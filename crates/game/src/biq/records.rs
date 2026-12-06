@@ -7,8 +7,6 @@
 //! wrap, so a count from a damaged file whose bytes would wrap gets no
 //! array rather than a small one that the original then runs past.
 
-use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::{file_length, ftell};
 use civ3_base::layout::OriginalLayout;
 
 /// The most bytes the original's heap gives (_heap_alloc's limit).
@@ -76,26 +74,19 @@ pub fn record_at<V>(array: &mut Option<Vec<V>>, index: usize) -> Option<&mut V> 
 	array.as_mut().and_then(|records| records.get_mut(index))
 }
 
-/// A record read by `read` from `file` into the array's record at `index`,
-/// or, where the array has none there (the original reads it past the
-/// array), into a record of its own that goes after: the file moves on as
-/// the original's does. Past the array with the file's position at or past
-/// its end, no read could take anything from it, and none is made: false,
-/// on which the section's loop ends, where a count far past the records the
-/// heap gave (whose null array the original faults on) would read the
-/// file's end over and over.
+/// A record read by `read` into the array's record at `index`, or, where
+/// the array has none there (the original reads it past the array), into a
+/// record of its own that goes after: the file moves on as the original's
+/// does.
 pub fn read_record<V: Default>(
 	array: &mut Option<Vec<V>>,
 	index: usize,
-	file: &mut CrtFile,
-	read: impl FnOnce(&mut V, &mut CrtFile),
-) -> bool {
+	read: impl FnOnce(&mut V),
+) {
 	match record_at(array, index) {
-		Some(record) => read(record, file),
-		None if ftell(file) as u32 >= file_length(file) => return false,
-		None => read(&mut V::default(), file),
+		Some(record) => read(record),
+		None => read(&mut V::default()),
 	}
-	true
 }
 
 #[cfg(test)]

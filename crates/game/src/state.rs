@@ -538,14 +538,10 @@ pub fn find_city(gs: &GameState, id: i32) -> Option<CityRef> {
 	gs.city_list.object(id)
 }
 
-/// A player by index, 0 to 31. Where the original indexes past the array by
-/// a known index (-1, 32), its caller reads what the original finds there
-/// by name; an owner past the 32 players that only an edited save, scenario
-/// or message gives reads a player of zeros, where the original reads past
-/// the array.
+/// A player by index, 0 to 31. Where the original indexes past the array
+/// (-1, 32), its caller reads what the original finds there by name.
 pub fn player(gs: &GameState, i: u32) -> &Player {
-	static zeros: std::sync::LazyLock<Player> = std::sync::LazyLock::new(Player::default);
-	gs.players.get(i as usize).unwrap_or(&zeros)
+	&gs.players[i as usize]
 }
 pub fn player_mut(gs: &mut GameState, i: u32) -> &mut Player {
 	&mut gs.players[i as usize]
@@ -622,58 +618,13 @@ pub mod scenario {
 	use crate::biq;
 
 	/// Record `i` of a table. A table the scenario has not loaded is null
-	/// in the original, whose read faults; here it ends the game. An index
-	/// past the table, which only an edited save, scenario or message
-	/// gives, reads a record of zeros, where the original reads past the
-	/// array.
-	pub fn record<T: Blank>(table: &Option<Vec<T>>, i: i32) -> &T {
+	/// in the original, whose read faults; here it ends the game.
+	pub fn record<T>(table: &Option<Vec<T>>, i: i32) -> &T {
 		match table {
-			Some(records) => records.get(i as u32 as usize).unwrap_or_else(|| T::blank()),
+			Some(records) => &records[i as u32 as usize],
 			None => civ3_core::log::fatal(format_args!("a scenario table read before its load")),
 		}
 	}
-
-	/// A record of zeros, as a type's `Default` makes it, for an index past
-	/// its table.
-	pub trait Blank: Sized + 'static {
-		fn blank() -> &'static Self;
-	}
-
-	macro_rules! blanks {
-		($($t:ty),* $(,)?) => {$(
-			impl Blank for $t {
-				fn blank() -> &'static Self {
-					static blank: std::sync::LazyLock<$t> = std::sync::LazyLock::new(<$t>::default);
-					&blank
-				}
-			}
-		)*};
-	}
-	blanks!(
-		i32,
-		biq::building::Building,
-		biq::citizen::Citizen,
-		biq::civilization::CityName,
-		biq::civilization::Civilization,
-		biq::culture::Culture,
-		biq::difficulty::Difficulty,
-		biq::era::Era,
-		biq::espionage::Espionage,
-		biq::experience::Experience,
-		biq::government::Government,
-		biq::government::GovernmentRelation,
-		biq::leader::Leader,
-		biq::map_objects::City,
-		biq::map_objects::Colony,
-		biq::map_objects::StartLocation,
-		biq::map_objects::Unit,
-		biq::resource::Resource,
-		biq::tech::Tech,
-		biq::terrain::Terrain,
-		biq::unit_type::UnitType,
-		biq::worker_job::WorkerJob,
-		biq::world_size::WorldSize,
-	);
 
 	pub fn building(gs: &GameState, i: i32) -> &biq::building::Building {
 		record(&gs.scenario.buildings, i)

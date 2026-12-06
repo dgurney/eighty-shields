@@ -79,9 +79,11 @@ fn declare_war_for(
 	let owner = cx.gs.units[u].owner;
 	// The holder's treaty, which a holder past the players (none, -1)
 	// does not have: no bit forbids it.
-	let treaty = cx.gs.players[owner as u32 as usize]
-		.treaties
-		.get(holder as u32 as usize)
+	let treaty = cx
+		.gs
+		.players
+		.get(owner as u32 as usize)
+		.and_then(|p| p.treaties.get(holder as u32 as usize))
 		.copied()
 		.unwrap_or(0);
 	if holder != 0 && treaty & 4 != 0 {

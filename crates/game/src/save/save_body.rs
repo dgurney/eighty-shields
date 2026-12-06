@@ -38,7 +38,6 @@ use crate::map::map_life::{
 	airfield_construct, colony_construct, outpost_construct, radar_tower_construct,
 	victory_location_construct,
 };
-use crate::map::territory::has_radius;
 use crate::map::{TheMap, TileRef};
 use crate::net::mp_object::TheMpObject;
 use crate::net::multiplayer::is_multiplayer;
@@ -80,8 +79,6 @@ const moved_states_by: i32 = 3;
 // The ids a list by id can hold: its slots, 8 bytes each, past which the
 // heap gives no block (0xffffffe0 bytes).
 const most_list_ids: i32 = (0xffff_ffe0u32 / 8) as i32;
-// The ids of cities: the trade network's rows and columns, by city id.
-const most_city_ids: i32 = 512;
 // A tile's place in the map's pixels: its x * 64, y * 32, as the halves of
 // x * 128 and y * 64 the original computes.
 const pixels_x_shift: u32 = 7;
@@ -168,20 +165,15 @@ impl Records<'_> {
 
 	/// `count` objects read into a list: each one made by `make` in its
 	/// arena, read (its vtable's read) and put in the list at the id its
-	/// record gives, below `ids`, where `in_range` finds the fields that the
-	/// rules index by (its owner and place, a city's culture level, queue
-	/// and its citizens' city) in range; `each` then sees it. The count is
-	/// the game's field, read again for each.
-	#[allow(clippy::too_many_arguments)]
+	/// record gives; `each` then sees it. The count is the game's field,
+	/// read again for each.
 	fn read_list<H: DataIO + ListItem>(
 		&mut self,
 		cx: &mut Cx<'_>,
 		list: fn(&mut GameState) -> &mut IdList<H>,
-		ids: i32,
 		count: fn(&GameState) -> i32,
 		make: impl Fn(&mut Cx<'_>) -> H,
 		id_of: fn(&GameState, H) -> i32,
-		in_range: fn(&GameState, H) -> bool,
 		mut each: impl FnMut(&mut Cx<'_>, H),
 	) -> bool {
 		let mut i = 0;
@@ -193,19 +185,9 @@ impl Records<'_> {
 			}
 			let id = id_of(cx.gs, object);
 			// An id that no list holds, below 0 or past the slots the heap
-			// gives, or a city's past the trade network's, fails the load,
-			// where the original's put indexes past the list's slots or the
-			// network past its rows.
-			if !(0..ids).contains(&id) {
-				return false;
-			}
-			// An owner past the 32 players, an object off the map, a city's
-			// culture level past the borders' radii or queue past its nine,
-			// or a city whose citizens name another fails it too, where the
-			// original reads and writes past the players and their arrays,
-			// the map's tiles and the path search's steps, the radii or the
-			// queue, or through the null city.
-			if !in_range(cx.gs, object) {
+			// gives, fails the load, where the original's put indexes past
+			// the list's slots.
+			if !(0..most_list_ids).contains(&id) {
 				return false;
 			}
 			// The list and the deferred deletion's are both the state's.
@@ -218,21 +200,6 @@ impl Records<'_> {
 		self.progress(cx);
 		true
 	}
-}
-
-/// Whether a map building is on the map.
-fn building_placed(gs: &GameState, building: MapBuildingRef) -> bool {
-	let b = &gs.map_buildings[building];
-	gs.scenario
-		.map
-		.in_bounds(i32::from(b.x()), i32::from(b.y()))
-}
-
-/// Whether a colony, airbase, radar tower or outpost is on the map and its
-/// owner (its low byte) one of the players; a victory location's word is
-/// its holder.
-fn building_in_range(gs: &GameState, building: MapBuildingRef) -> bool {
-	building_placed(gs, building) && u32::from(gs.map_buildings[building].owner()) < Player::count
 }
 
 /// GAME's save_nonce from rand(): its remainder by 1024 as the original's
@@ -270,7 +237,6 @@ fn place_unit(cx: &mut Cx<'_>, u: UnitRef, selected: &mut Option<UnitRef>) {
 	let index = (half_width.wrapping_mul(y as u32) + (((x as u32) & 0xffff) >> 1)) & 0xffff;
 	let tile: TileRef = map.tile(cx.gs, index as i32);
 	Unit::enter(cx.gs, u, tile);
-	// The reader has refused an owner past the players.
 	let owner = cx.gs.units[u].owner;
 	let era = cx.gs.players[owner as usize].era;
 	let mut path = *cx.es.temp_str;
@@ -358,16 +324,6 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	if !r.serialize(cx, &mut TheGame) {
 		return 0;
 	}
-	// A last player past the players, which the loops over the players
-	// count to, fails the load, where the original reads and writes past
-	// the players; so does a difficulty past the DIFF records, whose
-	// factors the rules divide by.
-	if !write
-		&& (!(-1..Player::count as i32).contains(&cx.gs.game.last_player)
-			|| !(0..cx.gs.scenario.difficulty_count).contains(&cx.gs.game.difficulty))
-	{
-		return 0;
-	}
 	r.progress(cx);
 	let mut console = cx.ui.console_record();
 	if !r.serialize(cx, console.as_mut()) {
@@ -382,11 +338,6 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	}
 	for i in 0..Player::count {
 		if !r.serialize(cx, &mut PlayerAt(i as i32)) {
-			return 0;
-		}
-		// So does a player's id past them, by which the rules index the
-		// players' arrays.
-		if !write && !(0..Player::count as i32).contains(&cx.gs.players[i as usize].id) {
 			return 0;
 		}
 		fix_unit_count(cx.gs, i);
@@ -413,7 +364,6 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		if !r.read_list(
 			cx,
 			|gs| &mut gs.unit_list.0,
-			most_list_ids,
 			|gs| gs.game.unit_count,
 			|cx| {
 				let unit = cx.gs.units.insert(Unit::default());
@@ -422,10 +372,6 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 				unit
 			},
 			|gs, unit| gs.units[unit].id,
-			|gs, unit| {
-				let u = &gs.units[unit];
-				(0..Player::count as i32).contains(&u.owner) && gs.scenario.map.in_bounds(u.x, u.y)
-			},
 			|cx, unit| place_unit(cx, unit, &mut selected),
 		) {
 			return 0;
@@ -434,7 +380,6 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		if !r.read_list(
 			cx,
 			|gs| &mut gs.city_list.0,
-			most_city_ids,
 			|gs| gs.game.city_count,
 			|cx| {
 				let city = cx.gs.cities.insert(City::default());
@@ -443,20 +388,6 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 				city
 			},
 			|gs, city: CityRef| gs.cities[city].id,
-			|gs, city: CityRef| {
-				let c = &gs.cities[city];
-				let citizens = &c.citizens;
-				// Each of its citizens names it as its city, by which the
-				// rules find a citizen's owner.
-				let own_citizens = (0..=citizens.last)
-					.filter_map(|k| citizens.object(k))
-					.all(|z| gs.citizens[z].city_id == c.id);
-				u32::from(c.owner) < Player::count
-					&& gs.scenario.map.in_bounds(i32::from(c.x), i32::from(c.y))
-					&& has_radius(c.culture_level)
-					&& (0..=c.queue.len() as i32).contains(&c.queue_count)
-					&& own_citizens
-			},
 			|_, _| {},
 		) {
 			return 0;
@@ -465,11 +396,9 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		if !r.read_list(
 			cx,
 			|gs| &mut gs.colony_list.0,
-			most_list_ids,
 			|gs| gs.game.colony_count,
 			|cx| made(cx, colony_construct),
 			|gs, building| gs.map_buildings[building].id,
-			building_in_range,
 			|_, _| {},
 		) {
 			return 0;
@@ -586,11 +515,9 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	if !r.read_list(
 		cx,
 		|gs| &mut gs.airbase_list.0,
-		most_list_ids,
 		|gs| gs.game.airbase_count,
 		|cx| made(cx, airfield_construct),
 		id_of,
-		building_in_range,
 		|_, _| {},
 	) {
 		return 0;
@@ -599,11 +526,9 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	if !r.read_list(
 		cx,
 		|gs| &mut gs.victory_location_list.0,
-		most_list_ids,
 		|gs| gs.game.victory_location_count,
 		|cx| made(cx, victory_location_construct),
 		id_of,
-		building_placed,
 		|_, _| {},
 	) {
 		return 0;
@@ -612,11 +537,9 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	if !r.read_list(
 		cx,
 		|gs| &mut gs.radar_tower_list.0,
-		most_list_ids,
 		|gs| gs.game.radar_tower_count,
 		|cx| made(cx, radar_tower_construct),
 		id_of,
-		building_in_range,
 		|_, _| {},
 	) {
 		return 0;
@@ -625,11 +548,9 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	if !r.read_list(
 		cx,
 		|gs| &mut gs.outpost_list.0,
-		most_list_ids,
 		|gs| gs.game.outpost_count,
 		|cx| made(cx, outpost_construct),
 		id_of,
-		building_in_range,
 		|_, _| {},
 	) {
 		return 0;

@@ -55,7 +55,7 @@ use crate::biq::resource::Resource;
 use crate::biq::sections::count_error;
 use crate::biq::tech::Tech;
 use crate::biq::terrain::Terrain;
-use crate::biq::unit_type::{IntList, UnitType};
+use crate::biq::unit_type::UnitType;
 use crate::biq::version::Version;
 use crate::biq::worker_job::WorkerJob;
 use crate::biq::world_size::WorldSize;
@@ -332,11 +332,9 @@ impl Loader<'_> {
 				let s = &mut *cx.gs.scenario;
 				s.resources_resize(header(f) as i32);
 				for i in 0..s.resource_count {
-					if !read_record(&mut s.resources, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.resources, i as u32 as usize, |r| {
 						r.read(f);
-					}) {
-						break;
-					}
+					});
 				}
 				Self::done(cx.gs, 0, 0x80);
 			}
@@ -349,12 +347,10 @@ impl Loader<'_> {
 				s.dated_tech_count = 0;
 				for i in 0..s.tech_count {
 					let mut era = -1;
-					if !read_record(&mut s.techs, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.techs, i as u32 as usize, |r| {
 						r.read(f);
 						era = r.era;
-					}) {
-						break;
-					}
+					});
 					if era != -1 {
 						s.dated_tech_count += 1;
 					}
@@ -370,12 +366,10 @@ impl Loader<'_> {
 				s.default_citizen = 0;
 				for i in 0..s.citizen_count {
 					let mut is_default = 0;
-					if !read_record(&mut s.citizens, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.citizens, i as u32 as usize, |r| {
 						r.read(f);
 						is_default = r.is_default;
-					}) {
-						break;
-					}
+					});
 					if is_default != 0 {
 						s.default_citizen = i;
 					}
@@ -393,11 +387,9 @@ impl Loader<'_> {
 				let s = &mut *cx.gs.scenario;
 				s.resize_experience(count as i32);
 				for i in 0..s.experience_count {
-					if !read_record(&mut s.experience, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.experience, i as u32 as usize, |r| {
 						r.read(f);
-					}) {
-						break;
-					}
+					});
 				}
 				Self::done(cx.gs, 0, 0x40);
 			}
@@ -412,11 +404,9 @@ impl Loader<'_> {
 				let s = &mut *cx.gs.scenario;
 				s.resize_eras(count as i32);
 				for i in 0..s.era_count {
-					if !read_record(&mut s.eras, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.eras, i as u32 as usize, |r| {
 						r.read(f);
-					}) {
-						break;
-					}
+					});
 				}
 				Self::done(cx.gs, 0, 0x10);
 			}
@@ -435,11 +425,9 @@ impl Loader<'_> {
 				s.lowest_culture_ratio = 0;
 				s.lowest_culture_ratio_index = -1;
 				for i in 0..s.culture_count {
-					if !read_record(&mut s.cultures, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.cultures, i as u32 as usize, |r| {
 						r.read(f);
-					}) {
-						break;
-					}
+					});
 				}
 				s.find_lowest_culture_ratio();
 				Self::done(cx.gs, 0, 4);
@@ -451,11 +439,9 @@ impl Loader<'_> {
 				let s = &mut *cx.gs.scenario;
 				s.resize_start_locations(header(f) as i32);
 				for i in 0..s.start_location_count {
-					if !read_record(&mut s.start_locations, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.start_locations, i as u32 as usize, |r| {
 						r.read(f);
-					}) {
-						break;
-					}
+					});
 				}
 				Self::done(cx.gs, 1, 4);
 			}
@@ -466,11 +452,9 @@ impl Loader<'_> {
 				let s = &mut *cx.gs.scenario;
 				s.resize_colonies(header(f) as i32);
 				for i in 0..s.colony_count {
-					if !read_record(&mut s.colonies, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.colonies, i as u32 as usize, |r| {
 						r.read(f);
-					}) {
-						break;
-					}
+					});
 				}
 				Self::done(cx.gs, 1, 2);
 			}
@@ -481,60 +465,15 @@ impl Loader<'_> {
 				let s = &mut *cx.gs.scenario;
 				s.resize_cities(header(f) as i32);
 				for i in 0..s.city_count {
-					if !read_record(&mut s.cities, i as u32 as usize, f, |r, f| {
+					read_record(&mut s.cities, i as u32 as usize, |r| {
 						r.read(f);
-					}) {
-						break;
-					}
+					});
 				}
 				Self::done(cx.gs, 1, 1);
 			}
 			_ => {}
 		}
 	}
-}
-
-/// Whether a section's count names records its array lacks: more than the
-/// heap gave it (its array absent, its count kept), or a count below 0. The
-/// original's records then are a null array, which its first read faults
-/// on; such a file is refused as too large, where the rules would read the
-/// absent records by the count, all two billion of them.
-fn refused_records(s: &Scenario) -> bool {
-	fn refused<T>(array: &Option<Vec<T>>, count: i32) -> bool {
-		array.is_none() && count != 0
-	}
-	// A unit type's list whose ints the heap refused keeps its count past
-	// its vector's.
-	let list_refused = |l: &IntList| l.count > 0 && l.count as u32 > l.items.size();
-	let lists_refused = s.unit_types.as_deref().unwrap_or_default().iter().any(|t| {
-		list_refused(&t.unit_telepads)
-			|| list_refused(&t.stealth_targets)
-			|| list_refused(&t.building_telepads)
-	});
-	lists_refused
-		|| refused(&s.buildings, s.building_count)
-		|| refused(&s.citizens, s.citizen_count)
-		|| refused(&s.cities, s.city_count)
-		|| refused(&s.colonies, s.colony_count)
-		|| refused(&s.cultures, s.culture_count)
-		|| refused(&s.difficulties, s.difficulty_count)
-		|| refused(&s.eras, s.era_count)
-		|| refused(&s.espionage, s.espionage_count)
-		|| refused(&s.experience, s.experience_count)
-		|| refused(&s.civilizations, s.civilization_count)
-		|| refused(&s.resources, s.resource_count)
-		|| refused(&s.governments, s.government_count)
-		|| refused(&s.leaders, s.leader_count)
-		|| refused(&s.unit_types, s.unit_type_count)
-		|| refused(&s.start_locations, s.start_location_count)
-		|| refused(&s.techs, s.tech_count)
-		|| refused(&s.worker_jobs, s.worker_job_count)
-		|| refused(&s.terrains, s.terrain_count)
-		|| refused(&s.units, s.unit_count)
-		|| refused(&s.world_sizes, s.world_size_count)
-		|| refused(&s.rules.spaceship_parts, s.rules.spaceship_part_count)
-		|| refused(&s.rules.culture_level_names, s.rules.culture_level_count)
-		|| refused(&s.game_setup.playable_civs, s.game_setup.playable_civ_count)
 }
 
 /// A section skipped from its start: the tag, CULT's 8 bytes more before
@@ -550,13 +489,7 @@ fn skip(s: &Scenario, f: &mut CrtFile, tag: u32) {
 	let mut length = [0u8; 4];
 	fread(&mut count, 4, 1, f);
 	for _ in 0..i32::from_le_bytes(count) {
-		// Once a length cannot be read and the one kept is not negative,
-		// the rest of the loop only seeks on past the file's end, where no
-		// read takes anything: it ends there, where the original reads the
-		// file's end once a record, up to two billion times.
-		if fread(&mut length, 4, 1, f) == 0 && i32::from_le_bytes(length) >= 0 {
-			break;
-		}
+		fread(&mut length, 4, 1, f);
 		fseek(f, i32::from_le_bytes(length), seek_cur);
 	}
 }
@@ -799,9 +732,6 @@ impl Scenario {
 				if r != loaded {
 					break;
 				}
-			}
-			if r == loaded && refused_records(&cx.gs.scenario) {
-				r = too_large;
 			}
 			if r == bad_map || !loader.valid_map(&cx.gs.scenario.map) {
 				if r == loaded {

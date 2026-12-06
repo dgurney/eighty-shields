@@ -13,9 +13,6 @@ use civ3_base::diagnostics::{DiagnosticSite, uncaught_throw_at};
 use civ3_base::hash::{Hasher, Visit};
 use civ3_base::{Fields, string};
 
-/// The most bytes the heap gives a block.
-const most_heap_bytes: u32 = 0xffff_ffe0;
-
 /// MSVC 6's `std::vector<int>` (`crate::biq::unit_type`'s IntVector, 0x10
 /// bytes).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Fields)]
@@ -155,13 +152,6 @@ impl IntVector {
 		} else {
 			n
 		};
-		// A block whose ints pass the heap's 0xffffffe0 bytes, which only
-		// an edited file's count asks for, the heap does not give: the
-		// vector stays as it was, where the original's operator new gives
-		// null that the fill writes through.
-		if (u64::from(size) + u64::from(grow)) * 4 > u64::from(most_heap_bytes) {
-			return;
-		}
 		let capacity = (size + grow) as i32;
 		let mut block = vec![0; capacity.max(0) as usize];
 		let items = self.items();

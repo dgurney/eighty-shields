@@ -18,7 +18,6 @@ use crate::map::map::city_at;
 use crate::map::occupancy::holder_at;
 use crate::net::mp_object::MpObject;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::player_queries::array_at_mut;
 use crate::player::{Culture, Player};
 use crate::replay::Replay;
 use crate::source_literals::{float_0_51, str_summary_golden_age};
@@ -963,9 +962,11 @@ impl Unit {
 		Player::unit_type_lost(cx.gs, owner, r#type, 1);
 		let army_type = type_has(cx.gs, r#type, UnitType::army);
 		let p = &mut cx.gs.players[owner as u32 as usize];
-		if let Some(count) = array_at_mut(&mut p.unit_type_counts, r#type)
-			&& *count != 0
-		{
+		let count = &mut p
+			.unit_type_counts
+			.as_mut()
+			.expect("a player's counts of unit types")[r#type as usize];
+		if *count != 0 {
 			*count -= 1;
 			if army_type {
 				p.army_count = (i32::from(p.army_count) - 1).max(0) as i16;

@@ -103,10 +103,6 @@ pub struct Headless {
 	pub popups: Arena<PopupFormObject>,
 	/// Whether the history book has started (HistoryBook::started).
 	pub history_book_started: bool,
-	/// Whether what no rule test asks answers as a screen that shows
-	/// nothing and takes its first choice, for a test that plays whole
-	/// turns (the crafted saves'), rather than failing the test.
-	pub plays: bool,
 }
 
 impl Default for Headless {
@@ -133,18 +129,14 @@ impl Default for Headless {
 			animator: Animator::default(),
 			popups: Arena::new(),
 			history_book_started: false,
-			plays: false,
 		}
 	}
 }
 
 impl Headless {
-	/// What no rule test asks of the interface: where the test plays whole
-	/// turns, a screen's nothing (no choice but the first, no text, no
-	/// object); else the test fails.
-	fn unasked<T: Default>(&self, what: &str) -> T {
-		assert!(self.plays, "the tests ask nothing of the interface: {what}");
-		T::default()
+	/// What no rule test asks of the interface: the test fails.
+	fn unasked<T>(&self, what: &str) -> T {
+		panic!("the tests ask nothing of the interface: {what}")
 	}
 }
 

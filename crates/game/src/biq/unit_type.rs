@@ -3,7 +3,7 @@
 //! is its index in the scenario's array.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::{at_eof, fread};
+use civ3_base::crt::streams::fread;
 use civ3_base::{F32, Fields, FixedString, fourcc, string};
 use civ3_core::process::debug_output;
 use civ3_engine::game::folded_methods::method_noop_2;
@@ -107,22 +107,10 @@ impl IntList {
 		// int keeps what the slot held: the last int read, or for the first
 		// the 0 above.
 		for i in 0..self.count {
-			if !r.field_of(&mut slot) {
-				// The record's length is spent: no int of the rest is read.
-				break;
-			}
-			let items = self.items.items_mut();
-			if let Some(item) = items.get_mut(i as usize) {
-				*item = slot;
-			}
-			if at_eof(r.file()) {
-				// Past the file's end each read keeps the slot: the rest of
-				// the ints take it, without the end read once an int, up to
-				// two billion times.
-				let rest = (i as u32 as usize + 1).min(items.len());
-				let end = (self.count as u32 as usize).min(items.len());
-				items[rest..end.max(rest)].fill(slot);
-				break;
+			if r.field_of(&mut slot) {
+				if let Some(item) = self.items.items_mut().get_mut(i as usize) {
+					*item = slot;
+				}
 			}
 		}
 		*unread = r.left();
@@ -529,12 +517,10 @@ impl Scenario {
 		self.base_unit_type_count = 0;
 		for i in 0..self.unit_type_count {
 			let mut base_type = 0;
-			if !read_record(&mut self.unit_types, i as u32 as usize, file, |t, file| {
+			read_record(&mut self.unit_types, i as u32 as usize, |t| {
 				t.read(file, version.bits());
 				base_type = t.base_type;
-			}) {
-				break;
-			}
+			});
 			if base_type == -1 {
 				self.base_unit_type_count += 1;
 			}

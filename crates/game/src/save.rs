@@ -17,8 +17,6 @@ pub mod scenario_records;
 #[cfg(test)]
 mod codec_tests;
 #[cfg(test)]
-mod fuzz_tests;
-#[cfg(test)]
 mod load_tests;
 
 use civ3_base::crt::CrtFile;

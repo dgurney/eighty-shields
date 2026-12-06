@@ -70,21 +70,14 @@ fn id_bit(gs: &GameState, player: i32) -> u32 {
 fn is_human(gs: &GameState, player: i32) -> bool {
 	gs.game.human_players & id_bit(gs, player) != 0
 }
-// Another player by a tile's holder or territory: one past the players,
-// which only an edited save gives a tile, is in no war, treaty or relation
-// with the searching player.
 fn at_war(gs: &GameState, player: i32, other: i32) -> bool {
 	gs.players[player as usize].is_at_war_with(other as u32)
 }
 fn has_passage(gs: &GameState, player: i32, other: i32) -> bool {
-	let p = &gs.players[player as usize];
-	p.treaties
-		.get(other as u32 as usize)
-		.is_some_and(|&t| t & passage != 0)
+	gs.players[player as usize].treaties[other as usize] & passage != 0
 }
 fn relation_18(gs: &GameState, player: i32, other: i32) -> i32 {
-	let p = &gs.players[player as usize];
-	p.relations.get(other as u32 as usize).map_or(0, |r| r[18])
+	gs.players[player as usize].relations[other as usize][18]
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.

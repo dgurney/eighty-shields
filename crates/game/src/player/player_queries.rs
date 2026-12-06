@@ -139,12 +139,10 @@ impl Player {
 		if id == 0 {
 			return;
 		}
-		// An other past the players (a map building's owner that its list
-		// lacks, -1) reads as a player of zeros.
-		if crate::state::player(gs, other as u32).id == 0 || other == id {
+		let o = &mut gs.players[other as u32 as usize];
+		if o.id == 0 || other == id {
 			return;
 		}
-		let o = &mut gs.players[other as u32 as usize];
 		o.relations[id as usize][Player::aggression as usize] += n;
 		o.relations[id as usize][Player::aggression_now as usize] += n;
 	}

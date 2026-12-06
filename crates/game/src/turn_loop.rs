@@ -40,7 +40,6 @@ use crate::list_classes::triple_node_vtable;
 use crate::map::Map;
 use crate::net::multiplayer::is_multiplayer;
 use crate::new_game;
-use crate::player::player_queries::array_at;
 use crate::player::{Player, TripleList, TripleNode};
 use crate::save::save::{autosave, save_game_dialog};
 use crate::score::History;
@@ -93,7 +92,11 @@ fn label(cx: &Cx<'_>, offset: u32) -> Option<Vec<u8>> {
 
 /// A player's units of a type.
 fn type_count(p: &Player, t: i32) -> i32 {
-	i32::from(array_at(&p.unit_type_counts, t).unwrap_or(0))
+	i32::from(
+		p.unit_type_counts
+			.as_ref()
+			.expect("a player's counts of the scenario's unit types")[t as usize],
+	)
 }
 
 impl Player {

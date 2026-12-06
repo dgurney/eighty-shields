@@ -22,7 +22,6 @@ use crate::map::map::{city_at, neighbor_offset};
 use crate::map::{Map, MapJob, Tile, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
-use crate::player::player_queries::tech_mask;
 use crate::source_literals::float_1_5;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, map, player, scenario};
@@ -570,8 +569,12 @@ fn can_do_job(
 	}
 	// The tech count itself, as an index, counts as one not known.
 	let tech = job_of(gs, job).required_tech;
-	if tech != -1 && (tech == gs.scenario.tech_count || tech_mask(gs, tech) & bit(p_id) == 0) {
-		return false;
+	if tech != -1 {
+		let known_by = gs.game.per_tech_1.as_deref().unwrap_or_default();
+		if tech == gs.scenario.tech_count || known_by[tech as u32 as usize] as u32 & bit(p_id) == 0
+		{
+			return false;
+		}
 	}
 	let overlays = |gs| at(gs, x, y).get_overlays(0);
 	if overlays(gs) & map_job(gs, job).adds != 0 {

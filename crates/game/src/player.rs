@@ -837,13 +837,8 @@ impl Player {
 	pub const slot_count: u32 = 0xac / 4;
 	pub const base_slot_count: u32 = 0xa4 / 4;
 
-	/// Whether it is at war with another player: none past the players,
-	/// which only an edited save gives a tile's territory or holder, where
-	/// the original reads past the array.
 	pub fn is_at_war_with(&self, other: u32) -> bool {
-		self.at_war
-			.get(other as i32 as usize)
-			.is_some_and(|&w| w != 0)
+		self.at_war[other as i32 as usize] != 0
 	}
 
 	/// The treasury, gold_key + gold_rest.

@@ -398,19 +398,6 @@ impl Fighter {
 		bombarding: bool,
 		ignore_bonuses: bool,
 	) -> i32 {
-		Fighter::odds_of(gs, attacker, defender, bombarding, ignore_bonuses)
-			.unwrap_or_else(|| divide_error("Fighter::odds"))
-	}
-
-	/// The odds, or none where the original's division faults: where
-	/// neither side has strength, or its quotient overflows.
-	pub fn odds_of(
-		gs: &mut GameState,
-		attacker: UnitRef,
-		defender: UnitRef,
-		bombarding: bool,
-		ignore_bonuses: bool,
-	) -> Option<i32> {
 		let attack = if bombarding {
 			bombard_strength(gs, attacker)
 		} else {
@@ -477,10 +464,10 @@ impl Fighter {
 		let total = (attack_bonus + 100) * attacker_total + defender_part;
 		let scaled = ((defender_part as u32) << 10) as i32;
 		if total == 0 || (scaled == i32::MIN && total == -1) {
-			return None;
+			divide_error("Fighter::odds");
 		}
 		let chance = scaled / total;
-		Some(chance.clamp(1, 0x3ff))
+		chance.clamp(1, 0x3ff)
 	}
 
 	pub fn can_defend(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) -> bool {

@@ -226,13 +226,12 @@ field order:
 
 ### Overruns, indexes, and crashes
 
-Panics are reserved for impossible internal invariants, never reachable game or
-save inputs. Out-of-range indexes from edited saves, scenarios, or network
-messages return safe zero records/players via shared accessors (`state::player`,
-`state::scenario::record`, `player_queries::array_at`, etc.) or fail load
-cleanly. `save::fuzz_tests` mutates committed saves and scenarios to catch
-panics or hangs. Every deliberate departure from original behaviour is recorded
-in `docs/re/departures.md`.
+Crashes that real play reaches (games, saves and scenarios made by the game or
+its editor, and messages from another copy of the game) are fixed cleanly.
+States that only hand-crafted or corrupted files can hold are not supported: a
+panic or the original's own crash (`civ3_base::x86::divide_error`) there is
+fine. Every deliberate departure from original behaviour is recorded in
+`docs/re/departures.md`.
 
 ## Runtime subsystems
 

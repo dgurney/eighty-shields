@@ -24,13 +24,6 @@ const CRATES: [&str; 7] = ["base", "derive", "jgl", "engine", "game", "ui", "app
 
 /// The statics allowed, by file and name.
 pub const ALLOWED: &[(&str, &str)] = &[
-	// The player of zeros that `player` lends for an owner past the 32
-	// players: made once and never written, a constant that Player's
-	// Default, not being const, cannot make at compile time.
-	("crates/game/src/state.rs", "zeros"),
-	// The records of zeros that `record` lends for an index past its
-	// table, one per record type: made once and never written, as `zeros`.
-	("crates/game/src/state.rs", "blank"),
 	// CIV3R_SCAN_MEMO, read once: the process's configuration of the path
 	// search's memos, which no walk or save sees, not the game's state.
 	("crates/game/src/combat/enemy_scan.rs", "mode"),

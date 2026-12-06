@@ -17,7 +17,6 @@ use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::labels;
 use crate::net::multiplayer::{is_multiplayer, is_multiplayer_host};
 use crate::player::Player;
-use crate::player::player_queries::array_at;
 use crate::state::game::{player_in_game, player_is_human};
 use crate::state::{Cx, GameState, find_city, scenario};
 use crate::victory_end::end;
@@ -305,10 +304,13 @@ impl Check {
 				.spaceship_parts
 				.as_ref()
 				.expect("the rules' spaceship parts, of their count");
-			let have = &gs.players[p as usize].spaceship_parts;
+			let have = gs.players[p as usize]
+				.spaceship_parts
+				.as_ref()
+				.expect("a player's spaceship parts, of the rules' count");
 			let mut j = 0;
 			while j < parts {
-				if i32::from(array_at(have, j).unwrap_or(0)) < needed[j as usize] {
+				if i32::from(have[j as usize]) < needed[j as usize] {
 					break;
 				}
 				j += 1;

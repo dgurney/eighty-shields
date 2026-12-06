@@ -444,7 +444,7 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 					let id = cx.ui.screen_player();
 					// A screen player past the 32, from a corrupt console
 					// record, has era 0.
-					let era = crate::state::player(cx.gs, id as u32).era;
+					let era = cx.gs.players.get(id as u32 as usize).map_or(0, |p| p.era);
 					initialize_map_music(cx, id as u32, era as u32, 0);
 				}
 			}

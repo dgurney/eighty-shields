@@ -302,7 +302,8 @@ impl Unit {
 		}
 		let u = &gs.units[unit];
 		if hp == -1 {
-			hp = scenario::record(&gs.scenario.experience, u.experience).base_hit_points;
+			let levels = gs.scenario.experience.as_deref().unwrap_or_default();
+			hp = levels[u.experience as u32 as usize].base_hit_points;
 		}
 		let full = (hp as u32)
 			.wrapping_add(scenario::unit_type(gs, u.r#type).hit_point_bonus as u32)

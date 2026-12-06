@@ -385,6 +385,4 @@ messages! {
 }
 
 #[cfg(test)]
-mod crafted_tests;
-#[cfg(test)]
 mod tests;

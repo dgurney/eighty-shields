@@ -114,13 +114,7 @@ fn screen_sees(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) -> bool {
 
 impl Fighter {
 	pub fn defensive_bombard_damage(gs: &mut GameState, bombarder: UnitRef, attacker: UnitRef) {
-		// A bombarder of no bombard strength against a unit of no defence,
-		// which only another machine's message names (a battle's bombarder
-		// has the strength and its target the defence), has no odds: the
-		// bombard does nothing, where the original divides by zero.
-		let Some(chance) = Fighter::odds_of(gs, bombarder, attacker, true, true) else {
-			return;
-		};
+		let chance = Fighter::odds(gs, bombarder, attacker, true, true);
 		if gs.game.random.draw(0x400) >= chance {
 			let damage = gs.units[attacker].damage + 1;
 			gs.units[attacker].damage = if damage < 0 { 0 } else { damage };

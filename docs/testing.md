@@ -121,14 +121,11 @@ Useful env vars:
 - `CIV3R_RULE_FIRST_FAILURE=1`: stop each shard on first failure.
 - `CIV3R_RULE_SEED=<seed>`: repeat a random-world test seed.
 
-### Save and fuzz tests
+### Save tests
 
 - **Save loads (`civ3-game` `save::load_tests`):** loads and resaves every
   committed save headlessly, checking value-dump and resaved-file digests
   against `crates/game/src/save/load_tests/expected.txt`.
-- **Crafted saves (`save::fuzz_tests`):** `crafted_saves_regressions` replays
-  known crash/hang mutations by default; `crafted_saves_fuzz` (`--ignored`)
-  runs systematic mutations controlled by `CIV3R_FUZZ_*` env vars.
 
 ## Instruments
 

@@ -16,7 +16,6 @@ use crate::interface::{NoticeAction, Popup, PopupKind};
 use crate::list_classes::{NodeStore, triple_list_vtable, triple_node_vtable};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::player_economy::split_treasury;
-use crate::player::player_queries::{array_at, array_at_mut, tech_mask};
 use crate::player::{Player, TripleList, TripleNode, TripleNodeRef, triple_list};
 use crate::state::game::player_in_game;
 use crate::state::{Cx, GameState, find_city, find_unit, scenario};
@@ -75,28 +74,33 @@ fn screen_sees(cx: &Cx<'_>, q: i32) -> bool {
 
 /// A player's resource trades. A player in the game has them wherever the
 /// scenario has resources (Player::allocate_arrays), which is when a
-/// resource's trades are read, but for a player a corrupt save puts in the
-/// game without starting it, which has none: its bytes read 0 and are
-/// written nowhere.
+/// resource's trades are read.
 fn trades_of(gs: &GameState, q: i32) -> &[u8] {
 	gs.players[at(q)]
 		.unknown_1614
 		.as_deref()
-		.unwrap_or_default()
+		.expect("a player's trades of the resources")
 }
 
-fn set_trade(gs: &mut GameState, q: i32, at_byte: u32, value: u8) {
-	if let Some(b) = array_at_mut(&mut gs.players[at(q)].unknown_1614, at_byte as i32) {
-		*b = value;
-	}
+fn trades_of_mut(gs: &mut GameState, q: i32) -> &mut [u8] {
+	gs.players[at(q)]
+		.unknown_1614
+		.as_deref_mut()
+		.expect("a player's trades of the resources")
 }
 
-fn spare_of(gs: &GameState, q: i32, good: i32) -> u8 {
-	array_at(&gs.players[at(q)].spare_resources, good).unwrap_or(0)
+fn spare_of(gs: &GameState, q: i32) -> &[u8] {
+	gs.players[at(q)]
+		.spare_resources
+		.as_deref()
+		.expect("a player's spare resources")
 }
 
-fn spare_of_mut(gs: &mut GameState, q: i32, good: i32) -> Option<&mut u8> {
-	array_at_mut(&mut gs.players[at(q)].spare_resources, good)
+fn spare_of_mut(gs: &mut GameState, q: i32) -> &mut [u8] {
+	gs.players[at(q)]
+		.spare_resources
+		.as_deref_mut()
+		.expect("a player's spare resources")
 }
 
 fn trade_at(good: i32, q: i32) -> u32 {
@@ -107,7 +111,7 @@ fn trade_at(good: i32, q: i32) -> u32 {
 }
 
 fn byte(trades: &[u8], at_byte: u32) -> u8 {
-	trades.get(at_byte as i32 as usize).copied().unwrap_or(0)
+	trades[at_byte as i32 as usize]
 }
 
 fn take_back_acceptance(cx: &mut Cx<'_>, other: i32) {
@@ -119,7 +123,10 @@ fn take_back_acceptance(cx: &mut Cx<'_>, other: i32) {
 /// Its bytes of a resource's trade with q: [0] a trade with q (with itself,
 /// its own use), [1] that it is the one that receives it.
 fn receives(p: &Player, good: i32, q: i32) -> bool {
-	let trades = p.unknown_1614.as_deref().unwrap_or_default();
+	let trades = p
+		.unknown_1614
+		.as_deref()
+		.expect("a player's trades of the resources");
 	let at_byte = trade_at(good, q);
 	byte(trades, at_byte) != 0 && byte(trades, at_byte.wrapping_add(1)) != 0
 }
@@ -281,7 +288,12 @@ fn may_export(
 		if t == gs.scenario.tech_count {
 			return false;
 		}
-		if tech_mask(gs, t) & bit(gs.players[at(other)].id) == 0 {
+		let techs = gs
+			.game
+			.per_tech_1
+			.as_deref()
+			.expect("the game's techs, allocated with it");
+		if techs[t as u32 as usize] as u32 & bit(gs.players[at(other)].id) == 0 {
 			return false;
 		}
 	}
@@ -304,7 +316,7 @@ fn may_export(
 	if byte(own, trade_at(good, other)) != 0 {
 		return false;
 	}
-	if spare_of(gs, player, good) != 0 {
+	if spare_of(gs, player)[good as u32 as usize] != 0 {
 		return true;
 	}
 	if spare_only {
@@ -448,14 +460,16 @@ impl Player {
 		if !Player::can_export(gs, player, to, good, false, 1, true) {
 			return false;
 		}
-		match spare_of_mut(gs, player, good) {
-			Some(spare) if *spare != 0 => *spare -= 1,
-			_ => set_trade(gs, id, trade_at(good, id), 0),
+		let spare = &mut spare_of_mut(gs, player)[good as u32 as usize];
+		if *spare != 0 {
+			*spare -= 1;
+		} else {
+			trades_of_mut(gs, id)[trade_at(good, id) as i32 as usize] = 0;
 		}
-		set_trade(gs, id, trade_at(good, to), 1);
-		set_trade(gs, to, trade_at(good, id), 1);
-		set_trade(gs, id, trade_at(good, to).wrapping_add(1), 0);
-		set_trade(gs, to, trade_at(good, id).wrapping_add(1), 1);
+		trades_of_mut(gs, id)[trade_at(good, to) as i32 as usize] = 1;
+		trades_of_mut(gs, to)[trade_at(good, id) as i32 as usize] = 1;
+		trades_of_mut(gs, id)[trade_at(good, to).wrapping_add(1) as i32 as usize] = 0;
+		trades_of_mut(gs, to)[trade_at(good, id).wrapping_add(1) as i32 as usize] = 1;
 		true
 	}
 
@@ -476,16 +490,15 @@ impl Player {
 			text_param(cx, 0, name.view());
 			show_popup(cx, &mut popup, str_lostgood.get());
 		}
-		set_trade(cx.gs, id, trade_at(good, other), 0);
-		set_trade(cx.gs, other, trade_at(good, id), 0);
+		trades_of_mut(cx.gs, id)[trade_at(good, other) as i32 as usize] = 0;
+		trades_of_mut(cx.gs, other)[trade_at(good, id) as i32 as usize] = 0;
 		let own = trade_at(good, id);
 		if byte(trades_of(cx.gs, id), own) == 0 {
-			set_trade(cx.gs, id, own, 1);
-			set_trade(cx.gs, id, own.wrapping_add(1), 1);
+			trades_of_mut(cx.gs, id)[own as i32 as usize] = 1;
+			trades_of_mut(cx.gs, id)[own.wrapping_add(1) as i32 as usize] = 1;
 		} else {
-			if let Some(spare) = spare_of_mut(cx.gs, player, good) {
-				*spare = spare.wrapping_add(1);
-			}
+			let spare = &mut spare_of_mut(cx.gs, player)[good as u32 as usize];
+			*spare = spare.wrapping_add(1);
 		}
 		popup.release(cx);
 		true

@@ -352,12 +352,10 @@ impl Scenario {
 		self.transition_government = -1;
 		for k in 0..self.government_count {
 			let (mut is_default, mut is_transition) = (0, 0);
-			if !read_record(&mut self.governments, k as u32 as usize, file, |g, file| {
+			read_record(&mut self.governments, k as u32 as usize, |g| {
 				g.read(file);
 				(is_default, is_transition) = (g.is_default, g.is_transition);
-			}) {
-				break;
-			}
+			});
 			if is_default != 0 {
 				self.default_government = k;
 			}

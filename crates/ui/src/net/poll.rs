@@ -91,7 +91,7 @@ pub(crate) fn game_type(cx: &UiCx<'_>) -> i32 {
 /// Whether the player of the index (0 to 31) is played by a person: its
 /// id's bit of the game's human players.
 pub(crate) fn human(cx: &UiCx<'_>, player_index: i32) -> bool {
-	let id = player(cx.gs, player_index as u32).id;
+	let id = cx.gs.players[player_index as usize].id;
 	(cx.gs.game.human_players >> (id as u32 & 31)) & 1 != 0
 }
 
@@ -1322,7 +1322,7 @@ pub fn weigh_players(cx: &mut UiCx<'_>) {
 	}
 	for i in 0..=cx.gs.city_list.last {
 		if let Some(city) = find_city(cx.gs, i) {
-			cities[cx.gs.cities[city].owner as usize] += 1;
+			cities[usize::from(cx.gs.cities[city].owner)] += 1;
 		}
 	}
 	let (mut most_units, mut most_cities) = (0, 0);

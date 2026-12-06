@@ -120,10 +120,9 @@ on the leftover value, the remaster uses a fixed deterministic value instead.
 
 ## Memory safety and malformed input
 
-Panics are reserved for impossible internal invariants. Reachable null
-dereferences, out-of-bounds accesses, buffer overruns, and use-after-free bugs
-in the original binary are handled cleanly instead of crashing or corrupting
-memory:
+Null dereferences, out-of-bounds accesses, buffer overruns, and use-after-free
+bugs in the original binary that real play reaches are handled cleanly instead
+of crashing or corrupting memory:
 
 - **Missing labels, text lines, files, and art:** Missing entries in
   `Labels.txt`, `Civilopedia.txt`, `PediaIcons.txt`, `diplomacy.txt`,
@@ -135,15 +134,11 @@ memory:
   messages, snippet expansions, Hall of Fame / Civilopedia sort buffers, and
   long INI/text lines use dynamically sized buffers or truncate cleanly with a
   NUL terminator instead of overflowing stack frames or adjacent struct fields.
-- **Out-of-range table, player, map, and array indices:** Indices past the 32
-  players, scenario tables (`RACE`, `BLDG`, `PRTO`, `GOOD`, `TERR`, `TFRM`,
-  `CTZN`, `DIFF`, `ERAS`, `LEAD`, `GOVT`), tech masks, alliances, culture
-  groups, landmass arrays, production queues, spaceship parts, advisor/UI list
-  rows, or Civilopedia/City View/Palace tables read as zero/empty and drop
-  writes.
+- **Out-of-range array indices:** Indices past alliances, culture groups,
+  landmass arrays, production queues, spaceship parts, advisor/UI list rows,
+  or Civilopedia/City View/Palace tables read as zero/empty and drop writes.
 - **Corrupt or truncated saves, scenarios, and media:** Saves or scenarios with
-  mismatched map dimensions, invalid terrain IDs, out-of-range owners, invalid
-  difficulty/queue/culture values, or off-map objects fail load cleanly.
+  mismatched map dimensions or invalid terrain IDs fail load cleanly.
   Truncated `.SAV`/`.BIQ`/`.HOF` records, overflowing allocation counts, and
   corrupt PCX/FLC/AMB streams stop at bounds instead of overrunning the heap or
   looping forever.
@@ -152,8 +147,8 @@ memory:
   nested modal loops, or queued timer ticks) are treated as absent or dropped
   instead of dereferencing freed memory.
 - **Malformed network packets:** Short packets zero-pad missing fields; forged
-  or out-of-range player/slot/step/tile/index values, full animation queues,
-  and zero-strength defensive bombards are ignored or bounded safely.
+  or out-of-range player/slot/step/tile/index values and full animation queues
+  are ignored or bounded safely.
 - **JGL software drawing bounds:** Masked/shaded/blended sprite draws, palette
   lookups, and clipped dotted lines clamp to surface, sprite, and table bounds
   instead of reading or writing adjacent memory.

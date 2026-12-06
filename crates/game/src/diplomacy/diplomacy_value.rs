@@ -11,7 +11,6 @@ use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::{combat_occupier_at, count_units_at};
 use crate::map::{Map, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::player_queries::array_at;
 use crate::player::{Player, TripleList};
 use crate::state::game::{player_in_game, player_is_human};
 use crate::state::{Cx, GameState, find_city, find_unit, map, scenario};
@@ -184,7 +183,11 @@ fn target_on(gs: &GameState, q: i32, landmass: i32) -> i32 {
 
 /// A spare copy of the resource of its own.
 fn spare(gs: &GameState, p: i32, good: i32) -> bool {
-	array_at(&gs.players[at(p)].spare_resources, good).unwrap_or(0) != 0
+	gs.players[at(p)]
+		.spare_resources
+		.as_deref()
+		.expect("a player's spare resources")[good as u32 as usize]
+		!= 0
 }
 
 impl Player {

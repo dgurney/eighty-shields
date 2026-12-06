@@ -530,9 +530,7 @@ impl Scenario {
 			}
 			cx.gs.scenario.terrains_resize(Terrain::count as i32);
 			for i in 0..count {
-				if !read_terrain(&mut cx.gs.scenario, i as u32, file) {
-					break;
-				}
+				read_terrain(&mut cx.gs.scenario, i as u32, file);
 			}
 		}
 		let s = &mut *cx.gs.scenario;
@@ -627,11 +625,11 @@ impl Scenario {
 
 /// The record at `index` read, or where the array has none there (a count
 /// above 14), a record of its own, so that the file moves on as the
-/// original's does; false where none was, past the file's end.
-fn read_terrain(s: &mut Scenario, index: u32, file: &mut CrtFile) -> bool {
-	read_record(&mut s.terrains, index as usize, file, |t, file| {
+/// original's does.
+fn read_terrain(s: &mut Scenario, index: u32, file: &mut CrtFile) {
+	read_record(&mut s.terrains, index as usize, |t| {
 		t.read(file);
-	})
+	});
 }
 
 /// `fread(&x, 4, 1, file)` into a dword of the frame that was 0: a file

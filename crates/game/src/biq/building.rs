@@ -436,7 +436,7 @@ impl Scenario {
 		self.resize_buildings(i32::from_le_bytes(count));
 		let mut center_kept = false;
 		for k in 0..self.building_count {
-			if !read_record(&mut self.buildings, k as u32 as usize, file, |b, file| {
+			read_record(&mut self.buildings, k as u32 as usize, |b| {
 				b.read(file);
 				if b.flags & Building::center_of_empire != 0 {
 					if center_kept {
@@ -447,9 +447,7 @@ impl Scenario {
 				if b.spaceship_part < -1 {
 					b.spaceship_part = -1;
 				}
-			}) {
-				break;
-			}
+			});
 		}
 		let version = Version::of(self);
 		if version.unrounded_below(added_in) {

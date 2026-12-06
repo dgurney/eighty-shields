@@ -106,12 +106,6 @@ fn radius(level: i32) -> i32 {
 	claim_radii.get()[level as usize]
 }
 
-/// Whether a city's culture level is one the borders' radii hold: the
-/// game's are 1 to 6.
-pub fn has_radius(level: i32) -> bool {
-	(0..claim_radii.get().len() as i32).contains(&level)
-}
-
 // The tile's index as tile_at's, of 16-bit x, and its place from an index:
 // y the index over half the width, x twice the rest, odd on odd rows. These
 // and the helpers below ask from `depth` below the entry esp, below the
@@ -143,7 +137,7 @@ fn in_game(gs: &GameState, p: i32) -> bool {
 fn at_war_with(gs: &GameState, owner: u32) -> u32 {
 	let mut mask = 0;
 	for i in first_player..players_end {
-		if in_game(gs, i) && gs.players[i as usize].is_at_war_with(owner) {
+		if in_game(gs, i) && gs.players[i as usize].at_war[owner as i32 as usize] != 0 {
 			mask |= 1u32 << i;
 		}
 	}
@@ -510,10 +504,7 @@ impl Map {
 		let t = cx.gs.scenario.map.tile_xy(x, y);
 		cx.gs.tiles[t].set_territory(player as u8);
 		Replay::add(cx.gs, replay_territory, player, x, y, None, old);
-		// An old territory past the players, which only an edited save
-		// gives, gave no one sight to take away, where the original reads
-		// the player past the players.
-		if old > 0 && u32::from(old) < Player::count {
+		if old > 0 {
 			for n in 0..around {
 				let map = &cx.gs.scenario.map;
 				let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y, false);

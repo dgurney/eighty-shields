@@ -85,15 +85,10 @@ fn resource_seen(gs: &GameState, t: TileRef, player: i32) -> i32 {
 	gs.tiles[t].resource
 }
 
-/// The player's civilization's trait, through its record's vtable. A city's
-/// tile whose city the list lacks, which only an edited save gives, has no
-/// owner (-1) and so no trait, where the original reads the player before
-/// the players.
+/// The player's civilization's trait, through its record's vtable.
 fn r#trait(gs: &GameState, player: i32, which: i32) -> bool {
-	let Some(p) = gs.players.get(player as u32 as usize) else {
-		return false;
-	};
-	scenario::civilization(gs, p.race).has_trait(which) as u8 != 0
+	let race = gs.players[player as usize].race;
+	scenario::civilization(gs, race).has_trait(which) as u8 != 0
 }
 
 fn government_of(gs: &GameState, player: i32) -> &Government {

@@ -270,17 +270,12 @@ fn can_export_good(gs: &GameState, p: i32, other: i32, good: i32) -> bool {
 	Player::can_import_from(gs, p, other, good, true, 1, true)
 }
 
-// A third player outside the players (one a turn below 0, which only an
-// edited save gives, starts the negotiations before) is in contact with no
-// one, where the original reads before the array.
 fn knows(gs: &GameState, q: i32, third: i32) -> bool {
-	let contact = player(gs, q as u32).contact.get(third as u32 as usize);
-	contact.is_some_and(|&c| c & Player::has_contact != 0)
+	player(gs, q as u32).contact[third as usize] & Player::has_contact != 0
 }
 
 fn has_contact(gs: &GameState, p: i32, third: i32) -> bool {
-	let contact = player(gs, p as u32).contact.get(third as u32 as usize);
-	contact.is_some_and(|&c| c & Player::has_contact != 0)
+	player(gs, p as u32).contact[third as usize] & Player::has_contact != 0
 }
 
 fn in_game(gs: &GameState, q: i32) -> bool {

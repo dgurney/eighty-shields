@@ -21,7 +21,6 @@ use crate::map::occupancy::holder_at;
 use crate::map::{Tile, TileRef};
 use crate::net::multiplayer::{is_multiplayer, is_multiplayer_host};
 use crate::player::Player;
-use crate::player::player_queries::array_at;
 use crate::replay::Replay;
 use crate::source_literals::{
 	str_bomb_failed, str_bombard_failed, str_their_bomb_failed, str_their_bombard_failed,
@@ -808,7 +807,10 @@ impl Player {
 						continue;
 					}
 					players += 1;
-					let n = array_at(&q.unit_type_counts, t).unwrap_or(0);
+					let n = q
+						.unit_type_counts
+						.as_ref()
+						.expect("a player's counts of unit types")[t as usize];
 					if n > 0 {
 						have += i32::from(n);
 					} else if Player::can_build_unit(gs, k as i32, t, 1, false) {

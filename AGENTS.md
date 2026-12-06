@@ -8,12 +8,14 @@ GitHub issues (`gh issue list`), not notes in docs.
 
 - **Code is the source of truth.** Answer game-behaviour questions from
   `crates/` and cite them.
-- **Same game, gameplay bugs included — fix crashes and memory unsafety.**
+- **Same game, gameplay bugs included — fix crashes players can hit.**
   Preserve original rules, AI, RNG, combat, and `.SAV` compatibility, including
   original gameplay bugs (e.g. broken scientific golden age, poor army AI). Fix
-  crashes and memory-unsafety bugs cleanly rather than panicking on reachable
-  game or save inputs, and record deliberate departures in
-  `docs/re/departures.md`.
+  crashes and memory-unsafety bugs that real play reaches: games, saves and
+  scenarios made by the game or its editor, and messages from another copy of
+  the game. Do not accommodate states that only hand-crafted or corrupted files
+  can hold; a panic or the original's own crash there is fine. Record
+  deliberate departures in `docs/re/departures.md`.
 - **Loop pacing:**
   - *Clock-spin loops:* replace busy-waits only with
     `civ3_core::timer::wait_until` and a proven spin token

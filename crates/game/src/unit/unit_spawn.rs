@@ -15,7 +15,6 @@ use crate::map::occupancy::occupier_at;
 use crate::net::mp_object::MpObject;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
-use crate::player::player_queries::array_at_mut;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_unit, scenario};
 use crate::unit::{Unit, UnitRef};
@@ -251,9 +250,11 @@ impl Player {
 				p.units_by_strategy[s as usize] += 1;
 			}
 		}
-		if let Some(count) = array_at_mut(&mut p.unit_type_counts, r#type) {
-			*count += 1;
-		}
+		let counts = p
+			.unit_type_counts
+			.as_deref_mut()
+			.expect("the player's unit type counts");
+		counts[r#type as usize] += 1;
 		if army {
 			p.army_count += 1;
 		}

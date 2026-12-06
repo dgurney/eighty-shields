@@ -105,7 +105,7 @@ fn missing_entry(cx: &mut Cx<'_>, file: &[u8], out: &[u8]) {
 
 /// A player's race as the art's path reads it.
 fn race_of(cx: &Cx<'_>, player: i32) -> i32 {
-	crate::state::player(cx.gs, player as u32).race
+	cx.gs.players[player as usize].race
 }
 
 impl Scenario {

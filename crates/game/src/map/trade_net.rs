@@ -13,7 +13,6 @@ use crate::map::{Map, TileRef};
 use crate::net::multiplayer::is_multiplayer;
 use crate::path_finder::PathFinder;
 use crate::player::Player;
-use crate::player::player_queries::{array_at, array_at_mut};
 use crate::state::{Cx, GameState, scenario};
 use crate::trade_net::{Connections, PathFlag, PathStep, TradeNet};
 
@@ -506,14 +505,12 @@ impl TradeNet {
 					if !in_game(cx.gs, b) {
 						continue;
 					}
-					set_trade_byte(cx.gs, a, good, b, 2, 1);
+					*trade_byte(cx.gs, a, good, b, 2) = 1;
 					if a == b {
-						if let Some(spare) = spare_resource(cx.gs, a, good) {
-							*spare = 0;
-						}
-						set_trade_byte(cx.gs, a, good, a, 0, 0);
-					} else if trade_byte(cx.gs, a, good, b, 0) != 0 {
-						set_trade_byte(cx.gs, a, good, b, 2, 0);
+						spare_resources(cx.gs, a)[good as usize] = 0;
+						*trade_byte(cx.gs, a, good, a, 0) = 0;
+					} else if *trade_byte(cx.gs, a, good, b, 0) != 0 {
+						*trade_byte(cx.gs, a, good, b, 2) = 0;
 					}
 				}
 			}
@@ -536,12 +533,7 @@ impl TradeNet {
 			if owner == 0 {
 				continue;
 			}
-			// A territory past the players, or a colony's flag whose colony
-			// the list lacks (owner -1), has no city connected.
-			let city = t
-				.connected_city
-				.get(usize::from(owner))
-				.map_or(-1, |&c| i32::from(c));
+			let city = i32::from(t.connected_city[usize::from(owner)]);
 			if city == -1 {
 				continue;
 			}
@@ -590,15 +582,15 @@ impl TradeNet {
 				}
 				for b in 1u32..32 {
 					if !in_game(cx.gs, b)
-						|| trade_byte(cx.gs, a, good, b, 2) != 0
-						|| trade_byte(cx.gs, a, good, b, 1) == 0
+						|| *trade_byte(cx.gs, a, good, b, 2) != 0
+						|| *trade_byte(cx.gs, a, good, b, 1) == 0
 					{
 						continue;
 					}
-					set_trade_byte(cx.gs, a, good, b, 0, 0);
-					set_trade_byte(cx.gs, b, good, a, 0, 0);
-					set_trade_byte(cx.gs, a, good, b, 2, 1);
-					set_trade_byte(cx.gs, b, good, a, 2, 1);
+					*trade_byte(cx.gs, a, good, b, 0) = 0;
+					*trade_byte(cx.gs, b, good, a, 0) = 0;
+					*trade_byte(cx.gs, a, good, b, 2) = 1;
+					*trade_byte(cx.gs, b, good, a, 2) = 1;
 					let is_strategic = scenario::resource(cx.gs, good).is_strategic() as u8 != 0;
 					let kind = if is_strategic {
 						item_strategic
@@ -700,8 +692,8 @@ impl TradeNet {
 			if !in_game(gs, q) || given || q as i32 == player {
 				continue;
 			}
-			if trade_byte(gs, player as u32, good, q, 2) != 0
-				|| trade_byte(gs, player as u32, good, q, 1) != 0
+			if *trade_byte(gs, player as u32, good, q, 2) != 0
+				|| *trade_byte(gs, player as u32, good, q, 1) != 0
 			{
 				continue;
 			}
@@ -709,19 +701,18 @@ impl TradeNet {
 				continue;
 			}
 			given = true;
-			set_trade_byte(gs, player as u32, good, q, 2, 1);
-			set_trade_byte(gs, q, good, player as u32, 2, 1);
+			*trade_byte(gs, player as u32, good, q, 2) = 1;
+			*trade_byte(gs, q, good, player as u32, 2) = 1;
 		}
 		if given {
 			return;
 		}
-		if trade_byte(gs, player as u32, good, player as u32, 0) == 0 {
-			set_trade_byte(gs, player as u32, good, player as u32, 0, 1);
-			set_trade_byte(gs, player as u32, good, player as u32, 1, 1);
+		if *trade_byte(gs, player as u32, good, player as u32, 0) == 0 {
+			*trade_byte(gs, player as u32, good, player as u32, 0) = 1;
+			*trade_byte(gs, player as u32, good, player as u32, 1) = 1;
 		} else {
-			if let Some(spare) = spare_resource(gs, player as u32, good) {
-				*spare = spare.wrapping_add(1);
-			}
+			let spare = &mut spare_resources(gs, player as u32)[good as usize];
+			*spare = spare.wrapping_add(1);
 		}
 	}
 }
@@ -826,22 +817,20 @@ fn ring_joined(n: &[bool; 9]) -> bool {
 /// its own to give (1), and whether that copy is spoken for (2) [guess: how
 /// the three are read elsewhere]. A player's arrays exist whenever the
 /// scenario has resources (Player::allocate_arrays), which is when the
-/// trades' loops run, but for a player a corrupt save puts in the game
-/// without starting it, whose bytes read 0 and are written nowhere.
-fn trade_byte(gs: &GameState, player: u32, good: i32, other: u32, k: u32) -> u8 {
-	let at = ((good as u32 * 32 + other) * 3 + k) as i32;
-	array_at(&gs.players[player as usize].unknown_1614, at).unwrap_or(0)
+/// trades' loops run.
+fn trade_byte(gs: &mut GameState, player: u32, good: i32, other: u32, k: u32) -> &mut u8 {
+	let trades = gs.players[player as usize]
+		.unknown_1614
+		.as_mut()
+		.expect("a player's trades of the resources");
+	&mut trades[((good as u32 * 32 + other) * 3 + k) as i32 as usize]
 }
 
-fn set_trade_byte(gs: &mut GameState, player: u32, good: i32, other: u32, k: u32, value: u8) {
-	let at = ((good as u32 * 32 + other) * 3 + k) as i32;
-	if let Some(byte) = array_at_mut(&mut gs.players[player as usize].unknown_1614, at) {
-		*byte = value;
-	}
-}
-
-fn spare_resource(gs: &mut GameState, player: u32, good: i32) -> Option<&mut u8> {
-	array_at_mut(&mut gs.players[player as usize].spare_resources, good)
+fn spare_resources(gs: &mut GameState, player: u32) -> &mut [u8] {
+	gs.players[player as usize]
+		.spare_resources
+		.as_mut()
+		.expect("a player's spare resources")
 }
 
 /// A deal's items of a strategic and a luxury resource, which a trade that

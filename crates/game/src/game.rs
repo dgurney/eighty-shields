@@ -586,14 +586,7 @@ impl Game {
 				divide_error("Game::ai_diplomacy");
 			}
 			let p = sum % last + 1;
-			// A turn below 0, which only an edited save gives, moves the
-			// start before the players: those it names negotiate nothing,
-			// where the original reads before the players.
-			let Some(player) = cx.gs.players.get(p as u32 as usize) else {
-				i += 1;
-				continue;
-			};
-			let bit = 1u32 << (player.id as u32 & 31);
+			let bit = 1u32 << (cx.gs.players[p as usize].id as u32 & 31);
 			if cx.gs.game.player_bits & bit != 0 && cx.gs.game.human_players & bit == 0 {
 				Player::negotiate_all(cx, p);
 				last = cx.gs.game.last_player;

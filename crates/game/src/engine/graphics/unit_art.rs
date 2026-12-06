@@ -82,7 +82,7 @@ fn with_animation<R>(
 
 /// A player's race, as UnitArt::load_animation reads it.
 fn race_of(gs: &GameState, player: i32) -> i32 {
-	crate::state::player(gs, player as u32).race
+	gs.players[player as usize].race
 }
 
 /// The art a unit's animation holds, which every unit placed has.

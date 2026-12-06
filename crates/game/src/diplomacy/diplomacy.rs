@@ -5,7 +5,6 @@ use civ3_base::x86::bit;
 
 use crate::diplomacy::attitude::flavors;
 use crate::player::Player;
-use crate::player::player_queries::array_at;
 use crate::state::game::player_in_game;
 use crate::state::{GameState, scenario};
 
@@ -53,10 +52,12 @@ fn pact(treaty: u32) -> bool {
 
 /// A byte of its resource trades. A player in the game has its trades
 /// wherever the scenario has resources (Player::allocate_arrays), which is
-/// when the loops below read them, but for a player a corrupt save puts in
-/// the game without starting it, whose bytes read 0.
+/// when the loops below read them.
 fn trade(gs: &GameState, p: i32, at_byte: u32) -> u8 {
-	array_at(&gs.players[at(p)].unknown_1614, at_byte as i32).unwrap_or(0)
+	gs.players[at(p)]
+		.unknown_1614
+		.as_deref()
+		.expect("a player's trades of the resources")[at_byte as i32 as usize]
 }
 
 /// Whether it trades a resource with q, as trades_resource_with reads it.

@@ -21,7 +21,6 @@ use crate::city::City;
 use crate::map::{Map, Tile, TileRef};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
-use crate::player::player_queries::array_at;
 use crate::replay::Replay;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_city, player, player_mut, scenario};
@@ -591,8 +590,11 @@ impl Map {
 					// wonder, as far as this placing goes.
 					let has_it = match owner.filter(|p| (0..player_count_max).contains(p)) {
 						Some(p) => {
-							let cities = &player(cx.gs, p as u32).small_wonder_cities;
-							array_at(cities, b).unwrap_or(-1) != -1
+							let cities = player(cx.gs, p as u32)
+								.small_wonder_cities
+								.as_ref()
+								.expect("the player's small wonders");
+							cities[b as usize] != -1
 						}
 						None => true,
 					};

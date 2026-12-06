@@ -64,7 +64,7 @@ const unset_fields: [&str; 21] = [
 
 /// The install's scenario files, by their path from the install, in byte
 /// order.
-pub(crate) fn scenario_files(install: &Path) -> Vec<String> {
+fn scenario_files(install: &Path) -> Vec<String> {
 	fn walk(dir: &Path, base: &Path, out: &mut Vec<String>) {
 		let Ok(entries) = std::fs::read_dir(dir) else {
 			return;

@@ -157,16 +157,9 @@ impl Scenario {
 		let count = read_header(file);
 		self.resize_difficulties(count as i32);
 		for i in 0..self.difficulty_count {
-			if !read_record(
-				&mut self.difficulties,
-				i as u32 as usize,
-				file,
-				|r, file| {
-					r.read(file);
-				},
-			) {
-				break;
-			}
+			read_record(&mut self.difficulties, i as u32 as usize, |r| {
+				r.read(file);
+			});
 		}
 		let version = Version::of(self);
 		let difficulties = &mut self.difficulties;
@@ -220,11 +213,9 @@ impl Scenario {
 		let s = &mut *cx.gs.scenario;
 		s.resize_espionage(count as i32);
 		for i in 0..s.espionage_count {
-			if !read_record(&mut s.espionage, i as u32 as usize, file, |r, file| {
+			read_record(&mut s.espionage, i as u32 as usize, |r| {
 				r.read(file);
-			}) {
-				break;
-			}
+			});
 		}
 		if Version::of(s).unrounded_below(2.10) {
 			debug_output(str_espn_2_10.get());
@@ -273,11 +264,9 @@ impl Scenario {
 		}
 		let s = &mut *cx.gs.scenario;
 		for i in 0..count as i32 {
-			if !read_record(&mut s.worker_jobs, i as u32 as usize, file, |r, file| {
+			read_record(&mut s.worker_jobs, i as u32 as usize, |r| {
 				r.read(file);
-			}) {
-				break;
-			}
+			});
 		}
 		if Version::of(s).unrounded_below(11.15) {
 			debug_output(str_tfrm_11_15.get());
@@ -300,12 +289,10 @@ impl Scenario {
 		self.first_human_player = -1;
 		for i in 0..self.leader_count {
 			let mut human = 0;
-			if !read_record(&mut self.leaders, i as u32 as usize, file, |r, file| {
+			read_record(&mut self.leaders, i as u32 as usize, |r| {
 				r.read(file);
 				human = r.human;
-			}) {
-				break;
-			}
+			});
 			if human != 0 && self.first_human_player == -1 {
 				self.first_human_player = i;
 			}
@@ -324,11 +311,9 @@ impl Scenario {
 		let count = read_header(file);
 		self.resize_units(count as i32);
 		for i in 0..self.unit_count {
-			if !read_record(&mut self.units, i as u32 as usize, file, |r, file| {
+			read_record(&mut self.units, i as u32 as usize, |r| {
 				r.read(file);
-			}) {
-				break;
-			}
+			});
 		}
 		if Version::of(self).unrounded_below(11.07) {
 			debug_output(str_unit_11_07.get());
@@ -351,11 +336,9 @@ impl Scenario {
 		let s = &mut *cx.gs.scenario;
 		s.resize_world_sizes(count as i32);
 		for i in 0..s.world_size_count {
-			if !read_record(&mut s.world_sizes, i as u32 as usize, file, |r, file| {
+			read_record(&mut s.world_sizes, i as u32 as usize, |r| {
 				r.read(file);
-			}) {
-				break;
-			}
+			});
 		}
 	}
 }

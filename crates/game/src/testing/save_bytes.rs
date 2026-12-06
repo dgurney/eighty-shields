@@ -133,10 +133,10 @@ fn u32_at(data: &[u8], at: usize) -> u32 {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Record {
-	pub(crate) at: usize,
-	pub(crate) tag: [u8; 4],
-	pub(crate) size: usize,
+struct Record {
+	at: usize,
+	tag: [u8; 4],
+	size: usize,
 }
 
 fn ranges_of(table: &[Ranges], tag: &[u8; 4], size: usize) -> &'static [(usize, usize)] {
@@ -149,7 +149,7 @@ fn ranges_of(table: &[Ranges], tag: &[u8; 4], size: usize) -> &'static [(usize, 
 /// The records of the file: a known FOURCC with a plausible size, not one
 /// that starts in the unset bytes of a record before it (save.rs's
 /// `records` of one file).
-pub(crate) fn records(a: &[u8]) -> Vec<Record> {
+fn records(a: &[u8]) -> Vec<Record> {
 	let mut out = Vec::new();
 	let mut unset_so_far: Vec<(usize, usize)> = Vec::new();
 	for p in 0..a.len().saturating_sub(7) {
