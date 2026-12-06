@@ -158,7 +158,7 @@ if [[ $mode == setup ]]; then
 set -euo pipefail
 sudo apt-get update
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
-	build-essential clang libclang-dev cmake ninja-build git rsync pkg-config nasm ccache gdb strace \
+	build-essential cmake ninja-build git rsync pkg-config ccache gdb strace \
 	libvulkan-dev libx11-dev libxext-dev libxrandr-dev \
 	libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
 	libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev \

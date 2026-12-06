@@ -1,6 +1,6 @@
 use std::env;
-use std::mem;
-use std::path::PathBuf;
+use std::fs::File;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::thread;
@@ -13,19 +13,18 @@ use civ3_core::{
 };
 use civ3_window::display;
 
+use crate::bink::{AudioDecoder, AudioPacket, Reader, VideoDecoder};
 use crate::clock::{AudioTime, PlaybackClock, PullClock};
-use crate::ffmpeg::{AudioSpec, Decoder, Frame, Input, Packet, Samples, VideoSpec};
 use crate::video::{self, Coefficients};
 use crate::wav::Dump;
 
 pub(crate) struct Movie {
-	input: Input,
-	packet: Packet,
-	video: Decoder,
+	reader: Reader<File>,
+	video: VideoDecoder,
+	// Whether a frame has decoded yet: until one has, nothing is drawn.
+	decoded: bool,
 	audio: Option<Audio>,
 	spec: VideoSpec,
-	scratch: Frame,
-	picture: Frame,
 	pixels: Vec<u32>,
 	origin: (i64, i64),
 	current: u32,
@@ -41,13 +40,20 @@ struct AudioOutput {
 	clock: Arc<PullClock>,
 }
 
+struct VideoSpec {
+	width: u32,
+	height: u32,
+	frames: u32,
+	fps_num: u32,
+	fps_den: u32,
+}
+
 struct Audio {
-	decoder: Decoder,
-	spec: AudioSpec,
+	decoder: AudioDecoder,
 	output: Option<AudioOutput>,
 	latency: f64,
 	dump: Option<Dump>,
-	interleaved: Vec<f32>,
+	samples: Vec<f32>,
 }
 
 fn intro(name: &[u8]) -> bool {
@@ -90,10 +96,9 @@ pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> Option<Mov
 		} else {
 			resolve_path(guest, false)
 		};
-	let result = path.map_err(String::from).and_then(|path| {
-		crate::ffmpeg::init_log();
-		Movie::open(&civ3_io::host_bytes(path.as_os_str()), x, y)
-	});
+	let result = path
+		.map_err(String::from)
+		.and_then(|path| Movie::open(&path, x, y));
 	match result {
 		Ok(movie) => {
 			let VideoSpec {
@@ -138,15 +143,14 @@ pub(crate) fn frame(movie: &mut Movie) -> bool {
 			output.playback.resume();
 		}
 	}
-	if let Some(picture) = movie.picture.picture(&movie.spec) {
-		let coefficients = Coefficients::bt601(picture.full_range);
+	if movie.decoded {
+		let (luma, u, v) = (movie.video.y(), movie.video.u(), movie.video.v());
 		for (y, out) in movie
 			.pixels
 			.chunks_exact_mut(movie.spec.width as usize)
 			.enumerate()
 		{
-			let (luma, u, v) = picture.row(y);
-			coefficients.convert_row(out, luma, u, v);
+			Coefficients::BT601.convert_row(out, luma.row(y), u.row(y / 2), v.row(y / 2));
 		}
 	}
 	present_frame(movie);
@@ -181,15 +185,33 @@ fn present_frame(movie: &Movie) {
 }
 
 impl Movie {
-	fn open(path: &[u8], x: i32, y: i32) -> Result<Self, String> {
-		let input = Input::open(path)?;
-		let stream = input.video().ok_or("no video stream")?;
-		let spec = stream.video_spec().ok_or("bad header")?;
-		let video = Decoder::open(stream)?;
-		let audio = input
-			.audio()
-			.and_then(|stream| match Decoder::open(stream) {
-				Ok(decoder) => Audio::open(decoder),
+	fn open(path: &Path, x: i32, y: i32) -> Result<Self, String> {
+		let file = File::open(path).map_err(|error| error.to_string())?;
+		let reader = Reader::open(file).map_err(|error| error.to_string())?;
+		let header = reader.header();
+		let spec = VideoSpec {
+			width: header.width,
+			height: header.height,
+			frames: header.frames,
+			fps_num: header.fps_num,
+			fps_den: header.fps_den,
+		};
+		let video = VideoDecoder::new(
+			header.width,
+			header.height,
+			header.revision,
+			header.video_flags,
+		)
+		.map_err(|error| error.to_string())?;
+		// Only the first track plays, as in every game movie.
+		let audio = header.tracks.first().and_then(|track| {
+			let decoder = if track.playable() {
+				AudioDecoder::new(track.rate(), track.channels(), track.dct())
+			} else {
+				Err(crate::bink::Error::new("not Bink Audio"))
+			};
+			match decoder {
+				Ok(decoder) => Some(Audio::open(decoder)),
 				Err(error) => {
 					log(
 						Level::Warn,
@@ -197,10 +219,8 @@ impl Movie {
 					);
 					None
 				}
-			});
-		let packet = Packet::new().map_err(|error| error.to_string())?;
-		let scratch = Frame::new().map_err(|error| error.to_string())?;
-		let picture = Frame::new().map_err(|error| error.to_string())?;
+			}
+		});
 		let window = civ3_window::bounds().unwrap_or_default();
 		let origin = (
 			i64::from(x) + i64::from(window.left),
@@ -208,13 +228,11 @@ impl Movie {
 		);
 		let pixels = vec![0; spec.width as usize * spec.height as usize];
 		Ok(Self {
-			input,
-			packet,
+			reader,
 			video,
+			decoded: false,
 			audio,
 			spec,
-			scratch,
-			picture,
 			pixels,
 			origin,
 			current: 0,
@@ -233,55 +251,42 @@ impl Movie {
 
 	fn read_frame(&mut self) -> bool {
 		let number = self.current + 1;
-		loop {
-			if let Err(error) = self.input.read(&mut self.packet) {
-				if !error.is_eof() {
-					log(
-						Level::Warn,
-						format_args!("bink: read error before frame {number}: {error}"),
-					);
-				}
+		let frame = match self.reader.read_frame(self.current) {
+			Ok(frame) => frame,
+			Err(error) => {
+				log(
+					Level::Warn,
+					format_args!("bink: read error before frame {number}: {error}"),
+				);
 				return false;
 			}
-			if let Some(audio) = &mut self.audio
-				&& self.packet.index() == audio.decoder.index()
-			{
-				audio.decode(&self.packet, &mut self.scratch, number);
-			}
-			if self.packet.index() != self.video.index() {
-				continue;
-			}
-
-			// One video packet is one frame. A broken frame keeps the last picture.
-			match self
-				.video
-				.send(&self.packet)
-				.and_then(|()| self.video.receive(&mut self.scratch))
-			{
-				Ok(()) if self.scratch.picture(&self.spec).is_some() => {
-					mem::swap(&mut self.picture, &mut self.scratch);
-					self.scratch.clear();
+		};
+		// A broken frame keeps the last picture.
+		match frame.split(0) {
+			Ok((packet, video)) => {
+				if let (Some(audio), Some(packet)) = (&mut self.audio, packet) {
+					audio.decode(packet, number);
 				}
-				Ok(()) => log(
-					Level::Warn,
-					format_args!("bink: unexpected video format in frame {number}"),
-				),
-				Err(error) => log(Level::Warn, format_args!("bink: frame {number}: {error}")),
+				match self.video.decode(video) {
+					Ok(()) => self.decoded = true,
+					Err(error) => log(Level::Warn, format_args!("bink: frame {number}: {error}")),
+				}
 			}
-			self.current = number;
-			return true;
+			Err(error) => log(Level::Warn, format_args!("bink: frame {number}: {error}")),
 		}
+		self.current = number;
+		true
 	}
 }
 
 impl Audio {
-	fn open(decoder: Decoder) -> Option<Self> {
-		let spec = decoder.audio_spec()?;
+	fn open(decoder: AudioDecoder) -> Self {
+		let (channels, rate) = (decoder.channels(), decoder.rate());
 		let dump = env::var_os("CIV3R_BINK_AUDIO_DUMP")
 			.filter(|path| !path.is_empty())
 			.and_then(|path| {
-				let path = std::path::Path::new(&path);
-				match Dump::open(path, spec.channels, spec.rate) {
+				let path = Path::new(&path);
+				match Dump::open(path, channels, rate) {
 					Ok(dump) => {
 						log(
 							Level::Info,
@@ -298,73 +303,47 @@ impl Audio {
 					}
 				}
 			});
-		let output = AudioOutput::open(spec.channels, spec.rate);
+		let output = AudioOutput::open(channels, rate);
 		let latency = output
 			.as_ref()
 			.map_or(0.0, |output| output.playback.latency());
-		Some(Self {
+		Self {
 			decoder,
-			spec,
 			output,
 			latency,
 			dump,
-			interleaved: Vec::new(),
-		})
+			samples: Vec::new(),
+		}
 	}
 
 	fn timing(&self) -> Option<AudioTime> {
 		let output = self.output.as_ref()?;
 		Some(AudioTime {
 			anchor: output.clock.anchor(),
-			bytes_per_frame: size_of::<f32>() as u32 * u32::from(self.spec.channels),
-			rate: self.spec.rate,
+			bytes_per_frame: size_of::<f32>() as u32 * u32::from(self.decoder.channels()),
+			rate: self.decoder.rate(),
 			latency: self.latency,
 		})
 	}
 
-	fn decode(&mut self, packet: &Packet, scratch: &mut Frame, number: u32) {
-		// A Bink audio packet can yield several blocks.
-		let mut result = self.decoder.send(packet);
-		while result.is_ok() {
-			result = self.decoder.receive(scratch);
-			if result.is_err() {
-				break;
-			}
-			if let Some(samples) = scratch.samples(self.spec) {
-				self.queue(samples);
-			} else {
-				log(
-					Level::Warn,
-					format_args!("bink: unexpected audio format before frame {number}"),
-				);
-			}
-			scratch.clear();
-		}
-		if let Err(error) = result
-			&& !error.needs_packet()
-		{
+	// A bad packet is skipped whole.
+	fn decode(&mut self, packet: AudioPacket<'_>, number: u32) {
+		self.samples.clear();
+		if let Err(error) = self.decoder.decode(packet, &mut self.samples) {
 			log(
 				Level::Warn,
 				format_args!("bink: audio before frame {number}: {error}"),
 			);
+			return;
 		}
-	}
-
-	fn queue(&mut self, samples: Samples<'_>) {
-		let samples = match samples {
-			Samples::Packed(samples) => samples,
-			Samples::StereoPlanar(left, right) => {
-				self.interleaved.clear();
-				self.interleaved
-					.extend(left.iter().zip(right).flat_map(|(&l, &r)| [l, r]));
-				&self.interleaved
-			}
-		};
+		if self.samples.is_empty() {
+			return;
+		}
 		if let Some(output) = self.output.as_ref() {
-			output.queue(samples);
+			output.queue(&self.samples);
 		}
 		if let Some(dump) = &mut self.dump
-			&& let Err(error) = dump.write(samples)
+			&& let Err(error) = dump.write(&self.samples)
 		{
 			log(
 				Level::Warn,

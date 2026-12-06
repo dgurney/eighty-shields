@@ -9,9 +9,10 @@ civ3-audio = { path = "../audio" }
 civ3-core = { path = "../core" }
 civ3-io = { path = "../io" }
 civ3-window = { path = "../window" }
-ffmpeg-sys-next = { version = "9.1.1", default-features = false, features = ["avformat"] }
 hound = "3.5"
-libc = "0.2"
+realfft = "3.5.1"
+rustdct = "0.7.1"
 
 [dev-dependencies]
+crc32fast = "1.5.6"
 tempfile = "3"

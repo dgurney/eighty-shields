@@ -1,10 +1,9 @@
 {
-  "$comment": "Windows only (CMakePresets.json): the libraries Linux and macOS take from the system, and FFmpeg, whose configure script needs a POSIX shell that vcpkg provides.",
+  "$comment": "Windows only (CMakePresets.json): the libraries Linux and macOS take from the system.",
   "name": "civ3remaster",
   "version-string": "0.1.0",
   "builtin-baseline": "67972e92edd181d433927b42d8ab4bfa52ac164a",
   "dependencies": [
-    { "name": "sdl3", "features": [ "vulkan" ], "platform": "windows" },
-    { "name": "ffmpeg", "default-features": false, "features": [ "avcodec", "avformat" ], "platform": "windows" }
+    { "name": "sdl3", "features": [ "vulkan" ], "platform": "windows" }
   ]
 }

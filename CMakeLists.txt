@@ -10,7 +10,7 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
 endif()
 # The game is Rust, which cargo builds as one static library (platform/main);
 # the C compiler builds what C remains (the build's stamps, the shared pool's
-# slots, FFmpeg and SDL3) and links the executable.
+# slots, and SDL3) and links the executable.
 project(civ3remaster LANGUAGES C)
 # tools/bundle-ios.sh makes the iOS app out of a plain executable.
 if(IOS)
@@ -78,9 +78,8 @@ add_custom_target(build_version
 	COMMENT "The build's version"
 	VERBATIM)
 
-# What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake), kept
-# by what it is made from, so that other build directories and checkouts take
-# it instead of making it again.
+# What builds share, in the user's cache: the shared pool's slot helper and
+# ccache's directory.
 set(CIV3_CACHE_DIR "" CACHE PATH "Where builds keep what they share (default: civ3-remaster/ in the user's cache)")
 if(CIV3_CACHE_DIR)
 	set(CIV3_CACHE_ROOT "${CIV3_CACHE_DIR}")
@@ -209,28 +208,6 @@ foreach(sdl3 SDL3::SDL3-shared SDL3::SDL3-static)
 		break()
 	endif()
 endforeach()
-# FFmpeg's headers, which bindgen reads; CMake links its archives.
-set(rust_ffmpeg_env "FFMPEG_DIR=${ffmpeg_prefix}")
-if(IOS)
-	set(rust_bindgen_sdk "${ffmpeg_sysroot}")
-elseif(APPLE AND CMAKE_OSX_SYSROOT)
-	set(rust_bindgen_sdk "${CMAKE_OSX_SYSROOT}")
-	if(NOT IS_ABSOLUTE "${rust_bindgen_sdk}")
-		execute_process(COMMAND xcrun --sdk "${rust_bindgen_sdk}" --show-sdk-path
-			OUTPUT_VARIABLE rust_bindgen_sdk OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
-	endif()
-endif()
-if(rust_bindgen_sdk)
-	list(APPEND rust_ffmpeg_env "BINDGEN_EXTRA_CLANG_ARGS_${rust_env_target}=-isysroot \"${rust_bindgen_sdk}\"")
-elseif(WIN32 AND rust_arch STREQUAL "x86_64")
-	# Windows headers can pull in Clang's AMX intrinsics. Bindgen emits a
-	# tile type that is both packed and aligned, which Rust rejects.
-	string(JOIN " " rust_bindgen_args
-		-D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H
-		-D__AMXFP8INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_AVX512INTRIN_H)
-	list(APPEND rust_ffmpeg_env "BINDGEN_EXTRA_CLANG_ARGS_${rust_env_target}=${rust_bindgen_args}")
-endif()
-list(APPEND rust_env ${rust_ffmpeg_env})
 if(CMAKE_OSX_DEPLOYMENT_TARGET)
 	if(IOS)
 		list(APPEND rust_env "IPHONEOS_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
@@ -281,8 +258,8 @@ target_compile_options(build_stamp PRIVATE ${CIV3_WARNINGS})
 
 # The game: cargo builds civ3-main (platform/main, which holds the process's
 # main and runs the launcher, crates/app) as one static library, and the C
-# compiler links it with the stamp library, SDL3, FFmpeg and the host's
-# libraries into Civ3Remaster.
+# compiler links it with the stamp library, SDL3 and the host's libraries
+# into Civ3Remaster.
 set(rust_game_lib "${rust_target_dir}/${rust_target}/${rust_profile_dir}/${CMAKE_STATIC_LIBRARY_PREFIX}civ3_main${CMAKE_STATIC_LIBRARY_SUFFIX}")
 file(GLOB_RECURSE rust_game_sources CONFIGURE_DEPENDS
 	"${CMAKE_SOURCE_DIR}/platform/*.rs" "${CMAKE_SOURCE_DIR}/platform/*/Cargo.toml"
@@ -299,12 +276,11 @@ add_custom_command(OUTPUT "${rust_game_lib}"
 	DEPENDS ${rust_game_sources} Cargo.toml Cargo.lock .cargo/config.toml ${rust_game_shaders}
 	VERBATIM)
 add_custom_target(build_rust_game DEPENDS "${rust_game_lib}")
-add_dependencies(build_rust_game ffmpeg)
 add_library(rust_game STATIC IMPORTED)
 set_target_properties(rust_game PROPERTIES IMPORTED_LOCATION "${rust_game_lib}")
 add_dependencies(rust_game build_rust_game)
 # The archive calls each of these, so they come after it in the link.
-target_link_libraries(rust_game INTERFACE build_stamp ffmpeg SDL3::SDL3)
+target_link_libraries(rust_game INTERFACE build_stamp SDL3::SDL3)
 if(WIN32)
 	target_link_libraries(rust_game INTERFACE ws2_32 iphlpapi userenv dbghelp ntdll)
 elseif(IOS)
@@ -464,7 +440,7 @@ endif()
 
 # The game runs on the install to its first screen and leaves it on its
 # scripted session's quit (SDL's video, the settings, the scripted session,
-# the VFS and FFmpeg linked and running, the game's objects made and
+# the VFS running, the game's objects made and
 # WinMain started), and the launcher refuses an argument it does not know
 # and a folder without the game.
 foreach(case start usage install)

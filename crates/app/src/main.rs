@@ -260,10 +260,7 @@ fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	let Stamp { commit, inputs_key } = version::stamp();
 	log(
 		Level::Info,
-		format_args!(
-			"Civ3 Remaster build {commit}, inputs key {inputs_key}, FFmpeg {}",
-			civ3_movie::ffmpeg_version()
-		),
+		format_args!("Civ3 Remaster build {commit}, inputs key {inputs_key}"),
 	);
 	Ok(())
 }
