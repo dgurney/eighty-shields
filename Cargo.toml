@@ -22,6 +22,7 @@ members = [
 	"tools/checks",
 	"tools/game-icon",
 	"tools/game-runs",
+	"tools/slot",
 ]
 resolver = "3"
 

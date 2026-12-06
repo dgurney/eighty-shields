@@ -15,6 +15,7 @@ png = "0.18"
 rustix = { version = "1", features = ["event", "net", "use-libc"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+civ3-slot = { path = "../../tools/slot" }
 libc = "0.2"
 
 [dev-dependencies]

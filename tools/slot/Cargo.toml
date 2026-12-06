@@ -1,0 +1,16 @@
+[package]
+name = "civ3-slot"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The build and test slots that checkouts share: a library and the civ3-slot launcher"
+
+[[bin]]
+name = "civ3-slot"
+path = "src/main.rs"
+
+# The pool is Unix's alone: elsewhere the library is empty and the launcher
+# only says so.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1", features = ["fs", "process", "time", "use-libc"] }

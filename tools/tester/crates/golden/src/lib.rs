@@ -523,7 +523,7 @@ fn slot_cmd(argv: &[String]) -> i32 {
     use std::os::unix::process::CommandExt;
     let [all, separator, cmd, args @ ..] = argv else { die(USAGE) };
     if all != "--slots=all" || separator != "--" { die(USAGE); }
-    let slots = slots::Slots::acquire(0).unwrap_or_else(|e| {
+    let slots = slots::Slots::acquire(slots::Request::All).unwrap_or_else(|e| {
         heavy::stop_if_draining("waiting for slots");
         die(&e);
     });

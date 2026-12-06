@@ -505,7 +505,7 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
     // One slot for the whole play: the harness steps one game at a time, so its
     // games together use about 0.6 of a CPU (107 CPU-s over 179 s of the 35
     // sessions' play, on a 24-thread Ryzen 9 9900X), its peers mostly waiting.
-    let slots = crate::slots::Slots::acquire(1)?;
+    let slots = crate::slots::Slots::acquire(crate::slots::Request::ONE)?;
     let limit = std::env::var("CIV3R_SESSION_TIMEOUT").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1800);
     let deadline = Instant::now() + if limit == 0 { Duration::from_secs(u64::MAX / 4) } else { Duration::from_secs(limit) };
     io(&socks, std::fs::create_dir_all(&socks))?;

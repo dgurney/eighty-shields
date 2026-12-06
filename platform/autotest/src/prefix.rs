@@ -1,7 +1,7 @@
 //! Linux headless replay snapshots. The audit runs before any branch is forked.
 use std::cell::RefCell;
 use std::env;
-use std::ffi::{CString, OsStr, c_int};
+use std::ffi::{CString, OsStr};
 use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -11,60 +11,9 @@ use std::path::{Path, PathBuf};
 
 use civ3_core::{clock, instance_lock, log, process};
 use civ3_io::{config, file, vfs};
+use civ3_slot::{Request, Slots};
 
 use crate::path_from_bytes;
-
-// The shared pool's slots (tools/slot/civ3_slot.c), which the executable
-// links on Linux.
-#[repr(C)]
-struct Slots {
-	_private: [u8; 0],
-}
-
-unsafe extern "C" {
-	fn civ3_slots_acquire_first(cancelled: Option<unsafe extern "C" fn() -> c_int>) -> *mut Slots;
-	fn civ3_slots_fds(slots: *const Slots, count: *mut usize) -> *const c_int;
-	fn civ3_slots_release(slots: *mut Slots);
-}
-
-// A slot of the pool, held until dropped.
-struct Slot(std::ptr::NonNull<Slots>);
-
-impl Slot {
-	// The first slot that frees, or none where the root's own freed first.
-	fn acquire() -> Option<Self> {
-		// SAFETY: the callback has the signature the library calls it with.
-		let slots = unsafe { civ3_slots_acquire_first(Some(root_slot_free)) };
-		if let Some(slots) = std::ptr::NonNull::new(slots) {
-			return Some(Self(slots));
-		}
-		if io::Error::last_os_error().raw_os_error() == Some(libc::ECANCELED) {
-			return None;
-		}
-		log::fatal(format_args!("prefix: cannot take a slot for a suffix"))
-	}
-
-	fn descriptors(&self) -> &[RawFd] {
-		let mut count = 0;
-		// SAFETY: the library returns the slot's descriptors, which live as
-		// long as it is held.
-		unsafe {
-			let fds = civ3_slots_fds(self.0.as_ptr(), &mut count);
-			if fds.is_null() {
-				&[]
-			} else {
-				std::slice::from_raw_parts(fds, count)
-			}
-		}
-	}
-}
-
-impl Drop for Slot {
-	fn drop(&mut self) {
-		// SAFETY: this owner releases the slot once.
-		unsafe { civ3_slots_release(self.0.as_ptr()) };
-	}
-}
 
 fn guest_descriptors() -> Vec<RawFd> {
 	file::descriptors()
@@ -133,9 +82,6 @@ impl Plan {
 
 thread_local! {
 	static PLAN: RefCell<Option<Plan>> = RefCell::new(Plan::load());
-	// The C slot API takes a context-free callback. This is populated only
-	// while waiting for a slot. The scheduler is back on the stack at fork.
-	static SLOT_WAIT: RefCell<Option<Scheduler>> = const { RefCell::new(None) };
 }
 
 fn decline(why: &str) -> ! {
@@ -343,7 +289,7 @@ fn detach_files(
 	from: &Path,
 	to: &Path,
 	slots: Option<[RawFd; 2]>,
-	branch_slots: &[RawFd],
+	branch_slots: &[OwnedFd],
 ) -> io::Result<()> {
 	let guests = guest_descriptors();
 	let instance_lock = instance_lock::descriptor();
@@ -355,7 +301,9 @@ fn detach_files(
 			continue;
 		};
 		// Keep the worker's slot if the root is killed during this branch.
-		if branch_slots.contains(&fd) || slot_descriptor(fd, slots, &metadata) {
+		if branch_slots.iter().any(|slot| slot.as_raw_fd() == fd)
+			|| slot_descriptor(fd, slots, &metadata)
+		{
 			continue;
 		}
 		let path = fs::read_link(descriptor_path(fd))?;
@@ -445,16 +393,13 @@ impl Scheduler {
 	fn running(&self) -> bool {
 		self.live.iter().any(|&pid| pid != 0)
 	}
-}
 
-// Whether the root's own slot is free: the suffix running in it has ended.
-unsafe extern "C" fn root_slot_free() -> c_int {
-	SLOT_WAIT.with_borrow_mut(|scheduler| {
-		let scheduler = scheduler.as_mut().unwrap();
-		let index = scheduler.in_root_slot;
-		while scheduler.live[index] != 0 && scheduler.reap(libc::WNOHANG) {}
-		i32::from(scheduler.live[index] == 0)
-	})
+	// Whether the root's own slot is free: the suffix running in it has ended.
+	fn root_slot_free(&mut self) -> bool {
+		let index = self.in_root_slot;
+		while self.live[index] != 0 && self.reap(libc::WNOHANG) {}
+		self.live[index] == 0
+	}
 }
 
 pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
@@ -482,9 +427,8 @@ pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
 		// In parallel, a suffix takes whichever frees first: the root's
 		// slot or a slot in the pool. Without a pool the root runs one at a time.
 		let slot = if slots.is_some() && index > 0 {
-			SLOT_WAIT.set(Some(scheduler));
-			let slot = Slot::acquire();
-			scheduler = SLOT_WAIT.take().unwrap();
+			let slot = Slots::acquire(Request::First, || scheduler.root_slot_free())
+				.unwrap_or_else(|error| fatal("cannot take a slot for a suffix", error));
 			if slot.is_none() {
 				scheduler.in_root_slot = index;
 			}
@@ -512,7 +456,7 @@ pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
 				.unwrap_or_else(|error| fatal("cannot open branch log", error));
 			copy_tree(from, &branch.overlay)
 				.unwrap_or_else(|error| fatal("cannot copy overlay", error));
-			let branch_slots = slot.as_ref().map_or(&[][..], Slot::descriptors);
+			let branch_slots = slot.as_ref().map_or(&[][..], Slots::fds);
 			detach_files(from, &branch.overlay, slots, branch_slots)
 				.unwrap_or_else(|error| fatal("cannot detach descriptor", error));
 			// The kernel releases the suffix's slot at process exit, after any

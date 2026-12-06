@@ -182,7 +182,8 @@ demand) and acquire the heavy-work lock:
 - **Prefix replay (Linux):** headless SP runs fork from a shared quiescent root
   process for common script prefixes (`CIV3R_PREFIX_REPLAY=0` disables;
   `CIV3R_PREFIX_CROSSCHECK=1` cross-checks against fresh runs).
-- **Caches:** the `civ3-slot` helper and ccache live in `~/.cache/civ3-remaster/`
+- **Caches:** the `civ3-slot` launcher (built by cargo when CMake configures,
+  keyed by its sources) and ccache live in `~/.cache/civ3-remaster/`
   (`CIV3_CACHE_DIR`, `-DCIV3_CCACHE=OFF`). Cargo artifacts live in
   `<build>/cargo`.
 

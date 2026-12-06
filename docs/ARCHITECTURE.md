@@ -71,7 +71,9 @@ Platform crates keep no game state; game crates call them directly as needed.
 - `tools/tester/crates/golden/` (`civ3-golden`, via `tools/tests/tool.sh`):
   golden replay, `golden gate`, save round-tripping, `savediff`, `savedebug`,
   `control`, and the heavy-work lock (`docs/testing.md`).
-- `tools/slot/`: shared build/test concurrency slot pool (`civ3-slot`).
+- `tools/slot/` (`civ3-slot`): the build/test concurrency slot pool that
+  checkouts share: a library for golden's games and prefix replay's suffixes,
+  and the launcher that CMake's compiles, links, and tests run through.
 - `tools/game-icon/` (`civ3-game-icon`): extracts the install's icon for the
   Linux desktop entry (`tools/install-linux.sh`).
 - `tools/hooks/`: git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`,

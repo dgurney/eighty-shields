@@ -2,25 +2,8 @@
 // crate leaves the program to link: they link SDL3 themselves (link_sdl3).
 // The link arguments apply to this crate's own test programs alone, not to
 // the executable that links it.
-//
-// The rule tests reach the scripted input's engine, whose Linux prefix
-// snapshots take the shared pool's slots (tools/slot/civ3_slot.c), which
-// the CMake build links into the executable: the test programs link it
-// themselves.
 fn main() {
 	link_sdl3();
-	if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-		let slot = "../../tools/slot";
-		println!("cargo:rerun-if-changed={slot}/civ3_slot.c");
-		println!("cargo:rerun-if-changed={slot}/civ3_slot.h");
-		let objects = cc::Build::new()
-			.file(format!("{slot}/civ3_slot.c"))
-			.define("CIV3_SLOT_LIBRARY", None)
-			.compile_intermediates();
-		for object in objects {
-			println!("cargo:rustc-link-arg-tests={}", object.display());
-		}
-	}
 }
 
 // The game's SDL3, which a CMake build names in CIV3_SDL3 (the one it built

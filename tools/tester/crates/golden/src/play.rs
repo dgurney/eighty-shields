@@ -259,7 +259,7 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
     }
     let limit = session_limit().map(|l| l * sessions as u32);
     let (status, late) = {
-        let slots = crate::slots::Slots::acquire(1)?;
+        let slots = crate::slots::Slots::acquire(crate::slots::Request::ONE)?;
         slots.inherit(&mut cmd, prefix.is_some());
         crate::usage::status(&mut cmd, &format!("golden-session:{n}"), limit).map_err(|e| format!("{}: {e}", exe.display()))?
     };

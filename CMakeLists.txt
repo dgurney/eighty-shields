@@ -9,8 +9,8 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
 	endif()
 endif()
 # The game is Rust, which cargo builds as one static library (platform/main);
-# the C compiler builds what C remains (the build's stamps, the shared pool's
-# slots, and SDL3) and links the executable.
+# the C compiler builds what C remains (the build's stamps and SDL3) and links
+# the executable.
 project(civ3remaster LANGUAGES C)
 # tools/bundle-ios.sh makes the iOS app out of a plain executable.
 if(IOS)
@@ -263,7 +263,8 @@ target_compile_options(build_stamp PRIVATE ${CIV3_WARNINGS})
 set(rust_game_lib "${rust_target_dir}/${rust_target}/${rust_profile_dir}/${CMAKE_STATIC_LIBRARY_PREFIX}civ3_main${CMAKE_STATIC_LIBRARY_SUFFIX}")
 file(GLOB_RECURSE rust_game_sources CONFIGURE_DEPENDS
 	"${CMAKE_SOURCE_DIR}/platform/*.rs" "${CMAKE_SOURCE_DIR}/platform/*/Cargo.toml"
-	"${CMAKE_SOURCE_DIR}/crates/*.rs" "${CMAKE_SOURCE_DIR}/crates/*/Cargo.toml")
+	"${CMAKE_SOURCE_DIR}/crates/*.rs" "${CMAKE_SOURCE_DIR}/crates/*/Cargo.toml"
+	"${CMAKE_SOURCE_DIR}/tools/slot/*.rs" "${CMAKE_SOURCE_DIR}/tools/slot/Cargo.toml")
 set(rust_game_shaders ${present_spirv} shaders/present.metal)
 if(CIV3_DEBUG_OVERLAY)
 	list(APPEND rust_game_shaders ${overlay_spirv} shaders/overlay.metal)
@@ -291,14 +292,6 @@ elseif(APPLE)
 	target_link_libraries(rust_game INTERFACE "-framework Security" "-framework SystemConfiguration")
 else()
 	target_link_libraries(rust_game INTERFACE ${CMAKE_DL_LIBS} m Threads::Threads)
-endif()
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-	# A prefix replay's root takes a slot of the shared pool for each suffix
-	# it plays beside the others (civ3-autotest).
-	add_library(civ3_slots STATIC tools/slot/civ3_slot.c)
-	target_compile_definitions(civ3_slots PRIVATE CIV3_SLOT_LIBRARY)
-	target_compile_options(civ3_slots PRIVATE ${CIV3_WARNINGS})
-	target_link_libraries(rust_game INTERFACE civ3_slots)
 endif()
 if(CIV3_COVERAGE)
 	# The profiler runtime that the instrumented archive calls, which rustc

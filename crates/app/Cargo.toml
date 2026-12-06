@@ -24,8 +24,5 @@ civ3-window = { path = "../../platform/window" }
 [target.'cfg(windows)'.dependencies]
 dunce = "1"
 
-[build-dependencies]
-cc = "1"
-
 [dev-dependencies]
 civ3-game = { path = "../game", features = ["testing"] }
