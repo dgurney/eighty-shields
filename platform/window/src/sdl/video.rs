@@ -5,7 +5,7 @@ use sdl3_sys::{hints::*, init::SDL_IsMainThread, properties::*, video::*};
 
 use civ3_io::config::Config;
 
-use super::{c_string, error};
+use super::{c_string, default_video_driver, error};
 
 // SDL retains the top-level window until process exit. Window methods obey
 // SDL's video-thread restrictions.
@@ -45,6 +45,9 @@ impl Window {
 			SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN,
 			true,
 		);
+		// SDL starts its video for a window when nothing has, as a test that
+		// makes the game's window without the game's start does.
+		default_video_driver();
 		let window = unsafe { SDL_CreateWindowWithProperties(properties.0) };
 		Self::from_raw(window).ok_or_else(error)
 	}
