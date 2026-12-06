@@ -1,11 +1,18 @@
 fn main() {
-	#[cfg(feature = "bridge")]
-	{
-		cxx_build::bridge("src/bridge.rs")
-			.include("../src")
-			.std("c++20")
-			.compile("civ3-overlay-bridge");
-		println!("cargo:rerun-if-changed=src/bridge.rs");
-		println!("cargo:rerun-if-changed=../src/video/overlay_native.h");
+	shader("CIV3_OVERLAY_VERT", "overlay.vert.spv");
+	shader("CIV3_OVERLAY_FRAG", "overlay.frag.spv");
+}
+
+// CMake compiles the shaders and names them in the environment; a build
+// without CMake has none.
+fn shader(variable: &str, name: &str) {
+	println!("cargo:rerun-if-env-changed={variable}");
+	let out = std::path::Path::new(&std::env::var_os("OUT_DIR").unwrap()).join(name);
+	match std::env::var_os(variable) {
+		Some(path) => {
+			println!("cargo:rerun-if-changed={}", path.to_string_lossy());
+			std::fs::copy(&path, &out).unwrap();
+		}
+		None => std::fs::write(&out, []).unwrap(),
 	}
 }

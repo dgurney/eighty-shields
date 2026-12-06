@@ -1,0 +1,180 @@
+//! The popup of a city's build done and its picker of the next build.
+
+use civ3_engine::graphics::snippets::{text_param_link, text_param_list, text_param_string};
+use civ3_game::biq::building::civilopedia_kind;
+use civ3_game::city::{City, CityRef};
+use civ3_game::interface::BuildChoice;
+use civ3_game::player::Player;
+use civ3_game::player::player_names::leader_title;
+use civ3_game::state::scenario;
+use civ3_game::unit::unit_screens::icon_index;
+
+use crate::choice_grid::ChoiceGridState;
+use crate::city::city_production_menu::city_production_picker;
+use crate::civilopedia::Civilopedia;
+use crate::controls::picker_classes::class_vtable;
+use crate::controls::scroll_bar::scroll_bar_defaults_large;
+use crate::dispatch;
+use crate::picker::{Picker, PickerClass, PickerRef};
+use crate::popup::{GamePopup, Popup};
+use crate::state::UiCx;
+
+civ3_base::string!(str_improvement_complete = b"IMPROVEMENT_COMPLETE");
+
+const none: u32 = 0xFFFFFFFF;
+
+/// A Civilopedia's picker made (`make_owned_window`'s zero-filled storage
+/// and its constructor: the picker's, then its vtable).
+fn make_picker(cx: &mut UiCx<'_>) -> PickerRef {
+	let picker = cx
+		.ui
+		.windows
+		.make_picker(cx.es, PickerClass::CivilopediaPicker);
+	Picker::construct(cx, picker);
+	cx.ui.windows.pickers[picker].picker.vtable = class_vtable(&PickerClass::CivilopediaPicker);
+	picker
+}
+
+/// The picker deleted (its destructor: its vtable, then the picker's), and
+/// its storage freed.
+fn delete_picker(cx: &mut UiCx<'_>, picker: PickerRef) {
+	cx.ui.windows.pickers[picker].picker.vtable = class_vtable(&PickerClass::CivilopediaPicker);
+	Picker::destruct(cx, picker);
+	cx.ui.windows.free_picker(cx.es, picker);
+}
+
+/// The popup made in zero-filled storage, then constructed.
+fn make_popup(cx: &mut UiCx<'_>) -> civ3_engine::regions::WindowId {
+	let popup = cx.ui.windows.make::<GamePopup>(cx.es).id;
+	GamePopup::construct(cx, popup);
+	popup
+}
+
+/// The popup deleted: its destructor, and its storage freed.
+fn delete_popup(cx: &mut UiCx<'_>, popup: civ3_engine::regions::WindowId) {
+	GamePopup::destruct(cx, popup);
+	cx.ui.windows.free(cx.es, popup);
+}
+
+/// The popup of the city's (type, id) done (IMPROVEMENT_COMPLETE, with the
+/// owner's leader's title, the city's name and a link to what it built) and
+/// its picture, a unit's icon or an improvement's small one, over the map
+/// centred on the city; its picker of the city's next production
+/// (`city_production_picker`), whose choice the city takes as the person
+/// leaves it (0x004b8740): the popup's answer and the build chosen. The
+/// popup and the picker, at their places in the original's frame, last
+/// until the city has taken the choice (`production_done_end`).
+pub fn production_done_popup(
+	cx: &mut UiCx<'_>,
+	city: CityRef,
+	r#type: i32,
+	id: i32,
+) -> BuildChoice {
+	const unit_link: i32 = 9;
+
+	let picker = make_picker(cx);
+	if let Some(old) = cx.ui.production_done_picker.replace(picker) {
+		delete_picker(cx, old);
+	}
+	let popup = make_popup(cx);
+	if let Some(old) = cx.ui.production_done_popup.replace(popup) {
+		delete_popup(cx, old);
+	}
+	let main = cx.ui.main_screen.id;
+	Picker::set_parent(cx, picker, Some(main));
+	city_production_picker(cx, city, picker);
+	let own = cx.gs.cities[city].owner;
+	let government = cx.gs.players[own as usize].government;
+	let gender = Player::leader_gender(cx.gs, i32::from(own));
+	let title = leader_title(&mut cx.rules(), government, gender).to_vec();
+	text_param_string(cx.es, 0, &title, none as i32, none as i32);
+	let name = cx.gs.cities[city].name.view().to_vec();
+	text_param_string(cx.es, 1, &name, none as i32, none as i32);
+	let pedia = cx.ui.civilopedia.id;
+	let link = |cx: &mut UiCx<'_>, t: i32, k: i32| Civilopedia::linked_entry(cx.ui, pedia, t, k);
+	let improvement_link = |cx: &mut UiCx<'_>, b: i32| {
+		let kind = civilopedia_kind(cx.gs, b as u32) as i32;
+		link(cx, b, kind)
+	};
+	let unit_name =
+		(r#type == City::unit).then(|| scenario::unit_type(cx.gs, id).name.view().to_vec());
+	if r#type == City::improvement {
+		let name = scenario::building(cx.gs, id).name.view().to_vec();
+		let target = improvement_link(cx, id);
+		text_param_link(cx.es, 0, &name, target);
+	} else if r#type == City::unit {
+		let target = link(cx, id, unit_link);
+		text_param_link(cx.es, 0, &unit_name.unwrap_or_default(), target);
+	}
+	let (next_type, next) = {
+		let c = &cx.gs.cities[city];
+		(c.order.r#type, c.order.id)
+	};
+	if next_type == City::improvement {
+		let target = improvement_link(cx, next);
+		text_param_list(cx.es, 0, Some(picker), target);
+	} else if next_type == City::unit {
+		let target = link(cx, next, unit_link);
+		text_param_list(cx.es, 0, Some(picker), target);
+	}
+	scroll_bar_defaults_large(cx);
+	let script = cx.ui.script_path.view().to_vec();
+	dispatch::set_script_text(
+		cx,
+		popup,
+		&script,
+		str_improvement_complete.get(),
+		-1,
+		None,
+		0,
+		None,
+	);
+	let picture = |cx: &mut UiCx<'_>, icon: Option<civ3_engine::flc::SpriteRef>| {
+		let grid = Popup::choices(cx, popup);
+		let count = ChoiceGridState::of(&cx.ui.windows, grid)
+			.pictures
+			.list
+			.count;
+		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 = if count == 0 { icon } else { None };
+		crate::controls::choice_grid::popup_picture_set(cx, grid, icon, None, 0);
+	};
+	if r#type == City::improvement {
+		let icon = crate::interface_art::ImprovementArt::load_icon(cx, id, i32::from(own), false);
+		picture(cx, Some(icon));
+	} else if r#type == City::unit {
+		let index = icon_index(&mut cx.rules(), id, i32::from(own), 0);
+		let icon = crate::city::city_form_methods::unit_icon(cx, index);
+		picture(cx, icon);
+	}
+	let (x, y) = {
+		let c = &cx.gs.cities[city];
+		(i32::from(c.x), i32::from(c.y))
+	};
+	crate::main_screen::MainScreen::show_tile(cx, main, x, y);
+	let shown = Popup::show(cx, popup, 0, None) as u32;
+	let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+	let record = Civilopedia::link_record(cx, pedia, chosen);
+	let kind = Civilopedia::link_kind(cx, pedia, chosen);
+	BuildChoice {
+		answer: shown as i32,
+		r#type: if kind == unit_link {
+			City::unit
+		} else {
+			City::improvement
+		},
+		id: record,
+	}
+}
+
+/// The popup and the picker let go (0x004b8a22's part): the first text
+/// parameter's list, the picker, dropped, then the popup and the picker
+/// deleted.
+pub fn production_done_end(cx: &mut UiCx<'_>) {
+	cx.es.text_param_lists[0].picker = None;
+	if let Some(popup) = cx.ui.production_done_popup.take() {
+		delete_popup(cx, popup);
+	}
+	if let Some(picker) = cx.ui.production_done_picker.take() {
+		delete_picker(cx, picker);
+	}
+}

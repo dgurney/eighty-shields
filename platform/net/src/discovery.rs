@@ -1,6 +1,5 @@
-use crate::bridge::ffi::Options;
 use crate::wire::{Datagram, MAGIC};
-use crate::{Address, Arrival, Description};
+use crate::{Address, Arrival, Description, Options};
 use mio::{Interest, Registry, Token};
 use rusty_enet::{MTU_MAX, PacketReceived, Socket};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

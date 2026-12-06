@@ -1,0 +1,15 @@
+mp_players_reset a4f45dcef9244774
+game_type_reset 4e72df7b9e140bb6
+mp_reset ba25dea6d5e74291
+receive_contacts cb9c98f2477e2efd
+receive_palace 08ff30826bdd6f86
+receive_diplomacy set=0x7b cleared=0x78
+receive_research 77
+receive_preferences 1
+receive_goals a950e6bcedc0f3d4
+receive_unit_status 0x40
+receive_abandon_city 6f00608da48f495f
+mp_restart 119c8279c68876d8
+handle_setup_records 49b227ffd1b085e6 owes=3d1d178a6bb50964
+handle_setup_player b41eb97556a9ace3 joined=3d7bede614115184 owes=3d1d178a6bb50964 redraw=1
+handle_setup_ready befd9b080e152084

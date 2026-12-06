@@ -5,10 +5,12 @@
 # third-party sources), or a worktree's link to the main checkout's: no
 # trailing slash, which would match a directory but not a link
 /re
-# Build outputs, including generated (recompiled) game code
+# Build outputs, including generated (recompiled) game code, and cargo's own
+# target directories: the workspace's and the test tooling's
 /build*/
 /gen/
+/target/
 tools/tester/target/
-/platform/target/
+platform/target
 # An agent's own settings for this checkout (the shared ones are .claude/settings.json)
 .claude/settings.local.json

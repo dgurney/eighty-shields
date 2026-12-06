@@ -1,0 +1,40 @@
+plain in=plain text rc=0 out=?plain text drop=2 popup=1
+dollar in=cost $$5 and $$ rc=0 out=cost $5 and $ drop=2 popup=1
+link_verbatim in=see $LINK<Rome=1> now rc=0 out=see $LINK<Rome=1> now drop=2 popup=1
+unclosed in=open $< never closed rc=0 out=open < never closed drop=2 popup=1
+gender_letters in=$<M:le:la> $<F:le:la> $<N:il:elle:on> $<f:a:b> $<n:a:b:c> rc=0 out=le le on a c drop=2 popup=1
+gender_params in=$<0:il:elle> $<1:il:elle> $<2:a:b:c> rc=0 out=il elle c drop=2 popup=1
+numeric in=$<#0:unit:units> $<#1:unit:units> $<#3:x:y> rc=0 out=unit units y drop=2 popup=1
+numeric_first_gender in=$<#2:a:b:c> $<#1:a:b:c> rc=0 out=a a drop=2 popup=1
+gender_kept in=$<F> $<#1:a:b:c:d> $<#0:a:b:c:d> rc=0 out=Caesar d b drop=2 popup=1
+plural_digit in=$<M2:x:y:z:w> $<F1:x:y:z:w> $<N0:x:y:z:w> rc=0 out=z y w drop=2 popup=1
+five in=$<4:ms:fs:mp:fp:mn:np> $<0:a:b:c:d:e:f> $<1:a:b:c:d:e:f> $<2:a:b:c:d:e:f> rc=0 out=mn b d c drop=2 popup=1
+from_parameter in=$<0 3> $<1 4> $<M>x 3 rc=0 out=one mp onex 3 drop=2 popup=1
+many_colons in=$<1:a:b:c:d:e:f:g> $<0:a:b:c:d> rc=0 out=g b drop=2 popup=1
+no_colon in=$<0:just one> $<M:plain> end rc=0 out=just one plain end drop=2 popup=1
+selector_edges in=[$<#>] [$<#>abc:def] [$<>] [$<9:a:b>] [$<  M  :a:b>] [$<#:p:q>] rc=0 out=[] [abc:def] [] [b] [a] [q] drop=2 popup=1
+past_texts in=[$<:a:b>] [$<A:a:b>] rc=0 out=[] [] drop=2 popup=1
+numbers in=$NUM0 $NUMBER1 $HEX2 $NUMA $NUMJ $NUM: $NUM@ $NUMBER9 $NUM2x rc=0 out=1 5 -42 123456 -2147483648 0 12 12 -42x drop=2 popup=1
+number_past in=before $NUM0 then $NUMZ after rc=14 out=before 1 drop=2 popup=1
+number_first in=$NUMZ rc=14 out=? drop=2 popup=1
+hex_past in=a $HEXK b rc=14 out=? drop=2 popup=1
+number_past_digits in=a $NUMBERK b rc=14 out=? drop=2 popup=1
+links in=$LINK0 and $LINK1. rc=0 out=$LINK<Bronze Working=77> and $LINK<Pyramids=-3>. drop=2 popup=1
+link_past in=x $LINKC y rc=14 out=? drop=2 popup=1
+droplink in=Shall we build $DROPLINK0? rc=0 out=Shall we build $DROPLINK0Beta~? drop=1 popup=1
+dropdown_popup in=Research $DROPDOWN1 next rc=0 out=Research $DROPDOWN1Dos~ next drop=1 popup=1
+dropdown_menu in=$DROPDOWN3 $DROPLINK4 $DROPDOWN5 rc=0 out=$DROPDOWN3Save~ $DROPLINK4Open~ $DROPDOWN5Plain~ drop=1 popup=1
+drop_past in=x $DROPDOWNA rc=14 out=? drop=1 popup=1
+drop_suffix in=wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww$DROPLINK0 end rc=0 out=wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww$DROPLINK0Beta~\x01 end drop=1 popup=1
+drop_suffix_2 in=vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv$DROPLINK0 rc=0 out=vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv$DROPLINK0Beta~\x02 drop=1 popup=1
+parameters in=$RULER_TITLE0 of $CITY1, $X8 rc=0 out=Rome of Caesar, Le Havre drop=1 popup=1
+no_digit in=x $X no digits rc=14 out=? drop=1 popup=1
+later_digit in=x $X then 5 more rc=0 out=x a:b:c more drop=1 popup=1
+trailing in=Trailing $ rc=14 out=? drop=1 popup=1
+empty in= rc=0 out=? drop=1 popup=1
+gender_past_input in=$<5:a:b:c>t\x00xx:yy:zz rc=0 out=yyt drop=1 popup=1
+gender_past_parameter in=$<5 5> rc=0 out=q drop=1 popup=1
+french in=Palais de Athenes, La ile, Le hameau, pres le arbre la eglise, De Orleans; $CITY8 de $CITY8 rc=0 out=Palais d'Athenes, L'ile, L'hameau, pres l'arbre l'eglise, D'Orleans; L'Havre de L'Havre drop=1 popup=1
+french_none in=de la le Le La De x rc=0 out=?de la le Le La De x drop=1 popup=1
+french_ends in=vu de h rc=0 out=?vu d'h drop=1 popup=1
+not_french in=Palais de Athenes rc=0 out=?Palais de Athenes drop=1 popup=1

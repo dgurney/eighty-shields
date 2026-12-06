@@ -1,16 +1,23 @@
+//! The game's one window: its events and their queue, and its painting.
+//! The queue keeps the order in which Windows delivers a window's messages:
+//! posted events first, then input, then painting, then queued timers'
+//! ticks. Each peek and wait takes in the host's events and advances the
+//! deterministic mode's virtual clock as PeekMessageA and WaitMessage did.
+
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};
 
 use civ3_core::{
 	clock,
 	log::{Level, log},
+	rounds,
 };
 
-use crate::bridge::ffi;
+use crate::game::Game;
 use crate::geometry::{Rect, Size};
 use crate::queue::{Callback, Event, Filter, Kind, Queue};
 use crate::sdl::automation;
-use crate::{display, events, rounds, sdl};
+use crate::{display, events, sdl};
 
 #[derive(Default)]
 struct Window {
@@ -20,14 +27,12 @@ struct Window {
 	update: Option<Rect>,
 	erase: bool,
 	painting: Option<Rect>,
-	handler: usize,
 }
 
 struct State {
 	window: Window,
 	queue: Queue,
 	focus: bool,
-	close_handler: usize,
 	activations: VecDeque<bool>,
 	last_empty_poll: u64,
 }
@@ -37,48 +42,49 @@ static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| {
 		window: Window::default(),
 		queue: Queue::default(),
 		focus: true,
-		close_handler: 0,
 		activations: VecDeque::new(),
 		last_empty_poll: 0,
 	})
 });
 
-fn deliver(event: Event) {
-	let handler = {
-		let state = STATE.lock().unwrap();
-		if !state.window.open {
-			return;
-		}
-		state.window.handler
-	};
-	if handler != 0 {
-		rounds::game_code_ran();
-		ffi::deliver(handler, &event.into());
+fn deliver(game: &mut dyn Game, event: Event) {
+	if !STATE.lock().unwrap().window.open {
+		return;
 	}
+	rounds::game_code_ran();
+	game.window_event(&event);
 }
 
-fn deliver_activations() {
+fn deliver_activations(game: &mut dyn Game) {
 	loop {
 		let active = STATE.lock().unwrap().activations.pop_front();
 		let Some(active) = active else {
 			return;
 		};
-		deliver(Event {
-			active,
-			..Event::new(Kind::Activate)
-		});
+		deliver(
+			game,
+			Event {
+				active,
+				..Event::new(Kind::Activate)
+			},
+		);
 	}
 }
 
-fn deliver_size(frame: Rect) {
-	deliver(Event {
-		width: i32::from(frame.width() as i16),
-		height: i32::from(frame.height() as i16),
-		..Event::new(Kind::Size)
-	});
+fn deliver_size(game: &mut dyn Game, frame: Rect) {
+	deliver(
+		game,
+		Event {
+			width: i32::from(frame.width() as i16),
+			height: i32::from(frame.height() as i16),
+			..Event::new(Kind::Size)
+		},
+	);
 }
 
-pub fn invalidate(area: Option<Rect>, erase: bool) {
+// `area` of the window (all of it for none) to be painted, erased first
+// where `erase`.
+pub(crate) fn invalidate_erasing(area: Option<Rect>, erase: bool) {
 	let mut state = STATE.lock().unwrap();
 	let window = &mut state.window;
 	if !window.open {
@@ -93,7 +99,7 @@ pub fn invalidate(area: Option<Rect>, erase: bool) {
 	let erased = window.erase || erase;
 	// Refresh loops can invalidate the same bounds every round.
 	if window.update != Some(update) || window.erase != erased {
-		rounds::effect(c"window::invalidate");
+		rounds::effect("window::invalidate");
 	}
 	window.update = Some(update);
 	window.erase = erased;
@@ -136,37 +142,42 @@ fn next_due_ms() -> u64 {
 	STATE.lock().unwrap().queue.next_due()
 }
 
-fn wait_for_input() {
+fn wait_for_input(game: &mut dyn Game) {
 	let hooks = automation::hooks();
 	if let Some(hooks) = hooks {
 		(hooks.wait_begin)();
 	}
 	if clock::deterministic() {
 		let now = clock::now_us();
-		let next = [
+		let dues = [
 			now + 16_000,
 			next_due_ms().saturating_mul(1000),
-			ffi::next_threaded_due(),
-			ffi::next_net_due(),
+			civ3_core::timer::next_due_us(),
+			civ3_net::next_due_us(),
 			hooks.map_or(u64::MAX, |hooks| (hooks.next_due_us)()),
 			events::touch_deadline().unwrap_or(u64::MAX),
-		]
-		.into_iter()
-		.min()
-		.unwrap();
-		clock::advance_us(
-			next.checked_sub(now)
-				.filter(|&delta| delta > 0)
-				.unwrap_or(1000),
-		);
-		events::pump();
+		];
+		let (source, next) = dues
+			.into_iter()
+			.enumerate()
+			.min_by_key(|&(_, due)| due)
+			.unwrap();
+		let delta = next
+			.checked_sub(now)
+			.filter(|&delta| delta > 0)
+			.unwrap_or(1000);
+		clock::advance_us(delta);
+		// The source of the wake: the frame, a queued timer, a threaded
+		// timer, the network, the script or a touch.
+		clock::trace(format_args!("idle {delta} {source}"));
+		events::pump(game);
 	} else {
 		display::present(false);
 		let now = ticks_ms();
 		let timeout = next_due_ms().saturating_sub(now).min(16);
 		if let Some(event) = sdl::wait_event(touch_timeout(timeout) as i32) {
-			events::handle(event);
-			events::pump();
+			events::handle(game, event);
+			events::pump(game);
 		} else {
 			events::feed_touch_tick();
 		}
@@ -184,7 +195,7 @@ fn touch_timeout(maximum: u64) -> u64 {
 	})
 }
 
-fn pace_empty_poll() -> bool {
+fn pace_empty_poll(game: &mut dyn Game) -> bool {
 	const SPIN_US: u64 = 100;
 	if clock::deterministic()
 		|| clock::now_us().wrapping_sub(STATE.lock().unwrap().last_empty_poll) >= SPIN_US
@@ -194,9 +205,9 @@ fn pace_empty_poll() -> bool {
 	let Some(event) = sdl::wait_event(1) else {
 		return false;
 	};
-	events::handle(event);
-	events::pump();
-	deliver_activations();
+	events::handle(game, event);
+	events::pump(game);
+	deliver_activations(game);
 	true
 }
 
@@ -205,11 +216,11 @@ pub fn input_pending() -> bool {
 	state.queue.input_pending() || !state.activations.is_empty()
 }
 
-pub fn sleep_out(until: u32) {
+pub(crate) fn sleep_out(game: &mut dyn Game, until: u32) {
 	rounds::sleeping(true);
 	if !rounds::game_code_ran_since_take() {
 		loop {
-			let ahead = until.wrapping_sub(ffi::native_tick_count()) as i32;
+			let ahead = until.wrapping_sub(civ3_core::timer::tick_count()) as i32;
 			if ahead <= 0 {
 				break;
 			}
@@ -218,8 +229,8 @@ pub fn sleep_out(until: u32) {
 				break;
 			}
 			if let Some(event) = sdl::wait_event(ms.min(1000) as i32) {
-				events::handle(event);
-				events::pump();
+				events::handle(game, event);
+				events::pump(game);
 				break;
 			}
 		}
@@ -233,10 +244,12 @@ fn close_inner() {
 	state.queue.clear_timers();
 }
 
-pub fn request_close() {
+// The host's close button or quit: queued for the game's close handler, or
+// the process's end without one.
+pub fn request_close(game: &mut dyn Game) {
 	let handled = {
 		let mut state = STATE.lock().unwrap();
-		let handled = state.close_handler != 0 && state.window.open;
+		let handled = game.has_close_handler() && state.window.open;
 		// SDL can emit a window close and a quit for the same click.
 		if handled && state.queue.post_once(Kind::Close) {
 			sdl::wake();
@@ -244,8 +257,13 @@ pub fn request_close() {
 		handled
 	};
 	if !handled {
-		ffi::exit_from_window();
+		exit_from_window();
 	}
+}
+
+pub(crate) fn exit_from_window() -> ! {
+	log(Level::Info, format_args!("window closed; exiting"));
+	civ3_core::process::exit(0)
 }
 
 pub fn enqueue_input(event: Event) {
@@ -268,10 +286,8 @@ pub fn post_display_change() {
 	}
 }
 
-pub fn set_close_handler(handler: usize) {
-	STATE.lock().unwrap().close_handler = handler;
-}
-
+// The window's place on the screen, and while a paint is handled the area
+// painted, in its coordinates; none where there is no window.
 pub fn placement() -> Option<(Rect, Option<Rect>)> {
 	let state = STATE.lock().unwrap();
 	state
@@ -280,24 +296,44 @@ pub fn placement() -> Option<(Rect, Option<Rect>)> {
 		.then_some((state.window.frame, state.window.painting))
 }
 
+// Its place on the screen; none where there is no window.
 pub fn bounds() -> Option<Rect> {
 	placement().map(|(frame, _)| frame)
 }
 
+// A queued timer: periodic, on the window's thread, its tick the queue's
+// lowest priority event, which a pump that looks for it gets once nothing
+// posted, no input and no painting is ahead of it. The next is due its
+// interval (at least 10 ms) after. Started again for the same callback
+// user, it keeps its id, with the new interval.
 pub fn start_queued_timer(interval: u32, callback: Callback) -> u32 {
+	rounds::effect("timer::start");
 	let mut state = STATE.lock().unwrap();
 	let (id, new) = state.queue.start_timer(interval, callback, ticks_ms());
+	clock::trace(format_args!("queued timer start {id} {interval}"));
 	if new {
 		sdl::wake();
 	}
 	id
 }
 
+// False where there is no such timer.
 pub fn cancel_queued_timer(id: u32) -> bool {
+	rounds::effect("timer::cancel");
+	clock::trace(format_args!("queued timer cancel {id}"));
 	STATE.lock().unwrap().queue.cancel_timer(id)
 }
 
-pub fn open(title: &[u8], handler: usize) -> Size {
+// What open made: the window's size, the screen's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opened {
+	pub width: i32,
+	pub height: i32,
+}
+
+// The window made at the screen's top left over all of it, hidden, which
+// gives the game its size before this returns.
+pub fn open(game: &mut dyn Game, title: &[u8]) -> Opened {
 	display::init();
 	let mode = display::current_mode();
 	let size = Size {
@@ -308,7 +344,6 @@ pub fn open(title: &[u8], handler: usize) -> Size {
 	STATE.lock().unwrap().window = Window {
 		open: true,
 		frame,
-		handler,
 		..Window::default()
 	};
 	log(
@@ -324,19 +359,24 @@ pub fn open(title: &[u8], handler: usize) -> Size {
 	if !clock::watching() {
 		events::sync_lock_keys();
 	}
-	deliver_size(frame);
-	size
+	deliver_size(game, frame);
+	Opened {
+		width: size.width as i32,
+		height: size.height as i32,
+	}
 }
 
+// The window gone, and its queued timers with it.
 pub fn close() {
-	rounds::effect(c"window::close");
+	rounds::effect("window::close");
 	if bounds().is_some() {
 		close_inner();
 	}
 }
 
-pub fn show() -> bool {
-	rounds::effect(c"window::show");
+// The window shown and activated; whether it was visible before.
+pub fn show(game: &mut dyn Game) -> bool {
+	rounds::effect("window::show");
 	{
 		let mut state = STATE.lock().unwrap();
 		if !state.window.open {
@@ -347,16 +387,21 @@ pub fn show() -> bool {
 		}
 	}
 	display::show();
-	deliver(Event {
-		active: true,
-		..Event::new(Kind::Activate)
-	});
-	invalidate(None, true);
+	deliver(
+		game,
+		Event {
+			active: true,
+			..Event::new(Kind::Activate)
+		},
+	);
+	invalidate_erasing(None, true);
 	false
 }
 
-pub fn set_bounds(bounds: Rect) -> bool {
-	rounds::effect(c"window::set_bounds");
+// The window moved and sized, in screen coordinates; the game gets the size
+// where it changed. False where there is no window.
+pub fn set_bounds(game: &mut dyn Game, bounds: Rect) -> bool {
+	rounds::effect("window::set_bounds");
 	let previous = {
 		let mut state = STATE.lock().unwrap();
 		if !state.window.open {
@@ -376,22 +421,30 @@ pub fn set_bounds(bounds: Rect) -> bool {
 		),
 	);
 	if sized {
-		deliver_size(bounds);
+		deliver_size(game, bounds);
 	}
 	if sized || (bounds.left, bounds.top) != (previous.left, previous.top) {
-		invalidate(None, true);
+		invalidate_erasing(None, true);
 	}
 	true
 }
 
-pub fn pointer() -> (i32, i32) {
-	events::pump();
+// `area` of the window (all of it for none) to be painted, not erased.
+pub fn invalidate(area: Option<Rect>) {
+	invalidate_erasing(area, false);
+}
+
+// The pointer in the window's coordinates, after the host's events are taken
+// in.
+pub fn pointer(game: &mut dyn Game) -> (i32, i32) {
+	events::pump(game);
 	let (x, y) = events::screen_pointer();
 	bounds().map_or((x, y), |frame| {
 		(x.wrapping_sub(frame.left), y.wrapping_sub(frame.top))
 	})
 }
 
+// Whether the window has the focus.
 pub fn has_focus() -> bool {
 	let state = STATE.lock().unwrap();
 	state.focus && state.window.open
@@ -406,13 +459,16 @@ pub fn post_activation(active: bool) {
 	STATE.lock().unwrap().activations.push_back(active);
 }
 
-pub fn peek(filter: Filter, remove: bool) -> Option<Event> {
-	events::pump();
-	deliver_activations();
+// The next event that `filter` takes, off the queue where `remove`. Each
+// peek takes in the host's events and presents what changed; one that finds
+// nothing advances the virtual clock.
+pub fn peek(game: &mut dyn Game, filter: Filter, remove: bool) -> Option<Event> {
+	events::pump(game);
+	deliver_activations(game);
 	display::present(false);
 	let input = filter.has(Kind::KeyDown) || filter.has(Kind::ButtonDown);
 	let event = find_event(filter, remove).or_else(|| {
-		if input && pace_empty_poll() {
+		if input && pace_empty_poll(game) {
 			find_event(filter, remove)
 		} else {
 			None
@@ -427,43 +483,47 @@ pub fn peek(filter: Filter, remove: bool) -> Option<Event> {
 		}
 		// Empty polls still pay the virtual time a loop needs for timers.
 		clock::advance_us(100);
+		clock::trace(format_args!("poll {filter:?} {remove}"));
+	} else if let Some(event) = &event {
+		clock::trace(format_args!("peek {:?} {remove}", event.kind));
 	}
 	event
 }
 
-pub fn wait() -> bool {
+// Waits until the queue has an event.
+pub fn wait(game: &mut dyn Game) -> bool {
 	loop {
-		events::pump();
+		events::pump(game);
 		if !STATE.lock().unwrap().activations.is_empty() {
-			deliver_activations();
+			deliver_activations(game);
 			return true;
 		}
 		if find_event(Filter::ANY, false).is_some() {
 			return true;
 		}
-		wait_for_input();
+		wait_for_input(game);
 	}
 }
 
-pub fn dispatch(event: Event) {
+// The event handled: a queued timer's tick by the game's timer, a close by
+// its close handler, a display change by nothing, the others by the
+// window's handler.
+pub fn dispatch(game: &mut dyn Game, event: &Event) {
+	let event = *event;
 	match event.kind {
 		Kind::Scheduled => {
 			rounds::game_code_ran();
-			ffi::timer_tick(event.timer.tick, event.timer_id, event.timer.user);
+			game.timer(event.timer_id, event.timer);
 		}
 		Kind::Close => {
-			let handler = {
-				let state = STATE.lock().unwrap();
-				if !state.window.open {
-					return;
-				}
-				state.close_handler
-			};
+			if !STATE.lock().unwrap().window.open {
+				return;
+			}
 			rounds::game_code_ran();
-			if handler == 0 {
+			if !game.has_close_handler() {
 				close_inner();
-			} else if !ffi::run_close_handler(handler) {
-				ffi::exit_from_window();
+			} else if !game.close() {
+				exit_from_window();
 			}
 		}
 		Kind::DisplayChange => {
@@ -497,18 +557,23 @@ pub fn dispatch(event: Event) {
 			if let Some(erase) = erase {
 				display::erase(erase);
 			}
-			deliver(Event {
-				area: paint,
-				..Event::new(Kind::Paint)
-			});
+			deliver(
+				game,
+				Event {
+					area: paint,
+					..Event::new(Kind::Paint)
+				},
+			);
 			STATE.lock().unwrap().window.painting = None;
 		}
-		_ => deliver(event),
+		_ => deliver(game, event),
 	}
 }
 
+// Events the game posts to its own window: a key's press, and an engine
+// timer's tick. False where there is no window. Of any thread.
 pub fn post_key_down(key: u32) -> bool {
-	rounds::effect(c"window::post_key_down");
+	rounds::effect("window::post_key_down");
 	post(Event {
 		key,
 		..Event::new(Kind::KeyDown)
@@ -516,7 +581,7 @@ pub fn post_key_down(key: u32) -> bool {
 }
 
 pub fn post_timer_tick(tick_object: usize) -> bool {
-	rounds::effect(c"window::post_timer_tick");
+	rounds::effect("window::post_timer_tick");
 	post(Event {
 		tick_object,
 		..Event::new(Kind::TimerTick)

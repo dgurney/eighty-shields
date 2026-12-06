@@ -334,9 +334,9 @@ randomworld: save 9a652138071a752c6acaa048d9c5d8527158c9b2c2da5ab0e831e3f376ced4
 randomworld: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp pacific key 65545b98fb5b2234e88adf8607750506c2163ed364f5a6e777402efeede04a13
-pacific: value hash ad5b1133f0b69aed
-pacific: value hash b53a91d73b04b5cf
-pacific: save 675e2ae403deecf0f4dc70015c4ef7f0ac1145b4a720ec87cd89fe37bc192d76 Conquests Autosave Dec., 1941 AD.SAV
+pacific: value hash 83f16b3c31e89e4b
+pacific: value hash 674f7e8d0b523ded
+pacific: save 429662c31fc55620755ed9416b5e57502b2ecb129e47590c9d380161a782b050 Conquests Autosave Dec., 1941 AD.SAV
 pacific: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp domination key bbab3224af6d124d596e2344b7832bef2ac30fa3c3491508fdf028ee9baf5a59

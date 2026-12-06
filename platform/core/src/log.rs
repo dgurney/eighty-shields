@@ -13,6 +13,20 @@ pub enum Level {
 	Error,
 }
 
+impl Level {
+	// CIV3R_LOG's names.
+	pub fn from_name(name: &[u8]) -> Option<Self> {
+		Some(match name {
+			b"trace" => Self::Trace,
+			b"debug" => Self::Debug,
+			b"info" => Self::Info,
+			b"warn" => Self::Warn,
+			b"error" => Self::Error,
+			_ => return None,
+		})
+	}
+}
+
 impl From<u8> for Level {
 	fn from(level: u8) -> Self {
 		[
@@ -25,7 +39,9 @@ impl From<u8> for Level {
 	}
 }
 
-type Sink = Box<dyn Fn(Level, f64, &[u8]) + Send>;
+// Also takes each line that is logged, at its seconds since start (the debug
+// overlay's log window), with the log's lock held, from any thread.
+pub type Sink = Box<dyn Fn(Level, f64, &[u8]) + Send>;
 
 struct Logger {
 	level: AtomicU8,
@@ -51,7 +67,7 @@ impl Logger {
 		let name = ["trace", "debug", "info", "warn", "error"][level as usize];
 		let sink = self.sink.lock().unwrap();
 		// Form one line before writing so messages from other host code do not
-		// break up the prefix and payload. The C++ caller may pass legacy text.
+		// break up the prefix and payload.
 		let mut line = format!("[{time:9.3}] {name:5} ").into_bytes();
 		line.extend_from_slice(message);
 		line.push(b'\n');
@@ -64,18 +80,15 @@ impl Logger {
 
 static LOGGER: Logger = Logger::new();
 
-#[cfg(feature = "bridge")]
-pub(crate) fn set_level(level: Level) {
+pub fn set_level(level: Level) {
 	LOGGER.level.store(level as u8, Relaxed);
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn level() -> Level {
+pub fn level() -> Level {
 	LOGGER.level.load(Relaxed).into()
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn set_sink(sink: Option<Sink>) {
+pub fn set_sink(sink: Option<Sink>) {
 	*LOGGER.sink.lock().unwrap() = sink;
 }
 
@@ -93,7 +106,8 @@ pub fn log(level: Level, message: fmt::Arguments<'_>) {
 	}
 }
 
-pub(crate) fn bytes(level: Level, message: &[u8]) {
+// A line of the game's own bytes, which need not be UTF-8.
+pub fn bytes(level: Level, message: &[u8]) {
 	LOGGER.emit(
 		level,
 		message,
@@ -102,6 +116,7 @@ pub(crate) fn bytes(level: Level, message: &[u8]) {
 	);
 }
 
+// The end of the process at an error the game cannot go on from.
 pub fn fatal(message: fmt::Arguments<'_>) -> ! {
 	log(Level::Error, format_args!("fatal: {message}"));
 	std::process::abort()

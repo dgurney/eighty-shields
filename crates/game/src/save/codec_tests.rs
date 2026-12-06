@@ -1,0 +1,919 @@
+//! Save codec tests on the committed saves (`saves/`) against expected values
+//! in `codec_tests/saves.txt`: `TempFile` explode/implode compression and
+//! record-by-record read/write round-trips for the classes below (accounting
+//! for unset save bytes and the empty initial turn added when reading replays).
+//! Each fixture line records the exploded and recompressed lengths and hashes,
+//! scenario/game counts, and record offsets in the exploded save.
+
+use std::path::{Path, PathBuf};
+
+use civ3_base::layout::{OriginalLayout, SavedRange};
+use civ3_base::raw::load;
+use civ3_base::symbols::globals;
+use civ3_base::{fourcc, original_offset, saved, vtable};
+use civ3_core::hash::{FNV_BASIS, fnv1a64};
+use civ3_engine::state::EngineState;
+
+use crate::city::{
+	BitmapAt, City, CityBuildingsOf, bitmap_block, citizen_block, city_buildings_block,
+};
+use crate::engine::dataio::{self, BlockOwner, DataIO, DataIOBase};
+use crate::game::{Date, DateAt, Game};
+use crate::map::{Continent, continent_block};
+use crate::net::mp_object::{MpObject, TheMpObject};
+use crate::palace::{Palace, PalaceAt, palace_block};
+use crate::player::{CultureOf, EspionageOf, Player, culture_block, espionage_block};
+use crate::replay::Replay;
+use crate::save::TempFile;
+use crate::score::History;
+use crate::state::{Cx, GameState};
+use crate::tile::{MapBuilding, airbase_block, map_building_block};
+use crate::tutorial::{TheTutorial, tutorial_block};
+
+use crate::testing::headless::Headless;
+use crate::testing::{files, guest};
+
+/// A save's line of the recorded results.
+struct Expected {
+	name: String,
+	exploded: (usize, u64),
+	compressed: (usize, u64),
+	techs: i32,
+	buildings: i32,
+	unit_types: i32,
+	base_unit_types: i32,
+	biq: (u32, u32),
+	/// units, cities, colonies, airbases, victory locations, radar towers,
+	/// outposts
+	counts: [i32; 7],
+	game: usize,
+	console: usize,
+	colonies: usize,
+	folder: usize,
+	palaces: usize,
+	history: usize,
+	tutorial: usize,
+	foreign: usize,
+	replay: usize,
+	netq: usize,
+	peer: usize,
+	/// airbases, victory locations, radar towers, outposts, the end
+	buildings_at: [usize; 5],
+}
+
+fn expected() -> Vec<Expected> {
+	include_str!("codec_tests/saves.txt")
+		.lines()
+		.filter(|l| !l.starts_with('#') && !l.is_empty())
+		.map(|line| {
+			let f: Vec<&str> = line.split(' ').collect();
+			let n = |i: usize| f[i].parse::<usize>().unwrap();
+			let i = |k: usize| f[k].parse::<i32>().unwrap();
+			let hex = |k: usize| u64::from_str_radix(f[k], 16).unwrap();
+			let (major, minor) = f[9].split_once('.').unwrap();
+			let counts: Vec<i32> = f[10].split(',').map(|c| c.parse().unwrap()).collect();
+			Expected {
+				name: f[0].to_owned(),
+				exploded: (n(1), hex(2)),
+				compressed: (n(3), hex(4)),
+				techs: i(5),
+				buildings: i(6),
+				unit_types: i(7),
+				base_unit_types: i(8),
+				biq: (major.parse().unwrap(), minor.parse().unwrap()),
+				counts: counts.try_into().unwrap(),
+				game: n(11),
+				console: n(12),
+				colonies: n(13),
+				folder: n(14),
+				palaces: n(15),
+				history: n(16),
+				tutorial: n(17),
+				foreign: n(18),
+				replay: n(19),
+				netq: n(20),
+				peer: n(21),
+				buildings_at: [n(22), n(23), n(24), n(25), n(26)],
+			}
+		})
+		.collect()
+}
+
+fn saves() -> PathBuf {
+	Path::new(env!("CARGO_MANIFEST_DIR")).join("../../saves")
+}
+
+fn digest(bytes: &[u8]) -> (usize, u64) {
+	(bytes.len(), fnv1a64(bytes, FNV_BASIS))
+}
+
+/// The saves a run checks: all, or those whose names contain
+/// CIV3R_CODEC_SAVES's text.
+fn selected() -> Vec<Expected> {
+	let only = std::env::var("CIV3R_CODEC_SAVES").unwrap_or_default();
+	expected()
+		.into_iter()
+		.filter(|e| e.name.contains(&only))
+		.collect()
+}
+
+/// The DCL's io over bytes in memory.
+struct Memory<'a> {
+	input: &'a [u8],
+	at: usize,
+	out: Vec<u8>,
+}
+
+impl civ3_base::dcl::Io for Memory<'_> {
+	fn read(&mut self, buffer: &mut [u8]) -> u32 {
+		let n = buffer.len().min(self.input.len() - self.at);
+		buffer[..n].copy_from_slice(&self.input[self.at..self.at + n]);
+		self.at += n;
+		n as u32
+	}
+	fn write(&mut self, buffer: &[u8]) {
+		self.out.extend_from_slice(buffer);
+	}
+}
+
+/// A save's bytes, exploded where the game compressed it.
+fn exploded(e: &Expected) -> Vec<u8> {
+	let data = std::fs::read(saves().join(&e.name)).unwrap();
+	if data.starts_with(b"CIV3") {
+		return data;
+	}
+	let mut io = Memory {
+		input: &data,
+		at: 0,
+		out: Vec::new(),
+	};
+	let mut work = Box::new(civ3_base::dcl::ExplodeWork::new());
+	assert_eq!(
+		civ3_base::dcl::explode(&mut io, &mut work),
+		civ3_base::dcl::OK
+	);
+	io.out
+}
+
+// The bytes the game saves without having set them, by FOURCC and record
+// size (golden's save.rs): the game writes zeros where the original writes
+// what its memory held.
+const unset: &[(&[u8; 4], usize, (usize, usize))] =
+	&[(b"AIBS", 0x14, (0x11, 0x13)), (b"RPLE", 0x0a, (0x07, 0x09))];
+
+/// `written` and `original`, records at the same places, equal but in the
+/// unset bytes of the record of `tag` at `at`.
+fn assert_same_record(what: &str, original: &[u8], written: &[u8]) {
+	assert_eq!(original.len(), written.len(), "{what}: lengths");
+	let tag: [u8; 4] = original[..4].try_into().unwrap();
+	let size = load::<u32>(original, 4) as usize;
+	for (k, (a, b)) in original.iter().zip(written).enumerate() {
+		let masked = unset
+			.iter()
+			.any(|(t, s, (lo, hi))| **t == tag && *s == size && k >= 8 + lo && k <= 8 + hi);
+		assert!(a == b || masked, "{what}: byte {k:#x} {a:#04x} / {b:#04x}");
+	}
+}
+
+/// A state for the records, the interface none.
+fn state() -> (Box<EngineState>, Box<GameState>) {
+	let mut es = Box::new(EngineState::new());
+	let gs = GameState::new(&mut es);
+	(es, gs)
+}
+
+/// A record's base as its class's constructor leaves it: the class and the
+/// FOURCC, no block yet.
+fn base(class: civ3_base::Vtable, tag: &[u8; 4]) -> DataIOBase {
+	let mut io = DataIOBase::new();
+	io.vtable = class;
+	io.fourcc = fourcc(tag);
+	io
+}
+
+/// A record read through its class's slot and written back: the record's
+/// bytes, and both the read's and the write's results.
+fn round_trip(cx: &mut Cx<'_>, record: &mut dyn DataIO, bytes: &[u8], what: &str) -> usize {
+	let n = record.read(cx, bytes) as usize;
+	assert_eq!(n, 8 + load::<u32>(bytes, 4) as usize, "{what}: read");
+	let mut out = vec![0u8; n];
+	assert_eq!(record.write(cx, &mut out) as usize, n, "{what}: write");
+	assert_same_record(what, &bytes[..n], &out);
+	n
+}
+
+/// The records of `tag` of `size` bytes in `data`'s range.
+fn records_of(data: &[u8], range: std::ops::Range<usize>, tag: &[u8; 4], size: u32) -> Vec<usize> {
+	(range.start..range.end - 8)
+		.filter(|&p| &data[p..p + 4] == tag && load::<u32>(data, p + 4) == size)
+		.collect()
+}
+
+/// Verifies explode and implode round-trips on compressed saves under 100 KB.
+#[test]
+fn compression_is_the_cpp_ports() {
+	compression(|data| !data.starts_with(b"CIV3") && data.len() < 100_000);
+}
+
+/// Every save, the rest of the compressed ones and the game's uncompressed
+/// ones, which save_game writes before it compresses them (minutes in a
+/// debug build): `cargo test -- --ignored`.
+#[test]
+#[ignore]
+fn compression_of_every_save_is_the_cpp_ports() {
+	compression(|_| true);
+}
+
+/// The saves `which` takes, exploded by TempFile's decompress (where the
+/// game compressed them) and imploded by its compress, through the C
+/// runtime's files.
+fn compression(which: impl Fn(&[u8]) -> bool) {
+	// The temporary files (save0.tmp on) go to the game's folder of an
+	// install of their own.
+	let dir = tempfile::tempdir().unwrap();
+	let install = dir.path().join("install");
+	std::fs::create_dir_all(install.join("Conquests")).unwrap();
+	let _files = files(&install, None);
+	let guest = |name: &str| guest(&dir.path().join(name));
+	for e in selected() {
+		let original = std::fs::read(saves().join(&e.name)).unwrap();
+		if !which(&original) {
+			continue;
+		}
+		std::fs::write(dir.path().join("in.SAV"), &original).unwrap();
+		let _ = std::fs::remove_file(dir.path().join("exploded.bin"));
+		let _ = std::fs::remove_file(dir.path().join("compressed.bin"));
+		let (input, exploded, compressed) = (
+			guest("in.SAV"),
+			guest("exploded.bin"),
+			guest("compressed.bin"),
+		);
+		let mut temp = TempFile::new();
+		let read_from = temp.decompress_file(&input, Some(&exploded)).to_vec();
+		drop(temp);
+		let was_compressed = read_from != input;
+		assert_eq!(was_compressed, !original.starts_with(b"CIV3"), "{}", e.name);
+		if !was_compressed {
+			std::fs::write(dir.path().join("exploded.bin"), &original).unwrap();
+		}
+		let plain = std::fs::read(dir.path().join("exploded.bin")).unwrap();
+		assert_eq!(digest(&plain), e.exploded, "{}: exploded", e.name);
+		let mut temp = TempFile::new();
+		assert_eq!(
+			temp.compress_file(&exploded, Some(&compressed)),
+			0,
+			"{}",
+			e.name
+		);
+		drop(temp);
+		let packed = std::fs::read(dir.path().join("compressed.bin")).unwrap();
+		assert_eq!(digest(&packed), e.compressed, "{}: compressed", e.name);
+		if was_compressed {
+			assert!(packed == original, "{}: recompressed", e.name);
+		}
+	}
+	// The temporary files are gone, each TempFile's drop or rename's.
+	let left: Vec<_> = std::fs::read_dir(dir.path().join("install/Conquests"))
+		.unwrap()
+		.collect();
+	assert!(left.is_empty(), "{left:?}");
+}
+
+/// GAME, its date and plague: a record whose arrays by the scenario's
+/// records the read leaves out (counts of 0), read and written back; then,
+/// with the scenario's counts and the arrays the record holds, the whole
+/// record written as the save has it.
+fn game_record(e: &Expected, data: &[u8]) {
+	let (mut es, mut gs) = state();
+	gs.save_major = load(data, 6);
+	gs.save_minor = load(data, 0xa);
+	gs.game.io = base(vtable!(game_vtable), b"GAME");
+	for date in [DateAt::game, DateAt::plague_start, DateAt::plague_checked] {
+		*date.date(&mut gs) = Date::new(&gs, BlockOwner::Frame, 0);
+	}
+	gs.game.plague.io = base(vtable!(plague_vtable), b"PLGI");
+	let record = &data[e.game..e.console];
+	let header = 8 + 0x350;
+	let continents: i32 = load(
+		record,
+		8 + original_offset!(Game, "continent_count") as usize - 0x1c,
+	);
+	let cut = |n: i32| (n.max(0) as usize) * 4;
+	let arrays_at = header + cut(continents);
+	let arrays = cut(e.techs)
+		+ cut(e.buildings) * 3
+		+ e.buildings as usize
+		+ cut(e.unit_types) * 2
+		+ cut(e.techs);
+	let short: Vec<u8> = [&record[..arrays_at], &record[arrays_at + arrays..]].concat();
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut Headless::default(),
+	};
+	assert_eq!(
+		Game::read(&mut cx, &short) as usize,
+		short.len(),
+		"{}: GAME read",
+		e.name
+	);
+	let mut out = vec![0u8; short.len()];
+	assert_eq!(Game::write(&mut cx, &mut out) as usize, short.len());
+	assert!(
+		out == short,
+		"{}: GAME without the scenario's arrays",
+		e.name
+	);
+
+	let ints = |at: usize, n: i32| -> Vec<i32> {
+		(0..n.max(0) as usize)
+			.map(|k| load(record, at + 4 * k))
+			.collect()
+	};
+	let s = &mut cx.gs.scenario;
+	(
+		s.tech_count,
+		s.building_count,
+		s.unit_type_count,
+		s.base_unit_type_count,
+	) = (e.techs, e.buildings, e.unit_types, e.base_unit_types);
+	(s.version.major, s.version.minor) = e.biq;
+	let g = &mut cx.gs.game;
+	let mut at = arrays_at;
+	let mut take = |n: i32| {
+		let v = ints(at, n);
+		at += cut(n);
+		v
+	};
+	g.per_tech_1 = Some(take(e.techs));
+	g.wonder_cities = Some(take(e.buildings));
+	let built = record[at..at + e.buildings as usize].to_vec();
+	at += e.buildings as usize;
+	g.wonders_built = Some(built);
+	let mut take = |n: i32| {
+		let v = ints(at, n);
+		at += cut(n);
+		v
+	};
+	g.building_kinds = Some(take(e.buildings));
+	g.building_kinds_often = Some(take(e.buildings));
+	g.unit_type_kinds = Some(take(e.unit_types));
+	g.unit_type_kinds_often = Some(take(e.unit_types));
+	g.tech_kinds = Some(take(e.techs));
+	assert_eq!(at, arrays_at + arrays);
+	let mut out = vec![0u8; record.len()];
+	assert_eq!(Game::write(&mut cx, &mut out) as usize, record.len());
+	assert!(out == record, "{}: GAME", e.name);
+	assert_eq!(
+		Game::record_size(cx.gs) as usize,
+		record.len(),
+		"{}: GAME's size",
+		e.name
+	);
+}
+
+/// HIST, read and written back, and its size.
+fn history_record(e: &Expected, data: &[u8]) {
+	let (_es, mut gs) = state();
+	gs.game.flags = load(data, e.game + 8 + 8);
+	gs.history.io = base(vtable!(history_vtable), b"HIST");
+	let record = &data[e.history..e.tutorial];
+	assert_eq!(
+		History::read(&mut gs, record) as usize,
+		record.len(),
+		"{}: HIST read",
+		e.name
+	);
+	let mut out = vec![0u8; record.len()];
+	assert_eq!(History::write(&mut gs, &mut out) as usize, record.len());
+	assert!(out == record, "{}: HIST", e.name);
+	assert_eq!(
+		History::record_size(&mut gs) as usize,
+		record.len(),
+		"{}: HIST's size",
+		e.name
+	);
+}
+
+/// The replay's empty first turn, which its read adds to those it reads.
+const empty_rplt: [u8; 17] = [
+	b'R', b'P', b'L', b'T', 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+];
+
+/// RPLS, read and written back: the save's records after the empty first
+/// turn, as a reloaded save has them.
+fn replay_record(e: &Expected, data: &[u8]) {
+	let (_es, mut gs) = state();
+	Replay::construct(&mut gs);
+	let record = &data[e.replay..e.netq];
+	assert_eq!(
+		Replay::read(&mut gs, record) as usize,
+		record.len(),
+		"{}: RPLS read",
+		e.name
+	);
+	let mut out = vec![0u8; record.len() + empty_rplt.len()];
+	assert_eq!(Replay::write(&mut gs, &mut out) as usize, out.len());
+	assert_eq!(Replay::record_size(&mut gs) as usize, out.len());
+	assert_eq!(&out[..4], &record[..4]);
+	assert_eq!(load::<i32>(&out, 4), load::<i32>(record, 4) + 1);
+	assert_eq!(&out[8..8 + empty_rplt.len()], &empty_rplt[..]);
+	let rest = &out[8 + empty_rplt.len()..];
+	// The turns' records, each entry's compared apart for its unset bytes.
+	let mut at = 8;
+	for _ in 0..load::<i32>(record, 4) {
+		let entries: i32 = load(record, at + 13);
+		let turn = at - 8;
+		assert_eq!(
+			&rest[turn..turn + 17],
+			&record[at..at + 17],
+			"{}: RPLT",
+			e.name
+		);
+		at += 17;
+		for _ in 0..entries {
+			let size = 8 + load::<u32>(record, at + 4) as usize;
+			let text = record[at + size..].iter().position(|&b| b == 0).unwrap() + 1;
+			let n = size + text;
+			assert_same_record("RPLE", &record[at..at + n], &rest[at - 8..at - 8 + n]);
+			at += n;
+		}
+	}
+	assert_eq!(at, record.len());
+}
+
+/// The records the base DataIO writes and reads: the palaces, the
+/// tutorial, the map's buildings and the network object's; and those of
+/// the players', the cities' and the map's that the base moves (CULT,
+/// ESPN, BITM, CTZN, BINF's count, CONT), and the cities' DATEs.
+fn base_records(e: &Expected, data: &[u8]) {
+	let (mut es, mut gs) = state();
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut Headless::default(),
+	};
+	let mut at = e.palaces;
+	for i in 0..Palace::count {
+		let place = globals::palaces + i * Palace::LAYOUT.size;
+		let palace = &mut cx.gs.palaces[i as usize];
+		palace.io = base(vtable!(palace_vtable), b"PALV");
+		palace
+			.io
+			.set_block_of(BlockOwner::Global(place), &palace_block);
+		at += round_trip(&mut cx, &mut PalaceAt(i as i32), &data[at..], "PALV");
+	}
+	assert_eq!(at, e.history);
+	cx.gs.tutorial.io = base(vtable!(tutorial_vtable), b"TUTR");
+	cx.gs
+		.tutorial
+		.io
+		.set_block_of(BlockOwner::Global(globals::tutorial), &tutorial_block);
+	assert_eq!(
+		e.tutorial + round_trip(&mut cx, &mut TheTutorial, &data[e.tutorial..], "TUTR"),
+		e.foreign
+	);
+
+	let classes = [
+		(vtable!(colony_vtable), e.colonies, e.counts[2], e.folder),
+		(
+			vtable!(airfield_vtable),
+			e.buildings_at[0],
+			e.counts[3],
+			e.buildings_at[1],
+		),
+		(
+			vtable!(victory_location_vtable),
+			e.buildings_at[1],
+			e.counts[4],
+			e.buildings_at[2],
+		),
+		(
+			vtable!(radar_tower_vtable),
+			e.buildings_at[2],
+			e.counts[5],
+			e.buildings_at[3],
+		),
+		(
+			vtable!(outpost_vtable),
+			e.buildings_at[3],
+			e.counts[6],
+			e.buildings_at[4],
+		),
+	];
+	for (class, mut at, count, end) in classes {
+		for _ in 0..count {
+			let tag: [u8; 4] = data[at..at + 4].try_into().unwrap();
+			let mut building = cx.gs.map_buildings.insert(MapBuilding::default());
+			let block = if class == vtable!(airfield_vtable) {
+				airbase_block
+			} else {
+				map_building_block
+			};
+			let b = &mut cx.gs.map_buildings[building];
+			b.io = base(class, &tag);
+			b.io.set_block_of(BlockOwner::object(building), &block);
+			at += round_trip(&mut cx, &mut building, &data[at..], "map building");
+		}
+		assert_eq!(at, end);
+	}
+
+	// The network object's record: its read is the base's, which its slot
+	// hands the record's bytes.
+	const mp_object_block: SavedRange = saved!(MpObject, "step", "progress_to");
+	let tag: [u8; 4] = data[e.peer..e.peer + 4].try_into().unwrap();
+	cx.gs.mp_object.io = base(vtable!(mp_object_vtable), &tag);
+	cx.gs
+		.mp_object
+		.io
+		.set_block_of(BlockOwner::Global(globals::mp_object), &mp_object_block);
+	let record = &data[e.peer..e.buildings_at[0]];
+	assert_eq!(
+		dataio::read(&mut TheMpObject, &mut cx, record) as usize,
+		record.len()
+	);
+	let mut out = vec![0u8; record.len()];
+	assert_eq!(
+		DataIO::write(&mut TheMpObject, &mut cx, &mut out) as usize,
+		record.len()
+	);
+	assert!(out == record, "{}: the network object's record", e.name);
+
+	// The records inside others', found by their FOURCC and size between
+	// the console's record and the colonies': at least the records the
+	// game's objects have, and any stale header in bytes the game saves
+	// unset, whose bytes the round trip keeps as they are.
+	let nested = e.console..e.colonies;
+	let player = BlockOwner::Global(globals::players);
+	cx.gs.players[0].culture.io = base(vtable!(culture_vtable), b"CULT");
+	cx.gs.players[0].culture.io.set_block_in(
+		player,
+		original_offset!(Player, "culture"),
+		&culture_block,
+	);
+	let found = records_of(data, nested.clone(), b"CULT", culture_block.size());
+	assert!(found.len() >= Player::count as usize, "{}: CULT", e.name);
+	for at in found {
+		round_trip(&mut cx, &mut CultureOf(0), &data[at..], "CULT");
+	}
+	let espionage = &mut cx.gs.players[0].diplomat_espionage;
+	espionage.io = base(vtable!(espionage_vtable_1), b"ESPN");
+	espionage.io.set_block_in(
+		player,
+		original_offset!(Player, "diplomat_espionage"),
+		&espionage_block,
+	);
+	let found = records_of(data, nested.clone(), b"ESPN", espionage_block.size());
+	assert!(
+		found.len() >= 2 * Player::count as usize,
+		"{}: ESPN",
+		e.name
+	);
+	for at in found {
+		round_trip(
+			&mut cx,
+			&mut EspionageOf { player: 0, slot: 0 },
+			&data[at..],
+			"ESPN",
+		);
+	}
+
+	let city = cx.gs.cities.insert(City::default());
+	let founded = Date::new(cx.gs, BlockOwner::Frame, 0);
+	let c = &mut cx.gs.cities[city];
+	c.founded = founded;
+	c.improvements.io = base(vtable!(bitmap_vtable), b"BITM");
+	c.improvements.io.set_block_in(
+		BlockOwner::object(city),
+		original_offset!(City, "improvements"),
+		&bitmap_block,
+	);
+	c.buildings.io = base(vtable!(city_buildings_vtable), b"BINF");
+	c.buildings.io.set_block_in(
+		BlockOwner::object(city),
+		original_offset!(City, "buildings"),
+		&city_buildings_block,
+	);
+	let found = records_of(data, nested.clone(), b"BITM", bitmap_block.size());
+	assert!(found.len() >= e.counts[1] as usize, "{}: BITM", e.name);
+	for at in found {
+		round_trip(
+			&mut cx,
+			&mut BitmapAt::improvements(city),
+			&data[at..],
+			"BITM",
+		);
+	}
+	let found = records_of(data, nested.clone(), b"BINF", city_buildings_block.size());
+	assert!(found.len() >= e.counts[1] as usize, "{}: BINF", e.name);
+	for at in found {
+		// The count's record, which the city's own write follows with its
+		// entries.
+		let n = 8 + city_buildings_block.size() as usize;
+		let mut record = CityBuildingsOf(city);
+		assert_eq!(dataio::read(&mut record, &mut cx, &data[at..]) as usize, n);
+		let mut out = vec![0u8; n];
+		assert_eq!(dataio::write(&mut record, &mut cx, &mut out) as usize, n);
+		assert!(out == data[at..at + n], "{}: BINF", e.name);
+	}
+	for at in records_of(
+		data,
+		nested.clone(),
+		b"DATE",
+		crate::game::date_block.size(),
+	) {
+		let mut record = DateAt::founded(city);
+		round_trip(&mut cx, &mut record, &data[at..], "DATE");
+	}
+	let citizen = cx.gs.citizens.insert(Default::default());
+	let z = &mut cx.gs.citizens[citizen];
+	z.io = base(vtable!(citizen_vtable), b"CTZN");
+	z.io.set_block_of(BlockOwner::object(citizen), &citizen_block);
+	for at in records_of(data, nested.clone(), b"CTZN", citizen_block.size()) {
+		round_trip(&mut cx, &mut citizen.clone(), &data[at..], "CTZN");
+	}
+	let mut continent = cx.gs.continents.insert(Continent::default());
+	let l = &mut cx.gs.continents[continent];
+	l.io = base(vtable!(continent_vtable), b"CONT");
+	l.io.set_block_of(BlockOwner::object(continent), &continent_block);
+	for at in records_of(data, nested, b"CONT", continent_block.size()) {
+		round_trip(&mut cx, &mut continent, &data[at..], "CONT");
+	}
+}
+
+#[test]
+fn records_read_and_write_back() {
+	for e in selected() {
+		let data = exploded(&e);
+		assert_eq!(digest(&data), e.exploded, "{}", e.name);
+		game_record(&e, &data);
+		history_record(&e, &data);
+		replay_record(&e, &data);
+		base_records(&e, &data);
+	}
+}
+
+// The corrupt saves' checks run in a child process of the test binary with
+// no display, where DataIO's error boxes fail at once rather than wait for
+// a click.
+const corrupt_child: &str = "CIV3_GAME_CORRUPT_CHILD";
+
+/// Runs the test `name` (its path in the crate) in a child process without
+/// a display, which gives its status and what it wrote to stderr.
+fn in_child(name: &str) -> (bool, String) {
+	let output = std::process::Command::new(std::env::current_exe().unwrap())
+		.args(["--exact", name, "--nocapture", "--test-threads=1"])
+		.env(corrupt_child, name)
+		.env_remove("DISPLAY")
+		.env_remove("WAYLAND_DISPLAY")
+		.env("SDL_VIDEO_DRIVER", "offscreen")
+		.output()
+		.unwrap();
+	(
+		output.status.success(),
+		String::from_utf8_lossy(&output.stderr).into_owned(),
+	)
+}
+
+fn is_child(name: &str) -> bool {
+	std::env::var(corrupt_child).as_deref() == Ok(name)
+}
+
+/// The records of a save that these checks read, as a load reads them, from
+/// a copy of its bytes that may be cut short or corrupt: the header, GAME
+/// (with no arrays by the scenario's records, which no scenario here
+/// loads), the
+/// palaces, HIST, TUTR, RPLS, the network object's and the map's buildings,
+/// each from its place in the save, the palaces and the buildings in turn
+/// until one fails.
+fn read_everything(e: &Expected, data: &[u8]) {
+	let (mut es, mut gs) = state();
+	let _ = super::save::read_header(&mut gs, data);
+	gs.game.io = base(vtable!(game_vtable), b"GAME");
+	for date in [DateAt::game, DateAt::plague_start, DateAt::plague_checked] {
+		*date.date(&mut gs) = Date::new(&gs, BlockOwner::Frame, 0);
+	}
+	gs.game.plague.io = base(vtable!(plague_vtable), b"PLGI");
+	gs.history.io = base(vtable!(history_vtable), b"HIST");
+	Replay::construct(&mut gs);
+	let rest = dataio::rest;
+	let mut ui = Headless::default();
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
+	};
+	Game::read(&mut cx, rest(data, e.game as u32));
+	let mut at = e.palaces as u32;
+	for i in 0..Palace::count {
+		let place = globals::palaces + i * Palace::LAYOUT.size;
+		let palace = &mut cx.gs.palaces[i as usize];
+		palace.io = base(vtable!(palace_vtable), b"PALV");
+		palace
+			.io
+			.set_block_of(BlockOwner::Global(place), &palace_block);
+		let n = DataIO::read(&mut PalaceAt(i as i32), &mut cx, rest(data, at));
+		if n == 0 {
+			break;
+		}
+		at = at.wrapping_add(n);
+	}
+	History::read(cx.gs, rest(data, e.history as u32));
+	cx.gs.tutorial.io = base(vtable!(tutorial_vtable), b"TUTR");
+	cx.gs
+		.tutorial
+		.io
+		.set_block_of(BlockOwner::Global(globals::tutorial), &tutorial_block);
+	DataIO::read(&mut TheTutorial, &mut cx, rest(data, e.tutorial as u32));
+	Replay::read(cx.gs, rest(data, e.replay as u32));
+	const mp_object_block: SavedRange = saved!(MpObject, "step", "progress_to");
+	cx.gs.mp_object.io = base(vtable!(mp_object_vtable), b"PEER");
+	cx.gs
+		.mp_object
+		.io
+		.set_block_of(BlockOwner::Global(globals::mp_object), &mp_object_block);
+	dataio::read(&mut TheMpObject, &mut cx, rest(data, e.peer as u32));
+	let lists = [
+		(vtable!(colony_vtable), b"CLNY", e.colonies, e.counts[2]),
+		(
+			vtable!(airfield_vtable),
+			b"AIBS",
+			e.buildings_at[0],
+			e.counts[3],
+		),
+		(
+			vtable!(victory_location_vtable),
+			b"VLOC",
+			e.buildings_at[1],
+			e.counts[4],
+		),
+		(
+			vtable!(radar_tower_vtable),
+			b"RADT",
+			e.buildings_at[2],
+			e.counts[5],
+		),
+		(
+			vtable!(outpost_vtable),
+			b"OUTP",
+			e.buildings_at[3],
+			e.counts[6],
+		),
+	];
+	for (class, tag, at, count) in lists {
+		let mut at = at as u32;
+		for _ in 0..count {
+			let mut building = cx.gs.map_buildings.insert(MapBuilding::default());
+			let block = if class == vtable!(airfield_vtable) {
+				airbase_block
+			} else {
+				map_building_block
+			};
+			let b = &mut cx.gs.map_buildings[building];
+			b.io = base(class, tag);
+			b.io.set_block_of(BlockOwner::object(building), &block);
+			let n = DataIO::read(&mut building, &mut cx, rest(data, at));
+			if n == 0 {
+				break;
+			}
+			at = at.wrapping_add(n);
+		}
+	}
+}
+
+/// A save's copies cut at places in each of these records, and with
+/// the sizes and counts of its records' headers set too large or too small.
+fn corrupt_copies(e: &Expected, data: &[u8]) -> Vec<(String, Vec<u8>)> {
+	let mut copies = Vec::new();
+	let cuts = [
+		0,
+		3,
+		5,
+		9,
+		13,
+		0x1d,
+		0x1e,
+		e.game + 4,
+		e.game + 0x100,
+		e.game + 8 + 0x350 + 10,
+		e.console - 3,
+		e.palaces + 7,
+		e.palaces + 0x9c + 3,
+		e.history + 5,
+		e.history + 20,
+		e.tutorial - 1,
+		e.tutorial + 10,
+		e.replay + 3,
+		e.replay + 12,
+		e.replay + 30,
+		e.replay + 60,
+		e.netq - 2,
+		e.peer + 12,
+		e.buildings_at[4] - 1,
+	];
+	for cut in cuts {
+		copies.push((
+			format!("cut at {cut:#x}"),
+			data[..cut.min(data.len())].to_vec(),
+		));
+	}
+	let date = e.game
+		+ 8 + 0x350
+		+ data[e.game + 8 + 0x350..e.console]
+			.windows(4)
+			.position(|w| w == b"DATE")
+			.unwrap();
+	let dwords = [
+		(6, 0x7fff_ffffu32),
+		(0xa, 1),
+		(e.game + 4, 0x7fff_0000),
+		(e.game + 4, 0x10),
+		(date + 4, 0x7fff_0000),
+		(date + 4, 0),
+		(e.palaces + 4, 0x7fff_ffff),
+		(e.palaces + 4, 2),
+		(e.history + 4, 0x7fff_ffff),
+		(e.history + 12 + 8, 0x7fff_ffff),
+		(e.tutorial + 4, 0x7fff_ffff),
+		(e.replay + 4, 0x7fff_ffff),
+		(e.replay + 8 + 4, 0x7fff_ffff),
+		(e.replay + 8 + 13, 0x7fff_ffff),
+		(e.peer + 4, 0x7fff_ffff),
+	];
+	for (at, value) in dwords {
+		let mut copy = data.to_vec();
+		copy[at..at + 4].copy_from_slice(&value.to_le_bytes());
+		let mut cut = copy.clone();
+		copies.push((format!("{value:#x} at {at:#x}"), copy));
+		cut.truncate(at + 8);
+		copies.push((format!("{value:#x} at {at:#x}, cut after it"), cut));
+	}
+	copies
+}
+
+/// Truncated and corrupted copies of committed saves read as a load reads
+/// them: every read ends, with its record, a short one, or a failure, and
+/// none panics. Their compressed copies cut or with flipped bytes explode
+/// to a file or fail as a file the game did not compress.
+#[test]
+fn corrupt_saves_end_cleanly() {
+	let name = "save::codec_tests::corrupt_saves_end_cleanly";
+	if !is_child(name) {
+		let (succeeded, stderr) = in_child(name);
+		assert!(succeeded, "{stderr}");
+		return;
+	}
+	for e in expected().into_iter().filter(|e| {
+		["rome_princess_captured", "hotseat_vikings_3400bc"]
+			.iter()
+			.any(|n| e.name.starts_with(n))
+	}) {
+		let data = exploded(&e);
+		for (what, copy) in corrupt_copies(&e, &data) {
+			eprintln!("{}: {what}", e.name);
+			read_everything(&e, &copy);
+		}
+		let original = std::fs::read(saves().join(&e.name)).unwrap();
+		if original.starts_with(b"CIV3") {
+			continue;
+		}
+		let dir = tempfile::tempdir().unwrap();
+		let install = dir.path().join("install");
+		std::fs::create_dir_all(install.join("Conquests")).unwrap();
+		let _files = files(&install, None);
+		let mut copies = vec![original[..1000].to_vec(), original[..2].to_vec()];
+		for at in [0, 1, 2, 100, 1000, original.len() / 2] {
+			let mut copy = original.clone();
+			copy[at] ^= 0x5a;
+			copies.push(copy);
+		}
+		for copy in copies {
+			std::fs::write(dir.path().join("in.SAV"), &copy).unwrap();
+			let input = guest(&dir.path().join("in.SAV"));
+			let mut temp = TempFile::new();
+			temp.decompress_file(&input, None);
+		}
+	}
+}
+
+/// A record's negative size ends the game where the original's copy
+/// faults.
+#[test]
+fn a_negative_record_size_ends_the_game() {
+	let name = "save::codec_tests::a_negative_record_size_ends_the_game";
+	if !is_child(name) {
+		let (succeeded, stderr) = in_child(name);
+		assert!(
+			!succeeded && stderr.contains("negative DataIO payload size -2"),
+			"{stderr}"
+		);
+		return;
+	}
+	let e = expected()
+		.into_iter()
+		.find(|e| e.name.starts_with("rome_princess_captured"))
+		.unwrap();
+	let mut data = exploded(&e);
+	data[e.palaces + 4..e.palaces + 8].copy_from_slice(&(-2i32).to_le_bytes());
+	read_everything(&e, &data);
+}

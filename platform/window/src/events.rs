@@ -9,13 +9,14 @@ use civ3_core::{
 use civ3_io::{cp1252, host_bytes, vfs};
 use sdl3_sys::{events::*, keycode::*, mouse::*, scancode::SDL_Scancode};
 
-use crate::bridge::ffi;
+use crate::game::Game;
 use crate::geometry::Size;
 use crate::gesture::{self, Recognizer};
 use crate::keys;
 use crate::queue::{Event, Kind};
 use crate::sdl::automation;
-use crate::{display, rounds, sdl, window};
+use crate::{display, haptic, overlay, sdl, window};
+use civ3_core::rounds;
 
 const HELD: u8 = 0x80;
 const TOGGLED: u8 = 1;
@@ -181,7 +182,7 @@ fn on_button(event: SDL_MouseButtonEvent, source: u8) {
 			return;
 		}
 		kind = if event.down {
-			let now = ffi::native_tick_count();
+			let now = civ3_core::timer::tick_count();
 			let double = input.last_click.is_some_and(|(vk, then, old_x, old_y)| {
 				vk == button
 					&& now.wrapping_sub(then) <= 500
@@ -265,7 +266,7 @@ impl TouchActions {
 	fn feed(self) {
 		for action in self.actions {
 			if action.kind == gesture::Kind::Feedback {
-				ffi::haptic_long_press();
+				haptic::long_press();
 				continue;
 			}
 			let event = sdl::Event::touch_mouse(self.window_id, self.device, action);
@@ -383,7 +384,7 @@ fn host_input(event: &sdl::Event) -> bool {
 	}
 }
 
-pub fn handle(event: sdl::Event) {
+pub fn handle(game: &mut dyn Game, event: sdl::Event) {
 	#[cfg(target_os = "ios")]
 	let mut event = event;
 	#[cfg(target_os = "ios")]
@@ -420,9 +421,9 @@ pub fn handle(event: sdl::Event) {
 		| SDL_EVENT_WINDOW_EXPOSED => display::present(true),
 		SDL_EVENT_QUIT | SDL_EVENT_WINDOW_CLOSE_REQUESTED => {
 			if clock::watching() {
-				ffi::exit_from_window();
+				window::exit_from_window();
 			}
-			window::request_close();
+			window::request_close(game);
 		}
 		SDL_EVENT_FINGER_DOWN
 		| SDL_EVENT_FINGER_MOTION
@@ -440,18 +441,24 @@ pub fn handle(event: sdl::Event) {
 	}
 }
 
-pub fn pump() {
+// Takes in the host's events: the threaded timers due (deterministic mode),
+// the network session's events, the virtual clock's sound, the scripted
+// session's steps, then SDL's events.
+pub fn pump(game: &mut dyn Game) {
 	if !display::ready() {
 		return;
 	}
-	ffi::run_due_timers();
-	ffi::dispatch_network();
-	ffi::advance_audio();
+	civ3_core::timer::run_due();
+	if let Some(listener) = game.network() {
+		civ3_net::dispatch(listener);
+	}
+	civ3_audio::advance_virtual_time();
+	overlay::refresh(game);
 	if let Some(hooks) = automation::hooks() {
-		(hooks.tick)();
+		(hooks.tick)(game);
 	}
 	while let Some(event) = sdl::poll_event() {
-		handle(event);
+		handle(game, event);
 	}
 	feed_touch_tick();
 }
@@ -486,8 +493,8 @@ pub fn translate(event: Event) {
 	}
 }
 
-pub fn async_key(key: u32) -> bool {
-	pump();
+pub fn async_key(game: &mut dyn Game, key: u32) -> bool {
+	pump(game);
 	INPUT.lock().unwrap().async_keys[index(key)] & HELD != 0
 }
 
@@ -543,14 +550,14 @@ pub fn shown_cursor() -> u32 {
 }
 
 pub fn set_cursor(cursor: u32) -> u32 {
-	rounds::effect(c"input::set_cursor");
+	rounds::effect("input::set_cursor");
 	let previous = std::mem::replace(&mut INPUT.lock().unwrap().cursor, cursor);
 	update_cursor();
 	previous
 }
 
 pub fn show_cursor(visible: bool) -> i32 {
-	rounds::effect(c"input::show_cursor");
+	rounds::effect("input::show_cursor");
 	let count = {
 		let mut input = INPUT.lock().unwrap();
 		input.cursor_count += if visible { 1 } else { -1 };
@@ -561,7 +568,7 @@ pub fn show_cursor(visible: bool) -> i32 {
 }
 
 pub fn confine_cursor(confined: bool) -> bool {
-	rounds::effect(c"input::confine_cursor");
+	rounds::effect("input::confine_cursor");
 	display::set_cursor_clip(confined);
 	true
 }
@@ -601,7 +608,7 @@ fn translate_keyboard(event: &mut SDL_KeyboardEvent) {
 }
 
 pub fn clipboard_set(text: &[u8]) -> bool {
-	rounds::effect(c"clipboard::set");
+	rounds::effect("clipboard::set");
 	if sdl::clipboard_set(&cp1252::to_utf8(text)) {
 		return true;
 	}

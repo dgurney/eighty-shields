@@ -1,0 +1,13 @@
+[package]
+name = "civ3-base"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+civ3-core = { path = "../../platform/core" }
+civ3-derive = { path = "../derive" }
+civ3-io = { path = "../../platform/io" }
+
+[dev-dependencies]
+tempfile = "3"

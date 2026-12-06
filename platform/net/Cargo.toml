@@ -2,15 +2,12 @@
 name = "civ3-net"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
 publish = false
 
 [dependencies]
 civ3-core = { path = "../core" }
-cxx = "=1.0.205"
+civ3-io = { path = "../io" }
+parking_lot = "0.12"
 rusty_enet = "0.4.1"
 if-addrs = "0.15"
 mio = { version = "1", features = ["net", "os-poll"] }
-
-[build-dependencies]
-cxx-build = "=1.0.205"

@@ -2,26 +2,20 @@
 name = "civ3-autotest"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
 publish = false
-
-[features]
-bridge = ["dep:cxx", "dep:cxx-build", "dep:libc", "dep:civ3-window"]
 
 [dependencies]
 civ3-core = { path = "../core" }
-civ3-window = { path = "../window", features = ["bridge"], optional = true }
-cxx = { version = "=1.0.205", optional = true }
+civ3-io = { path = "../io" }
+civ3-net = { path = "../net" }
+civ3-window = { path = "../window" }
 png = "0.18"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["event", "net", "use-libc"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-libc = { version = "0.2", optional = true }
-
-[build-dependencies]
-cxx-build = { version = "=1.0.205", optional = true }
+libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

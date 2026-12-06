@@ -47,8 +47,8 @@ impl Receipt {
         self.lines.push((name.to_owned(), value.into()));
     }
 
-    /// Records the run's timestamp, commit, tool version, mode, and compilers.
-    pub fn describe(&mut self, root: &Path, full: bool) {
+    /// Records the run's timestamp, commit, tool version, Rust, and C compiler.
+    pub fn describe(&mut self, root: &Path) {
         self.add("date", now());
         if root.join(".git").exists() {
             let head = Command::new("git").arg("-C").arg(root).args(["rev-parse", "HEAD"]).stderr(Stdio::null()).output();
@@ -57,13 +57,17 @@ impl Receipt {
             }
         }
         self.add("tool", concat!("civ3-golden ", env!("CARGO_PKG_VERSION")));
-        self.add("mode", if full { "full" } else { "default" });
-        for cxx in ["g++", "clang++"] {
-            let version = Command::new(cxx).arg("--version").stderr(Stdio::null()).output();
-            let version = version.map(|v| String::from_utf8_lossy(&v.stdout).lines().next().unwrap_or("").to_owned()).unwrap_or_default();
-            if !version.is_empty() {
-                self.add("compiler", format!("{cxx} ({version})"));
-            }
+        let first_line = |cmd: &mut Command| {
+            let out = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success());
+            out.map(|o| String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or("").to_owned()).unwrap_or_default()
+        };
+        let rust = first_line(Command::new("rustc").args(["+stable", "-V"]));
+        if !rust.is_empty() {
+            self.add("rust", rust);
+        }
+        let cc = first_line(Command::new("cc").arg("--version"));
+        if !cc.is_empty() {
+            self.add("compiler", format!("cc ({cc})"));
         }
     }
 
@@ -111,13 +115,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("civ3-receipt-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut r = Receipt::new("gate", "abc");
-        r.add("phase g++ build", "1.0s");
+        r.add("phase stable build", "1.0s");
         let copy = dir.join("copy.txt");
         std::fs::create_dir_all(&dir).unwrap();
         let path = r.write(&dir.join("receipts"), Some(&copy)).unwrap();
         assert_eq!(path, dir.join("receipts/abc.gate"));
         let text = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(text, "key = abc\nkind = gate\nphase g++ build = 1.0s\n");
+        assert_eq!(text, "key = abc\nkind = gate\nphase stable build = 1.0s\n");
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), text);
         assert_eq!(std::fs::read_dir(dir.join("receipts")).unwrap().count(), 1);
         std::fs::remove_dir_all(&dir).unwrap();

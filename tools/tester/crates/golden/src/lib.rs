@@ -28,9 +28,9 @@ pub mod verify;
 use play::{Job, LogDirs, Options};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--memory] [--unset] [build dir [save dir]]
+pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--unset] [build dir [save dir]]
            golden list
-           golden check [--oracle=<build>] [--by-memory] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <candidate> <reference>...]
+           golden check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <candidate> <reference>...]
            golden seeds [--seeds=<n>] [--first=<k>] <candidate> <reference>...
            golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build dir]
            golden mp check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [<build> | <candidate> <reference>]
@@ -38,7 +38,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden record [--oracle=<build>] [--no-build] [build dir]
            golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=[sp/|mp/]<session>,...] [--passed=<file>] [--no-build] [build dir]
            golden roundtrip [--saves=<save>,...] [--passed=<file>] [--no-build] [--keep=<dir>] [-v] [build dir]
-           golden gate [--no-build] [--full] [--fresh] [<GCC build dir> <Clang build dir>]
+           golden gate [--no-build] [--fresh] [<build dir>]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
            golden slot --slots=all -- <command>...
@@ -123,12 +123,11 @@ fn names_of(v: &str) -> Vec<String> {
 fn play_cmd(argv: &[String]) -> i32 {
     let repo = repo_root();
     let mut only = None;
-    let (mut watch, mut memory, mut unset) = (None, false, std::env::var("GOLDEN_UNSET").is_ok_and(|v| v == "ignore"));
+    let (mut watch, mut unset) = (None, std::env::var("GOLDEN_UNSET").is_ok_and(|v| v == "ignore"));
     let mut positional = Vec::new();
     for a in argv {
         match a.as_str() {
             "--watch" => watch = Some(None),
-            "--memory" => memory = true,
             "--unset" => unset = true,
             _ => {
                 if let Some(v) = a.strip_prefix("--watch=") {
@@ -149,7 +148,6 @@ fn play_cmd(argv: &[String]) -> i32 {
     let lock = heavy::acquire(&format!("golden {}", argv.join(" ")), &saves.iter().map(PathBuf::as_path).collect::<Vec<_>>());
     let work = Work::new();
     let mut o = base_options(&repo, &work.0);
-    o.memory = memory;
     o.unset = unset;
     o.watch = watch.is_some();
     o.keep_saves = saves;
@@ -183,11 +181,7 @@ fn builds_of(args: &[String]) -> Vec<PathBuf> {
 }
 
 /// Compares pairs of builds side by side on the golden master's sessions.
-pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
-    run_pairs(&check::pairs(builds)?, only, by_memory, keep, repo)
-}
-
-fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, by_memory: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
+fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
     let all = sessions::load(repo)?;
     let work = Work::new();
     let mut failed = false;
@@ -204,21 +198,20 @@ fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, by_memory: bool,
         if let Some(k) = &kept {
             std::fs::create_dir_all(k).map_err(|e| format!("{}: {e}", k.display()))?;
         }
-        let outcome = check::run(pair, &selected(&all, only), &o, by_memory, kept.as_deref())?;
+        let outcome = check::run(pair, &selected(&all, only), &o, kept.as_deref())?;
         failed |= outcome.failed;
     }
     Ok(!failed)
 }
 
 fn check_cmd(argv: &[String]) -> i32 {
-    let (mut by_memory, mut build_first) = (false, true);
+    let mut build_first = true;
     let mut only = None;
     let mut oracle = None;
     let mut keep = None;
     let mut positional = Vec::new();
     for a in argv {
         match a.as_str() {
-            "--by-memory" => by_memory = true,
             "--no-build" => build_first = false,
             _ => {
                 if let Some(v) = a.strip_prefix("--oracle=") {
@@ -242,7 +235,7 @@ fn check_cmd(argv: &[String]) -> i32 {
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
-    let result = (if build_first { check::build_comparison(&builds, oracle.as_deref()) } else { Ok(()) }).and_then(|()| run_pairs(&pairs, &only, by_memory, keep.as_deref(), &repo_root()));
+    let result = (if build_first { check::build_comparison(&builds, oracle.as_deref()) } else { Ok(()) }).and_then(|()| run_pairs(&pairs, &only, keep.as_deref(), &repo_root()));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {

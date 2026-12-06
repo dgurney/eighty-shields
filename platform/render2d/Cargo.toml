@@ -2,20 +2,15 @@
 name = "civ3-render2d"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
 publish = false
 
 [dependencies]
 civ3-core = { path = "../core" }
 civ3-io = { path = "../io" }
-cxx = "=1.0.205"
 kurbo = "0.12"
 pcx = "0.2.5"
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
 zeno = "0.3.3"
-
-[build-dependencies]
-cxx-build = "=1.0.205"
 
 [dev-dependencies]
 font-test-data = "0.10"

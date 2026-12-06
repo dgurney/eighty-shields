@@ -1,0 +1,375 @@
+//! Tests the scenario loader and writer on every `.biq`, `.bix`, and `.bic`
+//! file shipped in `CIV3_DIR` against expected digests in `tests/expected.txt`:
+//! the scenario's value-hash dump after loading, the rewritten scenario file,
+//! the saved game's `"BIC "` record (including its BIQ payload), and the
+//! loader's return code. Without `CIV3_DIR` the test does nothing.
+//!
+//! Each file is exploded as during a normal load, then loaded into a scenario
+//! cleared by the BIQ resets for the requested mask. Sections that reach beyond
+//! `Scenario` are excluded: map sections (`WCHR`, `WMAP`, `TILE`, `CONT`),
+//! `FLAV` (cut out of the input because its reset touches the engine text
+//! buffer and it cannot be skipped by record length), and `TFRM` in pre-11.15
+//! files (whose fix-up reads labels). The dump omits scenario fields not set by
+//! BIQ sections (the record base, paths and folders, battle, map, and
+//! post-BIQ game fields).
+
+use std::path::{Path, PathBuf};
+
+use civ3_base::dcl;
+use civ3_base::hash::{FNV_BASIS, Hasher, fnv1a64};
+use civ3_engine::state::EngineState;
+
+use crate::biq::game_rules::{GameSetup, Rules};
+use crate::scenario::Scenario;
+use crate::state::{Cx, GameState};
+
+use crate::testing::headless::Headless;
+use crate::testing::{files, guest};
+
+/// Expected digests per scenario file: dump, written file, saved record,
+/// loader result, and relative path, one entry per line.
+const expected: &str = include_str!("tests/expected.txt");
+
+/// The rules' sections but FLAV, the map's objects (SLOC, CITY, UNIT and
+/// CLNY), GAME and LEAD.
+const rules_bits: u32 = 0xffff;
+const worker_jobs_bit: u32 = 0x4000;
+const objects_bits: u32 = 0xf;
+const setup_bits: u32 = 3;
+
+/// The scenario's fields the comparison leaves out.
+const unset_fields: [&str; 21] = [
+	"io",
+	"rules_kind",
+	"default_rules_kind",
+	"loaded",
+	"rules_file",
+	"path",
+	"file",
+	"path_changed",
+	"unknown_331",
+	"from_saved_game",
+	"civ3_folder",
+	"ptw_folder",
+	"load_path",
+	"found",
+	"flavors",
+	"screen_width",
+	"screen_height",
+	"map_zoomed",
+	"explosion_palette",
+	"fighter",
+	"map",
+];
+
+/// The install's scenario files, by their path from the install, in byte
+/// order.
+pub(crate) fn scenario_files(install: &Path) -> Vec<String> {
+	fn walk(dir: &Path, base: &Path, out: &mut Vec<String>) {
+		let Ok(entries) = std::fs::read_dir(dir) else {
+			return;
+		};
+		for entry in entries.flatten() {
+			let path = entry.path();
+			if path.is_dir() {
+				walk(&path, base, out);
+				continue;
+			}
+			let extension = path
+				.extension()
+				.map(|e| e.to_string_lossy().to_ascii_lowercase());
+			if matches!(extension.as_deref(), Some("biq" | "bix" | "bic")) {
+				let relative = path.strip_prefix(base).unwrap();
+				out.push(relative.to_string_lossy().replace('\\', "/"));
+			}
+		}
+	}
+	let mut files = Vec::new();
+	walk(install, install, &mut files);
+	files.sort();
+	files
+}
+
+/// The DCL's callbacks on a file in memory.
+struct Memory<'a> {
+	input: &'a [u8],
+	output: Vec<u8>,
+}
+
+impl dcl::Io for Memory<'_> {
+	fn read(&mut self, buffer: &mut [u8]) -> u32 {
+		let n = buffer.len().min(self.input.len());
+		buffer[..n].copy_from_slice(&self.input[..n]);
+		self.input = &self.input[n..];
+		n as u32
+	}
+	fn write(&mut self, buffer: &[u8]) {
+		self.output.extend_from_slice(buffer);
+	}
+}
+
+/// The file exploded, or as it is where it can't be (decompress_file).
+pub(crate) fn exploded(bytes: &[u8]) -> Vec<u8> {
+	let mut io = Memory {
+		input: bytes,
+		output: Vec::new(),
+	};
+	let mut work = dcl::ExplodeWork::new();
+	if dcl::explode(&mut io, &mut work) == dcl::OK {
+		io.output
+	} else {
+		bytes.to_vec()
+	}
+}
+
+fn dword(bytes: &[u8], at: usize) -> u32 {
+	bytes
+		.get(at..at + 4)
+		.map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()))
+}
+
+/// The file's version as the loader compares it (version.rs): its VER#
+/// record's major and minor.
+fn version(bytes: &[u8]) -> Scenario {
+	let mut s = Scenario::default();
+	s.version.major = dword(bytes, 24);
+	s.version.minor = dword(bytes, 28);
+	s
+}
+
+/// The file without its FLAV section: its tag, version, count and each
+/// flavour's version, name, count and relations. The other sections are
+/// their tag, count and records of a length each (CULT's 8 bytes more
+/// before 4.00).
+pub(crate) fn without_flavors(mut b: Vec<u8>, old_cultures: bool) -> Vec<u8> {
+	let mut pos = 4;
+	while pos + 4 <= b.len() {
+		let tag = dword(&b, pos);
+		if tag == civ3_base::fourcc(b"FLAV") {
+			let mut end = pos + 8;
+			let count = dword(&b, end);
+			end += 4;
+			let mut i = 0;
+			while i < count && end < b.len() {
+				end += 4 + 256;
+				end += 4 + 4 * dword(&b, end) as usize;
+				i += 1;
+			}
+			b.drain(pos..end.min(b.len()));
+			continue;
+		}
+		pos += 4;
+		if tag == civ3_base::fourcc(b"CULT") && old_cultures {
+			pos += 8;
+		}
+		let count = dword(&b, pos) as i32;
+		pos += 4;
+		let mut i = 0;
+		while i < count && pos < b.len() {
+			pos += 4 + dword(&b, pos) as i32 as isize as usize;
+			i += 1;
+		}
+	}
+	b
+}
+
+/// Resets every BIQ section before loading the next scenario file.
+fn empty(s: &mut Scenario) {
+	s.sections_loaded = [0; 5];
+	s.version.reset();
+	s.version.unknown_4 = 0;
+	s.old_format = 0;
+	s.resize_buildings(0);
+	s.resize_citizens(0);
+	s.resize_cities(0);
+	s.resize_colonies(0);
+	s.resize_cultures(0);
+	s.resize_difficulties(0);
+	s.resize_eras(0);
+	s.resize_espionage(0);
+	s.resize_experience(0);
+	s.resources_resize(0);
+	s.resize_governments(0);
+	s.resize_leaders(0);
+	s.unit_types_resize(0);
+	s.resize_civilizations(0);
+	s.resize_start_locations(0);
+	s.resize_techs(0);
+	s.resize_worker_jobs(0);
+	s.terrains_resize(0);
+	s.resize_units(0);
+	s.resize_world_sizes(0);
+	s.default_citizen = 0;
+	s.lowest_culture_ratio = 0;
+	s.lowest_culture_ratio_index = 0;
+	s.default_government = 0;
+	s.first_human_player = 0;
+	s.dated_tech_count = 0;
+	s.base_unit_type_count = 0;
+	s.transition_government = 0;
+	s.game_setup.reset();
+	s.game_setup.fantasy_mode = 0;
+	s.game_setup.search_path.chars.fill(0);
+	s.rules.reset();
+	s.rules.unknown_90 = 0;
+	s.rules.unknown_94 = 0;
+	s.rules.unknown_cc = 0;
+	s.biq_size = 0;
+}
+
+/// The load sequence's clearing for `mask` (Scenario::load_sequence).
+fn clear(s: &mut Scenario, mask: &[u32; 5]) {
+	for k in 0..5 {
+		if mask[k] != 0 {
+			s.sections_loaded[k] = 0;
+		}
+	}
+	if mask[2] != 0 {
+		s.resize_leaders(0);
+		s.first_human_player = -1;
+		s.game_setup.reset();
+	}
+	if mask[1] != 0 {
+		s.resize_start_locations(0);
+		s.resize_cities(0);
+		s.resize_units(0);
+		s.resize_colonies(0);
+	}
+}
+
+/// The dump's lines of the scenario's compared fields, and their digest.
+fn compared(dump: &[u8]) -> (Vec<u8>, u64) {
+	let mut kept = Vec::new();
+	for line in dump.split_inclusive(|&b| b == b'\n') {
+		let Some(rest) = line.strip_prefix(b"scenario.") else {
+			continue;
+		};
+		let end = rest
+			.iter()
+			.position(|&b| matches!(b, b'.' | b'[' | b' '))
+			.unwrap_or(rest.len());
+		if unset_fields.iter().any(|f| f.as_bytes() == &rest[..end]) {
+			continue;
+		}
+		kept.extend_from_slice(line);
+	}
+	let digest = fnv1a64(&kept, FNV_BASIS);
+	(kept, digest)
+}
+
+/// A scratch folder of the test's own, removed when it ends.
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+	fn drop(&mut self) {
+		let _ = std::fs::remove_dir_all(&self.0);
+	}
+}
+
+#[test]
+fn the_installs_scenarios() {
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let install = std::fs::canonicalize(install).unwrap();
+	let scratch = Scratch(std::env::temp_dir().join(format!("civ3-biq-{}", std::process::id())));
+	let overlay = scratch.0.join("overlay");
+	std::fs::create_dir_all(&overlay).unwrap();
+	let _files = files(&install, Some(&overlay));
+
+	let mut es = EngineState::new();
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Headless::default();
+	// What the scenario's constructor sets that the checks read: the
+	// record's FOURCC and the GAME and RULE objects.
+	gs.scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
+	gs.scenario.game_setup = GameSetup::new();
+	gs.scenario.rules = Rules::new();
+
+	let files = scenario_files(&install);
+	let expected_lines: Vec<&str> = expected.lines().collect();
+	assert_eq!(
+		files.len(),
+		expected_lines.len(),
+		"the install's scenario files"
+	);
+	let mut failures = Vec::new();
+	for (index, (relative, line)) in files.iter().zip(&expected_lines).enumerate() {
+		let name = line.splitn(5, ' ').nth(4).unwrap();
+		assert_eq!(name, relative, "the install's scenario files");
+
+		let bytes = exploded(&std::fs::read(install.join(relative)).unwrap());
+		let file_version = version(&bytes);
+		let file_version = crate::biq::version::Version::of(&file_version);
+		let mut rules = rules_bits;
+		if file_version.unrounded_below(11.15) {
+			rules &= !worker_jobs_bit;
+		}
+		let bytes = without_flavors(bytes, file_version.unrounded_below(4.0));
+		let input = scratch.0.join("in.biq");
+		std::fs::write(&input, &bytes).unwrap();
+
+		let mask = [rules, objects_bits, setup_bits, u32::MAX, u32::MAX];
+		empty(&mut gs.scenario);
+		clear(&mut gs.scenario, &mask);
+		let mut cx = Cx {
+			gs: &mut gs,
+			es: &mut es,
+			ui: &mut ui,
+		};
+		let r = Scenario::load_file(&mut cx, &guest(&input), &mask);
+
+		let mut dump = Vec::new();
+		{
+			let mut h = Hasher::with_dump(&mut dump);
+			h.group("scenario", |h| gs.scenario.visit_in(h, &gs.tiles));
+		}
+		let (kept, digest) = compared(&dump);
+
+		let output = scratch.0.join("out.biq");
+		let mut write_mask = [rules, objects_bits, setup_bits, 0, 0];
+		let w = Scenario::write_file(&mut gs, &guest(&output), &mut write_mask);
+		let written = std::fs::read(&output).unwrap_or_default();
+		let written_digest = fnv1a64(&written, FNV_BASIS);
+
+		// The saved game's record of the scenario, with the default rules its
+		// own: GAME and LEAD after VER#.
+		gs.scenario.loaded = 1;
+		gs.scenario.rules_kind = 1;
+		gs.scenario.default_rules_kind = 1;
+		let mut record = vec![0; 0x40_0000];
+		let mut cx = Cx {
+			gs: &mut gs,
+			es: &mut es,
+			ui: &mut ui,
+		};
+		let n = Scenario::write(&mut cx, &mut record);
+		record.truncate(n as usize);
+		gs.scenario.loaded = 0;
+		gs.scenario.rules_kind = 0;
+		gs.scenario.default_rules_kind = 0;
+		let record_digest = fnv1a64(&record, FNV_BASIS);
+
+		let got =
+			format!("{digest:016x} {written_digest:016x} {record_digest:016x} {r} {relative}");
+		if got != *line || w != 0 {
+			// What differs, kept for inspection.
+			let kept_dir = std::env::temp_dir().join("civ3-biq-differences");
+			std::fs::create_dir_all(&kept_dir).unwrap();
+			std::fs::write(kept_dir.join(format!("{index}.dump")), &kept).unwrap();
+			std::fs::write(kept_dir.join(format!("{index}.biq")), &written).unwrap();
+			std::fs::write(kept_dir.join(format!("{index}.bic")), &record).unwrap();
+			failures.push(format!(
+				"{got} (expected {line}; write {w}; kept in {})",
+				kept_dir.display()
+			));
+		}
+	}
+	assert!(ui.errors.is_empty(), "error boxes shown: {:?}", ui.errors);
+	assert!(
+		failures.is_empty(),
+		"{} files differ:\n{}",
+		failures.len(),
+		failures.join("\n")
+	);
+}

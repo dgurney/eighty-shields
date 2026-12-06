@@ -1,23 +1,25 @@
 #![deny(unsafe_code)]
+//! Scripted and interactive input, screenshots and waits for automated
+//! testing (CIV3R_SCRIPT, CIV3R_CONTROL), run by the window's pump, and the
+//! Linux prefix snapshots of the golden master's replays.
 
-#[cfg(feature = "bridge")]
-#[allow(unsafe_code)]
-mod bridge;
-#[cfg(all(unix, any(feature = "bridge", test)))]
+#[cfg(unix)]
 mod control;
-#[cfg(feature = "bridge")]
+#[cfg(not(test))]
 mod engine;
-#[cfg(all(target_os = "linux", feature = "bridge"))]
+#[cfg(all(target_os = "linux", not(test)))]
 #[allow(unsafe_code)]
 mod prefix;
-#[cfg(any(feature = "bridge", test))]
 mod screen;
-#[cfg(any(feature = "bridge", test))]
 mod script;
-#[cfg(any(feature = "bridge", test))]
+mod sites;
 mod wait;
 
-#[cfg(feature = "bridge")]
+#[cfg(not(test))]
+pub use engine::{charged, discard_steps, init, load_script};
+pub use sites::WaitSite;
+
+#[cfg(not(test))]
 fn path_from_bytes(bytes: &[u8]) -> &std::path::Path {
 	#[cfg(unix)]
 	{

@@ -11,6 +11,7 @@ use sdl3_sys::{
 use std::sync::OnceLock;
 
 use crate::events::SCRIPT_DEVICE;
+use crate::game::Game;
 use crate::{display, events};
 
 pub use crate::dialog::answer as answer_dialog;
@@ -24,9 +25,9 @@ pub use crate::window::request_close as close_window;
 // The test driver's part in the event pump, which it registers when it
 // starts: the window cannot depend on the driver, which drives it.
 pub struct Hooks {
-	// Runs due steps; blocks for the controller's next step in
-	// deterministic mode.
-	pub tick: fn(),
+	// Runs due steps, with the game whose state they may read; blocks for the
+	// controller's next step in deterministic mode.
+	pub tick: fn(&mut dyn Game),
 	// When the running or next step may be done, u64::MAX if none.
 	pub next_due_us: fn() -> u64,
 	// The game looked for input and found none: it blocks (WaitMessage)
@@ -34,6 +35,10 @@ pub struct Hooks {
 	pub wait_begin: fn(),
 	pub wait_end: fn(),
 	pub polled: fn(),
+	// The main thread spent this many microseconds in a modelled cost (the
+	// window's blits), which is not work: it does not count towards the gaps
+	// between looks for input.
+	pub charged: fn(u64),
 }
 
 static HOOKS: OnceLock<Hooks> = OnceLock::new();
@@ -104,8 +109,8 @@ pub fn move_pointer(x: i32, y: i32) {
 		r#type: SDL_EVENT_MOUSE_MOTION,
 		windowID: window_id(),
 		which: SDL_MouseID(SCRIPT_DEVICE),
-		x: point.x,
-		y: point.y,
+		x: point.0,
+		y: point.1,
 		..SDL_MouseMotionEvent::default()
 	};
 	push(event);
@@ -130,8 +135,8 @@ pub fn mouse_button(x: i32, y: i32, button: MouseButton, down: bool) {
 		button: button as u8,
 		down,
 		clicks: 1,
-		x: point.x,
-		y: point.y,
+		x: point.0,
+		y: point.1,
 		..SDL_MouseButtonEvent::default()
 	};
 	push(event);
@@ -163,8 +168,8 @@ pub fn touch(phase: TouchPhase, finger: u64, x: i32, y: i32) {
 		windowID: SDL_WindowID(window.map_or(0, super::Window::id)),
 		touchID: SDL_TouchID(u64::from(SCRIPT_DEVICE)),
 		fingerID: SDL_FingerID(finger),
-		x: point.x / w.max(1) as f32,
-		y: point.y / h.max(1) as f32,
+		x: point.0 / w.max(1) as f32,
+		y: point.1 / h.max(1) as f32,
 		pressure: if matches!(phase, TouchPhase::Up) {
 			0.0
 		} else {

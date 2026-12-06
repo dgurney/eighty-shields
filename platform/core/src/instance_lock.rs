@@ -1,8 +1,11 @@
+//! The lock of the game's one instance (the original's named mutex): taken
+//! by name, held until released or the process ends. With an overlay the
+//! lock is the overlay's, so that tests with overlays of their own run side by
+//! side.
+
 use std::io;
-#[cfg(feature = "bridge")]
 use std::sync::Mutex;
 
-#[cfg(feature = "bridge")]
 use crate::log::{Level, fatal, log};
 
 fn lock_key(name: &[u8], overlay: &[u8]) -> String {
@@ -21,11 +24,7 @@ fn lock_key(name: &[u8], overlay: &[u8]) -> String {
 	}));
 	if !overlay.is_empty() {
 		use std::fmt::Write;
-		let hash = overlay
-			.iter()
-			.fold(0xcbf2_9ce4_8422_2325u64, |hash, &byte| {
-				(hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
-			});
+		let hash = crate::hash::fnv1a64(overlay, crate::hash::FNV_BASIS);
 		write!(key, "-{hash:016x}").unwrap();
 	}
 	key
@@ -165,31 +164,29 @@ mod os {
 	}
 }
 
-#[cfg(feature = "bridge")]
 struct Held {
 	#[cfg(unix)]
 	name: Vec<u8>,
 	lock: os::Lock,
 }
 
-#[cfg(feature = "bridge")]
 struct State {
 	held: Option<Held>,
 	exiting: bool,
 }
 
-#[cfg(feature = "bridge")]
 static STATE: Mutex<State> = Mutex::new(State {
 	held: None,
 	exiting: false,
 });
 
-#[cfg(feature = "bridge")]
-pub(crate) fn acquire(name: &[u8], overlay: &[u8]) -> bool {
+// The lock named `name`, of the overlay at the host path `overlay` (empty
+// for none), taken: false where another copy of the game holds it.
+pub fn acquire(name: &[u8], overlay: &[u8]) -> bool {
 	use std::sync::Once;
 	static HOOK: Once = Once::new();
 	// Exit hooks may take STATE, so register before locking it.
-	HOOK.call_once(|| crate::process::at_process_exit(release_for_exit));
+	HOOK.call_once(|| crate::process::at_exit(release_for_exit));
 	let mut state = STATE.lock().unwrap();
 	if state.exiting {
 		return false;
@@ -223,15 +220,16 @@ pub(crate) fn acquire(name: &[u8], overlay: &[u8]) -> bool {
 	}
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn release() {
+// Does nothing where this copy does not hold it.
+pub fn release() {
 	if let Some(held) = STATE.lock().unwrap().held.take() {
 		os::release(held.lock);
 	}
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn release_for_exit() {
+// The lock let go at an exit that skips the process's cleanup; it cannot be
+// taken again.
+pub fn release_for_exit() {
 	let mut state = STATE.lock().unwrap();
 	state.exiting = true;
 	if let Some(held) = state.held.take() {
@@ -239,8 +237,11 @@ pub(crate) fn release_for_exit() {
 	}
 }
 
-#[cfg(all(feature = "bridge", unix))]
-pub(crate) fn descriptor() -> i32 {
+// The descriptor of the held lock, or -1 where none is held: a prefix
+// snapshot's single-threaded child keeps the parent's lock held and takes its
+// own in the child's overlay.
+#[cfg(unix)]
+pub fn descriptor() -> i32 {
 	use std::os::fd::AsRawFd;
 	STATE.lock().unwrap().held.as_ref().map_or(-1, |held| {
 		#[cfg(target_os = "linux")]
@@ -251,8 +252,10 @@ pub(crate) fn descriptor() -> i32 {
 	})
 }
 
-#[cfg(all(feature = "bridge", unix))]
-pub(crate) fn move_to_overlay(overlay: &[u8]) {
+// The lock taken again in the overlay at `overlay`, without releasing the
+// parent's.
+#[cfg(unix)]
+pub fn move_to_overlay(overlay: &[u8]) {
 	let mut state = STATE.lock().unwrap();
 	let Some(Held { name, lock }) = state.held.take() else {
 		return;

@@ -3,7 +3,8 @@ use std::time::Duration;
 
 use civ3_core::clock;
 
-use crate::bridge::ffi::{Placement, Presentation, Rect};
+use crate::Rect;
+use crate::surface::{Placement, Presentation};
 use crate::surfaces::{Surface, rgb555_to_rgb};
 
 pub struct Screen<'a> {
@@ -177,6 +178,7 @@ pub fn charge_window_blit(
 	let due = *deadline - now;
 	if clock::deterministic() {
 		clock::advance_us(due);
+		clock::trace(format_args!("blit {area} {due}"));
 		due
 	} else if due >= 1000 {
 		// Sub-millisecond charges accumulate instead of paying a full sleep.

@@ -1,0 +1,24 @@
+[package]
+name = "civ3-main"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The game's executable is this archive, which CMake links with the build's
+# stamp library (platform/stamp), SDL3, FFmpeg and the host's libraries. It
+# holds the process's main, so it has no test program of its own.
+[lib]
+crate-type = ["staticlib"]
+test = false
+doctest = false
+
+[features]
+debug-overlay = ["civ3-app/debug-overlay"]
+
+[dependencies]
+civ3-app = { path = "../../crates/app" }
+civ3-core = { path = "../core" }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+libc = "0.2"
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }

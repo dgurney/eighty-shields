@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
+#[cfg(not(test))]
+use crate::playback::{Playback, Stream};
 use crate::{BLOCK_FRAMES, RATE};
 
 pub(crate) struct Dump {
@@ -70,11 +72,14 @@ impl VirtualClock {
 	}
 }
 
+// Unit tests have no device to open.
+#[cfg_attr(test, allow(dead_code))]
 #[derive(Default)]
 pub(crate) struct PlaybackOpener {
 	busy: AtomicBool,
 }
 
+#[cfg_attr(test, allow(dead_code))]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum OpenError {
 	Busy,
@@ -82,6 +87,7 @@ pub(crate) enum OpenError {
 	Worker,
 }
 
+#[cfg_attr(test, allow(dead_code))]
 impl PlaybackOpener {
 	pub fn open<T: Send + 'static>(
 		&'static self,
@@ -121,3 +127,92 @@ impl PlaybackOpener {
 		}
 	}
 }
+
+// The wave device's playback on the host, while it is open.
+#[cfg(not(test))]
+static PLAYBACK: std::sync::Mutex<Option<Playback>> = std::sync::Mutex::new(None);
+
+#[cfg(not(test))]
+fn enqueue(stream: &Stream, samples: &[f32]) {
+	if let Err(error) = stream.put(samples) {
+		crate::log(crate::Level::Error, format_args!("sound: {error}"));
+	}
+}
+
+#[cfg(not(test))]
+pub(crate) fn is_open() -> bool {
+	PLAYBACK.lock().unwrap().is_some()
+}
+
+// Opens the device's stream, pulled by SDL (`pull`) or fed by the virtual
+// clock, and starts it.
+#[cfg(not(test))]
+pub(crate) fn open(pull: bool) -> Result<(), String> {
+	let mut playback = Playback::open(2, RATE)?;
+	if pull {
+		// SDL pulls the requested frames in blocks of at most 15 ms.
+		playback.on_pull(|stream, bytes| {
+			let mut samples = [0.0; 2 * BLOCK_FRAMES];
+			let mut frames = (bytes + 7) / 8;
+			while frames > 0 {
+				let count = 2 * (frames as usize).min(BLOCK_FRAMES);
+				{
+					let _measured = civ3_core::profile::Span::new(civ3_core::profile::Phase::Audio);
+					crate::host::render(&mut samples[..count]);
+				}
+				enqueue(stream, &samples[..count]);
+				frames -= BLOCK_FRAMES as i32;
+			}
+		});
+	}
+	playback.resume();
+	let (device, driver) = playback.device();
+	crate::log(
+		crate::Level::Info,
+		format_args!("sound: output on {device} ({driver})"),
+	);
+	*PLAYBACK.lock().unwrap() = Some(playback);
+	Ok(())
+}
+
+#[cfg(not(test))]
+pub(crate) fn close() {
+	let playback = PLAYBACK.lock().unwrap().take();
+	drop(playback);
+}
+
+// The virtual clock feeds the device in bursts. Pad a newly empty queue and
+// discard a long backlog so that a catch-up is heard at the current time.
+#[cfg(not(test))]
+pub(crate) fn queue_virtual(samples: &[f32]) {
+	let playback = PLAYBACK.lock().unwrap();
+	let Some(playback) = playback.as_ref() else {
+		return;
+	};
+	let stream = playback.stream();
+	let mut queued = stream.queued_bytes();
+	if queued > (RATE / 2 * 8) as i32 {
+		stream.clear();
+		queued = 0;
+	}
+	if queued <= 0 {
+		enqueue(stream, &[0.0; RATE as usize / 20 * 2]);
+	}
+	enqueue(stream, samples);
+}
+
+#[cfg(test)]
+pub(crate) fn is_open() -> bool {
+	false
+}
+
+#[cfg(test)]
+pub(crate) fn open(_: bool) -> Result<(), String> {
+	Err("no audio device in unit tests".into())
+}
+
+#[cfg(test)]
+pub(crate) fn close() {}
+
+#[cfg(test)]
+pub(crate) fn queue_virtual(_: &[f32]) {}

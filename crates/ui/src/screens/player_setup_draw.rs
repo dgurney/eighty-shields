@@ -1,0 +1,644 @@
+//! The player setup screen's drawing (`crate::player_setup`), on its
+//! surface and its hit map, whose spots are the screen's choices.
+
+use civ3_base::crt::format::{Arg, sprintf};
+use civ3_base::literals::source::{str_close_paren, str_comma_space, str_open_paren, str_space};
+use civ3_base::text::cstr;
+use civ3_base::x86::bit;
+use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::flc::SpriteRef;
+use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::regions::WindowId;
+use civ3_game::biq::flavor::Flavors;
+use civ3_game::state::scenario;
+
+use crate::art_loader::draw_sprite;
+use crate::controls::ui_styles::font_get;
+use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::text::text_alignment::SurfaceTextAlignment;
+use crate::engine::text::text_flow::SurfaceTextFlow;
+use crate::engine::text::text_markup::SurfaceTextMarkup;
+use crate::player_setup::PlayerSetup;
+use crate::screens::player_setup::{
+	civilization_count, difficulty_count, has_human_leader, label, leader_at, playable, players,
+	setup, setup_mut,
+};
+use crate::source_literals::{player_setup_rule_bits, str_four_texts};
+use crate::state::UiCx;
+
+mod source_literals {
+	civ3_base::string!(pub str_percent_s = b"%s");
+	civ3_base::string!(pub str_question_mark = b"?");
+}
+use source_literals::*;
+
+/// A civilization a player may take: the random one or a playable one, and
+/// in a scenario of a human leader, one of the list of those it allows,
+/// where the list is made.
+fn may_take(cx: &UiCx<'_>, id: WindowId, civ: i32) -> bool {
+	if civ != civilization_count(cx) && !playable(cx, civ) {
+		return false;
+	}
+	let free = setup(cx, id)
+		.free_civs
+		.as_ref()
+		.and_then(|list| list.get(civ as u32 as usize).copied());
+	!(has_human_leader(cx) && free == Some(0))
+}
+
+// The colours of a choice's text, chosen and under the mouse, RGB555's; a
+// plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
+// each, even black, which answers 0 (jgl's SurfaceFormat).
+const chosen_colour: u32 = 0x8000_01d7;
+const hovered_colour: u32 = 0x8000_5960;
+const plain_colour: u32 = 0x8000_0000;
+
+fn style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
+	cx.ui
+		.windows
+		.part_mut::<Form>(id)
+		.surface
+		.set_style0(colour, !0, 2, 2);
+}
+
+fn draw(cx: &mut UiCx<'_>, id: WindowId, sprite: SpriteRef, x: i32, y: i32) {
+	draw_sprite(cx, sprite, SurfaceAt::Form(id), x as u32, y as u32, None);
+}
+
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<DrawingFontRef>) {
+	let es = &*cx.es;
+	cx.ui
+		.windows
+		.part_mut::<Form>(id)
+		.surface
+		.set_font(es, font, None, None, None);
+}
+
+/// A spot of the hit map, its rectangle filled with its number.
+fn spot(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32, number: i32) {
+	let map = setup(cx, id).hit_map.0;
+	cx.with_surface(SurfaceAt::Engine(map), |calls, s| {
+		s.fill(
+			calls.es(),
+			x as u32,
+			y as u32,
+			w as u32,
+			h as u32,
+			number as u32,
+		);
+	});
+}
+
+// The three states of the round, radio and check box buttons, 0x2c bytes a
+// sprite: plain, under the mouse and chosen.
+const plain: usize = 0;
+const under_mouse: usize = 1;
+const chosen: usize = 2;
+
+/// A choice's style and button state: chosen, else under the mouse, else
+/// plain.
+fn style_choice(cx: &mut UiCx<'_>, id: WindowId, is_chosen: bool, hovered: bool) -> usize {
+	if is_chosen {
+		style(cx, id, chosen_colour);
+		return chosen;
+	}
+	if hovered {
+		style(cx, id, hovered_colour);
+		return under_mouse;
+	}
+	style(cx, id, plain_colour);
+	plain
+}
+
+/// A text of the text font centred on a line of 0x14 from `y`.
+fn text_y(cx: &UiCx<'_>, id: WindowId, y: i32) -> i32 {
+	let font = setup(cx, id).text_font.expect("the screen's text font");
+	(0x14 - cx.es.fonts[font].baseline_height) / 2 + y
+}
+
+/// The text buffer (temp_str) made `text`, through "%s".
+fn format(cx: &mut UiCx<'_>, text: Option<&[u8]>) {
+	let out = sprintf(str_percent_s.get(), &[Arg::Text(text)]);
+	cx.es.temp_str.assign(&out);
+}
+
+fn append(cx: &mut UiCx<'_>, text: &[u8]) {
+	cx.es.temp_str.append(cstr::view(text));
+}
+
+fn temp(cx: &UiCx<'_>) -> Vec<u8> {
+	cx.es.temp_str.view().to_vec()
+}
+
+fn round_button(cx: &UiCx<'_>, state: usize) -> SpriteRef {
+	cx.ui.round_button_sprites[state]
+}
+
+/// radio_button_sprites, the round buttons' last three.
+fn radio_button(cx: &UiCx<'_>, state: usize) -> SpriteRef {
+	cx.ui.round_button_sprites[6 + state]
+}
+
+impl PlayerSetup {
+	/// The screen's paint (the vtable's slot 0x58, 0x00582220): its
+	/// background, title and each part below.
+	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+		let background = setup(cx, id).background.0;
+		draw(cx, id, background, 0, 0);
+		if let Some(text) = label(cx, 0x87c) {
+			let font = setup(cx, id).title_font;
+			let length = cstr::len(&text) as i32;
+			Surface::draw_text_right_with_font(
+				cx,
+				SurfaceAt::Form(id),
+				font,
+				&text,
+				0x12c,
+				0x20,
+				length,
+			);
+		}
+		PlayerSetup::draw_civilizations(cx, id);
+		PlayerSetup::draw_all_random(cx, id);
+		PlayerSetup::draw_difficulty(cx, id);
+		PlayerSetup::draw_rules(cx, id);
+		PlayerSetup::draw_aggression(cx, id);
+	}
+
+	/// The player's civilizations in two columns, each with its round
+	/// button, random among them, and the custom leader's button and title
+	/// line (0x005822b0); the leader's frame where none is chosen.
+	pub fn draw_civilizations(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(text) = label(cx, 0x880) {
+			let font = setup(cx, id).heading_font;
+			let length = cstr::len(&text) as i32;
+			Surface::draw_text_right_with_font(
+				cx,
+				SurfaceAt::Form(id),
+				font,
+				&text,
+				0x120,
+				0x52,
+				length,
+			);
+		}
+		let text_font = setup(cx, id).text_font;
+		set_font(cx, id, text_font);
+		let count = civilization_count(cx);
+		if setup(cx, id).civilization > count {
+			setup_mut(cx, id).civilization = -1;
+		}
+		let civilization = setup(cx, id).civilization;
+		if civilization == -1 || civilization == count {
+			let frame = setup(cx, id).leader_frame.0;
+			draw(cx, id, frame, 0x19e, 0x19);
+		}
+		// The civilizations a player may take; with fewer than two, the rows
+		// are of the whole column and random is left out; with fewer than
+		// seven, 0x28 high; else as high as two columns of them share out.
+		let mut takes = 0;
+		for k in 0..count {
+			if may_take(cx, id, k) {
+				takes += 1;
+			}
+		}
+		let (row, last) = if count <= 0 || takes < 2 {
+			(0x140, count - 1)
+		} else {
+			(if takes < 7 { 0x28 } else { 0x140 / (takes / 2) }, count)
+		};
+		// From the first civilization (the barbarians' 0 is none), the random
+		// one last, in two columns of 0x88, the first's spot the whole row's
+		// where it is random.
+		let mut n = 0;
+		let mut k = 0;
+		while k <= last {
+			if k == 0 {
+				k = 1;
+			}
+			let civ = k;
+			k += 1;
+			if !may_take(cx, id, civ) {
+				continue;
+			}
+			let y = (n >> 1) * row + 0x77;
+			let second = n & 1 != 0;
+			let spot_y = y - (row - 0x14) / 2;
+			if civ >= count && !second {
+				spot(cx, id, 0x5e, spot_y, 0x111, row, civ);
+			} else {
+				spot(
+					cx,
+					id,
+					if second { 0x5e + 0x88 } else { 0x5e },
+					spot_y,
+					0x88,
+					row,
+					civ,
+				);
+			}
+			let mut x = 0xe6;
+			if second {
+				x = 0x16f;
+			} else if civ == count {
+				let random = label(cx, 0x884);
+				let width = Surface::text_width(cx, SurfaceAt::Form(id), random.as_deref()) as i32;
+				x = (width + 0x19) / 2 + 0xe6;
+			}
+			let (current, hovered) = {
+				let s = setup(cx, id);
+				(s.civilization, s.hovered)
+			};
+			let state = style_choice(cx, id, current == civ, hovered == civ);
+			let button = round_button(cx, state);
+			draw(cx, id, button, x - 0x14, y);
+			let name = if civ == count {
+				label(cx, 0x884)
+			} else {
+				Some(scenario::civilization(cx.gs, civ).get_name(cx.es).to_vec())
+			};
+			let ty = text_y(cx, id, y);
+			Surface::draw_wrapped_right(
+				cx,
+				SurfaceAt::Form(id),
+				name.as_deref(),
+				x - 0x19,
+				ty,
+				0x88,
+			);
+			n += 1;
+		}
+		// The custom leader's button and its title line.
+		spot(cx, id, 0x1a0, 0x11b, 0xc4, 0x5a, civilization_count(cx) + 1);
+		let hovered = setup(cx, id).hovered == civilization_count(cx) + 1;
+		let button = setup(cx, id).custom_leader_buttons[usize::from(hovered)].0;
+		draw(cx, id, button, 0x1a0, 0x11b);
+		style(cx, id, plain_colour);
+		PlayerSetup::draw_leader_title(cx, id, count);
+	}
+
+	/// The leader's title, name and civilization, with its flavours, from
+	/// the custom leader where it has them, else the civilization's (where
+	/// it is one below `limit`), else "?" (0x005826f0).
+	pub fn draw_leader_title(cx: &mut UiCx<'_>, id: WindowId, limit: i32) {
+		cx.es.temp_str.data_mut()[0] = 0;
+		let custom = setup(cx, id).custom_leader.clone();
+		let civ = setup(cx, id).civilization;
+		let own = |field: &[u8]| field.first().is_some_and(|&b| b != 0);
+		if civ > 0 && civ < limit {
+			// The civilization's getters, which set the text's gender and
+			// plurality, in the original's order: the noun's, the leader's
+			// name's and title's.
+			let noun = if own(custom.noun.data()) {
+				custom.noun.view().to_vec()
+			} else {
+				scenario::civilization(cx.gs, civ).get_noun(cx.es).to_vec()
+			};
+			let name = if own(custom.leader_name.data()) {
+				custom.leader_name.view().to_vec()
+			} else {
+				scenario::civilization(cx.gs, civ)
+					.get_leader_name_text(cx.es)
+					.to_vec()
+			};
+			let title = if own(custom.leader_title.data()) {
+				custom.leader_title.view().to_vec()
+			} else {
+				scenario::civilization(cx.gs, civ)
+					.get_leader_title_text(cx.es)
+					.to_vec()
+			};
+			let of = label(cx, 0x398);
+			let out = sprintf(
+				str_four_texts.get(),
+				&[
+					Arg::Text(Some(&title)),
+					Arg::Text(Some(&name)),
+					Arg::Text(of.as_deref()),
+					Arg::Text(Some(&noun)),
+				],
+			);
+			cx.es.temp_str.assign(&out);
+			// Its traits in brackets after it.
+			let mut any = false;
+			for k in 0..8 {
+				let civilization = setup(cx, id).civilization;
+				if scenario::civilization(cx.gs, civilization).has_trait(k) & 0xff == 0 {
+					continue;
+				}
+				if any {
+					append(cx, str_comma_space.get());
+				} else {
+					append(cx, str_space.get());
+					append(cx, str_open_paren.get());
+					any = true;
+				}
+				Flavors::append_trait_name(&mut cx.rules(), k);
+			}
+			if any {
+				append(cx, str_close_paren.get());
+			}
+		} else {
+			let or_unknown = |field: &[u8]| {
+				if own(field) {
+					cstr::view(field).to_vec()
+				} else {
+					str_question_mark.get().to_vec()
+				}
+			};
+			let noun = or_unknown(custom.noun.data());
+			let name = or_unknown(custom.leader_name.data());
+			let title = or_unknown(custom.leader_title.data());
+			let of = label(cx, 0x398);
+			let out = sprintf(
+				str_four_texts.get(),
+				&[
+					Arg::Text(Some(&title)),
+					Arg::Text(Some(&name)),
+					Arg::Text(of.as_deref()),
+					Arg::Text(Some(&noun)),
+				],
+			);
+			cx.es.temp_str.assign(&out);
+		}
+		let heading = setup(cx, id).heading_font;
+		set_font(cx, id, heading);
+		let text = temp(cx);
+		let height = Surface::wrap(cx, SurfaceAt::Form(id), Some(&text), 0xb4, None, None) as i32;
+		Surface::draw_text_fit(
+			cx,
+			SurfaceAt::Form(id),
+			Some(&text),
+			0x1a8,
+			(0x5a - height) / 2 + 0x11e,
+			0xb4,
+		);
+	}
+
+	/// The aggression's five choices (0x00582950).
+	pub fn draw_aggression(cx: &mut UiCx<'_>, id: WindowId) {
+		let first = civilization_count(cx) + difficulty_count(cx) + 0x16;
+		let hovered = setup(cx, id).hovered - first;
+		let heading = setup(cx, id).heading_font;
+		set_font(cx, id, heading);
+		if let Some(text) = label(cx, 0x4bc) {
+			let length = cstr::len(&text) as i32;
+			Surface::draw_text(cx, SurfaceAt::Form(id), &text, 0x32a, 0x1db, length);
+		}
+		let text_font = setup(cx, id).text_font;
+		set_font(cx, id, text_font);
+		let mut y = 0x1fe;
+		for k in 0..5 {
+			spot(cx, id, 0x316, y, 0x111, 0x17, k + first);
+			let aggression = setup(cx, id).aggression;
+			let state = style_choice(cx, id, aggression == k, hovered == k);
+			let button = round_button(cx, state);
+			draw(cx, id, button, 0x316, y);
+			let text = label(cx, 0x4c0 + 4 * k as u32);
+			format(cx, text.as_deref());
+			let text = temp(cx);
+			let ty = text_y(cx, id, y);
+			Surface::draw_text(
+				cx,
+				SurfaceAt::Form(id),
+				&text,
+				0x33e,
+				ty as u32,
+				text.len() as i32,
+			);
+			y += 0x17;
+		}
+		style(cx, id, plain_colour);
+	}
+
+	/// The difficulties across the screen, with the easiest's and the
+	/// hardest's labels; those the human leader's difficulty rules out left
+	/// off (0x00582b70).
+	pub fn draw_difficulty(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(text) = label(cx, 0x888) {
+			let font = setup(cx, id).heading_font;
+			let length = cstr::len(&text) as i32;
+			Surface::draw_text_right_with_font(
+				cx,
+				SurfaceAt::Form(id),
+				font,
+				&text,
+				0xbc,
+				0x286,
+				length,
+			);
+		}
+		let first = civilization_count(cx) + 2;
+		let width = 0x35a / difficulty_count(cx);
+		for k in 0..difficulty_count(cx) {
+			// A human leader of a difficulty of its own (not -2, any) leaves
+			// only that one.
+			if has_human_leader(cx) {
+				let human = cx.gs.scenario.first_human_player;
+				let own = leader_at(cx, human).map_or(-2, |l| l.difficulty);
+				if own != -2 && own != k {
+					continue;
+				}
+			}
+			let (difficulty, hovered) = {
+				let s = setup(cx, id);
+				(s.difficulty, s.hovered)
+			};
+			let state = style_choice(cx, id, difficulty == k, hovered == k + first);
+			let x = k * width + 0x54;
+			spot(cx, id, x, 0x2b2, width, 0x34, k + first);
+			let centre = x + width / 2;
+			let name = scenario::difficulty(cx.gs, k).name.view().to_vec();
+			Surface::draw_text_centered_at(
+				cx,
+				SurfaceAt::Form(id),
+				&name,
+				centre as u32,
+				0x2b2,
+				name.len() as i32,
+			);
+			let font = setup(cx, id).text_font.expect("the screen's text font");
+			let y = cx.es.fonts[font].baseline_height + 0x2b7;
+			// The easiest's and the hardest's labels below their names.
+			let end_label = |cx: &mut UiCx<'_>, offset: u32| {
+				let text = label(cx, offset);
+				let font = font_get(cx, 0xc, 0);
+				if let Some(text) = text {
+					let length = cstr::len(&text) as i32;
+					Surface::draw_text_centered_at_with_font(
+						cx,
+						SurfaceAt::Form(id),
+						font,
+						&text,
+						centre as u32,
+						y as u32,
+						length,
+					);
+				}
+			};
+			if k == 0 {
+				end_label(cx, 0x88c);
+			} else if k == difficulty_count(cx) - 1 {
+				end_label(cx, 0x890);
+			}
+			let button = radio_button(cx, state);
+			draw(cx, id, button, centre - 10, y + 0xf);
+		}
+		style(cx, id, plain_colour);
+	}
+
+	/// The other players' all random, chosen where each is random, unless
+	/// the scenario fixes them all (0x005831c0).
+	pub fn draw_all_random(cx: &mut UiCx<'_>, id: WindowId) {
+		let n = players(cx);
+		if n > 0 {
+			// Below the last row of the pickers' columns
+			// (PlayerSetup::fill_lists').
+			let columns = (n - 1) / 8 + 1;
+			let per_column = (n - 1) / columns + 1;
+			let text_font = setup(cx, id).text_font;
+			set_font(cx, id, text_font);
+			let dy = text_y(cx, id, 0);
+			let number = difficulty_count(cx) + civilization_count(cx) + 0x15;
+			let y = 0x140 / per_column * per_column + 0x77;
+			let mut all_random = true;
+			let mut fixed = 0;
+			for k in 0..n {
+				let s = setup(cx, id);
+				if has_human_leader(cx) && s.fixed_players & bit(k) != 0 {
+					fixed += 1;
+				} else if s.civs.as_ref().expect("the run's players' civilizations")[k as usize]
+					!= civilization_count(cx)
+				{
+					all_random = false;
+				}
+			}
+			if fixed != n {
+				if let Some(text) = label(cx, 0x894) {
+					let font = setup(cx, id).heading_font;
+					let length = cstr::len(&text) as i32;
+					Surface::draw_text_at(
+						cx,
+						SurfaceAt::Form(id),
+						font,
+						&text,
+						0x2e4,
+						0x52,
+						length,
+					);
+				}
+				spot(cx, id, 0x295, y, 0x111, 0x14, number);
+				let all = label(cx, 0x8e8);
+				let width = Surface::text_width(cx, SurfaceAt::Form(id), all.as_deref()) as i32;
+				let x = 0x31d - (width + 0x19) / 2;
+				let hovered = setup(cx, id).hovered == number;
+				let state = style_choice(cx, id, all_random, hovered);
+				let button = round_button(cx, state);
+				draw(cx, id, button, x - 10, y);
+				if let Some(text) = label(cx, 0x8e8) {
+					let length = cstr::len(&text) as i32;
+					Surface::draw_text(
+						cx,
+						SurfaceAt::Form(id),
+						&text,
+						(x + 0x19) as u32,
+						(y + dy) as u32,
+						length,
+					);
+				}
+			}
+		}
+		style(cx, id, plain_colour);
+	}
+
+	/// The rules' check boxes, those the scenario's own rules or victory
+	/// conditions leave to the player, and all of them (0x00583470).
+	pub fn draw_rules(cx: &mut UiCx<'_>, id: WindowId) {
+		const all: i32 = 0x12;
+		if let Some(text) = label(cx, 0x898) {
+			let font = setup(cx, id).heading_font;
+			let length = cstr::len(&text) as i32;
+			Surface::draw_text_at(cx, SurfaceAt::Form(id), font, &text, 0x64, 0x1db, length);
+		}
+		let first = civilization_count(cx) + difficulty_count(cx) + 2;
+		let rule = |k: i32| player_setup_rule_bits.get()[k as usize] as u32;
+		// Two columns of nine, then all of them across both, above them.
+		for k in 0..=all {
+			let mut x = 0x4b;
+			let row;
+			if k == all {
+				let text = label(cx, 0x8e4);
+				let width = Surface::text_width(cx, SurfaceAt::Form(id), text.as_deref()) as i32;
+				x = 0x16b - (width + 0x19) / 2;
+				row = 9;
+			} else {
+				if k >= 9 {
+					x = 0x16b;
+				}
+				row = k % 9;
+			}
+			let mut y = row * 13 + 0x1fe;
+			// The rules a scenario's own rules (their bits 0x6ffe0) and own
+			// victory conditions (0x1001f) leave to the player; all of them
+			// only with the default rules.
+			let setup_rules = &cx.gs.scenario.game_setup;
+			let enabled = if k == all {
+				setup_rules.use_default_rules != 0
+			} else {
+				((setup_rules.default_victory_conditions != 0 && rule(k) & 0x1001f != 0)
+					|| (setup_rules.use_default_rules != 0 && rule(k) & 0x6ffe0 != 0))
+					&& rule(k) != 0x20000
+			};
+			if enabled {
+				if k == all {
+					y = 0x1d9;
+					spot(cx, id, x, 0x1d9, 0x240, 0xd, first + 0x12);
+				} else {
+					spot(cx, id, x, y, 0x120, 0xd, k + first);
+				}
+			}
+			let (rules, hovered) = {
+				let s = setup(cx, id);
+				(s.rules, s.hovered)
+			};
+			let checked = rules & rule(k) != 0 || (k == all && rules == player_setup_all_rules());
+			let hovered = !checked && hovered - first == k && enabled;
+			let state = style_choice(cx, id, checked, hovered);
+			if enabled {
+				if k == all {
+					let button = round_button(cx, state);
+					draw(cx, id, button, x, y);
+				} else {
+					let button = cx.ui.check_box_sprites[state];
+					draw(cx, id, button, x, y + 1);
+				}
+			} else if k == all {
+				continue;
+			}
+			cx.es.temp_str.data_mut()[0] = 0;
+			if k == all {
+				let text = label(cx, 0x8e4).unwrap_or_default();
+				append(cx, &text);
+			} else {
+				let text = label(cx, 0x89c + 4 * k as u32);
+				format(cx, text.as_deref());
+			}
+			let text = temp(cx);
+			let ty = text_y(cx, id, y);
+			Surface::draw_text(
+				cx,
+				SurfaceAt::Form(id),
+				&text,
+				(x + 0x19) as u32,
+				ty as u32,
+				text.len() as i32,
+			);
+		}
+		style(cx, id, plain_colour);
+	}
+}
+
+/// The rules that all of them sets (0x00585af0).
+pub fn player_setup_all_rules() -> u32 {
+	0x481df
+}

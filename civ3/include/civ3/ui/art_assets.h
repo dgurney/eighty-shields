@@ -1,8 +1,0 @@
-// Sprite and surface globals shared by the interface's art loaders and
-// its C runtime initializers.
-#pragma once
-
-#include "civ3/engine/pcx.h"
-#include "civ3/engine/frame_sprites.h"
-#include "civ3/exe_names.h"
-

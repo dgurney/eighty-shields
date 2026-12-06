@@ -16,7 +16,7 @@ if(BASH)
 		set(civ3_inputs_key "")
 	endif()
 endif()
-# A key that could not be taken is "unknown", which platform/src/net/net_node.cpp
+# A key that could not be taken is "unknown", which civ3-net (identity.rs)
 # reads as a build that can't be compared with another.
 if(NOT civ3_inputs_key MATCHES "^[0-9a-f]+$")
 	set(civ3_inputs_key "unknown")

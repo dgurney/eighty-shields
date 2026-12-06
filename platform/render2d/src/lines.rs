@@ -1,9 +1,124 @@
-use civ3_core::log::{Level, log};
+//! Lines drawn into the pixels of a surface, as the game's line object draws
+//! them: antialiased, alpha-blended, and optionally dashed. A pen holds its
+//! own colour, width and dash; nothing is current, so every call names its
+//! pen. Every call with pen 0 does nothing.
+//!
+//! A pen is a number, as the game keeps it in a 32-bit field.
+
+use civ3_core::log::{Level, fatal, log};
 use zeno::{Command, Mask, PathBuilder, Vector};
 
+use crate::renderer::renderer;
+use crate::surface::Handle;
 use crate::surfaces::Surface;
 
-pub struct Pen {
+pub type PenHandle = u32;
+
+// Marks the surface as one pens can be opened on, which must be one of 16
+// bits a pixel.
+pub fn prepare(handle: Handle) {
+	let mut renderer = renderer();
+	let Some(surface) = renderer
+		.surfaces
+		.entries
+		.get_mut(&handle)
+		.filter(|s| s.layout.palette.is_none())
+	else {
+		fatal(format_args!(
+			"lines::prepare({handle:08x}): not a 16-bit surface"
+		));
+	};
+	surface.lines_ready = true;
+}
+
+// A pen on the surface: white, opaque, one pixel wide and solid. 0 if the
+// surface was never prepared; pens otherwise count up from 0x00010000.
+pub fn open(handle: Handle) -> PenHandle {
+	let mut renderer = renderer();
+	let Some(surface) = renderer.surfaces.entries.get(&handle) else {
+		fatal(format_args!("lines::open({handle:08x}): no such surface"));
+	};
+	// jgl remakes the surface when it resizes one. Windows refused a GL
+	// context on a DC without a pixel format, so those lines disappear.
+	if !surface.lines_ready {
+		log(
+			Level::Warn,
+			format_args!(
+				"lines::open({handle:08x}): the surface was never prepared, so no lines on it"
+			),
+		);
+		return 0;
+	}
+	let (width, height) = (surface.layout.size.right, surface.layout.size.bottom);
+	let pen = renderer.pens.insert(Pen::new(handle, width, height));
+	log(
+		Level::Debug,
+		format_args!("lines::open({handle:08x}) = {pen:08x}, {width}x{height}"),
+	);
+	pen
+}
+
+pub fn close(pen: PenHandle) {
+	if pen != 0 && renderer().pens.entries.remove(&pen).is_none() {
+		fatal(format_args!("lines::close({pen:08x}): no such pen"));
+	}
+}
+
+fn edit_pen(pen: PenHandle, call: &str, edit: impl FnOnce(&mut Pen)) {
+	if pen != 0 {
+		let mut renderer = renderer();
+		let state = renderer
+			.pens
+			.entries
+			.get_mut(&pen)
+			.unwrap_or_else(|| fatal(format_args!("lines::{call}({pen:08x}): no such pen")));
+		edit(state);
+	}
+}
+
+// Channels in [0, 1].
+pub fn color(pen: PenHandle, red: f32, green: f32, blue: f32, alpha: f32) {
+	edit_pen(pen, "color", |state| {
+		state.color = [red, green, blue, alpha]
+	});
+}
+
+pub fn width(pen: PenHandle, width: f32) {
+	edit_pen(pen, "width", |state| state.width = width);
+}
+
+// Dashed: 5 pixels off, 5 on, and so on, restarting for every line.
+pub fn dashed(pen: PenHandle, dashed: bool) {
+	edit_pen(pen, "dashed", |state| state.dashed = dashed);
+}
+
+// A line between two pixel corners of the surface, x to the right and y down
+// from its top-left corner: (x, y) is the corner shared by pixels x - 1 and x
+// of rows y - 1 and y.
+pub fn line(pen: PenHandle, x1: i32, y1: i32, x2: i32, y2: i32) {
+	if pen == 0 {
+		return;
+	}
+	let mut renderer = renderer();
+	let renderer = &mut *renderer;
+	let state = renderer
+		.pens
+		.entries
+		.get(&pen)
+		.unwrap_or_else(|| fatal(format_args!("lines::line({pen:08x}): no such pen")));
+	let surface = renderer
+		.surfaces
+		.entries
+		.get_mut(&state.surface)
+		.unwrap_or_else(|| {
+			fatal(format_args!(
+				"lines::line({pen:08x}): the pen's surface is gone"
+			))
+		});
+	state.draw(surface, [x1, y1], [x2, y2]);
+}
+
+pub(crate) struct Pen {
 	pub surface: u32,
 	size: [f64; 2],
 	pub color: [f32; 4],

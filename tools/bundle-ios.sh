@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Makes an iPhone and iPad app (Civ3Remaster.app) out of an iOS build and the
 # install it was built from, and signs it. The app carries the install in
-# game/; it writes nothing inside itself: settings, saves and screenshots go
-# to its Documents folder (src/main.cpp), which the Files app shows. `ninja
-# app` in an iOS build runs this.
+# game/; it writes nothing inside itself: settings, saves and screenshots go to
+# its Documents folder (crates/app/src/main.rs), which the Files app shows.
+# `ninja app` in an iOS build runs this.
 #
 # A simulator build is signed ad hoc. A device build is signed with an Apple
 # Development identity and a provisioning profile for the app's bundle
@@ -12,14 +12,13 @@
 # makes it (tools/ios/profile.sh). IOS_DEVICE, the identifier of the device
 # it goes on (deploy-ios.sh sets it), must be in the profile; Xcode
 # registers it with the team when it makes a new one. DEVELOPMENT_TEAM picks
-# the team when the
-# keychain has identities of several.
+# the team when the keychain has identities of several.
 #
 #   tools/bundle-ios.sh <Civ3Remaster executable> <install directory> <app>
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-	sed -n '15s/^# //p' "$0" >&2
+	sed -n '17s/^# //p' "$0" >&2
 	exit 2
 fi
 exe=$1

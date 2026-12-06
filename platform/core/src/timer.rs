@@ -1,20 +1,25 @@
+//! The game's clocks (timeGetTime, QueryPerformanceCounter, GetLocalTime),
+//! Sleep, the waits in place of the original's clock spins, and the
+//! threaded timers (the multimedia timer's), which run on threads of their
+//! own, or in deterministic mode on the window's thread as it takes in the
+//! host's events.
+
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-#[cfg(feature = "bridge")]
-use crate::clock;
-#[cfg(feature = "bridge")]
+use crate::clock::{self, Calendar};
 use crate::log::{Level, fatal, log};
+use crate::rounds;
 use crate::thread as host_thread;
 
-pub(crate) const FREQUENCY: i64 = 10_000_000;
+// The performance counter's ticks a second.
+pub const FREQUENCY: i64 = 10_000_000;
 // Windows tick counters start at boot. Some callers use zero to mean unset.
 const TICK_BASE: u64 = 1_000_000;
 
-#[cfg(feature = "bridge")]
 pub(crate) fn ticks_ms() -> u64 {
 	clock::now_us() / 1_000
 }
@@ -23,15 +28,18 @@ fn tick_at(now_ms: u64) -> u32 {
 	(now_ms.wrapping_add(TICK_BASE)) as u32
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn tick_count() -> u32 {
+// milliseconds() without a clock query, which the platform's own pacing reads.
+pub fn tick_count() -> u32 {
 	tick_at(ticks_ms())
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn milliseconds() -> u32 {
+// timeGetTime: each query moves the virtual clock on by a step.
+pub fn milliseconds() -> u32 {
 	clock::on_query();
-	tick_count()
+	let value = tick_count();
+	clock::trace(format_args!("ms {value}"));
+	rounds::reading(value);
+	value
 }
 
 #[derive(Default)]
@@ -53,21 +61,59 @@ impl Counter {
 	}
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn counter() -> i64 {
-	static LAST: Counter = Counter(AtomicU64::new(0));
-	clock::on_query();
-	LAST.read(clock::now_ns())
+pub fn frequency() -> i64 {
+	FREQUENCY
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn sleep(ms: u32) {
+// QueryPerformanceCounter, which never reads the same count twice.
+pub fn counter() -> i64 {
+	static LAST: Counter = Counter(AtomicU64::new(0));
+	clock::on_query();
+	let value = LAST.read(clock::now_ns());
+	clock::trace(format_args!("counter"));
+	rounds::untimed_reading();
+	value
+}
+
+// GetLocalTime.
+pub fn local_time() -> Calendar {
+	let time = clock::calendar(true);
+	clock::trace(format_args!("local time"));
+	rounds::untimed_reading();
+	time
+}
+
+// The original's Sleep, nothing else: a wait that the original does not make
+// is wait_until's.
+pub fn sleep(ms: u32) {
+	rounds::effect("timer::sleep");
 	if clock::deterministic() {
 		clock::advance_us(if ms == 0 { 100 } else { u64::from(ms) * 1_000 });
+		clock::trace(format_args!("sleep {ms}"));
 	} else if ms == 0 {
 		thread::yield_now();
 	} else {
 		thread::sleep(Duration::from_millis(u64::from(ms)));
+	}
+}
+
+// Proof token that a cycle of the original's code calls nothing but the
+// clock and writes no memory. It carries the address of the cycle's first
+// block. Only the game's table of proven spins makes them, each proved
+// against the original's control flow; the long name keeps a search for
+// them short.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spin {
+	address: u32,
+}
+
+impl Spin {
+	pub const fn proven_at(address: u32) -> Self {
+		Self { address }
+	}
+
+	pub const fn address(self) -> u32 {
+		self.address
 	}
 }
 
@@ -82,9 +128,16 @@ fn wait_deadline(now_us: u64, due: u32) -> Result<u64, u32> {
 	}
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn wait_until(address: u32, due: u32) {
-	use std::sync::LazyLock;
+// Where the original spins on the cycle `spin` until milliseconds() reads
+// `due` (compared by wrap-safe difference): a wait in its place, after the
+// caller's own test of the time failed. It may return at any time, and the
+// caller tests the original's condition again; it does nothing the game can
+// see. In real time it sleeps until the clock reads `due`. In deterministic
+// mode it moves the virtual clock on by what the spin's queries before its
+// last would have, so that the caller's next query reads what the original's
+// last one does; there a `due` not ahead of the clock is fatal, as it is not
+// the condition's. CIV3R_WAITS=spin makes it return at once.
+pub fn wait_until(spin: Spin, due: u32) {
 	static SPIN: LazyLock<bool> = LazyLock::new(|| {
 		let spin = std::env::var_os("CIV3R_WAITS").is_some_and(|value| value == "spin");
 		if spin {
@@ -100,15 +153,66 @@ pub(crate) fn wait_until(address: u32, due: u32) {
 	if *SPIN {
 		return;
 	}
+	let address = spin.address();
 	let now_us = clock::now_us();
 	match (clock::deterministic(), wait_deadline(now_us, due)) {
-		(true, Ok(due_us)) => clock::skip_queries_until_us(due_us),
+		(true, Ok(due_us)) => {
+			clock::skip_queries_until_us(due_us);
+			clock::trace(format_args!("wait {address:#x} {due}"));
+		}
 		(true, Err(now)) => fatal(format_args!(
 			"clock wait {address:#x}: wait_until: the due {due:08x} is not ahead of the clock's {now:08x}"
 		)),
 		(false, Ok(due_us)) => thread::sleep(Duration::from_micros(due_us - now_us)),
 		(false, Err(_)) => {}
 	}
+}
+
+static TIMERS: LazyLock<Arc<Timers>> = LazyLock::new(Timers::new);
+
+// A threaded timer started: its id, or 0 where none could be made. `tick`
+// runs off the game's thread in real time, so it reaches the game only
+// through what the platform lets any thread do (posting to the window's
+// queue); in deterministic mode it runs on the window's thread at the first
+// taking in of the host's events once it is due.
+pub fn start_threaded(
+	interval: u32,
+	periodic: bool,
+	tick: impl Fn(u32) + Send + Sync + 'static,
+) -> u32 {
+	rounds::effect("timer::start");
+	let id = TIMERS.start(
+		interval,
+		periodic,
+		clock::deterministic().then(clock::now_us),
+		move |id| {
+			rounds::game_code_ran();
+			clock::trace(format_args!("timer {id}"));
+			tick(id);
+		},
+	);
+	clock::trace(format_args!("timer start {id} {interval} {periodic}"));
+	id
+}
+
+// False where there is no such timer (one that ran once is gone).
+pub fn cancel_threaded(id: u32) -> bool {
+	rounds::effect("timer::cancel");
+	clock::trace(format_args!("timer cancel {id}"));
+	TIMERS.cancel(id)
+}
+
+// The window's thread, as it takes in the host's events: the threaded
+// timers due, in deterministic mode.
+pub fn run_due() {
+	if clock::deterministic() {
+		TIMERS.run_due(clock::now_us);
+	}
+}
+
+// When the next threaded timer is due, u64::MAX if none.
+pub fn next_due_us() -> u64 {
+	TIMERS.next_due_us()
 }
 
 struct Timer {

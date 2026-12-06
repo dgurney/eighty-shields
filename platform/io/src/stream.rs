@@ -1,3 +1,9 @@
+//! The C runtime's buffered streams over the game's files. A stream opened
+//! in text mode reads and writes as Windows' C runtime does in its text mode:
+//! CR LF reads as LF and a CR before any other byte as CR, a Ctrl-Z ends what
+//! is read until the next seek, and LF writes as CR LF. A binary stream is
+//! the file's bytes.
+
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::sync::{Arc, Mutex, Weak};
@@ -54,7 +60,29 @@ impl Write for Output {
 }
 
 impl Stream {
+	// `access` is file::READING, file::WRITING or both; `append` writes at the
+	// end whatever the position. A text stream opened for reading and writing
+	// loses a Ctrl-Z that ends the file, as Windows' C runtime cuts it off.
 	pub fn open(
+		name: &[u8],
+		access: u8,
+		disposition: Disposition,
+		append: bool,
+		text: bool,
+	) -> Result<Self, Error> {
+		let stream = Self::open_file(name, access, disposition, append, text)?;
+		// The process's exit flushes what the streams have not written yet.
+		static FLUSHED_AT_EXIT: std::sync::Once = std::sync::Once::new();
+		FLUSHED_AT_EXIT.call_once(|| {
+			civ3_core::process::at_exit(|| {
+				flush_all();
+			});
+			civ3_core::process::at_flush(flush_all);
+		});
+		Ok(stream)
+	}
+
+	fn open_file(
 		name: &[u8],
 		access: u8,
 		disposition: Disposition,
@@ -66,7 +94,7 @@ impl Stream {
 			let size = file.metadata()?.len();
 			let mut last = [0];
 			if size > 0 && file::read_at(&file, &mut last, size - 1)? == 1 && last == [CTRL_Z] {
-				crate::effect(c"file::truncate");
+				crate::effect("file::truncate");
 				file.set_len(size - 1)?;
 			}
 			file.rewind()?;
@@ -146,7 +174,7 @@ impl Stream {
 	}
 
 	pub fn write(&self, bytes: &[u8]) -> usize {
-		crate::effect(c"stream::write");
+		crate::effect("stream::write");
 		let mut state = self.state.lock().unwrap();
 		if state.text {
 			bytes.iter().take_while(|&&byte| state.put(byte)).count()
@@ -188,6 +216,8 @@ impl Stream {
 	}
 }
 
+// Flushes every stream that writes, as the process's exit does, which closes
+// none: false where one failed.
 pub fn flush_all() -> bool {
 	let writers = WRITERS.lock().unwrap();
 	let mut success = true;
@@ -333,7 +363,7 @@ impl State {
 	}
 
 	fn put(&mut self, byte: u8) -> bool {
-		crate::effect(c"stream::put");
+		crate::effect("stream::put");
 		if self.text && byte == b'\n' && self.write(b"\r") != 1 {
 			return false;
 		}

@@ -77,7 +77,7 @@ for s in "${sessions[@]}"; do
 		fi
 		times=$work/$s-$r.time
 		{ time env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" CIV3R_OVERLAY_HIDE=Conquests/Saves \
-			CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" CIV3R_NO_MEMORY_HASH=1 \
+			CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 			SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_HEADLESS=1 \
 			DBUS_SESSION_BUS_ADDRESS=disabled: DBUS_SYSTEM_BUS_ADDRESS=disabled: \
 			"$exe" </dev/null >"$work/$s-$r.log" 2>&1; } 2>"$times" ||

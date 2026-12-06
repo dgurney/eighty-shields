@@ -3,11 +3,13 @@
 //! before continuing a multi-event operation after a callback.
 use civ3_core::{clock::now_us, guid::instance_guid};
 
-use crate::bridge::ffi::{Callbacks, Options};
 use crate::discovery::{game_port, lan_path};
 use crate::transport::{Role, Transport};
 use crate::wire::{MAX_MEMBERS, MAX_MESSAGE, MAX_PACKET, Packet};
-use crate::{Address, Arrival, BuildIdentity, Description, Member, PlayerInfo, Reason, Status};
+use crate::{
+	Address, Answer, Arrival, BuildIdentity, Description, Member, Options, PlayerInfo, Reason,
+	Status,
+};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -124,6 +126,21 @@ impl State {
 	}
 }
 
+// What a session tells the machine's side of it, synchronously, on the
+// calling thread, with no state of the session borrowed: the listener's
+// events and queries, and a refusal for another build.
+pub trait Callbacks {
+	fn created(&mut self, player: u32);
+	fn destroyed(&mut self, player: u32, reason: Reason);
+	fn received(&mut self, player: u32, data: &[u8]);
+	fn found(&mut self, description: Description, at: Address, rtt: u32, reply: Vec<u8>);
+	fn joined(&mut self, result: Status, player: u32, reply: &[u8]);
+	fn ended(&mut self, reason: Reason);
+	fn migrated(&mut self, player: u32);
+	fn query(&mut self, joining: bool, data: &[u8]) -> Answer;
+	fn warn_build(&mut self, other: BuildIdentity, result: Status, other_is_host: bool);
+}
+
 pub struct Session {
 	options: Options,
 	state: RefCell<State>,
@@ -139,6 +156,9 @@ pub fn new_session(options: Options) -> Box<Session> {
 	})
 }
 impl Session {
+	pub fn options(&self) -> &Options {
+		&self.options
+	}
 	pub fn start(&self) {
 		self.state.borrow_mut().next = 1;
 	}
@@ -155,17 +175,25 @@ impl Session {
 		s.info = PlayerInfo::default();
 		s.worker.take();
 	}
-	pub fn sever(&self) {
+	// The machine's network gone: it stops without telling the others,
+	// who notice at the link's timeout.
+	#[cfg(test)]
+	pub(crate) fn sever(&self) {
 		self.state.borrow_mut().worker.take();
 		self.stop();
 	}
-	pub fn host(&self, cb: &Callbacks, mut desc: Description, mut info: PlayerInfo) -> Status {
+	pub fn host(
+		&self,
+		cb: &mut dyn Callbacks,
+		mut desc: Description,
+		mut info: PlayerInfo,
+	) -> Status {
 		let mut s = self.state.borrow_mut();
 		if s.role != Role::Idle {
-			return Status::in_session;
+			return Status::InSession;
 		}
 		if !info.fits() || !desc.fits() {
-			return Status::not_allowed;
+			return Status::NotAllowed;
 		}
 		if desc.instance == [0; 16] {
 			desc.instance = instance_guid();
@@ -201,11 +229,11 @@ impl Session {
 		}
 		drop(s);
 		cb.created(id);
-		Status::ok
+		Status::Ok
 	}
 	pub fn find(&self, app: &[u8; 16], direct: bool, addr: Address, data: &[u8]) -> Status {
 		if data.len() > MAX_MESSAGE {
-			return Status::not_allowed;
+			return Status::NotAllowed;
 		}
 		let mut s = self.state.borrow_mut();
 		s.search = Some(Search {
@@ -219,7 +247,7 @@ impl Session {
 			w.call(|w| w.finding(true));
 		}
 		s.query(now_us());
-		Status::pending
+		Status::Pending
 	}
 	pub fn stop_finding(&self) {
 		let mut s = self.state.borrow_mut();
@@ -230,7 +258,7 @@ impl Session {
 	}
 	pub fn join(
 		&self,
-		cb: &Callbacks,
+		cb: &mut dyn Callbacks,
 		mut addr: Address,
 		mut info: PlayerInfo,
 		data: &[u8],
@@ -238,10 +266,10 @@ impl Session {
 	) -> Status {
 		let mut s = self.state.borrow_mut();
 		if s.role != Role::Idle {
-			return Status::in_session;
+			return Status::InSession;
 		}
 		if !info.fits() || data.len() > MAX_MESSAGE {
-			return Status::not_allowed;
+			return Status::NotAllowed;
 		}
 		addr.port = game_port(self.options.base, addr.port);
 		info.local = true;
@@ -255,7 +283,7 @@ impl Session {
 		)
 		.encode();
 		if packet.len() > MAX_PACKET {
-			return Status::not_allowed;
+			return Status::NotAllowed;
 		}
 		s.role = Role::Joining;
 		s.join_started = Some(now_us());
@@ -267,7 +295,7 @@ impl Session {
 			s.pending_failure = true;
 		}
 		if !wait {
-			return Status::pending;
+			return Status::Pending;
 		}
 		if sent && let Some(w) = &s.worker {
 			w.await_join();
@@ -286,9 +314,9 @@ impl Session {
 			}
 			s.reset(&self.options);
 			drop(s);
-			cb.joined(Status::no_response, 0, &[]);
+			cb.joined(Status::NoResponse, 0, &[]);
 		}
-		Status::no_response
+		Status::NoResponse
 	}
 	pub fn stop_joining(&self) {
 		let mut s = self.state.borrow_mut();
@@ -299,28 +327,28 @@ impl Session {
 			}
 			s.queue
 				.retain(|(_, item)| !matches!(item, Item::Arrival(a) if !a.independent_of_join()));
-			s.queue.push_back((0, Item::JoinResult(Status::cancelled)));
+			s.queue.push_back((0, Item::JoinResult(Status::Cancelled)));
 		} else {
 			for (due, item) in &mut s.queue {
 				if *due != 0 && matches!(item, Item::JoinResult(_)) {
 					*due = 0;
-					*item = Item::JoinResult(Status::cancelled);
+					*item = Item::JoinResult(Status::Cancelled);
 				}
 			}
 		}
 	}
-	pub fn leave(&self, cb: &Callbacks) -> Status {
+	pub fn leave(&self, cb: &mut dyn Callbacks) -> Status {
 		let mut s = self.state.borrow_mut();
 		if s.role == Role::Joining {
 			drop(s);
 			self.stop_joining();
-			return Status::ok;
+			return Status::Ok;
 		}
 		if !s.active() {
-			return Status::no_session;
+			return Status::NoSession;
 		}
 		if s.ending {
-			return Status::ok;
+			return Status::Ok;
 		}
 		s.queue.clear();
 		if let Some(w) = &s.worker {
@@ -329,10 +357,10 @@ impl Session {
 			w.clear();
 		}
 		drop(s);
-		self.end(cb, Reason::left);
-		Status::ok
+		self.end(cb, Reason::Left);
+		Status::Ok
 	}
-	fn end(&self, cb: &Callbacks, reason: Reason) -> bool {
+	fn end(&self, cb: &mut dyn Callbacks, reason: Reason) -> bool {
 		let mut s = self.state.borrow_mut();
 		s.ending = true;
 		let generation = s.generation;
@@ -352,13 +380,13 @@ impl Session {
 	pub fn send(&self, to: u32, data: &[u8], loopback: bool) -> Status {
 		let mut s = self.state.borrow_mut();
 		if !s.active() {
-			return Status::no_session;
+			return Status::NoSession;
 		}
 		if to != 0 && !s.members.iter().any(|m| m.id == to) {
-			return Status::no_player;
+			return Status::NoPlayer;
 		}
 		if data.len() > MAX_MESSAGE {
-			return Status::not_allowed;
+			return Status::NotAllowed;
 		}
 		let from = s.local;
 		if to == from || (to == 0 && loopback) {
@@ -371,7 +399,7 @@ impl Session {
 			let bytes = data.to_vec();
 			w.post(move |w| w.message(to, bytes));
 		}
-		Status::ok
+		Status::Ok
 	}
 	pub fn players(&self) -> Vec<u32> {
 		self.state.borrow().members.iter().map(|m| m.id).collect()
@@ -386,7 +414,7 @@ impl Session {
 	}
 	pub fn set_info(&self, mut info: PlayerInfo) -> Status {
 		if !info.fits() {
-			return Status::not_allowed;
+			return Status::NotAllowed;
 		}
 		let mut s = self.state.borrow_mut();
 		let local = s.local;
@@ -402,7 +430,7 @@ impl Session {
 		{
 			w.post(move |w| w.info(info));
 		}
-		Status::ok
+		Status::Ok
 	}
 	pub fn description(&self, out: &mut Description) -> bool {
 		let s = self.state.borrow();
@@ -469,7 +497,7 @@ impl Session {
 			format!("the session has {actual} players, not {count}, after {timeout_ms} ms")
 		}
 	}
-	pub fn dispatch(&self, cb: &Callbacks) {
+	pub fn dispatch(&self, cb: &mut dyn Callbacks) {
 		if !self.options.gated {
 			self.take();
 		}
@@ -481,7 +509,7 @@ impl Session {
 		drop(s);
 		self.deliver_due(cb, now);
 	}
-	fn deliver_due(&self, cb: &Callbacks, now: u64) -> Option<Status> {
+	fn deliver_due(&self, cb: &mut dyn Callbacks, now: u64) -> Option<Status> {
 		let mut s = self.state.borrow_mut();
 		let (due, later) = std::mem::take(&mut s.queue)
 			.into_iter()
@@ -509,7 +537,7 @@ impl Session {
 		}
 		answer
 	}
-	fn warn(&self, cb: &Callbacks, build: BuildIdentity, why: Status, host: bool) {
+	fn warn(&self, cb: &mut dyn Callbacks, build: BuildIdentity, why: Status, host: bool) {
 		let mut s = self.state.borrow_mut();
 		if !s.told.contains(&build) {
 			s.told.push(build.clone());
@@ -517,7 +545,7 @@ impl Session {
 			cb.warn_build(build, why, host);
 		}
 	}
-	fn act(&self, cb: &Callbacks, arrival: Arrival) -> Option<Status> {
+	fn act(&self, cb: &mut dyn Callbacks, arrival: Arrival) -> Option<Status> {
 		let mut s = self.state.borrow_mut();
 		let generation = s.generation;
 		match arrival {
@@ -554,13 +582,13 @@ impl Session {
 						return None;
 					}
 				}
-				cb.joined(Status::ok, you, &reply);
-				return Some(Status::ok);
+				cb.joined(Status::Ok, you, &reply);
+				return Some(Status::Ok);
 			}
 			Arrival::Refused(why, b, reply) if s.role == Role::Joining => {
 				s.role = Role::Idle;
 				drop(s);
-				if matches!(why, Status::other_build | Status::uncompared_build) {
+				if matches!(why, Status::OtherBuild | Status::UncomparedBuild) {
 					self.warn(cb, b, why, true);
 				}
 				cb.joined(why, 0, &reply);
@@ -574,11 +602,11 @@ impl Session {
 					.map_or(0, |t| t.saturating_add(JOIN_US));
 				if due > now_us() {
 					s.queue
-						.push_back((due, Item::JoinResult(Status::no_response)));
+						.push_back((due, Item::JoinResult(Status::NoResponse)));
 				} else {
 					drop(s);
-					cb.joined(Status::no_response, 0, &[]);
-					return Some(Status::no_response);
+					cb.joined(Status::NoResponse, 0, &[]);
+					return Some(Status::NoResponse);
 				}
 			}
 			Arrival::Joined(m)
@@ -616,10 +644,10 @@ impl Session {
 				drop(s);
 				if self.end(
 					cb,
-					if reason == Reason::connection_lost {
+					if reason == Reason::ConnectionLost {
 						reason
 					} else {
-						Reason::session_ended
+						Reason::SessionEnded
 					},
 				) {
 					cb.ended(reason);
@@ -675,7 +703,14 @@ impl Session {
 		}
 		None
 	}
-	fn request(&self, cb: &Callbacks, link: u64, addr: Address, info: PlayerInfo, data: Vec<u8>) {
+	fn request(
+		&self,
+		cb: &mut dyn Callbacks,
+		link: u64,
+		addr: Address,
+		info: PlayerInfo,
+		data: Vec<u8>,
+	) {
 		let s = self.state.borrow();
 		let generation = s.generation;
 		let full = |s: &State| {
@@ -688,10 +723,10 @@ impl Session {
 			}
 		};
 		if s.role != Role::Hosting {
-			return refuse(&s, Status::no_session, vec![]);
+			return refuse(&s, Status::NoSession, vec![]);
 		}
 		if full(&s) {
-			return refuse(&s, Status::session_full, vec![]);
+			return refuse(&s, Status::SessionFull, vec![]);
 		}
 		drop(s);
 		let answer = cb.query(true, &data);
@@ -700,13 +735,13 @@ impl Session {
 			return;
 		}
 		if answer.reply.len() > MAX_MESSAGE {
-			return refuse(&s, Status::not_allowed, vec![]);
+			return refuse(&s, Status::NotAllowed, vec![]);
 		}
 		if !answer.accept {
-			return refuse(&s, Status::not_allowed, answer.reply);
+			return refuse(&s, Status::NotAllowed, answer.reply);
 		}
 		if full(&s) {
-			return refuse(&s, Status::session_full, vec![]);
+			return refuse(&s, Status::SessionFull, vec![]);
 		}
 		let id = s.issue_id();
 		let m = Member { id, info, addr };
@@ -721,7 +756,7 @@ impl Session {
 		.encode();
 		if welcome.len() > MAX_PACKET {
 			s.members.pop();
-			return refuse(&s, Status::not_allowed, vec![]);
+			return refuse(&s, Status::NotAllowed, vec![]);
 		}
 		if let Some(w) = &s.worker {
 			w.post(move |w| w.accept(link, m, welcome));
@@ -731,3 +766,6 @@ impl Session {
 		cb.created(id);
 	}
 }
+
+#[cfg(test)]
+mod tests;

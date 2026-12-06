@@ -280,7 +280,7 @@ const LOAD_AGAIN: &str = "wait idle;click 287 425;wait idle;click 287 425;wait i
 ;click 726 232;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit";
 
 /// LOAD_AGAIN for a hot seat game's save, whose load gives its turn to the
-/// person to move with a message ("it is your turn", turn_loop.cpp), which the
+/// person to move with a message ("it is your turn", crates/game/src/turn_loop.rs), which the
 /// Save dialog's key would not get past.
 const LOAD_HANDED_OVER: &str = "wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle\
 ;click 726 232;wait idle;key RETURN;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit";

@@ -6,7 +6,6 @@ use egui::epaint::{ImageDelta, Primitive};
 use sdl3_sys::everything::*;
 
 use super::{Frame, error, rgba, texture_bytes};
-use crate::bridge::ffi;
 
 pub(crate) struct Renderer {
 	renderer: *mut SDL_Renderer,
@@ -90,7 +89,7 @@ impl Renderer {
 			if !self.texture(*id, delta) {
 				if !self.warned {
 					self.warned = true;
-					ffi::render_warning(&error());
+					crate::overlay::render_warning(&error());
 				}
 				return;
 			}

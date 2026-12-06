@@ -1,0 +1,109 @@
+fit start e17ad3c6c52da97b
+fit 1280x800 d567ac516c67bebf
+fit 1920x1080 5db9c0e38e3d4080
+fit 1366x768 b1212e330f29f47d
+fit 1024x768 e17ad3c6c52da97b
+fit 2560x1440 c043cd61d59ffe58
+fit city 0 980,769,1680,819
+fit city 1 955,769,1705,819
+fit city 2 880,769,1780,819
+fit city 3 880,769,1780,819
+fit city 4 1030,769,1630,819
+fit city 5 1030,769,1630,819
+fit city 6 955,769,1705,819
+fit city 7 880,769,1780,819
+fit city 8 905,769,1755,819
+fit city 9 880,769,1780,819
+fit city 10 880,769,1780,819
+fit city 11 955,769,1705,819
+fit city 12 955,769,1705,819
+fit city 13 1080,769,1580,819
+fit city 14 980,769,1680,819
+fit city 15 955,769,1705,819
+fit city 16 1030,769,1630,819
+fit city 17 880,769,1780,819
+fit city 18 880,769,1780,819
+fit city 19 880,769,1780,819
+fit city 20 1030,769,1630,819
+fit city 21 1080,769,1580,819
+fit city 22 880,769,1780,819
+fit city 23 880,769,1780,819
+fit city 24 880,769,1780,819
+fit city 25 1005,769,1655,819
+fit city 26 880,769,1780,819
+fit city 27 955,769,1705,819
+fit city 28 1105,769,1555,819
+fit city 29 955,769,1705,819
+fit city 30 880,769,1780,819
+fit city 31 880,769,1780,819
+fit city 32 880,769,1780,819
+fit city 33 1105,769,1555,819
+fit city 34 880,769,1780,819
+fit city 35 1005,769,1655,819
+fit city 36 1055,769,1605,819
+fit city 37 880,769,1780,819
+fit city 38 955,769,1705,819
+fit city 39 955,769,1705,819
+fit city 40 955,769,1705,819
+fit city 41 930,769,1730,819
+fit back e17ad3c6c52da97b
+scenario1 biq 0e95e247bc1401ae 16
+scenario1 bix c972f01062d83935 58
+scenario1 bic 02f54da9d394e024 31
+scenario1 labels 5a4bdb2cf893febd
+scenario1 shown rows 105 selected 0 previewed 2 path Scenarios\1 MP Mesopotamia.biq
+scenario1 paint a7300e8a5f6c8e53
+scenario0 biq a992d71cac9f2aa1 11
+scenario0 bix cbf29ce484222325 0
+scenario0 bic cbf29ce484222325 0
+scenario0 labels 5a4bdb2cf893febd
+scenario0 shown rows 11 selected 0 previewed 2 path Conquests\1 Mesopotamia.biq
+scenario0 paint 6d1307cca0506891
+status middle_ages_histograph.SAV 0 1c5d5d0c45acbc66 scrolls 0
+status middle_ages_histograph.SAV 1 1c5d5d0c45acbc66 scrolls 1
+status benchmark_civ3complete.SAV 0 c4122964206b91a2 scrolls 0
+status benchmark_civ3complete.SAV 1 c4122964206b91a2 scrolls 0
+status celts_space_race.SAV 0 15305f8b42f442e7 scrolls 0
+status celts_space_race.SAV 1 15305f8b42f442e7 scrolls 0
+status diplo_win_soon.SAV 0 dd42fa70db5f1d6a scrolls 0
+status diplo_win_soon.SAV 1 dd42fa70db5f1d6a scrolls 0
+status huns_fall_of_rome_battles.SAV 0 39a618381be22574 scrolls 0
+status huns_fall_of_rome_battles.SAV 1 39a618381be22574 scrolls 0
+status rome_multiplayer.SAV 0 8b8a77334905853e scrolls 0
+status rome_multiplayer.SAV 1 8b8a77334905853e scrolls 0
+status iroquois_wonders.SAV 0 d64d556dc91442af scrolls 0
+status iroquois_wonders.SAV 1 d64d556dc91442af scrolls 0
+victory domination leaders 1,2,3,4,5,6,7,8, count 8
+victory domination new 9962af72332b70fe speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 3750785579
+victory domination shown 9962af72332b70fe speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 1
+victory domination fading 3ce39e2d02ff796f speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 1
+victory domination gone 081c6991e849be97 speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 1
+victory culture leaders 1,2,3,4,5,6,7,8, count 8
+victory culture new b60bb7d5dde437c8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 3750785579
+victory culture shown b60bb7d5dde437c8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+victory culture fading 26605f354af21f48 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+victory culture gone 4a917f3d6476bdad speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+victory space leaders 1,2,3,4,5,6,7,8, count 8
+victory space new 9448e4758457338e speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 3750785579
+victory space shown 9448e4758457338e speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 1
+victory space fading 38c7a8a05735811a speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 1
+victory space gone cb66c8f7c862deb4 speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 1
+victory defeat leaders 1,3,2,4,5,6,7,8, count 8
+victory defeat new 624a2ce68d7a53e6 speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 3750785579
+victory defeat shown 624a2ce68d7a53e6 speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 1
+victory defeat fading 5919ff9d45224bfe speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 1
+victory defeat gone e2d24db6b2e9b3e5 speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 1
+victory retirement leaders 1,2,3,4,5,6,7,8, count 8
+victory retirement new 7bc7dffa1942a8ae speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 3750785579
+victory retirement shown 7bc7dffa1942a8ae speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 1
+victory retirement fading ef70e54a578e048f speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 1
+victory retirement gone fad9ba04a34f4489 speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 1
+victory diplomatic leaders 1,2,3,4,5,6,7,8, count 8
+victory diplomatic new 5694c1eef71471b8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 3750785579
+victory diplomatic shown 5694c1eef71471b8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+victory diplomatic fading f572f13c2a2c2dd2 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+victory diplomatic gone 71adec9a6004e070 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+world 0 a7f08cbdced7e4e1 08196b28a102fbe5
+world 1 ed1ab32b0bcd3a15 08196b28a102fbe5
+world 2 2470437e436854df 08196b28a102fbe5
+world 3 a50811f03db005f1 08196b28a102fbe5

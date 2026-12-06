@@ -1,0 +1,22 @@
+tile_units.vtable = 0x66caec
+tile_units.free_head = 0
+tile_units.free_count = 0
+tile_units.last = 1
+tile_units.capacity = 2
+tile_units.no_unit = -1
+tile_units.slots[0].next = -1
+tile_units.slots[0].unit = 3
+tile_units.slots[1].next = 0
+tile_units.slots[1].unit = 5
+unit_list.vtable = 0x66cae8
+unit_list.free_head = 1
+unit_list.free_count = 1
+unit_list.last = 0
+unit_list.capacity = 3
+unit_list.slots[0].next_free = -1
+unit_list.slots[0].item = unit[0]+0x1c
+unit_list.slots[1].next_free = 2
+unit_list.slots[1].item = null
+unit_list.slots[2].next_free = -1
+unit_list.slots[2].item = unresolved reference
+# 6d716968d0fcfa20 1

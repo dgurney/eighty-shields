@@ -1,3 +1,7 @@
+//! Windows-1252, the game's ANSI code page: its conversion to and from
+//! Unicode, its case mapping (CharUpperA, CharLowerA) and its bounded copy
+//! (lstrcpynA).
+
 const HIGH: [char; 32] = [
 	'€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}',
 	'\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
@@ -61,6 +65,25 @@ pub fn lowercase(bytes: &[u8]) -> Vec<u8> {
 	bytes.iter().copied().map(lower).collect()
 }
 
+// CharUpperA in place, to the first NUL.
+pub fn uppercase(text: &mut [u8]) {
+	for byte in text.iter_mut().take_while(|byte| **byte != 0) {
+		*byte = upper(*byte);
+	}
+}
+
+// lstrcpynA: at most `destination.len()` - 1 bytes of `source` (to its first
+// NUL or its end), then a NUL; nothing for an empty destination.
+pub fn copy_bounded(destination: &mut [u8], source: &[u8]) {
+	let Some(room) = destination.len().checked_sub(1) else {
+		return;
+	};
+	let text = source.split(|&byte| byte == 0).next().unwrap_or_default();
+	let count = text.len().min(room);
+	destination[..count].copy_from_slice(&text[..count]);
+	destination[count] = 0;
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -74,6 +97,19 @@ mod tests {
 		for byte in [0x81, 0x8d, 0x8f, 0x90, 0x9d] {
 			assert_eq!(to_unicode(byte), char::from(byte));
 		}
+	}
+
+	#[test]
+	fn bounded_copies_stop_at_the_capacity_or_the_nul() {
+		let mut out = [0xaa; 5];
+		copy_bounded(&mut out, b"abcdef");
+		assert_eq!(&out, b"abcd\0");
+		copy_bounded(&mut out, b"x\0yz");
+		assert_eq!(&out, b"x\0cd\0");
+		copy_bounded(&mut [], b"x");
+		let mut text = *b"caf\xe9\0x";
+		uppercase(&mut text);
+		assert_eq!(&text, b"CAF\xc9\0x");
 	}
 
 	#[test]

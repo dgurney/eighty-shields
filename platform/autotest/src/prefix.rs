@@ -1,7 +1,7 @@
 //! Linux headless replay snapshots. The audit runs before any branch is forked.
 use std::cell::RefCell;
 use std::env;
-use std::ffi::{CString, OsStr};
+use std::ffi::{CString, OsStr, c_int};
 use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -9,10 +9,82 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
-use civ3_core::{clock, log};
+use civ3_core::{clock, instance_lock, log, process};
+use civ3_io::{config, file, vfs};
 
-use crate::bridge::{ffi, immediate_exit};
 use crate::path_from_bytes;
+
+// The shared pool's slots (tools/slot/civ3_slot.c), which the executable
+// links on Linux.
+#[repr(C)]
+struct Slots {
+	_private: [u8; 0],
+}
+
+unsafe extern "C" {
+	fn civ3_slots_acquire_first(cancelled: Option<unsafe extern "C" fn() -> c_int>) -> *mut Slots;
+	fn civ3_slots_fds(slots: *const Slots, count: *mut usize) -> *const c_int;
+	fn civ3_slots_release(slots: *mut Slots);
+}
+
+// A slot of the pool, held until dropped.
+struct Slot(std::ptr::NonNull<Slots>);
+
+impl Slot {
+	// The first slot that frees, or none where the root's own freed first.
+	fn acquire() -> Option<Self> {
+		// SAFETY: the callback has the signature the library calls it with.
+		let slots = unsafe { civ3_slots_acquire_first(Some(root_slot_free)) };
+		if let Some(slots) = std::ptr::NonNull::new(slots) {
+			return Some(Self(slots));
+		}
+		if io::Error::last_os_error().raw_os_error() == Some(libc::ECANCELED) {
+			return None;
+		}
+		log::fatal(format_args!("prefix: cannot take a slot for a suffix"))
+	}
+
+	fn descriptors(&self) -> &[RawFd] {
+		let mut count = 0;
+		// SAFETY: the library returns the slot's descriptors, which live as
+		// long as it is held.
+		unsafe {
+			let fds = civ3_slots_fds(self.0.as_ptr(), &mut count);
+			if fds.is_null() {
+				&[]
+			} else {
+				std::slice::from_raw_parts(fds, count)
+			}
+		}
+	}
+}
+
+impl Drop for Slot {
+	fn drop(&mut self) {
+		// SAFETY: this owner releases the slot once.
+		unsafe { civ3_slots_release(self.0.as_ptr()) };
+	}
+}
+
+fn guest_descriptors() -> Vec<RawFd> {
+	file::descriptors()
+}
+
+fn overlay_path() -> PathBuf {
+	if vfs::overlay_active() {
+		vfs::overlay_dir()
+	} else {
+		PathBuf::new()
+	}
+}
+
+// A branch's overlay takes over from the root's, with the settings' path
+// and the instance lock in it.
+fn move_overlay(from: &Path, to: &Path) {
+	vfs::move_overlay(to.to_path_buf());
+	config::move_path(from.as_os_str().as_bytes(), to.as_os_str().as_bytes());
+	instance_lock::move_to_overlay(overlay_path().as_os_str().as_bytes());
+}
 
 struct Branch {
 	overlay: PathBuf,
@@ -68,9 +140,9 @@ thread_local! {
 
 fn decline(why: &str) -> ! {
 	eprintln!("prefix snapshot unavailable: {why}");
-	ffi::flush_native_streams();
-	ffi::release_instance_lock();
-	immediate_exit(77)
+	process::flush_streams();
+	instance_lock::release_for_exit();
+	process::exit_at_once(77)
 }
 
 fn fatal(what: &str, error: io::Error) -> ! {
@@ -163,8 +235,8 @@ fn supported(overlay: &Path, slots: Option<[RawFd; 2]>) {
 	if !count.is_ok_and(|tasks| tasks.len() == 1) {
 		decline("host threads are active");
 	}
-	let guests = ffi::guest_descriptors();
-	let instance_lock = ffi::instance_lock_descriptor();
+	let guests = guest_descriptors();
+	let instance_lock = instance_lock::descriptor();
 	let fds = descriptors().unwrap_or_else(|_| decline("cannot audit host descriptors"));
 	for fd in fds.into_iter().filter(|&fd| fd > 2 && fd != instance_lock) {
 		// The enumeration includes its own directory fd, closed when it returns.
@@ -273,8 +345,8 @@ fn detach_files(
 	slots: Option<[RawFd; 2]>,
 	branch_slots: &[RawFd],
 ) -> io::Result<()> {
-	let guests = ffi::guest_descriptors();
-	let instance_lock = ffi::instance_lock_descriptor();
+	let guests = guest_descriptors();
+	let instance_lock = instance_lock::descriptor();
 	for fd in descriptors()?
 		.into_iter()
 		.filter(|&fd| fd > 2 && fd != instance_lock)
@@ -375,7 +447,8 @@ impl Scheduler {
 	}
 }
 
-pub(crate) fn root_slot_free() -> i32 {
+// Whether the root's own slot is free: the suffix running in it has ended.
+unsafe extern "C" fn root_slot_free() -> c_int {
 	SLOT_WAIT.with_borrow_mut(|scheduler| {
 		let scheduler = scheduler.as_mut().unwrap();
 		let index = scheduler.in_root_slot;
@@ -392,11 +465,11 @@ pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
 			None
 		}
 	})?;
-	let from = ffi::overlay_path();
-	let from = path_from_bytes(&from);
+	let from = overlay_path();
+	let from = from.as_path();
 	let slots = slot_fds();
 	supported(from, slots);
-	ffi::flush_native_streams();
+	process::flush_streams();
 	// SAFETY: getpid has no argument or memory preconditions.
 	let root = unsafe { libc::getpid() };
 	let mut scheduler = Scheduler {
@@ -410,14 +483,14 @@ pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
 		// slot or a slot in the pool. Without a pool the root runs one at a time.
 		let slot = if slots.is_some() && index > 0 {
 			SLOT_WAIT.set(Some(scheduler));
-			let slot = ffi::acquire_slot();
+			let slot = Slot::acquire();
 			scheduler = SLOT_WAIT.take().unwrap();
-			if slot.is_null() {
+			if slot.is_none() {
 				scheduler.in_root_slot = index;
 			}
 			slot
 		} else {
-			cxx::UniquePtr::null()
+			None
 		};
 		// SAFETY: supported() established a single-threaded, quiescent game
 		// process. No Rust borrow, mutex, or allocation operation spans fork.
@@ -432,21 +505,20 @@ pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
 				libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0
 					|| libc::getppid() != root
 			} {
-				immediate_exit(1);
+				process::exit_at_once(1);
 			}
 			let branch = &scheduler.branches[index];
 			redirect_log(&branch.log)
 				.unwrap_or_else(|error| fatal("cannot open branch log", error));
 			copy_tree(from, &branch.overlay)
 				.unwrap_or_else(|error| fatal("cannot copy overlay", error));
-			let branch_slots = slot.as_ref().map_or(&[][..], ffi::Slot::descriptors);
+			let branch_slots = slot.as_ref().map_or(&[][..], Slot::descriptors);
 			detach_files(from, &branch.overlay, slots, branch_slots)
 				.unwrap_or_else(|error| fatal("cannot detach descriptor", error));
 			// The kernel releases the suffix's slot at process exit, after any
 			// native exit callbacks. A thread-local owner would drop it earlier.
 			std::mem::forget(slot);
-			let destination = branch.overlay.as_os_str().as_bytes();
-			ffi::move_overlay(from.as_os_str().as_bytes(), destination);
+			move_overlay(from, &branch.overlay);
 			// SAFETY: a child of the audited single-threaded root, before any
 			// host worker can start or read the environment.
 			unsafe { env::set_var("CIV3R_OVERLAY", &branch.overlay) };
@@ -465,6 +537,6 @@ pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
 	while scheduler.running() {
 		scheduler.reap(0);
 	}
-	ffi::release_instance_lock();
-	immediate_exit(i32::from(scheduler.failed))
+	instance_lock::release_for_exit();
+	process::exit_at_once(u32::from(scheduler.failed))
 }

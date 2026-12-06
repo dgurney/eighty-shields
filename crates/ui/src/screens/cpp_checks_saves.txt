@@ -1,0 +1,148 @@
+benchmark_civ3complete.SAV: player 1
+book 0 texts f45e0bbc75033e9a picture 50x38
+start 1 year 2050 years 0
+page 0: Glorious Persians | Great Iroquois | Fine Americans | Mediocre Inca | Puny Zulu | Pathetic English | Hopeless Maya | <none>
+page 1: Glorious Iroquois | Great Persians | Fine Inca | Mediocre Americans | Puny English | Pathetic Maya | Hopeless Zulu | <none>
+page 2: Glorious Inca | Great Iroquois | Fine Americans | Mediocre English | Puny Persians | Pathetic Maya | Hopeless Zulu | <none>
+page 3: Glorious Iroquois | Great Inca | Fine English | Mediocre Persians | Puny Americans | Pathetic Maya | Hopeless Zulu | <none>
+page 4: Glorious Persians | Great Inca | Fine Iroquois | Mediocre Americans | Puny Maya | Pathetic English | Hopeless Zulu | <none>
+scores 9 0b809aa2d1f006fc
+shown 0 column 0 reversed 0: 9 580041ca21f95940
+shown 0 column 0 reversed 1: 9 552e7e209a9db724
+shown 0 column 1 reversed 0: 9 a3b2505caa804a6e
+shown 0 column 1 reversed 1: 9 a53ca2d0a4344e7e
+shown 0 column 2 reversed 0: 9 17536cb51c7e1622
+shown 0 column 2 reversed 1: 9 0d590f7dcde661a2
+shown 0 column 3 reversed 0: 9 244e9e35c812059e
+shown 0 column 3 reversed 1: 9 f67fb750ae680a5a
+shown 0 column 4 reversed 0: 9 74a588e613ea3f2e
+shown 0 column 4 reversed 1: 9 968f9b7bf240b896
+shown 0 column 5 reversed 0: 9 8fbd2e507ea5f11c
+shown 0 column 5 reversed 1: 9 8fbd2e507ea5f11c
+shown 3 column 0 reversed 0: 4 15da4f91b6e3662e
+shown 3 column 0 reversed 1: 4 42d36474c65af658
+shown 3 column 1 reversed 0: 4 bdc426692b4cb26e
+shown 3 column 1 reversed 1: 4 9fd4e71bbe354f44
+shown 3 column 2 reversed 0: 4 a3d8775ad9828f9c
+shown 3 column 2 reversed 1: 4 f5e25ed51b96a63e
+shown 3 column 3 reversed 0: 4 b41050f5db20cafe
+shown 3 column 3 reversed 1: 4 f187843b673b4fe4
+shown 3 column 4 reversed 0: 4 0c9c29f357b1a774
+shown 3 column 4 reversed 1: 4 363c2807d88c85f6
+shown 3 column 5 reversed 0: 4 4c5149e351e5d4d6
+shown 3 column 5 reversed 1: 4 4c5149e351e5d4d6
+graph page 1 axis 0 plain true over 0: 541 rows 256x64 28025919cba56f80
+graph page 2 axis 0 plain false over 0: 541 rows 256x64 aa73b8977e3a74b8
+graph page 3 axis 1 plain false over 1: 541 rows 256x64 a5aa56256aa13e51
+graph page 2 axis 1 plain true over 0: 541 rows 256x64 aa73b8977e3a74b8
+huns_fall_of_rome_battles.SAV: player 1
+book 0 texts f45e0bbc75033e9a picture 50x38
+start 1 year 324 years 0
+page 0: Glorious Sassanids | Great Romans | Fine Byzantines | Mediocre Franks | Puny Huns | Pathetic Celts | Hopeless Visigoths | Forgotten Anglo-Saxons
+page 1: Glorious Sassanids | Great Romans | Fine Byzantines | Mediocre Vandals | Puny Franks | Pathetic Huns | Hopeless Celts | Forgotten Visigoths
+page 2: Glorious Romans | Great Byzantines | Fine Sassanids | Mediocre Celts | Puny Huns | Pathetic Anglo-Saxons | Hopeless Visigoths | Forgotten Franks
+page 3: Glorious Romans | Great Byzantines | Fine Sassanids | Mediocre Franks | Puny Huns | Pathetic Celts | Hopeless Visigoths | Forgotten Anglo-Saxons
+page 4: Glorious Romans | Great Byzantines | Fine Sassanids | Mediocre Celts | Puny Franks | Pathetic Anglo-Saxons | Hopeless Visigoths | Forgotten Huns
+scores 9 0b809aa2d1f006fc
+shown 0 column 0 reversed 0: 9 580041ca21f95940
+shown 0 column 0 reversed 1: 9 552e7e209a9db724
+shown 0 column 1 reversed 0: 9 a3b2505caa804a6e
+shown 0 column 1 reversed 1: 9 a53ca2d0a4344e7e
+shown 0 column 2 reversed 0: 9 f8b13e99a09b3436
+shown 0 column 2 reversed 1: 9 e38163c66d63f636
+shown 0 column 3 reversed 0: 9 244e9e35c812059e
+shown 0 column 3 reversed 1: 9 f67fb750ae680a5a
+shown 0 column 4 reversed 0: 9 74a588e613ea3f2e
+shown 0 column 4 reversed 1: 9 968f9b7bf240b896
+shown 0 column 5 reversed 0: 9 8fbd2e507ea5f11c
+shown 0 column 5 reversed 1: 9 8fbd2e507ea5f11c
+shown 3 column 0 reversed 0: 4 15da4f91b6e3662e
+shown 3 column 0 reversed 1: 4 42d36474c65af658
+shown 3 column 1 reversed 0: 4 bdc426692b4cb26e
+shown 3 column 1 reversed 1: 4 9fd4e71bbe354f44
+shown 3 column 2 reversed 0: 4 541b973e490bfefe
+shown 3 column 2 reversed 1: 4 3ffc35d13b8d437c
+shown 3 column 3 reversed 0: 4 b41050f5db20cafe
+shown 3 column 3 reversed 1: 4 f187843b673b4fe4
+shown 3 column 4 reversed 0: 4 0c9c29f357b1a774
+shown 3 column 4 reversed 1: 4 363c2807d88c85f6
+shown 3 column 5 reversed 0: 4 4c5149e351e5d4d6
+shown 3 column 5 reversed 1: 4 4c5149e351e5d4d6
+graph page 1 axis 0 plain true over 0: 1 rows 256x64 10f43622d0a5a575
+graph page 2 axis 0 plain false over 0: 1 rows 256x64 324e5c7cea9175e5
+graph page 3 axis 1 plain false over 1: 1 rows 256x64 10f43622d0a5a575
+graph page 4 axis 1 plain true over 0: 1 rows 256x64 10f43622d0a5a575
+iroquois_democracy_research.SAV: player 1
+book 0 texts f45e0bbc75033e9a picture 50x38
+start 1 year 1345 years 0
+page 0: Glorious Iroquois | Great Byzantines | Fine Greeks | Mediocre Egyptians | Puny Maya | Pathetic Aztecs | <none> | <none>
+page 1: Glorious Iroquois | Great Maya | Fine Byzantines | Mediocre Egyptians | Puny Greeks | Pathetic Aztecs | <none> | <none>
+page 2: Glorious Iroquois | Great Maya | Fine Byzantines | Mediocre Egyptians | Puny Greeks | Pathetic Aztecs | <none> | <none>
+page 3: Glorious Iroquois | Great Maya | Fine Egyptians | Mediocre Byzantines | Puny Greeks | Pathetic Aztecs | <none> | <none>
+page 4: Glorious Iroquois | Great Maya | Fine Byzantines | Mediocre Egyptians | Puny Greeks | Pathetic Aztecs | <none> | <none>
+scores 9 0b809aa2d1f006fc
+shown 0 column 0 reversed 0: 9 580041ca21f95940
+shown 0 column 0 reversed 1: 9 552e7e209a9db724
+shown 0 column 1 reversed 0: 9 a3b2505caa804a6e
+shown 0 column 1 reversed 1: 9 a53ca2d0a4344e7e
+shown 0 column 2 reversed 0: 9 17536cb51c7e1622
+shown 0 column 2 reversed 1: 9 0d590f7dcde661a2
+shown 0 column 3 reversed 0: 9 244e9e35c812059e
+shown 0 column 3 reversed 1: 9 f67fb750ae680a5a
+shown 0 column 4 reversed 0: 9 74a588e613ea3f2e
+shown 0 column 4 reversed 1: 9 968f9b7bf240b896
+shown 0 column 5 reversed 0: 9 8fbd2e507ea5f11c
+shown 0 column 5 reversed 1: 9 8fbd2e507ea5f11c
+shown 3 column 0 reversed 0: 4 15da4f91b6e3662e
+shown 3 column 0 reversed 1: 4 42d36474c65af658
+shown 3 column 1 reversed 0: 4 bdc426692b4cb26e
+shown 3 column 1 reversed 1: 4 9fd4e71bbe354f44
+shown 3 column 2 reversed 0: 4 a3d8775ad9828f9c
+shown 3 column 2 reversed 1: 4 f5e25ed51b96a63e
+shown 3 column 3 reversed 0: 4 b41050f5db20cafe
+shown 3 column 3 reversed 1: 4 f187843b673b4fe4
+shown 3 column 4 reversed 0: 4 0c9c29f357b1a774
+shown 3 column 4 reversed 1: 4 363c2807d88c85f6
+shown 3 column 5 reversed 0: 4 4c5149e351e5d4d6
+shown 3 column 5 reversed 1: 4 4c5149e351e5d4d6
+graph page 1 axis 0 plain true over 0: 260 rows 256x64 ddee8b215aab7ec1
+graph page 2 axis 0 plain false over 0: 260 rows 256x64 0cd8fe34865188af
+graph page 3 axis 1 plain false over 1: 260 rows 256x64 e099d16ea9756d37
+graph page 2 axis 1 plain true over 0: 260 rows 256x64 edbd8d5a63eeb21b
+celts_space_race.SAV: player 1
+book 0 texts f45e0bbc75033e9a picture 50x38
+start 1 year 2036 years 0
+page 0: Glorious Celts | Great Dutch | Fine Germans | Mediocre French | Puny Arabs | <none> | <none> | <none>
+page 1: Glorious Celts | Great Dutch | Fine Germans | Mediocre Arabs | Puny French | <none> | <none> | <none>
+page 2: Glorious Dutch | Great Celts | Fine Germans | Mediocre Arabs | Puny French | <none> | <none> | <none>
+page 3: Glorious Celts | Great Dutch | Fine Germans | Mediocre Arabs | Puny French | <none> | <none> | <none>
+page 4: Glorious Celts | Great Dutch | Fine Germans | Mediocre Arabs | Puny French | <none> | <none> | <none>
+scores 9 0b809aa2d1f006fc
+shown 0 column 0 reversed 0: 9 580041ca21f95940
+shown 0 column 0 reversed 1: 9 552e7e209a9db724
+shown 0 column 1 reversed 0: 9 a3b2505caa804a6e
+shown 0 column 1 reversed 1: 9 a53ca2d0a4344e7e
+shown 0 column 2 reversed 0: 9 17536cb51c7e1622
+shown 0 column 2 reversed 1: 9 0d590f7dcde661a2
+shown 0 column 3 reversed 0: 9 244e9e35c812059e
+shown 0 column 3 reversed 1: 9 f67fb750ae680a5a
+shown 0 column 4 reversed 0: 9 74a588e613ea3f2e
+shown 0 column 4 reversed 1: 9 968f9b7bf240b896
+shown 0 column 5 reversed 0: 9 8fbd2e507ea5f11c
+shown 0 column 5 reversed 1: 9 8fbd2e507ea5f11c
+shown 3 column 0 reversed 0: 4 15da4f91b6e3662e
+shown 3 column 0 reversed 1: 4 42d36474c65af658
+shown 3 column 1 reversed 0: 4 bdc426692b4cb26e
+shown 3 column 1 reversed 1: 4 9fd4e71bbe354f44
+shown 3 column 2 reversed 0: 4 a3d8775ad9828f9c
+shown 3 column 2 reversed 1: 4 f5e25ed51b96a63e
+shown 3 column 3 reversed 0: 4 b41050f5db20cafe
+shown 3 column 3 reversed 1: 4 f187843b673b4fe4
+shown 3 column 4 reversed 0: 4 0c9c29f357b1a774
+shown 3 column 4 reversed 1: 4 363c2807d88c85f6
+shown 3 column 5 reversed 0: 4 4c5149e351e5d4d6
+shown 3 column 5 reversed 1: 4 4c5149e351e5d4d6
+graph page 1 axis 0 plain true over 0: 527 rows 256x64 182d03f424f8c021
+graph page 2 axis 0 plain false over 0: 527 rows 256x64 73bb176147ef7702
+graph page 3 axis 1 plain false over 1: 527 rows 256x64 09d4b1f70f8a4c5a
+graph page 2 axis 1 plain true over 0: 527 rows 256x64 73bb176147ef7702

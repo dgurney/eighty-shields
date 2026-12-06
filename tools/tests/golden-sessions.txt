@@ -868,7 +868,7 @@ resize += ;click 75 27;wait idle;key ESCAPE;wait idle;key BACKSPACE;wait idle;ke
 resize += ;resize 1024 768;wait idle;quit
 session resize 5 save=saves/benchmark_civ3complete.SAV script=$resize
 # WinMain dispatches Refresh to Graphsy slot 0x5c and KeepRes with Video
-# Mode to slot 0x60 (win_main.cpp, jgl/graphsy.cpp).
+# Mode to slot 0x60 (crates/app/src/game/win_main.rs, crates/jgl/src/graphsy.rs).
 session mode_refresh 1 autosaves=0 save=saves/benchmark_civ3complete.SAV display=game ini=Refresh=60 script=$load;hash;quit
 session mode_keep 1 autosaves=0 save=saves/benchmark_civ3complete.SAV display=game ini=KeepRes=1;Video Mode=1024 script=$load;hash;quit
 session doomstacked 2 save=saves/doomstacked_gog.SAV script=$doomstacked
@@ -1863,7 +1863,8 @@ session palaceplace 3 save=saves/iroquois_democracy_war_weary.SAV script=$palace
 session palacedecline 1 save=saves/iroquois_democracy_war_weary.SAV script=$palacedecline
 
 # historybooks: the plague save's turns are a millennium apart,
-# enough to publish each turn after the first (history_book.cpp, history_book_years).
+# enough to publish each turn after the first (crates/ui/src/screens/history_book.rs,
+# history_book_years).
 # On turns three and four, agree to withdraw troops and end the audiences.
 # The book rotates through all five topics before repeating (0x0053e900).
 historybooks = $load;key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 3);hash
@@ -1890,9 +1891,9 @@ hallreplay += ;quit
 session hallreplay 15 autosaves=0 save=saves/hiewatha_close_to_score_win.SAV script=$hallreplay
 
 # samintercept: declare war by bombing Washington. Its SAM shoots
-# down the bomber in view (unit_try_flying_over_tile, unit_air.cpp).
+# down the bomber in view (unit_try_flying_over_tile, crates/game/src/unit/unit_air.rs).
 # Then hold Shift through the settler's eastward move. Following is
-# suppressed while animation stays on (unit_move.cpp); unit_animate_move
+# suppressed while animation stays on (crates/game/src/unit/unit_move.rs); unit_animate_move
 # calls unit_animate_battle_move at 0x005bb15d. The direct calls from
 # fighter_fight and the multiplayer message loop need a multiplayer game.
 samintercept = $load;click 511 380 right;wait idle;click 620 423;wait idle
@@ -1962,7 +1963,7 @@ session hotseatload 2 autosaves=2 save=saves/hotseat_vikings_3400bc.SAV script=$
 
 # pbem: as hotseat but Play by E-mail (game type 4), with a password for
 # India (abc). At the end of each person's turn the game asks whether to
-# save for the next one (MP_PBEM_QUESTION, turn_loop.cpp): Save & Exit
+# save for the next one (MP_PBEM_QUESTION, crates/game/src/turn_loop.rs): Save & Exit
 # saves through the Save dialog and returns to the main menu, and the save
 # loaded from there gives the next person the turn, India's after its
 # password. Each founds a capital and automates its worker, India's

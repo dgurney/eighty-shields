@@ -1,0 +1,47 @@
+# The game's Rust crates (crates/) and the platform's (platform/): one
+# workspace, one lock file and one target directory.
+[workspace]
+members = [
+	"crates/app",
+	"crates/base",
+	"crates/derive",
+	"crates/engine",
+	"crates/game",
+	"crates/jgl",
+	"crates/ui",
+	"platform/audio",
+	"platform/autotest",
+	"platform/core",
+	"platform/io",
+	"platform/main",
+	"platform/movie",
+	"platform/net",
+	"platform/overlay",
+	"platform/render2d",
+	"platform/window",
+	"tools/checks",
+]
+resolver = "3"
+
+# Game arithmetic wraps in two's complement, as the original's does: integer
+# overflow never panics, in any profile, so debug and release builds compute
+# the same values.
+[profile.dev]
+overflow-checks = false
+
+[profile.test]
+overflow-checks = false
+
+[profile.release]
+debug = "line-tables-only"
+panic = "abort"
+overflow-checks = false
+
+# CMake's CIV3_RELEASE: the game's speed at the cost of build time.
+[profile.release-lto]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+
+[profile.bench]
+overflow-checks = false

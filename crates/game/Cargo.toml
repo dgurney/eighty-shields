@@ -1,0 +1,23 @@
+[package]
+name = "civ3-game"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+civ3-base = { path = "../base" }
+civ3-jgl = { path = "../jgl" }
+civ3-engine = { path = "../engine" }
+civ3-core = { path = "../../platform/core" }
+civ3-io = { path = "../../platform/io" }
+civ3-window = { path = "../../platform/window" }
+
+[features]
+# The crate's test helpers (`testing`: the headless interface, a committed
+# save loaded headlessly) for the crates above's tests and the crate's own
+# rule tests (tests/rules), which take it through the dev-dependency below.
+testing = []
+
+[dev-dependencies]
+civ3-game = { path = ".", features = ["testing"] }
+tempfile = "3"

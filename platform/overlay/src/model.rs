@@ -1,16 +1,18 @@
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(not(test))]
+use std::time::Instant;
 
 pub(crate) const SECOND: Duration = Duration::from_secs(1);
 
-#[cfg(feature = "bridge")]
+#[cfg(not(test))]
 pub(crate) struct ScreenUpdates {
 	pub last_second: u32,
 	current: u32,
 	since: Instant,
 }
 
-#[cfg(feature = "bridge")]
+#[cfg(not(test))]
 impl ScreenUpdates {
 	pub fn new(now: Instant) -> Self {
 		Self {

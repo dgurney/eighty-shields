@@ -50,7 +50,7 @@ const UNIT_Y_OFFSET: usize = 0x08;
 // main_screen_select_unit (0x004dba70) selects at most one unit after load.
 const UNIT_SELECTED_OFFSET: usize = 0x3c;
 
-// CTZN's saved block starts at Citizen::status (city.cpp, city_read).
+// CTZN's saved block starts at Citizen::status (crates/game/src/city.rs, the CTZN read).
 // recompute_happiness (0x004bcff0) updates mood only for ordinary workers
 // who do not resist, and only to happy, content, or unhappy (0, 1, or 2).
 const CITIZEN_MOOD_OFFSET: usize = 0x108;
@@ -90,7 +90,7 @@ fn parse_biq_stream(biq: &[u8]) -> Option<PartialBiq> {
         let tag: [u8; 4] = biq[pos..pos + 4].try_into().ok()?;
         pos += 4;
         if &tag == b"FLAV" {
-            // FLAV has no per-record length prefix (`civ3/game/biq/flavor.cpp:338-361`):
+            // FLAV has no per-record length prefix (`Flavors::read`, crates/game/src/biq/flavor.rs):
             // u32 version, u32 count, then count * (u32 version + name[256] + u32 rel_count + 4*rel_count).
             if pos + 8 > biq.len() {
                 return None;
@@ -158,11 +158,12 @@ fn parse_biq_stream(biq: &[u8]) -> Option<PartialBiq> {
                 major = save::u32_at(payload, 8);
             } else if &tag == b"RULE" && i == 0 && payload.len() >= 0x64 {
                 // RULE payload: city_level_names (0x60) + spaceship_part_count (4),
-                // clamped to 0..=100 (`civ3/game/biq/game_rules.cpp:311-319`).
+                // clamped to 0..=100 (`Rules::read`, crates/game/src/biq/game_rules.rs).
                 let raw = i32::from_le_bytes(payload[0x60..0x64].try_into().ok()?);
                 out.spaceship_parts = Some(raw.clamp(0, 100) as usize);
             } else if &tag == b"CTZN" && payload.len() >= 4 && save::u32_at(payload, 0) != 0 {
-                // scenario_file.cpp takes the last citizen kind with is_default set.
+                // The scenario's loader (crates/game/src/biq/scenario_file.rs) takes the
+                // last citizen kind with is_default set.
                 out.default_citizen = Some(i as u32);
             } else if &tag == b"GOOD" && payload.len() >= 0x3c {
                 // GOOD payload: name[24] (0x00) + civilopedia_entry[32] (0x18) + type (0x38).
@@ -201,7 +202,7 @@ pub fn default_biq_counts(game: &Path) -> Result<BiqCounts, String> {
 }
 
 fn counts_for_save(data: &[u8], recs: &[Record], defaults: &BiqCounts) -> BiqCounts {
-    // The save's first DataIO record is `"BIC "` (`civ3/game/biq/saved_scenario.cpp:3-5`),
+    // The save's first DataIO record is `"BIC "` (crates/game/src/biq/saved_scenario.rs),
     // whose first 4 payload bytes hold `biq_size`, followed immediately by the BIQ stream.
     let parsed = recs
         .iter()
@@ -272,7 +273,7 @@ fn find_rpls_record(buf: &[u8]) -> Result<usize, String> {
         };
         let cand = pos + rel;
         if let Some(end) = walk_rpls(buf, cand) {
-            // After RPLS (`save_body.cpp:367-388`) comes either the network queue
+            // After RPLS (`serialize_game_data`, crates/game/src/save/save_body.rs) comes either the network queue
             // (`u32 count` followed by `NETQ` or `PEER` when count == 0), one of the
             // trailing building lists (`AIBS`/`VLOC`/`RADT`/`OUTP`/`IDLS`), or EOF.
             let tail_ok = end == buf.len()

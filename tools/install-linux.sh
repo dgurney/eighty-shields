@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Installs a build for the current user on Linux, the counterpart of the macOS
 # app (tools/bundle-macos.sh): the executable and a copy of the install it was
-# built from go in <prefix>/lib/civ3remaster (Civ3Remaster and game/), which
-# the remaster then runs as it does an app bundle (src/main.cpp), with a link
-# in <prefix>/bin, a desktop entry and the game's icon. Nothing is written
+# built from go in <prefix>/lib/civ3remaster (Civ3Remaster and game/), which the
+# remaster then runs as it does an app bundle (crates/app/src/main.rs), with a
+# link in <prefix>/bin, a desktop entry and the game's icon. Nothing is written
 # inside it: settings, saves and screenshots go to
 # ${XDG_DATA_HOME:-~/.local/share}/Civ3Remaster. `ninja install-user` in a
 # Linux build runs this with the default prefix, ~/.local.
@@ -88,8 +88,8 @@ strip "$tmp/Civ3Remaster"
 mv "$tmp/Civ3Remaster" "$app/Civ3Remaster"
 ln -sfn "$app/Civ3Remaster" "$bin"
 
-# The icon is named after the app ID SDL gives the window (src/main.cpp), so
-# the desktop matches the window to the entry.
+# The icon is named after the app ID SDL gives the window
+# (crates/app/src/main.rs), so the desktop matches the window to the entry.
 python3 "$here/game-icon.py" "$game" "$tmp/icon.png"
 size=$(od -An -tu1 -j16 -N4 "$tmp/icon.png" | awk '{print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4}')
 rm -f "$icons"/*/apps/$id.png

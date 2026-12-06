@@ -1,6 +1,5 @@
-// Exports function boundaries and computed-jump targets for the static
-// recompiler (recomp trim-ghidra), a tab-separated record per line. Usage
-// (headless post-script):
+// Exports function boundaries and computed-jump targets as a tab-separated
+// record per line. Usage (headless post-script):
 //   -postScript ExportForRecomp.java <output.tsv>
 //@category Civ3Remaster
 

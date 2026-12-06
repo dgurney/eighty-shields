@@ -1,0 +1,368 @@
+//! A generated map: the map's slot 0x74, which calls the generation's steps
+//! in order, the new game's call of it under the busy cursor, and the
+//! chokepoints marked on the result.
+//!
+//! The steps are hand-written (map_generation, map_terrain, map_rivers,
+//! map_placement) and called directly, as are the two the original calls
+//! through the map's vtable (the reset, slot 0x78, and the terrain's fixes,
+//! slot 0x80), whose only functions are the base map's, and the progress
+//! dialog's step (slot 0xc), the interface's.
+
+use civ3_window::input;
+
+use crate::map::map::neighbor_offset;
+use crate::map::{Map, Tile, TileCoords, TileRef, WorldCharacteristics};
+use crate::net::multiplayer::is_multiplayer;
+use crate::state::{Cx, GameState};
+
+/// The features' bit of a chokepoint, which mark_chokepoints sets, and bit
+/// 22, of a tile that the terrain's fixes keep, which the generation clears
+/// after them.
+const chokepoint: u32 = 1 << 23;
+const kept: u32 = 1 << 22;
+/// A part of a landmass that a chokepoint parts from the rest has more than
+/// this many tiles, and the rest too.
+const part_min: i32 = 25;
+/// The progress dialog's steps of a generated map.
+const generation_steps: u32 = 0x16;
+
+/// A tile's place by its index (the index's low word): its row by `idiv` of
+/// the half width, and twice the remainder plus the row's parity.
+type Place = TileCoords;
+
+/// x + dx and y + dy, wrapped once where the map wraps that way.
+fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
+	let wraps = map.wrap_flags;
+	let mut nx = x + dx;
+	let mut ny = y + dy;
+	if wraps & Map::wraps_x != 0 {
+		let width = map.width;
+		if nx < 0 {
+			nx += width;
+		} else if nx >= width {
+			nx -= width;
+		}
+	}
+	if wraps & Map::wraps_y != 0 {
+		let height = map.height;
+		if ny < 0 {
+			ny += height;
+		} else if ny >= height {
+			ny -= height;
+		}
+	}
+	Place { x: nx, y: ny }
+}
+
+/// The four tiles that share an edge with a tile, (dx, dy), as the table at
+/// 0x0067055c has them.
+const edge_dx: [i32; 4] = [1, 1, -1, -1];
+const edge_dy: [i32; 4] = [-1, 1, 1, -1];
+
+fn at_xy(gs: &GameState, x: i32, y: i32) -> TileRef {
+	gs.scenario.map.tile_xy(x, y)
+}
+
+fn at_index(gs: &GameState, index: u32) -> TileRef {
+	gs.scenario.map.tile_unchecked(index as i32)
+}
+
+fn landmass_at(gs: &GameState, t: TileRef) -> i32 {
+	i32::from(gs.tiles[t].get_landmass())
+}
+
+fn is_water(gs: &GameState, t: TileRef) -> bool {
+	gs.tiles[t].is_water() != 0
+}
+
+/// A chokepoint's walk of the tiles of a kind: those seen, the queue of
+/// their indices, its end and the tiles taken.
+struct Walk<'a> {
+	seen: &'a mut [u8],
+	queued: &'a mut [u16],
+	tail: i32,
+	size: i32,
+}
+
+impl Walk<'_> {
+	/// The tile at (qx, qy) taken where it is on the map, of the kind and not
+	/// seen.
+	fn take(&mut self, gs: &GameState, qx: i32, qy: i32, want_water: bool) {
+		let map = &gs.scenario.map;
+		if !map.in_bounds(qx, qy) {
+			return;
+		}
+		if is_water(gs, at_xy(gs, qx, qy)) != want_water {
+			return;
+		}
+		let at = map.tile_index(qx, qy) as u32;
+		if self.seen[at as usize] != 0 {
+			return;
+		}
+		self.queued[self.tail as usize] = at as u16;
+		self.seen[at as usize] = 1;
+		self.size += 1;
+		self.tail += 1;
+	}
+}
+
+impl Map {
+	/// The map's slot 0x74 (0x005eb580, C3X's Map_impl_generate): the
+	/// generation's steps in order, each followed by a step of the progress
+	/// dialog. `several_people`: a multiplayer or hotseat game, whose start
+	/// locations are spread out; `seafaring`: the players whose civilization is
+	/// seafaring, whose start locations are on the coast.
+	///
+	/// The arrays per landmass and per tile that the regions use are the
+	/// map's own, made here and freed after the climate's step; the seed is
+	/// stored after the reset, which clears it.
+	pub fn generate(cx: &mut Cx<'_>, seed: i32, several_people: bool, seafaring: i32) {
+		Map::reset_terrain(cx, Tile::ocean, false);
+		cx.gs.scenario.map.seed = seed;
+		cx.gs.scenario.map.finalize_settings();
+		Map::progress(cx);
+		Map::make_land(cx);
+		if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::continents {
+			Map::separate_continents(cx);
+		}
+		Map::progress(cx);
+		Map::make_coasts(cx);
+		Map::progress(cx);
+		Map::make_hills(cx);
+		Map::progress(cx);
+		let map = &mut cx.gs.scenario.map;
+		if map.continent_count() != 0 {
+			map.landmass_regions = Some(vec![0; map.continent_count() as u32 as usize]);
+		}
+		if map.tile_count != 0 {
+			map.tile_regions = Some(vec![0xffff; usize::from(map.tile_count)]);
+		}
+		Map::progress(cx);
+		Map::make_regions(cx.gs);
+		Map::progress(cx);
+		Map::make_climate(cx);
+		Map::progress(cx);
+		cx.gs.scenario.map.landmass_regions = None;
+		cx.gs.scenario.map.tile_regions = None;
+		Map::progress(cx);
+		Map::make_lakes(cx);
+		Map::progress(cx);
+		Map::make_rivers(cx);
+		Map::progress(cx);
+		// Deserts with a river become flood plains.
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+			let t = cx.gs.scenario.map.tile_unchecked(i);
+			if cx.gs.tiles[t].has_river() == 0 {
+				continue;
+			}
+			if cx.gs.tiles[t].terrain_type() as u32 != Tile::desert as u32 {
+				continue;
+			}
+			Tile::set_terrain_at(cx, t, Tile::flood_plain, -1, -1);
+		}
+		Map::progress(cx);
+		Map::fix_terrain(cx);
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+			let t = cx.gs.scenario.map.tile_unchecked(i);
+			Tile::clear_flags(cx, t, Tile::features as i32, kept, -1, -1);
+		}
+		Map::progress(cx);
+		Map::place_resources(cx, 1);
+		Map::progress(cx);
+		Map::place_huts(cx, 1);
+		Map::progress(cx);
+		Map::add_bonus_grassland(cx, 1);
+		Map::progress(cx);
+		Map::place_start_locations(
+			cx,
+			true,
+			0,
+			if several_people { -1 } else { 1 },
+			!several_people,
+			seafaring,
+		);
+		Map::progress(cx);
+	}
+
+	/// A generated map (0x005d16f0): under the busy cursor, the map generated
+	/// from `seed` (timeGetTime() for 0), its chokepoints marked, the tiles
+	/// refreshed and the game's array per landmass sized. The progress dialog
+	/// of its steps starts where no busy cursor was up, as the scenario's map
+	/// (Map::set_up_scenario) has them. A game of several people is a
+	/// multiplayer game or a hotseat one.
+	pub fn generate_world(cx: &mut Cx<'_>, seed: i32, seafaring: i32) {
+		let saved = input::cursor();
+		input::set_cursor(input::cursor::WAIT);
+		let started = !cx.ui.busy();
+		if started {
+			cx.ui.progress_begin(cx.gs, cx.es, generation_steps);
+		}
+		let several_people = is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0;
+		let seed = if seed == 0 {
+			civ3_core::timer::milliseconds() as i32
+		} else {
+			seed
+		};
+		Map::generate(cx, seed, several_people, seafaring);
+		Map::mark_chokepoints(cx);
+		Map::progress(cx);
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+			let p = cx.gs.scenario.map.tile_coords(i, "map_generate_world");
+			Map::refresh_tile(
+				cx.gs,
+				(p.x as u32 & 0xffff) as i32,
+				(p.y as u32 & 0xffff) as i32,
+			);
+		}
+		Map::progress(cx);
+		cx.ui.redraw_screen();
+		let landmasses = cx.gs.scenario.map.continent_count() as u32;
+		cx.gs.game.resize_continents(landmasses as i32);
+		Map::progress(cx);
+		if started {
+			cx.ui.end_busy(cx.gs, cx.es);
+		}
+		input::set_cursor(saved);
+	}
+
+	/// The chokepoints (0x005d3100): bit 23 of the features of each tile
+	/// without which its landmass would fall apart into parts of more than 25
+	/// tiles.
+	///
+	/// For each tile whose landmass differs on two or more of the four tiles
+	/// that share an edge with it (or they are off the map), but for pairs of
+	/// them whose corner tile between is of its landmass: from each of its
+	/// eight neighbours of its landmass in turn, the tiles of its kind (land
+	/// by the eight neighbours, water by the four) reached without it, which
+	/// the tiles reached from the neighbours before it have no part in. Where
+	/// that part has more than 25 tiles and fewer than the landmass's less 25,
+	/// the tile is a chokepoint.
+	pub fn mark_chokepoints(cx: &mut Cx<'_>) {
+		let mut dx_at = 0;
+		let mut dy_at = 0;
+		let tile_count = u32::from(cx.gs.scenario.map.tile_count);
+		let mut seen = vec![0u8; tile_count as usize];
+		let mut queued = vec![0u16; tile_count as usize];
+		let mut offset = |n: i32| {
+			neighbor_offset(n, &mut dx_at, &mut dy_at);
+			Place { x: dx_at, y: dy_at }
+		};
+		let mut i = 0u32;
+		while i < u32::from(cx.gs.scenario.map.tile_count) {
+			let index = i;
+			i += 1;
+			let gs = &*cx.gs;
+			let map = &gs.scenario.map;
+			let p = map.tile_coords(index as i32, "map_mark_chokepoints");
+			let landmass = landmass_at(gs, at_index(gs, index));
+			let x = (p.x as u32 & 0xffff) as i32;
+			let y = (p.y as u32 & 0xffff) as i32;
+			// The edges whose tile is off the map or of another landmass, the
+			// places compared by their low words.
+			let mut apart = [false; 4];
+			let mut edges = 0;
+			for k in 0..4 {
+				let n = wrapped(map, x, y, edge_dx[k], edge_dy[k]);
+				let nx = (n.x as u32 & 0xffff) as i32;
+				let ny = (n.y as u32 & 0xffff) as i32;
+				apart[k] = !(nx < map.width
+					&& ny < map.height
+					&& landmass_at(gs, at_xy(gs, nx, ny)) == landmass);
+				if apart[k] {
+					edges += 1;
+				}
+			}
+			if edges < 2 {
+				continue;
+			}
+			// Two such edges meet at a corner: east, south, west and north.
+			let corner_apart = |px: i32, py: i32| {
+				!map.in_bounds(px, py) || landmass_at(gs, at_xy(gs, px, py)) != landmass
+			};
+			if apart[0] && apart[1] && corner_apart(x + 2, y) {
+				edges -= 1;
+			}
+			if apart[1] && apart[2] && corner_apart(x, y + 2) {
+				edges -= 1;
+			}
+			if apart[2] && apart[3] && corner_apart(x - 2, y) {
+				edges -= 1;
+			}
+			if apart[3] && apart[0] && corner_apart(x, y - 2) {
+				edges -= 1;
+			}
+			if edges < 2 {
+				continue;
+			}
+			for k in 0..u32::from(map.tile_count) {
+				seen[k as usize] = 0;
+			}
+			seen[index as usize] = 1;
+			for n in 1..9 {
+				let gs = &*cx.gs;
+				let map = &gs.scenario.map;
+				let d = offset(n);
+				let start = wrapped(map, x, y, d.x, d.y);
+				if !map.in_bounds(start.x, start.y) {
+					continue;
+				}
+				let t = at_xy(gs, start.x, start.y);
+				let own = gs.tiles[at_index(gs, index)].get_landmass() as u16;
+				if gs.tiles[t].get_landmass() as u16 != own {
+					continue;
+				}
+				let water = is_water(gs, at_index(gs, index));
+				// A walk, breadth first, through a queue of tile indices from
+				// the neighbour, which it takes whether it is visited or not.
+				let first = map.tile_index(start.x, start.y) as u32;
+				queued[0] = first as u16;
+				seen[first as usize] = 1;
+				let mut head = 0i32;
+				let mut walk = Walk {
+					seen: &mut seen,
+					queued: &mut queued,
+					tail: 1,
+					size: 1,
+				};
+				loop {
+					let q = map.tile_coords(
+						i32::from(walk.queued[head as usize]),
+						"map_mark_chokepoints",
+					);
+					head += 1;
+					let qx = (q.x as u32 & 0xffff) as i32;
+					let qy = (q.y as u32 & 0xffff) as i32;
+					if water {
+						for k in 0..4 {
+							let e = wrapped(map, qx, qy, edge_dx[k], edge_dy[k]);
+							walk.take(gs, e.x, e.y, true);
+						}
+					} else {
+						for m in 1..9 {
+							let o = offset(m);
+							let e = wrapped(map, qx, qy, o.x, o.y);
+							walk.take(gs, e.x, e.y, false);
+						}
+					}
+					if walk.tail <= head {
+						break;
+					}
+				}
+				let size = walk.size;
+				if size <= part_min {
+					continue;
+				}
+				let lm = landmass_at(gs, at_index(gs, index));
+				let whole = gs.continents[map.continent(lm)].tile_count;
+				if size < whole - part_min {
+					let t = at_index(gs, index);
+					Tile::set_flags(cx, t, Tile::features as i32, chokepoint, -1, -1);
+					break;
+				}
+			}
+		}
+	}
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

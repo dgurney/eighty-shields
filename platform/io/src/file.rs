@@ -1,4 +1,8 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+//! Files and directories by the game's paths (Windows-1252 names rooted at
+//! C:\Civ3, which the VFS resolves against the install and the overlay), with
+//! the errors and attributes Windows gives them.
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, ErrorKind, Seek, SeekFrom};
 use std::path::Path;
@@ -67,10 +71,30 @@ pub enum Disposition {
 	CreateEmpty,
 }
 
+// The access a file is opened with: READING, WRITING or both.
 pub const READING: u8 = 1;
 pub const WRITING: u8 = 2;
 
+// The origins of a seek; another value fails.
+pub const FROM_START: u32 = 0;
+pub const FROM_POSITION: u32 = 1;
+pub const FROM_END: u32 = 2;
+
+// An open file: on Unix its host descriptor.
 pub type Handle = i32;
+
+// Windows' attributes of a file or directory: FILE_ATTRIBUTE_DIRECTORY and
+// FILE_ATTRIBUTE_READONLY, and for a file without them FILE_ATTRIBUTE_NORMAL,
+// or with FILE_ATTRIBUTE_ARCHIVE for a read-only one, as Windows reports them.
+pub const fn windows_attributes(directory: bool, read_only: bool) -> u32 {
+	if directory {
+		0x10 | if read_only { 0x1 } else { 0 }
+	} else if read_only {
+		0x21
+	} else {
+		0x80
+	}
+}
 
 pub struct Descriptor(Handle);
 
@@ -87,6 +111,7 @@ impl Descriptor {
 impl Drop for Descriptor {
 	fn drop(&mut self) {
 		STREAM_DESCRIPTORS.lock().unwrap().remove(&self.0);
+		release(self.0);
 	}
 }
 
@@ -96,24 +121,37 @@ fn handle(file: &File) -> Handle {
 	file.as_raw_fd()
 }
 
+// A Win32 HANDLE is pointer-sized, so Windows numbers its open files itself:
+// the lowest number free, from 3 as Unix's descriptors after the standard
+// streams, so that a close gives its number to the next open as both Unix's
+// descriptors and the original's kernel handles do.
+#[cfg(windows)]
+static WINDOWS_HANDLES: Mutex<BTreeSet<Handle>> = Mutex::new(BTreeSet::new());
+
 #[cfg(windows)]
 fn handle(_file: &File) -> Handle {
-	use std::sync::atomic::{AtomicI32, Ordering};
-	// A Win32 HANDLE is pointer-sized. Keep the public int handle opaque.
-	static NEXT: AtomicI32 = AtomicI32::new(0);
-	NEXT.fetch_add(1, Ordering::Relaxed)
+	let mut used = WINDOWS_HANDLES.lock().unwrap();
+	let handle = (3..).find(|handle| !used.contains(handle)).unwrap();
+	used.insert(handle);
+	handle
 }
 
-struct MappedView {
-	data: Vec<u8>,
-	handle: Option<Handle>,
-	writable: bool,
+// The number of a file that has closed, free for the next open.
+#[cfg(windows)]
+fn release(handle: Handle) {
+	WINDOWS_HANDLES.lock().unwrap().remove(&handle);
 }
+
+#[cfg(unix)]
+fn release(_handle: Handle) {}
 
 #[derive(Default)]
 struct Files {
 	open: BTreeMap<Handle, File>,
-	views: HashMap<usize, MappedView>,
+	// Which opening of a handle each open file is: the OS can reuse a closed
+	// descriptor before a view of the file it was is unmapped.
+	openings: BTreeMap<Handle, u64>,
+	next_opening: u64,
 }
 
 static FILES: LazyLock<Mutex<Files>> = LazyLock::new(|| Mutex::new(Files::default()));
@@ -226,7 +264,11 @@ pub fn open(name: &[u8], access: u8, disposition: Disposition) -> Result<Handle,
 		Level::Trace,
 		format_args!("open({}) -> fd {handle}", String::from_utf8_lossy(name)),
 	);
-	FILES.lock().unwrap().open.insert(handle, file);
+	let mut files = FILES.lock().unwrap();
+	files.open.insert(handle, file);
+	files.next_opening += 1;
+	let opening = files.next_opening;
+	files.openings.insert(handle, opening);
 	Ok(handle)
 }
 
@@ -235,14 +277,8 @@ pub fn close(handle: Handle) -> Error {
 	if files.open.remove(&handle).is_none() {
 		return Error::InvalidHandle;
 	}
-	// The OS can reuse a closed descriptor before its view is unmapped.
-	for view in files
-		.views
-		.values_mut()
-		.filter(|view| view.handle == Some(handle))
-	{
-		view.handle = None;
-	}
+	files.openings.remove(&handle);
+	release(handle);
 	Error::None
 }
 
@@ -276,7 +312,7 @@ pub fn size(handle: Handle) -> Result<i64, Error> {
 }
 
 pub fn truncate(handle: Handle) -> Result<(), Error> {
-	crate::effect(c"file::truncate");
+	crate::effect("file::truncate");
 	let files = FILES.lock().unwrap();
 	let mut file = files.open.get(&handle).ok_or(Error::InvalidHandle)?;
 	let offset = file.stream_position()?;
@@ -326,7 +362,7 @@ pub fn set_current_directory(name: &[u8]) -> bool {
 }
 
 pub fn remove(name: &[u8]) -> Result<(), Error> {
-	crate::effect(c"file::remove");
+	crate::effect("file::remove");
 	if !valid_name(name) {
 		return Err(Error::InvalidName);
 	}
@@ -343,7 +379,7 @@ pub fn remove(name: &[u8]) -> Result<(), Error> {
 }
 
 pub fn rename(from_name: &[u8], to_name: &[u8]) -> Result<(), Error> {
-	crate::effect(c"file::rename");
+	crate::effect("file::rename");
 	if !valid_name(from_name) || !valid_name(to_name) {
 		return Err(Error::InvalidName);
 	}
@@ -389,7 +425,7 @@ pub fn rename(from_name: &[u8], to_name: &[u8]) -> Result<(), Error> {
 }
 
 pub fn make_directory(name: &[u8]) -> Result<(), Error> {
-	crate::effect(c"file::make_directory");
+	crate::effect("file::make_directory");
 	if !valid_name(name) {
 		return Err(Error::InvalidName);
 	}
@@ -577,8 +613,29 @@ fn write_at(file: &File, bytes: &[u8]) -> io::Result<()> {
 	}
 }
 
-pub fn map(handle: Handle, writable: bool) -> Result<*mut u8, Error> {
-	let mut files = FILES.lock().unwrap();
+// A file's bytes, whole, in a buffer of their own: the engine's mapped
+// file. A writable view's bytes are written back to the file when it is
+// unmapped; the file must stay open until then. An empty file has no view
+// (Other), as Windows maps none.
+pub struct View {
+	data: Vec<u8>,
+	handle: Handle,
+	opening: u64,
+	writable: bool,
+}
+
+impl View {
+	pub fn bytes(&self) -> &[u8] {
+		&self.data
+	}
+
+	pub fn bytes_mut(&mut self) -> &mut [u8] {
+		&mut self.data
+	}
+}
+
+pub fn map_view(handle: Handle, writable: bool) -> Result<View, Error> {
+	let files = FILES.lock().unwrap();
 	let open = files.open.get(&handle).ok_or(Error::InvalidHandle)?;
 	let len = open.metadata()?.len();
 	if len == 0 || len > u32::MAX as u64 {
@@ -589,33 +646,24 @@ pub fn map(handle: Handle, writable: bool) -> Result<*mut u8, Error> {
 		.map_err(|_| Error::Other)?;
 	data.resize(len as usize, 0);
 	read_at(open, &mut data, 0)?;
-	let pointer = data.as_mut_ptr();
-	// The allocation belongs to its view until unmap. Moving the Vec
-	// into the registry leaves the returned pointer stable.
-	files.views.insert(
-		pointer.addr(),
-		MappedView {
-			data,
-			handle: Some(handle),
-			writable,
-		},
-	);
-	Ok(pointer)
+	Ok(View {
+		data,
+		handle,
+		opening: files.openings[&handle],
+		writable,
+	})
 }
 
-pub fn unmap(pointer: *mut u8) -> Result<(), Error> {
-	let mut files = FILES.lock().unwrap();
-	let view = files
-		.views
-		.remove(&pointer.addr())
-		.ok_or(Error::InvalidParameter)?;
+pub fn unmap_view(view: View) -> Result<(), Error> {
 	if !view.writable {
 		return Ok(());
 	}
-	crate::effect(c"file::write_at");
-	let result = view
-		.handle
-		.and_then(|handle| files.open.get(&handle))
+	crate::effect("file::write_at");
+	let files = FILES.lock().unwrap();
+	let result = files
+		.open
+		.get(&view.handle)
+		.filter(|_| files.openings.get(&view.handle) == Some(&view.opening))
 		.ok_or(Error::InvalidHandle)
 		.and_then(|file| write_at(file, &view.data).map_err(Error::from));
 	if result.is_err() {
@@ -627,6 +675,8 @@ pub fn unmap(pointer: *mut u8) -> Result<(), Error> {
 	result
 }
 
+// The open files, which snapshot checks detach from their host descriptions
+// before a child runs.
 pub fn descriptors() -> Vec<Handle> {
 	let files = FILES.lock().unwrap();
 	let streams = STREAM_DESCRIPTORS.lock().unwrap();

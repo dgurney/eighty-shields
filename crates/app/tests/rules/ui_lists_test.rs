@@ -1,0 +1,1011 @@
+//! The interface's lists and what they choose: the Civilopedia's resource
+//! sections, the foreign advisor's capitals, the campaign screen's next
+//! file, the GameSpy connecting window, the scenario screen's list, the
+//! victory status's drop list, the diplomacy screen's network offers, a
+//! city citizen's context menu and the city screen's improvements list.
+
+use civ3_engine::regions::WindowId;
+use civ3_game::player::{Player, TripleList};
+use civ3_game::state::labels;
+use civ3_ui::city_form::CityForm;
+use civ3_ui::civilopedia::civilopedia_goods::resource_pedia_section;
+use civ3_ui::context_menu::ContextMenu;
+use civ3_ui::controls::drop_list::{
+	drop_list_slot_9c, drop_list_slot_64, drop_list_slot_78, drop_list_slot_84, drop_list_slot_98,
+};
+use civ3_ui::controls::list_box_form::{list_box_slot_9c, list_box_slot_64, list_box_slot_84};
+use civ3_ui::controls::window::{window_close, window_open};
+use civ3_ui::diplomacy::diplomacy_deal::player_capitals_share_landmass;
+use civ3_ui::diplomacy_form::DiplomacyForm;
+use civ3_ui::dispatch;
+use civ3_ui::engine::form::{Form, Window};
+use civ3_ui::gamespy_connecting::GamespyConnecting;
+use civ3_ui::hall_of_fame_screen::CampaignScreen;
+use civ3_ui::list_box::{ListBox, ListBoxBase};
+use civ3_ui::picker::{Picker, PickerField};
+use civ3_ui::scenario_list::ScenarioScreen;
+use civ3_ui::state::UiCx;
+use civ3_ui::victory_status::VictoryStatus;
+
+use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
+
+/// A point's row inside a list part: the middle of shown row `k`.
+fn part_row_y(p: &ListBoxBase, k: i32) -> i32 {
+	p.top_margin + k * (p.row_height + p.gap) + p.row_height / 2
+}
+
+/// A point inside a list part's rows, by its margin.
+fn part_row_x(p: &ListBoxBase) -> i32 {
+	p.margin + 4
+}
+
+fn fixture_name(save: &str) -> &str {
+	&save[6..save.len() - 4]
+}
+
+/// The Trade Advisor's resource icons open the resource's Civilopedia
+/// section (callers 0x005adf13, 0x005ae2ee, 0x005ae732 and 0x005af610),
+/// each with a resource of the scenario's list.
+fn test_resource_sections(h: &mut Harness) {
+	h.load_save("saves/iroquois_growth_limit.SAV");
+	let count = h.gs.scenario.resource_count;
+	h.require(count > 0, "The scenario has resources");
+	for good in 0..count {
+		let section = resource_pedia_section(&h.ui_cx(), good);
+		h.check(
+			format!("resource_{good}"),
+			Record::new().add("section", section),
+		);
+	}
+}
+
+/// The foreign advisor's trade advice compares the two capitals'
+/// landmasses (DiplomacyForm::advise_trade's call at 0x00518139), for
+/// every other civilization of the game.
+fn test_capital_landmass(h: &mut Harness) {
+	for save in [
+		"saves/iroquois_growth_limit.SAV",
+		"saves/persia_before_first_city.SAV",
+		"saves/rome_conquest.SAV",
+		"saves/middle_ages_flags.SAV",
+	] {
+		h.load_save(save);
+		let name = fixture_name(save);
+		let me = 1;
+		for other in 1..Player::count as i32 {
+			if other == me || h.gs.game.player_bits & (1u32 << other) == 0 {
+				continue;
+			}
+			let shared = player_capitals_share_landmass(&h.ui_cx(), me, other);
+			h.check(
+				format!("{name}_player_{other}"),
+				Record::new().add("shared", shared),
+			);
+		}
+	}
+}
+
+/// Main menu item 6 shows the campaign screen; its paint looks up the next
+/// campaign's file into next_path (campaign_screen_find_next), and Next
+/// leads to CampaignScreen::chosen (0x00550479), which opens that file.
+fn test_campaign_chosen(h: &mut Harness) {
+	h.load_save("saves/rome_multiplayer.SAV");
+	// The screen, a zero-filled object of the frame.
+	let screen = {
+		let mut cx = h.ui_cx();
+		let screen = cx.ui.windows.make::<CampaignScreen>(cx.es).id;
+		CampaignScreen::construct(&mut cx, screen);
+		screen
+	};
+	for (case_name, campaign) in [
+		("mesopotamia", "1 Mesopotamia"),
+		("wwii_in_the_pacific", "9 WWII in the Pacific"),
+	] {
+		let found = CampaignScreen::find_next(&mut h.ui_cx(), screen, campaign.as_bytes());
+		h.require(found, "Conquests' folder has the campaign's file");
+		let chosen = CampaignScreen::chosen(&mut h.ui_cx(), screen);
+		let path =
+			String::from_utf8_lossy(h.ui.windows.part::<CampaignScreen>(screen).next_path.view())
+				.into_owned();
+		h.check(
+			case_name,
+			Record::new().add("chosen", chosen).add("path", path),
+		);
+	}
+	let mut cx = h.ui_cx();
+	CampaignScreen::destruct(&mut cx, screen);
+	cx.ui.windows.free(cx.es, screen);
+}
+
+/// The GameSpy connecting window, set up and opened as
+/// GamespyConnecting::run_screen does before its modal run (0x0053a490),
+/// then given a key (slot 0x8c) or a button press (slot 0xd4).
+fn test_gamespy_connecting(h: &mut Harness) {
+	h.load_save("saves/rome_multiplayer.SAV");
+	let window = h.ui.gamespy_connecting.id;
+	let show = |h: &mut Harness| {
+		let mut cx = h.ui_cx();
+		GamespyConnecting::setup(&mut cx, window);
+		window_open(&mut cx, window, 0);
+		let shown = Window::shown(&mut cx, window) != 0;
+		h.require(shown, "The connecting window is shown");
+	};
+	let record = |h: &mut Harness| {
+		let connected = h.ui.windows.part::<GamespyConnecting>(window).connected;
+		let shown = Window::shown(&mut h.ui_cx(), window);
+		Record::new()
+			.add("connected", connected)
+			.add("shown", shown)
+	};
+	for (name, key) in [
+		("escape", 0x1b),
+		("return", 0x0d),
+		("letter_a", i32::from(b'a')),
+	] {
+		show(h);
+		let result = GamespyConnecting::on_key(&mut h.ui_cx(), window, 0, key);
+		let r = record(h).add("result", result);
+		h.check(name, r);
+		dispatch::close(&mut h.ui_cx(), window);
+	}
+	// The window's one button is its cancel button, id 0
+	// (Button::create_button in GamespyConnecting::setup, 0x0053a2a0).
+	show(h);
+	GamespyConnecting::on_button(&mut h.ui_cx(), window, 0);
+	let r = record(h);
+	h.check_in(
+		"gamespy_connecting_on_button",
+		"0x0053a760",
+		"cancel_button",
+		r,
+	);
+	dispatch::close(&mut h.ui_cx(), window);
+}
+
+/// The scenario screen's list keeps the base ListBox table (0x006718e8;
+/// constructed at 0x0059ccf2). Main menu item 5 opens it on the Scenarios
+/// folders: game_start (0x0054f5d0) passes 1 as scenario_load's
+/// (0x0059b030) screen argument, `scenarios`. Their files are more than
+/// the list shows. It is set up as scenario_screen_run (0x0059ec50) does
+/// before its modal run. The run makes its window the background's size,
+/// centred on the screen; the background art (x_Scenario Mgmt Back.pcx) is
+/// the screen's 1024 by 768, and no handler of the list reads its parent's
+/// size.
+struct ScenarioList {
+	screen: WindowId,
+	list: WindowId,
+}
+
+impl ScenarioList {
+	/// The screen, a zero-filled object of the frame, constructed with
+	/// `scenarios` 1 and set up.
+	fn new(h: &mut Harness) -> Self {
+		let mut cx = h.ui_cx();
+		let cx = &mut cx;
+		let screen = cx.ui.windows.make::<ScenarioScreen>(cx.es).id;
+		ScenarioScreen::construct(cx, screen, 1);
+		ScenarioScreen::load_labels(cx, screen);
+		ScenarioScreen::load_art(cx, screen);
+		ScenarioScreen::fill_list(cx, screen);
+		let (w, h) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
+		Form::create(cx, screen, 0, 0, w, h, None, 0, None, None, None);
+		ScenarioScreen::make_buttons(cx, screen);
+		ScenarioScreen::show_screen(cx, screen);
+		window_open(cx, screen, 0);
+		let s = cx.ui.windows.part::<ScenarioScreen>(screen);
+		let (list, ok, close) = (s.list.id, s.ok_button.id, s.close_button.id);
+		dispatch::open(cx, list, 0);
+		dispatch::open(cx, ok, 0);
+		dispatch::open(cx, close, 0);
+		ScenarioList { screen, list }
+	}
+
+	/// The screen ended, then its destructor and the frame's storage.
+	fn end(self, h: &mut Harness) {
+		let mut cx = h.ui_cx();
+		ScenarioScreen::end_screen(&mut cx, self.screen);
+		ScenarioScreen::destruct(&mut cx, self.screen);
+		cx.ui.windows.free(cx.es, self.screen);
+	}
+
+	fn part<'a>(&self, h: &'a Harness) -> &'a ListBoxBase {
+		h.ui.windows.part::<ListBoxBase>(self.list)
+	}
+
+	fn row_y(&self, h: &Harness, k: i32) -> i32 {
+		part_row_y(self.part(h), k)
+	}
+
+	fn row_x(&self, h: &Harness) -> i32 {
+		part_row_x(self.part(h))
+	}
+
+	fn record(&self, h: &mut Harness) -> Record {
+		let p = self.part(h);
+		let (rows, selected, hovered) = (p.rows.list.count, p.selected, p.hovered_row);
+		let top = h.ui.windows.part::<ListBox>(self.list).top;
+		let notice = h.ui.list_box_notice;
+		let s = h.ui.windows.part::<ScenarioScreen>(self.screen);
+		let path = String::from_utf8_lossy(s.path.view()).into_owned();
+		let previewed = s.previewed;
+		let shown = Window::shown(&mut h.ui_cx(), self.screen);
+		Record::new()
+			.add("rows", rows)
+			.add("top", top)
+			.add("selected", selected)
+			.add("hovered", hovered)
+			.add("notice", notice)
+			.add("path", path)
+			.add("previewed", previewed)
+			.add("shown", shown)
+	}
+}
+
+fn test_scenario_list_input(h: &mut Harness) {
+	h.load_save("saves/rome_multiplayer.SAV");
+	{
+		let s = ScenarioList::new(h);
+		let shown = h.ui.windows.part::<ListBox>(s.list).shown;
+		h.require(
+			s.part(h).rows.list.count > shown,
+			"The Scenarios folders list more files than the list shows",
+		);
+		let r = s.record(h);
+		h.check("opened", r);
+		let wheel = |h: &mut Harness, delta: i32| {
+			let (x, y) = (s.row_x(h), s.row_y(h, 0));
+			list_box_slot_64(&mut h.ui_cx(), s.list, delta, x, y);
+		};
+		wheel(h, 120);
+		let r = s.record(h);
+		h.check("wheel_up_at_top", r);
+		wheel(h, -120);
+		let r = s.record(h);
+		h.check("wheel_down", r);
+		for _ in 0..120 {
+			wheel(h, -120);
+		}
+		let r = s.record(h);
+		h.check("wheel_down_to_end", r);
+		wheel(h, 120);
+		let r = s.record(h);
+		h.check("wheel_up", r);
+		for _ in 0..120 {
+			wheel(h, 120);
+		}
+		let r = s.record(h);
+		h.check("wheel_up_to_top", r);
+		s.end(h);
+	}
+	// A right press selects the row under it, as a left one does, with
+	// the notice set while it runs; the list tells its parent, whose OK
+	// closes the screen (ScenarioScreen::button). The window's dispatch
+	// reads no result of slot 0x84 (0x00605dfc) or 0x9c (0x006059ec).
+	{
+		let s = ScenarioList::new(h);
+		let (x, y) = (s.row_x(h), s.row_y(h, 2));
+		list_box_slot_84(&mut h.ui_cx(), s.list, x, y);
+		let r = s.record(h);
+		h.check_in("list_box_slot_84", "0x00619090", "right_press_row_2", r);
+		s.end(h);
+	}
+	{
+		let s = ScenarioList::new(h);
+		let (x, y) = (s.row_x(h), s.part(h).top_margin - 1);
+		list_box_slot_84(&mut h.ui_cx(), s.list, x, y);
+		let r = s.record(h);
+		h.check_in(
+			"list_box_slot_84",
+			"0x00619090",
+			"right_press_above_rows",
+			r,
+		);
+		s.end(h);
+	}
+	// A right double click chooses the row, as a left one does.
+	{
+		let s = ScenarioList::new(h);
+		let (x, y) = (s.row_x(h), s.row_y(h, 1));
+		list_box_slot_9c(&mut h.ui_cx(), s.list, x, y);
+		let chosen = s.record(h);
+		h.check_in(
+			"list_box_slot_9c",
+			"0x006190c0",
+			"right_double_click_row_1",
+			chosen.clone(),
+		);
+		h.check_in(
+			"list_box_notice_98",
+			"0x006187a0",
+			"list_box_right_double_click",
+			chosen,
+		);
+		s.end(h);
+	}
+}
+
+/// The victory status screen (F8) set up and opened as the scenario
+/// group's ranking case does, then its pages' picker (a drop list, the
+/// DropList table 0x00671fa8) opened by its button (PickerField::toggle,
+/// its field's slot 0xd4).
+struct VictoryPages {
+	screen: WindowId,
+	picker: civ3_ui::picker::PickerRef,
+	drop: WindowId,
+}
+
+impl VictoryPages {
+	fn new(h: &mut Harness) -> Self {
+		let screen = h.ui.victory_status.id;
+		let picker = h.ui.windows.part::<VictoryStatus>(screen).pickers[0].picker;
+		let drop = h.ui.windows.pickers[picker].picker.drop_list.id;
+		VictoryStatus::set_up(&mut h.ui_cx(), screen, false);
+		let (first, last) = (h.gs.history.first, h.gs.history.last);
+		h.require(
+			first.is_some() && last.is_some(),
+			"The saved game has a history range",
+		);
+		let (from, to) = (
+			h.gs.history.turns[first.unwrap()].turn,
+			h.gs.history.turns[last.unwrap()].turn,
+		);
+		let v = h.ui.windows.part_mut::<VictoryStatus>(screen);
+		v.range_from = from;
+		v.range_to = to;
+		let mut cx = h.ui_cx();
+		window_open(&mut cx, screen, 0);
+		VictoryStatus::paint(&mut cx, screen);
+		let field = cx.ui.windows.pickers[picker].picker.field.id;
+		PickerField::toggle(&mut cx, field, 0);
+		let shown = Window::shown(&mut cx, drop) != 0;
+		h.require(shown, "The pages' drop list is open");
+		VictoryPages {
+			screen,
+			picker,
+			drop,
+		}
+	}
+
+	fn end(self, h: &mut Harness) {
+		let mut cx = h.ui_cx();
+		if cx.ui.windows.pickers[self.picker].picker.flags & Picker::open != 0 {
+			Picker::close(&mut cx, self.picker);
+		}
+		dispatch::close(&mut cx, self.screen);
+	}
+
+	fn part<'a>(&self, h: &'a Harness) -> &'a ListBoxBase {
+		h.ui.windows.part::<ListBoxBase>(self.drop)
+	}
+
+	fn row_y(&self, h: &Harness, k: i32) -> i32 {
+		part_row_y(self.part(h), k)
+	}
+
+	fn row_x(&self, h: &Harness) -> i32 {
+		part_row_x(self.part(h))
+	}
+
+	fn record(&self, h: &mut Harness) -> Record {
+		let p = self.part(h);
+		let (rows, selected, hovered) = (p.rows.list.count, p.selected, p.hovered_row);
+		let top = h.ui.windows.part::<ListBox>(self.drop).top;
+		let picker = &h.ui.windows.pickers[self.picker].picker;
+		let (open, chosen) = (picker.flags & Picker::open != 0, picker.chosen);
+		let page = h.ui.windows.part::<VictoryStatus>(self.screen).page;
+		let drop_shown = Window::shown(&mut h.ui_cx(), self.drop);
+		Record::new()
+			.add("rows", rows)
+			.add("top", top)
+			.add("selected", selected)
+			.add("hovered", hovered)
+			.add("open", open)
+			.add("chosen", chosen)
+			.add("page", page)
+			.add("drop_shown", drop_shown)
+	}
+}
+
+fn test_drop_list_input(h: &mut Harness) {
+	h.load_save("saves/middle_ages_histograph.SAV");
+	{
+		let v = VictoryPages::new(h);
+		// Its four pages fit the list, which has no scroll bar
+		// (ListBox::scrolls_down unset), so the wheel moves nothing.
+		let shown = h.ui.windows.part::<ListBox>(v.drop).shown;
+		h.require(
+			shown == v.part(h).rows.list.count,
+			"The pages' list shows every page",
+		);
+		let r = v.record(h);
+		h.check("opened", r);
+		let (x, y) = (v.row_x(h), v.row_y(h, 0));
+		drop_list_slot_64(&mut h.ui_cx(), v.drop, -120, x, y);
+		let r = v.record(h);
+		h.check("wheel_down_without_scroll_bar", r);
+		drop_list_slot_64(&mut h.ui_cx(), v.drop, 120, x, y);
+		let r = v.record(h);
+		h.check("wheel_up_without_scroll_bar", r);
+		// A right press selects the row under it.
+		let y = v.row_y(h, 2);
+		drop_list_slot_84(&mut h.ui_cx(), v.drop, x, y);
+		let r = v.record(h);
+		h.check_in("drop_list_slot_84", "0x006222d0", "right_press_row_2", r);
+		let y = v.part(h).top_margin - 1;
+		drop_list_slot_84(&mut h.ui_cx(), v.drop, x, y);
+		let r = v.record(h);
+		h.check_in(
+			"drop_list_slot_84",
+			"0x006222d0",
+			"right_press_above_rows",
+			r,
+		);
+		v.end(h);
+	}
+	// A double click on an item the press selected chooses it: the list
+	// closed, then the list's choice told its parent (list_box_chosen).
+	{
+		let v = VictoryPages::new(h);
+		let (x, y) = (v.row_x(h), v.row_y(h, 3));
+		drop_list_slot_78(&mut h.ui_cx(), v.drop, x, y);
+		drop_list_slot_98(&mut h.ui_cx(), v.drop, x, y);
+		let chosen = v.record(h);
+		h.check_in(
+			"drop_list_slot_98",
+			"0x006222f0",
+			"double_click_row_3",
+			chosen.clone(),
+		);
+		h.check_in(
+			"drop_list_chosen",
+			"0x00621ea0",
+			"double_click_row_3",
+			chosen,
+		);
+		v.end(h);
+	}
+	{
+		let v = VictoryPages::new(h);
+		let (x, y) = (v.row_x(h), v.row_y(h, 1));
+		drop_list_slot_84(&mut h.ui_cx(), v.drop, x, y);
+		drop_list_slot_9c(&mut h.ui_cx(), v.drop, x, y);
+		let r = v.record(h);
+		h.check_in(
+			"drop_list_slot_9c",
+			"0x00622300",
+			"right_double_click_row_1",
+			r,
+		);
+		v.end(h);
+	}
+}
+
+/// A meeting of two people in a network game: the diplomacy screen with
+/// the other person, and the offers each puts on the table as the received
+/// messages of kind 0x24 put them (DiplomacyForm::receive_put, which the
+/// directip replay records). Then a received clear or withdraw. The two
+/// people are those of the hotseat save; the receivers read nothing of the
+/// network but the end of deals that a withdrawn peace sends.
+struct NetworkMeeting {
+	form: WindowId,
+	me: i32,
+	other: i32,
+	previous: civ3_game::net::multiplayer::LayerState,
+}
+
+impl NetworkMeeting {
+	/// The network layer joined, as a joining machine's is (0x0049ac9f
+	/// writes the phase).
+	fn new(h: &mut Harness, with: i32) -> Self {
+		let form = h.ui.diplomacy_form.id;
+		let me = h.ui.screen_player();
+		let previous = h.gs.multiplayer_state;
+		h.gs.multiplayer_state = civ3_game::net::multiplayer::LayerState::layer_joined;
+		let f = h.ui.windows.part_mut::<DiplomacyForm>(form);
+		f.other = with;
+		f.mode = 2;
+		f.their_offers[with as usize].clear();
+		f.our_offers[with as usize].clear();
+		DiplomacyForm::assemble_tradable_items(&mut h.ui_cx(), form);
+		NetworkMeeting {
+			form,
+			me,
+			other: with,
+			previous,
+		}
+	}
+
+	fn end(self, h: &mut Harness) {
+		h.gs.multiplayer_state = self.previous;
+	}
+
+	fn put(&self, h: &mut Harness, from: i32, category: i32, sub: i32, amount: i32) {
+		DiplomacyForm::receive_put(&mut h.ui_cx(), self.form, from, category, sub, amount);
+	}
+
+	fn f<'a>(&self, h: &'a Harness) -> &'a DiplomacyForm {
+		h.ui.windows.part::<DiplomacyForm>(self.form)
+	}
+
+	fn record(&self, h: &Harness) -> Record {
+		let f = self.f(h);
+		let mut r = Record::new().add("me", self.me).add("other", self.other);
+		let at = self.other as usize;
+		for (name, list) in [("theirs", &f.their_offers[at]), ("ours", &f.our_offers[at])] {
+			r = r
+				.add(&format!("{name}_count"), list.count)
+				.add(name, items(list));
+		}
+		for k in 0..DiplomacyForm::category_count as usize {
+			r = r.add(
+				&format!("counts_{k}"),
+				format!("{}/{}", f.our_counts[k], f.their_counts[k]),
+			);
+		}
+		r
+	}
+}
+
+/// A list's offers as `category:sub:amount`, comma separated, or `-`.
+fn items(list: &TripleList) -> String {
+	let mut items = Vec::new();
+	let mut node = list.head;
+	while let Some(n) = node {
+		let item = list.nodes[n].item;
+		items.push(format!("{}:{}:{}", item[0], item[1], item[2]));
+		node = list.nodes[n].next;
+	}
+	if items.is_empty() {
+		"-".to_owned()
+	} else {
+		items.join(",")
+	}
+}
+
+const seed: u32 = 0x1357_9bdf;
+
+/// The two people of the hotseat save, India (1) and the Vikings (2, whose
+/// screen it is), at war after India's attack.
+fn meeting_other(h: &mut Harness) -> i32 {
+	h.load_save("saves/hotseat_vikings_3400bc.SAV");
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	let me = h.ui.screen_player();
+	let game = &h.gs.game;
+	let mut other = -1;
+	for p in 1..Player::count as i32 {
+		if p != me && game.human_players & (1u32 << p) != 0 && game.player_bits & (1u32 << p) != 0 {
+			other = p;
+		}
+	}
+	h.require(other != -1, "The game has a second person");
+	other
+}
+
+/// At peace (signed through player_make_peace): gold from both people and
+/// a technology only the screen player has, then `act`. The table is set up
+/// anew for each message.
+fn at_peace(h: &mut Harness, act: impl FnOnce(&mut Harness, &NetworkMeeting, i32)) {
+	let other = meeting_other(h);
+	let me = h.ui.screen_player();
+	Player::make_peace(&mut h.cx(), me, other);
+	let m = NetworkMeeting::new(h, other);
+	let mut tech = -1;
+	let techs = m.f(h).items[DiplomacyForm::technologies as usize]
+		.as_ref()
+		.expect("the technologies' items");
+	for t in 0..h.gs.scenario.tech_count {
+		let item = &techs[t as usize];
+		if item.ours_tradable != 0 && item.theirs == 0 {
+			tech = t;
+			break;
+		}
+	}
+	h.require(tech != -1, "The screen player has a technology to offer");
+	m.put(h, m.me, DiplomacyForm::gold, 0, 10);
+	m.put(h, m.me, DiplomacyForm::technologies, tech, 0);
+	m.put(h, other, DiplomacyForm::gold, 0, 5);
+	act(h, &m, tech);
+	m.end(h);
+}
+
+fn test_network_offers(h: &mut Harness) {
+	// At war only peace can be offered
+	// (DiplomacyForm::assemble_tradable_items). Peace put on the table, then
+	// taken back by the other person: a mutual offer withdrawn, which for
+	// peace ends the two parties' deals.
+	{
+		let other = meeting_other(h);
+		let m = NetworkMeeting::new(h, other);
+		h.require(
+			h.gs.players[m.me as usize].at_war[other as usize] != 0,
+			"The two are at war",
+		);
+		m.put(h, m.me, DiplomacyForm::treaties, 0, 0);
+		let r = m.record(h);
+		h.check_in("diplomacy_form_receive_put", "0x0051bb60", "peace_put", r);
+		DiplomacyForm::receive_withdraw(
+			&mut h.ui_cx(),
+			m.form,
+			other,
+			DiplomacyForm::treaties,
+			0,
+			0,
+			0,
+		);
+		let r = m
+			.record(h)
+			.hex("rng", h.game_rng())
+			.hex("crt_rng", h.crt_rng());
+		h.check_in(
+			"diplomacy_form_receive_withdraw",
+			"0x0051c060",
+			"other_withdraws_peace",
+			r.clone(),
+		);
+		h.check_in(
+			"diplomacy_form_withdraw_mutual",
+			"0x0051b930",
+			"other_withdraws_peace",
+			r,
+		);
+		m.end(h);
+	}
+	at_peace(h, |h, m, _| {
+		let r = m.record(h);
+		h.check_in(
+			"diplomacy_form_receive_put",
+			"0x0051bb60",
+			"at_peace_table",
+			r,
+		);
+	});
+	at_peace(h, |h, m, tech| {
+		DiplomacyForm::receive_withdraw(
+			&mut h.ui_cx(),
+			m.form,
+			m.me,
+			DiplomacyForm::technologies,
+			tech,
+			0,
+			1,
+		);
+		let r = m.record(h);
+		h.check_in(
+			"diplomacy_form_receive_withdraw",
+			"0x0051c060",
+			"screen_player_withdraws_tech",
+			r,
+		);
+	});
+	at_peace(h, |h, m, _| {
+		DiplomacyForm::receive_withdraw(
+			&mut h.ui_cx(),
+			m.form,
+			m.other,
+			DiplomacyForm::gold,
+			0,
+			5,
+			0,
+		);
+		let r = m.record(h);
+		h.check_in(
+			"diplomacy_form_receive_withdraw",
+			"0x0051c060",
+			"other_withdraws_gold",
+			r,
+		);
+	});
+	at_peace(h, |h, m, _| {
+		DiplomacyForm::receive_withdraw(
+			&mut h.ui_cx(),
+			m.form,
+			m.other,
+			DiplomacyForm::gold,
+			0,
+			5,
+			3,
+		);
+		let r = m.record(h);
+		h.check_in(
+			"diplomacy_form_receive_withdraw",
+			"0x0051c060",
+			"index_past_the_offers",
+			r,
+		);
+	});
+	at_peace(h, |h, m, _| {
+		DiplomacyForm::receive_clear(&mut h.ui_cx(), m.form, m.me);
+		let r = m
+			.record(h)
+			.add("first_their_offer", m.f(h).first_their_offer)
+			.hex("rng", h.game_rng())
+			.hex("crt_rng", h.crt_rng());
+		h.check("screen_player_clears", r);
+	});
+	at_peace(h, |h, m, _| {
+		DiplomacyForm::receive_clear(&mut h.ui_cx(), m.form, m.other);
+		let r = m
+			.record(h)
+			.add("first_our_offer", m.f(h).first_our_offer)
+			.hex("rng", h.game_rng())
+			.hex("crt_rng", h.crt_rng());
+		h.check("other_clears", r);
+	});
+}
+
+/// Kind 0x5e (mp_send_clear_deal, sent by DiplomacyForm::send_deal at
+/// 0x0051c3cf) arrives while a diplomacy screen is open with a table, in a
+/// meeting or not (DiplomacyForm::do_diplomacy's argument).
+fn test_network_clear_deal(h: &mut Harness) {
+	for (name, meeting) in [("without_meeting", 0u8), ("in_meeting", 1)] {
+		let other = meeting_other(h);
+		let me = h.ui.screen_player();
+		Player::make_peace(&mut h.cx(), me, other);
+		let m = NetworkMeeting::new(h, other);
+		m.put(h, m.me, DiplomacyForm::gold, 0, 10);
+		m.put(h, other, DiplomacyForm::gold, 0, 5);
+		h.ui.windows.part_mut::<DiplomacyForm>(m.form).meeting = meeting;
+		DiplomacyForm::clear_deal(&mut h.ui_cx(), m.form);
+		let f = m.f(h);
+		let r = m
+			.record(h)
+			.add("meeting", f.meeting)
+			.add("their_proposal", f.their_proposal)
+			.add("first_their_offer", f.first_their_offer)
+			.add("drawn", f.drawn)
+			.hex("rng", h.game_rng())
+			.hex("crt_rng", h.crt_rng());
+		h.check(name, r);
+		m.end(h);
+	}
+}
+
+/// The menus' font's line, or the menu's row height where that is more.
+fn menu_row(cx: &UiCx<'_>, menu: WindowId) -> i32 {
+	let font = cx
+		.ui
+		.font_14
+		.expect("the menus' font, which making a menu sets");
+	let font = &cx.es.fonts[font];
+	let line = if font.extra_height >= 0 {
+		font.baseline_height + font.extra_height
+	} else {
+		font.line_height
+	};
+	let row_height = cx.ui.windows.part::<ContextMenu>(menu).row_height;
+	if line > row_height { line } else { row_height }
+}
+
+/// A city citizen's menu (city_citizen_menu, 0x004bf0a9, base ContextMenu
+/// table 0x00671ac0), with its two items, Convert to Specialist and Draft
+/// Citizen, laid out, placed and opened as ContextMenu::run_at does before
+/// its modal run: its size from its widest text, its margins, its border
+/// and its rows of the menu font's line height (or the menu's row height
+/// where that is more), then moved to the click.
+struct CitizenMenu {
+	menu: WindowId,
+}
+
+impl CitizenMenu {
+	/// The menu, a zero-filled object of the frame, constructed.
+	fn new(h: &mut Harness) -> Self {
+		let mut cx = h.ui_cx();
+		let cx = &mut cx;
+		let menu = cx.ui.windows.make::<ContextMenu>(cx.es).id;
+		ContextMenu::construct(cx, menu);
+		ContextMenu::create_menu(cx, menu, None);
+		for (id, label) in [
+			(6, civ3_game::labels::convert_to_specialist),
+			(7, civ3_game::labels::draft_citizen),
+		] {
+			let text = labels::get(cx.gs, cx.es, label).map(<[u8]>::to_vec);
+			ContextMenu::add_item(cx, menu, id, text.as_deref(), false, None);
+		}
+		let (margin, border) = (cx.ui.menu_margin, cx.ui.menu_border);
+		let row = menu_row(cx, menu);
+		let m = cx.ui.windows.part::<ContextMenu>(menu);
+		let mut width = m.text_width + 2 * margin + 2 * border;
+		if width > 1 && width & 1 != 0 {
+			width -= 1;
+		}
+		let height = m.rows * row + 2 * border;
+		Form::resize(cx, menu, width, height, 0, 0);
+		let m = cx.ui.windows.part_mut::<ContextMenu>(menu);
+		m.dirty = 0;
+		m.chosen = -1;
+		Window::r#move(cx, menu, 300, 200);
+		dispatch::open(cx, menu, 0);
+		CitizenMenu { menu }
+	}
+
+	fn end(self, h: &mut Harness) {
+		let mut cx = h.ui_cx();
+		window_close(&mut cx, self.menu);
+		ContextMenu::destruct(&mut cx, self.menu);
+		cx.ui.windows.free(cx.es, self.menu);
+	}
+
+	/// A point in the menu's own coordinates inside item row `k`.
+	fn row_y(&self, h: &mut Harness, k: i32) -> i32 {
+		let cx = h.ui_cx();
+		let row = menu_row(&cx, self.menu);
+		cx.ui.menu_border + k * row + row / 2
+	}
+
+	fn record(&self, h: &mut Harness) -> Record {
+		let m = h.ui.windows.part::<ContextMenu>(self.menu);
+		let (rows, chosen) = (m.rows, m.chosen);
+		let shown = Window::shown(&mut h.ui_cx(), self.menu);
+		Record::new()
+			.add("rows", rows)
+			.add("chosen", chosen)
+			.add("shown", shown)
+	}
+}
+
+fn test_context_menu_right_button(h: &mut Harness) {
+	h.load_save("saves/iroquois_growth_limit.SAV");
+	for (name, x, row) in [("press_on_item", 10, 0), ("press_outside", -5, 0)] {
+		let m = CitizenMenu::new(h);
+		let y = m.row_y(h, row);
+		ContextMenu::right_down(&mut h.ui_cx(), m.menu, x as u32, y as u32);
+		let r = m.record(h);
+		h.check(name, r);
+		m.end(h);
+	}
+	for (name, x, row) in [
+		("release_on_first_item", 10, 0),
+		("release_on_second_item", 10, 1),
+		("release_outside", -5, 0),
+		("release_below_items", 10, 5),
+	] {
+		let m = CitizenMenu::new(h);
+		let y = m.row_y(h, row);
+		ContextMenu::right_released(&mut h.ui_cx(), m.menu, x as u32, y as u32);
+		let r = m.record(h);
+		h.check_in("context_menu_right_up", "0x0061aa80", name, r);
+		m.end(h);
+	}
+}
+
+/// The city screen's improvements list (improvements_list_vtable,
+/// installed at 0x00416615), filled as the screen's draw does
+/// (CityForm::paint's call of CityForm::fill_improvements) for the capital
+/// of the save's player. The city screen's slots 0x108 and 0x10c, which a
+/// list's choice tells its parent, are method_noop_2 (0x004c1e80) and
+/// method_noop_1 (0x00402010) (city_form_vtable 0x006658b0).
+fn test_city_lists(h: &mut Harness) {
+	h.load_save("saves/iroquois_wonders.SAV");
+	let form = h.ui.city_form.id;
+	let capital = h.gs.players[1].capital;
+	let city = h.gs.city_list.object(capital);
+	h.require(city.is_some(), "The player has a capital");
+	// CityForm::show opens the screen's window before its first draw.
+	h.ui.windows.part_mut::<CityForm>(form).city = city;
+	dispatch::open(&mut h.ui_cx(), form, 0);
+	CityForm::fill_improvements(&mut h.ui_cx(), form);
+	let list = h.ui.windows.part::<CityForm>(form).improvements_list.id;
+	h.require(
+		h.ui.windows.part::<ListBoxBase>(list).rows.list.count > 1,
+		"The capital has several improvements",
+	);
+	let row_y = |h: &Harness, k: i32| part_row_y(h.ui.windows.part::<ListBoxBase>(list), k) as u32;
+	let x = part_row_x(h.ui.windows.part::<ListBoxBase>(list)) as u32;
+	let record = |h: &mut Harness| {
+		let p = h.ui.windows.part::<ListBoxBase>(list);
+		let (rows, selected, hovered) = (p.rows.list.count, p.selected, p.hovered_row);
+		let top = h.ui.windows.part::<ListBox>(list).top;
+		let notice = h.ui.list_box_notice;
+		let shown = Window::shown(&mut h.ui_cx(), list);
+		Record::new()
+			.add("rows", rows)
+			.add("top", top)
+			.add("selected", selected)
+			.add("hovered", hovered)
+			.add("notice", notice)
+			.add("shown", shown)
+	};
+	let r = record(h);
+	h.check("filled", r);
+	use civ3_ui::city::city_form_life::{
+		improvements_list_slot_74, improvements_list_slot_84, tagged_list_box_slot_9c,
+		tagged_list_box_slot_98,
+	};
+	// A release of the left button over the list does nothing.
+	let y1 = row_y(h, 1);
+	improvements_list_slot_74(&mut h.ui_cx(), list, x, y1);
+	let r = record(h);
+	h.check_in(
+		"improvements_list_slot_74",
+		"0x00427090",
+		"left_release_on_row_1",
+		r,
+	);
+	// A left double click chooses the row the first press selected, a right
+	// one as well with the notice set.
+	improvements_list_slot_84(&mut h.ui_cx(), list, x, y1);
+	tagged_list_box_slot_98(&mut h.ui_cx(), list, x, y1);
+	let r = record(h);
+	h.check_in(
+		"tagged_list_box_slot_98",
+		"0x00427010",
+		"left_double_click_row_1",
+		r,
+	);
+	let y0 = row_y(h, 0);
+	tagged_list_box_slot_9c(&mut h.ui_cx(), list, x, y0);
+	let r = record(h);
+	h.check_in(
+		"tagged_list_box_slot_9c",
+		"0x00427020",
+		"right_double_click_row_0",
+		r,
+	);
+	dispatch::close(&mut h.ui_cx(), list);
+	dispatch::close(&mut h.ui_cx(), form);
+	h.ui.windows.part_mut::<CityForm>(form).city = None;
+}
+
+pub const TESTS: &[TestEntry] = &[
+	rule_test!(
+		"ui_lists",
+		"resource_pedia_section",
+		"0x004c9820",
+		test_resource_sections
+	),
+	rule_test!(
+		"ui_lists",
+		"player_capitals_share_landmass",
+		"0x00501390",
+		test_capital_landmass
+	),
+	rule_test!(
+		"ui_lists",
+		"campaign_chosen",
+		"0x004aaa40",
+		test_campaign_chosen
+	),
+	rule_test!(
+		"ui_lists",
+		"gamespy_connecting_on_key",
+		"0x0053a730",
+		test_gamespy_connecting
+	),
+	rule_test!(
+		"ui_lists",
+		"list_box_slot_64",
+		"0x00619040",
+		test_scenario_list_input
+	),
+	rule_test!(
+		"ui_lists",
+		"drop_list_slot_64",
+		"0x00622280",
+		test_drop_list_input
+	),
+	rule_test!(
+		"ui_lists",
+		"diplomacy_form_receive_clear",
+		"0x0051bc80",
+		test_network_offers
+	),
+	rule_test!(
+		"ui_lists",
+		"diplomacy_form_clear_deal",
+		"0x0051c6b0",
+		test_network_clear_deal
+	),
+	rule_test!(
+		"ui_lists",
+		"context_menu_right_down",
+		"0x0061a930",
+		test_context_menu_right_button
+	),
+	rule_test!(
+		"ui_lists",
+		"tagged_list_box_slot_98",
+		"0x00427010",
+		test_city_lists
+	),
+];

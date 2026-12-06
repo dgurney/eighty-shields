@@ -36,6 +36,8 @@ impl Renderer {
 		let mode = "paced to the refresh rate, no waiting for vblank";
 		log(Level::Info, format_args!("presentation: {api}, {mode}"));
 		#[cfg(feature = "debug-overlay")]
+		crate::overlay::register_display();
+		#[cfg(feature = "debug-overlay")]
 		unsafe {
 			civ3_overlay::init_renderer(
 				window.raw(),

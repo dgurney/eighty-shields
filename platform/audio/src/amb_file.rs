@@ -463,8 +463,9 @@ mod tests {
 	fn external_clock_starts_a_seeded_note_and_stop_leaves_it_sounding() {
 		use crate::RATE;
 		use crate::assets::Pcm;
-		use crate::bridge::ffi::{Call, ControlValues, Device, Kind, Op};
+		use crate::engine::{Call, Op};
 		use crate::engine::{Engine, Prepared, Reply};
+		use crate::sound::{ControlValues, Device, Kind};
 
 		let mut engine = Engine::default();
 		for device in [Device::Midi, Device::Wave] {

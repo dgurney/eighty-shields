@@ -2,7 +2,8 @@ use std::time::{Duration, Instant};
 
 use civ3_core::log::{Level, enabled, fatal, log};
 
-use crate::bridge::ffi;
+use civ3_io::config::{Backend, Config};
+
 use crate::geometry::{Layout, Rect, Size};
 use crate::sdl::{Gpu, Renderer, Window};
 
@@ -25,14 +26,12 @@ pub enum Presenter {
 }
 
 impl Presenter {
-	pub fn new(window: Window, config: ffi::NativeConfig) -> Self {
-		const GPU: u8 = 1;
-		const RENDERER: u8 = 2;
-		if config.backend != RENDERER {
-			if let Some(gpu) = Gpu::new(window, config, &ffi::native_gpu_driver()) {
+	pub fn new(window: Window, config: &Config) -> Self {
+		if config.backend != Backend::Renderer {
+			if let Some(gpu) = Gpu::new(window, config, &config.gpu_driver) {
 				return Self::Gpu(gpu);
 			}
-			if config.backend == GPU {
+			if config.backend == Backend::Gpu {
 				fatal(format_args!(
 					"SDL_GPU presentation unavailable (Backend=gpu)"
 				));

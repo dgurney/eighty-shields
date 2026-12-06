@@ -2,10 +2,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::bridge::ffi::Options;
 use crate::discovery::{Discovery, GameSocket, PORTS};
 use crate::wire::{Incoming, MAX_MEMBERS, MAX_PACKET, Packet};
-use crate::{Address, Arrival, Description, Member, PlayerInfo, Reason, Status};
+use crate::{Address, Arrival, Description, Member, Options, PlayerInfo, Reason, Status};
 use mio::{Events, Poll, Registry, Token, Waker};
 use rusty_enet::{EventNoRef, Host, HostSettings, PeerID};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -466,7 +465,7 @@ impl Worker {
 			}
 			let goodbye = match (self.role, l.side) {
 				(Role::Hosting, Side::Downstream(_)) if !self.migrate => {
-					Packet::End(Reason::session_ended)
+					Packet::End(Reason::SessionEnded)
 				}
 				(_, Side::Downstream(_) | Side::Upstream(_)) => Packet::Bye,
 				_ => {
@@ -513,9 +512,9 @@ impl Worker {
 			(EventNoRef::Disconnect { .. }, Some(id)) => {
 				let l = self.forget(id).unwrap();
 				let reason = if l.bye || l.phase == Phase::Closing {
-					Reason::left
+					Reason::Left
 				} else {
-					Reason::connection_lost
+					Reason::ConnectionLost
 				};
 				match (self.role, l.side) {
 					(Role::Joining, Side::Joining) => {
@@ -596,7 +595,7 @@ impl Worker {
 			l.side = Side::Downstream(player);
 			self.send(id, welcome);
 		} else {
-			self.departed(player, Reason::connection_lost);
+			self.departed(player, Reason::ConnectionLost);
 		}
 	}
 	fn departed(&mut self, player: u32, reason: Reason) {
@@ -610,8 +609,8 @@ impl Worker {
 			self.roster.retain(|m| m.id != old);
 			let Some(next) = self.roster.first().filter(|_| self.migrate) else {
 				self.reset_session();
-				self.shared.hand(Arrival::Ended(if reason == Reason::left {
-					Reason::session_ended
+				self.shared.hand(Arrival::Ended(if reason == Reason::Left {
+					Reason::SessionEnded
 				} else {
 					reason
 				}));
@@ -645,7 +644,7 @@ impl Worker {
 				break;
 			}
 			old = player;
-			reason = Reason::connection_lost;
+			reason = Reason::ConnectionLost;
 		}
 		for (to, data) in std::mem::take(&mut self.pending_up) {
 			self.message(to, data);
@@ -685,7 +684,7 @@ impl Worker {
 		match packet {
 			Packet::Join(_, _, info, data) if side == Side::Visitor => {
 				if !hosting {
-					self.refuse(id, Status::no_session, vec![]);
+					self.refuse(id, Status::NoSession, vec![]);
 					return;
 				}
 				let addr = self.host.as_ref().and_then(|h| h.peer(l.peer).address());
@@ -818,7 +817,7 @@ impl Worker {
 			.map(|(&id, _)| id)
 			.collect();
 		for id in expired {
-			self.departed(id, Reason::connection_lost);
+			self.departed(id, Reason::ConnectionLost);
 		}
 		// A completed flush exposes the roster and inbox from this pass together.
 		self.publish();

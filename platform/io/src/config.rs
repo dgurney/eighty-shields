@@ -1,8 +1,13 @@
+//! The remaster's settings (civ3remaster.ini beside the executable, or with
+//! the bundle's saves), which change only the platform (display, input,
+//! network), never the game's rules. The file also keeps the window's size
+//! between runs.
+
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, RwLock};
 
 use civ3_core::log::{Level, log};
 
@@ -38,7 +43,7 @@ const PRESENT_MODES: [(&str, PresentMode); 4] = [
 	("immediate", PresentMode::Immediate),
 ];
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Config {
 	pub skip_intro: bool,
 	pub fullscreen: bool,
@@ -260,10 +265,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			section = name.to_ascii_lowercase();
 			(!matches!(
 				section.as_slice(),
-				b"general"
-					| b"display" | b"presentation"
-					| b"network" | b"debug"
-					| b"window"
+				b"general" | b"display" | b"presentation" | b"network" | b"debug" | b"window"
 			))
 			.then(|| format!("unknown section [{}]", String::from_utf8_lossy(&section)))
 		} else if let Some(equal) = line.iter().position(|&b| b == b'=') {
@@ -356,7 +358,67 @@ fn write_settings(path: &Path, config: &Config) -> io::Result<()> {
 }
 
 static SETTINGS_PATH: LazyLock<Mutex<PathBuf>> = LazyLock::new(Mutex::default);
+static LIVE: LazyLock<RwLock<Config>> = LazyLock::new(|| RwLock::new(Config::default()));
 
+// The settings in force: those read from the file, with the Remaster
+// Settings popup's changes.
+pub fn current() -> Config {
+	LIVE.read().unwrap().clone()
+}
+
+// Reads the settings at `path` over those in force, writing the defaults
+// where the file is missing; false, with the problems on stderr, where the
+// file has errors (the game then exits).
+pub fn load_settings(path: PathBuf) -> bool {
+	let mut config = current();
+	if !load(path, &mut config) {
+		return false;
+	}
+	*LIVE.write().unwrap() = config;
+	true
+}
+
+// What the in-game Remaster Settings popup edits.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RemasterSettings {
+	pub fullscreen: bool,
+	pub scale: f64,
+	pub skip_intro: bool,
+}
+
+// Changes the settings in force and rewrites the file with the popup's
+// values, keeping the file's other settings as they are now.
+pub fn save_remaster(settings: RemasterSettings) -> bool {
+	{
+		let mut live = LIVE.write().unwrap();
+		live.fullscreen = settings.fullscreen;
+		live.scale = settings.scale;
+		live.skip_intro = settings.skip_intro;
+	}
+	save_remaster_settings(settings.fullscreen, settings.scale, settings.skip_intro)
+}
+
+// Keeps the windowed size for the next run, where it changed: whether the
+// file now holds it.
+pub fn keep_window_size(width: i32, height: i32) -> bool {
+	{
+		let live = LIVE.read().unwrap();
+		if (live.window_width, live.window_height) == (width, height) {
+			return false;
+		}
+	}
+	if !save_window_size(width, height) {
+		return false;
+	}
+	let mut live = LIVE.write().unwrap();
+	live.window_width = width;
+	live.window_height = height;
+	true
+}
+
+// CIV3R_GAME_DISPLAY=1, for tests of the game's own display logic: the
+// game's preferences (conquests.ini's KeepRes, Video Mode and Refresh) choose
+// its display mode, and the resolution does not follow the window.
 pub fn game_chooses_display() -> bool {
 	static GAME_DISPLAY: LazyLock<bool> = LazyLock::new(|| {
 		std::env::var_os("CIV3R_GAME_DISPLAY")
@@ -377,7 +439,7 @@ fn answer_game_settings(game_chooses_display: bool) {
 	}
 }
 
-pub fn load(path: PathBuf, config: &mut Config) -> bool {
+pub(crate) fn load(path: PathBuf, config: &mut Config) -> bool {
 	let mut saved_path = SETTINGS_PATH.lock().unwrap();
 	let parsed = parse_settings(&path, config);
 	if !parsed.errors.is_empty() {
@@ -416,7 +478,7 @@ pub fn load(path: PathBuf, config: &mut Config) -> bool {
 	true
 }
 
-pub fn save_remaster_settings(fullscreen: bool, scale: f64, skip_intro: bool) -> bool {
+fn save_remaster_settings(fullscreen: bool, scale: f64, skip_intro: bool) -> bool {
 	let path = SETTINGS_PATH.lock().unwrap();
 	if path.as_os_str().is_empty() {
 		return false;
@@ -444,7 +506,7 @@ pub fn save_remaster_settings(fullscreen: bool, scale: f64, skip_intro: bool) ->
 	true
 }
 
-pub fn save_window_size(width: i32, height: i32) -> bool {
+fn save_window_size(width: i32, height: i32) -> bool {
 	let path = SETTINGS_PATH.lock().unwrap();
 	if path.as_os_str().is_empty() {
 		return false;
@@ -470,6 +532,8 @@ pub fn save_window_size(width: i32, height: i32) -> bool {
 	true
 }
 
+// Rewrites the settings' path when a prefix replay moves the overlay that
+// holds it.
 pub fn move_path(from: &[u8], to: &[u8]) {
 	let mut path = SETTINGS_PATH.lock().unwrap();
 	let prefix = if from.ends_with(b"/") {

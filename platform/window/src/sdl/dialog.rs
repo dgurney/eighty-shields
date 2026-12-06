@@ -97,6 +97,20 @@ pub fn choose_file(save: bool, filters: &[(String, String)], location: &[u8]) ->
 	}
 }
 
+// A warning in a box of the host's own, over no window.
+pub fn warn(title: &str, text: &str) {
+	let (title, text) = (c_string(title.as_bytes()), c_string(text.as_bytes()));
+	// SAFETY: SDL reads the NUL-terminated strings during the call.
+	unsafe {
+		SDL_ShowSimpleMessageBox(
+			SDL_MESSAGEBOX_WARNING,
+			title.as_ptr(),
+			text.as_ptr(),
+			ptr::null_mut(),
+		);
+	}
+}
+
 pub fn warn_file(text: &CStr) {
 	unsafe {
 		SDL_ShowSimpleMessageBox(

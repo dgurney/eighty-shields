@@ -1,6 +1,5 @@
 //! Compares two builds side by side on the golden master's sessions: value hashes,
-//! screen hashes, and saves without unset bytes. With `by_memory`, memory hashes and
-//! whole saves are compared too.
+//! screen hashes, and saves without unset bytes.
 
 use crate::heavy;
 use crate::play::{self, Job, Options, Report};
@@ -79,15 +78,6 @@ pub fn bring_up_to_date(builds: &[PathBuf]) -> Result<(), String> {
     Ok(())
 }
 
-fn compared(r: &Report, by_memory: bool) -> Vec<&String> {
-    r.lines.iter().filter(|l| by_memory || !l.contains(": state hash ")).collect()
-}
-
-fn of_kind<'a>(r: &'a Report, kind: &str) -> Vec<&'a String> {
-    let mark = format!(": {kind} hash ");
-    r.lines.iter().filter(|l| l.contains(&mark)).collect()
-}
-
 pub struct Outcome {
     pub failed: bool,
     pub lines: usize,
@@ -95,14 +85,13 @@ pub struct Outcome {
 }
 
 /// Plays both sides of a pair at once and compares them.
-pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, keep: Option<&Path>) -> Result<Outcome, String> {
+pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, keep: Option<&Path>) -> Result<Outcome, String> {
     let saves_in = keep.unwrap_or(&base.work);
     let on_saves = saves_in.join("saves-on");
     let off_saves = saves_in.join("saves-off");
     let options = |saves: &PathBuf, side: &str| Options {
         keep_saves: Some(saves.clone()),
-        unset: !by_memory,
-        memory: by_memory,
+        unset: true,
         logs: base.logs.child(side),
         ..base.clone()
     };
@@ -124,7 +113,6 @@ pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, 
     }
     let mut failed = false;
     let mut lines = 0;
-    let mut memory_differs = false;
     for (k, s) in sessions.iter().enumerate() {
         let (on, off) = (&reports[2 * k], &reports[2 * k + 1]);
         for (r, label) in [(on, &pair.label_on), (off, &pair.label_off)] {
@@ -136,36 +124,23 @@ pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, 
         if on.error.is_some() || off.error.is_some() {
             continue;
         }
-        if by_memory {
-            let memory_same = of_kind(on, "state") == of_kind(off, "state");
-            let value_same = of_kind(on, "value") == of_kind(off, "value");
-            if memory_same != value_same {
-                eprintln!("{} and {}: the memory and value hashes of {} disagree", pair.label_on, pair.label_off, s.name);
-                failed = true;
-            }
-        } else if of_kind(on, "state") != of_kind(off, "state") {
-            memory_differs = true;
-        }
-        let (a, b) = (compared(off, by_memory), compared(on, by_memory));
+        let (a, b) = (&off.lines, &on.lines);
         lines += b.len();
         if a != b {
             failed = true;
             println!("{}: {} and {} differ:", s.name, pair.label_off, pair.label_on);
-            for l in &a {
+            for l in a {
                 if !b.contains(l) {
                     println!("-{l}");
                 }
             }
-            for l in &b {
+            for l in b {
                 if !a.contains(l) {
                     println!("+{l}");
                 }
             }
             show_saves(s, &off_saves, &on_saves);
         }
-    }
-    if memory_differs {
-        println!("{} and {}: the memory hashes differ (not compared)", pair.label_on, pair.label_off);
     }
     if !failed {
         println!("{} and {}: same hashes and saves ({lines} lines)", pair.label_on, pair.label_off);

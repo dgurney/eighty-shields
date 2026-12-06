@@ -1,0 +1,654 @@
+//! The cities, the city object, its parts that are records of their own,
+//! its citizens and the list of the game's cities. Not to be confused with
+//! biq::City (a scenario's CITY section record), from which a scenario's
+//! cities are made. The constructor and the CITY record's functions are
+//! `crate::city::city`'s.
+
+pub mod build_kinds;
+pub mod citizens;
+pub mod city;
+pub mod city_capture;
+pub mod city_culture;
+pub mod city_disasters;
+pub mod city_disorder;
+pub mod city_flip;
+pub mod city_founding;
+pub mod city_growth;
+pub mod city_hurry;
+pub mod city_moods;
+pub mod city_orders;
+pub mod city_pollution;
+pub mod city_production;
+pub mod city_queries;
+pub mod city_raze;
+pub mod city_tiles;
+pub mod city_upkeep;
+pub mod city_wonders;
+pub mod city_yields;
+
+#[cfg(test)]
+mod tests;
+
+use civ3_base::hash::{Hasher, Visit};
+use civ3_base::layout::SavedRange;
+use civ3_base::{Arena, Fields, FixedString, Handle, Vtable, saved};
+use civ3_engine::animation::Animation;
+
+use crate::biq::unit_type::IntVector;
+use crate::engine::dataio::DataIOBase;
+use crate::game::Date;
+use crate::id_list::{CitizensList, IdItem, IdList};
+
+pub type CityRef = Handle<City>;
+pub type CitizenRef = Handle<Citizen>;
+
+// The records a city holds, each of a class of its own, as the keys of
+// their `DataIO` slots: the city that holds the record.
+/// A city's CITY record's buildings (`buildings`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CityBuildingsOf(pub CityRef);
+/// A city's POPD record (`population`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CityPopulationOf(pub CityRef);
+/// A city's CTPG record (`ctpg`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CityCtpgOf(pub CityRef);
+/// A city's BITM records: its improvements, and the copy of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BitmapAt {
+	improvements(CityRef),
+	improvements_too(CityRef),
+}
+
+/// What a city has of each improvement, one per BLDG record ("BINF"): its
+/// record is the count, and the array follows it raw.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Fields)]
+pub struct BuildingEntry {
+	/// 0x0, the year it was built in (a DATE's year), 0 if not
+	pub year: i32,
+	/// 0x4, the player who built it, -1 if none
+	pub civ: i32,
+	/// 0x8, culture it has earned [likely]
+	pub culture: i32,
+}
+
+/// The city's improvements' entries, a record ("BINF") of `count`, then
+/// the entries.
+#[derive(Clone, Default, Fields)]
+pub struct CityBuildings {
+	/// 0x00, "BINF"
+	pub io: DataIOBase,
+	/// 0x1c, `count` of them, or none
+	#[hash(custom)]
+	pub entries: Option<Vec<BuildingEntry>>,
+	/// 0x20, the scenario's building count
+	#[save(at = 0x20)]
+	pub count: i32,
+}
+
+// CityBuildings::read and resize replace the entries together with count.
+impl Visit for CityBuildings {
+	fn visit(&self, h: &mut Hasher<'_>) {
+		h.fields(self);
+		h.array("entries", self.entries.as_deref(), i64::from(self.count));
+	}
+}
+
+pub const city_buildings_block: SavedRange = saved!(CityBuildings, "count", "count");
+
+/// The city's size ("POPD"): its record is both fields; saved games before
+/// major 0x0b have them as two bytes.
+#[derive(Clone, Default, Fields)]
+pub struct CityPopulation {
+	/// 0x00, "POPD"
+	pub io: DataIOBase,
+	/// 0x1c, its citizens of another worker type than the scenario's
+	/// default [likely]
+	#[save(at = 0x1c)]
+	pub specialists: i32,
+	/// 0x20, the number of citizens
+	#[save(at = 0x20)]
+	pub size: i32,
+}
+
+/// Its record's block, both counts as dwords (CityPopulation's read reads
+/// the older saves' two bytes).
+pub const city_population_block: SavedRange = saved!(CityPopulation, "specialists", "size");
+
+/// A set of up to 256 bits ("BITM"), one per improvement in a city's: its
+/// record is 0x1c to 0x43.
+#[derive(Clone, Default, Fields)]
+pub struct Bitmap {
+	/// 0x00, "BITM"
+	pub io: DataIOBase,
+	/// 0x1c, bit i in bits[i / 8]
+	#[save(at = 0x1c)]
+	pub bits: [u8; 32],
+	/// 0x3c
+	#[save(at = 0x3c)]
+	pub bit_count: i32,
+	/// 0x40, (bit_count + 7) / 8
+	#[save(at = 0x40)]
+	pub byte_count: i32,
+}
+
+pub const bitmap_block: SavedRange = saved!(Bitmap, "bits", "byte_count");
+
+/// A city's plague ("CTPG", City PlaGue [likely], two records: 0x1c, and
+/// 0x20 to 0x2f): whether it has it, since when and what it lost to it.
+#[derive(Clone, Default, Fields)]
+pub struct CityCtpg {
+	/// 0x00, "CTPG"
+	pub io: DataIOBase,
+	/// 0x1c, 1 when set up
+	#[save(at = 0x1c)]
+	pub unknown_1c: i32,
+	/// 0x20, 0 when set up
+	#[save(at = 0x20)]
+	pub unknown_20: i32,
+	/// 0x24, a new DATE's year (1 for 0) when set up; the year it caught
+	/// the plague
+	#[save(at = 0x24)]
+	pub year: i32,
+	/// 0x28, 0 when set up: it has the plague (cities::plague_turn)
+	#[save(at = 0x28)]
+	pub infected: u8,
+	/// 0x2c, 0 when set up: its turns of the plague and the units it lost
+	/// to it
+	#[save(at = 0x2c)]
+	pub losses: i32,
+}
+
+/// One of a city's citizens (`new 0x14c`, "CTZN"), in its city's citizens
+/// list at `index`. Its record is 0x20 to 0x14b; what is in it is not known
+/// beyond what the CITY read's constructor sets.
+#[derive(Clone, Default, Fields)]
+pub struct Citizen {
+	/// 0x000, "CTZN"
+	pub io: DataIOBase,
+	/// 0x01c, the list-item base, what its city's IdList points to
+	pub list_item: IdItem,
+	/// 0x020, not 0 for one that resists its city's owner, and neither works
+	/// nor eats; 0 when made
+	#[save(at = 0x20)]
+	pub status: u8,
+	/// 0x021, the tile of its city's area it works, by its index among the
+	/// 21 (0 for none, a specialist's), which the city screen's toggles and
+	/// the citizens' menu set and the city's capture stops working; 0 when
+	/// made
+	#[save(at = 0x21)]
+	pub tile: u8,
+	/// 0x022, its tip, which the city screen shows as the mouse is over it
+	/// and citizen_set_tip (0x004abce0) writes; empty when made
+	#[save(at = 0x22)]
+	pub tip: FixedString<0x106>,
+	/// 0x128, Citizen's mood; 1 when made
+	#[save(at = 0x128)]
+	pub mood: i32,
+	/// 0x12c, 0 when made
+	#[save(at = 0x12c)]
+	pub unknown_12c: i32,
+	/// 0x130, the turn it took its city's owner's race as its own; 0 when
+	/// made
+	#[save(at = 0x130)]
+	pub race_turn: i32,
+	/// 0x134, its city's id; -1 when made
+	#[save(at = 0x134)]
+	pub city_id: i32,
+	/// 0x138, its slot in the city's citizens; -1 when made
+	#[save(at = 0x138)]
+	pub index: i32,
+	/// 0x13c, a CTZN record's index (biq::Citizen); 0 when made
+	#[save(at = 0x13c)]
+	pub worker_type: i32,
+	/// 0x140, the RACE record of its nationality [likely]; 0 when made
+	#[save(at = 0x140)]
+	pub race: i32,
+	/// 0x144, the race of its city's owner where it is not its own, else -1;
+	/// -1 when made
+	#[save(at = 0x144)]
+	pub owner_race: i32,
+	/// 0x148, the turn that owner took the city, else -1; -1 when made
+	#[save(at = 0x148)]
+	pub owner_turn: i32,
+}
+
+impl Citizen {
+	// Its moods, as the happiness changes them (city_change_moods), and as
+	// its resistance sets them: resisting, and once that ends content, or
+	// for one of another worker_type than the scenario's default citizen 4
+	// [likely: a specialist].
+	pub const happy: i32 = 0;
+	pub const content: i32 = 1;
+	pub const unhappy: i32 = 2;
+	pub const resisting: i32 = 3;
+	pub const specialist: i32 = 4;
+}
+
+pub const citizen_block: SavedRange = saved!(Citizen, "status", "owner_turn");
+
+/// What a city builds, or has queued.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Fields)]
+pub struct CityOrder {
+	/// 0x0, an improvement's or a unit type's index
+	pub id: i32,
+	/// 0x4, City's order type
+	pub r#type: i32,
+}
+
+/// A city: a class derived from an abstract base, laid out flat; one class
+/// here. The base holds every field; the derived class gives the base's
+/// pure methods (the AI's) and the two vptrs. The constructor writes the
+/// parts' vtables and FOURCCs and few fields, the new-city setup
+/// (0x004ae2a0) the others; the CITY record saves 0x20 to 0x273 but for the
+/// parts in it, which are records of their own, and then the parts, 0x36c
+/// to 0x377, the timers and extra_shields (not the timers' vector itself,
+/// 0x378 to 0x387).
+#[derive(Default, Fields)]
+pub struct City {
+	/// 0x000, "CITY": several records
+	pub io: DataIOBase,
+	/// 0x01c, the list-item base, whose address the city list holds
+	pub item_vtable: Vtable,
+	/// 0x020, its slot in the city list
+	#[save(at = 0x20)]
+	pub id: i32,
+	/// 0x024
+	#[save(at = 0x24)]
+	pub x: i16,
+	/// 0x026
+	#[save(at = 0x26)]
+	pub y: i16,
+	/// 0x028, a player
+	#[save(at = 0x28)]
+	pub owner: u8,
+	/// 0x029, saved; nothing of the city's writes it
+	#[save(at = 0x29)]
+	#[hash(skip)]
+	pub unknown_29: [u8; 3],
+	/// 0x02c, the improvements' maintenance, added to as they are
+	#[save(at = 0x2c)]
+	pub upkeep: i32,
+	/// 0x030, flags: City's status bits, and others [guess]
+	#[save(at = 0x30)]
+	pub status: u32,
+	/// 0x034, the governor's settings, a bit each [likely]
+	#[save(at = 0x34)]
+	pub governor: u32,
+	/// 0x038, the governor's kinds of builds it never makes, a bit each
+	/// [likely]
+	#[save(at = 0x38)]
+	pub build_never: u32,
+	/// 0x03c, and those it makes often [likely]
+	#[save(at = 0x3c)]
+	pub build_often: u32,
+	/// 0x040, stored [likely]
+	#[save(at = 0x40)]
+	pub food: i32,
+	/// 0x044, stored toward the order
+	#[save(at = 0x44)]
+	pub shields: i32,
+	/// 0x048, the improvements' [likely]
+	#[save(at = 0x48)]
+	pub pollution: i32,
+	/// 0x04c, what it builds
+	#[save(at = 0x4c)]
+	pub order: CityOrder,
+	/// 0x054, the founding date's year in saved games before minor 4
+	/// [likely]
+	#[save(at = 0x54)]
+	#[hash(skip)]
+	pub old_founding_year: i32,
+	/// 0x058, the turns before its people may go over to another player by
+	/// culture
+	#[save(at = 0x58)]
+	pub flip_grace: i32,
+	/// 0x05c, 1 to 6, its borders' radius (city_recompute_cultural_level);
+	/// 1 in a new city
+	#[save(at = 0x5c)]
+	pub culture_level: i32,
+	/// 0x060
+	#[save(at = 0x60)]
+	#[hash(skip)]
+	pub unknown_60: [u8; 8],
+	/// 0x068, it loses a citizen a turn until it recovers (city_disease); 0
+	/// in a new city
+	#[save(at = 0x68)]
+	pub diseased: u8,
+	/// 0x069
+	#[save(at = 0x69)]
+	#[hash(skip)]
+	pub unknown_69: [u8; 3],
+	/// 0x06c, counted up by city_draft, which city_can_draft holds below the
+	/// government's draft_limit
+	#[save(at = 0x6c)]
+	pub draft_count: i32,
+	/// 0x070, 0 in a new city: the happiness counts a face per
+	/// draft_turn_penalty
+	#[save(at = 0x70)]
+	pub draft_unhappy_turns: i32,
+	/// 0x074, distinct rand() % 8 in a new city [guess: art]
+	#[save(at = 0x74)]
+	pub variants: [i32; 6],
+	/// 0x08c, the first four of `variants`
+	#[save(at = 0x8c)]
+	pub variants_too: [i32; 4],
+	/// 0x09c, a bit per GOOD record it has
+	#[save(at = 0x9c)]
+	pub resources: u32,
+	/// 0x0a0, set where city_draw_hud_icon drew an icon; 0 in a new city
+	#[save(at = 0xa0)]
+	pub hud_drawn: u8,
+	/// 0x0a1
+	#[save(at = 0xa1)]
+	#[hash(skip)]
+	pub unknown_a1: [u8; 3],
+	/// 0x0a4, its animation's id in the map's animations; reading the
+	/// record sets it up
+	#[save(at = 0xa4)]
+	pub animation_id: i32,
+	/// 0x0a8
+	pub buildings: CityBuildings,
+	/// 0x0cc, the unhappy faces by cause (City's unhappiness causes), as
+	/// percentages once recomputed
+	#[save(at = 0xcc)]
+	pub unhappiness: [u8; 9],
+	/// 0x0d5
+	#[save(at = 0xd5)]
+	#[hash(skip)]
+	pub unknown_d5: [u8; 3],
+	/// 0x0d8, the disease's cause, which its popup names: 0 not known, 1
+	/// jungle, 2 a terrain or flood plain, 3 a terrain or none named; 3 as a
+	/// terrain's disease starts, 0 as it ends and in a new city.
+	#[save(at = 0xd8)]
+	pub disease_kind: i32,
+	/// 0x0dc, of Citizen
+	pub citizens: CitizensList,
+	/// 0x0f4, the HUD's icons city_draw_hud_icon drew: three of a
+	/// city_icon_sprites index, x and y; -1 in a new city
+	#[save(at = 0xf4)]
+	pub hud_icons: [i32; 9],
+	/// 0x118
+	pub population: CityPopulation,
+	/// 0x13c, the culture it earns a turn [likely]
+	#[save(at = 0x13c)]
+	pub culture_income: i32,
+	/// 0x140, per player [likely]
+	#[save(at = 0x140)]
+	pub culture: [i32; 32],
+	/// 0x1c0, unhappy faces of propaganda [community: C3X's]; 0 in a new
+	/// city
+	#[save(at = 0x1c0)]
+	pub propaganda_unhappy: i32,
+	/// 0x1c4, 0 in a new city: the happiness counts a face per RULE's 0xd8
+	/// [community: C3X's, of rushing by population]
+	#[save(at = 0x1c4)]
+	pub rush_unhappy_turns: i32,
+	/// 0x1c8, food, shields and commerce of its tiles [likely]
+	#[save(at = 0x1c8)]
+	pub tile_yields: [i32; 3],
+	/// 0x1d4, 0 from the constructor; the production queue's row chosen on
+	/// the city screen
+	#[save(at = 0x1d4)]
+	pub queue_row: i32,
+	/// 0x1d8, where its new units go [community: C3X's rally point]; -1 in
+	/// a new city and for none
+	#[save(at = 0x1d8)]
+	pub rally_x: i32,
+	/// 0x1dc, read as words
+	#[save(at = 0x1dc)]
+	pub rally_y: i32,
+	/// 0x1e0
+	#[save(at = 0x1e0)]
+	pub name: FixedString<24>,
+	/// 0x1f8, 0 to 9
+	#[save(at = 0x1f8)]
+	pub queue_count: i32,
+	/// 0x1fc
+	#[save(at = 0x1fc)]
+	pub queue: [CityOrder; 9],
+	/// 0x244, what it makes a turn, recomputed; the first is the food it
+	/// eats
+	#[save(at = 0x244)]
+	pub yields: [i32; 12],
+	/// 0x274, the improvements it has
+	pub improvements: Bitmap,
+	/// 0x2b8, set with `improvements`; not saved, a copy of it when read
+	pub improvements_too: Bitmap,
+	/// 0x2fc
+	pub founded: Date,
+	/// 0x36c, its teleports this turn: city_can_teleport (0x004c0f00) wants
+	/// none, 0x004c0ff0 adds one, the upkeep (0x004be999) clears it
+	#[save(at = 0x36c)]
+	#[hash(skip)]
+	pub teleports: i32,
+	/// 0x370, the CITY record's: City::current_record_version as written
+	#[save(at = 0x370)]
+	pub record_version: i32,
+	/// 0x374, the timers' when written
+	#[save(at = 0x374)]
+	pub timer_count: i32,
+	/// 0x378, one timer per improvement
+	#[hash(custom)]
+	pub timer_vector: IntVector,
+	/// 0x388
+	pub ctpg: CityCtpg,
+	/// 0x3b8, added to `shields` toward an improvement [guess]
+	#[save(at = 0x3b8)]
+	pub extra_shields: i32,
+	/// 0x3bc, its animation on the map, as a unit's
+	pub animation: Animation,
+}
+
+impl City {
+	/// The CITY record's version the game writes. Reads skip the timers
+	/// before version 2 (and give one per improvement, 0), set CTPG up
+	/// before 3 and clear extra_shields before 4.
+	pub const current_record_version: i32 = 4;
+
+	// Bits of `status`: civil disorder (set by 0x004bdff0 with
+	// CIVIL_DISORDER, cleared with CIVIL_DISORDER_OVER; C3X's
+	// CSF_Civil_Disorder) and We Love the King Day (set by 0x004be440 with
+	// WELOVEKING, cleared with WELOVEKINGOVER).
+	pub const civil_disorder: u32 = 1;
+	pub const celebrating: u32 = 2;
+
+	// What `order` and the queue's entries are.
+	pub const nothing: i32 = 0;
+	pub const improvement: i32 = 1;
+	pub const unit: i32 = 2;
+	/// The orders its production queue holds (`queue`).
+	pub const queue_capacity: i32 = 9;
+
+	// The vtable's slots (thiscall). The base's are pure from 0x14 on; the
+	// derived class gives them, mostly the AI's. Arguments are by the `ret`.
+	/// (flags)
+	pub const scalar_deleting_destructor: u32 = 0x00;
+	/// (write, bytes): DataIO's
+	pub const serialize: u32 = 0x04;
+	/// (bytes) -> bytes written, 0 on a failure
+	pub const write_slot: u32 = 0x08;
+	/// (bytes) -> bytes read, 0 on a failure
+	pub const read_slot: u32 = 0x0c;
+	/// () -> the records' bytes
+	pub const record_size_slot: u32 = 0x10;
+	/// (): sells the improvements that a better one replaces
+	pub const sell_replaced_slot: u32 = 0x14;
+	/// (): the AI's defence, drafts, rushes and upgrades
+	pub const ai_manage_slot: u32 = 0x18;
+	/// () -> the cheapest of the best attackers (strategy 0) it can build,
+	/// or -1
+	pub const best_attacker_slot: u32 = 0x1c;
+	/// (draftable, offence) -> the cheapest of the best defenders, or -1
+	pub const best_defender_slot: u32 = 0x20;
+	/// () -> the cheapest of the best of strategy 8, or -1
+	pub const best_warship_slot: u32 = 0x24;
+	/// (unit type) -> bool, whether a defender of the type stays in it
+	/// [guess]
+	pub const ai_keeps: u32 = 0x28;
+	/// () -> bool: as many defenders as it wants, fewer with no enemy near
+	/// (`crate::ai::ai_city_slots`)
+	pub const enough_defenders_slot: u32 = 0x2c;
+	/// () -> bool: a tile of its area it controls has pollution or craters
+	pub const has_polluted_tile_slot: u32 = 0x30;
+	/// () -> the tile of its area that it works (1 to 20) that 0x0042b670
+	/// values least of its yield there, or 0: the one it gives up first.
+	pub const worst_worked_tile_slot: u32 = 0x34;
+	/// (a): its citizens put to work anew: its specialists reset, its tiles'
+	/// work started and stopped (city_reset_specialists,
+	/// city_start_working_tile, city_stop_working_tile).
+	pub const assign_citizens_slot: u32 = 0x38;
+	/// (x, y, exact, unit) -> a worker's state for its job on (x, y), or 0
+	pub const instruct_worker_slot: u32 = 0x3c;
+	/// (unit, exact) -> the tile of its area a worker should work, 1 to 20,
+	/// or 0
+	pub const best_worker_tile_slot: u32 = 0x40;
+	/// (exact) -> the tiles of its area, landmass and territory with no
+	/// worker's job
+	pub const tiles_without_jobs_slot: u32 = 0x44;
+	/// () -> the units of its owner of its id's ai_city [likely: whose home
+	/// it is]
+	pub const supported_units_slot: u32 = 0x48;
+	/// (): its production chosen anew if need be, a unit of offence or
+	/// defence rushed
+	pub const rush_unit_slot: u32 = 0x4c;
+	/// (): sets its production to the costliest it can build
+	pub const build_costliest_slot: u32 = 0x50;
+	/// (): another city's wonder taken over, or its production chosen anew
+	pub const take_wonder_slot: u32 = 0x54;
+	/// (ask): the AI's choice of its production
+	pub const ai_set_production_slot: u32 = 0x58;
+	/// () -> the defenders the AI wants in it
+	pub const defenders_wanted_slot: u32 = 0x5c;
+	/// () -> bool: size above Rules::city_level_max_size[1] [likely]
+	pub const is_metropolis_slot: u32 = 0x60;
+	/// () -> bool: above city_level_max_size[0] [likely]
+	pub const is_city_or_larger_slot: u32 = 0x64;
+	/// (flags, holds, ships) -> bool: in a capture-the-flag game, its flags
+	/// and ships
+	pub const flag_needs_slot: u32 = 0x68;
+	/// (unit, type) -> bool: a land defender, or a ship or aircraft with
+	/// room
+	pub const counts_unit_slot: u32 = 0x6c;
+	pub const slot_count: u32 = 0x70 / 4;
+
+	// What `yields` holds, recomputed each turn: the food its citizens eat,
+	// the shields wasted and the commerce lost to corruption, the food over,
+	// the shields and commerce left, the commerce's luxury, science and tax,
+	// and the luxury, science and tax its specialists add.
+	pub const food_eaten: u32 = 0;
+	pub const shield_waste: u32 = 1;
+	pub const corruption: u32 = 2;
+	pub const food_surplus: u32 = 3;
+	pub const shields_net: u32 = 4;
+	pub const commerce_net: u32 = 5;
+	pub const luxury: u32 = 6;
+	pub const science: u32 = 7;
+	pub const tax: u32 = 8;
+	pub const specialist_luxury: u32 = 9;
+	pub const specialist_science: u32 = 10;
+	pub const specialist_tax: u32 = 11;
+
+	// The causes of `unhappiness` (C3X's names).
+	pub const unhappy_no_reason: u32 = 0;
+	pub const unhappy_crowding: u32 = 1;
+	pub const unhappy_war_weariness: u32 = 2;
+	pub const unhappy_aggression: u32 = 3;
+	pub const unhappy_propaganda: u32 = 4;
+	pub const unhappy_draft: u32 = 5;
+	pub const unhappy_oppression: u32 = 6;
+	pub const unhappy_this_city_improvements: u32 = 7;
+	pub const unhappy_other_city_improvements: u32 = 8;
+	pub const unhappy_causes: u32 = 9;
+}
+
+/// A city's walk for the value hash: its fields but the vector, the bytes
+/// nothing writes and the teleports, then its timers and its citizens'
+/// objects. Occupied slots retain the list-item base until unlink, so the
+/// citizens walked are those its list holds, in slot order; they live in
+/// the game's arena, which the walk is given.
+pub struct CityWalk<'a> {
+	pub city: &'a City,
+	pub citizens: &'a Arena<Citizen>,
+}
+
+impl Visit for CityWalk<'_> {
+	fn visit(&self, h: &mut Hasher<'_>) {
+		let city = self.city;
+		h.fields(city);
+		h.vector("timers", city.timer_vector.items_or_none());
+		h.group("citizen_objects", |h| {
+			for id in 0..=city.citizens.last {
+				if let Some(citizen) = city.citizens.object(id) {
+					h.at(i64::from(id), &self.citizens[citizen]);
+				}
+			}
+		});
+	}
+}
+
+/// A city by id in a list of cities.
+pub fn find_city(cities: &IdList<CityRef>, id: i32) -> Option<CityRef> {
+	cities.object(id)
+}
+
+/// An entry of one of a player's or the game's arrays by a landmass, a
+/// building or a unit type that a save gives (a city's tile's landmass, its
+/// order's id): none where the array is absent or does not reach it, where
+/// the original reads and writes past it.
+pub(crate) fn entry_at<T>(array: &mut Option<Vec<T>>, i: i32) -> Option<&mut T> {
+	array.as_mut()?.get_mut(i as u32 as usize)
+}
+
+/// Whether `player` knows the tech of worker job `job` (the road's 3, the
+/// railroad's 4), as a city's tile's roads ask it. A scenario without the
+/// job's TFRM record (an edited one of fewer records, or none) asks no tech
+/// for it, where the original reads past its records or through null.
+pub(crate) fn knows_job_tech(gs: &crate::state::GameState, player: i32, job: i32) -> bool {
+	match gs
+		.scenario
+		.worker_jobs
+		.as_deref()
+		.and_then(|jobs| jobs.get(job as u32 as usize))
+	{
+		Some(job) => crate::player::Player::has_tech(gs, player, job.required_tech),
+		None => true,
+	}
+}
+
+/// The CTZN record of a citizen's kind; none for a kind past the
+/// scenario's, an edited save's citizen, whose yields, corruption and
+/// construction are then none, where the original reads past the records.
+pub(crate) fn citizen_kind(
+	gs: &crate::state::GameState,
+	z: CitizenRef,
+) -> Option<&crate::biq::citizen::Citizen> {
+	gs.scenario
+		.citizens
+		.as_deref()
+		.and_then(|kinds| kinds.get(gs.citizens[z].worker_type as u32 as usize))
+}
+
+/// The player of a citizen's nation (Civilization::player), -1 where no
+/// player plays it; a race past the scenario's civilizations, an edited
+/// save's citizen, is no player's, where the original reads past the
+/// records.
+pub(crate) fn nation_of(gs: &crate::state::GameState, race: i32) -> i32 {
+	gs.scenario
+		.civilizations
+		.as_deref()
+		.and_then(|civs| civs.get(race as u32 as usize))
+		.map_or(-1, |civ| civ.player(gs))
+}
+
+/// A citizen by id in a city's list of citizens.
+pub fn find_citizen(citizens: &IdList<CitizenRef>, id: i32) -> Option<CitizenRef> {
+	citizens.object(id)
+}
+
+/// The cities' production queues' operations: an entry set (op 1, the
+/// count grown where it is at or past it) or removed (op 0).
+pub mod cities {
+	pub const queue_remove: i32 = 0;
+	pub const queue_put: i32 = 1;
+}

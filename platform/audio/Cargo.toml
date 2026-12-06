@@ -2,15 +2,11 @@
 name = "civ3-audio"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
 publish = false
 
 [dependencies]
 civ3-core = { path = "../core" }
 civ3-io = { path = "../io" }
-cxx = "=1.0.205"
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
 slotmap = "1.1"
 symphonia = { version = "0.5.5", default-features = false, features = ["wav", "pcm", "adpcm", "mp3"] }
-
-[build-dependencies]
-cxx-build = "=1.0.205"

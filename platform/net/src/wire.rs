@@ -1,11 +1,7 @@
 //! Protocol 4. All game text, including embedded NULs, is counted bytes.
-use crate::bridge::ffi::Options;
-use crate::{Address, BuildIdentity, Description, Member, PlayerInfo, Reason, Status};
+use crate::{Address, BuildIdentity, Description, Member, Options, PlayerInfo, Reason, Status};
 
 pub const PROTOCOL: u32 = 4;
-pub fn protocol_version() -> u32 {
-	PROTOCOL
-}
 // A save is sent in one reliable message by 0x00493300. Protocol 4 reserves
 // additional packet space for the envelope and bounds smaller fields separately.
 pub const MAX_MESSAGE: usize = 64 << 20;
@@ -103,9 +99,9 @@ impl Reader<'_> {
 	}
 	fn reason(&mut self) -> Option<Reason> {
 		match self.byte()? {
-			0 => Some(Reason::left),
-			1 => Some(Reason::connection_lost),
-			2 => Some(Reason::session_ended),
+			0 => Some(Reason::Left),
+			1 => Some(Reason::ConnectionLost),
+			2 => Some(Reason::SessionEnded),
 			_ => None,
 		}
 	}
@@ -196,11 +192,11 @@ impl Packet {
 			kind::JOIN => {
 				let b = r.build()?;
 				if b != options.build {
-					return Some(Incoming::OtherBuild(b, Status::other_build));
+					return Some(Incoming::OtherBuild(b, Status::OtherBuild));
 				}
 				let allowed = r.flag()?;
 				if !comparable_key(&b.key) && !(options.allow && allowed) {
-					return Some(Incoming::OtherBuild(b, Status::uncompared_build));
+					return Some(Incoming::OtherBuild(b, Status::UncomparedBuild));
 				}
 				Self::Join(b, allowed, r.info()?, r.bytes(MAX_MESSAGE)?)
 			}
@@ -228,14 +224,14 @@ impl Packet {
 			kind::REFUSE => {
 				let raw = r.word()?;
 				let why = [
-					Status::no_session,
-					Status::session_full,
-					Status::other_build,
-					Status::uncompared_build,
+					Status::NoSession,
+					Status::SessionFull,
+					Status::OtherBuild,
+					Status::UncomparedBuild,
 				]
 				.into_iter()
-				.find(|s| s.repr as u32 == raw)
-				.unwrap_or(Status::not_allowed);
+				.find(|&s| s as u32 == raw)
+				.unwrap_or(Status::NotAllowed);
 				Self::Refuse(why, r.bytes(MAX_MESSAGE)?, r.build()?)
 			}
 			kind::JOINED => Self::Joined(r.member()?),
@@ -275,7 +271,7 @@ impl Packet {
 			}
 			Self::Refuse(why, reply, build) => {
 				w.byte(kind::REFUSE);
-				w.word(why.repr as u32);
+				w.word(*why as u32);
 				w.bytes(reply);
 				w.build(build);
 			}
@@ -286,7 +282,7 @@ impl Packet {
 			Self::Left(id, why) => {
 				w.byte(kind::LEFT);
 				w.word(*id);
-				w.byte(why.repr);
+				w.byte(*why as u8);
 			}
 			Self::Send(id, data) => {
 				w.byte(kind::SEND);
@@ -307,7 +303,7 @@ impl Packet {
 			}
 			Self::End(why) => {
 				w.byte(kind::END);
-				w.byte(why.repr);
+				w.byte(*why as u8);
 			}
 			Self::Bye => w.byte(kind::BYE),
 			Self::Rejoin(id) => {
@@ -446,13 +442,13 @@ mod tests {
 		// Another protocol's join is refused from its identity alone, whatever follows.
 		let old = b"\x01\x03\0\0\0\x04\0\0\0abcd\0\x01\0\0\0J\0\0\0\0\0\0\0\0\0";
 		assert!(matches!(Packet::decode(old, true, &opt),
-			Some(Incoming::OtherBuild(b, Status::other_build)) if b.protocol == 3));
+			Some(Incoming::OtherBuild(b, Status::OtherBuild)) if b.protocol == 3));
 		let mut refusal = Writer(vec![kind::REFUSE]);
 		refusal.word(u32::MAX);
 		refusal.bytes(b"no");
 		refusal.build(&opt.build);
 		assert!(matches!(Packet::decode(&refusal.0, false, &opt),
-			Some(Incoming::Packet(Packet::Refuse(Status::not_allowed, reply, _))) if reply == b"no"));
+			Some(Incoming::Packet(Packet::Refuse(Status::NotAllowed, reply, _))) if reply == b"no"));
 	}
 
 	#[test]

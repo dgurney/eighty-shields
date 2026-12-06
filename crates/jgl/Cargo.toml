@@ -1,0 +1,17 @@
+[package]
+name = "civ3-jgl"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+civ3-autotest = { path = "../../platform/autotest" }
+civ3-base = { path = "../base" }
+civ3-core = { path = "../../platform/core" }
+civ3-io = { path = "../../platform/io" }
+civ3-render2d = { path = "../../platform/render2d" }
+civ3-window = { path = "../../platform/window" }
+
+[dev-dependencies]
+font-test-data = "0.10"
+rand_mt = { version = "6.1", default-features = false }

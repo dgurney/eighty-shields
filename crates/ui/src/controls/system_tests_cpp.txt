@@ -1,0 +1,62 @@
+start 0 mode 0
+parent 0: rect 0 0 0 0 area 0 0 400 300 flags 0x80000000 style 0x4
+button constructed: id 0 text <null> tip <null> hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852
+button 0: rect 0 0 0 0 area 10 20 90 44 flags 0x1000220 style 0x5 / id 7 text &Fire tip <null> hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852
+tooltip 0: id 7 text &Fire tip Shoot hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852
+parent controls 0
+button painted: 80x24x16 a310a73a389b119e
+button hovered: id 7 text &Fire tip Shoot hovered 1 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 a310a73a389b119e
+button pressed: id 7 text &Fire tip Shoot hovered 1 pressed 1 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 72da51f227867c9e
+button released: id 7 text &Fire tip Shoot hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 a310a73a389b119e
+button restyled 0 0: id 7 text Hold &Fire tip Shoot hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 4f427add521d0ae6
+parent: 400x300x8 c9b44f1429493525
+toggle 0: rect 0 0 0 0 area 100 20 180 44 flags 0x1008220 style 0x5 / id 8 text Toggle tip <null> hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852
+toggle 0: id 8 text Toggle tip <null> hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 9ef1a7d243ecb34a
+toggle 1: id 8 text Toggle tip <null> hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 9ef1a7d243ecb34a
+button closed 0: rect 0 0 0 0 area 10 20 90 44 flags 0x1000220 style 0x4 parent controls 0
+button freed: parent controls 0
+menu 0 adds [0, 0, 0, 0, 0, 0, 1, 3] disabled 0 checked 0 hidden 0 finds [3, -1]: count 6 text_width 92 row_height 0 chosen -1 rows 5 dirty 1 scale 1 1 1 [1 Open <null> 0x1 O 0] [2 Save Ctrl+S 0xb - 0] [3 <null> <null> 0x5 - 0] [4 Exit Alt+F4 0x1 x 0] [5 Marked <null> 0x9 - 1] [6 Gone <null> 0x0 - 0]
+menu running: rect 0 0 0 0 area 51 61 165 148 flags 0x0 style 0x5
+menu shown: 114x87x16 db6f0ee5c0300f07
+down 1: chosen 0
+down 1: chosen 1
+menu chosen: 114x87x16 4741365403ca7e2a
+x 1: chosen 3
+menu ran 3 get_chosen 3: rect 0 0 0 0 area 51 61 165 148 flags 0x0 style 0x4 count 6 text_width 92 row_height 0 chosen 3 rows 5 dirty 0 scale 1 1 1 [1 Open <null> 0x1 O 0] [2 Save Ctrl+S 0xb - 0] [3 <null> <null> 0x5 - 0] [4 Exit Alt+F4 0x1 x 0] [5 Marked <null> 0x9 - 1] [6 Gone <null> 0x0 - 0]
+field 0: rect 0 0 0 0 area 10 60 210 84 flags 0x102020 style 0x4 / text  caret 0 selection 0 first 0 changed 0 length 40 modifiers 0 flags 0
+set: text Hello brave new world caret 21 selection 0 first 0 changed 0 length 40 modifiers 0 flags 0
+home 1: text Hello brave new world caret 0 selection 0 first 0 changed 0 length 40 modifiers 0 flags 0 200x24x16 284eba1f67aa8301
+ctrl+right 1: text Hello brave new world caret 6 selection 6 first 0 changed 0 length 40 modifiers 2 flags 0 200x24x16 284eba1f67aa8301
+ctrl+right 1: text Hello brave new world caret 12 selection 12 first 0 changed 0 length 40 modifiers 2 flags 0 200x24x16 284eba1f67aa8301
+shift+right 1: text Hello brave new world caret 13 selection 12 first 0 changed 0 length 40 modifiers 1 flags 0 200x24x16 7bdaf8af9886d865
+shift+ctrl+right 1: text Hello brave new world caret 16 selection 12 first 0 changed 0 length 40 modifiers 3 flags 0 200x24x16 6fa25d13669b0bed
+delete 1: text Hello brave world caret 12 selection 12 first 0 changed 0 length 40 modifiers 0 flags 0 200x24x16 57521d92231eb79d
+left 1: text Hello brave world caret 11 selection 11 first 0 changed 0 length 40 modifiers 0 flags 0 200x24x16 57521d92231eb79d
+backspace 1: text Hello brav world caret 10 selection 10 first 0 changed 0 length 40 modifiers 0 flags 0 200x24x16 0d67e0bc3bd0dfe5
+end 1: text Hello brav world caret 16 selection 16 first 0 changed 0 length 40 modifiers 0 flags 0 200x24x16 0d67e0bc3bd0dfe5
+ctrl+left 1: text Hello brav world caret 10 selection 10 first 0 changed 0 length 40 modifiers 2 flags 0 200x24x16 0d67e0bc3bd0dfe5
+char A 1: text Hello bravA world caret 11 selection 11 first 0 changed 1 length 40 modifiers 2 flags 0
+char B 1: text Hello bravAB world caret 12 selection 12 first 0 changed 1 length 40 modifiers 2 flags 0
+char C 1: text Hello bravABC world caret 13 selection 13 first 0 changed 1 length 40 modifiers 2 flags 0
+keypad + 1: text Hello bravABC+ world caret 14 selection 14 first 0 changed 1 length 40 modifiers 2 flags 0
+tab 0: text Hello bravABC+ world caret 14 selection 14 first 0 changed 1 length 40 modifiers 2 flags 0
+field painted: 200x24x16 153921b9d10404d0
+field focused: text Hello bravABC+ world caret 14 selection 14 first 0 changed 0 length 40 modifiers 2 flags 0 200x24x16 153921b9d10404d0
+lines 0: rect 0 0 0 0 area 10 120 130 184 flags 0x102020 style 0x4 / text The quick brown fox jumps over the lazy dog and keeps on running far away caret 73 selection 0 first 0 changed 0 length 200 modifiers 0 flags 1 120x64x16 035c3555583b1767
+home 1: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 0 selection 0 first 0 changed 0 length 200 modifiers 0 flags 1 120x64x16 dd4870e3353d92a0
+up 1: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 0 selection 0 first 0 changed 0 length 200 modifiers 0 flags 1 120x64x16 dd4870e3353d92a0
+up 1: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 0 selection 0 first 0 changed 0 length 200 modifiers 0 flags 1 120x64x16 dd4870e3353d92a0
+down 1: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 10 selection 10 first 0 changed 0 length 200 modifiers 0 flags 1 120x64x16 dd4870e3353d92a0
+end 1: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 73 selection 73 first 5 changed 0 length 200 modifiers 0 flags 1 120x64x16 52bf3887d46e1343
+shift+up 1: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 63 selection 73 first 5 changed 0 length 200 modifiers 1 flags 1 120x64x16 02b383ff87feeb0c
+pressed: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 61 selection 61 first 5 changed 0 length 200 modifiers 1 flags 1
+chosen: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 73 selection 61 first 5 changed 0 length 200 modifiers 1 flags 1 120x64x16 dd4870e3353d92a0
+check box [0, 0, 0] 0: rect 0 0 0 0 area 20 100 140 160 flags 0x1100120 style 0x5 / marks [1, 0, 4] by id 0 any true selected 0x5 hovered -1 cursor 0 120x60x16 c64484fd83258f3a
+press 0: marks [0, 0, 4] by id 0 any true selected 0x4 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
+key 0x28 1: marks [0, 0, 4] by id 0 any true selected 0x4 hovered -1 cursor 1 120x60x16 fee55e6ecda0edc6
+key 0x20 1: marks [0, 2, 4] by id 2 any true selected 0x6 hovered -1 cursor 1 120x60x16 fee55e6ecda0edc6
+key 0x26 1: marks [0, 2, 4] by id 2 any true selected 0x6 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
+key 0xd 0: marks [0, 2, 4] by id 2 any true selected 0x6 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
+by id: marks [0, 2, 0] by id 2 any true selected 0x2 hovered -1 cursor 0
+set: marks [1, 0, 4] by id 0 any true selected 0x5 hovered -1 cursor 0 120x60x16 c64484fd83258f3a
+parent: 400x300x8 c9b44f1429493525

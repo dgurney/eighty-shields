@@ -3,9 +3,9 @@
 # built from. The app carries the install in Contents/Resources/game and the
 # libraries the executable needs from outside macOS (Homebrew's) in
 # Contents/Frameworks, so it runs from anywhere. It writes nothing inside
-# itself: settings, saves and screenshots go to
-# ~/Library/Application Support/Civ3Remaster (src/main.cpp). `ninja app` in a
-# macOS build runs this.
+# itself: settings, saves and screenshots go to ~/Library/Application
+# Support/Civ3Remaster (crates/app/src/main.rs). `ninja app` in a macOS build
+# runs this.
 #
 # Signs ad hoc, or with $CODESIGN_IDENTITY.
 #

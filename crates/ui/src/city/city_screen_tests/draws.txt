@@ -1,0 +1,22 @@
+# Expected city screen draw digests on committed saves: save, city id, and
+# FNV-1a 64 surface pixel digests after luxuries, food/shield stocks, tile
+# yields, and order (type/id) production art.
+benchmark_civ3complete.SAV 0 luxuries=86c9d59113a8d69b stocks=de92b17946a6daa1 yields=15608aee189855c8 order=1/29 art=18439d8136fca670
+benchmark_civ3complete.SAV 1 luxuries=948bf86f8e744c42 stocks=b3121ab45d3aa311 yields=302776569a4abb00 order=1/76 art=973a45883cc5f6b6
+benchmark_civ3complete.SAV 2 luxuries=7056cbb2c0e5e53c stocks=b0b3837900209d03 yields=ecfff7723197755a order=1/76 art=973a45883cc5f6b6
+benchmark_civ3complete.SAV 3 luxuries=948bf86f8e744c42 stocks=3933dbe708cb03df yields=d73cbddc822cdae6 order=1/50 art=68188765d60e04b8
+rome_city_fate.SAV 0 luxuries=3fe01b4acfe22325 stocks=de92b17946a6daa1 yields=ccdfd59518bc3418 order=2/16 art=d8b69a31215c4911
+rome_city_fate.SAV 1 luxuries=3fe01b4acfe22325 stocks=b3121ab45d3aa311 yields=5eb3f118d02d9080 order=2/6 art=1b5a9d6807536207
+rome_city_fate.SAV 2 luxuries=3fe01b4acfe22325 stocks=b0b3837900209d03 yields=53a59dec2764664b order=2/6 art=2b00d1e47615e484
+rome_city_fate.SAV 3 luxuries=3fe01b4acfe22325 stocks=3933dbe708cb03df yields=b75f4217657e2d67 order=2/121 art=2b48b0c599bf465b
+iroquois_democracy_war_weary.SAV 0 luxuries=741b7fa14427773a stocks=de92b17946a6daa1 yields=2decac3218920579 order=1/6 art=314186e5261b5722
+iroquois_democracy_war_weary.SAV 1 luxuries=70e961df10bc3f8d stocks=7c5ead4e8072ad65 yields=269c663b520114d8 order=2/15 art=60f588f784ffb91c
+iroquois_democracy_war_weary.SAV 2 luxuries=988e33fb9f589088 stocks=b0b3837900209d03 yields=8a03241e23eb5a48 order=2/14 art=cec4c1bc39c2970b
+iroquois_democracy_war_weary.SAV 3 luxuries=5bfd475e3507c35b stocks=3933dbe708cb03df yields=7a4f97b9b9cd0665 order=2/74 art=0006039c87a374b3
+celts_space_race.SAV 0 luxuries=94496cd19fd66d06 stocks=a797128fb8802561 yields=05482c2d3d19951b order=1/70 art=b4148d8e3923e613
+celts_space_race.SAV 1 luxuries=948bf86f8e744c42 stocks=b3121ab45d3aa311 yields=b1fba8b1a2a749d4 order=2/42 art=c130835a5ac50fdb
+celts_space_race.SAV 2 luxuries=90f23f68b336125b stocks=b0b3837900209d03 yields=792f24c35480617a order=2/62 art=b1be0dc9a770d6dd
+celts_space_race.SAV 3 luxuries=90f23f68b336125b stocks=3933dbe708cb03df yields=6109192771731852 order=2/62 art=b1be0dc9a770d6dd
+huns_plague_resources.SAV 0 luxuries=921aeccaf104b2a9 stocks=de92b17946a6daa1 yields=1564832bd1f74732 order=2/20 art=c0a6ca00ebc6b4cd
+huns_plague_resources.SAV 1 luxuries=921aeccaf104b2a9 stocks=b3121ab45d3aa311 yields=4b61b687c4d08184 order=2/1 art=113c963b68258df2
+huns_plague_resources.SAV 2 luxuries=921aeccaf104b2a9 stocks=b0b3837900209d03 yields=f834c59cd2c3c6e2 order=2/1 art=113c963b68258df2

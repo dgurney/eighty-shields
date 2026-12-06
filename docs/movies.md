@@ -1,125 +1,52 @@
 # Movies (Bink)
 
-The original game plays Bink 1 movies through `binkw32.dll`. The remaster
-replaces that dependency with `platform::movie`, backed by the Rust
-`civ3-movie` crate, FFmpeg (demuxing and decoding), and SDL3 (audio output). The intro
-(`Art\Movies\CivComplete.bik`) and end-of-game movies (`victory_movie.bik`,
-`race.bik`) play with sound, and any key or click skips them as in the
-original.
+`civ3-movie` replaces `binkw32.dll` using FFmpeg (demuxing and decoding) and
+SDL3 (audio playback via `civ3_audio::playback::Playback`). It plays the intro
+(`Art\Movies\CivComplete.bik`) and victory movies (`victory_movie.bik`,
+`race.bik`); any key or click skips playback.
 
-| File | What |
+## Files
+
+| Path | Role |
 |---|---|
-| `civ3/engine/graphics/movies.cpp` | `civ3::MoviePlayer` (original `0x0062ba10`..`0x0062bb84`): runs the game's playback and input-skip loop over `platform::movie`. |
-| `platform/include/platform/movie.h`, `platform/src/video/movie.cpp` | Game-facing API and C++ adapters for the virtual display, file paths, and shared SDL audio output. |
-| `platform/movie/` | FFmpeg resource ownership, YUV-to-RGB conversion, blitting, the audio-driven playback clock, and the WAV dump. |
+| `crates/ui/src/engine/graphics/movies.rs` | `MoviePlayer`: playback and input-skip loop |
+| `platform/movie/src/lib.rs`, `playback.rs` | Public API (`open`, `Playback`), screen presentation, audio output |
+| `platform/movie/src/ffmpeg.rs`, `video.rs`, `clock.rs`, `wav.rs` | FFmpeg wrappers, BT.601 YUV→XRGB8888 conversion, audio clock, WAV dump |
 
-## How the game plays movies
+## Decoding and presentation
 
-`civ3::MoviePlayer::play(path, x, y, ...)` opens a `platform::movie::Playback`
-at window-relative offset `(x, y)`, hides the cursor, and loops until the
-movie finishes or input clears `key_swallowed`:
-
-```cpp
-playback = platform::movie::open(path, x, y);
-show_cursor(false);
-for (;;) {
-    while (platform::movie::waiting(*playback)) {
-        engine::pump_keyboard();
-        engine::pump_mouse();
-    }
-    if (!key_swallowed()) break;
-    if (!(frame() & 0xff)) break;
-}
-show_cursor(true);
-// ~MoviePlayer() calls platform::movie::close(playback)
-```
-
-For the intro, the game first requests a temporary 640×480 display mode. On
-success it plays at `(0, 60)`, letterboxing the 640×360 movie, and restores
-the previous mode afterward. If the mode switch fails, it plays centred in
-the current screen at `((W - 640) / 2, (H - 360) / 2)`.
-
-## Decoding
-
-FFmpeg is always built from a pinned release (`cmake/FFmpeg.cmake`, `n9.1`)
-with only the `bink` demuxer and the `bink`, `binkaudio_dct`,
-and `binkaudio_rdft` decoders enabled (on Windows, FFmpeg comes from
-vcpkg).
-
-The decoder opens the file with `libavformat`'s `bink` demuxer using
-a `file:` URL (preventing a `:` in the install path from being treated as a
-protocol) and skips `avformat_find_stream_info` because the Bink header
-already describes every stream. Video uses FFmpeg's `bink` decoder; the first
-audio track uses `binkaudio_dct` (planar float) or `binkaudio_rdft`
-(interleaved float), matching Bink's default of playing track 0.
-
-`decode_to(n)` reads packets until video frame `n` is decoded, decoding and
-queuing any interleaved audio packets along the way. Bink stores about 0.78 s
-of audio with the first frame and roughly one frame's worth with each
-following frame, keeping the audio queue ahead of video. Frames are only
-read forward; nothing seeks. Decode errors log warnings: a bad
-video frame retains the previous picture (nothing is drawn before the first
-frame succeeds), and a bad audio packet is skipped.
-
-Every shipped Civ3 movie is Bink revision `'i'`, which FFmpeg reports as
-video range (16–235). Conversion to XRGB8888 uses BT.601 in 16.16 fixed
-point, with each chroma sample covering 2×2 pixels; full-range files
-(revision `'k'`) use full-range coefficients.
-
-## Presentation
-
-`platform::movie::frame()` decodes the current 1-based frame, starts playback
-on the first frame, converts the picture into `Playback`'s 32-bit pixel
-buffer, copies the rectangle clipped to the current display mode into
-`display::screen()` at `(x, y)` plus the window origin, and calls
-`display::damage()` and `display::present()`. Movies bypass JGL, matching
-the original `BinkBuffer`.
+- FFmpeg is built from a pinned release (`cmake/FFmpeg.cmake`, or vcpkg on
+  Windows) with only the `bink` demuxer and `bink`, `binkaudio_dct`, and
+  `binkaudio_rdft` decoders enabled.
+- Files open with a `file:` URL (avoiding protocol parsing on paths with `:`)
+  and skip `avformat_find_stream_info` since Bink headers describe all streams.
+  Track 0 audio is decoded and queued as packets are read forward.
+- Revision `'i'` (all shipped movies) converts with video-range BT.601 (16–235);
+  revision `'k'` uses full range. Bad video frames retain the previous image;
+  bad audio packets are skipped.
+- `Playback::frame` blits the decoded rectangle directly into the virtual
+  screen buffer (`civ3_window::display::with_screen`), bypassing JGL. The intro
+  temporarily requests a 640×480 mode (letterboxed at `(0, 60)`) and centers
+  in the current resolution if the switch fails.
 
 ## Sound and timing
 
-- **Audio output.** Decoded float32 audio goes to SDL's default playback
-  device (`SDL_OpenAudioDeviceStream`) at the movie's sample rate and channel
-  count. The game's in-game volume sliders do not affect movies, as in the
-  original. If no audio driver or device is available, or the device does
-  not open within 2 seconds (`docs/audio.md`, "Output"), the movie plays
-  silently on the wall clock.
-- **Clock.** Frame `k` (0-based from the first decoded frame) is due at
-  `k * fps_den / fps_num` seconds. The clock tracks audio playback:
-  - SDL's stream get-callback records how many bytes the device
-    has consumed and when. Between callbacks, steady-clock wall time
-    interpolates, minus one device buffer of latency.
-  - Callbacks that consume no new data (audio ended or starved) leave the
-    anchor unchanged so wall time carries playback forward without stalling.
-  - Frame 1 stays displayed until the device pulls its first buffer, for at
-    most 0.25 s.
-  - The clock is monotonic and never runs backwards.
-- **Pacing.** `platform::movie::waiting()` returns `true` while the next frame is
-  due in the future, sleeping up to 2 ms per call so
-  `MoviePlayer::play()` pumps input without spinning a core. Frames are never
-  skipped; if decoding falls behind, the next frame renders immediately.
-- **Teardown.** `platform::movie::close()` destroys the `Playback` and its
-  SDL audio stream, stopping sound immediately.
+- Audio plays at native sample rate and channel count without game volume
+  scaling. If no audio device opens within 2 seconds (`docs/audio.md`), the
+  movie plays silently on the wall clock.
+- The playback clock is monotonic and audio-driven: SDL's audio callback tracks
+  consumed bytes, steady-clock wall time interpolates between callbacks (minus
+  one buffer of latency), and frame 1 waits up to 0.25 s for the first pull.
+- `Playback::waiting` sleeps up to 2 ms per call while the next frame is in the
+  future so `MoviePlayer::play` pumps skip input without spinning. Frames are
+  never skipped.
 
-## Settings and debugging aids
+## Settings, debugging, and gaps
 
-- `[General] SkipIntro=1` causes `platform::movie::open` to return `nullptr`
-  for `CivComplete.bik`, skipping the intro.
-- `CIV3R_DETERMINISTIC=1` skips all movies, since movie pacing tracks the
-  audio device rather than the virtual clock.
-- `CIV3R_BINK_REPLACE=<file>` opens the specified file (host path starting
-  with `/`, or game-relative path) instead of any movie requested by the
-  game.
-- `CIV3R_BINK_AUDIO_DUMP=<file.wav>` writes the queued movie audio as
-  16-bit PCM WAV, updating the RIFF header on every write so the file stays
-  valid if the game exits mid-movie.
-
-## Known gaps
-
-- Only the first audio track plays (`BinkSetSoundTrack`, `BinkSetVolume`, and
-  `BinkPause` were unused by the original executable and are not needed).
-- Every frame blits the full decoded rectangle rather than dirty rects
-  (trivial at 640×360).
-- Latency estimation assumes one device buffer; sound servers with deeper
-  buffering may show video slightly early.
-- Under SDL's `dummy` audio driver, playback runs ~0.5% fast because the
-  clock follows that driver's consumption rate.
+- `[General] SkipIntro=1`: skips `CivComplete.bik`.
+- `CIV3R_DETERMINISTIC=1`: skips all movies (pacing depends on real audio).
+- `CIV3R_BINK_REPLACE=<file>`: substitutes a host (`/…`) or game-relative file.
+- `CIV3R_BINK_AUDIO_DUMP=<file.wav>`: dumps queued audio as 16-bit PCM WAV.
+- Known gaps: only audio track 0 plays; full frames blit rather than dirty
+  rects; latency assumes one device buffer; under SDL's `dummy` audio driver
+  playback runs ~0.5% fast.

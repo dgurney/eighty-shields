@@ -1,55 +1,30 @@
 //! The gate: every check a push to main needs, as one pool of jobs.
 //!
-//! The trees build side by side. As soon as a tree is built, its ctest, its
-//! session verification and its save round trips start, beside every other
-//! tree's, each a process of its own (ctest, or this tool's `golden verify` and
-//! `golden roundtrip`) whose output goes to a file and shows only if it fails.
+//! The build tree is built with stable Rust and the default C compiler. As soon
+//! as it is built, its ctest, its session verification and its save round trips
+//! start side by side, each a process of its own (ctest, or this tool's `golden
+//! verify` and `golden roundtrip`) whose output goes to a file and shows only if
+//! it fails. Beside them run the tooling's tests and the workspace's formatting
+//! check.
 //! What does the work in them, compiles, links, games and heavy tests, takes the
 //! machine's build and test slots (`crate::slots`), which keep the machine full
 //! but never overloaded. The first job to fail ends all the others.
 //!
 //! A check that passed before on the same inputs passes again without running
-//! (`crate::reuse`): a session per tree, a save's round trip per tree, a tree's
-//! ctest. `--fresh` reuses nothing.
+//! (`crate::reuse`): a session, a save's round trip, the tree's ctest and the
+//! formatting check. `--fresh` reuses nothing.
 //!
 //! A phase's time is its wall span, from its first job's start to its last's end,
 //! which overlaps other phases'; its CPU time is what its processes used.
 
 use crate::{absolute, check, heavy, key, mp, receipt, repo_root, reuse, sessions, verify};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-const USAGE: &str = "usage: golden gate [--no-build] [--full] [--fresh] [<GCC build dir> <Clang build dir>]";
-
-/// Curated per-push session subset for sanitizer builds: 9 SP and 5 MP sessions
-/// (`newgame` and `scenario` select both SP and MP) covering gameplay, UI,
-/// map generation, saves, FFmpeg video, teleports, and ENet multiplayer.
-/// `--full` runs all 134 SP and 35 MP sessions under each sanitizer.
-const SANITIZER_SESSIONS: &[&str] = &[
-    "mode_refresh",
-    "benchmark",
-    "newgame",
-    "telepads",
-    "advisors",
-    "wondermovie",
-    "savedialog",
-    "victory",
-    "scenario",
-    "lan",
-    "directip",
-    "refused",
-];
-
-fn sibling_build(base: &Path, suffix: &str) -> PathBuf {
-    let mut name = base.file_name().unwrap_or_default().to_os_string();
-    name.push("-");
-    name.push(suffix);
-    base.with_file_name(name)
-}
+const USAGE: &str = "usage: golden gate [--no-build] [--fresh] [<build dir>]";
 
 fn check_repo(repo: &Path, build: &Path) -> Result<bool, String> {
     let configured = build.join("CMakeCache.txt").is_file();
@@ -67,78 +42,18 @@ fn check_repo(repo: &Path, build: &Path) -> Result<bool, String> {
     Ok(configured)
 }
 
-fn check_compiler(build: &Path, compiler_id: &str) -> Result<(), String> {
-    let id = check::cached(build, "CIV3_CXX_COMPILER_ID");
-    if id.as_deref() != Some(compiler_id) && !(compiler_id == "Clang" && id.as_deref() == Some("AppleClang")) {
-        return Err(format!("{}: expected compiler {compiler_id}, found {}", build.display(),
-            id.as_deref().unwrap_or("no compiler ID")));
-    }
-    Ok(())
+/// A command that builds or tests the tree, with stable Rust whatever rustup's
+/// default.
+fn stable(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.env("RUSTUP_TOOLCHAIN", "stable");
+    cmd
 }
 
-fn check_sanitizer_setting(build: &Path, expected: &str) -> Result<(), String> {
-    let actual = check::cached(build, "CIV3_SANITIZER").unwrap_or_else(|| "none".into());
-    if actual != expected {
-        return Err(format!("{}: expected CIV3_SANITIZER={expected}, found {actual}", build.display()));
-    }
-    Ok(())
-}
-
-/// A build tree the gate checks, and what it checks there.
-struct Tree {
-    /// `g++`, `clang++ memory` and so on: the start of its phases' names.
-    label: String,
-    dir: PathBuf,
-    cc: &'static str,
-    cxx: &'static str,
-    compiler_id: &'static str,
-    sanitizer: &'static str,
-    /// Only `SANITIZER_SESSIONS`, not all of them.
-    subset: bool,
-    roundtrip: bool,
-}
-
-impl Tree {
-    fn regular(dir: &Path, cc: &'static str, cxx: &'static str, compiler_id: &'static str) -> Tree {
-        Tree { label: cxx.into(), dir: dir.to_owned(), cc, cxx, compiler_id, sanitizer: "none", subset: false, roundtrip: true }
-    }
-
-    fn sanitized(dir: PathBuf, cc: &'static str, cxx: &'static str, compiler_id: &'static str, sanitizer: &'static str, subset: bool) -> Tree {
-        Tree { label: format!("{cxx} {sanitizer}"), dir, cc, cxx, compiler_id, sanitizer, subset, roundtrip: false }
-    }
-
-    fn configure(&self, repo: &Path) -> Command {
-        let mut cmd = Command::new("cmake");
-        cmd.arg("-S").arg(repo).arg("-B").arg(&self.dir)
-            .args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"])
-            .arg(format!("-DCMAKE_C_COMPILER={}", self.cc))
-            .arg(format!("-DCMAKE_CXX_COMPILER={}", self.cxx));
-        if self.sanitizer != "none" {
-            cmd.args(["-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O1 -g1 -DNDEBUG", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O1 -g1 -DNDEBUG"])
-                .arg(format!("-DCIV3_SANITIZER={}", self.sanitizer));
-        }
-        cmd
-    }
-
-    fn ctest(&self, jobs: usize) -> Command {
-        let mut cmd = Command::new("ctest");
-        cmd.arg("--test-dir").arg(&self.dir).args(["--output-on-failure", "--no-tests=error", "--stop-on-failure"]);
-        if self.sanitizer != "none" {
-            // Regular GCC and Clang phases already run json_ban; under MSan
-            // instrumented std::regex over the repo takes minutes while
-            // json_ban_self still exercises the checker binary under sanitizers.
-            cmd.args(["-E", "^json_ban$"]);
-        }
-        cmd.arg("--parallel").arg(jobs.to_string());
-        if self.sanitizer == "address-undefined" {
-            cmd.env("UBSAN_OPTIONS", "print_stacktrace=1:halt_on_error=1");
-        }
-        cmd
-    }
-
-    fn sessions_phase(&self) -> String {
-        format!("{} {}", self.label, if self.subset { "session subset" } else { "session hashes" })
-    }
+fn configure(repo: &Path, build: &Path) -> Command {
+    let mut cmd = stable("cmake");
+    cmd.arg("-S").arg(repo).arg("-B").arg(build).args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"]);
+    cmd
 }
 
 /// The lines of a job's output worth showing when it fails: from ninja's first
@@ -155,8 +70,8 @@ fn shown(log: &Path) -> String {
 struct Pending {
     key: String,
     fields: Vec<(String, String)>,
-    /// The tree whose executable it ran, and that executable's key when it began.
-    executable: Option<(PathBuf, String)>,
+    /// The key of the executable it ran, when it began.
+    executable: Option<String>,
     /// Kept only if the inputs key did not change during the run.
     inputs: bool,
 }
@@ -164,6 +79,7 @@ struct Pending {
 /// What the phases of one run share.
 struct Gate {
     repo: PathBuf,
+    build: PathBuf,
     start: Instant,
     work: PathBuf,
     /// A copy of this tool, which the jobs run: `cargo test` may build the original
@@ -318,56 +234,79 @@ impl Gate {
         }
     }
 
+    /// A check of the source alone, keyed by the inputs key, the toolchain's
+    /// identity (what `identity`'s commands print) and `own`: it runs `cmd`
+    /// unless it passed before under that key.
+    fn source_check(&self, phase: &str, identity: &[&[&str]], own: &[(String, String)], cmd: &mut Command) {
+        let from = self.now();
+        let keyed = match (&self.inputs, toolchain_identity(identity)) {
+            (Some(inputs), Ok(identity)) => {
+                let mut fields = vec![("kind".to_owned(), phase.to_owned()), ("inputs".to_owned(), inputs.clone()),
+                    ("toolchain".to_owned(), identity), ("environment".to_owned(), self.environment.clone())];
+                fields.extend(own.iter().cloned());
+                let refs: Vec<(&str, &str)> = fields.iter().map(|(n, v)| (n.as_str(), v.as_str())).collect();
+                Some((reuse::key(&refs), fields))
+            }
+            _ => None,
+        };
+        if let Some((key, _)) = &keyed && self.reused(key) {
+            self.pass(phase, from, 0.0, Some((0, 1)));
+            return;
+        }
+        if let Some(cpu) = self.job(phase, &self.log(phase), cmd) {
+            if let Some((key, fields)) = keyed {
+                self.pending.lock().unwrap().push(Pending { key, fields, executable: None, inputs: true });
+            }
+            self.pass(phase, from, cpu, Some((1, 0)));
+        }
+    }
+
+    /// The workspace's formatting, with stable's rustfmt.
+    fn format_check(&self) {
+        let mut cmd = Command::new("cargo");
+        cmd.args(["+stable", "fmt", "--all", "--check", "--manifest-path"]).arg(self.repo.join("Cargo.toml"));
+        self.source_check("rustfmt check", &[&["cargo", "+stable", "fmt", "--version"]], &[], &mut cmd);
+    }
+
     /// Configures the tree where it isn't and builds it; whether it is ready
     /// for its tests.
-    fn build(&self, t: &Tree) -> bool {
-        let phase = format!("{} build", t.label);
-        let configured = match check_repo(&self.repo, &t.dir).and_then(|c| {
-            if c { check_sanitizer_setting(&t.dir, t.sanitizer)?; }
-            Ok(c)
-        }) {
+    fn build(&self) -> bool {
+        let phase = "build";
+        let configured = match check_repo(&self.repo, &self.build) {
             Ok(c) => c,
             Err(e) => {
-                self.fail(&phase, &e, None);
+                self.fail(phase, &e, None);
                 return false;
             }
         };
         if !self.skip_build {
             let from = self.now();
-            let log = self.log(&phase);
+            let log = self.log(phase);
             let mut cpu = 0.0;
             if !configured {
-                let Some(c) = self.job(&phase, &log, &mut t.configure(&self.repo)) else { return false };
+                let Some(c) = self.job(phase, &log, &mut configure(&self.repo, &self.build)) else { return false };
                 cpu += c;
             }
-            let mut build = Command::new("cmake");
-            build.arg("--build").arg(&t.dir).arg("--parallel").arg(self.jobs.to_string());
-            let Some(c) = self.job(&phase, &log, &mut build) else { return false };
+            let mut build = stable("cmake");
+            build.arg("--build").arg(&self.build).arg("--parallel").arg(self.jobs.to_string());
+            let Some(c) = self.job(phase, &log, &mut build) else { return false };
             cpu += c;
-            self.pass(&phase, from, cpu, None);
-        }
-        if let Err(e) = check_compiler(&t.dir, t.compiler_id).and_then(|()| check_sanitizer_setting(&t.dir, t.sanitizer)) {
-            self.fail(&phase, &e, None);
-            return false;
+            self.pass(phase, from, cpu, None);
         }
         !self.stopping()
     }
 
     /// What every result of the tree is keyed by besides itself, and the tree's
     /// executable's key (None where it can't be keyed, so nothing of it is reused).
-    fn keys(&self, t: &Tree) -> Result<(Vec<(String, String)>, Option<String>), String> {
-        let game = check::cached(&t.dir, "CIV3_DIR").map(PathBuf::from)
+    fn keys(&self) -> Result<(Vec<(String, String)>, Option<String>), String> {
+        let game = check::cached(&self.build, "CIV3_DIR").map(PathBuf::from)
             .unwrap_or_else(|| std::env::var_os("CIV3_DIR").map_or_else(|| self.repo.join("game_gog"), PathBuf::from));
-        let mut hashes = reuse::FileHashes::load(t.dir.join("civ3-gate-hashes.txt"));
-        let exe = reuse::executable(&t.dir, &self.repo, check::ON, &mut hashes)?.map(|(k, _)| k);
-        hashes.save();
+        let exe = executable_key(&self.build, &self.repo)?;
         let common = vec![
             ("tester".to_owned(), self.tester.clone()),
             ("environment".to_owned(), self.environment.clone()),
             ("game".to_owned(), reuse::game(&game)?),
-            ("compiler".to_owned(), t.compiler_id.to_owned()),
-            ("sanitizer".to_owned(), t.sanitizer.to_owned()),
-            ("stamp comparable".to_owned(), reuse::stamp_comparable(&t.dir).to_string()),
+            ("stamp comparable".to_owned(), reuse::stamp_comparable(&self.build).to_string()),
         ];
         Ok((common, exe))
     }
@@ -385,39 +324,41 @@ impl Gate {
         !self.fresh && self.store.has(key)
     }
 
-    fn keep(&self, t: &Tree, exe: &str, key: String, fields: Vec<(String, String)>, inputs: bool) {
-        self.pending.lock().unwrap().push(Pending { key, fields, executable: Some((t.dir.clone(), exe.to_owned())), inputs });
+    fn keep(&self, exe: &str, key: String, fields: Vec<(String, String)>, inputs: bool) {
+        self.pending.lock().unwrap().push(Pending { key, fields, executable: Some(exe.to_owned()), inputs });
     }
 
-    fn ctest(&self, t: &Tree, common: &[(String, String)], exe: Option<&str>) {
-        let phase = format!("{} ctest", t.label);
+    fn ctest(&self, common: &[(String, String)], exe: Option<&str>) {
+        let phase = "ctest";
         let from = self.now();
-        let mut cmd = t.ctest(self.jobs);
+        let mut cmd = stable("ctest");
+        cmd.arg("--test-dir").arg(&self.build).args(["--output-on-failure", "--no-tests=error", "--stop-on-failure"])
+            .arg("--parallel").arg(self.jobs.to_string());
         let mut args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         args.extend(cmd.get_envs().map(|(k, v)| format!("{}={}", k.to_string_lossy(), v.map(|v| v.to_string_lossy().into_owned()).unwrap_or_default())));
         // The tests read the whole repository (json_ban, the scripts' tests), so
         // they are keyed by its inputs key besides the tree.
-        let keyed = match (exe, &self.inputs, reuse::tree(&t.dir)) {
+        let keyed = match (exe, &self.inputs, reuse::tree(&self.build)) {
             (Some(exe), Some(inputs), Ok(tree)) => Some(Self::result_key("ctest", &[
-                ("inputs".into(), inputs.clone()), ("tree".into(), tree), ("arguments".into(), args.join(" ").replace(&t.dir.display().to_string(), "<build>")),
+                ("inputs".into(), inputs.clone()), ("tree".into(), tree), ("arguments".into(), args.join(" ").replace(&self.build.display().to_string(), "<build>")),
             ], common, exe)),
             _ => None,
         };
         if let Some((key, _)) = &keyed && self.reused(key) {
-            self.pass(&phase, from, 0.0, Some((0, 1)));
+            self.pass(phase, from, 0.0, Some((0, 1)));
             return;
         }
-        if let Some(cpu) = self.job(&phase, &self.log(&phase), &mut cmd) {
+        if let Some(cpu) = self.job(phase, &self.log(phase), &mut cmd) {
             if let (Some((key, fields)), Some(exe)) = (keyed, exe) && !self.skip_build {
-                self.keep(t, exe, key, fields, true);
+                self.keep(exe, key, fields, true);
             }
-            self.pass(&phase, from, cpu, Some((1, 0)));
+            self.pass(phase, from, cpu, Some((1, 0)));
         }
     }
 
     /// Runs `golden <command> --passed=<file> <names>` for what can't be reused,
     /// keeping a pass for each name it passed.
-    fn checks(&self, t: &Tree, phase: &str, command: &str, select: &str, all: Vec<(String, String, Vec<(String, String)>)>, keyed_exe: bool) {
+    fn checks(&self, phase: &str, command: &str, select: &str, all: Vec<(String, String, Vec<(String, String)>)>, keyed_exe: bool) {
         let from = self.now();
         let mut run = Vec::new();
         let mut keyed = Vec::new();
@@ -433,7 +374,7 @@ impl Gate {
         let mut cpu = 0.0;
         if !run.is_empty() {
             let passed_file = self.work.join(format!("{}.passed", phase.replace(['/', ' '], "-")));
-            let dir = t.dir.display().to_string();
+            let dir = self.build.display().to_string();
             let selected = format!("{select}{}", run.join(","));
             let mut cmd = self.tool(&[command, "--no-build", &selected, &format!("--passed={}", passed_file.display()), &dir]);
             let ran = self.job(phase, &self.log(phase), &mut cmd);
@@ -442,7 +383,7 @@ impl Gate {
             for (name, key, fields) in keyed {
                 if keyed_exe && passed.contains(name.as_str()) && let Some((_, exe)) = fields.iter().find(|(n, _)| n == "executable") {
                     let exe = exe.clone();
-                    self.keep(t, &exe, key, fields, false);
+                    self.keep(&exe, key, fields, false);
                 }
             }
             let Some(c) = ran else { return };
@@ -451,29 +392,28 @@ impl Gate {
         self.pass(phase, from, cpu, Some((run.len(), reused)));
     }
 
-    fn sessions(&self, t: &Tree, common: &[(String, String)], exe: Option<&str>) -> Result<(), String> {
+    fn sessions(&self, common: &[(String, String)], exe: Option<&str>) -> Result<(), String> {
         let (keyed_exe, exe) = (exe.is_some(), exe.unwrap_or("none"));
         let recorded = verify::load(&self.repo)?;
-        let chosen = |name: &str| !t.subset || SANITIZER_SESSIONS.contains(&name);
         let lines = |l: &[String]| crate::save::sha256(l.join("\n").as_bytes());
         let mut all = Vec::new();
-        for s in sessions::load(&self.repo)?.iter().filter(|s| chosen(&s.name)) {
+        for s in sessions::load(&self.repo)?.iter() {
             let own = [("session".into(), format!("sp/{}", s.name)), ("definition".into(), key::session_key(s, &self.repo)?),
                 ("expected".into(), lines(&recorded.sp.get(&s.name).ok_or_else(|| format!("sp/{}: not in {}", s.name, verify::FILE))?.lines))];
             let (k, f) = Self::result_key("session", &own, common, exe);
             all.push((format!("sp/{}", s.name), k, f));
         }
-        for s in mp::load(&self.repo)?.iter().filter(|s| chosen(&s.name)) {
+        for s in mp::load(&self.repo)?.iter() {
             let own = [("session".into(), format!("mp/{}", s.name)), ("definition".into(), key::mp_session_key(s, &self.repo)?),
                 ("expected".into(), lines(&recorded.mp.get(&s.name).ok_or_else(|| format!("mp/{}: not in {}", s.name, verify::FILE))?.lines))];
             let (k, f) = Self::result_key("session", &own, common, exe);
             all.push((format!("mp/{}", s.name), k, f));
         }
-        self.checks(t, &t.sessions_phase(), "verify", "--sessions=", all, keyed_exe);
+        self.checks("session hashes", "verify", "--sessions=", all, keyed_exe);
         Ok(())
     }
 
-    fn round_trips(&self, t: &Tree, common: &[(String, String)], exe: Option<&str>) -> Result<(), String> {
+    fn round_trips(&self, common: &[(String, String)], exe: Option<&str>) -> Result<(), String> {
         let (keyed_exe, exe) = (exe.is_some(), exe.unwrap_or("none"));
         let mut all = Vec::new();
         for (stem, s) in sessions::save_sessions(&self.repo)? {
@@ -486,83 +426,81 @@ impl Gate {
             let (k, f) = Self::result_key("roundtrip", &own, common, exe);
             all.push((stem, k, f));
         }
-        self.checks(t, &format!("{} save round trip", t.label), "roundtrip", "--saves=", all, keyed_exe);
+        self.checks("save round trip", "roundtrip", "--saves=", all, keyed_exe);
         Ok(())
     }
 
-    /// A tree's tests, side by side, once it is built.
-    fn test(&self, t: &Tree) {
-        let (common, exe) = match self.keys(t) {
+    /// The tree's tests, side by side, once it is built.
+    fn test(&self) {
+        let (common, exe) = match self.keys() {
             Ok(k) => k,
             Err(e) => {
-                self.fail(&format!("{} keys", t.label), &e, None);
+                self.fail("keys", &e, None);
                 return;
             }
         };
         if exe.is_none() {
-            println!("{}: the build keeps no record of what {} was linked from, so nothing of it is reused", t.label, check::ON);
+            println!("the build keeps no record of what {} was linked from, so nothing of it is reused", check::ON);
         }
         std::thread::scope(|scope| {
-            scope.spawn(|| self.ctest(t, &common, exe.as_deref()));
-            let sessions = scope.spawn(|| self.sessions(t, &common, exe.as_deref()));
-            if t.roundtrip && let Err(e) = self.round_trips(t, &common, exe.as_deref()) {
-                self.fail(&format!("{} save round trip", t.label), &e, None);
+            scope.spawn(|| self.ctest(&common, exe.as_deref()));
+            let sessions = scope.spawn(|| self.sessions(&common, exe.as_deref()));
+            if let Err(e) = self.round_trips(&common, exe.as_deref()) {
+                self.fail("save round trip", &e, None);
             }
             if let Err(e) = sessions.join().expect("the sessions' phase doesn't panic") {
-                self.fail(&t.sessions_phase(), &e, None);
+                self.fail("session hashes", &e, None);
             }
         });
     }
 }
-fn gcc_supports_asan_ubsan() -> bool {
-    let out = std::env::temp_dir().join(format!("civ3-gcc-ubsan-check-{}", std::process::id()));
-    let Ok(mut child) = Command::new("gcc")
-        .args(["-x", "c", "-fsanitize=address,undefined", "-", "-o"])
-        .arg(&out)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(b"int main(void) { return 0; }\n");
+
+/// The key of the tree's executable, as `crate::reuse` makes it; None where the
+/// build keeps no record of what it was linked from.
+fn executable_key(build: &Path, repo: &Path) -> Result<Option<String>, String> {
+    let mut hashes = reuse::FileHashes::load(build.join("civ3-gate-hashes.txt"));
+    let exe = reuse::executable(build, repo, check::ON, &mut hashes)?.map(|(k, _)| k);
+    hashes.save();
+    Ok(exe)
+}
+
+/// What the commands print, which names a toolchain's versions, or why one
+/// could not run (a toolchain that isn't installed, without rustup).
+fn toolchain_identity(commands: &[&[&str]]) -> Result<String, String> {
+    let mut text = String::new();
+    for c in commands {
+        let out = Command::new(c[0]).args(&c[1..]).stdin(Stdio::null()).output().map_err(|e| format!("{}: {e}", c.join(" ")))?;
+        if !out.status.success() {
+            return Err(format!("{}: {}", c.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        text += &String::from_utf8_lossy(&out.stdout);
     }
-    let ok = child.wait().is_ok_and(|s| s.success());
-    let _ = std::fs::remove_file(&out);
-    ok
+    Ok(text)
 }
 
 struct GateArgs {
     skip_build: bool,
-    full: bool,
     fresh: bool,
-    gcc: PathBuf,
-    clang: PathBuf,
+    build: PathBuf,
 }
 
 fn parse_args(args: &[String]) -> Result<GateArgs, &'static str> {
-    let (mut skip_build, mut full, mut fresh) = (false, false, false);
+    let (mut skip_build, mut fresh) = (false, false);
     let mut dirs = Vec::new();
     for a in args {
         match a.as_str() {
             "--no-build" => skip_build = true,
-            "--full" => full = true,
             "--fresh" => fresh = true,
             _ if a.starts_with('-') => return Err(USAGE),
             _ => dirs.push(a.as_str()),
         }
     }
-    let (gcc, clang) = match dirs.as_slice() {
-        [] => (absolute("build"), absolute("build-clang")),
-        [gcc, clang] => (absolute(gcc), absolute(clang)),
+    let build = match dirs.as_slice() {
+        [] => absolute("build"),
+        [build] => absolute(build),
         _ => return Err(USAGE),
     };
-    if gcc == clang {
-        return Err("the GCC and Clang builds must be in separate directories");
-    }
-    Ok(GateArgs { skip_build, full, fresh, gcc, clang })
+    Ok(GateArgs { skip_build, fresh, build })
 }
 
 /// The untracked files at `root` that would change the receipt key: those not
@@ -607,24 +545,7 @@ pub fn command(args: &[String]) -> i32 {
     let opts = parse_args(args).unwrap_or_else(|e| crate::die(e));
     let repo = repo_root().canonicalize().unwrap_or_else(|e| crate::die(&format!("source tree: {e}")));
     untracked_inputs(&repo).and_then(|f| refuse_untracked(&f)).unwrap_or_else(|e| crate::die(&e));
-    let mut trees = vec![
-        Tree::regular(&opts.gcc, "gcc", "g++", "GNU"),
-        Tree::regular(&opts.clang, "clang", "clang++", "Clang"),
-        Tree::sanitized(sibling_build(&opts.clang, "address-undefined"), "clang", "clang++", "Clang", "address-undefined", !opts.full),
-    ];
-    if cfg!(target_os = "linux") {
-        trees.push(Tree::sanitized(sibling_build(&opts.clang, "memory"), "clang", "clang++", "Clang", "memory", !opts.full));
-    }
-    if opts.full {
-        let dir = sibling_build(&opts.gcc, "address-undefined");
-        if dir.join("CMakeCache.txt").is_file() || gcc_supports_asan_ubsan() {
-            trees.push(Tree::sanitized(dir, "gcc", "g++", "GNU", "address-undefined", false));
-        } else {
-            println!("g++ address-undefined: SKIP (gcc cannot link -fsanitize=address,undefined; install libubsan to enable)");
-        }
-    }
-    let writes: Vec<&Path> = trees.iter().map(|t| t.dir.as_path()).collect();
-    let lock = heavy::acquire(if opts.full { "golden gate --full" } else { "golden gate" }, &writes);
+    let lock = heavy::acquire("golden gate", &[opts.build.as_path()]);
     let work = crate::Work::new();
     let start = Instant::now();
     let start_key = receipt::key(&repo);
@@ -643,6 +564,7 @@ pub fn command(args: &[String]) -> i32 {
     };
     let gate = Gate {
         repo: repo.clone(),
+        build: opts.build.clone(),
         start,
         work: work.0.clone(),
         tool,
@@ -661,13 +583,9 @@ pub fn command(args: &[String]) -> i32 {
     };
     std::thread::scope(|scope| {
         scope.spawn(|| gate.tooling_tests());
-        for t in &trees {
-            let gate = &gate;
-            scope.spawn(move || {
-                if gate.build(t) {
-                    gate.test(t);
-                }
-            });
+        scope.spawn(|| gate.format_check());
+        if gate.build() {
+            gate.test();
         }
     });
     let end_key = receipt::key(&repo);
@@ -707,7 +625,7 @@ pub fn command(args: &[String]) -> i32 {
         return partial(why);
     }
     let mut r = receipt::Receipt::new("gate", &end_key);
-    r.describe(&repo, opts.full);
+    r.describe(&repo);
     r.add("checks", format!("{ran} ran, {reused} reused{}", if opts.fresh { ", --fresh" } else { "" }));
     for (k, v) in gate.times.lock().unwrap().drain(..) {
         r.add(&k, v);
@@ -720,23 +638,19 @@ pub fn command(args: &[String]) -> i32 {
     0
 }
 
-/// Keeps the passes of the run whose keys still hold: each tree's executable as
-/// it was when its checks began, and for the ctests, the inputs too.
+/// Keeps the passes of the run whose keys still hold: the tree's executable as it
+/// was when its checks began, and for the ctest and the formatting check, the
+/// inputs too.
 fn keep_passes(gate: &Gate, inputs_held: bool) {
     let pending = std::mem::take(&mut *gate.pending.lock().unwrap());
-    let mut now: std::collections::BTreeMap<PathBuf, Option<String>> = std::collections::BTreeMap::new();
+    let mut now: Option<Option<String>> = None;
     let mut kept = 0;
     for p in pending {
         if p.inputs && !inputs_held {
             continue;
         }
-        if let Some((dir, exe)) = &p.executable {
-            let current = now.entry(dir.clone()).or_insert_with(|| {
-                let mut hashes = reuse::FileHashes::load(dir.join("civ3-gate-hashes.txt"));
-                let key = reuse::executable(dir, &gate.repo, check::ON, &mut hashes).ok().flatten().map(|(k, _)| k);
-                hashes.save();
-                key
-            });
+        if let Some(exe) = &p.executable {
+            let current = now.get_or_insert_with(|| executable_key(&gate.build, &gate.repo).ok().flatten());
             if current.as_deref() != Some(exe.as_str()) {
                 continue;
             }
@@ -758,17 +672,26 @@ mod tests {
     #[test]
     fn parse_args_flags_and_dirs() {
         let a = parse_args(&[]).unwrap();
-        assert!(!a.skip_build && !a.full && !a.fresh);
+        assert!(!a.skip_build && !a.fresh);
         assert!(parse_args(&["--fresh".into()]).unwrap().fresh);
-        assert!(a.gcc.ends_with("build") && a.clang.ends_with("build-clang"));
+        assert!(a.build.ends_with("build"));
 
-        let b = parse_args(&["--full".into(), "--no-build".into(), "g".into(), "c".into()]).unwrap();
-        assert!(b.skip_build && b.full);
-        assert!(b.gcc.ends_with("g") && b.clang.ends_with("c"));
+        let b = parse_args(&["--no-build".into(), "b".into()]).unwrap();
+        assert!(b.skip_build);
+        assert!(b.build.ends_with("b"));
 
+        assert!(parse_args(&["--full".into()]).is_err());
         assert!(parse_args(&["--bogus".into()]).is_err());
-        assert!(parse_args(&["only-one".into()]).is_err());
-        assert!(parse_args(&["same".into(), "same".into()]).is_err());
+        assert!(parse_args(&["one".into(), "two".into()]).is_err());
+    }
+
+    #[test]
+    fn the_tree_builds_with_stable_rust() {
+        let args = |c: &Command| c.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let envs = |c: &Command| c.get_envs().map(|(k, v)| format!("{}={}", k.to_string_lossy(), v.unwrap_or_default().to_string_lossy())).collect::<Vec<_>>();
+        let cmd = configure(Path::new("/src"), Path::new("/tmp/build"));
+        assert_eq!(args(&cmd), ["-S", "/src", "-B", "/tmp/build", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"]);
+        assert_eq!(envs(&cmd), ["RUSTUP_TOOLCHAIN=stable"]);
     }
 
     #[test]
@@ -794,18 +717,5 @@ mod tests {
         let msg = refuse_untracked(&found).unwrap_err();
         assert!(msg.contains("  docs/scratch.sh\n") && msg.contains("  test.sh\n"), "{msg}");
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn sibling_build_appends_suffix() {
-        assert_eq!(sibling_build(Path::new("/tmp/build-clang"), "memory"), PathBuf::from("/tmp/build-clang-memory"));
-        assert_eq!(sibling_build(Path::new("/tmp/build"), "address-undefined"), PathBuf::from("/tmp/build-address-undefined"));
-    }
-
-    #[test]
-    fn sanitizer_sessions_exist() {
-        let repo = repo_root();
-        let names: Vec<String> = SANITIZER_SESSIONS.iter().map(|s| (*s).to_owned()).collect();
-        verify::preflight(&repo, false, false, &Some(names)).unwrap();
     }
 }

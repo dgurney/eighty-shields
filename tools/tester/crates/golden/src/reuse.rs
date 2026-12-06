@@ -6,8 +6,9 @@
 //! (`-Wl,--dependency-file`, which ninja keeps in its deps log; `ninja -t deps`):
 //! the content of every object, archive and library it read, but the stamp
 //! library's (`libbuild_stamp.a`, which holds only the commit hash and inputs key
-//! and changes with almost every commit), with the link command, the compiler
-//! driver and linker, and the shared libraries it resolves at run time. Archives
+//! and changes with almost every commit), with the link command, the C compiler
+//! that drives the link and its linker, and the shared libraries it resolves at
+//! run time. Archives
 //! are keyed by their members' names and contents, not the dates `ar` gives them.
 //!
 //! Results live in plain `name = value` files beside the gate's receipts, one per
@@ -223,6 +224,10 @@ pub fn executable(build: &Path, repo: &Path, target: &str, hashes: &mut FileHash
     if !cfg!(target_os = "linux") {
         return Ok(None);
     }
+    // Absolute, so that the names of the trees replaced in the link command are
+    // never part of a file's name (`build` in `libbuild_stamp.a`).
+    let absolute = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
+    let (build, repo) = (&absolute(build)?, &absolute(repo)?);
     let deps = ninja_tool(build, &["-t", "deps", target])?;
     let mut lines = deps.lines();
     if !lines.next().is_some_and(|l| l.ends_with("(VALID)")) {
@@ -236,9 +241,10 @@ pub fn executable(build: &Path, repo: &Path, target: &str, hashes: &mut FileHash
     let command = ninja_tool(build, &["-t", "commands", "-s", target])?;
     manifest += &format!("link {}\n", command.trim().replace(&build.display().to_string(), "<build>").replace(&repo.display().to_string(), "<source>"));
     let mut files: Vec<(String, PathBuf)> = inputs.iter().map(|p| (format!("input {}", named(p, build, repo)), build.join(p))).collect();
-    let driver = crate::check::cached(build, "CMAKE_CXX_COMPILER").ok_or_else(|| format!("{}: no CMAKE_CXX_COMPILER", build.display()))?;
+    // The C compiler links the executable.
+    let driver = crate::check::cached(build, "CMAKE_C_COMPILER").ok_or_else(|| format!("{}: no CMAKE_C_COMPILER", build.display()))?;
     // A tree configured with a bare compiler name keeps it as given.
-    let driver = which(&driver).ok_or_else(|| format!("{}: CMAKE_CXX_COMPILER {driver} is not in PATH", build.display()))?;
+    let driver = which(&driver).ok_or_else(|| format!("{}: CMAKE_C_COMPILER {driver} is not in PATH", build.display()))?;
     files.push(("driver".into(), driver.clone()));
     for tool in ["ld", "collect2"] {
         let out = Command::new(&driver).arg(format!("-print-prog-name={tool}")).stdin(Stdio::null()).output().map_err(|e| format!("{}: {e}", driver.display()))?;
@@ -336,7 +342,7 @@ pub fn environment() -> String {
         "CIV3R_BOAT_LOCK_FD", "CIV3R_GOLDEN_WORK", "CIV3R_SESSION_TIMEOUT", "CIV3R_PROFILE", "CIV3R_PROFILE_EVERY"];
     let decides = |k: &str| {
         (k.starts_with("CIV3R_") && !BOOKKEEPING.contains(&k))
-            || k.starts_with("SDL_") || k.starts_with("LC_") || k.ends_with("SAN_OPTIONS")
+            || k.starts_with("SDL_") || k.starts_with("LC_")
             || ["LD_LIBRARY_PATH", "LD_PRELOAD", "LANG", "TZ", "GOLDEN_UNSET", "COVERAGE_DIR", "VALUE_DUMP_DIR", "CIV3_DIR", "CIV3_REPO"].contains(&k)
     };
     let mut vars: Vec<(String, String)> = std::env::vars_os()
@@ -427,7 +433,7 @@ mod tests {
     fn linked_tree(name: &str) -> PathBuf {
         let d = scratch(name);
         let exe = std::fs::read_link("/proc/self/exe").unwrap();
-        std::fs::write(d.join("CMakeCache.txt"), "CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/cc\n").unwrap();
+        std::fs::write(d.join("CMakeCache.txt"), "CMAKE_C_COMPILER:FILEPATH=/usr/bin/cc\n").unwrap();
         std::fs::write(d.join("build.ninja"), format!("rule link\n  command = cp {} $out && printf '%s: %s\\n' $out '$in' > $out.d\n  depfile = $out.d\n  deps = gcc\nbuild Civ3Remaster: link a.o lib.a {STAMP}\n", exe.display())).unwrap();
         std::fs::write(d.join("a.o"), "object").unwrap();
         let mut ar = b"!<arch>\n".to_vec();
@@ -480,7 +486,7 @@ mod tests {
     #[test]
     fn every_field_of_a_result_is_in_its_key() {
         let fields = [("kind", "session"), ("session", "sp/a"), ("definition", "d"), ("expected", "e"), ("executable", "x"),
-            ("tester", "t"), ("environment", "v"), ("game", "g"), ("sanitizer", "none"), ("stamp comparable", "true")];
+            ("tester", "t"), ("environment", "v"), ("game", "g"), ("stamp comparable", "true")];
         let base = key(&fields);
         for k in 0..fields.len() {
             let mut changed = fields;

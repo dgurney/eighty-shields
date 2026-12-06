@@ -7,9 +7,9 @@ use sdl3_sys::{
 	gpu::*, pixels::*, properties::SDL_GetStringProperty, surface::SDL_CreateSurfaceFrom,
 };
 
-use crate::bridge::ffi;
 use crate::geometry::{Rect, Size};
 use crate::presenter::{Frame, PresentResult};
+use civ3_io::config::{Config, PresentMode};
 
 use super::{
 	Surface, Window, c_string, error, string,
@@ -18,10 +18,18 @@ use super::{
 
 #[repr(align(4))]
 struct Spirv<const N: usize>([u8; N]);
-const VERT: &[u8] = include_bytes!(env!("CIV3_PRESENT_VERT"));
-const FRAG: &[u8] = include_bytes!(env!("CIV3_PRESENT_FRAG"));
-static VERT_SHADER: Spirv<{ VERT.len() }> = Spirv(*include_bytes!(env!("CIV3_PRESENT_VERT")));
-static FRAG_SHADER: Spirv<{ FRAG.len() }> = Spirv(*include_bytes!(env!("CIV3_PRESENT_FRAG")));
+// CMake's compiled shaders, which build.rs copies (empty in a build without
+// them, which then presents with SDL_Renderer).
+const VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/present.vert.spv"));
+const FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/present.frag.spv"));
+static VERT_SHADER: Spirv<{ VERT.len() }> = Spirv(*include_bytes!(concat!(
+	env!("OUT_DIR"),
+	"/present.vert.spv"
+)));
+static FRAG_SHADER: Spirv<{ FRAG.len() }> = Spirv(*include_bytes!(concat!(
+	env!("OUT_DIR"),
+	"/present.frag.spv"
+)));
 const METAL: &str = concat!(include_str!("../../../../shaders/present.metal"), "\0");
 
 pub struct Gpu {
@@ -38,7 +46,7 @@ pub struct Gpu {
 }
 
 impl Gpu {
-	pub fn new(window: Window, config: ffi::NativeConfig, driver: &[u8]) -> Option<Self> {
+	pub fn new(window: Window, config: &Config, driver: &[u8]) -> Option<Self> {
 		let props = Properties::new();
 		props.boolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
 		props.boolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
@@ -75,7 +83,7 @@ impl Gpu {
 		gpu.init(window, config).then_some(gpu)
 	}
 
-	fn init(&mut self, window: Window, config: ffi::NativeConfig) -> bool {
+	fn init(&mut self, window: Window, config: &Config) -> bool {
 		let device = self.device.as_ptr();
 		// Set before claiming: the swapchain is sized with this requirement.
 		let frames = config.frames_in_flight as u32;
@@ -90,9 +98,9 @@ impl Gpu {
 		self.claimed = Some(window);
 
 		let modes: &[SDL_GPUPresentMode] = match config.present_mode {
-			1 => &[],
-			3 => &[SDL_GPU_PRESENTMODE_IMMEDIATE, SDL_GPU_PRESENTMODE_MAILBOX],
-			_ => &[SDL_GPU_PRESENTMODE_MAILBOX],
+			PresentMode::Vsync => &[],
+			PresentMode::Immediate => &[SDL_GPU_PRESENTMODE_IMMEDIATE, SDL_GPU_PRESENTMODE_MAILBOX],
+			PresentMode::Auto | PresentMode::Mailbox => &[SDL_GPU_PRESENTMODE_MAILBOX],
 		};
 		let mut mode = modes
 			.iter()
@@ -195,6 +203,7 @@ impl Gpu {
 		);
 		#[cfg(feature = "debug-overlay")]
 		{
+			crate::overlay::register_display();
 			unsafe {
 				civ3_overlay::init_gpu(
 					window.raw(),

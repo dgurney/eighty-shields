@@ -1,0 +1,627 @@
+//! The network game's state, and the network game as the rules reach it
+//! (`civ3_game::interface::Network`, implemented on the interface's state,
+//! which holds the network game's). The layer's state, the multiplayer
+//! object and `back_to_menu` are the game's (`GameState`).
+
+use civ3_base::FixedString;
+use civ3_base::literals::Text;
+use civ3_engine::state::EngineState;
+use civ3_game::city::CityRef;
+use civ3_game::interface::Network;
+use civ3_game::net::mp_object::MpAbandons;
+use civ3_game::net::mp_player::{self, Record};
+use civ3_game::state::GameState;
+use civ3_game::unit::UnitRef;
+
+use crate::net::image_strings::str_mp_remark_group_text;
+use crate::net::layer::{HostList, MessageDeque};
+use crate::net::mp_setup::{self, MpSetup};
+use crate::net::poll::MpPlayers;
+use crate::state::{InterfaceState, UiCx};
+
+/// The network game's globals, each named after its original symbol: zero
+/// before the game starts but for the original's initialized.data, the
+/// start-up constructing each member where the original does.
+pub struct NetworkState {
+	pub mp_local_id: u32,
+	pub mp_host_id: u32,
+	pub mp_bytes_sent: u32,
+	pub mp_messages_sent: u32,
+	pub mp_bytes_received: u32,
+	pub mp_messages_received: u32,
+	/// From the heap, or null.
+	pub mp_search_reply: Option<Vec<u8>>,
+	pub mp_search_reply_size: u32,
+	pub mp_enum_interval: u32,
+	pub mp_layer_started: u32,
+	pub mp_tech_flags: [u8; 0x200],
+	pub mp_received: MessageDeque,
+	pub mp_hosts: HostList,
+	pub mp_abandons: Box<MpAbandons>,
+	pub mp_players_state: MpPlayers,
+	pub mp_slot_names: [FixedString<0x104>; mp_setup::slots as usize],
+	pub mp_slot_words: [[u32; mp_setup::slots as usize]; 2],
+	pub mp_setup: MpSetup,
+	/// The machines' records, which the rules reach through
+	/// `Network::mp_player_record`.
+	pub mp_player_record_base: Box<[Record; mp_player::count as usize]>,
+	pub mp_remark_group: Text,
+	pub mp_join_pending: u8,
+	pub mp_join_direct: u8,
+	pub mp_join_connect: FixedString<0x104>,
+	pub mp_join_name: FixedString<0x104>,
+	pub mp_join_address: FixedString<0x104>,
+	pub mp_join_type: i32,
+	/// The layer's file's globals (`crate::net::layer`,
+	/// `crate::net::layer_state`): the join's result, DirectPlay Voice's
+	/// players, their count and whether it is ready, which never starts;
+	/// the most messages the queue has held, and where the layer's remark
+	/// kept its return address.
+	pub mp_join_result: u32,
+	pub voice_players: [u32; 8],
+	pub voice_player_count: u32,
+	pub voice_ready: u8,
+	pub mp_received_most: u32,
+	pub mp_remark_return_address: u32,
+	/// The layer's session, the host's (`net::layer::Session`).
+	pub session: crate::net::layer::Session,
+	/// The GameSpy connect that the next think answers
+	/// (`crate::libs::gamespy`'s file global).
+	pub gamespy_pending: crate::libs::gamespy::PendingConnect,
+	/// The setup's files' globals (`crate::net::setup::setup_senders`,
+	/// `crate::net::session_poll`): whether the records are due to every
+	/// machine (mp_send_records' mode 2), and the staging screen's poll's
+	/// clock of its last check of the three seconds and the guard of its
+	/// first.
+	pub mp_records_pending: u8,
+	pub mp_session_poll_ticks: u32,
+	pub mp_session_poll_once: u8,
+}
+
+impl NetworkState {
+	pub fn new() -> Self {
+		Self {
+			mp_local_id: 0,
+			mp_host_id: 0,
+			mp_bytes_sent: 0,
+			mp_messages_sent: 0,
+			mp_bytes_received: 0,
+			mp_messages_received: 0,
+			mp_search_reply: None,
+			mp_search_reply_size: 0,
+			mp_enum_interval: 0,
+			mp_layer_started: 0,
+			mp_tech_flags: [0; 0x200],
+			mp_received: MessageDeque::default(),
+			mp_hosts: HostList::default(),
+			mp_abandons: Box::default(),
+			mp_players_state: MpPlayers::default(),
+			mp_slot_names: std::array::from_fn(|_| FixedString::new()),
+			mp_slot_words: [[0; mp_setup::slots as usize]; 2],
+			mp_setup: MpSetup::default(),
+			mp_player_record_base: Box::new(std::array::from_fn(|_| Record::default())),
+			mp_remark_group: str_mp_remark_group_text,
+			mp_join_pending: 0,
+			mp_join_direct: 0,
+			mp_join_connect: FixedString::new(),
+			mp_join_name: FixedString::new(),
+			mp_join_address: FixedString::new(),
+			mp_join_type: 0,
+			mp_join_result: 0,
+			voice_players: [0; 8],
+			voice_player_count: 0,
+			voice_ready: 0,
+			mp_received_most: 0,
+			mp_remark_return_address: 0,
+			session: crate::net::layer::Session::default(),
+			gamespy_pending: crate::libs::gamespy::PendingConnect::default(),
+			mp_records_pending: 0,
+			mp_session_poll_ticks: 0,
+			mp_session_poll_once: 0,
+		}
+	}
+}
+
+impl Default for NetworkState {
+	fn default() -> Self {
+		Self::new()
+	}
+}
+
+/// The players' records, and the machines' that play them.
+impl NetworkState {
+	/// Record `k` (mp_player::record), 0 the barbarians'.
+	pub fn record(&self, k: u32) -> &Record {
+		&self.mp_player_record_base[k as i32 as usize]
+	}
+
+	pub fn record_mut(&mut self, k: u32) -> &mut Record {
+		&mut self.mp_player_record_base[k as i32 as usize]
+	}
+
+	/// The DirectPlay id of the machine of record `k`.
+	pub fn id_of(&self, k: i32) -> u32 {
+		self.record(k as u32).id
+	}
+
+	/// The player that the machine of record `k` plays.
+	pub fn player_of(&self, k: i32) -> i32 {
+		self.record(k as u32).player
+	}
+
+	/// The setup slot of record `k`.
+	pub fn slot_of(&self, k: i32) -> i32 {
+		self.record(k as u32).slot
+	}
+
+	/// The record (1 to 8) of the machine that plays `player`: the first
+	/// with the player and an id, or 9, past them, where none has both (the
+	/// senders' loop, mp_send_clear_deal's at 0x00472c32).
+	pub fn machine_of(&self, player: i32) -> i32 {
+		let mut k = 1;
+		while k <= mp_player::machines {
+			let candidate = self.record(k);
+			if candidate.player == player && candidate.id != 0 {
+				break;
+			}
+			k += 1;
+		}
+		k as i32
+	}
+}
+
+/// The slots emptied: the name and the two words.
+pub fn clear_slots(net: &mut NetworkState) {
+	for k in 0..mp_setup::slots as usize {
+		net.mp_slot_names[k].data_mut()[0] = 0;
+		net.mp_slot_words[0][k] = 0;
+		net.mp_slot_words[1][k] = 0;
+	}
+}
+
+/// strcpy of a name into slot k's: a name of 0x104 bytes, the most the
+/// layer carries and a record's name holds, puts its NUL on the next slot's
+/// name, or past the last slot's on the low byte of `mp_slot_words`' first
+/// word.
+pub fn slot_name_set(net: &mut NetworkState, k: u32, name: &[u8]) {
+	let to = &mut net.mp_slot_names[k as i32 as usize];
+	if name.len() < 0x104 {
+		to.assign(name);
+		return;
+	}
+	to.assign_n(name, 0x104);
+	if k + 1 < mp_setup::slots {
+		net.mp_slot_names[(k + 1) as usize].data_mut()[0] = 0;
+	} else {
+		net.mp_slot_words[0][0] &= !0xff;
+	}
+}
+
+/// This machine's record (mp_local_player_slot, 0x00495ab0, which most of
+/// its callers inline): the screen player's where the network object finds
+/// no machine's (`MpObject::unknown_1c`), else the first of 1 to 8 whose id
+/// is this machine's (the network layer's getter of mp_local_id,
+/// 0x0049a340, which each step of the loop calls), or 0.
+pub fn local_slot(gs: &GameState, ui: &InterfaceState) -> i32 {
+	if gs.mp_object.unknown_1c == 0 {
+		return ui.screen_player();
+	}
+	let local = ui.net.mp_local_id;
+	for k in 1..=mp_player::machines {
+		if ui.net.record(k).id == local {
+			return k as i32;
+		}
+	}
+	0
+}
+
+/// The network game's senders and queries that the rules call. Each calls
+/// the network game's function of the same name.
+impl Network for InterfaceState {
+	fn mp_player_record(&mut self, k: u32) -> &mut Record {
+		self.net.record_mut(k)
+	}
+
+	fn close(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
+		crate::net::layer::close(&mut UiCx::new(gs, es, self))
+	}
+
+	fn host_end(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
+		crate::net::layer::host_end(&mut UiCx::new(gs, es, self))
+	}
+
+	fn poll(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::net::poll::poll(&mut UiCx::new(gs, es, self));
+	}
+
+	fn fight_attacks(&mut self, gs: &mut GameState, es: &mut EngineState, again: bool) -> bool {
+		crate::net::battles::fight_attacks(&mut UiCx::new(gs, es, self), again)
+	}
+
+	fn forget_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32) {
+		crate::net::mp_queries::forget_city(&mut UiCx::new(gs, es, self), city);
+	}
+
+	fn drop_player(&mut self, gs: &mut GameState, es: &mut EngineState, record: i32) {
+		crate::net::mp_queries::drop_player(&mut UiCx::new(gs, es, self), record);
+	}
+
+	fn check_current_combat(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		x: i32,
+		y: i32,
+	) -> bool {
+		crate::net::mp_screens::check_current_combat(&mut UiCx::new(gs, es, self), x, y)
+	}
+
+	fn run_game(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::net::mp_screens::run_game(&mut UiCx::new(gs, es, self));
+	}
+
+	fn despawn(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		killer: i32,
+		count_loss: u8,
+		lose_aircraft_passengers: u8,
+		keep_landmass: u8,
+		keep_landmass_too: u8,
+	) {
+		crate::net::senders::despawn(
+			&mut UiCx::new(gs, es, self),
+			unit,
+			killer,
+			count_loss,
+			lose_aircraft_passengers,
+			keep_landmass,
+			keep_landmass_too,
+		)
+	}
+
+	fn send_diplomacy(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		player: i32,
+		other: i32,
+		bits: i32,
+		clear: u8,
+	) {
+		crate::net::senders::send_diplomacy(
+			&mut UiCx::new(gs, es, self),
+			player,
+			other,
+			bits,
+			clear,
+		)
+	}
+
+	fn unlock_technology(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		player: i32,
+		tech: i32,
+		researched: u8,
+		silent: u8,
+		era_check: u8,
+	) {
+		crate::net::senders::unlock_technology(
+			&mut UiCx::new(gs, es, self),
+			player,
+			tech,
+			researched,
+			silent,
+			era_check,
+		)
+	}
+
+	fn send_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32, unused: i32) {
+		crate::net::senders::send_city(&mut UiCx::new(gs, es, self), city, unused)
+	}
+
+	fn send_unit_action(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		unknown_34: i32,
+		other: i32,
+		flag: u8,
+		action: i32,
+		x: i32,
+		y: i32,
+		flag_b: u8,
+		target: i32,
+	) {
+		crate::net::senders::send_unit_action(
+			&mut UiCx::new(gs, es, self),
+			unit,
+			unknown_34,
+			other,
+			flag,
+			action,
+			x,
+			y,
+			flag_b,
+			target,
+		)
+	}
+
+	fn send_city_owner(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		city: i32,
+		player: i32,
+	) {
+		crate::net::senders::send_city_owner(&mut UiCx::new(gs, es, self), city, player)
+	}
+
+	fn unit_wake(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef) {
+		crate::net::senders::unit_wake(&mut UiCx::new(gs, es, self), unit)
+	}
+
+	fn send_research(&mut self, gs: &mut GameState, es: &mut EngineState, bulbs: i32) {
+		crate::net::senders::send_research(&mut UiCx::new(gs, es, self), bulbs)
+	}
+
+	fn send_unit_moved(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: UnitRef,
+		mark: i32,
+	) {
+		crate::net::senders::send_unit_moved(&mut UiCx::new(gs, es, self), unit, mark)
+	}
+
+	fn send_relation(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		from: i32,
+		to: i32,
+		which: i32,
+		value: i32,
+	) {
+		crate::net::senders::send_relation(&mut UiCx::new(gs, es, self), from, to, which, value)
+	}
+
+	fn send_end_deal_item(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		player: i32,
+		other: i32,
+		item_kind: i32,
+		id: i32,
+		amount: i32,
+	) {
+		crate::net::senders::send_end_deal_item(
+			&mut UiCx::new(gs, es, self),
+			player,
+			other,
+			item_kind,
+			id,
+			amount,
+		)
+	}
+
+	fn send_unit(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef, mark: i32) {
+		crate::net::senders::send_unit(&mut UiCx::new(gs, es, self), unit, mark)
+	}
+
+	fn send_hurry(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32, reason: i32) {
+		crate::net::senders::send_hurry(&mut UiCx::new(gs, es, self), city, reason)
+	}
+
+	fn send_battle(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: UnitRef,
+		direction: i32,
+	) {
+		crate::net::senders::send_battle(&mut UiCx::new(gs, es, self), Some(unit), direction)
+	}
+
+	fn send_defensive_bombard(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		bombarder: i32,
+		attacker: i32,
+	) {
+		crate::net::senders::send_defensive_bombard(
+			&mut UiCx::new(gs, es, self),
+			bombarder,
+			attacker,
+		)
+	}
+
+	fn send_nuke(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		x: i32,
+		y: i32,
+		sdi: i32,
+		victims: &[i32],
+		roll: i32,
+	) {
+		crate::net::senders::send_nuke(&mut UiCx::new(gs, es, self), unit, x, y, sdi, victims, roll)
+	}
+
+	fn send_unit_status(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32, flag: i32) {
+		crate::net::senders::send_unit_status(&mut UiCx::new(gs, es, self), unit, flag)
+	}
+
+	fn send_unit_experience(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		experience: i32,
+	) {
+		crate::net::senders::send_unit_experience(&mut UiCx::new(gs, es, self), unit, experience)
+	}
+
+	fn send_espionage(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		chance: i32,
+		city: i32,
+		unknown_3c: i32,
+		cost: i32,
+		mission: i32,
+		spy_kind: i32,
+	) {
+		crate::net::senders::send_espionage(
+			&mut UiCx::new(gs, es, self),
+			chance,
+			city,
+			unknown_3c,
+			cost,
+			mission,
+			spy_kind,
+		)
+	}
+
+	fn unit_set_state(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32, state: i32) {
+		crate::net::senders::unit_set_state(&mut UiCx::new(gs, es, self), unit, state)
+	}
+
+	fn send_rebase(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32, carrier: i32) {
+		crate::net::senders::send_rebase(&mut UiCx::new(gs, es, self), unit, carrier)
+	}
+
+	fn send_interception(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		interceptor: i32,
+		unit: i32,
+		x: i32,
+		y: i32,
+	) {
+		crate::net::senders::send_interception(
+			&mut UiCx::new(gs, es, self),
+			interceptor,
+			unit,
+			x,
+			y,
+		)
+	}
+
+	fn send_city_name(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		city: CityRef,
+		name: &[u8],
+	) {
+		crate::net::senders::send_city_name(&mut UiCx::new(gs, es, self), city, name)
+	}
+
+	fn send_pillage(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		bombard: u8,
+		x: i32,
+		y: i32,
+		territory: i32,
+	) {
+		crate::net::senders::send_pillage(
+			&mut UiCx::new(gs, es, self),
+			unit,
+			bombard,
+			x,
+			y,
+			territory,
+		)
+	}
+
+	fn send_capture(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: UnitRef,
+		direction: i32,
+	) {
+		crate::net::senders::send_capture(&mut UiCx::new(gs, es, self), Some(unit), direction)
+	}
+
+	fn send_leave_group(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32) {
+		crate::net::senders::send_leave_group(&mut UiCx::new(gs, es, self), unit)
+	}
+
+	fn send_war(&mut self, gs: &mut GameState, es: &mut EngineState, player: i32, other: i32) {
+		crate::net::senders::send_war(&mut UiCx::new(gs, es, self), player, other)
+	}
+
+	fn send_attack(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		x: i32,
+		y: i32,
+		attack_direction: i32,
+	) {
+		crate::net::senders::send_attack(&mut UiCx::new(gs, es, self), unit, x, y, attack_direction)
+	}
+
+	fn send_air_bombard(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		x: i32,
+		y: i32,
+		direction: i32,
+	) {
+		crate::net::senders::send_air_bombard(&mut UiCx::new(gs, es, self), unit, x, y, direction)
+	}
+
+	fn send_missile_tile(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		x: i32,
+		y: i32,
+	) {
+		crate::net::senders::send_missile_tile(&mut UiCx::new(gs, es, self), unit, x, y)
+	}
+
+	fn send_missile_bombard(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		direction: i32,
+	) {
+		crate::net::senders::send_missile_bombard(&mut UiCx::new(gs, es, self), unit, direction)
+	}
+
+	fn un_election(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::net::senders::un_election(&mut UiCx::new(gs, es, self))
+	}
+
+	fn request_end(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::net::senders::request_end(&mut UiCx::new(gs, es, self))
+	}
+
+	fn game_type(&self) -> i32 {
+		self.net.mp_setup.game_type
+	}
+}

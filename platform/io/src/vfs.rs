@@ -1,3 +1,10 @@
+//! The guest's Windows paths and the host's. The install is presented to
+//! the game as C:\Civ3 (short on purpose: the game keeps paths in small fixed
+//! buffers); the host's other files are where Wine has them, below Z:\ for
+//! the host's root, or on Windows at their own paths. Lookups ignore case, as
+//! Windows does. Guest paths are code page 1252, host paths the host's own.
+//! With an overlay, the game's writes below the install go to the overlay.
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
@@ -10,9 +17,21 @@ use crate::cp1252::{self, from_utf8, lowercase, to_utf8};
 use crate::path::{self, host_bytes};
 
 pub const INSTALL: &[u8] = b"C:\\Civ3";
-const GAME_FOLDER: &[u8] = b"C:\\Civ3\\Conquests";
+// The game's folder, the process's current directory, which the game relies
+// on. Only the file browser changes it, while it is open.
+pub const GAME_FOLDER: &[u8] = b"C:\\Civ3\\Conquests";
 pub(crate) static VFS: LazyLock<Mutex<Vfs>> = LazyLock::new(|| Mutex::new(Vfs::default()));
 
+// The install at `install` presented as C:\Civ3, the current directory
+// `cwd` (a guest path).
+pub fn init(install: PathBuf, cwd: &[u8]) {
+	VFS.lock().unwrap().init(install, cwd);
+}
+
+// Host path to read a guest path from. Existing components are matched
+// without regard to case; components that don't exist are kept as written.
+// None for a path that names no host file (a drive other than C: and Z:, or
+// C: outside the install, but on Windows).
 pub fn to_host(guest: &[u8]) -> Option<PathBuf> {
 	VFS.lock().unwrap().host_path(guest)
 }
@@ -21,6 +40,9 @@ pub fn to_install(guest: &[u8]) -> Option<PathBuf> {
 	VFS.lock().unwrap().install_path(guest)
 }
 
+// Host path to write a guest path to: with an overlay, the overlay's
+// (a copy of the install's file first where `preserve`, so that opening it
+// for update keeps its data). written() once the file or directory is there.
 pub fn to_host_write(guest: &[u8], preserve: bool) -> Option<PathBuf> {
 	VFS.lock().unwrap().write_path(guest, preserve)
 }
@@ -29,15 +51,74 @@ pub fn written(guest: &[u8]) {
 	VFS.lock().unwrap().written(guest);
 }
 
+// Guest path for a host path, or none for a path the guest cannot name as it
+// is: with a character that code page 1252 lacks, or of MAX_PATH (260) bytes
+// or more with its NUL, which the ANSI file dialogs refuse.
 pub fn guest_path(host: &Path) -> Option<Vec<u8>> {
 	VFS.lock().unwrap().guest_path(host)
+}
+
+// Guest path for a host path; characters that code page 1252 lacks become '?'.
+pub fn to_guest(host: &Path) -> Vec<u8> {
+	VFS.lock().unwrap().to_guest(host)
 }
 
 pub fn absolute(guest: &[u8]) -> Vec<u8> {
 	VFS.lock().unwrap().absolute(guest)
 }
 
-pub(crate) struct Entry {
+// Deletes a file (with an overlay, hides it from the install's view). False
+// where there is no such file or the path is a directory.
+pub fn remove(guest: &[u8]) -> bool {
+	VFS.lock().unwrap().remove(guest)
+}
+
+// A directory's contents, the install's and the overlay's merged.
+pub fn list(guest_dir: &[u8]) -> Vec<Entry> {
+	VFS.lock().unwrap().list(guest_dir)
+}
+
+// Redirects every write below the install into `dir`, an existing absolute
+// directory, so that the install is never modified and every run starts from
+// the same files.
+pub fn set_overlay(dir: PathBuf) {
+	VFS.lock().unwrap().set_overlay(dir);
+}
+
+pub fn overlay_active() -> bool {
+	VFS.lock().unwrap().overlay_active()
+}
+
+// The overlay's directory, empty without one.
+pub fn overlay_dir() -> PathBuf {
+	VFS.lock().unwrap().overlay.clone()
+}
+
+// With an overlay, leaves what the install holds in a folder out of the
+// guest's view, as if the overlay had deleted it; what the game writes there
+// goes to the overlay as ever.
+pub fn hide(guest_dir: &[u8]) {
+	VFS.lock().unwrap().hide(guest_dir);
+}
+
+// The current directory (GetCurrentDirectoryA's), a guest path.
+pub fn current_directory() -> Vec<u8> {
+	VFS.lock().unwrap().cwd.clone()
+}
+
+// Forget cached directory listings below `host_dir` (after creating,
+// renaming or deleting entries).
+pub fn invalidate(host_dir: &Path) {
+	VFS.lock().unwrap().invalidate(host_dir);
+}
+
+// Makes a private snapshot's copy of the overlay current, dropping cached
+// listings.
+pub fn move_overlay(dir: PathBuf) {
+	VFS.lock().unwrap().move_overlay(dir);
+}
+
+pub struct Entry {
 	pub name: Vec<u8>,
 	pub path: PathBuf,
 }

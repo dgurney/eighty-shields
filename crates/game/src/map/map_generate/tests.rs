@@ -1,0 +1,600 @@
+//! Digest tests (FNV-1a 64) for map generation: coordinate helpers, noise
+//! maps, and generated map state after generation steps.
+//!
+//! Each case runs on the default rules (`conquests.biq` with `FLAV` stripped as
+//! in the BIQ tests) on a configured map (size, wrap flags, player count and
+//! distance, tile class, zeroed resource counts, and world settings). Steps
+//! match `Map::generate` except start-location placement (AI site evaluation)
+//! and, on full `Tile` instances, terrain fix-ups that refresh tile sight
+//! (exercised by the base-tile cases). Generation cases require `CIV3_DIR`;
+//! without it they do nothing.
+
+use std::path::PathBuf;
+
+use civ3_base::hash::{FNV_BASIS, fnv1a64};
+use civ3_base::vtable;
+use civ3_engine::state::EngineState;
+
+use crate::biq::game_rules::{GameSetup, Rules};
+use crate::biq::tests::{exploded, without_flavors};
+use crate::id_list::LandmassList;
+use crate::map::map::{
+	direction_of_offset, minimap_place, minimap_tile, neighbor_direction, neighbor_index_of_offset,
+	neighbor_offset,
+};
+use crate::map::map_queries::{direction, river_defence_bonus};
+use crate::map::{Map, Tile, WorldCharacteristics};
+use crate::map_generation::NoiseMap;
+use crate::scenario::Scenario;
+use crate::state::{Cx, GameState, MapPlace};
+use crate::testing::{Headless, files, guest};
+
+/// Expected digests for coordinate helpers, noise maps, and each generated
+/// map case.
+const expected_coords: u64 = 0x003d_7e86_096e_a0b6;
+const expected_noise: u64 = 0xef62_858e_aed3_4d9d;
+/// The queries' answers for each tile of the two cases they run on.
+const expected_queries: [(&str, u64); 2] = [
+	("standard_random", 0x5fe5_b792_c33c_569f),
+	("standard_random_tiles", 0xfd1c_f27d_ada1_190c),
+];
+const expected_cases: [(&str, u64); 7] = [
+	("standard_random", 0xd2aa_1abb_98a5_ed81),
+	("tiny_archipelago", 0xef38_5ba6_596c_1c02),
+	("large_continents", 0xfb02_e068_ea58_4c6b),
+	("small_pangaea_tiles", 0x78f3_8f6d_0efb_7a87),
+	("standard_random_tiles", 0x69a6_b84a_85ed_9a7f),
+	("narrow_wet", 0x5a31_c626_fb23_e23a),
+	("wide_continents_tiles", 0xfc4b_01ca_e996_7ca5),
+];
+
+fn put(s: &mut String, text: std::fmt::Arguments<'_>) {
+	use std::fmt::Write;
+	s.write_fmt(text).unwrap();
+}
+
+/// Where the dumps go for a comparison by hand: CIV3R_MAP_GENERATE_DUMP's
+/// folder.
+fn dump_to(name: &str, text: &str) {
+	if let Some(dir) = std::env::var_os("CIV3R_MAP_GENERATE_DUMP") {
+		let _ = std::fs::write(PathBuf::from(dir).join(format!("{name}.txt")), text);
+	}
+}
+
+#[test]
+fn coordinate_helpers_match_the_cpp_build() {
+	let mut s = String::new();
+	for n in -3..500 {
+		let (mut dx, mut dy) = (0x7777, 0x7777);
+		neighbor_offset(n, &mut dx, &mut dy);
+		put(
+			&mut s,
+			format_args!("o{n} {dx} {dy} {}\n", neighbor_direction(n)),
+		);
+	}
+	for dy in -9..=9 {
+		for dx in -9..=9 {
+			put(
+				&mut s,
+				format_args!(
+					"d{dx},{dy} {} {}\n",
+					direction_of_offset(dx, dy),
+					neighbor_index_of_offset(dx, dy, 49)
+				),
+			);
+		}
+	}
+	for flags in [0u32, 1, 2, 3, 5] {
+		let m = Map {
+			width: 100,
+			height: 60,
+			wrap_flags: flags,
+			..Map::default()
+		};
+		for y1 in (-2..64).step_by(7) {
+			for x1 in (-3..104).step_by(9) {
+				for y2 in (0..62).step_by(13) {
+					for x2 in (1..102).step_by(17) {
+						put(
+							&mut s,
+							format_args!(
+								"m{flags} {} {} {} {} {} {x1} {y1} {}\n",
+								m.distance_x(x1, x2),
+								m.distance_y(y1, y2),
+								m.distance(x1, y1, x2, y2),
+								m.distance_sum(x1, y1, x2, y2),
+								m.neighbor_index(x1, y1, x2, y2, 49),
+								x2 + y2
+							),
+						);
+					}
+				}
+			}
+		}
+	}
+	dump_to("coords", &s);
+	assert_eq!(
+		fnv1a64(s.as_bytes(), FNV_BASIS),
+		expected_coords,
+		"the coordinate helpers"
+	);
+}
+
+#[test]
+fn noise_maps_match_the_cpp_build() {
+	let mut s = String::new();
+	let maps: [(i32, i32, i32, u32, i32, bool); 7] = [
+		(100, 100, 2, 1, 12345, false),
+		(60, 60, 3, 9, 777, false),
+		(130, 130, 2, 0x19, 99991, true),
+		(80, 50, 5, 3, 42, false),
+		(100, 100, 0, 1 | 8 | 4, 7, false),
+		(64, 64, 6, 2, 9, true),
+		(120, 70, -3, 0, 31337, false),
+	];
+	for (w, h, f, flags, seed, carve) in maps {
+		let mut seams = Box::<NoiseMap>::default();
+		let mut map = Box::<NoiseMap>::default();
+		if carve {
+			seams.fill(w, h, 2, flags & 2, seed + 0x3039, None);
+		}
+		map.fill(
+			w,
+			h,
+			f,
+			flags,
+			seed,
+			if carve { Some(&seams) } else { None },
+		);
+		let cells: Vec<u8> = map.cells.iter().flatten().copied().collect();
+		put(
+			&mut s,
+			format_args!(
+				"noise {w} {h} {f} {flags} {seed} cells {:016x}",
+				fnv1a64(&cells, FNV_BASIS)
+			),
+		);
+		for p in (0..=110).step_by(11) {
+			put(&mut s, format_args!(" {}", map.threshold(p as u8)));
+		}
+		let mut at = FNV_BASIS;
+		for y in 0..h {
+			for x in 0..w {
+				at ^= u64::from(map.at(x, y) as u32);
+				at = at.wrapping_mul(0x0100_0000_01b3);
+			}
+		}
+		put(&mut s, format_args!(" at {at:016x}\n"));
+	}
+	dump_to("noise", &s);
+	assert_eq!(
+		fnv1a64(s.as_bytes(), FNV_BASIS),
+		expected_noise,
+		"the noise maps"
+	);
+}
+
+/// A case of the generation: the map's size and seed, its settings as
+/// chosen (3 and 4 random), its players' count and distance, and whether
+/// its tiles are the base's.
+pub(crate) struct Case {
+	pub(crate) name: &'static str,
+	width: i32,
+	height: i32,
+	seed: i32,
+	aridity: i32,
+	barbarians: i32,
+	landmass: i32,
+	ocean: i32,
+	temperature: i32,
+	age: i32,
+	civ_count: i32,
+	civ_distance: i32,
+	base_tiles: bool,
+}
+
+pub(crate) const cases: [Case; 7] = [
+	case(
+		"standard_random",
+		100,
+		100,
+		12345,
+		[3, 4, 3, 3, 3, 3],
+		8,
+		12,
+		true,
+	),
+	case(
+		"tiny_archipelago",
+		60,
+		60,
+		777,
+		[0, 0, 0, 0, 0, 0],
+		4,
+		9,
+		true,
+	),
+	case(
+		"large_continents",
+		130,
+		130,
+		99991,
+		[2, 3, 1, 2, 2, 2],
+		12,
+		14,
+		true,
+	),
+	case(
+		"small_pangaea_tiles",
+		80,
+		80,
+		4242,
+		[1, -1, 2, 1, 1, 1],
+		6,
+		10,
+		false,
+	),
+	case(
+		"standard_random_tiles",
+		100,
+		100,
+		31337,
+		[3, 4, 3, 3, 3, 3],
+		8,
+		12,
+		false,
+	),
+	case("narrow_wet", 64, 50, 5, [2, 1, 0, 2, 2, 0], 3, 8, true),
+	case(
+		"wide_continents_tiles",
+		120,
+		70,
+		2024,
+		[0, 2, 1, 0, 0, 2],
+		9,
+		11,
+		false,
+	),
+];
+
+/// The settings: aridity, barbarians, landmass, ocean, temperature, age.
+const fn case(
+	name: &'static str,
+	width: i32,
+	height: i32,
+	seed: i32,
+	settings: [i32; 6],
+	civ_count: i32,
+	civ_distance: i32,
+	base_tiles: bool,
+) -> Case {
+	Case {
+		name,
+		width,
+		height,
+		seed,
+		aridity: settings[0],
+		barbarians: settings[1],
+		landmass: settings[2],
+		ocean: settings[3],
+		temperature: settings[4],
+		age: settings[5],
+		civ_count,
+		civ_distance,
+		base_tiles,
+	}
+}
+
+pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
+	cx.gs.tile_map = Some(MapPlace::scenario);
+	Map::free_tiles(cx);
+	let gs = &mut *cx.gs;
+	let m = &mut gs.scenario.map;
+	m.width = c.width;
+	m.height = c.height;
+	m.wrap_flags = 5;
+	m.civ_count = c.civ_count;
+	m.civ_distance = c.civ_distance;
+	m.tile_count = ((c.width / 2) * c.height) as u16;
+	let mut tiles = vec![gs.dummy_tile; usize::from(m.tile_count)];
+	if c.base_tiles {
+		Map::base_make_tiles(gs, &mut tiles);
+	} else {
+		Map::make_tiles(gs, &mut tiles);
+	}
+	let goods = gs.scenario.resource_count;
+	let m = &mut gs.scenario.map;
+	m.tiles = Some(tiles);
+	m.resource_counts = Some(vec![0; goods as usize]);
+	m.start_locations = [-1; 32];
+	Map::clear_continents(gs);
+	let w = &mut gs.scenario.map.world;
+	*w = WorldCharacteristics::default();
+	w.aridity = c.aridity;
+	w.chosen_barbarian_activity = c.barbarians;
+	w.landmass = c.landmass;
+	w.ocean_coverage = c.ocean;
+	w.temperature = c.temperature;
+	w.age = c.age;
+	w.world_size = 2;
+}
+
+/// Map::generate's steps, as the module's comment has it.
+pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
+	Map::reset_terrain(cx, Tile::ocean, false);
+	cx.gs.scenario.map.seed = c.seed;
+	cx.gs.scenario.map.finalize_settings();
+	Map::make_land(cx);
+	if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::continents {
+		Map::separate_continents(cx);
+	}
+	Map::make_coasts(cx);
+	Map::make_hills(cx);
+	let m = &mut cx.gs.scenario.map;
+	if m.continent_count() != 0 {
+		m.landmass_regions = Some(vec![0; m.continent_count() as usize]);
+	}
+	m.tile_regions = Some(vec![0xffff; usize::from(m.tile_count)]);
+	Map::make_regions(cx.gs);
+	Map::make_climate(cx);
+	cx.gs.scenario.map.landmass_regions = None;
+	cx.gs.scenario.map.tile_regions = None;
+	Map::make_lakes(cx);
+	Map::make_rivers(cx);
+	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+		let t = cx.gs.scenario.map.tile_unchecked(i);
+		if cx.gs.tiles[t].has_river() == 0 || cx.gs.tiles[t].terrain_type() != Tile::desert {
+			continue;
+		}
+		Tile::set_terrain_at(cx, t, Tile::flood_plain, -1, -1);
+	}
+	if c.base_tiles {
+		Map::fix_tundra_and_coasts(cx);
+		Map::choose_terrain_art(cx);
+	}
+	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+		let t = cx.gs.scenario.map.tile_unchecked(i);
+		Tile::clear_flags(cx, t, Tile::features as i32, 1 << 22, -1, -1);
+	}
+	Map::place_resources(cx, 1);
+	Map::place_huts(cx, 1);
+	Map::add_bonus_grassland(cx, 1);
+	Map::mark_chokepoints(cx);
+}
+
+/// Formats generated map fields, landmasses, and base tile fields for
+/// digesting.
+fn dump_map(gs: &GameState) -> String {
+	let m = &gs.scenario.map;
+	let mut s = String::new();
+	put(
+		&mut s,
+		format_args!(
+			"map {} {} {} {} {} {} {}\n",
+			m.width,
+			m.height,
+			m.seed,
+			m.largest_sea,
+			m.unknown_164,
+			m.wrap_flags,
+			m.stored_continent_count
+		),
+	);
+	let w = &m.world;
+	put(
+		&mut s,
+		format_args!(
+			"world {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
+			w.aridity,
+			w.final_aridity,
+			w.chosen_barbarian_activity,
+			w.barbarian_activity,
+			w.landmass,
+			w.final_landmass,
+			w.ocean_coverage,
+			w.final_ocean_coverage,
+			w.temperature,
+			w.final_temperature,
+			w.age,
+			w.final_age,
+			w.world_size
+		),
+	);
+	s.push_str("jobs");
+	for job in &m.jobs {
+		put(
+			&mut s,
+			format_args!(
+				" {},{},{},{},{}",
+				job.adds, job.removes, job.needs, job.worker_job, job.changes_terrain
+			),
+		);
+	}
+	s.push('\n');
+	s.push_str("starts");
+	for start in m.start_locations {
+		put(&mut s, format_args!(" {start}"));
+	}
+	s.push('\n');
+	if let Some(counts) = &m.resource_counts {
+		s.push_str("resources");
+		for count in counts
+			.iter()
+			.take(gs.scenario.resource_count.max(0) as usize)
+		{
+			put(&mut s, format_args!(" {count}"));
+		}
+		s.push('\n');
+	}
+	let count = m.continent_count();
+	put(&mut s, format_args!("continents {count}\n"));
+	for k in 0..count {
+		let c = &gs.continents[m.continent(k)];
+		put(
+			&mut s,
+			format_args!("c{k} {} {}\n", c.is_land, c.tile_count),
+		);
+	}
+	for i in 0..i32::from(m.tile_count) {
+		let t = &gs.tiles[m.tile_unchecked(i)];
+		put(
+			&mut s,
+			format_args!(
+				"t{i} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
+				t.rivers,
+				t.territory,
+				t.resource,
+				t.unit,
+				t.art,
+				t.old_flags,
+				t.barbarian_tribe,
+				t.city,
+				t.building,
+				t.landmass,
+				t.version,
+				t.victory_location,
+				t.unknown_24,
+				t.flags[0],
+				t.flags[1],
+				t.flags[2],
+				t.unknown_34
+			),
+		);
+	}
+	s
+}
+
+/// Formats map query results for each tile for digesting.
+fn queries(gs: &mut GameState) -> String {
+	let mut s = String::new();
+	let goods = gs.scenario.resource_count;
+	for i in 0..i32::from(gs.scenario.map.tile_count) {
+		let p = gs.scenario.map.tile_coords(i, "probe");
+		let (x, y) = (p.x, p.y);
+		let (mut d, mut l) = (0, 0);
+		let sea = Map::sea_direction(gs, x, y, -1, Some(&mut d), Some(&mut l));
+		let (mut px, mut py, mut tx, mut ty, mut rx, mut ry) = (0, 0, 0, 0, 0, 0);
+		let place = minimap_place(gs, x, y, &mut px, &mut py, 200, 120);
+		let tile = minimap_tile(
+			gs,
+			x * 2,
+			y,
+			&mut tx,
+			&mut ty,
+			200,
+			120,
+			Some(&mut rx),
+			Some(&mut ry),
+		);
+		let answers = [
+			i32::from(Map::has_fresh_water(gs, x, y)),
+			i32::from(Map::lake_within(gs, x, y, 21)),
+			i32::from(Map::river_within(gs, x, y, 9)),
+			i32::from(Map::water_within(gs, x, y, 25)),
+			Map::largest_adjacent_sea(gs, x, y),
+			i32::from(Map::near_fresh_water(gs, x, y, true)),
+			Map::colony_block_at(gs, x, y, 1, 1),
+			Map::city_site_blocked(gs, x, y, 1, true),
+			i32::from(Map::camp_site_ok(gs, x, y)),
+			i32::from(Map::hut_site_ok(gs, x, y)),
+			i32::from(sea),
+			d,
+			l,
+			i32::from(Map::territory_near(gs, x, y, 0)),
+			direction(gs, x - 50, y - 40),
+			river_defence_bonus(gs, x + 1, y - 1, x, y),
+			Map::river_edge_appeal(gs, 2 * x + 1, 2 * y + 1, i % 4, 3, i % 3),
+			Map::river_tile_appeal(gs, x, y, i % 10, i % 4),
+			i32::from(Map::river_crosses(gs, x, y, x + 1, y - 1)),
+			i32::from(Map::resource_site_ok(
+				gs,
+				x,
+				y,
+				if goods != 0 { i % goods } else { 0 },
+				1,
+			)),
+			place,
+			px,
+			py,
+			tile,
+			tx,
+			ty,
+			rx,
+			ry,
+		];
+		put(&mut s, format_args!("q{i}"));
+		for answer in answers {
+			put(&mut s, format_args!(" {answer}"));
+		}
+		s.push('\n');
+	}
+	s
+}
+
+/// A scratch folder of the test's own, removed when it ends.
+pub(crate) struct Scratch(pub(crate) PathBuf);
+
+impl Drop for Scratch {
+	fn drop(&mut self) {
+		let _ = std::fs::remove_dir_all(&self.0);
+	}
+}
+
+#[test]
+fn generated_maps_match_the_cpp_build() {
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let install = std::fs::canonicalize(install).unwrap();
+	let scratch = Scratch(std::env::temp_dir().join(format!("civ3-map-{}", std::process::id())));
+	let overlay = scratch.0.join("overlay");
+	std::fs::create_dir_all(&overlay).unwrap();
+	let _files = files(&install, Some(&overlay));
+
+	let mut es = EngineState::new();
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Headless::default();
+	gs.scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
+	gs.scenario.game_setup = GameSetup::new();
+	gs.scenario.rules = Rules::new();
+	Map::construct_base(&mut gs);
+	gs.scenario.map.vtable = vtable!(map_vtable);
+	gs.scenario.map.landmasses = LandmassList::new();
+
+	let rules = exploded(&std::fs::read(install.join("Conquests/conquests.biq")).unwrap());
+	let rules = without_flavors(rules, false);
+	let input = scratch.0.join("rules.biq");
+	std::fs::write(&input, &rules).unwrap();
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
+	};
+	let loaded = Scenario::load_file(&mut cx, &guest(&input), &[0xffff, 0, 0, 0, 0]);
+	assert_eq!(loaded, 0, "the default rules' load");
+
+	let mut failures = Vec::new();
+	for (c, (name, digest)) in cases.iter().zip(expected_cases) {
+		assert_eq!(c.name, name);
+		set_up(&mut cx, c);
+		run(&mut cx, c);
+		let dump = dump_map(cx.gs);
+		dump_to(c.name, &dump);
+		let got = fnv1a64(dump.as_bytes(), FNV_BASIS);
+		if got != digest {
+			failures.push(format!("{}: {got:016x}, expected {digest:016x}", c.name));
+		}
+		if let Some(&(_, digest)) = expected_queries.iter().find(|(name, _)| *name == c.name) {
+			let answers = queries(cx.gs);
+			dump_to(&format!("queries_{}", c.name), &answers);
+			let got = fnv1a64(answers.as_bytes(), FNV_BASIS);
+			if got != digest {
+				failures.push(format!(
+					"{}'s queries: {got:016x}, expected {digest:016x}",
+					c.name
+				));
+			}
+		}
+	}
+	assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

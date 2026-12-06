@@ -2,21 +2,18 @@
 name = "civ3-window"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
 publish = false
 
 [features]
-bridge = ["dep:civ3-core", "dep:cxx", "dep:parking_lot", "dep:png"]
-debug-overlay = ["bridge", "dep:civ3-overlay"]
+debug-overlay = ["dep:civ3-overlay"]
 
 [dependencies]
-civ3-core = { path = "../core", optional = true }
+civ3-audio = { path = "../audio" }
+civ3-core = { path = "../core" }
 civ3-io = { path = "../io" }
-civ3-overlay = { path = "../overlay", features = ["bridge"], optional = true }
-cxx = { version = "=1.0.205", optional = true }
-parking_lot = { version = "0.12", optional = true }
-png = { version = "0.18", optional = true }
+civ3-net = { path = "../net" }
+civ3-overlay = { path = "../overlay", optional = true }
+civ3-render2d = { path = "../render2d" }
+parking_lot = "0.12"
+png = "0.18"
 sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
-
-[build-dependencies]
-cxx-build = "=1.0.205"

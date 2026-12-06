@@ -1,0 +1,384 @@
+//! The steps of the units' animations that the main screen's animator runs
+//! each frame (UnitArt::step_animations and Animation::update, the
+//! interface's `civ3_ui::engine::graphics::{unit_art, animation_step}`),
+//! which decide how many frames a unit's animation plays and so how long the
+//! animator's plays take on the clock: each kind's frames by its art's frame
+//! lengths, a move toward its target at its art's pace, a turn to its
+//! direction, and the kind that comes next. Their sounds and their drawing
+//! are the interface's own and are left out: with the rule tests' NoSound no
+//! sound plays, and a kind's start then keeps no sound's id.
+
+use civ3_base::F32;
+use civ3_base::x86::ftol;
+use civ3_engine::animation::{Animation, UnitTypeArt};
+use civ3_engine::state::EngineState;
+
+use crate::biq::unit_type::UnitType;
+use crate::state::{GameState, scenario};
+use crate::unit::UnitRef;
+
+/// unit_art::init_tables' tables, by action (19) and direction (9): the
+/// action whose animation it plays (none but those listed), and the
+/// direction it is drawn facing (its own).
+fn next_action(kind: i32) -> i32 {
+	match kind {
+		2 => 2,
+		6 | 7 | 10 | 12 => 0,
+		3 => 4,
+		4 => 5,
+		5 => 3,
+		13 => 0xd,
+		14 => 0xe,
+		15 => 0xf,
+		16 => 0x10,
+		17 => 0x11,
+		11 => 0xb,
+		18 => 0x12,
+		_ => 0,
+	}
+}
+
+fn art<'a>(es: &'a EngineState, a: &Animation) -> &'a UnitTypeArt {
+	&es.unit_type_arts[a.info.expect("an animation that steps holds its art")]
+}
+
+fn frame_count(es: &EngineState, a: &Animation, kind: i32) -> i32 {
+	art(es, a).frame_count(kind)
+}
+
+fn art_has(es: &EngineState, a: &Animation, kind: i32) -> bool {
+	art(es, a).has(kind as u32) as u8 != 0
+}
+
+/// The kinds whose sound plays once: an aircraft's flight (2), the workers'
+/// jobs, a fortify and a death.
+fn once(gs: &GameState, u: UnitRef, kind: i32) -> bool {
+	let t = scenario::unit_type(gs, gs.units[u].r#type);
+	if t.unit_class == UnitType::air && kind == 2 {
+		return true;
+	}
+	matches!(kind, 0xd | 0xe | 0xf | 0xb | 0x11 | 0x10 | 0x12 | 7 | 6)
+}
+
+/// The unit's animation and the engine's state, with the screen's selected
+/// unit, which a fidget's start asks.
+pub struct Step<'a> {
+	pub gs: &'a mut GameState,
+	pub es: &'a mut EngineState,
+	pub u: UnitRef,
+	pub current_unit: Option<UnitRef>,
+}
+
+impl Step<'_> {
+	fn a(&mut self) -> &mut Animation {
+		&mut self.gs.units[self.u].animation
+	}
+
+	/// Animation::play (0x004026a0): the kind started in the direction,
+	/// unless the one it plays may not be cut short yet; an idle unit whose
+	/// wait has run out fidgets instead (8) and draws its next wait.
+	fn play(&mut self, kind: i32, direction: i32) {
+		let es = &*self.es;
+		let a = &self.gs.units[self.u].animation;
+		let count = frame_count(es, a, a.kind);
+		if a.frame < count {
+			let k = a.kind;
+			let cut = (k == 3 && kind != 4 && kind != 5)
+				|| (k == 7 && kind != 0 && kind != k)
+				|| a.moving != 0
+				|| k == 2 || kind == 6;
+			if !cut {
+				if k != 1 && k != 8 {
+					return;
+				}
+				if kind == 1 {
+					return;
+				}
+			}
+		}
+		let old = a.kind;
+		if old == 1 && kind == 0 && f64::from(a.idle_countdown.get()) < 0.0 {
+			let r = self.es.rand.rand() as i32;
+			let last_direction = self.a().last_direction;
+			self.a().idle_countdown =
+				F32::new((f64::from(r % 1000) * f64::from(0.1f32) + 90.0) as f32);
+			self.play(8, last_direction);
+			return;
+		}
+		let a = &mut self.gs.units[self.u].animation;
+		a.restarted = u8::from(kind != 1 && kind == old);
+		if a.kind == 6 {
+			a.unknown_184 = 0;
+		}
+		if a.kind == 7 && kind != 0 {
+			a.holds_last_frame = 0;
+		}
+		if a.holds_last_frame != 0 {
+			if old != 7 && old != 6 && old != 0xc {
+				a.holds_last_frame = 0;
+			}
+			let count = frame_count(self.es, a, a.kind);
+			if a.holds_last_frame != 0 && a.frame >= count {
+				a.frame = count - 1;
+				return;
+			}
+		}
+		a.playing_direction = direction;
+		a.kind = if art_has(self.es, a, kind) {
+			kind
+		} else {
+			Animation::idle
+		};
+		a.started = 1;
+		a.queued_kind = 0;
+		let (restarted, new_kind) = (a.restarted != 0, a.kind);
+		let fidget_unseen = Some(self.u) != self.current_unit && new_kind == 8;
+		let quiet = (restarted && once(self.gs, self.u, new_kind)) || fidget_unseen;
+		let a = self.a();
+		if !quiet {
+			// Its kind's sound, or the art's played (play_sound, whose 0 is
+			// kept): no sound is loaded without the game's sound.
+			if a.sounds[new_kind as usize].is_none() {
+				a.sound_id = 0;
+			}
+			a.restarted = 0;
+		}
+		a.frame = 0;
+		a.frame_time = F32::new(0.0);
+	}
+
+	/// The step of a move (0x00402990): the queued kind started (or the rest
+	/// kind), then the move's seconds on each axis it moves on, and the
+	/// kind's frames for the seconds left.
+	fn step_move(&mut self) {
+		let a = &self.gs.units[self.u].animation;
+		let queued = a.queued_kind;
+		if a.kind != queued && queued != 0 {
+			let d = a.playing_direction;
+			self.play(queued, d);
+		} else {
+			let (rest, k) = (a.rest_kind, a.kind);
+			if k != rest && k != 3 && k != 4 && k != 5 && k != 6 && k != 9 {
+				let d = a.playing_direction;
+				self.play(rest, d);
+			}
+		}
+		let fast_speed = art(self.es, &self.gs.units[self.u].animation).fast_speed;
+		let a = self.a();
+		let (to_x, to_y) = (a.to_x, a.to_y);
+		let dx = (to_x as u32).wrapping_sub(a.x as u32) as i32;
+		let dy = (to_y as u32).wrapping_sub(a.y as u32) as i32;
+		let dy2 = (dy as u32).wrapping_mul(2) as i32;
+		let squared = (dy2 as u32)
+			.wrapping_mul(dy2 as u32)
+			.wrapping_add((dx as u32).wrapping_mul(dx as u32)) as i32;
+		let distance = f64::from(squared).sqrt();
+		if dx != 0 {
+			a.move_x = F32::new((f64::from(a.pending.get()) + f64::from(a.move_x.get())) as f32);
+		}
+		if dy2 != 0 {
+			a.move_y = F32::new((f64::from(a.pending.get()) + f64::from(a.move_y.get())) as f32);
+		}
+		let rate = f64::from(fast_speed as f32) * f64::from(a.speed.get());
+		let duration = distance / rate;
+		if duration > 0.0 {
+			let mut partial = false;
+			if dx != 0 {
+				partial = !(duration <= f64::from(a.move_x.get()));
+			}
+			if !partial && dy2 != 0 {
+				partial = !(duration <= f64::from(a.move_y.get()));
+			}
+			if partial {
+				let inv = 1.0f64 / duration;
+				let ix = ftol((inv * f64::from(a.move_x.get())) * f64::from(dx));
+				let iy = ftol((inv * f64::from(a.move_y.get())) * f64::from(dy));
+				if ix != 0 {
+					a.move_x = F32::new(0.0);
+					a.x = (a.x as u32).wrapping_add(ix as u32) as i32;
+				}
+				if iy != 0 {
+					a.move_y = F32::new(0.0);
+					a.y = (a.y as u32).wrapping_add(iy as u32) as i32;
+				}
+			} else {
+				let left = (f64::from(a.pending.get()) - duration) as f32;
+				a.x = to_x;
+				a.y = to_y;
+				a.pending = F32::new(left);
+			}
+		}
+		let es = &*self.es;
+		let a = &self.gs.units[self.u].animation;
+		let length = art(es, a).frame_length(a.kind);
+		let count = frame_count(es, a, a.kind);
+		let a = &mut self.gs.units[self.u].animation;
+		a.frame_length = F32::new((length / f64::from(a.speed.get())) as f32);
+		let more = |a: &Animation| {
+			f64::from(a.frame_time.get()) + f64::from(a.pending.get())
+				> f64::from(a.frame_length.get())
+		};
+		while more(&self.gs.units[self.u].animation) {
+			let a = self.a();
+			let needed = f64::from(a.frame_length.get()) - f64::from(a.frame_time.get());
+			a.frame_time = F32::new(0.0);
+			a.frame += 1;
+			a.pending = F32::new((f64::from(a.pending.get()) - needed) as f32);
+			if a.frame == count {
+				let (k, d) = (a.kind, a.playing_direction);
+				self.play(k, d);
+			}
+		}
+		let a = self.a();
+		let ft = (f64::from(a.frame_time.get()) + f64::from(a.pending.get())) as f32;
+		a.pending = F32::new(0.0);
+		a.frame_time = F32::new(ft);
+	}
+
+	/// The step of a kind played in place (0x00402c80): its frame's seconds
+	/// played, the next frame where they are over, then the kind that comes
+	/// next.
+	fn step_still(&mut self) {
+		let es = &*self.es;
+		let a = &self.gs.units[self.u].animation;
+		let fl = art(es, a).frame_length(a.kind) as f32;
+		let a = &mut self.gs.units[self.u].animation;
+		let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
+		a.frame_length = F32::new(fl);
+		if !(total > f64::from(fl)) {
+			a.frame_time = F32::new(total as f32);
+			a.pending = F32::new(0.0);
+		} else {
+			if a.kind != 0 {
+				let rem = (f64::from(fl) - f64::from(a.frame_time.get())) as f32;
+				a.frame_time = F32::new(0.0);
+				a.frame_length = F32::new(rem);
+			}
+			let pend = (f64::from(a.pending.get()) - f64::from(a.frame_length.get())) as f32;
+			a.frame += 1;
+			a.pending = F32::new(pend);
+		}
+		let a = &self.gs.units[self.u].animation;
+		let last = a.last_kind;
+		if a.next_kind == 0 && last != 7 && last != 0xc {
+			if a.queued_kind != 0 {
+				let (q, d) = (a.queued_kind, a.last_direction);
+				self.play(q, d);
+				return;
+			}
+			if a.frame >= frame_count(self.es, a, a.kind) {
+				let d = a.last_direction;
+				self.play(0, d);
+			}
+			return;
+		}
+		if a.queued_kind != 0 {
+			let (q, d) = (a.queued_kind, a.last_direction);
+			self.play(q, d);
+			return;
+		}
+		if a.frame < frame_count(self.es, a, a.kind) {
+			return;
+		}
+		if a.last_kind == 7 || a.last_kind == 0xc {
+			let d = a.last_direction;
+			self.play(0, d);
+			return;
+		}
+		let (next, next_direction, last) = (a.next_kind, a.next_direction, a.last_kind);
+		if art_has(self.es, a, next) {
+			self.play(next, next_direction);
+		} else {
+			self.play(last, next_direction);
+		}
+	}
+
+	/// The step of a turn (0x00403330): its frame's seconds played, the next
+	/// frame where they are over, and it faces its direction.
+	fn step_turn(&mut self) {
+		let es = &*self.es;
+		let a = &self.gs.units[self.u].animation;
+		let fl = art(es, a).frame_length(a.kind) as f32;
+		let a = self.a();
+		a.frame_length = F32::new(fl);
+		let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
+		if !(total > f64::from(fl)) {
+			a.pending = F32::new(0.0);
+			a.frame_time = F32::new(total as f32);
+			a.playing_direction = a.direction;
+			return;
+		}
+		let rem = (f64::from(fl) - f64::from(a.frame_time.get())) as f32;
+		a.frame_time = F32::new(0.0);
+		a.frame += 1;
+		a.frame_length = F32::new(rem);
+		a.pending = F32::new((f64::from(a.pending.get()) - f64::from(a.frame_length.get())) as f32);
+		a.playing_direction = a.direction;
+	}
+
+	/// The step's run (0x00402e40): while seconds are left, a turn where it
+	/// does not face its direction, a move where it is not where it goes,
+	/// else a kind in place; a move's end stops it.
+	fn run(&mut self) {
+		let left = |a: &Animation| f64::from(a.pending.get()) != 0.0;
+		if !left(&self.gs.units[self.u].animation) {
+			return;
+		}
+		loop {
+			let a = self.a();
+			let (kind, direction) = (a.kind, a.playing_direction);
+			a.last_kind = kind;
+			a.last_direction = direction;
+			a.next_kind = next_action(kind);
+			a.next_direction = direction;
+			let turning = direction != a.direction;
+			let arrived = a.x == a.to_x && a.y == a.to_y;
+			if turning {
+				self.step_turn();
+			} else if arrived {
+				let a = self.a();
+				if a.moving != 0 {
+					a.move_x = F32::new(0.0);
+					a.move_y = F32::new(0.0);
+					if a.unknown_186 == 0 {
+						let (q, d) = (a.queued_kind, a.playing_direction);
+						self.play(q, d);
+					}
+					self.a().moving = 0;
+					return;
+				}
+				if kind == 7 || kind == 6 || kind == 0xc {
+					a.holds_last_frame = 1;
+				}
+				self.step_still();
+			} else {
+				self.a().moving = 1;
+				self.step_move();
+			}
+			if !left(&self.gs.units[self.u].animation) {
+				return;
+			}
+		}
+	}
+
+	/// Animation::update (its vtable's slot 4) by `seconds`: where its art
+	/// has its kind, its idle wait shortened and its seconds run; else it
+	/// plays its queued kind where its art has that, else the idle one.
+	pub fn update(&mut self, seconds: F32) {
+		let es = &*self.es;
+		let a = &mut self.gs.units[self.u].animation;
+		a.unknown_124 = 0;
+		if art_has(es, a, a.kind) {
+			let countdown = (f64::from(a.idle_countdown.get()) - f64::from(seconds.get())) as f32;
+			a.pending = seconds;
+			a.idle_countdown = F32::new(countdown);
+			self.run();
+			return;
+		}
+		a.kind = if art_has(es, a, a.queued_kind) {
+			a.queued_kind
+		} else {
+			Animation::idle
+		};
+	}
+}

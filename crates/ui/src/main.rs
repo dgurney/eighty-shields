@@ -1,0 +1,32 @@
+pub mod game_interface;
+pub mod game_menu;
+pub mod main_classes;
+pub mod main_commands;
+pub mod main_gui;
+pub mod main_screen;
+pub mod main_screen_actions;
+pub mod main_screen_city_site;
+pub mod main_screen_colonies;
+pub mod main_screen_confirm;
+pub mod main_screen_cycle_keys;
+pub mod main_screen_ends;
+pub mod main_screen_game_end;
+pub mod main_screen_goto;
+pub mod main_screen_hut;
+pub mod main_screen_jobs;
+pub mod main_screen_map_actions;
+pub mod main_screen_mouse;
+pub mod main_screen_orders;
+pub mod main_screen_reports;
+pub mod main_screen_revolution;
+pub mod main_screen_slots;
+pub mod main_screen_start;
+pub mod main_screen_tile_menu;
+pub mod main_screen_tiles;
+pub mod main_screen_view;
+pub mod map_messages;
+pub mod message_log;
+pub mod travelers_report;
+
+#[cfg(test)]
+mod tests;

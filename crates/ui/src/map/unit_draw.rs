@@ -1,0 +1,550 @@
+//! A unit's drawing on the map, its picture, its marks and its rectangle
+//! on the screen.
+
+use civ3_engine::animation::Animation;
+use civ3_engine::flc::{PaletteRef, Sprite};
+use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::regions::UiRect;
+use civ3_engine::state::EngineState;
+use civ3_game::biq::unit_type::UnitType;
+use civ3_game::player::Player;
+use civ3_game::state::{GameState, find_unit};
+use civ3_game::unit::{Unit, UnitRef};
+
+use crate::animator_state::Animator;
+use crate::engine::form::SurfaceAt;
+use crate::engine::graphics::animation::AnimationPalette;
+use crate::main_screen::MainScreen;
+use crate::map::map_renderer::{
+	debug_bits, tile_height, tile_width, with_engine_sprite, with_explosion_palette,
+};
+use crate::map::map_view::tile_has_city;
+use crate::map::unit_strength::unit_draw_health_bar;
+use crate::state::UiCx;
+
+/// The debug bit that shows everything (as `crate::map::map_renderer`'s).
+const reveal_all: u32 = 0x08;
+
+/// The game's preferences: units drawn on a city's tile too (0x2000), and
+/// an oval under every unit off a city (0x800).
+const units_on_cities: u32 = 0x2000;
+const unit_ovals: u32 = 0x800;
+
+/// The command that founds a city, whose unit shows the new city's tiles.
+const build_city: u32 = 0x2000_0002;
+
+/// The first 16 colours (0x30 bytes) at `colours` copied into the next
+/// `times - 1` groups of 16 after them, as the original's calls of memcpy
+/// (0x0064aa50) do.
+fn repeat_colours(colours: &mut [u8; 0xc0], times: i32) {
+	for k in 1..times {
+		colours.copy_within(0..0x30, (0x30 * k as u32) as usize);
+	}
+}
+
+/// The owner's colour scheme's first 16 colours into `colours`, from its
+/// scheme's palette's jgl palette.
+fn scheme_colours(gs: &GameState, es: &EngineState, player: i32, colours: &mut [u8; 0xc0]) {
+	let scheme = civ3_game::state::player(gs, player as u32).colour;
+	if let Some(own) = es.unit_art.palettes[scheme as u32 as usize]
+		&& let Some(jgl) = es.palettes[own].jgl_palette
+	{
+		es.jgl_state.palettes[jgl].get_entries(colours, 0, 0x10);
+	}
+}
+
+/// `count` of `colours` set from the palette's entry 0x40, its jgl palette
+/// made first where it has none.
+fn set_army_colours(es: &mut EngineState, palette: PaletteRef, colours: &[u8; 0xc0], count: u32) {
+	if es.palettes[palette].jgl_palette.is_none() {
+		civ3_engine::flc::Palette::make_palette(es, palette);
+	}
+	let jgl = es.palettes[palette]
+		.jgl_palette
+		.expect("a palette made has its jgl palette");
+	es.jgl_state.palettes[jgl].set_entries(colours, 0x40, count);
+}
+
+/// Whether the unit's tile has a city, by its index as the original
+/// inlines tile_at's.
+fn on_city(gs: &GameState, u: UnitRef) -> bool {
+	let unit = &gs.units[u];
+	tile_has_city(gs, unit.x, unit.y)
+}
+
+/// The oval under a unit at (x, y), in `owner`'s colour, scaled by the
+/// map's zoom.
+fn draw_oval(cx: &mut UiCx<'_>, surface: SurfaceAt, owner: i32, x: i32, y: i32) {
+	let zoomed = cx.gs.scenario.map_zoomed != 0;
+	// The oval's scale's and its last arguments, pushed before its colour
+	// is asked.
+	let s = if zoomed {
+		cx.ui.unit_oval_zoomed_out_sprite
+	} else {
+		cx.ui.unit_oval_sprite
+	};
+	let (w, h) = (cx.es.sprites[s].width, cx.es.sprites[s].height);
+	let colour = Player::civ_color(&mut cx.rules(), owner);
+	with_engine_sprite(cx, s, surface, |calls, sprite, target| {
+		if !zoomed {
+			sprite.draw_keyed_scaled(
+				calls,
+				Some(target),
+				(x - (w >> 1)) as u32,
+				(y - (h >> 1)) as u32,
+				colour,
+				1,
+				1,
+				1,
+				None,
+			);
+		} else {
+			sprite.draw_keyed_scaled(
+				calls,
+				Some(target),
+				(x - (w >> 2)) as u32,
+				(y - (h >> 2)) as u32,
+				colour,
+				1,
+				1,
+				2,
+				None,
+			);
+		}
+	});
+}
+
+/// The unit's frame (its animation's first player's sprite) drawn blended
+/// onto `surface` at (x, y) less half its size, with the main screen's
+/// under it where that has its key colour, in `palette`; a quarter of its
+/// size zoomed out. Its size asked anew for each half.
+fn draw_frame(
+	cx: &mut UiCx<'_>,
+	u: UnitRef,
+	surface: SurfaceAt,
+	x: i32,
+	y: i32,
+	palette: PaletteRef,
+) {
+	let zoomed = cx.gs.scenario.map_zoomed != 0;
+	let screen = SurfaceAt::Form(cx.ui.main_screen.id);
+	let animation = &mut cx.gs.units[u].animation;
+	if animation.player.loaded_sprite().is_none() {
+		civ3_core::log::fatal(format_args!("a drawn unit's player has no FLC"));
+	}
+	let mut sprite = std::mem::take(&mut animation.player.sprite);
+	draw_blended(cx, &mut sprite, screen, surface, x, y, zoomed, palette);
+	cx.gs.units[u].animation.player.sprite = sprite;
+}
+
+/// `sprite` drawn blended onto `onto` with `under` under it, at (x, y) less
+/// half its size (a quarter of it, scaled by a half, zoomed out), with the
+/// explosions' shade tables.
+pub(crate) fn draw_blended(
+	cx: &mut UiCx<'_>,
+	sprite: &mut Sprite,
+	under: SurfaceAt,
+	onto: SurfaceAt,
+	x: i32,
+	y: i32,
+	zoomed: bool,
+	palette: PaletteRef,
+) {
+	let (h, w) = (sprite.height, sprite.width);
+	with_explosion_palette(cx, |cx, shades| {
+		let mut draw =
+			|es: &mut EngineState, u: &civ3_engine::pcx::Surface, o: &civ3_engine::pcx::Surface| {
+				if !zoomed {
+					sprite.draw_blended(
+						es,
+						Some(u),
+						Some(o),
+						(x - w / 2) as u32,
+						(y - h / 2) as u32,
+						shades,
+						Some(palette),
+					);
+				} else {
+					sprite.draw_blended_scaled(
+						es,
+						Some(u),
+						Some(o),
+						(x - w / 4) as u32,
+						(y - h / 4) as u32,
+						1,
+						1,
+						2,
+						shades,
+						Some(palette),
+					);
+				}
+			};
+		if under == onto {
+			cx.with_surface(onto, |calls, s| {
+				let copy = s.clone();
+				draw(calls.es(), &copy, s);
+			});
+		} else {
+			cx.with_surfaces(under, onto, |calls, u, o| draw(calls.es(), u, o));
+		}
+	});
+}
+
+/// The unit's rectangle on the screen (0x005cbc30), its screen_rect: its
+/// picture at its animation's place less the view's (dx, dy), halved
+/// zoomed out; an army's a little aside, a unit in an army whose move is
+/// animated (Unit::moving) at the army's place; joined with its tile where
+/// it is the selected unit, the preference 0x800 is set or it is in an
+/// army, with the strip of its marker beside it, with the unit it was
+/// drawn over (its animation's 0x12c bit 0, taken off) and with its army's
+/// top defender's.
+pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32, rest: i32) -> UiRect {
+	let gs = &*cx.gs;
+	let container = gs.units[u].container;
+	let army =
+		find_unit(gs, container).filter(|&a| Unit::has_ability(gs, a, UnitType::army as i32));
+	let zoomed = gs.scenario.map_zoomed != 0;
+	let is_army = Unit::has_ability(gs, u, UnitType::army as i32);
+	let top_defender = gs.units[u].army_top_defender;
+	let a = &gs.units[u].animation;
+	let (mut x, mut y) = (a.x, a.y);
+	if is_army && top_defender != -1 {
+		x += if zoomed { 20 } else { 40 };
+		if a.kind == 3 && a.playing_direction == 2 {
+			y += if zoomed { -10 } else { -20 };
+		}
+	} else if let Some(army) = army
+		&& gs.units[army].moving != 0
+	{
+		x = gs.units[army].animation.x;
+		y = gs.units[army].animation.y;
+	}
+	if zoomed {
+		x /= 2;
+		y /= 2;
+	}
+	x -= dx;
+	y -= dy;
+	let a = &mut cx.gs.units[u].animation;
+	let sprite = if a.holds_art != 0 {
+		a.player.loaded_sprite()
+	} else {
+		None
+	}
+	.expect("a drawn unit holds its art");
+	let left = sprite.origin_x - sprite.width / 2 + x;
+	let top = sprite.origin_y - sprite.height / 2 + y;
+	let mut r = UiRect {
+		left,
+		top,
+		right: left + sprite.trimmed_width,
+		bottom: top + sprite.trimmed_height,
+	};
+	// A tile's width or height, asked of the map anew each time.
+	let (w, h) = (tile_width(cx.gs), tile_height(cx.gs));
+	let current = cx
+		.ui
+		.windows
+		.part::<MainScreen>(cx.ui.main_screen.id)
+		.current_unit_holder
+		.current_unit;
+	if current == Some(u) || cx.gs.game.preferences & 0x800 != 0 || army.is_some() {
+		let tile_rect = UiRect {
+			left: x - w / 2,
+			top: y - h / 2,
+			right: x - w / 2 + w,
+			bottom: y - h / 2 + h,
+		};
+		r = r.united(tile_rect);
+	}
+	let left = x - w / 4 + 4;
+	let top = y - h / 2 - 0x17;
+	let marker_rect = UiRect {
+		left,
+		top,
+		right: left + 2,
+		bottom: top + 0x28,
+	};
+	r = r.united(marker_rect);
+	cx.gs.units[u].screen_rect = [r.left, r.top, r.right, r.bottom];
+	if cx.gs.units[u].animation.unknown_12c & 1 != 0 {
+		cx.gs.units[u].animation.unknown_12c &= !1;
+		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let id = cx.ui.main_screen.id;
+		if let Some(other) = MainScreen::unit_at(cx, id, ux, uy, Some(u)) {
+			let theirs = unit_frame_rect(cx, other, dx, dy, 0);
+			r = r.united(theirs);
+			cx.gs.units[u].screen_rect = [r.left, r.top, r.right, r.bottom];
+		}
+	}
+	let r#type = cx.gs.units[u].r#type;
+	let type_is_army =
+		civ3_game::state::scenario::unit_type(cx.gs, r#type).has_ability(UnitType::army as i32);
+	let top_defender = cx.gs.units[u].army_top_defender;
+	if type_is_army
+		&& top_defender != -1
+		&& let Some(top) = find_unit(cx.gs, top_defender)
+	{
+		let theirs = unit_frame_rect(cx, top, dx, dy, rest);
+		r = r.united(theirs);
+		cx.gs.units[u].screen_rect = [r.left, r.top, r.right, r.bottom];
+	}
+	r
+}
+
+/// The unit drawn on `surface` less the view's (dx, dy) (0x005cbf50): in
+/// its owner's colours (or in none's, to another player, for a hidden
+/// nationality's unit), an army's with its owner's colours in the
+/// palette's 0x40 to 0x7f and, with a top defender, as unit_draw_army
+/// draws it; none of a unit that escorts others moving with it, nor one
+/// that the screen's player does not see, nor (but where the preferences
+/// say) one on a city's tile that is not the selected unit, unless it is
+/// fighting (kinds 3 to 6). Under it an oval in its owner's colour off a
+/// city where the preferences say; the selected unit's marker and, for one
+/// that can found a city, the new city's tiles; over it the health bar,
+/// framed where `rest` asks for it.
+pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy: i32, rest: u32) {
+	let mut colours = [0u8; 0x40 * 3];
+	if debug_bits(cx.gs) & 1 == 1 && cx.gs.scenario.map.renderer.flags & 0x10000 != 0 {
+		return;
+	}
+	let id = cx.ui.main_screen.id;
+	let (screen_player, current) = {
+		let s = cx.ui.windows.part::<MainScreen>(id);
+		(s.screen_player, s.current_unit_holder.current_unit)
+	};
+	let has = |gs: &GameState, ability: u32| Unit::has_ability(gs, u, ability as i32);
+	let mut owner = cx.gs.units[u].owner;
+	if debug_bits(cx.gs) & reveal_all != reveal_all
+		&& has(cx.gs, UnitType::hidden_nationality)
+		&& screen_player != -1
+		&& screen_player != 0
+		&& screen_player != cx.gs.units[u].owner
+	{
+		owner = 0;
+	}
+	if cx.gs.units[u].group_move != 0 && cx.gs.units[u].escorters.any() {
+		return;
+	}
+	let palette = Animation::player_palette(cx.gs, cx.es, &cx.gs.units[u].animation, owner);
+	if has(cx.gs, UnitType::army) {
+		// The owner's own colours, the first 16, four times over in the
+		// palette's 0x40 to 0x7f.
+		scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner, &mut colours);
+		repeat_colours(&mut colours, 4);
+		set_army_colours(cx.es, palette, &colours, 0x40);
+		if cx.gs.units[u].army_top_defender != -1 {
+			unit_draw_army(cx, u, surface, dx, dy, palette, rest);
+			return;
+		}
+	}
+	let zoomed = cx.gs.scenario.map_zoomed != 0;
+	let a = &cx.gs.units[u].animation;
+	let (mut x, mut y) = (a.x, a.y);
+	if zoomed {
+		x /= 2;
+		y /= 2;
+	}
+	y -= dy;
+	x -= dx;
+	if !Unit::is_visible_to(cx.gs, u, screen_player, 1)
+		&& debug_bits(cx.gs) & reveal_all != reveal_all
+	{
+		return;
+	}
+	if cx.gs.game.preferences & units_on_cities == 0
+		&& on_city(cx.gs, u)
+		&& current != Some(u)
+		&& cx.gs.units[u].unknown_24e == 0
+	{
+		let a = &cx.gs.units[u].animation;
+		if a.holds_art == 0 {
+			return;
+		}
+		if a.kind < 3 || a.kind > 6 {
+			return;
+		}
+	}
+	if cx.gs.game.preferences & unit_ovals != 0 && !on_city(cx.gs, u) {
+		draw_oval(cx, surface, owner, x, y);
+	}
+	if current == Some(u) {
+		Animator::draw_marker(cx, x, y);
+		if civ3_game::unit::Unit::can_perform_command(&mut cx.rules(), u, build_city)
+			&& cx.gs.units[u].animation.kind == 1
+		{
+			MainScreen::draw_city_site(cx, id);
+		}
+	}
+	// Its frame, drawn blended onto `surface`, with the screen's under it
+	// where that has its key colour.
+	draw_frame(cx, u, surface, x, y, palette);
+	// The health bar, with its stack's lines for a unit asked to be whose
+	// move is not being animated (Unit::moving, 0x005cc3b1) and that is not
+	// 0x24e's: the flag in the low byte of the frame's dword that holds the
+	// palette, the rest of it pushed with it, as the original's call passes
+	// it, though the bar reads only the flag.
+	let unit = &cx.gs.units[u];
+	let framed = rest & 0xff != 0 && unit.moving == 0 && unit.unknown_24e == 0;
+	let across = tile_width(cx.gs) >> 2;
+	let down = tile_height(cx.gs) >> 1;
+	unit_draw_health_bar(cx, u, surface, x - across, y - down, u32::from(framed));
+}
+
+/// An army drawn with its top defender (0x005cc430), which unit_draw hands
+/// it with the army's palette: the defender at its own place, or at the
+/// army's where the army's move is animated (Unit::moving), and the army's
+/// flag a little aside; the palette's 0x40 on given up to four times the
+/// first 16 colours of player 0's scheme (not the owner's: the original
+/// reads the first player's), by the army's size; the oval (in no one's
+/// colour to another player, for a hidden nationality's army), the marker
+/// and the health bar at the defender's place, and none of it where
+/// unit_draw draws no unit.
+pub fn unit_draw_army(
+	cx: &mut UiCx<'_>,
+	u: UnitRef,
+	surface: SurfaceAt,
+	dx: i32,
+	dy: i32,
+	palette: PaletteRef,
+	rest: u32,
+) {
+	let mut colours = [0u8; 0x40 * 3];
+	let top_id = cx.gs.units[u].army_top_defender;
+	let top = find_unit(cx.gs, top_id).expect("an army's top defender");
+	let zoomed = cx.gs.scenario.map_zoomed != 0;
+	let moving = cx.gs.units[u].moving != 0;
+	let (tx, ty) = {
+		let at = if moving {
+			&cx.gs.units[u].animation
+		} else {
+			&cx.gs.units[top].animation
+		};
+		(at.x, at.y)
+	};
+	let a = &cx.gs.units[u].animation;
+	let (mut tx, mut ty, mut x, mut y) = (tx, ty, a.x, a.y);
+	if zoomed {
+		tx /= 2;
+		ty /= 2;
+		x /= 2;
+		y /= 2;
+	}
+	tx -= dx;
+	ty -= dy;
+	y -= dy;
+	x = x - dx + if zoomed { 20 } else { 40 };
+	if a.kind == 3 && a.playing_direction == 2 {
+		y += if zoomed { -10 } else { -20 };
+	}
+	let id = cx.ui.main_screen.id;
+	let (screen_player, current) = {
+		let s = cx.ui.windows.part::<MainScreen>(id);
+		(s.screen_player, s.current_unit_holder.current_unit)
+	};
+	let mut owner = cx.gs.units[u].owner;
+	if debug_bits(cx.gs) & reveal_all != reveal_all
+		&& Unit::has_ability(cx.gs, u, UnitType::hidden_nationality as i32)
+		&& screen_player != -1
+		&& screen_player != 0
+		&& screen_player != cx.gs.units[u].owner
+	{
+		owner = 0;
+	}
+	// The defender's palette of the army's own owner either way: the
+	// original pushes the owner it compared, not the 0 it keeps for the
+	// oval.
+	let army_owner = cx.gs.units[u].owner;
+	let top_palette =
+		Animation::player_palette(cx.gs, cx.es, &cx.gs.units[top].animation, army_owner);
+	scheme_colours(cx.gs, cx.es, 0, &mut colours);
+	let size = cx.gs.units[u].army_size.min(4);
+	repeat_colours(&mut colours, size);
+	set_army_colours(cx.es, palette, &colours, (size as u32) << 4);
+	if !Unit::is_visible_to(cx.gs, u, screen_player, 1)
+		&& debug_bits(cx.gs) & reveal_all != reveal_all
+	{
+		return;
+	}
+	let kind = cx.gs.units[u].animation.kind;
+	if cx.gs.game.preferences & units_on_cities == 0
+		&& on_city(cx.gs, u)
+		&& current != Some(u)
+		&& !(3..=6).contains(&kind)
+	{
+		return;
+	}
+	if cx.gs.game.preferences & unit_ovals != 0 && !on_city(cx.gs, u) {
+		draw_oval(cx, surface, owner, tx, ty);
+	}
+	if current == Some(u) {
+		Animator::draw_marker(cx, tx, ty);
+	}
+	// The army's frame and then its defender's, each drawn blended onto
+	// `surface`, with the screen's under it where that has its key colour.
+	draw_frame(cx, u, surface, x, y, palette);
+	draw_frame(cx, top, surface, tx, ty, top_palette);
+	let across = tile_width(cx.gs) >> 2;
+	let down = tile_height(cx.gs) >> 1;
+	unit_draw_health_bar(cx, u, surface, tx - across, ty - down, rest);
+}
+
+/// The unit drawn still in `box` on `surface` (0x005cca00): its idle art
+/// attached and decoded facing direction 2 as mirrored (unit_art_mirror's),
+/// centred in the box by its trimmed size and its origin, in the screen
+/// player's colours as its idle animation has them (its kind made idle for
+/// the asking), and an army's with its owner's colours in the palette's
+/// 0x40 to 0x7f.
+pub fn unit_draw_still(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, r#box: &UiRect) {
+	let mut colours = [0u8; 0x40 * 3];
+	let art = cx.gs.units[u]
+		.animation
+		.info
+		.expect("a unit drawn still has its art");
+	let idle = cx.es.unit_type_arts[art].flcs.items()[Animation::idle as usize];
+	let mirrored = cx.es.unit_art_mirror[2];
+	{
+		let player = &mut cx.gs.units[u].animation.player;
+		player.attach(cx.es, idle, 0);
+		player.decode(cx.es, mirrored, 1, None);
+	}
+	let screen_player = cx
+		.ui
+		.windows
+		.part::<MainScreen>(cx.ui.main_screen.id)
+		.screen_player;
+	let kind = cx.gs.units[u].animation.kind;
+	cx.gs.units[u].animation.kind = 1;
+	let palette = Animation::player_palette(cx.gs, cx.es, &cx.gs.units[u].animation, screen_player);
+	cx.gs.units[u].animation.kind = kind;
+	if Unit::has_ability(cx.gs, u, UnitType::army as i32) {
+		scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner, &mut colours);
+		repeat_colours(&mut colours, 4);
+		set_army_colours(cx.es, palette, &colours, 0x40);
+	}
+	let player = &mut cx.gs.units[u].animation.player;
+	let mut sprite = std::mem::take(
+		player
+			.loaded_sprite()
+			.expect("a unit drawn still has its idle FLC"),
+	);
+	let y =
+		(r#box.bottom - r#box.top) / 2 - sprite.origin_y - sprite.trimmed_height / 2 + r#box.top;
+	let x =
+		(r#box.right - r#box.left) / 2 - sprite.origin_x - sprite.trimmed_width / 2 + r#box.left;
+	with_explosion_palette(cx, |cx, shades| {
+		cx.with_surface(surface, |calls, s| {
+			let copy = s.clone();
+			sprite.draw_blended(
+				calls.es(),
+				Some(&copy),
+				Some(s),
+				x as u32,
+				y as u32,
+				shades,
+				Some(palette),
+			);
+		});
+	});
+	cx.gs.units[u].animation.player.sprite = sprite;
+}

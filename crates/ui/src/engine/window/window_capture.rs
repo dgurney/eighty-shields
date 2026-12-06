@@ -1,0 +1,59 @@
+//! The pointer captured by a window, and the primary button's test.
+
+use civ3_engine::regions::{UiRect, WindowId};
+use civ3_window::input;
+
+use crate::engine::form::Window;
+use crate::state::UiCx;
+
+impl Window {
+	/// (0x006033e0) The pointer captured by the window, in `requested`, or
+	/// in its area: confined while the window's host has the focus.
+	pub fn capture(cx: &mut UiCx<'_>, id: WindowId, requested: Option<&mut UiRect>) -> u32 {
+		match requested {
+			Some(requested) => cx.ui.window_capture_state = *requested,
+			None => {
+				let w = cx.ui.windows.window(id);
+				let mut bounds = UiRect {
+					left: w.area_left,
+					top: w.area_top,
+					right: w.area_right,
+					bottom: w.area_bottom,
+				};
+				Window::invalidate(cx, id, &mut bounds);
+				cx.ui.window_capture_state = bounds;
+			}
+		}
+		cx.ui.window_captured = Some(id);
+		if Window::shown(cx, id) == 0 {
+			return 0;
+		}
+		// The original compares the foreground window with the game's; it
+		// answers the foreground window, none, where they differ.
+		if civ3_window::has_focus() {
+			u32::from(input::confine_cursor(true))
+		} else {
+			0
+		}
+	}
+}
+
+impl Window {
+	pub fn release_capture(cx: &mut UiCx<'_>, id: WindowId) {
+		if cx.ui.window_captured == Some(id) {
+			input::confine_cursor(false);
+			cx.ui.window_captured = None;
+		}
+	}
+}
+
+/// (0x00604570) The primary button held: all bits set, or none. The
+/// original asks for the left button and flips it where the buttons are
+/// swapped, which the host never reports.
+pub fn engine_primary_mouse_down(cx: &mut UiCx<'_>) -> u32 {
+	if input::is_mouse_button_down(cx, input::button::LEFT) {
+		0xffffffff
+	} else {
+		0
+	}
+}

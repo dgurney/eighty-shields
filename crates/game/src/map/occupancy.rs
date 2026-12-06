@@ -1,0 +1,351 @@
+//! Who holds a tile: the owners of the city, the building and the units at
+//! (x, y), and the count of the units there that pass a filter.
+
+use crate::biq::unit_type::UnitType;
+use crate::player::Player;
+use crate::state::units::Stack;
+use crate::state::{GameState, scenario};
+use crate::unit::{TileUnits, Unit, UnitRef, find_unit};
+
+const none: i32 = -1;
+const barbarians: i32 = 0;
+/// The building the filters' wonders count: the small wonder flag 4.
+const carries_one_more: u32 = 4;
+
+/// The original's tile_units_get inlined with `next` in a register.
+fn step(list: &TileUnits, slot: i32, next: &mut i32) -> i32 {
+	if let Some(slots) = &list.slots
+		&& slot >= 0
+		&& slot <= list.last
+	{
+		let s = &slots[slot as usize];
+		*next = s.next;
+		return s.unit;
+	}
+	*next = -1;
+	list.no_unit
+}
+
+fn ability_of(gs: &GameState, u: UnitRef, ability: u32) -> bool {
+	Unit::has_ability(gs, u, ability as i32)
+}
+
+fn visible_to(gs: &GameState, u: UnitRef, player: i32) -> bool {
+	Unit::is_visible_to(gs, u, player, 1)
+}
+
+/// Its owner as the player sees it, which owner_seen_by gives; the queries
+/// that hold only the game's state for reading ask it here.
+fn owner_seen(gs: &GameState, u: UnitRef, player: i32) -> i32 {
+	let owner = gs.units[u].owner;
+	if ability_of(gs, u, UnitType::hidden_nationality)
+		&& player != -1
+		&& player != barbarians
+		&& player != owner
+	{
+		return barbarians;
+	}
+	owner
+}
+
+/// Whether the search of the occupiers stops at a unit that `counts` lets
+/// through: at the first owner but the barbarians, who are what it finds,
+/// as is a unit of hidden nationality not the player's, only where no one
+/// else's unit is. `found` starts as -1.
+fn occupies(
+	gs: &mut GameState,
+	u: UnitRef,
+	player: i32,
+	found: &mut i32,
+	counts: impl FnOnce(&mut GameState) -> bool,
+) -> bool {
+	if !counts(gs) {
+		return false;
+	}
+	let owner = gs.units[u].owner;
+	if ability_of(gs, u, UnitType::hidden_nationality)
+		&& player != -1
+		&& player != barbarians
+		&& player != owner
+	{
+		*found = barbarians;
+		return false;
+	}
+	*found = owner;
+	*found != barbarians
+}
+
+/// What the count's filters ask of a unit, by `filter`: a change of the
+/// count. `seen(p)` is whether player p (-1 for any) sees it; the original
+/// asks it first, of a, b or d by the filter.
+fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) -> i32 {
+	let seen = |gs: &GameState, p: i32| p == -1 || visible_to(gs, u, p);
+	let t = gs.units[u].r#type;
+	let of_class = |gs: &GameState| b == -1 || scenario::unit_type(gs, t).unit_class == b;
+	let strategy =
+		|gs: &GameState| scenario::unit_type(gs, t).ai_strategies & 1u32 << (a as u32 & 31) != 0;
+	// A container of `id`, -1 for any (or none).
+	let r#in = |gs: &GameState, id: i32| id == -1 || gs.units[u].container == id;
+	let action = |gs: &GameState| {
+		let word = scenario::unit_type(gs, t).actions[(a as u32 >> 28) as usize];
+		word & a as u32 & UnitType::action_bits != 0
+	};
+	let attack = |gs: &mut GameState| Unit::attack_strength(gs, u) > 0;
+	let defence = |gs: &mut GameState| Unit::defence_strength(gs, u) > 0;
+	let ability = |gs: &GameState, which: u32| ability_of(gs, u, which);
+	fn b2i(v: bool) -> i32 {
+		i32::from(v)
+	}
+	match filter {
+		0x00 => b2i(seen(gs, a)),
+		0x01 => b2i(seen(gs, b) && gs.units[u].r#type == a),
+		0x02 => b2i(seen(gs, b) && strategy(gs)),
+		0x03 => b2i(seen(gs, b)
+			&& strategy(gs)
+			&& gs.units[u].escorted_unit() == -1
+			&& gs.units[u].container == -1),
+		0x04 => b2i(of_class(gs) && seen(gs, a) && (attack(gs) || defence(gs))),
+		0x05 => b2i(of_class(gs) && seen(gs, a) && attack(gs)),
+		0x06 => b2i(of_class(gs) && seen(gs, a) && defence(gs)),
+		0x07 => b2i(of_class(gs) && seen(gs, a) && scenario::unit_type(gs, t).bombard_strength > 0),
+		0x08 => b2i(seen(gs, b) && ability(gs, a as u32)),
+		0x09 => {
+			// What a unit outside a container carries, an army one more with
+			// the wonder; a unit in one takes one off.
+			if !seen(gs, a) {
+				return 0;
+			}
+			if gs.units[u].container != -1 {
+				return -1;
+			}
+			let more = |gs: &GameState| {
+				let owner = gs.units[u].owner;
+				Player::count_wonders_with_small_flag(gs, owner, carries_one_more, None) > 0
+			};
+			let capacity = scenario::unit_type(gs, t).capacity;
+			if ability(gs, UnitType::army) && more(gs) {
+				return (capacity as u32 + 1) as i32;
+			}
+			capacity
+		}
+		0x0a => b2i(seen(gs, d) && r#in(gs, b) && gs.units[u].r#type == a),
+		0x0b => b2i(seen(gs, d) && r#in(gs, b) && strategy(gs)),
+		0x0c => b2i(seen(gs, d) && r#in(gs, b) && ability(gs, a as u32)),
+		0x0d => b2i(seen(gs, b)
+			&& r#in(gs, a)
+			&& ability(gs, UnitType::amphibious)
+			&& attack(gs)
+			&& (gs.units[u].status & 4 == 0 || ability(gs, UnitType::blitz))),
+		0x0e => b2i(seen(gs, b) && gs.units[u].state == a),
+		0x0f | 0x10 => b2i(seen(gs, b) && action(gs)),
+		0x11 => b2i(seen(gs, a) && gs.units[u].unknown_22c != 0),
+		0x12 => b2i(seen(gs, a) && ability(gs, UnitType::king)),
+		0x13 => b2i(seen(gs, a) && ability(gs, UnitType::flag_unit)),
+		0x14 => b2i(seen(gs, b) && r#in(gs, a) && ability(gs, UnitType::flag_unit)),
+		0x15 => b2i(seen(gs, a) && gs.units[u].captive_race != -1),
+		0x16 => b2i(seen(gs, b) && r#in(gs, a) && gs.units[u].captive_race != -1),
+		_ => 0,
+	}
+}
+
+impl Unit {
+	/// Its owner as a player sees it: the barbarians (0) for a unit of hidden
+	/// nationality that is not the player's, unless the player is -1 or the
+	/// barbarians themselves.
+	pub fn owner_seen_by(gs: &mut GameState, unit: UnitRef, player: i32) -> i32 {
+		owner_seen(gs, unit, player)
+	}
+}
+
+/// map::count_units_at on its tile, 0 for no unit.
+pub fn count_at(
+	gs: &mut GameState,
+	u: Option<UnitRef>,
+	filter: u32,
+	a: i32,
+	b: i32,
+	d: i32,
+) -> i32 {
+	let Some(u) = u else {
+		return 0;
+	};
+	let (x, y) = (gs.units[u].x, gs.units[u].y);
+	count_units_at(gs, x, y, filter, a, b, d)
+}
+
+// Both tail-jump to the tile's method.
+
+/// The owner of the city at (x, y) on the game's map, -1 for none.
+pub fn city_owner_at(gs: &GameState, x: i32, y: i32) -> i32 {
+	let map = &gs.scenario.map;
+	gs.tiles[map.tile_at(gs, x, y)].city_owner(gs)
+}
+
+/// The owner of the colony (or other building) there.
+pub fn building_owner_at(gs: &GameState, x: i32, y: i32) -> i32 {
+	let map = &gs.scenario.map;
+	gs.tiles[map.tile_at(gs, x, y)].building_owner(gs)
+}
+
+/// The owner of the first unit there that a combat would meet, one with an
+/// attack or a defence, of those the player sees where `by_sight`: a unit of
+/// hidden nationality not the player's counts as the barbarians', and the
+/// barbarians' only where no one else's unit is there. The walk's next slot
+/// is in x's argument slot.
+pub fn combat_occupier_at(gs: &mut GameState, x: i32, y: i32, player: i32, by_sight: bool) -> i32 {
+	let mut x_slot_storage = x;
+	let mut found = none;
+	if !gs.scenario.map.in_bounds(x, y) {
+		return found;
+	}
+	let t = gs.scenario.map.tile_at(gs, x, y);
+	let mut slot = Stack {
+		next: &mut x_slot_storage,
+	}
+	.first(gs, t);
+	while slot != -1 {
+		if let Some(u) = find_unit(&gs.unit_list, slot) {
+			let counts = |gs: &mut GameState| {
+				if Unit::attack_strength(gs, u) <= 0 && Unit::defence_strength(gs, u) <= 0 {
+					return false;
+				}
+				!by_sight || player == -1 || visible_to(gs, u, player)
+			};
+			if occupies(gs, u, player, &mut found, counts) {
+				return found;
+			}
+		}
+		slot = Stack {
+			next: &mut x_slot_storage,
+		}
+		.after(gs);
+	}
+	found
+}
+
+/// The same of any unit there.
+pub fn occupier_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) -> i32 {
+	let mut found = none;
+	let map = &gs.scenario.map;
+	if !map.in_bounds(x, y) {
+		return found;
+	}
+	let list = &gs.tile_units;
+	let mut next = 0;
+	let t = map.tile_at(gs, x, y);
+	let mut slot = step(list, gs.tiles[t].get_unit(), &mut next);
+	while slot != -1 {
+		if let Some(u) = find_unit(&gs.unit_list, slot)
+			&& (!by_sight || player == -1 || visible_to(gs, u, player))
+		{
+			let owner = gs.units[u].owner;
+			if ability_of(gs, u, UnitType::hidden_nationality)
+				&& player != -1
+				&& player != barbarians
+				&& player != owner
+			{
+				found = barbarians;
+			} else {
+				found = owner;
+				if found != barbarians {
+					return found;
+				}
+			}
+		}
+		slot = step(list, next, &mut next);
+	}
+	found
+}
+
+/// The holder of (x, y) as the player sees it: the owner of the city there;
+/// else that of the first unit there that the player sees, where `by_sight`,
+/// the barbarians only where theirs are all there is, and on a building's
+/// tile the building's owner where it sees none; and for none the
+/// barbarians (0) where the tile has a camp. Barbarian camps use player 0
+/// here, unlike the usual unowned value of -1.
+pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) -> i32 {
+	let map = &gs.scenario.map;
+	let list = &gs.tile_units;
+	// Whether the player sees the unit, and its owner as the player sees it.
+	let seen = |u: UnitRef| !by_sight || player == -1 || visible_to(gs, u, player);
+	let owner = |u: UnitRef| owner_seen(gs, u, player);
+	// The walk of the tile's units, as tile_units_get gives them: the owner
+	// of the first unit seen that is not the barbarians', or theirs.
+	let walk = || {
+		let mut found = none;
+		let t = gs.scenario.map.tile_at(gs, x, y);
+		let mut next = 0;
+		let mut slot = step(list, gs.tiles[t].get_unit(), &mut next);
+		while slot != -1 {
+			if let Some(u) = find_unit(&gs.unit_list, slot)
+				&& seen(u)
+			{
+				found = owner(u);
+				if found != barbarians {
+					break;
+				}
+			}
+			slot = step(list, next, &mut next);
+		}
+		found
+	};
+	let here = &gs.tiles[map.tile_at(gs, x, y)];
+	let mut result;
+	if here.has_city() {
+		result = here.city_owner(gs);
+	} else if here.has_building() != 0 {
+		result = here.building_owner(gs);
+		let found = if map.in_bounds(x, y) { walk() } else { none };
+		if found != none {
+			result = found;
+		}
+	} else {
+		result = if map.in_bounds(x, y) { walk() } else { none };
+	}
+	if result == none {
+		let camp_of = if player == -1 { 0 } else { player as u32 };
+		if here.has_camp(camp_of) != 0 {
+			return barbarians;
+		}
+	}
+	result
+}
+
+/// The units at (x, y) that pass a filter of three arguments, or with some
+/// filters what they carry. The walk's next slot is in y's argument slot.
+pub fn count_units_at(
+	gs: &mut GameState,
+	x: i32,
+	y: i32,
+	filter: u32,
+	a: i32,
+	b: i32,
+	d: i32,
+) -> i32 {
+	let mut y_slot_storage = y;
+	if !gs.scenario.map.in_bounds(x, y) {
+		return 0;
+	}
+	let t = gs.scenario.map.tile_at(gs, x, y);
+	let mut slot = Stack {
+		next: &mut y_slot_storage,
+	}
+	.first(gs, t);
+	if slot == -1 {
+		return 0;
+	}
+	let mut count: u32 = 0;
+	loop {
+		if let Some(u) = find_unit(&gs.unit_list, slot) {
+			count = count.wrapping_add(counted(gs, u, filter, a, b, d) as u32);
+		}
+		slot = Stack {
+			next: &mut y_slot_storage,
+		}
+		.after(gs);
+		if slot == -1 {
+			break;
+		}
+	}
+	count as i32
+}

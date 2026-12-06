@@ -1,0 +1,282 @@
+//! Kill credit, promotions, leaders and enslavement.
+
+use civ3_base::literals::source::{
+	str_unit_promotion_elite, str_unit_promotion_regular, str_unit_promotion_veteran,
+};
+use civ3_engine::graphics::snippets::text_param_string;
+
+use crate::audio_policy::play_sound_effect;
+use crate::biq::unit_type::UnitType;
+use crate::game::Game;
+use crate::map::occupancy::count_units_at;
+use crate::net::multiplayer::{is_multiplayer, is_multiplayer_host};
+use crate::player::Player;
+use crate::replay::Replay;
+use crate::state::map::tile_at;
+use crate::state::{Cx, GameState, player, player_mut, scenario};
+use crate::unit::{Unit, UnitRef, find_unit};
+
+mod source_literals {
+	civ3_base::string!(pub str_new_military_leader = b"NEWMILLEADER");
+	civ3_base::string!(pub str_normal_enslave = b"NORM_ENSLAVE");
+	civ3_base::string!(pub str_prince_enslave = b"PRINCE_ENSLAVE");
+}
+
+use source_literals::*;
+
+fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
+	let unit = &gs.units[u];
+	if unit.name[0] != 0 {
+		unit.name.view().to_vec()
+	} else {
+		scenario::unit_type(gs, unit.r#type).name.view().to_vec()
+	}
+}
+
+fn type_name(gs: &GameState, t: i32) -> Vec<u8> {
+	scenario::unit_type(gs, t).name.view().to_vec()
+}
+
+fn text(cx: &mut Cx<'_>, index: u32, value: &[u8]) {
+	text_param_string(cx.es, index, value, -1, -1);
+}
+
+fn message(cx: &mut Cx<'_>, x: i32, y: i32, key: &[u8], hidden: bool) {
+	cx.ui
+		.map_message(cx.gs, cx.es, x, y, key, i32::from(hidden));
+}
+
+fn draw(gs: &mut GameState, n: u32) -> i32 {
+	gs.game.random.draw(n)
+}
+
+/// A winner that will advance uses the loser's place only when that place
+/// has at most one defender left; otherwise its own place is shown.
+fn at_loser(gs: &mut GameState, loser: UnitRef, advancing: bool) -> bool {
+	if !advancing {
+		return false;
+	}
+	let (x, y) = (gs.units[loser].x, gs.units[loser].y);
+	let water = gs.tiles[tile_at(gs, x, y)].is_water() != 0;
+	count_units_at(gs, x, y, 6, -1, i32::from(water), -1) <= 1
+}
+
+fn status(cx: &mut Cx<'_>, u: UnitRef, flag: u32) {
+	if !is_multiplayer(cx.gs) {
+		cx.gs.units[u].status |= flag;
+	} else if is_multiplayer_host(cx.gs) {
+		let id = cx.gs.units[u].id;
+		cx.ui.send_unit_status(cx.gs, cx.es, id, flag as i32);
+	}
+}
+
+fn spawn(
+	cx: &mut Cx<'_>,
+	u: UnitRef,
+	r#type: i32,
+	x: i32,
+	y: i32,
+	leader: bool,
+	race: i32,
+) -> Option<UnitRef> {
+	let owner = cx.gs.units[u].owner;
+	Player::spawn_unit(cx, owner, r#type, x, y, -1, -1, 1, i32::from(leader), race)
+}
+
+/// The units of a type that a player has. A type outside the counts, or a
+/// player without them, has none, where the original reads past its array.
+fn type_count(gs: &GameState, p: i32, r#type: i32) -> Option<i16> {
+	player(gs, p as u32)
+		.unit_type_counts
+		.as_ref()
+		.and_then(|counts| counts.get(r#type as u32 as usize))
+		.copied()
+}
+
+impl Unit {
+	pub fn score_kill(cx: &mut Cx<'_>, unit: UnitRef, loser: UnitRef, advancing: bool) {
+		let u = unit;
+		let owner = cx.gs.units[u].owner;
+		if player(cx.gs, owner as u32).id == 0 {
+			return;
+		}
+		let race = cx.gs.units[loser].race;
+		let loser_owner = cx.gs.units[loser].owner;
+		Player::count_aggression(cx.gs, owner, loser_owner, 2);
+		let container = find_unit(&cx.gs.unit_list, cx.gs.units[u].container);
+		if let Some(c) = container
+			&& Unit::has_ability(cx.gs, c, 0x12)
+		{
+			player_mut(cx.gs, owner as u32).flags |= 1;
+		}
+		if Unit::has_ability(cx.gs, u, 0xf)
+			&& loser_owner != 0
+			&& player(cx.gs, owner as u32).golden_age_end == -1
+		{
+			Player::start_golden_age(cx, owner);
+		}
+		let experience = cx.gs.units[u].experience;
+		if experience < 3 {
+			let mut chance = match experience {
+				0 => 2,
+				1 => 4,
+				_ => 8,
+			};
+			if cx.gs.units[loser].owner == 0 {
+				chance *= 2;
+			}
+			let owner_race = player(cx.gs, owner as u32).race;
+			if scenario::civilization(cx.gs, owner_race).has_trait(0) as u8 != 0 {
+				chance /= 2;
+			}
+			if cx.gs.units[u].status & 2 != 0 || draw(cx.gs, chance as u32) == 0 {
+				if !is_multiplayer(cx.gs) {
+					cx.gs.units[u].experience += 1;
+					if cx.gs.units[u].owner == cx.ui.screen_player() {
+						let key = match cx.gs.units[u].experience {
+							1 => str_unit_promotion_regular.get(),
+							2 => str_unit_promotion_veteran.get(),
+							_ => str_unit_promotion_elite.get(),
+						};
+						cx.es.temp_str.assign(key);
+						let name = name_of(cx.gs, u);
+						text(cx, 0, &name);
+						let there = at_loser(cx.gs, loser, advancing);
+						let (x, y) = if there {
+							(cx.gs.units[loser].x, cx.gs.units[loser].y)
+						} else {
+							(cx.gs.units[u].x, cx.gs.units[u].y)
+						};
+						let key = cx.es.temp_str.view().to_vec();
+						message(cx, x, y, &key, false);
+						let class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
+						if cx.gs.units[u].animation.holds_art != 0
+							&& Game::preferences_for(cx.gs, class) & 0x400 != 0
+							&& class != UnitType::air
+						{
+							cx.ui.play_unit(cx.gs, cx.es, u, 9, false);
+						}
+					}
+				} else if is_multiplayer_host(cx.gs) {
+					let id = cx.gs.units[u].id;
+					cx.ui.send_unit_experience(cx.gs, cx.es, id, experience + 1);
+				}
+			} else {
+				status(cx, u, 2);
+			}
+		} else if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::land
+			&& cx.gs.units[loser].owner != 0
+			&& cx.gs.units[u].status & Unit::made_leader == 0
+			&& !container.is_some_and(|c| Unit::has_ability(cx.gs, c, 0x12))
+		{
+			let leader_type = cx.gs.scenario.rules.battle_created_unit;
+			if type_count(cx.gs, owner, leader_type) == Some(0) {
+				let wonder = Player::count_wonders_with_small_flag(cx.gs, owner, 1, None) > 0;
+				let chance =
+					(if wonder { 12u32 } else { 16u32 }) * (if advancing { 1u32 } else { 2u32 });
+				if draw(cx.gs, chance) == 0 {
+					let there = at_loser(cx.gs, loser, advancing);
+					let (x, y) = if there {
+						(cx.gs.units[loser].x, cx.gs.units[loser].y)
+					} else {
+						(cx.gs.units[u].x, cx.gs.units[u].y)
+					};
+					let leader = spawn(cx, u, leader_type, x, y, true, -1);
+					if let Some(leader) = leader {
+						if cx.gs.units[u].owner == cx.ui.screen_player() {
+							let name = name_of(cx.gs, leader);
+							text(cx, 0, &name);
+							let (x, y) = if there {
+								(cx.gs.units[loser].x, cx.gs.units[loser].y)
+							} else {
+								(cx.gs.units[u].x, cx.gs.units[u].y)
+							};
+							message(cx, x, y, str_new_military_leader.get(), false);
+							if !is_multiplayer(cx.gs) {
+								cx.ui.name_unit(cx.gs, cx.es, u, true);
+							}
+						}
+						// 0x005bf780 pushes all three of the leader's fields as
+						// dwords.
+						let l = &cx.gs.units[leader];
+						let (l_owner, l_x, l_y) = (l.owner, l.x, l.y);
+						let name = name_of(cx.gs, leader);
+						Replay::add(cx.gs, 0xd, l_owner, l_x, l_y, Some(&name), 0);
+					}
+					status(cx, u, Unit::made_leader);
+				}
+			}
+		}
+		let t = scenario::unit_type(cx.gs, cx.gs.units[u].r#type);
+		if t.actions[1] & 0x10040000 != 0 && t.enslave_results_in != -1 {
+			let mut captured: Option<UnitRef> = None;
+			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			let water = cx.gs.tiles[tile_at(cx.gs, ux, uy)].is_water() != 0;
+			if water
+				&& cx.gs.game.flags & 0x24000 != 0
+				&& cx.gs.scenario.game_setup.capture_any_flag != 0
+				&& scenario::unit_type(cx.gs, cx.gs.units[loser].r#type).unit_class == UnitType::sea
+			{
+				let mut id = 0;
+				while id <= cx.gs.unit_list.last {
+					if let Some(flag) = find_unit(&cx.gs.unit_list, id)
+						&& cx.gs.units[flag].captive_race != -1
+						&& cx.gs.units[flag].container == cx.gs.units[loser].id
+					{
+						if captured.is_none() {
+							let (loser_type, loser_race) =
+								(cx.gs.units[loser].r#type, cx.gs.units[loser].race);
+							captured = spawn(cx, u, loser_type, ux, uy, false, loser_race);
+						}
+						let flag_type = cx.gs.units[flag].r#type;
+						let made = spawn(cx, u, flag_type, ux, uy, false, -1);
+						// A flag's unit that cannot be made, or a ship to
+						// carry it that could not be, is left; the original
+						// writes through the null.
+						if let (Some(made), Some(captured)) = (made, captured) {
+							cx.gs.units[made].captive_race = cx.gs.units[flag].captive_race;
+							cx.gs.units[made].container = cx.gs.units[captured].id;
+							Unit::set_state(cx, made, 1);
+							if Unit::has_ability(cx.gs, captured, 0x12) {
+								Unit::load_into_army(cx.gs, captured, made);
+							}
+						}
+						if cx.gs.units[u].owner == cx.ui.screen_player() {
+							let own_type = type_name(cx.gs, cx.gs.units[u].r#type);
+							text(cx, 0, &own_type);
+							let flag_name = type_name(cx.gs, cx.gs.units[flag].r#type);
+							text(cx, 1, &flag_name);
+							message(cx, ux, uy, str_prince_enslave.get(), true);
+							play_sound_effect(cx, 0x35);
+						}
+					}
+					id += 1;
+				}
+			}
+			if captured.is_none()
+				&& draw(cx.gs, 100) < 33
+				&& scenario::unit_type(cx.gs, cx.gs.units[u].r#type).enslave_results_in != -1
+			{
+				let enslaved_type =
+					scenario::unit_type(cx.gs, cx.gs.units[u].r#type).enslave_results_in;
+				let made = spawn(cx, u, enslaved_type, ux, uy, false, race);
+				if made.is_some() && cx.gs.units[u].owner == cx.ui.screen_player() {
+					let own_type = type_name(cx.gs, cx.gs.units[u].r#type);
+					text(cx, 0, &own_type);
+					let enslaved_name = type_name(cx.gs, enslaved_type);
+					text(cx, 1, &enslaved_name);
+					message(cx, ux, uy, str_normal_enslave.get(), true);
+					let sea = scenario::unit_type(cx.gs, cx.gs.units[loser].r#type).unit_class
+						== UnitType::sea;
+					play_sound_effect(cx, if sea { 0x35 } else { 0x34 });
+				}
+			}
+		}
+		if cx.gs.units[u].experience == 3
+			&& scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::sea
+		{
+			let owner = cx.gs.units[u].owner;
+			player_mut(cx.gs, owner as u32).flags |= 0x100;
+		}
+	}
+}

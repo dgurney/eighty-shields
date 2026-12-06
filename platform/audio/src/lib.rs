@@ -1,16 +1,27 @@
 #![deny(unsafe_code)]
+//! The game's sound engine (in place of sound.dll), its mixer's output on
+//! the host's device, and the playback streams that the movies' sound plays
+//! through.
 
 use civ3_core::log::{Level, log};
 
 mod amb;
 mod amb_file;
 mod assets;
-#[allow(unsafe_code)]
-mod bridge;
 mod engine;
+mod host;
 mod mixer;
 mod output;
+#[cfg(not(test))]
+#[allow(unsafe_code)]
+pub mod playback;
+pub mod sound;
 mod wave;
+
+pub use sound::{
+	ControlValues, Device, Kind, NO_DEVICE, OK, Sound, VERSION, advance_virtual_time, create,
+	create_device, delete_device, initialize_device, shutdown_device, start_timer, stop_timer,
+};
 
 const RATE: u32 = 44_100;
 const BLOCK_FRAMES: usize = 662;

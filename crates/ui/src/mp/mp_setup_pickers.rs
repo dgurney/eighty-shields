@@ -1,0 +1,970 @@
+//! The setup screen's pickers' own slots and what their choices set: a
+//! leader's names, a scenario loaded, a loaded game's players, a slot's
+//! leader, the settings taken, and the game mode's choice.
+
+use civ3_base::FixedString;
+use civ3_base::crt::format::{Arg, sprintf};
+use civ3_base::literals::source::{str_colon_space, str_none};
+use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::labels;
+use civ3_game::net::message::{MessageKind, guaranteed};
+use civ3_game::net::mp_player;
+use civ3_game::net::multiplayer::is_multiplayer_host;
+use civ3_game::scenario::Scenario;
+
+use crate::controls::window::window_refresh;
+use crate::engine::form::{Form, Window};
+use crate::mp::mp_setup_session::mp_session_player_limit;
+use crate::mp::{human_leader, label, leader, local_slot, picker_field_font, seek_rows, session};
+use crate::mp_setup_screen::{MpSession, MpSetupSlot};
+use crate::net::messages::Message;
+use crate::net::setup_messages::SaveQueryMessage;
+use crate::picker::{Picker, PickerRef};
+use crate::popup::popup::get_popup_form;
+use crate::popup::{Popup, PopupChoices};
+use crate::source_literals::{str_customgender, str_customnames, str_mp_no_load_while_loading};
+use crate::state::UiCx;
+use crate::text_field_group::TextFieldGroupState;
+
+civ3_base::string!(str_mp_tournament = b"Scenarios\\MPTournament.biq");
+
+/// Its pickers closed: the settings', then each slot's players' and
+/// civilizations'.
+fn close_pickers(cx: &mut UiCx<'_>, screen: civ3_engine::regions::WindowId) {
+	let (settings, civs, players) = {
+		let s = session(cx, screen);
+		(
+			s.settings.map(|p| p.picker),
+			s.civs.map(|p| p.picker),
+			s.players.map(|p| p.picker),
+		)
+	};
+	for picker in settings {
+		Picker::close(cx, picker);
+	}
+	for k in 0..8 {
+		Picker::close(cx, players[k]);
+		Picker::close(cx, civs[k]);
+	}
+}
+
+/// The text field of a popup's choices added: its label, its text and its
+/// limit.
+fn add_field(
+	cx: &mut UiCx<'_>,
+	popup: civ3_engine::regions::WindowId,
+	name: &[u8],
+	text: &[u8],
+	limit: u32,
+) {
+	let choices = Popup::choices(cx, popup);
+	TextFieldGroupState::add(cx, choices, Some(name), Some(text), limit);
+}
+
+impl MpSession {
+	/// The names of a record's leader (0x0048e6a0, "Customize Your Tribe"),
+	/// asked until they are not empty and no other machine's player has
+	/// the same name; then the machine's name in the session set to it. The
+	/// names' texts are where the original's frame has them, which the
+	/// popup's fields start from, the renamed name and the name as it was;
+	/// a name of 0x102 or 0x103 bytes, which the layer carries, and "_1"
+	/// run past the original's 0x104 bytes of its frame, so the renamed
+	/// name has room for both.
+	pub fn name_leader(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, k: i32) {
+		let mut name_at = FixedString::<32>::new();
+		let mut title_at = FixedString::<24>::new();
+		let mut formal_at = FixedString::<40>::new();
+		let mut noun_at = FixedString::<40>::new();
+		let mut adjective_at = FixedString::<40>::new();
+		let mut renamed_at = FixedString::<{ 0x104 + 2 }>::new();
+		let mut old_at = FixedString::<0x104>::new();
+		if session(cx, id).from_save != 0 {
+			return;
+		}
+		let r = k as u32;
+		let mut named = false;
+		old_at.assign(cx.ui.net.record(r).name.view());
+		loop {
+			let form = get_popup_form(cx);
+			let script = cx.ui.script_path.view().to_vec();
+			Popup::form_set_text(
+				cx,
+				form,
+				&script,
+				str_customnames.get(),
+				-1,
+				None,
+				Popup::cancel | 0x4,
+				None,
+			);
+			// The names shown: with a civilization chosen, this machine's
+			// player's (the original tests the address of the record's own
+			// field, never null, where it means the field's text, and takes
+			// the local record's; the civilization's names are never
+			// reached), else the record's own.
+			let shown = if cx.ui.net.record(r).civ < cx.gs.scenario.civilization_count {
+				cx.ui.net.record(local_slot(cx) as u32).clone()
+			} else {
+				cx.ui.net.record(r).clone()
+			};
+			adjective_at.assign(shown.adjective.view());
+			formal_at.assign(shown.formal_name.view());
+			name_at.assign(shown.name.view());
+			noun_at.assign(shown.noun.view());
+			title_at.assign(shown.title.view());
+			let gender = shown.gender;
+			for (offset, text, limit) in [
+				(0x388, name_at.view(), 0x14),
+				(0x38c, formal_at.view(), 0x14),
+				(0x390, noun_at.view(), 0x14),
+				(0x394, adjective_at.view(), 0xf),
+				(0x3ec, title_at.view(), 0x17),
+			] {
+				let name = label(cx, offset);
+				add_field(cx, form, &name, text, limit);
+			}
+			let shown = Popup::show(cx, form, 0, None);
+			let result = session(cx, id).result;
+			if result == 3 || result == 2 {
+				return;
+			}
+			// Cancelled: the name as it was, and a hotseat or e-mail game's
+			// slot opened.
+			if shown < 0 {
+				let kind = cx.ui.net.mp_setup.game_type;
+				let record = cx.ui.net.record_mut(r);
+				if kind == 3 || kind == 4 {
+					record.kind = mp_player::open;
+				}
+				record.name.assign(old_at.view());
+				return;
+			}
+			if cx.ui.windows.part::<Popup>(form).unknown_1fd8 != 0 {
+				// [guess] The script's reset button: the names cleared.
+				let none = str_none.get();
+				let record = cx.ui.net.record_mut(r);
+				record.adjective.assign(none);
+				record.formal_name.assign(none);
+				record.name.assign(none);
+				record.noun.assign(none);
+				record.title.assign(none);
+				record.gender = 0;
+			} else {
+				// The names the player changed taken, the leader's with its
+				// spaces made underscores; a new leader's name asks for its
+				// gender too.
+				let mut renamed = false;
+				if name_at.view() != cx.es.entered_text[0].view() {
+					let name = &mut cx.es.entered_text[0];
+					let mut i = 0;
+					while name.data()[i] != 0 {
+						if name.data()[i] == b' ' {
+							name.data_mut()[i] = b'_';
+						}
+						i += 1;
+					}
+					let name = cx.es.entered_text[0].view().to_vec();
+					cx.ui.net.record_mut(r).name.assign(&name);
+					renamed = true;
+				}
+				let entered = |cx: &UiCx<'_>, k: usize| cx.es.entered_text[k].view().to_vec();
+				let formal = entered(cx, 1);
+				if formal_at.view() != formal.as_slice() {
+					cx.ui.net.record_mut(r).formal_name.assign(&formal);
+				}
+				let noun = entered(cx, 2);
+				if noun_at.view() != noun.as_slice() {
+					cx.ui.net.record_mut(r).noun.assign(&noun);
+				}
+				let adjective = entered(cx, 3);
+				if adjective_at.view() != adjective.as_slice() {
+					cx.ui.net.record_mut(r).adjective.assign(&adjective);
+				}
+				let title = entered(cx, 4);
+				if title_at.view() != title.as_slice() {
+					cx.ui.net.record_mut(r).title.assign(&title);
+				}
+				if renamed {
+					let name = cx.ui.net.record(r).name.view().to_vec();
+					civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &name, -1, -1);
+					crate::dispatch::set_script_text(
+						cx,
+						form,
+						&script,
+						str_customgender.get(),
+						-1,
+						None,
+						0,
+						None,
+					);
+					let choices = Popup::choices(cx, form);
+					let male = label(cx, 0x41c);
+					PopupChoices::add_choice(cx, choices, Some(&male), 0);
+					let female = label(cx, 0x420);
+					PopupChoices::add_choice(cx, choices, Some(&female), 1);
+					cx.ui.windows.part_mut::<Popup>(form).preset = gender;
+					let chosen = Popup::show(cx, form, 0, None);
+					cx.ui.net.record_mut(r).gender = chosen.max(0);
+				}
+			}
+			// Asked again until the name is not empty and no other
+			// machine's player has it: a name taken gets "_1" added, and
+			// asks again.
+			if cx.ui.net.record(r).name.view() != str_none.get() {
+				named = true;
+			}
+			if !named {
+				continue;
+			}
+			for m in 1..=mp_player::machines as i32 {
+				let name = cx.ui.net.record(r).name;
+				if m != k && cx.ui.net.record(m as u32).name.view() == name.view() {
+					named = false;
+					renamed_at.assign(name.view());
+					renamed_at.append(b"_1");
+					// The strcpy back into the record: a name past its 0x104
+					// bytes puts the rest, its NUL included, at the start of
+					// formal_name, which the record's message carries.
+					let renamed = renamed_at.view();
+					let record = cx.ui.net.record_mut(r);
+					if renamed.len() < 0x104 {
+						record.name.assign(renamed);
+					} else {
+						record.name.assign_n(renamed, 0x104);
+						let rest = &renamed[0x104..];
+						record.formal_name.data_mut()[..rest.len()].copy_from_slice(rest);
+						record.formal_name.data_mut()[rest.len()] = 0;
+					}
+				}
+				if !named {
+					break;
+				}
+			}
+			if !named {
+				continue;
+			}
+			let name = cx.ui.net.record(r).name.view().to_vec();
+			crate::net::layer::set_player_name(cx, &name);
+			session(cx, id).set_owes_record(k as usize);
+			return;
+		}
+	}
+
+	/// The scenario at `path` loaded for the session (0x00493b40), with its
+	/// five choices none (-1): where it loads, each other machine's record
+	/// (2 to 8) of a person there gets the scenario's file, sent now where
+	/// the machine has joined and marked to send where not, and the log
+	/// says "Scenario: <the scenario's file>". Whether it loaded.
+	pub fn load_scenario(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, path: &[u8]) -> u8 {
+		let choices = [u32::MAX; 5];
+		let failed = Scenario::load(&mut cx.rules(), Some(path), None, &choices, 1);
+		if failed != 0 {
+			return 0;
+		}
+		for k in 2..=mp_player::machines {
+			if cx.ui.net.record(k).kind != mp_player::remote {
+				continue;
+			}
+			if session(cx, id).joined[k as usize] == 0 {
+				session(cx, id).owes_scenario[k as usize] = 1;
+			} else {
+				MpSession::send_scenario_file(cx, id, k as i32);
+			}
+		}
+		let label = label(cx, labels::scenario);
+		// Cut to the line, which a long label or file name runs the
+		// original's on past.
+		let mut line = FixedString::<260>::new();
+		line.assign_truncated(&label);
+		line.append_truncated(str_colon_space.get());
+		let file = cx.gs.scenario.file;
+		line.append_truncated(file.view());
+		MpSession::add_line(cx, id, line.view(), 0);
+		1
+	}
+
+	/// A loaded game's players taken (0x0048dd40): each slot's
+	/// civilization its player's, and its kind a person's where a person
+	/// plays it and no machine does, the AI's where none does, closed where
+	/// the player is out of the game.
+	pub fn take_loaded_players(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) {
+		let kind = cx.ui.net.mp_setup.game_type;
+		cx.gs.game.is_offline_mp = 1;
+		let types = session(cx, id).settings[MpSetupSlot::game_type as usize].picker;
+		Picker::select(cx, types, kind);
+		for k in 1..=8 {
+			let (race, player_id) = {
+				let p = &cx.gs.players[k];
+				(p.race, p.id)
+			};
+			let slot = session(cx, id).players[k - 1].picker;
+			cx.ui.net.record_mut(k as u32).civ = race;
+			let bit = 1u32 << (player_id as u32 & 31);
+			if cx.gs.game.player_bits & bit == 0 {
+				Picker::close_field(cx, slot);
+			} else if cx.gs.game.human_players & bit != 0 {
+				if cx.ui.net.record(k as u32).id == 0 {
+					cx.ui.net.record_mut(k as u32).kind = mp_player::person;
+					Picker::select(cx, slot, mp_player::person);
+				}
+			} else {
+				cx.ui.net.record_mut(k as u32).kind = mp_player::ai;
+				Picker::select(cx, slot, mp_player::ai);
+			}
+		}
+	}
+
+	/// A slot's leader of a scenario (0x00490280): the first of the
+	/// scenario's human leaders and the first of its AI's that no other
+	/// open slot plays, the AI's for the AI's slot; without the scenario's
+	/// human leaders, random's civilization.
+	pub fn take_leader(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, slot: i32) {
+		let r = slot as u32;
+		if !human_leader(cx) {
+			let count = cx.gs.scenario.civilization_count;
+			cx.ui.net.record_mut(r).civ = count;
+			return;
+		}
+		let (mut human, mut ai) = (-1, -1);
+		for d in 0..cx.gs.scenario.leader_count {
+			if human >= 0 && ai >= 0 {
+				break;
+			}
+			let is_human = leader(cx, d).human != 0;
+			if (if is_human { human } else { ai }) >= 0 {
+				continue;
+			}
+			let mut taken = false;
+			for j in 0..8 {
+				if taken {
+					break;
+				}
+				let o = cx.ui.net.record(j as u32 + 1);
+				if o.kind != mp_player::closed && j + 1 != slot && o.player - 1 == d {
+					taken = true;
+				}
+			}
+			if taken {
+				continue;
+			}
+			if is_human {
+				human = d;
+			} else {
+				ai = d;
+			}
+		}
+		let mut p = if cx.ui.net.record(r).kind == mp_player::ai {
+			if ai >= 0 { ai + 1 } else { human + 1 }
+		} else if human >= 0 {
+			human + 1
+		} else if ai >= 0 {
+			ai + 1
+		} else {
+			human + 1
+		};
+		if p <= 1 {
+			p = 1;
+		}
+		cx.ui.net.record_mut(r).player = p;
+		let civ = leader(cx, p - 1).civ;
+		cx.ui.net.record_mut(r).civ = civ;
+		let picker = session(cx, id).civs[(slot - 1) as usize].picker;
+		Picker::select(cx, picker, civ);
+	}
+
+	/// The settings taken on a picker's choice (0x0048fc80): on the host,
+	/// the game's type (the speed's picker made anew, and the slots' kinds
+	/// for it), its timer and the map's choices; this machine's
+	/// civilization from its picker; and on the host the others'
+	/// civilizations and the slots' kinds with their leaders, the host
+	/// asked again after each slot as the original does.
+	pub fn settings_changed(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, picker_id: i32) {
+		let chosen = |cx: &UiCx<'_>, k: i32| {
+			let picker = cx.ui.windows.part::<MpSession>(id).settings[k as usize].picker;
+			cx.ui.windows.pickers[picker].picker.chosen
+		};
+		let mut changed = false;
+		if is_multiplayer_host(cx.gs) {
+			let kind = chosen(cx, MpSetupSlot::game_type);
+			if kind != cx.ui.net.mp_setup.game_type {
+				cx.ui.net.mp_setup.game_type = kind;
+				MpSession::make_speed_picker(cx, id);
+				let kind = cx.ui.net.mp_setup.game_type;
+				if (kind == 3 || kind == 4) && session(cx, id).from_save != 0 {
+					MpSession::take_loaded_players(cx, id);
+				} else {
+					// Every machine's slot its host's, and a person's slot
+					// the AI's where no machine has it.
+					for k in 1..=8 {
+						if cx.ui.net.record(k).id != 0 {
+							cx.ui.net.record_mut(k).kind = mp_player::remote;
+						}
+					}
+					for k in 1..=8u32 {
+						let r = cx.ui.net.record_mut(k);
+						if r.kind != mp_player::person {
+							continue;
+						}
+						r.kind = if r.id != 0 {
+							mp_player::remote
+						} else {
+							mp_player::ai
+						};
+						session(cx, id).owes_record[k as usize] = 1;
+					}
+				}
+				MpSession::fill_players(cx, id, 1);
+				changed = true;
+			}
+			// The turn timer, none (-1) for its last choice.
+			let timer = chosen(cx, MpSetupSlot::turn_timer);
+			let game = &mut cx.ui.net.mp_setup;
+			if timer != game.turn_timer && !(game.turn_timer == -1 && timer == 3) {
+				game.turn_timer = timer;
+				if timer >= 3 {
+					game.turn_timer = -1;
+				}
+				changed = true;
+			}
+			let values = [
+				chosen(cx, MpSetupSlot::world_size),
+				chosen(cx, MpSetupSlot::barbarians) - 1,
+				chosen(cx, MpSetupSlot::land_mass),
+				chosen(cx, MpSetupSlot::water),
+				chosen(cx, MpSetupSlot::climate),
+				chosen(cx, MpSetupSlot::temperature),
+				chosen(cx, MpSetupSlot::age),
+				chosen(cx, MpSetupSlot::difficulty),
+			];
+			let game = &mut cx.ui.net.mp_setup;
+			for (setting, value) in [
+				&mut game.world_size,
+				&mut game.barbarians,
+				&mut game.landmass,
+				&mut game.ocean_coverage,
+				&mut game.aridity,
+				&mut game.temperature,
+				&mut game.age,
+				&mut game.difficulty,
+			]
+			.into_iter()
+			.zip(values)
+			{
+				if value == *setting {
+					continue;
+				}
+				*setting = value;
+				changed = true;
+			}
+			if changed {
+				let s = session(cx, id);
+				s.hosting = 1;
+				s.redraw = 1;
+			}
+		}
+		// The local player's civilization from its picker, where it shows.
+		let local = local_slot(cx);
+		if let Some(civ_picker) = civ_picker(cx, id, local).filter(|_| local != 0) {
+			let field = cx.ui.windows.pickers[civ_picker].picker.field.id;
+			if Window::shown(cx, field) != 0 {
+				let civ = cx.ui.windows.pickers[civ_picker].picker.chosen;
+				if civ != cx.ui.net.record(local as u32).civ {
+					cx.ui.net.record_mut(local as u32).civ = civ;
+					session(cx, id).set_owes_record(local as usize);
+					session(cx, id).redraw = 1;
+				}
+			}
+		}
+		// The host's: the others' civilizations, then the slots' kinds with
+		// their leaders, the host asked again after each slot as the
+		// original does.
+		if is_multiplayer_host(cx.gs) {
+			for k in 0..8 {
+				if k + 1 != local_slot(cx) {
+					let slot = k as u32 + 1;
+					let kind = cx.ui.net.record(slot).kind;
+					if kind == mp_player::ai || kind == mp_player::person {
+						let picker = session(cx, id).civs[k as usize].picker;
+						let civ = cx.ui.windows.pickers[picker].picker.chosen;
+						let had = cx.ui.net.record(slot).civ;
+						if had != civ && had >= 0 {
+							cx.ui.net.record_mut(slot).civ = civ;
+							let s = session(cx, id);
+							s.owes_record[slot as usize] = 1;
+							s.redraw = 1;
+						}
+					}
+				}
+				if !is_multiplayer_host(cx.gs) {
+					break;
+				}
+			}
+		}
+		let mut kinds = false;
+		if is_multiplayer_host(cx.gs) {
+			for k in 0..8 {
+				let slot = k as u32 + 1;
+				let kind = cx.ui.net.record(slot).kind;
+				let picker = session(cx, id).players[k as usize].picker;
+				let to = cx.ui.windows.pickers[picker].picker.chosen;
+				if kind != mp_player::remote && to != kind {
+					let count = cx.gs.scenario.civilization_count;
+					let r = cx.ui.net.record_mut(slot);
+					r.civ = count;
+					r.kind = to;
+					kinds = true;
+					MpSession::take_leader(cx, id, k + 1);
+					let mut kind = cx.ui.net.mp_setup.game_type;
+					if (kind == 3 || kind == 4)
+						&& cx.ui.net.record(slot).kind == mp_player::person
+						&& picker_id - MpSetupSlot::first_player == k
+					{
+						MpSession::name_leader(cx, id, k + 1);
+						MpSession::fill_players(cx, id, 0);
+						kind = cx.ui.net.mp_setup.game_type;
+					}
+					if (kind == 3 || kind == 4) && session(cx, id).from_save != 0 {
+						let picker = session(cx, id).players[k as usize].picker;
+						let shown = cx.ui.windows.pickers[picker].picker.chosen;
+						if cx.ui.net.record(slot).kind != shown {
+							session(cx, id).owes_record[slot as usize] = 1;
+						}
+					} else if picker_id > 1 {
+						session(cx, id).owes_record[slot as usize] = 1;
+					}
+				}
+				if !is_multiplayer_host(cx.gs) {
+					break;
+				}
+			}
+		}
+		if kinds {
+			session(cx, id).hosting = 1;
+		}
+	}
+}
+
+/// The civilization's picker of slot `local` (1 to 8), `civs[local - 1]`:
+/// the original's index past the eight runs on into the players' pickers,
+/// which follow the civilizations'; past those, none.
+fn civ_picker(
+	cx: &mut UiCx<'_>,
+	id: civ3_engine::regions::WindowId,
+	local: i32,
+) -> Option<PickerRef> {
+	let s = session(cx, id);
+	match local - 1 {
+		k @ 0..=7 => Some(s.civs[k as usize].picker),
+		k @ 8..=15 => Some(s.players[(k - 8) as usize].picker),
+		_ => None,
+	}
+}
+
+/// The setup screen's picker's id.
+fn picker_id(cx: &UiCx<'_>, picker: PickerRef) -> i32 {
+	MpSetupSlot::id_of(&cx.ui.windows, picker)
+}
+
+impl MpSetupSlot {
+	/// A picker's open (slot 0 of mp_setup_slot_vtable, 0x00484a00): the
+	/// others closed, and a civilization's choices made anew: the
+	/// civilizations that no other slot has, playable, each with the AI's
+	/// mark of a scenario's leader of it, and random. The text of a
+	/// civilization's choice is where the original's frame has it.
+	pub fn open_slot(cx: &mut UiCx<'_>, picker: PickerRef) {
+		let mut text = FixedString::<0x104>::new();
+		let screen = cx.ui.mp_session.id;
+		close_pickers(cx, screen);
+		let own = picker_id(cx, picker);
+		session(cx, screen).unknown_73f3c = own;
+		if own < MpSetupSlot::first_civ {
+			Picker::open_list(cx, picker);
+			play_sound_effect(&mut cx.rules(), 0x27);
+			return;
+		}
+		let count = cx.gs.scenario.civilization_count;
+		let mut taken = 0u32;
+		for k in 1..=8 {
+			let civ = cx.ui.net.record(k as u32).civ;
+			if civ < count && k != local_slot(cx) {
+				taken |= 1 << (civ as u32 & 31);
+			}
+		}
+		crate::mp::clear_choices(cx, picker);
+		let mut civ = 0;
+		while cx.gs.scenario.civilization_count >= 0 && civ <= cx.gs.scenario.civilization_count {
+			let count = cx.gs.scenario.civilization_count;
+			if civ == 0 {
+				civ += 1;
+				continue;
+			}
+			if civ == count {
+				let random = label(cx, 0x884);
+				Picker::add(cx, picker, Some(&random), civ);
+				civ += 1;
+				continue;
+			}
+			if !taken & (1 << (civ as u32 & 31)) == 0 || !cx.gs.scenario.game_setup.is_playable(civ)
+			{
+				civ += 1;
+				continue;
+			}
+			text.data_mut()[0] = 0;
+			if human_leader(cx) {
+				for k in 0..cx.gs.scenario.leader_count {
+					let l = leader(cx, k);
+					if l.civ == civ && l.human == 0 {
+						let ai = label(cx, 0xd80);
+						text.append(&ai);
+					}
+				}
+			}
+			let name = civ3_game::state::scenario::civilization(cx.gs, civ)
+				.get_name(cx.es)
+				.to_vec();
+			text.append(&name);
+			Picker::add(cx, picker, Some(text.view()), civ);
+			civ += 1;
+		}
+		let k = own - MpSetupSlot::first_civ;
+		let civ_slot = session(cx, screen).civs[k as usize].picker;
+		Picker::create(
+			cx,
+			civ_slot,
+			0x2ae,
+			0x78 + MpSession::row_height * k,
+			0xea,
+			0x12c,
+			Some(screen),
+			0,
+		);
+		picker_field_font(cx, civ_slot, 0xe);
+		MpSetupSlot::set_id(&mut cx.ui.windows, civ_slot, k + MpSetupSlot::first_civ);
+		// The rows' cursor on random's, inlined.
+		let random = cx.gs.scenario.civilization_count;
+		seek_rows(cx, civ_slot, random);
+		Picker::reset(cx, civ_slot);
+		let count = cx.gs.scenario.civilization_count;
+		Picker::select(cx, civ_slot, count);
+		Picker::open_list(cx, picker);
+		play_sound_effect(&mut cx.rules(), 0x27);
+	}
+
+	/// A picker's choice (slot 8, 0x00484dc0): the settings taken
+	/// (0x0048fc80), and the game mode's: a standard game, a scenario, a
+	/// saved game asked of every machine, or the tournament. The path of a
+	/// loaded game, the request sent for it and a message's text are where
+	/// the original's frame has them.
+	pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
+		let screen = cx.ui.mp_session.id;
+		let old_choice = cx.ui.net.mp_setup.game_kind;
+		let own = picker_id(cx, picker);
+		MpSession::settings_changed(cx, screen, own);
+		let end = |cx: &mut UiCx<'_>| {
+			play_sound_effect(&mut cx.rules(), 0x1b);
+			session(cx, screen).unknown_73f3c = -1;
+		};
+		let refresh_end = |cx: &mut UiCx<'_>| {
+			window_refresh(cx, screen);
+			session(cx, screen).hosting = 1;
+			end(cx);
+		};
+		// The machines' marks of having this machine's setup cleared.
+		let unsent = |cx: &mut UiCx<'_>| {
+			for k in 0..=8 {
+				if cx.ui.net.record(k).id != 0 {
+					session(cx, screen).ready[k as usize] = 0;
+				}
+			}
+		};
+		// The scenario's leaders' settings, where it has a human's, its
+		// limits and its rules.
+		let take_scenario = |cx: &mut UiCx<'_>| {
+			if human_leader(cx) {
+				crate::net::session::records_take_leaders(cx);
+				MpSession::take_leader_civs(cx, screen);
+				crate::net::session::setup_take_difficulty(cx);
+			}
+			crate::net::session::setup_take_game_rules(cx);
+			MpSession::take_rules_flags(cx, screen);
+		};
+		let reset_game = |cx: &mut UiCx<'_>| {
+			Scenario::load_default(&mut cx.rules(), false);
+			civ3_game::new_game::reset(&mut cx.rules());
+			crate::net::mp_object::reset(cx);
+		};
+		let clamp_civs = |cx: &mut UiCx<'_>| {
+			cx.gs.scenario.map.civ_count = civ3_game::game::clamp_int(8, 1, 0x1f);
+		};
+		// A new game of the default rules, the scenario's settings taken.
+		let new_game = |cx: &mut UiCx<'_>| {
+			crate::net::setup_resets::game_type_reset(cx, false);
+			MpSession::fill_players(cx, screen, 0);
+			let s = session(cx, screen);
+			s.unknown_ccd = 1;
+			s.from_save = 0;
+			s.sends_scenario = 0;
+			if old_choice != 0 {
+				unsent(cx);
+			}
+		};
+		if own != MpSetupSlot::game_mode || !is_multiplayer_host(cx.gs) {
+			return end(cx);
+		}
+		// Not while a machine loads, nor within 7 s of Launch.
+		let s = session(cx, screen);
+		let ok = (2..=8).all(|k| !(s.ready[k] == 0 && (s.from_save != 0 || s.sends_scenario != 0)));
+		let late = s.counting_down != 0
+			&& civ3_core::timer::milliseconds().wrapping_sub(s.countdown_began as u32) > 7000;
+		if late || !ok {
+			let popup = get_popup_form(cx);
+			let script = cx.ui.script_path.view().to_vec();
+			Popup::form_set_text(
+				cx,
+				popup,
+				&script,
+				str_mp_no_load_while_loading.get(),
+				-1,
+				None,
+				0,
+				None,
+			);
+			Popup::show(cx, popup, 0, None);
+			let mode = session(cx, screen).settings[MpSetupSlot::game_mode as usize].picker;
+			let kind = cx.ui.net.mp_setup.game_kind;
+			Picker::select(cx, mode, kind);
+			return;
+		}
+		let mode = session(cx, screen).settings[MpSetupSlot::game_mode as usize].picker;
+		let choice = cx.ui.windows.pickers[mode].picker.chosen;
+		cx.ui.net.mp_setup.game_kind = choice;
+		if choice == 0 {
+			// Standard: the victories' mode of the rules (rules_hit's), the
+			// old choice's where they set none.
+			let game = &mut cx.ui.net.mp_setup;
+			let rules = game.rules;
+			let victories = rules & 0x1001f != 0;
+			let (mut mode, mut count) = (old_choice, 0);
+			for bit in 0..5 {
+				if rules & (0x400 << bit) != 0 {
+					mode = 4 + bit;
+					count += 1;
+				}
+			}
+			game.game_rules = if victories {
+				match count {
+					0 => 0,
+					1 => mode,
+					_ => 9,
+				}
+			} else if count == 1 {
+				mode
+			} else {
+				9
+			};
+			reset_game(cx);
+			clamp_civs(cx);
+			cx.ui.net.record_mut(1).kind = mp_player::remote;
+			session(cx, screen).unknown_73fc0 = 0;
+			take_scenario(cx);
+			new_game(cx);
+			cx.ui.net.record_mut(1).kind = mp_player::remote;
+			session(cx, screen).hosting = 1;
+			window_refresh(cx, screen);
+			return end(cx);
+		}
+		cx.ui.net.mp_setup.game_rules = choice;
+		if choice == 1 || choice == 3 {
+			// A scenario, or the tournament's.
+			crate::net::mp_object::reset(cx);
+			let file = if choice == 1 {
+				str_none.get()
+			} else {
+				str_mp_tournament.get()
+			};
+			let loaded = MpSession::load_scenario(cx, screen, file);
+			if choice == 1 && loaded == 0 {
+				cx.ui.net.mp_setup.game_kind = 0;
+				reset_game(cx);
+				clamp_civs(cx);
+				session(cx, screen).unknown_73fc0 = 0;
+				take_scenario(cx);
+				new_game(cx);
+				return refresh_end(cx);
+			}
+			session(cx, screen).unknown_73fc0 = 0;
+			take_scenario(cx);
+			let s = session(cx, screen);
+			s.unknown_ccd = 0;
+			s.from_save = 0;
+			s.sends_scenario = 1;
+			if choice == 1 {
+				for k in 1..=8 {
+					if cx.ui.net.record(k).player > mp_session_player_limit(cx) {
+						cx.ui.net.record_mut(k).player = 1;
+					}
+				}
+			}
+			unsent(cx);
+			return refresh_end(cx);
+		}
+		if choice != 2 || !is_multiplayer_host(cx.gs) {
+			return end(cx);
+		}
+		// A saved game, which every other machine is asked for.
+		let mut path = FixedString::<260>::new();
+		crate::game::save::save_dialogs::load_game_dialog(cx, Some(path.data_mut()));
+		close_pickers(cx, screen);
+		if path.is_empty() {
+			cx.ui.net.mp_setup.game_kind = 0;
+			reset_game(cx);
+			cx.gs.scenario.map.civ_count = 8;
+			session(cx, screen).unknown_73fc0 = 0;
+			if human_leader(cx) {
+				// mp_records_take_leaders inlined: each leader's name and
+				// gender where the dword at its 0x70, the next leader's
+				// second, is set (kept); past the last leader it is taken
+				// as 0.
+				for d in 0..cx.gs.scenario.leader_count {
+					let next_custom = cx
+						.gs
+						.scenario
+						.leaders
+						.as_ref()
+						.and_then(|leaders| leaders.get((d + 1) as usize))
+						.map_or(0, |l| l.custom_civ_data);
+					if next_custom == 0 {
+						continue;
+					}
+					let l = leader(cx, d).clone();
+					let r = cx.ui.net.record_mut((d + 1) as u32);
+					if !l.name.is_empty() {
+						r.name.assign(l.name.view());
+					}
+					r.gender = l.gender;
+				}
+				MpSession::take_leader_civs(cx, screen);
+				let first = cx.gs.scenario.first_human_player;
+				let difficulty = leader(cx, first).difficulty;
+				if difficulty != -2 {
+					cx.ui.net.mp_setup.difficulty = difficulty;
+				}
+			}
+			crate::net::session::setup_take_game_rules(cx);
+			MpSession::take_rules_flags(cx, screen);
+			new_game(cx);
+			return refresh_end(cx);
+		}
+		// The loaded game's limits.
+		let time_limit = cx.gs.game.time_limit;
+		let game = &mut cx.ui.net.mp_setup;
+		game.turn_limit = 0x21c;
+		game.victory_points = 50000;
+		game.time_limit = (time_limit / 60000) as i32;
+		game.victory = [1, 20000, 100000, 0x42, 0x42, 10, 10, 5, 100, 25, 1000];
+		game.gold_for_capture = 0;
+		// Each slot's kind but the hosts' and the AI's open, shown in its
+		// own picker. The original shows each in the next slot's picker,
+		// and the last past the slots, over the chat field's mouse-move
+		// sound, so the field's next mouse move crashes. fill_players below
+		// chooses every picker again from its record, so the own picker
+		// changes only that.
+		for k in 0..8 {
+			let r = cx.ui.net.record_mut(k as u32 + 1);
+			if r.kind != mp_player::remote && r.kind != mp_player::ai {
+				r.kind = mp_player::open;
+			}
+			let kind = r.kind;
+			let slot = session(cx, screen).players[k].picker;
+			Picker::select(cx, slot, kind);
+		}
+		let s = session(cx, screen);
+		s.from_save = 1;
+		s.sends_scenario = 0;
+		unsent(cx);
+		MpSession::take_save_players(cx, screen);
+		for k in 2..=8 {
+			if cx.ui.net.record(k as u32).id == 0 {
+				continue;
+			}
+			let format = label(cx, 0xc);
+			let text = sprintf(&format, &[Arg::Int(k as u32)]);
+			let mut line = FixedString::<0x104>::new();
+			line.assign_truncated(&text);
+			MpSession::add_line(cx, screen, line.view(), 0x80000000);
+			window_refresh(cx, screen);
+			Form::present_window(cx, screen, 0);
+			MpSession::send_player(cx, screen, k, 0);
+			let guid = cx.gs.save_guid;
+			let mut request = SaveQueryMessage::default();
+			let size = SaveQueryMessage::size();
+			crate::net::message::make(cx, &mut request.head, MessageKind::save_query, size, 0, 0);
+			request.path.assign(path.view());
+			request.guid = guid;
+			let body = request.body();
+			crate::net::layer_state::message_send(cx, k, &mut request.head, &body, guaranteed);
+		}
+		let text = label(cx, 0x8);
+		let mut line = FixedString::<0x104>::new();
+		line.assign(&text);
+		MpSession::add_line(cx, screen, line.view(), 0x80000000);
+		window_refresh(cx, screen);
+		// The loaded game's players: the AI's where no person plays, closed
+		// where none does.
+		for k in 1..=8 {
+			let (player_id, bits, humans) = {
+				let p = &cx.gs.players[k];
+				(p.id, cx.gs.game.player_bits, cx.gs.game.human_players)
+			};
+			let (players, civs) = {
+				let s = session(cx, screen);
+				(s.players[k - 1].picker, s.civs[k - 1].picker)
+			};
+			let bit = 1u32 << (player_id as u32 & 31);
+			let kind = cx.ui.net.record(k as u32).kind;
+			if bits & bit != 0 && player_id != 0 && humans & bit == 0 && kind != mp_player::remote {
+				cx.ui.net.record_mut(k as u32).kind = mp_player::ai;
+				Picker::select(cx, players, mp_player::ai);
+				let civ = cx.ui.net.record(k as u32).civ;
+				Picker::select(cx, civs, civ);
+			}
+			let kind = cx.ui.net.record(k as u32).kind;
+			if bits & bit == 0 && kind != mp_player::remote {
+				cx.ui.net.record_mut(k as u32).kind = mp_player::closed;
+				Picker::select(cx, players, mp_player::closed);
+				let civ = cx.ui.net.record(k as u32).civ;
+				Picker::select(cx, civs, civ);
+			}
+		}
+		let mut loaded_players = true;
+		if cx.gs.game.is_pbem != 0 {
+			cx.ui.net.mp_setup.game_type = 4;
+		} else if cx.gs.game.is_offline_mp != 0 {
+			cx.ui.net.mp_setup.game_type = 3;
+		} else {
+			let kind = cx.ui.net.mp_setup.game_type;
+			if kind == 3 || kind == 4 {
+				cx.ui.net.record_mut(1).kind = mp_player::remote;
+			}
+			cx.ui.net.mp_setup.game_type = cx.gs.mp_object.game_type;
+			MpSession::make_speed_picker(cx, screen);
+			cx.ui.net.mp_setup.turn_timer = cx.gs.mp_object.turn_timer;
+			loaded_players = false;
+		}
+		if loaded_players {
+			MpSession::take_loaded_players(cx, screen);
+		}
+		cx.ui.net.mp_setup.rules = cx.gs.game.flags;
+		MpSession::fill_players(cx, screen, 0);
+		for k in 0..8 {
+			if cx.ui.net.record(k as u32 + 1).kind == mp_player::ai {
+				let slot = session(cx, screen).players[k].picker;
+				Picker::select(cx, slot, mp_player::ai);
+			}
+		}
+		let timer = cx.ui.net.mp_setup.turn_timer;
+		let slot = session(cx, screen).settings[MpSetupSlot::turn_timer as usize].picker;
+		Picker::select(cx, slot, if timer == -1 { 3 } else { timer });
+		refresh_end(cx);
+	}
+}

@@ -1,6 +1,5 @@
 {
-	"C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
-	"C_Cpp.default.cppStandard": "c++20",
+	"rust-analyzer.linkedProjects": ["Cargo.toml", "tools/tester/Cargo.toml"],
 	"cmake.configureOnOpen": false,
 	"cmake.automaticReconfigure": false
 }

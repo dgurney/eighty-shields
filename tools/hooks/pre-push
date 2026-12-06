@@ -14,11 +14,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 receipts=${XDG_STATE_HOME:-$HOME/.local/state}
 receipts=$receipts/civ3-receipts
 
-# The paths whose change needs the gate: the game's code (civ3/, jgl/) and the
-# test tooling (tools/tester/).
+# The paths whose change needs the gate: the game's crates (crates/), the
+# workspace's manifest (Cargo.toml) and the test tooling (tools/tester/).
 gated() {
 	case $1 in
-	civ3/* | jgl/* | tools/tester/*) return 0 ;;
+	crates/* | Cargo.toml | tools/tester/*) return 0 ;;
 	esac
 	return 1
 }

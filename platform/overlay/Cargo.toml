@@ -2,17 +2,10 @@
 name = "civ3-overlay"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
 publish = false
 
-[features]
-bridge = ["dep:bytemuck", "dep:cxx", "dep:cxx-build", "dep:sdl3-sys"]
-
 [dependencies]
-bytemuck = { version = "1", features = ["derive"], optional = true }
-cxx = { version = "=1.0.205", optional = true }
+bytemuck = { version = "1", features = ["derive"] }
+civ3-core = { path = "../core" }
 egui = "0.33.3"
-sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"], optional = true }
-
-[build-dependencies]
-cxx-build = { version = "=1.0.205", optional = true }
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }

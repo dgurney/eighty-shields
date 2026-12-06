@@ -1,0 +1,277 @@
+//! The overlay over the presented game, on the thread that presents: its
+//! state, its frames and its input.
+
+use std::cell::RefCell;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use civ3_core::log::{self, Level, log};
+use egui::{Context, Pos2, Rect};
+use sdl3_sys::everything::*;
+
+use crate::model::{Log, LogLine, ScreenUpdates};
+use crate::render::{Frame, Gpu, Renderer};
+use crate::sdl_input::SdlInput;
+use crate::ui::Panels;
+
+// What the presenter is, for the Display section; an empty field is unknown.
+pub struct Presenter {
+	pub api: String,
+	pub device: String,
+	pub mode: String,
+}
+
+// The damaged rectangle of the screen being presented, for the damage view.
+#[derive(Clone, Copy)]
+pub struct Damage {
+	pub x: i32,
+	pub y: i32,
+	pub w: i32,
+	pub h: i32,
+}
+
+enum Backend {
+	Gpu(Gpu),
+	Renderer(Renderer),
+}
+
+struct Overlay {
+	presenter: Presenter,
+	ctx: Context,
+	input: SdlInput,
+	backend: Backend,
+	frame: Frame,
+	panels: Panels,
+	screen_updates: ScreenUpdates,
+	visible: bool,
+	erase: bool,
+	last_frame: Option<Instant>,
+}
+
+thread_local! {
+	// SDL uses the same thread for events, presentation and device teardown.
+	static OVERLAY: RefCell<Option<Overlay>> = const { RefCell::new(None) };
+}
+
+// Exit handlers can still pump the game after the thread-local overlay has
+// been dropped, for example when Xlib exits after a display disconnect.
+fn with_overlay<T>(f: impl FnOnce(&mut Overlay) -> T) -> Option<T> {
+	OVERLAY
+		.try_with(|state| state.borrow_mut().as_mut().map(f))
+		.ok()
+		.flatten()
+}
+
+pub(crate) static LOG: Mutex<Log> = Mutex::new(Log::new());
+
+fn init(window: *mut SDL_Window, backend: Backend, presenter: Presenter) {
+	let now = Instant::now();
+	let ctx = Context::default();
+	ctx.options_mut(|options| options.zoom_with_keyboard = false);
+	ctx.style_mut(|style| style.interaction.selectable_labels = false);
+	let overlay = Overlay {
+		presenter,
+		ctx,
+		input: SdlInput::new(window),
+		backend,
+		frame: Frame::default(),
+		panels: Panels::new(),
+		screen_updates: ScreenUpdates::new(now),
+		visible: false,
+		erase: false,
+		last_frame: None,
+	};
+	OVERLAY.with_borrow_mut(|state| *state = Some(overlay));
+}
+
+/// # Safety
+/// The window and device must stay live on this thread until `shutdown`.
+pub unsafe fn init_gpu(
+	window: *mut SDL_Window,
+	device: *mut SDL_GPUDevice,
+	format: SDL_GPUTextureFormat,
+	presenter: Presenter,
+) {
+	match Gpu::new(device, format) {
+		Ok(gpu) => init(window, Backend::Gpu(gpu), presenter),
+		Err(error) => render_warning(&error),
+	}
+	install_log_sink(true);
+}
+
+/// # Safety
+/// The window and renderer must stay live on this thread until `shutdown`.
+pub unsafe fn init_renderer(
+	window: *mut SDL_Window,
+	renderer: *mut SDL_Renderer,
+	presenter: Presenter,
+) {
+	init(
+		window,
+		Backend::Renderer(Renderer::new(renderer)),
+		presenter,
+	);
+	install_log_sink(true);
+}
+
+pub(crate) fn render_warning(error: &str) {
+	log(Level::Warn, format_args!("overlay: {error}"));
+}
+
+// The log's lines, at their seconds since start, for the log window.
+fn install_log_sink(enabled: bool) {
+	log::set_sink(enabled.then(|| {
+		Box::new(|level: Level, seconds: f64, text: &[u8]| {
+			let text = text.split(|&byte| byte == 0).next().unwrap_or_default();
+			push_log(
+				level as u8,
+				seconds,
+				String::from_utf8_lossy(text).into_owned(),
+			);
+		}) as log::Sink
+	}));
+}
+
+pub fn shutdown() {
+	install_log_sink(false);
+	let _ = OVERLAY.try_with(|state| *state.borrow_mut() = None);
+	LOG.lock().unwrap().lines.clear();
+}
+
+pub fn visible() -> bool {
+	with_overlay(|overlay| overlay.visible).unwrap_or(false)
+}
+
+pub fn wants_frame() -> bool {
+	with_overlay(|overlay| {
+		overlay.erase
+			|| (overlay.visible
+				&& overlay
+					.last_frame
+					.is_none_or(|t| t.elapsed() >= Duration::from_secs_f64(1.0 / 60.0)))
+	})
+	.unwrap_or(false)
+}
+
+pub fn build(damage: Option<Damage>) -> bool {
+	with_overlay(|overlay| {
+		overlay.erase = false;
+		if !overlay.visible {
+			return false;
+		}
+		let now = Instant::now();
+		overlay.last_frame = Some(now);
+		let input = overlay.input.begin_frame();
+		let screen = input.screen_rect.unwrap_or(Rect::ZERO);
+		let viewport = overlay.input.viewport();
+		let damage = damage.filter(|rect| rect.w > 0 && rect.h > 0);
+		if damage.is_some() {
+			overlay.screen_updates.note(now);
+		}
+		overlay.panels.note_damage(damage, now);
+		let deterministic = civ3_core::clock::deterministic();
+		let watching = civ3_core::clock::watching();
+		let game = crate::host::game_probe();
+		let paint_cursor = overlay.input.cursor_hidden();
+		let output = overlay.ctx.run(input, |ctx| {
+			overlay.panels.show(
+				ctx,
+				screen,
+				&overlay.presenter,
+				&overlay.screen_updates,
+				(deterministic, watching),
+				&game,
+				viewport.pixels,
+			);
+			overlay.panels.damage_marks(ctx, viewport, now);
+			if paint_cursor {
+				if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
+					draw_cursor(ctx, pos);
+				}
+			}
+		});
+		overlay.input.end_frame(output.platform_output);
+		overlay.frame.update(
+			&overlay.ctx,
+			output.shapes,
+			output.pixels_per_point,
+			viewport.pixels,
+			output.textures_delta,
+		);
+		overlay.frame.has_work()
+	})
+	.unwrap_or(false)
+}
+
+fn draw_cursor(ctx: &Context, p: Pos2) {
+	use egui::{Color32, LayerId, Order, Shape, Stroke, vec2};
+	let outline = [p, p + vec2(0., 17.), p + vec2(5., 12.), p + vec2(12., 12.)];
+	let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, egui::Id::new("cursor")));
+	painter.add(Shape::convex_polygon(
+		outline.into(),
+		Color32::WHITE,
+		Stroke::new(1.0_f32, Color32::BLACK),
+	));
+}
+
+/// # Safety
+/// The command buffer must be recording on the overlay's device, outside a render pass.
+pub unsafe fn prepare_gpu(cmd: *mut SDL_GPUCommandBuffer) {
+	with_overlay(|overlay| {
+		if let Backend::Gpu(gpu) = &mut overlay.backend {
+			gpu.prepare(cmd, &mut overlay.frame);
+		}
+	});
+}
+
+/// # Safety
+/// The render pass must be active on the overlay's device after `prepare_gpu`.
+pub unsafe fn render_gpu(pass: *mut SDL_GPURenderPass) {
+	with_overlay(|overlay| {
+		if let Backend::Gpu(gpu) = &mut overlay.backend {
+			gpu.draw(pass, &mut overlay.frame);
+		}
+	});
+}
+
+pub fn render_renderer() {
+	with_overlay(|overlay| {
+		if let Backend::Renderer(renderer) = &mut overlay.backend {
+			renderer.draw(&mut overlay.frame);
+		}
+	});
+}
+
+/// # Safety
+/// The event must contain the SDL payload indicated by its type, with any
+/// pointer members valid for the duration of this call.
+pub unsafe fn handle_event(event: &SDL_Event, script_device: u32, deterministic: bool) -> bool {
+	with_overlay(|overlay| {
+		let result = overlay.input.handle(
+			event,
+			script_device,
+			&overlay.ctx,
+			overlay.visible,
+			deterministic,
+		);
+		if result.toggle {
+			overlay.visible = !overlay.visible;
+			if overlay.visible {
+				overlay.last_frame = None;
+			} else {
+				overlay.erase = true;
+				overlay.input.close(&overlay.ctx);
+			}
+		}
+		result.take
+	})
+	.unwrap_or(false)
+}
+
+fn push_log(level: u8, seconds: f64, text: String) {
+	LOG.lock().unwrap().push(LogLine {
+		level: level.into(),
+		seconds,
+		text,
+	});
+}

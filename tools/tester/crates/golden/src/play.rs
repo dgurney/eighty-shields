@@ -25,8 +25,6 @@ pub struct Options {
     pub game: PathBuf,
     /// Where the overlays live; emptied as sessions are done.
     pub work: PathBuf,
-    /// The memory hashes, which the verdict doesn't use and cost time.
-    pub memory: bool,
     /// Hash saves without the bytes the game never set.
     pub unset: bool,
     /// One at a time in a window, with sound, at the speed of a game played.
@@ -40,8 +38,8 @@ pub struct Options {
     pub jobs: usize,
 }
 
-/// Each named directory takes a file or folder per session (compiler coverage
-/// profiles and value dumps).
+/// Each named directory takes a file or folder per session (coverage profiles
+/// and value dumps).
 #[derive(Clone, Default)]
 pub struct LogDirs {
     pub coverage: Option<PathBuf>,
@@ -117,7 +115,7 @@ fn set_up(s: &Session, o: &Options, overlay: &Path) -> Result<(), String> {
 fn hashes_in(log: &str) -> Vec<(&'static str, &str)> {
     let mut out = Vec::new();
     for line in log.lines() {
-        for kind in ["state", "value", "screen"] {
+        for kind in ["value", "screen"] {
             let mark = format!("{kind} hash ");
             let mut rest = line;
             while let Some(k) = rest.find(&mark) {
@@ -245,9 +243,6 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
         // entering a prefix snapshot (or the deterministic test's inputs).
         cmd.env("DBUS_SESSION_BUS_ADDRESS", "disabled:").env("DBUS_SYSTEM_BUS_ADDRESS", "disabled:");
     }
-    if !o.memory {
-        cmd.env("CIV3R_NO_MEMORY_HASH", "1");
-    }
     let n = &s.name;
     let l = &o.logs;
     let file = |dir: &Option<PathBuf>, ext: &str| dir.as_ref().map(|d| d.join(format!("{n}.{ext}")));
@@ -258,9 +253,6 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
     };
     if let Some(profraw) = file(&l.coverage, "profraw") {
         cmd.env("LLVM_PROFILE_FILE", profraw);
-    }
-    if let Some(gcov_dir) = folder(&l.coverage)? {
-        cmd.env("GCOV_PREFIX", gcov_dir).env("GCOV_PREFIX_STRIP", "0");
     }
     if let Some(dump) = folder(&l.value_dump)? {
         cmd.env("CIV3R_VALUE_DUMP", dump);
@@ -295,7 +287,7 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
     report(s, o, &overlay, &text)
 }
 
-/// Its value and screen hashes (and memory ones if asked for), of which there must be
+/// Its value and screen hashes, of which there must be
 /// as many as it expects, then those of its autosaves and of the saves it made through
 /// the Save dialog, of which there must be as many as it expects, and of the Hall of Fame and the campaigns' record that it left, but
 /// an empty one. A session that went otherwise has what it has and an error, as does
@@ -308,11 +300,10 @@ fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report,
         r.lines.push(format!("{n}: {kind} hash {hash}"));
     }
     let count = |kind: &str| found.iter().filter(|(k, _)| *k == kind).count();
-    let memory_expected = if o.memory { s.hashes } else { 0 };
-    if count("state") != memory_expected || count("value") != s.hashes || count("screen") != s.hashes {
+    if count("value") != s.hashes || count("screen") != s.hashes {
         r.error = Some(format!(
-            "game output differs: {n}: expected {} value, {} screen and {memory_expected} state hashes, found {}, {} and {}\n{}",
-            s.hashes, s.hashes, count("value"), count("screen"), count("state"), tail(log),
+            "game output differs: {n}: expected {} value and {} screen hashes, found {} and {}\n{}",
+            s.hashes, s.hashes, count("value"), count("screen"), tail(log),
         ));
         return Ok(r);
     }
@@ -711,8 +702,8 @@ mod tests {
 
     #[test]
     fn finds_hashes_as_the_log_has_them() {
-        let log = "[ 1.0] info  autotest: state hash 00ff\n[ 1.0] info  autotest: value hash abc (3 pointers hashed as not null)\nnothing\n[ 1.1] info  autotest: screen hash 12\n";
-        assert_eq!(hashes_in(log), [("state", "00ff"), ("value", "abc"), ("screen", "12")]);
+        let log = "[ 1.0] info  autotest: value hash abc (3 pointers hashed as not null)\nnothing\n[ 1.1] info  autotest: screen hash 12\n";
+        assert_eq!(hashes_in(log), [("value", "abc"), ("screen", "12")]);
     }
 
     #[test]

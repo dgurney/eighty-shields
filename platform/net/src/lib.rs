@@ -1,19 +1,39 @@
 #![deny(unsafe_code)]
+//! A network session: the players of one game on one or more machines, the
+//! messages between them, and the description that its host gives it. Each
+//! process takes part in at most one session at a time (`process`'s
+//! functions, re-exported here); `Session` is one machine's side, several
+//! per process in tests.
+//!
+//! The backend serves a session on this machine alone, for hot seat and play
+//! by e-mail, and one with other machines that run the same build of the
+//! remaster, over UDP with ENet: on the local network, found by broadcast,
+//! or at an address (Direct IP). It speaks its own protocol, not DirectPlay's.
 
-#[allow(unsafe_code)]
-mod bridge;
 mod discovery;
+mod identity;
+mod process;
 mod session;
 mod transport;
+mod types;
 mod wire;
 
 use civ3_core::log::{Level, log};
 
-use bridge::ffi::{Address, BuildIdentity, Description, PlayerInfo, Reason, Result as Status};
+pub use identity::{comparable, identity, identity_differences, options_from_environment};
+pub use process::{
+	description, dispatch, find_hosts, flush, host, join, leave, leave_silently, next_due_us,
+	player_info, send, set_local_info, start, stop, stop_finding, stop_joining, take, wait_players,
+};
+pub use session::{Callbacks, Session, new_session};
+pub use types::{
+	Address, Answer, BuildIdentity, Description, EVERYONE, Event, Listener, Options, Player,
+	PlayerInfo, Reason, Status,
+};
 
 #[cfg(test)]
-fn test_options() -> bridge::ffi::Options {
-	bridge::ffi::Options {
+fn test_options() -> Options {
+	Options {
 		base: 0,
 		name: vec![],
 		lan_dir: vec![],
@@ -72,13 +92,16 @@ impl Arrival {
 	}
 }
 
-impl bridge::ffi::Options {
+impl Options {
 	fn log(&self, message: &str, warning: bool) {
 		let level = if warning { Level::Warn } else { Level::Info };
 		if self.name.is_empty() {
 			log(level, format_args!("net: {message}"));
 		} else {
-			log(level, format_args!("net: ({}) {message}", String::from_utf8_lossy(&self.name)));
+			log(
+				level,
+				format_args!("net: ({}) {message}", String::from_utf8_lossy(&self.name)),
+			);
 		}
 	}
 }

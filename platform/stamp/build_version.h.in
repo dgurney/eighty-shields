@@ -1,0 +1,2 @@
+/* The source tree's short git commit hash, or unknown (cmake/BuildVersion.cmake). */
+#define CIV3_BUILD_COMMIT "@civ3_git_commit@"

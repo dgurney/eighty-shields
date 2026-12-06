@@ -80,10 +80,6 @@ touch "$tmp/all-release"
 wait "$all" "$single"
 [[ -f $tmp/after-all ]]
 
-[[ $("$slot" --slots=all --lto printf '%s\n' -flto=auto) == -flto=2 ]]
-[[ $("$slot" --slots=all --lto printf '%s\n' -flto=thin) == $'-flto=thin\n-flto-jobs=2' ]]
-CIV3R_SLOTS=0 "$slot" --slots=all --lto sh -c '[ "$1" = -flto=auto ]' sh -flto=auto
-
 # An exec'd child keeps the slot after its parent is killed. Killing the
 # last holder makes it available immediately.
 export CIV3R_SLOTS=1

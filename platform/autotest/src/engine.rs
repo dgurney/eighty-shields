@@ -1,4 +1,8 @@
-use civ3_window::automation;
+//! The scripted session: its steps, from CIV3R_SCRIPT or the control
+//! socket, run as the window's pump takes in the host's events, with the
+//! game whose state a step may read.
+
+use civ3_window::{Game, automation};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::env;
@@ -8,12 +12,15 @@ use std::sync::Mutex;
 #[cfg(unix)]
 use std::time::{Duration, Instant};
 
-use civ3_core::clock::{deterministic, now_us};
+use civ3_core::clock::{deterministic, now_us, trace};
 use civ3_core::log::{Level, enabled, log};
+use civ3_core::process::{self, exit};
+use civ3_core::profile::{self, Phase};
 
-use crate::bridge::{exit, ffi, resolve_key, with_screen};
 use crate::path_from_bytes;
 use crate::screen::Frame;
+use crate::screen::Screen;
+use crate::script::Key;
 use crate::script::{self, Button, Command, Input, NET_TIMEOUT, Step, Touch, Wait};
 use crate::wait::{Idle, Outcome, RunningWait};
 
@@ -53,12 +60,30 @@ static CONTROL: Mutex<Controller> = Mutex::new(Controller {
 	log: None,
 });
 
+pub(crate) fn resolve_key(name: &[u8]) -> Option<Key> {
+	automation::key_from_name(name).map(|(code, modifier)| Key { code, modifier })
+}
+
+pub(crate) fn with_screen<T>(read: impl FnOnce(Screen<'_>) -> T) -> T {
+	automation::read_screen(|width, height, pixels| {
+		read(Screen {
+			width,
+			height,
+			pitch: width as usize,
+			pixels,
+		})
+	})
+}
+
 fn startup_error(message: &[u8]) -> ! {
 	let _ = io::stderr().write_all(&[message, b"\n"].concat());
 	std::process::exit(1)
 }
 
-pub(crate) fn load_script(text: &[u8], where_: &[u8]) {
+// Queues ';'-separated steps after those already queued, as CIV3R_SCRIPT's
+// are; exits with an error naming `where_` if one is malformed. The rule
+// runner's cases queue the input a modal loop they start waits for.
+pub fn load_script(text: &[u8], where_: &[u8]) {
 	let steps = match script::parse(text, where_, resolve_key) {
 		Ok(steps) => steps,
 		Err(errors) => startup_error(&errors.join(&b'\n')),
@@ -73,7 +98,9 @@ pub(crate) fn load_script(text: &[u8], where_: &[u8]) {
 	);
 }
 
-pub(crate) fn discard_steps() -> bool {
+// Drops the steps not yet done, and the one running; whether there were
+// any.
+pub fn discard_steps() -> bool {
 	ENGINE.with_borrow_mut(|engine| {
 		let any = !engine.steps.is_empty() || engine.active.is_some();
 		engine.steps.clear();
@@ -82,16 +109,21 @@ pub(crate) fn discard_steps() -> bool {
 	})
 }
 
-pub(crate) fn init() {
+// Parses CIV3R_SCRIPT and opens CIV3R_CONTROL, and joins the window's pump;
+// exits with an error if either fails.
+pub fn init() {
 	automation::set_hooks(automation::Hooks {
 		tick,
 		next_due_us,
 		wait_begin,
 		wait_end,
 		polled,
+		charged,
 	});
-	ffi::profile_interval(ffi::Interval::Startup, 1);
-	ffi::register_exit(env::var_os("CIV3R_NATIVE_PROFILE").is_some(), false);
+	profile::interval(Phase::Startup, 1);
+	if env::var_os("CIV3R_NATIVE_PROFILE").is_some() {
+		process::at_exit(profile::write);
+	}
 	if let Some(script) = env::var_os("CIV3R_SCRIPT") {
 		let text = script.as_encoded_bytes();
 		if let Some(path) = text.strip_prefix(b"@") {
@@ -131,13 +163,12 @@ pub(crate) fn init() {
 		});
 		CONTROL.lock().unwrap().log = Some(file);
 	}
-	ffi::register_exit(
-		false,
-		control_open() || CONTROL.lock().unwrap().log.is_some(),
-	);
+	if control_open() || CONTROL.lock().unwrap().log.is_some() {
+		process::at_exit(close_control);
+	}
 }
 
-pub(crate) fn close_control() {
+fn close_control() {
 	let mut controller = CONTROL.lock().unwrap();
 	controller.log = None;
 	#[cfg(unix)]
@@ -216,16 +247,16 @@ fn log_step(line: &[u8], start_us: u64) {
 
 fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Vec<u8>, Vec<u8>>) {
 	let interval = if matches!(step.command, Command::Wait(_)) {
-		ffi::Interval::Wait
+		Phase::Wait
 	} else {
-		ffi::Interval::Input
+		Phase::Input
 	};
-	ffi::profile_interval(interval, profile_start);
-	if outcome.is_ok() && deterministic() {
-		let mut error = Vec::new();
-		if !ffi::net_flush(NET_TIMEOUT, &mut error) {
-			outcome = Err([b"net: ".as_slice(), &error].concat());
-		}
+	profile::interval(interval, profile_start);
+	if outcome.is_ok()
+		&& deterministic()
+		&& let Err(error) = civ3_net::flush(NET_TIMEOUT)
+	{
+		outcome = Err([b"net: ".as_slice(), error.as_bytes()].concat());
 	}
 	match outcome {
 		Ok(result) => {
@@ -263,7 +294,7 @@ fn mouse(button: Button) -> automation::MouseButton {
 	}
 }
 
-fn inject(input: &Input) {
+fn inject(game: &mut dyn Game, input: &Input) {
 	match *input {
 		Input::Move(x, y) => automation::move_pointer(x, y),
 		Input::Click(x, y, button) => {
@@ -290,7 +321,7 @@ fn inject(input: &Input) {
 				HELD_MODIFIERS.set(0);
 			}
 		}
-		Input::Close => automation::close_window(),
+		Input::Close => automation::close_window(game),
 		Input::Resize(w, h) => automation::resize(w, h),
 		Input::Key(key, ref modifiers) => {
 			let held = HELD_MODIFIERS.get();
@@ -353,7 +384,7 @@ fn save_frame(frame: &Frame, path: &[u8]) -> bool {
 	}
 }
 
-fn hash() -> Vec<u8> {
+fn hash(game: &mut dyn Game) -> Vec<u8> {
 	let id = ENGINE.with_borrow_mut(|engine| {
 		let id = engine.dump_id;
 		engine.dump_id += 1;
@@ -367,9 +398,12 @@ fn hash() -> Vec<u8> {
 		]
 		.concat()
 	});
-	let value = ffi::value_digest(path.as_deref().unwrap_or_default(), path.is_some());
+	let value = {
+		let _measured = profile::Span::new(Phase::ValueHash);
+		game.value_hash(path.as_deref().map(path_from_bytes))
+	};
 	let mut result = String::new();
-	if value.registered {
+	if let Some(value) = value {
 		log(
 			Level::Info,
 			format_args!(
@@ -378,11 +412,12 @@ fn hash() -> Vec<u8> {
 			),
 		);
 		result = format!("{:016x} ", value.hash);
+		trace(format_args!("value hash {:016x}", value.hash));
 	}
-	let mut outer = 0;
-	let start = ffi::profile_begin_screen_hash(&mut outer);
-	let screen = with_screen(|screen| screen.hash());
-	ffi::profile_end_screen_hash(start, outer);
+	let screen = {
+		let _measured = profile::Span::new(Phase::ScreenHash);
+		with_screen(|screen| screen.hash())
+	};
 	log(
 		Level::Info,
 		format_args!("autotest: screen hash {screen:016x}"),
@@ -392,9 +427,9 @@ fn hash() -> Vec<u8> {
 	result.into_bytes()
 }
 
-fn run(command: &Command) -> Result<Vec<u8>, Vec<u8>> {
+fn run(game: &mut dyn Game, command: &Command) -> Result<Vec<u8>, Vec<u8>> {
 	match command {
-		Command::Input(input) => inject(input),
+		Command::Input(input) => inject(game, input),
 		Command::Shot(path) => {
 			let frame = with_screen(|screen| screen.snapshot());
 			if !save_frame(&frame, path) {
@@ -409,30 +444,30 @@ fn run(command: &Command) -> Result<Vec<u8>, Vec<u8>> {
 			}
 			return Ok(path.clone());
 		}
-		Command::Hash => return Ok(hash()),
+		Command::Hash => return Ok(hash(game)),
 		Command::State => return Ok(state_report().into_bytes()),
 		Command::Dialog(path) => {
 			automation::answer_dialog((path != b"cancel").then(|| path.clone()))
 		}
 		Command::NetWait(players, timeout) => {
-			let mut error = Vec::new();
-			if !ffi::net_wait(*players, *timeout, &mut error) {
-				return Err([b"net: ".as_slice(), &error].concat());
+			if let Err(error) = civ3_net::wait_players(*players, *timeout) {
+				return Err([b"net: ".as_slice(), error.as_bytes()].concat());
 			}
 		}
 		// The peers must hear the departure before the controller's reply.
-		Command::Quit => ffi::net_leave(),
+		Command::Quit => civ3_net::leave_silently(),
 		Command::Wait(_) | Command::Cancel => unreachable!(),
 	}
 	Ok(Vec::new())
 }
 
-fn start(step: Step) {
-	let profile_start = ffi::profile_stamp();
+fn start(game: &mut dyn Game, step: Step) {
+	let profile_start = profile::stamp();
 	if deterministic() {
-		ffi::net_take();
+		civ3_net::take();
 	}
 	let now = now_us();
+	trace(format_args!("step {}", String::from_utf8_lossy(&step.line)));
 	if enabled(Level::Info) {
 		log(
 			Level::Info,
@@ -463,7 +498,7 @@ fn start(step: Step) {
 		});
 		return;
 	}
-	let result = run(&step.command);
+	let result = run(game, &step.command);
 	finish(&step, now, profile_start, result);
 	if step.command == Command::Quit {
 		exit(0);
@@ -521,7 +556,7 @@ fn wait_over() -> bool {
 	true
 }
 
-pub(crate) fn tick() {
+pub(crate) fn tick(game: &mut dyn Game) {
 	if !automation::display_ready() {
 		return;
 	}
@@ -562,7 +597,7 @@ pub(crate) fn tick() {
 		}
 		#[cfg(not(target_os = "linux"))]
 		if env::var_os("CIV3R_PREFIX_PLAN").is_some() {
-			crate::bridge::immediate_exit(77);
+			process::exit_at_once(77);
 		}
 		let step = ENGINE.with_borrow_mut(|engine| {
 			if engine
@@ -579,7 +614,7 @@ pub(crate) fn tick() {
 		let Some(step) = step else {
 			return;
 		};
-		start(step);
+		start(game, step);
 	}
 }
 
@@ -595,7 +630,7 @@ pub(crate) fn next_due_us() -> u64 {
 }
 
 fn wait_begin() {
-	let (now, cursor, sites) = (now_us(), automation::cursor(), ffi::wait_sites());
+	let (now, cursor, sites) = (now_us(), automation::cursor(), crate::sites::current());
 	ENGINE.with_borrow_mut(|engine| engine.idle.begin(now, cursor, sites));
 }
 
@@ -605,11 +640,13 @@ fn wait_end() {
 }
 
 fn polled() {
-	let (now, cursor, sites) = (now_us(), automation::cursor(), ffi::wait_sites());
+	let (now, cursor, sites) = (now_us(), automation::cursor(), crate::sites::current());
 	ENGINE.with_borrow_mut(|engine| engine.idle.looked(now, cursor, sites));
 }
 
-pub(crate) fn charged(us: u64) {
+// The main thread spent `us` in a modelled cost (the window's blits), which
+// is not work: it does not count towards the gaps between looks for input.
+pub fn charged(us: u64) {
 	ENGINE.with_borrow_mut(|engine| engine.idle.charged(us));
 }
 

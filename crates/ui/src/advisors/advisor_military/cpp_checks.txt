@@ -1,0 +1,130 @@
+# Expected military advisor and spaceship screen outputs on committed saves
+# (cpp_checks.rs): per save, the screen player and shown player; each military
+# advisor draw pass and full draw as an FNV-1a 64 pixel digest with layout
+# state (bar ranges, row counts, list row digests); bar arrangement; hit test,
+# mouse move, wheel, and bar/button scroll digests; and spaceship screen parts,
+# hot spots, paint, and mouse moves.
+benchmark_civ3complete.SAV military me=1 shown=2
+benchmark_civ3complete.SAV titles 623388ce8bc820a0
+benchmark_civ3complete.SAV titles_lit 19a73439e692c950
+benchmark_civ3complete.SAV maintenance ae87621b0962bfa9
+benchmark_civ3complete.SAV tabs 0a1dde05a58aaeb6
+benchmark_civ3complete.SAV leaders 00949f07ee83fde5 count=0 first=-1
+benchmark_civ3complete.SAV headings 49b853aa6c48bb7f
+benchmark_civ3complete.SAV taken d7f7a786082c2e24 capture=11,0,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+benchmark_civ3complete.SAV taken_paged d7f7a786082c2e24 capture=11,0,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+benchmark_civ3complete.SAV our_cities 8cbb2b24dcb0f520 capture=11,0,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=59/0/0/0
+benchmark_civ3complete.SAV our_cities_paged 7dbe647fa6a9da1c capture=11,0,0,0 rows=1,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=59/0/0/0
+benchmark_civ3complete.SAV our_types d81ae4d7e87c338f capture=11,0,0,0 rows=0,0,0,63,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=59/0/21/0 ours=c5e0005391409d83 shown=7f682652c26b1bf1
+benchmark_civ3complete.SAV our_types_paged c9965706a54c1354 capture=11,0,0,0 rows=1,0,63,0,0,25|0,0,0,0,0,0 limits=0,0,0,0 counts=59/0/21/0 ours=c5e0005391409d83 shown=7f682652c26b1bf1
+benchmark_civ3complete.SAV shown_cities 73a83572d8622325 capture=11,0,0,0 rows=1,0,63,0,0,25|0,0,0,0,0,0 limits=0,0,0,0 counts=59/0/21/0
+benchmark_civ3complete.SAV shown_types 73a83572d8622325 capture=11,0,0,0 rows=1,0,63,0,0,25|0,0,0,0,0,0 limits=0,0,0,0 counts=59/0/21/0 ours=c5e0005391409d83 shown=24e0f30b8bf65872
+benchmark_civ3complete.SAV draw d6b5631639667851 unit=-1 sounded=-1 word=
+benchmark_civ3complete.SAV draw_mine d6b5631639667851 unit=1 sounded=1 word=
+benchmark_civ3complete.SAV draw_refused 34821feefdac514e unit=0 sounded=1 word=L12
+benchmark_civ3complete.SAV arrange 11 limits=53,0,0,0
+benchmark_civ3complete.SAV arrange 00 limits=0,0,16,0
+benchmark_civ3complete.SAV hits 5eeb679b5a62b49b found=2664
+benchmark_civ3complete.SAV type_hits 464fb4d17a1a38ec found=2223
+benchmark_civ3complete.SAV type_hits_anew 09fe4c8d7913db05 found=3780
+benchmark_civ3complete.SAV moves 1 cf240fd5ada5027e
+benchmark_civ3complete.SAV moves 0 72a737f66090cda6
+benchmark_civ3complete.SAV wheel 1 d1fdded5ed0ecf25
+benchmark_civ3complete.SAV wheel 0 fee5f3431ab8a725
+benchmark_civ3complete.SAV scrolls aa472dcbc92dd740
+benchmark_civ3complete.SAV spaceship loaded=1 built=0 hover=-1 building=64,65,66,67,68,69,70,71,72,73 city=-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 slot=-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 progress=0,0,0,0,0,0,0,0,0,0 spots=d252f3ee79cd52c4
+benchmark_civ3complete.SAV spaceship_paint 4726030cbf229cdf spots=d252f3ee79cd52c4 state=0,0,0,1,0,-1,0,0,0,0 color=80002239,80002239,80002239,8000131c,80002239,8000131c,80002239,80002239,80002239,80002239 alpha=0,0,0,1048576000,0,1048576000,0,0,0,0 animating=1
+benchmark_civ3complete.SAV spaceship_moves 4c15f9aeeb90a8cc
+xerxes_war_few_turns_from_score_win.SAV military me=1 shown=4
+xerxes_war_few_turns_from_score_win.SAV titles 31e542db2da239bc
+xerxes_war_few_turns_from_score_win.SAV titles_lit 789ea85442250e47
+xerxes_war_few_turns_from_score_win.SAV maintenance 8ed2c8d7e00188fd
+xerxes_war_few_turns_from_score_win.SAV tabs 0a1dde05a58aaeb6
+xerxes_war_few_turns_from_score_win.SAV leaders 4bc6977b77d8c00c count=1 first=261
+xerxes_war_few_turns_from_score_win.SAV headings 9314a69544562eff
+xerxes_war_few_turns_from_score_win.SAV taken 8ebb52179224fa79 capture=14,0,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+xerxes_war_few_turns_from_score_win.SAV taken_paged c50a927815e54a3d capture=14,0,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+xerxes_war_few_turns_from_score_win.SAV our_cities e0bacf996da1ff9e capture=14,0,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=48/0/0/0
+xerxes_war_few_turns_from_score_win.SAV our_cities_paged 0c62bb3c0ab68b57 capture=14,0,0,0 rows=1,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=48/0/0/0
+xerxes_war_few_turns_from_score_win.SAV our_types cf80a4510443ead4 capture=14,0,0,0 rows=1,0,0,0,2,0|0,0,0,0,0,0 limits=0,0,0,0 counts=48/0/17/0 ours=a1b8e0cf30f63582 shown=7f682652c26b1bf1
+xerxes_war_few_turns_from_score_win.SAV our_types_paged b98d0453c13c14a9 capture=14,0,0,0 rows=1,0,0,2,0,11|0,0,0,0,0,0 limits=0,0,0,0 counts=48/0/17/0 ours=a1b8e0cf30f63582 shown=7f682652c26b1bf1
+xerxes_war_few_turns_from_score_win.SAV shown_cities 73a83572d8622325 capture=14,0,0,0 rows=1,0,0,2,0,11|0,0,0,0,0,0 limits=0,0,0,0 counts=48/0/17/0
+xerxes_war_few_turns_from_score_win.SAV shown_types 73a83572d8622325 capture=14,0,0,0 rows=1,0,0,2,0,11|0,0,0,0,0,0 limits=0,0,0,0 counts=48/0/17/0 ours=a1b8e0cf30f63582 shown=e03641d3dfc2fb8c
+xerxes_war_few_turns_from_score_win.SAV draw 40ce26e0fc0687f5 unit=-1 sounded=-1 word=
+xerxes_war_few_turns_from_score_win.SAV draw_mine 40ce26e0fc0687f5 unit=0 sounded=0 word=
+xerxes_war_few_turns_from_score_win.SAV draw_refused 64739aeb200cc6ae unit=4 sounded=0 word=L12
+xerxes_war_few_turns_from_score_win.SAV arrange 11 limits=42,0,0,0
+xerxes_war_few_turns_from_score_win.SAV arrange 00 limits=0,0,13,0
+xerxes_war_few_turns_from_score_win.SAV hits 0a34b04b8a687d33 found=2718
+xerxes_war_few_turns_from_score_win.SAV type_hits c5ab79f2efc6a181 found=3249
+xerxes_war_few_turns_from_score_win.SAV type_hits_anew 917e98db1d4ca035 found=4176
+xerxes_war_few_turns_from_score_win.SAV moves 1 c0321b34b52bedca
+xerxes_war_few_turns_from_score_win.SAV moves 0 883256b60227fa89
+xerxes_war_few_turns_from_score_win.SAV wheel 1 a8c421655dc7b324
+xerxes_war_few_turns_from_score_win.SAV wheel 0 2d52408d14eb5464
+xerxes_war_few_turns_from_score_win.SAV scrolls aa472dcbc92dd740
+xerxes_war_few_turns_from_score_win.SAV spaceship loaded=1 built=3e hover=-1 building=64,65,66,67,68,69,70,71,72,73 city=-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 slot=-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 progress=0,1065353216,1065353216,1065353216,1065353216,1065353216,0,0,0,0 spots=4fb1de2c020e93b4
+xerxes_war_few_turns_from_score_win.SAV spaceship_paint e575733081e2d67d spots=9a5ec540f4f9d9fb state=0,0,0,1,0,-1,0,0,0,0 color=80002239,80007584,80007584,80007a48,80007584,80007a48,80002239,80002239,80002239,80002239 alpha=0,1065353216,1065353216,1065353216,1065353216,1065353216,0,0,0,0 animating=1
+xerxes_war_few_turns_from_score_win.SAV spaceship_moves 65771e13ab231a61
+doomstack_almost_dead.sav military me=1 shown=2
+doomstack_almost_dead.sav titles 47b7d4a986885b60
+doomstack_almost_dead.sav titles_lit 42459da591fef93f
+doomstack_almost_dead.sav maintenance 1b6dd6af9cdf158d
+doomstack_almost_dead.sav tabs 0a1dde05a58aaeb6
+doomstack_almost_dead.sav leaders 00949f07ee83fde5 count=0 first=-1
+doomstack_almost_dead.sav headings 09671b3179971e7f
+doomstack_almost_dead.sav taken c9e4309f54561695 capture=0,4,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+doomstack_almost_dead.sav taken_paged 4ee98cadae784975 capture=0,4,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+doomstack_almost_dead.sav our_cities b198478dd480dc68 capture=0,4,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=1/0/0/0
+doomstack_almost_dead.sav our_cities_paged 73a83572d8622325 capture=0,4,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=1/0/0/0
+doomstack_almost_dead.sav our_types 59c192461df01ee6 capture=0,4,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=1/0/2/0 ours=75eace2a83beab69 shown=7f682652c26b1bf1
+doomstack_almost_dead.sav our_types_paged c62b942211f23325 capture=0,4,0,0 rows=1,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=1/0/2/0 ours=75eace2a83beab69 shown=7f682652c26b1bf1
+doomstack_almost_dead.sav shown_cities 73a83572d8622325 capture=0,4,0,0 rows=1,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=1/0/2/0
+doomstack_almost_dead.sav shown_types 73a83572d8622325 capture=0,4,0,0 rows=1,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=1/0/2/0 ours=75eace2a83beab69 shown=24e0f30b8bf65872
+doomstack_almost_dead.sav draw 73eceee1f19483c6 unit=-1 sounded=-1 word=
+doomstack_almost_dead.sav draw_mine 73eceee1f19483c6 unit=43 sounded=43 word=
+doomstack_almost_dead.sav draw_refused 057e4cea5c11845d unit=0 sounded=43 word=L12
+doomstack_almost_dead.sav arrange 11 limits=0,0,0,0
+doomstack_almost_dead.sav arrange 00 limits=0,0,0,0
+doomstack_almost_dead.sav hits c0697c6db9149a7a found=261
+doomstack_almost_dead.sav type_hits 107bff04e44ed415 found=126
+doomstack_almost_dead.sav type_hits_anew 703fbd9fa8f54fad found=234
+doomstack_almost_dead.sav moves 1 6ddfd032b9a688e4
+doomstack_almost_dead.sav moves 0 19867725e73f1df4
+doomstack_almost_dead.sav wheel 1 1453caa7f4d98725
+doomstack_almost_dead.sav wheel 0 7d31c51c05f7ff25
+doomstack_almost_dead.sav scrolls 8c26d8e9cec8a184
+doomstack_almost_dead.sav spaceship loaded=1 built=0 hover=-1 building=64,65,66,67,68,69,70,71,72,73 city=-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 slot=-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 progress=0,0,0,0,0,0,0,0,0,0 spots=d252f3ee79cd52c4
+doomstack_almost_dead.sav spaceship_paint 4726030cbf229cdf spots=d252f3ee79cd52c4 state=0,0,0,1,0,-1,0,0,0,0 color=80002239,80002239,80002239,8000131c,80002239,8000131c,80002239,80002239,80002239,80002239 alpha=0,0,0,1048576000,0,1048576000,0,0,0,0 animating=1
+doomstack_almost_dead.sav spaceship_moves 4c15f9aeeb90a8cc
+celts_space_race.SAV military me=1 shown=5
+celts_space_race.SAV titles 2e6a035f184c7f60
+celts_space_race.SAV titles_lit 5851f6f66649e1b0
+celts_space_race.SAV maintenance 6331ce2fbfd14dad
+celts_space_race.SAV tabs 0a1dde05a58aaeb6
+celts_space_race.SAV leaders 00949f07ee83fde5 count=0 first=-1
+celts_space_race.SAV headings 79dc7d2a6a7d327f
+celts_space_race.SAV taken de7f4e0929c7d24b capture=21,0,0,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+celts_space_race.SAV taken_paged 98c970f56ac9c591 capture=21,0,-1,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=0/0/0/0
+celts_space_race.SAV our_cities 72d2786730a064c7 capture=21,0,-1,0 rows=0,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=42/0/0/0
+celts_space_race.SAV our_cities_paged a3fd7afdf7eb3385 capture=21,0,-1,0 rows=1,0,0,0,0,0|0,0,0,0,0,0 limits=0,0,0,0 counts=42/0/0/0
+celts_space_race.SAV our_types 717ed3f5c27b9bb0 capture=21,0,-1,0 rows=1,0,0,39,50,10|0,0,0,0,0,0 limits=0,0,0,0 counts=42/0/16/0 ours=9aa66b1bf912447e shown=7f682652c26b1bf1
+celts_space_race.SAV our_types_paged 9451790b6293e92d capture=21,0,-1,0 rows=1,0,39,50,10,0|0,0,0,0,0,0 limits=0,0,0,0 counts=42/0/16/0 ours=9aa66b1bf912447e shown=7f682652c26b1bf1
+celts_space_race.SAV shown_cities 73a83572d8622325 capture=21,0,-1,0 rows=1,0,39,50,10,0|0,0,0,0,0,0 limits=0,0,0,0 counts=42/0/16/0
+celts_space_race.SAV shown_types 685517d89a93847f capture=21,0,-1,0 rows=1,0,39,50,10,0|3,0,85,0,1,0 limits=0,0,0,0 counts=42/0/16/18 ours=9aa66b1bf912447e shown=a9e8ea03c5dc62d0
+celts_space_race.SAV draw 56b4fc682762eaab unit=-1 sounded=-1 word=
+celts_space_race.SAV draw_mine 56b4fc682762eaab unit=0 sounded=0 word=
+celts_space_race.SAV draw_refused 262f3fd4b3c8dbe0 unit=9 sounded=0 word=L12
+celts_space_race.SAV arrange 11 limits=36,0,0,0
+celts_space_race.SAV arrange 00 limits=0,0,10,12
+celts_space_race.SAV hits 84687d77feca4b26 found=2580
+celts_space_race.SAV type_hits 2601a66338e851ba found=3525
+celts_space_race.SAV type_hits_anew 1bb98b8d274c87c1 found=5172
+celts_space_race.SAV moves 1 7ec645d3d1683914
+celts_space_race.SAV moves 0 6a8adb4e338aa3a9
+celts_space_race.SAV wheel 1 ba2c38ca7d4b8f64
+celts_space_race.SAV wheel 0 1e6f6eea12ec1324
+celts_space_race.SAV scrolls aa472dcbc92dd740
+celts_space_race.SAV spaceship loaded=1 built=3bf hover=-1 building=64,65,66,67,68,69,70,71,72,73 city=-1,-1,-1,-1,-1,-1,0,-1,-1,-1 slot=-1,-1,-1,-1,-1,-1,0,-1,-1,-1 progress=1065353216,1065353216,1065353216,1065353216,1065353216,1065353216,1065667789,1065353216,1065353216,1065353216 spots=4da907f3c8bf6e84
+celts_space_race.SAV spaceship_paint 658defa7b634ee21 spots=ffe5b36490e33f75 state=0,0,0,1,0,-1,0,0,0,0 color=80007584,80007584,80007584,80007a48,80007584,80007a48,80007584,80007584,80007584,80007584 alpha=1065353216,1065353216,1065353216,1065353216,1065353216,1065353216,1065667789,1065353216,1065353216,1065353216 animating=1
+celts_space_race.SAV spaceship_moves 843a0b86900d5cde

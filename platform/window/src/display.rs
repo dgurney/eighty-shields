@@ -1,3 +1,9 @@
+//! The display the game sees: the modes it offers, a change of mode and the
+//! way back, and the game's resolution following the window. The game
+//! believes it owns a monitor whose mode it can change; that monitor is a
+//! host-side XRGB8888 screen buffer, which what the game presents in its
+//! window lands in, presented in an SDL window, scaled to fit.
+
 use std::cell::RefCell;
 use std::fs::File;
 use std::io::BufWriter;
@@ -6,15 +12,26 @@ use std::time::{Duration, Instant};
 use civ3_core::{
 	clock,
 	log::{Level, fatal, log},
+	profile, rounds,
 };
+use civ3_io::config::{Config, current as config};
+use civ3_render2d::surface as render2d;
 use parking_lot::ReentrantMutex;
 use sdl3_sys::{events::*, keycode::*};
 
-use crate::bridge::ffi::{self, NativeConfig, NativeMode, WindowPoint};
 use crate::geometry::{Layout, Mapping, Rect, Size, requested_size};
 use crate::presenter::{Frame, PresentResult, Presenter, Stats};
 use crate::sdl::{self, Desktop, Event, Window};
 use crate::window;
+
+// A display mode: its size, bits a pixel and refresh rate.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mode {
+	pub width: u32,
+	pub height: u32,
+	pub bpp: u32,
+	pub hz: u32,
+}
 
 #[derive(Default)]
 struct Display {
@@ -27,9 +44,9 @@ struct Display {
 	alt_enter: bool,
 	hidden: bool,
 	windowed: (i32, i32),
-	desktop: NativeMode,
-	mode: NativeMode,
-	modes: Vec<NativeMode>,
+	desktop: Mode,
+	mode: Mode,
+	modes: Vec<Mode>,
 	pixels: Vec<u32>,
 	damage: Option<Rect>,
 	redraw: bool,
@@ -57,7 +74,7 @@ impl Display {
 		}
 	}
 
-	fn layout(&self, config: NativeConfig) -> Layout {
+	fn layout(&self, config: &Config) -> Layout {
 		Layout {
 			screen: self.size(),
 			keep_aspect: config.keep_aspect,
@@ -68,12 +85,12 @@ impl Display {
 	fn mapping(&self) -> Mapping {
 		let points = self.window.and_then(Window::points).unwrap_or_default();
 		let pixels = self.window.map_or((0, 0), Window::pixels);
-		Mapping::new(self.layout(ffi::native_config()), points, pixels)
+		Mapping::new(self.layout(&config()), points, pixels)
 	}
 
 	fn frame(&self) -> Frame<'_> {
 		Frame {
-			layout: self.layout(ffi::native_config()),
+			layout: self.layout(&config()),
 			pixels: &self.pixels,
 			damage: self.damage,
 		}
@@ -81,7 +98,7 @@ impl Display {
 
 	fn resize_screen(&mut self) {
 		let size = self.size();
-		ffi::forget_waiting_rows();
+		render2d::forget_waiting();
 		self.pixels
 			.resize(size.width as usize * size.height as usize, 0);
 		self.pixels.fill(0);
@@ -100,7 +117,7 @@ impl Display {
 				.iter()
 				.any(|mode| (mode.width, mode.height, mode.bpp) == (size.width, size.height, bpp))
 			{
-				self.modes.push(NativeMode {
+				self.modes.push(Mode {
 					width: size.width,
 					height: size.height,
 					bpp,
@@ -132,23 +149,23 @@ impl Display {
 		self.min_interval = interval;
 	}
 
-	fn fit_window(&self, config: NativeConfig) -> Size {
+	fn fit_window(&self, config: &Config) -> Size {
 		let window = self.window.unwrap();
 		let (width, height) = window.pixels();
 		fit(width, height, window_scale(window, config), config, false)
 	}
 
 	fn note_window_size(&mut self) {
-		let config = ffi::native_config();
+		let config = config();
 		if clock::deterministic()
-			|| ffi::game_chooses_display()
+			|| civ3_io::config::game_chooses_display()
 			|| (config.game_width > 0 && config.game_height > 0)
 			|| !self.ready
 			|| (self.mode.width, self.mode.height) != (self.desktop.width, self.desktop.height)
 		{
 			return;
 		}
-		let size = self.fit_window(config);
+		let size = self.fit_window(&config);
 		if (size.width, size.height) != (self.desktop.width, self.desktop.height) {
 			self.fit_wanted = true;
 			window::post_display_change();
@@ -156,7 +173,7 @@ impl Display {
 	}
 }
 
-fn window_scale(window: Window, config: NativeConfig) -> f32 {
+fn window_scale(window: Window, config: &Config) -> f32 {
 	if config.scale > 0.0 {
 		config.scale as f32
 	} else {
@@ -164,7 +181,7 @@ fn window_scale(window: Window, config: NativeConfig) -> f32 {
 	}
 }
 
-fn fit(width: i32, height: i32, scale: f32, config: NativeConfig, warn: bool) -> Size {
+fn fit(width: i32, height: i32, scale: f32, config: &Config, warn: bool) -> Size {
 	let raw = requested_size(
 		width,
 		height,
@@ -196,12 +213,13 @@ fn fit(width: i32, height: i32, scale: f32, config: NativeConfig, warn: bool) ->
 	size
 }
 
+// Called once SDL video is up, on the main thread; again does nothing.
 pub fn init() {
 	let lock = DISPLAY.lock();
 	if lock.borrow().ready {
 		return;
 	}
-	let config = ffi::native_config();
+	let config = config();
 	let Desktop {
 		mut width,
 		mut height,
@@ -220,7 +238,7 @@ pub fn init() {
 		window_w = (width as f32 * 0.85) as i32;
 		window_h = (height as f32 * 0.85) as i32;
 	}
-	let window = Window::create(config, window_w, window_h, fullscreen)
+	let window = Window::create(&config, window_w, window_h, fullscreen)
 		.unwrap_or_else(|error| fatal(format_args!("SDL_CreateWindow: {error}")));
 	{
 		let mut state = lock.borrow_mut();
@@ -230,7 +248,7 @@ pub fn init() {
 	}
 	let displaying = !std::env::var_os("CIV3R_HEADLESS").is_some_and(|v| !v.is_empty() && v != "0");
 	if displaying {
-		PRESENTER.set(Some(Presenter::new(window, config)));
+		PRESENTER.set(Some(Presenter::new(window, &config)));
 	}
 	let (pixels_w, pixels_h) = if fullscreen {
 		let density = if config.high_dpi { density } else { 1.0 };
@@ -241,8 +259,8 @@ pub fn init() {
 	} else {
 		window.pixels()
 	};
-	let scale = window_scale(window, config);
-	let size = fit(pixels_w, pixels_h, scale, config, true);
+	let scale = window_scale(window, &config);
+	let size = fit(pixels_w, pixels_h, scale, &config, true);
 	log(
 		Level::Info,
 		format_args!(
@@ -255,7 +273,7 @@ pub fn init() {
 	);
 	let mut state = lock.borrow_mut();
 	state.presenting = displaying;
-	state.desktop = NativeMode {
+	state.desktop = Mode {
 		width: size.width,
 		height: size.height,
 		bpp: 32,
@@ -277,25 +295,56 @@ pub fn init() {
 	state.update_pacing();
 	// A replay or a hidden run must leave the player's saved size alone.
 	if displaying && !clock::deterministic() {
-		ffi::register_window_save();
+		civ3_core::process::at_exit(save_window_size);
 	}
 	state.ready = true;
+	rounds::set_waker(sdl::wake);
+	civ3_core::process::set_alert(sdl::warn);
 }
 
 pub fn ready() -> bool {
 	DISPLAY.lock().borrow().ready
 }
-pub fn current_mode() -> NativeMode {
+// The mode the display is in, without making the display.
+pub(crate) fn mode() -> Mode {
 	DISPLAY.lock().borrow().mode
 }
-pub fn desktop_mode() -> NativeMode {
+pub(crate) fn desktop_mode() -> Mode {
 	DISPLAY.lock().borrow().desktop
 }
-pub fn display_modes() -> Vec<NativeMode> {
+pub(crate) fn display_modes() -> Vec<Mode> {
 	DISPLAY.lock().borrow().modes.clone()
 }
 
-pub fn set_mode(mode: NativeMode) -> bool {
+// The modes offered and the one the display is in. Each makes the display
+// first where it is not yet.
+pub fn modes() -> Vec<Mode> {
+	init();
+	display_modes()
+}
+
+pub fn current_mode() -> Mode {
+	init();
+	mode()
+}
+
+// The display's size in its current mode (GetSystemMetrics(SM_CXSCREEN,
+// SM_CYSCREEN)'s); the display made first where it is not yet.
+pub fn screen_size() -> Size {
+	let mode = current_mode();
+	Size {
+		width: mode.width,
+		height: mode.height,
+	}
+}
+
+// The display changed to `mode`: false where it offers no such mode.
+pub fn set_mode(mode: Mode) -> bool {
+	rounds::effect("display::set_mode");
+	set_mode_quietly(mode)
+}
+
+pub(crate) fn set_mode_quietly(mode: Mode) -> bool {
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
 	let Some(found) = state
@@ -324,19 +373,8 @@ pub fn set_mode(mode: NativeMode) -> bool {
 }
 
 pub fn restore_desktop_mode() {
-	set_mode(desktop_mode());
-}
-
-pub fn screen(convert: bool) -> *mut u32 {
-	let lock = DISPLAY.lock();
-	let mut state = lock.borrow_mut();
-	if convert {
-		let mode = state.mode;
-		ffi::convert_waiting_rows(&mut state.pixels, mode.width, mode.height);
-	}
-	// The C++ display API borrows this allocation until a mode change. Its
-	// callers read or draw on the game thread, outside any presenter call.
-	state.pixels.as_mut_ptr()
+	rounds::effect("display::restore_desktop_mode");
+	set_mode_quietly(desktop_mode());
 }
 
 // Reads the game's screen as it shows now, converting the rows still
@@ -344,7 +382,11 @@ pub fn screen(convert: bool) -> *mut u32 {
 pub fn read_screen<T>(read: impl FnOnce(u32, u32, &[u32]) -> T) -> T {
 	let lock = DISPLAY.lock();
 	let mode = lock.borrow().mode;
-	ffi::convert_waiting_rows(&mut lock.borrow_mut().pixels, mode.width, mode.height);
+	render2d::convert_waiting(
+		&mut lock.borrow_mut().pixels,
+		mode.width as usize,
+		mode.height as usize,
+	);
 	let state = lock.borrow();
 	let len = mode.width as usize * mode.height as usize;
 	read(mode.width, mode.height, &state.pixels[..len])
@@ -357,17 +399,24 @@ pub fn screen_digest() -> u64 {
 		let size = u64::from(width) | u64::from(height) << 32;
 		pixels
 			.chunks(width.max(1) as usize)
-			.fold(size, |hash, row| ffi::digest_row(row, hash))
+			.fold(size, |hash, row| rounds::digest_words(row, hash))
 	})
 }
 
-pub fn screen_pitch() -> u32 {
-	current_mode().width
-}
-pub fn shows_screen() -> bool {
-	DISPLAY.lock().borrow().presenting
+// The screen buffer, current_mode() sized, 0x00RRGGBB pixels with every
+// frame presented so far in it, lent to `draw` with its width and height for
+// as long as it runs; the rows still waiting in the 2D renderer converted
+// first. `draw` must not call the display.
+pub fn with_screen<T>(draw: impl FnOnce(&mut [u32], u32, u32) -> T) -> T {
+	let lock = DISPLAY.lock();
+	let mut state = lock.borrow_mut();
+	let mode = state.mode;
+	render2d::convert_waiting(&mut state.pixels, mode.width as usize, mode.height as usize);
+	let len = mode.width as usize * mode.height as usize;
+	draw(&mut state.pixels[..len], mode.width, mode.height)
 }
 
+// Marks part of the screen as changed; presentation happens later.
 pub fn damage(x: i32, y: i32, w: i32, h: i32) {
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
@@ -385,7 +434,7 @@ pub fn erase(area: Rect) {
 	if area.empty() {
 		return;
 	}
-	ffi::convert_waiting_rows(&mut state.pixels, size.width, size.height);
+	render2d::convert_waiting(&mut state.pixels, size.width as usize, size.height as usize);
 	for y in area.top..area.bottom {
 		let row = y as usize * size.width as usize;
 		state.pixels[row + area.left as usize..row + area.right as usize].fill(0);
@@ -393,27 +442,12 @@ pub fn erase(area: Rect) {
 	state.damage = Some(state.damage.map_or(area, |previous| previous.union(area)));
 }
 
-struct ProfileSpan {
-	start: u64,
-	children: u64,
-}
-impl ProfileSpan {
-	fn new() -> Self {
-		let mut children = 0;
-		Self {
-			start: ffi::profile_begin(&mut children),
-			children,
-		}
-	}
-}
-impl Drop for ProfileSpan {
-	fn drop(&mut self) {
-		ffi::profile_end(self.start, self.children);
-	}
-}
-
+// Presents if anything changed (at most once per display refresh), or
+// `force`s a redraw. Does not wait for vblank or for frames in flight: a
+// frame that cannot go out yet stays pending for a later call. Cheap when
+// idle. Only the main thread presents.
 pub fn present(force: bool) {
-	let _measured = ProfileSpan::new();
+	let _measured = profile::Span::new(profile::Phase::Present);
 	let lock = DISPLAY.lock();
 	{
 		let mut state = lock.borrow_mut();
@@ -530,11 +564,22 @@ pub fn handle_event(event: &Event) -> bool {
 	false
 }
 
+// Cheap; whether refit may have a new size.
 pub fn fit_wanted() -> bool {
 	DISPLAY.lock().borrow().fit_wanted
 }
 
+// The display's desktop and current modes changed to the size wanted, which
+// it returns, with a new screen buffer and the mouse kept inside it; nothing
+// where the size is unchanged or there is no display. Main thread only.
 pub fn refit() -> Option<Size> {
+	rounds::effect("display::refit");
+	let size = refit_size()?;
+	crate::events::clamp_pointer(size);
+	Some(size)
+}
+
+fn refit_size() -> Option<Size> {
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
 	if !state.ready || !state.fit_wanted {
@@ -544,7 +589,7 @@ pub fn refit() -> Option<Size> {
 	let size = state
 		.fit_request
 		.take()
-		.unwrap_or_else(|| state.fit_window(ffi::native_config()));
+		.unwrap_or_else(|| state.fit_window(&config()));
 	if (size.width, size.height) == (state.desktop.width, state.desktop.height) {
 		return None;
 	}
@@ -569,12 +614,12 @@ pub fn request_fit(width: u32, height: u32) {
 	state.fit_wanted = true;
 	window::post_display_change();
 	if let Some(window) = state.window {
-		let config = ffi::native_config();
+		let config = config();
 		if config.game_width > 0 && config.game_height > 0 {
 			return;
 		}
 		let (mut width, mut height) = window.points().unwrap_or_default();
-		let ratio = window_scale(window, config) / window.density();
+		let ratio = window_scale(window, &config) / window.density();
 		if config.game_width <= 0 {
 			width = (size.width as f32 * ratio).round() as i32;
 		}
@@ -585,6 +630,8 @@ pub fn request_fit(width: u32, height: u32) {
 	}
 }
 
+// Borderless desktop fullscreen. Where the host has only fullscreen (iOS),
+// turning it off does nothing.
 pub fn fullscreen() -> bool {
 	DISPLAY.lock().borrow().fullscreen
 }
@@ -617,6 +664,9 @@ pub fn set_fullscreen(on: bool) {
 	state.redraw = true;
 }
 
+// Re-applies display settings changed in the settings (Scale): requests a
+// redraw and queues a resolution refit if the window now fits a different
+// game resolution.
 pub fn apply_settings() {
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
@@ -628,9 +678,9 @@ pub fn window_to_screen(x: f32, y: f32) -> (i32, i32) {
 	DISPLAY.lock().borrow().mapping().window_to_screen(x, y)
 }
 
-pub fn screen_to_window(x: i32, y: i32) -> WindowPoint {
-	let (x, y) = DISPLAY.lock().borrow().mapping().screen_to_window(x, y);
-	WindowPoint { x, y }
+// Screen coordinates mapped to the host window's pixels.
+pub fn screen_to_window(x: i32, y: i32) -> (f32, f32) {
+	DISPLAY.lock().borrow().mapping().screen_to_window(x, y)
 }
 
 pub fn window() -> Option<Window> {
@@ -760,5 +810,67 @@ pub fn save_screen(path: &[u8]) -> bool {
 
 pub fn save_window_size() {
 	let (width, height) = DISPLAY.lock().borrow().windowed;
-	ffi::save_window_size(width, height);
+	civ3_io::config::keep_window_size(width, height);
+}
+
+// `area` of the game's window copied from the surface `source` at
+// (`source_x`, `source_y`), as far as the window's client area is on the
+// screen and, while the window is painted, within the area being painted;
+// then the frame presented and the copy charged its modelled cost. Nothing
+// for no window.
+pub fn present_surface(source: u32, area: Rect, source_x: i32, source_y: i32) {
+	let Some((frame, painting)) = crate::window::placement() else {
+		return;
+	};
+	let lock = DISPLAY.lock();
+	let (presented, mode) = {
+		let mut state = lock.borrow_mut();
+		let mode = state.mode;
+		let len = mode.width as usize * mode.height as usize;
+		let placement = render2d::Placement {
+			area: area2d(area),
+			frame: area2d(frame),
+			painting: area2d(painting.unwrap_or_default()),
+			painting_active: painting.is_some(),
+			source_x,
+			source_y,
+			visible: state.presenting,
+		};
+		let presented = render2d::present(
+			source,
+			placement,
+			&mut state.pixels[..len],
+			mode.width as usize,
+			mode.height as usize,
+		);
+		(presented, mode)
+	};
+	if !presented.found {
+		return;
+	}
+	if presented.charged_area != 0 {
+		let damaged = presented.damage;
+		damage(damaged.left, damaged.top, damaged.width(), damaged.height());
+	}
+	drop(lock);
+	present(false);
+	if presented.charged_area != 0 {
+		let charge = render2d::charge_window_blit(
+			presented.charged_area,
+			u64::from(mode.width) * u64::from(mode.height),
+			config().update_rate as u32,
+		);
+		if let Some(hooks) = crate::sdl::automation::hooks() {
+			(hooks.charged)(charge);
+		}
+	}
+}
+
+fn area2d(rect: Rect) -> civ3_render2d::Rect {
+	civ3_render2d::Rect {
+		left: rect.left,
+		top: rect.top,
+		right: rect.right,
+		bottom: rect.bottom,
+	}
 }

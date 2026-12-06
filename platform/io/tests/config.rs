@@ -1,0 +1,81 @@
+//! The remaster's settings file (`config`): the defaults written on the
+//! first run, values read back, and the window's size and the in-game
+//! popup's settings kept in it.
+
+use std::fs;
+
+use civ3_io::config::{self, PresentMode, RemasterSettings};
+
+#[test]
+fn settings_written_read_and_kept() {
+	let root = tempfile::tempdir().unwrap();
+	let path = root.path().join("civ3remaster.ini");
+	let contents = || fs::read_to_string(&path).unwrap();
+
+	// The first run writes the defaults.
+	assert!(config::load_settings(path.clone()));
+	assert!(path.exists());
+	assert!(contents().contains("\nSkipIntro=0\n"));
+
+	// A file with some values changed.
+	fs::write(
+		&path,
+		"[General]\nSkipIntro=1\n[Display]\nFullscreen=0\nScale=1.5\n\
+		 [Presentation]\nPresentMode=immediate\n\
+		 [Debug]\nUpdateRate=90\n[Window]\nWidth=1600\nHeight=900\n",
+	)
+	.unwrap();
+	assert!(config::load_settings(path.clone()));
+	let c = config::current();
+	assert_eq!((c.window_width, c.window_height), (1600, 900));
+	assert_eq!(c.scale, 1.5);
+	assert_eq!(c.present_mode, PresentMode::Immediate);
+	assert!(c.skip_intro);
+	assert_eq!(c.update_rate, 90);
+	assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+	let text = contents();
+
+	// The size kept takes the file as it is now, not as it was loaded.
+	fs::write(
+		&path,
+		text.replace("\nUpdateRate=90\n", "\nUpdateRate=100\n"),
+	)
+	.unwrap();
+	assert!(config::keep_window_size(1280, 800));
+	let c = config::current();
+	assert_eq!((c.window_width, c.window_height), (1280, 800));
+	let saved = contents();
+	assert!(saved.contains("\nWidth=1280\nHeight=800\n"));
+	assert!(saved.contains("\nUpdateRate=100\n"));
+
+	// The popup's settings change those in force and rewrite the file,
+	// keeping the hand's edits.
+	fs::write(
+		&path,
+		saved.replace("\nUpdateRate=100\n", "\nUpdateRate=110\n"),
+	)
+	.unwrap();
+	assert!(config::save_remaster(RemasterSettings {
+		fullscreen: true,
+		scale: 2.0,
+		skip_intro: false,
+	}));
+	let c = config::current();
+	assert!(c.fullscreen);
+	assert_eq!(c.scale, 2.0);
+	assert!(!c.skip_intro);
+	let updated = contents();
+	for line in [
+		"\nFullscreen=1\n",
+		"\nScale=2\n",
+		"\nSkipIntro=0\n",
+		"\nUpdateRate=110\n",
+	] {
+		assert!(updated.contains(line), "{line:?} in {updated}");
+	}
+
+	// An unchanged size leaves the file alone.
+	fs::write(&path, "[Window]\nWidth=1280\nHeight=800\n").unwrap();
+	assert!(!config::keep_window_size(1280, 800));
+	assert_eq!(contents(), "[Window]\nWidth=1280\nHeight=800\n");
+}

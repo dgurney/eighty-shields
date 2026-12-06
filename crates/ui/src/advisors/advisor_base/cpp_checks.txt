@@ -1,0 +1,421 @@
+save saves/benchmark_civ3complete.SAV player 1
+statistic 0 42948d66 4
+statistic 1 4bd78bb0 3
+statistic 2 44e44000 3
+statistic 3 43ec8000 4
+statistic 4 47f83e00 1
+statistic 5 4277ee80 7
+statistic 6 3fab342b 3
+statistic 7 3f800000 5
+statistic 8 429ce1cb 1
+statistic 9 3fbcbeea 6
+statistic 10 4085fc94 6
+statistic 11 41000000 4
+statistic 12 45039000 3
+best 0 8 7 31 17
+domestic list 59 34cc04f752e72161
+domestic sort 0 0 7c3f7130fb8af491
+domestic sort 0 1 e3ab1c1064989485
+domestic sort 1 0 b5a68965aa73bd61
+domestic sort 1 1 1533ad9ce191441d
+domestic sort 2 0 df318b0c51e45ce9
+domestic sort 2 1 80dbee32a856d835
+domestic sort 3 0 e6f859a1e1727941
+domestic sort 3 1 d08c737b07c02b89
+domestic sort 4 0 22030950bf16d199
+domestic sort 4 1 0d0577696fe80c15
+domestic sort 5 0 1f92b553f3b2e2f5
+domestic sort 5 1 f9716f376b29559d
+domestic sort 6 0 a18a56526a65dc51
+domestic sort 6 1 9b1be44b64e518a9
+domestic sort 7 0 d3c6437279a3271d
+domestic sort 7 1 5234c2ee33e0ebd9
+domestic sort 8 0 4804819dd1d25e7d
+domestic sort 8 1 412a77b1defb5ff5
+domestic sort 9 0 0d9807a2f0d1a0c1
+domestic sort 9 1 48fdcb263bae685d
+domestic sort 10 0 46b21fd4c422ffc1
+domestic sort 10 1 295f4364d365865d
+domestic sort 11 0 4804819dd1d25e7d
+domestic sort 11 1 412a77b1defb5ff5
+domestic sort 12 0 0f8fc31396d1a881
+domestic sort 12 1 25f174905aa80b09
+domestic sort 13 0 3eec37140e47b5b1
+domestic sort 13 1 6cfd4680b2c33e0d
+domestic sort 14 0 c0f29fcda913c4b1
+domestic sort 14 1 183fe86798798145
+culture list 59 0 34cc04f752e72161
+culture points 211b3e02e04e3ea2
+culture sort 0 0 7c3f7130fb8af491
+culture sort 0 1 e3ab1c1064989485
+culture sort 1 0 0d9807a2f0d1a0c1
+culture sort 1 1 48fdcb263bae685d
+culture sort 2 0 83c1604338651ba1
+culture sort 2 1 7bd7b150d6e7e901
+culture sort 3 0 f31b4d711b85e5ed
+culture sort 3 1 6ac4c7b5e68e70b1
+culture sort 4 0 0a508f590d93a22d
+culture sort 4 1 0bb4beda3d8cb059
+culture sort 5 0 5b8e67392e08da4d
+culture sort 5 1 6932bfa3c4cb6eb9
+culture sort 6 0 1eeedeeb1210a9d5
+culture sort 6 1 531ccac9301b3a89
+player 0 income 0 0 0 0 knows 052d
+player 0 compare [disdainful of] 0
+player 1 income 50 0 83 1704 knows 05af
+player 1 compare [impressed with] 2
+player 2 income 7 560 0 1701 knows 05af
+player 2 compare [impressed with] 0
+player 3 income 0 0 0 807 knows 05af
+player 3 compare [admirers of] 0
+player 5 income 0 0 0 411 knows 052f
+player 5 compare [in awe of] 0
+player 6 income 29 12 0 2497 knows 05af
+player 6 compare [impressed with] 0
+player 7 income 0 1 0 1370 knows 05af
+player 7 compare [admirers of] 0
+player 8 income 0 1 0 1095 knows 05af
+player 8 compare [admirers of] 0
+domestic city_advice 7 1 2 [Sardis] [] [President] [] []
+domestic happiness_advice 7 1 0 [President] [Tlatelolco] []
+culture opinion_advice 7 1 0 [Maya] [admirers of] [Mayan]
+culture wonder_advice 7 0 []
+culture improvement_advice 7 1 [Colosseum]
+domestic city_advice 1234 1 2 [Hamadan] [] [Sir] [] []
+domestic happiness_advice 1234 1 0 [Sir] [New Gordium] []
+culture opinion_advice 1234 1 0 [Inca] [impressed with] [Incan]
+culture wonder_advice 1234 0 []
+culture improvement_advice 1234 1 [Library]
+foreign record 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 1 0 0 0 0 1 1 0 1 0 0 0 0 0 0 0 fourcc 58584146 size 88
+save saves/rome_conquest.SAV player 1
+statistic 0 4235d174 3
+statistic 1 4999ee40 1
+statistic 2 42340000 1
+statistic 3 41f00000 1
+statistic 4 463b8000 1
+statistic 5 41b99dbc 2
+statistic 6 40d55555 3
+statistic 7 00000000 1
+statistic 8 41a00000 1
+statistic 9 3f800000 2
+statistic 10 3fe8ba2f 3
+statistic 11 3faaaaab 1
+statistic 12 42700000 1
+best 7 3 2 5 6
+domestic list 14 ed92a3c6f423be12
+domestic sort 0 0 a80322310ce1e392
+domestic sort 0 1 b26b725de2b60a02
+domestic sort 1 0 68565a389087cde2
+domestic sort 1 1 aba31a60c3564002
+domestic sort 2 0 3c241b6732e42912
+domestic sort 2 1 a7a954e9b1b2ccb2
+domestic sort 3 0 8ccc655454fbd7a2
+domestic sort 3 1 800045ca7fc380f2
+domestic sort 4 0 5e3fd28a17723632
+domestic sort 4 1 9e71f2229babefb2
+domestic sort 5 0 5c499b35517d11e2
+domestic sort 5 1 2e9cbfcdeeb2ba62
+domestic sort 6 0 2f6bc36000e2b2b2
+domestic sort 6 1 4dec7f0da36fd562
+domestic sort 7 0 ec44466745c58112
+domestic sort 7 1 4ae40b1ee6c75042
+domestic sort 8 0 ae5cb62cb959a112
+domestic sort 8 1 fd9dc759e66fc962
+domestic sort 9 0 3e7e658800b64b32
+domestic sort 9 1 5edc1d611942cf22
+domestic sort 10 0 fe3050ba1484ee22
+domestic sort 10 1 2e47d15f8fd51f72
+domestic sort 11 0 ae5cb62cb959a112
+domestic sort 11 1 fd9dc759e66fc962
+domestic sort 12 0 a2e6f3e5a73db152
+domestic sort 12 1 fd992a2db2c2bba2
+domestic sort 13 0 dbc1a5e93af77c12
+domestic sort 13 1 3cf54912e4afb9c2
+domestic sort 14 0 3062ba177c1ec152
+domestic sort 14 1 5a3942b316ed18e2
+culture list 14 0 ed92a3c6f423be12
+culture points 419cadd7331c698f
+culture sort 0 0 a80322310ce1e392
+culture sort 0 1 b26b725de2b60a02
+culture sort 1 0 3e7e658800b64b32
+culture sort 1 1 5edc1d611942cf22
+culture sort 2 0 2f6bc36000e2b2b2
+culture sort 2 1 4dec7f0da36fd562
+culture sort 3 0 2f6bc36000e2b2b2
+culture sort 3 1 a8b34a89e17e1d62
+culture sort 4 0 5e3fd28a17723632
+culture sort 4 1 60bc814be9e35ce2
+culture sort 5 0 5e3fd28a17723632
+culture sort 5 1 60bc814be9e35ce2
+culture sort 6 0 b26b725de2b60a02
+culture sort 6 1 b26b725de2b60a02
+player 0 income 0 0 0 0 knows 052d
+player 0 compare [disdainful of] 0
+player 1 income 0 0 0 50 knows 05ff
+player 1 compare [impressed with] 2
+player 3 income 0 0 0 4 knows 052d
+player 3 compare [in awe of] 0
+player 6 income 0 0 0 6 knows 052d
+player 6 compare [in awe of] 0
+domestic city_advice 7 1 2 [Byzantium] [] [Master] [] []
+domestic happiness_advice 7 1 0 [Supreme Lord] [Lutetia] []
+culture opinion_advice 7 1 0 [Spain] [in awe of] [Spanish]
+culture wonder_advice 7 1 [Copernicus' Observatory]
+culture improvement_advice 7 1 [Library]
+domestic city_advice 1234 1 2 [Viroconium] [] [Supreme Lord] [] []
+domestic happiness_advice 1234 1 0 [Sir] [Syracuse] []
+culture opinion_advice 1234 1 0 [Inca] [in awe of] [Incan]
+culture wonder_advice 1234 1 [Sun Tzu's Art of War]
+culture improvement_advice 1234 1 [Colosseum]
+foreign record 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 1 0 0 0 0 1 1 0 1 0 0 0 0 0 0 0 fourcc 58584146 size 88
+save saves/iroquois_culture.SAV player 1
+statistic 0 428970d6 1
+statistic 1 4b1d16d8 1
+statistic 2 44350000 1
+statistic 3 435c0000 1
+statistic 4 473d1000 1
+statistic 5 42073907 2
+statistic 6 407b3d5b 6
+statistic 7 00000000 1
+statistic 8 4225f0a2 2
+statistic 9 3f9ee584 1
+statistic 10 40d75aff 1
+statistic 11 40e00000 1
+statistic 12 4446c000 1
+best 2 1 7 4 19
+domestic list 29 86d0133c8e13daa1
+domestic sort 0 0 d2bbe81690e0edf1
+domestic sort 0 1 4b3229ba37fa3421
+domestic sort 1 0 77a9cb9bb1818831
+domestic sort 1 1 f3cbaf7679d764e1
+domestic sort 2 0 25b17a90a9a5dad1
+domestic sort 2 1 de5b5667ad2ba3a1
+domestic sort 3 0 a472dea81822e401
+domestic sort 3 1 bd29b4d9aff6a481
+domestic sort 4 0 aa3195f0e1367191
+domestic sort 4 1 463f6a4ba1622891
+domestic sort 5 0 12c5e246b1ed2741
+domestic sort 5 1 97779f306f3da0a1
+domestic sort 6 0 6caf2fe8f22cc391
+domestic sort 6 1 28d53aeb18e84c91
+domestic sort 7 0 df9da5230cdc7ba1
+domestic sort 7 1 5d0ee3fab6ded471
+domestic sort 8 0 dc0baa9685443331
+domestic sort 8 1 bfe01422ce0d6f11
+domestic sort 9 0 75e9f573a213d031
+domestic sort 9 1 9300b531f6d6ff91
+domestic sort 10 0 10421d7555819b61
+domestic sort 10 1 d3c8a56fbc864391
+domestic sort 11 0 dc0baa9685443331
+domestic sort 11 1 bfe01422ce0d6f11
+domestic sort 12 0 eb649f8e27d588f1
+domestic sort 12 1 9f568c3c44f264b1
+domestic sort 13 0 ad1ec837fcc547d1
+domestic sort 13 1 84f65cdb65f86f41
+domestic sort 14 0 d4e65490a1555b41
+domestic sort 14 1 c0fe81eea69ce631
+culture list 29 0 86d0133c8e13daa1
+culture points 5060a17e0c3c6833
+culture sort 0 0 d2bbe81690e0edf1
+culture sort 0 1 4b3229ba37fa3421
+culture sort 1 0 75e9f573a213d031
+culture sort 1 1 9300b531f6d6ff91
+culture sort 2 0 53e83d864dc0e731
+culture sort 2 1 a4ded97494fd86b1
+culture sort 3 0 ed84ec5b8eb00fa1
+culture sort 3 1 66e67cef2bb87151
+culture sort 4 0 859c3deaee2f75c1
+culture sort 4 1 e87c18bf543b9fd1
+culture sort 5 0 21ad7941fd5b9831
+culture sort 5 1 7ad1381c0d0831c1
+culture sort 6 0 6efaa3c1b189bb61
+culture sort 6 1 789cf99bf20ee4a1
+player 0 income 0 0 0 0 knows 052d
+player 0 compare [disdainful of] 0
+player 1 income 0 0 81 626 knows 052d
+player 1 compare [impressed with] 2
+player 4 income 0 19 0 326 knows 052d
+player 4 compare [in awe of] 0
+player 5 income 0 0 0 117 knows 052d
+player 5 compare [in awe of] 0
+player 6 income 0 16 0 362 knows 052d
+player 6 compare [in awe of] 0
+player 7 income 0 0 0 212 knows 052d
+player 7 compare [in awe of] 0
+player 8 income 0 0 0 201 knows 052d
+player 8 compare [in awe of] 0
+domestic city_advice 7 1 2 [Ravenna] [] [Sir] [] []
+domestic happiness_advice 7 1 0 [Prime Minister] [Tonawanda] []
+culture opinion_advice 7 1 0 [Greece] [in awe of] [Greek]
+culture wonder_advice 7 0 []
+culture improvement_advice 7 1 [Temple]
+domestic city_advice 1234 1 2 [Cattaraugus] [] [Prime Minister] [] []
+domestic happiness_advice 1234 1 0 [Sir] [Grand River] []
+culture opinion_advice 1234 1 0 [Egypt] [in awe of] [Egyptian]
+culture wonder_advice 1234 0 []
+culture improvement_advice 1234 1 [Colosseum]
+foreign record 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 1 0 0 0 0 1 1 0 1 0 0 0 0 0 0 0 fourcc 58584146 size 88
+save saves/hotseat_vikings_3400bc.SAV player 2
+statistic 0 42480000 1
+statistic 1 47379800 1
+statistic 2 40e00000 1
+statistic 3 40800000 1
+statistic 4 45034000 1
+statistic 5 00000000 1
+statistic 6 40986186 2
+statistic 7 00000000 1
+statistic 8 41a00000 1
+statistic 9 40000000 1
+statistic 10 40a00000 2
+statistic 11 3f800000 1
+statistic 12 41700000 1
+best 1 0 -1 -1 -1
+domestic list 1 ad2aca7747985764
+domestic sort 0 0 ad2aca7747985764
+domestic sort 0 1 ad2aca7747985764
+domestic sort 1 0 ad2aca7747985764
+domestic sort 1 1 ad2aca7747985764
+domestic sort 2 0 ad2aca7747985764
+domestic sort 2 1 ad2aca7747985764
+domestic sort 3 0 ad2aca7747985764
+domestic sort 3 1 ad2aca7747985764
+domestic sort 4 0 ad2aca7747985764
+domestic sort 4 1 ad2aca7747985764
+domestic sort 5 0 ad2aca7747985764
+domestic sort 5 1 ad2aca7747985764
+domestic sort 6 0 ad2aca7747985764
+domestic sort 6 1 ad2aca7747985764
+domestic sort 7 0 ad2aca7747985764
+domestic sort 7 1 ad2aca7747985764
+domestic sort 8 0 ad2aca7747985764
+domestic sort 8 1 ad2aca7747985764
+domestic sort 9 0 ad2aca7747985764
+domestic sort 9 1 ad2aca7747985764
+domestic sort 10 0 ad2aca7747985764
+domestic sort 10 1 ad2aca7747985764
+domestic sort 11 0 ad2aca7747985764
+domestic sort 11 1 ad2aca7747985764
+domestic sort 12 0 ad2aca7747985764
+domestic sort 12 1 ad2aca7747985764
+domestic sort 13 0 ad2aca7747985764
+domestic sort 13 1 ad2aca7747985764
+domestic sort 14 0 ad2aca7747985764
+domestic sort 14 1 ad2aca7747985764
+culture list 1 0 ad2aca7747985764
+culture points 581cd0fa58d99645
+culture sort 0 0 ad2aca7747985764
+culture sort 0 1 ad2aca7747985764
+culture sort 1 0 ad2aca7747985764
+culture sort 1 1 ad2aca7747985764
+culture sort 2 0 ad2aca7747985764
+culture sort 2 1 ad2aca7747985764
+culture sort 3 0 ad2aca7747985764
+culture sort 3 1 ad2aca7747985764
+culture sort 4 0 ad2aca7747985764
+culture sort 4 1 ad2aca7747985764
+culture sort 5 0 ad2aca7747985764
+culture sort 5 1 ad2aca7747985764
+culture sort 6 0 ad2aca7747985764
+culture sort 6 1 ad2aca7747985764
+player 0 income 0 0 0 0 knows 052d
+player 0 compare [disdainful of] 0
+player 1 income 0 0 0 3 knows 052d
+player 1 compare [impressed with] 2
+player 2 income 0 0 0 4 knows 052d
+player 2 compare [impressed with] 2
+domestic city_advice 7 1 2 [Trondheim] [] [Master] [] []
+domestic happiness_advice 7 1 0 [Supreme Lord] [Trondheim] []
+culture opinion_advice 7 1 2 [India] [impressed with] [Indian]
+culture wonder_advice 7 0 []
+culture improvement_advice 7 1 [Temple]
+domestic city_advice 1234 1 2 [Trondheim] [] [Supreme Lord] [] []
+domestic happiness_advice 1234 1 0 [Sir] [Trondheim] []
+culture opinion_advice 1234 1 2 [India] [impressed with] [Indian]
+culture wonder_advice 1234 0 []
+culture improvement_advice 1234 1 [Temple]
+foreign record 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 1 0 0 0 0 1 1 0 2 0 0 0 0 0 0 0 fourcc 58584146 size 88
+save saves/celts_space_race.SAV player 1
+statistic 0 429ae584 3
+statistic 1 4c8fe102 1
+statistic 2 45154000 1
+statistic 3 44410000 1
+statistic 4 47b9be00 1
+statistic 5 4299f43b 4
+statistic 6 3fa183a2 3
+statistic 7 40e00000 3
+statistic 8 42af0fe5 1
+statistic 9 3f924925 4
+statistic 10 401e0388 5
+statistic 11 41500000 1
+statistic 12 453a7000 1
+best 0 4 11 1 14
+domestic list 42 498e43ef73d691fa
+domestic sort 0 0 65baeda9456fb0fa
+domestic sort 0 1 c5b5ae621fb8266a
+domestic sort 1 0 2f3a12eebc85531a
+domestic sort 1 1 7d0a436b9c27d06a
+domestic sort 2 0 f8f373fa3898527a
+domestic sort 2 1 c953359aa5949a9a
+domestic sort 3 0 cd54d4f99ad5f9fa
+domestic sort 3 1 6345ede5de137afa
+domestic sort 4 0 ea8dad668d2b4daa
+domestic sort 4 1 0240a869418e5f4a
+domestic sort 5 0 668071336095cb5a
+domestic sort 5 1 9c8bb11a32c24ada
+domestic sort 6 0 e33c0cd8068ff05a
+domestic sort 6 1 f97ac42c5dbdeeda
+domestic sort 7 0 cc345c75f4960eca
+domestic sort 7 1 8291e060a501ac2a
+domestic sort 8 0 73027457a844231a
+domestic sort 8 1 5d985e70ed2c15ca
+domestic sort 9 0 094827fe002d828a
+domestic sort 9 1 0cfed0ddee1ff63a
+domestic sort 10 0 c622a37cd7fafc8a
+domestic sort 10 1 74ca3f793f0c453a
+domestic sort 11 0 73027457a844231a
+domestic sort 11 1 5d985e70ed2c15ca
+domestic sort 12 0 b76655df250d8fda
+domestic sort 12 1 f29e75ac593fb36a
+domestic sort 13 0 10f2011555b57f4a
+domestic sort 13 1 a1fb140358e24f6a
+domestic sort 14 0 bb73f609b4ad5eca
+domestic sort 14 1 f4bfeee8910840da
+culture list 42 0 498e43ef73d691fa
+culture points 8c7b8f41e67323ff
+culture sort 0 0 65baeda9456fb0fa
+culture sort 0 1 c5b5ae621fb8266a
+culture sort 1 0 094827fe002d828a
+culture sort 1 1 0cfed0ddee1ff63a
+culture sort 2 0 70daa06834519eea
+culture sort 2 1 108828a7b0cc2c5a
+culture sort 3 0 ff36f317e808fb1a
+culture sort 3 1 789ca0dca8caf76a
+culture sort 4 0 67f09762fc66484a
+culture sort 4 1 0fec7162e6dc6f7a
+culture sort 5 0 c1e9247f2fba803a
+culture sort 5 1 d524208c890fb2ca
+culture sort 6 0 40a6e7c138f30fca
+culture sort 6 1 cd3b85f587f79bfa
+player 0 income 0 0 0 0 knows 052d
+player 0 compare [disdainful of] 0
+player 1 income 50 208 324 2590 knows 05bf
+player 1 compare [impressed with] 2
+player 5 income 50 78 0 1456 knows 05bf
+player 5 compare [impressed with] 0
+player 6 income 0 0 0 11 knows 052d
+player 6 compare [in awe of] 0
+player 7 income 19 0 0 591 knows 05bf
+player 7 compare [admirers of] 0
+player 8 income 0 3 45 1097 knows 05bf
+player 8 compare [admirers of] 0
+domestic city_advice 7 1 2 [Ratae Coritanorum] [] [Comrade] [] []
+domestic happiness_advice 7 1 0 [Comrade] [Tokyo] []
+culture opinion_advice 7 1 0 [France] [in awe of] [French]
+culture wonder_advice 7 0 []
+culture improvement_advice 7 1 [Research Lab]
+domestic city_advice 1234 1 2 [Camulodunum] [] [Comrade] [] []
+domestic happiness_advice 1234 1 0 [Comrade] [Chicago] []
+culture opinion_advice 1234 1 0 [Netherlands] [impressed with] [Dutch]
+culture wonder_advice 1234 0 []
+culture improvement_advice 1234 1 [Research Lab]
+foreign record 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 1 0 0 0 0 1 1 0 1 0 0 0 0 0 0 0 fourcc 58584146 size 88

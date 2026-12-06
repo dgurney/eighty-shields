@@ -1,0 +1,36 @@
+part flags 3 x 0 y 0 w 320 h 0 gap 6 cc 1 mcr 18 bg 255 c 0 -1 -1 sh -1 dx 1 dy 1 4c -1 sel 0 hov -1 alloc -1 b8 1 f0 0 margin 0 indent 0
+box mx -1 my -1 0c 0 18 -1 rc 4294967295 20 0 top 0 shown 0 lines 0 38 247 3c 0 40 2 layout 0 look 0
+bounds 0
+part flags 3 x 5 y 6 w 0 h 0 gap 6 cc 1 mcr 18 bg 255 c 0 -1 -1 sh -1 dx 1 dy 1 4c -1 sel 0 hov -1 alloc 0 b8 0 f0 0 margin 0 indent 0
+box mx -1 my -1 0c 0 18 -1 rc 4294967295 20 0 top 0 shown 0 lines 0 38 247 3c 0 40 2 layout 0 look 0
+add 0
+add 0
+add 0
+add 0
+add 0
+rows 5 index 4 arena 0: 10=delta/1/0 11=Alpha/1/0 12=charlie/1/0 13=bravo/1/0 14=Echo/1/0
+part flags 3 x 5 y 6 w 0 h 0 gap 6 cc 1 mcr 18 bg 255 c 0 -1 -1 sh -1 dx 1 dy 1 4c -1 sel 0 hov -1 alloc 0 b8 0 f0 0 margin 0 indent 0
+box mx -1 my -1 0c 0 18 -1 rc 4294967295 20 0 top 0 shown 0 lines 5 38 247 3c 0 40 2 layout 0 look 0
+find 1 4 -1 -1 index 4
+select 13: 3
+select 99: -1
+row 4: sel 4 top 4
+row 1: sel 1 top 1
+again: sel 1 top 1
+id_at 2 12 find 12 2 find 99 5 index 5
+select_id 14 4 selected_id 14
+style3 sh 1 dx 2 dy 3 flags 4 c0 0
+style7 c 5 sh 6 dx 7 dy 8
+sel style 9 10 11 12
+part flags 4 x 0 y 0 w 320 h 0 gap 6 cc 1 mcr 18 bg 255 c 5 -1 -1 sh 6 dx 7 dy 8 4c -1 sel 0 hov -1 alloc -1 b8 1 f0 0 margin 0 indent 0
+box mx -1 my -1 0c 0 18 -1 rc 4294967295 20 0 top 0 shown 0 lines 0 38 247 3c 0 40 2 layout 0 look 0
+rows 0 index 0 arena 0:
+alloc 0
+arena size 256 free 256
+choice 0 3
+rows 1 index 0 arena 1: 7=x/1/0
+part flags 4 x 0 y 0 w 320 h 0 gap 6 cc 1 mcr 18 bg 255 c 5 -1 -1 sh 6 dx 7 dy 8 4c -1 sel 0 hov -1 alloc 256 b8 0 f0 0 margin 0 indent 0
+box mx -1 my -1 0c 0 18 -1 rc 4294967295 20 0 top 0 shown 0 lines 0 38 247 3c 0 40 2 layout 0 look 0
+prepare 0
+rows 0 index 0 arena 1:
+prepare after reset 1

@@ -3,7 +3,7 @@ use std::ptr;
 
 use sdl3_sys::{hints::*, init::SDL_IsMainThread, properties::*, video::*};
 
-use crate::bridge::ffi;
+use civ3_io::config::Config;
 
 use super::{c_string, error};
 
@@ -18,7 +18,7 @@ impl Window {
 	}
 
 	pub fn create(
-		config: ffi::NativeConfig,
+		config: &Config,
 		width: i32,
 		height: i32,
 		fullscreen: bool,

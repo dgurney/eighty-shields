@@ -9,14 +9,21 @@ use egui::epaint::{ImageDelta, Primitive};
 use sdl3_sys::everything::*;
 
 use super::{Frame, error, texture_bytes};
-use crate::bridge::ffi;
 
 #[repr(align(4))]
 struct Spirv<const N: usize>([u8; N]);
-static VERT_SHADER: Spirv<{ include_bytes!(env!("CIV3_OVERLAY_VERT")).len() }> =
-	Spirv(*include_bytes!(env!("CIV3_OVERLAY_VERT")));
-static FRAG_SHADER: Spirv<{ include_bytes!(env!("CIV3_OVERLAY_FRAG")).len() }> =
-	Spirv(*include_bytes!(env!("CIV3_OVERLAY_FRAG")));
+// CMake's compiled shaders, which build.rs copies (empty in a build without
+// them).
+static VERT_SHADER: Spirv<{ include_bytes!(concat!(env!("OUT_DIR"), "/overlay.vert.spv")).len() }> =
+	Spirv(*include_bytes!(concat!(
+		env!("OUT_DIR"),
+		"/overlay.vert.spv"
+	)));
+static FRAG_SHADER: Spirv<{ include_bytes!(concat!(env!("OUT_DIR"), "/overlay.frag.spv")).len() }> =
+	Spirv(*include_bytes!(concat!(
+		env!("OUT_DIR"),
+		"/overlay.frag.spv"
+	)));
 const METAL: &str = concat!(include_str!("../../../../shaders/overlay.metal"), "\0");
 
 #[repr(C)]
@@ -180,7 +187,7 @@ impl Gpu {
 		self.draws.clear();
 		if !self.upload(cmd, frame) && !self.warned {
 			self.warned = true;
-			ffi::render_warning(&error());
+			crate::overlay::render_warning(&error());
 		}
 	}
 

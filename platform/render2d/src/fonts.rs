@@ -13,9 +13,10 @@ use skrifa::{FontRef, MetadataProvider};
 use zeno::{Command, Mask, PathBuilder, Transform};
 
 use crate::Handles;
-use crate::bridge::ffi::{Metrics, Rect};
+use crate::Rect;
 use crate::monochrome;
 use crate::surfaces::Surface;
+use crate::text::Metrics;
 
 const FALLBACK: &[u8] = b"C:\\Civ3\\Conquests\\LSANS.TTF";
 
@@ -416,7 +417,7 @@ impl OutlinePen for Path {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::bridge::ffi::Color;
+	use crate::surface::Color;
 
 	fn fingerprint(bytes: impl IntoIterator<Item = u8>) -> u64 {
 		bytes.into_iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {

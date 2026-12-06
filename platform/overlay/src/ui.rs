@@ -6,8 +6,9 @@ use egui::{
 	StrokeKind, TextEdit, TextStyle, Ui, Window, pos2, vec2,
 };
 
-use crate::bridge::{Damage, LOG, Presenter, ffi};
-use crate::model::{LEVELS, SECOND, ScreenUpdates};
+use crate::host::{self, Probe};
+use crate::model::{LEVELS, ScreenUpdates};
+use crate::overlay::{Damage, LOG, Presenter};
 use crate::sdl_input::Viewport;
 
 #[derive(Default)]
@@ -21,7 +22,6 @@ pub(crate) struct Panels {
 	outline_damage: bool,
 	log: LogPanel,
 	log_follow: bool,
-	heap: Option<(Instant, ffi::HeapUsage)>,
 	damage: VecDeque<(Instant, Damage)>,
 }
 
@@ -32,7 +32,6 @@ impl Panels {
 			outline_damage: false,
 			log: LogPanel::default(),
 			log_follow: true,
-			heap: None,
 			damage: VecDeque::new(),
 		}
 	}
@@ -43,8 +42,8 @@ impl Panels {
 		screen: Rect,
 		presenter: &Presenter,
 		screen_updates: &ScreenUpdates,
-		runtime: &ffi::RuntimeFacts,
-		game: &ffi::Probe,
+		(deterministic, watching): (bool, bool),
+		game: &Probe,
 		pixels: [i32; 2],
 	) {
 		let width = 620.0_f32.min((screen.width() - 24.0).max(0.0));
@@ -58,8 +57,8 @@ impl Panels {
 					.show(ui, |ui| {
 						ui.horizontal_wrapped(|ui| {
 							ui.label(format!("{} screen updates/s", screen_updates.last_second));
-							if runtime.deterministic {
-								let caption = if runtime.watching {
+							if deterministic {
+								let caption = if watching {
 									"watching"
 								} else {
 									"deterministic"
@@ -76,7 +75,7 @@ impl Panels {
 							.show(ui, |ui| {
 								display(ui, presenter, pixels, &mut self.outline_damage);
 							});
-						ui.collapsing("Game", |ui| self.game(ui, runtime.deterministic, game));
+						ui.collapsing("Game", |ui| self.game(ui, deterministic, game));
 					});
 			});
 
@@ -89,27 +88,9 @@ impl Panels {
 		}
 	}
 
-	fn heap(&mut self, ui: &mut Ui) {
-		if self
-			.heap
-			.as_ref()
-			.is_none_or(|(time, _)| time.elapsed() >= SECOND)
-		{
-			self.heap = Some((Instant::now(), ffi::heap_usage()));
-		}
-		if let Some((_, heap)) = &self.heap {
-			ui.label(format!(
-				"Heap: {} in {} allocations",
-				bytes(heap.bytes),
-				heap.blocks
-			));
-		}
-	}
-
-	fn game(&mut self, ui: &mut Ui, deterministic: bool, game: &ffi::Probe) {
+	fn game(&mut self, ui: &mut Ui, deterministic: bool, game: &Probe) {
 		if !game.available {
 			ui.label("No game probe in this build.");
-			self.heap(ui);
 			return;
 		}
 		ui.label(format!("Turn {}", game.turn));
@@ -140,9 +121,8 @@ impl Panels {
 			)
 			.changed()
 		{
-			ffi::set_debug_mode(debug);
+			host::set_debug_mode(debug);
 		}
-		self.heap(ui);
 	}
 
 	pub fn note_damage(&mut self, damage: Option<Damage>, now: Instant) {
@@ -169,11 +149,11 @@ impl Panels {
 		let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::new("damage")));
 		// A resize during the fade changes the viewport that the damage belongs to.
 		for (at, damage) in &self.damage {
-			let min = ffi::window_point(damage.x, damage.y);
-			let max = ffi::window_point(damage.x + damage.w - 1, damage.y + damage.h - 1);
+			let min = host::window_point(damage.x, damage.y);
+			let max = host::window_point(damage.x + damage.w - 1, damage.y + damage.h - 1);
 			let rect = Rect::from_min_max(
-				viewport.to_points(min.x, min.y),
-				viewport.to_points(max.x, max.y),
+				viewport.to_points(min.0, min.1),
+				viewport.to_points(max.0, max.1),
 			);
 			let alpha = 1.0 - now.duration_since(*at).as_secs_f32() / DAMAGE_LIFETIME.as_secs_f32();
 			let color = Color32::from_rgba_unmultiplied(255, 51, 204, (alpha * 255.0) as u8);
@@ -191,7 +171,7 @@ fn row(ui: &mut Ui, label: &str, value: impl Into<egui::WidgetText>) {
 }
 
 fn display(ui: &mut Ui, presenter: &Presenter, [width, height]: [i32; 2], damage: &mut bool) {
-	let display = ffi::display_facts();
+	let display = host::display_facts();
 	Grid::new("display").show(ui, |ui| {
 		if presenter.device.is_empty() {
 			row(ui, "Renderer", &presenter.api);
@@ -228,24 +208,14 @@ fn display(ui: &mut Ui, presenter: &Presenter, [width, height]: [i32; 2], damage
 	);
 }
 
-fn bytes(n: usize) -> String {
-	if n >= 1 << 20 {
-		format!("{:.1} MiB", n as f64 / 1048576.0)
-	} else if n >= 1024 {
-		format!("{:.1} KiB", n as f64 / 1024.0)
-	} else {
-		format!("{n} B")
-	}
-}
-
 impl LogPanel {
 	fn show(&mut self, ui: &mut Ui, follow: &mut bool) {
-		let mut logged = usize::from(ffi::log_level());
+		let mut logged = civ3_core::log::level() as usize;
 		ui.horizontal_wrapped(|ui| {
 			ui.label("Logged");
 			combo(ui, "logged", &mut logged);
-			if logged != usize::from(ffi::log_level()) {
-				ffi::set_log_level(logged as u8);
+			if logged != civ3_core::log::level() as usize {
+				civ3_core::log::set_level((logged as u8).into());
 			}
 			ui.label("Shown");
 			combo(ui, "shown", &mut self.level);

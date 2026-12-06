@@ -1,6 +1,11 @@
+use std::backtrace::Backtrace;
 use std::env;
-use std::sync::OnceLock;
+use std::fmt;
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::SeqCst};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -123,6 +128,73 @@ pub fn on_query() {
 	advance_us(QUERY_STEP_US);
 }
 
+// CIV3R_CLOCK_TRACE=<file>, in deterministic mode: a line for each event
+// that reads or moves the virtual clock, or that the clock decides (a
+// timer's tick), with its number and the clock after it, so that two
+// builds' traces of a session diff to the first event that differs.
+// CIV3R_CLOCK_TRACE_STACKS=<first>[-<last>] adds those events' stacks.
+struct Trace {
+	out: BufWriter<File>,
+	next: u64,
+	stacks: RangeInclusive<u64>,
+}
+
+static TRACE: OnceLock<Option<Mutex<Trace>>> = OnceLock::new();
+
+fn trace_state() -> Option<&'static Mutex<Trace>> {
+	TRACE
+		.get_or_init(|| {
+			let path = env::var_os("CIV3R_CLOCK_TRACE").filter(|_| deterministic())?;
+			let out = match File::create(&path) {
+				Ok(file) => BufWriter::with_capacity(1 << 20, file),
+				Err(error) => {
+					log(
+						Level::Warn,
+						format_args!("clock trace {}: {error}", path.to_string_lossy()),
+					);
+					return None;
+				}
+			};
+			let stacks = env::var("CIV3R_CLOCK_TRACE_STACKS")
+				.ok()
+				.and_then(|range| {
+					let (first, last) = range.split_once('-').unwrap_or((&range, &range));
+					Some(first.parse().ok()?..=last.parse().ok()?)
+				})
+				.unwrap_or(1..=0);
+			crate::process::at_exit(trace_flush);
+			Some(Mutex::new(Trace {
+				out,
+				next: 0,
+				stacks,
+			}))
+		})
+		.as_ref()
+}
+
+pub fn tracing() -> bool {
+	trace_state().is_some()
+}
+
+pub fn trace(event: fmt::Arguments<'_>) {
+	let Some(trace) = trace_state() else {
+		return;
+	};
+	let mut trace = trace.lock().unwrap();
+	let number = trace.next;
+	trace.next += 1;
+	let _ = writeln!(trace.out, "{number} {} {event}", VIRTUAL.now_us());
+	if trace.stacks.contains(&number) {
+		let _ = writeln!(trace.out, "{}", Backtrace::force_capture());
+	}
+}
+
+pub fn trace_flush() {
+	if let Some(trace) = trace_state() {
+		let _ = trace.lock().unwrap().out.flush();
+	}
+}
+
 fn query_skip_us(now: u64, due: u64) -> u64 {
 	(due.wrapping_sub(now).wrapping_sub(1) / QUERY_STEP_US) * QUERY_STEP_US
 }
@@ -161,11 +233,47 @@ fn system_time_zone() -> TimeZone {
 	TimeZone::system()
 }
 
-#[cfg(feature = "bridge")]
-pub(crate) fn calendar_fields(seconds: i64) -> Option<jiff::civil::DateTime> {
-	Timestamp::from_second(seconds)
-		.ok()
-		.map(|time| TimeZone::UTC.to_datetime(time))
+// A moment of the calendar in the fields of C's `struct tm` (years since
+// 1900, months and days of the year from 0, weekdays from Sunday), with its
+// milliseconds, as GetLocalTime and the C runtime's time functions give it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Calendar {
+	pub year: i32,
+	pub month: i32,
+	pub day: i32,
+	pub hour: i32,
+	pub minute: i32,
+	pub second: i32,
+	pub weekday: i32,
+	pub yearday: i32,
+	pub milliseconds: u16,
+}
+
+fn calendar_at(seconds: i64, milliseconds: u16) -> Calendar {
+	let mut fields = Calendar {
+		milliseconds,
+		..Calendar::default()
+	};
+	if let Ok(time) = Timestamp::from_second(seconds) {
+		let time = TimeZone::UTC.to_datetime(time);
+		fields.year = i32::from(time.year()) - 1900;
+		fields.month = i32::from(time.month()) - 1;
+		fields.day = i32::from(time.day());
+		fields.hour = i32::from(time.hour());
+		fields.minute = i32::from(time.minute());
+		fields.second = i32::from(time.second());
+		fields.weekday = i32::from(time.weekday().to_sunday_zero_offset());
+		fields.yearday = i32::from(time.day_of_year()) - 1;
+	}
+	fields
+}
+
+// Now, in the host's time zone (`local`) or in UTC; in deterministic mode
+// the virtual clock's moment, in UTC either way.
+pub fn calendar(local: bool) -> Calendar {
+	let us = unix_now_us();
+	let offset = if local { utc_offset_seconds() } else { 0 };
+	calendar_at(us / 1_000_000 + offset, (us / 1_000 % 1_000) as u16)
 }
 
 #[cfg(test)]
@@ -182,6 +290,26 @@ mod tests {
 		assert_eq!(query_skip_us(17, 28), 10);
 		assert_eq!(clock.advance(query_skip_us(clock.now_us(), 1_000)), 997);
 		assert_eq!(clock.advance(QUERY_STEP_US), 1_007);
+	}
+
+	#[test]
+	fn calendar_fields_count_as_struct_tm_does() {
+		// 2026-01-01 12:00:00.250 UTC, a Thursday.
+		let time = calendar_at(VIRTUAL_EPOCH_UNIX_US / 1_000_000, 250);
+		assert_eq!(
+			time,
+			Calendar {
+				year: 126,
+				month: 0,
+				day: 1,
+				hour: 12,
+				minute: 0,
+				second: 0,
+				weekday: 4,
+				yearday: 0,
+				milliseconds: 250,
+			}
+		);
 	}
 
 	#[test]

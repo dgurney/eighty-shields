@@ -1,0 +1,16 @@
+title 1024x768 buttons 38x39 38x39 38x39 38x38 ok 20x20 close 16x20 check 16x16
+version 18 1.22  - A remark  
+menu seed 0 line 1 mouse 0 0: 0 1024x768 bcd92e80dc684dd5
+menu seed 7 line 0 mouse 0 0: 0 1024x768 dd200cee6dc8337a
+menu seed 7 line 4 mouse 197 453: 0 1024x768 6979b1d633d9e57f
+menu seed 0 line 10 mouse 251 738: 0 1024x768 03c0047497161bcb
+menu seed 0 line 2 mouse 250 322: 0 1024x768 05976082032cbc18
+menu seed 3 line 3 mouse 186 280: 0 1024x768 3e5c5b727a38d274
+credits 346 lines 94400460b3a06254 widest 897 line 28
+logo 1024x768
+logo 64x64
+logo 60x64
+logo none
+scroll 0x54: 1024x768 2e1cd80f191ccb45 stage 3
+scroll 0x300: 1024x768 ad4ea47067138ba8 stage 3
+scroll 0x1234: 1024x768 d236221a9b0e6210 stage 3

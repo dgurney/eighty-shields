@@ -1,22 +1,22 @@
 # Civilization III remaster
 
-A native C++20 remaster of **Sid Meier's Civilization III Complete**
+A native Rust remaster of **Sid Meier's Civilization III Complete**
 (Conquests 1.22, GOG's release) for Linux, macOS, Windows, iPadOS, and iOS,
 with a modern platform layer: any resolution, live window resizing, HiDPI
 scaling, Vulkan/Metal presentation, uncapped or vsynced frame rates,
 cross-platform LAN/Direct IP multiplayer, and a new audio engine.
 
-All game and JGL code (`civ3/` and `jgl/`) is rewritten in portable C++20,
-preserving the original game's rules, AI, RNG, combat, and `.SAV`
-compatibility. Configuring and building require no game files; at run time
-the executable reads art, rules, text, movies, and sounds from your
-Civilization III Complete install.
+The game logic and engine (`crates/`) are written in safe Rust, preserving
+the original game's rules, AI, RNG, combat, and `.SAV` compatibility.
+Configuring and building require no game files; at run time the executable
+reads art, rules, text, movies, and sounds from your Civilization III Complete
+install.
 
 ## Status
 
 | Area | State |
 |---|---|
-| Game code | Native C++20: menus, new games, saves, player and AI turns, scenarios, victory/hall of fame |
+| Game code | Safe Rust: menus, new games, saves, player and AI turns, scenarios, victory/hall of fame |
 | Display | Any resolution, live resize, HiDPI, windowed/fullscreen (`Alt+Enter`), sharp pixel-art scaling, non-blocking vsync |
 | Text, input | Rust glyph rasterization with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
 | Saves | Original `.SAV` format, interchangeable with the original game |
@@ -42,9 +42,13 @@ Configuring and building require no `CIV3_DIR` or game files.
 
 ### Linux and macOS
 
-Requirements: CMake ≥ 3.28, Ninja, a C++ compiler, Rust 1.88+ with Cargo, and on
-Linux the Vulkan loader and libclang (for the Rust FFmpeg bindings). The supported compilers are those of Fedora 45 (GCC 16.2, Clang 23.1)
-and of Xcode 27.2 (Apple clang 21.0); older versions are untested. On macOS, Xcode command line tools plus:
+Requirements: CMake ≥ 3.28, Ninja, a C compiler, a recent stable Rust with
+Cargo, git and make (for FFmpeg), and on Linux the Vulkan loader and libclang
+(for FFmpeg bindings). The C compiler builds FFmpeg, SDL3 (when not installed),
+and the build stamps, and links the executable. Shaders use `glslang` or
+`glslangValidator` if installed, otherwise the build compiles glslang from
+source (requiring a C++ compiler). On macOS, install Xcode command line tools
+plus:
 
 ```sh
 brew install cmake ninja rust sdl3 glslang innoextract   # sdl3, glslang optional
@@ -55,11 +59,13 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 ninja -C build
 ```
 
-SDL3 is built from source if not installed. The build fetches FFmpeg (Bink decoders).
-Cargo builds the Rust audio engine with Symphonia, the ENet transport, and the
-debug overlay with egui. A release build enables `-O3` and LTO with the overlay off by default
-(`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh --release` builds and runs it
-in `build-release/`):
+SDL3 3.4 or newer is taken from the system, else built from source. The
+build fetches FFmpeg (Bink decoders) and keeps it in the user's cache for
+other build trees. Cargo builds the game, the audio engine with Symphonia,
+the ENet transport, and the debug overlay with egui. A release build
+(`CIV3_RELEASE`) builds the Rust with fat LTO and one codegen unit, with the
+overlay off by default (`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh
+--release` builds and runs it in `build-release/`):
 
 ```sh
 cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON
@@ -68,10 +74,11 @@ ninja -C build-release
 
 ### Windows
 
-Install Visual Studio 2022+ with "Desktop development with C++", "C++ Clang
-tools for Windows" (including libclang), and "vcpkg package manager". Install Rust 1.88+ with Cargo
-and the MSVC Rust target for the build architecture. From a Developer PowerShell
-for VS:
+Install Visual Studio 2022+ with "Desktop development with C++" (the Windows
+SDK and linker), "C++ Clang tools for Windows" (the C compiler the preset
+uses, and libclang), and "vcpkg package manager". Install a recent stable
+Rust with Cargo and the MSVC Rust target for the build architecture. From a
+Developer PowerShell for VS:
 
 ```powershell
 cmake --preset windows
@@ -79,12 +86,13 @@ cmake --build --preset windows
 ```
 
 The preset uses Visual Studio's clang and static vcpkg libraries
-(`vcpkg.json`), producing a standalone executable with no extra DLLs.
+(`vcpkg.json`: SDL3 and FFmpeg), producing a standalone executable with no
+extra DLLs.
 
 ### iOS and iPadOS
 
-For iPhone and iPad builds, install Rust with rustup and add the target for
-the device or simulator on the build Mac:
+For iPhone and iPad builds, install a recent stable Rust with rustup and add
+the target for the device or simulator on the build Mac:
 
 ```sh
 rustup target add aarch64-apple-ios       # device
@@ -151,15 +159,17 @@ run, next to the executable (or in the package's data folder). Key settings:
 | `[Display] Fullscreen` | Borderless desktop fullscreen (`Alt+Enter` toggles) |
 | `GameWidth`, `GameHeight` | Render resolution, ≥ 1024×768 with even width (`0` = follow window ÷ `Scale`) |
 | `Scale` | UI scale for HiDPI (`0` = desktop scale factor) |
-| `Filter` | `pixelart` (default, sharp at any scale), `nearest`, `linear` |
+| `IntegerScale` | Scale by whole multiples only (when the window is large enough) |
+| `KeepAspect` | Letterbox at the screen's aspect ratio (`1`, default) or stretch (`0`) |
 
 The game also keeps the window's size there (`[Window]`), rewriting the file
 when it closes.
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): native C++20 game architecture and platform layer
-- [docs/testing.md](docs/testing.md): verification gate (`golden gate`), rule tests, golden sessions, sanitizers, and coverage
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): crate layout, design invariants, and platform architecture
+- [docs/testing.md](docs/testing.md): verification gate (`golden gate`), tests, golden sessions, and tooling
+- [docs/presentation.md](docs/presentation.md), [docs/audio.md](docs/audio.md), [docs/movies.md](docs/movies.md), [docs/opengl.md](docs/opengl.md): presentation, sound, Bink movies, and line drawing
 - [docs/re/](docs/re/): documented departures from the original and install reference
 
 ## Prior art

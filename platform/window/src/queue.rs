@@ -2,24 +2,43 @@ use std::collections::VecDeque;
 
 use crate::geometry::Rect;
 
+// The window's events, in the order of their bits in a Filter.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Kind {
+	// A key, `key` (a virtual-key code), from the host or post_key_down;
+	// `system` where Alt is held without Control, or for F10.
 	#[default]
 	KeyDown,
 	KeyUp,
+	// The character a key down typed (translate's), `character`, of
+	// Windows-1252; a system key's apart.
 	Character,
 	SystemCharacter,
+	// The pointer at (`x`, `y`) in the window, and `button`'s; a press soon
+	// after the last one at its place is a double click.
 	MouseMove,
 	ButtonDown,
 	ButtonUp,
 	DoubleClick,
+	// The wheel turned by `wheel` (120 a notch, up positive), the pointer at
+	// (`x`, `y`) on the screen.
 	Wheel,
+	// `area` of the window to be painted, which no longer is; erased black
+	// first where the window was shown or placed since. What is presented in
+	// the window is clipped to it while it is handled.
 	Paint,
+	// post_timer_tick's `tick_object`.
 	TimerTick,
+	// A queued timer's tick, which dispatch gives the game's timer, `timer`,
+	// with its id, `timer_id`.
 	Scheduled,
+	// The display's size changed (a pending pump is woken to take it), and
+	// the close button or Alt+F4.
 	DisplayChange,
 	Close,
+	// Given to the game's handler at once, never queued: the window's size,
+	// `width` and `height`; and its activation, `active`.
 	Size,
 	Activate,
 }
@@ -66,16 +85,44 @@ impl Kind {
 	}
 }
 
-#[derive(Clone, Copy)]
+// Which events a peek takes: a set of kinds. The named sets are the
+// original pumps' message ranges: the keys' (0x100 to 0x108: the key downs
+// and ups, system keys' among them, and the characters, a system key's among
+// them), the characters' (0x102), the mouse's (0x200 to 0x20a), painting
+// (0x0f), the engine timers' ticks (0x401), and every event (0, 0).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Filter(pub u32);
 
 impl Filter {
 	pub const ANY: Self = Self((1 << Kind::Size as u8) - 1);
+	pub const KEY: Self = Self::only(Kind::KeyDown)
+		.or(Self::only(Kind::KeyUp))
+		.or(Self::only(Kind::Character))
+		.or(Self::only(Kind::SystemCharacter));
+	pub const CHARACTER: Self = Self::only(Kind::Character);
+	pub const MOUSE: Self = Self::only(Kind::MouseMove)
+		.or(Self::only(Kind::ButtonDown))
+		.or(Self::only(Kind::ButtonUp))
+		.or(Self::only(Kind::DoubleClick))
+		.or(Self::only(Kind::Wheel));
+	pub const PAINT: Self = Self::only(Kind::Paint);
+	pub const TIMER_TICK: Self = Self::only(Kind::TimerTick);
+
+	pub const fn only(kind: Kind) -> Self {
+		Self(1 << kind as u8)
+	}
+
+	pub const fn or(self, other: Self) -> Self {
+		Self(self.0 | other.0)
+	}
+
 	pub fn has(self, kind: Kind) -> bool {
 		self.0 & (1 << kind as u8) != 0
 	}
 }
 
+// An event of the window. Key and button values are the virtual-key codes
+// that game data holds (`input`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Event {
 	pub kind: Kind,
@@ -93,6 +140,8 @@ pub struct Event {
 	pub tick_object: usize,
 	pub timer: Callback,
 	pub timer_id: u32,
+	// A host key down's physical key and modifiers, from which translate
+	// finds its character; 0 for a posted one, which falls back on the key.
 	pub scancode: u32,
 	pub modifiers: u32,
 }
@@ -106,9 +155,11 @@ impl Event {
 	}
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+// A queued timer's target, which the game's timer() gets with each tick:
+// the game's own token. A timer started again for the same `user` keeps
+// its id.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Callback {
-	pub tick: usize,
 	pub user: usize,
 }
 
@@ -266,6 +317,14 @@ mod tests {
 			queue.find(Filter::ANY, true, None, || 0).unwrap().0.kind,
 			Kind::KeyDown
 		);
+	}
+
+	#[test]
+	fn named_filters_are_the_message_ranges() {
+		assert_eq!(Filter::KEY.0, 0b1111);
+		assert_eq!(Filter::MOUSE.0, 0b1_1111_0000);
+		assert!(Filter::ANY.has(Kind::Close) && !Filter::ANY.has(Kind::Activate));
+		assert_eq!(Filter::PAINT.or(Filter::CHARACTER).0, (1 << 9) | (1 << 2));
 	}
 
 	#[test]

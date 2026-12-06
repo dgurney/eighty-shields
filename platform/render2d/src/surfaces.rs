@@ -1,39 +1,7 @@
 use civ3_core::log::fatal;
 
-use crate::bridge::ffi::{Color, Rect};
-use crate::pixels::Pixels;
-
-impl Rect {
-	pub fn sized(width: i32, height: i32) -> Self {
-		Self {
-			left: 0,
-			top: 0,
-			right: width,
-			bottom: height,
-		}
-	}
-
-	pub fn width(self) -> i32 {
-		self.right - self.left
-	}
-
-	pub fn height(self) -> i32 {
-		self.bottom - self.top
-	}
-
-	pub fn is_empty(self) -> bool {
-		self.right <= self.left || self.bottom <= self.top
-	}
-
-	pub fn intersect(self, other: Self) -> Self {
-		Self {
-			left: self.left.max(other.left),
-			top: self.top.max(other.top),
-			right: self.right.min(other.right),
-			bottom: self.bottom.min(other.bottom),
-		}
-	}
-}
+use crate::Rect;
+use crate::surface::Color;
 
 pub struct Layout {
 	pub size: Rect,
@@ -69,9 +37,17 @@ impl Layout {
 	}
 }
 
+// `len` bytes of 0, none where there is no memory for them.
+fn zeroed(len: usize) -> Option<Box<[u8]>> {
+	let mut bytes = Vec::new();
+	bytes.try_reserve_exact(len).ok()?;
+	bytes.resize(len, 0);
+	Some(bytes.into_boxed_slice())
+}
+
 pub struct Surface {
 	pub layout: Layout,
-	pub pixels: Pixels,
+	pub pixels: Box<[u8]>,
 	pub font: u32,
 	pub color: Color,
 	pub lines_ready: bool,
@@ -90,7 +66,7 @@ impl Surface {
 			return None;
 		}
 		let stride = u32::try_from((width as u64 * u64::from(bpp)).div_ceil(32) * 4).ok()? as usize;
-		let pixels = Pixels::new(stride.checked_mul(height as usize)?)?;
+		let pixels = zeroed(stride.checked_mul(height as usize)?)?;
 		let size = Rect::sized(width, height);
 		let mut surface = Self {
 			layout: Layout {

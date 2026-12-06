@@ -1,0 +1,424 @@
+//! Checks Civilopedia parsing, rendering, navigation, and diplomacy screen art
+//! loading on a committed save against expected FNV-1a 64 digests: each entry's
+//! metadata and link tables, each entry's pages drawn via `show_entry` (with
+//! modal depth at its limit so no modal loop runs), state and surface digests
+//! along a history walk, and the diplomacy screen's art tables and names.
+//! Skipped without `CIV3_DIR`.
+
+use std::fmt::Write as _;
+
+use civ3_base::literals::source::{str_civilopedia_file, str_pedia_icons};
+use civ3_jgl::graphsy::Graphsy;
+
+use crate::civilopedia::Civilopedia;
+use crate::engine::form::Form;
+use crate::state::{InterfaceState, UiCx};
+
+struct Fnv(u64);
+
+impl Fnv {
+	fn new() -> Self {
+		Fnv(0xcbf2_9ce4_8422_2325)
+	}
+	fn bytes(&mut self, bytes: &[u8]) {
+		for &b in bytes {
+			self.0 ^= u64::from(b);
+			self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+		}
+	}
+}
+
+/// The form's surface's pixels' digest, row by row, with its size and
+/// depth.
+fn digest(cx: &UiCx<'_>, id: civ3_engine::regions::WindowId) -> String {
+	let Some(surface) = cx.ui.windows.part::<Form>(id).surface.jgl_surface else {
+		return "none".into();
+	};
+	let s = &cx.es.jgl_state.surfaces[surface];
+	let bpp = s.info.bit_count as usize / 8;
+	let (width, height) = (s.width as usize, s.height as usize);
+	let stride = s.pitch as usize * bpp;
+	s.with_pixels(|bytes, _| {
+		let mut h = Fnv::new();
+		for y in 0..height {
+			h.bytes(&bytes[y * stride..][..width * bpp]);
+		}
+		format!("{width}x{height}x{} {:016x}", bpp * 8, h.0)
+	})
+	.unwrap_or_else(|| "none".into())
+}
+
+/// A surface's pixels' digest, as `digest`'s.
+fn surface_digest(cx: &UiCx<'_>, surface: &civ3_engine::pcx::Surface) -> String {
+	let Some(graphics) = surface.jgl_surface else {
+		return "none".into();
+	};
+	let s = &cx.es.jgl_state.surfaces[graphics];
+	let bpp = s.info.bit_count as usize / 8;
+	let (width, height) = (s.width as usize, s.height as usize);
+	let stride = s.pitch as usize * bpp;
+	s.with_pixels(|bytes, _| {
+		let mut h = Fnv::new();
+		for y in 0..height {
+			h.bytes(&bytes[y * stride..][..width * bpp]);
+		}
+		format!("{width}x{height}x{} {:016x}", bpp * 8, h.0)
+	})
+	.unwrap_or_else(|| "none".into())
+}
+
+/// Formats the diplomacy screen's art tables and names: sprite paths, each
+/// sprite drawn onto a scratch surface, and text-buffer names.
+fn diplomacy(cx: &mut UiCx<'_>) -> Vec<String> {
+	use crate::diplomacy_form::{DiplomacyForm, TradableItem, TradableLabel};
+	use civ3_engine::flc::SpriteRef;
+	use civ3_engine::pcx::{Surface, SurfaceOwner};
+
+	let id = cx.ui.diplomacy_form.id;
+	DiplomacyForm::load_tables(cx, id);
+	let mut lines = Vec::new();
+	let d = cx.ui.windows.part::<DiplomacyForm>(id);
+	for (k, path) in d.paths.iter().enumerate() {
+		lines.push(format!(
+			"U13 diplomacy path {k} {}",
+			String::from_utf8_lossy(path.view())
+		));
+	}
+	let mut sprites: Vec<(String, SpriteRef)> = vec![
+		("talk".into(), d.talk_art.0),
+		("proposal".into(), d.proposal_art.0),
+		("trade".into(), d.trade_art.0),
+		("up".into(), d.up_arrow.0),
+		("down".into(), d.down_arrow.0),
+		("person".into(), d.person_art.0),
+	];
+	for k in 0..11 {
+		sprites.push((format!("expanded{k}"), d.expanded_icons[k].0));
+		sprites.push((format!("icon{k}"), d.icons[k].0));
+	}
+	sprites.push(("advice".into(), d.advice_box.0));
+	let mut scratch = Surface::new(cx);
+	scratch.init(cx, 1024, 768, 16, 1, 0, 0);
+	for (what, sprite) in sprites {
+		scratch.clear(cx.es(), 0);
+		let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
+		lent.draw(cx, Some(&scratch), 0, 0, None);
+		let (w, h) = (lent.width, lent.height);
+		cx.es.sprites[sprite] = lent;
+		lines.push(format!(
+			"U13 diplomacy sprite {what} {w} {h} {}",
+			surface_digest(cx, &scratch)
+		));
+	}
+	scratch.destruct(cx);
+	let text = |cx: &UiCx<'_>, label: TradableLabel| match label {
+		TradableLabel::Named(at) => {
+			String::from_utf8_lossy(cx.es.text_buffer.text(at)).into_owned()
+		}
+		_ => "<null>".into(),
+	};
+	let d = cx.ui.windows.part::<DiplomacyForm>(id);
+	for k in 0..5 {
+		let label = d.moods[k].map_or(TradableLabel::None, TradableLabel::Named);
+		lines.push(format!("U13 diplomacy mood {k} {}", text(cx, label)));
+	}
+	let items = |cx: &UiCx<'_>, what: &str, list: &Option<Vec<TradableItem>>| {
+		let mut line = format!("U13 diplomacy {what}:");
+		match list {
+			None => line.push_str(" none"),
+			Some(list) => {
+				for item in list {
+					write!(line, " [{}]", text(cx, item.label)).unwrap();
+				}
+			}
+		}
+		line
+	};
+	lines.push(items(cx, "categories", &d.categories));
+	for k in [0, 1, 2, 3, 4, 7] {
+		lines.push(items(cx, &format!("items{k}"), &d.items[k]));
+	}
+	lines
+}
+
+/// The entries and the kinds' tables of links, a line each, as the
+/// recording printed them.
+fn entries(cx: &UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
+	let pedia = cx.ui.windows.part::<Civilopedia>(id);
+	let text = |t: &[u8]| String::from_utf8_lossy(t).into_owned();
+	let mut lines = vec![format!(
+		"U13 count {} texts {} icons {}",
+		pedia.count,
+		text(pedia.texts.view()),
+		text(pedia.icons.view())
+	)];
+	for i in 0..pedia.count {
+		let e = pedia.entry(i).entry();
+		let mut line = format!(
+			"U13 entry {i} vt {} place {} kind {} record {} name {} | key {} | small {} | large {} | allowed {}:",
+			e.vtable.0,
+			e.place,
+			e.kind,
+			e.record,
+			text(e.name.view()),
+			text(e.key.view()),
+			text(e.small_picture.view()),
+			text(e.large_picture.view()),
+			e.allowed_count
+		);
+		let mut at = e.allowed.as_deref();
+		while let Some(node) = at {
+			write!(line, " {}", node.entry).unwrap();
+			at = node.next.as_deref();
+		}
+		lines.push(line);
+	}
+	let s = &cx.gs.scenario;
+	let sizes = [
+		0,
+		s.resource_count,
+		s.resource_count,
+		s.resource_count,
+		s.government_count,
+		s.building_count,
+		s.tech_count,
+		s.worker_job_count + 1,
+		s.terrain_count + 3,
+		s.unit_type_count,
+		s.building_count,
+		s.building_count,
+		s.civilization_count,
+		17,
+		0,
+		0,
+		0,
+	];
+	for (k, size) in sizes.into_iter().enumerate() {
+		let mut line = format!("U13 links {k}:");
+		for j in 0..size {
+			write!(line, " {}", pedia.link(k as i32, j)).unwrap();
+		}
+		lines.push(line);
+	}
+	lines
+}
+
+/// Draws each Civilopedia entry page and formats its surface digests.
+fn pages(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
+	let mut lines = Vec::new();
+	let count = cx.ui.windows.part::<Civilopedia>(id).count;
+	for i in 0..count {
+		Civilopedia::show_entry(cx, id, i, 1);
+		let mut line = format!("U13 page {i} {}", digest(cx, id));
+		let pedia = cx.ui.windows.part::<Civilopedia>(id);
+		let more = pedia.entry(i).entry().more_count;
+		if let Some(head) = pedia.entry(i).section() {
+			let list = head.list.id;
+			write!(line, " list {}", digest(cx, list)).unwrap();
+		}
+		if more > 0 {
+			Civilopedia::button(cx, id, Civilopedia::more_id);
+			write!(line, " more {}", digest(cx, id)).unwrap();
+			Civilopedia::button(cx, id, Civilopedia::more_id);
+		}
+		lines.push(line);
+	}
+	lines
+}
+
+/// Walks Civilopedia entries, history, alphabet hover, links, tech row
+/// scrolling, and closing, recording state and surface digests after each step.
+fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
+	let mut lines = Vec::new();
+	let mut state = |cx: &mut UiCx<'_>, what: &str| {
+		let pedia = cx.ui.windows.part::<Civilopedia>(id);
+		let step = match pedia.step {
+			Some(step) => {
+				let s = &pedia.steps[step];
+				format!(
+					"{},{} prev {} next {}",
+					s.entry,
+					s.page,
+					u8::from(s.previous.is_some()),
+					u8::from(s.next.is_some())
+				)
+			}
+			None => "none".into(),
+		};
+		lines.push(format!(
+			"U13 nav {what} current {} hover {}/{} row {} column {} scrolled {} step {step} {}",
+			pedia.current,
+			pedia.hover_letter,
+			pedia.hover,
+			pedia.row,
+			pedia.column,
+			pedia.page_scrolled,
+			digest(cx, id)
+		));
+	};
+	let pottery = Civilopedia::find_key(cx, id, b"TECH_Pottery");
+	Civilopedia::show_entry(cx, id, pottery, 1);
+	state(cx, "pottery");
+	Civilopedia::button(cx, id, Civilopedia::next_id);
+	state(cx, "next");
+	Civilopedia::button(cx, id, Civilopedia::next_id);
+	state(cx, "next2");
+	Civilopedia::button(cx, id, Civilopedia::back_id);
+	state(cx, "back");
+	Civilopedia::key_down(cx, id, 0, 0x25);
+	state(cx, "left");
+	Civilopedia::key_down(cx, id, 0, 0x25);
+	state(cx, "left2");
+	Civilopedia::key_down(cx, id, 0, 0x27);
+	state(cx, "right");
+	Civilopedia::button(cx, id, Civilopedia::forward_id);
+	state(cx, "forward");
+	Civilopedia::button(cx, id, Civilopedia::backward_id);
+	state(cx, "backward");
+	Civilopedia::mouse_move(cx, id, 0x224 + 25, 0x180 + 40);
+	state(cx, "hover");
+	Civilopedia::mouse_move(cx, id, 0x224 + 25, 0x180 + 40);
+	state(cx, "hover_again");
+	Civilopedia::mouse_move(cx, id, 0x224 + 65, 0x180 + 200);
+	state(cx, "hover_past_z");
+	Civilopedia::mouse_move(cx, id, 10, 10);
+	state(cx, "hover_off");
+	Civilopedia::follow_name_link(cx, id, 0, b"PRTO_Warrior");
+	state(cx, "warrior");
+	Civilopedia::follow_number_link(cx, id, 0, pottery);
+	state(cx, "number");
+	Civilopedia::follow_name_link(cx, id, 0, b"NO_SUCH_KEY");
+	state(cx, "missing");
+	let pedia = cx.ui.windows.part::<Civilopedia>(id);
+	let (mut widest, mut most) = (-1, -1);
+	for i in 0..pedia.count {
+		let e = pedia.entry(i).entry();
+		if e.kind == crate::civilopedia::CivilopediaEntry::tech && e.allowed_count > most {
+			most = e.allowed_count;
+			widest = i;
+		}
+	}
+	Civilopedia::show_entry(cx, id, widest, 1);
+	state(cx, "widest");
+	Civilopedia::scroll_moved(cx, id, 0, 1);
+	state(cx, "rows");
+	Civilopedia::scroll_moved(cx, id, 1, 1);
+	state(cx, "columns");
+	Civilopedia::button(cx, id, Civilopedia::next_id);
+	state(cx, "next_tech");
+	Civilopedia::close_civilopedia(cx, id);
+	state(cx, "closed");
+	lines
+}
+
+fn digest_lines(lines: &[String]) -> u64 {
+	let mut h = Fnv::new();
+	for line in lines {
+		h.bytes(line.as_bytes());
+		h.bytes(b"\n");
+	}
+	h.0
+}
+
+#[test]
+fn the_civilopedia_matches_the_cpp() {
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let install = std::fs::canonicalize(install).unwrap();
+	let saves = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../saves");
+	let scratch = civ3_game::testing::load::Scratch::new("civilopedia");
+	let conquests = scratch.path().join("Conquests");
+	let folder = conquests.join("Saves").join("RuleTest");
+	std::fs::create_dir_all(&folder).unwrap();
+	std::fs::write(
+		conquests.join("conquests.ini"),
+		b"[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n",
+	)
+	.unwrap();
+	std::fs::copy(
+		saves.join("benchmark_civ3complete.SAV"),
+		folder.join("test.SAV"),
+	)
+	.unwrap();
+	let _files = crate::testing::files(
+		install,
+		civ3_io::vfs::GAME_FOLDER,
+		Some(scratch.path().to_path_buf()),
+	);
+	let mut session = civ3_game::testing::load::Session::start();
+	assert_eq!(
+		session.load(b"Saves\\RuleTest\\test.SAV"),
+		civ3_game::save::load::loaded
+	);
+	let (mut gs, mut es) = (session.gs, session.es);
+	let mut ui = Box::new(InterfaceState::new(&mut es));
+	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
+	cx.gs.scenario.screen_width = 1024;
+	cx.gs.scenario.screen_height = 768;
+
+	// The start: as the rule tests' runner's, to the window's start, the
+	// fonts and the controls' art; then the interface's art that the pages
+	// draw.
+	crate::engine::engine_start::engine_start(
+		cx,
+		Some(b"jgl.dll"),
+		b"Sid Meier's Civilization III: Complete",
+		0x9a87,
+		0x8b,
+	);
+	let graphics = cx.es.window_graphics().unwrap();
+	Graphsy::set_mode(cx, graphics, 1024, 768, 16);
+	cx.es.color_key = 0x80007c1f;
+	Graphsy::start(cx);
+	crate::controls::interface_start_up::fonts_init(cx);
+	crate::controls::control_art::controls_load_art(cx);
+	crate::art::interface_art::improvement_art_load(cx, None);
+	crate::art::interface_art::units_load_art(cx);
+
+	let id = cx.ui.civilopedia.id;
+	Civilopedia::construct(cx, id);
+	Civilopedia::read(cx, id, str_civilopedia_file.get(), str_pedia_icons.get(), 0);
+	let entry_lines = entries(cx, id);
+	let main = cx.ui.main_screen.id;
+	cx.ui
+		.windows
+		.part_mut::<crate::main_screen::MainScreen>(main)
+		.screen_player = 1;
+	cx.ui.ui_defaults.modal_count = 4;
+	let page_lines = pages(cx, id);
+	let navigation_lines = navigation(cx, id);
+	cx.ui.ui_defaults.modal_count = 0;
+	let count = cx.ui.windows.part::<Civilopedia>(id).count;
+	let diplomacy_lines = diplomacy(cx);
+
+	assert_eq!(count, 480);
+	assert_eq!(
+		format!("{:016x}", digest_lines(&entry_lines)),
+		"cb261d7bde2203d0",
+		"the entries"
+	);
+	assert_eq!(
+		format!("{:016x}", digest_lines(&page_lines)),
+		"c3ed4bf80db334ef",
+		"the pages"
+	);
+	assert_eq!(
+		format!("{:016x}", digest_lines(&navigation_lines)),
+		"aace48e94ffc0bb7",
+		"the navigation"
+	);
+	assert_eq!(
+		format!("{:016x}", digest_lines(&diplomacy_lines)),
+		"fdf035f5a817ff33",
+		"the diplomacy screen's art"
+	);
+
+	// Its entries freed with it: the 17 sections' lists, and the scroll bar
+	// and its two arrows of each of the three lists whose rows passed their
+	// height as their pages were shown.
+	let windows = cx.ui.windows.len();
+	Civilopedia::destruct(cx, id);
+	assert_eq!(cx.ui.windows.len(), windows - 17 - 3 * 3);
+	assert_eq!(cx.ui.windows.part::<Civilopedia>(id).count, 0);
+}

@@ -14,8 +14,11 @@
 # The checkout is copied (with uncommitted changes, without what git
 # ignores) to $CIV3_CONTAINER_DIR/<arch>/src before each command (default
 # ~/.cache/civ3-container), and everything is built there. The install
-# (CIV3_DIR, default game_gog/) is mounted read-only. QEMU_CPU picks the emulated
-# CPU (e.g. cortex-a72, which has neither LSE nor LSE2); JOBS defaults to 8.
+# (CIV3_DIR, default game_gog/) is mounted read-only at /game, which the
+# build is configured to play. QEMU_CPU picks the emulated CPU (e.g.
+# cortex-a72, which has neither LSE nor LSE2); JOBS defaults to 8. The image's
+# Rust is Fedora's. The game and its tests run on SDL's offscreen video and
+# dummy audio.
 #
 # golden and verify run under the host's lock for heavy work
 # (tools/tests/heavy.sh), taken here on the host: they wait for another heavy
@@ -62,14 +65,16 @@ mkdir -p "$root/src" "$root/home"
 if [[ $cmd == image ]]; then
 	# The repositories are named because some base images also enable
 	# updates-testing. The Containerfile copies nothing, so the build
-	# context is an empty directory.
+	# context is an empty directory. clang, not only its library: bindgen
+	# (FFmpeg's bindings) asks the driver where its own headers are, which
+	# Fedora's libclang alone doesn't find.
 	context=$(mktemp -d)
 	trap 'rm -rf "$context"' EXIT
 	podman build --arch "$arch" -t "$image" -f - "$context" <<EOF
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False distro-sync && \
     dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False install \
-      gcc-c++ clang-libs cmake ninja-build git make cargo rust SDL3-devel \
+      gcc clang cmake ninja-build git make cargo rust SDL3-devel \
       pkgconf-pkg-config glslang rsync diffutils which procps-ng findutils file gdb-minimal $extra && \
     dnf clean all
 EOF
@@ -79,11 +84,11 @@ fi
 case $cmd in
 rpms) script='rpm -qa --qf "%{NAME} %{VERSION}-%{RELEASE}\n" | sort' ;;
 golden)
-	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo &&
+	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
 		ninja -C /work/build -j "$JOBS" && ctest --test-dir /work/build --output-on-failure &&
 		tools/tests/tool.sh golden /work/build' ;;
 verify)
-	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo &&
+	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
 		ninja -C /work/build -j "$JOBS" Civ3Remaster &&
 		tools/tests/tool.sh golden verify --no-build "$@" /work/build' ;;
 shell) script='exec bash' ;;
@@ -109,6 +114,7 @@ trap 'exit 130' INT
 run=(env -u CIV3R_HEAVY_OWNER podman run --rm --name "$name" "${tty[@]}" --arch "$arch" --security-opt label=disable
 	-v "$repo:/repo:ro" -v "$(realpath "${CIV3_DIR:-$repo/game_gog}"):/game:ro" -v "$root:/work"
 	-e HOME=/work/home -e XDG_CACHE_HOME=/work/cache -e CIV3_DIR=/game -e JOBS="${JOBS:-8}"
+	-e SDL_VIDEO_DRIVER=offscreen -e SDL_AUDIO_DRIVER=dummy
 	${QEMU_CPU:+-e QEMU_CPU="$QEMU_CPU"} -w /work/src "$image" bash -c "$sync && $script" bash "$@")
 if ((${#tty[@]})); then
 	"${run[@]}"

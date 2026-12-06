@@ -1,0 +1,143 @@
+type 0 3
+type 1 6
+type 2 3
+type 3 6
+type 4 3
+type 5 6
+type 6 6
+type 7 3
+type 8 3
+type 9 3
+type 10 3
+type 11 3
+type 12 6
+type 13 9
+type 14 9
+type 15 3
+unit 0 has=9b82dc9a mmp=3 mhp=2 att=7 def=5 ml=3 move=0 leader=0 sci=0 cost=360,36 tele=1 ashore=0,0 fort=0 escn=4,0 walk=3@0,6@1,11@2,19@3, esc=00101091 ign=075f imp=040b cap=0 mil=f tgt=21,35 escd=-1 army=0 at=0
+unit 1 has=a5d19fac mmp=3 mhp=7 att=3 def=0 ml=0 move=0 leader=0 sci=0 cost=340,34 tele=0 ashore=0,0 fort=0 escn=1,0 walk=21@0, esc=00400001 ign=091c imp=040b cap=2 mil=f tgt=24,1 escd=-1 army=0 at=0
+unit 2 has=3a33635e mmp=3 mhp=1 att=4 def=1 ml=1 move=0 leader=0 sci=0 cost=110,11 tele=0 ashore=1,1 fort=0 escn=1,0 walk=7@0, esc=00000101 ign=1633 imp=040b cap=2 mil=f tgt=1,13 escd=-1 army=0 at=0
+unit 3 has=9b82dc9a mmp=3 mhp=5 att=7 def=2 ml=3 move=0 leader=0 sci=0 cost=360,36 tele=1 ashore=0,0 fort=0 escn=3,0 walk=13@0,18@1,20@2, esc=00284001 ign=075f imp=040b cap=0 mil=4 tgt=15,22 escd=0 army=0 at=0
+unit 4 has=082bfeef mmp=3 mhp=1 att=2 def=1 ml=0 move=0 leader=1 sci=0 cost=170,17 tele=1 ashore=1,1 fort=0 escn=1,0 walk=5@0, esc=00000041 ign=18da imp=153b cap=0 mil=f tgt=1,1 escd=-1 army=0 at=0
+unit 5 has=fcf0749b mmp=3 mhp=1 att=3 def=3 ml=0 move=0 leader=0 sci=0 cost=50,5 tele=1 ashore=0,0 fort=0 escn=0,0 walk= esc=00000001 ign=2855 imp=153b cap=0 mil=f tgt=1,9 escd=4 army=0 at=0
+unit 6 has=24b02c16 mmp=3 mhp=1 att=5 def=3 ml=2 move=0 leader=0 sci=0 cost=130,13 tele=1 ashore=0,0 fort=0 escn=0,0 walk= esc=00000001 ign=0874 imp=040b cap=0 mil=4 tgt=35,9 escd=0 army=0 at=0
+unit 7 has=fa9b0be7 mmp=9 mhp=1 att=6 def=1 ml=10 move=1 leader=1 sci=0 cost=270,27 tele=0 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=01c0 imp=153b cap=3 mil=c tgt=1,15 escd=2 army=0 at=0
+unit 8 has=4ab07840 mmp=3 mhp=4 att=2 def=7 ml=0 move=0 leader=0 sci=0 cost=320,32 tele=1 ashore=0,1 fort=0 escn=0,0 walk= esc=00000001 ign=3068 imp=040b cap=1 mil=f tgt=13,1 escd=-1 army=0 at=0
+unit 9 has=08c8e6d2 mmp=6 mhp=7 att=2 def=1 ml=8 move=0 leader=1 sci=1 cost=80,8 tele=0 ashore=0,1 fort=0 escn=0,0 walk= esc=00000001 ign=019a imp=040b cap=0 mil=f tgt=1,1 escd=-1 army=0 at=0
+unit 10 has=fcf0749b mmp=3 mhp=1 att=3 def=3 ml=5 move=0 leader=0 sci=0 cost=50,5 tele=1 ashore=0,0 fort=0 escn=1,0 walk=14@0, esc=00008001 ign=2855 imp=153b cap=0 mil=f tgt=13,1 escd=-1 army=0 at=0
+unit 11 has=a8011b30 mmp=6 mhp=1 att=1 def=3 ml=0 move=0 leader=0 sci=0 cost=150,15 tele=1 ashore=0,0 fort=0 escn=0,0 walk= esc=00000001 ign=145d imp=040b cap=0 mil=4 tgt=9,1 escd=0 army=0 at=0
+unit 12 has=9dbb37a5 mmp=6 mhp=2 att=1 def=1 ml=0 move=0 leader=1 sci=0 cost=0,0 tele=1 ashore=0,0 fort=0 escn=0,0 walk= esc=00000001 ign=2a69 imp=153b cap=4 mil=4 tgt=9,1 escd=-1 army=0 at=0
+unit 13 has=9dbb37a5 mmp=6 mhp=5 att=1 def=1 ml=2 move=0 leader=1 sci=1 cost=0,0 tele=1 ashore=0,0 fort=0 escn=0,0 walk= esc=00000001 ign=2a69 imp=153b cap=4 mil=c tgt=1,1 escd=3 army=0 at=0
+unit 14 has=57682b4b mmp=3 mhp=5 att=1 def=2 ml=4 move=0 leader=1 sci=1 cost=260,26 tele=1 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=0eb5 imp=153b cap=4 mil=4 tgt=1,1 escd=10 army=0 at=0
+unit 15 has=4ab07840 mmp=3 mhp=4 att=2 def=3 ml=0 move=0 leader=0 sci=0 cost=320,32 tele=1 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=3068 imp=040b cap=1 mil=f tgt=1,15 escd=-1 army=0 at=0
+unit 16 has=24b02c16 mmp=3 mhp=1 att=5 def=3 ml=0 move=0 leader=0 sci=0 cost=130,13 tele=1 ashore=0,0 fort=0 escn=0,0 walk= esc=00000001 ign=0874 imp=040b cap=0 mil=4 tgt=41,15 escd=-1 army=0 at=0
+unit 17 has=d3739e86 mmp=6 mhp=1 att=7 def=4 ml=2 move=0 leader=0 sci=0 cost=390,39 tele=1 ashore=0,0 fort=34 escn=0,0 walk= esc=00000001 ign=162b imp=040b cap=0 mil=c tgt=24,42 escd=-1 army=0 at=0
+unit 18 has=3a33635e mmp=3 mhp=1 att=4 def=2 ml=0 move=0 leader=0 sci=0 cost=110,11 tele=0 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=1633 imp=040b cap=2 mil=4 tgt=35,21 escd=3 army=0 at=0
+unit 19 has=fa9b0be7 mmp=9 mhp=4 att=6 def=1 ml=11 move=0 leader=1 sci=0 cost=270,27 tele=0 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=01c0 imp=153b cap=3 mil=4 tgt=35,24 escd=0 army=0 at=0
+unit 20 has=fa9b0be7 mmp=9 mhp=1 att=6 def=2 ml=9 move=0 leader=1 sci=1 cost=270,27 tele=0 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=01c0 imp=153b cap=3 mil=f tgt=19,42 escd=3 army=0 at=0
+unit 21 has=7d2335e1 mmp=9 mhp=1 att=2 def=2 ml=3 move=0 leader=0 sci=0 cost=210,21 tele=1 ashore=0,1 fort=0 escn=0,0 walk= esc=00000001 ign=06b3 imp=153b cap=0 mil=f tgt=15,15 escd=1 army=0 at=0
+unit 22 has=082bfeef mmp=3 mhp=1 att=2 def=1 ml=0 move=0 leader=1 sci=0 cost=170,17 tele=1 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=18da imp=153b cap=0 mil=f tgt=15,1 escd=-1 army=0 at=0
+unit 23 has=082bfeef mmp=3 mhp=1 att=2 def=1 ml=0 move=0 leader=1 sci=0 cost=170,17 tele=1 ashore=1,1 fort=0 escn=0,0 walk= esc=00000001 ign=18da imp=153b cap=0 mil=f tgt=1,1 escd=-1 army=0 at=0
+after 0 set=0 opp=-1 got=-1 used=3 status=1
+after 1 set=7 opp=7 got=7 used=3 status=e2
+after 2 set=14 opp=14 got=14 used=3 status=1d
+after 3 set=21 opp=21 got=21 used=3 status=125
+after 4 set=4 opp=4 got=4 used=3 status=154
+after 5 set=0 opp=-1 got=-1 used=3 status=197
+after 6 set=18 opp=18 got=18 used=3 status=87
+after 7 set=1 opp=1 got=1 used=9 status=177
+after 8 set=8 opp=8 got=8 used=3 status=67
+after 9 set=15 opp=15 got=15 used=6 status=d6
+after 10 set=0 opp=-1 got=-1 used=3 status=61
+after 11 set=5 opp=5 got=5 used=6 status=f8
+after 12 set=12 opp=12 got=12 used=6 status=28
+after 13 set=19 opp=19 got=19 used=6 status=3b
+after 14 set=2 opp=2 got=2 used=3 status=2b
+after 15 set=0 opp=-1 got=-1 used=3 status=1b
+after 16 set=16 opp=16 got=16 used=3 status=1da
+after 17 set=23 opp=23 got=23 used=6 status=1f5
+after 18 set=6 opp=6 got=6 used=3 status=15c
+after 19 set=13 opp=13 got=13 used=9 status=18c
+after 20 set=0 opp=-1 got=-1 used=9 status=1bd
+after 21 set=3 opp=3 got=3 used=9 status=1ec
+after 22 set=10 opp=10 got=10 used=3 status=1c
+after 23 set=17 opp=17 got=17 used=3 status=7f
+leader 0 name=Mil02 next=0,0
+leader 1 name=Mil00 next=1,0
+leader 2 name=Mil01 next=2,0
+leader 3 name=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXMil11 next=1,1
+leader 4 name=Mil02 next=0,0
+leader 5 name=Mil00 next=1,0
+leader 6 name=Mil32 next=3,1
+leader 7 name=Mil21 next=2,0
+leader 8 name=Mil01 next=2,0
+leader 9 name=Sci00 next=2,1
+leader 10 name=Mil02 next=0,1
+leader 11 name=Mil33 next=0,1
+leader 12 name=Mil30 next=1,1
+leader 13 name=SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSci21 next=2,1
+leader 14 name=Mil31 next=2,1
+leader 15 name=Mil00 next=1,1
+leader 16 name=Mil11 next=2,1
+leader 17 name=Mil22 next=0,1
+leader 18 name=Mil32 next=3,1
+leader 19 name=Mil33 next=0,1
+leader 20 name=Sci01 next=1,0
+leader 21 name=Mil01 next=2,0
+leader 22 name=Mil02 next=0,0
+leader 23 name=Mil00 next=1,0
+state 0 state=0 goto=-1,-1 path=0 job=-1,0 anim=7,1
+state 1 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 2 state=31 goto=-1,-1 path=0 job=-1,0 anim=7,8
+state 3 state=32 goto=-1,-1 path=0 job=-1,0 anim=7,8
+state 4 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 5 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 6 state=0 goto=-1,-1 path=0 job=-1,0 anim=7,1
+state 7 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 9 state=32 goto=-1,-1 path=0 job=-1,0 anim=7,8
+state 11 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 12 state=0 goto=-1,-1 path=0 job=-1,0 anim=7,1
+state 14 state=31 goto=-1,-1 path=0 job=-1,0 anim=7,8
+state 15 state=32 goto=-1,-1 path=0 job=-1,0 anim=7,8
+state 16 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 17 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 18 state=0 goto=7,6 path=3 job=4,9 anim=7,8
+state 20 state=31 goto=-1,-1 path=0 job=-1,0 anim=7,8
+state 22 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+state 23 state=34 goto=7,6 path=3 job=4,9 anim=7,8
+clear 0 state=0 auto=0 status=1 target=-1,-1 city=-1 escd=-1
+clear 5 state=0 auto=0 status=17 target=-1,-1 city=-1 escd=-1
+clear 6 state=0 auto=0 status=7 target=-1,-1 city=-1 escd=-1
+clear 7 state=0 auto=0 status=77 target=-1,-1 city=-1 escd=-1
+clear 12 state=0 auto=0 status=28 target=-1,-1 city=-1 escd=-1
+clear 14 state=0 auto=0 status=2b target=-1,-1 city=-1 escd=-1
+clear 15 state=0 auto=0 status=1b target=-1,-1 city=-1 escd=-1
+clear 17 state=0 auto=0 status=75 target=-1,-1 city=-1 escd=-1
+clear 18 state=0 auto=0 status=5c target=-1,-1 city=-1 escd=-1
+clear 20 state=0 auto=0 status=3d target=-1,-1 city=-1 escd=-1
+clear 22 state=0 auto=0 status=1c target=-1,-1 city=-1 escd=-1
+clear 23 state=0 auto=0 status=7f target=-1,-1 city=-1 escd=-1
+escorters 0 3,11,19,
+escorters 1 21,
+escorters 2 
+escorters 3 13,
+escorters 4 
+escorters 5 
+escorters 6 
+escorters 7 
+escorters 8 
+escorters 9 
+escorters 10 
+escorters 11 
+escorters 12 
+escorters 13 
+escorters 14 
+escorters 15 
+escorters 16 
+escorters 17 
+escorters 18 
+escorters 19 
+escorters 20 
+escorters 21 
+escorters 22 
+escorters 23 

@@ -1,0 +1,19 @@
+# Expected palace view, Historical Ranking, replay map and events, and player
+# setup outputs on committed saves (save_tests.rs): part, save, line count,
+# and FNV-1a 64 digest of the text.
+palace benchmark_civ3complete.SAV 13 574b477e7103a08d
+palace rome_golden_ages.SAV 13 fdfaf12a55e98a8e
+palace persia_cultures_modern.SAV 13 36809ff87bc0e5e9
+palace xerxes_after_score_win_america_peace.SAV 9 ce5b567d799f7e8f
+rank benchmark_civ3complete.SAV 87 c01ae993811cb6e2
+rank hiewatha_after_score_win.SAV 87 9c16c5af6332b62d
+rank space_win.SAV 87 8239c32de818498a
+replay middle_ages_histograph.SAV 4 8f5bd878069b4d2e
+replay rome_city_fate.SAV 6 a80d9e5dc389a064
+replay huns_fall_of_rome_battles.SAV 4 ad5758499f6b5084
+replay benchmark_civ3complete.SAV 6 a5e753a7078e5273
+replay rome_golden_ages.SAV 6 4d2a6a7c57431c77
+setup huns_fall_of_rome_battles.SAV 27 9c2553c381622489
+setup pacific_victory_points.SAV 23 427e0d66d7504b53
+setup benchmark_civ3complete.SAV 69 5d52ef16235d9856
+setup rome_regicide.SAV 69 753ae9c2a935cec3

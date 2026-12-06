@@ -1,12 +1,4 @@
-#[derive(Clone, Copy, Default)]
-pub struct Seen {
-	pub same_loop: bool,
-	pub readings: u32,
-	pub first: u32,
-	pub last: u32,
-	pub untimed: bool,
-	pub game_code_ran: bool,
-}
+pub use civ3_core::rounds::Seen;
 
 pub fn before(a: u32, b: u32) -> bool {
 	(a.wrapping_sub(b) as i32) < 0

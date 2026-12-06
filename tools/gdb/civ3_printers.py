@@ -1,20 +1,25 @@
-"""gdb pretty-printers for the game's few wrapper types; its classes are
-ordinary C++ classes, which gdb prints itself.
+"""gdb pretty-printers for the game's few wrapper types (civ3-base); its
+classes are ordinary Rust structs, which gdb prints itself.
 
     (gdb) source tools/gdb/civ3_printers.py
-    (gdb) p the_map()->vtable()
-    $1 = civ3::Vtable 0x006707d0
+    (gdb) p city.name
+    $1 = "Roma"
 
-- FixedString<N> (civ3/include/civ3/text.h) prints its text to the first
+rust-gdb loads Rust's own printers (slices, Vec, String and so on) too.
+
+- FixedString<N> (crates/base/src/text.rs) prints its text to the first
   NUL, in code page 1252.
-- Float<T> (civ3/include/civ3/float.h) prints its value as stored: on
-  ARM64 a NaN has the sign the original's x87 code stores.
-- Vtable (civ3/include/civ3/classes.h) prints the original vtable's
+- F32 and F64 (crates/base/src/float.rs) print the value their stored bits
+  hold, and the bits: on ARM64 a NaN has the sign the original's x87 code
+  stores.
+- Vtable (crates/base/src/classes.rs) prints the original vtable's
   address, which a hash or a save holds.
-- Word (civ3/include/civ3/word.h) prints its bits.
+- Handle<T> (crates/base/src/arena.rs) prints its slot and generation.
 """
 
 from __future__ import annotations
+
+import struct
 
 import gdb
 
@@ -27,35 +32,41 @@ class _Printer:
 class FixedStringPrinter(_Printer):
     def to_string(self):
         chars = self.val["chars"]
-        n = int(self.val.type.strip_typedefs().template_argument(0))
-        raw = bytes(int(chars[i]) & 0xFF for i in range(n))
+        low, high = chars.type.strip_typedefs().range()
+        raw = bytes(int(chars[i]) & 0xFF for i in range(low, high + 1))
         text = raw.split(b"\0", 1)[0]
         return '"' + text.decode("cp1252", "replace") + '"' + ("" if b"\0" in raw else " (no NUL)")
 
 
-class FloatPrinter(_Printer):
+class F32Printer(_Printer):
     def to_string(self):
-        return self.val["stored"]
+        bits = int(self.val["stored"]) & 0xFFFFFFFF
+        return f"{struct.unpack('<f', struct.pack('<I', bits))[0]!r} (0x{bits:08x})"
+
+
+class F64Printer(_Printer):
+    def to_string(self):
+        bits = int(self.val["stored"]) & 0xFFFFFFFFFFFFFFFF
+        return f"{struct.unpack('<d', struct.pack('<Q', bits))[0]!r} (0x{bits:016x})"
 
 
 class VtablePrinter(_Printer):
     def to_string(self):
-        table = self.val["table_"]
-        if int(table) == 0:
-            return "civ3::Vtable null"
-        return f"civ3::Vtable 0x{int(table.dereference()['identity']):08x}"
+        table = int(self.val["__0"]) & 0xFFFFFFFF
+        return "Vtable none" if table == 0 else f"Vtable 0x{table:08x}"
 
 
-class WordPrinter(_Printer):
+class HandlePrinter(_Printer):
     def to_string(self):
-        return f"civ3::Word 0x{int(self.val['addr']):x}"
+        return f"Handle {int(self.val['index'])} (generation {int(self.val['generation'])})"
 
 
 _PRINTERS = {
-    "civ3::FixedString<": FixedStringPrinter,
-    "civ3::Float<": FloatPrinter,
-    "civ3::Vtable": VtablePrinter,
-    "civ3::Word": WordPrinter,
+    "civ3_base::text::FixedString<": FixedStringPrinter,
+    "civ3_base::float::F32": F32Printer,
+    "civ3_base::float::F64": F64Printer,
+    "civ3_base::classes::Vtable": VtablePrinter,
+    "civ3_base::arena::Handle<": HandlePrinter,
 }
 
 

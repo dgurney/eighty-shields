@@ -239,9 +239,9 @@ fn sockets(ports: &Ports) -> PathBuf {
 }
 
 /// How many ports a play's games search from its base (CIV3R_NET_PORT): the game
-/// tries 16 (platform/src/net/net_node.h, kPorts), and a block keeps room past them.
+/// tries 16 (platform/net/src/discovery.rs, PORTS), and a block keeps room past them.
 const BLOCK: u16 = 32;
-/// Above the network test's windows (platform/test/net_test.cpp, 10000..19999)
+/// Above the network tests' windows of ports (10000..19999)
 /// and below Linux's default ephemeral range (32768..60999) and macOS/Windows's
 /// (49152..65535), so ephemeral sockets (including concurrent games' joiners and
 /// wakers) never claim a port inside a play's block before its host binds it.
@@ -362,15 +362,8 @@ fn launch(p: &Play, o: &Options, dir: &Path, g: usize, slots: &crate::slots::Slo
         .stdin(Stdio::null())
         .stdout(file.try_clone().map_err(|e| e.to_string())?)
         .stderr(file);
-    if !o.memory {
-        cmd.env("CIV3R_NO_MEMORY_HASH", "1");
-    }
     if let Some(d) = &o.logs.coverage {
-        let gcov_dir = d.join(format!("{}-{name}", s.name));
-        let _ = std::fs::create_dir_all(&gcov_dir);
-        cmd.env("LLVM_PROFILE_FILE", d.join(format!("{}-{name}.profraw", s.name)))
-            .env("GCOV_PREFIX", gcov_dir)
-            .env("GCOV_PREFIX_STRIP", "0");
+        cmd.env("LLVM_PROFILE_FILE", d.join(format!("{}-{name}.profraw", s.name)));
     }
     // Two source trees have different build identities. Session-specific
     // overrides still exercise the rejection of a mismatched peer.
@@ -441,7 +434,7 @@ fn send(game: &mut Game, sockets: &Path, name: char, step: &str, deadline: Insta
 fn hashes(log: &str) -> Vec<(&'static str, String)> {
     let mut out = Vec::new();
     for line in log.lines() {
-        for kind in ["value", "screen", "state"] {
+        for kind in ["value", "screen"] {
             let mark = format!("{kind} hash ");
             if let Some(k) = line.find(&mark) {
                 let after = &line[k + mark.len()..];

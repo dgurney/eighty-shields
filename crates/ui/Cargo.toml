@@ -1,0 +1,25 @@
+[package]
+name = "civ3-ui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# `src/main.rs` is the module of `civ3/ui/main/`, not a binary.
+autobins = false
+
+[dependencies]
+civ3-autotest = { path = "../../platform/autotest" }
+civ3-base = { path = "../base" }
+civ3-jgl = { path = "../jgl" }
+civ3-engine = { path = "../engine" }
+civ3-game = { path = "../game" }
+civ3-core = { path = "../../platform/core" }
+civ3-io = { path = "../../platform/io" }
+civ3-audio = { path = "../../platform/audio" }
+civ3-movie = { path = "../../platform/movie" }
+civ3-net = { path = "../../platform/net" }
+civ3-render2d = { path = "../../platform/render2d" }
+civ3-window = { path = "../../platform/window" }
+
+[dev-dependencies]
+civ3-game = { path = "../game", features = ["testing"] }
+font-test-data = "0.10"

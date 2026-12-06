@@ -18,7 +18,6 @@
 
 struct civ3_slots {
 	size_t count;
-	size_t lto_jobs;
 	int fds[];
 };
 
@@ -197,7 +196,6 @@ static struct civ3_slots *acquire(size_t count, int (*cancelled)(void), int firs
 	if (!slots)
 		return NULL;
 	slots->count = descriptors;
-	slots->lto_jobs = n;
 	if (!n)
 		return slots;
 	for (size_t i = 0; i < descriptors; ++i)
@@ -265,8 +263,6 @@ static struct civ3_slots *acquire(size_t count, int (*cancelled)(void), int firs
 				if (taken < 0)
 					goto fail;
 				if (taken) {
-					if (!memory)
-						slots->lto_jobs = 1;
 					slots->fds[n] = active;
 					close(ahead);
 					close(gate);
@@ -313,28 +309,6 @@ struct civ3_slots *civ3_slots_acquire_first(int (*cancelled)(void))
 }
 
 #ifndef CIV3_SLOT_LIBRARY
-static char **lto_command(char **command, size_t argc, size_t jobs, char *flag, size_t flag_size)
-{
-	/* CMake supplies GCC's automatic worker count or Clang's ThinLTO flag. */
-	for (size_t i = 1; i < argc; ++i) {
-		if (strcmp(command[i], "-flto=auto") == 0) {
-			snprintf(flag, flag_size, "-flto=%zu", jobs);
-			command[i] = flag;
-			return command;
-		}
-		if (strcmp(command[i], "-flto=thin") == 0) {
-			char **extended = calloc(argc + 2, sizeof(char *));
-			if (!extended)
-				return NULL;
-			memcpy(extended, command, argc * sizeof(char *));
-			snprintf(flag, flag_size, "-flto-jobs=%zu", jobs);
-			extended[argc] = flag;
-			return extended;
-		}
-	}
-	return command;
-}
-
 int main(int argc, char **argv)
 {
 	uint64_t count = 1;
@@ -352,13 +326,10 @@ int main(int argc, char **argv)
 	int test = arg < argc && strcmp(argv[arg], "--test") == 0;
 	if (test)
 		++arg;
-	int lto = arg < argc && strcmp(argv[arg], "--lto") == 0;
-	if (lto)
-		++arg;
 	if (arg < argc && strcmp(argv[arg], "--") == 0)
 		++arg;
 	if (arg == argc) {
-		fprintf(stderr, "usage: civ3-slot [--slots=<n|all> | --first] [--test] [--lto] [--] command [args ...]\n");
+		fprintf(stderr, "usage: civ3-slot [--slots=<n|all> | --first] [--test] [--] command [args ...]\n");
 		return 2;
 	}
 	struct civ3_slots *slots = first ? civ3_slots_acquire_first(NULL) : civ3_slots_acquire(count, NULL);
@@ -376,16 +347,7 @@ int main(int argc, char **argv)
 		setpriority(PRIO_PROCESS, 0, 19);
 	if (test)
 		fputs("civ3-slot: test started\n", stderr);
-	char flag[32];
-	char **command = &argv[arg];
-	if (lto && slots->lto_jobs) {
-		command = lto_command(command, argc - arg, slots->lto_jobs, flag, sizeof flag);
-		if (!command) {
-			perror("civ3-slot: prepare LTO command");
-			return 1;
-		}
-	}
-	execvp(command[0], command);
+	execvp(argv[arg], &argv[arg]);
 	int error = errno;
 	fprintf(stderr, "civ3-slot: %s: %s\n", argv[arg], strerror(error));
 	return error == ENOENT ? 127 : 126;

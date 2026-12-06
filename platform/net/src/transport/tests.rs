@@ -100,9 +100,9 @@ fn host_admits_a_link_once_and_delivers_only_member_messages() {
 	w.accept(link, member(2), welcome.encode());
 	for bytes in [
 		Packet::Send(77, vec![]).encode(),
-		Packet::Left(1, Reason::left).encode(),
+		Packet::Left(1, Reason::Left).encode(),
 		Packet::Joined(member(3)).encode(),
-		Packet::End(Reason::session_ended).encode(),
+		Packet::End(Reason::SessionEnded).encode(),
 		Packet::Rejoin(2).encode(),
 	] {
 		w.receive(link, &bytes);
@@ -140,14 +140,14 @@ fn a_member_takes_session_updates_only_from_its_host() {
 	for bytes in [
 		message.clone(),
 		Packet::Joined(member(3)).encode(),
-		Packet::Left(1, Reason::left).encode(),
+		Packet::Left(1, Reason::Left).encode(),
 		Packet::PlayerInfo(Some(1), PlayerInfo::default()).encode(),
-		Packet::End(Reason::session_ended).encode(),
+		Packet::End(Reason::SessionEnded).encode(),
 	] {
 		w.receive(visitor, &bytes);
 	}
 	for id in [1, 2, 77] {
-		w.receive(host, &Packet::Left(id, Reason::left).encode());
+		w.receive(host, &Packet::Left(id, Reason::Left).encode());
 	}
 	assert!(arrivals(&w).is_empty() && w.roster.len() == 2);
 	w.receive(host, &message);

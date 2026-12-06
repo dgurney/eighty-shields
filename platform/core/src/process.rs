@@ -1,67 +1,115 @@
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+//! The process's services that the game asks of the host besides its
+//! files and window: the platform's cleanup at the end of the process, the
+//! debugger's output, and the ends of the process at a fatal error.
 
-use crate::bridge::ffi;
-use crate::log::{Level, fatal, log};
+use std::sync::{Mutex, OnceLock};
+
+use crate::log::{Level, log};
+
+pub use crate::guid::make_guid;
+pub use crate::thread::attach_thread_id;
 
 type Callback = Box<dyn FnOnce() + Send>;
 
 static EXIT_HOOKS: Mutex<Vec<Callback>> = Mutex::new(Vec::new());
-static DESTRUCTORS: Mutex<Vec<Callback>> = Mutex::new(Vec::new());
-static EXIT_STATUS: AtomicU32 = AtomicU32::new(0);
+static FLUSHERS: Mutex<Vec<fn() -> bool>> = Mutex::new(Vec::new());
+static ALERT: OnceLock<fn(&str, &str)> = OnceLock::new();
 
-pub(crate) fn at_process_exit(callback: impl FnOnce() + Send + 'static) {
-	EXIT_HOOKS.lock().unwrap().push(Box::new(callback));
+// The platform's cleanup at the end of the process (the window's size kept,
+// the session left, the instance lock let go), run in registration order by
+// exit, also when the game's own exit path is skipped. Of any thread.
+pub fn at_exit(cleanup: impl FnOnce() + Send + 'static) {
+	EXIT_HOOKS.lock().unwrap().push(Box::new(cleanup));
 }
 
-pub(crate) fn process_exit(code: u32) -> ! {
+// The process ends with `code`: the cleanup runs, nothing else does.
+pub fn exit(code: u32) -> ! {
 	log(Level::Info, format_args!("process exit, code {code}"));
-	let mut hooks = EXIT_HOOKS.lock().unwrap();
-	for run in hooks.drain(..) {
+	// A hook may register another (a service it starts for the first time),
+	// which then has nothing to clean up.
+	let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap());
+	for run in hooks {
 		run();
 	}
-	ffi::immediate_exit(code);
-	std::process::abort()
+	immediate_exit(code)
 }
 
-pub(crate) fn start_lifetime() {
-	if !ffi::register_finish() {
-		fatal(format_args!("cannot register the game's process lifetime"));
+// Streams that buffer writes for the game's files register their flush,
+// which the game's exit runs before the cleanup.
+pub fn at_flush(flush: fn() -> bool) {
+	FLUSHERS.lock().unwrap().push(flush);
+}
+
+// Flushes every stream that writes, and the C runtime's: false where one
+// failed.
+pub fn flush_streams() -> bool {
+	let flushers = FLUSHERS.lock().unwrap().clone();
+	let mut ok = true;
+	for flush in flushers {
+		ok &= flush();
+	}
+	os::flush_stdio() && ok
+}
+
+// The end at once with `code`: no cleanup, no exit handlers (a forked
+// snapshot's branch, or a refused one).
+pub fn exit_at_once(code: u32) -> ! {
+	os::exit_now(code)
+}
+
+fn immediate_exit(code: u32) -> ! {
+	os::write_coverage();
+	os::exit_now(code)
+}
+
+// How a warning reaches a player outside the game's own screens (a host's
+// message box): the window registers it once it can show one.
+pub fn set_alert(show: fn(title: &str, text: &str)) {
+	let _ = ALERT.set(show);
+}
+
+// A warning for the player, shown where a box can be; the caller logs it.
+pub fn alert(title: &str, text: &str) {
+	if let Some(show) = ALERT.get() {
+		show(title, text);
 	}
 }
 
-pub(crate) fn on_exit(callback: impl FnOnce() + Send + 'static) -> i32 {
-	let mut callbacks = DESTRUCTORS.lock().unwrap();
-	// Register one host handler per game destructor so its order relative
-	// to other C++ atexit handlers is the host's normal LIFO order.
-	if ffi::register_destructor() {
-		callbacks.push(Box::new(callback));
-		0
-	} else {
-		-1
+// The open files allowed raised to the most the host allows (on macOS
+// OPEN_MAX): the unit animations stay open together, some 270 files, past
+// macOS's default of 256. A warning where it cannot.
+#[cfg(unix)]
+pub fn raise_open_file_limit() {
+	use rustix::process::{Resource, getrlimit, setrlimit};
+	// None is no limit.
+	let at_least = |current: Option<u64>, wanted: Option<u64>| match (current, wanted) {
+		(None, _) => true,
+		(Some(_), None) => false,
+		(Some(current), Some(wanted)) => current >= wanted,
+	};
+	let mut limit = getrlimit(Resource::Nofile);
+	#[cfg(not(target_vendor = "apple"))]
+	let wanted = limit.maximum;
+	// sys/syslimits.h's OPEN_MAX.
+	#[cfg(target_vendor = "apple")]
+	let wanted = Some(limit.maximum.map_or(10_240, |most| most.min(10_240)));
+	if at_least(limit.current, wanted) {
+		return;
+	}
+	limit.current = wanted;
+	if let Err(error) = setrlimit(Resource::Nofile, limit) {
+		log(
+			Level::Warn,
+			format_args!(
+				"cannot raise the open file limit to {}: {error}",
+				wanted.map_or_else(|| "unlimited".to_owned(), |n| n.to_string())
+			),
+		);
 	}
 }
 
-pub(crate) fn destroy_last() {
-	let run = DESTRUCTORS.lock().unwrap().pop().unwrap();
-	run();
-}
-
-pub(crate) fn finish_lifetime() {
-	ffi::flush_streams();
-	process_exit(EXIT_STATUS.load(Relaxed));
-}
-
-pub(crate) fn exit(code: u32) -> ! {
-	log(
-		Level::Debug,
-		format_args!("native process exit, code {code}"),
-	);
-	EXIT_STATUS.store(code, Relaxed);
-	std::process::exit(code as i32)
-}
-
-pub(crate) fn debug_output(text: &[u8]) {
+// A text for the debugger (OutputDebugStringA), which the log takes.
+pub fn debug_output(text: &[u8]) {
 	let end = text
 		.iter()
 		.rposition(|b| !matches!(b, b'\r' | b'\n'))
@@ -74,23 +122,46 @@ pub(crate) fn debug_output(text: &[u8]) {
 	}
 }
 
-pub(crate) fn uncaught_throw(site: u32, kind: &[u8], what: &[u8]) -> ! {
-	let mut message = format!("fatal: Uncaught C++ exception at {site:08x}: ").into_bytes();
-	message.extend_from_slice(kind);
-	message.extend_from_slice(b" (");
-	message.extend_from_slice(what.split(|&byte| byte == 0).next().unwrap());
-	message.push(b')');
-	message.truncate(4_095);
-	crate::log::bytes(Level::Error, &message);
-	std::process::abort()
-}
-
-pub(crate) fn runtime_error(number: u32, text: &[u8]) -> ! {
+// The end of the process at a fatal error of the C runtime's (_amsg_exit,
+// 0x0064caf8): its number and its message, which the original shows before
+// it exits with 255.
+pub fn runtime_error(number: u32, text: &[u8]) -> ! {
 	if crate::log::enabled(Level::Error) {
 		let mut message = format!("C runtime error {number}: ").into_bytes();
 		message.extend_from_slice(text.split(|&byte| byte == 0).next().unwrap());
 		message.truncate(4_095);
 		crate::log::bytes(Level::Error, &message);
 	}
-	process_exit(255)
+	exit(255)
+}
+
+#[allow(unsafe_code)]
+mod os {
+	// _exit: the end without the C runtime's exit handlers, which belong to
+	// the game's exit path, not to this one.
+	pub(super) fn exit_now(code: u32) -> ! {
+		// SAFETY: _exit takes any status and does not return.
+		unsafe { libc::_exit(code as libc::c_int) }
+	}
+
+	// _exit skips the exit handler of an instrumented build's profiler
+	// runtime (CIV3_COVERAGE), which writes the counters: they are written
+	// here.
+	#[cfg(civ3_coverage)]
+	pub(super) fn write_coverage() {
+		unsafe extern "C" {
+			fn __llvm_profile_write_file() -> std::ffi::c_int;
+		}
+		// SAFETY: the profiler runtime that -Cinstrument-coverage links
+		// defines it; it takes no arguments and only writes the profile.
+		unsafe { __llvm_profile_write_file() };
+	}
+
+	#[cfg(not(civ3_coverage))]
+	pub(super) fn write_coverage() {}
+
+	pub(super) fn flush_stdio() -> bool {
+		// SAFETY: fflush(NULL) flushes every open C stream.
+		unsafe { libc::fflush(std::ptr::null_mut()) == 0 }
+	}
 }

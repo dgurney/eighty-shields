@@ -1,3 +1,7 @@
+//! Opt-in CPU attribution for deterministic headless replay
+//! (CIV3R_NATIVE_PROFILE, Linux): the script's intervals are inclusive;
+//! nested hash, presentation and audio spans count their exclusive CPU.
+
 use std::cell::{Cell, RefCell};
 
 const NO_PARENT: u64 = u64::MAX;
@@ -12,6 +16,18 @@ const PHASES: [&str; 7] = [
 	"audio-mix",
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Phase {
+	Startup,
+	Wait,
+	Input,
+	ValueHash,
+	ScreenHash,
+	Present,
+	Audio,
+}
+
 #[derive(Default)]
 struct Profile {
 	rows: [(u64, u64); PHASES.len()],
@@ -23,8 +39,8 @@ thread_local! {
 }
 
 impl Profile {
-	fn add(&mut self, phase: u8, ns: u64) {
-		let (calls, cpu_ns) = &mut self.rows[usize::from(phase)];
+	fn add(&mut self, phase: Phase, ns: u64) {
+		let (calls, cpu_ns) = &mut self.rows[phase as usize];
 		*calls += 1;
 		*cpu_ns += ns;
 	}
@@ -38,7 +54,8 @@ fn output_dir() -> Option<&'static std::ffi::OsStr> {
 	OUTPUT.as_deref()
 }
 
-pub(crate) fn stamp() -> u64 {
+// The thread's CPU time now, 0 when not profiling.
+pub fn stamp() -> u64 {
 	#[cfg(target_os = "linux")]
 	if output_dir().is_some() {
 		use rustix::time::{ClockId, clock_gettime};
@@ -48,7 +65,8 @@ pub(crate) fn stamp() -> u64 {
 	0
 }
 
-pub(crate) fn interval(phase: u8, start: u64) {
+// An inclusive interval since `start` (a stamp).
+pub fn interval(phase: Phase, start: u64) {
 	if start != 0
 		&& let Some(elapsed) = stamp().checked_sub(start)
 	{
@@ -56,7 +74,7 @@ pub(crate) fn interval(phase: u8, start: u64) {
 	}
 }
 
-pub(crate) fn begin_span(outer_children: &mut u64) -> u64 {
+pub fn begin_span(outer_children: &mut u64) -> u64 {
 	let start = stamp();
 	if start != 0 {
 		*outer_children = CHILD_TIME.replace(0);
@@ -64,7 +82,7 @@ pub(crate) fn begin_span(outer_children: &mut u64) -> u64 {
 	start
 }
 
-pub(crate) fn end_span(phase: u8, start: u64, outer_children: u64) {
+pub fn end_span(phase: Phase, start: u64, outer_children: u64) {
 	if start != 0 {
 		let elapsed = stamp() - start;
 		let children = CHILD_TIME.replace(if outer_children == NO_PARENT {
@@ -76,7 +94,33 @@ pub(crate) fn end_span(phase: u8, start: u64, outer_children: u64) {
 	}
 }
 
-pub(crate) fn write() {
+// A nested span, counted without the spans inside it, while it lives.
+pub struct Span {
+	phase: Phase,
+	start: u64,
+	outer_children: u64,
+}
+
+impl Span {
+	pub fn new(phase: Phase) -> Self {
+		let mut outer_children = 0;
+		let start = begin_span(&mut outer_children);
+		Self {
+			phase,
+			start,
+			outer_children,
+		}
+	}
+}
+
+impl Drop for Span {
+	fn drop(&mut self) {
+		end_span(self.phase, self.start, self.outer_children);
+	}
+}
+
+// Writes the profile to CIV3R_NATIVE_PROFILE's directory (at the exit).
+pub fn write() {
 	#[cfg(target_os = "linux")]
 	if let Some(out) = output_dir() {
 		let dir = std::path::Path::new(out);

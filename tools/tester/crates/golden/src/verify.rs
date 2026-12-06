@@ -3,10 +3,9 @@
 //! `file` lines) of every single-player and multiplayer session and checks any
 //! single build against them without needing a second build.
 //!
-//! Screen hashes and memory hashes are excluded: value, `--unset` save, and
-//! file hashes match across x86-64 GCC, x86-64 Clang, arm64 Linux, and macOS
-//! Apple Silicon, whereas memory hashes are build-specific and screen hashes
-//! depend on the renderer and host `libm`.
+//! Screen hashes are excluded: value, `--unset` save, and file hashes match
+//! across x86-64 and arm64 Linux and macOS Apple Silicon, whereas screen
+//! hashes depend on the renderer and host `libm`.
 
 use crate::check;
 use crate::key;
@@ -45,11 +44,11 @@ pub struct Recorded {
 }
 
 /// Keeps only the machine-independent lines of a session report: `value hash`,
-/// `--unset` `save`, and `file` lines, dropping `screen hash` and `state hash`.
+/// `--unset` `save`, and `file` lines, dropping `screen hash`.
 pub fn portable_lines(lines: &[String]) -> Vec<String> {
     lines
         .iter()
-        .filter(|l| !l.contains(": screen hash ") && !l.contains(": state hash "))
+        .filter(|l| !l.contains(": screen hash "))
         .cloned()
         .collect()
 }
@@ -288,7 +287,7 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
     check_staleness(&recorded, &sp_keys, &mp_keys, !mp_only && only.is_none(), !sp_only && only.is_none())?;
 
     let exe = build.join(check::ON);
-    let o = Options { unset: true, memory: false, ..base.clone() };
+    let o = Options { unset: true, ..base.clone() };
     let jobs: Vec<Job> = sp_chosen.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
     let plays: Vec<mp::Play> = mp_chosen
         .iter()
@@ -387,7 +386,7 @@ pub fn record(build: &Path, oracle: Option<&Path>, base: &Options) -> Result<(),
         let sp_work = base.work.join("sp");
         std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
         let sp_opts = Options { work: sp_work, ..base.clone() };
-        let sp_outcome = check::run(&pairs[0], &sp_refs, &sp_opts, false, None)?;
+        let sp_outcome = check::run(&pairs[0], &sp_refs, &sp_opts, None)?;
         if sp_outcome.failed {
             return Err("golden check failed; refusing to write golden-hashes.txt".into());
         }
@@ -406,7 +405,7 @@ pub fn record(build: &Path, oracle: Option<&Path>, base: &Options) -> Result<(),
         let exe = build.join(check::ON);
         let sp_work = base.work.join("sp");
         std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
-        let sp_opts = Options { work: sp_work, unset: true, memory: false, ..base.clone() };
+        let sp_opts = Options { work: sp_work, unset: true, ..base.clone() };
         let jobs: Vec<Job> = sp_refs.iter().map(|s| Job { exe: &exe, session: s, options: &sp_opts, tag: String::new() }).collect();
         let plays: Vec<mp::Play> = mp_refs
             .iter()
@@ -514,9 +513,8 @@ mod tests {
     }
 
     #[test]
-    fn filters_out_screen_and_state_hashes() {
+    fn filters_out_screen_hashes() {
         let raw = vec![
-            "s: state hash 0000".into(),
             "s: value hash 1111".into(),
             "s: screen hash 2222".into(),
             "s: save 3333 auto.SAV".into(),

@@ -1,0 +1,183 @@
+//! What a unit shows, its selection on the main screen, and its type's
+//! icon in the Civilopedia's icons.
+
+use civ3_base::FixedString;
+use civ3_base::literals::source::str_pedia_icons;
+use civ3_engine::files::{text_open, text_read_line};
+use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
+use civ3_engine::text::text_fields::text_read_number;
+
+use crate::biq::unit_type::UnitType;
+use crate::interface::{Popup, PopupEnd, PopupKind};
+use crate::net::multiplayer::is_multiplayer;
+use crate::scenario::Scenario;
+use crate::source_literals::{str_pedia_separator, str_unit_icon_scientific};
+use crate::state::{Cx, find_unit, scenario};
+use crate::unit::{Unit, UnitRef};
+
+mod source_literals {
+	civ3_base::string!(pub str_already_moved = b"ALREADYMOVED");
+	civ3_base::string!(pub str_confirm_cancel_terraform = b"CONFIRMCANCELTERRAFORM");
+	civ3_base::string!(pub str_unit_icon = b"UNITICON_");
+}
+use source_literals::*;
+
+const none: u32 = 0xFFFF_FFFF;
+/// The flag of unit_icon_index's third argument that asks for a scientific
+/// leader's icon.
+const scientific_icon: u32 = 2;
+
+/// Whether it is in an army: its container's ability 0x12.
+fn in_army(cx: &Cx<'_>, unit: UnitRef) -> bool {
+	find_unit(cx.gs, cx.gs.units[unit].container)
+		.is_some_and(|army| Unit::has_ability(cx.gs, army, UnitType::army as i32))
+}
+
+/// It leaves its group and its orders, a ship fortified or on sentry updates
+/// its sight, and a unit leaves its transport where it stands on its own
+/// element.
+fn wake_up(cx: &mut Cx<'_>, unit: UnitRef) {
+	if cx.gs.units[unit].group_move != 0 {
+		Unit::leave_group(cx, unit);
+	}
+	let u = &cx.gs.units[unit];
+	let ship = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::sea;
+	let watching = ship && (u.state == Unit::fortified || u.state == Unit::sentry);
+	Unit::clear_orders(cx, unit);
+	if watching {
+		Unit::update_sight(cx, unit, false, false, true);
+	}
+	let u = &cx.gs.units[unit];
+	if u.container != -1 {
+		let map = &cx.gs.scenario.map;
+		let index = (((map.width >> 1) as u32)
+			.wrapping_mul(u.y as u32)
+			.wrapping_add((u.x as u32 & 0xFFFF) >> 1)
+			& 0xFFFF) as i32;
+		let here = map.tile(cx.gs, index);
+		let sea = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::sea;
+		if cx.gs.tiles[here].is_water() == u8::from(sea) {
+			Unit::disembark(cx, unit, -1, -1);
+		}
+	}
+}
+
+/// Its moves left, or ALREADYMOVED on the map where it has none: whether it
+/// has any.
+fn has_moves(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
+	let used = cx.gs.units[unit].moves_used;
+	let left = (Unit::max_move_points(cx.gs, unit) as u32).wrapping_sub(used as u32) as i32;
+	if left <= 0 {
+		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
+		cx.ui
+			.map_message(cx.gs, cx.es, x, y, str_already_moved.get(), 0);
+		return false;
+	}
+	true
+}
+
+impl Unit {
+	/// What it shows: its selection by the screen's player, and its type's icon
+	/// (cdecl: the type, the player and a flag of 2 for a scientific leader's).
+	///
+	/// Its selection by the screen's player: none of a unit in an army (its
+	/// container's ability 0x12). A worker at a job is first asked whether to
+	/// cut it short (the job's order and turns left; the first answer goes on,
+	/// another ends it); in a network game its waking is sent instead; else it
+	/// leaves its group and its orders, a ship fortified or on sentry updates
+	/// its sight, a unit leaves its transport where it stands on its own
+	/// element, and it is selected, or told it has already moved.
+	pub fn select(cx: &mut Cx<'_>, unit: UnitRef) {
+		if in_army(cx, unit) {
+			return;
+		}
+		let job = cx.gs.units[unit].job;
+		if job != -1 {
+			let mut popup = Popup::new(cx, PopupKind::own);
+			let order = scenario::record(&cx.gs.scenario.worker_jobs, job).order;
+			text_param_string(cx.es, 0, order.view(), none as i32, none as i32);
+			let turns = Unit::job_turns_left(cx, unit, job);
+			text_param_int(cx.es, 0, turns);
+			popup.text(cx, str_confirm_cancel_terraform.get(), none as i32, None, 0);
+			let choice = popup.show(cx) as u32;
+			popup.end(cx, PopupEnd::destroy);
+			popup.release(cx);
+			if choice != 0 {
+				return;
+			}
+		}
+		if is_multiplayer(cx.gs) {
+			cx.ui.unit_wake(cx.gs, cx.es, unit);
+			return;
+		}
+		wake_up(cx, unit);
+		if !has_moves(cx, unit) {
+			return;
+		}
+		cx.ui.select_unit(cx.gs, cx.es, Some(unit), 1);
+	}
+
+	/// Its waking where nothing holds it: selected for the screen's player.
+	///
+	/// Where it is in no network battle (unknown_22c) and no army: it leaves
+	/// its group and its orders, a ship fortified or on sentry updates its
+	/// sight, a unit leaves its transport where it stands on its own element,
+	/// and the screen's player's is selected, or told it has already moved.
+	pub fn activate(cx: &mut Cx<'_>, unit: UnitRef) {
+		if cx.gs.units[unit].unknown_22c != 0 {
+			return;
+		}
+		if in_army(cx, unit) {
+			return;
+		}
+		wake_up(cx, unit);
+		if cx.gs.units[unit].owner != cx.ui.screen_player() {
+			return;
+		}
+		if !has_moves(cx, unit) {
+			return;
+		}
+		cx.ui.select_unit(cx.gs, cx.es, Some(unit), 0);
+	}
+}
+
+/// The icon of a type for a player (cdecl): the number of its PediaIcons entry
+/// UNITICON_<the type's Civilopedia entry>, with _SCI for a scientific
+/// leader's (`flags` 2), then _<the player's era's Civilopedia entry>, else
+/// without the era, else the type's own icon.
+pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 {
+	let mut name = FixedString::<260>::new();
+	let file = Scenario::resolve(cx, str_pedia_icons.get(), true).to_vec();
+	let t = scenario::unit_type(cx.gs, r#type);
+	let entry = t.civilopedia_entry;
+	let icon = t.icon;
+	let start = |name: &mut FixedString<260>| {
+		name.assign(str_unit_icon.get());
+		name.append(entry.view());
+		if flags & scientific_icon != 0 {
+			name.append(str_unit_icon_scientific.get());
+		}
+	};
+	// Its entry's number: the line after the entry's.
+	let number = |cx: &mut Cx<'_>| {
+		text_read_line(cx.es);
+		text_read_number(cx.es) as i32
+	};
+	start(&mut name);
+	name.append(str_pedia_separator.get());
+	let era = crate::state::player(cx.gs, player as u32).era;
+	name.append(
+		scenario::record(&cx.gs.scenario.eras, era)
+			.civilopedia_entry
+			.view(),
+	);
+	if !text_open(cx.es, Some(&file), Some(name.view())) {
+		return number(cx);
+	}
+	start(&mut name);
+	if !text_open(cx.es, Some(&file), Some(name.view())) {
+		return number(cx);
+	}
+	icon
+}

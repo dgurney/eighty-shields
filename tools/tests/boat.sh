@@ -19,6 +19,8 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		done
 	}
 	export CIV3_REPO=$repo CIV3_DIR=$root/game
+	# Nothing the sandbox runs opens a window or a sound device.
+	export SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy
 	export XDG_CACHE_HOME=$root/cache
 	export XDG_STATE_HOME=$run/state
 	export CARGO_TARGET_DIR=$root/cache/cargo
@@ -55,7 +57,7 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 	golden=$CARGO_TARGET_DIR/release/civ3-golden
 	if [[ $mode == gate ]]; then
 		status=0
-		"$golden" golden gate "$@" "$root/build-gcc" "$root/build-clang" || status=$?
+		"$golden" golden gate "$@" "$root/build" || status=$?
 		shopt -s nullglob
 		for receipt in "$XDG_STATE_HOME/civ3-receipts/"*.gate; do
 			cp "$receipt" "$run/results/receipt.txt"
@@ -63,13 +65,12 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		shopt -u nullglob
 		exit "$status"
 	elif [[ $mode == verify ]]; then
-		build=$root/build-clang
+		build=$root/build
 		fresh=()
 		if [[ -f $build/CMakeCache.txt ]] && ! rg -Fqx "CMAKE_HOME_DIRECTORY:INTERNAL=$repo" "$build/CMakeCache.txt"; then
 			fresh=(--fresh)
 		fi
-		cmake "${fresh[@]}" -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-			-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+		cmake "${fresh[@]}" -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 		cmake --build "$build" --parallel "$CIV3R_JOBS"
 		ctest --test-dir "$build" --output-on-failure -j "$CIV3R_JOBS"
 		"$golden" golden verify --no-build "$@" "$build"
@@ -94,7 +95,7 @@ boat resume "$sandbox" --ttl 7200 > /dev/null
 boat extend "$sandbox" --ttl 7200 > /dev/null
 # A resumed sandbox's home is swapped for the restored copy once its files
 # have copied in; a build running across the swap keeps paths into the old
-# copy (precompiled headers among them), which later builds can't read.
+# copy, which later builds can't read.
 until [[ $(boat info "$sandbox" --json | jq -r .sandbox.hydrated) == true ]]; do sleep 5; done
 
 # A passing remote `golden gate` receipt counts locally when its key matches
@@ -163,9 +164,9 @@ sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
 	libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev \
 	libasound2-dev libpulse-dev libudev-dev libdbus-1-dev glslang-tools
 mkdir -p /home/user/civ3-tests/runs /home/user/civ3-tests/cache
+# The gate's toolchain: stable builds the game and checks its formatting.
+rustup toolchain install stable --profile minimal --component rustfmt --no-self-update
 cargo --version
-# Sanitizer builds instrument the Rust network library and its standard library.
-rustup toolchain install nightly --profile minimal --component rust-src --no-self-update
 REMOTE
 	game=${CIV3_DIR:-$repo/game_gog}
 	COPYFILE_DISABLE=1 tar -C "$game" -czf "$scratch/game.tar.gz" .

@@ -1,0 +1,421 @@
+# jgl reference test vectors: each line is an operation on jgl's objects
+# (run by crates/jgl/tests/differential.rs), followed by `=>` and the
+# expected results, surfaces as name=locks,dc_holds,clipped,clip,hash of
+# all their pixel bytes, and sprites as name=key,width,height,pitch,bits,
+# bytes,hash of their pixels.
+scale 1 1 1 => r=1 1,1,1
+palette P =>
+palette_reset P =>
+palette_tables P => ffa2fe6e8134afbc ad47cf0c30ff4113 4b066b2f04b709ff
+palette_entry P 8 => 8,0,0
+palette_entry P 9 => 9,0,0
+palette_entry P 246 => 245,0,0
+palette_entry P 247 => 246,0,0
+palette_entry P 100 => 100,100,100
+palette_get P 0 256 => r=0 230ec28f73672c29
+palette_set P 0 256 0x1234 => r=0
+palette_tables P => 409f081b239ed5c4 05245889b259fa25 310ea1594c96a1fe
+palette_get P 10 20 => r=0 760c3b69ccd4ad9f
+palette_entry P 37 => 208,68,112
+palette Q =>
+palette_set Q 16 200 0x777 => r=0
+palette_tables Q => a4ee4212413ce155 fd5d68fca0f68c16 15fc69bb033b3757
+global P =>
+# Surfaces of odd and even widths, of 8 and 16 bits.
+surface A 37 23 16 => r=0 A=0,0,0,0,0,37,23,c05ace0d10d3e035
+surface B 64 40 16 => r=0 B=0,0,0,0,0,64,40,c6ecc1ddbd41b325
+surface C 37 23 8 => r=0 C=0,0,0,0,0,37,23,e29be6aad729e905
+surface D 40 30 8 => r=0 D=0,0,0,0,0,40,30,74b4429a2fdd70e5
+surface E 37 23 16 => r=0 E=0,0,0,0,0,37,23,c05ace0d10d3e035
+surface F 50 30 16 => r=0 F=0,0,0,0,0,50,30,0e9154a5da464b85
+surface Z 0 0 0 => r=0 Z=0,0,0,0,0,0,0,0000000000000000
+surface Y -1 5 8 => r=3 Y=0,0,0,0,0,0,0,0000000000000000
+recreate F 50 30 16 => r=0 F=0,0,0,0,0,50,30,0e9154a5da464b85
+recreate F 51 30 16 => r=0 F=0,0,0,0,0,51,30,ac2d0b089b9fc6e5
+recreate F 50 30 16 => r=0 F=0,0,0,0,0,50,30,0e9154a5da464b85
+surface_palette C P => r=0 C=0,0,0,0,0,37,23,e29be6aad729e905
+surface_palette C P => r=serial C=0,0,0,0,0,37,23,e29be6aad729e905
+surface_palette D Q => r=0 D=0,0,0,0,0,40,30,74b4429a2fdd70e5
+noise A 0x11 3 0x7c1f => A=0,0,0,0,0,37,23,f611c951863a3e9d
+noise B 0x22 2 0x7c1f => B=0,0,0,0,0,64,40,d6a1908c2d7d8388
+noise C 0x33 2 0xfe => C=0,0,0,0,0,37,23,aaaf6dca1cf80f11
+noise D 0x44 1 0x10 => D=0,0,0,0,0,40,30,85abc3de125e0961
+noise E 0x55 1 0x7c1f => E=0,0,0,0,0,37,23,cf208326a891e793
+noise F 0x66 4 0x7c1f => F=0,0,0,0,0,50,30,d06ae4d262843135
+# Fills: a rectangle, none (the whole surface or its clip), colours that are
+# palette indices and pixels.
+fill A 2 3 30 20 5 => r=0 A=0,0,0,0,0,37,23,a608e1151749518d
+fill A -5 -5 4 4 -1 => r=0 A=0,0,0,0,0,37,23,90f071de7a5dbb28
+fill A 10 10 10 20 7 => r=0 A=0,0,0,0,0,37,23,90f071de7a5dbb28
+fill A 30 18 50 40 -32000 => r=0 A=0,0,0,0,0,37,23,ba2688f53d8bd402
+fill_all B 9 => r=0 B=0,0,0,0,0,64,40,dbd58ae0cb6c2325
+clip B 5 5 40 30 => r=0 B=0,0,1,5,5,40,30,dbd58ae0cb6c2325
+fill_all B 12 => r=0 B=0,0,1,5,5,40,30,21d89c8be2a68510
+fill_all B -21000 => r=0 B=0,0,1,5,5,40,30,0bff62a7021a7de6
+reset_clip B => r=0 B=0,0,0,0,0,64,40,0bff62a7021a7de6
+fill_all A -3 => r=0 A=0,0,0,0,0,37,23,636b9271640543f9
+fill_all E 0x1f => r=0 E=0,0,0,0,0,37,23,703ab041249780ad
+fill C 1 1 36 22 77 => r=0 C=0,0,0,0,0,37,23,32b44a619079d241
+fill C 35 20 50 30 0x1a5 => r=0 C=0,0,0,0,0,37,23,639b807760c57cef
+fill_all C 3 => r=0 C=0,0,0,0,0,37,23,a9281b7d4281935d
+clip C 3 2 20 21 => r=0 C=0,0,1,3,2,20,21,a9281b7d4281935d
+fill_all C 9 => r=0 C=0,0,1,3,2,20,21,ffd997224d97215f
+reset_clip C => r=0 C=0,0,0,0,0,37,23,ffd997224d97215f
+fill D 0 0 40 30 200 => r=0 D=0,0,0,0,0,40,30,4bb55007d525f1e5
+fill D 7 3 9 28 1 => r=0 D=0,0,0,0,0,40,30,1af46aeaffcef013
+fill Z 0 0 5 5 1 => r=0 Z=0,0,0,0,0,0,0,0000000000000000
+fill_all Z 1 => r=0 Z=0,0,0,0,0,0,0,0000000000000000
+noise A 0x12 3 0x7c1f => A=0,0,0,0,0,37,23,396669273f6a3bc8
+noise C 0x34 2 0xfe => C=0,0,0,0,0,37,23,624c7ef3b19d601d
+noise E 0x56 3 0x7c1f => E=0,0,0,0,0,37,23,b5821d28b8c5fd46
+clip A 50 50 60 60 => r=1 A=0,0,0,0,0,0,0,396669273f6a3bc8
+clip A -10 -10 100 100 => r=0 A=0,0,0,0,0,37,23,396669273f6a3bc8
+# Lines of every direction and size, clipped and not.
+line A 0 0 36 22 3 => r=0 A=1,0,0,0,0,37,23,8a63ebb719cb007b
+line A 36 0 0 22 4 => r=0 A=2,0,0,0,0,37,23,0782d92df3534268
+line A 5 20 30 2 6 => r=0 A=3,0,0,0,0,37,23,9cacb52eae074e79
+line A 10 2 12 21 8 => r=0 A=4,0,0,0,0,37,23,929800305f41b177
+line A 12 21 10 2 9 => r=0 A=5,0,0,0,0,37,23,c9ae2af8804d6013
+line A 3 15 3 4 10 => r=0 A=5,0,0,0,0,37,23,5bc648d561056da9
+line A 2 7 33 7 11 => r=0 A=5,0,0,0,0,37,23,8e4a98777e606a53
+line A 33 9 2 9 12 => r=0 A=5,0,0,0,0,37,23,0a0b39b9785f7788
+line A 5 5 5 5 13 => r=0 A=5,0,0,0,0,37,23,0a0b39b9785f7788
+line A 6 6 7 6 13 => r=0 A=5,0,0,0,0,37,23,a71b1016a2455ff1
+line A 8 8 8 9 13 => r=0 A=5,0,0,0,0,37,23,e4041f1b58f00a07
+line A -10 -5 50 30 14 => r=0 A=6,0,0,0,0,37,23,6050ae97d7e0b960
+line A -10 40 50 -20 15 => r=0 A=7,0,0,0,0,37,23,a6d12f668202c023
+line A 50 50 60 60 1 => r=0 A=7,0,0,0,0,37,23,a6d12f668202c023
+line A -50 -50 -40 -40 1 => r=0 A=7,0,0,0,0,37,23,a6d12f668202c023
+line A 4 1 9 1 -1 => r=0 A=7,0,0,0,0,37,23,2da4535c9fef911e
+line A 0 22 36 21 -2 => r=0 A=8,0,0,0,0,37,23,20755e5da13e9e62
+line A 1 22 2 0 -300 => r=0 A=9,0,0,0,0,37,23,dd55705f95eff186
+clip A 4 3 30 18 => r=0 A=9,0,1,4,3,30,18,dd55705f95eff186
+line A 0 0 36 22 16 => r=0 A=10,0,1,4,3,30,18,830a5c89253658ad
+line A 0 22 36 0 17 => r=0 A=11,0,1,4,3,30,18,e12552cc6d7f2e48
+line A 2 10 34 10 18 => r=0 A=11,0,1,4,3,30,18,fa6f5b4aa1479f9f
+line A 20 0 20 22 19 => r=0 A=11,0,1,4,3,30,18,ed1e4b8e5ea5fc0b
+line A 3 2 33 20 20 => r=0 A=12,0,1,4,3,30,18,c9997c8f354b1fbf
+line A 10 1 14 21 21 => r=0 A=13,0,1,4,3,30,18,f8d05ffbc381a31b
+line A 14 21 10 1 22 => r=0 A=14,0,1,4,3,30,18,97c92ea3ca71a963
+line A 14 1 10 21 23 => r=0 A=15,0,1,4,3,30,18,0fa6d727b41fbb19
+line A 30 17 4 3 24 => r=0 A=16,0,1,4,3,30,18,f1772499e85d05d9
+line A 4 17 30 3 25 => r=0 A=17,0,1,4,3,30,18,02061c6c576f356f
+reset_clip A => r=0 A=17,0,0,0,0,37,23,02061c6c576f356f
+line C 0 0 36 22 3 => r=0 C=1,0,0,0,0,37,23,0eb4375bf72c2474
+line C 36 0 0 22 4 => r=0 C=2,0,0,0,0,37,23,c61e740eb21deb56
+line C 5 20 30 2 6 => r=0 C=3,0,0,0,0,37,23,f7ebc1cbb2d2b403
+line C 10 2 12 21 8 => r=0 C=4,0,0,0,0,37,23,655de0f8f7b149d0
+line C 12 21 10 2 9 => r=0 C=5,0,0,0,0,37,23,10133033a8845fa8
+line C 3 15 3 4 10 => r=0 C=5,0,0,0,0,37,23,e16acfaf87e9575b
+line C 2 7 33 7 11 => r=0 C=5,0,0,0,0,37,23,bcee1061dae39301
+line C 33 9 2 9 12 => r=0 C=5,0,0,0,0,37,23,ce0315f92a5d1b46
+line C 5 5 5 5 13 => r=0 C=5,0,0,0,0,37,23,ce0315f92a5d1b46
+line C -10 -5 50 30 14 => r=0 C=6,0,0,0,0,37,23,2880c2dfcf7b519c
+line C -10 40 50 -20 0x1ff => r=0 C=7,0,0,0,0,37,23,54b54108e3325e02
+clip C 4 3 30 18 => r=0 C=7,0,1,4,3,30,18,54b54108e3325e02
+line C 0 0 36 22 16 => r=0 C=8,0,1,4,3,30,18,d4e9ca00a8295edc
+line C 0 22 36 0 17 => r=0 C=9,0,1,4,3,30,18,93b8e5b2930ad14f
+line C 2 10 34 10 18 => r=0 C=9,0,1,4,3,30,18,db758de23e6f1b23
+line C 20 0 20 22 19 => r=0 C=9,0,1,4,3,30,18,877c07df3bdcb7f0
+line C 10 1 14 21 21 => r=0 C=10,0,1,4,3,30,18,68b8bda38723682d
+line C 14 1 10 21 23 => r=0 C=11,0,1,4,3,30,18,55e5b42b28cde2a3
+reset_clip C => r=0 C=11,0,0,0,0,37,23,55e5b42b28cde2a3
+# Tints, shades, replaced colours and remaps.
+tint A 3 3 20 15 5 37 => r=0 A=17,0,0,0,0,37,23,6c1c5783dc2b0d7e
+tint A 0 0 37 23 -2 100 => r=0 A=17,0,0,0,0,37,23,d76e311ecad5c8fe
+tint A 10 5 30 20 0x7fff 0 => r=0 A=17,0,0,0,0,37,23,7c52a9965bbb8fa0
+tint A 1 1 36 22 200 -5 => r=0 A=17,0,0,0,0,37,23,f95afa6f6ace3496
+tint A 2 2 35 21 0x1234 150 => r=0 A=17,0,0,0,0,37,23,f95afa6f6ace3496
+tint_all A 99 50 => r=0 A=17,0,0,0,0,37,23,d8da4881f0451d13
+clip A 5 6 25 18 => r=0 A=17,0,1,5,6,25,18,d8da4881f0451d13
+tint_all A -1 70 => r=0 A=17,0,1,5,6,25,18,7ae550270c7660c3
+tint A 0 0 37 23 7 25 => r=0 A=17,0,1,5,6,25,18,3ad248f31ccc96f3
+reset_clip A => r=0 A=17,0,0,0,0,37,23,3ad248f31ccc96f3
+tint C 0 0 37 23 5 50 => r=23 C=11,0,0,0,0,37,23,55e5b42b28cde2a3
+noise A 0x13 3 0x7c1f => A=17,0,0,0,0,37,23,4fe4aaffd4b5222b
+shade A 0 0 37 23 E 50 => r=0 A=18,0,0,0,0,37,23,95699f56fb8d6587 E=1,0,0,0,0,37,23,b5821d28b8c5fd46
+shade A -5 -5 20 20 E 0 => r=0 A=19,0,0,0,0,37,23,00973178a5174e54 E=2,0,0,0,0,37,23,b5821d28b8c5fd46
+shade A 10 10 60 60 E 100 => r=0 A=20,0,0,0,0,37,23,74f69bbdd868d195 E=3,0,0,0,0,37,23,b5821d28b8c5fd46
+shade A 3 4 30 20 E 33 => r=0 A=21,0,0,0,0,37,23,36a6f25f1ee9aee9 E=4,0,0,0,0,37,23,b5821d28b8c5fd46
+shade A 0 0 37 23 E -50 => r=0 A=22,0,0,0,0,37,23,3fc73b1a156034d6 E=5,0,0,0,0,37,23,b5821d28b8c5fd46
+shade A 1 1 37 23 A 67 => r=0 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092
+shade E 2 2 30 20 E 12 => r=0 E=7,0,0,0,0,37,23,3471b5a4a3081c88 E=7,0,0,0,0,37,23,3471b5a4a3081c88
+shade A 40 40 50 50 E 50 => r=3 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092 E=7,0,0,0,0,37,23,3471b5a4a3081c88
+shade C 0 0 37 23 E 50 => r=23 C=11,0,0,0,0,37,23,55e5b42b28cde2a3 E=7,0,0,0,0,37,23,3471b5a4a3081c88
+shade A 0 0 37 23 C 50 => r=23 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092 C=11,0,0,0,0,37,23,55e5b42b28cde2a3
+replace A 0 0 37 23 0x7c1f 0x1234 => r=0 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092
+replace A 5 5 20 20 0x1234 0x7fff => r=0 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092
+replace A 50 50 60 60 1 2 => r=0 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092
+clip A 2 2 20 20 => r=0 A=24,0,1,2,2,20,20,e6a2ef12dc6a5092
+replace A 0 0 37 23 0x7fff 3 => r=0 A=24,0,1,2,2,20,20,e6a2ef12dc6a5092
+reset_clip A => r=0 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092
+replace C 0 0 37 23 0xfe 3 => r=0 C=11,0,0,0,0,37,23,694fa0718362a072
+replace C 4 4 30 16 0x103 0x2ff => r=0 C=11,0,0,0,0,37,23,a6196be4cb84c756
+replace C 0 0 0 0 1 2 => r=0 C=11,0,0,0,0,37,23,a6196be4cb84c756
+remap C 0 0 37 23 0x99 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf
+remap D 5 5 30 25 0x98 => r=0 D=0,0,0,0,0,40,30,f9c6ccc1cb03e973
+remap D 30 25 50 50 0x97 => r=0 D=0,0,0,0,0,40,30,a84b0b341d49dd1d
+clip D 2 2 10 10 => r=0 D=0,0,1,2,2,10,10,a84b0b341d49dd1d
+remap D 0 0 40 30 0x96 => r=0 D=0,0,1,2,2,10,10,f6616a781fcfeead
+reset_clip D => r=0 D=0,0,0,0,0,40,30,f6616a781fcfeead
+remap A 0 0 37 23 0x95 => r=0 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092
+# Draws behind: an 8-bit surface onto 8 or 16 bits where they have the key.
+noise A 0x14 3 0x7c1f => A=24,0,0,0,0,37,23,b3d3839212b6e20c
+fill A 5 5 20 15 0x10 => r=0 A=24,0,0,0,0,37,23,ceb63499cfe62e9d
+fill A 25 2 35 20 0x20 => r=0 A=24,0,0,0,0,37,23,436de77619a0f67a
+behind C A 0 0 0 0 37 23 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,ee8e8896f3ad1a7c
+behind C A 3 2 20 4 30 30 0x20 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,a0100d9ec9a43f4d
+behind C A -4 -3 2 2 20 20 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,654bc08aa75ddd9a
+behind C A 0 0 -5 -5 37 23 0x20 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,e956c53076e10967
+behind C A 40 0 0 0 5 5 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,e956c53076e10967
+behind C A 0 0 40 40 5 5 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,e956c53076e10967
+behind C D 0 0 0 0 37 23 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf D=0,0,0,0,0,40,30,f6616a781fcfeead
+behind C D 5 5 10 10 25 25 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf D=0,0,0,0,0,40,30,f6616a781fcfeead
+behind C C 0 0 1 1 30 20 0xfe => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf C=11,0,0,0,0,37,23,6f0bedddaf7908bf
+behind A C 0 0 0 0 5 5 0x10 => r=23 A=24,0,0,0,0,37,23,e956c53076e10967 C=11,0,0,0,0,37,23,6f0bedddaf7908bf
+behind D A 0 0 0 0 40 30 0x10 => r=0 D=0,0,0,0,0,40,30,f6616a781fcfeead A=24,0,0,0,0,37,23,e956c53076e10967
+# Copies through the platform's blit.
+copy_rects A B 0 0 37 23 5 5 42 28 => r=0 A=24,0,0,0,0,37,23,e956c53076e10967 B=0,0,0,0,0,64,40,21169947768e66f4
+copy_rects B A 10 10 30 30 0 0 37 23 => r=0 B=0,0,0,0,0,64,40,21169947768e66f4 A=24,0,0,0,0,37,23,2fa2ca13ace162d1
+copy_rects C A 0 0 37 23 0 0 20 10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,94871b8ff62bab88
+copy_rects C D 0 0 37 23 2 2 39 25 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf D=0,0,0,0,0,40,30,f35799f491c176b9
+copy_rects A A 0 0 20 20 3 3 23 23 => r=0 A=24,0,0,0,0,37,23,8a8e2cbe61a5faa1 A=24,0,0,0,0,37,23,8a8e2cbe61a5faa1
+copy_effect A B => r=96
+# Surfaces drawn as sprites of their pixels (slot 0x84).
+objects => 10,Y
+draw A B 3 4 => r=0 A=24,0,0,0,0,37,23,8a8e2cbe61a5faa1 B=0,0,0,0,0,64,40,e9fa47bb657a0304 objects=10,Y
+draw A B -10 -5 => r=0 A=24,0,0,0,0,37,23,8a8e2cbe61a5faa1 B=0,0,0,0,0,64,40,922f74b4f60a5929 objects=10,Y
+draw A B 60 30 => r=0 A=24,0,0,0,0,37,23,8a8e2cbe61a5faa1 B=0,0,0,0,0,64,40,c11fba86b98fac61 objects=10,Y
+draw E A 2 1 => r=0 E=7,0,0,0,0,37,23,3471b5a4a3081c88 A=24,0,0,0,0,37,23,5ddb8f2ace7d88a8 objects=10,Y
+draw A A 2 1 => r=0 A=24,0,0,0,0,37,23,39c0f2051dbd55c7 A=24,0,0,0,0,37,23,39c0f2051dbd55c7 objects=10,Y
+draw A A -1 -2 => r=0 A=24,0,0,0,0,37,23,990c5ad198a7b9aa A=24,0,0,0,0,37,23,990c5ad198a7b9aa objects=10,Y
+draw C B 10 10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf B=0,0,0,0,0,64,40,fa500c0482a09e60 objects=10,Y
+draw C A -3 4 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,726e33c52e9b2a1a objects=10,Y
+draw C D 2 2 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf D=0,0,0,0,0,40,30,f35799f491c176b9 objects=10,Y
+draw C C 1 0 => r=0 C=11,0,0,0,0,37,23,8133b7541f580785 C=11,0,0,0,0,37,23,8133b7541f580785 objects=10,Y
+draw D C 5 5 => r=0 D=0,0,0,0,0,40,30,f35799f491c176b9 C=11,0,0,0,0,37,23,0d1dfde54a78d61a objects=10,Y
+objects => 10,Y
+# Sprites: made, copied, keyed and drawn.
+sprite K8 8 13 9 0x101 3 0xff 0xff - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 pixels=117
+sprite KQ 8 13 9 0x106 2 0xfe 0xff Q => r=0 KQ=255,13,9,13,8,117,e9e92730b41c18ef pixels=234
+sprite K16 16 13 9 0x102 3 0x1234 0x7fff - => r=0 K16=255,13,9,13,16,234,1fc78ac82a45f5bb pixels=351
+sprite_noise K16 0x103 3 0x1234 0x7fff => K16=255,13,9,13,16,234,c83b209d549b970d
+sprite_key K16 0x80001234 => K16=-2147478988,13,9,13,16,234,c83b209d549b970d
+sprite K16b 16 12 8 0x107 2 0x1234 0x7fff - => r=0 K16b=255,12,8,12,16,192,2a99493301375084 pixels=447
+sprite_noise K16b 0x108 0 0 0x7fff => K16b=255,12,8,12,16,192,58dd4e7f9bef6116
+sprite K16s 16 11 7 0x104 3 0x00ff 0x00fe - => r=0 K16s=255,11,7,11,16,154,0bbd0363676d31bf pixels=524
+sprite_noise K16s 0x109 3 0x00ff 0x00fe => K16s=255,11,7,11,16,154,1e0bae12c2527d4d
+sprite KX 24 3 3 0x10a 0 0 0xff - => r=1 KX=255,0,0,0,0,0,0000000000000000 pixels=524
+sprite KC 8 2 2 0x10b 0 0 0xff - => r=0 KC=255,2,2,2,8,4,ebf5745acfc4884e pixels=528
+sprite_copy KC K8 => KC=255,13,9,13,8,117,f43b7c0b322b8916 pixels=524
+sprite_copy KC KC => KC=255,0,0,0,8,0,cbf29ce484222325 pixels=407
+sprite_copy KC K16 => KC=-2147478988,13,9,13,16,234,c83b209d549b970d pixels=407
+sprite_release KC => r=0 KC=-2147478988,0,0,0,16,0,0000000000000000 pixels=290
+sprite_release KC => r=0 KC=-2147478988,0,0,0,16,0,0000000000000000 pixels=290
+sprite_palette KC Q => KC=-2147478988,0,0,0,16,0,0000000000000000
+objects => 17,KC
+noise A 0x15 3 0x7c1f => A=24,0,0,0,0,37,23,2633de39d26da10e
+noise B 0x23 2 0x7c1f => B=0,0,0,0,0,64,40,d636ae98ae23e2cc
+noise C 0x35 2 0xfe => C=11,0,0,0,0,37,23,87c24eee17319996
+sdraw K8 A 3 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,e08d9d239c88b849
+sdraw K8 A 30 18 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,4637bc029b8a1fea
+sdraw K8 A -5 -3 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,31b8b5c6b920fc67
+sdraw K8 A 40 40 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,31b8b5c6b920fc67
+sdraw K8 C 2 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,4d9b88ad2f30eebd
+sdraw K8 C 30 20 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,e8df86d20d515886
+sdraw K8 C -6 -2 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,a962e5c3aa6966c2
+sdraw KQ A 12 7 - => r=0 KQ=255,13,9,13,8,117,e9e92730b41c18ef A=24,0,0,0,0,37,23,b10e7dd381ed3049
+sdraw KQ A 12 7 P => r=0 KQ=255,13,9,13,8,117,e9e92730b41c18ef A=24,0,0,0,0,37,23,816282b6ac630b90
+sdirect K8 A 7 7 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,4074fb6ef5ed6cf9
+sdirect K8 C 7 7 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,5b66a249124af598
+sdirect KQ A 0 0 - => r=0 KQ=255,13,9,13,8,117,e9e92730b41c18ef A=24,0,0,0,0,37,23,1e35aeabc8bf8524
+sdraw K16 A 3 3 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=24,0,0,0,0,37,23,bd5e485434ad700e
+sdraw K16 A -4 15 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=24,0,0,0,0,37,23,503090ae599964ff
+sdraw K16 B 50 30 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d B=0,0,0,0,0,64,40,32e855ffec8c8c5e
+sdraw K16b A 10 2 - => r=0 K16b=32197,12,8,12,16,192,58dd4e7f9bef6116 A=24,0,0,0,0,37,23,b344d020b557186b
+sdraw K16b A 11 3 - => r=0 K16b=9760,12,8,12,16,192,58dd4e7f9bef6116 A=24,0,0,0,0,37,23,8f09b4dede5565b6
+sdraw K16b A 12 4 Q => r=0 K16b=23546,12,8,12,16,192,58dd4e7f9bef6116 A=24,0,0,0,0,37,23,a286a6506cf86334
+sdraw K16 C 0 0 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d C=11,0,0,0,0,37,23,b0c85c13bf99c169
+sdirect K16 A 0 0 - => r=23 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=24,0,0,0,0,37,23,a286a6506cf86334
+sdraw K8 - 0 0 - => r=7 K8=255,13,9,13,8,117,f43b7c0b322b8916
+sdraw KX A 0 0 - => r=7 KX=255,0,0,0,0,0,0000000000000000 A=24,0,0,0,0,37,23,a286a6506cf86334
+sdraw KC A 0 0 - => r=7 KC=-2147478988,0,0,0,16,0,0000000000000000 A=24,0,0,0,0,37,23,a286a6506cf86334
+skeyed K8 A 2 2 7 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,d035ea06a185ab86
+skeyed K8 A 20 12 -1 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,7f327265594ce3bf
+skeyed K8 A -3 -3 0x1234 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,b2593ded0f7ae920
+skeyed K8 C 2 2 9 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,9ac001714e2fd576
+skeyed K8 C 25 15 0x109 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,2965eab56a3b33b9
+skeyed K16 A 0 0 1 - => r=23 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=24,0,0,0,0,37,23,b2593ded0f7ae920
+sshaded K8 A 1 1 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,0310d757aebdd653
+sshaded K8 A 28 16 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=24,0,0,0,0,37,23,38174077854e9d54
+sshaded K8 C 1 1 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,2965eab56a3b33b9
+sshaded K16s A 2 3 - => r=0 K16s=255,11,7,11,16,154,1e0bae12c2527d4d A=25,0,0,0,0,37,23,6d4aab168210debf
+sshaded K16s A 30 20 - => r=0 K16s=255,11,7,11,16,154,1e0bae12c2527d4d A=26,0,0,0,0,37,23,b2b4c4bc01588228
+sshaded K16s C 2 3 - => r=23 K16s=255,11,7,11,16,154,1e0bae12c2527d4d C=11,0,0,0,0,37,23,2965eab56a3b33b9
+sfiltered K8 A 4 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,cea61ed97d367845
+sfiltered K8 A -2 15 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,16068e4bb8e3749f
+sfiltered K16 A 4 4 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=26,0,0,0,0,37,23,16068e4bb8e3749f
+sfiltered K8 C 4 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,2965eab56a3b33b9
+stint K8 A 2 2 0.5 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,6bb462d683bd724f
+stint K8 A 2 2 0.5 - 1 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,1f91ab3dc4ed66d0
+stint K8 A 5 5 0 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,1f91ab3dc4ed66d0
+stint K8 A 5 5 0.03 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,1f91ab3dc4ed66d0
+stint K8 A 5 5 0.04 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,23452171c403509b
+stint K8 A 5 5 0.09375 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,2845e218e88a84a1
+stint K8 A 5 5 0.1 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,bd18f9c21ca10fc6
+stint K8 A 5 5 0.2 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,5e54a0a06af720f5
+stint K8 A 5 5 0.3 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,a64e999899e4edfd
+stint K8 A 5 5 0.4 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,8baff69b3ed1edac
+stint K8 A 5 5 0.6 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,26d9f4bfb68378bb
+stint K8 A 5 5 0.7 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,f9bcfeb1a2777c69
+stint K8 A 5 5 0.8 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,d1991d513f12ea96
+stint K8 A 5 5 0.9 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,d1991d513f12ea96
+stint K8 A 5 5 0.97 - 0x100 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,d1991d513f12ea96
+stint K8 A 5 5 1 - 0x101 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,d1991d513f12ea96
+stint K8 A 25 15 nan Q 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,e2e6a63b4f67d45d
+stint K8 A 5 5 -0.5 - 0 => r=3 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,e2e6a63b4f67d45d
+stint K8 A 5 5 1.5 - 0 => r=3 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,e2e6a63b4f67d45d
+stint K8 C 5 5 0.5 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,2965eab56a3b33b9
+stint K16 A 5 5 0.5 - 0 => r=23 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=26,0,0,0,0,37,23,e2e6a63b4f67d45d
+# Scaled and mirrored walks.
+scale 3 3 2 => r=3 3,3,2
+sdraw K8 A 2 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,71bc648140cba85f
+sdraw K8 A 25 15 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,064290aa92dc07b9
+sdraw K8 C 1 1 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,a6478cb15f43efac
+sdraw K16 A 1 1 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=25,0,0,0,0,37,23,064290aa92dc07b9
+skeyed K8 C 3 3 9 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,1da872006117a05f
+skeyed K8 A 3 3 9 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=25,0,0,0,0,37,23,9dc40aa0caad46de
+sshaded K8 A 0 0 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=25,0,0,0,0,37,23,d3b4d78f0241208d
+sshaded K16s A 0 0 - => r=0 K16s=255,11,7,11,16,154,1e0bae12c2527d4d A=26,0,0,0,0,37,23,d3b4d78f0241208d
+sfiltered K8 A 6 6 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,9563dd966474fffe
+stint K8 A 3 3 0.5 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=26,0,0,0,0,37,23,eb1902f2cfae9fef
+sblend K8 E A 2 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=6,0,0,0,0,37,23,3471b5a4a3081c88 A=27,0,0,0,0,37,23,eb1902f2cfae9fef
+scale 1 2 2 => r=1 1,2,2
+sdraw K8 A 0 0 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,be1dee0bed0123c2
+sdraw K8 C 0 0 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,74d060c188a53889
+sdraw K8 A 30 3 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,bd80d55e2d56ae20
+scale 2 1 2 => r=2 2,1,2
+sdraw K8 A 0 0 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,06bc678995631527
+scale -3 2 2 => r=4294967293 -3,2,2
+sdraw K8 A 4 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,3611f9b1e0dc6e5e
+sdraw K8 C 4 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,08a5a6b8aaf47b51
+# Mirrored walks: unscaled, each row read backwards from its first pixel,
+# or the rows upwards from the first; scaled in y, the rows downwards from
+# the last. Kept within the sprite's pixels so out-of-bounds memory is not
+# read.
+scale -1 1 1 => r=4294967295 -1,1,1
+sdraw K8 A 3 -2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,7f229f9ba1e07eb0
+sdraw K8 C 3 -2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,3f782a2e8fdb1f42
+skeyed K8 A 20 -3 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,47cbc10841254df9
+sfiltered K8 A 10 -1 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,c8f76f2cd9e71021
+scale 1 -1 1 => r=1 1,-1,1
+sdraw K8 A 3 -6 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,8bb00087b0fb6948
+sdraw K8 C 20 -6 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,02788837710af615
+stint K8 A 5 -7 0.5 - 0 => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,dd780a2c3f66c0d9
+scale -1 -1 1 => r=4294967295 -1,-1,1
+sdraw K8 A 3 -6 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,73dbbd27ccd12636
+scale 3 -3 2 => r=3 3,-3,2
+clip A 0 0 37 2 => r=0 A=27,0,1,0,0,37,2,73dbbd27ccd12636
+sdraw K8 A 0 -12 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,1,0,0,37,2,8f062813cb83d11a
+clip C 0 0 37 1 => r=0 C=11,0,1,0,0,37,1,02788837710af615
+sdraw K8 C 2 -12 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,1,0,0,37,1,eaf72372c5d1a9d9
+reset_clip A => r=0 A=27,0,0,0,0,37,23,8f062813cb83d11a
+reset_clip C => r=0 C=11,0,0,0,0,37,23,eaf72372c5d1a9d9
+scale 5 7 3 => r=5 5,7,3
+sdraw K8 A 1 1 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,855c25193399be69
+sdraw K8 C 9 5 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,fe7bc34b3f1938ec
+skeyed K8 A 2 2 3 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,5bf439155ee5a8f2
+sfiltered K8 A 2 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=27,0,0,0,0,37,23,5c18591623e46651
+scale -1 1 1 => r=4294967295 -1,1,1
+sdraw K16 A 3 3 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=26,0,0,0,0,37,23,5c18591623e46651
+sshaded K16s A 2 2 - => r=0 K16s=255,11,7,11,16,154,1e0bae12c2527d4d A=26,0,0,0,0,37,23,5c18591623e46651
+scale 1 -1 1 => r=1 1,-1,1
+sdraw K16 A 3 3 - => r=0 K16=-2147478988,13,9,13,16,234,c83b209d549b970d A=25,0,0,0,0,37,23,5c18591623e46651
+scale 1 1 2 => r=1 1,1,2
+sblend_scaled K8 E A 2 2 1 1 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=7,0,0,0,0,37,23,3471b5a4a3081c88 A=26,0,0,0,0,37,23,4107423208bd7c32
+sblend_scaled K8 E A 20 10 1 1 2 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=8,0,0,0,0,37,23,3471b5a4a3081c88 A=27,0,0,0,0,37,23,a8a8656cddc117bf
+sblend_scaled K8 E A -2 -2 1 1 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=9,0,0,0,0,37,23,3471b5a4a3081c88 A=28,0,0,0,0,37,23,141c60196ac98926
+sblend_scaled K8 E A 2 2 1 2 2 - => r=1 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=9,0,0,0,0,37,23,3471b5a4a3081c88 A=28,0,0,0,0,37,23,141c60196ac98926
+sblend_scaled K8 E A 2 2 -1 -1 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=10,0,0,0,0,37,23,3471b5a4a3081c88 A=29,0,0,0,0,37,23,141c60196ac98926
+scale 1 1 1 => r=1 1,1,1
+# Alpha, masked and blended draws.
+sprite AL 8 13 9 0x105 4 0xff 0xff - => r=0 AL=255,13,9,13,8,117,86d05c4f63ba2f69 pixels=407
+sprite M 8 13 9 0x10c 4 0xff 0xff - => r=0 M=255,13,9,13,8,117,6fe3aee879bfc684 pixels=524
+noise A 0x16 3 0x7c1f => A=29,0,0,0,0,37,23,186b883266eae361
+noise E 0x57 3 0x7c1f => E=10,0,0,0,0,37,23,a5fc5e6b88936c6a
+noise F 0x67 4 0x7c1f => F=0,0,0,0,0,50,30,cf0bc398b52f2e6c
+salpha K8 AL E A 3 3 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=9,0,0,0,0,37,23,a5fc5e6b88936c6a A=30,0,0,0,0,37,23,2fdce2c8c4d9d1c5
+salpha K8 AL E A 30 20 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=8,0,0,0,0,37,23,a5fc5e6b88936c6a A=31,0,0,0,0,37,23,d6a042e189cfe0bf
+salpha K8 AL E A -4 -2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=7,0,0,0,0,37,23,a5fc5e6b88936c6a A=32,0,0,0,0,37,23,faf5e9963b95c253
+salpha K8 AL A A 5 5 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=32,0,0,0,0,37,23,1a6db66b55e2c17a A=32,0,0,0,0,37,23,1a6db66b55e2c17a
+salpha K8 AL E A 50 50 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=32,0,0,0,0,37,23,1a6db66b55e2c17a
+salpha K16 AL E A 0 0 - => r=23 K16=-2147478988,13,9,13,16,234,c83b209d549b970d E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=32,0,0,0,0,37,23,1a6db66b55e2c17a
+salpha K8 AL C A 0 0 - => r=23 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,fe7bc34b3f1938ec A=32,0,0,0,0,37,23,1a6db66b55e2c17a
+smasked K8 M F 2 2 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 F=1,0,0,0,0,50,30,a4d9e530d16fb5b6 rgb=98,248,228
+smasked KQ M F 30 10 - => r=0 KQ=255,13,9,13,8,117,e9e92730b41c18ef F=2,0,0,0,0,50,30,95ad1988b9a7aa74 rgb=217,108,197
+smasked K8 M F 20 25 Q => r=27 K8=255,13,9,13,8,117,f43b7c0b322b8916 F=3,0,0,0,0,50,30,f21a99d03468e584 rgb=107,63,120
+smasked K16 M F 0 0 Q => r=23 K16=-2147478988,13,9,13,16,234,c83b209d549b970d F=3,0,0,0,0,50,30,f21a99d03468e584 rgb=107,63,120
+smasked K8 M C 0 0 Q => r=23 K8=255,13,9,13,8,117,f43b7c0b322b8916 C=11,0,0,0,0,37,23,fe7bc34b3f1938ec rgb=107,63,120
+# The masked draw's stop lets its last pixel lie just past a surface of even
+# width: those 2 out-of-bounds bytes are omitted.
+surface G 40 30 16 => r=0 G=0,0,0,0,0,40,30,89290f58593c8ea5
+noise G 0x68 0 0 => G=0,0,0,0,0,40,30,ecaa34432c50d90a
+sprite KF 8 13 9 0x10d 0 0 0xff Q => r=0 KF=255,13,9,13,8,117,7dc201564f5fc50f pixels=641
+sprite MF 8 13 9 0x10e 0 0 0xff - => r=0 MF=255,13,9,13,8,117,904efbbf73337eeb pixels=758
+smasked KF MF G 28 22 - => r=27 KF=255,13,9,13,8,117,7dc201564f5fc50f G=1,0,0,0,0,40,30,a45992d1d9e6f28b rgb=0,0,0
+smasked KF MF G 3 2 - => r=0 KF=255,13,9,13,8,117,7dc201564f5fc50f G=2,0,0,0,0,40,30,f85b15c84ee2492f rgb=20,110,96
+sblend K8 E A 2 2 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=34,0,0,0,0,37,23,7473de3ec5774864
+sblend K8 E A 30 18 Q => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=36,0,0,0,0,37,23,f1c6fdf4df897ef7
+sblend K8 E A -5 -4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=38,0,0,0,0,37,23,dda1da9ae048638c
+sblend K8 A A 4 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=40,0,0,0,0,37,23,86d7f80abba47358 A=40,0,0,0,0,37,23,86d7f80abba47358
+sblend K8 E A 60 60 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=41,0,0,0,0,37,23,86d7f80abba47358
+sblend KQ E A 0 0 - => r=0 KQ=255,13,9,13,8,117,e9e92730b41c18ef E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=43,0,0,0,0,37,23,233a943973744e08
+# Fonts and text.
+measuring 1 => r=0
+font F1 ahem.ttf Ahem 16 0 => r=0 16,13,0,13,3
+width F1 XpX => r=48
+font F2 tinos.ttf Tinos 13 0 => r=0 16,10,2,12,3
+width F2 Tinos => r=50
+font_make F1 Ahem 11 1 => r=0 11,9,0,9,2
+font_make F1 Ahem 9 6 => r=0 9,7,0,7,2
+font F3 missing.ttf Missing 12 0 => r=28 0,0,0,0,0
+font F4 tinos.ttf Tinos 0 7 => r=0 15,9,2,11,3
+select A F1 => A=43,0,0,0,0,37,23,233a943973744e08
+text_rgb A 255 0 0 => A=43,0,0,0,0,37,23,233a943973744e08
+text A 2 15 XpX => A=43,0,0,0,0,37,23,d20244d95bb26979
+text_rgb A 10 200 30 => A=43,0,0,0,0,37,23,d20244d95bb26979
+text A -3 22 pXpX => A=43,0,0,0,0,37,23,c913c787497191b0
+select A F2 => A=43,0,0,0,0,37,23,c913c787497191b0
+text A 1 10 Tinos => A=43,0,0,0,0,37,23,c913c787497191b0
+select C F1 => C=11,0,0,0,0,37,23,fe7bc34b3f1938ec
+text_index C 5 => C=11,0,0,0,0,37,23,fe7bc34b3f1938ec
+text C 1 12 XX => C=11,0,0,0,0,37,23,7b33da1f03b08db1
+text_index C 300 => C=11,0,0,0,0,37,23,7b33da1f03b08db1
+text C 20 20 Xp => C=11,0,0,0,0,37,23,9f9236f8dd5bbff8
+text_rgb C 0 255 0 => C=11,0,0,0,0,37,23,9f9236f8dd5bbff8
+text C 5 5 X => C=11,0,0,0,0,37,23,dec0a503b9cc93d4
+deselect A => A=43,0,0,0,0,37,23,c913c787497191b0
+text A 2 20 XX => A=43,0,0,0,0,37,23,de0361aac1ed7d2f
+clip A 3 3 20 20 => r=0 A=43,0,1,3,3,20,20,de0361aac1ed7d2f
+select A F4 => A=43,0,1,3,3,20,20,de0361aac1ed7d2f
+text A 0 18 XpX => A=43,0,1,3,3,20,20,de0361aac1ed7d2f
+reset_clip A => r=0 A=43,0,0,0,0,37,23,de0361aac1ed7d2f
+measuring 0 => r=0
+width F1 XpX => r=0
+measuring 0 => r=0
+measuring 1 => r=0
+measuring 1 => r=0
+width F2 Tinos => r=50
+# Deletions, and graphsy's Release of every object left.
+objects => 26,F4
+delete K16b => 25,K16
+objects => 25,K16
+draw A B 0 0 => r=0 A=43,0,0,0,0,37,23,de0361aac1ed7d2f B=0,0,0,0,0,64,40,eeb5d56787620cf1 objects=25,F4
+objects => 25,F4
+delete D => 24,C
+objects => 24,C
+delete F2 => 23,F1
+objects => 23,F1
+delete Q => 22,P
+objects => 22,P
+release => 0

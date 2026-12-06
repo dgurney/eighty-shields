@@ -1,0 +1,31 @@
+[package]
+name = "civ3-app"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# `src/main.rs` is the launcher's module, not a binary.
+autobins = false
+
+[features]
+debug-overlay = ["civ3-window/debug-overlay"]
+
+[dependencies]
+civ3-autotest = { path = "../../platform/autotest" }
+civ3-base = { path = "../base" }
+civ3-core = { path = "../../platform/core" }
+civ3-engine = { path = "../engine" }
+civ3-game = { path = "../game" }
+civ3-io = { path = "../../platform/io" }
+civ3-jgl = { path = "../jgl" }
+civ3-movie = { path = "../../platform/movie" }
+civ3-ui = { path = "../ui" }
+civ3-window = { path = "../../platform/window" }
+
+[target.'cfg(windows)'.dependencies]
+dunce = "1"
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+civ3-game = { path = "../game", features = ["testing"] }

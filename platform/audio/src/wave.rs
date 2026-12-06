@@ -497,7 +497,7 @@ impl Wave {
 				}
 			}
 		}
-		// DirectSound keeps the SetVolume level in +0x1d8 for Ramp(-1, ...).
+		// DirectSound keeps the SetVolume level in +0x1d8 for Ramp(-1,...).
 		if !self.is_direct_sound() {
 			self.cur16 = (self.level * 65536.0) as i32;
 		}

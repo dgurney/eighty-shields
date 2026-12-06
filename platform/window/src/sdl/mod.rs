@@ -4,9 +4,10 @@ pub mod automation;
 mod dialog;
 mod gpu;
 mod renderer;
+pub mod start;
 mod video;
 
-pub use dialog::{choose_file, message_box, no_file_dialog, warn_file};
+pub use dialog::{choose_file, message_box, no_file_dialog, warn, warn_file};
 pub use gpu::Gpu;
 pub use renderer::Renderer;
 pub use video::{Desktop, Window, is_main_thread};

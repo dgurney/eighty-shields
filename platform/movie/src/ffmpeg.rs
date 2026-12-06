@@ -1,11 +1,76 @@
 // Owns FFmpeg handles and lends slices of decoded frames to the playback code.
-use std::ffi::{CStr, CString};
+use std::cell::Cell;
+use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fmt;
 use std::marker::PhantomData;
 use std::ptr::{self, NonNull};
 use std::slice;
 
 use ffmpeg_sys_next as av;
+
+// How the platform's C ABI passes a va_list, as the bindings type a log
+// callback's: x86-64 System V decays its one-element array to a pointer.
+#[cfg(all(target_arch = "x86_64", not(windows)))]
+type VaList = *mut av::__va_list_tag;
+#[cfg(not(all(target_arch = "x86_64", not(windows))))]
+type VaList = av::va_list;
+
+unsafe extern "C" fn log_line(
+	context: *mut c_void,
+	level: c_int,
+	format: *const c_char,
+	args: VaList,
+) {
+	if level > av::AV_LOG_WARNING as c_int {
+		return;
+	}
+	thread_local! {
+		static PREFIX: Cell<c_int> = const { Cell::new(1) };
+	}
+	let mut line = [0 as c_char; 512];
+	let mut prefix = PREFIX.get();
+	// SAFETY: FFmpeg passes the message's format and arguments through, and
+	// formats at most the line's size, NUL-terminated.
+	let text = unsafe {
+		av::av_log_format_line2(
+			context,
+			level,
+			format,
+			args,
+			line.as_mut_ptr(),
+			line.len() as c_int,
+			&mut prefix,
+		);
+		CStr::from_ptr(line.as_ptr())
+	};
+	PREFIX.set(prefix);
+	let text = text.to_bytes();
+	let end = text
+		.iter()
+		.rposition(|&byte| byte != b'\n' && byte != b' ')
+		.map_or(0, |i| i + 1);
+	if end != 0 {
+		civ3_core::log::log(
+			civ3_core::log::Level::Warn,
+			format_args!("ffmpeg: {}", String::from_utf8_lossy(&text[..end])),
+		);
+	}
+}
+
+// FFmpeg's warnings and errors go to the platform's log.
+pub(crate) fn init_log() {
+	static ONCE: std::sync::Once = std::sync::Once::new();
+	// SAFETY: the callback has the signature FFmpeg calls it with.
+	ONCE.call_once(|| unsafe { av::av_log_set_callback(Some(log_line)) });
+}
+
+// FFmpeg's version, as its build names it.
+pub(crate) fn version() -> String {
+	// SAFETY: FFmpeg returns a static NUL-terminated string.
+	unsafe { CStr::from_ptr(av::av_version_info()) }
+		.to_string_lossy()
+		.into_owned()
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Error(i32);

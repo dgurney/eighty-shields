@@ -139,7 +139,7 @@ pub fn get(file: &[u8], section: &[u8], key: &[u8]) -> Option<Vec<u8>> {
 }
 
 pub fn set(file: &[u8], section: &[u8], key: &[u8], value: &[u8]) -> bool {
-	crate::effect(c"ini::set");
+	crate::effect("ini::set");
 	// Serialize read-modify-write with other INI operations.
 	INI.lock()
 		.unwrap()

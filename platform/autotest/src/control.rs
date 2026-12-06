@@ -127,7 +127,8 @@ impl Control {
 		let Some(client) = &self.client else {
 			return;
 		};
-		// Rust 1.88 can write Unix streams without suppressing SIGPIPE on Linux.
+		// The standard library writes Unix streams without suppressing SIGPIPE
+		// on Linux.
 		#[cfg(not(target_vendor = "apple"))]
 		let flags = SendFlags::NOSIGNAL;
 		#[cfg(target_vendor = "apple")]

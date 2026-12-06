@@ -12,7 +12,9 @@ pub(crate) fn current_thread_id() -> u32 {
 	ID.get()
 }
 
-pub(crate) fn attach_thread_id() -> u32 {
+// The calling thread's id, which window ownership, message queues and named
+// mutexes share; a host worker outside the game's threads has 0.
+pub fn attach_thread_id() -> u32 {
 	static NEXT_ID: AtomicU32 = AtomicU32::new(0x100);
 	ID.with(|slot| {
 		if slot.get() == 0 {

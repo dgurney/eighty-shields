@@ -11,8 +11,7 @@
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "CMAKE_C_COMPILER": "clang",
-        "CMAKE_CXX_COMPILER": "clang++"
+        "CMAKE_C_COMPILER": "clang"
       },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
@@ -51,7 +50,7 @@
       "name": "ios-release",
       "inherits": "ios",
       "displayName": "iOS release",
-      "description": "The iOS app built with -O3 and link-time optimisation.",
+      "description": "The iOS app built with link-time optimisation (CIV3_RELEASE).",
       "binaryDir": "${sourceDir}/build-ios-release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",

@@ -20,7 +20,7 @@
 # The games left at the end quit, the host last.
 #
 # A game plays only during its steps, and what another sent reaches it at its
-# next step (platform/host/net.h). The game's simultaneous moves advance only
+# next step (platform/net/src/process.rs, `dispatch`). The game's simultaneous moves advance only
 # while every game gets time, so the scripts give the games short waits in
 # turn after each action ($(both n ms)), and no game waits long alone: the
 # game drops a player it has waited on for 60 s (0x0047ddb0). Popups and menus
@@ -64,7 +64,7 @@
 #   timeout (`net wait`), and her game says that Lincoln has left the game.
 # - wide: saves/rome_multiplayer.SAV loaded through the staging screen as in
 #   lan, so that as many kinds of message as practical are sent and handled
-#   (civ3/include/civ3/net/message.h). Alice renames a unit and fortifies it,
+#   (crates/game/src/net/message.rs). Alice renames a unit and fortifies it,
 #   renames Rome, changes its production twice, establishes an embassy in
 #   Washington from the city's menu (espionage), moves the domestic
 #   advisor's slider twice (rates) and starts a revolution (Shift+G). Bob renames a unit,
@@ -124,7 +124,8 @@
 def both n ms = $n*{ab: wait $ms;}
 def hover g x y = $g: move $x $y;wait 200;click $x $y;wait idle;
 def r g = $g: key RETURN;wait idle;
-# Ending a turn: the game reads Shift's state as Return comes (main_screen.cpp).
+# Ending a turn: the game reads Shift's state as Return comes
+# (crates/ui/src/main/main_screen.rs).
 def ends g = $g: keydown shift;wait 100;key RETURN;wait 100;keyup shift;
 
 lobby = ab: wait idle;click 287 635;wait idle;click 287 635;wait idle;click 338 243;wait idle;click 669 323;wait idle;key ctrl+a;a: type Alice;b: type Bob

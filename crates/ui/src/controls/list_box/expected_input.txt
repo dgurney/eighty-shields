@@ -1,0 +1,23 @@
+down -> 1: sel 1 top 1 hov -1 mx -1 my -1
+down -> 1: sel 2 top 2 hov -1 mx -1 my -1
+up -> 1: sel 1 top 1 hov -1 mx -1 my -1
+left -> 0: sel 1 top 1 hov -1 mx -1 my -1
+numpad 0 -> 0: sel 1 top 1 hov -1 mx -1 my -1
+C -> 1: sel 2 top 2 hov -1 mx -1 my -1
+e -> 1: sel 4 top 4 hov -1 mx -1 my -1
+z -> 0: sel 4 top 4 hov -1 mx -1 my -1
+wheel up -> 0: sel 4 top 3 hov -1 mx -1 my -1
+wheel down -> 0: sel 4 top 4 hov -1 mx -1 my -1
+wheel at the end -> 0: sel 4 top 4 hov -1 mx -1 my -1
+scroll row 2 -> 0: sel 4 top 2 hov -1 mx -1 my -1
+scroll column 3 -> 0: sel 4 top 3 hov -1 mx -1 my -1
+chosen -> 0: sel 4 top 3 hov -1 mx -1 my -1
+press 5 30 -> 0: sel 4 top 0 hov -1 mx 5 my 30
+press 5 1 -> 0: sel 4 top 0 hov -1 mx 5 my 1
+press 5 30 shown 5 -> 0: sel 2 top 0 hov -1 mx 5 my 30
+press 5 200 -> 0: sel 4 top 0 hov -1 mx 5 my 200
+press columns 50 15 -> 0: sel 3 top 0 hov -1 mx 50 my 15
+right -> 1: sel 4 top 2 hov -1 mx -1 my -1
+right -> 1: sel 4 top 4 hov -1 mx -1 my -1
+left -> 1: sel 2 top 2 hov -1 mx -1 my -1
+up -> 1: sel 1 top -2 hov -1 mx -1 my -1

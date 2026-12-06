@@ -1,0 +1,73 @@
+list free=-1 count=0 last=29 capacity=32
+tile 0 unit=-1
+tile 1 unit=28
+tile 2 unit=10
+tile 3 unit=-1
+tile 4 unit=-1
+tile 5 unit=-1
+tile 6 unit=19
+tile 7 unit=-1
+tile 8 unit=26
+tile 9 unit=8
+tile 10 unit=23
+tile 11 unit=24
+tile 12 unit=21
+tile 13 unit=18
+tile 14 unit=-1
+tile 15 unit=-1
+tile 16 unit=-1
+tile 17 unit=-1
+tile 18 unit=-1
+tile 19 unit=-1
+tile 20 unit=-1
+tile 21 unit=-1
+tile 22 unit=12
+tile 23 unit=29
+tile 24 unit=4
+tile 25 unit=25
+tile 26 unit=6
+tile 27 unit=-1
+tile 28 unit=27
+tile 29 unit=17
+tile 30 unit=2
+tile 31 unit=-1
+unit 0 army=9 has=e64f7f59 mmp=12 mhp=10 att=2 def=5 ml=8 leader=1 bonus=0,0 fort=0 in=-1 carried=1 ign=27dd imp=02db ashore=1,1 see=14212e5 vis=1f land=078 hold=1:2,8,-1,-1,-1 cap=-1
+unit 1 army=-1 has=e4095e10 mmp=9 mhp=7 att=2 def=2 ml=1 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=055d imp=0200 ashore=0,0 see=1008216 vis=1f land=000 hold=0:3,4,-1,-1,-1 cap=0
+unit 2 army=-1 has=1fa80def mmp=6 mhp=6 att=6 def=1 ml=0 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=29bb imp=02db ashore=1,1 see=1ffffff vis=1e land=000 hold=1:6,8,-1,-1,-1 cap=0
+unit 3 army=-1 has=5dc1a147 mmp=3 mhp=2 att=7 def=1 ml=3 leader=0 bonus=0,0 fort=0 in=-1 carried=2 ign=1e5e imp=02db ashore=1,1 see=14216e5 vis=1f land=0f8 hold=1:1,8,-1,-1,-1 cap=3
+unit 4 army=-1 has=97e19418 mmp=3 mhp=8 att=3 def=0 ml=0 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=34d9 imp=0200 ashore=0,0 see=08683b9 vis=1f land=000 hold=0:1,7,3,-1,3 cap=0
+unit 5 army=-1 has=e4095e10 mmp=9 mhp=7 att=2 def=5 ml=5 leader=1 bonus=0,0 fort=0 in=0 carried=0 ign=055d imp=0200 ashore=0,0 see=14212e5 vis=1f land=000 hold=1:2,8,-1,-1,-1 cap=0
+unit 6 army=-1 has=2fa10f1d mmp=3 mhp=5 att=4 def=4 ml=4 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=1d24 imp=02db ashore=0,0 see=070e357 vis=1f land=000 hold=0:5,7,2,-1,2 cap=0
+unit 7 army=-1 has=fe6ab58e mmp=6 mhp=1 att=4 def=3 ml=8 leader=1 bonus=0,0 fort=50 in=-1 carried=0 ign=2f4f imp=0200 ashore=0,0 see=14212e5 vis=1f land=000 hold=1:1,8,-1,-1,-1 cap=0
+unit 8 army=-1 has=1fa80def mmp=6 mhp=6 att=6 def=1 ml=0 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=29bb imp=02db ashore=1,1 see=1ffffff vis=e land=000 hold=0:3,3,2,-1,2 cap=0
+unit 9 army=-1 has=fe6ab58e mmp=6 mhp=1 att=4 def=1 ml=0 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=2f4f imp=0200 ashore=0,0 see=0fd04c0 vis=16 land=000 hold=0:0,3,0,-1,0 cap=0
+unit 10 army=-1 has=5070bbbb mmp=3 mhp=2 att=5 def=5 ml=5 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=3049 imp=02db ashore=0,0 see=1ffffff vis=6 land=000 hold=0:5,1,1,-1,1 cap=0
+unit 11 army=-1 has=1fa80def mmp=6 mhp=6 att=6 def=1 ml=8 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=29bb imp=02db ashore=1,1 see=1ffffff vis=1e land=000 hold=0:7,6,-1,-1,-1 cap=0
+unit 12 army=-1 has=97e19418 mmp=3 mhp=4 att=3 def=0 ml=1 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=34d9 imp=0200 ashore=0,0 see=030f88b vis=1f land=000 hold=0:6,6,-1,-1,-1 cap=0
+unit 13 army=-1 has=a24f7f49 mmp=6 mhp=17 att=4 def=1 ml=6 leader=1 bonus=1,0 fort=50 in=-1 carried=3 ign=22d4 imp=02db ashore=0,1 see=14212e5 vis=1f land=078 hold=1:2,8,-1,-1,-1 cap=-1
+unit 14 army=-1 has=97e19418 mmp=3 mhp=8 att=3 def=0 ml=0 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=34d9 imp=0200 ashore=0,0 see=0e466a7 vis=1f land=000 hold=0:5,3,-1,-1,-1 cap=0
+unit 15 army=-1 has=5070bbbb mmp=3 mhp=2 att=5 def=2 ml=0 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=3049 imp=02db ashore=0,0 see=1ffffff vis=1f land=000 hold=1:1,8,-1,-1,-1 cap=0
+unit 16 army=-1 has=1fa80def mmp=6 mhp=2 att=6 def=1 ml=1 leader=1 bonus=1,0 fort=50 in=13 carried=0 ign=29bb imp=02db ashore=1,1 see=1ffffff vis=1f land=000 hold=1:2,8,-1,-1,-1 cap=0
+unit 17 army=-1 has=e4095e10 mmp=9 mhp=3 att=2 def=2 ml=10 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=055d imp=0200 ashore=0,0 see=0be7f86 vis=1f land=000 hold=1:3,8,-1,-1,-1 cap=0
+unit 18 army=-1 has=271d670a mmp=2 mhp=3 att=6 def=3 ml=4 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=3b22 imp=0200 ashore=0,0 see=1008216 vis=1f land=000 hold=0:4,4,-1,-1,-1 cap=-1
+unit 19 army=-1 has=5aa3fcb4 mmp=3 mhp=7 att=1 def=3 ml=0 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=3ea5 imp=0200 ashore=0,0 see=1ffffff vis=16 land=000 hold=0:6,2,1,-1,1 cap=0
+unit 20 army=-1 has=5aa3fcb4 mmp=3 mhp=7 att=1 def=1 ml=3 leader=0 bonus=1,0 fort=50 in=13 carried=0 ign=3ea5 imp=0200 ashore=0,0 see=1ffffff vis=1f land=000 hold=1:2,8,-1,-1,-1 cap=0
+unit 21 army=-1 has=5070bbbb mmp=3 mhp=6 att=5 def=5 ml=1 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=3049 imp=02db ashore=0,0 see=1ffffff vis=1e land=000 hold=0:1,4,-1,-1,-1 cap=0
+unit 22 army=-1 has=2fa10f1d mmp=3 mhp=1 att=4 def=2 ml=0 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=1d24 imp=02db ashore=0,0 see=11d020a vis=1f land=000 hold=0:3,7,1,-1,1 cap=0
+unit 23 army=-1 has=97e19418 mmp=3 mhp=4 att=3 def=0 ml=1 leader=0 bonus=0,0 fort=50 in=-1 carried=0 ign=34d9 imp=0200 ashore=0,0 see=0e466a7 vis=1f land=000 hold=0:5,3,-1,-1,-1 cap=0
+unit 24 army=-1 has=97e19418 mmp=3 mhp=4 att=3 def=0 ml=1 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=34d9 imp=0200 ashore=0,0 see=0fd04c0 vis=1f land=000 hold=0:0,3,0,-1,0 cap=0
+unit 25 army=-1 has=1fa80def mmp=6 mhp=6 att=6 def=1 ml=0 leader=1 bonus=0,0 fort=0 in=-1 carried=0 ign=29bb imp=02db ashore=1,1 see=1ffffff vis=1e land=000 hold=0:4,7,2,-1,2 cap=0
+unit 26 army=-1 has=e4095e10 mmp=9 mhp=3 att=2 def=2 ml=10 leader=1 bonus=0,0 fort=50 in=-1 carried=0 ign=055d imp=0200 ashore=0,0 see=16a9889 vis=1f land=000 hold=0:1,3,0,-1,0 cap=0
+unit 27 army=-1 has=2fa10f1d mmp=3 mhp=5 att=4 def=2 ml=0 leader=0 bonus=1,0 fort=50 in=13 carried=0 ign=1d24 imp=02db ashore=0,0 see=14212e5 vis=1f land=000 hold=1:2,8,-1,-1,-1 cap=0
+unit 28 army=-1 has=5dc1a147 mmp=3 mhp=6 att=7 def=1 ml=0 leader=0 bonus=0,0 fort=0 in=-1 carried=0 ign=1e5e imp=02db ashore=1,1 see=08e4ae2 vis=1f land=000 hold=0:4,1,1,-1,1 cap=3
+unit 29 army=-1 has=5aa3fcb4 mmp=3 mhp=3 att=1 def=1 ml=5 leader=0 bonus=0,0 fort=50 in=-1 carried=0 ign=3ea5 imp=0200 ashore=0,0 see=1ffffff vis=6 land=000 hold=0:0,6,0,-1,0 cap=0
+corners -1 1 2 2 2 2 2 2 2 2 1
+corners 0 2 2 2 3 4 3 2 3 3 2
+corners 1 2 3 3 2 3 3 3 3 4 2
+corners 2 2 4 3 4 4 4 4 3 3 2
+corners 3 2 4 4 4 4 4 4 4 4 2
+corners 4 2 4 3 4 4 4 4 3 3 2
+corners 5 2 4 4 3 4 4 4 3 3 2
+corners 6 2 4 4 4 4 4 4 3 3 2
+corners 7 2 3 3 3 3 3 4 4 3 2
+corners 8 1 2 2 1 1 2 2 2 2 1

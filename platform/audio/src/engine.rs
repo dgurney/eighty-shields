@@ -3,13 +3,54 @@ use slotmap::{SlotMap, new_key_type};
 use crate::amb::{FrameClock, MidiCommand, Sequence, Sequencer};
 use crate::amb_file::AmbLoad;
 use crate::assets::WaveData;
-use crate::bridge::ffi::{Call, ControlValues, Device, Kind, Op};
 use crate::mixer::{Mixer, Playlist, WaveCommand, WaveId};
+use crate::sound::{ControlValues, Device, Kind};
 use crate::wave::{ACTIVE, DEFERRED, LOOP, Wave};
 use crate::{GuestPath, Level, RATE, log, result};
 
 new_key_type! {
 	pub(crate) struct SoundId;
+}
+
+// A method of sound.dll's objects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Op {
+	Load,
+	LoadFromStream,
+	Unload,
+	IsLoaded,
+	Play,
+	Stop,
+	IsPlaying,
+	IsLooping,
+	LengthMs,
+	SetVolume,
+	SetPan,
+	SetPitch,
+	SetFrequency,
+	SetLoop,
+	SetStartDelay,
+	SetFlags,
+	Flags,
+	Type,
+	SetFadeTime,
+	SetFadeUpTime,
+	StartFade,
+	Fade,
+	QueueTrack,
+	IsBusy,
+	SetMusicVolume,
+	SetFrame,
+	Destroy,
+}
+
+// A call of a method, with its arguments.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Call {
+	pub op: Op,
+	pub a: u32,
+	pub b: u32,
+	pub c: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -103,7 +144,7 @@ impl Engine {
 		self.sequencer.collect(&mut self.mixer);
 	}
 
-	pub fn finish_releases(&mut self, mut retire: impl FnMut(SoundId)) {
+	pub fn finish_releases(&mut self) {
 		for id in self
 			.mixer
 			.released
@@ -111,7 +152,6 @@ impl Engine {
 			.chain(self.sequencer.released.drain(..))
 		{
 			self.sounds.remove(id);
-			retire(id);
 		}
 	}
 
@@ -591,12 +631,11 @@ mod tests {
 			call(&mut engine, id, Op::Destroy, 0),
 			result::DELETE_PENDING
 		);
-		let mut released = Vec::new();
-		engine.finish_releases(|id| released.push(id));
-		assert!(released.is_empty());
+		engine.finish_releases();
+		assert!(engine.sounds.contains_key(id));
 		engine.render(&mut output);
-		engine.finish_releases(|id| released.push(id));
-		assert_eq!(released, [id]);
+		engine.finish_releases();
+		assert!(!engine.sounds.contains_key(id));
 		assert_eq!(call(&mut engine, id, Op::Play, 0), result::NOT_PLAYING);
 	}
 

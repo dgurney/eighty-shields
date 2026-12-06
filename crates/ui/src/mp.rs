@@ -1,0 +1,333 @@
+//! Multiplayer lobby and setup screens, along with shared helpers for text
+//! styles, fonts, art loading, sprite drawing, and game-type or leader checks.
+
+pub mod gamespy_connecting;
+pub mod gamespy_staging;
+pub mod mp_classes;
+pub mod mp_filters;
+pub mod mp_joining;
+pub mod mp_lobby;
+pub mod mp_lobby_draw;
+pub mod mp_setup_checks;
+pub mod mp_setup_draw;
+pub mod mp_setup_input;
+pub mod mp_setup_pickers;
+pub mod mp_setup_run;
+pub mod mp_setup_session;
+pub mod mp_setup_start;
+pub mod mp_waiting;
+
+#[cfg(test)]
+mod tests;
+
+use civ3_base::Vtable;
+use civ3_engine::flc::{Sprite, SpriteRef};
+use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::regions::{UiRect, WindowId};
+use civ3_game::scenario::Scenario;
+
+use crate::controls::Button;
+use crate::controls::ui_styles::font_get;
+use crate::dispatch;
+use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::text::text_alignment::SurfaceTextAlignment;
+use crate::engine::text::text_markup::SurfaceTextMarkup;
+use crate::engine::window::frame_draw::SurfaceSpriteFrame;
+use crate::engine::window::window_helpers::surface_bounds;
+use crate::state::UiCx;
+use crate::windows::Held;
+
+/// A label's text (labels.txt's, by its byte offset in the table), as the
+/// text buffer's check gives it; none past the buffer, which no label is.
+pub(crate) fn label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
+	civ3_game::state::labels::get(cx.gs, cx.es, offset)
+		.unwrap_or_default()
+		.to_vec()
+}
+
+/// temp_str emptied and given a label (the originals' inline strcat): what
+/// it then holds.
+pub(crate) fn set_temp(cx: &mut UiCx<'_>, offset: u32) -> Vec<u8> {
+	let text = label(cx, offset);
+	cx.es.temp_str.data_mut()[0] = 0;
+	cx.es.temp_str.append(&text);
+	cx.es.temp_str.view().to_vec()
+}
+
+/// strcat onto temp_str.
+pub(crate) fn temp_append(cx: &mut UiCx<'_>, text: &[u8]) {
+	cx.es.temp_str.append(civ3_base::text::cstr::view(text));
+}
+
+/// What temp_str holds.
+pub(crate) fn temp(cx: &UiCx<'_>) -> Vec<u8> {
+	cx.es.temp_str.view().to_vec()
+}
+
+/// The form's text style 0: `colour` with no shadow.
+pub(crate) fn set_style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
+	cx.ui
+		.windows
+		.part_mut::<Form>(id)
+		.surface
+		.set_style0(colour, !0, 2, 2);
+}
+
+/// The form's fonts: the interface's of `size`, plain, alone.
+pub(crate) fn set_font(cx: &mut UiCx<'_>, id: WindowId, size: i32) {
+	let font = font_get(cx, size, 0);
+	let es = &*cx.es;
+	cx.ui
+		.windows
+		.part_mut::<Form>(id)
+		.surface
+		.set_font(es, font, None, None, None);
+}
+
+/// The text's width in the form's font.
+pub(crate) fn text_width(cx: &mut UiCx<'_>, id: WindowId, text: &[u8]) -> i32 {
+	Surface::text_width(cx, SurfaceAt::Form(id), Some(text)) as i32
+}
+
+/// The form's font's line height.
+pub(crate) fn line_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	Surface::line_height(cx, SurfaceAt::Form(id)) as i32
+}
+
+/// A sprite of the engine's drawn on the form at (x, y), without a
+/// palette.
+pub(crate) fn draw_sprite(
+	cx: &mut UiCx<'_>,
+	sprite: SpriteRef,
+	id: WindowId,
+	x: u32,
+	y: u32,
+) -> u32 {
+	cx.engine(|calls, ui| {
+		calls.with_sprite(sprite, |calls, s| {
+			let dest = &ui.windows.part::<Form>(id).surface;
+			s.draw(calls, Some(dest), x, y, None)
+		})
+	})
+}
+
+/// The frame of the popups (Art\popupborders.pcx's pieces) drawn around the
+/// form's jgl surface's rectangle (its slot 0xd4), none without one.
+pub(crate) fn draw_popup_frame(cx: &mut UiCx<'_>, id: WindowId) {
+	let bounds = surface_bounds(cx, SurfaceAt::Form(id));
+	let frame = cx.ui.popup_frame;
+	Surface::draw_sprite_frame(cx, SurfaceAt::Form(id), bounds.as_ref(), Some(frame));
+}
+
+/// The window closed and its modal loop left.
+pub(crate) fn end(cx: &mut UiCx<'_>, id: WindowId) {
+	dispatch::close(cx, id);
+	dispatch::end_modal(cx, id);
+}
+
+/// Whether (x, y) is in the rectangle, its right and bottom edges too.
+pub(crate) fn inside(r: &UiRect, x: i32, y: i32) -> bool {
+	x >= r.left && x <= r.right && y <= r.bottom && y >= r.top
+}
+
+/// The seconds since timeGetTime's `started`.
+pub(crate) fn seconds_since(started: u32) -> i32 {
+	(civ3_core::timer::milliseconds().wrapping_sub(started) / 1000) as i32
+}
+
+/// A file of the scenario's art, or the game's, read into a frame's
+/// surface.
+pub(crate) fn read_art(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8], flags: u32) {
+	let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
+	surface.read_pcx(cx, &path, None, 0, 0x100, flags);
+}
+
+/// The rectangle of the surface at (x, y), `w` by `h`, captured into a
+/// sprite of the engine's (Sprite::from_surface, of flags 1 and 1).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cut(
+	cx: &mut UiCx<'_>,
+	surface: &Surface,
+	sprite: Held<Sprite>,
+	x: i32,
+	y: i32,
+	w: i32,
+	h: i32,
+) {
+	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
+	lent.from_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
+	cx.es.sprites[sprite.0] = lent;
+}
+
+/// The same with the surface's own palette made the sprite's
+/// (Sprite::copy_surface).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn copy_cut(
+	cx: &mut UiCx<'_>,
+	surface: &mut Surface,
+	sprite: Held<Sprite>,
+	x: i32,
+	y: i32,
+	w: i32,
+	h: i32,
+) {
+	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
+	lent.copy_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
+	cx.es.sprites[sprite.0] = lent;
+}
+
+/// The whole of the surface captured into a sprite: its jgl surface's
+/// height and width (slots 0xdc and 0xd8), the original reading the jgl
+/// surface again before the width; none without one.
+pub(crate) fn whole(cx: &mut UiCx<'_>, surface: &Surface, sprite: Held<Sprite>) {
+	let (mut width, mut height) = (0, 0);
+	if let Some(jgl) = surface.jgl_surface {
+		height = cx.es.jgl_state.surfaces[jgl].get_height();
+		if let Some(jgl) = surface.jgl_surface {
+			width = cx.es.jgl_state.surfaces[jgl].get_width();
+		}
+	}
+	cut(cx, surface, sprite, 0, 0, width as i32, height as i32);
+}
+
+/// The three images of the Civilopedia's description box (its buttons'
+/// pictures, 0x66 by 0x11 from (1 + 0x67 k, 1)) cut into `sprites`, read
+/// into a surface of the caller's frame, which is let go after.
+pub(crate) fn description_box_sprites(
+	cx: &mut UiCx<'_>,
+	surface: &mut Surface,
+	sprites: [Held<Sprite>; 3],
+) {
+	read_art(
+		cx,
+		surface,
+		civ3_base::literals::source::str_civilopedia_description_box.get(),
+		1,
+	);
+	for (k, sprite) in sprites.into_iter().enumerate() {
+		copy_cut(cx, surface, sprite, 1 + 0x67 * k as i32, 1, 0x66, 0x11);
+	}
+	surface.release_surface(cx.es);
+}
+
+/// A button's three images.
+pub(crate) fn set_images(cx: &mut UiCx<'_>, button: WindowId, sprites: [SpriteRef; 3]) {
+	cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
+}
+
+/// A sprite of the engine's constructed.
+pub(crate) fn construct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
+	cx.es.sprites[sprite.0] = Sprite::new();
+}
+
+/// A sprite of the engine's destroyed.
+pub(crate) fn destruct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
+	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
+	lent.destruct(cx.es);
+	cx.es.sprites[sprite.0] = lent;
+}
+
+/// A sprite of the engine's let go (Sprite::release).
+pub(crate) fn release_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
+	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
+	lent.release(cx.es);
+	cx.es.sprites[sprite.0] = lent;
+}
+
+/// Whether the scenario has leaders and a human's (its first human player
+/// set), as the setup's files test it.
+pub(crate) fn human_leader(cx: &UiCx<'_>) -> bool {
+	cx.gs.scenario.leader_count > 0 && cx.gs.scenario.first_human_player > -1
+}
+
+/// Whether the setup's game is a hotseat or an e-mail game.
+pub(crate) fn offline(cx: &UiCx<'_>) -> bool {
+	let kind = cx.ui.net.mp_setup.game_type;
+	kind == crate::net::mp_setup::hotseat || kind == crate::net::mp_setup::email
+}
+
+/// This machine's record (1 to 8), as mp_local_player_slot finds it,
+/// inlined.
+pub(crate) use crate::net::setup::setup_records::local_slot;
+
+/// A form's vtables: its own and its surface's.
+pub(crate) fn set_vtables(cx: &mut UiCx<'_>, id: WindowId, own: Vtable, surface: Vtable) {
+	cx.ui.windows.window_mut(id).vtable = own;
+	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		vtable: surface,
+		owner_window: Some(id),
+	};
+}
+
+/// The scenario's leader `k` (a LEAD record).
+pub(crate) fn leader<'a>(cx: &'a UiCx<'_>, k: i32) -> &'a civ3_game::biq::leader::Leader {
+	civ3_game::state::scenario::record(&cx.gs.scenario.leaders, k)
+}
+
+/// The setup screen's data.
+pub(crate) fn session<'a>(
+	cx: &'a mut UiCx<'_>,
+	id: WindowId,
+) -> &'a mut crate::mp_setup_screen::MpSession {
+	cx.ui
+		.windows
+		.part_mut::<crate::mp_setup_screen::MpSession>(id)
+}
+
+/// The setup screen's text set to `text`: its first byte cleared, then the
+/// text appended, as the originals' inlined strcpy and strcat; what it
+/// then holds.
+pub(crate) fn set_screen_text(cx: &mut UiCx<'_>, id: WindowId, text: &[u8]) -> Vec<u8> {
+	let s = session(cx, id);
+	s.text.data_mut()[0] = 0;
+	s.text.assign(civ3_base::text::cstr::view(text));
+	s.text.view().to_vec()
+}
+
+/// A picker's drop list's choices cleared, as the screens' fills inline
+/// it: the rows emptied, no row selected, and the list's top and lines
+/// back to 0.
+pub(crate) fn clear_choices(cx: &mut UiCx<'_>, picker: crate::picker::PickerRef) {
+	let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+	let base = cx.ui.windows.part_mut::<crate::list_box::ListBoxBase>(drop);
+	base.rows.clear_names(cx.es);
+	base.selected = 0;
+	let list = cx.ui.windows.part_mut::<crate::list_box::ListBox>(drop);
+	list.top = 0;
+	list.lines = 0;
+}
+
+/// A picker's field's fonts: the interface's of `size`, plain, alone.
+pub(crate) fn picker_field_font(cx: &mut UiCx<'_>, picker: crate::picker::PickerRef, size: i32) {
+	let field = cx.ui.windows.pickers[picker].picker.field.id;
+	set_font(cx, field, size);
+}
+
+/// The cursor of a picker's drop list's rows put on the first row of `id`,
+/// or past the last, as the setup screen's fills inline it.
+pub(crate) fn seek_rows(cx: &mut UiCx<'_>, picker: crate::picker::PickerRef, id: i32) {
+	let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+	let es = &*cx.es;
+	let rows = &mut cx
+		.ui
+		.windows
+		.part_mut::<crate::list_box::ListBoxBase>(drop)
+		.rows;
+	let Some(first) = rows.list.first else {
+		return;
+	};
+	rows.list.index = 0;
+	rows.list.cursor = Some(first);
+	let count = rows.list.count;
+	for _ in 0..count {
+		let node = rows
+			.list
+			.cursor
+			.expect("a list with nodes has its cursor on one");
+		if es.name_nodes[node].id == id {
+			break;
+		}
+		rows.list.index += 1;
+		rows.list.cursor = es.name_nodes[node].next;
+	}
+}

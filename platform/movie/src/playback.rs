@@ -1,15 +1,18 @@
 use std::env;
 use std::mem;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use civ3_audio::playback::Playback as Output;
 use civ3_core::{
 	clock::deterministic,
 	log::{Level, log},
 };
-use cxx::UniquePtr;
+use civ3_window::display;
 
-use crate::bridge::ffi;
 use crate::clock::{AudioTime, PlaybackClock, PullClock};
 use crate::ffmpeg::{AudioSpec, Decoder, Frame, Input, Packet, Samples, VideoSpec};
 use crate::video::{self, Coefficients};
@@ -30,10 +33,18 @@ pub(crate) struct Movie {
 	clock: Option<PlaybackClock>,
 }
 
+// The movie's sound on the host's device, with what was queued and the
+// clock of what the device has pulled.
+struct AudioOutput {
+	playback: Output,
+	pushed: Arc<AtomicU64>,
+	clock: Arc<PullClock>,
+}
+
 struct Audio {
 	decoder: Decoder,
 	spec: AudioSpec,
-	output: UniquePtr<ffi::AudioOutput>,
+	output: Option<AudioOutput>,
 	latency: f64,
 	dump: Option<Dump>,
 	interleaved: Vec<f32>,
@@ -44,10 +55,25 @@ fn intro(name: &[u8]) -> bool {
 	name.len() >= INTRO.len() && name[name.len() - INTRO.len()..].eq_ignore_ascii_case(INTRO)
 }
 
-pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> UniquePtr<ffi::Playback> {
+// The movie's file on the host: a guest path, or CIV3R_BINK_REPLACE's host
+// path in its place.
+fn resolve_path(name: &[u8], host: bool) -> Result<PathBuf, &'static str> {
+	let path = if host {
+		Some(civ3_io::host_path(name))
+	} else {
+		civ3_io::vfs::to_host(name)
+	};
+	let path = path.ok_or("bad path")?;
+	if !path.is_file() {
+		return Err("file not found");
+	}
+	Ok(path)
+}
+
+pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> Option<Movie> {
 	// Movie pacing follows the audio device outside the virtual clock.
 	if (skip_intro && intro(guest)) || deterministic() {
-		return UniquePtr::null();
+		return None;
 	}
 	let guest_name = String::from_utf8_lossy(guest);
 	let path =
@@ -60,16 +86,14 @@ pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> UniquePtr<
 				),
 			);
 			let bytes = replacement.as_encoded_bytes();
-			ffi::resolve_path(bytes, bytes.starts_with(b"/"))
+			resolve_path(bytes, bytes.starts_with(b"/"))
 		} else {
-			ffi::resolve_path(guest, false)
+			resolve_path(guest, false)
 		};
-	let result = if path.bytes.is_empty() {
-		Err(path.error)
-	} else {
-		ffi::init_ffmpeg_log();
-		Movie::open(&path.bytes, x, y)
-	};
+	let result = path.map_err(String::from).and_then(|path| {
+		crate::ffmpeg::init_log();
+		Movie::open(&civ3_io::host_bytes(path.as_os_str()), x, y)
+	});
 	match result {
 		Ok(movie) => {
 			let VideoSpec {
@@ -82,11 +106,11 @@ pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> UniquePtr<
 				Level::Info,
 				format_args!("BinkOpen({guest_name}): {width}x{height}, {frames} frames"),
 			);
-			ffi::make_playback(Box::new(movie))
+			Some(movie)
 		}
 		Err(error) => {
 			log(Level::Warn, format_args!("BinkOpen({guest_name}): {error}"));
-			UniquePtr::null()
+			None
 		}
 	}
 }
@@ -111,7 +135,7 @@ pub(crate) fn frame(movie: &mut Movie) -> bool {
 	if movie.clock.is_none() {
 		movie.clock = Some(PlaybackClock::new(Instant::now()));
 		if let Some(output) = movie.audio.as_ref().and_then(|audio| audio.output.as_ref()) {
-			output.resume();
+			output.playback.resume();
 		}
 	}
 	if let Some(picture) = movie.picture.picture(&movie.spec) {
@@ -125,7 +149,7 @@ pub(crate) fn frame(movie: &mut Movie) -> bool {
 			coefficients.convert_row(out, luma, u, v);
 		}
 	}
-	ffi::present_frame(movie);
+	present_frame(movie);
 
 	if movie.next == movie.spec.frames {
 		return false;
@@ -134,36 +158,26 @@ pub(crate) fn frame(movie: &mut Movie) -> bool {
 	true
 }
 
-pub(crate) fn blit(movie: &Movie, screen: &mut [u32], width: u32, height: u32) -> ffi::Damage {
-	match video::blit(
-		&movie.pixels,
-		(movie.spec.width, movie.spec.height),
-		movie.origin,
-		screen,
-		(width, height),
-	) {
-		Some(video::Damage {
-			x,
-			y,
-			width,
-			height,
-		}) => ffi::Damage {
-			x,
-			y,
-			width,
-			height,
-		},
-		None => ffi::Damage {
-			x: 0,
-			y: 0,
-			width: 0,
-			height: 0,
-		},
+// The frame drawn into the screen, which presents it.
+fn present_frame(movie: &Movie) {
+	let damage = display::with_screen(|screen, width, height| {
+		video::blit(
+			&movie.pixels,
+			(movie.spec.width, movie.spec.height),
+			movie.origin,
+			screen,
+			(width, height),
+		)
+	});
+	if let Some(damage) = damage.filter(|damage| damage.width != 0) {
+		display::damage(
+			damage.x as i32,
+			damage.y as i32,
+			damage.width as i32,
+			damage.height as i32,
+		);
 	}
-}
-
-pub(crate) fn audio_pulled(clock: &PullClock, bytes: u64) {
-	clock.pulled(bytes, Instant::now());
+	display::present(false);
 }
 
 impl Movie {
@@ -187,10 +201,10 @@ impl Movie {
 		let packet = Packet::new().map_err(|error| error.to_string())?;
 		let scratch = Frame::new().map_err(|error| error.to_string())?;
 		let picture = Frame::new().map_err(|error| error.to_string())?;
-		let window = ffi::window_origin();
+		let window = civ3_window::bounds().unwrap_or_default();
 		let origin = (
-			i64::from(x) + i64::from(window.x),
-			i64::from(y) + i64::from(window.y),
+			i64::from(x) + i64::from(window.left),
+			i64::from(y) + i64::from(window.top),
 		);
 		let pixels = vec![0; spec.width as usize * spec.height as usize];
 		Ok(Self {
@@ -284,8 +298,10 @@ impl Audio {
 					}
 				}
 			});
-		let output = ffi::open_audio(spec.channels, spec.rate, Box::default());
-		let latency = output.as_ref().map_or(0.0, ffi::AudioOutput::latency);
+		let output = AudioOutput::open(spec.channels, spec.rate);
+		let latency = output
+			.as_ref()
+			.map_or(0.0, |output| output.playback.latency());
 		Some(Self {
 			decoder,
 			spec,
@@ -299,7 +315,7 @@ impl Audio {
 	fn timing(&self) -> Option<AudioTime> {
 		let output = self.output.as_ref()?;
 		Some(AudioTime {
-			anchor: output.pull_clock().anchor(),
+			anchor: output.clock.anchor(),
 			bytes_per_frame: size_of::<f32>() as u32 * u32::from(self.spec.channels),
 			rate: self.spec.rate,
 			latency: self.latency,
@@ -356,5 +372,50 @@ impl Audio {
 			);
 			self.dump = None;
 		}
+	}
+}
+
+impl AudioOutput {
+	fn open(channels: u16, rate: u32) -> Option<Self> {
+		let mut playback = match Output::open(channels, rate) {
+			Ok(playback) => playback,
+			Err(error) => {
+				log(
+					Level::Warn,
+					format_args!("bink: no audio device ({error}); the movie plays silently"),
+				);
+				return None;
+			}
+		};
+		let pushed = Arc::new(AtomicU64::new(0));
+		let clock = Arc::new(PullClock::default());
+		// The stream is still paused. A timed-out open can outlive its call,
+		// so the pull is attached only after the open succeeded.
+		let (pulled, timing) = (Arc::clone(&pushed), Arc::clone(&clock));
+		playback.on_pull(move |stream, _| {
+			let queued = stream.queued_bytes().max(0) as u64;
+			timing.pulled(pulled.load(Relaxed) - queued, Instant::now());
+		});
+		let (_, driver) = playback.device();
+		log(Level::Info, format_args!("bink: audio driver {driver}"));
+		Some(Self {
+			playback,
+			pushed,
+			clock,
+		})
+	}
+
+	// SDL holds the stream's lock both while queueing and during the pull,
+	// so the count of bytes pushed agrees with what the pull sees queued.
+	fn queue(&self, samples: &[f32]) {
+		self.playback.locked(|stream| match stream.put(samples) {
+			Ok(()) => {
+				self.pushed.fetch_add(size_of_val(samples) as u64, Relaxed);
+			}
+			Err(error) => log(
+				Level::Warn,
+				format_args!("bink: SDL_PutAudioStreamData: {error}"),
+			),
+		});
 	}
 }

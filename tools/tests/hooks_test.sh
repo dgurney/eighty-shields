@@ -34,13 +34,15 @@ check() {
 }
 
 work=$tmp/work
-mkdir -p "$work/tools" "$work/civ3" "$work/docs" "$work/saves"
+mkdir -p "$work/tools" "$work/crates/game" "$work/platform" "$work/docs" "$work/saves"
 cp -R "$repo/tools/hooks" "$work/tools/hooks"
 cp "$repo/.gitignore" "$work/.gitignore"
 cd "$work"
 git init -q -b main
 git config core.hooksPath tools/hooks
-echo 'int main() {}' >civ3/game.cpp
+echo 'fn main() {}' >crates/game/lib.rs
+echo '[workspace]' >Cargo.toml
+echo 'fn platform() {}' >platform/lib.rs
 echo '# notes' >docs/notes.md
 echo 'readme' >README.md
 echo 'data' >docs/table.txt
@@ -51,8 +53,8 @@ key=tools/hooks/inputs-tree.sh
 # The key.
 k0=$($key HEAD)
 check "a clean checkout's key is its commit's" [ "$($key --worktree)" = "$k0" ]
-echo 'int x;' >>civ3/game.cpp
-echo 'new' >civ3/new.cpp
+echo 'fn x() {}' >>crates/game/lib.rs
+echo 'new' >crates/game/new.rs
 mkdir -p build && echo 'object' >build/out.o
 ln -s "$tmp" game_gog
 ln -s "$tmp" re
@@ -84,8 +86,8 @@ check "the tested commit keeps its key after Markdown changes" [ "$($key "$teste
 echo 'changed' >>docs/table.txt
 check "a change to docs/ outside Markdown changes it" [ "$($key --worktree)" != "$dirty" ]
 git checkout -q -- docs/table.txt
-echo 'int y;' >>civ3/game.cpp
-check "a change under civ3/ changes it" [ "$($key --worktree)" != "$dirty" ]
+echo 'fn y() {}' >>crates/game/lib.rs
+check "a change under crates/ changes it" [ "$($key --worktree)" != "$dirty" ]
 git checkout -q -- .
 
 # pre-push, through real pushes to a bare remote.
@@ -107,7 +109,7 @@ receipt() {
 	printf 'key = %s\nkind = %s\n' "$1" "$2" >"$receipts/$1.$2"
 }
 tip=$($key HEAD)
-push 1 "key $tip" "a push to main that touches civ3/ without a receipt is refused" origin main
+push 1 "key $tip" "a push to main that touches crates/ without a receipt is refused" origin main
 push 0 "" "a push of it to another branch passes" origin main:refs/heads/work
 receipt "$tip" all
 push 1 "wanted: a \`gate\` receipt" "a stale all receipt is refused" origin main
@@ -117,8 +119,16 @@ push 0 "" "with a gate receipt it passes" origin main
 echo 'docs' >>docs/notes.md
 git commit -q -am 'docs only'
 push 0 "" "a docs-only push passes without a receipt" origin main
-echo 'int w;' >>civ3/game.cpp
-git commit -q -am 'another civ3 change'
+echo 'members = []' >>Cargo.toml
+git commit -q -am 'a manifest change'
+push 1 "Cargo.toml among them" "a push to main that touches Cargo.toml without a receipt is refused" origin main
+receipt "$($key HEAD)" gate
+push 0 "" "with a gate receipt it passes" origin main
+echo 'fn other() {}' >>platform/lib.rs
+git commit -q -am 'a platform change'
+push 0 "" "a push that touches only other code passes without a receipt" origin main
+echo 'fn w() {}' >>crates/game/lib.rs
+git commit -q -am 'another game change'
 tested=$($key HEAD)
 receipt "$tested" gate
 # Someone else's docs-only change reaches main first; the rebase onto it
@@ -164,30 +174,30 @@ rm re
 mkdir -p build && echo 'object' >build/out.o
 git add -f build/out.o
 commit 1 "build/out.o: under re/, build*/" "a path under build/ is refused"
-ln -s game.cpp civ3/link.cpp
-git add civ3/link.cpp
-commit 1 "civ3/link.cpp: a symbolic link" "a link elsewhere is refused"
-rm civ3/link.cpp
-head -c 300000 /dev/urandom >civ3/big.bin
-git add civ3/big.bin
-commit 1 "civ3/big.bin: a binary of 300000 bytes" "a large binary outside the allowed places is refused"
-rm civ3/big.bin
-cp "$tmp/install/Conquests/Art/picture.pcx" civ3/picture.pcx
-git add civ3/picture.pcx
-commit 1 "civ3/picture.pcx: a copy of the game install's Conquests/Art/picture.pcx" \
+ln -s lib.rs crates/game/link.rs
+git add crates/game/link.rs
+commit 1 "crates/game/link.rs: a symbolic link" "a link elsewhere is refused"
+rm crates/game/link.rs
+head -c 300000 /dev/urandom >crates/game/big.bin
+git add crates/game/big.bin
+commit 1 "crates/game/big.bin: a binary of 300000 bytes" "a large binary outside the allowed places is refused"
+rm crates/game/big.bin
+cp "$tmp/install/Conquests/Art/picture.pcx" crates/game/picture.pcx
+git add crates/game/picture.pcx
+commit 1 "crates/game/picture.pcx: a copy of the game install's Conquests/Art/picture.pcx" \
 	"a file copied from the install is refused" CIV3_DIR="$tmp/install"
-git add civ3/picture.pcx
+git add crates/game/picture.pcx
 commit 0 "" "and passes where no install is found"
-git rm -q civ3/picture.pcx
+git rm -q crates/game/picture.pcx
 git commit -q -m 'no picture'
-echo '/civ3/game.cpp' >>.gitignore
+echo '/crates/game/lib.rs' >>.gitignore
 git add .gitignore
-commit 1 "civ3/game.cpp: a tracked file that .gitignore matches" "a .gitignore that ignores a tracked file is refused"
+commit 1 "crates/game/lib.rs: a tracked file that .gitignore matches" "a .gitignore that ignores a tracked file is refused"
 git checkout -q -- .gitignore
 head -c 300000 /dev/urandom >saves/big.SAV
 cp "$tmp/install/Conquests/Saves/mine.SAV" saves/mine.SAV
-cp "$tmp/install/Conquests/Art/small.txt" civ3/small.txt
-echo 'int v;' >>civ3/game.cpp
+cp "$tmp/install/Conquests/Art/small.txt" crates/game/small.txt
+echo 'fn v() {}' >>crates/game/lib.rs
 git add -A
 commit 0 "" "an ordinary commit passes: a large save, a player's save from the install, a small file like one of the install's" \
 	CIV3_DIR="$tmp/install"
