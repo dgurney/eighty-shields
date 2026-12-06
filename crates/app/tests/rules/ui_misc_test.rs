@@ -152,6 +152,18 @@ fn test_debug_mode(h: &mut Harness) {
 			screen(h).current_unit_holder.current_unit.is_some(),
 		);
 	h.check_in("main_screen_create_unit", "0x004e6cb0", "at_capital", r);
+	// The turn's loop selecting another unit, or none, leaves the mode on.
+	MainScreen::select_unit(&mut h.ui_cx(), main, None, 0);
+	let r = record(h).add(
+		"selected",
+		screen(h).current_unit_holder.current_unit.is_some(),
+	);
+	h.check_in(
+		"main_screen_select_unit",
+		"0x004dba70",
+		"create_unit_kept",
+		r,
+	);
 }
 
 /// A size-1 city of the player's without a food surplus finishing a

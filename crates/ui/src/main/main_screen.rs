@@ -70,6 +70,9 @@ mod source_literals {
 /// and the interface shows the turn's end (0x00554860, 0x00555f80).
 pub const debug_turn_end: u32 = 0x02;
 
+/// The debug unit popup's mode, whose click on a tile creates the unit.
+const create_unit: i32 = 12;
+
 const none: u32 = 0xffff_ffff;
 
 /// The distance the cycle orders units by, from the larger and the smaller
@@ -389,7 +392,9 @@ impl MainScreen {
 			s.animator.keep_cursor = 1;
 		}
 		s.drag = [-1; 4];
-		if s.mode_5 != 0 || s.mode != 0 {
+		// The debug unit's mode outlasts the selection, which the turn's
+		// loop also changes, so one popup can place several units.
+		if s.mode_5 != 0 || (s.mode != 0 && s.mode != create_unit) {
 			// The tile under the mouse, which the callee writes into the
 			// argument slot of `unit` and the local below the return
 			// address, where the originals have them.

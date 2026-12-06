@@ -290,8 +290,7 @@ impl MainScreen {
 			cx.ui.windows.part_mut::<MainGui>(gui).unknown_587 = 0;
 		}
 		let m = mode(cx, id);
-		// The left button's release already placed the debug unit and left
-		// its mode on for the next one; a right-click ends it.
+		// The debug unit's mode stays on for the next placement.
 		if m != 0 && m != create_unit {
 			end_mode(cx, id);
 		}
@@ -384,7 +383,9 @@ impl MainScreen {
 			return;
 		}
 		let m = mode(cx, id);
-		if m != 0 {
+		// Creating units stays on so one popup can place several, where the
+		// original places one; a right-click ends it.
+		if m != 0 && m != create_unit {
 			end_mode(cx, id);
 		}
 		if m == mode_5 {

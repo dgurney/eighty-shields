@@ -24,9 +24,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   even when `WindowsFileBox` is enabled, because SDL provides no native file
   dialog on iOS.
 - **Debug unit placement:** After the debug unit popup (Shift+F1), each click
-  on the map places a unit and keeps the create-unit mode on, so one popup can
-  place several units. A right-click, or a Shift- or Ctrl-click, ends it. The
-  original ends the mode after one unit.
+  on the map places a unit and keeps the create-unit mode on, even as the
+  selected unit changes, so one popup can place several units. A right-click
+  ends it. The original ends the mode after one unit.
 - **Unused Win32 window messages:** Handlers for messages the host never sends
   are omitted.
 

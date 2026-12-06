@@ -57,8 +57,6 @@ const none: u32 = 0xffff_ffff;
 const reveal_all: u32 = 0x08;
 /// The cursor sprites of the editor's, from the twelfth (editor_cursor_images).
 const editor_cursors: usize = 12;
-/// The debug unit popup's mode, whose click on a tile creates the unit.
-const create_unit: i32 = 12;
 /// The shift and control keys' virtual keys.
 const shift_key: u32 = 0x10;
 const control_key: u32 = 0x11;
@@ -221,39 +219,34 @@ impl MainScreen {
 				s.debug_type = chosen;
 				s.debug_player = player_at;
 				s.debug_experience = experience;
-				MainScreen::enter_create_unit(cx, id);
+				const create_unit: i32 = 12;
+				if screen(cx, id).mode != create_unit {
+					let s = screen_mut(cx, id);
+					s.mode = create_unit;
+					s.mode_5 = 0;
+					let sprite = cx.ui.cursor_sprites[editor_cursors];
+					let (hot_x, hot_y) = (
+						cx.ui.cursor_hot_x[editor_cursors],
+						cx.ui.cursor_hot_y[editor_cursors],
+					);
+					Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
+					cursor_update(cx);
+				}
+				screen_mut(cx, id).unknown_4ed4 = -1;
+				let (mut tile_x, mut tile_y) = (0, player_at);
+				let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
+				if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y)
+					as u32 != 0
+				{
+					MainScreen::mode_target(cx, id, tile_x, tile_y);
+					let mode = screen(cx, id).mode;
+					if mode != 0 && mode != MainScreen::mode_7f00 {
+						MainScreen::mode_path(cx, id);
+					}
+				}
 				return;
 			}
 		});
-	}
-
-	/// The create-unit mode (12) entered, with the editor's cursor and the
-	/// tile under the mouse as its target.
-	fn enter_create_unit(cx: &mut UiCx<'_>, id: WindowId) {
-		if screen(cx, id).mode != create_unit {
-			let s = screen_mut(cx, id);
-			s.mode = create_unit;
-			s.mode_5 = 0;
-			let sprite = cx.ui.cursor_sprites[editor_cursors];
-			let (hot_x, hot_y) = (
-				cx.ui.cursor_hot_x[editor_cursors],
-				cx.ui.cursor_hot_y[editor_cursors],
-			);
-			Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
-			cursor_update(cx);
-		}
-		screen_mut(cx, id).unknown_4ed4 = -1;
-		let (mut tile_x, mut tile_y) = (0, 0);
-		let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-		if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) as u32
-			!= 0
-		{
-			MainScreen::mode_target(cx, id, tile_x, tile_y);
-			let mode = screen(cx, id).mode;
-			if mode != 0 && mode != MainScreen::mode_7f00 {
-				MainScreen::mode_path(cx, id);
-			}
-		}
 	}
 
 	/// What the mode does at the tile (`x`, `y`) that it was clicked on
@@ -383,7 +376,7 @@ impl MainScreen {
 		}
 		let mode_city = screen(cx, id).mode_city;
 		match mode {
-			create_unit => 'create: {
+			12 => 'create: {
 				if mp(cx) {
 					break 'create;
 				}
@@ -403,10 +396,6 @@ impl MainScreen {
 					crate::net::senders::send_create_unit(cx, player, r#type, experience, x, y);
 				} else {
 					MainScreen::create_unit(cx, id, x, y);
-					// The mode goes on so one popup can place several units,
-					// where the original places one; the click and selecting
-					// the new unit ended it.
-					MainScreen::enter_create_unit(cx, id);
 				}
 			}
 			20 => {
