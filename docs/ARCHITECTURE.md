@@ -60,6 +60,7 @@ Platform crates keep no game state; game crates call them directly as needed.
 | `civ3-net` | Cross-platform LAN / Direct IP multiplayer over ENet (`rusty_enet`). |
 | `civ3-autotest` | Scripted input, interactive control socket, screenshots, hashes, and prefix replay. |
 | `civ3-overlay` | Optional egui debug overlay. |
+| `civ3-spirv` | Build-time SPIR-V for the Vulkan presenter and overlay shaders (`rspirv`). |
 | `civ3-main` | Process `main`, stamp registration, and iOS 16 MiB stack trampoline. |
 
 ### Tooling (`tools/`)

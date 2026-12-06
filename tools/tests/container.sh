@@ -71,7 +71,7 @@ FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False distro-sync && \
     dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False install \
       gcc cmake ninja-build git cargo rust SDL3-devel \
-      pkgconf-pkg-config glslang rsync diffutils which procps-ng findutils file gdb-minimal && \
+      pkgconf-pkg-config rsync diffutils which procps-ng findutils file gdb-minimal && \
     dnf clean all
 EOF
 	exit

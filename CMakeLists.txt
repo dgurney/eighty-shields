@@ -157,8 +157,6 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$" AND CMAKE_SYSTEM_NAM
 	message(WARNING "ARM64 Linux builds have run under qemu-user only; on hardware only macOS has (docs/ARCHITECTURE.md, \"Host CPU\").")
 endif()
 
-include(cmake/Shaders.cmake)
-
 # Cargo: its target, toolchain, profile and flags, which the game's build and
 # the tests' (below) share.
 find_program(CIV3_CARGO cargo REQUIRED)
@@ -182,7 +180,7 @@ else()
 endif()
 string(REPLACE "-" "_" rust_env_target "${rust_target}")
 string(TOUPPER "${rust_env_target}" rust_env_upper)
-set(rust_env "CIV3_PRESENT_VERT=${present_vert}" "CIV3_PRESENT_FRAG=${present_frag}")
+set(rust_env)
 # The SDL3 that the game links, which the crates' build scripts give their
 # test programs, also where CMake built it for want of the host's. The
 # game's build has it too, so that it and the tests' leave each other's
@@ -244,7 +242,6 @@ endif()
 set(rust_features)
 if(CIV3_DEBUG_OVERLAY)
 	set(rust_features --features debug-overlay)
-	list(APPEND rust_env "CIV3_OVERLAY_VERT=${overlay_vert}" "CIV3_OVERLAY_FRAG=${overlay_frag}")
 endif()
 
 # The build's stamps: the commit hash and the inputs key, in a library of
@@ -265,9 +262,9 @@ file(GLOB_RECURSE rust_game_sources CONFIGURE_DEPENDS
 	"${CMAKE_SOURCE_DIR}/platform/*.rs" "${CMAKE_SOURCE_DIR}/platform/*/Cargo.toml"
 	"${CMAKE_SOURCE_DIR}/crates/*.rs" "${CMAKE_SOURCE_DIR}/crates/*/Cargo.toml"
 	"${CMAKE_SOURCE_DIR}/tools/slot/*.rs" "${CMAKE_SOURCE_DIR}/tools/slot/Cargo.toml")
-set(rust_game_shaders ${present_spirv} shaders/present.metal)
+set(rust_game_shaders shaders/present.metal)
 if(CIV3_DEBUG_OVERLAY)
-	list(APPEND rust_game_shaders ${overlay_spirv} shaders/overlay.metal)
+	list(APPEND rust_game_shaders shaders/overlay.metal)
 endif()
 add_custom_command(OUTPUT "${rust_game_lib}"
 	COMMAND "${CMAKE_COMMAND}" -E env ${rust_env} "CARGO_TARGET_DIR=${rust_target_dir}"

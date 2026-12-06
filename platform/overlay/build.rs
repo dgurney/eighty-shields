@@ -1,18 +1,5 @@
 fn main() {
-	shader("CIV3_OVERLAY_VERT", "overlay.vert.spv");
-	shader("CIV3_OVERLAY_FRAG", "overlay.frag.spv");
-}
-
-// CMake compiles the shaders and names them in the environment; a build
-// without CMake has none.
-fn shader(variable: &str, name: &str) {
-	println!("cargo:rerun-if-env-changed={variable}");
-	let out = std::path::Path::new(&std::env::var_os("OUT_DIR").unwrap()).join(name);
-	match std::env::var_os(variable) {
-		Some(path) => {
-			println!("cargo:rerun-if-changed={}", path.to_string_lossy());
-			std::fs::copy(&path, &out).unwrap();
-		}
-		None => std::fs::write(&out, []).unwrap(),
-	}
+	println!("cargo:rerun-if-changed=build.rs");
+	civ3_spirv::write("overlay.vert.spv", &civ3_spirv::overlay::vertex());
+	civ3_spirv::write("overlay.frag.spv", &civ3_spirv::overlay::fragment());
 }

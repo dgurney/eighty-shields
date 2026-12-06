@@ -12,8 +12,7 @@ use super::{Frame, error, texture_bytes};
 
 #[repr(align(4))]
 struct Spirv<const N: usize>([u8; N]);
-// CMake's compiled shaders, which build.rs copies (empty in a build without
-// them).
+// The shaders that build.rs writes (civ3-spirv's overlay module).
 static VERT_SHADER: Spirv<{ include_bytes!(concat!(env!("OUT_DIR"), "/overlay.vert.spv")).len() }> =
 	Spirv(*include_bytes!(concat!(
 		env!("OUT_DIR"),

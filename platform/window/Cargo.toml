@@ -17,3 +17,6 @@ civ3-render2d = { path = "../render2d" }
 parking_lot = "0.12"
 png = "0.18"
 sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
+
+[build-dependencies]
+civ3-spirv = { path = "../spirv" }

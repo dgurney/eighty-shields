@@ -9,3 +9,6 @@ bytemuck = { version = "1", features = ["derive"] }
 civ3-core = { path = "../core" }
 egui = "0.33.3"
 sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
+
+[build-dependencies]
+civ3-spirv = { path = "../spirv" }

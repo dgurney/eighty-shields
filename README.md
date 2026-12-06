@@ -44,13 +44,11 @@ Configuring and building require no `CIV3_DIR` or game files.
 
 Requirements: CMake ≥ 3.28, Ninja, a C compiler, a recent stable Rust with
 Cargo, git, and on Linux the Vulkan loader. The C compiler builds SDL3 (when
-not installed) and the build stamps, and links the executable. Shaders use `glslang` or
-`glslangValidator` if installed, otherwise the build compiles glslang from
-source (requiring a C++ compiler). On macOS, install Xcode command line tools
-plus:
+not installed) and the build stamps, and links the executable. On macOS,
+install Xcode command line tools plus:
 
 ```sh
-brew install cmake ninja rust sdl3 glslang innoextract   # sdl3, glslang optional
+brew install cmake ninja rust sdl3 innoextract   # sdl3 optional
 ```
 
 ```sh

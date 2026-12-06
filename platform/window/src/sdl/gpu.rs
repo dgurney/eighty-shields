@@ -18,8 +18,7 @@ use super::{
 
 #[repr(align(4))]
 struct Spirv<const N: usize>([u8; N]);
-// CMake's compiled shaders, which build.rs copies (empty in a build without
-// them, which then presents with SDL_Renderer).
+// The shaders that build.rs writes (civ3-spirv's present module).
 const VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/present.vert.spv"));
 const FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/present.frag.spv"));
 static VERT_SHADER: Spirv<{ VERT.len() }> = Spirv(*include_bytes!(concat!(
@@ -469,7 +468,7 @@ impl Gpu {
 				};
 				SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
 				let size = frame.layout.screen;
-				// The GLSL and MSL shaders take two consecutive ivec4s.
+				// The SPIR-V and MSL shaders take two consecutive ivec4s.
 				let params = [
 					dst.x,
 					dst.y,

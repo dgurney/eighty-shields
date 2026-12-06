@@ -1,7 +1,7 @@
 # Presentation
 
 `civ3-window` owns the host window and presenters (`civ3_window::display`).
-Shaders live in `shaders/` and build via `cmake/Shaders.cmake`.
+Its shaders are SPIR-V built in Rust (`civ3-spirv`) and Metal (`shaders/`).
 
 ## Overview
 
@@ -116,10 +116,11 @@ and defaults game resolution to `window_pixels / desktop_scale`.
 
 ## Shaders
 
-- `shaders/present.vert` / `shaders/present.frag`: GLSL 450 compiled to SPIR-V
-  by `cmake/Shaders.cmake` using installed `glslang`/`glslangValidator` (or a
-  pinned source build of glslang as fallback) and embedded in `civ3-window`.
-- `shaders/present.metal`: MSL compiled by SDL_GPU at runtime on macOS/iOS.
+- `platform/spirv` (`civ3-spirv`): the Vulkan shaders, presentation's and the
+  debug overlay's, assembled as SPIR-V 1.0 with `rspirv` by the build scripts
+  of `civ3-window` and `civ3-overlay`, which embed them.
+- `shaders/present.metal`, `shaders/overlay.metal`: MSL compiled by SDL_GPU at
+  runtime on macOS/iOS.
 - Device creation prefers the low-power GPU. macOS defaults to Metal (avoiding
   MoltenVK).
 

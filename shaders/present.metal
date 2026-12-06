@@ -1,7 +1,8 @@
-// Metal version of present.vert and present.frag (see those for the
-// details). SDL_GPU takes MSL source directly; the entry points are
-// present_vs and present_fs. Resource order follows SDL_GPU's MSL rules:
-// fragment texture 0 with sampler 0, fragment uniform buffer 0.
+// Metal version of the SPIR-V presentation shaders (civ3-spirv's present
+// module, which explains them). SDL_GPU takes MSL source directly; the
+// entry points are present_vs and present_fs. Resource order follows
+// SDL_GPU's MSL rules: fragment texture 0 with sampler 0, fragment uniform
+// buffer 0.
 
 #include <metal_stdlib>
 using namespace metal;
