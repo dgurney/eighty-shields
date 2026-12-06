@@ -117,14 +117,15 @@ saves, `conquests.ini`, screenshots) in a per-user data folder:
 | Platform | Command | Result | Data folder |
 |---|---|---|---|
 | macOS | `tools/bundle-macos.sh` | `target/release-lto/Civ3Remaster.app` | `~/Library/Application Support/Civ3Remaster` |
-| Linux | `tools/install-linux.sh target/release-lto/Civ3Remaster game_gog` | `~/.local/bin/civ3remaster`, desktop entry | `~/.local/share/Civ3Remaster` |
+| Linux | `tools/install-linux.sh` | `~/.local/bin/civ3remaster`, desktop entry | `~/.local/share/Civ3Remaster` |
 | iOS, iPadOS | `./deploy-ios.sh` | App on the connected iPhone or iPad | App's Documents folder (Files app) |
 
 - **macOS:** builds the release build and bundles `game_gog` unless given an
   executable, an install, and an app path; signed ad hoc by default
   (`CODESIGN_IDENTITY` overrides).
-- **Linux:** `tools/install-linux.sh` accepts a custom prefix and `--uninstall`
-  (preserving saves).
+- **Linux:** builds the release build and installs `game_gog` in `~/.local`
+  unless given an executable, an install, and a prefix; `--uninstall`
+  removes it (preserving saves).
 
 ### iPhone and iPad
 

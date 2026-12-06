@@ -5,19 +5,20 @@
 # remaster then runs as it does an app bundle (crates/app/src/main.rs), with a
 # link in <prefix>/bin, a desktop entry and the game's icon. Nothing is written
 # inside it: settings, saves and screenshots go to
-# ${XDG_DATA_HOME:-~/.local/share}/Civ3Remaster. The default prefix is
-# ~/.local, and the build to install the release one:
-# tools/install-linux.sh target/release-lto/Civ3Remaster game_gog.
+# ${XDG_DATA_HOME:-~/.local/share}/Civ3Remaster.
 #
-# The game files are copied only when the copy has none or another
-# conquests.biq, so installing a new build is quick.
+# Without an executable, it builds the release build that players get
+# (cargo's release-lto profile, without the debug overlay) and installs that.
+# The install defaults to $CIV3_DIR, else the checkout's game_gog, and the
+# prefix to ~/.local. The game files are copied only when the copy has none or
+# another conquests.biq, so installing a new build is quick.
 #
-#   tools/install-linux.sh <Civ3Remaster executable> <install directory> [prefix]
+#   tools/install-linux.sh [<Civ3Remaster executable> [<install directory> [prefix]]]
 #   tools/install-linux.sh --uninstall [prefix]
 set -euo pipefail
 
 usage() {
-	sed -n '15,16s/^# //p' "$0" >&2
+	sed -n '16,17s/^# //p' "$0" >&2
 	exit 2
 }
 id=dev.gurney.civ3remaster
@@ -27,10 +28,19 @@ if [[ ${1:-} == --uninstall ]]; then
 	[[ $# -le 2 ]] || usage
 	prefix=${2:-$HOME/.local}
 else
-	[[ $# -eq 2 || $# -eq 3 ]] || usage
-	exe=$1
-	game=$(cd "$2" && pwd -P)
+	[[ $# -le 3 ]] || usage
+	repo=$(cd "$here/.." && pwd)
+	game=$(cd "${2:-${CIV3_DIR:-$repo/game_gog}}" && pwd -P)
 	prefix=${3:-$HOME/.local}
+	if [[ -n ${1:-} ]]; then
+		exe=$1
+	else
+		# The build runs under the machine's lock for heavy work
+		# (tools/tests/heavy-build.sh).
+		source "$repo/tools/tests/heavy-build.sh"
+		(cd "$repo" && heavy_cargo build --profile release-lto --no-default-features --locked -p civ3-main)
+		exe=$(cd "$repo" && cd "${CARGO_TARGET_DIR:-target}/release-lto" && pwd)/Civ3Remaster
+	fi
 fi
 mkdir -p "$prefix"
 prefix=$(cd "$prefix" && pwd -P)
