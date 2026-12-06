@@ -117,7 +117,8 @@ fn test_debug_mode(h: &mut Harness) {
 	let r = record(h);
 	h.check_in("popup_hit_test", "0x00613860", "caption_dragged", r);
 
-	// The mode's click on a tile makes the unit (perform_action's mode 12).
+	// The mode's click on a tile makes the unit (perform_action's mode 12)
+	// and leaves the mode on for the next one.
 	let capital = find_city(&h.gs, h.gs.players[me as usize].capital);
 	h.require(capital.is_some(), "The player has a capital");
 	let capital = capital.unwrap();

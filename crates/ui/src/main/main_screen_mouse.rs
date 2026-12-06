@@ -30,10 +30,12 @@ mod source_literals {
 const command_go_to: u32 = 0x10;
 const can_redraw: u32 = 0x2000_0002;
 /// The modes: what a mode 5 cursor counts as, the go-to's, the like
-/// units' go-to's, and the arrow's cursor that says none.
+/// units' go-to's, the debug unit popup's, and the arrow's cursor that
+/// says none.
 const mode_5: i32 = 5;
 const go_to: i32 = 1;
 const like_go_to: i32 = 0x12;
+const create_unit: i32 = 12;
 const no_cursor: i32 = 0x7f00;
 /// The drag's and the click's timers: the hold that starts a drag and the
 /// wait for a double click, in milliseconds, of the windows' timer mode.
@@ -288,7 +290,9 @@ impl MainScreen {
 			cx.ui.windows.part_mut::<MainGui>(gui).unknown_587 = 0;
 		}
 		let m = mode(cx, id);
-		if m != 0 {
+		// The left button's release already placed the debug unit and left
+		// its mode on for the next one; a right-click ends it.
+		if m != 0 && m != create_unit {
 			end_mode(cx, id);
 		}
 		if m != go_to && m != like_go_to {

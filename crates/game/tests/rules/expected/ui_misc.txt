@@ -9,7 +9,7 @@ ui_misc main_screen_choose_player 0x004e3370 next_player | mode=12 type=0 player
 ui_misc main_screen_debug_key 0x004e3680 experience_button | mode=12 type=0 player=1 experience=2
 ui_misc popup_choices_slot_e4 0x00426e30 unit_list_scrolled | mode=12 type=3 player=1 experience=2
 ui_misc popup_hit_test 0x00613860 caption_dragged | mode=12 type=1 player=1 experience=2
-ui_misc main_screen_create_unit 0x004e6cb0 at_capital | mode=0 type=1 player=1 experience=2 last=1164 made=949:1/1/2; player_bits=0x000001ef selected=true
+ui_misc main_screen_create_unit 0x004e6cb0 at_capital | mode=12 type=1 player=1 experience=2 last=1164 made=949:1/1/2; player_bits=0x000001ef selected=true
 ui_misc main_screen_player_sits_out 0x004dfb10 hotseat_first_turn | sits_out1=false sits_out2=true sits_out3=false
 ui_misc main_screen_skip_units 0x004dfab0 player_2_before | units=25 moves_used=0 resting=0
 ui_misc main_screen_skip_units 0x004dfab0 player_2_skipped | units=25 moves_used=201 resting=0
