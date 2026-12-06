@@ -68,6 +68,8 @@ Platform crates keep no game state; game crates call them directly as needed.
   golden replay, `golden gate`, save round-tripping, `savediff`, `savedebug`,
   `control`, and the heavy-work lock (`docs/testing.md`).
 - `tools/slot/`: shared build/test concurrency slot pool (`civ3-slot`).
+- `tools/game-icon/` (`civ3-game-icon`): extracts the install's icon for the
+  Linux desktop entry (`tools/install-linux.sh`).
 - `tools/hooks/`: git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`,
   `inputs-tree.sh`) and agent hook (`agent-bash.sh`).
 - `tools/gdb/civ3_printers.py`: gdb pretty-printers for `FixedString`,

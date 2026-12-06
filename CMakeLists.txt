@@ -363,10 +363,12 @@ elseif(APPLE)
 		VERBATIM)
 endif()
 # Linux: `ninja install-user` installs the build, a copy of CIV3_DIR's install,
-# a desktop entry and the game's icon under ~/.local (tools/install-linux.sh).
+# a desktop entry and the game's icon under ~/.local (tools/install-linux.sh),
+# whose icon tool cargo builds in this build's target directory.
 if(UNIX AND NOT APPLE)
 	add_custom_target(install-user
-		COMMAND "${CMAKE_SOURCE_DIR}/tools/install-linux.sh" "$<TARGET_FILE:Civ3Remaster>" "${CIV3_DIR}"
+		COMMAND "${CMAKE_COMMAND}" -E env "CARGO_TARGET_DIR=${rust_target_dir}"
+			"${CMAKE_SOURCE_DIR}/tools/install-linux.sh" "$<TARGET_FILE:Civ3Remaster>" "${CIV3_DIR}"
 		DEPENDS Civ3Remaster
 		USES_TERMINAL
 		VERBATIM)

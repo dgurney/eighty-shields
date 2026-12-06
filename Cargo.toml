@@ -20,6 +20,7 @@ members = [
 	"platform/render2d",
 	"platform/window",
 	"tools/checks",
+	"tools/game-icon",
 ]
 resolver = "3"
 
