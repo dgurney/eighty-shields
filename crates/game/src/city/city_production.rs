@@ -333,7 +333,8 @@ impl City {
 		let order = cx.gs.cities[city].order;
 		if r#type != order.r#type || id != order.id {
 			if on_screen_player(cx, city)
-				&& asked && !is_multiplayer(cx.gs)
+				&& asked
+				&& !is_multiplayer(cx.gs)
 				&& !City::confirm_production_switch(cx, city, r#type, id)
 			{
 				return;
@@ -820,7 +821,8 @@ impl City {
 					let gs = &*cx.gs;
 					let o = scenario::building(gs, other);
 					let replaced = o.flags & Building::replaces_other_buildings != 0
-						&& other != b && City::has_improvement(gs, city, other, false)
+						&& other != b
+						&& City::has_improvement(gs, city, other, false)
 						&& o.characteristics & (Building::wonder | Building::small_wonder) == 0
 						&& o.flags
 							& (Building::center_of_empire

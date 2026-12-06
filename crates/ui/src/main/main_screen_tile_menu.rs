@@ -196,7 +196,8 @@ impl MainScreen {
 					.windows
 					.part::<MainScreen>(main)
 					.current_unit_holder
-					.current_unit == Some(u)
+					.current_unit
+					== Some(u)
 				{
 					MainScreen::select_unit(cx, main, None, 0);
 				}

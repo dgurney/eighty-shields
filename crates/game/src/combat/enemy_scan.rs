@@ -99,7 +99,8 @@ fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> boo
 	let (x_at, y_at) = (nx as i32, ny as i32);
 	if s.human {
 		in_sight = (tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon)
-			& bit != 0;
+			& bit
+			!= 0;
 	}
 	let mut owner;
 	if in_sight {

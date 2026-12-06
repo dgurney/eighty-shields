@@ -125,7 +125,8 @@ fn enemy_near(gs: &mut GameState, player: i32, x: i32, y: i32, at_war_only: bool
 		false,
 		scan_worker,
 		&mut found,
-	) as u8 != 0
+	) as u8
+		!= 0
 }
 
 impl City {
@@ -557,7 +558,8 @@ impl Player {
 					let s = unit.state;
 					if (unit.x == x && unit.y == y)
 						|| ((s == state_goto || (0x16..=0x19).contains(&s))
-							&& unit.goto_x == x && unit.goto_y == y)
+							&& unit.goto_x == x
+							&& unit.goto_y == y)
 					{
 						n += 1;
 					}
@@ -585,7 +587,8 @@ impl Player {
 					if (s == state_road_to
 						|| s == state_railroad_to
 						|| s == state_road_to_strategic
-						|| s == 0x15) && unit.goto_x == x
+						|| s == 0x15)
+						&& unit.goto_x == x
 						&& unit.goto_y == y
 					{
 						n += 1;

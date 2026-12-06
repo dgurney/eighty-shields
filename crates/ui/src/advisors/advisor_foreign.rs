@@ -388,21 +388,24 @@ impl ForeignAdvisor {
 			}
 			if !war
 				&& met(cx, a, b)
-				&& either && boxes(cx, 1)
+				&& either
+				&& boxes(cx, 1)
 				&& ForeignAdvisor::knows_pair(cx, id, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x8000001f);
 			}
 			if treaties(cx, a, b) & 5 != 0
 				&& met(cx, a, b)
-				&& either && boxes(cx, 2)
+				&& either
+				&& boxes(cx, 2)
 				&& ForeignAdvisor::knows_pair(cx, id, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x80000210);
 			}
 			if treaties(cx, a, b) & 2 != 0
 				&& met(cx, a, b)
-				&& either && boxes(cx, 3)
+				&& either
+				&& boxes(cx, 3)
 				&& ForeignAdvisor::knows_pair(cx, id, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x80000200);
@@ -1703,7 +1706,8 @@ impl ForeignAdvisor {
 		for p in 0..32 {
 			let pid = player(cx, p).id;
 			if bits & civ3_base::x86::bit(pid) != 0
-				&& pid != 0 && p != sp
+				&& pid != 0
+				&& p != sp
 				&& player(cx, sp).contact[p as usize] & 1 != 0
 			{
 				met += 1;

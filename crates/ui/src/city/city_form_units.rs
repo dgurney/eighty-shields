@@ -401,7 +401,8 @@ impl CityForm {
 					.windows
 					.part::<MainScreen>(main)
 					.current_unit_holder
-					.current_unit != Some(unit)
+					.current_unit
+					!= Some(unit)
 			{
 				let text = form(cx, id).garrison_texts[1].clone();
 				add(cx, wake, text);

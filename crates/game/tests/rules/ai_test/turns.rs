@@ -903,7 +903,8 @@ pub fn test_spawned_unit_turns(h: &mut Harness) {
 						owner(&h.gs, city),
 						Some(&mut direction),
 						Some(&mut sea),
-					) && direction > 0
+					)
+					&& direction > 0
 				{
 					port = Some(city);
 					break;

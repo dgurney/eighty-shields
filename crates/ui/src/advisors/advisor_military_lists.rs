@@ -337,9 +337,8 @@ impl MilitaryAdvisor {
 						}
 						let me = screen_player(cx);
 						if q != me
-							&& !sees(cx, q) && player(cx.gs, me as u32).spy
-							[shown_player(cx, id) as usize]
-							== 0
+							&& !sees(cx, q)
+							&& player(cx.gs, me as u32).spy[shown_player(cx, id) as usize] == 0
 						{
 							continue;
 						}

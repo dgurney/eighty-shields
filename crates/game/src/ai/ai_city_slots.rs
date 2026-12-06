@@ -417,7 +417,8 @@ impl City {
 		let mut found = 0;
 		let enemy = Player::find_enemy_near(
 			gs, owner, x as u32, y as u32, true, true, false, false, false, 0x31, &mut found,
-		) as u8 != 0;
+		) as u8
+			!= 0;
 		let need = if enemy {
 			if defenders_wanted(gs, city) < 2 {
 				2

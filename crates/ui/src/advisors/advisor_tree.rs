@@ -1256,7 +1256,8 @@ impl TechTree {
 			let py = y - top - origin_y;
 			let over = px >= 0
 				&& px < j.get_width() as i32
-				&& py >= 0 && py < j.get_height() as i32
+				&& py >= 0
+				&& py < j.get_height() as i32
 				&& pixels[(j.get_pitch() * py as u32 + px as u32) as usize] != 0xff;
 			cx.es.jgl_state.sprites[jgl].written(1);
 			if over {
@@ -1364,7 +1365,8 @@ impl TechTree {
 					.ui
 					.unit_icons
 					.as_ref()
-					.expect("the units' icons are loaded with the interface's art")[unit_icon as usize];
+					.expect("the units' icons are loaded with the interface's art")
+					[unit_icon as usize];
 				icon(cx, &mut slot, Some(sprite), false);
 				continue;
 			}

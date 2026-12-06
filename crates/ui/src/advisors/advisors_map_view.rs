@@ -134,7 +134,8 @@ pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i
 				height,
 				Some(&mut rem_x),
 				Some(&mut rem_y),
-			) as u32 != 0
+			) as u32
+				!= 0
 			{
 				continue;
 			}

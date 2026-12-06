@@ -720,7 +720,8 @@ impl Unit {
 				while id != -1 {
 					if let Some(v) = find_unit(gs, id)
 						&& gs.units[v].owner == owner
-						&& v != unit && Unit::can_see_tile(gs, v, x, y)
+						&& v != unit
+						&& Unit::can_see_tile(gs, v, x, y)
 					{
 						seen = true;
 						break;
@@ -1357,8 +1358,10 @@ fn animate_arrival(cx: &mut Cx<'_>, unit: UnitRef, nx: i32, ny: i32, free: bool)
 	if own || free {
 		let u = &cx.gs.units[unit];
 		if u.owner == cx.ui.screen_player()
-			&& free && u.state != Unit::go_to
-			&& own && u.automated == 0
+			&& free
+			&& u.state != Unit::go_to
+			&& own
+			&& u.automated == 0
 		{
 			if !is_multiplayer(cx.gs) {
 				let (ux, uy) = (u.x, u.y);

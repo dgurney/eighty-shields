@@ -536,8 +536,9 @@ impl Fighter {
 				let t = scenario::unit_type(gs, gs.units[u].r#type);
 				let (class, strength) = (t.unit_class, t.bombard_strength);
 				if class == unit_class
-					&& strength > 0 && !(Unit::has_ability(gs, u, UnitType::cruise_missile as i32)
-					|| gs.units[u].status & status_40 != 0)
+					&& strength > 0
+					&& !(Unit::has_ability(gs, u, UnitType::cruise_missile as i32)
+						|| gs.units[u].status & status_40 != 0)
 					&& strength > strongest
 				{
 					strongest = strength;
@@ -706,7 +707,8 @@ impl Fighter {
 			Some(c)
 		} else if scenario::unit_type(cx.gs, cx.gs.units[attacker].r#type).actions[1]
 			& stealth_attack
-			!= 0 && is_multiplayer(cx.gs)
+			!= 0
+			&& is_multiplayer(cx.gs)
 		{
 			Fighter::choose_weakest_defender(cx, x, y)
 		} else {

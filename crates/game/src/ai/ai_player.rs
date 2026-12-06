@@ -411,9 +411,9 @@ impl Player {
 						for q in 1..Player::count as i32 {
 							if player_in_game(gs, crate::state::player(gs, q as u32).id)
 								&& q != crate::state::player(gs, p as u32).id
-								&& q != other && crate::state::player(gs, other as u32).at_war
-								[q as usize] != 0 && crate::state::player(gs, p as u32).at_war
-								[q as usize] == 0
+								&& q != other
+								&& crate::state::player(gs, other as u32).at_war[q as usize] != 0
+								&& crate::state::player(gs, p as u32).at_war[q as usize] == 0
 							{
 								return 1;
 							}
@@ -697,8 +697,8 @@ impl Player {
 						true,
 					);
 					if holder != -1
-						&& holder != id && crate::state::player(gs, p as u32).at_war[holder as usize]
-						!= 0
+						&& holder != id
+						&& crate::state::player(gs, p as u32).at_war[holder as usize] != 0
 					{
 						set_bits(gs, land, bits(gs, land) | landmass_threatened);
 					}
@@ -837,7 +837,8 @@ impl Player {
 						Player::find_enemy_near(
 							gs, p, cx_ as u32, cy_ as u32, true, true, false, false, false, 0x31,
 							&mut found,
-						) as u8 != 0
+						) as u8
+							!= 0
 					} {
 						v /= 64;
 					} else if guards == 3 {
@@ -971,11 +972,12 @@ impl Player {
 				);
 			}
 			if !at_sea(gs)
-				&& !has(13) && landmass_entry(
-				&crate::state::player(gs, p as u32).cities_on_landmass,
-				land,
-				0,
-			) == 0
+				&& !has(13)
+				&& landmass_entry(
+					&crate::state::player(gs, p as u32).cities_on_landmass,
+					land,
+					0,
+				) == 0
 			{
 				score += score;
 			}

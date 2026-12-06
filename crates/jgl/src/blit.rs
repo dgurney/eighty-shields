@@ -487,7 +487,8 @@ pub fn walk_8_to_16(
 pub fn blend_555(sixteenths: u32, from: u32, onto: u32) -> u16 {
 	let channel = |shift: u32| {
 		((sixteenths * ((from >> shift) & 0x1f) + (16 - sixteenths) * ((onto >> shift) & 0x1f))
-			>> 4) << shift
+			>> 4)
+			<< shift
 	};
 	(channel(10) | channel(5) | channel(0)) as u16
 }

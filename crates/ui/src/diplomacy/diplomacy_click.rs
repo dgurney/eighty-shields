@@ -1071,7 +1071,8 @@ impl Click {
 				let s = side as u32 as usize;
 				if item == sum {
 					let treasury = (cx.gs.players[s].gold_rest as u32)
-						.wrapping_add(cx.gs.players[s].gold_key as u32) as i32;
+						.wrapping_add(cx.gs.players[s].gold_key as u32)
+						as i32;
 					if amount.is_some_and(|a| a > treasury) {
 						let flags = if self.multiplayer(cx) { 0x4000 } else { 0 };
 						dispatch::set_script_text(

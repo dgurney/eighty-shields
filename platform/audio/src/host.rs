@@ -63,13 +63,19 @@ pub(crate) fn sound_call(
 			&& matches!(
 				op,
 				Op::Load
-					| Op::Unload | Op::Play
-					| Op::Stop | Op::SetVolume
-					| Op::SetPan | Op::SetPitch
-					| Op::SetLoop | Op::SetStartDelay
-					| Op::SetFlags | Op::SetFadeTime
+					| Op::Unload
+					| Op::Play
+					| Op::Stop
+					| Op::SetVolume
+					| Op::SetPan
+					| Op::SetPitch
+					| Op::SetLoop
+					| Op::SetStartDelay
+					| Op::SetFlags
+					| Op::SetFadeTime
 					| Op::SetFadeUpTime
-					| Op::StartFade | Op::Fade
+					| Op::StartFade
+					| Op::Fade
 					| Op::QueueTrack
 					| Op::SetMusicVolume
 			) {

@@ -605,7 +605,8 @@ pub fn tile_defended(gs: &mut GameState, x: i32, y: i32, weak_land: bool, weak_s
 			let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
 			let skip = (class == UnitType::land && !weak_land && !strong(gs, u))
 				|| (scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::sea
-					&& !weak_sea && !strong(gs, u));
+					&& !weak_sea
+					&& !strong(gs, u));
 			if !skip {
 				return true;
 			}

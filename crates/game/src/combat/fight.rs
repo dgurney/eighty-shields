@@ -535,8 +535,10 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 							cx.gs.scenario.fighter.defender_y,
 						);
 						at_city = x >= 0
-							&& x < map.width && y >= 0
-							&& y < map.height && city_at(cx.gs, x, y).is_some();
+							&& x < map.width
+							&& y >= 0
+							&& y < map.height
+							&& city_at(cx.gs, x, y).is_some();
 					}
 					if at_city {
 						collateral = Fighter::collateral_damage(cx, a, def(cx.gs));

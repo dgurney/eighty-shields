@@ -86,7 +86,8 @@ pub fn rasterize(commands: &[Command], transform: Transform) -> (Vec<u8>, Placem
 				};
 				let (a, b) = (pixel_at(before), pixel_at(after));
 				if mask[a] == 0
-					&& mask[b] == 0 && continues(lines, across, line, before, after, -1)
+					&& mask[b] == 0
+					&& continues(lines, across, line, before, after, -1)
 					&& continues(lines, across, line, before, after, 1)
 				{
 					// Prefer the left pixel in a row or the bottom one in a column.

@@ -170,9 +170,10 @@ impl MainScreen {
 							}
 						}
 					}
-					let strength =
-						((Unit::defence_strength(gs, u) as u32 * (bonus + 100) as u32 * hp as u32)
-							as i32) / 100;
+					let strength = ((Unit::defence_strength(gs, u) as u32
+						* (bonus + 100) as u32
+						* hp as u32) as i32)
+						/ 100;
 					if !(0..=2).contains(&class) {
 						break 'unit None;
 					}
@@ -297,7 +298,8 @@ impl MainScreen {
 				.windows
 				.part::<MainScreen>(id)
 				.tile_on_screen(cx.gs, city_x, city_y, 0, 0)
-				== 0 && city_x != 0
+				== 0
+				&& city_x != 0
 			{
 				continue;
 			}

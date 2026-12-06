@@ -319,7 +319,8 @@ impl Player {
 			let n = gs
 				.scenario
 				.map
-				.neighbor_index(i32::from(a.x), i32::from(a.y), x, y, area_tiles) as u32;
+				.neighbor_index(i32::from(a.x), i32::from(a.y), x, y, area_tiles)
+				as u32;
 			City::stop_working_tile(gs, area, n as i32);
 		}
 		let here = gs.scenario.map.tile(gs, index);

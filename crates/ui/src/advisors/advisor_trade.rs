@@ -888,7 +888,8 @@ impl TradeAdvisor {
 					}
 				}
 				if let Some(city) = city
-					&& x > row && x < row + step - 5
+					&& x > row
+					&& x < row + step - 5
 				{
 					if pressed {
 						open_resource(cx, g);
@@ -1708,7 +1709,8 @@ impl TradeAdvisor {
 		};
 		let partner = |cx: &UiCx<'_>, i: i32, j: i32| {
 			i != j
-				&& j != me && human_in_game(cx, j)
+				&& j != me
+				&& human_in_game(cx, j)
 				&& Player::can_sign_embargo(cx.gs, me, i, j, false)
 		};
 		let mut count = 0u32;

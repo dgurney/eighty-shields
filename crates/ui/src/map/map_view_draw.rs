@@ -257,7 +257,8 @@ impl MapView {
 						.tiles
 						.as_ref()
 						.expect("its records")[tile]
-						.dirty != 0
+						.dirty
+						!= 0
 				};
 				if all != 0 {
 					present(cx, view, tile);
@@ -616,7 +617,8 @@ impl MapView {
 					.tiles
 					.as_ref()
 					.expect("its records")[t]
-					.dirty != 0
+					.dirty
+					!= 0
 				{
 					present(cx, view, t);
 				}

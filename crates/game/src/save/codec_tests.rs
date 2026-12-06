@@ -818,7 +818,8 @@ fn corrupt_copies(e: &Expected, data: &[u8]) -> Vec<(String, Vec<u8>)> {
 		));
 	}
 	let date = e.game
-		+ 8 + 0x350
+		+ 8
+		+ 0x350
 		+ data[e.game + 8 + 0x350..e.console]
 			.windows(4)
 			.position(|w| w == b"DATE")

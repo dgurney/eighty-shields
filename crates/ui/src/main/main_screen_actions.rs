@@ -202,7 +202,8 @@ impl MainScreen {
 			let mut unit_id = Stack { next: &mut next }.first(cx.gs, tile);
 			while unit_id != -1 {
 				if let Some(v) = cx.gs.unit_list.object(unit_id)
-					&& v != u && moves_left(cx, v) > 0
+					&& v != u
+					&& moves_left(cx, v) > 0
 					&& scenario::unit_type(cx.gs, cx.gs.units[v].r#type).unit_class == unit_class
 					&& cx.gs.units[v].container == -1
 					&& !(like != 0 && cx.gs.units[v].r#type != cx.gs.units[u].r#type)

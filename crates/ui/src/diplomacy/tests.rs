@@ -97,7 +97,8 @@ fn dump(cx: &UiCx<'_>, id: WindowId, out: &mut Vec<u8>, tag: &str, p: i32) {
 				flags.push(
 					item.ours
 						| item.ours_tradable << 1
-						| item.theirs << 2 | item.theirs_tradable << 3,
+						| item.theirs << 2
+						| item.theirs_tradable << 3,
 				);
 				flags.push(item.offered as u8);
 			}

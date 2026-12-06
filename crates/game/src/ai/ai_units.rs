@@ -129,7 +129,8 @@ fn enemy_near(gs: &mut GameState, u: UnitRef, at_war_only: bool) -> bool {
 		false,
 		0x31,
 		&mut found,
-	) as u8 != 0
+	) as u8
+		!= 0
 }
 
 // The move functions of the AI strategies by bit, from bit 0 up (the bits
@@ -3117,7 +3118,8 @@ impl Unit {
 					let x = map.wrap_x(ux + dx) & 0xffff;
 					let y = map.wrap_y(dy + uy) & 0xffff;
 					if x >= map.width
-						|| y >= map.height || i32::from(landmass_at(cx.gs, x, y)) != land
+						|| y >= map.height
+						|| i32::from(landmass_at(cx.gs, x, y)) != land
 					{
 						continue;
 					}
@@ -3796,14 +3798,15 @@ impl Unit {
 						value = unguarded(gs, u, x, y, value);
 					}
 					if value <= 0
-						|| value < best || path(
-						cx,
-						u,
-						x,
-						y,
-						if holder != 0 { 0x81 } else { 0xa1 },
-						Some(&mut far_length),
-					) <= 0
+						|| value < best
+						|| path(
+							cx,
+							u,
+							x,
+							y,
+							if holder != 0 { 0x81 } else { 0xa1 },
+							Some(&mut far_length),
+						) <= 0
 					{
 						continue;
 					}
@@ -3971,7 +3974,8 @@ impl Unit {
 		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions
 			[UnitType::special_actions as usize]
 			& pillage_action
-			!= 0 && Unit::can_pillage(cx.gs, u, ux, uy)
+			!= 0
+			&& Unit::can_pillage(cx.gs, u, ux, uy)
 			&& Unit::ai_pillage_value(cx.gs, u, ux, uy) > 0
 		{
 			Unit::set_escortee(cx, u, -1);

@@ -126,7 +126,8 @@ impl Player {
 							}
 						} else if scenario::unit_type(gs, gs.units[u].r#type).actions
 							[UnitType::worker_actions as usize]
-							& founds_cities != 0
+							& founds_cities
+							!= 0
 						{
 							return false;
 						}
@@ -252,7 +253,8 @@ impl Player {
 							continue;
 						}
 						if u32::from(cx.gs.tiles[map::tile_at(cx.gs, ax, ay)].get_territory())
-							& 0xff != 0
+							& 0xff
+							!= 0
 						{
 							free = false;
 							continue;
@@ -332,13 +334,15 @@ impl Player {
 							let mut captor: i8 = -1;
 							if unit.captive_race != -1 {
 								captor = scenario::civilization(gs, i32::from(unit.captive_race))
-									.player(gs) as u32 as i8;
+									.player(gs) as u32
+									as i8;
 							}
 							if i32::from(captor) == id {
 								has_flag = true;
 							} else if unit.race == race
 								&& scenario::unit_type(gs, unit.r#type).ai_strategies
-									& flag_strategy != 0
+									& flag_strategy
+									!= 0
 							{
 								has_flag = true;
 							}
@@ -369,7 +373,8 @@ impl Player {
 				Player::cancel_deals(cx, player, j, false);
 				for k in 1..Player::count as i32 {
 					if k == id
-						|| k == j || cx.gs.game.player_bits & bit(cx.gs.players[k as usize].id) == 0
+						|| k == j
+						|| cx.gs.game.player_bits & bit(cx.gs.players[k as usize].id) == 0
 					{
 						continue;
 					}

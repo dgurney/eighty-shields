@@ -120,7 +120,8 @@ impl MainScreen {
 		}
 		let shift = civ3_window::input::is_key_down(cx, shift_key);
 		if let Some(city) = city
-			&& shift && own_city
+			&& shift
+			&& own_city
 		{
 			MainScreen::production_menu(cx, id, city, sx, sy);
 		} else if own_city || known_unit {
@@ -236,7 +237,8 @@ impl MainScreen {
 				let (mut tile_x, mut tile_y) = (0, player_at);
 				let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
 				if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y)
-					as u32 != 0
+					as u32
+					!= 0
 				{
 					MainScreen::mode_target(cx, id, tile_x, tile_y);
 					let mode = screen(cx, id).mode;
@@ -466,7 +468,8 @@ impl MainScreen {
 			let mut unit_id = first_unit_at(cx.gs, ux, uy, next);
 			while unit_id != -1 {
 				if let Some(v) = cx.gs.unit_list.object(unit_id)
-					&& v != u && MainScreen::hides_unit(cx, id, v) == 0
+					&& v != u
+					&& MainScreen::hides_unit(cx, id, v) == 0
 				{
 					found.push(v);
 				}
@@ -664,7 +667,9 @@ impl MainScreen {
 							unit.owner == player
 								&& (scenario::unit_type(cx.gs, unit.r#type).actions
 									[UnitType::worker_actions as usize]
-									>> 1) & 1 != 0
+									>> 1)
+									& 1
+									!= 0
 						});
 						unit_id += 1;
 					}

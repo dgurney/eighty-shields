@@ -472,7 +472,8 @@ impl Map {
 				}
 				WorldCharacteristics::continents => {
 					count > 2
-						&& is_land(1) && size(0) < size(1) * 3 / 2
+						&& is_land(1)
+						&& size(0) < size(1) * 3 / 2
 						&& (!is_land(2) || size(0) > size(2) * 4)
 				}
 				_ => count > 1 && (!is_land(1) || size(0) > size(1) * 8),

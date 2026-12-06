@@ -562,7 +562,9 @@ impl MainScreen {
 							player as u32,
 							i32::from(x) as u32,
 							i32::from(y),
-						) as u8 != 0 || Game::has_debug_bit(cx.gs, reveal_all);
+						) as u8
+							!= 0
+							|| Game::has_debug_bit(cx.gs, reveal_all);
 					}
 				}
 				if open {

@@ -89,7 +89,8 @@ pub fn test_unit_maintenance(h: &mut Harness) {
 			h.require(
 				game.player_bits & (1 << rival) != 0
 					&& game.human_players & (1 << rival) == 0
-					&& owed > 0 && h.gs.players[ai as usize].difficulty > 0,
+					&& owed > 0
+					&& h.gs.players[ai as usize].difficulty > 0,
 				"The saved AI rival pays unit maintenance",
 			);
 			// A lump-sum payment can leave exactly the maintenance

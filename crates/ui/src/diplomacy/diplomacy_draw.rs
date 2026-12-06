@@ -257,7 +257,8 @@ impl DiplomacyForm {
 				let ends = message == 0x4c
 					|| (f.meeting != 0
 						&& (message == 0x3e
-							|| message == 0x4d || message == 0x40
+							|| message == 0x4d
+							|| message == 0x40
 							|| (message == 0x36 && f.mode != 2)))
 					|| (f.outcome == 5 && message == 0x4d);
 				if ends {

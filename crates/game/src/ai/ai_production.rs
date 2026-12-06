@@ -70,7 +70,8 @@ fn enemy_near(gs: &mut GameState, player: i32, x: i32, y: i32) -> bool {
 	let mut found = 0;
 	Player::find_enemy_near(
 		gs, player, x as u32, y as u32, true, true, false, false, false, 0x31, &mut found,
-	) as u8 != 0
+	) as u8
+		!= 0
 }
 
 // The choice's state: what it counts of the owner's units, cities and the
@@ -745,7 +746,8 @@ impl Choice {
 				&& landmass_flags(
 					&gs.players[gs.cities[city].owner as usize].unknown_1604,
 					land,
-				) == 0 && tiles_of(gs, land) >= 0x4b
+				) == 0
+				&& tiles_of(gs, land) >= 0x4b
 			{
 				self.wanted[3] = i32::from(self.mine(gs) > 2) - self.on_land[3];
 			}
@@ -864,7 +866,9 @@ impl Choice {
 				self.here[0]
 			} else {
 				0
-			}) > 0 && self.owner_cities(gs) + self.all[13] < self.optimal_twice
+			})
+			> 0
+			&& self.owner_cities(gs) + self.all[13] < self.optimal_twice
 			&& gs.players[owner].flags & 4 != 0
 		{
 			let settlers = self.on_land[13];
@@ -905,7 +909,8 @@ impl Choice {
 					1
 				};
 				self.wanted[13] = i32::from(self.land_ring >= 28) + i32::from(self.land_ring >= 7)
-					- settlers + base
+					- settlers
+					+ base
 					+ here_10;
 				break;
 			}
@@ -1335,8 +1340,8 @@ impl Choice {
 			v = v + 4;
 		}
 		if e.air_power > 0 {
-			v = v
-				+ (if self.raiders > 0x10 {
+			v =
+				v + (if self.raiders > 0x10 {
 					0x10
 				} else {
 					self.raiders
@@ -2203,7 +2208,8 @@ impl City {
 				if defenders != 1
 					|| gs.players[owner as usize].city_count >= 3
 					|| c.population.size != 1
-					|| c.food != 0 || c.yields[City::shields_net as usize] <= 1
+					|| c.food != 0
+					|| c.yields[City::shields_net as usize] <= 1
 					|| Player::war_count(gs, owner, true) != 0
 				{
 					return false;
@@ -2218,12 +2224,14 @@ impl City {
 		let governs = cx.gs.cities[city].governor & 0x10 == 0x10;
 		let done = if !networked {
 			(owner == cx.ui.screen_player()
-				&& !governs && cx.gs.game.preferences & Game::repeat_unit_production != 0
+				&& !governs
+				&& cx.gs.game.preferences & Game::repeat_unit_production != 0
 				&& keep(cx.gs, &mut chosen))
 				|| cheapest(cx.gs, &mut chosen)
 		} else {
 			(cx.gs.players[owner as usize].repeat_unit_production != 0
-				&& !governs && keep(cx.gs, &mut chosen))
+				&& !governs
+				&& keep(cx.gs, &mut chosen))
 				|| cheapest(cx.gs, &mut chosen)
 		};
 		if !done {

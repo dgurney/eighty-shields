@@ -195,13 +195,15 @@ impl GamePopup {
 			y,
 			&mut unused_id,
 			&mut unused_detail,
-		) != -1 || (region_map_at(
-			&surface.dropdown_spots,
-			x,
-			y,
-			&mut unused_id,
-			&mut kind_slot,
-		) != -1 && kind_slot == 1);
+		) != -1
+			|| (region_map_at(
+				&surface.dropdown_spots,
+				x,
+				y,
+				&mut unused_id,
+				&mut kind_slot,
+			) != -1
+				&& kind_slot == 1);
 		let w = cx.ui.windows.window(id);
 		let hand = w.cursor_214.is_none()
 			&& w.cursor_image.is_none()

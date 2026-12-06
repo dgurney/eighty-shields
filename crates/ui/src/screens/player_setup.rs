@@ -581,7 +581,8 @@ impl PlayerSetup {
 				cx.gs.new_game.rules
 			} else {
 				rules_of.rules
-			}) & 0x6ffe0) | low
+			}) & 0x6ffe0)
+				| low
 		};
 		let victory = [
 			rules_of.victory_point_limit,

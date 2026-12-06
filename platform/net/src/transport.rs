@@ -721,7 +721,8 @@ impl Worker {
 			}
 			Packet::Joined(m)
 				if from_host
-					&& m.id != 0 && !self.known(m.id)
+					&& m.id != 0
+					&& !self.known(m.id)
 					&& self.roster.len() < MAX_MEMBERS =>
 			{
 				self.roster.push(m.clone());

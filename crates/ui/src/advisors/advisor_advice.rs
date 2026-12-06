@@ -388,7 +388,8 @@ impl AdvisorWords {
 					if in_game(cx.gs, p) {
 						let mine = &cx.gs.players[me as usize];
 						if mine.contact[p] & Player::has_contact != 0
-							&& mine.spy[p] == 0 && cx.gs.players[p].capital != -1
+							&& mine.spy[p] == 0
+							&& cx.gs.players[p].capital != -1
 						{
 							break;
 						}

@@ -646,9 +646,12 @@ impl Civilopedia {
 		let count = civs - duplicates
 			+ governments
 			+ terrains
-			+ jobs + unit_types
-			+ goods + buildings
-			+ techs + keys.len() as i32
+			+ jobs
+			+ unit_types
+			+ goods
+			+ buildings
+			+ techs
+			+ keys.len() as i32
 			+ 0x14;
 		let mut entries: Vec<Entry> = Vec::with_capacity(count.max(0) as usize);
 		let add = |cx: &mut UiCx<'_>, entries: &mut Vec<Entry>, e: Entry| {

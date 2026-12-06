@@ -173,7 +173,8 @@ impl Unit {
 				flees = Player::find_enemy_near(
 					gs, owner, x as u32, y as u32, true, !bold, false, true, false, 0x51,
 					&mut found,
-				) as u8 != 0;
+				) as u8
+					!= 0;
 			}
 			if flees {
 				Unit::flee(cx, unit);

@@ -469,7 +469,8 @@ mod tests {
 				let mean = cell
 					.into_iter()
 					.map(|p| f32::from((p >> shift) & 31))
-					.sum::<f32>() / 16.;
+					.sum::<f32>()
+					/ 16.;
 				let alpha = color[3] * coverage;
 				let bg = f32::from((beige >> shift) & 31);
 				let exact = channel * 31. * alpha + bg * (1. - alpha);

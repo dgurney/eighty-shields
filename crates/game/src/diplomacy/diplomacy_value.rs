@@ -1012,7 +1012,8 @@ impl Player {
 				&& {
 					let government = gs.players[at(p)].government;
 					Player::spare_unit_support(gs, p, government) == 0
-				} && gs.players[at(p)].research != gs.scenario.tech_count
+				}
+				&& gs.players[at(p)].research != gs.scenario.tech_count
 				&& gs.players[at(p)].tax_rate > gs.players[at(p)].science_rate
 				&& {
 					let research = gs.players[at(p)].research;

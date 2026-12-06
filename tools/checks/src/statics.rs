@@ -119,7 +119,8 @@ fn lex(text: &[u8]) -> Vec<Token> {
 						.iter()
 						.take(hashes)
 						.filter(|&&b| b == b'#')
-						.count() == hashes
+						.count()
+						== hashes
 					{
 						return i + 1 + hashes;
 					}
@@ -458,7 +459,8 @@ impl Scan<'_> {
 				test_item |= test_attribute(attribute);
 				if let [first, eq, value] = attribute
 					&& first.ident() == Some("path")
-					&& eq.is(b'=') && let Kind::Str(value) = &value.kind
+					&& eq.is(b'=')
+					&& let Kind::Str(value) = &value.kind
 				{
 					path = Some(value.clone());
 				}

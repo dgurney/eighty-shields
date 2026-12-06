@@ -1194,7 +1194,8 @@ fn capture_city(
 		if let Some(u) = u
 			&& scenario::unit_type(gs, gs.units[u].r#type).actions
 				[UnitType::special_actions as usize]
-				& plunders != 0
+				& plunders
+				!= 0
 		{
 			bonus = taken;
 		}

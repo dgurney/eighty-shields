@@ -267,7 +267,8 @@ impl Player {
 		}
 		let networked = |gs: &GameState| {
 			is_multiplayer(gs)
-				&& !local && (player_is_human(gs, pid) || player_is_human(gs, gs.players[at(q)].id))
+				&& !local
+				&& (player_is_human(gs, pid) || player_is_human(gs, gs.players[at(q)].id))
 		};
 		if networked(cx.gs) {
 			cx.ui.send_diplomacy(cx.gs, cx.es, pid, q, mp_contact, 0);

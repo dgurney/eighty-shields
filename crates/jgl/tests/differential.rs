@@ -436,7 +436,8 @@ impl Run {
 				r(result)
 					+ &self.surface_state(a[1])
 					+ &self.surface_state(a[2])
-					+ " objects=" + &objects[1..]
+					+ " objects="
+					+ &objects[1..]
 			}
 			"copy_effect" => {
 				let onto = Some(self.surfaces[a[2]]);

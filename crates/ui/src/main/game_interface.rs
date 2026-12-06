@@ -693,7 +693,8 @@ impl Interface for InterfaceState {
 	fn in_diplomacy(&self) -> bool {
 		self.windows
 			.part::<DiplomacyForm>(self.diplomacy_form.id)
-			.is_open != 0
+			.is_open
+			!= 0
 	}
 
 	fn era_splash(&mut self, gs: &mut GameState, es: &mut EngineState, era: i32) {

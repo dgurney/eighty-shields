@@ -282,7 +282,8 @@ pub fn run_game(cx: &mut UiCx<'_>) {
 			.get(player as u32 as usize)
 			.is_some_and(|&sent| sent != 0);
 		if current_unit(cx).is_none()
-			&& !sent && cx.gs.quit_game == 0
+			&& !sent
+			&& cx.gs.quit_game == 0
 			&& (game_type(cx) == 0 || game_type(cx) == 1)
 		{
 			let mut message = made::<RunGameMessage>(cx, MessageKind::run_game);

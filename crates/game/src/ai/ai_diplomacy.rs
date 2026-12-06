@@ -429,7 +429,8 @@ impl Player {
 				}
 				let unit_owner = gs.units[u].owner;
 				let owner = if Unit::has_ability(gs, u, UnitType::hidden_nationality as i32)
-					&& id != -1 && id != 0
+					&& id != -1
+					&& id != 0
 					&& id != unit_owner
 				{
 					0
@@ -722,7 +723,8 @@ impl Player {
 		let mut theirs = -1;
 		for r in 1..Player::count as i32 {
 			if in_game(gs, r)
-				&& r != pid && r != other
+				&& r != pid
+				&& r != other
 				&& knows(gs, other, r)
 				&& !has_contact(gs, p, r)
 			{
@@ -898,7 +900,8 @@ impl Player {
 			let (mut best, mut found) = (0, -1);
 			for r in 1..Player::count as i32 {
 				if !in_game(gs, r)
-					|| r == pid || r == q
+					|| r == pid
+					|| r == q
 					|| !knows(gs, q, r)
 					|| has_contact(gs, p, r)
 				{
@@ -1418,7 +1421,8 @@ impl Player {
 					}
 				} else if player_is_human(cx.gs, pid)
 					|| !human(cx.gs, k)
-					|| renewed || turn > cx.gs.game.turn
+					|| renewed
+					|| turn > cx.gs.game.turn
 				{
 					for _ in 0..((their_count as u32).wrapping_add(1) as i32).max(0) {
 						theirs = next_of(cx.gs, their_owner, their_other, theirs);
@@ -1775,7 +1779,8 @@ impl Player {
 		}
 		for r in 1..Player::count as i32 {
 			if r == pid
-				|| r == q || !in_game(cx.gs, r)
+				|| r == q
+				|| !in_game(cx.gs, r)
 				|| crate::state::player(cx.gs, p as u32).at_war[r as usize] == 0
 			{
 				continue;
@@ -2535,32 +2540,33 @@ impl Player {
 			.city_list
 			.object(crate::state::player(gs, q as u32).capital);
 		let mut captives = false;
-		let walk_captives = |gs: &mut GameState,
-		                     walk_storage: &mut i32,
-		                     each: &mut dyn FnMut(&mut GameState, i32)| {
-			let Some(capital) = capital else {
-				return;
-			};
-			let (x, y) = (
-				i32::from(gs.cities[capital].x),
-				i32::from(gs.cities[capital].y),
-			);
-			if !gs.scenario.map.in_bounds(x, y) {
-				return;
-			}
-			let mut walk = Stack { next: walk_storage };
-			let tile = gs.scenario.map.tile_at(gs, x, y);
-			let mut slot = walk.first(gs, tile);
-			while slot != -1 {
-				if let Some(u) = find_unit(gs, slot)
-					&& gs.units[u].r#type == gs.scenario.rules.captured_unit
-				{
-					let id = gs.units[u].id;
-					each(gs, id);
+		let walk_captives =
+			|gs: &mut GameState,
+			 walk_storage: &mut i32,
+			 each: &mut dyn FnMut(&mut GameState, i32)| {
+				let Some(capital) = capital else {
+					return;
+				};
+				let (x, y) = (
+					i32::from(gs.cities[capital].x),
+					i32::from(gs.cities[capital].y),
+				);
+				if !gs.scenario.map.in_bounds(x, y) {
+					return;
 				}
-				slot = walk.after(gs);
-			}
-		};
+				let mut walk = Stack { next: walk_storage };
+				let tile = gs.scenario.map.tile_at(gs, x, y);
+				let mut slot = walk.first(gs, tile);
+				while slot != -1 {
+					if let Some(u) = find_unit(gs, slot)
+						&& gs.units[u].r#type == gs.scenario.rules.captured_unit
+					{
+						let id = gs.units[u].id;
+						each(gs, id);
+					}
+					slot = walk.after(gs);
+				}
+			};
 		if capital.is_some() && Player::shares_landmass(gs, p, q) {
 			let mut sum: i32 = 0;
 			walk_captives(gs, &mut walk_storage, &mut |gs, id| {

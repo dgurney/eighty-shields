@@ -486,7 +486,8 @@ impl Headless {
 							let owner = gs.units[under].owner;
 							shown = Player::sees_tile(gs, screen, tx, ty)
 								|| player(gs, screen as u32).contact[owner as usize]
-									& Player::military_map != 0;
+									& Player::military_map
+									!= 0;
 						}
 						if shown {
 							self.animator.timers.push(under);

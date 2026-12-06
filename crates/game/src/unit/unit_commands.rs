@@ -230,7 +230,8 @@ impl Unit {
 		let t_type = cx.gs.units[u].r#type;
 		let word = command >> 28;
 		if action_word(scenario::unit_type(cx.gs, t_type), command)
-			& command & UnitType::action_bits
+			& command
+			& UnitType::action_bits
 			== 0
 		{
 			return false;

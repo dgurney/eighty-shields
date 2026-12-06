@@ -459,7 +459,8 @@ pub fn test_power_plant_replacement(h: &mut Harness) {
 		let hoover = building_named(&h.gs, "Hoover Dam");
 		h.require(
 			factory >= 0
-				&& coal >= 0 && hydro >= 0
+				&& coal >= 0
+				&& hydro >= 0
 				&& hoover >= 0
 				&& h.gs.game.wonder_city(hoover) == -1,
 			"The game has the stock power plants and the dam is unbuilt",

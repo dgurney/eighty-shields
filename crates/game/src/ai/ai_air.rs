@@ -588,7 +588,8 @@ impl Unit {
 		if (flags & 0x1800 != 0 && count_units_at(gs, x, y, 0x12, owner, -1, -1) > 0)
 			|| (flags & 0x2000 != 0
 				&& u32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_victory_location())
-					& 0xFF != 0)
+					& 0xFF
+					!= 0)
 			|| (flags & 0x24000 != 0 && count_units_at(gs, x, y, 0x13, owner, -1, -1) > 0)
 		{
 			value += 0x100;

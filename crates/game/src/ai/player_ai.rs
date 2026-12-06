@@ -410,7 +410,8 @@ impl Player {
 				for b in 0..gs.scenario.building_count {
 					let building = scenario::building(gs, b);
 					if building.required_tech != t
-						|| !counts(gs, b) || building.spaceship_part == -1
+						|| !counts(gs, b)
+						|| building.spaceship_part == -1
 					{
 						continue;
 					}

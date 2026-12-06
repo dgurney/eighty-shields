@@ -442,7 +442,8 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 			owner,
 			Building::allows_spy_missions,
 			Some(city),
-		) > 0 && Espionage::can_run_mission(cx.gs, owner, 1) != 0
+		) > 0
+			&& Espionage::can_run_mission(cx.gs, owner, 1) != 0
 		{
 			icons[n] = spy_icon;
 			n += 1;

@@ -851,7 +851,8 @@ impl Map {
 				if t.has_feature_19() != 0
 					|| t.is_water() != 0
 					|| t.has_goody_hut(0) != 0
-					|| t.has_city() || t.has_colony()
+					|| t.has_city()
+					|| t.has_colony()
 					|| has_units(cx.gs, tile)
 					|| t.has_camp(0) != 0
 				{

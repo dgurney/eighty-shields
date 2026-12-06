@@ -525,7 +525,8 @@ impl Unit {
 			let mut found = 0;
 			Player::find_enemy_near(
 				gs, owner, x as u32, y as u32, true, false, false, a, b, neighbours, &mut found,
-			) as u8 != 0
+			) as u8
+				!= 0
 		};
 		let site = |gs: &mut GameState, x: i32, y: i32| {
 			Game::city_site_value(gs, x, y, owner, false, None)

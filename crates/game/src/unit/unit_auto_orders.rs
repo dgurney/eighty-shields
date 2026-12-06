@@ -591,7 +591,8 @@ impl Unit {
 				true,
 				enemy_near_flags,
 				&mut unread,
-			) as u8 != 0;
+			) as u8
+				!= 0;
 		{
 			let mut best = most_points;
 			let mut found = None;
@@ -898,7 +899,8 @@ impl Unit {
 			let r#type = cx.gs.units[u].r#type;
 			if scenario::unit_type(cx.gs, r#type).actions[UnitType::special_actions as usize]
 				& pillage_action
-				!= 0 && Unit::can_pillage(cx.gs, u, ux, uy)
+				!= 0
+				&& Unit::can_pillage(cx.gs, u, ux, uy)
 				&& Unit::ai_pillage_value(cx.gs, u, ux, uy) > 0
 			{
 				Unit::set_escortee(cx, u, -1);
@@ -961,7 +963,8 @@ impl Unit {
 			person,
 			9,
 			&mut unread,
-		) as u8 != 0
+		) as u8
+			!= 0
 		{
 			return give_orders(cx, u, no_orders);
 		}
@@ -1180,7 +1183,8 @@ impl Unit {
 				let ny = wrap_coord(y + dy, map.height, map.wrap_flags & Map::wraps_y != 0);
 				if nx < 0
 					|| nx >= map.width
-					|| ny < 0 || ny >= map.height
+					|| ny < 0
+					|| ny >= map.height
 					|| explored(cx.gs, nx, ny)
 				{
 					continue;

@@ -918,7 +918,8 @@ impl Animator {
 							let owner = under_unit.owner;
 							shown = Player::sees_tile(cx.gs, p, tx, ty)
 								|| civ3_game::state::player(cx.gs, p as u32).contact
-									[owner as u32 as usize] & Player::military_map
+									[owner as u32 as usize]
+									& Player::military_map
 									!= 0;
 						}
 						if shown {
@@ -1065,7 +1066,8 @@ impl Animator {
 			let map = &cx.gs.scenario.map;
 			if x >= 0
 				&& x < map.width
-				&& y >= 0 && y < map.height
+				&& y >= 0
+				&& y < map.height
 				&& seen(cx.gs, x, y, true)
 				&& within(x, left_at, right_at)
 				&& within(y, top_at, bottom_at)

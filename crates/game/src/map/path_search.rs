@@ -178,7 +178,8 @@ fn enemy_near(
 		false,
 		reach,
 		found,
-	) as u8 != 0
+	) as u8
+		!= 0
 }
 
 /// The moves left of a search's step, of its kept arrays' or its scratch
@@ -856,7 +857,8 @@ impl PathTileMemo {
 				false,
 				ctx.u_enemy_reach,
 				&mut f,
-			) as u8 != 0;
+			) as u8
+				!= 0;
 			self.set_flag(e, f_enemy_near_hit, hit);
 			self.entries[e].enemy_found = f;
 		} else if ctx.check_mode {
@@ -873,7 +875,8 @@ impl PathTileMemo {
 				false,
 				ctx.u_enemy_reach,
 				&mut full_found,
-			) as u8 != 0;
+			) as u8
+				!= 0;
 			let cached_hit = self.flag(e, f_enemy_near_hit);
 			let cached_found = self.entries[e].enemy_found;
 			if cached_hit != full_hit || cached_found != full_found {
@@ -1094,10 +1097,11 @@ fn movement_cost_in_search(
 				if !ctx.by_sight {
 					let h = memo.tile_holder(gs, fe, x, y, player);
 					if h >= 0
-						&& h != player && (flags & PathFlag::may_attack == 0
-						|| !ctx.unit_enemy_of(gs, h, false)
-						|| ctx.u_attack == 0
-						|| memo.tile_defenders_player(gs, fe, x, y, here, player))
+						&& h != player
+						&& (flags & PathFlag::may_attack == 0
+							|| !ctx.unit_enemy_of(gs, h, false)
+							|| ctx.u_attack == 0
+							|| memo.tile_defenders_player(gs, fe, x, y, here, player))
 					{
 						ok = false;
 					}
@@ -1134,7 +1138,8 @@ fn movement_cost_in_search(
 					}
 					let held = memo.tile_territory(gs, te, there);
 					if memo.tile_has_barricade(gs, te, there)
-						&& held != player && !has_passage(gs, player, held)
+						&& held != player
+						&& !has_passage(gs, player, held)
 					{
 						if ctx.u_moves_left * rate > most {
 							return ctx.u_moves_left * rate;
@@ -1886,8 +1891,10 @@ impl TradeNet {
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
 			if let Some(u) = unit
-				&& to_x >= 0 && to_x < map.width
-				&& to_y >= 0 && to_y < map.height
+				&& to_x >= 0
+				&& to_x < map.width
+				&& to_y >= 0
+				&& to_y < map.height
 			{
 				let owner = gs.units[u].owner;
 				let terrain = gs.tiles[tile(gs, to)].terrain_type();
@@ -2185,7 +2192,8 @@ impl TradeNet {
 						Some(ctx) => ctx.u_is_offence,
 						None => unit.is_some_and(|u| {
 							ai && scenario::unit_type(cx.gs, cx.gs.units[u].r#type).ai_strategies
-								& offence != 0
+								& offence
+								!= 0
 						}),
 					};
 					if offensive && let Some(u) = unit {
@@ -2252,8 +2260,8 @@ impl TradeNet {
 							_ => cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0,
 						};
 						if memo_mode == MemoMode::check
-							&& to_entry.is_some() && has_rr
-							!= (cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0)
+							&& to_entry.is_some()
+							&& has_rr != (cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0)
 						{
 							fatal(format_args!(
 								"path search memo: railroad at ({nx}, {ny}) disagreed"

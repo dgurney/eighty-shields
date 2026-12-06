@@ -309,11 +309,12 @@ impl TradeNet {
 						}
 					} else {
 						let flags = PathFlag::keep_arrays
-							| PathFlag::sea_trade | if avoid_enemy_units {
-							PathFlag::no_war_units
-						} else {
-							0
-						};
+							| PathFlag::sea_trade
+							| if avoid_enemy_units {
+								PathFlag::no_war_units
+							} else {
+								0
+							};
 						let (ax, ay) = (i32::from(gs.cities[a].x), i32::from(gs.cities[a].y));
 						let (bx, by) = (i32::from(gs.cities[b].x), i32::from(gs.cities[b].y));
 						let length =
@@ -390,8 +391,10 @@ impl TradeNet {
 					let nx = map.wrap_x(x + o.dx);
 					let ny = map.wrap_y(y + o.dy);
 					if nx >= 0
-						&& nx < map.width && ny >= 0
-						&& ny < map.height && i32::from(reached(gs, map.tile_at(gs, nx, ny))) == city
+						&& nx < map.width
+						&& ny >= 0
+						&& ny < map.height
+						&& i32::from(reached(gs, map.tile_at(gs, nx, ny))) == city
 					{
 						count += 1;
 						same[d as usize] = true;

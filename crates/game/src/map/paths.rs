@@ -184,10 +184,11 @@ impl Scenario {
 			|| {
 				let ptw = text(Scenario::get_ptw_folder(cx));
 				same_file(&joined(&[&ptw, scenarios, &base]))
-			} || {
-			let civ3 = text(Scenario::get_civ3_folder(cx));
-			same_file(&joined(&[&civ3, scenarios, &base]))
-		};
+			}
+			|| {
+				let civ3 = text(Scenario::get_civ3_folder(cx));
+				same_file(&joined(&[&civ3, scenarios, &base]))
+			};
 		if !found {
 			local[0] = 0;
 		}

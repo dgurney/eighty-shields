@@ -796,7 +796,8 @@ impl City {
 				owner,
 				Building::allows_spy_missions,
 				Some(city),
-			) > 0 && Espionage::can_run_mission(gs, owner, 1) != 0
+			) > 0
+			&& Espionage::can_run_mission(gs, owner, 1) != 0
 		{
 			return true;
 		}
@@ -840,7 +841,8 @@ impl City {
 				owner,
 				Building::allows_spy_missions,
 				Some(city),
-			) > 0 && Espionage::can_run_mission(gs, owner, 1) != 0
+			) > 0
+				&& Espionage::can_run_mission(gs, owner, 1) != 0
 			{
 				return 1;
 			}
@@ -989,7 +991,8 @@ impl City {
 						None,
 					);
 					((wonders + 1) as u32)
-						.wrapping_mul(scenario::building(gs, b).bombard_defence as u32) as i32
+						.wrapping_mul(scenario::building(gs, b).bombard_defence as u32)
+						as i32
 				};
 				if best <= doubled(gs) {
 					best = doubled(gs);

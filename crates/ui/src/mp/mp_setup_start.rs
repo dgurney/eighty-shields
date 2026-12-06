@@ -125,7 +125,8 @@ fn set_up_new_game(cx: &mut UiCx<'_>) {
 			};
 			if kind == mp_player::open
 				|| kind == mp_player::closed
-				|| civ <= 0 || civ >= cx.gs.scenario.civilization_count
+				|| civ <= 0
+				|| civ >= cx.gs.scenario.civilization_count
 			{
 				continue;
 			}

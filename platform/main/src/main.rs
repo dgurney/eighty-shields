@@ -66,7 +66,8 @@ mod stamp {
 		// would differ with every commit.
 		#[allow(unsafe_code)]
 		// SAFETY: a read of a static, which is aligned and initialised.
-		let stamps: &'static Stamps = Box::leak(Box::new(unsafe { std::ptr::read_volatile(&STAMPS) }));
+		let stamps: &'static Stamps =
+			Box::leak(Box::new(unsafe { std::ptr::read_volatile(&STAMPS) }));
 		set_stamp(Stamp {
 			commit: text(&stamps.commit),
 			inputs_key: text(&stamps.inputs_key),

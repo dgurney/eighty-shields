@@ -879,8 +879,10 @@ impl DiplomacyForm {
 				for p in 1..32 {
 					let mut ok = false;
 					if !blocked
-						&& in_game(cx, p) && p != me(cx)
-						&& p != other(cx) && contact(cx, me(cx), p)
+						&& in_game(cx, p)
+						&& p != me(cx)
+						&& p != other(cx)
+						&& contact(cx, me(cx), p)
 						&& contact(cx, other(cx), p)
 					{
 						let ai = !is_person(cx, other(cx));
@@ -906,7 +908,8 @@ impl DiplomacyForm {
 			for p in 1..32 {
 				if !blocked
 					&& in_game(cx, p)
-					&& p != me(cx) && p != other(cx)
+					&& p != me(cx)
+					&& p != other(cx)
 					&& Player::can_trade_communications(cx.gs, me(cx), other(cx))
 				{
 					let ours = contact(cx, me(cx), p) && !contact(cx, other(cx), p);

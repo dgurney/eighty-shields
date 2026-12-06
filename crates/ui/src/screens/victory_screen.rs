@@ -595,9 +595,8 @@ impl VictoryScreen {
 			let mut slot = next;
 			cx.es.temp_str.data_mut()[0] = 0;
 			let allied = k != w
-				&& alliances && cx.gs.players[w as usize].treaties[k as usize]
-				& treaty_alliance
-				!= 0;
+				&& alliances
+				&& cx.gs.players[w as usize].treaties[k as usize] & treaty_alliance != 0;
 			let key = if sp == k {
 				slot = 0;
 				mood_key(kind, true, true, allied)

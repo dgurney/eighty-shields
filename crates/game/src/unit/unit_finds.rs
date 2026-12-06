@@ -377,7 +377,9 @@ impl Player {
 						|| cx.gs.nearest_city_distance < city_unknown_least
 						|| player(cx.gs, p as u32).city_count == 0
 						|| Game::city_site_value(cx.gs, at as i32, up as i32, id, false, None)
-							as u32 == 0 || cx.gs.game.flags & no_hut_cities != 0;
+							as u32
+							== 0
+						|| cx.gs.game.flags & no_hut_cities != 0;
 					if refuse {
 						again(cx.gs, &mut kind);
 						continue;
@@ -595,7 +597,8 @@ impl Player {
 					let (cities, military) = (q.city_count, q.military_unit_count);
 					if has_trait(cx.gs, p, trait_2)
 						|| cx.gs.nearest_city_steps < barbarian_city_distance
-						|| cities == 0 || military == 0
+						|| cities == 0
+						|| military == 0
 						|| u.is_some_and(|u| {
 							Unit::has_ability(cx.gs, u, UnitType::all_terrain_as_roads as i32)
 						}) {

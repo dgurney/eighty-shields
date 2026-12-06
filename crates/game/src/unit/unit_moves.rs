@@ -466,12 +466,9 @@ impl Unit {
 				}
 			}
 			if !landing
-				&& attacked && !type_or_army_has(
-				gs,
-				unit,
-				Unit::army_type(gs, unit),
-				UnitType::blitz,
-			) {
+				&& attacked
+				&& !type_or_army_has(gs, unit, Unit::army_type(gs, unit), UnitType::blitz)
+			{
 				return 8;
 			}
 		}
@@ -620,7 +617,8 @@ impl Unit {
 				unit,
 				Unit::army_type(gs, unit),
 				UnitType::carries_only_aircraft,
-			) && !gs.tiles[map.tile_at(gs, x, y)].has_city()
+			)
+			&& !gs.tiles[map.tile_at(gs, x, y)].has_city()
 		{
 			return false;
 		}

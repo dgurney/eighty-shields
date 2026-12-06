@@ -1379,9 +1379,8 @@ impl AerialView {
 									has_palace(cx.gs, v)
 								} else {
 									what < cx.gs.scenario.building_count
-										&& sited(cx.gs, v, what) && City::has_improvement(
-										cx.gs, city, what, true,
-									)
+										&& sited(cx.gs, v, what)
+										&& City::has_improvement(cx.gs, city, what, true)
 								};
 								if has {
 									AerialView::draw_lot(cx, id, row, column, what, 0);
@@ -1400,13 +1399,15 @@ impl AerialView {
 										} else {
 											what < cx.gs.scenario.building_count
 												&& (scenario::building(cx.gs, what).flags
-													& Building::must_be_near_river == 0 || g.water
-													!= AerialView::inland) && City::has_improvement(
-												cx.gs,
-												global_city,
-												what,
-												true,
-											)
+													& Building::must_be_near_river
+													== 0
+													|| g.water != AerialView::inland)
+												&& City::has_improvement(
+													cx.gs,
+													global_city,
+													what,
+													true,
+												)
 										};
 									}
 									if houses {

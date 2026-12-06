@@ -339,7 +339,8 @@ impl Engine {
 					Prepared::Wave(data) => Some(data),
 					_ if self.mixer.device
 						&& !wave.delete_pending
-						&& !wave.loaded() && wave.base_flags & DEFERRED != 0
+						&& !wave.loaded()
+						&& wave.base_flags & DEFERRED != 0
 						&& (wave.flags & ACTIVE == 0 || wave.is_static()) =>
 					{
 						return Reply::Reload(wave.name.clone());

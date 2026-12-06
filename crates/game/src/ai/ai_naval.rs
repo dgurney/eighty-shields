@@ -975,8 +975,9 @@ impl Unit {
 						|| Player::knows_tech_with_flags(cx.gs, owner, 0x2000)
 						|| Player::count_wonders_with_flag(cx.gs, owner, 1, None) != 0))
 				|| (landmass_entry(&player(cx.gs, owner as u32).unknown_1604, sea, 0) as u32 & 4
-					== 0 && (!ability(cx.gs, 0xc)
-					|| Player::knows_tech_with_flags(cx.gs, owner, 0x4000)));
+					== 0
+					&& (!ability(cx.gs, 0xc)
+						|| Player::knows_tech_with_flags(cx.gs, owner, 0x4000)));
 			if unguarded_sea {
 				let guards = Player::units_in_state_on(cx.gs, owner, 0x1a, sea);
 				let wars = Player::war_count(cx.gs, owner, true);
@@ -1430,7 +1431,8 @@ impl NavalTransport {
 				// The game's: the tile asked after is the last search's, not
 				// the city's.
 				if first
-					&& captives && self.scanned
+					&& captives
+					&& self.scanned
 					&& cx.gs.scenario.map.in_bounds(self.last_x, self.last_y)
 				{
 					let mut next_value: i32 = 0;
@@ -1584,8 +1586,10 @@ impl NavalTransport {
 								let unit = &cx.gs.units[k];
 								let (kx, ky) = (unit.x, unit.y);
 								if scenario::unit_type(cx.gs, unit.r#type).unit_class != 0
-									|| unit.owner != owner || unit.captive_race == -1
-									|| unit.container != -1 || city_at(cx.gs, kx, ky).is_none()
+									|| unit.owner != owner
+									|| unit.captive_race == -1
+									|| unit.container != -1
+									|| city_at(cx.gs, kx, ky).is_none()
 									|| path(cx, u, kx, ky, 1, length) == 0
 								{
 									return true;
@@ -1714,9 +1718,10 @@ impl NavalTransport {
 					let holder = holder_at(cx.gs, x, y, -1, true);
 					let o = player(cx.gs, owner as u32);
 					if holder != -1
-						&& holder != owner && (!attackers
-						|| (o.at_war[holder as usize] == 0
-							&& o.contact[holder as usize] & 0x20 == 0))
+						&& holder != owner
+						&& (!attackers
+							|| (o.at_war[holder as usize] == 0
+								&& o.contact[holder as usize] & 0x20 == 0))
 					{
 						return;
 					}

@@ -377,10 +377,11 @@ impl Sprite {
 					for _ in 0..columns {
 						let own = reads.word(pixels, from);
 						if let Some(own) = own
-							&& own & 0xff != 0xff && let Some(pixel) = table_at_byte(
-							table,
-							u32::from(own) << 16 | u32::from(load16(pixels, to)),
-						) {
+							&& own & 0xff != 0xff
+							&& let Some(pixel) = table_at_byte(
+								table,
+								u32::from(own) << 16 | u32::from(load16(pixels, to)),
+							) {
 							store16(pixels, to, pixel);
 						}
 						from += 2;

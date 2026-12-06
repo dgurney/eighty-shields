@@ -164,7 +164,8 @@ impl DiplomacyForm {
 				.text_reader
 				.line
 				.as_deref()
-				.expect("the global reader has its line from its static constructor")[at as usize..],
+				.expect("the global reader has its line from its static constructor")
+				[at as usize..],
 		)
 		.to_vec();
 		let mut words = FixedString::<0x1000>::new();

@@ -480,7 +480,8 @@ fn test_unit_buildings(h: &mut Harness) {
 			let u = &h.gs.units[unit];
 			if u.owner != h.gs.players[owner_id as usize].id
 				|| u.r#type != rifle
-				|| u.x != cx || u.y != cy
+				|| u.x != cx
+				|| u.y != cy
 			{
 				continue;
 			}

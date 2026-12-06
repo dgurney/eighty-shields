@@ -111,7 +111,8 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 		let cut = (k == 3 && kind != 4 && kind != 5)
 			|| (k == 7 && kind != 0 && kind != k)
 			|| a.moving != 0
-			|| k == 2 || kind == 6;
+			|| k == 2
+			|| kind == 6;
 		if !cut {
 			if k != 1 && k != 8 {
 				return 0;

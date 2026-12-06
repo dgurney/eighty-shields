@@ -157,11 +157,12 @@ impl Animator {
 /// is set, which nothing but its reset and its constructor writes, nor
 /// while a game loads (the screen's `loading`) that is a play-by-email one.
 fn run_frame(cx: &mut UiCx<'_>) {
-	let loading =
-		cx.ui
-			.windows
-			.part::<MainScreen>(cx.ui.main_screen.id)
-			.loading != 0;
+	let loading = cx
+		.ui
+		.windows
+		.part::<MainScreen>(cx.ui.main_screen.id)
+		.loading
+		!= 0;
 	if animator(cx.ui).unknown_1910 != 0 || (loading && cx.gs.game.is_pbem != 0) {
 		return;
 	}

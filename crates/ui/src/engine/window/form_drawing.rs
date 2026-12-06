@@ -292,9 +292,9 @@ impl Form {
 			}
 			if let (Some(edge), Some(right), Some(left)) = (edge, right, left) {
 				let w = cx.ui.windows.window(id);
-				let span = (w.right as u32
-					- w.left as u32 - sw(cx, right) as u32
-					- sw(cx, left) as u32) as i32;
+				let span =
+					(w.right as u32 - w.left as u32 - sw(cx, right) as u32 - sw(cx, left) as u32)
+						as i32;
 				let h = height(cx, f);
 				let x = sw(cx, left);
 				tile(cx, f, edge, x, 0, span, h);
@@ -356,7 +356,8 @@ impl Form {
 				let y = (sh(cx, left) as u32 - top as u32) as i32;
 				let h = height(cx, f);
 				let span = (h as u32 - sh(cx, bl) as u32 - sh(cx, left) as u32
-					+ bottom as u32 + top as u32) as i32;
+					+ bottom as u32
+					+ top as u32) as i32;
 				let border = cx.ui.windows.window(id).frame_top;
 				tile(cx, f, le, 0, y, border, span);
 			}
@@ -385,7 +386,8 @@ impl Form {
 				let y = (sh(cx, right) as u32 - top as u32) as i32;
 				let h = height(cx, f);
 				let span = (h as u32 - sh(cx, br) as u32 - sh(cx, right) as u32
-					+ bottom as u32 + top as u32) as i32;
+					+ bottom as u32
+					+ top as u32) as i32;
 				let re_w = sw(cx, re);
 				tile(cx, f, re, x, y, re_w, span);
 			}

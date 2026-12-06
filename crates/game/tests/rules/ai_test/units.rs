@@ -468,7 +468,8 @@ pub fn test_nearby_opponents(h: &mut Harness) {
 			false,
 			0x31,
 			&mut offset,
-		) as u8 != 0;
+		) as u8
+			!= 0;
 		let r = Record::new()
 			.add("city", h.gs.cities[city].id)
 			.add("found", found)
@@ -673,16 +674,17 @@ pub fn test_captive_capital(h: &mut Harness) {
 	h.load_save("saves/rome_princess_captured.SAV");
 	let horse = find_unit(&h.gs, 0);
 	let flag = find_unit(&h.gs, 14);
-	let ok =
-		match (horse, flag) {
-			(Some(hu), Some(f)) => {
-				let (a, b) = (&h.gs.units[hu], &h.gs.units[f]);
-				a.owner == 3
-					&& b.owner == 3 && a.x == b.x
-					&& a.y == b.y && Unit::has_ability(&h.gs, f, UnitType::flag_unit as i32)
-			}
-			_ => false,
-		};
+	let ok = match (horse, flag) {
+		(Some(hu), Some(f)) => {
+			let (a, b) = (&h.gs.units[hu], &h.gs.units[f]);
+			a.owner == 3
+				&& b.owner == 3
+				&& a.x == b.x
+				&& a.y == b.y
+				&& Unit::has_ability(&h.gs, f, UnitType::flag_unit as i32)
+		}
+		_ => false,
+	};
 	h.require(
 		ok,
 		"The Chinese Horseman shares the tile with the captured Roman Princess",
@@ -832,7 +834,8 @@ pub fn test_settler_boarding(h: &mut Harness) {
 				let harbour = &h.gs.tiles[tile_at(&h.gs, px, py)];
 				h.require(
 					here.is_water() == 0
-						&& here.unit == -1 && here.get_landmass() == harbour.get_landmass(),
+						&& here.unit == -1
+						&& here.get_landmass() == harbour.get_landmass(),
 					"The settler starts on open land beside Madrid",
 				);
 			}

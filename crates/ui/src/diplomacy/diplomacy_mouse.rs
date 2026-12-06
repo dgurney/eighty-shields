@@ -468,7 +468,8 @@ fn box_effect(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> i32 {
 	let effect = match which {
 		F::clear_table_box => {
 			came && form(cx, id).mode == 2
-				&& trading && (offers(cx, id, false).count != 0 || offers(cx, id, true).count != 0)
+				&& trading
+				&& (offers(cx, id, false).count != 0 || offers(cx, id, true).count != 0)
 		}
 		F::new_deal_box => {
 			came && form(cx, id).mode == 2 && form(cx, id).trade_state == 2 && any_deals(cx)

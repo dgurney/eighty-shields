@@ -874,7 +874,8 @@ impl MainGui {
 				if was == 0 {
 					let left_moves = Unit::max_move_points(cx.gs, v) - cx.gs.units[v].moves_used;
 					if left_moves >= 0
-						&& left_moves != 0 && Unit::containing_army(cx.gs, v).is_none()
+						&& left_moves != 0
+						&& Unit::containing_army(cx.gs, v).is_none()
 					{
 						Unit::wake(&mut cx.rules(), v);
 						MainScreen::select_unit(cx, screen, Some(v), 0);
@@ -1841,7 +1842,8 @@ impl MainGui {
 		if !shown(cx, diplomacy) {
 			for k in 0..32 {
 				if in_game(cx, k)
-					&& k != me && cx.gs.players[k as usize].id != 0
+					&& k != me
+					&& cx.gs.players[k as usize].id != 0
 					&& cx.gs.players[me as usize].contact[k as usize] & 1 != 0
 				{
 					dispatch::open(cx, diplomacy, 0);

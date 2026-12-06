@@ -216,7 +216,8 @@ impl Player {
 				false,
 				scan_radius,
 				&mut found,
-			) as u8 != 0
+			) as u8
+				!= 0
 		};
 		let preferences = cx.gs.game.preferences;
 		if id == cx.ui.screen_player()
@@ -331,13 +332,15 @@ impl Player {
 			&& {
 				let gov = cx.gs.players[pl].government;
 				Player::spare_unit_support(cx.gs, player, gov) == 0
-			} && cx.gs.players[pl].research != cx.gs.scenario.tech_count
+			}
+			&& cx.gs.players[pl].research != cx.gs.scenario.tech_count
 			&& cx.gs.players[pl].tax_rate > cx.gs.players[pl].science_rate
 			&& {
 				let research = cx.gs.players[pl].research;
 				Player::turns_to_research(cx.gs, player, research, false)
 					> cx.gs.scenario.rules.min_research_turns
-			} && Player::war_count(cx.gs, player, wars_with_plotted) == 0
+			}
+			&& Player::war_count(cx.gs, player, wars_with_plotted) == 0
 			&& let Some(u) = Player::unit_to_disband(cx.gs, player)
 		{
 			Unit::disband(cx, u);
@@ -437,7 +440,8 @@ impl Player {
 						let unit = &cx.gs.units[u];
 						if unit.owner != id
 							|| scenario::unit_type(cx.gs, unit.r#type).ai_strategies
-								& strategy_naval == 0
+								& strategy_naval
+								== 0
 						{
 							continue;
 						}
@@ -810,7 +814,8 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut TripleList, deal_b: 
 		}
 		let flag = not_multiplayer(cx.gs);
 		if Player::ai_offer_alliance(cx.gs, player, deal_b, deal_a, q, flag, 1, &mut amount) as u8
-			!= 0 && (crt_rand(cx) % 2) as i16 == 0
+			!= 0
+			&& (crt_rand(cx) % 2) as i16 == 0
 		{
 			offer(
 				cx,

@@ -44,7 +44,8 @@ pub fn test_city_sites(h: &mut Harness) {
 				name = "foreign_territory";
 				foreign = true;
 			} else if !open
-				&& o == 0 && !has_city
+				&& o == 0
+				&& !has_city
 				&& tile.unit == -1
 				&& Map::city_site_blocked(gs, cx, cy, 1, true) == 0
 			{

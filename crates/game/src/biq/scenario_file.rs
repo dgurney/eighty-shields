@@ -617,7 +617,8 @@ impl Scenario {
 			if s.sections_loaded[2] != 0
 				&& s.leader_count > 0
 				&& s.first_human_player > -1
-				&& !network && s.leader_count != 0
+				&& !network
+				&& s.leader_count != 0
 				&& s.first_human_player != 0
 			{
 				let mut i = s.first_human_player;
