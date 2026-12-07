@@ -61,6 +61,7 @@ Platform crates keep no game state; game crates call them directly as needed.
 | `civ3-net` | Cross-platform LAN / Direct IP multiplayer over ENet (`rusty_enet`). |
 | `civ3-autotest` | Scripted input, interactive control socket, screenshots, hashes, and prefix replay. |
 | `civ3-overlay` | Optional egui debug overlay. |
+| `civ3-mcp` | Optional MCP server for agents: rmcp over HTTP on its own thread, whose calls the scripted session runs (`docs/mcp.md`). |
 | `civ3-spirv` | Build-time SPIR-V for the Vulkan presenter and overlay shaders (`rspirv`). |
 | `civ3-main` | Process `main`, stamp registration, and iOS 16 MiB stack trampoline. |
 
@@ -68,8 +69,8 @@ Platform crates keep no game state; game crates call them directly as needed.
 
 - `tools/checks/` (`civ3-checks`): enforces repo invariants (`json_ban`, `statics`).
 - `tools/game-runs/` (`civ3-game-runs`): tests that run the built
-  `Civ3Remaster` headlessly: launcher, window close, resize, and Remaster
-  Settings cases (`docs/testing.md`).
+  `Civ3Remaster` headlessly: launcher, window close, resize, Remaster
+  Settings, and MCP server cases (`docs/testing.md`).
 - `tools/stamp/` (`civ3-stamp`): the build's stamps, and the inputs key of a
   source tree without git (`--inputs-key`).
 - `tools/tester/crates/golden/` (`civ3-golden`, via `tools/tests/tool.sh`):
@@ -99,7 +100,7 @@ civ3-main` makes `target/release/Civ3Remaster`.
   host with `--features sdl3-from-source`.
 - Profiles: `dev`, `release` (line tables), and `release-lto` (fat LTO, one
   codegen unit), the players' build with `--no-default-features`, which leaves
-  out the debug overlay. Every profile disables `overflow-checks` so integer
+  out the debug overlay and the MCP server. Every profile disables `overflow-checks` so integer
   arithmetic wraps identically in debug and release.
 - `.cargo/config.toml` denies warnings (`build.warnings`) and sets the iOS
   deployment target (17.0). Coverage builds (`tools/tests/coverage.sh`) add
@@ -293,6 +294,9 @@ game stack). Value hashes and saves match across x86-64 and ARM64.
 
 - **Debug overlay (`civ3-overlay`):** toggle with `` ` `` / `§` (excluded from
   screenshots and left out of the players' build, `--no-default-features`).
+- **MCP server (`civ3-mcp`):** agents' screenshots, input and reads of the
+  game's state over the Model Context Protocol, on with `[MCP] Port` or
+  `CIV3R_MCP` (left out of the players' build; `docs/mcp.md`).
 - **Environment variables:**
   - `CIV3R_LOG=trace|debug|info|warn|error`: log verbosity.
   - `CIV3R_DETERMINISTIC=1`: virtual clock, main-thread timers, reproducible
@@ -309,7 +313,9 @@ game stack). Value hashes and saves match across x86-64 and ARM64.
     coordinates (`click`, `key`, `type`, `resize`, `wait idle|change|stable`,
     `shot`, `pshot`, `hash`, `state`, `dialog`, `net wait`, `quit`, etc.).
   - `CIV3R_CONTROL=<socket>`, `CIV3R_CONTROL_LOG=<file>`: interactive socket
-    control via `tools/tests/tool.sh control` and replay recording.
+    control via `tools/tests/tool.sh control` and replay recording (of MCP
+    sessions too).
+  - `CIV3R_MCP=<port>`: the MCP server at `http://127.0.0.1:<port>/mcp`.
   - `CIV3R_WATCH=1`: replay a deterministic session in real time with a window
     and audio.
   - `CIV3R_VALUE_DUMP=<dir>`, `CIV3R_CLOCK_TRACE=<file>`,

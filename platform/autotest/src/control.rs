@@ -10,7 +10,7 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 use rustix::net::{SendFlags, send};
 
-use crate::script::{self, Command, Key, Step};
+use crate::script::{self, Command, Key, Origin, Step};
 
 pub(crate) struct Control {
 	path: PathBuf,
@@ -104,7 +104,7 @@ impl Control {
 	) -> Vec<Step> {
 		let mut steps = Vec::new();
 		for line in self.read_lines() {
-			match script::control_step(&line, &resolve) {
+			match script::control_step(&line, Origin::Control, &resolve) {
 				None => (),
 				Some(Err(err)) => self.answer(&[b"error: ".as_slice(), &err].concat()),
 				Some(Ok(step)) if step.command == Command::Cancel => {
@@ -236,7 +236,7 @@ mod tests {
 		client.get_mut().write_all(b"te\npartial").unwrap();
 		let steps = server.read_steps(|_| None, || unreachable!());
 		assert_eq!(steps.len(), 1);
-		assert!(steps[0].control);
+		assert_eq!(steps[0].origin, Origin::Control);
 		assert_eq!(steps[0].command, Command::State);
 		server.answer(b"ok t=0 busy 0ms, cursor arrow");
 		let mut line = String::new();

@@ -62,6 +62,15 @@ pub(crate) enum Input {
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Command {
 	Input(Input),
+	// The screen as a PNG image, for an MCP call. Only the engine makes
+	// these two, and test builds leave it out.
+	#[cfg(feature = "mcp")]
+	#[cfg_attr(test, allow(dead_code))]
+	Capture,
+	// The game's answer to an MCP call's query.
+	#[cfg(feature = "mcp")]
+	#[cfg_attr(test, allow(dead_code))]
+	Query(civ3_window::Query),
 	Shot(Vec<u8>),
 	PresentedShot(Vec<u8>, i32, i32),
 	Wait(Wait),
@@ -73,12 +82,38 @@ pub(crate) enum Command {
 	Cancel,
 }
 
+impl Command {
+	// Whether a recording of the session (CIV3R_CONTROL_LOG) keeps the step:
+	// the MCP server's reads have no script form, and a replay needs none.
+	pub fn recorded(&self) -> bool {
+		match self {
+			#[cfg(feature = "mcp")]
+			Self::Capture | Self::Query(_) => false,
+			_ => true,
+		}
+	}
+}
+
+// Who gave a step, and so who hears how it went.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Origin {
+	// CIV3R_SCRIPT, or a rule case: an error ends the session.
+	Script,
+	// The control socket, which takes each step's answer.
+	#[cfg(any(unix, test))]
+	Control,
+	// The MCP server's call by its number, which takes its steps' answers
+	// together.
+	#[cfg(feature = "mcp")]
+	Mcp(u64),
+}
+
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) struct Step {
 	pub at: Option<u64>,
 	pub line: Vec<u8>,
 	pub command: Command,
-	pub control: bool,
+	pub origin: Origin,
 }
 
 // Words split on the six ASCII whitespace characters. Paths and command
@@ -240,10 +275,11 @@ fn command(
 		}
 		.ok_or(b"usage: touch down|move|up <finger> <x> <y>".as_slice())?,
 		b"key" | b"keydown" | b"keyup" => {
-			let [name] = args else {
+			if args.is_empty() {
 				return Err(b"usage: key [shift+|ctrl+|alt+]<SDL key name>".to_vec());
-			};
-			let (key, mods) = keys(name, resolve)?;
+			}
+			// Some of SDL's names have a space ("Keypad 8").
+			let (key, mods) = keys(&args.join(&b' '), resolve)?;
 			if cmd == b"key" {
 				Input::Key(key, mods)
 			} else if mods.is_empty() {
@@ -301,7 +337,7 @@ fn command(
 
 fn step(
 	words: &[&[u8]],
-	control: bool,
+	origin: Origin,
 	resolve: impl Fn(&[u8]) -> Option<Key>,
 ) -> Result<Step, Vec<u8>> {
 	let syntax = b"expected \"[<ms>] <command> [args]\"";
@@ -319,7 +355,7 @@ fn step(
 		at,
 		line: words.join(&b' '),
 		command,
-		control,
+		origin,
 	})
 }
 
@@ -344,7 +380,7 @@ pub(crate) fn parse(
 		if words.is_empty() {
 			continue;
 		}
-		let parsed = step(&words, false, &resolve).and_then(|step| {
+		let parsed = step(&words, Origin::Script, &resolve).and_then(|step| {
 			if step.at.is_some_and(|at| at < last_at) {
 				Err(b"steps must be in time order".to_vec())
 			} else {
@@ -382,16 +418,19 @@ pub(crate) fn parse(
 	}
 }
 
-#[cfg(any(unix, test))]
+// A step of a controller's (the control socket's, or an MCP call's when
+// `origin` says so), none for a comment or an empty line.
+#[cfg(any(unix, feature = "mcp", test))]
 pub(crate) fn control_step(
 	line: &[u8],
+	origin: Origin,
 	resolve: impl Fn(&[u8]) -> Option<Key>,
 ) -> Option<Result<Step, Vec<u8>>> {
 	let words: Vec<_> = words(line).collect();
 	if words.first()?.starts_with(b"#") {
 		return None;
 	}
-	Some(step(&words, true, resolve))
+	Some(step(&words, origin, resolve))
 }
 
 #[cfg(test)]
@@ -405,6 +444,7 @@ mod tests {
 			b"alt" => (3, 4),
 			b"RETURN" => (13, 0),
 			b"+" => (43, 0),
+			b"Keypad 8" => (56, 0),
 			_ => return None,
 		};
 		Some(Key { code, modifier })
@@ -467,6 +507,10 @@ mod tests {
 				Input(super::Input::Key(key(b"+"), vec![key(b"shift")])),
 			),
 			(
+				b"key ctrl+Keypad 8",
+				Input(super::Input::Key(key(b"Keypad 8"), vec![key(b"ctrl")])),
+			),
+			(
 				b"keydown shift",
 				Input(super::Input::KeyHold(key(b"shift"), true)),
 			),
@@ -515,7 +559,10 @@ mod tests {
 		];
 		for (text, expected) in cases {
 			assert_eq!(
-				&control_step(text, resolve).unwrap().unwrap().command,
+				&control_step(text, Origin::Control, resolve)
+					.unwrap()
+					.unwrap()
+					.command,
 				expected,
 				"{:?}",
 				String::from_utf8_lossy(text)
@@ -564,6 +611,7 @@ mod tests {
 			(b"key", b"usage: key [shift+|ctrl+|alt+]<SDL key name>"),
 			(b"key super+RETURN", b"key: unknown modifier super"),
 			(b"key missing", b"key: unknown key name missing"),
+			(b"key Keypad  9", b"key: unknown key name Keypad 9"),
 			(b"type a b", b"usage: type <text>"),
 			(b"type abc!", b"type: only letters and digits can be typed"),
 			(
@@ -576,10 +624,15 @@ mod tests {
 			(b"unknown", b"unknown command unknown"),
 		];
 		for (text, expected) in cases {
-			assert_eq!(control_step(text, resolve).unwrap().unwrap_err(), *expected);
+			assert_eq!(
+				control_step(text, Origin::Control, resolve)
+					.unwrap()
+					.unwrap_err(),
+				*expected
+			);
 		}
-		assert!(control_step(b"  # ignored", resolve).is_none());
-		assert!(control_step(b" \t\r", resolve).is_none());
+		assert!(control_step(b"  # ignored", Origin::Control, resolve).is_none());
+		assert!(control_step(b" \t\r", Origin::Control, resolve).is_none());
 	}
 
 	#[test]

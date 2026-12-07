@@ -4,9 +4,16 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# The MCP server (civ3-mcp), whose calls the session runs: on unless a
+# dependent turns the default off, as the game's does for the players' build.
+[features]
+default = ["mcp"]
+mcp = ["dep:civ3-mcp"]
+
 [dependencies]
 civ3-core = { path = "../core" }
 civ3-io = { path = "../io" }
+civ3-mcp = { path = "../mcp", optional = true }
 civ3-net = { path = "../net" }
 civ3-window = { path = "../window" }
 png = "0.18"

@@ -2,10 +2,12 @@
 //! The game executable's runs, one test per case so that libtest runs them
 //! side by side: its launcher (`launch`), closing its window on each screen
 //! (`window_close`), its screens after a change of resolution against runs
-//! started at that size (`window_resize`), and the Remaster Settings popup
-//! (`remaster_settings`). The tests skip without CIV3_GAME or CIV3_DIR.
+//! started at that size (`window_resize`), the Remaster Settings popup
+//! (`remaster_settings`), and the MCP server (`mcp`). The tests skip
+//! without CIV3_GAME or CIV3_DIR.
 
 mod launch;
+mod mcp;
 mod remaster_settings;
 mod window_close;
 mod window_resize;

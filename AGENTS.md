@@ -31,7 +31,7 @@ GitHub issues (`gh issue list`), not notes in docs.
 - **Never commit** game install assets, build dirs, or `re/`, and never copy
   code from `re/thirdparty/` (C3X has no licence: read, don't copy).
 - **Prefer existing libraries** (SDL3, Symphonia, skrifa, zeno, pcx, ENet,
-  egui) over reimplementing them.
+  egui, rmcp) over reimplementing them.
 - **Self-contained comments:** explain *why*, not *what*. Comments must stand
   on their own with no placeholder TODOs, no GitHub issue numbers, no Markdown
   file references, and no references to deleted ports.
@@ -121,6 +121,7 @@ shared across checkouts/worktrees and checked by `tools/hooks/pre-push`.
   Inspect shots before choosing next steps and prefer waits over guessed delays
   (`key RETURN; wait idle` ends a turn; animated screens ignore clicks until
   done). Replay with `CIV3R_SCRIPT=@<scratch>/session.txt`, ending with `quit`.
+  `CIV3R_MCP=<port>` serves the same control to MCP clients (`docs/mcp.md`).
 
 ### Boat (only when explicitly requested)
 

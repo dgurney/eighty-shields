@@ -35,7 +35,7 @@ mod sdl;
 #[cfg(not(test))]
 mod window;
 
-pub use game::{Game, OverlayInfo, ValueHash};
+pub use game::{Area, Game, OverlayInfo, Query, ValueHash};
 pub use geometry::{Rect, Size};
 pub use queue::{Callback as TimerCallback, Event, Filter, Kind as EventKind};
 #[cfg(not(test))]

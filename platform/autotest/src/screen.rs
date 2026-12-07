@@ -55,7 +55,20 @@ impl Frame {
 
 	pub fn save_png(&self, path: &Path) -> Result<(), png::EncodingError> {
 		let mut file = BufWriter::new(File::create(path)?);
-		let mut png = png::Encoder::new(&mut file, self.width, self.height);
+		self.write_png(&mut file)?;
+		file.flush()?;
+		Ok(())
+	}
+
+	#[cfg(feature = "mcp")]
+	pub fn png(&self) -> Result<Vec<u8>, png::EncodingError> {
+		let mut png = Vec::new();
+		self.write_png(&mut png)?;
+		Ok(png)
+	}
+
+	fn write_png(&self, out: impl Write) -> Result<(), png::EncodingError> {
+		let mut png = png::Encoder::new(out, self.width, self.height);
 		png.set_color(png::ColorType::Rgb);
 		png.set_depth(png::BitDepth::Eight);
 		let mut png = png.write_header()?;
@@ -70,9 +83,7 @@ impl Frame {
 			image.write_all(&rgb)?;
 		}
 		image.finish()?;
-		png.finish()?;
-		file.flush()?;
-		Ok(())
+		png.finish()
 	}
 }
 
@@ -109,6 +120,8 @@ mod tests {
 		let dir = tempfile::tempdir().unwrap();
 		let path = dir.path().join("shot.png");
 		frame.save_png(&path).unwrap();
+		#[cfg(feature = "mcp")]
+		assert_eq!(frame.png().unwrap(), std::fs::read(&path).unwrap());
 		let file = std::io::BufReader::new(File::open(path).unwrap());
 		let mut decoder = png::Decoder::new(file).read_info().unwrap();
 		let mut data = vec![0; decoder.output_buffer_size().unwrap()];

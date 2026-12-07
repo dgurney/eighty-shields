@@ -11,11 +11,12 @@ name = "Civ3Remaster"
 path = "src/main.rs"
 test = false
 
-# The debug overlay is in the default build; players' release build is
-# `--profile release-lto --no-default-features`.
+# The debug overlay and the MCP server for agents are in the default build;
+# players' release build is `--profile release-lto --no-default-features`.
 [features]
-default = ["debug-overlay"]
+default = ["debug-overlay", "mcp"]
 debug-overlay = ["civ3-app/debug-overlay"]
+mcp = ["civ3-app/mcp"]
 # SDL3 built from source, static, for a host without SDL3 3.4 or newer to
 # link (Windows and iOS always build it).
 sdl3-from-source = ["sdl3-sys/build-from-source-static"]

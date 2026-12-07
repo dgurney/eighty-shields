@@ -7,7 +7,7 @@
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
+use std::process::{Child, Command, ExitStatus};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,37 @@ pub struct Case {
 pub struct Run {
 	pub status: ExitStatus,
 	pub output: String,
+}
+
+/// A run going on, while its test talks to the game; `finish` waits for its
+/// end.
+pub struct Running {
+	child: Child,
+	output: mpsc::Receiver<Vec<u8>>,
+	deadline: Instant,
+	limit: Duration,
+}
+
+impl Running {
+	/// The run's end; the test fails if the case's time runs out first.
+	pub fn finish(mut self) -> Run {
+		let left = self.deadline.saturating_duration_since(Instant::now());
+		let (ended, output) = match self.output.recv_timeout(left) {
+			Ok(output) => (true, output),
+			Err(_) => {
+				let _ = self.child.kill();
+				(false, self.output.recv().unwrap())
+			}
+		};
+		let status = self.child.wait().unwrap();
+		let output = String::from_utf8_lossy(&output).into_owned();
+		assert!(
+			ended,
+			"still running after {:?}, so killed; output:\n{output}",
+			self.limit
+		);
+		Run { status, output }
+	}
 }
 
 impl Case {
@@ -67,37 +98,32 @@ impl Case {
 
 	/// Runs `command` to its end; the test fails if the case's time runs
 	/// out first.
-	pub fn run(&self, mut command: Command) -> Run {
+	pub fn run(&self, command: Command) -> Run {
+		self.spawn(command).finish()
+	}
+
+	/// Starts `command`, whose output is kept for its end.
+	pub fn spawn(&self, mut command: Command) -> Running {
 		let (mut reader, writer) = std::io::pipe().unwrap();
 		command.stdout(writer.try_clone().unwrap()).stderr(writer);
-		let mut child = command
+		let child = command
 			.spawn()
 			.unwrap_or_else(|e| panic!("{}: {e}", self.game.display()));
 		// The command holds copies of the pipe's writing end, and while any
 		// stays open the reader never sees the output end.
 		drop(command);
-		let (send, receive) = mpsc::channel();
+		let (send, output) = mpsc::channel();
 		std::thread::spawn(move || {
 			let mut output = Vec::new();
 			let _ = reader.read_to_end(&mut output);
 			let _ = send.send(output);
 		});
-		let left = self.deadline.saturating_duration_since(Instant::now());
-		let (ended, output) = match receive.recv_timeout(left) {
-			Ok(output) => (true, output),
-			Err(_) => {
-				let _ = child.kill();
-				(false, receive.recv().unwrap())
-			}
-		};
-		let status = child.wait().unwrap();
-		let output = String::from_utf8_lossy(&output).into_owned();
-		assert!(
-			ended,
-			"still running after {:?}, so killed; output:\n{output}",
-			self.limit
-		);
-		Run { status, output }
+		Running {
+			child,
+			output,
+			deadline: self.deadline,
+			limit: self.limit,
+		}
 	}
 
 	/// The output of `command`, which must exit with status 0. `name` names

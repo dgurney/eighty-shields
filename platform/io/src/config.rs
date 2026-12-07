@@ -1,7 +1,7 @@
 //! The remaster's settings (civ3remaster.ini beside the executable, or with
 //! the bundle's saves), which change only the platform (display, input,
-//! network), never the game's rules. The file also keeps the window's size
-//! between runs.
+//! network, the MCP server for agents), never the game's rules. The file also
+//! keeps the window's size between runs.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
@@ -59,6 +59,7 @@ pub struct Config {
 	pub frames_in_flight: i32,
 	pub allow_uncompared_builds: bool,
 	pub update_rate: i32,
+	pub mcp_port: u16,
 	pub window_width: i32,
 	pub window_height: i32,
 }
@@ -80,6 +81,7 @@ impl Default for Config {
 			frames_in_flight: 3,
 			allow_uncompared_builds: false,
 			update_rate: 60,
+			mcp_port: 0,
 			window_width: 0,
 			window_height: 0,
 		}
@@ -102,6 +104,7 @@ fn settings_text(c: &Config) -> Vec<u8> {
 		frames_in_flight,
 		allow_uncompared_builds,
 		update_rate,
+		mcp_port,
 		window_width,
 		window_height,
 	} = c;
@@ -180,6 +183,12 @@ AllowUncomparedBuilds={allow_uncompared_builds}
 ; animations stop after a fixed number of updates, so they need this limit.
 UpdateRate={update_rate}
 
+[MCP]
+; Serve agents the game's screen, state and input over the Model Context
+; Protocol at http://127.0.0.1:<Port>/mcp (this computer only), where the
+; build has the server (players' builds do not). 0 = off.
+Port={mcp_port}
+
 [Window]
 ; Kept by the game: the window's size when it last closed, in desktop units
 ; (logical pixels on a scaled desktop). 0 = fit to the desktop.
@@ -215,6 +224,13 @@ fn integer(out: &mut i32, value: &[u8], low: i32, high: i32) -> Result<(), Strin
 	*out = parsed
 		.filter(|x| (low..=high).contains(x))
 		.ok_or_else(|| format!("must be a whole number from {low} to {high}"))?;
+	Ok(())
+}
+
+fn port(out: &mut u16, value: &[u8]) -> Result<(), String> {
+	let mut port = 0;
+	integer(&mut port, value, 0, i32::from(u16::MAX))?;
+	*out = port as u16;
 	Ok(())
 }
 
@@ -265,7 +281,13 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			section = name.to_ascii_lowercase();
 			(!matches!(
 				section.as_slice(),
-				b"general" | b"display" | b"presentation" | b"network" | b"debug" | b"window"
+				b"general"
+					| b"display"
+					| b"presentation"
+					| b"network"
+					| b"debug"
+					| b"mcp"
+					| b"window"
 			))
 			.then(|| format!("unknown section [{}]", String::from_utf8_lossy(&section)))
 		} else if let Some(equal) = line.iter().position(|&b| b == b'=') {
@@ -295,6 +317,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 					boolean(&mut config.allow_uncompared_builds, &value)
 				}
 				(b"debug", b"updaterate") => integer(&mut config.update_rate, &value, 60, 120),
+				(b"mcp", b"port") => port(&mut config.mcp_port, &value),
 				(b"window", b"width") => integer(&mut config.window_width, &value, 0, 16384),
 				(b"window", b"height") => integer(&mut config.window_height, &value, 0, 16384),
 				_ => {
@@ -304,6 +327,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 						b"presentation" => Some("Presentation"),
 						b"network" => Some("Network"),
 						b"debug" => Some("Debug"),
+						b"mcp" => Some("MCP"),
 						b"window" => Some("Window"),
 						_ => None,
 					};
@@ -559,7 +583,7 @@ mod tests {
 	fn keeps_settings_round_trippable() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, b"[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
+		fs::write(&path, b"[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
 		assert!(parsed.found);
@@ -569,6 +593,7 @@ mod tests {
 		assert_eq!(config.backend, Backend::Gpu);
 		assert_eq!(config.present_mode, PresentMode::Mailbox);
 		assert!(config.skip_intro);
+		assert_eq!(config.mcp_port, 8642);
 		write_settings(&path, &config).unwrap();
 		let mut reread = Config::default();
 		let parsed = parse_settings(&path, &mut reread);
@@ -581,7 +606,7 @@ mod tests {
 	fn diagnostics_use_original_line_numbers_and_validation() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, b"# note\r\nx=1\n[Other]\nsetting=4\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n").unwrap();
+		fs::write(&path, b"# note\r\nx=1\n[Other]\nsetting=4\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n[MCP]\nPort=65536\n").unwrap();
 		let parsed = parse_settings(&path, &mut Config::default());
 		let expected = [
 			"2: setting outside a section",
@@ -593,6 +618,7 @@ mod tests {
 			"11: expected key=value",
 			"12: unknown setting wrong in [Presentation]",
 			"13: unknown section [audio]",
+			"16: port must be a whole number from 0 to 65535",
 		];
 		assert_eq!(
 			parsed.errors,

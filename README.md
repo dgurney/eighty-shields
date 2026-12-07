@@ -61,9 +61,10 @@ Where the system has no SDL3 3.4, `--features sdl3-from-source` builds it
 from source, which takes CMake and, on Linux, SDL's
 [build dependencies](https://wiki.libsdl.org/SDL3/README-linux#build-dependencies),
 X11's extensions' headers among them. Cargo builds the game, the audio engine with
-Symphonia, the Bink movie decoder, the ENet transport, and the debug overlay
-with egui. The release build that players get has fat LTO, one codegen unit,
-and no debug overlay (`./run.sh --release` builds and runs it):
+Symphonia, the Bink movie decoder, the ENet transport, the debug overlay
+with egui, and the MCP server for agents ([docs/mcp.md](docs/mcp.md)). The
+release build that players get has fat LTO, one codegen unit, and neither the
+debug overlay nor the MCP server (`./run.sh --release` builds and runs it):
 
 ```sh
 cargo build --profile release-lto --no-default-features --locked -p civ3-main   # target/release-lto/Civ3Remaster
@@ -158,6 +159,7 @@ run, next to the executable (or in the package's data folder). Key settings:
 | `Scale` | UI scale for HiDPI (`0` = desktop scale factor) |
 | `IntegerScale` | Scale by whole multiples only (when the window is large enough) |
 | `KeepAspect` | Letterbox at the screen's aspect ratio (`1`, default) or stretch (`0`) |
+| `[MCP] Port` | Serve AI agents over MCP at `http://127.0.0.1:<Port>/mcp` (`0`, default, = off; development builds only) |
 
 The game also keeps the window's size there (`[Window]`), rewriting the file
 when it closes.
@@ -166,6 +168,7 @@ when it closes.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): crate layout, design invariants, and platform architecture
 - [docs/testing.md](docs/testing.md): verification gate (`golden gate`), tests, golden sessions, and tooling
+- [docs/mcp.md](docs/mcp.md): the MCP server for agents
 - [docs/presentation.md](docs/presentation.md), [docs/audio.md](docs/audio.md), [docs/movies.md](docs/movies.md), [docs/opengl.md](docs/opengl.md): presentation, sound, Bink movies, and line drawing
 - [docs/re/](docs/re/): documented departures from the original and install reference
 

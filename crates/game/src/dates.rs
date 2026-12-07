@@ -454,30 +454,36 @@ pub fn date_tzolkin(day: i32, month: i32, year: i32) -> FixedString<0x108> {
 	)
 }
 
-/// The text of the game's date into `out` (format_current(out)): a date of
-/// the frame's, at the start, brought to the game's turn by its unit, then
-/// formatted.
-pub fn date_format_current(cx: &mut Cx<'_>, out: &mut [u8]) -> u32 {
-	let mut d = Date::new(cx.gs, BlockOwner::Frame, 0);
-	let turn = cx.gs.game.turn;
-	let setup = &cx.gs.scenario.game_setup;
+/// The game's date at its turn: a date of the frame's, at the start,
+/// brought to the game's turn by its unit.
+pub fn current_date(gs: &GameState) -> Date {
+	let mut d = Date::new(gs, BlockOwner::Frame, 0);
+	let turn = gs.game.turn;
+	let setup = &gs.scenario.game_setup;
 	let (month, year) = (setup.start_month, setup.start_year);
 	match d.unit {
 		Date::years => {
-			d.year = (d.units_at_turn(cx.gs, turn as u32) as u32).wrapping_add(year as u32) as i32;
+			d.year = (d.units_at_turn(gs, turn as u32) as u32).wrapping_add(year as u32) as i32;
 		}
 		Date::months => {
-			let i = (d.units_at_turn(cx.gs, turn as u32) as u32)
+			let i = (d.units_at_turn(gs, turn as u32) as u32)
 				.wrapping_add(month as u32)
 				.wrapping_sub(1) as i32;
 			d.month = i % 12;
 			d.year = ((i / 12) as u32).wrapping_add(year as u32) as i32;
 		}
 		Date::weeks => {
-			d.set_turn_weeks(cx.gs, turn as u32);
+			d.set_turn_weeks(gs, turn as u32);
 		}
 		_ => {}
 	}
+	d
+}
+
+/// The text of the game's date into `out` (format_current(out)): the
+/// current date, formatted.
+pub fn date_format_current(cx: &mut Cx<'_>, out: &mut [u8]) -> u32 {
+	let mut d = current_date(cx.gs);
 	date_format(cx, out, &mut d);
 	0
 }

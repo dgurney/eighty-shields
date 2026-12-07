@@ -81,8 +81,9 @@ install (`CIV3_DIR`) and the built game (`CIV3_GAME`):
   stamps and, on Unix, their inputs key against `inputs-tree.sh`'s.
 - `civ3-game-runs` runs the built `Civ3Remaster`: headless startup and CLI
   validation (`launch::*`), closing the window (`window_close::*`), dynamic
-  resize equivalence (`window_resize::*`), and the Remaster Settings popup
-  (`remaster_settings::*`).
+  resize equivalence (`window_resize::*`), the Remaster Settings popup
+  (`remaster_settings::*`), and a game played through the MCP server
+  (`mcp::*`).
 - Beside them, on Unix: `tools/tests/heavy_test.sh`, `hooks_test.sh`, and
   `slots_test.sh` (with the `civ3-slot` launcher it builds).
 

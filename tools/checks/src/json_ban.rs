@@ -1,15 +1,19 @@
 //! No JSON in the tooling. Large JSON files made the checkpoint receipts
 //! slow, and an allowance that an agent can argue for is where the next one
-//! comes from, so the ban has no exceptions beyond the configuration files
-//! whose format their tools dictate, named here: .vscode/'s (the editor's),
-//! and .claude/settings.json and .codex/hooks.json (the agent harnesses').
-//! Growing that list takes editing this file.
+//! comes from, so the ban has no exceptions beyond two that the protocols of
+//! other programs dictate, named here. One is the configuration files whose
+//! format their tools dictate: .vscode/'s (the editor's), and
+//! .claude/settings.json and .codex/hooks.json (the agent harnesses'). The
+//! other is the crate that the MCP server's library (platform/mcp's rmcp,
+//! with the schemars that writes its tools' schemas) speaks the protocol's
+//! JSON-RPC with: the lock may hold serde_json as a dependency of those
+//! crates and of no other. Growing either list takes editing this file.
 //!
 //! It fails on a file with "json" in its extension, on a JSON module that a
 //! Python import or a script's Python one-liner names, on "json" in a
-//! Cargo.toml or in the name of a crate of a Cargo.lock, on a JSON crate's
-//! path in Rust (`serde_json::`), and on a C or C++ include of a JSON header
-//! or a JSON library's name. Tools that speak only
+//! Cargo.toml or in the name of a crate of a Cargo.lock (but for the MCP
+//! server's), on a JSON crate's path in Rust (`serde_json::`), and on a C or
+//! C++ include of a JSON header or a JSON library's name. Tools that speak only
 //! JSON can still be used through their own filters (`gh --json ... --jq`,
 //! jq), which no code here imports. Docs (*.md) may mention JSON.
 //!
@@ -26,6 +30,12 @@ const SELF: &str = "tools/checks/src/json_ban.rs";
 fn allowed_json(rel: &str) -> bool {
 	rel.starts_with(".vscode/") || matches!(rel, ".claude/settings.json" | ".codex/hooks.json")
 }
+
+/// The JSON crate of the MCP server's library, and the crates that may
+/// depend on it: rmcp, its macros, and the schemars that writes its tools'
+/// schemas.
+const MCP_JSON_CRATE: &[u8] = b"serde_json";
+const MCP_JSON_USERS: [&[u8]; 3] = [b"rmcp", b"rmcp-macros", b"schemars"];
 
 fn is_word(b: u8) -> bool {
 	b.is_ascii_alphanumeric() || b == b'_'
@@ -196,18 +206,56 @@ fn python_import(line: &[u8]) -> bool {
 	import || from() || call()
 }
 
-/// A locked crate whose name has json in it.
-fn locked_json(line: &[u8]) -> bool {
+/// A locked crate's name: a package's `name = "..."` line.
+fn locked_name(line: &[u8]) -> Option<&[u8]> {
 	let i = spaces(line, 0);
 	if !line[i..].starts_with(b"name") {
-		return false;
+		return None;
 	}
 	let i = spaces(line, i + 4);
 	if line.get(i) != Some(&b'=') {
-		return false;
+		return None;
 	}
-	let i = spaces(line, i + 1);
-	quoted_json(line, i, b"\"")
+	quoted_word(line, spaces(line, i + 1))
+}
+
+/// A package's dependency in a lock: a line of its list, the crate's name
+/// quoted, with its version where the lock holds two.
+fn locked_dependency(line: &[u8]) -> Option<&[u8]> {
+	let word = quoted_word(line, spaces(line, 0))?;
+	let end = word.iter().position(|&b| b == b' ').unwrap_or(word.len());
+	Some(&word[..end])
+}
+
+/// The text between the quote at `at` and the next.
+fn quoted_word(line: &[u8], at: usize) -> Option<&[u8]> {
+	if line.get(at) != Some(&b'"') {
+		return None;
+	}
+	let text = &line[at + 1..];
+	Some(&text[..text.iter().position(|&b| b == b'"')?])
+}
+
+/// A lock's JSON crates: every one but the MCP server's, and that one
+/// where a crate other than its users depends on it.
+fn lock_findings(rel: &str, lower: &[u8], out: &mut Vec<String>) {
+	let mut package: &[u8] = b"";
+	for (n, line) in lower.split(|&b| b == b'\n').enumerate() {
+		let at = format!("{rel}:{}: ", n + 1);
+		if let Some(name) = locked_name(line) {
+			package = name;
+			if contains(name, b"json") && name != MCP_JSON_CRATE {
+				out.push(format!("{at}a JSON crate locked"));
+			}
+		} else if locked_dependency(line) == Some(MCP_JSON_CRATE)
+			&& !MCP_JSON_USERS.contains(&package)
+		{
+			out.push(format!(
+				"{at}the MCP server's JSON crate locked for {}",
+				String::from_utf8_lossy(package)
+			));
+		}
+	}
 }
 
 /// Whether `line` at `at` has a quote of `quotes` and json before the next
@@ -222,10 +270,6 @@ fn quoted(line: &[u8], at: usize, quotes: &[u8], ends: &[u8]) -> bool {
 		.position(|b| ends.contains(b))
 		.unwrap_or(text.len());
 	contains(&text[..end], b"json")
-}
-
-fn quoted_json(line: &[u8], at: usize, quote: &[u8]) -> bool {
-	quoted(line, at, quote, quote)
 }
 
 /// A JSON crate's path in Rust, or its extern crate.
@@ -296,7 +340,9 @@ pub fn findings(rel: &str, text: &[u8]) -> Vec<String> {
 		return out;
 	}
 	let cargo_toml = name == "Cargo.toml";
-	let cargo_lock = name == "Cargo.lock";
+	if name == "Cargo.lock" {
+		lock_findings(rel, &lower, &mut out);
+	}
 	let rust = ext == "rs";
 	let cpp = matches!(ext.as_str(), "c" | "cc" | "cpp" | "h" | "hpp" | "m" | "mm");
 	for (n, line) in lower.split(|&b| b == b'\n').enumerate() {
@@ -306,9 +352,6 @@ pub fn findings(rel: &str, text: &[u8]) -> Vec<String> {
 		}
 		if cargo_toml && contains(code_of(line, b"#"), b"json") {
 			out.push(format!("{at}JSON in a Cargo manifest"));
-		}
-		if cargo_lock && locked_json(line) {
-			out.push(format!("{at}a JSON crate locked"));
 		}
 		if rust && rust_json(code_of(line, b"//")) {
 			out.push(format!("{at}a JSON crate used"));
@@ -342,7 +385,8 @@ mod tests {
 		assert!(
 			found.is_empty(),
 			"{}\n{} findings: JSON is banned in the tooling, with no exceptions beyond the \
-			 configuration files its tools dictate ({SELF}, AGENTS.md)",
+			 configuration files its tools dictate and the MCP server's JSON-RPC crate \
+			 ({SELF}, AGENTS.md)",
 			found.join("\n"),
 			found.len()
 		);
@@ -393,6 +437,12 @@ mod tests {
 			b"gh issue view 1 --json state --jq .state\njq -r .status\n",
 		);
 		made.put("tools/b.py", b"import os\nfrom pathlib import Path\n");
+		made.put(
+			"Cargo.lock",
+			b"[[package]]\nname = \"rmcp\"\ndependencies = [\n \"serde\",\n \"serde_json\",\n]\n\n\
+			  [[package]]\nname = \"schemars\"\ndependencies = [\n \"serde_json 1.0.156\",\n]\n\n\
+			  [[package]]\nname = \"serde_json\"\nversion = \"1.0.156\"\n",
+		);
 		made
 	}
 
@@ -418,7 +468,7 @@ mod tests {
 	fn each_banned_form_fails() {
 		let made = made();
 		made.expect("the allowed files", 0);
-		let banned: [(&str, &[u8]); 15] = [
+		let banned: [(&str, &[u8]); 16] = [
 			("tools/receipt.json", b"{}\n"),
 			("tools/other/target/receipt.json", b"{}\n"),
 			("tools/data.jsonl", b"{}\n"),
@@ -436,6 +486,10 @@ mod tests {
 			(
 				"tools/tester/Cargo.lock",
 				b"[[package]]\nname = \"simd-json\"\n",
+			),
+			(
+				"tools/tester/Cargo.lock",
+				b"[[package]]\nname = \"civ3-golden\"\ndependencies = [\n \"serde_json\",\n]\n",
 			),
 			(
 				"tools/tester/crates/x/src/lib.rs",

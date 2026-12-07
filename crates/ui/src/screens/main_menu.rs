@@ -11,7 +11,9 @@ use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::TextReader;
 use civ3_engine::pcx::Surface;
+use civ3_engine::state::EngineState;
 use civ3_game::labels;
+use civ3_game::state::GameState;
 
 use crate::art_loader::draw_sprite;
 use crate::engine::form::{Form, SurfaceAt};
@@ -21,7 +23,8 @@ use crate::engine::window::message_pump::pump_messages_idle;
 use crate::main_screen::MainScreen;
 use crate::screens::front_end::draw_version_line;
 use crate::screens::screen_fit::screen_fit_at_menu;
-use crate::state::UiCx;
+use crate::state::{InterfaceState, UiCx};
+use crate::windows::Part;
 
 const items: i32 = 11;
 const spacing: i32 = 0x2a;
@@ -39,22 +42,56 @@ struct Place {
 	top: i32,
 }
 
-fn place(cx: &UiCx<'_>) -> Place {
-	let s = &cx.gs.scenario;
+fn place(gs: &GameState) -> Place {
+	let s = &gs.scenario;
 	Place {
 		left: (s.screen_width - 0x400) / 2 + 0xbb,
 		top: (s.screen_height - 0x300) / 2 + 0x118,
 	}
 }
 
-fn shown(cx: &UiCx<'_>, k: i32) -> bool {
-	k != 0 || cx.gs.new_game.seed != 0
+fn shown(gs: &GameState, k: i32) -> bool {
+	k != 0 || gs.new_game.seed != 0
 }
 
 /// Item `k`'s label, none where the labels have none.
-fn item_text(cx: &UiCx<'_>, k: i32) -> Option<Vec<u8>> {
-	civ3_game::state::labels::get(cx.gs, cx.es, labels::main_menu_items + k as u32 * 4)
+fn item_text(gs: &GameState, es: &EngineState, k: i32) -> Option<Vec<u8>> {
+	civ3_game::state::labels::get(gs, es, labels::main_menu_items + k as u32 * 4)
 		.map(<[u8]>::to_vec)
+}
+
+/// A shown item as an agent's report gives it: its label, a point on its
+/// button that a click there takes (`under_mouse`), and whether it is the
+/// highlighted line, which a click picks.
+pub struct ShownItem {
+	pub label: Vec<u8>,
+	pub x: i32,
+	pub y: i32,
+	pub highlighted: bool,
+}
+
+pub fn shown_items(gs: &GameState, es: &EngineState, ui: &InterfaceState) -> Vec<ShownItem> {
+	let at = place(gs);
+	let button = es
+		.sprites
+		.get(ui.title_button_sprites[0])
+		.map_or(0, |sprite| sprite.height);
+	let line = ui
+		.windows
+		.get(ui.main_screen.id)
+		.and_then(|object| MainScreen::of(&object.class))
+		.map_or(-1, |screen| screen.main_menu_line);
+	(0..items)
+		.filter(|&k| shown(gs, k))
+		.filter_map(|k| {
+			Some(ShownItem {
+				label: item_text(gs, es, k)?,
+				x: at.left + 0x20,
+				y: at.top + k * spacing + button / 2,
+				highlighted: k == line,
+			})
+		})
+		.collect()
 }
 
 fn screen_surface(cx: &UiCx<'_>) -> SurfaceAt {
@@ -82,10 +119,10 @@ fn under_mouse(cx: &UiCx<'_>, at: Place, k: i32, width: i32) -> bool {
 /// The item under the mouse, or -1 for none: the first of the items shown.
 fn item_under_mouse(cx: &mut UiCx<'_>, at: Place) -> i32 {
 	for k in 0..items {
-		if !shown(cx, k) {
+		if !shown(cx.gs, k) {
 			continue;
 		}
-		let text = item_text(cx, k);
+		let text = item_text(cx.gs, cx.es, k);
 		let surface = screen_surface(cx);
 		let width = Surface::text_width(cx, surface, text.as_deref()) as i32;
 		if under_mouse(cx, at, k, width) {
@@ -113,7 +150,7 @@ fn sound(cx: &mut UiCx<'_>, effect: u32) -> u32 {
 /// the mouse picked where it is the highlighted one, else highlighted, with
 /// its sound, and the menu drawn again.
 pub fn main_menu_click(cx: &mut UiCx<'_>, _x: i32, _y: i32) {
-	let at = place(cx);
+	let at = place(cx.gs);
 	let item = item_under_mouse(cx, at);
 	if item == -1 {
 		return;
@@ -135,7 +172,7 @@ pub fn main_menu_click(cx: &mut UiCx<'_>, _x: i32, _y: i32) {
 /// another, the messages pumped between.
 pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 	main_menu_style(cx);
-	let at = place(cx);
+	let at = place(cx.gs);
 	let mut hovered = item_under_mouse(cx, at);
 	let screen = cx.ui.main_screen.id;
 	cx.ui.windows.part_mut::<MainScreen>(screen).main_menu_line = cx.gs.new_game.top_menu;
@@ -145,7 +182,7 @@ pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 		// place() from before the loop, which is the same while the
 		// screen's size does not change.
 		screen_fit_at_menu(cx);
-		let at = place(cx);
+		let at = place(cx.gs);
 		let now = item_under_mouse(cx, at);
 		if now != hovered {
 			if feedback_on(cx.es) != 0 {
@@ -180,12 +217,12 @@ pub fn main_menu_style(cx: &mut UiCx<'_>) {
 pub fn main_menu_pick(cx: &mut UiCx<'_>, item: i32) -> u32 {
 	cx.ui.main_menu_choice = item;
 	if item == -1 {
-		let at = place(cx);
+		let at = place(cx.gs);
 		let mut hit = -1;
 		let mut k = 0;
 		while k < items && hit == -1 {
-			if shown(cx, k) {
-				let text = item_text(cx, k);
+			if shown(cx.gs, k) {
+				let text = item_text(cx.gs, cx.es, k);
 				let surface = screen_surface(cx);
 				let width = Surface::text_width(cx, surface, text.as_deref()) as i32;
 				if under_mouse(cx, at, k, width) {
@@ -213,7 +250,7 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 	let mut reader = TextReader::new();
 	reader.init(0x104);
 	let mut unused = Surface::new(cx);
-	let at = place(cx);
+	let at = place(cx.gs);
 	let surface = screen_surface(cx);
 
 	let title = cx.ui.title_background_sprite;
@@ -263,10 +300,10 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 		.part::<MainScreen>(cx.ui.main_screen.id)
 		.main_menu_line;
 	for k in 0..items {
-		if !shown(cx, k) {
+		if !shown(cx.gs, k) {
 			continue;
 		}
-		let text = item_text(cx, k);
+		let text = item_text(cx.gs, cx.es, k);
 		let w = Surface::text_width(cx, surface, text.as_deref()) as i32;
 		let top = (at.top as u32).wrapping_add((k as u32).wrapping_mul(spacing as u32)) as i32;
 		let state = if under_mouse(cx, at, k, w) {

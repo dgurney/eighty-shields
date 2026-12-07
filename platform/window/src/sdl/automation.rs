@@ -200,7 +200,6 @@ pub fn key_event(code: u32, down: bool, modifiers: u16) {
 	push(event);
 }
 
-#[cfg(unix)]
 pub fn window_quit_requested() -> bool {
 	let mut event = SDL_Event::default();
 	// Keep the quit event queued for the normal pump.

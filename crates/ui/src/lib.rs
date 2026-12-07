@@ -67,6 +67,7 @@ pub mod front_end;
 pub mod game;
 pub mod game_menu;
 pub mod game_popup;
+pub mod game_report;
 pub mod gamespy_connecting;
 pub mod gamespy_staging;
 pub mod governor;

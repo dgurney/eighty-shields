@@ -1,6 +1,6 @@
-//! The scripted session: its steps, from CIV3R_SCRIPT or the control
-//! socket, run as the window's pump takes in the host's events, with the
-//! game whose state a step may read.
+//! The scripted session: its steps, from CIV3R_SCRIPT, the control socket or
+//! the MCP server's calls, run as the window's pump takes in the host's
+//! events, with the game whose state a step may read.
 
 use civ3_window::{Game, automation};
 use std::cell::{Cell, RefCell};
@@ -9,8 +9,10 @@ use std::env;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::sync::Mutex;
+#[cfg(any(unix, feature = "mcp"))]
+use std::time::Duration;
 #[cfg(unix)]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use civ3_core::clock::{deterministic, now_us, trace};
 use civ3_core::log::{Level, enabled, log};
@@ -21,7 +23,7 @@ use crate::path_from_bytes;
 use crate::screen::Frame;
 use crate::screen::Screen;
 use crate::script::Key;
-use crate::script::{self, Button, Command, Input, NET_TIMEOUT, Step, Touch, Wait};
+use crate::script::{self, Button, Command, Input, NET_TIMEOUT, Origin, Step, Touch, Wait};
 use crate::wait::{Idle, Outcome, RunningWait};
 
 #[derive(Default)]
@@ -32,6 +34,20 @@ struct Engine {
 	last_shot: Frame,
 	idle: Idle,
 	dump_id: u32,
+	// The MCP calls whose steps are queued or running, by number.
+	#[cfg(feature = "mcp")]
+	calls: std::collections::BTreeMap<u64, Pending>,
+	#[cfg(feature = "mcp")]
+	next_call: u64,
+}
+
+// An MCP call, its steps not all done: how many are left, and what those
+// done answered.
+#[cfg(feature = "mcp")]
+struct Pending {
+	call: civ3_mcp::Call,
+	left: usize,
+	parts: Vec<civ3_mcp::Part>,
 }
 
 struct Active {
@@ -50,6 +66,8 @@ thread_local! {
 struct Controller {
 	#[cfg(unix)]
 	socket: Option<crate::control::Control>,
+	#[cfg(feature = "mcp")]
+	mcp: Option<civ3_mcp::Server>,
 	log: Option<File>,
 }
 
@@ -57,6 +75,8 @@ struct Controller {
 static CONTROL: Mutex<Controller> = Mutex::new(Controller {
 	#[cfg(unix)]
 	socket: None,
+	#[cfg(feature = "mcp")]
+	mcp: None,
 	log: None,
 });
 
@@ -151,6 +171,8 @@ pub fn init() {
 			startup_error(b"CIV3R_CONTROL: not supported on Windows; use CIV3R_SCRIPT");
 		}
 	}
+	#[cfg(feature = "mcp")]
+	start_mcp();
 	if let Some(path) = env::var_os("CIV3R_CONTROL_LOG") {
 		let file = File::create(&path).unwrap_or_else(|_| {
 			startup_error(
@@ -163,8 +185,37 @@ pub fn init() {
 		});
 		CONTROL.lock().unwrap().log = Some(file);
 	}
-	if control_open() || CONTROL.lock().unwrap().log.is_some() {
+	if controlled() || CONTROL.lock().unwrap().log.is_some() {
 		process::at_exit(close_control);
+	}
+}
+
+// The MCP server, where CIV3R_MCP or the settings' [MCP] Port give it a
+// port. CIV3R_MCP must have its port; a port the settings give may be taken
+// by another copy of the game, which this one then goes on without.
+#[cfg(feature = "mcp")]
+fn start_mcp() {
+	let (port, asked) = match env::var_os("CIV3R_MCP") {
+		Some(value) => {
+			let port = value
+				.to_str()
+				.and_then(|text| text.parse::<u16>().ok())
+				.filter(|&port| port != 0)
+				.unwrap_or_else(|| startup_error(b"CIV3R_MCP: give a port from 1 to 65535"));
+			(port, true)
+		}
+		None => (civ3_io::config::current().mcp_port, false),
+	};
+	if port == 0 {
+		return;
+	}
+	match civ3_mcp::start(port) {
+		Ok(server) => CONTROL.lock().unwrap().mcp = Some(server),
+		Err(error) if asked => startup_error(format!("CIV3R_MCP: {error}").as_bytes()),
+		Err(error) => log(
+			Level::Warn,
+			format_args!("MCP: {error} (the settings' [MCP] Port); going on without it"),
+		),
 	}
 }
 
@@ -175,6 +226,10 @@ fn close_control() {
 	{
 		controller.socket = None;
 	}
+	#[cfg(feature = "mcp")]
+	{
+		controller.mcp = None;
+	}
 }
 
 fn control_open() -> bool {
@@ -184,13 +239,26 @@ fn control_open() -> bool {
 	false
 }
 
+#[cfg(feature = "mcp")]
+fn mcp_open() -> bool {
+	CONTROL.lock().unwrap().mcp.is_some()
+}
+
+// Whether a controller (the control socket or the MCP server) may give
+// steps at any time.
+fn controlled() -> bool {
+	#[cfg(feature = "mcp")]
+	if mcp_open() {
+		return true;
+	}
+	control_open()
+}
+
+#[cfg(unix)]
 fn answer(text: &[u8]) {
-	#[cfg(unix)]
 	if let Some(control) = &mut CONTROL.lock().unwrap().socket {
 		control.answer(text);
 	}
-	#[cfg(not(unix))]
-	let _ = text;
 }
 
 #[cfg(unix)]
@@ -212,24 +280,179 @@ fn read_control() {
 	ENGINE.with_borrow_mut(|engine| engine.steps.extend(steps));
 }
 
-#[cfg(unix)]
-fn block_for_control() {
+// In deterministic mode the game's clock runs only as the controllers'
+// steps do: waits for the next step.
+fn block_for_steps() {
 	while ENGINE.with_borrow(|engine| engine.steps.is_empty()) {
-		read_control();
+		#[cfg(unix)]
+		if control_open() {
+			read_control();
+		}
+		#[cfg(feature = "mcp")]
+		take_calls();
 		if !ENGINE.with_borrow(|engine| engine.steps.is_empty()) {
 			break;
 		}
-		CONTROL
-			.lock()
-			.unwrap()
-			.socket
-			.as_ref()
-			.unwrap()
-			.wait_readable();
+		wait_for_controllers();
 		if automation::window_quit_requested() {
 			log(Level::Info, format_args!("window closed; exiting"));
 			exit(0);
 		}
+	}
+}
+
+// Waits a moment for the control socket's next line or else the MCP
+// server's next call.
+fn wait_for_controllers() {
+	#[cfg(unix)]
+	if let Some(socket) = &CONTROL.lock().unwrap().socket {
+		socket.wait_readable();
+		return;
+	}
+	#[cfg(feature = "mcp")]
+	{
+		let call = CONTROL
+			.lock()
+			.unwrap()
+			.mcp
+			.as_ref()
+			.and_then(|server| server.wait(Duration::from_millis(50)));
+		if let Some(call) = call {
+			queue_call(call);
+		}
+	}
+}
+
+// The MCP server's waiting calls queued as steps, and those whose clients
+// have gone dropped.
+#[cfg(feature = "mcp")]
+fn take_calls() {
+	loop {
+		let call = CONTROL
+			.lock()
+			.unwrap()
+			.mcp
+			.as_ref()
+			.and_then(civ3_mcp::Server::take);
+		let Some(call) = call else {
+			break;
+		};
+		queue_call(call);
+	}
+	ENGINE.with_borrow_mut(|engine| {
+		let gone: Vec<u64> = engine
+			.calls
+			.iter()
+			.filter(|(_, pending)| pending.call.abandoned())
+			.map(|(&id, _)| id)
+			.collect();
+		for id in gone {
+			log(
+				Level::Info,
+				format_args!("MCP: call {id} abandoned by its client"),
+			);
+			engine.calls.remove(&id);
+			engine.steps.retain(|step| step.origin != Origin::Mcp(id));
+			if engine
+				.active
+				.as_ref()
+				.is_some_and(|active| active.step.origin == Origin::Mcp(id))
+			{
+				engine.active = None;
+			}
+		}
+	});
+}
+
+// A call's steps queued after those already queued, or its answer where it
+// has none or cannot run.
+#[cfg(feature = "mcp")]
+fn queue_call(call: civ3_mcp::Call) {
+	use crate::mcp::Task;
+	let tasks = match crate::mcp::tasks(&call.request) {
+		Ok(tasks) => tasks,
+		Err(error) => return call.answer(Err(error)),
+	};
+	let id = ENGINE.with_borrow_mut(|engine| {
+		engine.next_call += 1;
+		engine.next_call
+	});
+	let origin = Origin::Mcp(id);
+	let mut steps = Vec::new();
+	for task in tasks {
+		let step = match task {
+			Task::Line(line) => match script::control_step(&line, origin, resolve_key) {
+				Some(Ok(step)) => step,
+				Some(Err(error)) => {
+					return call.answer(Err(String::from_utf8_lossy(&error).into_owned()));
+				}
+				None => continue,
+			},
+			Task::Capture => Step {
+				at: None,
+				line: b"mcp screenshot".to_vec(),
+				command: Command::Capture,
+				origin,
+			},
+			Task::Query(query) => Step {
+				at: None,
+				line: format!("mcp {query:?}").into_bytes(),
+				command: Command::Query(query),
+				origin,
+			},
+		};
+		steps.push(step);
+	}
+	if steps.is_empty() {
+		return call.answer(Ok(Vec::new()));
+	}
+	ENGINE.with_borrow_mut(|engine| {
+		engine.calls.insert(
+			id,
+			Pending {
+				call,
+				left: steps.len(),
+				parts: Vec::new(),
+			},
+		);
+		engine.steps.extend(steps);
+	});
+}
+
+// A call's step done: the call answered once its last step is done, or at
+// once where the step failed, its other steps dropped.
+#[cfg(feature = "mcp")]
+fn call_step_done(id: u64, command: &Command, outcome: Result<Vec<u8>, Vec<u8>>) {
+	let done = ENGINE.with_borrow_mut(|engine| {
+		let pending = engine.calls.get_mut(&id)?;
+		match outcome {
+			Ok(result) => {
+				if !result.is_empty() {
+					pending.parts.push(if *command == Command::Capture {
+						civ3_mcp::Part::Png(result)
+					} else {
+						civ3_mcp::Part::Text(String::from_utf8_lossy(&result).into_owned())
+					});
+				}
+				pending.left -= 1;
+				if pending.left != 0 {
+					return None;
+				}
+				let pending = engine.calls.remove(&id)?;
+				Some((pending.call, Ok(pending.parts)))
+			}
+			Err(error) => {
+				engine.steps.retain(|step| step.origin != Origin::Mcp(id));
+				let pending = engine.calls.remove(&id)?;
+				Some((
+					pending.call,
+					Err(String::from_utf8_lossy(&error).into_owned()),
+				))
+			}
+		}
+	});
+	if let Some((call, reply)) = done {
+		call.answer(reply);
 	}
 }
 
@@ -258,31 +481,42 @@ fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Ve
 	{
 		outcome = Err([b"net: ".as_slice(), error.as_bytes()].concat());
 	}
-	match outcome {
-		Ok(result) => {
-			log_step(&step.line, start_us);
-			if step.control {
-				if result.is_empty() {
-					answer(b"ok");
-				} else {
-					answer(&[b"ok ".as_slice(), &result].concat());
-				}
-			}
-		}
-		Err(error) => {
-			log(
-				Level::Error,
-				format_args!(
-					"autotest: {}: {}",
-					String::from_utf8_lossy(&step.line),
-					String::from_utf8_lossy(&error)
-				),
-			);
-			if !step.control {
+	if outcome.is_ok() && step.command.recorded() {
+		log_step(&step.line, start_us);
+	}
+	if let Err(error) = &outcome {
+		// An MCP call's failure is its client's to handle.
+		#[cfg(feature = "mcp")]
+		let level = if matches!(step.origin, Origin::Mcp(_)) {
+			Level::Warn
+		} else {
+			Level::Error
+		};
+		#[cfg(not(feature = "mcp"))]
+		let level = Level::Error;
+		log(
+			level,
+			format_args!(
+				"autotest: {}: {}",
+				String::from_utf8_lossy(&step.line),
+				String::from_utf8_lossy(error)
+			),
+		);
+	}
+	match step.origin {
+		Origin::Script => {
+			if outcome.is_err() {
 				exit(1);
 			}
-			answer(&[b"error: ".as_slice(), &error].concat());
 		}
+		#[cfg(unix)]
+		Origin::Control => match outcome {
+			Ok(result) if result.is_empty() => answer(b"ok"),
+			Ok(result) => answer(&[b"ok ".as_slice(), &result].concat()),
+			Err(error) => answer(&[b"error: ".as_slice(), &error].concat()),
+		},
+		#[cfg(feature = "mcp")]
+		Origin::Mcp(id) => call_step_done(id, &step.command, outcome),
 	}
 }
 
@@ -446,6 +680,19 @@ fn run(game: &mut dyn Game, command: &Command) -> Result<Vec<u8>, Vec<u8>> {
 		}
 		Command::Hash => return Ok(hash(game)),
 		Command::State => return Ok(state_report().into_bytes()),
+		#[cfg(feature = "mcp")]
+		Command::Capture => {
+			return with_screen(|screen| screen.snapshot())
+				.png()
+				.map_err(|error| format!("cannot take a screenshot: {error}").into_bytes());
+		}
+		#[cfg(feature = "mcp")]
+		Command::Query(query) => {
+			return game
+				.query(query)
+				.map(String::into_bytes)
+				.map_err(String::into_bytes);
+		}
 		Command::Dialog(path) => {
 			automation::answer_dialog((path != b"cancel").then(|| path.clone()))
 		}
@@ -561,9 +808,7 @@ pub(crate) fn tick(game: &mut dyn Game) {
 		return;
 	}
 	#[cfg(unix)]
-	let control = control_open();
-	#[cfg(unix)]
-	if control {
+	if control_open() {
 		let now = Instant::now();
 		if CONTROL_POLLED
 			.get()
@@ -573,19 +818,17 @@ pub(crate) fn tick(game: &mut dyn Game) {
 			read_control();
 		}
 	}
+	#[cfg(feature = "mcp")]
+	take_calls();
 	loop {
 		if !wait_over() {
 			return;
 		}
 		if ENGINE.with_borrow(|engine| engine.steps.is_empty()) {
-			#[cfg(unix)]
-			if control && deterministic() {
-				block_for_control();
-			} else {
+			if !(controlled() && deterministic()) {
 				return;
 			}
-			#[cfg(not(unix))]
-			return;
+			block_for_steps();
 		}
 		#[cfg(target_os = "linux")]
 		{

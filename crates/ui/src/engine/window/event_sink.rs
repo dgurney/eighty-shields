@@ -24,7 +24,7 @@ use civ3_jgl::rect::Rect;
 use civ3_jgl::state::JglState;
 use civ3_jgl::surface::EngineSurfaceId;
 use civ3_window::input::{self, key};
-use civ3_window::{Event, Game, OverlayInfo, ValueHash};
+use civ3_window::{Event, Game, OverlayInfo, Query, ValueHash};
 use std::path::Path;
 
 use crate::dispatch;
@@ -245,6 +245,11 @@ impl Game for UiCx<'_> {
 	/// The overlay's toggle of the game's debug mode.
 	fn set_debug_mode(&mut self, on: bool) {
 		civ3_game::state::debug_probe::set_debug_mode(self.gs, on);
+	}
+
+	/// An agent's query (`crate::game_report`).
+	fn query(&mut self, query: &Query) -> Result<String, String> {
+		crate::game_report::answer(self.gs, self.es, self.ui, query)
 	}
 
 	/// A queued (window) timer's tick, whose user is the engine timer's

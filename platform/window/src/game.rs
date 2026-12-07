@@ -19,6 +19,44 @@ pub struct OverlayInfo {
 	pub debug_bits: u32,
 }
 
+// A rectangle of the map's tile coordinates: x from `x` up to but not
+// including `x + width`, and y likewise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Area {
+	pub x: i32,
+	pub y: i32,
+	pub width: i32,
+	pub height: i32,
+}
+
+impl Area {
+	pub fn contains(&self, x: i32, y: i32) -> bool {
+		x >= self.x
+			&& y >= self.y
+			&& i64::from(x) < i64::from(self.x) + i64::from(self.width)
+			&& i64::from(y) < i64::from(self.y) + i64::from(self.height)
+	}
+}
+
+// What an agent asks of the game's state (the MCP server's queries), which
+// the game answers as text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Query {
+	// The game, its players and the windows shown.
+	Overview,
+	// The units of one player or of all, in an area of the map or all of it.
+	Units {
+		player: Option<i32>,
+		area: Option<Area>,
+	},
+	// The cities of one player or of all.
+	Cities {
+		player: Option<i32>,
+	},
+	// The map's tiles in an area.
+	Tiles(Area),
+}
+
 // The game as the window's pump reaches it. Every call that takes in the
 // host's events takes the game, whose state it passes on: the window's
 // handler (jgl's window procedure, which gets the size and activation at
@@ -70,4 +108,11 @@ pub trait Game {
 		None
 	}
 	fn set_debug_mode(&mut self, _on: bool) {}
+
+	// An agent's query, read from the pump where the game's own redraws read
+	// its state: the answer as text, or why there is none. It reads and
+	// never writes.
+	fn query(&mut self, _query: &Query) -> Result<String, String> {
+		Err(String::from("the game is not running"))
+	}
 }
