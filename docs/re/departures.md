@@ -57,6 +57,12 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   machine or one game, so the machine's settings are no one person's. The
   defaults, 50% science and 0% luxuries, are the original's start and move
   nothing.
+- **Hall of Fame on screens larger than 1024×768:** The Hall of Fame sits in
+  the middle of the screen over black, like the other end-of-game screens.
+  The original lays it out for a 1024×768 screen, which it covers: making it
+  the host window moves it to the top-left corner, and the redraw that
+  follows shows the main screen around it (at a game's end, a black map with
+  leftover units, the minimap, and the status panel).
 
 ## Uninitialized memory reads
 

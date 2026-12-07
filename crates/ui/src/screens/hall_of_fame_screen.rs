@@ -183,6 +183,37 @@ fn close(cx: &mut UiCx<'_>, id: WindowId) {
 	dispatch::close(cx, id);
 }
 
+/// A black form over the whole screen, made before the Hall of Fame's so it
+/// lies under it, where the screen is larger than the form. The set-up
+/// redraws the whole screen, which the form covers only at 1024 by 768, so
+/// on a larger screen the main screen's map and controls would show around
+/// it.
+fn cover_screen(cx: &mut UiCx<'_>) -> Option<WindowId> {
+	let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
+	if sw == width && sh == height {
+		return None;
+	}
+	let cover = cx.ui.windows.make::<Form>(cx.es).id;
+	Form::construct(cx, cover);
+	let main_screen = cx.ui.main_screen.id;
+	Form::create(
+		cx,
+		cover,
+		0,
+		0,
+		sw,
+		sh,
+		None,
+		0x20,
+		Some(main_screen),
+		None,
+		None,
+	);
+	Form::clear(cx, cover, black);
+	window_open(cx, cover, 0);
+	Some(cover)
+}
+
 fn sound(cx: &mut UiCx<'_>, effect: u32) {
 	civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), effect);
 }
@@ -582,12 +613,13 @@ impl HallOfFame {
 		let background = hall(cx, id).background.0;
 		cut_from(cx, background, &surface, 0, 0, width, height, 1, 1);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
+		let (left, top) = ((sw - width) / 2, (sh - height) / 2);
 		let main_screen = cx.ui.main_screen.id;
 		Form::create(
 			cx,
 			id,
-			(sw - width) / 2,
-			(sh - height) / 2,
+			left,
+			top,
 			width,
 			height,
 			None,
@@ -600,6 +632,9 @@ impl HallOfFame {
 		Window::show(cx, id);
 		window_set_host(cx, Some(main_screen));
 		Window::show(cx, main_screen);
+		// Becoming the host moved the form to the screen's corner, which is
+		// only its middle on a screen of the form's size.
+		Window::r#move(cx, id, left as u32, top as u32);
 		for label in hall_mut(cx, id).labels.iter_mut() {
 			label.data_mut()[0] = 0;
 		}
@@ -673,12 +708,18 @@ impl HallOfFame {
 	}
 
 	/// Its show (game_end's and the Campaigns screen's): set up, opened
-	/// over the popups closed, and run.
+	/// over the popups closed, and run, over black where the screen is
+	/// larger than the form.
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
+		let cover = cover_screen(cx);
 		HallOfFame::set_up(cx, id);
 		window_open(cx, id, 0);
 		close_popups(cx, false);
 		dispatch::run(cx, id, 0, None, None);
+		if let Some(cover) = cover {
+			Form::destruct(cx, cover);
+			cx.ui.windows.free(cx.es, cover);
+		}
 	}
 
 	/// `void paint()`, slot 0x58: white, the background, the title and the
