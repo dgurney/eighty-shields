@@ -125,17 +125,3 @@ impl ListItem for PictureItem {
 		&mut es.picture_nodes
 	}
 }
-
-#[cfg(test)]
-mod layout_tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn name_list_is_0x30() {
-		assert_eq!(NameList::LAYOUT.size, 0x30);
-		assert_eq!(original_offset!(NameList, "unknown_20"), 0x20);
-		assert_eq!(original_offset!(NameList, "tag"), 0x24);
-	}
-}

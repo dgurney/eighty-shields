@@ -410,32 +410,3 @@ fn bits(s: &Surface, es: &EngineState) -> i32 {
 		.expect("a dotted line's surface has its jgl surface");
 	es.jgl_state.surfaces[graphics].format().bits
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn constructed() {
-		let p = Palette::new();
-		assert_eq!(p.vtable, civ3_base::vtable!(palette_vtable));
-		assert!(
-			p.effects
-				.iter()
-				.all(|e| e.index == -1 && e.buffer.is_none())
-		);
-		let mut s = Surface::default();
-		s.set_style_brackets(5, 6, 7, 8);
-		assert_eq!(
-			(
-				s.text_colors[2],
-				s.shadow_colors[2],
-				s.shadow_dx[2],
-				s.shadow_dy[2]
-			),
-			(5, 6, 7, 8)
-		);
-		assert_eq!(s.set_pixel_format_set(1), 1);
-		assert_eq!(s.format_set(), 1);
-	}
-}

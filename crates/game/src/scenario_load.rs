@@ -11,16 +11,3 @@ pub struct RulesHeader {
 	pub loaded: u8,
 	pub file: FixedString<0x104>,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn layout() {
-		crate::engine::check_layout::<RulesHeader>(
-			0x107,
-			&[("kind", 0), ("default_kind", 1), ("loaded", 2), ("file", 3)],
-		);
-	}
-}

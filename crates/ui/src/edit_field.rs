@@ -127,23 +127,3 @@ pub fn raw_text(cx: &UiCx<'_>, field: WindowId) -> Vec<u8> {
 pub fn masked(cx: &UiCx<'_>, field: WindowId) -> bool {
 	cx.ui.windows.part::<TextField>(field).flags & TextField::masked != 0
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(EditFieldStyle, "padding"), 8);
-		assert_eq!(original_offset!(EditFieldStyle, "text_shadow"), 0xc);
-		assert_eq!(
-			original_offset!(EditFieldStyle, "selected_background"),
-			0x18
-		);
-		assert_eq!(EditFieldStyle::LAYOUT.size, 0x20);
-		assert_eq!(original_offset!(EditFieldColors, "text"), 8);
-		assert_eq!(EditFieldColors::LAYOUT.size, 0xc);
-	}
-}

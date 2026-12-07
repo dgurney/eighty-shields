@@ -1,7 +1,6 @@
 //! The interface's state, the window system's with it, and the context
 //! that the interface's functions take.
 
-pub mod code_identities;
 pub mod value_hash;
 pub mod window_close;
 

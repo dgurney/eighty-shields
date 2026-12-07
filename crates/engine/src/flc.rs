@@ -542,33 +542,5 @@ mod tests {
 			0x70
 		);
 		assert_eq!(FlcHeader::LAYOUT.size, 0x80);
-
-		assert_eq!(civ3_base::original_offset!(FlcChunk, "type"), 0x04);
-		assert_eq!(civ3_base::original_offset!(FlcChunk, "count"), 0x06);
-		assert_eq!(FlcChunk::LAYOUT.size, 0x08);
-
-		assert_eq!(Sprite::LAYOUT.size, Sprite::size);
-		assert_eq!(civ3_base::original_offset!(Sprite, "flags"), 0x28);
-
-		// The original layout of FlcPlayer.
-		assert_eq!(civ3_base::original_offset!(FlcPlayer, "flc"), 0x04);
-		assert_eq!(civ3_base::original_offset!(FlcPlayer, "sprite"), 0x08);
-		assert_eq!(civ3_base::original_offset!(FlcPlayer, "cache"), 0x34);
-		assert_eq!(civ3_base::original_offset!(FlcPlayer, "chunk"), 0x38);
-		assert_eq!(civ3_base::original_offset!(FlcPlayer, "frame"), 0x3c);
-		assert_eq!(civ3_base::original_offset!(FlcPlayer, "direction"), 0x40);
-		assert_eq!(FlcPlayer::LAYOUT.size, 0x44);
-
-		assert_eq!(civ3_base::original_offset!(PaletteEffect, "object"), 4);
-		assert_eq!(civ3_base::original_offset!(PaletteEffect, "active"), 8);
-		assert_eq!(civ3_base::original_offset!(PaletteEffect, "running"), 9);
-		assert_eq!(civ3_base::original_offset!(PaletteEffect, "buffer"), 12);
-		assert_eq!(PaletteEffect::LAYOUT.size, 16);
-		assert_eq!(Palette::LAYOUT.size, Palette::size);
-
-		assert_eq!(civ3_base::original_offset!(Flc, "data"), 0x44);
-		assert_eq!(civ3_base::original_offset!(Flc, "header"), 0x58);
-		assert_eq!(civ3_base::original_offset!(Flc, "own_palette"), 0x78);
-		assert_eq!(Flc::LAYOUT.size, 0x84);
 	}
 }

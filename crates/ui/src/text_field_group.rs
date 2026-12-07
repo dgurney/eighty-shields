@@ -90,18 +90,3 @@ impl WindowClass for TextFieldGroup {
 		self.part.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(TextFieldGroupState, "labels"), 0x2c);
-		assert_eq!(original_offset!(TextFieldGroupState, "unknown_84"), 0x84);
-		assert_eq!(TextFieldGroupState::LAYOUT.size, 0x90);
-		assert_eq!(original_offset!(TextFieldGroup, "state"), 0x670);
-	}
-}

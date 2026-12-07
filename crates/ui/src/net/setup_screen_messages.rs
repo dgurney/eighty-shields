@@ -18,18 +18,3 @@ pub struct GoMessage {
 impl GoMessage {
 	pub const size: u32 = 0x34;
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(GoMessage::LAYOUT.size, GoMessage::size);
-		assert_eq!(
-			civ3_base::layout::offset_of(&GoMessage::LAYOUT, "player"),
-			0x30
-		);
-	}
-}

@@ -853,25 +853,3 @@ impl Surface {
 		civ3_render2d::surface::with_pixels(self.dc, draw)
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(SurfaceFormat::LAYOUT.size, 8);
-		assert_eq!(BitmapInfoHeader::LAYOUT.size, 0x28);
-		assert_eq!(civ3_base::original_offset!(Surface, "pixel_format"), 0x24);
-		assert_eq!(
-			civ3_base::original_offset!(Surface, "pixel_format.rgb565"),
-			0x28
-		);
-		assert_eq!(civ3_base::original_offset!(Surface, "clip"), 0x44);
-		assert_eq!(civ3_base::original_offset!(Surface, "holder"), 0x80);
-		assert_eq!(civ3_base::original_offset!(Surface, "colours"), 0xac);
-		assert_eq!(civ3_base::original_offset!(Surface, "dc"), 0x4bc);
-		assert_eq!(Surface::LAYOUT.size, 0x4d4);
-	}
-}

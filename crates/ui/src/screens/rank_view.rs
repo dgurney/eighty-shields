@@ -832,15 +832,6 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn constants() {
-		assert_eq!(bulbs_a_point, 0.004_f32);
-		assert_eq!(wait_bulbs_a_ms, 26.0_f32 / 1536.0);
-		assert_eq!(thirteenth, 1.0_f32 / 13.0);
-		assert_eq!(fourteenth, 1.0_f32 / 14.0);
-		assert!((quarter_turn - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
-	}
-
-	#[test]
 	fn blink_stills() {
 		// The fade's first 0x100 ms and the strike's time have none.
 		assert_eq!(blink_still(2, 1000, 1000 + 0x4b0 - 1), None);

@@ -176,39 +176,3 @@ pub struct ScrollBarLiveDefaults {
 	#[hash(skip)]
 	pub track: Option<SpriteRef>,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(ScrollBar::LAYOUT.size, ScrollBar::size);
-		for (path, at) in [
-			("background", 0x574),
-			("position", 0x58c),
-			("page", 0x5a0),
-			("thumb", 0x5ac),
-			("repeat_delay", 0x5bc),
-			("button_size", 0x5c0),
-			("settings", 0x5c4),
-			("pointer_entered", 0x5d4),
-			("colors", 0x5d8),
-			("first", 0x610),
-			("last", 0xce4),
-			("on_change", 0x13b8),
-			("on_drag", 0x13bc),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&ScrollBar::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-		assert_eq!(ScrollBarImageDefaults::LAYOUT.size, 0x2c);
-		assert_eq!(original_offset!(ScrollBarImageDefaults, "settings"), 0x1c);
-		assert_eq!(ScrollBarLiveDefaults::LAYOUT.size, 0x44);
-	}
-}

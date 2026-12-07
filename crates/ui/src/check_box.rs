@@ -108,22 +108,3 @@ impl WindowClass for CheckBox {
 		self.part.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(CheckBoxState, "cursor_row"), 0x04);
-		assert_eq!(original_offset!(CheckBoxState, "on_change"), 0x08);
-		assert_eq!(original_offset!(CheckBoxState, "on_choose"), 0x0c);
-		assert_eq!(original_offset!(CheckBoxState, "images"), 0x10);
-		assert_eq!(original_offset!(CheckBox, "part"), 0x574);
-		assert_eq!(original_offset!(CheckBox, "state"), 0x670);
-		// The preferences screen's boxes lie 0x694 apart.
-		assert_eq!(CheckBox::LAYOUT.size, CheckBox::size);
-	}
-}

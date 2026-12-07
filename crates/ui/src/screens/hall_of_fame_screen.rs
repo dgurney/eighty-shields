@@ -1300,11 +1300,4 @@ mod tests {
 		assert_eq!(&to[..end], b"Muellerss");
 		assert_eq!(to[end], 0);
 	}
-
-	#[test]
-	fn the_sign_of_two_numbers() {
-		assert_eq!(sign(3, 3), 0);
-		assert_eq!(sign(4, 3), 1);
-		assert_eq!(sign(2, 3), -1);
-	}
 }

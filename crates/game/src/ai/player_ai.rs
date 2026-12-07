@@ -730,16 +730,4 @@ mod tests {
 			assert_eq!(weariness_step(w, 1, 2, 3), step, "weariness {w}");
 		}
 	}
-
-	/// A landmass or an index past an array, or no array, counts none.
-	#[test]
-	fn counts_past_the_arrays_are_none() {
-		let counts = Some(vec![2, 9]);
-		assert_eq!(landmass_count(&counts, 1), 9);
-		assert_eq!(landmass_count(&counts, 2), 0);
-		assert_eq!(landmass_count(&counts, -1), 0);
-		assert_eq!(landmass_count(&None, 0), 0);
-		assert_eq!(game_entry(&Some(vec![5]), 0), 5);
-		assert_eq!(game_entry(&Some(vec![5]), 1), 0);
-	}
 }

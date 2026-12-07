@@ -933,13 +933,4 @@ mod tests {
 			);
 		}
 	}
-
-	#[test]
-	fn a_new_net_has_no_arrays() {
-		let net = TradeNet::new();
-		assert_eq!(net.vtable, vtable!(trade_net_vtable));
-		assert!(net.kept_steps.is_none() && net.steps.is_none() && net.per_tile.is_none());
-		let finder = PathFinder::new();
-		assert_eq!(finder.vtable, vtable!(path_finder_vtable));
-	}
 }

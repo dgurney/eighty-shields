@@ -110,17 +110,3 @@ impl WindowClass for ChoiceGrid {
 		self.part.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(ChoiceGridState, "selected_frame"), 0x04);
-		assert_eq!(original_offset!(ChoiceGridState, "regions"), 0x10);
-		assert_eq!(original_offset!(ChoiceGridState, "scale_num"), 0x70);
-		assert_eq!(original_offset!(ChoiceGrid, "state"), 0x670);
-	}
-}

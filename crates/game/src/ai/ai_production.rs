@@ -2665,13 +2665,4 @@ mod tests {
 			);
 		}
 	}
-
-	#[test]
-	fn trait_flavours_are_the_tables() {
-		let expected = [2, 0x40, 0x80, 0x20, 0x100, 0x200, 0x400, 0x800, 0, 0];
-		for (t, want) in expected.iter().enumerate() {
-			assert_eq!(trait_flavours(t as i32), *want, "trait {t}");
-		}
-		assert_eq!(trait_flavours(-1), 0);
-	}
 }

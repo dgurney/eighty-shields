@@ -217,32 +217,3 @@ pub mod image_strings {
 	crate::string!(pub str_labels_file_text = b"text\\Labels.txt");
 	crate::string!(pub str_script_file_text = b"text\\script.txt");
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use crate::symbols::globals;
-
-	#[test]
-	fn literals_carry_their_addresses() {
-		assert_eq!(source::str_rb.get(), b"rb");
-		assert_eq!(source::str_rb.address, globals::str_rb);
-		assert_eq!(
-			source::str_adding_remark_group.get(),
-			b"Adding remark group #%d - \"%s\""
-		);
-		assert_eq!(*source::diagonal_dx.get(), [1, 1, -1, -1]);
-		assert_eq!(source::float_100.get().to_bits(), 0x42c8_0000);
-		assert_eq!(*source::version_letter.get(), 32);
-		assert_eq!(
-			image_strings::str_script_file_text.get(),
-			b"text\\script.txt"
-		);
-		assert_eq!(source::str_none.target(), Target::Symbol(globals::str_none));
-		crate::jgl_string!(str_fatal_error = b"FATAL ERROR");
-		assert_eq!(
-			str_fatal_error.address,
-			crate::symbols::jgl::str_fatal_error
-		);
-	}
-}

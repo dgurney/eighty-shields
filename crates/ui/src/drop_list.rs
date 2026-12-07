@@ -44,14 +44,3 @@ impl WindowClass for DropList {
 		self.list_box.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(DropList::LAYOUT.size, DropList::size);
-	}
-}

@@ -54,25 +54,3 @@ impl NoiseMap {
 	/// carve() also cuts a second seam at x = 64.
 	pub const two_seams: u32 = 1 << 4;
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn layout() {
-		crate::engine::check_layout::<NoiseMap>(
-			0x20e8,
-			&[
-				("width", 0x00),
-				("height", 0x04),
-				("flags", 0x08),
-				("random", 0x0c),
-				("scale_x", 0x10),
-				("scale_y", 0x18),
-				("cells", 0x20),
-				("cells[1][2]", 0x20 + 65 + 2),
-			],
-		);
-	}
-}

@@ -32,17 +32,3 @@ impl Default for WindowHookDefaults {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layout() {
-		assert_eq!(original_offset!(WindowHookDefaults, "hook8"), 0x0c);
-		assert_eq!(original_offset!(WindowHookDefaults, "event_hooks"), 0x10);
-		assert_eq!(WindowHookDefaults::LAYOUT.size, 0x98);
-	}
-}

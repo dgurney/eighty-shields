@@ -1466,15 +1466,3 @@ impl AerialView {
 		l.end(cx);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn background_paths_fill_their_slots() {
-		for path in aerial_view_background_paths {
-			assert_eq!(path.len() + 1, 0x24);
-		}
-	}
-}

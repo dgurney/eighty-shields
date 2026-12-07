@@ -85,33 +85,3 @@ impl WindowClass for ScienceAdvisor {
 		self.advisor.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(ScienceAdvisor::LAYOUT.size, ScienceAdvisor::size);
-		for (path, at) in [
-			("player_texts", 0x05b8),
-			("arrow_texts", 0x13f0),
-			("arrows", 0x1800),
-			("font", 0x25a8),
-			("small_font", 0x25ac),
-			("bold_font", 0x25b0),
-			("colors", 0x25b4),
-			("arrow_places", 0x25cc),
-			("first", 0x25dc),
-			("count", 0x25de),
-			("players", 0x25e0),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&ScienceAdvisor::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

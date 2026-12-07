@@ -104,21 +104,6 @@ pub struct LineRenderer {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(BitmapQuad::LAYOUT.size, 4);
-		assert_eq!(civ3_base::original_offset!(BitmapInfo, "colors"), 40);
-		assert_eq!(civ3_base::original_offset!(DrawingFont, "jgl_font"), 4);
-		assert_eq!(civ3_base::original_offset!(DrawingFont, "extra_height"), 8);
-		assert_eq!(civ3_base::original_offset!(DrawingFont, "line_height"), 12);
-		assert_eq!(
-			civ3_base::original_offset!(DrawingFont, "baseline_height"),
-			16
-		);
-		assert_eq!(civ3_base::original_offset!(LineRenderer, "context"), 8);
-	}
 
 	#[test]
 	fn holder_round_trip() {

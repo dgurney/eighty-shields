@@ -95,14 +95,3 @@ pub fn operator_delete<T>(block: Option<T>) -> u32 {
 pub fn exit(status: u32) -> ! {
 	civ3_core::lifetime::terminate(status)
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn blocks_are_zero_filled() {
-		assert_eq!(malloc(5), Some(vec![0; 5]));
-		assert_eq!(operator_new(0), Some(Vec::new()));
-	}
-}

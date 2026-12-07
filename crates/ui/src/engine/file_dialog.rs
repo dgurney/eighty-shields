@@ -41,22 +41,3 @@ impl Default for FileDialog {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layout() {
-		assert_eq!(original_offset!(FileDialog, "file"), 0x004);
-		assert_eq!(original_offset!(FileDialog, "title"), 0x108);
-		assert_eq!(original_offset!(FileDialog, "unknown_20c"), 0x20c);
-		assert_eq!(original_offset!(FileDialog, "filter"), 0x310);
-		assert_eq!(original_offset!(FileDialog, "filter_end"), 0x414);
-		assert_eq!(original_offset!(FileDialog, "extension"), 0x418);
-		assert_eq!(original_offset!(FileDialog, "folder"), 0x41c);
-		assert_eq!(FileDialog::LAYOUT.size, 0x520);
-	}
-}

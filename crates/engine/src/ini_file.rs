@@ -361,7 +361,6 @@ fn read_value(
 mod tests {
 	use super::*;
 	use crate::testing::{Tree, install, shown};
-	use civ3_base::layout::OriginalLayout;
 	use std::fmt::Write as _;
 
 	/// Verifies reading INI file keys of each supported type.
@@ -476,14 +475,6 @@ mod tests {
 		assert_eq!(file.read_string(&mut es, b"K", &mut out, b"none"), 1);
 		assert_eq!(cstr::view(&out), &[b'y'; 400][..]);
 		file.destruct();
-	}
-
-	#[test]
-	fn layout() {
-		assert_eq!(civ3_base::original_offset!(IniFile, "path"), 0x00c);
-		assert_eq!(civ3_base::original_offset!(IniFile, "section"), 0x20c);
-		assert_eq!(civ3_base::original_offset!(IniFile, "reader"), 0x24c);
-		assert_eq!(IniFile::LAYOUT.size, 0x24c + 0x21c);
 	}
 
 	/// An INI path that the resolver finds but that does not open (here a

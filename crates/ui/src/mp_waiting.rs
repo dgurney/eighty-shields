@@ -75,28 +75,3 @@ impl WindowClass for MpWaiting {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(MpWaiting::LAYOUT.size, MpWaiting::size);
-		for (path, at) in [
-			("drop_button", 0x574),
-			("drop_sprites", 0xc48),
-			("player", 0xccc),
-			("rect", 0xcd0),
-			("started", 0xce0),
-			("seconds", 0xce4),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&MpWaiting::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

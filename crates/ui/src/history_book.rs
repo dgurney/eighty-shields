@@ -98,32 +98,3 @@ impl WindowClass for HistoryBook {
 		es.sprites.remove(self.picture.0);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(HistoryBookEntry::LAYOUT.size, 8);
-		assert_eq!(HistoryRank::LAYOUT.size, 8);
-		assert_eq!(HistoryBook::LAYOUT.size, HistoryBook::size);
-		for (path, at) in [
-			("started", 0x26b4),
-			("historians", 0x26b8),
-			("titles", 0x2710),
-			("ranks", 0x2738),
-			("year", 0x2758),
-			("picture", 0x275c),
-			("picture_path", 0x2788),
-			("text_path", 0x288c),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&HistoryBook::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

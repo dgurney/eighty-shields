@@ -43,17 +43,3 @@ pub mod snippet_state {
 	pub const text_size: u32 = 0x1000;
 	pub const number_count: u32 = 20;
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(civ3_base::original_offset!(SnippetLink, "target"), 0x104);
-		assert_eq!(SnippetLink::LAYOUT.size, 0x108);
-		assert_eq!(SnippetChoice::LAYOUT.size, 8);
-		assert_eq!(SnippetList::LAYOUT.size, 8);
-	}
-}

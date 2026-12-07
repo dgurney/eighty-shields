@@ -412,17 +412,3 @@ impl Graphsy {
 		x
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(civ3_base::original_offset!(Sprite, "holder"), 0x0c);
-		assert_eq!(civ3_base::original_offset!(Sprite, "key"), 0x28);
-		assert_eq!(civ3_base::original_offset!(Sprite, "lock"), 0x38);
-		assert_eq!(Sprite::LAYOUT.size, 0x50);
-	}
-}

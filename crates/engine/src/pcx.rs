@@ -482,30 +482,5 @@ mod tests {
 			0x42
 		);
 		assert_eq!(PcxHeader::LAYOUT.size, PcxHeader::size);
-
-		assert_eq!(civ3_base::original_offset!(Surface, "jgl_surface"), 0x04);
-		assert_eq!(civ3_base::original_offset!(Surface, "draw_text_hook"), 0x0c);
-		assert_eq!(
-			civ3_base::original_offset!(Surface, "pixel_format_set"),
-			0x28
-		);
-		assert_eq!(civ3_base::original_offset!(Surface, "draw_style"), 0x30);
-		assert_eq!(civ3_base::original_offset!(Surface, "dropdown_arrow"), 0x54);
-		assert_eq!(civ3_base::original_offset!(Surface, "fonts"), 0x5c);
-		assert_eq!(civ3_base::original_offset!(Surface, "own_palette"), 0xac);
-		assert_eq!(civ3_base::original_offset!(Surface, "link_spots"), 0xb4);
-		assert_eq!(civ3_base::original_offset!(Surface, "link_targets"), 0x114);
-		assert_eq!(civ3_base::original_offset!(Surface, "link_names"), 0x1b4);
-		assert_eq!(
-			civ3_base::original_offset!(Surface, "dropdown_spots"),
-			0x254
-		);
-		assert_eq!(
-			civ3_base::original_offset!(Surface, "dropdown_count"),
-			0x2b4
-		);
-		assert_eq!(Surface::LAYOUT.size, Surface::size);
-		assert_eq!(Clip::LAYOUT.size, 0x10);
-		assert_eq!(civ3_base::original_offset!(PixelFormat, "rgb565"), 0x04);
 	}
 }

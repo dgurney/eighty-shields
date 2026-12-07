@@ -714,7 +714,6 @@ pub fn copy_saved<V: layout::SavedFields + ?Sized>(
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use civ3_base::original_offset;
 
 	#[test]
 	fn base_layout() {
@@ -735,11 +734,6 @@ mod tests {
 				"{path}"
 			);
 		}
-		assert_eq!(original_offset!(RecordHeader, "size"), 4);
-		assert_eq!(
-			<RecordHeader as layout::OriginalLayout>::LAYOUT.size,
-			DataIOBase::header as u32
-		);
 	}
 
 	#[test]

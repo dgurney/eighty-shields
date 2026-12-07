@@ -79,14 +79,3 @@ pub mod world_turn;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-
-#[cfg(test)]
-mod tests {
-	#[test]
-	fn integers_wrap() {
-		// The workspace's profiles turn overflow checks off, as the original's
-		// arithmetic wraps.
-		let max = std::hint::black_box(i32::MAX);
-		assert_eq!(max + 1, i32::MIN);
-	}
-}

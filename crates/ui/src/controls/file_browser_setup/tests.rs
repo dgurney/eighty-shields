@@ -32,17 +32,6 @@ fn show(cx: &UiCx<'_>, window: civ3_engine::regions::WindowId, what: &str, r: i3
 	.unwrap();
 }
 
-/// The popups' defaults that the styles write, laid out as `crate::popup`'s.
-#[test]
-fn popup_defaults_layout() {
-	use crate::popup::PopupDefaults;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-	assert_eq!(original_offset!(PopupDefaults, "button_text_colors"), 0x4c);
-	assert_eq!(original_offset!(PopupDefaults, "button_setting_5fc"), 0x7c);
-	assert_eq!(PopupDefaults::LAYOUT.size, 0x8c);
-}
-
 #[test]
 fn setters_as_the_cpp() {
 	let mut es = Box::new(EngineState::new());

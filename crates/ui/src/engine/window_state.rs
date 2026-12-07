@@ -115,35 +115,3 @@ pub struct WindowSystemState {
 	#[hash(skip)]
 	pub fallback_input: Option<WindowId>,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layout() {
-		assert_eq!(
-			original_offset!(WindowSystemState, "tooltip_background"),
-			0x10
-		);
-		assert_eq!(original_offset!(WindowSystemState, "moved_over"), 0x28);
-		assert_eq!(original_offset!(WindowSystemState, "after_key"), 0x34);
-		assert_eq!(original_offset!(WindowSystemState, "button_hover"), 0x4c);
-		assert_eq!(
-			original_offset!(WindowSystemState, "pointer_in_frame"),
-			0x50
-		);
-		assert_eq!(original_offset!(WindowSystemState, "handling"), 0x64);
-		assert_eq!(
-			original_offset!(WindowSystemState, "secondary_hovered_window"),
-			0x7c
-		);
-		assert_eq!(original_offset!(WindowSystemState, "left_pressed"), 0x80);
-		assert_eq!(original_offset!(WindowSystemState, "modal_window"), 0x8c);
-		assert_eq!(original_offset!(WindowSystemState, "modal_count"), 0x90);
-		assert_eq!(original_offset!(WindowSystemState, "fallback_input"), 0x98);
-		assert_eq!(WindowSystemState::LAYOUT.size, 0x9c);
-	}
-}

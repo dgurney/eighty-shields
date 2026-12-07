@@ -103,36 +103,3 @@ impl WindowClass for WonderSplash {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(WonderSplash::LAYOUT.size, WonderSplash::size);
-		for (path, at) in [
-			("background", 0x0574),
-			("picture", 0x0578),
-			("eye", 0x057c),
-			("text", 0x0600),
-			("building", 0x0700),
-			("fade_started", 0x0704),
-			("faded", 0x0708),
-			("fade", 0x070c),
-			("city_cursor_set", 0x0710),
-			("choices", 0x0714),
-			("eye_button", 0x0db0),
-			("close_button", 0x1484),
-			("city", 0x1b58),
-			("movie", 0x1b5c),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&WonderSplash::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

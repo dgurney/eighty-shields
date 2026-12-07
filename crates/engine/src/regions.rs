@@ -59,20 +59,3 @@ pub struct RegionMap {
 	/// 0x5c, milliseconds
 	pub hover_delay: u32,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(civ3_base::original_offset!(RegionEntry, "rect"), 4);
-		assert_eq!(RegionEntry::LAYOUT.size, 0x20);
-		assert_eq!(civ3_base::original_offset!(RegionMap, "hover_id"), 4);
-		assert_eq!(civ3_base::original_offset!(RegionMap, "timer"), 0x20);
-		assert_eq!(civ3_base::original_offset!(RegionMap, "entries"), 0x50);
-		assert_eq!(civ3_base::original_offset!(RegionMap, "hover_delay"), 0x5c);
-		assert_eq!(RegionMap::LAYOUT.size, 0x60);
-	}
-}

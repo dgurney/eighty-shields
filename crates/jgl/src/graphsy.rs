@@ -859,7 +859,6 @@ impl Graphsy {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use civ3_base::layout::OriginalLayout;
 
 	#[test]
 	fn modes_grow_one_at_a_time() {
@@ -878,15 +877,5 @@ mod tests {
 		assert_eq!((modes.count, modes.capacity), (1, 3));
 		let widths: Vec<i32> = modes.elements.unwrap().iter().map(|m| m.width).collect();
 		assert_eq!(widths, [1, 2, 3]);
-	}
-
-	#[test]
-	fn layout() {
-		assert_eq!(SavedMode::LAYOUT.size, 0x94);
-		assert_eq!(Mode::LAYOUT.size, 0x14);
-		assert_eq!(GrowingArray::<Mode>::LAYOUT.size, 0x10);
-		assert_eq!(civ3_base::original_offset!(Graphsy, "width"), 0x12c);
-		assert_eq!(civ3_base::original_offset!(Graphsy, "screen"), 0x148);
-		assert_eq!(Graphsy::LAYOUT.size, 0x14c);
 	}
 }

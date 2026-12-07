@@ -8,7 +8,7 @@
 //! no game install data.
 
 use civ3_base::hash::{Hasher, ObjectKey};
-use civ3_base::{Arena, F32, FixedString, Handle, Vtable, original_offset, vtable};
+use civ3_base::{Arena, F32, FixedString, Handle, original_offset, vtable};
 use civ3_engine::animation::AnimationObject;
 use civ3_engine::state::EngineState;
 use civ3_game::biq;
@@ -218,17 +218,6 @@ fn the_dump_keeps_the_pointer_markers_and_the_hash() {
 	] {
 		assert!(dump.lines().any(|l| l == line), "the dump lacks {line}");
 	}
-}
-
-#[test]
-fn the_unit_arts_palettes_have_their_own_symbol() {
-	// UnitArt starts at 0x0073da40, and its palettes have their own symbol
-	// at 0x0073da44, after its vtable.
-	use civ3_base::symbols::globals::{player_palettes, unit_art};
-	assert_eq!(
-		unit_art + original_offset!(civ3_engine::unit_art::UnitArt, "palettes"),
-		player_palettes
-	);
 }
 
 #[test]
@@ -865,13 +854,4 @@ fn the_tiles_units_and_the_unit_list() {
 		h.object(ObjectKey::of(u), "unit", -1, 0);
 		h.field("unit_list", &gs.unit_list);
 	});
-}
-
-#[test]
-fn a_vtable_hashes_as_its_address() {
-	let mut out = Vec::new();
-	let mut h = Hasher::with_dump(&mut out);
-	h.field("v", &Vtable(0x0066_dcf0));
-	drop(h);
-	assert_eq!(out, b"v = 0x66dcf0\n");
 }

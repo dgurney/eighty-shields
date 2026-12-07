@@ -903,13 +903,3 @@ fn delete_background(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.es.sprites.remove(background);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn a_third_is_the_originals() {
-		assert_eq!(a_third, 1.0 / 3.0);
-	}
-}

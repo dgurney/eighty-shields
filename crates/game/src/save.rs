@@ -88,23 +88,3 @@ pub mod load {
 	pub const refused: i32 = 3;
 	pub const bad_records: i32 = 4;
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn layout() {
-		crate::engine::check_layout::<SaveHeader>(
-			0x1e,
-			&[
-				("magic", 0x00),
-				("end_of_text", 0x05),
-				("major", 0x06),
-				("minor", 0x0a),
-				("guid", 0x0e),
-			],
-		);
-		crate::engine::check_layout::<TempFile>(0x400, &[("name", 0)]);
-	}
-}

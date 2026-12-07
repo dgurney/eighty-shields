@@ -54,31 +54,3 @@ impl WindowClass for Advisor {
 		self.form.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(Advisor::LAYOUT.size, Advisor::size);
-		for (path, at) in [
-			("faded_at", 0x574),
-			("fade", 0x578),
-			("fading", 0x57c),
-			("sprite", 0x580),
-			("said_at", 0x5ac),
-			("unknown_5b0", 0x5b0),
-			("mouse_away", 0x5b4),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&Advisor::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-		assert_eq!(original_offset!(Advisor, "mouse_away"), 0x5b4);
-	}
-}

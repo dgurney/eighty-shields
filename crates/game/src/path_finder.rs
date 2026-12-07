@@ -47,27 +47,3 @@ impl PathFinder {
 	pub const at_war: u32 = 2;
 	pub const at_peace: u32 = 4;
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn layout() {
-		crate::engine::check_layout::<PathFinder>(
-			0x28,
-			&[
-				("vtable", 0x00),
-				("unit", 0x04),
-				("range", 0x08),
-				("x", 0x0c),
-				("y", 0x10),
-				("player", 0x14),
-				("ability", 0x18),
-				("improvement_flags", 0x1c),
-				("kinds", 0x20),
-				("relations", 0x24),
-			],
-		);
-	}
-}

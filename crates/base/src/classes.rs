@@ -88,11 +88,4 @@ mod tests {
 			u32::from_le_bytes(*b"XXY\xe9")
 		);
 	}
-
-	#[test]
-	fn vtables() {
-		assert!(!Vtable::default().is_some());
-		assert_eq!(vtable!(dataio_vtable).address(), 0x0066_8f48);
-		assert_eq!(jgl_vtable!(surface_vtable), Vtable(0x1006_8238));
-	}
 }

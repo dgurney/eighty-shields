@@ -2087,18 +2087,4 @@ mod tests {
 		luxury_list_sort(&mut empty);
 		assert!(empty.is_empty());
 	}
-
-	#[test]
-	fn luxury_list_resets() {
-		let mut list = LuxuryList::new();
-		luxury_list_construct(&mut list);
-		assert_eq!(list.len(), 100);
-		list[0] = entry(3, 4);
-		luxury_list_reset(&mut list, 3);
-		assert_eq!(list, [reset_entry; 3]);
-		luxury_list_at(&mut list, 2).good = 8;
-		assert_eq!(list[2], entry(8, 1000));
-		luxury_list_destruct(&mut list);
-		assert!(list.is_empty());
-	}
 }

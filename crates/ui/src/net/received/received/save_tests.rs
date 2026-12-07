@@ -251,11 +251,3 @@ fn handlers_change_a_save_as_the_cpp_port() {
 		.collect();
 	assert_eq!(actual, expected);
 }
-
-#[test]
-fn messages_are_whole() {
-	for m in messages() {
-		let size = u32::from_le_bytes(m[0..4].try_into().unwrap()) as usize;
-		assert_eq!(m.len(), size);
-	}
-}

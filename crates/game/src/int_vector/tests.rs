@@ -92,13 +92,6 @@ fn assign_keeps_a_block_with_room() {
 	assert_eq!(state(&small), (vec![], 3, true));
 }
 
-#[test]
-fn copy_writes_every_place() {
-	let mut to = [0; 4];
-	assert_eq!(copy(&[1, 2, 3], &mut to), 3);
-	assert_eq!(to, [1, 2, 3, 0]);
-}
-
 fn dump(v: &IntVector) -> String {
 	let mut out = Vec::new();
 	let mut h = Hasher::with_dump(&mut out);

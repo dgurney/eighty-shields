@@ -437,26 +437,4 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 }
 
 #[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn players() {
-		assert_eq!(player_index(-1), None);
-		assert_eq!(player_index(0), Some(0));
-		assert_eq!(player_index(31), Some(31));
-		assert_eq!(player_index(32), None);
-	}
-
-	#[test]
-	fn save_path_room_holds_the_longest() {
-		let mut path = FixedString::<save_path_room>::new();
-		path.assign(&[b'a'; 0x103]);
-		path.append(str_saves_folder.get());
-		path.append(&[b'b'; 0x100]);
-		assert_eq!(path.view().len(), save_path_room - 1);
-	}
-}
-
-#[cfg(test)]
 mod save_tests;

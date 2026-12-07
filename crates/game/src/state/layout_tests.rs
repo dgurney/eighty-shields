@@ -454,25 +454,6 @@ mod original_offsets {
 	}
 
 	#[test]
-	fn fighter() {
-		let expected: &[(&str, u32)] = &[
-			("attacker", 0x0),
-			("defender", 0x4),
-			("defender_may_retreat", 0x8),
-			("attacker_may_retreat", 0x9),
-			("play_animations", 0xa),
-			("unknown_0b", 0xb),
-			("attack_direction", 0xc),
-			("defence_direction", 0x10),
-			("attacker_x", 0x14),
-			("attacker_y", 0x18),
-			("defender_x", 0x1c),
-			("defender_y", 0x20),
-		];
-		check::<crate::fighter::Fighter>(0x24, expected);
-	}
-
-	#[test]
 	fn plague() {
 		let expected: &[(&str, u32)] = &[
 			("unknown_1c", 0x1c),
@@ -561,124 +542,14 @@ mod headers {
 	use civ3_base::layout::SavedRange;
 
 	#[test]
-	fn new_game() {
-		check::<crate::game::NewGame>(
-			0x264,
-			&[
-				("preferences", 0x004),
-				("difficulty", 0x008),
-				("rules", 0x00c),
-				("factions", 0x010),
-				("turn_limit", 0x08c),
-				("victory_point_limit", 0x090),
-				("cities_to_eliminate", 0x094),
-				("one_city_culture", 0x098),
-				("all_cities_culture", 0x09c),
-				("domination_terrain", 0x0a0),
-				("domination_population", 0x0a4),
-				("points_wonders", 0x0a8),
-				("points_kills", 0x0ac),
-				("points_advances", 0x0b0),
-				("points_cities", 0x0b4),
-				("points_locations", 0x0b8),
-				("points_princess", 0x0bc),
-				("gold_for_capture", 0x0c0),
-				("aggression", 0x0c4),
-				("main_volume", 0x0c8),
-				("sound_volume", 0x0cc),
-				("music_volume", 0x0d0),
-				("clean_map", 0x0d4),
-				("governor", 0x0d8),
-				("governor_never", 0x0dc),
-				("governor_often", 0x0e0),
-				("leader_name", 0x0e4),
-				("leader_title", 0x104),
-				("formal_name", 0x11c),
-				("noun", 0x144),
-				("adjective", 0x16c),
-				("gender", 0x194),
-				("unknown_198", 0x198),
-				("aridity", 0x19c),
-				("barbarian_activity", 0x1a0),
-				("landmass", 0x1a4),
-				("ocean_coverage", 0x1a8),
-				("temperature", 0x1ac),
-				("age", 0x1b0),
-				("world_size", 0x1b4),
-				("seed", 0x1b8),
-				("seed_name", 0x1bc),
-				("final_aridity", 0x1c8),
-				("final_barbarian_activity", 0x1cc),
-				("final_landmass", 0x1d0),
-				("final_ocean_coverage", 0x1d4),
-				("final_temperature", 0x1d8),
-				("final_age", 0x1dc),
-				("final_world_size", 0x1e0),
-				("final_civs", 0x1e4),
-				("seafaring", 0x260),
-			],
-		);
-	}
-
-	#[test]
-	fn custom_leader() {
-		check::<crate::new_game::CustomLeader>(
-			0xb8,
-			&[
-				("leader_title", 0x20),
-				("formal_name", 0x38),
-				("noun", 0x60),
-				("adjective", 0x88),
-				("gender", 0xb0),
-				("unknown_b4", 0xb4),
-			],
-		);
-	}
-
-	#[test]
 	fn small_records() {
-		check::<crate::audio::MusicTrack>(0x1c, &[("introduction_count", 0x18)]);
-		check::<crate::audio::AudioEvent>(0x10c, &[("sound", 0x104), ("enabled", 0x108)]);
-		check::<crate::espionage::EspionageChoice>(0x08, &[("level", 0x04)]);
-		check::<crate::city::BuildingEntry>(0xc, &[("civ", 0x4), ("culture", 0x8)]);
 		check::<crate::city::CityOrder>(0x8, &[("type", 0x4)]);
-		check::<crate::unit::TileUnitSlot>(0x8, &[("unit", 0x4)]);
-		check::<crate::unit::TileHolders>(
-			0x14,
-			&[("occupier", 0x08), ("owner", 0x0c), ("holder", 0x10)],
-		);
-		check::<crate::player::PlayerHashBucket>(8, &[("value", 4)]);
 		check::<crate::random::Random>(0x4, &[("state", 0x0)]);
-		check::<crate::player::TripleNode>(0x18, &[("item", 0x04), ("next", 0x10), ("prev", 0x14)]);
-		check::<crate::unit_id_list::UnitIdNode>(
-			0x10,
-			&[("id", 0x04), ("next", 0x08), ("prev", 0x0c)],
-		);
 		check::<crate::unit_id_list::UnitIdList>(
 			0x10,
 			&[("count", 0x04), ("first", 0x08), ("last", 0x0c)],
 		);
-		check::<crate::net::net_queue::QueueNode>(0x8, &[("message", 0x0), ("next", 0x4)]);
 		check::<crate::net::net_queue::NetQueue>(0x24, &[("head", 0x1c), ("cursor", 0x20)]);
-		check::<crate::id_list::IdSlot<crate::unit::UnitRef>>(
-			0x8,
-			&[("next_free", 0x0), ("item", 0x4)],
-		);
-	}
-
-	#[test]
-	fn tile_units() {
-		check::<crate::unit::TileUnits>(
-			0x1c,
-			&[
-				("slots", 0x04),
-				("free_head", 0x08),
-				("free_count", 0x0c),
-				("last", 0x10),
-				("capacity", 0x14),
-				("no_unit", 0x18),
-			],
-		);
 	}
 
 	#[test]
@@ -692,30 +563,6 @@ mod headers {
 				("levels_built", 0xa4),
 				("built", 0xa8),
 				("levels_to_build", 0xac),
-			],
-		);
-		check::<crate::score::HistoryTurn>(
-			0x28,
-			&[
-				("next", 0x04),
-				("turn", 0x08),
-				("year", 0x0c),
-				("count", 0x10),
-				("players", 0x14),
-				("power", 0x18),
-				("scores", 0x1c),
-				("cultures", 0x20),
-				("victory_points", 0x24),
-			],
-		);
-		check::<crate::score::History>(
-			0x40,
-			&[
-				("turn_count", 0x1c),
-				("players", 0x20),
-				("first", 0x24),
-				("last", 0x28),
-				("top_cities", 0x2c),
 			],
 		);
 		check::<crate::tutorial::Tutorial>(

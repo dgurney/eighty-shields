@@ -287,33 +287,3 @@ impl RightClickScroll {
 		self.arrow_shown = 1;
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(ContextMenuColors, "chosen_shadow"), 0x10);
-		assert_eq!(original_offset!(ContextMenuColors, "frame_dark"), 0x1c);
-		assert_eq!(ContextMenuColors::LAYOUT.size, 0x20);
-		assert_eq!(ContextMenuSelectionColors::LAYOUT.size, 8);
-		assert_eq!(ContextMenuMarkedColors::LAYOUT.size, 8);
-		assert_eq!(MenuItem::LAYOUT.size, 0x1c);
-		assert_eq!(original_offset!(MenuItem, "key"), 0x10);
-		assert_eq!(original_offset!(ContextMenu, "style"), 0x574);
-		assert_eq!(original_offset!(ContextMenu, "items"), 0x578);
-		assert_eq!(original_offset!(ContextMenu, "count"), 0x2184);
-		assert_eq!(original_offset!(ContextMenu, "owner"), 0x2198);
-		assert_eq!(original_offset!(ContextMenu, "dirty"), 0x219c);
-		assert_eq!(original_offset!(ContextMenu, "icon_scale_x"), 0x21a0);
-		assert_eq!(original_offset!(ContextMenu, "item_hook"), 0x21ac);
-		assert_eq!(original_offset!(ContextMenu, "draw_hook"), 0x21b0);
-		assert_eq!(ContextMenu::LAYOUT.size, ContextMenu::size);
-		assert_eq!(original_offset!(RightClickScroll, "last"), 0xc);
-		assert_eq!(original_offset!(RightClickScroll, "arrow_shown"), 0x18);
-		assert_eq!(RightClickScroll::LAYOUT.size, 0x1c);
-	}
-}

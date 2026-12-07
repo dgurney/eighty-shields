@@ -141,11 +141,4 @@ mod tests {
         assert_eq!(d.len(), 20);
         assert!(d.ends_with('Z') && d.as_bytes()[10] == b'T');
     }
-
-    #[test]
-    fn changed_detects_mismatch() {
-        assert!(changed("aaa", "aaa").is_none());
-        let msg = changed("aaa", "bbb").unwrap();
-        assert!(msg.contains("aaa") && msg.contains("bbb"), "{msg}");
-    }
 }

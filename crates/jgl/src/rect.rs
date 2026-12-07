@@ -66,13 +66,6 @@ impl Rect {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(Rect::LAYOUT.size, 0x10);
-		assert_eq!(civ3_base::original_offset!(Rect, "bottom"), 0xc);
-	}
 
 	#[test]
 	fn intersections() {

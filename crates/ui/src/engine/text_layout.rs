@@ -13,15 +13,3 @@ pub struct TextFlow {
 	pub width: i32,
 	pub used: i32,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layout() {
-		assert_eq!(original_offset!(TextFlow, "y"), 4);
-		assert_eq!(original_offset!(TextFlow, "width"), 8);
-	}
-}

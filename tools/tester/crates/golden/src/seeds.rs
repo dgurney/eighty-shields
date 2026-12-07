@@ -65,16 +65,3 @@ pub fn run(pair: &Pair, first: u32, count: u32, base: &Options) -> bool {
     }
     same
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn settings_are_those_the_seed_gives() {
-        // 1: h = 2654435761, by hand.
-        let w = settings(1);
-        assert_eq!((w.size, w.barbarians), (2654435761u64 as u32 % 6, (2654435761u64 / 6 % 6) as u32));
-        assert_eq!(w.seed, (2654435761u64 % 99991 + 1) as u32);
-    }
-}

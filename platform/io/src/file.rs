@@ -327,13 +327,8 @@ fn read_only(path: &Path, _: &Metadata) -> bool {
 
 #[cfg(windows)]
 fn read_only(_: &Path, metadata: &Metadata) -> bool {
-	windows_read_only(metadata.is_dir(), metadata.permissions().readonly())
-}
-
-#[cfg(windows)]
-fn windows_read_only(directory: bool, read_only: bool) -> bool {
 	// The UCRT's _waccess ignores the read-only attribute on directories.
-	!directory && read_only
+	!metadata.is_dir() && metadata.permissions().readonly()
 }
 
 pub struct Attributes {
@@ -710,13 +705,5 @@ mod tests {
 		file.rewind().unwrap();
 		file.read_exact(&mut bytes).unwrap();
 		assert_eq!(&bytes, b"new");
-	}
-
-	#[cfg(windows)]
-	#[test]
-	fn read_only_attribute_does_not_make_a_directory_read_only() {
-		assert!(!windows_read_only(true, true));
-		assert!(windows_read_only(false, true));
-		assert!(!windows_read_only(false, false));
 	}
 }

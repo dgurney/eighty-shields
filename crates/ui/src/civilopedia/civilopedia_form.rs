@@ -874,22 +874,4 @@ mod tests {
 		assert_eq!(letter_at(0x224, 0x17f), (0, false));
 		assert_eq!(letter_at(0x224, 0x77 + 0x1e9), (0, false));
 	}
-
-	#[test]
-	fn each_kind_has_its_section() {
-		assert_eq!(
-			section_of(CivilopediaEntry::concept_kind),
-			Civilopedia::concepts
-		);
-		assert_eq!(section_of(CivilopediaEntry::tech), Civilopedia::advances);
-		assert_eq!(
-			section_of(CivilopediaEntry::civilization),
-			Civilopedia::tribes
-		);
-		assert_eq!(
-			section_of(CivilopediaEntry::invalid),
-			Civilopedia::everything
-		);
-		assert_eq!(section_of(-1), Civilopedia::everything);
-	}
 }

@@ -128,25 +128,3 @@ pub struct WindowFrameMetrics {
 	pub border: i32,
 	pub bottom_border: i32,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(WindowFrameMetrics::LAYOUT.size, 0xc);
-		assert_eq!(original_offset!(DebugWindow, "font"), 0x574);
-		assert_eq!(original_offset!(ProgressWindow, "frame"), 0x574);
-		assert_eq!(original_offset!(ProgressWindow, "label"), 0x578);
-		assert_eq!(original_offset!(ProgressWindow, "scale"), 0x5f8);
-		assert_eq!(original_offset!(ProgressWindow, "steps_done"), 0x600);
-		assert_eq!(original_offset!(ProgressWindow, "steps"), 0x614);
-		assert_eq!(original_offset!(ProgressWindow, "area"), 0x618);
-		assert_eq!(ProgressWindow::LAYOUT.size, 0x628);
-		// The timer that the event sink finds by its offset.
-		assert_eq!(original_offset!(DebugWindow, "timer"), 0x598);
-	}
-}

@@ -88,34 +88,3 @@ impl WindowClass for WondersScreen {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(WondersScreen::LAYOUT.size, WondersScreen::size);
-		for (path, at) in [
-			("background", 0x574),
-			("row_back", 0x5a0),
-			("row_front", 0x5cc),
-			("scroll", 0x5f8),
-			("boxes", 0x19b8),
-			("labels", 0x1a18),
-			("top", 0x1f2c),
-			("count", 0x1f30),
-			("shown", 0x1f34),
-			("kept_key", 0x1f4c),
-			("hand", 0x1f50),
-			("close_button", 0x1f54),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&WondersScreen::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

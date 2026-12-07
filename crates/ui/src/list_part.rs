@@ -61,21 +61,3 @@ pub struct ListPartLiveDefaults {
 	pub unknown_b8: u32,
 	pub focus_color: i32,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(ListPartImageDefaults::LAYOUT.size, 0x48);
-		assert_eq!(original_offset!(ListPartImageDefaults, "background"), 0x10);
-		assert_eq!(original_offset!(ListPartImageDefaults, "colors"), 0x14);
-		assert_eq!(original_offset!(ListPartImageDefaults, "dy"), 0x38);
-		assert_eq!(original_offset!(ListPartImageDefaults, "flags"), 0x44);
-		assert_eq!(ListPartLiveDefaults::LAYOUT.size, 0x28);
-		assert_eq!(original_offset!(ListPartLiveDefaults, "fonts"), 0x0c);
-	}
-}

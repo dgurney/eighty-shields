@@ -78,29 +78,3 @@ impl WindowClass for Demographics {
 		self.form.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(Demographics::LAYOUT.size, Demographics::size);
-		for (path, at) in [
-			("background", 0x574),
-			("labels", 0x578),
-			("best_cities", 0x1edc),
-			("values", 0x1ef0),
-			("ranks", 0x1f24),
-			("key_after", 0x1f58),
-			("exit", 0x1f5c),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&Demographics::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

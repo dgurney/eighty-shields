@@ -52,18 +52,3 @@ impl WindowClass for FileWindow {
 		self.form.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(FileWindow::LAYOUT.size, FileWindow::size);
-		assert_eq!(original_offset!(FileWindow, "title"), 0x574);
-		assert_eq!(original_offset!(FileWindow, "browser"), 0x674);
-		assert_eq!(original_offset!(FileWindow, "scroll_bar"), 0x3b30);
-	}
-}

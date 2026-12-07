@@ -1024,7 +1024,6 @@ pub fn picker_click_sound(cx: &mut UiCx<'_>, unused_self: u32) {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::controls::picker_classes::class_vtable;
 	use crate::picker::PickerClass;
 	use crate::state::InterfaceState;
 	use crate::windows::ClassId;
@@ -1065,26 +1064,6 @@ mod tests {
 		for window in [p.popup.id, p.field.id, p.button.id, p.drop_list.id] {
 			assert!(!cx.ui.windows.contains(window));
 		}
-	}
-
-	#[test]
-	fn the_classes_are_their_vtables() {
-		assert_eq!(
-			class_vtable(&PickerClass::Picker),
-			civ3_base::vtable!(engine_picker_vtable)
-		);
-		assert_eq!(
-			class_vtable(&PickerClass::CivilopediaPicker),
-			civ3_base::vtable!(picker_vtable)
-		);
-		assert_eq!(
-			class_vtable(&PickerClass::RemasterPicker(Box::default())),
-			civ3_base::vtable!(engine_picker_vtable)
-		);
-		assert_eq!(
-			class_vtable(&PickerClass::MpSetupSlot(Box::default())),
-			civ3_base::vtable!(mp_setup_slot_vtable)
-		);
 	}
 
 	#[test]

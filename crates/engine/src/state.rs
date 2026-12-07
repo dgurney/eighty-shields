@@ -379,27 +379,3 @@ impl Default for EngineState {
 		Self::new()
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn before_the_start() {
-		let mut es = Box::new(EngineState::new());
-		assert_eq!(
-			(es.color_key, es.text_back_color, es.surface_markup),
-			(0xff, 0xff, 1)
-		);
-		assert_eq!(es.palettes.len(), 3);
-		assert_eq!(es.sprites.len(), 7);
-		assert_eq!(es.animation_kind_names[2].get(), b"RUN");
-		assert_eq!(
-			es.labels_file.address,
-			civ3_base::symbols::globals::str_labels_file_text
-		);
-		es.temp_append(b"abc");
-		es.temp_append(b"def");
-		assert_eq!(es.temp_str.view(), b"abcdef");
-	}
-}

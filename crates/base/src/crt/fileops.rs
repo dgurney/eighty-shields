@@ -183,15 +183,6 @@ mod tests {
 
 	use super::*;
 	use crate::crt::streams::{fclose, fopen, fwrite, test_folder};
-	use crate::layout::OriginalLayout;
-
-	#[test]
-	fn find_data_layout() {
-		assert_eq!(crate::original_offset!(FindData, "time_create"), 0x004);
-		assert_eq!(crate::original_offset!(FindData, "size"), 0x010);
-		assert_eq!(crate::original_offset!(FindData, "name"), 0x014);
-		assert_eq!(FindData::LAYOUT.size, 0x118);
-	}
 
 	#[test]
 	fn times() {

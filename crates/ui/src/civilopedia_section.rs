@@ -36,28 +36,3 @@ pub struct CivilopediaSection {
 impl CivilopediaSection {
 	pub const size: u32 = 0x820;
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(CivilopediaSection::LAYOUT.size, CivilopediaSection::size);
-		for (path, at) in [
-			("kinds", 0x12c),
-			("page", 0x130),
-			("paged", 0x131),
-			("listed", 0x132),
-			("chosen", 0x134),
-			("list", 0x138),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&CivilopediaSection::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

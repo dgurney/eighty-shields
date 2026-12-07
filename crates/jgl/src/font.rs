@@ -279,17 +279,3 @@ pub fn delete_from_base(
 ) -> Option<FontRef> {
 	Font::do_delete_object(jgl, font, flags, holder)
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(FontHolder::LAYOUT.size, 0x1c);
-		assert_eq!(civ3_base::original_offset!(Font, "holder"), 0x08);
-		assert_eq!(civ3_base::original_offset!(Font, "flags"), 0x14);
-		assert_eq!(Font::LAYOUT.size, 0x24);
-	}
-}

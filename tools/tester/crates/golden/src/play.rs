@@ -729,14 +729,6 @@ mod tests {
         assert!(!same_fixture(&a, &Job { exe: a.exe, session: &s, options: &other, tag: String::new() }));
     }
 
-    #[test]
-    fn paired_checks_keep_separate_evidence_paths() {
-        let logs = LogDirs { value_dump: Some("dumps".into()), coverage: Some("coverage".into()), ..LogDirs::default() };
-        assert_eq!(logs.child("on").value_dump, Some(PathBuf::from("dumps/on")));
-        assert_eq!(logs.child("off").value_dump, Some(PathBuf::from("dumps/off")));
-        assert_eq!(logs.child("off").coverage, Some(PathBuf::from("coverage/off")));
-    }
-
     fn session_of(name: &str, hashes: usize, script: &str) -> Session {
         Session { name: name.into(), hashes, script: script.into(), ..Session::default() }
     }

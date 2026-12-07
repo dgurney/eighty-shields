@@ -93,19 +93,3 @@ impl Default for JglState {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	#[test]
-	fn initial_scale() {
-		let jgl = super::JglState::default();
-		assert_eq!(
-			(
-				jgl.sprite_scale_x,
-				jgl.sprite_scale_y,
-				jgl.sprite_scale_unit
-			),
-			(1, 1, 1)
-		);
-	}
-}

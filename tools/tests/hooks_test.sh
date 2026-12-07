@@ -145,7 +145,6 @@ git fetch -q origin
 git rebase -q origin/main
 check "a rebase that changes no input keeps the key" [ "$($key HEAD)" = "$tested" ]
 push 0 "" "so its receipt still counts" origin main
-check "a push needs a receipt only for the tip" true
 
 # pre-commit.
 mkdir -p "$tmp/install/Conquests/Art" "$tmp/install/Conquests/Saves"

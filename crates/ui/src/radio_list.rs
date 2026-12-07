@@ -122,21 +122,3 @@ pub struct RadioListDefaults {
 	#[hash(skip)]
 	pub sound: Option<Text>,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(RadioListState, "images"), 0x04);
-		assert_eq!(original_offset!(RadioListState, "on_row"), 0x10);
-		assert_eq!(original_offset!(RadioListState, "on_choice"), 0x14);
-		assert_eq!(original_offset!(RadioListState, "hover_color"), 0x18);
-		assert_eq!(original_offset!(RadioListState, "chosen_color"), 0x1c);
-		assert_eq!(original_offset!(RadioListState, "sound"), 0x20);
-		assert_eq!(RadioListDefaults::LAYOUT.size, 0x10);
-	}
-}

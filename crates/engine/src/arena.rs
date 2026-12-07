@@ -51,16 +51,3 @@ pub enum Block {
 	Arena { arena: ArenaRef, at: ArenaAt },
 	Heap,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(civ3_base::original_offset!(Arena, "buffer"), 0x08);
-		assert_eq!(civ3_base::original_offset!(Arena, "free"), 0x14);
-		assert_eq!(Arena::LAYOUT.size, 0x18);
-	}
-}

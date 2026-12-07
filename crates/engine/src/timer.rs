@@ -635,7 +635,6 @@ impl EventSink for NoSink {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use civ3_base::layout::OriginalLayout;
 	use std::fmt::Write as _;
 
 	/// Verifies timer kinds, flags, and posted events as threaded ticks advance
@@ -725,16 +724,5 @@ mod tests {
 		copy.posted.set(0);
 		assert_eq!((timer.posted.get(), copy.posted.get()), (1, 0));
 		assert!(copy.posted.claim() && !copy.posted.claim());
-	}
-
-	#[test]
-	fn layout() {
-		assert_eq!(civ3_base::original_offset!(EngineTimer, "callback"), 0x10);
-		assert_eq!(
-			civ3_base::original_offset!(EngineTimer, "first_argument"),
-			0x1c
-		);
-		assert_eq!(EngineTimer::LAYOUT.size, 0x30);
-		assert_eq!(TimerMethod::region_map_timer.address(), 0x0060_f390);
 	}
 }

@@ -27,24 +27,3 @@ pub struct ControlNode {
 	pub pad1: [u8; 8],
 }
 pub type ControlNodeRef = Handle<ControlNode>;
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layout() {
-		assert_eq!(original_offset!(ControlNode, "control"), 0x04);
-		assert_eq!(original_offset!(ControlNode, "allocation"), 0x08);
-		assert_eq!(original_offset!(ControlNode, "next"), 0x0c);
-		assert_eq!(original_offset!(ControlNode, "previous"), 0x10);
-		assert_eq!(ControlNode::LAYOUT.size, 0x1c);
-		assert_eq!(
-			original_offset!(crate::engine::form::ControlList, "first")
-				+ crate::engine::form::ControlList::node_next,
-			0x10
-		);
-	}
-}

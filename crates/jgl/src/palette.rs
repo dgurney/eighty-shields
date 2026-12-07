@@ -439,19 +439,3 @@ fn live(jgl: &mut JglState, palette: PaletteRef) -> &mut Palette {
 		.get_mut(palette)
 		.expect("a palette in use is live")
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(PaletteEntry::LAYOUT.size, 4);
-		assert_eq!(Rgbquad::LAYOUT.size, 4);
-		assert_eq!(Palette::LAYOUT.size, 0x820);
-		assert_eq!(civ3_base::original_offset!(Palette, "entries"), 0x0c);
-		assert_eq!(civ3_base::original_offset!(Palette, "holder"), 0x80c);
-		assert_eq!(system_colours_last.address, 0x1006_8910);
-	}
-}

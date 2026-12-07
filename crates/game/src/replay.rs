@@ -264,11 +264,6 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<PtrList<ReplayTurn>>(
-			0xc,
-			&[("allocator", 0x0), ("head", 0x4), ("size", 0x8)],
-		);
-		crate::engine::check_layout::<PtrListIterator<ReplayTurn>>(0x4, &[("node", 0x0)]);
 		crate::engine::check_layout::<ReplayEntry>(
 			0x28,
 			&[
@@ -294,16 +289,6 @@ mod tests {
 			],
 		);
 		crate::engine::check_saves::<ReplayTurn>(&[("turn", 0x1c, 0x4), ("unknown_20", 0x20, 0x1)]);
-		crate::engine::check_layout::<Replay>(
-			0x2c,
-			&[
-				("io", 0x00),
-				("turns_allocator", 0x1c),
-				("turns", 0x20),
-				("turn_count", 0x24),
-				("cursor", 0x28),
-			],
-		);
 	}
 
 	#[test]

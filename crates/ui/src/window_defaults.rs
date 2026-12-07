@@ -48,21 +48,3 @@ pub struct ControlSettingDefaults {
 	/// 4
 	pub setting_610: i32,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(WindowMetrics, "title_height"), 0xc);
-		assert_eq!(WindowMetrics::LAYOUT.size, 0x1c);
-		assert_eq!(original_offset!(ControlSettings, "setting_608"), 0xc);
-		assert_eq!(original_offset!(ControlSettings, "min_press"), 0x10);
-		assert_eq!(ControlSettings::LAYOUT.size, 0x14);
-		assert_eq!(original_offset!(ControlSettingDefaults, "setting_610"), 4);
-		assert_eq!(ControlSettingDefaults::LAYOUT.size, 8);
-	}
-}

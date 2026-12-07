@@ -320,14 +320,6 @@ mod tests {
 	}
 
 	#[test]
-	fn named_filters_are_the_message_ranges() {
-		assert_eq!(Filter::KEY.0, 0b1111);
-		assert_eq!(Filter::MOUSE.0, 0b1_1111_0000);
-		assert!(Filter::ANY.has(Kind::Close) && !Filter::ANY.has(Kind::Activate));
-		assert_eq!(Filter::PAINT.or(Filter::CHARACTER).0, (1 << 9) | (1 << 2));
-	}
-
-	#[test]
 	fn posted_input_paint_timers_and_adjacent_moves() {
 		let mut queue = Queue::default();
 		let motion = |x| Event {

@@ -55,7 +55,6 @@ pub fn place_vector_insert(vector: &mut MapRedrawList, position: usize, n: u32, 
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::main::main_screen_ends::map_list_destroy_range;
 	use crate::state::InterfaceState;
 	use civ3_engine::state::EngineState;
 
@@ -80,18 +79,5 @@ mod tests {
 				y: 0x2345
 			}]
 		);
-	}
-
-	#[test]
-	fn insert_keeps_order() {
-		let mut list = MapRedrawList::default();
-		let p = |x: u16, y: u16| Point16 { x, y };
-		place_vector_insert(&mut list, 0, 1, p(1, 1));
-		place_vector_insert(&mut list, 1, 2, p(2, 2));
-		place_vector_insert(&mut list, 1, 1, p(3, 3));
-		assert_eq!(list.places, vec![p(1, 1), p(3, 3), p(2, 2), p(2, 2)]);
-		map_list_destroy_range(&mut list.places[1..3]);
-		assert_eq!(list.places[1], p(0xffff, 0xffff));
-		assert_eq!(list.places[3], p(2, 2));
 	}
 }

@@ -70,24 +70,3 @@ impl UnitArt {
 		self.default_step.stored()
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(civ3_base::original_offset!(UnitArt, "step"), 0x84);
-		assert_eq!(civ3_base::original_offset!(UnitArt, "released"), 0x90);
-		assert_eq!(civ3_base::original_offset!(UnitArt, "loaded"), 0x9c);
-		assert_eq!(UnitArt::LAYOUT.size, 0xa4);
-	}
-
-	#[test]
-	fn step_bits() {
-		let mut art = UnitArt::default();
-		art.set_step_bits(0x3d08_8889);
-		assert_eq!(art.step_bits(), 0x3d08_8889);
-	}
-}

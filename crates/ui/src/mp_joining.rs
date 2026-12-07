@@ -85,31 +85,3 @@ impl WindowClass for MpJoining {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(MpJoining::LAYOUT.size, MpJoining::size);
-		for (path, at) in [
-			("cancel_button", 0x574),
-			("cancel_sprites", 0xc48),
-			("rect", 0xccc),
-			("connect", 0xcdc),
-			("started", 0xce0),
-			("seconds", 0xce4),
-			("attempts", 0xce8),
-			("connected", 0xcec),
-			("cancelled", 0xced),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&MpJoining::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

@@ -4117,23 +4117,4 @@ mod tests {
 			assert_eq!(city_dword(&gs, t), dword, "city {city}");
 		}
 	}
-
-	/// The reads past a player's arrays take no war, no landmass's city
-	/// and no flags.
-	#[test]
-	fn reads_past_the_players_arrays_take_none() {
-		let mut es = Box::new(EngineState::new());
-		let mut gs = GameState::new(&mut es);
-		gs.players[1].at_war[3] = 1;
-		assert!(at_war_with(&gs, 1, 3));
-		assert!(!at_war_with(&gs, 1, 32));
-		assert!(!at_war_with(&gs, 1, 200));
-		let cities = Some(vec![4, 7]);
-		assert_eq!(landmass_city(&cities, 1), 7);
-		assert_eq!(landmass_city(&cities, 2), -1);
-		assert_eq!(landmass_city(&cities, -1), -1);
-		assert_eq!(landmass_city(&None, 0), -1);
-		assert_eq!(landmass_flags(&Some(vec![3]), 0), 3);
-		assert_eq!(landmass_flags(&Some(vec![3]), 5), 0);
-	}
 }

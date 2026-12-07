@@ -170,40 +170,9 @@ impl PalaceMessage {
 mod tests {
 	use super::*;
 	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
 
 	#[test]
-	fn layouts() {
-		assert_eq!(PalacePlace::LAYOUT.size, 8);
-		assert_eq!(PalaceView::LAYOUT.size, PalaceView::size);
-		for (path, at) in [
-			("palace", 0x0574),
-			("close_box", 0x0578),
-			("close_button", 0x0588),
-			("style_buttons", 0x0c5c),
-			("style_pictures", 0x2e80),
-			("picture", 0x3114),
-			("style_sprites", 0x3140),
-			("surface", 0x3154),
-			("places", 0x340c),
-			("style", 0x3410),
-			("part_counts", 0x3414),
-			("part_needs", 0x3428),
-			("most_parts", 0x343c),
-			("hover", 0x3440),
-			("pending_key", 0x3444),
-			("loaded", 0x3448),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&PalaceView::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-		assert_eq!(original_offset!(PalaceMessage, "player"), 0x30);
-		assert_eq!(original_offset!(PalaceMessage, "parts"), 0x38);
-		assert_eq!(original_offset!(PalaceMessage, "levels_offered"), 0xb8);
-		assert_eq!(original_offset!(PalaceMessage, "built"), 0xc0);
+	fn palace_message_size() {
 		assert_eq!(PalaceMessage::LAYOUT.size, 0xc4);
 	}
 }

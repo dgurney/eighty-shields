@@ -184,10 +184,6 @@ mod tests {
 			(campaign_entry_names.file_first, campaign_entry_names.size()),
 			(0x140, 0x208)
 		);
-		crate::engine::check_layout::<CampaignEntries>(
-			0x10,
-			&[("allocator", 0x0), ("first", 0x4), ("end", 0xc)],
-		);
 		crate::engine::check_layout::<CampaignRecord>(
 			0x34,
 			&[

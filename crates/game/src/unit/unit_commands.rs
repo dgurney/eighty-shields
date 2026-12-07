@@ -1279,24 +1279,19 @@ mod tests {
 			0x3000_0010,
 			0x4000_4000,
 			0x4000_8000,
+			// A word past the five has no action.
+			0x5000_0010,
+			0xf000_0001,
 		]
 		.into_iter()
 		.map(|a| t.has_action(a))
 		.collect();
-		assert_eq!(answers, [true, false, true, false, true, true, true, false]);
-	}
-
-	#[test]
-	fn action_words() {
-		let mut t = UnitType::default();
-		t.actions = [0x7f, 0x8020, 0, 0x10, 0x4000];
-		assert!(t.has_action(0x1000_0020));
-		assert!(!t.has_action(0x1000_0040));
-		assert!(t.has_action(0x3000_0010));
-		assert!(t.has_action(0x4000_4000));
-		// A word past the five has no action.
-		assert!(!t.has_action(0x5000_0010));
-		assert!(!t.has_action(0xf000_0001));
+		assert_eq!(
+			answers,
+			[
+				true, false, true, false, true, true, true, false, false, false
+			]
+		);
 	}
 
 	#[test]

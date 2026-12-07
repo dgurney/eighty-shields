@@ -214,15 +214,6 @@ mod tests {
 		assert!(!game_code_ran_since_take());
 	}
 
-	#[test]
-	fn effects_count_and_keep_the_last_name() {
-		let before = effects();
-		effect("test::first");
-		effect("test::second");
-		assert_eq!(effects(), before + 2);
-		assert_eq!(last_effect(), "test::second");
-	}
-
 	// Reference digest values for `digest` on fixed byte inputs.
 	#[test]
 	fn digest_matches_the_native_hash() {

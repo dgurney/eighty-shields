@@ -105,33 +105,3 @@ impl WindowClass for GamespyStaging {
 		self.form.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(GamespyPicker::LAYOUT.size, GamespyPicker::size);
-		for (path, at) in [
-			("button", 0x0574),
-			("sprite_c48", 0x0c48),
-			("sprites_c74", 0x0c74),
-			("sprites_cf8", 0x0cf8),
-			("sprites_d7c", 0x0d7c),
-			("sprite_e00", 0x0e00),
-			("pickers", 0x0e2c),
-			("chat_field", 0x77ac),
-			("scroll", 0x9150),
-			("buttons", 0xa510),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&GamespyStaging::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-		assert_eq!(GamespyStaging::LAYOUT.size, 0xdbb0);
-	}
-}

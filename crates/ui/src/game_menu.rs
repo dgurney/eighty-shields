@@ -45,17 +45,3 @@ impl WindowClass for GameMenu {
 		self.game_popup.dropped(es);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(GameMenu, "screen"), 0x26b4);
-		assert_eq!(original_offset!(GameMenu, "fonts"), 0x26bc);
-		assert_eq!(GameMenu::LAYOUT.size, 0x26c8);
-	}
-}

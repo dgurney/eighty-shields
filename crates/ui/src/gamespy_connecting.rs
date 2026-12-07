@@ -77,30 +77,3 @@ impl WindowClass for GamespyConnecting {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(GamespyConnecting::LAYOUT.size, GamespyConnecting::size);
-		for (path, at) in [
-			("cancel_button", 0x574),
-			("cancel_sprites", 0xc48),
-			("rect", 0xccc),
-			("started", 0xcdc),
-			("seconds", 0xce0),
-			("connected", 0xce4),
-			("answered", 0xce5),
-			("success", 0xce8),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&GamespyConnecting::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

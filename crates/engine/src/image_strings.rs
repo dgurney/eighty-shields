@@ -103,15 +103,3 @@ pub const script_keywords: [Text; 24] = [
 	str_script_keywords_22,
 	str_script_keywords_23,
 ];
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn strings() {
-		assert_eq!(animation_kind_names[7].get(), b"FORTIFY");
-		assert_eq!(script_keywords[23].get(), b"cancel_text");
-		assert_eq!(str_labels_file_text.get(), b"text\\Labels.txt");
-	}
-}

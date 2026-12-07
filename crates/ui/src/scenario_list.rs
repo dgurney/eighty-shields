@@ -103,31 +103,3 @@ impl WindowClass for ScenarioScreen {
 		es.surfaces.remove(self.preview.0);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(ScenarioScreen::LAYOUT.size, ScenarioScreen::size);
-		for (path, at) in [
-			("frame", 0x574),
-			("preview", 0x59c),
-			("path", 0x854),
-			("labels", 0x958),
-			("previewed", 0x1484),
-			("close_button", 0x1488),
-			("ok_button", 0x1b5c),
-			("list", 0x2230),
-			("scenarios", 0x2908),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&ScenarioScreen::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

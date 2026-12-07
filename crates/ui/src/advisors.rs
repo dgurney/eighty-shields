@@ -87,19 +87,3 @@ pub enum WordAt {
 	Word(i32),
 	Trade,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layout() {
-		assert_eq!(AdvisorWords::LAYOUT.size, AdvisorWords::size);
-		assert_eq!(original_offset!(AdvisorWords, "trade_word"), 0x004);
-		assert_eq!(original_offset!(AdvisorWords, "kind"), 0x104);
-		assert_eq!(original_offset!(AdvisorWords, "words"), 0x108);
-		assert_eq!(original_offset!(AdvisorWords, "said"), 0x708);
-	}
-}

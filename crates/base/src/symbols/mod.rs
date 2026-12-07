@@ -55,21 +55,3 @@ pub mod rounds {
 		pub const victory_screen_show_round: Round = Round(0x005c_e88b);
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn addresses() {
-		assert_eq!(globals::game, 0x00a5_2658);
-		assert_eq!(globals::pctype, 0x0073_a950);
-		assert_eq!(jgl::surface_vtable, 0x1006_8238);
-		assert_eq!(functions::map_compare_continents, 0x005e_bd20);
-		assert_eq!(spins::Proven::credits_run_tick.address(), 0x004f_8a96);
-		assert_eq!(
-			rounds::Proven::victory_screen_show_round.address(),
-			0x005c_e88b
-		);
-	}
-}

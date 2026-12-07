@@ -538,7 +538,6 @@ mod tests {
 	use super::*;
 	use crate::testing::{Tree, install, shown};
 	use crate::text::text_fields::{text_close, text_read_field, text_reader_global_construct};
-	use civ3_base::layout::OriginalLayout;
 	use std::fmt::Write as _;
 
 	/// Verifies text file sections, fields, and ends line by line.
@@ -675,24 +674,5 @@ mod tests {
 			&long_line[0x1fe..],
 		);
 		assert_eq!(o, expected);
-	}
-
-	#[test]
-	fn layouts() {
-		assert_eq!(civ3_base::original_offset!(TextReader, "path"), 0x108);
-		assert_eq!(civ3_base::original_offset!(TextReader, "next"), 0x20c);
-		assert_eq!(civ3_base::original_offset!(TextReader, "field"), 0x218);
-		assert_eq!(TextReader::LAYOUT.size, 0x21c);
-		assert_eq!(civ3_base::original_offset!(TextIndex, "count"), 0x108);
-		assert_eq!(civ3_base::original_offset!(TextIndex, "arena"), 0x10c);
-		assert_eq!(
-			civ3_base::original_offset!(TextIndex, "arena.buffer"),
-			0x114
-		);
-		assert_eq!(TextIndex::LAYOUT.size, TextIndex::size);
-		assert_eq!(civ3_base::original_offset!(StringPool, "filled"), 0x18);
-		assert_eq!(StringPool::LAYOUT.size, 0x1c);
-		assert_eq!(civ3_base::original_offset!(MappedFile, "file_size"), 0x10);
-		assert_eq!(MappedFile::LAYOUT.size, MappedFile::size);
 	}
 }

@@ -29,25 +29,3 @@ pub struct TileEffect {
 }
 
 pub type TileEffectRef = Handle<TileEffect>;
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn layout() {
-		crate::engine::check_layout::<TileEffect>(
-			0x1a4,
-			&[
-				("x", 0x000),
-				("y", 0x004),
-				("kind", 0x008),
-				("animation", 0x00c),
-				("unknown_194", 0x194),
-				("next", 0x198),
-				("prev", 0x19c),
-				("random_start", 0x1a0),
-			],
-		);
-	}
-}

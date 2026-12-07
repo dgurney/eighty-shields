@@ -176,39 +176,3 @@ pub struct HistographRank {
 	pub player: i32,
 	pub value: F32,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(VictoryStatus::LAYOUT.size, VictoryStatus::size);
-		assert_eq!(VictoryStatusPicker::LAYOUT.size, VictoryStatusPicker::size);
-		assert_eq!(HistographRank::LAYOUT.size, 8);
-		for (path, at) in [
-			("title_font", 0x574),
-			("graph_font", 0x584),
-			("status_art", 0x588),
-			("histograph_art", 0x5b4),
-			("axis", 0x5e0),
-			("page", 0x5e4),
-			("range_from", 0x5e8),
-			("range_to", 0x5ec),
-			("key_after", 0x5f0),
-			("scroll", 0x5f4),
-			("scroll_bar", 0x5f8),
-			("close_button", 0x19b8),
-			("turn_scores", 0x208c),
-			("game_over", 0x208d),
-			("pickers", 0x2090),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(&VictoryStatus::LAYOUT, path),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

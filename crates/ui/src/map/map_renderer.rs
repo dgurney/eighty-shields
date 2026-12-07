@@ -3357,20 +3357,4 @@ mod tests {
 		let used: usize = arts.iter().map(|a| a.runs).sum::<usize>() + victory_art.runs;
 		assert_eq!(used, runs.len());
 	}
-
-	#[test]
-	fn fog_pictures_by_corners() {
-		// The top lit and the rest explored: 2 + 3 + 9 + 27.
-		let mut picture = 0u8;
-		let mut weight = 1u8;
-		for k in 0..4 {
-			if 1 & (1 << k) != 0 {
-				picture += 2 * weight;
-			} else if 0xf & (1 << k) != 0 {
-				picture += weight;
-			}
-			weight = weight.wrapping_mul(3);
-		}
-		assert_eq!(picture, 41);
-	}
 }

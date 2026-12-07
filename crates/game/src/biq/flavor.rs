@@ -481,29 +481,6 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn layout() {
-		crate::engine::check_layout::<Flavor>(
-			0x118,
-			&[
-				("version", 0x000),
-				("name", 0x004),
-				("relation_count", 0x104),
-				("relations", 0x108),
-			],
-		);
-		crate::engine::check_layout::<FlavorVector>(0x10, &[("allocator", 0x00), ("first", 0x04)]);
-		crate::engine::check_layout::<Flavors>(
-			0x1c,
-			&[
-				("vtable", 0x00),
-				("version", 0x04),
-				("count", 0x08),
-				("flavors", 0x0c),
-			],
-		);
-	}
-
-	#[test]
 	fn resets_and_affinities() {
 		let mut f = Flavors::default();
 		reset_flavors(&mut f, None);

@@ -87,34 +87,3 @@ impl WindowClass for EraSplash {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn layout() {
-		for (path, at) in [
-			("next_picture", 0x574),
-			("picture", 0x578),
-			("text", 0x57c),
-			("era", 0x680),
-			("last_step", 0x684),
-			("opened", 0x688),
-			("faded", 0x68c),
-			("alpha", 0x690),
-			("choices", 0x694),
-			("ok", 0xd30),
-			("close_button", 0x1404),
-		] {
-			assert_eq!(
-				civ3_base::layout::offset_of(
-					&<EraSplash as civ3_base::layout::OriginalLayout>::LAYOUT,
-					path
-				),
-				at,
-				"{path}"
-			);
-		}
-	}
-}

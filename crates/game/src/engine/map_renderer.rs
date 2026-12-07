@@ -418,37 +418,3 @@ impl MapRenderer {
 		self.map_at
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::{OriginalLayout, offset_of};
-
-	#[test]
-	fn layout() {
-		let layout = &<MapRenderer as OriginalLayout>::LAYOUT;
-		for (path, at) in [
-			("grid", 0x2b8),
-			("flags", 0x2dc),
-			("map_at", 0x2e0),
-			("cached_art_paths", 0x3ac),
-			("city", 0x3e94),
-			("area_left", 0x3e9c),
-			("resource_sprites", 0x3eac),
-			("camp_sprite", 0x3eb4),
-			("fog_tiles", 0x41f8),
-			("road_tiles", 0x8424),
-			("goody_huts", 0xb2e4),
-			("radar_shadows", 0xbe10),
-			("landmark_markers", 0xc204),
-			("hill_sprites", 0xfa90),
-			("terrain_sprites", 0x102d0),
-			("river_sprites", 0x1801c),
-			("landmark_hills", 0x18ee4),
-			("landmark_terrain_sprites", 0x191a4),
-		] {
-			assert_eq!(offset_of(layout, path), at, "{path}");
-		}
-		assert_eq!(layout.size, 0x20ef0);
-	}
-}

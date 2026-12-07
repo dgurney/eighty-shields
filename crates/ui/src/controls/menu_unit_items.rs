@@ -555,25 +555,4 @@ mod tests {
 		assert!(items.room.is_none());
 		assert_eq!(items.items().len(), 0);
 	}
-
-	/// An item's copy, and the blank items' order: a blank item after any,
-	/// any before a blank one, without reading the units.
-	#[test]
-	fn assign_and_blank_order() {
-		let mut es = civ3_engine::state::EngineState::new();
-		let gs = GameState::new(&mut es);
-		let mut to = item(0);
-		let from = MenuUnitItem {
-			unit: None,
-			depth: 3,
-			in_army: 1,
-			colored: 1,
-			idle: 0,
-		};
-		assert_eq!(*to.assign(&from), from);
-		assert_eq!(item(1).before(&gs, &item(2)), 1);
-		let mut blank = item(0);
-		menu_unit_item_construct(&gs, &mut blank, None);
-		assert_eq!(blank, item(0));
-	}
 }

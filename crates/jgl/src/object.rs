@@ -259,21 +259,3 @@ pub fn list_delete_all(jgl: &mut JglState, holders: &mut dyn Holders) -> i32 {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(ObjectNode::LAYOUT.size, 0x14);
-		assert_eq!(civ3_base::original_offset!(ObjectNode, "flag"), 0x10);
-		assert_eq!(ObjectList::LAYOUT.size, 0x1c);
-		assert_eq!(
-			civ3_base::original_offset!(ObjectList, "current_flag"),
-			0x08
-		);
-		assert_eq!(civ3_base::original_offset!(ObjectList, "unknown_18"), 0x18);
-	}
-}

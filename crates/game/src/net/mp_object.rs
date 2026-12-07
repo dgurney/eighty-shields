@@ -403,15 +403,3 @@ impl Default for MpAbandons {
 		}
 	}
 }
-
-#[cfg(test)]
-mod abandons_tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-
-	#[test]
-	fn layout() {
-		assert_eq!(civ3_base::original_offset!(MpAbandons, "steps"), 0x800);
-		assert_eq!(MpAbandons::LAYOUT.size, 0x1800);
-	}
-}

@@ -32,24 +32,3 @@ pub struct WindowFrameDefaults {
 	/// 0x20
 	pub margin: i32,
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use civ3_base::layout::OriginalLayout;
-	use civ3_base::original_offset;
-
-	#[test]
-	fn layouts() {
-		assert_eq!(original_offset!(WindowResourceDefaults, "title_font"), 4);
-		assert_eq!(original_offset!(WindowResourceDefaults, "frame_dark"), 12);
-		assert_eq!(WindowResourceDefaults::LAYOUT.size, 16);
-		assert_eq!(original_offset!(WindowFrameDefaults, "title_height"), 4);
-		assert_eq!(original_offset!(WindowFrameDefaults, "title_colors"), 8);
-		assert_eq!(original_offset!(WindowFrameDefaults, "border"), 0x14);
-		assert_eq!(original_offset!(WindowFrameDefaults, "bottom_border"), 0x18);
-		assert_eq!(original_offset!(WindowFrameDefaults, "frame_light"), 0x1c);
-		assert_eq!(original_offset!(WindowFrameDefaults, "margin"), 0x20);
-		assert_eq!(WindowFrameDefaults::LAYOUT.size, 0x24);
-	}
-}

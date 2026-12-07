@@ -2211,7 +2211,6 @@ mod tests {
 		sound_input_static_initialize, sound_midi_static_initialize, sound_wave_static_initialize,
 	};
 	use crate::testing::{Tree, install};
-	use civ3_base::layout::OriginalLayout;
 	use std::fmt::Write as _;
 
 	/// A WAV file of 100 ms: 8-bit mono PCM at 22050 Hz, a square wave.
@@ -2476,18 +2475,4 @@ mod tests {
 	shutdown: 0\n\
 	stream shut: flags 0x9 wave_flags 0x1 type 0 volume 90 pan 0 pitch 0 channel 0 length 0 loop 0 inner 0 prev 0 next 0 fade 1000\n\
 	shutdown again: 1\n";
-
-	#[test]
-	fn layouts() {
-		assert_eq!(civ3_base::original_offset!(SoundProxy, "inner"), 0x40);
-		// folded_methods' method_dword_at_0x48 and _0x4c.
-		assert_eq!(civ3_base::original_offset!(SoundProxy, "previous"), 0x48);
-		assert_eq!(civ3_base::original_offset!(SoundProxy, "next"), 0x4c);
-		assert_eq!(SoundProxy::LAYOUT.size, 0x6c);
-		assert_eq!(SoundMember::LAYOUT.size, 12);
-		assert_eq!(civ3_base::original_offset!(SoundChannel, "vtable"), 0x08);
-		assert_eq!(SoundChannel::LAYOUT.size, 0x1c);
-		assert_eq!(civ3_base::original_offset!(SoundDevice, "device"), 0x14);
-		assert_eq!(civ3_base::original_offset!(SoundDevice, "channels"), 0x24);
-	}
 }

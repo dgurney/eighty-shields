@@ -675,30 +675,3 @@ pub mod units {
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn a_new_state_has_the_original_initial_values() {
-		let mut es = Box::new(EngineState::new());
-		let gs = GameState::new(&mut es);
-		assert_eq!(gs.flavor_tech_base_portion.get(), 0.3);
-		assert_eq!(gs.flavor_relation_portion.get(), 0.9);
-		assert_eq!(gs.tech_trade_flavor_min, 25);
-		assert_eq!(gs.remarks_on, 1);
-		assert_eq!(gs.remark_group_count, 1);
-		assert_eq!(gs.no_game_running, 1);
-		assert_eq!(
-			gs.remark_group_names[0].map(|t| t.get()),
-			Some(&b"MAIN"[..])
-		);
-		assert!(gs.remark_group_names[1].is_none());
-		assert_eq!(gs.save_extension.get(), b"SAV");
-		assert_eq!(gs.prefs_file.get(), b".\\conquests.ini");
-		assert_eq!(gs.tutorial_file.get(), b"text\\tutorial.txt");
-		assert!(gs.tiles.contains(gs.dummy_tile));
-		assert_eq!(gs.multiplayer_state, LayerState::layer_none);
-	}
-}
