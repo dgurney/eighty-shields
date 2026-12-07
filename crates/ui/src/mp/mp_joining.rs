@@ -32,8 +32,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(mp_joining_vtable),
-		civ3_base::vtable!(mp_joining_surface_vtable),
+		civ3_base::vtable!(MP_JOINING_VTABLE),
+		civ3_base::vtable!(MP_JOINING_SURFACE_VTABLE),
 	);
 }
 
@@ -80,15 +80,15 @@ impl MpJoining {
 	/// description box, the button "Cancel" below the text; the clock
 	/// started, connected until it is not and nothing cancelled.
 	pub fn setup(cx: &mut UiCx<'_>, id: WindowId) {
-		const width: i32 = 400;
-		const height: i32 = 200;
-		let top = (cx.gs.scenario.screen_height - height) / 2;
-		let left = (cx.gs.scenario.screen_width - width) / 2;
+		const WIDTH: i32 = 400;
+		const HEIGHT: i32 = 200;
+		let top = (cx.gs.scenario.screen_height - HEIGHT) / 2;
+		let left = (cx.gs.scenario.screen_width - WIDTH) / 2;
 		let mut rect = UiRect {
 			left,
 			top,
-			right: left + width,
-			bottom: top + height,
+			right: left + WIDTH,
+			bottom: top + HEIGHT,
 		};
 		joining(cx, id).rect = rect;
 		let main = cx.ui.main_screen.id;
@@ -114,13 +114,13 @@ impl MpJoining {
 			let image = &cx.es.sprites[sprites[0].0];
 			(image.width, image.height)
 		};
-		let text = label(cx, labels::cancel);
+		let text = label(cx, labels::CANCEL);
 		Button::create_button(
 			cx,
 			button,
 			Some(&text),
 			0,
-			(width - w) / 2,
+			(WIDTH - w) / 2,
 			0xbe - h,
 			w,
 			h,
@@ -196,15 +196,15 @@ impl MpJoining {
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		draw_popup_frame(cx, id);
-		let line = label(cx, labels::connecting_to_game);
+		let line = label(cx, labels::CONNECTING_TO_GAME);
 		let mut buffer = civ3_base::FixedString::<0x104>::new();
 		buffer.assign(&line);
 		Surface::draw_wrapped_at(cx, surface, Some(buffer.view()), 0xa, 0xa, 0x17c);
 		// Fewer than none until the next poll ends the wait.
 		let seconds = joining(cx, id).seconds;
-		write_decimal(cx.es.temp_str.data_mut(), MpJoining::timeout - seconds);
-		temp_append(cx, civ3_base::literals::source::str_space.get());
-		let word = label(cx, labels::seconds);
+		write_decimal(cx.es.temp_str.data_mut(), MpJoining::TIMEOUT - seconds);
+		temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
+		let word = label(cx, labels::SECONDS);
 		temp_append(cx, &word);
 		let y = Surface::baseline_height(cx, surface) as i32 * 2 + 0xe;
 		let text = temp(cx);
@@ -243,7 +243,7 @@ impl MpJoining {
 			joining(cx, id).seconds = seconds_since(started);
 			dispatch::refresh(cx, id);
 		}
-		let timed_out = joining(cx, id).seconds == MpJoining::timeout;
+		let timed_out = joining(cx, id).seconds == MpJoining::TIMEOUT;
 		let connect = joining(cx, id).connect;
 		if timed_out || connect <= 0 {
 			if timed_out || connect < 0 {
@@ -279,7 +279,7 @@ impl MpJoining {
 pub fn mp_joining_static_initialize(cx: &mut UiCx<'_>) -> i32 {
 	let id = cx.ui.mp_connecting.id;
 	MpJoining::construct(cx, id);
-	at_exit(cx, ExitDestroyer::mp_joining_static_destroy) as i32
+	at_exit(cx, ExitDestroyer::MpJoiningStaticDestroy) as i32
 }
 
 pub fn mp_joining_static_destroy(cx: &mut UiCx<'_>) {

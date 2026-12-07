@@ -10,14 +10,14 @@ use crate::biq::game_rules::{GameSetup, Rules};
 use crate::biq::tests::{exploded, without_flavors};
 use crate::game::Game;
 use crate::id_list::LandmassList;
-use crate::map::map_generate::tests::{Scratch, cases, run, set_up};
+use crate::map::map_generate::tests::{CASES, Scratch, run, set_up};
 use crate::map::{Map, Tile};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 use crate::testing::{Headless, files, guest};
 
 /// Expected digests for each case's marked tiles and their city site values.
-const expected: [(&str, u64, u64); 7] = [
+const EXPECTED: [(&str, u64, u64); 7] = [
 	(
 		"standard_random",
 		0xa1f8_82ba_fac8_254c,
@@ -63,7 +63,7 @@ fn mark(gs: &mut GameState) {
 		let t = gs.scenario.map.tile_unchecked(i);
 		let tile = &mut gs.tiles[t];
 		if i % 7 == 3 {
-			tile.flags[Tile::features] |= 1 << 17;
+			tile.flags[Tile::FEATURES] |= 1 << 17;
 		}
 		if i % 11 == 5 {
 			tile.territory = (1 + i % 5) as u8;
@@ -122,7 +122,7 @@ fn site_values_match_the_cpp_build() {
 	gs.scenario.game_setup = GameSetup::new();
 	gs.scenario.rules = Rules::new();
 	Map::construct_base(&mut gs);
-	gs.scenario.map.vtable = vtable!(map_vtable);
+	gs.scenario.map.vtable = vtable!(MAP_VTABLE);
 	gs.scenario.map.landmasses = LandmassList::new();
 
 	let rules = exploded(&std::fs::read(install.join("Conquests/conquests.biq")).unwrap());
@@ -138,7 +138,7 @@ fn site_values_match_the_cpp_build() {
 	assert_eq!(loaded, 0, "the default rules' load");
 
 	let mut failures = Vec::new();
-	for (c, (name, tiles_digest, sites_digest)) in cases.iter().zip(expected) {
+	for (c, (name, tiles_digest, sites_digest)) in CASES.iter().zip(EXPECTED) {
 		assert_eq!(c.name, name);
 		set_up(&mut cx, c);
 		run(&mut cx, c);

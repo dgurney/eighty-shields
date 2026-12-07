@@ -16,13 +16,13 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_increase_max_parents: &[u8] = b"Increase #define MAX_PARENTS";
-	pub const str_too_many_parents: &[u8] = b"Too many parents";
+	pub const STR_INCREASE_MAX_PARENTS: &[u8] = b"Increase #define MAX_PARENTS";
+	pub const STR_TOO_MANY_PARENTS: &[u8] = b"Too many parents";
 }
 
-const not_a_form: u32 = 3;
+const NOT_A_FORM: u32 = 3;
 /// The roots' array's size (MAX_PARENTS).
-const max_roots: i32 = 0x80;
+const MAX_ROOTS: i32 = 0x80;
 
 /// A new standalone surface of the engine's arena (the original's `new
 /// Surface` on the heap, which the game never sees fail).
@@ -117,13 +117,13 @@ impl Window {
 			w.frame_top = frame.border;
 			w.frame_bottom = frame.bottom_border;
 		}
-		w.state |= Window::opened;
+		w.state |= Window::OPENED;
 		for i in 0..4 {
 			let surface = make_engine_surface(cx);
 			cx.ui.windows.window_mut(id).frame_surfaces[i] = Some(surface);
 		}
 		if flags & 0xf0000000 != 0 && !dispatch::has_drawing_surface(cx, id) {
-			return not_a_form;
+			return NOT_A_FORM;
 		}
 		if flags & 0x80000 != 0 {
 			flags |= 0x20;
@@ -173,11 +173,11 @@ impl Window {
 		match parent {
 			Some(parent) => Window::add_child(cx, parent, Some(id)),
 			None => {
-				if cx.ui.window_root_count == max_roots {
+				if cx.ui.window_root_count == MAX_ROOTS {
 					Window::reset_window(cx, id);
 					dialog::message(
-						source_literals::str_too_many_parents,
-						source_literals::str_increase_max_parents,
+						source_literals::STR_TOO_MANY_PARENTS,
+						source_literals::STR_INCREASE_MAX_PARENTS,
 						Buttons::Ok,
 						Icon::Information,
 					);
@@ -189,14 +189,14 @@ impl Window {
 		let w = cx.ui.windows.window_mut(id);
 		let f = w.flags;
 		if f & 0x80 != 0 || f & 0x1d == 0 {
-			w.style &= !Window::child;
+			w.style &= !Window::CHILD;
 			w.flags = f & 0xfffffbee;
 		} else {
-			w.style |= Window::child;
+			w.style |= Window::CHILD;
 		}
 		let right = (x as u32 + width as u32) as i32;
 		let bottom = (y as u32 + height as u32) as i32;
-		let framed = w.style & Window::child != 0;
+		let framed = w.style & Window::CHILD != 0;
 		if w.flags & 0x800 == 0 && framed {
 			let mut r = UiRect::default();
 			put(&mut r, x, y, right, bottom);
@@ -217,7 +217,7 @@ impl Window {
 			}
 		}
 		let w = cx.ui.windows.window_mut(id);
-		if w.style & Window::child != 0 {
+		if w.style & Window::CHILD != 0 {
 			let (ol, ot) = (w.left, w.top);
 			w.area_left = (w.area_left as u32 - ol as u32) as i32;
 			w.area_right = (w.area_right as u32 - ol as u32) as i32;
@@ -288,7 +288,7 @@ impl Window {
 		if cx.ui.windows.window(id).flags & 0x100000 != 0 {
 			Window::register_control(cx, id, parent);
 		}
-		cx.ui.windows.window_mut(id).style |= Window::made;
+		cx.ui.windows.window_mut(id).style |= Window::MADE;
 		0
 	}
 }
@@ -317,11 +317,11 @@ impl Form {
 		if flags & 0x30000000 != 0 {
 			// The defaults' order: the title's corners and edge, the
 			// bottom's, the sides', the top's.
-			const from: [usize; 11] = [0, 1, 2, 3, 6, 7, 5, 4, 9, 8, 10];
+			const FROM: [usize; 11] = [0, 1, 2, 3, 6, 7, 5, 4, 9, 8, 10];
 			let defaults = cx.ui.window_frame_defaults;
 			let form = cx.ui.windows.part_mut::<Form>(id);
 			for i in 0..11 {
-				form.frame_sprites[i] = defaults[from[i]];
+				form.frame_sprites[i] = defaults[FROM[i]];
 			}
 		}
 		if flags & 0x40000000 != 0 {

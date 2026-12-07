@@ -133,7 +133,7 @@ fn screen_player(h: &Harness) -> i32 {
 
 /// The preferences file as the game names it (".\conquests.ini"), with the
 /// keys the rule tests' overlay starts with, so no earlier case's keys stay.
-const ini_head: &[u8] = b"[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n";
+const INI_HEAD: &[u8] = b"[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n";
 
 fn prefs_path(h: &Harness) -> Vec<u8> {
 	h.gs.prefs_file.get().to_vec()
@@ -151,7 +151,7 @@ fn test_prefs_reads(h: &mut Harness) {
 	// (GetPrivateProfileStringA strips only the quotes): atoi's skip at the
 	// start of the value (0x00585b00 reads the number with atoi).
 	let long_value = vec![b'L'; 0x120];
-	let mut body = ini_head.to_vec();
+	let mut body = INI_HEAD.to_vec();
 	body.extend_from_slice(
 		b"Prefs Format=2\r\nRuleTestNumber=\" \t42\"\r\nRuleTestText=from file\r\nRuleTestLong=",
 	);
@@ -188,7 +188,7 @@ fn test_prefs_reads(h: &mut Harness) {
 	// An older file's format, 1, or none: the text is the default, whatever
 	// the file has.
 	for format in ["1", ""] {
-		let mut body = ini_head.to_vec();
+		let mut body = INI_HEAD.to_vec();
 		if !format.is_empty() {
 			body.extend_from_slice(format!("Prefs Format={format}\r\n").as_bytes());
 		}
@@ -219,7 +219,7 @@ fn test_prefs_write_setup(h: &mut Harness) {
 	let ini = prefs_path(h);
 	let _kept = KeptFile::new(&ini);
 	h.require(
-		write_file(&ini, ini_head),
+		write_file(&ini, INI_HEAD),
 		"The preferences file can be written",
 	);
 	let game_preferences = h.gs.game.preferences;
@@ -287,7 +287,7 @@ impl DataIO for RawRecord {
 			unreachable!("the case only reads")
 		};
 		let at = self.io.block_begin.expect("the record's block").offset as usize;
-		let from = DataIOBase::header as usize;
+		let from = DataIOBase::HEADER as usize;
 		for i in 0..payload.len() {
 			self.buffer[at + i] = self.buffer[from + i];
 		}
@@ -302,7 +302,7 @@ impl DataIO for RawRecord {
 /// copied forwards.
 fn test_dataio_read(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	const size: u32 = 16;
+	const SIZE: u32 = 16;
 	let mut io = DataIOBase::new();
 	io.fourcc = 0x5449_4e55; // "UNIT"
 	let mut r = RawRecord {
@@ -318,7 +318,7 @@ fn test_dataio_read(h: &mut Harness) {
 	};
 	let record = |r: &RawRecord, result: u32, block_at: usize| {
 		let mut block = String::new();
-		for i in 0..size as usize + 2 {
+		for i in 0..SIZE as usize + 2 {
 			block.push_str(&format!("{},", r.buffer[block_at + i]));
 		}
 		Record::new()
@@ -334,7 +334,7 @@ fn test_dataio_read(h: &mut Harness) {
 			}),
 			Some(BlockBound {
 				owner: BlockOwner::Frame,
-				offset: at + size - 4,
+				offset: at + SIZE - 4,
 			}),
 			4,
 		);
@@ -345,27 +345,27 @@ fn test_dataio_read(h: &mut Harness) {
 	};
 	set_block(&mut r, 0x20);
 	r.io.last_error = 0;
-	fill(&mut r, 0x5449_4e56, size); // "VNIT": its low byte differs
+	fill(&mut r, 0x5449_4e56, SIZE); // "VNIT": its low byte differs
 	let result = read(h, &mut r);
 	h.check("other_fourcc", record(&r, result, 0x20));
 	r.io.last_error = 0;
-	fill(&mut r, 0x5549_4e55, size); // "UNIU": only its high byte differs
+	fill(&mut r, 0x5549_4e55, SIZE); // "UNIU": only its high byte differs
 	let result = read(h, &mut r);
 	h.check("other_fourcc_high_byte", record(&r, result, 0x20));
 	r.io.last_error = 0;
-	fill(&mut r, 0x5449_4e55, size + 1);
+	fill(&mut r, 0x5449_4e55, SIZE + 1);
 	let result = read(h, &mut r);
 	h.check("longer_by_one", record(&r, result, 0x20));
-	fill(&mut r, 0x5449_4e55, size + 8);
+	fill(&mut r, 0x5449_4e55, SIZE + 8);
 	let result = read(h, &mut r);
 	h.check("longer", record(&r, result, 0x20));
-	fill(&mut r, 0x5449_4e55, size - 4);
+	fill(&mut r, 0x5449_4e55, SIZE - 4);
 	let result = read(h, &mut r);
 	h.check("shorter", record(&r, result, 0x20));
 	// The block four bytes past the record's own block.
-	let at = DataIOBase::header as u32 + 4;
+	let at = DataIOBase::HEADER as u32 + 4;
 	set_block(&mut r, at);
-	fill(&mut r, 0x5449_4e55, size);
+	fill(&mut r, 0x5449_4e55, SIZE);
 	let result = read(h, &mut r);
 	h.check("overlapping", record(&r, result, at as usize));
 }
@@ -468,14 +468,14 @@ fn test_dcl(h: &mut Harness) {
 		let written = save_game(&mut h.cx(), game_packed, true, Some(&guid));
 		// The original file is 60370 bytes. Its checked prefix ends at
 		// 56274, even when the size of the trailing RPLE records changes.
-		const checked_bytes: usize = 60370 - 0x1000;
+		const CHECKED_BYTES: usize = 60370 - 0x1000;
 		let actual = read_file(game_packed);
 		// Running the original save_game (0x00591bb0) with only the eleven
 		// UNIT padding bytes cleared in each of the fixture's 128 units
 		// gives this hash over the very same prefix of its DCL output.
 		h.require(
-			actual.bytes.len() >= checked_bytes
-				&& fnv1a(&actual.bytes[..checked_bytes]) == 0x9a7a_1884,
+			actual.bytes.len() >= CHECKED_BYTES
+				&& fnv1a(&actual.bytes[..CHECKED_BYTES]) == 0x9a7a_1884,
 			"The saved file matches the original compressor on zero-padded units",
 		);
 		let comparison: &[u8] = br"Saves\RuleTest\rule-dcl-comparison.SAV";
@@ -500,7 +500,7 @@ fn test_dcl(h: &mut Harness) {
 		remove_file(comparison);
 		remove_file(game_packed);
 		h.require(
-			packed_game.bytes.len() >= checked_bytes,
+			packed_game.bytes.len() >= CHECKED_BYTES,
 			"The saved game contains the checked prefix",
 		);
 		h.check_in(
@@ -509,7 +509,7 @@ fn test_dcl(h: &mut Harness) {
 			"compressed_custom_names",
 			Record::new()
 				.add("written", written != 0)
-				.hex("hash", fnv1a(&packed_game.bytes[..checked_bytes])),
+				.hex("hash", fnv1a(&packed_game.bytes[..CHECKED_BYTES])),
 		);
 	}
 	// The compressed file cut short inside its second block of input: the
@@ -908,7 +908,7 @@ fn test_save_dialog(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let ini = prefs_path(h);
 	let _kept = KeptFile::new(&ini);
-	let mut body = ini_head.to_vec();
+	let mut body = INI_HEAD.to_vec();
 	body.extend_from_slice(b"Prefs Format=2\r\n");
 	h.require(
 		write_file(&ini, &body),
@@ -1365,7 +1365,7 @@ fn test_scenario_lists(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let ini = prefs_path(h);
 	let _kept = KeptFile::new(&ini);
-	let mut body = ini_head.to_vec();
+	let mut body = INI_HEAD.to_vec();
 	body.extend_from_slice(
 		b"Prefs Format=2\r\nLatest Scenario=scenarios\\CHEAPER upgrades.biq\r\n",
 	);
@@ -1616,7 +1616,7 @@ fn test_start_embassy(h: &mut Harness) {
 	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
 	let started = Espionage::start_embassy(&mut h.cx(), me, 0, me, None);
 	let mut embassies = String::new();
-	for j in 1..Player::count as usize {
+	for j in 1..Player::COUNT as usize {
 		embassies.push_str(&format!("{},", h.gs.players[me as usize].contact[j]));
 	}
 	let r = Record::new()

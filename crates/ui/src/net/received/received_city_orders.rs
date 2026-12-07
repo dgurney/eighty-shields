@@ -28,8 +28,8 @@ pub fn receive_production(cx: &mut UiCx<'_>, message: &ProductionMessage) {
 		return;
 	};
 	let (r#type, id) = (message.r#type, message.id);
-	if (r#type == City::unit && City::can_build_unit(cx.gs, city, id, true, 1, 0))
-		|| (r#type == City::improvement && City::can_build_improvement(cx.gs, city, id, 1))
+	if (r#type == City::UNIT && City::can_build_unit(cx.gs, city, id, true, 1, 0))
+		|| (r#type == City::IMPROVEMENT && City::can_build_improvement(cx.gs, city, id, 1))
 	{
 		City::set_production(&mut cx.rules(), city, r#type, id, 1);
 	}
@@ -43,7 +43,7 @@ pub fn receive_production(cx: &mut UiCx<'_>, message: &ProductionMessage) {
 	// The shown city, which the form has while it is shown.
 	if let Some(shown) = cx.ui.windows.part::<CityForm>(form).city {
 		let order = cx.gs.cities[shown].order;
-		if order.r#type == City::unit {
+		if order.r#type == City::UNIT {
 			CityForm::load_unit_art(cx, form, order.id);
 		}
 	}
@@ -140,7 +140,7 @@ pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMess
 		return;
 	};
 	let choice = message.choice;
-	if choice == spaceship_choice::show_city {
+	if choice == spaceship_choice::SHOW_CITY {
 		if message.player != cx.ui.screen_player() {
 			return;
 		}
@@ -151,24 +151,24 @@ pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMess
 		City::zoom_to(&mut cx.rules(), city, 0);
 		return;
 	}
-	if choice != spaceship_choice::build_now
-		&& choice != spaceship_choice::build_next
-		&& choice != spaceship_choice::build_last
+	if choice != spaceship_choice::BUILD_NOW
+		&& choice != spaceship_choice::BUILD_NEXT
+		&& choice != spaceship_choice::BUILD_LAST
 	{
 		return;
 	}
 	let part = message.part;
 	// The part built in this city, by the choice.
 	let build = |cx: &mut UiCx<'_>| {
-		if choice == spaceship_choice::build_now {
-			City::set_production(&mut cx.rules(), city, City::improvement, part, 1);
+		if choice == spaceship_choice::BUILD_NOW {
+			City::set_production(&mut cx.rules(), city, City::IMPROVEMENT, part, 1);
 		} else {
-			let index = if choice == spaceship_choice::build_next {
+			let index = if choice == spaceship_choice::BUILD_NEXT {
 				0
 			} else {
 				-1
 			};
-			cx.gs.cities[city].queue_add(City::improvement, part, index, true);
+			cx.gs.cities[city].queue_add(City::IMPROVEMENT, part, index, true);
 		}
 	};
 	// The part taken from the other city: out of its queue's entry, or for
@@ -178,10 +178,10 @@ pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMess
 	if let Some(other) = find_city(cx.gs, message.other) {
 		let entry = message.entry;
 		if entry != 0 {
-			cx.gs.cities[other].queue_set(City::improvement, part, entry - 1, 0);
+			cx.gs.cities[other].queue_set(City::IMPROVEMENT, part, entry - 1, 0);
 		} else if !City::next_in_queue(&mut cx.rules(), other) {
 			City::ai_set_production(&mut cx.rules(), other, 0);
-			if choice != spaceship_choice::build_last {
+			if choice != spaceship_choice::BUILD_LAST {
 				build(cx);
 				return;
 			}

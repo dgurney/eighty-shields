@@ -30,30 +30,30 @@ use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 use crate::victory_status::{VictoryStatus, VictoryStatusPicker};
-use crate::victory_status_text::{label, label_text, point_games, shown};
+use crate::victory_status_text::{POINT_GAMES, label, label_text, shown};
 use crate::windows::Held;
 
 mod source_literals {
-	pub const str_histograph_top5: &[u8] = b"art\\histograph-top5_final.pcx";
-	pub const str_histograph_win5: &[u8] = b"art\\histograph-win5_final.pcx";
+	pub const STR_HISTOGRAPH_TOP5: &[u8] = b"art\\histograph-top5_final.pcx";
+	pub const STR_HISTOGRAPH_WIN5: &[u8] = b"art\\histograph-win5_final.pcx";
 }
 
 // The sounds of its keys and pickers (play_sound_effect's).
-const sound_close: u32 = 0x15;
-const sound_button: u32 = 1;
-const sound_picker_open: u32 = 0x27;
-const sound_choice: u32 = 0xf;
+const SOUND_CLOSE: u32 = 0x15;
+const SOUND_BUTTON: u32 = 1;
+const SOUND_PICKER_OPEN: u32 = 0x27;
+const SOUND_CHOICE: u32 = 0xf;
 // The keys: Return and Escape close it, as do the function keys F1 to F11
 // but F8, its own, which the screen it gives way to then takes (the show
 // posts it again).
-const key_return: i32 = 0xd;
-const key_escape: i32 = 0x1b;
-const key_f1: i32 = 0x70;
-const key_f8: i32 = 0x77;
-const key_f11: i32 = 0x7a;
+const KEY_RETURN: i32 = 0xd;
+const KEY_ESCAPE: i32 = 0x1b;
+const KEY_F1: i32 = 0x70;
+const KEY_F8: i32 = 0x77;
+const KEY_F11: i32 = 0x7a;
 
 fn function_key(key: i32) -> bool {
-	(key_f1..=key_f11).contains(&key) && key != key_f8
+	(KEY_F1..=KEY_F11).contains(&key) && key != KEY_F8
 }
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a VictoryStatus {
@@ -131,10 +131,10 @@ fn convert_range(cx: &mut UiCx<'_>, id: WindowId, first: Option<HistoryTurnRef>)
 		let s = cx.ui.windows.part::<VictoryStatus>(id);
 		(s.axis, s.range_from, s.range_to)
 	};
-	let range = if axis == VictoryStatus::turns {
+	let range = if axis == VictoryStatus::TURNS {
 		let from = walk(from, true);
 		Some((from, walk(to, true)))
-	} else if axis == VictoryStatus::years {
+	} else if axis == VictoryStatus::YEARS {
 		let from = walk(from, false);
 		Some((from, walk(to, false)))
 	} else {
@@ -173,8 +173,8 @@ impl VictoryStatus {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(victory_status_vtable),
-			civ3_base::vtable!(victory_status_part_vtable),
+			civ3_base::vtable!(VICTORY_STATUS_VTABLE),
+			civ3_base::vtable!(VICTORY_STATUS_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (status, histograph, bar, close, pickers) = (
@@ -192,7 +192,7 @@ impl VictoryStatus {
 		for picker in pickers {
 			Picker::construct(cx, picker.picker);
 			cx.ui.windows.pickers[picker.picker].picker.vtable =
-				civ3_base::vtable!(victory_status_picker_vtable);
+				civ3_base::vtable!(VICTORY_STATUS_PICKER_VTABLE);
 		}
 	}
 
@@ -201,8 +201,8 @@ impl VictoryStatus {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(victory_status_vtable),
-			civ3_base::vtable!(victory_status_part_vtable),
+			civ3_base::vtable!(VICTORY_STATUS_VTABLE),
+			civ3_base::vtable!(VICTORY_STATUS_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (status, histograph, bar, close, pickers) = (
@@ -214,7 +214,7 @@ impl VictoryStatus {
 		);
 		for picker in pickers.iter().rev() {
 			cx.ui.windows.pickers[picker.picker].picker.vtable =
-				civ3_base::vtable!(victory_status_picker_vtable);
+				civ3_base::vtable!(VICTORY_STATUS_PICKER_VTABLE);
 			Picker::destruct(cx, picker.picker);
 		}
 		Button::destruct(cx, close);
@@ -239,19 +239,19 @@ impl VictoryStatus {
 		release_sprite(cx, status);
 		screen_mut(cx, id).scroll = 0;
 		let mut listed = 0;
-		for k in 1..Player::count as u32 {
+		for k in 1..Player::COUNT as u32 {
 			if cx.gs.history.players & (1 << k) == 0 {
 				continue;
 			}
 			let all = !is_multiplayer(cx.gs) && Game::has_debug_bit(cx.gs, 4);
 			let sp = cx.ui.screen_player() as u32;
 			let contact = cx.gs.players[sp as usize].contact[k as usize];
-			if all || screen(cx, id).game_over != 0 || k == sp || contact & Player::has_contact != 0
+			if all || screen(cx, id).game_over != 0 || k == sp || contact & Player::HAS_CONTACT != 0
 			{
 				listed += 1;
 			}
 		}
-		if listed > VictoryStatus::ranking_rows {
+		if listed > VictoryStatus::RANKING_ROWS {
 			let bar = screen(cx, id).scroll_bar.id;
 			ScrollBar::reset_bar(cx, bar);
 		}
@@ -274,10 +274,10 @@ impl VictoryStatus {
 
 	/// A button pressed (0xd4): the close button closes it.
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
-		if button != VictoryStatus::close_id {
+		if button != VictoryStatus::CLOSE_ID {
 			return;
 		}
-		sound(cx, sound_button);
+		sound(cx, SOUND_BUTTON);
 		close(cx, id);
 		VictoryStatus::reset_status(cx, id);
 	}
@@ -296,8 +296,8 @@ impl VictoryStatus {
 	/// keys but F8, which it keeps for the main screen; M turns the graph's
 	/// axis, S the page, T the real scores.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> u32 {
-		if key == key_return || key == key_escape {
-			sound(cx, sound_close);
+		if key == KEY_RETURN || key == KEY_ESCAPE {
+			sound(cx, SOUND_CLOSE);
 			close(cx, id);
 			VictoryStatus::reset_status(cx, id);
 			return 1;
@@ -323,7 +323,7 @@ impl VictoryStatus {
 				1
 			}
 			_ if is(b'S') || is(b's') => {
-				let pages = if cx.gs.game.flags & point_games != 0 {
+				let pages = if cx.gs.game.flags & POINT_GAMES != 0 {
 					5
 				} else {
 					4
@@ -417,10 +417,10 @@ impl VictoryStatus {
 		load(
 			cx,
 			surface,
-			source_literals::str_histograph_top5,
+			source_literals::STR_HISTOGRAPH_TOP5,
 			histograph,
 		);
-		load(cx, surface, source_literals::str_histograph_win5, status);
+		load(cx, surface, source_literals::STR_HISTOGRAPH_WIN5, status);
 		let art = &cx.es.sprites[histograph.0];
 		let (art_width, art_height) = (art.width, art.height);
 		let left = (cx.gs.scenario.screen_width - art_width) / 2;
@@ -436,10 +436,10 @@ impl VictoryStatus {
 		s.title_font = title_font;
 		s.text_font = text_font;
 		s.graph_font = graph_font;
-		s.axis = VictoryStatus::turns;
-		s.page = VictoryStatus::status;
+		s.axis = VictoryStatus::TURNS;
+		s.page = VictoryStatus::STATUS;
 		crate::advisor_text::set_font(cx, SurfaceAt::Form(id), text_font);
-		let picker_x = width_of(cx, id, label::show) + left + 0xa0;
+		let picker_x = width_of(cx, id, label::SHOW) + left + 0xa0;
 
 		// The pages' picker: its drop list emptied, then its choices.
 		let picker = pages_picker(cx, id);
@@ -457,34 +457,34 @@ impl VictoryStatus {
 			let text = label_text(cx, text);
 			Picker::add(cx, picker, text.as_deref(), page);
 		};
-		add(cx, label::victory_status, VictoryStatus::status);
-		if cx.gs.game.flags & point_games != 0 {
-			add(cx, label::victory_points, VictoryStatus::victory_points);
+		add(cx, label::VICTORY_STATUS, VictoryStatus::STATUS);
+		if cx.gs.game.flags & POINT_GAMES != 0 {
+			add(cx, label::VICTORY_POINTS, VictoryStatus::VICTORY_POINTS);
 		} else {
-			add(cx, label::score, VictoryStatus::score);
+			add(cx, label::SCORE, VictoryStatus::SCORE);
 		}
-		add(cx, label::power, VictoryStatus::power);
-		add(cx, label::culture, VictoryStatus::culture);
+		add(cx, label::POWER, VictoryStatus::POWER);
+		add(cx, label::CULTURE, VictoryStatus::CULTURE);
 		// Its width: the widest of its last three choices, 100 at least, as
 		// the original's nested max measures them (each again where it is
 		// taken).
 		let power = |cx: &mut UiCx<'_>| {
-			if width_of(cx, id, label::power) < 100 {
+			if width_of(cx, id, label::POWER) < 100 {
 				100
 			} else {
-				width_of(cx, id, label::power)
+				width_of(cx, id, label::POWER)
 			}
 		};
 		let score_or_culture = |cx: &mut UiCx<'_>| {
-			let score = width_of(cx, id, label::score);
-			let culture = width_of(cx, id, label::culture);
+			let score = width_of(cx, id, label::SCORE);
+			let culture = width_of(cx, id, label::CULTURE);
 			width_of(
 				cx,
 				id,
 				if score > culture {
-					label::score
+					label::SCORE
 				} else {
-					label::culture
+					label::CULTURE
 				},
 			)
 		};
@@ -552,7 +552,7 @@ impl VictoryStatus {
 			cx,
 			close_button,
 			None,
-			VictoryStatus::close_id,
+			VictoryStatus::CLOSE_ID,
 			bx,
 			by,
 			0x48,
@@ -563,7 +563,7 @@ impl VictoryStatus {
 		let sprites = cx.ui.advisor_close_sprites;
 		cx.ui.windows.part_mut::<Button>(close_button).images = sprites.map(Some);
 		cx.es.temp_str.data_mut()[0] = 0;
-		if let Some(text) = label_text(cx, label::exit) {
+		if let Some(text) = label_text(cx, label::EXIT) {
 			cx.es.temp_append(&text);
 		}
 		let tip = cx.es.temp_str.view().to_vec();
@@ -573,12 +573,12 @@ impl VictoryStatus {
 		// The scroll bar, where the ranking lists more than its rows.
 		screen_mut(cx, id).scroll = 0;
 		let mut listed = 0;
-		for p in 1..Player::count as i32 {
+		for p in 1..Player::COUNT as i32 {
 			if cx.gs.history.players & civ3_base::x86::bit(p) != 0 && shown(cx, id, p) {
 				listed += 1;
 			}
 		}
-		if listed > VictoryStatus::ranking_rows {
+		if listed > VictoryStatus::RANKING_ROWS {
 			let bar = screen(cx, id).scroll_bar.id;
 			ScrollBar::create(
 				cx,
@@ -591,7 +591,7 @@ impl VictoryStatus {
 				0,
 				0,
 			);
-			ScrollBar::set_range(cx, bar, 0, listed - VictoryStatus::ranking_rows);
+			ScrollBar::set_range(cx, bar, 0, listed - VictoryStatus::RANKING_ROWS);
 			let scroll = screen(cx, id).scroll;
 			ScrollBar::set_position(cx, bar, scroll);
 			dispatch::open(cx, bar, 0);
@@ -612,20 +612,20 @@ impl VictoryStatus {
 		if is_multiplayer(cx.gs) && Window::shown(cx, menu) != 0 {
 			window_dismiss(cx, menu);
 		}
-		let game_over = cx.gs.game.end_kind != Game::end_none;
+		let game_over = cx.gs.game.end_kind != Game::END_NONE;
 		let s = screen_mut(cx, id);
 		s.key_after = 0;
 		s.game_over = u8::from(game_over);
 		VictoryStatus::set_up(cx, id, false);
 		civ3_game::score::History::rank_cities(cx.gs);
-		sound(cx, sound_close);
+		sound(cx, SOUND_CLOSE);
 		let h = &cx.gs.history;
 		let turns = &h.turns.0;
 		let (first, last) = (
 			h.first.expect("the history's first turn"),
 			h.last.expect("the history's last turn"),
 		);
-		let range = if screen(cx, id).axis == VictoryStatus::turns {
+		let range = if screen(cx, id).axis == VictoryStatus::TURNS {
 			(turns[first].turn, turns[last].turn)
 		} else {
 			(turns[first].year, turns[last].year)
@@ -658,7 +658,7 @@ impl VictoryStatusPicker {
 			let other = cx.ui.windows.part::<VictoryStatus>(screen).pickers[1].picker;
 			Picker::close(cx, other);
 		}
-		sound(cx, sound_picker_open);
+		sound(cx, SOUND_PICKER_OPEN);
 		Picker::open_list(cx, picker);
 	}
 
@@ -676,7 +676,7 @@ impl VictoryStatusPicker {
 			screen_mut(cx, screen).axis = chosen;
 			convert_range(cx, screen, first);
 		}
-		sound(cx, sound_choice);
+		sound(cx, SOUND_CHOICE);
 		Picker::reset(cx, picker);
 		refresh(cx, screen);
 	}
@@ -704,7 +704,7 @@ pub fn count_kings(gs: &GameState, p: i32) -> i32 {
 	while k <= gs.unit_list.last {
 		if let Some(u) = gs.unit_list.object(k)
 			&& gs.units[u].owner == id
-			&& Unit::has_ability(gs, u, UnitType::king as i32)
+			&& Unit::has_ability(gs, u, UnitType::KING as i32)
 		{
 			kings += 1;
 		}

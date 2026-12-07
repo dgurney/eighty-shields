@@ -15,7 +15,7 @@
 use civ3_base::FixedString;
 use civ3_base::crt::streams::{fclose, fopen, fread};
 use civ3_base::crt::strings::starts_ignoring_case;
-use civ3_base::literals::source::str_rb;
+use civ3_base::literals::source::STR_RB;
 use civ3_base::text::{cstr, until_nul};
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_io::vfs::INSTALL;
@@ -23,21 +23,21 @@ use civ3_io::vfs::INSTALL;
 use crate::scenario::Scenario;
 use crate::state::Cx;
 
-const str_installation_error_civ3: &[u8] = b"INSTALLATION_ERROR_CIV3";
-const str_loadnotfound: &[u8] = b"LOADNOTFOUND";
+const STR_INSTALLATION_ERROR_CIV3: &[u8] = b"INSTALLATION_ERROR_CIV3";
+const STR_LOADNOTFOUND: &[u8] = b"LOADNOTFOUND";
 
 /// The game's buffers of paths: MAX_PATH bytes.
-const max_path: usize = 0x104;
+const MAX_PATH: usize = 0x104;
 
 /// The error box's keys.
-const error_installation: &[u8] = str_installation_error_civ3;
-const error_not_found: &[u8] = str_loadnotfound;
-const scenarios: &[u8] = b"Scenarios\\";
+const ERROR_INSTALLATION: &[u8] = STR_INSTALLATION_ERROR_CIV3;
+const ERROR_NOT_FOUND: &[u8] = STR_LOADNOTFOUND;
+const SCENARIOS: &[u8] = b"Scenarios\\";
 /// Play the World's folder under the install root.
-const ptw_subfolder: &[u8] = b"\\civ3PTW";
+const PTW_SUBFOLDER: &[u8] = b"\\civ3PTW";
 /// The finder's buffer: room for its longest candidate, the Play the World
 /// folder, "Scenarios\\" and a file name of up to MAX_PATH - 1 bytes.
-const finder_size: usize = INSTALL.len() + ptw_subfolder.len() + 1 + scenarios.len() + max_path;
+const FINDER_SIZE: usize = INSTALL.len() + PTW_SUBFOLDER.len() + 1 + SCENARIOS.len() + MAX_PATH;
 
 /// The text of a C string the game passes: to its NUL.
 fn text(source: &[u8]) -> Vec<u8> {
@@ -58,7 +58,7 @@ fn joined(parts: &[&[u8]]) -> Vec<u8> {
 fn put_found(scenario: &mut Scenario, s: &[u8]) -> bool {
 	let s = until_nul(s);
 	scenario.found.assign_truncated(s);
-	s.len() < max_path
+	s.len() < MAX_PATH
 }
 
 /// _access's test for reading, its calls `depth` bytes below c.esp.
@@ -79,29 +79,29 @@ fn install_path(buffer: &mut [u8], path: &[u8]) -> bool {
 /// Which install folder the scenario keeps.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Install {
-	civ3,
-	ptw,
+	Civ3,
+	Ptw,
 }
 
 /// A folder of the scenario, set when first asked for, with a '\' at its
 /// end: the original tests the byte before the NUL, which for an empty
 /// folder is the byte before the field, `before`. The folders are the
 /// install root's, far shorter than the field, so the '\' always fits.
-fn folder_field(scenario: &mut Scenario, which: Install) -> &mut FixedString<max_path> {
+fn folder_field(scenario: &mut Scenario, which: Install) -> &mut FixedString<MAX_PATH> {
 	match which {
-		Install::civ3 => &mut scenario.civ3_folder,
-		Install::ptw => &mut scenario.ptw_folder,
+		Install::Civ3 => &mut scenario.civ3_folder,
+		Install::Ptw => &mut scenario.ptw_folder,
 	}
 }
 
 fn folder<'a>(cx: &'a mut Cx<'_>, which: Install, before: u8) -> &'a [u8] {
 	if folder_field(&mut cx.gs.scenario, which)[0] == 0 {
 		let set = match which {
-			Install::civ3 => civ3_folder,
-			Install::ptw => ptw_folder,
+			Install::Civ3 => civ3_folder,
+			Install::Ptw => ptw_folder,
 		};
 		if !set(folder_field(&mut cx.gs.scenario, which).data_mut()) {
-			cx.ui.error(cx.gs, cx.es, error_installation, 1);
+			cx.ui.error(cx.gs, cx.es, ERROR_INSTALLATION, 1);
 		}
 		let field = folder_field(&mut cx.gs.scenario, which);
 		let n = field.size();
@@ -119,7 +119,7 @@ pub fn civ3_folder(buffer: &mut [u8]) -> bool {
 }
 
 pub fn ptw_folder(buffer: &mut [u8]) -> bool {
-	install_path(buffer, &joined(&[INSTALL, ptw_subfolder]))
+	install_path(buffer, &joined(&[INSTALL, PTW_SUBFOLDER]))
 }
 
 impl Scenario {
@@ -127,22 +127,22 @@ impl Scenario {
 	/// it differs.
 	pub fn set_folder(&mut self, path: &[u8]) {
 		let mut dir = text(path);
-		dir.truncate(max_path - 1);
+		dir.truncate(MAX_PATH - 1);
 		if dir.last().is_some_and(|&c| c != b'\\') {
 			if let Some(dot) = dir.iter().rposition(|&c| c == b'.') {
 				dir.truncate(dot);
 			}
-			if dir.len() < max_path - 1 {
+			if dir.len() < MAX_PATH - 1 {
 				dir.push(b'\\');
 			}
 		}
-		let changed = !starts_ignoring_case(&dir, self.path.data(), max_path as u32);
+		let changed = !starts_ignoring_case(&dir, self.path.data(), MAX_PATH as u32);
 		self.path_changed = u8::from(changed);
 		if !changed {
 			return;
 		}
 		self.path.assign(&dir);
-		self.file.assign_capped(path, max_path);
+		self.file.assign_capped(path, MAX_PATH);
 	}
 
 	/// The Civ3 install folder, found on first use and kept in its field,
@@ -151,14 +151,14 @@ impl Scenario {
 	/// reaches the interface.
 	pub fn get_civ3_folder<'a>(cx: &'a mut Cx<'_>) -> &'a [u8] {
 		let before = cx.gs.scenario.from_saved_game;
-		folder(cx, Install::civ3, before)
+		folder(cx, Install::Civ3, before)
 	}
 
 	/// The PTW install folder, the same way. The byte before ptw_folder is
 	/// civ3_folder's last.
 	pub fn get_ptw_folder<'a>(cx: &'a mut Cx<'_>) -> &'a [u8] {
-		let before = cx.gs.scenario.civ3_folder[max_path - 1];
-		folder(cx, Install::ptw, before)
+		let before = cx.gs.scenario.civ3_folder[MAX_PATH - 1];
+		folder(cx, Install::Ptw, before)
 	}
 
 	/// Locates a scenario file matching path's Adler-32 across the scenario
@@ -167,7 +167,7 @@ impl Scenario {
 	/// longest of them. It asks for the install folders, which may report
 	/// their error to the interface.
 	pub fn find_folder(cx: &mut Cx<'_>, path: &[u8]) {
-		let mut local = FixedString::<finder_size>::new();
+		let mut local = FixedString::<FINDER_SIZE>::new();
 		let sum = file_adler32(path);
 		let name = text(path);
 		let base = match name.iter().rposition(|&c| c == b'\\') {
@@ -179,14 +179,14 @@ impl Scenario {
 			exists(local.view()) && file_adler32(local.view()) == sum
 		};
 		let found = same_file(&name)
-			|| same_file(&joined(&[scenarios, &base]))
+			|| same_file(&joined(&[SCENARIOS, &base]))
 			|| {
 				let ptw = text(Scenario::get_ptw_folder(cx));
-				same_file(&joined(&[&ptw, scenarios, &base]))
+				same_file(&joined(&[&ptw, SCENARIOS, &base]))
 			}
 			|| {
 				let civ3 = text(Scenario::get_civ3_folder(cx));
-				same_file(&joined(&[&civ3, scenarios, &base]))
+				same_file(&joined(&[&civ3, SCENARIOS, &base]))
 			};
 		if !found {
 			local[0] = 0;
@@ -206,7 +206,7 @@ impl Scenario {
 		// none at its end, or, for an empty one, where the byte before the
 		// buffer is none. The byte before found is load_path's last.
 		let r#in = |cx: &mut Cx<'_>, dir: &[u8]| {
-			let before = cx.gs.scenario.load_path[max_path - 1];
+			let before = cx.gs.scenario.load_path[MAX_PATH - 1];
 			let mut dir = dir.to_vec();
 			let last = dir.last().copied().unwrap_or(before);
 			if last != b'\\' {
@@ -272,7 +272,7 @@ impl Scenario {
 		put_found(&mut cx.gs.scenario, &file);
 		if fatal {
 			text_param_string(cx.es, 0, name, -1, -1);
-			cx.ui.error(cx.gs, cx.es, error_not_found, 1);
+			cx.ui.error(cx.gs, cx.es, ERROR_NOT_FOUND, 1);
 		}
 		cx.gs.scenario.found.view()
 	}
@@ -298,9 +298,9 @@ pub fn resolve_before_scenario<'a>(cx: &'a mut Cx<'_>, name: &[u8], fatal: bool)
 		exists(found.view())
 	};
 	let install_folder = |cx: &mut Cx<'_>, set: fn(&mut [u8]) -> bool| {
-		let mut folder = FixedString::<max_path>::new();
+		let mut folder = FixedString::<MAX_PATH>::new();
 		if !set(folder.data_mut()) {
-			cx.ui.error(cx.gs, cx.es, error_installation, 1);
+			cx.ui.error(cx.gs, cx.es, ERROR_INSTALLATION, 1);
 		}
 		let n = folder.size();
 		if n == 0 || folder[n - 1] != b'\\' {
@@ -322,28 +322,28 @@ pub fn resolve_before_scenario<'a>(cx: &'a mut Cx<'_>, name: &[u8], fatal: bool)
 	cx.gs.resolved_before_scenario.assign(&file);
 	if fatal {
 		text_param_string(cx.es, 0, name, -1, -1);
-		cx.ui.error(cx.gs, cx.es, error_not_found, 1);
+		cx.ui.error(cx.gs, cx.es, ERROR_NOT_FOUND, 1);
 	}
 	cx.gs.resolved_before_scenario.view()
 }
 
 /// The Adler-32 of the file at `path`, 1 for one that cannot be opened.
 pub fn file_adler32(path: &[u8]) -> u32 {
-	const block_size: u32 = 0x1000;
-	const base: u32 = 65521;
-	let mut block = vec![0u8; block_size as usize];
+	const BLOCK_SIZE: u32 = 0x1000;
+	const BASE: u32 = 65521;
+	let mut block = vec![0u8; BLOCK_SIZE as usize];
 	let mut sum: u32 = 1;
-	if let Some(mut stream) = fopen(path, str_rb.get()) {
+	if let Some(mut stream) = fopen(path, STR_RB.get()) {
 		loop {
-			let n = fread(&mut block, 1, block_size, &mut stream);
+			let n = fread(&mut block, 1, BLOCK_SIZE, &mut stream);
 			if n == 0 {
 				break;
 			}
 			let mut a = sum & 0xffff;
 			let mut b = sum >> 16;
 			for &byte in &block[..n as usize] {
-				a = (u32::from(byte) + a) % base;
-				b = (b + a) % base;
+				a = (u32::from(byte) + a) % BASE;
+				b = (b + a) % BASE;
 			}
 			sum = b << 16 | a;
 		}
@@ -392,7 +392,7 @@ mod tests {
 
 	#[test]
 	fn install_folders_need_room_for_their_nul() {
-		let mut buffer = [0xffu8; max_path];
+		let mut buffer = [0xffu8; MAX_PATH];
 		assert!(civ3_folder(&mut buffer));
 		assert_eq!(cstr::view(&buffer), INSTALL);
 		assert!(ptw_folder(&mut buffer));

@@ -14,7 +14,7 @@ use crate::state::UiCx;
 
 /// jgl's IsRGB565, which picks each colour's form: 1 for RGB565, else
 /// RGB555. The top bit makes it a colour, not a palette index.
-const black: u32 = 0x8000_0000;
+const BLACK: u32 = 0x8000_0000;
 
 #[derive(Clone, Copy)]
 struct Colour {
@@ -22,19 +22,19 @@ struct Colour {
 	rgb555: u32,
 }
 
-const green: Colour = Colour {
+const GREEN: Colour = Colour {
 	rgb565: 0x8000_07e0,
 	rgb555: 0x8000_03e0,
 };
-const yellow: Colour = Colour {
+const YELLOW: Colour = Colour {
 	rgb565: 0x8000_ffe0,
 	rgb555: 0x8000_7fe0,
 };
-const red: Colour = Colour {
+const RED: Colour = Colour {
 	rgb565: 0x8000_f800,
 	rgb555: 0x8000_7c00,
 };
-const white: Colour = Colour {
+const WHITE: Colour = Colour {
 	rgb565: 0x8000_ffff,
 	rgb555: 0x8000_7fff,
 };
@@ -49,7 +49,7 @@ fn colour(k: Colour) -> u32 {
 
 /// The type the original shifts its marks left for, by its Civilopedia
 /// entry, outside the scenario setup kind 2.
-const shifted_type: &[u8] = b"PRTO_Mech_Infantry";
+const SHIFTED_TYPE: &[u8] = b"PRTO_Mech_Infantry";
 
 /// The light of the moves left (0x005ba670), for a unit of the screen's
 /// player only, drawn at (x, y): the third of movement_led_sprites for none
@@ -111,14 +111,14 @@ pub fn unit_draw_health_bar(
 	let mut next = 0;
 	let army = |cx: &UiCx<'_>| {
 		let container = cx.gs.units[u].container;
-		find_unit(cx.gs, container).filter(|&a| Unit::has_ability(cx.gs, a, UnitType::army as i32))
+		find_unit(cx.gs, container).filter(|&a| Unit::has_ability(cx.gs, a, UnitType::ARMY as i32))
 	};
 	if army(cx).is_some() {
 		return;
 	}
 	let r#type = cx.gs.units[u].r#type;
 	let entry = civ3_game::state::scenario::unit_type(cx.gs, r#type).civilopedia_entry;
-	if !Game::has_setup_kind(cx.gs, 2) && entry.view() == shifted_type {
+	if !Game::has_setup_kind(cx.gs, 2) && entry.view() == SHIFTED_TYPE {
 		x -= 4;
 	}
 	let most = Unit::max_hit_points(cx.gs, u);
@@ -152,18 +152,18 @@ pub fn unit_draw_health_bar(
 	};
 	if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0 {
 		civ3_jgl::graphsy::is_rgb565();
-		fill_rect(cx, &bar, black);
+		fill_rect(cx, &bar, BLACK);
 		let mut step = bar;
 		let damage = cx.gs.units[u].damage;
 		let mut fill = if 3 * damage < most || damage == 0 {
-			colour(green)
+			colour(GREEN)
 		} else if 3 * damage < 2 * most {
-			colour(yellow)
+			colour(YELLOW)
 		} else {
-			colour(red)
+			colour(RED)
 		};
 		if most - damage <= 1 {
-			fill = colour(red);
+			fill = colour(RED);
 		}
 		let mut n = hp_left.min(0x14);
 		while n > 0 {
@@ -175,19 +175,19 @@ pub fn unit_draw_health_bar(
 		let mut bonus = 0;
 		if let Some(a) = army(cx) {
 			bonus = Unit::fortification_bonus(cx.gs, a);
-		} else if civ3_game::state::scenario::unit_type(cx.gs, r#type).unit_class == UnitType::land
+		} else if civ3_game::state::scenario::unit_type(cx.gs, r#type).unit_class == UnitType::LAND
 		{
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			let t = civ3_game::state::map::tile_at(cx.gs, ux, uy);
 			if cx.gs.tiles[t].is_water() == 0
-				&& cx.gs.units[u].state == Unit::fortified
+				&& cx.gs.units[u].state == Unit::FORTIFIED
 				&& Unit::moves_left(cx.gs, u) > 0
 			{
 				bonus = cx.gs.scenario.rules.fortification_defence_bonus;
 			}
 		}
 		if bonus > 0 {
-			let frame = colour(white);
+			let frame = colour(WHITE);
 			cx.with_surface(surface, |calls, s| {
 				s.draw_frame_at(
 					calls.es(),
@@ -261,7 +261,7 @@ pub fn unit_draw_health_bar(
 				ly as u32,
 				(x + 8) as u32,
 				ly as u32,
-				colour(white),
+				colour(WHITE),
 			);
 		});
 		ly += 2;

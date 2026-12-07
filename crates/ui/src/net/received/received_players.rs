@@ -80,8 +80,8 @@ pub fn receive_unit_status(cx: &mut UiCx<'_>, message: &UnitStatusMessage) {
 /// players: each dword cleared and then or'ed with the message's, which
 /// sets it.
 pub fn receive_contacts(cx: &mut UiCx<'_>, message: &ContactsMessage) {
-	for p in 0..ContactsMessage::taken as usize {
-		for k in 0..ContactsMessage::taken as usize {
+	for p in 0..ContactsMessage::TAKEN as usize {
+		for k in 0..ContactsMessage::TAKEN as usize {
 			let contact = &mut cx.gs.players[p].contact[k];
 			*contact = 0;
 			*contact |= message.contact[p][k];
@@ -94,7 +94,7 @@ pub fn receive_contacts(cx: &mut UiCx<'_>, message: &ContactsMessage) {
 /// the turn's step abandons it: its size level and one.
 pub fn receive_abandon_city(cx: &mut UiCx<'_>, message: &AbandonCityMessage) {
 	let id = message.city;
-	let count = civ3_game::net::mp_object::MpAbandons::count as usize;
+	let count = civ3_game::net::mp_object::MpAbandons::COUNT as usize;
 	if cx.ui.net.mp_abandons.city[..count].contains(&id) {
 		return;
 	}

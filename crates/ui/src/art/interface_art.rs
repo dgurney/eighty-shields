@@ -4,7 +4,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::strings::read_decimal;
-use civ3_base::literals::source::{str_none, str_pedia_icons, str_pedia_icons_missing_entry};
+use civ3_base::literals::source::{STR_NONE, STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_base::text::cstr;
 use civ3_engine::drawing::DrawingFontTable;
 use civ3_engine::files::TextReader;
@@ -35,7 +35,7 @@ pub mod source_literals {
 		out
 	}
 
-	pub const interface_box_files: [[u8; 260]; 6] = [
+	pub const INTERFACE_BOX_FILES: [[u8; 260]; 6] = [
 		padded(b"art\\interface\\box right color.pcx"),
 		padded(b"art\\interface\\box right alpha.pcx"),
 		padded(b"art\\interface\\box left color.pcx"),
@@ -43,42 +43,42 @@ pub mod source_literals {
 		padded(b"art\\interface\\box trans color.pcx"),
 		padded(b"art\\interface\\box trans alpha.pcx"),
 	];
-	pub const str_art_global_warming: &[u8] = b"art\\interface\\GlobalWarming.pcx";
-	pub const str_button_alpha: &[u8] = b"art\\interface\\ButtonAlpha.pcx";
-	pub const str_city_destroyed: &[u8] = b"art\\Cities\\destroy.pcx";
-	pub const str_console_buttons: &[u8] = b"art\\interface\\consoleButtons.pcx";
-	pub const str_cycle_alpha: &[u8] = b"art\\interface\\x_cycle button alpha.pcx";
-	pub const str_cycle_normal: &[u8] = b"art\\interface\\x_cycle button normal.pcx";
-	pub const str_cycle_rollover: &[u8] = b"art\\interface\\x_cycle button rollover.pcx";
-	pub const str_cycle_select: &[u8] = b"art\\interface\\x_cycle button select.pcx";
-	pub const str_domestic_icons_aux: &[u8] = b"art\\Advisors\\domestic_icons_aux.pcx";
-	pub const str_explosion_palette: &[u8] = b"Art\\ExplosionPalette.pcx";
-	pub const str_foreign_tabs: &[u8] = b"art\\Advisors\\foreignTAB.pcx";
-	pub const str_game_end: &[u8] = b"art\\interface\\gameEnd.pcx";
-	pub const str_highlighted_buttons: &[u8] = b"art\\interface\\HighlightedButtons.pcx";
-	pub const str_interface_labels: &[u8] = b"INTERFACE_LABELS";
-	pub const str_menu_buttons: &[u8] = b"art\\interface\\menuButtons.pcx";
-	pub const str_menu_buttons_alpha: &[u8] = b"art\\interface\\menuButtonsAlpha.pcx";
-	pub const str_more_civs_button: &[u8] = b"art\\Advisors\\MoreCivs_but.pcx";
-	pub const str_movement_leds: &[u8] = b"art\\interface\\MovementLED.pcx";
-	pub const str_next_turn_alpha: &[u8] = b"art\\interface\\nextturn states alpha.pcx";
-	pub const str_next_turn_color: &[u8] = b"art\\interface\\nextturn states color.pcx";
-	pub const str_norm_buttons: &[u8] = b"art\\interface\\NormButtons.pcx";
-	pub const str_planes: &[u8] = b"art\\units\\planes.pcx";
-	pub const str_player_list_arrow_alpha: &[u8] =
+	pub const STR_ART_GLOBAL_WARMING: &[u8] = b"art\\interface\\GlobalWarming.pcx";
+	pub const STR_BUTTON_ALPHA: &[u8] = b"art\\interface\\ButtonAlpha.pcx";
+	pub const STR_CITY_DESTROYED: &[u8] = b"art\\Cities\\destroy.pcx";
+	pub const STR_CONSOLE_BUTTONS: &[u8] = b"art\\interface\\consoleButtons.pcx";
+	pub const STR_CYCLE_ALPHA: &[u8] = b"art\\interface\\x_cycle button alpha.pcx";
+	pub const STR_CYCLE_NORMAL: &[u8] = b"art\\interface\\x_cycle button normal.pcx";
+	pub const STR_CYCLE_ROLLOVER: &[u8] = b"art\\interface\\x_cycle button rollover.pcx";
+	pub const STR_CYCLE_SELECT: &[u8] = b"art\\interface\\x_cycle button select.pcx";
+	pub const STR_DOMESTIC_ICONS_AUX: &[u8] = b"art\\Advisors\\domestic_icons_aux.pcx";
+	pub const STR_EXPLOSION_PALETTE: &[u8] = b"Art\\ExplosionPalette.pcx";
+	pub const STR_FOREIGN_TABS: &[u8] = b"art\\Advisors\\foreignTAB.pcx";
+	pub const STR_GAME_END: &[u8] = b"art\\interface\\gameEnd.pcx";
+	pub const STR_HIGHLIGHTED_BUTTONS: &[u8] = b"art\\interface\\HighlightedButtons.pcx";
+	pub const STR_INTERFACE_LABELS: &[u8] = b"INTERFACE_LABELS";
+	pub const STR_MENU_BUTTONS: &[u8] = b"art\\interface\\menuButtons.pcx";
+	pub const STR_MENU_BUTTONS_ALPHA: &[u8] = b"art\\interface\\menuButtonsAlpha.pcx";
+	pub const STR_MORE_CIVS_BUTTON: &[u8] = b"art\\Advisors\\MoreCivs_but.pcx";
+	pub const STR_MOVEMENT_LEDS: &[u8] = b"art\\interface\\MovementLED.pcx";
+	pub const STR_NEXT_TURN_ALPHA: &[u8] = b"art\\interface\\nextturn states alpha.pcx";
+	pub const STR_NEXT_TURN_COLOR: &[u8] = b"art\\interface\\nextturn states color.pcx";
+	pub const STR_NORM_BUTTONS: &[u8] = b"art\\interface\\NormButtons.pcx";
+	pub const STR_PLANES: &[u8] = b"art\\units\\planes.pcx";
+	pub const STR_PLAYER_LIST_ARROW_ALPHA: &[u8] =
 		b"art\\multiplayer\\x_playerlist arrow_alpha.pcx";
-	pub const str_player_list_arrows_rollover: &[u8] =
+	pub const STR_PLAYER_LIST_ARROWS_ROLLOVER: &[u8] =
 		b"art\\multiplayer\\x_playerlist arrows rollover.pcx";
-	pub const str_player_list_arrows_select: &[u8] =
+	pub const STR_PLAYER_LIST_ARROWS_SELECT: &[u8] =
 		b"art\\multiplayer\\x_playerlist arrows select.pcx";
-	pub const str_player_list_bar: &[u8] = b"art\\multiplayer\\x_playerlist bar.pcx";
-	pub const str_player_list_parts: &[u8] = b"art\\multiplayer\\x_playerlist parts.pcx";
-	pub const str_rollover_buttons: &[u8] = b"art\\interface\\RollOverButtons.pcx";
-	pub const str_small_planes: &[u8] = b"art\\units\\s_planes.pcx";
-	pub const str_unit_actions: &[u8] = b"UNIT_ACTIONS";
-	pub const str_units_32: &[u8] = b"Art\\units\\units_32.PCX";
-	civ3_base::string!(pub str_city_icons_file_text = b"art\\Cities\\city icons.pcx");
-	civ3_base::string!(pub str_main_gui_labels = b"text\\labels.txt");
+	pub const STR_PLAYER_LIST_BAR: &[u8] = b"art\\multiplayer\\x_playerlist bar.pcx";
+	pub const STR_PLAYER_LIST_PARTS: &[u8] = b"art\\multiplayer\\x_playerlist parts.pcx";
+	pub const STR_ROLLOVER_BUTTONS: &[u8] = b"art\\interface\\RollOverButtons.pcx";
+	pub const STR_SMALL_PLANES: &[u8] = b"art\\units\\s_planes.pcx";
+	pub const STR_UNIT_ACTIONS: &[u8] = b"UNIT_ACTIONS";
+	pub const STR_UNITS_32: &[u8] = b"Art\\units\\units_32.PCX";
+	civ3_base::string!(pub STR_CITY_ICONS_FILE_TEXT = b"art\\Cities\\city icons.pcx");
+	civ3_base::string!(pub STR_MAIN_GUI_LABELS = b"text\\labels.txt");
 }
 
 /// The texts of a reader's line: an empty one where it reads none, where
@@ -87,12 +87,12 @@ pub(crate) fn line_or_empty(line: Option<&[u8]>) -> Vec<u8> {
 	line.map_or_else(Vec::new, <[u8]>::to_vec)
 }
 
-const culture_groups: [&[u8]; 5] = [b"AMER", b"EURO", b"ROMAN", b"MIDEAST", b"ASIAN"];
+const CULTURE_GROUPS: [&[u8]; 5] = [b"AMER", b"EURO", b"ROMAN", b"MIDEAST", b"ASIAN"];
 
 /// The font table's static constructor and its exit destructor.
 pub fn font_table_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	cx.ui.font_table = DrawingFontTable::default();
-	at_exit(cx, ExitDestroyer::font_table_static_destroy)
+	at_exit(cx, ExitDestroyer::FontTableStaticDestroy)
 }
 
 pub fn font_table_static_destroy(cx: &mut UiCx<'_>) {
@@ -105,7 +105,7 @@ pub fn font_table_static_destroy(cx: &mut UiCx<'_>) {
 pub fn startup_load_art(cx: &mut UiCx<'_>) {
 	crate::screens::front_end::title_load_art(cx);
 	cx.gs.scenario.explosion_palette = None;
-	let path = Art::resolve(cx, source_literals::str_explosion_palette);
+	let path = Art::resolve(cx, source_literals::STR_EXPLOSION_PALETTE);
 	let mut tables = cx.gs.scenario.explosion_palette.take();
 	shade_tables_make(cx, &mut tables, &path);
 	cx.gs.scenario.explosion_palette = tables;
@@ -139,7 +139,7 @@ pub fn cities_load_art(cx: &mut UiCx<'_>) {
 fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	for group in 0..5u32 {
 		let mut name = b"Art\\Cities\\r".to_vec();
-		name.extend_from_slice(culture_groups[group as usize]);
+		name.extend_from_slice(CULTURE_GROUPS[group as usize]);
 		name.extend_from_slice(b".pcx");
 		cx.es.temp_str.assign(&name);
 		let temp = cx.es.temp_str.view().to_vec();
@@ -156,7 +156,7 @@ fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 			}
 		}
 		let mut name = b"Art\\Cities\\".to_vec();
-		name.extend_from_slice(culture_groups[group as usize]);
+		name.extend_from_slice(CULTURE_GROUPS[group as usize]);
 		name.extend_from_slice(b"WALL.pcx");
 		cx.es.temp_str.assign(&name);
 		let temp = cx.es.temp_str.view().to_vec();
@@ -172,7 +172,7 @@ fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 			}
 		}
 	}
-	let path = Art::resolve(cx, source_literals::str_city_destroyed);
+	let path = Art::resolve(cx, source_literals::STR_CITY_DESTROYED);
 	if Art::changed(&path, &mut cx.ui.loaded_city_destroyed) {
 		art.read(cx, &path);
 		let (h, w) = (art.height(cx), art.width(cx) / 3);
@@ -195,7 +195,7 @@ pub fn units_load_art(cx: &mut UiCx<'_>) {
 fn units_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	units_free_icons(cx);
 	if cx.gs.scenario.unit_type_count != 0 {
-		let path = Art::resolve(cx, source_literals::str_units_32);
+		let path = Art::resolve(cx, source_literals::STR_UNITS_32);
 		art.read(cx, &path);
 		art.transparent(cx);
 		let (across, down) = (art.width(cx) / 0x21, art.height(cx) / 0x21);
@@ -221,8 +221,8 @@ fn units_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 		art.release(cx);
 	}
 	for (name, small) in [
-		(source_literals::str_planes, false),
-		(source_literals::str_small_planes, true),
+		(source_literals::STR_PLANES, false),
+		(source_literals::STR_SMALL_PLANES, true),
 	] {
 		let path = Art::resolve(cx, name);
 		art.read(cx, &path);
@@ -259,7 +259,7 @@ pub fn domestic_load_aux_icon(cx: &mut UiCx<'_>) {
 }
 
 fn domestic_load_aux_icon_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	let path = Art::resolve(cx, source_literals::str_domestic_icons_aux);
+	let path = Art::resolve(cx, source_literals::STR_DOMESTIC_ICONS_AUX);
 	if !Art::changed(&path, &mut cx.ui.loaded_domestic_aux_icon) {
 		return;
 	}
@@ -278,7 +278,7 @@ pub fn foreign_advisor_load_art(cx: &mut UiCx<'_>) {
 }
 
 fn foreign_advisor_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	let path = Art::resolve(cx, source_literals::str_foreign_tabs);
+	let path = Art::resolve(cx, source_literals::STR_FOREIGN_TABS);
 	if Art::changed(&path, &mut cx.ui.loaded_foreign_tabs) {
 		art.read(cx, &path);
 		art.transparent(cx);
@@ -292,7 +292,7 @@ fn foreign_advisor_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 		art.cut(cx, deals, 0x1c0, 0, 0xe0, 0xed, 1);
 		art.release(cx);
 	}
-	let path = Art::resolve(cx, source_literals::str_more_civs_button);
+	let path = Art::resolve(cx, source_literals::STR_MORE_CIVS_BUTTON);
 	if Art::changed(&path, &mut cx.ui.loaded_more_civs_button) {
 		art.read(cx, &path);
 		for k in 0..3 {
@@ -334,7 +334,7 @@ pub fn movement_leds_load(cx: &mut UiCx<'_>) {
 }
 
 fn movement_leds_load_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	let path = Art::resolve(cx, source_literals::str_movement_leds);
+	let path = Art::resolve(cx, source_literals::STR_MOVEMENT_LEDS);
 	if !Art::changed(&path, &mut cx.ui.loaded_movement_leds) {
 		return;
 	}
@@ -375,7 +375,7 @@ pub fn improvement_art_load(cx: &mut UiCx<'_>, file: Option<&[u8]>) {
 
 fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mut TextReader) {
 	reader.init(0x400);
-	let name = file.unwrap_or(str_pedia_icons).to_vec();
+	let name = file.unwrap_or(STR_PEDIA_ICONS).to_vec();
 	improvement_art_free(cx);
 	let count = cx.gs.scenario.building_count;
 	if count != 0 {
@@ -392,11 +392,11 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 		let entry = cx.es.temp_str.view().to_vec();
 		let path = Scenario::resolve(&mut cx.rules(), &name, true).to_vec();
 		if reader.open(cx.es, Some(&path), Some(&entry)) {
-			let list = Scenario::resolve(&mut cx.rules(), str_pedia_icons, true).to_vec();
+			let list = Scenario::resolve(&mut cx.rules(), STR_PEDIA_ICONS, true).to_vec();
 			text_param_string(cx.es, 0, &list, -1, -1);
 			text_param_string(cx.es, 1, &entry, -1, -1);
-			error_message(cx, str_pedia_icons_missing_entry, 1);
-			ImprovementArt::init(cx, k, ImprovementArt::single, k);
+			error_message(cx, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
+			ImprovementArt::init(cx, k, ImprovementArt::SINGLE, k);
 			k += 1;
 			continue;
 		}
@@ -404,20 +404,20 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 		match &kind[..] {
 			b"SINGLE" => {
 				let line = line_or_empty(reader.read_line());
-				let first = init(cx, reader, ImprovementArt::single, k, line);
+				let first = init(cx, reader, ImprovementArt::SINGLE, k, line);
 				names(cx, reader, k, first, 1);
 				record(cx, k).unknown_08 = 0;
 			}
 			b"ERA" => {
 				let line = line_or_empty(reader.read_line());
-				let first = init(cx, reader, ImprovementArt::by_era, k, line);
+				let first = init(cx, reader, ImprovementArt::BY_ERA, k, line);
 				let eras = cx.gs.scenario.era_count;
 				names(cx, reader, k, first, eras);
 			}
 			b"CULTURE" => {
 				let line = line_or_empty(reader.read_line());
-				let first = init(cx, reader, ImprovementArt::by_culture, k, line);
-				names(cx, reader, k, first, ImprovementArt::cultures as i32);
+				let first = init(cx, reader, ImprovementArt::BY_CULTURE, k, line);
+				names(cx, reader, k, first, ImprovementArt::CULTURES as i32);
 			}
 			_ => {}
 		}
@@ -449,7 +449,7 @@ fn init(cx: &mut UiCx<'_>, reader: &mut TextReader, kind: i32, k: i32, at: Vec<u
 /// A name kept: none ("") for a line that starts with '#' or is empty.
 fn keep(at: &[u8]) -> Vec<u8> {
 	match at.first() {
-		None | Some(b'#') | Some(0) => str_none.to_vec(),
+		None | Some(b'#') | Some(0) => STR_NONE.to_vec(),
 		Some(_) => cstr::view(at).to_vec(),
 	}
 }
@@ -493,9 +493,9 @@ impl ImprovementArt {
 		r.number = number;
 		r.unknown_08 = -1;
 		let count = match kind {
-			ImprovementArt::single => Some(1),
-			ImprovementArt::by_era => (eras != 0).then_some(eras.max(0) as usize),
-			ImprovementArt::by_culture => Some(ImprovementArt::cultures as usize),
+			ImprovementArt::SINGLE => Some(1),
+			ImprovementArt::BY_ERA => (eras != 0).then_some(eras.max(0) as usize),
+			ImprovementArt::BY_CULTURE => Some(ImprovementArt::CULTURES as usize),
 			_ => None,
 		};
 		if let Some(count) = count {
@@ -513,13 +513,13 @@ impl ImprovementArt {
 		let at_least_0 = |v: i32| if v < 1 { 0u32 } else { v as u32 };
 		let kind = record(cx, k).kind;
 		let index = match kind {
-			ImprovementArt::single => 0,
-			ImprovementArt::by_era => at_least_0(cx.gs.players[player as u32 as usize].era),
-			ImprovementArt::by_culture => {
+			ImprovementArt::SINGLE => 0,
+			ImprovementArt::BY_ERA => at_least_0(cx.gs.players[player as u32 as usize].era),
+			ImprovementArt::BY_CULTURE => {
 				let race = cx.gs.players[player as u32 as usize].race;
 				at_least_0(scenario::civilization(cx.gs, race).culture_group)
 			}
-			_ => return str_none.to_vec(),
+			_ => return STR_NONE.to_vec(),
 		};
 		let r = record(cx, k);
 		let table = if large { &r.large } else { &r.small };
@@ -527,7 +527,7 @@ impl ImprovementArt {
 			.as_ref()
 			.and_then(|t| t.get(index as usize))
 			.and_then(|name| name.clone())
-			.unwrap_or_else(|| str_none.to_vec())
+			.unwrap_or_else(|| STR_NONE.to_vec())
 	}
 
 	/// (0x0054bde0) Record `k`'s icon for `player`: the picture its path
@@ -538,7 +538,7 @@ impl ImprovementArt {
 		let mut surface = Surface::new(cx);
 		let path = ImprovementArt::path(cx, k, player, large);
 		let file = Scenario::resolve(&mut cx.rules(), &path, true).to_vec();
-		surface.read_pcx(cx, &file, None, 0, 0x100, Surface::own_palette_mode);
+		surface.read_pcx(cx, &file, None, 0, 0x100, Surface::OWN_PALETTE_MODE);
 		let size = if large { 0x80 } else { 0x20 };
 		let sprite = record(cx, k).sprite.0;
 		copy_from(cx, sprite, &mut surface, 0, 0, size, size, 1, 1);
@@ -562,7 +562,7 @@ impl MainGui {
 	}
 
 	fn load_art_with(cx: &mut UiCx<'_>, id: WindowId, art: &mut Art, reader: &mut TextReader) {
-		let labels = Art::resolve(cx, source_literals::str_main_gui_labels.get());
+		let labels = Art::resolve(cx, source_literals::STR_MAIN_GUI_LABELS.get());
 		if Art::changed(
 			&labels,
 			&mut cx.ui.windows.part_mut::<MainGui>(id).loaded_labels,
@@ -574,7 +574,7 @@ impl MainGui {
 			if !reader.open(
 				cx.es,
 				Some(&labels),
-				Some(source_literals::str_interface_labels),
+				Some(source_literals::STR_INTERFACE_LABELS),
 			) {
 				for k in 0..26 {
 					let line = line_or_empty(reader.read_line());
@@ -584,7 +584,7 @@ impl MainGui {
 			if !reader.open(
 				cx.es,
 				Some(&labels),
-				Some(source_literals::str_unit_actions),
+				Some(source_literals::STR_UNIT_ACTIONS),
 			) {
 				for k in 0..59 {
 					let line = line_or_empty(reader.read_line());
@@ -614,32 +614,32 @@ impl MainGui {
 			art.read(cx, &path);
 			true
 		};
-		if load(cx, art, source_literals::str_menu_buttons, |g| {
+		if load(cx, art, source_literals::STR_MENU_BUTTONS, |g| {
 			&mut g.loaded_menu_buttons[0]
 		}) {
 			for row in 0..3u32 {
 				let y = 1 + row as i32 * 0x3c;
-				let s = image(cx, MainGui::menu_first_images + row);
+				let s = image(cx, MainGui::MENU_FIRST_IMAGES + row);
 				art.cut(cx, s, 1, y, 0x24, 0x1e, 0);
-				let s = image(cx, MainGui::menu_second_images + row);
+				let s = image(cx, MainGui::MENU_SECOND_IMAGES + row);
 				art.cut(cx, s, 0x25, y, 0x24, 0x1e, 0);
-				let s = image(cx, MainGui::menu_third_images + row);
+				let s = image(cx, MainGui::MENU_THIRD_IMAGES + row);
 				art.cut(cx, s, 0x4a, y, 0x22, 0x1e, 0);
 			}
 			art.release(cx);
 		}
-		if load(cx, art, source_literals::str_menu_buttons_alpha, |g| {
+		if load(cx, art, source_literals::STR_MENU_BUTTONS_ALPHA, |g| {
 			&mut g.loaded_menu_buttons[1]
 		}) {
-			let s = image(cx, MainGui::menu_alpha_images);
+			let s = image(cx, MainGui::MENU_ALPHA_IMAGES);
 			art.cut(cx, s, 1, 1, 0x24, 0x1e, 0);
-			let s = image(cx, MainGui::menu_alpha_images + 1);
+			let s = image(cx, MainGui::MENU_ALPHA_IMAGES + 1);
 			art.cut(cx, s, 0x25, 1, 0x24, 0x1e, 0);
-			let s = image(cx, MainGui::menu_alpha_images + 2);
+			let s = image(cx, MainGui::MENU_ALPHA_IMAGES + 2);
 			art.cut(cx, s, 0x4a, 1, 0x22, 0x1e, 0);
 			art.release(cx);
 		}
-		let boxes = source_literals::interface_box_files;
+		let boxes = source_literals::INTERFACE_BOX_FILES;
 		for k in 0..6u32 {
 			let path = Art::resolve(cx, cstr::view(&boxes[k as usize]));
 			if !Art::changed(&path, &mut gui_of(cx, id).loaded_boxes[k as usize]) {
@@ -647,20 +647,20 @@ impl MainGui {
 			}
 			art.read(cx, &path);
 			let (h, w) = (art.height(cx), art.width(cx));
-			let s = image(cx, MainGui::box_images + k);
+			let s = image(cx, MainGui::BOX_IMAGES + k);
 			art.cut(cx, s, 0, 0, w, h, 0);
 			art.release(cx);
 		}
 		for (name, which, first) in [
 			(
-				source_literals::str_next_turn_color,
+				source_literals::STR_NEXT_TURN_COLOR,
 				0usize,
-				MainGui::next_turn_images,
+				MainGui::NEXT_TURN_IMAGES,
 			),
 			(
-				source_literals::str_next_turn_alpha,
+				source_literals::STR_NEXT_TURN_ALPHA,
 				1,
-				MainGui::next_turn_alpha_images,
+				MainGui::NEXT_TURN_ALPHA_IMAGES,
 			),
 		] {
 			let path = Art::resolve(cx, name);
@@ -677,19 +677,19 @@ impl MainGui {
 		}
 		for (name, which, first) in [
 			(
-				source_literals::str_norm_buttons,
+				source_literals::STR_NORM_BUTTONS,
 				0usize,
-				MainGui::command_images,
+				MainGui::COMMAND_IMAGES,
 			),
 			(
-				source_literals::str_rollover_buttons,
+				source_literals::STR_ROLLOVER_BUTTONS,
 				2,
-				MainGui::command_images + MainGui::command_row,
+				MainGui::COMMAND_IMAGES + MainGui::COMMAND_ROW,
 			),
 			(
-				source_literals::str_highlighted_buttons,
+				source_literals::STR_HIGHLIGHTED_BUTTONS,
 				3,
-				MainGui::command_images + 2 * MainGui::command_row,
+				MainGui::COMMAND_IMAGES + 2 * MainGui::COMMAND_ROW,
 			),
 		] {
 			let path = Art::resolve(cx, name);
@@ -698,44 +698,44 @@ impl MainGui {
 			}
 			art.read(cx, &path);
 			let (w, h) = (art.width(cx) / 8, art.height(cx) / 10);
-			for k in 0..MainGui::command_row {
+			for k in 0..MainGui::COMMAND_ROW {
 				let s = image(cx, first + k);
 				art.cut(cx, s, (k % 8) as i32 * w, (k / 8) as i32 * h, w, h, 0);
 			}
 			art.release(cx);
 		}
-		if load(cx, art, source_literals::str_button_alpha, |g| {
+		if load(cx, art, source_literals::STR_BUTTON_ALPHA, |g| {
 			&mut g.loaded_buttons[1]
 		}) {
 			let (w, h) = (art.width(cx) / 8, art.height(cx) / 10);
-			let s = image(cx, MainGui::alpha_image);
+			let s = image(cx, MainGui::ALPHA_IMAGE);
 			art.cut(cx, s, 0, 0, w, h, 0);
 			art.release(cx);
 		}
-		if load(cx, art, source_literals::str_art_global_warming, |g| {
+		if load(cx, art, source_literals::STR_ART_GLOBAL_WARMING, |g| {
 			&mut g.loaded_global_warming
 		}) {
 			for k in 0..3u32 {
-				let s = image(cx, MainGui::global_warming_images + k);
+				let s = image(cx, MainGui::GLOBAL_WARMING_IMAGES + k);
 				art.cut(cx, s, 1 + k as i32 * 0x25, 1, 0x24, 0x24, 1);
 			}
 			art.release(cx);
 		}
-		let path = Art::resolve(cx, source_literals::str_game_end);
+		let path = Art::resolve(cx, source_literals::STR_GAME_END);
 		art.read(cx, &path);
 		let s = gui_of(cx, id).game_end_image.0;
 		art.cut(cx, s, 0, 0, 0xff, 0x2e, 1);
-		let path = Art::resolve(cx, source_literals::str_console_buttons);
+		let path = Art::resolve(cx, source_literals::STR_CONSOLE_BUTTONS);
 		art.read(cx, &path);
 		for k in 0..3u32 {
-			let s = image(cx, MainGui::console_images + k);
+			let s = image(cx, MainGui::CONSOLE_IMAGES + k);
 			art.cut(cx, s, 1 + k as i32 * 0x10, 1, 0xf, 0xf, 1);
 		}
 		let cycle_files = [
-			source_literals::str_cycle_normal,
-			source_literals::str_cycle_rollover,
-			source_literals::str_cycle_select,
-			source_literals::str_cycle_alpha,
+			source_literals::STR_CYCLE_NORMAL,
+			source_literals::STR_CYCLE_ROLLOVER,
+			source_literals::STR_CYCLE_SELECT,
+			source_literals::STR_CYCLE_ALPHA,
 		];
 		for k in 0..4u32 {
 			let path = Art::resolve(cx, cycle_files[k as usize]);
@@ -743,7 +743,7 @@ impl MainGui {
 				continue;
 			}
 			art.read(cx, &path);
-			let part = |cx: &mut UiCx<'_>, n: u32| image(cx, MainGui::cycle_images + 4 * n + k);
+			let part = |cx: &mut UiCx<'_>, n: u32| image(cx, MainGui::CYCLE_IMAGES + 4 * n + k);
 			let s = part(cx, 0);
 			art.cut(cx, s, 0x3a, 0x1d, 0xe, 0x1c, 1);
 			let s = part(cx, 1);
@@ -757,8 +757,8 @@ impl MainGui {
 			}
 			art.release(cx);
 		}
-		let list = |cx: &mut UiCx<'_>, k: u32| image(cx, MainGui::player_list_images + k);
-		if load(cx, art, source_literals::str_player_list_parts, |g| {
+		let list = |cx: &mut UiCx<'_>, k: u32| image(cx, MainGui::PLAYER_LIST_IMAGES + k);
+		if load(cx, art, source_literals::STR_PLAYER_LIST_PARTS, |g| {
 			&mut g.loaded_player_list_parts
 		}) {
 			let s = list(cx, 0);
@@ -775,7 +775,7 @@ impl MainGui {
 			art.cut(cx, s, 0x2b, 0x32, 0x28, 0x1e, 1);
 			art.release(cx);
 		}
-		if load(cx, art, source_literals::str_player_list_bar, |g| {
+		if load(cx, art, source_literals::STR_PLAYER_LIST_BAR, |g| {
 			&mut g.loaded_player_list_bar
 		}) {
 			let s = list(cx, 11);
@@ -784,14 +784,14 @@ impl MainGui {
 		}
 		for (name, which, left, right, flag) in [
 			(
-				source_literals::str_player_list_arrow_alpha,
+				source_literals::STR_PLAYER_LIST_ARROW_ALPHA,
 				0usize,
 				10u32,
 				9u32,
 				0u32,
 			),
-			(source_literals::str_player_list_arrows_rollover, 1, 7, 4, 1),
-			(source_literals::str_player_list_arrows_select, 2, 8, 5, 1),
+			(source_literals::STR_PLAYER_LIST_ARROWS_ROLLOVER, 1, 7, 4, 1),
+			(source_literals::STR_PLAYER_LIST_ARROWS_SELECT, 2, 8, 5, 1),
 		] {
 			let path = Art::resolve(cx, name);
 			if !Art::changed(&path, &mut gui_of(cx, id).loaded_player_list_arrows[which]) {

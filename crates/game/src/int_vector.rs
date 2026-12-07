@@ -205,20 +205,20 @@ pub fn int_vector_at(v: &mut IntVector, i: u32) -> &mut i32 {
 // original's call of _CxxThrowException (0x0064aa07): the vectors'
 // (0x00576da0), the lava's (0x004f73b0) and the military advisor's unit
 // rows' (0x005772a0), whose copies of it differ only in their unwind tables.
-const str_invalid_vector_subscript: &str = "invalid vector<T> subscript";
+const STR_INVALID_VECTOR_SUBSCRIPT: &str = "invalid vector<T> subscript";
 
 fn throw_out_of_range(thrown: DiagnosticSite) -> ! {
-	uncaught_throw_at(thrown, "std::out_of_range", str_invalid_vector_subscript)
+	uncaught_throw_at(thrown, "std::out_of_range", STR_INVALID_VECTOR_SUBSCRIPT)
 }
 
 pub fn vector_out_of_range() -> ! {
-	throw_out_of_range(DiagnosticSite::vector_subscript_throw)
+	throw_out_of_range(DiagnosticSite::VectorSubscriptThrow)
 }
 pub fn lava_out_of_range() -> ! {
-	throw_out_of_range(DiagnosticSite::lava_subscript_throw)
+	throw_out_of_range(DiagnosticSite::LavaSubscriptThrow)
 }
 pub fn unit_rows_out_of_range() -> ! {
-	throw_out_of_range(DiagnosticSite::unit_row_subscript_throw)
+	throw_out_of_range(DiagnosticSite::UnitRowSubscriptThrow)
 }
 
 #[cfg(test)]

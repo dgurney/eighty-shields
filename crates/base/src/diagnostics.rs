@@ -9,13 +9,12 @@ use civ3_core::log::fatal;
 /// functions that make the exception objects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
-#[allow(non_camel_case_types)]
 pub enum DiagnosticSite {
-	vector_subscript_throw = 0x0057_6da0,
-	lava_subscript_throw = 0x004f_73b0,
-	unit_row_subscript_throw = 0x0057_72a0,
-	flavor_version_throw = 0x0052_cd79,
-	flavors_version_throw = 0x0052_d31d,
+	VectorSubscriptThrow = 0x0057_6da0,
+	LavaSubscriptThrow = 0x004f_73b0,
+	UnitRowSubscriptThrow = 0x0057_72a0,
+	FlavorVersionThrow = 0x0052_cd79,
+	FlavorsVersionThrow = 0x0052_d31d,
 }
 
 impl DiagnosticSite {
@@ -66,7 +65,7 @@ mod tests {
 		"fatal: Uncaught C++ exception at 0052cd79: class std::runtime_error (bad version)",
 		{
 			uncaught_throw_at(
-				DiagnosticSite::flavor_version_throw,
+				DiagnosticSite::FlavorVersionThrow,
 				"class std::runtime_error",
 				"bad version",
 			);

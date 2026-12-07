@@ -41,24 +41,24 @@ impl Tutorial {
 	// first move, irrigation, mines, roads, a strategic resource, a
 	// strategic luxury, connecting cities, the first military unit, one
 	// city, civil disorder, ships, air units, and the city screen's four.
-	pub const first_message: i32 = 0;
-	pub const good_city_site: i32 = 1;
-	pub const first_move: i32 = 6;
-	pub const irrigate: i32 = 7;
-	pub const mine: i32 = 8;
-	pub const road: i32 = 9;
-	pub const strategic_resource: i32 = 10;
-	pub const strategic_luxury: i32 = 11;
-	pub const connect_cities: i32 = 12;
-	pub const first_military_unit: i32 = 13;
-	pub const one_city: i32 = 14;
-	pub const civil_disorder: i32 = 15;
-	pub const ship: i32 = 16;
-	pub const air_unit: i32 = 17;
-	pub const first_city_management: i32 = 18;
-	pub const production_button: i32 = 19;
-	pub const shields: i32 = 20;
-	pub const citizens: i32 = 21;
+	pub const FIRST_MESSAGE: i32 = 0;
+	pub const GOOD_CITY_SITE: i32 = 1;
+	pub const FIRST_MOVE: i32 = 6;
+	pub const IRRIGATE: i32 = 7;
+	pub const MINE: i32 = 8;
+	pub const ROAD: i32 = 9;
+	pub const STRATEGIC_RESOURCE: i32 = 10;
+	pub const STRATEGIC_LUXURY: i32 = 11;
+	pub const CONNECT_CITIES: i32 = 12;
+	pub const FIRST_MILITARY_UNIT: i32 = 13;
+	pub const ONE_CITY: i32 = 14;
+	pub const CIVIL_DISORDER: i32 = 15;
+	pub const SHIP: i32 = 16;
+	pub const AIR_UNIT: i32 = 17;
+	pub const FIRST_CITY_MANAGEMENT: i32 = 18;
+	pub const PRODUCTION_BUTTON: i32 = 19;
+	pub const SHIELDS: i32 = 20;
+	pub const CITIZENS: i32 = 21;
 }
 
-pub const tutorial_block: SavedRange = saved!(Tutorial, "on", "given");
+pub const TUTORIAL_BLOCK: SavedRange = saved!(Tutorial, "on", "given");

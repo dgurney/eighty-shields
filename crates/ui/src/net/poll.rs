@@ -11,7 +11,7 @@ use civ3_engine::regions::UiRect;
 use civ3_game::interface::Interface;
 use civ3_game::net::meetings::MeetingKind;
 use civ3_game::net::message::{
-	MessageKind, guaranteed, head_size, sent_before_start, to_all, to_host, to_self,
+	GUARANTEED, HEAD_SIZE, MessageKind, TO_ALL, TO_HOST, TO_SELF, sent_before_start,
 };
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::{is_multiplayer, is_multiplayer_host};
@@ -34,10 +34,10 @@ use crate::net::session_messages::{
 use crate::popup::Popup;
 use crate::state::UiCx;
 
-const str_go_received: &[u8] = b"Go received by host.\n";
-const str_mp_client_resynch: &[u8] = b"MP_CLIENT_RESYNCH";
-const str_mp_resynch: &[u8] = b"MP_RESYNCH";
-const str_mp_turn_begin: &[u8] = b"MP_TURN_BEGIN";
+const STR_GO_RECEIVED: &[u8] = b"Go received by host.\n";
+const STR_MP_CLIENT_RESYNCH: &[u8] = b"MP_CLIENT_RESYNCH";
+const STR_MP_RESYNCH: &[u8] = b"MP_RESYNCH";
+const STR_MP_TURN_BEGIN: &[u8] = b"MP_TURN_BEGIN";
 
 /// The players' side of the network game's steps
 /// (`globals::mp_players_state`, the 0x2c bytes before the network object):
@@ -115,14 +115,14 @@ fn screen_player(cx: &UiCx<'_>) -> i32 {
 /// player.
 pub(crate) fn made<M: Message>(cx: &mut UiCx<'_>, kind: MessageKind) -> M {
 	let mut m = M::default();
-	crate::net::message::make(cx, m.head(), kind, M::size(), 0, to_all);
+	crate::net::message::make(cx, m.head(), kind, M::size(), 0, TO_ALL);
 	m
 }
 
 /// The message sent to `to` with the flag that every sender passes.
 pub(crate) fn send_to<M: Message>(cx: &mut UiCx<'_>, to: i32, m: &mut M) {
 	let body = m.body();
-	crate::net::layer_state::message_send(cx, to, m.head(), &body, guaranteed);
+	crate::net::layer_state::message_send(cx, to, m.head(), &body, GUARANTEED);
 }
 
 /// (MpObject::send_message_to_all) The message sent to every player once
@@ -133,7 +133,7 @@ pub(crate) fn send_to<M: Message>(cx: &mut UiCx<'_>, to: i32, m: &mut M) {
 pub fn send_message_to_all<M: Message>(cx: &mut UiCx<'_>, m: &mut M) {
 	let kind = m.head().kind;
 	if cx.gs.mp_object.started() || sent_kind_before_start(kind) {
-		send_to(cx, to_all, m);
+		send_to(cx, TO_ALL, m);
 	}
 }
 
@@ -145,129 +145,129 @@ pub(crate) fn sent_kind_before_start(kind: u32) -> bool {
 
 /// The kind of a head's word, where it is one.
 pub(crate) fn message_kind(kind: u32) -> Option<MessageKind> {
-	const kinds: [MessageKind; 0x73] = {
+	const KINDS: [MessageKind; 0x73] = {
 		use MessageKind::*;
 		[
-			setup_player,
-			setup_game,
-			setup_countdown,
-			setup_chat,
-			setup_leave,
-			setup_save,
-			setup_ignored,
-			setup_full,
-			go,
-			go_reply,
-			build_city,
-			step,
-			battle,
-			unit_moved,
-			production,
-			unit_command,
-			unit,
-			end_turn,
-			turn_begin,
-			goals,
-			work_tile,
-			unit_wake,
-			go_to,
-			rate_change,
-			queue_set,
-			city_name,
-			unit_set_state,
-			hurry,
-			latency,
-			specialist_type,
-			chat,
-			audience,
-			audience_reply,
-			end_audience,
-			accept_deal,
-			offer,
-			deal,
-			espionage,
-			unit_target,
-			unit_order,
-			save_game,
-			start_revolution,
-			government,
-			city_restore_order,
-			city_citizens,
-			city,
-			upgrade_all,
-			mobilization,
-			join,
-			leave_group,
-			governor,
-			air_action,
-			air_action,
-			relation,
-			end_deals,
-			war,
-			bounce_trespassers,
-			create_unit,
-			unit_action,
-			step_delay,
-			despawn,
-			abandon_city,
-			fortify_all,
-			wake_all,
-			unit_name,
-			city_rally,
-			sell_improvement,
-			defensive_bombard,
-			nuke,
-			missile_tile,
-			missile_bombard,
-			interception,
-			intercepted,
-			air_bombard,
-			airdrop,
-			rules_file,
-			scenario_file,
-			queue_add,
-			expression,
-			clear_queue,
-			kind_51,
-			pause,
-			preferences,
-			resynch,
-			un_election,
-			un_vote,
-			wake_transported,
-			run_game,
-			city_owner,
-			interval,
-			research,
-			capture,
-			unlock_technology,
-			clear_deal,
-			check_elimination,
-			diplomacy,
-			pillage,
-			palace,
-			unit_experience,
-			unit_status,
-			spaceship_choice,
-			attack,
-			end_deal_item,
-			slot_joined,
-			setup_ready,
-			setup_records,
-			request_end,
-			capture_city,
-			contacts,
-			teleport,
-			save_query,
-			save_reply,
-			landmass_rally,
-			alliance_peace,
-			rebase,
+			SetupPlayer,
+			SetupGame,
+			SetupCountdown,
+			SetupChat,
+			SetupLeave,
+			SetupSave,
+			SetupIgnored,
+			SetupFull,
+			Go,
+			GoReply,
+			BuildCity,
+			Step,
+			Battle,
+			UnitMoved,
+			Production,
+			UnitCommand,
+			Unit,
+			EndTurn,
+			TurnBegin,
+			Goals,
+			WorkTile,
+			UnitWake,
+			GoTo,
+			RateChange,
+			QueueSet,
+			CityName,
+			UnitSetState,
+			Hurry,
+			Latency,
+			SpecialistType,
+			Chat,
+			Audience,
+			AudienceReply,
+			EndAudience,
+			AcceptDeal,
+			Offer,
+			Deal,
+			Espionage,
+			UnitTarget,
+			UnitOrder,
+			SaveGame,
+			StartRevolution,
+			Government,
+			CityRestoreOrder,
+			CityCitizens,
+			City,
+			UpgradeAll,
+			Mobilization,
+			Join,
+			LeaveGroup,
+			Governor,
+			AirAction,
+			AirAction,
+			Relation,
+			EndDeals,
+			War,
+			BounceTrespassers,
+			CreateUnit,
+			UnitAction,
+			StepDelay,
+			Despawn,
+			AbandonCity,
+			FortifyAll,
+			WakeAll,
+			UnitName,
+			CityRally,
+			SellImprovement,
+			DefensiveBombard,
+			Nuke,
+			MissileTile,
+			MissileBombard,
+			Interception,
+			Intercepted,
+			AirBombard,
+			Airdrop,
+			RulesFile,
+			ScenarioFile,
+			QueueAdd,
+			Expression,
+			ClearQueue,
+			Kind51,
+			Pause,
+			Preferences,
+			Resynch,
+			UnElection,
+			UnVote,
+			WakeTransported,
+			RunGame,
+			CityOwner,
+			Interval,
+			Research,
+			Capture,
+			UnlockTechnology,
+			ClearDeal,
+			CheckElimination,
+			Diplomacy,
+			Pillage,
+			Palace,
+			UnitExperience,
+			UnitStatus,
+			SpaceshipChoice,
+			Attack,
+			EndDealItem,
+			SlotJoined,
+			SetupReady,
+			SetupRecords,
+			RequestEnd,
+			CaptureCity,
+			Contacts,
+			Teleport,
+			SaveQuery,
+			SaveReply,
+			LandmassRally,
+			AlliancePeace,
+			Rebase,
 		]
 	};
 	// 0x35 has no kind: its place holds air_action's again, which the
 	// check below refuses.
-	let k = kinds.get((kind as usize).wrapping_sub(1))?;
+	let k = KINDS.get((kind as usize).wrapping_sub(1))?;
 	(*k as u32 == kind).then_some(*k)
 }
 
@@ -276,9 +276,9 @@ pub(crate) fn message_kind(kind: u32) -> Option<MessageKind> {
 /// The step's message (kind 0x0c, a head alone) to every player, made where
 /// the host's poll makes it.
 fn send_step_to_all(cx: &mut UiCx<'_>) {
-	let mut m = made::<StepMessage>(cx, MessageKind::step);
-	m.head.size = head_size;
-	send_to(cx, to_all, &mut m);
+	let mut m = made::<StepMessage>(cx, MessageKind::Step);
+	m.head.size = HEAD_SIZE;
+	send_to(cx, TO_ALL, &mut m);
 }
 
 /// The steps' interval of the rules' times (biq::GameSetup's mp_base_time,
@@ -324,7 +324,7 @@ fn end_step(cx: &mut UiCx<'_>) {
 }
 
 /// The label of the wait dialog's button, "Drop Player".
-const label_drop_player: u32 = 0x28;
+const LABEL_DROP_PLAYER: u32 = 0x28;
 
 fn paused(cx: &UiCx<'_>) -> bool {
 	cx.gs.mp_object.paused != 0
@@ -353,7 +353,7 @@ fn close_wait_dialog(cx: &mut UiCx<'_>) {
 /// messages and sent to every player as mp_send_to_all sends it (inlined).
 fn send_go_reply(cx: &mut UiCx<'_>) {
 	let (player, step) = (screen_player(cx), cx.gs.mp_object.step);
-	let mut m = made::<GoReplyMessage>(cx, MessageKind::go_reply);
+	let mut m = made::<GoReplyMessage>(cx, MessageKind::GoReply);
 	m.player = player;
 	m.step = step;
 	m.draw = cx.gs.game.random.draw(0x400) & 0xffff;
@@ -364,9 +364,9 @@ fn send_go_reply(cx: &mut UiCx<'_>) {
 fn send_turn_end(cx: &mut UiCx<'_>) {
 	cx.gs.mp_object.turn_begun = 0;
 	let player = screen_player(cx);
-	let mut m = made::<EndTurnMessage>(cx, MessageKind::end_turn);
+	let mut m = made::<EndTurnMessage>(cx, MessageKind::EndTurn);
 	m.player = player;
-	send_to(cx, to_host, &mut m);
+	send_to(cx, TO_HOST, &mut m);
 	cx.gs.mp_object.end_turn_step = cx.gs.mp_object.step;
 }
 
@@ -443,7 +443,7 @@ fn turn_begin_received(cx: &mut UiCx<'_>) {
 	let form = crate::popup::popup::get_popup_form(cx);
 	let flags = cx.gs.game.preferences >> 15 & 0x4000;
 	let script = cx.ui.script_path.view().to_vec();
-	Popup::form_set_text(cx, form, &script, str_mp_turn_begin, -1, None, flags, None);
+	Popup::form_set_text(cx, form, &script, STR_MP_TURN_BEGIN, -1, None, flags, None);
 	Popup::show(cx, form, 0, None);
 }
 
@@ -460,7 +460,7 @@ fn slot_joined_received(cx: &mut UiCx<'_>, m: &SlotJoinedMessage) {
 	if let Some((name, id)) = record
 		&& id != 0
 	{
-		for k in 0..crate::net::mp_setup::slots {
+		for k in 0..crate::net::mp_setup::SLOTS {
 			if cx.ui.net.mp_slot_words[0][k as usize] != 0 {
 				continue;
 			}
@@ -479,7 +479,7 @@ fn slot_joined_received(cx: &mut UiCx<'_>, m: &SlotJoinedMessage) {
 /// A latency of `ms` to `to`, or to every player as mp_send_to_all sends
 /// it (inlined) where `to` is none.
 fn send_latency_of(cx: &mut UiCx<'_>, ms: i32, to: Option<i32>) {
-	let mut m = made::<LatencyMessage>(cx, MessageKind::latency);
+	let mut m = made::<LatencyMessage>(cx, MessageKind::Latency);
 	m.ms = ms;
 	m.unknown_34 = -1;
 	match to {
@@ -570,7 +570,7 @@ pub fn send_latency(cx: &mut UiCx<'_>, reply: &GoReplyMessage) {
 		} else if reply.step < latest_reply(cx) {
 			// It is behind: every machine 10 ms less, this one 10 more.
 			send_latency_of(cx, -10, None);
-			send_latency_of(cx, 10, Some(to_self));
+			send_latency_of(cx, 10, Some(TO_SELF));
 			cx.gs.mp_object.latency_step = cx.gs.mp_object.step;
 		}
 	}
@@ -711,7 +711,7 @@ pub fn wait_dialog_build(cx: &mut UiCx<'_>) {
 	let mut surface = civ3_engine::pcx::Surface::new(cx);
 	let path = Scenario::resolve(
 		&mut cx.rules(),
-		literals::str_civilopedia_description_box,
+		literals::STR_CIVILOPEDIA_DESCRIPTION_BOX,
 		true,
 	)
 	.to_vec();
@@ -732,7 +732,7 @@ pub fn wait_dialog_build(cx: &mut UiCx<'_>) {
 	surface.destruct(cx);
 	if cx.ui.windows.part::<MpWaiting>(dialog).player != -1 {
 		let text =
-			civ3_game::state::labels::get(cx.gs, cx.es, label_drop_player).map(<[u8]>::to_vec);
+			civ3_game::state::labels::get(cx.gs, cx.es, LABEL_DROP_PLAYER).map(<[u8]>::to_vec);
 		let normal = sprites[0].0;
 		let (w, h) = (cx.es.sprites[normal].width, cx.es.sprites[normal].height);
 		let drop = cx.ui.windows.part::<MpWaiting>(dialog).drop_button.id;
@@ -785,13 +785,13 @@ pub fn game_poll(cx: &mut UiCx<'_>) {
 		// (mp_local_id, 0x0049a340's, inlined).
 		let to_id: u32 = save_load(&m, 0x1c);
 		if wait_dialog_shown(cx)
-			&& kind == MessageKind::go_reply as u32
+			&& kind == MessageKind::GoReply as u32
 			&& to_id != cx.ui.net.mp_local_id
 		{
 			close_wait_dialog(cx);
 		}
 		match message_kind(kind) {
-			Some(MessageKind::go) => {
+			Some(MessageKind::Go) => {
 				if game_type(cx) == 1 {
 					cx.gs.mp_object.turn_player = 1;
 				}
@@ -801,39 +801,39 @@ pub fn game_poll(cx: &mut UiCx<'_>) {
 					client_go(cx);
 				}
 			}
-			Some(MessageKind::go_reply) => go_reply_received(cx, &GoReplyMessage::from_bytes(&m)),
-			Some(MessageKind::end_turn) => {
+			Some(MessageKind::GoReply) => go_reply_received(cx, &GoReplyMessage::from_bytes(&m)),
+			Some(MessageKind::EndTurn) => {
 				turn_end_received(cx, Some(&EndTurnMessage::from_bytes(&m)));
 			}
-			Some(MessageKind::turn_begin) => turn_begin_received(cx),
-			Some(MessageKind::latency) => latency_received(cx, &LatencyMessage::from_bytes(&m)),
-			Some(MessageKind::chat) => {
+			Some(MessageKind::TurnBegin) => turn_begin_received(cx),
+			Some(MessageKind::Latency) => latency_received(cx, &LatencyMessage::from_bytes(&m)),
+			Some(MessageKind::Chat) => {
 				let chat = ChatMessage::from_bytes(&m);
 				let gui = cx.ui.main_gui();
 				MainGui::log_add_chat(cx, gui, chat.text.view(), chat.player);
 			}
-			Some(MessageKind::audience) => {
+			Some(MessageKind::Audience) => {
 				crate::net::received::session_received::audience_received(
 					cx,
 					&crate::net::session_messages::AudienceMessage::from_bytes(&m),
 				)
 			}
-			Some(MessageKind::audience_reply) => {
+			Some(MessageKind::AudienceReply) => {
 				crate::net::received::session_received::audience_reply_received(
 					cx,
 					&crate::net::session_messages::AudienceReplyMessage::from_bytes(&m),
 				)
 			}
-			Some(MessageKind::kind_51) => {}
-			Some(MessageKind::pause) => crate::net::received::session_received::pause_received(
+			Some(MessageKind::Kind51) => {}
+			Some(MessageKind::Pause) => crate::net::received::session_received::pause_received(
 				cx,
 				&crate::net::session_messages::PauseMessage::from_bytes(&m),
 			),
-			Some(MessageKind::resynch) => {
+			Some(MessageKind::Resynch) => {
 				crate::net::resynch::apply_resynch(cx, &m);
 				cx.ui.set_turn_waiting(true);
 			}
-			Some(MessageKind::slot_joined) => {
+			Some(MessageKind::SlotJoined) => {
 				slot_joined_received(cx, &SlotJoinedMessage::from_bytes(&m));
 			}
 			_ => {
@@ -841,8 +841,8 @@ pub fn game_poll(cx: &mut UiCx<'_>) {
 				// paused, and the step's and a player's elimination's
 				// whatever.
 				if (kind >= 9 && !paused(cx))
-					|| kind == MessageKind::step as u32
-					|| kind == MessageKind::check_elimination as u32
+					|| kind == MessageKind::Step as u32
+					|| kind == MessageKind::CheckElimination as u32
 				{
 					cx.gs.mp_object.queue.add(m);
 					continue;
@@ -988,7 +988,7 @@ pub fn hold_meetings(cx: &mut UiCx<'_>) {
 		return;
 	}
 	let humans = cx.gs.game.human_players;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let asked = cx.gs.mp_object.meetings.asked[k as usize];
 		if humans >> (player(cx.gs, k).id as u32 & 31) & 1 != 0 || asked == 0 {
 			continue;
@@ -996,13 +996,13 @@ pub fn hold_meetings(cx: &mut UiCx<'_>) {
 		cx.gs.mp_object.meetings.asked[k as usize] = 0;
 		let me = screen_player(cx);
 		match cx.gs.mp_object.meetings.kinds[k as usize] {
-			k_ if k_ == MeetingKind::meeting as i32 => {
+			k_ if k_ == MeetingKind::Meeting as i32 => {
 				Player::hold_meeting(&mut cx.rules(), k as i32, me, true)
 			}
-			k_ if k_ == MeetingKind::threat as i32 => {
+			k_ if k_ == MeetingKind::Threat as i32 => {
 				Player::threaten_intruder(&mut cx.rules(), k as i32, me)
 			}
-			k_ if k_ == MeetingKind::warning as i32 => {
+			k_ if k_ == MeetingKind::Warning as i32 => {
 				Player::warn_intruder(&mut cx.rules(), k as i32, me)
 			}
 			_ => {}
@@ -1016,7 +1016,7 @@ pub fn hold_meetings(cx: &mut UiCx<'_>) {
 /// free, and the pending deal emptied.
 pub fn open_pending_diplomacy(cx: &mut UiCx<'_>) {
 	let mp = &cx.gs.mp_object;
-	if mp.deferred_popup & civ3_game::net::mp_object::MpObject::deferred_400 != 0 {
+	if mp.deferred_popup & civ3_game::net::mp_object::MpObject::DEFERRED_400 != 0 {
 		return;
 	}
 	if mp.pending_deal.open == 0 || !crate::net::mp_screens::screens_free(cx, true, true) {
@@ -1118,15 +1118,15 @@ pub fn check_draws(cx: &mut UiCx<'_>, step: i32, draw: i32, player: i32) {
 			if folder.len() < 0x104 {
 				path.assign(&folder);
 			}
-			path.append(literals::str_backslash);
-			path.append(crate::net::source_literals::str_resynch_save);
+			path.append(literals::STR_BACKSLASH);
+			path.append(crate::net::source_literals::STR_RESYNCH_SAVE);
 			crate::net::mp_screens::pump(cx);
 			civ3_game::save::save::save_game(&mut cx.rules(), path.view(), true, None);
 			cx.gs.mp_object.resynching = 0;
 			cx.ui.set_turn_waiting(true);
 			cx.gs.mp_object.game_end_running = 1;
 			crate::main::main_screen::frame_popup(cx, |cx, popup| {
-				crate::net::popup_text::set_base_script_text(cx, popup, str_mp_resynch, 0);
+				crate::net::popup_text::set_base_script_text(cx, popup, STR_MP_RESYNCH, 0);
 				Popup::show(cx, popup, 0, None);
 			});
 			cx.gs.quit_game = 1;
@@ -1134,7 +1134,7 @@ pub fn check_draws(cx: &mut UiCx<'_>, step: i32, draw: i32, player: i32) {
 		} else {
 			cx.gs.mp_object.game_end_running = 1;
 			crate::main::main_screen::frame_popup(cx, |cx, popup| {
-				crate::net::popup_text::set_base_script_text(cx, popup, str_mp_client_resynch, 0);
+				crate::net::popup_text::set_base_script_text(cx, popup, STR_MP_CLIENT_RESYNCH, 0);
 				Popup::show(cx, popup, 0, None);
 			});
 			cx.gs.quit_game = 1;
@@ -1184,7 +1184,7 @@ pub fn host_poll(cx: &mut UiCx<'_>) {
 			// The turn's begin, due a step later than a message's: the step
 			// after the next two (0x00467e29).
 			let step = cx.gs.mp_object.step;
-			let mut m = made::<TurnBeginMessage>(cx, MessageKind::turn_begin);
+			let mut m = made::<TurnBeginMessage>(cx, MessageKind::TurnBegin);
 			m.player = i;
 			m.head.due_step = (step + 3) as u32;
 			let to = slot_of(cx, i);
@@ -1225,11 +1225,11 @@ pub fn host_poll(cx: &mut UiCx<'_>) {
 /// machine's has come, the host's own go reply, the step started and its
 /// interval weighed; then the animator's moves played.
 pub fn host_go(cx: &mut UiCx<'_>) {
-	civ3_core::process::debug_output(str_go_received);
+	civ3_core::process::debug_output(STR_GO_RECEIVED);
 	cx.ui.net.mp_players_state.gos += 1;
 	if cx.ui.net.mp_players_state.gos == machine_count(cx) {
 		let (step, player) = (cx.gs.mp_object.step, screen_player(cx));
-		let mut m = made::<GoReplyMessage>(cx, MessageKind::go_reply);
+		let mut m = made::<GoReplyMessage>(cx, MessageKind::GoReply);
 		m.player = player;
 		m.step = step;
 		m.draw = cx.gs.game.random.draw(0x400) & 0xffff;
@@ -1349,11 +1349,11 @@ pub fn send_world(cx: &mut UiCx<'_>) {
 				break;
 			}
 			if let Some(m) = q.current()
-				&& save_load::<u32>(m, 0x04) == MessageKind::step as u32
+				&& save_load::<u32>(m, 0x04) == MessageKind::Step as u32
 			{
 				has_step = true;
 			}
-			q.next_of_kind(MessageKind::step);
+			q.next_of_kind(MessageKind::Step);
 			if q.current().is_none() {
 				break;
 			}
@@ -1408,8 +1408,8 @@ mod tests {
 		}
 		assert_eq!(message_kind(0), None);
 		assert_eq!(message_kind(0x74), None);
-		assert!(sent_kind_before_start(MessageKind::chat as u32));
-		assert!(!sent_kind_before_start(MessageKind::hurry as u32));
+		assert!(sent_kind_before_start(MessageKind::Chat as u32));
+		assert!(!sent_kind_before_start(MessageKind::Hurry as u32));
 		assert!(!sent_kind_before_start(0x35));
 	}
 }

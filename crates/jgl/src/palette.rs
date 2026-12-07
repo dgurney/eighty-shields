@@ -62,13 +62,13 @@ pub type PaletteHolderId = Handle<PaletteHolderObject>;
 /// The slots of a palette's vtable that the exe calls.
 pub mod palette_slot {
 	/// (): no serial number
-	pub const invalidate: u32 = 0x08;
+	pub const INVALIDATE: u32 = 0x08;
 	/// (): the address of its rgb555 table
-	pub const rgb555: u32 = 0x18;
+	pub const RGB555: u32 = 0x18;
 	/// (): the address of its rgb565 table
-	pub const rgb565: u32 = 0x1c;
+	pub const RGB565: u32 = 0x1c;
 	/// (index): the address of jgl's triple of its red, green and blue
-	pub const entry_rgb: u32 = 0x20;
+	pub const ENTRY_RGB: u32 = 0x20;
 }
 
 #[derive(Fields, Clone, Debug)]
@@ -137,7 +137,7 @@ const fn quad(blue: u8, green: u8, red: u8) -> Rgbquad {
 /// The Windows system palette's first ten colours, which with the last
 /// ten bracket the default palette (palette slot 0x04, 0x1003d090) and,
 /// in the original, graphsy's global palette (0x1003d220).
-pub const system_colours_first: [Rgbquad; 10] = [
+pub const SYSTEM_COLOURS_FIRST: [Rgbquad; 10] = [
 	quad(0x00, 0x00, 0x00),
 	quad(0x00, 0x00, 0x80),
 	quad(0x00, 0x80, 0x00),
@@ -151,7 +151,7 @@ pub const system_colours_first: [Rgbquad; 10] = [
 ];
 
 /// The system palette's last ten colours.
-pub const system_colours_last: [Rgbquad; 10] = [
+pub const SYSTEM_COLOURS_LAST: [Rgbquad; 10] = [
 	quad(0xf0, 0xfb, 0xff),
 	quad(0xa4, 0xa0, 0xa0),
 	quad(0x80, 0x80, 0x80),
@@ -167,9 +167,9 @@ pub const system_colours_last: [Rgbquad; 10] = [
 // An entry's flags: the system palette's colours are not collapsed, nor the
 // rest, which can also be animated; the two pairs of explicit entries name
 // the system palette's indices in their red.
-const no_collapse: u8 = 4;
-const reserved_no_collapse: u8 = 5;
-const explicit_index: u8 = 2;
+const NO_COLLAPSE: u8 = 4;
+const RESERVED_NO_COLLAPSE: u8 = 5;
+const EXPLICIT_INDEX: u8 = 2;
 
 fn set(e: &mut PaletteEntry, red: u8, green: u8, blue: u8, flags: u8) {
 	e.red = red;
@@ -197,7 +197,7 @@ pub fn update_tables(palette: &mut Palette) -> u32 {
 }
 
 /// 1/32768, the scale of the draws' fractions.
-const random_scale: f64 = 1.0 / 32768.0;
+const RANDOM_SCALE: f64 = 1.0 / 32768.0;
 
 /// The C runtime's rand() as jgl.dll has it on a seed of its own
 /// (0x10001580): the seed stepped, and its bits 16 to 30 as a fraction, on
@@ -206,7 +206,7 @@ const random_scale: f64 = 1.0 / 32768.0;
 pub fn random_below(seed: &mut u32, n: u32) -> u32 {
 	let s = *seed * 0x41c6_4e6d + 0x3039;
 	*seed = s;
-	let scale = random_scale;
+	let scale = RANDOM_SCALE;
 	let v = (f64::from(((s >> 16) & 0x7fff) as i32) * scale) * f64::from((n & 0xffff) as i32);
 	civ3_base::x86::ftol(v) as u32
 }
@@ -218,7 +218,7 @@ impl Palette {
 	pub fn construct(jgl: &mut JglState, palette: PaletteRef, holder: Option<PaletteHolderId>) {
 		Object::construct(jgl, ObjectRef::Palette(palette));
 		let p = live(jgl, palette);
-		p.vtable = civ3_base::jgl_vtable!(palette_vtable);
+		p.vtable = civ3_base::jgl_vtable!(PALETTE_VTABLE);
 		p.holder = holder;
 		p.version = 0;
 		p.count = 0;
@@ -327,26 +327,26 @@ impl Palette {
 	pub fn do_reset(&mut self) -> u32 {
 		self.invalidate();
 		for k in 0..10 {
-			let first = system_colours_first[k];
-			let last = system_colours_last[k];
+			let first = SYSTEM_COLOURS_FIRST[k];
+			let last = SYSTEM_COLOURS_LAST[k];
 			set(
 				&mut self.entries[k],
 				first.red,
 				first.green,
 				first.blue,
-				no_collapse,
+				NO_COLLAPSE,
 			);
 			set(
 				&mut self.entries[246 + k],
 				last.red,
 				last.green,
 				last.blue,
-				no_collapse,
+				NO_COLLAPSE,
 			);
 		}
 		for i in 10..246 {
 			let v = i as u8;
-			set(&mut self.entries[i], v, v, v, reserved_no_collapse);
+			set(&mut self.entries[i], v, v, v, RESERVED_NO_COLLAPSE);
 		}
 		for k in 0..2u8 {
 			set(
@@ -354,14 +354,14 @@ impl Palette {
 				8 + k,
 				0,
 				0,
-				explicit_index,
+				EXPLICIT_INDEX,
 			);
 			set(
 				&mut self.entries[usize::from(246 + k)],
 				k.wrapping_sub(0xb),
 				0,
 				0,
-				explicit_index,
+				EXPLICIT_INDEX,
 			);
 		}
 		self.renew();

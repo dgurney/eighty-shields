@@ -113,11 +113,11 @@ pub struct AudienceReplyMessage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(i32)]
 pub enum AudienceAnswer {
-	met = 0,
-	refused = 1,
-	twenty_turns = 2,
-	in_diplomacy = 3,
-	busy = 4,
+	Met = 0,
+	Refused = 1,
+	TwentyTurns = 2,
+	InDiplomacy = 3,
+	Busy = 4,
 }
 
 /// An audience's end (mp_send_end_audience, 0x004728b0, to the player's
@@ -148,14 +148,14 @@ pub struct PauseMessage {
 }
 
 messages! {
-	GoReplyMessage => go_reply,
-	EndTurnMessage => end_turn,
-	TurnBeginMessage => turn_begin,
-	LatencyMessage => latency,
-	ChatMessage => chat,
-	SlotJoinedMessage => slot_joined,
-	AudienceMessage => audience,
-	AudienceReplyMessage => audience_reply,
-	EndAudienceMessage => end_audience,
-	PauseMessage => pause,
+	GoReplyMessage => GoReply,
+	EndTurnMessage => EndTurn,
+	TurnBeginMessage => TurnBegin,
+	LatencyMessage => Latency,
+	ChatMessage => Chat,
+	SlotJoinedMessage => SlotJoined,
+	AudienceMessage => Audience,
+	AudienceReplyMessage => AudienceReply,
+	EndAudienceMessage => EndAudience,
+	PauseMessage => Pause,
 }

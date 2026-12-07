@@ -23,7 +23,7 @@ use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 // The state of air superiority.
-const superiority: i32 = 0xf;
+const SUPERIORITY: i32 = 0xf;
 
 fn enemy(gs: &mut GameState, u: UnitRef, player: i32) -> bool {
 	Unit::is_enemy_of_player(gs, u, player, 1) != 0
@@ -91,8 +91,8 @@ fn half_distance(map: &Map, x: i32, y: i32, ux: i32, uy: i32) -> i32 {
 		}
 		if wrap && d > size / 2 { size - d } else { d }
 	};
-	let dx = along(wraps & Map::wraps_x != 0, map.width, x - ux);
-	let dy = along(wraps & Map::wraps_y != 0, map.height, y - uy);
+	let dx = along(wraps & Map::WRAPS_X != 0, map.width, x - ux);
+	let dy = along(wraps & Map::WRAPS_Y != 0, map.height, y - uy);
 	(dx + dy) / 2
 }
 
@@ -115,7 +115,7 @@ fn air_guard(cx: &mut Cx<'_>, u: UnitRef) {
 fn strike(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
 	let city = city_at(cx.gs, x, y);
 	let missions =
-		scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[UnitType::air_missions as usize];
+		scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[UnitType::AIR_MISSIONS as usize];
 	if missions & 0x10 != 0
 		&& Unit::can_precision_strike(cx.gs, u)
 		&& let Some(city) = city
@@ -149,7 +149,7 @@ impl Unit {
 				continue;
 			};
 			let t = scenario::unit_type(gs, gs.units[v].r#type);
-			if t.unit_class != UnitType::air || t.bombard_strength <= 0 {
+			if t.unit_class != UnitType::AIR || t.bombard_strength <= 0 {
 				continue;
 			}
 			let range = t.operational_range;
@@ -194,7 +194,7 @@ impl Unit {
 				continue;
 			}
 			let class = scenario::unit_type(gs, gs.units[v].r#type).unit_class;
-			if class != UnitType::air || gs.units[v].state != superiority {
+			if class != UnitType::AIR || gs.units[v].state != SUPERIORITY {
 				continue;
 			}
 			if !Unit::is_visible_to(gs, v, owner, 1) {
@@ -227,8 +227,8 @@ impl Unit {
 			neighbor_offset(n, &mut dx, &mut dy);
 			let map = &gs.scenario.map;
 			let wraps = map.wrap_flags;
-			let x = wrap_coord(kx + dx, map.width, wraps & Map::wraps_x != 0);
-			let y = wrap_coord(ky + dy, map.height, wraps & Map::wraps_y != 0);
+			let x = wrap_coord(kx + dx, map.width, wraps & Map::WRAPS_X != 0);
+			let y = wrap_coord(ky + dy, map.height, wraps & Map::WRAPS_Y != 0);
 			if !map.in_bounds(x, y) {
 				continue;
 			}
@@ -262,7 +262,7 @@ impl Unit {
 			if r.impassable != 0 {
 				return true;
 			}
-			Unit::has_ability(gs, w, UnitType::wheeled as i32) && r.impassable_by_wheeled != 0
+			Unit::has_ability(gs, w, UnitType::WHEELED as i32) && r.impassable_by_wheeled != 0
 		};
 		if !passengers {
 			return !blocked(gs, u);
@@ -372,9 +372,9 @@ impl Unit {
 		let mut value = citizens_of_race(gs, city, owner) * 2 + 1;
 		let c = &gs.cities[city];
 		value = value
-			+ c.yields[City::commerce_net as usize]
+			+ c.yields[City::COMMERCE_NET as usize]
 			+ c.culture_income * 2
-			+ c.yields[City::shields_net as usize];
+			+ c.yields[City::SHIELDS_NET as usize];
 		for n in 0..9 {
 			let Some((x, y)) = around(gs, n) else {
 				continue;
@@ -575,7 +575,7 @@ impl Unit {
 		// 254 (an edited save's) is no player's that it is at war with.
 		let hostile = if territory == 255 {
 			(o.unknown_db0[31] as u32 >> 24) != 0 || o.password.data()[0xa8] & 0x20 != 0
-		} else if territory < Player::count {
+		} else if territory < Player::COUNT {
 			o.at_war[territory as usize] != 0 || o.contact[territory as usize] & 0x20 != 0
 		} else {
 			false
@@ -876,7 +876,7 @@ impl Unit {
 			return air_guard(cx, u);
 		}
 		let r#type = scenario::unit_type(cx.gs, cx.gs.units[u].r#type);
-		if r#type.actions[UnitType::air_missions as usize] & 1 == 0 || r#type.bombard_strength <= 0
+		if r#type.actions[UnitType::AIR_MISSIONS as usize] & 1 == 0 || r#type.bombard_strength <= 0
 		{
 			return air_guard(cx, u);
 		}

@@ -34,7 +34,7 @@ use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::literal!(pub art_low_terrain_files: [&[u8]; 9] = [
+	civ3_base::literal!(pub ART_LOW_TERRAIN_FILES: [&[u8]; 9] = [
 		b"Art\\Terrain\\lxtgc.pcx",
 		b"Art\\Terrain\\lxpgc.pcx",
 		b"Art\\Terrain\\lxdgc.pcx",
@@ -45,11 +45,11 @@ mod source_literals {
 		b"Art\\Terrain\\lwSSS.pcx",
 		b"Art\\Terrain\\lwOOO.pcx",
 	]);
-	civ3_base::literal!(pub art_river_files: [&[u8]; 2] = [
+	civ3_base::literal!(pub ART_RIVER_FILES: [&[u8]; 2] = [
 		b"Art\\Terrain\\deltaRivers.pcx",
 		b"Art\\Terrain\\mtnRivers.pcx",
 	]);
-	civ3_base::literal!(pub art_terrain_files: [&[u8]; 9] = [
+	civ3_base::literal!(pub ART_TERRAIN_FILES: [&[u8]; 9] = [
 		b"Art\\Terrain\\xtgc.pcx",
 		b"Art\\Terrain\\xpgc.pcx",
 		b"Art\\Terrain\\xdgc.pcx",
@@ -107,7 +107,7 @@ struct MapArtNames {
 	polar_icecaps: &'static [u8],
 }
 
-const art_names: MapArtNames = MapArtNames {
+const ART_NAMES: MapArtNames = MapArtNames {
 	resource_shadows: b"Art\\resources_shadows.pcx",
 	resources: b"Art\\resources.pcx",
 	victory: b"Art\\Terrain\\x_victory.pcx",
@@ -168,7 +168,7 @@ impl<const N: usize> SpriteSlice for [Sprite; N] {
 }
 
 macro_rules! renderer_sprites {
-	($($name:ident: $count:expr,)*) => {
+	($($variant:ident = $field:ident: $count:expr,)*) => {
 		/// The renderer's sprites and arrays of sprites, by their fields, in
 		/// their order: a picture's index past an array's end reaches the
 		/// arrays after it, as the original's runs cut and its slots draw
@@ -176,69 +176,69 @@ macro_rules! renderer_sprites {
 		/// for one).
 		#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 		pub(crate) enum Sprites {
-			$($name,)*
+			$($variant,)*
 		}
 
-		const sprite_counts: &[usize] = &[$($count,)*];
-		const sprite_arrays: &[Sprites] = &[$(Sprites::$name,)*];
+		const SPRITE_COUNTS: &[usize] = &[$($count,)*];
+		const SPRITE_ARRAYS: &[Sprites] = &[$(Sprites::$variant,)*];
 
 		fn sprite_array(r: &mut MapRenderer, sprites: Sprites) -> &mut [Sprite] {
 			match sprites {
-				$(Sprites::$name => r.$name.sprites(),)*
+				$(Sprites::$variant => r.$field.sprites(),)*
 			}
 		}
 	};
 }
 
 renderer_sprites! {
-	camp_sprite: 1,
-	mine_sprite: 1,
-	victory_sprite: 1,
-	flood_plain_tiles: 16,
-	fog_tiles: 81,
-	polar_icecap_tiles: 32,
-	railroad_tiles: 272,
-	road_tiles: 256,
-	airfields: 2,
-	airfield_shadows: 2,
-	colonies: 4,
-	fortresses: 4,
-	barricades: 4,
-	goody_huts: 8,
-	outpost_sprites: 3,
-	outpost_shadows: 3,
-	pollution_tiles: 25,
-	crater_tiles: 25,
-	radar_sprites: 1,
-	radar_shadows: 1,
-	desert_yields: 3,
-	flood_plain_yields: 3,
-	grassland_yields: 3,
-	shield_grassland_yields: 3,
-	plains_yields: 3,
-	tundra_yields: 3,
-	waterfall_tiles: 4,
-	landmark_markers: 7,
-	large_marsh: 8,
-	small_marsh: 12,
-	volcano_tiles: 64,
-	large_forests: 24,
-	small_forests: 30,
-	pine_forests: 36,
-	irrigation_tiles: 64,
-	large_jungles: 8,
-	small_jungles: 12,
-	mountain_tiles: 64,
-	hill_sprites: 48,
-	terrain_sprites: 729,
-	river_sprites: 32,
-	border_sprites: 8,
-	landmark_mountains: 16,
-	landmark_large_forests: 8,
-	landmark_small_forests: 10,
-	landmark_pines: 12,
-	landmark_hills: 16,
-	landmark_terrain_sprites: 729,
+	CampSprite = camp_sprite: 1,
+	MineSprite = mine_sprite: 1,
+	VictorySprite = victory_sprite: 1,
+	FloodPlainTiles = flood_plain_tiles: 16,
+	FogTiles = fog_tiles: 81,
+	PolarIcecapTiles = polar_icecap_tiles: 32,
+	RailroadTiles = railroad_tiles: 272,
+	RoadTiles = road_tiles: 256,
+	Airfields = airfields: 2,
+	AirfieldShadows = airfield_shadows: 2,
+	Colonies = colonies: 4,
+	Fortresses = fortresses: 4,
+	Barricades = barricades: 4,
+	GoodyHuts = goody_huts: 8,
+	OutpostSprites = outpost_sprites: 3,
+	OutpostShadows = outpost_shadows: 3,
+	PollutionTiles = pollution_tiles: 25,
+	CraterTiles = crater_tiles: 25,
+	RadarSprites = radar_sprites: 1,
+	RadarShadows = radar_shadows: 1,
+	DesertYields = desert_yields: 3,
+	FloodPlainYields = flood_plain_yields: 3,
+	GrasslandYields = grassland_yields: 3,
+	ShieldGrasslandYields = shield_grassland_yields: 3,
+	PlainsYields = plains_yields: 3,
+	TundraYields = tundra_yields: 3,
+	WaterfallTiles = waterfall_tiles: 4,
+	LandmarkMarkers = landmark_markers: 7,
+	LargeMarsh = large_marsh: 8,
+	SmallMarsh = small_marsh: 12,
+	VolcanoTiles = volcano_tiles: 64,
+	LargeForests = large_forests: 24,
+	SmallForests = small_forests: 30,
+	PineForests = pine_forests: 36,
+	IrrigationTiles = irrigation_tiles: 64,
+	LargeJungles = large_jungles: 8,
+	SmallJungles = small_jungles: 12,
+	MountainTiles = mountain_tiles: 64,
+	HillSprites = hill_sprites: 48,
+	TerrainSprites = terrain_sprites: 729,
+	RiverSprites = river_sprites: 32,
+	BorderSprites = border_sprites: 8,
+	LandmarkMountains = landmark_mountains: 16,
+	LandmarkLargeForests = landmark_large_forests: 8,
+	LandmarkSmallForests = landmark_small_forests: 10,
+	LandmarkPines = landmark_pines: 12,
+	LandmarkHills = landmark_hills: 16,
+	LandmarkTerrainSprites = landmark_terrain_sprites: 729,
 }
 
 /// The sprite `index` places from the first of `sprites`, which can be in
@@ -246,14 +246,14 @@ renderer_sprites! {
 /// last, where the original reads the renderer's other fields or the memory
 /// after it as a sprite.
 pub(crate) fn sprite_at(r: &mut MapRenderer, sprites: Sprites, index: i32) -> Option<&mut Sprite> {
-	let first: usize = sprite_counts[..sprites as usize].iter().sum();
+	let first: usize = SPRITE_COUNTS[..sprites as usize].iter().sum();
 	let mut at = first as i64 + i64::from(index);
 	if at < 0 {
 		return None;
 	}
-	for (k, &count) in sprite_counts.iter().enumerate() {
+	for (k, &count) in SPRITE_COUNTS.iter().enumerate() {
 		if at < count as i64 {
-			return Some(&mut sprite_array(r, sprite_arrays[k])[at as usize]);
+			return Some(&mut sprite_array(r, SPRITE_ARRAYS[k])[at as usize]);
 		}
 		at -= count as i64;
 	}
@@ -355,17 +355,17 @@ fn seen(gs: &GameState, player: i32, x: i32, y: i32) -> bool {
 
 /// The debug bits, which a network game clears its 4 and 8 of first; 8
 /// shows everything.
-const network_cleared: u32 = 0x0c;
-const reveal_all: u32 = 0x08;
+const NETWORK_CLEARED: u32 = 0x0c;
+const REVEAL_ALL: u32 = 0x08;
 pub(crate) fn debug_bits(gs: &mut GameState) -> u32 {
 	if is_multiplayer(gs) {
-		gs.game.debug_bits &= !network_cleared;
+		gs.game.debug_bits &= !NETWORK_CLEARED;
 	}
 	gs.game.debug_bits
 }
 
 fn yields_shown(gs: &GameState) -> bool {
-	gs.game.preferences & Game::yields_shown != 0
+	gs.game.preferences & Game::YIELDS_SHOWN != 0
 }
 
 fn era(gs: &GameState, player: i32) -> i32 {
@@ -574,9 +574,9 @@ pub fn draw_tile(
 	mut layers: u32,
 ) {
 	layers &= if (x as u32 + y as u32) & 1 != 0 {
-		MapRenderer::odd_layers
+		MapRenderer::ODD_LAYERS
 	} else {
-		MapRenderer::even_layers
+		MapRenderer::EVEN_LAYERS
 	};
 	if layers & 0x1 != 0 {
 		draw_terrain(cx, x, y, surface, px, py, neighbours);
@@ -771,7 +771,7 @@ pub fn draw_terrain(
 	let gs = &*cx.gs;
 	let map = &gs.scenario.map;
 	let flags = map.wrap_flags;
-	if flags & Map::wraps_y != 0 || flags & 4 == 0 {
+	if flags & Map::WRAPS_Y != 0 || flags & 4 == 0 {
 		return;
 	}
 	let mut rng = seeded(gs, x, y, 21031, 0);
@@ -799,7 +799,7 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 	let gs = &*cx.gs;
 	let t = tile_xy(gs, x, y);
 	let terrain = t.terrain_type();
-	if terrain != Tile::forest && terrain != Tile::jungle && terrain != Tile::marsh {
+	if terrain != Tile::FOREST && terrain != Tile::JUNGLE && terrain != Tile::MARSH {
 		return;
 	}
 	let mut rng = seeded(gs, x, y, 1313, 4);
@@ -813,10 +813,10 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 			continue;
 		}
 		let n = tile_xy(gs, nx, ny).terrain_type();
-		if n == Tile::coast {
+		if n == Tile::COAST {
 			small = true;
 		}
-		if (k == 0 || k == 3) && (n == Tile::hills || n == Tile::volcano || n == Tile::mountains) {
+		if (k == 0 || k == 3) && (n == Tile::HILLS || n == Tile::VOLCANO || n == Tile::MOUNTAINS) {
 			small = true;
 		}
 	}
@@ -825,12 +825,12 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 	// frame holds where the variable would be.
 	let base = t.base_terrain();
 	let kind = match base {
-		Tile::plains => 1,
-		Tile::tundra => 2,
-		Tile::grassland => 0,
-		Tile::desert => py,
+		Tile::PLAINS => 1,
+		Tile::TUNDRA => 2,
+		Tile::GRASSLAND => 0,
+		Tile::DESERT => py,
 		_ => {
-			if base == Tile::volcano || base == Tile::marsh {
+			if base == Tile::VOLCANO || base == Tile::MARSH {
 				0
 			} else {
 				py
@@ -839,7 +839,7 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 	};
 	let landmark = u32::from(t.is_landmark() as u8);
 	let pine = t.is_pine_forest() != 0;
-	if terrain == Tile::forest {
+	if terrain == Tile::FOREST {
 		let (slot, pictures): (fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32, u32), u32) = if pine
 		{
 			(draw_forests_pines, 12)
@@ -850,7 +850,7 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 		};
 		let picture = (rng.draw(pictures) & 0xffff) as u32;
 		slot(cx, kind, picture as i32, surface, px, py - 12, landmark);
-	} else if terrain == Tile::jungle {
+	} else if terrain == Tile::JUNGLE {
 		let (slot, pictures): (fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32), u32) = if small {
 			(draw_jungles_small, 12)
 		} else {
@@ -858,7 +858,7 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 		};
 		let picture = rng.draw(pictures) & 0xffff;
 		slot(cx, kind, picture, surface, px, py - 12);
-	} else if terrain == Tile::marsh {
+	} else if terrain == Tile::MARSH {
 		let (slot, pictures): (fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32), u32) = if small {
 			(draw_marsh_small, 10)
 		} else {
@@ -887,7 +887,7 @@ pub fn draw_mountains(
 	let terrain = |tx: i32, ty: i32| tile_xy(gs, tx, ty).terrain_type();
 	let high = |tx: i32, ty: i32| {
 		let t = terrain(tx, ty);
-		t == Tile::mountains || t == Tile::hills || t == Tile::volcano
+		t == Tile::MOUNTAINS || t == Tile::HILLS || t == Tile::VOLCANO
 	};
 	if !high(x, y) {
 		return;
@@ -910,7 +910,7 @@ pub fn draw_mountains(
 	// is forest or jungle, 1 for more forests, 2 for more jungles, and a
 	// draw of the generator seeded from the tile on a tie.
 	let kind;
-	if terrain(x, y) == Tile::mountains && tile_xy(gs, x, y).is_snowcapped() != 0 {
+	if terrain(x, y) == Tile::MOUNTAINS && tile_xy(gs, x, y).is_snowcapped() != 0 {
 		kind = 3;
 	} else {
 		let mut rng = seeded(gs, x, y, 121472, 4);
@@ -923,11 +923,11 @@ pub fn draw_mountains(
 				continue;
 			}
 			let t = terrain(nx, ny);
-			if t == Tile::forest {
+			if t == Tile::FOREST {
 				forests += 1;
-			} else if t == Tile::jungle {
+			} else if t == Tile::JUNGLE {
 				jungles += 1;
-			} else if t != Tile::hills && t != Tile::volcano && t != Tile::mountains {
+			} else if t != Tile::HILLS && t != Tile::VOLCANO && t != Tile::MOUNTAINS {
 				other = true;
 			}
 		}
@@ -946,13 +946,13 @@ pub fn draw_mountains(
 	let t = terrain(x, y);
 	let zoomed = gs.scenario.map.zoomed(gs);
 	let landmark = u32::from(tile_xy(gs, x, y).is_landmark() as u8);
-	if layers & 0x10 != 0 && t == Tile::mountains {
+	if layers & 0x10 != 0 && t == Tile::MOUNTAINS {
 		let up = if zoomed { 12 } else { 24 };
 		draw_mountains_picture(cx, kind, corners as i32, surface, px, py - up, landmark);
-	} else if layers & 0x4000 != 0 && t == Tile::hills {
+	} else if layers & 0x4000 != 0 && t == Tile::HILLS {
 		let up = if zoomed { 4 } else { 8 };
 		draw_hills(cx, kind, corners as i32, surface, px, py - up, landmark);
-	} else if layers & 0x10 != 0 && t == Tile::volcano {
+	} else if layers & 0x10 != 0 && t == Tile::VOLCANO {
 		// The volcano keeps its corners in the tile [guess: for its smoke].
 		let tile = cx.gs.scenario.map.tile_xy(x, y);
 		cx.gs.tiles[tile].shake = corners as i32;
@@ -1009,11 +1009,11 @@ pub fn draw_rivers(
 	};
 	let high = |tx: i32, ty: i32| {
 		let t = at(tx, ty).terrain_type();
-		t == Tile::mountains || t == Tile::volcano
+		t == Tile::MOUNTAINS || t == Tile::VOLCANO
 	};
 	let river_bits = |tx: i32, ty: i32| at(tx, ty).get_rivers();
-	let flood = |tx: i32, ty: i32| at(tx, ty).terrain_type() == Tile::flood_plain;
-	let coastal = |tx: i32, ty: i32| at(tx, ty).base_terrain() == Tile::coast;
+	let flood = |tx: i32, ty: i32| at(tx, ty).terrain_type() == Tile::FLOOD_PLAIN;
+	let coastal = |tx: i32, ty: i32| at(tx, ty).base_terrain() == Tile::COAST;
 	let feature = |tx: i32, ty: i32, bit: u32| (at(tx, ty).get_features() >> bit) & 1 != 0;
 	let map = &gs.scenario.map;
 	// North (x, y - 1).
@@ -1095,8 +1095,8 @@ pub fn draw_rivers(
 			}
 		}
 		// Mountains, a volcano (asked apart) or a city.
-		let here = at(tx, ty).terrain_type() == Tile::mountains
-			|| at(tx, ty).terrain_type() == Tile::volcano
+		let here = at(tx, ty).terrain_type() == Tile::MOUNTAINS
+			|| at(tx, ty).terrain_type() == Tile::VOLCANO
 			|| at(tx, ty).has_city();
 		blocked |= at(tx, ty).has_colony() || here;
 		blocked |= under(tx, ty, false);
@@ -1216,312 +1216,312 @@ const fn run(
 	}
 }
 
-use source_literals::{art_low_terrain_files, art_river_files, art_terrain_files};
+use source_literals::{ART_LOW_TERRAIN_FILES, ART_RIVER_FILES, ART_TERRAIN_FILES};
 
-const arts: [Art; 57] = [
+const ARTS: [Art; 57] = [
 	art(
-		art_terrain_files.value[0],
+		ART_TERRAIN_FILES.value[0],
 		Cached::Terrain(0),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[1],
+		ART_TERRAIN_FILES.value[1],
 		Cached::Terrain(1),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[2],
+		ART_TERRAIN_FILES.value[2],
 		Cached::Terrain(2),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[3],
+		ART_TERRAIN_FILES.value[3],
 		Cached::Terrain(3),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[4],
+		ART_TERRAIN_FILES.value[4],
 		Cached::Terrain(4),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[5],
+		ART_TERRAIN_FILES.value[5],
 		Cached::Terrain(5),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[6],
+		ART_TERRAIN_FILES.value[6],
 		Cached::Terrain(6),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[7],
+		ART_TERRAIN_FILES.value[7],
 		Cached::Terrain(7),
 		Special::None,
 		1,
 	),
 	art(
-		art_terrain_files.value[8],
+		ART_TERRAIN_FILES.value[8],
 		Cached::Terrain(8),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[0],
+		ART_LOW_TERRAIN_FILES.value[0],
 		Cached::Art(22),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[1],
+		ART_LOW_TERRAIN_FILES.value[1],
 		Cached::Art(23),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[2],
+		ART_LOW_TERRAIN_FILES.value[2],
 		Cached::Art(24),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[3],
+		ART_LOW_TERRAIN_FILES.value[3],
 		Cached::Art(25),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[4],
+		ART_LOW_TERRAIN_FILES.value[4],
 		Cached::Art(26),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[5],
+		ART_LOW_TERRAIN_FILES.value[5],
 		Cached::Art(27),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[6],
+		ART_LOW_TERRAIN_FILES.value[6],
 		Cached::Art(28),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[7],
+		ART_LOW_TERRAIN_FILES.value[7],
 		Cached::Art(29),
 		Special::None,
 		1,
 	),
 	art(
-		art_low_terrain_files.value[8],
+		ART_LOW_TERRAIN_FILES.value[8],
 		Cached::Art(30),
 		Special::None,
 		1,
 	),
-	art(art_names.polar_icecaps, Cached::Art(36), Special::None, 1),
-	art(art_names.hills, Cached::Art(8), Special::None, 1),
-	art(art_names.forest_hills, Cached::Art(9), Special::None, 1),
-	art(art_names.jungle_hills, Cached::Art(10), Special::None, 1),
-	art(art_names.landmark_hills, Cached::Art(19), Special::None, 1),
-	art(art_names.fog, Cached::Art(3), Special::Fog, 1),
-	art(art_names.flood_plains, Cached::Art(2), Special::None, 1),
-	art(art_river_files.value[0], Cached::River(0), Special::None, 1),
-	art(art_river_files.value[1], Cached::River(1), Special::None, 1),
-	art(art_names.waterfalls, Cached::Art(45), Special::None, 1),
+	art(ART_NAMES.polar_icecaps, Cached::Art(36), Special::None, 1),
+	art(ART_NAMES.hills, Cached::Art(8), Special::None, 1),
+	art(ART_NAMES.forest_hills, Cached::Art(9), Special::None, 1),
+	art(ART_NAMES.jungle_hills, Cached::Art(10), Special::None, 1),
+	art(ART_NAMES.landmark_hills, Cached::Art(19), Special::None, 1),
+	art(ART_NAMES.fog, Cached::Art(3), Special::Fog, 1),
+	art(ART_NAMES.flood_plains, Cached::Art(2), Special::None, 1),
+	art(ART_RIVER_FILES.value[0], Cached::River(0), Special::None, 1),
+	art(ART_RIVER_FILES.value[1], Cached::River(1), Special::None, 1),
+	art(ART_NAMES.waterfalls, Cached::Art(45), Special::None, 1),
 	art(
-		art_names.desert_irrigation,
+		ART_NAMES.desert_irrigation,
 		Cached::Art(11),
 		Special::None,
 		1,
 	),
 	art(
-		art_names.plains_irrigation,
+		ART_NAMES.plains_irrigation,
 		Cached::Art(13),
 		Special::None,
 		1,
 	),
 	art(
-		art_names.grass_irrigation,
+		ART_NAMES.grass_irrigation,
 		Cached::Art(12),
 		Special::None,
 		1,
 	),
 	art(
-		art_names.tundra_irrigation,
+		ART_NAMES.tundra_irrigation,
 		Cached::Art(14),
 		Special::None,
 		1,
 	),
-	art(art_names.volcanoes, Cached::Art(32), Special::None, 1),
+	art(ART_NAMES.volcanoes, Cached::Art(32), Special::None, 1),
 	art(
-		art_names.forest_volcanoes,
+		ART_NAMES.forest_volcanoes,
 		Cached::Art(33),
 		Special::None,
 		1,
 	),
 	art(
-		art_names.jungle_volcanoes,
+		ART_NAMES.jungle_volcanoes,
 		Cached::Art(34),
 		Special::None,
 		1,
 	),
-	art(art_names.snow_volcanoes, Cached::Art(35), Special::None, 1),
+	art(ART_NAMES.snow_volcanoes, Cached::Art(35), Special::None, 1),
 	Art {
-		file: art_names.marsh,
+		file: ART_NAMES.marsh,
 		loaded: Cached::Art(31),
 		special: Special::None,
 		runs: 3,
 		kept: Some(Cached::Art(4)),
 	},
 	art(
-		art_names.landmark_mountains,
+		ART_NAMES.landmark_mountains,
 		Cached::Art(20),
 		Special::None,
 		1,
 	),
-	art(art_names.mountains, Cached::Art(15), Special::None, 1),
+	art(ART_NAMES.mountains, Cached::Art(15), Special::None, 1),
 	art(
-		art_names.forest_mountains,
+		ART_NAMES.forest_mountains,
 		Cached::Art(16),
 		Special::None,
 		1,
 	),
 	art(
-		art_names.jungle_mountains,
+		ART_NAMES.jungle_mountains,
 		Cached::Art(17),
 		Special::None,
 		1,
 	),
-	art(art_names.snow_mountains, Cached::Art(18), Special::None, 1),
-	art(art_names.roads, Cached::Art(40), Special::None, 1),
-	art(art_names.railroads, Cached::Art(39), Special::None, 1),
-	art(art_names.territory, Cached::Art(42), Special::Territory, 1),
+	art(ART_NAMES.snow_mountains, Cached::Art(18), Special::None, 1),
+	art(ART_NAMES.roads, Cached::Art(40), Special::None, 1),
+	art(ART_NAMES.railroads, Cached::Art(39), Special::None, 1),
+	art(ART_NAMES.territory, Cached::Art(42), Special::Territory, 1),
 	art(
-		art_names.landmark_forests,
+		ART_NAMES.landmark_forests,
 		Cached::Art(21),
 		Special::None,
 		4,
 	),
 	art(
-		art_names.grassland_forests,
+		ART_NAMES.grassland_forests,
 		Cached::Art(4),
 		Special::None,
 		6,
 	),
-	art(art_names.plains_forests, Cached::Art(5), Special::None, 3),
-	art(art_names.tundra_forests, Cached::Art(6), Special::None, 3),
-	art(art_names.landmarks, Cached::Art(46), Special::None, 1),
-	art(art_names.yields, Cached::Art(43), Special::None, 3),
-	art(art_names.huts, Cached::Art(7), Special::None, 2),
-	art(art_names.buildings, Cached::Art(41), Special::None, 5),
-	art(art_names.pollution, Cached::Art(37), Special::None, 1),
-	art(art_names.craters, Cached::Art(38), Special::None, 1),
-	art(art_names.airfields, Cached::Art(0), Special::None, 3),
+	art(ART_NAMES.plains_forests, Cached::Art(5), Special::None, 3),
+	art(ART_NAMES.tundra_forests, Cached::Art(6), Special::None, 3),
+	art(ART_NAMES.landmarks, Cached::Art(46), Special::None, 1),
+	art(ART_NAMES.yields, Cached::Art(43), Special::None, 3),
+	art(ART_NAMES.huts, Cached::Art(7), Special::None, 2),
+	art(ART_NAMES.buildings, Cached::Art(41), Special::None, 5),
+	art(ART_NAMES.pollution, Cached::Art(37), Special::None, 1),
+	art(ART_NAMES.craters, Cached::Art(38), Special::None, 1),
+	art(ART_NAMES.airfields, Cached::Art(0), Special::None, 3),
 	art(
-		art_names.airfields_shadows,
+		ART_NAMES.airfields_shadows,
 		Cached::Art(1),
 		Special::None,
 		3,
 	),
 ];
 
-const victory_art: Art = art(art_names.victory, Cached::Art(44), Special::None, 1);
+const VICTORY_ART: Art = art(ART_NAMES.victory, Cached::Art(44), Special::None, 1);
 
 use Sprites as S;
 
-const runs: [Run; 83] = [
-	run(S::terrain_sprites, 0, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 81, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 162, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 243, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 324, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 405, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 486, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 567, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::terrain_sprites, 648, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 0, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 81, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 162, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 243, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 324, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 405, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 486, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 567, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::landmark_terrain_sprites, 648, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::polar_icecap_tiles, 0, 0, 0, 128, 64, 8, 4, 1, 8),
-	run(S::hill_sprites, 0, 0, 0, 128, 72, 4, 4, 1, 4),
-	run(S::hill_sprites, 16, 0, 0, 128, 72, 4, 4, 1, 4),
-	run(S::hill_sprites, 32, 0, 0, 128, 72, 4, 4, 1, 4),
-	run(S::landmark_hills, 0, 0, 0, 128, 72, 4, 4, 1, 4),
-	run(S::fog_tiles, 0, 0, 0, 128, 64, 9, 9, 1, 9),
-	run(S::flood_plain_tiles, 0, 0, 0, 128, 64, 4, 4, 1, 4),
-	run(S::river_sprites, 0, 0, 0, 128, 64, 4, 4, 2, 8),
-	run(S::river_sprites, 1, 0, 0, 128, 64, 4, 4, 2, 8),
-	run(S::waterfall_tiles, 0, 0, 0, 128, 64, 4, 1, 1, 0),
-	run(S::irrigation_tiles, 0, 0, 0, 128, 64, 4, 4, 1, 4),
-	run(S::irrigation_tiles, 16, 0, 0, 128, 64, 4, 4, 1, 4),
-	run(S::irrigation_tiles, 32, 0, 0, 128, 64, 4, 4, 1, 4),
-	run(S::irrigation_tiles, 48, 0, 0, 128, 64, 4, 4, 1, 4),
-	run(S::volcano_tiles, 0, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::volcano_tiles, 16, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::volcano_tiles, 32, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::volcano_tiles, 48, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::large_marsh, 0, 0, 0, 128, 88, 4, 3, 1, 4),
-	run(S::small_marsh, 4, 512, 176, 128, 88, 1, 1, 0, 0),
-	run(S::small_marsh, 5, 0, 264, 128, 88, 5, 1, 1, 0),
-	run(S::landmark_mountains, 0, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::mountain_tiles, 0, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::mountain_tiles, 16, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::mountain_tiles, 32, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::mountain_tiles, 48, 0, 0, 128, 88, 4, 4, 1, 4),
-	run(S::road_tiles, 0, 0, 0, 128, 64, 16, 16, 1, 16),
-	run(S::railroad_tiles, 0, 0, 0, 128, 64, 16, 17, 1, 16),
-	run(S::border_sprites, 0, 0, 0, 128, 72, 2, 4, 1, 2),
-	run(S::landmark_large_forests, 0, 0, 0, 128, 88, 4, 3, 1, 4),
-	run(S::landmark_small_forests, 4, 512, 176, 128, 88, 2, 1, 1, 0),
-	run(S::landmark_small_forests, 6, 0, 264, 128, 88, 6, 2, 1, 4),
-	run(S::landmark_pines, 6, 0, 440, 128, 88, 6, 1, 1, 0),
-	run(S::large_jungles, 0, 0, 0, 128, 88, 4, 3, 1, 4),
-	run(S::small_jungles, 4, 512, 176, 128, 88, 2, 1, 1, 0),
-	run(S::small_jungles, 6, 0, 264, 128, 88, 6, 1, 1, 0),
-	run(S::large_forests, 0, 0, 352, 128, 88, 4, 2, 1, 4),
-	run(S::small_forests, 0, 0, 528, 128, 88, 5, 2, 1, 5),
-	run(S::pine_forests, 0, 0, 704, 128, 88, 6, 2, 1, 6),
-	run(S::large_forests, 8, 0, 352, 128, 88, 4, 2, 1, 4),
-	run(S::small_forests, 10, 0, 528, 128, 88, 5, 2, 1, 5),
-	run(S::pine_forests, 12, 0, 704, 128, 88, 6, 2, 1, 6),
-	run(S::large_forests, 16, 0, 352, 128, 88, 4, 2, 1, 4),
-	run(S::small_forests, 20, 0, 528, 128, 88, 5, 2, 1, 5),
-	run(S::pine_forests, 24, 0, 704, 128, 88, 6, 2, 1, 6),
-	run(S::landmark_markers, 0, 0, 0, 128, 64, 1, 7, 0, 1),
-	run(S::grassland_yields, 0, 0, 0, 128, 64, 3, 3, 1, 3),
-	run(S::desert_yields, 0, 0, 192, 128, 64, 3, 2, 1, 15),
-	run(S::flood_plain_yields, 0, 0, 320, 128, 64, 3, 1, 1, 0),
-	run(S::goody_huts, 0, 0, 0, 128, 64, 3, 2, 1, 3),
-	run(S::goody_huts, 6, 0, 128, 128, 64, 2, 1, 1, 0),
-	run(S::fortresses, 0, 0, 0, 128, 64, 1, 4, 0, 1),
-	run(S::colonies, 0, 128, 0, 128, 64, 1, 4, 0, 1),
-	run(S::camp_sprite, 0, 256, 0, 128, 64, 1, 1, 0, 0),
-	run(S::mine_sprite, 0, 256, 64, 128, 64, 1, 1, 0, 0),
-	run(S::barricades, 0, 384, 0, 128, 64, 1, 4, 0, 1),
-	run(S::pollution_tiles, 0, 0, 0, 128, 64, 5, 5, 1, 5),
-	run(S::crater_tiles, 0, 0, 0, 128, 64, 5, 5, 1, 5),
-	run(S::airfields, 0, 0, 0, 128, 64, 2, 1, 1, 0),
-	run(S::outpost_sprites, 0, 0, 64, 128, 128, 3, 1, 1, 0),
-	run(S::radar_sprites, 0, 0, 192, 128, 128, 1, 1, 0, 0),
-	run(S::airfield_shadows, 0, 0, 0, 128, 64, 2, 1, 1, 0),
-	run(S::outpost_shadows, 0, 0, 64, 128, 128, 3, 1, 1, 0),
-	run(S::radar_shadows, 0, 0, 192, 128, 128, 1, 1, 0, 0),
-	run(S::victory_sprite, 0, 0, 0, 128, 64, 1, 1, 0, 0),
+const RUNS: [Run; 83] = [
+	run(S::TerrainSprites, 0, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 81, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 162, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 243, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 324, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 405, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 486, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 567, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::TerrainSprites, 648, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 0, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 81, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 162, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 243, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 324, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 405, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 486, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 567, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::LandmarkTerrainSprites, 648, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::PolarIcecapTiles, 0, 0, 0, 128, 64, 8, 4, 1, 8),
+	run(S::HillSprites, 0, 0, 0, 128, 72, 4, 4, 1, 4),
+	run(S::HillSprites, 16, 0, 0, 128, 72, 4, 4, 1, 4),
+	run(S::HillSprites, 32, 0, 0, 128, 72, 4, 4, 1, 4),
+	run(S::LandmarkHills, 0, 0, 0, 128, 72, 4, 4, 1, 4),
+	run(S::FogTiles, 0, 0, 0, 128, 64, 9, 9, 1, 9),
+	run(S::FloodPlainTiles, 0, 0, 0, 128, 64, 4, 4, 1, 4),
+	run(S::RiverSprites, 0, 0, 0, 128, 64, 4, 4, 2, 8),
+	run(S::RiverSprites, 1, 0, 0, 128, 64, 4, 4, 2, 8),
+	run(S::WaterfallTiles, 0, 0, 0, 128, 64, 4, 1, 1, 0),
+	run(S::IrrigationTiles, 0, 0, 0, 128, 64, 4, 4, 1, 4),
+	run(S::IrrigationTiles, 16, 0, 0, 128, 64, 4, 4, 1, 4),
+	run(S::IrrigationTiles, 32, 0, 0, 128, 64, 4, 4, 1, 4),
+	run(S::IrrigationTiles, 48, 0, 0, 128, 64, 4, 4, 1, 4),
+	run(S::VolcanoTiles, 0, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::VolcanoTiles, 16, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::VolcanoTiles, 32, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::VolcanoTiles, 48, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::LargeMarsh, 0, 0, 0, 128, 88, 4, 3, 1, 4),
+	run(S::SmallMarsh, 4, 512, 176, 128, 88, 1, 1, 0, 0),
+	run(S::SmallMarsh, 5, 0, 264, 128, 88, 5, 1, 1, 0),
+	run(S::LandmarkMountains, 0, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::MountainTiles, 0, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::MountainTiles, 16, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::MountainTiles, 32, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::MountainTiles, 48, 0, 0, 128, 88, 4, 4, 1, 4),
+	run(S::RoadTiles, 0, 0, 0, 128, 64, 16, 16, 1, 16),
+	run(S::RailroadTiles, 0, 0, 0, 128, 64, 16, 17, 1, 16),
+	run(S::BorderSprites, 0, 0, 0, 128, 72, 2, 4, 1, 2),
+	run(S::LandmarkLargeForests, 0, 0, 0, 128, 88, 4, 3, 1, 4),
+	run(S::LandmarkSmallForests, 4, 512, 176, 128, 88, 2, 1, 1, 0),
+	run(S::LandmarkSmallForests, 6, 0, 264, 128, 88, 6, 2, 1, 4),
+	run(S::LandmarkPines, 6, 0, 440, 128, 88, 6, 1, 1, 0),
+	run(S::LargeJungles, 0, 0, 0, 128, 88, 4, 3, 1, 4),
+	run(S::SmallJungles, 4, 512, 176, 128, 88, 2, 1, 1, 0),
+	run(S::SmallJungles, 6, 0, 264, 128, 88, 6, 1, 1, 0),
+	run(S::LargeForests, 0, 0, 352, 128, 88, 4, 2, 1, 4),
+	run(S::SmallForests, 0, 0, 528, 128, 88, 5, 2, 1, 5),
+	run(S::PineForests, 0, 0, 704, 128, 88, 6, 2, 1, 6),
+	run(S::LargeForests, 8, 0, 352, 128, 88, 4, 2, 1, 4),
+	run(S::SmallForests, 10, 0, 528, 128, 88, 5, 2, 1, 5),
+	run(S::PineForests, 12, 0, 704, 128, 88, 6, 2, 1, 6),
+	run(S::LargeForests, 16, 0, 352, 128, 88, 4, 2, 1, 4),
+	run(S::SmallForests, 20, 0, 528, 128, 88, 5, 2, 1, 5),
+	run(S::PineForests, 24, 0, 704, 128, 88, 6, 2, 1, 6),
+	run(S::LandmarkMarkers, 0, 0, 0, 128, 64, 1, 7, 0, 1),
+	run(S::GrasslandYields, 0, 0, 0, 128, 64, 3, 3, 1, 3),
+	run(S::DesertYields, 0, 0, 192, 128, 64, 3, 2, 1, 15),
+	run(S::FloodPlainYields, 0, 0, 320, 128, 64, 3, 1, 1, 0),
+	run(S::GoodyHuts, 0, 0, 0, 128, 64, 3, 2, 1, 3),
+	run(S::GoodyHuts, 6, 0, 128, 128, 64, 2, 1, 1, 0),
+	run(S::Fortresses, 0, 0, 0, 128, 64, 1, 4, 0, 1),
+	run(S::Colonies, 0, 128, 0, 128, 64, 1, 4, 0, 1),
+	run(S::CampSprite, 0, 256, 0, 128, 64, 1, 1, 0, 0),
+	run(S::MineSprite, 0, 256, 64, 128, 64, 1, 1, 0, 0),
+	run(S::Barricades, 0, 384, 0, 128, 64, 1, 4, 0, 1),
+	run(S::PollutionTiles, 0, 0, 0, 128, 64, 5, 5, 1, 5),
+	run(S::CraterTiles, 0, 0, 0, 128, 64, 5, 5, 1, 5),
+	run(S::Airfields, 0, 0, 0, 128, 64, 2, 1, 1, 0),
+	run(S::OutpostSprites, 0, 0, 64, 128, 128, 3, 1, 1, 0),
+	run(S::RadarSprites, 0, 0, 192, 128, 128, 1, 1, 0, 0),
+	run(S::AirfieldShadows, 0, 0, 0, 128, 64, 2, 1, 1, 0),
+	run(S::OutpostShadows, 0, 0, 64, 128, 128, 3, 1, 1, 0),
+	run(S::RadarShadows, 0, 0, 192, 128, 128, 1, 1, 0, 0),
+	run(S::VictorySprite, 0, 0, 0, 128, 64, 1, 1, 0, 0),
 ];
 
 /// The map's art read (0x004c5a10, slot 72, C3X's
@@ -1535,7 +1535,7 @@ pub fn load_images(cx: &mut UiCx<'_>) {
 	// destroyed at the end.
 	let mut surface = Surface::new(cx);
 	let mut run_at = 0usize;
-	let all = arts.iter().chain(std::iter::once(&victory_art));
+	let all = ARTS.iter().chain(std::iter::once(&VICTORY_ART));
 	for art in all {
 		let path = civ3_game::scenario::Scenario::resolve(&mut cx.rules(), art.file, true).to_vec();
 		let loaded = cached_path(&mut cx.gs.scenario.map.renderer, art.loaded);
@@ -1573,7 +1573,7 @@ pub fn load_images(cx: &mut UiCx<'_>) {
 			surface.set_transparent(cx.es, 1, 0xff);
 		}
 		for _ in 0..art.runs {
-			let r = &runs[run_at];
+			let r = &RUNS[run_at];
 			for row in 0..r.rows {
 				for col in 0..r.cols {
 					let index = r.first + row as u32 * r.row_step + col as u32 * r.col_step;
@@ -1602,7 +1602,7 @@ pub fn load_images(cx: &mut UiCx<'_>) {
 	if cx.gs.scenario.resource_count != 0 {
 		// The shadows take the pictures' count of cells.
 		let path =
-			civ3_game::scenario::Scenario::resolve(&mut cx.rules(), art_names.resources, true)
+			civ3_game::scenario::Scenario::resolve(&mut cx.rules(), ART_NAMES.resources, true)
 				.to_vec();
 		surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 		let size = |es: &EngineState, surface: &Surface| match surface.jgl_surface {
@@ -1643,7 +1643,7 @@ pub fn load_images(cx: &mut UiCx<'_>) {
 		cx.gs.scenario.map.renderer.resource_sprites = sprites;
 		let path = civ3_game::scenario::Scenario::resolve(
 			&mut cx.rules(),
-			art_names.resource_shadows,
+			ART_NAMES.resource_shadows,
 			true,
 		)
 		.to_vec();
@@ -1783,7 +1783,7 @@ pub fn draw_area(
 	a5: i32,
 	a6: i32,
 ) {
-	let who = if debug_bits(cx.gs) & reveal_all == reveal_all {
+	let who = if debug_bits(cx.gs) & REVEAL_ALL == REVEAL_ALL {
 		0
 	} else {
 		player
@@ -1804,13 +1804,13 @@ pub fn draw_airfield(
 	py: i32,
 ) {
 	let index = (era(cx.gs, player) - 1) / 2;
-	draw_shaded(cx, S::airfield_shadows, index, surface, px, py);
-	draw(cx, S::airfields, index, surface, px, py);
+	draw_shaded(cx, S::AirfieldShadows, index, surface, px, py);
+	draw(cx, S::Airfields, index, surface, px, py);
 }
 
 /// Slot 23: the barbarian camp.
 pub fn camp(cx: &mut UiCx<'_>, tribe: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::camp_sprite, 0, surface, px, py);
+	draw(cx, S::CampSprite, 0, surface, px, py);
 }
 
 /// Slot 24: the terrain's art: of the landmark's file or the plain one, of
@@ -1842,9 +1842,9 @@ pub fn terrain_images(
 		set_clip(cx, surface, Some(&rect));
 	}
 	let sprites = if landmark {
-		S::landmark_terrain_sprites
+		S::LandmarkTerrainSprites
 	} else {
-		S::terrain_sprites
+		S::TerrainSprites
 	};
 	draw(cx, sprites, file * 81 + picture, surface, px, py);
 	if clip {
@@ -1866,7 +1866,7 @@ pub fn draw_city_image(
 	let Some(city) = civ3_game::map::map::city_at(cx.gs, x, y) else {
 		return;
 	};
-	if debug_bits(cx.gs) & reveal_all != reveal_all {
+	if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL {
 		// The city's tile by its coordinates' words, unsigned.
 		let gs = &*cx.gs;
 		let c = &gs.cities[city];
@@ -1894,7 +1894,7 @@ pub fn draw_colony(
 	py: i32,
 ) {
 	let era = era(cx.gs, player);
-	draw(cx, S::colonies, era, surface, px, py);
+	draw(cx, S::Colonies, era, surface, px, py);
 }
 
 pub fn draw_fortress(
@@ -1907,7 +1907,7 @@ pub fn draw_fortress(
 	py: i32,
 ) {
 	let era = era(cx.gs, player);
-	draw(cx, S::fortresses, era, surface, px, py);
+	draw(cx, S::Fortresses, era, surface, px, py);
 }
 
 pub fn draw_barricade(
@@ -1920,22 +1920,22 @@ pub fn draw_barricade(
 	py: i32,
 ) {
 	let era = era(cx.gs, player);
-	draw(cx, S::barricades, era, surface, px, py);
+	draw(cx, S::Barricades, era, surface, px, py);
 }
 
 /// Slots 27, 34, 47 to 50, 52 and 67: a picture of the flood plains, the
 /// goody huts, the polar caps, pollution, craters, railroads, roads and
 /// waterfalls.
 pub fn flood_plains(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::flood_plain_tiles, picture, surface, px, py);
+	draw(cx, S::FloodPlainTiles, picture, surface, px, py);
 }
 
 pub fn draw_goody_hut(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::goody_huts, picture, surface, px, py);
+	draw(cx, S::GoodyHuts, picture, surface, px, py);
 }
 
 pub fn draw_polar_icecaps(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::polar_icecap_tiles, picture, surface, px, py);
+	draw(cx, S::PolarIcecapTiles, picture, surface, px, py);
 }
 
 pub fn draw_pollution_picture(
@@ -1945,23 +1945,23 @@ pub fn draw_pollution_picture(
 	px: i32,
 	py: i32,
 ) {
-	draw(cx, S::pollution_tiles, picture, surface, px, py);
+	draw(cx, S::PollutionTiles, picture, surface, px, py);
 }
 
 pub fn draw_craters(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::crater_tiles, picture, surface, px, py);
+	draw(cx, S::CraterTiles, picture, surface, px, py);
 }
 
 pub fn railroads_picture(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::railroad_tiles, picture, surface, px, py);
+	draw(cx, S::RailroadTiles, picture, surface, px, py);
 }
 
 pub fn roads_picture(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::road_tiles, picture, surface, px, py);
+	draw(cx, S::RoadTiles, picture, surface, px, py);
 }
 
 pub fn draw_waterfall(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::waterfall_tiles, picture, surface, px, py);
+	draw(cx, S::WaterfallTiles, picture, surface, px, py);
 }
 
 /// Slots 28 to 30: the forests' pictures of a kind (grassland, plains,
@@ -1976,9 +1976,9 @@ pub fn forests_large(
 	landmark: bool,
 ) {
 	if landmark {
-		draw(cx, S::landmark_large_forests, picture, surface, px, py);
+		draw(cx, S::LandmarkLargeForests, picture, surface, px, py);
 	} else {
-		draw(cx, S::large_forests, kind * 8 + picture, surface, px, py);
+		draw(cx, S::LargeForests, kind * 8 + picture, surface, px, py);
 	}
 }
 
@@ -1992,9 +1992,9 @@ pub fn forests_pines(
 	landmark: bool,
 ) {
 	if landmark {
-		draw(cx, S::landmark_pines, picture, surface, px, py);
+		draw(cx, S::LandmarkPines, picture, surface, px, py);
 	} else {
-		draw(cx, S::pine_forests, kind * 12 + picture, surface, px, py);
+		draw(cx, S::PineForests, kind * 12 + picture, surface, px, py);
 	}
 }
 
@@ -2008,9 +2008,9 @@ pub fn forests_small(
 	landmark: bool,
 ) {
 	if landmark {
-		draw(cx, S::landmark_small_forests, picture, surface, px, py);
+		draw(cx, S::LandmarkSmallForests, picture, surface, px, py);
 	} else {
-		draw(cx, S::small_forests, kind * 10 + picture, surface, px, py);
+		draw(cx, S::SmallForests, kind * 10 + picture, surface, px, py);
 	}
 }
 
@@ -2027,7 +2027,7 @@ pub fn draw_resource_icon(
 	px: i32,
 	py: i32,
 ) {
-	if debug_bits(cx.gs) & reveal_all != reveal_all {
+	if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL {
 		let t = tile_of(cx.gs, x, y);
 		if cx.gs.tiles[t].resource_visible_to(cx.gs, player) == -1 {
 			return;
@@ -2059,9 +2059,9 @@ pub fn hills(
 	landmark: bool,
 ) {
 	if landmark {
-		draw(cx, S::landmark_hills, corners, surface, px, py);
+		draw(cx, S::LandmarkHills, corners, surface, px, py);
 	} else {
-		draw(cx, S::hill_sprites, kind * 16 + corners, surface, px, py);
+		draw(cx, S::HillSprites, kind * 16 + corners, surface, px, py);
 	}
 }
 
@@ -2075,15 +2075,15 @@ pub fn mountains_picture(
 	landmark: bool,
 ) {
 	if landmark {
-		draw(cx, S::landmark_mountains, corners, surface, px, py);
+		draw(cx, S::LandmarkMountains, corners, surface, px, py);
 	} else {
-		draw(cx, S::mountain_tiles, kind * 16 + corners, surface, px, py);
+		draw(cx, S::MountainTiles, kind * 16 + corners, surface, px, py);
 	}
 }
 
 /// Slot 45: the volcano's picture of a kind by the corners joined.
 pub fn volcano(cx: &mut UiCx<'_>, kind: i32, corners: i32, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::volcano_tiles, kind * 16 + corners, surface, px, py);
+	draw(cx, S::VolcanoTiles, kind * 16 + corners, surface, px, py);
 }
 
 /// Slot 38: irrigation of a base terrain (above 3 the third's) by the
@@ -2097,14 +2097,7 @@ pub fn draw_irrigation_picture(
 	py: i32,
 ) {
 	let kind = if terrain >= 4 { 2 } else { terrain };
-	draw(
-		cx,
-		S::irrigation_tiles,
-		kind * 16 + corners,
-		surface,
-		px,
-		py,
-	);
+	draw(cx, S::IrrigationTiles, kind * 16 + corners, surface, px, py);
 }
 
 /// Slots 39, 40, 43 and 44: the jungles' and marshes' pictures of a kind.
@@ -2116,7 +2109,7 @@ pub fn draw_jungles_large(
 	px: i32,
 	py: i32,
 ) {
-	draw(cx, S::large_jungles, kind * 8 + picture, surface, px, py);
+	draw(cx, S::LargeJungles, kind * 8 + picture, surface, px, py);
 }
 
 pub fn draw_jungles_small(
@@ -2127,7 +2120,7 @@ pub fn draw_jungles_small(
 	px: i32,
 	py: i32,
 ) {
-	draw(cx, S::small_jungles, kind * 12 + picture, surface, px, py);
+	draw(cx, S::SmallJungles, kind * 12 + picture, surface, px, py);
 }
 
 pub fn draw_marsh_large(
@@ -2138,7 +2131,7 @@ pub fn draw_marsh_large(
 	px: i32,
 	py: i32,
 ) {
-	draw(cx, S::large_marsh, kind * 8 + picture, surface, px, py);
+	draw(cx, S::LargeMarsh, kind * 8 + picture, surface, px, py);
 }
 
 pub fn draw_marsh_small(
@@ -2149,12 +2142,12 @@ pub fn draw_marsh_small(
 	px: i32,
 	py: i32,
 ) {
-	draw(cx, S::small_marsh, kind * 12 + picture, surface, px, py);
+	draw(cx, S::SmallMarsh, kind * 12 + picture, surface, px, py);
 }
 
 /// Slot 41: the mine.
 pub fn mine(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32, py: i32) {
-	draw(cx, S::mine_sprite, 0, surface, px, py);
+	draw(cx, S::MineSprite, 0, surface, px, py);
 }
 
 /// The owner of the building of the list on (x, y), by the tile's
@@ -2206,8 +2199,8 @@ pub fn draw_outpost(
 	let index = era(cx.gs, owner).min(2);
 	draw_raised(
 		cx,
-		S::outpost_shadows,
-		S::outpost_sprites,
+		S::OutpostShadows,
+		S::OutpostSprites,
 		index,
 		surface,
 		px,
@@ -2227,15 +2220,7 @@ pub fn draw_radar(
 	let owner = building_owner(cx, true, player, x, y);
 	let owner_era = era(cx.gs, owner);
 	let index = if owner_era > 0 { 0 } else { owner_era };
-	draw_raised(
-		cx,
-		S::radar_shadows,
-		S::radar_sprites,
-		index,
-		surface,
-		px,
-		py,
-	);
+	draw_raised(cx, S::RadarShadows, S::RadarSprites, index, surface, px, py);
 }
 
 /// Slot 51: the rivers' picture by the sides they run on (none for 0) and
@@ -2249,7 +2234,7 @@ pub fn rivers_picture(
 	py: i32,
 ) {
 	if sides != 0 {
-		draw(cx, S::river_sprites, sides * 2 + picture, surface, px, py);
+		draw(cx, S::RiverSprites, sides * 2 + picture, surface, px, py);
 	}
 }
 
@@ -2302,7 +2287,7 @@ pub fn border(
 	let zoomed = cx.gs.scenario.map_zoomed != 0;
 	let index = side * 2 + i32::from(outer);
 	with_explosion_palette(cx, |cx, shades| {
-		with_sprite(cx, S::border_sprites, index, |cx, sprite| {
+		with_sprite(cx, S::BorderSprites, index, |cx, sprite| {
 			cx.with_surface(surface, |calls, s| {
 				let es = calls.es();
 				let copy = s.clone();
@@ -2351,17 +2336,17 @@ pub fn draw_landmark_terrain(
 	// volcanoes, and of the sea (not the coast or the ocean): the
 	// original's table at 0x004c3e04.
 	let marker = match terrain {
-		Tile::desert => 3,
-		Tile::plains => 4,
-		Tile::grassland => 5,
-		Tile::hills => 1,
-		Tile::mountains => 2,
-		Tile::forest | Tile::jungle => 0,
-		Tile::sea => 6,
+		Tile::DESERT => 3,
+		Tile::PLAINS => 4,
+		Tile::GRASSLAND => 5,
+		Tile::HILLS => 1,
+		Tile::MOUNTAINS => 2,
+		Tile::FOREST | Tile::JUNGLE => 0,
+		Tile::SEA => 6,
 		_ => return,
 	};
 	if yields_shown(cx.gs) {
-		draw(cx, S::landmark_markers, marker, surface, px, py);
+		draw(cx, S::LandmarkMarkers, marker, surface, px, py);
 	}
 }
 
@@ -2379,7 +2364,7 @@ pub fn yields_desert(
 	landmark: i32,
 ) {
 	if yields_shown(cx.gs) {
-		draw(cx, S::desert_yields, picture, surface, px, py);
+		draw(cx, S::DesertYields, picture, surface, px, py);
 	}
 }
 
@@ -2391,7 +2376,7 @@ pub fn draw_yields_flood_plain(
 	py: i32,
 ) {
 	if yields_shown(cx.gs) {
-		draw(cx, S::flood_plain_yields, picture, surface, px, py);
+		draw(cx, S::FloodPlainYields, picture, surface, px, py);
 	}
 }
 
@@ -2404,7 +2389,7 @@ pub fn yields_grassland(
 	landmark: i32,
 ) {
 	if yields_shown(cx.gs) {
-		draw(cx, S::grassland_yields, picture, surface, px, py);
+		draw(cx, S::GrasslandYields, picture, surface, px, py);
 	}
 }
 
@@ -2417,9 +2402,9 @@ pub fn yields_shield_grassland(
 	landmark: i32,
 ) {
 	let sprites = if yields_shown(cx.gs) {
-		S::shield_grassland_yields
+		S::ShieldGrasslandYields
 	} else {
-		S::desert_yields
+		S::DesertYields
 	};
 	draw(cx, sprites, picture, surface, px, py);
 }
@@ -2433,13 +2418,13 @@ pub fn yields_plains(
 	landmark: i32,
 ) {
 	if yields_shown(cx.gs) {
-		draw(cx, S::plains_yields, picture, surface, px, py);
+		draw(cx, S::PlainsYields, picture, surface, px, py);
 	}
 }
 
 pub fn draw_yields_tundra(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
 	if yields_shown(cx.gs) {
-		draw(cx, S::tundra_yields, picture, surface, px, py);
+		draw(cx, S::TundraYields, picture, surface, px, py);
 	}
 }
 
@@ -2453,7 +2438,7 @@ pub fn draw_victory_point(
 	px: i32,
 	py: i32,
 ) {
-	draw(cx, S::victory_sprite, 0, surface, px, py);
+	draw(cx, S::VictorySprite, 0, surface, px, py);
 }
 
 /// Slot 68: the grid flipped and its preference ("GridOn") written.
@@ -2463,7 +2448,7 @@ pub fn toggle_grid(cx: &mut UiCx<'_>) {
 	let on = u32::from(r.grid != 0);
 	civ3_game::prefs::write_int(
 		&mut cx.rules(),
-		civ3_base::literals::source::str_grid_on,
+		civ3_base::literals::source::STR_GRID_ON,
 		on,
 		0,
 	);
@@ -2504,7 +2489,7 @@ pub fn draw_screen(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, a2: Optio
 /// instead of an unset frame's), within the renderer's surface, copied and
 /// fogged.
 pub fn draw_changed(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt) {
-	if debug_bits(cx.gs) & reveal_all == reveal_all {
+	if debug_bits(cx.gs) & REVEAL_ALL == REVEAL_ALL {
 		let (w, h) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		with_own_surface(cx, |cx, own| {
 			cx.with_surfaces(own, surface, |calls, from, to| {
@@ -2562,7 +2547,7 @@ pub fn draw_changed(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt) {
 /// open, the city's worked tiles alone lit); then the surface's jgl
 /// surface's slot 0xc4.
 pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect: Option<&Clip>) {
-	if debug_bits(cx.gs) & reveal_all == reveal_all {
+	if debug_bits(cx.gs) & REVEAL_ALL == REVEAL_ALL {
 		return;
 	}
 	let (left, right, top, bottom) = {
@@ -2713,7 +2698,7 @@ pub fn draw_fog_tile(
 	}
 	let scale = scale(cx.gs);
 	with_explosion_palette(cx, |cx, shades| {
-		with_sprite(cx, S::fog_tiles, i32::from(picture), |cx, sprite| {
+		with_sprite(cx, S::FogTiles, i32::from(picture), |cx, sprite| {
 			cx.with_surface(surface, |calls, s| {
 				sprite.draw_filtered_scaled(
 					calls.es(),
@@ -3038,9 +3023,9 @@ pub fn draw_yields(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i3
 	type WithLandmark = fn(&mut UiCx<'_>, i32, SurfaceAt, i32, i32, i32);
 	type Plain = fn(&mut UiCx<'_>, i32, SurfaceAt, i32, i32);
 	let with_landmark: Option<WithLandmark> = match t.terrain_type() {
-		Tile::desert => Some(draw_yields_desert),
-		Tile::plains => Some(draw_yields_plains),
-		Tile::grassland => {
+		Tile::DESERT => Some(draw_yields_desert),
+		Tile::PLAINS => Some(draw_yields_plains),
+		Tile::GRASSLAND => {
 			if t.has_feature_16() != 0 {
 				Some(draw_yields_shield_grassland)
 			} else {
@@ -3050,8 +3035,8 @@ pub fn draw_yields(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i3
 		_ => None,
 	};
 	let plain: Option<Plain> = match t.terrain_type() {
-		Tile::tundra => Some(draw_yields_tundra),
-		Tile::flood_plain => Some(draw_yields_flood_plain),
+		Tile::TUNDRA => Some(draw_yields_tundra),
+		Tile::FLOOD_PLAIN => Some(draw_yields_flood_plain),
 		_ => None,
 	};
 	if let Some(paint) = with_landmark {
@@ -3069,9 +3054,9 @@ pub fn draw_territory(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px:
 	let terrain = |tx: i32, ty: i32| tile_xy(gs, tx, ty).terrain_type();
 	let owner = owner_of(x, y);
 	// Hills, volcanoes and mountains, each asked anew in that order.
-	let high = terrain(x, y) == Tile::hills
-		|| terrain(x, y) == Tile::volcano
-		|| terrain(x, y) == Tile::mountains;
+	let high = terrain(x, y) == Tile::HILLS
+		|| terrain(x, y) == Tile::VOLCANO
+		|| terrain(x, y) == Tile::MOUNTAINS;
 	if owner == 0 {
 		return;
 	}
@@ -3092,9 +3077,9 @@ pub fn draw_territory(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px:
 		let terrain = |tx: i32, ty: i32| tile_xy(gs, tx, ty).terrain_type();
 		let mut outer = false;
 		if high
-			&& (terrain(nx, ny) == Tile::mountains
-				|| terrain(nx, ny) == Tile::volcano
-				|| terrain(nx, ny) == Tile::hills)
+			&& (terrain(nx, ny) == Tile::MOUNTAINS
+				|| terrain(nx, ny) == Tile::VOLCANO
+				|| terrain(nx, ny) == Tile::HILLS)
 		{
 			let (mx, my) = ((x + nx) / 2, (y + ny) / 2);
 			outer = if k == 1 || k == 2 {
@@ -3226,7 +3211,7 @@ pub fn draw_yields_shield_grassland(
 // ------------------------------------------------ its making and its end
 
 /// The names of the art files it read last, emptied: each one's first byte.
-const loaded_names: [usize; 32] = [
+const LOADED_NAMES: [usize; 32] = [
 	0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 36, 37, 39, 40, 41, 42, 43, 44,
 	45, 31, 32, 33, 34, 35,
 ];
@@ -3252,13 +3237,13 @@ pub fn construct(es: &mut EngineState, renderer: &mut MapRenderer) {
 	renderer.range_y = -1;
 	renderer.flags = 0x1ae80;
 	renderer.map_at = None;
-	for &sprites in sprite_arrays {
+	for &sprites in SPRITE_ARRAYS {
 		for sprite in sprite_array(renderer, sprites) {
 			*sprite = Sprite::new();
 		}
 	}
 	renderer.surface.surface_vtable = SurfaceClass {
-		vtable: vtable!(map_renderer_vtable),
+		vtable: vtable!(MAP_RENDERER_VTABLE),
 		owner_window: None,
 	};
 	renderer.city = None;
@@ -3269,7 +3254,7 @@ pub fn construct(es: &mut EngineState, renderer: &mut MapRenderer) {
 	renderer.area_bottom = 0;
 	renderer.resource_sprites = None;
 	renderer.resource_shadow_sprites = None;
-	for at in loaded_names {
+	for at in LOADED_NAMES {
 		renderer.cached_art_paths[at].data_mut()[0] = 0;
 	}
 	// The rivers' two names, and the terrain's nine.
@@ -3289,13 +3274,13 @@ pub fn construct(es: &mut EngineState, renderer: &mut MapRenderer) {
 	// 145, and 210 of railroads, and 3 of roads) is never dispatched through
 	// and has no counterpart field on `Sprite`.
 	for (sprites, index) in [
-		(S::fog_tiles, 3),
-		(S::fog_tiles, 68),
-		(S::railroad_tiles, 20),
-		(S::railroad_tiles, 85),
-		(S::railroad_tiles, 150),
-		(S::railroad_tiles, 215),
-		(S::road_tiles, 8),
+		(S::FogTiles, 3),
+		(S::FogTiles, 68),
+		(S::RailroadTiles, 20),
+		(S::RailroadTiles, 85),
+		(S::RailroadTiles, 150),
+		(S::RailroadTiles, 215),
+		(S::RoadTiles, 8),
 	] {
 		if let Some(sprite) = sprite_at(renderer, sprites, index) {
 			sprite.flags &= !0xff;
@@ -3311,7 +3296,7 @@ pub fn construct(es: &mut EngineState, renderer: &mut MapRenderer) {
 pub fn destruct(cx: &mut UiCx<'_>) {
 	free_resource_sprites(cx);
 	let renderer = &mut cx.gs.scenario.map.renderer;
-	for &sprites in sprite_arrays.iter().rev() {
+	for &sprites in SPRITE_ARRAYS.iter().rev() {
 		for sprite in sprite_array(renderer, sprites).iter_mut().rev() {
 			sprite.destruct(cx.es);
 		}
@@ -3336,25 +3321,25 @@ mod tests {
 		// large_marsh's 3 rows of 4 run 4 into small_marsh.
 		r.small_marsh[3].flags = 7;
 		assert_eq!(
-			sprite_at(&mut r, S::large_marsh, 11).map(|s| s.flags),
+			sprite_at(&mut r, S::LargeMarsh, 11).map(|s| s.flags),
 			Some(7)
 		);
-		assert!(sprite_at(&mut r, S::camp_sprite, -1).is_none());
-		assert!(sprite_at(&mut r, S::landmark_terrain_sprites, 729).is_none());
+		assert!(sprite_at(&mut r, S::CampSprite, -1).is_none());
+		assert!(sprite_at(&mut r, S::LandmarkTerrainSprites, 729).is_none());
 		r.landmark_terrain_sprites[728].flags = 9;
 		assert_eq!(
 			sprite_at(
 				&mut r,
-				S::terrain_sprites,
+				S::TerrainSprites,
 				729 * 2 - 1 + 32 + 8 + 16 + 8 + 10 + 12 + 16
 			)
 			.map(|s| s.flags),
 			Some(9)
 		);
-		let total: usize = sprite_counts.iter().sum();
-		assert_eq!(total * Sprite::size as usize, 0x20ef0 - 0x3eb4);
+		let total: usize = SPRITE_COUNTS.iter().sum();
+		assert_eq!(total * Sprite::SIZE as usize, 0x20ef0 - 0x3eb4);
 		// Each art's runs, and the table's end.
-		let used: usize = arts.iter().map(|a| a.runs).sum::<usize>() + victory_art.runs;
-		assert_eq!(used, runs.len());
+		let used: usize = ARTS.iter().map(|a| a.runs).sum::<usize>() + VICTORY_ART.runs;
+		assert_eq!(used, RUNS.len());
 	}
 }

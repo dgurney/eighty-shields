@@ -4,4 +4,4 @@
 
 /// The civilization record's slot that gives its name
 /// (biq::Civilization::get_name).
-pub const civilization_get_name_slot: u32 = 0xc;
+pub const CIVILIZATION_GET_NAME_SLOT: u32 = 0xc;

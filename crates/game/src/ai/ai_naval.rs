@@ -557,7 +557,7 @@ impl Unit {
 	/// heads for the nearest vulnerable enemy tile of its sea; with nothing
 	/// to do it patrols toward its owner's cities near, or waits.
 	pub fn ai_naval_power(cx: &mut Cx<'_>, unit: UnitRef) {
-		const function: &str = "unit_ai_naval_power";
+		const FUNCTION: &str = "unit_ai_naval_power";
 		let u = unit;
 		let sea = Unit::adjacent_sea(cx.gs, u);
 		let owner = cx.gs.units[u].owner;
@@ -624,7 +624,7 @@ impl Unit {
 		// The map's tiles by index, as the code finds a tile's coordinates.
 		let tile_xy = |gs: &GameState, i: i32| {
 			let half = gs.scenario.map.width >> 1;
-			let y = checked_div(i & 0xFFFF, half, function);
+			let y = checked_div(i & 0xFFFF, half, FUNCTION);
 			let x = (y & 1) + (i & 0xFFFF) % half * 2;
 			(x, y)
 		};
@@ -673,8 +673,8 @@ impl Unit {
 		let mut decide = |cx: &mut Cx<'_>| -> i32 {
 			// The escortees it seeks: loaded, away from a city and slower,
 			// then with fewer of these.
-			const escortees: [[u32; 3]; 4] = [[1, 1, 1], [0, 1, 1], [0, 0, 1], [0, 0, 0]];
-			for [loaded, away, slower] in escortees {
+			const ESCORTEES: [[u32; 3]; 4] = [[1, 1, 1], [0, 1, 1], [0, 0, 1], [0, 0, 0]];
+			for [loaded, away, slower] in ESCORTEES {
 				for s in [10, 11] {
 					if Unit::seek_escortee(cx, u, s, slower, away, loaded) {
 						return -2;
@@ -716,7 +716,7 @@ impl Unit {
 					let len = attack_length;
 					let mut turns = 0;
 					if len > 0 {
-						turns = path_turns(cx.gs, u, len, function);
+						turns = path_turns(cx.gs, u, len, FUNCTION);
 						if turns > 1 && !Map::territory_near(cx.gs, x, y, owner) {
 							continue;
 						}
@@ -1020,7 +1020,7 @@ impl Unit {
 					let spare = Unit::max_move_points(cx.gs, u) - cx.gs.units[u].moves_used;
 					let left = spare.clamp(0, 9999);
 					let spent = Unit::max_move_points(cx.gs, u) - left;
-					if checked_div(len - 1 + spent, Unit::max_move_points(cx.gs, u), function) + 1
+					if checked_div(len - 1 + spent, Unit::max_move_points(cx.gs, u), FUNCTION) + 1
 						> 4
 					{
 						continue;
@@ -1112,7 +1112,7 @@ struct NavalTransport {
 }
 
 impl NavalTransport {
-	const function: &'static str = "unit_ai_naval_transport";
+	const FUNCTION: &'static str = "unit_ai_naval_transport";
 
 	fn new(cx: &mut Cx<'_>, u: UnitRef) -> Self {
 		let owner = cx.gs.units[u].owner;
@@ -1159,7 +1159,7 @@ impl NavalTransport {
 	}
 
 	fn turns(&self, gs: &GameState, length: i32) -> i32 {
-		path_turns(gs, self.u, length, Self::function)
+		path_turns(gs, self.u, length, Self::FUNCTION)
 	}
 
 	/// The map's tiles by index, cut to 16 bits as the code keeps them, each
@@ -1172,7 +1172,7 @@ impl NavalTransport {
 		let mut i = 0;
 		while i < i32::from(cx.gs.scenario.map.tile_count) {
 			let half = cx.gs.scenario.map.width >> 1;
-			let y = checked_div(i & 0xFFFF, half, Self::function);
+			let y = checked_div(i & 0xFFFF, half, Self::FUNCTION);
 			let x = (y & 1) + (i & 0xFFFF) % half * 2;
 			i += 1;
 			self.scanned = true;

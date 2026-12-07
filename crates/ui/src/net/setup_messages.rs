@@ -74,7 +74,7 @@ pub struct SetupSaveMessage {
 
 impl SetupSaveMessage {
 	/// 0x30, the file's first byte
-	pub const data_at: u32 = 0x30;
+	pub const DATA_AT: u32 = 0x30;
 }
 
 /// The host's rules (mp_send_rules_file, 0x00493480), compressed: whether
@@ -95,9 +95,9 @@ pub struct RulesFileMessage {
 
 impl RulesFileMessage {
 	/// 0x38, the file's first byte
-	pub const data_at: u32 = 0x38;
+	pub const DATA_AT: u32 = 0x38;
 	/// The bytes past the head and the fields: the file's and the one more.
-	pub const extra: u32 = 0x39;
+	pub const EXTRA: u32 = 0x39;
 }
 
 /// The host's scenario (mp_send_scenario_file, 0x004935b0), compressed: its
@@ -116,8 +116,8 @@ pub struct ScenarioFileMessage {
 
 impl ScenarioFileMessage {
 	/// 0x138, the file's first byte
-	pub const data_at: u32 = 0x138;
-	pub const extra: u32 = 0x139;
+	pub const DATA_AT: u32 = 0x138;
+	pub const EXTRA: u32 = 0x139;
 }
 
 /// The saved game of a resynchronisation (no maker found): its bytes from
@@ -131,7 +131,7 @@ pub struct ResynchMessage {
 
 impl ResynchMessage {
 	/// 0x30, the file's first byte
-	pub const data_at: u32 = 0x30;
+	pub const DATA_AT: u32 = 0x30;
 }
 
 /// A machine has the game's files (to every machine, from the handler of
@@ -153,7 +153,7 @@ pub struct SetupRecordsMessage {
 	/// 0x000
 	pub head: MessageHead,
 	/// 0x030
-	pub records: [Record; mp_player::records as usize],
+	pub records: [Record; mp_player::RECORDS as usize],
 }
 
 impl SetupRecordsMessage {
@@ -189,16 +189,16 @@ pub struct SaveReplyMessage {
 }
 
 messages! {
-	SetupPlayerMessage => setup_player,
-	SetupGameMessage => setup_game,
-	SetupChatMessage => setup_chat,
-	SetupLeaveMessage => setup_leave,
-	SetupSaveMessage => setup_save,
-	RulesFileMessage => rules_file,
-	ScenarioFileMessage => scenario_file,
-	ResynchMessage => resynch,
-	SetupReadyMessage => setup_ready,
-	SetupRecordsMessage => setup_records,
-	SaveQueryMessage => save_query,
-	SaveReplyMessage => save_reply,
+	SetupPlayerMessage => SetupPlayer,
+	SetupGameMessage => SetupGame,
+	SetupChatMessage => SetupChat,
+	SetupLeaveMessage => SetupLeave,
+	SetupSaveMessage => SetupSave,
+	RulesFileMessage => RulesFile,
+	ScenarioFileMessage => ScenarioFile,
+	ResynchMessage => Resynch,
+	SetupReadyMessage => SetupReady,
+	SetupRecordsMessage => SetupRecords,
+	SaveQueryMessage => SaveQuery,
+	SaveReplyMessage => SaveReply,
 }

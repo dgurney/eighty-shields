@@ -21,26 +21,26 @@ use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_animation_missing: &[u8] = b" animation doesn't exist\n";
-	pub const str_draw_init_failed: &[u8] = b"Call to drawInit (...) FAILED!!!\n";
+	pub const STR_ANIMATION_MISSING: &[u8] = b" animation doesn't exist\n";
+	pub const STR_DRAW_INIT_FAILED: &[u8] = b"Call to drawInit (...) FAILED!!!\n";
 }
 
 /// The animation at its place, taken out for a step.
 fn take(cx: &mut UiCx<'_>, at: AnimationAt) -> Animation {
 	match at {
-		AnimationAt::unit(u) => std::mem::take(&mut cx.gs.units[u].animation),
-		AnimationAt::tile_effect(e) => std::mem::take(&mut cx.gs.tile_effect_arena[e].animation),
-		AnimationAt::city(c) => std::mem::take(&mut cx.gs.cities[c].animation),
-		AnimationAt::engine(h) => std::mem::take(&mut cx.es.animations[h]),
+		AnimationAt::Unit(u) => std::mem::take(&mut cx.gs.units[u].animation),
+		AnimationAt::TileEffect(e) => std::mem::take(&mut cx.gs.tile_effect_arena[e].animation),
+		AnimationAt::City(c) => std::mem::take(&mut cx.gs.cities[c].animation),
+		AnimationAt::Engine(h) => std::mem::take(&mut cx.es.animations[h]),
 	}
 }
 
 fn put(cx: &mut UiCx<'_>, at: AnimationAt, animation: Animation) {
 	match at {
-		AnimationAt::unit(u) => cx.gs.units[u].animation = animation,
-		AnimationAt::tile_effect(e) => cx.gs.tile_effect_arena[e].animation = animation,
-		AnimationAt::city(c) => cx.gs.cities[c].animation = animation,
-		AnimationAt::engine(h) => cx.es.animations[h] = animation,
+		AnimationAt::Unit(u) => cx.gs.units[u].animation = animation,
+		AnimationAt::TileEffect(e) => cx.gs.tile_effect_arena[e].animation = animation,
+		AnimationAt::City(c) => cx.gs.cities[c].animation = animation,
+		AnimationAt::Engine(h) => cx.es.animations[h] = animation,
 	}
 }
 
@@ -78,7 +78,7 @@ fn frame_length_of(cx: &UiCx<'_>, a: &Animation, kind: i32) -> f64 {
 fn once(cx: &UiCx<'_>, a: &Animation, kind: i32) -> bool {
 	if let Some(unit) = a.object.and_then(|o| o.handle::<Unit>()) {
 		let t = civ3_game::state::scenario::unit_type(cx.gs, cx.gs.units[unit].r#type);
-		if t.unit_class == civ3_game::biq::unit_type::UnitType::air && kind == 2 {
+		if t.unit_class == civ3_game::biq::unit_type::UnitType::AIR && kind == 2 {
 			return true;
 		}
 	}
@@ -155,7 +155,7 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 	a.kind = if art_has(cx, a, kind) {
 		kind
 	} else {
-		Animation::idle
+		Animation::IDLE
 	};
 	a.started = 1;
 	a.queued_kind = 0;
@@ -239,7 +239,7 @@ fn step_move(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 			partial = !(duration <= f64::from(a.move_y.get()));
 		}
 		if partial {
-			let inv = f64::from(civ3_base::literals::source::float_1) / duration;
+			let inv = f64::from(civ3_base::literals::source::FLOAT_1) / duration;
 			let ix = ftol((inv * f64::from(a.move_x.get())) * f64::from(dx));
 			let iy = ftol((inv * f64::from(a.move_y.get())) * f64::from(dy));
 			if ix != 0 {
@@ -477,11 +477,11 @@ impl AnimationStep for Animation {
 			}
 			let name = cx.es.animation_kind_names[a.kind as u32 as usize].get();
 			civ3_core::process::debug_output(name);
-			civ3_core::process::debug_output(source_literals::str_animation_missing);
+			civ3_core::process::debug_output(source_literals::STR_ANIMATION_MISSING);
 			a.kind = if art_has(cx, a, a.queued_kind) {
 				a.queued_kind
 			} else {
-				Animation::idle
+				Animation::IDLE
 			};
 			0
 		})
@@ -509,7 +509,7 @@ impl AnimationStep for Animation {
 			if a.player.attach(cx.es, flc, 0) != 0 {
 				let idle = cx.es.unit_type_arts[art].flcs.items()[1];
 				a.player.attach(cx.es, idle, 0);
-				civ3_core::process::debug_output(source_literals::str_draw_init_failed);
+				civ3_core::process::debug_output(source_literals::STR_DRAW_INIT_FAILED);
 			}
 			let mirrored = cx.es.unit_art_mirror[direction.wrapping_sub(1) as usize];
 			a.player.decode(cx.es, mirrored, frame, None)

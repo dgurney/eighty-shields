@@ -1,5 +1,5 @@
 //! The AI cases that drive a screen, which the game's rule tests leave to
-//! these (`app_cases`): the governor's assignment after a worked tile's
+//! these (`APP_CASES`): the governor's assignment after a worked tile's
 //! toggle on the city screen (ui::city_toggle_tile), the automated trade
 //! routes that the main screen orders (MainScreen::auto_trade_routes), and
 //! the AI's meetings with the single player that open the diplomacy screen.
@@ -15,7 +15,7 @@ use civ3_ui::main_screen::MainScreen;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
-const seed: u32 = 0x7fed_cba9;
+const SEED: u32 = 0x7fed_cba9;
 
 fn is_ai(gs: &GameState, id: i32) -> bool {
 	let game = &gs.game;
@@ -82,7 +82,7 @@ fn world_digest(gs: &GameState) -> u32 {
 			mix(v);
 		}
 	}
-	for id in 0..Player::count {
+	for id in 0..Player::COUNT {
 		if gs.game.player_bits & (1 << id) == 0 {
 			continue;
 		}
@@ -93,7 +93,7 @@ fn world_digest(gs: &GameState) -> u32 {
 		mix(p.tax_rate);
 		mix(p.science_rate);
 		mix(p.luxury_rate);
-		for q in 0..Player::count as usize {
+		for q in 0..Player::COUNT as usize {
 			mix(i32::from(p.at_war[q]));
 			mix(p.treaties[q] as i32);
 		}
@@ -130,11 +130,11 @@ fn test_automated_route_fallback(h: &mut Harness) {
 		let worker = worker.unwrap();
 		MainScreen::auto_trade_routes(&mut h.ui_cx(), main, worker);
 		h.require(
-			h.gs.units[worker].state == Unit::trade_routes,
+			h.gs.units[worker].state == Unit::TRADE_ROUTES,
 			"The Worker accepted the trade route order",
 		);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		Unit::auto_trade_routes(&mut h.cx(), worker);
 		worker
 	};
@@ -175,14 +175,14 @@ fn test_automated_route_fallback(h: &mut Harness) {
 /// tile's worker into a specialist on the city screen, at each of the
 /// governor's settings.
 fn test_governor_assignment(h: &mut Harness) {
-	const manages_citizens: u32 = 1;
-	const emphasises_food: u32 = 2;
-	const emphasises_shields: u32 = 4;
+	const MANAGES_CITIZENS: u32 = 1;
+	const EMPHASISES_FOOD: u32 = 2;
+	const EMPHASISES_SHIELDS: u32 = 4;
 	for (name, governor, reassign) in [
 		("keep_manual", 0u32, 0u32),
 		("reassign_from_city_centre", 0, 1),
-		("manage_food", manages_citizens | emphasises_food, 0),
-		("manage_shields", manages_citizens | emphasises_shields, 0),
+		("manage_food", MANAGES_CITIZENS | EMPHASISES_FOOD, 0),
+		("manage_shields", MANAGES_CITIZENS | EMPHASISES_SHIELDS, 0),
 	] {
 		h.load_save("saves/iroquois_growth_limit.SAV");
 		let city = find_city(&h.gs, h.gs.players[1].capital);
@@ -214,8 +214,8 @@ fn test_governor_assignment(h: &mut Harness) {
 		// The governor's settings (Governor::apply) use the same bits the
 		// assignment reads. The city-centre click passes 1.
 		h.gs.cities[city].set_governor(governor);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		let (candidate_x, candidate_y) = location(&h.gs, worst);
 		let free_value = City::ai_tile_value(&mut h.gs, city, candidate_x, candidate_y, 0);
 		let r = Record::new()
@@ -238,8 +238,8 @@ fn test_governor_assignment(h: &mut Harness) {
 		let r = Record::new()
 			.add("specialists", c.population.specialists)
 			.hex("worked", worked)
-			.add("food", c.yields[City::food_surplus as usize])
-			.add("shields", c.yields[City::shields_net as usize])
+			.add("food", c.yields[City::FOOD_SURPLUS as usize])
+			.add("shields", c.yields[City::SHIELDS_NET as usize])
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check(name, r);
@@ -297,7 +297,7 @@ fn visible_intruders(gs: &GameState, ai: i32) -> i32 {
 /// run here, so that each meeting finds the clock as the case left it when
 /// the expected outputs were recorded.
 fn test_human_meetings(h: &mut Harness) {
-	const contact_new: u32 = 0x40;
+	const CONTACT_NEW: u32 = 0x40;
 	for (save, ai) in [
 		("saves/persia_cultures_industrial.SAV", 2i32),
 		("saves/benchmark_civ3complete.SAV", 3),
@@ -311,7 +311,7 @@ fn test_human_meetings(h: &mut Harness) {
 				.add("wait", p.unknown_b30[1])
 				.add(
 					"threats",
-					human.relations[ai as usize][Player::threats as usize],
+					human.relations[ai as usize][Player::THREATS as usize],
 				)
 				.add("war", p.at_war[1] != 0)
 				.add("treaties", p.treaties[1])
@@ -326,12 +326,12 @@ fn test_human_meetings(h: &mut Harness) {
 			let main = h.ui.main_screen.id;
 			let screen_player = h.ui.windows.part::<MainScreen>(main).screen_player;
 			let knows = is_ai(&h.gs, ai)
-				&& h.gs.players[ai as usize].contact[1] & Player::has_contact != 0
+				&& h.gs.players[ai as usize].contact[1] & Player::HAS_CONTACT != 0
 				&& screen_player == 1
 				&& h.gs.game.is_offline_mp == 0;
 			h.require(knows, "The AI knows the single player");
-			h.set_game_rng(seed);
-			h.set_crt_rng(seed);
+			h.set_game_rng(SEED);
+			h.set_crt_rng(SEED);
 		};
 
 		fresh(h);
@@ -348,7 +348,7 @@ fn test_human_meetings(h: &mut Harness) {
 		fresh(h);
 		// The start of the turn's intruder count sets the contact's
 		// new-units bit (0x00446840) before it warns.
-		h.gs.players[ai as usize].contact[1] |= contact_new;
+		h.gs.players[ai as usize].contact[1] |= CONTACT_NEW;
 		let proposal = has_forced_proposal(&mut h.gs, ai, 1);
 		let intruders = visible_intruders(&h.gs, ai);
 		if proposal || intruders > 0 {

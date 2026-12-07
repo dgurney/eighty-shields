@@ -6,28 +6,28 @@
 //! for a person, which the person meets at the start of their turn
 //! (turn_loop.rs).
 
-use crate::list_classes::triple_node_vtable;
+use crate::list_classes::TRIPLE_NODE_VTABLE;
 use crate::player::{Player, TripleList, TripleNode};
 use crate::state::game::{player_in_game, player_is_human};
 use crate::state::{Cx, GameState, player, player_mut};
 
 // The deal's items (diplomacy_deals.rs's Kind): a treaty (a pact, a right of
 // passage), an alliance, an embargo, gold.
-const item_treaty: i32 = 0;
-const item_alliance: i32 = 1;
-const item_embargo: i32 = 2;
-const item_gold: i32 = 7;
-const pact: i32 = 1;
-const passage: i32 = 2;
-const gold_a_turn: i32 = 0;
+const ITEM_TREATY: i32 = 0;
+const ITEM_ALLIANCE: i32 = 1;
+const ITEM_EMBARGO: i32 = 2;
+const ITEM_GOLD: i32 = 7;
+const PACT: i32 = 1;
+const PASSAGE: i32 = 2;
+const GOLD_A_TURN: i32 = 0;
 // A pact's gold a turn: a twentieth of the lump, rounded up.
-const gold_turns: i32 = 20;
+const GOLD_TURNS: i32 = 20;
 // The best value a third player's deal is taken below.
-const no_value: i32 = 9999;
+const NO_VALUE: i32 = 9999;
 // The greetings' kinds.
-const greet_meeting: i32 = 0;
-const greet_threat: i32 = 1;
-const greet_warning: i32 = 2;
+const GREET_MEETING: i32 = 0;
+const GREET_THREAT: i32 = 1;
+const GREET_WARNING: i32 = 2;
 
 /// A list emptied as the original inlines it: each node deleted (its slot 0
 /// with 1), the next read first, then its head, tail and count cleared.
@@ -71,7 +71,7 @@ fn copied(l: &TripleList) -> TripleList {
 	};
 	for item in items(l) {
 		let n = copy.nodes.insert(TripleNode {
-			vtable: triple_node_vtable,
+			vtable: TRIPLE_NODE_VTABLE,
 			item,
 			next: None,
 			prev: copy.tail,
@@ -104,9 +104,9 @@ fn third_player(
 	can: impl Fn(&mut GameState, i32) -> bool,
 	value: impl Fn(&mut GameState, i32, i32, i32) -> i32,
 ) -> i32 {
-	let (mut best, mut third) = (no_value, -1);
+	let (mut best, mut third) = (NO_VALUE, -1);
 	let pid = player(gs, p as u32).id;
-	for k in 1..Player::count as i32 {
+	for k in 1..Player::COUNT as i32 {
 		if k == pid || k == q || !player_in_game(gs, player(gs, k as u32).id) {
 			continue;
 		}
@@ -115,7 +115,7 @@ fn third_player(
 		{
 			continue;
 		}
-		if player(gs, q as u32).contact[k as usize] & Player::has_contact == 0 {
+		if player(gs, q as u32).contact[k as usize] & Player::HAS_CONTACT == 0 {
 			continue;
 		}
 		if !can(gs, k) {
@@ -142,8 +142,8 @@ fn add_passage(gs: &mut GameState, p: i32, q: i32, theirs: &mut TripleList, ours
 	if !Player::can_sign_passage(gs, p, q, 0) {
 		return;
 	}
-	prepend(ours, item_treaty, passage, 0);
-	prepend(theirs, item_treaty, passage, 0);
+	prepend(ours, ITEM_TREATY, PASSAGE, 0);
+	prepend(theirs, ITEM_TREATY, PASSAGE, 0);
 }
 
 impl Player {
@@ -181,13 +181,13 @@ impl Player {
 		}
 		empty(theirs);
 		empty(ours);
-		append(ours, item_treaty, pact, 0);
-		append(theirs, item_treaty, pact, 0);
+		append(ours, ITEM_TREATY, PACT, 0);
+		append(theirs, ITEM_TREATY, PACT, 0);
 		add_passage(gs, p, q, theirs, ours);
 		let lump = gold;
-		let a_turn = lump / gold_turns + if lump % gold_turns > 0 { 1 } else { 0 };
+		let a_turn = lump / GOLD_TURNS + if lump % GOLD_TURNS > 0 { 1 } else { 0 };
 		if a_turn > 0 {
-			append(theirs, item_gold, gold_a_turn, a_turn);
+			append(theirs, ITEM_GOLD, GOLD_A_TURN, a_turn);
 		}
 		true
 	}
@@ -224,8 +224,8 @@ impl Player {
 		}
 		empty(theirs);
 		empty(ours);
-		append(ours, item_alliance, k, 0);
-		append(theirs, item_alliance, k, 0);
+		append(ours, ITEM_ALLIANCE, k, 0);
+		append(theirs, ITEM_ALLIANCE, k, 0);
 		add_passage(gs, p, q, theirs, ours);
 		*third = k;
 		true
@@ -258,8 +258,8 @@ impl Player {
 		}
 		empty(theirs);
 		empty(ours);
-		append(ours, item_embargo, k, 0);
-		append(theirs, item_embargo, k, 0);
+		append(ours, ITEM_EMBARGO, k, 0);
+		append(theirs, ITEM_EMBARGO, k, 0);
 		*third = k;
 		true
 	}
@@ -289,7 +289,7 @@ impl Player {
 		theirs: &mut TripleList,
 	) {
 		let p = self;
-		if !(0..Player::count as i32).contains(&from) || p.deal_waiting[from as usize] != 0 {
+		if !(0..Player::COUNT as i32).contains(&from) || p.deal_waiting[from as usize] != 0 {
 			return;
 		}
 		let f = from as usize;
@@ -321,9 +321,9 @@ impl Player {
 		}
 		let id = crate::state::player(cx.gs, player as u32).id;
 		match crate::state::player(cx.gs, player as u32).contact_kind[f] {
-			greet_meeting => Player::hold_meeting(cx, from, id, true),
-			greet_threat => Player::threaten_intruder(cx, from, id),
-			greet_warning => Player::warn_intruder(cx, from, id),
+			GREET_MEETING => Player::hold_meeting(cx, from, id, true),
+			GREET_THREAT => Player::threaten_intruder(cx, from, id),
+			GREET_WARNING => Player::warn_intruder(cx, from, id),
 			_ => {}
 		}
 		let p = player_mut(cx.gs, player as u32);

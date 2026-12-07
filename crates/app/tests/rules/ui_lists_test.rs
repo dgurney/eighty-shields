@@ -72,7 +72,7 @@ fn test_capital_landmass(h: &mut Harness) {
 		h.load_save(save);
 		let name = fixture_name(save);
 		let me = 1;
-		for other in 1..Player::count as i32 {
+		for other in 1..Player::COUNT as i32 {
 			if other == me || h.gs.game.player_bits & (1u32 << other) == 0 {
 				continue;
 			}
@@ -368,7 +368,7 @@ impl VictoryPages {
 
 	fn end(self, h: &mut Harness) {
 		let mut cx = h.ui_cx();
-		if cx.ui.windows.pickers[self.picker].picker.flags & Picker::open != 0 {
+		if cx.ui.windows.pickers[self.picker].picker.flags & Picker::OPEN != 0 {
 			Picker::close(&mut cx, self.picker);
 		}
 		dispatch::close(&mut cx, self.screen);
@@ -391,7 +391,7 @@ impl VictoryPages {
 		let (rows, selected, hovered) = (p.rows.list.count, p.selected, p.hovered_row);
 		let top = h.ui.windows.part::<ListBox>(self.drop).top;
 		let picker = &h.ui.windows.pickers[self.picker].picker;
-		let (open, chosen) = (picker.flags & Picker::open != 0, picker.chosen);
+		let (open, chosen) = (picker.flags & Picker::OPEN != 0, picker.chosen);
 		let page = h.ui.windows.part::<VictoryStatus>(self.screen).page;
 		let drop_shown = Window::shown(&mut h.ui_cx(), self.drop);
 		Record::new()
@@ -500,7 +500,7 @@ impl NetworkMeeting {
 		let form = h.ui.diplomacy_form.id;
 		let me = h.ui.screen_player();
 		let previous = h.gs.multiplayer_state;
-		h.gs.multiplayer_state = civ3_game::net::multiplayer::LayerState::layer_joined;
+		h.gs.multiplayer_state = civ3_game::net::multiplayer::LayerState::LayerJoined;
 		let f = h.ui.windows.part_mut::<DiplomacyForm>(form);
 		f.other = with;
 		f.mode = 2;
@@ -536,7 +536,7 @@ impl NetworkMeeting {
 				.add(&format!("{name}_count"), list.count)
 				.add(name, items(list));
 		}
-		for k in 0..DiplomacyForm::category_count as usize {
+		for k in 0..DiplomacyForm::CATEGORY_COUNT as usize {
 			r = r.add(
 				&format!("counts_{k}"),
 				format!("{}/{}", f.our_counts[k], f.their_counts[k]),
@@ -562,18 +562,18 @@ fn items(list: &TripleList) -> String {
 	}
 }
 
-const seed: u32 = 0x1357_9bdf;
+const SEED: u32 = 0x1357_9bdf;
 
 /// The two people of the hotseat save, India (1) and the Vikings (2, whose
 /// screen it is), at war after India's attack.
 fn meeting_other(h: &mut Harness) -> i32 {
 	h.load_save("saves/hotseat_vikings_3400bc.SAV");
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	let me = h.ui.screen_player();
 	let game = &h.gs.game;
 	let mut other = -1;
-	for p in 1..Player::count as i32 {
+	for p in 1..Player::COUNT as i32 {
 		if p != me && game.human_players & (1u32 << p) != 0 && game.player_bits & (1u32 << p) != 0 {
 			other = p;
 		}
@@ -591,7 +591,7 @@ fn at_peace(h: &mut Harness, act: impl FnOnce(&mut Harness, &NetworkMeeting, i32
 	Player::make_peace(&mut h.cx(), me, other);
 	let m = NetworkMeeting::new(h, other);
 	let mut tech = -1;
-	let techs = m.f(h).items[DiplomacyForm::technologies as usize]
+	let techs = m.f(h).items[DiplomacyForm::TECHNOLOGIES as usize]
 		.as_ref()
 		.expect("the technologies' items");
 	for t in 0..h.gs.scenario.tech_count {
@@ -602,9 +602,9 @@ fn at_peace(h: &mut Harness, act: impl FnOnce(&mut Harness, &NetworkMeeting, i32
 		}
 	}
 	h.require(tech != -1, "The screen player has a technology to offer");
-	m.put(h, m.me, DiplomacyForm::gold, 0, 10);
-	m.put(h, m.me, DiplomacyForm::technologies, tech, 0);
-	m.put(h, other, DiplomacyForm::gold, 0, 5);
+	m.put(h, m.me, DiplomacyForm::GOLD, 0, 10);
+	m.put(h, m.me, DiplomacyForm::TECHNOLOGIES, tech, 0);
+	m.put(h, other, DiplomacyForm::GOLD, 0, 5);
 	act(h, &m, tech);
 	m.end(h);
 }
@@ -621,14 +621,14 @@ fn test_network_offers(h: &mut Harness) {
 			h.gs.players[m.me as usize].at_war[other as usize] != 0,
 			"The two are at war",
 		);
-		m.put(h, m.me, DiplomacyForm::treaties, 0, 0);
+		m.put(h, m.me, DiplomacyForm::TREATIES, 0, 0);
 		let r = m.record(h);
 		h.check_in("diplomacy_form_receive_put", "0x0051bb60", "peace_put", r);
 		DiplomacyForm::receive_withdraw(
 			&mut h.ui_cx(),
 			m.form,
 			other,
-			DiplomacyForm::treaties,
+			DiplomacyForm::TREATIES,
 			0,
 			0,
 			0,
@@ -665,7 +665,7 @@ fn test_network_offers(h: &mut Harness) {
 			&mut h.ui_cx(),
 			m.form,
 			m.me,
-			DiplomacyForm::technologies,
+			DiplomacyForm::TECHNOLOGIES,
 			tech,
 			0,
 			1,
@@ -683,7 +683,7 @@ fn test_network_offers(h: &mut Harness) {
 			&mut h.ui_cx(),
 			m.form,
 			m.other,
-			DiplomacyForm::gold,
+			DiplomacyForm::GOLD,
 			0,
 			5,
 			0,
@@ -701,7 +701,7 @@ fn test_network_offers(h: &mut Harness) {
 			&mut h.ui_cx(),
 			m.form,
 			m.other,
-			DiplomacyForm::gold,
+			DiplomacyForm::GOLD,
 			0,
 			5,
 			3,
@@ -743,8 +743,8 @@ fn test_network_clear_deal(h: &mut Harness) {
 		let me = h.ui.screen_player();
 		Player::make_peace(&mut h.cx(), me, other);
 		let m = NetworkMeeting::new(h, other);
-		m.put(h, m.me, DiplomacyForm::gold, 0, 10);
-		m.put(h, other, DiplomacyForm::gold, 0, 5);
+		m.put(h, m.me, DiplomacyForm::GOLD, 0, 10);
+		m.put(h, other, DiplomacyForm::GOLD, 0, 5);
 		h.ui.windows.part_mut::<DiplomacyForm>(m.form).meeting = meeting;
 		DiplomacyForm::clear_deal(&mut h.ui_cx(), m.form);
 		let f = m.f(h);
@@ -796,8 +796,8 @@ impl CitizenMenu {
 		ContextMenu::construct(cx, menu);
 		ContextMenu::create_menu(cx, menu, None);
 		for (id, label) in [
-			(6, civ3_game::labels::convert_to_specialist),
-			(7, civ3_game::labels::draft_citizen),
+			(6, civ3_game::labels::CONVERT_TO_SPECIALIST),
+			(7, civ3_game::labels::DRAFT_CITIZEN),
 		] {
 			let text = labels::get(cx.gs, cx.es, label).map(<[u8]>::to_vec);
 			ContextMenu::add_item(cx, menu, id, text.as_deref(), false, None);

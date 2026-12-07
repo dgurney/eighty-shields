@@ -197,7 +197,7 @@ pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 		}
 	}
 	ListBox::select_row(cx, form, row, 1);
-	if cx.ui.windows.part::<ListBoxBase>(form).flags & ListBoxBase::tells_parent != 0
+	if cx.ui.windows.part::<ListBoxBase>(form).flags & ListBoxBase::TELLS_PARENT != 0
 		&& let Some(parent) = cx.ui.windows.window(form).parent
 	{
 		dispatch::invoke_button(cx, parent, -1);
@@ -284,13 +284,13 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
 /// the selected one whose text starts with it, in either case. 1 for those
 /// keys, else 0.
 pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
-	const function: &str = "list_box_key_down";
+	const FUNCTION: &str = "list_box_key_down";
 	dispatch_to_parent(cx, form);
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
 	let count = b.part.rows.list.count;
 	b.mouse_x = -1;
 	b.mouse_y = -1;
-	let mut columns = checked_div(count, b.part.column_rows, function);
+	let mut columns = checked_div(count, b.part.column_rows, FUNCTION);
 	if b.part.column_rows * columns < count {
 		columns += 1;
 	}
@@ -419,7 +419,7 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 	}
 	let (top, columns) = (b.top, b.part.columns);
 	Window::scroll_v_to(cx, form, top);
-	Window::scroll_h_to(cx, form, checked_div(top, columns, function));
+	Window::scroll_h_to(cx, form, checked_div(top, columns, FUNCTION));
 	if let Some(on_select) = cx.ui.windows.part::<ListBox>(form).on_select {
 		let id = list_box_selected_id(cx, form);
 		on_select.call(cx, id);

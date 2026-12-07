@@ -34,7 +34,7 @@ impl NameListClear for NameList {
 /// arena of the object being made (`object_arena`, then cleared).
 pub fn name_list_construct(es: &mut EngineState, rows: &mut NameList) {
 	rows.list.base_arena = es.object_arena.take();
-	rows.list.vtable = NameList::list_class;
+	rows.list.vtable = NameList::LIST_CLASS;
 	rows.list.first = None;
 	rows.list.cursor = None;
 	rows.list.count = 0;
@@ -114,7 +114,7 @@ pub fn list_part_construct(cx: &mut UiCx<'_>, id: WindowId) {
 	let arena = arena_of(cx, id);
 	cx.es.arenas[arena] = Arena::new();
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
-	part.vtable = civ3_base::vtable!(list_part_vtable);
+	part.vtable = civ3_base::vtable!(LIST_PART_VTABLE);
 	name_list_construct(cx.es, &mut part.rows);
 	set_defaults(cx, id);
 }
@@ -124,7 +124,7 @@ pub fn list_part_construct(cx: &mut UiCx<'_>, id: WindowId) {
 /// again; the virtual base gives the arena it held back as the one being
 /// deleted) and the arena's.
 pub fn list_part_destruct(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.part_mut::<ListBoxBase>(id).vtable = civ3_base::vtable!(list_part_vtable);
+	cx.ui.windows.part_mut::<ListBoxBase>(id).vtable = civ3_base::vtable!(LIST_PART_VTABLE);
 	list_part_reset(cx, id);
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	part.rows.destruct(cx.es);

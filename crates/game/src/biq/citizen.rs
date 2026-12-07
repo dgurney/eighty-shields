@@ -38,7 +38,7 @@ pub struct Citizen {
 }
 
 impl Citizen {
-	pub const tag: u32 = fourcc(b"CTZN");
+	pub const TAG: u32 = fourcc(b"CTZN");
 
 	/// Not the default, no names, no tech, no effects.
 	pub fn new() -> Self {

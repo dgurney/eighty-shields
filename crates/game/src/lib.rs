@@ -3,13 +3,7 @@
 #![forbid(unsafe_code)]
 // Game functions keep the original binary's parameters, read or not.
 #![allow(unused_variables)]
-// Names keep the original binary's symbol spellings.
-#![allow(
-	non_camel_case_types,
-	non_upper_case_globals,
-	non_snake_case,
-	clippy::module_inception
-)]
+#![allow(clippy::module_inception)]
 // Game functions keep the original binary's parameter lists.
 #![allow(clippy::too_many_arguments)]
 

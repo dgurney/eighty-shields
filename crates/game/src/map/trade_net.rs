@@ -16,9 +16,9 @@ use crate::player::Player;
 use crate::state::{Cx, GameState, scenario};
 use crate::trade_net::{Connections, PathFlag, PathStep, TradeNet};
 
-const str_have_luxury: &[u8] = b"HAVE_LUXURY";
-const str_have_resource: &[u8] = b"HAVE_RESOURCE";
-const str_have_resource_no_unit: &[u8] = b"HAVE_RESOURCE_NO_UNIT";
+const STR_HAVE_LUXURY: &[u8] = b"HAVE_LUXURY";
+const STR_HAVE_RESOURCE: &[u8] = b"HAVE_RESOURCE";
+const STR_HAVE_RESOURCE_NO_UNIT: &[u8] = b"HAVE_RESOURCE_NO_UNIT";
 
 /// The game's map's tile at a city's place, by map_tile.
 fn tile_of(gs: &GameState, city: CityRef) -> TileRef {
@@ -28,9 +28,9 @@ fn tile_of(gs: &GameState, city: CityRef) -> TileRef {
 }
 
 /// The passes of the recomputation: the roads, the air and the sea.
-const roads: i32 = 0;
-const air: i32 = 1;
-const sea: i32 = 2;
+const ROADS: i32 = 0;
+const AIR: i32 = 1;
+const SEA: i32 = 2;
 
 fn connection(net: &TradeNet, i: i32, j: i32) -> &i32 {
 	&net.connections.0[i as usize][j as usize]
@@ -45,7 +45,7 @@ impl PathFinder {
 	/// writes, and its building flags.
 	pub fn new() -> Self {
 		PathFinder {
-			vtable: vtable!(path_finder_vtable),
+			vtable: vtable!(PATH_FINDER_VTABLE),
 			ability: 0,
 			improvement_flags: 0,
 			..PathFinder::default()
@@ -61,7 +61,7 @@ impl TradeNet {
 	/// Without its arrays.
 	pub fn new() -> Self {
 		TradeNet {
-			vtable: vtable!(trade_net_vtable),
+			vtable: vtable!(TRADE_NET_VTABLE),
 			per_tile: None,
 			kept_steps: None,
 			kept_frontier: None,
@@ -207,8 +207,8 @@ impl TradeNet {
 				*c = (*c as u32 & !bit) as i32;
 			}
 		}
-		for pass in roads..=sea {
-			if pass == roads {
+		for pass in ROADS..=SEA {
+			if pass == ROADS {
 				if by_roads {
 					for t in 0..u32::from(cx.gs.scenario.map.tile_count) {
 						let tile = cx.gs.scenario.map.tile(cx.gs, t as i32);
@@ -232,7 +232,7 @@ impl TradeNet {
 								-1,
 								None,
 								player,
-								PathFlag::roads_only,
+								PathFlag::ROADS_ONLY,
 								None,
 							);
 						}
@@ -267,7 +267,7 @@ impl TradeNet {
 				}
 				continue;
 			}
-			let by_air = pass == air;
+			let by_air = pass == AIR;
 			let can_trade = |gs: &GameState, k: CityRef| {
 				if by_air {
 					City::can_trade_via_air(gs, k)
@@ -308,10 +308,10 @@ impl TradeNet {
 							continue;
 						}
 					} else {
-						let flags = PathFlag::keep_arrays
-							| PathFlag::sea_trade
+						let flags = PathFlag::KEEP_ARRAYS
+							| PathFlag::SEA_TRADE
 							| if avoid_enemy_units {
-								PathFlag::no_war_units
+								PathFlag::NO_WAR_UNITS
 							} else {
 								0
 							};
@@ -421,14 +421,14 @@ impl TradeNet {
 				let map = &cx.gs.scenario.map;
 				let mut nx = x + o.dx;
 				let mut ny = y + o.dy;
-				if map.wrap_flags & Map::wraps_x != 0 {
+				if map.wrap_flags & Map::WRAPS_X != 0 {
 					if nx < 0 {
 						nx += map.width;
 					} else if nx >= map.width {
 						nx = (nx as u32).wrapping_sub(map.width as u32) as i32;
 					}
 				}
-				if map.wrap_flags & Map::wraps_y != 0 {
+				if map.wrap_flags & Map::WRAPS_Y != 0 {
 					if ny < 0 {
 						ny += map.height;
 					} else if ny >= map.height {
@@ -551,24 +551,24 @@ impl TradeNet {
 			}
 			let goods = scenario::resource(cx.gs, good);
 			if goods.is_luxury() {
-				if cx.gs.players[screen].flags & told_luxury != 0 {
+				if cx.gs.players[screen].flags & TOLD_LUXURY != 0 {
 					continue;
 				}
 				luxury = good;
 				luxury_city = first_joined(cx.gs, city, owner);
 				if luxury_city != -1 {
 					new_luxury = true;
-					cx.gs.players[screen].flags |= told_luxury;
+					cx.gs.players[screen].flags |= TOLD_LUXURY;
 				}
 			} else if goods.is_strategic() {
-				if cx.gs.players[screen].flags & told_strategic != 0 {
+				if cx.gs.players[screen].flags & TOLD_STRATEGIC != 0 {
 					continue;
 				}
 				strategic = good;
 				strategic_city = first_joined(cx.gs, city, owner);
 				if strategic_city != -1 {
 					new_strategic = true;
-					cx.gs.players[screen].flags |= told_strategic;
+					cx.gs.players[screen].flags |= TOLD_STRATEGIC;
 				}
 			}
 		}
@@ -596,9 +596,9 @@ impl TradeNet {
 					*trade_byte(cx.gs, b, good, a, 2) = 1;
 					let is_strategic = scenario::resource(cx.gs, good).is_strategic() as u8 != 0;
 					let kind = if is_strategic {
-						item_strategic
+						ITEM_STRATEGIC
 					} else {
-						item_luxury
+						ITEM_LUXURY
 					};
 					Player::cancel_pact(cx, b as i32, a as i32, kind, good, true);
 				}
@@ -618,25 +618,25 @@ impl TradeNet {
 			gs.cities[city].name.view().to_vec()
 		};
 		if new_luxury {
-			cx.gs.players[screen].flags |= told_luxury;
+			cx.gs.players[screen].flags |= TOLD_LUXURY;
 			if tell(cx.gs) {
-				let mut popup = Popup::new(cx, PopupKind::shared);
+				let mut popup = Popup::new(cx, PopupKind::Shared);
 				let name = scenario::resource(cx.gs, luxury).name.view().to_vec();
 				text_param(cx, 0, &name);
 				let name = city_name(cx.gs, luxury_city);
 				text_param(cx, 1, &name);
-				show(cx, &mut popup, str_have_luxury);
+				show(cx, &mut popup, STR_HAVE_LUXURY);
 				popup.release(cx);
 			}
 		}
 		if !new_strategic {
 			return;
 		}
-		cx.gs.players[screen].flags |= told_strategic;
+		cx.gs.players[screen].flags |= TOLD_STRATEGIC;
 		if !tell(cx.gs) {
 			return;
 		}
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		let name = scenario::resource(cx.gs, strategic).name.view().to_vec();
 		text_param(cx, 0, &name);
 		let name = city_name(cx.gs, strategic_city);
@@ -653,12 +653,12 @@ impl TradeNet {
 				}
 				let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
 				text_param(cx, 2, &name);
-				show(cx, &mut popup, str_have_resource);
+				show(cx, &mut popup, STR_HAVE_RESOURCE);
 				popup.release(cx);
 				return;
 			}
 		}
-		show(cx, &mut popup, str_have_resource_no_unit);
+		show(cx, &mut popup, STR_HAVE_RESOURCE_NO_UNIT);
 		popup.release(cx);
 	}
 
@@ -743,11 +743,11 @@ fn offset_of(d: i32) -> Offset {
 fn ring_joined(n: &[bool; 9]) -> bool {
 	// The original's branches, by the labels of its jumps.
 	enum At {
-		n3_unset,
-		n1,
-		n5_unset,
-		n5,
-		n7,
+		N3Unset,
+		N1,
+		N5Unset,
+		N5,
+		N7,
 	}
 	if !n[1] && !n[5] {
 		return false;
@@ -757,55 +757,55 @@ fn ring_joined(n: &[bool; 9]) -> bool {
 		if !f7 {
 			return false;
 		}
-		if f1 { At::n1 } else { At::n3_unset }
+		if f1 { At::N1 } else { At::N3Unset }
 	} else if !f7 {
 		if f1 {
-			At::n1
+			At::N1
 		} else {
 			if n[8] {
 				return false;
 			}
-			At::n3_unset
+			At::N3Unset
 		}
 	} else if f1 {
-		At::n1
+		At::N1
 	} else {
-		At::n3_unset
+		At::N3Unset
 	};
 	loop {
 		at = match at {
-			At::n3_unset => {
+			At::N3Unset => {
 				if f3 {
-					At::n5
+					At::N5
 				} else if n[2] {
 					return false;
 				} else {
-					At::n5_unset
+					At::N5Unset
 				}
 			}
-			At::n1 => {
+			At::N1 => {
 				if f3 {
-					At::n5
+					At::N5
 				} else {
-					At::n5_unset
+					At::N5Unset
 				}
 			}
-			At::n5_unset => {
+			At::N5Unset => {
 				if n[5] {
 					return true;
 				}
 				if n[4] {
 					return false;
 				}
-				At::n7
+				At::N7
 			}
-			At::n5 => {
+			At::N5 => {
 				if n[5] {
 					return true;
 				}
-				At::n7
+				At::N7
 			}
-			At::n7 => {
+			At::N7 => {
 				if f7 {
 					return true;
 				}
@@ -838,12 +838,12 @@ fn spare_resources(gs: &mut GameState, player: u32) -> &mut [u8] {
 
 /// A deal's items of a strategic and a luxury resource, which a trade that
 /// can no longer be kept cancels.
-const item_strategic: i32 = 5;
-const item_luxury: i32 = 6;
+const ITEM_STRATEGIC: i32 = 5;
+const ITEM_LUXURY: i32 = 6;
 /// The player's flags that it has been told of its first luxury and its
 /// first strategic resource.
-const told_luxury: u32 = 0x40;
-const told_strategic: u32 = 0x20;
+const TOLD_LUXURY: u32 = 0x40;
+const TOLD_STRATEGIC: u32 = 0x20;
 
 fn in_game(gs: &GameState, p: u32) -> bool {
 	gs.game.player_bits & 1u32 << (gs.players[p as usize].id as u32 & 31) != 0
@@ -899,7 +899,7 @@ fn text_param(cx: &mut Cx<'_>, index: u32, text: &[u8]) {
 /// A popup of the screen player's from the script's entry `key`.
 fn show(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
 	let flags = if is_multiplayer(cx.gs) as u8 != 0 {
-		Popup::not_now
+		Popup::NOT_NOW
 	} else {
 		0
 	};
@@ -913,7 +913,7 @@ mod tests {
 
 	/// Expected `ring_joined` results for all 256 neighbour masks, with bit
 	/// `d - 1` of the index representing direction `d`.
-	const ring_joined_table: &[u8; 256] = b"\
+	const RING_JOINED_TABLE: &[u8; 256] = b"\
 		0000010100000101000011110000111100000000000000000000111100001111\
 		0101010100000101110111111101111101010101000001011101111111011111\
 		0000010100000101000001010000010100000000000000000000010100000101\
@@ -928,7 +928,7 @@ mod tests {
 			}
 			assert_eq!(
 				ring_joined(&n),
-				ring_joined_table[m as usize] == b'1',
+				RING_JOINED_TABLE[m as usize] == b'1',
 				"neighbours {m:#010b}"
 			);
 		}

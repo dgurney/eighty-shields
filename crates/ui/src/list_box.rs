@@ -141,17 +141,17 @@ impl Default for ListBoxBase {
 }
 
 impl ListBoxBase {
-	pub const size: u32 = 0xfc;
+	pub const SIZE: u32 = 0xfc;
 
 	// ListBoxBase::Look
 	/// Its `height` kept, the rows that fit it shown.
-	pub const fixed_height: u32 = 0x1;
+	pub const FIXED_HEIGHT: u32 = 0x1;
 	/// Its `width` kept, the rows' texts wrapped to it.
-	pub const fixed_width: u32 = 0x2;
+	pub const FIXED_WIDTH: u32 = 0x2;
 	/// Its parent's slot 0xd4 called as a row is chosen.
-	pub const tells_parent: u32 = 0x4;
+	pub const TELLS_PARENT: u32 = 0x4;
 
-	pub const attach: u32 = 0x4;
+	pub const ATTACH: u32 = 0x4;
 
 	/// The part zero-filled, as its holder's storage is before its
 	/// constructor: its arena an entry of the engine's arenas.
@@ -248,12 +248,12 @@ impl Part for ListBoxBase {
 /// height)), which draws on a row, by its original function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListRowDraw {
-	civilopedia_section_draw_row,
-	city_form_draw_improvement_icons,
-	city_form_draw_production_row,
-	file_browser_row_icon,
-	file_window_row_icon,
-	scenario_row_draw,
+	CivilopediaSectionDrawRow,
+	CityFormDrawImprovementIcons,
+	CityFormDrawProductionRow,
+	FileBrowserRowIcon,
+	FileWindowRowIcon,
+	ScenarioRowDraw,
 }
 civ3_base::pointer_layout!(ListRowDraw);
 
@@ -269,20 +269,20 @@ impl ListRowDraw {
 		height: i32,
 	) {
 		match self {
-			ListRowDraw::civilopedia_section_draw_row => {
+			ListRowDraw::CivilopediaSectionDrawRow => {
 				civilopedia_section::civilopedia_section_draw_row(
 					cx, form, id, row, left, top, height,
 				)
 			}
-			ListRowDraw::city_form_draw_improvement_icons => {
+			ListRowDraw::CityFormDrawImprovementIcons => {
 				city_form::city_form_draw_improvement_icons(cx, form, id, row, left, top, height)
 			}
-			ListRowDraw::city_form_draw_production_row => {
+			ListRowDraw::CityFormDrawProductionRow => {
 				city_form_production::city_form_draw_production_row(
 					cx, form, id, row, left, top, height,
 				)
 			}
-			ListRowDraw::file_browser_row_icon => file_browser_setup::file_browser_row_icon(
+			ListRowDraw::FileBrowserRowIcon => file_browser_setup::file_browser_row_icon(
 				cx,
 				Some(form),
 				id,
@@ -291,10 +291,10 @@ impl ListRowDraw {
 				top,
 				height,
 			),
-			ListRowDraw::file_window_row_icon => {
+			ListRowDraw::FileWindowRowIcon => {
 				file_browser_setup::file_window_row_icon(cx, Some(form), id, row, left, top, height)
 			}
-			ListRowDraw::scenario_row_draw => {
+			ListRowDraw::ScenarioRowDraw => {
 				scenario_screen::scenario_row_draw(cx, form, id, row, left, top, height)
 			}
 		}
@@ -305,8 +305,8 @@ impl ListRowDraw {
 /// text)), which handles the row where it returns nonzero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListRowText {
-	city_form_draw_improvement_text,
-	city_form_draw_production_text,
+	CityFormDrawImprovementText,
+	CityFormDrawProductionText,
 }
 civ3_base::pointer_layout!(ListRowText);
 
@@ -321,10 +321,10 @@ impl ListRowText {
 		text: Option<&[u8]>,
 	) -> u32 {
 		match self {
-			ListRowText::city_form_draw_improvement_text => {
+			ListRowText::CityFormDrawImprovementText => {
 				city_form_methods::city_form_draw_improvement_text(cx, form, id, row, rect, text)
 			}
-			ListRowText::city_form_draw_production_text => {
+			ListRowText::CityFormDrawProductionText => {
 				city_form_production::city_form_draw_production_text(cx, form, id, row, rect, text)
 			}
 		}
@@ -355,26 +355,26 @@ impl ListRowBackground {
 /// selected row's id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListBoxSelect {
-	civilopedia_section_choose,
-	city_form_production_choose,
-	city_form_queue_choose,
-	debug_trace_id,
+	CivilopediaSectionChoose,
+	CityFormProductionChoose,
+	CityFormQueueChoose,
+	DebugTraceId,
 }
 civ3_base::pointer_layout!(ListBoxSelect);
 
 impl ListBoxSelect {
 	pub fn call(self, cx: &mut UiCx<'_>, id: i32) {
 		match self {
-			ListBoxSelect::civilopedia_section_choose => {
+			ListBoxSelect::CivilopediaSectionChoose => {
 				civilopedia_section::civilopedia_section_choose(cx, id)
 			}
-			ListBoxSelect::city_form_production_choose => {
+			ListBoxSelect::CityFormProductionChoose => {
 				city_form_methods::city_form_production_choose(cx, id)
 			}
-			ListBoxSelect::city_form_queue_choose => {
+			ListBoxSelect::CityFormQueueChoose => {
 				city_form_production::city_form_queue_choose(cx, id)
 			}
-			ListBoxSelect::debug_trace_id => civ3_engine::debug_trace::debug_trace_id(id),
+			ListBoxSelect::DebugTraceId => civ3_engine::debug_trace::debug_trace_id(id),
 		}
 	}
 }
@@ -383,14 +383,14 @@ impl ListBoxSelect {
 /// row's id (`list_box_chosen`, 0x006187e0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListBoxChosen {
-	popup_answer_chosen,
+	PopupAnswerChosen,
 }
 civ3_base::pointer_layout!(ListBoxChosen);
 
 impl ListBoxChosen {
 	pub fn call(self, cx: &mut UiCx<'_>, id: i32) {
 		match self {
-			ListBoxChosen::popup_answer_chosen => {
+			ListBoxChosen::PopupAnswerChosen => {
 				crate::popup::popup_setters::popup_answer_chosen(cx, id)
 			}
 		}
@@ -474,19 +474,19 @@ pub struct ListBox {
 }
 
 impl ListBox {
-	pub const size: u32 = 0x6d8;
+	pub const SIZE: u32 = 0x6d8;
 
 	// ListBox::Flag: the window's flags (Window::flags) that the attach
 	// sets: the scroll bars, and the bits it adds.
-	pub const scrolls_across: u32 = 0x4;
-	pub const scrolls_down: u32 = 0x8;
-	pub const always: u32 = 0x20;
+	pub const SCROLLS_ACROSS: u32 = 0x4;
+	pub const SCROLLS_DOWN: u32 = 0x8;
+	pub const ALWAYS: u32 = 0x20;
 	/// Which adds flag_800.
-	pub const flag_40: u32 = 0x40;
-	pub const flag_800: u32 = 0x800;
+	pub const FLAG_40: u32 = 0x40;
+	pub const FLAG_800: u32 = 0x800;
 	/// The parent's, without which the box takes flag_100000.
-	pub const parent_flag: u32 = 0x1000;
-	pub const flag_100000: u32 = 0x100000;
+	pub const PARENT_FLAG: u32 = 0x1000;
+	pub const FLAG_100000: u32 = 0x100000;
 }
 
 /// `civ3::ListBoxLook`, the list boxes' look that their constructor and

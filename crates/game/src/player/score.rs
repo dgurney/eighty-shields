@@ -17,19 +17,19 @@ use crate::tile::MapBuildingRef;
 
 // Game::flags: victory points (victory locations, kills, advances and the
 // rest of the score's 0x26000), and the victory locations' points alone.
-const point_games: u32 = 0x26000;
-const location_games: u32 = 0x2000;
+const POINT_GAMES: u32 = 0x26000;
+const LOCATION_GAMES: u32 = 0x2000;
 // The terrain type of a lake, which counts as land.
-const lake: i32 = 0xb;
+const LAKE: i32 = 0xb;
 // The victory locations' points a turn, Game::unknown_340's tenth.
-const location_points: usize = 9;
+const LOCATION_POINTS: usize = 9;
 // The kinds of replay entries of a victory location: taken and lost.
-const replay_location_taken: u8 = 0xb;
-const replay_location_lost: u8 = 0xc;
+const REPLAY_LOCATION_TAKEN: u8 = 0xb;
+const REPLAY_LOCATION_LOST: u8 = 0xc;
 // The players' loops of the history, all 32 slots.
-const player_slots: u32 = Player::count;
+const PLAYER_SLOTS: u32 = Player::COUNT;
 // The alliances' entries of a turn, by the scenario's alliances.
-const alliance_slots: usize = 5;
+const ALLIANCE_SLOTS: usize = 5;
 
 /// Where the victories go to alliances: the scenario has alliances and an
 /// alliance_victory_type.
@@ -43,7 +43,7 @@ fn alliance_victories(gs: &GameState) -> bool {
 /// its members has an entry of its own.
 fn alliance_of(gs: &GameState, p: &Player) -> usize {
 	let a = gs.scenario.game_setup.civ_alliance(p.race);
-	if (0..alliance_slots as i32).contains(&a) {
+	if (0..ALLIANCE_SLOTS as i32).contains(&a) {
 		a as usize
 	} else {
 		0
@@ -85,26 +85,26 @@ fn hold_location(gs: &mut GameState, place: MapBuildingRef) {
 		if holder == -1 {
 			return;
 		}
-		replay(gs, replay_location_lost, holder, place);
+		replay(gs, REPLAY_LOCATION_LOST, holder, place);
 		gs.map_buildings[place].owner_word = -1;
 		return;
 	}
 	let occupier = occupier_at(gs, x, y, -1, true);
 	if occupier == 0 {
 		if holder != -1 {
-			replay(gs, replay_location_lost, holder, place);
+			replay(gs, REPLAY_LOCATION_LOST, holder, place);
 		}
 		gs.map_buildings[place].owner_word = -1;
 		return;
 	}
 	if occupier != holder {
 		if holder != -1 {
-			replay(gs, replay_location_lost, holder, place);
+			replay(gs, REPLAY_LOCATION_LOST, holder, place);
 		}
-		replay(gs, replay_location_taken, occupier, place);
+		replay(gs, REPLAY_LOCATION_TAKEN, occupier, place);
 		gs.map_buildings[place].owner_word = i32::from(occupier as i16);
 	}
-	let points = gs.game.unknown_340[location_points];
+	let points = gs.game.unknown_340[LOCATION_POINTS];
 	let p = &mut gs.players[occupier as usize];
 	p.victory_points[0] += points;
 	p.victory_points[2] += points;
@@ -137,7 +137,7 @@ impl Game {
 			}
 			average(&mut p.score, score, turn_d, next_d);
 		}
-		if gs.game.flags & location_games == 0 {
+		if gs.game.flags & LOCATION_GAMES == 0 {
 			return;
 		}
 		let mut id = 0;
@@ -177,10 +177,10 @@ impl HistoryTurn {
 	/// go to alliances, an alliance's first player's entry takes its later
 	/// members' sums but for their index.
 	pub fn new_turn(gs: &mut GameState, of_turn: i32, of_year: i32, player_count: i32) -> Self {
-		let mut entries = [-1i32; alliance_slots];
+		let mut entries = [-1i32; ALLIANCE_SLOTS];
 		let new_array = || heap_array::<i32>(player_count as u32, 4);
 		let mut t = HistoryTurn {
-			vtable: vtable!(history_turn_vtable),
+			vtable: vtable!(HISTORY_TURN_VTABLE),
 			next: None,
 			count: player_count,
 			turn: of_turn,
@@ -189,18 +189,18 @@ impl HistoryTurn {
 			power: new_array(),
 			scores: new_array(),
 			cultures: new_array(),
-			victory_points: if gs.game.flags & point_games != 0 {
+			victory_points: if gs.game.flags & POINT_GAMES != 0 {
 				new_array()
 			} else {
 				None
 			},
 		};
 		let alliances = alliance_victories(gs);
-		let points = gs.game.flags & point_games != 0;
+		let points = gs.game.flags & POINT_GAMES != 0;
 		// The entries are as many as add_turn counted the players, which it
 		// counts as this does.
 		let mut n = 0;
-		for i in 0..player_slots {
+		for i in 0..PLAYER_SLOTS {
 			let p = &gs.players[i as usize];
 			if !in_game(gs, p) || p.id == 0 {
 				continue;
@@ -307,10 +307,10 @@ impl History {
 	/// turn's date and the alliances' counts are locals of the frame.
 	pub fn add_turn(gs: &mut GameState) {
 		let now = Date::new_at_turn(gs, frame_place(), gs.game.turn);
-		let mut counts = [0i32; alliance_slots];
+		let mut counts = [0i32; ALLIANCE_SLOTS];
 		let mut count = 0;
 		let alliances = alliance_victories(gs);
-		for i in 0..player_slots {
+		for i in 0..PLAYER_SLOTS {
 			let p = &gs.players[i as usize];
 			if !in_game(gs, p) || p.id == 0 {
 				continue;
@@ -363,9 +363,9 @@ pub fn turn_score(
 			&& u32::from(gs.cities[city].owner) == player as u32
 		{
 			let citizens = gs.cities[city].population.size;
-			let resisting = City::citizens_in_mood(gs, city, Citizen::resisting);
-			let unhappy = City::citizens_in_mood(gs, city, Citizen::unhappy);
-			let glad = City::citizens_in_mood(gs, city, Citizen::happy);
+			let resisting = City::citizens_in_mood(gs, city, Citizen::RESISTING);
+			let unhappy = City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
+			let glad = City::citizens_in_mood(gs, city, Citizen::HAPPY);
 			score = score + citizens - resisting - unhappy + glad;
 			*happy += glad;
 			*content += citizens - resisting - unhappy - glad;
@@ -374,7 +374,7 @@ pub fn turn_score(
 	}
 	for i in 0..i32::from(gs.scenario.map.tile_count) {
 		let t = &gs.tiles[gs.scenario.map.tile(gs, i)];
-		if t.is_water() != 0 && t.terrain_type() != lake {
+		if t.is_water() != 0 && t.terrain_type() != LAKE {
 			continue;
 		}
 		if u32::from(t.get_territory()) & 0xFF != player as u32 {

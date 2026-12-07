@@ -17,7 +17,7 @@ use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
 
 /// A relation's bytes.
-const relation_size: u32 = 12;
+const RELATION_SIZE: u32 = 12;
 
 /// What a government's record says of each government, by its index.
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
@@ -117,27 +117,27 @@ impl Visit for Government {
 }
 
 impl Government {
-	pub const tag: u32 = fourcc(b"GOVT");
+	pub const TAG: u32 = fourcc(b"GOVT");
 
 	// How a city rushes its order (city_can_hurry): not at all, with its
 	// citizens, or with gold (Government::Hurrying).
-	pub const no_hurrying: i32 = 0;
-	pub const forced_labor: i32 = 1;
-	pub const paid: i32 = 2;
+	pub const NO_HURRYING: i32 = 0;
+	pub const FORCED_LABOR: i32 = 1;
+	pub const PAID: i32 = 2;
 
 	/// The vtable's one slot (thiscall): (flags): 2 an array of them (the
 	/// count before it), 1 freed too; returns the block.
-	pub const deleting_destructor: u32 = 0x00;
-	pub const slot_count: u32 = 1;
+	pub const DELETING_DESTRUCTOR: u32 = 0x00;
+	pub const SLOT_COUNT: u32 = 1;
 	/// The deleting destructor's flags for an array that is freed.
-	pub const delete_array: u32 = 3;
+	pub const DELETE_ARRAY: u32 = 3;
 
 	/// The constructor: no flags or names, the levels and rates of a new
 	/// government, no tech, and no relations. unknown_18 and unknown_1c4
 	/// are left as the zeroed heap has them.
 	pub fn new() -> Self {
 		let mut g = Self {
-			vtable: vtable!(government_vtable),
+			vtable: vtable!(GOVERNMENT_VTABLE),
 			..Self::default()
 		};
 		g.relations_borrowed = 0;
@@ -218,7 +218,7 @@ impl Government {
 				}
 				k += 1;
 			}
-			result = (k as u32) * relation_size;
+			result = (k as u32) * RELATION_SIZE;
 		}
 		result
 	}
@@ -326,7 +326,7 @@ impl Scenario {
 	pub fn resize_governments(&mut self, count: i32) {
 		if let Some(records) = self.governments.as_mut() {
 			for g in records.iter_mut().rev() {
-				g.delete_records(Government::delete_array);
+				g.delete_records(Government::DELETE_ARRAY);
 			}
 		}
 		resize_array(

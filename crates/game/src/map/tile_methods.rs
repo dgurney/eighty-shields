@@ -22,35 +22,35 @@ use crate::trade_net::TradeNet;
 
 /// No coordinates, for the flag methods: nothing on the map's display to
 /// update.
-const nowhere: u32 = 0xFFFF_FFFF;
+const NOWHERE: u32 = 0xFFFF_FFFF;
 // The terrain's bits of the terrain flags, its type's and its base's.
-const type_bits: u32 = 0xF000;
-const base_bits: u32 = 0x0F00;
-const type_shift: u32 = 12;
-const base_shift: u32 = 8;
+const TYPE_BITS: u32 = 0xF000;
+const BASE_BITS: u32 = 0x0F00;
+const TYPE_SHIFT: u32 = 12;
+const BASE_SHIFT: u32 = 8;
 // The features of the rivers, of a landmark, a pine forest and a snowcap.
-const river_features: u32 = 0x0F00_0000;
-const landmark_feature: u32 = 1 << 29;
-const pine_feature: u32 = 1 << 21;
-const snow_feature: u32 = 1 << 20;
-const feature_19_bit: u32 = 1 << 19;
+const RIVER_FEATURES: u32 = 0x0F00_0000;
+const LANDMARK_FEATURE: u32 = 1 << 29;
+const PINE_FEATURE: u32 = 1 << 21;
+const SNOW_FEATURE: u32 = 1 << 20;
+const FEATURE_19_BIT: u32 = 1 << 19;
 // The overlays that a fortress or a barricade, an airfield, a radar tower
 // and an outpost keep; each excludes the others, and the last three the
 // first two.
-const keeps_with_fort: u32 = 0x1FFF_FFFF;
-const keeps_with_airfield: u32 = 0x2FFF_FFEF;
-const keeps_with_radar: u32 = 0x4FFF_FFEF;
-const keeps_with_outpost: u32 = 0x8FFF_FFEF;
+const KEEPS_WITH_FORT: u32 = 0x1FFF_FFFF;
+const KEEPS_WITH_AIRFIELD: u32 = 0x2FFF_FFEF;
+const KEEPS_WITH_RADAR: u32 = 0x4FFF_FFEF;
+const KEEPS_WITH_OUTPOST: u32 = 0x8FFF_FFEF;
 /// The barbarian tribe that a camp gets [guess: the barbarians'].
-const camp_tribe: i16 = 0x4b;
+const CAMP_TRIBE: i16 = 0x4b;
 /// The tiles around (x, y) that the tile's set_terrain_at redraws: the tile
 /// and its first two rings.
-const redrawn_tiles: i32 = 25;
+const REDRAWN_TILES: i32 = 25;
 // The tiles of a city's area, and the overlays a city's yields count:
 // roads, railroads, mines and irrigation.
-const city_area_tiles: i32 = 21;
-const road_bits: u32 = Tile::road | Tile::railroad;
-const yield_overlays: u32 = Tile::road | Tile::railroad | Tile::mine | Tile::irrigation;
+const CITY_AREA_TILES: i32 = 21;
+const ROAD_BITS: u32 = Tile::ROAD | Tile::RAILROAD;
+const YIELD_OVERLAYS: u32 = Tile::ROAD | Tile::RAILROAD | Tile::MINE | Tile::IRRIGATION;
 
 /// Where the tile's virtual flag slots go: the tile's own through the
 /// context, or the base's alone while the base's constructor runs, whose
@@ -97,10 +97,10 @@ fn feature_bit(t: &Tile, bit: u32) -> u8 {
 }
 
 fn put_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
-	c.set_flags(t, kind as i32, mask, nowhere as i32, nowhere as i32);
+	c.set_flags(t, kind as i32, mask, NOWHERE as i32, NOWHERE as i32);
 }
 fn drop_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
-	c.clear_flags(t, kind as i32, mask, nowhere as i32, nowhere as i32);
+	c.clear_flags(t, kind as i32, mask, NOWHERE as i32, NOWHERE as i32);
 }
 
 /// The trade network told of a road's change at (x, y) [guess: it updates
@@ -140,12 +140,12 @@ fn terrain_record<'a>(gs: &'a GameState, t: &Tile) -> &'a Terrain {
 	let lookup = gs.scenario.map.capture_scenario_record();
 	let r#type = t.terrain_type();
 	let mut record = None;
-	lookup.call(gs, Terrain::tag, r#type, Some(&mut record));
+	lookup.call(gs, Terrain::TAG, r#type, Some(&mut record));
 	crate::state::scenario::terrain(gs, record.expect("the map's record lookup's terrain"))
 }
 
 fn or_base(t: &Tile, r#type: i32) -> i32 {
-	if r#type == Tile::any {
+	if r#type == Tile::ANY {
 		t.base_terrain()
 	} else {
 		r#type
@@ -174,40 +174,40 @@ fn terrain_value(
 // The base's methods that reach the flag slots, by where those go.
 
 pub(crate) fn set_land_base_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	drop_flags(c, t, Tile::terrain, base_bits);
-	let base = if r#type < Tile::flood_plain {
-		(r#type as u32) << base_shift
+	drop_flags(c, t, Tile::TERRAIN, BASE_BITS);
+	let base = if r#type < Tile::FLOOD_PLAIN {
+		(r#type as u32) << BASE_SHIFT
 	} else {
-		(Tile::grassland as u32) << base_shift
+		(Tile::GRASSLAND as u32) << BASE_SHIFT
 	};
-	put_flags(c, t, Tile::terrain, base);
+	put_flags(c, t, Tile::TERRAIN, base);
 }
 
 pub(crate) fn set_water_base_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	drop_flags(c, t, Tile::terrain, base_bits);
-	let base = if r#type < Tile::coast {
-		Tile::coast
-	} else if r#type >= Tile::any {
-		Tile::ocean
+	drop_flags(c, t, Tile::TERRAIN, BASE_BITS);
+	let base = if r#type < Tile::COAST {
+		Tile::COAST
+	} else if r#type >= Tile::ANY {
+		Tile::OCEAN
 	} else {
 		r#type
 	};
-	put_flags(c, t, Tile::terrain, (base as u32) << base_shift);
+	put_flags(c, t, Tile::TERRAIN, (base as u32) << BASE_SHIFT);
 }
 
 pub(crate) fn set_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, mut r#type: i32) {
-	drop_flags(c, t, Tile::terrain, type_bits);
-	if r#type == Tile::any {
+	drop_flags(c, t, Tile::TERRAIN, TYPE_BITS);
+	if r#type == Tile::ANY {
 		r#type = c.gs().tiles[t].base_terrain();
 	}
-	put_flags(c, t, Tile::terrain, (r#type as u32) << type_shift);
+	put_flags(c, t, Tile::TERRAIN, (r#type as u32) << TYPE_SHIFT);
 }
 
 fn remove_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
 	c.gs().tiles[t].rivers = 0;
-	drop_flags(c, t, Tile::features, river_features);
-	if c.gs().tiles[t].terrain_type() == Tile::flood_plain {
-		set_terrain_in(c, t, Tile::desert);
+	drop_flags(c, t, Tile::FEATURES, RIVER_FEATURES);
+	if c.gs().tiles[t].terrain_type() == Tile::FLOOD_PLAIN {
+		set_terrain_in(c, t, Tile::DESERT);
 	}
 }
 
@@ -222,24 +222,24 @@ pub(crate) fn base_set_terrain_at_in<C: TileCalls + ?Sized>(
 	x: i32,
 	y: i32,
 ) {
-	if r#type == Tile::desert && c.gs().tiles[t].has_river() != 0 {
-		set_terrain_in(c, t, Tile::flood_plain);
+	if r#type == Tile::DESERT && c.gs().tiles[t].has_river() != 0 {
+		set_terrain_in(c, t, Tile::FLOOD_PLAIN);
 		set_land_base_in(c, t, r#type);
 	} else {
 		set_terrain_in(c, t, r#type);
-		if r#type < Tile::flood_plain {
+		if r#type < Tile::FLOOD_PLAIN {
 			set_land_base_in(c, t, r#type);
-		} else if r#type < Tile::coast {
-			if r#type == Tile::forest {
+		} else if r#type < Tile::COAST {
+			if r#type == Tile::FOREST {
 				let base = c.gs().tiles[t].base_terrain();
-				if base >= Tile::coast || base == Tile::desert {
-					set_land_base_in(c, t, Tile::grassland);
+				if base >= Tile::COAST || base == Tile::DESERT {
+					set_land_base_in(c, t, Tile::GRASSLAND);
 				}
 			} else {
-				let base = if r#type == Tile::flood_plain {
-					Tile::desert
+				let base = if r#type == Tile::FLOOD_PLAIN {
+					Tile::DESERT
 				} else {
-					Tile::grassland
+					Tile::GRASSLAND
 				};
 				set_land_base_in(c, t, base);
 			}
@@ -262,33 +262,33 @@ pub(crate) fn upgrade_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, old_forma
 	}
 	if old_format || version < 4 {
 		let old = c.gs().tiles[t].old_flags;
-		c.gs().tiles[t].flags[Tile::overlays] = old & 0xE000_00FF;
-		c.gs().tiles[t].flags[Tile::terrain] = old & 0x0000_FF00;
+		c.gs().tiles[t].flags[Tile::OVERLAYS] = old & 0xE000_00FF;
+		c.gs().tiles[t].flags[Tile::TERRAIN] = old & 0x0000_FF00;
 		if old_format {
-			c.gs().tiles[t].flags[Tile::features] = old & 0x5FFF_0000;
-			if c.gs().tiles[t].terrain_type() == Tile::coast {
-				set_water_base_in(c, t, Tile::ocean);
-				set_terrain_in(c, t, Tile::ocean);
+			c.gs().tiles[t].flags[Tile::FEATURES] = old & 0x5FFF_0000;
+			if c.gs().tiles[t].terrain_type() == Tile::COAST {
+				set_water_base_in(c, t, Tile::OCEAN);
+				set_terrain_in(c, t, Tile::OCEAN);
 			}
-			if c.gs().tiles[t].terrain_type() == Tile::volcano {
-				set_water_base_in(c, t, Tile::sea);
-				set_terrain_in(c, t, Tile::sea);
+			if c.gs().tiles[t].terrain_type() == Tile::VOLCANO {
+				set_water_base_in(c, t, Tile::SEA);
+				set_terrain_in(c, t, Tile::SEA);
 			}
-			if c.gs().tiles[t].terrain_type() == Tile::marsh {
-				set_water_base_in(c, t, Tile::grassland);
-				set_terrain_in(c, t, Tile::coast);
+			if c.gs().tiles[t].terrain_type() == Tile::MARSH {
+				set_water_base_in(c, t, Tile::GRASSLAND);
+				set_terrain_in(c, t, Tile::COAST);
 			}
 		} else {
-			c.gs().tiles[t].flags[Tile::features] = old & 0x5FFF_8000;
+			c.gs().tiles[t].flags[Tile::FEATURES] = old & 0x5FFF_8000;
 		}
 	}
-	c.gs().tiles[t].version = Tile::current_version;
+	c.gs().tiles[t].version = Tile::CURRENT_VERSION;
 }
 
 impl Tile {
 	/// Whether the vtable is the tile's, whose slots override the base's.
 	fn is_tile(&self) -> bool {
-		self.vtable == vtable!(tile_vtable)
+		self.vtable == vtable!(TILE_VTABLE)
 	}
 
 	/// The rivers' bits of `mask` cleared, and remove_river once none is left.
@@ -308,14 +308,14 @@ impl Tile {
 	pub fn add_rivers(cx: &mut Cx<'_>, tile: TileRef, mask: u8) {
 		let t = &mut cx.gs.tiles[tile];
 		t.rivers |= mask;
-		if t.terrain_type() == Tile::desert {
-			Tile::set_terrain(cx, tile, Tile::flood_plain);
+		if t.terrain_type() == Tile::DESERT {
+			Tile::set_terrain(cx, tile, Tile::FLOOD_PLAIN);
 		}
 	}
 
 	/// Bits 8 to 11 of the terrain.
 	pub fn base_terrain(&self) -> i32 {
-		(self.terrain_flags() >> base_shift & 0xF) as i32
+		(self.terrain_flags() >> BASE_SHIFT & 0xF) as i32
 	}
 
 	/// -1, after asking get_building.
@@ -343,8 +343,8 @@ impl Tile {
 	) {
 		let f = &mut gs.tiles[tile].flags[kind as usize];
 		*f &= !mask;
-		if kind == Tile::overlays as i32 && mask & Tile::road != 0 {
-			*f &= !Tile::railroad;
+		if kind == Tile::OVERLAYS as i32 && mask & Tile::ROAD != 0 {
+			*f &= !Tile::RAILROAD;
 		}
 	}
 
@@ -368,7 +368,7 @@ impl Tile {
 	}
 
 	pub fn get_features(&self) -> u32 {
-		self.flags[Tile::features]
+		self.flags[Tile::FEATURES]
 	}
 
 	pub fn get_landmass(&self) -> i16 {
@@ -376,7 +376,7 @@ impl Tile {
 	}
 
 	pub fn base_get_overlays(&self, player: u32) -> u32 {
-		self.flags[Tile::overlays]
+		self.flags[Tile::OVERLAYS]
 	}
 
 	pub fn get_rivers(&self) -> u8 {
@@ -400,7 +400,7 @@ impl Tile {
 	}
 
 	pub fn has_airfield(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::airfield)
+		overlay_bit(self, player, Tile::AIRFIELD)
 	}
 
 	/// get_building is not -1.
@@ -409,7 +409,7 @@ impl Tile {
 	}
 
 	pub fn has_camp(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::camp)
+		overlay_bit(self, player, Tile::CAMP)
 	}
 
 	pub fn has_feature_15(&self) -> u8 {
@@ -421,23 +421,23 @@ impl Tile {
 	}
 
 	pub fn has_feature_19(&self) -> u8 {
-		feature_bit(self, feature_19_bit)
+		feature_bit(self, FEATURE_19_BIT)
 	}
 
 	pub fn has_fortress(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::fortress)
+		overlay_bit(self, player, Tile::FORTRESS)
 	}
 
 	pub fn has_goody_hut(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::goody_hut)
+		overlay_bit(self, player, Tile::GOODY_HUT)
 	}
 
 	pub fn has_irrigation(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::irrigation)
+		overlay_bit(self, player, Tile::IRRIGATION)
 	}
 
 	pub fn has_mine(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::mine)
+		overlay_bit(self, player, Tile::MINE)
 	}
 
 	pub fn has_pollution_or_craters(&self, player: u32) -> u8 {
@@ -445,11 +445,11 @@ impl Tile {
 	}
 
 	pub fn has_radar(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::radar)
+		overlay_bit(self, player, Tile::RADAR)
 	}
 
 	pub fn base_has_railroad(&self, gs: &GameState, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::railroad)
+		overlay_bit(self, player, Tile::RAILROAD)
 	}
 
 	pub fn has_river(&self) -> u8 {
@@ -457,23 +457,23 @@ impl Tile {
 	}
 
 	pub fn has_outpost(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::outpost)
+		overlay_bit(self, player, Tile::OUTPOST)
 	}
 
 	pub fn has_barricade(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::barricade)
+		overlay_bit(self, player, Tile::BARRICADE)
 	}
 
 	pub fn has_craters(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::craters)
+		overlay_bit(self, player, Tile::CRATERS)
 	}
 
 	pub fn has_pollution(&self, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::pollution)
+		overlay_bit(self, player, Tile::POLLUTION)
 	}
 
 	pub fn base_has_road(&self, gs: &GameState, player: u32) -> u8 {
-		overlay_bit(self, player, Tile::road)
+		overlay_bit(self, player, Tile::ROAD)
 	}
 
 	pub fn has_victory_location(&self) -> u8 {
@@ -489,24 +489,24 @@ impl Tile {
 
 	pub fn is_hills_or_mountains(&self) -> u8 {
 		let t = self.terrain_type();
-		u8::from(t == Tile::hills || t == Tile::mountains)
+		u8::from(t == Tile::HILLS || t == Tile::MOUNTAINS)
 	}
 
 	pub fn is_landmark(&self) -> u32 {
-		u32::from(feature_bit(self, landmark_feature))
+		u32::from(feature_bit(self, LANDMARK_FEATURE))
 	}
 
 	pub fn is_pine_forest(&self) -> u8 {
-		u8::from(self.terrain_type() == Tile::forest && feature_bit(self, pine_feature) != 0)
+		u8::from(self.terrain_type() == Tile::FOREST && feature_bit(self, PINE_FEATURE) != 0)
 	}
 
 	pub fn is_snowcapped(&self) -> u8 {
-		u8::from(self.terrain_type() == Tile::mountains && feature_bit(self, snow_feature) != 0)
+		u8::from(self.terrain_type() == Tile::MOUNTAINS && feature_bit(self, SNOW_FEATURE) != 0)
 	}
 
 	pub fn is_water(&self) -> u8 {
 		let t = self.terrain_type();
-		u8::from((Tile::coast..Tile::any).contains(&t))
+		u8::from((Tile::COAST..Tile::ANY).contains(&t))
 	}
 
 	/// No rivers nor their features, and a flood plain made desert.
@@ -517,7 +517,7 @@ impl Tile {
 	/// The base's scalar deleting destructor, whose destructor is the
 	/// class's own, and with bit 0 the tile freed.
 	pub fn base_scalar_deleting_destructor(gs: &mut GameState, tile: TileRef, flags: u32) {
-		gs.tiles[tile].vtable = vtable!(tile_base_vtable);
+		gs.tiles[tile].vtable = vtable!(TILE_BASE_VTABLE);
 		if flags & 1 != 0 {
 			gs.tiles.remove(tile);
 		}
@@ -549,34 +549,34 @@ impl Tile {
 		let t = &mut gs.tiles[tile];
 		let f = &mut t.flags[kind as usize];
 		*f |= mask;
-		if kind != Tile::overlays as i32 {
+		if kind != Tile::OVERLAYS as i32 {
 			return;
 		}
-		if mask & Tile::railroad != 0 {
-			*f |= Tile::road;
+		if mask & Tile::RAILROAD != 0 {
+			*f |= Tile::ROAD;
 		}
-		if mask & Tile::mine != 0 {
-			*f &= !Tile::irrigation;
+		if mask & Tile::MINE != 0 {
+			*f &= !Tile::IRRIGATION;
 		}
-		if mask & Tile::irrigation != 0 {
-			*f &= !Tile::mine;
+		if mask & Tile::IRRIGATION != 0 {
+			*f &= !Tile::MINE;
 		}
-		if mask & (Tile::fortress | Tile::barricade) != 0 {
-			*f &= keeps_with_fort;
+		if mask & (Tile::FORTRESS | Tile::BARRICADE) != 0 {
+			*f &= KEEPS_WITH_FORT;
 		}
-		if mask & Tile::airfield != 0 {
-			*f &= keeps_with_airfield;
+		if mask & Tile::AIRFIELD != 0 {
+			*f &= KEEPS_WITH_AIRFIELD;
 		}
-		if mask & Tile::radar != 0 {
-			*f &= keeps_with_radar;
+		if mask & Tile::RADAR != 0 {
+			*f &= KEEPS_WITH_RADAR;
 		}
-		if mask & Tile::outpost != 0 {
-			*f &= keeps_with_outpost;
+		if mask & Tile::OUTPOST != 0 {
+			*f &= KEEPS_WITH_OUTPOST;
 		}
-		if mask & Tile::camp != 0 {
+		if mask & Tile::CAMP != 0 {
 			t.unknown_24 = 0;
 		}
-		if mask & Tile::goody_hut != 0 {
+		if mask & Tile::GOODY_HUT != 0 {
 			t.unknown_24 = 0;
 		}
 	}
@@ -588,11 +588,11 @@ impl Tile {
 	}
 
 	pub fn set_landmark(&mut self, v: bool) {
-		let features = self.flags[Tile::features];
-		self.flags[Tile::features] = if v {
-			features | landmark_feature
+		let features = self.flags[Tile::FEATURES];
+		self.flags[Tile::FEATURES] = if v {
+			features | LANDMARK_FEATURE
 		} else {
-			features & !landmark_feature
+			features & !LANDMARK_FEATURE
 		};
 	}
 
@@ -646,7 +646,7 @@ impl Tile {
 	}
 
 	pub fn terrain_flags(&self) -> u32 {
-		self.flags[Tile::terrain]
+		self.flags[Tile::TERRAIN]
 	}
 
 	/// The terrain that its terrain's worker job (TERR worker_job) makes of it,
@@ -673,7 +673,7 @@ impl Tile {
 
 	/// Bits 12 to 15 of the terrain.
 	pub fn terrain_type(&self) -> i32 {
-		(self.terrain_flags() >> type_shift & 0xF) as i32
+		(self.terrain_flags() >> TYPE_SHIFT & 0xF) as i32
 	}
 
 	/// After reading a record of an older version (a scenario's old format with
@@ -684,7 +684,7 @@ impl Tile {
 	}
 
 	pub fn has_valid_terrain(&self, terrain_count: i32) -> bool {
-		let limit = terrain_count.min(Tile::any);
+		let limit = terrain_count.min(Tile::ANY);
 		self.terrain_type() < limit && self.base_terrain() < limit
 	}
 
@@ -739,27 +739,27 @@ impl Tile {
 		if !cx.gs.tiles[tile].is_tile() {
 			return Tile::base_clear_flags(cx.gs, tile, kind, mask, x, y);
 		}
-		let road_removed = kind == Tile::overlays as i32
-			&& mask & road_bits != 0
-			&& cx.gs.tiles[tile].get_overlays(0) & Tile::road != 0;
+		let road_removed = kind == Tile::OVERLAYS as i32
+			&& mask & ROAD_BITS != 0
+			&& cx.gs.tiles[tile].get_overlays(0) & Tile::ROAD != 0;
 		Tile::base_clear_flags(cx.gs, tile, kind, mask, x, y);
 		if road_removed && cx.gs.scenario.map.in_bounds(x, y) {
 			road_changed(cx, x, y);
 		}
-		if mask & yield_overlays != 0 {
+		if mask & YIELD_OVERLAYS != 0 {
 			recompute_area(cx.gs, tile);
 		}
-		if mask & Tile::pollution == 0 || !cx.gs.scenario.map.in_bounds(x, y) {
+		if mask & Tile::POLLUTION == 0 || !cx.gs.scenario.map.in_bounds(x, y) {
 			return;
 		}
 		let (mut dx, mut dy) = (kind, 0);
-		for n in 1..city_area_tiles {
+		for n in 1..CITY_AREA_TILES {
 			map::neighbor_offset(n, &mut dx, &mut dy);
 			let m = &cx.gs.scenario.map;
 			let wrap = m.wrap_flags;
 			let width = m.width;
 			let mut nx = (dx as u32).wrapping_add(x as u32) as i32;
-			if wrap & Map::wraps_x != 0 {
+			if wrap & Map::WRAPS_X != 0 {
 				if nx < 0 {
 					nx += width;
 				} else if nx >= width {
@@ -768,7 +768,7 @@ impl Tile {
 			}
 			let mut ny = (dy as u32).wrapping_add(y as u32) as i32;
 			let height = m.height;
-			if wrap & Map::wraps_y != 0 {
+			if wrap & Map::WRAPS_Y != 0 {
 				if ny < 0 {
 					ny += height;
 				} else if ny >= height {
@@ -810,7 +810,7 @@ impl Tile {
 		if !self.is_tile() {
 			return self.base_has_railroad(gs, player);
 		}
-		if !self.owner_has_job_tech(gs, WorkerJob::railroad) {
+		if !self.owner_has_job_tech(gs, WorkerJob::RAILROAD) {
 			return 0;
 		}
 		self.base_has_railroad(gs, player)
@@ -822,7 +822,7 @@ impl Tile {
 		if !self.is_tile() {
 			return self.base_has_road(gs, player);
 		}
-		if !self.owner_has_job_tech(gs, WorkerJob::road) {
+		if !self.owner_has_job_tech(gs, WorkerJob::ROAD) {
 			return 0;
 		}
 		self.base_has_road(gs, player)
@@ -877,17 +877,17 @@ impl Tile {
 		if !cx.gs.tiles[tile].is_tile() {
 			return Tile::base_set_flags(cx.gs, tile, kind, mask, x, y);
 		}
-		let road_added = kind == Tile::overlays as i32
-			&& mask & road_bits != 0
-			&& cx.gs.tiles[tile].get_overlays(0) & Tile::road == 0;
+		let road_added = kind == Tile::OVERLAYS as i32
+			&& mask & ROAD_BITS != 0
+			&& cx.gs.tiles[tile].get_overlays(0) & Tile::ROAD == 0;
 		Tile::base_set_flags(cx.gs, tile, kind, mask, x, y);
 		if road_added && cx.gs.scenario.map.in_bounds(x, y) {
 			road_changed(cx, x, y);
 		}
-		if mask & yield_overlays != 0 {
+		if mask & YIELD_OVERLAYS != 0 {
 			recompute_area(cx.gs, tile);
 		}
-		if mask & Tile::pollution == 0 || !cx.gs.scenario.map.in_bounds(x, y) {
+		if mask & Tile::POLLUTION == 0 || !cx.gs.scenario.map.in_bounds(x, y) {
 			return;
 		}
 		let gs = &mut *cx.gs;
@@ -899,7 +899,7 @@ impl Tile {
 		let n = gs
 			.scenario
 			.map
-			.neighbor_index(cx_, cy, x, y, city_area_tiles) as u32;
+			.neighbor_index(cx_, cy, x, y, CITY_AREA_TILES) as u32;
 		City::stop_working_tile(gs, city, n as i32);
 		City::assign_citizens(gs, city, 0);
 	}
@@ -934,13 +934,13 @@ impl Tile {
 			return;
 		}
 		let (dx, dy) = (&mut y_slot, &mut x_slot);
-		for n in 0..redrawn_tiles {
+		for n in 0..REDRAWN_TILES {
 			map::neighbor_offset(n, dx, dy);
 			let m = &gs.scenario.map;
 			let width = m.width;
 			let wrap = m.wrap_flags;
 			let mut nx = *dx + x;
-			if wrap & Map::wraps_x != 0 {
+			if wrap & Map::WRAPS_X != 0 {
 				if nx < 0 {
 					nx += width;
 				} else if nx >= width {
@@ -949,7 +949,7 @@ impl Tile {
 			}
 			let mut ny = *dy + y;
 			let height = m.height;
-			if wrap & Map::wraps_y != 0 {
+			if wrap & Map::WRAPS_Y != 0 {
 				if ny < 0 {
 					ny += height;
 				} else if ny >= height {
@@ -983,29 +983,29 @@ impl Tile {
 	pub fn has_improvement(&self, gs: &GameState, which: u32) -> u8 {
 		let t = self;
 		match which as i32 {
-			tile::river => u8::from(t.has_river() != 0 || t.get_features() & river_features != 0),
-			tile::goody_hut => t.has_goody_hut(0),
-			tile::camp => t.has_camp(0),
-			tile::fortress => t.has_fortress(0),
-			tile::irrigation => t.has_irrigation(0),
-			tile::mine => t.has_mine(0),
-			tile::railroad => t.has_railroad(gs, 0),
-			tile::road => t.has_road(gs, 0),
-			tile::pollution => t.has_pollution(0),
-			tile::feature_19 => t.has_feature_19(),
-			tile::colony => u8::from(
+			tile::RIVER => u8::from(t.has_river() != 0 || t.get_features() & RIVER_FEATURES != 0),
+			tile::GOODY_HUT => t.has_goody_hut(0),
+			tile::CAMP => t.has_camp(0),
+			tile::FORTRESS => t.has_fortress(0),
+			tile::IRRIGATION => t.has_irrigation(0),
+			tile::MINE => t.has_mine(0),
+			tile::RAILROAD => t.has_railroad(gs, 0),
+			tile::ROAD => t.has_road(gs, 0),
+			tile::POLLUTION => t.has_pollution(0),
+			tile::FEATURE_19 => t.has_feature_19(),
+			tile::COLONY => u8::from(
 				t.get_building() != -1
 					&& t.has_airfield(0) == 0
 					&& t.has_radar(0) == 0
 					&& t.has_outpost(0) == 0,
 			),
-			tile::airfield => t.has_airfield(0),
-			tile::radar => t.has_radar(0),
-			tile::outpost => t.has_outpost(0),
-			tile::barricade => t.has_barricade(0),
-			tile::victory_location => t.has_victory_location(),
-			tile::unknown_24 => u8::from(t.get_unknown_24() as u32 != 0),
-			tile::craters => t.has_craters(0),
+			tile::AIRFIELD => t.has_airfield(0),
+			tile::RADAR => t.has_radar(0),
+			tile::OUTPOST => t.has_outpost(0),
+			tile::BARRICADE => t.has_barricade(0),
+			tile::VICTORY_LOCATION => t.has_victory_location(),
+			tile::UNKNOWN_24 => u8::from(t.get_unknown_24() as u32 != 0),
+			tile::CRATERS => t.has_craters(0),
 			_ => 0,
 		}
 	}
@@ -1014,21 +1014,21 @@ impl Tile {
 	pub fn add_improvement(cx: &mut Cx<'_>, tile: TileRef, which: u32) {
 		let c = cx;
 		match which as i32 {
-			tile::goody_hut => put_flags(c, tile, Tile::overlays, Tile::goody_hut),
-			tile::camp => {
-				put_flags(c, tile, Tile::overlays, Tile::camp);
-				c.gs.tiles[tile].set_barbarian_tribe(camp_tribe);
+			tile::GOODY_HUT => put_flags(c, tile, Tile::OVERLAYS, Tile::GOODY_HUT),
+			tile::CAMP => {
+				put_flags(c, tile, Tile::OVERLAYS, Tile::CAMP);
+				c.gs.tiles[tile].set_barbarian_tribe(CAMP_TRIBE);
 			}
-			tile::fortress => put_flags(c, tile, Tile::overlays, Tile::fortress),
-			tile::irrigation => put_flags(c, tile, Tile::overlays, Tile::irrigation),
-			tile::mine => put_flags(c, tile, Tile::overlays, Tile::mine),
-			tile::railroad => put_flags(c, tile, Tile::overlays, Tile::railroad),
-			tile::road => put_flags(c, tile, Tile::overlays, Tile::road),
-			tile::pollution => put_flags(c, tile, Tile::overlays, Tile::pollution),
-			tile::feature_19 => put_flags(c, tile, Tile::features, feature_19_bit),
-			tile::barricade => put_flags(c, tile, Tile::overlays, Tile::barricade),
-			tile::unknown_24 => c.gs.tiles[tile].set_unknown_24(1),
-			tile::craters => put_flags(c, tile, Tile::overlays, Tile::craters),
+			tile::FORTRESS => put_flags(c, tile, Tile::OVERLAYS, Tile::FORTRESS),
+			tile::IRRIGATION => put_flags(c, tile, Tile::OVERLAYS, Tile::IRRIGATION),
+			tile::MINE => put_flags(c, tile, Tile::OVERLAYS, Tile::MINE),
+			tile::RAILROAD => put_flags(c, tile, Tile::OVERLAYS, Tile::RAILROAD),
+			tile::ROAD => put_flags(c, tile, Tile::OVERLAYS, Tile::ROAD),
+			tile::POLLUTION => put_flags(c, tile, Tile::OVERLAYS, Tile::POLLUTION),
+			tile::FEATURE_19 => put_flags(c, tile, Tile::FEATURES, FEATURE_19_BIT),
+			tile::BARRICADE => put_flags(c, tile, Tile::OVERLAYS, Tile::BARRICADE),
+			tile::UNKNOWN_24 => c.gs.tiles[tile].set_unknown_24(1),
+			tile::CRATERS => put_flags(c, tile, Tile::OVERLAYS, Tile::CRATERS),
 			_ => {}
 		}
 	}
@@ -1037,36 +1037,36 @@ impl Tile {
 	pub fn remove_improvement(cx: &mut Cx<'_>, tile: TileRef, which: u32) {
 		let c = cx;
 		match which as i32 {
-			tile::river => Tile::remove_river(c, tile),
-			tile::goody_hut => drop_flags(c, tile, Tile::overlays, Tile::goody_hut),
-			tile::camp => {
-				drop_flags(c, tile, Tile::overlays, Tile::camp);
+			tile::RIVER => Tile::remove_river(c, tile),
+			tile::GOODY_HUT => drop_flags(c, tile, Tile::OVERLAYS, Tile::GOODY_HUT),
+			tile::CAMP => {
+				drop_flags(c, tile, Tile::OVERLAYS, Tile::CAMP);
 				c.gs.tiles[tile].set_barbarian_tribe(-1);
 			}
-			tile::fortress => drop_flags(c, tile, Tile::overlays, Tile::fortress),
-			tile::irrigation => drop_flags(c, tile, Tile::overlays, Tile::irrigation),
-			tile::mine => drop_flags(c, tile, Tile::overlays, Tile::mine),
-			tile::railroad => drop_flags(c, tile, Tile::overlays, Tile::railroad),
-			tile::road => drop_flags(c, tile, Tile::overlays, Tile::road),
-			tile::pollution => drop_flags(c, tile, Tile::overlays, Tile::pollution),
-			tile::feature_19 => drop_flags(c, tile, Tile::features, feature_19_bit),
-			tile::colony => c.gs.tiles[tile].set_building(-1),
-			tile::airfield => {
+			tile::FORTRESS => drop_flags(c, tile, Tile::OVERLAYS, Tile::FORTRESS),
+			tile::IRRIGATION => drop_flags(c, tile, Tile::OVERLAYS, Tile::IRRIGATION),
+			tile::MINE => drop_flags(c, tile, Tile::OVERLAYS, Tile::MINE),
+			tile::RAILROAD => drop_flags(c, tile, Tile::OVERLAYS, Tile::RAILROAD),
+			tile::ROAD => drop_flags(c, tile, Tile::OVERLAYS, Tile::ROAD),
+			tile::POLLUTION => drop_flags(c, tile, Tile::OVERLAYS, Tile::POLLUTION),
+			tile::FEATURE_19 => drop_flags(c, tile, Tile::FEATURES, FEATURE_19_BIT),
+			tile::COLONY => c.gs.tiles[tile].set_building(-1),
+			tile::AIRFIELD => {
 				c.gs.tiles[tile].set_building(-1);
-				drop_flags(c, tile, Tile::overlays, Tile::airfield);
+				drop_flags(c, tile, Tile::OVERLAYS, Tile::AIRFIELD);
 			}
-			tile::radar => {
+			tile::RADAR => {
 				c.gs.tiles[tile].set_building(-1);
-				drop_flags(c, tile, Tile::overlays, Tile::radar);
+				drop_flags(c, tile, Tile::OVERLAYS, Tile::RADAR);
 			}
-			tile::outpost => {
+			tile::OUTPOST => {
 				c.gs.tiles[tile].set_building(-1);
-				drop_flags(c, tile, Tile::overlays, Tile::outpost);
+				drop_flags(c, tile, Tile::OVERLAYS, Tile::OUTPOST);
 			}
-			tile::barricade => drop_flags(c, tile, Tile::overlays, Tile::barricade),
-			tile::victory_location => c.gs.tiles[tile].set_victory_location(-1),
-			tile::unknown_24 => c.gs.tiles[tile].set_unknown_24(0),
-			tile::craters => drop_flags(c, tile, Tile::overlays, Tile::craters),
+			tile::BARRICADE => drop_flags(c, tile, Tile::OVERLAYS, Tile::BARRICADE),
+			tile::VICTORY_LOCATION => c.gs.tiles[tile].set_victory_location(-1),
+			tile::UNKNOWN_24 => c.gs.tiles[tile].set_unknown_24(0),
+			tile::CRATERS => drop_flags(c, tile, Tile::OVERLAYS, Tile::CRATERS),
 			_ => {}
 		}
 	}
@@ -1196,7 +1196,7 @@ impl Tile {
 		// players with before they ask. A territory past the 32 players, an
 		// edited save's tile's, is of no player at war, where the original
 		// reads past at_war into the player's next fields.
-		if u32::from(owner) >= crate::player::Player::count {
+		if u32::from(owner) >= crate::player::Player::COUNT {
 			return true;
 		}
 		!gs.players[player as usize].is_at_war_with(u32::from(owner))

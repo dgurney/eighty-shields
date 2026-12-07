@@ -17,8 +17,8 @@ use crate::state::{GameState, map, scenario};
 
 // The yields a tile gives (food, shields and commerce), and the slots a
 // citizens' list starts with.
-const yield_kinds: i32 = 3;
-const first_capacity: i32 = 100;
+const YIELD_KINDS: i32 = 3;
+const FIRST_CAPACITY: i32 = 100;
 
 fn default_citizen(gs: &GameState) -> i32 {
 	gs.scenario.default_citizen
@@ -38,7 +38,7 @@ fn around(gs: &GameState, dx: &mut i32, dy: &mut i32, n: i32, city: CityRef) -> 
 
 /// Its tiles' yields with those of (x, y) added or taken.
 fn add_yields(gs: &mut GameState, city: CityRef, x: i32, y: i32, add: bool) {
-	for k in 0..yield_kinds {
+	for k in 0..YIELD_KINDS {
 		let v = City::tile_yield_at(gs, city, k, x, y);
 		let had = gs.cities[city].tile_yields[k as usize];
 		gs.cities[city].tile_yields[k as usize] = if add { had + v } else { had - v };
@@ -62,7 +62,7 @@ fn unspecialize(gs: &mut GameState, city: CityRef, z: CitizenRef) {
 pub(crate) fn eat(gs: &mut GameState, city: CityRef) {
 	let per = gs.scenario.rules.food_per_citizen;
 	let c = &gs.cities[city];
-	let eaten = if c.status & City::civil_disorder != 0 {
+	let eaten = if c.status & City::CIVIL_DISORDER != 0 {
 		c.tile_yields[0]
 	} else {
 		let mut resisting = 0;
@@ -79,8 +79,8 @@ pub(crate) fn eat(gs: &mut GameState, city: CityRef) {
 		(eating as u32).wrapping_mul(per as u32) as i32
 	};
 	let c = &mut gs.cities[city];
-	c.yields[City::food_eaten as usize] = eaten;
-	c.yields[City::food_surplus as usize] = c.tile_yields[0] - c.yields[City::food_eaten as usize];
+	c.yields[City::FOOD_EATEN as usize] = eaten;
+	c.yields[City::FOOD_SURPLUS as usize] = c.tile_yields[0] - c.yields[City::FOOD_EATEN as usize];
 }
 
 /// The food it eats and its yields anew.
@@ -110,8 +110,8 @@ impl CitizensList {
 	) -> Option<CitizenRef> {
 		let list = &mut self.0;
 		if list.slots.is_none() {
-			list.capacity = first_capacity;
-			list.slots = Some(vec![IdSlot::EMPTY; first_capacity as usize]);
+			list.capacity = FIRST_CAPACITY;
+			list.slots = Some(vec![IdSlot::EMPTY; FIRST_CAPACITY as usize]);
 			list.free_head = -1;
 			list.free_count = 0;
 			list.last = -1;
@@ -159,7 +159,7 @@ impl Citizen {
 		z.worker_type = worker;
 		z.status = 0;
 		z.tile = 0;
-		z.mood = Citizen::content;
+		z.mood = Citizen::CONTENT;
 		z.owner_race = -1;
 		z.owner_turn = -1;
 	}
@@ -185,8 +185,8 @@ impl City {
 			}
 		};
 		let c = &gs.cities[city];
-		let x = wrapped(i32::from(c.x) + dx, m.width, Map::wraps_x);
-		let y = wrapped(i32::from(c.y) + dy, m.height, Map::wraps_y);
+		let x = wrapped(i32::from(c.x) + dx, m.width, Map::WRAPS_X);
+		let y = wrapped(i32::from(c.y) + dy, m.height, Map::WRAPS_Y);
 		if x < 0 || x >= m.width || y < 0 || y >= m.height {
 			return;
 		}
@@ -259,7 +259,7 @@ impl City {
 			return false;
 		}
 		gs.citizens[z].worker_type = kind;
-		gs.citizens[z].mood = Citizen::specialist;
+		gs.citizens[z].mood = Citizen::SPECIALIST;
 		let worked = i32::from(gs.citizens[z].tile);
 		if worked != 0 {
 			let (x, y) = around(gs, &mut kind_slot, &mut result, worked, city);
@@ -349,7 +349,7 @@ impl City {
 		let wraps = m.wrap_flags as u8;
 		let c = &gs.cities[city];
 		let mut y = i32::from(c.y) + dy;
-		if u32::from(wraps) & Map::wraps_y != 0 {
+		if u32::from(wraps) & Map::WRAPS_Y != 0 {
 			y = if y < 0 {
 				m.height + y
 			} else if y >= m.height {
@@ -359,7 +359,7 @@ impl City {
 			};
 		}
 		let mut x = i32::from(c.x) + dx;
-		if u32::from(wraps) & Map::wraps_x != 0 {
+		if u32::from(wraps) & Map::WRAPS_X != 0 {
 			x = if x < 0 {
 				x + m.width
 			} else if x >= m.width {
@@ -368,7 +368,7 @@ impl City {
 				x
 			};
 		}
-		let surplus = c.yields[City::food_surplus as usize];
+		let surplus = c.yields[City::FOOD_SURPLUS as usize];
 		City::tile_yield_at(gs, city, 0, x, y) <= if surplus > 0 { surplus } else { 0 }
 	}
 
@@ -428,7 +428,7 @@ impl City {
 			}
 			gs.citizens[z].worker_type = kind;
 			if kind != default_citizen(gs) {
-				gs.citizens[z].mood = Citizen::specialist;
+				gs.citizens[z].mood = Citizen::SPECIALIST;
 			}
 			let worked = i32::from(gs.citizens[z].tile);
 			if worked != 0 {
@@ -457,8 +457,8 @@ impl City {
 	/// best specialist of luxury, until none can be.
 	pub fn restore_order(gs: &mut GameState, city: CityRef) {
 		while City::can_add_specialist(gs, city, false) {
-			let happy = City::citizens_in_mood(gs, city, Citizen::happy);
-			if City::citizens_in_mood(gs, city, Citizen::unhappy) <= happy {
+			let happy = City::citizens_in_mood(gs, city, Citizen::HAPPY);
+			if City::citizens_in_mood(gs, city, Citizen::UNHAPPY) <= happy {
 				return;
 			}
 			let best = City::best_specialist(gs, city, 0);
@@ -563,7 +563,7 @@ impl City {
 		let x = m.wrap_x(i32::from(c.x) + n_slot);
 		let mut y = i32::from(c.y) + dy;
 		let height = m.height;
-		if m.wrap_flags & Map::wraps_y != 0 {
+		if m.wrap_flags & Map::WRAPS_Y != 0 {
 			if y < 0 {
 				y += height;
 			} else if y >= height {

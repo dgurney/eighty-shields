@@ -2,7 +2,7 @@
 //! over its rows, its presses and releases, and its keys (the arrows,
 //! Enter, Escape and the items' mnemonic letters).
 
-use civ3_base::literals::source::str_mouseoverleft;
+use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
@@ -57,7 +57,7 @@ fn item_at_row(menu: &ContextMenu, row: i32) -> i32 {
 	let mut k = 0;
 	let mut shown = -1;
 	while k < menu.count {
-		if menu.items[k as usize].flags & MenuItem::used != 0 {
+		if menu.items[k as usize].flags & MenuItem::USED != 0 {
 			shown += 1;
 		}
 		if shown == row {
@@ -65,7 +65,7 @@ fn item_at_row(menu: &ContextMenu, row: i32) -> i32 {
 		}
 		k += 1;
 	}
-	if k == menu.count || menu.items[k as usize].flags & MenuItem::separator != 0 {
+	if k == menu.count || menu.items[k as usize].flags & MenuItem::SEPARATOR != 0 {
 		return -1;
 	}
 	k
@@ -78,7 +78,7 @@ fn change_chosen(cx: &mut UiCx<'_>, id: WindowId, old: i32, chosen: i32) {
 		return;
 	}
 	if chosen != -1 && feedback_on(cx.es) != 0 {
-		feedback_play(str_mouseoverleft.get());
+		feedback_play(STR_MOUSEOVERLEFT.get());
 	}
 	ContextMenu::draw_item(cx, id, chosen, 1);
 }
@@ -100,12 +100,12 @@ fn hover(cx: &mut UiCx<'_>, id: WindowId, y: i32) {
 fn set_item_style(cx: &mut UiCx<'_>, id: WindowId, marked: i32, chosen: bool, flags: u32) {
 	let colors = &cx.ui.menu_look;
 	let (color, shadow) = if chosen {
-		if flags & MenuItem::submenu != 0 {
+		if flags & MenuItem::SUBMENU != 0 {
 			(colors.background, -1)
 		} else {
 			(colors.chosen_text, colors.chosen_shadow)
 		}
-	} else if flags & MenuItem::submenu != 0 {
+	} else if flags & MenuItem::SUBMENU != 0 {
 		(colors.disabled_text, colors.disabled_shadow)
 	} else if marked & 1 != 0 {
 		(cx.ui.menu_item_colors.text, cx.ui.menu_item_colors.shadow)
@@ -133,14 +133,14 @@ impl ContextMenu {
 		}
 		let menu = cx.ui.windows.part::<ContextMenu>(id);
 		let item = menu.items[index as usize].clone();
-		if item.flags & MenuItem::used == 0 {
+		if item.flags & MenuItem::USED == 0 {
 			return;
 		}
 		set_sprite_scale(cx, 1, 1, 1);
 		let menu = cx.ui.windows.part::<ContextMenu>(id);
 		let row = menu.items[..index as usize]
 			.iter()
-			.filter(|item| item.flags & MenuItem::used != 0)
+			.filter(|item| item.flags & MenuItem::USED != 0)
 			.count() as i32;
 		let chosen = index == menu.chosen;
 		let flags = item.flags;
@@ -168,14 +168,14 @@ impl ContextMenu {
 			}
 		}
 		let surface = surface_of(id);
-		if flags & MenuItem::checked != 0 {
+		if flags & MenuItem::CHECKED != 0 {
 			let mark = cx.ui.check_box_images[2].expect("the check box's mark");
 			let (mark_width, mark_height) = (cx.es.sprites[mark].width, cx.es.sprites[mark].height);
 			let y = (rect.bottom - mark_height - rect.top) / 2 + rect.top;
 			draw_sprite(cx, mark, surface, rect.left, y);
 			rect.left += mark_width;
 		}
-		if flags & MenuItem::has_icon != 0 {
+		if flags & MenuItem::HAS_ICON != 0 {
 			let menu = cx.ui.windows.part::<ContextMenu>(id);
 			let (sx, sy, over) = (menu.icon_scale_x, menu.icon_scale_y, menu.icon_scale);
 			set_sprite_scale(cx, sx as u32, sy as u32, over as u32);
@@ -204,7 +204,7 @@ impl ContextMenu {
 		let margin = cx.ui.menu_margin;
 		rect.left += margin;
 		rect.right -= margin;
-		if flags & MenuItem::separator != 0 {
+		if flags & MenuItem::SEPARATOR != 0 {
 			let middle = height / 2;
 			let (dark, light) = (cx.ui.menu_look.frame_dark, cx.ui.menu_look.frame_light);
 			let form = &mut cx.ui.windows.part_mut::<Form>(id).surface;
@@ -366,12 +366,12 @@ impl ContextMenu {
 		if k == -1 {
 			return dispatch::refresh(cx, id);
 		}
-		if (0..ContextMenu::capacity).contains(&k)
+		if (0..ContextMenu::CAPACITY).contains(&k)
 			&& menu.items[k as usize].id == -2
 			&& let Some(hook) = menu.hook
 		{
 			let kept = match hook {
-				ContextMenuHook::context_menu_more => {
+				ContextMenuHook::ContextMenuMore => {
 					crate::main::main_screen_slots::context_menu_more(cx, -2, id)
 				}
 			};
@@ -404,7 +404,7 @@ impl ContextMenu {
 		let old = cx.ui.windows.part::<ContextMenu>(id).chosen;
 		let selectable = |menu: &ContextMenu, k: i32| {
 			let flags = menu.items[k as usize].flags;
-			flags & MenuItem::used != 0 && flags & MenuItem::separator == 0
+			flags & MenuItem::USED != 0 && flags & MenuItem::SEPARATOR == 0
 		};
 		match key {
 			0x0d => {
@@ -459,7 +459,7 @@ impl ContextMenu {
 		let menu = cx.ui.windows.part::<ContextMenu>(id);
 		for k in 0..menu.count {
 			let item = &menu.items[k as usize];
-			if item.flags & MenuItem::used == 0 || item.flags & MenuItem::submenu != 0 {
+			if item.flags & MenuItem::USED == 0 || item.flags & MenuItem::SUBMENU != 0 {
 				continue;
 			}
 			let (Some(at), Some(text)) = (item.key, &item.text) else {

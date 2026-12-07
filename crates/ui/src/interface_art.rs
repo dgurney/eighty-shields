@@ -32,12 +32,12 @@ pub struct ImprovementArt {
 }
 
 impl ImprovementArt {
-	pub const size: u32 = 0x40;
-	pub const single: i32 = 0;
-	pub const by_era: i32 = 1;
-	pub const by_culture: i32 = 2;
+	pub const SIZE: u32 = 0x40;
+	pub const SINGLE: i32 = 0;
+	pub const BY_ERA: i32 = 1;
+	pub const BY_CULTURE: i32 = 2;
 	/// The pictures of each by_culture record: one per culture group.
-	pub const cultures: u32 = 5;
+	pub const CULTURES: u32 = 5;
 
 	/// The constructor (0x0054c820): its sprite, no kind, number or names.
 	pub fn new(es: &mut EngineState) -> Self {

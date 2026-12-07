@@ -21,8 +21,8 @@ use civ3_io::vfs;
 /// game's writes below it going there. The platform's file system is the
 /// process's, so a test holds the guard while it uses the files.
 pub fn files(install: &Path, overlay: Option<&Path>) -> MutexGuard<'static, ()> {
-	static files: Mutex<()> = Mutex::new(());
-	let guard = files.lock().unwrap_or_else(|e| e.into_inner());
+	static FILES: Mutex<()> = Mutex::new(());
+	let guard = FILES.lock().unwrap_or_else(|e| e.into_inner());
 	vfs::init(install.to_path_buf(), vfs::GAME_FOLDER);
 	vfs::set_overlay(overlay.map(Path::to_path_buf).unwrap_or_default());
 	guard

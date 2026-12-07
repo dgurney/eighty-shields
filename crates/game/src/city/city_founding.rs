@@ -7,7 +7,7 @@
 //! as they are in the original's frame.
 
 use civ3_base::crt::strings::{same_ignoring_case, starts_ignoring_case};
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 
 use crate::biq::building::Building;
@@ -27,68 +27,68 @@ use crate::tile::MapBuilding;
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
-const str_istanbul: &[u8] = b"Istanbul";
-const str_mingapulco: &[u8] = b"Mingapulco";
-const str_neo: &[u8] = b"Neo-";
-const str_not_constantinople: &[u8] = b"Not Constantinople";
-const str_tenochtitlan: &[u8] = b"Tenochtitlan";
-const str_tokyo: &[u8] = b"Tokyo";
-const str_toomanycities: &[u8] = b"TOOMANYCITIES";
+const STR_ISTANBUL: &[u8] = b"Istanbul";
+const STR_MINGAPULCO: &[u8] = b"Mingapulco";
+const STR_NEO: &[u8] = b"Neo-";
+const STR_NOT_CONSTANTINOPLE: &[u8] = b"Not Constantinople";
+const STR_TENOCHTITLAN: &[u8] = b"Tenochtitlan";
+const STR_TOKYO: &[u8] = b"Tokyo";
+const STR_TOOMANYCITIES: &[u8] = b"TOOMANYCITIES";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The cities a game holds at most (C3X's ADDR_CITY_LIM_CMP_IN_CREATE_CITY).
-const most_cities: i32 = 0x200;
+const MOST_CITIES: i32 = 0x200;
 // The debug bit of seeing everything and those a network game clears
 // (Game::debug_bits).
-const see_everything: u32 = 8;
-const network_cleared: u32 = 0xc;
+const SEE_EVERYTHING: u32 = 8;
+const NETWORK_CLEARED: u32 = 0xc;
 // The animation of a founding (Animation::Kind) [guess: its name].
-const kind_found: i32 = 0xc;
+const KIND_FOUND: i32 = 0xc;
 // The overlays a new city's tile loses (Tile::overlays): the mine, the
 // irrigation, the fortress and the pollution; the features' bit of the
 // tiles of a city's area (Tile::Flags' 2) [guess: what it means]; the roads
 // it gets: the road, and the railroad with its worker job's tech.
-const cleared_overlays: u32 = 0x5c;
-const area_feature: u32 = 0x20000;
-const road: u32 = 1;
-const road_and_railroad: u32 = 3;
-const overlays: i32 = 0;
-const features: i32 = 2;
-const railroad_job: i32 = 4;
+const CLEARED_OVERLAYS: u32 = 0x5c;
+const AREA_FEATURE: u32 = 0x20000;
+const ROAD: u32 = 1;
+const ROAD_AND_RAILROAD: u32 = 3;
+const OVERLAYS: i32 = 0;
+const FEATURES: i32 = 2;
+const RAILROAD_JOB: i32 = 4;
 // The tiles of a city's area (neighbor_offset's first 21), and those whose
 // cities a new city's grace reaches (the first 77).
-const area_tiles: i32 = 21;
-const flip_tiles: i32 = 77;
+const AREA_TILES: i32 = 21;
+const FLIP_TILES: i32 = 77;
 // An owner that is no player's (they are 0 to 31).
-const no_player: u8 = 0xff;
+const NO_PLAYER: u8 = 0xff;
 // The grace of a new city, its cultural level (City::culture_level), its
 // production queue's largest count and the size up to which it gets its
 // citizen.
-const new_city_grace: i32 = 10;
-const new_city_culture_level: i32 = 1;
-const queue_most: i32 = 9;
-const citizens_most: i32 = 0xff;
+const NEW_CITY_GRACE: i32 = 10;
+const NEW_CITY_CULTURE_LEVEL: i32 = 1;
+const QUEUE_MOST: i32 = 9;
+const CITIZENS_MOST: i32 = 0xff;
 // The game's flags of the flag games (capture the flag, return it), and of
 // those that give a new city of the AI's a defender beyond the second
 // difficulty [guess: which modes].
-const flag_games: u32 = 0x24000;
-const defended_games: u32 = 0x25c00;
-const defended_difficulty: i32 = 2;
+const FLAG_GAMES: u32 = 0x24000;
+const DEFENDED_GAMES: u32 = 0x25c00;
+const DEFENDED_DIFFICULTY: i32 = 2;
 // The best_defender arguments of a defensive unit type [guess].
-const defensive_0: u32 = 0;
-const defensive_1: u32 = 1;
+const DEFENSIVE_0: u32 = 0;
+const DEFENSIVE_1: u32 = 1;
 // The replay's kinds of a new city.
-const replay_city_0: u8 = 0;
-const replay_city: u8 = 1;
+const REPLAY_CITY_0: u8 = 0;
+const REPLAY_CITY: u8 = 1;
 // The map view's flag of a refresh [guess].
-const map_view_refresh_bit: u32 = 2;
+const MAP_VIEW_REFRESH_BIT: u32 = 2;
 // The variants a new city draws, distinct, of 8, and of them those it
 // copies.
-const variant_count: usize = 6;
-const variants_copied: usize = 4;
-const variant_kinds: i32 = 8;
+const VARIANT_COUNT: usize = 6;
+const VARIANTS_COPIED: usize = 4;
+const VARIANT_KINDS: i32 = 8;
 // The city names' length.
-const name_size: usize = 24;
+const NAME_SIZE: usize = 24;
 
 /// The n-th tile around (x, y), by neighbor_offset's offsets at dx and dy,
 /// through the map's wrap_x and wrap_y.
@@ -107,9 +107,9 @@ fn on_screen(cx: &Cx<'_>, x: i32, y: i32) -> bool {
 /// cleared first.
 fn sees_everything(gs: &mut GameState) -> bool {
 	if is_multiplayer(gs) {
-		gs.game.debug_bits &= !network_cleared;
+		gs.game.debug_bits &= !NETWORK_CLEARED;
 	}
-	gs.game.debug_bits & see_everything == see_everything
+	gs.game.debug_bits & SEE_EVERYTHING == SEE_EVERYTHING
 }
 
 /// lstrcpynA's: at most n - 1 bytes, a byte at a time, and a NUL after
@@ -134,11 +134,11 @@ fn spawn(cx: &mut Cx<'_>, p: i32, r#type: i32, x: i32, y: i32) {
 		r#type,
 		x,
 		y,
-		none as i32,
-		none as i32,
+		NONE as i32,
+		NONE as i32,
 		0,
 		0,
-		none as i32,
+		NONE as i32,
 	);
 }
 
@@ -149,7 +149,7 @@ impl Unit {
 	/// one, its owner's new city, which it leaves the game for; for none, the
 	/// message of too many cities to its owner on the screen.
 	pub fn found_city(cx: &mut Cx<'_>, unit: UnitRef, name: &[u8], id: i32) -> Option<CityRef> {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		let city = found_city(cx, &mut popup, unit, name, id);
 		popup.release(cx);
 		city
@@ -166,7 +166,7 @@ fn found_city(
 ) -> Option<CityRef> {
 	let viewer = cx.ui.screen_player();
 	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-	if Game::has_debug_bit(cx.gs, see_everything)
+	if Game::has_debug_bit(cx.gs, SEE_EVERYTHING)
 		|| Player::sees_tile(cx.gs, viewer, ux, uy)
 		|| Unit::owner_on_military_map_of(cx.gs, u, viewer)
 	{
@@ -174,7 +174,7 @@ fn found_city(
 		if cx.gs.units[u].animation.holds_art != 0 && !is_multiplayer(cx.gs) {
 			cx.ui.set_animating(true);
 			cx.gs.units[u].unknown_1dc = 1;
-			cx.ui.play_unit(cx.gs, cx.es, u, kind_found, false);
+			cx.ui.play_unit(cx.gs, cx.es, u, KIND_FOUND, false);
 			cx.gs.units[u].unknown_1dc = 0;
 			cx.ui.set_animating(false);
 		}
@@ -189,11 +189,11 @@ fn found_city(
 			return None;
 		}
 		let network = if is_multiplayer(cx.gs) {
-			Popup::not_now
+			Popup::NOT_NOW
 		} else {
 			0
 		};
-		popup.text(cx, str_toomanycities, -1, None, network);
+		popup.text(cx, STR_TOOMANYCITIES, -1, None, network);
 		popup.show(cx);
 		return None;
 	};
@@ -204,7 +204,7 @@ fn found_city(
 	let (owner, ux, uy) = (unit.owner, unit.x, unit.y);
 	if sees_everything(cx.gs)
 		|| Player::sees_tile(cx.gs, now, ux, uy)
-		|| player(cx.gs, now as u32).contact[owner as usize] & Player::military_map != 0
+		|| player(cx.gs, now as u32).contact[owner as usize] & Player::MILITARY_MAP != 0
 	{
 		cx.gs.units[u].animation.unknown_184 = 0;
 	}
@@ -238,7 +238,7 @@ impl Player {
 		let mut id = id;
 		let gs = &mut *cx.gs;
 		let cities = &gs.city_list;
-		if cities.last - cities.free_count + 1 >= most_cities {
+		if cities.last - cities.free_count + 1 >= MOST_CITIES {
 			return None;
 		}
 		let index = gs.scenario.map.tile_index(x, y);
@@ -263,7 +263,7 @@ impl Player {
 		// city that stops working the tile counts its owner's cities in the
 		// list, where the original leaves this new city's owner unset on the
 		// heap.
-		gs.cities[city].owner = no_player;
+		gs.cities[city].owner = NO_PLAYER;
 		let p_id = crate::state::player(gs, player as u32).id;
 
 		// Others' units there leave the game.
@@ -295,7 +295,7 @@ impl Player {
 			Map::change_tile_terrain(cx, base, x, y);
 		}
 		let here = cx.gs.scenario.map.tile(cx.gs, index);
-		Tile::clear_flags(cx, here, overlays, cleared_overlays, x, y);
+		Tile::clear_flags(cx, here, OVERLAYS, CLEARED_OVERLAYS, x, y);
 		let gs = &mut *cx.gs;
 		gs.game.city_count += 1;
 		if let Some(n) = entry_at(&mut gs.game.per_continent, landmass) {
@@ -318,7 +318,7 @@ impl Player {
 			let n = gs
 				.scenario
 				.map
-				.neighbor_index(i32::from(a.x), i32::from(a.y), x, y, area_tiles)
+				.neighbor_index(i32::from(a.x), i32::from(a.y), x, y, AREA_TILES)
 				as u32;
 			City::stop_working_tile(gs, area, n as i32);
 		}
@@ -348,7 +348,7 @@ impl Player {
 	/// any) has. An empty name is taken by any other city.
 	pub fn name_next_city(cx: &mut Cx<'_>, player: i32, name: &mut [u8], city: Option<CityRef>) {
 		let label = |cx: &Cx<'_>| {
-			crate::state::labels::get(cx.gs, cx.es, labels::new_city)
+			crate::state::labels::get(cx.gs, cx.es, labels::NEW_CITY)
 				.unwrap_or_default()
 				.to_vec()
 		};
@@ -377,35 +377,35 @@ impl Player {
 				// name, but for a name that starts with it.
 				if round & 1 != 0 {
 					cx.es.temp_str.data_mut()[0] = 0;
-					if cx.es.language == 0 && same_ignoring_case(&listed, str_tokyo) {
-						cx.es.temp_str.append(str_neo);
+					if cx.es.language == 0 && same_ignoring_case(&listed, STR_TOKYO) {
+						cx.es.temp_str.append(STR_NEO);
 					} else {
 						let first = label(cx);
 						if !starts_ignoring_case(&first, &listed, first.len() as u32) {
 							cx.es.temp_str.append(&label(cx));
-							cx.es.temp_str.append(str_space.get());
+							cx.es.temp_str.append(STR_SPACE.get());
 						}
 					}
 				}
 				cx.es.temp_str.append(&listed);
 				if round == 1 {
 					if cx.es.language == 0 {
-						if same_ignoring_case(&listed, str_istanbul) {
+						if same_ignoring_case(&listed, STR_ISTANBUL) {
 							cx.es.temp_str.data_mut()[0] = 0;
-							cx.es.temp_str.append(str_not_constantinople);
-						} else if same_ignoring_case(&listed, str_tenochtitlan) {
+							cx.es.temp_str.append(STR_NOT_CONSTANTINOPLE);
+						} else if same_ignoring_case(&listed, STR_TENOCHTITLAN) {
 							cx.es.temp_str.data_mut()[0] = 0;
-							cx.es.temp_str.append(str_mingapulco);
+							cx.es.temp_str.append(STR_MINGAPULCO);
 						}
 					}
 				} else if round > 1 {
-					cx.es.temp_str.append(str_space.get());
+					cx.es.temp_str.append(STR_SPACE.get());
 					cx.es
 						.temp_str
 						.append((round / 2 + 1).to_string().as_bytes());
 				}
 			}
-			lstrcpyn(name, cx.es.temp_str.view(), name_size);
+			lstrcpyn(name, cx.es.temp_str.view(), NAME_SIZE);
 			unique = true;
 			let given = civ3_base::text::until_nul(name);
 			let mut i = 0;
@@ -467,11 +467,11 @@ impl City {
 			c.name.data_mut()[0] = 0;
 		}
 		if !name.is_empty() && name[0] != 0 {
-			lstrcpyn(cx.gs.cities[city].name.data_mut(), name, name_size);
+			lstrcpyn(cx.gs.cities[city].name.data_mut(), name, NAME_SIZE);
 		} else {
-			let mut next = [0u8; name_size];
+			let mut next = [0u8; NAME_SIZE];
 			Player::name_next_city(cx, owner, &mut next, Some(city));
-			cx.gs.cities[city].name.data_mut()[..name_size].copy_from_slice(&next);
+			cx.gs.cities[city].name.data_mut()[..NAME_SIZE].copy_from_slice(&next);
 		}
 
 		cx.gs.cities[city].resources = 0;
@@ -498,20 +498,20 @@ impl City {
 			// bytes of -1 make set_production return early. -2 ("no order
 			// yet") so nothing reads unset heap bytes and the first
 			// set_production runs.
-			c.order.r#type = City::nothing;
+			c.order.r#type = City::NOTHING;
 			c.order.id = -2;
-			c.queue_count = clamp_int(0, 0, queue_most);
-			for k in 0..queue_most as usize {
-				c.queue[k].r#type = City::nothing;
+			c.queue_count = clamp_int(0, 0, QUEUE_MOST);
+			for k in 0..QUEUE_MOST as usize {
+				c.queue[k].r#type = City::NOTHING;
 			}
 		}
 		let mut founded = std::mem::take(&mut cx.gs.cities[city].founded);
 		founded.set_turn(cx.gs, turn);
 		cx.gs.cities[city].founded = founded;
-		City::set_flip_grace(cx.gs, city, new_city_grace);
+		City::set_flip_grace(cx.gs, city, NEW_CITY_GRACE);
 		{
 			let c = &mut cx.gs.cities[city];
-			c.culture_level = new_city_culture_level;
+			c.culture_level = NEW_CITY_CULTURE_LEVEL;
 			c.diseased = 0;
 			c.disease_kind = 0;
 			c.draft_count = 0;
@@ -521,7 +521,7 @@ impl City {
 			c.teleports = 0;
 		}
 		let specialists = cx.gs.cities[city].population.specialists;
-		City::reset_specialists(cx.gs, city, specialists, none as i32);
+		City::reset_specialists(cx.gs, city, specialists, NONE as i32);
 		{
 			let c = &mut cx.gs.cities[city];
 			c.improvements.bits = [0; 32];
@@ -533,14 +533,14 @@ impl City {
 			c.hud_icons = [-1; 9];
 			c.hud_drawn = 0;
 		}
-		for k in 0..area_tiles {
+		for k in 0..AREA_TILES {
 			let c = &cx.gs.cities[city];
 			let (nx, ny) = around(cx.gs, &mut dx, &mut dy, k, i32::from(c.x), i32::from(c.y));
 			if !cx.gs.scenario.map.in_bounds(nx, ny) {
 				continue;
 			}
 			let t = map::tile_at(cx.gs, nx, ny);
-			Tile::set_flags(cx, t, features, area_feature, none as i32, none as i32);
+			Tile::set_flags(cx, t, FEATURES, AREA_FEATURE, NONE as i32, NONE as i32);
 		}
 
 		// A player's first city is its capital, with the first building that
@@ -549,13 +549,13 @@ impl City {
 			Player::set_capital(cx, owner, Some(city));
 			let mut b = 0;
 			while b < cx.gs.scenario.building_count {
-				if scenario::building(cx.gs, b).flags & Building::center_of_empire != 0 {
+				if scenario::building(cx.gs, b).flags & Building::CENTER_OF_EMPIRE != 0 {
 					City::add_or_remove_improvement(cx, city, b, 1, 0);
 					break;
 				}
 				b += 1;
 			}
-			if cx.gs.game.flags & flag_games != 0
+			if cx.gs.game.flags & FLAG_GAMES != 0
 				&& player(cx.gs, owner as u32).victory_points[1] != 0
 			{
 				let flag_unit = cx.gs.scenario.rules.flag_unit;
@@ -570,9 +570,9 @@ impl City {
 		// The pushes at 0x004ae618–0x004ae61a use the full incoming coordinates
 		// and player ID.
 		let kind = if cx.gs.scenario.map.unknown_210 != 0 {
-			replay_city_0
+			REPLAY_CITY_0
 		} else {
-			replay_city
+			REPLAY_CITY
 		};
 		let city_name = cx.gs.cities[city].name.view().to_vec();
 		Replay::add(cx.gs, kind, owner, x, y, Some(&city_name), 0);
@@ -581,12 +581,12 @@ impl City {
 		let t = map::tile_at(cx.gs, x, y);
 		if cx.gs.tiles[t].road_bonus(cx.gs) as u32 != 0 {
 			let own = i32::from(cx.gs.cities[city].owner);
-			let railroad = knows_job_tech(cx.gs, own, railroad_job);
+			let railroad = knows_job_tech(cx.gs, own, RAILROAD_JOB);
 			Tile::set_flags(
 				cx,
 				t,
-				overlays,
-				if railroad { road_and_railroad } else { road },
+				OVERLAYS,
+				if railroad { ROAD_AND_RAILROAD } else { ROAD },
 				x,
 				y,
 			);
@@ -622,7 +622,7 @@ impl City {
 		// The yields of its tile and of those of its area that are its.
 		gs.cities[city].tile_yields = [0; 3];
 		City::add_or_remove_tile_yield(gs, city, 0, true);
-		for k in 1..area_tiles {
+		for k in 1..AREA_TILES {
 			let c = &gs.cities[city];
 			let (nx, ny) = around(gs, &mut dx, &mut dy, k, i32::from(c.x), i32::from(c.y));
 			if !gs.scenario.map.in_bounds(nx, ny) {
@@ -635,7 +635,7 @@ impl City {
 		City::recompute_food_and_yields(gs, city);
 
 		// Its citizen.
-		if gs.cities[city].population.size < citizens_most {
+		if gs.cities[city].population.size < CITIZENS_MOST {
 			let c = &mut gs.cities[city];
 			if let Some(z) = c.citizens.add(&mut gs.citizens, Some(&mut local)) {
 				let nationality = if race == -1 {
@@ -657,7 +657,7 @@ impl City {
 		// games that give them, a city of the AI's a defender above the
 		// second.
 		let defender =
-			|gs: &mut GameState| City::best_defender(gs, city, defensive_0, defensive_1) as u32;
+			|gs: &mut GameState| City::best_defender(gs, city, DEFENSIVE_0, DEFENSIVE_1) as u32;
 		let owner_id = player(cx.gs, owner as u32).id;
 		if player(cx.gs, owner as u32).city_count == 1 && !player_is_human(cx.gs, owner_id) {
 			let mut i = 0;
@@ -687,8 +687,8 @@ impl City {
 		}
 		let owner_id = player(cx.gs, owner as u32).id;
 		if !player_is_human(cx.gs, owner_id)
-			&& cx.gs.game.flags & defended_games != 0
-			&& cx.gs.game.difficulty > defended_difficulty
+			&& cx.gs.game.flags & DEFENDED_GAMES != 0
+			&& cx.gs.game.difficulty > DEFENDED_DIFFICULTY
 		{
 			let t = defender(cx.gs);
 			spawn(cx, owner, t as i32, x, y);
@@ -719,25 +719,25 @@ impl City {
 		if cx.gs.tiles[t].has_outpost(0) != 0 {
 			Map::remove_outpost(cx, x, y);
 		}
-		cx.ui.refresh_map_view(map_view_refresh_bit);
+		cx.ui.refresh_map_view(MAP_VIEW_REFRESH_BIT);
 
 		// Its variants, distinct draws of the C runtime's rand.
 		let c = &mut cx.gs.cities[city];
-		for k in 0..variant_count {
+		for k in 0..VARIANT_COUNT {
 			c.variants[k] = -1;
-			if k < variants_copied {
+			if k < VARIANTS_COPIED {
 				c.variants_too[k] = -1;
 			}
 		}
 		let mut drawn = 0;
-		while drawn < variant_count {
-			let v = (cx.es.rand.rand() as i32 % variant_kinds) & 0xffff;
+		while drawn < VARIANT_COUNT {
+			let v = (cx.es.rand.rand() as i32 % VARIANT_KINDS) & 0xffff;
 			let c = &mut cx.gs.cities[city];
 			if c.variants[..drawn].contains(&v) {
 				continue;
 			}
 			c.variants[drawn] = v;
-			if drawn < variants_copied {
+			if drawn < VARIANTS_COPIED {
 				c.variants_too[drawn] = v;
 			}
 			drawn += 1;
@@ -751,19 +751,19 @@ impl City {
 		let mut dx = turns;
 		let mut dy = 0;
 		gs.cities[city].flip_grace = turns;
-		for k in 1..flip_tiles {
+		for k in 1..FLIP_TILES {
 			neighbor_offset(k, &mut dx, &mut dy);
 			let m = &gs.scenario.map;
 			let c = &gs.cities[city];
 			let x = wrap_coord(
 				i32::from(c.x) + dx,
 				m.width,
-				m.wrap_flags & Map::wraps_x != 0,
+				m.wrap_flags & Map::WRAPS_X != 0,
 			);
 			let y = wrap_coord(
 				i32::from(c.y) + dy,
 				m.height,
-				m.wrap_flags & Map::wraps_y != 0,
+				m.wrap_flags & Map::WRAPS_Y != 0,
 			);
 			if !m.in_bounds(x, y) {
 				continue;
@@ -786,7 +786,7 @@ impl City {
 	pub fn set_default_governor(gs: &mut GameState, city: CityRef) {
 		let owner = i32::from(gs.cities[city].owner);
 		if player_is_human(gs, player(gs, owner as u32).id) && !is_multiplayer(gs) {
-			if gs.game.preferences & Game::capital_governor != 0
+			if gs.game.preferences & Game::CAPITAL_GOVERNOR != 0
 				&& let Some(capital) = find_city(gs, player(gs, owner as u32).capital)
 			{
 				let k = &gs.cities[capital];

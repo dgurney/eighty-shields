@@ -16,23 +16,23 @@ use crate::trade_net::TradeNet;
 
 // The tile's overlay bits of the roads, the airfield, the radar tower and the
 // outpost (Tile::overlays).
-const road_bit: u32 = 1;
-const railroad_bit: u32 = 2;
-const airfield_bit: u32 = 0x2000_0000;
-const radar_bit: u32 = 0x4000_0000;
-const outpost_bit: u32 = 0x8000_0000;
+const ROAD_BIT: u32 = 1;
+const RAILROAD_BIT: u32 = 2;
+const AIRFIELD_BIT: u32 = 0x2000_0000;
+const RADAR_BIT: u32 = 0x4000_0000;
+const OUTPOST_BIT: u32 = 0x8000_0000;
 // The worker jobs (TFRM) of the road and the railroad.
-const road_job: i32 = 3;
-const railroad_job: i32 = 4;
+const ROAD_JOB: i32 = 3;
+const RAILROAD_JOB: i32 = 4;
 // The tiles around a building whose sight it gives: the 9 around a colony or
 // an airfield, the 25 around a radar tower; an outpost's by its terrain.
-const colony_tiles: i32 = 9;
-const radar_tiles: i32 = 25;
+const COLONY_TILES: i32 = 9;
+const RADAR_TILES: i32 = 25;
 // The terrains (Tile::terrain_type_slot) that widen an outpost's sight: the
 // hills a ring, the mountains and the volcanoes two.
-const hills: i32 = 5;
-const mountains: i32 = 6;
-const volcano: i32 = 0xa;
+const HILLS: i32 = 5;
+const MOUNTAINS: i32 = 6;
+const VOLCANO: i32 = 0xa;
 
 /// The neighbour k of (x, y), by the offsets at dx and dy, wrapped.
 fn neighbour(gs: &GameState, dx: &mut i32, dy: &mut i32, k: i32, x: i32, y: i32) -> (i32, i32) {
@@ -104,11 +104,11 @@ fn airbase_gone(cx: &mut Cx<'_>, dx: &mut i32, dy: &mut i32, b: MapBuildingRef, 
 	cx.gs.game.airbase_count -= 1;
 	free_slot(&mut cx.gs.deferred_deletions, &mut cx.gs.airbase_list, id);
 	let t = tile_at(cx.gs, x, y);
-	clear_overlay(cx, t, airfield_bit, x, y);
+	clear_overlay(cx, t, AIRFIELD_BIT, x, y);
 	if recompute {
 		TradeNet::recompute_resources(cx, false);
 	}
-	for k in 0..colony_tiles {
+	for k in 0..COLONY_TILES {
 		let (nx, ny) = neighbour(cx.gs, dx, dy, k, x, y);
 		if cx.gs.scenario.map.in_bounds(nx, ny) {
 			unsee(cx, owner, nx, ny);
@@ -178,7 +178,7 @@ fn around(
 		neighbor_offset(k, dx, dy);
 		let map = &cx.gs.scenario.map;
 		let mut nx = *dx + x;
-		if map.wrap_flags & Map::wraps_x != 0 {
+		if map.wrap_flags & Map::WRAPS_X != 0 {
 			nx = if nx < 0 {
 				nx + map.width
 			} else if nx >= map.width {
@@ -188,7 +188,7 @@ fn around(
 			};
 		}
 		let mut ny = *dy + y;
-		if map.wrap_flags & Map::wraps_y != 0 {
+		if map.wrap_flags & Map::WRAPS_Y != 0 {
 			ny = if ny < 0 {
 				ny + map.height
 			} else if ny >= map.height {
@@ -207,11 +207,11 @@ fn around(
 /// or a volcano, else one on hills (each asked of the terrain again).
 fn outpost_rings(gs: &GameState, terrain: &dyn Fn(&GameState) -> i32) -> (i32, i32) {
 	let t = terrain(gs);
-	if t == mountains || t == volcano {
+	if t == MOUNTAINS || t == VOLCANO {
 		return (2, 2);
 	}
-	let rings_y = i32::from(terrain(gs) == hills);
-	let rings_x = i32::from(terrain(gs) == hills);
+	let rings_y = i32::from(terrain(gs) == HILLS);
+	let rings_x = i32::from(terrain(gs) == HILLS);
 	(rings_x, rings_y)
 }
 
@@ -377,21 +377,21 @@ impl MapBuilding {
 		player_mut(cx.gs, owner as u32).colony_count -= 1;
 		cx.gs.game.colony_count -= 1;
 		free_slot(&mut cx.gs.deferred_deletions, &mut cx.gs.colony_list, id);
-		let road_tech = scenario::record(&cx.gs.scenario.worker_jobs, road_job).required_tech;
+		let road_tech = scenario::record(&cx.gs.scenario.worker_jobs, ROAD_JOB).required_tech;
 		if !Player::has_tech(cx.gs, owner, road_tech) {
 			let t = tile_at(cx.gs, x, y);
-			clear_overlay(cx, t, road_bit, x, y);
+			clear_overlay(cx, t, ROAD_BIT, x, y);
 		}
 		let railroad_tech =
-			scenario::record(&cx.gs.scenario.worker_jobs, railroad_job).required_tech;
+			scenario::record(&cx.gs.scenario.worker_jobs, RAILROAD_JOB).required_tech;
 		if !Player::has_tech(cx.gs, owner, railroad_tech) {
 			let t = tile_at(cx.gs, x, y);
-			clear_overlay(cx, t, railroad_bit, x, y);
+			clear_overlay(cx, t, RAILROAD_BIT, x, y);
 		}
 		if recompute {
 			TradeNet::recompute_resources(cx, false);
 		}
-		for k in 0..colony_tiles {
+		for k in 0..COLONY_TILES {
 			let (nx, ny) = neighbour(cx.gs, &mut dx, &mut dy, k, x, y);
 			if cx.gs.scenario.map.in_bounds(nx, ny) {
 				unsee(cx, owner, nx, ny);
@@ -420,7 +420,7 @@ impl MapBuilding {
 		// The owner's byte written as a dword.
 		cx.gs.map_buildings[building].owner_word = i32::from(player as u8);
 		TradeNet::recompute_resources(cx, false);
-		for k in 0..colony_tiles {
+		for k in 0..COLONY_TILES {
 			neighbor_offset(k, &mut dx, &mut dy);
 			let map = &cx.gs.scenario.map;
 			let nx = map.wrap_x(dx + x);
@@ -449,8 +449,8 @@ impl MapBuilding {
 			id,
 		);
 		let t = tile_at(cx.gs, x, y);
-		clear_overlay(cx, t, radar_bit, x, y);
-		for k in 0..radar_tiles {
+		clear_overlay(cx, t, RADAR_BIT, x, y);
+		for k in 0..RADAR_TILES {
 			let (tx, ty) = neighbour(cx.gs, &mut dx, &mut dy, k, x, y);
 			if !cx.gs.scenario.map.in_bounds(tx, ty) {
 				continue;
@@ -458,7 +458,7 @@ impl MapBuilding {
 			// Another radar tower of the owner's within 2 of the tile keeps
 			// its cover; the tower's own row and column count for none.
 			let mut covered = false;
-			for n in 1..radar_tiles {
+			for n in 1..RADAR_TILES {
 				let (nx, ny) = neighbour(cx.gs, &mut dx, &mut dy, n, tx, ty);
 				if !cx.gs.scenario.map.in_bounds(nx, ny) || nx == x || ny == y {
 					continue;
@@ -488,7 +488,7 @@ impl MapBuilding {
 		cx.gs.game.outpost_count -= 1;
 		free_slot(&mut cx.gs.deferred_deletions, &mut cx.gs.outpost_list, id);
 		let t = tile_at(cx.gs, x, y);
-		clear_overlay(cx, t, outpost_bit, x, y);
+		clear_overlay(cx, t, OUTPOST_BIT, x, y);
 		let (rings_x, rings_y) =
 			outpost_rings(cx.gs, &|gs| gs.tiles[tile_at(gs, x, y)].terrain_type());
 		let tiles = (2 * rings_x + 3) * (2 * rings_y + 3);
@@ -537,7 +537,7 @@ impl MapBuilding {
 			cx,
 			t,
 			0,
-			road_bit | railroad_bit,
+			ROAD_BIT | RAILROAD_BIT,
 			i32::from(sx),
 			i32::from(sy),
 		);
@@ -550,7 +550,7 @@ impl MapBuilding {
 			cx,
 			t,
 			0,
-			airfield_bit | radar_bit | outpost_bit,
+			AIRFIELD_BIT | RADAR_BIT | OUTPOST_BIT,
 			i32::from(bx),
 			i32::from(by),
 		);
@@ -561,7 +561,7 @@ impl MapBuilding {
 			cx,
 			&mut id_slot,
 			&mut owner_slot,
-			colony_tiles,
+			COLONY_TILES,
 			x,
 			y,
 			|cx, nx, ny| {
@@ -589,7 +589,7 @@ impl MapBuilding {
 		write_place(b, id, x, y, owner);
 		b.airlifted = 0;
 		let t = inline_tile(cx.gs, x, y);
-		Tile::set_flags(cx, t, 0, airfield_bit, -1, -1);
+		Tile::set_flags(cx, t, 0, AIRFIELD_BIT, -1, -1);
 		if recompute {
 			TradeNet::recompute_resources(cx, false);
 		}
@@ -597,7 +597,7 @@ impl MapBuilding {
 			cx,
 			&mut id_slot,
 			&mut x_slot,
-			colony_tiles,
+			COLONY_TILES,
 			x,
 			y,
 			|cx, nx, ny| {
@@ -623,14 +623,14 @@ impl MapBuilding {
 		write_place(&mut cx.gs.map_buildings[building], id, x, y, owner);
 		let terrain = |gs: &GameState| gs.tiles[inline_tile(gs, x, y)].terrain_type();
 		let t = terrain(cx.gs);
-		let high = t == mountains || t == volcano;
+		let high = t == MOUNTAINS || t == VOLCANO;
 		let at = inline_tile(cx.gs, x, y);
-		Tile::set_flags(cx, at, 0, outpost_bit, -1, -1);
+		Tile::set_flags(cx, at, 0, OUTPOST_BIT, -1, -1);
 		let (rings_x, rings_y) = if high {
 			(2, 2)
 		} else {
-			let rings_y = i32::from(terrain(cx.gs) == hills);
-			let rings_x = i32::from(terrain(cx.gs) == hills);
+			let rings_y = i32::from(terrain(cx.gs) == HILLS);
+			let rings_x = i32::from(terrain(cx.gs) == HILLS);
 			(rings_x, rings_y)
 		};
 		around(
@@ -658,12 +658,12 @@ impl MapBuilding {
 		let mut owner_slot = owner;
 		write_place(&mut cx.gs.map_buildings[building], id, x, y, owner);
 		let t = inline_tile(cx.gs, x, y);
-		Tile::set_flags(cx, t, 0, radar_bit, -1, -1);
+		Tile::set_flags(cx, t, 0, RADAR_BIT, -1, -1);
 		around(
 			cx,
 			&mut owner_slot,
 			&mut result,
-			radar_tiles,
+			RADAR_TILES,
 			x,
 			y,
 			|cx, nx, ny| {

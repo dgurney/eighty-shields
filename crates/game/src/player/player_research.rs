@@ -4,7 +4,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::strings::write_decimal;
-use civ3_base::literals::source::{str_close_paren, str_dash_dash, str_open_paren, str_space};
+use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_DASH_DASH, STR_OPEN_PAREN, STR_SPACE};
 use civ3_base::text::cstr;
 use civ3_base::x86::{bit, checked_div, ftol};
 use civ3_engine::flc::Sprite;
@@ -13,7 +13,7 @@ use civ3_engine::state::EngineState;
 
 use crate::audio_policy::map_music_next_track;
 use crate::city::City;
-use crate::constants::float_1_25;
+use crate::constants::FLOAT_1_25;
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
 use crate::net::multiplayer::is_multiplayer;
@@ -24,27 +24,27 @@ use crate::player::{CustomText, Player};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_city, player, scenario};
 
-const str_tech_acquired_one_source: &[u8] = b"TECH_ACQUIRED_ONE_SOURCE";
-const str_tech_acquired_two_sources: &[u8] = b"TECH_ACQUIRED_TWO_SOURCES";
-const str_tech_advanced: &[u8] = b"TECH_ADVANCED";
-const str_tech_first: &[u8] = b"TECH_FIRST";
+const STR_TECH_ACQUIRED_ONE_SOURCE: &[u8] = b"TECH_ACQUIRED_ONE_SOURCE";
+const STR_TECH_ACQUIRED_TWO_SOURCES: &[u8] = b"TECH_ACQUIRED_TWO_SOURCES";
+const STR_TECH_ADVANCED: &[u8] = b"TECH_ADVANCED";
+const STR_TECH_FIRST: &[u8] = b"TECH_FIRST";
 
 // The commerce of a city's science (net_commerce's kind).
-const science_kind: i32 = 1;
+const SCIENCE_KIND: i32 = 1;
 // The difficulty's cost factor of a person's, and the most that counts.
-const person_factor: i32 = 10;
-const most_factor: i32 = 10;
+const PERSON_FACTOR: i32 = 10;
+const MOST_FACTOR: i32 = 10;
 // Game::flags' accelerated production, which halves the cost factor.
-const accelerated: u32 = 0x200;
+const ACCELERATED: u32 = 0x200;
 // The turns to a tech without science.
-const never: i32 = 9999;
+const NEVER: i32 = 9999;
 // The Great Library's wonder flag (BLDG wonder_flags), and the players that
 // must know a tech for it to give it.
-const great_library: u32 = 2;
-const library_knowers: i32 = 2;
+const GREAT_LIBRARY: u32 = 2;
+const LIBRARY_KNOWERS: i32 = 2;
 // Its civilopedia link's kind of a tech, and the Science Advisor.
-const link_tech: i32 = 6;
-const science_advisor: i32 = 5;
+const LINK_TECH: i32 = 6;
+const SCIENCE_ADVISOR: i32 = 5;
 
 fn id_of(gs: &GameState, player: i32) -> i32 {
 	gs.players[player as usize].id
@@ -58,17 +58,17 @@ fn human(gs: &GameState, player: i32) -> bool {
 /// halved under accelerated production, from 1 to 10.
 fn cost_factor(gs: &GameState, player: i32, full: bool) -> i32 {
 	let mut f = if human(gs, player) || full {
-		person_factor
+		PERSON_FACTOR
 	} else {
 		scenario::difficulty(gs, gs.game.difficulty).cost_factor
 	};
-	if gs.game.flags & accelerated != 0 {
+	if gs.game.flags & ACCELERATED != 0 {
 		f /= 2;
 	}
 	if f < 1 {
 		1
-	} else if f > most_factor {
-		most_factor
+	} else if f > MOST_FACTOR {
+		MOST_FACTOR
 	} else {
 		f
 	}
@@ -85,7 +85,7 @@ fn science(gs: &mut GameState, player: i32, ask_age: bool) -> i32 {
 		if let Some(city) = find_city(gs, i)
 			&& i32::from(gs.cities[city].owner) == id
 		{
-			sum += City::specialist_commerce(gs, city, science_kind, false);
+			sum += City::specialist_commerce(gs, city, SCIENCE_KIND, false);
 		}
 		i += 1;
 	}
@@ -97,7 +97,7 @@ fn science(gs: &mut GameState, player: i32, ask_age: bool) -> i32 {
 		p.age_flags & 1 != 0 && gs.game.turn <= p.science_age_end
 	};
 	if age {
-		sum = ftol(f64::from(sum) * f64::from(float_1_25));
+		sum = ftol(f64::from(sum) * f64::from(FLOAT_1_25));
 	}
 	sum
 }
@@ -107,7 +107,7 @@ fn science(gs: &mut GameState, player: i32, ask_age: bool) -> i32 {
 fn noun(gs: &GameState, es: &mut EngineState, q: i32) -> Vec<u8> {
 	let p = player(gs, q as u32);
 	if p.custom_noun.data()[0] != 0 {
-		return custom_text(p, CustomText::noun);
+		return custom_text(p, CustomText::Noun);
 	}
 	scenario::civilization(gs, p.race).get_noun(es).to_vec()
 }
@@ -190,9 +190,9 @@ fn drop_spent_goals(gs: &mut GameState, player: i32) {
 /// "turn" or "turns", by the labels.
 fn turns_label(gs: &GameState, es: &EngineState, turns: i32) -> Vec<u8> {
 	let offset = if turns == 1 {
-		labels::turn
+		labels::TURN
 	} else {
-		labels::turns
+		labels::TURNS
 	};
 	crate::state::labels::get(gs, es, offset)
 		.unwrap_or_default()
@@ -210,7 +210,7 @@ impl Player {
 			if let Some(city) = find_city(gs, i)
 				&& i32::from(gs.cities[city].owner) == id
 			{
-				sum += gs.cities[city].yields[City::science as usize];
+				sum += gs.cities[city].yields[City::SCIENCE as usize];
 			}
 			i += 1;
 		}
@@ -236,10 +236,10 @@ impl Player {
 		} else {
 			let raw = scenario::tech(gs, t).cost * cost_factor(gs, player, full);
 			let mut knowers = 0;
-			for q in 1..Player::count as usize {
+			for q in 1..Player::COUNT as usize {
 				let b = bit(gs.players[q].id);
 				if gs.game.player_bits & b != 0
-					&& gs.players[player as usize].contact[q] & Player::has_contact != 0
+					&& gs.players[player as usize].contact[q] & Player::HAS_CONTACT != 0
 					&& (t == -1 || (t != count && knows(gs, b, t)))
 				{
 					knowers += 1;
@@ -251,8 +251,8 @@ impl Player {
 		let size = gs.scenario.map.world.world_size;
 		let rate = scenario::record(&gs.scenario.world_sizes, size).tech_rate;
 		let mut factor = scenario::difficulty(gs, gs.game.difficulty).cost_factor;
-		if factor > most_factor {
-			factor = most_factor;
+		if factor > MOST_FACTOR {
+			factor = MOST_FACTOR;
 		}
 		let cost = checked_div(rate * base, factor * 10, "Player::tech_cost");
 		if cost <= 1 { 1 } else { cost }
@@ -307,7 +307,7 @@ impl Player {
 		}
 		let sci = Player::research_income(gs, player);
 		if sci == 0 {
-			return never;
+			return NEVER;
 		}
 		let mut cost = Player::research_cost(gs, player, t, false);
 		let p = &gs.players[player as usize];
@@ -349,7 +349,7 @@ impl Player {
 			} else {
 				let sci = Player::research_income(gs, player);
 				if sci == 0 {
-					never
+					NEVER
 				} else {
 					let mut cost = Player::research_cost(gs, player, t, false);
 					let p = &gs.players[player as usize];
@@ -368,13 +368,13 @@ impl Player {
 				}
 			}
 		};
-		if turns == never {
-			cstr::append(text, str_dash_dash);
+		if turns == NEVER {
+			cstr::append(text, STR_DASH_DASH);
 		} else {
 			let end = cstr::len(text);
 			write_decimal(&mut text[end..], turns);
 		}
-		cstr::append(text, str_space.get());
+		cstr::append(text, STR_SPACE.get());
 		let label = turns_label(cx.gs, cx.es, turns);
 		cstr::append(text, &label);
 	}
@@ -389,11 +389,11 @@ impl Player {
 			return;
 		}
 		let future = p.future_techs;
-		let label = crate::state::labels::get(cx.gs, cx.es, labels::future_tech)
+		let label = crate::state::labels::get(cx.gs, cx.es, labels::FUTURE_TECH)
 			.unwrap_or_default()
 			.to_vec();
 		cstr::append(text, &label);
-		cstr::append(text, str_space.get());
+		cstr::append(text, STR_SPACE.get());
 		let end = cstr::len(text);
 		write_decimal(&mut text[end..], future + 1);
 	}
@@ -473,7 +473,7 @@ impl Player {
 	/// the first and last of them.
 	pub fn update_great_library(cx: &mut Cx<'_>, player: i32) {
 		let pl = player as usize;
-		if Player::count_wonders_with_flag(cx.gs, player, great_library, None) <= 0 {
+		if Player::count_wonders_with_flag(cx.gs, player, GREAT_LIBRARY, None) <= 0 {
 			return;
 		}
 		let mut t = 0;
@@ -499,10 +499,10 @@ impl Player {
 			}
 			let (mut first, mut last, mut knowers) = (-1, -1, 0);
 			let id = gs.players[pl].id;
-			for q in 1..Player::count as i32 {
+			for q in 1..Player::COUNT as i32 {
 				let b = bit(gs.players[q as usize].id);
 				if gs.game.player_bits & b == 0
-					|| gs.players[q as usize].contact[id as usize] & Player::has_contact == 0
+					|| gs.players[q as usize].contact[id as usize] & Player::HAS_CONTACT == 0
 				{
 					continue;
 				}
@@ -516,7 +516,7 @@ impl Player {
 				}
 				knowers += 1;
 			}
-			if knowers < library_knowers {
+			if knowers < LIBRARY_KNOWERS {
 				continue;
 			}
 			if cx.gs.players[pl].research == tech {
@@ -558,7 +558,7 @@ impl Player {
 		// The game's popup, where the person chose on it.
 		let mut shown_on: Option<Popup> = None;
 		if human(cx.gs, player) && !cx.ui.in_diplomacy() && !is_multiplayer(cx.gs) {
-			let popup = shown_on.insert(Popup::new(cx, PopupKind::shared));
+			let popup = shown_on.insert(Popup::new(cx, PopupKind::Shared));
 			let mut reached = 0;
 			if goal_reached {
 				let r = &mut cx.gs.players[pl].research_goals;
@@ -582,7 +582,7 @@ impl Player {
 			text_param(cx.es, 1, &researcher);
 			cx.ui.research_menu_create(cx.gs, cx.es);
 			drop_spent_goals(cx.gs, player);
-			let link = |cx: &Cx<'_>, t: i32| cx.ui.civilopedia_link(t, link_tech);
+			let link = |cx: &Cx<'_>, t: i32| cx.ui.civilopedia_link(t, LINK_TECH);
 			let chosen = if cx.gs.players[pl].research_goals.count != 0 {
 				front(cx.gs, player)
 			} else {
@@ -601,19 +601,19 @@ impl Player {
 					cx.es.temp_str.data_mut()[0] = 0;
 					let name = scenario::tech(cx.gs, t).name.view().to_vec();
 					cx.es.temp_append(&name);
-					cx.es.temp_append(str_space.get());
-					cx.es.temp_append(str_open_paren.get());
+					cx.es.temp_append(STR_SPACE.get());
+					cx.es.temp_append(STR_OPEN_PAREN.get());
 					let turns = Player::turns_to_research(cx.gs, player, t, true);
-					if turns == never {
-						cx.es.temp_append(str_dash_dash);
+					if turns == NEVER {
+						cx.es.temp_append(STR_DASH_DASH);
 					} else {
 						write_decimal(turns_text.data_mut(), turns);
 						cx.es.temp_append(turns_text.view());
 					}
-					cx.es.temp_append(str_space.get());
+					cx.es.temp_append(STR_SPACE.get());
 					let label = turns_label(cx.gs, cx.es, turns);
 					cx.es.temp_append(&label);
-					cx.es.temp_append(str_close_paren.get());
+					cx.es.temp_append(STR_CLOSE_PAREN.get());
 				};
 				line(cx, &mut turns_text, chosen);
 				let text = cx.es.temp_str.view().to_vec();
@@ -644,7 +644,7 @@ impl Player {
 					let name = scenario::tech(cx.gs, reached).name.view().to_vec();
 					let reached_link = link(cx, reached);
 					text_param_link(cx.es, 0, &name, reached_link);
-					popup_text(cx, popup, str_tech_advanced);
+					popup_text(cx, popup, STR_TECH_ADVANCED);
 					show_picture(cx, popup, reached);
 				} else if cx.gs.players[pl].tech_acquired_pending != 0 {
 					let p = &cx.gs.players[pl];
@@ -658,11 +658,11 @@ impl Player {
 						text_param(cx.es, 3, &second);
 						let name = scenario::tech(cx.gs, gift).name.view().to_vec();
 						text_param(cx.es, 4, &name);
-						popup.text(cx, str_tech_acquired_two_sources, -1, None, 0);
+						popup.text(cx, STR_TECH_ACQUIRED_TWO_SOURCES, -1, None, 0);
 					} else {
 						let name = scenario::tech(cx.gs, gift).name.view().to_vec();
 						text_param(cx.es, 3, &name);
-						popup.text(cx, str_tech_acquired_one_source, -1, None, 0);
+						popup.text(cx, STR_TECH_ACQUIRED_ONE_SOURCE, -1, None, 0);
 					}
 					let acquired = cx.gs.players[pl].acquired_tech;
 					show_picture(cx, popup, acquired);
@@ -672,7 +672,7 @@ impl Player {
 					p.tech_acquired_second_source.data_mut()[0] = 0;
 					p.acquired_tech = -1;
 				} else {
-					popup_text(cx, popup, str_tech_first);
+					popup_text(cx, popup, STR_TECH_FIRST);
 				}
 				// The choice, until it is one: a network game's at once; the
 				// first choice, else the Science Advisor, where the goal set
@@ -686,7 +686,7 @@ impl Player {
 					} else {
 						let selected = cx.ui.research_list_chosen(cx.gs, cx.es);
 						set_goal(cx.gs, player, selected);
-						cx.ui.open_advisor(cx.gs, cx.es, science_advisor);
+						cx.ui.open_advisor(cx.gs, cx.es, SCIENCE_ADVISOR);
 						t = front(cx.gs, player);
 					}
 					if t != -1 {

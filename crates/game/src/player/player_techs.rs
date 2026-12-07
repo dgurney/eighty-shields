@@ -2,7 +2,7 @@
 //! it, the cities' works and builds it changes, a new era with its free
 //! techs, and the barbarians' uprising at an era's second player.
 
-use civ3_base::literals::source::str_writing;
+use civ3_base::literals::source::STR_WRITING;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::snippets::{text_param_link, text_param_string};
@@ -30,62 +30,62 @@ use crate::trade_net::TradeNet;
 use crate::unit::UnitRef;
 use civ3_engine::unit_art::UnitArt;
 
-const str_achieved: &[u8] = b"ACHIEVED_";
-const str_newscileader: &[u8] = b"NEWSCILEADER";
-const str_summary_barbarian_explosion_city: &[u8] = b"SUMMARY_BARBARIAN_EXPLOSION_CITY";
-const str_summary_reveal_map: &[u8] = b"SUMMARY_REVEAL_MAP";
-const str_summary_wonder_obsolete: &[u8] = b"SUMMARY_WONDER_OBSOLETE";
-const str_tech_free: &[u8] = b"TECH_FREE";
+const STR_ACHIEVED: &[u8] = b"ACHIEVED_";
+const STR_NEWSCILEADER: &[u8] = b"NEWSCILEADER";
+const STR_SUMMARY_BARBARIAN_EXPLOSION_CITY: &[u8] = b"SUMMARY_BARBARIAN_EXPLOSION_CITY";
+const STR_SUMMARY_REVEAL_MAP: &[u8] = b"SUMMARY_REVEAL_MAP";
+const STR_SUMMARY_WONDER_OBSOLETE: &[u8] = b"SUMMARY_WONDER_OBSOLETE";
+const STR_TECH_FREE: &[u8] = b"TECH_FREE";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // TECH flags: the contact's offer of the diplomats' screen (WRITING), two
 // that change the trade network's connections [guess: roads and
 // harbours], a free tech to the first to learn it, and the map revealed.
-const tech_writing: u32 = 1;
-const tech_connections: u32 = 0x2000 | 0x4000;
-const tech_free: u32 = 0x200000;
-const tech_reveal_map: u32 = 0x400000;
+const TECH_WRITING: u32 = 1;
+const TECH_CONNECTIONS: u32 = 0x2000 | 0x4000;
+const TECH_FREE: u32 = 0x200000;
+const TECH_REVEAL_MAP: u32 = 0x400000;
 // Game::flags of a score kept (the wonders' and techs' points) and of
 // scientific leaders.
-const score_rules: u32 = 0x26000;
-const science_leaders: u32 = 0x40000;
+const SCORE_RULES: u32 = 0x26000;
+const SCIENCE_LEADERS: u32 = 0x40000;
 // The game's victory conditions' points of an advance (Game::unknown_340).
-const advance_points: usize = 7;
+const ADVANCE_POINTS: usize = 7;
 // A scientific leader's chance in 100, more for a scientific civilization
 // (trait 3), and the replay's event of one.
-const leader_chance: i32 = 3;
-const scientific_leader_chance: i32 = 5;
-const trait_scientific: i32 = 3;
-const replay_leader: u8 = 0xd;
+const LEADER_CHANCE: i32 = 3;
+const SCIENTIFIC_LEADER_CHANCE: i32 = 5;
+const TRAIT_SCIENTIFIC: i32 = 3;
+const REPLAY_LEADER: u8 = 0xd;
 // The civilopedia's kind of a tech's links.
-const link_tech: i32 = 6;
+const LINK_TECH: i32 = 6;
 // The network's pending message (the mp object's 0x2064 on): its kind of
 // the diplomats' offer.
-const pending_writing: u32 = 1;
+const PENDING_WRITING: u32 = 1;
 // A city's tile's flags set once the railroad's tech is known, a city's
 // order of a unit, and the sound of a new era.
-const tile_flags_kind: i32 = 0;
-const tile_flags_mask: u32 = 3;
-const order_unit: i32 = City::unit;
-const sound_new_era: u32 = 0x36;
+const TILE_FLAGS_KIND: i32 = 0;
+const TILE_FLAGS_MASK: u32 = 3;
+const ORDER_UNIT: i32 = City::UNIT;
+const SOUND_NEW_ERA: u32 = 0x36;
 // The palace's upgrade of each era, and the eras.
-const era_palace: [u32; 4] = [1, 2, 4, 8];
-const last_era: i32 = 3;
+const ERA_PALACE: [u32; 4] = [1, 2, 4, 8];
+const LAST_ERA: i32 = 3;
 // A sea's size above which it is no lake.
-const lake_tiles: i32 = 20;
+const LAKE_TILES: i32 = 20;
 // TECH flags of a tech that an era's end does not need.
-const tech_optional: u32 = 0x20000;
+const TECH_OPTIONAL: u32 = 0x20000;
 
 fn id_of(gs: &GameState, player: i32) -> i32 {
 	gs.players[player as usize].id
 }
 
 fn text_param(es: &mut EngineState, i: u32, text: &[u8]) {
-	text_param_string(es, i, text, none as i32, none as i32);
+	text_param_string(es, i, text, NONE as i32, NONE as i32);
 }
 
 fn summary(cx: &mut Cx<'_>, key: &[u8]) {
-	cx.ui.notice(cx.gs, cx.es, key, NoticeAction::none);
+	cx.ui.notice(cx.gs, cx.es, key, NoticeAction::None);
 }
 
 /// A unit's name: its own, else its type's.
@@ -166,7 +166,7 @@ impl Player {
 		era_check: u32,
 	) {
 		let picture = cx.es.sprites.insert(Sprite::default());
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		unlock_technology(
 			cx, &mut popup, picture, player, tech, researched, silent, era_check,
 		);
@@ -181,7 +181,7 @@ impl Player {
 	/// flags set; and each city building a unit builds the type it upgrades
 	/// to, if any.
 	pub fn after_new_tech(cx: &mut Cx<'_>, player: i32) {
-		let knows = knows_job_tech(cx.gs, player, WorkerJob::railroad);
+		let knows = knows_job_tech(cx.gs, player, WorkerJob::RAILROAD);
 		let id = id_of(cx.gs, player);
 		let mut i = 0;
 		while i <= cx.gs.city_list.last {
@@ -199,15 +199,15 @@ impl Player {
 					i32::from(cx.gs.cities[city].y),
 				);
 				let t = map::tile_at(cx.gs, x, y);
-				Tile::set_flags(cx, t, tile_flags_kind, tile_flags_mask, x, y);
+				Tile::set_flags(cx, t, TILE_FLAGS_KIND, TILE_FLAGS_MASK, x, y);
 			}
 			let order = cx.gs.cities[city].order;
-			if order.r#type != order_unit {
+			if order.r#type != ORDER_UNIT {
 				continue;
 			}
 			let upgrade = City::upgrade_type(cx.gs, city, order.id);
 			if upgrade != -1 {
-				City::set_production(cx, city, order_unit, upgrade, 0);
+				City::set_production(cx, city, ORDER_UNIT, upgrade, 0);
 			}
 		}
 	}
@@ -220,7 +220,7 @@ impl Player {
 	pub fn advance_era(cx: &mut Cx<'_>, player: i32) -> bool {
 		// The original asks for the game's popup here, and uses nothing of
 		// it.
-		Popup::new(cx, PopupKind::shared).release(cx);
+		Popup::new(cx, PopupKind::Shared).release(cx);
 		let gs = &mut *cx.gs;
 		let pl = player as usize;
 		let id = gs.players[pl].id;
@@ -233,7 +233,7 @@ impl Player {
 			let era = record.era;
 			if era == -1
 				|| era > gs.players[pl].era
-				|| record.flags & tech_optional != 0
+				|| record.flags & TECH_OPTIONAL != 0
 				|| tech == -1
 				|| (tech != gs.scenario.tech_count && tech_mask(gs, tech) & bit(id) != 0)
 			{
@@ -261,7 +261,7 @@ impl Player {
 			return false;
 		}
 		let mut ahead = true;
-		for q in 0..Player::count as usize {
+		for q in 0..Player::COUNT as usize {
 			if gs.game.player_bits & bit(gs.players[q].id) != 0
 				&& gs.players[q].era > gs.players[pl].era
 			{
@@ -269,10 +269,10 @@ impl Player {
 			}
 		}
 		let era = gs.players[pl].era;
-		if ahead && era as u32 <= last_era as u32 {
-			gs.palaces[id as usize].earn_upgrade(era_palace[era as usize]);
+		if ahead && era as u32 <= LAST_ERA as u32 {
+			gs.palaces[id as usize].earn_upgrade(ERA_PALACE[era as usize]);
 		}
-		if era >= last_era {
+		if era >= LAST_ERA {
 			return false;
 		}
 		gs.players[pl].era = era + 1;
@@ -292,7 +292,7 @@ impl Player {
 			initialize_map_music(cx, id as u32, era as u32, 1);
 			map_music_next_track(cx);
 			if !cx.ui.in_diplomacy() && !is_multiplayer(cx.gs) && cx.gs.game.turn > 0 {
-				play_sound_effect(cx, sound_new_era);
+				play_sound_effect(cx, SOUND_NEW_ERA);
 				let era = cx.gs.players[pl].era;
 				cx.ui.era_splash(cx.gs, cx.es, era);
 			}
@@ -328,7 +328,7 @@ impl Player {
 			}
 		}
 		let race = cx.gs.players[pl].race;
-		if scenario::civilization(cx.gs, race).has_trait(trait_scientific) as u8 != 0 {
+		if scenario::civilization(cx.gs, race).has_trait(TRAIT_SCIENTIFIC) as u8 != 0 {
 			let t = Player::era_free_tech(cx.gs, player, true);
 			if t != -1 {
 				give(cx, player, t, 0, silent, 0, local);
@@ -336,7 +336,7 @@ impl Player {
 		}
 		if cx.gs.game.turn > 0 {
 			let mut in_era = 0;
-			for q in 1..Player::count as usize {
+			for q in 1..Player::COUNT as usize {
 				let other = &cx.gs.players[q];
 				if cx.gs.game.player_bits & bit(other.id) != 0 && other.era == cx.gs.players[pl].era
 				{
@@ -432,10 +432,10 @@ impl Player {
 				x,
 				y,
 				i32::from(tribe),
-				none as i32,
+				NONE as i32,
 				0,
 				0,
-				none as i32,
+				NONE as i32,
 			);
 			if let Some(u) = u {
 				cx.gs.units[u].experience = 0;
@@ -468,10 +468,10 @@ impl Player {
 			let (mut dy, mut dx) = (0, 0);
 			neighbor_offset(direction, &mut dx, &mut dy);
 			let m = &cx.gs.scenario.map;
-			let nx = wrap_coord(camp_x + dx, m.width, m.wrap_flags & Map::wraps_x != 0);
-			let ny = wrap_coord(camp_y + dy, m.height, m.wrap_flags & Map::wraps_y != 0);
+			let nx = wrap_coord(camp_x + dx, m.width, m.wrap_flags & Map::WRAPS_X != 0);
+			let ny = wrap_coord(camp_y + dy, m.height, m.wrap_flags & Map::WRAPS_Y != 0);
 			let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].get_landmass();
-			if continent_tiles(cx.gs, i32::from(landmass)) <= lake_tiles {
+			if continent_tiles(cx.gs, i32::from(landmass)) <= LAKE_TILES {
 				continue;
 			}
 			let r#type = cx.gs.scenario.rules.barbarian_sea_unit;
@@ -483,12 +483,12 @@ impl Player {
 		}
 		let screen = cx.ui.screen_player();
 		let mut tribe = 0;
-		let Some(city) = Player::city_for_message(cx.gs, screen, none as i32, &mut tribe) else {
+		let Some(city) = Player::city_for_message(cx.gs, screen, NONE as i32, &mut tribe) else {
 			return;
 		};
 		let name = cx.gs.cities[city].name.view().to_vec();
 		text_param(cx.es, 0, &name);
-		summary(cx, str_summary_barbarian_explosion_city);
+		summary(cx, STR_SUMMARY_BARBARIAN_EXPLOSION_CITY);
 	}
 }
 
@@ -549,15 +549,15 @@ fn unlock_technology(
 		let era = cx.gs.players[pl].era;
 		let researcher = Scenario::researcher_name(cx, era as u32).to_vec();
 		text_param(cx.es, 1, &researcher);
-		let link = cx.ui.civilopedia_link(t, link_tech);
+		let link = cx.ui.civilopedia_link(t, LINK_TECH);
 		let name = scenario::tech(cx.gs, t).name.view().to_vec();
 		text_param_link(cx.es, 0, &name, link);
 		let flag = if is_multiplayer(cx.gs) {
-			Popup::not_now
+			Popup::NOT_NOW
 		} else {
 			0
 		};
-		popup.text(cx, str_tech_free, none as i32, None, flag);
+		popup.text(cx, STR_TECH_FREE, NONE as i32, None, flag);
 		cx.ui.tech_picture(cx.gs, cx.es, t, picture);
 		popup.sprite_picture(cx, picture, t);
 		popup.show(cx);
@@ -565,14 +565,14 @@ fn unlock_technology(
 	Player::after_new_tech(cx, player);
 	Player::recompute_auto_improvements(cx.gs, player);
 	let game = &cx.gs.game;
-	if game.turn > 0 && game.flags & score_rules != 0 {
-		let points = game.unknown_340[advance_points];
+	if game.turn > 0 && game.flags & SCORE_RULES != 0 {
+		let points = game.unknown_340[ADVANCE_POINTS];
 		let cost = scenario::tech(cx.gs, t).cost;
 		let p = &mut cx.gs.players[pl];
 		p.victory_points[0] = cost * points + p.victory_points[0];
 		p.unknown_15b8[2] = cost * points + p.unknown_15b8[2];
 	}
-	if scenario::tech(cx.gs, t).flags & tech_connections != 0 {
+	if scenario::tech(cx.gs, t).flags & TECH_CONNECTIONS != 0 {
 		TradeNet::recompute_city_connections(cx, 0);
 	}
 	let mut g = 0;
@@ -582,7 +582,7 @@ fn unlock_technology(
 			continue;
 		}
 		let id = id_of(cx.gs, player);
-		TradeNet::recompute_player_connections(cx, id, true, false, none as i32);
+		TradeNet::recompute_player_connections(cx, id, true, false, NONE as i32);
 		TradeNet::recompute_resources(cx, silent_arg as u8 != 0);
 		let mut i = 0;
 		while i <= cx.gs.city_list.last {
@@ -598,7 +598,7 @@ fn unlock_technology(
 	// The first to learn it.
 	let mut first = true;
 	let mut q = 1;
-	while q < Player::count as usize && first {
+	while q < Player::COUNT as usize && first {
 		let other = cx.gs.players[q].id;
 		if other != id_of(cx.gs, player)
 			&& t != cx.gs.scenario.tech_count
@@ -609,16 +609,16 @@ fn unlock_technology(
 		q += 1;
 	}
 	if first {
-		free_tech = scenario::tech(cx.gs, t).flags & tech_free != 0;
+		free_tech = scenario::tech(cx.gs, t).flags & TECH_FREE != 0;
 		let game = &cx.gs.game;
-		if researched && game.turn > 0 && game.flags & science_leaders != 0 {
+		if researched && game.turn > 0 && game.flags & SCIENCE_LEADERS != 0 {
 			let r#type = cx.gs.scenario.rules.battle_created_unit;
 			let race = cx.gs.players[pl].race;
 			let chance =
-				if scenario::civilization(cx.gs, race).has_trait(trait_scientific) as u8 != 0 {
-					scientific_leader_chance
+				if scenario::civilization(cx.gs, race).has_trait(TRAIT_SCIENTIFIC) as u8 != 0 {
+					SCIENTIFIC_LEADER_CHANCE
 				} else {
-					leader_chance
+					LEADER_CHANCE
 				};
 			let capital = find_city(cx.gs, cx.gs.players[pl].capital);
 			if (cx.gs.game.random.draw(100) & 0xFFFF) < chance
@@ -634,25 +634,25 @@ fn unlock_technology(
 					r#type,
 					x,
 					y,
-					none as i32,
-					none as i32,
+					NONE as i32,
+					NONE as i32,
 					1,
 					2,
-					none as i32,
+					NONE as i32,
 				);
 				if let Some(u) = u {
 					if cx.ui.screen_player() == id_of(cx.gs, player) {
 						let name = unit_name(cx.gs, u);
 						text_param(cx.es, 0, &name);
 						let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-						cx.ui.map_message(cx.gs, cx.es, ux, uy, str_newscileader, 0);
+						cx.ui.map_message(cx.gs, cx.es, ux, uy, STR_NEWSCILEADER, 0);
 					}
 					let unit = &cx.gs.units[u];
 					let (owner, ux, uy) = (unit.owner as u8, unit.x as i16, unit.y as i16);
 					let name = unit_name(cx.gs, u);
 					Replay::add(
 						cx.gs,
-						replay_leader,
+						REPLAY_LEADER,
 						i32::from(owner),
 						i32::from(ux),
 						i32::from(uy),
@@ -708,7 +708,7 @@ fn unlock_technology(
 			let building = b;
 			b += 1;
 			let bldg = scenario::building(cx.gs, building);
-			if bldg.characteristics & Building::wonder == 0 || bldg.obsolete_by != t {
+			if bldg.characteristics & Building::WONDER == 0 || bldg.obsolete_by != t {
 				continue;
 			}
 			let Some(city) = find_city(cx.gs, cx.gs.game.wonder_city(building)) else {
@@ -721,41 +721,41 @@ fn unlock_technology(
 			text_param(cx.es, 0, &tech_name);
 			let name = scenario::building(cx.gs, building).name.view().to_vec();
 			text_param(cx.es, 1, &name);
-			summary(cx, str_summary_wonder_obsolete);
+			summary(cx, STR_SUMMARY_WONDER_OBSOLETE);
 		}
-		if scenario::tech(cx.gs, t).flags & tech_writing != 0 {
+		if scenario::tech(cx.gs, t).flags & TECH_WRITING != 0 {
 			let screen = cx.ui.screen_player();
 			if Player::contact_count(cx.gs, screen) > 0 {
 				if is_multiplayer(cx.gs) {
 					let deferred_owner = &mut cx.gs.mp_object;
-					deferred_owner.deferred_popup = pending_writing;
+					deferred_owner.deferred_popup = PENDING_WRITING;
 					for k in 1..5 {
-						deferred_owner.deferred_args[k - 1] = none as i32;
+						deferred_owner.deferred_args[k - 1] = NONE as i32;
 					}
 				} else {
-					popup.text(cx, str_writing, -1, None, 0);
+					popup.text(cx, STR_WRITING, -1, None, 0);
 					if popup.show(cx) == 0 {
-						cx.ui.open_espionage(cx.gs, cx.es, none as i32);
+						cx.ui.open_espionage(cx.gs, cx.es, NONE as i32);
 					}
 				}
 			}
 		}
 	}
-	if scenario::tech(cx.gs, t).flags & tech_reveal_map != 0 {
+	if scenario::tech(cx.gs, t).flags & TECH_REVEAL_MAP != 0 {
 		Map::reveal(cx, true);
 		if told(cx) {
 			let name = scenario::tech(cx.gs, t).name.view().to_vec();
 			text_param(cx.es, 0, &name);
-			summary(cx, str_summary_reveal_map);
+			summary(cx, STR_SUMMARY_REVEAL_MAP);
 		}
 	}
 	if !is_multiplayer(cx.gs) && !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 && told(cx) {
 		cx.es.temp_str.data_mut()[0] = 0;
-		cx.es.temp_append(str_achieved);
+		cx.es.temp_append(STR_ACHIEVED);
 		let entry = scenario::tech(cx.gs, t).civilopedia.view().to_vec();
 		cx.es.temp_append(&entry);
 		let text = cx.es.temp_str.view().to_vec();
-		cx.ui.notice(cx.gs, cx.es, &text, NoticeAction::none);
+		cx.ui.notice(cx.gs, cx.es, &text, NoticeAction::None);
 	}
 	if free_tech {
 		let mut next = cx.gs.players[pl].research;

@@ -24,25 +24,25 @@ use crate::state::{GameState, scenario};
 // in a city's tile), industrious (more shields there), agricultural (more
 // food in a city's and an irrigated desert's) and seafaring (more commerce
 // in a city on a large sea's coast).
-const commercial: i32 = 1;
-const industrious: i32 = 5;
-const agricultural: i32 = 6;
-const seafaring: i32 = 7;
+const COMMERCIAL: i32 = 1;
+const INDUSTRIOUS: i32 = 5;
+const AGRICULTURAL: i32 = 6;
+const SEAFARING: i32 = 7;
 // The flags of the improvements that a sea tile of a city's area counts (a
 // harbour's food, an offshore platform's shields, a commercial dock's
 // commerce) [guess: which improvements have them].
-const sea_food: u32 = 0x100_0000;
-const sea_shields: u32 = 0x80_0000;
-const sea_commerce: u32 = 0x200_0000;
+const SEA_FOOD: u32 = 0x100_0000;
+const SEA_SHIELDS: u32 = 0x80_0000;
+const SEA_COMMERCE: u32 = 0x200_0000;
 /// The small wonders' flag that adds commerce to every tile of a city's
 /// area with commerce [guess: Colossus-like].
-const wonder_commerce: u32 = 0x20;
+const WONDER_COMMERCE: u32 = 0x20;
 /// A sea of more than so many tiles is no lake.
-const lake_tiles: i32 = 20;
+const LAKE_TILES: i32 = 20;
 /// The government's penalty takes one from a yield above this.
-const penalty_above: i32 = 2;
+const PENALTY_ABOVE: i32 = 2;
 /// A city's production order of a unit (City::OrderType).
-const order_unit: i32 = 2;
+const ORDER_UNIT: i32 = 2;
 
 /// The game's map's tile at (x, y) by tile_at's index.
 fn game_tile(gs: &GameState, x: i32, y: i32) -> TileRef {
@@ -98,13 +98,13 @@ fn government_of(gs: &GameState, player: i32) -> &Government {
 /// The railroad's tech, which an irrigated or mined tile with a railroad
 /// needs for its yield more.
 fn railroad_tech(gs: &GameState) -> i32 {
-	scenario::record(&gs.scenario.worker_jobs, WorkerJob::railroad).required_tech
+	scenario::record(&gs.scenario.worker_jobs, WorkerJob::RAILROAD).required_tech
 }
 
 /// A sea tile's landmass, of the game's map's tile there, is a large sea.
 fn large_sea(gs: &GameState, x: i32, y: i32) -> bool {
 	let landmass = gs.tiles[game_tile(gs, x, y)].get_landmass();
-	gs.continents[gs.scenario.map.continent(i32::from(landmass))].tile_count > lake_tiles
+	gs.continents[gs.scenario.map.continent(i32::from(landmass))].tile_count > LAKE_TILES
 }
 
 /// The city on the tile at (x, y), by the city list.
@@ -140,20 +140,20 @@ fn mobilization_build(gs: &GameState, city: CityRef) -> bool {
 	if gs.players[usize::from(c.owner)].mobilized != 1 {
 		return false;
 	}
-	if c.order.r#type != order_unit {
+	if c.order.r#type != ORDER_UNIT {
 		return false;
 	}
 	let t = scenario::unit_type(gs, c.order.id);
 	if t.capacity > 0
-		&& !t.has_ability(UnitType::carries_only_aircraft as i32)
-		&& !t.has_ability(UnitType::carries_only_tactical_missiles as i32)
+		&& !t.has_ability(UnitType::CARRIES_ONLY_AIRCRAFT as i32)
+		&& !t.has_ability(UnitType::CARRIES_ONLY_TACTICAL_MISSILES as i32)
 	{
 		return false;
 	}
 	if t.attack > 0 || t.defence > 0 || t.bombard_strength > 0 {
 		return true;
 	}
-	t.has_ability(UnitType::nuclear as i32)
+	t.has_ability(UnitType::NUCLEAR as i32)
 }
 
 impl City {
@@ -200,7 +200,7 @@ impl Map {
 			{
 				food += 1;
 			}
-			if tile_xy(gs, x, y).terrain_type() == Tile::desert && r#trait(gs, player, agricultural)
+			if tile_xy(gs, x, y).terrain_type() == Tile::DESERT && r#trait(gs, player, AGRICULTURAL)
 			{
 				food += 1;
 			}
@@ -212,14 +212,14 @@ impl Map {
 			if !large_sea(gs, x, y) {
 				food += 1;
 			} else if let Some(city) = city {
-				food += City::count_improvements_with_flag(gs, city, sea_food);
+				food += City::count_improvements_with_flag(gs, city, SEA_FOOD);
 			}
 		}
 		if tile_xy(gs, x, y).has_city() {
 			// A city's tile gives the food a citizen eats, whatever it had.
 			food = gs.scenario.rules.food_per_citizen;
 			let owner = tile_xy(gs, x, y).city_owner(gs);
-			if r#trait(gs, owner, agricultural) {
+			if r#trait(gs, owner, AGRICULTURAL) {
 				food += 1;
 			}
 			tile_xy(gs, x, y).get_city();
@@ -227,10 +227,10 @@ impl Map {
 		if government_of(gs, player).tile_penalty != 0 {
 			// An agricultural civilization's city with fresh water keeps its
 			// food.
-			let spared = r#trait(gs, player, agricultural)
+			let spared = r#trait(gs, player, AGRICULTURAL)
 				&& tile_xy(gs, x, y).has_city()
 				&& Map::has_fresh_water(gs, x, y) != 0;
-			if !spared && food > penalty_above {
+			if !spared && food > PENALTY_ABOVE {
 				return (food - 1).max(0);
 			}
 		}
@@ -279,23 +279,23 @@ impl Map {
 		}
 		// Grassland's shield: the terrain the caller gives, and the tile's
 		// feature 16.
-		if terrain == Tile::grassland && tile_xy(gs, x, y).has_feature_16() != 0 {
+		if terrain == Tile::GRASSLAND && tile_xy(gs, x, y).has_feature_16() != 0 {
 			shields += 1;
 		}
 		if tile_xy(gs, x, y).is_water() != 0
 			&& large_sea(gs, x, y)
 			&& let Some(city) = city
 		{
-			shields += City::count_improvements_with_flag(gs, city, sea_shields);
+			shields += City::count_improvements_with_flag(gs, city, SEA_SHIELDS);
 		}
 		if let Some(here) = city_there(gs, x, y) {
 			match level_of(gs, here) {
 				1 => {
-					r#trait(gs, player, industrious);
+					r#trait(gs, player, INDUSTRIOUS);
 					shields += 1;
 				}
 				2 => {
-					shields += if r#trait(gs, player, industrious) {
+					shields += if r#trait(gs, player, INDUSTRIOUS) {
 						3
 					} else {
 						2
@@ -313,12 +313,12 @@ impl Map {
 		if let Some(city) = city
 			&& shields > 0
 			&& mobilization_build(gs, city)
-			&& gs.cities[city].order.r#type == order_unit
+			&& gs.cities[city].order.r#type == ORDER_UNIT
 			&& scenario::unit_type(gs, gs.cities[city].order.id).attack != 0
 		{
 			shields += 1;
 		}
-		if government_of(gs, player).tile_penalty != 0 && shields > penalty_above {
+		if government_of(gs, player).tile_penalty != 0 && shields > PENALTY_ABOVE {
 			shields -= 1;
 		}
 		shields.max(0)
@@ -366,19 +366,19 @@ impl Map {
 			&& large_sea(gs, x, y)
 			&& let Some(city) = city
 		{
-			commerce += City::count_improvements_with_flag(gs, city, sea_commerce);
+			commerce += City::count_improvements_with_flag(gs, city, SEA_COMMERCE);
 		}
 		if let Some(here) = city_there(gs, x, y) {
 			match level_of(gs, here) {
 				1 => {
-					commerce += if r#trait(gs, player, commercial) {
+					commerce += if r#trait(gs, player, COMMERCIAL) {
 						3
 					} else {
 						1
 					}
 				}
 				2 => {
-					commerce += if r#trait(gs, player, commercial) {
+					commerce += if r#trait(gs, player, COMMERCIAL) {
 						5
 					} else {
 						2
@@ -397,9 +397,9 @@ impl Map {
 				commerce = least;
 			}
 			let sea = City::largest_adjacent_sea(gs, here);
-			if sea != -1 && landmass_tiles(gs, sea) > lake_tiles {
+			if sea != -1 && landmass_tiles(gs, sea) > LAKE_TILES {
 				let owner = tile_xy(gs, x, y).city_owner(gs);
-				if r#trait(gs, owner, seafaring) {
+				if r#trait(gs, owner, SEAFARING) {
 					commerce += 1;
 				}
 			}
@@ -410,14 +410,14 @@ impl Map {
 		if let Some(city) = city
 			&& commerce > 0
 		{
-			commerce += Player::count_wonders_with_flag(gs, player, wonder_commerce, Some(city));
+			commerce += Player::count_wonders_with_flag(gs, player, WONDER_COMMERCE, Some(city));
 		}
 		let gov = government_of(gs, player);
 		let (trade_bonus, tile_penalty) = (gov.trade_bonus, gov.tile_penalty);
 		if trade_bonus != 0 && commerce > 0 {
 			commerce += 1;
 		}
-		if tile_penalty != 0 && commerce > penalty_above {
+		if tile_penalty != 0 && commerce > PENALTY_ABOVE {
 			commerce -= 1;
 		}
 		commerce.max(0)

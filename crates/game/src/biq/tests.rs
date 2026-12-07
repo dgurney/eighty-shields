@@ -28,17 +28,17 @@ use crate::testing::{files, guest};
 
 /// Expected digests per scenario file: dump, written file, saved record,
 /// loader result, and relative path, one entry per line.
-const expected: &str = include_str!("tests/expected.txt");
+const EXPECTED: &str = include_str!("tests/expected.txt");
 
 /// The rules' sections but FLAV, the map's objects (SLOC, CITY, UNIT and
 /// CLNY), GAME and LEAD.
-const rules_bits: u32 = 0xffff;
-const worker_jobs_bit: u32 = 0x4000;
-const objects_bits: u32 = 0xf;
-const setup_bits: u32 = 3;
+const RULES_BITS: u32 = 0xffff;
+const WORKER_JOBS_BIT: u32 = 0x4000;
+const OBJECTS_BITS: u32 = 0xf;
+const SETUP_BITS: u32 = 3;
 
 /// The scenario's fields the comparison leaves out.
-const unset_fields: [&str; 21] = [
+const UNSET_FIELDS: [&str; 21] = [
 	"io",
 	"rules_kind",
 	"default_rules_kind",
@@ -248,7 +248,7 @@ fn compared(dump: &[u8]) -> (Vec<u8>, u64) {
 			.iter()
 			.position(|&b| matches!(b, b'.' | b'[' | b' '))
 			.unwrap_or(rest.len());
-		if unset_fields.iter().any(|f| f.as_bytes() == &rest[..end]) {
+		if UNSET_FIELDS.iter().any(|f| f.as_bytes() == &rest[..end]) {
 			continue;
 		}
 		kept.extend_from_slice(line);
@@ -287,7 +287,7 @@ fn the_installs_scenarios() {
 	gs.scenario.rules = Rules::new();
 
 	let files = scenario_files(&install);
-	let expected_lines: Vec<&str> = expected.lines().collect();
+	let expected_lines: Vec<&str> = EXPECTED.lines().collect();
 	assert_eq!(
 		files.len(),
 		expected_lines.len(),
@@ -301,15 +301,15 @@ fn the_installs_scenarios() {
 		let bytes = exploded(&std::fs::read(install.join(relative)).unwrap());
 		let file_version = version(&bytes);
 		let file_version = crate::biq::version::Version::of(&file_version);
-		let mut rules = rules_bits;
+		let mut rules = RULES_BITS;
 		if file_version.unrounded_below(11.15) {
-			rules &= !worker_jobs_bit;
+			rules &= !WORKER_JOBS_BIT;
 		}
 		let bytes = without_flavors(bytes, file_version.unrounded_below(4.0));
 		let input = scratch.0.join("in.biq");
 		std::fs::write(&input, &bytes).unwrap();
 
-		let mask = [rules, objects_bits, setup_bits, u32::MAX, u32::MAX];
+		let mask = [rules, OBJECTS_BITS, SETUP_BITS, u32::MAX, u32::MAX];
 		empty(&mut gs.scenario);
 		clear(&mut gs.scenario, &mask);
 		let mut cx = Cx {
@@ -327,7 +327,7 @@ fn the_installs_scenarios() {
 		let (kept, digest) = compared(&dump);
 
 		let output = scratch.0.join("out.biq");
-		let mut write_mask = [rules, objects_bits, setup_bits, 0, 0];
+		let mut write_mask = [rules, OBJECTS_BITS, SETUP_BITS, 0, 0];
 		let w = Scenario::write_file(&mut gs, &guest(&output), &mut write_mask);
 		let written = std::fs::read(&output).unwrap_or_default();
 		let written_digest = fnv1a64(&written, FNV_BASIS);

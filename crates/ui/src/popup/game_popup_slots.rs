@@ -26,18 +26,18 @@ use crate::popup::{GamePopup, Popup, PopupChoices};
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_directive_advisor: &[u8] = b"advisor ";
-	pub const str_directive_civ: &[u8] = b"civ ";
-	pub const str_directive_power: &[u8] = b"power ";
-	pub const str_directive_mood: &[u8] = b"mood ";
-	pub const str_directive_random: &[u8] = b"random ";
-	pub const str_directive_popup_center: &[u8] = b"popup_center";
-	pub const str_directive_map_center: &[u8] = b"map_center ";
-	pub const str_directive_timer: &[u8] = b"timer ";
+	pub const STR_DIRECTIVE_ADVISOR: &[u8] = b"advisor ";
+	pub const STR_DIRECTIVE_CIV: &[u8] = b"civ ";
+	pub const STR_DIRECTIVE_POWER: &[u8] = b"power ";
+	pub const STR_DIRECTIVE_MOOD: &[u8] = b"mood ";
+	pub const STR_DIRECTIVE_RANDOM: &[u8] = b"random ";
+	pub const STR_DIRECTIVE_POPUP_CENTER: &[u8] = b"popup_center";
+	pub const STR_DIRECTIVE_MAP_CENTER: &[u8] = b"map_center ";
+	pub const STR_DIRECTIVE_TIMER: &[u8] = b"timer ";
 }
 
-const hand_cursor: i32 = 0x7f89;
-const arrow_cursor: i32 = 0x7f00;
+const HAND_CURSOR: i32 = 0x7f89;
+const ARROW_CURSOR: i32 = 0x7f00;
 
 /// The game popup's part of the window `id`.
 fn game<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GamePopup {
@@ -57,23 +57,23 @@ fn hide_head(cx: &mut UiCx<'_>, id: WindowId) {
 
 // The directives a line of a popup's script may start with, in the
 // script's order, their texts at directive_texts.
-const none: i32 = -1;
-const advisor: i32 = 0;
-const popup_center: i32 = 5;
-const map_center: i32 = 6;
-const directive_count: i32 = 8;
+const NONE: i32 = -1;
+const ADVISOR: i32 = 0;
+const POPUP_CENTER: i32 = 5;
+const MAP_CENTER: i32 = 6;
+const DIRECTIVE_COUNT: i32 = 8;
 
 /// directive_texts (directive_names): the directives' texts.
-fn directive_names() -> [&'static [u8]; directive_count as usize] {
+fn directive_names() -> [&'static [u8]; DIRECTIVE_COUNT as usize] {
 	[
-		source_literals::str_directive_advisor,
-		source_literals::str_directive_civ,
-		source_literals::str_directive_power,
-		source_literals::str_directive_mood,
-		source_literals::str_directive_random,
-		source_literals::str_directive_popup_center,
-		source_literals::str_directive_map_center,
-		source_literals::str_directive_timer,
+		source_literals::STR_DIRECTIVE_ADVISOR,
+		source_literals::STR_DIRECTIVE_CIV,
+		source_literals::STR_DIRECTIVE_POWER,
+		source_literals::STR_DIRECTIVE_MOOD,
+		source_literals::STR_DIRECTIVE_RANDOM,
+		source_literals::STR_DIRECTIVE_POPUP_CENTER,
+		source_literals::STR_DIRECTIVE_MAP_CENTER,
+		source_literals::STR_DIRECTIVE_TIMER,
 	]
 }
 
@@ -81,9 +81,9 @@ fn directive_names() -> [&'static [u8]; directive_count as usize] {
 /// _strnicmp), the text then past it and its spaces (trimmed in place); or
 /// none.
 fn directive(text: &mut Vec<u8>) -> i32 {
-	let mut found = none;
+	let mut found = NONE;
 	let mut i = 0;
-	while i < directive_count && found == none {
+	while i < DIRECTIVE_COUNT && found == NONE {
 		let name = directive_names()[i as usize];
 		let length = name.len() as u32;
 		if starts_ignoring_case(text, name, length) {
@@ -113,7 +113,7 @@ impl GamePopup {
 		frame: Option<WindowId>,
 	) -> u32 {
 		let menu = cx.ui.right_click_menu.id;
-		if flags & Popup::not_now == 0 && Window::shown(cx, menu) != 0 {
+		if flags & Popup::NOT_NOW == 0 && Window::shown(cx, menu) != 0 {
 			window_dismiss(cx, menu);
 		}
 		Popup::load_script(cx, id, path, key, choice, text, flags, frame)
@@ -164,7 +164,7 @@ impl GamePopup {
 		let choices = popup(cx, id).choices_id();
 		let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
 		if game(cx, id).with_advisor != 0
-			&& (answer != -2 || popup(cx, id).flags & Popup::cancel != 0 || kind as i32 == -1)
+			&& (answer != -2 || popup(cx, id).flags & Popup::CANCEL != 0 || kind as i32 == -1)
 		{
 			hide_head(cx, id);
 		}
@@ -174,7 +174,7 @@ impl GamePopup {
 	/// and no_ok.
 	pub fn close_with_head(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
 		let _ = (unused_arg_0, unused_arg_1);
-		let both = Popup::not_now | Popup::no_ok;
+		let both = Popup::NOT_NOW | Popup::NO_OK;
 		if game(cx, id).with_advisor != 0 && popup(cx, id).flags & both == both {
 			hide_head(cx, id);
 			crate::dispatch::close(cx, id);
@@ -207,17 +207,17 @@ impl GamePopup {
 		let w = cx.ui.windows.window(id);
 		let hand = w.cursor_214.is_none()
 			&& w.cursor_image.is_none()
-			&& w.system_cursor == hand_cursor as u32;
+			&& w.system_cursor == HAND_CURSOR as u32;
 		if over {
 			if hand {
 				return;
 			}
 			if feedback_on(cx.es) != 0 {
-				feedback_play(civ3_base::literals::source::str_mouseoverleft.get());
+				feedback_play(civ3_base::literals::source::STR_MOUSEOVERLEFT.get());
 			}
-			Window::set_cursor(cx, id, hand_cursor);
+			Window::set_cursor(cx, id, HAND_CURSOR);
 		} else if hand {
-			Window::set_cursor(cx, id, arrow_cursor);
+			Window::set_cursor(cx, id, ARROW_CURSOR);
 		}
 	}
 
@@ -246,7 +246,7 @@ impl GamePopup {
 		let result = Popup::set_choices_word_14e4(cx, id, 0x8000_01d7);
 		game(cx, id).centred = 0;
 		cx.ui.windows.part_mut::<Form>(id).background_hook =
-			Some(BackgroundHook::game_popup_draw_title);
+			Some(BackgroundHook::GamePopupDrawTitle);
 		result
 	}
 
@@ -303,7 +303,7 @@ impl GamePopup {
 		let p = popup(cx, id);
 		let (image, flags) = (p.ok_pictures[0], p.flags);
 		if let Some(image) = image {
-			if flags & Popup::no_ok == 0 {
+			if flags & Popup::NO_OK == 0 {
 				let width = crate::popup::popup::form_width(cx, id);
 				*out = width - cx.es.sprites[image].width * 3;
 			}
@@ -324,7 +324,7 @@ impl GamePopup {
 	pub fn place_beside_head(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let head = game(cx, id).head.id;
 		let style = cx.ui.windows.window(head).style;
-		if game(cx, id).with_advisor == 0 || style & Window::open_style == 0 {
+		if game(cx, id).with_advisor == 0 || style & Window::OPEN_STYLE == 0 {
 			return 0;
 		}
 		let window = cx.ui.windows.window(head);
@@ -342,13 +342,13 @@ impl GamePopup {
 	pub fn game_directive(cx: &mut UiCx<'_>, id: WindowId, text: &[u8]) -> u32 {
 		let mut text = cstr::view(text).to_vec();
 		match directive(&mut text) {
-			none => return 0,
-			advisor => {}
-			popup_center => {
+			NONE => return 0,
+			ADVISOR => {}
+			POPUP_CENTER => {
 				game(cx, id).centred = 1;
 				return 1;
 			}
-			map_center => {
+			MAP_CENTER => {
 				GamePopup::center_on_city(cx, id, &text);
 				return 1;
 			}
@@ -367,17 +367,17 @@ impl GamePopup {
 		};
 		let mut title = Vec::new();
 		if cx.es.language == 4 {
-			if who < GamePopup::no_advisor {
+			if who < GamePopup::NO_ADVISOR {
 				title.push(b' ');
-				title.extend_from_slice(&name(cx, GamePopup::no_advisor));
+				title.extend_from_slice(&name(cx, GamePopup::NO_ADVISOR));
 				title.extend_from_slice(b":  ");
 			}
 			title.extend_from_slice(&name(cx, who));
 		} else {
 			title.extend_from_slice(&name(cx, who));
-			if who < GamePopup::no_advisor {
+			if who < GamePopup::NO_ADVISOR {
 				title.push(b' ');
-				title.extend_from_slice(&name(cx, GamePopup::no_advisor));
+				title.extend_from_slice(&name(cx, GamePopup::NO_ADVISOR));
 			}
 		}
 		// The title, a local of the frame with room for 0x103 letters: two
@@ -385,7 +385,7 @@ impl GamePopup {
 		// original's return address; cut to fit.
 		title.truncate(0x103);
 		Popup::set_title(cx, id, Some(&title));
-		if who != GamePopup::no_advisor {
+		if who != GamePopup::NO_ADVISOR {
 			let screen = cx.ui.main_screen.id;
 			let screen_player = cx.ui.windows.part::<MainScreen>(screen).screen_player;
 			let era = cx.gs.players[screen_player as u32 as usize].era;
@@ -398,15 +398,15 @@ impl GamePopup {
 				.advisor_pictures[at]
 				.0;
 			let head = game(cx, id).head.id;
-			const head_left: i32 = 0x352;
+			const HEAD_LEFT: i32 = 0x352;
 			let (w, h) = {
 				let s = &cx.es.sprites[sprite];
 				(s.width, s.height)
 			};
 			let mut rect = civ3_engine::regions::UiRect {
-				left: head_left,
+				left: HEAD_LEFT,
 				top: 0,
-				right: w + head_left,
+				right: w + HEAD_LEFT,
 				bottom: h,
 			};
 			Form::set_rect(
@@ -473,10 +473,10 @@ pub fn script_line_condition(line: &mut Vec<u8>) -> i32 {
 pub fn script_line_skip(cx: &mut UiCx<'_>, text: &[u8]) -> u32 {
 	let mut line = cstr::view(text).to_vec();
 	let found = script_line_condition(&mut line);
-	if found == none {
+	if found == NONE {
 		return 0;
 	}
-	if found != advisor {
+	if found != ADVISOR {
 		return 1;
 	}
 	let (mut selected, mut mood) = (0, 0);
@@ -499,13 +499,13 @@ impl NoticePopup {
 	/// The destructor: its class's vtables, its timer's destructor, then the
 	/// game popup's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(notice_popup_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(NOTICE_POPUP_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(notice_popup_part_vtable);
+			.vtable = civ3_base::vtable!(NOTICE_POPUP_PART_VTABLE);
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
 			ui.windows

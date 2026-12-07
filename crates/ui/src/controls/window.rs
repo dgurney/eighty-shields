@@ -37,26 +37,26 @@ fn focused(cx: &UiCx<'_>, list: &ControlList) -> Option<WindowId> {
 /// opening played, and the capture taken again where it holds it.
 pub fn window_open(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 	let w = &cx.ui.windows[id].window;
-	if w.style & Window::open_style != 0 {
+	if w.style & Window::OPEN_STYLE != 0 {
 		return;
 	}
-	if w.style & Window::made == 0 {
+	if w.style & Window::MADE == 0 {
 		return;
 	}
 	dispatch::opening(cx, id);
 	let w = &mut cx.ui.windows[id].window;
-	w.state |= Window::opened;
-	let keeps_hover = w.flags & Window::keeps_hover != 0;
-	w.style |= Window::open_style;
+	w.state |= Window::OPENED;
+	let keeps_hover = w.flags & Window::KEEPS_HOVER != 0;
+	w.style |= Window::OPEN_STYLE;
 	if !keeps_hover {
 		cx.ui.ui_defaults.hovered_window = None;
 		cx.ui.ui_defaults.secondary_hovered_window = None;
 	}
-	if how & Window::no_register == 0 {
+	if how & Window::NO_REGISTER == 0 {
 		Window::register_window(cx, id);
 	}
 	window_manager::windows_update(cx);
-	if how & Window::no_fit == 0 {
+	if how & Window::NO_FIT == 0 {
 		let w = &cx.ui.windows[id].window;
 		let (width, height) = (
 			(w.area_right - w.area_left) as u32,
@@ -64,7 +64,7 @@ pub fn window_open(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 		);
 		Window::fit(cx, id, width, height);
 	}
-	if how & Window::no_paint == 0 {
+	if how & Window::NO_PAINT == 0 {
 		dispatch::paint(cx, id);
 	}
 	if let Some(refreshed) = cx.ui.windows[id].window.refreshed_with {
@@ -79,7 +79,7 @@ pub fn window_open(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 	// The rectangle it covers, from its own corner: on the screen for a
 	// child, else the one it is made with.
 	let w = &cx.ui.windows[id].window;
-	let child = w.style & Window::child != 0;
+	let child = w.style & Window::CHILD != 0;
 	let (l, t, r, b) = if child {
 		(w.left, w.top, w.right, w.bottom)
 	} else {
@@ -174,10 +174,10 @@ pub fn window_close(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.ui_defaults.secondary_input_holder = None;
 	}
 	let w = cx.ui.windows.window_mut(id);
-	if w.style & Window::open_style == 0 {
+	if w.style & Window::OPEN_STYLE == 0 {
 		return;
 	}
-	w.style &= !Window::open_style;
+	w.style &= !Window::OPEN_STYLE;
 	if cx.ui.ui_defaults.modal_window == Some(id) {
 		dispatch::end_modal(cx, id);
 	}
@@ -193,19 +193,19 @@ pub fn window_close(cx: &mut UiCx<'_>, id: WindowId) {
 /// painting already, the handling window, its draw hook, its paint, then
 /// its blit.
 pub fn window_refresh(cx: &mut UiCx<'_>, id: WindowId) {
-	if cx.ui.windows.window(id).state & Window::painting != 0 {
+	if cx.ui.windows.window(id).state & Window::PAINTING != 0 {
 		return;
 	}
 	if Window::shown(cx, id) == 0 {
 		return;
 	}
-	cx.ui.windows.window_mut(id).state |= Window::painting;
+	cx.ui.windows.window_mut(id).state |= Window::PAINTING;
 	cx.ui.ui_defaults.handling = Some(id);
 	if let Some(hook) = cx.ui.windows.part::<Form>(id).draw_hook {
 		match hook {}
 	}
 	dispatch::paint(cx, id);
-	cx.ui.windows.window_mut(id).state &= !Window::painting;
+	cx.ui.windows.window_mut(id).state &= !Window::PAINTING;
 	Form::blit(cx, id);
 }
 

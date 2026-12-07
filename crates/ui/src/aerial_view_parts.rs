@@ -36,7 +36,7 @@ pub fn owner_era(gs: &GameState, view: &AerialView) -> i32 {
 /// neighbours continue through the zero word at 0x00683bac into the art
 /// shapes; the layers precede the first layout.
 pub fn lot(ui: &InterfaceState, layout: i32, row: i32, column: i32) -> i32 {
-	let i = (layout * AerialView::rows + row) * AerialView::columns + column;
+	let i = (layout * AerialView::ROWS + row) * AerialView::COLUMNS + column;
 	let count = ui.aerial_view_lots.len() as i32;
 	if i >= count {
 		return if i == count {
@@ -62,7 +62,7 @@ pub fn view_lot(ui: &InterfaceState, view: &AerialView, row: i32, column: i32) -
 
 /// The pass (0 to 2) that draws a lot, by row and column of every layout.
 pub fn lot_layer(ui: &InterfaceState, row: i32, column: i32) -> i32 {
-	ui.aerial_view_lot_layers[(row * AerialView::columns + column) as usize]
+	ui.aerial_view_lot_layers[(row * AerialView::COLUMNS + column) as usize]
 }
 
 /// A corner's place on the screen, by row and column of the roads' grid

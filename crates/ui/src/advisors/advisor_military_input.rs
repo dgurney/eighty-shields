@@ -32,16 +32,16 @@ use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::main::main_screen::label_at;
 use crate::main_screen::MainScreen;
 use crate::scroll_bar::ScrollBar;
-use crate::source_literals::{str_colon_short, str_mouseoverleftright, str_mouseoverright};
+use crate::source_literals::{STR_COLON_SHORT, STR_MOUSEOVERLEFTRIGHT, STR_MOUSEOVERRIGHT};
 use crate::state::UiCx;
 use civ3_base::literals::source::{
-	str_close_paren, str_dot, str_mouseoverleft, str_open_paren, str_slash, str_space,
+	STR_CLOSE_PAREN, STR_DOT, STR_MOUSEOVERLEFT, STR_OPEN_PAREN, STR_SLASH, STR_SPACE,
 };
 
 mod source_literals {
-	pub const str_gcon_leaders: &[u8] = b"GCON_Leaders";
+	pub const STR_GCON_LEADERS: &[u8] = b"GCON_Leaders";
 }
-use source_literals::str_gcon_leaders;
+use source_literals::STR_GCON_LEADERS;
 
 /// A menu's chosen item's value, or -1 for no item.
 fn chosen_value(cx: &mut UiCx<'_>, menu: WindowId) -> i32 {
@@ -252,11 +252,11 @@ impl MilitaryAdvisor {
 		};
 		let pointer_cursor = |cx: &mut UiCx<'_>| {
 			if cx.gs.game.preferences & 0x80000 != 0 && screen(cx, id).map_cursor == 0 {
-				const city_cursor_index: usize = 13;
+				const CITY_CURSOR_INDEX: usize = 13;
 				let (sprite, hot_x, hot_y) = (
-					cx.ui.cursor_sprites[city_cursor_index],
-					cx.ui.cursor_hot_x[city_cursor_index],
-					cx.ui.cursor_hot_y[city_cursor_index],
+					cx.ui.cursor_sprites[CITY_CURSOR_INDEX],
+					cx.ui.cursor_hot_x[CITY_CURSOR_INDEX],
+					cx.ui.cursor_hot_y[CITY_CURSOR_INDEX],
 				);
 				Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
 				screen_mut(cx, id).map_cursor = 1;
@@ -314,7 +314,7 @@ impl MilitaryAdvisor {
 					screen_mut(cx, id).chooser_highlighted = 1;
 					refresh(cx);
 					if screen(cx, id).chooser_pointed_at != 0 {
-						feedback(cx, str_mouseoverleft.get());
+						feedback(cx, STR_MOUSEOVERLEFT.get());
 					}
 					return;
 				}
@@ -324,7 +324,7 @@ impl MilitaryAdvisor {
 						return;
 					}
 					set_area(cx, 1);
-					feedback(cx, str_mouseoverleftright);
+					feedback(cx, STR_MOUSEOVERLEFTRIGHT);
 					return;
 				}
 				7 => {
@@ -333,7 +333,7 @@ impl MilitaryAdvisor {
 						return;
 					}
 					set_area(cx, 2);
-					feedback(cx, str_mouseoverleft.get());
+					feedback(cx, STR_MOUSEOVERLEFT.get());
 					return;
 				}
 				_ => {}
@@ -347,7 +347,7 @@ impl MilitaryAdvisor {
 			screen_mut(cx, id).highlighted_tab = pointed;
 			refresh(cx);
 			if pointed != -1 {
-				feedback(cx, str_mouseoverleft.get());
+				feedback(cx, STR_MOUSEOVERLEFT.get());
 			}
 		}
 		let over = screen(cx, id).chooser_highlighted != 0;
@@ -356,7 +356,7 @@ impl MilitaryAdvisor {
 			screen_mut(cx, id).chooser_highlighted = 0;
 			refresh(cx);
 			if screen(cx, id).chooser_pointed_at != 0 {
-				feedback(cx, str_mouseoverleft.get());
+				feedback(cx, STR_MOUSEOVERLEFT.get());
 			}
 		}
 		if region != 6 && region != 7 && screen(cx, id).map_cursor != 0 {
@@ -377,9 +377,9 @@ impl MilitaryAdvisor {
 			};
 			if unit.is_some() || city.is_some() {
 				let name = if who == screen_player(cx) {
-					str_mouseoverleftright
+					STR_MOUSEOVERLEFTRIGHT
 				} else {
-					str_mouseoverright.get()
+					STR_MOUSEOVERRIGHT.get()
 				};
 				feedback(cx, name);
 				set_area(cx, -1);
@@ -427,9 +427,9 @@ impl MilitaryAdvisor {
 				text_clear(cx);
 				let text = label(cx, id, 2);
 				text_add(cx, &text);
-				text_add(cx, str_space.get());
-				text_add(cx, str_colon_short);
-				text_add(cx, str_space.get());
+				text_add(cx, STR_SPACE.get());
+				text_add(cx, STR_COLON_SHORT);
+				text_add(cx, STR_SPACE.get());
 				let name = Player::civ_formal_name(&mut cx.rules(), p);
 				text_add(cx, &name);
 				let text = temp(cx);
@@ -471,25 +471,25 @@ impl MilitaryAdvisor {
 					let state = cx.gs.units[u].state;
 					let activate = label_at(cx, if state == 1 { 0x400 } else { 0x3fc });
 					text_add(cx, &activate);
-					text_add(cx, str_space.get());
+					text_add(cx, STR_SPACE.get());
 					let name = if cx.gs.units[u].name[0] != 0 {
 						cx.gs.units[u].name.view().to_vec()
 					} else {
 						type_name.clone()
 					};
 					text_add(cx, &name);
-					text_add(cx, str_space.get());
-					text_add(cx, str_space.get());
+					text_add(cx, STR_SPACE.get());
+					text_add(cx, STR_SPACE.get());
 					text_add_number(cx, Unit::attack_strength(cx.gs, u));
 					let bombard = scenario::unit_type(cx.gs, r#type).bombard_strength;
 					if bombard > 0 {
-						text_add(cx, str_open_paren.get());
+						text_add(cx, STR_OPEN_PAREN.get());
 						text_add_number(cx, bombard);
-						text_add(cx, str_close_paren.get());
+						text_add(cx, STR_CLOSE_PAREN.get());
 					}
-					text_add(cx, str_dot.get());
+					text_add(cx, STR_DOT.get());
 					text_add_number(cx, Unit::defence_strength(cx.gs, u));
-					text_add(cx, str_dot.get());
+					text_add(cx, STR_DOT.get());
 					let rate = cx.gs.scenario.rules.road_movement_rate;
 					let used = cx.gs.units[u].moves_used;
 					let max = Unit::max_move_points(cx.gs, u);
@@ -498,7 +498,7 @@ impl MilitaryAdvisor {
 						divide_error("MilitaryAdvisor::unit_menu");
 					}
 					text_add_number(cx, (left + rate - 1) / rate);
-					text_add(cx, str_slash.get());
+					text_add(cx, STR_SLASH.get());
 					let rate2 = cx.gs.scenario.rules.road_movement_rate;
 					let most = Unit::max_move_points(cx.gs, u);
 					if rate2 == 0 {
@@ -519,16 +519,16 @@ impl MilitaryAdvisor {
 						text_clear(cx);
 						let text = label(cx, id, 17);
 						text_add(cx, &text);
-						text_add(cx, str_space.get());
+						text_add(cx, STR_SPACE.get());
 						let upgrade = Unit::upgrade_type(cx.gs, u) as u32 as i32;
 						let name = scenario::unit_type(cx.gs, upgrade).name.view().to_vec();
 						text_add(cx, &name);
-						text_add(cx, str_space.get());
+						text_add(cx, STR_SPACE.get());
 						let text = label(cx, id, 18);
 						text_add(cx, &text);
 						let cost = Unit::upgrade_cost(cx.gs, u);
 						text_add_number(cx, cost);
-						text_add(cx, str_space.get());
+						text_add(cx, STR_SPACE.get());
 						let text = label(cx, id, 19);
 						text_add(cx, &text);
 						let text = label(cx, id, 20);
@@ -540,7 +540,7 @@ impl MilitaryAdvisor {
 				text_clear(cx);
 				let text = label(cx, id, 31);
 				text_add(cx, &text);
-				text_add(cx, str_space.get());
+				text_add(cx, STR_SPACE.get());
 				let r#type = cx.gs.units[u].r#type;
 				let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 				text_add(cx, &name);
@@ -602,7 +602,7 @@ impl MilitaryAdvisor {
 				8 => {
 					let civilopedia = cx.ui.civilopedia.id;
 					if Unit::has_ability(cx.gs, unit, 0x13) {
-						Civilopedia::open_entry(cx, civilopedia, str_gcon_leaders, 1);
+						Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, 1);
 					} else {
 						let r#type = cx.gs.units[unit].r#type;
 						let link = Civilopedia::linked_entry(cx.ui, civilopedia, r#type, 9);
@@ -633,7 +633,7 @@ impl MilitaryAdvisor {
 				let link = Civilopedia::linked_entry(cx.ui, civilopedia, government, 4);
 				Civilopedia::show_entry(cx, civilopedia, link, 1);
 			} else if region == 7 && unit_at.is_none() {
-				Civilopedia::open_entry(cx, civilopedia, str_gcon_leaders, 1);
+				Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, 1);
 			}
 		}
 		if unit_at.is_some() {
@@ -900,16 +900,16 @@ impl MilitaryAdvisor {
 			};
 			make_bar(cx, bar, edge.left, edge.top, 0xa, 0x11e, k as i32);
 		}
-		const capture_x: [i32; 4] = [0x94, 0x14c, 0x25a, 0x312];
-		const capture_width: [i32; 4] = [0x9e, 0x8c, 0x9e, 0x8c];
+		const CAPTURE_X: [i32; 4] = [0x94, 0x14c, 0x25a, 0x312];
+		const CAPTURE_WIDTH: [i32; 4] = [0x9e, 0x8c, 0x9e, 0x8c];
 		for k in 0..4 {
 			let bar = screen(cx, id).capture_bars[k].id;
 			make_bar(
 				cx,
 				bar,
-				capture_x[k],
+				CAPTURE_X[k],
 				0x2da,
-				capture_width[k],
+				CAPTURE_WIDTH[k],
 				0xa,
 				k as i32 + 0x14,
 			);

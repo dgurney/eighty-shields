@@ -13,14 +13,14 @@ use crate::state::UiCx;
 /// Its vtables: its own, its form's, its surface's and its list part's.
 fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	let (window, tagged) = cx.ui.windows.window_and_part_mut::<TaggedListBox>(id);
-	window.vtable = civ3_base::vtable!(tagged_list_box_form_vtable);
+	window.vtable = civ3_base::vtable!(TAGGED_LIST_BOX_FORM_VTABLE);
 	let list_box = &mut tagged.list_box;
 	list_box.form.surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(tagged_list_box_surface_vtable),
+		vtable: civ3_base::vtable!(TAGGED_LIST_BOX_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
-	list_box.part.vtable = civ3_base::vtable!(tagged_list_box_part_vtable);
-	list_box.vtable = civ3_base::vtable!(tagged_list_box_vtable);
+	list_box.part.vtable = civ3_base::vtable!(TAGGED_LIST_BOX_PART_VTABLE);
+	list_box.vtable = civ3_base::vtable!(TAGGED_LIST_BOX_VTABLE);
 }
 
 impl TaggedListBox {

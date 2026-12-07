@@ -46,18 +46,18 @@ impl DiplomacyForm {
 			return;
 		}
 		match kind {
-			DiplomacyForm::strategic_resources | DiplomacyForm::luxuries => {
+			DiplomacyForm::STRATEGIC_RESOURCES | DiplomacyForm::LUXURIES => {
 				out.extend_from_slice(scenario::resource(cx.gs, id).name.view());
 			}
-			DiplomacyForm::technologies => {
+			DiplomacyForm::TECHNOLOGIES => {
 				out.extend_from_slice(scenario::tech(cx.gs, id).name.view());
 			}
-			DiplomacyForm::cities => {
+			DiplomacyForm::CITIES => {
 				if cx.gs.city_list.object(id).is_some() {
 					out.extend_from_slice(&city_name(cx, id));
 				}
 			}
-			DiplomacyForm::units => {
+			DiplomacyForm::UNITS => {
 				let Some(unit) = cx.gs.unit_list.object(id) else {
 					return;
 				};
@@ -70,11 +70,11 @@ impl DiplomacyForm {
 					out.extend_from_slice(scenario::unit_type(cx.gs, u.r#type).name.view());
 				}
 				let race = u.race;
-				out.extend_from_slice(literals::str_space.get());
-				out.extend_from_slice(literals::str_open_paren.get());
+				out.extend_from_slice(literals::STR_SPACE.get());
+				out.extend_from_slice(literals::STR_OPEN_PAREN.get());
 				let name = scenario::civilization(cx.gs, race).get_name(cx.es);
 				out.extend_from_slice(name);
-				out.extend_from_slice(literals::str_close_paren.get());
+				out.extend_from_slice(literals::STR_CLOSE_PAREN.get());
 			}
 			_ => {}
 		}
@@ -94,27 +94,27 @@ impl DiplomacyForm {
 	) {
 		// What the item is, before its name.
 		match kind {
-			DiplomacyForm::alliances => {
-				out.extend_from_slice(&label_at(cx, labels::alliance));
-				out.extend_from_slice(literals::str_space.get());
+			DiplomacyForm::ALLIANCES => {
+				out.extend_from_slice(&label_at(cx, labels::ALLIANCE));
+				out.extend_from_slice(literals::STR_SPACE.get());
 			}
-			DiplomacyForm::embargoes => {
-				out.extend_from_slice(&label_at(cx, labels::embargo));
-				out.extend_from_slice(literals::str_space.get());
+			DiplomacyForm::EMBARGOES => {
+				out.extend_from_slice(&label_at(cx, labels::EMBARGO));
+				out.extend_from_slice(literals::STR_SPACE.get());
 			}
-			DiplomacyForm::contacts => {
-				out.extend_from_slice(&label_at(cx, labels::contact));
-				out.extend_from_slice(literals::str_space.get());
+			DiplomacyForm::CONTACTS => {
+				out.extend_from_slice(&label_at(cx, labels::CONTACT));
+				out.extend_from_slice(literals::STR_SPACE.get());
 			}
-			DiplomacyForm::gold => {
+			DiplomacyForm::GOLD => {
 				append_number(out, amount);
-				out.extend_from_slice(literals::str_space.get());
-				out.extend_from_slice(&label_at(cx, labels::gold_item));
+				out.extend_from_slice(literals::STR_SPACE.get());
+				out.extend_from_slice(&label_at(cx, labels::GOLD_ITEM));
 				if sub == 1 {
 					return;
 				}
-				out.extend_from_slice(literals::str_space.get());
-				out.extend_from_slice(literals::str_open_paren.get());
+				out.extend_from_slice(literals::STR_SPACE.get());
+				out.extend_from_slice(literals::STR_OPEN_PAREN.get());
 			}
 			_ => {}
 		}
@@ -124,12 +124,12 @@ impl DiplomacyForm {
 			DiplomacyForm::print_tradable_item_name(cx, out, kind, sub, item.label);
 		}
 		match kind {
-			DiplomacyForm::alliances | DiplomacyForm::embargoes | DiplomacyForm::contacts => {
+			DiplomacyForm::ALLIANCES | DiplomacyForm::EMBARGOES | DiplomacyForm::CONTACTS => {
 				// The third player's civilization.
-				out.extend_from_slice(literals::str_space.get());
+				out.extend_from_slice(literals::STR_SPACE.get());
 				out.extend_from_slice(&Player::civ_noun(&mut cx.rules(), sub));
 			}
-			DiplomacyForm::gold => out.extend_from_slice(literals::str_close_paren.get()),
+			DiplomacyForm::GOLD => out.extend_from_slice(literals::STR_CLOSE_PAREN.get()),
 			_ => {}
 		}
 	}
@@ -153,7 +153,7 @@ impl DiplomacyForm {
 		Surface::draw_wrapped_at(cx, surface, Some(&text), 0x32f, 0x6c, 0xc1);
 		set_font(cx, surface, 2);
 		style_red(cx, surface);
-		let more = label_at(cx, labels::more);
+		let more = label_at(cx, labels::MORE);
 		set_text(cx, &more);
 		let text = temp(cx);
 		let width = Surface::text_width(cx, surface, Some(&text)) as i32;
@@ -177,8 +177,8 @@ impl DiplomacyForm {
 		}
 		let name = Player::civ_formal_name(&mut cx.rules(), other);
 		set_text(cx, &name);
-		temp_append(cx, literals::str_space.get());
-		temp_append(cx, literals::str_open_paren.get());
+		temp_append(cx, literals::STR_SPACE.get());
+		temp_append(cx, literals::STR_OPEN_PAREN.get());
 		let screen = cx.ui.screen_player();
 		let mood = Player::mood_toward(cx.gs, other, screen, 0);
 		// A mood past the five names reads as none.
@@ -197,7 +197,7 @@ impl DiplomacyForm {
 				cx.gs.game.debug_bits &= !0x0c;
 			}
 			if cx.gs.game.debug_bits & 4 == 4 {
-				temp_append(cx, literals::str_space.get());
+				temp_append(cx, literals::STR_SPACE.get());
 				let screen = cx.ui.screen_player();
 				let attitude = Player::attitude_toward(cx.gs, other, screen, 0);
 				let mut digits = Vec::new();
@@ -205,7 +205,7 @@ impl DiplomacyForm {
 				temp_append(cx, &digits);
 			}
 		}
-		temp_append(cx, literals::str_close_paren.get());
+		temp_append(cx, literals::STR_CLOSE_PAREN.get());
 		crate::diplomacy_text::draw_text_centered(cx, surface, 0x19d, 0x14d, 200);
 		let (message, arg) = {
 			let f = form(cx, id);
@@ -221,7 +221,7 @@ impl DiplomacyForm {
 	/// or else the last where it takes one line, blue, or red where it ends
 	/// the talk or brings war; the others black.
 	pub fn draw_our_choices(cx: &mut UiCx<'_>, id: WindowId) {
-		const name: &str = "diplomacy_form_draw_our_choices";
+		const NAME: &str = "diplomacy_form_draw_our_choices";
 		let surface = surface_of(id);
 		set_font(cx, surface, 0);
 		let choices = form(cx, id).our_choices.items();
@@ -237,7 +237,7 @@ impl DiplomacyForm {
 			.wrapping_sub(lh(cx).wrapping_mul(lines))
 			.wrapping_add(0x15e)
 			.wrapping_add(table_shift(cx, id) as u32);
-		let mut row = (choice_rows(cx, id, name) as u32).wrapping_sub(lines) as i32;
+		let mut row = (choice_rows(cx, id, NAME) as u32).wrapping_sub(lines) as i32;
 		let mut marked = false;
 		for choice in &choices {
 			let message = choice[0];
@@ -248,7 +248,7 @@ impl DiplomacyForm {
 			if f.mode == 2 && f.trade_state == 2 {
 				style_grey(cx, surface);
 			} else if under_mouse
-				|| (!marked && row == (choice_rows(cx, id, name) as u32).wrapping_sub(1) as i32)
+				|| (!marked && row == (choice_rows(cx, id, NAME) as u32).wrapping_sub(1) as i32)
 			{
 				marked = true;
 				// War, and what ends the talk while the two meet or as war is
@@ -287,8 +287,8 @@ impl DiplomacyForm {
 		let step = (height as u32).wrapping_add(2);
 		style_black(cx, surface);
 		let mut y = 0xd8u32.wrapping_sub(step).wrapping_mul(3);
-		const names: [u32; 3] = [labels::happy, labels::neutral, labels::angry];
-		for (k, &label) in names.iter().enumerate() {
+		const NAMES: [u32; 3] = [labels::HAPPY, labels::NEUTRAL, labels::ANGRY];
+		for (k, &label) in NAMES.iter().enumerate() {
 			// The button: under the mouse, chosen, or neither.
 			let f = form(cx, id);
 			let state = if f.hovered_expression == k as i32 {
@@ -318,7 +318,7 @@ impl DiplomacyForm {
 		// The radio's height is read again, which the drawing does not
 		// change.
 		let title_y = 0xa1u32.wrapping_sub(radio_height(cx) as u32) << 2;
-		if let Some(text) = label_or_none(cx, labels::show_expression) {
+		if let Some(text) = label_or_none(cx, labels::SHOW_EXPRESSION) {
 			Surface::draw_text(cx, surface, &text, 0x31c, title_y, text.len() as i32);
 		}
 	}

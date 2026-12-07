@@ -11,7 +11,7 @@ use civ3_game::biq::unit_type::UnitType;
 use civ3_game::city::CityRef;
 use civ3_game::game::{Game, clamp_int};
 use civ3_game::map::occupancy::{city_owner_at, occupier_at};
-use civ3_game::net::message::{MessageKind, guaranteed, head_size, to_all, to_host, to_self};
+use civ3_game::net::message::{GUARANTEED, HEAD_SIZE, MessageKind, TO_ALL, TO_HOST, TO_SELF};
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::player::Player;
 use civ3_game::state::{find_city, find_unit, scenario};
@@ -27,14 +27,14 @@ use crate::net::session_messages::{
 };
 use crate::state::UiCx;
 
-const str_faction_upkeep: &[u8] = b"Faction Upkeep -- m_iTurnSlice == %d, GetTurnSlicesBetweenFactionUpkeep() == %d, Turn for upkeep == %d\n";
+const STR_FACTION_UPKEEP: &[u8] = b"Faction Upkeep -- m_iTurnSlice == %d, GetTurnSlicesBetweenFactionUpkeep() == %d, Turn for upkeep == %d\n";
 
 // ---------------------------------------------------------------- the messages made and sent
 
 /// Initializes the message header for its kind and size, addressed to every
 /// player.
 pub fn make_message<M: Message>(cx: &mut UiCx<'_>, message: &mut M) {
-	make(cx, message.head(), M::kind, M::size(), 0, to_all);
+	make(cx, message.head(), M::KIND, M::size(), 0, TO_ALL);
 }
 
 /// Whether a message of the head's kind goes out before the game's first
@@ -43,19 +43,19 @@ pub fn make_message<M: Message>(cx: &mut UiCx<'_>, message: &mut M) {
 pub fn kind_sent_before_start(kind: u32) -> bool {
 	use MessageKind::*;
 	[
-		go,
-		go_reply,
-		unit_moved,
-		unit,
-		end_turn,
-		turn_begin,
-		latency,
-		chat,
-		audience,
-		audience_reply,
-		kind_51,
-		pause,
-		resynch,
+		Go,
+		GoReply,
+		UnitMoved,
+		Unit,
+		EndTurn,
+		TurnBegin,
+		Latency,
+		Chat,
+		Audience,
+		AudienceReply,
+		Kind51,
+		Pause,
+		Resynch,
 	]
 	.into_iter()
 	.any(|k| civ3_game::net::message::sent_before_start(k) && k as u32 == kind)
@@ -65,7 +65,7 @@ pub fn kind_sent_before_start(kind: u32) -> bool {
 /// completes, and its bytes past the head.
 pub fn send_message<M: Message>(cx: &mut UiCx<'_>, to: i32, message: &mut M) {
 	let body = message.body();
-	message_send(cx, to, message.head(), &body, guaranteed);
+	message_send(cx, to, message.head(), &body, GUARANTEED);
 }
 
 /// The message sent to every player once the game's first steps have run,
@@ -73,7 +73,7 @@ pub fn send_message<M: Message>(cx: &mut UiCx<'_>, to: i32, message: &mut M) {
 /// sender inlines after making its message.
 pub fn send_to_all<M: Message>(cx: &mut UiCx<'_>, message: &mut M) {
 	if cx.gs.mp_object.started() || kind_sent_before_start(message.head().kind) {
-		send_message(cx, to_all, message);
+		send_message(cx, TO_ALL, message);
 	}
 }
 
@@ -84,14 +84,14 @@ pub fn send_to_all<M: Message>(cx: &mut UiCx<'_>, message: &mut M) {
 pub fn game_type(cx: &UiCx<'_>) -> i32 {
 	cx.ui.net.mp_setup.game_type
 }
-pub const game_type_1: i32 = 1;
-pub const game_type_2: i32 = 2;
+pub const GAME_TYPE_1: i32 = 1;
+pub const GAME_TYPE_2: i32 = 2;
 
 /// Whether this machine's player acts now: always, but in a game of type 1
 /// only in its turn (MpObject::turn_begun), the test of the senders of a
 /// unit's orders (mp_unit_wake's at 0x00471a24).
 pub fn may_act(cx: &UiCx<'_>) -> bool {
-	game_type(cx) != game_type_1 || cx.gs.mp_object.turn_begun != 0
+	game_type(cx) != GAME_TYPE_1 || cx.gs.mp_object.turn_begun != 0
 }
 
 /// The setup's turn timer (globals::mp_turn_timer), -1 for none.
@@ -159,10 +159,10 @@ pub fn request_end(cx: &mut UiCx<'_>) {
 	make(
 		cx,
 		&mut message.head,
-		MessageKind::request_end,
-		head_size,
+		MessageKind::RequestEnd,
+		HEAD_SIZE,
 		0,
-		to_all,
+		TO_ALL,
 	);
 	send_to_all(cx, &mut message);
 }
@@ -193,22 +193,22 @@ pub fn send_clear_deal(cx: &mut UiCx<'_>, player: i32) {
 	make(
 		cx,
 		&mut message.head,
-		MessageKind::clear_deal,
-		head_size,
+		MessageKind::ClearDeal,
+		HEAD_SIZE,
 		0,
-		to_all,
+		TO_ALL,
 	);
 	let machine = cx.ui.net.machine_of(player);
 	send_message(cx, machine, &mut message);
 	make(
 		cx,
 		&mut message.head,
-		MessageKind::clear_deal,
-		head_size,
+		MessageKind::ClearDeal,
+		HEAD_SIZE,
 		0,
-		to_all,
+		TO_ALL,
 	);
-	send_message(cx, to_self, &mut message);
+	send_message(cx, TO_SELF, &mut message);
 }
 
 /// (0x00471a20, mp_unit_wake) The unit woken.
@@ -329,13 +329,13 @@ pub fn send_end_audience(cx: &mut UiCx<'_>, player: i32, here: bool) {
 	make(
 		cx,
 		&mut message.head,
-		EndAudienceMessage::kind,
+		EndAudienceMessage::KIND,
 		EndAudienceMessage::size(),
 		0,
-		to_all,
+		TO_ALL,
 	);
 	message.player = player;
-	send_message(cx, to_self, &mut message);
+	send_message(cx, TO_SELF, &mut message);
 }
 
 /// (0x00472c90, mp_send_espionage) A spy's mission by the screen player.
@@ -801,7 +801,7 @@ pub fn send_rebase(cx: &mut UiCx<'_>, unit: i32, carrier: i32) {
 /// The message's head made for its kind and size, to every player (the
 /// builders' `made`).
 fn make_own<M: Message>(cx: &mut UiCx<'_>, m: &mut M) {
-	make(cx, m.head(), M::kind, M::size(), 0, to_all);
+	make(cx, m.head(), M::KIND, M::size(), 0, TO_ALL);
 }
 
 impl BombardTileMessage {
@@ -995,7 +995,7 @@ pub fn send_abandon_city(cx: &mut UiCx<'_>, city: i32, player: i32, delay: i32) 
 		.wrapping_add(2)
 		.wrapping_add(delay as u32);
 	if cx.gs.mp_object.started() || kind_sent_before_start(message.head.kind) {
-		send_message(cx, to_all, &mut message);
+		send_message(cx, TO_ALL, &mut message);
 	}
 }
 
@@ -1005,7 +1005,7 @@ pub fn send_abandon_city(cx: &mut UiCx<'_>, city: i32, player: i32, delay: i32) 
 pub fn send_pause(cx: &mut UiCx<'_>, player: i32) {
 	let gs = &*cx.gs;
 	let mut people = 0;
-	for k in 0..Player::count {
+	for k in 0..Player::COUNT {
 		let b = bit(gs.players[k as usize].id);
 		if gs.game.player_bits & b != 0 && gs.game.human_players & b != 0 {
 			people += 1;
@@ -1049,7 +1049,7 @@ pub fn send_pause(cx: &mut UiCx<'_>, player: i32) {
 /// so and it has one, else the setup's.
 fn governor_of(cx: &UiCx<'_>) -> (u32, u32, u32) {
 	let gs = &*cx.gs;
-	let capital = if gs.game.preferences & Game::capital_governor != 0 {
+	let capital = if gs.game.preferences & Game::CAPITAL_GOVERNOR != 0 {
 		find_city(gs, gs.players[cx.ui.screen_player() as usize].capital)
 	} else {
 		None
@@ -1082,14 +1082,14 @@ pub fn send_build_city(cx: &mut UiCx<'_>, unit: Option<UnitRef>) {
 	// Build city's action (UnitType::actions' third word's second bit,
 	// units::can_perform_command's 0x20000002), which the original reads
 	// from the type itself (0x00470f3d).
-	const build_city_bit: u32 = 1 << 1;
+	const BUILD_CITY_BIT: u32 = 1 << 1;
 	let mut message = made::<BuildCityMessage>(cx);
 	message.player = screen_player(cx);
 	let Some(unit) = unit.filter(|_| may_act(cx)) else {
 		return;
 	};
 	let r#type = cx.gs.units[unit].r#type;
-	if scenario::unit_type(cx.gs, r#type).actions[2] & build_city_bit == 0 {
+	if scenario::unit_type(cx.gs, r#type).actions[2] & BUILD_CITY_BIT == 0 {
 		return;
 	}
 	let territory = territory_under(cx, unit);
@@ -1099,7 +1099,7 @@ pub fn send_build_city(cx: &mut UiCx<'_>, unit: Option<UnitRef>) {
 			return;
 		}
 	}
-	if cx.gs.units[unit].status & Unit::founding_sent != 0 {
+	if cx.gs.units[unit].status & Unit::FOUNDING_SENT != 0 {
 		return;
 	}
 	let main = main_screen(cx);
@@ -1114,7 +1114,7 @@ pub fn send_build_city(cx: &mut UiCx<'_>, unit: Option<UnitRef>) {
 	message.y = u.y;
 	civ3_game::prefs::read_setup(&mut cx.rules(), 0);
 	(message.governor, message.build_never, message.build_often) = governor_of(cx);
-	cx.gs.units[unit].status |= Unit::founding_sent;
+	cx.gs.units[unit].status |= Unit::FOUNDING_SENT;
 	message.head.due_step = (cx.gs.mp_object.step as u32).wrapping_add(2);
 	send(cx, &mut message);
 }
@@ -1129,14 +1129,14 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 	// The wonder that makes its owner a candidate (BuildingCharacteristics'
 	// 0x2000, the United Nations, as `civ3_game::victory`'s election takes
 	// it) and the terrain of a lake, which counts as land.
-	const united_nations_flag: u32 = 0x2000;
-	const lake: i32 = 0xb;
+	const UNITED_NATIONS_FLAG: u32 = 0x2000;
+	const LAKE: i32 = 0xb;
 	// The owners' citizens and land, two arrays of 32 one after the other on
 	// the original's frame (0x38 and 0xb8): an owner past the 32 players,
 	// which the game never has, counts its citizens on into the land, as the
 	// original's does; a city's owner is a byte, so none counts past both.
 	let mut counts = [0i32; 0x20 + 0x100];
-	const land_at: usize = 0x20;
+	const LAND_AT: usize = 0x20;
 	let mut total_land = 0u32;
 	let mut total_people = 0u32;
 	{
@@ -1144,10 +1144,10 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 		let map = &gs.scenario.map;
 		for i in 0..u32::from(map.tile_count) {
 			let tile = &gs.tiles[map.tile(gs, i as i32)];
-			if tile.is_water() != 0 && tile.terrain_type() != lake {
+			if tile.is_water() != 0 && tile.terrain_type() != LAKE {
 				continue;
 			}
-			counts[land_at + usize::from(tile.get_territory())] += 1;
+			counts[LAND_AT + usize::from(tile.get_territory())] += 1;
 			total_land += 1;
 		}
 		for id in 0..=gs.city_list.last {
@@ -1162,16 +1162,16 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 		}
 	}
 	let people = |p: usize| counts[p];
-	let land = |p: usize| counts[land_at + p];
+	let land = |p: usize| counts[LAND_AT + p];
 	let in_game = |cx: &UiCx<'_>, p: usize| cx.gs.game.player_bits & bit(cx.gs.players[p].id) != 0;
 	let quarter = |total: u32| total as i32 / 4;
-	let mut candidates = [0u8; Player::count as usize];
+	let mut candidates = [0u8; Player::COUNT as usize];
 	let mut count = 0;
-	for p in 1..Player::count as usize {
+	for p in 1..Player::COUNT as usize {
 		if !in_game(cx, p) {
 			continue;
 		}
-		if Player::count_wonders_with_flag(cx.gs, p as i32, united_nations_flag, None) != 0
+		if Player::count_wonders_with_flag(cx.gs, p as i32, UNITED_NATIONS_FLAG, None) != 0
 			|| land(p) > quarter(total_land)
 			|| people(p) > quarter(total_people)
 		{
@@ -1185,7 +1185,7 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 		if count == 1 {
 			// The most populous other player in the game, where there is one.
 			let (mut most, mut other) = (0, -1);
-			for p in 1..Player::count as usize {
+			for p in 1..Player::COUNT as usize {
 				if !in_game(cx, p) || candidates[p] != 0 || people(p) <= most {
 					continue;
 				}
@@ -1200,10 +1200,10 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 		make(
 			cx,
 			&mut message.head,
-			UnElectionMessage::kind,
+			UnElectionMessage::KIND,
 			UnElectionMessage::size(),
 			0,
-			to_all,
+			TO_ALL,
 		);
 		message.candidates = candidates;
 		send_to_all(cx, &mut message);
@@ -1220,12 +1220,12 @@ pub fn save_game(cx: &mut UiCx<'_>) {
 	// The original's frame (0x00473040): the GUID at its bottom, the
 	// message above it and the dialog's path above that, which the calls
 	// keep.
-	const path_room: u32 = 0xfe;
-	const head_time: u32 = 0x4c80;
+	const PATH_ROOM: u32 = 0xfe;
+	const HEAD_TIME: u32 = 0x4c80;
 	if !is_multiplayer_host(cx.gs) {
 		return;
 	}
-	if crate::game::save::save_dialogs::save_file_dialog(cx, &mut path.chars, path_room) != 0 {
+	if crate::game::save::save_dialogs::save_file_dialog(cx, &mut path.chars, PATH_ROOM) != 0 {
 		return;
 	}
 	// strrchr's '\\': the name moved to the path's start, its bytes past
@@ -1248,14 +1248,14 @@ pub fn save_game(cx: &mut UiCx<'_>) {
 	make(
 		cx,
 		&mut message.head,
-		SaveGameMessage::kind,
+		SaveGameMessage::KIND,
 		SaveGameMessage::size(),
 		0,
-		to_all,
+		TO_ALL,
 	);
 	message.name.assign(path.view());
 	message.guid = guid;
-	message.head.time = head_time;
+	message.head.time = HEAD_TIME;
 	send_to_all(cx, &mut message);
 }
 
@@ -1278,7 +1278,7 @@ pub fn send_city_owner(cx: &mut UiCx<'_>, city: i32, player: i32) {
 pub fn send_end_turn(cx: &mut UiCx<'_>) {
 	let r#type = game_type(cx);
 	let mp = &cx.gs.mp_object;
-	if !((r#type != game_type_2 && mp.turn_begun != 0) || r#type == 0) {
+	if !((r#type != GAME_TYPE_2 && mp.turn_begun != 0) || r#type == 0) {
 		return;
 	}
 	if mp.waiting != 0 || mp.step.wrapping_sub(mp.end_turn_step) <= 2 {
@@ -1287,9 +1287,9 @@ pub fn send_end_turn(cx: &mut UiCx<'_>) {
 	cx.gs.mp_object.turn_begun = 0;
 	let mut message = made::<EndTurnMessage>(cx);
 	message.player = screen_player(cx);
-	send_message(cx, to_host, &mut message);
+	send_message(cx, TO_HOST, &mut message);
 	cx.gs.mp_object.end_turn_step = cx.gs.mp_object.step;
-	if game_type(cx) == game_type_1 {
+	if game_type(cx) == GAME_TYPE_1 {
 		let main = main_screen(cx);
 		MainScreen::select_unit(cx, main, None, 0);
 	}
@@ -1317,8 +1317,8 @@ pub fn send_production(cx: &mut UiCx<'_>, city: CityRef, r#type: i32, id: i32) {
 pub fn war_confirmed(cx: &mut UiCx<'_>, unit: UnitRef, direction: i32) -> bool {
 	// Into the territory of a player it is at peace with
 	// (can_move_to_adjacent_tile's 9).
-	const peace_territory: i32 = 9;
-	if Unit::can_move_to_adjacent_tile(&mut cx.rules(), unit, direction, false) != peace_territory {
+	const PEACE_TERRITORY: i32 = 9;
+	if Unit::can_move_to_adjacent_tile(&mut cx.rules(), unit, direction, false) != PEACE_TERRITORY {
 		return true;
 	}
 	let mut holders = TileHolders::default();
@@ -1348,11 +1348,11 @@ pub fn send_battle(cx: &mut UiCx<'_>, unit: Option<UnitRef>, direction: i32) {
 	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
 	use civ3_base::literals::source::*;
 	let why = match Unit::can_move_to_adjacent_tile(&mut cx.rules(), unit, direction, false) {
-		3 => Some(str_combatconquer),
-		4 => Some(str_landconquer),
-		5 | 6 => Some(str_notamphib),
-		7 => Some(str_noncombatant),
-		8 => Some(str_blitzlimit),
+		3 => Some(STR_COMBATCONQUER),
+		4 => Some(STR_LANDCONQUER),
+		5 | 6 => Some(STR_NOTAMPHIB),
+		7 => Some(STR_NONCOMBATANT),
+		8 => Some(STR_BLITZLIMIT),
 		_ => None,
 	};
 	if let Some(why) = why {
@@ -1426,7 +1426,7 @@ impl UnitPlace for UnitMessage {
 /// original's message is a block of the heap, whose allocation never fails
 /// here.
 fn send_unit_message<M: UnitPlace>(cx: &mut UiCx<'_>, unit: UnitRef, time: u32) {
-	if game_type(cx) != game_type_2 {
+	if game_type(cx) != GAME_TYPE_2 {
 		return;
 	}
 	let mut message = made::<M>(cx);
@@ -1452,7 +1452,7 @@ fn send_unit_message<M: UnitPlace>(cx: &mut UiCx<'_>, unit: UnitRef, time: u32) 
 		}
 	}
 	if cx.gs.mp_object.started() || kind_sent_before_start(message.head().kind) {
-		send_message(cx, to_all, &mut message);
+		send_message(cx, TO_ALL, &mut message);
 	}
 }
 
@@ -1469,7 +1469,7 @@ pub fn send_unit(cx: &mut UiCx<'_>, unit: UnitRef, mark: i32) {
 /// (0x00470bd0, mp_send_city) On the host of a game of type 2, a city's
 /// state. The second argument is not read.
 pub fn send_city(cx: &mut UiCx<'_>, city: i32, _unused: i32) {
-	if !is_multiplayer_host(cx.gs) || game_type(cx) != game_type_2 {
+	if !is_multiplayer_host(cx.gs) || game_type(cx) != GAME_TYPE_2 {
 		return;
 	}
 	let mut message = made::<CityMessage>(cx);
@@ -1477,14 +1477,14 @@ pub fn send_city(cx: &mut UiCx<'_>, city: i32, _unused: i32) {
 	let due = due_after(cx);
 	message.head.due_step = (cx.gs.mp_object.step as u32).wrapping_add(due as u32);
 	message.head.time = (city as u32).wrapping_add(50000);
-	send_message(cx, to_all, &mut message);
+	send_message(cx, TO_ALL, &mut message);
 }
 
 /// (0x00470a60, mp_send_step) On the host of a game of type 2, the step of
 /// the turn's upkeep, unless the held messages hold one; and the debugger's
 /// line of it, and the players' panel's bar.
 pub fn send_step(cx: &mut UiCx<'_>, time: i32) {
-	if !is_multiplayer_host(cx.gs) || game_type(cx) != game_type_2 {
+	if !is_multiplayer_host(cx.gs) || game_type(cx) != GAME_TYPE_2 {
 		return;
 	}
 	let mut message = made::<StepMessage>(cx);
@@ -1498,19 +1498,19 @@ pub fn send_step(cx: &mut UiCx<'_>, time: i32) {
 		if held_one {
 			break;
 		}
-		if crate::net::message::read_head(at).kind == MessageKind::step as u32 {
+		if crate::net::message::read_head(at).kind == MessageKind::Step as u32 {
 			held_one = true;
 		}
-		queue.next_of_kind(MessageKind::step);
+		queue.next_of_kind(MessageKind::Step);
 	}
 	if !held_one {
-		send_message(cx, to_all, &mut message);
+		send_message(cx, TO_ALL, &mut message);
 	}
 	// The debugger's line, in the original's frame (0x00470b6e).
 	let interval = due_after(cx);
 	let step = cx.gs.mp_object.step;
 	let line = sprintf(
-		str_faction_upkeep,
+		STR_FACTION_UPKEEP,
 		&[
 			Arg::Int(step as u32),
 			Arg::Int(interval as u32),
@@ -1533,7 +1533,7 @@ pub fn unit_needs_war(cx: &UiCx<'_>, unit: UnitRef, player: i32, hidden_too: boo
 	let gs = &*cx.gs;
 	let army = Unit::army_type(gs, unit);
 	let hidden =
-		|t: i32| scenario::unit_type(gs, t).has_ability(UnitType::hidden_nationality as i32);
+		|t: i32| scenario::unit_type(gs, t).has_ability(UnitType::HIDDEN_NATIONALITY as i32);
 	let r#type = gs.units[unit].r#type;
 	let hidden_unit = if army != -1 {
 		hidden(r#type) || hidden(army)
@@ -1568,8 +1568,8 @@ fn strike_holder(cx: &UiCx<'_>, unit: UnitRef, x: i32, y: i32) -> i32 {
 }
 
 /// The commands that mp_send_unit_command tells apart (units::can_perform_command's).
-const pillage_command: u32 = 0x1000_0008;
-const upgrade_command: u32 = 0x1000_0100;
+const PILLAGE_COMMAND: u32 = 0x1000_0008;
+const UPGRADE_COMMAND: u32 = 0x1000_0100;
 
 /// (0x004714c0, mp_send_unit_command) A unit's command, where it can perform
 /// it: a pillage shown to the others as the unit's action once any war it
@@ -1586,7 +1586,7 @@ pub fn send_unit_command(cx: &mut UiCx<'_>, unit: i32, command: u32) {
 	if !Unit::can_perform_command(&mut cx.rules(), u, command) {
 		return;
 	}
-	if command == pillage_command {
+	if command == PILLAGE_COMMAND {
 		let territory = territory_under(cx, u);
 		if unit_needs_war(cx, u, territory, false) {
 			let territory = territory_under(cx, u);
@@ -1600,7 +1600,7 @@ pub fn send_unit_command(cx: &mut UiCx<'_>, unit: i32, command: u32) {
 		crate::net::poll::send_message_to_all(cx, &mut action);
 		return;
 	}
-	if command == upgrade_command {
+	if command == UPGRADE_COMMAND {
 		let main = main_screen(cx);
 		if MainScreen::confirm_upgrade(cx, main, u) == 0 {
 			return;
@@ -1686,7 +1686,7 @@ pub fn send_air_action(cx: &mut UiCx<'_>, unit: i32, x: i32, y: i32, action: i32
 				if holder != -1 && !holder_war_confirmed(cx, u, holder) {
 					return;
 				}
-				if Unit::has_ability(cx.gs, u, UnitType::nuclear as i32)
+				if Unit::has_ability(cx.gs, u, UnitType::NUCLEAR as i32)
 					&& !Unit::prepare_nuke(&mut cx.rules(), u, x, y)
 				{
 					return;
@@ -1777,7 +1777,7 @@ pub fn send_audience(cx: &mut UiCx<'_>, asker: i32, asked: i32) {
 		cx,
 		popup,
 		&script,
-		crate::net::source_literals::str_mp_diploreject,
+		crate::net::source_literals::STR_MP_DIPLOREJECT,
 		-1,
 		None,
 		0x4000,

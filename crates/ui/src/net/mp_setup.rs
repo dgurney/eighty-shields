@@ -13,12 +13,12 @@
 use civ3_base::{Fields, FixedString};
 
 /// The number of the setup's slots.
-pub const slots: u32 = 8;
+pub const SLOTS: u32 = 8;
 
 // The game's type (mp_game_type): the main menu's hotseat and e-mail games;
 // the others are the lobby's.
-pub const hotseat: i32 = 3;
-pub const email: i32 = 4;
+pub const HOTSEAT: i32 = 3;
+pub const EMAIL: i32 = 4;
 
 // What the game starts from (`game_kind`, mp_game_kind): a new map, a
 // scenario of the host's, a saved game, or a scenario that the host checks
@@ -28,17 +28,17 @@ pub const email: i32 = 4;
 // labels 0x198 to 0x1a4 that the screen draws for it, 0x00488d6c), and new
 // map where the scenario's load fails (0x00485109) or the saved game's
 // choice is cancelled (0x0048570c).
-pub const new_map: i32 = 0;
-pub const scenario: i32 = 1;
-pub const saved_game: i32 = 2;
-pub const tournament: i32 = 3;
+pub const NEW_MAP: i32 = 0;
+pub const SCENARIO: i32 = 1;
+pub const SAVED_GAME: i32 = 2;
+pub const TOURNAMENT: i32 = 3;
 
 /// `civ3::mp_setup::MpSetup`, 0x390 bytes.
 #[derive(Fields, Clone, Debug, Default)]
 pub struct MpSetup {
 	/// 0x000, mp_game_type, a type (`hotseat`, `email`,...)
 	pub game_type: i32,
-	/// 0x004, mp_game_kind, a kind (`new_map`,...)
+	/// 0x004, mp_game_kind, a kind (`NEW_MAP`,...)
 	pub game_kind: i32,
 	/// 0x008, the rules' kind that the session's description gives its
 	/// game (MpGame::rules, 0x0048f9a5): the lobby's run clears it
@@ -114,7 +114,7 @@ pub struct MpSetup {
 }
 
 impl MpSetup {
-	pub const size: u32 = 0x390;
+	pub const SIZE: u32 = 0x390;
 }
 
 #[cfg(test)]
@@ -124,7 +124,7 @@ mod tests {
 
 	#[test]
 	fn layouts() {
-		assert_eq!(MpSetup::LAYOUT.size, MpSetup::size);
+		assert_eq!(MpSetup::LAYOUT.size, MpSetup::SIZE);
 		for (path, at) in [
 			("game_kind", 0x004),
 			("aridity", 0x00c),

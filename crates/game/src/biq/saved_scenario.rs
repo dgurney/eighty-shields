@@ -33,20 +33,20 @@ use civ3_io::file::{self, Disposition, FROM_START, READING, WRITING};
 use crate::biq::scenario_file::default_rules_loaded;
 use crate::engine::dataio::BlockOwner;
 use crate::engine::saved_fields::{read_saved_record, write_saved_record};
-use crate::scenario::{Scenario, scenario_block};
+use crate::scenario::{SCENARIO_BLOCK, Scenario};
 use crate::state::Cx;
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 
 /// The record's block, the scenario's at its address.
 fn owner() -> BlockOwner {
-	BlockOwner::Global(globals::scenario)
+	BlockOwner::Global(globals::SCENARIO)
 }
 
 /// The "BIC " record of `s` written at `bytes`: its bytes with the header.
 fn write_record(s: &mut Scenario, bytes: &mut [u8]) -> u32 {
 	let mut io = s.io;
-	let n = write_saved_record(&mut io, owner(), &*s, &scenario_block, bytes);
+	let n = write_saved_record(&mut io, owner(), &*s, &SCENARIO_BLOCK, bytes);
 	s.io = io;
 	n
 }
@@ -76,7 +76,7 @@ impl Scenario {
 		let s = &mut *cx.gs.scenario;
 		let folder = s.path.view().to_vec();
 		let mut io = s.io;
-		let n = read_saved_record(&mut io, owner(), s, &scenario_block, bytes);
+		let n = read_saved_record(&mut io, owner(), s, &SCENARIO_BLOCK, bytes);
 		s.io = io;
 		// The kind stays only for a whole record.
 		let mut kind = s.rules_kind;
@@ -107,9 +107,9 @@ impl Scenario {
 		let rules = if default_rules_loaded(&cx.gs.scenario) {
 			0
 		} else {
-			none
+			NONE
 		};
-		let mut mask = [rules, 0, none, none, none];
+		let mut mask = [rules, 0, NONE, NONE, NONE];
 		let path = cx.es.bic_out_tmp_name.get();
 		if Scenario::write_file(cx.gs, path, &mut mask) != 0 {
 			return 0;
@@ -157,7 +157,7 @@ impl Scenario {
 		}
 		let size = cx.gs.scenario.biq_size;
 		cx.gs.scenario.unknown_331 = 1;
-		let mask = [none, 0, none, none, none];
+		let mask = [NONE, 0, NONE, NONE, NONE];
 		if Scenario::load(cx, Some(path), None, &mask, 0) != 0 {
 			return 0;
 		}

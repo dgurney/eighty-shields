@@ -74,7 +74,7 @@ impl Tile {
 	/// clears after reading the record; not its unit (0x0c), unknown_06 or
 	/// unknown_21, which the record does not hold. Returns fseek's result.
 	pub fn write_biq(&mut self, file: &mut CrtFile) -> i32 {
-		self.version = Tile::current_version;
+		self.version = Tile::CURRENT_VERSION;
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.rivers);
 		w.one_field(&self.territory);
@@ -110,12 +110,12 @@ impl Tile {
 		old_version: bool,
 	) -> i32 {
 		// The reset's type: ocean.
-		const ocean: i32 = 0xd;
+		const OCEAN: i32 = 0xd;
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
-		Tile::reset(cx, tile, ocean);
+		Tile::reset(cx, tile, OCEAN);
 		let t = &mut cx.gs.tiles[tile];
-		let reset_terrain = t.flags[Tile::terrain];
+		let reset_terrain = t.flags[Tile::TERRAIN];
 		let _ = r.field_of(&mut t.rivers) && r.field_of(&mut t.territory);
 		let _ =
 			r.field_of(&mut t.resource) && r.field_of(&mut t.art) && r.field_of(&mut t.old_flags);
@@ -134,15 +134,15 @@ impl Tile {
 		let terrain_count = cx.gs.scenario.terrain_count;
 		let t = &mut cx.gs.tiles[tile];
 		let bound = if terrain_count == 0 {
-			Tile::any
+			Tile::ANY
 		} else {
 			terrain_count
 		};
 		if !t.has_valid_terrain(bound) {
-			t.flags[Tile::terrain] = reset_terrain;
+			t.flags[Tile::TERRAIN] = reset_terrain;
 			return -1;
 		}
-		t.version = Tile::current_version;
+		t.version = Tile::CURRENT_VERSION;
 		r.finish() as i32
 	}
 }
@@ -162,7 +162,7 @@ impl Map {
 		// reads, and the calls below it.
 		let mut w = RecordWriter::new(file);
 		let lookup = gs.scenario.map.capture_scenario_record();
-		let count = lookup.call(gs, Resource::tag, -1, None);
+		let count = lookup.call(gs, Resource::TAG, -1, None);
 		w.one_field(&count);
 		let map = &gs.scenario.map;
 		let n = count;
@@ -209,7 +209,7 @@ impl Map {
 	/// (0x005f41b0): where the file ends inside the count, its bytes the file
 	/// lacks are the address's. The calls are below five saved dwords.
 	pub fn read_biq(&mut self, file: &mut CrtFile) -> i32 {
-		let mut count: u32 = globals::map;
+		let mut count: u32 = globals::MAP;
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		if r.field_of(&mut count) {

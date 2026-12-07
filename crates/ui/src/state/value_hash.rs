@@ -71,7 +71,7 @@ pub fn interface_tail(h: &mut Hasher<'_>, ui: &InterfaceState) {
 	// Back removes the golden-age row from the event list (0x0058f950).
 	// Track the list contents' count while Summary Replay is open.
 	let replay = ui.replay_screen.id;
-	if ui.windows.window(replay).style & Window::open_style != 0 {
+	if ui.windows.window(replay).style & Window::OPEN_STYLE != 0 {
 		let events = ui.windows.part::<ReplayScreen>(replay).events.id;
 		let count = ui.windows.part::<ListBoxBase>(events).rows.list.count;
 		h.field("summary_replay_event_count", &count);
@@ -79,7 +79,7 @@ pub fn interface_tail(h: &mut Hasher<'_>, ui: &InterfaceState) {
 	// Reopening the lobby's Filters screen loads the checked boxes and
 	// ping cap that Apply kept (0x0047d580, 0x0047b850).
 	let filters = ui.mp_filters.id;
-	if ui.windows.window(filters).style & Window::open_style != 0 {
+	if ui.windows.window(filters).style & Window::OPEN_STYLE != 0 {
 		let f = ui.windows.part::<MpFilters>(filters);
 		h.field("mp_filter_boxes", &f.checked);
 		h.field("mp_filter_ping", &f.ping);
@@ -113,7 +113,7 @@ mod tests {
 
 	/// Expected dump lines emitted by the interface value-hash tail for the
 	/// test windows below.
-	const expected: [&str; 35] = [
+	const EXPECTED: [&str; 35] = [
 		"received_chat.sender = 6",
 		"received_chat.text = \"message 11\"",
 		"received_chat.sender = 6",
@@ -152,7 +152,7 @@ mod tests {
 	];
 
 	/// The child's environment variable, which runs the tail.
-	const child: &str = "CIV3R_INTERFACE_TAIL_CHILD";
+	const CHILD: &str = "CIV3R_INTERFACE_TAIL_CHILD";
 
 	/// Checks the interface value-hash tail for the main GUI chat log
 	/// (senders -1, 6, 13, 20, 27, and 34; next slot 10), an open Summary
@@ -161,7 +161,7 @@ mod tests {
 	/// the test re-executes itself in a child process with that variable set.
 	#[test]
 	fn tail_as_the_cpp() {
-		if std::env::var_os(child).is_none() {
+		if std::env::var_os(CHILD).is_none() {
 			let output = std::process::Command::new(std::env::current_exe().unwrap())
 				.args([
 					"--exact",
@@ -169,7 +169,7 @@ mod tests {
 					"--nocapture",
 					"--test-threads=1",
 				])
-				.env(child, "1")
+				.env(CHILD, "1")
 				.env("CIV3R_HASH_CHAT", "1")
 				.output()
 				.unwrap();
@@ -191,11 +191,11 @@ mod tests {
 			g.messages[k].assign(format!("message {k}").as_bytes());
 		}
 		let replay = ui.replay_screen.id;
-		ui.windows.window_mut(replay).style |= Window::open_style;
+		ui.windows.window_mut(replay).style |= Window::OPEN_STYLE;
 		let events = ui.windows.part::<ReplayScreen>(replay).events.id;
 		ui.windows.part_mut::<ListBoxBase>(events).rows.list.count = 5;
 		let filters = ui.mp_filters.id;
-		ui.windows.window_mut(filters).style |= Window::open_style;
+		ui.windows.window_mut(filters).style |= Window::OPEN_STYLE;
 		let f = ui.windows.part_mut::<MpFilters>(filters);
 		for k in 0..15 {
 			f.checked[k] = u8::from(k % 3 == 0);
@@ -206,6 +206,6 @@ mod tests {
 		interface_tail(&mut h, &ui);
 		drop(h);
 		let text = String::from_utf8(dump).unwrap();
-		assert_eq!(text.lines().collect::<Vec<_>>(), expected);
+		assert_eq!(text.lines().collect::<Vec<_>>(), EXPECTED);
 	}
 }

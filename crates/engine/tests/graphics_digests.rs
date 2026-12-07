@@ -54,7 +54,7 @@ fn decode_pcx8(file: &[u8], first: u32) -> (u32, u32, Vec<u8>) {
 	let pitch = (width + 3) & !3;
 	let mut pixels = vec![0u8; (pitch * height) as usize];
 	decode_runs(
-		&file[PcxHeader::size as usize..],
+		&file[PcxHeader::SIZE as usize..],
 		&mut pixels,
 		0,
 		line,
@@ -145,8 +145,8 @@ fn explosion_shade_tables() {
 /// and its player attached, of a cache where `cache` asks.
 fn open_flc(es: &mut EngineState, mut bytes: Vec<u8>, cache: u32) -> civ3_engine::flc::FlcRef {
 	let mut header = FlcHeader::read(&bytes);
-	if header.creator != FlcHeader::civ3_creator {
-		header.civ3_58 = FlcHeader::made_up_58;
+	if header.creator != FlcHeader::CIV3_CREATOR {
+		header.civ3_58 = FlcHeader::MADE_UP_58;
 		header.frames_per_direction = header.frames;
 		header.directions = 1;
 		header.civ3_5c = 0;
@@ -154,7 +154,7 @@ fn open_flc(es: &mut EngineState, mut bytes: Vec<u8>, cache: u32) -> civ3_engine
 		header.top = 0;
 		header.sprite_width = header.width;
 		header.sprite_height = header.height;
-		header.creator = FlcHeader::civ3_creator;
+		header.creator = FlcHeader::CIV3_CREATOR;
 		header.write(&mut bytes);
 	}
 	let flc = es.flcs.insert(Flc::new());
@@ -214,7 +214,7 @@ fn flc_frames() {
 		),
 		(
 			"Art/Units/warrior/warriorDefault.flc",
-			Flc::cache,
+			Flc::CACHE,
 			0,
 			2,
 			0,

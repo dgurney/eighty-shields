@@ -3,13 +3,7 @@
 #![forbid(unsafe_code)]
 // Functions keep the original's parameters, read or not.
 #![allow(unused_variables)]
-// Names keep the original symbols' spelling.
-#![allow(
-	non_camel_case_types,
-	non_upper_case_globals,
-	non_snake_case,
-	clippy::module_inception
-)]
+#![allow(clippy::module_inception)]
 
 pub mod animation;
 pub mod arena;

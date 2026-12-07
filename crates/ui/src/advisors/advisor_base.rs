@@ -24,11 +24,11 @@ use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
 pub(crate) mod source_literals {
-	civ3_base::string!(pub str_mouseoverleft = b"mouseoverleft");
+	civ3_base::string!(pub STR_MOUSEOVERLEFT = b"mouseoverleft");
 }
 
 /// "More"
-const label_more: u32 = 0x4a0;
+const LABEL_MORE: u32 = 0x4a0;
 
 fn now() -> u32 {
 	timer::milliseconds()
@@ -90,8 +90,8 @@ impl Advisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(advisor_vtable),
-			civ3_base::vtable!(advisor_part_vtable),
+			civ3_base::vtable!(ADVISOR_VTABLE),
+			civ3_base::vtable!(ADVISOR_PART_VTABLE),
 		);
 	}
 
@@ -101,8 +101,8 @@ impl Advisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(advisor_vtable),
-			civ3_base::vtable!(advisor_part_vtable),
+			civ3_base::vtable!(ADVISOR_VTABLE),
+			civ3_base::vtable!(ADVISOR_PART_VTABLE),
 		);
 		let mut sprite = std::mem::take(&mut cx.ui.windows.part_mut::<Advisor>(id).sprite);
 		sprite.destruct(cx.es);
@@ -150,7 +150,7 @@ impl Advisor {
 		}
 		advisor.mouse_away = 0;
 		if feedback_on(cx.es) != 0 {
-			feedback_play(source_literals::str_mouseoverleft.get());
+			feedback_play(source_literals::STR_MOUSEOVERLEFT.get());
 		}
 	}
 
@@ -207,7 +207,7 @@ impl Advisor {
 			.part_mut::<Form>(id)
 			.surface
 			.set_font(cx.es, more, None, None, None);
-		let label = civ3_game::state::labels::get(cx.gs, cx.es, label_more).map(<[u8]>::to_vec);
+		let label = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_MORE).map(<[u8]>::to_vec);
 		append_to_temp(cx, label.as_deref());
 		let text = cx.es.temp_str.view().to_vec();
 		let width = Surface::text_width(cx, surface, Some(&text));

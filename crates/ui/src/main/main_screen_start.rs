@@ -21,8 +21,8 @@ use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_intro_movie: &[u8] = b"Art\\Movies\\CivComplete.bik";
-	pub const str_play_intro: &[u8] = b"PlayIntro";
+	pub const STR_INTRO_MOVIE: &[u8] = b"Art\\Movies\\CivComplete.bik";
+	pub const STR_PLAY_INTRO: &[u8] = b"PlayIntro";
 }
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
@@ -50,7 +50,7 @@ impl MainScreen {
 		if cx.ui.net.mp_join_pending != 0 {
 			return;
 		}
-		if civ3_game::prefs::read_int(&mut cx.rules(), source_literals::str_play_intro, 1, 0) != 1 {
+		if civ3_game::prefs::read_int(&mut cx.rules(), source_literals::STR_PLAY_INTRO, 1, 0) != 1 {
 			return;
 		}
 		let mut path = FixedString::<0x110>::new();
@@ -61,7 +61,7 @@ impl MainScreen {
 		let mut movie = MoviePlayer::new();
 		movie.window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
 		let source =
-			Scenario::resolve(&mut cx.rules(), source_literals::str_intro_movie, false).to_vec();
+			Scenario::resolve(&mut cx.rules(), source_literals::STR_INTRO_MOVIE, false).to_vec();
 		path.assign(&source);
 		pump_messages_idle(cx);
 		Form::clear(cx, id, 0x8000_0000);

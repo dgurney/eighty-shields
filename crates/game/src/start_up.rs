@@ -1,6 +1,6 @@
 //! The scenario's start-up.
 
-use civ3_base::literals::source::{str_map_zoom, str_no_sound};
+use civ3_base::literals::source::{STR_MAP_ZOOM, STR_NO_SOUND};
 
 use crate::biq::flavor::Flavors;
 use crate::id_list::{IdList, IdSlot, ListItem};
@@ -12,9 +12,9 @@ use crate::state::{Cx, GameState};
 use crate::unit::{TileUnitSlot, TileUnits};
 
 // The slots each list by id starts with.
-const list_capacity: i32 = 100;
+const LIST_CAPACITY: i32 = 100;
 // The key that, held at start-up, leaves the sound off (Win32's VK_SHIFT).
-const vk_shift: u32 = 0x10;
+const VK_SHIFT: u32 = 0x10;
 
 /// A list by id made anew as the start-up inlines it: its old slots, with
 /// their objects handed to the deferred deletion (id_list_clear's 1),
@@ -28,8 +28,8 @@ fn make_anew<H: ListItem>(gs: &mut GameState, list: fn(&mut GameState) -> &mut I
 		l.clear(&mut gs.deferred_deletions, true);
 		l.slots = None;
 	}
-	l.capacity = list_capacity;
-	l.slots = Some(vec![IdSlot::EMPTY; list_capacity as usize]);
+	l.capacity = LIST_CAPACITY;
+	l.slots = Some(vec![IdSlot::EMPTY; LIST_CAPACITY as usize]);
 	l.free_head = -1;
 	l.free_count = 0;
 	l.last = -1;
@@ -75,9 +75,9 @@ impl Scenario {
 			return true;
 		}
 		prefs::read_setup(cx, 0);
-		cx.gs.scenario.map_zoomed = u8::from(prefs::read_int(cx, str_map_zoom, 0, 0) != 0);
-		if !cx.ui.is_key_down(cx.gs, cx.es, vk_shift)
-			&& prefs::read_int(cx, str_no_sound, 0, 0) == 0
+		cx.gs.scenario.map_zoomed = u8::from(prefs::read_int(cx, STR_MAP_ZOOM, 0, 0) != 0);
+		if !cx.ui.is_key_down(cx.gs, cx.es, VK_SHIFT)
+			&& prefs::read_int(cx, STR_NO_SOUND, 0, 0) == 0
 		{
 			// The sound system's kind is written through its address, which
 			// the call is lent as a copy and gives back.
@@ -89,9 +89,9 @@ impl Scenario {
 		make_anew(cx.gs, |gs| &mut gs.unit_list.0);
 		// The tiles' units, whose slots hold values rather than objects.
 		let tile_units = &mut cx.gs.tile_units;
-		tile_units.capacity = list_capacity;
+		tile_units.capacity = LIST_CAPACITY;
 		tile_units.no_unit = -1;
-		tile_units.slots = Some(vec![TileUnitSlot::default(); list_capacity as usize]);
+		tile_units.slots = Some(vec![TileUnitSlot::default(); LIST_CAPACITY as usize]);
 		tile_units.reset();
 		make_anew(cx.gs, |gs| &mut gs.city_list.0);
 		make_anew(cx.gs, |gs| &mut gs.colony_list.0);
@@ -103,10 +103,10 @@ impl Scenario {
 			deferred_deletions,
 			..
 		} = &mut *cx.gs;
-		outpost_list.reset(deferred_deletions, list_capacity);
-		victory_location_list.reset(deferred_deletions, list_capacity);
+		outpost_list.reset(deferred_deletions, LIST_CAPACITY);
+		victory_location_list.reset(deferred_deletions, LIST_CAPACITY);
 		cx.ui.start_up_advisor_words();
-		for p in 0..Player::count {
+		for p in 0..Player::COUNT {
 			cx.gs.players[p as usize].id = p as i32;
 		}
 		Flavors::reset(cx);

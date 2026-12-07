@@ -112,7 +112,7 @@ pub struct TechTree {
 }
 
 impl TechTree {
-	pub const size: u32 = 0x33ec;
+	pub const SIZE: u32 = 0x33ec;
 }
 
 impl WindowClass for TechTree {

@@ -24,7 +24,7 @@ use crate::state::UiCx;
 
 /// The event hook (0x98 in the window) that a choice plays: list_box_chosen
 /// (0x006187e0)'s sound.
-const choice_hook: usize = 33;
+const CHOICE_HOOK: usize = 33;
 
 fn parent_of(cx: &UiCx<'_>, id: WindowId) -> Option<WindowId> {
 	cx.ui.windows.window(id).parent
@@ -49,7 +49,7 @@ impl Control {
 	pub fn parent_slot_20(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
 		let window = cx.ui.windows.window(id);
 		let parent = window.parent;
-		if window.flags & ListBox::flag_40 == 0 {
+		if window.flags & ListBox::FLAG_40 == 0 {
 			return None;
 		}
 		let parent = parent?;
@@ -65,7 +65,7 @@ impl Control {
 	) -> Option<WindowId> {
 		let window = cx.ui.windows.window(id);
 		let parent = window.parent;
-		if window.flags & ListBox::flag_40 == 0 {
+		if window.flags & ListBox::FLAG_40 == 0 {
 			return bar;
 		}
 		let Some(parent) = parent else {
@@ -160,7 +160,7 @@ pub fn list_box_chosen(cx: &mut UiCx<'_>, form: WindowId, _: u32, _: u32) {
 	let id = list_box_selected_id(cx, form);
 	dispatch::list_row_notice(cx, again, id, notice);
 	let parent = parent_of(cx, form).expect("the box's parent");
-	if let Some(hook) = cx.ui.windows.window(parent).event_hooks[choice_hook] {
+	if let Some(hook) = cx.ui.windows.window(parent).event_hooks[CHOICE_HOOK] {
 		SoundProxy::play(cx.es, hook);
 	}
 }
@@ -168,7 +168,7 @@ pub fn list_box_chosen(cx: &mut UiCx<'_>, form: WindowId, _: u32, _: u32) {
 /// The wheel: the box of one column scrolled by a row, up for a positive
 /// `delta`, and redrawn.
 pub fn list_box_wheel(cx: &mut UiCx<'_>, form: WindowId, delta: i32, _: u32, _: u32) {
-	if cx.ui.windows.window(form).flags & ListBox::scrolls_down == 0 {
+	if cx.ui.windows.window(form).flags & ListBox::SCROLLS_DOWN == 0 {
 		return;
 	}
 	let b = cx.ui.windows.part_mut::<ListBox>(form);

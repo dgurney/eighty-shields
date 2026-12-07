@@ -13,7 +13,7 @@ use civ3_game::biq::building::civilopedia_kind;
 use civ3_game::city::{City, CityRef};
 use civ3_game::labels;
 use civ3_game::map::occupancy::count_units_at;
-use civ3_game::net::message::{MessageHead, MessageKind, guaranteed, to_all};
+use civ3_game::net::message::{GUARANTEED, MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::scenario;
 use civ3_game::unit::{Unit, UnitRef};
@@ -36,17 +36,17 @@ use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::main_screen::MainScreen;
 use crate::popup::{GamePopup, Popup};
 use crate::source_literals::{
-	str_gcon_commerce, str_gcon_culture, str_gcon_food, str_gcon_happy_faces, str_gcon_maintenance,
-	str_gcon_research, str_gcon_resources_luxury, str_gcon_resources_strategic, str_gcon_shields,
+	STR_GCON_COMMERCE, STR_GCON_CULTURE, STR_GCON_FOOD, STR_GCON_HAPPY_FACES, STR_GCON_MAINTENANCE,
+	STR_GCON_RESEARCH, STR_GCON_RESOURCES_LUXURY, STR_GCON_RESOURCES_STRATEGIC, STR_GCON_SHIELDS,
 };
 use crate::state::UiCx;
 
-const str_gcon_corruption: &[u8] = b"GCON_Corruption";
-const str_gcon_hurry_production: &[u8] = b"GCON_Hurry_Production";
-const str_gcon_moods: &[u8] = b"GCON_Moods";
-const str_gcon_pollution: &[u8] = b"GCON_Pollution";
-const str_improvement_scrap: &[u8] = b"IMPROVEMENT_SCRAP";
-const str_s_colon_s: &[u8] = b"%s: %s";
+const STR_GCON_CORRUPTION: &[u8] = b"GCON_Corruption";
+const STR_GCON_HURRY_PRODUCTION: &[u8] = b"GCON_Hurry_Production";
+const STR_GCON_MOODS: &[u8] = b"GCON_Moods";
+const STR_GCON_POLLUTION: &[u8] = b"GCON_Pollution";
+const STR_IMPROVEMENT_SCRAP: &[u8] = b"IMPROVEMENT_SCRAP";
+const STR_S_COLON_S: &[u8] = b"%s: %s";
 
 /// The player's city, or another's for anyone outside a network game with
 /// the debug bits' 4, which a network game clears.
@@ -66,9 +66,9 @@ fn open_pedia(cx: &mut UiCx<'_>, key: &[u8]) {
 /// that go out in any state of it.
 fn send(cx: &mut UiCx<'_>, kind: MessageKind, size: u32, fields: &[u8]) {
 	let mut head = MessageHead::default();
-	crate::net::message::make(cx, &mut head, kind, size, 0, to_all);
+	crate::net::message::make(cx, &mut head, kind, size, 0, TO_ALL);
 	if cx.gs.mp_object.started() {
-		crate::net::layer_state::message_send(cx, to_all, &mut head, fields, guaranteed);
+		crate::net::layer_state::message_send(cx, TO_ALL, &mut head, fields, GUARANTEED);
 	}
 }
 
@@ -76,25 +76,25 @@ fn send(cx: &mut UiCx<'_>, kind: MessageKind, size: u32, fields: &[u8]) {
 /// MainScreen::issue_command take them (UnitType's actions' word in the top
 /// 4 bits, the action's bit below): fortify and disband, of the orders,
 /// and upgrade, of the special actions.
-const fortify_command: u32 = 4;
-const disband_command: u32 = 8;
-const upgrade_command: u32 = 0x10000100;
+const FORTIFY_COMMAND: u32 = 4;
+const DISBAND_COMMAND: u32 = 8;
+const UPGRADE_COMMAND: u32 = 0x10000100;
 
 // The ids of the units' menu's items (MenuItem::id), and of its separator.
-const wake: i32 = 0;
-const fortify: i32 = 1;
-const disband: i32 = 2;
-const upgrade: i32 = 3;
-const separator: i32 = 0x270f;
+const WAKE: i32 = 0;
+const FORTIFY: i32 = 1;
+const DISBAND: i32 = 2;
+const UPGRADE: i32 = 3;
+const SEPARATOR: i32 = 0x270f;
 
 // The ids of the improvement's menu's items: its sale and its Civilopedia
 // entries, the improvement's, its happy faces', its culture's and its
 // maintenance's.
-const sell: i32 = 0;
-const improvement_entry: i32 = 1;
-const happy_faces_entry: i32 = 2;
-const culture_entry: i32 = 3;
-const maintenance_entry: i32 = 4;
+const SELL: i32 = 0;
+const IMPROVEMENT_ENTRY: i32 = 1;
+const HAPPY_FACES_ENTRY: i32 = 2;
+const CULTURE_ENTRY: i32 = 3;
+const MAINTENANCE_ENTRY: i32 = 4;
 
 /// The network's message of a tile of the city's worked or not
 /// (0x00471940, with the tile's index among its 21), sent where the
@@ -108,7 +108,7 @@ pub fn mp_send_work_tile(cx: &mut UiCx<'_>, city: CityRef, index: i32) {
 	fields.extend(owner.to_le_bytes());
 	fields.extend(index.to_le_bytes());
 	fields.extend(id.to_le_bytes());
-	send(cx, MpWorkTile::kind, 0x3c, &fields);
+	send(cx, MpWorkTile::KIND, 0x3c, &fields);
 }
 
 /// An improvement sold (0x004747f0).
@@ -117,12 +117,12 @@ pub fn mp_send_sell_improvement(cx: &mut UiCx<'_>, city: i32, building: i32, fla
 	fields.extend(city.to_le_bytes());
 	fields.extend(building.to_le_bytes());
 	fields.extend([flag as u8, 0, 0, 0]);
-	send(cx, MpSellImprovement::kind, 0x3c, &fields);
+	send(cx, MpSellImprovement::KIND, 0x3c, &fields);
 }
 
 /// The queue emptied (0x00474e60).
 pub fn mp_send_clear_queue(cx: &mut UiCx<'_>, city: i32) {
-	send(cx, MpClearQueue::kind, 0x34, &city.to_le_bytes());
+	send(cx, MpClearQueue::KIND, 0x34, &city.to_le_bytes());
 }
 
 impl CityForm {
@@ -253,26 +253,26 @@ impl CityForm {
 		match region {
 			3 => {
 				if cx.gs.cities[city].yields[1] != 0 {
-					return open_pedia(cx, str_gcon_corruption);
+					return open_pedia(cx, STR_GCON_CORRUPTION);
 				}
 			}
 			7 => {
 				if cx.gs.cities[city].yields[2] != 0 {
-					return open_pedia(cx, str_gcon_corruption);
+					return open_pedia(cx, STR_GCON_CORRUPTION);
 				}
 			}
-			8 => return open_pedia(cx, str_gcon_food),
-			9 => return open_pedia(cx, str_gcon_shields),
-			10 => return open_pedia(cx, civ3_base::literals::source::str_gcon_treasury),
-			11 => return open_pedia(cx, str_gcon_research),
-			12 => return open_pedia(cx, str_gcon_happy_faces),
+			8 => return open_pedia(cx, STR_GCON_FOOD),
+			9 => return open_pedia(cx, STR_GCON_SHIELDS),
+			10 => return open_pedia(cx, civ3_base::literals::source::STR_GCON_TREASURY),
+			11 => return open_pedia(cx, STR_GCON_RESEARCH),
+			12 => return open_pedia(cx, STR_GCON_HAPPY_FACES),
 			_ => {}
 		}
 		let mut citizens = rect(form(cx, id).citizens_box);
 		if contains(&citizens, x, y) {
 			let index = city_citizen_at(cx, city, x, y, &mut citizens);
 			let _ = cx.gs.cities[city].citizens.object(index);
-			return open_pedia(cx, str_gcon_moods);
+			return open_pedia(cx, STR_GCON_MOODS);
 		}
 		if contains(&rect(form(cx, id).units_box), x, y) {
 			let row = CityForm::unit_row_at(cx, id, x, y);
@@ -283,7 +283,7 @@ impl CityForm {
 			}
 		}
 		if contains(&rect(form(cx, id).culture_box), x, y) {
-			open_pedia(cx, str_gcon_culture);
+			open_pedia(cx, STR_GCON_CULTURE);
 		}
 		let inside = |l: i32, t: i32, r: i32, b: i32| {
 			contains(
@@ -298,7 +298,7 @@ impl CityForm {
 			)
 		};
 		if inside(left, top, left + 0x12e, top + 0x57) {
-			return open_pedia(cx, str_gcon_resources_strategic);
+			return open_pedia(cx, STR_GCON_RESOURCES_STRATEGIC);
 		}
 		if inside(
 			left + 0x9c,
@@ -307,25 +307,25 @@ impl CityForm {
 			top + 0x1fe + 0xcc,
 		) {
 			if x > left + 0xd6 && x < left + 0x10e {
-				return open_pedia(cx, str_gcon_happy_faces);
+				return open_pedia(cx, STR_GCON_HAPPY_FACES);
 			}
-			return open_pedia(cx, str_gcon_resources_luxury);
+			return open_pedia(cx, STR_GCON_RESOURCES_LUXURY);
 		}
 		let (commerce, units) = (form(cx, id).commerce_box, form(cx, id).units_box);
 		if inside(commerce[0], commerce[1], left + 0x300, units[1]) {
-			return open_pedia(cx, str_gcon_commerce);
+			return open_pedia(cx, STR_GCON_COMMERCE);
 		}
 		if inside(left + 0x11a, top + 0x1fe, left + 0x38e, top + 0x22c) {
-			return open_pedia(cx, str_gcon_shields);
+			return open_pedia(cx, STR_GCON_SHIELDS);
 		}
 		if inside(left + 0x11a, top + 0x22e, left + 0x383, top + 0x25c) {
-			return open_pedia(cx, str_gcon_food);
+			return open_pedia(cx, STR_GCON_FOOD);
 		}
 		if inside(left + 0x9b, top + 0x2cb, left + 0x118, top + 0x2ff) {
-			return open_pedia(cx, str_gcon_pollution);
+			return open_pedia(cx, STR_GCON_POLLUTION);
 		}
 		if contains(&rect(form(cx, id).hurry_box), x, y) {
-			open_pedia(cx, str_gcon_hurry_production);
+			open_pedia(cx, STR_GCON_HURRY_PRODUCTION);
 		}
 	}
 
@@ -405,64 +405,64 @@ impl CityForm {
 					!= Some(unit)
 			{
 				let text = form(cx, id).garrison_texts[1].clone();
-				add(cx, wake, text);
+				add(cx, WAKE, text);
 				any = true;
 				items = 1;
 			}
-			if cx.gs.units[unit].state != 1 && can(cx, fortify_command) {
+			if cx.gs.units[unit].state != 1 && can(cx, FORTIFY_COMMAND) {
 				let text = form(cx, id).garrison_texts[2].clone();
-				add(cx, fortify, text);
+				add(cx, FORTIFY, text);
 				any = true;
 				items += 1;
 			}
-			if can(cx, disband_command) {
+			if can(cx, DISBAND_COMMAND) {
 				let text = form(cx, id).garrison_texts[3].clone();
-				add(cx, disband, text);
+				add(cx, DISBAND, text);
 				any = true;
 				items += 1;
 			}
-			if can(cx, upgrade_command) {
+			if can(cx, UPGRADE_COMMAND) {
 				if any {
-					ContextMenu::add_separator(cx, menu, separator);
+					ContextMenu::add_separator(cx, menu, SEPARATOR);
 				}
 				cx.es.temp_str.data_mut()[0] = 0;
 				let label = form(cx, id).garrison_texts[4].clone().unwrap_or_default();
 				cx.es.temp_append(&label);
 				cx.es
-					.temp_append(civ3_base::literals::source::str_space.get());
+					.temp_append(civ3_base::literals::source::STR_SPACE.get());
 				let r#type = Unit::upgrade_type(cx.gs, unit);
 				let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 				cx.es.temp_append(&name);
 				let text = cx.es.temp_str.view().to_vec();
-				add(cx, upgrade, Some(text));
+				add(cx, UPGRADE, Some(text));
 				items += 1;
 			}
 			if items != 0 {
 				ContextMenu::run_at(cx, menu, x, y, None);
 				let chosen = ContextMenu::get_chosen(cx, menu);
-				if chosen < ContextMenu::capacity && chosen >= 0 {
+				if chosen < ContextMenu::CAPACITY && chosen >= 0 {
 					let issue = |cx: &mut UiCx<'_>, command: u32| {
 						let main = cx.ui.main_screen.id;
 						MainScreen::issue_command(cx, main, command, Some(unit));
 					};
 					let item = cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id;
 					match item {
-						wake => {
+						WAKE => {
 							if is_multiplayer(cx.gs) {
 								crate::net::senders::unit_wake(cx, unit);
 							} else {
 								Unit::select(&mut cx.rules(), unit);
 							}
 						}
-						fortify => {
+						FORTIFY => {
 							if is_multiplayer(cx.gs) {
 								let uid = cx.gs.units[unit].id;
-								crate::net::senders::send_unit_command(cx, uid, fortify_command);
+								crate::net::senders::send_unit_command(cx, uid, FORTIFY_COMMAND);
 							} else {
-								issue(cx, fortify_command);
+								issue(cx, FORTIFY_COMMAND);
 							}
 						}
-						disband => {
+						DISBAND => {
 							if is_multiplayer(cx.gs) {
 								let main = cx.ui.main_screen.id;
 								if MainScreen::confirm_disband(cx, main, unit) != 0 {
@@ -470,17 +470,17 @@ impl CityForm {
 									crate::net::senders::send_unit_command(
 										cx,
 										uid,
-										disband_command,
+										DISBAND_COMMAND,
 									);
 								}
 							} else {
-								issue(cx, disband_command);
+								issue(cx, DISBAND_COMMAND);
 								// Its rows back to the first, as the scroll bar's
 								// change to 0 would.
 								dispatch::scroll_moved(cx, id, 0, 0);
 							}
 						}
-						upgrade => {
+						UPGRADE => {
 							if is_multiplayer(cx.gs) {
 								let main = cx.ui.main_screen.id;
 								if MainScreen::confirm_upgrade(cx, main, unit) != 0 {
@@ -488,11 +488,11 @@ impl CityForm {
 									crate::net::senders::send_unit_command(
 										cx,
 										uid,
-										upgrade_command,
+										UPGRADE_COMMAND,
 									);
 								}
 							} else {
-								issue(cx, upgrade_command);
+								issue(cx, UPGRADE_COMMAND);
 							}
 						}
 						_ => {}
@@ -524,9 +524,9 @@ impl CityForm {
 		// A choice of "Civilopedia: <name>", the name the improvement's or
 		// the Civilopedia entry's of a key.
 		let pedia_choice = |cx: &mut UiCx<'_>, item: i32, name: Option<Vec<u8>>| {
-			let civilopedia = labels_text(cx, labels::civilopedia);
+			let civilopedia = labels_text(cx, labels::CIVILOPEDIA);
 			let text = sprintf(
-				str_s_colon_s,
+				STR_S_COLON_S,
 				&[
 					Arg::Text(civilopedia.as_deref()),
 					Arg::Text(name.as_deref()),
@@ -545,41 +545,41 @@ impl CityForm {
 		let b = building as u32;
 		let city = shown_city(cx, id);
 		if City::has_unprotected_improvement(cx.gs, city, b as i32) {
-			let text = labels_text(cx, labels::sell);
-			add(cx, sell, text);
+			let text = labels_text(cx, labels::SELL);
+			add(cx, SELL, text);
 		}
 		cx.es.temp_str.data_mut()[0] = 0;
-		let civilopedia = labels_text(cx, labels::civilopedia);
+		let civilopedia = labels_text(cx, labels::CIVILOPEDIA);
 		let name = scenario::building(cx.gs, b as i32).name.view().to_vec();
 		let text = sprintf(
-			str_s_colon_s,
+			STR_S_COLON_S,
 			&[Arg::Text(civilopedia.as_deref()), Arg::from(&name[..])],
 		);
 		cx.es.temp_str.assign_truncated(&text);
 		let text = cx.es.temp_str.view().to_vec();
-		add(cx, improvement_entry, Some(text));
+		add(cx, IMPROVEMENT_ENTRY, Some(text));
 		let record = scenario::building(cx.gs, b as i32).clone();
 		if record.happy_all_cities > 0 || record.happy > 0 {
-			let name = entry_name(cx, str_gcon_happy_faces);
-			pedia_choice(cx, happy_faces_entry, name);
+			let name = entry_name(cx, STR_GCON_HAPPY_FACES);
+			pedia_choice(cx, HAPPY_FACES_ENTRY, name);
 		}
 		if record.maintenance > 0 {
-			let name = entry_name(cx, str_gcon_maintenance);
-			pedia_choice(cx, maintenance_entry, name);
+			let name = entry_name(cx, STR_GCON_MAINTENANCE);
+			pedia_choice(cx, MAINTENANCE_ENTRY, name);
 		}
 		if record.culture > 0 {
-			let name = entry_name(cx, str_gcon_culture);
-			pedia_choice(cx, culture_entry, name);
+			let name = entry_name(cx, STR_GCON_CULTURE);
+			pedia_choice(cx, CULTURE_ENTRY, name);
 		}
 		Window::from_pointer(cx, id, &mut pointer_x, &mut pointer_y);
 		ContextMenu::run_at(cx, menu, pointer_x, pointer_y, None);
 		let chosen = ContextMenu::get_chosen(cx, menu);
-		if !(chosen < ContextMenu::capacity && chosen >= 0) {
+		if !(chosen < ContextMenu::CAPACITY && chosen >= 0) {
 			return;
 		}
 		let item = cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id;
 		match item {
-			sell => {
+			SELL => {
 				// Its sale, when the player answers the question's first
 				// choice. The popup is a window of the original's frame.
 				let popup = cx.ui.windows.make::<GamePopup>(cx.es).id;
@@ -593,7 +593,7 @@ impl CityForm {
 					cx,
 					popup,
 					&script,
-					str_improvement_scrap,
+					STR_IMPROVEMENT_SCRAP,
 					-1,
 					None,
 					0,
@@ -611,15 +611,15 @@ impl CityForm {
 				GamePopup::destruct(cx, popup);
 				cx.ui.windows.free(cx.es, popup);
 			}
-			improvement_entry => {
+			IMPROVEMENT_ENTRY => {
 				tooltip_hide(cx);
 				let kind = civilopedia_kind(cx.gs, b);
 				let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32);
 				Civilopedia::show_entry(cx, pedia, link, 1);
 			}
-			happy_faces_entry => open_pedia(cx, str_gcon_happy_faces),
-			culture_entry => open_pedia(cx, str_gcon_culture),
-			maintenance_entry => open_pedia(cx, str_gcon_maintenance),
+			HAPPY_FACES_ENTRY => open_pedia(cx, STR_GCON_HAPPY_FACES),
+			CULTURE_ENTRY => open_pedia(cx, STR_GCON_CULTURE),
+			MAINTENANCE_ENTRY => open_pedia(cx, STR_GCON_MAINTENANCE),
 			_ => {}
 		}
 	}
@@ -656,7 +656,7 @@ impl CityProductionButton {
 		let city = shown_city(cx, screen);
 		let order = cx.gs.cities[city].order;
 		let pedia = cx.ui.civilopedia.id;
-		if order.r#type == City::improvement {
+		if order.r#type == City::IMPROVEMENT {
 			let key = scenario::building(cx.gs, order.id)
 				.civilopedia
 				.view()
@@ -664,7 +664,7 @@ impl CityProductionButton {
 			Civilopedia::open_entry(cx, pedia, &key, 1);
 			return;
 		}
-		if order.r#type == City::unit {
+		if order.r#type == City::UNIT {
 			let key = scenario::unit_type(cx.gs, order.id)
 				.civilopedia_entry
 				.view()

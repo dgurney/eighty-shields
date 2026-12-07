@@ -54,7 +54,7 @@ fn art_has(es: &EngineState, a: &Animation, kind: i32) -> bool {
 /// jobs, a fortify and a death.
 fn once(gs: &GameState, u: UnitRef, kind: i32) -> bool {
 	let t = scenario::unit_type(gs, gs.units[u].r#type);
-	if t.unit_class == UnitType::air && kind == 2 {
+	if t.unit_class == UnitType::AIR && kind == 2 {
 		return true;
 	}
 	matches!(kind, 0xd | 0xe | 0xf | 0xb | 0x11 | 0x10 | 0x12 | 7 | 6)
@@ -128,7 +128,7 @@ impl Step<'_> {
 		a.kind = if art_has(self.es, a, kind) {
 			kind
 		} else {
-			Animation::idle
+			Animation::IDLE
 		};
 		a.started = 1;
 		a.queued_kind = 0;
@@ -379,7 +379,7 @@ impl Step<'_> {
 		a.kind = if art_has(es, a, a.queued_kind) {
 			a.queued_kind
 		} else {
-			Animation::idle
+			Animation::IDLE
 		};
 	}
 }

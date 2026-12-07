@@ -18,38 +18,38 @@ use crate::engine::form::Window;
 use crate::engine::window::event_sink::{self, TimerAt};
 use crate::engine::window::message_pump::cursor_update;
 use crate::main_screen::{MainGui, MainScreen};
-use crate::source_literals::{str_gcon_embassies, str_gcon_espionage};
+use crate::source_literals::{STR_GCON_EMBASSIES, STR_GCON_ESPIONAGE};
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_consoledrag: &[u8] = b"consoledrag";
+	pub const STR_CONSOLEDRAG: &[u8] = b"consoledrag";
 }
 
 /// The go-to's command of a dragged unit, and the command whose unit
 /// redraws the map.
-const command_go_to: u32 = 0x10;
-const can_redraw: u32 = 0x2000_0002;
+const COMMAND_GO_TO: u32 = 0x10;
+const CAN_REDRAW: u32 = 0x2000_0002;
 /// The modes: what a mode 5 cursor counts as, the go-to's, the like
 /// units' go-to's, the debug unit popup's, and the arrow's cursor that
 /// says none.
-const mode_5: i32 = 5;
-const go_to: i32 = 1;
-const like_go_to: i32 = 0x12;
-const create_unit: i32 = 12;
-const no_cursor: i32 = 0x7f00;
+const MODE_5: i32 = 5;
+const GO_TO: i32 = 1;
+const LIKE_GO_TO: i32 = 0x12;
+const CREATE_UNIT: i32 = 12;
+const NO_CURSOR: i32 = 0x7f00;
 /// The drag's and the click's timers: the hold that starts a drag and the
 /// wait for a double click, in milliseconds, of the windows' timer mode.
-const hold_wait: u32 = 500;
-const click_wait: u32 = 250;
-const timer_mode: u32 = 5;
+const HOLD_WAIT: u32 = 500;
+const CLICK_WAIT: u32 = 250;
+const TIMER_MODE: u32 = 5;
 /// The parts of a city's box under the mouse (MainScreen::city_box_at):
 /// none, the espionage icon, the name [guess], the embassies' icon.
-const no_box: i32 = -1;
-const box_espionage: i32 = 0;
-const box_name: i32 = 1;
-const box_embassies: i32 = 2;
+const NO_BOX: i32 = -1;
+const BOX_ESPIONAGE: i32 = 0;
+const BOX_NAME: i32 = 1;
+const BOX_EMBASSIES: i32 = 2;
 /// The debug mode's show-all copy.
-const reveal_all: u32 = 8;
+const REVEAL_ALL: u32 = 8;
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
 	cx.ui.windows.part::<MainScreen>(id)
@@ -67,7 +67,7 @@ fn input_off(cx: &UiCx<'_>) -> bool {
 /// The screen's mode, or 5 where its cursor says mode 5.
 fn mode(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	let s = screen(cx, id);
-	if s.mode_5 != 0 { mode_5 } else { s.mode }
+	if s.mode_5 != 0 { MODE_5 } else { s.mode }
 }
 
 /// The map's index of the tile (x, y), as the inlined map_tile callers
@@ -97,9 +97,9 @@ fn unpack(gs: &GameState, packed: u32) -> (i32, i32) {
 /// The place of the screen's hold timer, or its click timer.
 fn timer_at(id: WindowId, hold: bool) -> TimerAt {
 	let at = if hold {
-		MainScreen::hold_timer_offset
+		MainScreen::HOLD_TIMER_OFFSET
 	} else {
-		MainScreen::click_timer_offset
+		MainScreen::CLICK_TIMER_OFFSET
 	};
 	TimerAt::Window(id, at)
 }
@@ -132,7 +132,7 @@ fn set_window_timer(
 		Word::Window(id),
 		Word::Integer(packed),
 		wait,
-		timer_mode,
+		TIMER_MODE,
 	);
 	timer.start_window(tick_object);
 }
@@ -142,7 +142,7 @@ fn set_window_timer(
 fn select_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	reset_timer(cx, id, false);
 	let s = screen_mut(cx, id);
-	s.clicked_box_part = no_box;
+	s.clicked_box_part = NO_BOX;
 	s.clicked_city = None;
 	MainScreen::center_on(cx, id, x, y, 1, 0, 0);
 	let mut unit_id = -1;
@@ -191,13 +191,13 @@ fn end_drag(cx: &mut UiCx<'_>, id: WindowId) {
 /// the drag's sound.
 fn drag_to(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	if screen(cx, id).mode == 0 {
-		MainScreen::issue_command(cx, id, command_go_to, None);
+		MainScreen::issue_command(cx, id, COMMAND_GO_TO, None);
 	}
 	let s = screen_mut(cx, id);
 	s.drag[2] = x;
 	s.drag[3] = y;
 	if civ3_engine::feedback::feedback_on(cx.es) != 0 {
-		civ3_engine::feedback::feedback_play(source_literals::str_consoledrag);
+		civ3_engine::feedback::feedback_play(source_literals::STR_CONSOLEDRAG);
 	}
 }
 
@@ -291,10 +291,10 @@ impl MainScreen {
 		}
 		let m = mode(cx, id);
 		// The debug unit's mode stays on for the next placement.
-		if m != 0 && m != create_unit {
+		if m != 0 && m != CREATE_UNIT {
 			end_mode(cx, id);
 		}
-		if m != go_to && m != like_go_to {
+		if m != GO_TO && m != LIKE_GO_TO {
 			return;
 		}
 		screen_mut(cx, id).left_held = 0;
@@ -310,7 +310,7 @@ impl MainScreen {
 		};
 		let main = cx.ui.main_screen.id;
 		screen_mut(cx, main).animator.keep_cursor = 1;
-		if Unit::can_perform_command(&mut cx.rules(), current, can_redraw) {
+		if Unit::can_perform_command(&mut cx.rules(), current, CAN_REDRAW) {
 			screen_mut(cx, main).animator.map_redraw = 1;
 		}
 		MainScreen::perform_action(cx, id, m, tx, ty);
@@ -344,9 +344,9 @@ impl MainScreen {
 			cx,
 			id,
 			true,
-			TimerMethod::main_screen_hold_timer,
+			TimerMethod::MainScreenHoldTimer,
 			packed,
-			hold_wait,
+			HOLD_WAIT,
 		);
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let s = screen_mut(cx, id);
@@ -385,10 +385,10 @@ impl MainScreen {
 		let m = mode(cx, id);
 		// Creating units stays on so one popup can place several, where the
 		// original places one; a right-click ends it.
-		if m != 0 && m != create_unit {
+		if m != 0 && m != CREATE_UNIT {
 			end_mode(cx, id);
 		}
-		if m == mode_5 {
+		if m == MODE_5 {
 			return;
 		}
 		if m != 0 {
@@ -403,13 +403,13 @@ impl MainScreen {
 		s.clicked_city = clicked_city;
 		s.clicked_box_part = part;
 		let (x, y) = (tx, ty);
-		if part == no_box {
+		if part == NO_BOX {
 			screen_mut(cx, id).clicked_city = city_at(cx.gs, x, y);
 		}
 		let clicked_unit = MainScreen::unit_at(cx, id, x, y, None);
 		screen_mut(cx, id).clicked_unit = clicked_unit;
 		let s = screen(cx, id);
-		if s.clicked_city.is_none() && s.clicked_box_part == no_box {
+		if s.clicked_city.is_none() && s.clicked_box_part == NO_BOX {
 			select_tile(cx, id, x, y);
 			return;
 		}
@@ -418,9 +418,9 @@ impl MainScreen {
 			cx,
 			id,
 			false,
-			TimerMethod::main_screen_click_timer,
+			TimerMethod::MainScreenClickTimer,
 			packed,
-			click_wait,
+			CLICK_WAIT,
 		);
 	}
 
@@ -451,7 +451,7 @@ impl MainScreen {
 			if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut mx, &mut my) as u32 != 0 {
 				MainScreen::mode_target(cx, id, mx, my);
 				let mode = screen(cx, id).mode;
-				if mode != 0 && mode != no_cursor {
+				if mode != 0 && mode != NO_CURSOR {
 					MainScreen::mode_path(cx, id);
 				}
 			}
@@ -464,12 +464,12 @@ impl MainScreen {
 		let mut city = None;
 		let part = MainScreen::city_box_at(cx, id, sx, sy, &mut city);
 		let pedia = cx.ui.civilopedia.id;
-		if part == no_box {
+		if part == NO_BOX {
 			MainScreen::right_click_tile(cx, id, tx, ty, sx, sy);
-		} else if part == box_embassies {
-			Civilopedia::open_entry(cx, pedia, str_gcon_embassies, 1);
-		} else if part == box_espionage {
-			Civilopedia::open_entry(cx, pedia, str_gcon_espionage, 1);
+		} else if part == BOX_EMBASSIES {
+			Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, 1);
+		} else if part == BOX_ESPIONAGE {
+			Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, 1);
 		}
 	}
 
@@ -502,7 +502,7 @@ impl MainScreen {
 				let s = screen_mut(cx, id);
 				s.mode = 0;
 				s.mode_5 = 0;
-				Window::set_cursor(cx, id, no_cursor);
+				Window::set_cursor(cx, id, NO_CURSOR);
 				cursor_update(cx);
 			}
 			screen_mut(cx, id).unknown_4ed4 = -1;
@@ -510,7 +510,7 @@ impl MainScreen {
 			if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tx, &mut ty) as u32 != 0 {
 				MainScreen::mode_target(cx, id, tx, ty);
 				let mode = screen(cx, id).mode;
-				if mode != 0 && mode != no_cursor {
+				if mode != 0 && mode != NO_CURSOR {
 					MainScreen::mode_path(cx, id);
 				}
 			}
@@ -542,8 +542,8 @@ impl MainScreen {
 		let player = screen(cx, id).screen_player;
 		if mode(cx, id) != 0 {
 			MainScreen::mode_reset(cx, id);
-		} else if screen(cx, id).clicked_box_part != no_box {
-			if screen(cx, id).clicked_box_part != box_name {
+		} else if screen(cx, id).clicked_box_part != NO_BOX {
+			if screen(cx, id).clicked_box_part != BOX_NAME {
 				let espionage = cx.ui.espionage_screen.id;
 				EspionageState::open_on(cx, espionage, 0xffff_ffffu32 as i32);
 			}
@@ -557,9 +557,9 @@ impl MainScreen {
 			{
 				let mut open = false;
 				if i32::from(cx.gs.cities[city].owner) == player
-					|| Game::has_debug_bit(cx.gs, reveal_all)
+					|| Game::has_debug_bit(cx.gs, REVEAL_ALL)
 				{
-					if Game::has_debug_bit(cx.gs, reveal_all) {
+					if Game::has_debug_bit(cx.gs, REVEAL_ALL) {
 						open = true;
 					} else {
 						let (x, y) = (cx.gs.cities[city].x, cx.gs.cities[city].y);
@@ -570,7 +570,7 @@ impl MainScreen {
 							i32::from(y),
 						) as u8
 							!= 0
-							|| Game::has_debug_bit(cx.gs, reveal_all);
+							|| Game::has_debug_bit(cx.gs, REVEAL_ALL);
 					}
 				}
 				if open {
@@ -585,13 +585,13 @@ impl MainScreen {
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 				let seen = seen_at(cx.gs, x, y);
 				let race = cx.gs.players[player as usize].id as u32;
-				if seen & (1u32 << (race & 31)) != 0 || Game::has_debug_bit(cx.gs, reveal_all) {
+				if seen & (1u32 << (race & 31)) != 0 || Game::has_debug_bit(cx.gs, REVEAL_ALL) {
 					MainScreen::other_unit(cx, id, u, 0);
 				}
 			}
 		}
 		let s = screen_mut(cx, id);
-		s.clicked_box_part = no_box;
+		s.clicked_box_part = NO_BOX;
 		s.clicked_city = None;
 		s.double_clicked = 1;
 	}
@@ -634,7 +634,7 @@ impl MainScreen {
 			let y = ty;
 			let mut down = (1..=3).rev().any(|d| city_y == map.wrap_y(y + d));
 			if !down {
-				let wraps = map.wrap_flags & civ3_game::map::Map::wraps_y != 0;
+				let wraps = map.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0;
 				down = (-3..=0).rev().any(|d| {
 					let mut v = y + d;
 					if wraps {

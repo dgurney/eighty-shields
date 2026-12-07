@@ -83,20 +83,20 @@ impl<T> Default for GrowingArray<T> {
 
 pub mod graphsy_slot {
 	/// (flags): destroyed, and freed for bit 0
-	pub const release: u32 = 0x00;
+	pub const RELEASE: u32 = 0x00;
 	/// (width, height, bits): the best refresh rate up to 75 Hz
-	pub const set_mode: u32 = 0x58;
+	pub const SET_MODE: u32 = 0x58;
 	/// (width, height, bits, keep)
-	pub const keep_mode: u32 = 0x60;
+	pub const KEEP_MODE: u32 = 0x60;
 	/// (index): the mode of that index of the list, 0x1003b9e0
-	pub const change_mode: u32 = 0x64;
+	pub const CHANGE_MODE: u32 = 0x64;
 	/// (): the list of the display's modes, 0x1003b560
-	pub const modes: u32 = 0x68;
+	pub const MODES: u32 = 0x68;
 	/// (): a character's message taken off the queue and handled, 1, or 0
 	/// for none
-	pub const pump_char: u32 = 0x138;
+	pub const PUMP_CHAR: u32 = 0x138;
 	/// (): a message taken off the queue and handled, 1, or 0 for none
-	pub const pump_message: u32 = 0x128;
+	pub const PUMP_MESSAGE: u32 = 0x128;
 }
 
 /// The graphics object: its base (graphsy_base_vtable, whose slots are
@@ -199,21 +199,21 @@ pub trait EventSink: Game {
 }
 
 /// The exe's module handle (GetModuleHandleA(NULL)'s), its image base.
-const exe_image_base: u32 = 0x40_0000;
+const EXE_IMAGE_BASE: u32 = 0x40_0000;
 
 /// What Graphsy keeps in the place of the original's window handle while
 /// the window is open, which the engine only tests for none.
-const window_open: u32 = 1;
+const WINDOW_OPEN: u32 = 1;
 
 /// The bits of the screen surface that Init makes (its third argument's).
-const screen_bits: i32 = 8;
+const SCREEN_BITS: i32 = 8;
 
-const failed: u32 = 1;
-const mode_failed: u32 = 2;
-const bad_index: u32 = 3;
+const FAILED: u32 = 1;
+const MODE_FAILED: u32 = 2;
+const BAD_INDEX: u32 = 3;
 
 /// Refresh-rate cap for slot 0x58 when a lower rate is already available.
-const highest_frequency: i32 = 75;
+const HIGHEST_FREQUENCY: i32 = 75;
 
 fn save(saved: &mut SavedMode, mode: Mode_) {
 	saved.saved = 1;
@@ -266,7 +266,7 @@ pub fn open_graphics(jgl: &mut JglState) -> Option<GraphsyRef> {
 pub fn get_object(jgl: &mut JglState) -> Option<GraphsyRef> {
 	let object = jgl.graphsy_objects.insert(Graphsy::default());
 	GraphsyBase::construct(jgl, object);
-	live(jgl, object).vtable = civ3_base::jgl_vtable!(graphsy_vtable);
+	live(jgl, object).vtable = civ3_base::jgl_vtable!(GRAPHSY_VTABLE);
 	jgl.graphsy_owned = Some(object);
 	jgl.graphsy = Some(object);
 	Some(object)
@@ -371,7 +371,7 @@ impl GraphsyBase {
 	/// copy-data callback. +0x13c it leaves. The library object's own part
 	/// of it is its vtable alone.
 	pub fn construct(jgl: &mut JglState, graphsy: GraphsyRef) {
-		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(graphsy_base_vtable);
+		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(GRAPHSY_BASE_VTABLE);
 		clear_copy_data(jgl);
 		let g = live(jgl, graphsy);
 		// The original's debug heap fills both DEVMODEAs with 0xcd
@@ -397,7 +397,7 @@ impl Graphsy {
 		graphsy: GraphsyRef,
 		flags: u32,
 	) -> Option<GraphsyRef> {
-		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(graphsy_base_vtable);
+		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(GRAPHSY_BASE_VTABLE);
 		if flags & 1 != 0 {
 			jgl.graphsy_objects.remove(graphsy);
 		}
@@ -429,16 +429,16 @@ impl Graphsy {
 	) -> u32 {
 		{
 			let g = live(sink.jgl(), graphsy);
-			g.instance = exe_image_base;
+			g.instance = EXE_IMAGE_BASE;
 			g.screen = screen;
 		}
 		let opened = civ3_window::open(sink, title);
 		let (width, height, bits) = {
 			let g = live(sink.jgl(), graphsy);
-			g.window = window_open;
+			g.window = WINDOW_OPEN;
 			g.width = opened.width;
 			g.height = opened.height;
-			g.bits = screen_bits;
+			g.bits = SCREEN_BITS;
 			(g.width, g.height, g.bits)
 		};
 		sink.make_surface(
@@ -555,14 +555,14 @@ impl Graphsy {
 			if frequency <= best_frequency {
 				continue;
 			}
-			if frequency > highest_frequency && best > -1 {
+			if frequency > HIGHEST_FREQUENCY && best > -1 {
 				break;
 			}
 			best_frequency = frequency;
 			best = i;
 		}
 		if best < 0 {
-			return failed;
+			return FAILED;
 		}
 		Self::change_mode(sink, graphsy, best)
 	}
@@ -602,7 +602,7 @@ impl Graphsy {
 			best = i;
 		}
 		if best < 0 {
-			return failed;
+			return FAILED;
 		}
 		Self::change_mode(sink, graphsy, best)
 	}
@@ -662,7 +662,7 @@ impl Graphsy {
 		// Below 0 too: the original reads the list's elements before its
 		// first then, which nothing of the exe asks for.
 		if index >= list.count || index < 0 {
-			return bad_index;
+			return BAD_INDEX;
 		}
 		let m = *mode_at(list, index as u32);
 		let mode = Mode_ {
@@ -672,7 +672,7 @@ impl Graphsy {
 			hz: m.frequency as u32,
 		};
 		if !display::set_mode(mode) {
-			return mode_failed;
+			return MODE_FAILED;
 		}
 		let g = live(jgl, graphsy);
 		g.width = mode.width as i32;
@@ -696,7 +696,7 @@ impl Graphsy {
 		}) {
 			0
 		} else {
-			mode_failed
+			MODE_FAILED
 		}
 	}
 
@@ -705,7 +705,7 @@ impl Graphsy {
 		if restore(&self.saved_mode) {
 			0
 		} else {
-			mode_failed
+			MODE_FAILED
 		}
 	}
 

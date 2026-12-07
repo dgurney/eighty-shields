@@ -120,7 +120,7 @@ impl ExitOrder {
 						.exit_destroyers
 						.pop()
 						.expect("a game destroyer in its place");
-					if destroy == Destroyer::input_timer_destroy {
+					if destroy == Destroyer::InputTimerDestroy {
 						// The timer's reset flushes the posted ticks, which
 						// are handled through the context once it is done.
 						let mut held = HeldFlushes::default();

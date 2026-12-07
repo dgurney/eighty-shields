@@ -279,27 +279,27 @@ pub enum SoundClass {
 }
 
 /// sound_base_vtable, 0x00670fd0
-pub const sound_base_class: Vtable = civ3_base::vtable!(sound_base_vtable);
+pub const SOUND_BASE_CLASS: Vtable = civ3_base::vtable!(SOUND_BASE_VTABLE);
 /// sound_proxy_vtable, 0x00670c20
-pub const sound_proxy_class: Vtable = civ3_base::vtable!(sound_proxy_vtable);
+pub const SOUND_PROXY_CLASS: Vtable = civ3_base::vtable!(SOUND_PROXY_VTABLE);
 /// sound_wave_vtable, 0x00670ca8
-pub const sound_wave_class: Vtable = civ3_base::vtable!(sound_wave_vtable);
+pub const SOUND_WAVE_CLASS: Vtable = civ3_base::vtable!(SOUND_WAVE_VTABLE);
 /// sound_stream_vtable, 0x00670e98
-pub const sound_stream_class: Vtable = civ3_base::vtable!(sound_stream_vtable);
+pub const SOUND_STREAM_CLASS: Vtable = civ3_base::vtable!(SOUND_STREAM_VTABLE);
 /// sound_amb_vtable, 0x00670fe0
-pub const sound_amb_class: Vtable = civ3_base::vtable!(sound_amb_vtable);
+pub const SOUND_AMB_CLASS: Vtable = civ3_base::vtable!(SOUND_AMB_VTABLE);
 /// sound_playlist_proxy_vtable, 0x00670da0
-pub const sound_playlist_proxy_class: Vtable = civ3_base::vtable!(sound_playlist_proxy_vtable);
+pub const SOUND_PLAYLIST_PROXY_CLASS: Vtable = civ3_base::vtable!(SOUND_PLAYLIST_PROXY_VTABLE);
 /// sound_member_vtable, 0x00670aac
-pub const sound_member_class: Vtable = civ3_base::vtable!(sound_member_vtable);
+pub const SOUND_MEMBER_CLASS: Vtable = civ3_base::vtable!(SOUND_MEMBER_VTABLE);
 /// sound_device_vtable, 0x006709a8
-pub const sound_device_class: Vtable = civ3_base::vtable!(sound_device_vtable);
+pub const SOUND_DEVICE_CLASS: Vtable = civ3_base::vtable!(SOUND_DEVICE_VTABLE);
 /// sound_wave_manager_vtable, 0x00670a00
-pub const sound_wave_manager_class: Vtable = civ3_base::vtable!(sound_wave_manager_vtable);
+pub const SOUND_WAVE_MANAGER_CLASS: Vtable = civ3_base::vtable!(SOUND_WAVE_MANAGER_VTABLE);
 /// sound_midi_manager_vtable, 0x00670ab0
-pub const sound_midi_manager_class: Vtable = civ3_base::vtable!(sound_midi_manager_vtable);
+pub const SOUND_MIDI_MANAGER_CLASS: Vtable = civ3_base::vtable!(SOUND_MIDI_MANAGER_VTABLE);
 /// sound_input_manager_vtable, 0x00670b18
-pub const sound_input_manager_class: Vtable = civ3_base::vtable!(sound_input_manager_vtable);
+pub const SOUND_INPUT_MANAGER_CLASS: Vtable = civ3_base::vtable!(SOUND_INPUT_MANAGER_VTABLE);
 
 impl Sound {
 	/// The sound's class, which its calls dispatch on.
@@ -308,10 +308,10 @@ impl Sound {
 			Sound::Playlist(_) => SoundClass::Library,
 			Sound::PlaylistProxy(_) => SoundClass::PlaylistProxy,
 			Sound::Proxy(proxy) => match proxy.vtable {
-				v if v == sound_proxy_class => SoundClass::Proxy,
-				v if v == sound_wave_class => SoundClass::Wave,
-				v if v == sound_stream_class => SoundClass::Stream,
-				v if v == sound_amb_class => SoundClass::Amb,
+				v if v == SOUND_PROXY_CLASS => SoundClass::Proxy,
+				v if v == SOUND_WAVE_CLASS => SoundClass::Wave,
+				v if v == SOUND_STREAM_CLASS => SoundClass::Stream,
+				v if v == SOUND_AMB_CLASS => SoundClass::Amb,
 				_ => SoundClass::Base,
 			},
 		}
@@ -810,11 +810,11 @@ impl SoundDevice {
 	/// lists (sound_member_vtable).
 	pub fn new() -> Self {
 		let mut device = SoundDevice {
-			vtable: sound_device_class,
+			vtable: SOUND_DEVICE_CLASS,
 			..SoundDevice::default()
 		};
 		for channel in &mut device.channels {
-			channel.vtable = sound_member_class;
+			channel.vtable = SOUND_MEMBER_CLASS;
 		}
 		device.device_id = 0;
 		device.volume = 127;
@@ -1051,7 +1051,7 @@ impl SoundWaveManager {
 	/// device's; only the wave manager's are made and ended as channels.
 	pub fn new() -> SoundDevice {
 		let mut device = SoundDevice::new();
-		device.vtable = sound_wave_manager_class;
+		device.vtable = SOUND_WAVE_MANAGER_CLASS;
 		for channel in &mut device.channels {
 			channel.start();
 		}
@@ -1097,7 +1097,7 @@ impl SoundWaveManager {
 impl SoundMidiManager {
 	pub fn new() -> SoundDevice {
 		SoundDevice {
-			vtable: sound_midi_manager_class,
+			vtable: SOUND_MIDI_MANAGER_CLASS,
 			..SoundDevice::new()
 		}
 	}
@@ -1114,7 +1114,7 @@ impl SoundMidiManager {
 impl SoundInputManager {
 	pub fn new() -> SoundDevice {
 		SoundDevice {
-			vtable: sound_input_manager_class,
+			vtable: SOUND_INPUT_MANAGER_CLASS,
 			..SoundDevice::new()
 		}
 	}
@@ -1159,7 +1159,7 @@ impl SoundProxy {
 	/// The sound's base: full volume, centred, no properties, no loop.
 	pub fn new_base() -> Self {
 		SoundProxy {
-			vtable: sound_base_class,
+			vtable: SOUND_BASE_CLASS,
 			volume: 127,
 			pan: 0,
 			properties: [0; 9],
@@ -1171,7 +1171,7 @@ impl SoundProxy {
 	/// The proxy: unlinked, no inner sound or file, a second's fade.
 	pub fn new() -> Self {
 		SoundProxy {
-			vtable: sound_proxy_class,
+			vtable: SOUND_PROXY_CLASS,
 			previous: None,
 			next: None,
 			inner: None,
@@ -1603,7 +1603,7 @@ impl SoundWave {
 	/// pitch, a frequency of 1, no channel, length or play.
 	pub fn new() -> SoundProxy {
 		let mut wave = SoundProxy::new();
-		wave.vtable = sound_wave_class;
+		wave.vtable = SOUND_WAVE_CLASS;
 		wave.wave_flags = 0;
 		wave.flags |= 4;
 		wave.r#type = 1;
@@ -1708,7 +1708,7 @@ impl SoundStream {
 	/// The stream: streamed, no pitch.
 	pub fn new() -> SoundProxy {
 		let mut stream = SoundProxy::new();
-		stream.vtable = sound_stream_class;
+		stream.vtable = SOUND_STREAM_CLASS;
 		stream.set_wave_flags_byte(1);
 		stream.flags |= 8;
 		stream.pitch = 0;
@@ -1756,7 +1756,7 @@ impl SoundAmb {
 	/// The AMB set: streamed, no pitch, its flags and type.
 	pub fn new() -> SoundProxy {
 		let mut amb = SoundStream::new();
-		amb.vtable = sound_amb_class;
+		amb.vtable = SOUND_AMB_CLASS;
 		amb.set_wave_flags_byte(1);
 		amb.pitch = 0;
 		amb.flags = 0x28;

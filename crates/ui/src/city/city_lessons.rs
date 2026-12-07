@@ -2,7 +2,7 @@
 
 use civ3_base::literals::Text;
 use civ3_game::image_strings::{
-	str_tutorial_keys_18, str_tutorial_keys_19, str_tutorial_keys_20, str_tutorial_keys_21,
+	STR_TUTORIAL_KEYS_18, STR_TUTORIAL_KEYS_19, STR_TUTORIAL_KEYS_20, STR_TUTORIAL_KEYS_21,
 };
 use civ3_game::scenario::Scenario;
 use civ3_game::tutorial::Tutorial;
@@ -16,10 +16,10 @@ use crate::state::UiCx;
 
 /// The lessons' keys in text\tutorial.txt, writable globals that only
 /// their initial values fill.
-const tutorial_key_shields: Text = str_tutorial_keys_20;
-const tutorial_key_production_button: Text = str_tutorial_keys_19;
-const tutorial_key_first_city_management: Text = str_tutorial_keys_18;
-const tutorial_key_citizens: Text = str_tutorial_keys_21;
+const TUTORIAL_KEY_SHIELDS: Text = STR_TUTORIAL_KEYS_20;
+const TUTORIAL_KEY_PRODUCTION_BUTTON: Text = STR_TUTORIAL_KEYS_19;
+const TUTORIAL_KEY_FIRST_CITY_MANAGEMENT: Text = STR_TUTORIAL_KEYS_18;
+const TUTORIAL_KEY_CITIZENS: Text = STR_TUTORIAL_KEYS_21;
 
 /// A lesson's text from text\tutorial.txt, which `lesson` sets on its
 /// popup before the show.
@@ -37,7 +37,7 @@ enum Lesson {
 /// The tutorial's lessons of the city screen, the first time it shows
 /// (0x005b18c0, `this` the game's tutorial): whether it was the first time.
 pub fn city_screen_lessons(cx: &mut UiCx<'_>) -> bool {
-	if cx.gs.tutorial.given[Tutorial::first_city_management as usize] != 0 {
+	if cx.gs.tutorial.given[Tutorial::FIRST_CITY_MANAGEMENT as usize] != 0 {
 		return false;
 	}
 	let form = city_form(cx);
@@ -79,23 +79,23 @@ pub fn city_screen_lessons(cx: &mut UiCx<'_>) -> bool {
 		}
 		CityForm::draw_citizens(cx, form);
 	};
-	lesson(cx, Lesson::Key(tutorial_key_first_city_management));
+	lesson(cx, Lesson::Key(TUTORIAL_KEY_FIRST_CITY_MANAGEMENT));
 	cx.ui.tutorial_screen.showing[0] = 1;
-	cx.gs.tutorial.given[Tutorial::first_city_management as usize] += 1;
+	cx.gs.tutorial.given[Tutorial::FIRST_CITY_MANAGEMENT as usize] += 1;
 	cx.gs.tutorial.city_lessons_given = 1;
-	lesson(cx, Lesson::Key(tutorial_key_production_button));
+	lesson(cx, Lesson::Key(TUTORIAL_KEY_PRODUCTION_BUTTON));
 	cx.ui.tutorial_screen.showing[0] = 0;
-	cx.gs.tutorial.given[Tutorial::production_button as usize] += 1;
+	cx.gs.tutorial.given[Tutorial::PRODUCTION_BUTTON as usize] += 1;
 	redraw(cx);
 	cx.ui.tutorial_screen.showing[1] = 1;
-	lesson(cx, Lesson::Placed(tutorial_key_shields));
+	lesson(cx, Lesson::Placed(TUTORIAL_KEY_SHIELDS));
 	cx.ui.tutorial_screen.showing[1] = 0;
-	cx.gs.tutorial.given[Tutorial::shields as usize] += 1;
+	cx.gs.tutorial.given[Tutorial::SHIELDS as usize] += 1;
 	redraw(cx);
 	cx.ui.tutorial_screen.showing[2] = 1;
-	lesson(cx, Lesson::Form(tutorial_key_citizens));
+	lesson(cx, Lesson::Form(TUTORIAL_KEY_CITIZENS));
 	cx.ui.tutorial_screen.showing[2] = 0;
-	cx.gs.tutorial.given[Tutorial::citizens as usize] += 1;
+	cx.gs.tutorial.given[Tutorial::CITIZENS as usize] += 1;
 	redraw(cx);
 	true
 }

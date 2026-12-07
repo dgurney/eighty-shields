@@ -19,7 +19,7 @@ use civ3_game::scenario::Scenario;
 use crate::advisor_text::{set_font, style};
 use crate::advisors::advisors_map_view::minimap_draw;
 use crate::art::interface_art::line_or_empty;
-use crate::art::interface_art::source_literals::str_main_gui_labels;
+use crate::art::interface_art::source_literals::STR_MAIN_GUI_LABELS;
 use crate::controls::Button;
 use crate::controls::button_input::set_class;
 use crate::controls::ui_styles::font_get;
@@ -37,15 +37,15 @@ use crate::screens::scenario_list::{
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const rule_bits: [i32; 12] = [
+	pub const RULE_BITS: [i32; 12] = [
 		64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 131072, 262144,
 	];
-	pub const str_by: &[u8] = b" X ";
-	pub const str_file_icons: &[u8] = b"Art\\file.pcx";
-	pub const str_scenario_background: &[u8] = b"Art\\Scenario Mgmt\\x_Scenario Mgmt Back.pcx";
-	pub const str_scenario_pane: &[u8] = b"Art\\Scenario Mgmt\\SCENARIO POP UP.PCX";
-	pub const str_scenario_window_labels: &[u8] = b"SCENARIO_WINDOW_LABELS";
-	pub const victory_condition_bits: [i32; 6] = [1, 2, 4, 8, 16, 65536];
+	pub const STR_BY: &[u8] = b" X ";
+	pub const STR_FILE_ICONS: &[u8] = b"Art\\file.pcx";
+	pub const STR_SCENARIO_BACKGROUND: &[u8] = b"Art\\Scenario Mgmt\\x_Scenario Mgmt Back.pcx";
+	pub const STR_SCENARIO_PANE: &[u8] = b"Art\\Scenario Mgmt\\SCENARIO POP UP.PCX";
+	pub const STR_SCENARIO_WINDOW_LABELS: &[u8] = b"SCENARIO_WINDOW_LABELS";
+	pub const VICTORY_CONDITION_BITS: [i32; 6] = [1, 2, 4, 8, 16, 65536];
 }
 
 /// A label's line, from 0x958: its tooltips (0, 1), the prompts without and
@@ -92,7 +92,7 @@ fn jgl_size(cx: &UiCx<'_>, surface: &Surface) -> (u32, u32) {
 
 /// The paint's colour, RGB555's black: each text's set-up asks jgl's
 /// IsRGB565 (slot 0xb4), which answers 0.
-const black: u32 = 0x8000_0000;
+const BLACK: u32 = 0x8000_0000;
 
 /// The font set (font_get's size and style) and the style's colour, as
 /// each text sets them.
@@ -162,11 +162,11 @@ impl ScenarioScreen {
 	pub fn load_labels(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut reader = TextReader::new();
 		reader.init(0x104);
-		let file = resolve(cx, str_main_gui_labels.get());
+		let file = resolve(cx, STR_MAIN_GUI_LABELS.get());
 		if !reader.open(
 			cx.es,
 			Some(&file),
-			Some(source_literals::str_scenario_window_labels),
+			Some(source_literals::STR_SCENARIO_WINDOW_LABELS),
 		) {
 			for k in 0..11 {
 				let label = &mut cx.ui.windows.part_mut::<ScenarioScreen>(id).labels[k];
@@ -196,12 +196,12 @@ impl ScenarioScreen {
 			let path = resolve(cx, name);
 			surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 		};
-		read(cx, &mut surface, source_literals::str_scenario_background);
+		read(cx, &mut surface, source_literals::STR_SCENARIO_BACKGROUND);
 		let (w, h) = jgl_size(cx, &surface);
 		let background = cx.ui.scenario_background;
 		cut(cx, background, &surface, 0, 0, w, h);
 		surface.release_surface(cx.es);
-		read(cx, &mut surface, source_literals::str_scenario_pane);
+		read(cx, &mut surface, source_literals::STR_SCENARIO_PANE);
 		let ui = &*cx.ui;
 		let pane = [
 			(ui.scenario_pane_top_left, 0xfb, 1),
@@ -222,7 +222,7 @@ impl ScenarioScreen {
 			surface.copy_area(calls.es(), Some(m), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
 		});
 		surface.release_surface(cx.es);
-		read(cx, &mut surface, source_literals::str_file_icons);
+		read(cx, &mut surface, source_literals::STR_FILE_ICONS);
 		let (bic, bix, file) = (
 			cx.ui.scenario_icon_bic,
 			cx.ui.scenario_icon_bix,
@@ -329,7 +329,7 @@ impl ScenarioScreen {
 		let at = SurfaceAt::Form(id);
 		let background = cx.ui.scenario_background;
 		crate::art_loader::draw_sprite(cx, background, at, 0, 0, None);
-		font(cx, at, 0x18, 0, black);
+		font(cx, at, 0x18, 0, BLACK);
 		let title = label(cx, id, 10);
 		cx.es.temp_str.assign(&title);
 		text_spread(cx.es.temp_str.data_mut(), 0x1000, 0x20, 2);
@@ -350,9 +350,9 @@ impl ScenarioScreen {
 		let has_map = sc.sections_loaded[1] != 0;
 		let has_players = sc.leader_count > 0 && sc.first_human_player > -1;
 		if has_map || has_players {
-			font(cx, at, 0x12, 0, black);
+			font(cx, at, 0x12, 0, BLACK);
 			let mut t = label(cx, id, 4);
-			t.extend_from_slice(civ3_base::literals::source::str_space.get());
+			t.extend_from_slice(civ3_base::literals::source::STR_SPACE.get());
 			let sc = &cx.gs.scenario;
 			t.extend_from_slice(&itoa(if has_players {
 				sc.leader_count
@@ -370,10 +370,10 @@ impl ScenarioScreen {
 		cx.es.temp_str.assign(&title);
 		let title = cx.es.temp_str.view().to_vec();
 		centered(cx, at, &title, 0x1f6, 0x7c, 0x1c5);
-		font(cx, at, 0xe, 0, black);
+		font(cx, at, 0xe, 0, BLACK);
 		let description = cx.gs.scenario.version.description.view().to_vec();
 		Surface::draw_text_fit(cx, at, Some(&description), 0x1f6, 0xaa, 0x1c5);
-		font(cx, at, 0x12, 2, black);
+		font(cx, at, 0x12, 2, BLACK);
 		let kind = Game::has_setup_kind(cx.gs, 2);
 		let caption = label(cx, id, if kind { 6 } else { 7 });
 		centered(cx, at, &caption, 0x1f6, 0x140, 0x1c5);
@@ -381,27 +381,27 @@ impl ScenarioScreen {
 		let (default_victory, default_rules) =
 			(setup.default_victory_conditions, setup.use_default_rules);
 		if default_victory != 0 {
-			font(cx, at, 0xe, 2, black);
+			font(cx, at, 0xe, 2, BLACK);
 			let text = label(cx, id, 9);
 			draw_at(cx, at, &text, 0x1f6, 0x15d);
 		} else {
-			font(cx, at, 0xe, 0, black);
+			font(cx, at, 0xe, 0, BLACK);
 			rules(
 				cx,
 				at,
-				&source_literals::victory_condition_bits,
+				&source_literals::VICTORY_CONDITION_BITS,
 				0x89c,
 				0x8b4,
 				0x1eb,
 			);
 		}
 		if default_rules != 0 {
-			font(cx, at, 0xe, 2, black);
+			font(cx, at, 0xe, 2, BLACK);
 			let text = label(cx, id, 8);
 			draw_at(cx, at, &text, 0x2e7, 0x15d);
 		} else {
-			font(cx, at, 0xe, 0, black);
-			rules(cx, at, &source_literals::rule_bits, 0x8b4, 0x8e4, 0x2dc);
+			font(cx, at, 0xe, 0, BLACK);
+			rules(cx, at, &source_literals::RULE_BITS, 0x8b4, 0x8e4, 0x2dc);
 		}
 		let (previewed, preview) = {
 			let s = cx.ui.windows.part::<ScenarioScreen>(id);
@@ -417,7 +417,7 @@ impl ScenarioScreen {
 				});
 			}
 			1 | 0 => {
-				font(cx, at, 0x10, 2, black);
+				font(cx, at, 0x10, 2, BLACK);
 				let prompt = label(cx, id, if previewed == 1 { 3 } else { 2 });
 				Surface::draw_text_in(
 					cx,
@@ -435,11 +435,11 @@ impl ScenarioScreen {
 		if !has_map {
 			return;
 		}
-		font(cx, at, 0x12, 0, black);
+		font(cx, at, 0x12, 0, BLACK);
 		let mut t = label(cx, id, 5);
-		t.extend_from_slice(civ3_base::literals::source::str_space.get());
+		t.extend_from_slice(civ3_base::literals::source::STR_SPACE.get());
 		t.extend_from_slice(&itoa(cx.gs.scenario.map.width));
-		t.extend_from_slice(source_literals::str_by);
+		t.extend_from_slice(source_literals::STR_BY);
 		t.extend_from_slice(&itoa(cx.gs.scenario.map.height));
 		cx.es.temp_str.assign(&t);
 		let t = cx.es.temp_str.view().to_vec();
@@ -507,7 +507,7 @@ impl ScenarioScreen {
 			lent.release(cx.es);
 			cx.es.sprites[sprite] = lent;
 		}
-		for which in [ScenarioList::bic, ScenarioList::bix, ScenarioList::biq] {
+		for which in [ScenarioList::Bic, ScenarioList::Bix, ScenarioList::Biq] {
 			let l = list_mut(cx.ui, which);
 			l.clear_names(cx.es);
 			l.list.index = 0;
@@ -522,8 +522,8 @@ impl ScenarioScreen {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(scenario_screen_vtable),
-			civ3_base::vtable!(scenario_screen_part_vtable),
+			civ3_base::vtable!(SCENARIO_SCREEN_VTABLE),
+			civ3_base::vtable!(SCENARIO_SCREEN_PART_VTABLE),
 		);
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let (preview, close, ok, list_box) =
@@ -543,8 +543,8 @@ impl ScenarioScreen {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(scenario_screen_vtable),
-			civ3_base::vtable!(scenario_screen_part_vtable),
+			civ3_base::vtable!(SCENARIO_SCREEN_VTABLE),
+			civ3_base::vtable!(SCENARIO_SCREEN_PART_VTABLE),
 		);
 		ScenarioScreen::end_screen(cx, id);
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
@@ -593,9 +593,9 @@ pub fn scenario_row_draw(
 		civ3_jgl::graphsy::Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 	}
 	let icons = [
-		(ScenarioList::biq, cx.ui.scenario_icon_file),
-		(ScenarioList::bic, cx.ui.scenario_icon_bic),
-		(ScenarioList::bix, cx.ui.scenario_icon_bix),
+		(ScenarioList::Biq, cx.ui.scenario_icon_file),
+		(ScenarioList::Bic, cx.ui.scenario_icon_bic),
+		(ScenarioList::Bix, cx.ui.scenario_icon_bix),
 	];
 	for (which, icon) in icons {
 		if list(cx.ui, which).list.first.is_none() {

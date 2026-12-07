@@ -13,9 +13,9 @@ use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// The places of its list's fields, as the original names them.
 pub mod domestic {
-	pub const top_at: u32 = 0x401c;
-	pub const count_at: u32 = 0x401e;
-	pub const ids_at: u32 = 0x4080;
+	pub const TOP_AT: u32 = 0x401c;
+	pub const COUNT_AT: u32 = 0x401e;
+	pub const IDS_AT: u32 = 0x4080;
 }
 
 /// `civ3::ui::DomesticAdvisor` (vtable domestic_advisor_vtable,
@@ -127,7 +127,7 @@ pub struct DomesticAdvisor {
 }
 
 impl DomesticAdvisor {
-	pub const size: u32 = 0x7c08;
+	pub const SIZE: u32 = 0x7c08;
 }
 
 impl WindowClass for DomesticAdvisor {

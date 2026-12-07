@@ -26,11 +26,11 @@ pub struct PointerPosition {
 	pub y: i32,
 }
 
-const titled: u32 = 0x10;
-const untitled: u32 = 0x400000;
+const TITLED: u32 = 0x10;
+const UNTITLED: u32 = 0x400000;
 
 fn open(cx: &UiCx<'_>, w: WindowId) -> bool {
-	cx.ui.windows.window(w).style & Window::open_style != 0
+	cx.ui.windows.window(w).style & Window::OPEN_STYLE != 0
 }
 
 fn key(cx: &UiCx<'_>) -> u32 {
@@ -241,7 +241,7 @@ impl Window {
 			None
 		};
 		let w = cx.ui.windows.window(id);
-		if w.style & Window::child == 0 {
+		if w.style & Window::CHILD == 0 {
 			if !rect_contains(*px, *py, &area(w)) {
 				return restore(px, py);
 			}
@@ -260,7 +260,7 @@ impl Window {
 					&& cx.ui.windows.window(id).flags & 0x10000000 != 0
 				{
 					let w = cx.ui.windows.window(id);
-					let top = if w.flags & titled != 0 && w.flags & untitled == 0 {
+					let top = if w.flags & TITLED != 0 && w.flags & UNTITLED == 0 {
 						w.frame_width
 					} else {
 						w.frame_top

@@ -11,13 +11,13 @@ use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::player::Player;
 use crate::state::{Cx, GameState, find_city, scenario};
 
-const str_confirmswitch: &[u8] = b"CONFIRMSWITCH";
+const STR_CONFIRMSWITCH: &[u8] = b"CONFIRMSWITCH";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The civilization's traits (its vtable's slot 0 asks of each) and the
 // great wonders' characteristic each needs.
-const trait_count: u32 = 8;
-const trait_wonder_kind: [u32; trait_count as usize] =
+const TRAIT_COUNT: u32 = 8;
+const TRAIT_WONDER_KIND: [u32; TRAIT_COUNT as usize] =
 	[2, 0x40, 0x80, 0x20, 0x100, 0x200, 0x400, 0x800];
 
 /// The shields toward its order, its order read into `t` and `i`.
@@ -25,7 +25,7 @@ fn toward(gs: &GameState, city: CityRef, t: &mut i32, i: &mut i32) -> i32 {
 	let c = &gs.cities[city];
 	let shields = c.shields;
 	c.get_order(Some(&mut *t), Some(&mut *i));
-	let extra = if *t == City::improvement {
+	let extra = if *t == City::IMPROVEMENT {
 		c.extra_shields
 	} else {
 		0
@@ -45,11 +45,11 @@ fn ask(
 	cost: impl Fn(&mut GameState) -> i32,
 	end: PopupEnd,
 ) -> bool {
-	let mut popup = Popup::new(cx, PopupKind::own);
-	text_param_string(cx.es, 0, name, none as i32, none as i32);
+	let mut popup = Popup::new(cx, PopupKind::Own);
+	text_param_string(cx.es, 0, name, NONE as i32, NONE as i32);
 	let lost = (toward(cx.gs, city, t, i) as u32).wrapping_sub(cost(cx.gs) as u32) as i32;
 	text_param_int(cx.es, 0, lost);
-	popup.text(cx, str_confirmswitch, -1, None, 0);
+	popup.text(cx, STR_CONFIRMSWITCH, -1, None, 0);
 	let yes = popup.show(cx) as u32 == 0;
 	popup.end(cx, end);
 	popup.release(cx);
@@ -74,7 +74,7 @@ impl City {
 		if owner != cx.ui.screen_player() {
 			return true;
 		}
-		if r#type == City::unit {
+		if r#type == City::UNIT {
 			if !City::can_build_unit(cx.gs, city, id, true, 1, 0) {
 				return false;
 			}
@@ -90,10 +90,10 @@ impl City {
 				&mut unit_type_at,
 				&mut unit_id_at,
 				cost,
-				PopupEnd::destruct,
+				PopupEnd::Destruct,
 			);
 		}
-		if r#type == City::improvement {
+		if r#type == City::IMPROVEMENT {
 			if !City::can_build_improvement(cx.gs, city, id, 1) {
 				return false;
 			}
@@ -109,7 +109,7 @@ impl City {
 				&mut first_type,
 				&mut first_id,
 				cost,
-				PopupEnd::destroy,
+				PopupEnd::Destroy,
 			);
 		}
 		false
@@ -140,7 +140,7 @@ impl Player {
 		}
 		let civ = scenario::civilization(gs, p.race);
 		let (mut traits, mut met) = (0, 0);
-		for t in 0..trait_count {
+		for t in 0..TRAIT_COUNT {
 			if civ.has_trait(t as i32) as u8 == 0 {
 				continue;
 			}
@@ -148,7 +148,7 @@ impl Player {
 			let count = gs.scenario.building_count;
 			for b in 0..count {
 				let kinds = scenario::building(gs, b).characteristics;
-				if kinds & Building::wonder != Building::wonder {
+				if kinds & Building::WONDER != Building::WONDER {
 					continue;
 				}
 				let Some(city) = find_city(gs, gs.game.wonder_city(b)) else {
@@ -157,7 +157,7 @@ impl Player {
 				if u32::from(gs.cities[city].owner) != p.id as u32 {
 					continue;
 				}
-				if kinds & trait_wonder_kind[t as usize] == trait_wonder_kind[t as usize] {
+				if kinds & TRAIT_WONDER_KIND[t as usize] == TRAIT_WONDER_KIND[t as usize] {
 					met += 1;
 					break;
 				}

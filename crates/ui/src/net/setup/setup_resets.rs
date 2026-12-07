@@ -2,7 +2,7 @@
 //! (`net::setup_resets`).
 
 use civ3_base::literals::source::{
-	str_conquests_biq, version_letter, version_major, version_minor,
+	STR_CONQUESTS_BIQ, VERSION_LETTER, VERSION_MAJOR, VERSION_MINOR,
 };
 use civ3_engine::regions::WindowId;
 use civ3_game::net::mp_player;
@@ -33,7 +33,7 @@ impl MpSession {
 	/// records as its constructor leaves it. A method of the staging screen
 	/// that reads nothing of it.
 	pub fn clear_player_records(cx: &mut UiCx<'_>, id: WindowId) {
-		for k in 0..mp_player::all {
+		for k in 0..mp_player::ALL {
 			cx.ui.net.record_mut(k).reset();
 		}
 	}
@@ -61,9 +61,9 @@ pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
 		s.seed = civ3_core::timer::milliseconds();
 		s.difficulty = 2;
 	}
-	s.version_major = *version_major.get();
-	s.version_minor = version_minor;
-	s.version_letter = *version_letter.get();
+	s.version_major = *VERSION_MAJOR.get();
+	s.version_minor = VERSION_MINOR;
+	s.version_letter = *VERSION_LETTER.get();
 	s.time_limit = 0;
 	s.victory_points = 50000;
 	s.turn_limit = 0;
@@ -72,7 +72,7 @@ pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
 	s.victory = [1, 20000, 100000, 0x42, 0x42, 10, 10, 5, 100, 0x19, 1000];
 	s.gold_for_capture = 0;
 	s.aggression = 2;
-	s.rules_file.assign(str_conquests_biq);
+	s.rules_file.assign(STR_CONQUESTS_BIQ);
 	if fresh {
 		s.machine_count = 0;
 		s.session_address.chars[0] = 0;

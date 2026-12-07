@@ -17,14 +17,14 @@ use crate::state::{Cx, GameState, find_city, find_unit, game, map, player, scena
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // A city's order of an improvement; the improvement flag that makes
 // propaganda harder [guess: a courthouse-like flag].
-const order_improvement: i32 = City::improvement;
-const propaganda_flag: u32 = 0x80;
+const ORDER_IMPROVEMENT: i32 = City::IMPROVEMENT;
+const PROPAGANDA_FLAG: u32 = 0x80;
 // The distance below which an uprising's camp is near a city; none found.
-const camp_near: i32 = 10;
-const far: i32 = 9999;
+const CAMP_NEAR: i32 = 10;
+const FAR: i32 = 9999;
 
 fn id_of(gs: &GameState, player: i32) -> i32 {
 	gs.players[player as usize].id
@@ -34,11 +34,11 @@ impl Unit {
 	/// Whether it is military by its abilities: a nuclear weapon (ability
 	/// 0x10), or a bombard of a cruise missile (3).
 	pub fn has_military_ability(gs: &GameState, unit: UnitRef) -> bool {
-		if Unit::has_ability(gs, unit, UnitType::nuclear as i32) {
+		if Unit::has_ability(gs, unit, UnitType::NUCLEAR as i32) {
 			return true;
 		}
 		scenario::unit_type(gs, gs.units[unit].r#type).bombard_strength > 0
-			&& Unit::has_ability(gs, unit, UnitType::cruise_missile as i32)
+			&& Unit::has_ability(gs, unit, UnitType::CRUISE_MISSILE as i32)
 	}
 }
 
@@ -98,7 +98,7 @@ impl Player {
 		let p = &gs.players[player as usize];
 		let id = p.id;
 		let owner = gs.units[u].owner;
-		if Unit::has_ability(gs, u, UnitType::hidden_nationality as i32)
+		if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
 			&& id != -1
 			&& id != 0
 			&& id != owner
@@ -118,7 +118,7 @@ impl Player {
 		};
 		cx.gs.players[player as usize].capital = cx.gs.cities[city].id;
 		TradeNet::recompute_resources(cx, false);
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			let p = &cx.gs.players[player as usize];
 			if q == p.id {
 				continue;
@@ -144,7 +144,7 @@ impl Player {
 		let mut best = 0;
 		let mut best_type = -1;
 		for t in 0..gs.scenario.unit_type_count {
-			if scenario::unit_type(gs, t).unit_class != UnitType::land {
+			if scenario::unit_type(gs, t).unit_class != UnitType::LAND {
 				continue;
 			}
 			if !Player::can_build_unit(gs, player, t, 0, false) {
@@ -228,7 +228,7 @@ impl Player {
 	) -> Option<CityRef> {
 		let id = id_of(gs, player);
 		*tribe = -1;
-		let mut best = far;
+		let mut best = FAR;
 		let mut found = None;
 		let tiles = u32::from(gs.scenario.map.tile_count) & 0xFFFF;
 		for i in 0..tiles {
@@ -250,12 +250,12 @@ impl Player {
 				(y as u32 & 0xFFFF) as i32,
 				id,
 				on,
-				none as i32,
-				none as i32,
+				NONE as i32,
+				NONE as i32,
 				None,
 			);
 			if city.is_none()
-				|| gs.nearest_city_distance >= camp_near
+				|| gs.nearest_city_distance >= CAMP_NEAR
 				|| gs.nearest_city_distance >= best
 			{
 				continue;
@@ -280,12 +280,12 @@ impl Player {
 			{
 				let c = &gs.cities[city];
 				let mut v = c.shields;
-				if c.order.r#type == order_improvement {
+				if c.order.r#type == ORDER_IMPROVEMENT {
 					let b = scenario::building(gs, c.order.id);
 					if b.spaceship_part != -1 {
 						v = ((v as u32) << 4) as i32;
 					}
-					if b.characteristics & Building::wonder != 0 {
+					if b.characteristics & Building::WONDER != 0 {
 						v = ((v as u32) << 2) as i32;
 					}
 				}
@@ -324,13 +324,13 @@ impl Player {
 				(c.population.size, i32::from(c.x), i32::from(c.y))
 			};
 			let mut v = (size as u32).wrapping_add(ours as u32) as i32;
-			nearest_city(gs, x, y, id, none as i32, none as i32, none as i32, None);
+			nearest_city(gs, x, y, id, NONE as i32, NONE as i32, NONE as i32, None);
 			v = checked_div(
 				v * 1000,
 				gs.nearest_city_distance,
 				"Player::ai_propaganda_target",
 			);
-			let units = count_units_at(gs, x, y, 4, none as i32, 0, none as i32);
+			let units = count_units_at(gs, x, y, 4, NONE as i32, 0, NONE as i32);
 			if units == 0 {
 				v = (v * 3) / 2;
 			} else if units == 2 {
@@ -344,14 +344,14 @@ impl Player {
 			if c.id == player_of(gs, i32::from(c.owner)).capital {
 				v /= 2;
 			}
-			if City::count_improvements_with_flag(gs, city, propaganda_flag) as u32 != 0 {
+			if City::count_improvements_with_flag(gs, city, PROPAGANDA_FLAG) as u32 != 0 {
 				v = (v * 2) / 3;
 			}
 			let status = gs.cities[city].status;
-			if status & City::celebrating != 0 {
+			if status & City::CELEBRATING != 0 {
 				v = (v * 3) / 4;
 			}
-			if status & City::civil_disorder != 0 {
+			if status & City::CIVIL_DISORDER != 0 {
 				v = (v * 3) / 2;
 			}
 			if v > best {

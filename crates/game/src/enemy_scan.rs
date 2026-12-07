@@ -8,9 +8,9 @@
 /// (default in real time).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MemoMode {
-	off,
-	check,
-	on,
+	Off,
+	Check,
+	On,
 }
 
 /// What the scans of one path search have learnt, by tile index: host
@@ -50,7 +50,7 @@ pub struct EnemyScanMemo {
 	/// neighbor_offset's offsets of the tiles a scan looks at, below the
 	/// widest reach any scan asks for, filled by the function itself on the
 	/// memo's first scan (`crate::combat::enemy_scan`'s table).
-	pub offsets: Option<Box<[Offset; tabled_offsets as usize]>>,
+	pub offsets: Option<Box<[Offset; TABLED_OFFSETS as usize]>>,
 }
 
 /// What the remembered answers depend on: the centre's on all of it, a
@@ -66,8 +66,8 @@ pub struct Key {
 
 /// A tile's verdict (EnemyScanMemo::Verdict).
 pub mod verdict {
-	pub const no: u8 = 0;
-	pub const yes: u8 = 1;
+	pub const NO: u8 = 0;
+	pub const YES: u8 = 1;
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -87,14 +87,14 @@ pub struct Entry {
 }
 
 impl EnemyScanMemo {
-	pub const tiles: u32 = 0x10000;
+	pub const TILES: u32 = 0x10000;
 
 	/// A memo of generation 0, which knows nothing, under no player.
 	pub fn new() -> Self {
 		EnemyScanMemo {
 			key: Key::default(),
 			generation: 0,
-			entries: vec![Entry::default(); EnemyScanMemo::tiles as usize].into_boxed_slice(),
+			entries: vec![Entry::default(); EnemyScanMemo::TILES as usize].into_boxed_slice(),
 			blocks: BlockIndex::default(),
 			offsets: None,
 		}
@@ -109,7 +109,7 @@ impl Default for EnemyScanMemo {
 
 /// The widest reach a scan asks for (0x51), below which the memo keeps
 /// neighbor_offset's offsets.
-pub const tabled_offsets: i32 = 0x51;
+pub const TABLED_OFFSETS: i32 = 0x51;
 
 /// An offset of neighbor_offset's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -28,7 +28,7 @@ use crate::replay::{Replay, ReplayEntry, ReplayEntryRef, ReplayTurn, ReplayTurnR
 use crate::scenario::{Scenario, TheScenario};
 use crate::score::{History, TheHistory};
 use crate::state::{Cx, GameState};
-use crate::tile::{MapBuildingRef, airbase_block, map_building_block};
+use crate::tile::{AIRBASE_BLOCK, MAP_BUILDING_BLOCK, MapBuildingRef};
 use crate::tutorial::TheTutorial;
 use crate::ui::screens::screen_statics::tutorial_delete;
 use crate::unit::{Unit, UnitEscorters, UnitEscortersOf, UnitRef};
@@ -44,9 +44,9 @@ impl Espionage {
 			&p.spy_espionage
 		};
 		let table = record.io.vtable;
-		if table == vtable!(espionage_vtable_1) {
+		if table == vtable!(ESPIONAGE_VTABLE_1) {
 			Espionage::diplomat_can_run_mission(gs, player, slot)
-		} else if table == vtable!(espionage_vtable_2) {
+		} else if table == vtable!(ESPIONAGE_VTABLE_2) {
 			Espionage::spy_can_run_mission(gs, player, slot)
 		} else {
 			vtable_purecall_trap("espionage_base_vtable", 0x14, "_purecall")
@@ -61,7 +61,7 @@ impl DataIO for CityRef {
 		&mut cx.gs.cities[*self].io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		if self.dataio_class(cx) == vtable!(city_vtable) {
+		if self.dataio_class(cx) == vtable!(CITY_VTABLE) {
 			City::delete_this(cx, *self, flags)
 		} else {
 			City::delete_this_base(cx, *self, flags)
@@ -121,8 +121,8 @@ impl DataIO for CityPopulationOf {
 impl DataIO for BitmapAt {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		match *self {
-			BitmapAt::improvements(city) => &mut cx.gs.cities[city].improvements.io,
-			BitmapAt::improvements_too(city) => &mut cx.gs.cities[city].improvements_too.io,
+			BitmapAt::Improvements(city) => &mut cx.gs.cities[city].improvements.io,
+			BitmapAt::ImprovementsToo(city) => &mut cx.gs.cities[city].improvements_too.io,
 		}
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
@@ -170,10 +170,10 @@ impl DataIO for CitizenRef {
 impl DataIO for DateAt {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		match *self {
-			DateAt::game => &mut cx.gs.game.date.io,
-			DateAt::plague_start => &mut cx.gs.game.plague.start.io,
-			DateAt::plague_checked => &mut cx.gs.game.plague.checked.io,
-			DateAt::founded(city) => &mut cx.gs.cities[city].founded.io,
+			DateAt::Game => &mut cx.gs.game.date.io,
+			DateAt::PlagueStart => &mut cx.gs.game.plague.start.io,
+			DateAt::PlagueChecked => &mut cx.gs.game.plague.checked.io,
+			DateAt::Founded(city) => &mut cx.gs.cities[city].founded.io,
 		}
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
@@ -198,7 +198,7 @@ impl DataIO for TheGame {
 		&mut cx.gs.game.io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		if self.dataio_class(cx) == vtable!(game_vtable) {
+		if self.dataio_class(cx) == vtable!(GAME_VTABLE) {
 			cx.gs.game.delete_this(flags)
 		} else {
 			cx.gs.game.delete_this_base(flags)
@@ -313,7 +313,7 @@ impl DataIO for PlayerAt {
 		&mut cx.gs.players[self.0 as usize].io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		if self.dataio_class(cx) == vtable!(player_vtable) {
+		if self.dataio_class(cx) == vtable!(PLAYER_VTABLE) {
 			cx.gs.players[self.0 as usize].delete_this(flags)
 		} else {
 			cx.gs.players[self.0 as usize].delete_this_base(flags)
@@ -384,7 +384,7 @@ impl DataIO for UnitRef {
 		&mut cx.gs.units[*self].io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		if self.dataio_class(cx) == vtable!(unit_vtable) {
+		if self.dataio_class(cx) == vtable!(UNIT_VTABLE) {
 			Unit::delete_this(cx, *self, flags)
 		} else {
 			Unit::delete_this_base(cx, *self, flags)
@@ -479,31 +479,31 @@ impl DataIO for MapBuildingRef {
 	/// airbase's holds `airlifted`, its byte at 16.
 	fn transfer_object_fields(&mut self, cx: &mut Cx<'_>, transfer: Transfer<'_>) -> bool {
 		let table = self.dataio_class(cx);
-		let airbase = table == vtable!(airfield_vtable);
+		let airbase = table == vtable!(AIRFIELD_VTABLE);
 		if !airbase
-			&& table != vtable!(colony_vtable)
-			&& table != vtable!(outpost_vtable)
-			&& table != vtable!(radar_tower_vtable)
-			&& table != vtable!(victory_location_vtable)
+			&& table != vtable!(COLONY_VTABLE)
+			&& table != vtable!(OUTPOST_VTABLE)
+			&& table != vtable!(RADAR_TOWER_VTABLE)
+			&& table != vtable!(VICTORY_LOCATION_VTABLE)
 		{
 			return false;
 		}
 		let building = &mut cx.gs.map_buildings[*self];
 		if airbase {
-			transfer.block(building, &airbase_block);
+			transfer.block(building, &AIRBASE_BLOCK);
 			return true;
 		}
 		// The others' fields end at 16 whatever the record's size.
-		let fields = map_building_block.size() as usize;
+		let fields = MAP_BUILDING_BLOCK.size() as usize;
 		match transfer {
 			Transfer::Write(payload) => {
 				payload.fill(0);
 				let n = payload.len().min(fields);
-				Transfer::Write(&mut payload[..n]).block(building, &map_building_block);
+				Transfer::Write(&mut payload[..n]).block(building, &MAP_BUILDING_BLOCK);
 			}
 			Transfer::Read(payload) => {
 				let n = payload.len().min(fields);
-				Transfer::Read(&payload[..n]).block(building, &map_building_block);
+				Transfer::Read(&payload[..n]).block(building, &MAP_BUILDING_BLOCK);
 			}
 		}
 		true
@@ -538,7 +538,7 @@ impl DataIO for TheScenario {
 		&mut cx.gs.scenario.io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		if self.dataio_class(cx) == vtable!(scenario_vtable) {
+		if self.dataio_class(cx) == vtable!(SCENARIO_VTABLE) {
 			Scenario::delete_this(cx, flags)
 		} else {
 			Scenario::base_delete_this(cx, flags)

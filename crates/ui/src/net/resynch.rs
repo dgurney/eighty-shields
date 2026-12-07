@@ -3,7 +3,7 @@
 //! player and preferences.
 
 use civ3_base::crt::streams::{fclose, fopen, fwrite};
-use civ3_base::literals::source::str_wb;
+use civ3_base::literals::source::STR_WB;
 use civ3_game::animation_queue::Queues;
 use civ3_game::player::{TripleList, TripleNode};
 
@@ -11,11 +11,11 @@ use crate::main_screen::MainScreen;
 use crate::map_view::MapView;
 use crate::net::message::read_head;
 use crate::net::setup_messages::ResynchMessage;
-use crate::net::source_literals::str_resynch_save;
+use crate::net::source_literals::STR_RESYNCH_SAVE;
 use crate::net::transfers::{file_bytes, scenario_load_temp, scenario_write_temp};
 use crate::state::UiCx;
 
-const str_temp_rules_resynch: &[u8] = b"TempRulesResynch.sav";
+const STR_TEMP_RULES_RESYNCH: &[u8] = b"TempRulesResynch.sav";
 
 /// The network game's queues of animations and of moves
 /// (`civ3_game::unit::animation_queue`), in the original's order, all but
@@ -107,7 +107,7 @@ pub fn mp_restart(cx: &mut UiCx<'_>) {
 	clear_queues(&mut m.animation_queues);
 	// By player (0 to 8): its turn not done, its mark, its drop and its
 	// meeting cleared.
-	for k in 0..civ3_game::net::mp_player::records as usize {
+	for k in 0..civ3_game::net::mp_player::RECORDS as usize {
 		m.meetings.asked[k] = 0;
 		m.meetings.kinds[k] = -1;
 		m.turn_done[k] = 0;
@@ -134,15 +134,15 @@ pub fn apply_resynch(cx: &mut UiCx<'_>, message: &[u8]) {
 	// destructor removes nothing: where the original's frame has it.
 	let main = cx.ui.main_screen.id;
 	let screen = cx.ui.windows.part::<MainScreen>(main).screen_player;
-	scenario_write_temp(cx, Some(str_temp_rules_resynch));
+	scenario_write_temp(cx, Some(STR_TEMP_RULES_RESYNCH));
 	let preferences = cx.gs.game.preferences;
-	let save = str_resynch_save;
+	let save = STR_RESYNCH_SAVE;
 	let _ = civ3_io::file::remove(save);
 	let size = read_head(message)
 		.size
-		.wrapping_sub(civ3_game::net::message::head_size);
-	if let Some(mut stream) = fopen(save, str_wb) {
-		let data = file_bytes(message, ResynchMessage::data_at, size);
+		.wrapping_sub(civ3_game::net::message::HEAD_SIZE);
+	if let Some(mut stream) = fopen(save, STR_WB) {
+		let data = file_bytes(message, ResynchMessage::DATA_AT, size);
 		fwrite(data, 1, data.len() as u32, &mut stream);
 		fclose(stream);
 	}
@@ -156,7 +156,7 @@ pub fn apply_resynch(cx: &mut UiCx<'_>, message: &[u8]) {
 	let screen_state = cx.ui.windows.part_mut::<MainScreen>(main);
 	screen_state.turn_waiting = 1;
 	screen_state.screen_player = screen;
-	scenario_load_temp(cx, Some(str_temp_rules_resynch));
+	scenario_load_temp(cx, Some(STR_TEMP_RULES_RESYNCH));
 	cx.gs.game.preferences = preferences;
 	let gui = cx.ui.main_gui();
 	MapView::update(cx, gui);

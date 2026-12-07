@@ -17,13 +17,13 @@ use crate::state::{Cx, GameState};
 // The map's parts as the record has them: the landmasses' count, the WMAP
 // fields from largest_sea to wrap_flags, and the map's own, its WCHR
 // record's fields.
-const count_part: SavedRange = saved!(Map, "stored_continent_count", "stored_continent_count");
-const wmap_part: SavedRange = saved!(Map, "largest_sea", "wrap_flags");
-const own_part: SavedRange = saved!(Map, "world.aridity", "world.world_size");
+const COUNT_PART: SavedRange = saved!(Map, "stored_continent_count", "stored_continent_count");
+const WMAP_PART: SavedRange = saved!(Map, "largest_sea", "wrap_flags");
+const OWN_PART: SavedRange = saved!(Map, "world.aridity", "world.world_size");
 
 /// The map's place, the global map of the scenario's.
 fn map_place() -> BlockBound {
-	global_place(civ3_base::symbols::globals::map)
+	global_place(civ3_base::symbols::globals::MAP)
 }
 
 /// The tile by its index, or the dummy tile beyond the map's tiles.
@@ -55,11 +55,11 @@ impl Map {
 	/// The WRLD record's write: the map's parts, then its tiles', its
 	/// landmasses' and its resources' counts.
 	pub fn world_write(cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		let mut n = write_part(cx.gs, &count_part, bytes);
+		let mut n = write_part(cx.gs, &COUNT_PART, bytes);
 		if n == 0 {
 			return 0;
 		}
-		for part in [&wmap_part, &own_part] {
+		for part in [&WMAP_PART, &OWN_PART] {
 			let k = write_part(cx.gs, part, &mut bytes[n as usize..]);
 			if k == 0 {
 				return 0;
@@ -110,11 +110,11 @@ impl Map {
 		let (previous_width, previous_height) = (m.width, m.height);
 		let previous_wraps = m.wrap_flags;
 		let previous_continents = m.stored_continent_count;
-		let mut n = read_part(cx.gs, &count_part, bytes);
+		let mut n = read_part(cx.gs, &COUNT_PART, bytes);
 		if n == 0 {
 			return 0;
 		}
-		let k = read_part(cx.gs, &wmap_part, save_tail(bytes, n));
+		let k = read_part(cx.gs, &WMAP_PART, save_tail(bytes, n));
 		if k == 0 {
 			return 0;
 		}
@@ -130,7 +130,7 @@ impl Map {
 		}
 		n += k;
 		if cx.gs.save_major >= 13 {
-			let r = read_part(cx.gs, &own_part, save_tail(bytes, n));
+			let r = read_part(cx.gs, &OWN_PART, save_tail(bytes, n));
 			if r == 0 {
 				return 0;
 			}
@@ -193,7 +193,7 @@ impl Map {
 	/// one of the tiles' arena while the function runs.
 	pub fn world_record_size(cx: &mut Cx<'_>) -> u32 {
 		let mut n = 0u32;
-		for part in [&count_part, &wmap_part, &own_part] {
+		for part in [&COUNT_PART, &WMAP_PART, &OWN_PART] {
 			let m = &mut cx.gs.scenario.map;
 			set_block_at(&mut m.world_record, map_place(), part);
 			n = n.wrapping_add(m.world_record.block_record_size());

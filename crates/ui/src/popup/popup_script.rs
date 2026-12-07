@@ -20,34 +20,34 @@ use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
 
 // The script's words (script_keywords, as script_keyword numbers them).
-const none: i32 = -1;
-const xs: i32 = 0;
-const ys: i32 = 1;
-const x: i32 = 2;
-const y: i32 = 3;
-const col: i32 = 4;
-const caption: i32 = 5;
-const checkbox: i32 = 6;
-const editbox: i32 = 7;
-const listbox: i32 = 8;
-const active: i32 = 9;
-const text_word: i32 = 10;
-const itemlist: i32 = 11;
-const itemindex: i32 = 12;
-const button: i32 = 13;
-const extra: i32 = 14;
-const wave: i32 = 15;
-const vol: i32 = 16;
-const pitch: i32 = 17;
-const fade: i32 = 18;
-const pan: i32 = 19;
-const sprite: i32 = 20;
-const comment: i32 = 21;
-const ok_text: i32 = 22;
-const cancel_text: i32 = 23;
+const NONE: i32 = -1;
+const XS: i32 = 0;
+const YS: i32 = 1;
+const X: i32 = 2;
+const Y: i32 = 3;
+const COL: i32 = 4;
+const CAPTION: i32 = 5;
+const CHECKBOX: i32 = 6;
+const EDITBOX: i32 = 7;
+const LISTBOX: i32 = 8;
+const ACTIVE: i32 = 9;
+const TEXT_WORD: i32 = 10;
+const ITEMLIST: i32 = 11;
+const ITEMINDEX: i32 = 12;
+const BUTTON: i32 = 13;
+const EXTRA: i32 = 14;
+const WAVE: i32 = 15;
+const VOL: i32 = 16;
+const PITCH: i32 = 17;
+const FADE: i32 = 18;
+const PAN: i32 = 19;
+const SPRITE: i32 = 20;
+const COMMENT: i32 = 21;
+const OK_TEXT: i32 = 22;
+const CANCEL_TEXT: i32 = 23;
 
-const template_kept: u32 = 0x80;
-const field_size: usize = 0x1000;
+const TEMPLATE_KEPT: u32 = 0x80;
+const FIELD_SIZE: usize = 0x1000;
 
 impl Popup {
 	/// (0x00610df0) The popup's slot 0x170: its text, choices, look and
@@ -83,18 +83,18 @@ impl Popup {
 		let mut in_text = true;
 		let mut numbered = false;
 		let mut next_id = 0;
-		let kept = flags & template_kept != 0;
+		let kept = flags & TEMPLATE_KEPT != 0;
 		if !kept {
 			Popup::reset_popup(cx, id);
 		}
 		let kind = if flags & 1 != 0 {
-			PopupChoices::check_kind
+			PopupChoices::CHECK_KIND
 		} else if flags & 2 != 0 {
-			PopupChoices::list_kind
+			PopupChoices::LIST_KIND
 		} else if flags & 4 != 0 {
-			PopupChoices::text_kind
+			PopupChoices::TEXT_KIND
 		} else {
-			PopupChoices::radio_kind
+			PopupChoices::RADIO_KIND
 		};
 		cx.ui.windows.part_mut::<PopupChoices>(choices).kind = kind;
 		if !kept {
@@ -103,7 +103,7 @@ impl Popup {
 				return error;
 			}
 		}
-		if flags & Popup::in_owner == 0 {
+		if flags & Popup::IN_OWNER == 0 {
 			popup(cx, id).owner = None;
 		}
 		if let Some(frame) = owner_frame {
@@ -134,7 +134,7 @@ impl Popup {
 				continue;
 			}
 			// The original's snippet buffer.
-			let mut line = FixedString::<field_size>::new();
+			let mut line = FixedString::<FIELD_SIZE>::new();
 			process_text_snippet(cx, &read, line.data_mut());
 			if line.data()[0] != b'#' {
 				let expanded = line.view().to_vec();
@@ -142,9 +142,9 @@ impl Popup {
 				// id itemindex gave, or the next row's).
 				if in_text {
 					Popup::add_text(cx, id, Some(&expanded), false);
-				} else if popup(cx, id).flags & PopupChoices::text_kind != 0 {
+				} else if popup(cx, id).flags & PopupChoices::TEXT_KIND != 0 {
 					let count = PopupChoices::choice_count(cx, choices);
-					let buffer = if count as i32 >= TextFieldGroupState::count as i32 {
+					let buffer = if count as i32 >= TextFieldGroupState::COUNT as i32 {
 						None
 					} else if text.is_some() && count == 0 {
 						text.map(<[u8]>::to_vec)
@@ -197,7 +197,7 @@ impl Popup {
 				}
 			}
 			match word {
-				none => {
+				NONE => {
 					if argument.first() == Some(&b'#') {
 						continue;
 					}
@@ -206,33 +206,33 @@ impl Popup {
 						return 0;
 					}
 				}
-				xs => {
+				XS => {
 					if popup(cx, id).owner.is_none() {
 						Popup::set_choice_height(cx, id, number(&argument));
 					}
 				}
-				ys => {
+				YS => {
 					if popup(cx, id).owner.is_none() {
 						Popup::set_choice_spacing(cx, id, number(&argument));
 					}
 				}
-				x => {
-					Popup::set_position(cx, id, number(&argument), Popup::keep);
+				X => {
+					Popup::set_position(cx, id, number(&argument), Popup::KEEP);
 				}
-				y => {
-					Popup::set_position(cx, id, Popup::keep, number(&argument));
+				Y => {
+					Popup::set_position(cx, id, Popup::KEEP, number(&argument));
 				}
-				col => {
+				COL => {
 					cx.ui.windows.part_mut::<ListBoxBase>(choices).column_count = number(&argument);
 				}
-				caption => {
+				CAPTION => {
 					Popup::set_title(cx, id, Some(&argument));
 				}
-				checkbox | listbox => {
-					let kind = if word == checkbox {
-						PopupChoices::check_kind
+				CHECKBOX | LISTBOX => {
+					let kind = if word == CHECKBOX {
+						PopupChoices::CHECK_KIND
 					} else {
-						PopupChoices::list_kind
+						PopupChoices::LIST_KIND
 					};
 					popup(cx, id).flags |= kind;
 					cx.ui.windows.part_mut::<PopupChoices>(choices).kind = kind;
@@ -244,22 +244,22 @@ impl Popup {
 							.most_column_rows = rows;
 					}
 				}
-				editbox => {
+				EDITBOX => {
 					popup(cx, id).flags |= 4;
-					cx.ui.windows.part_mut::<PopupChoices>(choices).kind = PopupChoices::text_kind;
+					cx.ui.windows.part_mut::<PopupChoices>(choices).kind = PopupChoices::TEXT_KIND;
 				}
-				active => popup(cx, id).preset = number(&argument),
-				text_word => in_text = true,
-				itemlist => in_text = false,
-				itemindex => {
+				ACTIVE => popup(cx, id).preset = number(&argument),
+				TEXT_WORD => in_text = true,
+				ITEMLIST => in_text = false,
+				ITEMINDEX => {
 					numbered = true;
 					next_id = number(&argument);
 				}
-				button => {
+				BUTTON => {
 					Popup::add_script_button(cx, id, Some(&argument));
 				}
-				extra => popup(cx, id).unknown_1f84 = number(&argument) as u32,
-				wave => {
+				EXTRA => popup(cx, id).unknown_1f84 = number(&argument) as u32,
+				WAVE => {
 					let (hidden, at) = sound(cx, &argument);
 					if at.first().is_some_and(u8::is_ascii_digit) {
 						record(cx, id, hidden).number = number(&at);
@@ -269,23 +269,23 @@ impl Popup {
 						to.file.assign(&at);
 					}
 				}
-				vol => {
+				VOL => {
 					let (hidden, at) = sound(cx, &argument);
 					record(cx, id, hidden).volume = number(&at);
 				}
-				pitch => {
+				PITCH => {
 					let (hidden, at) = sound(cx, &argument);
 					record(cx, id, hidden).pitch = number(&at);
 				}
-				fade => {
+				FADE => {
 					let (hidden, at) = sound(cx, &argument);
 					record(cx, id, hidden).fade = number(&at);
 				}
-				pan => {
+				PAN => {
 					let (hidden, at) = sound(cx, &argument);
 					record(cx, id, hidden).pan = number(&at);
 				}
-				sprite => {
+				SPRITE => {
 					let mut width = 0u32;
 					let mut height = 0u32;
 					if pcx_image_size(cx.es, &argument, &mut width, &mut height) != 0 {
@@ -299,12 +299,12 @@ impl Popup {
 						popup(cx, id).unknown_13d8 = Some(picture);
 					}
 				}
-				comment => {}
-				ok_text => {
+				COMMENT => {}
+				OK_TEXT => {
 					Popup::set_ok_button_text(cx, id, Some(&argument));
 					Popup::set_ok_tooltip(cx, id, Some(&argument));
 				}
-				cancel_text => {
+				CANCEL_TEXT => {
 					Popup::set_cancel_button_text(cx, id, Some(&argument));
 					Popup::set_cancel_tooltip(cx, id, Some(&argument));
 				}

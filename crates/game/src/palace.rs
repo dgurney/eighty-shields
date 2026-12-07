@@ -35,7 +35,7 @@ pub struct Palace {
 }
 
 impl Palace {
-	pub const count: u32 = 32;
+	pub const COUNT: u32 = 32;
 }
 
-pub const palace_block: SavedRange = saved!(Palace, "achievements", "levels_to_build");
+pub const PALACE_BLOCK: SavedRange = saved!(Palace, "achievements", "levels_to_build");

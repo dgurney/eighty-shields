@@ -19,32 +19,32 @@ use crate::main::main_screen::{frame_popup, label_at};
 use crate::main::main_screen_start::tile_seen;
 use crate::main_screen::MainScreen;
 use crate::popup::{GamePopup, Popup, PopupChoices};
-use crate::source_literals::{str_gcon_embassies, str_gcon_espionage};
+use crate::source_literals::{STR_GCON_EMBASSIES, STR_GCON_ESPIONAGE};
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_whichicon: &[u8] = b"WHICHICON";
+	pub const STR_WHICHICON: &[u8] = b"WHICHICON";
 }
 
-const no_orders: i32 = 0;
-const fortified: i32 = 1;
+const NO_ORDERS: i32 = 0;
+const FORTIFIED: i32 = 1;
 /// A unit's message of its move, the network game's code of the menu's
 /// actions, and its fortification's animation.
-const moved_code: i32 = 0x42d;
-const fortify_animation: i32 = 7;
+const MOVED_CODE: i32 = 0x42d;
+const FORTIFY_ANIMATION: i32 = 7;
 /// A city box's icons (City::hud_icons' kinds): the spy's, the capital's
 /// and the embassy's; the mouse's buttons of an action on one.
-const spy_icon: i32 = 0;
-const capital_icon: i32 = 1;
-const embassy_icon: i32 = 2;
-const left_button: i32 = 0;
-const right_button: i32 = 2;
+const SPY_ICON: i32 = 0;
+const CAPITAL_ICON: i32 = 1;
+const EMBASSY_ICON: i32 = 2;
+const LEFT_BUTTON: i32 = 0;
+const RIGHT_BUTTON: i32 = 2;
 /// The labels of the icons' choices: the espionage's and the embassy's, of
 /// the screen's player's own city and of another's (Text\labels.txt).
-const espionage_own: u32 = 0x2ec;
-const embassy_own: u32 = 0x2f0;
-const espionage_other: u32 = 0x2f4;
-const embassy_other: u32 = 0x2f8;
+const ESPIONAGE_OWN: u32 = 0x2ec;
+const EMBASSY_OWN: u32 = 0x2f0;
+const ESPIONAGE_OTHER: u32 = 0x2f4;
+const EMBASSY_OTHER: u32 = 0x2f8;
 
 /// Whether a network battle holds the unit: its opponent is still a unit,
 /// or a battle goes on at its tile.
@@ -140,7 +140,7 @@ impl MainScreen {
 					return false;
 				}
 				Unit::activate(&mut cx.rules(), u);
-				let mark = cx.gs.units[u].id + moved_code;
+				let mark = cx.gs.units[u].id + MOVED_CODE;
 				cx.ui.send_unit_moved(cx.gs, cx.es, u, mark);
 			} else if cx.gs.units[u].owner == screen_player(cx, id)
 				&& cx.gs.units[u].state != 0
@@ -165,7 +165,7 @@ impl MainScreen {
 		let first = first_unit(cx, &mut next, x, y);
 		walk(cx, &mut next, first, |cx, u| {
 			if is_multiplayer(cx.gs) {
-				if cx.gs.units[u].state != no_orders {
+				if cx.gs.units[u].state != NO_ORDERS {
 					return true;
 				}
 				if in_battle(cx, u) {
@@ -177,7 +177,7 @@ impl MainScreen {
 				MpObject::queue_animation(
 					cx.gs,
 					Some(u),
-					fortify_animation,
+					FORTIFY_ANIMATION,
 					-1,
 					0,
 					-1,
@@ -187,8 +187,8 @@ impl MainScreen {
 					now,
 					-1,
 				);
-				Unit::set_state(&mut cx.rules(), u, fortified);
-				let mark = cx.gs.units[u].id + moved_code;
+				Unit::set_state(&mut cx.rules(), u, FORTIFIED);
+				let mark = cx.gs.units[u].id + MOVED_CODE;
 				cx.ui.send_unit_moved(cx.gs, cx.es, u, mark);
 				let main = cx.ui.main_screen.id;
 				if cx
@@ -202,9 +202,9 @@ impl MainScreen {
 					MainScreen::select_unit(cx, main, None, 0);
 				}
 			} else if cx.gs.units[u].owner == screen_player(cx, id)
-				&& cx.gs.units[u].state == no_orders
+				&& cx.gs.units[u].state == NO_ORDERS
 			{
-				Unit::set_state(&mut cx.rules(), u, fortified);
+				Unit::set_state(&mut cx.rules(), u, FORTIFIED);
 			}
 			true
 		});
@@ -232,7 +232,7 @@ impl MainScreen {
 		}
 		if people != by {
 			cx.gs.players[people as usize].relations[by as usize]
-				[Player::abandoned_cities as usize] += 1;
+				[Player::ABANDONED_CITIES as usize] += 1;
 		}
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),
@@ -261,13 +261,13 @@ impl MainScreen {
 	/// the left the espionage screen, but on the capital's icon.
 	pub fn box_action(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, icon: i32, button: i32) {
 		let pedia = cx.ui.civilopedia.id;
-		if button == right_button {
-			if icon == embassy_icon {
-				Civilopedia::open_entry(cx, pedia, str_gcon_embassies, 1);
-			} else if icon == spy_icon {
-				Civilopedia::open_entry(cx, pedia, str_gcon_espionage, 1);
+		if button == RIGHT_BUTTON {
+			if icon == EMBASSY_ICON {
+				Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, 1);
+			} else if icon == SPY_ICON {
+				Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, 1);
 			}
-		} else if button == left_button && icon != -1 && icon != capital_icon {
+		} else if button == LEFT_BUTTON && icon != -1 && icon != CAPITAL_ICON {
 			let espionage = cx.ui.espionage_screen.id;
 			EspionageState::open_on(cx, espionage, 0xffff_ffffu32 as i32);
 		}
@@ -281,7 +281,7 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 	let (mut n, mut icon) = (0, -1);
 	for k in 0..3 {
 		let kind = cx.gs.cities[city].hud_icons[3 * k];
-		if kind > -1 && kind != capital_icon {
+		if kind > -1 && kind != CAPITAL_ICON {
 			n += 1;
 			icon = kind;
 		}
@@ -298,7 +298,7 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 				cx,
 				popup,
 				&script,
-				source_literals::str_whichicon,
+				source_literals::STR_WHICHICON,
 				-1,
 				None,
 				0,
@@ -308,17 +308,17 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 			let own = i32::from(cx.gs.cities[city].owner) == screen_player(cx, main);
 			for k in 0..3 {
 				let kind = cx.gs.cities[city].hud_icons[3 * k];
-				if kind <= -1 || kind == capital_icon {
+				if kind <= -1 || kind == CAPITAL_ICON {
 					continue;
 				}
 				cx.es.temp_str.data_mut()[0] = 0;
-				if kind == spy_icon || kind == embassy_icon {
-					let label = if kind == spy_icon {
-						if own { espionage_own } else { espionage_other }
+				if kind == SPY_ICON || kind == EMBASSY_ICON {
+					let label = if kind == SPY_ICON {
+						if own { ESPIONAGE_OWN } else { ESPIONAGE_OTHER }
 					} else if own {
-						embassy_own
+						EMBASSY_OWN
 					} else {
-						embassy_other
+						EMBASSY_OTHER
 					};
 					let text = label_at(cx, label);
 					cx.es.temp_str.append(&text);
@@ -332,6 +332,6 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 	}
 	if icon != -1 {
 		let main = cx.ui.main_screen.id;
-		MainScreen::box_action(cx, main, city, icon, left_button);
+		MainScreen::box_action(cx, main, city, icon, LEFT_BUTTON);
 	}
 }

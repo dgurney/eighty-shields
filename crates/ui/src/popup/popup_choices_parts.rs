@@ -102,14 +102,14 @@ impl PopupChoices {
 	}
 
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(popup_choices_form_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(POPUP_CHOICES_FORM_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(popup_choices_surface_vtable),
+			vtable: civ3_base::vtable!(POPUP_CHOICES_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(popup_choices_part_vtable);
-		cx.ui.windows.part_mut::<ListBox>(id).vtable = civ3_base::vtable!(popup_choices_vtable);
+			civ3_base::vtable!(POPUP_CHOICES_PART_VTABLE);
+		cx.ui.windows.part_mut::<ListBox>(id).vtable = civ3_base::vtable!(POPUP_CHOICES_VTABLE);
 	}
 
 	/// The control of their kind attached in `parent` at (x, y);
@@ -124,11 +124,11 @@ impl PopupChoices {
 		no_choice: u32,
 	) -> u32 {
 		match cx.ui.windows.part::<PopupChoices>(id).kind {
-			PopupChoices::check_kind => check_box_attach(cx, id, parent, x, y, flags),
-			PopupChoices::list_kind => list_box_attach(cx, id, parent, x, y, flags) as u32,
-			PopupChoices::text_kind => text_field_group_make(cx, id, parent, x, y, flags),
-			PopupChoices::grid_kind => choice_grid_attach(cx, id, parent, x, y, flags),
-			PopupChoices::radio_kind => radio_list_attach(cx, id, parent, x, y, flags),
+			PopupChoices::CHECK_KIND => check_box_attach(cx, id, parent, x, y, flags),
+			PopupChoices::LIST_KIND => list_box_attach(cx, id, parent, x, y, flags) as u32,
+			PopupChoices::TEXT_KIND => text_field_group_make(cx, id, parent, x, y, flags),
+			PopupChoices::GRID_KIND => choice_grid_attach(cx, id, parent, x, y, flags),
+			PopupChoices::RADIO_KIND => radio_list_attach(cx, id, parent, x, y, flags),
 			_ => no_choice,
 		}
 	}
@@ -143,18 +143,18 @@ impl PopupChoices {
 		y: i32,
 		flags: u32,
 	) -> u32 {
-		cx.ui.windows.part_mut::<PopupChoices>(id).kind = kind & PopupChoices::kind_mask;
+		cx.ui.windows.part_mut::<PopupChoices>(id).kind = kind & PopupChoices::KIND_MASK;
 		PopupChoices::attach(cx, id, parent, x, y, flags, 3)
 	}
 
 	/// Their measure, by their kind: the size the control is made with.
 	pub fn measure_choices(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		match cx.ui.windows.part::<PopupChoices>(id).kind {
-			PopupChoices::check_kind => CheckBoxState::measure(cx, id),
-			PopupChoices::list_kind => ListBox::draw_list(cx, id),
-			PopupChoices::text_kind => TextFieldGroupState::layout(cx, id),
-			PopupChoices::grid_kind => ChoiceGridState::layout(cx, id),
-			PopupChoices::radio_kind => RadioListState::measure(cx, id),
+			PopupChoices::CHECK_KIND => CheckBoxState::measure(cx, id),
+			PopupChoices::LIST_KIND => ListBox::draw_list(cx, id),
+			PopupChoices::TEXT_KIND => TextFieldGroupState::layout(cx, id),
+			PopupChoices::GRID_KIND => ChoiceGridState::layout(cx, id),
+			PopupChoices::RADIO_KIND => RadioListState::measure(cx, id),
 			_ => {
 				let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 				part.window_width = 0;
@@ -167,11 +167,11 @@ impl PopupChoices {
 	/// Their count: the rows', or the grid's pictures'.
 	pub fn choice_count(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		match cx.ui.windows.part::<PopupChoices>(id).kind {
-			PopupChoices::check_kind
-			| PopupChoices::list_kind
-			| PopupChoices::text_kind
-			| PopupChoices::radio_kind => cx.ui.windows.part::<ListBoxBase>(id).rows.list.count as u32,
-			PopupChoices::grid_kind => {
+			PopupChoices::CHECK_KIND
+			| PopupChoices::LIST_KIND
+			| PopupChoices::TEXT_KIND
+			| PopupChoices::RADIO_KIND => cx.ui.windows.part::<ListBoxBase>(id).rows.list.count as u32,
+			PopupChoices::GRID_KIND => {
 				ChoiceGridState::of(&cx.ui.windows, id).pictures.list.count as u32
 			}
 			_ => 0,

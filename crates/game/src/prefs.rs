@@ -6,8 +6,8 @@
 //! asking the file.
 
 use civ3_base::literals::Text;
-use civ3_base::literals::image_strings::ansi_empty;
-use civ3_base::literals::source::str_zero;
+use civ3_base::literals::image_strings::ANSI_EMPTY;
+use civ3_base::literals::source::STR_ZERO;
 use civ3_base::text::cstr;
 use civ3_engine::flc::ByteAt;
 use civ3_engine::state::EngineState;
@@ -15,27 +15,27 @@ use civ3_engine::text::text_fields::{text_read_bits, text_read_field, text_read_
 use civ3_io::ini;
 
 use crate::game::NewGame;
-use crate::image_strings::str_prefs_section_text;
+use crate::image_strings::STR_PREFS_SECTION_TEXT;
 use crate::map::WorldCharacteristics;
 use crate::state::{Cx, GameState};
 
 mod source_literals {
-	pub const prefs_format_key: &[u8] = b"Prefs Format";
+	pub const PREFS_FORMAT_KEY: &[u8] = b"Prefs Format";
 }
-use source_literals::prefs_format_key;
+use source_literals::PREFS_FORMAT_KEY;
 
 /// The section of conquests.ini (the original's prefs_section, a pointer
 /// to its text that nothing changes).
-const prefs_section: Text = str_prefs_section_text;
+const PREFS_SECTION: Text = STR_PREFS_SECTION_TEXT;
 
 fn file(gs: &GameState) -> &'static [u8] {
 	cstr::view(gs.prefs_file.get())
 }
 fn section() -> &'static [u8] {
-	prefs_section.get()
+	PREFS_SECTION.get()
 }
 fn format_key() -> &'static [u8] {
-	prefs_format_key
+	PREFS_FORMAT_KEY
 }
 
 /// strcpy's into the value buffer (`prefs_value`, in the global reader's
@@ -183,9 +183,9 @@ fn write_text(gs: &GameState, key: &[u8], value: &[u8]) -> u32 {
 // "1" from the highest, a text cut to its field.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
-	number,
-	bits,
-	text,
+	Number,
+	Bits,
+	Text,
 }
 
 #[derive(Clone, Copy)]
@@ -213,7 +213,7 @@ struct Key {
 
 macro_rules! number_key {
 	($field:ident, $name:expr, $value:expr) => {
-		number_key!($field, $name, $value, Kind::number)
+		number_key!($field, $name, $value, Kind::Number)
 	};
 	($field:ident, $name:expr, $value:expr, $kind:expr) => {
 		Key {
@@ -234,7 +234,7 @@ macro_rules! array_key {
 	($field:ident, $name:expr, $value:expr, $count:expr) => {
 		Key {
 			name: $name,
-			kind: Kind::number,
+			kind: Kind::Number,
 			value: $value,
 			count: $count,
 			access: Access::Number {
@@ -250,7 +250,7 @@ macro_rules! setting_key {
 	($field:ident, $world:ident, $name:expr) => {
 		Key {
 			name: $name,
-			kind: Kind::number,
+			kind: Kind::Number,
 			value: 0,
 			count: 1,
 			access: Access::Number {
@@ -264,7 +264,7 @@ macro_rules! setting_key {
 
 macro_rules! bits_key {
 	($field:ident, $name:expr, $value:expr) => {
-		number_key!($field, $name, $value as u32, Kind::bits)
+		number_key!($field, $name, $value as u32, Kind::Bits)
 	};
 }
 
@@ -272,7 +272,7 @@ macro_rules! text_key {
 	($field:ident, $name:expr, $value:expr) => {
 		Key {
 			name: $name,
-			kind: Kind::text,
+			kind: Kind::Text,
 			value: 0,
 			count: 1,
 			access: Access::Text {
@@ -284,13 +284,13 @@ macro_rules! text_key {
 	};
 }
 
-const head: [Key; 3] = [
+const HEAD: [Key; 3] = [
 	number_key!(difficulty, b"Difficulty", 0),
 	number_key!(aggression, b"Aggression", 2),
 	number_key!(top_menu, b"Top Menu", 1),
 ];
 
-const keys: [Key; 47] = [
+const KEYS: [Key; 47] = [
 	array_key!(factions, b"Faction", -1, 31),
 	number_key!(cities_to_eliminate, b"num cities to eliminate", 1),
 	number_key!(one_city_culture, b"one city culture to win", 20000),
@@ -314,11 +314,11 @@ const keys: [Key; 47] = [
 	bits_key!(governor, b"Governor", 0),
 	bits_key!(governor_never, b"Gov Prod Never", 0x00000018),
 	bits_key!(governor_often, b"Gov Prod Often", 0),
-	text_key!(leader_name, b"CustomLeaderName", ansi_empty),
-	text_key!(leader_title, b"CustomLeaderTitle", ansi_empty),
-	text_key!(formal_name, b"CustomFormalName", ansi_empty),
-	text_key!(noun, b"CustomNoun", ansi_empty),
-	text_key!(adjective, b"CustomAdjective", ansi_empty),
+	text_key!(leader_name, b"CustomLeaderName", ANSI_EMPTY),
+	text_key!(leader_title, b"CustomLeaderTitle", ANSI_EMPTY),
+	text_key!(formal_name, b"CustomFormalName", ANSI_EMPTY),
+	text_key!(noun, b"CustomNoun", ANSI_EMPTY),
+	text_key!(adjective, b"CustomAdjective", ANSI_EMPTY),
 	number_key!(gender, b"CustomGender", 0),
 	setting_key!(aridity, aridity, b"WorldAridity"),
 	setting_key!(
@@ -337,11 +337,11 @@ const keys: [Key; 47] = [
 	// before final_aridity, which nothing writes, so it ends after the ten.
 	Key {
 		name: b"WorldSeedName",
-		kind: Kind::text,
+		kind: Kind::Text,
 		value: 0,
 		count: 1,
 		access: Access::Text {
-			default_text: str_zero,
+			default_text: STR_ZERO,
 			load: |setup| setup.seed_name.view(),
 			store: |setup, text| setup.seed_name.assign_n(text, 10),
 		},
@@ -383,7 +383,7 @@ fn read_key(gs: &mut GameState, es: &mut EngineState, k: &Key, reset: i32) {
 		let key = key_name(k, i);
 		match (k.kind, k.access) {
 			(
-				Kind::number,
+				Kind::Number,
 				Access::Number {
 					store,
 					world_default,
@@ -398,7 +398,7 @@ fn read_key(gs: &mut GameState, es: &mut EngineState, k: &Key, reset: i32) {
 				let v = text_read_number(es);
 				store(&mut gs.new_game, i, v);
 			}
-			(Kind::bits, Access::Number { store, .. }) => {
+			(Kind::Bits, Access::Number { store, .. }) => {
 				// The default's text is the game's temporary string.
 				es.temp_str.assign(&bits_of(k.value as u32));
 				let def = es.temp_str.view().to_vec();
@@ -407,7 +407,7 @@ fn read_key(gs: &mut GameState, es: &mut EngineState, k: &Key, reset: i32) {
 				store(&mut gs.new_game, i, v);
 			}
 			(
-				Kind::text,
+				Kind::Text,
 				Access::Text {
 					default_text,
 					store,
@@ -433,7 +433,7 @@ fn write_key(gs: &GameState, es: &mut EngineState, k: &Key) {
 			}
 			Access::Number { load, .. } => {
 				let v = load(&gs.new_game, i);
-				write_number(gs, es, &key, v, i32::from(k.kind == Kind::bits));
+				write_number(gs, es, &key, v, i32::from(k.kind == Kind::Bits));
 			}
 		}
 	}
@@ -489,7 +489,7 @@ pub fn put_int(gs: &mut GameState, key: &[u8], value: i32) -> bool {
 /// the file for); the game's preferences then get the setup's bits too. The
 /// keys are a table that the writer goes through too.
 pub fn read_setup(cx: &mut Cx<'_>, reset: i32) {
-	for k in &head {
+	for k in &HEAD {
 		read_key(cx.gs, cx.es, k, reset);
 	}
 	// The file's format, whatever `reset`: the top menu of a file of
@@ -497,7 +497,7 @@ pub fn read_setup(cx: &mut Cx<'_>, reset: i32) {
 	if read_number(cx.gs, cx.es, format_key(), 2, 0) == 1 {
 		cx.gs.new_game.top_menu += 1;
 	}
-	for k in &keys {
+	for k in &KEYS {
 		read_key(cx.gs, cx.es, k, reset);
 	}
 	cx.gs.game.preferences |= cx.gs.new_game.preferences;
@@ -508,10 +508,10 @@ pub fn read_setup(cx: &mut Cx<'_>, reset: i32) {
 pub fn write_setup(cx: &mut Cx<'_>) {
 	cx.gs.new_game.preferences = cx.gs.game.preferences;
 	write_number(cx.gs, cx.es, format_key(), 2, 0);
-	for k in &head {
+	for k in &HEAD {
 		write_key(cx.gs, cx.es, k);
 	}
-	for k in &keys {
+	for k in &KEYS {
 		write_key(cx.gs, cx.es, k);
 	}
 }

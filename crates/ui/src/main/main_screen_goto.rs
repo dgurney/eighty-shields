@@ -23,17 +23,17 @@ use crate::map::map_renderer::with_explosion_palette;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_plus: &[u8] = b"+";
+	pub const STR_PLUS: &[u8] = b"+";
 }
 
 /// The path's colour: red, RGB555's. The original asks jgl's IsRGB565
 /// (slot 0xb4) for it, which answers 0.
-const path_color: u32 = 0x8000_7c00;
+const PATH_COLOR: u32 = 0x8000_7c00;
 /// The search's flags of a dragged go-to's path, and the command whose
 /// unit asks for the map drawn anew.
-const path_flags: u32 = 0x2001;
-const can_redraw: u32 = 0x2000_0002;
-const like_go_to: i32 = 0x12;
+const PATH_FLAGS: u32 = 0x2001;
+const CAN_REDRAW: u32 = 0x2000_0002;
+const LIKE_GO_TO: i32 = 0x12;
 
 /// Half a tile's width and height on the screen, each asking the map
 /// whether it is zoomed out.
@@ -67,7 +67,7 @@ fn draw_line(cx: &mut UiCx<'_>, id: WindowId, x1: i32, y1: i32, x2: i32, y2: i32
 			y1 as u32,
 			x2 as u32,
 			y2 as u32,
-			path_color,
+			PATH_COLOR,
 		);
 	});
 }
@@ -105,7 +105,7 @@ impl MainScreen {
 			to_y,
 			Some(current),
 			player,
-			path_flags,
+			PATH_FLAGS,
 			Some(&mut cost),
 		);
 		if first <= 0 {
@@ -133,14 +133,14 @@ impl MainScreen {
 			neighbor_offset(step, &mut dx, &mut dy);
 			let map = &cx.gs.scenario.map;
 			let (mut nx, mut ny) = (x + dx, y + dy);
-			if map.wrap_flags & Map::wraps_x != 0 {
+			if map.wrap_flags & Map::WRAPS_X != 0 {
 				if nx < 0 {
 					nx += map.width;
 				} else if nx >= map.width {
 					nx -= map.width;
 				}
 			}
-			if map.wrap_flags & Map::wraps_y != 0 {
+			if map.wrap_flags & Map::WRAPS_Y != 0 {
 				if ny < 0 {
 					ny += map.height;
 				} else if ny >= map.height {
@@ -245,7 +245,7 @@ impl MainScreen {
 			.current_unit
 			.expect("the selected unit, whose path was drawn");
 		if (cx.ui.goto_redrawn_x != drag_x || cx.ui.goto_redrawn_y != drag_y)
-			&& Unit::can_perform_command(&mut cx.rules(), u, can_redraw)
+			&& Unit::can_perform_command(&mut cx.rules(), u, CAN_REDRAW)
 		{
 			cx.ui.goto_redrawn_x = drag_x;
 			cx.ui.goto_redrawn_y = drag_y;
@@ -268,8 +268,8 @@ impl MainScreen {
 		}
 		write_decimal(digits.data_mut(), turns);
 		cx.es.temp_str.append(digits.view());
-		if screen(cx, id).mode == like_go_to {
-			cx.es.temp_str.append(source_literals::str_plus);
+		if screen(cx, id).mode == LIKE_GO_TO {
+			cx.es.temp_str.append(source_literals::STR_PLUS);
 		}
 		let zoomed = cx.gs.scenario.map.zoomed(cx.gs);
 		let (width, height) = if zoomed { (0x40, 0x20) } else { (0x80, 0x40) };

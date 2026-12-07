@@ -294,12 +294,12 @@ fn a_unit() {
 	let mut units: Arena<Unit> = Arena::new();
 	let me = units.insert(Unit::default());
 	let u = &mut units[me];
-	u.io.vtable = vtable!(unit_vtable);
-	u.item_vtable = vtable!(unit_item_vtable);
-	u.escorters.io.vtable = vtable!(unit_escorters_vtable);
-	u.animation.vtable = vtable!(animation_vtable);
-	u.animation.summary_vtable = vtable!(animation_summary_vtable);
-	u.animation.list.vtable = vtable!(animation_list_vtable);
+	u.io.vtable = vtable!(UNIT_VTABLE);
+	u.item_vtable = vtable!(UNIT_ITEM_VTABLE);
+	u.escorters.io.vtable = vtable!(UNIT_ESCORTERS_VTABLE);
+	u.animation.vtable = vtable!(ANIMATION_VTABLE);
+	u.animation.summary_vtable = vtable!(ANIMATION_SUMMARY_VTABLE);
+	u.animation.list.vtable = vtable!(ANIMATION_LIST_VTABLE);
 	(u.id, u.x, u.y, u.owner, u.r#type, u.status, u.damage) = (7, 10, -3, 2, 5, 0x8000_0001, 1);
 	u.name = text(b"Sp\"q\\r\xe9");
 	u.path_length = 3;
@@ -336,18 +336,18 @@ fn a_city_and_its_citizens() {
 	let a = citizens.insert(Citizen::default());
 	let b = citizens.insert(Citizen::default());
 	let c = &mut cities[me];
-	c.io.vtable = vtable!(city_vtable);
-	c.item_vtable = vtable!(city_item_vtable);
-	c.buildings.io.vtable = vtable!(city_buildings_vtable);
-	c.citizens.vtable = vtable!(citizens_list_vtable);
-	c.ctpg.io.vtable = vtable!(city_ctpg_vtable);
-	c.founded.io.vtable = vtable!(date_vtable);
-	c.improvements.io.vtable = vtable!(bitmap_vtable);
-	c.improvements_too.io.vtable = vtable!(bitmap_vtable);
-	c.population.io.vtable = vtable!(city_population_vtable);
-	c.animation.vtable = vtable!(animation_vtable);
-	c.animation.summary_vtable = vtable!(animation_summary_vtable);
-	c.animation.list.vtable = vtable!(animation_list_vtable);
+	c.io.vtable = vtable!(CITY_VTABLE);
+	c.item_vtable = vtable!(CITY_ITEM_VTABLE);
+	c.buildings.io.vtable = vtable!(CITY_BUILDINGS_VTABLE);
+	c.citizens.vtable = vtable!(CITIZENS_LIST_VTABLE);
+	c.ctpg.io.vtable = vtable!(CITY_CTPG_VTABLE);
+	c.founded.io.vtable = vtable!(DATE_VTABLE);
+	c.improvements.io.vtable = vtable!(BITMAP_VTABLE);
+	c.improvements_too.io.vtable = vtable!(BITMAP_VTABLE);
+	c.population.io.vtable = vtable!(CITY_POPULATION_VTABLE);
+	c.animation.vtable = vtable!(ANIMATION_VTABLE);
+	c.animation.summary_vtable = vtable!(ANIMATION_SUMMARY_VTABLE);
+	c.animation.list.vtable = vtable!(ANIMATION_LIST_VTABLE);
 	(c.id, c.x, c.y, c.owner, c.food, c.status) = (4, 3, -5, 1, -2, 0x10);
 	c.name = text(b"Ur\x01");
 	(c.unknown_29[0], c.teleports, c.old_founding_year) = (7, 3, 9);
@@ -391,8 +391,8 @@ fn a_city_and_its_citizens() {
 	) = (3, 2, 1, 1);
 	for (z, index) in [(a, 0), (b, 2)] {
 		let z = &mut citizens[z];
-		z.io.vtable = vtable!(citizen_vtable);
-		z.list_item.vtable = vtable!(citizen_item_vtable);
+		z.io.vtable = vtable!(CITIZEN_VTABLE);
+		z.list_item.vtable = vtable!(CITIZEN_ITEM_VTABLE);
 		(z.index, z.city_id) = (index, 4);
 	}
 	citizens[a].io.block_begin = within(a, original_offset!(Citizen, "status"));
@@ -416,7 +416,7 @@ fn a_city_and_its_citizens() {
 
 fn triple_list(nodes: &[[i32; 3]], count: i32, head: bool) -> TripleList {
 	let mut list = TripleList {
-		vtable: vtable!(triple_list_vtable),
+		vtable: vtable!(TRIPLE_LIST_VTABLE),
 		count,
 		..Default::default()
 	};
@@ -440,19 +440,19 @@ fn triple_list(nodes: &[[i32; 3]], count: i32, head: bool) -> TripleList {
 #[test]
 fn a_player() {
 	let mut p = Box::new(Player::default());
-	p.io.vtable = vtable!(player_vtable);
-	p.culture.io.vtable = vtable!(culture_vtable);
-	p.diplomat_espionage.io.vtable = vtable!(espionage_vtable_1);
-	p.spy_espionage.io.vtable = vtable!(espionage_vtable_2);
-	p.hash.vtable = vtable!(player_hash_vtable);
-	p.research_goals.vtable = vtable!(ring_vtable);
+	p.io.vtable = vtable!(PLAYER_VTABLE);
+	p.culture.io.vtable = vtable!(CULTURE_VTABLE);
+	p.diplomat_espionage.io.vtable = vtable!(ESPIONAGE_VTABLE_1);
+	p.spy_espionage.io.vtable = vtable!(ESPIONAGE_VTABLE_2);
+	p.hash.vtable = vtable!(PLAYER_HASH_VTABLE);
+	p.research_goals.vtable = vtable!(RING_VTABLE);
 	for list in p
 		.lists
 		.iter_mut()
 		.chain(p.hotseat_offers.iter_mut())
 		.chain(p.lists_1ed0.iter_mut())
 	{
-		list.vtable = vtable!(triple_list_vtable);
+		list.vtable = vtable!(TRIPLE_LIST_VTABLE);
 	}
 	p.arrays_allocated = 1;
 	p.building_counts = Some(vec![3, -1]);
@@ -505,8 +505,8 @@ fn a_map_and_its_tiles() {
 	let t0 = tiles.insert(Tile::default());
 	let t2 = tiles.insert(Tile::default());
 	for t in [t0, t2] {
-		tiles[t].vtable = vtable!(tile_vtable);
-		tiles[t].io.vtable = vtable!(tile_dataio_vtable);
+		tiles[t].vtable = vtable!(TILE_VTABLE);
+		tiles[t].io.vtable = vtable!(TILE_DATAIO_VTABLE);
 	}
 	let t = &mut tiles[t0];
 	t.effect = Some(loose(1));
@@ -517,10 +517,10 @@ fn a_map_and_its_tiles() {
 	(t.flags[1], t.explored, t.seen_overlays[0]) = (0x2200, 0x8000_0000, 0xff);
 	t.io.block_begin = within(t0, original_offset!(Tile, "flags"));
 	let mut m = Box::new(Map::default());
-	m.vtable = vtable!(map_vtable);
-	m.world_record.vtable = vtable!(map_io_vtable);
-	m.landmasses.vtable = vtable!(landmass_list_vtable);
-	m.renderer.surface.surface_vtable.vtable = vtable!(map_renderer_vtable);
+	m.vtable = vtable!(MAP_VTABLE);
+	m.world_record.vtable = vtable!(MAP_IO_VTABLE);
+	m.landmasses.vtable = vtable!(LANDMASS_LIST_VTABLE);
+	m.renderer.surface.surface_vtable.vtable = vtable!(MAP_RENDERER_VTABLE);
 	m.tile_count = 3;
 	// The table's second tile is null.
 	m.tiles = Some(vec![t0, loose(2), t2]);
@@ -546,24 +546,24 @@ fn a_map_and_its_tiles() {
 }
 
 fn game_state_game() -> (Box<EngineState>, Box<GameState>) {
-	use civ3_base::symbols::globals::game;
+	use civ3_base::symbols::globals::GAME;
 	use civ3_game::game::Game;
 	let (es, mut gs) = state();
 	let g = &mut gs.game;
-	g.io.vtable = vtable!(game_vtable);
-	g.date.io.vtable = vtable!(date_vtable);
-	g.plague.io.vtable = vtable!(plague_vtable);
-	g.plague.start.io.vtable = vtable!(date_vtable);
-	g.plague.checked.io.vtable = vtable!(date_vtable);
+	g.io.vtable = vtable!(GAME_VTABLE);
+	g.date.io.vtable = vtable!(DATE_VTABLE);
+	g.plague.io.vtable = vtable!(PLAGUE_VTABLE);
+	g.plague.start.io.vtable = vtable!(DATE_VTABLE);
+	g.plague.checked.io.vtable = vtable!(DATE_VTABLE);
 	(g.turn, g.difficulty, g.human_players, g.random.state) = (12, -1, 2, 0xdead_beef);
 	g.password = text(b"pw");
-	g.io.block_begin = global(game, original_offset!(Game, "save_nonce"));
-	g.io.block_end = global(game, original_offset!(Game, "gold_for_capture"));
-	g.date.io.block_begin = global(game, original_offset!(Game, "date.text"));
-	g.date.io.block_end = global(game, original_offset!(Game, "date.unknown_6c"));
+	g.io.block_begin = global(GAME, original_offset!(Game, "save_nonce"));
+	g.io.block_end = global(GAME, original_offset!(Game, "gold_for_capture"));
+	g.date.io.block_begin = global(GAME, original_offset!(Game, "date.text"));
+	g.date.io.block_end = global(GAME, original_offset!(Game, "date.unknown_6c"));
 	(g.date.year, g.date.unknown_6c) = (-4000, 77);
-	g.plague.start.io.block_begin = global(game, original_offset!(Game, "plague.start.text"));
-	g.plague.io.block_begin = global(game, original_offset!(Game, "plague.unknown_1c"));
+	g.plague.start.io.block_begin = global(GAME, original_offset!(Game, "plague.start.text"));
+	g.plague.io.block_begin = global(GAME, original_offset!(Game, "plague.unknown_1c"));
 	g.continent_count = 2;
 	g.per_continent = Some(vec![1, -1]);
 	g.per_tech_1 = Some(vec![3]);
@@ -600,7 +600,7 @@ fn the_games_date_with_a_copied_block() {
 	// bounds then name nothing the walk can read.
 	let (_es, mut gs) = game_state_game();
 	gs.game.date.io.block_begin = global(
-		civ3_base::symbols::globals::game,
+		civ3_base::symbols::globals::GAME,
 		original_offset!(civ3_game::game::Game, "date.year"),
 	);
 	compare(include_str!("value_hash_test/game_copied_date.txt"), |h| {
@@ -611,16 +611,16 @@ fn the_games_date_with_a_copied_block() {
 
 #[test]
 fn the_scenario() {
-	use civ3_base::symbols::globals::scenario;
+	use civ3_base::symbols::globals::SCENARIO;
 	use civ3_game::scenario::Scenario;
 	let (_es, mut gs) = state();
 	let s = &mut *gs.scenario;
-	s.io.vtable = vtable!(scenario_vtable);
-	s.map.vtable = vtable!(map_vtable);
-	s.map.world_record.vtable = vtable!(map_io_vtable);
-	s.map.landmasses.vtable = vtable!(landmass_list_vtable);
-	s.map.renderer.surface.surface_vtable.vtable = vtable!(map_renderer_vtable);
-	s.rules.vtable = vtable!(rules_vtable);
+	s.io.vtable = vtable!(SCENARIO_VTABLE);
+	s.map.vtable = vtable!(MAP_VTABLE);
+	s.map.world_record.vtable = vtable!(MAP_IO_VTABLE);
+	s.map.landmasses.vtable = vtable!(LANDMASS_LIST_VTABLE);
+	s.map.renderer.surface.surface_vtable.vtable = vtable!(MAP_RENDERER_VTABLE);
+	s.rules.vtable = vtable!(RULES_VTABLE);
 	s.rules_kind = 1;
 	s.path = text(b"Conquests\\Scenarios\\x");
 	s.building_count = 2;
@@ -629,7 +629,7 @@ fn the_scenario() {
 	s.buildings = Some(buildings);
 	s.government_count = 1;
 	let mut government = biq::government::Government {
-		vtable: vtable!(government_vtable),
+		vtable: vtable!(GOVERNMENT_VTABLE),
 		relation_count: 2,
 		..Default::default()
 	};
@@ -648,7 +648,7 @@ fn the_scenario() {
 	s.governments = Some(vec![government]);
 	s.civilization_count = 1;
 	let mut civ = biq::civilization::Civilization {
-		vtable: vtable!(civilization_vtable),
+		vtable: vtable!(CIVILIZATION_VTABLE),
 		city_name_count: 2,
 		scientific_leader_count: 1,
 		..Default::default()
@@ -694,8 +694,8 @@ fn the_scenario() {
 	s.flavors = Some(Box::default());
 	s.fighter.attacker = Some(loose(1));
 	s.fighter.attacker_x = -1;
-	s.io.block_begin = global(scenario, original_offset!(Scenario, "biq_size"));
-	s.io.block_end = global(scenario, original_offset!(Scenario, "file"));
+	s.io.block_begin = global(SCENARIO, original_offset!(Scenario, "biq_size"));
+	s.io.block_end = global(SCENARIO, original_offset!(Scenario, "file"));
 	compare(include_str!("value_hash_test/scenario.txt"), |h| {
 		h.group("scenario", |h| gs.scenario.visit_in(h, &gs.tiles));
 	});
@@ -706,7 +706,7 @@ fn the_trade_network() {
 	let (_es, mut gs) = state();
 	let u = gs.units.insert(Unit::default());
 	let t = &mut gs.trade_net;
-	t.vtable = vtable!(trade_net_vtable);
+	t.vtable = vtable!(TRADE_NET_VTABLE);
 	t.key_unit = Some(u);
 	(t.key_x, t.key_y, t.key_player) = (3, -4, 2);
 	t.kept_count = 1;
@@ -763,7 +763,7 @@ fn the_replay() {
 		text: Some(b"Hi\\\x7fx\0".to_vec()),
 		..Default::default()
 	};
-	e1.io.vtable = vtable!(replay_entry_vtable);
+	e1.io.vtable = vtable!(REPLAY_ENTRY_VTABLE);
 	// Not one of the game's objects: its block resolves to nothing.
 	e1.io.block_begin = Some(BlockBound {
 		owner: BlockOwner::Frame,
@@ -771,7 +771,7 @@ fn the_replay() {
 	});
 	let e1 = gs.replay_entries.insert(e1);
 	let e2 = gs.replay_entries.insert(ReplayEntry::default());
-	gs.replay_entries[e2].io.vtable = vtable!(replay_entry_vtable);
+	gs.replay_entries[e2].io.vtable = vtable!(REPLAY_ENTRY_VTABLE);
 	let mut t1 = ReplayTurn {
 		turn: 1,
 		entries_allocator: 9,
@@ -785,12 +785,12 @@ fn the_replay() {
 	};
 	t2.entries = Some(chain(&mut gs.replay_entry_nodes, &[]));
 	for t in [&mut t1, &mut t2] {
-		t.io.vtable = vtable!(replay_turn_vtable);
+		t.io.vtable = vtable!(REPLAY_TURN_VTABLE);
 	}
 	let t1 = gs.replay_turns.insert(t1);
 	let t2 = gs.replay_turns.insert(t2);
 	let r = &mut gs.replay;
-	r.io.vtable = vtable!(replay_vtable);
+	r.io.vtable = vtable!(REPLAY_VTABLE);
 	r.turns = Some(chain(&mut gs.replay_turn_nodes, &[Some(t1), Some(t2)]));
 	// One turn more than the list holds.
 	(r.turn_count, r.turns_allocator) = (3, 4);
@@ -813,7 +813,7 @@ fn the_replay() {
 fn the_tiles_units_and_the_unit_list() {
 	let (_es, mut gs) = state();
 	let tu = &mut gs.tile_units;
-	tu.vtable = vtable!(tile_units_vtable);
+	tu.vtable = vtable!(TILE_UNITS_VTABLE);
 	tu.slots = Some(vec![
 		TileUnitSlot { next: -1, unit: 3 },
 		TileUnitSlot { next: 0, unit: 5 },
@@ -821,7 +821,7 @@ fn the_tiles_units_and_the_unit_list() {
 	(tu.capacity, tu.last, tu.no_unit) = (2, 1, -1);
 	let u = gs.units.insert(Unit::default());
 	let units = &mut gs.unit_list;
-	units.vtable = vtable!(unit_id_list_vtable);
+	units.vtable = vtable!(UNIT_ID_LIST_VTABLE);
 	units.slots = Some(vec![
 		IdSlot {
 			next_free: -1,

@@ -48,17 +48,17 @@ impl ContextMenu {
 		icon: Option<SpriteRef>,
 	) -> i32 {
 		let count = cx.ui.windows.part::<ContextMenu>(id).count;
-		if count >= ContextMenu::capacity {
-			return ContextMenu::full;
+		if count >= ContextMenu::CAPACITY {
+			return ContextMenu::FULL;
 		}
 		let Some(text) = text else {
-			return ContextMenu::bad_argument;
+			return ContextMenu::BAD_ARGUMENT;
 		};
 		if item_id == -1 {
-			return ContextMenu::bad_argument;
+			return ContextMenu::BAD_ARGUMENT;
 		}
 		if ContextMenu::find(cx, id, item_id) != -1 {
-			return ContextMenu::full;
+			return ContextMenu::FULL;
 		}
 		let text = civ3_base::text::cstr::view(text);
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
@@ -66,7 +66,7 @@ impl ContextMenu {
 		item.id = item_id;
 		item.marked = 0;
 		if item.text.is_some() {
-			return ContextMenu::slot_taken;
+			return ContextMenu::SLOT_TAKEN;
 		}
 		// The text before '|' copied, then what follows it.
 		let bar = find_char(text, b'|');
@@ -93,17 +93,17 @@ impl ContextMenu {
 		if let Some(bar) = bar {
 			item.after_bar = Some(text[bar + 1..].to_vec());
 		}
-		item.flags = MenuItem::used;
+		item.flags = MenuItem::USED;
 		menu.dirty = 1;
 		ContextMenu::measure(cx, id, Some(text));
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		menu.rows += 1;
 		menu.count += 1;
-		let mut result = ContextMenu::ok;
+		let mut result = ContextMenu::OK;
 		if checked {
 			result = ContextMenu::check(cx, id, item_id);
 		}
-		if result == ContextMenu::ok && icon.is_some() {
+		if result == ContextMenu::OK && icon.is_some() {
 			result = ContextMenu::set_state(cx, id, item_id, icon);
 		}
 		result
@@ -114,31 +114,31 @@ impl ContextMenu {
 	pub fn add_separator(cx: &mut UiCx<'_>, id: WindowId, item_id: i32) -> i32 {
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		menu.count += 1;
-		if menu.count > ContextMenu::capacity {
+		if menu.count > ContextMenu::CAPACITY {
 			menu.count -= 1;
-			return ContextMenu::full;
+			return ContextMenu::FULL;
 		}
 		if item_id == -1 {
-			return ContextMenu::bad_argument;
+			return ContextMenu::BAD_ARGUMENT;
 		}
 		if !menu.items.iter().any(|item| item.id == -1) {
-			return ContextMenu::full;
+			return ContextMenu::FULL;
 		}
 		let at = (menu.count - 1) as usize;
 		let item = &mut menu.items[at];
 		if item.text.is_some() {
-			return ContextMenu::slot_taken;
+			return ContextMenu::SLOT_TAKEN;
 		}
 		item.id = item_id;
-		item.flags = MenuItem::used;
-		item.flags |= MenuItem::separator;
+		item.flags = MenuItem::USED;
+		item.flags |= MenuItem::SEPARATOR;
 		menu.dirty = 1;
 		menu.rows += 1;
-		ContextMenu::ok
+		ContextMenu::OK
 	}
 
 	/// The menu laid out where its items changed, placed at (x, y) (its
-	/// right edge there for `from_right`) and kept on the screen, then run
+	/// right edge there for `FROM_RIGHT`) and kept on the screen, then run
 	/// modally with `poll` (holding the input where it has no parent), then
 	/// closed: its chosen item, or -1.
 	pub fn run_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, poll: Option<ModalPoll>) -> i32 {
@@ -169,7 +169,7 @@ impl ContextMenu {
 			cx.ui.windows.part_mut::<ContextMenu>(id).dirty = 0;
 		}
 		cx.ui.windows.part_mut::<ContextMenu>(id).chosen = -1;
-		if cx.ui.windows.part::<ContextMenu>(id).style & ContextMenu::from_right != 0 {
+		if cx.ui.windows.part::<ContextMenu>(id).style & ContextMenu::FROM_RIGHT != 0 {
 			x -= form_width(cx, id);
 		}
 		// The getters are called in the original's order, the form's

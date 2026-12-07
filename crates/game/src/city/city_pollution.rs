@@ -14,14 +14,14 @@ use crate::map::map::neighbor_offset;
 use crate::player::Player;
 use crate::state::{Cx, GameState, scenario};
 
-const str_pollution: &[u8] = b"POLLUTION";
+const STR_POLLUTION: &[u8] = b"POLLUTION";
 
 // The tiles of a city's area besides its own, from which the pollution's
 // tile is taken, the chance in a hundred of pollution, and the message's
 // pause.
-const area_tiles: i32 = 20;
-const percent: i32 = 100;
-const message_pause: u32 = 1;
+const AREA_TILES: i32 = 20;
+const PERCENT: i32 = 100;
+const MESSAGE_PAUSE: u32 = 1;
 
 /// The city's largest size (RULE city_level_max_size[1]), above which its
 /// citizens pollute.
@@ -58,7 +58,7 @@ fn from_population(gs: &GameState, city: CityRef) -> i32 {
 		return 0;
 	}
 	let mut p = size - largest;
-	if p > 0 && any_with(gs, city, Building::removes_population_pollution) {
+	if p > 0 && any_with(gs, city, Building::REMOVES_POPULATION_POLLUTION) {
 		p = 1;
 	}
 	p.max(0)
@@ -68,7 +68,7 @@ fn from_population(gs: &GameState, city: CityRef) -> i32 {
 /// recycling centre].
 fn from_buildings(gs: &GameState, city: CityRef) -> i32 {
 	let mut p = gs.cities[city].pollution;
-	if p > 0 && any_with(gs, city, Building::reduces_buildings_pollution) {
+	if p > 0 && any_with(gs, city, Building::REDUCES_BUILDINGS_POLLUTION) {
 		p = 1;
 	}
 	p.max(0)
@@ -102,13 +102,13 @@ impl City {
 		if total <= 0 {
 			return;
 		}
-		if gs.game.random.draw(percent as u32) & 0xFFFF >= total {
+		if gs.game.random.draw(PERCENT as u32) & 0xFFFF >= total {
 			return;
 		}
-		let start = gs.game.random.draw(area_tiles as u32) & 0xFFFF;
+		let start = gs.game.random.draw(AREA_TILES as u32) & 0xFFFF;
 		let (mut dx, mut dy) = (0, 0);
-		for i in 1..=area_tiles {
-			neighbor_offset((i + start) % area_tiles + 1, &mut dx, &mut dy);
+		for i in 1..=AREA_TILES {
+			neighbor_offset((i + start) % AREA_TILES + 1, &mut dx, &mut dy);
 			let gs = &*cx.gs;
 			let m = &gs.scenario.map;
 			let c = &gs.cities[city];
@@ -127,7 +127,7 @@ impl City {
 			if gs.tiles[tile].is_water() != 0 {
 				continue;
 			}
-			Tile::set_flags(cx, tile, Tile::overlays as i32, Tile::pollution, x, y);
+			Tile::set_flags(cx, tile, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);
 			let c = &cx.gs.cities[city];
 			if i32::from(c.owner) != cx.ui.screen_player() {
 				return;
@@ -135,7 +135,7 @@ impl City {
 			let (cx_, cy_, name) = (i32::from(c.x), i32::from(c.y), c.name.view().to_vec());
 			text_param_string(cx.es, 0, &name, -1, -1);
 			cx.ui
-				.map_message(cx.gs, cx.es, cx_, cy_, str_pollution, message_pause as i32);
+				.map_message(cx.gs, cx.es, cx_, cy_, STR_POLLUTION, MESSAGE_PAUSE as i32);
 			return;
 		}
 	}

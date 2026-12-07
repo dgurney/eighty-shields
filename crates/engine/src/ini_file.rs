@@ -19,7 +19,7 @@ use crate::files::{TextReader, string_trim};
 use crate::state::EngineState;
 
 mod source_literals {
-	pub const str_cini_error: &[u8] = b"CINIError";
+	pub const STR_CINI_ERROR: &[u8] = b"CINIError";
 }
 
 #[derive(Fields, Debug)]
@@ -84,7 +84,7 @@ impl IniFile {
 	/// of 0x104, no folder, name, path or section, then its path set.
 	pub fn new(path: &[u8]) -> Self {
 		let mut file = IniFile {
-			vtable: IniFile::class_vtable,
+			vtable: IniFile::CLASS_VTABLE,
 			folder: None,
 			name: None,
 			path: FixedString::new(),
@@ -242,7 +242,7 @@ impl IniFile {
 			return 1;
 		}
 		if value.error {
-			cstr::copy(output, source_literals::str_cini_error);
+			cstr::copy(output, source_literals::STR_CINI_ERROR);
 		}
 		cstr::copy(output, fallback);
 		0
@@ -339,7 +339,7 @@ fn read_value(
 		es,
 		section.view(),
 		key,
-		source_literals::str_cini_error,
+		source_literals::STR_CINI_ERROR,
 		buffer.data_mut(),
 		0x200,
 		path.view(),
@@ -350,7 +350,7 @@ fn read_value(
 			error: false,
 		};
 	}
-	let error = buffer.view() == source_literals::str_cini_error;
+	let error = buffer.view() == source_literals::STR_CINI_ERROR;
 	Value {
 		read: !error,
 		error,

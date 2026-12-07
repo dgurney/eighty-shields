@@ -124,7 +124,7 @@ pub(crate) fn fill_bytes(to: &mut [u8], at: u32, n: u32, value: u8) {
 /// scaling them to 8 bits. Corrupt data stops at its end, and entries past
 /// the 256 are dropped.
 pub fn color_entries(bytes: &[u8], at: u32, entries: &mut [u8; 0x300]) {
-	let mut p = (at + FlcChunk::data) as usize;
+	let mut p = (at + FlcChunk::DATA) as usize;
 	let Some(packets) = word(bytes, p) else {
 		return;
 	};
@@ -160,7 +160,7 @@ pub fn delta_flc_pixels(bytes: &[u8], at: u32, width: u32, pixels: &mut [u8]) {
 }
 
 fn delta_flc_lines(bytes: &[u8], at: u32, width: u32, pixels: &mut [u8]) -> Option<()> {
-	let mut p = (at + FlcChunk::data) as usize;
+	let mut p = (at + FlcChunk::DATA) as usize;
 	let mut line = 0u32;
 	let mut lines = word(bytes, p)?;
 	p += 2;
@@ -221,7 +221,7 @@ pub fn byte_run_pixels(bytes: &[u8], at: u32, width: u32, height: u32, pixels: &
 }
 
 fn byte_run_lines(bytes: &[u8], at: u32, width: u32, height: u32, pixels: &mut [u8]) -> Option<()> {
-	let mut p = (at + FlcChunk::data) as usize;
+	let mut p = (at + FlcChunk::DATA) as usize;
 	let mut dst = 0u32;
 	for _ in 0..height {
 		let mut left = width;
@@ -257,7 +257,7 @@ impl Flc {
 	/// fields cleared.
 	pub fn new() -> Self {
 		let mut player = FlcPlayer::new();
-		player.vtable = civ3_base::vtable!(flc_vtable);
+		player.vtable = civ3_base::vtable!(FLC_VTABLE);
 		Self {
 			player,
 			load_flags: 0,
@@ -285,7 +285,7 @@ impl Flc {
 	pub fn destruct(es: &mut EngineState, flc: FlcRef) {
 		Flc::close(es, flc);
 		let mut player = std::mem::take(&mut es.flcs[flc].player);
-		player.vtable = civ3_base::vtable!(flc_player_vtable);
+		player.vtable = civ3_base::vtable!(FLC_PLAYER_VTABLE);
 		player.destruct(es);
 		es.flcs[flc].player = player;
 	}
@@ -418,7 +418,7 @@ impl Flc {
 		let directions = direction_count & 0xffff;
 		let frames = frame_count & 0xffff;
 		if es.flcs[flc].data.is_none() {
-			return Flc::not_loaded;
+			return Flc::NOT_LOADED;
 		}
 		let bytes = data(&es.flcs, &es.mapped_files, flc);
 		let mut firsts = vec![ByteAt::default(); directions as usize];
@@ -439,7 +439,7 @@ impl Flc {
 						break 'walk;
 					};
 					p += size;
-					if chunk.r#type == FlcChunk::frame {
+					if chunk.r#type == FlcChunk::FRAME {
 						break;
 					}
 					if size == 0 {
@@ -456,7 +456,7 @@ impl Flc {
 		let f = &mut es.flcs[flc];
 		f.directions = Some(firsts);
 		f.frames = Some(others);
-		Flc::ok
+		Flc::OK
 	}
 
 	/// open(path, flags, palette, mode): the FLC file at `source` loaded
@@ -490,14 +490,14 @@ impl Flc {
 		let file = es.mapped_files.insert(MappedFile::new());
 		es.flcs[flc].file = Some(file);
 		if es.mapped_files[file]
-			.open(&mut es.search_paths, source, MappedFile::sequential)
+			.open(&mut es.search_paths, source, MappedFile::SEQUENTIAL)
 			.is_none()
 		{
-			return fail(es, Flc::not_found);
+			return fail(es, Flc::NOT_FOUND);
 		}
-		if mode & Flc::own_palette_mode != 0 {
+		if mode & Flc::OWN_PALETTE_MODE != 0 {
 			if palette.is_some() {
-				return fail(es, Flc::has_palette);
+				return fail(es, Flc::HAS_PALETTE);
 			}
 			let own = match es.flcs[flc].own_palette {
 				Some(own) => own,
@@ -509,7 +509,7 @@ impl Flc {
 			};
 			palette = Some(own);
 			Palette::make_palette(es, own);
-		} else if mode & Flc::from_list != 0 {
+		} else if mode & Flc::FROM_LIST != 0 {
 			if let Some(own) = es.flcs[flc].own_palette {
 				delete_palette(es, own);
 				es.flcs[flc].own_palette = None;
@@ -531,7 +531,7 @@ impl Flc {
 			return fail(es, r);
 		}
 		if es.flcs[flc].data.is_none() {
-			return fail(es, Flc::not_loaded);
+			return fail(es, Flc::NOT_LOADED);
 		}
 		let header = Flc::header_of(es, flc);
 		let r = Flc::index(
@@ -544,9 +544,9 @@ impl Flc {
 			return fail(es, r);
 		}
 		let mut player = std::mem::take(&mut es.flcs[flc].player);
-		player.attach(es, Some(flc), flags & Flc::cache);
+		player.attach(es, Some(flc), flags & Flc::CACHE);
 		es.flcs[flc].player = player;
-		Flc::ok
+		Flc::OK
 	}
 
 	/// decode_frame(direction, frame, player, target): the player at `frame`
@@ -615,16 +615,16 @@ impl Flc {
 			return 0;
 		};
 		match header.r#type {
-			FlcChunk::color_256 | FlcChunk::color_64 => return Flc::color(es, flc, chunk),
-			FlcChunk::delta_flc => return Flc::delta_flc(es, flc, chunk, player, target),
-			FlcChunk::delta_fli => return Flc::delta_fli(chunk, player, target),
-			FlcChunk::black => return Flc::black(es, chunk, player, target),
-			FlcChunk::byte_run => return Flc::byte_run(es, flc, chunk, player, target),
-			FlcChunk::fli_copy => return Flc::fli_copy(es, flc, chunk, player, target),
-			FlcChunk::frame => {}
+			FlcChunk::COLOR_256 | FlcChunk::COLOR_64 => return Flc::color(es, flc, chunk),
+			FlcChunk::DELTA_FLC => return Flc::delta_flc(es, flc, chunk, player, target),
+			FlcChunk::DELTA_FLI => return Flc::delta_fli(chunk, player, target),
+			FlcChunk::BLACK => return Flc::black(es, chunk, player, target),
+			FlcChunk::BYTE_RUN => return Flc::byte_run(es, flc, chunk, player, target),
+			FlcChunk::FLI_COPY => return Flc::fli_copy(es, flc, chunk, player, target),
+			FlcChunk::FRAME => {}
 			_ => return 0,
 		}
-		let mut sub = chunk.0 + FlcChunk::frame_header;
+		let mut sub = chunk.0 + FlcChunk::FRAME_HEADER;
 		for _ in 0..i32::from(header.count) {
 			if player.cache.is_some() && player.frame == 0 && target.is_none() {
 				let FlcPlayer {
@@ -653,9 +653,9 @@ impl Flc {
 		let Some(palette) = es.flcs[flc].palette else {
 			return 0;
 		};
-		let mut entries = [0u8; Palette::entries as usize * 3];
+		let mut entries = [0u8; Palette::ENTRIES as usize * 3];
 		if let Some(colours) = es.palettes[palette].jgl_palette {
-			es.jgl_state.palettes[colours].get_entries(&mut entries, 0, Palette::entries);
+			es.jgl_state.palettes[colours].get_entries(&mut entries, 0, Palette::ENTRIES);
 		}
 		color_entries(data(&es.flcs, &es.mapped_files, flc), chunk.0, &mut entries);
 		if es.palettes[palette].jgl_palette.is_none() {
@@ -664,7 +664,7 @@ impl Flc {
 		let colours = es.palettes[palette]
 			.jgl_palette
 			.expect("the palette has its jgl palette");
-		es.jgl_state.palettes[colours].set_entries(&entries, 0, Palette::entries);
+		es.jgl_state.palettes[colours].set_entries(&entries, 0, Palette::ENTRIES);
 		0
 	}
 
@@ -735,7 +735,7 @@ impl Flc {
 		let n = (height * es.jgl_state.sprites[sprite].get_width()) as usize;
 		let bytes = data(&es.flcs, &es.mapped_files, flc);
 		// A corrupt chunk shorter than the frame copies what it has.
-		let from = ((chunk.0 + FlcChunk::data) as usize).min(bytes.len());
+		let from = ((chunk.0 + FlcChunk::DATA) as usize).min(bytes.len());
 		let from = &bytes[from..(from + n).min(bytes.len())];
 		with_sprite_pixels(&mut es.jgl_state, sprite, |pixels| {
 			put_bytes(&mut pixels[..n], 0, from)
@@ -752,24 +752,24 @@ impl Flc {
 	/// of all its frames.
 	pub fn load(es: &mut EngineState, flc: FlcRef, flags: u32) -> u32 {
 		let Some(file) = es.flcs[flc].file else {
-			return Flc::not_loaded;
+			return Flc::NOT_LOADED;
 		};
 		// GetFileSize of the file that open measured.
 		es.flcs[flc].file_size = es.mapped_files[file].file_size;
 		es.flcs[flc].header = Some(ByteAt(0));
 		let header = FlcHeader::read(view(&es.mapped_files, file));
-		if header.magic != FlcHeader::flc_magic {
-			return Flc::not_flc;
+		if header.magic != FlcHeader::FLC_MAGIC {
+			return Flc::NOT_FLC;
 		}
 		if header.depth != 8 {
-			return Flc::not_8_bits;
+			return Flc::NOT_8_BITS;
 		}
-		let civ3_file = header.creator == FlcHeader::civ3_creator;
-		if civ3_file && flags & Flc::copy == 0 {
+		let civ3_file = header.creator == FlcHeader::CIV3_CREATOR;
+		if civ3_file && flags & Flc::COPY == 0 {
 			let f = &mut es.flcs[flc];
 			f.data = Some(FlcData::View);
 			f.header = Some(ByteAt(0));
-			return Flc::ok;
+			return Flc::OK;
 		}
 		let size = es.flcs[flc].file_size as usize;
 		let bytes = view(&es.mapped_files, file);
@@ -781,7 +781,7 @@ impl Flc {
 		es.flcs[flc].header = Some(ByteAt(0));
 		if !civ3_file {
 			let mut made = FlcHeader::read(&copy);
-			made.civ3_58 = FlcHeader::made_up_58;
+			made.civ3_58 = FlcHeader::MADE_UP_58;
 			made.frames_per_direction = made.frames;
 			made.directions = 1;
 			made.civ3_5c = 0;
@@ -789,11 +789,11 @@ impl Flc {
 			made.top = 0;
 			made.sprite_width = made.width;
 			made.sprite_height = made.height;
-			made.creator = FlcHeader::civ3_creator;
+			made.creator = FlcHeader::CIV3_CREATOR;
 			made.write(&mut copy);
 		}
 		es.flcs[flc].data = Some(FlcData::Copy(copy));
-		Flc::ok
+		Flc::OK
 	}
 }
 
@@ -866,7 +866,7 @@ mod tests {
 		let end = bytes.len() as u32;
 		es.flcs[flc].data = Some(FlcData::Copy(bytes));
 		es.flcs[flc].header = Some(ByteAt(0));
-		assert_eq!(Flc::index(&mut es, flc, 2, 2), Flc::ok);
+		assert_eq!(Flc::index(&mut es, flc, 2, 2), Flc::OK);
 		assert_eq!(
 			es.flcs[flc].directions.as_deref(),
 			Some(&[ByteAt(0x80), ByteAt(end)][..])

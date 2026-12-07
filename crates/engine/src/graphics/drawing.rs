@@ -99,7 +99,7 @@ impl Palette {
 			..PaletteEffect::default()
 		};
 		Self {
-			vtable: civ3_base::vtable!(palette_vtable),
+			vtable: civ3_base::vtable!(PALETTE_VTABLE),
 			jgl_palette: None,
 			effects: std::array::from_fn(|_| effect()),
 		}

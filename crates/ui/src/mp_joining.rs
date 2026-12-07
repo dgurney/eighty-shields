@@ -52,9 +52,9 @@ pub struct MpJoining {
 }
 
 impl MpJoining {
-	pub const size: u32 = 0xcf0;
+	pub const SIZE: u32 = 0xcf0;
 	/// The seconds it waits for the connect.
-	pub const timeout: i32 = 20;
+	pub const TIMEOUT: i32 = 20;
 }
 
 impl WindowClass for MpJoining {

@@ -31,20 +31,20 @@ use crate::labels;
 use crate::scenario::Scenario;
 use crate::state::Cx;
 
-const str_bic_error_espn: &[u8] = b"BIC_ERROR_ESPN";
-const str_bic_error_tfrm: &[u8] = b"BIC_ERROR_TFRM";
-const str_bic_error_wsiz: &[u8] = b"BIC_ERROR_WSIZ";
-const str_diff_2_06: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v2.06\n";
-const str_diff_2_07: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v2.07\n";
-const str_diff_3_06: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v3.06\n";
-const str_espn_2_10: &[u8] = b"[Scenario::loadESPN()]: Setting up data added in v2.10\n";
-const str_rule_12_05: &[u8] = b"[Scenario::loadRULE()]: Setting up data added in v.12.05\n";
-const str_rule_2_09: &[u8] = b"[Scenario::loadRULE()]: Setting up data added in v2.09\n";
-const str_tfrm_11_15: &[u8] = b"[Scenario::loadTFRM()]: Setting up data added in v11.15\n";
-const str_tfrm_airfield: &[u8] = b"TFRM_Airfield";
-const str_tfrm_outpost: &[u8] = b"TFRM_Outpost";
-const str_tfrm_radar_tower: &[u8] = b"TFRM_Radar_Tower";
-const str_unit_11_07: &[u8] = b"[Scenario::loadUNIT()]: Setting up data added in v11.07\n";
+const STR_BIC_ERROR_ESPN: &[u8] = b"BIC_ERROR_ESPN";
+const STR_BIC_ERROR_TFRM: &[u8] = b"BIC_ERROR_TFRM";
+const STR_BIC_ERROR_WSIZ: &[u8] = b"BIC_ERROR_WSIZ";
+const STR_DIFF_2_06: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v2.06\n";
+const STR_DIFF_2_07: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v2.07\n";
+const STR_DIFF_3_06: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v3.06\n";
+const STR_ESPN_2_10: &[u8] = b"[Scenario::loadESPN()]: Setting up data added in v2.10\n";
+const STR_RULE_12_05: &[u8] = b"[Scenario::loadRULE()]: Setting up data added in v.12.05\n";
+const STR_RULE_2_09: &[u8] = b"[Scenario::loadRULE()]: Setting up data added in v2.09\n";
+const STR_TFRM_11_15: &[u8] = b"[Scenario::loadTFRM()]: Setting up data added in v11.15\n";
+const STR_TFRM_AIRFIELD: &[u8] = b"TFRM_Airfield";
+const STR_TFRM_OUTPOST: &[u8] = b"TFRM_Outpost";
+const STR_TFRM_RADAR_TOWER: &[u8] = b"TFRM_Radar_Tower";
+const STR_UNIT_11_07: &[u8] = b"[Scenario::loadUNIT()]: Setting up data added in v11.07\n";
 
 /// The section's tag and count, `fread(&x, 4, 1, f)` each into a local of
 /// 0, which a file that ends first leaves. Returns the count.
@@ -75,7 +75,7 @@ struct Clamped {
 /// The DIFF records that the fix-ups of files before 2.06, 2.07 and 3.06
 /// set: the levels of a game of six (Chieftain to Emperor, then Deity) at
 /// their indices in Conquests' eight, which leaves Demigod's alone.
-const old_levels: [u32; 6] = [0, 1, 2, 3, 4, 6];
+const OLD_LEVELS: [u32; 6] = [0, 1, 2, 3, 4, 6];
 
 fn max_government_transition(d: &mut Difficulty) -> &mut i32 {
 	&mut d.max_government_transition
@@ -108,7 +108,7 @@ const fn clamped(record: u32, field: fn(&mut Difficulty) -> &mut i32, value: i32
 }
 
 /// The clamped fields of the 2.06 fix-up, in the original's order.
-const clamped_2_06: [Clamped; 38] = [
+const CLAMPED_2_06: [Clamped; 38] = [
 	clamped(0, max_government_transition, 0),
 	clamped(1, max_government_transition, 0),
 	clamped(2, max_government_transition, 0),
@@ -169,36 +169,36 @@ impl Scenario {
 			}
 		};
 		if version.unrounded_below(2.06) {
-			debug_output(str_diff_2_06);
-			for k in &clamped_2_06 {
+			debug_output(STR_DIFF_2_06);
+			for k in &CLAMPED_2_06 {
 				let value = clamp_int(k.value, 0, 100);
 				set(k.record, &|r| *(k.field)(r) = value);
 			}
-			const support: [[i32; 2]; 2] = [[8, 2], [16, 4]];
-			set(4, &|r| r.additional_free_support = support[0][0]);
-			set(4, &|r| r.bonus_per_city = support[0][1]);
-			set(6, &|r| r.additional_free_support = support[1][0]);
-			set(6, &|r| r.bonus_per_city = support[1][1]);
-			const barbarians: [i32; 6] = [800, 400, 200, 100, 50, 0];
-			const cost: [i32; 6] = [20, 12, 10, 9, 8, 6];
+			const SUPPORT: [[i32; 2]; 2] = [[8, 2], [16, 4]];
+			set(4, &|r| r.additional_free_support = SUPPORT[0][0]);
+			set(4, &|r| r.bonus_per_city = SUPPORT[0][1]);
+			set(6, &|r| r.additional_free_support = SUPPORT[1][0]);
+			set(6, &|r| r.bonus_per_city = SUPPORT[1][1]);
+			const BARBARIANS: [i32; 6] = [800, 400, 200, 100, 50, 0];
+			const COST: [i32; 6] = [20, 12, 10, 9, 8, 6];
 			for k in 0..6 {
-				set(old_levels[k], &|r| r.barbarian_attack_bonus = barbarians[k]);
+				set(OLD_LEVELS[k], &|r| r.barbarian_attack_bonus = BARBARIANS[k]);
 			}
 			for k in 0..6 {
-				set(old_levels[k], &|r| r.cost_factor = cost[k]);
+				set(OLD_LEVELS[k], &|r| r.cost_factor = COST[k]);
 			}
 		}
 		if version.below(2.07) {
-			debug_output(str_diff_2_07);
-			const optimal: [i32; 6] = [100, 94, 88, 81, 75, 69];
+			debug_output(STR_DIFF_2_07);
+			const OPTIMAL: [i32; 6] = [100, 94, 88, 81, 75, 69];
 			for k in 0..6 {
-				set(old_levels[k], &|r| r.optimal_cities_percent = optimal[k]);
+				set(OLD_LEVELS[k], &|r| r.optimal_cities_percent = OPTIMAL[k]);
 			}
 		}
 		if version.below(3.06) {
-			debug_output(str_diff_3_06);
+			debug_output(STR_DIFF_3_06);
 			for k in 0..6 {
-				set(old_levels[k], &|r| r.ai_trade_rate = 110 + 10 * k as i32);
+				set(OLD_LEVELS[k], &|r| r.ai_trade_rate = 110 + 10 * k as i32);
 			}
 		}
 	}
@@ -207,8 +207,8 @@ impl Scenario {
 	/// nine missions.
 	pub fn read_espionage(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
-		if count != Espionage::expected_count as u32 {
-			count_error(cx, Espionage::expected_count, str_bic_error_espn);
+		if count != Espionage::EXPECTED_COUNT as u32 {
+			count_error(cx, Espionage::EXPECTED_COUNT, STR_BIC_ERROR_ESPN);
 		}
 		let s = &mut *cx.gs.scenario;
 		s.resize_espionage(count as i32);
@@ -218,9 +218,9 @@ impl Scenario {
 			});
 		}
 		if Version::of(s).unrounded_below(2.10) {
-			debug_output(str_espn_2_10);
-			const costs: [i32; 9] = [20, 10, 10, 1, 60, 10, 100, 10, 80];
-			for (k, &cost) in costs.iter().enumerate() {
+			debug_output(STR_ESPN_2_10);
+			const COSTS: [i32; 9] = [20, 10, 10, 1, 60, 10, 100, 10, 80];
+			for (k, &cost) in COSTS.iter().enumerate() {
 				if let Some(r) = record_at(&mut s.espionage, k) {
 					r.base_cost = cost;
 				}
@@ -238,7 +238,7 @@ impl Scenario {
 		let version = Version::of(self);
 		let r = &mut self.rules;
 		if version.unrounded_below(2.09) {
-			debug_output(str_rule_2_09);
+			debug_output(STR_RULE_2_09);
 			r.future_tech_cost = 400;
 			r.min_research_turns = 4;
 			r.max_research_turns = 40;
@@ -246,7 +246,7 @@ impl Scenario {
 			r.border_factor = 10;
 		}
 		if version.below(12.05) {
-			debug_output(str_rule_12_05);
+			debug_output(STR_RULE_12_05);
 			r.upgrade_cost = 4;
 		}
 	}
@@ -257,10 +257,10 @@ impl Scenario {
 	/// airfield, radar tower and outpost added at 9 to 11.
 	pub fn read_worker_jobs(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
-		if count as i32 > WorkerJob::count {
-			count_error(cx, WorkerJob::count, str_bic_error_tfrm);
+		if count as i32 > WorkerJob::COUNT {
+			count_error(cx, WorkerJob::COUNT, STR_BIC_ERROR_TFRM);
 		} else {
-			cx.gs.scenario.resize_worker_jobs(WorkerJob::count);
+			cx.gs.scenario.resize_worker_jobs(WorkerJob::COUNT);
 		}
 		let s = &mut *cx.gs.scenario;
 		for i in 0..count as i32 {
@@ -269,11 +269,11 @@ impl Scenario {
 			});
 		}
 		if Version::of(s).unrounded_below(11.15) {
-			debug_output(str_tfrm_11_15);
-			if count == WorkerJob::count_before_11_15 as u32 {
-				add_job(cx, WorkerJob::airfield, str_tfrm_airfield, 58);
-				add_job(cx, WorkerJob::radar_tower, str_tfrm_radar_tower, 64);
-				add_job(cx, WorkerJob::outpost, str_tfrm_outpost, 1);
+			debug_output(STR_TFRM_11_15);
+			if count == WorkerJob::COUNT_BEFORE_11_15 as u32 {
+				add_job(cx, WorkerJob::AIRFIELD, STR_TFRM_AIRFIELD, 58);
+				add_job(cx, WorkerJob::RADAR_TOWER, STR_TFRM_RADAR_TOWER, 64);
+				add_job(cx, WorkerJob::OUTPOST, STR_TFRM_OUTPOST, 1);
 			}
 		}
 	}
@@ -316,7 +316,7 @@ impl Scenario {
 			});
 		}
 		if Version::of(self).unrounded_below(11.07) {
-			debug_output(str_unit_11_07);
+			debug_output(STR_UNIT_11_07);
 			for i in 0..self.unit_count {
 				if let Some(u) = record_at(&mut self.units, i as u32 as usize) {
 					let name = u.name;
@@ -330,8 +330,8 @@ impl Scenario {
 	/// WSIZ: the records, after an error for a count other than 5.
 	pub fn read_world_sizes(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
-		if count != WorldSize::expected_count as u32 {
-			count_error(cx, WorldSize::expected_count, str_bic_error_wsiz);
+		if count != WorldSize::EXPECTED_COUNT as u32 {
+			count_error(cx, WorldSize::EXPECTED_COUNT, STR_BIC_ERROR_WSIZ);
 		}
 		let s = &mut *cx.gs.scenario;
 		s.resize_world_sizes(count as i32);
@@ -348,7 +348,7 @@ impl Scenario {
 /// required tech. A label the text buffer does not hold is empty.
 fn add_job(cx: &mut Cx<'_>, index: i32, entry: &[u8], tech: i32) {
 	let label = |k: i32| -> Vec<u8> {
-		let at = labels::worker_jobs + 4 * (2 * (index - WorkerJob::airfield) + k) as u32;
+		let at = labels::WORKER_JOBS + 4 * (2 * (index - WorkerJob::AIRFIELD) + k) as u32;
 		crate::state::labels::get(cx.gs, cx.es, at)
 			.unwrap_or_default()
 			.to_vec()
@@ -360,7 +360,7 @@ fn add_job(cx: &mut Cx<'_>, index: i32, entry: &[u8], tech: i32) {
 	};
 	job.name.assign_padded(&name);
 	job.civilopedia_entry.assign_padded(entry);
-	job.turns = if index == WorkerJob::airfield {
+	job.turns = if index == WorkerJob::AIRFIELD {
 		clamp_int(1, 1, 1000)
 	} else {
 		1

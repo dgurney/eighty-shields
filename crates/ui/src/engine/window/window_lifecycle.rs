@@ -117,7 +117,7 @@ impl Window {
 	/// regions and its list of controls, then its fields.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		Window::construct_hooks(cx, id);
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(window_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WINDOW_VTABLE);
 		cx.engine(|calls, ui| {
 			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
 			ui.windows.window_mut(id).regions = RegionMap::new(graphics, calls);
@@ -253,7 +253,7 @@ impl Window {
 	/// The destructor: its class's, the reset, then its list of controls',
 	/// its regions' and its hooks' destructors.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(window_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WINDOW_VTABLE);
 		Window::reset_window(cx, id);
 		cx.ui.windows.end(id);
 		let mut controls = std::mem::take(&mut cx.ui.windows.window_mut(id).controls);

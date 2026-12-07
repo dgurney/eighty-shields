@@ -11,11 +11,11 @@ use crate::state::{Cx, GameState};
 use crate::trade_net::TradeNet;
 
 /// The FOURCC of the GOOD section, which the record lookup takes.
-const good_tag: u32 = 0x444f_4f47;
+const GOOD_TAG: u32 = 0x444f_4f47;
 /// The terrain that the allocation resets the tiles it keeps to.
-const ocean: i32 = Tile::ocean;
+const OCEAN: i32 = Tile::OCEAN;
 /// A city site's test as the map asks it: of no player, fussy, no details.
-const no_player: i32 = -1;
+const NO_PLAYER: i32 = -1;
 
 impl Map {
 	/// The counts made anew, one per GOOD record, of the tiles' resources
@@ -23,7 +23,7 @@ impl Map {
 	/// resource below -1 counts nowhere, where the original's count is
 	/// written before the array.
 	pub fn alloc_resource_counts(gs: &mut GameState) {
-		let goods = Map::scenario_record(gs, good_tag, -1, None);
+		let goods = Map::scenario_record(gs, GOOD_TAG, -1, None);
 		let map = &mut gs.scenario.map;
 		map.resource_counts = None;
 		if goods != 0 {
@@ -55,7 +55,7 @@ impl Map {
 		if n == cx.gs.scenario.map.tile_count {
 			for i in 0..u32::from(cx.gs.scenario.map.tile_count) {
 				let t = cx.gs.scenario.map.tile_unchecked(i as i32);
-				Tile::reset(cx, t, ocean);
+				Tile::reset(cx, t, OCEAN);
 			}
 			return 1;
 		}
@@ -124,7 +124,7 @@ impl Map {
 	/// made for the map's size and its wraps set to 5 (both ways, and bit 2
 	/// [what: not known]). True where the tiles' allocation failed.
 	pub fn base_prepare_generation(cx: &mut Cx<'_>) -> u8 {
-		let goods = Map::scenario_record(cx.gs, good_tag, -1, None);
+		let goods = Map::scenario_record(cx.gs, GOOD_TAG, -1, None);
 		let map = &mut cx.gs.scenario.map;
 		map.resource_counts = None;
 		if goods != 0 {
@@ -136,7 +136,7 @@ impl Map {
 	}
 
 	pub fn city_site_value(gs: &mut GameState, x: i32, y: i32) -> i32 {
-		Game::city_site_value(gs, x, y, no_player, true, None)
+		Game::city_site_value(gs, x, y, NO_PLAYER, true, None)
 	}
 
 	/// The count of the map's landmasses, compared signed by the original's

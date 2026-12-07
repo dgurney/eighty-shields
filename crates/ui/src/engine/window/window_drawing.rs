@@ -16,13 +16,13 @@ use crate::engine::window::window_helpers::{
 };
 use crate::state::UiCx;
 
-const titled: u32 = 0x10;
-const untitled: u32 = 0x400000;
+const TITLED: u32 = 0x10;
+const UNTITLED: u32 = 0x400000;
 
 /// The frame's height above the client area: the title's for a window of
 /// a title (flag 0x10, unless 0x400000), else the border's.
 fn frame_top(w: &Window) -> i32 {
-	if w.flags & titled != 0 && w.flags & untitled == 0 {
+	if w.flags & TITLED != 0 && w.flags & UNTITLED == 0 {
 		w.frame_width
 	} else {
 		w.frame_top
@@ -65,7 +65,7 @@ impl Window {
 	pub fn draw_frame(cx: &mut UiCx<'_>, id: WindowId) {
 		civ3_engine::debug_trace::debug_trace();
 		let w = cx.ui.windows.window(id);
-		if w.style & Window::child == 0 {
+		if w.style & Window::CHILD == 0 {
 			return;
 		}
 		let top = frame_top(w).max(1);
@@ -109,7 +109,7 @@ impl Window {
 	/// fetched into a local nothing reads.
 	pub fn draw_frame_surfaces(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 		let w = cx.ui.windows.window(id);
-		if w.style & Window::child == 0 || w.flags & 0x11 == 0 {
+		if w.style & Window::CHILD == 0 || w.flags & 0x11 == 0 {
 			return;
 		}
 		let top = frame_top(w);

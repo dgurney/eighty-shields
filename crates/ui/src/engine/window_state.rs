@@ -12,9 +12,9 @@ use crate::state::UiCx;
 /// their original functions, which `game::sound_set_up` installs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SystemHook {
-	debug_trace,
-	ok_click_sound_play,
-	button_hover_sound_play,
+	DebugTrace,
+	OkClickSoundPlay,
+	ButtonHoverSoundPlay,
 }
 civ3_base::pointer_layout!(SystemHook);
 
@@ -22,19 +22,19 @@ impl SystemHook {
 	pub const fn address(self) -> u32 {
 		use civ3_base::symbols::functions;
 		match self {
-			SystemHook::debug_trace => functions::debug_trace,
-			SystemHook::ok_click_sound_play => functions::ok_click_sound_play,
-			SystemHook::button_hover_sound_play => functions::button_hover_sound_play,
+			SystemHook::DebugTrace => functions::DEBUG_TRACE,
+			SystemHook::OkClickSoundPlay => functions::OK_CLICK_SOUND_PLAY,
+			SystemHook::ButtonHoverSoundPlay => functions::BUTTON_HOVER_SOUND_PLAY,
 		}
 	}
 
 	pub fn call(self, cx: &mut UiCx<'_>) -> u32 {
 		match self {
-			SystemHook::debug_trace => civ3_engine::debug_trace::debug_trace(),
-			SystemHook::ok_click_sound_play => {
+			SystemHook::DebugTrace => civ3_engine::debug_trace::debug_trace(),
+			SystemHook::OkClickSoundPlay => {
 				civ3_game::audio_policy::ok_click_sound_play(&mut cx.rules())
 			}
-			SystemHook::button_hover_sound_play => {
+			SystemHook::ButtonHoverSoundPlay => {
 				civ3_game::audio_policy::button_hover_sound_play(&mut cx.rules())
 			}
 		}

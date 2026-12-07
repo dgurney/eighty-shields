@@ -34,5 +34,5 @@ pub struct CivilopediaSection {
 }
 
 impl CivilopediaSection {
-	pub const size: u32 = 0x820;
+	pub const SIZE: u32 = 0x820;
 }

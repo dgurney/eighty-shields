@@ -28,77 +28,77 @@ use crate::tile::MapBuilding;
 use crate::unit::Unit;
 
 mod source_literals {
-	pub const str_global_warming: &[u8] = b"GLOBALWARMING";
-	pub const str_global_warming_forest_jungle: &[u8] = b"GLOBALWARMING_FOREST_JUNGLE";
-	pub const str_good_appeared: &[u8] = b"GOODAPPEARED";
-	pub const str_good_disappeared: &[u8] = b"GOODDISAPPEARED";
-	pub const str_plague_kill: &[u8] = b"PLAGUE_KILL";
-	pub const str_resource_upkeep: &[u8] = b"performing resource upkeep...\n";
-	pub const str_summary_plague: &[u8] = b"SUMMARY_PLAGUE";
-	pub const str_verbose_plague: &[u8] = b"VERBOSE_PLAGUE";
-	pub const str_vlc_active: &[u8] = b"VLC_ACTIVE";
-	pub const str_vlc_erupts: &[u8] = b"VLC_ERUPTS";
-	pub const str_vlc_kills_city: &[u8] = b"VLC_KILLS_CITY";
-	pub const str_vlc_kills_unit: &[u8] = b"VLC_KILLS_UNIT";
+	pub const STR_GLOBAL_WARMING: &[u8] = b"GLOBALWARMING";
+	pub const STR_GLOBAL_WARMING_FOREST_JUNGLE: &[u8] = b"GLOBALWARMING_FOREST_JUNGLE";
+	pub const STR_GOOD_APPEARED: &[u8] = b"GOODAPPEARED";
+	pub const STR_GOOD_DISAPPEARED: &[u8] = b"GOODDISAPPEARED";
+	pub const STR_PLAGUE_KILL: &[u8] = b"PLAGUE_KILL";
+	pub const STR_RESOURCE_UPKEEP: &[u8] = b"performing resource upkeep...\n";
+	pub const STR_SUMMARY_PLAGUE: &[u8] = b"SUMMARY_PLAGUE";
+	pub const STR_VERBOSE_PLAGUE: &[u8] = b"VERBOSE_PLAGUE";
+	pub const STR_VLC_ACTIVE: &[u8] = b"VLC_ACTIVE";
+	pub const STR_VLC_ERUPTS: &[u8] = b"VLC_ERUPTS";
+	pub const STR_VLC_KILLS_CITY: &[u8] = b"VLC_KILLS_CITY";
+	pub const STR_VLC_KILLS_UNIT: &[u8] = b"VLC_KILLS_UNIT";
 }
 use source_literals::*;
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 
 // The plague's draws: of its start around the earliest, of a city's
 // catching it, of each unit's death and of a citizen's; the most of a
 // city's losses that add to the last two, and the largest city size that
 // counts.
-const start_draw: u32 = 100;
-const catch_draw: u32 = 0x400;
-const unit_draw: u32 = 0x800;
-const citizen_draw: u32 = 0x6e8;
-const most_losses: i32 = 20;
-const most_size: i32 = 12;
+const START_DRAW: u32 = 100;
+const CATCH_DRAW: u32 = 0x400;
+const UNIT_DRAW: u32 = 0x800;
+const CITIZEN_DRAW: u32 = 0x6e8;
+const MOST_LOSSES: i32 = 20;
+const MOST_SIZE: i32 = 12;
 // The tech that cuts a city's chance of the plague to an eighth [guess:
 // Medicine].
-const plague_tech: i32 = 8;
+const PLAGUE_TECH: i32 = 8;
 // A city's animation of the plague.
-const plague_animation: i32 = 0xb;
-const animation_random_start: bool = true;
-const animation_unread: u32 = 5;
+const PLAGUE_ANIMATION: i32 = 0xb;
+const ANIMATION_RANDOM_START: bool = true;
+const ANIMATION_UNREAD: u32 = 5;
 // The resources' upkeep's turns, and the GOOD types that can run out
 // (luxuries and strategic ones) and that move elsewhere (strategic ones).
-const upkeep_turns: i32 = 5;
-const good_luxury: i32 = Resource::luxury;
-const good_strategic: i32 = Resource::strategic;
+const UPKEEP_TURNS: i32 = 5;
+const GOOD_LUXURY: i32 = Resource::LUXURY;
+const GOOD_STRATEGIC: i32 = Resource::STRATEGIC;
 // A volcano's terrain, its stages (Tile's unknown_34: 1 to 3 smoking, 4
 // erupting), the effects of smoke and lava, the most years that count
 // toward an eruption, the eruption's lava tiles and the chances of a lava
 // flow to a neighbour, more beside another; the neighbours. The effects
 // start at a random frame, and their last argument (5), unread.
-const volcano: i32 = 10;
-const erupting: i32 = 4;
-const smoke_effect: i32 = 9;
-const lava_effect: i32 = 0xa;
-const most_years: i32 = 50;
-const effect_random_start: u8 = 1;
-const effect_unread: i32 = 5;
-const lava_tiles: u32 = 3;
-const stage_draw: u32 = 4;
-const lava_draw: u32 = 100;
-const lava_chance: i32 = 15;
-const lava_beside_lava: i32 = 25;
-const neighbours: i32 = 9;
+const VOLCANO: i32 = 10;
+const ERUPTING: i32 = 4;
+const SMOKE_EFFECT: i32 = 9;
+const LAVA_EFFECT: i32 = 0xa;
+const MOST_YEARS: i32 = 50;
+const EFFECT_RANDOM_START: u8 = 1;
+const EFFECT_UNREAD: i32 = 5;
+const LAVA_TILES: u32 = 3;
+const STAGE_DRAW: u32 = 4;
+const LAVA_DRAW: u32 = 100;
+const LAVA_CHANCE: i32 = 15;
+const LAVA_BESIDE_LAVA: i32 = 25;
+const NEIGHBOURS: i32 = 9;
 // Global warming: the terrains it changes (below the count's 0xb), those
 // below 4 told as a change of terrain [guess: the terrain kinds], and the
 // tile flags it clears [guess: irrigation and mines].
-const terrain_count: i32 = 0xb;
-const told_as_change: i32 = 4;
-const warming_flags: u32 = 0xc;
+const TERRAIN_COUNT: i32 = 0xb;
+const TOLD_AS_CHANGE: i32 = 4;
+const WARMING_FLAGS: u32 = 0xc;
 // A barbarian camp: the tiles around it that must hold no unit, its
 // overlay, the tribes of a culture group, the tribe of none, and the units
 // it starts with.
-const camp_tiles_around: u32 = 0x19;
-const camp_overlay: u32 = 0x80;
-const tribes_per_group: u32 = 15;
-const no_tribe: i32 = 0x4b;
-const camp_units: i32 = 2;
+const CAMP_TILES_AROUND: u32 = 0x19;
+const CAMP_OVERLAY: u32 = 0x80;
+const TRIBES_PER_GROUP: u32 = 15;
+const NO_TRIBE: i32 = 0x4b;
+const CAMP_UNITS: i32 = 2;
 
 fn draw(gs: &mut GameState, limit: u32) -> i32 {
 	gs.game.random.draw(limit) & 0xFFFF
@@ -137,7 +137,7 @@ fn place_of(map: &Map, t: i32, function: &str) -> (i32, i32) {
 }
 
 fn text_param(cx: &mut Cx<'_>, i: u32, text: &[u8]) {
-	text_param_string(cx.es, i, text, none as i32, none as i32);
+	text_param_string(cx.es, i, text, NONE as i32, NONE as i32);
 }
 
 fn map_message(cx: &mut Cx<'_>, x: i32, y: i32, key: &[u8]) {
@@ -168,7 +168,7 @@ impl City {
 			next: &mut stack_storage,
 		};
 		let c = &cx.gs.cities[city];
-		let n = c.population.size.min(most_size);
+		let n = c.population.size.min(MOST_SIZE);
 		let owner = i32::from(c.owner);
 		let capital = cx.gs.players[owner as usize].capital;
 		let mut connected = false;
@@ -182,10 +182,10 @@ impl City {
 		if City::size_level(cx.gs, city) <= 0 && City::bombard_defence(cx.gs, city) > 0 {
 			chance += n * 4;
 		}
-		let r = draw(cx.gs, catch_draw);
+		let r = draw(cx.gs, CATCH_DRAW);
 		let power = cx.gs.scenario.game_setup.plague_strength;
 		chance = (power * chance) / 100 + chance / 2;
-		if Player::has_tech(cx.gs, owner, plague_tech) {
+		if Player::has_tech(cx.gs, owner, PLAGUE_TECH) {
 			chance /= 8;
 		}
 		if cx.gs.cities[city].ctpg.infected == 0 && r < chance {
@@ -197,19 +197,19 @@ impl City {
 				i32::from(cx.gs.cities[city].y),
 			);
 			let deadly = |gs: &GameState| {
-				let losses = gs.cities[city].ctpg.losses.min(most_losses);
+				let losses = gs.cities[city].ctpg.losses.min(MOST_LOSSES);
 				power + losses * 5
 			};
 			if cx.gs.scenario.map.in_bounds(x, y) {
 				let mut slot = stack.first(cx.gs, map::tile_at(cx.gs, x, y));
 				while slot != -1 {
 					let deadly_now = deadly(cx.gs);
-					if draw(cx.gs, unit_draw) < deadly_now
+					if draw(cx.gs, UNIT_DRAW) < deadly_now
 						&& let Some(u) = cx.gs.unit_list.object(slot)
 					{
 						let r#type = cx.gs.units[u].r#type;
-						if scenario::unit_type(cx.gs, r#type).unit_class == UnitType::land
-							&& !Unit::has_ability(cx.gs, u, UnitType::king as i32)
+						if scenario::unit_type(cx.gs, r#type).unit_class == UnitType::LAND
+							&& !Unit::has_ability(cx.gs, u, UnitType::KING as i32)
 						{
 							if cx.gs.units[u].owner == cx.ui.screen_player() {
 								let name = if cx.gs.units[u].name[0] != 0 {
@@ -220,7 +220,7 @@ impl City {
 								text_param(cx, 0, &name);
 								let plague = cx.gs.scenario.game_setup.plague_name.view().to_vec();
 								text_param(cx, 1, &plague);
-								map_message(cx, x, y, str_plague_kill);
+								map_message(cx, x, y, STR_PLAGUE_KILL);
 							}
 							Unit::despawn(cx, u, 0, false, false, false, false, false, false);
 							cx.gs.cities[city].ctpg.losses += 1;
@@ -229,7 +229,7 @@ impl City {
 					slot = stack.after(cx.gs);
 				}
 			}
-			let r2 = draw(cx.gs, citizen_draw);
+			let r2 = draw(cx.gs, CITIZEN_DRAW);
 			if cx.gs.cities[city].population.size > 1 && r2 < deadly(cx.gs) {
 				City::remove_population(cx, city, 1, -1, false);
 				if i32::from(cx.gs.cities[city].owner) == cx.ui.screen_player() {
@@ -241,7 +241,7 @@ impl City {
 						i32::from(cx.gs.cities[city].x),
 						i32::from(cx.gs.cities[city].y),
 					);
-					map_message(cx, cx_x, cx_y, str_summary_plague);
+					map_message(cx, cx_x, cx_y, STR_SUMMARY_PLAGUE);
 				}
 			}
 		}
@@ -263,12 +263,12 @@ impl City {
 				City::animation_setup(
 					cx,
 					city,
-					plague_animation,
-					animation_random_start,
-					animation_unread,
+					PLAGUE_ANIMATION,
+					ANIMATION_RANDOM_START,
+					ANIMATION_UNREAD,
 				);
 			}
-		} else if cx.gs.cities[city].animation_id == plague_animation {
+		} else if cx.gs.cities[city].animation_id == PLAGUE_ANIMATION {
 			release_animation(cx, city);
 		}
 	}
@@ -279,7 +279,7 @@ impl City {
 		let plague = &mut cx.gs.cities[city].ctpg;
 		plague.infected = 0;
 		plague.losses = 0;
-		if cx.gs.cities[city].animation_id == plague_animation {
+		if cx.gs.cities[city].animation_id == PLAGUE_ANIMATION {
 			release_animation(cx, city);
 		}
 	}
@@ -310,18 +310,18 @@ impl City {
 		}
 		let name = cx.gs.cities[city].name.view().to_vec();
 		let plague_name = cx.gs.scenario.game_setup.plague_name.view().to_vec();
-		if cx.gs.players[owner as usize].flags & Player::plague_popup_shown != 0 {
+		if cx.gs.players[owner as usize].flags & Player::PLAGUE_POPUP_SHOWN != 0 {
 			text_param(cx, 0, &name);
 			text_param(cx, 1, &plague_name);
 			let (x, y) = (
 				i32::from(cx.gs.cities[city].x),
 				i32::from(cx.gs.cities[city].y),
 			);
-			map_message(cx, x, y, str_summary_plague);
+			map_message(cx, x, y, STR_SUMMARY_PLAGUE);
 			return;
 		}
 		if is_multiplayer(cx.gs) {
-			cx.gs.players[owner as usize].flags |= Player::plague_popup_shown;
+			cx.gs.players[owner as usize].flags |= Player::PLAGUE_POPUP_SHOWN;
 			return;
 		}
 		text_param(cx, 0, &name);
@@ -332,15 +332,15 @@ impl City {
 		text_param(cx, 1, &title);
 		text_param(cx, 2, &plague_name);
 		cx.es.temp_str[0] = 0;
-		cx.es.temp_str.assign(str_verbose_plague);
-		let mut popup = Popup::new(cx, PopupKind::own);
+		cx.es.temp_str.assign(STR_VERBOSE_PLAGUE);
+		let mut popup = Popup::new(cx, PopupKind::Own);
 		let key = cx.es.temp_str.view().to_vec();
 		popup.text(cx, &key, -1, None, 0);
 		if popup.show(cx) != 0 {
 			cx.gs.zoom_to_city = 1;
 		}
-		cx.gs.players[owner as usize].flags |= Player::plague_popup_shown;
-		popup.end(cx, PopupEnd::destruct);
+		cx.gs.players[owner as usize].flags |= Player::PLAGUE_POPUP_SHOWN;
+		popup.end(cx, PopupEnd::Destruct);
 		popup.release(cx);
 	}
 }
@@ -367,7 +367,7 @@ pub fn plague(cx: &mut Cx<'_>) {
 	let spread = |gs: &mut GameState| {
 		let setup = &gs.scenario.game_setup;
 		let s = (setup.plague_variation * setup.plague_grace_period) / 100;
-		let d = draw(gs, start_draw);
+		let d = draw(gs, START_DRAW);
 		(s * d) / 100 - s / 2
 	};
 	if cx.gs.scenario.game_setup.unknown_1b90 == -1 {
@@ -414,10 +414,10 @@ pub fn plague(cx: &mut Cx<'_>) {
 /// edited save's tile, territory or colony), runs out nowhere, where the
 /// original reads past the records or the players.
 pub fn resource_upkeep(cx: &mut Cx<'_>) {
-	if checked_rem(cx.gs.game.turn, upkeep_turns, "world_resource_upkeep") != 0 {
+	if checked_rem(cx.gs.game.turn, UPKEEP_TURNS, "world_resource_upkeep") != 0 {
 		return;
 	}
-	civ3_core::process::debug_output(str_resource_upkeep);
+	civ3_core::process::debug_output(STR_RESOURCE_UPKEEP);
 	let mut t = 0;
 	while t < i32::from(cx.gs.scenario.map.tile_count) {
 		let at = t;
@@ -432,7 +432,7 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 			continue;
 		}
 		let r = scenario::resource(cx.gs, g);
-		if r.r#type != good_luxury && r.r#type != good_strategic {
+		if r.r#type != GOOD_LUXURY && r.r#type != GOOD_STRATEGIC {
 			continue;
 		}
 		let required_tech = r.required_tech;
@@ -448,7 +448,7 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 				continue;
 			}
 		}
-		if owner as u32 >= Player::count {
+		if owner as u32 >= Player::COUNT {
 			continue;
 		}
 		if !Player::has_tech(cx.gs, owner, required_tech) {
@@ -480,14 +480,14 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	let tile = |cx: &Cx<'_>| map::tile_at(cx.gs, x, y);
 	let clear = |cx: &mut Cx<'_>, bits: u32| {
 		let t = tile(cx);
-		Tile::clear_flags(cx, t, Tile::overlays as i32, bits, x, y);
+		Tile::clear_flags(cx, t, Tile::OVERLAYS as i32, bits, x, y);
 	};
 	let t = tile(cx);
 	if cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0 {
-		clear(cx, Tile::railroad);
+		clear(cx, Tile::RAILROAD);
 	}
 	let t = tile(cx);
-	let tracks = Tile::road | Tile::railroad | Tile::mine | Tile::irrigation;
+	let tracks = Tile::ROAD | Tile::RAILROAD | Tile::MINE | Tile::IRRIGATION;
 	if cx.gs.tiles[t].get_overlays(0) & tracks != 0 {
 		clear(cx, tracks);
 	}
@@ -508,28 +508,28 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	}
 	clear(
 		cx,
-		Tile::road
-			| Tile::railroad
-			| Tile::mine
-			| Tile::irrigation
-			| Tile::fortress
-			| Tile::barricade
-			| Tile::airfield
-			| Tile::radar
-			| Tile::outpost,
+		Tile::ROAD
+			| Tile::RAILROAD
+			| Tile::MINE
+			| Tile::IRRIGATION
+			| Tile::FORTRESS
+			| Tile::BARRICADE
+			| Tile::AIRFIELD
+			| Tile::RADAR
+			| Tile::OUTPOST,
 	);
 	let t = tile(cx);
 	if cx.gs.tiles[t].is_water() != 0 {
 		return;
 	}
-	Tile::set_flags(cx, t, Tile::overlays as i32, Tile::pollution, x, y);
+	Tile::set_flags(cx, t, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);
 	if let Some(city) = city_at(cx.gs, x, y) {
 		let id = screen_id(cx);
 		let t = tile(cx);
 		if cx.gs.tiles[t].explored & bit(id) != 0 {
 			let name = cx.gs.cities[city].name.view().to_vec();
 			text_param(cx, 0, &name);
-			map_message(cx, x, y, str_vlc_kills_city);
+			map_message(cx, x, y, STR_VLC_KILLS_CITY);
 		}
 		let owner = i32::from(cx.gs.cities[city].owner);
 		City::raze(cx, city, owner, false);
@@ -549,7 +549,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	while id != -1 {
 		if let Some(u) = cx.gs.unit_list.object(id) {
 			if !told && cx.gs.units[u].owner == cx.ui.screen_player() {
-				map_message(cx, x, y, str_vlc_kills_unit);
+				map_message(cx, x, y, STR_VLC_KILLS_UNIT);
 				told = true;
 			}
 			Unit::despawn(cx, u, 0, false, false, false, false, false, true);
@@ -591,15 +591,15 @@ pub fn climate(cx: &mut Cx<'_>) {
 		let mut now = Date::new(cx.gs, BlockOwner::Frame, 0);
 		now.set_turn(cx.gs, turn);
 		if cx.gs.game.date.unit != now.unit {
-			let (owner, at) = crate::game::DateAt::game.place();
+			let (owner, at) = crate::game::DateAt::Game.place();
 			let mut last = cx.gs.game.date.clone();
 			last.reset_to_start(cx.gs, owner, at);
 			cx.gs.game.date = last;
 		}
 		let mut years = year_of(now.year) - year_of(cx.gs.game.date.year);
 		if years > 1 {
-			if years > most_years {
-				years = most_years;
+			if years > MOST_YEARS {
+				years = MOST_YEARS;
 			}
 			let wrapped = |gs: &GameState, x: i32, y: i32, ox: i32, oy: i32| {
 				let m = &gs.scenario.map;
@@ -617,11 +617,11 @@ pub fn climate(cx: &mut Cx<'_>) {
 				let x = (x as u32 & 0xFFFF) as i32;
 				let y = (y as u32 & 0xFFFF) as i32;
 				let tile = map::tile_at(cx.gs, x, y);
-				if cx.gs.tiles[tile].terrain_type() != volcano {
+				if cx.gs.tiles[tile].terrain_type() != VOLCANO {
 					continue;
 				}
 				let stage = cx.gs.tiles[tile].get_unknown_34();
-				if stage <= 0 || stage > erupting {
+				if stage <= 0 || stage > ERUPTING {
 					let period = cx.gs.scenario.game_setup.eruption_period as u32;
 					let r = draw(cx.gs, period);
 					if r >= years {
@@ -629,7 +629,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 						Tile::stop_effect(cx, tile);
 						continue;
 					}
-					let s = draw(cx.gs, stage_draw);
+					let s = draw(cx.gs, STAGE_DRAW);
 					cx.gs.tiles[tile].set_unknown_34(s + 1);
 					if s >= 3 {
 						continue;
@@ -637,53 +637,53 @@ pub fn climate(cx: &mut Cx<'_>) {
 					Tile::start_effect(
 						cx,
 						tile,
-						smoke_effect,
+						SMOKE_EFFECT,
 						x,
 						y,
-						effect_random_start,
-						effect_unread,
+						EFFECT_RANDOM_START,
+						EFFECT_UNREAD,
 					);
 					if seen(cx, x, y) {
-						map_message(cx, x, y, str_vlc_active);
+						map_message(cx, x, y, STR_VLC_ACTIVE);
 					}
-				} else if stage < erupting {
+				} else if stage < ERUPTING {
 					if cx.gs.tiles[tile].effect.is_none() {
 						Tile::start_effect(
 							cx,
 							tile,
-							smoke_effect,
+							SMOKE_EFFECT,
 							x,
 							y,
-							effect_random_start,
-							effect_unread,
+							EFFECT_RANDOM_START,
+							EFFECT_UNREAD,
 						);
 					}
 					cx.gs.tiles[tile].set_unknown_34(stage + 1);
 				} else {
 					let lava = &mut cx.gs.lava;
-					lava.resize(lava_tiles as usize, fill);
+					lava.resize(LAVA_TILES as usize, fill);
 					// Each flow cleared through the vector's checked
 					// subscript, its y then its x.
-					for flow in lava.iter_mut().take(lava_tiles as usize) {
+					for flow in lava.iter_mut().take(LAVA_TILES as usize) {
 						flow.y = -1;
 						flow.x = -1;
 					}
 					if seen(cx, x, y) {
-						map_message(cx, x, y, str_vlc_erupts);
+						map_message(cx, x, y, STR_VLC_ERUPTS);
 					}
 					cx.gs.tiles[tile].set_unknown_34(0);
 					Tile::start_effect(
 						cx,
 						tile,
-						lava_effect,
+						LAVA_EFFECT,
 						x,
 						y,
-						effect_random_start,
-						effect_unread,
+						EFFECT_RANDOM_START,
+						EFFECT_UNREAD,
 					);
 					let mut flows: u32 = 0;
 					let mut k = 1;
-					while k < neighbours && flows < lava_tiles {
+					while k < NEIGHBOURS && flows < LAVA_TILES {
 						let n = k;
 						k += 1;
 						neighbor_offset(n, &mut dx, &mut dy);
@@ -692,8 +692,8 @@ pub fn climate(cx: &mut Cx<'_>) {
 						if nx < 0 || nx >= m.width || ny < 0 || ny >= m.height {
 							continue;
 						}
-						let mut chance = lava_chance;
-						for j in 1..neighbours {
+						let mut chance = LAVA_CHANCE;
+						for j in 1..NEIGHBOURS {
 							neighbor_offset(j, &mut dx2, &mut dy2);
 							let (ax, ay) = wrapped(cx.gs, nx, ny, dx2, dy2);
 							if !cx.gs.scenario.map.in_bounds(ax, ay) {
@@ -701,11 +701,11 @@ pub fn climate(cx: &mut Cx<'_>) {
 							}
 							let beside = cx.gs.lava.iter().any(|flow| ax == flow.x && ay == flow.y);
 							if beside {
-								chance = lava_beside_lava;
+								chance = LAVA_BESIDE_LAVA;
 								break;
 							}
 						}
-						if draw(cx.gs, lava_draw) >= chance {
+						if draw(cx.gs, LAVA_DRAW) >= chance {
 							continue;
 						}
 						cx.gs.lava[flows as usize] = TilePlace { x: nx, y: ny };
@@ -765,7 +765,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 			continue;
 		}
 		let from = cx.gs.tiles[tile(cx)].terrain_type();
-		if to >= terrain_count {
+		if to >= TERRAIN_COUNT {
 			continue;
 		}
 		Map::change_tile_terrain(cx, to, x, y);
@@ -773,7 +773,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 			continue;
 		}
 		let t = tile(cx);
-		Tile::clear_flags(cx, t, 0, warming_flags, none as i32, none as i32);
+		Tile::clear_flags(cx, t, 0, WARMING_FLAGS, NONE as i32, NONE as i32);
 		let t = &cx.gs.tiles[tile(cx)];
 		let sees = t.visible_by_recon | t.visible[0] | t.visible[1] | t.visible[2];
 		if sees & bit(screen_id(cx)) == 0 {
@@ -785,12 +785,12 @@ pub fn climate(cx: &mut Cx<'_>) {
 			|cx: &Cx<'_>, terrain: i32| scenario::terrain(cx.gs, terrain).get_name().to_vec();
 		let from_name = name(cx, from);
 		text_param(cx, 0, &from_name);
-		if to < told_as_change {
+		if to < TOLD_AS_CHANGE {
 			let to_name = name(cx, to);
 			text_param(cx, 1, &to_name);
-			map_message(cx, x, y, str_global_warming);
+			map_message(cx, x, y, STR_GLOBAL_WARMING);
 		} else {
-			map_message(cx, x, y, str_global_warming_forest_jungle);
+			map_message(cx, x, y, STR_GLOBAL_WARMING_FOREST_JUNGLE);
 		}
 	}
 }
@@ -814,7 +814,7 @@ impl Map {
 			return;
 		}
 		let t = here(cx.gs);
-		Tile::set_resource(cx.gs, t, none as i32);
+		Tile::set_resource(cx.gs, t, NONE as i32);
 		let count = |gs: &mut GameState, k: i32| {
 			let n = gs.scenario.map.resource_count(g);
 			gs.scenario.map.set_resource_count(g, n + k);
@@ -828,11 +828,11 @@ impl Map {
 		}
 		if tell {
 			let name = scenario::resource(cx.gs, g).name.view().to_vec();
-			text_param_string(cx.es, 0, &name, none as i32, none as i32);
+			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			cx.ui
-				.map_message(cx.gs, cx.es, x, y, str_good_disappeared, 1);
+				.map_message(cx.gs, cx.es, x, y, STR_GOOD_DISAPPEARED, 1);
 		}
-		if scenario::resource(cx.gs, g).r#type == good_strategic {
+		if scenario::resource(cx.gs, g).r#type == GOOD_STRATEGIC {
 			for (i, place) in order.iter_mut().enumerate() {
 				*place = i as i32;
 			}
@@ -860,9 +860,9 @@ impl Map {
 					return;
 				}
 				let name = scenario::resource(cx.gs, g).name.view().to_vec();
-				text_param_string(cx.es, 0, &name, none as i32, none as i32);
+				text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 				cx.ui
-					.map_message(cx.gs, cx.es, tx, ty, str_good_appeared, 1);
+					.map_message(cx.gs, cx.es, tx, ty, STR_GOOD_APPEARED, 1);
 			};
 			let put = |gs: &mut GameState, tx: i32, ty: i32| {
 				let t = gs.scenario.map.tile_xy(tx, ty);
@@ -950,13 +950,13 @@ impl Player {
 				continue;
 			}
 			let mut clear = true;
-			for k in 0..camp_tiles_around {
+			for k in 0..CAMP_TILES_AROUND {
 				neighbor_offset(k as i32, &mut dx, &mut dy);
 				let m = &cx.gs.scenario.map;
 				let mut nx = dx + x;
 				let mut ny = dy + y;
 				let wrap = m.wrap_flags;
-				if wrap & Map::wraps_x != 0 {
+				if wrap & Map::WRAPS_X != 0 {
 					nx = if nx < 0 {
 						nx + m.width
 					} else if nx >= m.width {
@@ -965,7 +965,7 @@ impl Player {
 						nx
 					};
 				}
-				if wrap & Map::wraps_y != 0 {
+				if wrap & Map::WRAPS_Y != 0 {
 					ny = if ny < 0 {
 						ny + m.height
 					} else if ny >= m.height {
@@ -990,34 +990,34 @@ impl Player {
 				cx.gs,
 				x,
 				y,
-				none as i32,
+				NONE as i32,
 				landmass,
-				none as i32,
-				none as i32,
+				NONE as i32,
+				NONE as i32,
 				None,
 			) else {
 				continue;
 			};
 			let t = map::tile_at(cx.gs, x, y);
-			Tile::set_flags(cx, t, 0, camp_overlay, none as i32, none as i32);
+			Tile::set_flags(cx, t, 0, CAMP_OVERLAY, NONE as i32, NONE as i32);
 			let owner = i32::from(cx.gs.cities[city].owner);
-			let from = draw(cx.gs, tribes_per_group);
+			let from = draw(cx.gs, TRIBES_PER_GROUP);
 			let race = cx.gs.players[owner as usize].race;
-			let base = scenario::civilization(cx.gs, race).culture_group * tribes_per_group as i32;
-			let mut tribe = no_tribe;
+			let base = scenario::civilization(cx.gs, race).culture_group * TRIBES_PER_GROUP as i32;
+			let mut tribe = NO_TRIBE;
 			let marks = &cx.gs.game.barbarian_tribes_in_use;
-			for k in 0..tribes_per_group as i32 {
-				let t = (k + from) % tribes_per_group as i32 + base;
+			for k in 0..TRIBES_PER_GROUP as i32 {
+				let t = (k + from) % TRIBES_PER_GROUP as i32 + base;
 				let free = marks.get(t as u32 as usize).is_some_and(|&mark| mark == 0);
 				if free {
-					tribe = if t == -1 { no_tribe } else { t };
+					tribe = if t == -1 { NO_TRIBE } else { t };
 					break;
 				}
 			}
 			let t = map::tile_at(cx.gs, x, y);
 			cx.gs.tiles[t].set_barbarian_tribe(tribe as i16);
 			cx.gs.game.barbarian_tribes_in_use[tribe as usize] = 1;
-			for _ in 0..camp_units {
+			for _ in 0..CAMP_UNITS {
 				let basic = cx.gs.scenario.rules.basic_barbarian;
 				if let Some(u) = Player::spawn_unit(
 					cx,
@@ -1026,10 +1026,10 @@ impl Player {
 					x,
 					y,
 					tribe,
-					none as i32,
+					NONE as i32,
 					0,
 					0,
-					none as i32,
+					NONE as i32,
 				) {
 					cx.gs.units[u].experience = 0;
 				}

@@ -35,7 +35,7 @@ fn of(flags: u32, often: bool, table: &[Kinds]) -> i32 {
 	k
 }
 
-const building_flags: [Kinds; 21] = [
+const BUILDING_FLAGS: [Kinds; 21] = [
 	k(0x2, 0x3),
 	k(0x4, 0x400),
 	k(0x8, 0x200),
@@ -58,7 +58,7 @@ const building_flags: [Kinds; 21] = [
 	k(0x1000000, 0x80),
 	k(0x2000000, 0xe00),
 ];
-const wonder_flags: [Kinds; 15] = [
+const WONDER_FLAGS: [Kinds; 15] = [
 	k(0x1, 0x3020),
 	k(0x2, 0x400),
 	k(0x4, 0x3),
@@ -75,7 +75,7 @@ const wonder_flags: [Kinds; 15] = [
 	k(0x1000, 0x2),
 	ko(0x2000, 0, 0x1000),
 ];
-const small_wonder_flags: [Kinds; 9] = [
+const SMALL_WONDER_FLAGS: [Kinds; 9] = [
 	k(0x1, 0x1),
 	k(0x2, 0x1),
 	k(0x4, 0x1),
@@ -86,7 +86,7 @@ const small_wonder_flags: [Kinds; 9] = [
 	ko(0x80, 0, 0x3),
 	k(0x100, 0x23),
 ];
-const unit_strategies: [Kinds; 17] = [
+const UNIT_STRATEGIES: [Kinds; 17] = [
 	ko(0x1, 0x1, 0x2000),
 	ko(0x2, 0x2, 0x2000),
 	k(0x4, 0x4),
@@ -105,7 +105,7 @@ const unit_strategies: [Kinds; 17] = [
 	k(0x10000, 0x4),
 	ko(0x20000, 0x20, 0x4),
 ];
-const tech_flags: [Kinds; 18] = [
+const TECH_FLAGS: [Kinds; 18] = [
 	k(0x1, 0x3),
 	k(0x2, 0x80),
 	k(0x4, 0x2),
@@ -125,7 +125,7 @@ const tech_flags: [Kinds; 18] = [
 	k(0x10000, 0x1000),
 	k(0x40000, 0x1d90),
 ];
-const job_adds: [Kinds; 5] = [
+const JOB_ADDS: [Kinds; 5] = [
 	k(0x4, 0x100),
 	k(0x8, 0x80),
 	k(0x10, 0x2),
@@ -133,7 +133,7 @@ const job_adds: [Kinds; 5] = [
 	k(0x2, 0x182),
 ];
 
-const map_jobs: u32 = 13;
+const MAP_JOBS: u32 = 13;
 
 fn happy(b: &Building) -> bool {
 	b.happy > 0 || b.happy_all_cities > 0
@@ -154,9 +154,9 @@ impl Game {
 			k |= Game::kinds_of_building(gs, continent, often);
 		}
 		let b = scenario::building(gs, building);
-		k |= of(b.flags, often, &building_flags);
-		k |= of(b.wonder_flags, often, &wonder_flags);
-		k |= of(b.small_wonder_flags, often, &small_wonder_flags);
+		k |= of(b.flags, often, &BUILDING_FLAGS);
+		k |= of(b.wonder_flags, often, &WONDER_FLAGS);
+		k |= of(b.small_wonder_flags, often, &SMALL_WONDER_FLAGS);
 		if b.spaceship_part != -1 && often {
 			k |= 0x2480;
 		}
@@ -189,7 +189,7 @@ impl Game {
 		of(
 			scenario::unit_type(gs, r#type).ai_strategies,
 			often,
-			&unit_strategies,
+			&UNIT_STRATEGIES,
 		)
 	}
 
@@ -202,15 +202,15 @@ impl Game {
 	/// reads its tech past the records.
 	pub fn kinds_of_tech(gs: &mut GameState, tech: i32) -> i32 {
 		let s = &gs.scenario;
-		let mut k = of(scenario::tech(gs, tech).flags, false, &tech_flags);
+		let mut k = of(scenario::tech(gs, tech).flags, false, &TECH_FLAGS);
 		let m = &s.map;
 		let jobs = s.worker_jobs.as_deref().unwrap_or(&[]);
-		for j in 0..map_jobs {
+		for j in 0..MAP_JOBS {
 			if jobs
 				.get(j as usize)
 				.is_some_and(|job| job.required_tech == tech)
 			{
-				k |= of(m.jobs[j as usize].adds, false, &job_adds);
+				k |= of(m.jobs[j as usize].adds, false, &JOB_ADDS);
 			}
 		}
 		for i in 0..s.resource_count {

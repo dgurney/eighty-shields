@@ -82,7 +82,7 @@ pub struct Credits {
 }
 
 impl Credits {
-	pub const size: u32 = 0x23f8;
+	pub const SIZE: u32 = 0x23f8;
 }
 
 impl WindowClass for Credits {

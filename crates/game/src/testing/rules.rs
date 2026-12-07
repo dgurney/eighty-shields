@@ -11,8 +11,8 @@
 //! start the game with and what the runner does with it (the map
 //! view laid out after a load, the main menu's new game, the input queued for
 //! a modal loop), and which committed cases are theirs: the application's are
-//! its groups' (`app_groups`) and the cases of this crate's groups that drive
-//! a screen (`app_cases`).
+//! its groups' (`APP_GROUPS`) and the cases of this crate's groups that drive
+//! a screen (`APP_CASES`).
 //!
 //! A group's test runs its rule tests in child processes of the test
 //! binary, a shard each: the tests sorted by group, function and address,
@@ -46,12 +46,12 @@ use crate::score::History;
 use crate::state::{Cx, GameState};
 
 /// The child's environment variable: its group, shard and shard count.
-const child_var: &str = "CIV3R_RULE_CHILD";
+const CHILD_VAR: &str = "CIV3R_RULE_CHILD";
 
 /// The groups that the application's rule tests run: they
 /// start the game with its interface (as `civ3_app::game_start` starts
 /// it) and drive the screens.
-pub const app_groups: &[&str] = &[
+pub const APP_GROUPS: &[&str] = &[
 	"engine",
 	"files",
 	"jgl",
@@ -72,7 +72,7 @@ pub const app_groups: &[&str] = &[
 /// whose recorded draws are the screen's own (the advisor's remark,
 /// AdvisorWords::say; the leader's animation, LeaderArt::advance, as the
 /// clock runs) and whose threat's answer is a click on it.
-pub const app_cases: &[&str] = &[
+pub const APP_CASES: &[&str] = &[
 	"ai city_ai_tile_value 0x0042b670 keep_manual",
 	"ai city_ai_tile_value 0x0042b670 manage_food",
 	"ai city_ai_tile_value 0x0042b670 manage_shields",
@@ -113,7 +113,7 @@ pub const app_cases: &[&str] = &[
 
 /// Whether a committed case is the application's rule tests' to check.
 pub fn is_app_case(key: &CaseKey) -> bool {
-	app_groups.contains(&key.group.as_str()) || app_cases.contains(&key.line().as_str())
+	APP_GROUPS.contains(&key.group.as_str()) || APP_CASES.contains(&key.line().as_str())
 }
 
 /// What a test binary gives the harness: its tests, its shards, its
@@ -123,7 +123,7 @@ pub trait Front: Sized + 'static {
 	type Ui: Interface + 'static;
 	/// Whether this is the application's binary, which checks the cases
 	/// that `is_app_case` names, where the game's checks the others.
-	const app: bool;
+	const APP: bool;
 
 	/// Every registered test in registration order (the order of the
 	/// groups' sources, each in its file's order).
@@ -378,7 +378,7 @@ impl<F: Front> Harness<F> {
 		std::fs::copy(&src, &dst).unwrap();
 		let r = load_game(&mut self.cx(), b"Saves\\RuleTest\\test.SAV");
 		assert!(
-			r == load::loaded,
+			r == load::LOADED,
 			"load_game failed for {repo_relative_path} (code {r}){}",
 			F::load_failure(&self.ui)
 		);
@@ -400,7 +400,7 @@ impl<F: Front> Harness<F> {
 		let settings: &mut NewGame = &mut self.gs.new_game;
 		settings.seed = seed as i32;
 		settings.world_size = 5;
-		let random = WorldCharacteristics::random_choice;
+		let random = WorldCharacteristics::RANDOM_CHOICE;
 		settings.aridity = random;
 		settings.landmass = random;
 		settings.ocean_coverage = random;
@@ -584,7 +584,7 @@ pub fn run_group<F: Front>(group: &str) {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(child) = std::env::var(child_var) {
+	if let Ok(child) = std::env::var(CHILD_VAR) {
 		let f: Vec<&str> = child.split(' ').collect();
 		assert_eq!(f[0], group, "the child runs its own group");
 		let code = run_shard::<F>(
@@ -628,7 +628,7 @@ pub fn run_group<F: Front>(group: &str) {
 		}
 	}
 	if filter.is_empty() && problems.is_empty() {
-		problems.extend(coverage_problems(&load_expected(group), &seen, F::app));
+		problems.extend(coverage_problems(&load_expected(group), &seen, F::APP));
 	}
 	assert!(
 		problems.is_empty(),
@@ -722,15 +722,15 @@ fn group_problems<F: Front>(tests: &BTreeSet<String>, expected: &BTreeSet<String
 	}
 	for group in expected {
 		let runs = registered.contains(group.as_str());
-		let other_runs = app_groups.contains(&group.as_str()) != F::app;
+		let other_runs = APP_GROUPS.contains(&group.as_str()) != F::APP;
 		if !runs && !other_runs {
 			problems.push(format!(
 				"the committed outputs of {group} are no binary's to check"
 			));
 		}
 	}
-	if F::app {
-		for group in app_groups {
+	if F::APP {
+		for group in APP_GROUPS {
 			if !registered.contains(group) {
 				problems.push(format!("the application's group {group} is not registered"));
 			}
@@ -763,8 +763,8 @@ fn group_problems<F: Front>(tests: &BTreeSet<String>, expected: &BTreeSet<String
 }
 
 /// The children that may run at once, shared by the groups' tests.
-static running: Mutex<usize> = Mutex::new(0);
-static finished: Condvar = Condvar::new();
+static RUNNING: Mutex<usize> = Mutex::new(0);
+static FINISHED: Condvar = Condvar::new();
 
 /// The test `test` of this binary run in a child process: headless,
 /// deterministic, off the desktop and its buses,
@@ -790,17 +790,17 @@ pub fn child_command(test: &str) -> Command {
 fn run_child(group: &str, index: usize, count: usize) -> (bool, String, String) {
 	let limit = std::thread::available_parallelism().map_or(4, |n| n.get());
 	{
-		let mut n = running.lock().unwrap();
+		let mut n = RUNNING.lock().unwrap();
 		while *n >= limit {
-			n = finished.wait(n).unwrap();
+			n = FINISHED.wait(n).unwrap();
 		}
 		*n += 1;
 	}
 	let output = child_command(group)
-		.env(child_var, format!("{group} {index} {count}"))
+		.env(CHILD_VAR, format!("{group} {index} {count}"))
 		.output();
-	*running.lock().unwrap() -= 1;
-	finished.notify_one();
+	*RUNNING.lock().unwrap() -= 1;
+	FINISHED.notify_one();
 	let output = output.unwrap();
 	(
 		output.status.success(),
@@ -894,7 +894,7 @@ mod tests {
 
 	impl<const AI_SHARDS: usize> Front for Made<AI_SHARDS> {
 		type Ui = Headless;
-		const app: bool = false;
+		const APP: bool = false;
 
 		fn registry() -> Vec<&'static TestEntry<Self>> {
 			[("city", "c"), ("ai", "b"), ("ai", "a")]

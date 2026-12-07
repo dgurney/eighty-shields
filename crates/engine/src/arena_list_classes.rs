@@ -15,14 +15,14 @@ use crate::timer::Word;
 use crate::ui::name_list::{NameItem, NameList, PictureItem, PictureList};
 
 /// arena_object_vtable, 0x006653c8
-pub const arena_object_class: Vtable = civ3_base::vtable!(arena_object_vtable);
+pub const ARENA_OBJECT_CLASS: Vtable = civ3_base::vtable!(ARENA_OBJECT_VTABLE);
 
 /// The ArenaObject base's constructor: its vtable, and the arena of the
 /// object being made (`object_arena`, then cleared) kept as its own.
 pub fn arena_object_construct<T: ArenaObjectKind>(es: &mut EngineState, object: Handle<T>) {
 	let arena = es.object_arena;
 	let (vtable, own) = T::objects(es)[object].base();
-	*vtable = arena_object_class;
+	*vtable = ARENA_OBJECT_CLASS;
 	*own = arena;
 	es.object_arena = None;
 }
@@ -125,42 +125,42 @@ fn item_word<Item>(item: Option<Handle<Item>>) -> Word {
 /// name_list_base_vtable, 0x006653c0, and name_list_base_vbase_vtable,
 /// 0x006653bc
 impl ArenaList<NameItem> {
-	pub const list_class: Vtable = civ3_base::vtable!(name_list_base_vtable);
-	pub const class_vtable: Vtable = civ3_base::vtable!(name_list_base_vbase_vtable);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(NAME_LIST_BASE_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(NAME_LIST_BASE_VBASE_VTABLE);
 }
 
 /// name_list_base_vtable2, 0x00665424, and name_list_base_vbase_vtable2,
 /// 0x00665420
 impl ArenaList<PictureItem> {
-	pub const list_class: Vtable = civ3_base::vtable!(name_list_base_vtable2);
-	pub const class_vtable: Vtable = civ3_base::vtable!(name_list_base_vbase_vtable2);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(NAME_LIST_BASE_VTABLE2);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(NAME_LIST_BASE_VBASE_VTABLE2);
 }
 
 /// palette_list_base_vtable, 0x0066540c, and
 /// palette_list_base_virtual_vtable, 0x00665408
 impl ArenaList<PaletteListItem> {
-	pub const list_class: Vtable = civ3_base::vtable!(palette_list_base_vtable);
-	pub const class_vtable: Vtable = civ3_base::vtable!(palette_list_base_virtual_vtable);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(PALETTE_LIST_BASE_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(PALETTE_LIST_BASE_VIRTUAL_VTABLE);
 }
 
 /// name_list_vtable, 0x00666224, and name_list_vbase_vtable, 0x00666220
 impl NameList {
-	pub const list_class: Vtable = civ3_base::vtable!(name_list_vtable);
-	pub const class_vtable: Vtable = civ3_base::vtable!(name_list_vbase_vtable);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(NAME_LIST_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(NAME_LIST_VBASE_VTABLE);
 }
 
 /// choice_grid_names_vtable, 0x006718a4, and
 /// choice_grid_names_vbase_vtable, 0x006718a0
 impl PictureList {
-	pub const list_class: Vtable = civ3_base::vtable!(choice_grid_names_vtable);
-	pub const class_vtable: Vtable = civ3_base::vtable!(choice_grid_names_vbase_vtable);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(CHOICE_GRID_NAMES_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(CHOICE_GRID_NAMES_VBASE_VTABLE);
 }
 
 /// palette_list_vtable, 0x006711b8, and palette_list_virtual_vtable,
 /// 0x006711b4
 impl PaletteList {
-	pub const list_class: Vtable = civ3_base::vtable!(palette_list_vtable);
-	pub const class_vtable: Vtable = civ3_base::vtable!(palette_list_virtual_vtable);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(PALETTE_LIST_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(PALETTE_LIST_VIRTUAL_VTABLE);
 
 	/// Its virtual base's slot 0: its scalar deleting destructor.
 	pub fn destroy(es: &mut EngineState, flags: u32) {

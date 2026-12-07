@@ -22,8 +22,8 @@ use crate::net::senders::*;
 use crate::state::UiCx;
 
 /// The save the senders run on.
-const save: &str = "iroquois_culture.SAV";
-const child_save: &str = "CIV3R_SENDERS_CHILD_SAVE";
+const SAVE: &str = "iroquois_culture.SAV";
+const CHILD_SAVE: &str = "CIV3R_SENDERS_CHILD_SAVE";
 
 /// The messages the session hands back.
 #[derive(Default)]
@@ -51,11 +51,11 @@ fn line(name: &str, message: &[u8]) -> String {
 	let mut bytes = message.to_vec();
 	bytes[0x14..0x28].fill(0);
 	let timed = [
-		MessageKind::unit_moved,
-		MessageKind::unit,
-		MessageKind::city,
-		MessageKind::step,
-		MessageKind::save_game,
+		MessageKind::UnitMoved,
+		MessageKind::Unit,
+		MessageKind::City,
+		MessageKind::Step,
+		MessageKind::SaveGame,
 	];
 	if !timed.iter().any(|&k| k as u32 == head.kind) {
 		bytes[0x2c..0x30].fill(0);
@@ -71,7 +71,7 @@ fn line(name: &str, message: &[u8]) -> String {
 
 /// The session's state as both programs make it.
 fn prepare(cx: &mut UiCx<'_>, id: u32, other: i32) {
-	cx.gs.multiplayer_state = LayerState::layer_host;
+	cx.gs.multiplayer_state = LayerState::LayerHost;
 	let m = &mut cx.gs.mp_object;
 	m.steps_since_reset = 3;
 	m.step = 10;
@@ -327,7 +327,7 @@ fn run_save(install: &Path, name: &str) {
 	// them (mp_player_records_static_initialize), which the game's start-up
 	// runs.
 	let records = |cx: &mut UiCx<'_>| {
-		for k in 0..civ3_game::net::mp_player::count {
+		for k in 0..civ3_game::net::mp_player::COUNT {
 			*cx.ui.net.record_mut(k) = civ3_game::net::mp_player::Record::new();
 		}
 	};
@@ -343,14 +343,14 @@ fn senders_as_the_cpp() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(name) = std::env::var(child_save) {
+	if let Ok(name) = std::env::var(CHILD_SAVE) {
 		run_save(Path::new(&install), &name);
 		return;
 	}
 	let lines = children(
 		"net::senders::tests::senders_as_the_cpp",
-		child_save,
-		&[save],
+		CHILD_SAVE,
+		&[SAVE],
 	);
 	let expected: Vec<&str> = include_str!("tests/expected.txt").lines().collect();
 	for (k, (got, want)) in lines.iter().zip(&expected).enumerate() {

@@ -100,11 +100,11 @@ impl MilitaryAdvisor {
 			text_clear(cx);
 			let first = screen(cx, id).capture_text(2).view().to_vec();
 			text_add(cx, &first);
-			text_add(cx, civ3_base::literals::source::str_space.get());
+			text_add(cx, civ3_base::literals::source::STR_SPACE.get());
 			let shown = screen(cx, id).shown_player;
 			let noun = Player::civ_noun(&mut cx.rules(), shown);
 			text_add(cx, &noun);
-			text_add(cx, civ3_base::literals::source::str_space.get());
+			text_add(cx, civ3_base::literals::source::STR_SPACE.get());
 			let last = screen(cx, id).capture_text(label).view().to_vec();
 			text_add(cx, &last);
 		};
@@ -183,7 +183,7 @@ impl MilitaryAdvisor {
 				}
 				cx.es
 					.temp_str
-					.append(civ3_base::literals::source::str_ellipsis);
+					.append(civ3_base::literals::source::STR_ELLIPSIS);
 			}
 			let x = ((panel.count - page) * 62 + panel.left) as u32;
 			let text = temp(cx);

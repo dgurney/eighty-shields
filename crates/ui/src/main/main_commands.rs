@@ -19,12 +19,12 @@ use crate::popup::Popup;
 use crate::state::UiCx;
 
 /// MainScreen::mode values for tile-targeting commands.
-const goto_mode: i32 = 1;
-const airdrop_mode: i32 = 4;
-const bombard_mode: i32 = 6;
-const airlift_mode: i32 = 8;
-const group_goto_mode: i32 = 0x12;
-const teleport_mode: i32 = 0x16;
+const GOTO_MODE: i32 = 1;
+const AIRDROP_MODE: i32 = 4;
+const BOMBARD_MODE: i32 = 6;
+const AIRLIFT_MODE: i32 = 8;
+const GROUP_GOTO_MODE: i32 = 0x12;
+const TELEPORT_MODE: i32 = 0x16;
 
 /// Worker job parameters: job index, Unit::State, and Animation::Kind (0 =
 /// none).
@@ -36,53 +36,53 @@ struct Job {
 }
 
 // Worker jobs by UnitType::worker_actions bit.
-const road: Job = Job {
+const ROAD: Job = Job {
 	job: 3,
 	state: 5,
 	animation: 0,
 };
-const railroad: Job = Job {
+const RAILROAD: Job = Job {
 	job: 4,
 	state: 6,
 	animation: 0xd,
 };
-const fortress: Job = Job {
+const FORTRESS: Job = Job {
 	job: 2,
 	state: 4,
 	animation: 0,
 };
-const barricade: Job = Job {
+const BARRICADE: Job = Job {
 	job: 0xc,
 	state: 0xe,
 	animation: 0,
 };
-const mine: Job = Job {
+const MINE: Job = Job {
 	job: 0,
 	state: 2,
 	animation: 0xe,
 };
-const clear_forest: Job = Job {
+const CLEAR_FOREST: Job = Job {
 	job: 6,
 	state: 8,
 	animation: 0x11,
 };
-const clear_jungle: Job = Job {
+const CLEAR_JUNGLE: Job = Job {
 	job: 7,
 	state: 9,
 	animation: 0x10,
 };
-const plant_forest: Job = Job {
+const PLANT_FOREST: Job = Job {
 	job: 5,
 	state: 7,
 	animation: 0,
 };
-const clear_pollution: Job = Job {
+const CLEAR_POLLUTION: Job = Job {
 	job: 8,
 	state: 0xa,
 	animation: 0,
 };
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 
 impl MainScreen {
 	/// What the unit command `command` does for `u`, or for none the
@@ -123,7 +123,7 @@ impl MainScreen {
 			cx.gs.units[u].owner == cx.ui.windows.part::<MainScreen>(id).screen_player
 		};
 		let set_mode =
-			|cx: &mut UiCx<'_>, mode: i32| MainScreen::set_mode(cx, id, mode, none as i32);
+			|cx: &mut UiCx<'_>, mode: i32| MainScreen::set_mode(cx, id, mode, NONE as i32);
 		let job = |cx: &mut UiCx<'_>, j: Job| {
 			let (owner, x, y) = (cx.gs.units[u].owner, cx.gs.units[u].x, cx.gs.units[u].y);
 			Player::can_do_worker_job(&mut cx.rules(), owner, j.job, x, y, true)
@@ -143,7 +143,7 @@ impl MainScreen {
 			Unit::set_state(&mut cx.rules(), u, j.state);
 		};
 		match command >> 28 {
-			UnitType::orders => match command {
+			UnitType::ORDERS => match command {
 				1 => {
 					Unit::skip_turn(cx.gs, u);
 					1
@@ -176,9 +176,9 @@ impl MainScreen {
 					let s = cx.ui.windows.part_mut::<MainScreen>(id);
 					s.drag = [x, y, x, y];
 					let mode = if s.joining != 0 {
-						group_goto_mode
+						GROUP_GOTO_MODE
 					} else {
-						goto_mode
+						GOTO_MODE
 					};
 					s.dragging = 1;
 					set_mode(cx, mode);
@@ -188,7 +188,7 @@ impl MainScreen {
 					1
 				}
 				0x20 => {
-					Unit::set_state(&mut cx.rules(), u, Unit::explore);
+					Unit::set_state(&mut cx.rules(), u, Unit::EXPLORE);
 					1
 				}
 				0x40 => {
@@ -199,7 +199,7 @@ impl MainScreen {
 				}
 				_ => 0,
 			},
-			UnitType::special_actions => match command {
+			UnitType::SPECIAL_ACTIONS => match command {
 				0x10000001 => {
 					MainScreen::load(cx, id, u);
 					1
@@ -218,7 +218,7 @@ impl MainScreen {
 				}
 				0x10000004 => {
 					if can(cx, command) {
-						set_mode(cx, airlift_mode);
+						set_mode(cx, AIRLIFT_MODE);
 					}
 					1
 				}
@@ -243,11 +243,11 @@ impl MainScreen {
 						return 1;
 					}
 					if Unit::has_ability(cx.gs, u, 0x14) {
-						set_mode(cx, bombard_mode);
+						set_mode(cx, BOMBARD_MODE);
 					} else {
 						let range = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_range;
 						let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-						MainScreen::set_mode_range(cx, id, bombard_mode, range, x, y);
+						MainScreen::set_mode_range(cx, id, BOMBARD_MODE, range, x, y);
 					}
 					1
 				}
@@ -256,7 +256,7 @@ impl MainScreen {
 						let range =
 							scenario::unit_type(cx.gs, cx.gs.units[u].r#type).operational_range;
 						let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-						MainScreen::set_mode_range(cx, id, airdrop_mode, range, x, y);
+						MainScreen::set_mode_range(cx, id, AIRDROP_MODE, range, x, y);
 					}
 					1
 				}
@@ -309,7 +309,7 @@ impl MainScreen {
 				}
 				0x10008000 => {
 					if can(cx, command) {
-						set_mode(cx, teleport_mode);
+						set_mode(cx, TELEPORT_MODE);
 					}
 					1
 				}
@@ -330,7 +330,7 @@ impl MainScreen {
 				}
 				_ => 0,
 			},
-			UnitType::worker_actions => match command {
+			UnitType::WORKER_ACTIONS => match command {
 				0x20000001 => {
 					let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 					if can(cx, command)
@@ -362,8 +362,8 @@ impl MainScreen {
 					1
 				}
 				0x20000004 => {
-					if can(cx, command) && job(cx, road) {
-						begin(cx, road);
+					if can(cx, command) && job(cx, ROAD) {
+						begin(cx, ROAD);
 						if mine_screen(cx) {
 							civ3_game::audio_policy::map_music_next_track(&mut cx.rules());
 						}
@@ -371,24 +371,24 @@ impl MainScreen {
 					1
 				}
 				0x20000008 => {
-					if can(cx, command) && job(cx, railroad) {
-						begin(cx, railroad);
+					if can(cx, command) && job(cx, RAILROAD) {
+						begin(cx, RAILROAD);
 					}
 					1
 				}
 				0x20000010 => {
 					if can(cx, command) {
-						if job(cx, fortress) {
-							Unit::set_state(&mut cx.rules(), u, fortress.state);
+						if job(cx, FORTRESS) {
+							Unit::set_state(&mut cx.rules(), u, FORTRESS.state);
 						}
-					} else if can(cx, 0x20010000) && job(cx, barricade) {
-						Unit::set_state(&mut cx.rules(), u, barricade.state);
+					} else if can(cx, 0x20010000) && job(cx, BARRICADE) {
+						Unit::set_state(&mut cx.rules(), u, BARRICADE.state);
 					}
 					1
 				}
 				0x20000020 => {
-					if can(cx, command) && job(cx, mine) {
-						begin(cx, mine);
+					if can(cx, command) && job(cx, MINE) {
+						begin(cx, MINE);
 					}
 					1
 				}
@@ -397,26 +397,26 @@ impl MainScreen {
 					1
 				}
 				0x20000080 => {
-					if can(cx, command) && job(cx, clear_forest) {
-						begin(cx, clear_forest);
+					if can(cx, command) && job(cx, CLEAR_FOREST) {
+						begin(cx, CLEAR_FOREST);
 					}
 					1
 				}
 				0x20000100 => {
-					if can(cx, command) && job(cx, clear_jungle) {
-						begin(cx, clear_jungle);
+					if can(cx, command) && job(cx, CLEAR_JUNGLE) {
+						begin(cx, CLEAR_JUNGLE);
 					}
 					1
 				}
 				0x20000200 => {
-					if can(cx, command) && job(cx, plant_forest) {
-						Unit::set_state(&mut cx.rules(), u, plant_forest.state);
+					if can(cx, command) && job(cx, PLANT_FOREST) {
+						Unit::set_state(&mut cx.rules(), u, PLANT_FOREST.state);
 					}
 					1
 				}
 				0x20000400 => {
-					if can(cx, command) && job(cx, clear_pollution) {
-						Unit::set_state(&mut cx.rules(), u, clear_pollution.state);
+					if can(cx, command) && job(cx, CLEAR_POLLUTION) {
+						Unit::set_state(&mut cx.rules(), u, CLEAR_POLLUTION.state);
 					}
 					1
 				}
@@ -446,7 +446,7 @@ impl MainScreen {
 				}
 				_ => 0,
 			},
-			UnitType::air_missions => match command {
+			UnitType::AIR_MISSIONS => match command {
 				0x30000001 => {
 					MainScreen::bombing(cx, id, u);
 					1
@@ -469,7 +469,7 @@ impl MainScreen {
 				}
 				_ => 0,
 			},
-			UnitType::actions_mix => {
+			UnitType::ACTIONS_MIX => {
 				let order: fn(&mut UiCx<'_>, WindowId, UnitRef) = match command {
 					0x40000001 => MainScreen::sentry_wait,
 					0x40000002 => MainScreen::auto_bombard,
@@ -537,25 +537,25 @@ impl MainScreen {
 		});
 		let tell = |cx: &mut UiCx<'_>, key: &[u8]| {
 			let flags = if is_multiplayer(cx.gs) {
-				RulesPopup::not_now
+				RulesPopup::NOT_NOW
 			} else {
 				0
 			};
 			let script = cx.ui.script_path.view().to_vec();
-			Popup::form_set_text(cx, form, &script, key, none as i32, None, flags, None);
+			Popup::form_set_text(cx, form, &script, key, NONE as i32, None, flags, None);
 			Popup::show(cx, form, 0, None);
 		};
 		let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 		if count == 0 {
 			text_param_string(cx.es, 0, &name, -1, -1);
-			tell(cx, literals::str_no_units_to_upgrade_all);
+			tell(cx, literals::STR_NO_UNITS_TO_UPGRADE_ALL);
 			return;
 		}
 		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		let owner = &cx.gs.players[screen_player as usize];
 		if cost as i32 > (owner.gold_rest as u32).wrapping_add(owner.gold_key as u32) as i32 {
 			text_param_int(cx.es, 0, cost as i32);
-			tell(cx, literals::str_no_gold_to_upgrade_all);
+			tell(cx, literals::STR_NO_GOLD_TO_UPGRADE_ALL);
 			return;
 		}
 		frame_popup(cx, |cx, popup| {
@@ -567,7 +567,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				literals::str_upgrade_all,
+				literals::STR_UPGRADE_ALL,
 				-1,
 				None,
 				0,

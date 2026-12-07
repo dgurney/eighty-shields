@@ -22,7 +22,7 @@ use crate::popup::popup::get_popup_form;
 use crate::popup::{GamePopup, Popup, PopupChoices};
 use crate::state::UiCx;
 
-const str_cancel_governor_citizens: &[u8] = b"CANCELGOVCITIZENS";
+const STR_CANCEL_GOVERNOR_CITIZENS: &[u8] = b"CANCELGOVCITIZENS";
 
 fn default_citizen(gs: &GameState) -> i32 {
 	gs.scenario.default_citizen
@@ -101,16 +101,16 @@ fn recompute_after_kind(
 	city: CityRef,
 	resisting: impl FnOnce(&GameState) -> i32,
 ) {
-	if gs.cities[city].status & City::civil_disorder != 0 {
+	if gs.cities[city].status & City::CIVIL_DISORDER != 0 {
 		let c = &mut gs.cities[city];
-		c.yields[City::food_eaten as usize] = c.tile_yields[0];
+		c.yields[City::FOOD_EATEN as usize] = c.tile_yields[0];
 	} else {
 		let size = gs.cities[city].population.size;
 		let food = (size - resisting(gs)) * gs.scenario.rules.food_per_citizen;
-		gs.cities[city].yields[City::food_eaten as usize] = food;
+		gs.cities[city].yields[City::FOOD_EATEN as usize] = food;
 	}
 	let c = &mut gs.cities[city];
-	c.yields[City::food_surplus as usize] = c.tile_yields[0] - c.yields[City::food_eaten as usize];
+	c.yields[City::FOOD_SURPLUS as usize] = c.tile_yields[0] - c.yields[City::FOOD_EATEN as usize];
 	City::recompute_production(gs, city);
 	City::recompute_commerce(gs, city);
 	City::recompute_happiness(gs, city);
@@ -121,7 +121,7 @@ fn recompute_after_kind(
 fn set_kind(gs: &mut GameState, z: CitizenRef, t: i32) {
 	gs.citizens[z].worker_type = t;
 	if t != default_citizen(gs) {
-		gs.citizens[z].mood = Citizen::specialist;
+		gs.citizens[z].mood = Citizen::SPECIALIST;
 	}
 }
 
@@ -136,7 +136,7 @@ fn ask_governor(cx: &mut UiCx<'_>) -> i32 {
 		cx,
 		popup,
 		&script,
-		str_cancel_governor_citizens,
+		STR_CANCEL_GOVERNOR_CITIZENS,
 		-1,
 		None,
 		0,
@@ -148,7 +148,7 @@ fn ask_governor(cx: &mut UiCx<'_>) -> i32 {
 	choice
 }
 
-const governs_citizens: u32 = 1;
+const GOVERNS_CITIZENS: u32 = 1;
 
 /// The tile `index` of the city's area (0 its own) toggled (0x004bb950):
 /// nothing off the map. The governor's control of the citizens given up,
@@ -169,11 +169,11 @@ pub fn city_toggle_tile(cx: &mut UiCx<'_>, city: CityRef, index: i32) {
 	if x < 0 || x >= m.width || y < 0 || y >= m.height {
 		return;
 	}
-	if cx.gs.cities[city].governor & governs_citizens != 0 {
+	if cx.gs.cities[city].governor & GOVERNS_CITIZENS != 0 {
 		if !is_multiplayer(cx.gs) && ask_governor(cx) == 1 {
 			return;
 		}
-		cx.gs.cities[city].governor &= !governs_citizens;
+		cx.gs.cities[city].governor &= !GOVERNS_CITIZENS;
 	}
 	if index == 0 {
 		City::assign_citizens(cx.gs, city, 1);
@@ -226,12 +226,12 @@ pub fn city_cycle_specialist_type(
 	if !is_specialist(cx.gs, citizen) {
 		return false;
 	}
-	if cx.gs.cities[city].governor & governs_citizens != 0 {
+	if cx.gs.cities[city].governor & GOVERNS_CITIZENS != 0 {
 		if ask_governor(cx) == 1 {
 			return false;
 		}
 		if !is_multiplayer(cx.gs) {
-			cx.gs.cities[city].governor &= !governs_citizens;
+			cx.gs.cities[city].governor &= !GOVERNS_CITIZENS;
 		}
 	}
 	for k in 0..citizen_kinds(cx.gs) - 1 {
@@ -248,7 +248,7 @@ pub fn city_cycle_specialist_type(
 		}
 		cx.gs.citizens[citizen].worker_type = t;
 		if t != default_citizen(cx.gs) {
-			cx.gs.citizens[citizen].mood = Citizen::specialist;
+			cx.gs.citizens[citizen].mood = Citizen::SPECIALIST;
 		}
 		recompute_after_kind(cx.gs, city, |gs| {
 			let mut resisting = 0;
@@ -307,8 +307,8 @@ fn citizen_menu(
 	offer: bool,
 	menu: WindowId,
 ) {
-	const convert: i32 = 6;
-	const draft: i32 = 7;
+	const CONVERT: i32 = 6;
+	const DRAFT: i32 = 7;
 	let label = |cx: &UiCx<'_>, at: u32| label_text::get(cx.gs, cx.es, at).map(|t| t.to_vec());
 	let recompute_food = |gs: &mut GameState| {
 		City::update_food_consumption(gs, city);
@@ -320,13 +320,13 @@ fn citizen_menu(
 	ContextMenu::create_menu(cx, menu, None);
 	let mut items = 0;
 	if offer && cx.gs.citizens[citizen].status == 0 {
-		let text = label(cx, labels::convert_to_specialist);
-		ContextMenu::add_item(cx, menu, convert, text.as_deref(), false, None);
+		let text = label(cx, labels::CONVERT_TO_SPECIALIST);
+		ContextMenu::add_item(cx, menu, CONVERT, text.as_deref(), false, None);
 		items = 1;
 	}
 	if City::can_draft(cx.gs, city, Some(citizen)) {
-		let text = label(cx, labels::draft_citizen);
-		ContextMenu::add_item(cx, menu, draft, text.as_deref(), false, None);
+		let text = label(cx, labels::DRAFT_CITIZEN);
+		ContextMenu::add_item(cx, menu, DRAFT, text.as_deref(), false, None);
 		items += 1;
 	}
 	if items == 0 {
@@ -334,7 +334,7 @@ fn citizen_menu(
 	}
 	ContextMenu::run_at(cx, menu, x, y, None);
 	let row = ContextMenu::get_chosen(cx, menu);
-	let chosen = if row < ContextMenu::capacity && row >= 0 {
+	let chosen = if row < ContextMenu::CAPACITY && row >= 0 {
 		cx.ui
 			.windows
 			.part::<ContextMenu>(menu)
@@ -345,7 +345,7 @@ fn citizen_menu(
 		-1
 	};
 	let city_id = cx.gs.cities[city].id;
-	if chosen == draft {
+	if chosen == DRAFT {
 		if is_multiplayer(cx.gs) {
 			send_city_citizens(cx, city_id, -1, -1, -1, 0);
 		} else {
@@ -353,11 +353,11 @@ fn citizen_menu(
 		}
 		return;
 	}
-	if chosen != convert {
+	if chosen != CONVERT {
 		return;
 	}
 	Popup::clear_choices(cx, popup, 0x40, 0);
-	let title = label(cx, labels::select_specialist);
+	let title = label(cx, labels::SELECT_SPECIALIST);
 	Popup::set_title(cx, popup, title.as_deref());
 	for t in 0..citizen_kinds(cx.gs) {
 		if cx.gs.citizens[citizen].worker_type == t
@@ -432,8 +432,8 @@ fn citizen_menu(
 /// (or a race past the scenario's civilizations) no formal name, where the
 /// original reads past their arrays.
 pub fn citizen_set_tip(cx: &mut UiCx<'_>, z: CitizenRef) {
-	const specialist_template: usize = 4;
-	const none: i32 = -1;
+	const SPECIALIST_TEMPLATE: usize = 4;
+	const NONE: i32 = -1;
 	cx.gs.citizens[z].tip[0] = 0;
 	let (worker_type, race, mood) = {
 		let c = &cx.gs.citizens[z];
@@ -446,7 +446,7 @@ pub fn citizen_set_tip(cx: &mut UiCx<'_>, z: CitizenRef) {
 		.as_ref()
 		.and_then(|kinds| kinds.get(worker_type as u32 as usize))
 		.map_or(Vec::new(), |kind| kind.name.view().to_vec());
-	text_param_string(cx.es, 0, &name, none, none);
+	text_param_string(cx.es, 0, &name, NONE, NONE);
 	let q = cx
 		.gs
 		.scenario
@@ -459,9 +459,9 @@ pub fn citizen_set_tip(cx: &mut UiCx<'_>, z: CitizenRef) {
 	} else {
 		Vec::new()
 	};
-	text_param_string(cx.es, 1, &formal, none, none);
+	text_param_string(cx.es, 1, &formal, NONE, NONE);
 	let k = if worker_type != default_citizen(cx.gs) {
-		specialist_template
+		SPECIALIST_TEMPLATE
 	} else {
 		mood as usize
 	};

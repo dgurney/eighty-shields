@@ -8,7 +8,7 @@ use civ3_game::engine::dataio::{DataIO, DataIOBase, Transfer};
 use civ3_game::engine::saved_fields::SavedFields;
 use civ3_game::state::Cx;
 
-use crate::advisor_foreign::{ForeignAdvisor, foreign_block};
+use crate::advisor_foreign::{FOREIGN_BLOCK, ForeignAdvisor};
 use crate::main_screen::MainScreen;
 use crate::state::{InterfaceState, UiCx};
 
@@ -91,7 +91,7 @@ impl DataIO for TheForeignRecord {
 		let ui = InterfaceState::of(cx);
 		let advisor = ui.foreign_advisor.id;
 		let record = &mut ui.windows.part_mut::<ForeignAdvisor>(advisor).record;
-		transfer.block(record, &foreign_block);
+		transfer.block(record, &FOREIGN_BLOCK);
 		true
 	}
 }

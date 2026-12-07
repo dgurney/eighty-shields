@@ -20,20 +20,20 @@ use civ3_base::{Fields, Handle, Vtable, fourcc, pointer_layout, saved, vtable};
 use civ3_core::log::fatal;
 
 use crate::city::{
-	Bitmap, Citizen, City, CityBuildings, bitmap_block, citizen_block, city_buildings_block,
+	BITMAP_BLOCK, Bitmap, CITIZEN_BLOCK, CITY_BUILDINGS_BLOCK, Citizen, City, CityBuildings,
 };
-use crate::map::{Continent, continent_block};
+use crate::map::{CONTINENT_BLOCK, Continent};
 use crate::net::mp_object::MpObject;
-use crate::palace::{Palace, palace_block};
-use crate::player::{Culture, Espionage, Player, culture_block, espionage_block};
+use crate::palace::{PALACE_BLOCK, Palace};
+use crate::player::{CULTURE_BLOCK, Culture, ESPIONAGE_BLOCK, Espionage, Player};
 use crate::state::{Cx, GameState};
-use crate::tutorial::{Tutorial, tutorial_block};
+use crate::tutorial::{TUTORIAL_BLOCK, Tutorial};
 
 mod source_literals {
-	pub const str_dataio_error: &[u8] = b"DataIO Error";
-	civ3_base::string!(pub str_out_of_sync = b"DataIO operation Out of sync: %s");
-	civ3_base::string!(pub str_past_end = b"DataIO operation past End of File: %s");
-	civ3_base::string!(pub str_system_error = b"DataIO operation System Error: %s");
+	pub const STR_DATAIO_ERROR: &[u8] = b"DataIO Error";
+	civ3_base::string!(pub STR_OUT_OF_SYNC = b"DataIO operation Out of sync: %s");
+	civ3_base::string!(pub STR_PAST_END = b"DataIO operation past End of File: %s");
+	civ3_base::string!(pub STR_SYSTEM_ERROR = b"DataIO operation System Error: %s");
 }
 
 /// What a block bound points into: an object of an arena, an object at an
@@ -143,34 +143,34 @@ pub struct DataIOBase {
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
-	past_end = 2,
-	out_of_sync = 3,
-	system = 4,
+	PastEnd = 2,
+	OutOfSync = 3,
+	System = 4,
 }
 
 impl DataIOBase {
 	// The vtable's slots. The methods return the bytes they wrote or read,
 	// and 0 if they failed.
-	pub const scalar_deleting_destructor: u32 = 0x00;
+	pub const SCALAR_DELETING_DESTRUCTOR: u32 = 0x00;
 	/// (write, bytes): write ? write(bytes): read(bytes)
-	pub const serialize: u32 = 0x04;
+	pub const SERIALIZE: u32 = 0x04;
 	/// (bytes)
-	pub const write_slot: u32 = 0x08;
+	pub const WRITE_SLOT: u32 = 0x08;
 	/// (bytes)
-	pub const read_slot: u32 = 0x0c;
-	pub const record_size_slot: u32 = 0x10;
+	pub const READ_SLOT: u32 = 0x0c;
+	pub const RECORD_SIZE_SLOT: u32 = 0x10;
 
 	/// The bytes of a record's FOURCC and size, before its block's.
-	pub const header: i32 = 8;
+	pub const HEADER: i32 = 8;
 	/// MMIO_TOUPPER, which the FOURCCs are made with.
-	pub const mmio_toupper: u32 = 0x10;
+	pub const MMIO_TOUPPER: u32 = 0x10;
 
 	/// The constructor: no block, and the FOURCC "XXXX", which the derived
 	/// classes' constructors replace. It leaves last_error alone, which a
 	/// new object has zero.
 	pub fn new() -> Self {
 		DataIOBase {
-			vtable: vtable!(dataio_vtable),
+			vtable: vtable!(DATAIO_VTABLE),
 			last_error: 0,
 			fourcc: fourcc(b"XXXX"),
 			size: 0,
@@ -234,7 +234,7 @@ impl DataIOBase {
 	/// A header that the bytes the reader has cut short fails as past their
 	/// end (past_end), where the original reads it past the file's view.
 	pub fn payload_size(&mut self, record: &[u8]) -> Option<u32> {
-		if record.len() < Self::header as usize {
+		if record.len() < Self::HEADER as usize {
 			self.fail(1, 0);
 			return None;
 		}
@@ -248,8 +248,8 @@ impl DataIOBase {
 			}
 			return Some(size as u32);
 		}
-		civ3_core::process::debug_output(civ3_base::literals::source::str_fourcc_mismatch);
-		self.fail(0, Error::out_of_sync as u32);
+		civ3_core::process::debug_output(civ3_base::literals::source::STR_FOURCC_MISMATCH);
+		self.fail(0, Error::OutOfSync as u32);
 		None
 	}
 
@@ -258,7 +258,7 @@ impl DataIOBase {
 	/// short, a size past its end), none, with the error past_end, where the
 	/// original's copy runs past the file's view.
 	pub fn payload<'a>(&mut self, record: &'a [u8], count: u32) -> Option<&'a [u8]> {
-		let header = Self::header as usize;
+		let header = Self::HEADER as usize;
 		let payload = record.get(header..header + count as usize);
 		if payload.is_none() {
 			self.fail(1, 0);
@@ -284,21 +284,21 @@ impl DataIOBase {
 	/// error.
 	pub fn fail(&mut self, has_code: u32, code: u32) -> u32 {
 		let error = if has_code == 0 {
-			Error::system as u32
+			Error::System as u32
 		} else if code != 0 {
 			code
 		} else {
-			Error::past_end as u32
+			Error::PastEnd as u32
 		};
 		// The FOURCC as a string, which a NUL among its bytes ends.
 		let mut name = [0u8; 5];
 		name[..4].copy_from_slice(&self.fourcc.to_le_bytes());
-		let format = if error == Error::past_end as u32 {
-			source_literals::str_past_end
-		} else if error == Error::out_of_sync as u32 {
-			source_literals::str_out_of_sync
+		let format = if error == Error::PastEnd as u32 {
+			source_literals::STR_PAST_END
+		} else if error == Error::OutOfSync as u32 {
+			source_literals::STR_OUT_OF_SYNC
 		} else {
-			source_literals::str_system_error
+			source_literals::STR_SYSTEM_ERROR
 		};
 		let text = sprintf(
 			format.get(),
@@ -307,7 +307,7 @@ impl DataIOBase {
 		self.last_error = error as i32;
 		civ3_window::dialog::message(
 			&text,
-			source_literals::str_dataio_error,
+			source_literals::STR_DATAIO_ERROR,
 			civ3_window::dialog::Buttons::Ok,
 			civ3_window::dialog::Icon::Information,
 		) as u32
@@ -316,7 +316,7 @@ impl DataIOBase {
 	/// The record's size with its header (the vtable's record_size in the
 	/// classes with one block).
 	pub fn block_record_size(&self) -> u32 {
-		(self.size as u32).wrapping_add(Self::header as u32)
+		(self.size as u32).wrapping_add(Self::HEADER as u32)
 	}
 
 	/// The block's size. The linker shares its code with another class's
@@ -451,12 +451,12 @@ pub fn write<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>, bytes: &mut [u
 	store(bytes, 0, io.fourcc);
 	store(bytes, 4, io.size);
 	let n = io.size as u32;
-	let header = DataIOBase::header as usize;
+	let header = DataIOBase::HEADER as usize;
 	let payload = &mut bytes[header..header + n as usize];
 	if !record.transfer_object_fields(cx, Transfer::Write(payload)) {
 		no_transfer(io.vtable);
 	}
-	n + DataIOBase::header as u32
+	n + DataIOBase::HEADER as u32
 }
 
 /// The base's read (DataIO::read): the record at `bytes` into the block, as
@@ -481,7 +481,7 @@ pub fn read<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>, bytes: &[u8]) -
 	if !record.transfer_object_fields(cx, Transfer::Read(payload)) {
 		no_transfer(vtable);
 	}
-	recorded.wrapping_add(DataIOBase::header as u32)
+	recorded.wrapping_add(DataIOBase::HEADER as u32)
 }
 
 /// The bytes a reader has from `at` on: none past their end, where a
@@ -518,12 +518,12 @@ pub fn delete_this<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>, flags: u
 /// arena its object lives in (a record at a fixed place is never freed).
 pub fn delete_object<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>, flags: u32) {
 	let _ = flags;
-	record.io(cx).vtable = vtable!(dataio_vtable);
+	record.io(cx).vtable = vtable!(DATAIO_VTABLE);
 }
 
 /// The network object's block (`crate::net::mp_object`'s mp_object_block):
 /// from its step to progress_to.
-const mp_object_block: SavedRange = saved!(MpObject, "step", "progress_to");
+const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
 
 /// Where a block's first field names its object: the owner and the offset
 /// of the object's start in it, the bound's offset less the range's first
@@ -546,10 +546,10 @@ fn global_object(owner: BlockOwner, at: u32) -> Option<(u32, u32, u32)> {
 	};
 	let absolute = address.wrapping_add(at);
 	let arrays = [
-		(globals::players, Player::LAYOUT.size, Player::count),
-		(globals::palaces, Palace::LAYOUT.size, Palace::count),
-		(globals::tutorial, Tutorial::LAYOUT.size, 1),
-		(globals::mp_object, MpObject::LAYOUT.size, 1),
+		(globals::PLAYERS, Player::LAYOUT.size, Player::COUNT),
+		(globals::PALACES, Palace::LAYOUT.size, Palace::COUNT),
+		(globals::TUTORIAL, Tutorial::LAYOUT.size, 1),
+		(globals::MP_OBJECT, MpObject::LAYOUT.size, 1),
 	];
 	arrays.into_iter().find_map(|(base, size, count)| {
 		let from = absolute.wrapping_sub(base);
@@ -572,8 +572,8 @@ fn unknown_object(io: &DataIOBase) -> ! {
 /// give theirs as the record's own (`DataIO::transfer_object_fields`).
 pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Transfer<'_>) -> bool {
 	let table = io.vtable;
-	if table == vtable!(bitmap_vtable) {
-		let (owner, at) = block_object(io, &bitmap_block);
+	if table == vtable!(BITMAP_VTABLE) {
+		let (owner, at) = block_object(io, &BITMAP_BLOCK);
 		let Some(city) = owner.handle::<City>() else {
 			unknown_object(io)
 		};
@@ -586,96 +586,96 @@ pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Tra
 			}
 			_ => unknown_object(io),
 		};
-		transfer.block(bitmap, &bitmap_block);
+		transfer.block(bitmap, &BITMAP_BLOCK);
 		return true;
 	}
-	if table == vtable!(city_buildings_vtable) {
-		let (owner, at) = block_object(io, &city_buildings_block);
+	if table == vtable!(CITY_BUILDINGS_VTABLE) {
+		let (owner, at) = block_object(io, &CITY_BUILDINGS_BLOCK);
 		match owner.handle::<City>() {
 			Some(city) if at == civ3_base::original_offset!(City, "buildings") => {
 				let buildings: &mut CityBuildings = &mut gs.cities[city].buildings;
-				transfer.block(buildings, &city_buildings_block);
+				transfer.block(buildings, &CITY_BUILDINGS_BLOCK);
 			}
 			_ => unknown_object(io),
 		}
 		return true;
 	}
-	if table == vtable!(citizen_vtable) {
-		let (owner, at) = block_object(io, &citizen_block);
+	if table == vtable!(CITIZEN_VTABLE) {
+		let (owner, at) = block_object(io, &CITIZEN_BLOCK);
 		match owner.handle::<Citizen>() {
-			Some(citizen) if at == 0 => transfer.block(&mut gs.citizens[citizen], &citizen_block),
+			Some(citizen) if at == 0 => transfer.block(&mut gs.citizens[citizen], &CITIZEN_BLOCK),
 			_ => unknown_object(io),
 		}
 		return true;
 	}
-	if table == vtable!(continent_vtable) {
-		let (owner, at) = block_object(io, &continent_block);
+	if table == vtable!(CONTINENT_VTABLE) {
+		let (owner, at) = block_object(io, &CONTINENT_BLOCK);
 		match owner.handle::<Continent>() {
 			Some(continent) if at == 0 => {
-				transfer.block(&mut gs.continents[continent], &continent_block)
+				transfer.block(&mut gs.continents[continent], &CONTINENT_BLOCK)
 			}
 			_ => unknown_object(io),
 		}
 		return true;
 	}
-	if table == vtable!(culture_vtable) {
-		let (owner, at) = block_object(io, &culture_block);
+	if table == vtable!(CULTURE_VTABLE) {
+		let (owner, at) = block_object(io, &CULTURE_BLOCK);
 		match global_object(owner, at) {
-			Some((globals::players, i, at))
+			Some((globals::PLAYERS, i, at))
 				if at == civ3_base::original_offset!(Player, "culture") =>
 			{
 				let culture: &mut Culture = &mut gs.players[i as usize].culture;
-				transfer.block(culture, &culture_block);
+				transfer.block(culture, &CULTURE_BLOCK);
 			}
 			_ => unknown_object(io),
 		}
 		return true;
 	}
-	if table == vtable!(espionage_base_vtable)
-		|| table == vtable!(espionage_vtable_1)
-		|| table == vtable!(espionage_vtable_2)
+	if table == vtable!(ESPIONAGE_BASE_VTABLE)
+		|| table == vtable!(ESPIONAGE_VTABLE_1)
+		|| table == vtable!(ESPIONAGE_VTABLE_2)
 	{
-		let (owner, at) = block_object(io, &espionage_block);
+		let (owner, at) = block_object(io, &ESPIONAGE_BLOCK);
 		let espionage: &mut Espionage = match global_object(owner, at) {
-			Some((globals::players, i, at))
+			Some((globals::PLAYERS, i, at))
 				if at == civ3_base::original_offset!(Player, "diplomat_espionage") =>
 			{
 				&mut gs.players[i as usize].diplomat_espionage
 			}
-			Some((globals::players, i, at))
+			Some((globals::PLAYERS, i, at))
 				if at == civ3_base::original_offset!(Player, "spy_espionage") =>
 			{
 				&mut gs.players[i as usize].spy_espionage
 			}
 			_ => unknown_object(io),
 		};
-		transfer.block(espionage, &espionage_block);
+		transfer.block(espionage, &ESPIONAGE_BLOCK);
 		return true;
 	}
-	if table == vtable!(palace_vtable) {
-		let (owner, at) = block_object(io, &palace_block);
+	if table == vtable!(PALACE_VTABLE) {
+		let (owner, at) = block_object(io, &PALACE_BLOCK);
 		match global_object(owner, at) {
-			Some((globals::palaces, i, 0)) => {
-				transfer.block(&mut gs.palaces[i as usize], &palace_block)
+			Some((globals::PALACES, i, 0)) => {
+				transfer.block(&mut gs.palaces[i as usize], &PALACE_BLOCK)
 			}
 			_ => unknown_object(io),
 		}
 		return true;
 	}
-	if table == vtable!(tutorial_vtable) {
-		let (owner, at) = block_object(io, &tutorial_block);
+	if table == vtable!(TUTORIAL_VTABLE) {
+		let (owner, at) = block_object(io, &TUTORIAL_BLOCK);
 		match global_object(owner, at) {
-			Some((globals::tutorial, 0, 0)) => transfer.block(&mut gs.tutorial, &tutorial_block),
+			Some((globals::TUTORIAL, 0, 0)) => transfer.block(&mut gs.tutorial, &TUTORIAL_BLOCK),
 			_ => unknown_object(io),
 		}
 		return true;
 	}
-	if table == vtable!(mp_object_vtable) {
-		let (owner, at) = block_object(io, &mp_object_block);
+	if table == vtable!(MP_OBJECT_VTABLE) {
+		let (owner, at) = block_object(io, &MP_OBJECT_BLOCK);
 		match global_object(owner, at) {
-			Some((globals::mp_object, 0, 0)) => {
+			Some((globals::MP_OBJECT, 0, 0)) => {
 				let object: &mut MpObject = &mut gs.mp_object;
-				transfer.block(object, &mp_object_block);
+				transfer.block(object, &MP_OBJECT_BLOCK);
 			}
 			_ => unknown_object(io),
 		}

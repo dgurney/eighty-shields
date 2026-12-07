@@ -44,9 +44,9 @@ fn set_offered(f: &mut DiplomacyForm, category: i32, sub: i32, mark: impl FnOnce
 }
 
 fn mutual(category: i32) -> bool {
-	category == DiplomacyForm::treaties
-		|| category == DiplomacyForm::alliances
-		|| category == DiplomacyForm::embargoes
+	category == DiplomacyForm::TREATIES
+		|| category == DiplomacyForm::ALLIANCES
+		|| category == DiplomacyForm::EMBARGOES
 }
 
 impl DiplomacyForm {
@@ -64,7 +64,7 @@ impl DiplomacyForm {
 		offers_mut(cx, id, true).prepend(category, sub, amount);
 		let f = form_mut(cx, id);
 		set_offered(f, category, sub, |mark| {
-			mark | DiplomacyForm::by_them | DiplomacyForm::by_us
+			mark | DiplomacyForm::BY_THEM | DiplomacyForm::BY_US
 		});
 		if let Some(count) = count_mut(f, true, category) {
 			*count -= 1;
@@ -72,7 +72,7 @@ impl DiplomacyForm {
 		if let Some(count) = count_mut(f, false, category) {
 			*count -= 1;
 		}
-		if category == DiplomacyForm::treaties {
+		if category == DiplomacyForm::TREATIES {
 			DiplomacyForm::assemble_tradable_items(cx, id);
 		}
 	}
@@ -93,9 +93,9 @@ impl DiplomacyForm {
 		}
 		offers_mut(cx, id, ours).append(category, sub, amount);
 		let bit = if ours {
-			DiplomacyForm::by_us
+			DiplomacyForm::BY_US
 		} else {
-			DiplomacyForm::by_them
+			DiplomacyForm::BY_THEM
 		};
 		let f = form_mut(cx, id);
 		set_offered(f, category, sub, |mark| mark | bit);
@@ -125,7 +125,7 @@ impl DiplomacyForm {
 		if let Some(count) = count_mut(f, false, category) {
 			*count += 1;
 		}
-		if category == DiplomacyForm::treaties && sub == 0 {
+		if category == DiplomacyForm::TREATIES && sub == 0 {
 			let (screen, other) = (cx.ui.screen_player(), form(cx, id).other);
 			crate::net::senders::send_end_deals(cx, screen, other);
 			return;
@@ -202,7 +202,7 @@ impl DiplomacyForm {
 				}
 				let next = offers(cx, id, kept).nodes[n].next;
 				let f = form_mut(cx, id);
-				set_offered(f, item[0], item[1], |mark| mark & !DiplomacyForm::by_us);
+				set_offered(f, item[0], item[1], |mark| mark & !DiplomacyForm::BY_US);
 				if let Some(count) = count_mut(f, from_screen, item[0]) {
 					*count += 1;
 				}
@@ -270,9 +270,9 @@ impl DiplomacyForm {
 		}
 		let ours = side == cx.ui.screen_player();
 		let bit = if ours {
-			DiplomacyForm::by_us
+			DiplomacyForm::BY_US
 		} else {
-			DiplomacyForm::by_them
+			DiplomacyForm::BY_THEM
 		};
 		let f = form_mut(cx, id);
 		set_offered(f, category, sub, |mark| mark & !bit);

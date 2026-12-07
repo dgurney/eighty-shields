@@ -28,7 +28,7 @@ pub struct RecordReader<'f> {
 }
 
 impl<'f> RecordReader<'f> {
-	const seek_cur: i32 = 1;
+	const SEEK_CUR: i32 = 1;
 
 	/// A reader whose count of what is left starts at `left` (the record's
 	/// `unread`, or a local's 0).
@@ -150,7 +150,7 @@ impl<'f> RecordReader<'f> {
 
 	/// The seek past what is left: fseek's result.
 	pub fn finish(&mut self) -> u32 {
-		fseek(self.f, self.left as i32, Self::seek_cur) as u32
+		fseek(self.f, self.left as i32, Self::SEEK_CUR) as u32
 	}
 }
 

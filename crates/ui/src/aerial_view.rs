@@ -93,8 +93,8 @@ pub struct AerialView {
 	pub house_shadows: [Option<SpriteRef>; 12],
 	/// 0x17c8, the roads, by the mask of the four ways they leave a corner
 	/// (1 to 15) less one, then the pictures of the lots of the main road:
-	/// its lots (`Lot::road_main`), its ends' (`road_end`) and the third
-	/// kind (`road_piece`).
+	/// its lots (`Lot::ROAD_MAIN`), its ends' (`ROAD_END`) and the third
+	/// kind (`ROAD_PIECE`).
 	#[hash(skip)]
 	pub road_sprites: [Option<SpriteRef>; 18],
 	/// 0x1810, the walls', palisade's, trees' and harbour's pieces, each a
@@ -117,7 +117,7 @@ pub struct AerialView {
 	#[hash(skip)]
 	pub terrain_sprites: [[Held<Sprite>; 7]; 4],
 	/// 0x1d48, the towers' storeys of the industrial and modern eras
-	/// (`Lot::tower_low` and `tower_high`), each drawn in turn, and their
+	/// (`Lot::TOWER_LOW` and `TOWER_HIGH`), each drawn in turn, and their
 	/// shadows.
 	#[hash(skip)]
 	pub low_tower_sprites: [Option<SpriteRef>; 6],
@@ -168,40 +168,39 @@ pub struct AerialView {
 	pub water: i32,
 }
 
-#[allow(non_upper_case_globals)]
 impl AerialView {
-	pub const size: u32 = 0x2954;
+	pub const SIZE: u32 = 0x2954;
 
-	pub const rows: i32 = 13;
-	pub const columns: i32 = 17;
+	pub const ROWS: i32 = 13;
+	pub const COLUMNS: i32 = 17;
 	/// The pictures by building index: the scenario's first 0x4f, then
 	/// 0x4f + art.
-	pub const art_slots: i32 = 0x9e;
+	pub const ART_SLOTS: i32 = 0x9e;
 	/// What `art_of` holds for a building that took none.
-	pub const no_art: i32 = -6;
+	pub const NO_ART: i32 = -6;
 	/// The ruins' places among `plot_sprites`.
-	pub const small_ruins: u32 = 6;
-	pub const large_ruins: u32 = 7;
+	pub const SMALL_RUINS: u32 = 6;
+	pub const LARGE_RUINS: u32 = 7;
 
 	// The background's terrain (Terrain): grassland, desert, tundra, plains.
-	pub const grassland: i32 = 0;
-	pub const desert: i32 = 1;
-	pub const tundra: i32 = 2;
-	pub const plains: i32 = 3;
+	pub const GRASSLAND: i32 = 0;
+	pub const DESERT: i32 = 1;
+	pub const TUNDRA: i32 = 2;
+	pub const PLAINS: i32 = 3;
 
 	// The water around the city (Water, AerialView::read_site): none; a
 	// river in its 21 tiles; water tiles next to it, 1 or 2, 3 or 4, or
 	// more; a river, and sea within the 21 but none next to it; a river
 	// through a flood plain that the city stands in or by. One more where
 	// the city trades over water (water_trade).
-	pub const inland: i32 = 0;
-	pub const by_river: i32 = 1;
-	pub const narrow_coast: i32 = 2;
-	pub const coast: i32 = 4;
-	pub const wide_coast: i32 = 6;
-	pub const river_and_sea: i32 = 8;
-	pub const flood_plain: i32 = 9;
-	pub const water_trade: i32 = 1;
+	pub const INLAND: i32 = 0;
+	pub const BY_RIVER: i32 = 1;
+	pub const NARROW_COAST: i32 = 2;
+	pub const COAST: i32 = 4;
+	pub const WIDE_COAST: i32 = 6;
+	pub const RIVER_AND_SEA: i32 = 8;
+	pub const FLOOD_PLAIN: i32 = 9;
+	pub const WATER_TRADE: i32 = 1;
 
 	// What a lot of the layouts' table holds that is no building's index
 	// (Lot).
@@ -210,23 +209,23 @@ impl AerialView {
 	/// (`AerialView::nearest_road`); no road joins those from above or
 	/// below, nor the third kind, and none an end from below
 	/// (`AerialView::draw_roads`).
-	pub const road_piece: i32 = -3;
-	pub const road_end: i32 = -4;
-	pub const road_main: i32 = -5;
+	pub const ROAD_PIECE: i32 = -3;
+	pub const ROAD_END: i32 = -4;
+	pub const ROAD_MAIN: i32 = -5;
 	/// Houses, drawn on lots of the fill.
-	pub const houses: i32 = -6;
+	pub const HOUSES: i32 = -6;
 	/// A park, or the Wall Street's place.
-	pub const park: i32 = -7;
+	pub const PARK: i32 = -7;
 	/// Nothing.
-	pub const empty: i32 = -8;
+	pub const EMPTY: i32 = -8;
 	/// A tall block's upper part.
-	pub const tower_high: i32 = -9;
+	pub const TOWER_HIGH: i32 = -9;
 	/// Its lower part.
-	pub const tower_low: i32 = -10;
+	pub const TOWER_LOW: i32 = -10;
 	/// What `AerialView::draw_lot` draws besides these and buildings: a
 	/// house, and a building's empty plot.
-	pub const house: i32 = -1;
-	pub const empty_plot: i32 = -11;
+	pub const HOUSE: i32 = -1;
+	pub const EMPTY_PLOT: i32 = -11;
 }
 
 impl WindowClass for AerialView {

@@ -9,7 +9,7 @@ use crate::map::occupancy::{city_owner_at, count_units_at, occupier_at};
 use crate::net::multiplayer::{is_multiplayer, is_multiplayer_host};
 use crate::path_finder::PathFinder;
 use crate::player::Player;
-use crate::source_literals::str_noalliance_aggression;
+use crate::source_literals::STR_NOALLIANCE_AGGRESSION;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
@@ -36,7 +36,7 @@ fn territory(gs: &GameState, x: i32, y: i32) -> i32 {
 fn strike_direction(gs: &GameState, u: UnitRef, x: i32, y: i32) -> i32 {
 	let unit = &gs.units[u];
 	let r#type = scenario::unit_type(gs, unit.r#type);
-	let range = if r#type.unit_class == UnitType::air {
+	let range = if r#type.unit_class == UnitType::AIR {
 		r#type.operational_range
 	} else {
 		r#type.bombard_range
@@ -110,7 +110,7 @@ impl Unit {
 				let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 				cx.ui.redraw_explored_tile(cx.gs, cx.es, ux, uy);
 				cx.ui
-					.map_message(cx.gs, cx.es, ux, uy, str_noalliance_aggression, 0);
+					.map_message(cx.gs, cx.es, ux, uy, STR_NOALLIANCE_AGGRESSION, 0);
 			}
 			return false;
 		}
@@ -123,7 +123,7 @@ impl Unit {
 		} else if !player(cx.gs, owner as u32).is_at_war_with(victim as u32) {
 			Player::declare_war(cx, owner, victim, 0);
 		}
-		scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class != UnitType::air
+		scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class != UnitType::AIR
 			|| !Unit::try_flying_over_tile(cx, unit, x, y)
 	}
 
@@ -131,7 +131,7 @@ impl Unit {
 		let class = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
 		let direction = strike_direction(cx.gs, unit, x, y);
 		let screen = cx.ui.screen_player();
-		if class == UnitType::air {
+		if class == UnitType::AIR {
 			if cx.ui.watches(cx.gs, x, y, unit) {
 				Unit::animate_strike(cx, unit, x, y);
 			}
@@ -267,8 +267,8 @@ impl Unit {
 				let kind = scenario::unit_type(gs, d.r#type).unit_class;
 				let on_water = gs.tiles[map::tile_at(gs, d.x, d.y)].is_water() != 0;
 				if hp.clamp(0, 9999) != 0
-					&& kind != UnitType::air
-					&& !(kind == UnitType::sea && !on_water)
+					&& kind != UnitType::AIR
+					&& !(kind == UnitType::SEA && !on_water)
 				{
 					return 3;
 				}

@@ -63,7 +63,7 @@ fn has_units(gs: &GameState, p: i32, k: i32) -> i32 {
 
 /// Whether a unit type is a great leader.
 fn is_great_leader(gs: &GameState, t: i32) -> bool {
-	scenario::unit_type(gs, t).has_ability(UnitType::great_leader as i32)
+	scenario::unit_type(gs, t).has_ability(UnitType::GREAT_LEADER as i32)
 }
 
 /// How a caller tests the debug bit: as the header inlines it, or by the
@@ -86,7 +86,7 @@ fn see_units(cx: &mut UiCx<'_>, other: i32, debug: Debug) -> bool {
 	}
 	let me = screen_player(cx);
 	let you = player(cx.gs, me as u32);
-	you.contact[other as usize] & Player::military_map != 0 || you.spy[other as usize] != 0
+	you.contact[other as usize] & Player::MILITARY_MAP != 0 || you.spy[other as usize] != 0
 }
 
 /// Whether the screen's player may see the other's units by its military
@@ -266,7 +266,7 @@ impl MilitaryAdvisor {
 						if let Some(city) = cx.gs.city_list.object(city_id) {
 							let c = &cx.gs.cities[city];
 							building = u32::from(c.owner) == mine as u32
-								&& c.order.r#type == City::unit
+								&& c.order.r#type == City::UNIT
 								&& c.order.id == k;
 						}
 						city_id += 1;

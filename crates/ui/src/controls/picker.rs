@@ -46,7 +46,7 @@ fn base_mut<'a>(cx: &'a mut UiCx<'_>, picker: PickerRef) -> &'a mut Picker {
 /// choices', or its drop list's.
 fn rows_window(cx: &UiCx<'_>, picker: PickerRef) -> WindowId {
 	let p = base(cx, picker);
-	if p.flags & Picker::with_popup != 0 {
+	if p.flags & Picker::WITH_POPUP != 0 {
 		Popup::choices(cx, p.popup.id)
 	} else {
 		p.drop_list.id
@@ -159,7 +159,7 @@ impl Picker {
 		Button::construct(cx, button);
 		DropList::construct(cx, drop);
 		let p = base_mut(cx, picker);
-		p.vtable = civ3_base::vtable!(engine_picker_vtable);
+		p.vtable = civ3_base::vtable!(ENGINE_PICKER_VTABLE);
 		p.enabled = 1;
 		p.flags = 0;
 		p.field_sprites = [None; 3];
@@ -183,7 +183,7 @@ impl Picker {
 	/// drop list emptied, then its members' destructors in the reverse of
 	/// their construction.
 	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		base_mut(cx, picker).vtable = civ3_base::vtable!(engine_picker_vtable);
+		base_mut(cx, picker).vtable = civ3_base::vtable!(ENGINE_PICKER_VTABLE);
 		let (popup, field, button, drop) = {
 			let p = base(cx, picker);
 			(p.popup.id, p.field.id, p.button.id, p.drop_list.id)
@@ -203,7 +203,7 @@ impl Picker {
 		parent: Option<WindowId>,
 	) -> Option<WindowId> {
 		let p = base_mut(cx, picker);
-		p.flags |= Picker::with_popup;
+		p.flags |= Picker::WITH_POPUP;
 		p.parent = parent;
 		parent
 	}
@@ -231,7 +231,7 @@ impl Picker {
 	pub fn close(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
 		let p = base(cx, picker);
 		let (with_popup, popup, drop) = (
-			p.flags & Picker::with_popup != 0,
+			p.flags & Picker::WITH_POPUP != 0,
 			p.popup.id,
 			p.drop_list.id,
 		);
@@ -241,7 +241,7 @@ impl Picker {
 			dispatch::close(cx, drop);
 		}
 		let p = base_mut(cx, picker);
-		let flags = p.flags & !Picker::open;
+		let flags = p.flags & !Picker::OPEN;
 		p.flags = flags;
 		u32::from(flags)
 	}
@@ -260,7 +260,7 @@ impl Picker {
 	/// original reads address 4 through its null item (the game draws no
 	/// picker without choices), or a row without a name.
 	pub fn selected_text(cx: &mut UiCx<'_>, picker: PickerRef) -> Option<Vec<u8>> {
-		if base(cx, picker).flags & Picker::with_popup != 0 {
+		if base(cx, picker).flags & Picker::WITH_POPUP != 0 {
 			let id = Picker::chosen_id(cx, picker);
 			let (list, es) = rows(cx, picker);
 			if list.list.first.is_some() {
@@ -308,12 +308,12 @@ impl Picker {
 		let chosen = Picker::chosen_id(cx, picker);
 		base_mut(cx, picker).chosen = chosen;
 		Picker::draw_field(cx, picker);
-		if base(cx, picker).flags & Picker::draws_background != 0 {
+		if base(cx, picker).flags & Picker::DRAWS_BACKGROUND != 0 {
 			style_field(cx, picker);
 		}
 		let (field, button, centred) = {
 			let p = base(cx, picker);
-			(p.field.id, p.button.id, p.flags & Picker::centred != 0)
+			(p.field.id, p.button.id, p.flags & Picker::CENTRED != 0)
 		};
 		let w = cx.ui.windows.window(field);
 		let (left, top, right, bottom) = (w.area_left, w.area_top, w.area_right, w.area_bottom);
@@ -472,7 +472,7 @@ impl Picker {
 		// The caller passes the point at -4 and -8 through window_to_screen.
 		let f = cx.ui.windows.window(field);
 		let (mut left, mut bottom) = (f.area_left, f.area_bottom);
-		if flags & Picker::with_popup != 0 {
+		if flags & Picker::WITH_POPUP != 0 {
 			// Its creation gives it its window before it places it.
 			if let Some(window) = window {
 				Window::to_screen(cx, window, &mut left, &mut bottom);
@@ -528,7 +528,7 @@ impl Picker {
 	pub fn open_list(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
 		let p = base(cx, picker);
 		let (with_popup, chosen, button_width, list_height, popup, button, drop) = (
-			p.flags & Picker::with_popup != 0,
+			p.flags & Picker::WITH_POPUP != 0,
 			p.chosen,
 			p.button_width,
 			p.list_height,
@@ -542,7 +542,7 @@ impl Picker {
 			let flags = Popup::flags(cx, popup);
 			Popup::set_flags(cx, popup, flags | 0x2210000);
 			cx.ui.ui_defaults.modal_other = Some(button);
-			base_mut(cx, picker).flags |= Picker::open;
+			base_mut(cx, picker).flags |= Picker::OPEN;
 			return Popup::show(cx, popup, 0, None) as u32;
 		}
 		// A drop list is attached to the picker's window before its button
@@ -552,7 +552,7 @@ impl Picker {
 		}
 		let result = dispatch::open(cx, drop, 0);
 		let p = base_mut(cx, picker);
-		let flags = p.flags | Picker::open;
+		let flags = p.flags | Picker::OPEN;
 		p.flags = flags;
 		(result & !0xff) | u32::from(flags)
 	}
@@ -589,7 +589,7 @@ impl Picker {
 	pub fn add(cx: &mut UiCx<'_>, picker: PickerRef, text: Option<&[u8]>, id: i32) -> i32 {
 		let p = base(cx, picker);
 		let (with_popup, popup, drop) = (
-			p.flags & Picker::with_popup != 0,
+			p.flags & Picker::WITH_POPUP != 0,
 			p.popup.id,
 			p.drop_list.id,
 		);
@@ -628,17 +628,17 @@ impl Picker {
 	) -> u32 {
 		let mut flags = base(cx, picker).flags;
 		flags = if how & 1 != 0 {
-			flags | Picker::draws_background
+			flags | Picker::DRAWS_BACKGROUND
 		} else {
-			flags & !Picker::draws_background
+			flags & !Picker::DRAWS_BACKGROUND
 		};
 		flags = if how & 2 != 0 {
-			flags | Picker::with_popup
+			flags | Picker::WITH_POPUP
 		} else {
-			flags & !Picker::with_popup
+			flags & !Picker::WITH_POPUP
 		};
 		if how & 4 != 0 {
-			flags |= Picker::centred;
+			flags |= Picker::CENTRED;
 		}
 		base_mut(cx, picker).flags = flags;
 		let defaults = cx.ui.picker_field_defaults;
@@ -661,7 +661,7 @@ impl Picker {
 		if error != 0 {
 			return error;
 		}
-		if base(cx, picker).flags & Picker::draws_background != 0 {
+		if base(cx, picker).flags & Picker::DRAWS_BACKGROUND != 0 {
 			style_field(cx, picker);
 		}
 		if defaults[0].is_some() {
@@ -681,7 +681,7 @@ impl Picker {
 			button_width = s.trimmed_width;
 			cx.ui.windows.part_mut::<Button>(button).images = from;
 		}
-		if base(cx, picker).flags & Picker::draws_background != 0 {
+		if base(cx, picker).flags & Picker::DRAWS_BACKGROUND != 0 {
 			let right = rect.right - button_width - rect.left;
 			let bottom = rect.bottom - rect.top;
 			rect = UiRect {
@@ -722,7 +722,7 @@ impl Picker {
 		p.list_height = height as i32;
 		p.window = parent;
 		let result = Picker::place(cx, picker, button_width as u32, height);
-		if base(cx, picker).flags & Picker::with_popup != 0 {
+		if base(cx, picker).flags & Picker::WITH_POPUP != 0 {
 			let popup = base(cx, picker).popup.id;
 			let choices = Popup::choices(cx, popup);
 			cx.ui.windows.part_mut::<ListBox>(choices).look |= 1;
@@ -821,8 +821,8 @@ impl PickerField {
 		write_form_vtables(
 			cx,
 			id,
-			civ3_base::vtable!(picker_field_vtable),
-			civ3_base::vtable!(picker_field_surface_vtable),
+			civ3_base::vtable!(PICKER_FIELD_VTABLE),
+			civ3_base::vtable!(PICKER_FIELD_SURFACE_VTABLE),
 		);
 		let field = cx.ui.windows.part_mut::<PickerField>(id);
 		field.picker = None;
@@ -834,8 +834,8 @@ impl PickerField {
 		write_form_vtables(
 			cx,
 			id,
-			civ3_base::vtable!(picker_field_vtable),
-			civ3_base::vtable!(picker_field_surface_vtable),
+			civ3_base::vtable!(PICKER_FIELD_VTABLE),
+			civ3_base::vtable!(PICKER_FIELD_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<PickerField>(id).picker = None;
 		Form::destruct(cx, id);
@@ -865,7 +865,7 @@ impl PickerField {
 		let button = base(cx, picker).button.id;
 		cx.ui.windows.part_mut::<Control>(button).pressed = 0;
 		dispatch::refresh(cx, button);
-		if base(cx, picker).flags & Picker::open != 0 {
+		if base(cx, picker).flags & Picker::OPEN != 0 {
 			return Picker::close(cx, picker);
 		}
 		picker_classes::open_choices(cx, picker)
@@ -879,7 +879,7 @@ impl PickerField {
 		let Some(picker) = cx.ui.windows.part::<PickerField>(id).picker else {
 			return 0;
 		};
-		if base(cx, picker).flags & Picker::draws_background == 0 {
+		if base(cx, picker).flags & Picker::DRAWS_BACKGROUND == 0 {
 			return dispatch::invoke_button(cx, id, 1);
 		}
 		let area = cx.ui.windows.part::<PickerField>(id).text_area;
@@ -907,7 +907,7 @@ impl PickerField {
 			.part::<PickerField>(id)
 			.picker
 			.expect("a picker's field has its picker");
-		if base(cx, owner).flags & Picker::draws_background == 0 {
+		if base(cx, owner).flags & Picker::DRAWS_BACKGROUND == 0 {
 			return Word::Object(owner.cast());
 		}
 		let w = cx.ui.windows.window(id);
@@ -925,8 +925,8 @@ impl PickerPopup {
 		write_form_vtables(
 			cx,
 			id,
-			civ3_base::vtable!(picker_popup_vtable),
-			civ3_base::vtable!(picker_popup_surface_vtable),
+			civ3_base::vtable!(PICKER_POPUP_VTABLE),
+			civ3_base::vtable!(PICKER_POPUP_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<PickerPopup>(id).picker = None;
 	}
@@ -937,8 +937,8 @@ impl PickerPopup {
 		write_form_vtables(
 			cx,
 			id,
-			civ3_base::vtable!(picker_popup_vtable),
-			civ3_base::vtable!(picker_popup_surface_vtable),
+			civ3_base::vtable!(PICKER_POPUP_VTABLE),
+			civ3_base::vtable!(PICKER_POPUP_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<PickerPopup>(id).picker = None;
 		Popup::destruct(cx, id);
@@ -952,13 +952,13 @@ impl DropList {
 		write_form_vtables(
 			cx,
 			id,
-			civ3_base::vtable!(drop_list_form_vtable),
-			civ3_base::vtable!(drop_list_surface_vtable),
+			civ3_base::vtable!(DROP_LIST_FORM_VTABLE),
+			civ3_base::vtable!(DROP_LIST_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(drop_list_part_vtable);
+			civ3_base::vtable!(DROP_LIST_PART_VTABLE);
 		let list = cx.ui.windows.part_mut::<DropList>(id);
-		list.list_box.vtable = civ3_base::vtable!(drop_list_vtable);
+		list.list_box.vtable = civ3_base::vtable!(DROP_LIST_VTABLE);
 		list.picker = None;
 	}
 }
@@ -1132,7 +1132,7 @@ mod tests {
 			Picker::set_parent(&mut cx, picker, Some(field)),
 			Some(field)
 		);
-		assert_eq!(base(&cx, picker).flags, Picker::with_popup);
+		assert_eq!(base(&cx, picker).flags, Picker::WITH_POPUP);
 		base_mut(&mut cx, picker).flags = 0;
 		// Without its background the move answers the picker.
 		assert_eq!(
@@ -1140,7 +1140,7 @@ mod tests {
 			Word::Object(picker.cast())
 		);
 		// With it, the arrow already shown keeps it, answering 0.
-		base_mut(&mut cx, picker).flags = Picker::draws_background;
+		base_mut(&mut cx, picker).flags = Picker::DRAWS_BACKGROUND;
 		cx.ui.windows.window_mut(field).system_cursor = 0x7f89;
 		assert_eq!(
 			PickerField::move_over(&mut cx, field, 0, 0, 0),

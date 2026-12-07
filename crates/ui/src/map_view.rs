@@ -164,8 +164,8 @@ impl MapView {
 
 /// What MapView::draw is asked: no box of the main screen's view, and the
 /// surface shown whole rather than its explored tiles.
-pub const map_view_no_view_box: u32 = 0x1;
-pub const map_view_draw_whole: u32 = 0x10;
+pub const MAP_VIEW_NO_VIEW_BOX: u32 = 0x1;
+pub const MAP_VIEW_DRAW_WHOLE: u32 = 0x10;
 
 /// The window that holds a map view (the main interface's navigator, the
 /// advisors' map, the replay's view), by which its functions find it.

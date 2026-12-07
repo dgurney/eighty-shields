@@ -8,7 +8,7 @@ use civ3_jgl::graphsy::Graphsy;
 use civ3_jgl::palette::PaletteRef as JglPaletteRef;
 
 use crate::engine_statics::screen_pixel_format;
-use crate::flc::{Flc, FlcPlayer, FlcRef, JglSprite, PaletteRef, Sprite, sprite_holder};
+use crate::flc::{Flc, FlcPlayer, FlcRef, JglSprite, PaletteRef, SPRITE_HOLDER, Sprite};
 use crate::graphics::drawing::{as_holder, jgl_and_global};
 use crate::graphics::surface::delete_palette;
 use crate::pcx::{Surface, SurfaceOwner};
@@ -128,7 +128,7 @@ impl Sprite {
 	/// The constructor: its vtable, no jgl sprite, file or palette.
 	pub fn new() -> Self {
 		let mut s = Self {
-			vtable: civ3_base::vtable!(sprite_vtable),
+			vtable: civ3_base::vtable!(SPRITE_VTABLE),
 			jgl_sprite: None,
 			path: None,
 			palette: None,
@@ -625,7 +625,7 @@ impl Sprite {
 		self.origin_x = source.origin_x;
 		self.origin_y = source.origin_y;
 		self.flags = source.flags;
-		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(sprite_holder), self.flags);
+		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), self.flags);
 		let graphics = self.jgl_sprite.expect("graphsy makes the sprite");
 		es.jgl_state.sprites[graphics].set_key(0xff);
 		JglSprite::copy_from(&mut es.jgl_state, graphics, Some(from));
@@ -635,7 +635,7 @@ impl Sprite {
 	/// result, the size kept where it is 0.
 	pub fn create8(&mut self, es: &mut EngineState, w: u32, h: u32) -> u32 {
 		self.release(es);
-		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(sprite_holder), 1);
+		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), 1);
 		let graphics = self.jgl_sprite.expect("graphsy makes the sprite");
 		es.jgl_state.sprites[graphics].set_key(0xff);
 		let colours = palette(es, Some(es.palette_primary));
@@ -650,7 +650,7 @@ impl Sprite {
 	/// the size where jgl's create fails, the reverse of create8's test.
 	pub fn create_screen(&mut self, es: &mut EngineState, w: u32, h: u32) -> u32 {
 		self.release(es);
-		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(sprite_holder), 1);
+		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), 1);
 		let graphics = self.jgl_sprite.expect("graphsy makes the sprite");
 		es.jgl_state.sprites[graphics].set_key(0xff);
 		let bits = *screen_pixel_format(es);
@@ -792,7 +792,7 @@ impl FlcPlayer {
 	/// The constructor: its vtable, its sprite's, no FLC and direction -1.
 	pub fn new() -> Self {
 		Self {
-			vtable: civ3_base::vtable!(flc_player_vtable),
+			vtable: civ3_base::vtable!(FLC_PLAYER_VTABLE),
 			flc: None,
 			sprite: Sprite::new(),
 			cache: None,
@@ -905,7 +905,7 @@ mod tests {
 	#[test]
 	fn constructed() {
 		let s = Sprite::new();
-		assert_eq!(s.vtable, civ3_base::vtable!(sprite_vtable));
+		assert_eq!(s.vtable, civ3_base::vtable!(SPRITE_VTABLE));
 		let p = FlcPlayer::new();
 		assert_eq!((p.direction, p.frame, p.sprite.vtable), (-1, 0, s.vtable));
 		assert_eq!(scaled_origin(-6, 3, 2), -9i32 as u32);

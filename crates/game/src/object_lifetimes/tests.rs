@@ -14,7 +14,7 @@ use crate::city::{City, CityPopulation};
 use crate::engine::dataio::{BlockBound, DataIOBase};
 use crate::game_statics::{self, remark_parse_command_line};
 use crate::id_list::IdList;
-use crate::list_classes::player_hash_vtable;
+use crate::list_classes::PLAYER_HASH_VTABLE;
 use crate::map::tile::{tile_record_size, tile_write};
 use crate::map::{Tile, TileRef};
 use crate::net::net_queue::NetQueue;
@@ -193,7 +193,7 @@ fn objects_as_the_cpp_game_makes_them() {
 	for k in [0usize, 31] {
 		let name = format!("palace{k}");
 		let size = <Palace as OriginalLayout>::LAYOUT.size;
-		let place = global_place(civ3_base::symbols::globals::palaces + k as u32 * size);
+		let place = global_place(civ3_base::symbols::globals::PALACES + k as u32 * size);
 		io(
 			&mut out,
 			&name,
@@ -283,12 +283,12 @@ fn objects_as_the_cpp_game_makes_them() {
 	}
 	cx.gs.tiles[t].rivers = 1;
 	for r#type in [
-		Tile::desert,
-		Tile::forest,
-		Tile::sea,
-		Tile::flood_plain,
-		Tile::hills,
-		Tile::any,
+		Tile::DESERT,
+		Tile::FOREST,
+		Tile::SEA,
+		Tile::FLOOD_PLAIN,
+		Tile::HILLS,
+		Tile::ANY,
 	] {
 		Tile::set_terrain_at(cx, t, r#type, -1, -1);
 		let tile = &cx.gs.tiles[t];
@@ -362,7 +362,7 @@ fn objects_as_the_cpp_game_makes_them() {
 		bound(place, original_offset!(Tile, "explored")),
 		bound(place, original_offset!(Tile, "radar_cover")),
 	);
-	Tile::reset(cx, t, Tile::grassland);
+	Tile::reset(cx, t, Tile::GRASSLAND);
 	tile_line(&mut out, cx.gs, "reset", t);
 	let gs = &mut *cx.gs;
 
@@ -393,7 +393,7 @@ fn objects_as_the_cpp_game_makes_them() {
 			m.airlifted
 		)
 		.unwrap();
-		let last = if m.io.vtable == vtable!(airfield_vtable) {
+		let last = if m.io.vtable == vtable!(AIRFIELD_VTABLE) {
 			original_offset!(MapBuilding, "airlifted")
 		} else {
 			original_offset!(MapBuilding, "owner_word")
@@ -590,7 +590,7 @@ fn objects_as_the_cpp_game_makes_them() {
 	)
 	.unwrap();
 	let mut hash = PlayerHash::new_base();
-	hash.vtable = player_hash_vtable;
+	hash.vtable = PLAYER_HASH_VTABLE;
 	writeln!(
 		out,
 		"hash={:08x} {} {} {} {}",
@@ -762,7 +762,7 @@ fn deleting_destructors_free_their_objects() {
 
 	let mut h = crate::score::History::new();
 	h.destruct();
-	assert_eq!(h.io.vtable, vtable!(dataio_vtable));
+	assert_eq!(h.io.vtable, vtable!(DATAIO_VTABLE));
 }
 
 /// Where the original reads or writes past a buffer, the sensible
@@ -817,7 +817,7 @@ fn overruns_take_the_sensible_reading() {
 	gs.tiles[t].resource = 3;
 	assert_eq!(gs.tiles[t].resource_visible_to(gs, 1), -1);
 	// A territory past the players: no player at war.
-	gs.tiles[t].flags[Tile::overlays] = Tile::road;
+	gs.tiles[t].flags[Tile::OVERLAYS] = Tile::ROAD;
 	gs.tiles[t].territory = 40;
 	gs.players[3].at_war = [1; 32];
 	assert!(gs.tiles[t].has_road_for(gs, 3));
@@ -881,7 +881,7 @@ fn overruns_take_the_sensible_reading() {
 	q.add(message(5, 1, 0x0e, 0x20));
 	assert_eq!(
 		q.add(message(5, 1, 0x0e, 0x30)),
-		crate::net::net_queue::Added::sender(0x30)
+		crate::net::net_queue::Added::Sender(0x30)
 	);
 	let first = q.head.unwrap();
 	assert_eq!(q.nodes[first].message.as_ref().unwrap()[0x10], 0x30);

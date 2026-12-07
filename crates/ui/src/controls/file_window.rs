@@ -7,7 +7,7 @@
 //! The scratch surfaces of the window's making and showing are made and
 //! ended where the original's frame has them.
 
-use civ3_base::literals::source::str_none;
+use civ3_base::literals::source::STR_NONE;
 use civ3_engine::debug_trace::debug_trace;
 use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::{UiRect, WindowId};
@@ -29,7 +29,7 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 use crate::text_field::TextField;
 
-const str_file_window_icons: &[u8] = b"art\\file.pcx";
+const STR_FILE_WINDOW_ICONS: &[u8] = b"art\\file.pcx";
 
 /// The window's browser's windows: its list box, its text field, its OK
 /// and its Cancel.
@@ -44,9 +44,9 @@ fn scroll_bar(cx: &UiCx<'_>, id: WindowId) -> WindowId {
 
 /// The window's identity: its class's vtables.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(file_window_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(FILE_WINDOW_VTABLE);
 	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(file_window_surface_vtable),
+		vtable: civ3_base::vtable!(FILE_WINDOW_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
 }
@@ -83,7 +83,7 @@ impl FileWindow {
 			(height as u32).wrapping_sub(0x25a) as i32,
 			0x156,
 			0x192,
-			Some(str_none),
+			Some(STR_NONE),
 			0,
 			Some(main_screen),
 			None,
@@ -119,7 +119,7 @@ impl FileWindow {
 		let list_frame = surface_bounds(cx, SurfaceAt::Form(list));
 		Surface::draw_sprite_frame(cx, SurfaceAt::Form(list), list_frame.as_ref(), Some(frame));
 		let file =
-			civ3_game::scenario::Scenario::resolve(&mut cx.rules(), str_file_window_icons, true)
+			civ3_game::scenario::Scenario::resolve(&mut cx.rules(), STR_FILE_WINDOW_ICONS, true)
 				.to_vec();
 		surface.read_pcx(cx, &file, None, 0, 0x100, 2);
 		let icons = [
@@ -141,7 +141,7 @@ impl FileWindow {
 		b.part.unknown_4c = 0x18;
 		b.part.column_count = 1;
 		b.part.unknown_b8 = 0;
-		b.row_draw = Some(ListRowDraw::file_window_row_icon);
+		b.row_draw = Some(ListRowDraw::FileWindowRowIcon);
 		b.unknown_40 = 2;
 		b.row_color = 0xffffffff;
 		b.unknown_20 = 0;
@@ -329,7 +329,7 @@ impl FileBrowser {
 	/// list's, its field's, its buttons' and its sprite's.
 	pub fn destruct(cx: &mut UiCx<'_>, window: WindowId) {
 		cx.ui.windows.part_mut::<FileWindow>(window).browser.vtable =
-			civ3_base::vtable!(file_browser_vtable);
+			civ3_base::vtable!(FILE_BROWSER_VTABLE);
 		FileBrowser::close(cx, window);
 		let (list, field, ok, cancel) = parts(cx, window);
 		ListBox::destruct(cx, list);

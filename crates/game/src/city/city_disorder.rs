@@ -14,35 +14,35 @@ use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, player, scenario};
 use crate::tutorial::Tutorial;
 
-const str_civil_disorder: &[u8] = b"CIVIL_DISORDER";
-const str_civil_disorder_intensifies: &[u8] = b"CIVIL_DISORDER_INTENSIFIES";
-const str_civil_disorder_over: &[u8] = b"CIVIL_DISORDER_OVER";
-const str_we_love_king: &[u8] = b"WELOVEKING";
-const str_we_love_king_over: &[u8] = b"WELOVEKINGOVER";
+const STR_CIVIL_DISORDER: &[u8] = b"CIVIL_DISORDER";
+const STR_CIVIL_DISORDER_INTENSIFIES: &[u8] = b"CIVIL_DISORDER_INTENSIFIES";
+const STR_CIVIL_DISORDER_OVER: &[u8] = b"CIVIL_DISORDER_OVER";
+const STR_WE_LOVE_KING: &[u8] = b"WELOVEKING";
+const STR_WE_LOVE_KING_OVER: &[u8] = b"WELOVEKINGOVER";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The city's animations of disorder and of its celebration (fireworks),
 // and the sound of a celebration.
-const disorder_animation: i32 = 1;
-const celebration_animation: i32 = 2;
-const celebration_sound: u32 = 0x10;
+const DISORDER_ANIMATION: i32 = 1;
+const CELEBRATION_ANIMATION: i32 = 2;
+const CELEBRATION_SOUND: u32 = 0x10;
 // What disorder may take from a city: not a wonder, small wonder, the
 // palace or a building that lets the city grow (Building::allows_city_level_2
 // and _3).
-const spared_flags: u32 =
-	Building::center_of_empire | Building::allows_city_level_2 | Building::allows_city_level_3;
+const SPARED_FLAGS: u32 =
+	Building::CENTER_OF_EMPIRE | Building::ALLOWS_CITY_LEVEL_2 | Building::ALLOWS_CITY_LEVEL_3;
 // The preference that reports disorder in its own report rather than the
 // map's messages (Game::preferences' 0x40000).
-const disorder_reports: u32 = 0x40000;
+const DISORDER_REPORTS: u32 = 0x40000;
 // More draws than its size that disorder makes for a building to destroy.
-const extra_draws: i32 = 20;
+const EXTRA_DRAWS: i32 = 20;
 
 fn draw(gs: &mut GameState, range: i32) -> i32 {
 	gs.game.random.draw(range as u32) & 0xffff
 }
 
 fn text(cx: &mut Cx<'_>, i: u32, s: &[u8]) {
-	text_param_string(cx.es, i, s, none as i32, none as i32);
+	text_param_string(cx.es, i, s, NONE as i32, NONE as i32);
 }
 
 fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
@@ -65,7 +65,7 @@ impl Tutorial {
 	/// text\tutorial.txt) the first time: with the city's name, its popup
 	/// shown where it runs; whether it was the first time.
 	pub fn disorder_lesson(cx: &mut Cx<'_>, city: CityRef) -> bool {
-		if cx.gs.tutorial.given[Tutorial::civil_disorder as usize] != 0 {
+		if cx.gs.tutorial.given[Tutorial::CIVIL_DISORDER as usize] != 0 {
 			return false;
 		}
 		let name = city_name(cx.gs, city);
@@ -73,13 +73,13 @@ impl Tutorial {
 		if cx.gs.tutorial.on != 0 {
 			let file = cx.gs.tutorial_file;
 			let path = Scenario::resolve(cx, file.get(), true).to_vec();
-			let mut popup = Popup::new(cx, PopupKind::tutorial_lesson);
+			let mut popup = Popup::new(cx, PopupKind::TutorialLesson);
 			let key = cx.gs.tutorial_key_civil_disorder;
 			popup.text_from(cx, &path, key.get(), -1, None, 0);
 			popup.show(cx);
 			popup.release(cx);
 		}
-		cx.gs.tutorial.given[Tutorial::civil_disorder as usize] += 1;
+		cx.gs.tutorial.given[Tutorial::CIVIL_DISORDER as usize] += 1;
 		true
 	}
 }
@@ -101,8 +101,8 @@ impl City {
 	///
 	/// The screen's player's messages come with one of three riot sounds.
 	pub fn disorder(cx: &mut Cx<'_>, city: CityRef) {
-		let happy = City::citizens_in_mood(cx.gs, city, Citizen::happy);
-		let unhappy = City::citizens_in_mood(cx.gs, city, Citizen::unhappy);
+		let happy = City::citizens_in_mood(cx.gs, city, Citizen::HAPPY);
+		let unhappy = City::citizens_in_mood(cx.gs, city, Citizen::UNHAPPY);
 		let rioting = happy < unhappy;
 		if rioting && !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 {
 			Tutorial::disorder_lesson(cx, city);
@@ -118,7 +118,7 @@ impl City {
 			play_city_sound(cx, (r + 1) as u32);
 		};
 		let redraw = |cx: &mut Cx<'_>| cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
-		if cx.gs.cities[city].status & City::civil_disorder != 0 {
+		if cx.gs.cities[city].status & City::CIVIL_DISORDER != 0 {
 			if rioting {
 				let chance = cx.gs.scenario.rules.riot_chance;
 				let size = cx.gs.cities[city].population.size;
@@ -130,7 +130,7 @@ impl City {
 						|| size > rules_max[0]
 						|| draw(cx.gs, 100) < 2 * cx.gs.scenario.rules.riot_chance)
 				{
-					let draws = size + extra_draws;
+					let draws = size + EXTRA_DRAWS;
 					for _ in 0..=draws {
 						let count = cx.gs.scenario.building_count;
 						let b = draw(cx.gs, count);
@@ -138,12 +138,12 @@ impl City {
 							continue;
 						}
 						let building = scenario::building(cx.gs, b);
-						if building.characteristics & (Building::wonder | Building::small_wonder)
+						if building.characteristics & (Building::WONDER | Building::SMALL_WONDER)
 							!= 0
 						{
 							continue;
 						}
-						if building.flags & spared_flags != 0 {
+						if building.flags & SPARED_FLAGS != 0 {
 							continue;
 						}
 						City::add_or_remove_improvement(cx, city, b, 0, 0);
@@ -155,7 +155,7 @@ impl City {
 						let building = scenario::building(cx.gs, b).name.view().to_vec();
 						text(cx, 1, &building);
 						play_city_sound(cx, 0);
-						message(cx, str_civil_disorder_intensifies);
+						message(cx, STR_CIVIL_DISORDER_INTENSIFIES);
 						return;
 					}
 				}
@@ -165,17 +165,17 @@ impl City {
 				let name = city_name(cx.gs, city);
 				text(cx, 0, &name);
 				riot_sound(cx);
-				message(cx, str_civil_disorder);
+				message(cx, STR_CIVIL_DISORDER);
 				return;
 			}
-			cx.gs.cities[city].status &= !City::civil_disorder;
-			if cx.gs.cities[city].animation_id == disorder_animation {
+			cx.gs.cities[city].status &= !City::CIVIL_DISORDER;
+			if cx.gs.cities[city].animation_id == DISORDER_ANIMATION {
 				release(cx, city);
 			}
 			if screens {
 				let name = city_name(cx.gs, city);
 				text(cx, 0, &name);
-				message(cx, str_civil_disorder_over);
+				message(cx, STR_CIVIL_DISORDER_OVER);
 			}
 			redraw(cx);
 			return;
@@ -186,16 +186,16 @@ impl City {
 		if cx.gs.cities[city].animation_id != 0 {
 			release(cx, city);
 		}
-		City::animation_setup(cx, city, disorder_animation, true, 5);
-		cx.gs.cities[city].status |= City::civil_disorder;
+		City::animation_setup(cx, city, DISORDER_ANIMATION, true, 5);
+		cx.gs.cities[city].status |= City::CIVIL_DISORDER;
 		if screens {
 			let name = city_name(cx.gs, city);
 			text(cx, 0, &name);
 			riot_sound(cx);
-			if cx.gs.game.preferences & disorder_reports != 0 {
+			if cx.gs.game.preferences & DISORDER_REPORTS != 0 {
 				cx.ui.disorder_report(cx.gs, cx.es, city, true);
 			} else {
-				message(cx, str_civil_disorder);
+				message(cx, STR_CIVIL_DISORDER);
 			}
 		}
 		redraw(cx);
@@ -213,17 +213,17 @@ impl City {
 			if gs.cities[city].population.size < gs.scenario.rules.love_king_min_population {
 				return false;
 			}
-			if City::citizens_in_mood(gs, city, Citizen::unhappy) != 0 {
+			if City::citizens_in_mood(gs, city, Citizen::UNHAPPY) != 0 {
 				return false;
 			}
-			let happy = City::citizens_in_mood(gs, city, Citizen::happy);
-			if happy <= City::citizens_in_mood(gs, city, Citizen::content) {
+			let happy = City::citizens_in_mood(gs, city, Citizen::HAPPY);
+			if happy <= City::citizens_in_mood(gs, city, Citizen::CONTENT) {
 				return false;
 			}
 			if City::resisting_citizens(gs, city, -1) != 0 {
 				return false;
 			}
-			gs.cities[city].yields[City::food_surplus as usize] >= 0
+			gs.cities[city].yields[City::FOOD_SURPLUS as usize] >= 0
 		})();
 		let tell = |cx: &mut Cx<'_>, key: &[u8]| {
 			let owner = i32::from(cx.gs.cities[city].owner);
@@ -237,7 +237,7 @@ impl City {
 			true
 		};
 		if celebrates {
-			if cx.gs.cities[city].status & City::celebrating != 0 {
+			if cx.gs.cities[city].status & City::CELEBRATING != 0 {
 				return;
 			}
 			if cx.gs.cities[city].animation_id != 0 {
@@ -251,21 +251,21 @@ impl City {
 				& 0xffff;
 			let seen = 1u32 << (player(gs, cx.ui.screen_player() as u32).id as u32 & 31);
 			if gs.tiles[m.tile(gs, index as i32)].explored & seen != 0 {
-				City::animation_setup(cx, city, celebration_animation, true, 5);
+				City::animation_setup(cx, city, CELEBRATION_ANIMATION, true, 5);
 			}
-			cx.gs.cities[city].status |= City::celebrating;
-			if tell(cx, str_we_love_king) {
-				play_sound_effect(cx, celebration_sound);
+			cx.gs.cities[city].status |= City::CELEBRATING;
+			if tell(cx, STR_WE_LOVE_KING) {
+				play_sound_effect(cx, CELEBRATION_SOUND);
 			}
 			return;
 		}
-		if cx.gs.cities[city].status & City::celebrating == 0 {
+		if cx.gs.cities[city].status & City::CELEBRATING == 0 {
 			return;
 		}
-		if cx.gs.cities[city].animation_id == celebration_animation {
+		if cx.gs.cities[city].animation_id == CELEBRATION_ANIMATION {
 			release(cx, city);
 		}
-		cx.gs.cities[city].status &= !City::celebrating;
-		tell(cx, str_we_love_king_over);
+		cx.gs.cities[city].status &= !City::CELEBRATING;
+		tell(cx, STR_WE_LOVE_KING_OVER);
 	}
 }

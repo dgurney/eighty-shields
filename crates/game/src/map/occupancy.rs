@@ -7,10 +7,10 @@ use crate::state::units::Stack;
 use crate::state::{GameState, scenario};
 use crate::unit::{TileUnits, Unit, UnitRef, find_unit};
 
-const none: i32 = -1;
-const barbarians: i32 = 0;
+const NONE: i32 = -1;
+const BARBARIANS: i32 = 0;
 /// The building the filters' wonders count: the small wonder flag 4.
-const carries_one_more: u32 = 4;
+const CARRIES_ONE_MORE: u32 = 4;
 
 /// The original's tile_units_get inlined with `next` in a register.
 fn step(list: &TileUnits, slot: i32, next: &mut i32) -> i32 {
@@ -38,12 +38,12 @@ fn visible_to(gs: &GameState, u: UnitRef, player: i32) -> bool {
 /// that hold only the game's state for reading ask it here.
 fn owner_seen(gs: &GameState, u: UnitRef, player: i32) -> i32 {
 	let owner = gs.units[u].owner;
-	if ability_of(gs, u, UnitType::hidden_nationality)
+	if ability_of(gs, u, UnitType::HIDDEN_NATIONALITY)
 		&& player != -1
-		&& player != barbarians
+		&& player != BARBARIANS
 		&& player != owner
 	{
-		return barbarians;
+		return BARBARIANS;
 	}
 	owner
 }
@@ -63,16 +63,16 @@ fn occupies(
 		return false;
 	}
 	let owner = gs.units[u].owner;
-	if ability_of(gs, u, UnitType::hidden_nationality)
+	if ability_of(gs, u, UnitType::HIDDEN_NATIONALITY)
 		&& player != -1
-		&& player != barbarians
+		&& player != BARBARIANS
 		&& player != owner
 	{
-		*found = barbarians;
+		*found = BARBARIANS;
 		return false;
 	}
 	*found = owner;
-	*found != barbarians
+	*found != BARBARIANS
 }
 
 /// What the count's filters ask of a unit, by `filter`: a change of the
@@ -88,7 +88,7 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 	let r#in = |gs: &GameState, id: i32| id == -1 || gs.units[u].container == id;
 	let action = |gs: &GameState| {
 		let word = scenario::unit_type(gs, t).actions[(a as u32 >> 28) as usize];
-		word & a as u32 & UnitType::action_bits != 0
+		word & a as u32 & UnitType::ACTION_BITS != 0
 	};
 	let attack = |gs: &mut GameState| Unit::attack_strength(gs, u) > 0;
 	let defence = |gs: &mut GameState| Unit::defence_strength(gs, u) > 0;
@@ -120,10 +120,10 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 			}
 			let more = |gs: &GameState| {
 				let owner = gs.units[u].owner;
-				Player::count_wonders_with_small_flag(gs, owner, carries_one_more, None) > 0
+				Player::count_wonders_with_small_flag(gs, owner, CARRIES_ONE_MORE, None) > 0
 			};
 			let capacity = scenario::unit_type(gs, t).capacity;
-			if ability(gs, UnitType::army) && more(gs) {
+			if ability(gs, UnitType::ARMY) && more(gs) {
 				return (capacity as u32 + 1) as i32;
 			}
 			capacity
@@ -133,15 +133,15 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 		0x0c => b2i(seen(gs, d) && r#in(gs, b) && ability(gs, a as u32)),
 		0x0d => b2i(seen(gs, b)
 			&& r#in(gs, a)
-			&& ability(gs, UnitType::amphibious)
+			&& ability(gs, UnitType::AMPHIBIOUS)
 			&& attack(gs)
-			&& (gs.units[u].status & 4 == 0 || ability(gs, UnitType::blitz))),
+			&& (gs.units[u].status & 4 == 0 || ability(gs, UnitType::BLITZ))),
 		0x0e => b2i(seen(gs, b) && gs.units[u].state == a),
 		0x0f | 0x10 => b2i(seen(gs, b) && action(gs)),
 		0x11 => b2i(seen(gs, a) && gs.units[u].unknown_22c != 0),
-		0x12 => b2i(seen(gs, a) && ability(gs, UnitType::king)),
-		0x13 => b2i(seen(gs, a) && ability(gs, UnitType::flag_unit)),
-		0x14 => b2i(seen(gs, b) && r#in(gs, a) && ability(gs, UnitType::flag_unit)),
+		0x12 => b2i(seen(gs, a) && ability(gs, UnitType::KING)),
+		0x13 => b2i(seen(gs, a) && ability(gs, UnitType::FLAG_UNIT)),
+		0x14 => b2i(seen(gs, b) && r#in(gs, a) && ability(gs, UnitType::FLAG_UNIT)),
 		0x15 => b2i(seen(gs, a) && gs.units[u].captive_race != -1),
 		0x16 => b2i(seen(gs, b) && r#in(gs, a) && gs.units[u].captive_race != -1),
 		_ => 0,
@@ -194,7 +194,7 @@ pub fn building_owner_at(gs: &GameState, x: i32, y: i32) -> i32 {
 /// is in x's argument slot.
 pub fn combat_occupier_at(gs: &mut GameState, x: i32, y: i32, player: i32, by_sight: bool) -> i32 {
 	let mut x_slot_storage = x;
-	let mut found = none;
+	let mut found = NONE;
 	if !gs.scenario.map.in_bounds(x, y) {
 		return found;
 	}
@@ -225,7 +225,7 @@ pub fn combat_occupier_at(gs: &mut GameState, x: i32, y: i32, player: i32, by_si
 
 /// The same of any unit there.
 pub fn occupier_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) -> i32 {
-	let mut found = none;
+	let mut found = NONE;
 	let map = &gs.scenario.map;
 	if !map.in_bounds(x, y) {
 		return found;
@@ -239,15 +239,15 @@ pub fn occupier_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) 
 			&& (!by_sight || player == -1 || visible_to(gs, u, player))
 		{
 			let owner = gs.units[u].owner;
-			if ability_of(gs, u, UnitType::hidden_nationality)
+			if ability_of(gs, u, UnitType::HIDDEN_NATIONALITY)
 				&& player != -1
-				&& player != barbarians
+				&& player != BARBARIANS
 				&& player != owner
 			{
-				found = barbarians;
+				found = BARBARIANS;
 			} else {
 				found = owner;
-				if found != barbarians {
+				if found != BARBARIANS {
 					return found;
 				}
 			}
@@ -272,7 +272,7 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 	// The walk of the tile's units, as tile_units_get gives them: the owner
 	// of the first unit seen that is not the barbarians', or theirs.
 	let walk = || {
-		let mut found = none;
+		let mut found = NONE;
 		let t = gs.scenario.map.tile_at(gs, x, y);
 		let mut next = 0;
 		let mut slot = step(list, gs.tiles[t].get_unit(), &mut next);
@@ -281,7 +281,7 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 				&& seen(u)
 			{
 				found = owner(u);
-				if found != barbarians {
+				if found != BARBARIANS {
 					break;
 				}
 			}
@@ -295,17 +295,17 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 		result = here.city_owner(gs);
 	} else if here.has_building() != 0 {
 		result = here.building_owner(gs);
-		let found = if map.in_bounds(x, y) { walk() } else { none };
-		if found != none {
+		let found = if map.in_bounds(x, y) { walk() } else { NONE };
+		if found != NONE {
 			result = found;
 		}
 	} else {
-		result = if map.in_bounds(x, y) { walk() } else { none };
+		result = if map.in_bounds(x, y) { walk() } else { NONE };
 	}
-	if result == none {
+	if result == NONE {
 		let camp_of = if player == -1 { 0 } else { player as u32 };
 		if here.has_camp(camp_of) != 0 {
-			return barbarians;
+			return BARBARIANS;
 		}
 	}
 	result

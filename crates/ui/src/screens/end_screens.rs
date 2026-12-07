@@ -6,7 +6,7 @@
 //! and its deleting destructors.
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::str_mouseoverleft;
+use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_base::x86::ftol;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::feedback::{feedback_on, feedback_play};
@@ -25,12 +25,12 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 /// Game::flags of a game of victory points, whose score is its points.
-const point_games: u32 = 0x26000;
+const POINT_GAMES: u32 = 0x26000;
 /// The preferences' bit of the music's fade.
-const prefs_fade_music: u32 = 0x1;
+const PREFS_FADE_MUSIC: u32 = 0x1;
 /// The set-up's kind of a scenario's own rules.
-const setup_own_rules: u8 = 2;
-const fade_ms: u32 = 2000;
+const SETUP_OWN_RULES: u8 = 2;
+const FADE_MS: u32 = 2000;
 
 /// The Historical Ranking, a window of the end's frame, where the original
 /// has it, run until it closes.
@@ -48,7 +48,7 @@ fn show_rank_view(cx: &mut UiCx<'_>) {
 fn add_campaign_win(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.screen_player();
 	let game = &cx.gs.game;
-	if screen != game.winner || game.end_kind == Game::end_retirement {
+	if screen != game.winner || game.end_kind == Game::END_RETIREMENT {
 		return;
 	}
 	let campaign = cx.gs.scenario.game_setup.unknown_1b94;
@@ -66,7 +66,7 @@ fn add_campaign_win(cx: &mut UiCx<'_>) {
 		name.data_mut()[dot] = 0;
 	}
 	let p = &cx.gs.players[screen as usize];
-	let score = if cx.gs.game.flags & point_games != 0 {
+	let score = if cx.gs.game.flags & POINT_GAMES != 0 {
 		p.victory_points[0]
 	} else {
 		ftol(f64::from(p.score.get()))
@@ -131,19 +131,19 @@ pub fn end_screens_show(cx: &mut UiCx<'_>, kind: i32, winner: i32) {
 		show_rank_view(cx);
 	}
 
-	if !Game::has_setup_kind(cx.gs, setup_own_rules) {
+	if !Game::has_setup_kind(cx.gs, SETUP_OWN_RULES) {
 		let game = &cx.gs.game;
-		let won = game.winner == cx.ui.screen_player() && game.end_kind != Game::end_retirement;
+		let won = game.winner == cx.ui.screen_player() && game.end_kind != Game::END_RETIREMENT;
 		let end_kind = game.end_kind;
 		scores_write(&mut cx.rules(), end_kind, i32::from(won));
 		let hall = cx.ui.hall_of_fame.id;
 		HallOfFame::show(cx, hall);
 	}
 	add_campaign_win(cx);
-	if cx.gs.new_game.preferences & prefs_fade_music != 0 {
+	if cx.gs.new_game.preferences & PREFS_FADE_MUSIC != 0 {
 		let (menu, credits) = (cx.gs.menu_music, cx.gs.credits_music);
-		SoundProxy::fade_out(cx.es, menu, fade_ms);
-		SoundProxy::fade_out(cx.es, credits, fade_ms);
+		SoundProxy::fade_out(cx.es, menu, FADE_MS);
+		SoundProxy::fade_out(cx.es, credits, FADE_MS);
 	}
 	VictoryScreen::destruct(cx, screen);
 	cx.ui.windows.free(cx.es, screen);
@@ -155,13 +155,13 @@ impl VictoryScreen {
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let mut rect = UiRect::default();
 		if in_close_box(cx, id, &mut rect, x, y) {
-			if cx.ui.windows.part::<VictoryScreen>(id).hovered == VictoryScreen::close_box {
+			if cx.ui.windows.part::<VictoryScreen>(id).hovered == VictoryScreen::CLOSE_BOX {
 				return;
 			}
 			if feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverleft.get());
+				feedback_play(STR_MOUSEOVERLEFT.get());
 			}
-			cx.ui.windows.part_mut::<VictoryScreen>(id).hovered = VictoryScreen::close_box;
+			cx.ui.windows.part_mut::<VictoryScreen>(id).hovered = VictoryScreen::CLOSE_BOX;
 		} else {
 			if cx.ui.windows.part::<VictoryScreen>(id).hovered == -1 {
 				return;

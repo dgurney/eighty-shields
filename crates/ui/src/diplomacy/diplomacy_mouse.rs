@@ -17,9 +17,9 @@ use crate::state::UiCx;
 use crate::{dispatch, source_literals as ui_literals};
 use civ3_base::literals::source as literals;
 
-const name: &str = "diplomacy_form_mouse_move";
+const NAME: &str = "diplomacy_form_mouse_move";
 /// The Civilopedia's cursor among the screen's cursors.
-const city_cursor_index: usize = 13;
+const CITY_CURSOR_INDEX: usize = 13;
 
 // The force feedback's effects.
 fn feedback_on(cx: &UiCx<'_>) -> bool {
@@ -31,7 +31,7 @@ fn play(effect: &[u8]) {
 }
 
 fn play_left() {
-	play(literals::str_mouseoverleft.get());
+	play(literals::STR_MOUSEOVERLEFT.get());
 }
 
 /// Where the lists of what can be traded end: higher in a network game
@@ -46,7 +46,7 @@ fn list_bottom(cx: &UiCx<'_>, id: WindowId) -> i32 {
 
 fn table_rows(cx: &mut UiCx<'_>, surface: SurfaceAt) -> i32 {
 	let height = line_height(cx, surface);
-	checked_div(0x50, height, name)
+	checked_div(0x50, height, NAME)
 }
 
 /// What the mouse is over in a list of what can be traded.
@@ -101,9 +101,9 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 		form(cx, id).first_theirs
 	};
 	let height = line_height(cx, surface_of(id));
-	let mut row = (checked_div(y - 0xe4, height, name) as u32).wrapping_add(first as u32);
+	let mut row = (checked_div(y - 0xe4, height, NAME) as u32).wrapping_add(first as u32);
 	let f = form(cx, id);
-	for k in 0..DiplomacyForm::category_count {
+	for k in 0..DiplomacyForm::CATEGORY_COUNT {
 		let open = if over_ours {
 			f.our_open[k as usize]
 		} else {
@@ -114,9 +114,9 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 		}
 		if row == 0 {
 			hover.category = k;
-			hover.has_entry = k < DiplomacyForm::maps
-				|| k == DiplomacyForm::strategic_resources
-				|| k == DiplomacyForm::luxuries;
+			hover.has_entry = k < DiplomacyForm::MAPS
+				|| k == DiplomacyForm::STRATEGIC_RESOURCES
+				|| k == DiplomacyForm::LUXURIES;
 			return hover;
 		}
 		if f.expanded[k as usize] == 0 {
@@ -133,15 +133,15 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 			// that are shown, which the count says are there.
 			hover.category = k;
 			hover.item = row.wrapping_sub(1) as i32;
-			hover.has_entry = k < DiplomacyForm::maps
-				|| k == DiplomacyForm::strategic_resources
-				|| k == DiplomacyForm::luxuries
-				|| k == DiplomacyForm::technologies;
+			hover.has_entry = k < DiplomacyForm::MAPS
+				|| k == DiplomacyForm::STRATEGIC_RESOURCES
+				|| k == DiplomacyForm::LUXURIES
+				|| k == DiplomacyForm::TECHNOLOGIES;
 			return hover;
 		}
 		row = row.wrapping_sub(1u32.wrapping_add(count as u32));
 	}
-	hover.category = DiplomacyForm::category_count;
+	hover.category = DiplomacyForm::CATEGORY_COUNT;
 	hover
 }
 
@@ -150,7 +150,7 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 /// it, or the one of both. A walk past the category's list finds nothing
 /// tradable.
 fn play_list_effect(cx: &UiCx<'_>, id: WindowId, hover: &ListHover) {
-	if hover.category >= DiplomacyForm::category_count || hover.category <= -1 {
+	if hover.category >= DiplomacyForm::CATEGORY_COUNT || hover.category <= -1 {
 		return;
 	}
 	let f = form(cx, id);
@@ -189,12 +189,12 @@ fn play_list_effect(cx: &UiCx<'_>, id: WindowId, hover: &ListHover) {
 	};
 	if tradeable {
 		play(if hover.has_entry {
-			ui_literals::str_mouseoverleftright
+			ui_literals::STR_MOUSEOVERLEFTRIGHT
 		} else {
-			literals::str_mouseoverleft.get()
+			literals::STR_MOUSEOVERLEFT.get()
 		});
 	} else if hover.has_entry {
-		play(ui_literals::str_mouseoverright.get());
+		play(ui_literals::STR_MOUSEOVERRIGHT.get());
 	}
 }
 
@@ -228,9 +228,9 @@ fn find_choice(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 		.wrapping_sub(shift)
 		.wrapping_sub(0x15e);
 	let height = line_height(cx, surface);
-	let row = checked_div(offset as i32, height, name);
+	let row = checked_div(offset as i32, height, NAME);
 	// From the last choice up, the first that starts at or above the row.
-	let mut start = choice_rows(cx, id, name) as u32;
+	let mut start = choice_rows(cx, id, NAME) as u32;
 	let mut found = false;
 	for choice in form(cx, id).our_choices.items().iter().rev() {
 		if row >= start as i32 {
@@ -242,7 +242,7 @@ fn find_choice(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	if !found && row < start as i32 {
 		return -1;
 	}
-	if row < choice_rows(cx, id, name) {
+	if row < choice_rows(cx, id, NAME) {
 		start as i32
 	} else {
 		-1
@@ -259,7 +259,7 @@ fn hover_offers(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 			return -1;
 		}
 		let height = line_height(cx, surface);
-		checked_div(y - 0x1cc, height, name)
+		checked_div(y - 0x1cc, height, NAME)
 	};
 	// Whether the row the mouse came to holds a treaty; the effect, unless
 	// the mouse was on the treaty's row of the other side. The original
@@ -273,9 +273,9 @@ fn hover_offers(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 		let Some(&[kind, _, _]) = items_of(list).get(row as usize) else {
 			return false;
 		};
-		let binds_both = kind == DiplomacyForm::treaties
-			|| kind == DiplomacyForm::alliances
-			|| kind == DiplomacyForm::embargoes;
+		let binds_both = kind == DiplomacyForm::TREATIES
+			|| kind == DiplomacyForm::ALLIANCES
+			|| kind == DiplomacyForm::EMBARGOES;
 		if (!binds_both || across != row) && feedback_on(cx) {
 			play_left();
 		}
@@ -315,7 +315,7 @@ fn hover_deals(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 	let mut row = -1;
 	if (0x13c..=0x2ce).contains(&x) && (0x1cc..=0x21c).contains(&y) {
 		let height = line_height(cx, surface);
-		row = checked_div(y - 0x1cc, height, name);
+		row = checked_div(y - 0x1cc, height, NAME);
 	}
 	if row == form(cx, id).hovered_our_offer {
 		return false;
@@ -396,7 +396,7 @@ fn box_effect(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> i32 {
 	let rows_below = |cx: &mut UiCx<'_>, our_side: bool| {
 		let mut rows = 0u32;
 		let f = form(cx, id);
-		for k in 0..F::category_count as usize {
+		for k in 0..F::CATEGORY_COUNT as usize {
 			let open = if our_side {
 				f.our_open[k]
 			} else {
@@ -421,7 +421,7 @@ fn box_effect(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> i32 {
 			0x182
 		};
 		let height = line_height(cx, surface);
-		rows.wrapping_sub(checked_div(room, height, name) as u32) as i32
+		rows.wrapping_sub(checked_div(room, height, NAME) as u32) as i32
 	};
 	let offers_below = |cx: &mut UiCx<'_>, ours: bool| {
 		let count = offers(cx, id, ours).count as u32;
@@ -466,26 +466,26 @@ fn box_effect(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> i32 {
 		rows.wrapping_sub(table_rows(cx, surface) as u32) as i32
 	};
 	let effect = match which {
-		F::clear_table_box => {
+		F::CLEAR_TABLE_BOX => {
 			came && form(cx, id).mode == 2
 				&& trading
 				&& (offers(cx, id, false).count != 0 || offers(cx, id, true).count != 0)
 		}
-		F::new_deal_box => {
+		F::NEW_DEAL_BOX => {
 			came && form(cx, id).mode == 2 && form(cx, id).trade_state == 2 && any_deals(cx)
 		}
-		F::active_deals_box => came && form(cx, id).mode == 2 && trading && any_deals(cx),
-		F::ours_up_box => came && form(cx, id).first_ours > 0,
-		F::ours_down_box => came && form(cx, id).first_ours < rows_below(cx, true),
-		F::theirs_up_box => came && !with_person(cx, id) && form(cx, id).first_theirs > 0,
-		F::theirs_down_box => {
+		F::ACTIVE_DEALS_BOX => came && form(cx, id).mode == 2 && trading && any_deals(cx),
+		F::OURS_UP_BOX => came && form(cx, id).first_ours > 0,
+		F::OURS_DOWN_BOX => came && form(cx, id).first_ours < rows_below(cx, true),
+		F::THEIRS_UP_BOX => came && !with_person(cx, id) && form(cx, id).first_theirs > 0,
+		F::THEIRS_DOWN_BOX => {
 			came && !with_person(cx, id) && form(cx, id).first_theirs < rows_below(cx, false)
 		}
-		F::their_offers_up_box => came && form(cx, id).first_their_offer > 0,
-		F::their_offers_down_box => {
+		F::THEIR_OFFERS_UP_BOX => came && form(cx, id).first_their_offer > 0,
+		F::THEIR_OFFERS_DOWN_BOX => {
 			came && form(cx, id).first_their_offer < offers_below(cx, false)
 		}
-		F::our_offers_up_box => {
+		F::OUR_OFFERS_UP_BOX => {
 			let f = form(cx, id);
 			came && (if trading {
 				f.first_our_offer
@@ -493,16 +493,16 @@ fn box_effect(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> i32 {
 				f.first_deal
 			}) > 0
 		}
-		F::our_offers_down_box => {
+		F::OUR_OFFERS_DOWN_BOX => {
 			came && if trading {
 				form(cx, id).first_our_offer < offers_below(cx, true)
 			} else {
 				form(cx, id).first_deal < deals_below(cx)
 			}
 		}
-		F::advisor_head_box | F::advisor_words_box => came && !with_person(cx, id),
-		F::accept_box => came && with_person(cx, id),
-		F::send_box => {
+		F::ADVISOR_HEAD_BOX | F::ADVISOR_WORDS_BOX => came && !with_person(cx, id),
+		F::ACCEPT_BOX => came && with_person(cx, id),
+		F::SEND_BOX => {
 			if !came {
 				return -1;
 			}
@@ -523,10 +523,10 @@ fn set_cursor(cx: &mut UiCx<'_>, id: WindowId, has_entry: bool) {
 		Window::set_cursor(cx, id, 0x7f00);
 		form_mut(cx, id).book_cursor = 0;
 	} else if !book_cursor && has_entry {
-		let sprite = cx.ui.cursor_sprites[city_cursor_index];
+		let sprite = cx.ui.cursor_sprites[CITY_CURSOR_INDEX];
 		let (x, y) = (
-			cx.ui.cursor_hot_x[city_cursor_index],
-			cx.ui.cursor_hot_y[city_cursor_index],
+			cx.ui.cursor_hot_x[CITY_CURSOR_INDEX],
+			cx.ui.cursor_hot_y[CITY_CURSOR_INDEX],
 		);
 		Window::set_cursor_image(cx, id, Some(sprite), x, y);
 		form_mut(cx, id).book_cursor = 1;
@@ -553,7 +553,7 @@ fn hover_expressions(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 				.wrapping_add(y as u32)
 				.wrapping_sub(0x280) as i32,
 			height.wrapping_add(2) as i32,
-			name,
+			NAME,
 		);
 	} else if form(cx, id).hovered_expression == -1 {
 		return;
@@ -599,7 +599,7 @@ impl DiplomacyForm {
 			let mut row = -1;
 			if (0x319..=0x3de).contains(&x) && y >= 0xe4 && y <= list_bottom(cx, id) {
 				let height = line_height(cx, surface);
-				row = checked_div(y - 0xe4, height, name);
+				row = checked_div(y - 0xe4, height, NAME);
 			}
 			if row != form(cx, id).hovered_ours {
 				if feedback_on(cx) && row != -1 {
@@ -611,7 +611,7 @@ impl DiplomacyForm {
 			row = -1;
 			if (0x2c..=0xf1).contains(&x) && (0xe4..=0x266).contains(&y) && !with_person(cx, id) {
 				let height = line_height(cx, surface);
-				row = checked_div(y - 0xe4, height, name);
+				row = checked_div(y - 0xe4, height, NAME);
 			}
 			if row != form(cx, id).hovered_theirs {
 				if feedback_on(cx) && row != -1 {

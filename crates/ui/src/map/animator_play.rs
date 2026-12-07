@@ -14,7 +14,7 @@ use crate::map::animator::animator;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_draw_focus_lost: &[u8] = b"DRAW ERROR: Focus not on moving unit!\n";
+	pub const STR_DRAW_FOCUS_LOST: &[u8] = b"DRAW ERROR: Focus not on moving unit!\n";
 }
 
 impl Animator {
@@ -44,7 +44,7 @@ impl Animator {
 					let army = Unit::containing_army(cx.gs, u);
 					if army.is_none_or(|army| cx.gs.units[army].unknown_24d == 0) {
 						AnimationSummary::arrive(&mut cx.gs.units[u].animation);
-						civ3_core::process::debug_output(source_literals::str_draw_focus_lost);
+						civ3_core::process::debug_output(source_literals::STR_DRAW_FOCUS_LOST);
 					}
 				}
 			}
@@ -118,10 +118,10 @@ impl Animator {
 			let a = &cx.gs.units[u].animation;
 			let art = a.info.expect("a played unit's animation has its art");
 			let count = cx.es.unit_type_arts[art].frame_count(a.kind) as u32;
-			if a.kind == Animation::idle {
+			if a.kind == Animation::IDLE {
 				return;
 			}
-			let last = (if a.kind == Animation::fortify {
+			let last = (if a.kind == Animation::FORTIFY {
 				count.wrapping_sub(1)
 			} else {
 				count

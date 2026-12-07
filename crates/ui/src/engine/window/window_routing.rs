@@ -16,11 +16,11 @@ use crate::map::regions::region_map_hide_tip;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_mdebug: &[u8] = b"mdebug";
+	pub const STR_MDEBUG: &[u8] = b"mdebug";
 }
 
 /// A window of flag 0x200 takes no double clicks.
-const no_double_click: u32 = 0x200;
+const NO_DOUBLE_CLICK: u32 = 0x200;
 
 /// The window of a press: put at the top, given its parent's focus, and
 /// kept as the one that holds the pointer (the alternate's if
@@ -106,7 +106,7 @@ impl Window {
 	pub fn character(cx: &mut UiCx<'_>, id: WindowId, ch: u8) {
 		let cursor = cx.ui.typed_keys_cursor as usize;
 		cx.ui.typed_keys[cursor] = ch;
-		if key_sequence_differs(cx, source_literals::str_mdebug, 6) == 0 {
+		if key_sequence_differs(cx, source_literals::STR_MDEBUG, 6) == 0 {
 			let debug = cx.ui.debug_window.id;
 			if Window::shown(cx, debug) != 0 {
 				crate::controls::window::window_close(cx, debug);
@@ -201,7 +201,7 @@ impl Window {
 	) {
 		press(cx, id, alternate);
 		cx.ui.ui_defaults.left_pressed = 1;
-		if twice != 0 && cx.ui.windows.window(id).flags & no_double_click == 0 {
+		if twice != 0 && cx.ui.windows.window(id).flags & NO_DOUBLE_CLICK == 0 {
 			Window::dispatch_left_double_click(cx, id, x, y, alternate);
 		}
 		if dispatch::has_drawing_surface(cx, id) {
@@ -254,7 +254,7 @@ impl Window {
 	) {
 		press(cx, id, alternate);
 		cx.ui.ui_defaults.left_pressed = 0;
-		if twice != 0 && cx.ui.windows.window(id).flags & no_double_click == 0 {
+		if twice != 0 && cx.ui.windows.window(id).flags & NO_DOUBLE_CLICK == 0 {
 			Window::dispatch_right_double_click(cx, id, x, y, alternate);
 		}
 		Window::dispatch_right_down(cx, id, x, y, alternate);

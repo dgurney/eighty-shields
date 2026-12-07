@@ -48,41 +48,41 @@ fn date(unit: i32, year: i32, month: i32) -> Date {
 #[test]
 fn founding_dates_compare_by_their_unit() {
 	assert_eq!(
-		date(Date::years, -4000, 0).compare_founding(&date(Date::years, -3950, 0)),
-		Order::earlier
+		date(Date::YEARS, -4000, 0).compare_founding(&date(Date::YEARS, -3950, 0)),
+		Order::Earlier
 	);
 	assert_eq!(
-		date(Date::years, 0, 0).compare_founding(&date(Date::years, 1, 0)),
-		Order::same
+		date(Date::YEARS, 0, 0).compare_founding(&date(Date::YEARS, 1, 0)),
+		Order::Same
 	);
 	assert_eq!(
-		date(Date::years, 2, 0).compare_founding(&date(Date::years, 1, 0)),
-		Order::later
+		date(Date::YEARS, 2, 0).compare_founding(&date(Date::YEARS, 1, 0)),
+		Order::Later
 	);
 	assert_eq!(
-		date(Date::months, 5, 3).compare_founding(&date(Date::months, 5, 4)),
-		Order::earlier
+		date(Date::MONTHS, 5, 3).compare_founding(&date(Date::MONTHS, 5, 4)),
+		Order::Earlier
 	);
 	assert_eq!(
-		date(Date::months, 5, 4).compare_founding(&date(Date::months, 5, 4)),
-		Order::same
+		date(Date::MONTHS, 5, 4).compare_founding(&date(Date::MONTHS, 5, 4)),
+		Order::Same
 	);
 	assert_eq!(
-		date(Date::months, 5, 4).compare_founding(&date(Date::months, 5, 3)),
-		Order::later
+		date(Date::MONTHS, 5, 4).compare_founding(&date(Date::MONTHS, 5, 3)),
+		Order::Later
 	);
 	// Weeks: the same year is earlier, as the original tests equality.
 	assert_eq!(
-		date(Date::weeks, 5, 0).compare_founding(&date(Date::weeks, 5, 0)),
-		Order::earlier
+		date(Date::WEEKS, 5, 0).compare_founding(&date(Date::WEEKS, 5, 0)),
+		Order::Earlier
 	);
 	assert_eq!(
-		date(Date::weeks, 4, 0).compare_founding(&date(Date::weeks, 5, 0)),
-		Order::later
+		date(Date::WEEKS, 4, 0).compare_founding(&date(Date::WEEKS, 5, 0)),
+		Order::Later
 	);
 	assert_eq!(
-		date(7, 4, 0).compare_founding(&date(Date::years, 5, 0)),
-		Order::later
+		date(7, 4, 0).compare_founding(&date(Date::YEARS, 5, 0)),
+		Order::Later
 	);
 }
 
@@ -118,7 +118,7 @@ fn the_games_queries() {
 
 	gs.game.preferences = 0xffff_ffff;
 	assert_eq!(Game::preferences_for(&gs, 2), 0xffff_ffff);
-	gs.multiplayer_state = crate::net::multiplayer::LayerState::layer_host;
+	gs.multiplayer_state = crate::net::multiplayer::LayerState::LayerHost;
 	assert_eq!(Game::preferences_for(&gs, 2), 0xfe7f_f80f);
 	assert_eq!(Game::preferences_for(&gs, 1), 0xffff_ffff);
 
@@ -159,7 +159,7 @@ fn the_games_date_walks_its_own_block_in_place() {
 		String::from_utf8(out).unwrap()
 	};
 	let own_text = BlockBound {
-		owner: BlockOwner::Global(civ3_base::symbols::globals::game),
+		owner: BlockOwner::Global(civ3_base::symbols::globals::GAME),
 		offset: civ3_base::original_offset!(Game, "date.text"),
 	};
 	let mut game = Game::default();

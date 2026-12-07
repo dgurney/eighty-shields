@@ -25,16 +25,16 @@ pub struct PathStep {
 impl PathStep {
 	// The bits of `flags` (PathStep::Flags).
 	/// The moves left (8 bits).
-	pub const moves_shift: u32 = 16;
+	pub const MOVES_SHIFT: u32 = 16;
 	/// The parent's direction - 1 (3 bits).
-	pub const back_shift: u32 = 24;
-	pub const in_frontier: u32 = 1 << 30;
-	pub const reached: u32 = 1 << 31;
+	pub const BACK_SHIFT: u32 = 24;
+	pub const IN_FRONTIER: u32 = 1 << 30;
+	pub const REACHED: u32 = 1 << 31;
 
-	pub const size: u32 = 0x10;
+	pub const SIZE: u32 = 0x10;
 
 	pub fn moves_left(&self) -> u8 {
-		(self.flags >> Self::moves_shift) as u8
+		(self.flags >> Self::MOVES_SHIFT) as u8
 	}
 }
 
@@ -137,32 +137,32 @@ pub struct PathFlag;
 
 impl PathFlag {
 	/// Reuse the kept search arrays when the key matches.
-	pub const keep_arrays: u32 = 0x1;
+	pub const KEEP_ARRAYS: u32 = 0x1;
 	/// The terrain's cost without the AI's penalties.
-	pub const by_terrain: u32 = 0x2;
+	pub const BY_TERRAIN: u32 = 0x2;
 	/// Usable roads at no cost; marks connected_city.
-	pub const roads_only: u32 = 0x4;
+	pub const ROADS_ONLY: u32 = 0x4;
 	/// A sea trade route over explored tiles.
-	pub const sea_trade: u32 = 0x8;
+	pub const SEA_TRADE: u32 = 0x8;
 	/// A city or terrain with an irrigation bonus.
-	pub const irrigable: u32 = 0x10;
+	pub const IRRIGABLE: u32 = 0x10;
 	/// Avoid foreign territory without a right of passage.
-	pub const own_ground: u32 = 0x20;
+	pub const OWN_GROUND: u32 = 0x20;
 	/// Avoid enemy territory.
-	pub const no_war_ground: u32 = 0x40;
+	pub const NO_WAR_GROUND: u32 = 0x40;
 	/// Enter occupied tiles to attack.
-	pub const may_attack: u32 = 0x80;
+	pub const MAY_ATTACK: u32 = 0x80;
 	/// Write the steps into the unit's path.
-	pub const new_path: u32 = 0x100;
+	pub const NEW_PATH: u32 = 0x100;
 	/// Allow undefended units near feared enemies.
-	pub const near_enemies: u32 = 0x200;
+	pub const NEAR_ENEMIES: u32 = 0x200;
 	/// Avoid the territory of players with threats above 0.
-	pub const liked_ground: u32 = 0x400;
-	pub const away_from_enemies: u32 = 0x800;
+	pub const LIKED_GROUND: u32 = 0x400;
+	pub const AWAY_FROM_ENEMIES: u32 = 0x800;
 	/// Avoid tiles held by enemy units.
-	pub const no_war_units: u32 = 0x1000;
+	pub const NO_WAR_UNITS: u32 = 0x1000;
 	/// Cap the cost on unexplored tiles.
-	pub const unknown_capped: u32 = 0x2000;
+	pub const UNKNOWN_CAPPED: u32 = 0x2000;
 	/// The terrain's cost only, ignoring unit and player rules.
-	pub const terrain_only: u32 = 0x8000_0000;
+	pub const TERRAIN_ONLY: u32 = 0x8000_0000;
 }

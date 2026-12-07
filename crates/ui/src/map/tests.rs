@@ -96,7 +96,7 @@ fn make_world(cx: &mut UiCx<'_>) {
 		player.era = p as i32 % 4;
 		player.colour = p as i32 * 3;
 	}
-	cx.gs.game.preferences = Game::yields_shown;
+	cx.gs.game.preferences = Game::YIELDS_SHOWN;
 	cx.gs.game.debug_bits = 0;
 	cx.gs.tutorial.on = 0;
 	let screen = cx.ui.windows.part_mut::<MainScreen>(cx.ui.main_screen.id);
@@ -299,7 +299,7 @@ fn saved_maps_are_drawn_as_the_cpp_port_draws_them() {
 		let mut session = civ3_game::testing::load::Session::start();
 		assert_eq!(
 			session.load(b"Saves\\RuleTest\\test.SAV"),
-			civ3_game::save::load::loaded,
+			civ3_game::save::load::LOADED,
 			"{file}"
 		);
 		let (mut gs, mut es) = (session.gs, session.es);
@@ -429,11 +429,11 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 			cx.gs.scenario.map_zoomed = zoomed;
 			for k in 0..animator(cx.ui).timer_count {
 				let u = animator(cx.ui).timers[k as usize].expect("a gathered unit");
-				Animation::decode_frame(cx, AnimationAt::unit(u), 0, -1);
-				if Unit::has_ability(cx.gs, u, UnitType::army as i32) {
+				Animation::decode_frame(cx, AnimationAt::Unit(u), 0, -1);
+				if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
 					let top = cx.gs.units[u].army_top_defender;
 					if let Some(top) = civ3_game::state::find_unit(cx.gs, top) {
-						Animation::decode_frame(cx, AnimationAt::unit(top), 0, -1);
+						Animation::decode_frame(cx, AnimationAt::Unit(top), 0, -1);
 					}
 				}
 				let a = &cx.gs.units[u].animation;

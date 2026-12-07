@@ -68,11 +68,11 @@ impl Map {
 	/// How far apart two x coordinates are, the short way round where the map
 	/// wraps that way.
 	pub fn distance_x(&self, x1: i32, x2: i32) -> i32 {
-		span(self.wrap_flags & Map::wraps_x != 0, self.width, x1, x2)
+		span(self.wrap_flags & Map::WRAPS_X != 0, self.width, x1, x2)
 	}
 
 	pub fn distance_y(&self, y1: i32, y2: i32) -> i32 {
-		span(self.wrap_flags & Map::wraps_y != 0, self.height, y1, y2)
+		span(self.wrap_flags & Map::WRAPS_Y != 0, self.height, y1, y2)
 	}
 
 	/// How far apart two places are, in moves between neighbouring tiles.
@@ -85,8 +85,8 @@ impl Map {
 	/// only a negative size leaves negative.
 	pub fn distance(&self, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
 		let wraps = self.wrap_flags;
-		let dx = wrapping_abs(span(wraps & Map::wraps_x != 0, self.width, x1, x2));
-		let dy = wrapping_abs(span(wraps & Map::wraps_y != 0, self.height, y1, y2));
+		let dx = wrapping_abs(span(wraps & Map::WRAPS_X != 0, self.width, x1, x2));
+		let dy = wrapping_abs(span(wraps & Map::WRAPS_Y != 0, self.height, y1, y2));
 		let longer = if dx > dy { dx } else { dy };
 		let shorter = if dx < dy { dx } else { dy };
 		longer - ((dx + dy) / 2 - shorter + 1) / 2
@@ -96,8 +96,8 @@ impl Map {
 	/// where the map wraps that way; the sum wraps, and halves towards zero.
 	pub fn distance_sum(&self, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
 		let wraps = self.wrap_flags;
-		(span(wraps & Map::wraps_x != 0, self.width, x1, x2)
-			+ span(wraps & Map::wraps_y != 0, self.height, y1, y2))
+		(span(wraps & Map::WRAPS_X != 0, self.width, x1, x2)
+			+ span(wraps & Map::WRAPS_Y != 0, self.height, y1, y2))
 			/ 2
 	}
 }

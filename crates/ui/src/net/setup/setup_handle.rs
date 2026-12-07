@@ -2,12 +2,12 @@
 //! `net::setup_messages`): the records and the setup from the host, the
 //! log's lines, the files, and the countdown.
 
-use civ3_base::literals::source::{version_major, version_minor};
+use civ3_base::literals::source::{VERSION_MAJOR, VERSION_MINOR};
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::leader::Leader;
 use civ3_game::game::{Game, clamp_int};
 use civ3_game::labels;
-use civ3_game::net::message::{MessageKind, guaranteed, to_all, to_host};
+use civ3_game::net::message::{GUARANTEED, MessageKind, TO_ALL, TO_HOST};
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::scenario::Scenario;
@@ -16,7 +16,7 @@ use crate::mp_setup_screen::MpSession;
 use crate::net::layer_state::message_send;
 use crate::net::message::{make, read_head};
 use crate::net::messages::Message;
-use crate::net::mp_session::{bad_version, full};
+use crate::net::mp_session::{BAD_VERSION, FULL};
 use crate::net::mp_setup;
 use crate::net::senders::make_message;
 use crate::net::setup::setup_records::{at_slot, local_slot};
@@ -29,8 +29,8 @@ use crate::net::transfers::file_bytes;
 use crate::popup::Popup;
 use crate::state::UiCx;
 
-const str_close_window_received: &[u8] = b"Close Window Received\n";
-const str_load_tournament_error: &[u8] = b"LOAD_TOURNAMENT_ERROR";
+const STR_CLOSE_WINDOW_RECEIVED: &[u8] = b"Close Window Received\n";
+const STR_LOAD_TOURNAMENT_ERROR: &[u8] = b"LOAD_TOURNAMENT_ERROR";
 
 fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
 	cx.ui.windows.part::<MpSession>(id)
@@ -58,7 +58,7 @@ fn close_popup(cx: &mut UiCx<'_>) {
 
 /// The machines of the records that have one not ready again.
 fn unready(cx: &mut UiCx<'_>, id: WindowId) {
-	for k in 0..mp_player::records {
+	for k in 0..mp_player::RECORDS {
 		if cx.ui.net.record(k).id != 0 {
 			session_mut(cx, id).ready[k as usize] = 0;
 		}
@@ -68,9 +68,9 @@ fn unready(cx: &mut UiCx<'_>, id: WindowId) {
 /// This machine's repeat-production preference sent where its own record
 /// has not arrived since it joined.
 fn own_record_due(cx: &mut UiCx<'_>, id: WindowId) {
-	let repeat = cx.gs.game.preferences & Game::repeat_unit_production != 0;
+	let repeat = cx.gs.game.preferences & Game::REPEAT_UNIT_PRODUCTION != 0;
 	let local = local_slot(cx);
-	if let Some(record) = u32::try_from(local).ok().filter(|&k| k < mp_player::count) {
+	if let Some(record) = u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT) {
 		cx.ui.net.record_mut(record).repeat_unit_production = u8::from(repeat);
 	}
 	if let Some(owes) = at_slot(&mut session_mut(cx, id).owes_record, local) {
@@ -84,14 +84,14 @@ fn send_ready(cx: &mut UiCx<'_>) {
 	make_message(cx, &mut message);
 	message.slot = local_slot(cx);
 	let body = message.body();
-	message_send(cx, to_all, &mut message.head, &body, guaranteed);
+	message_send(cx, TO_ALL, &mut message.head, &body, GUARANTEED);
 }
 
 /// A machine's record, put in the slot it names. A slot past the records
 /// (another machine's message) is put nowhere.
 fn take_player(cx: &mut UiCx<'_>, id: WindowId, m: &SetupPlayerMessage) {
 	let slot = m.record.slot;
-	let Some(record) = u32::try_from(slot).ok().filter(|&k| k < mp_player::count) else {
+	let Some(record) = u32::try_from(slot).ok().filter(|&k| k < mp_player::COUNT) else {
 		return;
 	};
 	*cx.ui.net.record_mut(record) = m.record.clone();
@@ -132,35 +132,35 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 	// A hotseat or e-mail game that is so no more: this machine's record a
 	// machine's, the host's machine ready, and the people at the host's
 	// machine its machines' or the AI.
-	let local_only = |t: i32| t == mp_setup::hotseat || t == mp_setup::email;
+	let local_only = |t: i32| t == mp_setup::HOTSEAT || t == mp_setup::EMAIL;
 	if s_type != input.game_type && local_only(s_type) && !local_only(input.game_type) {
 		let local = local_slot(cx);
-		if let Some(record) = u32::try_from(local).ok().filter(|&k| k < mp_player::count) {
-			cx.ui.net.record_mut(record).kind = mp_player::remote;
+		if let Some(record) = u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT) {
+			cx.ui.net.record_mut(record).kind = mp_player::REMOTE;
 		}
 		MpSession::send_player(cx, id, local, 0);
 		session_mut(cx, id).ready[1] = 1;
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			let r = cx.ui.net.record_mut(k);
-			if r.kind == mp_player::person {
+			if r.kind == mp_player::PERSON {
 				r.kind = if r.id != 0 {
-					mp_player::remote
+					mp_player::REMOTE
 				} else {
-					mp_player::ai
+					mp_player::AI
 				};
 			}
 		}
 	}
 	if cx.ui.net.mp_setup.game_kind != input.game_kind {
 		match input.game_kind {
-			mp_setup::saved_game => {
+			mp_setup::SAVED_GAME => {
 				MpSession::close_setup_pickers(cx, id);
 				let s = session_mut(cx, id);
 				s.sends_scenario = 0;
 				s.setup_changed = 0;
 				unready(cx, id);
 			}
-			mp_setup::new_map => {
+			mp_setup::NEW_MAP => {
 				let s = session_mut(cx, id);
 				s.from_save = 0;
 				s.sends_scenario = 0;
@@ -172,7 +172,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 				unready(cx, id);
 				send_ready(cx);
 			}
-			mp_setup::tournament => {
+			mp_setup::TOURNAMENT => {
 				crate::net::mp_object::reset(cx);
 				if !crate::net::transfers::scenario_file_is_tournament() {
 					let popup = crate::popup::popup::get_popup_form(cx);
@@ -181,7 +181,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 						cx,
 						popup,
 						&script,
-						str_load_tournament_error,
+						STR_LOAD_TOURNAMENT_ERROR,
 						-1,
 						None,
 						0,
@@ -203,8 +203,8 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 	// A scenario's (or, before the change, a tournament's) saved game that
 	// changed.
 	let scenario_kind = |cx: &UiCx<'_>| {
-		input.game_kind == mp_setup::scenario
-			|| cx.ui.net.mp_setup.game_kind == mp_setup::tournament
+		input.game_kind == mp_setup::SCENARIO
+			|| cx.ui.net.mp_setup.game_kind == mp_setup::TOURNAMENT
 	};
 	if scenario_kind(cx) && session(cx, id).setup_load_path.view() != input.load_path.view() {
 		let s = session_mut(cx, id);
@@ -222,12 +222,12 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 	cx.ui.net.mp_setup = input.clone();
 	MpSession::make_speed_picker(cx, id);
 	session_mut(cx, id).redraw = 1;
-	if input.version_major == *version_major.get() && input.version_minor == version_minor {
+	if input.version_major == *VERSION_MAJOR.get() && input.version_minor == VERSION_MINOR {
 		return;
 	}
 	// Another version: this machine leaves.
 	let local = crate::net::layer_state::local_player_slot(cx);
-	let (player, name) = match u32::try_from(local).ok().filter(|&k| k < mp_player::count) {
+	let (player, name) = match u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT) {
 		Some(k) => (
 			cx.ui.net.record(k).id,
 			cx.ui.net.record(k).name.view().to_vec(),
@@ -235,7 +235,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 		None => (0, Vec::new()),
 	};
 	MpSession::player_left(cx, id, &name, player);
-	session_mut(cx, id).result = bad_version;
+	session_mut(cx, id).result = BAD_VERSION;
 	crate::dispatch::close(cx, id);
 	crate::dispatch::end_modal(cx, id);
 }
@@ -243,12 +243,12 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 /// The countdown started by the host, on a machine that is shown and does
 /// not host.
 fn countdown(cx: &mut UiCx<'_>, id: WindowId) {
-	civ3_core::process::debug_output(str_close_window_received);
+	civ3_core::process::debug_output(STR_CLOSE_WINDOW_RECEIVED);
 	close_popup(cx);
 	if crate::engine::form::Window::shown(cx, id) == 0 || local_slot(cx) == 1 {
 		return;
 	}
-	for label in [labels::begins_in_10, labels::cancel_countdown] {
+	for label in [labels::BEGINS_IN_10, labels::CANCEL_COUNTDOWN] {
 		cx.es.temp_str.chars[0] = 0;
 		let line = civ3_game::state::labels::get(cx.gs, cx.es, label)
 			.unwrap_or_default()
@@ -271,8 +271,8 @@ fn take_save(cx: &mut UiCx<'_>, id: WindowId, message: &[u8]) {
 	if !is_multiplayer_host(cx.gs) {
 		let size = read_head(message)
 			.size
-			.wrapping_sub(civ3_game::net::message::head_size);
-		let data = file_bytes(message, SetupSaveMessage::data_at, size).to_vec();
+			.wrapping_sub(civ3_game::net::message::HEAD_SIZE);
+		let data = file_bytes(message, SetupSaveMessage::DATA_AT, size).to_vec();
 		MpSession::receive_save_file(cx, id, &data);
 		session_mut(cx, id).from_save = 1;
 		MpSession::take_save_players(cx, id);
@@ -302,15 +302,15 @@ fn query_save(cx: &mut UiCx<'_>, id: WindowId, message: &[u8], m: &SaveQueryMess
 	make(
 		cx,
 		&mut reply.head,
-		MessageKind::save_reply,
+		MessageKind::SaveReply,
 		SaveReplyMessage::size(),
 		0,
-		to_all,
+		TO_ALL,
 	);
 	reply.slot = local_slot(cx);
 	reply.missing = u8::from(!present);
 	let body = reply.body();
-	message_send(cx, to_host, &mut reply.head, &body, guaranteed);
+	message_send(cx, TO_HOST, &mut reply.head, &body, GUARANTEED);
 	if present {
 		send_ready(cx);
 	}
@@ -326,8 +326,8 @@ fn answer_save(cx: &mut UiCx<'_>, id: WindowId, m: &SaveReplyMessage) {
 		let path = cx.ui.net.mp_setup.load_path.view().to_vec();
 		MpSession::send_save_file(cx, id, m.slot, &path);
 	}
-	for k in 1..=mp_player::machines {
-		if k as i32 == local_slot(cx) || cx.ui.net.record(k).kind != mp_player::remote {
+	for k in 1..=mp_player::MACHINES {
+		if k as i32 == local_slot(cx) || cx.ui.net.record(k).kind != mp_player::REMOTE {
 			MpSession::send_player(cx, id, k as i32, 0);
 		}
 	}
@@ -353,7 +353,7 @@ fn take_scenario_setup(cx: &mut UiCx<'_>, id: WindowId, inline_difficulty: bool)
 				.and_then(|leaders| leaders.get(human as usize))
 				.map(|l| l.difficulty);
 			if let Some(d) = difficulty
-				&& d != Leader::default_difficulty
+				&& d != Leader::DEFAULT_DIFFICULTY
 			{
 				cx.ui.net.mp_setup.difficulty = d;
 			}
@@ -369,64 +369,64 @@ impl MpSession {
 	pub fn handle(cx: &mut UiCx<'_>, id: WindowId, message: &[u8]) {
 		let kind = read_head(message).kind;
 		let is = |k: MessageKind| kind == k as u32;
-		if is(MessageKind::setup_player) {
+		if is(MessageKind::SetupPlayer) {
 			take_player(cx, id, &SetupPlayerMessage::from_bytes(message));
-		} else if is(MessageKind::setup_game) {
+		} else if is(MessageKind::SetupGame) {
 			take_game(cx, id, &SetupGameMessage::from_bytes(message));
-		} else if is(MessageKind::setup_countdown) {
+		} else if is(MessageKind::SetupCountdown) {
 			countdown(cx, id);
-		} else if is(MessageKind::setup_chat) {
+		} else if is(MessageKind::SetupChat) {
 			let m = SetupChatMessage::from_bytes(message);
 			// The text to its NUL, which a line of the field's whole 0x104
 			// bytes (a long name's, its senders' copy cut there) finds in the
 			// colour after it.
 			MpSession::add_line(cx, id, text_at(message, 0x30), m.colour);
 			session_mut(cx, id).redraw = 1;
-		} else if is(MessageKind::setup_leave) {
+		} else if is(MessageKind::SetupLeave) {
 			close_popup(cx);
 			let slot = SetupLeaveMessage::from_bytes(message).slot;
 			MpSession::remove_player(cx, id, slot);
-		} else if is(MessageKind::setup_save) {
+		} else if is(MessageKind::SetupSave) {
 			take_save(cx, id, message);
-		} else if is(MessageKind::setup_full) {
-			session_mut(cx, id).result = full;
+		} else if is(MessageKind::SetupFull) {
+			session_mut(cx, id).result = FULL;
 			crate::dispatch::end_modal(cx, id);
-		} else if is(MessageKind::rules_file) {
+		} else if is(MessageKind::RulesFile) {
 			if is_multiplayer_host(cx.gs) {
 				return;
 			}
 			let m = RulesFileMessage::from_bytes(message);
-			let data = file_bytes(message, RulesFileMessage::data_at, m.size).to_vec();
+			let data = file_bytes(message, RulesFileMessage::DATA_AT, m.size).to_vec();
 			MpSession::receive_rules_file(cx, id, &data, m.defaults);
 			if m.defaults == 0 {
 				take_scenario_setup(cx, id, false);
 			}
 			send_ready(cx);
 			session_mut(cx, id).redraw = 1;
-		} else if is(MessageKind::scenario_file) {
+		} else if is(MessageKind::ScenarioFile) {
 			if !is_multiplayer_host(cx.gs) {
 				let m = ScenarioFileMessage::from_bytes(message);
 				session_mut(cx, id).sends_scenario = 1;
 				let local = local_slot(cx);
 				if local > 1 {
 					if let Some(record) =
-						u32::try_from(local).ok().filter(|&k| k < mp_player::count)
+						u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT)
 					{
 						cx.ui.net.record_mut(record).ready = 0;
 					}
 					MpSession::send_player(cx, id, local, 0);
 				}
-				let data = file_bytes(message, ScenarioFileMessage::data_at, m.size).to_vec();
+				let data = file_bytes(message, ScenarioFileMessage::DATA_AT, m.size).to_vec();
 				MpSession::receive_scenario_file(cx, id, &data, text_at(message, 0x30));
 				take_scenario_setup(cx, id, true);
 				session_mut(cx, id).redraw = 1;
 			}
 			send_ready(cx);
-		} else if is(MessageKind::setup_ready) {
+		} else if is(MessageKind::SetupReady) {
 			let slot = SetupReadyMessage::from_bytes(message).slot;
 			let s = session_mut(cx, id);
 			if slot == 0 {
-				s.ready = [1; mp_player::records as usize];
+				s.ready = [1; mp_player::RECORDS as usize];
 			}
 			// A slot past the eight (another machine's message) marks those
 			// there are.
@@ -438,12 +438,12 @@ impl MpSession {
 				k -= 1;
 			}
 			s.redraw = 1;
-		} else if is(MessageKind::setup_records) {
+		} else if is(MessageKind::SetupRecords) {
 			if !is_multiplayer_host(cx.gs) {
 				// Each record through a copy in the frame
 				// (SetupRecordsMessage::copy_record).
 				let m = SetupRecordsMessage::from_bytes(message);
-				for k in 0..mp_player::records {
+				for k in 0..mp_player::RECORDS {
 					*cx.ui.net.record_mut(k) = m.copy_record(k as i32);
 				}
 				let local = local_slot(cx);
@@ -455,9 +455,9 @@ impl MpSession {
 				}
 			}
 			session_mut(cx, id).redraw = 1;
-		} else if is(MessageKind::save_query) {
+		} else if is(MessageKind::SaveQuery) {
 			query_save(cx, id, message, &SaveQueryMessage::from_bytes(message));
-		} else if is(MessageKind::save_reply) {
+		} else if is(MessageKind::SaveReply) {
 			answer_save(cx, id, &SaveReplyMessage::from_bytes(message));
 		}
 	}

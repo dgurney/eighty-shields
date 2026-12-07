@@ -65,24 +65,24 @@ pub struct TextField {
 }
 
 impl TextField {
-	pub const size: u32 = 0x19a4;
+	pub const SIZE: u32 = 0x19a4;
 	/// Its slot of its refresh.
-	pub const redraw: u32 = 0x124;
+	pub const REDRAW: u32 = 0x124;
 
 	// TextField::Flag
 	/// Tab from its parent's last control goes on in the parent's own
 	/// parent (the text field group's fields).
-	pub const tab_out: u32 = 0x1;
+	pub const TAB_OUT: u32 = 0x1;
 	/// Its text is shown as asterisks.
-	pub const masked: u32 = 0x2;
+	pub const MASKED: u32 = 0x2;
 
 	// TextField::Modifier
-	pub const shift: u32 = 0x1;
-	pub const control: u32 = 0x2;
+	pub const SHIFT: u32 = 0x1;
+	pub const CONTROL: u32 = 0x2;
 
 	/// The offset of the blink timer in the window, by which the event sink
 	/// finds it.
-	pub const blink_timer_at: u32 = 0x1974;
+	pub const BLINK_TIMER_AT: u32 = 0x1974;
 
 	/// Its text up to its NUL, empty for a field without a buffer.
 	pub fn text_bytes(&self) -> &[u8] {

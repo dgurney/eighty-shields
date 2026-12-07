@@ -23,11 +23,11 @@ use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// The tags of the items: the magic of the game whose folder had the file.
 /// "BICQ"
-pub const tag_conquests: u32 = 0x51434942;
+pub const TAG_CONQUESTS: u32 = 0x51434942;
 /// "BICX"
-pub const tag_ptw: u32 = 0x58434942;
+pub const TAG_PTW: u32 = 0x58434942;
 /// "BIC "
-pub const tag_civ3: u32 = 0x20434942;
+pub const TAG_CIV3: u32 = 0x20434942;
 
 /// `civ3::ScenarioScreen` (vtable scenario_screen_vtable, 0x0066eab0; its
 /// surface's scenario_screen_part_vtable, 0x0066ea98), 0x290c bytes, which
@@ -66,10 +66,10 @@ pub struct ScenarioScreen {
 }
 
 impl ScenarioScreen {
-	pub const size: u32 = 0x290c;
+	pub const SIZE: u32 = 0x290c;
 	/// Its window's notices.
-	pub const redraw: u32 = 0x124;
-	pub const show: u32 = 0x128;
+	pub const REDRAW: u32 = 0x124;
+	pub const SHOW: u32 = 0x128;
 }
 
 impl WindowClass for ScenarioScreen {

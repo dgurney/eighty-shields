@@ -81,7 +81,7 @@ pub struct EspionageState {
 }
 
 impl EspionageState {
-	pub const size: u32 = 0x40a4;
+	pub const SIZE: u32 = 0x40a4;
 
 	pub fn plain_button(&self) -> Held<Sprite> {
 		self.button_sprites[3]

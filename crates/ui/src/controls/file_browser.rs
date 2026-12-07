@@ -13,7 +13,7 @@
 //! take that window.
 
 use civ3_base::crt::strings::same_ignoring_case;
-use civ3_base::literals::source::str_dot;
+use civ3_base::literals::source::STR_DOT;
 use civ3_base::{FixedString, text::cstr};
 use civ3_engine::files::string_trim;
 use civ3_engine::graphics::snippets::text_param_string;
@@ -35,22 +35,22 @@ use crate::popup::Popup;
 use crate::state::UiCx;
 use crate::text_field::TextField;
 
-const str_dot_dot: &[u8] = b"..";
-const str_filewin_illegalchar: &[u8] = b"FILEWIN_ILLEGALCHAR";
-const str_filewin_load: &[u8] = b"FILEWIN_LOAD";
-const str_filewin_saveexists: &[u8] = b"FILEWIN_SAVEEXISTS";
+const STR_DOT_DOT: &[u8] = b"..";
+const STR_FILEWIN_ILLEGALCHAR: &[u8] = b"FILEWIN_ILLEGALCHAR";
+const STR_FILEWIN_LOAD: &[u8] = b"FILEWIN_LOAD";
+const STR_FILEWIN_SAVEEXISTS: &[u8] = b"FILEWIN_SAVEEXISTS";
 
 /// The list box's window's flags where the browser's settings give none.
-const default_list_flags: u32 = 0x80060;
+const DEFAULT_LIST_FLAGS: u32 = 0x80060;
 
 /// What a popup's text says, from jackal.txt (in `opened_in`), with its
 /// flags.
-const text_flags: u32 = 0x1200000;
-const ask_flags: u32 = 0x1200040;
-const illegal_flags: u32 = 0x200040;
+const TEXT_FLAGS: u32 = 0x1200000;
+const ASK_FLAGS: u32 = 0x1200040;
+const ILLEGAL_FLAGS: u32 = 0x200040;
 
 /// The characters a file's name cannot have.
-const illegal_characters: &[u8] = b"\\\"/[]:;=";
+const ILLEGAL_CHARACTERS: &[u8] = b"\\\"/[]:;=";
 
 fn browser<'a>(cx: &'a UiCx<'_>, window: WindowId) -> &'a FileBrowser {
 	&cx.ui.windows.part::<FileWindow>(window).browser
@@ -126,7 +126,7 @@ fn run(cx: &mut UiCx<'_>, window: WindowId, state: i32) -> Option<Vec<u8>> {
 		put(&mut browser_mut(cx, window).file, &name);
 		match find(&name) {
 			None => {
-				if state == FileBrowser::saving {
+				if state == FileBrowser::SAVING {
 					let mut text = name.clone();
 					TextField::set_text(cx, field, Some(&mut text));
 					// The text cut in its caller's string, the browser's file.
@@ -138,7 +138,7 @@ fn run(cx: &mut UiCx<'_>, window: WindowId, state: i32) -> Option<Vec<u8>> {
 				let row = ListBox::find(cx, list, Some(&entry.name));
 				if row >= 0 {
 					ListBox::select_row(cx, list, row, 1);
-					if state == FileBrowser::saving {
+					if state == FileBrowser::SAVING {
 						dispatch::refresh(cx, list);
 					}
 				}
@@ -151,13 +151,13 @@ fn run(cx: &mut UiCx<'_>, window: WindowId, state: i32) -> Option<Vec<u8>> {
 	dispatch::run(cx, form, 1, None, None);
 	cx.ui.file_browser_run_writes = outer;
 	dispatch::close(cx, form);
-	if browser(cx, window).state != FileBrowser::cancelled {
+	if browser(cx, window).state != FileBrowser::CANCELLED {
 		put(&mut browser_mut(cx, window).folder, &current_directory());
 		let folder = browser(cx, window).folder.view().to_vec();
 		FileBrowser::set_start_folder(cx, window, Some(&folder));
 	}
 	move_to(browser(cx, window).opened_in.view());
-	if browser(cx, window).state == FileBrowser::cancelled {
+	if browser(cx, window).state == FileBrowser::CANCELLED {
 		return None;
 	}
 	Some(browser(cx, window).path.view().to_vec())
@@ -171,9 +171,9 @@ struct Names {
 }
 
 impl Names {
-	const path: usize = 0;
-	const name: usize = 0x104;
-	const file: usize = 0x208;
+	const PATH: usize = 0;
+	const NAME: usize = 0x104;
+	const FILE: usize = 0x208;
 
 	fn of(b: &FileBrowser) -> Self {
 		let mut bytes = Vec::with_capacity(0x30c);
@@ -186,11 +186,11 @@ impl Names {
 	fn write_back(&self, b: &mut FileBrowser) {
 		b.path
 			.data_mut()
-			.copy_from_slice(&self.bytes[Self::path..Self::name]);
+			.copy_from_slice(&self.bytes[Self::PATH..Self::NAME]);
 		b.name
 			.data_mut()
-			.copy_from_slice(&self.bytes[Self::name..Self::file]);
-		b.file.data_mut().copy_from_slice(&self.bytes[Self::file..]);
+			.copy_from_slice(&self.bytes[Self::NAME..Self::FILE]);
+		b.file.data_mut().copy_from_slice(&self.bytes[Self::FILE..]);
 	}
 
 	/// The string at `at`, up to its NUL.
@@ -215,12 +215,12 @@ impl Names {
 impl FileBrowser {
 	/// The browser run to save: the path chosen, or none.
 	pub fn save(cx: &mut UiCx<'_>, window: WindowId) -> Option<Vec<u8>> {
-		run(cx, window, FileBrowser::saving)
+		run(cx, window, FileBrowser::SAVING)
 	}
 
 	/// The browser run to load: the path chosen, or none.
 	pub fn load(cx: &mut UiCx<'_>, window: WindowId) -> Option<Vec<u8>> {
-		run(cx, window, FileBrowser::loading)
+		run(cx, window, FileBrowser::LOADING)
 	}
 
 	/// The folder `to` listed: moved to (else the one the browser shows
@@ -262,13 +262,13 @@ impl FileBrowser {
 	/// accepts its name, and Up lists the folder above.
 	pub fn clicked(cx: &mut UiCx<'_>, window: WindowId, id: i32) {
 		match id {
-			FileBrowser::cancel => {
-				browser_mut(cx, window).state = FileBrowser::cancelled;
+			FileBrowser::CANCEL => {
+				browser_mut(cx, window).state = FileBrowser::CANCELLED;
 				if let Some(form) = browser(cx, window).window {
 					dispatch::end_modal(cx, form);
 				}
 			}
-			FileBrowser::ok => {
+			FileBrowser::OK => {
 				// The focus goes back to the text field only where it lost
 				// it while this browser ran: an earlier focus_lost may be a
 				// window since ended, or another at the same place.
@@ -284,9 +284,9 @@ impl FileBrowser {
 				}
 				FileBrowser::accept(cx, window);
 			}
-			FileBrowser::up => {
-				move_to(str_dot_dot);
-				FileBrowser::list_folder(cx, window, Some(str_dot.get()));
+			FileBrowser::UP => {
+				move_to(STR_DOT_DOT);
+				FileBrowser::list_folder(cx, window, Some(STR_DOT.get()));
 			}
 			_ => {}
 		}
@@ -350,11 +350,11 @@ fn list_folder_into(
 			ListBox::add(cx, list, name.as_deref(), id, 0);
 		}
 	};
-	if browser(cx, window).flags & FileBrowser::files_only == 0 {
+	if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0 {
 		if above {
-			ListBox::add(cx, list, Some(str_dot_dot), 2, 0);
+			ListBox::add(cx, list, Some(STR_DOT_DOT), 2, 0);
 			let field = browser(cx, window).field.id;
-			let mut dots = str_dot_dot.to_vec();
+			let mut dots = STR_DOT_DOT.to_vec();
 			TextField::set_text(cx, field, Some(&mut dots));
 		}
 		add_rows(cx, folders);
@@ -376,7 +376,7 @@ fn list_folder_into(
 			let flags = if settings != 0 {
 				settings
 			} else {
-				default_list_flags
+				DEFAULT_LIST_FLAGS
 			};
 			ListBox::set_up(cx, list, form, flags)
 		}
@@ -410,7 +410,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 	let mut kind;
 	let name: Vec<u8>;
 	if typed
-		|| browser(cx, window).state != FileBrowser::saving
+		|| browser(cx, window).state != FileBrowser::SAVING
 		|| list_box_selected_id(cx, list) == 1
 	{
 		kind = 0;
@@ -431,7 +431,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 			.unwrap_or_default();
 	}
 	if name.is_empty() {
-		say(cx, str_filewin_illegalchar, text_flags);
+		say(cx, STR_FILEWIN_ILLEGALCHAR, TEXT_FLAGS);
 		return;
 	}
 	if name == b".." {
@@ -475,25 +475,25 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 	// popup that says why not.
 	let choose = |cx: &mut UiCx<'_>| {
 		let mut names = Names::of(browser(cx, window));
-		names.put(Names::path, b"");
-		names.put(Names::name, b"");
+		names.put(Names::PATH, b"");
+		names.put(Names::NAME, b"");
 		if checked.contains(&b'\\') {
 			if checked.get(1) != Some(&b':') {
-				names.put(Names::path, &current_directory());
+				names.put(Names::PATH, &current_directory());
 				if checked.first() != Some(&b'\\') {
-					names.append(Names::path, b"\\");
+					names.append(Names::PATH, b"\\");
 				}
 			}
-			names.append(Names::path, &checked);
-			let full = names.text(Names::path);
+			names.append(Names::PATH, &checked);
+			let full = names.text(Names::PATH);
 			let slash = full
 				.iter()
 				.rposition(|&b| b == b'\\')
 				.expect("a path's '\\'");
-			names.put(Names::name, &full[slash + 1..]);
+			names.put(Names::NAME, &full[slash + 1..]);
 		} else {
-			names.put(Names::path, &current_directory());
-			let path = names.text(Names::path);
+			names.put(Names::PATH, &current_directory());
+			let path = names.text(Names::PATH);
 			// The last byte of the path, which an empty one has before it.
 			let last = if path.is_empty() {
 				browser(cx, window).opened_in.data()[0x103]
@@ -501,32 +501,32 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 				path[path.len() - 1]
 			};
 			if checked.first() != Some(&b'\\') && last != b'\\' {
-				names.append(Names::path, b"\\");
+				names.append(Names::PATH, b"\\");
 			}
-			names.append(Names::path, &checked);
-			names.put(Names::name, &checked);
+			names.append(Names::PATH, &checked);
+			names.put(Names::NAME, &checked);
 		}
 		names.write_back(browser_mut(cx, window));
 		let exists = find(&checked).is_some();
 		let state = browser(cx, window).state;
-		if state == FileBrowser::loading {
+		if state == FileBrowser::LOADING {
 			if exists {
 				dispatch::end_modal(cx, form);
 			} else {
 				text_param_string(cx.es, 0, &checked, -1, -1);
-				say(cx, str_filewin_load, text_flags);
+				say(cx, STR_FILEWIN_LOAD, TEXT_FLAGS);
 			}
-		} else if state == FileBrowser::saving {
-			let alone = names.text(Names::name);
+		} else if state == FileBrowser::SAVING {
+			let alone = names.text(Names::NAME);
 			if exists {
 				text_param_string(cx.es, 0, &checked, -1, -1);
-				if say(cx, str_filewin_saveexists, ask_flags) == 0 {
+				if say(cx, STR_FILEWIN_SAVEEXISTS, ASK_FLAGS) == 0 {
 					dispatch::end_modal(cx, form);
 				}
-			} else if !alone.iter().any(|c| illegal_characters.contains(c)) {
+			} else if !alone.iter().any(|c| ILLEGAL_CHARACTERS.contains(c)) {
 				dispatch::end_modal(cx, form);
 			} else {
-				say(cx, str_filewin_illegalchar, illegal_flags);
+				say(cx, STR_FILEWIN_ILLEGALCHAR, ILLEGAL_FLAGS);
 			}
 		}
 	};
@@ -534,7 +534,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		0 => {
 			// A folder, unless the browser shows none or the name is no
 			// folder to move to.
-			if browser(cx, window).flags & FileBrowser::files_only == 0
+			if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0
 				&& FileBrowser::list_folder(cx, window, Some(&name)) == 0
 			{
 				choose(cx);
@@ -542,8 +542,8 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		}
 		1 => choose(cx),
 		2 => {
-			if browser(cx, window).flags & FileBrowser::files_only == 0 {
-				FileBrowser::list_folder(cx, window, Some(str_dot_dot));
+			if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0 {
+				FileBrowser::list_folder(cx, window, Some(STR_DOT_DOT));
 			}
 		}
 		_ => {}

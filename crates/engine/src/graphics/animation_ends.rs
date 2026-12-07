@@ -81,7 +81,7 @@ impl Animation {
 		AnimationBase::construct(&mut a);
 		a.player = FlcPlayer::new();
 		a.player2 = FlcPlayer::new();
-		a.vtable = civ3_base::vtable!(animation_vtable);
+		a.vtable = civ3_base::vtable!(ANIMATION_VTABLE);
 		a.sounds = [None; 19];
 		a.info = None;
 		a.frame_time = F32::new(0.0);
@@ -140,8 +140,8 @@ impl AnimationBase {
 	/// empty, its vtable and its state.
 	pub fn construct(animation: &mut Animation) {
 		AnimationSummary::construct(animation);
-		animation.list = list(civ3_base::vtable!(animation_list_vtable));
-		animation.vtable = civ3_base::vtable!(animation_base_vtable);
+		animation.list = list(civ3_base::vtable!(ANIMATION_LIST_VTABLE));
+		animation.vtable = civ3_base::vtable!(ANIMATION_BASE_VTABLE);
 		animation.base_unknown_38 = 0;
 		animation.base_unknown_3c = 0;
 		animation.base_unknown_34 = -1;
@@ -153,10 +153,10 @@ impl AnimationBase {
 	/// and its list's (at 0x44), the list's array freed, then its summary's
 	/// (a tail jump), which only restores its vtable.
 	pub fn destruct(animation: &mut Animation) {
-		animation.vtable = civ3_base::vtable!(animation_base_vtable);
-		animation.list.vtable = civ3_base::vtable!(animation_list_vtable);
+		animation.vtable = civ3_base::vtable!(ANIMATION_BASE_VTABLE);
+		animation.list.vtable = civ3_base::vtable!(ANIMATION_LIST_VTABLE);
 		animation.list.destruct();
-		animation.summary_vtable = civ3_base::vtable!(animation_summary_vtable);
+		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
 	}
 
 	pub fn scalar_deleting_destructor(animation: &mut Animation, flags: u32) {
@@ -168,10 +168,10 @@ impl AnimationSummary {
 	/// The summary's constructor (0x00403c00): facing 3, the idle kind in
 	/// direction 3, nothing queued, at 0, and its 0x2c 0.5.
 	pub fn construct(animation: &mut Animation) {
-		animation.summary_vtable = civ3_base::vtable!(animation_summary_vtable);
+		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
 		animation.x = 0;
 		animation.y = 0;
-		animation.kind = Animation::idle;
+		animation.kind = Animation::IDLE;
 		animation.playing_direction = 3;
 		animation.to_x = 0;
 		animation.to_y = 0;
@@ -184,7 +184,7 @@ impl AnimationSummary {
 
 	/// Its deleting destructor, its destructor inlined: the vtable.
 	pub fn scalar_deleting_destructor(animation: &mut Animation, flags: u32) {
-		animation.summary_vtable = civ3_base::vtable!(animation_summary_vtable);
+		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
 	}
 }
 
@@ -192,7 +192,7 @@ impl AnimationInfoBase {
 	/// Its vtable's slot 0, the scalar deleting destructor, its destructor
 	/// inlined: the vtable, then the art freed for bit 0 of `flags`.
 	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, flags: u32) {
-		es.unit_type_arts[art].vtable = civ3_base::vtable!(animation_info_base_vtable);
+		es.unit_type_arts[art].vtable = civ3_base::vtable!(ANIMATION_INFO_BASE_VTABLE);
 		if flags & 1 != 0 {
 			es.unit_type_arts.remove(art);
 		}
@@ -204,11 +204,11 @@ impl AnimationInfo {
 	/// which only restores its vtable.
 	pub fn destruct(es: &mut EngineState, art: UnitTypeArtRef) {
 		let info = &mut es.unit_type_arts[art];
-		info.vtable = civ3_base::vtable!(animation_info_vtable);
+		info.vtable = civ3_base::vtable!(ANIMATION_INFO_VTABLE);
 		if info.path.is_some() {
 			info.path = None;
 		}
-		info.vtable = civ3_base::vtable!(animation_info_base_vtable);
+		info.vtable = civ3_base::vtable!(ANIMATION_INFO_BASE_VTABLE);
 	}
 
 	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, flags: u32) {
@@ -229,7 +229,7 @@ impl FlcPlayer {
 	/// The destructor (0x004034e0): its vtable, its release, then its
 	/// sprite's destructor.
 	pub fn destruct(&mut self, es: &mut EngineState) {
-		self.vtable = civ3_base::vtable!(flc_player_vtable);
+		self.vtable = civ3_base::vtable!(FLC_PLAYER_VTABLE);
 		self.release(es);
 		self.sprite.destruct(es);
 	}

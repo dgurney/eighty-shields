@@ -28,7 +28,7 @@ use crate::map::map_renderer::{set_map, with_own_surface};
 use crate::palace_view::PalaceView;
 use crate::popup::popup_setters::popup_set_owner;
 use crate::scroll_bar::ScrollBar;
-use crate::source_literals::str_art_city_background;
+use crate::source_literals::STR_ART_CITY_BACKGROUND;
 use crate::state::{InterfaceState, UiCx};
 use crate::text_field::TextField;
 
@@ -57,17 +57,17 @@ fn top_margin(cx: &UiCx<'_>) -> i32 {
 
 /// Form::create's flags of a window drawn in its parent [guess], and of
 /// the main screen's child form.
-const child_flags: u32 = 0x1000020;
-const main_child_flags: u32 = 0x1000022;
+const CHILD_FLAGS: u32 = 0x1000020;
+const MAIN_CHILD_FLAGS: u32 = 0x1000022;
 /// The colour a form is cleared with where its surface has no jgl surface
 /// to give its own.
-const no_clear_color: u32 = 0xff;
+const NO_CLEAR_COLOR: u32 = 0xff;
 
 /// The turn window's surface cleared to its colour key.
 fn turn_window_clear(cx: &mut UiCx<'_>, child: WindowId) {
 	let colour = match cx.ui.windows.part::<Form>(child).surface.jgl_surface {
 		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
-		None => no_clear_color,
+		None => NO_CLEAR_COLOR,
 	};
 	Form::clear(cx, child, colour);
 }
@@ -106,7 +106,7 @@ impl MainScreen {
 	pub fn init(cx: &mut UiCx<'_>, id: WindowId) {
 		let speed = civ3_game::prefs::read_int(
 			&mut cx.rules(),
-			civ3_base::literals::source::str_scroll_speed,
+			civ3_base::literals::source::STR_SCROLL_SPEED,
 			1,
 			0,
 		);
@@ -118,7 +118,7 @@ impl MainScreen {
 		cx.ui.popup_parent = Some(id);
 		let (w, h) = (the_screen_width(cx), the_screen_height(cx));
 		popup_set_owner(cx, Some(id), 0, 0, w, h);
-		dispatch::open(cx, id, Window::no_paint);
+		dispatch::open(cx, id, Window::NO_PAINT);
 		cx.with_surface(SurfaceAt::Form(id), |calls, s| {
 			let es = calls.es();
 			let mut renderer = std::mem::take(&mut es.opengl_renderer);
@@ -135,7 +135,7 @@ impl MainScreen {
 			w,
 			h,
 			None,
-			main_child_flags,
+			MAIN_CHILD_FLAGS,
 			Some(id),
 			None,
 			None,
@@ -233,7 +233,7 @@ impl PalaceView {
 			view.part_counts[k] = 0;
 		}
 		view.places = None;
-		for p in 0..Palace::count as usize {
+		for p in 0..Palace::COUNT as usize {
 			let palace = &mut cx.gs.palaces[p];
 			palace.achievements = 0;
 			palace.parts = [-1; 32];
@@ -258,7 +258,7 @@ impl Demographics {
 			label.data_mut()[0] = 0;
 		}
 		d.best_cities = [-1; 5];
-		for k in 0..Demographics::statistic_count as usize {
+		for k in 0..Demographics::STATISTIC_COUNT as usize {
 			d.values[k] = F32::new(-1.0);
 			d.ranks[k] = -1;
 		}
@@ -298,7 +298,7 @@ impl AerialView {
 			v.building_sprites[k] = None;
 			v.building_shadows[k] = None;
 			v.art_taken[k] = 0;
-			v.art_of[k] = AerialView::no_art;
+			v.art_of[k] = AerialView::NO_ART;
 		}
 		for k in 0..0xc {
 			v.house_sprites[k] = None;
@@ -312,7 +312,7 @@ impl AerialView {
 		v.culture = -1;
 		AerialView::release_art(cx, id);
 		let v = cx.ui.windows.part_mut::<AerialView>(id);
-		v.lot_override = [AerialView::empty; 0xdd];
+		v.lot_override = [AerialView::EMPTY; 0xdd];
 		v.landmark_twice = [-1; 0xff];
 	}
 }
@@ -343,7 +343,7 @@ impl CityForm {
 			w,
 			h,
 			None,
-			child_flags,
+			CHILD_FLAGS,
 			Some(main_screen),
 			None,
 			None,
@@ -378,7 +378,7 @@ impl CityForm {
 		f.art_era = -1;
 		let (w, h) = (the_screen_width(cx), the_screen_height(cx));
 		surface.init(cx, w as u32, h as u32, 0, 1, 0, 0);
-		let path = Scenario::resolve(&mut cx.rules(), str_art_city_background, true).to_vec();
+		let path = Scenario::resolve(&mut cx.rules(), STR_ART_CITY_BACKGROUND, true).to_vec();
 		// The background read anew where its path differs from the one
 		// kept, whose copy is the original's inlined strcpy.
 		let kept = cx.ui.windows.part::<CityForm>(id).paths[1];
@@ -482,7 +482,7 @@ impl CityForm {
 }
 
 /// The diplomacy screen's boxes by id: x, y, width and height.
-const diplomacy_boxes: [[i32; 4]; 16] = [
+const DIPLOMACY_BOXES: [[i32; 4]; 16] = [
 	[0x16e, 0x2d1, 0x61, 0x18],
 	[0x1cf, 0x2d1, 0x61, 0x18],
 	[0x230, 0x2d1, 0x61, 0x18],
@@ -517,7 +517,7 @@ impl DiplomacyForm {
 			w,
 			h,
 			None,
-			child_flags,
+			CHILD_FLAGS,
 			Some(main_screen),
 			None,
 			None,
@@ -527,7 +527,7 @@ impl DiplomacyForm {
 			let boxes = &mut ui.windows.part_mut::<DiplomacyForm>(id).boxes;
 			region_map_reset(boxes, graphics, calls, 16);
 		});
-		for (k, at) in diplomacy_boxes.iter().enumerate() {
+		for (k, at) in DIPLOMACY_BOXES.iter().enumerate() {
 			let boxes = &mut cx.ui.windows.part_mut::<DiplomacyForm>(id).boxes;
 			region_map_add(cx.es, boxes, k as i32, 0, at[0], at[1], at[2], at[3], None);
 		}
@@ -537,7 +537,7 @@ impl DiplomacyForm {
 		});
 		let chat = cx.ui.windows.part::<DiplomacyForm>(id).chat.id;
 		TextField::create(cx, chat, 0x130, 0x188, 0x1a8, 0x18, Some(id), 0);
-		let mut none = civ3_base::literals::source::str_none.to_vec();
+		let mut none = civ3_base::literals::source::STR_NONE.to_vec();
 		TextField::set_text(cx, chat, Some(&mut none));
 		TextField::set_limit(cx, chat, 0x104);
 		cx.ui.windows.part_mut::<TextField>(chat).background = 0x80007fdb_u32 as i32;
@@ -564,8 +564,8 @@ impl DiplomacyForm {
 			Some(vec![item; count])
 		};
 		let f = cx.ui.windows.part_mut::<DiplomacyForm>(id);
-		f.items[DiplomacyForm::cities as usize] = table(512);
-		f.items[DiplomacyForm::units as usize] = table(8192);
+		f.items[DiplomacyForm::CITIES as usize] = table(512);
+		f.items[DiplomacyForm::UNITS as usize] = table(8192);
 	}
 }
 

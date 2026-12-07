@@ -22,7 +22,7 @@ use civ3_game::state::scenario;
 
 use crate::advisors::AdvisorWords;
 use crate::controls::window::window_refresh;
-use crate::diplomacy::diplomacy_window::{idle, message_list_append, radio_height};
+use crate::diplomacy::diplomacy_window::{IDLE, message_list_append, radio_height};
 use crate::diplomacy_form::{DiplomacyForm, MessageList, TradableLabel};
 use crate::diplomacy_text::{
 	form, form_mut, is_person, items_of, line_height, offers, offers_mut, set_font, surface_of,
@@ -41,7 +41,7 @@ use crate::{dispatch, source_literals as ui_literals};
 use civ3_base::literals::source as literals;
 
 /// The wrapping's width of the other party's words and the player's.
-const words_width: i32 = 0x1a8;
+const WORDS_WIDTH: i32 = 0x1a8;
 
 /// A text parameter `index` of `text`, the defaults' gender and plural.
 fn param(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
@@ -71,7 +71,7 @@ fn wrapped_lines(cx: &mut UiCx<'_>, surface: SurfaceAt) -> i32 {
 	let mut at = Some(0usize);
 	let mut lines = 0;
 	while let Some(from) = at {
-		at = surface_wrap_line(cx, surface, Some(&text[from..]), words_width).map(|n| from + n);
+		at = surface_wrap_line(cx, surface, Some(&text[from..]), WORDS_WIDTH).map(|n| from + n);
 		lines += 1;
 	}
 	lines
@@ -108,7 +108,7 @@ impl DiplomacyForm {
 			*list = TripleList::new();
 		}
 		f.our_choices = MessageList {
-			vtable: MessageList::class_vtable,
+			vtable: MessageList::CLASS_VTABLE,
 			..MessageList::default()
 		};
 		let graphics = cx.es.window_graphics();
@@ -227,15 +227,15 @@ impl DiplomacyForm {
 					text.assign_truncated(&room);
 				};
 				if count > 2 && shown != count - 1 {
-					append(&mut text, literals::str_comma_space);
+					append(&mut text, literals::STR_COMMA_SPACE);
 				}
 				if count > 1 && shown == count - 2 {
 					if count == 2 {
-						append(&mut text, literals::str_space.get());
+						append(&mut text, literals::STR_SPACE.get());
 					}
-					let and = label_at(cx, labels::and_word);
+					let and = label_at(cx, labels::AND_WORD);
 					append(&mut text, &and);
-					append(&mut text, literals::str_space.get());
+					append(&mut text, literals::STR_SPACE.get());
 				}
 				shown += 1;
 			}
@@ -341,7 +341,7 @@ impl DiplomacyForm {
 		}
 		if is_multiplayer(cx.gs) && is_person(cx, other) {
 			let chat = form(cx, id).chat.id;
-			TextField::set_text(cx, chat, Some(&mut literals::str_none.to_vec()));
+			TextField::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
 		}
 		if form(cx, id).mode != 2 {
 			let f = form_mut(cx, id);
@@ -377,7 +377,7 @@ impl DiplomacyForm {
 		// printing it in the font of size 0xe and counting the lines it wraps
 		// to.
 		let add = |cx: &mut UiCx<'_>, message: i32, arg: i32| {
-			let lines = DiplomacyForm::set_their_message(cx, id, message, arg, words_width);
+			let lines = DiplomacyForm::set_their_message(cx, id, message, arg, WORDS_WIDTH);
 			message_list_append(&mut form_mut(cx, id).our_choices, message, arg, lines);
 		};
 		let add_counted = |cx: &mut UiCx<'_>, message: i32| {
@@ -540,7 +540,7 @@ impl DiplomacyForm {
 	/// ended, the selected row coloured; until the list's room, less the
 	/// chat's lines in a network game with a person, is full.
 	pub fn draw_tradeable_items(cx: &mut UiCx<'_>, id: WindowId, whose: i32) {
-		const name: &str = "DiplomacyForm::draw_tradeable_items";
+		const NAME: &str = "DiplomacyForm::draw_tradeable_items";
 		let surface = surface_of(id);
 		let ours = whose == 2;
 		// The side's columns: the text's and the icons'.
@@ -602,7 +602,7 @@ impl DiplomacyForm {
 			let full = room(cx, 0x182, 0x193);
 			let height = line_height(cx, surface);
 			if height == 0 || (height == -1 && full == i32::MIN) {
-				divide_error(name);
+				divide_error(NAME);
 			}
 			rows -= full / height;
 			if first(cx) < rows {
@@ -655,18 +655,18 @@ impl DiplomacyForm {
 						.map_or(TradableLabel::None, |item| item.label);
 					let text = buffer_text(cx, label);
 					temp_append(cx, &text);
-					if k as i32 == DiplomacyForm::gold {
+					if k as i32 == DiplomacyForm::GOLD {
 						// Gold: the side's treasury.
-						temp_append(cx, literals::str_space.get());
-						temp_append(cx, literals::str_open_paren.get());
+						temp_append(cx, literals::STR_SPACE.get());
+						temp_append(cx, literals::STR_OPEN_PAREN.get());
 						let p = &cx.gs.players[me_or_other(cx) as usize];
 						let mut digits = FixedString::<0x50>::new();
 						write_decimal(digits.data_mut(), p.gold_rest + p.gold_key);
 						temp_append(cx, digits.view());
-						temp_append(cx, literals::str_space.get());
-						let label = label_at(cx, labels::in_treasury);
+						temp_append(cx, literals::STR_SPACE.get());
+						let label = label_at(cx, labels::IN_TREASURY);
 						temp_append(cx, &label);
-						temp_append(cx, literals::str_close_paren.get());
+						temp_append(cx, literals::STR_CLOSE_PAREN.get());
 					}
 					crate::diplomacy_text::draw_text(cx, surface, x, y);
 					y += line_height(cx, surface);
@@ -709,20 +709,20 @@ impl DiplomacyForm {
 							);
 							temp_append(cx, &text);
 							let k = k as i32;
-							if k == DiplomacyForm::alliances
-								|| k == DiplomacyForm::embargoes
-								|| k == DiplomacyForm::contacts
+							if k == DiplomacyForm::ALLIANCES
+								|| k == DiplomacyForm::EMBARGOES
+								|| k == DiplomacyForm::CONTACTS
 							{
 								// A player's: its civilization's noun.
-								temp_append(cx, literals::str_space.get());
+								temp_append(cx, literals::STR_SPACE.get());
 								let noun = Player::civ_noun(&mut cx.rules(), index as i32);
 								temp_append(cx, &noun);
-							} else if k == DiplomacyForm::strategic_resources
-								|| k == DiplomacyForm::luxuries
+							} else if k == DiplomacyForm::STRATEGIC_RESOURCES
+								|| k == DiplomacyForm::LUXURIES
 							{
 								// A resource: the side's copies of it to spare.
-								temp_append(cx, literals::str_space.get());
-								temp_append(cx, literals::str_open_paren.get());
+								temp_append(cx, literals::STR_SPACE.get());
+								temp_append(cx, literals::STR_OPEN_PAREN.get());
 								let p = &cx.gs.players[me_or_other(cx) as usize];
 								// The array is by GOOD record, which the items
 								// are too.
@@ -735,10 +735,10 @@ impl DiplomacyForm {
 								let mut digits = FixedString::<0x50>::new();
 								write_decimal(digits.data_mut(), i32::from(spare));
 								temp_append(cx, digits.view());
-								temp_append(cx, literals::str_space.get());
-								let label = label_at(cx, labels::extra);
+								temp_append(cx, literals::STR_SPACE.get());
+								let label = label_at(cx, labels::EXTRA);
 								temp_append(cx, &label);
-								temp_append(cx, literals::str_close_paren.get());
+								temp_append(cx, literals::STR_CLOSE_PAREN.get());
 							}
 							crate::diplomacy_text::draw_text(cx, surface, x + 10, y);
 							y += line_height(cx, surface);
@@ -929,12 +929,12 @@ impl DiplomacyForm {
 			}
 			// 5, 6: the strategic and the luxury resources one can import
 			// from the other (has, then can trade).
-			for k in [DiplomacyForm::strategic_resources, DiplomacyForm::luxuries] {
+			for k in [DiplomacyForm::STRATEGIC_RESOURCES, DiplomacyForm::LUXURIES] {
 				reset(cx, k);
 				let mut g = 0;
 				while g < cx.gs.scenario.resource_count {
 					let good = scenario::resource(cx.gs, g);
-					let kind = if k == DiplomacyForm::strategic_resources {
+					let kind = if k == DiplomacyForm::STRATEGIC_RESOURCES {
 						good.is_strategic()
 					} else {
 						good.is_luxury()
@@ -1102,9 +1102,9 @@ impl DiplomacyForm {
 			let mut restart = false;
 			for ours in [false, true] {
 				let bit = if ours {
-					DiplomacyForm::by_us
+					DiplomacyForm::BY_US
 				} else {
-					DiplomacyForm::by_them
+					DiplomacyForm::BY_THEM
 				};
 				let mut node = offers(cx, id, ours).head;
 				while let Some(offer) = node {
@@ -1157,13 +1157,13 @@ impl DiplomacyForm {
 		// A lump sum offered beyond the side's treasury taken off.
 		for (ours, p) in [(false, other(cx)), (true, me(cx))] {
 			let bit = if ours {
-				DiplomacyForm::by_us
+				DiplomacyForm::BY_US
 			} else {
-				DiplomacyForm::by_them
+				DiplomacyForm::BY_THEM
 			};
 			let lump_sum = |cx: &UiCx<'_>| {
 				form(cx, id)
-					.item(DiplomacyForm::gold, 1)
+					.item(DiplomacyForm::GOLD, 1)
 					.map_or(0, |item| item.offered)
 			};
 			if lump_sum(cx) & bit == 0 {
@@ -1174,15 +1174,15 @@ impl DiplomacyForm {
 				let player = &cx.gs.players[p as usize];
 				let treasury = player.gold_rest + player.gold_key;
 				let item = offers(cx, id, ours).nodes[offer].item;
-				if item[0] == DiplomacyForm::gold && item[1] == 1 && item[2] > treasury {
+				if item[0] == DiplomacyForm::GOLD && item[1] == 1 && item[2] > treasury {
 					let f = form_mut(cx, id);
-					if let Some(sum) = f.item_mut(DiplomacyForm::gold, 1) {
+					if let Some(sum) = f.item_mut(DiplomacyForm::GOLD, 1) {
 						sum.offered &= !bit;
 					}
 					if ours {
-						f.our_counts[DiplomacyForm::gold as usize] -= 1;
+						f.our_counts[DiplomacyForm::GOLD as usize] -= 1;
 					} else {
-						f.their_counts[DiplomacyForm::gold as usize] -= 1;
+						f.their_counts[DiplomacyForm::GOLD as usize] -= 1;
 					}
 					node = offers_mut(cx, id, ours).remove(offer);
 				} else {
@@ -1252,12 +1252,12 @@ impl DiplomacyForm {
 		// show them, and end where the original destroys them.
 		let me = |cx: &UiCx<'_>| cx.ui.screen_player();
 		let other = |cx: &UiCx<'_>| form(cx, id).other;
-		const none: i32 = -1;
+		const NONE: i32 = -1;
 		// A paused network game (0x76743d) logs that it cannot.
 		if is_multiplayer(cx.gs) && cx.gs.mp_object.paused != 0 {
 			let gui = cx.ui.main_gui();
 			let text = label_at(cx, 0x84);
-			MainGui::log_add(cx, gui, &text, none, none);
+			MainGui::log_add(cx, gui, &text, NONE, NONE);
 			return;
 		}
 		let popup_form = get_popup_form(cx);
@@ -1277,11 +1277,11 @@ impl DiplomacyForm {
 					let bound = cx.gs.players[me(cx) as usize].has_treaty(civ, 4) != 0;
 					let script = cx.ui.script_path.view().to_vec();
 					let key = if bound {
-						ui_literals::str_cant_confirm_war
+						ui_literals::STR_CANT_CONFIRM_WAR
 					} else {
-						ui_literals::str_confirm_war
+						ui_literals::STR_CONFIRM_WAR
 					};
-					Popup::form_set_text(cx, war_popup, &script, key, none, None, 0, None);
+					Popup::form_set_text(cx, war_popup, &script, key, NONE, None, 0, None);
 					let answer = Popup::show(cx, war_popup, 0, None);
 					!bound && answer != 1
 				});
@@ -1331,7 +1331,7 @@ impl DiplomacyForm {
 					network.deferred_args[0] = arg;
 					network.deferred_args[1] = message;
 					network.deferred_args[2] = o;
-					network.deferred_args[3] = none;
+					network.deferred_args[3] = NONE;
 					return;
 				}
 				// The AI asks the player for an audience.
@@ -1349,7 +1349,7 @@ impl DiplomacyForm {
 						cx,
 						audience_popup,
 						&script,
-						literals::str_confirm_diplomacy,
+						literals::STR_CONFIRM_DIPLOMACY,
 						-1,
 						None,
 						0,
@@ -1394,8 +1394,8 @@ impl DiplomacyForm {
 					cx,
 					popup_form,
 					&script,
-					ui_literals::str_no_diplomacy,
-					none,
+					ui_literals::STR_NO_DIPLOMACY,
+					NONE,
 					None,
 					flags,
 					None,
@@ -1430,7 +1430,7 @@ impl DiplomacyForm {
 			dispatch::close(cx, chat);
 		}
 		if is_multiplayer(cx.gs) && is_person(cx, other(cx)) {
-			TextField::set_text(cx, chat, Some(&mut literals::str_none.to_vec()));
+			TextField::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
 		}
 		if is_multiplayer(cx.gs) {
 			crate::net::mp_screens::pump(cx);
@@ -1512,7 +1512,7 @@ impl DiplomacyForm {
 		});
 		let f = form_mut(cx, id);
 		f.expression = 1;
-		f.hovered_expression = none;
+		f.hovered_expression = NONE;
 		if is_person(cx, other(cx)) {
 			form_mut(cx, id).leader.set_mood(0x32);
 		}
@@ -1633,7 +1633,7 @@ impl DiplomacyForm {
 		window_refresh(cx, gui);
 		form_mut(cx, id).is_open = 1;
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, Some(idle), None);
+		dispatch::run(cx, id, 0, Some(IDLE), None);
 	}
 
 	/// The AI's words (0x00510730): for each of its 53 messages, the names
@@ -1710,7 +1710,7 @@ impl DiplomacyForm {
 					let unit = Player::best_unit(cx.gs, other);
 					if unit == -1 {
 						temp_clear(cx);
-						let troops = label_at(cx, labels::troops);
+						let troops = label_at(cx, labels::TROOPS);
 						cx.es.temp_str.assign(&troops);
 						let text = temp(cx);
 						param(cx, i, &text);
@@ -1984,13 +1984,13 @@ fn sprites(cx: &UiCx<'_>, id: WindowId) -> Vec<civ3_engine::flc::SpriteRef> {
 
 /// The screen's vtables: its window's and its surface's.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = DiplomacyForm::class_vtable;
+	cx.ui.windows.window_mut(id).vtable = DiplomacyForm::CLASS_VTABLE;
 	cx.ui
 		.windows
 		.part_mut::<Form>(id)
 		.surface
 		.surface_vtable
-		.vtable = DiplomacyForm::surface_class;
+		.vtable = DiplomacyForm::SURFACE_CLASS;
 }
 
 /// A sprite drawn at (x, y) of the surface (Sprite::draw, no palette).

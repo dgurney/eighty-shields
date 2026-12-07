@@ -22,8 +22,8 @@ use crate::state::{Cx, GameState};
 /// the landmasses' search's steps to the four tiles that share an edge with
 /// a tile (the image's 0x0067055c and its dy at +0x10), which the original
 /// reads here too.
-const step_x: [i32; 4] = [1, 1, -1, -1];
-const step_y: [i32; 4] = [-1, 1, 1, -1];
+const STEP_X: [i32; 4] = [1, 1, -1, -1];
+const STEP_Y: [i32; 4] = [-1, 1, 1, -1];
 
 /// The direction a quarter turn to the left and to the right, as the
 /// original's signed remainders give them.
@@ -44,7 +44,7 @@ fn index_of(map: &Map, x: i32, y: i32) -> u16 {
 /// (x, y) wrapped once where the map wraps that way.
 fn wrapped(map: &Map, mut x: i32, mut y: i32) -> Place {
 	let wraps = map.wrap_flags;
-	if wraps & Map::wraps_x != 0 {
+	if wraps & Map::WRAPS_X != 0 {
 		let width = map.width;
 		if x < 0 {
 			x += width;
@@ -52,7 +52,7 @@ fn wrapped(map: &Map, mut x: i32, mut y: i32) -> Place {
 			x -= width;
 		}
 	}
-	if wraps & Map::wraps_y != 0 {
+	if wraps & Map::WRAPS_Y != 0 {
 		let height = map.height;
 		if y < 0 {
 			y += height;
@@ -133,8 +133,8 @@ fn seed_at(rng: &mut Random, map: &Map, x: i32, y: i32, factor: u32) {
 /// of `direction` from it: the half of each coordinate, towards zero.
 fn beside(x: i32, y: i32, direction: i32, steps: i32) -> Place {
 	Place {
-		x: (x + step_x[direction as usize] * steps) / 2,
-		y: (y + step_y[direction as usize] * steps) / 2,
+		x: (x + STEP_X[direction as usize] * steps) / 2,
+		y: (y + STEP_Y[direction as usize] * steps) / 2,
 	}
 }
 
@@ -145,7 +145,7 @@ fn beside(x: i32, y: i32, direction: i32, steps: i32) -> Place {
 fn make_source(cx: &mut Cx<'_>, x: i32, y: i32) {
 	let p = wrapped(&cx.gs.scenario.map, x / 2, y / 2 - 1);
 	let t = tile_xy_of(cx.gs, p);
-	set_terrain(cx, t, Tile::mountains);
+	set_terrain(cx, t, Tile::MOUNTAINS);
 }
 
 /// The four tiles around the corner south of the tile (x, y): it, the tiles
@@ -170,7 +170,7 @@ fn look_up_terrain(gs: &GameState, p: Place, record_at: &mut Option<i32>) {
 	} else {
 		tile.terrain_type()
 	};
-	Map::scenario_record(gs, Terrain::tag, terrain, Some(record_at));
+	Map::scenario_record(gs, Terrain::TAG, terrain, Some(record_at));
 }
 
 fn irrigation_bonus(gs: &GameState, t: TileRef) -> i32 {
@@ -264,7 +264,7 @@ impl Map {
 						continue;
 					}
 					let t = tile_xy_of(gs, p);
-					set_terrain(cx, t, Tile::coast);
+					set_terrain(cx, t, Tile::COAST);
 					return true;
 				}
 				false
@@ -441,17 +441,17 @@ impl Map {
 				}
 				score += 8;
 				let terrain = terrain_of(cx.gs, tile_xy_of(cx.gs, q)) as u32;
-				if terrain > Tile::volcano as u32 {
+				if terrain > Tile::VOLCANO as u32 {
 					continue;
 				}
 				// Each ring nearer adds more: 25, 9 and 1 tiles are the rings
 				// within 2 and 1 and the tile itself.
 				let (mut near, mut nearer, mut at) = (8, 16, 32);
-				if terrain == Tile::jungle as u32 {
+				if terrain == Tile::JUNGLE as u32 {
 					(near, nearer, at) = (16, 32, 64);
-				} else if terrain == Tile::marsh as u32 {
+				} else if terrain == Tile::MARSH as u32 {
 					(near, nearer, at) = (32, 64, 64);
-				} else if terrain == Tile::flood_plain as u32 {
+				} else if terrain == Tile::FLOOD_PLAIN as u32 {
 					continue;
 				}
 				if n < 25 {
@@ -488,10 +488,10 @@ impl Map {
 				let gap_x = wrapping_abs(x - (q.x & 0xffff));
 				let gap_y = wrapping_abs(y - (q.y & 0xffff));
 				let (mut dx, mut dy) = (gap_x, gap_y);
-				if map.wrap_flags & Map::wraps_x != 0 && dx > map.width / 2 {
+				if map.wrap_flags & Map::WRAPS_X != 0 && dx > map.width / 2 {
 					dx = map.width - dx;
 				}
-				if map.wrap_flags & Map::wraps_y != 0 && dy > map.height / 2 {
+				if map.wrap_flags & Map::WRAPS_Y != 0 && dy > map.height / 2 {
 					dy = map.height - dy;
 				}
 				apart = (dx + dy) / 2 > 3;
@@ -586,18 +586,18 @@ impl Map {
 		let mut scores = [0i32; 3];
 		let d = direction as usize;
 		if length > 20 {
-			make_source(cx, x - step_x[d], y - step_y[d]);
+			make_source(cx, x - STEP_X[d], y - STEP_Y[d]);
 			return true;
 		}
 		let ne_sw = direction & 1 == 0;
 		Map::add_river_edge(cx, x, y, ne_sw);
-		let next_x = x + step_x[d];
-		let next_y = y + step_y[d];
+		let next_x = x + STEP_X[d];
+		let next_y = y + STEP_Y[d];
 		let appeal = |gs: &GameState, to: i32, divisor: i32| {
 			Map::river_edge_appeal(
 				gs,
-				next_x + step_x[to as usize],
-				next_y + step_y[to as usize],
+				next_x + STEP_X[to as usize],
+				next_y + STEP_Y[to as usize],
 				to,
 				length,
 				divisor,
@@ -628,7 +628,7 @@ impl Map {
 		if left < 0 && ahead < 0 && right < 0 {
 			if length >= 4 && since_fork >= 2 {
 				let back = ((direction + 2) % 4) as usize;
-				make_source(cx, x - step_x[back], y - step_y[back]);
+				make_source(cx, x - STEP_X[back], y - STEP_Y[back]);
 				return true;
 			}
 		} else if Map::river_fork(
@@ -704,7 +704,7 @@ impl Map {
 				_ => (d, t) = (right_of(direction), turn + 1),
 			}
 			let since = if ways == 2 { 0 } else { since_fork + 1 };
-			let (nx, ny) = (x + step_x[d as usize], y + step_y[d as usize]);
+			let (nx, ny) = (x + STEP_X[d as usize], y + STEP_Y[d as usize]);
 			if Map::river_course(cx, nx, ny, d, length + 1, since, t, s) {
 				sourced = true;
 			}
@@ -736,8 +736,8 @@ impl Map {
 		// river.
 		let d = direction as usize;
 		for ahead in [2, 4] {
-			let ax = x + step_x[d] * ahead;
-			let ay = y + step_y[d] * ahead;
+			let ax = x + STEP_X[d] * ahead;
+			let ay = y + STEP_Y[d] * ahead;
 			let near = ahead == 2;
 			if near && !land(beside(ax, ay, side, 1)) {
 				return -1;
@@ -758,8 +758,8 @@ impl Map {
 				return -1;
 			}
 		}
-		let fx = x + step_x[d] * 6;
-		let fy = y + step_y[d] * 6;
+		let fx = x + STEP_X[d] * 6;
+		let fy = y + STEP_Y[d] * 6;
 		let left = beside(fx, fy, side, 1);
 		let right = beside(fx, fy, other, 1);
 		if !on_map(map, left) || !on_map(map, right) {
@@ -789,7 +789,7 @@ impl Map {
 		let early = length < 4;
 		let late = length >= 8;
 		let mut v = match terrain_of(gs, map.tile_xy(x, y)) {
-			Tile::desert => {
+			Tile::DESERT => {
 				if early {
 					2
 				} else if late {
@@ -798,7 +798,7 @@ impl Map {
 					0
 				}
 			}
-			Tile::plains | Tile::forest | Tile::jungle | Tile::marsh => {
+			Tile::PLAINS | Tile::FOREST | Tile::JUNGLE | Tile::MARSH => {
 				if early {
 					4
 				} else if late {
@@ -807,7 +807,7 @@ impl Map {
 					2
 				}
 			}
-			Tile::grassland => {
+			Tile::GRASSLAND => {
 				if early {
 					5
 				} else if late {
@@ -816,14 +816,14 @@ impl Map {
 					2
 				}
 			}
-			Tile::hills => {
+			Tile::HILLS => {
 				if early {
 					-3
 				} else {
 					5
 				}
 			}
-			Tile::mountains => {
+			Tile::MOUNTAINS => {
 				if early {
 					-3
 				} else if late {
@@ -832,7 +832,7 @@ impl Map {
 					10
 				}
 			}
-			Tile::volcano => -5,
+			Tile::VOLCANO => -5,
 			_ => {
 				if early {
 					0

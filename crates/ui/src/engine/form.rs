@@ -42,8 +42,8 @@ pub struct ControlList {
 }
 
 impl ControlList {
-	pub const node_control: u32 = 0x04;
-	pub const node_next: u32 = 0x0c;
+	pub const NODE_CONTROL: u32 = 0x04;
+	pub const NODE_NEXT: u32 = 0x0c;
 }
 
 /// A cursor the window shows over itself (0x214), which only the window's
@@ -308,40 +308,40 @@ impl Default for Window {
 }
 
 impl Window {
-	pub const size: u32 = 0x274;
+	pub const SIZE: u32 = 0x274;
 
 	// Window::Style
-	pub const open_style: u32 = 0x1;
-	pub const child: u32 = 0x2;
-	pub const made: u32 = 0x4;
-	pub const keeps_hover: u32 = 0x2;
+	pub const OPEN_STYLE: u32 = 0x1;
+	pub const CHILD: u32 = 0x2;
+	pub const MADE: u32 = 0x4;
+	pub const KEEPS_HOVER: u32 = 0x2;
 	// Window::State
-	pub const painting: u32 = 0x1;
-	pub const opened: u32 = 0x2;
+	pub const PAINTING: u32 = 0x1;
+	pub const OPENED: u32 = 0x2;
 	// Window::Open
-	pub const no_paint: u32 = 0x1;
-	pub const no_fit: u32 = 0x2;
-	pub const no_register: u32 = 0x4;
+	pub const NO_PAINT: u32 = 0x1;
+	pub const NO_FIT: u32 = 0x2;
+	pub const NO_REGISTER: u32 = 0x4;
 }
 
 /// The vtable slots that the window code names (Window::Slot), by their
 /// offsets in the window's vtable.
 pub mod slot {
-	pub const open: u32 = 0x04;
-	pub const close: u32 = 0x08;
-	pub const resize: u32 = 0x0c;
-	pub const released: u32 = 0x10;
-	pub const paint: u32 = 0x58;
-	pub const key_down: u32 = 0x8c;
-	pub const set_focus: u32 = 0xf0;
-	pub const closing: u32 = 0xf8;
-	pub const opening: u32 = 0xfc;
-	pub const run: u32 = 0x110;
-	pub const end_modal: u32 = 0x114;
-	pub const refresh: u32 = 0x124;
-	pub const present: u32 = 0x128;
-	pub const focus: u32 = 0x130;
-	pub const reset: u32 = 0x170;
+	pub const OPEN: u32 = 0x04;
+	pub const CLOSE: u32 = 0x08;
+	pub const RESIZE: u32 = 0x0c;
+	pub const RELEASED: u32 = 0x10;
+	pub const PAINT: u32 = 0x58;
+	pub const KEY_DOWN: u32 = 0x8c;
+	pub const SET_FOCUS: u32 = 0xf0;
+	pub const CLOSING: u32 = 0xf8;
+	pub const OPENING: u32 = 0xfc;
+	pub const RUN: u32 = 0x110;
+	pub const END_MODAL: u32 = 0x114;
+	pub const REFRESH: u32 = 0x124;
+	pub const PRESENT: u32 = 0x128;
+	pub const FOCUS: u32 = 0x130;
+	pub const RESET: u32 = 0x170;
 }
 
 /// A surface as the window code passes one: one of the engine's (its
@@ -368,8 +368,8 @@ impl SurfaceAt {
 /// the loop where it answers 0.
 #[derive(Clone, Copy, Debug)]
 pub enum ModalPoll {
-	diplomacy_form_idle,
-	player_setup_animate,
+	DiplomacyFormIdle,
+	PlayerSetupAnimate,
 	/// A test's own poll.
 	#[cfg(test)]
 	Test(fn(&mut UiCx<'_>) -> u32),
@@ -380,8 +380,8 @@ impl ModalPoll {
 	pub const fn address(self) -> u32 {
 		use civ3_base::symbols::functions;
 		match self {
-			ModalPoll::diplomacy_form_idle => functions::diplomacy_form_idle,
-			ModalPoll::player_setup_animate => functions::player_setup_animate,
+			ModalPoll::DiplomacyFormIdle => functions::DIPLOMACY_FORM_IDLE,
+			ModalPoll::PlayerSetupAnimate => functions::PLAYER_SETUP_ANIMATE,
 			#[cfg(test)]
 			ModalPoll::Test(_) => 0,
 		}
@@ -389,12 +389,10 @@ impl ModalPoll {
 
 	pub fn call(self, cx: &mut UiCx<'_>) -> u32 {
 		match self {
-			ModalPoll::diplomacy_form_idle => {
+			ModalPoll::DiplomacyFormIdle => {
 				crate::diplomacy::diplomacy_window::diplomacy_form_idle(cx)
 			}
-			ModalPoll::player_setup_animate => {
-				crate::screens::player_setup::player_setup_animate(cx)
-			}
+			ModalPoll::PlayerSetupAnimate => crate::screens::player_setup::player_setup_animate(cx),
 			#[cfg(test)]
 			ModalPoll::Test(poll) => poll(cx),
 		}
@@ -405,8 +403,8 @@ impl ModalPoll {
 /// draws its title: the popups' and the game popup's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BackgroundHook {
-	game_popup_draw_title,
-	popup_paint_background,
+	GamePopupDrawTitle,
+	PopupPaintBackground,
 }
 civ3_base::pointer_layout!(BackgroundHook);
 
@@ -414,17 +412,17 @@ impl BackgroundHook {
 	pub const fn address(self) -> u32 {
 		use civ3_base::symbols::functions;
 		match self {
-			BackgroundHook::game_popup_draw_title => functions::game_popup_draw_title,
-			BackgroundHook::popup_paint_background => functions::popup_paint_background,
+			BackgroundHook::GamePopupDrawTitle => functions::GAME_POPUP_DRAW_TITLE,
+			BackgroundHook::PopupPaintBackground => functions::POPUP_PAINT_BACKGROUND,
 		}
 	}
 
 	pub fn call(self, cx: &mut UiCx<'_>, form: WindowId, text: &[u8], surface: SurfaceAt) {
 		match self {
-			BackgroundHook::game_popup_draw_title => {
+			BackgroundHook::GamePopupDrawTitle => {
 				crate::popup::game_popup_slots::game_popup_draw_title(cx, form, text, surface)
 			}
-			BackgroundHook::popup_paint_background => {
+			BackgroundHook::PopupPaintBackground => {
 				crate::controls::control_art::popup_paint_background(cx, form, text, surface)
 			}
 		}
@@ -465,7 +463,7 @@ pub struct Form {
 }
 
 impl Form {
-	pub const size: u32 = 0x574;
+	pub const SIZE: u32 = 0x574;
 }
 
 impl WindowClass for Form {

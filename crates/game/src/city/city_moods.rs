@@ -10,18 +10,18 @@ use crate::player::Player;
 use crate::state::game::player_in_game;
 use crate::state::{GameState, player, scenario};
 
-const player_count: i32 = 32;
+const PLAYER_COUNT: i32 = 32;
 // The war weariness toward a player (Player's unknown_cb0) past which its
 // unhappiness is doubled, whole and halved.
-const doubled_past: i32 = 120;
-const whole_past: i32 = 60;
-const halved_past: i32 = 30;
+const DOUBLED_PAST: i32 = 120;
+const WHOLE_PAST: i32 = 60;
+const HALVED_PAST: i32 = 30;
 // A government whose war weariness is its city's whole size, not half
 // (GOVT war_weariness 2, a democracy's).
-const whole_weariness: i32 = 2;
+const WHOLE_WEARINESS: i32 = 2;
 // The wonder flag of a wonder that reduces war weariness in all its
 // owner's cities.
-const wonder_reduces_weariness: u32 = 1 << 11;
+const WONDER_REDUCES_WEARINESS: u32 = 1 << 11;
 
 fn weariness(gs: &GameState, p: i32, other: i32) -> i32 {
 	player(gs, p as u32).unknown_cb0[other as usize]
@@ -43,7 +43,7 @@ impl City {
 	/// is a specialist content up to its owner's difficulty's content
 	/// citizens, the others unhappy, whom crowding counts.
 	pub fn set_base_moods(gs: &mut GameState, city: CityRef) {
-		gs.cities[city].unhappiness = [0; City::unhappy_causes as usize];
+		gs.cities[city].unhappiness = [0; City::UNHAPPY_CAUSES as usize];
 		let level = player(gs, u32::from(gs.cities[city].owner)).difficulty;
 		let limit = scenario::difficulty(gs, level).content_citizens;
 		let (mut content, mut unhappy) = (0, 0);
@@ -53,16 +53,16 @@ impl City {
 				&& has_mood(gs, z)
 			{
 				if content < limit {
-					gs.citizens[z].mood = Citizen::content;
+					gs.citizens[z].mood = Citizen::CONTENT;
 					content += 1;
 				} else {
-					gs.citizens[z].mood = Citizen::unhappy;
+					gs.citizens[z].mood = Citizen::UNHAPPY;
 					unhappy += 1;
 				}
 			}
 			i += 1;
 		}
-		let cause = &mut gs.cities[city].unhappiness[City::unhappy_crowding as usize];
+		let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_CROWDING as usize];
 		*cause = cause.wrapping_add(unhappy as u8);
 	}
 
@@ -72,7 +72,7 @@ impl City {
 	pub fn add_war_happiness(gs: &mut GameState, city: CityRef, unused: &mut i32, happy: &mut i32) {
 		let owner = i32::from(gs.cities[city].owner);
 		let mut faces = 0;
-		for j in 1..player_count {
+		for j in 1..PLAYER_COUNT {
 			if !player_in_game(gs, player(gs, j as u32).id)
 				|| !player(gs, owner as u32).is_at_war_with(j as u32)
 				|| weariness(gs, owner, j) >= 0
@@ -99,7 +99,7 @@ impl City {
 			return;
 		}
 		let mut faces = 0;
-		for j in 1..player_count {
+		for j in 1..PLAYER_COUNT {
 			if !player_in_game(gs, player(gs, j as u32).id)
 				|| !player(gs, owner as u32).is_at_war_with(j as u32)
 			{
@@ -109,15 +109,15 @@ impl City {
 			let mut v = 0;
 			if w > 0 {
 				let size = gs.cities[city].population.size;
-				v = if kind == whole_weariness {
+				v = if kind == WHOLE_WEARINESS {
 					size
 				} else {
 					size / 2
 				};
-				if w > doubled_past {
+				if w > DOUBLED_PAST {
 					v += v;
-				} else if w <= whole_past {
-					v = if w > halved_past { v / 2 } else { 0 };
+				} else if w <= WHOLE_PAST {
+					v = if w > HALVED_PAST { v / 2 } else { 0 };
 				}
 			}
 			faces += v;
@@ -128,7 +128,7 @@ impl City {
 			if City::has_improvement(gs, city, b, true) {
 				let tech = scenario::building(gs, b).obsolete_by;
 				if !(tech >= 0 && Player::has_tech(gs, owner, tech))
-					&& scenario::building(gs, b).flags & Building::reduces_war_weariness != 0
+					&& scenario::building(gs, b).flags & Building::REDUCES_WAR_WEARINESS != 0
 				{
 					police += 1;
 				}
@@ -140,7 +140,7 @@ impl City {
 		if reduced > 0 {
 			faces = (faces - reduced).max(0);
 		}
-		let wonders = Player::count_wonders_with_flag(gs, owner, wonder_reduces_weariness, None);
+		let wonders = Player::count_wonders_with_flag(gs, owner, WONDER_REDUCES_WEARINESS, None);
 		if wonders > 0 {
 			faces = (faces - wonders).max(0);
 		}
@@ -149,7 +149,7 @@ impl City {
 			faces = size;
 		}
 		*happy -= faces;
-		let cause = &mut gs.cities[city].unhappiness[City::unhappy_war_weariness as usize];
+		let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_WAR_WEARINESS as usize];
 		*cause = cause.wrapping_add(faces as u8);
 	}
 
@@ -188,7 +188,7 @@ impl City {
 			faces += 1;
 		}
 		*happy -= faces;
-		let cause = &mut gs.cities[city].unhappiness[City::unhappy_aggression as usize];
+		let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize];
 		*cause = cause.wrapping_add(faces as u8);
 	}
 
@@ -197,10 +197,10 @@ impl City {
 	/// faces, citizens of another race where they become unhappy, its
 	/// owner's where they stop being unhappy; then any. The number changed.
 	pub fn change_moods(gs: &mut GameState, city: CityRef, mut n: i32, from: i32, to: i32) -> i32 {
-		if from == Citizen::specialist || to == Citizen::specialist {
+		if from == Citizen::SPECIALIST || to == Citizen::SPECIALIST {
 			return 0;
 		}
-		if from == Citizen::resisting || to == Citizen::resisting {
+		if from == Citizen::RESISTING || to == Citizen::RESISTING {
 			return 0;
 		}
 		let race = player(gs, u32::from(gs.cities[city].owner)).race;
@@ -209,7 +209,7 @@ impl City {
 		while i <= gs.cities[city].citizens.last {
 			if n == 0
 				|| changed
-					>= i32::from(gs.cities[city].unhappiness[City::unhappy_aggression as usize])
+					>= i32::from(gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize])
 			{
 				break;
 			}
@@ -220,9 +220,9 @@ impl City {
 			};
 			let foreign = gs.citizens[z].race != race;
 			if !(if foreign {
-				to == Citizen::unhappy
+				to == Citizen::UNHAPPY
 			} else {
-				from == Citizen::unhappy
+				from == Citizen::UNHAPPY
 			}) {
 				continue;
 			}

@@ -7,7 +7,7 @@
 
 use std::fmt::Write as _;
 
-use civ3_base::literals::source::{str_civilopedia_file, str_pedia_icons};
+use civ3_base::literals::source::{STR_CIVILOPEDIA_FILE, STR_PEDIA_ICONS};
 use civ3_jgl::graphsy::Graphsy;
 
 use crate::civilopedia::Civilopedia;
@@ -217,9 +217,9 @@ fn pages(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
 			write!(line, " list {}", digest(cx, list)).unwrap();
 		}
 		if more > 0 {
-			Civilopedia::button(cx, id, Civilopedia::more_id);
+			Civilopedia::button(cx, id, Civilopedia::MORE_ID);
 			write!(line, " more {}", digest(cx, id)).unwrap();
-			Civilopedia::button(cx, id, Civilopedia::more_id);
+			Civilopedia::button(cx, id, Civilopedia::MORE_ID);
 		}
 		lines.push(line);
 	}
@@ -259,11 +259,11 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	let pottery = Civilopedia::find_key(cx, id, b"TECH_Pottery");
 	Civilopedia::show_entry(cx, id, pottery, 1);
 	state(cx, "pottery");
-	Civilopedia::button(cx, id, Civilopedia::next_id);
+	Civilopedia::button(cx, id, Civilopedia::NEXT_ID);
 	state(cx, "next");
-	Civilopedia::button(cx, id, Civilopedia::next_id);
+	Civilopedia::button(cx, id, Civilopedia::NEXT_ID);
 	state(cx, "next2");
-	Civilopedia::button(cx, id, Civilopedia::back_id);
+	Civilopedia::button(cx, id, Civilopedia::BACK_ID);
 	state(cx, "back");
 	Civilopedia::key_down(cx, id, 0, 0x25);
 	state(cx, "left");
@@ -271,9 +271,9 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	state(cx, "left2");
 	Civilopedia::key_down(cx, id, 0, 0x27);
 	state(cx, "right");
-	Civilopedia::button(cx, id, Civilopedia::forward_id);
+	Civilopedia::button(cx, id, Civilopedia::FORWARD_ID);
 	state(cx, "forward");
-	Civilopedia::button(cx, id, Civilopedia::backward_id);
+	Civilopedia::button(cx, id, Civilopedia::BACKWARD_ID);
 	state(cx, "backward");
 	Civilopedia::mouse_move(cx, id, 0x224 + 25, 0x180 + 40);
 	state(cx, "hover");
@@ -293,7 +293,7 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	let (mut widest, mut most) = (-1, -1);
 	for i in 0..pedia.count {
 		let e = pedia.entry(i).entry();
-		if e.kind == crate::civilopedia::CivilopediaEntry::tech && e.allowed_count > most {
+		if e.kind == crate::civilopedia::CivilopediaEntry::TECH && e.allowed_count > most {
 			most = e.allowed_count;
 			widest = i;
 		}
@@ -304,7 +304,7 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	state(cx, "rows");
 	Civilopedia::scroll_moved(cx, id, 1, 1);
 	state(cx, "columns");
-	Civilopedia::button(cx, id, Civilopedia::next_id);
+	Civilopedia::button(cx, id, Civilopedia::NEXT_ID);
 	state(cx, "next_tech");
 	Civilopedia::close_civilopedia(cx, id);
 	state(cx, "closed");
@@ -349,7 +349,7 @@ fn civilopedia_and_diplomacy_checks() {
 	let mut session = civ3_game::testing::load::Session::start();
 	assert_eq!(
 		session.load(b"Saves\\RuleTest\\test.SAV"),
-		civ3_game::save::load::loaded
+		civ3_game::save::load::LOADED
 	);
 	let (mut gs, mut es) = (session.gs, session.es);
 	let mut ui = Box::new(InterfaceState::new(&mut es));
@@ -378,7 +378,7 @@ fn civilopedia_and_diplomacy_checks() {
 
 	let id = cx.ui.civilopedia.id;
 	Civilopedia::construct(cx, id);
-	Civilopedia::read(cx, id, str_civilopedia_file, str_pedia_icons, 0);
+	Civilopedia::read(cx, id, STR_CIVILOPEDIA_FILE, STR_PEDIA_ICONS, 0);
 	let entry_lines = entries(cx, id);
 	let main = cx.ui.main_screen.id;
 	cx.ui

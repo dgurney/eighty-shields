@@ -48,7 +48,7 @@ pub struct ScienceAdvisor {
 }
 
 impl ScienceAdvisor {
-	pub const size: u32 = 0x2620;
+	pub const SIZE: u32 = 0x2620;
 
 	pub fn next_arrow(&self) -> Embedded<Button> {
 		self.arrows[0]

@@ -99,11 +99,11 @@ pub fn load(
 }
 
 /// The prefix of a child's lines of results on its output.
-const result_prefix: &str = "city-test: ";
+const RESULT_PREFIX: &str = "city-test: ";
 
 /// A child's line of results.
 pub fn report(line: &str) {
-	println!("{result_prefix}{line}");
+	println!("{RESULT_PREFIX}{line}");
 }
 
 /// Each of `saves` run in a child of its own of the test `test` (a game's
@@ -129,8 +129,8 @@ pub fn children(test: &str, variable: &str, saves: &[&str]) -> Vec<String> {
 			// libtest's line of the test's name runs on into the child's
 			// first line.
 			.filter_map(|line| {
-				line.find(result_prefix)
-					.map(|at| line[at + result_prefix.len()..].to_string())
+				line.find(RESULT_PREFIX)
+					.map(|at| line[at + RESULT_PREFIX.len()..].to_string())
 			})
 			.collect::<Vec<_>>()
 	};

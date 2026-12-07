@@ -15,7 +15,7 @@ use crate::map::map::{city_at, neighbor_offset};
 use crate::net::mp_object::MpObject;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
-use crate::source_literals::path_opposite;
+use crate::source_literals::PATH_OPPOSITE;
 use crate::state::map::tile_at;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, scenario};
@@ -23,13 +23,13 @@ use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef, find_unit};
 
 /// The fortified state, whose unit does not play its fortify animation.
-const fortified: i32 = Unit::fortified;
+const FORTIFIED: i32 = Unit::FORTIFIED;
 /// The sound of a city's defences hitting a ship (play_sound_effect's
 /// index).
-const coastal_fire_sound: u32 = 0x11;
+const COASTAL_FIRE_SOUND: u32 = 0x11;
 /// How long the screen waits after a battle it does not show (ms).
-const unseen_wait: i32 = 500;
-const neighbours: i32 = 8;
+const UNSEEN_WAIT: i32 = 500;
+const NEIGHBOURS: i32 = 8;
 
 fn has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 	Unit::has_ability(gs, u, ability as i32)
@@ -38,7 +38,7 @@ fn has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 /// Its bombard strength, but none for a cruise missile.
 fn bombard(gs: &GameState, u: UnitRef) -> i32 {
 	let b = scenario::unit_type(gs, gs.units[u].r#type).bombard_strength;
-	if b > 0 && !has(gs, u, UnitType::cruise_missile) {
+	if b > 0 && !has(gs, u, UnitType::CRUISE_MISSILE) {
 		b
 	} else {
 		0
@@ -58,7 +58,7 @@ fn exerts(gs: &mut GameState, u: UnitRef) -> bool {
 			return true;
 		}
 		if let Some(city) = city_at(gs, x, y)
-			&& class_of(gs, u) == UnitType::land
+			&& class_of(gs, u) == UnitType::LAND
 			&& City::is_walled_town(gs, city)
 		{
 			return true;
@@ -94,18 +94,18 @@ fn animate(cx: &mut Cx<'_>, by: UnitRef, u: UnitRef, to_x: i32, to_y: i32, facin
 	cx.gs.units[by].animation.direction = facing;
 	if !Fighter::shows_battle(cx, by, u, true) {
 		if !is_multiplayer(cx.gs) {
-			cx.ui.wait(cx.gs, cx.es, unseen_wait, false);
+			cx.ui.wait(cx.gs, cx.es, UNSEEN_WAIT, false);
 		}
 		return;
 	}
 	cx.ui.set_animating(true);
-	if cx.gs.units[by].state != fortified && art_has(cx, by, Animation::fortify) {
+	if cx.gs.units[by].state != FORTIFIED && art_has(cx, by, Animation::FORTIFY) {
 		if is_multiplayer(cx.gs) {
 			let tick = civ3_core::timer::milliseconds();
 			let id = cx.gs.units[by].id;
-			mp::queue_animation(cx.gs, id, Animation::fortify, -1, tick, !0, !0, !0, 0);
+			mp::queue_animation(cx.gs, id, Animation::FORTIFY, -1, tick, !0, !0, !0, 0);
 		} else {
-			cx.ui.play_unit(cx.gs, cx.es, by, Animation::fortify, false);
+			cx.ui.play_unit(cx.gs, cx.es, by, Animation::FORTIFY, false);
 		}
 	}
 	if is_multiplayer(cx.gs) {
@@ -113,7 +113,7 @@ fn animate(cx: &mut Cx<'_>, by: UnitRef, u: UnitRef, to_x: i32, to_y: i32, facin
 		MpObject::queue_animation(
 			cx.gs,
 			Some(by),
-			Animation::attack,
+			Animation::ATTACK,
 			-1,
 			1,
 			-1,
@@ -124,9 +124,9 @@ fn animate(cx: &mut Cx<'_>, by: UnitRef, u: UnitRef, to_x: i32, to_y: i32, facin
 			-1,
 		);
 	} else {
-		cx.ui.play_unit(cx.gs, cx.es, by, Animation::attack, false);
+		cx.ui.play_unit(cx.gs, cx.es, by, Animation::ATTACK, false);
 		cx.ui.set_animating(false);
-		cx.gs.units[by].animation.queued_kind = Animation::idle;
+		cx.gs.units[by].animation.queued_kind = Animation::IDLE;
 	}
 }
 
@@ -147,10 +147,10 @@ impl Fighter {
 			let left = Unit::max_hit_points(gs, u) - gs.units[u].damage;
 			clamp_int(left, 0, 9999)
 		};
-		if unit_class == UnitType::land && hit_points(cx.gs) <= 1 {
+		if unit_class == UnitType::LAND && hit_points(cx.gs) <= 1 {
 			return;
 		}
-		if unit_class == UnitType::sea && hit_points(cx.gs) <= 1 {
+		if unit_class == UnitType::SEA && hit_points(cx.gs) <= 1 {
 			return;
 		}
 
@@ -163,7 +163,7 @@ impl Fighter {
 		let mut best_city: Option<CityRef> = None;
 		let mut best_unit: Option<UnitRef> = None;
 		let mut facing = 0;
-		for n in 1..=neighbours {
+		for n in 1..=NEIGHBOURS {
 			neighbor_offset(n, &mut dx, &mut dy);
 			let map = &cx.gs.scenario.map;
 			let x = map.wrap_x(from_x + dx);
@@ -178,7 +178,7 @@ impl Fighter {
 			// A sea unit meets the ships of the water and the coastal cities
 			// around it, a land unit the land units of the land.
 			let mover = class_of(cx.gs, u);
-			if mover == UnitType::sea {
+			if mover == UnitType::SEA {
 				let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
 				if t.is_water() == 0 && !t.has_city() {
 					continue;
@@ -195,7 +195,7 @@ impl Fighter {
 						}
 					}
 				}
-			} else if mover != UnitType::land || cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0 {
+			} else if mover != UnitType::LAND || cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0 {
 				continue;
 			}
 			if !cx.gs.scenario.map.in_bounds(x, y) {
@@ -214,7 +214,7 @@ impl Fighter {
 						best = hit;
 						best_city = None;
 						best_unit = Some(v);
-						facing = path_opposite[n as usize];
+						facing = PATH_OPPOSITE[n as usize];
 					}
 				}
 				id = s.after(cx.gs);
@@ -240,7 +240,7 @@ impl Fighter {
 		let screen = cx.ui.screen_player();
 		if let Some(city) = best_city {
 			if i32::from(cx.gs.cities[city].owner) == screen || cx.gs.units[u].owner == screen {
-				play_sound_effect(cx, coastal_fire_sound);
+				play_sound_effect(cx, COASTAL_FIRE_SOUND);
 			}
 		} else if let Some(by) = best_unit
 			&& cx.gs.units[by].animation.holds_art != 0

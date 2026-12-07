@@ -19,7 +19,7 @@ use civ3_game::state::{GameState, find_city, find_unit, scenario};
 
 use crate::harness::{Harness, Record, RuleEdits, TestEntry, rule_test};
 
-const seed: u32 = 0x1357_9bdf;
+const SEED: u32 = 0x1357_9bdf;
 
 fn named(gs: &GameState, c: CityRef, name: &str) -> bool {
 	gs.cities[c].name.view() == name.as_bytes()
@@ -75,17 +75,17 @@ fn test_celebration(h: &mut Harness) {
 	);
 	let (niagara, chondote) = (niagara.unwrap(), chondote.unwrap());
 	let celebrate = |h: &mut Harness, name: &str, city: CityRef| {
-		let before = h.gs.cities[city].status & City::celebrating != 0;
-		let unhappy = City::citizens_in_mood(&h.gs, city, Citizen::unhappy);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		let before = h.gs.cities[city].status & City::CELEBRATING != 0;
+		let unhappy = City::citizens_in_mood(&h.gs, city, Citizen::UNHAPPY);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		City::celebration(&mut h.cx(), city);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
 			.add("population", c.population.size)
 			.add("unhappy", unhappy)
 			.add("before", before)
-			.add("after", c.status & City::celebrating != 0)
+			.add("after", c.status & City::CELEBRATING != 0)
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check(name, r);
@@ -95,7 +95,7 @@ fn test_celebration(h: &mut Harness) {
 	// Negative happiness can turn a content citizen unhappy before the
 	// celebration check (`civ3_game::city::city_yields`,
 	// recompute_happiness, spread).
-	let changed = City::change_moods(&mut h.gs, niagara, 1, Citizen::content, Citizen::unhappy);
+	let changed = City::change_moods(&mut h.gs, niagara, 1, Citizen::CONTENT, Citizen::UNHAPPY);
 	h.require(changed == 1, "One content citizen becomes unhappy");
 	celebrate(h, "ends_with_an_unhappy_citizen", niagara);
 }
@@ -108,23 +108,23 @@ fn test_civil_disorder(h: &mut Harness) {
 		"The unrest fixture has Tenochtitlan",
 	);
 	let city = city.unwrap();
-	let unhappy = City::citizens_in_mood(&h.gs, city, Citizen::unhappy);
+	let unhappy = City::citizens_in_mood(&h.gs, city, Citizen::UNHAPPY);
 	let disorder = |h: &mut Harness, name: &str, draw_seed: u32| {
-		let before = h.gs.cities[city].status & City::civil_disorder != 0;
+		let before = h.gs.cities[city].status & City::CIVIL_DISORDER != 0;
 		h.set_game_rng(draw_seed);
-		h.set_crt_rng(seed);
+		h.set_crt_rng(SEED);
 		City::disorder(&mut h.cx(), city);
 		let r = Record::new()
 			.add("before", before)
 			.add(
 				"after",
-				h.gs.cities[city].status & City::civil_disorder != 0,
+				h.gs.cities[city].status & City::CIVIL_DISORDER != 0,
 			)
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check(name, r);
 	};
-	disorder(h, "unhappy_outnumber_happy", seed);
+	disorder(h, "unhappy_outnumber_happy", SEED);
 	// 0x004bdff0 draws for damage only in ongoing disorder. This seed's
 	// first draw in 100 is 61 (random_int), above this scenario's chance.
 	h.require(
@@ -135,9 +135,9 @@ fn test_civil_disorder(h: &mut Harness) {
 	// Positive content faces move unhappy citizens to content before the
 	// upkeep checks disorder again (`civ3_game::city::city_yields`,
 	// recompute_happiness).
-	let changed = City::change_moods(&mut h.gs, city, unhappy, Citizen::unhappy, Citizen::content);
+	let changed = City::change_moods(&mut h.gs, city, unhappy, Citizen::UNHAPPY, Citizen::CONTENT);
 	h.require(changed == unhappy, "The unhappy citizens become content");
-	disorder(h, "moods_recover", seed);
+	disorder(h, "moods_recover", SEED);
 }
 
 fn test_disorder_damage(h: &mut Harness) {
@@ -162,13 +162,13 @@ fn test_disorder_damage(h: &mut Harness) {
 		// Unhappiness can move happy citizens straight to unhappy
 		// (`civ3_game::city::city_yields`, recompute_happiness, spread).
 		let size = h.gs.cities[city].population.size;
-		let changed = City::change_moods(&mut h.gs, city, size, Citizen::happy, Citizen::unhappy);
+		let changed = City::change_moods(&mut h.gs, city, size, Citizen::HAPPY, Citizen::UNHAPPY);
 		h.require(changed > 0, "The riot fixture's residents become unhappy");
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		City::disorder(&mut h.cx(), city);
 		City::celebration(&mut h.cx(), city);
 		h.require(
-			h.gs.cities[city].status & City::civil_disorder != 0,
+			h.gs.cities[city].status & City::CIVIL_DISORDER != 0,
 			"The city is in ongoing disorder",
 		);
 		let before: Vec<i32> = (0..h.gs.scenario.building_count)
@@ -177,7 +177,7 @@ fn test_disorder_damage(h: &mut Harness) {
 		// 0x004bdff0 rolls for damage before excluding the capital. Only
 		// non-capitals then draw building IDs and can lose an improvement.
 		h.set_game_rng(0);
-		h.set_crt_rng(seed);
+		h.set_crt_rng(SEED);
 		City::disorder(&mut h.cx(), city);
 		let lost: Vec<String> = before
 			.iter()
@@ -245,7 +245,7 @@ fn test_city_disease(h: &mut Harness) {
 	for id in 0..h.gs.scenario.terrain_count {
 		let at = id as u32 as usize;
 		let value = scenario::terrain(&h.gs, id).flags
-			& !(Terrain::causes_disease | Terrain::disease_cured);
+			& !(Terrain::CAUSES_DISEASE | Terrain::DISEASE_CURED);
 		flags.set(
 			h,
 			move |gs| &mut gs.scenario.terrains.as_mut().unwrap()[at].flags,
@@ -256,7 +256,7 @@ fn test_city_disease(h: &mut Harness) {
 	let turn = |h: &mut Harness, name: &str, rng: u32| {
 		let before = h.gs.cities[city].population.size;
 		h.set_game_rng(rng);
-		h.set_crt_rng(seed);
+		h.set_crt_rng(SEED);
 		City::disease(&mut h.cx(), city);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
@@ -268,22 +268,22 @@ fn test_city_disease(h: &mut Harness) {
 		h.check(name, r);
 	};
 	turn(h, "no_disease_terrain", 0);
-	terrain_at(&mut h.gs, at).flags |= Terrain::causes_disease | Terrain::disease_cured;
+	terrain_at(&mut h.gs, at).flags |= Terrain::CAUSES_DISEASE | Terrain::DISEASE_CURED;
 	let strengths = RuleEdits::new(h);
 	strengths.set(
 		h,
 		move |gs| &mut gs.scenario.terrains.as_mut().unwrap()[at].disease_strength,
-		Terrain::default_disease_strength,
+		Terrain::DEFAULT_DISEASE_STRENGTH,
 	);
 	h.require(
 		Player::has_tech(&h.gs, owner(&h.gs, city), 8),
 		"The city has the cure read by 0x004b45a0",
 	);
 	turn(h, "technology_cures_terrain", 0);
-	terrain_at(&mut h.gs, at).flags &= !Terrain::disease_cured;
+	terrain_at(&mut h.gs, at).flags &= !Terrain::DISEASE_CURED;
 	terrain_at(&mut h.gs, at).disease_strength = 0;
 	turn(h, "zero_strength", 0);
-	terrain_at(&mut h.gs, at).disease_strength = Terrain::default_disease_strength;
+	terrain_at(&mut h.gs, at).disease_strength = Terrain::DEFAULT_DISEASE_STRENGTH;
 	turn(h, "exposed_roll_misses", 0x10000);
 	// Zero hits the first exposure. On later turns population removal
 	// takes the first draw (0x004ba230). The next draw in 128 is 1
@@ -305,7 +305,7 @@ fn test_city_meltdown(h: &mut Harness) {
 				named(&h.gs, c, "Niagara Falls")
 					&& city.owner != 1
 					&& city.population.size > 3
-					&& city.status & City::civil_disorder == 0
+					&& city.status & City::CIVIL_DISORDER == 0
 			}),
 			"The rival city starts out of disorder",
 		);
@@ -320,10 +320,10 @@ fn test_city_meltdown(h: &mut Harness) {
 		}
 		if disorder {
 			let size = h.gs.cities[city].population.size;
-			City::change_moods(&mut h.gs, city, size, Citizen::happy, Citizen::unhappy);
+			City::change_moods(&mut h.gs, city, size, Citizen::HAPPY, Citizen::UNHAPPY);
 			City::disorder(&mut h.cx(), city);
 			h.require(
-				h.gs.cities[city].status & City::civil_disorder != 0,
+				h.gs.cities[city].status & City::CIVIL_DISORDER != 0,
 				"The rival city enters civil disorder",
 			);
 		}
@@ -345,7 +345,7 @@ fn test_city_meltdown(h: &mut Harness) {
 		let events = h.gs.game.nuclear_events;
 		let polluted = pollution(&h.gs);
 		h.set_game_rng(rng);
-		h.set_crt_rng(seed);
+		h.set_crt_rng(SEED);
 		// The city upkeep routine reaches 0x004b4970 after considering
 		// civil disorder. Its roll of 0 melts a plant and 61 spares it.
 		City::meltdown(&mut h.cx(), city);
@@ -427,7 +427,7 @@ fn test_unit_buildings(h: &mut Harness) {
 		}
 		let at = factory as u32 as usize;
 		let flags = RuleEdits::new(h);
-		let value = building_at(&mut h.gs, at).flags | Building::produces_unit;
+		let value = building_at(&mut h.gs, at).flags | Building::PRODUCES_UNIT;
 		flags.set(h, move |gs| &mut building_at(gs, at).flags, value);
 		let rules = RuleEdits::new(h);
 		rules.set(h, move |gs| &mut building_at(gs, at).unit_produced, rifle);
@@ -460,8 +460,8 @@ fn test_unit_buildings(h: &mut Harness) {
 		let existing: Vec<bool> = (0..=h.gs.unit_list.last)
 			.map(|id| find_unit(&h.gs, id).is_some())
 			.collect();
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		// Upkeep produces a unit on the second call only when the
 		// building is current and Madrid has any needed resources.
 		City::produce_units(&mut h.cx(), city);
@@ -516,7 +516,7 @@ fn test_border_claims(h: &mut Harness) {
 
 	// territory_stronger_claim compares the cities' own culture before
 	// consulting their founding dates and their owners' total culture.
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let first = Map::stronger_claim(&h.gs, Some(veii), Some(washington)).unwrap();
 	let reversed = Map::stronger_claim(&h.gs, Some(washington), Some(veii)).unwrap();
 	let gs = &*h.gs;
@@ -535,7 +535,7 @@ fn test_border_claims(h: &mut Harness) {
 	h.check("rival_cities", r);
 
 	let claimant = |h: &mut Harness, name: &str, x: i32, y: i32| {
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let r = Record::new()
 			.add("x", x)
 			.add("y", y)
@@ -573,8 +573,8 @@ fn test_culture_opinion(h: &mut Harness) {
 		("more", 200, 100),
 		("fraction", 199, 200),
 	] {
-		h.set_game_rng(seed);
-		let receiver = civ3_base::symbols::globals::unknown_00a2a7e8;
+		h.set_game_rng(SEED);
+		let receiver = civ3_base::symbols::globals::UNKNOWN_00A2A7E8;
 		let result = opinion(&mut h.gs, receiver, mine, theirs);
 		let r = Record::new()
 			.add("opinion", result)
@@ -596,7 +596,7 @@ fn test_growth_limit(h: &mut Harness) {
 	// (`civ3_game::city::city_growth`, city_grow). This is the same setting
 	// its dialog offers.
 	h.gs.game.preferences |= 0x40_0000;
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let initial_size = h.gs.cities[city].population.size;
 	let initial_food = h.gs.cities[city].food;
 	City::grow(&mut h.cx(), city);
@@ -613,7 +613,7 @@ fn test_growth_limit(h: &mut Harness) {
 	City::add_or_remove_improvement(&mut h.cx(), city, required, 1, 1);
 	let lifted = City::requires_improvement_to_grow(&mut h.gs, city) == -1;
 	h.require(lifted, "Aqueduct lifts the growth limit");
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	City::grow(&mut h.cx(), city);
 	let c = &h.gs.cities[city];
 	let r = Record::new()
@@ -631,7 +631,7 @@ fn test_city_costs(h: &mut Harness) {
 			continue;
 		};
 		let name = format!("city_{i}");
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let population = City::pollution_from_population(&mut h.gs, city);
 		let buildings = City::pollution_from_buildings(&mut h.gs, city);
 		let r = Record::new()
@@ -642,7 +642,7 @@ fn test_city_costs(h: &mut Harness) {
 		h.check_in("city_pollution_from_population", "0x004b1a50", &name, r);
 		// This is the AI city-turn caller's reason
 		// (`civ3_game::ai::ai_city_slots`).
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let citizens = City::hurry_citizens(&mut h.gs, city, 0);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
@@ -655,7 +655,7 @@ fn test_city_costs(h: &mut Harness) {
 		// The result for other cities is decided without a confirmation
 		// dialog (`civ3_game::city::city_hurry`, city_can_hurry).
 		if h.gs.cities[city].owner != 1 {
-			h.set_game_rng(seed);
+			h.set_game_rng(SEED);
 			let can_hurry = City::can_hurry(&mut h.cx(), city, 0);
 			let r = Record::new()
 				.add("can_hurry", can_hurry)
@@ -664,7 +664,7 @@ fn test_city_costs(h: &mut Harness) {
 		}
 		// This recalculates the per-turn contribution of the saved city's
 		// wonders and other buildings (`civ3_game::city::city_culture`).
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		City::recompute_culture_income(&mut h.gs, city);
 		let r = Record::new()
 			.add("culture_income", h.gs.cities[city].culture_income)
@@ -685,23 +685,23 @@ fn test_yields_and_moods(h: &mut Harness) {
 		if h.gs.cities[city].owner != 1 {
 			continue;
 		}
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		City::recompute_yields_and_happiness(&mut h.gs, city);
 		// Both yields and citizen moods decide the city's next turn
 		// (`civ3_game::city::city_yields`,
 		// city_recompute_yields_and_happiness).
 		let gs = &*h.gs;
-		let happy = City::citizens_in_mood(gs, city, Citizen::happy);
-		let content = City::citizens_in_mood(gs, city, Citizen::content);
-		let unhappy = City::citizens_in_mood(gs, city, Citizen::unhappy);
+		let happy = City::citizens_in_mood(gs, city, Citizen::HAPPY);
+		let content = City::citizens_in_mood(gs, city, Citizen::CONTENT);
+		let unhappy = City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
 		let name = format!("city_{id}");
 		let y = &gs.cities[city].yields;
 		let r = Record::new()
-			.add("food", y[City::food_surplus as usize])
-			.add("shields", y[City::shields_net as usize])
-			.add("tax", y[City::tax as usize])
-			.add("science", y[City::science as usize])
-			.add("luxury", y[City::luxury as usize])
+			.add("food", y[City::FOOD_SURPLUS as usize])
+			.add("shields", y[City::SHIELDS_NET as usize])
+			.add("tax", y[City::TAX as usize])
+			.add("science", y[City::SCIENCE as usize])
+			.add("luxury", y[City::LUXURY as usize])
 			.add("happy", happy)
 			.add("content", content)
 			.add("unhappy", unhappy)
@@ -709,7 +709,7 @@ fn test_yields_and_moods(h: &mut Harness) {
 		h.check(&name, r);
 		// The shield and commerce routines hand the gross tile yield
 		// to city_compute_corrupted_yield with their own reduction flags.
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let commerce = h.gs.cities[city].tile_yields[2];
 		let normal = City::corrupted_yield(&mut h.gs, city, commerce, false);
 		let reduced = City::corrupted_yield(&mut h.gs, city, commerce, true);
@@ -828,7 +828,7 @@ fn test_citizen_nationality(h: &mut Harness) {
 		if population < 1 || (!only_nationals && !only_foreign) {
 			continue;
 		}
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		// The original uses the actual citizen list and compares its
 		// citizens' races to the current owner's race
 		// (`civ3_game::city::citizens`).
@@ -849,7 +849,7 @@ fn test_citizen_nationality(h: &mut Harness) {
 			// A captured city's next natural growth adds a citizen of its
 			// current owner (`civ3_game::city::city_growth`, city_grow).
 			City::add_population(&mut h.gs, city, 1, -1);
-			h.set_game_rng(seed);
+			h.set_game_rng(SEED);
 			let mixed = City::nationals_share(&mut h.gs, city);
 			let r = Record::new()
 				.add("population", h.gs.cities[city].population.size)
@@ -878,18 +878,18 @@ fn test_production_estimates(h: &mut Harness) {
 		};
 		let c = &h.gs.cities[city];
 		let (r#type, order) = (c.order.r#type, c.order.id);
-		if r#type != City::improvement && r#type != City::unit {
+		if r#type != City::IMPROVEMENT && r#type != City::UNIT {
 			continue;
 		}
-		let shields = c.yields[City::shields_net as usize];
+		let shields = c.yields[City::SHIELDS_NET as usize];
 		let name;
 		if shields <= 0 && !no_output {
 			name = "no_shield_income";
 			no_output = true;
-		} else if shields > 0 && c.shields > 0 && r#type == City::improvement && !improvement {
+		} else if shields > 0 && c.shields > 0 && r#type == City::IMPROVEMENT && !improvement {
 			name = "improvement_with_stored_shields";
 			improvement = true;
-		} else if shields > 0 && c.shields > 0 && r#type == City::unit && !unit {
+		} else if shields > 0 && c.shields > 0 && r#type == City::UNIT && !unit {
 			name = "unit_with_stored_shields";
 			unit = true;
 		} else {
@@ -898,7 +898,7 @@ fn test_production_estimates(h: &mut Harness) {
 		// The production picker asks for dates out of the same order both
 		// with and without saved progress
 		// (`civ3_game::city::city_production`).
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let full = City::turns_to_build(&mut h.gs, city, r#type, order, false);
 		let remaining = City::turns_to_build(&mut h.gs, city, r#type, order, true);
 		let r = Record::new()
@@ -925,7 +925,7 @@ fn test_draft(h: &mut Harness) {
 		if h.gs.cities[city].owner != 1 {
 			continue;
 		}
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		if City::can_draft(&mut h.gs, city, None) {
 			if eligible.is_none() {
 				eligible = Some(city);
@@ -942,7 +942,7 @@ fn test_draft(h: &mut Harness) {
 		"The save has cities on both sides of draft eligibility",
 	);
 	let (eligible, ineligible) = (eligible.unwrap(), ineligible.unwrap());
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let rejected = City::draft(&mut h.cx(), ineligible);
 	let c = &h.gs.cities[ineligible];
 	let r = Record::new()
@@ -955,7 +955,7 @@ fn test_draft(h: &mut Harness) {
 	// The cityscreen replay drafts from this save. city_draft creates
 	// an experience-zero unit before consuming a citizen of the city
 	// owner's race and adding draft unhappiness (0x004b4f70).
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let units = &h.gs.unit_list;
 	let next_id = if units.free_count > 0 {
 		units.free_head
@@ -1006,7 +1006,7 @@ fn test_hurry_price(h: &mut Harness) {
 		}
 		// City pay-hurry computes four gold per remaining shield. The AI
 		// discounts that cost by the rush reason (0x004b50a0, 0x004b5ca0).
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let early = City::hurry_price(&mut h.gs, city, 24, 0, 1);
 		let cheap = City::hurry_price(&mut h.gs, city, 24, 0, 2);
 		let high = City::hurry_price(&mut h.gs, city, 24, 0, 5);
@@ -1031,21 +1031,21 @@ fn test_hurry_payments(h: &mut Harness) {
 	let cases = [
 		(
 			"government_forbids_hurry",
-			Government::no_hurrying,
+			Government::NO_HURRYING,
 			1000,
 			false,
 		),
-		("paid_hurry_treasury_empty", Government::paid, 0, false),
-		("paid_hurry_spends_gold", Government::paid, 1000, false),
+		("paid_hurry_treasury_empty", Government::PAID, 0, false),
+		("paid_hurry_spends_gold", Government::PAID, 1000, false),
 		(
 			"forced_labor_spends_population",
-			Government::forced_labor,
+			Government::FORCED_LABOR,
 			1000,
 			false,
 		),
 		(
 			"disordered_city_cannot_hurry",
-			Government::forced_labor,
+			Government::FORCED_LABOR,
 			1000,
 			true,
 		),
@@ -1059,7 +1059,7 @@ fn test_hurry_payments(h: &mut Harness) {
 				named(&h.gs, c, "Niagara Falls")
 					&& city.population.size >= 4
 					&& h.gs.game.human_players & (1u32 << city.owner) == 0
-					&& city.status & City::civil_disorder == 0
+					&& city.status & City::CIVIL_DISORDER == 0
 			}),
 			"The saved AI city is large enough and starts out of disorder",
 		);
@@ -1076,7 +1076,7 @@ fn test_hurry_payments(h: &mut Harness) {
 		let mut order = -1;
 		for id in 0..h.gs.scenario.unit_type_count {
 			let t = scenario::unit_type(&h.gs, id);
-			if t.population_cost != 0 || t.defence < 1 || t.unit_class != UnitType::land {
+			if t.population_cost != 0 || t.defence < 1 || t.unit_class != UnitType::LAND {
 				continue;
 			}
 			if !City::can_build_unit(&mut h.gs, city, id, true, 0, 0) {
@@ -1089,7 +1089,7 @@ fn test_hurry_payments(h: &mut Harness) {
 			break;
 		}
 		h.require(order >= 0, "The city has a buildable ordinary defender");
-		City::set_production(&mut h.cx(), city, City::unit, order, 0);
+		City::set_production(&mut h.cx(), city, City::UNIT, order, 0);
 		let cost = City::order_cost(&mut h.gs, city);
 		// A city's stored production can reach one shield short of the
 		// order. A deal can spend the owner's last gold (0x004c2350).
@@ -1097,10 +1097,10 @@ fn test_hurry_payments(h: &mut Harness) {
 		h.gs.players[owner_id as usize].set_treasury(treasury);
 		if disorder {
 			let size = h.gs.cities[city].population.size;
-			City::change_moods(&mut h.gs, city, size, Citizen::happy, Citizen::unhappy);
+			City::change_moods(&mut h.gs, city, size, Citizen::HAPPY, Citizen::UNHAPPY);
 			City::disorder(&mut h.cx(), city);
 			h.require(
-				h.gs.cities[city].status & City::civil_disorder != 0,
+				h.gs.cities[city].status & City::CIVIL_DISORDER != 0,
 				"The city enters civil disorder",
 			);
 		}
@@ -1142,7 +1142,7 @@ fn test_culture_flip(h: &mut Harness) {
 		);
 		let city = city.unwrap();
 		let owner_id = owner(&h.gs, city);
-		for id in 2..Player::count as i32 {
+		for id in 2..Player::COUNT as i32 {
 			if id != owner_id && h.gs.game.player_bits & (1 << id) != 0 {
 				h.ui.set_screen_player(id);
 				break;
@@ -1170,11 +1170,11 @@ fn test_culture_flip(h: &mut Harness) {
 
 fn test_production_completion(h: &mut Harness) {
 	for (name, kind, finish) in [
-		("unit_in_progress", City::unit, false),
-		("unit_completed", City::unit, true),
-		("improvement_completed", City::improvement, true),
+		("unit_in_progress", City::UNIT, false),
+		("unit_completed", City::UNIT, true),
+		("improvement_completed", City::IMPROVEMENT, true),
 	] {
-		h.load_save(if kind == City::unit {
+		h.load_save(if kind == City::UNIT {
 			"saves/benchmark_civ3complete.SAV"
 		} else {
 			"saves/rome_borders_buildings.SAV"
@@ -1183,12 +1183,12 @@ fn test_production_completion(h: &mut Harness) {
 		h.require(city.is_some(), "The saved rival city is present");
 		let city = city.unwrap();
 		let owner_id = owner(&h.gs, city);
-		let rate = h.gs.cities[city].yields[City::shields_net as usize];
+		let rate = h.gs.cities[city].yields[City::SHIELDS_NET as usize];
 		let mut order = -1;
-		if kind == City::unit {
+		if kind == City::UNIT {
 			for id in 0..h.gs.scenario.unit_type_count {
 				let t = scenario::unit_type(&h.gs, id);
-				if t.population_cost != 0 || t.defence < 1 || t.unit_class != UnitType::land {
+				if t.population_cost != 0 || t.defence < 1 || t.unit_class != UnitType::LAND {
 					continue;
 				}
 				if !City::can_build_unit(&mut h.gs, city, id, true, 0, 0) {
@@ -1203,7 +1203,7 @@ fn test_production_completion(h: &mut Harness) {
 		} else {
 			for id in 0..h.gs.scenario.building_count {
 				let b = scenario::building(&h.gs, id);
-				if b.characteristics & (Building::wonder | Building::small_wonder) != 0 {
+				if b.characteristics & (Building::WONDER | Building::SMALL_WONDER) != 0 {
 					continue;
 				}
 				if b.spaceship_part >= 0 || City::has_improvement(&h.gs, city, id, true) {
@@ -1226,7 +1226,7 @@ fn test_production_completion(h: &mut Harness) {
 		// city_do_production adds net shields before attempting to finish
 		// the current order (0x004b9950). Start one turn short or empty.
 		City::set_shields(&mut h.gs, city, if finish { cost - rate } else { 0 });
-		let unit = kind == City::unit;
+		let unit = kind == City::UNIT;
 		let counts = |gs: &GameState| {
 			i32::from(
 				gs.players[owner_id as usize]
@@ -1236,8 +1236,8 @@ fn test_production_completion(h: &mut Harness) {
 			)
 		};
 		let before = if unit { counts(&h.gs) } else { 0 };
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		City::do_production(&mut h.cx(), city);
 		let completed = if unit {
 			counts(&h.gs) - before
@@ -1265,7 +1265,7 @@ fn test_recycling_sale(h: &mut Harness) {
 		let city = city_at(&h.gs, 50, 58);
 		h.require(
 			city.is_some_and(|c| {
-				named(&h.gs, c, "Veii") && h.gs.cities[c].order.r#type == City::unit
+				named(&h.gs, c, "Veii") && h.gs.cities[c].order.r#type == City::UNIT
 			}),
 			"Veii is producing a unit",
 		);
@@ -1292,7 +1292,7 @@ fn test_recycling_sale(h: &mut Harness) {
 		// cost and marks the sale when it adds shields (0x004b3400).
 		let before_shields = if nearly_complete { order_cost - 1 } else { 0 };
 		City::set_shields(&mut h.gs, city, before_shields);
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		City::sell_improvement(&mut h.cx(), city, temple, 1);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
@@ -1336,7 +1336,7 @@ fn test_wonder_golden_age(h: &mut Harness) {
 		(0..gs.scenario.building_count)
 			.find(|&b| {
 				let building = scenario::building(gs, b);
-				building.characteristics & Building::wonder != 0
+				building.characteristics & Building::WONDER != 0
 					&& building.name.view() == name.as_bytes()
 			})
 			.unwrap_or(-1)

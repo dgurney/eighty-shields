@@ -48,7 +48,7 @@ use crate::tile_effect::{TileEffect, TileEffectRef};
 use crate::trade_net::TradeNet;
 use crate::tutorial::Tutorial;
 use crate::unit::{TileUnits, Unit, UnitRef};
-use crate::unit_state::flak_slots;
+use crate::unit_state::FLAK_SLOTS;
 
 /// A `T[N]` field of any length: the array, with `Default` (the zeroed heap
 /// and frames) for lengths past the standard library's 32, and the array's
@@ -164,21 +164,21 @@ pub struct TilePlace {
 /// scenario's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MapPlace {
-	scenario,
+	Scenario,
 }
 
 /// The popups' hook of their choices' sounds (`popup_choices_hook`), by the
 /// function's original address: the one the sound set-up installs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PopupChoicesHook {
-	unit_sound_event,
+	UnitSoundEvent,
 }
 civ3_base::pointer_layout!(PopupChoicesHook);
 
 impl PopupChoicesHook {
 	pub const fn address(self) -> u32 {
 		match self {
-			PopupChoicesHook::unit_sound_event => civ3_base::symbols::functions::unit_sound_event,
+			PopupChoicesHook::UnitSoundEvent => civ3_base::symbols::functions::UNIT_SOUND_EVENT,
 		}
 	}
 }
@@ -214,10 +214,10 @@ pub struct GameState {
 	/// in the tiles' arena so that a lookup always names a tile.
 	pub dummy_tile: TileRef,
 	pub tile_map: Option<MapPlace>,
-	pub palaces: [Palace; Palace::count as usize],
+	pub palaces: [Palace; Palace::COUNT as usize],
 	pub path_finder: PathFinder,
 	/// The 32 players, constructed in place by a static initialiser.
-	pub players: Box<[Player; Player::count as usize]>,
+	pub players: Box<[Player; Player::COUNT as usize]>,
 	pub replay: Replay,
 	/// Where the loader keeps the header's fields: the format of the saved
 	/// game last loaded (the writer sets the current one), and the game's
@@ -242,7 +242,7 @@ pub struct GameState {
 	/// by id.
 	pub unit_list: UnitList,
 	pub tile_units: TileUnits,
-	pub flak_units: [Option<UnitRef>; flak_slots as usize],
+	pub flak_units: [Option<UnitRef>; FLAK_SLOTS as usize],
 	pub stealth_target_candidates: Vec<i32>,
 	pub sound_system: u16,
 	pub remarks_on: u32,
@@ -300,7 +300,7 @@ pub struct GameState {
 	pub campaign_labels_loaded: u8,
 	pub saved_search_folder: FixedString<0x100>,
 	pub start_pending: i32,
-	pub nuke_victims: [u8; Player::count as usize],
+	pub nuke_victims: [u8; Player::COUNT as usize],
 	pub advisor_city: Option<CityRef>,
 	pub teleport_x: i32,
 	pub teleport_y: i32,
@@ -430,22 +430,22 @@ impl GameState {
 			tutorial: Tutorial::default(),
 			unit_list: UnitList::default(),
 			tile_units: TileUnits::default(),
-			flak_units: [None; flak_slots as usize],
+			flak_units: [None; FLAK_SLOTS as usize],
 			stealth_target_candidates: Vec::new(),
 			sound_system: 0,
 			remarks_on: 1,
 			remark_groups_enabled: 0,
 			remark_group_count: 1,
 			remark_group_names: std::array::from_fn(|i| {
-				(i == 0).then_some(image_strings::str_remark_group_main_text)
+				(i == 0).then_some(image_strings::STR_REMARK_GROUP_MAIN_TEXT)
 			}),
-			remark_group_main: image_strings::str_remark_group_main_text,
-			save_extension: image_strings::str_save_extension_text,
-			tutorial_file: image_strings::str_tutorial_txt,
+			remark_group_main: image_strings::STR_REMARK_GROUP_MAIN_TEXT,
+			save_extension: image_strings::STR_SAVE_EXTENSION_TEXT,
+			tutorial_file: image_strings::STR_TUTORIAL_TXT,
 			nearest_city_distance: 0,
 			nearest_city_steps: 0,
 			unknown_00a2a7e8: 0,
-			prefs_file: image_strings::str_prefs_file_text,
+			prefs_file: image_strings::STR_PREFS_FILE_TEXT,
 			interface_sounds,
 			menu_music,
 			credits_music,
@@ -476,7 +476,7 @@ impl GameState {
 			campaign_labels_loaded: 0,
 			saved_search_folder: FixedString::new(),
 			start_pending: 0,
-			nuke_victims: [0; Player::count as usize],
+			nuke_victims: [0; Player::COUNT as usize],
 			advisor_city: None,
 			teleport_x: 0,
 			teleport_y: 0,
@@ -487,13 +487,13 @@ impl GameState {
 			loaded_labels_path: FixedString::new(),
 			deferred_deletions_destroyed: 0,
 			remark_return_address: 0,
-			remark_output: RemarkOutput::remark_output_debug_string,
+			remark_output: RemarkOutput::RemarkOutputDebugString,
 			citizen_list_capacity: 8,
-			tutorial_key_civil_disorder: image_strings::str_tutorial_keys_15,
+			tutorial_key_civil_disorder: image_strings::STR_TUTORIAL_KEYS_15,
 			escort_turns: 4,
 			exit_destroyers: Vec::new(),
 			resolved_before_scenario: FixedString::new(),
-			multiplayer_state: LayerState::layer_none,
+			multiplayer_state: LayerState::LayerNone,
 			mp_object: Box::default(),
 			back_to_menu: 0,
 			enemy_scans: EnemyScans::default(),
@@ -586,7 +586,7 @@ pub mod labels {
 	use civ3_engine::state::EngineState;
 
 	use super::GameState;
-	use crate::labels::original_pointer_size;
+	use crate::labels::ORIGINAL_POINTER_SIZE;
 
 	/// A label's text by its byte offset in the labels' table, as the text
 	/// buffer's check_ptr gives it.
@@ -594,7 +594,7 @@ pub mod labels {
 		let line = gs
 			.text_labels
 			.as_ref()
-			.and_then(|labels| labels[(offset / original_pointer_size) as i32 as usize]);
+			.and_then(|labels| labels[(offset / ORIGINAL_POINTER_SIZE) as i32 as usize]);
 		es.text_buffer
 			.check_ptr(line)
 			.map(|text| es.text_buffer.text(text))

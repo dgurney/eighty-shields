@@ -46,9 +46,9 @@ pub type MapBuildingRef = Handle<MapBuilding>;
 /// The record's block of a colony, an outpost, a radar tower and a victory
 /// location: from its id to the owner's dword (a victory location's last
 /// field, which its place sets -1).
-pub const map_building_block: SavedRange = saved!(MapBuilding, "id", "owner_word");
+pub const MAP_BUILDING_BLOCK: SavedRange = saved!(MapBuilding, "id", "owner_word");
 /// An airbase's runs to the dword of `airlifted`.
-pub const airbase_block: SavedRange = saved!(MapBuilding, "id", "airlifted", 4);
+pub const AIRBASE_BLOCK: SavedRange = saved!(MapBuilding, "id", "airlifted", 4);
 
 /// The fields in declared order, the unions' by their declared members.
 impl Visit for MapBuilding {
@@ -98,24 +98,24 @@ impl MapBuilding {
 /// airfield, the radar tower, the outpost and victory_location
 /// (tile::Improvement).
 pub mod improvement {
-	pub const river: i32 = 0;
-	pub const goody_hut: i32 = 1;
-	pub const camp: i32 = 2;
-	pub const fortress: i32 = 3;
-	pub const irrigation: i32 = 4;
-	pub const mine: i32 = 5;
-	pub const railroad: i32 = 6;
-	pub const road: i32 = 7;
-	pub const pollution: i32 = 8;
-	pub const feature_19: i32 = 9;
-	pub const colony: i32 = 10;
-	pub const airfield: i32 = 11;
-	pub const radar: i32 = 12;
-	pub const outpost: i32 = 13;
-	pub const barricade: i32 = 14;
-	pub const victory_location: i32 = 15;
-	pub const unknown_24: i32 = 16;
-	pub const craters: i32 = 17;
+	pub const RIVER: i32 = 0;
+	pub const GOODY_HUT: i32 = 1;
+	pub const CAMP: i32 = 2;
+	pub const FORTRESS: i32 = 3;
+	pub const IRRIGATION: i32 = 4;
+	pub const MINE: i32 = 5;
+	pub const RAILROAD: i32 = 6;
+	pub const ROAD: i32 = 7;
+	pub const POLLUTION: i32 = 8;
+	pub const FEATURE_19: i32 = 9;
+	pub const COLONY: i32 = 10;
+	pub const AIRFIELD: i32 = 11;
+	pub const RADAR: i32 = 12;
+	pub const OUTPOST: i32 = 13;
+	pub const BARRICADE: i32 = 14;
+	pub const VICTORY_LOCATION: i32 = 15;
+	pub const UNKNOWN_24: i32 = 16;
+	pub const CRATERS: i32 = 17;
 }
 
 #[cfg(test)]
@@ -146,11 +146,11 @@ mod tests {
 			("airlifted", 0x30, 1),
 		]);
 		assert_eq!(
-			(map_building_block.file_first, map_building_block.size()),
+			(MAP_BUILDING_BLOCK.file_first, MAP_BUILDING_BLOCK.size()),
 			(0x20, 0x10)
 		);
 		assert_eq!(
-			(airbase_block.file_first, airbase_block.size()),
+			(AIRBASE_BLOCK.file_first, AIRBASE_BLOCK.size()),
 			(0x20, 0x14)
 		);
 		let mut b = MapBuilding {

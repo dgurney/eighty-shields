@@ -2,7 +2,7 @@
 //! animator, which only the animator calls and which reads the animator's
 //! marker.
 
-use civ3_base::literals::source::float_half;
+use civ3_base::literals::source::FLOAT_HALF;
 use civ3_engine::animation::Animation;
 use civ3_engine::unit_art::UnitArt;
 use civ3_game::biq::unit_type::UnitType;
@@ -43,7 +43,7 @@ impl UnitArtSteps for UnitArt {
 		animations: &[AnimationAt],
 	) {
 		let seconds = f64::from(f32::from_bits(seconds_bits));
-		let half = f64::from(float_half);
+		let half = f64::from(FLOAT_HALF);
 		// fcom sets C0|C3 for <= or unordered (NaN), keeping the incoming
 		// bits.
 		let art = &mut cx.es.unit_art;
@@ -64,9 +64,9 @@ impl UnitArtSteps for UnitArt {
 			}
 			if cx.gs.units[u].animation.holds_art != 0 {
 				let step = cx.es.unit_art.step_bits();
-				Animation::update(cx, AnimationAt::unit(u), step);
+				Animation::update(cx, AnimationAt::Unit(u), step);
 			}
-			if !Unit::has_ability(cx.gs, u, UnitType::army as i32) {
+			if !Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
 				continue;
 			}
 			let left = Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage;
@@ -80,7 +80,7 @@ impl UnitArtSteps for UnitArt {
 			match find_unit(cx.gs, top) {
 				Some(defender) if cx.gs.units[defender].animation.holds_art != 0 => {
 					let step = cx.es.unit_art.step_bits();
-					Animation::update(cx, AnimationAt::unit(defender), step);
+					Animation::update(cx, AnimationAt::Unit(defender), step);
 				}
 				_ => cx.gs.units[u].army_top_defender = -1,
 			}
@@ -102,19 +102,19 @@ pub(crate) fn holds_art(cx: &UiCx<'_>, at: AnimationAt) -> bool {
 /// The animation at its place.
 pub(crate) fn animation<'a>(cx: &'a UiCx<'_>, at: AnimationAt) -> &'a Animation {
 	match at {
-		AnimationAt::unit(u) => &cx.gs.units[u].animation,
-		AnimationAt::tile_effect(e) => &cx.gs.tile_effect_arena[e].animation,
-		AnimationAt::city(c) => &cx.gs.cities[c].animation,
-		AnimationAt::engine(h) => &cx.es.animations[h],
+		AnimationAt::Unit(u) => &cx.gs.units[u].animation,
+		AnimationAt::TileEffect(e) => &cx.gs.tile_effect_arena[e].animation,
+		AnimationAt::City(c) => &cx.gs.cities[c].animation,
+		AnimationAt::Engine(h) => &cx.es.animations[h],
 	}
 }
 
 /// The animation at its place, to change.
 pub(crate) fn animation_mut<'a>(cx: &'a mut UiCx<'_>, at: AnimationAt) -> &'a mut Animation {
 	match at {
-		AnimationAt::unit(u) => &mut cx.gs.units[u].animation,
-		AnimationAt::tile_effect(e) => &mut cx.gs.tile_effect_arena[e].animation,
-		AnimationAt::city(c) => &mut cx.gs.cities[c].animation,
-		AnimationAt::engine(h) => &mut cx.es.animations[h],
+		AnimationAt::Unit(u) => &mut cx.gs.units[u].animation,
+		AnimationAt::TileEffect(e) => &mut cx.gs.tile_effect_arena[e].animation,
+		AnimationAt::City(c) => &mut cx.gs.cities[c].animation,
+		AnimationAt::Engine(h) => &mut cx.es.animations[h],
 	}
 }

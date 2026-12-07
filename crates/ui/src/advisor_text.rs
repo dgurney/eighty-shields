@@ -13,7 +13,7 @@ use crate::state::UiCx;
 use civ3_engine::pcx::Surface;
 
 /// Black, without a shadow.
-pub const black: u32 = 0x80000000;
+pub const BLACK: u32 = 0x80000000;
 
 pub fn temp_clear(cx: &mut UiCx<'_>) {
 	cx.es.temp_str.data_mut()[0] = 0;
@@ -60,7 +60,7 @@ pub fn style(cx: &mut UiCx<'_>, surface: SurfaceAt, rgb: u32) {
 }
 
 pub fn style_black(cx: &mut UiCx<'_>, surface: SurfaceAt) {
-	style(cx, surface, black);
+	style(cx, surface, BLACK);
 }
 
 pub fn set_font(cx: &mut UiCx<'_>, surface: SurfaceAt, f: Option<DrawingFontRef>) {

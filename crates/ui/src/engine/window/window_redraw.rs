@@ -139,7 +139,7 @@ pub fn windows_redraw(cx: &mut UiCx<'_>, rect: Option<&mut UiRect>, from: Option
 		if Window::shown(cx, window) == 0 {
 			continue;
 		}
-		if cx.ui.windows.window(window).style & Window::child != 0 {
+		if cx.ui.windows.window(window).style & Window::CHILD != 0 {
 			dispatch::paint_frame(cx, window, rect.as_deref_mut(), -1);
 		}
 		let root = cx.ui.windows.window(window).routing_root;

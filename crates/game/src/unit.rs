@@ -285,117 +285,117 @@ impl Visit for Unit {
 impl Unit {
 	/// The UNIT record's format that the game writes: from 2 on, the
 	/// escorters follow it.
-	pub const current_record_version: i32 = 2;
+	pub const CURRENT_RECORD_VERSION: i32 = 2;
 	/// The flag of `status` that a unit which made a great military leader
 	/// has (`crate::combat::combat_credit`), which keeps it from making
 	/// another.
-	pub const made_leader: u32 = 0x20;
+	pub const MADE_LEADER: u32 = 0x20;
 	/// The flag of `status` that mp_send_build_city (0x00470fd6) sets once
 	/// it sends the unit's founding of a city, and sends none while it is
 	/// set.
-	pub const founding_sent: u32 = 0x200;
+	pub const FOUNDING_SENT: u32 = 0x200;
 
 	// The orders in `state` that the code compares with. Its other values
 	// are workers' jobs, automation and the like.
 	/// What set_state(0) gives, as clear_orders does.
-	pub const no_orders: i32 = 0x00;
+	pub const NO_ORDERS: i32 = 0x00;
 	/// [guess]
-	pub const fortified: i32 = 0x01;
+	pub const FORTIFIED: i32 = 0x01;
 	/// A worker's job from here to last_job, of the standing orders' first
 	/// pass.
-	pub const first_job: i32 = 0x02;
-	pub const last_job: i32 = 0x0e;
-	pub const sentry: i32 = 0x0f;
-	pub const go_to: i32 = 0x10;
+	pub const FIRST_JOB: i32 = 0x02;
+	pub const LAST_JOB: i32 = 0x0e;
+	pub const SENTRY: i32 = 0x0f;
+	pub const GO_TO: i32 = 0x10;
 	// The orders that the carrying out of its orders handles (C3X's names
 	// but for the raid's [guess]): `crate::unit::unit_orders`.
-	pub const road_to: i32 = 0x11;
-	pub const railroad_to: i32 = 0x12;
-	pub const colony: i32 = 0x13;
-	pub const irrigate: i32 = 0x14;
-	pub const trade_routes: i32 = 0x15;
-	pub const clear_forest: i32 = 0x16;
-	pub const clear_swamp: i32 = 0x17;
-	pub const clear_pollution: i32 = 0x18;
-	pub const city_tiles: i32 = 0x19;
-	pub const explore: i32 = 0x1a;
-	pub const heal: i32 = 0x1b;
+	pub const ROAD_TO: i32 = 0x11;
+	pub const RAILROAD_TO: i32 = 0x12;
+	pub const COLONY: i32 = 0x13;
+	pub const IRRIGATE: i32 = 0x14;
+	pub const TRADE_ROUTES: i32 = 0x15;
+	pub const CLEAR_FOREST: i32 = 0x16;
+	pub const CLEAR_SWAMP: i32 = 0x17;
+	pub const CLEAR_POLLUTION: i32 = 0x18;
+	pub const CITY_TILES: i32 = 0x19;
+	pub const EXPLORE: i32 = 0x1a;
+	pub const HEAL: i32 = 0x1b;
 	/// From an enemy near.
-	pub const fleeing: i32 = 0x1c;
+	pub const FLEEING: i32 = 0x1c;
 	/// C3X's: of a person's automated workers.
-	pub const fleeing_1d: i32 = 0x1d;
-	pub const raiding: i32 = 0x1e;
-	pub const auto_bombard: i32 = 0x1f;
-	pub const auto_air_bombard: i32 = 0x20;
-	pub const auto_precision_strike: i32 = 0x21;
+	pub const FLEEING_1D: i32 = 0x1d;
+	pub const RAIDING: i32 = 0x1e;
+	pub const AUTO_BOMBARD: i32 = 0x1f;
+	pub const AUTO_AIR_BOMBARD: i32 = 0x20;
+	pub const AUTO_PRECISION_STRIKE: i32 = 0x21;
 	/// What set_state gives a unit without moves left.
-	pub const exhausted: i32 = 0x22;
+	pub const EXHAUSTED: i32 = 0x22;
 
 	// Bits of `leader_kind`.
-	pub const military_leader: i32 = 1;
-	pub const scientific_leader: i32 = 2;
+	pub const MILITARY_LEADER: i32 = 1;
+	pub const SCIENTIFIC_LEADER: i32 = 2;
 
 	// The vtable's slots (thiscall). 0 to 0x10 are DataIO's (DataIO's
 	// slots). The base's are pure from 0x14 on.
 	/// (flags)
-	pub const scalar_deleting_destructor: u32 = 0x00;
+	pub const SCALAR_DELETING_DESTRUCTOR: u32 = 0x00;
 	/// (write, bytes)
-	pub const serialize: u32 = 0x04;
+	pub const SERIALIZE: u32 = 0x04;
 	/// (bytes) -> bytes written
-	pub const write_slot: u32 = 0x08;
+	pub const WRITE_SLOT: u32 = 0x08;
 	/// (bytes) -> bytes read
-	pub const read_slot: u32 = 0x0c;
+	pub const READ_SLOT: u32 = 0x0c;
 	/// () -> bytes
-	pub const record_size_slot: u32 = 0x10;
+	pub const RECORD_SIZE_SLOT: u32 = 0x10;
 	/// () -> how many escorters it wants
-	pub const escorts_needed_slot: u32 = 0x14;
+	pub const ESCORTS_NEEDED_SLOT: u32 = 0x14;
 	/// () -> its worth to escort: cost and passengers over defence
-	pub const escort_worth_slot: u32 = 0x18;
+	pub const ESCORT_WORTH_SLOT: u32 = 0x18;
 	/// () -> its strength as an escort: defence and air defence
-	pub const escort_strength_slot: u32 = 0x1c;
+	pub const ESCORT_STRENGTH_SLOT: u32 = 0x1c;
 	/// () -> bool, against escorts_needed
-	pub const has_enough_escorts_slot: u32 = 0x20;
+	pub const HAS_ENOUGH_ESCORTS_SLOT: u32 = 0x20;
 	/// (any*, moving*): whether an escorter is with it, and one may move
-	pub const escorts_with_it_slot: u32 = 0x24;
+	pub const ESCORTS_WITH_IT_SLOT: u32 = 0x24;
 	/// (x, y): an AI's pillage of a tile of a player at war
-	pub const ai_pillage_at_slot: u32 = 0x28;
+	pub const AI_PILLAGE_AT_SLOT: u32 = 0x28;
 	/// (x, y, City* or 0) -> its AI's value of a telepad's site
-	pub const ai_site_value_slot: u32 = 0x2c;
+	pub const AI_SITE_VALUE_SLOT: u32 = 0x2c;
 	/// (x, y) -> its AI's value of a tile, from ai_site_value
-	pub const ai_tile_value_slot: u32 = 0x30;
+	pub const AI_TILE_VALUE_SLOT: u32 = 0x30;
 	/// () -> the landmass of its city's sea or its tile's water, or -1
-	pub const adjacent_sea_slot: u32 = 0x34;
+	pub const ADJACENT_SEA_SLOT: u32 = 0x34;
 	/// (unit) -> bool, whether the transport takes the unit
-	pub const takes_aboard_slot: u32 = 0x38;
+	pub const TAKES_ABOARD_SLOT: u32 = 0x38;
 	/// (player, by_contact) -> bool
-	pub const is_enemy_of_player_slot: u32 = 0x3c;
+	pub const IS_ENEMY_OF_PLAYER_SLOT: u32 = 0x3c;
 	/// (Unit*, by_contact) -> bool, through is_enemy_of_player
-	pub const is_enemy_of_unit_slot: u32 = 0x40;
+	pub const IS_ENEMY_OF_UNIT_SLOT: u32 = 0x40;
 	/// (): its AI's upgrade where it may
-	pub const ai_upgrade_slot: u32 = 0x44;
+	pub const AI_UPGRADE_SLOT: u32 = 0x44;
 	/// (Unit* other) -> bool, units::has_strong_escorts
-	pub const has_strong_escorts_slot: u32 = 0x48;
+	pub const HAS_STRONG_ESCORTS_SLOT: u32 = 0x48;
 	/// (direction, fast): Unit::step, moves to the neighbouring tile; the
 	/// go-to's
-	pub const step_slot: u32 = 0x4c;
+	pub const STEP_SLOT: u32 = 0x4c;
 	/// (x, y, Unit* telepad): Unit::teleport
-	pub const teleport_slot: u32 = 0x50;
+	pub const TELEPORT_SLOT: u32 = 0x50;
 	/// (): the unit's turn, its orders carried out
-	pub const take_turn_slot: u32 = 0x54;
+	pub const TAKE_TURN_SLOT: u32 = 0x54;
 	/// (pass, 0 to 14): take_turn if the type's AI strategy has the pass's
 	/// bit
-	pub const standing_orders_slot: u32 = 0x58;
+	pub const STANDING_ORDERS_SLOT: u32 = 0x58;
 	/// (): what `state` asks, auto-bombardment among it
-	pub const carry_out_orders_slot: u32 = 0x5c;
+	pub const CARRY_OUT_ORDERS_SLOT: u32 = 0x5c;
 	/// (x, y): target_x and target_y, for types with a flag
-	pub const set_target_slot: u32 = 0x60;
+	pub const SET_TARGET_SLOT: u32 = 0x60;
 	/// () -> bool, an escorter of its on its tile
-	pub const escorter_here_slot: u32 = 0x64;
+	pub const ESCORTER_HERE_SLOT: u32 = 0x64;
 	/// (): no orders, not automated, not escorting
-	pub const clear_orders_slot: u32 = 0x68;
+	pub const CLEAR_ORDERS_SLOT: u32 = 0x68;
 	/// (Unit*) -> its AI's value of a target unit
-	pub const ai_target_value_slot: u32 = 0x6c;
-	pub const slot_count: u32 = 0x70 / 4;
+	pub const AI_TARGET_VALUE_SLOT: u32 = 0x6c;
+	pub const SLOT_COUNT: u32 = 0x70 / 4;
 }
 
 /// A unit by id in a list of units.

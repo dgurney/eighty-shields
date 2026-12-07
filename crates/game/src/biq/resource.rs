@@ -13,7 +13,7 @@ use crate::biq::records::resize_records;
 use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
 
-const str_good_name: &[u8] = b"Good Name";
+const STR_GOOD_NAME: &[u8] = b"Good Name";
 
 #[derive(Fields, Clone, Default, PartialEq)]
 pub struct Resource {
@@ -42,18 +42,18 @@ pub struct Resource {
 }
 
 impl Resource {
-	pub const tag: u32 = fourcc(b"GOOD");
+	pub const TAG: u32 = fourcc(b"GOOD");
 
 	// Resource::Type
-	pub const bonus: i32 = 0;
-	pub const luxury: i32 = 1;
-	pub const strategic: i32 = 2;
+	pub const BONUS: i32 = 0;
+	pub const LUXURY: i32 = 1;
+	pub const STRATEGIC: i32 = 2;
 
 	/// The default name and an empty entry, no tech, the rest 0.
 	pub fn new() -> Self {
 		let mut r = Self::default();
 		r.unread = 0;
-		r.name.assign_padded(str_good_name);
+		r.name.assign_padded(STR_GOOD_NAME);
 		r.civilopedia_entry.assign_padded(b"");
 		r.r#type = 0;
 		r.appearance_ratio = 0;
@@ -102,15 +102,15 @@ impl Resource {
 	/// Its type: a luxury or a strategic resource is one that trades, a
 	/// bonus one does not.
 	pub fn is_tradable(&self) -> bool {
-		self.r#type == Self::luxury || self.r#type == Self::strategic
+		self.r#type == Self::LUXURY || self.r#type == Self::STRATEGIC
 	}
 
 	pub fn is_luxury(&self) -> bool {
-		self.r#type == Self::luxury
+		self.r#type == Self::LUXURY
 	}
 
 	pub fn is_strategic(&self) -> bool {
-		self.r#type == Self::strategic
+		self.r#type == Self::STRATEGIC
 	}
 }
 

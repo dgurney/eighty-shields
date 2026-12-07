@@ -17,7 +17,7 @@ use crate::windows::Held;
 
 /// The grey a tile of no one's goes halfway to: RGB555's, as the originals
 /// pick it for IsRGB565's 0 (0x800039e7 for RGB565).
-const grey: u32 = 0x8000_1ce7;
+const GREY: u32 = 0x8000_1ce7;
 
 fn jgl_of(cx: &UiCx<'_>, surface: Held<civ3_engine::pcx::Surface>) -> Option<JglSurfaceRef> {
 	cx.es.surfaces[surface.0].jgl_surface
@@ -164,7 +164,7 @@ impl MapView {
 
 	/// A tile's territory cleared over its land: halfway to grey.
 	pub fn clear_tile_territory(cx: &mut UiCx<'_>, view: MapViewHolder, tx: i32, ty: i32) {
-		blend_tile(cx, view, tx, ty, grey, false);
+		blend_tile(cx, view, tx, ty, GREY, false);
 	}
 
 	/// A razed city's mark at the view's pixel of tile (tx, ty): its
@@ -224,7 +224,7 @@ impl MapView {
 				let territory_jgl = territory_jgl.expect("a surface of a size has its jgl surface");
 				let from = pixel_at(cx.es, terrain_jgl, left as u32, top as u32);
 				let to = pixel_at(cx.es, territory_jgl, left as u32, top as u32);
-				blend(cx.es, (terrain_jgl, from), (territory_jgl, to), grey, false);
+				blend(cx.es, (terrain_jgl, from), (territory_jgl, to), GREY, false);
 			}
 			ty += 1;
 		}

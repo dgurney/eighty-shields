@@ -13,13 +13,13 @@ use crate::engine::window::WindowFrameMetrics;
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::state::UiCx;
 
-const through_parent: u32 = 0x80000;
+const THROUGH_PARENT: u32 = 0x80000;
 
 /// The form's parent that it draws into: one of a drawing surface (slot
 /// 0x120, which a plain window answers false), for a form of flag 0x80000.
 fn drawing_parent(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
 	let w = cx.ui.windows.window(id);
-	if w.flags & through_parent == 0 {
+	if w.flags & THROUGH_PARENT == 0 {
 		return None;
 	}
 	let parent = w.parent?;

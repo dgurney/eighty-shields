@@ -19,12 +19,12 @@ use crate::engine::window_state::SystemHook;
 use crate::state::{InterfaceState, UiCx};
 
 /// The prefix of a child's lines of results on its output.
-const result_prefix: &str = "sound-set-up: ";
+const RESULT_PREFIX: &str = "sound-set-up: ";
 
 /// The variable that tells a child the preferences it sets.
-const child_variable: &str = "CIV3R_SOUND_SET_UP_PREFERENCES";
+const CHILD_VARIABLE: &str = "CIV3R_SOUND_SET_UP_PREFERENCES";
 
-const expected: &str = include_str!("sound_set_up_expected.txt");
+const EXPECTED: &str = include_str!("sound_set_up_expected.txt");
 
 fn sound_fields(s: &SoundProxy) -> String {
 	let file = s.filename.as_deref().map_or_else(
@@ -62,9 +62,9 @@ fn hex(v: u32) -> String {
 fn hook_name(hook: Option<SystemHook>) -> &'static str {
 	match hook {
 		None => "none",
-		Some(SystemHook::debug_trace) => "debug_trace",
-		Some(SystemHook::ok_click_sound_play) => "ok_click_sound_play",
-		Some(SystemHook::button_hover_sound_play) => "button_hover_sound_play",
+		Some(SystemHook::DebugTrace) => "debug_trace",
+		Some(SystemHook::OkClickSoundPlay) => "ok_click_sound_play",
+		Some(SystemHook::ButtonHoverSoundPlay) => "button_hover_sound_play",
 	}
 }
 
@@ -144,7 +144,7 @@ fn case(preferences: u32) -> String {
 		h = h.wrapping_mul(0x0000_0100_0000_01b3);
 	}
 	let hook = match gs.popup_choices_hook {
-		Some(PopupChoicesHook::unit_sound_event) => "unit_sound_event",
+		Some(PopupChoicesHook::UnitSoundEvent) => "unit_sound_event",
 		None => "other",
 	};
 	writeln!(out, "popup hook {hook} shown {h:016x}").unwrap();
@@ -204,11 +204,11 @@ fn case(preferences: u32) -> String {
 
 #[test]
 fn sound_set_up_as_the_cpp() {
-	if let Some(preferences) = std::env::var_os(child_variable) {
+	if let Some(preferences) = std::env::var_os(CHILD_VARIABLE) {
 		let preferences = preferences.to_string_lossy();
 		let preferences = u32::from_str_radix(preferences.trim_start_matches("0x"), 16).unwrap();
 		for line in case(preferences).lines() {
-			println!("{result_prefix}{line}");
+			println!("{RESULT_PREFIX}{line}");
 		}
 		return;
 	}
@@ -224,7 +224,7 @@ fn sound_set_up_as_the_cpp() {
 				"--nocapture",
 				"--test-threads=1",
 			])
-			.env(child_variable, preferences)
+			.env(CHILD_VARIABLE, preferences)
 			.env("CIV3R_DETERMINISTIC", "1")
 			.env("SDL_VIDEO_DRIVER", "offscreen")
 			.env("SDL_AUDIO_DRIVER", "dummy")
@@ -241,13 +241,13 @@ fn sound_set_up_as_the_cpp() {
 		for line in String::from_utf8_lossy(&output.stdout).lines() {
 			// libtest's line of the test's name runs on into the child's
 			// first line.
-			if let Some(at) = line.find(result_prefix) {
-				writeln!(got, "{}", &line[at + result_prefix.len()..]).unwrap();
+			if let Some(at) = line.find(RESULT_PREFIX) {
+				writeln!(got, "{}", &line[at + RESULT_PREFIX.len()..]).unwrap();
 			}
 		}
 	}
-	for (k, (g, w)) in got.lines().zip(expected.lines()).enumerate() {
+	for (k, (g, w)) in got.lines().zip(EXPECTED.lines()).enumerate() {
 		assert_eq!(g, w, "line {}", k + 1);
 	}
-	assert_eq!(got.lines().count(), expected.lines().count());
+	assert_eq!(got.lines().count(), EXPECTED.lines().count());
 }

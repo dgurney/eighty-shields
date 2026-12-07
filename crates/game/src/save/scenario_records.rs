@@ -37,7 +37,7 @@ fn sections(s: &Scenario) -> [(u32, i32); 20] {
 
 /// The one record of the sections of one: VER#, GAME and RULE in the
 /// scenario, WCHR and WMAP the map's.
-const singles: [u32; 5] = [
+const SINGLES: [u32; 5] = [
 	fourcc(b"VER#"),
 	fourcc(b"GAME"),
 	fourcc(b"RULE"),
@@ -74,7 +74,7 @@ impl Scenario {
 		if tag == fourcc(b"CONT") {
 			pick(self.map.continent_count());
 		}
-		if singles.contains(&tag) {
+		if SINGLES.contains(&tag) {
 			count = 1;
 			found = Some(0);
 		}

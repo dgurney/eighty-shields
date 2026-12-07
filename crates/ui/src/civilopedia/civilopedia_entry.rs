@@ -4,7 +4,7 @@
 //! invalid entry.
 
 use civ3_base::crt::strings::same_ignoring_case;
-use civ3_base::literals::source::str_civilopedia_file;
+use civ3_base::literals::source::STR_CIVILOPEDIA_FILE;
 use civ3_engine::files::TextReader;
 use civ3_engine::pcx::Surface;
 
@@ -19,14 +19,14 @@ use crate::engine::form::Form;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
-use crate::source_literals::{str_concepts_large, str_concepts_small};
+use crate::source_literals::{STR_CONCEPTS_LARGE, STR_CONCEPTS_SMALL};
 use crate::state::UiCx;
 
 use civ3_engine::regions::WindowId;
 
 // The title's green and the small pictures' red.
-const green: u32 = 0x80004000;
-const red: u32 = 0x80007c00;
+const GREEN: u32 = 0x80004000;
+const RED: u32 = 0x80007c00;
 
 impl CivilopediaEntry {
 	/// An entry's name and its small picture's path (0x004cd720, 0x004cd730).
@@ -68,10 +68,10 @@ impl CivilopediaEntry {
 	/// and key copied whole and cut to their fields, no record, set last.
 	pub fn concept(name: &[u8], key: &[u8]) -> Entry {
 		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(civilopedia_concept_vtable),
+			vtable: civ3_base::vtable!(CIVILOPEDIA_CONCEPT_VTABLE),
 			..CivilopediaEntry::default()
 		};
-		e.fill(CivilopediaEntry::concept_kind, name, key);
+		e.fill(CivilopediaEntry::CONCEPT_KIND, name, key);
 		e.record = -1;
 		Entry::CivilopediaConcept(e)
 	}
@@ -79,11 +79,11 @@ impl CivilopediaEntry {
 	/// A civilization's, of the concepts' class: its RACE record, set first.
 	pub fn civilization_entry(civilization: i32, name: &[u8], key: &[u8]) -> Entry {
 		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(civilopedia_concept_vtable),
+			vtable: civ3_base::vtable!(CIVILOPEDIA_CONCEPT_VTABLE),
 			..CivilopediaEntry::default()
 		};
 		e.record = civilization;
-		e.fill(CivilopediaEntry::civilization, name, key);
+		e.fill(CivilopediaEntry::CIVILIZATION, name, key);
 		Entry::CivilopediaConcept(e)
 	}
 
@@ -91,10 +91,10 @@ impl CivilopediaEntry {
 	/// made inline as a concept's is, of its own kind.
 	pub fn invalid_entry(name: &[u8], key: &[u8]) -> Entry {
 		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(civilopedia_invalid_vtable),
+			vtable: civ3_base::vtable!(CIVILOPEDIA_INVALID_VTABLE),
 			..CivilopediaEntry::default()
 		};
-		e.fill(CivilopediaEntry::invalid, name, key);
+		e.fill(CivilopediaEntry::INVALID, name, key);
 		Entry::CivilopediaInvalid(e)
 	}
 }
@@ -139,8 +139,8 @@ pub fn civilopedia_entry_read_text(
 	skip_first: bool,
 ) -> (Option<Vec<Vec<u8>>>, Option<i32>) {
 	let mut failed = reader.open(cx.es, Some(path), Some(key));
-	if failed && !same_ignoring_case(path, str_civilopedia_file) {
-		failed = reader.open(cx.es, Some(str_civilopedia_file), Some(key));
+	if failed && !same_ignoring_case(path, STR_CIVILOPEDIA_FILE) {
+		failed = reader.open(cx.es, Some(STR_CIVILOPEDIA_FILE), Some(key));
 	}
 	if failed {
 		return (None, None);
@@ -201,34 +201,34 @@ impl CivilopediaEntry {
 	/// great wonders, improvements, units, resources and worker jobs, each
 	/// kind's last first; those of other kinds are dropped.
 	pub fn sort_allowed(cx: &mut UiCx<'_>, place: i32) {
-		const techs: usize = 0;
-		const governments: usize = 1;
-		const small_wonders: usize = 2;
-		const great_wonders: usize = 3;
-		const improvements: usize = 4;
-		const units: usize = 5;
-		const resources: usize = 6;
-		const worker_jobs: usize = 7;
-		const groups: usize = 8;
+		const TECHS: usize = 0;
+		const GOVERNMENTS: usize = 1;
+		const SMALL_WONDERS: usize = 2;
+		const GREAT_WONDERS: usize = 3;
+		const IMPROVEMENTS: usize = 4;
+		const UNITS: usize = 5;
+		const RESOURCES: usize = 6;
+		const WORKER_JOBS: usize = 7;
+		const GROUPS: usize = 8;
 		let Some(mut chain) = entry_mut(cx, place).allowed.take() else {
 			return;
 		};
 		// The links in their order; each kind's are put before those found
 		// earlier, and its first found is the one the next kind follows.
-		let mut grouped: [Vec<Box<CivilopediaAllowed>>; groups] = Default::default();
+		let mut grouped: [Vec<Box<CivilopediaAllowed>>; GROUPS] = Default::default();
 		loop {
 			let next = chain.next.take();
 			let group = match entry(cx, chain.entry).kind {
-				CivilopediaEntry::bonus_resource
-				| CivilopediaEntry::luxury_resource
-				| CivilopediaEntry::strategic_resource => Some(resources),
-				CivilopediaEntry::government => Some(governments),
-				CivilopediaEntry::improvement => Some(improvements),
-				CivilopediaEntry::tech => Some(techs),
-				CivilopediaEntry::worker_job => Some(worker_jobs),
-				CivilopediaEntry::unit => Some(units),
-				CivilopediaEntry::great_wonder => Some(great_wonders),
-				CivilopediaEntry::small_wonder => Some(small_wonders),
+				CivilopediaEntry::BONUS_RESOURCE
+				| CivilopediaEntry::LUXURY_RESOURCE
+				| CivilopediaEntry::STRATEGIC_RESOURCE => Some(RESOURCES),
+				CivilopediaEntry::GOVERNMENT => Some(GOVERNMENTS),
+				CivilopediaEntry::IMPROVEMENT => Some(IMPROVEMENTS),
+				CivilopediaEntry::TECH => Some(TECHS),
+				CivilopediaEntry::WORKER_JOB => Some(WORKER_JOBS),
+				CivilopediaEntry::UNIT => Some(UNITS),
+				CivilopediaEntry::GREAT_WONDER => Some(GREAT_WONDERS),
+				CivilopediaEntry::SMALL_WONDER => Some(SMALL_WONDERS),
 				_ => None,
 			};
 			if let Some(group) = group {
@@ -372,7 +372,7 @@ impl Entry {
 	/// it has one.
 	pub fn concept_draw_page(cx: &mut UiCx<'_>, place: i32) {
 		let p = Page::new(cx);
-		p.head(cx, place, green, 0x43);
+		p.head(cx, place, GREEN, 0x43);
 		p.plain_blue_links(cx);
 		p.read_texts(cx, place);
 		if Page::describes(cx, place) {
@@ -388,7 +388,7 @@ impl Entry {
 	pub fn concept_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let e = entry(cx, place);
 		let path = if e.large_picture.is_empty() {
-			str_concepts_large.get().to_vec()
+			STR_CONCEPTS_LARGE.get().to_vec()
 		} else {
 			e.large_picture.view().to_vec()
 		};
@@ -396,10 +396,10 @@ impl Entry {
 		draw_file(cx, &path, target, x + 1, y + 1);
 	}
 	pub fn concept_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
-		small_ground(cx, form, x, y, red);
+		small_ground(cx, form, x, y, RED);
 		let e = entry(cx, place);
 		let path = if e.small_picture.is_empty() {
-			str_concepts_small.get().to_vec()
+			STR_CONCEPTS_SMALL.get().to_vec()
 		} else {
 			e.small_picture.view().to_vec()
 		};
@@ -411,7 +411,7 @@ impl Entry {
 	pub fn invalid_draw_page(cx: &mut UiCx<'_>, place: i32) {
 		let p = Page::new(cx);
 		p.bar(cx, place);
-		p.title(cx, place, green, 0x41);
+		p.title(cx, place, GREEN, 0x41);
 		p.plain_blue_links(cx);
 		p.read_texts(cx, place);
 		let (lines, count) = {
@@ -433,10 +433,10 @@ impl Entry {
 	/// Civilopedia and a red one of `form`.
 	pub fn invalid_draw_picture(cx: &mut UiCx<'_>, x: i32, y: i32) {
 		let form = page::pedia(cx);
-		Form::fill_rect(cx, form, x as u32, y as u32, 0x82, 0x82, page::black);
+		Form::fill_rect(cx, form, x as u32, y as u32, 0x82, 0x82, page::BLACK);
 	}
 	pub fn invalid_draw_icon(cx: &mut UiCx<'_>, x: i32, y: i32, form: WindowId) {
-		small_ground(cx, form, x, y, red);
+		small_ground(cx, form, x, y, RED);
 	}
 }
 

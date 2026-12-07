@@ -13,7 +13,7 @@ use civ3_game::net::mp_player::{self, Record};
 use civ3_game::state::GameState;
 use civ3_game::unit::UnitRef;
 
-use crate::net::image_strings::str_mp_remark_group_text;
+use crate::net::image_strings::STR_MP_REMARK_GROUP_TEXT;
 use crate::net::layer::{HostList, MessageDeque};
 use crate::net::mp_setup::{self, MpSetup};
 use crate::net::poll::MpPlayers;
@@ -39,12 +39,12 @@ pub struct NetworkState {
 	pub mp_hosts: HostList,
 	pub mp_abandons: Box<MpAbandons>,
 	pub mp_players_state: MpPlayers,
-	pub mp_slot_names: [FixedString<0x104>; mp_setup::slots as usize],
-	pub mp_slot_words: [[u32; mp_setup::slots as usize]; 2],
+	pub mp_slot_names: [FixedString<0x104>; mp_setup::SLOTS as usize],
+	pub mp_slot_words: [[u32; mp_setup::SLOTS as usize]; 2],
 	pub mp_setup: MpSetup,
 	/// The machines' records, which the rules reach through
 	/// `Network::mp_player_record`.
-	pub mp_player_record_base: Box<[Record; mp_player::count as usize]>,
+	pub mp_player_record_base: Box<[Record; mp_player::COUNT as usize]>,
 	pub mp_remark_group: Text,
 	pub mp_join_pending: u8,
 	pub mp_join_direct: u8,
@@ -97,10 +97,10 @@ impl NetworkState {
 			mp_abandons: Box::default(),
 			mp_players_state: MpPlayers::default(),
 			mp_slot_names: std::array::from_fn(|_| FixedString::new()),
-			mp_slot_words: [[0; mp_setup::slots as usize]; 2],
+			mp_slot_words: [[0; mp_setup::SLOTS as usize]; 2],
 			mp_setup: MpSetup::default(),
 			mp_player_record_base: Box::new(std::array::from_fn(|_| Record::default())),
-			mp_remark_group: str_mp_remark_group_text,
+			mp_remark_group: STR_MP_REMARK_GROUP_TEXT,
 			mp_join_pending: 0,
 			mp_join_direct: 0,
 			mp_join_connect: FixedString::new(),
@@ -159,7 +159,7 @@ impl NetworkState {
 	/// senders' loop, mp_send_clear_deal's at 0x00472c32).
 	pub fn machine_of(&self, player: i32) -> i32 {
 		let mut k = 1;
-		while k <= mp_player::machines {
+		while k <= mp_player::MACHINES {
 			let candidate = self.record(k);
 			if candidate.player == player && candidate.id != 0 {
 				break;
@@ -172,7 +172,7 @@ impl NetworkState {
 
 /// The slots emptied: the name and the two words.
 pub fn clear_slots(net: &mut NetworkState) {
-	for k in 0..mp_setup::slots as usize {
+	for k in 0..mp_setup::SLOTS as usize {
 		net.mp_slot_names[k].data_mut()[0] = 0;
 		net.mp_slot_words[0][k] = 0;
 		net.mp_slot_words[1][k] = 0;
@@ -190,7 +190,7 @@ pub fn slot_name_set(net: &mut NetworkState, k: u32, name: &[u8]) {
 		return;
 	}
 	to.assign_n(name, 0x104);
-	if k + 1 < mp_setup::slots {
+	if k + 1 < mp_setup::SLOTS {
 		net.mp_slot_names[(k + 1) as usize].data_mut()[0] = 0;
 	} else {
 		net.mp_slot_words[0][0] &= !0xff;
@@ -207,7 +207,7 @@ pub fn local_slot(gs: &GameState, ui: &InterfaceState) -> i32 {
 		return ui.screen_player();
 	}
 	let local = ui.net.mp_local_id;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		if ui.net.record(k).id == local {
 			return k as i32;
 		}

@@ -20,13 +20,13 @@ use crate::turn_loop::mark_culture_leaders;
 use crate::tutorial::Tutorial;
 use crate::unit::Unit;
 
-const set_turn_digest: u64 = 0xa648_7505_50dd_ec3f;
-const tutorial_digest: u64 = 0x3e58_0d9c_6728_9daa;
-const ranking_digest: u64 = 0xe554_cfc7_9206_68fc;
-const victory_digest: u64 = 0xce6f_866f_d90e_7d46;
-const prefs_digest: u64 = 0x3fef_ee80_71ea_5edf;
+const SET_TURN_DIGEST: u64 = 0xa648_7505_50dd_ec3f;
+const TUTORIAL_DIGEST: u64 = 0x3e58_0d9c_6728_9daa;
+const RANKING_DIGEST: u64 = 0xe554_cfc7_9206_68fc;
+const VICTORY_DIGEST: u64 = 0xce6f_866f_d90e_7d46;
+const PREFS_DIGEST: u64 = 0x3fef_ee80_71ea_5edf;
 
-const basis: u64 = 0xcbf2_9ce4_8422_2325;
+const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// Deterministic LCG for generating test fields.
 struct Lcg(u32);
@@ -162,7 +162,7 @@ fn forget<H: ListItem>(list: &mut IdList<H>) {
 }
 
 fn set_turn(gs: &mut GameState, r: &mut Lcg) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for _ in 0..300 {
 		let setup = &mut gs.scenario.game_setup;
 		setup.start_year = (r.next() % 8000) as i32 - 4000;
@@ -185,7 +185,7 @@ fn set_turn(gs: &mut GameState, r: &mut Lcg) -> u64 {
 }
 
 fn tutorial(gs: &mut GameState, r: &mut Lcg) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for _ in 0..400 {
 		for k in 0..22 {
 			gs.tutorial.given[k] = i32::from(r.next() % 5 == 0);
@@ -212,7 +212,7 @@ fn tutorial(gs: &mut GameState, r: &mut Lcg) -> u64 {
 }
 
 fn ranking(gs: &mut GameState, r: &mut Lcg) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	gs.scenario.resource_count = 0;
 	gs.scenario.building_count = 0;
 	let types = 18;
@@ -291,7 +291,7 @@ fn ranking(gs: &mut GameState, r: &mut Lcg) -> u64 {
 }
 
 fn preferences(cx: &mut Cx<'_>, ini: &Path) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	let w = &mut cx.gs.scenario.map.world;
 	w.aridity = 2;
 	w.chosen_barbarian_activity = 3;
@@ -373,15 +373,15 @@ fn the_turns_rules_give_the_cpp_ports_results() {
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();
 	let r = &mut Lcg(0x1357_9bdf);
-	assert_eq!(set_turn(&mut gs, r), set_turn_digest, "a turn's dates");
+	assert_eq!(set_turn(&mut gs, r), SET_TURN_DIGEST, "a turn's dates");
 	assert_eq!(
 		tutorial(&mut gs, r),
-		tutorial_digest,
+		TUTORIAL_DIGEST,
 		"the tutorial's lessons"
 	);
 	assert_eq!(
 		ranking(&mut gs, r),
-		ranking_digest,
+		RANKING_DIGEST,
 		"the culture leaders and the ranking"
 	);
 	let victory = {
@@ -392,7 +392,7 @@ fn the_turns_rules_give_the_cpp_ports_results() {
 		};
 		crate::victory::tests::digest(&mut cx, &mut r.0)
 	};
-	assert_eq!(victory, victory_digest, "the victory's checks");
+	assert_eq!(victory, VICTORY_DIGEST, "the victory's checks");
 
 	let root = std::env::temp_dir().join(format!("civ3-prefs-{}", std::process::id()));
 	let install = root.join("install");
@@ -409,5 +409,5 @@ fn the_turns_rules_give_the_cpp_ports_results() {
 		preferences(&mut cx, &overlay.join("Conquests").join("conquests.ini"))
 	};
 	std::fs::remove_dir_all(&root).unwrap();
-	assert_eq!(digest, prefs_digest, "the preferences");
+	assert_eq!(digest, PREFS_DIGEST, "the preferences");
 }

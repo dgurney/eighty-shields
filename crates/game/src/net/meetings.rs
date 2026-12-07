@@ -26,9 +26,9 @@ pub struct MpMeetings {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(i32)]
 pub enum MeetingKind {
-	meeting = 0,
-	threat = 1,
-	warning = 2,
+	Meeting = 0,
+	Threat = 1,
+	Warning = 2,
 }
 
 /// An AI's deal offered to this machine's person (one at a time): its

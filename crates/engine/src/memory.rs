@@ -15,30 +15,30 @@ use crate::graphics::snippets::append_newline;
 use crate::state::EngineState;
 
 mod source_literals {
-	pub const str_aborting: &[u8] = b"Aborting";
-	pub const str_base_size: &[u8] = b"Base size: ";
-	pub const str_free_size: &[u8] = b"Free size: ";
-	pub const str_heap_notice: &[u8] = b"Heap Notice!!";
-	pub const str_heap_shortage: &[u8] = b"Aborting due to a heap shortage!";
-	pub const str_out_of_heap: &[u8] = b"out of heap space in new function";
-	pub const str_requested_size: &[u8] = b"Requested size: ";
+	pub const STR_ABORTING: &[u8] = b"Aborting";
+	pub const STR_BASE_SIZE: &[u8] = b"Base size: ";
+	pub const STR_FREE_SIZE: &[u8] = b"Free size: ";
+	pub const STR_HEAP_NOTICE: &[u8] = b"Heap Notice!!";
+	pub const STR_HEAP_SHORTAGE: &[u8] = b"Aborting due to a heap shortage!";
+	pub const STR_OUT_OF_HEAP: &[u8] = b"out of heap space in new function";
+	pub const STR_REQUESTED_SIZE: &[u8] = b"Requested size: ";
 }
 
 /// exit's code when the heap runs out.
-const out_of_heap: u32 = 3;
+const OUT_OF_HEAP: u32 = 3;
 
 /// Shows `message` and ends the process, as both allocation failures do.
 fn abort_with(message: &[u8], caption: &[u8]) -> ! {
 	dialog::message(message, caption, Buttons::Ok, Icon::Information);
-	exit(out_of_heap)
+	exit(OUT_OF_HEAP)
 }
 
 /// operator new's failure, where the arena could not take the object: "out
 /// of heap space in new function".
 fn new_failed() -> ! {
 	abort_with(
-		source_literals::str_out_of_heap,
-		source_literals::str_aborting,
+		source_literals::STR_OUT_OF_HEAP,
+		source_literals::STR_ABORTING,
 	)
 }
 
@@ -61,35 +61,35 @@ fn append_number(text: &mut [u8], label: &[u8], bytes: u32, value: u32) {
 fn heap_shortage(arena: &Arena, size: u32) -> ! {
 	// "Heap shortage..." is copied as 33 bytes, the labels as 12 and
 	// "Requested size: " as 17, with their NULs.
-	const shortage_bytes: usize = 33;
-	const label_bytes: u32 = 12;
-	const requested_bytes: u32 = 17;
+	const SHORTAGE_BYTES: usize = 33;
+	const LABEL_BYTES: u32 = 12;
+	const REQUESTED_BYTES: u32 = 17;
 	let mut text = [0u8; 0x1000];
-	let shortage = source_literals::str_heap_shortage;
+	let shortage = source_literals::STR_HEAP_SHORTAGE;
 	text[..shortage.len()].copy_from_slice(shortage);
-	text[shortage.len()..shortage_bytes].fill(0);
+	text[shortage.len()..SHORTAGE_BYTES].fill(0);
 	append_newline(&mut text);
 	append_number(
 		&mut text,
-		source_literals::str_base_size,
-		label_bytes,
+		source_literals::STR_BASE_SIZE,
+		LABEL_BYTES,
 		arena.size as u32,
 	);
 	append_newline(&mut text);
 	append_number(
 		&mut text,
-		source_literals::str_free_size,
-		label_bytes,
+		source_literals::STR_FREE_SIZE,
+		LABEL_BYTES,
 		arena.free as u32,
 	);
 	append_newline(&mut text);
 	append_number(
 		&mut text,
-		source_literals::str_requested_size,
-		requested_bytes,
+		source_literals::STR_REQUESTED_SIZE,
+		REQUESTED_BYTES,
 		size,
 	);
-	abort_with(cstr::view(&text), source_literals::str_heap_notice)
+	abort_with(cstr::view(&text), source_literals::STR_HEAP_NOTICE)
 }
 
 impl Arena {
@@ -103,10 +103,10 @@ impl Arena {
 	/// which follows it as realloc leaves it when it grows in place.
 	pub fn alloc(&mut self, size: i32) -> Option<ArenaAt> {
 		while self.free < size {
-			if self.flags & Arena::fixed != 0 {
+			if self.flags & Arena::FIXED != 0 {
 				return None;
 			}
-			let grown_size = (self.size + Arena::growth) as u32 as usize;
+			let grown_size = (self.size + Arena::GROWTH) as u32 as usize;
 			let buffer = self.buffer.get_or_insert_with(Vec::new);
 			let short = buffer
 				.try_reserve_exact(grown_size.saturating_sub(buffer.len()))
@@ -117,8 +117,8 @@ impl Arena {
 			if let Some(buffer) = self.buffer.as_mut() {
 				buffer.resize(grown_size, 0);
 			}
-			self.size += Arena::growth;
-			self.free += Arena::growth;
+			self.size += Arena::GROWTH;
+			self.free += Arena::GROWTH;
 		}
 		// An arena that was never sized has no `next`: the original's null,
 		// whose block its callers then fail on.
@@ -164,7 +164,7 @@ mod tests {
 		assert_eq!(arena.alloc(0x20), Some(ArenaAt(8)));
 		assert_eq!((arena.size, arena.free), (0x410, 0x410 - 0x28));
 		assert_eq!(arena.buffer.as_ref().map(Vec::len), Some(0x410));
-		arena.flags = Arena::fixed;
+		arena.flags = Arena::FIXED;
 		assert_eq!(arena.alloc(0x400), None);
 		assert_eq!(arena.alloc(0x10), Some(ArenaAt(0x28)));
 	}

@@ -22,10 +22,10 @@ use crate::state::UiCx;
 
 /// Text label offset and RGB555 box colors (the original queries IsRGB565,
 /// which returns 0).
-const colony_label: u32 = 0xacc;
-const name_back: u32 = 0x8000_0000;
+const COLONY_LABEL: u32 = 0xacc;
+const NAME_BACK: u32 = 0x8000_0000;
 /// "GOOD"
-const good_record: u32 = 0x444f_4f47;
+const GOOD_RECORD: u32 = 0x444f_4f47;
 
 /// The pixels of `rect` on `dest` mixed with `color`, where it has a jgl
 /// surface.
@@ -104,9 +104,9 @@ impl MainScreen {
 			let Some(colony) = cx.gs.colony_list.object(building) else {
 				continue;
 			};
-			let label = label_at(cx, colony_label);
+			let label = label_at(cx, COLONY_LABEL);
 			owner_text.append(&label);
-			owner_text.append(literals::str_comma_space);
+			owner_text.append(literals::STR_COMMA_SPACE);
 			let building = &cx.gs.map_buildings[colony];
 			let owner = i32::from(building.owner());
 			let (colony_x, colony_y) = (i32::from(building.x()), i32::from(building.y()));
@@ -165,7 +165,7 @@ impl MainScreen {
 			};
 			place(&mut name_box, -half - 4, half + 4, 0, 0xa);
 			style(cx, dest);
-			fill(cx, dest, &name_box, name_back, 0x32);
+			fill(cx, dest, &name_box, NAME_BACK, 0x32);
 			let length = owner_text.size() as i32;
 			Surface::draw_text_in_rect(cx, dest, owner_text.view(), &mut name_box, length);
 			place(&mut owner_band, -half - 4, half + 4, 0xa, 0xb);
@@ -184,7 +184,7 @@ impl MainScreen {
 			if !has_good || !has_tech(cx, owner, good) {
 				continue;
 			}
-			Map::scenario_record(cx.gs, good_record, good, Some(&mut record_slot));
+			Map::scenario_record(cx.gs, GOOD_RECORD, good, Some(&mut record_slot));
 			let Some(record) = record_slot else {
 				continue;
 			};

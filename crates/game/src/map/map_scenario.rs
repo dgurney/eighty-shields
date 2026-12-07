@@ -26,35 +26,35 @@ use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_city, player, player_mut, scenario};
 use crate::trade_net::TradeNet;
 
-const str_place_victory_point: &[u8] = b"\tPlace victory point location...\n";
-const str_placing_cities: &[u8] = b"Placing cities...\n";
-const str_placing_colonies: &[u8] = b"Placing colonies...\n";
-const str_placing_units: &[u8] = b"Placing units...\n";
-const str_setting_up_tile_objects: &[u8] = b"Setting up tile objects...\n";
+const STR_PLACE_VICTORY_POINT: &[u8] = b"\tPlace victory point location...\n";
+const STR_PLACING_CITIES: &[u8] = b"Placing cities...\n";
+const STR_PLACING_COLONIES: &[u8] = b"Placing colonies...\n";
+const STR_PLACING_UNITS: &[u8] = b"Placing units...\n";
+const STR_SETTING_UP_TILE_OBJECTS: &[u8] = b"Setting up tile objects...\n";
 
 // The records' owner_type: the barbarians', a civilization's, a player's,
 // and for start locations anyone's.
-const owner_anyone: i32 = 0;
-const owner_barbarians: i32 = 1;
-const owner_civilization: i32 = 2;
-const owner_player: i32 = 3;
+const OWNER_ANYONE: i32 = 0;
+const OWNER_BARBARIANS: i32 = 1;
+const OWNER_CIVILIZATION: i32 = 2;
+const OWNER_PLAYER: i32 = 3;
 /// A player's civilization that the setup leaves to the start locations.
-const any_civilization: i32 = -2;
+const ANY_CIVILIZATION: i32 = -2;
 // The BLDG characteristics of a great and a small wonder, and the flags of a
 // building that no city is given and of one a city is given as its
 // production instead.
-const great_wonder: u32 = 1 << 2;
-const small_wonder: u32 = 1 << 3;
-const not_given: u32 = 1 << 0;
-const given_as_production: u32 = 1 << 19;
+const GREAT_WONDER: u32 = 1 << 2;
+const SMALL_WONDER: u32 = 1 << 3;
+const NOT_GIVEN: u32 = 1 << 0;
+const GIVEN_AS_PRODUCTION: u32 = 1 << 19;
 /// The overlays that a scenario's colony, airfield, radar tower or outpost
 /// clears first.
-const colony_overlays: u32 = Tile::airfield | Tile::radar | Tile::outpost;
+const COLONY_OVERLAYS: u32 = Tile::AIRFIELD | Tile::RADAR | Tile::OUTPOST;
 /// The camps' tribe where a camp has none.
-const no_tribe: i32 = 0x4b;
+const NO_TRIBE: i32 = 0x4b;
 /// The replay's entry of the scenario's things placed.
-const replay_scenario_placed: u8 = 0xf;
-const player_count_max: i32 = Player::count as i32;
+const REPLAY_SCENARIO_PLACED: u8 = 0xf;
+const PLAYER_COUNT_MAX: i32 = Player::COUNT as i32;
 
 /// The slot of a player's record's owner: the LEAD record's index, one past
 /// the barbarians, as the original's `owner >= 0 ? owner + 1: owner`.
@@ -66,7 +66,7 @@ fn slot_of(owner: i32) -> i32 {
 /// players (a shift by the id's low five bits). A slot outside the players,
 /// which the original reads past them for, holds none.
 fn live(gs: &GameState, slot: i32) -> bool {
-	if !(0..player_count_max).contains(&slot) {
+	if !(0..PLAYER_COUNT_MAX).contains(&slot) {
 		return false;
 	}
 	let id = player(gs, slot as u32).id as u32;
@@ -269,7 +269,7 @@ impl Map {
 				continue;
 			}
 			let r = record(gs, i);
-			if r.owner_type != owner_player || r.owner >= player_count {
+			if r.owner_type != OWNER_PLAYER || r.owner >= player_count {
 				i += 1;
 				continue;
 			}
@@ -296,7 +296,7 @@ impl Map {
 				continue;
 			}
 			let r = record(gs, i - 1);
-			if r.owner_type != owner_civilization {
+			if r.owner_type != OWNER_CIVILIZATION {
 				continue;
 			}
 			if civ_is_used(&civ_used, r.owner) {
@@ -328,14 +328,14 @@ impl Map {
 			for p in 0..player_count {
 				if slot_free(gs, slot_of(p)) {
 					let r = record(gs, i - 1);
-					if r.owner_type == owner_anyone
-						|| (player_civs[p as usize] == any_civilization
+					if r.owner_type == OWNER_ANYONE
+						|| (player_civs[p as usize] == ANY_CIVILIZATION
 							&& !civ_is_used(&civ_used, r.owner))
 					{
 						gs.scenario.map.start_locations[slot_of(p) as usize] = index_of(gs, &r);
 						placed += 1;
 						used[at] = 1;
-						if r.owner_type == owner_civilization {
+						if r.owner_type == OWNER_CIVILIZATION {
 							player_civs[p as usize] = r.owner;
 						}
 						if player_civs[p as usize] > -1 {
@@ -363,7 +363,7 @@ impl Map {
 		cx.gs.scenario.map.unknown_210 = 1;
 		let cursor = BusyCursor::new(cx, 8);
 		cx.es.temp_str.data_mut()[0] = 0;
-		let label = crate::state::labels::get(cx.gs, cx.es, crate::labels::configuring_scenario)
+		let label = crate::state::labels::get(cx.gs, cx.es, crate::labels::CONFIGURING_SCENARIO)
 			.unwrap_or(&[])
 			.to_vec();
 		cx.es.temp_str.assign(&label);
@@ -372,17 +372,17 @@ impl Map {
 		Map::place_scenario_camps(cx);
 		log_step(cx);
 		if cx.gs.scenario.colony_count != 0 {
-			debug(str_placing_colonies);
+			debug(STR_PLACING_COLONIES);
 			Map::place_scenario_colonies(cx);
 		}
 		log_step(cx);
 		if cx.gs.scenario.city_count != 0 {
-			debug(str_placing_cities);
+			debug(STR_PLACING_CITIES);
 			Map::place_scenario_cities(cx);
 		}
 		log_step(cx);
 		if cx.gs.scenario.unit_count != 0 {
-			debug(str_placing_units);
+			debug(STR_PLACING_UNITS);
 			Map::place_scenario_units(cx);
 		}
 		log_step(cx);
@@ -392,14 +392,14 @@ impl Map {
 		s.resize_units(0);
 		s.resize_colonies(0);
 		log_step(cx);
-		debug(crate::source_literals::str_building_trade_network);
+		debug(crate::source_literals::STR_BUILDING_TRADE_NETWORK);
 		// The players but the barbarians.
-		for k in 1..player_count_max {
+		for k in 1..PLAYER_COUNT_MAX {
 			if live(cx.gs, k) {
 				Player::recompute_auto_improvements(cx.gs, k);
 			}
 		}
-		for k in 1..player_count_max {
+		for k in 1..PLAYER_COUNT_MAX {
 			if live(cx.gs, k) {
 				TradeNet::recompute_player_connections(cx, k, false, false, -1);
 			}
@@ -425,12 +425,12 @@ impl Map {
 	/// the tile's id is cleared and a new victory location made on the game's
 	/// map.
 	pub fn place_scenario_camps(cx: &mut Cx<'_>) {
-		debug(str_setting_up_tile_objects);
+		debug(STR_SETTING_UP_TILE_OBJECTS);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
 			if cx.gs.tiles[t].has_camp(0) != 0 {
 				if cx.gs.tiles[t].get_barbarian_tribe() as i16 == -1 {
-					cx.gs.tiles[t].set_barbarian_tribe(no_tribe as i16);
+					cx.gs.tiles[t].set_barbarian_tribe(NO_TRIBE as i16);
 				}
 				let p = cx
 					.gs
@@ -464,7 +464,7 @@ impl Map {
 			}
 			cx.gs.tiles[t].set_victory_location(-1);
 			Map::add_victory_location(cx.gs, x, y, -1);
-			debug(str_place_victory_point);
+			debug(STR_PLACE_VICTORY_POINT);
 		}
 	}
 
@@ -477,7 +477,7 @@ impl Map {
 			let at = order[k as usize];
 			let r = scenario::record(&cx.gs.scenario.colonies, at);
 			let (owner_type, owner) = (r.owner_type, r.owner);
-			if owner_type == owner_civilization {
+			if owner_type == OWNER_CIVILIZATION {
 				let Some(civ) = civilization_at(cx.gs, owner) else {
 					continue;
 				};
@@ -485,7 +485,7 @@ impl Map {
 				if race_in_play(cx.gs, civ) {
 					Map::place_scenario_colony(cx, player, at);
 				}
-			} else if owner_type == owner_player {
+			} else if owner_type == OWNER_PLAYER {
 				let slot = slot_of(owner);
 				if live(cx.gs, slot) {
 					Map::place_scenario_colony(cx, slot, at);
@@ -499,7 +499,7 @@ impl Map {
 		let r = scenario::record(&cx.gs.scenario.colonies, record);
 		let (x, y, improvement) = (r.x, r.y, r.improvement);
 		let t = record_tile(cx.gs, x, y);
-		Tile::clear_flags(cx, t, Tile::overlays as i32, colony_overlays, -1, -1);
+		Tile::clear_flags(cx, t, Tile::OVERLAYS as i32, COLONY_OVERLAYS, -1, -1);
 		match improvement as u32 {
 			0 => {
 				Player::add_colony(cx, player, x, y, -1, false);
@@ -528,7 +528,7 @@ impl Map {
 					continue;
 				}
 				let (owner_type, owner) = (r.owner_type, r.owner);
-				if owner_type == owner_civilization {
+				if owner_type == OWNER_CIVILIZATION {
 					let civ = owner;
 					let Some(record) = civilization_at(cx.gs, civ) else {
 						continue;
@@ -537,7 +537,7 @@ impl Map {
 					if race_in_play(cx.gs, record) {
 						Map::place_scenario_city(cx, player, civ, k);
 					}
-				} else if owner_type == owner_player {
+				} else if owner_type == OWNER_PLAYER {
 					let slot = slot_of(owner);
 					if live(cx.gs, slot) {
 						let race = player(cx.gs, slot as u32).race;
@@ -546,7 +546,7 @@ impl Map {
 				}
 			}
 		}
-		Replay::add(cx.gs, replay_scenario_placed, 0, 0, 0, None, 0);
+		Replay::add(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
 
 		let mut order = new_order(count);
 		for b in 0..cx.gs.scenario.building_count {
@@ -554,27 +554,27 @@ impl Map {
 				let building = scenario::building(cx.gs, b);
 				(building.characteristics, building.flags)
 			};
-			let wonder = characteristics & (great_wonder | small_wonder) != 0;
-			if !wonder && flags & not_given == 0 {
+			let wonder = characteristics & (GREAT_WONDER | SMALL_WONDER) != 0;
+			if !wonder && flags & NOT_GIVEN == 0 {
 				continue;
 			}
 			shuffle(cx.gs, &mut order, count);
 			for e in 0..count + count {
-				if characteristics & great_wonder != 0 && cx.gs.game.wonder_built(b) != 0 {
+				if characteristics & GREAT_WONDER != 0 && cx.gs.game.wonder_built(b) != 0 {
 					break;
 				}
 				let first_round = e < count;
 				let at = order[(if first_round { e } else { e - count }) as usize];
 				let r = scenario::record(&cx.gs.scenario.cities, at);
 				let wanted = if first_round == wonder {
-					owner_civilization
+					OWNER_CIVILIZATION
 				} else {
-					owner_player
+					OWNER_PLAYER
 				};
 				if r.owner_type != wanted {
 					continue;
 				}
-				let owner = if r.owner_type == owner_civilization {
+				let owner = if r.owner_type == OWNER_CIVILIZATION {
 					civilization_at(cx.gs, r.owner).map(|civ| race_player(cx.gs, civ))
 				} else {
 					Some(slot_of(r.owner))
@@ -585,10 +585,10 @@ impl Map {
 				let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
 					continue;
 				};
-				if characteristics & small_wonder != 0 {
+				if characteristics & SMALL_WONDER != 0 {
 					// A record's player that is none of the players has the
 					// wonder, as far as this placing goes.
-					let has_it = match owner.filter(|p| (0..player_count_max).contains(p)) {
+					let has_it = match owner.filter(|p| (0..PLAYER_COUNT_MAX).contains(p)) {
 						Some(p) => {
 							let cities = player(cx.gs, p as u32)
 								.small_wonder_cities
@@ -629,7 +629,7 @@ impl Map {
 			let (x, y, level) = (i32::from(c.x), i32::from(c.y), c.culture_level);
 			cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 		}
-		Replay::add(cx.gs, replay_scenario_placed, 0, 0, 0, None, 0);
+		Replay::add(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
 	}
 
 	/// 0x005d2b20: the scenario's CITY record at `record`. The name, for a
@@ -675,14 +675,14 @@ impl Map {
 				continue;
 			}
 			let building = scenario::building(cx.gs, b);
-			if building.characteristics & (great_wonder | small_wonder) != 0 {
+			if building.characteristics & (GREAT_WONDER | SMALL_WONDER) != 0 {
 				continue;
 			}
 			let flags = building.flags;
-			if flags & not_given != 0 {
+			if flags & NOT_GIVEN != 0 {
 				continue;
 			}
-			if flags & given_as_production != 0 {
+			if flags & GIVEN_AS_PRODUCTION != 0 {
 				City::set_production(cx, city, 1, b, 0);
 			} else {
 				City::add_or_remove_improvement(cx, city, b, 1, 1);
@@ -700,12 +700,12 @@ impl Map {
 			let at = order[k as usize];
 			let r = scenario::record(&cx.gs.scenario.units, at);
 			let (owner_type, owner) = (r.owner_type, r.owner);
-			if owner_type == owner_barbarians {
+			if owner_type == OWNER_BARBARIANS {
 				let in_play = civilization_at(cx.gs, 0).is_some_and(|civ| race_in_play(cx.gs, civ));
 				if live(cx.gs, 0) && in_play {
 					Map::place_scenario_unit(cx, 0, at);
 				}
-			} else if owner_type == owner_civilization {
+			} else if owner_type == OWNER_CIVILIZATION {
 				let Some(civ) = civilization_at(cx.gs, owner) else {
 					continue;
 				};
@@ -713,7 +713,7 @@ impl Map {
 				if race_in_play(cx.gs, civ) {
 					Map::place_scenario_unit(cx, player, at);
 				}
-			} else if owner_type == owner_player {
+			} else if owner_type == OWNER_PLAYER {
 				let slot = slot_of(owner);
 				if live(cx.gs, slot) {
 					Map::place_scenario_unit(cx, slot, at);
@@ -783,7 +783,7 @@ impl Map {
 		if r#type >= cx.gs.scenario.unit_type_count {
 			return;
 		}
-		let tribe = if r.owner_type == owner_barbarians {
+		let tribe = if r.owner_type == OWNER_BARBARIANS {
 			r.owner
 		} else {
 			-1
@@ -808,7 +808,7 @@ impl Map {
 				continue;
 			}
 			let p = cx.gs.scenario.map.tile_coords(i, "map_reveal");
-			for k in 0..player_count_max {
+			for k in 0..PLAYER_COUNT_MAX {
 				if live(cx.gs, k) {
 					Player::reveal_tile(
 						cx,

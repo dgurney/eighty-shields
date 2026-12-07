@@ -55,7 +55,7 @@ fn scheme_pixel(es: &mut EngineState, scheme: i32, entry: u32) -> u32 {
 /// A label's text by its index, as the text buffer's check_ptr gives it,
 /// empty where it gives none.
 fn label(gs: &GameState, es: &EngineState, index: u32) -> Vec<u8> {
-	crate::state::labels::get(gs, es, index * crate::labels::original_pointer_size)
+	crate::state::labels::get(gs, es, index * crate::labels::ORIGINAL_POINTER_SIZE)
 		.unwrap_or_default()
 		.to_vec()
 }
@@ -71,11 +71,11 @@ fn pronoun(cx: &mut Cx<'_>, key: u32, out: &mut [u8], size: i32) {
 
 pub(crate) fn custom_text(p: &Player, field: CustomText) -> Vec<u8> {
 	match field {
-		CustomText::leader_name => p.custom_leader_name.view().to_vec(),
-		CustomText::leader_title => p.custom_leader_title.view().to_vec(),
-		CustomText::formal_name => p.custom_formal_name.view().to_vec(),
-		CustomText::noun => p.custom_noun.view().to_vec(),
-		CustomText::adjective => p.custom_adjective.view().to_vec(),
+		CustomText::LeaderName => p.custom_leader_name.view().to_vec(),
+		CustomText::LeaderTitle => p.custom_leader_title.view().to_vec(),
+		CustomText::FormalName => p.custom_formal_name.view().to_vec(),
+		CustomText::Noun => p.custom_noun.view().to_vec(),
+		CustomText::Adjective => p.custom_adjective.view().to_vec(),
 	}
 }
 
@@ -84,7 +84,7 @@ impl Player {
 	pub fn civ_adjective(gs: &mut GameState, player: i32) -> Vec<u8> {
 		let p = &gs.players[player as usize];
 		if set(&p.custom_adjective) {
-			return custom_text(p, CustomText::adjective);
+			return custom_text(p, CustomText::Adjective);
 		}
 		race_of(gs, player).get_adjective().to_vec()
 	}
@@ -93,18 +93,18 @@ impl Player {
 	pub fn civ_noun(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
 		let p = &cx.gs.players[player as usize];
 		if set(&p.custom_noun) {
-			return custom_text(p, CustomText::noun);
+			return custom_text(p, CustomText::Noun);
 		}
 		race_of(cx.gs, player).get_noun(cx.es).to_vec()
 	}
 
 	pub fn copy_custom_text(&mut self, field: CustomText, text: &[u8]) {
 		match field {
-			CustomText::leader_name => self.custom_leader_name.assign_truncated(text),
-			CustomText::leader_title => self.custom_leader_title.assign_truncated(text),
-			CustomText::formal_name => self.custom_formal_name.assign_truncated(text),
-			CustomText::noun => self.custom_noun.assign_truncated(text),
-			CustomText::adjective => self.custom_adjective.assign_truncated(text),
+			CustomText::LeaderName => self.custom_leader_name.assign_truncated(text),
+			CustomText::LeaderTitle => self.custom_leader_title.assign_truncated(text),
+			CustomText::FormalName => self.custom_formal_name.assign_truncated(text),
+			CustomText::Noun => self.custom_noun.assign_truncated(text),
+			CustomText::Adjective => self.custom_adjective.assign_truncated(text),
 		}
 	}
 
@@ -112,7 +112,7 @@ impl Player {
 	pub fn civ_formal_name(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
 		let p = &cx.gs.players[player as usize];
 		if set(&p.custom_formal_name) {
-			return custom_text(p, CustomText::formal_name);
+			return custom_text(p, CustomText::FormalName);
 		}
 		race_of(cx.gs, player).get_name(cx.es).to_vec()
 	}
@@ -134,7 +134,7 @@ impl Player {
 		if !set(&p.custom_leader_name) {
 			return race_of(cx.gs, player).get_leader_name_text(cx.es).to_vec();
 		}
-		let (gender, name) = (p.custom_gender, custom_text(p, CustomText::leader_name));
+		let (gender, name) = (p.custom_gender, custom_text(p, CustomText::LeaderName));
 		set_gender(cx.es, gender);
 		name
 	}
@@ -151,7 +151,7 @@ impl Player {
 		} else {
 			race_of(cx.gs, player).leader_gender
 		};
-		let title = custom_text(p, CustomText::leader_title);
+		let title = custom_text(p, CustomText::LeaderTitle);
 		set_gender(cx.es, gender);
 		title
 	}
@@ -236,7 +236,7 @@ impl Civilization {
 	/// last, or -1; the original runs over all 32 and compares those alone.
 	pub fn player(&self, gs: &GameState) -> i32 {
 		let last = gs.game.last_player;
-		for i in 0..Player::count as i32 {
+		for i in 0..Player::COUNT as i32 {
 			if i <= last && gs.players[i as usize].race == self.id {
 				return i;
 			}

@@ -85,16 +85,16 @@ impl Visit for Leader {
 }
 
 impl Leader {
-	pub const tag: u32 = fourcc(b"LEAD");
+	pub const TAG: u32 = fourcc(b"LEAD");
 
 	/// Reset's difficulty and civ, and the difficulty of a record whose
 	/// unknown_64 is below 1 that the reader turns into the first.
-	pub const default_difficulty: i32 = -2;
-	pub const default_civ: i32 = -3;
-	pub const old_default_difficulty: i32 = 6;
+	pub const DEFAULT_DIFFICULTY: i32 = -2;
+	pub const DEFAULT_CIV: i32 = -3;
+	pub const OLD_DEFAULT_DIFFICULTY: i32 = 6;
 
 	/// A start unit as the setters make it: one unit of no type.
-	const no_start_unit: StartUnit = StartUnit {
+	const NO_START_UNIT: StartUnit = StartUnit {
 		count: 1,
 		unit_type: -1,
 	};
@@ -116,7 +116,7 @@ impl Leader {
 		self.human = human as i32;
 		self.name.assign_padded(b"");
 		self.gender = 0;
-		self.difficulty = Self::default_difficulty;
+		self.difficulty = Self::DEFAULT_DIFFICULTY;
 		self.initial_era = 0;
 		self.start_cash = 0;
 		self.government = -1;
@@ -124,7 +124,7 @@ impl Leader {
 		self.start_tech_count = 0;
 		self.start_units = None;
 		self.start_unit_count = 0;
-		self.civ = Self::default_civ;
+		self.civ = Self::DEFAULT_CIV;
 		self.color = 0;
 		self.skip_first_turn = 0;
 		self.start_embassies = 0;
@@ -153,7 +153,7 @@ impl Leader {
 		if n == 0 {
 			return 0;
 		}
-		self.start_units = new_block(n, Self::no_start_unit);
+		self.start_units = new_block(n, Self::NO_START_UNIT);
 		self.start_unit_count.max(0) as u32
 	}
 
@@ -246,7 +246,7 @@ impl Leader {
 			self.start_units = None;
 			self.start_unit_count = n as i32;
 			if n != 0 {
-				self.start_units = new_block(n, Self::no_start_unit);
+				self.start_units = new_block(n, Self::NO_START_UNIT);
 			}
 		}
 		if self.start_unit_count != 0
@@ -282,8 +282,8 @@ impl Leader {
 		if !r.field_of(&mut self.start_embassies) {
 			self.start_embassies = 0;
 		}
-		if self.unknown_64 < 1 && self.difficulty == Self::old_default_difficulty {
-			self.difficulty = Self::default_difficulty;
+		if self.unknown_64 < 1 && self.difficulty == Self::OLD_DEFAULT_DIFFICULTY {
+			self.difficulty = Self::DEFAULT_DIFFICULTY;
 		}
 		self.unread = r.left();
 		r.finish() as i32

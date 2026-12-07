@@ -69,7 +69,7 @@ use civ3_game::interface::{
 /// hotseat game gives a password [guess]. The original asks jgl's IsRGB565
 /// (slot 0xb4) before each window's state and doesn't use the answer,
 /// which is 0.
-const window_hidden: u32 = 0x8000_0000;
+const WINDOW_HIDDEN: u32 = 0x8000_0000;
 
 /// A popup form that a rule builds (`PopupForm`): the game's own popup or a
 /// lasting one of the interface's, or one of the rule's own, made in its
@@ -119,16 +119,16 @@ impl InterfaceState {
 	/// Each screen's form, whose window is its first part.
 	fn form(&self, screen: Screen) -> WindowId {
 		match screen {
-			Screen::main => self.main_screen.id,
-			Screen::main_gui => self.main_gui(),
-			Screen::city => self.city_form.id,
-			Screen::diplomacy => self.diplomacy_form.id,
-			Screen::advisors => self.advisors.id,
-			Screen::aerial => self.aerial_view.id,
-			Screen::spaceship => self.spaceship_screen.id,
+			Screen::Main => self.main_screen.id,
+			Screen::MainGui => self.main_gui(),
+			Screen::City => self.city_form.id,
+			Screen::Diplomacy => self.diplomacy_form.id,
+			Screen::Advisors => self.advisors.id,
+			Screen::Aerial => self.aerial_view.id,
+			Screen::Spaceship => self.spaceship_screen.id,
 			// get_popup_form's, which gives the game's popup form.
-			Screen::popup => self.popup_form.id,
-			Screen::busy_cursor => self.windows.part::<MainGui>(self.main_gui()).progress.id,
+			Screen::Popup => self.popup_form.id,
+			Screen::BusyCursor => self.windows.part::<MainGui>(self.main_gui()).progress.id,
 		}
 	}
 }
@@ -221,13 +221,13 @@ impl Interface for InterfaceState {
 	) -> PopupForm {
 		let cx = &mut UiCx::new(gs, es, self);
 		let entry = match kind {
-			PopupKind::shared => PopupFormEntry {
+			PopupKind::Shared => PopupFormEntry {
 				own: None,
 				popup: Some(crate::popup::popup::get_popup_form(cx)),
 			},
-			PopupKind::own | PopupKind::own_slot => {
+			PopupKind::Own | PopupKind::OwnSlot => {
 				let storage = cx.ui.windows.make::<GamePopup>(cx.es).id;
-				let popup = if kind == PopupKind::own {
+				let popup = if kind == PopupKind::Own {
 					GamePopup::construct(cx, storage);
 					Some(storage)
 				} else {
@@ -238,19 +238,19 @@ impl Interface for InterfaceState {
 					popup,
 				}
 			}
-			PopupKind::telepad => PopupFormEntry {
+			PopupKind::Telepad => PopupFormEntry {
 				own: None,
 				popup: Some(cx.ui.telepad_popup.id),
 			},
-			PopupKind::stealth_target => PopupFormEntry {
+			PopupKind::StealthTarget => PopupFormEntry {
 				own: None,
 				popup: Some(cx.ui.stealth_target_popup.id),
 			},
-			PopupKind::unit_selection => PopupFormEntry {
+			PopupKind::UnitSelection => PopupFormEntry {
 				own: None,
 				popup: Some(cx.ui.popup.id),
 			},
-			PopupKind::tutorial_lesson => PopupFormEntry {
+			PopupKind::TutorialLesson => PopupFormEntry {
 				own: None,
 				popup: Some(cx.ui.tutorial_screen.lesson_popup.id),
 			},
@@ -507,7 +507,7 @@ impl Interface for InterfaceState {
 		kind: i32,
 	) {
 		let sprite = match picture {
-			PopupPicture::embassy => self.city_icon_sprites[2],
+			PopupPicture::Embassy => self.city_icon_sprites[2],
 		};
 		let popup = self.popup_of(form);
 		let grid = self.choices_of(form);
@@ -867,9 +867,9 @@ impl Interface for InterfaceState {
 		action: RulesNoticeAction,
 	) {
 		let call = match action {
-			RulesNoticeAction::none => None,
-			RulesNoticeAction::culture_advisor => Some(NoticeAction::summary_open_culture_advisor),
-			RulesNoticeAction::foreign_advisor => Some(NoticeAction::summary_open_foreign_advisor),
+			RulesNoticeAction::None => None,
+			RulesNoticeAction::CultureAdvisor => Some(NoticeAction::SummaryOpenCultureAdvisor),
+			RulesNoticeAction::ForeignAdvisor => Some(NoticeAction::SummaryOpenForeignAdvisor),
 		};
 		let gui = self.main_gui();
 		MainGui::show_notice(&mut UiCx::new(gs, es, self), gui, key, call);
@@ -1259,7 +1259,7 @@ impl Interface for InterfaceState {
 		let turn_window = cx.ui.turn_window();
 		let gui = cx.ui.main_gui();
 		window_open(cx, turn_window, 0);
-		Form::clear(cx, screen, window_hidden);
+		Form::clear(cx, screen, WINDOW_HIDDEN);
 		MainGui::start(cx, gui);
 		let selected = cx.ui.screen().current_unit_holder.current_unit;
 		if let Some(selected) = selected {
@@ -1282,9 +1282,9 @@ impl Interface for InterfaceState {
 			cx,
 			crate::engine::window::event_sink::TimerAt::Window(
 				screen,
-				MainScreen::turn_timer_offset,
+				MainScreen::TURN_TIMER_OFFSET,
 			),
-			TimerCallback::main_screen_timer_tick,
+			TimerCallback::MainScreenTimerTick,
 			Word::Window(screen),
 			30000,
 			5,
@@ -1321,8 +1321,8 @@ impl Interface for InterfaceState {
 		let screen = cx.ui.main_screen.id;
 		let turn_window = cx.ui.turn_window();
 		let gui = cx.ui.main_gui();
-		Form::clear(cx, screen, window_hidden);
-		Form::clear(cx, turn_window, window_hidden);
+		Form::clear(cx, screen, WINDOW_HIDDEN);
+		Form::clear(cx, turn_window, WINDOW_HIDDEN);
 		MainGui::close_gui(cx, gui, 0);
 	}
 
@@ -1471,8 +1471,8 @@ impl Interface for InterfaceState {
 		Civilopedia::read(
 			cx,
 			civilopedia,
-			civ3_base::literals::source::str_civilopedia_file,
-			civ3_base::literals::source::str_pedia_icons,
+			civ3_base::literals::source::STR_CIVILOPEDIA_FILE,
+			civ3_base::literals::source::STR_PEDIA_ICONS,
 			u8::from(keep),
 		);
 		step(cx);

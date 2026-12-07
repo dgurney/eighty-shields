@@ -17,23 +17,23 @@ use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::replay::Replay;
 use crate::state::{Cx, GameState, scenario};
-use crate::territory::unclaimed;
+use crate::territory::UNCLAIMED;
 use crate::tile::MapBuilding;
 use crate::trade_net::{PathFlag, TradeNet};
 use crate::unit::{Unit, find_unit};
 
-const claim_radii: [i32; 7] = [0, 4, 10, 20, 36, 52, 82];
+const CLAIM_RADII: [i32; 7] = [0, 4, 10, 20, 36, 52, 82];
 
 /// The terrain the pass leaves alone, and whose tiles only the cities' work
 /// areas claim.
-const ocean: i32 = 13;
+const OCEAN: i32 = 13;
 /// The neighbours the pass looks at, in pairs facing each other:
 /// neighbor_offset's south-west and north-east, and south-east and
 /// north-west of the first ring.
-const first_pair: [i32; 2] = [7, 3];
-const second_pair: [i32; 2] = [1, 5];
+const FIRST_PAIR: [i32; 2] = [7, 3];
+const SECOND_PAIR: [i32; 2] = [1, 5];
 /// The tiles claimant_at looks at, neighbor_offset's 0 to 8.
-const around: i32 = 9;
+const AROUND: i32 = 9;
 
 const M32: u32 = 0xffff_ffff;
 
@@ -66,8 +66,8 @@ fn neighbor(
 	neighbor_offset(n, dx, dy);
 	let wraps = map.wrap_flags;
 	Place {
-		x: wrap_coord(*dx + x, map.width, wraps & Map::wraps_x != 0),
-		y: wrap_coord(*dy + y, map.height, wraps & Map::wraps_y != 0),
+		x: wrap_coord(*dx + x, map.width, wraps & Map::WRAPS_X != 0),
+		y: wrap_coord(*dy + y, map.height, wraps & Map::WRAPS_Y != 0),
 	}
 }
 
@@ -82,28 +82,28 @@ fn tile_xy(gs: &GameState, x: i32, y: i32) -> &Tile {
 /// The cities' claims' reach by cultural level, the squared distance from
 /// the city (culture_level, 1 to 6, indexes it unchecked), and the levels a
 /// later claim's distance is held to.
-const radius_levels: i32 = 6;
+const RADIUS_LEVELS: i32 = 6;
 /// The 169 tiles the claims look at around a tile (neighbor_offset's 0 to
 /// 0xa8), the 21 of a city's area that reach an ocean.
-const claim_tiles: i32 = 0xa9;
-const area_tiles: i32 = 0x15;
+const CLAIM_TILES: i32 = 0xa9;
+const AREA_TILES: i32 = 0x15;
 /// Who is the first player and the last the masks of players count.
-const first_player: i32 = 1;
-const players_end: i32 = 32;
+const FIRST_PLAYER: i32 = 1;
+const PLAYERS_END: i32 = 32;
 /// The worker job whose tech an airfield's new owner needs to keep it.
-const airfield_job: i32 = 9;
+const AIRFIELD_JOB: i32 = 9;
 /// The replay's entry of a tile that changes hands.
-const replay_territory: u8 = 6;
+const REPLAY_TERRITORY: u8 = 6;
 /// The terrains that bound where a unit may be moved to, sea and ocean,
 /// with the techs' flags that let the units that sink there go there (and
 /// for the sea the wonders' flag 1, the lighthouse's [likely]).
-const sea: i32 = 12;
-const safe_coast_tech: u32 = 0x2000;
-const safe_sea_tech: u32 = 0x4000;
-const safe_coast_wonder: u32 = 1;
+const SEA: i32 = 12;
+const SAFE_COAST_TECH: u32 = 0x2000;
+const SAFE_SEA_TECH: u32 = 0x4000;
+const SAFE_COAST_WONDER: u32 = 1;
 
 fn radius(level: i32) -> i32 {
-	claim_radii[level as usize]
+	CLAIM_RADII[level as usize]
 }
 
 // The tile's index as tile_at's, of 16-bit x, and its place from an index:
@@ -136,7 +136,7 @@ fn in_game(gs: &GameState, p: i32) -> bool {
 /// The players at war with `owner`, of those in the game.
 fn at_war_with(gs: &GameState, owner: u32) -> u32 {
 	let mut mask = 0;
-	for i in first_player..players_end {
+	for i in FIRST_PLAYER..PLAYERS_END {
 		if in_game(gs, i) && gs.players[i as usize].at_war[owner as i32 as usize] != 0 {
 			mask |= 1u32 << i;
 		}
@@ -147,7 +147,7 @@ fn at_war_with(gs: &GameState, owner: u32) -> u32 {
 /// Those at war with one of `a` and `b` and not the other.
 fn war_differs(gs: &GameState, a: u32, b: u32) -> u32 {
 	let mut mask = 0;
-	for i in first_player..players_end {
+	for i in FIRST_PLAYER..PLAYERS_END {
 		if !in_game(gs, i) {
 			continue;
 		}
@@ -253,7 +253,7 @@ impl Player {
 			}
 			if !Unit::is_visible_to(gs, u, other, 0)
 				|| gs.units[u].container != -1
-				|| Unit::has_ability(gs, u, UnitType::hidden_nationality as i32)
+				|| Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
 			{
 				continue;
 			}
@@ -285,35 +285,35 @@ impl Player {
 				if rules.impassable != 0 {
 					continue;
 				}
-				if Unit::has_ability(gs, u, UnitType::wheeled as i32)
+				if Unit::has_ability(gs, u, UnitType::WHEELED as i32)
 					&& rules.impassable_by_wheeled != 0
 				{
 					continue;
 				}
 				let unit_owner = gs.units[u].owner;
-				if Unit::has_ability(gs, u, UnitType::sinks_at_sea as i32)
-					&& !Player::knows_tech_with_flags(gs, unit_owner, safe_coast_tech)
-					&& Player::count_wonders_with_flag(gs, unit_owner, safe_coast_wonder, None) == 0
-					&& terrain() == sea
+				if Unit::has_ability(gs, u, UnitType::SINKS_AT_SEA as i32)
+					&& !Player::knows_tech_with_flags(gs, unit_owner, SAFE_COAST_TECH)
+					&& Player::count_wonders_with_flag(gs, unit_owner, SAFE_COAST_WONDER, None) == 0
+					&& terrain() == SEA
 				{
 					continue;
 				}
-				if Unit::has_ability(gs, u, UnitType::sinks_in_ocean as i32)
-					&& !Player::knows_tech_with_flags(gs, unit_owner, safe_sea_tech)
-					&& terrain() == ocean
+				if Unit::has_ability(gs, u, UnitType::SINKS_IN_OCEAN as i32)
+					&& !Player::knows_tech_with_flags(gs, unit_owner, SAFE_SEA_TECH)
+					&& terrain() == OCEAN
 				{
 					continue;
 				}
 				let kind = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-				if kind == UnitType::land {
+				if kind == UnitType::LAND {
 					if water_there(gs, s.x, s.y) {
 						continue;
 					}
-				} else if kind == UnitType::sea {
+				} else if kind == UnitType::SEA {
 					if !water_there(gs, s.x, s.y) {
 						continue;
 					}
-				} else if kind == UnitType::air && !gs.tiles[tile_there(gs, s.x, s.y)].has_city() {
+				} else if kind == UnitType::AIR && !gs.tiles[tile_there(gs, s.x, s.y)].has_city() {
 					continue;
 				}
 				if TradeNet::set_unit_path(
@@ -324,7 +324,7 @@ impl Player {
 					y,
 					None,
 					0,
-					PathFlag::keep_arrays,
+					PathFlag::KEEP_ARRAYS,
 					Some(&mut cost),
 				) == 0
 				{
@@ -389,9 +389,9 @@ impl Map {
 			.founded
 			.compare_founding(&gs.cities[cb].founded)
 		{
-			Order::earlier => return a,
-			Order::later => return b,
-			Order::same => {}
+			Order::Earlier => return a,
+			Order::Later => return b,
+			Order::Same => {}
 		}
 		let total_a = culture_total(gs, u32::from(owner_a));
 		let total_b = culture_total(gs, u32::from(owner_b));
@@ -413,7 +413,7 @@ impl Map {
 		let mut best = city_at(gs, x, y);
 		if best.is_none() {
 			let mut dy_storage = 0;
-			for n in 0..around {
+			for n in 0..AROUND {
 				let p = neighbor(map, &mut y_slot_storage, &mut dy_storage, n, x, y, false);
 				if !on_map(map, p) {
 					continue;
@@ -448,10 +448,10 @@ impl Map {
 			previewed = claimant == 0 || claimant == owner;
 		}
 		let t = tile_xy(gs, x, y);
-		if t.terrain_type() == ocean {
+		if t.terrain_type() == OCEAN {
 			return 0;
 		}
-		if t.get_territory() != 0 && features_of(t) & unclaimed == 0 {
+		if t.get_territory() != 0 && features_of(t) & UNCLAIMED == 0 {
 			return 0;
 		}
 		// A neighbour's territory, or none (false) off the map or marked.
@@ -461,7 +461,7 @@ impl Map {
 				return false;
 			}
 			let there = tile_xy(gs, p.x, p.y);
-			if features_of(there) & unclaimed != 0 {
+			if features_of(there) & UNCLAIMED != 0 {
 				return false;
 			}
 			*v = if previewed && index == n {
@@ -478,8 +478,8 @@ impl Map {
 			let has_b = side(ns[1], &mut b);
 			if has_a && has_b && a == b { a } else { 0 }
 		};
-		let first = pair(&first_pair);
-		let second = pair(&second_pair);
+		let first = pair(&FIRST_PAIR);
+		let second = pair(&SECOND_PAIR);
 		if first <= 0 {
 			return if second > 0 { second } else { 0 };
 		}
@@ -503,9 +503,9 @@ impl Map {
 		}
 		let t = cx.gs.scenario.map.tile_xy(x, y);
 		cx.gs.tiles[t].set_territory(player as u8);
-		Replay::add(cx.gs, replay_territory, player, x, y, None, old);
+		Replay::add(cx.gs, REPLAY_TERRITORY, player, x, y, None, old);
 		if old > 0 {
-			for n in 0..around {
+			for n in 0..AROUND {
 				let map = &cx.gs.scenario.map;
 				let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y, false);
 				if !on_map(map, p) {
@@ -513,7 +513,7 @@ impl Map {
 				}
 				let mut kept = false;
 				let mut m = 0;
-				while m < around && !kept {
+				while m < AROUND && !kept {
 					let q = neighbor(map, &mut dx_storage, &mut dy_storage, m, p.x, p.y, false);
 					kept = on_map(map, q) && tile_xy(cx.gs, q.x, q.y).get_territory() == old;
 					m += 1;
@@ -526,7 +526,7 @@ impl Map {
 		if player <= 0 {
 			return;
 		}
-		for n in 0..around {
+		for n in 0..AROUND {
 			let map = &cx.gs.scenario.map;
 			let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y, false);
 			if on_map(map, p) {
@@ -561,7 +561,7 @@ impl Map {
 				if cx.gs.units[u].x != x || cx.gs.units[u].y != y {
 					continue;
 				}
-				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != UnitType::air {
+				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != UnitType::AIR {
 					continue;
 				}
 				// The original traces "setTerritory" first, through a function
@@ -575,7 +575,7 @@ impl Map {
 			}
 			if let Some(airfield) = cx.gs.airbase_list.object(building(cx.gs)) {
 				let tech =
-					scenario::record(&cx.gs.scenario.worker_jobs, airfield_job).required_tech;
+					scenario::record(&cx.gs.scenario.worker_jobs, AIRFIELD_JOB).required_tech;
 				if Player::has_tech(cx.gs, player, tech) {
 					MapBuilding::transfer_airbase(cx, airfield, player);
 				} else {
@@ -626,15 +626,15 @@ impl Map {
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
 			let s = map.tile_coords(k, "recompute_borders");
-			let ocean_tile = tile_xy(gs, s.x, s.y).terrain_type() == ocean;
+			let ocean_tile = tile_xy(gs, s.x, s.y).terrain_type() == OCEAN;
 			let x = s.x & 0xffff;
 			let y = s.y & 0xffff;
 			let mut best: Option<CityRef> = None;
 			let mut best_n = 0;
 			let (mut ndx, mut ndy) = (0, 0);
-			for n in 0..claim_tiles {
+			for n in 0..CLAIM_TILES {
 				let p = neighbor(map, &mut ndx, &mut ndy, n, x, y, false);
-				if !on_map(map, p) || (ocean_tile && n >= area_tiles) {
+				if !on_map(map, p) || (ocean_tile && n >= AREA_TILES) {
 					continue;
 				}
 				let Some(city) = city_at(gs, p.x, p.y) else {
@@ -651,9 +651,9 @@ impl Map {
 				if Map::stronger_claim(gs, best, Some(city)) == best {
 					continue;
 				}
-				let mut level = radius_levels;
+				let mut level = RADIUS_LEVELS;
 				let mut i = 0;
-				while i < radius_levels && level == radius_levels {
+				while i < RADIUS_LEVELS && level == RADIUS_LEVELS {
 					if offset_squared(best_n) <= radius(i) {
 						level = i;
 					}
@@ -668,7 +668,7 @@ impl Map {
 			let Some(best) = best else {
 				if territory_there(gs, s.x, s.y) != 0 {
 					let t = tile_there(gs, s.x, s.y);
-					Tile::set_flags(cx, t, 2, unclaimed, M32 as i32, M32 as i32);
+					Tile::set_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
 				}
 				continue;
 			};
@@ -691,7 +691,7 @@ impl Map {
 				let gs = &*cx.gs;
 				let s = gs.scenario.map.tile_coords(k, "recompute_borders");
 				let old = territory_there(gs, s.x, s.y);
-				if old != 0 && features_of(&gs.tiles[tile_there(gs, s.x, s.y)]) & unclaimed == 0 {
+				if old != 0 && features_of(&gs.tiles[tile_there(gs, s.x, s.y)]) & UNCLAIMED == 0 {
 					continue;
 				}
 				let x = s.x & 0xffff;
@@ -701,7 +701,7 @@ impl Map {
 					continue;
 				}
 				let t = tile_there(gs, s.x, s.y);
-				Tile::clear_flags(cx, t, 2, unclaimed, M32 as i32, M32 as i32);
+				Tile::clear_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
 				if now != i32::from(old) {
 					Map::give_tile(cx, x, y, now);
 					changes.changed_hands(cx.gs, s.x, s.y, u32::from(old), now as u32, false);
@@ -714,12 +714,12 @@ impl Map {
 		for k in 0..tile_total(&cx.gs.scenario.map) {
 			let gs = &*cx.gs;
 			let s = gs.scenario.map.tile_coords(k, "recompute_borders");
-			if features_of(&gs.tiles[tile_there(gs, s.x, s.y)]) & unclaimed == 0 {
+			if features_of(&gs.tiles[tile_there(gs, s.x, s.y)]) & UNCLAIMED == 0 {
 				continue;
 			}
 			let old = territory_there(gs, s.x, s.y);
 			let t = tile_there(gs, s.x, s.y);
-			Tile::clear_flags(cx, t, 2, unclaimed, M32 as i32, M32 as i32);
+			Tile::clear_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
 			Map::give_tile(cx, s.x & 0xffff, s.y & 0xffff, 0);
 			let gs = &*cx.gs;
 			let old = u32::from(old);
@@ -733,7 +733,7 @@ impl Map {
 			}
 		}
 
-		for i in first_player..players_end {
+		for i in FIRST_PLAYER..PLAYERS_END {
 			if !in_game(cx.gs, i) {
 				continue;
 			}

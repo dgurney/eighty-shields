@@ -18,13 +18,13 @@ impl DebugWindow {
 	/// pending.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		Form::construct(cx, id);
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(debug_window_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(DEBUG_WINDOW_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(debug_window_surface_vtable);
+			.vtable = civ3_base::vtable!(DEBUG_WINDOW_SURFACE_VTABLE);
 		let window = cx.ui.windows.part_mut::<DebugWindow>(id);
 		window.font = DrawingFont::new();
 		window.timer = EngineTimer::new();
@@ -34,13 +34,13 @@ impl DebugWindow {
 	/// The destructor: its reset, then its timer's, its font's and its
 	/// form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(debug_window_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(DEBUG_WINDOW_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(debug_window_surface_vtable);
+			.vtable = civ3_base::vtable!(DEBUG_WINDOW_SURFACE_VTABLE);
 		DebugWindow::reset_debug(cx, id);
 		cx.engine(|calls, ui| {
 			let graphics = calls.es().jgl;
@@ -92,7 +92,7 @@ pub fn debug_window_construct_static(cx: &mut UiCx<'_>) -> WindowId {
 }
 
 pub fn debug_window_register(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::debug_window_destroy)
+	at_exit(cx, ExitDestroyer::DebugWindowDestroy)
 }
 
 pub fn debug_window_destroy(cx: &mut UiCx<'_>) {

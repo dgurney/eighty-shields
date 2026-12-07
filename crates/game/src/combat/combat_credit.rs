@@ -1,7 +1,7 @@
 //! Kill credit, promotions, leaders and enslavement.
 
 use civ3_base::literals::source::{
-	str_unit_promotion_elite, str_unit_promotion_regular, str_unit_promotion_veteran,
+	STR_UNIT_PROMOTION_ELITE, STR_UNIT_PROMOTION_REGULAR, STR_UNIT_PROMOTION_VETERAN,
 };
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -17,9 +17,9 @@ use crate::state::{Cx, GameState, player, player_mut, scenario};
 use crate::unit::{Unit, UnitRef, find_unit};
 
 mod source_literals {
-	pub const str_new_military_leader: &[u8] = b"NEWMILLEADER";
-	pub const str_normal_enslave: &[u8] = b"NORM_ENSLAVE";
-	pub const str_prince_enslave: &[u8] = b"PRINCE_ENSLAVE";
+	pub const STR_NEW_MILITARY_LEADER: &[u8] = b"NEWMILLEADER";
+	pub const STR_NORMAL_ENSLAVE: &[u8] = b"NORM_ENSLAVE";
+	pub const STR_PRINCE_ENSLAVE: &[u8] = b"PRINCE_ENSLAVE";
 }
 
 use source_literals::*;
@@ -134,9 +134,9 @@ impl Unit {
 					cx.gs.units[u].experience += 1;
 					if cx.gs.units[u].owner == cx.ui.screen_player() {
 						let key = match cx.gs.units[u].experience {
-							1 => str_unit_promotion_regular,
-							2 => str_unit_promotion_veteran,
-							_ => str_unit_promotion_elite,
+							1 => STR_UNIT_PROMOTION_REGULAR,
+							2 => STR_UNIT_PROMOTION_VETERAN,
+							_ => STR_UNIT_PROMOTION_ELITE,
 						};
 						cx.es.temp_str.assign(key);
 						let name = name_of(cx.gs, u);
@@ -152,7 +152,7 @@ impl Unit {
 						let class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
 						if cx.gs.units[u].animation.holds_art != 0
 							&& Game::preferences_for(cx.gs, class) & 0x400 != 0
-							&& class != UnitType::air
+							&& class != UnitType::AIR
 						{
 							cx.ui.play_unit(cx.gs, cx.es, u, 9, false);
 						}
@@ -164,9 +164,9 @@ impl Unit {
 			} else {
 				status(cx, u, 2);
 			}
-		} else if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::land
+		} else if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::LAND
 			&& cx.gs.units[loser].owner != 0
-			&& cx.gs.units[u].status & Unit::made_leader == 0
+			&& cx.gs.units[u].status & Unit::MADE_LEADER == 0
 			&& !container.is_some_and(|c| Unit::has_ability(cx.gs, c, 0x12))
 		{
 			let leader_type = cx.gs.scenario.rules.battle_created_unit;
@@ -191,7 +191,7 @@ impl Unit {
 							} else {
 								(cx.gs.units[u].x, cx.gs.units[u].y)
 							};
-							message(cx, x, y, str_new_military_leader, false);
+							message(cx, x, y, STR_NEW_MILITARY_LEADER, false);
 							if !is_multiplayer(cx.gs) {
 								cx.ui.name_unit(cx.gs, cx.es, u, true);
 							}
@@ -203,7 +203,7 @@ impl Unit {
 						let name = name_of(cx.gs, leader);
 						Replay::add(cx.gs, 0xd, l_owner, l_x, l_y, Some(&name), 0);
 					}
-					status(cx, u, Unit::made_leader);
+					status(cx, u, Unit::MADE_LEADER);
 				}
 			}
 		}
@@ -215,7 +215,7 @@ impl Unit {
 			if water
 				&& cx.gs.game.flags & 0x24000 != 0
 				&& cx.gs.scenario.game_setup.capture_any_flag != 0
-				&& scenario::unit_type(cx.gs, cx.gs.units[loser].r#type).unit_class == UnitType::sea
+				&& scenario::unit_type(cx.gs, cx.gs.units[loser].r#type).unit_class == UnitType::SEA
 			{
 				let mut id = 0;
 				while id <= cx.gs.unit_list.last {
@@ -246,7 +246,7 @@ impl Unit {
 							text(cx, 0, &own_type);
 							let flag_name = type_name(cx.gs, cx.gs.units[flag].r#type);
 							text(cx, 1, &flag_name);
-							message(cx, ux, uy, str_prince_enslave, true);
+							message(cx, ux, uy, STR_PRINCE_ENSLAVE, true);
 							play_sound_effect(cx, 0x35);
 						}
 					}
@@ -265,15 +265,15 @@ impl Unit {
 					text(cx, 0, &own_type);
 					let enslaved_name = type_name(cx.gs, enslaved_type);
 					text(cx, 1, &enslaved_name);
-					message(cx, ux, uy, str_normal_enslave, true);
+					message(cx, ux, uy, STR_NORMAL_ENSLAVE, true);
 					let sea = scenario::unit_type(cx.gs, cx.gs.units[loser].r#type).unit_class
-						== UnitType::sea;
+						== UnitType::SEA;
 					play_sound_effect(cx, if sea { 0x35 } else { 0x34 });
 				}
 			}
 		}
 		if cx.gs.units[u].experience == 3
-			&& scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::sea
+			&& scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::SEA
 		{
 			let owner = cx.gs.units[u].owner;
 			player_mut(cx.gs, owner as u32).flags |= 0x100;

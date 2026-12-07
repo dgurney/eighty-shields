@@ -160,7 +160,7 @@ impl CurrentUnitHolder {
 	/// Its destructor (0x004ee550): its vtable put back and the unit
 	/// cleared.
 	pub fn destruct(&mut self) {
-		self.vtable = civ3_base::vtable!(current_unit_holder_vtable);
+		self.vtable = civ3_base::vtable!(CURRENT_UNIT_HOLDER_VTABLE);
 		self.current_unit = None;
 	}
 
@@ -268,7 +268,7 @@ pub trait MapRendererSlots {
 
 impl MapRendererSlots for MapRenderer {
 	fn surface_class() -> Vtable {
-		civ3_base::vtable!(map_renderer_vtable)
+		civ3_base::vtable!(MAP_RENDERER_VTABLE)
 	}
 	fn clean_map(cx: &mut UiCx<'_>) -> u8 {
 		u8::from(map_renderer::shows_clean_map(cx))

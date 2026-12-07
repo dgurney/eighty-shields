@@ -14,7 +14,7 @@ use civ3_engine::timer::Word;
 use civ3_engine::unit_art::UnitArt;
 
 use crate::engine::dataio::{BlockBound, DataIO};
-use crate::list_classes::list_item_vtable;
+use crate::list_classes::LIST_ITEM_VTABLE;
 use crate::map::Map;
 use crate::object_lifetimes::{
 	destruct_dataio, member_place, place_of, read_record_at, save_tail, set_block_at,
@@ -23,14 +23,14 @@ use crate::object_lifetimes::{
 use crate::state::{Cx, GameState, find_unit};
 use crate::unit::{Unit, UnitEscorters, UnitRef};
 
-const free_slot: i32 = -1;
+const FREE_SLOT: i32 = -1;
 /// The free slots a reset leaves.
-const reset_slots: u32 = 10;
+const RESET_SLOTS: u32 = 10;
 /// The distance of a new escorter that has no unit, against which a farther
 /// one is replaced.
-const no_distance: i32 = 50000;
+const NO_DISTANCE: i32 = 50000;
 
-const escorter_block: SavedRange = saved!(UnitEscorters, "unknown_1c", "count");
+const ESCORTER_BLOCK: SavedRange = saved!(UnitEscorters, "unknown_1c", "count");
 
 fn size_of(e: &UnitEscorters) -> u32 {
 	if e.ids.first.is_some() { e.ids.last } else { 0 }
@@ -73,9 +73,9 @@ fn resize(e: &mut UnitEscorters, n: u32, by_calls: bool) {
 
 /// Ten free slots, as the constructor and a read leave them.
 fn reset(e: &mut UnitEscorters, by_calls: bool) {
-	resize(e, reset_slots, by_calls);
-	for i in 0..reset_slots {
-		set_id(e, i, free_slot);
+	resize(e, RESET_SLOTS, by_calls);
+	for i in 0..RESET_SLOTS {
+		set_id(e, i, FREE_SLOT);
 	}
 	recount(e);
 }
@@ -102,7 +102,7 @@ impl UnitEscorters {
 	pub fn write(gs: &mut GameState, unit: UnitRef, bytes: &mut [u8]) -> u32 {
 		let e = &mut gs.units[unit].escorters;
 		let mut io = e.io;
-		let mut n = write_record_at(&mut io, escorters_place(unit), &*e, &escorter_block, bytes);
+		let mut n = write_record_at(&mut io, escorters_place(unit), &*e, &ESCORTER_BLOCK, bytes);
 		e.io = io;
 		for i in 0..e.count {
 			store(bytes, n as usize, id_at(e, i as u32));
@@ -120,7 +120,7 @@ impl UnitEscorters {
 			&mut io,
 			escorters_place(unit),
 			&mut *e,
-			&escorter_block,
+			&ESCORTER_BLOCK,
 			bytes,
 		);
 		e.io = io;
@@ -142,7 +142,7 @@ impl UnitEscorters {
 
 	pub fn record_size(gs: &mut GameState, unit: UnitRef) -> u32 {
 		let e = &mut gs.units[unit].escorters;
-		set_block_at(&mut e.io, escorters_place(unit), &escorter_block);
+		set_block_at(&mut e.io, escorters_place(unit), &ESCORTER_BLOCK);
 		let n = e.io.block_record_size();
 		let count = e.count;
 		if count > 0 {
@@ -165,7 +165,7 @@ impl UnitEscorters {
 		}
 		let mut k = 0;
 		while e.ids.first.is_some() && k < size_of(e) {
-			if id_at(e, k) == free_slot {
+			if id_at(e, k) == FREE_SLOT {
 				set_id(e, k, id);
 				recount(e);
 				return true;
@@ -192,7 +192,7 @@ impl UnitEscorters {
 		}
 		let mut i = (*cursor as u32).wrapping_add(1);
 		while e.ids.first.is_some() && i < size_of(e) {
-			if id_at(e, i) != free_slot {
+			if id_at(e, i) != FREE_SLOT {
 				*cursor = i as i32;
 				return id_at(e, i);
 			}
@@ -207,7 +207,7 @@ impl UnitEscorters {
 		let e = self;
 		let mut i = 0;
 		while e.ids.first.is_some() && i < size_of(e) {
-			if id_at(e, i) != free_slot {
+			if id_at(e, i) != FREE_SLOT {
 				return true;
 			}
 			i += 1;
@@ -223,8 +223,8 @@ impl Unit {
 	pub fn destruct_base(cx: &mut Cx<'_>, unit: UnitRef) {
 		{
 			let u = &mut cx.gs.units[unit];
-			u.io.vtable = civ3_base::vtable!(unit_base_vtable);
-			u.item_vtable = crate::list_classes::unit_base_item_vtable;
+			u.io.vtable = civ3_base::vtable!(UNIT_BASE_VTABLE);
+			u.item_vtable = crate::list_classes::UNIT_BASE_ITEM_VTABLE;
 		}
 		cx.ui.forget_unit(cx.gs, unit);
 		let Cx { gs, es, .. } = cx;
@@ -233,7 +233,7 @@ impl Unit {
 		gs.units[unit].animation.destruct(es);
 		let u = &mut gs.units[unit];
 		u.escorters.delete_this(0);
-		u.item_vtable = list_item_vtable;
+		u.item_vtable = LIST_ITEM_VTABLE;
 		destruct_dataio(&mut u.io);
 	}
 
@@ -262,7 +262,7 @@ impl Unit {
 		let e = &self.escorters;
 		let mut i = 0;
 		while e.ids.first.is_some() && i < size_of(e) {
-			if id_at(e, i) != free_slot {
+			if id_at(e, i) != FREE_SLOT {
 				return true;
 			}
 			i += 1;
@@ -285,7 +285,7 @@ impl Unit {
 		let added = find_unit(gs, id);
 		let new_distance = match added {
 			Some(a) => map.distance(gs.units[a].x, gs.units[a].y, u.x, u.y),
-			None => no_distance,
+			None => NO_DISTANCE,
 		};
 		let e = &u.escorters;
 		let (mut farthest, mut farthest_distance, mut escorters) = (-1i32, 0i32, 0i32);
@@ -293,7 +293,7 @@ impl Unit {
 		while e.ids.first.is_some() && i < size_of(e) {
 			let other = id_at(e, i);
 			i += 1;
-			if other == free_slot {
+			if other == FREE_SLOT {
 				continue;
 			}
 			let Some(v) = find_unit(gs, other) else {
@@ -302,7 +302,7 @@ impl Unit {
 			let v = &gs.units[v];
 			escorters += 1;
 			let mut dx = wrapping_abs((v.x as u32).wrapping_sub(u.x as u32) as i32);
-			if map.wrap_flags & Map::wraps_x != 0 && dx > map.width / 2 {
+			if map.wrap_flags & Map::WRAPS_X != 0 && dx > map.width / 2 {
 				dx = (map.width as u32).wrapping_sub(dx as u32) as i32;
 			}
 			dx = wrapping_abs(dx);
@@ -326,7 +326,7 @@ impl Unit {
 			let dropped_id = id_at(&cx.gs.units[unit].escorters, farthest as u32);
 			let dropped = find_unit(cx.gs, dropped_id).expect("the farthest escorter");
 			Unit::set_escortee(cx, dropped, -1);
-			Unit::set_state(cx, dropped, Unit::fortified);
+			Unit::set_state(cx, dropped, Unit::FORTIFIED);
 		}
 		cx.gs.units[unit].escorters.add(id)
 	}
@@ -346,7 +346,7 @@ impl Unit {
 				i += 1;
 			}
 			if e.ids.first.is_some() && i < size_of(e) {
-				set_id(e, i, free_slot);
+				set_id(e, i, FREE_SLOT);
 				recount(e);
 			}
 		}
@@ -370,7 +370,7 @@ impl Unit {
 			}
 			let other = id_at(e, i);
 			i += 1;
-			if other == free_slot {
+			if other == FREE_SLOT {
 				continue;
 			}
 			if let Some(v) = find_unit(cx.gs, other) {

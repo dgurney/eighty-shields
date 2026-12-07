@@ -19,19 +19,19 @@ use crate::state::{Array, Cx, GameState, WalkCounts};
 /// How one date compares with another (Date::compare_founding).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
-	earlier,
-	same,
-	later,
+	Earlier,
+	Same,
+	Later,
 }
 
 /// A date the game keeps, as the key of its DATE record's `DataIO` slots:
 /// the game's, its plague's two, and a city's founding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateAt {
-	game,
-	plague_start,
-	plague_checked,
-	founded(CityRef),
+	Game,
+	PlagueStart,
+	PlagueChecked,
+	Founded(CityRef),
 }
 
 /// A date of the game's calendar, a record of its own (DATE): its record
@@ -70,14 +70,14 @@ pub struct Date {
 impl Date {
 	// The units of a date's time (GAME base_time_unit's [likely]): the
 	// corruption's comparison of founding dates goes by them.
-	pub const years: i32 = 0;
-	pub const months: i32 = 1;
-	pub const weeks: i32 = 2;
+	pub const YEARS: i32 = 0;
+	pub const MONTHS: i32 = 1;
+	pub const WEEKS: i32 = 2;
 
 	/// The vtable's (date_vtable) slot after DataIO's: the read of the
 	/// record of the GAME's record version 1 (0x005df7a0), which copies the
 	/// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
-	pub const read_version_1: u32 = 0x14;
+	pub const READ_VERSION_1: u32 = 0x14;
 
 	/// How a city's founding date compares with another's, as the original's
 	/// comparisons of them go (corruption's distance to the capital, the
@@ -90,36 +90,36 @@ impl Date {
 		let next = |v: i32| (v as u32).wrapping_add(1) as i32;
 		let same_year = year(self) == year(b);
 		match self.unit {
-			Date::years => {
+			Date::YEARS => {
 				if year(self) < year(b) {
-					return Order::earlier;
+					return Order::Earlier;
 				}
-				if same_year { Order::same } else { Order::later }
+				if same_year { Order::Same } else { Order::Later }
 			}
-			Date::months => {
+			Date::MONTHS => {
 				if year(self) < year(b) || (same_year && next(self.month) < next(b.month)) {
-					return Order::earlier;
+					return Order::Earlier;
 				}
 				if same_year && next(self.month) == next(b.month) {
-					Order::same
+					Order::Same
 				} else {
-					Order::later
+					Order::Later
 				}
 			}
-			Date::weeks => {
+			Date::WEEKS => {
 				if same_year {
-					Order::earlier
+					Order::Earlier
 				} else {
-					Order::later
+					Order::Later
 				}
 			}
-			_ => Order::later,
+			_ => Order::Later,
 		}
 	}
 }
 
 /// A date's record's block: all of its fields after the DataIO.
-pub const date_block: SavedRange = saved!(Date, "text", "unknown_6c");
+pub const DATE_BLOCK: SavedRange = saved!(Date, "text", "unknown_6c");
 
 /// Its fields, its base as every record's but where it is the game's own
 /// date (`visit_own`).
@@ -393,7 +393,7 @@ impl Visit for Game {
 			},
 		);
 		let own_first = BlockBound {
-			owner: BlockOwner::Global(civ3_base::symbols::globals::game),
+			owner: BlockOwner::Global(civ3_base::symbols::globals::GAME),
 			offset: civ3_base::original_offset!(Game, "date.text"),
 		};
 		h.group("date", |h| self.date.visit_own(h, own_first));
@@ -456,49 +456,49 @@ impl Visit for Game {
 impl Game {
 	/// flags: loading a saved game keeps its random state, where otherwise
 	/// the generator is seeded from timeGetTime.
-	pub const keep_random_state: u32 = 1 << 8;
+	pub const KEEP_RANDOM_STATE: u32 = 1 << 8;
 	/// flags: cities may go over to another player by their culture (the
 	/// culture flip) [community: the GAME section's rule "Allow Cultural
 	/// Conversions"].
-	pub const cultural_conversions: u32 = 1 << 15;
+	pub const CULTURAL_CONVERSIONS: u32 = 1 << 15;
 	/// Multiplayer clears these debug bits before checking map visibility.
-	pub const debug_bits_cleared_in_multiplayer: u32 = 0x0c;
+	pub const DEBUG_BITS_CLEARED_IN_MULTIPLAYER: u32 = 0x0c;
 	/// preferences: a person's turn waits for its end once no unit is left
 	/// to move, rather than ending once a unit has moved
 	/// (MainScreen::end_human_turn, 0x004dfd18) [community: "Always wait at
 	/// end of turn"].
-	pub const wait_at_turn_end: u32 = 1 << 0;
+	pub const WAIT_AT_TURN_END: u32 = 1 << 0;
 	/// preferences: the game autosaves at the start of the player's turn,
 	/// and removes the autosaves at a new game's start.
-	pub const autosaves: u32 = 1 << 1;
+	pub const AUTOSAVES: u32 = 1 << 1;
 	/// preferences: "Always Build Previously Built Unit" (0x00436fe0).
-	pub const repeat_unit_production: u32 = 1 << 17;
+	pub const REPEAT_UNIT_PRODUCTION: u32 = 1 << 17;
 	/// preferences: a person's new city takes its capital's governor
 	/// settings (cities::set_default_governor) [likely].
-	pub const capital_governor: u32 = 1 << 20;
+	pub const CAPITAL_GOVERNOR: u32 = 1 << 20;
 	/// preferences: in a network game, no unit is selected once the current
 	/// one has no moves left, rather than the next (mp_run_game,
 	/// 0x0046962b; the bombard's handler, 0x00478250) [guess: the person's
 	/// own choice].
-	pub const no_unit_cycle: u32 = 1 << 30;
+	pub const NO_UNIT_CYCLE: u32 = 1 << 30;
 	/// preferences: the map shows the tiles' yields (tnt.pcx's pictures) and
 	/// marks landmark terrain [community: C3X's P_SHOW_YIELDS_ON_MAP].
-	pub const yields_shown: u32 = 1 << 12;
+	pub const YIELDS_SHOWN: u32 = 1 << 12;
 	/// The GAME record's version that the game writes.
-	pub const current_record_version: i32 = 5;
+	pub const CURRENT_RECORD_VERSION: i32 = 5;
 
 	// end_kind's kinds: a score is the turn limit's or a network game's
 	// time limit's.
-	pub const end_none: i32 = -1;
-	pub const end_domination: i32 = 0;
-	pub const end_conquest: i32 = 1;
-	pub const end_culture: i32 = 2;
-	pub const end_diplomatic: i32 = 3;
-	pub const end_space_race: i32 = 4;
-	pub const end_score: i32 = 5;
-	pub const end_retirement: i32 = 6;
-	pub const end_wonders: i32 = 7;
-	pub const end_victory_points: i32 = 8;
+	pub const END_NONE: i32 = -1;
+	pub const END_DOMINATION: i32 = 0;
+	pub const END_CONQUEST: i32 = 1;
+	pub const END_CULTURE: i32 = 2;
+	pub const END_DIPLOMATIC: i32 = 3;
+	pub const END_SPACE_RACE: i32 = 4;
+	pub const END_SCORE: i32 = 5;
+	pub const END_RETIREMENT: i32 = 6;
+	pub const END_WONDERS: i32 = 7;
+	pub const END_VICTORY_POINTS: i32 = 8;
 
 	/// The id of the city that has a wonder, by its BLDG record's index;
 	/// the callers look it up in the city list.
@@ -729,12 +729,12 @@ pub fn clamp_int(value: i32, low: i32, high: i32) -> i32 {
 	value
 }
 
-const rng_multiplier: u32 = 0x41C6_4E6D;
-const rng_increment: u32 = 0x3039;
+const RNG_MULTIPLIER: u32 = 0x41C6_4E6D;
+const RNG_INCREMENT: u32 = 0x3039;
 
 impl Random {
 	fn advance(&mut self) -> u32 {
-		self.state = self.state * rng_multiplier + rng_increment;
+		self.state = self.state * RNG_MULTIPLIER + RNG_INCREMENT;
 		self.state >> 16 & 0x7FFF
 	}
 

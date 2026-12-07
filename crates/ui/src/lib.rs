@@ -5,13 +5,7 @@
 #![allow(unused_variables)]
 // `main` is the main screen's module, not a binary's root.
 #![allow(special_module_name)]
-// Names keep the original symbols' spelling.
-#![allow(
-	non_camel_case_types,
-	non_upper_case_globals,
-	non_snake_case,
-	clippy::module_inception
-)]
+#![allow(clippy::module_inception)]
 
 pub mod advisor_base;
 pub mod advisor_culture;

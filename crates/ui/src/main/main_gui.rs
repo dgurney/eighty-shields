@@ -50,23 +50,23 @@ use crate::state::{EngineCalls, InterfaceState, UiCx};
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	pub const interface_box_layout: [i32; 49] = [
+	pub const INTERFACE_BOX_LAYOUT: [i32; 49] = [
 		-5, 0, 294, 276, 2, 2, 0, 5, 0, 281, 131, 0, 2, 0, 0, -50, 440, 64, 1, 2, 0, -25, 0, 64,
 		440, 2, 1, 0, 0, 100, 300, 300, 0, 0, 0, 0, 12, 470, 224, 2, 0, 0, 0, 0, 284, 121, 0, 0,
 		1111490560,
 	];
-	pub const str_captive: &[u8] = b"!!!";
-	pub const str_dashes: &[u8] = b" -- ";
-	pub const str_dot_space: &[u8] = b". ";
-	pub const str_ellipsis_close_paren: &[u8] = b"...)";
-	pub const str_ellipsis_colon: &[u8] = b"...: ";
-	pub const str_menu_main: &[u8] = b"MENU_Main";
-	pub const str_space_open_paren: &[u8] = b" (";
+	pub const STR_CAPTIVE: &[u8] = b"!!!";
+	pub const STR_DASHES: &[u8] = b" -- ";
+	pub const STR_DOT_SPACE: &[u8] = b". ";
+	pub const STR_ELLIPSIS_CLOSE_PAREN: &[u8] = b"...)";
+	pub const STR_ELLIPSIS_COLON: &[u8] = b"...: ";
+	pub const STR_MENU_MAIN: &[u8] = b"MENU_Main";
+	pub const STR_SPACE_OPEN_PAREN: &[u8] = b" (";
 }
 
 /// The commands that a network game's button issues as it does outside
 /// one, those whose target the player picks on the map and such.
-const issued_alike: [u32; 17] = [
+const ISSUED_ALIKE: [u32; 17] = [
 	0x10, 0x10000010, 0x10000020, 0x40000008, 0x40000010, 0x40000004, 0x40000002, 0x40001000,
 	0x40002000, 0x30000002, 0x30000008, 0x40010000, 0x40008000, 0x30000001, 0x10000004, 0x30000010,
 	0x10000001,
@@ -262,7 +262,7 @@ fn clear_panel(cx: &mut UiCx<'_>, id: WindowId) {
 	let mut rect = as_rect(&panel_box(cx, id));
 	Form::fill_area(cx, id, &mut rect, colour);
 	let mode = gui(cx, id).units_control as u32;
-	let layout = &source_literals::interface_box_layout;
+	let layout = &source_literals::INTERFACE_BOX_LAYOUT;
 	if gui(cx, id).open != 0 || layout[(7 * (1 + mode) + 6) as usize] as u8 != 0 {
 		MainGui::set_up_command_buttons(cx, id);
 	}
@@ -298,7 +298,7 @@ impl MainGui {
 	/// modes, and the group's moves.
 	pub fn button_press(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		let screen = cx.ui.main_screen.id;
-		if button < MainGui::first_button {
+		if button < MainGui::FIRST_BUTTON {
 			tooltip_hide(cx);
 			reset_gui_timer(cx, id);
 			if !is_multiplayer(cx.gs) {
@@ -310,7 +310,7 @@ impl MainGui {
 				return;
 			};
 			let command = button_command(cx, id, button);
-			if issued_alike.contains(&command) {
+			if ISSUED_ALIKE.contains(&command) {
 				MainScreen::issue_command(cx, screen, command, Some(unit));
 				return;
 			}
@@ -328,7 +328,7 @@ impl MainGui {
 			}
 			return;
 		}
-		match button - MainGui::first_button {
+		match button - MainGui::FIRST_BUTTON {
 			0 => {
 				// The map's navigator between its two kinds [guess:
 				// political and physical], redrawn, and its button's text and
@@ -376,7 +376,7 @@ impl MainGui {
 			}
 			8 => {
 				let civilopedia = cx.ui.civilopedia.id;
-				Civilopedia::open_entry(cx, civilopedia, source_literals::str_menu_main, 1);
+				Civilopedia::open_entry(cx, civilopedia, source_literals::STR_MENU_MAIN, 1);
 			}
 			9 => {
 				// The advisors, modal; a key they ended with is posted to the
@@ -447,7 +447,7 @@ impl MainGui {
 				let Some(unit) = screen_unit(cx) else {
 					return;
 				};
-				let like = button - MainGui::first_button == 17;
+				let like = button - MainGui::FIRST_BUTTON == 17;
 				gui_mut(cx, id).like_units = i32::from(like);
 				let g = gui(cx, id);
 				let (group, same) = (g.navigator_buttons[6].id, g.navigator_buttons[7].id);
@@ -490,16 +490,16 @@ impl MainGui {
 	/// last three (0x8000, 0x100000 and 0x200000); 0 past them or for
 	/// another word. Its callers count k up from 0.
 	pub fn command_at(w: u32, k: i32) -> u32 {
-		const word1: [u32; 13] = [
+		const WORD1: [u32; 13] = [
 			0x10000001, 0x10000002, 0x10000004, 0x10000008, 0x10000010, 0x10000020, 0x10000040,
 			0x10000080, 0x10000100, 0x10000200, 0x10008000, 0x10100000, 0x10200000,
 		];
-		const count: [u32; 5] = [7, 13, 17, 5, 17];
-		if w > 4 || k as u32 >= count[w as usize] {
+		const COUNT: [u32; 5] = [7, 13, 17, 5, 17];
+		if w > 4 || k as u32 >= COUNT[w as usize] {
 			return 0;
 		}
 		if w == 1 {
-			word1[k as usize]
+			WORD1[k as usize]
 		} else {
 			w << 28 | 1u32 << k
 		}
@@ -533,7 +533,7 @@ impl MainGui {
 			return done(cx, &s);
 		}
 		// The worker jobs' commands, by the job their turns are of.
-		const jobs: [(u32, i32); 13] = [
+		const JOBS: [(u32, i32); 13] = [
 			(0x20000020, 0),
 			(0x20000040, 1),
 			(0x20000010, 2),
@@ -548,7 +548,7 @@ impl MainGui {
 			(0x20008000, 11),
 			(0x20010000, 12),
 		];
-		let Some(&(_, job)) = jobs.iter().find(|j| j.0 == command) else {
+		let Some(&(_, job)) = JOBS.iter().find(|j| j.0 == command) else {
 			return done(cx, &s);
 		};
 		s.extend_from_slice(b" (");
@@ -577,15 +577,15 @@ impl MainGui {
 		};
 		let r#type = cx.gs.units[unit].r#type;
 		let actions = scenario::unit_type(cx.gs, r#type).actions;
-		let word = |w: u32| actions[w as usize] & UnitType::action_bits;
+		let word = |w: u32| actions[w as usize] & UnitType::ACTION_BITS;
 		// The unit's type has the command and the unit can carry it out now.
 		let offered = |cx: &mut UiCx<'_>, command: u32| {
 			let w = actions[(command >> 28) as usize];
-			w & command & UnitType::action_bits != 0
+			w & command & UnitType::ACTION_BITS != 0
 				&& Unit::can_perform_command(&mut cx.rules(), unit, command)
 		};
 		let all_orders = cx.gs.game.preferences & 0x10000000 != 0;
-		let mix = |bit: u32| all_orders && actions[UnitType::actions_mix as usize] & bit != 0;
+		let mix = |bit: u32| all_orders && actions[UnitType::ACTIONS_MIX as usize] & bit != 0;
 		let can = |cx: &mut UiCx<'_>, command: u32| {
 			Unit::can_perform_command(&mut cx.rules(), unit, command)
 		};
@@ -597,12 +597,12 @@ impl MainGui {
 			let images = {
 				let g = gui(cx, id);
 				[
-					g.image(MainGui::command_images + index),
-					g.image(MainGui::command_images + MainGui::command_row + index),
-					g.image(MainGui::command_images + 2 * MainGui::command_row + index),
+					g.image(MainGui::COMMAND_IMAGES + index),
+					g.image(MainGui::COMMAND_IMAGES + MainGui::COMMAND_ROW + index),
+					g.image(MainGui::COMMAND_IMAGES + 2 * MainGui::COMMAND_ROW + index),
 				]
 			};
-			let alpha = gui(cx, id).image(MainGui::alpha_image);
+			let alpha = gui(cx, id).image(MainGui::ALPHA_IMAGE);
 			let under = screen_surface(cx);
 			let cb = cx.ui.windows.part_mut::<CommandButton>(b);
 			cb.command = command;
@@ -621,7 +621,7 @@ impl MainGui {
 		};
 		// The bottom row: the orders, and the sentry's wait of the mix.
 		let mut n = 0;
-		if word(UnitType::orders) != 0 {
+		if word(UnitType::ORDERS) != 0 {
 			for k in 0..7 {
 				if offered(cx, 1u32 << k) {
 					n += 1;
@@ -632,7 +632,7 @@ impl MainGui {
 			n += 1;
 		}
 		let mut slot = start(n, 0x1c);
-		if word(UnitType::orders) != 0 {
+		if word(UnitType::ORDERS) != 0 {
 			for k in 0..7u32 {
 				if offered(cx, 1u32 << k) {
 					place(cx, slot, 1u32 << k, k);
@@ -652,22 +652,22 @@ impl MainGui {
 			index: u32,
 		}
 		let special = Group {
-			word: UnitType::special_actions,
+			word: UnitType::SPECIAL_ACTIONS,
 			count: 13,
 			index: 7,
 		};
 		let workers = Group {
-			word: UnitType::worker_actions,
+			word: UnitType::WORKER_ACTIONS,
 			count: 17,
 			index: 20,
 		};
 		let air = Group {
-			word: UnitType::air_missions,
+			word: UnitType::AIR_MISSIONS,
 			count: 5,
 			index: 37,
 		};
 		let mixed = Group {
-			word: UnitType::actions_mix,
+			word: UnitType::ACTIONS_MIX,
 			count: 17,
 			index: 42,
 		};
@@ -1052,7 +1052,7 @@ impl MainGui {
 		}
 		s.push(b'.');
 		s.extend_from_slice(&number(defence));
-		if !Unit::has_ability(cx.gs, unit, UnitType::immobile as i32) {
+		if !Unit::has_ability(cx.gs, unit, UnitType::IMMOBILE as i32) {
 			let used = cx.gs.units[unit].moves_used;
 			let left = (Unit::max_move_points(cx.gs, unit) - used).clamp(0, 9999);
 			// A move's points (the rules' road movement rate), by which the
@@ -1135,7 +1135,7 @@ impl MainGui {
 		let surface = SurfaceAt::Form(id);
 		let screen = screen_surface(cx);
 		let player_list =
-			|cx: &UiCx<'_>, k: u32| gui(cx, id).image(MainGui::player_list_images + k);
+			|cx: &UiCx<'_>, k: u32| gui(cx, id).image(MainGui::PLAYER_LIST_IMAGES + k);
 		let box4 = gui(cx, id).boxes[4];
 		let colour = clear_colour(cx, surface);
 		Form::fill_area(cx, id, &mut as_rect(&box4), colour);
@@ -1203,18 +1203,18 @@ impl MainGui {
 		let name = |cx: &mut UiCx<'_>, k: i32, player: i32, name_end: i32| {
 			temp_clear(cx);
 			temp_number(cx, k);
-			temp_append(cx, source_literals::str_dot_space);
+			temp_append(cx, source_literals::STR_DOT_SPACE);
 			let leader = Player::leader_name(&mut cx.rules(), player);
 			temp_append(cx, &leader);
-			temp_append(cx, source_literals::str_space_open_paren);
+			temp_append(cx, source_literals::STR_SPACE_OPEN_PAREN);
 			let noun = Player::civ_noun(&mut cx.rules(), player);
 			temp_append(cx, &noun);
-			temp_append(cx, literals::str_close_paren.get());
+			temp_append(cx, literals::STR_CLOSE_PAREN.get());
 			let room = name_end - x - 0x2e;
 			if temp_width(cx, surface) <= room {
 				return;
 			}
-			let cut = source_literals::str_ellipsis_close_paren;
+			let cut = source_literals::STR_ELLIPSIS_CLOSE_PAREN;
 			// The cut's place, `back` bytes before the text's end. The
 			// score's width leaves a room of more than 0x7d pixels, which
 			// "...)" alone never fills, so the cut stops before the text's
@@ -1440,14 +1440,14 @@ impl MainGui {
 			if hours != 0 || minutes != 0 {
 				if hours != 0 {
 					temp_number(cx, hours);
-					temp_append(cx, crate::source_literals::str_colon_short);
+					temp_append(cx, crate::source_literals::STR_COLON_SHORT);
 				}
 				if minutes < 10 && hours > 0 {
 					temp_number(cx, 0);
 				}
 				temp_number(cx, minutes);
 			}
-			temp_append(cx, crate::source_literals::str_colon_short);
+			temp_append(cx, crate::source_literals::STR_COLON_SHORT);
 			if seconds < 10 {
 				temp_number(cx, 0);
 			}
@@ -1573,12 +1573,12 @@ impl MainGui {
 				let owner = cx.gs.units[unit].owner;
 				let race = cx.gs.units[unit].race;
 				if cx.gs.players[owner as usize].race != race {
-					temp_append(cx, literals::str_space.get());
-					temp_append(cx, literals::str_open_paren.get());
+					temp_append(cx, literals::STR_SPACE.get());
+					temp_append(cx, literals::STR_OPEN_PAREN.get());
 					let p = scenario::civilization(cx.gs, race).player(cx.gs) as u32;
 					let formal = Player::civ_formal_name(&mut cx.rules(), p as i32);
 					temp_append(cx, &formal);
-					temp_append(cx, literals::str_close_paren.get());
+					temp_append(cx, literals::STR_CLOSE_PAREN.get());
 				}
 				right_in(cx, y - 7);
 				if Unit::attack_strength(cx.gs, selected) > 0
@@ -1592,11 +1592,11 @@ impl MainGui {
 						.view()
 						.to_vec();
 					temp_append(cx, &name);
-					if cx.gs.units[unit].status & Unit::made_leader == Unit::made_leader {
-						temp_append(cx, crate::source_literals::str_star.get());
+					if cx.gs.units[unit].status & Unit::MADE_LEADER == Unit::MADE_LEADER {
+						temp_append(cx, crate::source_literals::STR_STAR.get());
 					}
 					if cx.gs.units[unit].captive_race != -1 {
-						temp_append(cx, source_literals::str_captive);
+						temp_append(cx, source_literals::STR_CAPTIVE);
 					}
 					right_in(cx, y - 1 + height);
 				}
@@ -1709,45 +1709,45 @@ impl MainGui {
 				temp_clear(cx);
 				let formal = Player::civ_formal_name(&mut cx.rules(), me);
 				temp_append(cx, &formal);
-				temp_append(cx, literals::str_space.get());
-				temp_append(cx, crate::source_literals::str_hyphen);
-				temp_append(cx, literals::str_space.get());
+				temp_append(cx, literals::STR_SPACE.get());
+				temp_append(cx, crate::source_literals::STR_HYPHEN);
+				temp_append(cx, literals::STR_SPACE.get());
 				let p = &cx.gs.players[me as usize];
 				let (government, tax, science, luxury) =
 					(p.government, p.tax_rate, p.science_rate, p.luxury_rate);
 				let name = scenario::government(cx.gs, government).name.view().to_vec();
 				temp_append(cx, &name);
-				temp_append(cx, literals::str_space.get());
-				temp_append(cx, literals::str_open_paren.get());
+				temp_append(cx, literals::STR_SPACE.get());
+				temp_append(cx, literals::STR_OPEN_PAREN.get());
 				temp_number(cx, tax);
-				temp_append(cx, literals::str_dot.get());
+				temp_append(cx, literals::STR_DOT.get());
 				temp_number(cx, science);
-				temp_append(cx, literals::str_dot.get());
+				temp_append(cx, literals::STR_DOT.get());
 				temp_number(cx, luxury);
-				temp_append(cx, literals::str_close_paren.get());
+				temp_append(cx, literals::STR_CLOSE_PAREN.get());
 				centred(cx, y + 0x18 + h * 4);
 				h = font(cx, fonts_12[2]);
 				temp_clear(cx);
 				civ3_game::dates::date_append_text(&mut cx.rules());
-				temp_append(cx, crate::source_literals::str_indent.get());
+				temp_append(cx, crate::source_literals::STR_INDENT.get());
 				let p = &cx.gs.players[me as usize];
 				let gold = p.gold_rest + p.gold_key;
 				temp_number(cx, gold);
-				temp_append(cx, literals::str_space.get());
+				temp_append(cx, literals::STR_SPACE.get());
 				let text = label_at(cx, 0x360);
 				temp_append(cx, &text);
-				temp_append(cx, literals::str_space.get());
-				temp_append(cx, literals::str_open_paren.get());
+				temp_append(cx, literals::STR_SPACE.get());
+				temp_append(cx, literals::STR_OPEN_PAREN.get());
 				let income = Player::compute_income(cx.gs, me);
 				if income >= 0 {
 					let text = label_at(cx, 0x7b8);
 					temp_append(cx, &text);
 				}
 				temp_number(cx, income);
-				temp_append(cx, literals::str_space.get());
+				temp_append(cx, literals::STR_SPACE.get());
 				let text = label_at(cx, 0x384);
 				temp_append(cx, &text);
-				temp_append(cx, literals::str_close_paren.get());
+				temp_append(cx, literals::STR_CLOSE_PAREN.get());
 				centred(cx, y + h * 5 + 0x1c);
 				h = font(cx, fonts_12[0]);
 				temp_clear(cx);
@@ -1764,17 +1764,17 @@ impl MainGui {
 				let research = cx.gs.players[me as usize].research;
 				if research != -1 {
 					if golden || mobilized {
-						temp_append(cx, source_literals::str_dashes);
+						temp_append(cx, source_literals::STR_DASHES);
 					}
 					let mut text = cx.es.temp_str.chars;
 					Player::research_name(&mut cx.rules(), me, &mut text);
 					cx.es.temp_str.chars = text;
-					temp_append(cx, literals::str_space.get());
-					temp_append(cx, literals::str_open_paren.get());
+					temp_append(cx, literals::STR_SPACE.get());
+					temp_append(cx, literals::STR_OPEN_PAREN.get());
 					let mut text = cx.es.temp_str.chars;
 					Player::research_turns_text(&mut cx.rules(), me, &mut text, research, true);
 					cx.es.temp_str.chars = text;
-					temp_append(cx, literals::str_close_paren.get());
+					temp_append(cx, literals::STR_CLOSE_PAREN.get());
 				}
 				let n = cx.es.temp_str.size();
 				if temp_width(cx, surface) > 0xd2 {
@@ -1786,7 +1786,7 @@ impl MainGui {
 							break;
 						}
 					}
-					temp_append(cx, literals::str_ellipsis);
+					temp_append(cx, literals::STR_ELLIPSIS);
 				}
 				centred(cx, y + h * 6 + 0x20);
 			}
@@ -1799,7 +1799,7 @@ impl MainGui {
 			temp_clear(cx);
 			let text = label_at(cx, 0x680);
 			temp_append(cx, &text);
-			temp_append(cx, literals::str_space.get());
+			temp_append(cx, literals::STR_SPACE.get());
 			temp_number(cx, left);
 			let image = gui(cx, id).game_end_image.0;
 			draw(cx, image, surface, x, top);
@@ -1902,10 +1902,10 @@ impl MainGui {
 	/// (0x00558720), or none past the thirteen: the order of the jobs'
 	/// sprites among its command buttons' differs from the TFRM records'.
 	pub fn job_icon(&self, job: i32) -> Option<SpriteRef> {
-		const images: [u32; 13] = [85, 86, 84, 82, 83, 89, 87, 88, 90, 93, 94, 95, 96];
+		const IMAGES: [u32; 13] = [85, 86, 84, 82, 83, 89, 87, 88, 90, 93, 94, 95, 96];
 		(0..13)
 			.contains(&job)
-			.then(|| self.image(images[job as usize]))
+			.then(|| self.image(IMAGES[job as usize]))
 	}
 
 	/// All 42 command buttons reset (0x00551890).
@@ -1996,7 +1996,7 @@ impl MainGui {
 	/// table, the image's, has none.
 	pub fn place_boxes(cx: &mut UiCx<'_>, id: WindowId) {
 		let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		let layout = &source_literals::interface_box_layout;
+		let layout = &source_literals::INTERFACE_BOX_LAYOUT;
 		let (mut x, mut y) = (0, 0);
 		let place = |anchor: i32, screen: i32, size: i32, at: &mut i32| match anchor {
 			0 => *at = 0,
@@ -2230,7 +2230,7 @@ impl MainGui {
 						Form::fill_area(cx, turn_window, &mut as_rect(&bounds), turn_clear);
 					}
 					let g = gui_mut(cx, id);
-					g.messages[k as usize].assign(literals::str_none);
+					g.messages[k as usize].assign(literals::STR_NONE);
 					g.message_time[k as usize] = 0;
 					g.message_from[k as usize] = -1;
 					k = if k == 0xb { 0 } else { k + 1 };
@@ -2252,14 +2252,14 @@ impl MainGui {
 						// each time.
 						loop {
 							let ellipsis =
-								text_width(cx, surface, source_literals::str_ellipsis_colon);
+								text_width(cx, surface, source_literals::STR_ELLIPSIS_COLON);
 							if temp_width(cx, surface) <= 0x5a - ellipsis {
 								break;
 							}
 							let end = cx.es.temp_str.size() - 1;
 							cx.es.temp_str.chars[end] = 0;
 						}
-						temp_append(cx, source_literals::str_ellipsis_colon);
+						temp_append(cx, source_literals::STR_ELLIPSIS_COLON);
 					}
 					let text = temp(cx);
 					Surface::draw_wrapped_at(cx, surface, Some(&text), x, y, 0x5a);
@@ -2338,13 +2338,13 @@ impl MainGui {
 		for b in commands {
 			Button::construct(cx, b);
 		}
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(main_gui_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(MAIN_GUI_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(main_gui_part_vtable);
+			.vtable = civ3_base::vtable!(MAIN_GUI_PART_VTABLE);
 		let g = gui_mut(cx, id);
 		g.painted_unit = -1;
 		g.picture_unit = -1;
@@ -2420,7 +2420,7 @@ impl MainGui {
 		for k in 0..12 {
 			g.message_time[k] = 0;
 			g.message_from[k] = -1;
-			g.messages[k].assign(literals::str_none);
+			g.messages[k].assign(literals::STR_NONE);
 			g.message_x[k] = -1;
 			g.message_y[k] = -1;
 		}
@@ -2934,7 +2934,7 @@ impl MainGui {
 			MainGui::click_map(cx, id, x, y);
 		}
 		let sound = || {
-			civ3_engine::feedback::feedback_play(literals::str_mouseoverleft.get());
+			civ3_engine::feedback::feedback_play(literals::STR_MOUSEOVERLEFT.get());
 		};
 		let sounds = |cx: &UiCx<'_>| civ3_engine::feedback::feedback_on(cx.es) != 0;
 		{

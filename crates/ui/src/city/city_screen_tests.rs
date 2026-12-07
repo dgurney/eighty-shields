@@ -60,7 +60,7 @@ use crate::map::map_renderer::load_images;
 use crate::state::UiCx;
 
 /// Saves compared, in expected-output order.
-const saves: [&str; 5] = [
+const SAVES: [&str; 5] = [
 	"benchmark_civ3complete.SAV",
 	"rome_city_fate.SAV",
 	"doomstacked_gog.SAV",
@@ -69,7 +69,7 @@ const saves: [&str; 5] = [
 ];
 
 /// Output categories per save, in expected-output order.
-const texts: [&str; 6] = ["orders", "places", "centers", "rows", "reads", "applied"];
+const TEXTS: [&str; 6] = ["orders", "places", "centers", "rows", "reads", "applied"];
 
 /// A text's lines.
 #[derive(Default)]
@@ -96,21 +96,21 @@ impl Out {
 }
 
 /// The child's environment variable that names its save.
-const child_save: &str = "CIV3R_CITY_SCREEN_CHILD_SAVE";
+const CHILD_SAVE: &str = "CIV3R_CITY_SCREEN_CHILD_SAVE";
 
 #[test]
 fn city_screen_and_governor_as_the_cpp() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(save) = std::env::var(child_save) {
+	if let Ok(save) = std::env::var(CHILD_SAVE) {
 		run_save(Path::new(&install), &save);
 		return;
 	}
 	let lines = children(
 		"city::city_screen_tests::city_screen_and_governor_as_the_cpp",
-		child_save,
-		&saves,
+		CHILD_SAVE,
+		&SAVES,
 	);
 	let actual = lines.join("\n");
 	let expected: Vec<&str> = include_str!("city_screen_tests/expected.txt")
@@ -135,7 +135,7 @@ fn run_save(install: &Path, save: &str) {
 	);
 	let mut cx = loaded.cx();
 	let outs = run(&mut cx);
-	for (what, out) in texts.iter().zip(&outs) {
+	for (what, out) in TEXTS.iter().zip(&outs) {
 		report(&out.result(save, what));
 	}
 }
@@ -150,14 +150,14 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 	let governor = cx.ui.governor.id;
 	{
 		let f = cx.ui.windows.part_mut::<CityForm>(form);
-		f.section_labels[CityForm::turn_label as usize] = Some(b"turn".to_vec());
-		f.section_labels[CityForm::turns_label as usize] = Some(b"turns".to_vec());
+		f.section_labels[CityForm::TURN_LABEL as usize] = Some(b"turn".to_vec());
+		f.section_labels[CityForm::TURNS_LABEL as usize] = Some(b"turns".to_vec());
 	}
 	let background = cx.ui.windows.part::<CityForm>(form).background.0;
 	cx.es.sprites[background].width = 1024;
 	cx.es.sprites[background].height = 768;
 
-	let mut outs: Vec<Out> = texts.iter().map(|_| Out::default()).collect();
+	let mut outs: Vec<Out> = TEXTS.iter().map(|_| Out::default()).collect();
 	let [orders, places, centers, rows, reads, applied] = &mut outs[..] else {
 		unreachable!()
 	};
@@ -176,12 +176,12 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 			};
 			for t in 0..cx.gs.scenario.unit_type_count {
 				if City::can_build_unit(cx.gs, city, t, true, 0, 0) {
-					order(&mut cx, format!("u{t}"), t, City::unit);
+					order(&mut cx, format!("u{t}"), t, City::UNIT);
 				}
 			}
 			for b in 0..cx.gs.scenario.building_count {
 				if City::can_build_improvement(cx.gs, city, b, 0) {
-					order(&mut cx, format!("b{b}"), b, City::improvement);
+					order(&mut cx, format!("b{b}"), b, City::IMPROVEMENT);
 				}
 			}
 			for k in 0..=cx.gs.cities[city].citizens.last {
@@ -291,7 +291,7 @@ fn cities_state(cx: &UiCx<'_>, out: &mut Out) {
 
 /// The saves of the draws' comparison, and how many of each one's first
 /// cities to draw.
-const draw_saves: [(&str, i32); 5] = [
+const DRAW_SAVES: [(&str, i32); 5] = [
 	("benchmark_civ3complete.SAV", 4),
 	("rome_city_fate.SAV", 4),
 	("iroquois_democracy_war_weary.SAV", 4),
@@ -300,11 +300,11 @@ const draw_saves: [(&str, i32); 5] = [
 ];
 
 /// The draws' child's environment variable that names its save.
-const draw_child_save: &str = "CIV3R_CITY_SCREEN_DRAW_CHILD_SAVE";
+const DRAW_CHILD_SAVE: &str = "CIV3R_CITY_SCREEN_DRAW_CHILD_SAVE";
 
 /// The tiles whose yields a city's line draws: its own and the eight
 /// nearest, as offsets on the map.
-const yield_tiles: [(i32, i32); 9] = [
+const YIELD_TILES: [(i32, i32); 9] = [
 	(0, 0),
 	(2, 0),
 	(-2, 0),
@@ -352,7 +352,7 @@ fn draw(cx: &mut UiCx<'_>, save: &str, slot: i32) -> Option<String> {
 		let c = &cx.gs.cities[city];
 		(i32::from(c.x), i32::from(c.y), i32::from(c.owner))
 	};
-	for (k, (dx, dy)) in yield_tiles.into_iter().enumerate() {
+	for (k, (dx, dy)) in YIELD_TILES.into_iter().enumerate() {
 		let (tx, ty) = (x + dx, y + dy);
 		let map = &cx.gs.scenario.map;
 		if tx < 0 || ty < 0 || tx >= map.width || ty >= map.height {
@@ -367,10 +367,10 @@ fn draw(cx: &mut UiCx<'_>, save: &str, slot: i32) -> Option<String> {
 		let o = &cx.gs.cities[city].order;
 		(o.r#type, o.id)
 	};
-	if r#type == City::unit {
+	if r#type == City::UNIT {
 		CityForm::load_unit_animation(cx, form);
 		CityForm::draw_production_art(cx, r#type, id, Some(form));
-	} else if r#type == City::improvement {
+	} else if r#type == City::IMPROVEMENT {
 		CityForm::draw_production_art(cx, r#type, id, Some(form));
 	}
 	let art = pixels_digest(cx, at);
@@ -431,8 +431,8 @@ fn city_screen_draws_as_the_cpp() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(name) = std::env::var(draw_child_save) {
-		let (save, count) = draw_saves
+	if let Ok(name) = std::env::var(DRAW_CHILD_SAVE) {
+		let (save, count) = DRAW_SAVES
 			.into_iter()
 			.find(|(save, _)| *save == name)
 			.unwrap();
@@ -441,10 +441,10 @@ fn city_screen_draws_as_the_cpp() {
 		}
 		return;
 	}
-	let names: Vec<&str> = draw_saves.iter().map(|(save, _)| *save).collect();
+	let names: Vec<&str> = DRAW_SAVES.iter().map(|(save, _)| *save).collect();
 	let lines = children(
 		"city::city_screen_tests::city_screen_draws_as_the_cpp",
-		draw_child_save,
+		DRAW_CHILD_SAVE,
 		&names,
 	);
 	let actual = lines.join("\n");

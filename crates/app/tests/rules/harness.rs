@@ -109,7 +109,7 @@ fn init_engine_and_scenario(cx: &mut UiCx<'_>) {
 
 impl Front for Interfaced {
 	type Ui = InterfaceState;
-	const app: bool = true;
+	const APP: bool = true;
 
 	fn registry() -> Vec<&'static TestEntry> {
 		[
@@ -210,7 +210,7 @@ pub fn check_groups(others: &[&str]) {
 }
 
 /// The child's environment variable of the check of jgl's exit.
-const jgl_exit_var: &str = "CIV3R_JGL_EXIT_CHILD";
+const JGL_EXIT_VAR: &str = "CIV3R_JGL_EXIT_CHILD";
 
 /// After the start-up, jgl.dll's exit (0x1004df00), which a failed surface
 /// allocation calls with 4 at 0x10001922, ends the process with its status
@@ -221,7 +221,7 @@ pub fn check_jgl_exit() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if std::env::var_os(jgl_exit_var).is_some() {
+	if std::env::var_os(JGL_EXIT_VAR).is_some() {
 		let install = std::fs::canonicalize(install).unwrap();
 		let overlay = rules::TempOverlay::new("jgl-exit");
 		// jgl's exit ends the process before local destructors run.
@@ -235,7 +235,7 @@ pub fn check_jgl_exit() {
 		civ3_core::lifetime::terminate(4);
 	}
 	let output = rules::child_command("jgl_exit_status")
-		.env(jgl_exit_var, "1")
+		.env(JGL_EXIT_VAR, "1")
 		.output()
 		.unwrap();
 	assert_eq!(

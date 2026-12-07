@@ -65,16 +65,16 @@ pub struct MpFilters {
 }
 
 impl MpFilters {
-	pub const size: u32 = 0x4b18;
+	pub const SIZE: u32 = 0x4b18;
 
 	/// The boxes, by their index in `boxes` and `checked`, and the bit of
 	/// its ini key and global that each is: PlayerFilters' two,
 	/// TypeFilters' three, StateFilters' three and RulesFilters' seven.
-	pub const boxes_count: u32 = 15;
-	pub const players_first: u32 = 0;
-	pub const types_first: u32 = 2;
-	pub const states_first: u32 = 5;
-	pub const rules_first: u32 = 8;
+	pub const BOXES_COUNT: u32 = 15;
+	pub const PLAYERS_FIRST: u32 = 0;
+	pub const TYPES_FIRST: u32 = 2;
+	pub const STATES_FIRST: u32 = 5;
+	pub const RULES_FIRST: u32 = 8;
 }
 
 impl WindowClass for MpFilters {

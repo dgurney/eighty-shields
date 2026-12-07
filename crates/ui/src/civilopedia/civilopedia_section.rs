@@ -23,7 +23,7 @@ use crate::engine::form::{Form, Window};
 use crate::list_box::{ListBox, ListBoxBase, ListBoxSelect, ListRowDraw, TaggedListBox};
 use crate::state::UiCx;
 
-const civilopedia_section_keys: [&[u8]; 17] = [
+const CIVILOPEDIA_SECTION_KEYS: [&[u8]; 17] = [
 	b"MENU_Main",
 	b"MENU_Races",
 	b"MENU_Technologies",
@@ -42,95 +42,95 @@ const civilopedia_section_keys: [&[u8]; 17] = [
 	b"GSMU_Strategic",
 	b"GSMU_Index",
 ];
-civ3_base::string!(str_civilopedia_bonus_large = b"art\\Civilopedia\\Icons\\bonuslarge.pcx");
-civ3_base::string!(str_civilopedia_bonus_small = b"art\\Civilopedia\\Icons\\bonussmall.pcx");
-civ3_base::string!(str_civilopedia_cityimps_large = b"art\\Civilopedia\\Icons\\cityimpslarge.pcx");
-civ3_base::string!(str_civilopedia_cityimps_small = b"art\\Civilopedia\\Icons\\cityimpssmall.pcx");
-civ3_base::string!(str_civilopedia_govt_large = b"art\\Civilopedia\\Icons\\govtlarge.pcx");
-civ3_base::string!(str_civilopedia_govt_small = b"art\\Civilopedia\\Icons\\govtsmall.pcx");
-civ3_base::string!(str_civilopedia_lux_large = b"art\\Civilopedia\\Icons\\luxlarge.pcx");
-civ3_base::string!(str_civilopedia_lux_small = b"art\\Civilopedia\\Icons\\luxsmall.pcx");
-civ3_base::string!(str_civilopedia_menu_large = b"art\\Civilopedia\\Icons\\menu_red large.pcx");
-civ3_base::string!(str_civilopedia_menu_small = b"art\\Civilopedia\\Icons\\menu_red small.pcx");
-civ3_base::string!(str_civilopedia_races_large = b"art\\Civilopedia\\Icons\\races\\menularge.pcx");
-civ3_base::string!(str_civilopedia_races_small = b"art\\Civilopedia\\Icons\\races\\menusmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_BONUS_LARGE = b"art\\Civilopedia\\Icons\\bonuslarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_BONUS_SMALL = b"art\\Civilopedia\\Icons\\bonussmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_CITYIMPS_LARGE = b"art\\Civilopedia\\Icons\\cityimpslarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_CITYIMPS_SMALL = b"art\\Civilopedia\\Icons\\cityimpssmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_GOVT_LARGE = b"art\\Civilopedia\\Icons\\govtlarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_GOVT_SMALL = b"art\\Civilopedia\\Icons\\govtsmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_LUX_LARGE = b"art\\Civilopedia\\Icons\\luxlarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_LUX_SMALL = b"art\\Civilopedia\\Icons\\luxsmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_MENU_LARGE = b"art\\Civilopedia\\Icons\\menu_red large.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_MENU_SMALL = b"art\\Civilopedia\\Icons\\menu_red small.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_RACES_LARGE = b"art\\Civilopedia\\Icons\\races\\menularge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_RACES_SMALL = b"art\\Civilopedia\\Icons\\races\\menusmall.pcx");
 civ3_base::string!(
-	str_civilopedia_resources_large = b"art\\Civilopedia\\Icons\\resourceslarge.pcx"
+	STR_CIVILOPEDIA_RESOURCES_LARGE = b"art\\Civilopedia\\Icons\\resourceslarge.pcx"
 );
 civ3_base::string!(
-	str_civilopedia_resources_small = b"art\\Civilopedia\\Icons\\resourcessmall.pcx"
+	STR_CIVILOPEDIA_RESOURCES_SMALL = b"art\\Civilopedia\\Icons\\resourcessmall.pcx"
 );
-civ3_base::string!(str_civilopedia_swonder_large = b"art\\Civilopedia\\Icons\\swonderlarge.pcx");
-civ3_base::string!(str_civilopedia_swonder_small = b"art\\Civilopedia\\Icons\\swondersmall.pcx");
-civ3_base::string!(str_civilopedia_tech_large = b"art\\Civilopedia\\Icons\\techlarge.pcx");
-civ3_base::string!(str_civilopedia_tech_small = b"art\\Civilopedia\\Icons\\techsmall.pcx");
-civ3_base::string!(str_civilopedia_terrain_large = b"art\\Civilopedia\\Icons\\terrainlarge.pcx");
-civ3_base::string!(str_civilopedia_terrain_small = b"art\\Civilopedia\\Icons\\terrainsmall.pcx");
-civ3_base::string!(str_civilopedia_unit_large = b"art\\Civilopedia\\Icons\\unitlarge.pcx");
-civ3_base::string!(str_civilopedia_unit_small = b"art\\Civilopedia\\Icons\\unitsmall.pcx");
-civ3_base::string!(str_civilopedia_wonders_large = b"art\\Civilopedia\\Icons\\wonderslarge.pcx");
-civ3_base::string!(str_civilopedia_wonders_small = b"art\\Civilopedia\\Icons\\wonderssmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_SWONDER_LARGE = b"art\\Civilopedia\\Icons\\swonderlarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_SWONDER_SMALL = b"art\\Civilopedia\\Icons\\swondersmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_TECH_LARGE = b"art\\Civilopedia\\Icons\\techlarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_TECH_SMALL = b"art\\Civilopedia\\Icons\\techsmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_TERRAIN_LARGE = b"art\\Civilopedia\\Icons\\terrainlarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_TERRAIN_SMALL = b"art\\Civilopedia\\Icons\\terrainsmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_UNIT_LARGE = b"art\\Civilopedia\\Icons\\unitlarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_UNIT_SMALL = b"art\\Civilopedia\\Icons\\unitsmall.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_WONDERS_LARGE = b"art\\Civilopedia\\Icons\\wonderslarge.pcx");
+civ3_base::string!(STR_CIVILOPEDIA_WONDERS_SMALL = b"art\\Civilopedia\\Icons\\wonderssmall.pcx");
 civ3_base::string!(
-	str_civilopedia_worker_large = b"art\\Civilopedia\\Icons\\workeractionslarge.pcx"
+	STR_CIVILOPEDIA_WORKER_LARGE = b"art\\Civilopedia\\Icons\\workeractionslarge.pcx"
 );
 civ3_base::string!(
-	str_civilopedia_worker_small = b"art\\Civilopedia\\Icons\\workeractionssmall.pcx"
+	STR_CIVILOPEDIA_WORKER_SMALL = b"art\\Civilopedia\\Icons\\workeractionssmall.pcx"
 );
 
 /// The rows a page shows.
-const page_rows: i32 = 0xf;
+const PAGE_ROWS: i32 = 0xf;
 
 /// The sections' pictures, by number.
 fn large_icon(number: i32) -> &'static [u8] {
-	use crate::source_literals::str_concepts_large;
+	use crate::source_literals::STR_CONCEPTS_LARGE;
 	[
-		str_civilopedia_menu_large,
-		str_civilopedia_races_large,
-		str_civilopedia_tech_large,
-		str_civilopedia_wonders_large,
-		str_civilopedia_swonder_large,
-		str_civilopedia_cityimps_large,
-		str_civilopedia_govt_large,
-		str_civilopedia_unit_large,
-		str_civilopedia_worker_large,
-		str_civilopedia_terrain_large,
-		str_civilopedia_resources_large,
-		str_concepts_large,
-		str_civilopedia_menu_large,
-		str_civilopedia_bonus_large,
-		str_civilopedia_lux_large,
-		str_civilopedia_resources_large,
-		str_civilopedia_resources_large,
+		STR_CIVILOPEDIA_MENU_LARGE,
+		STR_CIVILOPEDIA_RACES_LARGE,
+		STR_CIVILOPEDIA_TECH_LARGE,
+		STR_CIVILOPEDIA_WONDERS_LARGE,
+		STR_CIVILOPEDIA_SWONDER_LARGE,
+		STR_CIVILOPEDIA_CITYIMPS_LARGE,
+		STR_CIVILOPEDIA_GOVT_LARGE,
+		STR_CIVILOPEDIA_UNIT_LARGE,
+		STR_CIVILOPEDIA_WORKER_LARGE,
+		STR_CIVILOPEDIA_TERRAIN_LARGE,
+		STR_CIVILOPEDIA_RESOURCES_LARGE,
+		STR_CONCEPTS_LARGE,
+		STR_CIVILOPEDIA_MENU_LARGE,
+		STR_CIVILOPEDIA_BONUS_LARGE,
+		STR_CIVILOPEDIA_LUX_LARGE,
+		STR_CIVILOPEDIA_RESOURCES_LARGE,
+		STR_CIVILOPEDIA_RESOURCES_LARGE,
 	][number as u32 as usize]
 		.get()
 }
 fn small_icon(number: i32) -> &'static [u8] {
-	use crate::source_literals::str_concepts_small;
+	use crate::source_literals::STR_CONCEPTS_SMALL;
 	[
-		str_civilopedia_menu_small,
-		str_civilopedia_races_small,
-		str_civilopedia_tech_small,
-		str_civilopedia_wonders_small,
-		str_civilopedia_swonder_small,
-		str_civilopedia_cityimps_small,
-		str_civilopedia_govt_small,
-		str_civilopedia_unit_small,
-		str_civilopedia_worker_small,
-		str_civilopedia_terrain_small,
-		str_civilopedia_resources_small,
-		str_concepts_small,
-		str_civilopedia_menu_small,
-		str_civilopedia_bonus_small,
-		str_civilopedia_lux_small,
-		str_civilopedia_resources_small,
-		str_civilopedia_resources_small,
+		STR_CIVILOPEDIA_MENU_SMALL,
+		STR_CIVILOPEDIA_RACES_SMALL,
+		STR_CIVILOPEDIA_TECH_SMALL,
+		STR_CIVILOPEDIA_WONDERS_SMALL,
+		STR_CIVILOPEDIA_SWONDER_SMALL,
+		STR_CIVILOPEDIA_CITYIMPS_SMALL,
+		STR_CIVILOPEDIA_GOVT_SMALL,
+		STR_CIVILOPEDIA_UNIT_SMALL,
+		STR_CIVILOPEDIA_WORKER_SMALL,
+		STR_CIVILOPEDIA_TERRAIN_SMALL,
+		STR_CIVILOPEDIA_RESOURCES_SMALL,
+		STR_CONCEPTS_SMALL,
+		STR_CIVILOPEDIA_MENU_SMALL,
+		STR_CIVILOPEDIA_BONUS_SMALL,
+		STR_CIVILOPEDIA_LUX_SMALL,
+		STR_CIVILOPEDIA_RESOURCES_SMALL,
+		STR_CIVILOPEDIA_RESOURCES_SMALL,
 	][number as u32 as usize]
 		.get()
 }
 
 // The title's green and the small picture's red.
-const green: u32 = 0x80004000;
-const red: u32 = 0x80007c00;
+const GREEN: u32 = 0x80004000;
+const RED: u32 = 0x80007c00;
 
 /// The head's part of the entry at `place`, which is a section's head.
 fn head<'a>(cx: &'a UiCx<'_>, place: i32) -> &'a CivilopediaSection {
@@ -154,7 +154,7 @@ impl CivilopediaSection {
 		TaggedListBox::construct(cx, list.id);
 		let mut section = CivilopediaSection {
 			entry: CivilopediaEntry {
-				vtable: civ3_base::vtable!(civilopedia_section_vtable),
+				vtable: civ3_base::vtable!(CIVILOPEDIA_SECTION_VTABLE),
 				..CivilopediaEntry::default()
 			},
 			kinds: 0,
@@ -185,7 +185,7 @@ impl CivilopediaSection {
 		section.entry.name.chars[0x3f] = 0;
 		CivilopediaEntry::copy_text(
 			&mut section.entry.key,
-			civilopedia_section_keys[number as u32 as usize],
+			CIVILOPEDIA_SECTION_KEYS[number as u32 as usize],
 		);
 		section.entry.key.chars[0x3f] = 0;
 		Entry::CivilopediaSection(Box::new(section))
@@ -267,7 +267,7 @@ impl CivilopediaSection {
 		let form = pedia(cx);
 		let p = Page::new(cx);
 		let list = head(cx, place).list.id;
-		p.head(cx, place, green, 0x43);
+		p.head(cx, place, GREEN, 0x43);
 		p.plain_blue_links(cx);
 		let step_page = {
 			let pedia = the_civilopedia(cx);
@@ -320,7 +320,7 @@ impl CivilopediaSection {
 			};
 			TaggedListBox::set_up(cx, list, Some(&rect), entries, Some(form));
 			cx.ui.windows.part_mut::<ListBox>(list).row_draw =
-				Some(ListRowDraw::civilopedia_section_draw_row);
+				Some(ListRowDraw::CivilopediaSectionDrawRow);
 			let font = p.font(cx, 2);
 			list_part_set_fonts(cx, list, font, None, None);
 			// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
@@ -341,7 +341,7 @@ impl CivilopediaSection {
 			b.selecting = 1;
 			ListBox::select_row(cx, list, -1, 1);
 			cx.ui.windows.part_mut::<ListBox>(list).on_select =
-				Some(ListBoxSelect::civilopedia_section_choose);
+				Some(ListBoxSelect::CivilopediaSectionChoose);
 			let part = cx.ui.windows.part_mut::<ListBoxBase>(list);
 			part.unknown_4c = 0x26;
 			part.text_indent = 0x2f;
@@ -349,12 +349,12 @@ impl CivilopediaSection {
 				let name = entry(cx, i).name.view().to_vec();
 				TaggedListBox::add(cx, list, Some(&name), i, 0, 0);
 			};
-			if entry(cx, place).kind == CivilopediaEntry::main_section {
+			if entry(cx, place).kind == CivilopediaEntry::MAIN_SECTION {
 				// The sections that list entries. What chooses a row here is
 				// the section's number, not its entry, as the original has it.
 				for number in 0..0x11u32 {
 					let i = the_civilopedia(cx).section(number);
-					if entry(cx, i).kind != CivilopediaEntry::section {
+					if entry(cx, i).kind != CivilopediaEntry::SECTION {
 						continue;
 					}
 					add(cx, i);
@@ -381,8 +381,8 @@ impl CivilopediaSection {
 		}
 		// The list's first row: the letter's, as far as the list scrolls.
 		let mut first = 0;
-		if rows >= page_rows {
-			let most = cx.ui.windows.part::<ListBox>(list).lines - page_rows;
+		if rows >= PAGE_ROWS {
+			let most = cx.ui.windows.part::<ListBox>(list).lines - PAGE_ROWS;
 			first = if row <= most {
 				row
 			} else if most < -1 {
@@ -393,8 +393,8 @@ impl CivilopediaSection {
 		}
 		ListBox::select(cx, list, chosen);
 		cx.ui.windows.part_mut::<ListBox>(list).top = first;
-		ListBox::set_up(cx, list, Some(form), ListBox::always);
-		let range = cx.ui.windows.part::<ListBox>(list).lines - page_rows;
+		ListBox::set_up(cx, list, Some(form), ListBox::ALWAYS);
+		let range = cx.ui.windows.part::<ListBox>(list).lines - PAGE_ROWS;
 		Window::scroll_v_range(cx, list, 0, range.max(0));
 		Window::scroll_v_to(cx, list, first);
 		cx.ui.windows.window_mut(list).flags |= 0x80000;
@@ -431,7 +431,7 @@ impl CivilopediaSection {
 
 	/// Its small picture (0x004d6ac0), in a red square of `form`.
 	pub fn draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
-		small_ground(cx, form, x, y, red);
+		small_ground(cx, form, x, y, RED);
 		let record = entry(cx, place).record;
 		draw_file_sized(
 			cx,

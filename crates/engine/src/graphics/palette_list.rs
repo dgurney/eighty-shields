@@ -21,7 +21,7 @@ impl PaletteList {
 		let base_arena = es.object_arena.take();
 		Self {
 			list: ArenaList {
-				vtable: civ3_base::vtable!(palette_list_vtable),
+				vtable: civ3_base::vtable!(PALETTE_LIST_VTABLE),
 				base_arena,
 				..ArenaList::default()
 			},
@@ -84,7 +84,7 @@ impl PaletteList {
 		PaletteList::clear(es);
 		es.palette_list.list.index = 0;
 		let mut list = std::mem::take(&mut es.palette_list.list);
-		list.vtable = civ3_base::vtable!(palette_list_base_vtable);
+		list.vtable = civ3_base::vtable!(PALETTE_LIST_BASE_VTABLE);
 		list.destruct(es);
 		es.object_arena = list.base_arena;
 		es.palette_list.list = list;

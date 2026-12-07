@@ -6,7 +6,7 @@
 use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::Text;
-use civ3_base::literals::source::{str_pedia_icons, str_pedia_icons_missing_entry};
+use civ3_base::literals::source::{STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_base::text::cstr;
 use civ3_core::timer::milliseconds;
 use civ3_engine::feedback::{feedback_on, feedback_play};
@@ -20,7 +20,7 @@ use civ3_engine::text::text_helpers::text_spread;
 use civ3_game::audio_policy::play_sound_effect;
 use civ3_game::biq::era::Era;
 use civ3_game::interface::Network;
-use civ3_game::net::message::{MessageHead, MessageKind, to_all};
+use civ3_game::net::message::{MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::player::{Player, Ring};
 use civ3_game::scenario::Scenario;
@@ -51,7 +51,7 @@ use crate::main::main_gui::clear_colour;
 use crate::main_screen::MainGui;
 use crate::popup::popup::get_popup_form;
 use crate::popup::{GamePopup, Popup};
-use crate::source_literals::str_mouseoverleftright;
+use crate::source_literals::STR_MOUSEOVERLEFTRIGHT;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -66,36 +66,36 @@ mod source_literals {
 		out
 	}
 
-	pub const str_art_non_required: [u8; 260] = padded(b"art\\Advisors\\non_required.pcx");
-	pub const str_art_non_required_shadow: [u8; 260] =
+	pub const STR_ART_NON_REQUIRED: [u8; 260] = padded(b"art\\Advisors\\non_required.pcx");
+	pub const STR_ART_NON_REQUIRED_SHADOW: [u8; 260] =
 		padded(b"art\\Advisors\\non_required_shadow.pcx");
-	pub const str_art_science_nav: [u8; 260] = padded(b"art\\tech chooser\\scienceNAV.pcx");
-	pub const str_art_tech_boxes: [u8; 260] = padded(b"art\\Advisors\\techboxes.pcx");
-	pub const str_tech_already_learned: &[u8] = b"TECH_ALREADY_LEARNED";
-	pub const str_tech_already_learned_stealing: &[u8] = b"TECH_ALREADY_LEARNED_STEALING";
-	pub const str_tech_button_labels: &[u8] = b"TECH_BUTTON_LABELS";
-	pub const str_tech_debug_player: &[u8] = b"%d:<%s> ";
-	pub const str_tech_has_not_learned: &[u8] = b"TECH_HAS_NOT_LEARNED";
-	pub const str_tech_must_select_for_research: &[u8] = b"TECH_MUST_SELECT_FOR_RESEARCH";
-	pub const str_tech_must_select_for_stealing: &[u8] = b"TECH_MUST_SELECT_FOR_STEALING";
-	pub const str_tech_theft_confirmation: &[u8] = b"TECH_THEFT_CONFIRMATION";
+	pub const STR_ART_SCIENCE_NAV: [u8; 260] = padded(b"art\\tech chooser\\scienceNAV.pcx");
+	pub const STR_ART_TECH_BOXES: [u8; 260] = padded(b"art\\Advisors\\techboxes.pcx");
+	pub const STR_TECH_ALREADY_LEARNED: &[u8] = b"TECH_ALREADY_LEARNED";
+	pub const STR_TECH_ALREADY_LEARNED_STEALING: &[u8] = b"TECH_ALREADY_LEARNED_STEALING";
+	pub const STR_TECH_BUTTON_LABELS: &[u8] = b"TECH_BUTTON_LABELS";
+	pub const STR_TECH_DEBUG_PLAYER: &[u8] = b"%d:<%s> ";
+	pub const STR_TECH_HAS_NOT_LEARNED: &[u8] = b"TECH_HAS_NOT_LEARNED";
+	pub const STR_TECH_MUST_SELECT_FOR_RESEARCH: &[u8] = b"TECH_MUST_SELECT_FOR_RESEARCH";
+	pub const STR_TECH_MUST_SELECT_FOR_STEALING: &[u8] = b"TECH_MUST_SELECT_FOR_STEALING";
+	pub const STR_TECH_THEFT_CONFIRMATION: &[u8] = b"TECH_THEFT_CONFIRMATION";
 }
 use source_literals::*;
 
 /// The tree's labels' file (the global tech_labels_file), which nothing
 /// writes: Text\labels.txt.
-const tech_labels_file: Text = crate::art::interface_art::source_literals::str_main_gui_labels;
+const TECH_LABELS_FILE: Text = crate::art::interface_art::source_literals::STR_MAIN_GUI_LABELS;
 
 /// The tree's fonts, by their places in `TechTree::fonts`.
 #[derive(Clone, Copy)]
 enum TreeFont {
-	title_font,
-	era_font,
-	research_font,
-	flagged_research_font,
-	flagged_font,
-	tech_font,
-	heading_font,
+	TitleFont,
+	EraFont,
+	ResearchFont,
+	FlaggedResearchFont,
+	FlaggedFont,
+	TechFont,
+	HeadingFont,
 }
 
 fn tree<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a TechTree {
@@ -309,7 +309,7 @@ impl TechTree {
 		};
 		let nav = tree(cx, id).nav_sprites.map(|sprite| sprite.0);
 		let boxes = tree(cx, id).boxes.map(|sprite| sprite.0);
-		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_science_nav), 0) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_SCIENCE_NAV), 0) {
 			read(cx, &mut surface, &path);
 			for k in 0..3 {
 				cut(cx, &surface, nav[k], 1, 1 + k as u32 * 0x22, 0x80, 0x21, 1);
@@ -318,7 +318,7 @@ impl TechTree {
 			cut(cx, &surface, nav[4], 0x2e, 0x67, 0x2c, 9, 1);
 			surface.release_surface(cx.es);
 		}
-		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_tech_boxes), 1) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_TECH_BOXES), 1) {
 			read(cx, &mut surface, &path);
 			// Four eras, of four kinds of box, each in four states.
 			for era in 0..4u32 {
@@ -333,12 +333,12 @@ impl TechTree {
 			}
 			surface.release_surface(cx.es);
 		}
-		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_non_required), 2) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_NON_REQUIRED), 2) {
 			read(cx, &mut surface, &path);
 			cut(cx, &surface, nav[5], 1, 1, 0x1a, 0x1a, 0);
 			surface.release_surface(cx.es);
 		}
-		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_non_required_shadow), 3) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_NON_REQUIRED_SHADOW), 3) {
 			read(cx, &mut surface, &path);
 			let (w, h) = match surface.jgl_surface {
 				Some(jgl) => {
@@ -396,7 +396,7 @@ impl TechTree {
 		if tree(cx, id).icons.is_some() {
 			// Each tech's icon, from the file its PediaIcons entry names.
 			for k in 0..cx.gs.scenario.tech_count {
-				let list = Art::resolve(cx, str_pedia_icons);
+				let list = Art::resolve(cx, STR_PEDIA_ICONS);
 				let entry = scenario::tech(cx.gs, k).civilopedia;
 				if !text_open(cx.es, Some(&list), Some(entry.view())) {
 					let line = line_or_empty(text_read_line(cx.es));
@@ -405,12 +405,12 @@ impl TechTree {
 					let icon = tech_icon(cx, id, k);
 					cut_from(cx, icon, &surface, 0, 0, 0x20, 0x20, 1, 1);
 				} else {
-					let file = Art::resolve(cx, str_pedia_icons);
+					let file = Art::resolve(cx, STR_PEDIA_ICONS);
 					text_param_string(cx.es, 0, &file, -1, -1);
 					text_param_string(cx.es, 1, entry.view(), -1, -1);
 					crate::popup::error_message::error_message(
 						cx,
-						str_pedia_icons_missing_entry,
+						STR_PEDIA_ICONS_MISSING_ENTRY,
 						1,
 					);
 				}
@@ -425,9 +425,9 @@ impl TechTree {
 	/// the labels' path changed.
 	pub fn read_labels(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut reader = TextReader::new();
-		if let Some(path) = changed_path(cx, id, tech_labels_file.get(), 4) {
+		if let Some(path) = changed_path(cx, id, TECH_LABELS_FILE.get(), 4) {
 			reader.init(0x104);
-			reader.open(cx.es, Some(&path), Some(str_tech_button_labels));
+			reader.open(cx.es, Some(&path), Some(STR_TECH_BUTTON_LABELS));
 			for k in 0..4 {
 				let line = line_or_empty(reader.read_line());
 				let label = &mut tree_mut(cx, id).labels[k];
@@ -441,7 +441,7 @@ impl TechTree {
 	/// Its two era buttons, with their labels and tooltips, and its close
 	/// button, made and hidden.
 	pub fn make_buttons(cx: &mut UiCx<'_>, id: WindowId) {
-		const places: [(i32, i32); 2] = [(0xe5, 0x2d8), (0x2a0, 0x2d8)];
+		const PLACES: [(i32, i32); 2] = [(0xe5, 0x2d8), (0x2a0, 0x2d8)];
 		let nav = tree(cx, id).nav_sprites.map(|sprite| sprite.0);
 		for k in 0..2 {
 			let button = tree(cx, id).era_buttons[k].id;
@@ -452,8 +452,8 @@ impl TechTree {
 				button,
 				Some(text.view()),
 				k as i32,
-				places[k].0,
-				places[k].1,
+				PLACES[k].0,
+				PLACES[k].1,
 				width,
 				height,
 				Some(id),
@@ -462,7 +462,7 @@ impl TechTree {
 			for i in 0..3 {
 				cx.ui.windows.part_mut::<Button>(button).images[i] = Some(nav[i]);
 			}
-			let font = tree(cx, id).fonts[TreeFont::title_font as usize];
+			let font = tree(cx, id).fonts[TreeFont::TitleFont as usize];
 			let s = &mut cx.ui.windows.part_mut::<Form>(button).surface;
 			s.set_font(cx.es, font, None, None, None);
 			dispatch::refresh(cx, button);
@@ -512,7 +512,7 @@ impl TechTree {
 				let era = player(cx.gs, me as u32).era as u32;
 				let researcher = Scenario::researcher_name(&mut cx.rules(), era).to_vec();
 				text_param_string(cx.es, 1, &researcher, -1, -1);
-				str_tech_must_select_for_research
+				STR_TECH_MUST_SELECT_FOR_RESEARCH
 			} else {
 				leader_title_param(cx, 0, thief);
 				// The spy's target city (`advisor_city`), or empty if gone.
@@ -523,7 +523,7 @@ impl TechTree {
 					.map(|city| city.name)
 					.unwrap_or_default();
 				text_param_string(cx.es, 1, name.view(), -1, -1);
-				str_tech_must_select_for_stealing
+				STR_TECH_MUST_SELECT_FOR_STEALING
 			};
 			let script = cx.ui.script_path;
 			Popup::form_set_text(cx, popup, script.view(), key, -1, None, flags, None);
@@ -609,7 +609,7 @@ impl TechTree {
 				TechTree::draw_box(cx, id, k);
 			}
 		}
-		set_font(cx, id, TreeFont::heading_font);
+		set_font(cx, id, TreeFont::HeadingFont);
 		// The heading, its two names in the language's order, upper case
 		// and spread out. Texts past its buffer are cut to it, where the
 		// original writes on past it.
@@ -680,13 +680,13 @@ impl TechTree {
 					let race = player(cx.gs, p as u32).race;
 					let noun = scenario::civilization(cx.gs, race).get_noun(cx.es).to_vec();
 					let entry = sprintf(
-						str_tech_debug_player,
+						STR_TECH_DEBUG_PLAYER,
 						&[Arg::Int(p as u32), Arg::Text(Some(&noun))],
 					);
 					text.append_truncated(&entry);
 					p += 1;
 				}
-				set_font(cx, id, TreeFont::title_font);
+				set_font(cx, id, TreeFont::TitleFont);
 				let shown_text = text.view().to_vec();
 				Surface::draw_text_in_rect(
 					cx,
@@ -702,7 +702,7 @@ impl TechTree {
 			}
 		}
 		// The era's name, centred on its background.
-		set_font(cx, id, TreeFont::era_font);
+		set_font(cx, id, TreeFont::EraFont);
 		let era = tree(cx, id).era as i32;
 		let era_name = era_name(cx, era);
 		let width = surface_width(cx, surface(id)) as i32;
@@ -836,7 +836,7 @@ impl TechTree {
 			if has(cx) {
 				let me = shown(cx, id);
 				leader_title_param(cx, 0, me);
-				refuse(cx, str_tech_already_learned, true);
+				refuse(cx, STR_TECH_ALREADY_LEARNED, true);
 				return;
 			}
 			if tree(cx, id).era as i32 > player(cx.gs, shown(cx, id) as u32).era {
@@ -864,7 +864,7 @@ impl TechTree {
 			let known = has(cx);
 			leader_title_param(cx, 0, thief_at as i32);
 			if known {
-				refuse(cx, str_tech_already_learned_stealing, false);
+				refuse(cx, STR_TECH_ALREADY_LEARNED_STEALING, false);
 				return;
 			}
 			let victim = shown(cx, id);
@@ -872,7 +872,7 @@ impl TechTree {
 			text_param_string(cx.es, 1, &title, -1, -1);
 			let name = Player::leader_name(&mut cx.rules(), victim);
 			text_param_string(cx.es, 2, &name, -1, -1);
-			refuse(cx, str_tech_has_not_learned, false);
+			refuse(cx, STR_TECH_HAS_NOT_LEARNED, false);
 			return;
 		}
 		// The theft's confirmation, a popup of the frame.
@@ -888,7 +888,7 @@ impl TechTree {
 			cx,
 			ask,
 			script.view(),
-			str_tech_theft_confirmation,
+			STR_TECH_THEFT_CONFIRMATION,
 			-1,
 			None,
 			0x40,
@@ -991,9 +991,9 @@ impl TechTree {
 		} else {
 			2
 		};
-		const room: [i32; 4] = [0x58, 0x8a, 0x8c, 0xae];
+		const ROOM: [i32; 4] = [0x58, 0x8a, 0x8c, 0xae];
 		let wide = Surface::text_width(cx, surface(id), Some(tip.view())) as i32;
-		if wide + 10 <= room[style as usize] {
+		if wide + 10 <= ROOM[style as usize] {
 			return;
 		}
 		let b = ((style << 4) + tree(cx, id).era) as usize;
@@ -1044,7 +1044,7 @@ impl TechTree {
 				TechTree::describe(cx, id, hit);
 				play_sound_effect(&mut cx.rules(), 0xf);
 				if feedback_on(cx.es) != 0 {
-					feedback_play(str_mouseoverleftright);
+					feedback_play(STR_MOUSEOVERLEFTRIGHT);
 				}
 				mark(cx, hit, 1);
 			}
@@ -1113,16 +1113,16 @@ impl TechTree {
 		t.colours[3] = 0x800014d2;
 		t.colours[2] = color_from_rgb(0x82, 0x7b, 0);
 		t.colours[4] = color_from_rgb(0, 0x73, 0xb9);
-		const fonts: [(TreeFont, i32, i32); 7] = [
-			(TreeFont::title_font, 0xc, 0),
-			(TreeFont::era_font, 0x18, 0),
-			(TreeFont::research_font, 0xa, 1),
-			(TreeFont::flagged_research_font, 0xa, 3),
-			(TreeFont::flagged_font, 0xa, 2),
-			(TreeFont::tech_font, 0xa, 0),
-			(TreeFont::heading_font, 0x18, 0),
+		const FONTS: [(TreeFont, i32, i32); 7] = [
+			(TreeFont::TitleFont, 0xc, 0),
+			(TreeFont::EraFont, 0x18, 0),
+			(TreeFont::ResearchFont, 0xa, 1),
+			(TreeFont::FlaggedResearchFont, 0xa, 3),
+			(TreeFont::FlaggedFont, 0xa, 2),
+			(TreeFont::TechFont, 0xa, 0),
+			(TreeFont::HeadingFont, 0x18, 0),
 		];
-		for (index, size, style) in fonts {
+		for (index, size, style) in FONTS {
 			let font = font_get(cx, size, style);
 			tree_mut(cx, id).fonts[index as usize] = font;
 		}
@@ -1294,7 +1294,7 @@ impl TechTree {
 		}
 		// Red, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4) for each
 		// line, which answers 0 (jgl's surface format).
-		const red: u32 = 0x80007c00;
+		const RED: u32 = 0x80007c00;
 		let s = &mut cx.ui.windows.part_mut::<Form>(id).surface;
 		s.draw_line(
 			cx.es,
@@ -1302,7 +1302,7 @@ impl TechTree {
 			y as u32,
 			(x + 0x1f) as u32,
 			(y + 0x1f) as u32,
-			red,
+			RED,
 		);
 		s.draw_line(
 			cx.es,
@@ -1310,7 +1310,7 @@ impl TechTree {
 			(y + 0x1f) as u32,
 			(x + 0x1f) as u32,
 			y as u32,
-			red,
+			RED,
 		);
 	}
 
@@ -1452,8 +1452,8 @@ impl TechTree {
 			i32::from(units == 4) + 2
 		};
 		// The width its text may take, by its style.
-		const text_room: [i32; 4] = [0x58, 0x8a, 0x8c, 0xae];
-		let room = text_room[style as usize];
+		const TEXT_ROOM: [i32; 4] = [0x58, 0x8a, 0x8c, 0xae];
+		let room = TEXT_ROOM[style as usize];
 		let b = (style * 16 + tree(cx, id).era as i32) as u32;
 		let record = scenario::tech(cx.gs, tech);
 		let (left, top, flags) = (record.x, record.y, record.flags);
@@ -1472,32 +1472,32 @@ impl TechTree {
 		// takes.
 		#[derive(PartialEq)]
 		enum Kind {
-			known,
-			goal,
-			open,
-			closed,
+			Known,
+			Goal,
+			Open,
+			Closed,
 		}
 		let thief = tree(cx, id).thief;
 		let kind = if thief == -1 {
 			if has(cx, me) {
-				Kind::known
+				Kind::Known
 			} else if row.goal != 0 {
-				Kind::goal
+				Kind::Goal
 			} else if researchable(cx, me) {
-				Kind::open
+				Kind::Open
 			} else {
-				Kind::closed
+				Kind::Closed
 			}
 		} else if researchable(cx, thief) && has(cx, me) {
-			Kind::known
+			Kind::Known
 		} else {
-			Kind::closed
+			Kind::Closed
 		};
 		let (sprite, colour) = match kind {
-			Kind::known => (0, 3),
-			Kind::goal => (4, 4),
-			Kind::open => (8, 2),
-			Kind::closed => (12, 1),
+			Kind::Known => (0, 3),
+			Kind::Goal => (4, 4),
+			Kind::Open => (8, 2),
+			Kind::Closed => (12, 1),
 		};
 		draw_sprite(
 			cx,
@@ -1519,19 +1519,19 @@ impl TechTree {
 		let flagged = flags & 0x20000 == 0x20000;
 		let researched = player(cx.gs, me as u32).research == tech;
 		let font = match (flagged, researched) {
-			(true, true) => TreeFont::flagged_research_font,
-			(true, false) => TreeFont::flagged_font,
-			(false, true) => TreeFont::research_font,
-			(false, false) => TreeFont::tech_font,
+			(true, true) => TreeFont::FlaggedResearchFont,
+			(true, false) => TreeFont::FlaggedFont,
+			(false, true) => TreeFont::ResearchFont,
+			(false, false) => TreeFont::TechFont,
 		};
 		let font = tree(cx, id).fonts[font as usize];
 		let s = &mut cx.ui.windows.part_mut::<Form>(id).surface;
 		s.set_font(cx.es, font, None, None, None);
 		if flagged {
-			const marker_x: [i32; 4] = [0x58, 0x91, 0x91, 0xac];
-			const marker_y: [i32; 4] = [0, -4, -4, -4];
-			let mx = (left + marker_x[style as usize]) as u32;
-			let my = (top + marker_y[style as usize]) as u32;
+			const MARKER_X: [i32; 4] = [0x58, 0x91, 0x91, 0xac];
+			const MARKER_Y: [i32; 4] = [0, -4, -4, -4];
+			let mx = (left + MARKER_X[style as usize]) as u32;
+			let my = (top + MARKER_Y[style as usize]) as u32;
 			let nav = tree(cx, id).nav_sprites.map(|sprite| sprite.0);
 			draw_sprite(cx, nav[5], surface(id), mx, my, None);
 			let shade = cx.gs.scenario.explosion_palette.clone().unwrap_or_default();
@@ -1626,9 +1626,9 @@ impl TechTree {
 
 	/// The tree's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(tech_tree_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(TECH_TREE_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(tech_tree_part_vtable),
+			vtable: civ3_base::vtable!(TECH_TREE_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -1803,13 +1803,13 @@ pub fn tech_row_queue(
 pub fn mp_send_goals(cx: &mut UiCx<'_>, p: i32) {
 	let goals = player(cx.gs, p as u32).research_goals.clone();
 	let mut head = MessageHead::default();
-	crate::net::message::make(cx, &mut head, MessageKind::goals, 0x444, 0, to_all);
+	crate::net::message::make(cx, &mut head, MessageKind::Goals, 0x444, 0, TO_ALL);
 	// The message's body past its head: the player (0x30), the ring's type
 	// (0x34), its changed byte and padding (0x38), its start (0x3c), its
 	// count (0x40) and its items (0x44).
 	let mut body = Vec::with_capacity(0x414);
 	body.extend_from_slice(&p.to_le_bytes());
-	body.extend_from_slice(&civ3_base::symbols::globals::ring_vtable.to_le_bytes());
+	body.extend_from_slice(&civ3_base::symbols::globals::RING_VTABLE.to_le_bytes());
 	body.extend_from_slice(&[1, 0, 0, 0]);
 	body.extend_from_slice(&goals.start.to_le_bytes());
 	body.extend_from_slice(&goals.count.to_le_bytes());
@@ -1830,5 +1830,5 @@ pub fn player_ring_of(player: i32) -> PlayerRing {
 pub fn tech_tree_static_init(cx: &mut UiCx<'_>) -> u32 {
 	let tree = cx.ui.tech_tree.id;
 	TechTree::construct(cx, tree);
-	at_exit(cx, ExitDestroyer::tech_tree_static_destruct)
+	at_exit(cx, ExitDestroyer::TechTreeStaticDestruct)
 }

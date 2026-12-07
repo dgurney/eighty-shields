@@ -10,15 +10,15 @@ use crate::city::{City, CityRef};
 use crate::game::Game;
 use crate::state::GameState;
 
-const kinds_digest: u64 = 0x92be_b41c_62c6_f7e4;
-const opinion_digest: u64 = 0x44aa_eac4_fc55_ff27;
-const citizens_digest: u64 = 0x31c9_d485_2559_f6ce;
-const queue_digest: u64 = 0x5ebc_d22c_2258_429d;
-const price_digest: u64 = 0xcc69_bcb4_9667_6b62;
-const bits_digest: u64 = 0x47e3_ee4b_dfe0_bc9c;
-const lcg_end: u32 = 0x6c4f_08f1;
+const KINDS_DIGEST: u64 = 0x92be_b41c_62c6_f7e4;
+const OPINION_DIGEST: u64 = 0x44aa_eac4_fc55_ff27;
+const CITIZENS_DIGEST: u64 = 0x31c9_d485_2559_f6ce;
+const QUEUE_DIGEST: u64 = 0x5ebc_d22c_2258_429d;
+const PRICE_DIGEST: u64 = 0xcc69_bcb4_9667_6b62;
+const BITS_DIGEST: u64 = 0x47e3_ee4b_dfe0_bc9c;
+const LCG_END: u32 = 0x6c4f_08f1;
 
-const basis: u64 = 0xcbf2_9ce4_8422_2325;
+const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// Deterministic LCG for generating test fields.
 struct Lcg(u32);
@@ -121,7 +121,7 @@ fn records(gs: &mut GameState, r: &mut Lcg) {
 }
 
 fn citizens(gs: &mut GameState, city: CityRef, r: &mut Lcg) -> u64 {
-	let mut digest = basis;
+	let mut digest = BASIS;
 	for k in 0..14 {
 		let mut id = -5;
 		let c = &mut gs.cities[city];
@@ -155,7 +155,7 @@ fn citizens(gs: &mut GameState, city: CityRef, r: &mut Lcg) -> u64 {
 		let from = (r.next() % 5) as i32;
 		let to = (r.next() % 5) as i32;
 		if k == 4 {
-			gs.cities[city].unhappiness[City::unhappy_aggression as usize] = 3;
+			gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize] = 3;
 		}
 		digest = mix(digest, City::change_moods(gs, city, n, from, to));
 		moods(gs, &mut digest);
@@ -188,7 +188,7 @@ fn the_city_rules_give_the_cpp_ports_results() {
 	let r = &mut Lcg(0x2468_ace1);
 	records(&mut gs, r);
 
-	let mut kinds = basis;
+	let mut kinds = BASIS;
 	for b in 0..40 {
 		kinds = mix(kinds, Game::kinds_of_building(&mut gs, b, false));
 		kinds = mix(kinds, Game::kinds_of_building(&mut gs, b, true));
@@ -200,13 +200,13 @@ fn the_city_rules_give_the_cpp_ports_results() {
 	for t in 0..20 {
 		kinds = mix(kinds, Game::kinds_of_tech(&mut gs, t));
 	}
-	assert_eq!(kinds, kinds_digest, "the build kinds");
+	assert_eq!(kinds, KINDS_DIGEST, "the build kinds");
 
 	gs.scenario.resize_cultures(6);
 	for c in gs.scenario.cultures.as_mut().unwrap() {
 		c.ratio_percent = (r.next() % 300) as i32;
 	}
-	let mut opinions = basis;
+	let mut opinions = BASIS;
 	let values = [
 		0,
 		1,
@@ -232,7 +232,7 @@ fn the_city_rules_give_the_cpp_ports_results() {
 			}
 		}
 	}
-	assert_eq!(opinions, opinion_digest, "the culture opinion");
+	assert_eq!(opinions, OPINION_DIGEST, "the culture opinion");
 
 	gs.scenario.resize_difficulties(4);
 	for d in gs.scenario.difficulties.as_mut().unwrap() {
@@ -250,9 +250,9 @@ fn the_city_rules_give_the_cpp_ports_results() {
 	gs.cities[city].citizens = crate::id_list::CitizensList::new();
 	gs.cities[city].id = 7;
 	gs.cities[city].owner = 1;
-	assert_eq!(citizens(&mut gs, city, r), citizens_digest, "the citizens");
+	assert_eq!(citizens(&mut gs, city, r), CITIZENS_DIGEST, "the citizens");
 
-	let mut queue = basis;
+	let mut queue = BASIS;
 	for _ in 0..60 {
 		let op = r.next() % 3;
 		let r#type = (1 + r.next() % 2) as i32;
@@ -273,9 +273,9 @@ fn the_city_rules_give_the_cpp_ports_results() {
 			queue = mix(queue, q.id);
 		}
 	}
-	assert_eq!(queue, queue_digest, "the production queue");
+	assert_eq!(queue, QUEUE_DIGEST, "the production queue");
 
-	let mut price = basis;
+	let mut price = BASIS;
 	for human in [0, 2] {
 		gs.game.human_players = human;
 		for difficulty in 0..6 {
@@ -289,9 +289,9 @@ fn the_city_rules_give_the_cpp_ports_results() {
 			}
 		}
 	}
-	assert_eq!(price, price_digest, "the AI's price of a rush");
+	assert_eq!(price, PRICE_DIGEST, "the AI's price of a rush");
 
-	let mut bits = basis;
+	let mut bits = BASIS;
 	let b = &mut gs.cities[city].improvements;
 	b.init(200, true);
 	for _ in 0..300 {
@@ -308,8 +308,8 @@ fn the_city_rules_give_the_cpp_ports_results() {
 	bits = mix(bits, b.byte_count);
 	b.init(-9, false);
 	bits = mix(bits, b.byte_count);
-	assert_eq!(bits, bits_digest, "the improvements' bits");
-	assert_eq!(r.0, lcg_end, "the generator's draws");
+	assert_eq!(bits, BITS_DIGEST, "the improvements' bits");
+	assert_eq!(r.0, LCG_END, "the generator's draws");
 }
 
 /// A building past the 256 bits is none, and none is set for it.

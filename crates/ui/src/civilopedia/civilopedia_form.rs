@@ -2,7 +2,7 @@
 //! its paint and its alphabet, its keys, clicks, pointer and buttons, its
 //! close, and its constructor and destructors.
 
-use civ3_base::literals::source::str_mouseoverleft;
+use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::pcx::{Surface, SurfaceClass, SurfaceOwner};
@@ -22,23 +22,23 @@ use crate::popup::GamePopup;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-const civilopedia_kind_backgrounds: [i32; 17] = [0, 4, 4, 4, 6, 7, 1, 5, 3, 2, 7, 7, 0, 0, 0, 0, 0];
+const CIVILOPEDIA_KIND_BACKGROUNDS: [i32; 17] = [0, 4, 4, 4, 6, 7, 1, 5, 3, 2, 7, 7, 0, 0, 0, 0, 0];
 
 // The labels the form draws.
 /// "CIVILOPEDIA"
-const title_label: u32 = 0x590;
+const TITLE_LABEL: u32 = 0x590;
 /// "Invalid Entry"
-const invalid_entry_label: u32 = 0x5d8;
+const INVALID_ENTRY_LABEL: u32 = 0x5d8;
 /// "Effects"
-const effects_label: u32 = 0x5e4;
+const EFFECTS_LABEL: u32 = 0x5e4;
 /// "Previous"
-const previous_label: u32 = 0x5e8;
+const PREVIOUS_LABEL: u32 = 0x5e8;
 /// "More"
-const more_label: u32 = 0x4a0;
+const MORE_LABEL: u32 = 0x4a0;
 
 // The cursors: the arrow and the hand.
-const arrow_cursor: i32 = 0x7f00;
-const hand_cursor: i32 = 0x7f89;
+const ARROW_CURSOR: i32 = 0x7f00;
+const HAND_CURSOR: i32 = 0x7f89;
 
 fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Civilopedia {
 	cx.ui.windows.part::<Civilopedia>(id)
@@ -49,25 +49,25 @@ fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Civilopedia {
 
 /// The section of an entry's kind: the index for the invalid entry's.
 fn section_of(kind: i32) -> u32 {
-	const sections: [u32; 13] = [
-		Civilopedia::concepts,
-		Civilopedia::bonus_resources,
-		Civilopedia::luxury_resources,
-		Civilopedia::strategic_resources,
-		Civilopedia::governments,
-		Civilopedia::improvements,
-		Civilopedia::advances,
-		Civilopedia::worker_jobs,
-		Civilopedia::terrains,
-		Civilopedia::units,
-		Civilopedia::great_wonders,
-		Civilopedia::small_wonders,
-		Civilopedia::tribes,
+	const SECTIONS: [u32; 13] = [
+		Civilopedia::CONCEPTS,
+		Civilopedia::BONUS_RESOURCES,
+		Civilopedia::LUXURY_RESOURCES,
+		Civilopedia::STRATEGIC_RESOURCES,
+		Civilopedia::GOVERNMENTS,
+		Civilopedia::IMPROVEMENTS,
+		Civilopedia::ADVANCES,
+		Civilopedia::WORKER_JOBS,
+		Civilopedia::TERRAINS,
+		Civilopedia::UNITS,
+		Civilopedia::GREAT_WONDERS,
+		Civilopedia::SMALL_WONDERS,
+		Civilopedia::TRIBES,
 	];
-	sections
+	SECTIONS
 		.get(kind as u32 as usize)
 		.copied()
-		.unwrap_or(Civilopedia::everything)
+		.unwrap_or(Civilopedia::EVERYTHING)
 }
 
 /// The alphabet's letter at a point, and whether the point is on it (0
@@ -116,9 +116,9 @@ fn step_links(
 
 /// The window's identity: its class's vtables.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(civilopedia_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CIVILOPEDIA_VTABLE);
 	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(civilopedia_surface_vtable),
+		vtable: civ3_base::vtable!(CIVILOPEDIA_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
 }
@@ -135,13 +135,13 @@ impl Civilopedia {
 	pub fn next(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut i = form(cx, id).current;
 		if i == -1 {
-			let main = form(cx, id).section(Civilopedia::main);
+			let main = form(cx, id).section(Civilopedia::MAIN);
 			Civilopedia::show_entry(cx, id, main, 1);
 			return;
 		}
 		let pedia = form(cx, id);
 		let kind = pedia.entry(i).entry().kind;
-		if kind == CivilopediaEntry::main_section {
+		if kind == CivilopediaEntry::MAIN_SECTION {
 			return;
 		}
 		loop {
@@ -161,12 +161,12 @@ impl Civilopedia {
 	/// an invalid entry the main section or the index.
 	pub fn up(cx: &mut UiCx<'_>, id: WindowId) {
 		let pedia = form(cx, id);
-		let mut section = Civilopedia::main;
+		let mut section = Civilopedia::MAIN;
 		if pedia.current != -1 {
 			let kind = pedia.entry(pedia.current).entry().kind;
-			if kind == CivilopediaEntry::resource_section {
-				section = Civilopedia::resources;
-			} else if kind != CivilopediaEntry::section && kind != CivilopediaEntry::main_section {
+			if kind == CivilopediaEntry::RESOURCE_SECTION {
+				section = Civilopedia::RESOURCES;
+			} else if kind != CivilopediaEntry::SECTION && kind != CivilopediaEntry::MAIN_SECTION {
 				section = section_of(kind);
 			}
 		}
@@ -194,12 +194,12 @@ impl Civilopedia {
 		if pedia.current != -1 {
 			let e = pedia.entry(pedia.current).entry();
 			if e.shown_more == 0 {
-				look = civilopedia_kind_backgrounds[e.kind as u32 as usize];
+				look = CIVILOPEDIA_KIND_BACKGROUNDS[e.kind as u32 as usize];
 			}
 		}
 		let background = pedia.backgrounds[look as u32 as usize].0;
 		draw(cx, id, background, 0, 0);
-		if let Some(title) = label(cx, title_label) {
+		if let Some(title) = label(cx, TITLE_LABEL) {
 			let font = form(cx, id).fonts[0];
 			Surface::draw_text_right_with_font(
 				cx,
@@ -255,7 +255,7 @@ impl Civilopedia {
 			cx,
 			close_button,
 			None,
-			Civilopedia::close_id,
+			Civilopedia::CLOSE_ID,
 			0x24c - w / 2,
 			0x2ac,
 			w,
@@ -280,9 +280,9 @@ impl Civilopedia {
 			let (w, h) = size(cx, first);
 			create(cx, button, None, button_id, x, y, w, h);
 			let pedia = form(cx, id);
-			if pedia.current == pedia.section(Civilopedia::main) {
+			if pedia.current == pedia.section(Civilopedia::MAIN) {
 				pictures(cx, button, first, first, first);
-				cx.ui.windows.part_mut::<Button>(button).sound = Some(str_mouseoverleft);
+				cx.ui.windows.part_mut::<Button>(button).sound = Some(STR_MOUSEOVERLEFT);
 			} else {
 				pictures(cx, button, first, sprites[1], sprites[2]);
 				cx.ui.windows.part_mut::<Button>(button).sound = None;
@@ -306,7 +306,7 @@ impl Civilopedia {
 			cx,
 			up_button,
 			ups,
-			Civilopedia::up_id,
+			Civilopedia::UP_ID,
 			0x24c - up_width / 2,
 			0x14b,
 		);
@@ -314,7 +314,7 @@ impl Civilopedia {
 			cx,
 			back_button,
 			backs,
-			Civilopedia::back_id,
+			Civilopedia::BACK_ID,
 			0x243 - back_width / 2 - back_width,
 			0x15b,
 		);
@@ -323,7 +323,7 @@ impl Civilopedia {
 			cx,
 			next_button,
 			nexts,
-			Civilopedia::next_id,
+			Civilopedia::NEXT_ID,
 			next_width / 2 + 0x256,
 			0x15b,
 		);
@@ -337,7 +337,7 @@ impl Civilopedia {
 			create(cx, button, None, button_id, x, 0x17, 0x10, 0x18);
 			if step.is_some() {
 				pictures(cx, button, sprites[0], sprites[1], sprites[2]);
-				cx.ui.windows.part_mut::<Button>(button).sound = Some(str_mouseoverleft);
+				cx.ui.windows.part_mut::<Button>(button).sound = Some(STR_MOUSEOVERLEFT);
 			} else {
 				pictures(cx, button, sprites[2], sprites[2], sprites[2]);
 				cx.ui.windows.part_mut::<Button>(button).sound = None;
@@ -355,7 +355,7 @@ impl Civilopedia {
 			cx,
 			forward_button,
 			forwards,
-			Civilopedia::forward_id,
+			Civilopedia::FORWARD_ID,
 			0x10c,
 			next_step,
 		);
@@ -364,7 +364,7 @@ impl Civilopedia {
 			cx,
 			backward_button,
 			backwards,
-			Civilopedia::backward_id,
+			Civilopedia::BACKWARD_ID,
 			0xf0,
 			previous_step,
 		);
@@ -373,9 +373,9 @@ impl Civilopedia {
 		let current = form(cx, id).current;
 		if current == -1 {
 			dispatch::close(cx, more);
-			let bar = form(cx, id).bars[CivilopediaEntry::invalid as usize].0;
+			let bar = form(cx, id).bars[CivilopediaEntry::INVALID as usize].0;
 			draw(cx, id, bar, 0x1a, 0x3b);
-			if let Some(text) = label(cx, invalid_entry_label) {
+			if let Some(text) = label(cx, INVALID_ENTRY_LABEL) {
 				let font = form(cx, id).fonts[1];
 				Surface::draw_text_at(cx, surface, font, &text, 0x33, 0x41, text.len() as i32);
 			}
@@ -391,19 +391,19 @@ impl Civilopedia {
 		// The second page's button: a concept's and a civilization's have
 		// more text, the others a description.
 		let text_only =
-			e.kind == CivilopediaEntry::concept_kind || e.kind == CivilopediaEntry::civilization;
+			e.kind == CivilopediaEntry::CONCEPT_KIND || e.kind == CivilopediaEntry::CIVILIZATION;
 		let name = match (text_only, e.shown_more != 0) {
-			(true, true) => previous_label,
-			(true, false) => more_label,
-			(false, true) => effects_label,
-			(false, false) => civ3_game::labels::description,
+			(true, true) => PREVIOUS_LABEL,
+			(true, false) => MORE_LABEL,
+			(false, true) => EFFECTS_LABEL,
+			(false, false) => civ3_game::labels::DESCRIPTION,
 		};
 		let text = label(cx, name);
 		create(
 			cx,
 			more,
 			text.as_deref(),
-			Civilopedia::more_id,
+			Civilopedia::MORE_ID,
 			0x217,
 			0xde,
 			0x66,
@@ -540,7 +540,7 @@ impl Civilopedia {
 		});
 		let sound = |cx: &UiCx<'_>| {
 			if feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverleft.get());
+				feedback_play(STR_MOUSEOVERLEFT.get());
 			}
 		};
 		let (letter, on) = letter_at(x, y);
@@ -553,7 +553,7 @@ impl Civilopedia {
 				Civilopedia::draw_alphabet(cx, id);
 				Form::blit(cx, id);
 			}
-			Window::set_cursor(cx, id, arrow_cursor);
+			Window::set_cursor(cx, id, ARROW_CURSOR);
 			form_mut(cx, id).hover = pixel as i32;
 			return;
 		}
@@ -574,9 +574,9 @@ impl Civilopedia {
 			cx,
 			id,
 			if link != -1 {
-				hand_cursor
+				HAND_CURSOR
 			} else {
-				arrow_cursor
+				ARROW_CURSOR
 			},
 		);
 		form_mut(cx, id).hover = link;
@@ -609,27 +609,27 @@ impl Civilopedia {
 			play_sound_effect(&mut cx.rules(), effect);
 		};
 		match button_id {
-			Civilopedia::close_id => {
+			Civilopedia::CLOSE_ID => {
 				sound(cx, 1, false);
 				Civilopedia::close_civilopedia(cx, id);
 			}
-			Civilopedia::next_id => {
+			Civilopedia::NEXT_ID => {
 				sound(cx, 0x20, true);
 				Civilopedia::next(cx, id);
 			}
-			Civilopedia::back_id => {
+			Civilopedia::BACK_ID => {
 				// The entry before of the shown one's kind, around from the
 				// first to the last.
 				sound(cx, 0x20, true);
 				let pedia = form(cx, id);
 				let mut i = pedia.current;
 				if i == -1 {
-					let main = pedia.section(Civilopedia::main);
+					let main = pedia.section(Civilopedia::MAIN);
 					Civilopedia::show_entry(cx, id, main, 1);
 					return;
 				}
 				let kind = pedia.entry(i).entry().kind;
-				if kind == CivilopediaEntry::main_section {
+				if kind == CivilopediaEntry::MAIN_SECTION {
 					return;
 				}
 				loop {
@@ -643,21 +643,21 @@ impl Civilopedia {
 				}
 				Civilopedia::show_entry(cx, id, i, 1);
 			}
-			Civilopedia::up_id => {
+			Civilopedia::UP_ID => {
 				sound(cx, 0x20, true);
 				Civilopedia::up(cx, id);
 			}
-			Civilopedia::forward_id => {
+			Civilopedia::FORWARD_ID => {
 				sound(cx, 0x1f, true);
 				let (next, _) = step_links(cx, id);
 				go(cx, id, next);
 			}
-			Civilopedia::backward_id => {
+			Civilopedia::BACKWARD_ID => {
 				sound(cx, 0x1f, true);
 				let (_, previous) = step_links(cx, id);
 				go(cx, id, previous);
 			}
-			Civilopedia::more_id => {
+			Civilopedia::MORE_ID => {
 				sound(cx, 0x1a, false);
 				let pedia = form_mut(cx, id);
 				let current = pedia.current;

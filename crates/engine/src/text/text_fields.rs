@@ -15,11 +15,11 @@ use crate::arena::{Arena, ArenaAt};
 use crate::files::{StringPool, TextIndex, TextReader, string_trim};
 use crate::flc::ByteAt;
 use crate::graphics::drawing_helpers::{parse_binary, parse_engine_number};
-use crate::source_literals::str_txt;
+use crate::source_literals::STR_TXT;
 use crate::state::EngineState;
 
 mod source_literals {
-	pub const str_nil: &[u8] = b"-Nil-";
+	pub const STR_NIL: &[u8] = b"-Nil-";
 }
 
 // ------------------------------------------------------------ the reader
@@ -33,7 +33,7 @@ impl TextReader {
 	/// 0x104, which the original's fgets runs past on a longer line.
 	pub fn init(&mut self, size: u32) -> u32 {
 		self.release();
-		let size = size.max(TextReader::line_max + 1) as usize;
+		let size = size.max(TextReader::LINE_MAX + 1) as usize;
 		self.line = Some(vec![0; size]);
 		self.field = Some(vec![0; size]);
 		0
@@ -198,7 +198,7 @@ impl TextIndex {
 	/// The constructor: its arena's, its name empty, no keys.
 	pub fn new() -> Self {
 		let mut index = TextIndex {
-			vtable: Self::class_vtable,
+			vtable: Self::CLASS_VTABLE,
 			name: FixedString::new(),
 			count: 0,
 			arena: Arena::new(),
@@ -228,7 +228,7 @@ impl TextIndex {
 	pub fn lookup(&self, filename: &[u8], key: &[u8]) -> i32 {
 		let mut name = cstr::view(filename).to_vec();
 		if !name.contains(&b'.') {
-			name.extend_from_slice(str_txt);
+			name.extend_from_slice(STR_TXT);
 		}
 		if !same_ignoring_case(&name, self.name.view()) {
 			return -1;
@@ -289,7 +289,7 @@ pub fn text_indexes_init(es: &mut EngineState) -> i32 {
 pub fn text_indexes_construct(es: &mut EngineState) -> u32 {
 	es.text_indexes = std::array::from_fn(|_| TextIndex::new());
 	es.text_indexes_live = true;
-	TextIndex::count_of
+	TextIndex::COUNT_OF
 }
 
 pub fn text_indexes_register(es: &mut EngineState) -> i32 {
@@ -310,7 +310,7 @@ impl StringPool {
 	/// The constructor: its arena's, not filled.
 	pub fn new() -> Self {
 		let mut arena = Arena::new();
-		arena.vtable = Self::class_vtable;
+		arena.vtable = Self::CLASS_VTABLE;
 		StringPool { arena, filled: 0 }
 	}
 
@@ -336,7 +336,7 @@ impl StringPool {
 		if self.arena.resize(size) != 0 {
 			return true;
 		}
-		self.add(source_literals::str_nil);
+		self.add(source_literals::STR_NIL);
 		self.filled = 1;
 		false
 	}

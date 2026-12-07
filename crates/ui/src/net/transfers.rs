@@ -13,19 +13,19 @@ use civ3_base::FixedString;
 use civ3_base::crt::streams::{CrtFile, fclose, file_length, fopen, fread, fwrite};
 use civ3_base::literals::Text;
 use civ3_base::literals::source::{
-	str_civ3f_bix, str_colon_space, str_conquests_biq, str_rb, str_wb,
+	STR_CIV3F_BIX, STR_COLON_SPACE, STR_CONQUESTS_BIQ, STR_RB, STR_WB,
 };
 use civ3_engine::regions::WindowId;
 use civ3_game::game::Game;
 use civ3_game::labels;
-use civ3_game::net::message::{MessageHead, MessageKind, guaranteed, head_size, to_all};
+use civ3_game::net::message::{GUARANTEED, HEAD_SIZE, MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::save::TempFile;
 use civ3_game::scenario::Scenario;
 
 use crate::mp_setup_screen::MpSession;
 use crate::net::image_strings::{
-	str_mp_rules_temp_name_text, str_mp_save_temp_name_text, str_mp_scenario_tmp,
+	STR_MP_RULES_TEMP_NAME_TEXT, STR_MP_SAVE_TEMP_NAME_TEXT, STR_MP_SCENARIO_TMP,
 };
 use crate::net::layer_state::message_send;
 use crate::net::message::make;
@@ -33,22 +33,22 @@ use crate::net::setup::setup_records::{at_slot, local_slot};
 use crate::net::setup_messages::{RulesFileMessage, ScenarioFileMessage};
 use crate::state::UiCx;
 
-const str_mp_save_tmp: &[u8] = b"MPSave.tmp";
+const STR_MP_SAVE_TMP: &[u8] = b"MPSave.tmp";
 
 // The temporary files' names: the pointers to them that the originals read
 // at each use, which no code writes.
-const mp_rules_temp_name: Text = str_mp_rules_temp_name_text;
-const mp_save_temp_name: Text = str_mp_save_temp_name_text;
-const mp_scenario_temp_name: Text = str_mp_scenario_tmp;
+const MP_RULES_TEMP_NAME: Text = STR_MP_RULES_TEMP_NAME_TEXT;
+const MP_SAVE_TEMP_NAME: Text = STR_MP_SAVE_TEMP_NAME_TEXT;
+const MP_SCENARIO_TEMP_NAME: Text = STR_MP_SCENARIO_TMP;
 
 fn save_temp() -> &'static [u8] {
-	mp_save_temp_name.get()
+	MP_SAVE_TEMP_NAME.get()
 }
 fn rules_temp() -> &'static [u8] {
-	mp_rules_temp_name.get()
+	MP_RULES_TEMP_NAME.get()
 }
 fn scenario_temp() -> &'static [u8] {
-	mp_scenario_temp_name.get()
+	MP_SCENARIO_TEMP_NAME.get()
 }
 
 fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
@@ -61,13 +61,13 @@ fn compress_to(temp: &mut TempFile, path: &[u8], name: &[u8]) -> Option<CrtFile>
 	let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 	let file = temp.decompress_file(path, Some(name)).to_vec();
 	temp.compress_file(&file, Some(name));
-	fopen(name, str_rb.get())
+	fopen(name, STR_RB.get())
 }
 
 /// `data` written to the file `name`, which is opened anew; whether it could
 /// be.
 fn write_file(name: &[u8], data: &[u8]) -> bool {
-	let Some(mut stream) = fopen(name, str_wb) else {
+	let Some(mut stream) = fopen(name, STR_WB) else {
 		return false;
 	};
 	fwrite(data, 1, data.len() as u32, &mut stream);
@@ -100,7 +100,7 @@ fn log_label(cx: &mut UiCx<'_>, id: WindowId, offset: u32) {
 	s.text.chars[0] = 0;
 	s.text.append(&text);
 	let line = s.text.view().to_vec();
-	MpSession::add_line(cx, id, &line, MpSession::log_black);
+	MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
 }
 
 /// The scenario loaded from `path` with the mask the originals give a
@@ -130,13 +130,13 @@ impl MpSession {
 			make(
 				cx,
 				&mut head,
-				MessageKind::setup_save,
-				size.wrapping_add(head_size),
+				MessageKind::SetupSave,
+				size.wrapping_add(HEAD_SIZE),
 				0,
-				to_all,
+				TO_ALL,
 			);
 			let data = read_all(&mut stream, size);
-			message_send(cx, to, &mut head, &data, guaranteed);
+			message_send(cx, to, &mut head, &data, GUARANTEED);
 			fclose(stream);
 		}
 		let _ = civ3_io::file::remove(save_temp());
@@ -156,9 +156,9 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	let mut temp = TempFile::new();
 	// civ3F.bix for a scenario of the Fantasy rules, else conquests.biq.
 	let rules = if cx.gs.scenario.rules_kind == 2 {
-		str_civ3f_bix
+		STR_CIV3F_BIX
 	} else {
-		str_conquests_biq
+		STR_CONQUESTS_BIQ
 	};
 	let Some(mut stream) = compress_to(&mut temp, rules, rules_temp()) else {
 		return;
@@ -168,8 +168,8 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	// byte goes out.
 	let mut message = RulesFileMessage::default();
 	message.defaults = if Game::has_setup_kind(cx.gs, 2) { 0 } else { 1 };
-	message.head.size = size.wrapping_add(RulesFileMessage::extra);
-	message.head.kind = MessageKind::rules_file as u32;
+	message.head.size = size.wrapping_add(RulesFileMessage::EXTRA);
+	message.head.kind = MessageKind::RulesFile as u32;
 	message.size = size;
 	let mut body = Vec::with_capacity(size as usize + 9);
 	body.extend_from_slice(&message.defaults.to_le_bytes());
@@ -177,7 +177,7 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	body.extend_from_slice(&read_all(&mut stream, size));
 	body.push(0);
 	fclose(stream);
-	message_send(cx, to, &mut message.head, &body, guaranteed);
+	message_send(cx, to, &mut message.head, &body, GUARANTEED);
 }
 
 impl MpSession {
@@ -192,18 +192,18 @@ impl MpSession {
 			// Header padding and the trailing extra byte cleared, so that no
 			// unset byte goes out.
 			let mut message = ScenarioFileMessage::default();
-			message.head.kind = MessageKind::scenario_file as u32;
+			message.head.kind = MessageKind::ScenarioFile as u32;
 			// lstrcpynA's copy (0x104).
 			message.path.assign_capped(file.view(), 0x104);
 			message.size = size;
-			message.head.size = size.wrapping_add(ScenarioFileMessage::extra);
+			message.head.size = size.wrapping_add(ScenarioFileMessage::EXTRA);
 			let mut body = Vec::with_capacity(size as usize + 0x109);
 			body.extend_from_slice(&message.path.chars);
 			body.extend_from_slice(&message.size.to_le_bytes());
 			body.extend_from_slice(&read_all(&mut stream, size));
 			body.push(0);
 			fclose(stream);
-			message_send(cx, to, &mut message.head, &body, guaranteed);
+			message_send(cx, to, &mut message.head, &body, GUARANTEED);
 		}
 		let local = local_slot(cx);
 		if let Some(ready) = at_slot(&mut session_mut(cx, id).ready, local) {
@@ -222,7 +222,7 @@ impl MpSession {
 			return;
 		}
 		if defaults == 0 {
-			log_label(cx, id, labels::receiving_custom_rules);
+			log_label(cx, id, labels::RECEIVING_CUSTOM_RULES);
 			load_scenario(cx, rules_temp(), None, [!0, 0, 0, 0, 0]);
 			session_mut(cx, id).custom_rules = 1;
 			return;
@@ -230,7 +230,7 @@ impl MpSession {
 		if !Game::has_setup_kind(cx.gs, 2) {
 			return;
 		}
-		log_label(cx, id, labels::receiving_default_rules);
+		log_label(cx, id, labels::RECEIVING_DEFAULT_RULES);
 		Scenario::load_default(&mut cx.rules(), false);
 		session_mut(cx, id).custom_rules = 0;
 	}
@@ -251,8 +251,8 @@ impl MpSession {
 		load_scenario(cx, scenario_temp(), Some(path), [!0; 5]);
 		// "Scenario: <its file>", cut to the line: a file name of over about
 		// 0xf8 characters runs the original's on over its frame.
-		line.assign_truncated(&label(cx, labels::scenario));
-		line.append_truncated(str_colon_space);
+		line.assign_truncated(&label(cx, labels::SCENARIO));
+		line.append_truncated(STR_COLON_SPACE);
 		line.append_truncated(cx.gs.scenario.file.view());
 		MpSession::add_line(cx, id, &line.view().to_vec(), 0);
 		let s = session_mut(cx, id);
@@ -269,7 +269,7 @@ impl MpSession {
 	pub fn receive_save_file(cx: &mut UiCx<'_>, id: WindowId, data: &[u8]) {
 		let had_no_setup = !Game::has_setup_kind(cx.gs, 2);
 		let preferences = cx.gs.game.preferences;
-		let name = str_mp_save_tmp;
+		let name = STR_MP_SAVE_TMP;
 		let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 		write_file(name, data);
 		MpSession::close_setup_pickers(cx, id);
@@ -292,14 +292,14 @@ impl MpSession {
 /// (0x0059aa50, scenario_file_is_tournament) Whether MPScenario.tmp's
 /// Adler-32 is one of five scenarios' [guess: the tournament's].
 pub fn scenario_file_is_tournament() -> bool {
-	const chunk: u32 = 0x1000;
+	const CHUNK: u32 = 0x1000;
 	// The five scenarios' Adler-32s.
-	const known: [u32; 5] = [0x2e908e3a, 0x3c950bb0, 0xc2faa1a3, 0x974bfb87, 0x28ff4386];
+	const KNOWN: [u32; 5] = [0x2e908e3a, 0x3c950bb0, 0xc2faa1a3, 0x974bfb87, 0x28ff4386];
 	let mut sum = 1u32;
-	let mut buffer = vec![0u8; chunk as usize];
-	if let Some(mut stream) = fopen(str_mp_scenario_tmp.get(), str_rb.get()) {
+	let mut buffer = vec![0u8; CHUNK as usize];
+	if let Some(mut stream) = fopen(STR_MP_SCENARIO_TMP.get(), STR_RB.get()) {
 		loop {
-			let n = fread(&mut buffer, 1, chunk, &mut stream);
+			let n = fread(&mut buffer, 1, CHUNK, &mut stream);
 			if n == 0 {
 				break;
 			}
@@ -312,7 +312,7 @@ pub fn scenario_file_is_tournament() -> bool {
 		}
 		fclose(stream);
 	}
-	known.contains(&sum)
+	KNOWN.contains(&sum)
 }
 
 /// (0x0059b3b0, scenario_write_temp) The scenario written to `path`, or to

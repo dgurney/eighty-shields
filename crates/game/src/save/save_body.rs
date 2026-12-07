@@ -47,7 +47,7 @@ use crate::player::{Player, PlayerAt};
 use crate::replay::TheReplay;
 use crate::scenario::{Scenario, TheScenario};
 use crate::score::History;
-use crate::source_literals::str_building_trade_network;
+use crate::source_literals::STR_BUILDING_TRADE_NETWORK;
 use crate::state::{Cx, GameState};
 use crate::tile::{MapBuilding, MapBuildingRef};
 use crate::trade_net::TradeNet;
@@ -55,34 +55,34 @@ use crate::tutorial::{TheTutorial, Tutorial};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	pub const str_fixing_corrupt_save: &[u8] = b"[::game_data()]: Fixing corrupt saved game...\n";
-	pub const str_variables: &[u8] = b"VARIABLES";
+	pub const STR_FIXING_CORRUPT_SAVE: &[u8] = b"[::game_data()]: Fixing corrupt saved game...\n";
+	pub const STR_VARIABLES: &[u8] = b"VARIABLES";
 }
 
 // What the network object's dword at 0x20 loses at a load, down to 0
 // [guess: a count of turns].
-const mp_load_rewind: u32 = 5;
+const MP_LOAD_REWIND: u32 = 5;
 // The bytes of saved_search_folder, and those a load skips after them in a
 // save before minor 4.
-const scenario_bytes: u32 = 0x100;
-const old_scenario_slack: u32 = 8;
-const first_minor_without_slack: i32 = 4;
+const SCENARIO_BYTES: u32 = 0x100;
+const OLD_SCENARIO_SLACK: u32 = 8;
+const FIRST_MINOR_WITHOUT_SLACK: i32 = 4;
 // The minors from which a save holds the map's world before the players,
 // and the network game's records; before minor 1 a unit's `state` of 11
 // and more is of an older numbering, three less [guess: three states
 // added].
-const first_minor_with_early_world: i32 = 9;
-const first_minor_with_network: i32 = 1;
-const first_minor_with_new_states: i32 = 1;
-const first_moved_state: i32 = 11;
-const moved_states_by: i32 = 3;
+const FIRST_MINOR_WITH_EARLY_WORLD: i32 = 9;
+const FIRST_MINOR_WITH_NETWORK: i32 = 1;
+const FIRST_MINOR_WITH_NEW_STATES: i32 = 1;
+const FIRST_MOVED_STATE: i32 = 11;
+const MOVED_STATES_BY: i32 = 3;
 // The ids a list by id can hold: its slots, 8 bytes each, past which the
 // heap gives no block (0xffffffe0 bytes).
-const most_list_ids: i32 = (0xffff_ffe0u32 / 8) as i32;
+const MOST_LIST_IDS: i32 = (0xffff_ffe0u32 / 8) as i32;
 // A tile's place in the map's pixels: its x * 64, y * 32, as the halves of
 // x * 128 and y * 64 the original computes.
-const pixels_x_shift: u32 = 7;
-const pixels_y_shift: u32 = 6;
+const PIXELS_X_SHIFT: u32 = 7;
+const PIXELS_Y_SHIFT: u32 = 6;
 
 /// A list emptied as the original inlines id_list_clear(0): its free list
 /// and last cleared, then where it has slots each one freed and its object,
@@ -187,7 +187,7 @@ impl Records<'_> {
 			// An id that no list holds, below 0 or past the slots the heap
 			// gives, fails the load, where the original's put indexes past
 			// the list's slots.
-			if !(0..most_list_ids).contains(&id) {
+			if !(0..MOST_LIST_IDS).contains(&id) {
 				return false;
 			}
 			// The list and the deferred deletion's are both the state's.
@@ -215,7 +215,7 @@ fn fix_unit_count(gs: &mut GameState, player: u32) {
 	if p.unit_count >= 0 {
 		return;
 	}
-	civ3_core::process::debug_output(source_literals::str_fixing_corrupt_save);
+	civ3_core::process::debug_output(source_literals::STR_FIXING_CORRUPT_SAVE);
 	let n = p.unit_count;
 	p.unit_count = 0;
 	gs.game.unit_count += if n < 0 {
@@ -246,7 +246,7 @@ fn place_unit(cx: &mut Cx<'_>, u: UnitRef, selected: &mut Option<UnitRef>) {
 	UnitArt::load_animation(
 		cx,
 		path.view(),
-		AnimationAt::unit(u),
+		AnimationAt::Unit(u),
 		unit_owner,
 		0xffff_ffff,
 		1,
@@ -259,14 +259,14 @@ fn place_unit(cx: &mut Cx<'_>, u: UnitRef, selected: &mut Option<UnitRef>) {
 		a.tile_y = y;
 		a.tile_x = x;
 		a.set_position(
-			((x as u32) << pixels_x_shift) as i32 / 2,
-			((y as u32) << pixels_y_shift) as i32 / 2,
+			((x as u32) << PIXELS_X_SHIFT) as i32 / 2,
+			((y as u32) << PIXELS_Y_SHIFT) as i32 / 2,
 		);
 		a.hold_position();
 		a.object = Some(civ3_engine::animation::AnimationObject::of(u));
 	}
-	if cx.gs.save_minor < first_minor_with_new_states && unit.state >= first_moved_state {
-		unit.state += moved_states_by;
+	if cx.gs.save_minor < FIRST_MINOR_WITH_NEW_STATES && unit.state >= FIRST_MOVED_STATE {
+		unit.state += MOVED_STATES_BY;
 	}
 	if unit.selected != 0 {
 		*selected = Some(u);
@@ -330,20 +330,20 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		return 0;
 	}
 	r.progress(cx);
-	if cx.gs.save_minor >= first_minor_with_early_world {
+	if cx.gs.save_minor >= FIRST_MINOR_WITH_EARLY_WORLD {
 		if !r.serialize(cx, &mut TheMap) {
 			return 0;
 		}
 		r.progress(cx);
 	}
-	for i in 0..Player::count {
+	for i in 0..Player::COUNT {
 		if !r.serialize(cx, &mut PlayerAt(i as i32)) {
 			return 0;
 		}
 		fix_unit_count(cx.gs, i);
 	}
 	r.progress(cx);
-	if cx.gs.save_minor < first_minor_with_early_world {
+	if cx.gs.save_minor < FIRST_MINOR_WITH_EARLY_WORLD {
 		if !r.serialize(cx, &mut TheMap) {
 			return 0;
 		}
@@ -409,22 +409,22 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		// the rest of the folder as it was, where the original reads on past
 		// the file's view.
 		let here = r.here();
-		let n = (scenario_bytes as usize).min(here.len());
+		let n = (SCENARIO_BYTES as usize).min(here.len());
 		if write {
 			here[..n].copy_from_slice(&cx.gs.saved_search_folder.data()[..n]);
 		} else {
 			cx.gs.saved_search_folder.data_mut()[..n].copy_from_slice(&here[..n]);
 		}
-		r.total += scenario_bytes;
+		r.total += SCENARIO_BYTES;
 		if !write {
 			r.progress(cx);
-			if cx.gs.save_minor < first_minor_without_slack {
-				r.total += old_scenario_slack;
+			if cx.gs.save_minor < FIRST_MINOR_WITHOUT_SLACK {
+				r.total += OLD_SCENARIO_SLACK;
 			}
 			r.progress(cx);
 		}
 	}
-	for i in 0..Palace::count {
+	for i in 0..Palace::COUNT {
 		if !write {
 			cx.gs.palaces[i as usize].reset();
 		}
@@ -478,7 +478,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		return 0;
 	}
 	r.progress(cx);
-	let network = cx.gs.save_minor >= first_minor_with_network;
+	let network = cx.gs.save_minor >= FIRST_MINOR_WITH_NETWORK;
 	if network {
 		let n = TheNetQueue.serialize_record(cx, write, r.here());
 		if !r.add(n) {
@@ -493,7 +493,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		}
 		if !write {
 			let rewound = &mut cx.gs.mp_object.step;
-			let v = (*rewound as u32).wrapping_sub(mp_load_rewind) as i32;
+			let v = (*rewound as u32).wrapping_sub(MP_LOAD_REWIND) as i32;
 			*rewound = if v < 0 { 0 } else { v };
 		}
 		r.add(n);
@@ -561,7 +561,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	rebuild_trade_network(cx);
 	cx.ui.reset_screens(cx.gs, cx.es);
 	r.progress(cx);
-	if cx.gs.game.flags & Game::keep_random_state == 0 {
+	if cx.gs.game.flags & Game::KEEP_RANDOM_STATE == 0 {
 		cx.gs.game.random.state = civ3_core::timer::milliseconds();
 	}
 	if let Some(selected) = selected {
@@ -574,18 +574,18 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 /// it): each player's automatic improvements and trade connections computed
 /// again, the barbarians' (player 0) not, then the network's resources.
 pub fn rebuild_trade_network(cx: &mut Cx<'_>) {
-	civ3_core::process::debug_output(str_building_trade_network);
+	civ3_core::process::debug_output(STR_BUILDING_TRADE_NETWORK);
 	let in_game = |gs: &GameState, p: u32| {
 		let id = gs.players[p as usize].id;
 		gs.game.player_bits & (1u32 << ((id as u32) & 31)) != 0
 	};
 	// Players 1 to 31: the barbarians have no network.
-	for i in 1..Player::count {
+	for i in 1..Player::COUNT {
 		if in_game(cx.gs, i) {
 			Player::recompute_auto_improvements(cx.gs, i as i32);
 		}
 	}
-	for i in 1..Player::count {
+	for i in 1..Player::COUNT {
 		if in_game(cx.gs, i) {
 			TradeNet::recompute_player_connections(cx, i as i32, false, false, -1);
 		}
@@ -619,7 +619,7 @@ impl Tutorial {
 		reader.init(0x104);
 		let name = cx.gs.tutorial_file.get();
 		let path = Scenario::resolve(cx, name, true).to_vec();
-		if reader.open(cx.es, Some(&path), Some(source_literals::str_variables)) {
+		if reader.open(cx.es, Some(&path), Some(source_literals::STR_VARIABLES)) {
 			reader.destruct();
 			return 1;
 		}

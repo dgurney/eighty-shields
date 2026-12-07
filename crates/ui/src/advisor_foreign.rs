@@ -42,7 +42,7 @@ pub struct ForeignRecord {
 }
 
 /// The record's block, from `mode` to `people`.
-pub const foreign_block: SavedRange = saved!(ForeignRecord, "mode", "people");
+pub const FOREIGN_BLOCK: SavedRange = saved!(ForeignRecord, "mode", "people");
 
 /// `civ3::ui::ForeignAdvisor` (vtable foreign_advisor_vtable, 0x0066c930;
 /// its surface's foreign_advisor_part_vtable, 0x0066c91c; its record's
@@ -138,7 +138,7 @@ pub struct ForeignAdvisor {
 }
 
 impl ForeignAdvisor {
-	pub const size: u32 = 0x9590;
+	pub const SIZE: u32 = 0x9590;
 }
 
 impl WindowClass for ForeignAdvisor {
@@ -228,7 +228,7 @@ mod tests {
 		}
 		assert_eq!(ForeignRecord::LAYOUT.size, 0x74);
 		assert_eq!(original_offset!(ForeignRecord, "people"), 0x54);
-		assert_eq!((foreign_block.first, foreign_block.last), (0x1c, 0x54));
-		assert_eq!(foreign_block.size(), 0x58);
+		assert_eq!((FOREIGN_BLOCK.first, FOREIGN_BLOCK.last), (0x1c, 0x54));
+		assert_eq!(FOREIGN_BLOCK.size(), 0x58);
 	}
 }

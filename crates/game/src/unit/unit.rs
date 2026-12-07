@@ -6,7 +6,7 @@ use civ3_engine::animation::Animation;
 use civ3_engine::state::EngineState;
 
 use crate::engine::dataio::{DataIOBase, copy_saved};
-use crate::list_classes::{list_item_vtable, unit_base_item_vtable, unit_item_vtable};
+use crate::list_classes::{LIST_ITEM_VTABLE, UNIT_BASE_ITEM_VTABLE, UNIT_ITEM_VTABLE};
 use crate::map::TileRef;
 use crate::object_lifetimes::{
 	place_of, read_record_at, save_block, save_tail, set_block_at, write_record_at,
@@ -14,34 +14,34 @@ use crate::object_lifetimes::{
 use crate::state::{Cx, GameState, find_unit};
 use crate::unit::{TileUnitSlot, TileUnits, Unit, UnitEscorters, UnitRef};
 
-const str_idls: &[u8] = b"idls";
-const str_unit: &[u8] = b"unit";
+const STR_IDLS: &[u8] = b"idls";
+const STR_UNIT: &[u8] = b"unit";
 
 // The save formats of the UNIT record's layouts: from 0x18 the record of
 // today, before it shorter ones, and before 0x12 one of the first fields
 // with the rest copied without a header after it (from 0x10, with a path of
 // 0x80 bytes before).
-const first_major_with_escorters: i32 = 0x18;
-const first_major_with_unknown_1ed: i32 = 0x13;
-const first_major_as_one_record: i32 = 0x12;
-const first_major_with_long_path: i32 = 0x10;
+const FIRST_MAJOR_WITH_ESCORTERS: i32 = 0x18;
+const FIRST_MAJOR_WITH_UNKNOWN_1ED: i32 = 0x13;
+const FIRST_MAJOR_AS_ONE_RECORD: i32 = 0x12;
+const FIRST_MAJOR_WITH_LONG_PATH: i32 = 0x10;
 
 // The record of today, and the shorter ones of older saves.
-const record: SavedRange = saved!(Unit, "id", "leader_kind");
-const record_to_unknown_1ed: SavedRange = saved!(Unit, "id", "unknown_1ed");
-const record_to_captive_race: SavedRange = saved!(Unit, "id", "captive_race");
+const RECORD: SavedRange = saved!(Unit, "id", "leader_kind");
+const RECORD_TO_UNKNOWN_1ED: SavedRange = saved!(Unit, "id", "unknown_1ed");
+const RECORD_TO_CAPTIVE_RACE: SavedRange = saved!(Unit, "id", "captive_race");
 // The first fields of the oldest records (the name's first 0x20 bytes), and
 // what is copied after them: the go-to and the path's first 0x80 bytes
 // before the save format 0x10, then the path's length on, or from 0x10 the
 // go-to on, either to captive_race, or in a save of minor 0, which lacks the
 // fields from 0x1dd on, to unknown_1dc.
-const oldest_record: SavedRange = saved!(Unit, "id", "name", 0x20);
-const oldest_goto_and_short_path: SavedRange = saved!(Unit, "goto_x", "path", 0x80);
-const oldest_goto: [SavedRange; 2] = [
+const OLDEST_RECORD: SavedRange = saved!(Unit, "id", "name", 0x20);
+const OLDEST_GOTO_AND_SHORT_PATH: SavedRange = saved!(Unit, "goto_x", "path", 0x80);
+const OLDEST_GOTO: [SavedRange; 2] = [
 	saved!(Unit, "goto_x", "unknown_1dc"),
 	saved!(Unit, "goto_x", "captive_race"),
 ];
-const oldest_path_length: [SavedRange; 2] = [
+const OLDEST_PATH_LENGTH: [SavedRange; 2] = [
 	saved!(Unit, "path_length", "unknown_1dc"),
 	saved!(Unit, "path_length", "captive_race"),
 ];
@@ -66,8 +66,8 @@ impl UnitEscorters {
 			io: DataIOBase::new(),
 			..UnitEscorters::default()
 		};
-		e.io.vtable = vtable!(unit_escorters_vtable);
-		e.io.fourcc = record_code(str_idls, true);
+		e.io.vtable = vtable!(UNIT_ESCORTERS_VTABLE);
+		e.io.fourcc = record_code(STR_IDLS, true);
 		e.reset();
 		e.unknown_1c = 1;
 		e
@@ -85,13 +85,13 @@ impl Unit {
 	pub fn new_base(es: &mut EngineState, unit: UnitRef) -> Self {
 		let mut u = Unit {
 			io: DataIOBase::new(),
-			item_vtable: list_item_vtable,
+			item_vtable: LIST_ITEM_VTABLE,
 			..Unit::default()
 		};
 		u.escorters = UnitEscorters::new();
 		u.animation = Animation::new(es);
-		u.io.vtable = vtable!(unit_base_vtable);
-		u.item_vtable = unit_base_item_vtable;
+		u.io.vtable = vtable!(UNIT_BASE_VTABLE);
+		u.item_vtable = UNIT_BASE_ITEM_VTABLE;
 
 		u.unknown_22c = 0;
 		u.unknown_240 = 0;
@@ -101,10 +101,10 @@ impl Unit {
 		u.attack_target_x = 0;
 		u.attack_target_y = 0;
 		u.unknown_244 = 0;
-		u.io.fourcc = record_code(str_unit, true);
+		u.io.fourcc = record_code(STR_UNIT, true);
 		// The block of the records of the save formats 0x13 to 0x17, which
 		// write and read set again.
-		set_block_at(&mut u.io, place_of(unit), &record_to_unknown_1ed);
+		set_block_at(&mut u.io, place_of(unit), &RECORD_TO_UNKNOWN_1ED);
 		u.unknown_1ed = 0;
 		u.unknown_24c = 0;
 		u.unknown_24d = 0;
@@ -118,7 +118,7 @@ impl Unit {
 		u.bombard_x = -1;
 		u.bombard_y = -1;
 		u.network_ready = 1;
-		u.record_version = Unit::current_record_version;
+		u.record_version = Unit::CURRENT_RECORD_VERSION;
 		u.spent = 0;
 		u
 	}
@@ -127,7 +127,7 @@ impl Unit {
 	/// vtable.
 	pub fn record_size(gs: &mut GameState, unit: UnitRef) -> u32 {
 		let u = &mut gs.units[unit];
-		set_block_at(&mut u.io, place_of(unit), &record);
+		set_block_at(&mut u.io, place_of(unit), &RECORD);
 		let n = u.io.block_record_size();
 		n.wrapping_add(UnitEscorters::record_size(gs, unit))
 	}
@@ -136,9 +136,9 @@ impl Unit {
 	/// after it, even after a failed write. Returns the bytes written.
 	pub fn write(gs: &mut GameState, unit: UnitRef, bytes: &mut [u8]) -> u32 {
 		let u = &mut gs.units[unit];
-		u.record_version = Unit::current_record_version;
+		u.record_version = Unit::CURRENT_RECORD_VERSION;
 		let mut io = u.io;
-		let n = write_record_at(&mut io, place_of(unit), &*u, &record, bytes);
+		let n = write_record_at(&mut io, place_of(unit), &*u, &RECORD, bytes);
 		u.io = io;
 		n.wrapping_add(UnitEscorters::write(gs, unit, &mut bytes[n as usize..]))
 	}
@@ -170,24 +170,24 @@ impl Unit {
 		}
 		cx.gs.units[unit].escorters.reset();
 		let major = cx.gs.save_major;
-		if major >= first_major_with_escorters {
-			let n = read_unit_record(cx.gs, unit, &record, bytes);
+		if major >= FIRST_MAJOR_WITH_ESCORTERS {
+			let n = read_unit_record(cx.gs, unit, &RECORD, bytes);
 			let u = &mut cx.gs.units[unit];
-			if u.record_version < Unit::current_record_version {
+			if u.record_version < Unit::CURRENT_RECORD_VERSION {
 				u.old_escorter = -1;
 				u.escortee = -1;
 				return n;
 			}
 			return n.wrapping_add(UnitEscorters::read(cx.gs, unit, save_tail(bytes, n)));
 		}
-		if major >= first_major_as_one_record {
-			let range = if major >= first_major_with_unknown_1ed {
-				&record_to_unknown_1ed
+		if major >= FIRST_MAJOR_AS_ONE_RECORD {
+			let range = if major >= FIRST_MAJOR_WITH_UNKNOWN_1ED {
+				&RECORD_TO_UNKNOWN_1ED
 			} else {
-				&record_to_captive_race
+				&RECORD_TO_CAPTIVE_RACE
 			};
 			let n = read_unit_record(cx.gs, unit, range, bytes);
-			if major < first_major_with_unknown_1ed {
+			if major < FIRST_MAJOR_WITH_UNKNOWN_1ED {
 				cx.gs.units[unit].unknown_1ed = 0;
 			}
 			let old = cx.gs.units[unit].old_escorter;
@@ -196,7 +196,7 @@ impl Unit {
 		}
 		// The oldest: a record of the first fields, then the rest copied as it
 		// is, its size the block's.
-		read_unit_record(cx.gs, unit, &oldest_record, bytes);
+		read_unit_record(cx.gs, unit, &OLDEST_RECORD, bytes);
 		let end = oldest_end(cx.gs);
 		let u = &mut cx.gs.units[unit];
 		let mut n = u.io.block_record_size();
@@ -208,11 +208,11 @@ impl Unit {
 			copy_saved(u, r, &save_block(bytes, n, size), size);
 			n += size;
 		};
-		if major >= first_major_with_long_path {
-			copy(u, &oldest_goto[end]);
+		if major >= FIRST_MAJOR_WITH_LONG_PATH {
+			copy(u, &OLDEST_GOTO[end]);
 		} else {
-			copy(u, &oldest_goto_and_short_path);
-			copy(u, &oldest_path_length[end]);
+			copy(u, &OLDEST_GOTO_AND_SHORT_PATH);
+			copy(u, &OLDEST_PATH_LENGTH[end]);
 		}
 		let old = cx.gs.units[unit].old_escorter;
 		Unit::add_escorter(cx, unit, old);
@@ -222,8 +222,8 @@ impl Unit {
 	/// The unit `unit` will be: the base's, then the unit's vtables.
 	pub fn new(es: &mut EngineState, unit: UnitRef) -> Self {
 		let mut u = Unit::new_base(es, unit);
-		u.io.vtable = vtable!(unit_vtable);
-		u.item_vtable = unit_item_vtable;
+		u.io.vtable = vtable!(UNIT_VTABLE);
+		u.item_vtable = UNIT_ITEM_VTABLE;
 		u
 	}
 

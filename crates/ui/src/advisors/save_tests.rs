@@ -470,7 +470,7 @@ fn the_advisors_compute_and_draw_as_the_cpp_port_does() {
 		let mut session = civ3_game::testing::load::Session::start();
 		assert_eq!(
 			session.load(b"Saves\\RuleTest\\test.SAV"),
-			civ3_game::save::load::loaded,
+			civ3_game::save::load::LOADED,
 			"{file}"
 		);
 		let me = session.ui.screen_player();

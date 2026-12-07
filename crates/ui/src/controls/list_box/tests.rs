@@ -235,7 +235,7 @@ fn list_box_input_as_the_cpp() {
 	b.part.gap = 2;
 	b.part.top_margin = 3;
 	b.shown = 1;
-	cx.ui.windows.window_mut(id).flags = ListBox::scrolls_down;
+	cx.ui.windows.window_mut(id).flags = ListBox::SCROLLS_DOWN;
 	for (what, key) in [
 		("down", 0x28),
 		("down", 0x62),

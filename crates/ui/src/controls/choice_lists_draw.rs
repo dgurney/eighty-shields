@@ -195,7 +195,7 @@ fn widest_row(cx: &mut UiCx<'_>, l: Choices, mut each: impl FnMut(&mut UiCx<'_>,
 /// The part's columns and rows from the widest row: its window's size,
 /// kept where its look fixes it.
 fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) -> u32 {
-	const function: &str = "measure_size";
+	const FUNCTION: &str = "measure_size";
 	let p = l.part_mut(cx);
 	p.column_width = p.gap + p.text_indent + widest;
 	let row = p.row_height;
@@ -208,20 +208,20 @@ fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) -> u32 {
 	let p = l.part_mut(cx);
 	p.row_height = row_height;
 	let margins = p.margin + p.margin;
-	if p.flags & ListBoxBase::fixed_width != 0 && p.width != 0 {
+	if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
 		p.window_width = p.width;
-		p.column_width = checked_div(p.width - margins, p.column_count, function) - p.gap;
+		p.column_width = checked_div(p.width - margins, p.column_count, FUNCTION) - p.gap;
 	} else {
 		let natural = p.column_width * p.column_count + margins;
 		let asked = margins + p.width;
 		p.window_width = if asked > natural { asked } else { natural };
-		p.column_width = checked_div(p.window_width - margins, p.column_count, function) - p.gap;
+		p.column_width = checked_div(p.window_width - margins, p.column_count, FUNCTION) - p.gap;
 		p.window_width -= p.gap;
 	}
 	p.columns = p.column_count;
-	if p.flags & ListBoxBase::fixed_height != 0 && p.height != 0 {
+	if p.flags & ListBoxBase::FIXED_HEIGHT != 0 && p.height != 0 {
 		p.window_height = p.height;
-		p.column_rows = checked_div(p.height, p.row_height, function);
+		p.column_rows = checked_div(p.height, p.row_height, FUNCTION);
 		return 0;
 	}
 	p.window_height = (p.row_height + p.gap) * p.column_rows;
@@ -388,7 +388,7 @@ fn radio_row_under(cx: &UiCx<'_>, l: Choices, x: i32) -> i32 {
 
 /// The parent's slot 0xd4 called with -1, where the list's look asks.
 fn radio_tell_parent(cx: &mut UiCx<'_>, l: Choices) {
-	if l.part(cx).flags & ListBoxBase::tells_parent == 0 {
+	if l.part(cx).flags & ListBoxBase::TELLS_PARENT == 0 {
 		return;
 	}
 	if let Some(parent) = l.parent(cx) {
@@ -424,7 +424,7 @@ impl RadioListState {
 	/// many as its most rows a column takes asks), each row's lines in its
 	/// column's width, then its size: 7 without rows.
 	pub fn measure(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		const function: &str = "radio_list_measure";
+		const FUNCTION: &str = "radio_list_measure";
 		let l = Choices::Radio(id);
 		let count = l.part(cx).rows.list.count;
 		if count == 0 {
@@ -438,19 +438,19 @@ impl RadioListState {
 			p.most_column_rows
 		};
 		if p.column_rows < count {
-			p.column_count = checked_div(count, p.column_rows, function) + 1;
-			p.column_rows = checked_div(count, p.column_count, function);
+			p.column_count = checked_div(count, p.column_rows, FUNCTION) + 1;
+			p.column_rows = checked_div(count, p.column_count, FUNCTION);
 			if p.column_count * p.column_rows < count {
 				p.column_rows += 1;
 			}
 		}
 		let mut width = 100000;
-		if p.flags & ListBoxBase::fixed_width != 0 && p.width != 0 {
-			width = checked_div(p.width, p.column_count, function) - 2 * p.margin - p.text_indent;
+		if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
+			width = checked_div(p.width, p.column_count, FUNCTION) - 2 * p.margin - p.text_indent;
 		}
 		let widest = widest_row(cx, l, |cx, w| {
 			let item = cursor_item(cx, l).expect("a row measured has its item");
-			cx.es.name_items[item].unknown_8 = (checked_div(w, width, function) + 1) as u32;
+			cx.es.name_items[item].unknown_8 = (checked_div(w, width, FUNCTION) + 1) as u32;
 		});
 		measure_size(cx, l, widest)
 	}
@@ -617,10 +617,10 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 		if let Some(callback) = RadioListState::of(&cx.ui.windows, id).on_choice {
 			let chosen = list_box_selected_id(cx, id);
 			match callback {
-				RadioListChoice::popup_answer_choice => {
+				RadioListChoice::PopupAnswerChoice => {
 					crate::popup::popup_setters::popup_answer_choice(cx, chosen);
 				}
-				RadioListChoice::era_splash_answer => {
+				RadioListChoice::EraSplashAnswer => {
 					crate::screens::era_splash::era_splash_answer(cx, chosen);
 				}
 			}

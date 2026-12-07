@@ -22,7 +22,7 @@ pub struct RecordWriter<'f> {
 }
 
 impl<'f> RecordWriter<'f> {
-	const seek_set: i32 = 0;
+	const SEEK_SET: i32 = 0;
 
 	/// The writer at the file's place, with the length's 0 written there.
 	pub fn new(f: &'f mut CrtFile) -> Self {
@@ -72,8 +72,8 @@ impl<'f> RecordWriter<'f> {
 	/// fseek's result.
 	pub fn finish(&mut self) -> i32 {
 		let end = ftell(self.f);
-		fseek(self.f, self.start, Self::seek_set);
+		fseek(self.f, self.start, Self::SEEK_SET);
 		fwrite(&self.written.to_le_bytes(), 4, 1, self.f);
-		fseek(self.f, end, Self::seek_set)
+		fseek(self.f, end, Self::SEEK_SET)
 	}
 }

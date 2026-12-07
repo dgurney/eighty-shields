@@ -15,10 +15,10 @@ use crate::state::UiCx;
 
 /// The colour used for a razed city whose owner is absent. The original
 /// asks jgl's IsRGB565 and ignores its answer.
-const no_colour: u32 = 0x8000_0000;
+const NO_COLOUR: u32 = 0x8000_0000;
 /// The tiles' slots the vector grows by, and a free slot's x and y.
-const grow_by: usize = 10;
-const free_slot: i32 = -1;
+const GROW_BY: usize = 10;
+const FREE_SLOT: i32 = -1;
 
 /// A founded city's tile kept: in the first free slot (x below 0), else at
 /// the count of tiles, which grows, the slots grown by ten where it
@@ -38,10 +38,10 @@ fn keep(cx: &mut UiCx<'_>, x: i32, y: i32) {
 	let count = cx.ui.replay_city_tile_count as usize;
 	if count >= tiles.len() {
 		tiles.resize(
-			tiles.len() + grow_by,
+			tiles.len() + GROW_BY,
 			TilePlace {
-				x: free_slot,
-				y: free_slot,
+				x: FREE_SLOT,
+				y: FREE_SLOT,
 			},
 		);
 	}
@@ -115,26 +115,26 @@ pub fn replay_draw_turn(cx: &mut UiCx<'_>, view: MapViewHolder) {
 			.expect("an entry's node holds it");
 		let (kind, player, _, x, y) = entry_of(cx, entry);
 		match kind {
-			Replay::city_founded_0 | Replay::city_founded => {
+			Replay::CITY_FOUNDED_0 | Replay::CITY_FOUNDED => {
 				MapView::mark_city(cx, view, x, y);
 				keep(cx, x, y);
 			}
-			Replay::city_razed | Replay::city_razed_own => {
-				if kind == Replay::city_razed {
+			Replay::CITY_RAZED | Replay::CITY_RAZED_OWN => {
+				if kind == Replay::CITY_RAZED {
 					civ3_jgl::graphsy::is_rgb565();
-					MapView::mark_razed_city(cx, view, x, y, no_colour);
+					MapView::mark_razed_city(cx, view, x, y, NO_COLOUR);
 				} else {
 					let colour = colour_of(cx, player);
 					MapView::mark_razed_city(cx, view, x, y, colour);
 				}
 				if let Some(tile) = find(cx, x, y) {
 					let t = &mut cx.gs.replay_city_tiles[tile];
-					t.y = free_slot;
-					t.x = free_slot;
+					t.y = FREE_SLOT;
+					t.x = FREE_SLOT;
 				}
 			}
-			Replay::city_taken => MapView::mark_city(cx, view, x, y),
-			Replay::territory => {
+			Replay::CITY_TAKEN => MapView::mark_city(cx, view, x, y),
+			Replay::TERRITORY => {
 				if player != 0 {
 					let colour = colour_of(cx, player);
 					MapView::paint_tile_territory(cx, view, x, y, colour);
@@ -172,14 +172,14 @@ pub fn replay_undraw_turn(cx: &mut UiCx<'_>, view: MapViewHolder, quiet: u8) {
 			.expect("an entry's node holds it");
 		let (kind, _, other, x, y) = entry_of(cx, entry);
 		match kind {
-			Replay::city_founded_0 | Replay::city_founded => {
+			Replay::CITY_FOUNDED_0 | Replay::CITY_FOUNDED => {
 				civ3_jgl::graphsy::is_rgb565();
-				MapView::mark_razed_city(cx, view, x, y, no_colour);
+				MapView::mark_razed_city(cx, view, x, y, NO_COLOUR);
 			}
-			Replay::city_razed | Replay::city_razed_own | Replay::city_taken => {
+			Replay::CITY_RAZED | Replay::CITY_RAZED_OWN | Replay::CITY_TAKEN => {
 				MapView::mark_city(cx, view, x, y);
 			}
-			Replay::territory => {
+			Replay::TERRITORY => {
 				if other != 0 {
 					let colour = colour_of(cx, other);
 					MapView::paint_tile_territory(cx, view, x, y, colour);

@@ -45,12 +45,12 @@ use crate::list_box::{
 	ListBox, ListBoxBase, ListBoxSelect, ListRowDraw, ListRowText, TaggedListBox,
 };
 use crate::popup::Popup;
-use crate::source_literals::str_colon;
+use crate::source_literals::STR_COLON;
 use crate::state::UiCx;
 
-const str_bar: &[u8] = b"|";
+const STR_BAR: &[u8] = b"|";
 
-const turns_never: i32 = 9999;
+const TURNS_NEVER: i32 = 9999;
 
 /// A number's digits after temp_str's text.
 fn append_decimal(cx: &mut UiCx<'_>, value: i32) {
@@ -67,7 +67,7 @@ fn set_list_fonts(cx: &mut UiCx<'_>, list: WindowId) {
 }
 
 /// The chosen row's text colour.
-const chosen_color: u32 = 0x800001d7;
+const CHOSEN_COLOR: u32 = 0x800001d7;
 
 /// A text of the queue's title drawn centred into its window's surface.
 fn draw_queue_title(
@@ -108,16 +108,16 @@ fn draw_queue_bar(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The production list's and the queue's window's flags (Window::flags)
 /// that their filling adds, of which 0x80000 is not known.
-const list_flag_80000: u32 = 0x80000;
+const LIST_FLAG_80000: u32 = 0x80000;
 
 /// A row's height in the production queue, which it is as high as.
-const queue_row_height: i32 = 0x11;
+const QUEUE_ROW_HEIGHT: i32 = 0x11;
 
 /// The key's bit of Shift held (CityForm::key_down strips it with Ctrl's).
-const shift_key: u32 = 0x10000;
+const SHIFT_KEY: u32 = 0x10000;
 
 /// The popup's place that `Popup::set_position` keeps as it is.
-const popup_keep: i32 = 0x2000;
+const POPUP_KEEP: i32 = 0x2000;
 
 impl CityForm {
 	/// A button of the screen pressed (0x0041b6c0, its vtable's slot 0xd4),
@@ -133,13 +133,13 @@ impl CityForm {
 		let screen_player = crate::city::city_form_methods::screen_player(cx);
 		if u32::from(cx.gs.cities[city].owner) != screen_player as u32
 			&& (is_multiplayer(cx.gs) || !Game::has_debug_bit(cx.gs, 4))
-			&& button != CityForm::close_id
-			&& button != CityForm::city_view_id
+			&& button != CityForm::CLOSE_ID
+			&& button != CityForm::CITY_VIEW_ID
 		{
 			return;
 		}
 		match button {
-			CityForm::production_id => {
+			CityForm::PRODUCTION_ID => {
 				if form(cx, id).list_shown != 0 {
 					play_sound_effect(&mut cx.rules(), 8);
 					let window = form(cx, id).queue_window.id;
@@ -151,7 +151,7 @@ impl CityForm {
 					CityForm::queue_open(cx, id);
 				}
 			}
-			CityForm::city_view_id => {
+			CityForm::CITY_VIEW_ID => {
 				if cx.gs.scenario.game_setup.unknown_1a72 != 0 {
 					return;
 				}
@@ -167,24 +167,24 @@ impl CityForm {
 				crate::main_screen::MainScreen::center_on(cx, main, x, y + 2, 0, 1, 0);
 				dispatch::refresh(cx, id);
 			}
-			CityForm::close_id => {
+			CityForm::CLOSE_ID => {
 				tooltip_hide(cx);
 				play_sound_effect(&mut cx.rules(), 1);
 				CityForm::close_screen(cx, id);
 			}
-			CityForm::next_id => {
+			CityForm::NEXT_ID => {
 				play_sound_effect(&mut cx.rules(), 0x20);
 				CityForm::next_city(cx, id);
 			}
-			CityForm::previous_id => {
+			CityForm::PREVIOUS_ID => {
 				play_sound_effect(&mut cx.rules(), 0x1f);
 				CityForm::previous_city(cx, id);
 			}
-			CityForm::hurry_id => {
+			CityForm::HURRY_ID => {
 				City::hurry(&mut cx.rules(), city, 0);
 				dispatch::refresh(cx, id);
 			}
-			CityForm::draft_id => {
+			CityForm::DRAFT_ID => {
 				if !City::can_draft(cx.gs, city, None) {
 					return;
 				}
@@ -195,21 +195,21 @@ impl CityForm {
 					City::draft(&mut cx.rules(), city);
 				}
 			}
-			CityForm::governor_id => {
+			CityForm::GOVERNOR_ID => {
 				let governor = cx.ui.governor.id;
 				cx.ui.windows.part_mut::<Governor>(governor).city = cx.gs.cities[city].id;
 				Governor::open_dialog(cx, governor);
 				dispatch::refresh(cx, id);
 			}
-			CityForm::resources_id => {
+			CityForm::RESOURCES_ID => {
 				// The strategic resources the city has, with the player's
 				// count of each (its spare copies and this one), as a popup of
 				// pictures, ten rows a column.
 				let popup = crate::popup::popup::get_popup_form(cx);
 				Popup::clear_choices(cx, popup, 0, 0);
-				Popup::set_position(cx, popup, popup_keep, 0x28);
+				Popup::set_position(cx, popup, POPUP_KEEP, 0x28);
 				let title =
-					kept_text(&form(cx, id).section_labels[CityForm::resources_label as usize]);
+					kept_text(&form(cx, id).section_labels[CityForm::RESOURCES_LABEL as usize]);
 				Popup::set_title(cx, popup, title.as_deref());
 				let choices = Popup::choices(cx, popup);
 				cx.ui
@@ -236,7 +236,7 @@ impl CityForm {
 					cx.es.temp_str.data_mut()[0] = 0;
 					let name = scenario::resource(cx.gs, g).name.view().to_vec();
 					cx.es.temp_append(&name);
-					cx.es.temp_append(str_colon);
+					cx.es.temp_append(STR_COLON);
 					let owner = cx.gs.cities[city].owner;
 					let spare = cx.gs.players[owner as usize]
 						.spare_resources
@@ -296,7 +296,7 @@ pub fn city_form_draw_production_row(
 	// order's type.
 	let list = form(cx, screen).production_list.id;
 	let r#type = cursor_tag(cx, list);
-	let sprite = if r#type == City::unit as u32 {
+	let sprite = if r#type == City::UNIT as u32 {
 		let owner = i32::from(cx.gs.cities[shown_city(cx, screen)].owner);
 		let icon = icon_index(&mut cx.rules(), id, owner, 0);
 		let sprite = unit_icon(cx, icon);
@@ -308,7 +308,7 @@ pub fn city_form_draw_production_row(
 			return;
 		};
 		sprite
-	} else if r#type == City::improvement as u32 {
+	} else if r#type == City::IMPROVEMENT as u32 {
 		CityForm::load_improvement_art(cx, screen);
 		form(cx, screen)
 			.improvement_icons_small
@@ -412,8 +412,8 @@ impl CityForm {
 		TaggedListBox::set_rect(cx, list, Some(&r), 0);
 		let lb = cx.ui.windows.part_mut::<ListBox>(list);
 		lb.selecting = 1;
-		lb.row_draw = Some(ListRowDraw::city_form_draw_production_row);
-		lb.draw_entire_row = Some(ListRowText::city_form_draw_production_text);
+		lb.row_draw = Some(ListRowDraw::CityFormDrawProductionRow);
+		lb.draw_entire_row = Some(ListRowText::CityFormDrawProductionText);
 		lb.part.unknown_4c = 0x2a;
 		set_list_fonts(cx, list);
 		list_set_normal_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
@@ -421,7 +421,7 @@ impl CityForm {
 		list_set_selected_text_style(cx, list, chosen as i32, -1, 1, 1);
 		list_set_alternate_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
 		let lb = cx.ui.windows.part_mut::<ListBox>(list);
-		lb.unknown_18 = chosen_color as i32;
+		lb.unknown_18 = CHOSEN_COLOR as i32;
 		lb.unknown_40 = 0;
 		lb.row_color = !0;
 		lb.unknown_20 = 0;
@@ -429,8 +429,8 @@ impl CityForm {
 		lb.part.text_indent = 0x20;
 		lb.part.gap = 0;
 		lb.part.height = r.bottom - r.top;
-		lb.on_select = Some(ListBoxSelect::city_form_production_choose);
-		cx.ui.windows.window_mut(list).flags |= list_flag_80000 | ListBox::scrolls_down;
+		lb.on_select = Some(ListBoxSelect::CityFormProductionChoose);
+		cx.ui.windows.window_mut(list).flags |= LIST_FLAG_80000 | ListBox::SCROLLS_DOWN;
 		let add = |cx: &mut UiCx<'_>, order: i32, r#type: i32, value: u32| {
 			let Some(text) = CityForm::order_text(cx, id, order, 1, r#type) else {
 				return;
@@ -440,7 +440,7 @@ impl CityForm {
 		// The units, by era (that of the advance each needs, the first's for
 		// none), and in each by land, sea and air.
 		for era in 0..4 {
-			for kind in [UnitType::land, UnitType::sea, UnitType::air] {
+			for kind in [UnitType::LAND, UnitType::SEA, UnitType::AIR] {
 				for t in 0..unit_count(cx) {
 					let (class, tech) = {
 						let u = scenario::unit_type(cx.gs, t);
@@ -459,7 +459,7 @@ impl CityForm {
 					if !City::can_build_unit(cx.gs, city, t, true, 0, 0) {
 						continue;
 					}
-					add(cx, t, City::unit, 0);
+					add(cx, t, City::UNIT, 0);
 				}
 			}
 		}
@@ -476,12 +476,12 @@ impl CityForm {
 				let c = &cx.gs.cities[city];
 				for k in 0..c.queue_count {
 					if c.queue[k as usize].id == b
-						&& c.queue[k as usize].r#type == City::improvement
+						&& c.queue[k as usize].r#type == City::IMPROVEMENT
 					{
 						queued = true;
 					}
 				}
-				if c.order.r#type == City::improvement && c.order.id == b {
+				if c.order.r#type == City::IMPROVEMENT && c.order.id == b {
 					queued = true;
 				}
 			}
@@ -489,13 +489,13 @@ impl CityForm {
 			if !queued && City::can_build_improvement(cx.gs, city, b, 1) {
 				value = 0;
 			}
-			add(cx, b, City::improvement, value);
+			add(cx, b, City::IMPROVEMENT, value);
 		});
 		// Attached to the queue's window, beside the queue; nothing chosen.
 		let top = cx.ui.windows.window(queue).area_bottom + 0x14;
 		dispatch::attach_to(cx, list, Some(window), 5, top, 0x20);
 		ListBox::select_row(cx, list, -1, 1);
-		cx.ui.windows.window_mut(list).flags |= list_flag_80000;
+		cx.ui.windows.window_mut(list).flags |= LIST_FLAG_80000;
 		dispatch::open(cx, list, 0);
 		form_mut(cx, id).list_shown = 1;
 	}
@@ -506,28 +506,28 @@ impl CityForm {
 	pub fn queue_fill(cx: &mut UiCx<'_>, id: WindowId) {
 		let city = shown_city(cx, id);
 		let count = cx.gs.cities[city].queue_count;
-		let more = if count != City::queue_capacity { 1 } else { 0 };
+		let more = if count != City::QUEUE_CAPACITY { 1 } else { 0 };
 		let window = form(cx, id).queue_window.id;
 		let width = surface_width(cx, SurfaceAt::Form(window)) as i32;
 		let r = UiRect {
 			left: 0,
 			top: 0,
 			right: width - 10,
-			bottom: (count + more) * queue_row_height,
+			bottom: (count + more) * QUEUE_ROW_HEIGHT,
 		};
 		scroll_bar_defaults_small(cx);
 		let list = form(cx, id).queue_list.id;
 		let tagged = cx.ui.windows.part_mut::<TaggedListBox>(list);
 		tagged.parent = Some(id);
-		tagged.capacity = City::queue_capacity;
+		tagged.capacity = City::QUEUE_CAPACITY;
 		if tagged.values.is_none() {
-			tagged.values = Some(vec![0; City::queue_capacity as usize]);
+			tagged.values = Some(vec![0; City::QUEUE_CAPACITY as usize]);
 		}
 		tagged.count = 0;
 		TaggedListBox::set_rect(cx, list, Some(&r), 0);
 		let lb = cx.ui.windows.part_mut::<ListBox>(list);
 		lb.selecting = 1;
-		lb.part.unknown_4c = queue_row_height;
+		lb.part.unknown_4c = QUEUE_ROW_HEIGHT;
 		set_list_fonts(cx, list);
 		list_set_normal_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
 		list_set_selected_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
@@ -535,7 +535,7 @@ impl CityForm {
 		let lb = cx.ui.windows.part_mut::<ListBox>(list);
 		lb.part.height = r.bottom - r.top;
 		lb.unknown_40 = 0;
-		lb.unknown_18 = chosen_color as i32;
+		lb.unknown_18 = CHOSEN_COLOR as i32;
 		lb.row_color = !0;
 		lb.unknown_20 = 0;
 		lb.part.unknown_b8 = 0;
@@ -548,18 +548,18 @@ impl CityForm {
 			cx.es.temp_str.data_mut()[0] = 0;
 			append_decimal(cx, k + 2);
 			cx.es
-				.temp_append(civ3_base::literals::source::str_period_spaces);
+				.temp_append(civ3_base::literals::source::STR_PERIOD_SPACES);
 			let queue_count = cx.gs.cities[city].queue_count;
 			if k < queue_count {
 				let order = cx.gs.cities[city].queue[k as usize];
-				if order.r#type == City::improvement {
+				if order.r#type == City::IMPROVEMENT {
 					let name = scenario::building(cx.gs, order.id).name.view().to_vec();
 					cx.es.temp_append(&name);
-				} else if order.r#type == City::unit {
+				} else if order.r#type == City::UNIT {
 					let name = scenario::unit_type(cx.gs, order.id).name.view().to_vec();
 					cx.es.temp_append(&name);
 				}
-			} else if queue_count < City::queue_capacity {
+			} else if queue_count < City::QUEUE_CAPACITY {
 				let empty = form(cx, id).queue_texts[2].clone().unwrap_or_default();
 				cx.es.temp_append(&empty);
 			} else {
@@ -584,8 +584,8 @@ impl CityForm {
 			ListBox::select_row(cx, list, row, 1);
 		}
 		cx.ui.windows.part_mut::<ListBox>(list).on_select =
-			Some(ListBoxSelect::city_form_queue_choose);
-		cx.ui.windows.window_mut(list).flags |= list_flag_80000;
+			Some(ListBoxSelect::CityFormQueueChoose);
+		cx.ui.windows.window_mut(list).flags |= LIST_FLAG_80000;
 		form_mut(cx, id).queue_shown = 1;
 		dispatch::open(cx, list, 0);
 		dispatch::refresh(cx, id);
@@ -697,7 +697,7 @@ impl CityForm {
 				draw_queue_bar(cx, id);
 			};
 			let shift = cx.ui.city_form_shift_held != 0;
-			if key & shift_key != 0 && Window::shown(cx, window) != 0 && !shift {
+			if key & SHIFT_KEY != 0 && Window::shown(cx, window) != 0 && !shift {
 				if down != 0 {
 					let title = kept_text(&form(cx, id).queue_texts[1]);
 					relabel(cx, true, 0, 1, title);
@@ -747,7 +747,7 @@ impl CityForm {
 	/// parentheses where it has one, its defence and its moves under the
 	/// shown city's owner in roads' steps, dot-separated; an improvement's
 	/// name. Then, where the city would build it in fewer turns than
-	/// `turns_never`, a bar, the turns and the screen's "turn" or "turns".
+	/// `TURNS_NEVER`, a bar, the turns and the screen's "turn" or "turns".
 	/// A copy of it, or none where it is empty; temp_str holds it.
 	pub fn order_text(
 		cx: &mut UiCx<'_>,
@@ -758,8 +758,8 @@ impl CityForm {
 	) -> Option<Vec<u8>> {
 		cx.es.temp_str.data_mut()[0] = 0;
 		let city = shown_city(cx, id);
-		let space = civ3_base::literals::source::str_space.get();
-		if r#type == City::unit {
+		let space = civ3_base::literals::source::STR_SPACE.get();
+		if r#type == City::UNIT {
 			let unit = scenario::unit_type(cx.gs, order).clone();
 			cx.es.temp_append(unit.name.view());
 			cx.es.temp_append(space);
@@ -767,16 +767,16 @@ impl CityForm {
 			append_decimal(cx, unit.attack);
 			if unit.bombard_strength > 0 {
 				cx.es
-					.temp_append(civ3_base::literals::source::str_open_paren.get());
+					.temp_append(civ3_base::literals::source::STR_OPEN_PAREN.get());
 				append_decimal(cx, unit.bombard_strength);
 				cx.es
-					.temp_append(civ3_base::literals::source::str_close_paren.get());
+					.temp_append(civ3_base::literals::source::STR_CLOSE_PAREN.get());
 			}
 			cx.es
-				.temp_append(civ3_base::literals::source::str_dot.get());
+				.temp_append(civ3_base::literals::source::STR_DOT.get());
 			append_decimal(cx, unit.defence);
 			cx.es
-				.temp_append(civ3_base::literals::source::str_dot.get());
+				.temp_append(civ3_base::literals::source::STR_DOT.get());
 			let owner = i32::from(cx.gs.cities[city].owner);
 			let moves = scenario::unit_type(cx.gs, order).max_move_points(cx.gs, owner);
 			let rate = cx.gs.scenario.rules.road_movement_rate;
@@ -785,20 +785,20 @@ impl CityForm {
 			let name = scenario::building(cx.gs, order).name.view().to_vec();
 			cx.es.temp_append(&name);
 		}
-		let kind = if r#type == City::unit {
-			City::unit
+		let kind = if r#type == City::UNIT {
+			City::UNIT
 		} else {
-			City::improvement
+			City::IMPROVEMENT
 		};
 		let turns = City::turns_to_build(cx.gs, city, kind, order, use_stored != 0);
-		if turns < turns_never {
-			cx.es.temp_append(str_bar);
+		if turns < TURNS_NEVER {
+			cx.es.temp_append(STR_BAR);
 			append_decimal(cx, turns);
 			cx.es.temp_append(space);
 			let label = if turns == 1 {
-				CityForm::turn_label
+				CityForm::TURN_LABEL
 			} else {
-				CityForm::turns_label
+				CityForm::TURNS_LABEL
 			};
 			let text = form(cx, id).section_labels[label as usize]
 				.clone()

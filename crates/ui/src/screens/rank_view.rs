@@ -10,7 +10,7 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::Text;
-use civ3_base::literals::source::{str_mouseoverleft, str_two_texts};
+use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_TWO_TEXTS};
 use civ3_base::x86::{divide_error, ftol};
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::drawing::DrawingFontRef;
@@ -38,96 +38,96 @@ use crate::state::UiCx;
 
 /// rank_view_art (0x0066b6c4): the art's names, the background, the
 /// banner, the 14 bulbs and the four FLCs.
-const rank_view_art: [Text; 20] = [
-	str_rank_view_art_0,
-	str_rank_view_art_1,
-	str_rank_view_art_2,
-	str_rank_view_art_3,
-	str_rank_view_art_4,
-	str_rank_view_art_5,
-	str_rank_view_art_6,
-	str_rank_view_art_7,
-	str_rank_view_art_8,
-	str_rank_view_art_9,
-	str_rank_view_art_10,
-	str_rank_view_art_11,
-	str_rank_view_art_12,
-	str_rank_view_art_13,
-	str_rank_view_art_14,
-	str_rank_view_art_15,
-	str_rank_view_art_16,
-	str_rank_view_art_17,
-	str_rank_view_art_18,
-	str_rank_view_art_19,
+const RANK_VIEW_ART: [Text; 20] = [
+	STR_RANK_VIEW_ART_0,
+	STR_RANK_VIEW_ART_1,
+	STR_RANK_VIEW_ART_2,
+	STR_RANK_VIEW_ART_3,
+	STR_RANK_VIEW_ART_4,
+	STR_RANK_VIEW_ART_5,
+	STR_RANK_VIEW_ART_6,
+	STR_RANK_VIEW_ART_7,
+	STR_RANK_VIEW_ART_8,
+	STR_RANK_VIEW_ART_9,
+	STR_RANK_VIEW_ART_10,
+	STR_RANK_VIEW_ART_11,
+	STR_RANK_VIEW_ART_12,
+	STR_RANK_VIEW_ART_13,
+	STR_RANK_VIEW_ART_14,
+	STR_RANK_VIEW_ART_15,
+	STR_RANK_VIEW_ART_16,
+	STR_RANK_VIEW_ART_17,
+	STR_RANK_VIEW_ART_18,
+	STR_RANK_VIEW_ART_19,
 ];
 
 // The art's names, in the order of their table (rank_view_art): the
 // background, the banner, the 14 bulbs and the four FLCs.
-const background_art: usize = 0;
-const banner_art: usize = 1;
-const bulb_art: usize = 2;
-const flc_art: usize = 16;
+const BACKGROUND_ART: usize = 0;
+const BANNER_ART: usize = 1;
+const BULB_ART: usize = 2;
+const FLC_ART: usize = 16;
 // The banner's two pictures: 0x124 by 0x22, from (1, 1) and (1, 0x25) of
 // its file.
-const banner_width: i32 = 0x124;
-const banner_height: i32 = 0x22;
-const banner_step: i32 = 0x24;
+const BANNER_WIDTH: i32 = 0x124;
+const BANNER_HEIGHT: i32 = 0x22;
+const BANNER_STEP: i32 = 0x24;
 // Where the bulbs, the banner's column, the warrior and the close box are
 // on the screen, the label's line, and the column the leader's titles are
 // centred in.
-const bulbs_x: i32 = 0x64;
-const column_x: i32 = 0x34;
-const column_width: i32 = 0xfb;
-const heading_y: i32 = 0x94;
-const banner_floor: i32 = 0x295;
-const warrior_x: i32 = 0x244;
-const warrior_y: i32 = 0x1c7;
-const close_x: i32 = 0x3b8;
-const close_y: i32 = 0x2ce;
-const title_x: i32 = 0x200;
-const title_y: i32 = 0x24;
+const BULBS_X: i32 = 0x64;
+const COLUMN_X: i32 = 0x34;
+const COLUMN_WIDTH: i32 = 0xfb;
+const HEADING_Y: i32 = 0x94;
+const BANNER_FLOOR: i32 = 0x295;
+const WARRIOR_X: i32 = 0x244;
+const WARRIOR_Y: i32 = 0x1c7;
+const CLOSE_X: i32 = 0x3b8;
+const CLOSE_Y: i32 = 0x2ce;
+const TITLE_X: i32 = 0x200;
+const TITLE_Y: i32 = 0x24;
 // The fonts: the title's, the heading's and the leader's titles'.
-const title_font: i32 = 0x18;
-const heading_font: i32 = 0x10;
-const rank_font: i32 = 0xc;
+const TITLE_FONT: i32 = 0x18;
+const HEADING_FONT: i32 = 0x10;
+const RANK_FONT: i32 = 0xc;
 // The interface's sound that each bulb plays, pitched by the bulb, and the
 // strike's, the scratch's, the cheer's and the fall's.
-const bulb_sound: u32 = 0x29;
-const smash_sound: u32 = 0x2c;
-const scratch_sound: u32 = 0x2b;
-const victory_sound: u32 = 0x2d;
-const death_sound: u32 = 0x2e;
+const BULB_SOUND: u32 = 0x29;
+const SMASH_SOUND: u32 = 0x2c;
+const SCRATCH_SOUND: u32 = 0x2b;
+const VICTORY_SOUND: u32 = 0x2d;
+const DEATH_SOUND: u32 = 0x2e;
 // The phases' lengths in ms: the wait's cycle of the bulbs, its end; the
 // strike's start and its length, over which its FLC plays; the result's
 // blink.
-const wait_cycle: i32 = 0x600;
-const wait_end: i32 = 0xc00;
-const smash_start: i32 = 200;
-const smash_length: i32 = 0x4b0;
-const blink_cycle: i32 = 0x400;
-const blink_on: i32 = 0x200;
-const blink_fade: i32 = 0x100;
+const WAIT_CYCLE: i32 = 0x600;
+const WAIT_END: i32 = 0xc00;
+const SMASH_START: i32 = 200;
+const SMASH_LENGTH: i32 = 0x4b0;
+const BLINK_CYCLE: i32 = 0x400;
+const BLINK_ON: i32 = 0x200;
+const BLINK_FADE: i32 = 0x100;
 // The bulbs a score lights at most, and those below which the warrior
 // falls and below which it scratches its head.
-const most_lit: f64 = 13.0;
-const falls_below: i32 = 5;
-const cheers_from: i32 = 9;
+const MOST_LIT: f64 = 13.0;
+const FALLS_BELOW: i32 = 5;
+const CHEERS_FROM: i32 = 9;
 
 // The original's float constants: the bulbs a point of score is worth
 // (0x1.0624dep-8f, 0.004), the wait's bulbs a ms (0x1.155556p-6f), the
 // pitch's cents a bulb (1/13 and 1/14: 0x1.3b13b2p-4f, 0x1.24924ap-4f),
 // the half tint, the result's fade a ms (1/256).
-const bulbs_a_point: f32 = f32::from_bits(0x3b83_126f);
-const wait_bulbs_a_ms: f32 = f32::from_bits(0x3c8a_aaab);
-const thirteenth: f32 = f32::from_bits(0x3d9d_89d9);
-const fourteenth: f32 = f32::from_bits(0x3d92_4925);
-const half_tint: f32 = 0.5;
-const fade_a_ms: f32 = 1.0 / 256.0;
+const BULBS_A_POINT: f32 = f32::from_bits(0x3b83_126f);
+const WAIT_BULBS_A_MS: f32 = f32::from_bits(0x3c8a_aaab);
+const THIRTEENTH: f32 = f32::from_bits(0x3d9d_89d9);
+const FOURTEENTH: f32 = f32::from_bits(0x3d92_4925);
+const HALF_TINT: f32 = 0.5;
+const FADE_A_MS: f32 = 1.0 / 256.0;
 /// 0x1.921fb54411744p+0, the original's quarter turn (a little below
 /// pi / 2).
-const quarter_turn: f64 = f64::from_bits(0x3ff9_21fb_5441_1744);
-const half: f64 = 0.5;
-const one: f64 = 1.0;
+const QUARTER_TURN: f64 = f64::from_bits(0x3ff9_21fb_5441_1744);
+const HALF: f64 = 0.5;
+const ONE: f64 = 1.0;
 
 fn rank<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a RankView {
 	cx.ui.windows.part::<RankView>(id)
@@ -155,12 +155,12 @@ fn frames_of(cx: &UiCx<'_>, flc: civ3_engine::flc::FlcRef) -> u32 {
 /// The screen player's score's bulbs, before floor.
 fn score_bulbs(cx: &UiCx<'_>) -> f64 {
 	let p = civ3_game::state::player(cx.gs, cx.ui.screen_player() as u32);
-	f64::from(p.score.get()) * f64::from(bulbs_a_point)
+	f64::from(p.score.get()) * f64::from(BULBS_A_POINT)
 }
 
 fn bulbs_held(cx: &UiCx<'_>) -> f64 {
 	let f = score_bulbs(cx).floor();
-	if f < most_lit { f } else { most_lit }
+	if f < MOST_LIT { f } else { MOST_LIT }
 }
 
 /// An unsigned division that ends the game on a zero divisor, as the
@@ -175,9 +175,9 @@ fn divide(a: u32, b: u32, function: &str) -> u32 {
 /// A bulb's sound, pitched by its count of cents.
 fn sound_bulb(cx: &mut UiCx<'_>, pitch_n: i32, per: f32) {
 	let pitch = ftol(f64::from(pitch_n) * f64::from(per));
-	let sound = cx.gs.interface_sounds[bulb_sound as usize];
+	let sound = cx.gs.interface_sounds[BULB_SOUND as usize];
 	SoundProxy::set_pitch(cx.es, sound, pitch as u32);
-	play_sound_effect(&mut cx.rules(), bulb_sound);
+	play_sound_effect(&mut cx.rules(), BULB_SOUND);
 }
 
 /// A bulb of the fourteen; none past them, which a score below none
@@ -231,7 +231,7 @@ fn draw_title(cx: &mut UiCx<'_>, id: WindowId, title_at: u32, y: i32) {
 	let screen = cx.ui.screen_player();
 	let name = Player::leader_name(&mut cx.rules(), screen);
 	let text = sprintf(
-		str_two_texts,
+		STR_TWO_TEXTS,
 		&[Arg::Text(Some(&name)), Arg::Text(title.as_deref())],
 	);
 	cx.es.temp_str.assign(&text);
@@ -241,9 +241,9 @@ fn draw_title(cx: &mut UiCx<'_>, id: WindowId, title_at: u32, y: i32) {
 		cx,
 		SurfaceAt::Form(id),
 		&text,
-		column_x as u32,
+		COLUMN_X as u32,
 		y as u32,
-		column_width as u32,
+		COLUMN_WIDTH as u32,
 		length,
 	);
 }
@@ -258,8 +258,8 @@ fn draw_warrior(cx: &mut UiCx<'_>, id: WindowId, k: u32, frame: i32) {
 			cx,
 			&mut player.sprite,
 			SurfaceAt::Form(id),
-			warrior_x as u32,
-			warrior_y as u32,
+			WARRIOR_X as u32,
+			WARRIOR_Y as u32,
 			None,
 		);
 	}
@@ -278,17 +278,17 @@ struct Rows {
 }
 
 fn lay_out(cx: &mut UiCx<'_>, id: WindowId) -> Rows {
-	let heading = label_text(cx, labels::rank_view_heading);
+	let heading = label_text(cx, labels::RANK_VIEW_HEADING);
 	let top = Surface::draw_text_fit(
 		cx,
 		SurfaceAt::Form(id),
 		heading.as_deref(),
-		column_x,
-		heading_y,
-		column_width,
+		COLUMN_X,
+		HEADING_Y,
+		COLUMN_WIDTH,
 	) as i32;
 	let height = sprite_height(cx, banner(cx, id, 0));
-	let font = font_get(cx, rank_font, 0).expect("the interface's fonts are made");
+	let font = font_get(cx, RANK_FONT, 0).expect("the interface's fonts are made");
 	let text_dy = (height - cx.es.fonts[font].baseline_height) / 2;
 	Rows {
 		top,
@@ -298,7 +298,7 @@ fn lay_out(cx: &mut UiCx<'_>, id: WindowId) -> Rows {
 }
 
 fn banner_x(cx: &UiCx<'_>, id: WindowId) -> i32 {
-	(column_width - cx.es.sprites[banner(cx, id, 0)].width) / 2 + column_x
+	(COLUMN_WIDTH - cx.es.sprites[banner(cx, id, 0)].width) / 2 + COLUMN_X
 }
 
 fn set_font(cx: &mut UiCx<'_>, id: WindowId, size: i32) {
@@ -325,24 +325,24 @@ fn blink_still(phase: i32, phase_started: u32, reading: u32) -> Option<u32> {
 		return None;
 	}
 	let elapsed = reading.wrapping_sub(phase_started) as i32;
-	if elapsed < smash_length {
+	if elapsed < SMASH_LENGTH {
 		return None;
 	}
-	let blink = elapsed % blink_cycle;
-	if blink < blink_fade {
+	let blink = elapsed % BLINK_CYCLE;
+	if blink < BLINK_FADE {
 		return None;
 	}
-	let until = if blink <= blink_on {
-		blink_on + 1
+	let until = if blink <= BLINK_ON {
+		BLINK_ON + 1
 	} else {
-		blink_cycle
+		BLINK_CYCLE
 	};
 	Some(reading.wrapping_add((until - blink) as u32))
 }
 
 fn in_close_box(cx: &UiCx<'_>, x: i32, y: i32) -> bool {
 	let b = &cx.es.sprites[cx.ui.exit_box_sprite];
-	x >= close_x && x < b.width + close_x && y >= close_y && y < b.height + close_y
+	x >= CLOSE_X && x < b.width + CLOSE_X && y >= CLOSE_Y && y < b.height + CLOSE_Y
 }
 
 impl RankView {
@@ -371,7 +371,7 @@ impl RankView {
 			};
 			(w, h)
 		};
-		read(cx, &mut surface, rank_view_art[background_art].get());
+		read(cx, &mut surface, RANK_VIEW_ART[BACKGROUND_ART].get());
 		let (w, h) = size(cx, &surface);
 		let background = rank(cx, id).background.0;
 		copy_from(cx, background, &mut surface, 0, 0, w as i32, h as i32, 1, 1);
@@ -388,10 +388,10 @@ impl RankView {
 			bottom: top + h as i32,
 		};
 		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) == 0 {
-			read(cx, &mut surface, rank_view_art[banner_art].get());
+			read(cx, &mut surface, RANK_VIEW_ART[BANNER_ART].get());
 			let mut k = 0;
 			let mut y = 1;
-			while y < 1 + 2 * banner_step {
+			while y < 1 + 2 * BANNER_STEP {
 				let sprite = banner(cx, id, k);
 				copy_from(
 					cx,
@@ -399,16 +399,16 @@ impl RankView {
 					&mut surface,
 					1,
 					y,
-					banner_width,
-					banner_height,
+					BANNER_WIDTH,
+					BANNER_HEIGHT,
 					1,
 					1,
 				);
 				k += 1;
-				y += banner_step;
+				y += BANNER_STEP;
 			}
-			for k in 0..RankView::bulb_count as usize {
-				read(cx, &mut surface, rank_view_art[bulb_art + k].get());
+			for k in 0..RankView::BULB_COUNT as usize {
+				read(cx, &mut surface, RANK_VIEW_ART[BULB_ART + k].get());
 				let (w, h) = size(cx, &surface);
 				let sprite = rank(cx, id).bulbs[k].0;
 				copy_from(cx, sprite, &mut surface, 0, 0, w as i32, h as i32, 1, 1);
@@ -417,7 +417,7 @@ impl RankView {
 			for k in 0..4 {
 				let flc = rank(cx, id).flcs[k].0;
 				let path =
-					Scenario::resolve(&mut cx.rules(), rank_view_art[flc_art + k].get(), true)
+					Scenario::resolve(&mut cx.rules(), RANK_VIEW_ART[FLC_ART + k].get(), true)
 						.to_vec();
 				let flags = cx.es.flcs[flc].load_flags;
 				Flc::open(cx.es, flc, &path, flags, None, 1);
@@ -464,7 +464,7 @@ impl RankView {
 					// where it repeats.
 					let end = civ3_window::end_round(
 						civ3_window::Round::proven_at(
-							civ3_base::symbols::rounds::Proven::rank_view_show_round.address(),
+							civ3_base::symbols::rounds::Proven::RANK_VIEW_SHOW_ROUND.address(),
 						),
 						invocation,
 					);
@@ -506,8 +506,8 @@ impl RankView {
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		let background = rank(cx, id).background.0;
 		draw_at(cx, Some(background), id, 0, 0);
-		let title = label_text(cx, labels::rank_view_title);
-		let font = font_get(cx, title_font, 0);
+		let title = label_text(cx, labels::RANK_VIEW_TITLE);
+		let font = font_get(cx, TITLE_FONT, 0);
 		if let Some(title) = title {
 			let length = civ3_base::text::cstr::len(&title) as i32;
 			Surface::draw_text_centered_at_with_font(
@@ -515,8 +515,8 @@ impl RankView {
 				SurfaceAt::Form(id),
 				font,
 				&title,
-				title_x as u32,
-				title_y as u32,
+				TITLE_X as u32,
+				TITLE_Y as u32,
 				length,
 			);
 		}
@@ -529,10 +529,10 @@ impl RankView {
 			_ => {}
 		}
 		let exit_box = cx.ui.exit_box_sprite;
-		draw_at(cx, Some(exit_box), id, close_x, close_y);
-		let lit = usize::from(rank(cx, id).hovered == RankView::close_box);
+		draw_at(cx, Some(exit_box), id, CLOSE_X, CLOSE_Y);
+		let lit = usize::from(rank(cx, id).hovered == RankView::CLOSE_BOX);
 		let close_box = cx.ui.close_button_sprites[lit];
-		draw_at(cx, Some(close_box), id, close_x + 0x1d, close_y + 0xf);
+		draw_at(cx, Some(close_box), id, CLOSE_X + 0x1d, CLOSE_Y + 0xf);
 	}
 
 	/// The wait's phase: the bulbs cycled up and down, each lit one's
@@ -540,41 +540,41 @@ impl RankView {
 	/// its end.
 	pub fn draw_wait(cx: &mut UiCx<'_>, id: WindowId, elapsed: i32) {
 		// The bulb the cycle is at: up the first half, down the second.
-		let k = ftol((f64::from(elapsed % wait_cycle) * f64::from(wait_bulbs_a_ms)).floor());
-		set_font(cx, id, heading_font);
-		let heading = label_text(cx, labels::rank_view_heading);
+		let k = ftol((f64::from(elapsed % WAIT_CYCLE) * f64::from(WAIT_BULBS_A_MS)).floor());
+		set_font(cx, id, HEADING_FONT);
+		let heading = label_text(cx, labels::RANK_VIEW_HEADING);
 		Surface::draw_text_fit(
 			cx,
 			SurfaceAt::Form(id),
 			heading.as_deref(),
-			column_x,
-			heading_y,
-			column_width,
+			COLUMN_X,
+			HEADING_Y,
+			COLUMN_WIDTH,
 		);
-		if k < RankView::bulb_count - 1 {
+		if k < RankView::BULB_COUNT - 1 {
 			let (dim, lit) = (bulb(cx, id, k), bulb(cx, id, k + 1));
-			draw_tinted(cx, dim, id, bulbs_x, 0, half_tint);
-			draw_at(cx, lit, id, bulbs_x, 0);
+			draw_tinted(cx, dim, id, BULBS_X, 0, HALF_TINT);
+			draw_at(cx, lit, id, BULBS_X, 0);
 			if k + 1 != rank(cx, id).bulb_sounded {
-				sound_bulb(cx, (k + 1) * 1200, thirteenth);
+				sound_bulb(cx, (k + 1) * 1200, THIRTEENTH);
 				rank_mut(cx, id).bulb_sounded = k + 1;
 			}
 		} else {
-			let down = 2 * (RankView::bulb_count - 1) - 1 - k;
+			let down = 2 * (RankView::BULB_COUNT - 1) - 1 - k;
 			let (dim, lit) = (bulb(cx, id, down + 1), bulb(cx, id, down));
-			draw_tinted(cx, dim, id, bulbs_x, 0, half_tint);
-			draw_at(cx, lit, id, bulbs_x, 0);
+			draw_tinted(cx, dim, id, BULBS_X, 0, HALF_TINT);
+			draw_at(cx, lit, id, BULBS_X, 0);
 			// Kept negative (-1 less the bulb) while the cycle comes down.
 			if down != -1 - rank(cx, id).bulb_sounded {
-				sound_bulb(cx, down * 1000, fourteenth);
+				sound_bulb(cx, down * 1000, FOURTEENTH);
 				rank_mut(cx, id).bulb_sounded = -1 - down;
 			}
 		}
 		let dim = banner(cx, id, 0);
-		let (x, y) = (banner_x(cx, id), banner_floor - sprite_height(cx, dim));
+		let (x, y) = (banner_x(cx, id), BANNER_FLOOR - sprite_height(cx, dim));
 		draw_at(cx, Some(dim), id, x, y);
-		draw_warrior(cx, id, RankView::smash, 0);
-		if elapsed > wait_end {
+		draw_warrior(cx, id, RankView::SMASH, 0);
+		if elapsed > WAIT_END {
 			rank_mut(cx, id).phase_done = 1;
 		}
 	}
@@ -585,35 +585,35 @@ impl RankView {
 	pub fn draw_smash(cx: &mut UiCx<'_>, id: WindowId, elapsed: i32) {
 		let lit = ftol(bulbs_held(cx));
 		// The ms that each of the strike's frames shows.
-		let smash = rank(cx, id).flcs[RankView::smash as usize].0;
+		let smash = rank(cx, id).flcs[RankView::SMASH as usize].0;
 		let frame_ms = divide(
-			smash_length as u32,
+			SMASH_LENGTH as u32,
 			frames_of(cx, smash).wrapping_sub(1),
 			"rank_view_draw_smash",
 		);
-		set_font(cx, id, heading_font);
+		set_font(cx, id, HEADING_FONT);
 		let r = lay_out(cx, id);
-		let floor_y = banner_floor - r.height;
-		let raised_y = (RankView::bulb_count - lit) * r.height + r.top;
+		let floor_y = BANNER_FLOOR - r.height;
+		let raised_y = (RankView::BULB_COUNT - lit) * r.height + r.top;
 		let bx = banner_x(cx, id);
 		let mut frame = 0;
-		set_font(cx, id, rank_font);
+		set_font(cx, id, RANK_FONT);
 		let titles = |cx: &mut UiCx<'_>, count: i32| {
-			let mut row = RankView::bulb_count;
+			let mut row = RankView::BULB_COUNT;
 			for k in 0..count {
 				let sprite = bulb(cx, id, k);
-				draw_at(cx, sprite, id, bulbs_x, 0);
+				draw_at(cx, sprite, id, BULBS_X, 0);
 				let y = sprite_height(cx, banner(cx, id, 0)) * row + r.text_dy + r.top;
-				draw_title(cx, id, labels::rank_titles + 4 * k as u32, y);
+				draw_title(cx, id, labels::RANK_TITLES + 4 * k as u32, y);
 				row -= 1;
 			}
 		};
-		if elapsed < smash_start {
+		if elapsed < SMASH_START {
 			rank_mut(cx, id).bulb_sounded = -1;
 			let dim = banner(cx, id, 0);
 			draw_at(cx, Some(dim), id, bx, floor_y);
-		} else if elapsed - smash_start < smash_length {
-			let since = elapsed - smash_start;
+		} else if elapsed - SMASH_START < SMASH_LENGTH {
+			let since = elapsed - SMASH_START;
 			if frame_ms == 0 {
 				divide_error("RankView::draw_smash");
 			}
@@ -621,32 +621,32 @@ impl RankView {
 			// The light's rise once the strike's 13th frame is on: a quarter
 			// of a sine over the frames left.
 			let rise_start = frame_ms.wrapping_mul(13) as i32;
-			let angle = (f64::from(since - rise_start) * quarter_turn)
-				/ f64::from(smash_length - rise_start);
+			let angle = (f64::from(since - rise_start) * QUARTER_TURN)
+				/ f64::from(SMASH_LENGTH - rise_start);
 			let mut rise = angle.sin();
 			let at;
 			if frame < 13 {
 				rise = 0.0;
 				at = ftol(-1.0);
 			} else {
-				at = ftol((f64::from(lit) * rise + half).floor());
+				at = ftol((f64::from(lit) * rise + HALF).floor());
 			}
 			if at > 0 {
 				titles(cx, at);
 			}
 			if at != -1 {
 				if at != rank(cx, id).bulb_sounded {
-					sound_bulb(cx, at * 1000, fourteenth);
+					sound_bulb(cx, at * 1000, FOURTEENTH);
 					rank_mut(cx, id).bulb_sounded = at;
 				}
 				let sprite = bulb(cx, id, at);
-				draw_at(cx, sprite, id, bulbs_x, 0);
+				draw_at(cx, sprite, id, BULBS_X, 0);
 			}
 			let y = if frame < 13 {
 				ftol(f64::from(floor_y))
 			} else {
 				let up = f64::from(raised_y - floor_y) * rise + f64::from(floor_y);
-				ftol(up.floor() - one)
+				ftol(up.floor() - ONE)
 			};
 			let lit_banner = banner(cx, id, 1);
 			draw_at(cx, Some(lit_banner), id, bx, y);
@@ -654,7 +654,7 @@ impl RankView {
 				draw_title(
 					cx,
 					id,
-					labels::rank_titles.wrapping_add(4 * at as u32),
+					labels::RANK_TITLES.wrapping_add(4 * at as u32),
 					r.text_dy + y,
 				);
 			}
@@ -666,15 +666,15 @@ impl RankView {
 				titles(cx, lit + 1);
 			}
 			if lit != rank(cx, id).bulb_sounded {
-				sound_bulb(cx, lit * 1000, fourteenth);
+				sound_bulb(cx, lit * 1000, FOURTEENTH);
 				rank_mut(cx, id).bulb_sounded = lit;
 			}
 			rank_mut(cx, id).phase_done = 1;
 		}
-		draw_warrior(cx, id, RankView::smash, frame);
+		draw_warrior(cx, id, RankView::SMASH, frame);
 		if rank(cx, id).smash_sounded == 0 {
 			rank_mut(cx, id).smash_sounded = 1;
-			play_sound_effect(&mut cx.rules(), smash_sound);
+			play_sound_effect(&mut cx.rules(), SMASH_SOUND);
 		}
 	}
 
@@ -682,55 +682,55 @@ impl RankView {
 	/// banner blinking (fading as they go off), its title, and the
 	/// warrior's fall, scratch or cheer by the rank, its sound once.
 	pub fn draw_result(cx: &mut UiCx<'_>, id: WindowId, elapsed: i32) {
-		set_font(cx, id, heading_font);
+		set_font(cx, id, HEADING_FONT);
 		// The bulbs, from none to most_lit: none where fewer than most_lit
 		// are none or fewer.
 		let f = score_bulbs(cx).floor();
-		let none = f < most_lit && !(f > 0.0);
+		let none = f < MOST_LIT && !(f > 0.0);
 		let lit = ftol(if none { 0.0 } else { bulbs_held(cx) });
 		let r = lay_out(cx, id);
-		set_font(cx, id, rank_font);
-		let mut row = RankView::bulb_count;
+		set_font(cx, id, RANK_FONT);
+		let mut row = RankView::BULB_COUNT;
 		for k in 0..lit {
 			let y = sprite_height(cx, banner(cx, id, 0)) * row + r.text_dy + r.top;
-			draw_title(cx, id, labels::rank_titles + 4 * k as u32, y);
+			draw_title(cx, id, labels::RANK_TITLES + 4 * k as u32, y);
 			let sprite = bulb(cx, id, k);
-			draw_at(cx, sprite, id, bulbs_x, 0);
+			draw_at(cx, sprite, id, BULBS_X, 0);
 			row -= 1;
 		}
-		let blink = elapsed % blink_cycle;
+		let blink = elapsed % BLINK_CYCLE;
 		let bx = banner_x(cx, id);
-		let row = RankView::bulb_count - lit;
+		let row = RankView::BULB_COUNT - lit;
 		let banner_y = sprite_height(cx, banner(cx, id, 0)) * row + r.top;
-		if blink > blink_on {
+		if blink > BLINK_ON {
 			if lit != rank(cx, id).bulb_sounded {
-				sound_bulb(cx, lit * 1000, fourteenth);
+				sound_bulb(cx, lit * 1000, FOURTEENTH);
 				rank_mut(cx, id).bulb_sounded = lit;
 			}
 			let sprite = bulb(cx, id, lit);
-			draw_at(cx, sprite, id, bulbs_x, 0);
+			draw_at(cx, sprite, id, BULBS_X, 0);
 			let lit_banner = banner(cx, id, 1);
 			draw_at(cx, Some(lit_banner), id, bx, banner_y);
 		} else {
 			rank_mut(cx, id).bulb_sounded = -1;
 			let dim = banner(cx, id, 0);
 			draw_at(cx, Some(dim), id, bx, banner_y);
-			if blink < blink_fade {
-				let tint = (one - f64::from(blink) * f64::from(fade_a_ms)) as f32;
+			if blink < BLINK_FADE {
+				let tint = (ONE - f64::from(blink) * f64::from(FADE_A_MS)) as f32;
 				let sprite = bulb(cx, id, lit);
-				draw_tinted(cx, sprite, id, bulbs_x, 0, tint);
+				draw_tinted(cx, sprite, id, BULBS_X, 0, tint);
 				let lit_banner = banner(cx, id, 1);
 				draw_tinted(cx, Some(lit_banner), id, bx, banner_y, tint);
 			}
 		}
 		let y = sprite_height(cx, banner(cx, id, 0)) * row + r.text_dy + r.top;
-		draw_title(cx, id, labels::rank_titles + 4 * lit as u32, y);
+		draw_title(cx, id, labels::RANK_TITLES + 4 * lit as u32, y);
 		// The warrior's FLC by the rank: its last frame once the strike's
 		// time is over, -1 where it has none. The fall's frames are counted
 		// with the scratch's (0x0058a578).
 		let frame_of = |cx: &UiCx<'_>, shown: u32, counted: u32| -> i32 {
 			let v = rank(cx, id);
-			if elapsed >= smash_length {
+			if elapsed >= SMASH_LENGTH {
 				let flc = v.flcs[shown as usize].0;
 				return if cx.es.flcs[flc].data.is_some() {
 					frames_of(cx, flc) as i32 - 1
@@ -739,32 +739,32 @@ impl RankView {
 				};
 			}
 			let frame_ms = divide(
-				smash_length as u32,
+				SMASH_LENGTH as u32,
 				frames_of(cx, v.flcs[counted as usize].0),
 				"rank_view_draw_result",
 			);
 			divide(elapsed as u32, frame_ms, "rank_view_draw_result") as i32
 		};
-		if lit < falls_below {
-			let frame = frame_of(cx, RankView::death, RankView::scratch);
-			draw_warrior(cx, id, RankView::death, frame);
+		if lit < FALLS_BELOW {
+			let frame = frame_of(cx, RankView::DEATH, RankView::SCRATCH);
+			draw_warrior(cx, id, RankView::DEATH, frame);
 			if rank(cx, id).result_sounded == 0 {
 				rank_mut(cx, id).result_sounded = 1;
-				play_sound_effect(&mut cx.rules(), death_sound);
+				play_sound_effect(&mut cx.rules(), DEATH_SOUND);
 			}
-		} else if lit >= cheers_from {
-			let frame = frame_of(cx, RankView::victory, RankView::victory);
-			draw_warrior(cx, id, RankView::victory, frame);
+		} else if lit >= CHEERS_FROM {
+			let frame = frame_of(cx, RankView::VICTORY, RankView::VICTORY);
+			draw_warrior(cx, id, RankView::VICTORY, frame);
 			if rank(cx, id).victory_sounded == 0 {
 				rank_mut(cx, id).victory_sounded = 1;
-				play_sound_effect(&mut cx.rules(), victory_sound);
+				play_sound_effect(&mut cx.rules(), VICTORY_SOUND);
 			}
 		} else {
-			let frame = frame_of(cx, RankView::scratch, RankView::scratch);
-			draw_warrior(cx, id, RankView::scratch, frame);
+			let frame = frame_of(cx, RankView::SCRATCH, RankView::SCRATCH);
+			draw_warrior(cx, id, RankView::SCRATCH, frame);
 			if rank(cx, id).result_sounded == 0 {
 				rank_mut(cx, id).result_sounded = 1;
-				play_sound_effect(&mut cx.rules(), scratch_sound);
+				play_sound_effect(&mut cx.rules(), SCRATCH_SOUND);
 			}
 		}
 	}
@@ -776,22 +776,22 @@ impl RankView {
 			rank_mut(cx, id).hovered = -1;
 			return;
 		}
-		if rank(cx, id).hovered != RankView::close_box && feedback_on(cx.es) != 0 {
-			feedback_play(str_mouseoverleft.get());
+		if rank(cx, id).hovered != RankView::CLOSE_BOX && feedback_on(cx.es) != 0 {
+			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
-		rank_mut(cx, id).hovered = RankView::close_box;
+		rank_mut(cx, id).hovered = RankView::CLOSE_BOX;
 	}
 
 	/// Its slot 0x78: a click on the close box ends the phase.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let hovered = if in_close_box(cx, x, y) {
-			RankView::close_box
+			RankView::CLOSE_BOX
 		} else {
 			-1
 		};
 		let v = rank_mut(cx, id);
 		v.hovered = hovered;
-		v.phase_done = u8::from(v.hovered == RankView::close_box);
+		v.phase_done = u8::from(v.hovered == RankView::CLOSE_BOX);
 	}
 
 	/// Its slot 0x8c: Return ends the phase, Escape the screen; 1 for

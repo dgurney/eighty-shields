@@ -23,11 +23,11 @@ use crate::mp_lobby::MpLobby;
 use crate::picker::{Picker, PickerRef};
 use crate::popup::popup_reset::close_popups;
 use crate::source_literals::{
-	str_ping_filters, str_player_filters, str_rules_filters, str_state_filters, str_type_filters,
+	STR_PING_FILTERS, STR_PLAYER_FILTERS, STR_RULES_FILTERS, STR_STATE_FILTERS, STR_TYPE_FILTERS,
 };
 use crate::state::UiCx;
 
-const str_filters_background: &[u8] = b"art\\Multiplayer\\x_filters background.pcx";
+const STR_FILTERS_BACKGROUND: &[u8] = b"art\\Multiplayer\\x_filters background.pcx";
 
 /// A box's label (its offset in labels.txt) and its rectangle's index in
 /// `boxes`, which the set-up stores out of order (0x0047b8ba).
@@ -38,9 +38,9 @@ struct BoxRow {
 
 /// "Turnless" is never drawn; hovering or clicking its rectangle is a no-op
 /// (0x0047ced3, 0x0047d2d7).
-const turnless: u32 = 2;
+const TURNLESS: u32 = 2;
 
-const rows: [BoxRow; MpFilters::boxes_count as usize] = [
+const ROWS: [BoxRow; MpFilters::BOXES_COUNT as usize] = [
 	// "Non-Empty Games"
 	BoxRow {
 		label: 0xf4,
@@ -128,13 +128,13 @@ fn lobby<'a>(cx: &'a mut UiCx<'_>) -> &'a mut MpLobby {
 }
 
 fn box_rect(f: &MpFilters, row: u32) -> UiRect {
-	f.boxes[rows[row as usize].rect as usize]
+	f.boxes[ROWS[row as usize].rect as usize]
 }
 
 /// The box under (x, y), or -1.
 fn box_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let f = filters(cx, id);
-	for k in 0..MpFilters::boxes_count {
+	for k in 0..MpFilters::BOXES_COUNT {
 		let r = box_rect(f, k);
 		if x >= r.left && x <= r.right && y <= r.bottom && y >= r.top {
 			return k as i32;
@@ -158,8 +158,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(mp_filters_vtable),
-		civ3_base::vtable!(mp_filters_surface_vtable),
+		civ3_base::vtable!(MP_FILTERS_VTABLE),
+		civ3_base::vtable!(MP_FILTERS_SURFACE_VTABLE),
 	);
 }
 
@@ -193,7 +193,7 @@ impl MpFilters {
 		Button::construct(cx, ok);
 		Button::construct(cx, cancel);
 		Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(mp_filters_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(MP_FILTERS_PICKER_VTABLE);
 		filters(cx, id).ping_picker_unknown = 0;
 		vtables(cx, id);
 	}
@@ -204,7 +204,7 @@ impl MpFilters {
 		vtables(cx, id);
 		filters(cx, id).ping_picker_unknown = 0;
 		let (background, ok, cancel, picker) = members(cx, id);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(mp_filters_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(MP_FILTERS_PICKER_VTABLE);
 		Picker::destruct(cx, picker);
 		Button::destruct(cx, cancel);
 		Button::destruct(cx, ok);
@@ -216,7 +216,7 @@ impl MpFilters {
 	/// game's, into a surface of the frame.
 	pub fn load_background(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Surface::new(cx);
-		read_art(cx, &mut surface, str_filters_background, 2);
+		read_art(cx, &mut surface, STR_FILTERS_BACKGROUND, 2);
 		let background = filters(cx, id).background;
 		whole(cx, &surface, background);
 		surface.release_surface(cx.es);
@@ -243,7 +243,7 @@ impl MpFilters {
 			None,
 			None,
 		);
-		const tops: [i32; MpFilters::boxes_count as usize] = [
+		const TOPS: [i32; MpFilters::BOXES_COUNT as usize] = [
 			0xb5, 0xcc, 0x13c, 0x124, 0x10c, 0x181, 0x198, 0x1af, 0x1f9, 0x211, 0x229, 0x240,
 			0x257, 0x26e, 0x285,
 		];
@@ -258,7 +258,7 @@ impl MpFilters {
 			)
 		};
 		let f = filters(cx, id);
-		for (k, top) in tops.into_iter().enumerate() {
+		for (k, top) in TOPS.into_iter().enumerate() {
 			f.boxes[k] = UiRect {
 				left: 0xf8,
 				top,
@@ -275,10 +275,10 @@ impl MpFilters {
 				}
 			}
 		};
-		from(players, MpFilters::players_first, 2);
-		from(types, MpFilters::types_first, 3);
-		from(states, MpFilters::states_first, 3);
-		from(rules, MpFilters::rules_first, 7);
+		from(players, MpFilters::PLAYERS_FIRST, 2);
+		from(types, MpFilters::TYPES_FIRST, 3);
+		from(states, MpFilters::STATES_FIRST, 3);
+		from(rules, MpFilters::RULES_FIRST, 7);
 		f.ping = ping;
 		let picker = f.ping_picker.picker;
 		let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
@@ -302,7 +302,7 @@ impl MpFilters {
 		};
 		let ok_sprites = cx.ui.ok_button_sprites;
 		let close_sprites = cx.ui.close_button_sprites;
-		MpFilters::make_button(cx, id, ok, 0, 0x3c0, ok_sprites, true, labels::ok);
+		MpFilters::make_button(cx, id, ok, 0, 0x3c0, ok_sprites, true, labels::OK);
 		MpFilters::make_button(
 			cx,
 			id,
@@ -311,7 +311,7 @@ impl MpFilters {
 			0x3de,
 			close_sprites,
 			false,
-			labels::cancel,
+			labels::CANCEL,
 		);
 	}
 
@@ -368,17 +368,17 @@ impl MpFilters {
 	/// and the filters' globals, and the ping.
 	pub fn apply(cx: &mut UiCx<'_>, id: WindowId) {
 		let f = filters(cx, id);
-		let types = bits(f, MpFilters::types_first, 3);
-		let players = bits(f, MpFilters::players_first, 2);
-		let rules = bits(f, MpFilters::rules_first, 7);
-		let states = bits(f, MpFilters::states_first, 3);
+		let types = bits(f, MpFilters::TYPES_FIRST, 3);
+		let players = bits(f, MpFilters::PLAYERS_FIRST, 2);
+		let rules = bits(f, MpFilters::RULES_FIRST, 7);
+		let states = bits(f, MpFilters::STATES_FIRST, 3);
 		let ping = f.ping;
 		let mut rules_cx = cx.rules();
-		civ3_game::prefs::write_int(&mut rules_cx, str_type_filters, types, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_player_filters, players, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_rules_filters, rules, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_state_filters, states, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_ping_filters, ping as u32, 0);
+		civ3_game::prefs::write_int(&mut rules_cx, STR_TYPE_FILTERS, types, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, STR_PLAYER_FILTERS, players, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, STR_RULES_FILTERS, rules, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, STR_STATE_FILTERS, states, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, STR_PING_FILTERS, ping as u32, 0);
 		let l = lobby(cx);
 		l.player_filters = players;
 		l.type_filters = types;
@@ -432,11 +432,11 @@ impl MpFilters {
 		let surface = SurfaceAt::Form(id);
 		set_font(cx, id, 0xe);
 		set_style(cx, id, 0x80007ff9);
-		for k in 0..MpFilters::boxes_count {
-			if k == turnless {
+		for k in 0..MpFilters::BOXES_COUNT {
+			if k == TURNLESS {
 				continue;
 			}
-			let text = set_temp(cx, rows[k as usize].label);
+			let text = set_temp(cx, ROWS[k as usize].label);
 			let (hovered, checked, r) = {
 				let f = filters(cx, id);
 				(f.hovered, f.checked[k as usize], box_rect(f, k))
@@ -465,7 +465,7 @@ impl MpFilters {
 	/// and takes the pointer without a change.
 	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let at = box_at(cx, id, x, y);
-		if at == turnless as i32 {
+		if at == TURNLESS as i32 {
 			return;
 		}
 		if filters(cx, id).hovered == at {
@@ -474,7 +474,7 @@ impl MpFilters {
 		filters(cx, id).hovered = at;
 		if at != -1 && civ3_engine::feedback::feedback_on(cx.es) != 0 {
 			civ3_engine::feedback::feedback_play(
-				civ3_base::literals::source::str_mouseoverleft.get(),
+				civ3_base::literals::source::STR_MOUSEOVERLEFT.get(),
 			);
 		}
 		dispatch::refresh(cx, id);
@@ -487,7 +487,7 @@ impl MpFilters {
 		if at == -1 {
 			return;
 		}
-		if at != turnless as i32 {
+		if at != TURNLESS as i32 {
 			let checked = &mut filters(cx, id).checked[at as usize];
 			*checked = u8::from(*checked == 0);
 		}
@@ -567,7 +567,7 @@ pub fn mp_filters_ping_chosen(cx: &mut UiCx<'_>, picker: PickerRef) -> i32 {
 pub fn mp_filters_static_initialize(cx: &mut UiCx<'_>) -> i32 {
 	let id = cx.ui.mp_filters.id;
 	MpFilters::construct(cx, id);
-	at_exit(cx, ExitDestroyer::mp_filters_static_destroy) as i32
+	at_exit(cx, ExitDestroyer::MpFiltersStaticDestroy) as i32
 }
 
 pub fn mp_filters_static_destroy(cx: &mut UiCx<'_>) {

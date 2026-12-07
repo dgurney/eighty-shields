@@ -78,7 +78,7 @@ impl Window {
 	/// height of one of flag 0x4000000), or 0.
 	pub fn hit_frame(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 		let window = cx.ui.windows.window(id);
-		if window.style & Window::child != 0 {
+		if window.style & Window::CHILD != 0 {
 			let edge = window.resize_hit_width;
 			let right = (window.right as u32 - window.left as u32 - edge as u32) as i32;
 			let bottom = (window.bottom as u32 - window.top as u32 - edge as u32) as i32;
@@ -185,9 +185,9 @@ impl Window {
 	/// of the progress dialog, its only caller.
 	pub fn frame_surface(cx: &mut UiCx<'_>, id: WindowId, which: u32) -> Option<SurfaceAt> {
 		dispatch::draw_frame_surfaces(cx, id, which as i32);
-		const slots: [usize; 4] = [0, 1, 3, 2];
+		const SLOTS: [usize; 4] = [0, 1, 3, 2];
 		if which < 4 {
-			cx.ui.windows.window(id).frame_surfaces[slots[which as usize]].map(SurfaceAt::Engine)
+			cx.ui.windows.window(id).frame_surfaces[SLOTS[which as usize]].map(SurfaceAt::Engine)
 		} else {
 			None
 		}

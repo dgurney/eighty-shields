@@ -47,7 +47,7 @@ pub struct CampaignScreen {
 
 impl CampaignScreen {
 	/// A button's images, normal, highlighted and pressed [guess].
-	pub const button_images: u32 = 0x654;
+	pub const BUTTON_IMAGES: u32 = 0x654;
 
 	/// The background's width and height, the screen's.
 	pub fn width(cx: &crate::state::UiCx<'_>, id: WindowId) -> i32 {
@@ -89,7 +89,7 @@ pub type HighScoreRef = Handle<HighScore>;
 pub type HighScores = Arena<HighScore>;
 
 impl HighScore {
-	pub const size: u32 = 0x11c;
+	pub const SIZE: u32 = 0x11c;
 }
 
 /// The Hall of Fame's lists of high scores (0x00b2c678 + 0x252c): all of
@@ -208,22 +208,22 @@ pub struct HallOfFame {
 }
 
 impl HallOfFame {
-	pub const size: u32 = 0x3bc4;
-	pub const label_count: u32 = 24;
-	pub const label_size: u32 = 0x104;
-	pub const head_count: u32 = 5;
+	pub const SIZE: u32 = 0x3bc4;
+	pub const LABEL_COUNT: u32 = 24;
+	pub const LABEL_SIZE: u32 = 0x104;
+	pub const HEAD_COUNT: u32 = 5;
 	/// The labels' places.
-	pub const title: u32 = 0;
-	pub const civilizations_head: u32 = 1;
-	pub const rank_suffix: u32 = 5;
-	pub const first_victory: u32 = 7;
-	pub const rank_head: u32 = 13;
-	pub const first_head: u32 = 14;
-	pub const check_box_label: u32 = 19;
-	pub const loss: u32 = 22;
-	pub const win: u32 = 23;
+	pub const TITLE: u32 = 0;
+	pub const CIVILIZATIONS_HEAD: u32 = 1;
+	pub const RANK_SUFFIX: u32 = 5;
+	pub const FIRST_VICTORY: u32 = 7;
+	pub const RANK_HEAD: u32 = 13;
+	pub const FIRST_HEAD: u32 = 14;
+	pub const CHECK_BOX_LABEL: u32 = 19;
+	pub const LOSS: u32 = 22;
+	pub const WIN: u32 = 23;
 	/// `hovered` of nothing, and of head k.
-	pub const nothing: i32 = -1;
+	pub const NOTHING: i32 = -1;
 	pub const fn head(k: i32) -> i32 {
 		-2 - k
 	}

@@ -59,9 +59,9 @@ impl Popup {
 
 	/// The popup's vtables, as its destructor writes them.
 	pub(crate) fn set_class_identity(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(popup_base_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(POPUP_BASE_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(popup_part_base_vtable),
+			vtable: civ3_base::vtable!(POPUP_PART_BASE_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -92,9 +92,9 @@ impl GamePopup {
 	}
 
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(popup_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(POPUP_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(popup_part_vtable),
+			vtable: civ3_base::vtable!(POPUP_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}

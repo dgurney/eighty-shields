@@ -29,21 +29,21 @@ pub struct PathFinder {
 
 impl PathFinder {
 	// PathFinder::Kind
-	pub const units: u32 = 1;
-	pub const cities: u32 = 2;
-	pub const tiles: u32 = 4;
+	pub const UNITS: u32 = 1;
+	pub const CITIES: u32 = 2;
+	pub const TILES: u32 = 4;
 	/// An attack, defence, bombard, or nuke ability.
-	pub const armed: u32 = 0x100;
+	pub const ARMED: u32 = 0x100;
 	/// Excludes allies; for units, checks bombard eligibility.
-	pub const not_allied: u32 = 0x200;
+	pub const NOT_ALLIED: u32 = 0x200;
 	/// Units that can carry the searching unit.
-	pub const carriers: u32 = 0x400;
-	pub const with_ability: u32 = 0x800;
-	pub const with_improvement: u32 = 0x1000;
-	pub const no_city: u32 = 0x2000;
+	pub const CARRIERS: u32 = 0x400;
+	pub const WITH_ABILITY: u32 = 0x800;
+	pub const WITH_IMPROVEMENT: u32 = 0x1000;
+	pub const NO_CITY: u32 = 0x2000;
 
 	// PathFinder::Relation
-	pub const own: u32 = 1;
-	pub const at_war: u32 = 2;
-	pub const at_peace: u32 = 4;
+	pub const OWN: u32 = 1;
+	pub const AT_WAR: u32 = 2;
+	pub const AT_PEACE: u32 = 4;
 }

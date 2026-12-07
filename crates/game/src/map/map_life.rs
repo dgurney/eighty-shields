@@ -6,19 +6,19 @@ use civ3_base::{record_code, vtable};
 
 use crate::id_list::LandmassList;
 use crate::list_classes::{
-	airfield_item_vtable, colony_item_vtable, list_item_vtable, outpost_item_vtable,
-	radar_tower_item_vtable, victory_location_item_vtable,
+	AIRFIELD_ITEM_VTABLE, COLONY_ITEM_VTABLE, LIST_ITEM_VTABLE, OUTPOST_ITEM_VTABLE,
+	RADAR_TOWER_ITEM_VTABLE, VICTORY_LOCATION_ITEM_VTABLE,
 };
 use crate::map::{Continent, Map};
 use crate::object_lifetimes::{construct_dataio, destruct_dataio, place_of, set_block_at};
-use crate::source_literals::str_vloc;
+use crate::source_literals::STR_VLOC;
 use crate::state::{Cx, GameState};
-use crate::tile::{MapBuilding, MapBuildingRef, airbase_block, map_building_block};
+use crate::tile::{AIRBASE_BLOCK, MAP_BUILDING_BLOCK, MapBuilding, MapBuildingRef};
 
-const str_aibs: &[u8] = b"aibs";
-const str_clny: &[u8] = b"Clny";
-const str_outp: &[u8] = b"outp";
-const str_radt: &[u8] = b"radt";
+const STR_AIBS: &[u8] = b"aibs";
+const STR_CLNY: &[u8] = b"Clny";
+const STR_OUTP: &[u8] = b"outp";
+const STR_RADT: &[u8] = b"radt";
 
 impl LandmassList {
 	/// The map's landmasses' list ended, each landmass deleted (its slot 0
@@ -45,40 +45,40 @@ fn construct_on(
 	building: MapBuildingRef,
 ) {
 	construct_dataio(&mut b.io);
-	b.item_vtable = list_item_vtable;
+	b.item_vtable = LIST_ITEM_VTABLE;
 	b.io.fourcc = record_code(fourcc, true);
 	set_block_at(&mut b.io, place_of(building), block);
 }
 
 fn colony_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_clny), &map_building_block, building);
-	b.io.vtable = vtable!(colony_vtable);
-	b.item_vtable = colony_item_vtable;
+	construct_on(b, text4(STR_CLNY), &MAP_BUILDING_BLOCK, building);
+	b.io.vtable = vtable!(COLONY_VTABLE);
+	b.item_vtable = COLONY_ITEM_VTABLE;
 }
 
 fn airfield_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_aibs), &airbase_block, building);
-	b.io.vtable = vtable!(airfield_vtable);
-	b.item_vtable = airfield_item_vtable;
+	construct_on(b, text4(STR_AIBS), &AIRBASE_BLOCK, building);
+	b.io.vtable = vtable!(AIRFIELD_VTABLE);
+	b.item_vtable = AIRFIELD_ITEM_VTABLE;
 	b.airlifted = 0;
 }
 
 fn outpost_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_outp), &map_building_block, building);
-	b.io.vtable = vtable!(outpost_vtable);
-	b.item_vtable = outpost_item_vtable;
+	construct_on(b, text4(STR_OUTP), &MAP_BUILDING_BLOCK, building);
+	b.io.vtable = vtable!(OUTPOST_VTABLE);
+	b.item_vtable = OUTPOST_ITEM_VTABLE;
 }
 
 fn radar_tower_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_radt), &map_building_block, building);
-	b.io.vtable = vtable!(radar_tower_vtable);
-	b.item_vtable = radar_tower_item_vtable;
+	construct_on(b, text4(STR_RADT), &MAP_BUILDING_BLOCK, building);
+	b.io.vtable = vtable!(RADAR_TOWER_VTABLE);
+	b.item_vtable = RADAR_TOWER_ITEM_VTABLE;
 }
 
 fn victory_location_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_vloc), &map_building_block, building);
-	b.io.vtable = vtable!(victory_location_vtable);
-	b.item_vtable = victory_location_item_vtable;
+	construct_on(b, text4(STR_VLOC), &MAP_BUILDING_BLOCK, building);
+	b.io.vtable = vtable!(VICTORY_LOCATION_VTABLE);
+	b.item_vtable = VICTORY_LOCATION_ITEM_VTABLE;
 	b.owner_word = -1;
 }
 
@@ -133,7 +133,7 @@ impl Map {
 	/// calls reach: its resource counts and its tiles freed.
 	pub fn destroy_base(cx: &mut Cx<'_>) {
 		let m = &mut cx.gs.scenario.map;
-		m.vtable = vtable!(map_base_vtable);
+		m.vtable = vtable!(MAP_BASE_VTABLE);
 		m.resource_counts = None;
 		Map::free_tiles(cx);
 	}
@@ -142,7 +142,7 @@ impl Map {
 	pub fn free_all(cx: &mut Cx<'_>) {
 		cx.gs.scenario.map.resource_counts = None;
 		Map::free_tiles(cx);
-		if cx.gs.scenario.map.vtable == vtable!(map_vtable) {
+		if cx.gs.scenario.map.vtable == vtable!(MAP_VTABLE) {
 			Map::clear_continents(cx.gs);
 		} else {
 			Map::base_clear_continents(cx.gs);

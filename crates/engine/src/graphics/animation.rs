@@ -33,7 +33,7 @@ impl Animation {
 		self.unknown_e0 = 0;
 		self.info = info;
 		let art = info.expect("an animation's art is given");
-		let idle = es.unit_type_arts[art].flcs.items()[Animation::idle as usize];
+		let idle = es.unit_type_arts[art].flcs.items()[Animation::IDLE as usize];
 		self.player.attach(es, idle, 0);
 		0
 	}

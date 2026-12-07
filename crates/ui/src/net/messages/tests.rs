@@ -98,10 +98,10 @@ fn sizes() {
 	assert_eq!(size::<SetupRecordsMessage>(), 0x384c);
 	assert_eq!(size::<SaveQueryMessage>(), 0x144);
 	assert_eq!(size::<SaveReplyMessage>(), 0x38);
-	assert_eq!(size::<RulesFileMessage>(), RulesFileMessage::data_at);
-	assert_eq!(size::<ScenarioFileMessage>(), ScenarioFileMessage::data_at);
-	assert_eq!(size::<SetupSaveMessage>(), SetupSaveMessage::data_at);
-	assert_eq!(size::<ResynchMessage>(), ResynchMessage::data_at);
+	assert_eq!(size::<RulesFileMessage>(), RulesFileMessage::DATA_AT);
+	assert_eq!(size::<ScenarioFileMessage>(), ScenarioFileMessage::DATA_AT);
+	assert_eq!(size::<SetupSaveMessage>(), SetupSaveMessage::DATA_AT);
+	assert_eq!(size::<ResynchMessage>(), ResynchMessage::DATA_AT);
 
 	assert_eq!(size::<PalaceMessage>(), 0xc4);
 	assert_eq!(size::<ContactsMessage>(), 0x1030);
@@ -172,7 +172,7 @@ fn bytes() {
 		target: -1,
 		..Default::default()
 	};
-	m.head.kind = UnitActionMessage::kind as u32;
+	m.head.kind = UnitActionMessage::KIND as u32;
 	m.head.size = UnitActionMessage::size();
 	let bytes = m.to_bytes();
 	assert_eq!(bytes.len(), 0x54);

@@ -28,7 +28,7 @@ pub struct Era {
 }
 
 impl Era {
-	pub const tag: u32 = fourcc(b"ERAS");
+	pub const TAG: u32 = fourcc(b"ERAS");
 
 	/// clear_researchers(): none used, each name empty (its first byte
 	/// cleared). The original leaves the address past the last name, which

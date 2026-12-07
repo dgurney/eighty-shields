@@ -2,7 +2,7 @@
 //! each turn, the citizens it loses while it is diseased and the screen's
 //! player's popup of it; and the meltdown of a nuclear plant in disorder.
 
-use civ3_base::literals::source::str_meltdown;
+use civ3_base::literals::source::STR_MELTDOWN;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
@@ -17,36 +17,36 @@ use crate::player::player_names::leader_title;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, player, scenario};
 
-const str_summary_disease: &[u8] = b"SUMMARY_DISEASE";
-const str_verbose_disease_terrain: &[u8] = b"VERBOSE_DISEASE_TERRAIN";
-const str_verbose_disease_unknown: &[u8] = b"VERBOSE_DISEASE_UNKNOWN";
+const STR_SUMMARY_DISEASE: &[u8] = b"SUMMARY_DISEASE";
+const STR_VERBOSE_DISEASE_TERRAIN: &[u8] = b"VERBOSE_DISEASE_TERRAIN";
+const STR_VERBOSE_DISEASE_UNKNOWN: &[u8] = b"VERBOSE_DISEASE_UNKNOWN";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The players' flag that the screen's player has seen the disease's popup,
 // after which it hears of it in the map's messages.
-const disease_told: u32 = 0x10;
+const DISEASE_TOLD: u32 = 0x10;
 // The multiplayer requests of the disease's and the meltdown's popups, which
 // the network game shows later (mp_deferred_popup's kind).
-const mp_request_disease: u32 = 4;
-const mp_request_meltdown: u32 = 8;
+const MP_REQUEST_DISEASE: u32 = 4;
+const MP_REQUEST_MELTDOWN: u32 = 8;
 // The tech that lets the cities of terrains that the cure spares escape
 // their disease [guess: Medicine].
-const disease_cure_tech: i32 = 8;
+const DISEASE_CURE_TECH: i32 = 8;
 // The tiles of a city's area (neighbor_offset's 0 to 20), and the terrains
 // the disease counts by.
-const area_tiles: i32 = 21;
-const terrain_slots: usize = 14;
+const AREA_TILES: i32 = 21;
+const TERRAIN_SLOTS: usize = 14;
 // The terrains a disease's kind names in its popup: jungle's, and flood
 // plain's where its terrain is none.
-const jungle: i32 = 8;
-const flood_plain: i32 = 4;
+const JUNGLE: i32 = 8;
+const FLOOD_PLAIN: i32 = 4;
 
 fn draw(gs: &mut GameState, range: i32) -> i32 {
 	gs.game.random.draw(range as u32) & 0xffff
 }
 
 fn text(cx: &mut Cx<'_>, i: u32, s: &[u8]) {
-	text_param_string(cx.es, i, s, none as i32, none as i32);
+	text_param_string(cx.es, i, s, NONE as i32, NONE as i32);
 }
 
 fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
@@ -91,10 +91,10 @@ impl City {
 			let c = &cx.gs.cities[city];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
 			cx.ui
-				.map_message(cx.gs, cx.es, x, y, str_summary_disease, 1);
+				.map_message(cx.gs, cx.es, x, y, STR_SUMMARY_DISEASE, 1);
 		};
 		let told =
-			|cx: &Cx<'_>| player(cx.gs, cx.ui.screen_player() as u32).flags & disease_told != 0;
+			|cx: &Cx<'_>| player(cx.gs, cx.ui.screen_player() as u32).flags & DISEASE_TOLD != 0;
 		if cx.gs.cities[city].diseased != 0 {
 			if cx.gs.cities[city].population.size > 1 {
 				City::remove_population(cx, city, 1, -1, false);
@@ -113,11 +113,11 @@ impl City {
 			}
 			return;
 		}
-		let mut counts = [0i32; terrain_slots];
+		let mut counts = [0i32; TERRAIN_SLOTS];
 		let mut total = 0;
 		let gs = &*cx.gs;
 		let m = &gs.scenario.map;
-		for n in 0..area_tiles {
+		for n in 0..AREA_TILES {
 			neighbor_offset(n, &mut dx, &mut dy);
 			let c = &gs.cities[city];
 			let x = m.wrap_x((i32::from(c.x) as u32).wrapping_add(dx as u32) as i32);
@@ -149,14 +149,14 @@ impl City {
 				continue;
 			}
 			let counted = kind as usize;
-			if counted >= terrain_slots {
+			if counted >= TERRAIN_SLOTS {
 				continue;
 			}
 			counts[counted] += 1;
 			total += 1;
 		}
 		let owner = i32::from(gs.cities[city].owner);
-		if Player::has_tech(gs, owner, disease_cure_tech) {
+		if Player::has_tech(gs, owner, DISEASE_CURE_TECH) {
 			for (k, count) in counts.iter_mut().enumerate() {
 				if k as i32 >= gs.scenario.terrain_count
 					|| scenario::terrain(gs, k as i32).get_disease_cured() == 0
@@ -170,7 +170,7 @@ impl City {
 		if total <= 0 {
 			return;
 		}
-		for k in 0..terrain_slots {
+		for k in 0..TERRAIN_SLOTS {
 			while counts[k] > 0 {
 				if scenario::terrain(cx.gs, k as i32).get_disease_strength() <= 0 {
 					counts[k] = 0;
@@ -215,7 +215,7 @@ impl City {
 		}
 		// Its test of a network game is before two of its pushes.
 		if is_multiplayer(cx.gs) {
-			defer_popup(cx.gs, mp_request_disease, city);
+			defer_popup(cx.gs, MP_REQUEST_DISEASE, city);
 			return;
 		}
 		let name = city_name(cx.gs, city);
@@ -233,39 +233,39 @@ impl City {
 			text(cx, 3, &name);
 		};
 		let key = match cx.gs.cities[city].disease_kind {
-			0 => Some(str_verbose_disease_unknown),
+			0 => Some(STR_VERBOSE_DISEASE_UNKNOWN),
 			1 => {
-				terrain_text(cx, jungle);
-				Some(str_verbose_disease_terrain)
+				terrain_text(cx, JUNGLE);
+				Some(STR_VERBOSE_DISEASE_TERRAIN)
 			}
 			2 => {
-				terrain_text(cx, if terrain == -1 { flood_plain } else { terrain });
-				Some(str_verbose_disease_terrain)
+				terrain_text(cx, if terrain == -1 { FLOOD_PLAIN } else { terrain });
+				Some(STR_VERBOSE_DISEASE_TERRAIN)
 			}
 			3 => {
 				if terrain != -1 {
 					terrain_text(cx, terrain);
-				} else if let Some(label) = crate::state::labels::get(cx.gs, cx.es, labels::terrain)
+				} else if let Some(label) = crate::state::labels::get(cx.gs, cx.es, labels::TERRAIN)
 				{
 					let label = label.to_vec();
 					text(cx, 3, &label);
 				}
-				Some(str_verbose_disease_terrain)
+				Some(STR_VERBOSE_DISEASE_TERRAIN)
 			}
 			_ => None,
 		};
 		if let Some(key) = key {
 			cx.es.temp_str.assign(key);
 		}
-		let mut popup = Popup::new(cx, PopupKind::own);
+		let mut popup = Popup::new(cx, PopupKind::Own);
 		let key = cx.es.temp_str.view().to_vec();
-		popup.text(cx, &key, none as i32, None, 0);
+		popup.text(cx, &key, NONE as i32, None, 0);
 		if popup.show(cx) as u32 == 0 {
 			cx.gs.zoom_to_city = 1;
 		}
 		let screen = cx.ui.screen_player();
-		cx.gs.players[screen as usize].flags |= disease_told;
-		popup.end(cx, PopupEnd::destruct);
+		cx.gs.players[screen as usize].flags |= DISEASE_TOLD;
+		popup.end(cx, PopupEnd::Destruct);
 		popup.release(cx);
 	}
 
@@ -285,7 +285,7 @@ impl City {
 		while b < gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true)
 				&& !City::improvement_obsolete(gs, city, b)
-				&& scenario::building(gs, b).flags & Building::melts_down != 0
+				&& scenario::building(gs, b).flags & Building::MELTS_DOWN != 0
 			{
 				plants += 1;
 			}
@@ -321,24 +321,24 @@ impl City {
 				if gs.tiles[t].is_water() != 0 {
 					continue;
 				}
-				Tile::set_flags(cx, t, 0, Tile::pollution, x, y);
+				Tile::set_flags(cx, t, 0, Tile::POLLUTION, x, y);
 			}
 		}
 		if i32::from(cx.gs.cities[city].owner) != cx.ui.screen_player() {
 			return;
 		}
 		if is_multiplayer(cx.gs) {
-			defer_popup(cx.gs, mp_request_meltdown, city);
+			defer_popup(cx.gs, MP_REQUEST_MELTDOWN, city);
 			return;
 		}
-		let mut popup = Popup::new(cx, PopupKind::own);
+		let mut popup = Popup::new(cx, PopupKind::Own);
 		let name = city_name(cx.gs, city);
 		text(cx, 0, &name);
-		popup.text(cx, str_meltdown, -1, None, 0);
+		popup.text(cx, STR_MELTDOWN, -1, None, 0);
 		if popup.show(cx) as u32 == 1 {
 			cx.gs.zoom_to_city = 1;
 		}
-		popup.end(cx, PopupEnd::destruct);
+		popup.end(cx, PopupEnd::Destruct);
 		popup.release(cx);
 	}
 }

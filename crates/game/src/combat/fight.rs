@@ -20,38 +20,38 @@ use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef, find_unit};
 
 /// The status bit of a unit that has attacked this turn.
-const attacked: u32 = 0x04;
+const ATTACKED: u32 = 0x04;
 /// The special action of collateral damage (UnitType::actions[1]).
-const collateral_damage_action: u32 = 0x10080000;
+const COLLATERAL_DAMAGE_ACTION: u32 = 0x10080000;
 /// The states a defender keeps, fortified and sentry, and the animations:
 /// idle, attack, death and fortify (Animation's kinds), and the direction a
 /// fortified unit faces (3) [guess: why].
-const fortified: i32 = Unit::fortified;
-const sentry: i32 = Unit::sentry;
-const idle: i32 = Animation::idle;
-const attack: i32 = Animation::attack;
-const death: i32 = 6;
-const fortify: i32 = Animation::fortify;
-const fortified_facing: i32 = 3;
-const most_hit_points: i32 = 9999;
+const FORTIFIED: i32 = Unit::FORTIFIED;
+const SENTRY: i32 = Unit::SENTRY;
+const IDLE: i32 = Animation::IDLE;
+const ATTACK: i32 = Animation::ATTACK;
+const DEATH: i32 = 6;
+const FORTIFY: i32 = Animation::FORTIFY;
+const FORTIFIED_FACING: i32 = 3;
+const MOST_HIT_POINTS: i32 = 9999;
 /// The pauses of the animations, in milliseconds, and the sound of a
 /// battle met out of sight in a network game.
-const defender_changed: u32 = 100;
-const attacker_changed: u32 = 200;
-const round_pause: u32 = 0x28a;
-const no_animation: u32 = 250;
-const battle_sound: u32 = 0x2f;
+const DEFENDER_CHANGED: u32 = 100;
+const ATTACKER_CHANGED: u32 = 200;
+const ROUND_PAUSE: u32 = 0x28a;
+const NO_ANIMATION: u32 = 250;
+const BATTLE_SOUND: u32 = 0x2f;
 /// The text labels of the messages, by their offsets in the labels: a
 /// network game's battle met near a city or not, and its end won or lost,
 /// near a city or not.
-const attacked_near: u32 = 0xa4;
-const attacked_far: u32 = 0xa0;
-const won_near: u32 = 0x3c;
-const won_far: u32 = 0x40;
-const lost_near: u32 = 0x44;
-const lost_far: u32 = 0x48;
+const ATTACKED_NEAR: u32 = 0xa4;
+const ATTACKED_FAR: u32 = 0xa0;
+const WON_NEAR: u32 = 0x3c;
+const WON_FAR: u32 = 0x40;
+const LOST_NEAR: u32 = 0x44;
+const LOST_FAR: u32 = 0x48;
 /// A city found by nearest_city names a message only this near, in moves.
-const near_city: i32 = 6;
+const NEAR_CITY: i32 = 6;
 
 /// The battle's attacker and defender, as the record holds them each time
 /// the original reads them.
@@ -113,9 +113,9 @@ fn die(cx: &mut Cx<'_>, u: UnitRef, player: i32) {
 	if is_multiplayer(cx.gs) {
 		let now = civ3_core::timer::milliseconds();
 		let id = cx.gs.units[u].id;
-		mp::queue_animation(cx.gs, id, death, player, now, !0, !0, !0, 0);
+		mp::queue_animation(cx.gs, id, DEATH, player, now, !0, !0, !0, 0);
 	} else {
-		play(cx, u, death);
+		play(cx, u, DEATH);
 	}
 }
 
@@ -151,7 +151,7 @@ fn nearest(gs: &mut GameState, u: UnitRef, near: &mut bool) -> Option<CityRef> {
 	let t = map.tile(gs, index);
 	let landmass = gs.tiles[t].get_landmass();
 	let city = nearest_city(gs, x, y, owner, i32::from(landmass), -1, -1, None);
-	*near = city.is_some() && gs.nearest_city_steps < near_city;
+	*near = city.is_some() && gs.nearest_city_steps < NEAR_CITY;
 	city
 }
 
@@ -179,7 +179,7 @@ fn tell_end(cx: &mut Cx<'_>, winner: UnitRef, loser: UnitRef) {
 	let (ours, theirs) = (name(cx.gs, us), name(cx.gs, them));
 	let made = match city {
 		Some(city) if near => {
-			let format = text(cx, if won { won_near } else { lost_near });
+			let format = text(cx, if won { WON_NEAR } else { LOST_NEAR });
 			let city_name = cx.gs.cities[city].name.view().to_vec();
 			sprintf(
 				&format,
@@ -191,7 +191,7 @@ fn tell_end(cx: &mut Cx<'_>, winner: UnitRef, loser: UnitRef) {
 			)
 		}
 		_ => {
-			let format = text(cx, if won { won_far } else { lost_far });
+			let format = text(cx, if won { WON_FAR } else { LOST_FAR });
 			sprintf(&format, &[Arg::Text(Some(&ours)), Arg::Text(Some(&theirs))])
 		}
 	};
@@ -213,7 +213,7 @@ fn forget(gs: &mut GameState, a: UnitRef, d: UnitRef) {
 /// the loser's tile still has units of the kind the battle counts.
 fn animate_end_if_more(cx: &mut Cx<'_>, u: UnitRef) {
 	let a = att(cx.gs);
-	if !has(cx.gs, a, UnitType::army) || cx.gs.scenario.fighter.unknown_0b == 0 {
+	if !has(cx.gs, a, UnitType::ARMY) || cx.gs.scenario.fighter.unknown_0b == 0 {
 		let map = &cx.gs.scenario.map;
 		let (x, y) = (
 			cx.gs.scenario.fighter.defender_x,
@@ -283,20 +283,20 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			let city = nearest(cx.gs, def(cx.gs), &mut near);
 			match city {
 				Some(city) if near => {
-					let format = text(cx, attacked_near);
+					let format = text(cx, ATTACKED_NEAR);
 					let city_name = cx.gs.cities[city].name.view().to_vec();
 					let made = sprintf(&format, &[Arg::Text(Some(&city_name))]);
 					cx.es.temp_str.assign(&made);
 				}
 				_ => {
-					let message = text(cx, attacked_far);
+					let message = text(cx, ATTACKED_FAR);
 					cx.es.temp_str.assign(&message);
 				}
 			}
 			let a = att(cx.gs);
 			let (x, y) = (cx.gs.units[a].x, cx.gs.units[a].y);
 			log(cx, x, y);
-			play_sound_effect(cx, battle_sound);
+			play_sound_effect(cx, BATTLE_SOUND);
 		}
 		if is_multiplayer(cx.gs) {
 			let f = &cx.gs.scenario.fighter;
@@ -318,8 +318,8 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 		let own = cx.gs.units[a].owner == cx.gs.units[d].owner;
 		if own
 			|| (cx.gs.units[a].attack_target_holder != cx.gs.units[d].owner
-				&& !has(cx.gs, d, UnitType::hidden_nationality)
-				&& !has(cx.gs, a, UnitType::hidden_nationality))
+				&& !has(cx.gs, d, UnitType::HIDDEN_NATIONALITY)
+				&& !has(cx.gs, a, UnitType::HIDDEN_NATIONALITY))
 		{
 			let owner = cx.gs.units[a].owner;
 			let id = player(cx.gs, owner as u32).id as u32;
@@ -338,7 +338,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 	}
 
 	let a = att(cx.gs);
-	cx.gs.units[a].status |= attacked;
+	cx.gs.units[a].status |= ATTACKED;
 	if is_multiplayer(cx.gs) {
 		let (a_id, d_id) = (cx.gs.units[att(cx.gs)].id, cx.gs.units[def(cx.gs)].id);
 		MpObject::forget_unit(cx.gs, a_id);
@@ -348,11 +348,11 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 	// sentry keeps its orders, and the original never sets its animation
 	// (0x004a6f28, 0x004a706c), reading an unset stack local; default to
 	// idle.
-	let mut kind = idle;
+	let mut kind = IDLE;
 	let d = def(cx.gs);
-	if cx.gs.units[d].state == fortified {
-		kind = fortify;
-	} else if cx.gs.units[d].state != sentry {
+	if cx.gs.units[d].state == FORTIFIED {
+		kind = FORTIFY;
+	} else if cx.gs.units[d].state != SENTRY {
 		Unit::set_state(cx, d, 0);
 	}
 
@@ -375,7 +375,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 					let defence_direction = cx.gs.scenario.fighter.defence_direction;
 					Unit::play_attack_animation(cx, bombarder, defence_direction);
 				} else {
-					civ3_core::timer::sleep(no_animation);
+					civ3_core::timer::sleep(NO_ANIMATION);
 				}
 				cx.gs.units[bombarder].unknown_1dc = 0;
 				let d = def(cx.gs);
@@ -399,21 +399,21 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 		}
 		cx.ui.set_animating(true);
 		let a = att(cx.gs);
-		if has(cx.gs, a, UnitType::army) {
+		if has(cx.gs, a, UnitType::ARMY) {
 			cx.gs.units[a].animation.direction = cx.gs.scenario.fighter.attack_direction;
 		}
 		let d = def(cx.gs);
-		if has(cx.gs, d, UnitType::army) {
+		if has(cx.gs, d, UnitType::ARMY) {
 			cx.gs.units[d].animation.direction = cx.gs.scenario.fighter.defence_direction;
 		}
 		if sees_battle(cx) {
-			set_kind(cx.gs, att(cx.gs), attack);
-			set_kind(cx.gs, def(cx.gs), attack);
+			set_kind(cx.gs, att(cx.gs), ATTACK);
+			set_kind(cx.gs, def(cx.gs), ATTACK);
 		}
 	}
 
-	let attacker_hit_points = clamp_int(hit_points_left(cx.gs, att(cx.gs)), 0, most_hit_points);
-	let defender_hit_points = clamp_int(hit_points_left(cx.gs, def(cx.gs)), 0, most_hit_points);
+	let attacker_hit_points = clamp_int(hit_points_left(cx.gs, att(cx.gs)), 0, MOST_HIT_POINTS);
+	let defender_hit_points = clamp_int(hit_points_left(cx.gs, def(cx.gs)), 0, MOST_HIT_POINTS);
 	// The units of the armies (or the units themselves) that fight the round.
 	let mut fighting: Option<UnitRef> = None;
 	let mut defending: Option<UnitRef> = None;
@@ -444,7 +444,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 				if let Some(f) = fighting
 					&& sees(cx, Some(f), defending)
 				{
-					set_kind(cx.gs, f, idle);
+					set_kind(cx.gs, f, IDLE);
 				}
 				let army = Unit::containing_army(cx.gs, next_defending);
 				match defending {
@@ -456,7 +456,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 						cx.gs.units[was].animation.direction =
 							cx.gs.scenario.fighter.attack_direction;
 						if !is_multiplayer(cx.gs) {
-							wait(cx, defender_changed);
+							wait(cx, DEFENDER_CHANGED);
 						}
 						if !is_multiplayer(cx.gs) {
 							set_top_defender(cx.gs, army, next_defending);
@@ -474,7 +474,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 						&& sees(cx, fighting, defending)
 						&& !is_multiplayer(cx.gs)
 					{
-						set_kind(cx.gs, d, idle);
+						set_kind(cx.gs, d, IDLE);
 					}
 					let army = Unit::containing_army(cx.gs, next_fighting);
 					match fighting {
@@ -485,7 +485,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 							}
 							Fighter::animate_end(cx, was);
 							if !is_multiplayer(cx.gs) {
-								wait(cx, attacker_changed);
+								wait(cx, ATTACKER_CHANGED);
 							}
 							if !is_multiplayer(cx.gs) {
 								set_top_defender(cx.gs, army, next_fighting);
@@ -508,7 +508,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			unreachable!("both fighters are chosen in the first round");
 		};
 		if shows(cx.gs) && !sees_battle(cx) && !is_multiplayer(cx.gs) {
-			civ3_core::timer::sleep(no_animation);
+			civ3_core::timer::sleep(NO_ANIMATION);
 			cx.ui.run_animations(cx.gs, cx.es);
 		}
 
@@ -516,7 +516,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			// The attacker wins the round.
 			if shows(cx.gs) && sees_battle(cx) && started {
 				if !is_multiplayer(cx.gs) {
-					wait(cx, round_pause);
+					wait(cx, ROUND_PAUSE);
 				}
 				started = false;
 			}
@@ -526,7 +526,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			if !collateral {
 				let a = att(cx.gs);
 				let t = scenario::unit_type(cx.gs, cx.gs.units[a].r#type);
-				if t.bombard_strength > 0 && t.actions[1] & collateral_damage_action != 0 {
+				if t.bombard_strength > 0 && t.actions[1] & COLLATERAL_DAMAGE_ACTION != 0 {
 					let mut at_city = Unit::attack_strength(cx.gs, a) <= 0;
 					if !at_city {
 						let map = &cx.gs.scenario.map;
@@ -550,23 +550,23 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 				if is_multiplayer(cx.gs) {
 					let (a, d) = (att(cx.gs), def(cx.gs));
 					tell_end(cx, a, d);
-					set_kind(cx.gs, att(cx.gs), idle);
-					set_kind(cx.gs, def(cx.gs), idle);
-					if has(cx.gs, att(cx.gs), UnitType::army) {
-						set_kind(cx.gs, fighting_now, idle);
+					set_kind(cx.gs, att(cx.gs), IDLE);
+					set_kind(cx.gs, def(cx.gs), IDLE);
+					if has(cx.gs, att(cx.gs), UnitType::ARMY) {
+						set_kind(cx.gs, fighting_now, IDLE);
 					}
 					let (a, d) = (att(cx.gs), def(cx.gs));
 					forget(cx.gs, a, d);
 				}
 				decided = true;
 				if shows(cx.gs) && sees_battle(cx) {
-					set_kind(cx.gs, att(cx.gs), idle);
-					if has(cx.gs, att(cx.gs), UnitType::army) {
-						set_kind(cx.gs, fighting_now, idle);
+					set_kind(cx.gs, att(cx.gs), IDLE);
+					if has(cx.gs, att(cx.gs), UnitType::ARMY) {
+						set_kind(cx.gs, fighting_now, IDLE);
 					}
-					set_kind(cx.gs, def(cx.gs), idle);
+					set_kind(cx.gs, def(cx.gs), IDLE);
 					die(cx, defending_now, -1);
-					if has(cx.gs, def(cx.gs), UnitType::army) {
+					if has(cx.gs, def(cx.gs), UnitType::ARMY) {
 						let (d, owner) = (def(cx.gs), cx.gs.units[att(cx.gs)].owner);
 						die(cx, d, owner);
 					}
@@ -599,9 +599,9 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 					if Unit::retreat(cx, def(cx.gs), attack_direction) {
 						if shows(cx.gs) {
 							if sees_battle(cx) {
-								set_kind(cx.gs, att(cx.gs), idle);
-								if has(cx.gs, att(cx.gs), UnitType::army) {
-									set_kind(cx.gs, fighting_now, idle);
+								set_kind(cx.gs, att(cx.gs), IDLE);
+								if has(cx.gs, att(cx.gs), UnitType::ARMY) {
+									set_kind(cx.gs, fighting_now, IDLE);
 								}
 							}
 							cx.ui.run_animations(cx.gs, cx.es);
@@ -609,10 +609,10 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 							animate_end_if_more(cx, fighting_now);
 						}
 						if is_multiplayer(cx.gs) {
-							set_kind(cx.gs, att(cx.gs), idle);
-							set_kind(cx.gs, def(cx.gs), idle);
-							if has(cx.gs, att(cx.gs), UnitType::army) {
-								set_kind(cx.gs, fighting_now, idle);
+							set_kind(cx.gs, att(cx.gs), IDLE);
+							set_kind(cx.gs, def(cx.gs), IDLE);
+							if has(cx.gs, att(cx.gs), UnitType::ARMY) {
+								set_kind(cx.gs, fighting_now, IDLE);
 							}
 							let (a, d) = (att(cx.gs), def(cx.gs));
 							forget(cx.gs, a, d);
@@ -629,7 +629,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			// The defender wins the round.
 			if shows(cx.gs) && sees_battle(cx) && !started {
 				if !is_multiplayer(cx.gs) {
-					wait(cx, round_pause);
+					wait(cx, ROUND_PAUSE);
 				}
 				started = true;
 			}
@@ -643,30 +643,30 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 					tell_end(cx, d, a);
 					let (a, d) = (att(cx.gs), def(cx.gs));
 					forget(cx.gs, a, d);
-					set_kind(cx.gs, att(cx.gs), idle);
-					set_kind(cx.gs, def(cx.gs), idle);
-					if has(cx.gs, def(cx.gs), UnitType::army) {
-						set_kind(cx.gs, defending_now, idle);
+					set_kind(cx.gs, att(cx.gs), IDLE);
+					set_kind(cx.gs, def(cx.gs), IDLE);
+					if has(cx.gs, def(cx.gs), UnitType::ARMY) {
+						set_kind(cx.gs, defending_now, IDLE);
 					}
 				}
 				decided = true;
 				if shows(cx.gs) && sees_battle(cx) {
-					set_kind(cx.gs, att(cx.gs), idle);
-					set_kind(cx.gs, def(cx.gs), idle);
-					if has(cx.gs, def(cx.gs), UnitType::army) {
-						set_kind(cx.gs, defending_now, idle);
+					set_kind(cx.gs, att(cx.gs), IDLE);
+					set_kind(cx.gs, def(cx.gs), IDLE);
+					if has(cx.gs, def(cx.gs), UnitType::ARMY) {
+						set_kind(cx.gs, defending_now, IDLE);
 					}
 					if is_multiplayer(cx.gs) {
 						let d = def(cx.gs);
-						if cx.gs.units[d].state == fortified
+						if cx.gs.units[d].state == FORTIFIED
 							&& cx.gs.units[d].animation.holds_art != 0
 						{
-							cx.gs.units[d].animation.direction = fortified_facing;
-							set_kind(cx.gs, d, fortify);
+							cx.gs.units[d].animation.direction = FORTIFIED_FACING;
+							set_kind(cx.gs, d, FORTIFY);
 						}
 					}
 					die(cx, fighting_now, -1);
-					if has(cx.gs, att(cx.gs), UnitType::army) {
+					if has(cx.gs, att(cx.gs), UnitType::ARMY) {
 						let (a, owner) = (att(cx.gs), cx.gs.units[def(cx.gs)].owner);
 						die(cx, a, owner);
 					}
@@ -697,7 +697,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 					decided = true;
 					if shows(cx.gs) || is_multiplayer(cx.gs) {
 						if sees_battle(cx) && !is_multiplayer(cx.gs) {
-							set_kind(cx.gs, att(cx.gs), idle);
+							set_kind(cx.gs, att(cx.gs), IDLE);
 							return_to(cx.gs, kind, defending_now);
 						}
 						Fighter::animate_end(cx, fighting_now);
@@ -706,10 +706,10 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 						(cx.gs.units[def(cx.gs)].owner, cx.gs.units[att(cx.gs)].owner);
 					Player::count_aggression(cx.gs, owner, other, 1);
 					if is_multiplayer(cx.gs) {
-						set_kind(cx.gs, att(cx.gs), idle);
-						set_kind(cx.gs, def(cx.gs), idle);
-						if has(cx.gs, def(cx.gs), UnitType::army) {
-							set_kind(cx.gs, defending_now, idle);
+						set_kind(cx.gs, att(cx.gs), IDLE);
+						set_kind(cx.gs, def(cx.gs), IDLE);
+						if has(cx.gs, def(cx.gs), UnitType::ARMY) {
+							set_kind(cx.gs, defending_now, IDLE);
 						}
 						let (a, d) = (att(cx.gs), def(cx.gs));
 						forget(cx.gs, a, d);
@@ -721,7 +721,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 		}
 		if shows(cx.gs) && sees_battle(cx) {
 			if !is_multiplayer(cx.gs) {
-				wait(cx, round_pause);
+				wait(cx, ROUND_PAUSE);
 			}
 			started = !started;
 		}
@@ -760,13 +760,13 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 /// fortification.
 fn return_to(gs: &mut GameState, kind: i32, defending: UnitRef) {
 	let d = def(gs);
-	if kind == fortify {
-		gs.units[d].animation.direction = fortified_facing;
+	if kind == FORTIFY {
+		gs.units[d].animation.direction = FORTIFIED_FACING;
 	}
 	set_kind(gs, d, kind);
-	if has(gs, d, UnitType::army) {
-		if kind == fortify {
-			gs.units[defending].animation.direction = fortified_facing;
+	if has(gs, d, UnitType::ARMY) {
+		if kind == FORTIFY {
+			gs.units[defending].animation.direction = FORTIFIED_FACING;
 		}
 		set_kind(gs, defending, kind);
 	}

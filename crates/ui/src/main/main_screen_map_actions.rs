@@ -40,26 +40,26 @@ use crate::popup::popup::get_popup_form;
 use crate::popup::popup_reset::close_popups;
 use crate::popup::{GamePopup, Popup, PopupChoices};
 use crate::screen_statics::{RightClickMenu, TileInfo};
-use crate::source_literals::str_bad_city_name;
+use crate::source_literals::STR_BAD_CITY_NAME;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_confirm_abandon_city: &[u8] = b"CONFIRM_ABANDON_CITY";
-	pub const str_debug_unit: &[u8] = b"EDITORUNIT";
-	pub const str_editor_who: &[u8] = b"EDITORWHO";
-	pub const str_mp_abandon_city_timer: &[u8] = b"MP_ABANDON_CITY_TIMER";
-	pub const str_rename_city: &[u8] = b"RENAME_CITY";
-	pub const str_tile_info_pcx: &[u8] = b"art\\TileInfo.pcx";
+	pub const STR_CONFIRM_ABANDON_CITY: &[u8] = b"CONFIRM_ABANDON_CITY";
+	pub const STR_DEBUG_UNIT: &[u8] = b"EDITORUNIT";
+	pub const STR_EDITOR_WHO: &[u8] = b"EDITORWHO";
+	pub const STR_MP_ABANDON_CITY_TIMER: &[u8] = b"MP_ABANDON_CITY_TIMER";
+	pub const STR_RENAME_CITY: &[u8] = b"RENAME_CITY";
+	pub const STR_TILE_INFO_PCX: &[u8] = b"art\\TileInfo.pcx";
 }
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 /// The debug mode's show-all copy.
-const reveal_all: u32 = 0x08;
+const REVEAL_ALL: u32 = 0x08;
 /// The cursor sprites of the editor's, from the twelfth (editor_cursor_images).
-const editor_cursors: usize = 12;
+const EDITOR_CURSORS: usize = 12;
 /// The shift and control keys' virtual keys.
-const shift_key: u32 = 0x10;
-const control_key: u32 = 0x11;
+const SHIFT_KEY: u32 = 0x10;
+const CONTROL_KEY: u32 = 0x11;
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
 	cx.ui.windows.part::<MainScreen>(id)
@@ -108,17 +108,17 @@ impl MainScreen {
 		let unit = MainScreen::unit_at(cx, id, x, y, None);
 		let player = screen(cx, id).screen_player;
 		let own_city = city.is_some_and(|c| i32::from(cx.gs.cities[c].owner) == player)
-			|| (city.is_some() && Game::has_debug_bit(cx.gs, reveal_all));
+			|| (city.is_some() && Game::has_debug_bit(cx.gs, REVEAL_ALL));
 		let mut known_unit = false;
 		if let Some(u) = unit {
-			known_unit = Game::has_debug_bit(cx.gs, reveal_all);
+			known_unit = Game::has_debug_bit(cx.gs, REVEAL_ALL);
 			if !known_unit {
 				let seen = tile_seen(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y);
 				let bit = 1u32 << (cx.gs.players[player as usize].id as u32 & 31);
 				known_unit = seen & bit != 0 || Unit::owner_on_military_map_of(cx.gs, u, player);
 			}
 		}
-		let shift = civ3_window::input::is_key_down(cx, shift_key);
+		let shift = civ3_window::input::is_key_down(cx, SHIFT_KEY);
 		if let Some(city) = city
 			&& shift
 			&& own_city
@@ -154,10 +154,10 @@ impl MainScreen {
 					cx,
 					popup,
 					&script,
-					source_literals::str_debug_unit,
+					source_literals::STR_DEBUG_UNIT,
 					-1,
 					None,
-					Popup::cancel,
+					Popup::CANCEL,
 					None,
 				);
 				let count = cx.gs.scenario.unit_type_count as u32 as i32;
@@ -220,15 +220,15 @@ impl MainScreen {
 				s.debug_type = chosen;
 				s.debug_player = player_at;
 				s.debug_experience = experience;
-				const create_unit: i32 = 12;
-				if screen(cx, id).mode != create_unit {
+				const CREATE_UNIT: i32 = 12;
+				if screen(cx, id).mode != CREATE_UNIT {
 					let s = screen_mut(cx, id);
-					s.mode = create_unit;
+					s.mode = CREATE_UNIT;
 					s.mode_5 = 0;
-					let sprite = cx.ui.cursor_sprites[editor_cursors];
+					let sprite = cx.ui.cursor_sprites[EDITOR_CURSORS];
 					let (hot_x, hot_y) = (
-						cx.ui.cursor_hot_x[editor_cursors],
-						cx.ui.cursor_hot_y[editor_cursors],
+						cx.ui.cursor_hot_x[EDITOR_CURSORS],
+						cx.ui.cursor_hot_y[EDITOR_CURSORS],
 					);
 					Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
 					cursor_update(cx);
@@ -242,7 +242,7 @@ impl MainScreen {
 				{
 					MainScreen::mode_target(cx, id, tile_x, tile_y);
 					let mode = screen(cx, id).mode;
-					if mode != 0 && mode != MainScreen::mode_7f00 {
+					if mode != 0 && mode != MainScreen::MODE_7F00 {
 						MainScreen::mode_path(cx, id);
 					}
 				}
@@ -271,7 +271,7 @@ impl MainScreen {
 						if mp(cx) {
 							crate::net::senders::send_goto(cx, cur, x, y);
 						} else {
-							Unit::set_state(&mut cx.rules(), cur, Unit::go_to);
+							Unit::set_state(&mut cx.rules(), cur, Unit::GO_TO);
 							cx.gs.units[cur].goto_x = x;
 							cx.gs.units[cur].goto_y = y;
 						}
@@ -385,10 +385,10 @@ impl MainScreen {
 				if !Game::has_debug_bit(cx.gs, 4) {
 					break 'create;
 				}
-				if civ3_window::input::is_key_down(cx, shift_key) {
+				if civ3_window::input::is_key_down(cx, SHIFT_KEY) {
 					break 'create;
 				}
-				if civ3_window::input::is_key_down(cx, control_key) {
+				if civ3_window::input::is_key_down(cx, CONTROL_KEY) {
 					break 'create;
 				}
 				if mp(cx) {
@@ -485,13 +485,13 @@ impl MainScreen {
 		if let Some(c) = city {
 			city_menu = i32::from(cx.gs.cities[c].owner) == player;
 			if !city_menu {
-				city_menu = Game::has_debug_bit(cx.gs, reveal_all);
+				city_menu = Game::has_debug_bit(cx.gs, REVEAL_ALL);
 			}
 		}
 		let mut shows_units = false;
 		if let Some(u) = unit {
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			shows_units = Game::has_debug_bit(cx.gs, reveal_all)
+			shows_units = Game::has_debug_bit(cx.gs, REVEAL_ALL)
 				|| Player::sees_tile(cx.gs, player, ux, uy)
 				|| Unit::owner_on_military_map_of(cx.gs, u, player);
 		}
@@ -502,7 +502,7 @@ impl MainScreen {
 
 		loop {
 			ContextMenu::create_menu(cx, menu, None);
-			let terrain = label_or_none(cx, civ3_game::labels::terrain_info);
+			let terrain = label_or_none(cx, civ3_game::labels::TERRAIN_INFO);
 			ContextMenu::add_item(cx, menu, 1, terrain.as_deref(), false, None);
 			if shows_units {
 				separator(cx);
@@ -580,33 +580,33 @@ impl MainScreen {
 				}
 				if wake > 1 {
 					clear(cx);
-					append_label(cx, civ3_game::labels::wake_all);
-					cx.es.temp_str.append(literals::str_space.get());
-					cx.es.temp_str.append(literals::str_open_paren.get());
+					append_label(cx, civ3_game::labels::WAKE_ALL);
+					cx.es.temp_str.append(literals::STR_SPACE.get());
+					cx.es.temp_str.append(literals::STR_OPEN_PAREN.get());
 					append_number(cx, wake);
-					cx.es.temp_str.append(literals::str_space.get());
-					append_label(cx, civ3_game::labels::units);
-					cx.es.temp_str.append(literals::str_close_paren.get());
+					cx.es.temp_str.append(literals::STR_SPACE.get());
+					append_label(cx, civ3_game::labels::UNITS);
+					cx.es.temp_str.append(literals::STR_CLOSE_PAREN.get());
 					add_colored(cx, 2, 0);
 				}
 				if fortify > 1 {
 					clear(cx);
-					cx.es.temp_str.append(literals::str_space.get());
-					append_label(cx, civ3_game::labels::fortify_all);
-					cx.es.temp_str.append(literals::str_space.get());
-					cx.es.temp_str.append(literals::str_open_paren.get());
+					cx.es.temp_str.append(literals::STR_SPACE.get());
+					append_label(cx, civ3_game::labels::FORTIFY_ALL);
+					cx.es.temp_str.append(literals::STR_SPACE.get());
+					cx.es.temp_str.append(literals::STR_OPEN_PAREN.get());
 					append_number(cx, fortify);
-					cx.es.temp_str.append(literals::str_space.get());
-					append_label(cx, civ3_game::labels::units);
-					cx.es.temp_str.append(literals::str_close_paren.get());
+					cx.es.temp_str.append(literals::STR_SPACE.get());
+					append_label(cx, civ3_game::labels::UNITS);
+					cx.es.temp_str.append(literals::STR_CLOSE_PAREN.get());
 					add_colored(cx, 4, 0);
 				}
 				if transported > 1 {
 					clear(cx);
-					append_label(cx, civ3_game::labels::wake_transported);
-					cx.es.temp_str.append(literals::str_open_paren.get());
+					append_label(cx, civ3_game::labels::WAKE_TRANSPORTED);
+					cx.es.temp_str.append(literals::STR_OPEN_PAREN.get());
 					append_number(cx, transported);
-					cx.es.temp_str.append(literals::str_close_paren.get());
+					cx.es.temp_str.append(literals::STR_CLOSE_PAREN.get());
 					add_colored(cx, 3, 0);
 				}
 			}
@@ -620,41 +620,41 @@ impl MainScreen {
 				};
 				separator(cx);
 				clear(cx);
-				append_label(cx, civ3_game::labels::zoom);
-				cx.es.temp_str.append(literals::str_space.get());
-				append_label(cx, civ3_game::labels::to);
-				cx.es.temp_str.append(literals::str_space.get());
+				append_label(cx, civ3_game::labels::ZOOM);
+				cx.es.temp_str.append(literals::STR_SPACE.get());
+				append_label(cx, civ3_game::labels::TO);
+				cx.es.temp_str.append(literals::STR_SPACE.get());
 				cx.es.temp_str.append(&name);
 				add_colored(cx, 5, 0);
 				clear(cx);
-				append_label(cx, civ3_game::labels::rename);
-				cx.es.temp_str.append(literals::str_space.get());
+				append_label(cx, civ3_game::labels::RENAME);
+				cx.es.temp_str.append(literals::STR_SPACE.get());
 				cx.es.temp_str.append(&name);
 				add(cx, 6);
 				if cx.gs.scenario.game_setup.unknown_1a72 == 0 {
-					item(cx, 7, civ3_game::labels::aerial_view);
+					item(cx, 7, civ3_game::labels::AERIAL_VIEW);
 				}
 				separator(cx);
 				if cx.gs.cities[city].status & 1 != 0 {
-					item(cx, 8, civ3_game::labels::disorder_report);
+					item(cx, 8, civ3_game::labels::DISORDER_REPORT);
 				}
-				item(cx, 9, civ3_game::labels::change_production);
-				item(cx, 10, civ3_game::labels::hurry_production);
+				item(cx, 9, civ3_game::labels::CHANGE_PRODUCTION);
+				item(cx, 10, civ3_game::labels::HURRY_PRODUCTION);
 				if City::can_draft(cx.gs, city, None) {
-					item(cx, 11, civ3_game::labels::draft_citizen);
+					item(cx, 11, civ3_game::labels::DRAFT_CITIZEN);
 				}
 				if City::can_conduct_espionage(&mut cx.rules(), city) != 0 {
-					item(cx, 12, civ3_game::labels::conduct_espionage);
+					item(cx, 12, civ3_game::labels::CONDUCT_ESPIONAGE);
 				}
-				item(cx, 13, civ3_game::labels::contact_governor);
-				item(cx, 14, civ3_game::labels::set_rally_point);
-				item(cx, 15, civ3_game::labels::set_continental_rally_point);
+				item(cx, 13, civ3_game::labels::CONTACT_GOVERNOR);
+				item(cx, 14, civ3_game::labels::SET_RALLY_POINT);
+				item(cx, 15, civ3_game::labels::SET_CONTINENTAL_RALLY_POINT);
 				// A rally point, read as words, where both are set.
 				let c = &cx.gs.cities[city];
 				if c.rally_x as i16 != -1 && c.rally_y as i16 != -1 {
-					item(cx, 16, civ3_game::labels::clear_rally_point);
+					item(cx, 16, civ3_game::labels::CLEAR_RALLY_POINT);
 				}
-				item(cx, 17, civ3_game::labels::clear_continental_rally_point);
+				item(cx, 17, civ3_game::labels::CLEAR_CONTINENTAL_RALLY_POINT);
 				// Abandon City: unless the game's rules have 0x400 [guess:
 				// one city challenge], where the player has another city or
 				// a unit that can found one.
@@ -666,7 +666,7 @@ impl MainScreen {
 							let unit = &cx.gs.units[v];
 							unit.owner == player
 								&& (scenario::unit_type(cx.gs, unit.r#type).actions
-									[UnitType::worker_actions as usize]
+									[UnitType::WORKER_ACTIONS as usize]
 									>> 1)
 									& 1
 									!= 0
@@ -674,7 +674,7 @@ impl MainScreen {
 						unit_id += 1;
 					}
 					if can {
-						item(cx, 18, civ3_game::labels::abandon_city);
+						item(cx, 18, civ3_game::labels::ABANDON_CITY);
 					}
 				}
 			}
@@ -685,8 +685,8 @@ impl MainScreen {
 						continue;
 					}
 					clear(cx);
-					append_label(cx, civ3_game::labels::civilopedia_entry_for);
-					cx.es.temp_str.append(literals::str_space.get());
+					append_label(cx, civ3_game::labels::CIVILOPEDIA_ENTRY_FOR);
+					cx.es.temp_str.append(literals::STR_SPACE.get());
 					let name = scenario::unit_type(cx.gs, i).name.view().to_vec();
 					cx.es.temp_str.append(&name);
 					add_colored(cx, i + 0x13, 0);
@@ -700,10 +700,10 @@ impl MainScreen {
 			ContextMenu::run_at(cx, menu, sx, sy, None);
 			let m = cx.ui.windows.part::<ContextMenu>(menu);
 			let mut chosen = m.chosen;
-			if chosen != -1 && m.items[chosen as usize].flags & MenuItem::submenu != 0 {
+			if chosen != -1 && m.items[chosen as usize].flags & MenuItem::SUBMENU != 0 {
 				chosen = -1;
 			}
-			let item_id = if chosen < ContextMenu::capacity && chosen >= 0 {
+			let item_id = if chosen < ContextMenu::CAPACITY && chosen >= 0 {
 				m.items[chosen as usize].id
 			} else {
 				-1
@@ -762,9 +762,9 @@ impl MainScreen {
 						crate::net::senders::send_city_citizens(
 							cx,
 							city_id,
-							none as i32,
-							none as i32,
-							none as i32,
+							NONE as i32,
+							NONE as i32,
+							NONE as i32,
 							0,
 						);
 					} else {
@@ -789,7 +789,7 @@ impl MainScreen {
 						let s = screen_mut(cx, id);
 						s.mode = mode;
 						s.mode_5 = 0;
-						let cursor = editor_cursors + if item_id == 14 { 8 } else { 9 };
+						let cursor = EDITOR_CURSORS + if item_id == 14 { 8 } else { 9 };
 						let sprite = cx.ui.cursor_sprites[cursor];
 						Window::set_cursor_image(cx, id, Some(sprite), 0, 0);
 						cursor_update(cx);
@@ -801,8 +801,8 @@ impl MainScreen {
 						crate::net::senders::send_city_rally(
 							cx,
 							mode_city,
-							none as i32,
-							none as i32,
+							NONE as i32,
+							NONE as i32,
 						);
 					} else {
 						let c = &mut cx.gs.cities[city.expect("the tile's city")];
@@ -813,8 +813,8 @@ impl MainScreen {
 				17 => City::set_landmass_rally(
 					cx.gs,
 					city.expect("the tile's city"),
-					none as i32,
-					none as i32,
+					NONE as i32,
+					NONE as i32,
 				),
 				18 => abandon(cx, id, city.expect("the tile's city")),
 				_ => {
@@ -831,7 +831,7 @@ impl MainScreen {
 							MainScreen::other_unit(cx, id, v, 1);
 						} else {
 							Unit::select(&mut cx.rules(), v);
-							if civ3_window::input::is_key_down(cx, shift_key) {
+							if civ3_window::input::is_key_down(cx, SHIFT_KEY) {
 								continue;
 							}
 						}
@@ -854,7 +854,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				source_literals::str_editor_who,
+				source_literals::STR_EDITOR_WHO,
 				-1,
 				None,
 				0x40,
@@ -888,11 +888,11 @@ fn rename_city(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) 
 	frame_popup(cx, |cx, popup| {
 		loop {
 			let name = cx.gs.cities[city].name.view().to_vec();
-			text_param_string(cx.es, 0, &name, none as i32, none as i32);
+			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			set_script_text(
 				cx,
 				popup,
-				source_literals::str_rename_city,
+				source_literals::STR_RENAME_CITY,
 				0x17,
 				Some(&name),
 				0x44,
@@ -919,11 +919,11 @@ fn rename_city(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) 
 				break;
 			}
 			let flags = if is_multiplayer(cx.gs) {
-				Popup::not_now
+				Popup::NOT_NOW
 			} else {
 				0
 			};
-			set_script_text(cx, popup, str_bad_city_name, none as i32, None, flags);
+			set_script_text(cx, popup, STR_BAD_CITY_NAME, NONE as i32, None, flags);
 			Popup::show(cx, popup, 0, None);
 		}
 		let entered = cx.es.entered_text[0].view().to_vec();
@@ -942,14 +942,14 @@ fn rename_city(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) 
 fn abandon(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 	frame_popup(cx, |cx, popup| {
 		let name = cx.gs.cities[city].name.view().to_vec();
-		text_param_string(cx.es, 0, &name, none as i32, none as i32);
+		text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 		set_script_text(
 			cx,
 			popup,
-			source_literals::str_confirm_abandon_city,
-			none as i32,
+			source_literals::STR_CONFIRM_ABANDON_CITY,
+			NONE as i32,
 			None,
-			Popup::cancel,
+			Popup::CANCEL,
 		);
 		if Popup::show(cx, popup, 0, None) as u32 != 0 {
 			return;
@@ -959,7 +959,7 @@ fn abandon(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 		if is_multiplayer(cx.gs) {
 			// The other players are told, with the city's size's level.
 			let form = get_popup_form(cx);
-			text_param_string(cx.es, 0, &name, none as i32, none as i32);
+			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			let size = cx.gs.cities[city].population.size;
 			let max_size = |k: usize| cx.gs.scenario.rules.city_level_max_size[k];
 			let level = if size > max_size(1) {
@@ -971,15 +971,15 @@ fn abandon(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 			};
 			text_param_int(cx.es, 0, level + 1);
 			let flags = if is_multiplayer(cx.gs) {
-				Popup::not_now
+				Popup::NOT_NOW
 			} else {
 				0
 			};
 			set_script_text(
 				cx,
 				form,
-				source_literals::str_mp_abandon_city_timer,
-				none as i32,
+				source_literals::STR_MP_ABANDON_CITY_TIMER,
+				NONE as i32,
 				None,
 				flags,
 			);
@@ -1018,7 +1018,7 @@ fn open_tile_info_on(
 	let button = cx.ui.windows.part::<TileInfo>(id).close_button.id;
 	let path = civ3_game::scenario::Scenario::resolve(
 		&mut cx.rules(),
-		source_literals::str_tile_info_pcx,
+		source_literals::STR_TILE_INFO_PCX,
 		true,
 	)
 	.to_vec();
@@ -1060,7 +1060,7 @@ fn open_tile_info_on(
 		top,
 		0x100,
 		0xad,
-		Some(literals::str_none),
+		Some(literals::STR_NONE),
 		0x20,
 		Some(main),
 		None,
@@ -1106,7 +1106,7 @@ fn open_tile_info_on(
 		draw_background(cx);
 		style(cx);
 		cx.es.temp_str.data_mut()[0] = 0;
-		append_label(cx, civ3_game::labels::no_information);
+		append_label(cx, civ3_game::labels::NO_INFORMATION);
 		draw(cx, 0x1e, 0x7e);
 	} else {
 		let was_zoomed = cx.gs.scenario.map_zoomed;
@@ -1123,18 +1123,18 @@ fn open_tile_info_on(
 		let commerce = Map::commerce_yield_at(cx.gs, x, y, terrain, owner, 0, None);
 		style(cx);
 		cx.es.temp_str.data_mut()[0] = 0;
-		append_label(cx, civ3_game::labels::food);
-		cx.es.temp_str.append(literals::str_space.get());
+		append_label(cx, civ3_game::labels::FOOD);
+		cx.es.temp_str.append(literals::STR_SPACE.get());
 		append_number(cx, food);
-		cx.es.temp_str.append(literals::str_space.get());
-		cx.es.temp_str.append(literals::str_space.get());
-		append_label(cx, civ3_game::labels::gold_yield);
-		cx.es.temp_str.append(literals::str_space.get());
+		cx.es.temp_str.append(literals::STR_SPACE.get());
+		cx.es.temp_str.append(literals::STR_SPACE.get());
+		append_label(cx, civ3_game::labels::GOLD_YIELD);
+		cx.es.temp_str.append(literals::STR_SPACE.get());
 		append_number(cx, commerce);
 		draw(cx, 0x62, 0x7c);
 		cx.es.temp_str.data_mut()[0] = 0;
-		append_label(cx, civ3_game::labels::shields);
-		cx.es.temp_str.append(literals::str_space.get());
+		append_label(cx, civ3_game::labels::SHIELDS);
+		cx.es.temp_str.append(literals::STR_SPACE.get());
 		append_number(cx, shields);
 		draw(cx, 0x6e, 0x8a);
 		let t = map_tile(cx);
@@ -1164,11 +1164,11 @@ fn open_tile_info_on(
 		// The tile's place, in the middle of its picture's width.
 		style(cx);
 		cx.es.temp_str.data_mut()[0] = 0;
-		cx.es.temp_str.append(literals::str_open_paren.get());
+		cx.es.temp_str.append(literals::STR_OPEN_PAREN.get());
 		append_number(cx, x);
-		cx.es.temp_str.append(literals::str_comma_space);
+		cx.es.temp_str.append(literals::STR_COMMA_SPACE);
 		append_number(cx, y);
-		cx.es.temp_str.append(literals::str_close_paren.get());
+		cx.es.temp_str.append(literals::STR_CLOSE_PAREN.get());
 		let w = if cx.gs.scenario.map.zoomed(cx.gs) {
 			0x40
 		} else {

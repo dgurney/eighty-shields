@@ -391,7 +391,7 @@ pub struct CityForm {
 }
 
 impl CityForm {
-	pub const size: u32 = 0x9a08;
+	pub const SIZE: u32 = 0x9a08;
 
 	// CityForm::Path: the pictures that `paths` keeps the paths of, by
 	// their index there (CityForm::load_art): City Screen's icons42,
@@ -400,89 +400,89 @@ impl CityForm {
 	// queuebase and queue box, Text\labels.txt, and xandview twice: for the
 	// City View's and the close buttons, and for the strategic resources'
 	// button.
-	pub const icons42_path: usize = 0;
-	pub const background_path: usize = 1;
-	pub const draft_path: usize = 2;
-	pub const bottom_bar_path: usize = 3;
-	pub const bottom_alpha_path: usize = 4;
-	pub const top_bar_path: usize = 5;
-	pub const top_alpha_path: usize = 6;
-	pub const govern_path: usize = 7;
-	pub const hurry_path: usize = 8;
-	pub const icons_path: usize = 9;
-	pub const luxuries_path: usize = 10;
-	pub const pophead_path: usize = 11;
-	pub const buttons_path: usize = 12;
-	pub const prod_path: usize = 13;
-	pub const queue_bar_path: usize = 14;
-	pub const queuebase_path: usize = 15;
-	pub const queue_box_path: usize = 16;
-	pub const labels_path: usize = 17;
-	pub const xandview_path: usize = 18;
-	pub const resources_path: usize = 19;
+	pub const ICONS42_PATH: usize = 0;
+	pub const BACKGROUND_PATH: usize = 1;
+	pub const DRAFT_PATH: usize = 2;
+	pub const BOTTOM_BAR_PATH: usize = 3;
+	pub const BOTTOM_ALPHA_PATH: usize = 4;
+	pub const TOP_BAR_PATH: usize = 5;
+	pub const TOP_ALPHA_PATH: usize = 6;
+	pub const GOVERN_PATH: usize = 7;
+	pub const HURRY_PATH: usize = 8;
+	pub const ICONS_PATH: usize = 9;
+	pub const LUXURIES_PATH: usize = 10;
+	pub const POPHEAD_PATH: usize = 11;
+	pub const BUTTONS_PATH: usize = 12;
+	pub const PROD_PATH: usize = 13;
+	pub const QUEUE_BAR_PATH: usize = 14;
+	pub const QUEUEBASE_PATH: usize = 15;
+	pub const QUEUE_BOX_PATH: usize = 16;
+	pub const LABELS_PATH: usize = 17;
+	pub const XANDVIEW_PATH: usize = 18;
+	pub const RESOURCES_PATH: usize = 19;
 
 	// CityForm::Icon: its icons (`icons`), by what the screen draws them
 	// for: the sign of the science's row, the commerce, the corruption, the
 	// shields, the food of the surplus and the food eaten, the stocks'
 	// empty shields and food and the food a starving city loses, the
 	// pollution, and the signs of the luxuries' and the tax's rows.
-	pub const science_icon: usize = 1;
-	pub const commerce_icon: usize = 2;
-	pub const corruption_icon: usize = 3;
-	pub const shield_icon: usize = 4;
-	pub const food_icon: usize = 6;
-	pub const food_eaten_icon: usize = 7;
-	pub const empty_shield_icon: usize = 8;
-	pub const empty_food_icon: usize = 9;
-	pub const lost_food_icon: usize = 10;
-	pub const pollution_icon: usize = 11;
-	pub const luxury_icon: usize = 12;
-	pub const tax_icon: usize = 24;
+	pub const SCIENCE_ICON: usize = 1;
+	pub const COMMERCE_ICON: usize = 2;
+	pub const CORRUPTION_ICON: usize = 3;
+	pub const SHIELD_ICON: usize = 4;
+	pub const FOOD_ICON: usize = 6;
+	pub const FOOD_EATEN_ICON: usize = 7;
+	pub const EMPTY_SHIELD_ICON: usize = 8;
+	pub const EMPTY_FOOD_ICON: usize = 9;
+	pub const LOST_FOOD_ICON: usize = 10;
+	pub const POLLUTION_ICON: usize = 11;
+	pub const LUXURY_ICON: usize = 12;
+	pub const TAX_ICON: usize = 24;
 
 	// CityForm::ButtonId: the buttons' ids, which the button handler
 	// (CityForm::button) is told.
-	pub const production_id: i32 = 0x21e;
-	pub const city_view_id: i32 = 0x21f;
-	pub const close_id: i32 = 0x221;
-	pub const next_id: i32 = 0x222;
-	pub const previous_id: i32 = 0x223;
-	pub const hurry_id: i32 = 0x224;
-	pub const draft_id: i32 = 0x225;
-	pub const governor_id: i32 = 0x226;
-	pub const resources_id: i32 = 0x227;
+	pub const PRODUCTION_ID: i32 = 0x21e;
+	pub const CITY_VIEW_ID: i32 = 0x21f;
+	pub const CLOSE_ID: i32 = 0x221;
+	pub const NEXT_ID: i32 = 0x222;
+	pub const PREVIOUS_ID: i32 = 0x223;
+	pub const HURRY_ID: i32 = 0x224;
+	pub const DRAFT_ID: i32 = 0x225;
+	pub const GOVERNOR_ID: i32 = 0x226;
+	pub const RESOURCES_ID: i32 = 0x227;
 
 	// CityForm::Label: its section's labels (`section_labels`) that the
 	// code reads by their place: the strategic resources' popup's title,
 	// the luxuries' heading, and the texts of the production's turns,
 	// before the count and after it for one turn and for more.
-	pub const resources_label: usize = 0;
-	pub const improvements_label: usize = 1;
-	pub const production_label: usize = 2;
-	pub const food_label: usize = 3;
-	pub const commerce_label: usize = 4;
-	pub const luxuries_label: usize = 5;
-	pub const culture_label: usize = 6;
-	pub const pollution_label: usize = 7;
+	pub const RESOURCES_LABEL: usize = 0;
+	pub const IMPROVEMENTS_LABEL: usize = 1;
+	pub const PRODUCTION_LABEL: usize = 2;
+	pub const FOOD_LABEL: usize = 3;
+	pub const COMMERCE_LABEL: usize = 4;
+	pub const LUXURIES_LABEL: usize = 5;
+	pub const CULTURE_LABEL: usize = 6;
+	pub const POLLUTION_LABEL: usize = 7;
 	/// After each heading's number and the culture's.
-	pub const per_turn_label: usize = 8;
+	pub const PER_TURN_LABEL: usize = 8;
 	/// Before the turns to grow.
-	pub const growth_label: usize = 9;
-	pub const turns_before_label: usize = 10;
-	pub const turn_label: usize = 11;
-	pub const turns_label: usize = 12;
+	pub const GROWTH_LABEL: usize = 9;
+	pub const TURNS_BEFORE_LABEL: usize = 10;
+	pub const TURN_LABEL: usize = 11;
+	pub const TURNS_LABEL: usize = 12;
 	/// After each rate, in tenths times ten.
-	pub const percent_label: usize = 13;
+	pub const PERCENT_LABEL: usize = 13;
 	/// The food kept as the city grows, over the stock's line.
-	pub const granary_label: usize = 16;
+	pub const GRANARY_LABEL: usize = 16;
 	/// In place of the turns to grow, where the food falls short.
-	pub const starving_label: usize = 17;
+	pub const STARVING_LABEL: usize = 17;
 	/// Where the food is just enough.
-	pub const stagnant_label: usize = 18;
+	pub const STAGNANT_LABEL: usize = 18;
 
 	// CityForm::Slot: the vtable's slots of its own that the hand-written
 	// code calls (the window's are Window::Slot): the change of the units'
 	// scroll bar (CityForm::units_scroll, with its id and position).
-	pub const scroll_units_slot: u32 = 0xe8;
+	pub const SCROLL_UNITS_SLOT: u32 = 0xe8;
 
 	/// Its sprites, which are entries of the engine's sprites, made with it
 	/// zero-filled.
@@ -750,7 +750,7 @@ pub struct MpWorkTile {
 }
 
 impl MpWorkTile {
-	pub const kind: MessageKind = MessageKind::work_tile;
+	pub const KIND: MessageKind = MessageKind::WorkTile;
 }
 
 /// `civ3::MpSellImprovement`: an improvement sold.
@@ -768,7 +768,7 @@ pub struct MpSellImprovement {
 }
 
 impl MpSellImprovement {
-	pub const kind: MessageKind = MessageKind::sell_improvement;
+	pub const KIND: MessageKind = MessageKind::SellImprovement;
 }
 
 /// `civ3::MpClearQueue`: the queue emptied.
@@ -781,7 +781,7 @@ pub struct MpClearQueue {
 }
 
 impl MpClearQueue {
-	pub const kind: MessageKind = MessageKind::clear_queue;
+	pub const KIND: MessageKind = MessageKind::ClearQueue;
 }
 
 /// `civ3::LuxuryEntry`: a luxury the city screen draws.
@@ -810,4 +810,4 @@ pub struct CityProductionText {
 }
 
 /// Index shared by the cursor sprite and hotspot arrays.
-pub const city_cursor_index: u32 = 13;
+pub const CITY_CURSOR_INDEX: u32 = 13;

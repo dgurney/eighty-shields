@@ -8,7 +8,7 @@
 use civ3_base::crt::format::Arg;
 use civ3_base::literals::{Text, source as literals};
 use civ3_game::game_statics::{command_line, print_group, remark_parse_command_line};
-use civ3_game::net::message::{MessageHead, to_all, to_host, to_self};
+use civ3_game::net::message::{MessageHead, TO_ALL, TO_HOST, TO_SELF};
 use civ3_game::net::multiplayer::{LayerState, is_multiplayer, is_multiplayer_host};
 use civ3_game::object_lifetimes::save_load;
 use civ3_game::remarks::print_remark;
@@ -16,18 +16,18 @@ use civ3_game::state::GameState;
 use civ3_game::state::game::print_main_remark;
 
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
-use crate::net::layer::{self, HostEntry, PlayerId, forget, host_kept_intervals, hr};
+use crate::net::layer::{self, HOST_KEPT_INTERVALS, HostEntry, PlayerId, forget, hr};
 use crate::net::mp_setup;
 use crate::state::UiCx;
 
-const str_mp_enum_host: &[u8] = b"NetGetEnumHost[%d] @ %p";
-const str_mp_queue_size: &[u8] = b"MessageQ.size() = %d";
-const str_mp_received: &[u8] = b"NetMsg[%d] from %d(%.4s), size %d";
-const str_remark_too_many_groups: &[u8] = b"Remark Group List *** FULL ***";
+const STR_MP_ENUM_HOST: &[u8] = b"NetGetEnumHost[%d] @ %p";
+const STR_MP_QUEUE_SIZE: &[u8] = b"MessageQ.size() = %d";
+const STR_MP_RECEIVED: &[u8] = b"NetMsg[%d] from %d(%.4s), size %d";
+const STR_REMARK_TOO_MANY_GROUPS: &[u8] = b"Remark Group List *** FULL ***";
 
 /// The setup's slots: a name of 0x104 bytes each, and two words each, the
 /// id and the word after it (`mp_slot_words`).
-const slots: u32 = mp_setup::slots;
+const SLOTS: u32 = mp_setup::SLOTS;
 
 // ---------------------------------------------------------------- the remarks
 
@@ -78,7 +78,7 @@ pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
 			return 0;
 		}
 	} else if count >= 0x20 {
-		print_main_remark(gs, 0, Some(str_remark_too_many_groups), &[]);
+		print_main_remark(gs, 0, Some(STR_REMARK_TOO_MANY_GROUPS), &[]);
 	} else {
 		gs.remark_group_names[count as usize] = Some(name);
 		gs.remark_group_count = count + 1;
@@ -88,7 +88,7 @@ pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
 	print_main_remark(
 		gs,
 		1,
-		Some(literals::str_adding_remark_group),
+		Some(literals::STR_ADDING_REMARK_GROUP),
 		&[Arg::Int(k), Arg::Text(Some(name.get()))],
 	);
 	0
@@ -102,7 +102,7 @@ pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
 /// 0x0049bbd3, with DirectPlay's reason), or a joining one's. None where
 /// all eight hold an id.
 pub fn slot_add(cx: &mut UiCx<'_>, name: &[u8], id: PlayerId, word: u32) {
-	for k in 0..slots {
+	for k in 0..SLOTS {
 		if cx.ui.net.mp_slot_words[0][k as usize] != 0 {
 			continue;
 		}
@@ -142,7 +142,7 @@ pub fn layer_is_host(gs: &GameState) -> u8 {
 
 /// (0x0047b490, mp_message_send) The message, its head and its body (the
 /// bytes past the head that its size counts), sent to `to`
-/// (`net::message::to_all`, `to_host`, `to_self` or a record 1 to 8) with
+/// (`net::message::TO_ALL`, `to_host`, `TO_SELF` or a record 1 to 8) with
 /// `flags`: its head's sender, destination and addressee set, then the
 /// layer's send. The original's HRESULT, which no caller reads, is not
 /// kept.
@@ -152,9 +152,9 @@ pub fn message_send(cx: &mut UiCx<'_>, to: i32, head: &mut MessageHead, body: &[
 	head.send_flags = flags;
 	let net = &cx.ui.net;
 	head.to_id = match to {
-		to_all => 0,
-		to_host => net.mp_host_id,
-		to_self => net.mp_local_id,
+		TO_ALL => 0,
+		TO_HOST => net.mp_host_id,
+		TO_SELF => net.mp_local_id,
 		// A record of the setup's (1 to 8), which every sender passes; one
 		// past the records another machine's message cannot name.
 		_ => net
@@ -194,7 +194,7 @@ pub fn message_next(cx: &mut UiCx<'_>, peek: u8) -> Option<Vec<u8>> {
 	}
 	if size as i32 > cx.ui.net.mp_received_most as i32 {
 		cx.ui.net.mp_received_most = size;
-		remark(cx, 1, str_mp_queue_size, &[Arg::Int(size)]);
+		remark(cx, 1, STR_MP_QUEUE_SIZE, &[Arg::Int(size)]);
 	}
 	let m = if peek == 0 {
 		received_drop_front(cx)?
@@ -209,7 +209,7 @@ pub fn message_next(cx: &mut UiCx<'_>, peek: u8) -> Option<Vec<u8>> {
 	remark(
 		cx,
 		3,
-		str_mp_received,
+		STR_MP_RECEIVED,
 		&[
 			Arg::Int(save_load(&m, 0x04)),
 			Arg::Int(save_load(&m, 0x10)),
@@ -228,7 +228,7 @@ pub fn received_initialize(cx: &mut UiCx<'_>) -> u32 {
 	q.allocator = 0;
 	q.messages.clear();
 	q.size = 0;
-	at_exit(cx, ExitDestroyer::received_destroy)
+	at_exit(cx, ExitDestroyer::ReceivedDestroy)
 }
 
 /// The deque's destructor (0x0049b060): every element dropped as the take
@@ -252,7 +252,7 @@ pub fn host_at(cx: &mut UiCx<'_>, index: i32) -> Option<usize> {
 	remark(
 		cx,
 		1,
-		str_mp_enum_host,
+		STR_MP_ENUM_HOST,
 		&[Arg::Int(index as u32), Arg::Int(shown)],
 	);
 	at
@@ -270,7 +270,7 @@ pub fn hosts_clear(cx: &mut UiCx<'_>) {
 /// (0x0049b4e0, mp_hosts_expire) The hosts found that last answered more
 /// than three enumeration intervals ago dropped.
 pub fn hosts_expire(cx: &mut UiCx<'_>) {
-	let kept = host_kept_intervals.wrapping_mul(cx.ui.net.mp_enum_interval) as i32;
+	let kept = HOST_KEPT_INTERVALS.wrapping_mul(cx.ui.net.mp_enum_interval) as i32;
 	let hosts = &mut cx.ui.net.mp_hosts;
 	let mut k = 0;
 	while k < hosts.entries.len() {
@@ -315,7 +315,7 @@ pub fn hosts_initialize(cx: &mut UiCx<'_>) -> u32 {
 	hosts.allocator = 0;
 	hosts.entries.clear();
 	hosts.size = 0;
-	at_exit(cx, ExitDestroyer::hosts_destroy)
+	at_exit(cx, ExitDestroyer::HostsDestroy)
 }
 
 /// The list's destructor (0x0049b480): its nodes freed, not their entries,
@@ -333,7 +333,7 @@ pub fn hosts_destroy(cx: &mut UiCx<'_>) {
 /// and no answer to searches. The original also clears its statics of
 /// DirectPlay's objects and buffers, which the rewrite has none of.
 pub fn layer_initialize(cx: &mut UiCx<'_>) {
-	cx.gs.multiplayer_state = LayerState::layer_none;
+	cx.gs.multiplayer_state = LayerState::LayerNone;
 	let net = &mut cx.ui.net;
 	net.mp_host_id = 0;
 	net.mp_local_id = 0;
@@ -361,11 +361,11 @@ pub fn layer_log_initialize(cx: &mut UiCx<'_>) -> u32 {
 /// (0x0049bcf0, voice_transmit_stop) The voice chat's transmission ended:
 /// voice is never ready.
 pub fn voice_transmit_stop() -> u32 {
-	hr::voice_not_initialized
+	hr::VOICE_NOT_INITIALIZED
 }
 
 /// (0x0049bda0, voice_transmit_start) The voice's transmission started:
 /// voice is never ready.
 pub fn voice_transmit_start() -> u32 {
-	hr::voice_not_initialized
+	hr::VOICE_NOT_INITIALIZED
 }

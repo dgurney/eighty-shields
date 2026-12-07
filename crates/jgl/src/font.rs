@@ -35,20 +35,20 @@ pub type FontHolderId = Handle<FontHolderObject>;
 pub mod font_flag {
 	/// Its font file is installed (slot 0x04): a new font of it (slot 0x08)
 	/// keeps the file.
-	pub const installed: u32 = 0x1;
+	pub const INSTALLED: u32 = 0x1;
 }
 
 pub mod font_slot {
 	/// (flags): destroyed, and freed for bit 0
-	pub const remove: u32 = 0x00;
+	pub const REMOVE: u32 = 0x00;
 	/// (path, face, size, style): its file installed, then create
-	pub const load: u32 = 0x04;
+	pub const LOAD: u32 = 0x04;
 	/// (face, size, style): 0, or an error
-	pub const create: u32 = 0x08;
+	pub const CREATE: u32 = 0x08;
 	/// (): its font deleted
-	pub const release: u32 = 0x0c;
+	pub const RELEASE: u32 = 0x0c;
 	/// (text, length): the text's width
-	pub const width: u32 = 0x10;
+	pub const WIDTH: u32 = 0x10;
 }
 
 /// The font's base (font_base_vtable), whose slots are all the font's:
@@ -86,18 +86,18 @@ pub type FontRef = Handle<Font>;
 
 /// The face's name as a LOGFONTA holds it, whose lfFaceName is 32 bytes:
 /// CreateFontIndirectA reads no more of the name the original copied there.
-const face_size: usize = 32;
+const FACE_SIZE: usize = 32;
 
 /// The styles' bits: bold, italic, underlined.
-const bold: u32 = 1;
-const italic: u32 = 2;
-const underlined: u32 = 4;
+const BOLD: u32 = 1;
+const ITALIC: u32 = 2;
+const UNDERLINED: u32 = 4;
 
 /// The errors: the font not made, the font file not a font. The original's
 /// for no face or path (3 and 0x10) have no counterpart, as the exe gives
 /// both.
-const not_made: u32 = 0xd;
-const not_a_font: u32 = 0x1c;
+const NOT_MADE: u32 = 0xd;
+const NOT_A_FONT: u32 = 0x1c;
 
 fn live(jgl: &mut JglState, font: FontRef) -> &mut Font {
 	jgl.fonts.get_mut(font).expect("a font in use is live")
@@ -108,11 +108,11 @@ impl Font {
 	/// holds zeroed: the bases', then its own, of `holder`'s, with no font,
 	/// its base registered in jgl's list of objects.
 	pub fn construct(jgl: &mut JglState, font: FontRef, holder: Option<FontHolderId>) {
-		live(jgl, font).vtable = civ3_base::jgl_vtable!(font_base_vtable);
+		live(jgl, font).vtable = civ3_base::jgl_vtable!(FONT_BASE_VTABLE);
 		Object::construct(jgl, ObjectRef::Font(font));
 		let f = live(jgl, font);
-		f.vtable = civ3_base::jgl_vtable!(font_vtable);
-		f.object = civ3_base::jgl_vtable!(font_object_vtable);
+		f.vtable = civ3_base::jgl_vtable!(FONT_VTABLE);
+		f.object = civ3_base::jgl_vtable!(FONT_OBJECT_VTABLE);
 		f.holder = holder;
 		f.unknown_10 = 0;
 		f.flags = 0;
@@ -134,7 +134,7 @@ impl Font {
 		}
 		f.release_font();
 		Object::destruct(jgl, ObjectRef::Font(font));
-		live(jgl, font).vtable = civ3_base::jgl_vtable!(font_base_vtable);
+		live(jgl, font).vtable = civ3_base::jgl_vtable!(FONT_BASE_VTABLE);
 	}
 
 	/// Slot 0x00 (0x1003c6f0): destroyed, and freed for bit 0 of `flags`.
@@ -186,9 +186,9 @@ impl Font {
 		// long current folder runs past; the whole path is given here.
 		full.extend_from_slice(&path[..path.len().min(0x10000)]);
 		if !civ3_render2d::text::load_file(&full) {
-			return not_a_font;
+			return NOT_A_FONT;
 		}
-		live(jgl, font).flags |= font_flag::installed;
+		live(jgl, font).flags |= font_flag::INSTALLED;
 		Self::make_font(jgl, font, face, size, style, holder)
 	}
 
@@ -206,7 +206,7 @@ impl Font {
 	) -> u32 {
 		let measuring = jgl.fonts_measuring != 0;
 		let f = live(jgl, font);
-		if f.flags & font_flag::installed == 0 {
+		if f.flags & font_flag::INSTALLED == 0 {
 			f.release_font();
 		} else {
 			let h = holder.as_deref_mut().expect("a font made has its holder");
@@ -223,17 +223,17 @@ impl Font {
 		// (OUT_TT_ONLY_PRECIS), of weight 700 for bold, and of the size as
 		// the em's height.
 		let name = civ3_base::text::until_nul(face);
-		let name = &name[..name.len().min(face_size)];
+		let name = &name[..name.len().min(FACE_SIZE)];
 		let made = civ3_render2d::text::create(
 			name,
 			size as i32,
-			style & bold != 0,
-			style & italic != 0,
-			style & underlined != 0,
+			style & BOLD != 0,
+			style & ITALIC != 0,
+			style & UNDERLINED != 0,
 		);
 		f.font = made;
 		if made == 0 {
-			return not_made;
+			return NOT_MADE;
 		}
 		// Measured where the fonts' measuring context is open (graphsy slot
 		// 0xb8); else zeros, for the TEXTMETRICA that the original's

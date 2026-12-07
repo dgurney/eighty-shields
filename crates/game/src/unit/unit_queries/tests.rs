@@ -21,7 +21,7 @@ use crate::state::{Cx, GameState};
 use crate::testing::Headless;
 use crate::unit::{TileHolders, TileUnitSlot, Unit, UnitRef};
 
-const expected: &str = include_str!("expected.txt");
+const EXPECTED: &str = include_str!("expected.txt");
 
 /// Deterministic LCG (matching the C runtime) used to populate test worlds.
 struct Draw(u32);
@@ -36,15 +36,15 @@ impl Draw {
 	}
 }
 
-const types: i32 = 16;
-const units: i32 = 24;
-const players: i32 = 4;
-const terrains: i32 = 14;
+const TYPES: i32 = 16;
+const UNITS: i32 = 24;
+const PLAYERS: i32 = 4;
+const TERRAINS: i32 = 14;
 
 fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	let mut gs = GameState::new(es);
 	let mut d = Draw(0x1234567);
-	let mut unit_types = vec![UnitType::default(); types as usize];
+	let mut unit_types = vec![UnitType::default(); TYPES as usize];
 	for r in &mut unit_types {
 		r.unit_class = d.next(3);
 		r.abilities = d.bits() & !(1 << 18);
@@ -82,24 +82,24 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	for e in &mut experience {
 		e.base_hit_points = 1 + d.next(5);
 	}
-	let mut terrain = vec![Terrain::default(); terrains as usize];
+	let mut terrain = vec![Terrain::default(); TERRAINS as usize];
 	for t in &mut terrain {
 		t.impassable = u8::from(d.next(4) == 0);
 		t.impassable_by_wheeled = d.next(2) as u8;
 	}
 	let s = &mut gs.scenario;
 	s.unit_types = Some(unit_types);
-	s.unit_type_count = types;
+	s.unit_type_count = TYPES;
 	s.experience = Some(experience);
 	s.experience_count = 4;
 	s.terrains = Some(terrain);
 	s.rules.road_movement_rate = 3;
 	s.rules.fortification_defence_bonus = 25 + d.next(50);
-	for p in 0..players as usize {
+	for p in 0..PLAYERS as usize {
 		let pl = &mut gs.players[p];
 		pl.race = p as i32;
 		pl.id = p as i32;
-		for q in 0..players as usize {
+		for q in 0..PLAYERS as usize {
 			pl.contact[q] = d.bits();
 			pl.at_war[q] = d.next(2) as u8;
 		}
@@ -122,13 +122,13 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	map.tile_count = 32;
 	map.tiles = Some(tiles);
 	let mut all = Vec::new();
-	for id in 0..units {
+	for id in 0..UNITS {
 		let u = gs.units.insert(Unit::default());
 		gs.units[u] = Unit::new(es, u);
 		all.push(u);
-		let r#type = d.next(types);
-		let mut owner = d.next(players);
-		if gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class == UnitType::sea {
+		let r#type = d.next(TYPES);
+		let mut owner = d.next(PLAYERS);
+		if gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class == UnitType::SEA {
 			owner = 0;
 		}
 		let unit = &mut gs.units[u];
@@ -164,11 +164,11 @@ fn queries_as_the_cpp_game_answers_them() {
 	let mut es = EngineState::new();
 	let (mut gs, all) = world(&mut es);
 	let mut out = String::new();
-	for t in 0..types {
+	for t in 0..TYPES {
 		let mmp = gs.scenario.unit_types.as_ref().unwrap()[t as usize].max_move_points(&gs, 0);
 		writeln!(out, "type {t} {mmp}").unwrap();
 	}
-	for id in 0..units {
+	for id in 0..UNITS {
 		let u = all[id as usize];
 		let gs = &mut *gs;
 		let (mut has, mut ign, mut imp, mut mil, mut esc) = (0u32, 0u32, 0u32, 0u32, 0u32);
@@ -177,7 +177,7 @@ fn queries_as_the_cpp_game_answers_them() {
 				has |= 1 << k;
 			}
 		}
-		for k in 0..terrains {
+		for k in 0..TERRAINS {
 			if Unit::ignores_movement_cost(gs, u, k) != 0 {
 				ign |= 1 << k;
 			}
@@ -185,12 +185,12 @@ fn queries_as_the_cpp_game_answers_them() {
 				imp |= 1 << k;
 			}
 		}
-		for p in 0..players {
+		for p in 0..PLAYERS {
 			if Unit::owner_on_military_map_of(gs, u, p) {
 				mil |= 1 << p;
 			}
 		}
-		for k in -1..units {
+		for k in -1..UNITS {
 			if gs.units[u].has_escorter(k) {
 				esc |= 1 << (k + 1);
 			}
@@ -202,8 +202,8 @@ fn queries_as_the_cpp_game_answers_them() {
 			write!(walk, "{e}@{cursor},").unwrap();
 			e = gs.units[u].next_escorter(&mut cursor, false);
 		}
-		let next = all[((id + 1) % units) as usize];
-		let seventh = all[((id + 7) % units) as usize];
+		let next = all[((id + 1) % UNITS) as usize];
+		let seventh = all[((id + 7) % UNITS) as usize];
 		writeln!(
 			out,
 			"unit {id} has={has:08x} mmp={} mhp={} att={} def={} ml={} move={} leader={} sci={} cost={},{} tele={} \
@@ -234,9 +234,9 @@ fn queries_as_the_cpp_game_answers_them() {
 		)
 		.unwrap();
 	}
-	for id in 0..units {
+	for id in 0..UNITS {
 		let u = all[id as usize];
-		let other = (id % 5 != 0).then(|| all[((id * 7) % units) as usize]);
+		let other = (id % 5 != 0).then(|| all[((id * 7) % UNITS) as usize]);
 		let set = Unit::set_opponent(&mut gs, u, other);
 		let got = Unit::get_opponent(&gs, u).map_or(-1, |g| gs.units[g].id);
 		Unit::skip_turn(&mut gs, u);
@@ -276,7 +276,7 @@ fn queries_as_the_cpp_game_answers_them() {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	for id in 0..units {
+	for id in 0..UNITS {
 		let u = all[id as usize];
 		let owner = cx.gs.units[u].owner;
 		Player::name_leader(&mut cx, owner, u);
@@ -290,10 +290,10 @@ fn queries_as_the_cpp_game_answers_them() {
 		)
 		.unwrap();
 	}
-	for id in 0..units {
+	for id in 0..UNITS {
 		let u = all[id as usize];
 		cx.gs.units[u].unknown_24d = u8::from(id % 3 == 0);
-		if cx.gs.units[u].state == Unit::go_to {
+		if cx.gs.units[u].state == Unit::GO_TO {
 			continue;
 		}
 		let unit = &mut cx.gs.units[u];
@@ -320,9 +320,9 @@ fn queries_as_the_cpp_game_answers_them() {
 		)
 		.unwrap();
 	}
-	for id in 0..units {
+	for id in 0..UNITS {
 		let u = all[id as usize];
-		if cx.gs.units[u].state == Unit::go_to || cx.gs.units[u].group_move != 0 {
+		if cx.gs.units[u].state == Unit::GO_TO || cx.gs.units[u].group_move != 0 {
 			continue;
 		}
 		cx.gs.units[u].target_x = 5;
@@ -342,7 +342,7 @@ fn queries_as_the_cpp_game_answers_them() {
 		)
 		.unwrap();
 	}
-	for id in 0..units {
+	for id in 0..UNITS {
 		let mut walk = String::new();
 		let mut cursor = 0;
 		let unit = &mut cx.gs.units[all[id as usize]];
@@ -353,13 +353,13 @@ fn queries_as_the_cpp_game_answers_them() {
 		}
 		writeln!(out, "escorters {id} {walk}").unwrap();
 	}
-	for (line, (got, want)) in out.lines().zip(expected.lines()).enumerate() {
+	for (line, (got, want)) in out.lines().zip(EXPECTED.lines()).enumerate() {
 		assert_eq!(got, want, "line {}", line + 1);
 	}
-	assert_eq!(out.lines().count(), expected.lines().count());
+	assert_eq!(out.lines().count(), EXPECTED.lines().count());
 }
 
-const expected_armies: &str = include_str!("expected_armies.txt");
+const EXPECTED_ARMIES: &str = include_str!("expected_armies.txt");
 
 /// Builds a second test world with multi-type armies, a loaded transport on
 /// growing tile unit chains (initial capacity 8), and an east-west wrapping map
@@ -367,10 +367,10 @@ const expected_armies: &str = include_str!("expected_armies.txt");
 /// sight, per-player visibility, amphibious unloading, neighbour ownership, and
 /// corner base terrains.
 fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
-	const army_types: i32 = 10;
+	const ARMY_TYPES: i32 = 10;
 	let mut gs = GameState::new(es);
 	let mut d = Draw(0x2468ace);
-	let mut unit_types = vec![UnitType::default(); army_types as usize];
+	let mut unit_types = vec![UnitType::default(); ARMY_TYPES as usize];
 	for (t, r) in unit_types.iter_mut().enumerate() {
 		let abilities = d.bits() & !(1 << 18);
 		r.abilities = if t == 6 || t == 7 {
@@ -379,9 +379,9 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 			abilities
 		};
 		r.unit_class = if t == 8 {
-			UnitType::sea
+			UnitType::SEA
 		} else {
-			UnitType::land
+			UnitType::LAND
 		};
 		r.attack = d.next(8);
 		r.defence = d.next(8);
@@ -399,25 +399,25 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	for e in &mut experience {
 		e.base_hit_points = 1 + d.next(5);
 	}
-	let mut terrain = vec![Terrain::default(); terrains as usize];
+	let mut terrain = vec![Terrain::default(); TERRAINS as usize];
 	for t in &mut terrain {
 		t.impassable = u8::from(d.next(5) == 0);
 		t.impassable_by_wheeled = d.next(2) as u8;
 	}
 	let s = &mut gs.scenario;
 	s.unit_types = Some(unit_types);
-	s.unit_type_count = army_types;
+	s.unit_type_count = ARMY_TYPES;
 	s.experience = Some(experience);
 	s.experience_count = 4;
 	s.terrains = Some(terrain);
-	s.terrain_count = terrains;
+	s.terrain_count = TERRAINS;
 	s.rules.road_movement_rate = 3;
 	s.rules.fortification_defence_bonus = 50;
-	for p in 0..players as usize {
+	for p in 0..PLAYERS as usize {
 		let pl = &mut gs.players[p];
 		pl.race = p as i32;
 		pl.id = p as i32;
-		for q in 0..players as usize {
+		for q in 0..PLAYERS as usize {
 			pl.contact[q] = d.bits();
 			pl.at_war[q] = d.next(2) as u8;
 		}
@@ -431,7 +431,7 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		let r#type = d.next(14) as u32;
 		let base = d.next(14) as u32;
 		let t = &mut gs.tiles[tile];
-		t.flags[Tile::terrain] = r#type << 12 | base << 8;
+		t.flags[Tile::TERRAIN] = r#type << 12 | base << 8;
 		t.landmass = d.next(3) as i16;
 		t.territory = d.next(4) as u8;
 		t.sight_mask = d.bits();
@@ -441,7 +441,7 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	let map = &mut gs.scenario.map;
 	map.width = 8;
 	map.height = 8;
-	map.wrap_flags = Map::wraps_x;
+	map.wrap_flags = Map::WRAPS_X;
 	map.tile_count = 32;
 	map.tiles = Some(tiles);
 	let list = &mut gs.tile_units;
@@ -455,12 +455,12 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	for id in 0..30 {
 		let u = gs.units.insert(Unit::default());
 		gs.units[u] = Unit::new(es, u);
-		let r#type = d.next(army_types);
+		let r#type = d.next(ARMY_TYPES);
 		let class = gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class;
-		let owner = if class == UnitType::sea {
+		let owner = if class == UnitType::SEA {
 			0
 		} else {
-			d.next(players)
+			d.next(PLAYERS)
 		};
 		let unit = &mut gs.units[u];
 		unit.id = id;
@@ -476,7 +476,7 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		unit.status = d.bits() & 0x1ff;
 		unit.container = -1;
 		unit.escortee = -1;
-		let land = class == UnitType::land && r#type != 6 && r#type != 7;
+		let land = class == UnitType::LAND && r#type != 6 && r#type != 7;
 		if land && d.next(2) == 0 {
 			for (c, &holder) in all.iter().enumerate() {
 				let h = &gs.units[holder];
@@ -524,7 +524,7 @@ fn army_queries_as_the_cpp_game_answers_them() {
 				has |= 1 << k;
 			}
 		}
-		for k in 0..terrains {
+		for k in 0..TERRAINS {
 			if Unit::ignores_movement_cost(gs, u, k) != 0 {
 				ign |= 1 << k;
 			}
@@ -540,7 +540,7 @@ fn army_queries_as_the_cpp_game_answers_them() {
 				see |= 1 << k;
 			}
 		}
-		for p in -1..players {
+		for p in -1..PLAYERS {
 			if Unit::is_visible_to(gs, u, p, 1) {
 				vis |= 1 << (p + 1);
 			}
@@ -590,8 +590,8 @@ fn army_queries_as_the_cpp_game_answers_them() {
 		}
 		writeln!(out).unwrap();
 	}
-	for (line, (got, want)) in out.lines().zip(expected_armies.lines()).enumerate() {
+	for (line, (got, want)) in out.lines().zip(EXPECTED_ARMIES.lines()).enumerate() {
 		assert_eq!(got, want, "line {}", line + 1);
 	}
-	assert_eq!(out.lines().count(), expected_armies.lines().count());
+	assert_eq!(out.lines().count(), EXPECTED_ARMIES.lines().count());
 }

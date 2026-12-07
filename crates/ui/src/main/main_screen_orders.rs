@@ -53,7 +53,7 @@ pub(crate) fn target_under_mouse(cx: &mut UiCx<'_>, id: WindowId) {
 	}
 	MainScreen::mode_target(cx, id, tile_x, tile_y);
 	let mode = screen(cx, id).mode;
-	if mode != 0 && mode != MainScreen::mode_7f00 {
+	if mode != 0 && mode != MainScreen::MODE_7F00 {
 		MainScreen::mode_path(cx, id);
 	}
 }
@@ -148,7 +148,7 @@ impl MainScreen {
 		if mode != 0 {
 			set_cursor_image(cx, id, mode, x, y);
 		} else {
-			Window::set_cursor(cx, id, MainScreen::mode_7f00);
+			Window::set_cursor(cx, id, MainScreen::MODE_7F00);
 		}
 		cursor_update(cx);
 	}
@@ -175,7 +175,7 @@ impl MainScreen {
 			let s = screen_mut(cx, id);
 			s.mode = 0;
 			s.mode_5 = 0;
-			Window::set_cursor(cx, id, MainScreen::mode_7f00);
+			Window::set_cursor(cx, id, MainScreen::MODE_7F00);
 			cursor_update(cx);
 		}
 		screen_mut(cx, id).unknown_4ed4 = -1;
@@ -249,7 +249,7 @@ impl MainScreen {
 				let (x, y) = (hot_x(cx, mode), hot_y(cx, mode));
 				set_cursor_image(cx, id, mode, x, y);
 			} else {
-				Window::set_cursor(cx, id, MainScreen::mode_7f00);
+				Window::set_cursor(cx, id, MainScreen::MODE_7F00);
 			}
 			cursor_update(cx);
 		}

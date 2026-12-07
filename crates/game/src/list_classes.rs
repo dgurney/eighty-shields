@@ -18,69 +18,69 @@ use crate::tile::{MapBuilding, MapBuildingRef};
 
 // The items' identities.
 /// 0x00669058
-pub const list_item_vtable: Vtable = vtable!(list_item_vtable);
+pub const LIST_ITEM_VTABLE: Vtable = vtable!(LIST_ITEM_VTABLE);
 /// 0x00668fa0
-pub const city_base_item_vtable: Vtable = vtable!(city_base_item_vtable);
+pub const CITY_BASE_ITEM_VTABLE: Vtable = vtable!(CITY_BASE_ITEM_VTABLE);
 /// 0x0066dc70
-pub const city_item_vtable: Vtable = vtable!(city_item_vtable);
+pub const CITY_ITEM_VTABLE: Vtable = vtable!(CITY_ITEM_VTABLE);
 /// 0x0066fad8
-pub const unit_base_item_vtable: Vtable = vtable!(unit_base_item_vtable);
+pub const UNIT_BASE_ITEM_VTABLE: Vtable = vtable!(UNIT_BASE_ITEM_VTABLE);
 /// 0x0066dce8
-pub const unit_item_vtable: Vtable = vtable!(unit_item_vtable);
+pub const UNIT_ITEM_VTABLE: Vtable = vtable!(UNIT_ITEM_VTABLE);
 /// 0x00669070
-pub const citizen_item_vtable: Vtable = vtable!(citizen_item_vtable);
+pub const CITIZEN_ITEM_VTABLE: Vtable = vtable!(CITIZEN_ITEM_VTABLE);
 /// 0x00670508
-pub const continent_item_vtable: Vtable = vtable!(continent_item_vtable);
+pub const CONTINENT_ITEM_VTABLE: Vtable = vtable!(CONTINENT_ITEM_VTABLE);
 /// 0x00670314
-pub const colony_item_vtable: Vtable = vtable!(colony_item_vtable);
+pub const COLONY_ITEM_VTABLE: Vtable = vtable!(COLONY_ITEM_VTABLE);
 /// 0x0067032c
-pub const airfield_item_vtable: Vtable = vtable!(airfield_item_vtable);
+pub const AIRFIELD_ITEM_VTABLE: Vtable = vtable!(AIRFIELD_ITEM_VTABLE);
 /// 0x00670344
-pub const outpost_item_vtable: Vtable = vtable!(outpost_item_vtable);
+pub const OUTPOST_ITEM_VTABLE: Vtable = vtable!(OUTPOST_ITEM_VTABLE);
 /// 0x0067035c
-pub const radar_tower_item_vtable: Vtable = vtable!(radar_tower_item_vtable);
+pub const RADAR_TOWER_ITEM_VTABLE: Vtable = vtable!(RADAR_TOWER_ITEM_VTABLE);
 /// 0x006702fc
-pub const victory_location_item_vtable: Vtable = vtable!(victory_location_item_vtable);
+pub const VICTORY_LOCATION_ITEM_VTABLE: Vtable = vtable!(VICTORY_LOCATION_ITEM_VTABLE);
 
 // The lists' identities.
 /// 0x00669040
-pub const citizens_list_vtable: Vtable = vtable!(citizens_list_vtable);
+pub const CITIZENS_LIST_VTABLE: Vtable = vtable!(CITIZENS_LIST_VTABLE);
 /// 0x0066a668
-pub const landmass_list_vtable: Vtable = vtable!(landmass_list_vtable);
+pub const LANDMASS_LIST_VTABLE: Vtable = vtable!(LANDMASS_LIST_VTABLE);
 /// 0x0066cad0
-pub const city_id_list_vtable: Vtable = vtable!(city_id_list_vtable);
+pub const CITY_ID_LIST_VTABLE: Vtable = vtable!(CITY_ID_LIST_VTABLE);
 /// 0x0066cad4
-pub const colony_id_list_vtable: Vtable = vtable!(colony_id_list_vtable);
+pub const COLONY_ID_LIST_VTABLE: Vtable = vtable!(COLONY_ID_LIST_VTABLE);
 /// 0x0066cad8
-pub const airbase_id_list_vtable: Vtable = vtable!(airbase_id_list_vtable);
+pub const AIRBASE_ID_LIST_VTABLE: Vtable = vtable!(AIRBASE_ID_LIST_VTABLE);
 /// 0x0066cadc
-pub const radar_tower_id_list_vtable: Vtable = vtable!(radar_tower_id_list_vtable);
+pub const RADAR_TOWER_ID_LIST_VTABLE: Vtable = vtable!(RADAR_TOWER_ID_LIST_VTABLE);
 /// 0x0066cae0
-pub const outpost_id_list_vtable: Vtable = vtable!(outpost_id_list_vtable);
+pub const OUTPOST_ID_LIST_VTABLE: Vtable = vtable!(OUTPOST_ID_LIST_VTABLE);
 /// 0x0066cae4
-pub const victory_location_id_list_vtable: Vtable = vtable!(victory_location_id_list_vtable);
+pub const VICTORY_LOCATION_ID_LIST_VTABLE: Vtable = vtable!(VICTORY_LOCATION_ID_LIST_VTABLE);
 /// 0x0066cae8
-pub const unit_id_list_vtable: Vtable = vtable!(unit_id_list_vtable);
+pub const UNIT_ID_LIST_VTABLE: Vtable = vtable!(UNIT_ID_LIST_VTABLE);
 /// 0x0066f8e0
-pub const deferred_deletions_vtable: Vtable = vtable!(deferred_deletions_vtable);
+pub const DEFERRED_DELETIONS_VTABLE: Vtable = vtable!(DEFERRED_DELETIONS_VTABLE);
 /// 0x00666ac4
-pub const triple_node_vtable: Vtable = vtable!(triple_node_vtable);
+pub const TRIPLE_NODE_VTABLE: Vtable = vtable!(TRIPLE_NODE_VTABLE);
 /// 0x00666ac0
-pub const triple_list_vtable: Vtable = vtable!(triple_list_vtable);
+pub const TRIPLE_LIST_VTABLE: Vtable = vtable!(TRIPLE_LIST_VTABLE);
 /// 0x00666b34
-pub const unit_id_node_vtable: Vtable = vtable!(unit_id_node_vtable);
+pub const UNIT_ID_NODE_VTABLE: Vtable = vtable!(UNIT_ID_NODE_VTABLE);
 /// 0x00666b2c
-pub const unit_ids_vtable: Vtable = vtable!(unit_ids_vtable);
+pub const UNIT_IDS_VTABLE: Vtable = vtable!(UNIT_IDS_VTABLE);
 /// 0x00666b30
-pub const ring_vtable: Vtable = vtable!(ring_vtable);
+pub const RING_VTABLE: Vtable = vtable!(RING_VTABLE);
 /// 0x0066d4fc
-pub const history_turn_vtable: Vtable = vtable!(history_turn_vtable);
+pub const HISTORY_TURN_VTABLE: Vtable = vtable!(HISTORY_TURN_VTABLE);
 /// 0x0066caec
-pub const tile_units_vtable: Vtable = vtable!(tile_units_vtable);
+pub const TILE_UNITS_VTABLE: Vtable = vtable!(TILE_UNITS_VTABLE);
 /// 0x0066cc14
-pub const player_hash_base_vtable: Vtable = vtable!(player_hash_base_vtable);
+pub const PLAYER_HASH_BASE_VTABLE: Vtable = vtable!(PLAYER_HASH_BASE_VTABLE);
 /// 0x0066dc1c
-pub const player_hash_vtable: Vtable = vtable!(player_hash_vtable);
+pub const PLAYER_HASH_VTABLE: Vtable = vtable!(PLAYER_HASH_VTABLE);
 
 /// CityBase's slot 0 (`city_base_item_vtable`), which is never called on a
 /// live city because the base vtable is only installed during construction.
@@ -171,12 +171,12 @@ impl MapBuilding {
 	/// vtable.
 	pub fn delete_with(cx: &mut Cx<'_>, building: MapBuildingRef, flags: u32) {
 		match cx.gs.map_buildings[building].item_vtable {
-			v if v == colony_item_vtable => MapBuilding::colony_delete_with(cx, building, flags),
-			v if v == airfield_item_vtable => {
+			v if v == COLONY_ITEM_VTABLE => MapBuilding::colony_delete_with(cx, building, flags),
+			v if v == AIRFIELD_ITEM_VTABLE => {
 				MapBuilding::airfield_delete_with(cx, building, flags)
 			}
-			v if v == outpost_item_vtable => MapBuilding::outpost_delete_with(cx, building, flags),
-			v if v == radar_tower_item_vtable => {
+			v if v == OUTPOST_ITEM_VTABLE => MapBuilding::outpost_delete_with(cx, building, flags),
+			v if v == RADAR_TOWER_ITEM_VTABLE => {
 				MapBuilding::radar_tower_delete_with(cx, building, flags)
 			}
 			_ => MapBuilding::victory_location_delete_with(cx, building, flags),

@@ -132,34 +132,34 @@ pub struct CivilopediaEntry {
 }
 
 impl CivilopediaEntry {
-	pub const size: u32 = 0x12c;
+	pub const SIZE: u32 = 0x12c;
 
 	// What it is an entry of. The sections' heads are entries too: a
 	// section's (which lists its entries), one of the three kinds of
 	// resources' (under the resources' section) and the main one's (which
 	// lists the sections).
-	pub const concept_kind: i32 = 0x0;
-	pub const bonus_resource: i32 = 0x1;
-	pub const luxury_resource: i32 = 0x2;
-	pub const strategic_resource: i32 = 0x3;
-	pub const government: i32 = 0x4;
-	pub const improvement: i32 = 0x5;
-	pub const tech: i32 = 0x6;
-	pub const worker_job: i32 = 0x7;
-	pub const terrain: i32 = 0x8;
-	pub const unit: i32 = 0x9;
-	pub const great_wonder: i32 = 0xa;
-	pub const small_wonder: i32 = 0xb;
-	pub const civilization: i32 = 0xc;
-	pub const section: i32 = 0xd;
-	pub const resource_section: i32 = 0xe;
-	pub const main_section: i32 = 0xf;
-	pub const invalid: i32 = 0x10;
+	pub const CONCEPT_KIND: i32 = 0x0;
+	pub const BONUS_RESOURCE: i32 = 0x1;
+	pub const LUXURY_RESOURCE: i32 = 0x2;
+	pub const STRATEGIC_RESOURCE: i32 = 0x3;
+	pub const GOVERNMENT: i32 = 0x4;
+	pub const IMPROVEMENT: i32 = 0x5;
+	pub const TECH: i32 = 0x6;
+	pub const WORKER_JOB: i32 = 0x7;
+	pub const TERRAIN: i32 = 0x8;
+	pub const UNIT: i32 = 0x9;
+	pub const GREAT_WONDER: i32 = 0xa;
+	pub const SMALL_WONDER: i32 = 0xb;
+	pub const CIVILIZATION: i32 = 0xc;
+	pub const SECTION: i32 = 0xd;
+	pub const RESOURCE_SECTION: i32 = 0xe;
+	pub const MAIN_SECTION: i32 = 0xf;
+	pub const INVALID: i32 = 0x10;
 
 	pub fn is_section(&self) -> bool {
-		self.kind == Self::section
-			|| self.kind == Self::resource_section
-			|| self.kind == Self::main_section
+		self.kind == Self::SECTION
+			|| self.kind == Self::RESOURCE_SECTION
+			|| self.kind == Self::MAIN_SECTION
 	}
 }
 
@@ -458,35 +458,35 @@ pub struct Civilopedia {
 }
 
 impl Civilopedia {
-	pub const size: u32 = 0x917c;
+	pub const SIZE: u32 = 0x917c;
 
 	// The sections, by number.
-	pub const main: u32 = 0;
-	pub const tribes: u32 = 1;
-	pub const advances: u32 = 2;
-	pub const great_wonders: u32 = 3;
-	pub const small_wonders: u32 = 4;
-	pub const improvements: u32 = 5;
-	pub const governments: u32 = 6;
-	pub const units: u32 = 7;
-	pub const worker_jobs: u32 = 8;
-	pub const terrains: u32 = 9;
-	pub const resources: u32 = 10;
-	pub const concepts: u32 = 11;
-	pub const everything: u32 = 12;
-	pub const bonus_resources: u32 = 13;
-	pub const luxury_resources: u32 = 14;
-	pub const strategic_resources: u32 = 15;
-	pub const all_resources: u32 = 16;
+	pub const MAIN: u32 = 0;
+	pub const TRIBES: u32 = 1;
+	pub const ADVANCES: u32 = 2;
+	pub const GREAT_WONDERS: u32 = 3;
+	pub const SMALL_WONDERS: u32 = 4;
+	pub const IMPROVEMENTS: u32 = 5;
+	pub const GOVERNMENTS: u32 = 6;
+	pub const UNITS: u32 = 7;
+	pub const WORKER_JOBS: u32 = 8;
+	pub const TERRAINS: u32 = 9;
+	pub const RESOURCES: u32 = 10;
+	pub const CONCEPTS: u32 = 11;
+	pub const EVERYTHING: u32 = 12;
+	pub const BONUS_RESOURCES: u32 = 13;
+	pub const LUXURY_RESOURCES: u32 = 14;
+	pub const STRATEGIC_RESOURCES: u32 = 15;
+	pub const ALL_RESOURCES: u32 = 16;
 
 	// Its buttons' ids.
-	pub const close_id: i32 = 0;
-	pub const next_id: i32 = 1;
-	pub const back_id: i32 = 2;
-	pub const up_id: i32 = 3;
-	pub const forward_id: i32 = 4;
-	pub const backward_id: i32 = 5;
-	pub const more_id: i32 = 6;
+	pub const CLOSE_ID: i32 = 0;
+	pub const NEXT_ID: i32 = 1;
+	pub const BACK_ID: i32 = 2;
+	pub const UP_ID: i32 = 3;
+	pub const FORWARD_ID: i32 = 4;
+	pub const BACKWARD_ID: i32 = 5;
+	pub const MORE_ID: i32 = 6;
 
 	/// The entry at `i`: a pointer of the entries' array.
 	#[track_caller]
@@ -517,7 +517,7 @@ impl Civilopedia {
 
 	/// The place of the head of section `number` (Section).
 	pub fn section(&self, number: u32) -> i32 {
-		self.link(CivilopediaEntry::section, number as i32)
+		self.link(CivilopediaEntry::SECTION, number as i32)
 	}
 }
 

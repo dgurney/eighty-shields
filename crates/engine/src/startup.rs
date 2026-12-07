@@ -80,7 +80,7 @@ pub fn engine_ui_init<O: SurfaceOwner>(
 /// The engine's holders of jgl's objects as graphsy's release finds them
 /// (`engine_release_jgl`): its fonts and palettes, by the identities they
 /// give their jgl objects. Its surfaces and sprites give one identity for
-/// all (`pcx::surface_holder`, `flc::sprite_holder`) and find their jgl
+/// all (`pcx::SURFACE_HOLDER`, `flc::sprite_holder`) and find their jgl
 /// objects gone where they next look, so none is found for them.
 pub struct EngineHolders<'a> {
 	pub fonts: &'a mut civ3_base::Arena<crate::drawing::DrawingFont>,

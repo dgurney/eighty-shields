@@ -26,7 +26,7 @@ civ3_base::pointer_layout!(CheckBoxChange);
 /// its original function: the popups' answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CheckBoxChoose {
-	popup_answer_checked,
+	PopupAnswerChecked,
 }
 civ3_base::pointer_layout!(CheckBoxChoose);
 
@@ -88,7 +88,7 @@ pub struct CheckBox {
 }
 
 impl CheckBox {
-	pub const size: u32 = 0x694;
+	pub const SIZE: u32 = 0x694;
 }
 
 impl WindowClass for CheckBox {

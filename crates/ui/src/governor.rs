@@ -36,7 +36,7 @@ pub struct GovernorPicker {
 }
 
 impl GovernorPicker {
-	pub const size: u32 = 0x34c0;
+	pub const SIZE: u32 = 0x34c0;
 }
 
 /// `civ3::Governor` (constructor 0x0053ab00; vtables governor_vtable,
@@ -101,51 +101,51 @@ pub struct Governor {
 }
 
 impl Governor {
-	pub const size: u32 = 0x943d8;
+	pub const SIZE: u32 = 0x943d8;
 
 	/// The rows of each tab, and the columns of each row: its choice and
 	/// the cities that it applies to.
-	pub const general_rows: i32 = 7;
-	pub const production_rows: i32 = 15;
+	pub const GENERAL_ROWS: i32 = 7;
+	pub const PRODUCTION_ROWS: i32 = 15;
 
 	// Governor::Tab: `hover_tab`'s values.
-	pub const no_tab: i32 = 0;
-	pub const general_tab: i32 = 1;
-	pub const production_tab: i32 = 2;
+	pub const NO_TAB: i32 = 0;
+	pub const GENERAL_TAB: i32 = 1;
+	pub const PRODUCTION_TAB: i32 = 2;
 
 	// Governor::Hover: `hover_button`'s values.
-	pub const no_button: i32 = 0;
-	pub const ok_button: i32 = 1;
-	pub const close_button: i32 = 2;
+	pub const NO_BUTTON: i32 = 0;
+	pub const OK_BUTTON: i32 = 1;
+	pub const CLOSE_BUTTON: i32 = 2;
 
 	// Governor::Scope: the cities a row applies to, the cities column's
 	// choices.
-	pub const this_city: i32 = 0;
-	pub const all_cities: i32 = 1;
-	pub const continental_cities: i32 = 2;
+	pub const THIS_CITY: i32 = 0;
+	pub const ALL_CITIES: i32 = 1;
+	pub const CONTINENTAL_CITIES: i32 = 2;
 
 	// Governor::Build: the Production tab's choices.
-	pub const never: i32 = 0;
-	pub const sometimes: i32 = 1;
-	pub const often: i32 = 2;
+	pub const NEVER: i32 = 0;
+	pub const SOMETIMES: i32 = 1;
+	pub const OFTEN: i32 = 2;
 
 	// Governor::Text: the lines of #GOVERNOR_WIN that the dialog shows, by
 	// their index.
-	pub const title: u32 = 0;
-	pub const general_title: u32 = 1;
-	pub const production_title: u32 = 2;
-	pub const first_setting: u32 = 3;
-	pub const first_kind: u32 = 10;
-	pub const never_text: u32 = 25;
-	pub const sometimes_text: u32 = 26;
-	pub const often_text: u32 = 27;
-	pub const this_city_text: u32 = 28;
-	pub const all_cities_text: u32 = 29;
-	pub const continental_text: u32 = 30;
-	pub const in_text: u32 = 34;
-	pub const no_text: u32 = 35;
-	pub const yes_text: u32 = 36;
-	pub const text_count: u32 = 37;
+	pub const TITLE: u32 = 0;
+	pub const GENERAL_TITLE: u32 = 1;
+	pub const PRODUCTION_TITLE: u32 = 2;
+	pub const FIRST_SETTING: u32 = 3;
+	pub const FIRST_KIND: u32 = 10;
+	pub const NEVER_TEXT: u32 = 25;
+	pub const SOMETIMES_TEXT: u32 = 26;
+	pub const OFTEN_TEXT: u32 = 27;
+	pub const THIS_CITY_TEXT: u32 = 28;
+	pub const ALL_CITIES_TEXT: u32 = 29;
+	pub const CONTINENTAL_TEXT: u32 = 30;
+	pub const IN_TEXT: u32 = 34;
+	pub const NO_TEXT: u32 = 35;
+	pub const YES_TEXT: u32 = 36;
+	pub const TEXT_COUNT: u32 = 37;
 }
 
 /// A governor's picker held by value, made with its holder.

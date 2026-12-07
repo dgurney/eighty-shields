@@ -25,9 +25,8 @@ pub mod spins {
 	/// The proven spins.
 	pub struct Proven;
 
-	#[allow(non_upper_case_globals)]
 	impl Proven {
-		pub const credits_run_tick: Spin = Spin(0x004f_8a96);
+		pub const CREDITS_RUN_TICK: Spin = Spin(0x004f_8a96);
 	}
 }
 
@@ -49,9 +48,8 @@ pub mod rounds {
 	/// The proven rounds.
 	pub struct Proven;
 
-	#[allow(non_upper_case_globals)]
 	impl Proven {
-		pub const rank_view_show_round: Round = Round(0x0058_968b);
-		pub const victory_screen_show_round: Round = Round(0x005c_e88b);
+		pub const RANK_VIEW_SHOW_ROUND: Round = Round(0x0058_968b);
+		pub const VICTORY_SCREEN_SHOW_ROUND: Round = Round(0x005c_e88b);
 	}
 }

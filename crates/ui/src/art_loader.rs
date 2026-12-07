@@ -59,7 +59,7 @@ impl Art {
 	/// engine's list: the reader's result.
 	pub fn read(&mut self, cx: &mut UiCx<'_>, path: &[u8]) -> u32 {
 		self.surface
-			.read_pcx(cx, cstr::view(path), None, 0, 0x100, Surface::from_list)
+			.read_pcx(cx, cstr::view(path), None, 0, 0x100, Surface::FROM_LIST)
 	}
 
 	/// Its colours 0xfd to 0xff made transparent.

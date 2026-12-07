@@ -26,7 +26,7 @@ pub struct DropList {
 }
 
 impl DropList {
-	pub const size: u32 = 0x6dc;
+	pub const SIZE: u32 = 0x6dc;
 }
 
 impl WindowClass for DropList {

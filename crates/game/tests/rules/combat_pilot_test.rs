@@ -11,8 +11,8 @@ use civ3_game::unit::{Unit, UnitRef};
 
 use crate::harness::{Harness, Record, TestEntry, rule_test};
 
-const seed: u32 = 0x1234_5678;
-const unit_attacked: u32 = 0x04;
+const SEED: u32 = 0x1234_5678;
+const UNIT_ATTACKED: u32 = 0x04;
 
 pub fn find_first_unit(
 	gs: &GameState,
@@ -31,7 +31,7 @@ fn record_odds(
 	bombarding: bool,
 	ignore_bonuses: bool,
 ) {
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let result = Fighter::odds(&mut h.gs, attacker, defender, bombarding, ignore_bonuses);
 	let rec = Record::new().add("odds", result).hex("rng", h.game_rng());
 	h.check(name, rec);
@@ -95,7 +95,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	// Fortification bonus requires moves_left > 0 on land.
 	let saved_state = h.gs.units[city_defender].state;
 	let saved_moves = h.gs.units[city_defender].moves_used;
-	h.gs.units[city_defender].state = Unit::fortified;
+	h.gs.units[city_defender].state = Unit::FORTIFIED;
 	h.gs.units[city_defender].moves_used = 0;
 	record_odds(
 		h,
@@ -220,7 +220,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let amphib = find_first_unit(gs, |gs, u| {
 		let unit = &gs.units[u];
 		unit.owner == 1
-			&& Unit::has_ability(gs, u, UnitType::amphibious as i32)
+			&& Unit::has_ability(gs, u, UnitType::AMPHIBIOUS as i32)
 			&& gs.tiles[tile_at(gs, unit.x, unit.y)].is_water() != 0
 	});
 	let shore_def = find_first_unit(gs, |gs, u| {
@@ -234,10 +234,10 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let (amphib, shore_def) = (amphib.unwrap(), shore_def.unwrap());
 
 	// Fresh amphibious attack (+25% attack bonus).
-	h.gs.units[amphib].status &= !unit_attacked;
+	h.gs.units[amphib].status &= !UNIT_ATTACKED;
 	record_odds(h, "amphibious_fresh", amphib, shore_def, false, false);
 	// Already attacked with blitz ability (keeps +25% bonus).
-	h.gs.units[amphib].status |= unit_attacked;
+	h.gs.units[amphib].status |= UNIT_ATTACKED;
 	record_odds(
 		h,
 		"amphibious_attacked_with_blitz",
@@ -250,7 +250,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let amphib_type = h.gs.units[amphib].r#type;
 	let types = h.gs.scenario.unit_types.as_mut().unwrap();
 	let saved_abilities = types[amphib_type as usize].abilities;
-	types[amphib_type as usize].abilities = saved_abilities & !(1u32 << UnitType::blitz);
+	types[amphib_type as usize].abilities = saved_abilities & !(1u32 << UnitType::BLITZ);
 	record_odds(
 		h,
 		"amphibious_attacked_no_blitz",
@@ -319,11 +319,11 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let gs = &*h.gs;
 	let jet = find_first_unit(gs, |gs, u| {
 		let t = unit_type(gs, u);
-		gs.units[u].owner > 1 && t.unit_class == UnitType::air && t.attack > 0
+		gs.units[u].owner > 1 && t.unit_class == UnitType::AIR && t.attack > 0
 	});
 	let bomber = find_first_unit(gs, |gs, u| {
 		let t = unit_type(gs, u);
-		gs.units[u].owner == 1 && t.unit_class == UnitType::air && t.bombard_strength > 0
+		gs.units[u].owner == 1 && t.unit_class == UnitType::AIR && t.bombard_strength > 0
 	});
 	h.require(
 		jet.is_some() && bomber.is_some(),
@@ -349,7 +349,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		};
 		if gs.units[u].owner != 1
 			|| gs.units[u].container != -1
-			|| Unit::has_ability(gs, u, UnitType::army as i32)
+			|| Unit::has_ability(gs, u, UnitType::ARMY as i32)
 		{
 			continue;
 		}
@@ -398,7 +398,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		false,
 		false,
 	);
-	h.gs.units[army].state = Unit::fortified;
+	h.gs.units[army].state = Unit::FORTIFIED;
 	h.gs.units[army].moves_used = 0;
 	record_odds(
 		h,

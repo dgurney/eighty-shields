@@ -12,11 +12,11 @@ use crate::state::UiCx;
 
 // The yields' icons, among the domestic advisor's: none, shields, commerce
 // and food, and the three highlighted.
-const no_yield_icon: u32 = 4;
-const shield_icon: u32 = 12;
-const commerce_icon: u32 = 13;
-const food_icon: u32 = 14;
-const highlighted: u32 = 7;
+const NO_YIELD_ICON: u32 = 4;
+const SHIELD_ICON: u32 = 12;
+const COMMERCE_ICON: u32 = 13;
+const FOOD_ICON: u32 = 14;
+const HIGHLIGHTED: u32 = 7;
 
 /// A domestic advisor's icon: the city screen's icons from its second
 /// (`domestic_icons`).
@@ -69,11 +69,11 @@ pub fn draw_tile_yields(
 	};
 	let total = food + shields + commerce;
 	let (food_sprite, shield_sprite, commerce_sprite) = (
-		yield_icon(cx, food_icon),
-		yield_icon(cx, shield_icon),
-		yield_icon(cx, commerce_icon),
+		yield_icon(cx, FOOD_ICON),
+		yield_icon(cx, SHIELD_ICON),
+		yield_icon(cx, COMMERCE_ICON),
 	);
-	let mut width = sprite(cx, yield_icon(cx, no_yield_icon)).width;
+	let mut width = sprite(cx, yield_icon(cx, NO_YIELD_ICON)).width;
 	if total != 0 {
 		width = 0;
 		// The icons' trimmed widths (the no-yield icon's is its cut one).
@@ -104,13 +104,13 @@ pub fn draw_tile_yields(
 		};
 	let top = sy - (sprite(cx, food_sprite).height >> 1);
 	let draw = |cx: &mut UiCx<'_>, k: u32, px: i32| {
-		let icon = yield_icon(cx, if highlight { k + highlighted } else { k });
+		let icon = yield_icon(cx, if highlight { k + HIGHLIGHTED } else { k });
 		draw_sprite(cx, icon, surface, px as u32, top as u32);
 	};
 	let rows = [
-		(food_icon, food),
-		(shield_icon, shields),
-		(commerce_icon, commerce),
+		(FOOD_ICON, food),
+		(SHIELD_ICON, shields),
+		(COMMERCE_ICON, commerce),
 	];
 	if half_tile(cx) >= half {
 		// Each icon at its origin, next to the last.
@@ -143,7 +143,7 @@ pub fn draw_tile_yields(
 		}
 	}
 	if total == 0 {
-		let icon = yield_icon(cx, no_yield_icon);
+		let icon = yield_icon(cx, NO_YIELD_ICON);
 		draw_sprite(cx, icon, surface, at as u32, top as u32);
 	}
 }

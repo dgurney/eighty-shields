@@ -150,19 +150,19 @@ pub struct Picker {
 }
 
 impl Picker {
-	pub const size: u32 = 0x34bc;
+	pub const SIZE: u32 = 0x34bc;
 	/// Where its popup is in it.
-	pub const popup_at: u32 = 0x24;
+	pub const POPUP_AT: u32 = 0x24;
 
 	// Picker::Flag
 	/// Its field's background filled and styled before its text [guess].
-	pub const draws_background: u8 = 0x1;
+	pub const DRAWS_BACKGROUND: u8 = 0x1;
 	/// Its choices shown.
-	pub const open: u8 = 0x2;
+	pub const OPEN: u8 = 0x2;
 	/// Its choices in its popup, over `parent`.
-	pub const with_popup: u8 = 0x4;
+	pub const WITH_POPUP: u8 = 0x4;
 	/// Its text drawn at (4, 4) rather than in the field [guess].
-	pub const centred: u8 = 0x8;
+	pub const CENTRED: u8 = 0x8;
 
 	/// The picker zero-filled, as its holder's storage is before its
 	/// constructor: its popup, field, button and drop list made first.

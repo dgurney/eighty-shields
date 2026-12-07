@@ -19,10 +19,10 @@ use civ3_engine::state::EngineState;
 use civ3_game::state::GameState;
 use civ3_jgl::graphsy::Graphsy;
 
-const width: u32 = 200;
-const height: u32 = 120;
+const WIDTH: u32 = 200;
+const HEIGHT: u32 = 120;
 
-const texts: [&[u8]; 8] = [
+const TEXTS: [&[u8]; 8] = [
 	b"Plain text without marks",
 	b"The {bold} part and [the italic] part, $LINK<Rome=12> and $LINK<Athens=Greece> end.",
 	b"A long line of words that will need to wrap across several lines in a narrow box, with more words to fill it out",
@@ -47,7 +47,7 @@ impl Run<'_> {
 	fn clear(&mut self) {
 		let (fonts, markup) = (self.fonts, self.markup);
 		self.cx.with_surface(self.at, |calls, s| {
-			assert_eq!(s.init(calls, width, height, 16, 0, 0, 0), 0);
+			assert_eq!(s.init(calls, WIDTH, HEIGHT, 16, 0, 0, 0), 0);
 			for k in 0..4 {
 				s.fonts[k] = Some(fonts[k]);
 				// RGB colours (the sign bit set), as a 16-bit surface draws them.
@@ -171,7 +171,7 @@ fn text_layout_matches_the_cpp_engine() {
 	for markup in 0..2 {
 		run.markup = markup;
 		run.clear();
-		for (t, &text) in texts.iter().enumerate() {
+		for (t, &text) in TEXTS.iter().enumerate() {
 			let mut owned = text.to_vec();
 			owned.push(0);
 			let text = &owned[..];
@@ -328,7 +328,7 @@ fn text_layout_matches_the_cpp_engine() {
 			v.push(0);
 			v
 		};
-		let (t0, t1, t2) = (nul(texts[0]), nul(texts[1]), nul(texts[2]));
+		let (t0, t1, t2) = (nul(TEXTS[0]), nul(TEXTS[1]), nul(TEXTS[2]));
 		let at = run.at;
 		let a = Surface::begin_text_flow(&mut run.cx, at, Some(&t0), 2, 2, 120);
 		let b = Surface::append_text_flow(&mut run.cx, at, Some(&t1));

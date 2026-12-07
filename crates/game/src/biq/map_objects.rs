@@ -23,7 +23,7 @@ use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 
 /// The largest city reset's size takes.
-const max_city_size: u32 = 0xff;
+const MAX_CITY_SIZE: u32 = 0xff;
 
 /// A city of the scenario: its buildings are an array of the count's,
 /// allocated by the setter (or the reader's copy of it), -1 at first.
@@ -73,7 +73,7 @@ impl Visit for City {
 }
 
 impl City {
-	pub const tag: u32 = fourcc(b"CITY");
+	pub const TAG: u32 = fourcc(b"CITY");
 
 	/// The constructor: no buildings, then the reset.
 	pub fn new() -> Self {
@@ -94,7 +94,7 @@ impl City {
 		self.buildings = None;
 		self.building_count = 0;
 		self.culture = 0;
-		self.size = clamp_int(1, 1, max_city_size as i32);
+		self.size = clamp_int(1, 1, MAX_CITY_SIZE as i32);
 		self.city_level = 0;
 		self.x = -1;
 		self.y = -1;
@@ -204,7 +204,7 @@ pub struct Colony {
 }
 
 impl Colony {
-	pub const tag: u32 = fourcc(b"CLNY");
+	pub const TAG: u32 = fourcc(b"CLNY");
 
 	/// The constructor is the reset.
 	pub fn new() -> Self {
@@ -259,7 +259,7 @@ pub struct StartLocation {
 }
 
 impl StartLocation {
-	pub const tag: u32 = fourcc(b"SLOC");
+	pub const TAG: u32 = fourcc(b"SLOC");
 
 	/// The constructor is the reset.
 	pub fn new() -> Self {
@@ -323,10 +323,10 @@ pub struct Unit {
 }
 
 impl Unit {
-	pub const tag: u32 = fourcc(b"UNIT");
+	pub const TAG: u32 = fourcc(b"UNIT");
 
 	/// Reset's owner [what it stands for: not known].
-	pub const default_owner: i32 = 75;
+	pub const DEFAULT_OWNER: i32 = 75;
 
 	/// The constructor is the reset.
 	pub fn new() -> Self {
@@ -345,7 +345,7 @@ impl Unit {
 		self.ai_strategy = -1;
 		self.x = -1;
 		self.y = -1;
-		self.owner = Self::default_owner;
+		self.owner = Self::DEFAULT_OWNER;
 		self.unit_type = 0;
 		self.custom_name.assign_padded(b"");
 		self.use_civ_king = 0;

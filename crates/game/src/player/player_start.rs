@@ -26,41 +26,41 @@ use crate::state::{Cx, GameState, scenario};
 use crate::tile::MapBuilding;
 use crate::unit::Unit;
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 
 // The game's flags of regicide and mass regicide (seven kings), of the
 // flag games (a flag unit to keep) and of the victory point games (a
 // victory location at the start).
-const regicide_games: u32 = 0x1800;
-const mass_regicide: u32 = 0x1000;
-const flag_games: u32 = 0x24000;
-const victory_point_games: u32 = 0x22000;
-const mass_kings: i32 = 7;
-const one_king: i32 = 1;
+const REGICIDE_GAMES: u32 = 0x1800;
+const MASS_REGICIDE: u32 = 0x1000;
+const FLAG_GAMES: u32 = 0x24000;
+const VICTORY_POINT_GAMES: u32 = 0x22000;
+const MASS_KINGS: i32 = 7;
+const ONE_KING: i32 = 1;
 // A LEAD record's difficulty that stands for the game's (a person's) or the
 // RULE's default (an AI's).
-const game_difficulty: i32 = -2;
+const GAME_DIFFICULTY: i32 = -2;
 // The rates a player starts with, in tenths: no luxury, half science and
 // half tax.
-const start_rate: i32 = 5;
+const START_RATE: i32 = 5;
 // The player's flags as it starts [guess: which bit].
-const start_flags: u32 = 4;
+const START_FLAGS: u32 = 4;
 // The units by AI strategy that the start clears: the first 18 of saves
 // before minor 1 and two more, not all 32.
-const strategies_cleared: usize = 20;
+const STRATEGIES_CLEARED: usize = 20;
 // The record version that its record's write writes.
-const record_version: i32 = Player::current_record_version;
+const RECORD_VERSION: i32 = Player::CURRENT_RECORD_VERSION;
 // The trait of the civilizations that start with a scout (C3X's bit 2,
 // expansionist).
-const expansionist: i32 = 2;
+const EXPANSIONIST: i32 = 2;
 // The free techs of a civilization (Civilization::get_free_tech's slots).
-const free_tech_count: i32 = 4;
+const FREE_TECH_COUNT: i32 = 4;
 // The deal every player starts with toward each other: its header for no
 // more turns than the present, then one item of kind 0 [guess: peace].
-const deal_header_kind: i32 = -1;
-const deal_header_turns: i32 = 0;
+const DEAL_HEADER_KIND: i32 = -1;
+const DEAL_HEADER_TURNS: i32 = 0;
 // The kept queue's orders, whose types the start clears.
-const kept_orders: usize = 9;
+const KEPT_ORDERS: usize = 9;
 
 /// Whether the scenario has LEAD records that set up the players, as the
 /// original tests it before each use of them.
@@ -110,11 +110,11 @@ fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: u32, y: u32) {
 		r#type,
 		x as i32,
 		y as i32,
-		none as i32,
-		none as i32,
+		NONE as i32,
+		NONE as i32,
 		0,
 		0,
-		none as i32,
+		NONE as i32,
 	);
 }
 
@@ -210,9 +210,9 @@ fn reset_relations(gs: &mut GameState, player: i32, k: i32) {
 		// its one item.
 		let list = &mut p.lists[q];
 		list.append(
-			deal_header_kind,
+			DEAL_HEADER_KIND,
 			0,
-			(turn as u32).wrapping_add(deal_header_turns as u32) as i32,
+			(turn as u32).wrapping_add(DEAL_HEADER_TURNS as u32) as i32,
 		);
 		let tail = list.tail.expect("the deal's header just appended");
 		list.nodes[tail].item[1] = 1;
@@ -274,7 +274,7 @@ impl Player {
 			let government = scenario::record(&cx.gs.scenario.leaders, lead).government;
 			Player::set_government(cx, player, government);
 			let difficulty = scenario::record(&cx.gs.scenario.leaders, lead).difficulty;
-			cx.gs.players[pl].difficulty = if difficulty == game_difficulty {
+			cx.gs.players[pl].difficulty = if difficulty == GAME_DIFFICULTY {
 				default_difficulty(cx.gs, player)
 			} else {
 				difficulty
@@ -299,9 +299,9 @@ impl Player {
 		p.future_techs = 0;
 		p.luxury_rate = 0;
 		Player::recompute_economy(cx.gs, player);
-		cx.gs.players[pl].science_rate = start_rate;
+		cx.gs.players[pl].science_rate = START_RATE;
 		Player::recompute_economy(cx.gs, player);
-		cx.gs.players[pl].tax_rate = start_rate;
+		cx.gs.players[pl].tax_rate = START_RATE;
 		Player::recompute_economy(cx.gs, player);
 
 		remove_holdings(cx, player);
@@ -312,14 +312,14 @@ impl Player {
 		p.next_military_leader = 0;
 		p.next_city_name = 0;
 		p.golden_age_end = -1;
-		p.flags = start_flags;
+		p.flags = START_FLAGS;
 		p.score = F32::new(0.0);
 		p.unknown_50.fill(0);
-		for k in 0..strategies_cleared {
+		for k in 0..STRATEGIES_CLEARED {
 			p.units_by_strategy[k] = 0;
 			p.units_in_production[k] = 0;
 		}
-		p.record_version = record_version;
+		p.record_version = RECORD_VERSION;
 		p.unit_count = 0;
 		p.military_unit_count = 0;
 		p.city_count = 0;
@@ -330,11 +330,11 @@ impl Player {
 		p.outpost_count = 0;
 		p.tech_count = 0;
 		p.password.data_mut()[0] = 0;
-		for k in 0..Player::count as i32 {
+		for k in 0..Player::COUNT as i32 {
 			reset_relations(cx.gs, player, k);
 		}
 		let p = &mut cx.gs.players[pl];
-		for k in 0..kept_orders {
+		for k in 0..KEPT_ORDERS {
 			p.kept_queue[k].r#type = 0;
 		}
 		p.colour = 0;
@@ -415,7 +415,7 @@ impl Player {
 				j += 1;
 			}
 		} else {
-			for k in 0..free_tech_count {
+			for k in 0..FREE_TECH_COUNT {
 				let race = cx.gs.players[pl].race;
 				let t = scenario::civilization(cx.gs, race).get_free_tech(k);
 				if t > -1 {
@@ -463,11 +463,11 @@ impl Player {
 			spawn(cx, player, second, x, y);
 		}
 		let flags = cx.gs.game.flags;
-		if flags & regicide_games != 0 && cx.gs.scenario.game_setup.auto_place_kings != 0 {
-			let kings = if flags & mass_regicide != 0 {
-				mass_kings
+		if flags & REGICIDE_GAMES != 0 && cx.gs.scenario.game_setup.auto_place_kings != 0 {
+			let kings = if flags & MASS_REGICIDE != 0 {
+				MASS_KINGS
 			} else {
-				one_king
+				ONE_KING
 			};
 			for _ in 0..kings {
 				let race = cx.gs.players[pl].race;
@@ -475,17 +475,17 @@ impl Player {
 				spawn(cx, player, king, x, y);
 			}
 		}
-		if flags & flag_games != 0 && cx.gs.scenario.game_setup.place_captured_units != 0 {
+		if flags & FLAG_GAMES != 0 && cx.gs.scenario.game_setup.place_captured_units != 0 {
 			let flag = cx.gs.scenario.rules.flag_unit;
 			spawn(cx, player, flag, x, y);
 		}
-		if flags & victory_point_games != 0
+		if flags & VICTORY_POINT_GAMES != 0
 			&& cx.gs.scenario.game_setup.auto_place_victory_locations != 0
 		{
-			Map::add_victory_location(cx.gs, x as i32, y as i32, none as i32);
+			Map::add_victory_location(cx.gs, x as i32, y as i32, NONE as i32);
 		}
 		let race = cx.gs.players[pl].race;
-		if scenario::civilization(cx.gs, race).has_trait(expansionist) as u8 != 0 {
+		if scenario::civilization(cx.gs, race).has_trait(EXPANSIONIST) as u8 != 0 {
 			let scout = cx.gs.scenario.rules.scout_unit;
 			if scout >= 0 {
 				let best = best_upgrade(cx.gs, player, scout);

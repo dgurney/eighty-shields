@@ -2,7 +2,7 @@
 //! under a point, the size of a tile at the zoom, its centring on a tile)
 //! and its small helpers of the turn, the input timer's tick among them.
 
-use civ3_base::literals::source::float_half;
+use civ3_base::literals::source::FLOAT_HALF;
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::{TimerCallback, Word};
 use civ3_game::map::{Map, wrap_coord};
@@ -91,8 +91,8 @@ impl MainScreen {
 			}
 			v
 		};
-		let tx = across(wraps & Map::wraps_x != 0, &mut left, right, x, width);
-		let ty = across(wraps & Map::wraps_y != 0, &mut top, bottom, y, height);
+		let tx = across(wraps & Map::WRAPS_X != 0, &mut left, right, x, width);
+		let ty = across(wraps & Map::WRAPS_Y != 0, &mut top, bottom, y, height);
 		u8::from(tx > left && tx < right && ty > top && ty < bottom)
 	}
 
@@ -133,12 +133,12 @@ impl MainScreen {
 		let down = b / cell;
 		let map = &cx.gs.scenario.map;
 		let mut x = down + across - 1;
-		if map.wrap_flags & Map::wraps_x != 0 {
+		if map.wrap_flags & Map::WRAPS_X != 0 {
 			x = wrap_coord(x, map.width, true);
 		}
 		*tile_x = x;
 		let mut y = down - across - 1;
-		if map.wrap_flags & Map::wraps_y != 0 {
+		if map.wrap_flags & Map::WRAPS_Y != 0 {
 			y = wrap_coord(y, map.height, true);
 		}
 		*tile_y = y;
@@ -221,7 +221,7 @@ impl MainScreen {
 		// wraps, else within half a tile of its edges (or, with the flag 4
 		// [guess: no poles], from 0 to its edge).
 		if !city_open {
-			if wraps & Map::wraps_x == 0 {
+			if wraps & Map::WRAPS_X == 0 {
 				let last = left - right + map_width;
 				let edge = tw / 2;
 				let x = s.scroll_x;
@@ -238,7 +238,7 @@ impl MainScreen {
 				s.scroll_x -= map_width;
 			}
 			let y = s.scroll_y;
-			if wraps & Map::wraps_y != 0 {
+			if wraps & Map::WRAPS_Y != 0 {
 				if y < 0 {
 					s.scroll_y = y + map_height;
 				} else if y > map_height {
@@ -441,7 +441,7 @@ fn modal_open(cx: &UiCx<'_>) -> bool {
 fn blink_tick(cx: &mut UiCx<'_>, frequency: i64, gui: WindowId) {
 	let since = cx.ui.input_tick_now - cx.ui.input_blink_since;
 	let elapsed = since as f64 / frequency as f64;
-	let half = f64::from(float_half);
+	let half = f64::from(FLOAT_HALF);
 	// fcom sets C0 for < or unordered (NaN), so !(sw & 0x0100) is >=.
 	if elapsed >= half {
 		dispatch::refresh(cx, gui);
@@ -497,7 +497,7 @@ pub fn input_resume(cx: &mut UiCx<'_>) {
 	set_timer(
 		cx,
 		TimerAt::Input,
-		TimerCallback::input_tick,
+		TimerCallback::InputTick,
 		Word::Integer(1),
 		0x42,
 		0x42,

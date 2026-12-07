@@ -16,5 +16,5 @@ pub struct GoMessage {
 }
 
 impl GoMessage {
-	pub const size: u32 = 0x34;
+	pub const SIZE: u32 = 0x34;
 }

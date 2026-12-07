@@ -7,7 +7,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::strings::{read_decimal, write_decimal};
-use civ3_base::literals::source::str_notenoughgold;
+use civ3_base::literals::source::STR_NOTENOUGHGOLD;
 use civ3_base::x86::checked_div;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::Surface;
@@ -33,70 +33,70 @@ use crate::net::diplomacy_senders::{
 	mp_send_accept_deal, mp_send_bounce_trespassers, mp_send_offer,
 };
 use crate::popup::Popup;
-use crate::source_literals::{str_askgold, str_cant_confirm_war, str_confirm_war};
+use crate::source_literals::{STR_ASKGOLD, STR_CANT_CONFIRM_WAR, STR_CONFIRM_WAR};
 use crate::state::UiCx;
 
-const str_confirm_renegotiate_peace: &[u8] = b"CONFIRMRENEGOTIATEPEACE";
+const STR_CONFIRM_RENEGOTIATE_PEACE: &[u8] = b"CONFIRMRENEGOTIATEPEACE";
 
 /// The other party's words that the player's choices bring (the messages
 /// below 0x35, by their sections of Text\diplomacy.txt).
 mod reply {
-	pub const accepts_tribute: i32 = 0x03;
-	pub const calls_bluff: i32 = 0x04;
-	pub const warned_off: i32 = 0x09;
-	pub const overlooks: i32 = 0x0a;
-	pub const would_accept: i32 = 0x0b;
-	pub const counters: i32 = 0x0c;
-	pub const has_no_counter: i32 = 0x0d;
-	pub const offers_loan: i32 = 0x10;
-	pub const refuses_loan: i32 = 0x11;
-	pub const offers_maps: i32 = 0x12;
-	pub const refuses_maps: i32 = 0x13;
-	pub const yields_peace: i32 = 0x16;
-	pub const defies_threat: i32 = 0x17;
-	pub const refuses_passage: i32 = 0x1c;
-	pub const refuses_over_third: i32 = 0x2b;
-	pub const thanks: i32 = 0x2d;
-	pub const shrugs: i32 = 0x2e;
-	pub const asks_for_proposal: i32 = 0x2f;
-	pub const asks_for_counter: i32 = 0x30;
-	pub const takes_refusal: i32 = 0x31;
-	pub const understands: i32 = 0x32;
-	pub const will_retreat: i32 = 0x33;
-	pub const will_go_home: i32 = 0x34;
+	pub const ACCEPTS_TRIBUTE: i32 = 0x03;
+	pub const CALLS_BLUFF: i32 = 0x04;
+	pub const WARNED_OFF: i32 = 0x09;
+	pub const OVERLOOKS: i32 = 0x0a;
+	pub const WOULD_ACCEPT: i32 = 0x0b;
+	pub const COUNTERS: i32 = 0x0c;
+	pub const HAS_NO_COUNTER: i32 = 0x0d;
+	pub const OFFERS_LOAN: i32 = 0x10;
+	pub const REFUSES_LOAN: i32 = 0x11;
+	pub const OFFERS_MAPS: i32 = 0x12;
+	pub const REFUSES_MAPS: i32 = 0x13;
+	pub const YIELDS_PEACE: i32 = 0x16;
+	pub const DEFIES_THREAT: i32 = 0x17;
+	pub const REFUSES_PASSAGE: i32 = 0x1c;
+	pub const REFUSES_OVER_THIRD: i32 = 0x2b;
+	pub const THANKS: i32 = 0x2d;
+	pub const SHRUGS: i32 = 0x2e;
+	pub const ASKS_FOR_PROPOSAL: i32 = 0x2f;
+	pub const ASKS_FOR_COUNTER: i32 = 0x30;
+	pub const TAKES_REFUSAL: i32 = 0x31;
+	pub const UNDERSTANDS: i32 = 0x32;
+	pub const WILL_RETREAT: i32 = 0x33;
+	pub const WILL_GO_HOME: i32 = 0x34;
 }
 
 /// What the player can say (the messages from 0x35).
 mod choice {
-	pub const accept: i32 = 0x35;
-	pub const refuse: i32 = 0x36;
-	pub const counter: i32 = 0x37;
-	pub const threaten: i32 = 0x38;
-	pub const ask_for_counter: i32 = 0x39;
-	pub const offer: i32 = 0x3a;
-	pub const ask_about_deal: i32 = 0x3b;
-	pub const give: i32 = 0x3c;
-	pub const ask_for_exchange: i32 = 0x3d;
-	pub const never_mind: i32 = 0x3e;
-	pub const propose: i32 = 0x3f;
-	pub const understand: i32 = 0x40;
-	pub const ask_for_loan: i32 = 0x41;
-	pub const ask_for_maps: i32 = 0x42;
-	pub const demand_peace: i32 = 0x43;
-	pub const ask_for_peace: i32 = 0x44;
-	pub const ask_for_passage: i32 = 0x45;
-	pub const warn_off: i32 = 0x46;
-	pub const threaten_trespassers: i32 = 0x47;
-	pub const pay_tribute: i32 = 0x48;
-	pub const refuse_tribute: i32 = 0x49;
-	pub const promise_retreat: i32 = 0x4a;
-	pub const promise_to_go_home: i32 = 0x4b;
-	pub const declare_war: i32 = 0x4c;
-	pub const leave: i32 = 0x4d;
+	pub const ACCEPT: i32 = 0x35;
+	pub const REFUSE: i32 = 0x36;
+	pub const COUNTER: i32 = 0x37;
+	pub const THREATEN: i32 = 0x38;
+	pub const ASK_FOR_COUNTER: i32 = 0x39;
+	pub const OFFER: i32 = 0x3a;
+	pub const ASK_ABOUT_DEAL: i32 = 0x3b;
+	pub const GIVE: i32 = 0x3c;
+	pub const ASK_FOR_EXCHANGE: i32 = 0x3d;
+	pub const NEVER_MIND: i32 = 0x3e;
+	pub const PROPOSE: i32 = 0x3f;
+	pub const UNDERSTAND: i32 = 0x40;
+	pub const ASK_FOR_LOAN: i32 = 0x41;
+	pub const ASK_FOR_MAPS: i32 = 0x42;
+	pub const DEMAND_PEACE: i32 = 0x43;
+	pub const ASK_FOR_PEACE: i32 = 0x44;
+	pub const ASK_FOR_PASSAGE: i32 = 0x45;
+	pub const WARN_OFF: i32 = 0x46;
+	pub const THREATEN_TRESPASSERS: i32 = 0x47;
+	pub const PAY_TRIBUTE: i32 = 0x48;
+	pub const REFUSE_TRIBUTE: i32 = 0x49;
+	pub const PROMISE_RETREAT: i32 = 0x4a;
+	pub const PROMISE_TO_GO_HOME: i32 = 0x4b;
+	pub const DECLARE_WAR: i32 = 0x4c;
+	pub const LEAVE: i32 = 0x4d;
 }
 
 /// What the click's handler names the original's idiv after.
-const function: &str = "DiplomacyForm::left_click";
+const FUNCTION: &str = "DiplomacyForm::left_click";
 
 /// How a list of offers is emptied: by its own method, or as the original
 /// does it inline.
@@ -378,9 +378,9 @@ impl Click {
 	/// that it cannot be; else whether to go to war.
 	fn ask_war(&self, cx: &mut UiCx<'_>, on: WindowId, forbidden: bool) -> War {
 		let key = if forbidden {
-			str_cant_confirm_war
+			STR_CANT_CONFIRM_WAR
 		} else {
-			str_confirm_war
+			STR_CONFIRM_WAR
 		};
 		let script = cx.ui.script_path.view().to_vec();
 		Popup::form_set_text(cx, on, &script, key, -1, None, 0, None);
@@ -423,13 +423,13 @@ impl Click {
 		let f = self.form_mut(cx);
 		f.mode = 1;
 		f.outcome = 0;
-		self.say(cx, reply::thanks, 0);
+		self.say(cx, reply::THANKS, 0);
 		self.make_deal(cx, true);
 	}
 
 	fn say_refuse(&self, cx: &mut UiCx<'_>) {
 		if self.form(cx).mode == 2 {
-			self.say(cx, reply::asks_for_counter, 0);
+			self.say(cx, reply::ASKS_FOR_COUNTER, 0);
 			self.table_changed(cx);
 		} else if self.form(cx).meeting != 0 {
 			self.leave_meeting(cx, By::Method);
@@ -437,7 +437,7 @@ impl Click {
 			let f = self.form_mut(cx);
 			f.mode = 1;
 			f.outcome = 0;
-			self.say(cx, reply::takes_refusal, 0);
+			self.say(cx, reply::TAKES_REFUSAL, 0);
 			self.clear_table(cx, By::Method, By::Method);
 			self.assemble(cx);
 			self.reset_choices(cx);
@@ -447,7 +447,7 @@ impl Click {
 
 	fn say_counter(&self, cx: &mut UiCx<'_>) {
 		self.form_mut(cx).mode = 2;
-		self.say(cx, reply::asks_for_counter, 0);
+		self.say(cx, reply::ASKS_FOR_COUNTER, 0);
 		self.table_changed(cx);
 	}
 
@@ -500,14 +500,14 @@ impl Click {
 		})
 	}
 	fn countered(&self, cx: &mut UiCx<'_>) {
-		self.say(cx, reply::counters, 0);
+		self.say(cx, reply::COUNTERS, 0);
 		self.form_mut(cx).their_proposal = 1;
 		self.assemble(cx);
 		self.reset_choices(cx);
 		self.brighten(cx);
 	}
 	fn not_countered(&self, cx: &mut UiCx<'_>) {
-		self.say(cx, reply::has_no_counter, 0);
+		self.say(cx, reply::HAS_NO_COUNTER, 0);
 		self.darken(cx);
 	}
 
@@ -541,7 +541,7 @@ impl Click {
 			)
 		});
 		if answer == 0x24 {
-			self.say(cx, reply::would_accept, 0);
+			self.say(cx, reply::WOULD_ACCEPT, 0);
 			self.brighten(cx);
 		} else if self.peace_alone(cx) {
 			// At war, with peace alone on the table.
@@ -559,7 +559,7 @@ impl Click {
 		let (me, other) = (self.me(cx) as u32 as usize, self.other(cx) as u32 as usize);
 		let f = self.form(cx);
 		cx.gs.players[me].at_war[other] != 0
-			&& f.items[DiplomacyForm::treaties as usize]
+			&& f.items[DiplomacyForm::TREATIES as usize]
 				.as_ref()
 				.is_some_and(|items| items[0].offered != 0)
 			&& f.their_offers[other].count == 1
@@ -586,7 +586,7 @@ impl Click {
 			return;
 		}
 		self.form_mut(cx).mode = 1;
-		self.say(cx, reply::shrugs, 0);
+		self.say(cx, reply::SHRUGS, 0);
 		self.clear_table(cx, By::Method, By::Method);
 		self.assemble(cx);
 		self.reset_choices(cx);
@@ -595,7 +595,7 @@ impl Click {
 	fn say_propose(&self, cx: &mut UiCx<'_>) {
 		self.sound(cx, 0x15);
 		self.form_mut(cx).mode = 2;
-		self.say(cx, reply::asks_for_proposal, 0);
+		self.say(cx, reply::ASKS_FOR_PROPOSAL, 0);
 		self.reset_choices(cx);
 		self.brighten(cx);
 	}
@@ -606,7 +606,7 @@ impl Click {
 			return;
 		}
 		self.form_mut(cx).mode = 1;
-		self.say(cx, reply::understands, 0);
+		self.say(cx, reply::UNDERSTANDS, 0);
 		self.clear_table(cx, By::Method, By::Method);
 		self.assemble(cx);
 		self.reset_choices(cx);
@@ -622,7 +622,7 @@ impl Click {
 	}
 	/// Its refusal of what the player asked, which cannot be asked again.
 	fn refused(&self, cx: &mut UiCx<'_>, choice: i32, message: i32) {
-		self.form_mut(cx).can_say[(choice - choice::ask_for_loan) as usize] = 0;
+		self.form_mut(cx).can_say[(choice - choice::ASK_FOR_LOAN) as usize] = 0;
 		self.say(cx, message, 0);
 		self.reset_choices(cx);
 		self.darken(cx);
@@ -640,9 +640,9 @@ impl Click {
 			f.mode = 3;
 			f.their_proposal = 1;
 			f.outcome = 2;
-			self.proposed(cx, reply::offers_loan);
+			self.proposed(cx, reply::OFFERS_LOAN);
 		} else {
-			self.refused(cx, choice::ask_for_loan, reply::refuses_loan);
+			self.refused(cx, choice::ASK_FOR_LOAN, reply::REFUSES_LOAN);
 		}
 		self.noise(cx, 0);
 	}
@@ -654,14 +654,14 @@ impl Click {
 		let trades = self.with_offers(cx, |cx, theirs, ours| {
 			Player::propose_map_0(cx.gs, other, ours, theirs, me, false, true)
 		});
-		self.form_mut(cx).can_say[(choice::ask_for_maps - choice::ask_for_loan) as usize] = 0;
+		self.form_mut(cx).can_say[(choice::ASK_FOR_MAPS - choice::ASK_FOR_LOAN) as usize] = 0;
 		if trades {
 			let f = self.form_mut(cx);
 			f.mode = 3;
 			f.their_proposal = 1;
-			self.proposed(cx, reply::offers_maps);
+			self.proposed(cx, reply::OFFERS_MAPS);
 		} else {
-			self.say(cx, reply::refuses_maps, 0);
+			self.say(cx, reply::REFUSES_MAPS, 0);
 			self.reset_choices(cx);
 			self.darken(cx);
 		}
@@ -680,9 +680,9 @@ impl Click {
 			f.mode = 3;
 			f.their_proposal = 1;
 			f.outcome = 2;
-			self.proposed(cx, reply::yields_peace);
+			self.proposed(cx, reply::YIELDS_PEACE);
 		} else {
-			self.refused(cx, choice::demand_peace, reply::defies_threat);
+			self.refused(cx, choice::DEMAND_PEACE, reply::DEFIES_THREAT);
 		}
 		self.noise(cx, 0);
 	}
@@ -697,17 +697,17 @@ impl Click {
 			let f = self.form_mut(cx);
 			f.mode = 1;
 			f.outcome = 0;
-			self.say(cx, reply::thanks, 0);
+			self.say(cx, reply::THANKS, 0);
 			self.make_deal(cx, true);
 		} else {
-			self.form_mut(cx).can_say[(choice::ask_for_passage - choice::ask_for_loan) as usize] =
+			self.form_mut(cx).can_say[(choice::ASK_FOR_PASSAGE - choice::ASK_FOR_LOAN) as usize] =
 				0;
 			// A third party whose regard of the other stands in the way.
 			let third = Player::third_of_relation_3(cx.gs, me, other);
 			if third != -1 {
-				self.say(cx, reply::refuses_over_third, third);
+				self.say(cx, reply::REFUSES_OVER_THIRD, third);
 			} else {
-				self.say(cx, reply::refuses_passage, 0);
+				self.say(cx, reply::REFUSES_PASSAGE, 0);
 			}
 			self.reset_choices(cx);
 			self.darken(cx);
@@ -716,14 +716,14 @@ impl Click {
 	}
 
 	fn say_warn_off(&self, cx: &mut UiCx<'_>) {
-		self.form_mut(cx).can_say[(choice::warn_off - choice::ask_for_loan) as usize] = 0;
-		self.say(cx, reply::will_retreat, 0);
+		self.form_mut(cx).can_say[(choice::WARN_OFF - choice::ASK_FOR_LOAN) as usize] = 0;
+		self.say(cx, reply::WILL_RETREAT, 0);
 		self.reset_choices(cx);
 		self.brighten(cx);
 	}
 
 	fn say_threaten_trespassers(&self, cx: &mut UiCx<'_>) {
-		self.raise_relation(cx, Player::threats);
+		self.raise_relation(cx, Player::THREATS);
 		self.noise(cx, 1);
 		let (me, other) = (self.me(cx), self.other(cx));
 		let provoked = Player::roll_to_declare_war(cx.gs, other, me) != 0;
@@ -735,9 +735,9 @@ impl Click {
 			return;
 		}
 		self.bounce(cx, other, me);
-		self.form_mut(cx).can_say[(choice::threaten_trespassers - choice::ask_for_loan) as usize] =
+		self.form_mut(cx).can_say[(choice::THREATEN_TRESPASSERS - choice::ASK_FOR_LOAN) as usize] =
 			0;
-		self.say(cx, reply::will_go_home, 0);
+		self.say(cx, reply::WILL_GO_HOME, 0);
 		self.reset_choices(cx);
 		self.brighten(cx);
 		self.noise(cx, 0);
@@ -748,7 +748,7 @@ impl Click {
 		let f = self.form_mut(cx);
 		f.mode = 1;
 		f.outcome = 0;
-		self.say(cx, reply::accepts_tribute, 0);
+		self.say(cx, reply::ACCEPTS_TRIBUTE, 0);
 		self.make_deal(cx, false);
 	}
 
@@ -765,7 +765,7 @@ impl Click {
 		let f = self.form_mut(cx);
 		f.mode = 1;
 		f.outcome = 0;
-		self.say(cx, reply::calls_bluff, 0);
+		self.say(cx, reply::CALLS_BLUFF, 0);
 		self.clear_table(cx, By::InlineCode, By::Method);
 		self.assemble(cx);
 		self.reset_choices(cx);
@@ -777,7 +777,7 @@ impl Click {
 		let f = self.form_mut(cx);
 		f.mode = 1;
 		f.outcome = 0;
-		self.say(cx, reply::warned_off, 0);
+		self.say(cx, reply::WARNED_OFF, 0);
 		self.reset_choices(cx);
 		self.darken(cx);
 	}
@@ -791,7 +791,7 @@ impl Click {
 		let f = self.form_mut(cx);
 		f.mode = 1;
 		f.outcome = 0;
-		self.say(cx, reply::overlooks, 0);
+		self.say(cx, reply::OVERLOOKS, 0);
 		self.assemble(cx);
 		self.reset_choices(cx);
 		self.brighten(cx);
@@ -852,7 +852,7 @@ impl Click {
 	/// A click among the choices: what the row's choice does.
 	fn click_choice(&self, cx: &mut UiCx<'_>) {
 		let f = self.form(cx);
-		if f.mode == 2 && f.trade_state != DiplomacyForm::new_deal {
+		if f.mode == 2 && f.trade_state != DiplomacyForm::NEW_DEAL {
 			return;
 		}
 		let choices: Vec<[i32; 3]> = {
@@ -877,13 +877,13 @@ impl Click {
 		let row = checked_div(
 			(self.y as u32).wrapping_sub(above) as i32,
 			line as i32,
-			function,
+			FUNCTION,
 		);
 		// The choices end at the ninth row.
 		let three = line.wrapping_mul(3);
 		let two = three.wrapping_sub(line);
 		let room = two.wrapping_add(line).wrapping_mul(3);
-		let mut end = checked_div(room as i32, line as i32, function) - lines;
+		let mut end = checked_div(room as i32, line as i32, FUNCTION) - lines;
 		for item in choices {
 			let start = end;
 			end += item[2];
@@ -898,34 +898,34 @@ impl Click {
 
 	fn say_choice(&self, cx: &mut UiCx<'_>, choice: i32) {
 		match choice {
-			choice::accept => self.say_accept(cx),
-			choice::refuse => self.say_refuse(cx),
-			choice::counter => self.say_counter(cx),
-			choice::threaten => self.say_threaten(cx),
-			choice::ask_for_counter => self.say_ask_for_counter(cx),
-			choice::offer => {
+			choice::ACCEPT => self.say_accept(cx),
+			choice::REFUSE => self.say_refuse(cx),
+			choice::COUNTER => self.say_counter(cx),
+			choice::THREATEN => self.say_threaten(cx),
+			choice::ASK_FOR_COUNTER => self.say_ask_for_counter(cx),
+			choice::OFFER => {
 				self.sound(cx, 0x15);
 				self.offer_deal(cx, 1);
 			}
-			choice::ask_about_deal => self.say_ask_about_deal(cx),
-			choice::give => self.offer_deal(cx, 2),
-			choice::ask_for_exchange => self.say_ask_for_exchange(cx),
-			choice::never_mind => self.say_never_mind(cx),
-			choice::propose => self.say_propose(cx),
-			choice::understand => self.say_understand(cx),
-			choice::ask_for_loan => self.say_ask_for_loan(cx),
-			choice::ask_for_maps => self.say_ask_for_maps(cx),
-			choice::demand_peace => self.say_demand_peace(cx),
-			choice::ask_for_peace => self.ask_peace(cx),
-			choice::ask_for_passage => self.say_ask_for_passage(cx),
-			choice::warn_off => self.say_warn_off(cx),
-			choice::threaten_trespassers => self.say_threaten_trespassers(cx),
-			choice::pay_tribute => self.say_pay_tribute(cx),
-			choice::refuse_tribute => self.say_refuse_tribute(cx),
-			choice::promise_retreat => self.say_promise_retreat(cx),
-			choice::promise_to_go_home => self.say_promise_to_go_home(cx),
-			choice::declare_war => self.say_declare_war(cx),
-			choice::leave => self.say_leave(cx),
+			choice::ASK_ABOUT_DEAL => self.say_ask_about_deal(cx),
+			choice::GIVE => self.offer_deal(cx, 2),
+			choice::ASK_FOR_EXCHANGE => self.say_ask_for_exchange(cx),
+			choice::NEVER_MIND => self.say_never_mind(cx),
+			choice::PROPOSE => self.say_propose(cx),
+			choice::UNDERSTAND => self.say_understand(cx),
+			choice::ASK_FOR_LOAN => self.say_ask_for_loan(cx),
+			choice::ASK_FOR_MAPS => self.say_ask_for_maps(cx),
+			choice::DEMAND_PEACE => self.say_demand_peace(cx),
+			choice::ASK_FOR_PEACE => self.ask_peace(cx),
+			choice::ASK_FOR_PASSAGE => self.say_ask_for_passage(cx),
+			choice::WARN_OFF => self.say_warn_off(cx),
+			choice::THREATEN_TRESPASSERS => self.say_threaten_trespassers(cx),
+			choice::PAY_TRIBUTE => self.say_pay_tribute(cx),
+			choice::REFUSE_TRIBUTE => self.say_refuse_tribute(cx),
+			choice::PROMISE_RETREAT => self.say_promise_retreat(cx),
+			choice::PROMISE_TO_GO_HOME => self.say_promise_to_go_home(cx),
+			choice::DECLARE_WAR => self.say_declare_war(cx),
+			choice::LEAVE => self.say_leave(cx),
 			_ => {}
 		}
 	}
@@ -956,7 +956,7 @@ impl Click {
 	/// expanded.
 	fn rows(&self, cx: &UiCx<'_>, ours: bool) -> i32 {
 		let mut n = 0;
-		for k in 0..DiplomacyForm::category_count as usize {
+		for k in 0..DiplomacyForm::CATEGORY_COUNT as usize {
 			if !self.is_open(cx, ours, k) {
 				continue;
 			}
@@ -981,7 +981,7 @@ impl Click {
 	/// or on one of an expanded category's items.
 	fn click_list(&self, cx: &mut UiCx<'_>, ours: bool) {
 		let f = self.form(cx);
-		if f.mode != 2 || f.trade_state != DiplomacyForm::new_deal {
+		if f.mode != 2 || f.trade_state != DiplomacyForm::NEW_DEAL {
 			return;
 		}
 		// A person's own list is theirs to offer from.
@@ -990,8 +990,8 @@ impl Click {
 		}
 		let first = if ours { f.first_ours } else { f.first_theirs };
 		let line = self.line_height(cx);
-		let mut row = checked_div(self.y - 0xe4, line, function) + first;
-		for k in 0..DiplomacyForm::category_count as usize {
+		let mut row = checked_div(self.y - 0xe4, line, FUNCTION) + first;
+		for k in 0..DiplomacyForm::CATEGORY_COUNT as usize {
 			if !self.is_open(cx, ours, k) {
 				continue;
 			}
@@ -1036,8 +1036,8 @@ impl Click {
 	/// side's treasury (and is told so); gold per turn is at most the side's
 	/// income.
 	fn ask_gold(&self, cx: &mut UiCx<'_>, side: i32, item: i32) -> Option<i32> {
-		const per_turn: i32 = 0;
-		const sum: i32 = 1;
+		const PER_TURN: i32 = 0;
+		const SUM: i32 = 1;
 		let mut digits = FixedString::<16>::new();
 		Click::with_popup(cx, |cx, popup| {
 			cx.es.temp_str.chars[0] = 0;
@@ -1045,7 +1045,7 @@ impl Click {
 			cx.es.temp_str.append(digits.view());
 			let script = cx.ui.script_path.view().to_vec();
 			let text = cx.es.temp_str.view().to_vec();
-			dispatch::set_script_text(cx, popup, &script, str_askgold, 6, Some(&text), 0x44, None);
+			dispatch::set_script_text(cx, popup, &script, STR_ASKGOLD, 6, Some(&text), 0x44, None);
 			Popup::prepare(cx, popup);
 			// In the middle of the 1024 by 768 screen.
 			let (width, height) = {
@@ -1060,7 +1060,7 @@ impl Click {
 			if Popup::show(cx, popup, 0, None) as u32 == 0 && entered(cx) >= 1 {
 				amount = Some(entered(cx));
 				let s = side as u32 as usize;
-				if item == sum {
+				if item == SUM {
 					let treasury = (cx.gs.players[s].gold_rest as u32)
 						.wrapping_add(cx.gs.players[s].gold_key as u32)
 						as i32;
@@ -1070,7 +1070,7 @@ impl Click {
 							cx,
 							popup,
 							&script,
-							str_notenoughgold,
+							STR_NOTENOUGHGOLD,
 							-1,
 							None,
 							flags,
@@ -1079,7 +1079,7 @@ impl Click {
 						Popup::show(cx, popup, 0, None);
 						amount = None;
 					}
-				} else if item == per_turn {
+				} else if item == PER_TURN {
 					let income = Player::total_income(cx.gs, side);
 					if amount.is_some_and(|a| a > income) {
 						amount = Some(Player::total_income(cx.gs, side));
@@ -1099,9 +1099,9 @@ impl Click {
 				.expect("the category's items");
 			let item = &items[j];
 			if ours {
-				item.ours != 0 && item.offered & DiplomacyForm::by_us == 0
+				item.ours != 0 && item.offered & DiplomacyForm::BY_US == 0
 			} else {
-				item.theirs != 0 && item.offered & DiplomacyForm::by_them == 0
+				item.theirs != 0 && item.offered & DiplomacyForm::BY_THEM == 0
 			}
 		};
 		// An item past the category's, which the original reads past its
@@ -1131,17 +1131,17 @@ impl Click {
 		}) == 0
 		{
 			// Why a resource cannot be traded.
-			if k == DiplomacyForm::strategic_resources as usize
-				|| k == DiplomacyForm::luxuries as usize
+			if k == DiplomacyForm::STRATEGIC_RESOURCES as usize
+				|| k == DiplomacyForm::LUXURIES as usize
 			{
 				DiplomacyForm::advise_trade(cx, self.id);
 			}
 			return;
 		}
 		let id = j as i32;
-		if k == DiplomacyForm::treaties as usize
-			|| k == DiplomacyForm::alliances as usize
-			|| k == DiplomacyForm::embargoes as usize
+		if k == DiplomacyForm::TREATIES as usize
+			|| k == DiplomacyForm::ALLIANCES as usize
+			|| k == DiplomacyForm::EMBARGOES as usize
 		{
 			self.offer_both(cx, k, id);
 		} else if ours {
@@ -1175,12 +1175,12 @@ impl Click {
 		}
 		self.offers(cx, Side::Theirs).prepend(k as i32, id, 0);
 		self.offers(cx, Side::Ours).prepend(k as i32, id, 0);
-		self.item_mut(cx, k, id).offered |= DiplomacyForm::by_them | DiplomacyForm::by_us;
+		self.item_mut(cx, k, id).offered |= DiplomacyForm::BY_THEM | DiplomacyForm::BY_US;
 		*self.count_mut(cx, true, k) -= 1;
 		*self.count_mut(cx, false, k) -= 1;
 		// Peace, an alliance and a right of passage change what else can be
 		// traded.
-		if k == DiplomacyForm::treaties as usize {
+		if k == DiplomacyForm::TREATIES as usize {
 			self.assemble(cx);
 		}
 		self.table_changed(cx);
@@ -1188,7 +1188,7 @@ impl Click {
 
 	fn offer_theirs(&self, cx: &mut UiCx<'_>, k: usize, id: i32) {
 		let mut amount = 0;
-		if k == DiplomacyForm::gold as usize {
+		if k == DiplomacyForm::GOLD as usize {
 			let other = self.other(cx);
 			match self.ask_gold(cx, other, id) {
 				Some(asked) => amount = asked,
@@ -1196,7 +1196,7 @@ impl Click {
 			}
 		}
 		self.offers(cx, Side::Theirs).append(k as i32, id, amount);
-		self.item_mut(cx, k, id).offered |= DiplomacyForm::by_them;
+		self.item_mut(cx, k, id).offered |= DiplomacyForm::BY_THEM;
 		*self.count_mut(cx, false, k) -= 1;
 		self.table_changed(cx);
 	}
@@ -1204,7 +1204,7 @@ impl Click {
 	fn offer_ours(&self, cx: &mut UiCx<'_>, k: usize, id: i32) {
 		let mut amount = 0;
 		let (me, other) = (self.me(cx), self.other(cx));
-		if k == DiplomacyForm::gold as usize {
+		if k == DiplomacyForm::GOLD as usize {
 			match self.ask_gold(cx, me, id) {
 				Some(asked) => amount = asked,
 				None => return,
@@ -1218,7 +1218,7 @@ impl Click {
 			Player::hotseat_offer(&mut cx.rules(), me, k as i32, id, amount, other);
 		}
 		self.offers(cx, Side::Ours).append(k as i32, id, amount);
-		self.item_mut(cx, k, id).offered |= DiplomacyForm::by_us;
+		self.item_mut(cx, k, id).offered |= DiplomacyForm::BY_US;
 		*self.count_mut(cx, true, k) -= 1;
 		self.table_changed(cx);
 	}
@@ -1232,7 +1232,7 @@ impl Click {
 	/// One of the other's offers taken off the table.
 	fn take_back_theirs(&self, cx: &mut UiCx<'_>) {
 		let line = self.line_height(cx);
-		let row = checked_div(self.y - 0x1cc, line, function) + self.form(cx).first_their_offer;
+		let row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_their_offer;
 		if row >= self.offers(cx, Side::Theirs).count {
 			return;
 		}
@@ -1240,13 +1240,13 @@ impl Click {
 			Click::offer_at(self.offers(cx, Side::Theirs), row).expect("an offer of the row");
 		let [kind, id, _] = self.offers(cx, Side::Theirs).nodes[node].item;
 		let k = kind as u32 as usize;
-		let peace = k == DiplomacyForm::treaties as usize && id == 0;
+		let peace = k == DiplomacyForm::TREATIES as usize && id == 0;
 		if peace && self.form(cx).meeting != 0 {
 			return self.leave_meeting(cx, By::InlineCode);
 		}
-		if k == DiplomacyForm::treaties as usize
-			|| k == DiplomacyForm::alliances as usize
-			|| k == DiplomacyForm::embargoes as usize
+		if k == DiplomacyForm::TREATIES as usize
+			|| k == DiplomacyForm::ALLIANCES as usize
+			|| k == DiplomacyForm::EMBARGOES as usize
 		{
 			self.item_mut(cx, k, id).offered = 0;
 			*self.count_mut(cx, true, k) += 1;
@@ -1259,7 +1259,7 @@ impl Click {
 			}
 			Click::take_all(self.offers(cx, Side::Ours), kind, id);
 		} else {
-			self.item_mut(cx, k, id).offered &= !DiplomacyForm::by_them;
+			self.item_mut(cx, k, id).offered &= !DiplomacyForm::BY_THEM;
 			*self.count_mut(cx, false, k) += 1;
 		}
 		Click::take(self.offers(cx, Side::Theirs), node);
@@ -1269,7 +1269,7 @@ impl Click {
 	/// One of the player's.
 	fn take_back_ours(&self, cx: &mut UiCx<'_>) {
 		let line = self.line_height(cx);
-		let row = checked_div(self.y - 0x1cc, line, function) + self.form(cx).first_our_offer;
+		let row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_our_offer;
 		if row >= self.offers(cx, Side::Ours).count {
 			return;
 		}
@@ -1282,16 +1282,16 @@ impl Click {
 			mp_send_offer(cx, other, kind, id, amount, 1, row);
 			return;
 		}
-		let peace = k == DiplomacyForm::treaties as usize && id == 0;
+		let peace = k == DiplomacyForm::TREATIES as usize && id == 0;
 		if peace && self.form(cx).meeting != 0 {
 			return self.leave_meeting(cx, By::InlineCode);
 		}
 		let withdraw = |cx: &mut UiCx<'_>, from: i32, to: i32| {
 			Player::hotseat_withdraw(&mut cx.rules(), from, item[0], item[1], item[2], to);
 		};
-		if k == DiplomacyForm::treaties as usize
-			|| k == DiplomacyForm::alliances as usize
-			|| k == DiplomacyForm::embargoes as usize
+		if k == DiplomacyForm::TREATIES as usize
+			|| k == DiplomacyForm::ALLIANCES as usize
+			|| k == DiplomacyForm::EMBARGOES as usize
 		{
 			self.item_mut(cx, k, id).offered = 0;
 			*self.count_mut(cx, true, k) += 1;
@@ -1307,7 +1307,7 @@ impl Click {
 				withdraw(cx, other, me);
 			}
 		} else {
-			self.item_mut(cx, k, id).offered &= !DiplomacyForm::by_us;
+			self.item_mut(cx, k, id).offered &= !DiplomacyForm::BY_US;
 			*self.count_mut(cx, true, k) += 1;
 			if cx.gs.game.is_offline_mp != 0 {
 				withdraw(cx, me, other);
@@ -1335,7 +1335,7 @@ impl Click {
 	/// network in a network game; but peace, which the two meet again
 	/// [guess] to keep.
 	fn end_item(&self, cx: &mut UiCx<'_>, item: [i32; 3], by: i32, with: i32) {
-		if item[0] == DiplomacyForm::treaties && item[1] == 0 {
+		if item[0] == DiplomacyForm::TREATIES && item[1] == 0 {
 			self.form_mut(cx).meeting = 1;
 			return;
 		}
@@ -1388,7 +1388,7 @@ impl Click {
 				break;
 			};
 			let item = cx.gs.players[o].lists[m].nodes[node].item;
-			if item[0] != DiplomacyForm::treaties || item[1] != 0 {
+			if item[0] != DiplomacyForm::TREATIES || item[1] != 0 {
 				continue;
 			}
 			let script = cx.ui.script_path.view().to_vec();
@@ -1396,7 +1396,7 @@ impl Click {
 				cx,
 				deals_popup,
 				&script,
-				str_confirm_renegotiate_peace,
+				STR_CONFIRM_RENEGOTIATE_PEACE,
 				-1,
 				None,
 				0,
@@ -1443,7 +1443,7 @@ impl Click {
 			let screen = self.screen_player(cx) as u32 as usize;
 			ours_item = cx.gs.players[screen].remove_deal_node(other, node);
 		}
-		self.form_mut(cx).trade_state = DiplomacyForm::new_deal;
+		self.form_mut(cx).trade_state = DiplomacyForm::NEW_DEAL;
 		self.assemble(cx);
 		self.reset_choices(cx);
 	}
@@ -1459,7 +1459,7 @@ impl Click {
 			let (me, other) = (self.me(cx), self.other(cx));
 			let (m, o) = (me as u32 as usize, other as u32 as usize);
 			let line = self.line_height(cx);
-			let mut row = checked_div(self.y - 0x1cc, line, function) + self.form(cx).first_deal;
+			let mut row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_deal;
 			let mut theirs_head = cx.gs.players[o].lists[m].head;
 			let mut ours_head = cx.gs.players[m].lists[o].head;
 			while let (Some(theirs), Some(ours)) = (theirs_head, ours_head) {
@@ -1509,7 +1509,7 @@ impl Click {
 	/// The table cleared.
 	fn box_clear(&self, cx: &mut UiCx<'_>) {
 		let f = self.form(cx);
-		if f.mode != 2 || f.trade_state != DiplomacyForm::new_deal {
+		if f.mode != 2 || f.trade_state != DiplomacyForm::NEW_DEAL {
 			return;
 		}
 		let (me, other) = (self.me(cx), self.other(cx));
@@ -1529,7 +1529,7 @@ impl Click {
 		} else if self.form(cx).meeting != 0 {
 			return self.leave_meeting(cx, By::InlineCode);
 		} else {
-			self.say_counted(cx, reply::asks_for_proposal);
+			self.say_counted(cx, reply::ASKS_FOR_PROPOSAL);
 		}
 		self.clear_table(cx, By::InlineCode, By::Method);
 		self.assemble(cx);
@@ -1549,7 +1549,7 @@ impl Click {
 		let f = self.form(cx);
 		let now = if ours { f.first_ours } else { f.first_theirs };
 		let line = self.line_height(cx);
-		below -= checked_div(pixels, line, function);
+		below -= checked_div(pixels, line, FUNCTION);
 		if now < below {
 			let f = self.form_mut(cx);
 			if ours {
@@ -1567,7 +1567,7 @@ impl Click {
 			Side::Ours => self.form(cx).first_our_offer,
 		};
 		let line = self.line_height(cx);
-		let shown = checked_div(0x50, line, function);
+		let shown = checked_div(0x50, line, FUNCTION);
 		let below = self.offers(cx, side).get_count() - shown;
 		if now < below {
 			let f = self.form_mut(cx);
@@ -1591,16 +1591,16 @@ impl Click {
 				return;
 			}
 			self.form_mut(cx).mode = 2;
-			self.say_counted(cx, reply::asks_for_counter);
+			self.say_counted(cx, reply::ASKS_FOR_COUNTER);
 			self.reset_choices(cx);
 			if !self.person(cx) {
 				self.darken(cx);
 			}
 		} else if mode == 2 {
 			let state = self.form(cx).trade_state;
-			if state == DiplomacyForm::new_deal {
+			if state == DiplomacyForm::NEW_DEAL {
 				self.click_table(cx);
-			} else if state == DiplomacyForm::deals_in_force {
+			} else if state == DiplomacyForm::DEALS_IN_FORCE {
 				self.click_deals(cx);
 			}
 		}
@@ -1684,48 +1684,48 @@ impl Click {
 		}
 		self.sound(cx, 0x1b);
 		match found as i32 {
-			DiplomacyForm::clear_table_box => self.box_clear(cx),
-			DiplomacyForm::new_deal_box => {
+			DiplomacyForm::CLEAR_TABLE_BOX => self.box_clear(cx),
+			DiplomacyForm::NEW_DEAL_BOX => {
 				let f = self.form(cx);
 				if f.mode == 2
-					&& f.trade_state == DiplomacyForm::deals_in_force
+					&& f.trade_state == DiplomacyForm::DEALS_IN_FORCE
 					&& self.has_deals(cx)
 				{
-					self.form_mut(cx).trade_state = DiplomacyForm::new_deal;
+					self.form_mut(cx).trade_state = DiplomacyForm::NEW_DEAL;
 				}
 			}
-			DiplomacyForm::active_deals_box => {
+			DiplomacyForm::ACTIVE_DEALS_BOX => {
 				let f = self.form(cx);
-				if f.mode == 2 && f.trade_state == DiplomacyForm::new_deal && self.has_deals(cx) {
-					self.form_mut(cx).trade_state = DiplomacyForm::deals_in_force;
+				if f.mode == 2 && f.trade_state == DiplomacyForm::NEW_DEAL && self.has_deals(cx) {
+					self.form_mut(cx).trade_state = DiplomacyForm::DEALS_IN_FORCE;
 				}
 			}
-			DiplomacyForm::ours_up_box => {
+			DiplomacyForm::OURS_UP_BOX => {
 				if self.form(cx).first_ours > 0 {
 					self.form_mut(cx).first_ours -= 1;
 				}
 			}
-			DiplomacyForm::ours_down_box => self.scroll_list_down(cx, true),
-			DiplomacyForm::theirs_up_box => {
+			DiplomacyForm::OURS_DOWN_BOX => self.scroll_list_down(cx, true),
+			DiplomacyForm::THEIRS_UP_BOX => {
 				if !self.person(cx) && self.form(cx).first_theirs > 0 {
 					self.form_mut(cx).first_theirs -= 1;
 				}
 			}
-			DiplomacyForm::theirs_down_box => {
+			DiplomacyForm::THEIRS_DOWN_BOX => {
 				if !self.person(cx) {
 					self.scroll_list_down(cx, false);
 				}
 			}
-			DiplomacyForm::table_box => self.box_table(cx),
-			DiplomacyForm::their_offers_up_box => {
+			DiplomacyForm::TABLE_BOX => self.box_table(cx),
+			DiplomacyForm::THEIR_OFFERS_UP_BOX => {
 				if self.form(cx).first_their_offer > 0 {
 					self.form_mut(cx).first_their_offer -= 1;
 				}
 			}
-			DiplomacyForm::their_offers_down_box => self.scroll_offers_down(cx, Side::Theirs),
-			DiplomacyForm::our_offers_up_box => {
+			DiplomacyForm::THEIR_OFFERS_DOWN_BOX => self.scroll_offers_down(cx, Side::Theirs),
+			DiplomacyForm::OUR_OFFERS_UP_BOX => {
 				let f = self.form_mut(cx);
-				if f.trade_state == DiplomacyForm::new_deal {
+				if f.trade_state == DiplomacyForm::NEW_DEAL {
 					if f.first_our_offer > 0 {
 						f.first_our_offer -= 1;
 					}
@@ -1733,20 +1733,20 @@ impl Click {
 					f.first_deal -= 1;
 				}
 			}
-			DiplomacyForm::our_offers_down_box => {
-				if self.form(cx).trade_state == DiplomacyForm::new_deal {
+			DiplomacyForm::OUR_OFFERS_DOWN_BOX => {
+				if self.form(cx).trade_state == DiplomacyForm::NEW_DEAL {
 					self.scroll_offers_down(cx, Side::Ours);
 				} else {
 					let below = self.deals_rows(cx);
 					let now = self.form(cx).first_deal;
 					let line = self.line_height(cx);
-					if now < below - checked_div(0x50, line, function) {
+					if now < below - checked_div(0x50, line, FUNCTION) {
 						self.form_mut(cx).first_deal = now + 1;
 					}
 				}
 			}
-			DiplomacyForm::advisor_head_box => self.box_advisors(cx),
-			DiplomacyForm::advisor_words_box => {
+			DiplomacyForm::ADVISOR_HEAD_BOX => self.box_advisors(cx),
+			DiplomacyForm::ADVISOR_WORDS_BOX => {
 				// The foreign advisor's word again.
 				if !DiplomacyForm::other_is_person(cx, self.id) {
 					self.form_mut(cx).advice_stays = 0;
@@ -1755,8 +1755,8 @@ impl Click {
 					self.sound(cx, 0x13);
 				}
 			}
-			DiplomacyForm::accept_box => self.box_accept(cx),
-			DiplomacyForm::send_box => return self.box_leave(cx),
+			DiplomacyForm::ACCEPT_BOX => self.box_accept(cx),
+			DiplomacyForm::SEND_BOX => return self.box_leave(cx),
 			_ => {}
 		}
 		true
@@ -1801,7 +1801,7 @@ impl Click {
 		let from_top = (self.y as u32)
 			.wrapping_add(height.wrapping_mul(3))
 			.wrapping_sub(0x280);
-		let chosen = checked_div(from_top as i32, height.wrapping_add(2) as i32, function);
+		let chosen = checked_div(from_top as i32, height.wrapping_add(2) as i32, FUNCTION);
 		let f = self.form_mut(cx);
 		f.hovered_expression = chosen;
 		f.expression = chosen;

@@ -28,7 +28,7 @@ use crate::unit::{Unit, UnitRef};
 pub const ITEM_BASE: u32 = 0x1c;
 
 /// The capacity a list without slots starts with.
-pub const start_capacity: u32 = 100;
+pub const START_CAPACITY: u32 = 100;
 
 /// The common list-item base at `ITEM_BASE` (list_item_vtable): the
 /// item's class, whose vtable's slot 0 is the deleting destructor of the
@@ -307,7 +307,7 @@ impl<H: ListItem> IdList<H> {
 	) -> Option<H> {
 		if *id < 0 {
 			if self.slots.is_none() {
-				self.reset(deferred, start_capacity as i32);
+				self.reset(deferred, START_CAPACITY as i32);
 			}
 			if self.last == self.capacity - 1 && self.free_count == 0 {
 				self.grow();
@@ -342,7 +342,7 @@ impl<H: ListItem> IdList<H> {
 	/// last and `id` made free, and the slot taken off the free list.
 	pub fn put(&mut self, deferred: &mut DeferredDeletions, id: i32, object: H) {
 		if self.slots.is_none() {
-			self.reset(deferred, start_capacity as i32);
+			self.reset(deferred, START_CAPACITY as i32);
 		}
 		if id <= self.last
 			&& let Some(old) = self.slot(id).item
@@ -399,7 +399,7 @@ pub fn deferred_delete(list: &mut DeferredDeletions, item: Option<Deferred>) {
 		return;
 	};
 	if list.slots.is_none() {
-		list.capacity = start_capacity as i32;
+		list.capacity = START_CAPACITY as i32;
 		list.slots = Some(new_slots(list.capacity));
 		list.empty();
 	}
@@ -508,43 +508,43 @@ macro_rules! list_kind {
 
 list_kind!(
 	/// A city's citizens.
-	CitizensList: CitizenRef, citizens_list_vtable
+	CitizensList: CitizenRef, CITIZENS_LIST_VTABLE
 );
 list_kind!(
 	/// The map's landmasses.
-	LandmassList: ContinentRef, landmass_list_vtable
+	LandmassList: ContinentRef, LANDMASS_LIST_VTABLE
 );
 list_kind!(
 	/// The game's cities.
-	CityIdList: CityRef, city_id_list_vtable
+	CityIdList: CityRef, CITY_ID_LIST_VTABLE
 );
 list_kind!(
 	/// The game's colonies.
-	ColonyIdList: MapBuildingRef, colony_id_list_vtable
+	ColonyIdList: MapBuildingRef, COLONY_ID_LIST_VTABLE
 );
 list_kind!(
 	/// The game's airbases.
-	AirbaseIdList: MapBuildingRef, airbase_id_list_vtable
+	AirbaseIdList: MapBuildingRef, AIRBASE_ID_LIST_VTABLE
 );
 list_kind!(
 	/// The game's radar towers.
-	RadarTowerIdList: MapBuildingRef, radar_tower_id_list_vtable
+	RadarTowerIdList: MapBuildingRef, RADAR_TOWER_ID_LIST_VTABLE
 );
 list_kind!(
 	/// The game's outposts.
-	OutpostIdList: MapBuildingRef, outpost_id_list_vtable
+	OutpostIdList: MapBuildingRef, OUTPOST_ID_LIST_VTABLE
 );
 list_kind!(
 	/// The game's victory locations.
-	VictoryLocationIdList: MapBuildingRef, victory_location_id_list_vtable
+	VictoryLocationIdList: MapBuildingRef, VICTORY_LOCATION_ID_LIST_VTABLE
 );
 list_kind!(
 	/// The game's units.
-	UnitList: UnitRef, unit_id_list_vtable
+	UnitList: UnitRef, UNIT_ID_LIST_VTABLE
 );
 list_kind!(
 	/// The objects whose deletion waits.
-	DeferredDeletions: Deferred, deferred_deletions_vtable
+	DeferredDeletions: Deferred, DEFERRED_DELETIONS_VTABLE
 );
 
 #[cfg(test)]

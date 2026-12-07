@@ -5,7 +5,7 @@
 //! victory status, the preferences screen and a network game's join; and
 //! the Campaigns screen's and the citizens' art's deleting destructors.
 
-use civ3_base::literals::source::str_none;
+use civ3_base::literals::source::STR_NONE;
 use civ3_engine::flc::Sprite;
 use civ3_engine::regions::WindowId;
 
@@ -42,11 +42,11 @@ pub fn unread_spaceship_ready_colors_initialize(cx: &mut UiCx<'_>) {
 /// What the advisors say, whose constructor is inlined: its vtable, and
 /// its destructor, which only puts the class's vtable back, given atexit.
 pub fn advisor_words_initialize(cx: &mut UiCx<'_>) -> u32 {
-	cx.ui.advisor_words.vtable = civ3_base::vtable!(advisor_words_vtable);
-	at_exit(cx, ExitDestroyer::advisor_words_destroy)
+	cx.ui.advisor_words.vtable = civ3_base::vtable!(ADVISOR_WORDS_VTABLE);
+	at_exit(cx, ExitDestroyer::AdvisorWordsDestroy)
 }
 pub fn advisor_words_destroy(cx: &mut UiCx<'_>) {
-	cx.ui.advisor_words.vtable = civ3_base::vtable!(advisor_words_vtable);
+	cx.ui.advisor_words.vtable = civ3_base::vtable!(ADVISOR_WORDS_VTABLE);
 }
 
 impl AdvisorWords {
@@ -65,7 +65,7 @@ pub fn cursor_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	for sprite in cx.ui.cursor_sprites {
 		cx.es.sprites[sprite] = Sprite::new();
 	}
-	at_exit(cx, ExitDestroyer::cursor_sprites_destroy)
+	at_exit(cx, ExitDestroyer::CursorSpritesDestroy)
 }
 pub fn cursor_sprites_destroy(cx: &mut UiCx<'_>) {
 	for sprite in cx.ui.cursor_sprites.into_iter().rev() {
@@ -79,8 +79,8 @@ impl CitizenArt {
 	/// The constructor at 0x004ac290: its vtable, its 0x208 sprites, and
 	/// the two cached paths that the art loaders check emptied.
 	pub fn construct(cx: &mut UiCx<'_>) {
-		cx.ui.citizen_art.vtable = civ3_base::vtable!(citizen_art_vtable);
-		for k in 0..CitizenArt::sprite_count {
+		cx.ui.citizen_art.vtable = civ3_base::vtable!(CITIZEN_ART_VTABLE);
+		for k in 0..CitizenArt::SPRITE_COUNT {
 			let sprite = cx.ui.citizen_art.sprites[k].0;
 			cx.es.sprites[sprite] = Sprite::new();
 		}
@@ -91,8 +91,8 @@ impl CitizenArt {
 
 	/// Its destructor, the sprites', from the last.
 	pub fn destruct(cx: &mut UiCx<'_>) {
-		cx.ui.citizen_art.vtable = civ3_base::vtable!(citizen_art_vtable);
-		for k in (0..CitizenArt::sprite_count).rev() {
+		cx.ui.citizen_art.vtable = civ3_base::vtable!(CITIZEN_ART_VTABLE);
+		for k in (0..CitizenArt::SPRITE_COUNT).rev() {
 			let sprite = cx.ui.citizen_art.sprites[k].0;
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 			lent.destruct(cx.es);
@@ -114,13 +114,13 @@ pub fn citizen_art_destroy(cx: &mut UiCx<'_>) -> u32 {
 }
 pub fn citizen_art_initialize(cx: &mut UiCx<'_>) -> u32 {
 	CitizenArt::construct(cx);
-	at_exit(cx, ExitDestroyer::citizen_art_destroy)
+	at_exit(cx, ExitDestroyer::CitizenArtDestroy)
 }
 
 pub fn victory_status_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let screen = cx.ui.victory_status.id;
 	VictoryStatus::construct(cx, screen);
-	at_exit(cx, ExitDestroyer::victory_status_destroy)
+	at_exit(cx, ExitDestroyer::VictoryStatusDestroy)
 }
 pub fn victory_status_destroy(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.victory_status.id;
@@ -130,7 +130,7 @@ pub fn victory_status_destroy(cx: &mut UiCx<'_>) {
 pub fn preferences_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let screen = cx.ui.preferences_screen.id;
 	AudioPreferences::construct(cx, screen);
-	at_exit(cx, ExitDestroyer::preferences_destroy)
+	at_exit(cx, ExitDestroyer::PreferencesDestroy)
 }
 pub fn preferences_destroy(cx: &mut UiCx<'_>) -> u32 {
 	let screen = cx.ui.preferences_screen.id;
@@ -143,7 +143,7 @@ pub fn preferences_destroy(cx: &mut UiCx<'_>) -> u32 {
 pub fn mp_join_initialize(cx: &mut UiCx<'_>) {
 	let net = &mut cx.ui.net;
 	net.mp_join_name.data_mut()[0] = 0;
-	net.mp_join_connect.append(str_none);
+	net.mp_join_connect.append(STR_NONE);
 	net.mp_join_direct = 0;
 	net.mp_join_pending = 0;
 }

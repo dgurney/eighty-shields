@@ -8,7 +8,7 @@
 //! _SLAVE).
 
 use civ3_base::literals::Text;
-use civ3_base::literals::source::{str_backslash, str_pedia_icons, str_pedia_icons_missing_entry};
+use civ3_base::literals::source::{STR_BACKSLASH, STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_base::text::cstr;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::graphics::snippets::text_param_string;
@@ -16,34 +16,34 @@ use civ3_engine::text::text_fields::text_close;
 
 use crate::biq::unit_type::UnitType;
 use crate::image_strings::{
-	str_holiday_unit_folders_0, str_holiday_unit_folders_1, str_holiday_unit_folders_2,
-	str_holiday_unit_folders_3,
+	STR_HOLIDAY_UNIT_FOLDERS_0, STR_HOLIDAY_UNIT_FOLDERS_1, STR_HOLIDAY_UNIT_FOLDERS_2,
+	STR_HOLIDAY_UNIT_FOLDERS_3,
 };
 use crate::scenario::Scenario;
-use crate::source_literals::{str_pedia_separator, str_unit_icon_scientific};
+use crate::source_literals::{STR_PEDIA_SEPARATOR, STR_UNIT_ICON_SCIENTIFIC};
 use crate::state::{Cx, scenario};
 use crate::unit::{Unit, UnitRef};
 
-const str_anim_name: &[u8] = b"ANIMNAME_";
-const str_anim_scientific_era: &[u8] = b"_SCI_";
-const str_anim_slave: &[u8] = b"_SLAVE";
-const str_anim_slave_era: &[u8] = b"_SLAVE_";
-const str_art_units: &[u8] = b"Art\\Units\\";
-const str_ini_extension: &[u8] = b".INI";
+const STR_ANIM_NAME: &[u8] = b"ANIMNAME_";
+const STR_ANIM_SCIENTIFIC_ERA: &[u8] = b"_SCI_";
+const STR_ANIM_SLAVE: &[u8] = b"_SLAVE";
+const STR_ANIM_SLAVE_ERA: &[u8] = b"_SLAVE_";
+const STR_ART_UNITS: &[u8] = b"Art\\Units\\";
+const STR_INI_EXTENSION: &[u8] = b".INI";
 
 /// holiday_unit_folders (0x0072d9d0), which nothing writes.
-const holiday_unit_folders: [Text; 4] = [
-	str_holiday_unit_folders_0,
-	str_holiday_unit_folders_1,
-	str_holiday_unit_folders_2,
-	str_holiday_unit_folders_3,
+const HOLIDAY_UNIT_FOLDERS: [Text; 4] = [
+	STR_HOLIDAY_UNIT_FOLDERS_0,
+	STR_HOLIDAY_UNIT_FOLDERS_1,
+	STR_HOLIDAY_UNIT_FOLDERS_2,
+	STR_HOLIDAY_UNIT_FOLDERS_3,
 ];
 
 /// The holidays' folders, by GetLocalTime's month and day: The King on 8
 /// January, the Leprechaun on 17 March, the Zombie on 31 October and Santa
 /// on 25 December; none on other days.
 fn holiday_folder(month: u16, day: u16) -> Option<&'static [u8]> {
-	let folder = |k: usize| Some(holiday_unit_folders[k].get());
+	let folder = |k: usize| Some(HOLIDAY_UNIT_FOLDERS[k].get());
 	match month {
 		1 if day == 8 => folder(0),
 		3 if day == 17 => folder(3),
@@ -61,11 +61,11 @@ fn holiday_today() -> Option<&'static [u8]> {
 
 /// Art\Units\<folder>\<folder>.INI.
 fn ini_path(out: &mut [u8], folder: &[u8]) {
-	cstr::copy(out, str_art_units);
+	cstr::copy(out, STR_ART_UNITS);
 	cstr::append(out, folder);
-	cstr::append(out, str_backslash);
+	cstr::append(out, STR_BACKSLASH);
 	cstr::append(out, folder);
-	cstr::append(out, str_ini_extension);
+	cstr::append(out, STR_INI_EXTENSION);
 }
 
 /// The holiday's folder for a king or a flag unit, where its INI is there
@@ -73,7 +73,7 @@ fn ini_path(out: &mut [u8], folder: &[u8]) {
 /// with its path in `out`.
 fn holiday_for(cx: &mut Cx<'_>, t: i32, out: &mut [u8]) -> Option<&'static [u8]> {
 	let r#type = scenario::unit_type(cx.gs, t);
-	if !r#type.has_ability(UnitType::king as i32) && !r#type.has_ability(UnitType::flag_unit as i32)
+	if !r#type.has_ability(UnitType::KING as i32) && !r#type.has_ability(UnitType::FLAG_UNIT as i32)
 	{
 		return None;
 	}
@@ -100,7 +100,7 @@ fn missing_entry(cx: &mut Cx<'_>, file: &[u8], out: &[u8]) {
 	let none = 0xffff_ffffu32 as i32;
 	text_param_string(cx.es, 0, file, none, none);
 	text_param_string(cx.es, 1, cstr::view(out), none, none);
-	cx.ui.error(cx.gs, cx.es, str_pedia_icons_missing_entry, 1);
+	cx.ui.error(cx.gs, cx.es, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
 }
 
 /// A player's race as the art's path reads it.
@@ -123,14 +123,14 @@ impl Scenario {
 		let mut folder: Option<Vec<u8>> = holiday_for(cx, r#type, output).map(<[u8]>::to_vec);
 		let mut found = false;
 		if folder.is_none() {
-			let file = Scenario::resolve(cx, str_pedia_icons, true).to_vec();
+			let file = Scenario::resolve(cx, STR_PEDIA_ICONS, true).to_vec();
 			let entry = scenario::unit_type(cx.gs, r#type).civilopedia_entry;
 			let key = |out: &mut [u8]| {
-				cstr::copy(out, str_anim_name);
+				cstr::copy(out, STR_ANIM_NAME);
 				cstr::append(out, entry.view());
 			};
 			key(output);
-			cstr::append(output, str_pedia_separator);
+			cstr::append(output, STR_PEDIA_SEPARATOR);
 			let era_entry = scenario::record(&cx.gs.scenario.eras, era).civilopedia_entry;
 			cstr::append(output, era_entry.view());
 			if open(cx, &file, output) {
@@ -173,9 +173,9 @@ impl Scenario {
 		if folder.is_none() {
 			let entry = scenario::unit_type(cx.gs, r#type).civilopedia_entry;
 			let era_entry = scenario::record(&cx.gs.scenario.eras, era).civilopedia_entry;
-			let icons = |cx: &mut Cx<'_>| Scenario::resolve(cx, str_pedia_icons, true).to_vec();
+			let icons = |cx: &mut Cx<'_>| Scenario::resolve(cx, STR_PEDIA_ICONS, true).to_vec();
 			let key = |out: &mut [u8], suffix: Option<&[u8]>| {
-				cstr::copy(out, str_anim_name);
+				cstr::copy(out, STR_ANIM_NAME);
 				cstr::append(out, entry.view());
 				if let Some(suffix) = suffix {
 					cstr::append(out, suffix);
@@ -208,8 +208,8 @@ impl Scenario {
 				variant(
 					cx,
 					output,
-					str_anim_scientific_era,
-					str_unit_icon_scientific,
+					STR_ANIM_SCIENTIFIC_ERA,
+					STR_UNIT_ICON_SCIENTIFIC,
 					&mut found,
 					&mut folder,
 				);
@@ -219,15 +219,15 @@ impl Scenario {
 				variant(
 					cx,
 					output,
-					str_anim_slave_era,
-					str_anim_slave,
+					STR_ANIM_SLAVE_ERA,
+					STR_ANIM_SLAVE,
 					&mut found,
 					&mut folder,
 				);
 			}
 			if folder.is_none() {
 				let file = icons(cx);
-				with_era(output, str_pedia_separator);
+				with_era(output, STR_PEDIA_SEPARATOR);
 				if open(cx, &file, output) {
 					found = true;
 				} else {

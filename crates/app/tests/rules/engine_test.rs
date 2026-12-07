@@ -28,7 +28,7 @@ use civ3_ui::victory_status::VictoryStatus;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
-const seed: u32 = 0x2468_ace1;
+const SEED: u32 = 0x2468_ace1;
 
 fn screen_player(h: &Harness) -> i32 {
 	let main = h.ui.main_screen.id;
@@ -97,8 +97,8 @@ fn test_sacrifice_wait(h: &mut Harness) {
 		t += 1;
 	}
 	h.require(sacrifice >= 0, "The scenario has a tech of flag 0x100000");
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	Player::unlock_technology(&mut h.cx(), ai_id, sacrifice, 0, 1, 0);
 	h.require(
 		Player::knows_tech_with_flags(&h.gs, ai_id, 0x100000),
@@ -125,8 +125,8 @@ fn test_sacrifice_wait(h: &mut Harness) {
 		"The capture's spawn makes the AI's captive in the field",
 	);
 	let field = field.unwrap();
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	let id = h.gs.units[field].id;
 	let dead = Unit::ai_dispatch(&mut h.cx(), field);
 	let after = find_unit(&h.gs, id);
@@ -176,7 +176,7 @@ fn test_old_founding_date(h: &mut Harness) {
 		let size = record_key.record_size(&mut h.cx());
 		let mut buffer = vec![0u8; size as usize + 16];
 		let written = record_key.write(&mut h.cx(), &mut buffer);
-		let mut date = DateAt::founded(city);
+		let mut date = DateAt::Founded(city);
 		let date_size = date.record_size(&mut h.cx());
 		let mut date_buffer = vec![0u8; date_size as usize + 16];
 		let date_written = date.write(&mut h.cx(), &mut date_buffer);
@@ -277,7 +277,7 @@ fn test_flavor_counts(h: &mut Harness) {
 		h.gs.scenario
 			.flavors
 			.as_deref()
-			.is_some_and(|f| f.count == Flavors::default_relation_count),
+			.is_some_and(|f| f.count == Flavors::DEFAULT_RELATION_COUNT),
 		"The saved rules have seven flavours",
 	);
 	let saved_path: &[u8] = br"C:\Civ3\Conquests\rule-flavors-saved.bin";
@@ -480,7 +480,7 @@ fn test_popup_drag(h: &mut Harness) {
 		b"EDITORUNIT",
 		-1,
 		None,
-		Popup::cancel,
+		Popup::CANCEL,
 		None,
 	);
 	let choices = Popup::choices(cx, popup);
@@ -530,7 +530,7 @@ fn test_notice_restore(h: &mut Harness) {
 	let mut wonder = -1;
 	let mut b = 0;
 	while b < h.gs.scenario.building_count && wonder < 0 {
-		if scenario::building(&h.gs, b).characteristics & Building::wonder != 0 {
+		if scenario::building(&h.gs, b).characteristics & Building::WONDER != 0 {
 			wonder = b;
 		}
 		b += 1;

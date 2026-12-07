@@ -12,7 +12,7 @@ use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::diplomacy::diplomacy::item_lasts;
 use crate::interface::{NoticeAction, Popup, PopupKind};
-use crate::list_classes::{NodeStore, triple_list_vtable, triple_node_vtable};
+use crate::list_classes::{NodeStore, TRIPLE_LIST_VTABLE, TRIPLE_NODE_VTABLE};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::player_economy::split_treasury;
 use crate::player::{Player, TripleList, TripleNode, TripleNodeRef, triple_list};
@@ -20,47 +20,47 @@ use crate::state::game::player_in_game;
 use crate::state::{Cx, GameState, find_city, find_unit, scenario};
 use crate::unit::Unit;
 
-const str_lostgood: &[u8] = b"LOSTGOOD";
-const str_militaryalliance: &[u8] = b"MILITARYALLIANCE";
-const str_militaryallianceagainstus: &[u8] = b"MILITARYALLIANCEAGAINSTUS";
-const str_mutualprotectionpact: &[u8] = b"MUTUALPROTECTIONPACT";
-const str_tradeembargo: &[u8] = b"TRADEEMBARGO";
-const str_tradeembargoends: &[u8] = b"TRADEEMBARGOENDS";
+const STR_LOSTGOOD: &[u8] = b"LOSTGOOD";
+const STR_MILITARYALLIANCE: &[u8] = b"MILITARYALLIANCE";
+const STR_MILITARYALLIANCEAGAINSTUS: &[u8] = b"MILITARYALLIANCEAGAINSTUS";
+const STR_MUTUALPROTECTIONPACT: &[u8] = b"MUTUALPROTECTIONPACT";
+const STR_TRADEEMBARGO: &[u8] = b"TRADEEMBARGO";
+const STR_TRADEEMBARGOENDS: &[u8] = b"TRADEEMBARGOENDS";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The kinds of a deal's items.
-const item_treaty: i32 = 0;
-const item_alliance: i32 = 1;
-const item_embargo: i32 = 2;
-const item_map: i32 = 3;
-const item_communications: i32 = 4;
-const item_resource: i32 = 5;
-const item_luxury: i32 = 6;
-const item_gold: i32 = 7;
-const item_tech: i32 = 8;
-const item_city: i32 = 9;
-const item_unit: i32 = 10;
+const ITEM_TREATY: i32 = 0;
+const ITEM_ALLIANCE: i32 = 1;
+const ITEM_EMBARGO: i32 = 2;
+const ITEM_MAP: i32 = 3;
+const ITEM_COMMUNICATIONS: i32 = 4;
+const ITEM_RESOURCE: i32 = 5;
+const ITEM_LUXURY: i32 = 6;
+const ITEM_GOLD: i32 = 7;
+const ITEM_TECH: i32 = 8;
+const ITEM_CITY: i32 = 9;
+const ITEM_UNIT: i32 = 10;
 // A treaty's sub-kinds, and gold's.
-const peace: i32 = 0;
-const pact: i32 = 1;
-const passage: i32 = 2;
-const gold_a_turn: i32 = 0;
-const gold_lump: i32 = 1;
+const PEACE: i32 = 0;
+const PACT: i32 = 1;
+const PASSAGE: i32 = 2;
+const GOLD_A_TURN: i32 = 0;
+const GOLD_LUMP: i32 = 1;
 // The treaties' bits: a mutual protection pact, a right of passage, and the
 // bit tested with the pact that no code sets.
-const treaty_pact: u32 = 1;
-const treaty_passage: u32 = 2;
-const treaty_4: u32 = 4;
+const TREATY_PACT: u32 = 1;
+const TREATY_PASSAGE: u32 = 2;
+const TREATY_4: u32 = 4;
 // Contact bits cleared by a right of passage (intruder flags).
-const contact_intruders: u32 = 0x1c;
-const deal_turns: i32 = 20;
-const header_kind: i32 = -1;
-const mp_passage: i32 = 0x1c;
-const alliance_war: i32 = 0x22;
+const CONTACT_INTRUDERS: u32 = 0x1c;
+const DEAL_TURNS: i32 = 20;
+const HEADER_KIND: i32 = -1;
+const MP_PASSAGE: i32 = 0x1c;
+const ALLIANCE_WAR: i32 = 0x22;
 // Resource trade table layout: 3 bytes per player, 32 players per GOOD
 // record.
-const trade_by_player: u32 = 3;
-const max_players: u32 = 32;
+const TRADE_BY_PLAYER: u32 = 3;
+const MAX_PLAYERS: u32 = 32;
 
 fn at(i: i32) -> usize {
 	i as usize
@@ -104,9 +104,9 @@ fn spare_of_mut(gs: &mut GameState, q: i32) -> &mut [u8] {
 
 fn trade_at(good: i32, q: i32) -> u32 {
 	(good as u32)
-		.wrapping_mul(max_players)
+		.wrapping_mul(MAX_PLAYERS)
 		.wrapping_add(q as u32)
-		.wrapping_mul(trade_by_player)
+		.wrapping_mul(TRADE_BY_PLAYER)
 }
 
 fn byte(trades: &[u8], at_byte: u32) -> u8 {
@@ -142,7 +142,7 @@ fn formal_name(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
 /// show.
 fn show_popup(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
 	let flag = if is_multiplayer(cx.gs) {
-		Popup::not_now
+		Popup::NOT_NOW
 	} else {
 		0
 	};
@@ -172,7 +172,7 @@ impl TripleNode {
 	/// A node of the item, linked to none.
 	pub fn new_item(a: i32, b: i32, item: i32) -> Self {
 		TripleNode {
-			vtable: triple_node_vtable,
+			vtable: TRIPLE_NODE_VTABLE,
 			item: [a, b, item],
 			next: None,
 			prev: None,
@@ -184,7 +184,7 @@ impl TripleList {
 	/// Empty (0x0051c800).
 	pub fn new() -> Self {
 		TripleList {
-			vtable: triple_list_vtable,
+			vtable: TRIPLE_LIST_VTABLE,
 			count: 0,
 			head: None,
 			tail: None,
@@ -297,7 +297,7 @@ fn may_export(
 		}
 	}
 	if player_in_game(gs, gs.players[at(other)].id) {
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if !player_in_game(gs, gs.players[at(q)].id) {
 				continue;
 			}
@@ -340,7 +340,7 @@ fn route_to(gs: &GameState, player: i32, other: i32, route_war: bool) -> bool {
 	if mine == -1 || theirs == -1 {
 		return false;
 	}
-	if p.contact[at(other)] & Player::has_contact == 0 {
+	if p.contact[at(other)] & Player::HAS_CONTACT == 0 {
 		return false;
 	}
 	if route_war && p.at_war[at(other)] != 0 {
@@ -483,11 +483,11 @@ impl Player {
 		if byte(trades_of(cx.gs, player), trade_at(good, other)) == 0 {
 			return false;
 		}
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		if other == cx.ui.screen_player() && !cx.ui.in_diplomacy() {
 			let name = scenario::resource(cx.gs, good).name;
 			text_param(cx, 0, name.view());
-			show_popup(cx, &mut popup, str_lostgood);
+			show_popup(cx, &mut popup, STR_LOSTGOOD);
 		}
 		trades_of_mut(cx.gs, id)[trade_at(good, other) as i32 as usize] = 0;
 		trades_of_mut(cx.gs, other)[trade_at(good, id) as i32 as usize] = 0;
@@ -518,7 +518,7 @@ impl Player {
 		sub: i32,
 		amount: i32,
 	) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		apply_item(cx, &mut popup, player, other, kind, sub, amount);
 		popup.release(cx);
 	}
@@ -536,7 +536,7 @@ impl Player {
 		sub: i32,
 		amount: i32,
 	) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		end_item(cx, &mut popup, player, other, kind, sub, amount);
 		popup.release(cx);
 	}
@@ -553,7 +553,7 @@ impl Player {
 		let record_header = |gs: &mut GameState| {
 			let turn = gs.game.turn;
 			let deals = deals_mut(gs, player, other);
-			deals.append(header_kind, 0, turn + deal_turns);
+			deals.append(HEADER_KIND, 0, turn + DEAL_TURNS);
 			deals.tail
 		};
 		let mut n = a.head;
@@ -625,7 +625,7 @@ impl Player {
 				if item[0] == kind && item[1] == sub {
 					found = true;
 				}
-				if item[0] == item_treaty && item[1] == peace {
+				if item[0] == ITEM_TREATY && item[1] == PEACE {
 					has_peace = true;
 				}
 			}
@@ -647,7 +647,7 @@ impl Player {
 				return;
 			} else {
 				if count_broken && mine_items > 0 && mine.nodes[m_node].item[2] > cx.gs.game.turn {
-					cx.gs.players[at(other)].relations[at(id)][Player::deals_broken as usize] += 1;
+					cx.gs.players[at(other)].relations[at(id)][Player::DEALS_BROKEN as usize] += 1;
 				}
 				t = deals_mut(cx.gs, other, id).remove(t_node);
 				m = deals_mut(cx.gs, player, other).remove(m_node);
@@ -714,7 +714,7 @@ impl Player {
 		if good == -1 || !player_in_game(gs, p.id) {
 			return false;
 		}
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q) {
 				return true;
 			}
@@ -731,7 +731,7 @@ impl Player {
 			return 0;
 		}
 		let mut count = 0;
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if q != p.id && player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q) {
 				count += 1;
 			}
@@ -745,7 +745,7 @@ impl Player {
 			return 0;
 		}
 		let mut count = 0;
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if !player_in_game(gs, gs.players[at(q)].id) {
 				continue;
 			}
@@ -889,17 +889,17 @@ fn apply_item(
 ) {
 	let id = cx.gs.players[at(player)].id;
 	match kind {
-		item_treaty => {
-			if sub == peace {
+		ITEM_TREATY => {
+			if sub == PEACE {
 				Player::make_peace(cx, player, other);
-			} else if sub == pact {
-				cx.gs.players[at(player)].treaties[at(other)] |= treaty_pact;
+			} else if sub == PACT {
+				cx.gs.players[at(player)].treaties[at(other)] |= TREATY_PACT;
 				let screen = cx.ui.screen_player();
 				if id == screen || other == screen {
 					return;
 				}
 				let theirs = cx.gs.players[at(other)].treaties[at(id)];
-				if theirs & treaty_4 != 0 || theirs & treaty_pact != 0 {
+				if theirs & TREATY_4 != 0 || theirs & TREATY_PACT != 0 {
 					return;
 				}
 				if !screen_sees(cx, id) && !screen_sees(cx, other) {
@@ -910,21 +910,21 @@ fn apply_item(
 				let name = formal_name(cx, other);
 				text_param(cx, 1, &name);
 				cx.ui
-					.notice(cx.gs, cx.es, str_mutualprotectionpact, NoticeAction::none);
-			} else if sub == passage {
-				cx.gs.players[at(player)].treaties[at(other)] |= treaty_passage;
+					.notice(cx.gs, cx.es, STR_MUTUALPROTECTIONPACT, NoticeAction::None);
+			} else if sub == PASSAGE {
+				cx.gs.players[at(player)].treaties[at(other)] |= TREATY_PASSAGE;
 				let humans = cx.gs.game.human_players;
 				if is_multiplayer(cx.gs)
 					&& (humans & bit(id) != 0 || humans & bit(cx.gs.players[at(other)].id) != 0)
 				{
-					cx.ui.send_diplomacy(cx.gs, cx.es, id, other, mp_passage, 1);
+					cx.ui.send_diplomacy(cx.gs, cx.es, id, other, MP_PASSAGE, 1);
 				} else {
-					cx.gs.players[at(player)].contact[at(other)] &= !contact_intruders;
+					cx.gs.players[at(player)].contact[at(other)] &= !CONTACT_INTRUDERS;
 				}
 				cx.gs.players[at(player)].unknown_db0[at(other)] = 0;
 			}
 		}
-		item_alliance => {
+		ITEM_ALLIANCE => {
 			cx.gs.players[at(player)].alliances[at(sub)] |= bit(other);
 			let s = cx.ui.screen_player();
 			if id != s
@@ -936,21 +936,21 @@ fn apply_item(
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, other);
 				text_param(cx, 1, &name);
-				let mut key = str_militaryallianceagainstus;
+				let mut key = STR_MILITARYALLIANCEAGAINSTUS;
 				if sub != s {
 					let name = formal_name(cx, sub);
 					text_param(cx, 2, &name);
-					key = str_militaryalliance;
+					key = STR_MILITARYALLIANCE;
 				}
-				cx.ui.notice(cx.gs, cx.es, key, NoticeAction::none);
+				cx.ui.notice(cx.gs, cx.es, key, NoticeAction::None);
 			}
 			if cx.gs.players[at(player)].at_war[at(sub)] != 0 {
-				Player::declare_war(cx, other, sub, id + alliance_war);
+				Player::declare_war(cx, other, sub, id + ALLIANCE_WAR);
 			} else if cx.gs.players[at(other)].at_war[at(sub)] != 0 {
-				Player::declare_war(cx, player, sub, other + alliance_war);
+				Player::declare_war(cx, player, sub, other + ALLIANCE_WAR);
 			}
 		}
-		item_embargo => {
+		ITEM_EMBARGO => {
 			cx.gs.players[at(player)].embargoes[at(sub)] |= bit(other);
 			if cx.ui.screen_player() != sub
 				|| cx.gs.players[at(other)].embargoes[at(sub)] & bit(id) != 0
@@ -966,23 +966,23 @@ fn apply_item(
 			text_param(cx, 0, &name);
 			let name = formal_name(cx, other);
 			text_param(cx, 1, &name);
-			show_popup(cx, popup, str_tradeembargo);
+			show_popup(cx, popup, STR_TRADEEMBARGO);
 		}
-		item_map => {
+		ITEM_MAP => {
 			if sub == 0 || sub == 1 {
 				Player::reveal_map(cx, other, id, sub == 1);
 			}
 		}
-		item_communications => {
+		ITEM_COMMUNICATIONS => {
 			Player::make_contact(cx, player, sub, false);
 		}
-		item_resource | item_luxury => {
+		ITEM_RESOURCE | ITEM_LUXURY => {
 			Player::record_export(cx.gs, other, id, sub);
 		}
-		item_gold => {
-			if sub == gold_a_turn {
+		ITEM_GOLD => {
+			if sub == GOLD_A_TURN {
 				cx.gs.players[at(other)].unknown_e30[at(id)] += amount;
-			} else if sub == gold_lump {
+			} else if sub == GOLD_LUMP {
 				let them = &mut cx.gs.players[at(other)];
 				let total = them.gold_rest + them.gold_key - amount;
 				split_treasury(&mut them.gold_key, &mut them.gold_rest, total);
@@ -991,7 +991,7 @@ fn apply_item(
 				split_treasury(&mut p.gold_key, &mut p.gold_rest, total);
 			}
 		}
-		item_tech => {
+		ITEM_TECH => {
 			if cx.gs.players[at(player)].research == sub {
 				cx.gs.players[at(player)].tech_acquired_pending = 1;
 				let noun = Player::civ_noun(cx, other);
@@ -1002,7 +1002,7 @@ fn apply_item(
 			}
 			Player::unlock_technology(cx, player, sub, 0, 1, 1);
 		}
-		item_city => {
+		ITEM_CITY => {
 			let Some(town) = find_city(cx.gs, sub) else {
 				return;
 			};
@@ -1011,7 +1011,7 @@ fn apply_item(
 				Player::capture_city(cx, player, town, None, false, false);
 			}
 		}
-		item_unit => {
+		ITEM_UNIT => {
 			let u = find_unit(cx.gs, sub);
 			let capital = find_city(cx.gs, cx.gs.players[at(player)].capital);
 			let (Some(u), Some(capital)) = (u, capital) else {
@@ -1028,8 +1028,8 @@ fn apply_item(
 				r#type,
 				i32::from(x),
 				i32::from(y),
-				none as i32,
-				none as i32,
+				NONE as i32,
+				NONE as i32,
 				0,
 				0,
 				race,
@@ -1056,21 +1056,21 @@ fn end_item(
 ) {
 	let id = cx.gs.players[at(player)].id;
 	match kind {
-		item_treaty => {
-			if sub == peace {
+		ITEM_TREATY => {
+			if sub == PEACE {
 				if player_in_game(cx.gs, id) && player_in_game(cx.gs, cx.gs.players[at(other)].id) {
 					Player::declare_war(cx, player, other, 0);
 				}
-			} else if sub == pact {
-				cx.gs.players[at(player)].treaties[at(other)] &= !treaty_pact;
-			} else if sub == passage {
-				cx.gs.players[at(player)].treaties[at(other)] &= !treaty_passage;
+			} else if sub == PACT {
+				cx.gs.players[at(player)].treaties[at(other)] &= !TREATY_PACT;
+			} else if sub == PASSAGE {
+				cx.gs.players[at(player)].treaties[at(other)] &= !TREATY_PASSAGE;
 			}
 		}
-		item_alliance => {
+		ITEM_ALLIANCE => {
 			cx.gs.players[at(player)].alliances[at(sub)] &= !bit(other);
 		}
-		item_embargo => {
+		ITEM_EMBARGO => {
 			cx.gs.players[at(player)].embargoes[at(sub)] &= !bit(other);
 			if cx.ui.screen_player() != sub
 				|| cx.gs.players[at(other)].embargoes[at(sub)] & bit(id) == 0
@@ -1086,13 +1086,13 @@ fn end_item(
 			text_param(cx, 0, &name);
 			let name = formal_name(cx, other);
 			text_param(cx, 1, &name);
-			show_popup(cx, popup, str_tradeembargoends);
+			show_popup(cx, popup, STR_TRADEEMBARGOENDS);
 		}
-		item_resource | item_luxury => {
+		ITEM_RESOURCE | ITEM_LUXURY => {
 			Player::erase_export(cx, other, id, sub);
 		}
-		item_gold => {
-			if sub == gold_a_turn {
+		ITEM_GOLD => {
+			if sub == GOLD_A_TURN {
 				cx.gs.players[at(other)].unknown_e30[at(id)] -= amount;
 			}
 		}

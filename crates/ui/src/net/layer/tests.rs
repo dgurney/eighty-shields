@@ -1,7 +1,7 @@
 //! The layer's state and sends.
 
 use civ3_engine::state::EngineState;
-use civ3_game::net::message::{MessageHead, MessageKind, to_all, to_host, to_self};
+use civ3_game::net::message::{MessageHead, MessageKind, TO_ALL, TO_HOST, TO_SELF};
 use civ3_game::state::GameState;
 
 use crate::main_screen::MainScreen;
@@ -65,19 +65,19 @@ fn senders_make_the_cpp_ports_bytes() {
 		cx.gs.mp_object.latency_step = 0;
 		reply.player = 1;
 		crate::net::poll::send_latency(cx, &reply);
-		for to in [to_host, to_self, 3] {
+		for to in [TO_HOST, TO_SELF, 3] {
 			let mut head = MessageHead::default();
-			crate::net::message::make(cx, &mut head, MessageKind::step, 0, 0, to_all);
+			crate::net::message::make(cx, &mut head, MessageKind::Step, 0, 0, TO_ALL);
 			message_send(cx, to, &mut head, &[], 8);
 		}
 		let mut g = GoReplyMessage::default();
 		crate::net::message::make(
 			cx,
 			g.head(),
-			MessageKind::go_reply,
+			MessageKind::GoReply,
 			GoReplyMessage::size(),
 			0,
-			to_all,
+			TO_ALL,
 		);
 		g.player = 7;
 		g.step = 11;
@@ -149,13 +149,13 @@ fn received_heads_take_the_sender() {
 		// Not started, the layer gives nothing back.
 		assert_eq!(
 			crate::net::layer::give_back(cx, &m),
-			crate::net::layer::hr::uninitialized
+			crate::net::layer::hr::UNINITIALIZED
 		);
 		cx.ui.net.session.started = true;
 		assert_eq!(crate::net::layer::give_back(cx, &m), 0);
 		assert_eq!(
 			crate::net::layer::give_back(cx, &m),
-			crate::net::layer::hr::invalid_handle
+			crate::net::layer::hr::INVALID_HANDLE
 		);
 	});
 }

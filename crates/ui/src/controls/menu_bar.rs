@@ -4,7 +4,7 @@
 //! No menu bar is ever made (`crate::menu_bar`), so nothing reaches these;
 //! they are the original's for the context menus that call them.
 
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::WindowId;
@@ -21,7 +21,7 @@ use crate::state::UiCx;
 
 /// The sound hook that a choice plays: the event object at 0x8c in the
 /// parent (0x0062c7c0), the hooks starting at 0x14.
-const menu_sound_hook: usize = (0x8c - 0x14) / 4;
+const MENU_SOUND_HOOK: usize = (0x8c - 0x14) / 4;
 
 impl MenuBarChosen {
 	/// The callback called with the chosen id.
@@ -61,7 +61,7 @@ impl MenuBar {
 	pub fn choose(cx: &mut UiCx<'_>, bar: MenuBarRef, id: i32) -> u32 {
 		let window = cx.ui.menu_bars[bar].form.id;
 		MenuBar::close(cx, bar);
-		if cx.ui.menu_bars[bar].flags & MenuBar::stays_open == 0 {
+		if cx.ui.menu_bars[bar].flags & MenuBar::STAYS_OPEN == 0 {
 			dispatch::close(cx, window);
 		}
 		let Some(callback) = cx.ui.menu_bars[bar].chosen else {
@@ -71,7 +71,7 @@ impl MenuBar {
 		let Some(parent) = cx.ui.windows.window(window).parent else {
 			return result;
 		};
-		let Some(hook) = cx.ui.windows.window(parent).event_hooks[menu_sound_hook] else {
+		let Some(hook) = cx.ui.windows.window(parent).event_hooks[MENU_SOUND_HOOK] else {
 			return result;
 		};
 		SoundProxy::play(cx.es, hook);
@@ -95,7 +95,7 @@ impl MenuBar {
 			return;
 		}
 		let (open, title) = (cx.ui.menu_bars[bar].open_menu, id as i32);
-		if open == title || cx.ui.menu_bars[bar].flags & MenuBar::holds_menu != 0 {
+		if open == title || cx.ui.menu_bars[bar].flags & MenuBar::HOLDS_MENU != 0 {
 			return;
 		}
 		if let Some(menu) = menu_window(cx, bar, open) {
@@ -104,7 +104,7 @@ impl MenuBar {
 		cx.ui.menu_bars[bar].open_menu = title;
 		let form = cx.ui.menu_bars[bar].form.id;
 		let surface = SurfaceAt::Form(form);
-		let space = Surface::text_width(cx, surface, Some(str_space.get()));
+		let space = Surface::text_width(cx, surface, Some(STR_SPACE.get()));
 		let title_left = cx.ui.menu_bars[bar]
 			.titles
 			.entries

@@ -25,21 +25,21 @@ use crate::engine::form::{Form, Window};
 use crate::state::UiCx;
 use crate::wonder_splash::WonderSplash;
 
-const str_won_splash: &[u8] = b"WON_SPLASH_";
-const str_wonder_background: &[u8] = b"art\\wonder splash\\wonderBackground.pcx";
-const str_wonders_eye: &[u8] = b"art\\interface\\wondersEye.pcx";
-const str_wondersplash: &[u8] = b"WONDERSPLASH";
+const STR_WON_SPLASH: &[u8] = b"WON_SPLASH_";
+const STR_WONDER_BACKGROUND: &[u8] = b"art\\wonder splash\\wonderBackground.pcx";
+const STR_WONDERS_EYE: &[u8] = b"art\\interface\\wondersEye.pcx";
+const STR_WONDERSPLASH: &[u8] = b"WONDERSPLASH";
 
-const none: u32 = 0xFFFFFFFF;
+const NONE: u32 = 0xFFFFFFFF;
 // The window's style, the eye's three frames on wondersEye.pcx (0x42 by
 // 0x30, from y 1 in steps of 0x30) and the splash's sound.
-const splash_style: u32 = 0x1000020;
-const eye_width: i32 = 0x42;
-const eye_height: i32 = 0x30;
-const splash_sound: u32 = 0x28;
-const splash_w: i32 = 0x400;
-const splash_h: i32 = 0x300;
-const line_size: usize = 0x104;
+const SPLASH_STYLE: u32 = 0x1000020;
+const EYE_WIDTH: i32 = 0x42;
+const EYE_HEIGHT: i32 = 0x30;
+const SPLASH_SOUND: u32 = 0x28;
+const SPLASH_W: i32 = 0x400;
+const SPLASH_H: i32 = 0x300;
+const LINE_SIZE: usize = 0x104;
 
 fn splash<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WonderSplash {
 	cx.ui.windows.part::<WonderSplash>(id)
@@ -98,18 +98,18 @@ impl WonderSplash {
 		let city = city.expect("the wonder's city");
 		let mut surface = Surface::new(cx);
 		let mut reader = TextReader::new();
-		let mut line = FixedString::<line_size>::new();
+		let mut line = FixedString::<LINE_SIZE>::new();
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		let main = cx.ui.main_screen.id;
 		Form::create(
 			cx,
 			id,
-			(sw - splash_w) / 2,
-			(sh - splash_h) / 2,
-			splash_w,
-			splash_h,
+			(sw - SPLASH_W) / 2,
+			(sh - SPLASH_H) / 2,
+			SPLASH_W,
+			SPLASH_H,
 			None,
-			splash_style,
+			SPLASH_STYLE,
 			Some(main),
 			None,
 			None,
@@ -120,7 +120,7 @@ impl WonderSplash {
 		s.fade = civ3_base::F32::new(0.0);
 		s.faded = 0;
 		s.city_cursor_set = 0;
-		let path = resolve(cx, str_wonder_background);
+		let path = resolve(cx, STR_WONDER_BACKGROUND);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
 		let background = new_sprite(cx);
 		splash_mut(cx, id).background = Some(background);
@@ -128,14 +128,14 @@ impl WonderSplash {
 		reader.init(0x820);
 		// The icon's key: WON_SPLASH_ and the wonder's civilopedia entry.
 		line.data_mut()[0] = 0;
-		line.append(str_won_splash);
+		line.append(STR_WON_SPLASH);
 		let key = scenario::building(cx.gs, building)
 			.civilopedia
 			.view()
 			.to_vec();
 		line.append(&key);
 		splash_mut(cx, id).picture = None;
-		let icons = resolve(cx, civ3_base::literals::source::str_pedia_icons);
+		let icons = resolve(cx, civ3_base::literals::source::STR_PEDIA_ICONS);
 		let key = line.view().to_vec();
 		if !reader.open(cx.es, Some(&icons), Some(&key)) {
 			line.data_mut()[0] = 0;
@@ -148,12 +148,12 @@ impl WonderSplash {
 				whole(cx, &mut surface, picture);
 			}
 		} else {
-			let icons = resolve(cx, civ3_base::literals::source::str_pedia_icons);
-			text_param_string(cx.es, 0, &icons, none as i32, none as i32);
-			text_param_string(cx.es, 1, line.view(), none as i32, none as i32);
+			let icons = resolve(cx, civ3_base::literals::source::STR_PEDIA_ICONS);
+			text_param_string(cx.es, 0, &icons, NONE as i32, NONE as i32);
+			text_param_string(cx.es, 1, line.view(), NONE as i32, NONE as i32);
 			crate::popup::error_message::error_message(
 				cx,
-				civ3_base::literals::source::str_pedia_icons_missing_entry,
+				civ3_base::literals::source::STR_PEDIA_ICONS_MISSING_ENTRY,
 				1,
 			);
 		}
@@ -161,9 +161,9 @@ impl WonderSplash {
 		let government = cx.gs.players[own as usize].government;
 		let gender = Player::leader_gender(cx.gs, own);
 		let title = leader_title(&mut cx.rules(), government, gender).to_vec();
-		text_param_string(cx.es, 0, &title, none as i32, none as i32);
+		text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 		let name = cx.gs.cities[city].name.view().to_vec();
-		text_param_string(cx.es, 1, &name, none as i32, none as i32);
+		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 		let kind = civilopedia_kind(cx.gs, building as u32);
 		let pedia = cx.ui.civilopedia.id;
 		let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32) as u32;
@@ -171,7 +171,7 @@ impl WonderSplash {
 		text_param_link(cx.es, 0, &name, link as i32);
 		let script_file = cx.es.script_file.get();
 		let script = resolve(cx, script_file);
-		if !reader.open(cx.es, Some(&script), Some(str_wondersplash)) {
+		if !reader.open(cx.es, Some(&script), Some(STR_WONDERSPLASH)) {
 			line.data_mut()[0] = 0;
 			let text = reader.read_line().unwrap_or_default().to_vec();
 			civ3_io::cp1252::copy_bounded(line.data_mut(), &text);
@@ -184,7 +184,7 @@ impl WonderSplash {
 		let s = splash_mut(cx, id);
 		s.text.data_mut()[0] = 0;
 		s.text.append(&text);
-		let path = resolve(cx, str_wonders_eye);
+		let path = resolve(cx, STR_WONDERS_EYE);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 		let eye = splash(cx, id).eye;
 		for (k, sprite) in eye.iter().enumerate() {
@@ -193,9 +193,9 @@ impl WonderSplash {
 				cx.es,
 				Some(&surface),
 				1,
-				1 + k as i32 * eye_height,
-				eye_width,
-				eye_height,
+				1 + k as i32 * EYE_HEIGHT,
+				EYE_WIDTH,
+				EYE_HEIGHT,
 				1,
 				1,
 			);
@@ -256,7 +256,7 @@ impl WonderSplash {
 			close_images,
 		);
 		splash_mut(cx, id).fade_started = civ3_core::timer::milliseconds();
-		play_sound_effect(&mut cx.rules(), splash_sound);
+		play_sound_effect(&mut cx.rules(), SPLASH_SOUND);
 		window_open(cx, id, 0);
 		if cx.gs.scenario.game_setup.unknown_1a72 != 0 {
 			dispatch::close(cx, eye_button);
@@ -344,7 +344,7 @@ impl WonderSplash {
 			if cx.gs.game.preferences & 0x80000 == 0 || splash(cx, id).city_cursor_set != 0 {
 				return;
 			}
-			let index = crate::city_form::city_cursor_index as usize;
+			let index = crate::city_form::CITY_CURSOR_INDEX as usize;
 			let (cursor, hot_x, hot_y) = (
 				cx.ui.cursor_sprites[index],
 				cx.ui.cursor_hot_x[index],

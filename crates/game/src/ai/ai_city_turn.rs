@@ -189,7 +189,7 @@ impl City {
 					let shields = cx.gs.cities[city].shields;
 					let cost = Player::unit_cost(cx.gs, own, best, false);
 					if shields < cost * 2 || at(cx.gs, 6, -1, 0, -1) == 0 {
-						City::set_production(cx, city, City::unit, best, 0);
+						City::set_production(cx, city, City::UNIT, best, 0);
 					}
 				}
 				let mut rush = true;
@@ -212,7 +212,7 @@ impl City {
 		}
 
 		read_order(cx.gs, &mut order);
-		if order.r#type == City::unit {
+		if order.r#type == City::UNIT {
 			let mut ask_count: i32 = 0;
 			let mut ask_a: u8 = 0;
 			let mut ask_b: u8 = 0;
@@ -229,7 +229,7 @@ impl City {
 				let mut u = scenario::unit_type(cx.gs, id).upgrade_to;
 				while u != -1 {
 					if City::can_build_unit(cx.gs, city, u, true, 0, 0) {
-						City::set_production(cx, city, City::unit, u, 0);
+						City::set_production(cx, city, City::UNIT, u, 0);
 						break;
 					}
 					u = scenario::unit_type(cx.gs, u).upgrade_to;
@@ -246,7 +246,7 @@ impl City {
 		read_order(cx.gs, &mut order);
 		let id = order.id;
 		let r#type = order.r#type;
-		if r#type == City::improvement {
+		if r#type == City::IMPROVEMENT {
 			if scenario::building(cx.gs, id).flags & 2 != 0
 				&& Player::war_count(cx.gs, own, true) > 0
 				&& turns(cx.gs, &mut order) > 2
@@ -308,7 +308,7 @@ impl City {
 			}
 			return City::hurry(cx, city, 0);
 		}
-		if r#type != City::unit {
+		if r#type != City::UNIT {
 			return;
 		}
 		if strategy(cx.gs, id, 0) || strategy(cx.gs, id, 1) {

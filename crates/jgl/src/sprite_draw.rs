@@ -24,13 +24,13 @@ use crate::sprite::{self, Sprite, SpriteRef};
 use crate::state::JglState;
 use crate::surface::{self, PixelAt, SurfaceRef};
 
-pub(crate) const ok: u32 = 0;
-pub(crate) const no_pixels: u32 = 3;
-const bad_level: u32 = 3;
-pub(crate) const not_drawable: u32 = 7;
-pub(crate) const no_palette: u32 = 0x10;
-const no_surface: u32 = 0x10;
-pub(crate) const bad_bits: u32 = 0x17;
+pub(crate) const OK: u32 = 0;
+pub(crate) const NO_PIXELS: u32 = 3;
+const BAD_LEVEL: u32 = 3;
+pub(crate) const NOT_DRAWABLE: u32 = 7;
+pub(crate) const NO_PALETTE: u32 = 0x10;
+const NO_SURFACE: u32 = 0x10;
+pub(crate) const BAD_BITS: u32 = 0x17;
 
 /// The sprite's own palette, which the slots replace with the one they are
 /// given while they draw, and give back once they have asked for its
@@ -74,21 +74,21 @@ impl Sprite {
 	) -> u32 {
 		let global = global_palette(global);
 		let Some(onto) = surface else {
-			return not_drawable;
+			return NOT_DRAWABLE;
 		};
 		if sprite::live(jgl, sprite).pixel_data().is_none() {
-			return not_drawable;
+			return NOT_DRAWABLE;
 		}
 		// The draw of the sprite's kind onto the surface's, and the sprite's
 		// own palette back, whatever it gave.
 		let own = OwnPalette::new(jgl, sprite, palette);
 		let bits = sprite::live(jgl, sprite).bits;
 		if bits != 8 && bits != 16 {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		let onto_bits = surface::live(jgl, onto).format().bits;
 		if onto_bits != 8 && onto_bits != 16 {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		// The original's draws of a trimmed sprite are left out, as no
 		// sprite is trimmed (sprite_flag::trimmed).
@@ -115,19 +115,19 @@ impl Sprite {
 	) -> u32 {
 		let global = global_palette(global);
 		let Some(onto) = surface else {
-			return not_drawable;
+			return NOT_DRAWABLE;
 		};
 		if sprite::live(jgl, sprite).pixel_data().is_none() {
-			return not_drawable;
+			return NOT_DRAWABLE;
 		}
 		let own = OwnPalette::new(jgl, sprite, palette);
 		let bits = sprite::live(jgl, sprite).bits;
 		if bits != 8 && bits != 16 {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		let onto_bits = surface::live(jgl, onto).format().bits;
 		if bits == 16 || (onto_bits != 8 && onto_bits != 16) {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		let result = if onto_bits == 16 {
 			Self::draw_direct_8_to_16(jgl, sprite, surface, x, y, global)
@@ -149,10 +149,10 @@ impl Sprite {
 		global: Global,
 	) -> u32 {
 		let Some(onto) = surface else {
-			return no_pixels;
+			return NO_PIXELS;
 		};
 		if sprite::live(jgl, sprite).pixels.is_none() {
-			return no_pixels;
+			return NO_PIXELS;
 		}
 		if sprite::live(jgl, sprite).key >= 0 {
 			// The key's index into the palette's pixel: the surface's
@@ -180,7 +180,7 @@ impl Sprite {
 			|| civ3_base::x86::wrapping_abs(jgl.sprite_scale_y) != unit
 		{
 			surface::live(jgl, onto).unlock(1);
-			return ok;
+			return OK;
 		}
 		// The sprite's rectangle on the surface, clipped, where the
 		// original's frame has it (ebp-0x14), for IntersectRect.
@@ -193,11 +193,11 @@ impl Sprite {
 		.intersect(*surface::live(jgl, onto).clip_rect());
 		if r.empty() {
 			surface::live(jgl, onto).unlock(1);
-			return ok;
+			return OK;
 		}
 		if jgl.sprite_scale_x < 0 || jgl.sprite_scale_y < 0 {
 			surface::live(jgl, onto).unlock(1);
-			return ok;
+			return OK;
 		}
 		let (left, top) = (r.left as u32, r.top as u32);
 		let mut from = 2 * ((top - (y as u32)) * from_pitch - (x as u32) + left);
@@ -246,7 +246,7 @@ impl Sprite {
 			}
 		});
 		surface::live(jgl, onto).unlock(1);
-		ok
+		OK
 	}
 
 	/// An 8-bit sprite onto a 16-bit surface, but its indices 0xfe and 0xff.
@@ -292,31 +292,31 @@ impl Sprite {
 		// Without a surface or pixels, the sprite keeps the palette it was
 		// given.
 		let Some(onto) = surface else {
-			return no_surface;
+			return NO_SURFACE;
 		};
 		if sprite::live(jgl, sprite).pixel_data().is_none() {
-			return not_drawable;
+			return NOT_DRAWABLE;
 		}
 		if sprite::live(jgl, sprite).bits != 8 {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		match surface::live(jgl, onto).format().bits {
-			8 => return own.done(jgl, ok),
+			8 => return own.done(jgl, OK),
 			16 => {}
-			_ => return own.done(jgl, bad_bits),
+			_ => return own.done(jgl, BAD_BITS),
 		}
 		let level = f64::from(f32::from_bits(level_bits));
 		if level < 0.0 || level > 1.0 {
-			return own.done(jgl, bad_level);
+			return own.done(jgl, BAD_LEVEL);
 		}
 		let k = sixteenths_of(level);
 		if k == 0 {
-			return own.done(jgl, ok);
+			return own.done(jgl, OK);
 		}
 		// The original's RGB565 kernels are left out, as every surface is
 		// RGB555 (SurfaceFormat).
 		let result =
-			translucent_555[(k - 1) as usize](jgl, sprite, onto, x, y, skip_last_eight, global);
+			TRANSLUCENT_555[(k - 1) as usize](jgl, sprite, onto, x, y, skip_last_eight, global);
 		own.done(jgl, result)
 	}
 }
@@ -334,12 +334,12 @@ pub(crate) fn draw_8_to_16_with(
 	mut pixel: impl FnMut(&[u16; 256], u32, &mut [u8], u32),
 ) -> u32 {
 	let Some(onto) = surface else {
-		return no_pixels;
+		return NO_PIXELS;
 	};
 	if sprite::live(jgl, sprite).pixels.is_none()
 		|| surface::live(jgl, onto).lock_pixels().is_none()
 	{
-		return no_pixels;
+		return NO_PIXELS;
 	}
 	// The sprite's palette, or the global holder's, which the original
 	// takes without asking whether there is a holder.
@@ -348,7 +348,7 @@ pub(crate) fn draw_8_to_16_with(
 		.or_else(|| global_jgl_palette(global));
 	let Some(palette) = palette else {
 		surface::live(jgl, onto).unlock(1);
-		return no_palette;
+		return NO_PALETTE;
 	};
 	let scale = Scale::new(jgl);
 	let ratios = blit::Ratios::new(&scale);
@@ -442,7 +442,7 @@ pub fn draw_translucent_555<const SIXTEENTHS: u32>(
 
 /// The edges between the levels' sixteenths lie 1/32 off them (jgl's float
 /// at 0x1006843c).
-const thirty_second: f64 = 0.03125;
+const THIRTY_SECOND: f64 = 0.03125;
 
 /// The sixteenth nearest the level, from 0 (nothing drawn) to 15, as the
 /// original finds it: in a tree of tests against the edges, each made as a
@@ -451,8 +451,8 @@ const thirty_second: f64 = 0.03125;
 fn sixteenths_of(level: f64) -> u32 {
 	// Whether the level is above k/16 + 1/32, or below k/16 - 1/32 (both
 	// false for NaN).
-	let above = |k: u32| level > f64::from(k) / 16.0 + thirty_second;
-	let below = |k: u32| level < f64::from(k) / 16.0 - thirty_second;
+	let above = |k: u32| level > f64::from(k) / 16.0 + THIRTY_SECOND;
+	let below = |k: u32| level < f64::from(k) / 16.0 - THIRTY_SECOND;
 	if !above(8) {
 		if !below(8) {
 			return 8;
@@ -472,7 +472,7 @@ fn sixteenths_of(level: f64) -> u32 {
 		if !below(2) {
 			return 2;
 		}
-		return if level > thirty_second { 1 } else { 0 };
+		return if level > THIRTY_SECOND { 1 } else { 0 };
 	}
 	if !above(12) {
 		if !below(12) {
@@ -492,7 +492,7 @@ fn sixteenths_of(level: f64) -> u32 {
 type Translucent = fn(&mut JglState, SpriteRef, SurfaceRef, i32, i32, u32, Global) -> u32;
 
 /// The kernels of 1 to 15 sixteenths.
-const translucent_555: [Translucent; 15] = [
+const TRANSLUCENT_555: [Translucent; 15] = [
 	draw_translucent_555::<1>,
 	draw_translucent_555::<2>,
 	draw_translucent_555::<3>,

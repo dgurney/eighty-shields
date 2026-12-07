@@ -73,24 +73,24 @@ impl PcxHeader {
 			bytes_per_line: 0,
 			pad1: [0; 0x80 - 0x44],
 		};
-		let mut start = [0u8; Self::size as usize];
+		let mut start = [0u8; Self::SIZE as usize];
 		let n = bytes.len().min(start.len());
 		start[..n].copy_from_slice(&bytes[..n]);
-		header.load_bytes(0, Self::size, &start);
+		header.load_bytes(0, Self::SIZE, &start);
 		header
 	}
 
-	pub const size: u32 = 0x80;
-	pub const zsoft: u8 = 0x0a;
-	pub const rle: u8 = 1;
+	pub const SIZE: u32 = 0x80;
+	pub const ZSOFT: u8 = 0x0a;
+	pub const RLE: u8 = 1;
 	/// The versions from which a file has the palette of 256 colours, which
 	/// the decoders read from the file's last 0x300 bytes.
-	pub const palette_version: u8 = 4;
-	pub const palette_bytes: u32 = 0x300;
+	pub const PALETTE_VERSION: u8 = 4;
+	pub const PALETTE_BYTES: u32 = 0x300;
 	/// A byte with both top bits is a run of its low six bits' count of the
 	/// byte after it.
-	pub const run: u8 = 0xc0;
-	pub const run_count: u8 = 0x3f;
+	pub const RUN: u8 = 0xc0;
+	pub const RUN_COUNT: u8 = 0x3f;
 }
 
 /// A surface's class: its vtable (0x006711d0 for the standalone surface;
@@ -323,29 +323,29 @@ impl Default for Surface {
 }
 
 impl Surface {
-	pub const size: u32 = 0x2b8;
+	pub const SIZE: u32 = 0x2b8;
 	/// The vtable's slots: 0 (width, height, bits, flags), which is
 	/// Surface::init's with a kind of 0; 1 Surface::create (width, height,
 	/// bits); 2 release (); 3 the scalar deleting destructor (flags); and 4
 	/// (): the window containing this surface, which Surface::create
 	/// delegates to (the owner window of its class).
-	pub const delegate_slot: u32 = 0x10;
+	pub const DELEGATE_SLOT: u32 = 0x10;
 	/// The reader's flags: the palette is the surface's own (`own_palette`;
 	/// it must be given none), or a new one of the engine's palette list;
 	/// otherwise the palette it is given, or none. With either, the jgl
 	/// surface takes the palette's jgl palette once the file is decoded.
-	pub const own_palette_mode: u32 = 1;
-	pub const from_list: u32 = 2;
+	pub const OWN_PALETTE_MODE: u32 = 1;
+	pub const FROM_LIST: u32 = 2;
 
 	// What Surface::init and the reader return, besides jgl's and the
 	// decoders' errors.
-	pub const ok: u32 = 0;
+	pub const OK: u32 = 0;
 	/// no path, or a palette given with own_palette_mode
-	pub const bad_argument: u32 = 3;
+	pub const BAD_ARGUMENT: u32 = 3;
 	/// the own palette not made
-	pub const out_of_memory: u32 = 4;
+	pub const OUT_OF_MEMORY: u32 = 4;
 	/// the file not mapped
-	pub const not_found: u32 = 6;
+	pub const NOT_FOUND: u32 = 6;
 
 	/// Its class's vtable (`surface_class`).
 	pub fn surface_vtable(&self) -> Vtable {
@@ -357,75 +357,75 @@ impl Surface {
 /// surfaces are RGB555).
 pub mod jgl_object {
 	/// (): the game's window, none where it is not open
-	pub const window: u32 = 0x20;
+	pub const WINDOW: u32 = 0x20;
 	/// (): the game's module
-	pub const instance: u32 = 0x24;
-	pub const new_surface: u32 = 0x7c;
-	pub const destroy_surface: u32 = 0x8c;
+	pub const INSTANCE: u32 = 0x24;
+	pub const NEW_SURFACE: u32 = 0x7c;
+	pub const DESTROY_SURFACE: u32 = 0x8c;
 	/// (): 1 for RGB565, 0 for RGB555
-	pub const is_rgb565: u32 = 0xb4;
+	pub const IS_RGB565: u32 = 0xb4;
 }
 
 /// The vtable slots of jgl's surfaces that the decoders and the lines call,
 /// all thiscall.
 pub mod jgl_surface {
 	/// (width, height, bits, flags, which jgl ignores): 0, or an error
-	pub const create: u32 = 0x04;
+	pub const CREATE: u32 = 0x04;
 	/// (): the pixels, locked once more, or null for a surface without them
-	pub const lock: u32 = 0x10;
+	pub const LOCK: u32 = 0x10;
 	/// (x, y): the pixel's address
-	pub const pixel8: u32 = 0x14;
+	pub const PIXEL8: u32 = 0x14;
 	/// (): the pixels, locked
-	pub const bits8: u32 = 0x18;
+	pub const BITS8: u32 = 0x18;
 	/// (x, y), as pixel8
-	pub const pixel16: u32 = 0x1c;
+	pub const PIXEL16: u32 = 0x1c;
 	/// (), as bits8
-	pub const bits16: u32 = 0x20;
+	pub const BITS16: u32 = 0x20;
 	/// (1), after the caller has written them
-	pub const unlock: u32 = 0x24;
+	pub const UNLOCK: u32 = 0x24;
 	/// (RECT or null, colour, percent): the pixels mixed with the colour
-	pub const tint: u32 = 0x48;
+	pub const TINT: u32 = 0x48;
 	// The text's slots: the font that TextOutA draws with (a font's jgl
 	// font, or null), the system font back, the colour as a palette index
 	// (DIBINDEX) or as RGB bytes, and the text drawn with its baseline's
 	// left end at (x, y).
 	/// (jgl font)
-	pub const select_font: u32 = 0xa8;
+	pub const SELECT_FONT: u32 = 0xa8;
 	/// ()
-	pub const deselect_font: u32 = 0xac;
+	pub const DESELECT_FONT: u32 = 0xac;
 	/// (index)
-	pub const text_index: u32 = 0xb0;
+	pub const TEXT_INDEX: u32 = 0xb0;
 	/// (red, green, blue)
-	pub const text_rgb: u32 = 0xb4;
+	pub const TEXT_RGB: u32 = 0xb4;
 	/// (x, y, text, length)
-	pub const text_out: u32 = 0xb8;
+	pub const TEXT_OUT: u32 = 0xb8;
 	/// (): the colour that Form::clear, Surface::clear and Form::fill_area
 	/// fill with
-	pub const clear_colour: u32 = 0xc0;
+	pub const CLEAR_COLOUR: u32 = 0xc0;
 	/// (): the clip its whole size
-	pub const reset_clip: u32 = 0xc4;
+	pub const RESET_CLIP: u32 = 0xc4;
 	/// (RECT): the clip copied out
-	pub const get_clip: u32 = 0xc8;
+	pub const GET_CLIP: u32 = 0xc8;
 	/// (): the clip RECT
-	pub const clip: u32 = 0xcc;
+	pub const CLIP: u32 = 0xcc;
 	// Its rectangle, as the callers use it: copied out to a RECT (a form's
 	// whole surface put on the screen, a list's row's frame), and its
 	// RECT, whose right less its left the production queue's title is
 	// centred in.
 	/// (RECT)
-	pub const get_bounds: u32 = 0xd0;
+	pub const GET_BOUNDS: u32 = 0xd0;
 	/// (): the RECT
-	pub const bounds: u32 = 0xd4;
+	pub const BOUNDS: u32 = 0xd4;
 	/// ()
-	pub const width: u32 = 0xd8;
+	pub const WIDTH: u32 = 0xd8;
 	/// ()
-	pub const height: u32 = 0xdc;
+	pub const HEIGHT: u32 = 0xdc;
 	/// (): in pixels
-	pub const pitch: u32 = 0xe0;
+	pub const PITCH: u32 = 0xe0;
 	/// (): its pixel format, the bits at +0 and the colour format at +4
-	pub const format: u32 = 0xe4;
+	pub const FORMAT: u32 = 0xe4;
 	/// (jgl palette)
-	pub const set_palette: u32 = 0xec;
+	pub const SET_PALETTE: u32 = 0xec;
 }
 
 pub fn drawing_surface(surface: &Surface) -> Option<JglSurfaceRef> {
@@ -437,7 +437,7 @@ pub fn drawing_surface(surface: &Surface) -> Option<JglSurfaceRef> {
 /// whether a surface has one, and the engine clears its own `jgl_surface`
 /// as it deletes the jgl surface, as jgl's destructor clears it through the
 /// holder, so every engine surface gives the same.
-pub const surface_holder: EngineSurfaceId = Handle::from_parts(0, 0);
+pub const SURFACE_HOLDER: EngineSurfaceId = Handle::from_parts(0, 0);
 
 /// The pixels of jgl's surface `graphics` lent to `f`: the bytes that its
 /// pixel addresses (`PixelAt`, from bits8, pixel8 and the rest) are offsets
@@ -455,9 +455,9 @@ pub fn with_surface_pixels<T>(
 /// and lines convert palette indices through.
 pub mod jgl_palette {
 	/// ()
-	pub const lut555: u32 = 0x18;
+	pub const LUT555: u32 = 0x18;
 	/// (): RGB565's, which no surface takes
-	pub const lut565: u32 = 0x1c;
+	pub const LUT565: u32 = 0x1c;
 }
 
 #[cfg(test)]
@@ -481,6 +481,6 @@ mod tests {
 			civ3_base::original_offset!(PcxHeader, "bytes_per_line"),
 			0x42
 		);
-		assert_eq!(PcxHeader::LAYOUT.size, PcxHeader::size);
+		assert_eq!(PcxHeader::LAYOUT.size, PcxHeader::SIZE);
 	}
 }

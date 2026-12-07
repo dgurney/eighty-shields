@@ -159,210 +159,210 @@ impl Tile {
 	/// set. Reads skip the second record before version 3 and the third
 	/// before 5, and a record of version 6 from a saved game before minor 8
 	/// has 12 bytes more before the fourth.
-	pub const current_version: i8 = 6;
+	pub const CURRENT_VERSION: i8 = 6;
 
 	// The flags, by their index in `flags` (the methods' `kind`).
 	/// What is built or found on it: the Overlay bits; seen_overlays has
 	/// the low byte.
-	pub const overlays: usize = 0;
+	pub const OVERLAYS: usize = 0;
 	/// The terrain: the type in bits 12 to 15, the base in 8 to 11.
-	pub const terrain: usize = 1;
+	pub const TERRAIN: usize = 1;
 	/// Bits 15 to 31: rivers (24 to 27, which reset clears), landmarks,
 	/// pine forests [guess].
-	pub const features: usize = 2;
+	pub const FEATURES: usize = 2;
 
 	// Bits of the overlays, as their methods name them (Tile::Overlay).
-	pub const road: u32 = 1 << 0;
-	pub const railroad: u32 = 1 << 1;
-	pub const mine: u32 = 1 << 2;
-	pub const irrigation: u32 = 1 << 3;
-	pub const fortress: u32 = 1 << 4;
-	pub const goody_hut: u32 = 1 << 5;
-	pub const pollution: u32 = 1 << 6;
+	pub const ROAD: u32 = 1 << 0;
+	pub const RAILROAD: u32 = 1 << 1;
+	pub const MINE: u32 = 1 << 2;
+	pub const IRRIGATION: u32 = 1 << 3;
+	pub const FORTRESS: u32 = 1 << 4;
+	pub const GOODY_HUT: u32 = 1 << 5;
+	pub const POLLUTION: u32 = 1 << 6;
 	/// A barbarian camp.
-	pub const camp: u32 = 1 << 7;
-	pub const craters: u32 = 1 << 8;
-	pub const barricade: u32 = 1 << 28;
-	pub const airfield: u32 = 1 << 29;
-	pub const radar: u32 = 1 << 30;
-	pub const outpost: u32 = 1 << 31;
+	pub const CAMP: u32 = 1 << 7;
+	pub const CRATERS: u32 = 1 << 8;
+	pub const BARRICADE: u32 = 1 << 28;
+	pub const AIRFIELD: u32 = 1 << 29;
+	pub const RADAR: u32 = 1 << 30;
+	pub const OUTPOST: u32 = 1 << 31;
 
 	// The terrain types, as the TERR records are ordered; set_terrain takes
 	// `any` for the tile's base (Tile::Terrain).
-	pub const desert: i32 = 0;
-	pub const plains: i32 = 1;
-	pub const grassland: i32 = 2;
-	pub const tundra: i32 = 3;
-	pub const flood_plain: i32 = 4;
-	pub const hills: i32 = 5;
-	pub const mountains: i32 = 6;
-	pub const forest: i32 = 7;
-	pub const jungle: i32 = 8;
-	pub const marsh: i32 = 9;
-	pub const volcano: i32 = 10;
-	pub const coast: i32 = 11;
-	pub const sea: i32 = 12;
-	pub const ocean: i32 = 13;
-	pub const any: i32 = 14;
+	pub const DESERT: i32 = 0;
+	pub const PLAINS: i32 = 1;
+	pub const GRASSLAND: i32 = 2;
+	pub const TUNDRA: i32 = 3;
+	pub const FLOOD_PLAIN: i32 = 4;
+	pub const HILLS: i32 = 5;
+	pub const MOUNTAINS: i32 = 6;
+	pub const FOREST: i32 = 7;
+	pub const JUNGLE: i32 = 8;
+	pub const MARSH: i32 = 9;
+	pub const VOLCANO: i32 = 10;
+	pub const COAST: i32 = 11;
+	pub const SEA: i32 = 12;
+	pub const OCEAN: i32 = 13;
+	pub const ANY: i32 = 14;
 
 	// The vtable's slots (thiscall), as their methods do. `player` is the
 	// player who looks (0 for what is there), whose seen_overlays the
 	// tile's overlays() answers with where it is out of that player's sight.
 	/// () -> flags[terrain]
-	pub const terrain_flags_slot: u32 = 0x000;
+	pub const TERRAIN_FLAGS_SLOT: u32 = 0x000;
 	/// (type): the base, a land type below flood_plain, else grassland
-	pub const set_land_base_slot: u32 = 0x004;
+	pub const SET_LAND_BASE_SLOT: u32 = 0x004;
 	/// (type): the base, a water type, else coast below it, ocean above
-	pub const set_water_base_slot: u32 = 0x008;
+	pub const SET_WATER_BASE_SLOT: u32 = 0x008;
 	/// (type), or `any` for the base
-	pub const set_terrain_slot: u32 = 0x00c;
+	pub const SET_TERRAIN_SLOT: u32 = 0x00c;
 	/// (flags)
-	pub const scalar_deleting_destructor_slot: u32 = 0x010;
+	pub const SCALAR_DELETING_DESTRUCTOR_SLOT: u32 = 0x010;
 	/// (old_format): after reading a record of an older version
-	pub const upgrade_slot: u32 = 0x014;
+	pub const UPGRADE_SLOT: u32 = 0x014;
 	/// (player) -> bool
-	pub const has_airfield_slot: u32 = 0x018;
+	pub const HAS_AIRFIELD_SLOT: u32 = 0x018;
 	/// (player) -> bool
-	pub const has_camp_slot: u32 = 0x01c;
+	pub const HAS_CAMP_SLOT: u32 = 0x01c;
 	/// () -> bool, bit 23 of the features: map::mark_chokepoints
-	pub const is_chokepoint_slot: u32 = 0x020;
+	pub const IS_CHOKEPOINT_SLOT: u32 = 0x020;
 	/// () -> `version` where it is 2 to 4, else 0 [what for: not known]
-	pub const stage_slot: u32 = 0x024;
+	pub const STAGE_SLOT: u32 = 0x024;
 	/// () -> bool, `version` is 2 to 4
-	pub const in_stage_slot: u32 = 0x028;
+	pub const IN_STAGE_SLOT: u32 = 0x028;
 	/// (v): `version` = v where it is 2 to 4, else 0
-	pub const set_stage_slot: u32 = 0x02c;
+	pub const SET_STAGE_SLOT: u32 = 0x02c;
 	/// () -> 0 or 1, forest with bit 21 of the features
-	pub const is_pine_forest_slot: u32 = 0x030;
+	pub const IS_PINE_FOREST_SLOT: u32 = 0x030;
 	/// (player) -> bool
-	pub const has_fortress_slot: u32 = 0x034;
+	pub const HAS_FORTRESS_SLOT: u32 = 0x034;
 	/// (player) -> bool
-	pub const has_barricade_slot: u32 = 0x038;
+	pub const HAS_BARRICADE_SLOT: u32 = 0x038;
 	/// (player) -> bool
-	pub const has_goody_hut_slot: u32 = 0x03c;
+	pub const HAS_GOODY_HUT_SLOT: u32 = 0x03c;
 	/// () -> 0 or 1
-	pub const is_hills_or_mountains_slot: u32 = 0x040;
+	pub const IS_HILLS_OR_MOUNTAINS_SLOT: u32 = 0x040;
 	/// (player) -> bool
-	pub const has_irrigation_slot: u32 = 0x044;
+	pub const HAS_IRRIGATION_SLOT: u32 = 0x044;
 	/// (player) -> bool
-	pub const has_mine_slot: u32 = 0x048;
+	pub const HAS_MINE_SLOT: u32 = 0x048;
 	/// (player) -> bool
-	pub const has_outpost_slot: u32 = 0x04c;
+	pub const HAS_OUTPOST_SLOT: u32 = 0x04c;
 	/// (player) -> bool
-	pub const has_pollution_slot: u32 = 0x050;
+	pub const HAS_POLLUTION_SLOT: u32 = 0x050;
 	/// (player) -> bool
-	pub const has_craters_slot: u32 = 0x054;
+	pub const HAS_CRATERS_SLOT: u32 = 0x054;
 	/// (player) -> 0 or 1
-	pub const has_pollution_or_craters_slot: u32 = 0x058;
+	pub const HAS_POLLUTION_OR_CRATERS_SLOT: u32 = 0x058;
 	/// (player) -> bool; a tile's own: none on a city's or colony's whose owner lacks the tech
-	pub const has_railroad_slot: u32 = 0x05c;
+	pub const HAS_RAILROAD_SLOT: u32 = 0x05c;
 	/// () -> 0 or 1
-	pub const has_river_slot: u32 = 0x060;
+	pub const HAS_RIVER_SLOT: u32 = 0x060;
 	/// (player) -> bool; as has_railroad
-	pub const has_road_slot: u32 = 0x064;
+	pub const HAS_ROAD_SLOT: u32 = 0x064;
 	/// () -> bool
-	pub const has_building_slot: u32 = 0x068;
+	pub const HAS_BUILDING_SLOT: u32 = 0x068;
 	/// () -> bool
-	pub const has_feature_16_slot: u32 = 0x06c;
+	pub const HAS_FEATURE_16_SLOT: u32 = 0x06c;
 	/// () -> bool
-	pub const has_feature_15_slot: u32 = 0x070;
+	pub const HAS_FEATURE_15_SLOT: u32 = 0x070;
 	/// () -> 0 or 1, mountains with bit 20 of the features
-	pub const is_snowcapped_slot: u32 = 0x074;
+	pub const IS_SNOWCAPPED_SLOT: u32 = 0x074;
 	/// () -> 0 or 1, bit 29 of the features
-	pub const is_landmark_slot: u32 = 0x078;
+	pub const IS_LANDMARK_SLOT: u32 = 0x078;
 	/// (bool)
-	pub const set_landmark_slot: u32 = 0x07c;
+	pub const SET_LANDMARK_SLOT: u32 = 0x07c;
 	/// () -> bool
-	pub const has_feature_19_slot: u32 = 0x080;
+	pub const HAS_FEATURE_19_SLOT: u32 = 0x080;
 	/// (player) -> bool
-	pub const has_radar_slot: u32 = 0x084;
+	pub const HAS_RADAR_SLOT: u32 = 0x084;
 	/// () -> bool, victory_location is not -1
-	pub const has_victory_location_slot: u32 = 0x088;
+	pub const HAS_VICTORY_LOCATION_SLOT: u32 = 0x088;
 	/// () -> 0 or 1, coast, sea or ocean
-	pub const is_water_slot: u32 = 0x08c;
+	pub const IS_WATER_SLOT: u32 = 0x08c;
 	/// () -> unknown_24
-	pub const get_unknown_24_slot: u32 = 0x090;
+	pub const GET_UNKNOWN_24_SLOT: u32 = 0x090;
 	/// () -> rivers, in al
-	pub const get_rivers_slot: u32 = 0x094;
+	pub const GET_RIVERS_SLOT: u32 = 0x094;
 	/// () -> territory, in al
-	pub const get_territory_slot: u32 = 0x098;
+	pub const GET_TERRITORY_SLOT: u32 = 0x098;
 	/// () -> resource
-	pub const get_resource_slot: u32 = 0x09c;
+	pub const GET_RESOURCE_SLOT: u32 = 0x09c;
 	/// () -> unit
-	pub const get_unit_slot: u32 = 0x0a0;
+	pub const GET_UNIT_SLOT: u32 = 0x0a0;
 	/// () -> art
-	pub const get_art_slot: u32 = 0x0a4;
+	pub const GET_ART_SLOT: u32 = 0x0a4;
 	/// (player) -> the overlays as the player knows them (a byte if out of sight)
-	pub const get_overlays_slot: u32 = 0x0a8;
+	pub const GET_OVERLAYS_SLOT: u32 = 0x0a8;
 	/// () -> flags[features]
-	pub const get_features_slot: u32 = 0x0ac;
+	pub const GET_FEATURES_SLOT: u32 = 0x0ac;
 	/// () -> barbarian_tribe, in ax
-	pub const get_barbarian_tribe_slot: u32 = 0x0b0;
+	pub const GET_BARBARIAN_TRIBE_SLOT: u32 = 0x0b0;
 	/// () -> city, in ax
-	pub const get_city_slot: u32 = 0x0b4;
+	pub const GET_CITY_SLOT: u32 = 0x0b4;
 	/// () -> landmass, in ax
-	pub const get_landmass_slot: u32 = 0x0b8;
+	pub const GET_LANDMASS_SLOT: u32 = 0x0b8;
 	/// () -> building, in ax
-	pub const get_building_slot: u32 = 0x0bc;
+	pub const GET_BUILDING_SLOT: u32 = 0x0bc;
 	/// () -> victory_location, in ax
-	pub const get_victory_location_slot: u32 = 0x0c0;
+	pub const GET_VICTORY_LOCATION_SLOT: u32 = 0x0c0;
 	/// () -> bits 8 to 11 of the terrain
-	pub const base_terrain_slot: u32 = 0x0c4;
+	pub const BASE_TERRAIN_SLOT: u32 = 0x0c4;
 	/// () -> bits 12 to 15 of the terrain
-	pub const terrain_type_slot: u32 = 0x0c8;
+	pub const TERRAIN_TYPE_SLOT: u32 = 0x0c8;
 	/// (kind, mask, x, y); a tile's own updates the map's display at (x, y)
-	pub const clear_flags_slot: u32 = 0x0cc;
+	pub const CLEAR_FLAGS_SLOT: u32 = 0x0cc;
 	/// (mask): remove_river once none is left
-	pub const clear_rivers_slot: u32 = 0x0d0;
+	pub const CLEAR_RIVERS_SLOT: u32 = 0x0d0;
 	/// (): rivers and their features, and a flood plain becomes desert
-	pub const remove_river_slot: u32 = 0x0d4;
+	pub const REMOVE_RIVER_SLOT: u32 = 0x0d4;
 	/// (v)
-	pub const set_art_slot: u32 = 0x0d8;
+	pub const SET_ART_SLOT: u32 = 0x0d8;
 	/// (v)
-	pub const set_barbarian_tribe_slot: u32 = 0x0dc;
+	pub const SET_BARBARIAN_TRIBE_SLOT: u32 = 0x0dc;
 	/// (kind, mask, x, y); as clear_flags
-	pub const set_flags_slot: u32 = 0x0e0;
+	pub const SET_FLAGS_SLOT: u32 = 0x0e0;
 	/// (id): unknown_24 = 0 for one that is not -1
-	pub const set_city_slot: u32 = 0x0e4;
+	pub const SET_CITY_SLOT: u32 = 0x0e4;
 	/// (v)
-	pub const set_landmass_slot: u32 = 0x0e8;
+	pub const SET_LANDMASS_SLOT: u32 = 0x0e8;
 	/// (v); a tile's own updates the city whose area it is in
-	pub const set_resource_slot: u32 = 0x0ec;
+	pub const SET_RESOURCE_SLOT: u32 = 0x0ec;
 	/// (v)
-	pub const set_unknown_24_slot: u32 = 0x0f0;
+	pub const SET_UNKNOWN_24_SLOT: u32 = 0x0f0;
 	/// (mask): a desert becomes a flood plain
-	pub const add_rivers_slot: u32 = 0x0f4;
+	pub const ADD_RIVERS_SLOT: u32 = 0x0f4;
 	/// (id): as set_city
-	pub const set_building_slot: u32 = 0x0f8;
+	pub const SET_BUILDING_SLOT: u32 = 0x0f8;
 	/// () -> unknown_34
-	pub const get_unknown_34_slot: u32 = 0x0fc;
+	pub const GET_UNKNOWN_34_SLOT: u32 = 0x0fc;
 	/// (v)
-	pub const set_unknown_34_slot: u32 = 0x100;
+	pub const SET_UNKNOWN_34_SLOT: u32 = 0x100;
 	/// (id)
-	pub const set_unit_slot: u32 = 0x104;
+	pub const SET_UNIT_SLOT: u32 = 0x104;
 	/// (player)
-	pub const set_territory_slot: u32 = 0x108;
+	pub const SET_TERRITORY_SLOT: u32 = 0x108;
 	/// (v)
-	pub const set_victory_location_slot: u32 = 0x10c;
+	pub const SET_VICTORY_LOCATION_SLOT: u32 = 0x10c;
 	/// (which, 0 to 0x11) -> bool, through the has_ methods for player 0
-	pub const has_improvement_slot: u32 = 0x110;
+	pub const HAS_IMPROVEMENT_SLOT: u32 = 0x110;
 	/// () -> the owner of the city on it, or -1; the base's -1
-	pub const city_owner_slot: u32 = 0x114;
+	pub const CITY_OWNER_SLOT: u32 = 0x114;
 	/// () -> the owner of the building on it, or -1; the base's -1
-	pub const building_owner_slot: u32 = 0x118;
+	pub const BUILDING_OWNER_SLOT: u32 = 0x118;
 	/// () -> from the TERR record's 0x70 [what: not known]
-	pub const terrain_rule_70_slot: u32 = 0x11c;
+	pub const TERRAIN_RULE_70_SLOT: u32 = 0x11c;
 	/// () -> from the TERR record's 0x74 [what: not known]
-	pub const terrain_rule_74_slot: u32 = 0x120;
+	pub const TERRAIN_RULE_74_SLOT: u32 = 0x120;
 	/// (which, 1 to 0x11)
-	pub const add_improvement_slot: u32 = 0x124;
+	pub const ADD_IMPROVEMENT_SLOT: u32 = 0x124;
 	/// (type, x, y): set_*_base and set_terrain, and the map told
-	pub const set_terrain_at_slot: u32 = 0x128;
+	pub const SET_TERRAIN_AT_SLOT: u32 = 0x128;
 	/// (type): the tile's fields, then the base's (tile_base_reset)
-	pub const reset_slot: u32 = 0x12c;
+	pub const RESET_SLOT: u32 = 0x12c;
 	/// (which, 0 to 0x11)
-	pub const remove_improvement_slot: u32 = 0x130;
-	pub const slot_count: u32 = 0x134 / 4;
+	pub const REMOVE_IMPROVEMENT_SLOT: u32 = 0x130;
+	pub const SLOT_COUNT: u32 = 0x134 / 4;
 
 	/// Its landmass, as its slot gives it.
 	pub fn landmass_of(&self) -> i16 {
@@ -398,7 +398,7 @@ pub struct Continent {
 
 pub type ContinentRef = Handle<Continent>;
 
-pub const continent_block: SavedRange = saved!(Continent, "is_land", "tile_count");
+pub const CONTINENT_BLOCK: SavedRange = saved!(Continent, "is_land", "tile_count");
 
 /// The WCHR record, the world's settings at the map's 0x04, each as chosen
 /// on the World Setup screen and as the map was made
@@ -440,12 +440,12 @@ impl WorldCharacteristics {
 	/// A chosen setting of 0 to 2 is one of the screen's three choices (from
 	/// the left but for the landmass and the temperature); this one is
 	/// "random", which the generation draws, as it does the barbarians' own.
-	pub const random_choice: i32 = 3;
-	pub const random_barbarians: i32 = 4;
+	pub const RANDOM_CHOICE: i32 = 3;
+	pub const RANDOM_BARBARIANS: i32 = 4;
 	// The landmass's values (WorldCharacteristics::Landmass).
-	pub const archipelago: i32 = 0;
-	pub const continents: i32 = 1;
-	pub const pangaea: i32 = 2;
+	pub const ARCHIPELAGO: i32 = 0;
+	pub const CONTINENTS: i32 = 1;
+	pub const PANGAEA: i32 = 2;
 }
 
 /// The map's record of a worker job, by the job's index
@@ -603,69 +603,69 @@ impl Map {
 	/// wrap_flags: the map wraps around east to west, and north to south.
 	/// The constructor sets 5, so bit 2 is set too; what it means is not
 	/// known.
-	pub const wraps_x: u32 = 1 << 0;
-	pub const wraps_y: u32 = 1 << 1;
+	pub const WRAPS_X: u32 = 1 << 0;
+	pub const WRAPS_Y: u32 = 1 << 1;
 
 	// The vtable's slots (thiscall) that hand-written code calls.
 	/// (count) -> bool in al: the map's tiles made for `count`
 	/// (map_allocate_tiles).
-	pub const allocate_tiles_slot: u32 = 0x000;
+	pub const ALLOCATE_TILES_SLOT: u32 = 0x000;
 	/// () -> bool in al: the tiles made for the map's width and height
 	/// (map_allocate_tiles_for_size).
-	pub const allocate_tiles_for_size_slot: u32 = 0x004;
+	pub const ALLOCATE_TILES_FOR_SIZE_SLOT: u32 = 0x004;
 	/// (): the tiles deleted (map_free_tiles).
-	pub const free_tiles_slot: u32 = 0x010;
+	pub const FREE_TILES_SLOT: u32 = 0x010;
 	/// (): the list of landmasses completed, as the CONT section's reader
 	/// completes it (map_finish_continents), and sorted, the land's first
 	/// and the largest first (map_finish_sorted_continents; the base
 	/// map's, map_sort_continents).
-	pub const finish_sorted_continents_slot: u32 = 0x014;
+	pub const FINISH_SORTED_CONTINENTS_SLOT: u32 = 0x014;
 	/// (Continent*): a copy of the landmass added to the list.
-	pub const add_continent_slot: u32 = 0x018;
+	pub const ADD_CONTINENT_SLOT: u32 = 0x018;
 	/// (): the list of landmasses emptied (map_clear_continents).
-	pub const clear_continents_slot: u32 = 0x01c;
+	pub const CLEAR_CONTINENTS_SLOT: u32 = 0x01c;
 	/// (int* order): the landmasses' records put in that order of their
 	/// numbers (map_reorder_continents).
-	pub const reorder_continents_slot: u32 = 0x020;
+	pub const REORDER_CONTINENTS_SLOT: u32 = 0x020;
 	/// () -> bool, in al: the map is shown zoomed out [guess], which
 	/// halves a tile's size on the screen.
-	pub const zoomed_slot: u32 = 0x028;
+	pub const ZOOMED_SLOT: u32 = 0x028;
 	/// (x, y) -> the tile at (x, y) by tile_unchecked, of tile_at's index
 	/// but unchecked.
-	pub const tile_xy_slot: u32 = 0x030;
+	pub const TILE_XY_SLOT: u32 = 0x030;
 	/// (index) -> tiles[index], unchecked.
-	pub const tile_unchecked_slot: u32 = 0x034;
+	pub const TILE_UNCHECKED_SLOT: u32 = 0x034;
 	/// () -> bool in al: the map made ready for a new generation
 	/// (map_prepare_generation).
-	pub const prepare_generation_slot: u32 = 0x050;
+	pub const PREPARE_GENERATION_SLOT: u32 = 0x050;
 	/// (x, y, count) -> bool in al: a lake among the first `count` tiles
 	/// around (x, y) (map_lake_within).
-	pub const lake_within_slot: u32 = 0x054;
+	pub const LAKE_WITHIN_SLOT: u32 = 0x054;
 	/// (tiles) -> bool in al: a tile made for each of the map's into the
 	/// array (map_make_tiles, the base's map_base_make_tiles).
-	pub const make_tiles_slot: u32 = 0x04c;
+	pub const MAKE_TILES_SLOT: u32 = 0x04c;
 	/// (x, y) -> bool in al: fresh water at or near (x, y)
 	/// (map_has_fresh_water).
-	pub const has_fresh_water_slot: u32 = 0x060;
+	pub const HAS_FRESH_WATER_SLOT: u32 = 0x060;
 	/// (tile, player, colonies) -> what keeps a colony off the tile
 	/// (map_colony_block).
-	pub const colony_block_slot: u32 = 0x068;
+	pub const COLONY_BLOCK_SLOT: u32 = 0x068;
 	/// (x, y, x2, y2, limit) -> the number (neighbor_offset's) of the
 	/// place (x2, y2) around (x, y), the shorter way round whether or not
 	/// the map wraps (map_neighbor_index).
-	pub const neighbor_index_slot: u32 = 0x070;
+	pub const NEIGHBOR_INDEX_SLOT: u32 = 0x070;
 	/// (): the landmasses found again (map::find_landmasses).
-	pub const find_landmasses_slot: u32 = 0x07c;
+	pub const FIND_LANDMASSES_SLOT: u32 = 0x07c;
 	/// (): the terrain's fixes after a reset (0x005ebe80).
-	pub const fix_terrain_slot: u32 = 0x080;
+	pub const FIX_TERRAIN_SLOT: u32 = 0x080;
 	/// (index) -> &continents[index], unchecked (Map::continent).
-	pub const continent_slot: u32 = 0x084;
+	pub const CONTINENT_SLOT: u32 = 0x084;
 	/// () -> the count of the landmasses (continent_count).
-	pub const continent_count_slot: u32 = 0x088;
+	pub const CONTINENT_COUNT_SLOT: u32 = 0x088;
 	/// (tag, index, void** out): the game's scenario's record accessor,
 	/// whatever map it is called on; for an index of -1, the section's
 	/// count, out left alone.
-	pub const scenario_record_slot: u32 = 0x08c;
+	pub const SCENARIO_RECORD_SLOT: u32 = 0x08c;
 	/// The tile index of (x, y): a row holds width / 2 tiles, so the index
 	/// is (width / 2) * y + x / 2; the original halves the width with an
 	/// arithmetic shift and x's low word, and keeps the index's low word,
@@ -693,12 +693,12 @@ impl Map {
 
 	/// x wrapped around a map that wraps east to west.
 	pub fn wrap_x(&self, x: i32) -> i32 {
-		wrap_coord(x, self.width, self.wrap_flags & Self::wraps_x != 0)
+		wrap_coord(x, self.width, self.wrap_flags & Self::WRAPS_X != 0)
 	}
 
 	/// y wrapped around a map that wraps north to south.
 	pub fn wrap_y(&self, y: i32) -> i32 {
-		wrap_coord(y, self.height, self.wrap_flags & Self::wraps_y != 0)
+		wrap_coord(y, self.height, self.wrap_flags & Self::WRAPS_Y != 0)
 	}
 
 	/// Whether (x, y) is on the map, unwrapped.
@@ -726,7 +726,7 @@ impl Map {
 	/// The record lookup of the map's class now, called later (the original
 	/// loads the slot before its other calls).
 	pub fn capture_scenario_record(&self) -> ScenarioRecordLookup {
-		if self.vtable == civ3_base::vtable!(map_vtable) {
+		if self.vtable == civ3_base::vtable!(MAP_VTABLE) {
 			ScenarioRecordLookup::Map
 		} else {
 			ScenarioRecordLookup::Base
@@ -835,7 +835,7 @@ mod tests {
 		);
 		check_saves::<Continent>(&[("is_land", 0x20, 0x4), ("tile_count", 0x24, 0x4)]);
 		assert_eq!(
-			(continent_block.file_first, continent_block.size()),
+			(CONTINENT_BLOCK.file_first, CONTINENT_BLOCK.size()),
 			(0x20, 8)
 		);
 		check_layout::<WorldCharacteristics>(

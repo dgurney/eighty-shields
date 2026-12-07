@@ -11,7 +11,7 @@ use crate::map::occupancy::holder_at;
 use crate::net::multiplayer::is_multiplayer;
 use crate::path_finder::PathFinder;
 use crate::player::Player;
-use crate::source_literals::{direction_next, direction_previous};
+use crate::source_literals::{DIRECTION_NEXT, DIRECTION_PREVIOUS};
 use crate::state::map::tile_at;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, player, scenario};
@@ -20,17 +20,17 @@ use crate::unit::{Unit, UnitRef, find_unit, units};
 
 /// The status bit of a unit that has bombarded defensively this turn, which
 /// keeps it from another.
-const bombarded: u32 = 0x40;
-const most_hit_points: i32 = 9999;
+const BOMBARDED: u32 = 0x40;
+const MOST_HIT_POINTS: i32 = 9999;
 /// The debug bits (Game::debug_bits) that a network game clears, and the
 /// one that shows everything.
-const network_cleared: u32 = 0x0c;
-const reveal_all: u32 = 0x08;
+const NETWORK_CLEARED: u32 = 0x0c;
+const REVEAL_ALL: u32 = 0x08;
 /// The path finder's flags of the retreat's check, and the neighbour
 /// index's ring (map_neighbor_index's last argument) [guess: what they
 /// mean].
-const retreat_search: u32 = 0x101;
-const neighbours: i32 = 9;
+const RETREAT_SEARCH: u32 = 0x101;
+const NEIGHBOURS: i32 = 9;
 
 /// A unit's hit points left, without the clamp.
 fn hit_points_left(gs: &GameState, u: UnitRef) -> i32 {
@@ -47,24 +47,24 @@ fn is_water(gs: &GameState, x: i32, y: i32) -> bool {
 fn strength(gs: &mut GameState, u: UnitRef, attacking: bool) -> i32 {
 	let hp = hit_points_left(gs, u);
 	if attacking {
-		return Unit::attack_strength(gs, u) * clamp_int(hp, 0, most_hit_points);
+		return Unit::attack_strength(gs, u) * clamp_int(hp, 0, MOST_HIT_POINTS);
 	}
 	let mut fortified = 0;
 	let container = gs.units[u].container;
 	let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 	if let Some(army) = gs.unit_list.object(container)
-		&& Unit::has_ability(gs, army, UnitType::army as i32)
+		&& Unit::has_ability(gs, army, UnitType::ARMY as i32)
 	{
 		fortified = Unit::fortification_bonus(gs, army);
-	} else if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::land
+	} else if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::LAND
 		&& !is_water(gs, ux, uy)
-		&& gs.units[u].state == Unit::fortified
+		&& gs.units[u].state == Unit::FORTIFIED
 		&& Unit::moves_left(gs, u) > 0
 	{
 		fortified = gs.scenario.rules.fortification_defence_bonus;
 	}
 	let defence = Unit::defence_strength(gs, u);
-	(defence * (fortified + 100) * clamp_int(hp, 0, most_hit_points)) / 100
+	(defence * (fortified + 100) * clamp_int(hp, 0, MOST_HIT_POINTS)) / 100
 }
 
 /// Whether a unit takes the place of the best so far, by the choice of a
@@ -90,9 +90,9 @@ fn screen_sees(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) -> bool {
 	let screen = cx.ui.screen_player();
 	let gs = &mut *cx.gs;
 	if is_multiplayer(gs) {
-		gs.game.debug_bits &= !network_cleared;
+		gs.game.debug_bits &= !NETWORK_CLEARED;
 	}
-	if gs.game.debug_bits & reveal_all != 0 {
+	if gs.game.debug_bits & REVEAL_ALL != 0 {
 		return true;
 	}
 	let (ux, uy) = (gs.units[u].x, gs.units[u].y);
@@ -123,7 +123,7 @@ impl Fighter {
 				Player::count_aggression(gs, owner, other, 1);
 			}
 		}
-		gs.units[bombarder].status |= bombarded;
+		gs.units[bombarder].status |= BOMBARDED;
 	}
 }
 
@@ -140,7 +140,7 @@ impl Unit {
 		attacking: u32,
 	) -> Option<UnitRef> {
 		let u = unit;
-		if !Unit::has_ability(gs, u, UnitType::army as i32) {
+		if !Unit::has_ability(gs, u, UnitType::ARMY as i32) {
 			return Some(u);
 		}
 		let mut count_slot = 0;
@@ -171,7 +171,7 @@ impl Unit {
 			larger = damage - members * share;
 			share += 1;
 		}
-		let mut left = damage - clamp_int(units::hit_points_left(gs, u), 0, most_hit_points);
+		let mut left = damage - clamp_int(units::hit_points_left(gs, u), 0, MOST_HIT_POINTS);
 		// The original's result here is the flag it was given, left in eax:
 		// none for a defender's 0. A count below 0 needs a unit that carries
 		// fewer than none.
@@ -252,7 +252,7 @@ impl Unit {
 				if holder == -1 || holder == owner {
 					let id = cx.gs.units[u].id;
 					let path =
-						PathFinder::find(cx.gs, retreat_search, x, y, owner, id, 1, 2, 0, false);
+						PathFinder::find(cx.gs, RETREAT_SEARCH, x, y, owner, id, 1, 2, 0, false);
 					if path < 0 {
 						found = true;
 						break;
@@ -265,8 +265,8 @@ impl Unit {
 			}
 			let i = (d as u32) * 4;
 			d = match k {
-				0 => direction_next[(i / 4) as usize],
-				1 => direction_previous[direction_previous[(i / 4) as usize] as u32 as usize],
+				0 => DIRECTION_NEXT[(i / 4) as usize],
+				1 => DIRECTION_PREVIOUS[DIRECTION_PREVIOUS[(i / 4) as usize] as u32 as usize],
 				_ => d,
 			};
 			k += 1;
@@ -280,11 +280,11 @@ impl Unit {
 		}
 
 		if screen_sees(cx, u, x, y) {
-			cx.gs.units[u].animation.queued_kind = Animation::idle;
-			if Unit::has_ability(cx.gs, u, UnitType::army as i32)
+			cx.gs.units[u].animation.queued_kind = Animation::IDLE;
+			if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32)
 				&& let Some(top) = find_unit(&cx.gs.unit_list, cx.gs.units[u].army_top_defender)
 			{
-				cx.gs.units[top].animation.queued_kind = Animation::idle;
+				cx.gs.units[top].animation.queued_kind = Animation::IDLE;
 			}
 			let (from_x, from_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			let facing = cx.gs.units[u].animation.holds_art;
@@ -294,7 +294,7 @@ impl Unit {
 					.gs
 					.scenario
 					.map
-					.neighbor_index(from_x, from_y, x, y, neighbours);
+					.neighbor_index(from_x, from_y, x, y, NEIGHBOURS);
 				let id = cx.gs.units[u].id;
 				mp::queue_move(cx.gs, id, from_x, from_y, step, facing, now);
 			} else {
@@ -302,7 +302,7 @@ impl Unit {
 					.gs
 					.scenario
 					.map
-					.neighbor_index(from_x, from_y, x, y, neighbours);
+					.neighbor_index(from_x, from_y, x, y, NEIGHBOURS);
 				Unit::animate_move(cx, u, from_x, from_y, step, u8::from(facing != 0), 0);
 			}
 		}

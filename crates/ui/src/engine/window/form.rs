@@ -24,12 +24,12 @@ impl Form {
 	/// frame.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		Window::construct(cx, id);
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(form_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(FORM_VTABLE);
 		cx.engine(|calls, ui| {
 			ui.windows.part_mut::<Form>(id).surface = Surface::new(calls);
 		});
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(form_surface_vtable),
+			vtable: civ3_base::vtable!(FORM_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
 		clear_frame(cx, id);
@@ -39,10 +39,10 @@ impl Form {
 	/// The destructor: no draw hook, then its surface's destructor and its
 	/// window's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(form_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(FORM_VTABLE);
 		let form = cx.ui.windows.part_mut::<Form>(id);
 		form.surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(form_surface_vtable),
+			vtable: civ3_base::vtable!(FORM_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
 		form.draw_hook = None;

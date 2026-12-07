@@ -3,7 +3,7 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::{
-	str_colon_space, str_comma_space, str_ellipsis, str_mouseoverleft,
+	STR_COLON_SPACE, STR_COMMA_SPACE, STR_ELLIPSIS, STR_MOUSEOVERLEFT,
 };
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
@@ -22,20 +22,20 @@ use crate::mp::{
 };
 use crate::mp_lobby::MpLobby;
 use crate::scroll_bar::ScrollBar;
-use crate::source_literals::{str_comma, str_mouseoverdoubleclick};
+use crate::source_literals::{STR_COMMA, STR_MOUSEOVERDOUBLECLICK};
 use crate::state::UiCx;
 
-const str_players_of: &[u8] = b"%d / %d";
+const STR_PLAYERS_OF: &[u8] = b"%d / %d";
 
 // RGB555's colours (jgl's IsRGB565 is always false).
-const black: u32 = 0x80000000;
-const hover: u32 = 0x80005960;
-const plain: u32 = 0x80007ff9;
-const chat_colour: u32 = 0x80007fd9;
-const games_colour: u32 = 0x80007fff;
+const BLACK: u32 = 0x80000000;
+const HOVER: u32 = 0x80005960;
+const PLAIN: u32 = 0x80007ff9;
+const CHAT_COLOUR: u32 = 0x80007fd9;
+const GAMES_COLOUR: u32 = 0x80007fff;
 
 /// The columns' headings' labels.
-const headings: [u32; 6] = [0x11c, 0x120, 0x124, 0x128, 0x12c, 0x130];
+const HEADINGS: [u32; 6] = [0x11c, 0x120, 0x124, 0x128, 0x12c, 0x130];
 
 /// temp_str cut to `most` pixels, a character at a time, with "..." after
 /// it where it was wider.
@@ -44,7 +44,7 @@ fn fit_with_dots(cx: &mut UiCx<'_>, id: WindowId, most: i32) {
 	if text_width(cx, id, &text) <= most {
 		return;
 	}
-	let ellipsis = str_ellipsis;
+	let ellipsis = STR_ELLIPSIS;
 	let mut room = most - text_width(cx, id, ellipsis);
 	while {
 		let text = temp(cx);
@@ -92,7 +92,7 @@ impl MpLobby {
 	/// filters' summary.
 	pub fn draw_texts(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		set_font(cx, id, 0x18);
 		// "MULTIPLAYER"
 		set_temp(cx, 0x118);
@@ -106,7 +106,7 @@ impl MpLobby {
 				(l.hovered, l.password)
 			};
 			let check = cx.ui.check_box_sprites;
-			let sprite = if hovered == MpLobby::password_spot {
+			let sprite = if hovered == MpLobby::PASSWORD_SPOT {
 				check[1]
 			} else if password != 0 {
 				check[2]
@@ -118,7 +118,7 @@ impl MpLobby {
 			temp_at(cx, id, 0x2c, 0x4a);
 			let text = temp(cx);
 			let w = text_width(cx, id, &text);
-			lobby(cx, id).spots[MpLobby::password_spot as usize] = UiRect {
+			lobby(cx, id).spots[MpLobby::PASSWORD_SPOT as usize] = UiRect {
 				left: 0x1a,
 				top: 0x48,
 				right: w + 0x46,
@@ -127,10 +127,10 @@ impl MpLobby {
 		}
 		set_font(cx, id, 0x10);
 		for column in 0..6 {
-			let spot_k = MpLobby::sort_name + column;
+			let spot_k = MpLobby::SORT_NAME + column;
 			let hovered = lobby(cx, id).hovered;
-			set_style(cx, id, if hovered == spot_k { hover } else { black });
-			set_temp(cx, headings[column as usize]);
+			set_style(cx, id, if hovered == spot_k { HOVER } else { BLACK });
+			set_temp(cx, HEADINGS[column as usize]);
 			let spot = lobby(cx, id).spots[spot_k as usize];
 			let heading = UiRect {
 				left: spot.left,
@@ -159,16 +159,16 @@ impl MpLobby {
 		set_style(
 			cx,
 			id,
-			if hovered == MpLobby::nick_spot {
-				hover
+			if hovered == MpLobby::NICK_SPOT {
+				HOVER
 			} else {
-				black
+				BLACK
 			},
 		);
 		let nick = lobby(cx, id).nick;
 		cx.es.temp_str.assign(nick.view());
 		fit_with_dots(cx, id, 0xb4);
-		let spot = lobby(cx, id).spots[MpLobby::nick_spot as usize];
+		let spot = lobby(cx, id).spots[MpLobby::NICK_SPOT as usize];
 		temp_in_rect(cx, id, spot);
 		// Host, Join, Refresh/Cancel Refresh, Location, LAN/Internet,
 		// Filters.
@@ -186,14 +186,14 @@ impl MpLobby {
 		];
 		for (k, button) in buttons.into_iter().enumerate() {
 			let hovered = lobby(cx, id).hovered;
-			set_style(cx, id, if hovered == k as i32 { hover } else { plain });
+			set_style(cx, id, if hovered == k as i32 { HOVER } else { PLAIN });
 			set_temp(cx, button);
 			let spot = lobby(cx, id).spots[k];
 			temp_in_rect(cx, id, spot);
 		}
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		set_temp(cx, 0x130);
-		temp_append(cx, str_colon_space);
+		temp_append(cx, STR_COLON_SPACE);
 		let ping = lobby(cx, id).ping_filter;
 		let shown = label(
 			cx,
@@ -230,8 +230,8 @@ impl MpLobby {
 				l.rules_filters,
 			)
 		};
-		let comma_space = str_comma_space;
-		let comma = str_comma.get();
+		let comma_space = STR_COMMA_SPACE;
+		let comma = STR_COMMA.get();
 		add(cx, players & 1 != 0, comma_space, 0xf4);
 		add(cx, players & 2 != 0, comma_space, 0xf8);
 		add(cx, states & 1 != 0, comma, 0x18c);
@@ -266,7 +266,7 @@ impl MpLobby {
 			.part_mut::<crate::engine::form::Form>(id)
 			.surface
 			.set_font(es, f0, f1, f2, None);
-		set_style(cx, id, chat_colour);
+		set_style(cx, id, CHAT_COLOUR);
 		let ring = |v: i32| v % 0x100;
 		let (first, last, scrolled) = {
 			let l = lobby(cx, id);
@@ -332,9 +332,9 @@ impl MpLobby {
 	/// scroll bar's range.
 	pub fn draw_games(cx: &mut UiCx<'_>, id: WindowId) {
 		set_font(cx, id, 0xe);
-		set_style(cx, id, games_colour);
+		set_style(cx, id, GAMES_COLOUR);
 		let (mut shown, mut row) = (0, 0);
-		for k in 0..MpLobby::games_max as i32 {
+		for k in 0..MpLobby::GAMES_MAX as i32 {
 			let (empty, scrolled) = {
 				let l = lobby(cx, id);
 				(l.games[k as usize].name.is_empty(), l.games_scrolled)
@@ -342,7 +342,7 @@ impl MpLobby {
 			if empty {
 				continue;
 			}
-			if scrolled <= shown && shown < scrolled + MpLobby::rows {
+			if scrolled <= shown && shown < scrolled + MpLobby::ROWS {
 				MpLobby::draw_game(cx, id, k, row, shown);
 				row += 1;
 			}
@@ -353,8 +353,8 @@ impl MpLobby {
 			let l = lobby(cx, id);
 			(l.games_scroll.id, l.games_scrolled)
 		};
-		if shown > MpLobby::rows {
-			ScrollBar::set_range(cx, bar, 0, shown - MpLobby::rows);
+		if shown > MpLobby::ROWS {
+			ScrollBar::set_range(cx, bar, 0, shown - MpLobby::ROWS);
 			ScrollBar::set_position(cx, bar, scrolled);
 			dispatch::open(cx, bar, 0);
 			return;
@@ -368,7 +368,7 @@ impl MpLobby {
 	/// shown, not the slot (0x00480ff8).
 	pub fn draw_game(cx: &mut UiCx<'_>, id: WindowId, game: i32, row: i32, shown: i32) {
 		let g = lobby(cx, id).games[game as usize];
-		let y = row * MpLobby::row_height;
+		let y = row * MpLobby::ROW_HEIGHT;
 		if lobby(cx, id).selected == shown {
 			let bar = lobby(cx, id).bar;
 			cx.engine(|calls, ui| {
@@ -397,7 +397,7 @@ impl MpLobby {
 				let last = cx.es.temp_str.size() - 1;
 				cx.es.temp_str.data_mut()[last] = 0;
 			}
-			temp_append(cx, str_ellipsis);
+			temp_append(cx, STR_ELLIPSIS);
 		}
 		let draw = |cx: &mut UiCx<'_>, x: i32| temp_at(cx, id, x, y + 0x84);
 		draw(cx, 0xec);
@@ -416,7 +416,7 @@ impl MpLobby {
 		set_temp(cx, 0x14c + 4 * clamp(g.state, 4));
 		draw(cx, 0x2d0);
 		let players = sprintf(
-			str_players_of,
+			STR_PLAYERS_OF,
 			&[Arg::Int(g.players as u32), Arg::Int(g.most_players as u32)],
 		);
 		cx.es.temp_str.assign(&players);
@@ -431,9 +431,9 @@ impl MpLobby {
 		};
 		let sprite = lobby(cx, id).small_boxes[small];
 		draw_sprite(cx, sprite.0, id, 0x391, (y + 0x82) as u32);
-		let number = sprintf(crate::source_literals::str_number, &[Arg::Int(ping as u32)]);
+		let number = sprintf(crate::source_literals::STR_NUMBER, &[Arg::Int(ping as u32)]);
 		cx.es.temp_str.assign(&number);
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		let text = temp(cx);
 		Surface::draw_text_in(
 			cx,
@@ -445,14 +445,14 @@ impl MpLobby {
 			0x10,
 			text.len() as i32,
 		);
-		set_style(cx, id, games_colour);
+		set_style(cx, id, GAMES_COLOUR);
 	}
 
 	/// The pointer's move (slot 0x6c): the spot or game under it, with its
 	/// tooltip and sound.
 	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let was = lobby(cx, id).hovered;
-		let mut sound = str_mouseoverleft.get();
+		let mut sound = STR_MOUSEOVERLEFT.get();
 		let spots = lobby(cx, id).spots;
 		let at = |k: i32| {
 			let r = &spots[k as usize];
@@ -460,11 +460,11 @@ impl MpLobby {
 		};
 		// The spots in the order they are tested; the Location's label
 		// takes the pointer without a spot.
-		const order: [i32; 14] = [0, 1, 2, 3, 4, 5, 12, 6, 7, 8, 9, 10, 11, 13];
+		const ORDER: [i32; 14] = [0, 1, 2, 3, 4, 5, 12, 6, 7, 8, 9, 10, 11, 13];
 		let mut found = -2;
-		for k in order {
+		for k in ORDER {
 			if at(k) {
-				found = if k == MpLobby::location_label { -1 } else { k };
+				found = if k == MpLobby::LOCATION_LABEL { -1 } else { k };
 				break;
 			}
 		}
@@ -494,7 +494,7 @@ impl MpLobby {
 			lobby(cx, id).hovered = found;
 		} else if x > 0xec && x < 0x3c2 && y > 0x84 && y < 0x232 {
 			let k = crate::mp::mp_lobby::game_at(lobby(cx, id), y);
-			let spot = k + MpLobby::game_spot;
+			let spot = k + MpLobby::GAME_SPOT;
 			let (selected, empty) = {
 				let l = lobby(cx, id);
 				(l.selected, l.games[k as usize].name.is_empty())
@@ -502,7 +502,7 @@ impl MpLobby {
 			if k == selected {
 				if lobby(cx, id).hovered != spot {
 					lobby(cx, id).hovered = spot;
-					sound = str_mouseoverdoubleclick;
+					sound = STR_MOUSEOVERDOUBLECLICK;
 					tip(cx, k as usize);
 					let l = lobby(cx, id);
 					l.tip_shown = l.hovered;
@@ -522,7 +522,7 @@ impl MpLobby {
 		if hovered == was {
 			return;
 		}
-		if hovered < MpLobby::game_spot {
+		if hovered < MpLobby::GAME_SPOT {
 			lobby(cx, id).tip_shown = -1;
 			tooltip_hide(cx);
 		}

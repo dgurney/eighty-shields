@@ -13,11 +13,11 @@ pub mod unit_art {
 	use crate::state::EngineState;
 
 	/// The colours of one table of dimmed RGB555 values, one per colour.
-	const shade_table_size: u32 = 0x8000;
+	const SHADE_TABLE_SIZE: u32 = 0x8000;
 
 	/// The dimmed colour tables: four of an RGB555 colour each, 7/8 to 4/8
 	/// of it.
-	const dim_tables: u32 = 4;
+	const DIM_TABLES: u32 = 4;
 
 	/// The units' art (globals::unit_art, 0x00405f90) cleared, its 0x88 set
 	/// to the float 0.033 [guess: a frame's time, a 30th of a second], and
@@ -47,7 +47,7 @@ pub mod unit_art {
 				es.unit_art_directions[(action * 9 + d) as usize] = d as i32;
 			}
 		}
-		const played: [(u32, u32); 15] = [
+		const PLAYED: [(u32, u32); 15] = [
 			(2, 2),
 			(6, 0),
 			(3, 4),
@@ -65,7 +65,7 @@ pub mod unit_art {
 			(18, 0x12),
 		];
 		for d in 0..9u32 {
-			for (row, action) in played {
+			for (row, action) in PLAYED {
 				es.unit_art_actions[(row * 9 + d) as usize] = action as i32;
 			}
 		}
@@ -83,7 +83,7 @@ pub mod unit_art {
 		// starts empty.
 		if es.unit_art_palettes.is_none() {
 			let mut list = UnitArtPalettes {
-				vtable: civ3_base::vtable!(unit_art_palettes_vtable),
+				vtable: civ3_base::vtable!(UNIT_ART_PALETTES_VTABLE),
 				..Default::default()
 			};
 			list.array = Some(Vec::with_capacity(0xaf));
@@ -93,7 +93,7 @@ pub mod unit_art {
 		}
 		if es.unit_art_sheets.is_none() {
 			es.unit_art_sheets = Some(Box::new(UnitArtSheets {
-				vtable: civ3_base::vtable!(unit_art_sheets_vtable),
+				vtable: civ3_base::vtable!(UNIT_ART_SHEETS_VTABLE),
 				..Default::default()
 			}));
 		}
@@ -111,8 +111,8 @@ pub mod unit_art {
 	/// The four dimmed colour tables (globals::resource_shade, 0x00403d10):
 	/// every colour of the screen's format at 4/8 to 7/8 of its brightness.
 	pub fn build_dim_tables(es: &mut EngineState) {
-		let mut shade = vec![0u16; (dim_tables * shade_table_size) as usize];
-		for t in 0..dim_tables {
+		let mut shade = vec![0u16; (DIM_TABLES * SHADE_TABLE_SIZE) as usize];
+		for t in 0..DIM_TABLES {
 			// Each step of 8 of a component scaled by (4 + t) / 8. The
 			// original asks jgl's IsRGB565 (slot 0xb4) for each index and
 			// value, which answers 0 (civ3_jgl::graphsy::is_rgb565).
@@ -126,7 +126,7 @@ pub mod unit_art {
 						let index = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
 						let (dr, dg, db) = (rs >> 8 & 0xff, gs >> 8 & 0xff, bs >> 8 & 0xff);
 						let value = (dr >> 3) << 10 | (dg >> 3) << 5 | db >> 3;
-						shade[(t * shade_table_size + index) as usize] = value as u16;
+						shade[(t * SHADE_TABLE_SIZE + index) as usize] = value as u16;
 						b += 8;
 						bs += step;
 					}
@@ -161,7 +161,7 @@ pub mod unit_art {
 			assert_eq!((palettes.capacity, palettes.count), (0xaf, 0));
 			let sheets = es.unit_art_sheets.as_ref().unwrap();
 			assert_eq!((sheets.capacity, sheets.count), (20, 6));
-			assert_eq!(sheets.vtable, civ3_base::vtable!(unit_art_sheets_vtable));
+			assert_eq!(sheets.vtable, civ3_base::vtable!(UNIT_ART_SHEETS_VTABLE));
 			let shade = es.resource_shade.as_ref().unwrap();
 			assert_eq!(shade.len(), 4 * 0x8000);
 			// White at 4/8 and 7/8: each component 0x1f scaled down.

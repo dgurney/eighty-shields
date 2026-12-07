@@ -21,11 +21,11 @@ use crate::list_box::{ListBox, ListBoxBase};
 use crate::state::UiCx;
 
 /// The window's flag that keeps the scroll bar's room out of the box's
-/// size (`ListBox::flag_40`).
-const bar_inside: u32 = ListBox::flag_40;
+/// size (`ListBox::FLAG_40`).
+const BAR_INSIDE: u32 = ListBox::FLAG_40;
 /// The window's flag under which the box's background is its parent's
 /// surface (as its paint's).
-pub(crate) const parent_background: u32 = 0x80000;
+pub(crate) const PARENT_BACKGROUND: u32 = 0x80000;
 
 /// The text styles from the part's, but for their text colours, which
 /// `color` replaces where it is given.
@@ -112,7 +112,7 @@ pub(crate) fn draw_background(cx: &mut UiCx<'_>, id: WindowId) {
 	if let Some(frame) = frame {
 		let area = surface_bounds(cx, surface);
 		Surface::draw_sprite_frame(cx, surface, area.as_ref(), Some(frame));
-	} else if flags & parent_background != 0
+	} else if flags & PARENT_BACKGROUND != 0
 		&& let Some(parent) = parent
 	{
 		let jgl = jgl_surface_of(cx, surface);
@@ -180,9 +180,9 @@ impl ListBox {
 	/// wrapped to the column's width, each row's lines what the wrap left.
 	/// The window's width made even. 0.
 	pub fn draw_list(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		const function: &str = "list_box_draw";
+		const FUNCTION: &str = "list_box_draw";
 		let surface = SurfaceAt::Form(id);
-		let bar_outside = |cx: &UiCx<'_>| cx.ui.windows.window(id).flags & bar_inside == 0;
+		let bar_outside = |cx: &UiCx<'_>| cx.ui.windows.window(id).flags & BAR_INSIDE == 0;
 		if cx.ui.windows.part::<ListBoxBase>(id).rows.list.count == 0 {
 			return 7;
 		}
@@ -222,7 +222,7 @@ impl ListBox {
 			p.row_height = p.unknown_4c;
 		}
 		let margins = p.margin * 2;
-		if p.flags & ListBoxBase::fixed_width != 0 && p.width != 0 {
+		if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
 			p.window_width = p.width;
 			p.columns = p.column_count;
 			if p.columns == 1 {
@@ -241,19 +241,19 @@ impl ListBox {
 				// text's.
 				let gap = p.gap;
 				p.column_width =
-					checked_div(p.window_width - margins + gap, columns, function) - gap;
+					checked_div(p.window_width - margins + gap, columns, FUNCTION) - gap;
 				let natural = (p.column_width + gap) * columns + margins - gap;
 				p.window_width = p.width.max(natural);
 			}
 			p.columns = p.column_count;
 		}
-		let fixed_height = p.flags & ListBoxBase::fixed_height != 0 && p.height != 0;
+		let fixed_height = p.flags & ListBoxBase::FIXED_HEIGHT != 0 && p.height != 0;
 		if fixed_height {
 			p.window_height = p.height;
 			p.column_rows = checked_div(
 				p.window_height - p.unknown_40 - p.top_margin + p.gap,
 				p.row_height,
-				function,
+				FUNCTION,
 			);
 		} else {
 			p.window_height = p.row_height * p.column_rows - p.gap + p.unknown_40 + p.top_margin;
@@ -264,7 +264,7 @@ impl ListBox {
 				let bar = scroll_bar_width;
 				if p.columns > 1 {
 					p.window_height = p.height - bar;
-					p.column_rows = checked_div(p.window_height, p.row_height, function);
+					p.column_rows = checked_div(p.window_height, p.row_height, FUNCTION);
 				} else {
 					p.window_width = p.width - bar;
 					p.columns = 1;
@@ -276,12 +276,12 @@ impl ListBox {
 		let fit = checked_div(
 			p.window_height - p.unknown_40 - p.top_margin + p.gap,
 			p.row_height + p.gap,
-			function,
+			FUNCTION,
 		);
 		if p.rows.list.count <= fit {
-			if p.flags & ListBoxBase::fixed_width != 0 {
+			if p.flags & ListBoxBase::FIXED_WIDTH != 0 {
 				p.column_width =
-					checked_div(p.window_width - margins + p.gap, p.columns, function) - p.gap;
+					checked_div(p.window_width - margins + p.gap, p.columns, FUNCTION) - p.gap;
 			} else {
 				p.column_width = p.window_width - margins;
 			}
@@ -299,8 +299,8 @@ impl ListBox {
 				if outside {
 					b.part.window_width += scroll_bar_width;
 				}
-				if b.part.flags & ListBoxBase::fixed_width != 0 {
-					b.part.column_width -= checked_div(scroll_bar_width, b.part.columns, function);
+				if b.part.flags & ListBoxBase::FIXED_WIDTH != 0 {
+					b.part.column_width -= checked_div(scroll_bar_width, b.part.columns, FUNCTION);
 				}
 				b.layout |= 2;
 			}
@@ -344,7 +344,7 @@ impl ListBox {
 	/// colour or the box's own where it is chosen), and the chosen row's
 	/// frame lines, where no one else drew its background.
 	pub fn draw_list_row(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
-		const function: &str = "list_box_draw_row";
+		const FUNCTION: &str = "list_box_draw_row";
 		if row < 0 {
 			return;
 		}
@@ -375,10 +375,10 @@ impl ListBox {
 			rect.bottom = (p.row_height + p.gap) * lines - p.gap + rect.top;
 		} else {
 			let at = row - top;
-			let across = (p.column_width + p.gap) * checked_div(at, p.column_rows, function);
+			let across = (p.column_width + p.gap) * checked_div(at, p.column_rows, FUNCTION);
 			rect.right += across;
 			rect.left = margin + across;
-			let down = (p.row_height + p.gap) * checked_rem(at, p.column_rows, function);
+			let down = (p.row_height + p.gap) * checked_rem(at, p.column_rows, FUNCTION);
 			rect.top = down + pad;
 			rect.bottom += down;
 		}

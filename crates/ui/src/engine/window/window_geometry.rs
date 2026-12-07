@@ -168,7 +168,7 @@ impl Window {
 	/// `shown` of the windows alone, for the rules' queries.
 	pub fn shown_in(windows: &crate::windows::Windows, id: WindowId) -> u32 {
 		let window = windows.window(id);
-		if window.style & Window::open_style == 0 {
+		if window.style & Window::OPEN_STYLE == 0 {
 			return 0;
 		}
 		match window.parent {
@@ -183,7 +183,7 @@ impl Window {
 
 	pub fn set_border(cx: &mut UiCx<'_>, id: WindowId, border: i32) {
 		let window = cx.ui.windows.window_mut(id);
-		if window.style & Window::child != 0 {
+		if window.style & Window::CHILD != 0 {
 			window.frame_top = border;
 			let width = (window.right as u32 - window.left as u32) as i32;
 			let height = (window.bottom as u32 - window.top as u32) as i32;
@@ -266,7 +266,7 @@ impl Window {
 
 	pub fn set_bottom_border(cx: &mut UiCx<'_>, id: WindowId, value: i32) {
 		let window = cx.ui.windows.window_mut(id);
-		if window.style & Window::child != 0 {
+		if window.style & Window::CHILD != 0 {
 			window.frame_bottom = value;
 			let width = (window.right as u32 - window.left as u32) as i32;
 			let height = (window.bottom as u32 - window.top as u32) as i32;

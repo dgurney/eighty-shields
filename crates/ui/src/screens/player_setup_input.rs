@@ -3,7 +3,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::strings::{read_decimal, write_decimal};
-use civ3_base::literals::source::{str_mouseoverleft, str_zero};
+use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_ZERO};
 use civ3_base::text::cstr;
 use civ3_base::x86::bit;
 use civ3_engine::feedback::{feedback_on, feedback_play};
@@ -34,26 +34,26 @@ use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
 
 mod source_literals {
-	pub const str_end_game_limits: &[u8] = b"END_GAME_LIMITS";
-	pub const str_end_game_limits_scenario: &[u8] = b"END_GAME_LIMITS_SCENARIO";
+	pub const STR_END_GAME_LIMITS: &[u8] = b"END_GAME_LIMITS";
+	pub const STR_END_GAME_LIMITS_SCENARIO: &[u8] = b"END_GAME_LIMITS_SCENARIO";
 }
 use source_literals::*;
 
 // The sounds of a choice, of a rule's check box, of the Civilopedia and the
 // custom leader, of a picker opened, and of the screen's acceptance and
 // cancelling.
-const sound_choice: u32 = 0x1b;
-const sound_rule: u32 = 0xd;
-const sound_pedia: u32 = 0x1a;
-const sound_picker: u32 = 0x27;
-const sound_accept: u32 = 0;
-const sound_cancel: u32 = 1;
-const key_return: i32 = 0xd;
-const key_escape: i32 = 0x1b;
+const SOUND_CHOICE: u32 = 0x1b;
+const SOUND_RULE: u32 = 0xd;
+const SOUND_PEDIA: u32 = 0x1a;
+const SOUND_PICKER: u32 = 0x27;
+const SOUND_ACCEPT: u32 = 0;
+const SOUND_CANCEL: u32 = 1;
+const KEY_RETURN: i32 = 0xd;
+const KEY_ESCAPE: i32 = 0x1b;
 // The Civilopedia's kinds of a civilization's page and of the
 // civilizations' (whose first entry is the second argument, 1).
-const pedia_civilization: i32 = 0xc;
-const pedia_civilizations: i32 = 0xd;
+const PEDIA_CIVILIZATION: i32 = 0xc;
+const PEDIA_CIVILIZATIONS: i32 = 0xd;
 
 fn sound(cx: &mut UiCx<'_>, s: u32) {
 	play_sound_effect(&mut cx.rules(), s);
@@ -98,9 +98,9 @@ fn close_open_picker(cx: &mut UiCx<'_>, screen: WindowId) {
 fn show_civilization(cx: &mut UiCx<'_>, civ: i32) {
 	let pedia = cx.ui.civilopedia.id;
 	let link = if civ < civilization_count(cx) {
-		Civilopedia::linked_entry(cx.ui, pedia, civ, pedia_civilization)
+		Civilopedia::linked_entry(cx.ui, pedia, civ, PEDIA_CIVILIZATION)
 	} else {
-		Civilopedia::linked_entry(cx.ui, pedia, 1, pedia_civilizations)
+		Civilopedia::linked_entry(cx.ui, pedia, 1, PEDIA_CIVILIZATIONS)
 	};
 	Civilopedia::show_entry(cx, pedia, link, 1);
 }
@@ -143,7 +143,7 @@ impl PlayerSetup {
 			return;
 		}
 		if setup(cx, id).hovered != -1 && feedback_on(cx.es) != 0 {
-			feedback_play(str_mouseoverleft.get());
+			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
 		refresh(cx, id);
 	}
@@ -165,7 +165,7 @@ impl PlayerSetup {
 			if spot == setup(cx, id).civilization {
 				return refresh(cx, id);
 			}
-			sound(cx, sound_choice);
+			sound(cx, SOUND_CHOICE);
 			let human = cx.gs.scenario.first_human_player;
 			if !has_human_leader(cx) || leader_at(cx, human).is_none_or(|l| l.custom_civ_data == 0)
 			{
@@ -210,16 +210,16 @@ impl PlayerSetup {
 			}
 		} else if spot == count + 1 {
 			PlayerSetup::name_leader(cx, id);
-			sound(cx, sound_choice);
+			sound(cx, SOUND_CHOICE);
 		} else if spot < d + count + 2 {
-			sound(cx, sound_choice);
+			sound(cx, SOUND_CHOICE);
 			let hovered = setup(cx, id).hovered;
 			setup_mut(cx, id).difficulty = hovered - civilization_count(cx) - 2;
 		} else if spot < d + count + 0x14 {
 			// A rule's check box, its bit toggled.
-			sound(cx, sound_rule);
+			sound(cx, SOUND_RULE);
 			let k = setup(cx, id).hovered - difficulty_count(cx) - civilization_count(cx) - 2;
-			let rule = player_setup_rule_bits[k as usize] as u32;
+			let rule = PLAYER_SETUP_RULE_BITS[k as usize] as u32;
 			let s = setup_mut(cx, id);
 			s.rules = if s.rules & rule != 0 {
 				s.rules & !rule
@@ -228,7 +228,7 @@ impl PlayerSetup {
 			};
 			s.hovered = -1;
 		} else if spot == d + count + 0x14 {
-			sound(cx, sound_choice);
+			sound(cx, SOUND_CHOICE);
 			setup_mut(cx, id).rules = player_setup_all_rules();
 		} else if spot == d + count + 0x15 {
 			// All random: every other player but those the scenario fixes.
@@ -241,7 +241,7 @@ impl PlayerSetup {
 				select(cx, id, k, random);
 			}
 		} else if spot < d + count + 0x1b {
-			sound(cx, sound_choice);
+			sound(cx, SOUND_CHOICE);
 			let hovered = setup(cx, id).hovered;
 			setup_mut(cx, id).aggression =
 				hovered - difficulty_count(cx) - civilization_count(cx) - 0x16;
@@ -266,10 +266,10 @@ impl PlayerSetup {
 	/// Return and Escape (slot 0x8c): the screen accepted or cancelled; 1.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> u32 {
 		let _ = character;
-		if key == key_return {
-			finish(cx, id, 0, sound_accept);
-		} else if key == key_escape {
-			finish(cx, id, -1, sound_cancel);
+		if key == KEY_RETURN {
+			finish(cx, id, 0, SOUND_ACCEPT);
+		} else if key == KEY_ESCAPE {
+			finish(cx, id, -1, SOUND_CANCEL);
 		}
 		1
 	}
@@ -279,12 +279,12 @@ impl PlayerSetup {
 	/// (2), the limits' popup and each limit's entry.
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		match button {
-			-1 => finish(cx, id, -1, sound_cancel),
-			0 => finish(cx, id, 0, sound_accept),
+			-1 => finish(cx, id, -1, SOUND_CANCEL),
+			0 => finish(cx, id, 0, SOUND_ACCEPT),
 			1 => {
 				let civ = setup(cx, id).civilization;
 				show_civilization(cx, civ);
-				sound(cx, sound_pedia);
+				sound(cx, SOUND_PEDIA);
 			}
 			2 => limits(cx, id),
 			_ => {}
@@ -305,7 +305,7 @@ impl PlayerSetup {
 		let pressed = setup(cx, id).custom_leader_buttons[2].0;
 		draw_sprite(cx, pressed, SurfaceAt::Form(id), 0x1a0, 0x11b, None);
 		PlayerSetup::draw_leader_title(cx, id, count);
-		sound(cx, sound_pedia);
+		sound(cx, SOUND_PEDIA);
 		let script = cx.ui.script_path.view().to_vec();
 		let gender;
 		loop {
@@ -313,10 +313,10 @@ impl PlayerSetup {
 				cx,
 				popup,
 				&script,
-				str_customnames,
+				STR_CUSTOMNAMES,
 				-1,
 				None,
-				Popup::cancel | 0x4,
+				Popup::CANCEL | 0x4,
 				None,
 			);
 			// Each name the custom leader's, else (but for random) the
@@ -434,7 +434,7 @@ impl PlayerSetup {
 		}
 		let name = setup(cx, id).custom_leader.leader_name.view().to_vec();
 		text_param_string(cx.es, 0, &name, -1, -1);
-		dispatch::set_script_text(cx, popup, &script, str_customgender, -1, None, 0, None);
+		dispatch::set_script_text(cx, popup, &script, STR_CUSTOMGENDER, -1, None, 0, None);
 		let choices = Popup::choices(cx, popup);
 		let female = label(cx, 0x41c);
 		PopupChoices::add_choice(cx, choices, female.as_deref(), 0);
@@ -487,85 +487,85 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut choice = i32::from(cx.gs.scenario.game_setup.use_time_limit != 0);
 		let table = [
 			Limit {
-				key: str_limit_turn,
+				key: STR_LIMIT_TURN,
 				label: 0x758,
 				least: 1,
 				most: 1000,
 			},
 			Limit {
-				key: str_limit_vp,
+				key: STR_LIMIT_VP,
 				label: 0x74c,
 				least: 1000,
 				most: 1000000,
 			},
 			Limit {
-				key: str_limit_elim,
+				key: STR_LIMIT_ELIM,
 				label: 0xca0,
 				least: 1,
 				most: 10,
 			},
 			Limit {
-				key: str_limit_city,
+				key: STR_LIMIT_CITY,
 				label: 0xca4,
 				least: 2000,
 				most: 50000,
 			},
 			Limit {
-				key: str_limit_civ,
+				key: STR_LIMIT_CIV,
 				label: 0xca8,
 				least: 5000,
 				most: 500000,
 			},
 			Limit {
-				key: str_limit_domt,
+				key: STR_LIMIT_DOMT,
 				label: 0xcac,
 				least: 15,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_domp,
+				key: STR_LIMIT_DOMP,
 				label: 0xcb0,
 				least: 15,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_wonder,
+				key: STR_LIMIT_WONDER,
 				label: 0xcb4,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_kills,
+				key: STR_LIMIT_KILLS,
 				label: 0xcb8,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_advance,
+				key: STR_LIMIT_ADVANCE,
 				label: 0xcbc,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_conquest,
+				key: STR_LIMIT_CONQUEST,
 				label: 0xcc0,
 				least: 0,
 				most: 1000,
 			},
 			Limit {
-				key: str_limit_vploc,
+				key: STR_LIMIT_VPLOC,
 				label: 0xcc4,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_vpcap,
+				key: STR_LIMIT_VPCAP,
 				label: 0xcc8,
 				least: 0,
 				most: 10000,
 			},
 			Limit {
-				key: str_limit_goldcap,
+				key: STR_LIMIT_GOLDCAP,
 				label: 0xccc,
 				least: 0,
 				most: 10000,
@@ -582,11 +582,11 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 				text_param_int(cx.es, k as u32, v);
 			}
 			let key = if defaults(cx) {
-				str_end_game_limits
+				STR_END_GAME_LIMITS
 			} else {
-				str_end_game_limits_scenario
+				STR_END_GAME_LIMITS_SCENARIO
 			};
-			dispatch::set_script_text(cx, form, &script, key, -1, None, Popup::cancel, None);
+			dispatch::set_script_text(cx, form, &script, key, -1, None, Popup::CANCEL, None);
 			cx.ui.windows.part_mut::<Popup>(form).preset = choice;
 			let picked = Popup::show(cx, form, 0, None);
 			if !defaults(cx) || picked as u32 > 0xd {
@@ -603,7 +603,7 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 				limit_key_at.view(),
 				-1,
 				None,
-				Popup::cancel | 0x4,
+				Popup::CANCEL | 0x4,
 				None,
 			);
 			choice = picked;
@@ -619,7 +619,7 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 			let typed = cx.es.entered_text[0].view().to_vec();
 			let n = read_decimal(&typed);
 			let refused = if n == 0 {
-				typed.as_slice() != str_zero.get()
+				typed.as_slice() != STR_ZERO.get()
 			} else {
 				n < 0
 			};
@@ -727,7 +727,7 @@ impl PlayerSetupPicker {
 		Picker::reset(cx, picker);
 		let civ = own(cx);
 		Picker::select(cx, picker, civ);
-		sound(cx, sound_picker);
+		sound(cx, SOUND_PICKER);
 	}
 
 	/// Its slot 8, a choice (0x005856a0): the player's civilization, a
@@ -745,7 +745,7 @@ impl PlayerSetupPicker {
 			set_civ_of(cx, screen, player, chosen);
 			refresh(cx, screen);
 		}
-		sound(cx, sound_choice);
+		sound(cx, SOUND_CHOICE);
 		Picker::reset(cx, picker);
 	}
 }

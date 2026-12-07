@@ -2,7 +2,7 @@
 //! surface and its hit map, whose spots are the screen's choices.
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::literals::source::{str_close_paren, str_comma_space, str_open_paren, str_space};
+use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_COMMA_SPACE, STR_OPEN_PAREN, STR_SPACE};
 use civ3_base::text::cstr;
 use civ3_base::x86::bit;
 use civ3_engine::drawing::DrawingFontRef;
@@ -23,12 +23,12 @@ use crate::screens::player_setup::{
 	civilization_count, difficulty_count, has_human_leader, label, leader_at, playable, players,
 	setup, setup_mut,
 };
-use crate::source_literals::{player_setup_rule_bits, str_four_texts};
+use crate::source_literals::{PLAYER_SETUP_RULE_BITS, STR_FOUR_TEXTS};
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_percent_s: &[u8] = b"%s";
-	pub const str_question_mark: &[u8] = b"?";
+	pub const STR_PERCENT_S: &[u8] = b"%s";
+	pub const STR_QUESTION_MARK: &[u8] = b"?";
 }
 use source_literals::*;
 
@@ -49,9 +49,9 @@ fn may_take(cx: &UiCx<'_>, id: WindowId, civ: i32) -> bool {
 // The colours of a choice's text, chosen and under the mouse, RGB555's; a
 // plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
 // each, even black, which answers 0 (jgl's SurfaceFormat).
-const chosen_colour: u32 = 0x8000_01d7;
-const hovered_colour: u32 = 0x8000_5960;
-const plain_colour: u32 = 0x8000_0000;
+const CHOSEN_COLOUR: u32 = 0x8000_01d7;
+const HOVERED_COLOUR: u32 = 0x8000_5960;
+const PLAIN_COLOUR: u32 = 0x8000_0000;
 
 fn style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
 	cx.ui
@@ -91,23 +91,23 @@ fn spot(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32, number:
 
 // The three states of the round, radio and check box buttons, 0x2c bytes a
 // sprite: plain, under the mouse and chosen.
-const plain: usize = 0;
-const under_mouse: usize = 1;
-const chosen: usize = 2;
+const PLAIN: usize = 0;
+const UNDER_MOUSE: usize = 1;
+const CHOSEN: usize = 2;
 
 /// A choice's style and button state: chosen, else under the mouse, else
 /// plain.
 fn style_choice(cx: &mut UiCx<'_>, id: WindowId, is_chosen: bool, hovered: bool) -> usize {
 	if is_chosen {
-		style(cx, id, chosen_colour);
-		return chosen;
+		style(cx, id, CHOSEN_COLOUR);
+		return CHOSEN;
 	}
 	if hovered {
-		style(cx, id, hovered_colour);
-		return under_mouse;
+		style(cx, id, HOVERED_COLOUR);
+		return UNDER_MOUSE;
 	}
-	style(cx, id, plain_colour);
-	plain
+	style(cx, id, PLAIN_COLOUR);
+	PLAIN
 }
 
 /// A text of the text font centred on a line of 0x14 from `y`.
@@ -118,7 +118,7 @@ fn text_y(cx: &UiCx<'_>, id: WindowId, y: i32) -> i32 {
 
 /// The text buffer (temp_str) made `text`, through "%s".
 fn format(cx: &mut UiCx<'_>, text: Option<&[u8]>) {
-	let out = sprintf(str_percent_s, &[Arg::Text(text)]);
+	let out = sprintf(STR_PERCENT_S, &[Arg::Text(text)]);
 	cx.es.temp_str.assign(&out);
 }
 
@@ -273,7 +273,7 @@ impl PlayerSetup {
 		let hovered = setup(cx, id).hovered == civilization_count(cx) + 1;
 		let button = setup(cx, id).custom_leader_buttons[usize::from(hovered)].0;
 		draw(cx, id, button, 0x1a0, 0x11b);
-		style(cx, id, plain_colour);
+		style(cx, id, PLAIN_COLOUR);
 		PlayerSetup::draw_leader_title(cx, id, count);
 	}
 
@@ -310,7 +310,7 @@ impl PlayerSetup {
 			};
 			let of = label(cx, 0x398);
 			let out = sprintf(
-				str_four_texts,
+				STR_FOUR_TEXTS,
 				&[
 					Arg::Text(Some(&title)),
 					Arg::Text(Some(&name)),
@@ -327,23 +327,23 @@ impl PlayerSetup {
 					continue;
 				}
 				if any {
-					append(cx, str_comma_space);
+					append(cx, STR_COMMA_SPACE);
 				} else {
-					append(cx, str_space.get());
-					append(cx, str_open_paren.get());
+					append(cx, STR_SPACE.get());
+					append(cx, STR_OPEN_PAREN.get());
 					any = true;
 				}
 				Flavors::append_trait_name(&mut cx.rules(), k);
 			}
 			if any {
-				append(cx, str_close_paren.get());
+				append(cx, STR_CLOSE_PAREN.get());
 			}
 		} else {
 			let or_unknown = |field: &[u8]| {
 				if own(field) {
 					cstr::view(field).to_vec()
 				} else {
-					str_question_mark.to_vec()
+					STR_QUESTION_MARK.to_vec()
 				}
 			};
 			let noun = or_unknown(custom.noun.data());
@@ -351,7 +351,7 @@ impl PlayerSetup {
 			let title = or_unknown(custom.leader_title.data());
 			let of = label(cx, 0x398);
 			let out = sprintf(
-				str_four_texts,
+				STR_FOUR_TEXTS,
 				&[
 					Arg::Text(Some(&title)),
 					Arg::Text(Some(&name)),
@@ -408,7 +408,7 @@ impl PlayerSetup {
 			);
 			y += 0x17;
 		}
-		style(cx, id, plain_colour);
+		style(cx, id, PLAIN_COLOUR);
 	}
 
 	/// The difficulties across the screen, with the easiest's and the
@@ -484,7 +484,7 @@ impl PlayerSetup {
 			let button = radio_button(cx, state);
 			draw(cx, id, button, centre - 10, y + 0xf);
 		}
-		style(cx, id, plain_colour);
+		style(cx, id, PLAIN_COLOUR);
 	}
 
 	/// The other players' all random, chosen where each is random, unless
@@ -548,25 +548,25 @@ impl PlayerSetup {
 				}
 			}
 		}
-		style(cx, id, plain_colour);
+		style(cx, id, PLAIN_COLOUR);
 	}
 
 	/// The rules' check boxes, those the scenario's own rules or victory
 	/// conditions leave to the player, and all of them (0x00583470).
 	pub fn draw_rules(cx: &mut UiCx<'_>, id: WindowId) {
-		const all: i32 = 0x12;
+		const ALL: i32 = 0x12;
 		if let Some(text) = label(cx, 0x898) {
 			let font = setup(cx, id).heading_font;
 			let length = cstr::len(&text) as i32;
 			Surface::draw_text_at(cx, SurfaceAt::Form(id), font, &text, 0x64, 0x1db, length);
 		}
 		let first = civilization_count(cx) + difficulty_count(cx) + 2;
-		let rule = |k: i32| player_setup_rule_bits[k as usize] as u32;
+		let rule = |k: i32| PLAYER_SETUP_RULE_BITS[k as usize] as u32;
 		// Two columns of nine, then all of them across both, above them.
-		for k in 0..=all {
+		for k in 0..=ALL {
 			let mut x = 0x4b;
 			let row;
-			if k == all {
+			if k == ALL {
 				let text = label(cx, 0x8e4);
 				let width = Surface::text_width(cx, SurfaceAt::Form(id), text.as_deref()) as i32;
 				x = 0x16b - (width + 0x19) / 2;
@@ -582,7 +582,7 @@ impl PlayerSetup {
 			// victory conditions (0x1001f) leave to the player; all of them
 			// only with the default rules.
 			let setup_rules = &cx.gs.scenario.game_setup;
-			let enabled = if k == all {
+			let enabled = if k == ALL {
 				setup_rules.use_default_rules != 0
 			} else {
 				((setup_rules.default_victory_conditions != 0 && rule(k) & 0x1001f != 0)
@@ -590,7 +590,7 @@ impl PlayerSetup {
 					&& rule(k) != 0x20000
 			};
 			if enabled {
-				if k == all {
+				if k == ALL {
 					y = 0x1d9;
 					spot(cx, id, x, 0x1d9, 0x240, 0xd, first + 0x12);
 				} else {
@@ -601,22 +601,22 @@ impl PlayerSetup {
 				let s = setup(cx, id);
 				(s.rules, s.hovered)
 			};
-			let checked = rules & rule(k) != 0 || (k == all && rules == player_setup_all_rules());
+			let checked = rules & rule(k) != 0 || (k == ALL && rules == player_setup_all_rules());
 			let hovered = !checked && hovered - first == k && enabled;
 			let state = style_choice(cx, id, checked, hovered);
 			if enabled {
-				if k == all {
+				if k == ALL {
 					let button = round_button(cx, state);
 					draw(cx, id, button, x, y);
 				} else {
 					let button = cx.ui.check_box_sprites[state];
 					draw(cx, id, button, x, y + 1);
 				}
-			} else if k == all {
+			} else if k == ALL {
 				continue;
 			}
 			cx.es.temp_str.data_mut()[0] = 0;
-			if k == all {
+			if k == ALL {
 				let text = label(cx, 0x8e4).unwrap_or_default();
 				append(cx, &text);
 			} else {
@@ -634,7 +634,7 @@ impl PlayerSetup {
 				text.len() as i32,
 			);
 		}
-		style(cx, id, plain_colour);
+		style(cx, id, PLAIN_COLOUR);
 	}
 }
 

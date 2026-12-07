@@ -5,7 +5,7 @@
 use civ3_base::F32;
 use civ3_base::FixedString;
 use civ3_base::crt::strings::write_decimal;
-use civ3_base::literals::source::{str_pedia_icons, str_pedia_icons_missing_entry};
+use civ3_base::literals::source::{STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_base::text::cstr;
 use civ3_core::timer::milliseconds;
 use civ3_engine::files::TextReader;
@@ -38,20 +38,20 @@ use crate::radio_list::{RadioList, RadioListChoice, RadioListState};
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_era_splash_prefix: &[u8] = b"ERA_SPLASH_";
-	pub const str_tech_new_era: &[u8] = b"TECH_NEW_ERA";
+	pub const STR_ERA_SPLASH_PREFIX: &[u8] = b"ERA_SPLASH_";
+	pub const STR_TECH_NEW_ERA: &[u8] = b"TECH_NEW_ERA";
 }
 use source_literals::*;
 
 /// The science advisor, which choice 0 opens.
-const science_advisor: i32 = 5;
+const SCIENCE_ADVISOR: i32 = 5;
 /// The keys that close it and take the choice.
-const key_escape: i32 = 0x1b;
-const key_return: i32 = 0xd;
+const KEY_ESCAPE: i32 = 0x1b;
+const KEY_RETURN: i32 = 0xd;
 /// The fade's step and its end, and the next picture's share's bounds.
-const fade_step: f64 = 0.0625;
-const fade_end: f64 = 0.0;
-const share_most: f64 = 0.9375;
+const FADE_STEP: f64 = 0.0625;
+const FADE_END: f64 = 0.0;
+const SHARE_MOST: f64 = 0.9375;
 
 fn splash<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a EraSplash {
 	cx.ui.windows.part::<EraSplash>(id)
@@ -90,7 +90,7 @@ fn take(cx: &mut UiCx<'_>, advisor: bool) {
 		let again = cx.ui.screen_player();
 		cx.gs.players[again as usize].set_research(tech);
 		let advisors = cx.ui.advisors.id;
-		AdvisorsForm::open_advisor(cx, advisors, science_advisor);
+		AdvisorsForm::open_advisor(cx, advisors, SCIENCE_ADVISOR);
 	}
 	let g = cx.ui.era_splash.id;
 	delete_pictures(cx, g);
@@ -139,9 +139,9 @@ fn picture(
 impl EraSplash {
 	/// The splash's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(era_splash_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(ERA_SPLASH_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(era_splash_part_vtable),
+			vtable: civ3_base::vtable!(ERA_SPLASH_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -226,14 +226,14 @@ impl EraSplash {
 
 		let key_of = |cx: &UiCx<'_>, name: &mut FixedString<0x104>, k: i32| {
 			name.data_mut()[0] = 0;
-			name.assign(str_era_splash_prefix);
+			name.assign(STR_ERA_SPLASH_PREFIX);
 			let entry = civ3_game::state::scenario::record(&cx.gs.scenario.eras, k)
 				.civilopedia_entry
 				.view()
 				.to_vec();
 			name.append(&entry);
 		};
-		let icons = |cx: &mut UiCx<'_>| Art::resolve(cx, str_pedia_icons);
+		let icons = |cx: &mut UiCx<'_>| Art::resolve(cx, STR_PEDIA_ICONS);
 		let read_name = |name: &mut FixedString<0x104>, reader: &mut TextReader| {
 			name.data_mut()[0] = 0;
 			let line = line_or_empty(reader.read_line());
@@ -248,7 +248,7 @@ impl EraSplash {
 			let icons_path = icons(cx);
 			text_param_string(cx.es, 0, &icons_path, -1, -1);
 			text_param_string(cx.es, 1, name.view(), -1, -1);
-			error_message(cx, str_pedia_icons_missing_entry, 1);
+			error_message(cx, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
 		} else {
 			read_name(&mut name, &mut reader);
 			first_path.assign_capped(name.data(), 0x104);
@@ -292,7 +292,7 @@ impl EraSplash {
 		let era_name = Scenario::researcher_name(&mut cx.rules(), own_era as u32).to_vec();
 		text_param_string(cx.es, 1, &era_name, -1, -1);
 		cx.es.temp_str.data_mut()[0] = 0;
-		cx.es.temp_str.assign(str_tech_new_era);
+		cx.es.temp_str.assign(STR_TECH_NEW_ERA);
 		let r = cx.es.rand.rand() as i32 % 2;
 		write_decimal(number.data_mut(), (r & 0xffff) + 1);
 		cx.es.temp_str.append(number.view());
@@ -330,7 +330,7 @@ impl EraSplash {
 		state.images = images;
 		list_part_select_id(cx, list, 1);
 		RadioListState::of_mut(&mut cx.ui.windows, list).on_choice =
-			Some(RadioListChoice::era_splash_answer);
+			Some(RadioListChoice::EraSplashAnswer);
 		dispatch::attach_to(cx, list, Some(id), 0xf, 0x22b, 0x20);
 		dispatch::close(cx, list);
 
@@ -380,7 +380,7 @@ impl EraSplash {
 		Surface::draw_sprite_frame(cx, at, bounds.as_ref(), Some(frame));
 		let (picture, next_picture) = (splash(cx, id).picture, splash(cx, id).next_picture);
 		if let Some(picture) = picture
-			&& milliseconds().wrapping_sub(splash(cx, id).opened) < EraSplash::hold_ms
+			&& milliseconds().wrapping_sub(splash(cx, id).opened) < EraSplash::HOLD_MS
 		{
 			draw_direct(cx, picture, at, 0xf, 0xf);
 		}
@@ -391,12 +391,12 @@ impl EraSplash {
 			// The next picture's share, 1 less the era's, held to its
 			// bounds.
 			let mut share = 1.0 - f64::from(splash(cx, id).alpha.get());
-			if !(share_most < share) {
-				if share <= fade_end || share.is_nan() {
-					share = fade_end;
+			if !(SHARE_MOST < share) {
+				if share <= FADE_END || share.is_nan() {
+					share = FADE_END;
 				}
 			} else {
-				share = share_most;
+				share = SHARE_MOST;
 			}
 			let tint = (share as f32).to_bits();
 			let mut sprite = std::mem::take(&mut cx.es.sprites[next_picture]);
@@ -421,12 +421,12 @@ impl EraSplash {
 	/// A key (its vtable's slot 0x8c): Escape closes it without the
 	/// choice, Return takes the choice. 1.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, _character: i32, key: i32) -> u32 {
-		if key == key_escape {
+		if key == KEY_ESCAPE {
 			delete_pictures(cx, id);
 			dispatch::close(cx, id);
 			dispatch::end_modal(cx, id);
 			Form::reset_form(cx, id);
-		} else if key == key_return {
+		} else if key == KEY_RETURN {
 			let advisor = advisor_chosen(cx, id);
 			take_and_clear(cx, advisor);
 		}
@@ -449,18 +449,18 @@ impl EraSplash {
 	/// every 80 ms, its refresh with it. 1.
 	pub fn tick(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		crate::net::poll::poll(cx);
-		if milliseconds().wrapping_sub(splash(cx, id).opened) <= EraSplash::hold_ms
+		if milliseconds().wrapping_sub(splash(cx, id).opened) <= EraSplash::HOLD_MS
 			|| splash(cx, id).faded == 1
 		{
 			return 1;
 		}
-		if milliseconds().wrapping_sub(splash(cx, id).last_step) <= EraSplash::step_ms {
+		if milliseconds().wrapping_sub(splash(cx, id).last_step) <= EraSplash::STEP_MS {
 			return 1;
 		}
-		let alpha = f64::from(splash(cx, id).alpha.get()) - fade_step;
+		let alpha = f64::from(splash(cx, id).alpha.get()) - FADE_STEP;
 		let s = splash_mut(cx, id);
 		s.alpha = F32::new(alpha as f32);
-		if alpha == fade_end {
+		if alpha == FADE_END {
 			s.alpha = F32::new(1.0);
 			s.faded += 1;
 		}

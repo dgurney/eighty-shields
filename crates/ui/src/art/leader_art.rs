@@ -42,7 +42,7 @@ impl LeaderArt {
 	/// The constructor (0x004c8050): its surface, animations and their
 	/// players.
 	pub fn construct(&mut self, cx: &mut UiCx<'_>) {
-		self.vtable = LeaderArt::class_vtable;
+		self.vtable = LeaderArt::CLASS_VTABLE;
 		self.surface = Surface::new(cx);
 		cx.es.flcs[self.forward.0] = Flc::new();
 		self.forward_player = FlcPlayer::new();
@@ -53,7 +53,7 @@ impl LeaderArt {
 	/// The destructor (0x004c80f0): the players and animations, the
 	/// backward ones first, then the surface.
 	pub fn destruct(&mut self, cx: &mut UiCx<'_>) {
-		self.vtable = LeaderArt::class_vtable;
+		self.vtable = LeaderArt::CLASS_VTABLE;
 		self.backward_player.destruct(cx.es);
 		Flc::destruct(cx.es, self.backward.0);
 		self.forward_player.destruct(cx.es);

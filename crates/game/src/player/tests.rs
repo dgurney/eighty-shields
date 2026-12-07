@@ -22,16 +22,16 @@ use crate::state::{Cx, GameState, find_city, find_unit};
 use crate::testing::Headless;
 use crate::unit::Unit;
 
-const queries_digest: u64 = 0x7700_ed94_28c3_8b89;
-const builds_digest: u64 = 0xaef1_9a6a_5453_c9e6;
-const economy_digest: u64 = 0x14bd_ac5a_ce98_83a9;
-const research_digest: u64 = 0xd099_51a8_f984_b8ce;
-const choices_digest: u64 = 0x8a0a_7ef6_a55f_c7d7;
-const texts_digest: u64 = 0x9e46_76c3_ff04_8cd9;
-const turn_digest: u64 = 0x2867_7e96_6f09_03a0;
-const lcg_end: u32 = 0x9ad1_de31;
+const QUERIES_DIGEST: u64 = 0x7700_ed94_28c3_8b89;
+const BUILDS_DIGEST: u64 = 0xaef1_9a6a_5453_c9e6;
+const ECONOMY_DIGEST: u64 = 0x14bd_ac5a_ce98_83a9;
+const RESEARCH_DIGEST: u64 = 0xd099_51a8_f984_b8ce;
+const CHOICES_DIGEST: u64 = 0x8a0a_7ef6_a55f_c7d7;
+const TEXTS_DIGEST: u64 = 0x9e46_76c3_ff04_8cd9;
+const TURN_DIGEST: u64 = 0x2867_7e96_6f09_03a0;
+const LCG_END: u32 = 0x9ad1_de31;
 
-const basis: u64 = 0xcbf2_9ce4_8422_2325;
+const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 const T: i32 = 24;
 const B: i32 = 24;
@@ -241,7 +241,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 	let map = &mut cx.gs.scenario.map;
 	map.width = MW;
 	map.height = MH;
-	map.wrap_flags = Map::wraps_x;
+	map.wrap_flags = Map::WRAPS_X;
 	map.world.world_size = r.below(W);
 	map.world.barbarian_activity = r.below(3);
 	assert_eq!(Map::allocate_tiles(cx, (MW / 2 * MH) as u32), 1);
@@ -254,9 +254,9 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 			t.visible[k] = r.next();
 		}
 		t.visible_by_recon = r.next();
-		t.flags[Tile::terrain] = (r.below(14) as u32) << 12;
+		t.flags[Tile::TERRAIN] = (r.below(14) as u32) << 12;
 		if r.below(5) == 0 {
-			t.flags[Tile::overlays] |= Tile::camp;
+			t.flags[Tile::OVERLAYS] |= Tile::CAMP;
 		}
 		t.barbarian_tribe = r.below(10) as i16;
 	}
@@ -457,7 +457,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 }
 
 fn queries(gs: &mut GameState) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for p in 0..NP {
 		for t in -1..=T {
 			h = mix(h, i32::from(Player::has_tech(gs, p, t)));
@@ -527,7 +527,7 @@ fn queries(gs: &mut GameState) -> u64 {
 }
 
 fn builds(gs: &mut GameState) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for p in 0..NP {
 		for full in [false, true] {
 			h = mix(h, Player::food_cost_factor(gs, p, full));
@@ -550,7 +550,7 @@ fn builds(gs: &mut GameState) -> u64 {
 }
 
 fn economy(gs: &mut GameState) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for p in 0..NP {
 		h = mix(h, Player::cities_gold(gs, p));
 		h = mix(h, Player::cities_corruption(gs, p));
@@ -581,7 +581,7 @@ fn economy(gs: &mut GameState) -> u64 {
 }
 
 fn research(gs: &mut GameState) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for p in 0..NP {
 		h = mix(h, Player::cities_science(gs, p));
 		h = mix(h, i32::from(Player::in_science_age(gs, p)));
@@ -606,7 +606,7 @@ fn research(gs: &mut GameState) -> u64 {
 }
 
 fn choices(gs: &mut GameState) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for p in 0..NP {
 		h = mix(h, Player::best_unit(gs, p));
 		for st in (0..20).step_by(4) {
@@ -683,7 +683,7 @@ fn choices(gs: &mut GameState) -> u64 {
 }
 
 fn texts(cx: &mut Cx<'_>) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for p in 0..NP {
 		Player::recompute_auto_improvements(cx.gs, p);
 		let ph = &cx.gs.players[p as usize].hash;
@@ -748,14 +748,14 @@ fn texts(cx: &mut Cx<'_>) -> u64 {
 		"Adjective",
 	];
 	let fields = [
-		CustomText::leader_name,
-		CustomText::leader_name,
-		CustomText::leader_title,
-		CustomText::leader_title,
-		CustomText::formal_name,
-		CustomText::noun,
-		CustomText::noun,
-		CustomText::adjective,
+		CustomText::LeaderName,
+		CustomText::LeaderName,
+		CustomText::LeaderTitle,
+		CustomText::LeaderTitle,
+		CustomText::FormalName,
+		CustomText::Noun,
+		CustomText::Noun,
+		CustomText::Adjective,
 	];
 	for k in 0..8 {
 		cx.gs.players[3].copy_custom_text(fields[k], texts[k].as_bytes());
@@ -798,7 +798,7 @@ fn texts(cx: &mut Cx<'_>) -> u64 {
 /// A turn's money: the income collected, and the rates under the caps of
 /// players without cities, whose recomputes reach none.
 fn turn(gs: &mut GameState) -> u64 {
-	let mut h = basis;
+	let mut h = BASIS;
 	for p in 0..NP {
 		Player::collect_income(gs, p);
 		h = mix(h, gs.players[p as usize].research_bulbs);
@@ -845,14 +845,14 @@ fn player_rules_match_digests() {
 	};
 	let r = &mut Lcg(0x5eed_1234);
 	build(cx, r);
-	assert_eq!(queries(cx.gs), queries_digest, "the queries");
-	assert_eq!(builds(cx.gs), builds_digest, "the builds");
-	assert_eq!(economy(cx.gs), economy_digest, "the economy");
-	assert_eq!(research(cx.gs), research_digest, "the research");
-	assert_eq!(choices(cx.gs), choices_digest, "the choices");
-	assert_eq!(texts(cx), texts_digest, "the texts");
-	assert_eq!(turn(cx.gs), turn_digest, "a turn's money");
-	assert_eq!(r.0, lcg_end, "the generator's draws");
+	assert_eq!(queries(cx.gs), QUERIES_DIGEST, "the queries");
+	assert_eq!(builds(cx.gs), BUILDS_DIGEST, "the builds");
+	assert_eq!(economy(cx.gs), ECONOMY_DIGEST, "the economy");
+	assert_eq!(research(cx.gs), RESEARCH_DIGEST, "the research");
+	assert_eq!(choices(cx.gs), CHOICES_DIGEST, "the choices");
+	assert_eq!(texts(cx), TEXTS_DIGEST, "the texts");
+	assert_eq!(turn(cx.gs), TURN_DIGEST, "a turn's money");
+	assert_eq!(r.0, LCG_END, "the generator's draws");
 }
 
 /// A tech past the game's masks is known by no one, and a player's arrays

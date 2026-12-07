@@ -16,25 +16,25 @@ use crate::state::GameState;
 #[repr(i32)]
 pub enum LayerState {
 	#[default]
-	layer_none = 0,
-	layer_started = 1,
-	layer_hosting = 2,
-	layer_joining = 3,
-	layer_host = 4,
-	layer_joined = 5,
-	layer_closing = 6,
+	LayerNone = 0,
+	LayerStarted = 1,
+	LayerHosting = 2,
+	LayerJoining = 3,
+	LayerHost = 4,
+	LayerJoined = 5,
+	LayerClosing = 6,
 }
 
 pub fn is_multiplayer(gs: &GameState) -> bool {
 	let state = gs.multiplayer_state;
-	state == LayerState::layer_host || state == LayerState::layer_joined
+	state == LayerState::LayerHost || state == LayerState::LayerJoined
 }
 
 /// The host counts from the call to Host on, while is_multiplayer counts a
 /// session only once Host or Connect has returned.
 pub fn is_multiplayer_host(gs: &GameState) -> bool {
 	let state = gs.multiplayer_state;
-	state == LayerState::layer_host || state == LayerState::layer_hosting
+	state == LayerState::LayerHost || state == LayerState::LayerHosting
 }
 
 /// The original calls is_multiplayer and inverts al.

@@ -103,7 +103,7 @@ pub struct CultureAdvisor {
 }
 
 impl CultureAdvisor {
-	pub const size: u32 = 0x83c4;
+	pub const SIZE: u32 = 0x83c4;
 }
 
 impl WindowClass for CultureAdvisor {

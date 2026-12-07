@@ -45,49 +45,49 @@ pub struct SurfaceFormat {
 /// The slots of a surface's vtable, all thiscall.
 pub mod surface_slot {
 	/// (): its drawing surface deleted
-	pub const destroy: u32 = 0x08;
+	pub const DESTROY: u32 = 0x08;
 	/// (x, y): the pixel's address, locked once more, or null
-	pub const pixel: u32 = 0x0c;
+	pub const PIXEL: u32 = 0x0c;
 	/// (): its pixels, locked once more, or null for one without
-	pub const lock: u32 = 0x10;
+	pub const LOCK: u32 = 0x10;
 	/// (x, y): the same as pixel, through slot 0x0c
-	pub const pixel8: u32 = 0x14;
+	pub const PIXEL8: u32 = 0x14;
 	/// (): its pixels, locked once more (lock again)
-	pub const bits8: u32 = 0x18;
+	pub const BITS8: u32 = 0x18;
 	/// (x, y): as pixel8
-	pub const pixel16: u32 = 0x1c;
+	pub const PIXEL16: u32 = 0x1c;
 	/// (): its pixels, locked once more (lock again)
-	pub const bits16: u32 = 0x20;
+	pub const BITS16: u32 = 0x20;
 	/// (count): as many locks undone
-	pub const unlock: u32 = 0x24;
+	pub const UNLOCK: u32 = 0x24;
 	/// (): its DC, held once more
-	pub const hold_dc: u32 = 0x28;
+	pub const HOLD_DC: u32 = 0x28;
 	/// (count): as many holds undone
-	pub const release_dc: u32 = 0x2c;
+	pub const RELEASE_DC: u32 = 0x2c;
 	/// (RECT): the clip that RECT within its bounds
-	pub const set_clip: u32 = 0x34;
+	pub const SET_CLIP: u32 = 0x34;
 	/// (RECT or null, colour)
-	pub const fill: u32 = 0x44;
+	pub const FILL: u32 = 0x44;
 	/// (RECT, 256 palette indices)
-	pub const remap: u32 = 0x5c;
+	pub const REMAP: u32 = 0x5c;
 	/// (x0, y0, x1, y1, colour, unused)
-	pub const line: u32 = 0x64;
+	pub const LINE: u32 = 0x64;
 	/// (RECT): its clip copied out
-	pub const get_clip: u32 = 0xc8;
+	pub const GET_CLIP: u32 = 0xc8;
 	/// (): its clip RECT
-	pub const clip: u32 = 0xcc;
+	pub const CLIP: u32 = 0xcc;
 	/// (): its bounds RECT
-	pub const bounds: u32 = 0xd4;
+	pub const BOUNDS: u32 = 0xd4;
 	/// (): its bounds' width
-	pub const width: u32 = 0xd8;
+	pub const WIDTH: u32 = 0xd8;
 	/// (): its bounds' height
-	pub const height: u32 = 0xdc;
+	pub const HEIGHT: u32 = 0xdc;
 	/// (): the pixels of a row
-	pub const pitch: u32 = 0xe0;
+	pub const PITCH: u32 = 0xe0;
 	/// (): its SurfaceFormat
-	pub const format: u32 = 0xe4;
+	pub const FORMAT: u32 = 0xe4;
 	/// (): its palette, or null
-	pub const palette: u32 = 0xe8;
+	pub const PALETTE: u32 = 0xe8;
 }
 
 /// A BITMAPINFOHEADER.
@@ -232,24 +232,24 @@ impl Default for Surface {
 }
 
 // What the slots return besides 0.
-const failed: u32 = 1;
+const FAILED: u32 = 1;
 /// a size below 0, or no surface, rectangle or pixels
-const bad_argument: u32 = 3;
+const BAD_ARGUMENT: u32 = 3;
 /// a DC not held
-const not_held: u32 = 7;
+const NOT_HELD: u32 = 7;
 /// a surface, rectangle or palette needed but null
-const missing: u32 = 0x10;
-const bad_bits: u32 = 0x17;
+const MISSING: u32 = 0x10;
+const BAD_BITS: u32 = 0x17;
 
 /// What create shows where it makes no DIB section, and its caption.
-const str_draw_buffer_failed: &[u8] = b"Unable to allocate draw-buffer; terminating program.";
-civ3_base::jgl_string!(str_fatal_error = b"FATAL ERROR");
+const STR_DRAW_BUFFER_FAILED: &[u8] = b"Unable to allocate draw-buffer; terminating program.";
+civ3_base::jgl_string!(STR_FATAL_ERROR = b"FATAL ERROR");
 
 /// A colours_serial that no palette's serial number is.
-const no_serial: u32 = 0xffff_ffff;
+const NO_SERIAL: u32 = 0xffff_ffff;
 
 /// RGB555's magenta, with bit 31 set: the colour that clears a surface.
-const clear_rgb555: u32 = 0x8000_7c1f;
+const CLEAR_RGB555: u32 = 0x8000_7c1f;
 
 /// The surface `surface` of the arena, which the caller holds as live.
 pub(crate) fn live(jgl: &mut JglState, surface: SurfaceRef) -> &mut Surface {
@@ -340,7 +340,7 @@ impl Surface {
 	pub fn construct(jgl: &mut JglState, surface: SurfaceRef, holder: Option<EngineSurfaceId>) {
 		Object::construct(jgl, ObjectRef::Surface(surface));
 		let s = live(jgl, surface);
-		s.vtable = civ3_base::jgl_vtable!(surface_vtable);
+		s.vtable = civ3_base::jgl_vtable!(SURFACE_VTABLE);
 		s.unknown_08 = 0;
 		s.pixel_format.rgb565 = 0;
 		s.width = 0;
@@ -352,7 +352,7 @@ impl Surface {
 		// original leaves the debug heap's 0xcdcdcdcd, which no palette's
 		// serial number equals: its constructor (0x1003cee0) and invalidate
 		// (0x1003cfa0) set 0, and renew (0x1003cfb0) a number of 1 to 0xffff.
-		s.colours_serial = no_serial;
+		s.colours_serial = NO_SERIAL;
 		s.palette = None;
 		s.holder = holder;
 		s.info = BitmapInfoHeader {
@@ -379,7 +379,7 @@ impl Surface {
 		// The original initializes the critical section `lock` here, which
 		// nothing ever enters. It asks graphsy's IsRGB565 (slot 0xb4) to
 		// pick RGB565's magenta or this one; it answers 0 (SurfaceFormat).
-		s.clear_colour = clear_rgb555;
+		s.clear_colour = CLEAR_RGB555;
 	}
 
 	/// The destructor (0x10001710): the holder's pointer to it cleared
@@ -426,7 +426,7 @@ impl Surface {
 		_flags: u32,
 	) -> u32 {
 		if width < 0 || height < 0 {
-			return bad_argument;
+			return BAD_ARGUMENT;
 		}
 		{
 			let s = live(jgl, surface);
@@ -467,8 +467,8 @@ impl Surface {
 			// The original formats the system's message into its frame's
 			// 0x400 bytes, which nothing shows; then the program ends.
 			civ3_window::dialog::message(
-				str_draw_buffer_failed,
-				str_fatal_error.get(),
+				STR_DRAW_BUFFER_FAILED,
+				STR_FATAL_ERROR.get(),
 				civ3_window::dialog::Buttons::Ok,
 				civ3_window::dialog::Icon::Warning,
 			);
@@ -482,7 +482,7 @@ impl Surface {
 			16 => ((w + 1) & !1) as i32,
 			24 => (w + (w & 1)) as i32,
 			32 => width,
-			_ => return bad_bits,
+			_ => return BAD_BITS,
 		};
 		s.width = width;
 		s.height = height;
@@ -549,11 +549,11 @@ impl Surface {
 	/// it first, as it may be the clip itself, which IntersectRect writes.
 	pub fn set_clip(&mut self, rect: Option<&Rect>) -> u32 {
 		let Some(&copy) = rect else {
-			return bad_argument;
+			return BAD_ARGUMENT;
 		};
 		self.clip = self.bounds.intersect(copy);
 		if self.clip.empty() {
-			return failed;
+			return FAILED;
 		}
 		let dc = self.hold_dc();
 		if dc != 0 {
@@ -581,16 +581,16 @@ impl Surface {
 		to: Option<&Rect>,
 	) -> u32 {
 		let (Some(onto), Some(from), Some(to)) = (onto, from, to) else {
-			return missing;
+			return MISSING;
 		};
 		let onto_dc = live(jgl, onto).hold_dc();
 		if onto_dc == 0 {
-			return not_held;
+			return NOT_HELD;
 		}
 		let dc = live(jgl, surface).hold_dc();
 		if dc == 0 {
 			live(jgl, onto).release_dc(1);
-			return not_held;
+			return NOT_HELD;
 		}
 		civ3_render2d::surface::blit(onto_dc, platform_rect(to), dc, platform_rect(from));
 		live(jgl, onto).release_dc(1);
@@ -615,14 +615,14 @@ impl Surface {
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		if live(jgl, surface).format().bits != 8 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		match live(jgl, onto).format().bits {
 			8 => Self::draw_behind_8_to_8(jgl, surface, onto, x, y, to_x, to_y, width, height, key),
 			16 => Self::draw_behind_8_to_16(
 				jgl, surface, onto, x, y, to_x, to_y, width, height, key, global,
 			),
-			_ => bad_bits,
+			_ => BAD_BITS,
 		}
 	}
 
@@ -651,15 +651,15 @@ impl Surface {
 			.palette
 			.or_else(|| global_jgl_palette(global_palette(global)));
 		let Some(palette) = palette else {
-			return missing;
+			return MISSING;
 		};
 		// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
 		let table = rgb555(jgl, palette);
 		let Some(PixelAt(mut to)) = live(jgl, onto).pixel16(p.left, p.top) else {
-			return bad_argument;
+			return BAD_ARGUMENT;
 		};
 		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
-			return bad_argument;
+			return BAD_ARGUMENT;
 		};
 		let to_pitch = live(jgl, onto).get_pitch();
 		let from_pitch = live(jgl, surface).get_pitch();
@@ -708,10 +708,10 @@ impl Surface {
 			return 0;
 		};
 		let Some(PixelAt(mut to)) = live(jgl, onto).pixel8(p.left, p.top) else {
-			return bad_argument;
+			return BAD_ARGUMENT;
 		};
 		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
-			return bad_argument;
+			return BAD_ARGUMENT;
 		};
 		let to_pitch = live(jgl, onto).get_pitch();
 		let from_pitch = live(jgl, surface).get_pitch();

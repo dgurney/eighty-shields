@@ -6,7 +6,7 @@ use civ3_game::unit::animation_queue as mp;
 
 use crate::net::mp_setup;
 use crate::net::resynch::clear_list;
-use crate::net::senders::{game_type, game_type_2, setup_timer};
+use crate::net::senders::{GAME_TYPE_2, game_type, setup_timer};
 use crate::state::UiCx;
 
 /// (0x00468330, mp_reset) A new game's network object: its queue emptied,
@@ -16,12 +16,12 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	// The latency that a game starts from (MpObject::latency's floor is 50
 	// too), the end of the turn's step before any, the pauses a player has,
 	// the elimination step's start and the turn timer's slow and fast.
-	const start_latency: i32 = 0x32;
-	const no_end_turn_step: i32 = -2;
-	const start_pauses: i32 = 3;
-	const start_elimination_step: i32 = -100;
-	const timer_slow: i32 = 0;
-	const timer_fast: i32 = 2;
+	const START_LATENCY: i32 = 0x32;
+	const NO_END_TURN_STEP: i32 = -2;
+	const START_PAUSES: i32 = 3;
+	const START_ELIMINATION_STEP: i32 = -100;
+	const TIMER_SLOW: i32 = 0;
+	const TIMER_FAST: i32 = 2;
 	cx.gs.mp_object.queue.clear();
 	cx.ui.mp_popup = None;
 	let m = &mut cx.gs.mp_object;
@@ -31,7 +31,7 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	m.fought = 0;
 	m.online_rand_noise = 0;
 	m.step = 0;
-	m.latency = start_latency;
+	m.latency = START_LATENCY;
 	m.progress_from = 0;
 	m.latency_step = 0;
 	m.steps_since_reset = 0;
@@ -42,8 +42,8 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	m.weighed_step = 0;
 	m.clock = 0;
 	m.clock_started = 0;
-	m.end_turn_step = no_end_turn_step;
-	m.pauses = [start_pauses; 4];
+	m.end_turn_step = NO_END_TURN_STEP;
+	m.pauses = [START_PAUSES; 4];
 	m.unknown_2128 = 0;
 	m.paused = 0;
 	m.resynching = 0;
@@ -52,7 +52,7 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	m.turn_timer = 0;
 	m.game_end_running = 0;
 	m.end_requested = 0;
-	m.elimination_step = start_elimination_step;
+	m.elimination_step = START_ELIMINATION_STEP;
 	let deal = &mut m.pending_deal;
 	deal.open = 0;
 	deal.message = -1;
@@ -73,7 +73,7 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	// as the setup's timer is slow or fast, doubled, and halved in a game of
 	// type 2.
 	let mut interval = 0i32;
-	if cx.ui.net.mp_setup.game_kind == mp_setup::saved_game {
+	if cx.ui.net.mp_setup.game_kind == mp_setup::SAVED_GAME {
 		let base = cx.gs.scenario.game_setup.mp_base_time;
 		crate::net::poll::weigh_players(cx);
 		let setup = &cx.gs.scenario.game_setup;
@@ -83,13 +83,13 @@ pub fn reset(cx: &mut UiCx<'_>) {
 			.wrapping_add(base as u32)
 			.wrapping_add((m.most_idle_units as u32).wrapping_mul(setup.mp_unit_time as u32))
 			as i32;
-		if setup_timer(cx) == timer_slow {
+		if setup_timer(cx) == TIMER_SLOW {
 			interval = (interval as u32).wrapping_mul(2) as i32;
-		} else if setup_timer(cx) == timer_fast {
+		} else if setup_timer(cx) == TIMER_FAST {
 			interval = ((interval / 4) as u32).wrapping_mul(3) as i32;
 		}
 		interval = (interval as u32).wrapping_mul(2) as i32;
-		if game_type(cx) == game_type_2 {
+		if game_type(cx) == GAME_TYPE_2 {
 			interval /= 2;
 		}
 	}
@@ -99,14 +99,14 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	m.they_have_not_accepted = 1;
 	m.in_audience = 0;
 	// By the step modulo 100 and the player, as `go_replied`.
-	const steps: usize = 100;
-	const players: usize = 9;
-	for s in 0..steps {
+	const STEPS: usize = 100;
+	const PLAYERS: usize = 9;
+	for s in 0..STEPS {
 		m.draw_kept[s] = 0;
-		for p in 0..players {
-			m.go_replied[s * players + p] = 0;
-			m.draws[s * players + p] = -1;
-			m.go_replied_at[s * players + p] = 0;
+		for p in 0..PLAYERS {
+			m.go_replied[s * PLAYERS + p] = 0;
+			m.draws[s * PLAYERS + p] = -1;
+			m.go_replied_at[s * PLAYERS + p] = 0;
 		}
 	}
 	// The bytes by tech and by city (globals::mp_tech_flags, mp_city_flags).
@@ -114,7 +114,7 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	cx.gs.mp_object.city_flags.fill(1);
 	mp::reset_queues(cx.gs);
 	let m = &mut cx.gs.mp_object;
-	for p in 0..players {
+	for p in 0..PLAYERS {
 		m.meetings.asked[p] = 0;
 		m.meetings.kinds[p] = -1;
 		m.turn_done[p] = 0;
@@ -128,7 +128,7 @@ pub fn reset(cx: &mut UiCx<'_>) {
 		m.run_sent[p] = 0;
 	}
 	let abandons = &mut cx.ui.net.mp_abandons;
-	for k in 0..MpAbandons::count as usize {
+	for k in 0..MpAbandons::COUNT as usize {
 		abandons.city[k] = -1;
 		abandons.steps[k] = -1;
 		abandons.player[k] = -1;

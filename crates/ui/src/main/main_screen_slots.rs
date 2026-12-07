@@ -73,7 +73,7 @@ impl RightClickMenu {
 			return;
 		}
 		let answered = match hook {
-			ContextMenuHook::context_menu_more => context_menu_more(cx, -2, id),
+			ContextMenuHook::ContextMenuMore => context_menu_more(cx, -2, id),
 		};
 		if answered != 0 {
 			dispatch::refresh(cx, id);
@@ -94,7 +94,7 @@ impl ContextMenu {
 		scroll.direction = 1;
 		scroll.page = count;
 		scroll.split = 1;
-		cx.ui.windows.part_mut::<ContextMenu>(id).hook = Some(ContextMenuHook::context_menu_more);
+		cx.ui.windows.part_mut::<ContextMenu>(id).hook = Some(ContextMenuHook::ContextMenuMore);
 		let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(id).scroll;
 		scroll.arrow_shown = 1;
 		let shown_to = scroll.first + scroll.page;
@@ -222,7 +222,7 @@ impl MainScreen {
 			let s = screen_mut(cx, id);
 			s.mode = 0;
 			s.mode_5 = 0;
-			Window::set_cursor(cx, id, MainScreen::mode_7f00);
+			Window::set_cursor(cx, id, MainScreen::MODE_7F00);
 			cursor_update(cx);
 		}
 		screen_mut(cx, id).unknown_4ed4 = -1;
@@ -254,7 +254,7 @@ impl MainScreen {
 		cx.gs.scenario.map_zoomed = zoomed;
 		civ3_game::prefs::write_int(
 			&mut cx.rules(),
-			literals::str_map_zoom,
+			literals::STR_MAP_ZOOM,
 			u32::from(zoomed != 0),
 			0,
 		);
@@ -290,8 +290,8 @@ impl MainScreen {
 		let wait = (((cx.es.rand.rand() as i32) % 0x7530) as u32 & 0xffff) + 0x7530;
 		set_timer(
 			cx,
-			TimerAt::Window(id, MainScreen::turn_timer_offset),
-			TimerCallback::main_screen_timer_tick,
+			TimerAt::Window(id, MainScreen::TURN_TIMER_OFFSET),
+			TimerCallback::MainScreenTimerTick,
 			Word::Window(id),
 			wait,
 			5,

@@ -32,29 +32,29 @@ use crate::game::{DateAt, Game, Plague, ThePlague};
 use crate::state::{Cx, GameState};
 
 // The save formats whose GAME record is shorter (the module's comment).
-const first_major_with_version: i32 = 0x15;
-const first_major_with_cleared_block: i32 = 0x12;
-const first_major_with_unit_types: i32 = 0x11;
+const FIRST_MAJOR_WITH_VERSION: i32 = 0x15;
+const FIRST_MAJOR_WITH_CLEARED_BLOCK: i32 = 0x12;
+const FIRST_MAJOR_WITH_UNIT_TYPES: i32 = 0x11;
 // The BIQ version from which an old save's PRTO arrays are the base unit
 // types', as the original compares it: major + minor / 100 in floats.
-const biq_with_base_unit_types: f32 = 3.0;
-const biq_minor_scale: f32 = 0.01;
+const BIQ_WITH_BASE_UNIT_TYPES: f32 = 3.0;
+const BIQ_MINOR_SCALE: f32 = 0.01;
 // The record versions from which the date is read through its DataIO read
 // (version 1 through its own), the plague's record follows and the two
 // dwords after it.
-const version_with_date_read: i32 = 2;
-const version_with_plague: i32 = 3;
-const version_with_gold_for_capture: i32 = 4;
-const version_with_aggression: i32 = 5;
+const VERSION_WITH_DATE_READ: i32 = 2;
+const VERSION_WITH_PLAGUE: i32 = 3;
+const VERSION_WITH_GOLD_FOR_CAPTURE: i32 = 4;
+const VERSION_WITH_AGGRESSION: i32 = 5;
 
 // The block's fields: the whole block, and the block of the records before
 // major 21.
-const game_block: SavedRange = saved!(Game, "save_nonce", "unknown_340[10]");
-const short_game_block: SavedRange = saved!(Game, "save_nonce", "is_offline_mp");
+const GAME_BLOCK: SavedRange = saved!(Game, "save_nonce", "unknown_340[10]");
+const SHORT_GAME_BLOCK: SavedRange = saved!(Game, "save_nonce", "is_offline_mp");
 
 /// The game, the object at its global, which its records' bounds name.
 fn game_owner() -> BlockOwner {
-	BlockOwner::Global(globals::game)
+	BlockOwner::Global(globals::GAME)
 }
 
 fn unit_type_count(gs: &GameState) -> i32 {
@@ -101,8 +101,8 @@ fn get_ints(array: &mut [i32], bytes: &[u8], at: &mut u32, n: u32) {
 fn old_unit_type_count(gs: &GameState) -> i32 {
 	let minor = gs.scenario.version.minor;
 	let major = gs.scenario.version.major as i32;
-	let version = f64::from(minor) * f64::from(biq_minor_scale) + f64::from(major);
-	if version < f64::from(biq_with_base_unit_types) {
+	let version = f64::from(minor) * f64::from(BIQ_MINOR_SCALE) + f64::from(major);
+	if version < f64::from(BIQ_WITH_BASE_UNIT_TYPES) {
 		return unit_type_count(gs);
 	}
 	gs.scenario.base_unit_type_count
@@ -144,9 +144,9 @@ impl Plague {
 	/// destructor (slot 0). The game's plague is never freed.
 	pub fn delete_this(&mut self, flags: u32) {
 		let _ = flags;
-		self.checked.io.vtable = vtable!(dataio_vtable);
-		self.start.io.vtable = vtable!(dataio_vtable);
-		self.io.vtable = vtable!(dataio_vtable);
+		self.checked.io.vtable = vtable!(DATAIO_VTABLE);
+		self.start.io.vtable = vtable!(DATAIO_VTABLE);
+		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 
 	// The plague's record (PLGI, vtable plague_vtable): its two blocks, of
@@ -158,49 +158,45 @@ impl Plague {
 		let at = original_offset!(Game, "plague");
 		let p = &mut cx.gs.game.plague;
 		let mut io = p.io;
-		let mut n = write_saved_record_in(&mut io, game_owner(), at, &*p, &plague_version, bytes);
+		let mut n = write_saved_record_in(&mut io, game_owner(), at, &*p, &PLAGUE_VERSION, bytes);
 		n += write_saved_record_in(
 			&mut io,
 			game_owner(),
 			at,
 			&*p,
-			&plague_fields,
+			&PLAGUE_FIELDS,
 			&mut bytes[n as usize..],
 		);
 		p.io = io;
-		n += DataIO::write(&mut DateAt::plague_start, cx, &mut bytes[n as usize..]);
-		n + DataIO::write(&mut DateAt::plague_checked, cx, &mut bytes[n as usize..])
+		n += DataIO::write(&mut DateAt::PlagueStart, cx, &mut bytes[n as usize..]);
+		n + DataIO::write(&mut DateAt::PlagueChecked, cx, &mut bytes[n as usize..])
 	}
 
 	pub fn read(cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
 		let at = original_offset!(Game, "plague");
 		let p = &mut cx.gs.game.plague;
 		let mut io = p.io;
-		let mut n = read_saved_record_in(&mut io, game_owner(), at, p, &plague_version, bytes);
-		n += read_saved_record_in(&mut io, game_owner(), at, p, &plague_fields, rest(bytes, n));
+		let mut n = read_saved_record_in(&mut io, game_owner(), at, p, &PLAGUE_VERSION, bytes);
+		n += read_saved_record_in(&mut io, game_owner(), at, p, &PLAGUE_FIELDS, rest(bytes, n));
 		p.io = io;
-		n = n.wrapping_add(DataIO::read(&mut DateAt::plague_start, cx, rest(bytes, n)));
-		n.wrapping_add(DataIO::read(
-			&mut DateAt::plague_checked,
-			cx,
-			rest(bytes, n),
-		))
+		n = n.wrapping_add(DataIO::read(&mut DateAt::PlagueStart, cx, rest(bytes, n)));
+		n.wrapping_add(DataIO::read(&mut DateAt::PlagueChecked, cx, rest(bytes, n)))
 	}
 
 	pub fn record_size(gs: &mut GameState) -> u32 {
 		let at = original_offset!(Game, "plague");
 		let p = &mut gs.game.plague;
-		p.io.set_block_in(game_owner(), at, &plague_version);
+		p.io.set_block_in(game_owner(), at, &PLAGUE_VERSION);
 		let mut n = p.io.block_record_size();
-		p.io.set_block_in(game_owner(), at, &plague_fields);
+		p.io.set_block_in(game_owner(), at, &PLAGUE_FIELDS);
 		n += p.io.block_record_size();
 		n += p.start.io.block_record_size();
 		n + p.checked.io.block_record_size()
 	}
 }
 
-const plague_version: SavedRange = saved!(Plague, "unknown_1c", "unknown_1c");
-const plague_fields: SavedRange = saved!(Plague, "occurrences", "unknown_24");
+const PLAGUE_VERSION: SavedRange = saved!(Plague, "unknown_1c", "unknown_1c");
+const PLAGUE_FIELDS: SavedRange = saved!(Plague, "occurrences", "unknown_24");
 
 impl Game {
 	/// The arrays of the builds' kinds freed.
@@ -221,13 +217,13 @@ impl Game {
 	/// below 1.
 	pub fn write(cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		let gs = &mut *cx.gs;
-		gs.game.record_version = Game::current_record_version;
+		gs.game.record_version = Game::CURRENT_RECORD_VERSION;
 		let techs = (gs.scenario.tech_count as u32).wrapping_mul(4);
 		let units = (unit_type_count(gs) as u32).wrapping_mul(4);
 		let buildings = gs.scenario.building_count as u32;
 		let g = &mut gs.game;
 		let mut io = g.io;
-		let mut at = write_saved_record_in(&mut io, game_owner(), 0, &*g, &game_block, bytes);
+		let mut at = write_saved_record_in(&mut io, game_owner(), 0, &*g, &GAME_BLOCK, bytes);
 		g.io = io;
 		if let Some(a) = &g.per_continent {
 			put_ints(bytes, &mut at, a, (g.continent_count as u32) << 2);
@@ -258,7 +254,7 @@ impl Game {
 		if let Some(a) = &g.tech_kinds {
 			put_ints(bytes, &mut at, a, techs);
 		}
-		at += DataIO::write(&mut DateAt::game, cx, &mut bytes[at as usize..]);
+		at += DataIO::write(&mut DateAt::Game, cx, &mut bytes[at as usize..]);
 		at += DataIO::write(&mut ThePlague, cx, &mut bytes[at as usize..]);
 		store(bytes, at as usize, cx.gs.game.gold_for_capture);
 		at += 4;
@@ -280,18 +276,18 @@ impl Game {
 		{
 			let g = &mut gs.game;
 			let mut io = g.io;
-			if major < first_major_with_version {
-				at = read_saved_record_in(&mut io, game_owner(), 0, g, &short_game_block, bytes);
+			if major < FIRST_MAJOR_WITH_VERSION {
+				at = read_saved_record_in(&mut io, game_owner(), 0, g, &SHORT_GAME_BLOCK, bytes);
 				let block = io.size as u32;
-				if major < first_major_with_cleared_block && at < block {
+				if major < FIRST_MAJOR_WITH_CLEARED_BLOCK && at < block {
 					// The object's bytes from save_nonce on cleared, by
 					// their offsets, which the block's save list keeps.
-					let first = short_game_block.first + at;
+					let first = SHORT_GAME_BLOCK.first + at;
 					let zeros = vec![0u8; (block - at) as usize];
 					load_range(g, first, first + (block - at), &zeros);
 				}
 			} else {
-				at = read_saved_record_in(&mut io, game_owner(), 0, g, &game_block, bytes);
+				at = read_saved_record_in(&mut io, game_owner(), 0, g, &GAME_BLOCK, bytes);
 			}
 			g.io = io;
 		}
@@ -349,7 +345,7 @@ impl Game {
 			}
 		}
 
-		let units = if major < first_major_with_unit_types {
+		let units = if major < FIRST_MAJOR_WITH_UNIT_TYPES {
 			old_unit_type_count(gs)
 		} else {
 			unit_type_count(gs)
@@ -373,21 +369,21 @@ impl Game {
 		let version = gs.game.record_version;
 		if version == 1 {
 			at = at.wrapping_add(gs.game.date.read_old_record(rest(bytes, at)));
-		} else if version >= version_with_date_read {
-			at = at.wrapping_add(DataIO::read(&mut DateAt::game, cx, rest(bytes, at)));
+		} else if version >= VERSION_WITH_DATE_READ {
+			at = at.wrapping_add(DataIO::read(&mut DateAt::Game, cx, rest(bytes, at)));
 		}
-		if cx.gs.game.record_version >= version_with_plague {
+		if cx.gs.game.record_version >= VERSION_WITH_PLAGUE {
 			at = at.wrapping_add(DataIO::read(&mut ThePlague, cx, rest(bytes, at)));
 		}
 		let last = cx.gs.game.record_version;
 		// A dword past the bytes the reader has is not read.
-		if last >= version_with_gold_for_capture {
+		if last >= VERSION_WITH_GOLD_FOR_CAPTURE {
 			if let Some(dword) = rest(bytes, at).get(..4) {
 				cx.gs.game.gold_for_capture = load(dword, 0);
 			}
 			at = at.wrapping_add(4);
 		}
-		if last >= version_with_aggression {
+		if last >= VERSION_WITH_AGGRESSION {
 			if let Some(dword) = rest(bytes, at).get(..4) {
 				cx.gs.game.aggression = load(dword, 0);
 			}
@@ -400,7 +396,7 @@ impl Game {
 	/// original asks directly rather than through its vtable; the arrays
 	/// count where both they and their count are there.
 	pub fn record_size(gs: &mut GameState) -> u32 {
-		gs.game.io.set_block_in(game_owner(), 0, &game_block);
+		gs.game.io.set_block_in(game_owner(), 0, &GAME_BLOCK);
 		let mut n = gs.game.io.block_record_size();
 		let techs = gs.scenario.tech_count as u32;
 		let buildings = gs.scenario.building_count as u32;

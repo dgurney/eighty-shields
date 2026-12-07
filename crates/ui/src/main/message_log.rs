@@ -12,7 +12,7 @@ use crate::engine::window::ProgressWindow;
 use crate::main_screen::{MainGui, MainScreen};
 use crate::state::UiCx;
 
-const messages_kept: i32 = 12;
+const MESSAGES_KEPT: i32 = 12;
 
 fn gui<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainGui {
 	cx.ui.windows.part::<MainGui>(id)
@@ -41,7 +41,7 @@ impl MainGui {
 			return;
 		}
 		let g = gui_mut(cx, id);
-		for k in (1..messages_kept as usize).rev() {
+		for k in (1..MESSAGES_KEPT as usize).rev() {
 			g.message_x[k] = g.message_x[k - 1];
 			g.message_y[k] = g.message_y[k - 1];
 		}
@@ -53,7 +53,7 @@ impl MainGui {
 		g.message_from[next] = 0x80007fffu32 as i32;
 		g.message_time[next] = milliseconds();
 		g.next_message += 1;
-		if g.next_message >= messages_kept {
+		if g.next_message >= MESSAGES_KEPT {
 			g.next_message = 0;
 		}
 		g.jump_at = 0;
@@ -72,7 +72,7 @@ impl MainGui {
 		g.message_from[next] = player;
 		g.message_time[next] = milliseconds();
 		g.next_message += 1;
-		if g.next_message >= messages_kept {
+		if g.next_message >= MESSAGES_KEPT {
 			g.next_message = 0;
 		}
 		dispatch::refresh(cx, id);
@@ -91,7 +91,7 @@ impl MainGui {
 			let map = &cx.gs.scenario.map;
 			x >= 0 && x < map.width && y >= 0 && y < map.height
 		};
-		if gui(cx, id).jump_at >= messages_kept {
+		if gui(cx, id).jump_at >= MESSAGES_KEPT {
 			gui_mut(cx, id).jump_at = 0;
 		}
 		if !on_map(cx) {

@@ -16,21 +16,21 @@ use crate::object_lifetimes::{
 	construct_dataio, destruct_dataio, place_of, read_record_at, save_tail, set_block_at,
 	write_record_at,
 };
-use crate::source_literals::str_tile;
+use crate::source_literals::STR_TILE;
 use crate::state::{Cx, GameState};
 use crate::tile_effect::TileEffect;
 
-const volcano_shake: [i32; 16] = [0, 0, -11, 11, -15, 16, 6, -12, 6, 11, 0, 2, 16, 22, 11, 8];
+const VOLCANO_SHAKE: [i32; 16] = [0, 0, -11, 11, -15, 16, 6, -12, 6, 11, 0, 2, 16, 22, 11, 8];
 
-const river_features: u32 = 0x0f00_0000;
-const nowhere: u32 = 0xFFFF_FFFF;
-const first_major_with_version: i32 = 0x16;
-const first_minor_without_gap: i32 = 8;
-const gap_before_view: u32 = 12;
-const random_start_kind: u32 = 3;
-const effect_direction: i32 = 5;
+const RIVER_FEATURES: u32 = 0x0f00_0000;
+const NOWHERE: u32 = 0xFFFF_FFFF;
+const FIRST_MAJOR_WITH_VERSION: i32 = 0x16;
+const FIRST_MINOR_WITHOUT_GAP: i32 = 8;
+const GAP_BEFORE_VIEW: u32 = 12;
+const RANDOM_START_KIND: u32 = 3;
+const EFFECT_DIRECTION: i32 = 5;
 
-const blocks: [SavedRange; 4] = [
+const BLOCKS: [SavedRange; 4] = [
 	saved!(Tile, "rivers", "unknown_24"),
 	saved!(Tile, "flags", "flags"),
 	saved!(Tile, "unknown_34", "unknown_34"),
@@ -53,13 +53,13 @@ fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 	c.gs().tiles[t].rivers = 0;
 	c.clear_flags(
 		t,
-		Tile::features as i32,
-		river_features,
-		nowhere as i32,
-		nowhere as i32,
+		Tile::FEATURES as i32,
+		RIVER_FEATURES,
+		NOWHERE as i32,
+		NOWHERE as i32,
 	);
-	if c.gs().tiles[t].terrain_type() as u32 == Tile::flood_plain as u32 {
-		set_terrain_in(c, t, Tile::desert);
+	if c.gs().tiles[t].terrain_type() as u32 == Tile::FLOOD_PLAIN as u32 {
+		set_terrain_in(c, t, Tile::DESERT);
 	}
 	{
 		let tile = &mut c.gs().tiles[t];
@@ -77,7 +77,7 @@ fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 		tile.landmass = -1;
 		tile.victory_location = -1;
 		tile.unknown_24 = 0;
-		tile.version = Tile::current_version;
+		tile.version = Tile::CURRENT_VERSION;
 	}
 	base_set_terrain_at_in(c, t, r#type, -1, -1);
 	c.gs().tiles[t].set_unknown_34(0);
@@ -88,10 +88,10 @@ impl Tile {
 	/// The base: no terrain flags, then its reset to ocean, through the base's
 	/// methods (its vtable is the base's while it is made).
 	pub fn construct_base(gs: &mut GameState, tile: TileRef) {
-		gs.tiles[tile].vtable = vtable!(tile_base_vtable);
+		gs.tiles[tile].vtable = vtable!(TILE_BASE_VTABLE);
 		// Reset checks for flood plain before clearing flags.
-		gs.tiles[tile].flags[Tile::terrain] = 0;
-		base_reset_in(&mut AsBase(gs), tile, Tile::ocean);
+		gs.tiles[tile].flags[Tile::TERRAIN] = 0;
+		base_reset_in(&mut AsBase(gs), tile, Tile::OCEAN);
 	}
 
 	/// The tile: its base, its DataIO ("TILE") and no effect.
@@ -99,10 +99,10 @@ impl Tile {
 		Tile::construct_base(gs, tile);
 		let t = &mut gs.tiles[tile];
 		construct_dataio(&mut t.io);
-		t.io.vtable = vtable!(tile_dataio_vtable);
-		t.vtable = vtable!(tile_vtable);
+		t.io.vtable = vtable!(TILE_DATAIO_VTABLE);
+		t.vtable = vtable!(TILE_VTABLE);
 		t.effect = None;
-		t.io.fourcc = record_code(str_tile, true);
+		t.io.fourcc = record_code(STR_TILE, true);
 	}
 
 	/// The base's fields, the version and the terrain, its calls through the
@@ -114,7 +114,7 @@ impl Tile {
 	/// The players' view of it cleared and its effect released, then the
 	/// base's.
 	pub fn reset(cx: &mut Cx<'_>, tile: TileRef, r#type: i32) {
-		if cx.gs.tiles[tile].vtable != vtable!(tile_vtable) {
+		if cx.gs.tiles[tile].vtable != vtable!(TILE_VTABLE) {
 			return Tile::base_reset(cx, tile, r#type);
 		}
 		{
@@ -144,7 +144,7 @@ impl Tile {
 		remove_effect(cx, tile);
 		let t = &mut cx.gs.tiles[tile];
 		destruct_dataio(&mut t.io);
-		t.vtable = vtable!(tile_base_vtable);
+		t.vtable = vtable!(TILE_BASE_VTABLE);
 	}
 
 	/// Its animated effect of `kind`: the old one removed, a new one made at
@@ -177,7 +177,7 @@ impl Tile {
 			effect.next = None;
 			effect.prev = None;
 		}
-		civ3_engine::unit_art::UnitArt::load_effect(cx, AnimationAt::tile_effect(e), kind);
+		civ3_engine::unit_art::UnitArt::load_effect(cx, AnimationAt::TileEffect(e), kind);
 		let halved = |v: i32| ((v as u32).wrapping_sub((v >> 31) as u32) as i32) >> 1;
 		let px = halved(((x as u32) << 7) as i32);
 		let py = halved(((y as u32) << 6) as i32);
@@ -186,14 +186,14 @@ impl Tile {
 		a.tile_x = x;
 		a.set_position(px, py);
 		a.set_target(px, py);
-		a.direction = effect_direction;
+		a.direction = EFFECT_DIRECTION;
 		if random_start != 0 {
-			a.kind = random_start_kind as i32;
+			a.kind = RANDOM_START_KIND as i32;
 			// An effect whose art did not load has no frames, and ends the
 			// game as the original's divide of none does, where the
 			// original reads its frames through the null art.
 			let frames = a.info.map_or(0, |info| {
-				cx.es.unit_type_arts[info].frame_count(random_start_kind as i32)
+				cx.es.unit_type_arts[info].frame_count(RANDOM_START_KIND as i32)
 			});
 			let r = cx.es.rand.rand() as i32;
 			if frames == 0 {
@@ -221,28 +221,28 @@ impl Tile {
 
 	/// Whether its terrain is a volcano (0x005da570).
 	pub fn is_volcano(&self) -> bool {
-		self.terrain_type() as u32 == Tile::volcano as u32
+		self.terrain_type() as u32 == Tile::VOLCANO as u32
 	}
 
 	/// A volcano's erupting effect (its smoke's or lava's art, 9 or 10) shaking
 	/// `x` sideways by the shake's offset by the tile's shake (0x005da590). The
 	/// animator draws what is on the tile there.
 	pub fn volcano_offset(&self, gs: &GameState, x: &mut i32, y: &mut i32) {
-		const smoke: i32 = 9;
-		const lava: i32 = 10;
+		const SMOKE: i32 = 9;
+		const LAVA: i32 = 10;
 		let Some(effect) = self.effect else {
 			return;
 		};
 		let kind = gs.tile_effect_arena[effect].kind;
-		if kind != smoke && kind != lava {
+		if kind != SMOKE && kind != LAVA {
 			return;
 		}
-		if self.terrain_type() as u32 != Tile::volcano as u32 {
+		if self.terrain_type() as u32 != Tile::VOLCANO as u32 {
 			return;
 		}
 		// The shake is the renderer's four corner bits (0 to 15), which only
 		// its volcano's draw writes and the reset clears; no record holds it.
-		let shake = volcano_shake[self.shake as usize];
+		let shake = VOLCANO_SHAKE[self.shake as usize];
 		*x = (*x as u32).wrapping_add(shake as u32) as i32;
 	}
 }
@@ -250,7 +250,7 @@ impl Tile {
 /// The tile's records' size, their headers included.
 pub fn tile_record_size(gs: &mut GameState, tile: TileRef) -> u32 {
 	let mut total = 0u32;
-	for range in &blocks {
+	for range in &BLOCKS {
 		let t = &mut gs.tiles[tile];
 		set_block_at(&mut t.io, place_of(tile), range);
 		total = total.wrapping_add(t.io.block_record_size());
@@ -269,13 +269,13 @@ fn read_tile_record(gs: &mut GameState, tile: TileRef, range: &SavedRange, bytes
 /// The tile's records read from `bytes`: up to four, as the record's
 /// version has them; the first tile latches tile_record_version.
 pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
-	let previous_terrain = cx.gs.tiles[tile].flags[Tile::terrain];
-	let n = read_tile_record(cx.gs, tile, &blocks[0], bytes);
+	let previous_terrain = cx.gs.tiles[tile].flags[Tile::TERRAIN];
+	let n = read_tile_record(cx.gs, tile, &BLOCKS[0], bytes);
 	if n == 0 {
 		return 0;
 	}
 	let gs = &mut *cx.gs;
-	if gs.save_major < first_major_with_version {
+	if gs.save_major < FIRST_MAJOR_WITH_VERSION {
 		gs.tiles[tile].version = 0;
 	}
 	let known = gs.tile_record_version;
@@ -291,14 +291,14 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 	}
 	let mut offset = n;
 	if gs.tiles[tile].version >= 3 {
-		let r = read_tile_record(gs, tile, &blocks[1], save_tail(bytes, n));
+		let r = read_tile_record(gs, tile, &BLOCKS[1], save_tail(bytes, n));
 		if r == 0 {
 			return 0;
 		}
 		offset += r;
 	}
 	if gs.tiles[tile].version >= 5 {
-		let r = read_tile_record(gs, tile, &blocks[2], save_tail(bytes, offset));
+		let r = read_tile_record(gs, tile, &BLOCKS[2], save_tail(bytes, offset));
 		if r == 0 {
 			return 0;
 		}
@@ -306,17 +306,17 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 	}
 	remove_effect(cx, tile);
 	let gs = &mut *cx.gs;
-	if gs.tiles[tile].version >= Tile::current_version && gs.save_minor < first_minor_without_gap {
-		offset += gap_before_view;
+	if gs.tiles[tile].version >= Tile::CURRENT_VERSION && gs.save_minor < FIRST_MINOR_WITHOUT_GAP {
+		offset += GAP_BEFORE_VIEW;
 	}
 	let old_format = gs.scenario.old_format != 0;
 	upgrade_in(cx, tile, old_format);
 	let gs = &mut *cx.gs;
 	if !gs.tiles[tile].has_valid_terrain(gs.scenario.terrain_count) {
-		gs.tiles[tile].flags[Tile::terrain] = previous_terrain;
+		gs.tiles[tile].flags[Tile::TERRAIN] = previous_terrain;
 		return 0;
 	}
-	let r = read_tile_record(gs, tile, &blocks[3], save_tail(bytes, offset));
+	let r = read_tile_record(gs, tile, &BLOCKS[3], save_tail(bytes, offset));
 	if r == 0 {
 		return 0;
 	}
@@ -328,7 +328,7 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 /// record whose write fails.
 pub fn tile_write(gs: &mut GameState, tile: TileRef, bytes: &mut [u8]) -> u32 {
 	let mut written = 0u32;
-	for range in &blocks {
+	for range in &BLOCKS {
 		let t = &mut gs.tiles[tile];
 		let mut io = t.io;
 		let n = write_record_at(

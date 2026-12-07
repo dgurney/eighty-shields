@@ -1,5 +1,5 @@
 //! MSVC 6's printf engine (_output, 0x0064f8f6), for every format the game
-//! writes: its `__lookuptable` state machine, its flags and sizes (`h`,
+//! writes: its `__LOOKUPTABLE` state machine, its flags and sizes (`h`,
 //! `l`, `w`, `I64`), `%s %S %c %C %d %i %u %o %x %X %p %e %E %f %g %G`,
 //! and its floating-point text (_cfltcvt 0x0064e1da, _fltout2 0x00654561,
 //! _fptostr 0x006544ea): the exact decimal digits rounded half up at 17
@@ -17,8 +17,7 @@ use super::strings::is_decimal_digit;
 
 /// The parser's classes of the characters from ' ' to 'x' (low
 /// nibbles), and its next states by state and class (high nibbles).
-#[allow(non_upper_case_globals)]
-pub const __lookuptable: [u8; 0x59] = [
+pub const __LOOKUPTABLE: [u8; 0x59] = [
 	0x06, 0x00, 0x00, 0x06, 0x00, 0x01, 0x00, 0x00, 0x10, 0x00, 0x03, 0x06, 0x00, 0x06, 0x02, 0x10,
 	0x04, 0x45, 0x45, 0x45, 0x05, 0x05, 0x05, 0x05, 0x05, 0x35, 0x30, 0x00, 0x50, 0x00, 0x00, 0x00,
 	0x00, 0x20, 0x28, 0x38, 0x50, 0x58, 0x07, 0x08, 0x00, 0x37, 0x30, 0x30, 0x57, 0x50, 0x07, 0x00,
@@ -26,20 +25,13 @@ pub const __lookuptable: [u8; 0x59] = [
 	0x00, 0x70, 0x70, 0x78, 0x78, 0x78, 0x78, 0x08, 0x07, 0x08, 0x00, 0x00, 0x07, 0x00, 0x08, 0x08,
 	0x08, 0x00, 0x00, 0x08, 0x00, 0x08, 0x00, 0x07, 0x08,
 ];
-#[allow(non_upper_case_globals)]
-pub const str_null: &[u8] = b"(null)";
-#[allow(non_upper_case_globals)]
-pub const str_wnull: [u16; 7] = [0x28, 0x6e, 0x75, 0x6c, 0x6c, 0x29, 0];
-#[allow(non_upper_case_globals)]
-pub const str_e000: &[u8] = b"e+000";
-#[allow(non_upper_case_globals)]
-pub const str_qnan: &[u8] = b"1#QNAN";
-#[allow(non_upper_case_globals)]
-pub const str_inf: &[u8] = b"1#INF";
-#[allow(non_upper_case_globals)]
-pub const str_ind: &[u8] = b"1#IND";
-#[allow(non_upper_case_globals)]
-pub const str_snan: &[u8] = b"1#SNAN";
+pub const STR_NULL: &[u8] = b"(null)";
+pub const STR_WNULL: [u16; 7] = [0x28, 0x6e, 0x75, 0x6c, 0x6c, 0x29, 0];
+pub const STR_E000: &[u8] = b"e+000";
+pub const STR_QNAN: &[u8] = b"1#QNAN";
+pub const STR_INF: &[u8] = b"1#INF";
+pub const STR_IND: &[u8] = b"1#IND";
+pub const STR_SNAN: &[u8] = b"1#SNAN";
 
 /// An argument of a format, as the caller passes it.
 #[derive(Clone, Copy, Debug)]
@@ -219,7 +211,7 @@ fn sx8(v: u8) -> u32 {
 /// which ends the format): the bytes written, or u32::MAX where a write
 /// failed.
 fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) -> u32 {
-	let lookup = &__lookuptable;
+	let lookup = &__LOOKUPTABLE;
 	let mut out = Out { put, charsout: 0 };
 	let mut conversion: Vec<u8> = Vec::new();
 	let mut text: Vec<u8> = Vec::new();
@@ -347,7 +339,7 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 				let pointed = args.pointer();
 				if flags & (FL_LONG | FL_WIDECHAR) != 0 {
 					text = pointed.unwrap_or_else(|| {
-						str_wnull.iter().flat_map(|u| u.to_le_bytes()).collect()
+						STR_WNULL.iter().flat_map(|u| u.to_le_bytes()).collect()
 					});
 					bufferiswide = true;
 					let mut n = 0;
@@ -357,7 +349,7 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 					}
 					textlen = n as u32;
 				} else {
-					text = pointed.unwrap_or_else(|| str_null.to_vec());
+					text = pointed.unwrap_or_else(|| STR_NULL.to_vec());
 					let mut n = 0;
 					while max != 0 && byte(&text, n) != 0 {
 						max -= 1;
@@ -565,17 +557,17 @@ fn fltout(bits: u64) -> Decimal {
 		let text = if (high == 0x8000_0000 && low == 0) || high & 0x4000_0000 != 0 {
 			if !negative || high != 0xc000_0000 {
 				if high == 0x8000_0000 && low == 0 {
-					str_inf
+					STR_INF
 				} else {
-					str_qnan
+					STR_QNAN
 				}
 			} else if low != 0 {
-				str_qnan
+				STR_QNAN
 			} else {
-				str_ind
+				STR_IND
 			}
 		} else {
-			str_snan
+			STR_SNAN
 		};
 		return Decimal {
 			negative,

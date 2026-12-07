@@ -7,10 +7,8 @@
 //! cases of a screen the tests drive (the city screen, the main screen's
 //! trade routes and targets, the diplomacy screen, the file dialog, the
 //! Civilopedia, the scroll bar) are the application's
-//! (`testing::rules::app_cases`): a run here that checks one fails.
+//! (`testing::rules::APP_CASES`): a run here that checks one fails.
 #![forbid(unsafe_code)]
-// Names keep the original binary's symbol spellings.
-#![allow(non_camel_case_types, non_upper_case_globals, non_snake_case)]
 // Test helpers match the original binary's parameter lists.
 #![allow(clippy::too_many_arguments)]
 

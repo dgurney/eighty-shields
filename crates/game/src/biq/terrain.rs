@@ -17,16 +17,16 @@ use crate::game::clamp_int;
 use crate::scenario::Scenario;
 use crate::state::Cx;
 
-const str_bic_error_terr: &[u8] = b"BIC_ERROR_TERR";
-const str_marsh: &[u8] = b"Marsh";
-const str_terr_v11_10: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v11.10\n";
-const str_terr_v11_12: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v11.12\n";
-const str_terr_v3_09: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v3.09\n";
-const str_terr_v3_13: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v3.13\n";
-const str_volcano: &[u8] = b"Volcano";
+const STR_BIC_ERROR_TERR: &[u8] = b"BIC_ERROR_TERR";
+const STR_MARSH: &[u8] = b"Marsh";
+const STR_TERR_V11_10: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v11.10\n";
+const STR_TERR_V11_12: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v11.12\n";
+const STR_TERR_V3_09: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v3.09\n";
+const STR_TERR_V3_13: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v3.13\n";
+const STR_VOLCANO: &[u8] = b"Volcano";
 
 /// The bytes of a terrain's name.
-const name_size: usize = 32;
+const NAME_SIZE: usize = 32;
 
 /// The bytes of `count` bits, as the original rounds them (`sar`).
 fn bit_bytes(count: i32) -> u32 {
@@ -47,13 +47,13 @@ fn free_bits(t: &mut Terrain) {
 
 /// Of the 13 first terrains, those with a landmark (Terrain::Index).
 fn has_landmark(index: u32) -> bool {
-	index == Terrain::desert
-		|| index == Terrain::plains
-		|| index == Terrain::grassland
-		|| index == Terrain::hills
-		|| index == Terrain::mountains
-		|| index == Terrain::forest
-		|| index == Terrain::sea
+	index == Terrain::DESERT
+		|| index == Terrain::PLAINS
+		|| index == Terrain::GRASSLAND
+		|| index == Terrain::HILLS
+		|| index == Terrain::MOUNTAINS
+		|| index == Terrain::FOREST
+		|| index == Terrain::SEA
 }
 
 /// A terrain. The tiles read their yields, bonuses and movement cost of it,
@@ -153,35 +153,35 @@ impl Visit for Terrain {
 }
 
 impl Terrain {
-	pub const tag: u32 = fourcc(b"TERR");
+	pub const TAG: u32 = fourcc(b"TERR");
 
 	// The bits of `flags`; the others are what the file has (Terrain::Flags).
-	pub const impassable_flag: u32 = 0x1;
-	pub const impassable_by_wheeled_flag: u32 = 0x2;
-	pub const causes_disease: u32 = 0x4;
+	pub const IMPASSABLE_FLAG: u32 = 0x1;
+	pub const IMPASSABLE_BY_WHEELED_FLAG: u32 = 0x2;
+	pub const CAUSES_DISEASE: u32 = 0x4;
 	/// A city with the building that cures disease (its flag 8) is spared it
 	/// [guess: an aqueduct].
-	pub const disease_cured: u32 = 0x8;
+	pub const DISEASE_CURED: u32 = 0x8;
 
 	// The records by index, as the 14 of every scenario are (Terrain::Index).
-	pub const desert: u32 = 0;
-	pub const plains: u32 = 1;
-	pub const grassland: u32 = 2;
-	pub const tundra: u32 = 3;
-	pub const flood_plain: u32 = 4;
-	pub const hills: u32 = 5;
-	pub const mountains: u32 = 6;
-	pub const forest: u32 = 7;
-	pub const jungle: u32 = 8;
-	pub const marsh: u32 = 9;
-	pub const volcano: u32 = 10;
-	pub const coast: u32 = 11;
-	pub const sea: u32 = 12;
-	pub const ocean: u32 = 13;
-	pub const count: u32 = 14;
+	pub const DESERT: u32 = 0;
+	pub const PLAINS: u32 = 1;
+	pub const GRASSLAND: u32 = 2;
+	pub const TUNDRA: u32 = 3;
+	pub const FLOOD_PLAIN: u32 = 4;
+	pub const HILLS: u32 = 5;
+	pub const MOUNTAINS: u32 = 6;
+	pub const FOREST: u32 = 7;
+	pub const JUNGLE: u32 = 8;
+	pub const MARSH: u32 = 9;
+	pub const VOLCANO: u32 = 10;
+	pub const COAST: u32 = 11;
+	pub const SEA: u32 = 12;
+	pub const OCEAN: u32 = 13;
+	pub const COUNT: u32 = 14;
 
 	/// The disease strength of a record that has none in the file.
-	pub const default_disease_strength: i32 = 50;
+	pub const DEFAULT_DISEASE_STRENGTH: i32 = 50;
 
 	/// The constructor: no name, no bonuses or yields, no resources, no job
 	/// or pollution, every building allowed but no impassability, the
@@ -218,7 +218,7 @@ impl Terrain {
 		t.allow_forts = 1;
 		t.allow_outposts = 1;
 		t.allow_radar_towers = 1;
-		t.disease_strength = Self::default_disease_strength;
+		t.disease_strength = Self::DEFAULT_DISEASE_STRENGTH;
 		t.landmark_enabled = 0;
 		t.landmark_food = 0;
 		t.landmark_shields = 0;
@@ -265,10 +265,10 @@ impl Terrain {
 		self.landmark_movement_cost = self.movement_cost;
 		self.landmark_mining_bonus = self.mining_bonus;
 		self.landmark_defence_bonus = self.defence_bonus;
-		self.landmark_name.assign_n(&self.name.chars, name_size - 1);
+		self.landmark_name.assign_n(&self.name.chars, NAME_SIZE - 1);
 		self.landmark_civilopedia_entry
-			.assign_n(&self.civilopedia_entry.chars, name_size - 1);
-		self.landmark_enabled = u8::from(index < Self::ocean && has_landmark(index));
+			.assign_n(&self.civilopedia_entry.chars, NAME_SIZE - 1);
+		self.landmark_enabled = u8::from(index < Self::OCEAN && has_landmark(index));
 		index
 	}
 
@@ -299,18 +299,18 @@ impl Terrain {
 
 	pub fn set_causes_disease(&mut self, enabled: u32) -> u32 {
 		if enabled & 0xff != 0 {
-			self.flags |= Self::causes_disease;
+			self.flags |= Self::CAUSES_DISEASE;
 		} else {
-			self.flags &= !Self::causes_disease;
+			self.flags &= !Self::CAUSES_DISEASE;
 		}
 		self.flags
 	}
 
 	pub fn set_disease_cured(&mut self, enabled: u32) -> u32 {
 		if enabled & 0xff != 0 {
-			self.flags |= Self::disease_cured;
+			self.flags |= Self::DISEASE_CURED;
 		} else {
-			self.flags &= !Self::disease_cured;
+			self.flags &= !Self::DISEASE_CURED;
 		}
 		self.flags
 	}
@@ -384,21 +384,21 @@ impl Terrain {
 		if !(r.field_of(&mut slot) && r.field_of(&mut self.flags)) {
 			let mut flags = self.flags;
 			flags = if self.impassable != 0 {
-				flags | Self::impassable_flag
+				flags | Self::IMPASSABLE_FLAG
 			} else {
-				flags & !Self::impassable_flag
+				flags & !Self::IMPASSABLE_FLAG
 			};
 			flags = if self.impassable_by_wheeled != 0 {
-				flags | Self::impassable_by_wheeled_flag
+				flags | Self::IMPASSABLE_BY_WHEELED_FLAG
 			} else {
-				flags & !Self::impassable_by_wheeled_flag
+				flags & !Self::IMPASSABLE_BY_WHEELED_FLAG
 			};
-			self.flags = flags & !(Self::causes_disease | Self::disease_cured);
+			self.flags = flags & !(Self::CAUSES_DISEASE | Self::DISEASE_CURED);
 		}
 		if r.left() >= 4 {
 			r.field_of(&mut self.disease_strength);
 		} else {
-			self.disease_strength = Self::default_disease_strength;
+			self.disease_strength = Self::DEFAULT_DISEASE_STRENGTH;
 		}
 		self.unread = r.left();
 		r.finish() as i32
@@ -465,7 +465,7 @@ impl Terrain {
 
 	/// Its disease (0x005e8d10): whether it causes it, 1 or 0.
 	pub fn get_causes_disease(&self) -> i32 {
-		i32::from(self.flags & Self::causes_disease != 0)
+		i32::from(self.flags & Self::CAUSES_DISEASE != 0)
 	}
 
 	/// Its disease's strength (0x005e8d50).
@@ -475,7 +475,7 @@ impl Terrain {
 
 	/// Whether the cure spares its cities (0x005e8d70).
 	pub fn get_disease_cured(&self) -> i32 {
-		i32::from(self.flags & Self::disease_cured != 0)
+		i32::from(self.flags & Self::DISEASE_CURED != 0)
 	}
 
 	/// Its name, in place.
@@ -516,19 +516,19 @@ impl Scenario {
 		cx.gs.scenario.old_format = 0;
 		let count = read_dword(file) as i32;
 		if count == 12 {
-			cx.gs.scenario.terrains_resize(Terrain::count as i32);
+			cx.gs.scenario.terrains_resize(Terrain::COUNT as i32);
 			cx.gs.scenario.old_format = 1;
 			for i in 0..12 {
-				let index = if i < Terrain::marsh { i } else { i + 2 };
+				let index = if i < Terrain::MARSH { i } else { i + 2 };
 				read_terrain(&mut cx.gs.scenario, index, file);
 			}
 		} else {
-			if count != Terrain::count as i32 {
-				text_param_int(cx.es, 0, Terrain::count as i32);
+			if count != Terrain::COUNT as i32 {
+				text_param_int(cx.es, 0, Terrain::COUNT as i32);
 				text_param_string(cx.es, 0, cx.gs.scenario.load_path.view(), -1, -1);
-				cx.ui.error(cx.gs, cx.es, str_bic_error_terr, 1);
+				cx.ui.error(cx.gs, cx.es, STR_BIC_ERROR_TERR, 1);
 			}
-			cx.gs.scenario.terrains_resize(Terrain::count as i32);
+			cx.gs.scenario.terrains_resize(Terrain::COUNT as i32);
 			for i in 0..count {
 				read_terrain(&mut cx.gs.scenario, i as u32, file);
 			}
@@ -542,21 +542,21 @@ impl Scenario {
 		let terrain = |index: u32| index as usize;
 		if version.unrounded_at_most(12.03) {
 			for (index, cured) in [
-				(Terrain::marsh, false),
-				(Terrain::jungle, false),
-				(Terrain::flood_plain, true),
+				(Terrain::MARSH, false),
+				(Terrain::JUNGLE, false),
+				(Terrain::FLOOD_PLAIN, true),
 			] {
 				let t = &mut terrains[terrain(index)];
 				t.set_causes_disease(1);
-				t.set_disease_strength(Terrain::default_disease_strength as u32);
+				t.set_disease_strength(Terrain::DEFAULT_DISEASE_STRENGTH as u32);
 				t.set_disease_cured(u32::from(cured));
 			}
 		}
 		if version.below(12.0) {
 			let (first, rest) = terrains.split_at_mut(1);
-			rest[terrain(Terrain::marsh) - 1].share_resource_count(&first[0]);
-			rest[terrain(Terrain::volcano) - 1].share_resource_count(&first[0]);
-			let volcano = &mut terrains[terrain(Terrain::volcano)];
+			rest[terrain(Terrain::MARSH) - 1].share_resource_count(&first[0]);
+			rest[terrain(Terrain::VOLCANO) - 1].share_resource_count(&first[0]);
+			let volcano = &mut terrains[terrain(Terrain::VOLCANO)];
 			volcano.allow_cities = 0;
 			volcano.allow_colonies = 0;
 			volcano.impassable = 1;
@@ -565,7 +565,7 @@ impl Scenario {
 			volcano.allow_forts = 0;
 			volcano.allow_outposts = 0;
 			volcano.allow_radar_towers = 0;
-			let marsh = &mut terrains[terrain(Terrain::marsh)];
+			let marsh = &mut terrains[terrain(Terrain::MARSH)];
 			marsh.allow_cities = 0;
 			marsh.allow_colonies = 0;
 			marsh.impassable = 0;
@@ -574,45 +574,45 @@ impl Scenario {
 			marsh.allow_forts = 1;
 			marsh.allow_outposts = 1;
 			marsh.allow_radar_towers = 0;
-			terrains[terrain(Terrain::volcano)].movement_cost = 9;
-			terrains[terrain(Terrain::marsh)].movement_cost = 2;
-			terrains[terrain(Terrain::volcano)]
+			terrains[terrain(Terrain::VOLCANO)].movement_cost = 9;
+			terrains[terrain(Terrain::MARSH)].movement_cost = 2;
+			terrains[terrain(Terrain::VOLCANO)]
 				.name
-				.assign_padded(str_volcano);
-			terrains[terrain(Terrain::marsh)]
+				.assign_padded(STR_VOLCANO);
+			terrains[terrain(Terrain::MARSH)]
 				.name
-				.assign_padded(str_marsh);
+				.assign_padded(STR_MARSH);
 		}
 		if version.below(12.02) {
-			for i in 0..Terrain::count {
+			for i in 0..Terrain::COUNT {
 				terrains[terrain(i)].default_landmark(i);
 			}
 		}
 		if version.below(3.09) {
-			debug_output(str_terr_v3_09);
+			debug_output(STR_TERR_V3_09);
 			for i in [
-				Terrain::mountains,
-				Terrain::coast,
-				Terrain::sea,
-				Terrain::ocean,
+				Terrain::MOUNTAINS,
+				Terrain::COAST,
+				Terrain::SEA,
+				Terrain::OCEAN,
 			] {
 				terrains[terrain(i)].allow_cities = 0;
 			}
 		}
 		if version.below(3.13) {
-			debug_output(str_terr_v3_13);
-			for i in [Terrain::coast, Terrain::sea, Terrain::ocean] {
+			debug_output(STR_TERR_V3_13);
+			for i in [Terrain::COAST, Terrain::SEA, Terrain::OCEAN] {
 				terrains[terrain(i)].allow_colonies = 0;
 			}
 		}
 		if version.below(11.10) {
-			debug_output(str_terr_v11_10);
-			terrains[terrain(Terrain::mountains)].impassable_by_wheeled = 1;
-			terrains[terrain(Terrain::jungle)].impassable_by_wheeled = 1;
+			debug_output(STR_TERR_V11_10);
+			terrains[terrain(Terrain::MOUNTAINS)].impassable_by_wheeled = 1;
+			terrains[terrain(Terrain::JUNGLE)].impassable_by_wheeled = 1;
 		}
 		if version.below(11.12) {
-			debug_output(str_terr_v11_12);
-			for i in [Terrain::coast, Terrain::sea, Terrain::ocean] {
+			debug_output(STR_TERR_V11_12);
+			for i in [Terrain::COAST, Terrain::SEA, Terrain::OCEAN] {
 				let t = &mut terrains[terrain(i)];
 				t.allow_airfields = 0;
 				t.allow_forts = 0;

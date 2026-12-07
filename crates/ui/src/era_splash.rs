@@ -50,8 +50,8 @@ pub struct EraSplash {
 impl EraSplash {
 	/// How long the era's picture shows before the fade, and the fade's
 	/// step, in ms.
-	pub const hold_ms: u32 = 2000;
-	pub const step_ms: u32 = 80;
+	pub const HOLD_MS: u32 = 2000;
+	pub const STEP_MS: u32 = 80;
 }
 
 impl WindowClass for EraSplash {

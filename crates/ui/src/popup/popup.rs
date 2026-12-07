@@ -5,7 +5,7 @@
 //! and the button's setters of its colours and settings.
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
 use civ3_engine::arena::Arena;
 use civ3_engine::flc::{Sprite, SpriteRef};
@@ -34,26 +34,26 @@ use crate::text_field_group::TextFieldGroupState;
 
 // The window's style bits that popup_show adds to the popup's.
 /// without an owner, unless its frame has no top
-const framed: u32 = 0x1;
+const FRAMED: u32 = 0x1;
 /// with an owner
-const owned: u32 = 0x400000;
+const OWNED: u32 = 0x400000;
 /// where the windows' frame has its first sprite [guess: topmost]
-const topmost: u32 = 0x10000000;
+const TOPMOST: u32 = 0x10000000;
 /// with a picture
-const pictured: u32 = 0x10000;
+const PICTURED: u32 = 0x10000;
 /// a hidden or not-now popup's
-const hidden_style: u32 = 0x1000;
+const HIDDEN_STYLE: u32 = 0x1000;
 /// no_frame, or with an owner
-const unframed: u32 = 0x80000;
+const UNFRAMED: u32 = 0x80000;
 /// always
-const popup_style_bit: u32 = 0x800;
+const POPUP_STYLE_BIT: u32 = 0x800;
 /// the popup's flag 0x20 [guess]
-const style_20: u32 = 0x20;
+const STYLE_20: u32 = 0x20;
 
 /// The colour white (an inlined getter's with 255, 255, 255), RGB555's,
 /// with bit 31 marking the colour as RGB. The originals ask jgl's IsRGB565
 /// (slot 0xb4) for it and for the list's frame, which answers 0.
-const white: u32 = 0x8000_7fff;
+const WHITE: u32 = 0x8000_7fff;
 
 /// The name list's cursor before its first node (its last).
 pub(crate) fn list_seek_last(cx: &mut UiCx<'_>, list: &mut NameList) {
@@ -86,16 +86,16 @@ pub(crate) fn form_height(cx: &UiCx<'_>, form: WindowId) -> i32 {
 /// label (or the built-in text where the game sets none) where it has
 /// none, freed where the popup wants no texts.
 fn button_text(cx: &mut UiCx<'_>, id: WindowId, ok: bool) {
-	let none = popup(cx, id).flags & Popup::no_texts != 0;
+	let none = popup(cx, id).flags & Popup::NO_TEXTS != 0;
 	let label = if ok {
 		cx.ui.popup_ok_label.clone()
 	} else {
 		cx.ui.popup_cancel_label.clone()
 	};
 	let builtin = if ok {
-		source_literals::str_ok
+		source_literals::STR_OK
 	} else {
-		source_literals::str_cancel
+		source_literals::STR_CANCEL
 	};
 	let p = popup(cx, id);
 	let text = if ok {
@@ -297,7 +297,7 @@ impl Popup {
 		let p = popup(cx, id);
 		for list in [&mut p.script_button_labels, &mut p.texts] {
 			*list = NameList::default();
-			list.list.vtable = NameList::list_class;
+			list.list.vtable = NameList::LIST_CLASS;
 		}
 		PopupChoices::construct(cx, choices);
 		let graphics = cx.es.window_graphics();
@@ -370,8 +370,8 @@ impl Popup {
 		p.unknown_1fc0 = 0;
 		p.unknown_1fc4 = 0;
 		p.unknown_1fc8 = [0; 2];
-		p.want_x = Popup::centred;
-		p.want_y = Popup::centred;
+		p.want_x = Popup::CENTRED;
+		p.want_y = Popup::CENTRED;
 		p.unknown_1fd8 = 0;
 		p.unknown_1fdc = defaults.unknown_1fdc;
 		for k in 0..4 {
@@ -411,9 +411,9 @@ impl Popup {
 	/// The popup's class's identities: its window's and its surface's
 	/// vtables.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(popup_base_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(POPUP_BASE_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(popup_part_base_vtable),
+			vtable: civ3_base::vtable!(POPUP_PART_BASE_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -456,13 +456,13 @@ impl Popup {
 		} else {
 			let p = popup(cx, id);
 			p.owner = None;
-			p.flags &= !Popup::in_owner;
+			p.flags &= !Popup::IN_OWNER;
 		}
 		let error = crate::dispatch::prepare_to_show(cx, id);
 		if error != 0 {
 			return error as i32;
 		}
-		if no_run != 0 || popup(cx, id).flags & Popup::quiet != 0 {
+		if no_run != 0 || popup(cx, id).flags & Popup::QUIET != 0 {
 			return 0;
 		}
 
@@ -471,22 +471,22 @@ impl Popup {
 		let flags = p.flags;
 		let mut style = p.style;
 		if flags & 0x20 != 0 {
-			style |= style_20;
+			style |= STYLE_20;
 		}
-		style |= if p.owner.is_some() { owned } else { framed };
+		style |= if p.owner.is_some() { OWNED } else { FRAMED };
 		let has_owner = p.owner.is_some();
 		let has_picture = p.picture.is_some();
 		if cx.ui.window_frame_defaults[0].is_some() {
-			style |= topmost;
+			style |= TOPMOST;
 		}
 		if has_picture {
-			style |= pictured;
+			style |= PICTURED;
 		}
-		if flags & (Popup::hidden | Popup::not_now) != 0 {
-			style |= hidden_style;
+		if flags & (Popup::HIDDEN | Popup::NOT_NOW) != 0 {
+			style |= HIDDEN_STYLE;
 		}
-		if flags & Popup::no_frame != 0 || has_owner {
-			style |= unframed;
+		if flags & Popup::NO_FRAME != 0 || has_owner {
+			style |= UNFRAMED;
 		}
 		let own_frame = popup(cx, id).frame == Some(id);
 		if own_frame {
@@ -509,7 +509,7 @@ impl Popup {
 				bottom_border: frame_bottom,
 			};
 			if frame_top == 0 {
-				style &= !framed;
+				style &= !FRAMED;
 			}
 			let (w, h, title) = {
 				let p = popup(cx, id);
@@ -523,7 +523,7 @@ impl Popup {
 				w,
 				h,
 				title.as_deref(),
-				style | popup_style_bit,
+				style | POPUP_STYLE_BIT,
 				parent,
 				None,
 				Some(&rect),
@@ -537,7 +537,7 @@ impl Popup {
 			let es = &*cx.es;
 			let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
 			for k in 0..4 {
-				surface.text_colors[k] = white as i32;
+				surface.text_colors[k] = WHITE as i32;
 				surface.shadow_colors[k] = shadow_colors[k];
 				surface.shadow_dx[k] = shadow_dx[k];
 				surface.shadow_dy[k] = shadow_dy[k];
@@ -552,7 +552,7 @@ impl Popup {
 		// asked to be, on the screen (or in the window it is drawn in) or
 		// in its frame.
 		let place_x = |want: i32, room: i32, size: i32| {
-			if want == Popup::centred {
+			if want == Popup::CENTRED {
 				(room - size) >> 1
 			} else if want < 0 {
 				room + want - size
@@ -561,7 +561,7 @@ impl Popup {
 			}
 		};
 		let place_y = |want: i32, room: i32, size: i32| {
-			if want == Popup::centred {
+			if want == Popup::CENTRED {
 				100
 			} else if want < 0 {
 				room + want - size
@@ -578,19 +578,19 @@ impl Popup {
 		};
 		let (x, y);
 		if own_frame {
-			let child = cx.ui.windows.window(frame).style & Window::child != 0;
+			let child = cx.ui.windows.window(frame).style & Window::CHILD != 0;
 			let (fw, fh) = if !child {
 				(form_width(cx, frame), form_height(cx, frame))
 			} else {
 				let w = cx.ui.windows.window(frame);
 				(w.right - w.left, w.bottom - w.top)
 			};
-			x = if want_x == Popup::centred || want_x < 0 {
+			x = if want_x == Popup::CENTRED || want_x < 0 {
 				place_x(want_x, crate::controls::window::screen_width(cx), fw)
 			} else {
 				want_x
 			};
-			y = if want_y != Popup::centred && want_y < 0 {
+			y = if want_y != Popup::CENTRED && want_y < 0 {
 				place_y(want_y, crate::controls::window::screen_height(cx), fh)
 			} else {
 				place_y(want_y, 0, 0)
@@ -600,12 +600,12 @@ impl Popup {
 				let p = popup(cx, id);
 				(p.width, p.height)
 			};
-			x = if want_x == Popup::centred || want_x < 0 {
+			x = if want_x == Popup::CENTRED || want_x < 0 {
 				place_x(want_x, form_width(cx, frame), w)
 			} else {
 				want_x
 			};
-			y = if want_y != Popup::centred && want_y < 0 {
+			y = if want_y != Popup::CENTRED && want_y < 0 {
 				place_y(want_y, form_height(cx, frame), h)
 			} else {
 				place_y(want_y, 0, 0)
@@ -629,7 +629,7 @@ impl Popup {
 		let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
 		if kind as i32 != -1 {
 			let flags = popup(cx, id).flags;
-			if flags & Popup::text_framed != 0 {
+			if flags & Popup::TEXT_FRAMED != 0 {
 				choices_part(cx, id).flags |= 0x1000;
 			}
 			ChoiceGridState::of_mut(&mut cx.ui.windows, choices).selected_frame = flags & 0x800;
@@ -647,7 +647,7 @@ impl Popup {
 		let mut toggle = 0u32;
 		let ok_pictures = p.ok_pictures;
 		let cancel_pictures = p.cancel_pictures;
-		if ok_pictures.iter().all(Option::is_some) && p.flags & Popup::no_ok == 0 {
+		if ok_pictures.iter().all(Option::is_some) && p.flags & Popup::NO_OK == 0 {
 			let fw = form_width(cx, id);
 			let width = cx.es.sprites[ok_pictures[0].expect("all three")].width;
 			at_x = fw - 3 * width;
@@ -657,8 +657,8 @@ impl Popup {
 		let y = at_y;
 		let toggled = toggle;
 		let flags = popup(cx, id).flags;
-		if flags & (Popup::hidden | Popup::buttons_hidden) == 0 && own_frame {
-			if flags & Popup::no_ok == 0 {
+		if flags & (Popup::HIDDEN | Popup::BUTTONS_HIDDEN) == 0 && own_frame {
+			if flags & Popup::NO_OK == 0 {
 				let mut bx = at_x;
 				if bx < 0 {
 					bx -= step;
@@ -731,7 +731,7 @@ impl Popup {
 				bx += step;
 			}
 			popup(cx, id).script_button_labels = names;
-			if popup(cx, id).flags & Popup::cancel != 0 {
+			if popup(cx, id).flags & Popup::CANCEL != 0 {
 				bx = placed_x;
 				if bx >= 0 {
 					bx += (popup(cx, id).unknown_1f88 - 1) * step;
@@ -776,8 +776,8 @@ impl Popup {
 		// Shown, with its buttons, and run.
 		Popup::call_hook(cx, id, true);
 		crate::dispatch::open(cx, id, 3);
-		if popup(cx, id).flags & Popup::buttons_hidden == 0 {
-			if popup(cx, id).flags & Popup::no_ok == 0 {
+		if popup(cx, id).flags & Popup::BUTTONS_HIDDEN == 0 {
+			if popup(cx, id).flags & Popup::NO_OK == 0 {
 				let ok = popup(cx, id).ok_button.id;
 				crate::dispatch::open(cx, ok, 0);
 			}
@@ -790,7 +790,7 @@ impl Popup {
 					crate::dispatch::open(cx, button, 0);
 				}
 			}
-			if popup(cx, id).flags & Popup::cancel != 0 {
+			if popup(cx, id).flags & Popup::CANCEL != 0 {
 				let cancel = popup(cx, id).cancel_button.id;
 				crate::dispatch::open(cx, cancel, 0);
 			}
@@ -798,8 +798,8 @@ impl Popup {
 		let mut ran = 0;
 		let running = cx.ui.popup_running;
 		let flags = popup(cx, id).flags;
-		let run_flag = u32::from(flags & Popup::modal_flags != 0);
-		if flags & (Popup::hidden | Popup::not_now) == 0 && own_frame {
+		let run_flag = u32::from(flags & Popup::MODAL_FLAGS != 0);
+		if flags & (Popup::HIDDEN | Popup::NOT_NOW) == 0 && own_frame {
 			cx.ui.popup_depth = cx.ui.popup_depth.wrapping_add(1);
 			cx.ui.popup_running = Some(id);
 			let runner = popup(cx, id).owner.unwrap_or(id);
@@ -808,14 +808,14 @@ impl Popup {
 			let window = cx.ui.windows.window(id);
 			cx.ui.popup_last_place = [window.left, window.top];
 		}
-		if popup(cx, id).flags & Popup::not_now != 0
+		if popup(cx, id).flags & Popup::NOT_NOW != 0
 			&& cx.ui.ui_defaults.modal_window.is_some()
 			&& cx.ui.popup_running.is_none()
 		{
 			crate::dispatch::run(cx, id, run_flag | 2, poll, None);
 		}
 		let flags = popup(cx, id).flags;
-		if flags & (Popup::hidden | Popup::not_now | Popup::stays_open) == 0 && own_frame {
+		if flags & (Popup::HIDDEN | Popup::NOT_NOW | Popup::STAYS_OPEN) == 0 && own_frame {
 			let d = cx.ui.popup_depth.wrapping_sub(1);
 			cx.ui.popup_depth = d;
 			if d == 0 {
@@ -837,7 +837,7 @@ impl Popup {
 		if ran == 0 {
 			return p.result;
 		}
-		if p.flags & Popup::cancel != 0 {
+		if p.flags & Popup::CANCEL != 0 {
 			-1
 		} else {
 			cx.ui.popup_cancelled
@@ -848,7 +848,7 @@ impl Popup {
 	/// that asks for none: given the transition's sound record.
 	fn call_hook(cx: &mut UiCx<'_>, id: WindowId, shown: bool) {
 		let p = popup(cx, id);
-		if p.flags & Popup::no_hook != 0 {
+		if p.flags & Popup::NO_HOOK != 0 {
 			return;
 		}
 		let Some(hook) = p.choices_hook else {
@@ -860,7 +860,7 @@ impl Popup {
 			p.choices_hidden
 		};
 		match hook {
-			civ3_game::state::PopupChoicesHook::unit_sound_event => {
+			civ3_game::state::PopupChoicesHook::UnitSoundEvent => {
 				// The record read as an audio event: its number and volume
 				// where the event has its sound and its flag.
 				let event = civ3_game::audio::AudioEvent {
@@ -884,11 +884,11 @@ impl PopupChoices {
 	/// lines of the other controls.
 	pub fn add_choice(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, value: i32) -> i32 {
 		match cx.ui.windows.part::<PopupChoices>(id).kind {
-			PopupChoices::list_kind => ListBox::add(cx, id, text, value, 0),
-			PopupChoices::check_kind
-			| PopupChoices::text_kind
-			| PopupChoices::grid_kind
-			| PopupChoices::radio_kind => choice_list_add(cx, id, text, value) as i32,
+			PopupChoices::LIST_KIND => ListBox::add(cx, id, text, value, 0),
+			PopupChoices::CHECK_KIND
+			| PopupChoices::TEXT_KIND
+			| PopupChoices::GRID_KIND
+			| PopupChoices::RADIO_KIND => choice_list_add(cx, id, text, value) as i32,
 			_ => 0,
 		}
 	}
@@ -909,7 +909,7 @@ impl GamePopup {
 			cx.gs.game.preferences & 0x2000_0000 != 0
 				|| !crate::net::mp_screens::screens_free(cx, true, true)
 		};
-		if is_multiplayer(cx.gs) && screens_taken(cx) && popup(cx, id).flags & Popup::not_now != 0 {
+		if is_multiplayer(cx.gs) && screens_taken(cx) && popup(cx, id).flags & Popup::NOT_NOW != 0 {
 			// Its lines, a space between them, as far as 0x100 bytes take
 			// them.
 			let mut line = FixedString::<0x100>::new();
@@ -924,7 +924,7 @@ impl GamePopup {
 				}
 				line.append(&name);
 				if k < count - 1 {
-					line.append(str_space.get());
+					line.append(STR_SPACE.get());
 				}
 			}
 			popup(cx, id).texts = texts;
@@ -939,7 +939,7 @@ impl GamePopup {
 		}
 		let initial = cx.ui.window_frame_initial;
 		window_frame_set_defaults(cx, Some(&initial));
-		popup(cx, id).flags |= Popup::no_texts;
+		popup(cx, id).flags |= Popup::NO_TEXTS;
 		let color = 0x8000_56b2u32;
 		let list = popup(cx, id).choices_id();
 		Window::set_margin(cx, list, 1);
@@ -956,7 +956,7 @@ impl GamePopup {
 		);
 		if with_advisor != 0 {
 			play_sound_effect(&mut cx.rules(), 0x16);
-			if advisor == GamePopup::no_advisor {
+			if advisor == GamePopup::NO_ADVISOR {
 				return 1;
 			}
 			let screen_player = cx

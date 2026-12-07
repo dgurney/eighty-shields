@@ -189,7 +189,7 @@ fn window_system_matches_expected() {
 	geo(cx, r, [100, 50, 500, 400], [10, 30, 380, 330]);
 	{
 		let w = cx.ui.windows.window_mut(r);
-		w.style = Window::open_style | Window::child;
+		w.style = Window::OPEN_STYLE | Window::CHILD;
 		w.flags = 0x411 | 0x10 | 4 | 8;
 		(w.frame_top, w.frame_width, w.frame_bottom) = (8, 24, -1);
 	}
@@ -197,7 +197,7 @@ fn window_system_matches_expected() {
 	geo(cx, f, [40, 60, 240, 260], [8, 24, 192, 188]);
 	{
 		let w = cx.ui.windows.window_mut(f);
-		w.style = Window::open_style | Window::child;
+		w.style = Window::OPEN_STYLE | Window::CHILD;
 		w.flags = 0x10;
 		(w.frame_top, w.frame_width, w.frame_bottom) = (8, 24, 12);
 	}
@@ -206,16 +206,16 @@ fn window_system_matches_expected() {
 	(
 		cx.ui.windows.window_mut(c).style,
 		cx.ui.windows.window_mut(c).flags,
-	) = (Window::open_style, 0x20);
+	) = (Window::OPEN_STYLE, 0x20);
 	let g = make(cx, names, "G");
 	geo(cx, g, [0; 4], [5, 6, 55, 66]);
 	(
 		cx.ui.windows.window_mut(g).style,
 		cx.ui.windows.window_mut(g).flags,
-	) = (Window::open_style, 0x20 | 0x8000);
+	) = (Window::OPEN_STYLE, 0x20 | 0x8000);
 	let p = make(cx, names, "P");
 	geo(cx, p, [0; 4], [15, 25, 65, 75]);
-	cx.ui.windows.window_mut(p).style = Window::open_style;
+	cx.ui.windows.window_mut(p).style = Window::OPEN_STYLE;
 	adopt(cx, r, c);
 	adopt(cx, c, g);
 	adopt(cx, r, p);
@@ -252,7 +252,7 @@ fn window_system_matches_expected() {
 	// Hit tests and the pointer.
 	let s = make(cx, names, "S");
 	geo(cx, s, [0; 4], [600, 100, 700, 200]);
-	cx.ui.windows.window_mut(s).style = Window::open_style;
+	cx.ui.windows.window_mut(s).style = Window::OPEN_STYLE;
 	window_register_root(cx, Some(r));
 	window_register_root(cx, Some(s));
 	let pointer = |cx: &mut UiCx<'_>, out: &mut String, what: &str, x: i32, y: i32| {
@@ -307,16 +307,16 @@ fn window_system_matches_expected() {
 	window_raise_root(cx, Some(b));
 	print_roots(cx, names, "raise_B", out);
 	for w in [a, b, cc] {
-		cx.ui.windows.window_mut(w).style = Window::open_style;
+		cx.ui.windows.window_mut(w).style = Window::OPEN_STYLE;
 	}
 	let a1 = make(cx, names, "A1");
 	let a2 = make(cx, names, "A2");
 	let a3 = make(cx, names, "A3");
 	let c1 = make(cx, names, "C1");
-	cx.ui.windows.window_mut(a1).style = Window::open_style;
-	cx.ui.windows.window_mut(a2).style = Window::open_style;
+	cx.ui.windows.window_mut(a1).style = Window::OPEN_STYLE;
+	cx.ui.windows.window_mut(a2).style = Window::OPEN_STYLE;
 	cx.ui.windows.window_mut(a2).flags = 0x20;
-	cx.ui.windows.window_mut(c1).style = Window::open_style;
+	cx.ui.windows.window_mut(c1).style = Window::OPEN_STYLE;
 	for w in [a1, a2, a3] {
 		adopt(cx, a, w);
 	}
@@ -327,10 +327,10 @@ fn window_system_matches_expected() {
 	print_order(cx, names, "raise_A", out);
 	let a4 = make(cx, names, "A4");
 	cx.ui.windows.window_mut(a4).flags = 0x2000000;
-	cx.ui.windows.window_mut(a4).style = Window::open_style;
+	cx.ui.windows.window_mut(a4).style = Window::OPEN_STYLE;
 	adopt(cx, a, a4);
 	print_children(cx, names, a, out);
-	cx.ui.windows.window_mut(a3).style = Window::open_style;
+	cx.ui.windows.window_mut(a3).style = Window::OPEN_STYLE;
 	Window::raise_child(cx, a, Some(a3));
 	print_children(cx, names, a, out);
 	print_order(cx, names, "raise_A3", out);
@@ -430,9 +430,9 @@ fn the_modal_stack_takes_four_windows() {
 	// to the running popup's while one runs.
 	assert_eq!(engine_input_target(cx), None);
 	assert_eq!(cx.ui.ui_defaults.current_input_target, Some(windows[3]));
-	cx.ui.windows.window_mut(windows[3]).style = Window::open_style;
+	cx.ui.windows.window_mut(windows[3]).style = Window::OPEN_STYLE;
 	assert_eq!(engine_input_target(cx), Some(windows[3]));
-	cx.ui.windows.window_mut(other).style = Window::open_style;
+	cx.ui.windows.window_mut(other).style = Window::OPEN_STYLE;
 	cx.ui.windows.window_mut(windows[3]).routing_root = Some(other);
 	assert_eq!(engine_input_target(cx), Some(other));
 	cx.ui.popup_running = Some(windows[0]);
@@ -456,7 +456,7 @@ fn a_press_holds_the_pointer_until_its_release() {
 	let second = make(cx, names, "second");
 	for w in [first, second] {
 		geo(cx, w, [0; 4], [0, 0, 100, 100]);
-		cx.ui.windows.window_mut(w).style = Window::open_style;
+		cx.ui.windows.window_mut(w).style = Window::OPEN_STYLE;
 		window_register_root(cx, Some(w));
 	}
 	assert_eq!(cx.ui.window_roots[0], Some(second));
@@ -493,7 +493,7 @@ fn a_caption_drag_moves_its_window() {
 	geo(cx, w, [100, 50, 300, 250], [8, 24, 192, 192]);
 	{
 		let window = cx.ui.windows.window_mut(w);
-		window.style = Window::open_style | Window::child;
+		window.style = Window::OPEN_STYLE | Window::CHILD;
 		window.flags = 0x10;
 		(window.frame_top, window.frame_width) = (8, 24);
 	}
@@ -553,7 +553,7 @@ fn a_tick_finds_its_timer() {
 		regions.owner = Some(w);
 		regions.background = 0x1234;
 		let timer = &mut regions.timer;
-		timer.method = Some(TimerMethod::region_map_timer);
+		timer.method = Some(TimerMethod::RegionMapTimer);
 		timer.first_argument = Word::Integer(0);
 		timer.second_argument = Word::Window(w);
 		timer.posted.set(1);
@@ -627,7 +627,7 @@ fn the_screen_is_made_through_the_sink() {
 	// The open roots take the screen's bounds as their clips.
 	let names = &mut Names::default();
 	let w = make(cx, names, "W");
-	cx.ui.windows.window_mut(w).style = Window::open_style;
+	cx.ui.windows.window_mut(w).style = Window::OPEN_STYLE;
 	window_register_root(cx, Some(w));
 	windows_refresh_clips(cx);
 	assert_eq!(cx.ui.windows.window(w).clip_area, rect(0, 0, 64, 48));
@@ -656,17 +656,17 @@ fn a_window_lives_through_its_base_slots() {
 
 	// A window not yet made does not open.
 	assert_eq!(crate::dispatch::open(cx, w, 0), 0);
-	assert_eq!(cx.ui.windows.window(w).style & Window::open_style, 0);
+	assert_eq!(cx.ui.windows.window(w).style & Window::OPEN_STYLE, 0);
 	assert_eq!(roots(cx), "now roots A W\n");
 
 	// Made, it opens through slot 0x4: shown, marked opened, raised to the
 	// front of the roots, and painted by the base's paint, which draws
 	// nothing.
-	cx.ui.windows.window_mut(w).style |= Window::made;
+	cx.ui.windows.window_mut(w).style |= Window::MADE;
 	assert_eq!(crate::dispatch::open(cx, w, 0), 0);
 	let window = cx.ui.windows.window(w);
-	assert_ne!(window.style & Window::open_style, 0);
-	assert_ne!(window.state & Window::opened, 0);
+	assert_ne!(window.style & Window::OPEN_STYLE, 0);
+	assert_ne!(window.state & Window::OPENED, 0);
 	assert_eq!(roots(cx), "now roots W A\n");
 	// Opening it again changes nothing.
 	assert_eq!(crate::dispatch::open(cx, w, 0), 0);
@@ -677,7 +677,7 @@ fn a_window_lives_through_its_base_slots() {
 	cx.ui.ui_defaults.input_holder = Some(w);
 	cx.ui.ui_defaults.hovered_window = Some(w);
 	assert_eq!(crate::dispatch::close(cx, w), 0);
-	assert_eq!(cx.ui.windows.window(w).style & Window::open_style, 0);
+	assert_eq!(cx.ui.windows.window(w).style & Window::OPEN_STYLE, 0);
 	assert_eq!(cx.ui.ui_defaults.input_holder, None);
 	assert_eq!(cx.ui.ui_defaults.hovered_window, None);
 	assert_eq!(roots(cx), "now roots W A\n");
@@ -692,7 +692,7 @@ fn a_window_lives_through_its_base_slots() {
 	assert!(cx.ui.windows.has_ended(w) && cx.ui.windows.contains(w));
 	assert_eq!(
 		cx.ui.windows.window(w).vtable,
-		civ3_base::vtable!(window_hooks_vtable)
+		civ3_base::vtable!(WINDOW_HOOKS_VTABLE)
 	);
 	crate::dispatch::delete_instance(cx, a, 1);
 	assert!(!cx.ui.windows.contains(a));

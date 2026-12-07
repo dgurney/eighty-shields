@@ -45,9 +45,9 @@ pub struct GamespyConnecting {
 }
 
 impl GamespyConnecting {
-	pub const size: u32 = 0xcec;
+	pub const SIZE: u32 = 0xcec;
 	/// The seconds it waits for the connect.
-	pub const timeout: i32 = 120;
+	pub const TIMEOUT: i32 = 120;
 }
 
 impl WindowClass for GamespyConnecting {

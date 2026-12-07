@@ -13,7 +13,7 @@ use civ3_game::state::{GameState, find_city, find_unit, scenario};
 use civ3_game::trade_net::TradeNet;
 use civ3_game::unit::Unit;
 
-use super::{building_named, city_name, city_xy, gold, named, owner, seed, type_named};
+use super::{SEED, building_named, city_name, city_xy, gold, named, owner, type_named};
 use crate::harness::{Harness, Record};
 
 pub fn test_garrison(h: &mut Harness) {
@@ -53,8 +53,8 @@ pub fn test_garrison(h: &mut Harness) {
 	// City production reads the shortfall at 0x0042bd50. The fleet
 	// uses 0x00435260 to decide whether to leave its harbour guarded.
 	let check = |h: &mut Harness, name: &str| {
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		let any = City::defenders_short(&mut h.gs, washington, -1);
 		let strong = City::defenders_short(&mut h.gs, washington, defender_type);
 		let enough = City::enough_defenders(&mut h.gs, washington) != 0;
@@ -129,8 +129,8 @@ pub fn test_worker_choices(h: &mut Harness) {
 			// Both passes compare weighted food, shields, and commerce via
 			// ftol at city_best_worker_tile (0x004362d0,
 			// `civ3_game::ai::ai_workers`).
-			h.set_game_rng(seed);
-			h.set_crt_rng(seed);
+			h.set_game_rng(SEED);
+			h.set_crt_rng(SEED);
 			let slot = City::best_worker_tile(&mut h.cx(), city, Some(worker), exact);
 			if slot > 0 {
 				choices += 1;
@@ -147,9 +147,9 @@ pub fn test_worker_choices(h: &mut Harness) {
 
 pub fn test_worker_pollution(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	const x: i32 = 25;
-	const y: i32 = 123;
-	let target = tile_at(&h.gs, x, y);
+	const X: i32 = 25;
+	const Y: i32 = 123;
+	let target = tile_at(&h.gs, X, Y);
 	let city = city_at(&h.gs, 26, 120);
 	h.require(
 		city.is_some_and(|c| named(&h.gs, c, "Washington") && owner(&h.gs, c) > 1),
@@ -200,22 +200,22 @@ pub fn test_worker_pollution(h: &mut Harness) {
 		"The debug creator can place a worker in Washington",
 	);
 	let worker = worker.unwrap();
-	let none_there = Player::workers_at(&mut h.gs, ruler, x, y) == 0;
+	let none_there = Player::workers_at(&mut h.gs, ruler, X, Y) == 0;
 	h.require(none_there, "No worker starts on the affected tile");
-	let pollution_slot = h.gs.scenario.map.neighbor_index(cx, cy, x, y, 21);
-	let order = City::instruct_worker(&mut h.cx(), city, x, y, 1, Some(worker));
+	let pollution_slot = h.gs.scenario.map.neighbor_index(cx, cy, X, Y, 21);
+	let order = City::instruct_worker(&mut h.cx(), city, X, Y, 1, Some(worker));
 	h.require(
-		order == WorkerJob::clear_damage + 2,
+		order == WorkerJob::CLEAR_DAMAGE + 2,
 		"The tile's original worker order is Clean Up Pollution",
 	);
 	let check = |h: &mut Harness, name: &str, candidate, expected_here: i32| {
-		let present = Player::workers_at(&mut h.gs, ruler, x, y);
+		let present = Player::workers_at(&mut h.gs, ruler, X, Y);
 		h.require(
 			present == expected_here,
 			"The original worker count includes those on the tile",
 		);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		let selected = City::best_worker_tile(&mut h.cx(), city, Some(candidate), 1);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
@@ -232,22 +232,22 @@ pub fn test_worker_pollution(h: &mut Harness) {
 	// The original skips a tile claimed by two workers unless the calling
 	// worker is already there or bound for it (0x004362d0, 0x0044a1c0).
 	check(h, "pollution_unclaimed", worker, 0);
-	let already_here = spawn(h, x, y);
+	let already_here = spawn(h, X, Y);
 	h.require(
 		already_here.is_some(),
 		"A worker can move to the polluted tile",
 	);
 	let already_here = already_here.unwrap();
 	check(h, "pollution_one_worker", worker, 1);
-	let third = spawn(h, x, y);
+	let third = spawn(h, X, Y);
 	h.require(third.is_some(), "Two workers can share the same tile");
 	check(h, "pollution_two_workers", worker, 2);
 	check(h, "pollution_worker_already_there", already_here, 2);
 }
 
 pub fn test_resource_roads(h: &mut Harness) {
-	const save: &str = "saves/rome_multiplayer.SAV";
-	h.load_save(save);
+	const SAVE: &str = "saves/rome_multiplayer.SAV";
+	h.load_save(SAVE);
 	let city = city_at(&h.gs, 48, 56);
 	h.require(
 		city.is_some_and(|c| named(&h.gs, c, "Washington")),
@@ -255,15 +255,15 @@ pub fn test_resource_roads(h: &mut Harness) {
 	);
 	let city = city.unwrap();
 	let owner_id = owner(&h.gs, city);
-	const x: i32 = 47;
-	const y: i32 = 57;
-	let target = tile_at(&h.gs, x, y);
+	const X: i32 = 47;
+	const Y: i32 = 57;
+	let target = tile_at(&h.gs, X, Y);
 	let resource =
 		h.gs.tiles[target].resource_visible_to(&h.gs, h.gs.players[owner_id as usize].id);
 	let ok = resource >= 0
 		&& scenario::resource(&h.gs, resource).is_tradable()
 		&& !City::has_resource(&mut h.gs, city, resource)
-		&& !TradeNet::tile_connected(&mut h.gs, city, x, y);
+		&& !TradeNet::tile_connected(&mut h.gs, city, X, Y);
 	h.require(
 		ok,
 		"The American resource is visible, tradable and unconnected",
@@ -296,18 +296,18 @@ pub fn test_resource_roads(h: &mut Harness) {
 	let (cx, cy) = city_xy(&h.gs, city);
 	let worker = spawn(h, cx, cy);
 	let mut work = Some(city);
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	let found = Unit::ai_work_resource_route(&mut h.cx(), worker, &mut work);
 	h.require(found, "The city worker finds the road job");
 	let w = &h.gs.units[worker];
 	h.require(
-		w.goto_x == x && w.goto_y == y,
+		w.goto_x == X && w.goto_y == Y,
 		"The road order leads to the unconnected resource",
 	);
 	let c = &h.gs.cities[city];
 	let r = Record::new()
-		.add("save", save)
+		.add("save", SAVE)
 		.add("city", city_name(&h.gs, city))
 		.add("cx", c.x)
 		.add("cy", c.y)
@@ -319,9 +319,9 @@ pub fn test_resource_roads(h: &mut Harness) {
 		.hex("crt_rng", h.crt_rng());
 	h.check("roads_from_the_city", r);
 
-	let at_resource = spawn(h, x, y);
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	let at_resource = spawn(h, X, Y);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	let duplicate = Unit::ai_work_resource_route(&mut h.cx(), at_resource, &mut work);
 	let u = &h.gs.units[at_resource];
 	let r = Record::new()
@@ -354,7 +354,7 @@ pub fn test_worker_terrain(h: &mut Harness) {
 		let kind = h.gs.tiles[tile_at(&h.gs, x, y)].terrain_type();
 		// The two passes of city_best_worker_tile use this comparison
 		// to choose between irrigation and mining (0x004362d0).
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let fast = City::prefers_irrigation(&mut h.cx(), city, x, y, kind, 0);
 		let exact = City::prefers_irrigation(&mut h.cx(), city, x, y, kind, 1);
 		let r = Record::new()
@@ -374,7 +374,7 @@ pub fn test_worker_terrain(h: &mut Harness) {
 		h.require(to >= 0, "The tile's TFRM rule supplies a terrain change");
 		// city_instruct_worker (0x00435ba0) tests this comparison
 		// before choosing a job that changes the terrain.
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let fast = City::terraform_pays(&mut h.gs, city, x, y, kind, to, false);
 		let exact = City::terraform_pays(&mut h.gs, city, x, y, kind, to, true);
 		let r = Record::new()
@@ -400,12 +400,12 @@ pub fn test_production_choice(h: &mut Harness) {
 		// Each rival uses the city's actual improvements, strategic resources,
 		// and buildable types (`civ3_game::ai::ai_production`,
 		// city_ai_choose_production).
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		let mut order = CityOrder::default();
 		City::choose_production(&mut h.cx(), city, &mut order);
 		let r#type = order.r#type;
-		let choice = if r#type == City::nothing {
+		let choice = if r#type == City::NOTHING {
 			-1
 		} else {
 			order.id
@@ -418,7 +418,7 @@ pub fn test_production_choice(h: &mut Harness) {
 			.hex("crt_rng", h.crt_rng());
 		h.check(format!("rival_city_{id}"), r);
 
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let attacker = City::best_attacker(&mut h.gs, city);
 		let defender = City::best_defender(&mut h.gs, city, 0, 0);
 		let ship = City::best_warship(&mut h.gs, city);
@@ -484,8 +484,8 @@ pub fn test_power_plant_replacement(h: &mut Harness) {
 				+ i64::from(gs.players[owner_id as usize].gold_rest)
 		};
 		let before = treasury(&h.gs);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		// The AI's city upkeep calls the replacement-sale slot (0x00433d40).
 		City::sell_replaced(&mut h.cx(), city);
 		let r = Record::new()
@@ -494,7 +494,7 @@ pub fn test_power_plant_replacement(h: &mut Harness) {
 			.add("has_hydro", City::has_improvement(&h.gs, city, hydro, true))
 			.add(
 				"net_shields",
-				h.gs.cities[city].yields[City::shields_net as usize],
+				h.gs.cities[city].yields[City::SHIELDS_NET as usize],
 			)
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
@@ -518,7 +518,7 @@ pub fn test_unit_treasury_value(h: &mut Harness) {
 	let mut order = CityOrder::default();
 	City::cheapest_defender_order(&mut h.gs, city, &mut order);
 	h.require(
-		order.r#type == City::unit,
+		order.r#type == City::UNIT,
 		"Saved city can build a defender",
 	);
 	let choice = order.id;
@@ -539,7 +539,7 @@ pub fn test_unit_treasury_value(h: &mut Harness) {
 	// setter to the three reachable bands using the same buildable unit.
 	for g in [cost, 2 * cost, 4 * cost] {
 		h.gs.players[owner_id as usize].set_treasury(g);
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let value = City::unit_value(&mut h.gs, city, choice);
 		let r = Record::new()
 			.add("unit", choice)
@@ -551,10 +551,10 @@ pub fn test_unit_treasury_value(h: &mut Harness) {
 }
 
 pub fn test_ai_rush_unit(h: &mut Harness) {
-	const save: &str = "saves/xerxes_espionage.SAV";
-	h.load_save(save);
-	const id: i32 = 39;
-	let city = find_city(&h.gs, id);
+	const SAVE: &str = "saves/xerxes_espionage.SAV";
+	h.load_save(SAVE);
+	const ID: i32 = 39;
+	let city = find_city(&h.gs, ID);
 	h.require(
 		city.is_some_and(|c| {
 			named(&h.gs, c, "Tsingtao")
@@ -566,29 +566,29 @@ pub fn test_ai_rush_unit(h: &mut Harness) {
 	let ruler = owner(&h.gs, city);
 	let government = h.gs.players[ruler as usize].government;
 	h.require(
-		scenario::government(&h.gs, government).hurrying == Government::paid,
+		scenario::government(&h.gs, government).hurrying == Government::PAID,
 		"The government hurries with gold",
 	);
 	let before = h.gs.cities[city].shields;
 	h.require(
-		before > 0 && h.gs.cities[city].order.r#type == City::unit,
+		before > 0 && h.gs.cities[city].order.r#type == City::UNIT,
 		"Tsingtao already has shields toward a unit",
 	);
 	// The trade transfer (0x004c2350) can fund the AI's treasury.
 	// When an AI declares war (0x00448790), its cities use the
 	// production-and-hurry slot (0x00436a10).
-	const standing_gold: i32 = 3000;
-	h.gs.players[ruler as usize].set_treasury(standing_gold);
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	const STANDING_GOLD: i32 = 3000;
+	h.gs.players[ruler as usize].set_treasury(STANDING_GOLD);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	City::rush_unit(&mut h.cx(), city);
-	let spent = standing_gold - gold(&h.gs, ruler);
+	let spent = STANDING_GOLD - gold(&h.gs, ruler);
 	let p = &h.gs.players[ruler as usize];
 	let c = &h.gs.cities[city];
 	let r = Record::new()
-		.add("save", save)
+		.add("save", SAVE)
 		.add("city", city_name(&h.gs, city))
-		.add("id", id)
+		.add("id", ID)
 		.add("owner", p.id)
 		.add("cities", p.city_count)
 		.add("unit_type", c.order.id)
@@ -607,7 +607,7 @@ pub fn test_rush_interest_reserve(h: &mut Harness) {
 		h.require(
 			city.is_some_and(|c| {
 				let city = &h.gs.cities[c];
-				named(&h.gs, c, "Tsingtao") && city.shields > 0 && city.order.r#type == City::unit
+				named(&h.gs, c, "Tsingtao") && city.shields > 0 && city.order.r#type == City::UNIT
 			}),
 			"Tsingtao starts producing a unit",
 		);
@@ -617,14 +617,14 @@ pub fn test_rush_interest_reserve(h: &mut Harness) {
 		let government = h.gs.players[ruler as usize].government;
 		h.require(
 			capital.is_some()
-				&& scenario::government(&h.gs, government).hurrying == Government::paid,
+				&& scenario::government(&h.gs, government).hurrying == Government::PAID,
 			"The ruler has a capital and pays gold to hurry",
 		);
 		let capital = capital.unwrap();
 		let building = building_named(&h.gs, "Wall Street");
 		h.require(building >= 0, "The standard rules contain Wall Street");
 		let interest_wonders = |gs: &GameState| {
-			Player::count_wonders_with_small_flag(gs, ruler, Building::treasury_interest, None)
+			Player::count_wonders_with_small_flag(gs, ruler, Building::TREASURY_INTEREST, None)
 		};
 		// The debug City Form's B command adds the improvement at 0x0041fd06.
 		if interest_wonders(&h.gs) == 0 {
@@ -639,8 +639,8 @@ pub fn test_rush_interest_reserve(h: &mut Harness) {
 		let reserve = h.gs.players[ruler as usize].city_count * 16 + 1000;
 		let balance = reserve + extra_gold;
 		h.gs.players[ruler as usize].set_treasury(balance);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		City::rush_unit(&mut h.cx(), city);
 		let spent = balance - gold(&h.gs, ruler);
 		let c = &h.gs.cities[city];
@@ -711,7 +711,7 @@ pub fn test_production_wonder(h: &mut Harness) {
 		let mut result = Record::new()
 			.add("city", city_id)
 			.add("shields", shields)
-			.add("shields_per_turn", c.yields[City::shields_net as usize])
+			.add("shields_per_turn", c.yields[City::SHIELDS_NET as usize])
 			.add("before_type", c.order.r#type)
 			.add("before_order", c.order.id);
 		if let Some(other) = other {
@@ -721,8 +721,8 @@ pub fn test_production_wonder(h: &mut Harness) {
 				.add("other_shields", other_shields)
 				.add("other_before", h.gs.cities[other].order.id);
 		}
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		City::take_wonder(&mut h.cx(), city);
 		let c = &h.gs.cities[city];
 		result = result

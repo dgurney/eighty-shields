@@ -3,7 +3,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::strings::write_decimal;
-use civ3_base::literals::source::{str_close_paren, str_dash_dash, str_open_paren, str_space};
+use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_DASH_DASH, STR_OPEN_PAREN, STR_SPACE};
 use civ3_base::text::cstr;
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::flc::SpriteRef;
@@ -27,7 +27,7 @@ use crate::main_screen::MainScreen;
 use crate::map::map_renderer::{
 	get_clip, screen, set_clip, tile_height, tile_width, with_engine_sprite,
 };
-use crate::source_literals::str_colon;
+use crate::source_literals::STR_COLON;
 use crate::state::UiCx;
 
 impl MainScreen {
@@ -48,7 +48,7 @@ impl MainScreen {
 		let (width, height, flags) = (map.width, map.height, map.wrap_flags);
 		let screen = cx.ui.windows.part::<MainScreen>(id);
 		let mut dx = (x as u32 - screen.screen_tile_left as u32) as i32;
-		if flags & civ3_game::map::Map::wraps_x != 0 {
+		if flags & civ3_game::map::Map::WRAPS_X != 0 {
 			if dx < 0 {
 				dx += width;
 			} else if dx >= width {
@@ -56,7 +56,7 @@ impl MainScreen {
 			}
 		}
 		let mut dy = (y as u32 - screen.screen_tile_top as u32) as i32;
-		if flags & civ3_game::map::Map::wraps_y != 0 {
+		if flags & civ3_game::map::Map::WRAPS_Y != 0 {
 			if dy < 0 {
 				dy += height;
 			} else if dy >= height {
@@ -158,11 +158,11 @@ impl MainScreen {
 					let class = civ3_game::state::scenario::unit_type(gs, r#type).unit_class;
 					if let Some(army) = Unit::containing_army(gs, u) {
 						bonus = Unit::fortification_bonus(gs, army);
-					} else if class == civ3_game::biq::unit_type::UnitType::land {
+					} else if class == civ3_game::biq::unit_type::UnitType::LAND {
 						let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 						let m = &gs.scenario.map;
 						let t = m.tile(gs, m.tile_index(ux, uy));
-						if gs.tiles[t].is_water() == 0 && gs.units[u].state == Unit::fortified {
+						if gs.tiles[t].is_water() == 0 && gs.units[u].state == Unit::FORTIFIED {
 							let used = gs.units[u].moves_used;
 							let left = Unit::max_move_points(gs, u) - used;
 							if clamp_int(left, 0, 9999) > 0 {
@@ -210,7 +210,7 @@ impl MainScreen {
 	/// cities, its size, its HUD icon and the trade icons above it, on
 	/// `surface` (the screen's own where none), unless the advisors show.
 	pub fn draw_city_hud(cx: &mut UiCx<'_>, id: WindowId, surface: Option<SurfaceAt>) {
-		const never: i32 = 9999;
+		const NEVER: i32 = 9999;
 		let target = surface.unwrap_or(SurfaceAt::Form(id));
 		let advisors = cx.ui.advisors.id;
 		if Window::shown(cx, advisors) != 0 {
@@ -231,7 +231,7 @@ impl MainScreen {
 		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
 		// 0xb4) for each, even for black, which answers 0 (jgl's
 		// SurfaceFormat).
-		const white: u32 = 0x8000_7fff;
+		const WHITE: u32 = 0x8000_7fff;
 		let style = |cx: &mut UiCx<'_>, color: u32| {
 			cx.with_surface(target, |_, s| s.set_style0(color, 0xffff_ffff, 2, 2));
 		};
@@ -265,8 +265,8 @@ impl MainScreen {
 			}
 		};
 		let number = |to: &mut FixedString<256>, v: i32| {
-			if v == never {
-				to.append(str_dash_dash);
+			if v == NEVER {
+				to.append(STR_DASH_DASH);
 			} else {
 				let mut digits = [0u8; 12];
 				write_decimal(&mut digits, v);
@@ -312,11 +312,11 @@ impl MainScreen {
 			let mut name_line = FixedString::<256>::new();
 			name_line.append(cx.gs.cities[city].name.view());
 			if cx.gs.game.preferences & 0x0020_0000 != 0 {
-				name_line.append(str_space.get());
-				name_line.append(str_open_paren.get());
+				name_line.append(STR_SPACE.get());
+				name_line.append(STR_OPEN_PAREN.get());
 				let adjective = Player::civ_adjective(cx.gs, owner_index);
 				name_line.append(cstr::view(&adjective));
-				name_line.append(str_close_paren.get());
+				name_line.append(STR_CLOSE_PAREN.get());
 			}
 			// The turns it takes to grow and its production, of the
 			// player's own cities or with the debug bits' 8, which a
@@ -332,11 +332,11 @@ impl MainScreen {
 			let mut order_line = FixedString::<256>::new();
 			let mut width;
 			if own {
-				name_line.append(str_space.get());
-				name_line.append(str_colon);
-				let surplus = cx.gs.cities[city].yields[City::food_surplus as usize];
+				name_line.append(STR_SPACE.get());
+				name_line.append(STR_COLON);
+				let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 				if surplus <= 0 {
-					growth = never;
+					growth = NEVER;
 				} else {
 					let factor = Player::food_cost_factor(cx.gs, owner_index, false) as u32;
 					let food = cx.gs.cities[city].food as u32;
@@ -349,7 +349,7 @@ impl MainScreen {
 					}
 					if growth == 0 {
 						growth = if City::requires_improvement_to_grow(cx.gs, city) != -1 {
-							never
+							NEVER
 						} else {
 							1
 						};
@@ -365,8 +365,8 @@ impl MainScreen {
 					order.r#type = t;
 					order.id = o;
 				}
-				if order.r#type == City::improvement || order.r#type == City::unit {
-					let name = if order.r#type == City::improvement {
+				if order.r#type == City::IMPROVEMENT || order.r#type == City::UNIT {
+					let name = if order.r#type == City::IMPROVEMENT {
 						civ3_game::state::scenario::building(cx.gs, order.id)
 							.name
 							.view()
@@ -378,8 +378,8 @@ impl MainScreen {
 							.to_vec()
 					};
 					order_line.append(&name);
-					order_line.append(str_space.get());
-					order_line.append(str_colon);
+					order_line.append(STR_SPACE.get());
+					order_line.append(STR_COLON);
 					let turns = City::order_turns(cx.gs, city, &mut order, true);
 					number(&mut order_line, turns);
 				}
@@ -426,7 +426,7 @@ impl MainScreen {
 			// The name on black, over a band of the owner's colour and the
 			// production's box.
 			let mut name_box = rect(left, right, top(0), top(0xa));
-			style(cx, white);
+			style(cx, WHITE);
 			tint(cx, &name_box, 0x8000_0000, 0x32);
 			draw_text(cx, name_line.view(), &mut name_box);
 			let band = rect(left, right, top(0xa), top(0xb));
@@ -447,8 +447,8 @@ impl MainScreen {
 						(b.top - 1) as u32,
 						(b.right - 1) as u32,
 						b.bottom as u32,
-						white,
-						white,
+						WHITE,
+						WHITE,
 					);
 				});
 			};
@@ -457,7 +457,7 @@ impl MainScreen {
 				if governor & 0x10 != 0 {
 					governor_frame(cx, &order_box);
 				}
-				style(cx, white);
+				style(cx, WHITE);
 				draw_text(cx, order_line.view(), &mut order_box);
 			}
 			// Its size, shadowed, in the colour of its growth.
@@ -475,15 +475,15 @@ impl MainScreen {
 				if governor & 1 != 0 {
 					governor_frame(cx, &size_box);
 				}
-				if growth != never {
-					style(cx, white);
-				} else if cx.gs.cities[city].yields[City::food_surplus as usize] < 0 {
+				if growth != NEVER {
+					style(cx, WHITE);
+				} else if cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] < 0 {
 					style(cx, 0x8000_7c00);
 				} else {
 					style(cx, 0x8000_7fe0);
 				}
 			} else {
-				style(cx, white);
+				style(cx, WHITE);
 			}
 			draw_text(cx, size_text.view(), &mut size_box);
 			if icon {
@@ -530,7 +530,7 @@ impl MainScreen {
 				icon_at(cx, sprite, off + w + sx - 0x19, y);
 			}
 		}
-		cx.with_surface(target, |_, s| s.set_style0(white, 0x8000_0000, 1, 1));
+		cx.with_surface(target, |_, s| s.set_style0(WHITE, 0x8000_0000, 1, 1));
 		let map_font = cx.ui.windows.part::<MainScreen>(id).map_font;
 		font(cx, map_font);
 		set_clip(cx, target, Some(&clip));

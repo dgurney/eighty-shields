@@ -17,7 +17,7 @@ use crate::city::{City, CityRef};
 use crate::map::map::{direction_of_offset, neighbor_offset};
 use crate::map::occupancy::occupier_at;
 use crate::map::{Map, TileRef};
-use crate::map_queries::{colony_block, lake_tiles};
+use crate::map_queries::{LAKE_TILES, colony_block};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::state::{GameState, find_unit, player, scenario};
@@ -55,8 +55,8 @@ fn wrap_once(wraps: bool, size: i32, v: i32) -> i32 {
 fn wrapped(map: &Map, x: i32, y: i32, d: Place) -> Place {
 	let wraps = map.wrap_flags;
 	Place {
-		x: wrap_once(wraps & Map::wraps_x != 0, map.width, x + d.x),
-		y: wrap_once(wraps & Map::wraps_y != 0, map.height, y + d.y),
+		x: wrap_once(wraps & Map::WRAPS_X != 0, map.width, x + d.x),
+		y: wrap_once(wraps & Map::WRAPS_Y != 0, map.height, y + d.y),
 	}
 }
 
@@ -110,12 +110,12 @@ fn any_within(gs: &GameState, x: i32, y: i32, count: i32, test: impl Fn(TileRef)
 
 // The slope that parts a direction from its diagonals (0.41421, about tan
 // 22.5 degrees).
-const direction_octant: f64 = 0.41421;
+const DIRECTION_OCTANT: f64 = 0.41421;
 
 /// The direction of (dx, dy2 / 2) where both are positive: east-ish (2), its
 /// diagonal (3) or south-ish (4) for dx and dy2 = 2 dy.
 fn octant_of(dx: i32, dy2: i32, steep: i32, flat: i32, diagonal: i32) -> i32 {
-	let octant = direction_octant;
+	let octant = DIRECTION_OCTANT;
 	if f64::from(dy2) * octant > f64::from(dx) {
 		return steep;
 	}
@@ -144,31 +144,31 @@ impl Map {
 		let t = &gs.tiles[tile];
 		let resource = t.get_resource();
 		let mut good_at = None;
-		Map::scenario_record(gs, Resource::tag, resource, Some(&mut good_at));
+		Map::scenario_record(gs, Resource::TAG, resource, Some(&mut good_at));
 		let tradable = good_at.is_some_and(|good| scenario::resource(gs, good).is_tradable());
 		if !tradable {
-			return colony_block::colony_no_resource;
+			return colony_block::COLONY_NO_RESOURCE;
 		}
 		if t.has_city() {
-			return colony_block::colony_taken;
+			return colony_block::COLONY_TAKEN;
 		}
 		if colonies && t.has_colony() {
-			return colony_block::colony_taken;
+			return colony_block::COLONY_TAKEN;
 		}
 		if t.has_camp(0) != 0 {
-			return colony_block::colony_taken;
+			return colony_block::COLONY_TAKEN;
 		}
 		let r#type = t.terrain_type();
 		let mut terrain_at = None;
-		Map::scenario_record(gs, Terrain::tag, r#type, Some(&mut terrain_at));
+		Map::scenario_record(gs, Terrain::TAG, r#type, Some(&mut terrain_at));
 		let terrain = terrain_at.expect("a TERR record of a tile's terrain");
 		if scenario::terrain(gs, terrain).allow_colonies != 0 {
-			return colony_block::colony_ok;
+			return colony_block::COLONY_OK;
 		}
 		if t.is_water() != 0 {
-			colony_block::colony_water
+			colony_block::COLONY_WATER
 		} else {
-			colony_block::colony_terrain
+			colony_block::COLONY_TERRAIN
 		}
 	}
 
@@ -189,7 +189,7 @@ impl Map {
 			if !neighbor(map, x, y, offset_of(n), &mut q) || !is_water(gs, tile_xy(gs, q.x, q.y)) {
 				continue;
 			}
-			if tile_count_of(gs, landmass_of(gs, tile_xy(gs, q.x, q.y))) <= lake_tiles {
+			if tile_count_of(gs, landmass_of(gs, tile_xy(gs, q.x, q.y))) <= LAKE_TILES {
 				return 1;
 			}
 		}
@@ -212,19 +212,19 @@ impl Map {
 		}
 		let t = &gs.tiles[game_tile(gs, x, y)];
 		if t.resource == -1 {
-			return colony_block::colony_no_resource;
+			return colony_block::COLONY_NO_RESOURCE;
 		}
 		if !Player::has_tech(gs, player, scenario::resource(gs, t.resource).required_tech) {
-			return colony_block::colony_no_resource;
+			return colony_block::COLONY_NO_RESOURCE;
 		}
 		if t.resource == -1 {
-			return colony_block::colony_no_resource;
+			return colony_block::COLONY_NO_RESOURCE;
 		}
 		if !scenario::resource(gs, t.resource).is_tradable() {
-			return colony_block::colony_no_resource;
+			return colony_block::COLONY_NO_RESOURCE;
 		}
 		if gs.tiles[tile_xy(gs, x, y)].get_territory() != 0 {
-			return colony_block::colony_territory;
+			return colony_block::COLONY_TERRITORY;
 		}
 		site
 	}
@@ -324,8 +324,8 @@ impl Map {
 					let d = offset_of(best);
 					let here = tile_count_of(gs, landmass_of(gs, game_tile(gs, q.x, q.y)));
 					let wraps = map.wrap_flags;
-					let by = wrap_once(wraps & Map::wraps_y != 0, map.height, d.y + y);
-					let bx = wrap_once(wraps & Map::wraps_x != 0, map.width, d.x + x);
+					let by = wrap_once(wraps & Map::WRAPS_Y != 0, map.height, d.y + y);
+					let bx = wrap_once(wraps & Map::WRAPS_X != 0, map.width, d.x + x);
 					if here > tile_count_of(gs, landmass_of(gs, game_tile(gs, bx, by))) {
 						*direction = n;
 					}
@@ -381,10 +381,10 @@ pub fn direction(gs: &GameState, dx: i32, dy: i32) -> i32 {
 	let wraps = map.wrap_flags;
 	let mut dx = dx;
 	let mut dy = dy;
-	if wraps & Map::wraps_x != 0 {
+	if wraps & Map::WRAPS_X != 0 {
 		dx = around(dx, map.width);
 	}
-	if wraps & Map::wraps_y != 0 {
+	if wraps & Map::WRAPS_Y != 0 {
 		dy = around(dy, map.height);
 	}
 	let dy2 = dy + dy;
@@ -421,13 +421,13 @@ pub fn nearest_city(
 	seen_by: i32,
 	exclude: Option<CityRef>,
 ) -> Option<CityRef> {
-	const none: i32 = 0x7fff_ffff;
-	const farthest: i32 = 9999;
-	const network_cleared: u32 = 0x0c;
-	const reveal_all: u32 = 0x08;
-	gs.nearest_city_distance = none;
-	gs.nearest_city_steps = none;
-	let mut best_distance = farthest;
+	const NONE: i32 = 0x7fff_ffff;
+	const FARTHEST: i32 = 9999;
+	const NETWORK_CLEARED: u32 = 0x0c;
+	const REVEAL_ALL: u32 = 0x08;
+	gs.nearest_city_distance = NONE;
+	gs.nearest_city_steps = NONE;
+	let mut best_distance = FARTHEST;
 	let mut best: Option<CityRef> = None;
 	let mut i = 0;
 	while i <= gs.city_list.last {
@@ -458,9 +458,9 @@ pub fn nearest_city(
 		}
 		if seen_by >= 0 {
 			if is_multiplayer(gs) {
-				gs.game.debug_bits &= !network_cleared;
+				gs.game.debug_bits &= !NETWORK_CLEARED;
 			}
-			if gs.game.debug_bits & reveal_all != reveal_all {
+			if gs.game.debug_bits & REVEAL_ALL != REVEAL_ALL {
 				let t = crate::state::map::tile_at(gs, city_x, city_y);
 				let seer = player(gs, seen_by as u32 & 0xff).id as u32;
 				if gs.tiles[t].explored & 1u32 << (seer & 31) == 0 {
@@ -491,8 +491,8 @@ pub fn nearest_city(
 		if wrapped && d > size / 2 { size - d } else { d }
 	};
 	let c = &gs.cities[best_city];
-	gs.nearest_city_steps = (span(wraps & Map::wraps_x != 0, map.width, x, i32::from(c.x))
-		+ span(wraps & Map::wraps_y != 0, map.height, y, i32::from(c.y)))
+	gs.nearest_city_steps = (span(wraps & Map::WRAPS_X != 0, map.width, x, i32::from(c.x))
+		+ span(wraps & Map::WRAPS_Y != 0, map.height, y, i32::from(c.y)))
 		/ 2;
 	best
 }
@@ -538,12 +538,12 @@ pub fn military_owner_at(gs: &mut GameState, x: i32, y: i32, player: i32, by_sig
 		// weapon's ability, a cruise missile's or not.
 		let bombards = |gs: &GameState, missile: bool| {
 			scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0
-				&& Unit::has_ability(gs, u, UnitType::cruise_missile as i32) == missile
+				&& Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32) == missile
 		};
 		let military = Unit::attack_strength(gs, u) > 0
 			|| Unit::defence_strength(gs, u) > 0
 			|| bombards(gs, false)
-			|| Unit::has_ability(gs, u, UnitType::nuclear as i32)
+			|| Unit::has_ability(gs, u, UnitType::NUCLEAR as i32)
 			|| bombards(gs, true);
 		if !military {
 			return false;
@@ -552,7 +552,7 @@ pub fn military_owner_at(gs: &mut GameState, x: i32, y: i32, player: i32, by_sig
 			return false;
 		}
 		let unit_owner = gs.units[u].owner;
-		if Unit::has_ability(gs, u, UnitType::hidden_nationality as i32)
+		if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
 			&& player != -1
 			&& player != 0
 			&& player != unit_owner
@@ -603,8 +603,8 @@ pub fn tile_defended(gs: &mut GameState, x: i32, y: i32, weak_land: bool, weak_s
 			&& defends
 		{
 			let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-			let skip = (class == UnitType::land && !weak_land && !strong(gs, u))
-				|| (scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::sea
+			let skip = (class == UnitType::LAND && !weak_land && !strong(gs, u))
+				|| (scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::SEA
 					&& !weak_sea
 					&& !strong(gs, u));
 			if !skip {

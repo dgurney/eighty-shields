@@ -86,7 +86,7 @@ pub struct Spaceship {
 }
 
 impl Spaceship {
-	pub const size: u32 = 0xe58;
+	pub const SIZE: u32 = 0xe58;
 }
 
 impl WindowClass for Spaceship {

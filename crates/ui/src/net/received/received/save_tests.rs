@@ -11,8 +11,8 @@ use civ3_core::hash::{FNV_BASIS, fnv1a64};
 use crate::city::saved_games::{children, load, report};
 use crate::state::UiCx;
 
-const save: &str = "rome_multiplayer.SAV";
-const variable: &str = "CIV3R_RECEIVED_CHILD_SAVE";
+const SAVE: &str = "rome_multiplayer.SAV";
+const VARIABLE: &str = "CIV3R_RECEIVED_CHILD_SAVE";
 
 /// A message of `kind` and `size`, its head's other fields zero, with
 /// `fields` at their offsets.
@@ -196,7 +196,7 @@ fn digest(lines: &[String]) -> u64 {
 
 /// A child's run of the messages on its save.
 fn run_child(install: &std::path::Path) {
-	let mut loaded = load(install, save, |_| {}, |_| {});
+	let mut loaded = load(install, SAVE, |_| {}, |_| {});
 	let mut cx = loaded.cx();
 	cx.gs.game.random.state = 1;
 	cx.es.rand.srand(1);
@@ -230,14 +230,14 @@ fn handlers_change_a_save_as_the_cpp_port() {
 		return;
 	};
 	let install = std::path::PathBuf::from(install);
-	if std::env::var_os(variable).is_some() {
+	if std::env::var_os(VARIABLE).is_some() {
 		run_child(&install);
 		return;
 	}
 	let lines = children(
 		"net::received::received::save_tests::handlers_change_a_save_as_the_cpp_port",
-		variable,
-		&[save],
+		VARIABLE,
+		&[SAVE],
 	);
 	let expected: Vec<&str> = include_str!("save_tests/expected.txt").lines().collect();
 	let actual: Vec<&str> = lines

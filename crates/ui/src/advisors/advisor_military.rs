@@ -78,8 +78,8 @@ impl MilitaryAdvisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(military_advisor_vtable),
-			civ3_base::vtable!(military_advisor_part_vtable),
+			civ3_base::vtable!(MILITARY_ADVISOR_VTABLE),
+			civ3_base::vtable!(MILITARY_ADVISOR_PART_VTABLE),
 		);
 		let (buttons, bars) = screen(cx, id).held_windows();
 		for button in buttons {
@@ -117,8 +117,8 @@ impl MilitaryAdvisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(military_advisor_vtable),
-			civ3_base::vtable!(military_advisor_part_vtable),
+			civ3_base::vtable!(MILITARY_ADVISOR_VTABLE),
+			civ3_base::vtable!(MILITARY_ADVISOR_PART_VTABLE),
 		);
 		let (buttons, bars) = screen(cx, id).held_windows();
 		for bar in bars.into_iter().rev() {

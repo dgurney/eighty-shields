@@ -1,15 +1,13 @@
 //! The rules' tests that run against the real interface: the rule-test
 //! groups engine, files, jgl, network, remaining, ui_lists,
 //! ui_misc and ui_screens, and the cases of the game's groups that drive a
-//! screen (`civ3_game::testing::rules::app_cases`), each checked against
+//! screen (`civ3_game::testing::rules::APP_CASES`), each checked against
 //! the committed expected outputs
 //! (`crates/game/tests/rules/expected/<group>.txt`), with the harness that
 //! the game's rule tests share (`civ3_game::testing::rules`, which
 //! describes the shards and the variables that select and repeat tests).
 //! Each shard starts the game with the interface installed (`harness`).
 #![forbid(unsafe_code)]
-// Names keep the original symbols' spelling.
-#![allow(non_camel_case_types, non_upper_case_globals, non_snake_case)]
 // Functions keep the original parameters.
 #![allow(clippy::too_many_arguments)]
 

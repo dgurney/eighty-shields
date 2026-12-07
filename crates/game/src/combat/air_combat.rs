@@ -7,10 +7,10 @@ use crate::state::{Cx, GameState, player};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	pub const str_air_intercept_failure: &[u8] = b"AIRINTERCEPTFAILURE";
-	pub const str_air_intercept_success: &[u8] = b"AIRINTERCEPTSUCCESS";
-	pub const str_air_intercepted: &[u8] = b"AIRINTERCEPTED";
-	pub const str_air_interceptor_destroyed: &[u8] = b"AIRINTERCEPTORDESTROYED";
+	pub const STR_AIR_INTERCEPT_FAILURE: &[u8] = b"AIRINTERCEPTFAILURE";
+	pub const STR_AIR_INTERCEPT_SUCCESS: &[u8] = b"AIRINTERCEPTSUCCESS";
+	pub const STR_AIR_INTERCEPTED: &[u8] = b"AIRINTERCEPTED";
+	pub const STR_AIR_INTERCEPTOR_DESTROYED: &[u8] = b"AIRINTERCEPTORDESTROYED";
 }
 
 use source_literals::*;
@@ -160,16 +160,16 @@ impl Fighter {
 		let mut shown = interceptor;
 		if cx.gs.units[interceptor].owner == screen {
 			message = Some(if won {
-				str_air_intercept_success
+				STR_AIR_INTERCEPT_SUCCESS
 			} else {
-				str_air_intercept_failure
+				STR_AIR_INTERCEPT_FAILURE
 			});
 		} else if cx.gs.units[bomber].owner == screen {
 			shown = bomber;
 			message = Some(if won {
-				str_air_intercepted
+				STR_AIR_INTERCEPTED
 			} else {
-				str_air_interceptor_destroyed
+				STR_AIR_INTERCEPTOR_DESTROYED
 			});
 		}
 		if let Some(message) = message {

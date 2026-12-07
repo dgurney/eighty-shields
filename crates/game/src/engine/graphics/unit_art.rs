@@ -27,10 +27,10 @@ use crate::unit::{Unit, UnitRef};
 /// interface's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnimationAt {
-	unit(UnitRef),
-	tile_effect(TileEffectRef),
-	city(CityRef),
-	engine(AnimationRef),
+	Unit(UnitRef),
+	TileEffect(TileEffectRef),
+	City(CityRef),
+	Engine(AnimationRef),
 }
 
 /// The scenario's search (`Scenario::resolve`) as the engine's INI reader
@@ -68,10 +68,10 @@ fn with_animation<R>(
 	f: impl FnOnce(&mut Animation, &mut EngineState) -> R,
 ) -> R {
 	match at {
-		AnimationAt::unit(u) => f(&mut gs.units[u].animation, es),
-		AnimationAt::tile_effect(e) => f(&mut gs.tile_effect_arena[e].animation, es),
-		AnimationAt::city(c) => f(&mut gs.cities[c].animation, es),
-		AnimationAt::engine(h) => {
+		AnimationAt::Unit(u) => f(&mut gs.units[u].animation, es),
+		AnimationAt::TileEffect(e) => f(&mut gs.tile_effect_arena[e].animation, es),
+		AnimationAt::City(c) => f(&mut gs.cities[c].animation, es),
+		AnimationAt::Engine(h) => {
 			let mut a = std::mem::take(&mut es.animations[h]);
 			let r = f(&mut a, es);
 			es.animations[h] = a;
@@ -242,7 +242,7 @@ impl UnitArtRules for UnitArt {
 	}
 
 	fn clear_worker_animation(gs: &mut GameState, unit: UnitRef) {
-		gs.units[unit].animation.queued_kind = Animation::idle;
+		gs.units[unit].animation.queued_kind = Animation::IDLE;
 	}
 
 	fn refresh(es: &mut EngineState) {
@@ -302,7 +302,7 @@ impl UnitArtRules for UnitArt {
 		UnitArt::load_animation(
 			cx,
 			path.view(),
-			AnimationAt::unit(unit),
+			AnimationAt::Unit(unit),
 			owner,
 			0xffff_ffff,
 			1,
@@ -327,27 +327,27 @@ pub fn player_fortify_unit_animations(cx: &mut Cx<'_>, player: i32) {
 		if owner == cx.ui.screen_player() || owner != player {
 			continue;
 		}
-		if cx.gs.units[u].state != Unit::fortified {
+		if cx.gs.units[u].state != Unit::FORTIFIED {
 			continue;
 		}
 		let art = unit_art_of(cx.gs, u);
-		if cx.es.unit_type_arts[art].has(Animation::fortify as u32) as u8 == 0 {
+		if cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) as u8 == 0 {
 			continue;
 		}
 		let held = cx.gs.units[u].unknown_24d != 0;
 		let a = &mut cx.gs.units[u].animation;
-		if a.kind == Animation::fortify {
+		if a.kind == Animation::FORTIFY {
 			continue;
 		}
 		if held {
 			a.direction = 3;
-			a.queued_kind = Animation::fortify;
+			a.queued_kind = Animation::FORTIFY;
 			continue;
 		}
 		a.playing_direction = 3;
-		a.kind = Animation::fortify;
+		a.kind = Animation::FORTIFY;
 		let info = a.info.expect("a unit's animation has its art");
-		a.frame = cx.es.unit_type_arts[info].frame_count(Animation::fortify) - 1;
+		a.frame = cx.es.unit_type_arts[info].frame_count(Animation::FORTIFY) - 1;
 		a.queued_kind = 0;
 	}
 }
@@ -372,15 +372,15 @@ pub fn player_reset_unit_animations(cx: &mut Cx<'_>, player: i32) {
 		}
 		let held = cx.gs.units[u].unknown_24d != 0;
 		let a = &mut cx.gs.units[u].animation;
-		if a.kind != Animation::fortify {
+		if a.kind != Animation::FORTIFY {
 			continue;
 		}
 		if held {
-			a.queued_kind = Animation::idle;
+			a.queued_kind = Animation::IDLE;
 			queued = true;
 			continue;
 		}
-		a.kind = Animation::idle;
+		a.kind = Animation::IDLE;
 		a.holds_last_frame = 0;
 		a.frame = 1;
 		a.queued_kind = 0;
@@ -406,14 +406,14 @@ pub fn units_set_animations(cx: &mut Cx<'_>) {
 		};
 		id += 1;
 		let art = unit_art_of(cx.gs, u);
-		if cx.gs.units[u].state == Unit::fortified
-			&& cx.es.unit_type_arts[art].has(Animation::fortify as u32) as u8 != 0
+		if cx.gs.units[u].state == Unit::FORTIFIED
+			&& cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) as u8 != 0
 			&& Unit::containing_army(cx.gs, u).is_none()
 		{
 			let a = &mut cx.gs.units[u].animation;
-			a.kind = Animation::fortify;
+			a.kind = Animation::FORTIFY;
 			let info = a.info.expect("a unit's animation has its art");
-			a.frame = cx.es.unit_type_arts[info].frame_count(Animation::fortify) - 1;
+			a.frame = cx.es.unit_type_arts[info].frame_count(Animation::FORTIFY) - 1;
 			a.queued_kind = 0;
 			continue;
 		}
@@ -609,7 +609,7 @@ mod tests {
 			UnitArt::load_animation(
 				&mut cx,
 				path,
-				AnimationAt::engine(a),
+				AnimationAt::Engine(a),
 				0,
 				0xffff_ffff,
 				1,
@@ -647,7 +647,7 @@ mod tests {
 		UnitArt::load_animation(
 			&mut cx,
 			&paths[0],
-			AnimationAt::engine(again),
+			AnimationAt::Engine(again),
 			0,
 			0xffff_ffff,
 			1,

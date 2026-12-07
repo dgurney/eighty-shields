@@ -7,7 +7,7 @@
 //! nothing reads after, as do the order's type and id that the sale asks of
 //! the city.
 
-use civ3_base::literals::source::{str_gcon_treasury, str_maintshort};
+use civ3_base::literals::source::{STR_GCON_TREASURY, STR_MAINTSHORT};
 use civ3_base::x86::{bit, checked_div};
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -22,38 +22,38 @@ use crate::map::{Map, Tile, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::replay::Replay;
-use crate::source_literals::{str_facility_destroyed, str_resistanceends};
+use crate::source_literals::{STR_FACILITY_DESTROYED, STR_RESISTANCEENDS};
 use crate::state::{Cx, GameState, find_city, find_unit, map, scenario};
 use crate::trade_net::TradeNet;
 use crate::unit::Unit;
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The tiles of a city's area (neighbor_offset's first 21), and the
 // features' bit of a tile in one (Tile::Flags' 2) [guess: what it means].
-const area_tiles: i32 = 21;
-const features: i32 = 2;
-const area_feature: u32 = 0x20000;
+const AREA_TILES: i32 = 21;
+const FEATURES: i32 = 2;
+const AREA_FEATURE: u32 = 0x20000;
 // The overlays a razed city's tile loses: the road, and the railroad,
 // where its owner lacks their worker jobs' techs; and all the overlays a
 // city keeps.
-const overlays: i32 = 0;
-const road: u32 = 1;
-const railroad: u32 = 2;
-const city_overlays: u32 = 0x1000_001f;
-const road_job: i32 = 3;
-const railroad_job: i32 = 4;
+const OVERLAYS: i32 = 0;
+const ROAD: u32 = 1;
+const RAILROAD: u32 = 2;
+const CITY_OVERLAYS: u32 = 0x1000_001f;
+const ROAD_JOB: i32 = 3;
+const RAILROAD_JOB: i32 = 4;
 // The replay's kinds of a city razed: in its owner's territory, or not.
-const replay_razed_own: u8 = 3;
-const replay_razed: u8 = 2;
+const REPLAY_RAZED_OWN: u8 = 3;
+const REPLAY_RAZED: u8 = 2;
 // The unit classes of the units a city's loss despawns: its ships and its
 // aircraft.
-const sea: i32 = UnitType::sea;
-const air: i32 = UnitType::air;
+const SEA: i32 = UnitType::SEA;
+const AIR: i32 = UnitType::AIR;
 // The tech flag of the techs that let a sale's gold go into the production
 // [guess: what the flag is], and the status bit a sale may set [guess: what
 // it means].
-const sale_tech: u32 = 0x40;
-const sold: u32 = 0x10;
+const SALE_TECH: u32 = 0x40;
+const SOLD: u32 = 0x10;
 
 fn less_one(v: i32) -> i32 {
 	let w = v - 1;
@@ -94,7 +94,7 @@ pub(crate) fn free_slot<H: ListItem>(
 }
 
 fn text(cx: &mut Cx<'_>, k: u32, s: &[u8]) {
-	text_param_string(cx.es, k, s, none as i32, none as i32);
+	text_param_string(cx.es, k, s, NONE as i32, NONE as i32);
 }
 
 fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
@@ -111,16 +111,16 @@ impl City {
 	/// screen's player told so on a game popup of the frame, or the other
 	/// players in a network game. False where none goes.
 	pub fn destroy_building(cx: &mut Cx<'_>, city: CityRef, player: i32) -> bool {
-		const mp_request_sale: u32 = 0x20;
+		const MP_REQUEST_SALE: u32 = 0x20;
 		let lost = |gs: &GameState, b: i32| {
 			let bldg = scenario::building(gs, b);
-			if bldg.characteristics & (Building::wonder | Building::small_wonder) != 0 {
+			if bldg.characteristics & (Building::WONDER | Building::SMALL_WONDER) != 0 {
 				return false;
 			}
 			bldg.flags
-				& (Building::center_of_empire
-					| Building::allows_city_level_2
-					| Building::allows_city_level_3)
+				& (Building::CENTER_OF_EMPIRE
+					| Building::ALLOWS_CITY_LEVEL_2
+					| Building::ALLOWS_CITY_LEVEL_3)
 				== 0
 		};
 		let count = cx.gs.scenario.building_count;
@@ -144,7 +144,7 @@ impl City {
 					let c = &cx.gs.cities[city];
 					let (x, y) = (i32::from(c.x), i32::from(c.y));
 					cx.ui
-						.map_message(cx.gs, cx.es, x, y, str_facility_destroyed, 0);
+						.map_message(cx.gs, cx.es, x, y, STR_FACILITY_DESTROYED, 0);
 				}
 				return true;
 			}
@@ -169,27 +169,27 @@ impl City {
 			if is_multiplayer(cx.gs) {
 				let id = cx.gs.cities[city].id;
 				let mp = &mut cx.gs.mp_object;
-				mp.deferred_popup = mp_request_sale;
+				mp.deferred_popup = MP_REQUEST_SALE;
 				mp.deferred_args[0] = b;
 				mp.deferred_args[1] = id;
 				mp.deferred_args[2] = -1;
 				mp.deferred_args[3] = -1;
 				return true;
 			}
-			let mut popup = Popup::new(cx, PopupKind::own);
+			let mut popup = Popup::new(cx, PopupKind::Own);
 			let building = scenario::building(cx.gs, b).name.view().to_vec();
 			text(cx, 0, &building);
 			let name = city_name(cx.gs, city);
 			text(cx, 1, &name);
-			popup.text(cx, str_maintshort, -1, None, 0);
+			popup.text(cx, STR_MAINTSHORT, -1, None, 0);
 			let c = &cx.gs.cities[city];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
 			cx.ui.show_tile(cx.gs, cx.es, x, y);
 			if popup.show(cx) == 1 {
 				cx.ui
-					.open_civilopedia(cx.gs, cx.es, str_gcon_treasury, true);
+					.open_civilopedia(cx.gs, cx.es, STR_GCON_TREASURY, true);
 			}
-			popup.end(cx, PopupEnd::destroy);
+			popup.end(cx, PopupEnd::Destroy);
 			popup.release(cx);
 			return true;
 		}
@@ -205,9 +205,9 @@ impl City {
 			let c = &gs.cities[city];
 			let (owner, id) = (i32::from(c.owner), c.order.id);
 			match c.order.r#type {
-				City::nothing => 0,
-				City::improvement => Player::improvement_cost(gs, owner, id, false),
-				City::unit => Player::unit_cost(gs, owner, id, false),
+				City::NOTHING => 0,
+				City::IMPROVEMENT => Player::improvement_cost(gs, owner, id, false),
+				City::UNIT => Player::unit_cost(gs, owner, id, false),
 				_ => shields,
 			}
 		};
@@ -260,11 +260,11 @@ impl City {
 		let gs = &mut *cx.gs;
 		let order = gs.cities[city].order;
 		let o = owner as usize;
-		if order.r#type == City::improvement {
+		if order.r#type == City::IMPROVEMENT {
 			if let Some(n) = entry_at(&mut gs.players[o].improvements_ordered, order.id) {
 				*n -= 1;
 			}
-		} else if order.r#type == City::unit {
+		} else if order.r#type == City::UNIT {
 			if let Some(n) = entry_at(&mut gs.players[o].units_ordered, order.id) {
 				*n -= 1;
 			}
@@ -275,7 +275,7 @@ impl City {
 		// The players' cities by landmass that it was, and the units whose
 		// city it was.
 		let gs = &mut *cx.gs;
-		for k in 1..Player::count as usize {
+		for k in 1..Player::COUNT as usize {
 			let q_id = gs.players[k].id;
 			if gs.game.player_bits & bit(q_id) == 0 {
 				continue;
@@ -320,13 +320,13 @@ impl City {
 
 		// The tiles of its area: out of a city's area where no other city is
 		// around them, and no longer its.
-		for k in 0..area_tiles {
+		for k in 0..AREA_TILES {
 			let (ax, ay) = around(cx.gs, &mut dx, &mut dy, k, x, y);
 			if !cx.gs.scenario.map.in_bounds(ax, ay) {
 				continue;
 			}
 			let mut alone = true;
-			for j in 0..area_tiles {
+			for j in 0..AREA_TILES {
 				let (bx, by) = around(cx.gs, &mut dx, &mut dy, j, ax, ay);
 				if cx.gs.scenario.map.in_bounds(bx, by)
 					&& cx.gs.tiles[map::tile_at(cx.gs, bx, by)].has_city()
@@ -336,7 +336,7 @@ impl City {
 			}
 			if alone {
 				let t = map::tile_at(cx.gs, ax, ay);
-				Tile::clear_flags(cx, t, features, area_feature, none as i32, none as i32);
+				Tile::clear_flags(cx, t, FEATURES, AREA_FEATURE, NONE as i32, NONE as i32);
 			}
 			let t = map::tile_at(cx.gs, ax, ay);
 			if i32::from(cx.gs.tiles[t].city_area) == id {
@@ -360,13 +360,13 @@ impl City {
 		TradeNet::remove_city(cx, id, owner);
 
 		// Its tile's road and railroad where the owner lacks their techs.
-		if !knows_job_tech(cx.gs, owner, road_job) {
+		if !knows_job_tech(cx.gs, owner, ROAD_JOB) {
 			let t = here(cx.gs);
-			Tile::clear_flags(cx, t, overlays, road, x, y);
+			Tile::clear_flags(cx, t, OVERLAYS, ROAD, x, y);
 		}
-		if !knows_job_tech(cx.gs, owner, railroad_job) {
+		if !knows_job_tech(cx.gs, owner, RAILROAD_JOB) {
 			let t = here(cx.gs);
-			Tile::clear_flags(cx, t, overlays, railroad, x, y);
+			Tile::clear_flags(cx, t, OVERLAYS, RAILROAD, x, y);
 		}
 
 		Map::recompute_borders(cx);
@@ -376,9 +376,9 @@ impl City {
 		let territory =
 			u32::from(cx.gs.tiles[map::tile_at(cx.gs, cx_, cy_)].get_territory()) & 0xff;
 		let kind = if territory as i32 == owner {
-			replay_razed_own
+			REPLAY_RAZED_OWN
 		} else {
-			replay_razed
+			REPLAY_RAZED
 		};
 		let c = &cx.gs.cities[city];
 		let (replay_owner, name) = (i32::from(c.owner), c.name.view().to_vec());
@@ -400,7 +400,7 @@ impl City {
 			let Some(other) = find_city(cx.gs, at) else {
 				continue;
 			};
-			for k in 0..area_tiles {
+			for k in 0..AREA_TILES {
 				let o = &cx.gs.cities[other];
 				let (ax, ay) = around(
 					cx.gs,
@@ -412,7 +412,7 @@ impl City {
 				);
 				if cx.gs.scenario.map.in_bounds(ax, ay) {
 					let t = map::tile_at(cx.gs, ax, ay);
-					Tile::set_flags(cx, t, features, area_feature, none as i32, none as i32);
+					Tile::set_flags(cx, t, FEATURES, AREA_FEATURE, NONE as i32, NONE as i32);
 				}
 			}
 		}
@@ -425,9 +425,9 @@ impl City {
 				x,
 				y,
 				owner,
-				none as i32,
-				none as i32,
-				none as i32,
+				NONE as i32,
+				NONE as i32,
+				NONE as i32,
 				None,
 			) {
 			let n = &mut cx.gs.cities[near];
@@ -437,7 +437,7 @@ impl City {
 		}
 		{
 			let t = here(cx.gs);
-			Tile::clear_flags(cx, t, overlays, city_overlays, x, y);
+			Tile::clear_flags(cx, t, OVERLAYS, CITY_OVERLAYS, x, y);
 			let tile = &cx.gs.tiles[t];
 			tile.has_railroad(cx.gs, 0);
 			tile.has_road(cx.gs, 0);
@@ -445,7 +445,7 @@ impl City {
 		if !ending {
 			Player::check_elimination(cx, owner, landmass, player, false);
 		}
-		for k in 1..Player::count {
+		for k in 1..Player::COUNT {
 			let q_id = crate::state::player(cx.gs, k).id;
 			if cx.gs.game.player_bits & bit(q_id) != 0 {
 				Player::recompute_landmasses(cx.gs, k as i32, true);
@@ -454,19 +454,19 @@ impl City {
 
 		// The map redrawn where the screen player has explored a tile of its
 		// area, and always in a player's end.
-		for k in 0..area_tiles {
+		for k in 0..AREA_TILES {
 			neighbor_offset(k, &mut dx, &mut dy);
 			let m = &cx.gs.scenario.map;
 			let c = &cx.gs.cities[city];
 			let ax = wrap_coord(
 				i32::from(c.x) + dx,
 				m.width,
-				m.wrap_flags & Map::wraps_x != 0,
+				m.wrap_flags & Map::WRAPS_X != 0,
 			);
 			let ay = wrap_coord(
 				i32::from(c.y) + dy,
 				m.height,
-				m.wrap_flags & Map::wraps_y != 0,
+				m.wrap_flags & Map::WRAPS_Y != 0,
 			);
 			if !m.in_bounds(ax, ay) {
 				continue;
@@ -533,7 +533,7 @@ impl City {
 				let nation = nation_of(gs, gs.citizens[z].race);
 				if nation != owner && nation != -1 {
 					gs.players[nation as usize].relations[owner as usize]
-						[Player::units_lost as usize] += 1;
+						[Player::UNITS_LOST as usize] += 1;
 				}
 			}
 			// The tile it worked.
@@ -571,7 +571,7 @@ impl City {
 					text(cx, 0, &name);
 					let c = &cx.gs.cities[city];
 					let (x, y) = (i32::from(c.x), i32::from(c.y));
-					cx.ui.map_message(cx.gs, cx.es, x, y, str_resistanceends, 1);
+					cx.ui.map_message(cx.gs, cx.es, x, y, STR_RESISTANCEENDS, 1);
 				}
 			}
 			// A city of another level keeps the food a building that doubles
@@ -583,7 +583,7 @@ impl City {
 				while b < gs.scenario.building_count {
 					if City::has_improvement(gs, city, b, true)
 						&& !City::improvement_obsolete(gs, city, b)
-						&& scenario::building(gs, b).flags & Building::doubles_city_growth != 0
+						&& scenario::building(gs, b).flags & Building::DOUBLES_CITY_GROWTH != 0
 					{
 						granaries += 1;
 					}
@@ -618,7 +618,7 @@ impl City {
 					gs.cities[city].tile_yields[k as usize] += v;
 				}
 			}
-			for t in 1..area_tiles {
+			for t in 1..AREA_TILES {
 				if City::tile_in_area(gs, city, t) {
 					City::add_or_remove_tile_yield(gs, city, t, true);
 				}
@@ -650,9 +650,9 @@ impl City {
 		let order_cost = |gs: &mut GameState| {
 			let order = gs.cities[city].order;
 			match order.r#type {
-				City::nothing => 0,
-				City::improvement => Player::improvement_cost(gs, owner, order.id, false),
-				City::unit => Player::unit_cost(gs, owner, order.id, false),
+				City::NOTHING => 0,
+				City::IMPROVEMENT => Player::improvement_cost(gs, owner, order.id, false),
+				City::UNIT => Player::unit_cost(gs, owner, order.id, false),
 				_ => set_status as i32,
 			}
 		};
@@ -673,20 +673,20 @@ impl City {
 		// one.
 		let into_production = (|| {
 			let order = gs.cities[city].order;
-			if order.r#type == City::improvement && !plain(gs, order.id) {
+			if order.r#type == City::IMPROVEMENT && !plain(gs, order.id) {
 				return false;
 			}
-			if !Player::knows_tech_with_flags(gs, owner, sale_tech) {
+			if !Player::knows_tech_with_flags(gs, owner, SALE_TECH) {
 				return false;
 			}
 			gs.cities[city].get_order(Some(&mut type_at), Some(&mut id_at));
-			!(type_at == City::improvement && !plain(gs, id_at))
+			!(type_at == City::IMPROVEMENT && !plain(gs, id_at))
 		})();
 		if into_production {
 			let shields = cost(gs, building) / 4;
 			if shields > 0 {
 				if set_status as u8 != 0 {
-					gs.cities[city].status |= sold;
+					gs.cities[city].status |= SOLD;
 				}
 				let total = gs.cities[city].shields + shields;
 				gs.cities[city].shields = if total < order_cost(gs) {
@@ -713,7 +713,7 @@ impl City {
 				continue;
 			}
 			let kind = scenario::unit_type(cx.gs, unit.r#type).unit_class;
-			if kind != air && kind != sea {
+			if kind != AIR && kind != SEA {
 				continue;
 			}
 			if is_multiplayer(cx.gs) {
@@ -732,7 +732,7 @@ impl TradeNet {
 	/// connections are the game's trade network's; the resources the
 	/// network's, which is the game's.
 	pub fn remove_city(cx: &mut Cx<'_>, city: i32, player: i32) {
-		for k in 1..Player::count {
+		for k in 1..Player::COUNT {
 			let q = crate::state::player(cx.gs, k);
 			if cx.gs.game.player_bits & bit(q.id) == 0 && player != k as i32 {
 				continue;
@@ -750,7 +750,7 @@ impl TradeNet {
 	/// for the player, or from the city itself, then the network's
 	/// resources.
 	pub fn add_city(cx: &mut Cx<'_>, city: CityRef) {
-		for k in 1..Player::count {
+		for k in 1..Player::COUNT {
 			let q = crate::state::player(cx.gs, k);
 			if cx.gs.game.player_bits & bit(q.id) == 0 {
 				continue;

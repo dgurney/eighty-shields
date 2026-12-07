@@ -20,11 +20,11 @@ pub struct CitizenArt {
 	pub unhappiness_reasons: [FixedString<0x104>; 9],
 	pub heads_file: FixedString<0x104>,
 	pub texts_file: FixedString<0x104>,
-	pub sprites: Box<[Held<Sprite>; CitizenArt::sprite_count]>,
+	pub sprites: Box<[Held<Sprite>; CitizenArt::SPRITE_COUNT]>,
 }
 
 impl CitizenArt {
-	pub const sprite_count: usize = 0x208;
+	pub const SPRITE_COUNT: usize = 0x208;
 
 	/// The art zero-filled, its sprites made in the engine's arena.
 	pub fn zeroed(es: &mut EngineState) -> Self {

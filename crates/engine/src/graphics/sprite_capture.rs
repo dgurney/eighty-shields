@@ -10,11 +10,11 @@
 use civ3_jgl::graphsy::Graphsy;
 use civ3_jgl::surface::{PixelAt, SurfaceRef as JglSurfaceRef};
 
-use crate::flc::{JglSprite, Sprite, sprite_holder};
+use crate::flc::{JglSprite, SPRITE_HOLDER, Sprite};
 use crate::pcx::{Surface, with_surface_pixels};
 use crate::state::EngineState;
 
-const transparent: u32 = 0xff;
+const TRANSPARENT: u32 = 0xff;
 
 /// What a capture is given: the rectangle, the transparent index and range,
 /// the sprite's flags and whether to trim; and whether the range's pixels
@@ -75,7 +75,7 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 	if y + height > es.jgl_state.surfaces[graphics].get_height() as i32 {
 		return 3;
 	}
-	sprite.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(sprite_holder), a.flags);
+	sprite.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), a.flags);
 	let made = sprite.jgl_sprite.expect("graphsy makes the sprite");
 	sprite.flags = a.flags;
 	es.jgl_state.sprites[made].set_key(a.index);
@@ -250,9 +250,9 @@ impl Sprite {
 			y,
 			width,
 			height,
-			index: transparent,
-			low: transparent as i32,
-			high: transparent as i32,
+			index: TRANSPARENT,
+			low: TRANSPARENT as i32,
+			high: TRANSPARENT as i32,
 			flags,
 			trim: trim as u8 != 0,
 			replace: false,

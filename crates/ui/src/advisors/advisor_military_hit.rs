@@ -31,7 +31,7 @@ fn shown(cx: &UiCx<'_>, id: WindowId) -> i32 {
 /// is no unit and no city.
 fn contact(cx: &UiCx<'_>, q: i32) -> bool {
 	let me = screen_player(cx);
-	(0..32).contains(&q) && player(cx.gs, me as u32).contact[q as usize] & Player::military_map != 0
+	(0..32).contains(&q) && player(cx.gs, me as u32).contact[q as usize] & Player::MILITARY_MAP != 0
 }
 
 fn spy(cx: &UiCx<'_>, q: i32) -> bool {
@@ -346,7 +346,7 @@ impl MilitaryAdvisor {
 		let owner = i32::from(cx.gs.cities[city].owner);
 		if k == column
 			&& (owner as u32 == screen_player(cx) as u32 || sees_inline(cx, owner))
-			&& cx.gs.cities[city].order.r#type == City::unit
+			&& cx.gs.cities[city].order.r#type == City::UNIT
 		{
 			*out_city = at;
 			*out_unit = None;
@@ -436,7 +436,7 @@ impl MilitaryAdvisor {
 			// hidden nationality.
 			let me = screen_player(cx);
 			let owner = cx.gs.units[at].owner;
-			let hidden = Unit::has_ability(cx.gs, at, UnitType::hidden_nationality as i32);
+			let hidden = Unit::has_ability(cx.gs, at, UnitType::HIDDEN_NATIONALITY as i32);
 			let seen = if hidden && me != -1 && me != 0 && me != owner {
 				0
 			} else {
@@ -471,7 +471,7 @@ impl MilitaryAdvisor {
 				continue;
 			}
 			let order = cx.gs.cities[at].order;
-			if order.r#type != City::unit || !kin(cx, order.id) {
+			if order.r#type != City::UNIT || !kin(cx, order.id) {
 				continue;
 			}
 			if k == column {

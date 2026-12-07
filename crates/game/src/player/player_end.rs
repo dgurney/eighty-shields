@@ -17,44 +17,44 @@ use crate::map::occupancy::{holder_at, occupier_at};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::player::player_economy::split_treasury;
-use crate::source_literals::float_minus_1;
+use crate::source_literals::FLOAT_MINUS_1;
 use crate::state::{Cx, GameState, find_city, find_unit, map, scenario};
 use crate::tile::{MapBuilding, MapBuildingRef};
 use crate::trade_net::TradeNet;
 use crate::unit::Unit;
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The game's flags of regicide and mass regicide (a king keeps a player in
 // the game, and is placed with a new start), of the latter alone (seven
 // kings), of the AI's new start, and of the flag games (a flag unit with
 // one).
-const regicide_games: u32 = 0x1800;
-const mass_regicide: u32 = 0x1000;
-const respawn_games: u32 = 0x80;
-const flag_games: u32 = 0x24000;
+const REGICIDE_GAMES: u32 = 0x1800;
+const MASS_REGICIDE: u32 = 0x1000;
+const RESPAWN_GAMES: u32 = 0x80;
+const FLAG_GAMES: u32 = 0x24000;
 // The kings of mass regicide and of regicide.
-const mass_kings: i32 = 7;
-const one_king: i32 = 1;
+const MASS_KINGS: i32 = 7;
+const ONE_KING: i32 = 1;
 // The worker actions' bit of founding a city (Settlers).
-const founds_cities: u32 = 1 << 1;
+const FOUNDS_CITIES: u32 = 1 << 1;
 // The AI strategy of a flag unit [guess].
-const flag_strategy: u32 = 1 << 18;
+const FLAG_STRATEGY: u32 = 1 << 18;
 // A player's flag of a new start already had.
-const respawned: u32 = 2;
+const RESPAWNED: u32 = 2;
 // The tiles around a new start that no one else may hold or own, and the
 // hit points that units' are clamped to.
-const start_tiles: i32 = 0x79;
-const most_hit_points: i32 = 9999;
+const START_TILES: i32 = 0x79;
+const MOST_HIT_POINTS: i32 = 9999;
 // A treasury's start: ten times the RULE's.
-const start_gold_times: i32 = 10;
+const START_GOLD_TIMES: i32 = 10;
 // The kinds of deals that a player's end cancels between the others,
 // against it [guess: a military alliance and a trade embargo].
-const pact_alliance: i32 = 1;
-const pact_embargo: i32 = 2;
+const PACT_ALLIANCE: i32 = 1;
+const PACT_EMBARGO: i32 = 2;
 // The game's end's kind of a player destroyed [guess], and the network's
 // players (mp_player's records).
-const end_destroyed: i32 = 1;
-const mp_players: u32 = 8;
+const END_DESTROYED: i32 = 1;
+const MP_PLAYERS: u32 = 8;
 
 fn id_of(gs: &GameState, player: i32) -> i32 {
 	gs.players[player as usize].id
@@ -111,7 +111,7 @@ impl Player {
 			// stays; in regicide, one of a king, whatever its cities.
 			if !forced {
 				let flags = cx.gs.game.flags;
-				if flags & regicide_games == 0 && cx.gs.players[pl].city_count > 0 {
+				if flags & REGICIDE_GAMES == 0 && cx.gs.players[pl].city_count > 0 {
 					return false;
 				}
 				let gs = &*cx.gs;
@@ -120,13 +120,13 @@ impl Player {
 					if let Some(u) = find_unit(gs, i)
 						&& gs.units[u].owner == id
 					{
-						if flags & regicide_games != 0 {
-							if Unit::has_ability(gs, u, UnitType::king as i32) {
+						if flags & REGICIDE_GAMES != 0 {
+							if Unit::has_ability(gs, u, UnitType::KING as i32) {
 								return false;
 							}
 						} else if scenario::unit_type(gs, gs.units[u].r#type).actions
-							[UnitType::worker_actions as usize]
-							& founds_cities
+							[UnitType::WORKER_ACTIONS as usize]
+							& FOUNDS_CITIES
 							!= 0
 						{
 							return false;
@@ -137,7 +137,7 @@ impl Player {
 			}
 
 			// Its contacts both ways, and its bits in the game's.
-			for k in 1..Player::count as usize {
+			for k in 1..Player::COUNT as usize {
 				if k as i32 == id || cx.gs.game.player_bits & bit(cx.gs.players[k].id) == 0 {
 					continue;
 				}
@@ -201,13 +201,13 @@ impl Player {
 				if cx.gs.units[u].owner != id {
 					continue;
 				}
-				if Unit::has_ability(cx.gs, u, UnitType::flag_unit as i32) {
+				if Unit::has_ability(cx.gs, u, UnitType::FLAG_UNIT as i32) {
 					continue;
 				}
-				if !Unit::has_ability(cx.gs, u, UnitType::army as i32) {
+				if !Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
 					let most = Unit::max_hit_points(cx.gs, u);
 					let left = most - cx.gs.units[u].damage;
-					if clamp_int(left, 0, most_hit_points) as u32 == 0 {
+					if clamp_int(left, 0, MOST_HIT_POINTS) as u32 == 0 {
 						continue;
 					}
 				}
@@ -222,8 +222,8 @@ impl Player {
 			// around, and its units and gold.
 			if !was_human
 				&& landmass != -1
-				&& cx.gs.players[pl].flags & respawned == 0
-				&& cx.gs.game.flags & respawn_games != 0
+				&& cx.gs.players[pl].flags & RESPAWNED == 0
+				&& cx.gs.game.flags & RESPAWN_GAMES != 0
 			{
 				let (mut best, mut best_x, mut best_y) = (0, -1, -1);
 				let mut i = 0;
@@ -243,7 +243,7 @@ impl Player {
 					}
 					let mut free = true;
 					let mut k = 0;
-					while k < start_tiles && free {
+					while k < START_TILES && free {
 						neighbor_offset(k, &mut dx, &mut dy);
 						k += 1;
 						let map = &cx.gs.scenario.map;
@@ -285,11 +285,11 @@ impl Player {
 							r#type as i32,
 							best_x,
 							best_y,
-							none as i32,
-							none as i32,
+							NONE as i32,
+							NONE as i32,
 							0,
 							0,
-							none as i32,
+							NONE as i32,
 						);
 					};
 					for _ in 0..3 {
@@ -303,13 +303,13 @@ impl Player {
 					let second = cx.gs.scenario.rules.start_unit_2;
 					spawn(cx, second as u32);
 					let flags = cx.gs.game.flags;
-					if flags & regicide_games != 0
+					if flags & REGICIDE_GAMES != 0
 						&& cx.gs.scenario.game_setup.auto_place_kings != 0
 					{
-						let kings = if flags & mass_regicide != 0 {
-							mass_kings
+						let kings = if flags & MASS_REGICIDE != 0 {
+							MASS_KINGS
 						} else {
-							one_king
+							ONE_KING
 						};
 						for _ in 0..kings {
 							let race = cx.gs.players[pl].race;
@@ -317,7 +317,7 @@ impl Player {
 							spawn(cx, king as u32);
 						}
 					}
-					if flags & flag_games != 0
+					if flags & FLAG_GAMES != 0
 						&& cx.gs.scenario.game_setup.place_captured_units != 0
 					{
 						let gs = &*cx.gs;
@@ -341,7 +341,7 @@ impl Player {
 								has_flag = true;
 							} else if unit.race == race
 								&& scenario::unit_type(gs, unit.r#type).ai_strategies
-									& flag_strategy
+									& FLAG_STRATEGY
 									!= 0
 							{
 								has_flag = true;
@@ -352,11 +352,11 @@ impl Player {
 							spawn(cx, flag as u32);
 						}
 					}
-					let start = cx.gs.scenario.rules.starting_treasury * start_gold_times;
+					let start = cx.gs.scenario.rules.starting_treasury * START_GOLD_TIMES;
 					let p = &mut cx.gs.players[pl];
 					let total = p.gold_rest + start + p.gold_key;
 					split_treasury(&mut p.gold_key, &mut p.gold_rest, total);
-					p.flags |= respawned;
+					p.flags |= RESPAWNED;
 					let race = p.race;
 					cx.gs.game.player_bits |= bit(id);
 					cx.gs.game.races |= bit(race);
@@ -365,25 +365,25 @@ impl Player {
 			}
 
 			// Its deals with the others, and theirs against it.
-			for j in 1..Player::count as i32 {
+			for j in 1..Player::COUNT as i32 {
 				let q_id = cx.gs.players[j as usize].id;
 				if j == id || cx.gs.game.player_bits & bit(q_id) == 0 {
 					continue;
 				}
 				Player::cancel_deals(cx, player, j, false);
-				for k in 1..Player::count as i32 {
+				for k in 1..Player::COUNT as i32 {
 					if k == id
 						|| k == j
 						|| cx.gs.game.player_bits & bit(cx.gs.players[k as usize].id) == 0
 					{
 						continue;
 					}
-					Player::cancel_pact(cx, j, k, pact_alliance, id, false);
-					Player::cancel_pact(cx, j, k, pact_embargo, id, false);
+					Player::cancel_pact(cx, j, k, PACT_ALLIANCE, id, false);
+					Player::cancel_pact(cx, j, k, PACT_EMBARGO, id, false);
 				}
 			}
 			// The others at war with it and mobilized are no longer.
-			for k in 1..Player::count as usize {
+			for k in 1..Player::COUNT as usize {
 				if k as i32 == id {
 					continue;
 				}
@@ -417,8 +417,8 @@ impl Player {
 				let mut winner = killer;
 				if killer == 0 {
 					winner = -1;
-					let mut best = f64::from(float_minus_1);
-					let mut k = Player::count as i32 - 1;
+					let mut best = f64::from(FLOAT_MINUS_1);
+					let mut k = Player::COUNT as i32 - 1;
 					while k >= 1 {
 						let at = k;
 						k -= 1;
@@ -435,7 +435,7 @@ impl Player {
 				}
 				if cx.gs.game.is_offline_mp == 0 {
 					let was = cx.gs.game.end_kind;
-					cx.gs.game.end_kind = end_destroyed;
+					cx.gs.game.end_kind = END_DESTROYED;
 					cx.gs.game.winner = winner;
 					cx.gs.back_to_menu = 1;
 					cx.gs.quit_game = 1;
@@ -443,7 +443,7 @@ impl Player {
 						if is_multiplayer(cx.gs) {
 							cx.ui.close(cx.gs, cx.es);
 						}
-						crate::victory_end::end(cx, end_destroyed, winner);
+						crate::victory_end::end(cx, END_DESTROYED, winner);
 					}
 				}
 			} else {
@@ -453,7 +453,7 @@ impl Player {
 
 		// A network game's players of its, dropped.
 		if is_multiplayer(cx.gs) {
-			for k in 0..mp_players {
+			for k in 0..MP_PLAYERS {
 				if cx.ui.mp_player_record(k + 1).player == id_of(cx.gs, player) {
 					cx.ui.drop_player(cx.gs, cx.es, (k + 1) as i32);
 				}

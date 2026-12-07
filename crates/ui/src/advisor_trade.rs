@@ -73,7 +73,7 @@ pub struct TradeAdvisor {
 }
 
 impl TradeAdvisor {
-	pub const size: u32 = 0x66cc;
+	pub const SIZE: u32 = 0x66cc;
 }
 
 impl WindowClass for TradeAdvisor {

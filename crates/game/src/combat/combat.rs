@@ -10,37 +10,37 @@ use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::river_defence_bonus;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
-use crate::source_literals::path_opposite;
+use crate::source_literals::PATH_OPPOSITE;
 use crate::state::map::tile_at;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, player, scenario};
 use crate::unit::{Unit, UnitRef, find_unit};
 
-const barbarians: i32 = 0;
+const BARBARIANS: i32 = 0;
 /// The wonder flag of the Great Wall, which doubles the defence against
 /// barbarians.
-const against_barbarians: u32 = 4;
+const AGAINST_BARBARIANS: u32 = 4;
 /// The unit's status bits: its attack this turn, and one that keeps a
 /// bombarder from the defensive bombard [what: not known].
-const attacked: u32 = 0x04;
-const status_40: u32 = 0x40;
+const ATTACKED: u32 = 0x04;
+const STATUS_40: u32 = 0x40;
 /// The game's preferences: the battles of a unit class shown, and those of
 /// the moves of the other players' units, friends' and enemies'.
-const show_battles: u32 = 0x400;
-const show_friendly_moves: u32 = 0x800000;
-const show_enemy_moves: u32 = 0x1000000;
+const SHOW_BATTLES: u32 = 0x400;
+const SHOW_FRIENDLY_MOVES: u32 = 0x800000;
+const SHOW_ENEMY_MOVES: u32 = 0x1000000;
 /// The debug bits (Game::debug_bits) that a network game clears, and the
 /// one that shows everything.
-const network_cleared: u32 = 0x0c;
-const reveal_all: u32 = 0x08;
+const NETWORK_CLEARED: u32 = 0x0c;
+const REVEAL_ALL: u32 = 0x08;
 /// The contact bit that shows a player's units to another [guess].
-const contact_sees_units: u32 = 6;
+const CONTACT_SEES_UNITS: u32 = 6;
 /// The special action of a stealth attack (UnitType::actions[1], C3X's
 /// UCV_Stealth_Attack), which picks the weakest defender in a network game.
-const stealth_attack: u32 = 0x10010000;
+const STEALTH_ATTACK: u32 = 0x10010000;
 /// The best strength the choice of the weakest defender starts from.
-const weakest_start: i32 = 1000;
-const most_hit_points: i32 = 9999;
+const WEAKEST_START: i32 = 1000;
+const MOST_HIT_POINTS: i32 = 9999;
 
 pub(crate) fn class_of(gs: &GameState, u: UnitRef) -> i32 {
 	scenario::unit_type(gs, gs.units[u].r#type).unit_class
@@ -59,7 +59,7 @@ fn is_water(gs: &GameState, x: i32, y: i32) -> bool {
 fn barbarian_bonus(gs: &GameState, p: i32) -> i32 {
 	let level = player(gs, p as u32).difficulty;
 	let mut bonus = scenario::difficulty(gs, level).barbarian_attack_bonus;
-	if Player::count_wonders_with_flag(gs, p, against_barbarians, None) > 0 {
+	if Player::count_wonders_with_flag(gs, p, AGAINST_BARBARIANS, None) > 0 {
 		bonus += 100;
 	}
 	bonus
@@ -73,24 +73,24 @@ fn contact(gs: &GameState, p: i32, other: i32) -> u32 {
 /// the game first, each time the original asks.
 fn reveals_all(gs: &mut GameState) -> bool {
 	if is_multiplayer(gs) {
-		gs.game.debug_bits &= !network_cleared;
+		gs.game.debug_bits &= !NETWORK_CLEARED;
 	}
-	gs.game.debug_bits & reveal_all != 0
+	gs.game.debug_bits & REVEAL_ALL != 0
 }
 
 /// Whether the screen player is shown the moves of a unit of the class.
 fn moves_shown(gs: &GameState, screen: i32, u: UnitRef) -> bool {
 	let enemy = Player::is_enemy_unit(gs, screen, u);
 	let shown = if enemy != 0 {
-		show_enemy_moves
+		SHOW_ENEMY_MOVES
 	} else {
-		show_friendly_moves
+		SHOW_FRIENDLY_MOVES
 	};
 	Game::preferences_for(gs, class_of(gs, u)) & shown != 0
 }
 
 fn in_contact(gs: &GameState, screen: i32, u: UnitRef) -> bool {
-	contact(gs, screen, gs.units[u].owner) >> contact_sees_units & 1 != 0
+	contact(gs, screen, gs.units[u].owner) >> CONTACT_SEES_UNITS & 1 != 0
 }
 
 fn has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
@@ -122,7 +122,7 @@ fn walk_defenders(
 			&& Fighter::can_defend(cx, u, x, y)
 		{
 			let left = Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage;
-			let hit_points = left.clamp(0, most_hit_points);
+			let hit_points = left.clamp(0, MOST_HIT_POINTS);
 			let fortified = Unit::fortification_bonus(cx.gs, u);
 			let strength =
 				((fortified + 100) * Unit::defence_strength(cx.gs, u) * hit_points) / 100;
@@ -193,7 +193,7 @@ fn set_attacker(gs: &mut GameState, a: UnitRef, direction: i32) {
 	let (x, y) = (gs.units[a].x, gs.units[a].y);
 	let f = &mut gs.scenario.fighter;
 	f.attack_direction = direction;
-	f.defence_direction = path_opposite[direction as u32 as usize];
+	f.defence_direction = PATH_OPPOSITE[direction as u32 as usize];
 	f.attacker_x = x;
 	f.attacker_y = y;
 }
@@ -216,7 +216,7 @@ fn set_defender_place(gs: &mut GameState, a: UnitRef, direction: i32) {
 /// An army carries nothing of its own here: its units are in it, not
 /// aboard.
 fn carried(gs: &mut GameState, u: UnitRef) -> i32 {
-	if has(gs, u, UnitType::army) {
+	if has(gs, u, UnitType::ARMY) {
 		0
 	} else {
 		Unit::carried_count(gs, u)
@@ -231,15 +231,15 @@ fn bombard_strength(gs: &GameState, u: UnitRef) -> i32 {
 /// by the attacker's type; none for a type of no class it knows.
 fn target_classes(gs: &GameState, attacker: UnitRef, x: i32, y: i32) -> Option<[i32; 3]> {
 	let t = scenario::unit_type(gs, gs.units[attacker].r#type);
-	if t.ai_strategies & (1 << 5) != 0 || t.unit_class == UnitType::sea {
+	if t.ai_strategies & (1 << 5) != 0 || t.unit_class == UnitType::SEA {
 		Some([1, 2, 0])
-	} else if t.unit_class == UnitType::land {
+	} else if t.unit_class == UnitType::LAND {
 		Some(if is_water(gs, x, y) {
 			[1, -1, -1]
 		} else {
 			[0, -1, -1]
 		})
-	} else if t.unit_class == UnitType::air {
+	} else if t.unit_class == UnitType::AIR {
 		Some([2, 1, 0])
 	} else {
 		None
@@ -259,8 +259,8 @@ impl Fighter {
 		if let Some(b) = best
 			&& strength > 0
 		{
-			let u_king = has(gs, u, UnitType::king);
-			let best_king = has(gs, b, UnitType::king);
+			let u_king = has(gs, u, UnitType::KING);
+			let best_king = has(gs, b, UnitType::KING);
 			if u_king != best_king {
 				return best_king;
 			}
@@ -268,7 +268,7 @@ impl Fighter {
 		if strength > best_strength {
 			return true;
 		}
-		if strength == best_strength && strength == 0 && has(gs, u, UnitType::king) {
+		if strength == best_strength && strength == 0 && has(gs, u, UnitType::KING) {
 			return true;
 		}
 		let counts = if positive {
@@ -349,17 +349,17 @@ impl Fighter {
 		if let Some(b) = best
 			&& strength > 0
 		{
-			if has(gs, u, UnitType::king) && !has(gs, b, UnitType::king) {
+			if has(gs, u, UnitType::KING) && !has(gs, b, UnitType::KING) {
 				return true;
 			}
-			if !has(gs, u, UnitType::king) && has(gs, b, UnitType::king) {
+			if !has(gs, u, UnitType::KING) && has(gs, b, UnitType::KING) {
 				return false;
 			}
 		}
 		if strength < best_strength {
 			return true;
 		}
-		if strength == best_strength && strength == 0 && has(gs, u, UnitType::king) {
+		if strength == best_strength && strength == 0 && has(gs, u, UnitType::KING) {
 			return true;
 		}
 		let counts = if positive {
@@ -422,16 +422,16 @@ impl Fighter {
 			let mut fortified = 0;
 			if let Some(army) = Unit::containing_army(gs, defender) {
 				fortified = Unit::fortification_bonus(gs, army);
-			} else if class_of(gs, defender) == UnitType::land
+			} else if class_of(gs, defender) == UnitType::LAND
 				&& !is_water(gs, x, y)
-				&& gs.units[defender].state == Unit::fortified
+				&& gs.units[defender].state == Unit::FORTIFIED
 				&& Unit::moves_left(gs, defender) > 0
 			{
 				fortified = gs.scenario.rules.fortification_defence_bonus;
 			}
 			defence_bonus += fortified;
 		}
-		if gs.units[attacker].owner == barbarians {
+		if gs.units[attacker].owner == BARBARIANS {
 			defence_bonus += barbarian_bonus(gs, gs.units[defender].owner);
 		}
 
@@ -442,15 +442,15 @@ impl Fighter {
 		} else {
 			0
 		};
-		if gs.units[defender].owner == barbarians {
+		if gs.units[defender].owner == BARBARIANS {
 			attack_bonus += barbarian_bonus(gs, gs.units[attacker].owner);
 		}
-		if has(gs, attacker, UnitType::amphibious)
+		if has(gs, attacker, UnitType::AMPHIBIOUS)
 			&& Unit::attack_strength(gs, attacker) > 0
-			&& (gs.units[attacker].status & attacked == 0 || has(gs, attacker, UnitType::blitz))
+			&& (gs.units[attacker].status & ATTACKED == 0 || has(gs, attacker, UnitType::BLITZ))
 		{
 			let (from_x, from_y) = (gs.units[attacker].x, gs.units[attacker].y);
-			if class_of(gs, attacker) == UnitType::land
+			if class_of(gs, attacker) == UnitType::LAND
 				&& !is_water(gs, x, y)
 				&& is_water(gs, from_x, from_y)
 			{
@@ -475,22 +475,22 @@ impl Fighter {
 			return false;
 		}
 		let unit_class = class_of(cx.gs, u);
-		if unit_class != UnitType::sea && is_water(cx.gs, x, y) {
+		if unit_class != UnitType::SEA && is_water(cx.gs, x, y) {
 			return false;
 		}
-		if unit_class == UnitType::sea && !is_water(cx.gs, x, y) {
+		if unit_class == UnitType::SEA && !is_water(cx.gs, x, y) {
 			return false;
 		}
-		if unit_class == UnitType::air {
+		if unit_class == UnitType::AIR {
 			return false;
 		}
 		// The rest of the fortification bonus of the odds, whose result the
 		// original drops: the moves left of a fortified land unit, which ask
 		// the civilization's traits through its vtable.
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		if unit_class == UnitType::land
+		if unit_class == UnitType::LAND
 			&& !is_water(cx.gs, ux, uy)
-			&& cx.gs.units[u].state == Unit::fortified
+			&& cx.gs.units[u].state == Unit::FORTIFIED
 		{
 			Unit::moves_left(cx.gs, u);
 		}
@@ -511,7 +511,7 @@ impl Fighter {
 			return None;
 		}
 		let unit_class = class_of(gs, attacker);
-		if (unit_class == UnitType::land || unit_class == UnitType::sea)
+		if (unit_class == UnitType::LAND || unit_class == UnitType::SEA)
 			&& hit_points_left(gs, attacker) <= 1
 		{
 			return None;
@@ -537,8 +537,8 @@ impl Fighter {
 				let (class, strength) = (t.unit_class, t.bombard_strength);
 				if class == unit_class
 					&& strength > 0
-					&& !(Unit::has_ability(gs, u, UnitType::cruise_missile as i32)
-						|| gs.units[u].status & status_40 != 0)
+					&& !(Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32)
+						|| gs.units[u].status & STATUS_40 != 0)
 					&& strength > strongest
 				{
 					strongest = strength;
@@ -597,23 +597,23 @@ impl Fighter {
 				{
 					let kind = class_of(gs, u);
 					let hp = (Unit::max_hit_points(gs, u) - gs.units[u].damage).clamp(0, 9999);
-					let spared = (kind == UnitType::land && !lethal_land && hp < 2)
-						|| (kind == UnitType::sea && !lethal_sea && hp < 2);
+					let spared = (kind == UnitType::LAND && !lethal_land && hp < 2)
+						|| (kind == UnitType::SEA && !lethal_sea && hp < 2);
 					let water = is_water(gs, x, y);
 					if !spared
 						&& Unit::is_visible_to(gs, u, observer, 1)
 						&& kind == unit_class
-						&& !((kind != UnitType::sea && water)
-							|| (kind == UnitType::sea && !water && city.is_none())
-							|| (kind == UnitType::air && city.is_none()))
+						&& !((kind != UnitType::SEA && water)
+							|| (kind == UnitType::SEA && !water && city.is_none())
+							|| (kind == UnitType::AIR && city.is_none()))
 					{
 						let mut fortified = 0;
 						let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 						if let Some(army_unit) = Unit::containing_army(gs, u) {
 							fortified = Unit::fortification_bonus(gs, army_unit);
-						} else if kind == UnitType::land
+						} else if kind == UnitType::LAND
 							&& !is_water(gs, ux, uy)
-							&& gs.units[u].state == Unit::fortified
+							&& gs.units[u].state == Unit::FORTIFIED
 							&& Unit::moves_left(gs, u) > 0
 						{
 							fortified = gs.scenario.rules.fortification_defence_bonus;
@@ -663,15 +663,15 @@ impl Fighter {
 					&& Unit::defence_strength(gs, u) > 0
 				{
 					let kind = class_of(gs, u);
-					let spared = (kind == UnitType::land || kind == UnitType::sea)
+					let spared = (kind == UnitType::LAND || kind == UnitType::SEA)
 						&& (Unit::max_hit_points(gs, u) - gs.units[u].damage).clamp(0, 9999) < 2;
 					let water = is_water(gs, x, y);
 					if !spared
 						&& Unit::is_visible_to(gs, u, owner, 1)
 						&& kind == unit_class
-						&& !((kind != UnitType::sea && water)
-							|| (kind == UnitType::sea && !water && city.is_none())
-							|| (kind == UnitType::air && city.is_none()))
+						&& !((kind != UnitType::SEA && water)
+							|| (kind == UnitType::SEA && !water && city.is_none())
+							|| (kind == UnitType::AIR && city.is_none()))
 					{
 						count += 1;
 					}
@@ -687,7 +687,7 @@ impl Fighter {
 			cx,
 			x,
 			y,
-			weakest_start,
+			WEAKEST_START,
 			true,
 			Fighter::prefer_weaker_defender,
 		)
@@ -706,7 +706,7 @@ impl Fighter {
 		{
 			Some(c)
 		} else if scenario::unit_type(cx.gs, cx.gs.units[attacker].r#type).actions[1]
-			& stealth_attack
+			& STEALTH_ATTACK
 			!= 0
 			&& is_multiplayer(cx.gs)
 		{
@@ -747,12 +747,12 @@ pub(crate) fn shows_battle_of(
 	}
 	let mut shown = true;
 	if let Some(a) = attacker
-		&& Game::preferences_for(cx.gs, class_of(cx.gs, a)) & show_battles == 0
+		&& Game::preferences_for(cx.gs, class_of(cx.gs, a)) & SHOW_BATTLES == 0
 	{
 		shown = false;
 	}
 	if let Some(d) = defender
-		&& Game::preferences_for(cx.gs, class_of(cx.gs, d)) & show_battles == 0
+		&& Game::preferences_for(cx.gs, class_of(cx.gs, d)) & SHOW_BATTLES == 0
 	{
 		return false;
 	}

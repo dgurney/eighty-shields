@@ -18,17 +18,17 @@ use crate::civilopedia_page::{
 use crate::interface_art::ImprovementArt;
 use crate::state::UiCx;
 
-const str_label_per_number: &[u8] = b"%s %s: %d";
+const STR_LABEL_PER_NUMBER: &[u8] = b"%s %s: %d";
 
 /// A building's kind, as its entry's.
 fn building_kind(b: &Building) -> i32 {
-	if b.characteristics & Building::wonder != 0 {
-		return CivilopediaEntry::great_wonder;
+	if b.characteristics & Building::WONDER != 0 {
+		return CivilopediaEntry::GREAT_WONDER;
 	}
-	if b.characteristics & Building::small_wonder != 0 {
-		CivilopediaEntry::small_wonder
+	if b.characteristics & Building::SMALL_WONDER != 0 {
+		CivilopediaEntry::SMALL_WONDER
 	} else {
-		CivilopediaEntry::improvement
+		CivilopediaEntry::IMPROVEMENT
 	}
 }
 
@@ -59,7 +59,7 @@ impl CivilopediaRecordEntry {
 	pub fn building(cx: &mut UiCx<'_>, index: i32) -> Entry {
 		let b = scenario::building(cx.gs, index);
 		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(civilopedia_building_vtable),
+			vtable: civ3_base::vtable!(CIVILOPEDIA_BUILDING_VTABLE),
 			..CivilopediaEntry::default()
 		};
 		e.allowed = None;
@@ -99,25 +99,25 @@ impl Entry {
 			return;
 		}
 		let b = scenario::building(cx.gs, record).clone();
-		let heading = page.font(cx, page::heading_font);
-		let plain = page.font(cx, page::text_font);
-		let requires = label(cx, labels::requires_heading);
+		let heading = page.font(cx, page::HEADING_FONT);
+		let plain = page.font(cx, page::TEXT_FONT);
+		let requires = label(cx, labels::REQUIRES_HEADING);
 		page.text_in(cx, heading, requires.as_deref(), 0x33, 0x20a);
-		let mut y = page.baseline(cx, page::heading_font) + 0x21d;
-		let advances = label(cx, labels::advances);
+		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x21d;
+		let advances = label(cx, labels::ADVANCES);
 		page.text_in(cx, plain, advances.as_deref(), 0x33, y - 2);
 		let mut requires_nothing = true;
 		let tech = b.required_tech;
 		let link = |cx: &UiCx<'_>, kind: i32, index: i32| the_civilopedia(cx).link(kind, index);
-		if tech != -1 && link(cx, CivilopediaEntry::tech, tech) != -1 {
+		if tech != -1 && link(cx, CivilopediaEntry::TECH, tech) != -1 {
 			requires_nothing = false;
-			let at = link(cx, CivilopediaEntry::tech, tech);
+			let at = link(cx, CivilopediaEntry::TECH, tech);
 			page.draw_link(cx, at, 0xf2, y, 0);
-			let at = link(cx, CivilopediaEntry::tech, tech);
+			let at = link(cx, CivilopediaEntry::TECH, tech);
 			page.add_link(cx, at, 0xf2, y);
 		}
 		y += 0x4e;
-		let resources = label(cx, labels::resources);
+		let resources = label(cx, labels::RESOURCES);
 		page.text_in(cx, plain, resources.as_deref(), 0x35, y - 2);
 		// Its resources, up to the first that is none; each one's kind is
 		// asked again once it is known to have an entry.
@@ -141,26 +141,26 @@ impl Entry {
 			*y = page.wrapped(cx, &text, 0xb7, *y, 0x1a3) + 6;
 		};
 		if b.required_government != -1
-			&& link(cx, CivilopediaEntry::government, b.required_government) != -1
+			&& link(cx, CivilopediaEntry::GOVERNMENT, b.required_government) != -1
 		{
-			let at = link(cx, CivilopediaEntry::government, b.required_government);
-			page.format_link(cx, labels::required_government, at);
+			let at = link(cx, CivilopediaEntry::GOVERNMENT, b.required_government);
+			page.format_link(cx, labels::REQUIRED_GOVERNMENT, at);
 			line(cx, &mut y);
 		}
-		page.format_number(cx, labels::cost, (b.cost as u32).wrapping_mul(10) as i32);
+		page.format_number(cx, labels::COST, (b.cost as u32).wrapping_mul(10) as i32);
 		let shield = page::shield_icon(cx);
 		page.icon_after_text(cx, shield, 0xb7, y);
 		line(cx, &mut y);
-		page.format_number(cx, labels::maintenance, b.maintenance);
+		page.format_number(cx, labels::MAINTENANCE, b.maintenance);
 		let commerce = page::commerce_icon(cx);
 		page.icon_after_text(cx, commerce, 0xb7, y);
 		line(cx, &mut y);
 		if b.culture != 0 {
 			cx.es.temp_str.chars[0] = 0;
-			let per_turn = label(cx, labels::per_turn);
-			let culture = label(cx, labels::culture);
+			let per_turn = label(cx, labels::PER_TURN);
+			let culture = label(cx, labels::CULTURE);
 			let text = sprintf(
-				str_label_per_number,
+				STR_LABEL_PER_NUMBER,
 				&[
 					Arg::Text(culture.as_deref()),
 					Arg::Text(per_turn.as_deref()),
@@ -172,9 +172,9 @@ impl Entry {
 			page.icon_after_text(cx, icon, 0xb7, y);
 			line(cx, &mut y);
 		}
-		if b.obsolete_by != -1 && link(cx, CivilopediaEntry::tech, b.obsolete_by) != -1 {
-			let at = link(cx, CivilopediaEntry::tech, b.obsolete_by);
-			page.format_link(cx, labels::made_obsolete_by, at);
+		if b.obsolete_by != -1 && link(cx, CivilopediaEntry::TECH, b.obsolete_by) != -1 {
+			let at = link(cx, CivilopediaEntry::TECH, b.obsolete_by);
+			page.format_link(cx, labels::MADE_OBSOLETE_BY, at);
 			let text = temp(cx);
 			page.wrapped(cx, &text, 0xb7, y, 0x1a3);
 		}
@@ -186,7 +186,7 @@ impl Entry {
 
 	pub fn building_link_entry(cx: &mut UiCx<'_>, place: i32) {
 		let b = scenario::building(cx.gs, record_at(cx, place)).clone();
-		allow_by(cx, place, CivilopediaEntry::tech, b.required_tech);
+		allow_by(cx, place, CivilopediaEntry::TECH, b.required_tech);
 		let needed = b.required_building;
 		if needed != -1 {
 			let kind = building_kind(scenario::building(cx.gs, needed));
@@ -211,7 +211,7 @@ impl Entry {
 		allow_by(
 			cx,
 			place,
-			CivilopediaEntry::government,
+			CivilopediaEntry::GOVERNMENT,
 			b.required_government,
 		);
 	}

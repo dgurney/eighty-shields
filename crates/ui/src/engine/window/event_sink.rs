@@ -36,9 +36,9 @@ use crate::engine::window::window_tooltip::window_present_rectangle;
 use crate::map::regions::region_map_hide_tip;
 use crate::state::UiCx;
 
-const shift_bit: u32 = 0x10000;
-const control_bit: u32 = 0x20000;
-const alt_bit: u32 = 0x40000;
+const SHIFT_BIT: u32 = 0x10000;
+const CONTROL_BIT: u32 = 0x20000;
+const ALT_BIT: u32 = 0x40000;
 
 /// The old network layer's manager (legacy_network_manager), which nothing
 /// makes.
@@ -98,30 +98,30 @@ impl TimerAt {
 				use crate::windows::{ClassId, Part};
 				let object = cx.ui.windows.get_mut(window)?;
 				let class = object.class.id();
-				let message = at.wrapping_sub(MainScreen::map_messages_offset);
+				let message = at.wrapping_sub(MainScreen::MAP_MESSAGES_OFFSET);
 				match (class, at) {
-					(ClassId::MainScreen, MainScreen::click_timer_offset) => {
+					(ClassId::MainScreen, MainScreen::CLICK_TIMER_OFFSET) => {
 						Some(&mut cx.ui.windows.part_mut::<MainScreen>(window).click_timer)
 					}
-					(ClassId::MainScreen, MainScreen::hold_timer_offset) => {
+					(ClassId::MainScreen, MainScreen::HOLD_TIMER_OFFSET) => {
 						Some(&mut cx.ui.windows.part_mut::<MainScreen>(window).hold_timer)
 					}
-					(ClassId::MainScreen, MainScreen::turn_timer_offset) => {
+					(ClassId::MainScreen, MainScreen::TURN_TIMER_OFFSET) => {
 						Some(&mut cx.ui.windows.part_mut::<MainScreen>(window).turn_timer)
 					}
 					(ClassId::MainScreen, _)
-						if message < 50 * MapMessage::size
-							&& message % MapMessage::size == MapMessage::timer_offset =>
+						if message < 50 * MapMessage::SIZE
+							&& message % MapMessage::SIZE == MapMessage::TIMER_OFFSET =>
 					{
-						let k = (message / MapMessage::size) as usize;
+						let k = (message / MapMessage::SIZE) as usize;
 						Some(
 							&mut cx.ui.windows.part_mut::<MainScreen>(window).map_messages[k].timer,
 						)
 					}
-					(ClassId::MainGui, MainGui::timer_offset) => {
+					(ClassId::MainGui, MainGui::TIMER_OFFSET) => {
 						Some(&mut cx.ui.windows.part_mut::<MainGui>(window).timer)
 					}
-					(ClassId::MainGui, MainGui::second_timer_offset) => {
+					(ClassId::MainGui, MainGui::SECOND_TIMER_OFFSET) => {
 						Some(&mut cx.ui.windows.part_mut::<MainGui>(window).second_timer)
 					}
 					(ClassId::DebugWindow, 0x598) => Some(
@@ -131,13 +131,13 @@ impl TimerAt {
 							.part_mut::<crate::engine::window::DebugWindow>(window)
 							.timer,
 					),
-					(_, Control::hover_timer_at) if Control::of(&object.class).is_some() => {
+					(_, Control::HOVER_TIMER_AT) if Control::of(&object.class).is_some() => {
 						Some(&mut cx.ui.windows.part_mut::<Control>(window).hover_timer)
 					}
-					(_, Control::repeat_timer_at) if Control::of(&object.class).is_some() => {
+					(_, Control::REPEAT_TIMER_AT) if Control::of(&object.class).is_some() => {
 						Some(&mut cx.ui.windows.part_mut::<Control>(window).repeat_timer)
 					}
-					(crate::windows::ClassId::TextField, TextField::blink_timer_at) => {
+					(crate::windows::ClassId::TextField, TextField::BLINK_TIMER_AT) => {
 						Some(&mut cx.ui.windows.part_mut::<TextField>(window).blink_timer)
 					}
 					(crate::windows::ClassId::NoticePopup, 0x26b4) => Some(
@@ -151,7 +151,7 @@ impl TimerAt {
 					// the table's timer at 0x20).
 					(
 						crate::windows::ClassId::DiplomacyForm,
-						crate::diplomacy_form::DiplomacyForm::boxes_timer_at,
+						crate::diplomacy_form::DiplomacyForm::BOXES_TIMER_AT,
 					) => Some(
 						&mut cx
 							.ui
@@ -187,33 +187,33 @@ impl TimerAt {
 /// A timer's callback of one argument dispatched to its function.
 fn call_timer_callback(cx: &mut UiCx<'_>, callback: TimerCallback, argument: Word) -> u32 {
 	match callback {
-		TimerCallback::text_field_blink => {
+		TimerCallback::TextFieldBlink => {
 			crate::controls::edit_field::text_field_blink(cx, argument)
 		}
-		TimerCallback::map_message_first_second => {
+		TimerCallback::MapMessageFirstSecond => {
 			crate::main::map_messages::map_message_first_second(cx, argument)
 		}
-		TimerCallback::map_message_time_restart => {
+		TimerCallback::MapMessageTimeRestart => {
 			crate::main::map_messages::map_message_time_restart(cx, argument)
 		}
-		TimerCallback::main_screen_timer_tick => {
+		TimerCallback::MainScreenTimerTick => {
 			crate::main::main_screen_slots::main_screen_timer_tick(cx, argument)
 		}
-		TimerCallback::input_tick => crate::main::main_screen_view::input_tick(cx, argument),
+		TimerCallback::InputTick => crate::main::main_screen_view::input_tick(cx, argument),
 	}
 }
 
 /// A timer's method of two arguments dispatched to its function.
 fn call_timer_method(cx: &mut UiCx<'_>, method: TimerMethod, first: Word, second: Word) -> u32 {
 	match method {
-		TimerMethod::button_timer => crate::controls::button_input::button_timer(cx, first, second),
-		TimerMethod::main_screen_hold_timer => {
+		TimerMethod::ButtonTimer => crate::controls::button_input::button_timer(cx, first, second),
+		TimerMethod::MainScreenHoldTimer => {
 			crate::main::main_screen_mouse::main_screen_hold_timer(cx, first, second)
 		}
-		TimerMethod::main_screen_click_timer => {
+		TimerMethod::MainScreenClickTimer => {
 			crate::main::main_screen_mouse::main_screen_click_timer(cx, first, second)
 		}
-		TimerMethod::region_map_timer => crate::map::regions::region_map_timer(cx, first, second),
+		TimerMethod::RegionMapTimer => crate::map::regions::region_map_timer(cx, first, second),
 	}
 }
 
@@ -438,7 +438,7 @@ impl Window {
 	/// presented.
 	pub fn drag(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		let (mut x, mut y) = (x, y);
-		let framed = cx.ui.windows.window(id).style & Window::child != 0;
+		let framed = cx.ui.windows.window(id).style & Window::CHILD != 0;
 		if framed {
 			Window::origin_from_screen(cx, id, &mut x, &mut y);
 		} else {
@@ -483,16 +483,16 @@ impl Window {
 		if hit != 2 && !(10..=17).contains(&hit) {
 			return hit - 2;
 		}
-		const l: usize = 0;
-		const t: usize = 1;
-		const r: usize = 2;
-		const b: usize = 3;
+		const L: usize = 0;
+		const T: usize = 1;
+		const R: usize = 2;
+		const B: usize = 3;
 		let read = |w: &Window| [w.left, w.top, w.right, w.bottom];
 		let write = |w: &mut Window, e: [i32; 4]| {
-			w.left = e[l];
-			w.top = e[t];
-			w.right = e[r];
-			w.bottom = e[b];
+			w.left = e[L];
+			w.top = e[T];
+			w.right = e[R];
+			w.bottom = e[B];
 		};
 		let mut edges = read(cx.ui.windows.window(id));
 		let mut drag_x = cx.ui.ui_defaults.drag_x;
@@ -501,27 +501,27 @@ impl Window {
 		// moving the edge the drag holds; where that is the right or bottom
 		// one, the drag's point follows it.
 		let narrowest = |edges: &mut [i32; 4], drag_x: &mut i32, right: bool| {
-			if edges[r] - edges[l] >= wmin {
+			if edges[R] - edges[L] >= wmin {
 				return;
 			}
 			if !right {
-				edges[l] = edges[r] - wmin;
+				edges[L] = edges[R] - wmin;
 				return;
 			}
-			let by = edges[l] - edges[r] + wmin;
-			edges[r] += by;
+			let by = edges[L] - edges[R] + wmin;
+			edges[R] += by;
 			*drag_x += by;
 		};
 		let shortest = |edges: &mut [i32; 4], drag_y: &mut i32, bottom: bool| {
-			if edges[b] - edges[t] >= hmin {
+			if edges[B] - edges[T] >= hmin {
 				return;
 			}
 			if !bottom {
-				edges[t] = edges[b] - hmin;
+				edges[T] = edges[B] - hmin;
 				return;
 			}
-			let by = edges[t] - edges[b] + hmin;
-			edges[b] += by;
+			let by = edges[T] - edges[B] + hmin;
+			edges[B] += by;
 			*drag_y += by;
 		};
 		let shift = |rect: &mut UiRect| {
@@ -552,10 +552,10 @@ impl Window {
 					w.area_bottom = area.bottom;
 				} else {
 					let mut outer = UiRect {
-						left: edges[l],
-						top: edges[t],
-						right: edges[r],
-						bottom: edges[b],
+						left: edges[L],
+						top: edges[T],
+						right: edges[R],
+						bottom: edges[B],
 					};
 					shift(&mut outer);
 					edges = [outer.left, outer.top, outer.right, outer.bottom];
@@ -582,7 +582,7 @@ impl Window {
 				if dx == 0 {
 					resized = false;
 				} else {
-					edges[l] += dx;
+					edges[L] += dx;
 					narrowest(&mut edges, &mut drag_x, false);
 				}
 			}
@@ -590,7 +590,7 @@ impl Window {
 				if dx == 0 {
 					resized = false;
 				} else {
-					edges[r] += dx;
+					edges[R] += dx;
 					drag_x += dx;
 					narrowest(&mut edges, &mut drag_x, true);
 				}
@@ -599,7 +599,7 @@ impl Window {
 				if dy == 0 {
 					resized = false;
 				} else {
-					edges[t] += dy;
+					edges[T] += dy;
 					shortest(&mut edges, &mut drag_y, false);
 				}
 			}
@@ -607,34 +607,34 @@ impl Window {
 				if dy == 0 {
 					resized = false;
 				} else {
-					edges[b] += dy;
+					edges[B] += dy;
 					drag_y += dy;
 					shortest(&mut edges, &mut drag_y, true);
 				}
 			}
 			13 => {
-				edges[l] += dx;
-				edges[t] += dy;
+				edges[L] += dx;
+				edges[T] += dy;
 				shortest(&mut edges, &mut drag_y, false);
 				narrowest(&mut edges, &mut drag_x, false);
 			}
 			14 => {
-				edges[r] += dx;
-				edges[t] += dy;
+				edges[R] += dx;
+				edges[T] += dy;
 				drag_x += dx;
 				shortest(&mut edges, &mut drag_y, false);
 				narrowest(&mut edges, &mut drag_x, true);
 			}
 			16 => {
-				edges[l] += dx;
-				edges[b] += dy;
+				edges[L] += dx;
+				edges[B] += dy;
 				drag_y += dy;
 				shortest(&mut edges, &mut drag_y, true);
 				narrowest(&mut edges, &mut drag_x, false);
 			}
 			17 => {
-				edges[r] += dx;
-				edges[b] += dy;
+				edges[R] += dx;
+				edges[B] += dy;
 				drag_x += dx;
 				drag_y += dy;
 				shortest(&mut edges, &mut drag_y, true);
@@ -648,7 +648,7 @@ impl Window {
 		if resized {
 			let root = cx.ui.windows.window(id).routing_root;
 			let root = root.expect("a window has its drawing owner");
-			dispatch::resize(cx, root, edges[r] - edges[l], edges[b] - edges[t], 0, 0);
+			dispatch::resize(cx, root, edges[R] - edges[L], edges[B] - edges[T], 0, 0);
 		}
 		let after = invalidated(cx);
 		before = before.united(after);
@@ -685,7 +685,7 @@ pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
 		return 1;
 	};
 	if cx.ui.ui_defaults.drag_window.is_some()
-		|| cx.ui.windows.window(host).style & Window::child == 0
+		|| cx.ui.windows.window(host).style & Window::CHILD == 0
 	{
 		return 1;
 	}
@@ -855,13 +855,13 @@ pub fn set_size(cx: &mut UiCx<'_>, width: i32, height: i32) -> u32 {
 pub fn key(cx: &mut UiCx<'_>, key: u32, down: u32) -> u32 {
 	let mut key = key;
 	if input::was_key_down(key::SHIFT) {
-		key |= shift_bit;
+		key |= SHIFT_BIT;
 	}
 	if input::was_key_down(key::CONTROL) {
-		key |= control_bit;
+		key |= CONTROL_BIT;
 	}
 	if input::was_key_down(key::ALT) {
-		key |= alt_bit;
+		key |= ALT_BIT;
 	}
 	if let Some(window) = engine_input_target(cx) {
 		dispatch::input_key(cx, window, key, down);

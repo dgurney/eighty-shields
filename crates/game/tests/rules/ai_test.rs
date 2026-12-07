@@ -15,7 +15,7 @@ use civ3_game::unit::UnitRef;
 
 use crate::harness::{Harness, TestEntry, rule_test};
 
-const seed: u32 = 0x7fed_cba9;
+const SEED: u32 = 0x7fed_cba9;
 
 /// A deal's items as their words, `a,b,c/...`, or `none`
 /// (OfferList::terms).
@@ -182,7 +182,7 @@ pub fn world_digest(gs: &GameState) -> u32 {
 			mix(v);
 		}
 	}
-	for id in 0..Player::count {
+	for id in 0..Player::COUNT {
 		if gs.game.player_bits & (1 << id) == 0 {
 			continue;
 		}
@@ -193,7 +193,7 @@ pub fn world_digest(gs: &GameState) -> u32 {
 		mix(p.tax_rate);
 		mix(p.science_rate);
 		mix(p.luxury_rate);
-		for q in 0..Player::count as usize {
+		for q in 0..Player::COUNT as usize {
 			mix(i32::from(p.at_war[q]));
 			mix(p.treaties[q] as i32);
 		}

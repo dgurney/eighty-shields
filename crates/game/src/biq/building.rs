@@ -15,17 +15,17 @@ use crate::game::clamp_int;
 use crate::scenario::Scenario;
 use crate::state::GameState;
 
-const str_buildings_added_2_08: &[u8] = b"[Scenario::loadBLDG()]: Setting up data added in v2.08\n";
+const STR_BUILDINGS_ADDED_2_08: &[u8] = b"[Scenario::loadBLDG()]: Setting up data added in v2.08\n";
 
-const str_buildings_removed_11_18: &[u8] =
+const STR_BUILDINGS_REMOVED_11_18: &[u8] =
 	b"[Scenario::loadBLDG()]: Setting up data removed in v11.18\n";
-const str_new_building: &[u8] = b"New Building";
+const STR_NEW_BUILDING: &[u8] = b"New Building";
 
 /// The editor's limits of the fields that the init gives with clamp_int
 /// (the value, the least, the most), in the order of their calls: cost to
 /// defence_bonus, maintenance to unhappy, required_building_count to
 /// production.
-const clamps: [(i32, i32, i32); 15] = [
+const CLAMPS: [(i32, i32, i32); 15] = [
 	(0, 0, 1000),
 	(0, -100, 100),
 	(0, 0, 1000),
@@ -45,8 +45,8 @@ const clamps: [(i32, i32, i32); 15] = [
 
 /// The scenario versions (major + minor / 100) before which the section's
 /// reader converts what a version added or removed.
-const added_in: f32 = 2.08;
-const removed_in: f32 = 11.18;
+const ADDED_IN: f32 = 2.08;
+const REMOVED_IN: f32 = 11.18;
 
 #[derive(Fields, Clone, Default, PartialEq)]
 pub struct Building {
@@ -129,112 +129,112 @@ pub struct Building {
 }
 
 impl Building {
-	pub const tag: u32 = fourcc(b"BLDG");
+	pub const TAG: u32 = fourcc(b"BLDG");
 
 	/// The format the reader leaves in `format`; it converts a record of an
 	/// older one (below 3, below 4, and 0).
-	pub const current_format: i32 = 4;
+	pub const CURRENT_FORMAT: i32 = 4;
 
 	// The bits of `flags` that code here names (Building::Flag).
 	/// The palace: the section's reader leaves it on the first building only.
-	pub const center_of_empire: u32 = 1 << 0;
+	pub const CENTER_OF_EMPIRE: u32 = 1 << 0;
 	/// The city's new land units are veterans (city_unit_experience).
-	pub const veteran_land_units: u32 = 1 << 1;
+	pub const VETERAN_LAND_UNITS: u32 = 1 << 1;
 	/// Half as much science again in the city.
-	pub const research_50: u32 = 1 << 2;
-	pub const luxury_50: u32 = 1 << 3;
-	pub const tax_50: u32 = 1 << 4;
+	pub const RESEARCH_50: u32 = 1 << 2;
+	pub const LUXURY_50: u32 = 1 << 3;
+	pub const TAX_50: u32 = 1 << 4;
 	/// Mass transit [likely].
-	pub const removes_population_pollution: u32 = 1 << 5;
-	pub const reduces_buildings_pollution: u32 = 1 << 6;
+	pub const REMOVES_POPULATION_POLLUTION: u32 = 1 << 5;
+	pub const REDUCES_BUILDINGS_POLLUTION: u32 = 1 << 6;
 	/// A courthouse.
-	pub const reduces_city_corruption: u32 = 1 << 8;
+	pub const REDUCES_CITY_CORRUPTION: u32 = 1 << 8;
 	/// A granary [likely]: a city that changes level keeps some food.
-	pub const doubles_city_growth: u32 = 1 << 9;
+	pub const DOUBLES_CITY_GROWTH: u32 = 1 << 9;
 	/// A marketplace's luxuries make more faces happy.
-	pub const increases_luxury_trade: u32 = 1 << 10;
+	pub const INCREASES_LUXURY_TRADE: u32 = 1 << 10;
 	/// A city grows past the town's size with it (an aqueduct).
-	pub const allows_city_level_2: u32 = 1 << 11;
+	pub const ALLOWS_CITY_LEVEL_2: u32 = 1 << 11;
 	/// And past the city's (a hospital).
-	pub const allows_city_level_3: u32 = 1 << 12;
+	pub const ALLOWS_CITY_LEVEL_3: u32 = 1 << 12;
 	/// The shields' bonus of the building it requires is its own.
-	pub const replaces_other_buildings: u32 = 1 << 13;
+	pub const REPLACES_OTHER_BUILDINGS: u32 = 1 << 13;
 	/// A river or a lake within the city's 21 tiles.
-	pub const must_be_near_water: u32 = 1 << 14;
-	pub const must_be_near_river: u32 = 1 << 15;
+	pub const MUST_BE_NEAR_WATER: u32 = 1 << 14;
+	pub const MUST_BE_NEAR_RIVER: u32 = 1 << 15;
 	/// A nuclear plant: in disorder, one in ten melts down (city_meltdown).
-	pub const melts_down: u32 = 1 << 16;
-	pub const veteran_sea_units: u32 = 1 << 17;
-	pub const veteran_air_units: u32 = 1 << 18;
+	pub const MELTS_DOWN: u32 = 1 << 16;
+	pub const VETERAN_SEA_UNITS: u32 = 1 << 17;
+	pub const VETERAN_AIR_UNITS: u32 = 1 << 18;
 	/// It turns shields into gold.
-	pub const capitalization: u32 = 1 << 19;
-	pub const allows_water_trade: u32 = 1 << 20;
-	pub const allows_air_trade: u32 = 1 << 21;
+	pub const CAPITALIZATION: u32 = 1 << 19;
+	pub const ALLOWS_WATER_TRADE: u32 = 1 << 20;
+	pub const ALLOWS_AIR_TRADE: u32 = 1 << 21;
 	/// A quarter of the city's size, each (city_add_war_weariness).
-	pub const reduces_war_weariness: u32 = 1 << 22;
+	pub const REDUCES_WAR_WEARINESS: u32 = 1 << 22;
 	/// Its tiles in water yield more shields, food or commerce: the city's
 	/// tiles are summed again when it is added or removed.
-	pub const water_yields: u32 = 7 << 23;
+	pub const WATER_YIELDS: u32 = 7 << 23;
 	/// A special bombard of the city's tile strikes the city only with it
 	/// (fighter_special_bombard); cleared in a scenario before 11.18.
-	pub const takes_special_bombard: u32 = 1 << 26;
+	pub const TAKES_SPECIAL_BOMBARD: u32 = 1 << 26;
 	/// The stealth attack's target is not chosen in its city.
-	pub const stops_stealth_attack: u32 = 1 << 27;
+	pub const STOPS_STEALTH_ATTACK: u32 = 1 << 27;
 	/// A unit type that lists it teleports from its city.
-	pub const unit_telepad: u32 = 1 << 28;
+	pub const UNIT_TELEPAD: u32 = 1 << 28;
 	/// It makes its unit_produced every unit_frequency turns; a format
 	/// before 3 had it in wonder_flags' bit 15.
-	pub const produces_unit: u32 = 1 << 30;
+	pub const PRODUCES_UNIT: u32 = 1 << 30;
 	/// The resources it needs are on the city's tiles: a format before 4
 	/// had it in small_wonder_flags' bit 9.
-	pub const required_resources_in_radius: u32 = 1 << 31;
+	pub const REQUIRED_RESOURCES_IN_RADIUS: u32 = 1 << 31;
 
 	// The bits of `characteristics` that code here names
 	// (Building::Characteristic): the players' wonder queries look a great
 	// wonder's city up in the game's, a small wonder's in the player's.
 	/// A city on a sea of more than 20 tiles builds it.
-	pub const coastal_installation: u32 = 1 << 0;
-	pub const wonder: u32 = 1 << 2;
-	pub const small_wonder: u32 = 1 << 3;
+	pub const COASTAL_INSTALLATION: u32 = 1 << 0;
+	pub const WONDER: u32 = 1 << 2;
+	pub const SMALL_WONDER: u32 = 1 << 3;
 	/// Its effect on all cities is on those of its continent.
-	pub const continental_mood_effects: u32 = 1 << 4;
-	pub const commercial: u32 = 1 << 6;
+	pub const CONTINENTAL_MOOD_EFFECTS: u32 = 1 << 4;
+	pub const COMMERCIAL: u32 = 1 << 6;
 
 	// The bits of `wonder_flags` that code here names (Building::WonderFlag),
 	// by the editor's names (C3X's): the unit types' move points add a move
 	// for one and two for the other to a sea unit's, and the path search
 	// lets units that sink at sea and trade by sea go to sea with the first.
-	pub const safe_sea_travel: u32 = 1 << 0;
-	pub const plus_one_ship_movement: u32 = 1 << 3;
+	pub const SAFE_SEA_TRAVEL: u32 = 1 << 0;
+	pub const PLUS_ONE_SHIP_MOVEMENT: u32 = 1 << 3;
 	/// One more commerce in each tile that has some.
-	pub const trade_in_tiles: u32 = 1 << 5;
+	pub const TRADE_IN_TILES: u32 = 1 << 5;
 	/// Of the commercial buildings.
-	pub const pays_trade_maintenance: u32 = 1 << 7;
-	pub const two_free_advances: u32 = 1 << 10;
+	pub const PAYS_TRADE_MAINTENANCE: u32 = 1 << 7;
+	pub const TWO_FREE_ADVANCES: u32 = 1 << 10;
 	/// Of the buildings with a bombard_defence.
-	pub const doubles_city_defences: u32 = 1 << 12;
-	pub const plus_two_ship_movement: u32 = 1 << 14;
+	pub const DOUBLES_CITY_DEFENCES: u32 = 1 << 12;
+	pub const PLUS_TWO_SHIP_MOVEMENT: u32 = 1 << 14;
 	/// Its city earns commerce of its age (city_tourism) [likely].
-	pub const draws_tourists: u32 = 1 << 17;
+	pub const DRAWS_TOURISTS: u32 = 1 << 17;
 
 	/// The bits of `characteristics` that a format of 0 kept the flavours in
 	/// (bits 10 to 16, now flavours' 0 to 6).
-	pub const old_flavours: u32 = 0x1fc00;
+	pub const OLD_FLAVOURS: u32 = 0x1fc00;
 	/// The bits of small_wonder_flags that a scenario before 2.08 sets
-	/// `requires_victorious_army` for, and the one it gives armies_required
+	/// `REQUIRES_VICTORIOUS_ARMY` for, and the one it gives armies_required
 	/// 3 for.
-	pub const requires_victorious_army: u32 = 1 << 10;
-	pub const builds_larger_armies: u32 = 1 << 2;
+	pub const REQUIRES_VICTORIOUS_ARMY: u32 = 1 << 10;
+	pub const BUILDS_LARGER_ARMIES: u32 = 1 << 2;
 	/// The small wonders' flags of building armies without a leader and of
 	/// one a capital does not build (C3X's names).
-	pub const builds_armies_without_leader: u32 = 1 << 1;
-	pub const reduces_corruption: u32 = 1 << 5;
+	pub const BUILDS_ARMIES_WITHOUT_LEADER: u32 = 1 << 1;
+	pub const REDUCES_CORRUPTION: u32 = 1 << 5;
 	/// And of the intelligence agency's spy missions (C3X's
 	/// allows_spy_missions).
-	pub const allows_spy_missions: u32 = 1 << 7;
+	pub const ALLOWS_SPY_MISSIONS: u32 = 1 << 7;
 	/// And of the treasury's interest, 5% up to 50 gold a turn each (C3X's
 	/// treasury_earns_5_percent).
-	pub const treasury_interest: u32 = 1 << 3;
+	pub const TREASURY_INTEREST: u32 = 1 << 3;
 
 	/// The constructor, which the resize runs for each record of a new
 	/// array: the name "New Building", no key, no building, tech or resource
@@ -244,12 +244,12 @@ impl Building {
 	pub fn new() -> Self {
 		let mut b = Self::default();
 		b.unread = 0;
-		b.name.assign_padded(str_new_building);
+		b.name.assign_padded(STR_NEW_BUILDING);
 		b.civilopedia.assign_padded(b"");
 		b.required_resources[0] = -1;
 		b.required_resources[1] = -1;
 		b.required_building = -1;
-		for (k, &(value, least, most)) in clamps.iter().enumerate() {
+		for (k, &(value, least, most)) in CLAMPS.iter().enumerate() {
 			let limited = match k {
 				0 => &mut b.cost,
 				1 => &mut b.culture,
@@ -329,31 +329,31 @@ impl Building {
 		if !r.field_of(&mut self.unit_frequency) {
 			self.unit_frequency = 1;
 		}
-		if self.format == 0 && self.characteristics & Self::old_flavours != 0 {
+		if self.format == 0 && self.characteristics & Self::OLD_FLAVOURS != 0 {
 			let old = self.characteristics;
 			for bit in 10..=16u32 {
 				if old & 1 << bit != 0 {
 					self.flavours |= 1 << (bit - 10);
 				}
 			}
-			self.characteristics = old & !Self::old_flavours;
+			self.characteristics = old & !Self::OLD_FLAVOURS;
 		}
 		let format = self.format;
 		if format < 3 {
 			let wonders = self.wonder_flags;
 			if wonders & 0x8000 != 0 {
-				self.flags |= Self::produces_unit;
+				self.flags |= Self::PRODUCES_UNIT;
 			}
 			self.wonder_flags = wonders & !0x8000;
 		}
 		if format < 4 {
 			let small = self.small_wonder_flags;
 			if small & 0x200 != 0 {
-				self.flags |= Self::required_resources_in_radius;
+				self.flags |= Self::REQUIRED_RESOURCES_IN_RADIUS;
 			}
 			self.small_wonder_flags = small & !0x200;
 		}
-		self.format = Self::current_format;
+		self.format = Self::CURRENT_FORMAT;
 		self.unread = r.left();
 		r.finish() as i32
 	}
@@ -436,9 +436,9 @@ impl Scenario {
 		for k in 0..self.building_count {
 			read_record(&mut self.buildings, k as u32 as usize, |b| {
 				b.read(file);
-				if b.flags & Building::center_of_empire != 0 {
+				if b.flags & Building::CENTER_OF_EMPIRE != 0 {
 					if center_kept {
-						b.flags &= !Building::center_of_empire;
+						b.flags &= !Building::CENTER_OF_EMPIRE;
 					}
 					center_kept = true;
 				}
@@ -448,24 +448,24 @@ impl Scenario {
 			});
 		}
 		let version = Version::of(self);
-		if version.unrounded_below(added_in) {
-			civ3_core::process::debug_output(str_buildings_added_2_08);
+		if version.unrounded_below(ADDED_IN) {
+			civ3_core::process::debug_output(STR_BUILDINGS_ADDED_2_08);
 			for b in self.buildings_read() {
 				if b.small_wonder_flags & 1 != 0 {
-					b.small_wonder_flags |= Building::requires_victorious_army;
+					b.small_wonder_flags |= Building::REQUIRES_VICTORIOUS_ARMY;
 				}
 				if b.small_wonder_flags & 2 != 0 {
-					b.small_wonder_flags |= Building::requires_victorious_army;
+					b.small_wonder_flags |= Building::REQUIRES_VICTORIOUS_ARMY;
 				}
-				if b.small_wonder_flags & Building::builds_larger_armies != 0 {
+				if b.small_wonder_flags & Building::BUILDS_LARGER_ARMIES != 0 {
 					b.armies_required = 3;
 				}
 			}
 		}
-		if version.below(removed_in) {
-			civ3_core::process::debug_output(str_buildings_removed_11_18);
+		if version.below(REMOVED_IN) {
+			civ3_core::process::debug_output(STR_BUILDINGS_REMOVED_11_18);
 			for b in self.buildings_read() {
-				b.flags &= !Building::takes_special_bombard;
+				b.flags &= !Building::TAKES_SPECIAL_BOMBARD;
 			}
 		}
 	}
@@ -486,10 +486,10 @@ impl Scenario {
 /// wonder's, or an improvement's.
 pub fn civilopedia_kind(gs: &GameState, index: u32) -> u32 {
 	let traits = crate::state::scenario::building(gs, index as i32).characteristics;
-	if traits & Building::wonder != 0 {
+	if traits & Building::WONDER != 0 {
 		return 0xa;
 	}
-	if traits & Building::small_wonder != 0 {
+	if traits & Building::SMALL_WONDER != 0 {
 		0xb
 	} else {
 		5

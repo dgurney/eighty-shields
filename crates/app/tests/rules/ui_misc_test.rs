@@ -217,7 +217,7 @@ fn test_population_unit(h: &mut Harness) {
 				let c = &h.gs.cities[c];
 				i32::from(c.owner) == me
 					&& c.population.size == 1
-					&& c.yields[City::food_surplus as usize] == 0
+					&& c.yields[City::FOOD_SURPLUS as usize] == 0
 			}),
 			"City 268 is the player's, of size 1 and no food surplus",
 		);
@@ -230,7 +230,7 @@ fn test_population_unit(h: &mut Harness) {
 			}
 			t += 1;
 		}
-		h.gs.cities[city].order.r#type = City::unit;
+		h.gs.cities[city].order.r#type = City::UNIT;
 		h.gs.cities[city].order.id = settler;
 		let cost = City::order_cost(&mut h.gs, city);
 		h.gs.cities[city].shields = cost;
@@ -587,7 +587,7 @@ fn test_pedia_list(h: &mut Harness) {
 	let at =
 		h.ui.windows
 			.part::<Civilopedia>(pedia)
-			.section(Civilopedia::units);
+			.section(Civilopedia::UNITS);
 	h.queue_input(
 		"click 633 690; mouse down 633 690; mouse down 633 690; mouse up 633 690; wait idle; \
 		 click 300 263 right; wait idle; key ESCAPE",

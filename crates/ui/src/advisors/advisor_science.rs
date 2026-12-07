@@ -160,8 +160,8 @@ impl ScienceAdvisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(science_advisor_vtable),
-			civ3_base::vtable!(science_advisor_part_vtable),
+			civ3_base::vtable!(SCIENCE_ADVISOR_VTABLE),
+			civ3_base::vtable!(SCIENCE_ADVISOR_PART_VTABLE),
 		);
 		let s = screen_mut(cx, id);
 		for text in &mut s.player_texts {
@@ -179,8 +179,8 @@ impl ScienceAdvisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(science_advisor_vtable),
-			civ3_base::vtable!(science_advisor_part_vtable),
+			civ3_base::vtable!(SCIENCE_ADVISOR_VTABLE),
+			civ3_base::vtable!(SCIENCE_ADVISOR_PART_VTABLE),
 		);
 		let arrows = screen(cx, id).arrows;
 		for arrow in arrows.iter().rev() {
@@ -248,7 +248,7 @@ mod tests {
 		ScienceAdvisor::construct(cx, id);
 		assert_eq!(
 			cx.ui.windows.window(id).vtable,
-			civ3_base::vtable!(science_advisor_vtable)
+			civ3_base::vtable!(SCIENCE_ADVISOR_VTABLE)
 		);
 		let s = cx.ui.windows.part::<ScienceAdvisor>(id);
 		assert_eq!(s.colors, [0xffffffff; 6]);

@@ -96,7 +96,7 @@ impl TaggedListBox {
 	/// text inside the frame and past the indent, and the chosen row's frame
 	/// lines.
 	pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
-		const function: &str = "city_list_draw_row";
+		const FUNCTION: &str = "city_list_draw_row";
 		if row < 0 {
 			return;
 		}
@@ -118,10 +118,10 @@ impl TaggedListBox {
 			rect.bottom += down;
 		} else {
 			let at = row - top;
-			let across = (p.column_width + p.gap) * checked_div(at, p.column_rows, function);
+			let across = (p.column_width + p.gap) * checked_div(at, p.column_rows, FUNCTION);
 			rect.right += across;
 			rect.left = margin + across;
-			let down = (p.row_height + p.gap) * checked_rem(at, p.column_rows, function);
+			let down = (p.row_height + p.gap) * checked_rem(at, p.column_rows, FUNCTION);
 			rect.top = down + pad;
 			rect.bottom += down;
 		}
@@ -247,7 +247,7 @@ impl CityProductionButton {
 			Some(image) => cx.es.jgl_state.surfaces[image].get_height() as i32,
 			None => 0,
 		};
-		let improvement = r#type == City::improvement;
+		let improvement = r#type == City::IMPROVEMENT;
 		let top = height / 2 + if improvement { 8 } else { 0x10 };
 		let mut b = UiRect {
 			left: 0xa,
@@ -271,7 +271,7 @@ impl CityList {
 	/// order of the row (0, the queue's rows). Nothing for a row of a
 	/// negative id or another kind.
 	pub fn right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		const function: &str = "city_list_right_press";
+		const FUNCTION: &str = "city_list_right_press";
 		let (x, y) = (a0 as i32, a1 as i32);
 		let screen = cx.ui.city_form.id;
 		let city = cx
@@ -305,8 +305,8 @@ impl CityList {
 		}
 		let mut at;
 		if p.columns != 1 {
-			let column = checked_div(x - p.margin, p.column_width + p.gap, function);
-			at = column * p.column_rows + checked_div(dy, p.row_height + p.gap, function);
+			let column = checked_div(x - p.margin, p.column_width + p.gap, FUNCTION);
+			at = column * p.column_rows + checked_div(dy, p.row_height + p.gap, FUNCTION);
 		} else {
 			p.rows.seek(cx.es, top - 1);
 			at = 0;
@@ -346,9 +346,9 @@ impl CityList {
 			kind = cx.es.name_items[item].unknown_8;
 		}
 		let mut r#type = if kind == 1 {
-			City::improvement
+			City::IMPROVEMENT
 		} else {
-			City::unit
+			City::UNIT
 		};
 		if kind == 0 {
 			// Only the queue's rows are of kind 0, and a queue row's id is its
@@ -359,9 +359,9 @@ impl CityList {
 		} else if kind > 2 {
 			return;
 		}
-		let key = if r#type == City::improvement {
+		let key = if r#type == City::IMPROVEMENT {
 			scenario::building(cx.gs, order).civilopedia
-		} else if r#type == City::unit {
+		} else if r#type == City::UNIT {
 			scenario::unit_type(cx.gs, order).civilopedia_entry
 		} else {
 			return;

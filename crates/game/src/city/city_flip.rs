@@ -13,26 +13,26 @@ use crate::map::Map;
 use crate::map::map::neighbor_offset;
 use crate::map::occupancy::count_units_at;
 use crate::player::Player;
-use crate::source_literals::float_1_4;
+use crate::source_literals::FLOAT_1_4;
 use crate::state::{Cx, GameState, find_city, player, scenario};
 
 // The tiles around a city whose territory counts (neighbor_offset's 1 to
 // 20), and how many of them count for nothing.
-const area_tiles: i32 = 21;
-const free_tiles: i32 = 2;
+const AREA_TILES: i32 = 21;
+const FREE_TILES: i32 = 2;
 // The most a player's claim on a city counts before its multipliers, and
 // the most its culture multiplies it by.
-const most_claim: i32 = 10;
-const most_culture: i32 = 4;
+const MOST_CLAIM: i32 = 10;
+const MOST_CULTURE: i32 = 4;
 // The limit of the draw where either capital is missing, the scale of the
 // distances' ratio and its bounds.
-const plain_limit: i32 = 2000;
-const distance_scale: i32 = 2000;
-const least_limit: i32 = 500;
-const most_limit: i32 = 8000;
+const PLAIN_LIMIT: i32 = 2000;
+const DISTANCE_SCALE: i32 = 2000;
+const LEAST_LIMIT: i32 = 500;
+const MOST_LIMIT: i32 = 8000;
 // count_units_at's filter of the units that quell a city's people, as a
 // new capital counts them [guess].
-const quelling_units: u32 = 4;
+const QUELLING_UNITS: u32 = 4;
 
 /// A city's distance from another, as the original inlines it: the larger
 /// of the axes' distances less half the rest, rounded up, which is about the
@@ -62,7 +62,7 @@ impl City {
 			cx.gs.cities[city].flip_grace -= 1;
 			return false;
 		}
-		if cx.gs.game.flags & Game::cultural_conversions == 0 {
+		if cx.gs.game.flags & Game::CULTURAL_CONVERSIONS == 0 {
 			return false;
 		}
 		let capital_id = player(cx.gs, u32::from(cx.gs.cities[city].owner)).capital;
@@ -71,7 +71,7 @@ impl City {
 		}
 		let capital = find_city(cx.gs, capital_id);
 
-		for k in 1..Player::count as i32 {
+		for k in 1..Player::COUNT as i32 {
 			let gs = &mut *cx.gs;
 			let p = player(gs, k as u32);
 			if gs.game.player_bits & bit(p.id) == 0 || k == i32::from(gs.cities[city].owner) {
@@ -85,7 +85,7 @@ impl City {
 			let nationals = City::count_citizens_of_race(gs, city, race);
 			let resisting = City::resisting_citizens(gs, city, race);
 			let mut territory = 0;
-			for n in 1..area_tiles {
+			for n in 1..AREA_TILES {
 				neighbor_offset(n, &mut dx, &mut dy);
 				let m = &gs.scenario.map;
 				let c = &gs.cities[city];
@@ -102,10 +102,10 @@ impl City {
 					territory += 1;
 				}
 			}
-			let beyond = territory - free_tiles;
+			let beyond = territory - FREE_TILES;
 			let mut claim = beyond.max(0) + resisting + nationals;
-			if claim >= most_claim {
-				claim = most_claim;
+			if claim >= MOST_CLAIM {
+				claim = MOST_CLAIM;
 			} else if claim <= 0 {
 				continue;
 			}
@@ -115,7 +115,7 @@ impl City {
 			// celebration, and less the people the units there quell.
 			let c = &gs.cities[city];
 			let status = c.status;
-			if status & City::civil_disorder != 0 {
+			if status & City::CIVIL_DISORDER != 0 {
 				claim += claim;
 			}
 			let owner = i32::from(c.owner);
@@ -124,12 +124,12 @@ impl City {
 			}
 			let ours = player(gs, owner as u32).culture.total + 1;
 			let theirs = player(gs, k as u32).culture.total + 1;
-			claim = if theirs > ours * most_culture {
-				claim * most_culture
+			claim = if theirs > ours * MOST_CULTURE {
+				claim * MOST_CULTURE
 			} else {
 				checked_div(theirs * claim, ours, "City::culture_flip")
 			};
-			if status & City::celebrating != 0 {
+			if status & City::CELEBRATING != 0 {
 				claim /= 2;
 			}
 			// The original counts the units twice, for its test and for the
@@ -139,7 +139,7 @@ impl City {
 				let level = player(gs, u32::from(c.owner)).difficulty;
 				let each = scenario::difficulty(gs, level).quelled_citizens;
 				let (x, y) = (i32::from(c.x), i32::from(c.y));
-				count_units_at(gs, x, y, quelling_units, -1, 0, -1) * each
+				count_units_at(gs, x, y, QUELLING_UNITS, -1, 0, -1) * each
 			};
 			if claim - quelled(gs) < 0 {
 				continue;
@@ -154,20 +154,20 @@ impl City {
 			// nearer it is to its capital than to the owner's. The claim is
 			// 1.4 times as much (truncated) while the owner's turns of the loss
 			// of its capital last.
-			let mut limit = plain_limit;
+			let mut limit = PLAIN_LIMIT;
 			let theirs_capital = find_city(gs, player(gs, k as u32).capital);
 			if let (Some(capital), Some(theirs_capital)) = (capital, theirs_capital) {
-				let far = distance(gs, city, theirs_capital) * distance_scale;
+				let far = distance(gs, city, theirs_capital) * DISTANCE_SCALE;
 				limit = checked_div(far, distance(gs, city, capital), "City::culture_flip");
-				if limit < least_limit {
-					limit = least_limit;
-				} else if limit > most_limit {
-					limit = most_limit;
+				if limit < LEAST_LIMIT {
+					limit = LEAST_LIMIT;
+				} else if limit > MOST_LIMIT {
+					limit = MOST_LIMIT;
 				}
 			}
 			let owner = usize::from(gs.cities[city].owner);
 			if gs.players[owner].capital_loss_turns_toward(k) != 0 {
-				claim = ftol(f64::from(claim) * f64::from(float_1_4));
+				claim = ftol(f64::from(claim) * f64::from(FLOAT_1_4));
 			}
 			if gs.game.random.draw(limit as u32) & 0xffff >= claim {
 				continue;

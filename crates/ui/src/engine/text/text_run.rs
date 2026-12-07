@@ -22,11 +22,11 @@ use crate::picker::Picker;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_links_limit: &[u8] = b"Maximum hypertext links exceeded!";
+	pub const STR_LINKS_LIMIT: &[u8] = b"Maximum hypertext links exceeded!";
 }
 
 /// Tabs move the pen to the next multiple of this many pixels.
-const tab_stop: i32 = 30;
+const TAB_STOP: i32 = 30;
 
 /// The colour set as the text's: with bit 31 an RGB555 colour, otherwise a
 /// palette index. The original asks jgl's IsRGB565 (slot 0xb4) for each
@@ -265,7 +265,7 @@ impl SurfaceTextRun for Surface {
 				length as i32,
 			)) as i32;
 			if !end {
-				pen += tab_stop - pen % tab_stop;
+				pen += TAB_STOP - pen % TAB_STOP;
 			}
 			start = i + 1;
 		}
@@ -366,8 +366,8 @@ impl SurfaceTextRun for Surface {
 						next = 3;
 						if s.link_count as i32 > 0x28 {
 							civ3_window::dialog::message(
-								source_literals::str_links_limit,
-								civ3_engine::source_literals::str_warning,
+								source_literals::STR_LINKS_LIMIT,
+								civ3_engine::source_literals::STR_WARNING,
 								Buttons::Ok,
 								Icon::Information,
 							);

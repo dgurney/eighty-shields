@@ -56,8 +56,8 @@ pub struct CityCtpgOf(pub CityRef);
 /// A city's BITM records: its improvements, and the copy of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BitmapAt {
-	improvements(CityRef),
-	improvements_too(CityRef),
+	Improvements(CityRef),
+	ImprovementsToo(CityRef),
 }
 
 /// What a city has of each improvement, one per BLDG record ("BINF"): its
@@ -94,7 +94,7 @@ impl Visit for CityBuildings {
 	}
 }
 
-pub const city_buildings_block: SavedRange = saved!(CityBuildings, "count", "count");
+pub const CITY_BUILDINGS_BLOCK: SavedRange = saved!(CityBuildings, "count", "count");
 
 /// The city's size ("POPD"): its record is both fields; saved games before
 /// major 0x0b have them as two bytes.
@@ -113,7 +113,7 @@ pub struct CityPopulation {
 
 /// Its record's block, both counts as dwords (CityPopulation's read reads
 /// the older saves' two bytes).
-pub const city_population_block: SavedRange = saved!(CityPopulation, "specialists", "size");
+pub const CITY_POPULATION_BLOCK: SavedRange = saved!(CityPopulation, "specialists", "size");
 
 /// A set of up to 256 bits ("BITM"), one per improvement in a city's: its
 /// record is 0x1c to 0x43.
@@ -132,7 +132,7 @@ pub struct Bitmap {
 	pub byte_count: i32,
 }
 
-pub const bitmap_block: SavedRange = saved!(Bitmap, "bits", "byte_count");
+pub const BITMAP_BLOCK: SavedRange = saved!(Bitmap, "bits", "byte_count");
 
 /// A city's plague ("CTPG", City PlaGue [likely], two records: 0x1c, and
 /// 0x20 to 0x2f): whether it has it, since when and what it lost to it.
@@ -218,14 +218,14 @@ impl Citizen {
 	// its resistance sets them: resisting, and once that ends content, or
 	// for one of another worker_type than the scenario's default citizen 4
 	// [likely: a specialist].
-	pub const happy: i32 = 0;
-	pub const content: i32 = 1;
-	pub const unhappy: i32 = 2;
-	pub const resisting: i32 = 3;
-	pub const specialist: i32 = 4;
+	pub const HAPPY: i32 = 0;
+	pub const CONTENT: i32 = 1;
+	pub const UNHAPPY: i32 = 2;
+	pub const RESISTING: i32 = 3;
+	pub const SPECIALIST: i32 = 4;
 }
 
-pub const citizen_block: SavedRange = saved!(Citizen, "status", "owner_turn");
+pub const CITIZEN_BLOCK: SavedRange = saved!(Citizen, "status", "owner_turn");
 
 /// What a city builds, or has queued.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Fields)]
@@ -444,122 +444,122 @@ impl City {
 	/// The CITY record's version the game writes. Reads skip the timers
 	/// before version 2 (and give one per improvement, 0), set CTPG up
 	/// before 3 and clear extra_shields before 4.
-	pub const current_record_version: i32 = 4;
+	pub const CURRENT_RECORD_VERSION: i32 = 4;
 
 	// Bits of `status`: civil disorder (set by 0x004bdff0 with
 	// CIVIL_DISORDER, cleared with CIVIL_DISORDER_OVER; C3X's
 	// CSF_Civil_Disorder) and We Love the King Day (set by 0x004be440 with
 	// WELOVEKING, cleared with WELOVEKINGOVER).
-	pub const civil_disorder: u32 = 1;
-	pub const celebrating: u32 = 2;
+	pub const CIVIL_DISORDER: u32 = 1;
+	pub const CELEBRATING: u32 = 2;
 
 	// What `order` and the queue's entries are.
-	pub const nothing: i32 = 0;
-	pub const improvement: i32 = 1;
-	pub const unit: i32 = 2;
+	pub const NOTHING: i32 = 0;
+	pub const IMPROVEMENT: i32 = 1;
+	pub const UNIT: i32 = 2;
 	/// The orders its production queue holds (`queue`).
-	pub const queue_capacity: i32 = 9;
+	pub const QUEUE_CAPACITY: i32 = 9;
 
 	// The vtable's slots (thiscall). The base's are pure from 0x14 on; the
 	// derived class gives them, mostly the AI's. Arguments are by the `ret`.
 	/// (flags)
-	pub const scalar_deleting_destructor: u32 = 0x00;
+	pub const SCALAR_DELETING_DESTRUCTOR: u32 = 0x00;
 	/// (write, bytes): DataIO's
-	pub const serialize: u32 = 0x04;
+	pub const SERIALIZE: u32 = 0x04;
 	/// (bytes) -> bytes written, 0 on a failure
-	pub const write_slot: u32 = 0x08;
+	pub const WRITE_SLOT: u32 = 0x08;
 	/// (bytes) -> bytes read, 0 on a failure
-	pub const read_slot: u32 = 0x0c;
+	pub const READ_SLOT: u32 = 0x0c;
 	/// () -> the records' bytes
-	pub const record_size_slot: u32 = 0x10;
+	pub const RECORD_SIZE_SLOT: u32 = 0x10;
 	/// (): sells the improvements that a better one replaces
-	pub const sell_replaced_slot: u32 = 0x14;
+	pub const SELL_REPLACED_SLOT: u32 = 0x14;
 	/// (): the AI's defence, drafts, rushes and upgrades
-	pub const ai_manage_slot: u32 = 0x18;
+	pub const AI_MANAGE_SLOT: u32 = 0x18;
 	/// () -> the cheapest of the best attackers (strategy 0) it can build,
 	/// or -1
-	pub const best_attacker_slot: u32 = 0x1c;
+	pub const BEST_ATTACKER_SLOT: u32 = 0x1c;
 	/// (draftable, offence) -> the cheapest of the best defenders, or -1
-	pub const best_defender_slot: u32 = 0x20;
+	pub const BEST_DEFENDER_SLOT: u32 = 0x20;
 	/// () -> the cheapest of the best of strategy 8, or -1
-	pub const best_warship_slot: u32 = 0x24;
+	pub const BEST_WARSHIP_SLOT: u32 = 0x24;
 	/// (unit type) -> bool, whether a defender of the type stays in it
 	/// [guess]
-	pub const ai_keeps: u32 = 0x28;
+	pub const AI_KEEPS: u32 = 0x28;
 	/// () -> bool: as many defenders as it wants, fewer with no enemy near
 	/// (`crate::ai::ai_city_slots`)
-	pub const enough_defenders_slot: u32 = 0x2c;
+	pub const ENOUGH_DEFENDERS_SLOT: u32 = 0x2c;
 	/// () -> bool: a tile of its area it controls has pollution or craters
-	pub const has_polluted_tile_slot: u32 = 0x30;
+	pub const HAS_POLLUTED_TILE_SLOT: u32 = 0x30;
 	/// () -> the tile of its area that it works (1 to 20) that 0x0042b670
 	/// values least of its yield there, or 0: the one it gives up first.
-	pub const worst_worked_tile_slot: u32 = 0x34;
+	pub const WORST_WORKED_TILE_SLOT: u32 = 0x34;
 	/// (a): its citizens put to work anew: its specialists reset, its tiles'
 	/// work started and stopped (city_reset_specialists,
 	/// city_start_working_tile, city_stop_working_tile).
-	pub const assign_citizens_slot: u32 = 0x38;
+	pub const ASSIGN_CITIZENS_SLOT: u32 = 0x38;
 	/// (x, y, exact, unit) -> a worker's state for its job on (x, y), or 0
-	pub const instruct_worker_slot: u32 = 0x3c;
+	pub const INSTRUCT_WORKER_SLOT: u32 = 0x3c;
 	/// (unit, exact) -> the tile of its area a worker should work, 1 to 20,
 	/// or 0
-	pub const best_worker_tile_slot: u32 = 0x40;
+	pub const BEST_WORKER_TILE_SLOT: u32 = 0x40;
 	/// (exact) -> the tiles of its area, landmass and territory with no
 	/// worker's job
-	pub const tiles_without_jobs_slot: u32 = 0x44;
+	pub const TILES_WITHOUT_JOBS_SLOT: u32 = 0x44;
 	/// () -> the units of its owner of its id's ai_city [likely: whose home
 	/// it is]
-	pub const supported_units_slot: u32 = 0x48;
+	pub const SUPPORTED_UNITS_SLOT: u32 = 0x48;
 	/// (): its production chosen anew if need be, a unit of offence or
 	/// defence rushed
-	pub const rush_unit_slot: u32 = 0x4c;
+	pub const RUSH_UNIT_SLOT: u32 = 0x4c;
 	/// (): sets its production to the costliest it can build
-	pub const build_costliest_slot: u32 = 0x50;
+	pub const BUILD_COSTLIEST_SLOT: u32 = 0x50;
 	/// (): another city's wonder taken over, or its production chosen anew
-	pub const take_wonder_slot: u32 = 0x54;
+	pub const TAKE_WONDER_SLOT: u32 = 0x54;
 	/// (ask): the AI's choice of its production
-	pub const ai_set_production_slot: u32 = 0x58;
+	pub const AI_SET_PRODUCTION_SLOT: u32 = 0x58;
 	/// () -> the defenders the AI wants in it
-	pub const defenders_wanted_slot: u32 = 0x5c;
+	pub const DEFENDERS_WANTED_SLOT: u32 = 0x5c;
 	/// () -> bool: size above Rules::city_level_max_size[1] [likely]
-	pub const is_metropolis_slot: u32 = 0x60;
+	pub const IS_METROPOLIS_SLOT: u32 = 0x60;
 	/// () -> bool: above city_level_max_size[0] [likely]
-	pub const is_city_or_larger_slot: u32 = 0x64;
+	pub const IS_CITY_OR_LARGER_SLOT: u32 = 0x64;
 	/// (flags, holds, ships) -> bool: in a capture-the-flag game, its flags
 	/// and ships
-	pub const flag_needs_slot: u32 = 0x68;
+	pub const FLAG_NEEDS_SLOT: u32 = 0x68;
 	/// (unit, type) -> bool: a land defender, or a ship or aircraft with
 	/// room
-	pub const counts_unit_slot: u32 = 0x6c;
-	pub const slot_count: u32 = 0x70 / 4;
+	pub const COUNTS_UNIT_SLOT: u32 = 0x6c;
+	pub const SLOT_COUNT: u32 = 0x70 / 4;
 
 	// What `yields` holds, recomputed each turn: the food its citizens eat,
 	// the shields wasted and the commerce lost to corruption, the food over,
 	// the shields and commerce left, the commerce's luxury, science and tax,
 	// and the luxury, science and tax its specialists add.
-	pub const food_eaten: u32 = 0;
-	pub const shield_waste: u32 = 1;
-	pub const corruption: u32 = 2;
-	pub const food_surplus: u32 = 3;
-	pub const shields_net: u32 = 4;
-	pub const commerce_net: u32 = 5;
-	pub const luxury: u32 = 6;
-	pub const science: u32 = 7;
-	pub const tax: u32 = 8;
-	pub const specialist_luxury: u32 = 9;
-	pub const specialist_science: u32 = 10;
-	pub const specialist_tax: u32 = 11;
+	pub const FOOD_EATEN: u32 = 0;
+	pub const SHIELD_WASTE: u32 = 1;
+	pub const CORRUPTION: u32 = 2;
+	pub const FOOD_SURPLUS: u32 = 3;
+	pub const SHIELDS_NET: u32 = 4;
+	pub const COMMERCE_NET: u32 = 5;
+	pub const LUXURY: u32 = 6;
+	pub const SCIENCE: u32 = 7;
+	pub const TAX: u32 = 8;
+	pub const SPECIALIST_LUXURY: u32 = 9;
+	pub const SPECIALIST_SCIENCE: u32 = 10;
+	pub const SPECIALIST_TAX: u32 = 11;
 
 	// The causes of `unhappiness` (C3X's names).
-	pub const unhappy_no_reason: u32 = 0;
-	pub const unhappy_crowding: u32 = 1;
-	pub const unhappy_war_weariness: u32 = 2;
-	pub const unhappy_aggression: u32 = 3;
-	pub const unhappy_propaganda: u32 = 4;
-	pub const unhappy_draft: u32 = 5;
-	pub const unhappy_oppression: u32 = 6;
-	pub const unhappy_this_city_improvements: u32 = 7;
-	pub const unhappy_other_city_improvements: u32 = 8;
-	pub const unhappy_causes: u32 = 9;
+	pub const UNHAPPY_NO_REASON: u32 = 0;
+	pub const UNHAPPY_CROWDING: u32 = 1;
+	pub const UNHAPPY_WAR_WEARINESS: u32 = 2;
+	pub const UNHAPPY_AGGRESSION: u32 = 3;
+	pub const UNHAPPY_PROPAGANDA: u32 = 4;
+	pub const UNHAPPY_DRAFT: u32 = 5;
+	pub const UNHAPPY_OPPRESSION: u32 = 6;
+	pub const UNHAPPY_THIS_CITY_IMPROVEMENTS: u32 = 7;
+	pub const UNHAPPY_OTHER_CITY_IMPROVEMENTS: u32 = 8;
+	pub const UNHAPPY_CAUSES: u32 = 9;
 }
 
 /// A city's walk for the value hash: its fields but the vector, the bytes
@@ -649,6 +649,6 @@ pub fn find_citizen(citizens: &IdList<CitizenRef>, id: i32) -> Option<CitizenRef
 /// The cities' production queues' operations: an entry set (op 1, the
 /// count grown where it is at or past it) or removed (op 0).
 pub mod cities {
-	pub const queue_remove: i32 = 0;
-	pub const queue_put: i32 = 1;
+	pub const QUEUE_REMOVE: i32 = 0;
+	pub const QUEUE_PUT: i32 = 1;
 }

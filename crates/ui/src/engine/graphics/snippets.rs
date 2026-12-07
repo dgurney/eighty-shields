@@ -10,10 +10,10 @@ use crate::context_menu::ContextMenu;
 use crate::controls::picker::snippet_picker_text;
 use crate::state::UiCx;
 
-const text_size: usize = snippet_state::text_size as usize;
+const TEXT_SIZE: usize = snippet_state::TEXT_SIZE as usize;
 /// The end of the text parameters' strings, laid end to end as the
 /// original's `entered_text` (0x00cb8b38) lays them out.
-const texts_end: usize = text_size * snippet_state::text_count as usize;
+const TEXTS_END: usize = TEXT_SIZE * snippet_state::TEXT_COUNT as usize;
 
 /// Where a selector's choice is read: the input, or the text parameters'
 /// strings, at an offset from the first one's start.
@@ -95,8 +95,8 @@ fn digit_value(byte: u8) -> i32 {
 /// across, as the original's does; 0 past their end.
 fn parameter_byte(es: &EngineState, at: usize) -> u8 {
 	es.entered_text
-		.get(at / text_size)
-		.map_or(0, |text| text.data()[at % text_size])
+		.get(at / TEXT_SIZE)
+		.map_or(0, |text| text.data()[at % TEXT_SIZE])
 }
 
 /// The text parameters' string at `at`, to its NUL.
@@ -114,12 +114,12 @@ fn parameter_string(es: &EngineState, mut at: usize) -> Vec<u8> {
 
 /// The French articles before a vowel or an 'h' elided ("de " to "d'").
 fn elide_french_articles(text: &mut [u8]) {
-	const articles: [&[u8]; 6] = [b" de ", b" le ", b" la ", b"De ", b"Le ", b"La "];
+	const ARTICLES: [&[u8]; 6] = [b" de ", b" le ", b" la ", b"De ", b"Le ", b"La "];
 	let mut from = 0;
 	loop {
 		let mut earliest: Option<usize> = None;
 		let mut ending = 0;
-		for (i, article) in articles.iter().enumerate() {
+		for (i, article) in ARTICLES.iter().enumerate() {
 			let Some(at) = find(text, from, article) else {
 				continue;
 			};
@@ -163,7 +163,7 @@ fn dropdown_choice(cx: &mut UiCx<'_>, index: usize) -> Option<Vec<u8>> {
 	let choice = cx.es.text_param_choices[index];
 	let menu = choice.menu?.cast();
 	let row = ContextMenu::find(cx, menu, choice.id);
-	if row >= ContextMenu::capacity {
+	if row >= ContextMenu::CAPACITY {
 		return None;
 	}
 	let items = &cx.ui.windows.part::<ContextMenu>(menu).items;
@@ -236,7 +236,7 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 				}
 				_ => {
 					index = digit_value(selector);
-					if index >= snippet_state::text_count as i32 {
+					if index >= snippet_state::TEXT_COUNT as i32 {
 						continue;
 					}
 					// One below '0' selects nothing too, as one past the
@@ -267,7 +267,7 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 				&& let Some(digit) = first_digit(text, choice)
 			{
 				source = Source::Parameters;
-				choice = usize::from(text[digit] - b'0') * text_size;
+				choice = usize::from(text[digit] - b'0') * TEXT_SIZE;
 				colons = parameter_string(cx.es, choice)
 					.iter()
 					.filter(|&&b| b == b':')
@@ -279,7 +279,7 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 			};
 			let end = match source {
 				Source::Input => input.len(),
-				Source::Parameters => texts_end,
+				Source::Parameters => TEXTS_END,
 			};
 			let mut skip = colons;
 			if colons == 1 {
@@ -323,7 +323,7 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 					return 14;
 				}
 			}
-			if index >= snippet_state::number_count as i32 {
+			if index >= snippet_state::NUMBER_COUNT as i32 {
 				return 14;
 			}
 			// One below '0' is refused as one past the numbers is.
@@ -339,7 +339,7 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 		}
 		if kind == b'L' && rest.starts_with(b"$LINK") {
 			let index = digit_value(at(5));
-			if index >= snippet_state::text_count as i32 {
+			if index >= snippet_state::TEXT_COUNT as i32 {
 				return 14;
 			}
 			let Ok(i) = usize::try_from(index) else {
@@ -358,7 +358,7 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 		}
 		if kind == b'D' && (rest.starts_with(b"$DROPDOWN") || rest.starts_with(b"$DROPLINK")) {
 			let index = digit_value(at(9));
-			if index >= snippet_state::text_count as i32 {
+			if index >= snippet_state::TEXT_COUNT as i32 {
 				return 14;
 			}
 			let Ok(i) = usize::try_from(index) else {
@@ -390,7 +390,7 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 		};
 		prefix(&mut out, from, token);
 		from = digit + 1;
-		let parameter = usize::from(text[digit] - b'0') * text_size;
+		let parameter = usize::from(text[digit] - b'0') * TEXT_SIZE;
 		out.append(&parameter_string(cx.es, parameter));
 		out.finish_append();
 	}

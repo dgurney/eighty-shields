@@ -19,17 +19,17 @@ use crate::state::{Cx, GameState};
 use crate::testing::Headless;
 use crate::unit::Unit;
 
-const affinity_digest: u64 = 0xfa1e_a4c4_e438_de34;
-const pairs_digest: u64 = 0x0b8e_4e70_2eac_7ce0;
-const players_digest: u64 = 0x1e17_e085_6254_cce9;
-const exports_digest: u64 = 0x3fc6_00f5_2652_dce6;
-const deals_digest: u64 = 0x3adc_de09_ab22_5c1b;
-const espionage_digest: u64 = 0x784d_7c86_b4ca_35a5;
-const start_digest: u64 = 0x2612_5579_3741_2d12;
-const cities_digest: u64 = 0xaaea_7213_a07f_72fd;
-const lcg_end: u32 = 0x26a4_7fc2;
+const AFFINITY_DIGEST: u64 = 0xfa1e_a4c4_e438_de34;
+const PAIRS_DIGEST: u64 = 0x0b8e_4e70_2eac_7ce0;
+const PLAYERS_DIGEST: u64 = 0x1e17_e085_6254_cce9;
+const EXPORTS_DIGEST: u64 = 0x3fc6_00f5_2652_dce6;
+const DEALS_DIGEST: u64 = 0x3adc_de09_ab22_5c1b;
+const ESPIONAGE_DIGEST: u64 = 0x784d_7c86_b4ca_35a5;
+const START_DIGEST: u64 = 0x2612_5579_3741_2d12;
+const CITIES_DIGEST: u64 = 0xaaea_7213_a07f_72fd;
+const LCG_END: u32 = 0x26a4_7fc2;
 
-const basis: u64 = 0xcbf2_9ce4_8422_2325;
+const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// Deterministic LCG for generating test fields.
 struct Lcg(u32);
@@ -53,41 +53,41 @@ fn mix(h: u64, v: i32) -> u64 {
 	h
 }
 
-const players: i32 = 8;
-const civs: i32 = 6;
-const governments: i32 = 4;
-const techs: i32 = 20;
-const goods: i32 = 6;
-const landmasses: i32 = 3;
-const flavors: i32 = 7;
+const PLAYERS: i32 = 8;
+const CIVS: i32 = 6;
+const GOVERNMENTS: i32 = 4;
+const TECHS: i32 = 20;
+const GOODS: i32 = 6;
+const LANDMASSES: i32 = 3;
+const FLAVORS: i32 = 7;
 
 /// The scenario's records and the game's fields.
 fn records(cx: &mut Cx<'_>, r: &mut Lcg) {
 	let s = &mut cx.gs.scenario;
-	s.resize_civilizations(civs);
+	s.resize_civilizations(CIVS);
 	for c in s.civilizations.as_mut().unwrap() {
 		c.aggression = r.below(5) - 2;
 		c.flavours = r.next() & 0x7f;
 		c.culture_group = r.below(5);
-		c.shunned_government = r.below(governments as u32 + 1) - 1;
-		c.favourite_government = r.below(governments as u32 + 1) - 1;
+		c.shunned_government = r.below(GOVERNMENTS as u32 + 1) - 1;
+		c.favourite_government = r.below(GOVERNMENTS as u32 + 1) - 1;
 		c.default_colour = r.below(10);
 		c.unique_colour = r.below(12);
 	}
 	s.difficulty_count = 4;
-	s.resize_governments(governments);
+	s.resize_governments(GOVERNMENTS);
 	for g in s.governments.as_mut().unwrap() {
 		g.war_weariness = r.below(3);
 		g.immune_to = r.below(10) - 1;
 	}
-	s.resize_techs(techs);
+	s.resize_techs(TECHS);
 	for t in s.techs.as_mut().unwrap() {
 		t.flags = r.next() & 0x000f_ff00;
 		t.flavours = r.next() & 0x7f;
 	}
-	s.resources_resize(goods);
+	s.resources_resize(GOODS);
 	for g in s.resources.as_mut().unwrap() {
-		g.required_tech = r.below(techs as u32 + 2) - 1;
+		g.required_tech = r.below(TECHS as u32 + 2) - 1;
 		g.r#type = r.below(3);
 	}
 	s.resize_espionage(9);
@@ -95,15 +95,15 @@ fn records(cx: &mut Cx<'_>, r: &mut Lcg) {
 		e.performed_by = r.below(4);
 		e.base_cost = r.below(50);
 	}
-	s.transition_government = r.below(governments as u32);
+	s.transition_government = r.below(GOVERNMENTS as u32);
 	s.map.width = 60;
 	s.map.height = 40;
-	s.map.stored_continent_count = landmasses as u16;
+	s.map.stored_continent_count = LANDMASSES as u16;
 	let mut f = Flavors::new(cx);
-	f.count = flavors;
-	for i in 0..flavors as usize {
+	f.count = FLAVORS;
+	for i in 0..FLAVORS as usize {
 		let relations = f.flavors.first[i].relations.first.as_mut().unwrap();
-		for j in 0..flavors as usize {
+		for j in 0..FLAVORS as usize {
 			relations[j] = r.below(121);
 		}
 	}
@@ -111,29 +111,29 @@ fn records(cx: &mut Cx<'_>, r: &mut Lcg) {
 	let g = &mut cx.gs.game;
 	g.player_bits = 0xbf;
 	g.human_players = 0x12;
-	g.last_player = players - 1;
+	g.last_player = PLAYERS - 1;
 	g.difficulty = r.below(6);
 	g.aggression = r.below(5);
 	g.random.state = 0x0123_4567;
 	g.turn = 50;
-	g.per_tech_1 = Some((0..techs).map(|_| (r.next() & 0xff) as i32).collect());
+	g.per_tech_1 = Some((0..TECHS).map(|_| (r.next() & 0xff) as i32).collect());
 	cx.gs.flavor_relation_type = r.below(5);
-	cx.gs.scenario.map.resource_counts = Some((0..goods).map(|_| r.below(4)).collect());
+	cx.gs.scenario.map.resource_counts = Some((0..GOODS).map(|_| r.below(4)).collect());
 	for k in 0..32 {
-		cx.gs.game.players_by_rank[k] = k as i32 % players;
+		cx.gs.game.players_by_rank[k] = k as i32 % PLAYERS;
 	}
 }
 
 fn player_fields(gs: &mut GameState, r: &mut Lcg) {
-	for i in 0..players {
+	for i in 0..PLAYERS {
 		let p = &mut gs.players[i as usize];
 		p.id = i;
 		p.race = if i == 0 {
 			0
 		} else {
-			1 + r.below(civs as u32 - 1)
+			1 + r.below(CIVS as u32 - 1)
 		};
-		p.government = r.below(governments as u32);
+		p.government = r.below(GOVERNMENTS as u32);
 		p.unknown_24 = r.below(32);
 		p.unknown_28 = r.below(1000);
 		p.city_count = r.below(8);
@@ -142,8 +142,8 @@ fn player_fields(gs: &mut GameState, r: &mut Lcg) {
 		p.units_by_strategy[0] = r.below(10) as i16;
 		p.units_by_strategy[1] = r.below(10) as i16;
 		p.capital = -1;
-		p.research = r.below(techs as u32);
-		for q in 0..players as usize {
+		p.research = r.below(TECHS as u32);
+		for q in 0..PLAYERS as usize {
 			for k in 0..19 {
 				p.relations[q][k] = r.below(6);
 			}
@@ -159,14 +159,14 @@ fn player_fields(gs: &mut GameState, r: &mut Lcg) {
 			p.unknown_cb0[q] = r.below(100);
 		}
 		p.unknown_1614 = Some(
-			(0..goods * 32 * 3)
+			(0..GOODS * 32 * 3)
 				.map(|_| u8::from(r.below(3) == 0))
 				.collect(),
 		);
-		p.spare_resources = Some((0..goods).map(|_| r.below(3) as u8).collect());
-		p.landmass_count = landmasses;
-		p.cities_on_landmass = Some((0..landmasses).map(|_| r.below(3)).collect());
-		p.unknown_1608 = Some(vec![-1; landmasses as usize]);
+		p.spare_resources = Some((0..GOODS).map(|_| r.below(3) as u8).collect());
+		p.landmass_count = LANDMASSES;
+		p.cities_on_landmass = Some((0..LANDMASSES).map(|_| r.below(3)).collect());
+		p.unknown_1608 = Some(vec![-1; LANDMASSES as usize]);
 	}
 }
 
@@ -189,7 +189,7 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 	player_fields(cx.gs, r);
 	let gs = &mut *cx.gs;
 
-	let mut affinity = basis;
+	let mut affinity = BASIS;
 	let way = gs.flavor_relation_type;
 	for w in 0..5 {
 		gs.flavor_relation_type = w;
@@ -211,11 +211,11 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 			affinity = mix(affinity, i32::from(item_lasts(kind, sub, 0)));
 		}
 	}
-	assert_eq!(affinity, affinity_digest, "the affinity's blend");
+	assert_eq!(affinity, AFFINITY_DIGEST, "the affinity's blend");
 
-	let mut pairs = basis;
-	for p in 0..players {
-		for q in 0..players {
+	let mut pairs = BASIS;
+	for p in 0..PLAYERS {
+		for q in 0..PLAYERS {
 			if q == p {
 				continue;
 			}
@@ -252,26 +252,26 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 				q * 3 - 7,
 			)));
 			add(gs.players[p as usize].unknown_c30[q as usize]);
-			for e in 1..players {
+			for e in 1..PLAYERS {
 				if e != p && e != q {
 					add(Player::alliance_value(gs, p, q, e));
 				}
 			}
-			for t in 0..techs {
+			for t in 0..TECHS {
 				add(i32::from(Player::would_trade_tech(gs, p, t, q)));
 			}
 			add(gs.game.random.state as i32);
 		}
 	}
-	assert_eq!(pairs, pairs_digest, "the players' pairs");
+	assert_eq!(pairs, PAIRS_DIGEST, "the players' pairs");
 
-	let mut each = basis;
-	for p in 0..players {
+	let mut each = BASIS;
+	for p in 0..PLAYERS {
 		each = mix(each, Player::contact_count(gs, p));
 		each = mix(each, Player::war_count(gs, p, false));
 		each = mix(each, Player::war_count(gs, p, true));
 		each = mix(each, Player::pact_count(gs, p));
-		for g in 0..goods {
+		for g in 0..GOODS {
 			each = mix(each, i32::from(Player::imports_resource(gs, p, g)));
 			each = mix(each, Player::count_resource_spare(gs, p, g));
 			each = mix(each, Player::count_resource_offers(gs, p, g));
@@ -284,15 +284,15 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 			each = mix(each, Player::luxury_value(gs, p, g, true, true));
 		}
 	}
-	assert_eq!(each, players_digest, "each player's counts");
+	assert_eq!(each, PLAYERS_DIGEST, "each player's counts");
 
-	let mut exports = basis;
-	for p in 0..players {
-		for q in 0..players {
+	let mut exports = BASIS;
+	for p in 0..PLAYERS {
+		for q in 0..PLAYERS {
 			if q == p {
 				continue;
 			}
-			for g in -1..goods {
+			for g in -1..GOODS {
 				let mut add = |v: bool| exports = mix(exports, i32::from(v));
 				add(Player::can_export(gs, p, q, g, false, 1, false));
 				add(Player::can_export(gs, p, q, g, true, 0, false));
@@ -301,25 +301,25 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 		}
 	}
 	for _ in 0..40 {
-		let p = r.below(players as u32);
-		let q = r.below(players as u32);
-		let g = r.below(goods as u32);
+		let p = r.below(PLAYERS as u32);
+		let q = r.below(PLAYERS as u32);
+		let g = r.below(GOODS as u32);
 		if p == q {
 			continue;
 		}
 		exports = mix(exports, i32::from(Player::record_export(gs, p, q, g)));
 		for who in [p, q] {
 			let trades = gs.players[who as usize].unknown_1614.as_ref().unwrap();
-			for k in 0..players as usize * 3 {
+			for k in 0..PLAYERS as usize * 3 {
 				exports = mix(exports, i32::from(trades[g as usize * 96 + k]));
 			}
 			let spare = gs.players[who as usize].spare_resources.as_ref().unwrap();
 			exports = mix(exports, i32::from(spare[g as usize]));
 		}
 	}
-	assert_eq!(exports, exports_digest, "the resources' exports");
+	assert_eq!(exports, EXPORTS_DIGEST, "the resources' exports");
 
-	let mut deals = basis;
+	let mut deals = BASIS;
 	for (p, q) in [(1, 2), (2, 1), (3, 5)] {
 		for _ in 0..5 {
 			let n = r.below(4);
@@ -364,10 +364,10 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 		}
 		deals = mix(deals, list.get_count());
 	}
-	assert_eq!(deals, deals_digest, "the deals' lists");
+	assert_eq!(deals, DEALS_DIGEST, "the deals' lists");
 
-	let mut missions = basis;
-	for p in 0..players {
+	let mut missions = BASIS;
+	for p in 0..PLAYERS {
 		let player = &mut gs.players[p as usize];
 		player.diplomat_espionage.owner = p;
 		player.diplomat_espionage.kind = 1;
@@ -375,15 +375,15 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 		player.spy_espionage.kind = 2;
 		for slot in 0..2 {
 			for m in 0..9 {
-				for q in 0..players {
+				for q in 0..PLAYERS {
 					missions = mix(missions, i32::from(Espionage::can_run(gs, p, slot, m, q)));
 				}
 			}
 		}
 	}
-	assert_eq!(missions, espionage_digest, "the espionage's missions");
+	assert_eq!(missions, ESPIONAGE_DIGEST, "the espionage's missions");
 
-	let mut start = basis;
+	let mut start = BASIS;
 	{
 		let s = &mut gs.scenario;
 		s.resize_leaders(5);
@@ -393,22 +393,22 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 		}
 		s.first_human_player = 0;
 		let setup = &mut s.game_setup;
-		setup.playable_civ_count = civs - 1;
-		setup.playable_civs = Some((1..civs).collect());
-		setup.civ_alliances = Some((1..civs).map(|_| r.below(5)).collect());
+		setup.playable_civ_count = CIVS - 1;
+		setup.playable_civs = Some((1..CIVS).collect());
+		setup.civ_alliances = Some((1..CIVS).map(|_| r.below(5)).collect());
 		for a in 0..5 {
 			for b in 0..5 {
 				setup.alliance_wars[a][b] = r.below(2);
 			}
 		}
 	}
-	game_start::tests::choose_colours(gs, players - 1);
-	for p in 0..players as usize {
+	game_start::tests::choose_colours(gs, PLAYERS - 1);
+	for p in 0..PLAYERS as usize {
 		start = mix(start, gs.players[p].colour);
 	}
-	game_start::tests::set_alliances(gs, players - 1);
-	for o in 0..players as usize {
-		for k in 0..players as usize {
+	game_start::tests::set_alliances(gs, PLAYERS - 1);
+	for o in 0..PLAYERS as usize {
+		for k in 0..PLAYERS as usize {
 			let p = &gs.players[o];
 			for v in [
 				p.treaties[k] as i32,
@@ -423,11 +423,11 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 			}
 		}
 	}
-	assert_eq!(start, start_digest, "the start's colours and alliances");
+	assert_eq!(start, START_DIGEST, "the start's colours and alliances");
 
 	let cities = with_cities(cx, r);
-	assert_eq!(cities, cities_digest, "the values with cities and units");
-	assert_eq!(r.0, lcg_end, "the generator's draws");
+	assert_eq!(cities, CITIES_DIGEST, "the values with cities and units");
+	assert_eq!(r.0, LCG_END, "the generator's draws");
 }
 
 /// A deal whose header counts more items than follow it, which only an
@@ -557,13 +557,13 @@ fn with_cities(cx: &mut Cx<'_>, r: &mut Lcg) -> u64 {
 		gs.unit_list.put(&mut gs.deferred_deletions, id, u);
 		let unit = &mut gs.units[u];
 		unit.id = id;
-		unit.owner = r.below(players as u32);
-		unit.race = r.below(civs as u32);
+		unit.owner = r.below(PLAYERS as u32);
+		unit.race = r.below(CIVS as u32);
 		unit.x = r.below(60);
 		unit.y = r.below(40);
 	}
 	let gs = &mut *cx.gs;
-	for p in 1..players {
+	for p in 1..PLAYERS {
 		let first = (0..12).find(|&id| {
 			let c = gs.city_list.object(id).unwrap();
 			i32::from(gs.cities[c].owner) == p
@@ -573,13 +573,13 @@ fn with_cities(cx: &mut Cx<'_>, r: &mut Lcg) -> u64 {
 		player.gold_rest = 100 + r.below(500);
 		player.culture.total = 1 + r.below(400);
 		player.unit_count = r.below(30);
-		for k in 0..landmasses as usize {
+		for k in 0..LANDMASSES as usize {
 			player.unknown_1608.as_mut().unwrap()[k] = r.below(13) - 1;
 		}
 	}
-	let mut digest = basis;
-	for p in 1..players {
-		for q in 1..players {
+	let mut digest = BASIS;
+	for p in 1..PLAYERS {
+		for q in 1..PLAYERS {
 			if q == p {
 				continue;
 			}
@@ -587,7 +587,7 @@ fn with_cities(cx: &mut Cx<'_>, r: &mut Lcg) -> u64 {
 			digest = mix(digest, Player::war_target_value(gs, p, q));
 			digest = mix(digest, Player::peace_value(gs, p, q));
 			digest = mix(digest, Player::passage_value(gs, p, q));
-			for e in 1..players {
+			for e in 1..PLAYERS {
 				if e != p && e != q {
 					digest = mix(digest, Player::alliance_value(gs, p, q, e));
 				}

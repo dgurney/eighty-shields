@@ -111,8 +111,8 @@ fn keypad(key: u32) -> i32 {
 }
 
 /// The keys' flags in the key's word above its virtual key.
-const shift_flag: u32 = 0x10000;
-const control_flag: u32 = 0x20000;
+const SHIFT_FLAG: u32 = 0x10000;
+const CONTROL_FLAG: u32 = 0x20000;
 
 /// The width of the first `n` characters of `text` on the field's
 /// surface.
@@ -255,8 +255,8 @@ impl TextField {
 		let rows = ef::rows(cx, id, "edit_field_character");
 		let mut key = key;
 		let mut ch = ch;
-		if rows <= 1 && key & control_flag != 0 {
-			key &= !control_flag;
+		if rows <= 1 && key & CONTROL_FLAG != 0 {
+			key &= !CONTROL_FLAG;
 			if key == b'C' as u32 || key == b'X' as u32 {
 				let (caret, selection) = (field(cx, id).caret, field(cx, id).selection);
 				if caret == selection {
@@ -396,13 +396,13 @@ impl TextField {
 		let rows = ef::rows(cx, id, "edit_field_key");
 		let f = field_mut(cx, id);
 		f.modifiers = 0;
-		if key & shift_flag != 0 {
-			f.modifiers = TextField::shift;
+		if key & SHIFT_FLAG != 0 {
+			f.modifiers = TextField::SHIFT;
 		}
-		if key & control_flag != 0 {
-			f.modifiers |= TextField::control;
+		if key & CONTROL_FLAG != 0 {
+			f.modifiers |= TextField::CONTROL;
 		}
-		let shift = f.modifiers & TextField::shift != 0;
+		let shift = f.modifiers & TextField::SHIFT != 0;
 		let done = |cx: &mut UiCx<'_>, changed: bool| {
 			if changed {
 				field_mut(cx, id).changed = 1;
@@ -412,7 +412,7 @@ impl TextField {
 		};
 		let follow = |cx: &mut UiCx<'_>| {
 			let f = field_mut(cx, id);
-			if f.modifiers & TextField::shift == 0 {
+			if f.modifiers & TextField::SHIFT == 0 {
 				f.selection = f.caret;
 			}
 		};
@@ -503,7 +503,7 @@ impl TextField {
 					return done(cx, true);
 				}
 				let mut step = 1;
-				if field(cx, id).modifiers & TextField::control != 0 {
+				if field(cx, id).modifiers & TextField::CONTROL != 0 {
 					let text = buffer(cx, id);
 					let at = caret as usize;
 					if text[at - 1] != b' ' {
@@ -524,7 +524,7 @@ impl TextField {
 				let mut step = 1;
 				let caret = field(cx, id).caret as usize;
 				let text = buffer(cx, id);
-				if field(cx, id).modifiers & TextField::control != 0 && text[caret] != b' ' {
+				if field(cx, id).modifiers & TextField::CONTROL != 0 && text[caret] != b' ' {
 					let suffix = &text[caret..caret + length_at(text, caret)];
 					step = match suffix.iter().position(|&b| b == b' ') {
 						Some(space) => space as i32 + 1,

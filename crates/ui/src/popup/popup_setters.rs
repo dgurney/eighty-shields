@@ -17,8 +17,8 @@ use crate::radio_list::RadioListState;
 use crate::state::UiCx;
 
 pub mod source_literals {
-	pub const str_ok: &[u8] = b"OK";
-	pub const str_cancel: &[u8] = b"Cancel";
+	pub const STR_OK: &[u8] = b"OK";
+	pub const STR_CANCEL: &[u8] = b"Cancel";
 }
 
 /// The popup's part of the window `id`.
@@ -119,10 +119,10 @@ impl Popup {
 	/// Where it wants to be shown; 0x2000 keeps a coordinate.
 	pub fn set_position(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		let p = popup(cx, id);
-		if x != Popup::keep {
+		if x != Popup::KEEP {
 			p.want_x = x;
 		}
-		if y != Popup::keep {
+		if y != Popup::KEEP {
 			p.want_y = y;
 		}
 		y as u32
@@ -151,17 +151,17 @@ impl Popup {
 	/// two queries give it, of two arguments and of one.
 	pub fn movable2(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) -> u32 {
 		let _ = (unused_arg_0, unused_arg_1);
-		u32::from(popup(cx, id).flags & movable_flag == 0)
+		u32::from(popup(cx, id).flags & MOVABLE_FLAG == 0)
 	}
 	pub fn movable1(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32) -> u32 {
 		let _ = unused_arg_0;
-		u32::from(popup(cx, id).flags & movable_flag == 0)
+		u32::from(popup(cx, id).flags & MOVABLE_FLAG == 0)
 	}
 
 	/// The hit test of a point: nothing for a fixed popup, else the
 	/// window's.
 	pub fn hit_test(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		if popup(cx, id).flags & fixed_flag != 0 {
+		if popup(cx, id).flags & FIXED_FLAG != 0 {
 			return 0;
 		}
 		Window::hit_frame(cx, id, x, y) as u32
@@ -222,11 +222,11 @@ impl Popup {
 		}
 		let p = popup(cx, id);
 		if answer == -2 {
-			if p.flags & cancel_flag != 0 {
+			if p.flags & CANCEL_FLAG != 0 {
 				p.result = -1;
 			} else {
 				let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
-				if kind != kind_none {
+				if kind != KIND_NONE {
 					return 0;
 				}
 				popup(cx, id).result = 0;
@@ -236,7 +236,7 @@ impl Popup {
 			p.unknown_1fd8 = if answer == -1 { 0 } else { answer };
 		}
 		finish(cx, id, false);
-		if popup(cx, id).flags & closes_flag != 0 {
+		if popup(cx, id).flags & CLOSES_FLAG != 0 {
 			return crate::dispatch::close(cx, id);
 		}
 		0
@@ -246,13 +246,13 @@ impl Popup {
 	/// else 1 with the result the selected choice (where it has choices).
 	pub fn take_answer(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32) -> u32 {
 		let _ = unused_arg_0;
-		if popup(cx, id).flags & closes_flag != 0 {
+		if popup(cx, id).flags & CLOSES_FLAG != 0 {
 			return 0;
 		}
 		popup(cx, id).result = 0;
 		let choices = popup(cx, id).choices_id();
 		let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
-		if kind == kind_none || choices_part(cx, id).rows.list.count == 0 {
+		if kind == KIND_NONE || choices_part(cx, id).rows.list.count == 0 {
 			return 1;
 		}
 		let chosen = chosen(cx, id);
@@ -421,8 +421,8 @@ pub fn popup_defaults_init(cx: &mut UiCx<'_>) -> u32 {
 	let font = cx.es.default_font;
 	cx.ui.popup_fonts[0] = font;
 	cx.ui.popup_button_fonts[0] = font;
-	popup_set_cancel_text(cx, Some(source_literals::str_cancel));
-	popup_set_ok_text(cx, Some(source_literals::str_ok));
+	popup_set_cancel_text(cx, Some(source_literals::STR_CANCEL));
+	popup_set_ok_text(cx, Some(source_literals::STR_OK));
 	0
 }
 
@@ -448,8 +448,8 @@ pub fn script_set_path(cx: &mut UiCx<'_>, path: Option<&[u8]>) -> u32 {
 	0
 }
 
-const movable_flag: u32 = 0x4000;
-const fixed_flag: u32 = 0x2000000;
+const MOVABLE_FLAG: u32 = 0x4000;
+const FIXED_FLAG: u32 = 0x2000000;
 
 /// The list part's flag 1, set or cleared.
 pub fn list_part_set_flag1(cx: &mut UiCx<'_>, list: WindowId, enabled: u32) -> u32 {
@@ -498,17 +498,17 @@ pub fn popup_new(cx: &mut UiCx<'_>) -> Option<WindowId> {
 	Some(id)
 }
 
-const hidden_flag: u32 = 0x100;
-const closes_flag: u32 = 0x4000;
-const cancel_flag: u32 = 0x40;
-const kind_check_box: u32 = 1;
-const kind_none: u32 = 0xffff_ffff;
+const HIDDEN_FLAG: u32 = 0x100;
+const CLOSES_FLAG: u32 = 0x4000;
+const CANCEL_FLAG: u32 = 0x40;
+const KIND_CHECK_BOX: u32 = 1;
+const KIND_NONE: u32 = 0xffff_ffff;
 
 /// The selected choice: the check box's checked rows, or the list's
 /// selected row's id.
 fn chosen(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 	let choices = popup(cx, id).choices_id();
-	if cx.ui.windows.part::<PopupChoices>(choices).kind == kind_check_box {
+	if cx.ui.windows.part::<PopupChoices>(choices).kind == KIND_CHECK_BOX {
 		return choices_part(cx, id).selected;
 	}
 	list_box_selected_id(cx, choices)
@@ -518,7 +518,7 @@ fn chosen(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 /// own (refreshed where `redraw` asks).
 fn finish(cx: &mut UiCx<'_>, id: WindowId, redraw: bool) {
 	let p = popup(cx, id);
-	if p.flags & hidden_flag != 0 {
+	if p.flags & HIDDEN_FLAG != 0 {
 		return;
 	}
 	if let Some(owner) = p.owner {
@@ -555,16 +555,16 @@ pub fn popup_answer_running(cx: &mut UiCx<'_>) -> u32 {
 	let choices = popup(cx, id).choices_id();
 	let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
 	let flags = popup(cx, id).flags;
-	if kind == kind_check_box {
+	if kind == KIND_CHECK_BOX {
 		return 0;
 	}
-	if kind != kind_none && choices_part(cx, id).rows.list.count != 0 {
+	if kind != KIND_NONE && choices_part(cx, id).rows.list.count != 0 {
 		let chosen = chosen(cx, id);
 		popup(cx, id).result = chosen;
 	}
 	popup(cx, id).unknown_1fd8 = 0;
 	finish(cx, id, true);
-	if flags & closes_flag != 0 {
+	if flags & CLOSES_FLAG != 0 {
 		return crate::dispatch::close(cx, id);
 	}
 	0

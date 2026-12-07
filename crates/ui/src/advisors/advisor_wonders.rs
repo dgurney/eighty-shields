@@ -2,7 +2,7 @@
 //! picture of a wonder as it is built.
 
 use civ3_base::crt::strings::write_decimal;
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::x86::ftol;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::{Sprite, SpriteRef};
@@ -37,31 +37,31 @@ use crate::state::UiCx;
 use crate::wonder_splash::WonderSplash;
 
 mod source_literals {
-	pub const str_art_wonders_background: &[u8] = b"art\\Advisors\\wonders_background.pcx";
-	pub const str_art_wonders_box: &[u8] = b"art\\Advisors\\WondersBox.pcx";
-	pub const str_art_wonders_box_overlay: &[u8] = b"art\\Advisors\\WondersBoxOverlay.pcx";
-	pub const str_wonder_win: &[u8] = b"WONDER_WIN";
+	pub const STR_ART_WONDERS_BACKGROUND: &[u8] = b"art\\Advisors\\wonders_background.pcx";
+	pub const STR_ART_WONDERS_BOX: &[u8] = b"art\\Advisors\\WondersBox.pcx";
+	pub const STR_ART_WONDERS_BOX_OVERLAY: &[u8] = b"art\\Advisors\\WondersBoxOverlay.pcx";
+	pub const STR_WONDER_WIN: &[u8] = b"WONDER_WIN";
 }
 use source_literals::*;
 
 /// The labels of #WONDER_WIN, by their lines.
 #[derive(Clone, Copy)]
 enum WonderLabel {
-	title,
-	owner_label,
-	year_label,
-	city_label,
-	builder_label,
+	Title,
+	OwnerLabel,
+	YearLabel,
+	CityLabel,
+	BuilderLabel,
 }
 
 /// The game's preference for the hand cursor over what the Civilopedia has
 /// a page of [guess], and the arrow.
-const hand_preference: u32 = 0x80000;
-const arrow_cursor: i32 = 0x7f00;
+const HAND_PREFERENCE: u32 = 0x80000;
+const ARROW_CURSOR: i32 = 0x7f00;
 
 // The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
 // for each, even black, which answers 0 (jgl's surface format).
-const black: u32 = 0x80000000;
+const BLACK: u32 = 0x80000000;
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WondersScreen {
 	cx.ui.windows.part::<WondersScreen>(id)
@@ -155,7 +155,7 @@ impl WonderSplash {
 		if let Some(background) = background {
 			draw_sprite(cx, background, surface(id), 0, 0, None);
 		}
-		Form::fill_area(cx, id, &mut movie, black);
+		Form::fill_area(cx, id, &mut movie, BLACK);
 		let (left, top) = (movie.left as u32, movie.top as u32);
 		let fade = cx.ui.windows.part::<WonderSplash>(id).fade;
 		if let Some(picture) = picture {
@@ -175,7 +175,7 @@ impl WonderSplash {
 		}
 		let font = font_get(cx, 0x10, 0);
 		set_font(cx, id, font);
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		let text = cx.ui.windows.part::<WonderSplash>(id).text;
 		Surface::draw_wrapped_at(cx, surface(id), Some(text.view()), 0x133, 0x21f, 0x154);
 		temp_clear(cx);
@@ -192,7 +192,7 @@ impl WonderSplash {
 			level = ftol(255.0 - fade * 255.0) as u32 & 0xff;
 		}
 		let five = level >> 3;
-		let color = black | five << 10 | five << 5 | five;
+		let color = BLACK | five << 10 | five << 5 | five;
 		set_style(cx, id, color);
 		let text = temp(cx);
 		Surface::draw_text_centered(
@@ -220,9 +220,9 @@ impl WondersScreen {
 		draw_sprite(cx, background, surface(id), 0, 0, None);
 		let font = font_get(cx, 0x18, 0);
 		set_font(cx, id, font);
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		temp_clear(cx);
-		let title = label(cx, id, WonderLabel::title);
+		let title = label(cx, id, WonderLabel::Title);
 		cx.es.temp_append(title.view());
 		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
 		let mut b = UiRect {
@@ -265,7 +265,7 @@ impl WondersScreen {
 			screen_mut(cx, id).count += 1;
 		};
 		for b in 0..cx.gs.scenario.building_count {
-			if scenario::building(cx.gs, b).characteristics & Building::wonder == 0 {
+			if scenario::building(cx.gs, b).characteristics & Building::WONDER == 0 {
 				continue;
 			}
 			for p in 0..32 {
@@ -355,13 +355,13 @@ impl WondersScreen {
 		}
 		let lines = &mut cx.es.opengl_renderer;
 		lines.set_opacity(0xff);
-		lines.set_color(black);
+		lines.set_color(BLACK);
 		lines.set_line_width(1);
 		lines.draw_line(art_x - 1, art_y, art_x + 0x81, art_y);
 		lines.draw_line(art_x, art_y, art_x, art_y + 0x80);
 		lines.draw_line(art_x - 1, art_y + 0x80, art_x + 0x7f, art_y + 0x80);
 		lines.draw_line(art_x + 0x80, art_y, art_x + 0x80, art_y + 0x80);
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		let big = font_get(cx, 0x10, 1);
 		temp_clear(cx);
 		let name = scenario::building(cx.gs, building).name;
@@ -405,9 +405,9 @@ impl WondersScreen {
 		let city = at.expect("the fill draws a row only for a city it found");
 		let small = font_get(cx, 0xc, 0);
 		if City::has_improvement(cx.gs, city, building, true) {
-			let owner = label(cx, id, WonderLabel::owner_label);
+			let owner = label(cx, id, WonderLabel::OwnerLabel);
 			cx.es.temp_append(owner.view());
-			cx.es.temp_append(str_space.get());
+			cx.es.temp_append(STR_SPACE.get());
 			let noun = Player::civ_noun(&mut cx.rules(), player_id);
 			cx.es.temp_append(&noun);
 			let text = temp(cx);
@@ -425,9 +425,9 @@ impl WondersScreen {
 		temp_clear(cx);
 		if building_it as u8 == 0 {
 			// The year it was built in, and BC or AD.
-			let year_label = label(cx, id, WonderLabel::year_label);
+			let year_label = label(cx, id, WonderLabel::YearLabel);
 			cx.es.temp_append(year_label.view());
-			cx.es.temp_append(str_space.get());
+			cx.es.temp_append(STR_SPACE.get());
 			let year = cx.gs.cities[city]
 				.buildings
 				.entries
@@ -439,16 +439,16 @@ impl WondersScreen {
 				&mut cx.es.temp_str.data_mut()[end..],
 				if year < 0 { year.wrapping_neg() } else { year },
 			);
-			cx.es.temp_append(str_space.get());
+			cx.es.temp_append(STR_SPACE.get());
 			let era = game_label(cx, if year < 0 { 0x4a8 } else { 0x4ac });
 			cx.es.temp_append(&era);
 			set_font(cx, id, small);
 			let text = temp(cx);
 			Surface::draw_wrapped_at(cx, surface(id), Some(&text), text_x, text_y, 0xae);
 		} else {
-			let builder = label(cx, id, WonderLabel::builder_label);
+			let builder = label(cx, id, WonderLabel::BuilderLabel);
 			cx.es.temp_append(builder.view());
-			cx.es.temp_append(str_space.get());
+			cx.es.temp_append(STR_SPACE.get());
 			let owner = i32::from(cx.gs.cities[city].owner);
 			let noun = Player::civ_noun(&mut cx.rules(), owner);
 			cx.es.temp_append(&noun);
@@ -458,9 +458,9 @@ impl WondersScreen {
 		}
 		text_y += 0x19;
 		temp_clear(cx);
-		let city_label = label(cx, id, WonderLabel::city_label);
+		let city_label = label(cx, id, WonderLabel::CityLabel);
 		cx.es.temp_append(city_label.view());
-		cx.es.temp_append(str_space.get());
+		cx.es.temp_append(STR_SPACE.get());
 		let name = cx.gs.cities[city].name;
 		cx.es.temp_append(name.view());
 		let text = temp(cx);
@@ -548,7 +548,7 @@ impl WondersScreen {
 		let (x, y) = (a0 as i32, a1 as i32);
 		let k = row_at(cx, id, x, y);
 		if k >= 0 && screen(cx, id).shown[k as usize] > 0 {
-			if cx.gs.game.preferences & hand_preference == 0 || screen(cx, id).hand != 0 {
+			if cx.gs.game.preferences & HAND_PREFERENCE == 0 || screen(cx, id).hand != 0 {
 				return;
 			}
 			let (sprite, hot_x, hot_y) = (
@@ -559,7 +559,7 @@ impl WondersScreen {
 			Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
 			screen_mut(cx, id).hand = 1;
 		} else if screen(cx, id).hand != 0 {
-			Window::set_cursor(cx, id, arrow_cursor);
+			Window::set_cursor(cx, id, ARROW_CURSOR);
 			screen_mut(cx, id).hand = 0;
 		}
 	}
@@ -588,7 +588,7 @@ impl WondersScreen {
 		art(
 			cx,
 			&mut surface_storage,
-			str_art_wonders_background,
+			STR_ART_WONDERS_BACKGROUND,
 			background,
 			0x400,
 			0x300,
@@ -596,7 +596,7 @@ impl WondersScreen {
 		art(
 			cx,
 			&mut surface_storage,
-			str_art_wonders_box,
+			STR_ART_WONDERS_BOX,
 			row_back,
 			0x172,
 			200,
@@ -604,7 +604,7 @@ impl WondersScreen {
 		art(
 			cx,
 			&mut surface_storage,
-			str_art_wonders_box_overlay,
+			STR_ART_WONDERS_BOX_OVERLAY,
 			row_front,
 			0x172,
 			200,
@@ -632,7 +632,7 @@ impl WondersScreen {
 		reader.init(0x104);
 		let file = cx.es.labels_file.get();
 		let labels_path = Art::resolve(cx, file);
-		if !reader.open(cx.es, Some(&labels_path), Some(str_wonder_win)) {
+		if !reader.open(cx.es, Some(&labels_path), Some(STR_WONDER_WIN)) {
 			for k in 0..5 {
 				let line = line_or_empty(reader.read_line());
 				civ3_io::cp1252::copy_bounded(screen_mut(cx, id).labels[k].data_mut(), &line);
@@ -695,9 +695,9 @@ impl WondersScreen {
 
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(wonders_screen_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WONDERS_SCREEN_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(wonders_screen_part_vtable),
+			vtable: civ3_base::vtable!(WONDERS_SCREEN_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}

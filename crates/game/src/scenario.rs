@@ -259,7 +259,7 @@ pub struct Scenario {
 }
 
 /// The "BIC " record's block: from biq_size to the file's last byte.
-pub const scenario_block: SavedRange = saved!(Scenario, "biq_size", "file");
+pub const SCENARIO_BLOCK: SavedRange = saved!(Scenario, "biq_size", "file");
 
 /// The game's scenario as a record (its "BIC " record's DataIO): the one
 /// scenario, at its place in the game's state.
@@ -269,9 +269,9 @@ pub struct TheScenario;
 impl Scenario {
 	/// The magics a BIQ file can start with: the loader takes all three,
 	/// and the writer writes BICQ.
-	pub const magic_bic: u32 = fourcc(b"BIC ");
-	pub const magic_bicx: u32 = fourcc(b"BICX");
-	pub const magic_bicq: u32 = fourcc(b"BICQ");
+	pub const MAGIC_BIC: u32 = fourcc(b"BIC ");
+	pub const MAGIC_BICX: u32 = fourcc(b"BICX");
+	pub const MAGIC_BICQ: u32 = fourcc(b"BICQ");
 
 	/// The walk of the scenario: its fields, with only the
 	/// presence of the FLAV object, which renew_flavors owns, and of the
@@ -380,10 +380,10 @@ mod tests {
 		]);
 		assert_eq!(
 			(
-				scenario_block.first,
-				scenario_block.last,
-				scenario_block.file_first,
-				scenario_block.size()
+				SCENARIO_BLOCK.first,
+				SCENARIO_BLOCK.last,
+				SCENARIO_BLOCK.file_first,
+				SCENARIO_BLOCK.size()
 			),
 			(0x124, 0x22c, 0x124, 0x20c)
 		);

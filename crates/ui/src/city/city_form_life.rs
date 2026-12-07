@@ -48,9 +48,9 @@ fn destruct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 
 /// The screen's form's vtables: its own and its surface's.
 fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(city_form_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CITY_FORM_VTABLE);
 	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(city_form_surface_vtable),
+		vtable: civ3_base::vtable!(CITY_FORM_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
 }
@@ -328,7 +328,7 @@ impl CityForm {
 pub fn city_form_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let id = cx.ui.city_form.id;
 	CityForm::construct(cx, id);
-	at_exit(cx, ExitDestroyer::city_form_static_destroy)
+	at_exit(cx, ExitDestroyer::CityFormStaticDestroy)
 }
 
 pub fn city_form_static_destroy(cx: &mut UiCx<'_>) {
@@ -338,9 +338,9 @@ pub fn city_form_static_destroy(cx: &mut UiCx<'_>) {
 
 /// The production button's vtables: its own and its surface's.
 fn production_button_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(city_production_button_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CITY_PRODUCTION_BUTTON_VTABLE);
 	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(city_production_button_part_vtable),
+		vtable: civ3_base::vtable!(CITY_PRODUCTION_BUTTON_PART_VTABLE),
 		owner_window: Some(id),
 	};
 }
@@ -397,10 +397,10 @@ fn city_list_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	list_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(city_list_vtable),
-		civ3_base::vtable!(city_list_form_vtable),
-		civ3_base::vtable!(city_list_surface_vtable),
-		civ3_base::vtable!(city_list_part_vtable),
+		civ3_base::vtable!(CITY_LIST_VTABLE),
+		civ3_base::vtable!(CITY_LIST_FORM_VTABLE),
+		civ3_base::vtable!(CITY_LIST_SURFACE_VTABLE),
+		civ3_base::vtable!(CITY_LIST_PART_VTABLE),
 	);
 }
 
@@ -451,10 +451,10 @@ fn production_list_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	list_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(production_list_vtable),
-		civ3_base::vtable!(production_list_form_vtable),
-		civ3_base::vtable!(production_list_surface_vtable),
-		civ3_base::vtable!(production_list_part_vtable),
+		civ3_base::vtable!(PRODUCTION_LIST_VTABLE),
+		civ3_base::vtable!(PRODUCTION_LIST_FORM_VTABLE),
+		civ3_base::vtable!(PRODUCTION_LIST_SURFACE_VTABLE),
+		civ3_base::vtable!(PRODUCTION_LIST_PART_VTABLE),
 	);
 }
 
@@ -476,10 +476,10 @@ fn improvements_list_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	list_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(improvements_list_vtable),
-		civ3_base::vtable!(improvements_list_form_vtable),
-		civ3_base::vtable!(improvements_list_surface_vtable),
-		civ3_base::vtable!(improvements_list_part_vtable),
+		civ3_base::vtable!(IMPROVEMENTS_LIST_VTABLE),
+		civ3_base::vtable!(IMPROVEMENTS_LIST_FORM_VTABLE),
+		civ3_base::vtable!(IMPROVEMENTS_LIST_SURFACE_VTABLE),
+		civ3_base::vtable!(IMPROVEMENTS_LIST_PART_VTABLE),
 	);
 }
 

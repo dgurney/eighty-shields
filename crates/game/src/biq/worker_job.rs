@@ -26,29 +26,29 @@ pub struct WorkerJob {
 }
 
 impl WorkerJob {
-	pub const tag: u32 = fourcc(b"TFRM");
+	pub const TAG: u32 = fourcc(b"TFRM");
 
 	/// The jobs the loader allocates, whatever the file's count: more than
 	/// that only reports an error, and the original's reader reads them past
 	/// the array.
-	pub const count: i32 = 13;
+	pub const COUNT: i32 = 13;
 	/// The jobs of a file before 11.15 whose three the loader adds.
-	pub const count_before_11_15: i32 = 10;
+	pub const COUNT_BEFORE_11_15: i32 = 10;
 
 	// WorkerJob::Job
-	pub const mine: i32 = 0;
-	pub const irrigation: i32 = 1;
-	pub const fortress: i32 = 2;
-	pub const road: i32 = 3;
-	pub const railroad: i32 = 4;
-	pub const plant_forest: i32 = 5;
-	pub const clear_forest: i32 = 6;
-	pub const clear_wetlands: i32 = 7;
-	pub const clear_damage: i32 = 8;
-	pub const airfield: i32 = 9;
-	pub const radar_tower: i32 = 10;
-	pub const outpost: i32 = 11;
-	pub const barricade: i32 = 12;
+	pub const MINE: i32 = 0;
+	pub const IRRIGATION: i32 = 1;
+	pub const FORTRESS: i32 = 2;
+	pub const ROAD: i32 = 3;
+	pub const RAILROAD: i32 = 4;
+	pub const PLANT_FOREST: i32 = 5;
+	pub const CLEAR_FOREST: i32 = 6;
+	pub const CLEAR_WETLANDS: i32 = 7;
+	pub const CLEAR_DAMAGE: i32 = 8;
+	pub const AIRFIELD: i32 = 9;
+	pub const RADAR_TOWER: i32 = 10;
+	pub const OUTPOST: i32 = 11;
+	pub const BARRICADE: i32 = 12;
 
 	/// No names, one turn, nothing required.
 	pub fn new() -> Self {

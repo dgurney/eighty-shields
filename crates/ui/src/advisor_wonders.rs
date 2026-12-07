@@ -50,7 +50,7 @@ pub struct WondersScreen {
 }
 
 impl WondersScreen {
-	pub const size: u32 = 0x2628;
+	pub const SIZE: u32 = 0x2628;
 }
 
 impl WindowClass for WondersScreen {

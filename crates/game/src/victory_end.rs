@@ -11,29 +11,29 @@ use crate::interface::{Popup, PopupKind};
 use crate::labels;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
-use crate::source_literals::float_minus_1;
+use crate::source_literals::FLOAT_MINUS_1;
 use crate::state::Cx;
 use crate::state::game::{player_in_game, player_is_human};
 
 mod source_literals {
-	pub const str_end_game_loss: &[u8] = b"END_GAME_LOSS";
-	pub const str_end_game_win: &[u8] = b"END_GAME_WIN";
-	pub const str_time_taken_suffix: &[u8] = b"_TT";
-	pub const str_turn_limit_suffix: &[u8] = b"2";
+	pub const STR_END_GAME_LOSS: &[u8] = b"END_GAME_LOSS";
+	pub const STR_END_GAME_WIN: &[u8] = b"END_GAME_WIN";
+	pub const STR_TIME_TAKEN_SUFFIX: &[u8] = b"_TT";
+	pub const STR_TURN_LIMIT_SUFFIX: &[u8] = b"2";
 }
 use source_literals::*;
 
-const none: u32 = 0xFFFF_FFFF;
-const player_count: i32 = Player::count as i32;
-const prefs_credits_music: u32 = 0x8;
-const debug_no_score: u32 = 0x4;
-const debug_network_bits: u32 = 0xc;
-const victory_label: [i32; 9] = [0, 3, 4, 2, 1, 0, 3, 5, 6];
-const defeat_label: [i32; 9] = [1, 4, 5, 3, 2, 7, 0, 6, 8];
-const other_victory_label: i32 = 3;
-const other_defeat_label: i32 = 0;
-const ms_per_second: i32 = 1000;
-const sixty: i32 = 60;
+const NONE: u32 = 0xFFFF_FFFF;
+const PLAYER_COUNT: i32 = Player::COUNT as i32;
+const PREFS_CREDITS_MUSIC: u32 = 0x8;
+const DEBUG_NO_SCORE: u32 = 0x4;
+const DEBUG_NETWORK_BITS: u32 = 0xc;
+const VICTORY_LABEL: [i32; 9] = [0, 3, 4, 2, 1, 0, 3, 5, 6];
+const DEFEAT_LABEL: [i32; 9] = [1, 4, 5, 3, 2, 7, 0, 6, 8];
+const OTHER_VICTORY_LABEL: i32 = 3;
+const OTHER_DEFEAT_LABEL: i32 = 0;
+const MS_PER_SECOND: i32 = 1000;
+const SIXTY: i32 = 60;
 
 fn units_at(gs: &crate::state::GameState, date: &mut Date, turn: i32) -> i32 {
 	date.units_at_turn(gs, turn as u32)
@@ -52,7 +52,7 @@ fn time_taken(cx: &mut Cx<'_>) {
 	if is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0 || cx.gs.save_minor < 5 {
 		return;
 	}
-	cx.es.temp_append(str_time_taken_suffix);
+	cx.es.temp_append(STR_TIME_TAKEN_SUFFIX);
 	let now = milliseconds();
 	let game = &mut cx.gs.game;
 	let last = game.ticks_at_save;
@@ -62,10 +62,10 @@ fn time_taken(cx: &mut Cx<'_>) {
 		now.wrapping_sub(last).wrapping_sub(1)
 	});
 	game.ticks_at_save = milliseconds();
-	let seconds = game.play_time as i32 / ms_per_second;
-	text_param_int(cx.es, 0, seconds / sixty / sixty);
-	text_param_int(cx.es, 1, seconds / sixty % sixty);
-	text_param_int(cx.es, 2, seconds % sixty);
+	let seconds = game.play_time as i32 / MS_PER_SECOND;
+	text_param_int(cx.es, 0, seconds / SIXTY / SIXTY);
+	text_param_int(cx.es, 1, seconds / SIXTY % SIXTY);
+	text_param_int(cx.es, 2, seconds % SIXTY);
 }
 
 /// A label's text as a text parameter; one the labels' table does not hold
@@ -73,48 +73,48 @@ fn time_taken(cx: &mut Cx<'_>) {
 /// given null does.
 fn label_param(cx: &mut Cx<'_>, index: u32, offset: u32) {
 	if let Some(text) = crate::state::labels::get(cx.gs, cx.es, offset).map(<[u8]>::to_vec) {
-		text_param_string(cx.es, index, &text, none as i32, none as i32);
+		text_param_string(cx.es, index, &text, NONE as i32, NONE as i32);
 	}
 }
 
 fn show_end_popup(cx: &mut Cx<'_>, date: &mut Date, form: &mut Popup, kind: i32, winner: i32) {
-	let won = winner == cx.ui.screen_player() && kind != Game::end_retirement;
-	if kind != Game::end_retirement && kind != Game::end_score {
+	let won = winner == cx.ui.screen_player() && kind != Game::END_RETIREMENT;
+	if kind != Game::END_RETIREMENT && kind != Game::END_SCORE {
 		add_bonus(cx, date, winner);
 	}
-	let known = (kind as u32) < victory_label.len() as u32;
+	let known = (kind as u32) < VICTORY_LABEL.len() as u32;
 	cx.es.temp_str[0] = 0;
 	if won {
-		cx.es.temp_append(str_end_game_win);
-		if kind == Game::end_score {
-			cx.es.temp_append(str_turn_limit_suffix);
+		cx.es.temp_append(STR_END_GAME_WIN);
+		if kind == Game::END_SCORE {
+			cx.es.temp_append(STR_TURN_LIMIT_SUFFIX);
 		}
 		let k = if known {
-			victory_label[kind as usize]
+			VICTORY_LABEL[kind as usize]
 		} else {
-			other_victory_label
+			OTHER_VICTORY_LABEL
 		};
-		label_param(cx, 0, labels::victories + 4 * k as u32);
+		label_param(cx, 0, labels::VICTORIES + 4 * k as u32);
 		let name = Player::leader_name(cx, winner);
-		text_param_string(cx.es, 1, &name, none as i32, none as i32);
+		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 	} else {
-		cx.es.temp_append(str_end_game_loss);
+		cx.es.temp_append(STR_END_GAME_LOSS);
 		let k = if known {
-			defeat_label[kind as usize]
+			DEFEAT_LABEL[kind as usize]
 		} else {
-			other_defeat_label
+			OTHER_DEFEAT_LABEL
 		};
 		let humiliating = cx.es.rand.rand() as i32 % 2 != 0;
 		let first = if humiliating {
-			labels::humiliating_losses
+			labels::HUMILIATING_LOSSES
 		} else {
-			labels::embarrassing_defeats
+			labels::EMBARRASSING_DEFEATS
 		};
 		label_param(cx, 0, first + 4 * k as u32);
 	}
 	time_taken(cx);
 	let key = cx.es.temp_str.view().to_vec();
-	form.text(cx, &key, none as i32, None, 0);
+	form.text(cx, &key, NONE as i32, None, 0);
 	form.show(cx);
 }
 
@@ -122,9 +122,9 @@ fn show_end_screens(cx: &mut Cx<'_>, kind: i32, winner: i32) {
 	let mut clear = cx.gs.scenario.game_setup.debug_mode != 0;
 	if !clear {
 		if is_multiplayer(cx.gs) {
-			cx.gs.game.debug_bits &= !debug_network_bits;
+			cx.gs.game.debug_bits &= !DEBUG_NETWORK_BITS;
 		}
-		clear = cx.gs.game.debug_bits & debug_no_score != 0;
+		clear = cx.gs.game.debug_bits & DEBUG_NO_SCORE != 0;
 	}
 	if clear {
 		let screen = cx.ui.screen_player();
@@ -148,9 +148,9 @@ pub fn end(cx: &mut Cx<'_>, kind: i32, winner: i32) {
 		cx.gs.mp_object.game_end_running = 1;
 	}
 	cx.ui.close_popups(cx.gs, cx.es, true);
-	let mut form = Popup::new(cx, PopupKind::shared);
+	let mut form = Popup::new(cx, PopupKind::Shared);
 	if cx.gs.game.is_offline_mp != 0
-		&& kind != Game::end_retirement
+		&& kind != Game::END_RETIREMENT
 		&& player_is_human(cx.gs, cx.gs.players[winner as usize].id)
 		&& winner != cx.ui.screen_player()
 	{
@@ -160,7 +160,7 @@ pub fn end(cx: &mut Cx<'_>, kind: i32, winner: i32) {
 	if counted & counted.wrapping_sub(1) != 0 {
 		cx.ui.stop_turn_timer(cx.gs, cx.es);
 		stop_map_music(cx);
-		if cx.gs.new_game.preferences & prefs_credits_music != 0 {
+		if cx.gs.new_game.preferences & PREFS_CREDITS_MUSIC != 0 {
 			let credits = cx.gs.credits_music;
 			SoundProxy::wave_play(cx.es, credits);
 		}
@@ -180,7 +180,7 @@ pub fn retire(cx: &mut Cx<'_>) {
 	cx.gs.back_to_menu = 1;
 	cx.gs.quit_game = 1;
 	if cx.gs.game.is_offline_mp != 0 {
-		for k in 1..player_count {
+		for k in 1..PLAYER_COUNT {
 			let id = cx.gs.players[k as usize].id;
 			if k != cx.ui.screen_player() && player_is_human(cx.gs, id) && player_in_game(cx.gs, id)
 			{
@@ -190,8 +190,8 @@ pub fn retire(cx: &mut Cx<'_>) {
 		}
 	}
 	let mut winner = -1;
-	let mut best = f64::from(float_minus_1);
-	let mut k = player_count - 1;
+	let mut best = f64::from(FLOAT_MINUS_1);
+	let mut k = PLAYER_COUNT - 1;
 	while k >= 1 {
 		let at = k;
 		k -= 1;
@@ -208,18 +208,18 @@ pub fn retire(cx: &mut Cx<'_>) {
 	cx.ui.stop_turn_timer(cx.gs, cx.es);
 	stop_map_music(cx);
 	let was = cx.gs.game.end_kind;
-	cx.gs.game.end_kind = Game::end_retirement;
+	cx.gs.game.end_kind = Game::END_RETIREMENT;
 	cx.gs.game.winner = winner;
-	if was == Game::end_none {
+	if was == Game::END_NONE {
 		if is_multiplayer(cx.gs) {
 			cx.ui.close(cx.gs, cx.es);
 		}
-		end(cx, Game::end_retirement, winner);
+		end(cx, Game::END_RETIREMENT, winner);
 	}
 	if cx.gs.quit_game == 0 {
 		cx.ui.set_turn_waiting(false);
 		let screen = cx.ui.screen_player();
 		Player::check_elimination(cx, screen, -1, 0, true);
-		cx.gs.game.end_kind = Game::end_none;
+		cx.gs.game.end_kind = Game::END_NONE;
 	}
 }

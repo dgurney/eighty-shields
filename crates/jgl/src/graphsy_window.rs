@@ -11,8 +11,8 @@ use crate::rect::Rect;
 
 /// The numeric keypad's keys (VK_NUMPAD0 to VK_DIVIDE), whose characters a
 /// key down discards.
-const first_pad_key: u32 = key::NUMPAD0;
-const last_pad_key: u32 = key::DIVIDE;
+const FIRST_PAD_KEY: u32 = key::NUMPAD0;
+const LAST_PAD_KEY: u32 = key::DIVIDE;
 
 /// The window's handler: jgl.dll's window procedure (0x1003c730), which
 /// gives `e` to the exe's event sink.
@@ -94,7 +94,7 @@ pub fn on_key(sink: &mut dyn EventSink, key: u32, down: u32) {
 	if down == 0 {
 		return;
 	}
-	if (first_pad_key..=last_pad_key).contains(&key) {
+	if (FIRST_PAD_KEY..=LAST_PAD_KEY).contains(&key) {
 		while civ3_window::peek(sink, Filter::CHARACTER, true).is_some() {} // 0x102..0x102
 		return;
 	}

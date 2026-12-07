@@ -15,30 +15,30 @@ use crate::popup::popup::get_popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_goody_barbarians: &[u8] = b"GOODY_BARBARIANS";
-	pub const str_goody_city: &[u8] = b"GOODY_CITY";
-	pub const str_goody_maps: &[u8] = b"GOODY_MAPS";
-	pub const str_goody_mercenaries: &[u8] = b"GOODY_MERCENARIES";
-	pub const str_goody_money: &[u8] = b"GOODY_MONEY";
-	pub const str_goody_nothing: &[u8] = b"GOODY_NOTHING";
-	pub const str_goody_settlers: &[u8] = b"GOODY_SETTLERS";
-	pub const str_goody_tech: &[u8] = b"GOODY_TECH";
+	pub const STR_GOODY_BARBARIANS: &[u8] = b"GOODY_BARBARIANS";
+	pub const STR_GOODY_CITY: &[u8] = b"GOODY_CITY";
+	pub const STR_GOODY_MAPS: &[u8] = b"GOODY_MAPS";
+	pub const STR_GOODY_MERCENARIES: &[u8] = b"GOODY_MERCENARIES";
+	pub const STR_GOODY_MONEY: &[u8] = b"GOODY_MONEY";
+	pub const STR_GOODY_NOTHING: &[u8] = b"GOODY_NOTHING";
+	pub const STR_GOODY_SETTLERS: &[u8] = b"GOODY_SETTLERS";
+	pub const STR_GOODY_TECH: &[u8] = b"GOODY_TECH";
 }
 
-const none: i32 = -1;
+const NONE: i32 = -1;
 /// The popup text's flag of a network game [guess: not modal].
-const network_text: u32 = 0x4000;
+const NETWORK_TEXT: u32 = 0x4000;
 /// The kinds of hut_outcome's messages.
-const gold: i32 = 0;
-const maps: i32 = 1;
-const city: i32 = 2;
-const nothing: i32 = 3;
-const settlers: i32 = 4;
-const mercenaries: i32 = 5;
-const tech: i32 = 6;
-const barbarians: i32 = 7;
+const GOLD: i32 = 0;
+const MAPS: i32 = 1;
+const CITY: i32 = 2;
+const NOTHING: i32 = 3;
+const SETTLERS: i32 = 4;
+const MERCENARIES: i32 = 5;
+const TECH: i32 = 6;
+const BARBARIANS: i32 = 7;
 /// The Civilopedia's kind of a tech.
-const pedia_tech: i32 = 6;
+const PEDIA_TECH: i32 = 6;
 
 impl MainScreen {
 	/// A goody hut's outcome told to the screen's player (0x004dcaf0, cdecl
@@ -62,19 +62,19 @@ impl MainScreen {
 		extra: i32,
 	) {
 		let mine = |cx: &UiCx<'_>| player == cx.ui.windows.part::<MainScreen>(id).screen_player;
-		if !mine(cx) || kind as u32 > barbarians as u32 {
+		if !mine(cx) || kind as u32 > BARBARIANS as u32 {
 			return;
 		}
 		let count = match value {
-			HutValue::count(count) => count,
-			HutValue::text(_) => 0,
+			HutValue::Count(count) => count,
+			HutValue::Text(_) => 0,
 		};
 		let text: &[u8] = match value {
-			HutValue::text(text) => text,
-			HutValue::count(_) => b"",
+			HutValue::Text(text) => text,
+			HutValue::Count(_) => b"",
 		};
 		let param = |cx: &mut UiCx<'_>, index: u32, text: &[u8]| {
-			text_param_string(cx.es, index, text, none, none);
+			text_param_string(cx.es, index, text, NONE, NONE);
 		};
 		// A tribe past the barbarians' city names (of an edited scenario)
 		// has no name, where the original reads on past them.
@@ -93,44 +93,44 @@ impl MainScreen {
 			}
 		};
 		match kind {
-			gold => {
+			GOLD => {
 				text_param_int(cx.es, 0, count as i32);
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_money);
+				tell(cx, source_literals::STR_GOODY_MONEY);
 			}
-			maps => {
+			MAPS => {
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_maps);
+				tell(cx, source_literals::STR_GOODY_MAPS);
 			}
-			city => {
+			CITY => {
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_city);
+				tell(cx, source_literals::STR_GOODY_CITY);
 			}
-			nothing => {
+			NOTHING => {
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_nothing);
+				tell(cx, source_literals::STR_GOODY_NOTHING);
 			}
-			settlers => {
+			SETTLERS => {
 				tribe_name(cx);
 				param(cx, 1, text);
 				let government = cx.gs.players[player as usize].government;
 				let name = scenario::government(cx.gs, government).name.view().to_vec();
 				param(cx, 2, &name);
-				tell(cx, source_literals::str_goody_settlers);
+				tell(cx, source_literals::STR_GOODY_SETTLERS);
 			}
-			mercenaries => {
+			MERCENARIES => {
 				tribe_name(cx);
 				param(cx, 1, text);
-				tell(cx, source_literals::str_goody_mercenaries);
+				tell(cx, source_literals::STR_GOODY_MERCENARIES);
 			}
-			tech => {
+			TECH => {
 				tribe_name(cx);
 				let pedia = cx.ui.civilopedia.id;
-				let link = Civilopedia::find(cx, pedia, text, pedia_tech);
+				let link = Civilopedia::find(cx, pedia, text, PEDIA_TECH);
 				text_param_link(cx.es, 0, text, link);
 				let form = get_popup_form(cx);
 				let flags = if is_multiplayer(cx.gs) {
-					network_text
+					NETWORK_TEXT
 				} else {
 					0
 				};
@@ -139,8 +139,8 @@ impl MainScreen {
 					cx,
 					form,
 					&script,
-					source_literals::str_goody_tech,
-					none,
+					source_literals::STR_GOODY_TECH,
+					NONE,
 					None,
 					flags,
 					None,
@@ -154,7 +154,7 @@ impl MainScreen {
 			_ => {
 				tribe_name(cx);
 				param(cx, 1, text);
-				tell(cx, source_literals::str_goody_barbarians);
+				tell(cx, source_literals::STR_GOODY_BARBARIANS);
 			}
 		}
 	}

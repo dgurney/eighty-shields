@@ -24,11 +24,11 @@ pub struct Espionage {
 }
 
 impl Espionage {
-	pub const tag: u32 = fourcc(b"ESPN");
+	pub const TAG: u32 = fourcc(b"ESPN");
 
 	/// The count the loader expects, which it only reports an error for,
 	/// and the records whose base_cost it sets for a file before 2.10.
-	pub const expected_count: i32 = 9;
+	pub const EXPECTED_COUNT: i32 = 9;
 
 	/// The texts alone, then the numbers as one group. Returns fseek's
 	/// result.

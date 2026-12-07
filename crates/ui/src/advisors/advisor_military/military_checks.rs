@@ -36,21 +36,21 @@ use crate::controls::interface_start_up::fonts_init;
 use crate::engine::form::{Form, SurfaceAt};
 use crate::state::UiCx;
 
-const saves: [&str; 4] = [
+const SAVES: [&str; 4] = [
 	"benchmark_civ3complete.SAV",
 	"xerxes_war_few_turns_from_score_win.SAV",
 	"doomstack_almost_dead.sav",
 	"celts_space_race.SAV",
 ];
 
-const child_save: &str = "CIV3R_MILITARY_ADVISOR_CHILD_SAVE";
+const CHILD_SAVE: &str = "CIV3R_MILITARY_ADVISOR_CHILD_SAVE";
 
 #[test]
 fn military_advisor_and_spaceship_checks() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(save) = std::env::var(child_save) {
+	if let Ok(save) = std::env::var(CHILD_SAVE) {
 		for line in run_save(Path::new(&install), &save) {
 			report(&line);
 		}
@@ -58,8 +58,8 @@ fn military_advisor_and_spaceship_checks() {
 	}
 	let lines = children(
 		"advisors::advisor_military::military_checks::military_advisor_and_spaceship_checks",
-		child_save,
-		&saves,
+		CHILD_SAVE,
+		&SAVES,
 	);
 	let actual = lines.join("\n");
 	let expected: Vec<&str> = include_str!("military_checks.txt")
@@ -167,8 +167,8 @@ fn run_save(install: &Path, save: &str) -> Vec<String> {
 	Civilopedia::read(
 		&mut cx,
 		civilopedia,
-		civ3_base::literals::source::str_civilopedia_file,
-		civ3_base::literals::source::str_pedia_icons,
+		civ3_base::literals::source::STR_CIVILOPEDIA_FILE,
+		civ3_base::literals::source::STR_PEDIA_ICONS,
 		0,
 	);
 	// The spaceship screen's two colours, which their static constructors
@@ -353,7 +353,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 				} else {
 					owner != me
 						&& player(cx.gs, me as u32).contact[owner as usize]
-							& civ3_game::player::Player::military_map
+							& civ3_game::player::Player::MILITARY_MAP
 							== 0
 				};
 				if ok {

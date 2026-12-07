@@ -24,26 +24,26 @@ use crate::engine::form::{Form, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
-use crate::source_literals::{str_colon_short, str_number};
+use crate::source_literals::{STR_COLON_SHORT, STR_NUMBER};
 use crate::state::UiCx;
 use crate::victory_status::{HistographRank, VictoryStatus};
 use crate::victory_status_text::{
-	alliance_name, alliance_of, alliances_win, capture_points, label, label_text, location_points,
+	CAPTURE_POINTS, LOCATION_POINTS, alliance_name, alliance_of, alliances_win, label, label_text,
 	shown,
 };
 
 mod source_literals {
-	pub const str_braced_number: &[u8] = b"{%d}";
-	pub const str_ranking_ellipsis: &[u8] = b"...:";
-	pub const str_score_tenths: &[u8] = b"%5.1f";
+	pub const STR_BRACED_NUMBER: &[u8] = b"{%d}";
+	pub const STR_RANKING_ELLIPSIS: &[u8] = b"...:";
+	pub const STR_SCORE_TENTHS: &[u8] = b"%5.1f";
 }
 use source_literals::*;
 
-const black: u32 = 0x80000000;
+const BLACK: u32 = 0x80000000;
 /// The widest a name of the ranking may be, its colon with it.
-const name_width: i32 = 0x46;
+const NAME_WIDTH: i32 = 0x46;
 /// The alliances' slots of a ranking, the four alliances' and none's.
-const alliance_slots: usize = 5;
+const ALLIANCE_SLOTS: usize = 5;
 
 fn centred(screen: i32, art: i32) -> i32 {
 	screen / 2 - art / 2
@@ -69,7 +69,7 @@ fn shift_down(cx: &mut UiCx<'_>) -> bool {
 /// The score page's real scores (the T key's, with Shift): Shift is asked
 /// first, every time, as the original's condition asks it.
 fn real_scores(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-	shift_down(cx) && status(cx, id).turn_scores != 0 && status(cx, id).page == VictoryStatus::score
+	shift_down(cx) && status(cx, id).turn_scores != 0 && status(cx, id).page == VictoryStatus::SCORE
 }
 
 fn set_font(cx: &mut UiCx<'_>, at: SurfaceAt, font: Option<DrawingFontRef>) {
@@ -155,10 +155,10 @@ fn sort_ranks(ranks: &mut [HistographRank; 32], count: i32) {
 fn ranked_name(cx: &mut UiCx<'_>, at: SurfaceAt, name: &[u8]) {
 	temp_clear(cx);
 	cx.es.temp_str.append(civ3_base::text::cstr::view(name));
-	cx.es.temp_append(str_colon_short);
+	cx.es.temp_append(STR_COLON_SHORT);
 	let wide = |cx: &mut UiCx<'_>| {
 		let text = temp(cx);
-		Surface::text_width(cx, at, Some(&text)) as i32 > name_width
+		Surface::text_width(cx, at, Some(&text)) as i32 > NAME_WIDTH
 	};
 	if !wide(cx) {
 		return;
@@ -167,7 +167,7 @@ fn ranked_name(cx: &mut UiCx<'_>, at: SurfaceAt, name: &[u8]) {
 		let size = cx.es.temp_str.size();
 		civ3_base::text::cstr::copy(
 			&mut cx.es.temp_str.data_mut()[size - back..],
-			str_ranking_ellipsis,
+			STR_RANKING_ELLIPSIS,
 		);
 	};
 	put(cx, 1);
@@ -180,10 +180,10 @@ fn ranked_name(cx: &mut UiCx<'_>, at: SurfaceAt, name: &[u8]) {
 /// int (fild): the turn's power, score, culture or victory points.
 fn page_value(page: i32, turn: &HistoryTurn, k: usize) -> Option<f64> {
 	let values = match page {
-		VictoryStatus::power => &turn.power,
-		VictoryStatus::score => &turn.scores,
-		VictoryStatus::culture => &turn.cultures,
-		VictoryStatus::victory_points => &turn.victory_points,
+		VictoryStatus::POWER => &turn.power,
+		VictoryStatus::SCORE => &turn.scores,
+		VictoryStatus::CULTURE => &turn.cultures,
+		VictoryStatus::VICTORY_POINTS => &turn.victory_points,
 		_ => return None,
 	};
 	Some(f64::from(values.as_ref().expect("a turn's values")[k]))
@@ -274,8 +274,8 @@ impl VictoryStatus {
 		// goes on from the first's).
 		let axis = status(cx, id).axis;
 		let t = &cx.gs.history.turns[turn];
-		if (axis == VictoryStatus::turns && t.turn != next_key)
-			|| (axis == VictoryStatus::years && t.year != next_key)
+		if (axis == VictoryStatus::TURNS && t.turn != next_key)
+			|| (axis == VictoryStatus::YEARS && t.year != next_key)
 		{
 			let next = t.next.expect("a row between two turns has the next");
 			add(cx, next, next_weight);
@@ -346,11 +346,11 @@ impl VictoryStatus {
 		let axis = status(cx, id).axis;
 		loop {
 			let turn = &cx.gs.history.turns[t];
-			if axis == VictoryStatus::turns {
+			if axis == VictoryStatus::TURNS {
 				if turn.turn >= from {
 					break;
 				}
-			} else if axis == VictoryStatus::years {
+			} else if axis == VictoryStatus::YEARS {
 				if turn.year >= from {
 					break;
 				}
@@ -402,7 +402,7 @@ impl VictoryStatus {
 			let mut next_share = 0.0f32;
 			let key;
 			let next = cx.gs.history.turns[t].next;
-			if axis == VictoryStatus::turns {
+			if axis == VictoryStatus::TURNS {
 				match next {
 					None => key = cx.gs.history.turns[t].turn,
 					Some(next) => {
@@ -453,9 +453,9 @@ impl VictoryStatus {
 			if cx.gs.scenario.game_setup.base_time_unit == 0 && !plain && (k & 0x3f) == 0x3f {
 				// Black: the original asks jgl's IsRGB565 (slot 0xb4) first
 				// and takes the same colour whatever it answers.
-				Form::fill_rect(cx, id, row_x as u32, row_y as u32, width as u32, 1, black);
+				Form::fill_rect(cx, id, row_x as u32, row_y as u32, width as u32, 1, BLACK);
 				temp_clear(cx);
-				let year = if axis == VictoryStatus::years {
+				let year = if axis == VictoryStatus::YEARS {
 					ftol(f64::from(at))
 				} else {
 					// The row's turn's year and its fraction's share of the
@@ -479,7 +479,7 @@ impl VictoryStatus {
 						year
 					},
 				);
-				let era = label_text(cx, if year > 0 { label::ad } else { label::bc })
+				let era = label_text(cx, if year > 0 { label::AD } else { label::BC })
 					.unwrap_or_default();
 				cx.es.temp_append(&era);
 				let mid = graph_font.map_or(0, |f| cx.es.fonts[f].baseline_height) / 2;
@@ -563,7 +563,7 @@ impl VictoryStatus {
 				return of(&cx.gs.players[sp as usize]);
 			}
 			let mut sum = 0f32;
-			for p in 1..Player::count as i32 {
+			for p in 1..Player::COUNT as i32 {
 				let pl = &cx.gs.players[p as usize];
 				if player_in_game(cx.gs, pl.id) && alliance_of(cx, pl.race) == own_alliance {
 					sum = (f64::from(of(pl)) + f64::from(sum)) as f32;
@@ -575,9 +575,9 @@ impl VictoryStatus {
 		let f = font(cx, 0x12, 0);
 		set_font(cx, s, f);
 		let heading = if real_scores(cx, id) {
-			label::current_turn_score
+			label::CURRENT_TURN_SCORE
 		} else {
-			label::your_score
+			label::YOUR_SCORE
 		};
 		let heading = label_text(cx, heading);
 		let mut at_y = wrapped(cx, s, heading.as_deref(), x, top + 0x177, 0x96);
@@ -590,7 +590,7 @@ impl VictoryStatus {
 		at_y = fitted(cx, s, x, at_y, 0x96);
 		let f = font(cx, 0xe, 0);
 		set_font(cx, s, f);
-		let summary = label_text(cx, label::summary);
+		let summary = label_text(cx, label::SUMMARY);
 		at_y = wrapped(cx, s, summary.as_deref(), x, at_y, 0x96);
 		let bold = font(cx, 0xc, 1);
 		let f = font(cx, 0xc, 0);
@@ -612,20 +612,20 @@ impl VictoryStatus {
 			temp_clear(cx);
 			let average = own(cx, &|pl| pl.score_parts[index].get());
 			if real_scores(cx, id) {
-				format_int(cx, str_braced_number, factor * real * times);
+				format_int(cx, STR_BRACED_NUMBER, factor * real * times);
 			} else {
 				let mut v = f64::from(factor) * f64::from(average);
 				if times == 2 {
 					v += v;
 				}
-				format_double(cx, str_score_tenths, v);
+				format_double(cx, STR_SCORE_TENTHS, v);
 			}
 			fitted(cx, s, x, y1, 0x96)
 		};
-		let mut y_next = part(cx, label::happy, 0x96, at_y, 0, happy, 2);
-		y_next = part(cx, label::content, 0x78, y_next, 1, content, 1);
-		y_next = part(cx, label::territory, 0x96, y_next, 2, territory, 1);
-		part(cx, label::future_techs, 0x96, y_next, 3, future, 1);
+		let mut y_next = part(cx, label::HAPPY, 0x96, at_y, 0, happy, 2);
+		y_next = part(cx, label::CONTENT, 0x78, y_next, 1, content, 1);
+		y_next = part(cx, label::TERRITORY, 0x96, y_next, 2, territory, 1);
+		part(cx, label::FUTURE_TECHS, 0x96, y_next, 3, future, 1);
 
 		// The ranking: the civilizations shown (an alliance in its first
 		// member's place, its members' values summed), by their averaged
@@ -633,13 +633,13 @@ impl VictoryStatus {
 		// scroll bar's.
 		let f = font(cx, 0x12, 0);
 		set_font(cx, s, f);
-		let ranking = label_text(cx, label::ranking);
+		let ranking = label_text(cx, label::RANKING);
 		let mut rank_y = wrapped(cx, s, ranking.as_deref(), x, top + 0x5f, 0x96);
 		let bold2 = font(cx, 0xc, 1);
 		let f = font(cx, 0xc, 0);
 		set_fonts(cx, s, f, bold2);
 		let mut ranks = clear_ranks();
-		let mut slots = [-1i32; alliance_slots];
+		let mut slots = [-1i32; ALLIANCE_SLOTS];
 		let mut count = 0i32;
 		// An entry's value: its real score with Shift held, else its
 		// averaged one.
@@ -651,7 +651,7 @@ impl VictoryStatus {
 			let [a, b, c, d] = &mut none;
 			f64::from(turn_score(cx.gs, p, a, b, c, d))
 		};
-		for p in 1..Player::count as i32 {
+		for p in 1..Player::COUNT as i32 {
 			let a = alliance_index(cx, alliances, p);
 			if a != 0 {
 				let slot = slots[a as usize];
@@ -703,23 +703,23 @@ impl VictoryStatus {
 			);
 			temp_clear(cx);
 			let value = ftol((f64::from(ranks[(scroll + k) as usize].value.get()) + 0.5).floor());
-			format_int(cx, str_number, value);
+			format_int(cx, STR_NUMBER, value);
 			rank_y = wrapped_right(cx, s, x + 0x82, rank_y, 0x1e);
 			k += 1;
 		}
 		// What the page's value is.
 		temp_clear(cx);
 		let page = status(cx, id).page;
-		let help = if page == VictoryStatus::score {
+		let help = if page == VictoryStatus::SCORE {
 			if shift_down(cx) && status(cx, id).turn_scores != 0 {
-				label::about_turn_score
+				label::ABOUT_TURN_SCORE
 			} else {
-				label::about_score
+				label::ABOUT_SCORE
 			}
-		} else if page == VictoryStatus::power {
-			label::about_power
+		} else if page == VictoryStatus::POWER {
+			label::ABOUT_POWER
 		} else {
-			label::about_culture
+			label::ABOUT_CULTURE
 		};
 		let text = label_text(cx, help).unwrap_or_default();
 		cx.es.temp_append(&text);
@@ -740,7 +740,7 @@ impl VictoryStatus {
 		let x = left + 0x320;
 		let f = font(cx, 0xf, 1);
 		set_font(cx, s, f);
-		let world = label_text(cx, label::world_points);
+		let world = label_text(cx, label::WORLD_POINTS);
 		let mut rank_y = wrapped(cx, s, world.as_deref(), x, top + 0x51, 0xaa);
 		let f = font(cx, 0xc, 0);
 		set_font(cx, s, f);
@@ -749,9 +749,9 @@ impl VictoryStatus {
 		// alliance in its first member's place with its members' points
 		// summed.
 		let mut ranks = clear_ranks();
-		let mut slots = [-1i32; alliance_slots];
+		let mut slots = [-1i32; ALLIANCE_SLOTS];
 		let mut count = 0i32;
-		for p in 1..Player::count as i32 {
+		for p in 1..Player::COUNT as i32 {
 			let pl = &cx.gs.players[p as usize];
 			let sp = cx.ui.screen_player();
 			if !player_in_game(cx.gs, pl.id)
@@ -802,7 +802,7 @@ impl VictoryStatus {
 				text.len() as i32,
 			);
 			temp_clear(cx);
-			format_int(cx, str_number, ftol(f64::from(r.value.get())));
+			format_int(cx, STR_NUMBER, ftol(f64::from(r.value.get())));
 			rank_y = wrapped_right(cx, s, x + 0x82, rank_y, 0x1e);
 		}
 
@@ -810,7 +810,7 @@ impl VictoryStatus {
 		// gives them: its own, or its alliance's members' summed.
 		let f = font(cx, 0xe, 1);
 		set_font(cx, s, f);
-		let yours = label_text(cx, label::your_points);
+		let yours = label_text(cx, label::YOUR_POINTS);
 		let mut at_y = wrapped(cx, s, yours.as_deref(), x, top + 0x172, 0x96) + 5;
 		temp_clear(cx);
 		let f = font(cx, 0x10, 1);
@@ -832,7 +832,7 @@ impl VictoryStatus {
 			};
 			let mut v = 0i32;
 			if a != 0 {
-				for p in 1..Player::count as i32 {
+				for p in 1..Player::COUNT as i32 {
 					let pl = &cx.gs.players[p as usize];
 					if player_in_game(cx.gs, pl.id) && alliance_of(cx, pl.race) == a {
 						v = (v as u32).wrapping_add(of(pl) as u32) as i32;
@@ -851,24 +851,24 @@ impl VictoryStatus {
 		// wonders, the kills, the advances and the conquests, of
 		// unknown_15b8.
 		let flags = cx.gs.game.flags;
-		if flags & location_points != 0 {
-			source(cx, label::by_location, |pl| pl.victory_points[2]);
+		if flags & LOCATION_POINTS != 0 {
+			source(cx, label::BY_LOCATION, |pl| pl.victory_points[2]);
 		}
-		if flags & capture_points != 0 {
-			source(cx, label::by_capture, |pl| pl.victory_points[3]);
+		if flags & CAPTURE_POINTS != 0 {
+			source(cx, label::BY_CAPTURE, |pl| pl.victory_points[3]);
 		}
 		let conditions = cx.gs.game.unknown_340;
 		if conditions[5] > 0 {
-			source(cx, label::by_wonder, |pl| pl.unknown_15b8[0]);
+			source(cx, label::BY_WONDER, |pl| pl.unknown_15b8[0]);
 		}
 		if conditions[6] > 0 {
-			source(cx, label::by_kill, |pl| pl.unknown_15b8[1]);
+			source(cx, label::BY_KILL, |pl| pl.unknown_15b8[1]);
 		}
 		if conditions[7] > 0 {
-			source(cx, label::by_advance, |pl| pl.unknown_15b8[2]);
+			source(cx, label::BY_ADVANCE, |pl| pl.unknown_15b8[2]);
 		}
 		if conditions[8] > 0 {
-			source(cx, label::by_conquest, |pl| pl.unknown_15b8[3]);
+			source(cx, label::BY_CONQUEST, |pl| pl.unknown_15b8[3]);
 		}
 		let f = font(cx, 0xc, 0);
 		set_font(cx, s, f);
@@ -884,7 +884,7 @@ fn alliance_index(cx: &UiCx<'_>, alliances: bool, p: i32) -> i32 {
 		return 0;
 	}
 	let a = alliance_of(cx, cx.gs.players[p as usize].race);
-	if (a as u32 as usize) < alliance_slots {
+	if (a as u32 as usize) < ALLIANCE_SLOTS {
 		a
 	} else {
 		0

@@ -39,9 +39,9 @@ pub type ArenaRef = Handle<Arena>;
 
 impl Arena {
 	/// The arena does not grow: an allocation that does not fit fails.
-	pub const fixed: u8 = 0x01;
+	pub const FIXED: u8 = 0x01;
 	/// What each growth adds to the buffer.
-	pub const growth: i32 = 0x400;
+	pub const GROWTH: i32 = 0x400;
 }
 
 /// What `operator new(size, arena)` gives: a block of the arena's buffer,

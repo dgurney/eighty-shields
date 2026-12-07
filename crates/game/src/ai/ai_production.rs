@@ -23,14 +23,14 @@ use civ3_base::literals::source as base_literals;
 
 use super::player_ai::{game_entry, landmass_count};
 
-const float_0_3_b: f32 = f32::from_bits(0x3e99_999a);
-const float_16: f32 = 16.0;
-const float_1_b: f32 = 1.0;
-const float_4_b: f32 = 4.0;
+const FLOAT_0_3_B: f32 = f32::from_bits(0x3e99_999a);
+const FLOAT_16: f32 = 16.0;
+const FLOAT_1_B: f32 = 1.0;
+const FLOAT_4_B: f32 = 4.0;
 
 // The AI strategies (PRTO ai_strategies, a bit each) that the choice counts
 // units and wants by.
-const strategies: usize = 20;
+const STRATEGIES: usize = 20;
 
 fn strategy(gs: &GameState, r#type: i32, s: i32) -> bool {
 	scenario::unit_type(gs, r#type).ai_strategies & bit(s) != 0
@@ -162,11 +162,11 @@ struct Choice {
 	/// The distance of the owner's nearest other city.
 	nearest: i32,
 	water_cities: i32,
-	here: [i32; strategies],
-	on_land: [i32; strategies],
-	on_sea: [i32; strategies],
-	all: [i32; strategies],
-	wanted: [i32; strategies],
+	here: [i32; STRATEGIES],
+	on_land: [i32; STRATEGIES],
+	on_sea: [i32; STRATEGIES],
+	all: [i32; STRATEGIES],
+	wanted: [i32; STRATEGIES],
 	// The best attack, defence and bombard strength of the unit types it
 	// can build, of strategies 0 to 2, of 8, 10, 11 and 17, and of 6, 7 and
 	// 9.
@@ -184,9 +184,9 @@ struct Choice {
 // The flavour bits of a trait: an improvement whose characteristics have
 // them is worth more to a civilization of the trait.
 fn trait_flavours(r#trait: i32) -> u32 {
-	const flavours: [u32; 8] = [2, 0x40, 0x80, 0x20, 0x100, 0x200, 0x400, 0x800];
+	const FLAVOURS: [u32; 8] = [2, 0x40, 0x80, 0x20, 0x100, 0x200, 0x400, 0x800];
 	if (r#trait as u32) < 8 {
-		flavours[r#trait as usize]
+		FLAVOURS[r#trait as usize]
 	} else {
 		0
 	}
@@ -196,17 +196,17 @@ fn trait_flavours(r#trait: i32) -> u32 {
 // its bombard strength with 0x10020000, its attack with 0x10010000 (over
 // 2) and 0x10040000 (over 3), and the larger of its attack and movement
 // with 0x10004000 and 0x10008000.
-const bombard_weights: [i32; strategies] =
+const BOMBARD_WEIGHTS: [i32; STRATEGIES] =
 	[4, 2, 8, 0, 4, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1];
-const attack_weights: [i32; strategies] =
+const ATTACK_WEIGHTS: [i32; STRATEGIES] =
 	[3, 4, 1, 2, 4, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1];
-const attack_divisor: i32 = 2;
-const strike_weights: [i32; strategies] =
+const ATTACK_DIVISOR: i32 = 2;
+const STRIKE_WEIGHTS: [i32; STRATEGIES] =
 	[3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1];
-const strike_divisor: i32 = 3;
-const army_weights: [i32; strategies] =
+const STRIKE_DIVISOR: i32 = 3;
+const ARMY_WEIGHTS: [i32; STRATEGIES] =
 	[8, 8, 8, 8, 8, 1, 1, 1, 1, 1, 1, 1, 4, 8, 2, 1, 1, 1, 1, 1];
-const leader_weights: [i32; strategies] =
+const LEADER_WEIGHTS: [i32; STRATEGIES] =
 	[4, 3, 2, 4, 4, 1, 1, 1, 1, 1, 1, 1, 4, 4, 2, 1, 1, 1, 1, 1];
 
 impl Choice {
@@ -269,11 +269,11 @@ impl Choice {
 			capacity_some: 0,
 			nearest: 9999,
 			water_cities: 0,
-			here: [0; strategies],
-			on_land: [0; strategies],
-			on_sea: [0; strategies],
-			all: [0; strategies],
-			wanted: [0; strategies],
+			here: [0; STRATEGIES],
+			on_land: [0; STRATEGIES],
+			on_sea: [0; STRATEGIES],
+			all: [0; STRATEGIES],
+			wanted: [0; STRATEGIES],
 			attack_0: 1,
 			defence_0: 1,
 			bombard_0: 1,
@@ -461,7 +461,7 @@ impl Choice {
 			let (ux, uy, utype) = (gs.units[u].x, gs.units[u].y, gs.units[u].r#type);
 			let r#where = i32::from(gs.tiles[tile_at(gs, ux, uy)].get_landmass());
 			let s = scenario::unit_type(gs, utype).ai_strategies;
-			for k in 0..strategies {
+			for k in 0..STRATEGIES {
 				if s & bit(k as i32) == 0 {
 					continue;
 				}
@@ -534,7 +534,7 @@ impl Choice {
 			let sea = self.sea;
 			let on_sea_of = |gs: &GameState| City::on_sea(gs, o, sea);
 			if unit_order {
-				for k in 0..strategies {
+				for k in 0..STRATEGIES {
 					if !strategy(gs, id, k as i32) {
 						continue;
 					}
@@ -851,8 +851,8 @@ impl Choice {
 				let far = i32::from(!City::reaches_capital(gs, city) && self.mine(gs) > 1);
 				let (city_x, city_y) = city_xy(gs, city);
 				let m = &gs.scenario.map;
-				let y = wrap_coord(city_y + self.dy, m.height, m.wrap_flags & Map::wraps_y != 0);
-				let x = wrap_coord(city_x + self.dx, m.width, m.wrap_flags & Map::wraps_x != 0);
+				let y = wrap_coord(city_y + self.dy, m.height, m.wrap_flags & Map::WRAPS_Y != 0);
+				let x = wrap_coord(city_x + self.dx, m.width, m.wrap_flags & Map::WRAPS_X != 0);
 				let in_area = i32::from(gs.tiles[tile_at(gs, x, y)].city_area != -1);
 				let many = (self.mine(gs) * 5) / 4;
 				self.wanted[12] = in_area + many + (if self.on_land[12] == 0 { 2 } else { 0 })
@@ -968,7 +968,7 @@ impl Choice {
 		};
 		if most > 1 {
 			// Of all but strategies 10, 12 and 13.
-			for k in 2..strategies {
+			for k in 2..STRATEGIES {
 				if k != 10 && k != 12 && k != 13 && self.wanted[k] >= most {
 					self.wanted[k] = most;
 				}
@@ -1099,7 +1099,7 @@ impl Choice {
 		}
 		let c = &gs.cities[city];
 		let size = c.population.size;
-		let commerce = c.tile_yields[2] - c.yields[City::corruption as usize];
+		let commerce = c.tile_yields[2] - c.yields[City::CORRUPTION as usize];
 		let mut v = 0;
 		if f & 2 != 0 {
 			v = if self.rivals_on_land > 0 { size + 8 } else { 1 };
@@ -1147,10 +1147,10 @@ impl Choice {
 			v = v + size / 4;
 		}
 		if f & 0x100 != 0 {
-			v = v + (yields[City::corruption as usize] + yields[City::shield_waste as usize]) * 2;
+			v = v + (yields[City::CORRUPTION as usize] + yields[City::SHIELD_WASTE as usize]) * 2;
 		}
-		if f & 0x200 != 0 && self.grow_needs == -1 && yields[City::food_surplus as usize] > 0 {
-			v = v + if yields[City::food_surplus as usize] == 1 {
+		if f & 0x200 != 0 && self.grow_needs == -1 && yields[City::FOOD_SURPLUS as usize] > 0 {
+			v = v + if yields[City::FOOD_SURPLUS as usize] == 1 {
 				0x10
 			} else {
 				4
@@ -1366,7 +1366,7 @@ impl Choice {
 			v = v + self.foreign_tiles;
 		}
 		let c = &gs.cities[city];
-		v = v + (c.tile_yields[1] - c.yields[City::shield_waste as usize]) * e.production * 2;
+		v = v + (c.tile_yields[1] - c.yields[City::SHIELD_WASTE as usize]) * e.production * 2;
 		v = self.happiness_value(gs, v, effective);
 		if player_is_human(gs, self.owner(gs).id) {
 			v = v + checked_div(
@@ -1417,7 +1417,7 @@ impl Choice {
 				}
 			};
 			let net = |gs: &GameState| {
-				let n = gs.cities[city].yields[City::shields_net as usize];
+				let n = gs.cities[city].yields[City::SHIELDS_NET as usize];
 				if n < 1 { 1 } else { n }
 			};
 			let turns = left(gs) / (net(gs) * 2);
@@ -1476,10 +1476,10 @@ impl Choice {
 			if self.defenders_short == self.defenders_wanted {
 				v = 0;
 			}
-			if gs.cities[city].population.size == 1 && yields[City::food_surplus as usize] < 2 {
+			if gs.cities[city].population.size == 1 && yields[City::FOOD_SURPLUS as usize] < 2 {
 				v = 0;
 			}
-			if yields[City::shields_net as usize] < 2 {
+			if yields[City::SHIELDS_NET as usize] < 2 {
 				v = 0;
 			}
 		}
@@ -1488,7 +1488,7 @@ impl Choice {
 			&& r.flags & 0x8_0000 == 0
 			&& (r.flags & 0x200 == 0
 				|| gs.cities[city].culture_level == 1
-				|| yields[City::food_surplus as usize] > 1)
+				|| yields[City::FOOD_SURPLUS as usize] > 1)
 		{
 			v = 0;
 		}
@@ -1592,19 +1592,19 @@ impl Choice {
 		let army = |k: usize, w: i32| {
 			let mut v = 0;
 			if acts(0x1002_0000) {
-				v = v + r.bombard_strength * w * bombard_weights[k];
+				v = v + r.bombard_strength * w * BOMBARD_WEIGHTS[k];
 			}
 			if acts(0x1001_0000) {
-				v = v + (r.attack * attack_weights[k]) / attack_divisor * w;
+				v = v + (r.attack * ATTACK_WEIGHTS[k]) / ATTACK_DIVISOR * w;
 			}
 			if acts(0x1004_0000) {
-				v = v + (r.attack * strike_weights[k]) / strike_divisor * w;
+				v = v + (r.attack * STRIKE_WEIGHTS[k]) / STRIKE_DIVISOR * w;
 			}
 			if acts(0x1000_4000) {
-				v = v + biggest() * w * army_weights[k];
+				v = v + biggest() * w * ARMY_WEIGHTS[k];
 			}
 			if acts(0x1000_8000) {
-				v = v + biggest() * w * leader_weights[k];
+				v = v + biggest() * w * LEADER_WEIGHTS[k];
 			}
 			v
 		};
@@ -1766,7 +1766,7 @@ impl Choice {
 			let a = artillery();
 			add(r.hit_point_bonus + a, w);
 			if acts(0x1004_0000) {
-				add((r.attack * strike_weights[0]) / strike_divisor, w);
+				add((r.attack * STRIKE_WEIGHTS[0]) / STRIKE_DIVISOR, w);
 			}
 		}
 		if strat(9) && wanted[9] > 0 {
@@ -1802,7 +1802,7 @@ impl Choice {
 			let a = artillery();
 			add(r.hit_point_bonus + a, w);
 			if acts(0x1004_0000) && strike {
-				add((r.attack * strike_weights[0]) / strike_divisor, w);
+				add((r.attack * STRIKE_WEIGHTS[0]) / STRIKE_DIVISOR, w);
 			}
 		};
 		if strat(10) && wanted[10] > 0 {
@@ -1824,10 +1824,10 @@ impl Choice {
 				return;
 			}
 			if acts(0x1000_4000) {
-				add(biggest() * army_weights[k], w);
+				add(biggest() * ARMY_WEIGHTS[k], w);
 			}
 			if acts(0x1000_8000) {
-				add(biggest() * leader_weights[k], w);
+				add(biggest() * LEADER_WEIGHTS[k], w);
 			}
 		};
 		if strat(12) && wanted[12] > 0 {
@@ -1892,7 +1892,7 @@ impl Choice {
 				}
 			};
 			let net = |gs: &GameState| {
-				let n = gs.cities[city].yields[City::shields_net as usize];
+				let n = gs.cities[city].yields[City::SHIELDS_NET as usize];
 				if n < 1 { 1 } else { n }
 			};
 			let turns = left(gs) / (net(gs) * 2);
@@ -1929,8 +1929,8 @@ impl Choice {
 			}
 		}
 		if acts(0x1000_4000) {
-			let ratio = f64::from(self.armies_2) / (f64::from(self.armies_1) * f64::from(float_16));
-			let scale = ratio + f64::from(float_1_b) * f64::from(base_literals::float_half);
+			let ratio = f64::from(self.armies_2) / (f64::from(self.armies_1) * f64::from(FLOAT_16));
+			let scale = ratio + f64::from(FLOAT_1_B) * f64::from(base_literals::FLOAT_HALF);
 			v = ftol(scale * f64::from(v));
 		}
 		if self.owner(gs).golden_age_end == -1
@@ -1945,7 +1945,7 @@ impl Choice {
 		let (size, culture_level, food_surplus) = (
 			c.population.size,
 			c.culture_level,
-			c.yields[City::food_surplus as usize],
+			c.yields[City::FOOD_SURPLUS as usize],
 		);
 		if size <= r.population_cost {
 			let needed = if self.count_flag(gs, 0x200) > 0 || culture_level == 1 {
@@ -1986,7 +1986,7 @@ impl Choice {
 				self.slot_68_a
 			};
 			if asked != 0 && City::counts_unit(gs, city, None, t) != 0 {
-				v = ftol(f64::from(v) * f64::from(float_4_b));
+				v = ftol(f64::from(v) * f64::from(FLOAT_4_B));
 			}
 		}
 		v
@@ -2003,7 +2003,7 @@ impl City {
 		choice.count(cx);
 		choice.want(cx);
 		let gs = &mut *cx.gs;
-		out.r#type = City::nothing;
+		out.r#type = City::NOTHING;
 		let mut best = i32::MIN;
 		let mut b = 0;
 		while b < gs.scenario.building_count {
@@ -2012,7 +2012,7 @@ impl City {
 				&& v >= best
 			{
 				best = v;
-				out.r#type = City::improvement;
+				out.r#type = City::IMPROVEMENT;
 				out.id = b;
 			}
 			b += 1;
@@ -2023,7 +2023,7 @@ impl City {
 				let v = choice.unit_value(gs, t);
 				if v >= best {
 					best = v;
-					out.r#type = City::unit;
+					out.r#type = City::UNIT;
 					out.id = t;
 				}
 			}
@@ -2036,7 +2036,7 @@ impl City {
 	/// bit 1) and, cheaper still, of the attackers (bit 0), into `out`,
 	/// which takes no order without one.
 	pub fn cheapest_defender_order(gs: &mut GameState, city: CityRef, out: &mut CityOrder) {
-		out.r#type = City::nothing;
+		out.r#type = City::NOTHING;
 		let mut cheapest = 99999;
 		for s in [1, 0] {
 			let mut t = 0;
@@ -2046,7 +2046,7 @@ impl City {
 					let cost = Player::unit_cost(gs, owner, t, false);
 					if cost < cheapest {
 						cheapest = cost;
-						out.r#type = City::unit;
+						out.r#type = City::UNIT;
 						out.id = t;
 					}
 				}
@@ -2077,14 +2077,14 @@ impl City {
 			if tech >= 0 && Player::has_tech(gs, i32::from(gs.cities[city].owner), tech) {
 				continue;
 			}
-			if scenario::building(gs, b).flags & Building::increases_luxury_trade != 0 {
+			if scenario::building(gs, b).flags & Building::INCREASES_LUXURY_TRADE != 0 {
 				markets += 1;
 			}
 		}
 		if markets <= 0 && !marketplace {
 			return luxuries;
 		}
-		base_literals::marketplace_luxury_faces[luxuries as usize]
+		base_literals::MARKETPLACE_LUXURY_FACES[luxuries as usize]
 	}
 
 	/// The defenders the city lacks (slot 0x5c's want less those on its tile
@@ -2156,10 +2156,10 @@ impl City {
 			gold = 1;
 		}
 		let ratio = f64::from(cost) / f64::from(gold);
-		if ratio >= f64::from(base_literals::float_1) {
+		if ratio >= f64::from(base_literals::FLOAT_1) {
 			return cost * 10 + v;
 		}
-		if ratio < f64::from(float_0_3_b) {
+		if ratio < f64::from(FLOAT_0_3_B) {
 			cost + v
 		} else {
 			cost * 5 + v
@@ -2192,7 +2192,7 @@ impl City {
 			if unit == -1 || !City::can_build_unit(gs, city, unit, true, 0, 0) {
 				return false;
 			}
-			chosen.r#type = City::unit;
+			chosen.r#type = City::UNIT;
 			chosen.id = unit;
 			true
 		};
@@ -2207,7 +2207,7 @@ impl City {
 					|| gs.players[owner as usize].city_count >= 3
 					|| c.population.size != 1
 					|| c.food != 0
-					|| c.yields[City::shields_net as usize] <= 1
+					|| c.yields[City::SHIELDS_NET as usize] <= 1
 					|| Player::war_count(gs, owner, true) != 0
 				{
 					return false;
@@ -2223,7 +2223,7 @@ impl City {
 		let done = if !networked {
 			(owner == cx.ui.screen_player()
 				&& !governs
-				&& cx.gs.game.preferences & Game::repeat_unit_production != 0
+				&& cx.gs.game.preferences & Game::REPEAT_UNIT_PRODUCTION != 0
 				&& keep(cx.gs, &mut chosen))
 				|| cheapest(cx.gs, &mut chosen)
 		} else {
@@ -2340,7 +2340,7 @@ impl City {
 					let cost = Player::improvement_cost(gs, p, b, false);
 					if best <= cost {
 						best = cost;
-						r#type = City::improvement;
+						r#type = City::IMPROVEMENT;
 						id = b;
 					}
 				}
@@ -2353,7 +2353,7 @@ impl City {
 				let cost = Player::unit_cost(gs, p, t, false);
 				if best <= cost {
 					best = cost;
-					r#type = City::unit;
+					r#type = City::UNIT;
 					id = t;
 				}
 			}
@@ -2400,7 +2400,7 @@ impl City {
 		let drafted = draftable as u8 != 0;
 		let any = offence as u8 != 0;
 		let fits = |gs: &mut GameState, t: i32| {
-			if drafted && !scenario::unit_type(gs, t).has_ability(UnitType::draftable as i32) {
+			if drafted && !scenario::unit_type(gs, t).has_ability(UnitType::DRAFTABLE as i32) {
 				return false;
 			}
 			if !City::can_build_unit(gs, city, t, true, 0, 0) {
@@ -2590,7 +2590,7 @@ mod tests {
 	/// attack, defence, operational range, zone of control, abilities,
 	/// actions[1], AI strategies, hit point bonus, shield cost, owner gold_rest
 	/// and gold_key, and the expected value.
-	const unit_values: [[i64; 13]; 24] = [
+	const UNIT_VALUES: [[i64; 13]; 24] = [
 		[2, 3, 1, 0, 0, 33587200, 781, 1, 0, 30, 12348, -12329, 33],
 		[1, 3, 3, 0, 0, 32770, 781, 2, 0, 30, 12350, -12338, 38],
 		[2, 2, 1, 0, 0, 33587201, 781, 1, 0, 20, 12431, -12311, 27],
@@ -2641,7 +2641,7 @@ mod tests {
 		let mut gs = GameState::new(&mut es);
 		let city = gs.cities.insert(City::default());
 		gs.cities[city].owner = 1;
-		for row in unit_values {
+		for row in UNIT_VALUES {
 			let mut t = UnitType::new();
 			t.movement = row[0] as i32;
 			t.attack = row[1] as i32;

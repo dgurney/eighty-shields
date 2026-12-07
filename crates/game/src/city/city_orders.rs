@@ -5,7 +5,7 @@ use crate::player::Player;
 use crate::state::{Cx, GameState};
 
 fn queue_room(v: i32) -> i32 {
-	v.clamp(0, City::queue_capacity)
+	v.clamp(0, City::QUEUE_CAPACITY)
 }
 
 /// The queue's entry `i`; one past the nine, which a queue count past nine
@@ -27,7 +27,7 @@ fn copy_entry(city: &mut City, to: i32, from: i32) {
 
 /// Whether `index` is a row of the queue.
 fn in_queue(index: i32) -> bool {
-	(0..City::queue_capacity).contains(&index)
+	(0..City::QUEUE_CAPACITY).contains(&index)
 }
 
 impl City {
@@ -43,7 +43,7 @@ impl City {
 
 	/// The shields of `extra_shields` that go toward an improvement.
 	pub fn order_extra_shields(&mut self) -> i32 {
-		if self.order.r#type == City::improvement {
+		if self.order.r#type == City::IMPROVEMENT {
 			self.extra_shields
 		} else {
 			0
@@ -62,9 +62,9 @@ impl City {
 		let c = &gs.cities[city];
 		let (id, owner) = (c.order.id, i32::from(c.owner));
 		match c.order.r#type {
-			City::nothing => 0,
-			City::improvement => Player::improvement_cost(gs, owner, id, false),
-			City::unit => Player::unit_cost(gs, owner, id, false),
+			City::NOTHING => 0,
+			City::IMPROVEMENT => Player::improvement_cost(gs, owner, id, false),
+			City::UNIT => Player::unit_cost(gs, owner, id, false),
 			_ => 0,
 		}
 	}
@@ -94,7 +94,7 @@ impl City {
 	/// where the original writes and reads before or past the queue.
 	pub fn queue_set(&mut self, r#type: i32, id: i32, index: i32, op: i32) {
 		let city = self;
-		if op == cities::queue_remove {
+		if op == cities::QUEUE_REMOVE {
 			if city.queue_count == index || index < 0 {
 				return;
 			}
@@ -104,7 +104,7 @@ impl City {
 				copy_entry(city, i, i + 1);
 				i += 1;
 			}
-		} else if op == cities::queue_put {
+		} else if op == cities::QUEUE_PUT {
 			if !in_queue(index) {
 				return;
 			}
@@ -133,9 +133,9 @@ impl City {
 			for i in 0..c.queue_count {
 				copy_entry(c, i, i + 1);
 			}
-			if r#type == City::improvement {
+			if r#type == City::IMPROVEMENT {
 				found = City::can_build_improvement(cx.gs, city, id, 1);
-			} else if r#type == City::unit {
+			} else if r#type == City::UNIT {
 				found = City::can_build_unit(cx.gs, city, id, true, 1, 0);
 			}
 			if cx.gs.cities[city].queue_count == 0 || found {
@@ -170,17 +170,17 @@ impl City {
 		if index < 0 {
 			return false;
 		}
-		if index >= City::queue_capacity {
+		if index >= City::QUEUE_CAPACITY {
 			if !insert {
 				return false;
 			}
-			index = City::queue_capacity - 1;
+			index = City::QUEUE_CAPACITY - 1;
 		} else if index < city.queue_count {
 			if !insert {
 				return false;
 			}
-			let last = if city.queue_count >= City::queue_capacity {
-				City::queue_capacity - 1
+			let last = if city.queue_count >= City::QUEUE_CAPACITY {
+				City::QUEUE_CAPACITY - 1
 			} else {
 				city.queue_count
 			};
@@ -253,7 +253,7 @@ impl City {
 
 /// The AI strategies a player's units in production count by: the first
 /// 20.
-const strategies: u32 = 20;
+const STRATEGIES: u32 = 20;
 
 /// Whether a unit type is of AI strategy `s`. A type past the scenario's, a
 /// city's order from an edited save, is of none, where the original reads
@@ -270,7 +270,7 @@ impl Player {
 	/// Its units in production by AI strategy (units_in_production), of the
 	/// first 20 strategies: those of a unit type added `count` to.
 	pub fn add_unit_strategies(gs: &mut GameState, player: i32, r#type: i32, count: i32) {
-		for s in 0..strategies {
+		for s in 0..STRATEGIES {
 			if of_strategy(gs, r#type, s) {
 				let n = &mut gs.players[player as u32 as usize].units_in_production[s as usize];
 				*n = (i32::from(*n) + count) as i16;
@@ -280,7 +280,7 @@ impl Player {
 
 	/// The same taken from, at least 0.
 	pub fn remove_unit_strategies(gs: &mut GameState, player: i32, r#type: i32, count: i32) {
-		for s in 0..strategies {
+		for s in 0..STRATEGIES {
 			if !of_strategy(gs, r#type, s) {
 				continue;
 			}

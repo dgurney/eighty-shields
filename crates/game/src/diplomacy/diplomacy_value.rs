@@ -1,6 +1,6 @@
 //! AI deal valuation: per-item values and trade acceptance evaluation.
 
-use civ3_base::literals::source::marketplace_luxury_faces;
+use civ3_base::literals::source::MARKETPLACE_LUXURY_FACES;
 use civ3_base::x86::{bit, checked_div};
 
 use crate::city::City;
@@ -17,66 +17,66 @@ use crate::state::{Cx, GameState, find_city, find_unit, map, scenario};
 
 // The treaties' bits: a mutual protection pact, a right of passage, and the
 // bit tested with the pact.
-const treaty_pact: u32 = 1;
-const treaty_passage: u32 = 2;
-const treaty_4: u32 = 4;
+const TREATY_PACT: u32 = 1;
+const TREATY_PASSAGE: u32 = 2;
+const TREATY_4: u32 = 4;
 // The relation field that the values of pacts and alliances read beside
 // Player::Relation's named ones [what: not known].
-const relation_pacts: u32 = 2;
+const RELATION_PACTS: u32 = 2;
 // The power rank's top (unknown_24's), and the scale of every value.
-const rank_top: i32 = 0x20;
-const value_scale: i32 = 20;
+const RANK_TOP: i32 = 0x20;
+const VALUE_SCALE: i32 = 20;
 // The items' kinds.
-const item_treaty: i32 = 0;
-const item_alliance: i32 = 1;
-const item_embargo: i32 = 2;
-const item_map: i32 = 3;
-const item_communications: i32 = 4;
-const item_strategic: i32 = 5;
-const item_luxury: i32 = 6;
-const item_gold: i32 = 7;
-const item_tech: i32 = 8;
-const item_city: i32 = 9;
-const item_unit: i32 = 10;
+const ITEM_TREATY: i32 = 0;
+const ITEM_ALLIANCE: i32 = 1;
+const ITEM_EMBARGO: i32 = 2;
+const ITEM_MAP: i32 = 3;
+const ITEM_COMMUNICATIONS: i32 = 4;
+const ITEM_STRATEGIC: i32 = 5;
+const ITEM_LUXURY: i32 = 6;
+const ITEM_GOLD: i32 = 7;
+const ITEM_TECH: i32 = 8;
+const ITEM_CITY: i32 = 9;
+const ITEM_UNIT: i32 = 10;
 // A treaty's sub-kinds, a map's and gold's.
-const treaty_peace: i32 = 0;
-const treaty_pact_item: i32 = 1;
-const treaty_passage_item: i32 = 2;
-const map_world: i32 = 0;
-const map_territory: i32 = 1;
-const gold_a_turn: i32 = 0;
-const gold_lump: i32 = 1;
+const TREATY_PEACE: i32 = 0;
+const TREATY_PACT_ITEM: i32 = 1;
+const TREATY_PASSAGE_ITEM: i32 = 2;
+const MAP_WORLD: i32 = 0;
+const MAP_TERRITORY: i32 = 1;
+const GOLD_A_TURN: i32 = 0;
+const GOLD_LUMP: i32 = 1;
 // consider_trade's answers.
-const answer_accept: i32 = 0x24;
-const answer_close: i32 = 0x25;
-const answer_far: i32 = 0x26;
-const answer_rejected: i32 = 0x27;
-const answer_refused: i32 = 0x28;
-const answer_trades: i32 = 0x2a;
-const answer_passage: i32 = 0x2b;
-const answer_pacts: i32 = 0x2c;
+const ANSWER_ACCEPT: i32 = 0x24;
+const ANSWER_CLOSE: i32 = 0x25;
+const ANSWER_FAR: i32 = 0x26;
+const ANSWER_REJECTED: i32 = 0x27;
+const ANSWER_REFUSED: i32 = 0x28;
+const ANSWER_TRADES: i32 = 0x2a;
+const ANSWER_PASSAGE: i32 = 0x2b;
+const ANSWER_PACTS: i32 = 0x2c;
 // The tiles around a city that the values look at: the 24 of the peace's
 // (the 8 nearest first), the 21 of a city's.
-const peace_tiles: i32 = 25;
-const near_tiles: i32 = 9;
-const city_tiles: i32 = 21;
+const PEACE_TILES: i32 = 25;
+const NEAR_TILES: i32 = 9;
+const CITY_TILES: i32 = 21;
 // The units at a city that the peace counts (count_units_at's filter 6).
-const defenders: u32 = 6;
+const DEFENDERS: u32 = 6;
 // A city's value of its resources and improvements, and the BLDG flag of
 // an improvement that counts.
-const city_resource: i32 = 100;
-const city_improvement: i32 = 200;
-const building_flag_4: u32 = 4;
+const CITY_RESOURCE: i32 = 100;
+const CITY_IMPROVEMENT: i32 = 200;
+const BUILDING_FLAG_4: u32 = 4;
 // A strategic resource's worker jobs (TFRM records the value looks at),
 // and the luxuries the value counts at most.
-const worker_jobs: i32 = 13;
-const luxury_most: i32 = 11;
+const WORKER_JOBS: i32 = 13;
+const LUXURY_MOST: i32 = 11;
 // The BLDG flag of an improvement that doubles a city's luxuries (a
 // marketplace's).
-const marketplace: u32 = 0x400;
+const MARKETPLACE: u32 = 0x400;
 // The value of gold: 18 a gold, as (gold * 180) / 10.
-const gold_value: i32 = 180;
-const gold_divisor: i32 = 10;
+const GOLD_VALUE: i32 = 180;
+const GOLD_DIVISOR: i32 = 10;
 
 fn at(i: i32) -> usize {
 	i as usize
@@ -87,7 +87,7 @@ fn relation(gs: &GameState, j: i32, who: i32, k: u32) -> i32 {
 }
 
 fn pact(treaty: u32) -> bool {
-	treaty & treaty_4 != 0 || treaty & treaty_pact != 0
+	treaty & TREATY_4 != 0 || treaty & TREATY_PACT != 0
 }
 
 fn players_in_game(gs: &GameState) -> i32 {
@@ -131,14 +131,14 @@ fn third_of(gs: &GameState, p: i32, other: i32, k: u32, own: i32, ties: bool) ->
 	let pid = gs.players[at(p)].id;
 	let mut best = 0;
 	let mut found = -1;
-	for j in 1..Player::count as i32 {
+	for j in 1..Player::COUNT as i32 {
 		if j == pid || j > gs.game.last_player {
 			continue;
 		}
 		if gs.players[at(other)].at_war[at(j)] != 0 && in_game(gs, j) {
 			continue;
 		}
-		if other != j && gs.players[at(other)].contact[at(j)] & Player::has_contact == 0 {
+		if other != j && gs.players[at(other)].contact[at(j)] & Player::HAS_CONTACT == 0 {
 			continue;
 		}
 		let mut v = relation(gs, j, pid, k);
@@ -167,7 +167,7 @@ fn spare_income(gs: &mut GameState, p: i32) -> i32 {
 }
 
 fn gold(amount: i32) -> i32 {
-	(amount * gold_value) / gold_divisor
+	(amount * GOLD_VALUE) / GOLD_DIVISOR
 }
 
 /// The landmass's targeted city of a player's (unknown_1608), none where
@@ -233,11 +233,11 @@ impl Player {
 			let [kind, sub, amount] = theirs.nodes[n].item;
 			let mut v = 0;
 			match kind {
-				item_treaty => {
-					if sub == treaty_peace {
+				ITEM_TREATY => {
+					if sub == TREATY_PEACE {
 						peace = true;
 						v = Player::peace_value(gs, player, q);
-					} else if sub == treaty_pact_item {
+					} else if sub == TREATY_PACT_ITEM {
 						pact_or_alliance = true;
 						if !Player::can_sign_pact(gs, player, q, false)
 							&& !pact(gs.players[at(player)].treaties[at(q)])
@@ -245,17 +245,17 @@ impl Player {
 							refuse = true;
 						}
 						v = Player::pact_value(gs, player, q);
-					} else if sub == treaty_passage_item {
+					} else if sub == TREATY_PASSAGE_ITEM {
 						passage = true;
 						if !Player::can_sign_passage(gs, player, q, 0)
-							&& gs.players[at(player)].treaties[at(q)] & treaty_passage == 0
+							&& gs.players[at(player)].treaties[at(q)] & TREATY_PASSAGE == 0
 						{
 							refuse = true;
 						}
 						v = Player::passage_value(gs, player, q);
 					}
 				}
-				item_alliance => {
+				ITEM_ALLIANCE => {
 					pact_or_alliance = true;
 					if !Player::can_sign_alliance(gs, player, q, sub, false)
 						&& gs.players[at(player)].alliances[at(sub)] & bit(q) == 0
@@ -264,7 +264,7 @@ impl Player {
 					}
 					v = Player::alliance_value(gs, player, q, sub);
 				}
-				item_embargo => {
+				ITEM_EMBARGO => {
 					if !Player::can_sign_embargo(gs, player, q, sub, false)
 						&& gs.players[at(player)].embargoes[at(sub)] & bit(q) == 0
 					{
@@ -272,8 +272,8 @@ impl Player {
 					}
 					v = Player::embargo_value(gs, player, q, sub);
 				}
-				item_map => {
-					if sub == map_world {
+				ITEM_MAP => {
+					if sub == MAP_WORLD {
 						world_map = true;
 						let without = if territory_map {
 							Player::map_value(gs, player, q, true)
@@ -281,40 +281,40 @@ impl Player {
 							0
 						};
 						v = Player::map_value(gs, player, q, false) - without;
-					} else if sub == map_territory {
+					} else if sub == MAP_TERRITORY {
 						territory_map = true;
 						if !world_map {
 							v = Player::map_value(gs, player, q, true);
 						}
 					}
 				}
-				item_communications => v = Player::communications_value(gs, player, sub),
-				item_strategic => v = Player::strategic_value(gs, player, sub, true, unchecked),
-				item_luxury => v = Player::luxury_value(gs, player, sub, true, unchecked),
-				item_gold => {
-					if sub == gold_a_turn {
+				ITEM_COMMUNICATIONS => v = Player::communications_value(gs, player, sub),
+				ITEM_STRATEGIC => v = Player::strategic_value(gs, player, sub, true, unchecked),
+				ITEM_LUXURY => v = Player::luxury_value(gs, player, sub, true, unchecked),
+				ITEM_GOLD => {
+					if sub == GOLD_A_TURN {
 						gold_turn = true;
 						if !unchecked && amount > spare_income(gs, other) {
 							v = gold(spare_income(gs, other));
 						} else {
 							v = gold(amount);
 						}
-					} else if sub == gold_lump {
+					} else if sub == GOLD_LUMP {
 						gold_once = true;
 						v = amount;
 					}
 				}
-				item_tech => {
+				ITEM_TECH => {
 					if Player::would_trade_tech(gs, player, sub, q) != 0 {
 						v = Player::tech_value(gs, player, sub, false, false);
 					}
 				}
-				item_city => {
+				ITEM_CITY => {
 					city = true;
 					v = Player::city_value(gs, player, sub);
 					v += Player::city_value(gs, other, sub);
 				}
-				item_unit => {
+				ITEM_UNIT => {
 					v = Player::unit_value(gs, player, sub);
 					v += Player::unit_value(gs, other, sub);
 				}
@@ -333,11 +333,11 @@ impl Player {
 			let [kind, sub, amount] = ours.nodes[n].item;
 			let mut v = 0;
 			match kind {
-				item_treaty => {
-					if sub == treaty_peace {
+				ITEM_TREATY => {
+					if sub == TREATY_PEACE {
 						peace = true;
 						v = Player::peace_value(gs, other, pid);
-					} else if sub == treaty_pact_item {
+					} else if sub == TREATY_PACT_ITEM {
 						pact_or_alliance = true;
 						if !Player::can_sign_pact(gs, other, pid, false)
 							&& !pact(gs.players[at(other)].treaties[at(pid)])
@@ -345,17 +345,17 @@ impl Player {
 							refuse = true;
 						}
 						v = Player::pact_value(gs, other, pid);
-					} else if sub == treaty_passage_item {
+					} else if sub == TREATY_PASSAGE_ITEM {
 						passage = true;
 						if !Player::can_sign_passage(gs, other, pid, 0)
-							&& gs.players[at(other)].treaties[at(pid)] & treaty_passage == 0
+							&& gs.players[at(other)].treaties[at(pid)] & TREATY_PASSAGE == 0
 						{
 							refuse = true;
 						}
 						v = Player::passage_value(gs, other, pid);
 					}
 				}
-				item_alliance => {
+				ITEM_ALLIANCE => {
 					pact_or_alliance = true;
 					if !Player::can_sign_alliance(gs, other, pid, sub, false)
 						&& gs.players[at(q)].alliances[at(sub)] & bit(pid) == 0
@@ -364,7 +364,7 @@ impl Player {
 					}
 					v = Player::alliance_value(gs, other, pid, sub);
 				}
-				item_embargo => {
+				ITEM_EMBARGO => {
 					if !Player::can_sign_embargo(gs, other, pid, sub, false)
 						&& gs.players[at(q)].embargoes[at(sub)] & bit(pid) == 0
 					{
@@ -372,8 +372,8 @@ impl Player {
 					}
 					v = Player::embargo_value(gs, other, pid, sub);
 				}
-				item_map => {
-					if sub == map_world {
+				ITEM_MAP => {
+					if sub == MAP_WORLD {
 						their_world_map = true;
 						let without = if their_territory_map {
 							Player::map_value(gs, other, pid, true)
@@ -381,45 +381,45 @@ impl Player {
 							0
 						};
 						v = Player::map_value(gs, other, pid, false) - without;
-					} else if sub == map_territory {
+					} else if sub == MAP_TERRITORY {
 						their_territory_map = true;
 						if !their_world_map {
 							v = Player::map_value(gs, other, pid, true);
 						}
 					}
 				}
-				item_communications => v = Player::communications_value(gs, other, sub),
-				item_strategic => {
+				ITEM_COMMUNICATIONS => v = Player::communications_value(gs, other, sub),
+				ITEM_STRATEGIC => {
 					v = Player::strategic_value(gs, other, sub, true, unchecked);
 					if !unchecked && !spare(gs, player, sub) {
 						refuse = true;
 					}
 				}
-				item_luxury => {
+				ITEM_LUXURY => {
 					v = Player::luxury_value(gs, other, sub, true, unchecked);
 					if !unchecked && !spare(gs, player, sub) {
 						refuse = true;
 					}
 				}
-				item_gold => {
-					if sub == gold_a_turn {
+				ITEM_GOLD => {
+					if sub == GOLD_A_TURN {
 						their_gold_turn = true;
 						if !unchecked && amount > spare_income(gs, player) {
 							refuse = true;
 						}
 						v = gold(amount);
-					} else if sub == gold_lump {
+					} else if sub == GOLD_LUMP {
 						their_gold_once = true;
 						v = amount;
 					}
 				}
-				item_tech => v = Player::tech_value(gs, other, sub, false, false),
-				item_city => {
+				ITEM_TECH => v = Player::tech_value(gs, other, sub, false, false),
+				ITEM_CITY => {
 					city = true;
 					v = Player::city_value(gs, other, sub);
 					v += Player::city_value(gs, player, sub);
 				}
-				item_unit => {
+				ITEM_UNIT => {
 					v = Player::unit_value(gs, other, sub);
 					v += Player::unit_value(gs, player, sub);
 				}
@@ -438,7 +438,7 @@ impl Player {
 			given_lasting =
 				Player::ai_adjust_value(gs, player, q, given_lasting, haggle, by_attitude);
 		}
-		let mut answer = answer_refused;
+		let mut answer = ANSWER_REFUSED;
 		let mut wanted = given;
 		let mut name_third = |j: i32, a: i32, answer: &mut i32| {
 			*third = j;
@@ -458,9 +458,9 @@ impl Player {
 			if !peace && got_lasting > 0 && given - given_lasting > 0 {
 				let j = Player::third_of_relation_1(gs, other, pid);
 				if j != -1 {
-					wanted *= relation(gs, j, q, Player::deals_broken) * 4 + 1;
+					wanted *= relation(gs, j, q, Player::DEALS_BROKEN) * 4 + 1;
 					if j == pid {
-						name_third(j, answer_trades, &mut answer);
+						name_third(j, ANSWER_TRADES, &mut answer);
 						break 'decided;
 					}
 				}
@@ -476,31 +476,31 @@ impl Player {
 				}
 			}
 			if got >= wanted {
-				answer = answer_accept;
+				answer = ANSWER_ACCEPT;
 			} else if got > (wanted * 7) / 8 {
-				answer = answer_close;
+				answer = ANSWER_CLOSE;
 			} else if got > wanted / 2 {
-				answer = answer_far;
+				answer = ANSWER_FAR;
 			} else {
-				answer = answer_rejected;
+				answer = ANSWER_REJECTED;
 				if pact_or_alliance {
 					let j = Player::third_of_relation_2(gs, other, pid);
 					if j != -1 {
-						name_third(j, answer_pacts, &mut answer);
+						name_third(j, ANSWER_PACTS, &mut answer);
 						break 'decided;
 					}
 				}
 				if passage {
 					let j = Player::third_of_relation_3(gs, other, pid);
 					if j != -1 {
-						name_third(j, answer_passage, &mut answer);
+						name_third(j, ANSWER_PASSAGE, &mut answer);
 						break 'decided;
 					}
 				}
 				if !peace && got_lasting > 0 && wanted - given_lasting > 0 {
 					let j = Player::third_of_relation_1(gs, other, pid);
 					if j != -1 {
-						name_third(j, answer_trades, &mut answer);
+						name_third(j, ANSWER_TRADES, &mut answer);
 						break 'decided;
 					}
 				}
@@ -522,14 +522,14 @@ impl Player {
 		let mut dy = 0;
 		let p = player;
 		let pid = gs.players[at(p)].id;
-		let mut v = rank_top - gs.players[at(p)].unknown_24;
+		let mut v = RANK_TOP - gs.players[at(p)].unknown_24;
 		if gs.players[at(p)].at_war[at(q)] == 0 {
-			return v * value_scale;
+			return v * VALUE_SCALE;
 		}
 		let theirs = gs.players[at(q)].city_count;
 		let mine = gs.players[at(p)].city_count;
 		v += checked_div(
-			gs.players[at(p)].relations[at(q)][Player::aggression as usize] * 8,
+			gs.players[at(p)].relations[at(q)][Player::AGGRESSION as usize] * 8,
 			mine + theirs,
 			"peace_value",
 		);
@@ -557,11 +557,11 @@ impl Player {
 			let (cx_, cy) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 			let mut near = false;
 			let mut seen = false;
-			for k in 1..peace_tiles {
+			for k in 1..PEACE_TILES {
 				neighbor_offset(k, &mut dx, &mut dy);
 				let map = &gs.scenario.map;
-				let x = wrap_coord(cx_ + dx, map.width, map.wrap_flags & Map::wraps_x != 0);
-				let y = wrap_coord(cy + dy, map.height, map.wrap_flags & Map::wraps_y != 0);
+				let x = wrap_coord(cx_ + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
+				let y = wrap_coord(cy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
 				if x < 0 || x >= map.width || y < 0 || y >= map.height {
 					continue;
 				}
@@ -572,14 +572,14 @@ impl Player {
 				if combat_occupier_at(gs, x, y, pid, true) != q {
 					continue;
 				}
-				if k < near_tiles {
+				if k < NEAR_TILES {
 					near = true;
 				}
 				seen = true;
 			}
 			if seen {
 				v += if near { 2 } else { 1 };
-				if count_units_at(gs, cx_, cy, defenders, -1, 0, -1) == 0 {
+				if count_units_at(gs, cx_, cy, DEFENDERS, -1, 0, -1) == 0 {
 					if near {
 						exposed_near = true;
 					} else {
@@ -601,7 +601,7 @@ impl Player {
 		if Player::pact_count(gs, p) > 0 {
 			v /= 2;
 		}
-		v * value_scale
+		v * VALUE_SCALE
 	}
 
 	pub fn pact_value(gs: &mut GameState, player: i32, q: i32) -> i32 {
@@ -612,11 +612,11 @@ impl Player {
 		let wars = Player::war_count(gs, player, false);
 		v *= wars * wars + 1;
 		if !player_is_human(gs, gs.players[at(player)].id) {
-			return by_attitude(gs, player, q, v) * value_scale;
+			return by_attitude(gs, player, q, v) * VALUE_SCALE;
 		}
 		let j = Player::third_of_relation_2(gs, player, q);
-		v = by_third(gs, player, q, j, relation_pacts, v, 4);
-		v * value_scale
+		v = by_third(gs, player, q, j, RELATION_PACTS, v, 4);
+		v * VALUE_SCALE
 	}
 
 	pub fn passage_value(gs: &mut GameState, player: i32, q: i32) -> i32 {
@@ -624,7 +624,7 @@ impl Player {
 		let human = |gs: &GameState| player_is_human(gs, gs.players[at(p)].id);
 		let mut reason = pact(gs.players[at(p)].treaties[at(q)]);
 		let mut j = 1;
-		while !reason && j < Player::count as i32 {
+		while !reason && j < Player::COUNT as i32 {
 			if in_game(gs, j)
 				&& gs.players[at(p)].at_war[at(j)] != 0
 				&& gs.players[at(q)].at_war[at(j)] != 0
@@ -635,7 +635,7 @@ impl Player {
 		}
 		let mut v = 0;
 		if !reason || (human(gs) && Player::third_of_relation_3(gs, p, q) != -1) {
-			v = (players_in_game(gs) + gs.players[at(q)].unknown_24 - rank_top) / 4 + 1;
+			v = (players_in_game(gs) + gs.players[at(q)].unknown_24 - RANK_TOP) / 4 + 1;
 			let mine = find_city(gs, gs.players[at(p)].capital);
 			let theirs = find_city(gs, gs.players[at(q)].capital);
 			let mut distance = 1;
@@ -653,13 +653,13 @@ impl Player {
 			v += checked_div(gs.players[at(q)].city_count * 4, distance, "passage_value");
 			if human(gs) {
 				let j = Player::third_of_relation_3(gs, p, q);
-				v = by_third(gs, p, q, j, Player::sneak_attacks, v, 8);
+				v = by_third(gs, p, q, j, Player::SNEAK_ATTACKS, v, 8);
 			}
 		}
 		if !human(gs) {
 			v = by_attitude(gs, p, q, v);
 		}
-		v * value_scale
+		v * VALUE_SCALE
 	}
 
 	pub fn alliance_value(gs: &mut GameState, player: i32, q: i32, e: i32) -> i32 {
@@ -682,8 +682,8 @@ impl Player {
 			_ => {}
 		}
 		let balance = |gs: &GameState| {
-			gs.players[at(p)].relations[at(e)][Player::aggression as usize]
-				- relation(gs, e, pid, Player::aggression)
+			gs.players[at(p)].relations[at(e)][Player::AGGRESSION as usize]
+				- relation(gs, e, pid, Player::AGGRESSION)
 		};
 		let cities = |gs: &GameState| gs.players[at(p)].city_count.max(1);
 		if gs.players[at(p)].at_war[at(e)] != 0 {
@@ -696,7 +696,7 @@ impl Player {
 			if Player::trades_resource_with(gs, p, e) {
 				w = v / 2 / 2;
 			}
-			for j in 1..Player::count as i32 {
+			for j in 1..Player::COUNT as i32 {
 				if !in_game(gs, j)
 					|| gs.players[at(p)].at_war[at(j)] == 0
 					|| gs.players[at(e)].at_war[at(j)] == 0
@@ -729,9 +729,9 @@ impl Player {
 		}
 		if player_is_human(gs, pid) {
 			let j = Player::third_of_relation_2(gs, p, q);
-			v = by_third(gs, p, q, j, relation_pacts, v, 4);
+			v = by_third(gs, p, q, j, RELATION_PACTS, v, 4);
 		}
-		v * value_scale
+		v * VALUE_SCALE
 	}
 
 	pub fn embargo_value(gs: &mut GameState, player: i32, q: i32, e: i32) -> i32 {
@@ -766,12 +766,12 @@ impl Player {
 		let p = &gs.players[at(player)];
 		let cities = gs.players[at(q)].city_count;
 		let more = gs.players[at(q)].tech_count - p.tech_count;
-		let mut v = (cities + 2) * value_scale + more.max(0) * value_scale;
+		let mut v = (cities + 2) * VALUE_SCALE + more.max(0) * VALUE_SCALE;
 		let mut met = 0;
-		for j in 1..Player::count as i32 {
+		for j in 1..Player::COUNT as i32 {
 			if in_game(gs, j)
-				&& p.contact[at(j)] & Player::has_contact != 0
-				&& gs.players[at(j)].contact[at(q)] & Player::has_contact != 0
+				&& p.contact[at(j)] & Player::HAS_CONTACT != 0
+				&& gs.players[at(j)].contact[at(q)] & Player::HAS_CONTACT != 0
 			{
 				met += 1;
 			}
@@ -800,7 +800,7 @@ impl Player {
 			}
 		}
 		let mut n = 0;
-		for i in 0..worker_jobs {
+		for i in 0..WORKER_JOBS {
 			// A job past an edited scenario's TFRM records needs no
 			// resource.
 			let Some(job) = gs
@@ -872,7 +872,7 @@ impl Player {
 				v += lacking * 2;
 			}
 		}
-		v * value_scale
+		v * VALUE_SCALE
 	}
 
 	pub fn luxury_value(
@@ -897,7 +897,7 @@ impl Player {
 			if !Player::imports_resource(gs, p, g) {
 				continue;
 			}
-			if scenario::resource(gs, g).is_luxury() && luxuries < luxury_most {
+			if scenario::resource(gs, g).is_luxury() && luxuries < LUXURY_MOST {
 				luxuries += 1;
 			}
 		}
@@ -913,13 +913,13 @@ impl Player {
 			if i32::from(gs.cities[city].owner) != pid {
 				continue;
 			}
-			if City::count_improvements_with_flag(gs, city, marketplace) > 0 {
+			if City::count_improvements_with_flag(gs, city, MARKETPLACE) > 0 {
 				markets += 1;
 			}
 		}
 		let mut v = 0;
 		if luxuries > 0 {
-			let faces = |k: i32| marketplace_luxury_faces[k as usize];
+			let faces = |k: i32| MARKETPLACE_LUXURY_FACES[k as usize];
 			v = (faces(luxuries) - faces(luxuries - 1) - 1) * markets
 				+ gs.players[at(p)].city_count;
 			if v > 0 {
@@ -931,7 +931,7 @@ impl Player {
 				}
 			}
 		}
-		((v + 1) / 2) * value_scale
+		((v + 1) / 2) * VALUE_SCALE
 	}
 
 	pub fn city_value(gs: &mut GameState, player: i32, id: i32) -> i32 {
@@ -947,11 +947,11 @@ impl Player {
 		let again = City::count_citizens_of_race(gs, city, race);
 		let mut v = (own * again + size * size) * 10;
 		let (cx_, cy) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-		for k in 0..city_tiles {
+		for k in 0..CITY_TILES {
 			neighbor_offset(k, &mut dx, &mut dy);
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(cx_ + dx);
-			let y = wrap_coord(cy + dy, map.height, map.wrap_flags & Map::wraps_y != 0);
+			let y = wrap_coord(cy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
 			if x < 0 || x >= map.width || y < 0 || y >= map.height {
 				continue;
 			}
@@ -968,12 +968,12 @@ impl Player {
 				.and_then(|records| records.get(resource as u32 as usize))
 				.is_some_and(|record| record.is_tradable());
 			if tradable {
-				v += city_resource;
+				v += CITY_RESOURCE;
 			}
 		}
 		let government = gs.players[at(p)].government;
 		for b in 0..gs.scenario.building_count {
-			if scenario::building(gs, b).characteristics & building_flag_4 != building_flag_4 {
+			if scenario::building(gs, b).characteristics & BUILDING_FLAG_4 != BUILDING_FLAG_4 {
 				continue;
 			}
 			if !City::has_improvement(gs, city, b, false) {
@@ -988,7 +988,7 @@ impl Player {
 			if t != -1 && Player::has_tech(gs, p, t) {
 				continue;
 			}
-			v += city_improvement;
+			v += CITY_IMPROVEMENT;
 		}
 		let cities = gs.players[at(p)].city_count;
 		if cities < Player::optimal_city_count(gs, p) * 2 {
@@ -1078,14 +1078,14 @@ impl Player {
 	/// Third player whose reputation record (trades, pacts, or passage)
 	/// blocks deals with `other`, or -1.
 	pub fn third_of_relation_1(gs: &mut GameState, player: i32, other: i32) -> i32 {
-		third_of(gs, player, other, Player::deals_broken, 1, true)
+		third_of(gs, player, other, Player::DEALS_BROKEN, 1, true)
 	}
 
 	pub fn third_of_relation_2(gs: &mut GameState, player: i32, other: i32) -> i32 {
-		third_of(gs, player, other, relation_pacts, 4, false)
+		third_of(gs, player, other, RELATION_PACTS, 4, false)
 	}
 
 	pub fn third_of_relation_3(gs: &mut GameState, player: i32, other: i32) -> i32 {
-		third_of(gs, player, other, Player::sneak_attacks, 4, false)
+		third_of(gs, player, other, Player::SNEAK_ATTACKS, 4, false)
 	}
 }

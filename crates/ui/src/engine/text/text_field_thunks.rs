@@ -35,7 +35,7 @@ pub fn text_field_set_focus(cx: &mut UiCx<'_>, group: WindowId, has_focus: u32) 
 	}
 	for field in fields
 		.iter()
-		.take(TextFieldGroupState::count as usize)
+		.take(TextFieldGroupState::COUNT as usize)
 		.flatten()
 	{
 		crate::dispatch::set_focus(cx, *field, 0);

@@ -10,18 +10,18 @@ use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::state::{Cx, GameState, map, player, scenario};
 
-const str_starve: &[u8] = b"STARVE";
+const STR_STARVE: &[u8] = b"STARVE";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The largest city, and the area's tiles (neighbor_offset's 0 to 20).
-const largest_size: i32 = 0xff;
-const area_tiles: i32 = 21;
+const LARGEST_SIZE: i32 = 0xff;
+const AREA_TILES: i32 = 21;
 // The wonders that grow every city of their owner (count_wonders_with_flag's
 // flag 0x200).
-const grows_cities: u32 = 0x200;
+const GROWS_CITIES: u32 = 0x200;
 // The preference that keeps the screen's player from hearing that a city
 // needs an improvement to grow, which its popup's fourth choice sets.
-const no_growth_reports: u32 = 0x40_0000;
+const NO_GROWTH_REPORTS: u32 = 0x40_0000;
 
 fn saturated_plus_one(v: i32) -> i32 {
 	if ((v as u32).wrapping_add(1) as i32) >= i32::MAX {
@@ -71,14 +71,14 @@ impl City {
 		let x = i32::from(cx.gs.cities[city].x) as u32;
 		let y = i32::from(cx.gs.cities[city].y) as u32;
 		let c = &mut cx.gs.cities[city];
-		c.food = (c.food as u32).wrapping_add(c.yields[City::food_surplus as usize] as u32) as i32;
+		c.food = (c.food as u32).wrapping_add(c.yields[City::FOOD_SURPLUS as usize] as u32) as i32;
 		if c.food < 0 {
 			c.food = 0;
 			if i32::from(own) == cx.ui.screen_player() && !is_multiplayer(cx.gs) {
 				let name = cx.gs.cities[city].name.view().to_vec();
-				text_param_string(cx.es, 0, &name, none as i32, none as i32);
+				text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 				cx.ui
-					.map_message(cx.gs, cx.es, x as i32, y as i32, str_starve, 1);
+					.map_message(cx.gs, cx.es, x as i32, y as i32, STR_STARVE, 1);
 			}
 			City::remove_population(cx, city, 1, -1, true);
 			if cx.gs.cities[city].population.size == 0 {
@@ -118,7 +118,7 @@ impl City {
 			if cx.gs.game.turn & 0x1f != 0 {
 				return;
 			}
-			if cx.gs.game.preferences & no_growth_reports != 0 {
+			if cx.gs.game.preferences & NO_GROWTH_REPORTS != 0 {
 				return;
 			}
 			cx.ui.needs_improvement(cx.gs, cx.es, city, needed);
@@ -132,7 +132,7 @@ impl City {
 				let obsolete = scenario::building(gs, b).obsolete_by;
 				if !(obsolete >= 0
 					&& Player::has_tech(gs, i32::from(gs.cities[city].owner), obsolete))
-					&& scenario::building(gs, b).flags & Building::doubles_city_growth != 0
+					&& scenario::building(gs, b).flags & Building::DOUBLES_CITY_GROWTH != 0
 				{
 					granaries += 1;
 				}
@@ -157,11 +157,11 @@ impl City {
 		} else {
 			gs.cities[city].food = 0;
 		}
-		if gs.cities[city].population.size < largest_size
+		if gs.cities[city].population.size < LARGEST_SIZE
 			&& add_citizen(gs, city, &mut first_id_and_own_dy)
 		{
 			City::add_or_remove_tile_yield(gs, city, 0, true);
-			for n in 1..area_tiles {
+			for n in 1..AREA_TILES {
 				neighbor_offset(n, &mut dx, &mut second_id_and_dy);
 				let m = &gs.scenario.map;
 				let tx = m.wrap_x(x.wrapping_add(dx as u32) as i32);
@@ -178,9 +178,9 @@ impl City {
 			City::assign_citizens(gs, city, 0);
 		}
 		let owner = i32::from(gs.cities[city].owner);
-		if Player::count_wonders_with_flag(gs, owner, grows_cities, None) > 0
+		if Player::count_wonders_with_flag(gs, owner, GROWS_CITIES, None) > 0
 			&& City::requires_improvement_to_grow(gs, city) == -1
-			&& gs.cities[city].population.size < largest_size
+			&& gs.cities[city].population.size < LARGEST_SIZE
 			&& add_citizen(gs, city, &mut second_id_and_dy)
 		{
 			neighbor_offset(0, &mut dx, &mut first_id_and_own_dy);
@@ -197,7 +197,7 @@ impl City {
 					*t = (*t as u32).wrapping_add(v as u32) as i32;
 				}
 			}
-			for n in 1..area_tiles {
+			for n in 1..AREA_TILES {
 				if City::tile_in_area(gs, city, n) {
 					City::add_or_remove_tile_yield(gs, city, n, true);
 				}
