@@ -11,15 +11,23 @@ or a script.
   (`cargo build --release --locked -p civ3-main`). The players' build
   (`--profile release-lto --no-default-features`, `./run.sh --release`)
   leaves the server out, with its dependencies.
-- **Settings:** `[MCP] Port` in `civ3remaster.ini`, `0` (off) by default.
-  If the port is taken (by another copy of the game), the game logs a warning
-  and goes on without the server.
+- **Settings:** `[MCP] Port` in `civ3remaster.ini`, `7303` by default in
+  the builds with the server (`0` turns it off; a settings file written
+  before this default holds `Port=0`). If the port is taken (by another copy
+  of the game), the game logs a warning and goes on without the server.
+  Deterministic runs (`CIV3R_DETERMINISTIC`: the tests, and agents' runs of
+  their own) ignore it, so they never take the port from a person's game nor
+  wait for its calls as a controlled game does.
 - **Environment:** `CIV3R_MCP=<port>` serves on that port whatever the
-  settings say, and the game refuses to start if it cannot listen there. Use
-  it, with a per-instance `CIV3R_OVERLAY`, for agents' runs.
+  settings say, deterministic or not, and the game refuses to start if it
+  cannot listen there. Use it, with a per-instance `CIV3R_OVERLAY`, for
+  agents' runs.
 
-The server listens on `http://127.0.0.1:<port>/mcp` only. To connect Claude
-Code:
+The server listens on `http://127.0.0.1:<port>/mcp` only. Claude Code, run
+in this repository, connects to the default port as the `civ3` server
+(`.mcp.json`, approved in `.claude/settings.json` once the folder is
+trusted). Start the game first, or reconnect from `/mcp` once it is up. For
+another port:
 
 ```sh
 claude mcp add --transport http civ3 http://127.0.0.1:<port>/mcp

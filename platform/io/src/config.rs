@@ -44,6 +44,15 @@ const PRESENT_MODES: [(&str, PresentMode); 4] = [
 	("immediate", PresentMode::Immediate),
 ];
 
+// The MCP server's port where the settings give none: on in the builds that
+// have the server, so that an agent configured for this port (the
+// repository's .mcp.json) finds a developer's game without setting it up,
+// and off in the players' build, which has no server.
+#[cfg(feature = "mcp")]
+const DEFAULT_MCP_PORT: u16 = 7303;
+#[cfg(not(feature = "mcp"))]
+const DEFAULT_MCP_PORT: u16 = 0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
 	pub skip_intro: bool,
@@ -87,7 +96,7 @@ impl Default for Config {
 			frames_in_flight: 3,
 			allow_uncompared_builds: false,
 			update_rate: 60,
-			mcp_port: 0,
+			mcp_port: DEFAULT_MCP_PORT,
 			window_width: 0,
 			window_height: 0,
 		}
@@ -206,7 +215,8 @@ UpdateRate={update_rate}
 [MCP]
 ; Serve agents the game's screen, state and input over the Model Context
 ; Protocol at http://127.0.0.1:<Port>/mcp (this computer only), where the
-; build has the server (players' builds do not). 0 = off.
+; build has the server (players' builds do not). 0 = off. Deterministic runs
+; (CIV3R_DETERMINISTIC, tests') leave this out and serve only CIV3R_MCP's.
 Port={mcp_port}
 
 [Window]

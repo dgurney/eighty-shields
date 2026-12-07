@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# Builds with the MCP server for agents, whose settings turn it on by default.
+[features]
+mcp = []
+
 [dependencies]
 civ3-core = { path = "../core" }
 getrandom = "0.4"

@@ -297,8 +297,9 @@ game stack). Value hashes and saves match across x86-64 and ARM64.
 - **Debug overlay (`civ3-overlay`):** toggle with `` ` `` / `§` (excluded from
   screenshots and left out of the players' build, `--no-default-features`).
 - **MCP server (`civ3-mcp`):** agents' screenshots, input and reads of the
-  game's state over the Model Context Protocol, on with `[MCP] Port` or
-  `CIV3R_MCP` (left out of the players' build; `docs/mcp.md`).
+  game's state over the Model Context Protocol, on with `[MCP] Port` (7303
+  by default, which deterministic runs ignore) or `CIV3R_MCP` (left out of
+  the players' build; `docs/mcp.md`).
 - **Environment variables:**
   - `CIV3R_LOG=trace|debug|info|warn|error`: log verbosity.
   - `CIV3R_DETERMINISTIC=1`: virtual clock, main-thread timers, reproducible

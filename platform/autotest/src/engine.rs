@@ -193,6 +193,9 @@ pub fn init() {
 // The MCP server, where CIV3R_MCP or the settings' [MCP] Port give it a
 // port. CIV3R_MCP must have its port; a port the settings give may be taken
 // by another copy of the game, which this one then goes on without.
+// Deterministic runs (tests, and agents' runs of their own) take no port from
+// the settings: a test's game must not take the port a developer's agent
+// connects to, nor change how its session ends, as a controller does.
 #[cfg(feature = "mcp")]
 fn start_mcp() {
 	let (port, asked) = match env::var_os("CIV3R_MCP") {
@@ -204,6 +207,7 @@ fn start_mcp() {
 				.unwrap_or_else(|| startup_error(b"CIV3R_MCP: give a port from 1 to 65535"));
 			(port, true)
 		}
+		None if deterministic() => return,
 		None => (civ3_io::config::current().mcp_port, false),
 	};
 	if port == 0 {

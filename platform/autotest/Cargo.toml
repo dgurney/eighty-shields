@@ -8,7 +8,7 @@ publish = false
 # dependent turns the default off, as the game's does for the players' build.
 [features]
 default = ["mcp"]
-mcp = ["dep:civ3-mcp"]
+mcp = ["dep:civ3-mcp", "civ3-io/mcp"]
 
 [dependencies]
 civ3-core = { path = "../core" }

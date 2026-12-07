@@ -161,7 +161,7 @@ run, next to the executable (or in the package's data folder). Key settings:
 | `Scale` | UI scale for HiDPI (`0` = desktop scale factor) |
 | `IntegerScale` | Scale by whole multiples only (when the window is large enough) |
 | `KeepAspect` | Letterbox at the screen's aspect ratio (`1`, default) or stretch (`0`) |
-| `[MCP] Port` | Serve AI agents over MCP at `http://127.0.0.1:<Port>/mcp` (`0`, default, = off; development builds only) |
+| `[MCP] Port` | Serve AI agents over MCP at `http://127.0.0.1:<Port>/mcp` (`7303` by default, `0` = off; development builds only) |
 
 The game also keeps the window's size there (`[Window]`), rewriting the file
 when it closes.

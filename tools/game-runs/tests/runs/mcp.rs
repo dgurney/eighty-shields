@@ -3,7 +3,7 @@
 //! the game ended by input; and the session's recording (CIV3R_CONTROL_LOG)
 //! keeps the input but not the reads. Through it, too, a new game's person
 //! starts with civ3remaster.ini's starting rates, and a loaded game keeps
-//! its own.
+//! its own. The settings' port serves only outside deterministic runs.
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -248,4 +248,39 @@ fn play_through_mcp() {
 		expect_in(&recorded, line);
 	}
 	expect_not_in(&recorded, "mcp");
+}
+
+/// The settings' port serves a person's game, and a deterministic run (a
+/// test's, or an agent's own) takes no port from them, which leaves the port
+/// that agents connect to for the person's game.
+#[test]
+fn settings_port_outside_deterministic_runs() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let port = free_port();
+	let path = case.scratch().join("civ3remaster.ini");
+	std::fs::write(&path, format!("[MCP]\nPort={port}\n")).unwrap();
+	let serving = format!("MCP: serving at http://127.0.0.1:{port}/mcp");
+	for deterministic in [true, false] {
+		let name = if deterministic {
+			"deterministic"
+		} else {
+			"real_time"
+		};
+		let overlay = case.scratch().join(format!("ov_{name}"));
+		std::fs::create_dir(&overlay).unwrap();
+		let mut command = case.command();
+		command
+			.env("CIV3R_OVERLAY", &overlay)
+			.env("CIV3R_SETTINGS", &path)
+			.env("CIV3R_DETERMINISTIC", if deterministic { "1" } else { "0" })
+			.env("CIV3R_SCRIPT", "quit");
+		let log = case.run_ok(name, command);
+		if deterministic {
+			expect_not_in(&log, &serving);
+		} else {
+			expect_in(&log, &serving);
+		}
+	}
 }

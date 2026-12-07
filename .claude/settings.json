@@ -1,4 +1,5 @@
 {
+	"enabledMcpjsonServers": ["civ3"],
 	"hooks": {
 		"PreToolUse": [
 			{

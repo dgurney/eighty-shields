@@ -3,7 +3,8 @@
 //! comes from, so the ban has no exceptions beyond two that the protocols of
 //! other programs dictate, named here. One is the configuration files whose
 //! format their tools dictate: .vscode/'s (the editor's), and
-//! .claude/settings.json and .codex/hooks.json (the agent harnesses'). The
+//! .claude/settings.json, .codex/hooks.json and .mcp.json (the agent
+//! harnesses', the last naming the game's MCP server for them). The
 //! other is the crate that the MCP server's library (platform/mcp's rmcp,
 //! with the schemars that writes its tools' schemas) speaks the protocol's
 //! JSON-RPC with: the lock may hold serde_json as a dependency of those
@@ -28,7 +29,11 @@ use crate::files;
 const SELF: &str = "tools/checks/src/json_ban.rs";
 
 fn allowed_json(rel: &str) -> bool {
-	rel.starts_with(".vscode/") || matches!(rel, ".claude/settings.json" | ".codex/hooks.json")
+	rel.starts_with(".vscode/")
+		|| matches!(
+			rel,
+			".claude/settings.json" | ".codex/hooks.json" | ".mcp.json"
+		)
 }
 
 /// The JSON crate of the MCP server's library, and the crates that may
@@ -431,6 +436,7 @@ mod tests {
 		made.put(".vscode/launch.json", b"{}\n");
 		made.put(".claude/settings.json", b"{}\n");
 		made.put(".codex/hooks.json", b"{}\n");
+		made.put(".mcp.json", b"{}\n");
 		made.put("docs/testing.md", b"import json was the old way\n");
 		made.put(
 			"tools/a.sh",
