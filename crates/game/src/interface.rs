@@ -800,6 +800,15 @@ pub trait Interface: Network + Any {
 	fn foreign_advisor_record(&mut self) -> Box<dyn DataIO>;
 	fn loading(&self) -> bool;
 	fn set_loading(&mut self, loading: bool);
+	/// The players, a bit each, whose first turn of the game ahead on this
+	/// machine takes civ3remaster.ini's starting rates: the screen player at
+	/// the start of a new single-player game, none at a hotseat or
+	/// play-by-email game's start or at a load. New, with no original
+	/// counterpart.
+	fn set_start_rates_pending(&mut self, players: u32);
+	/// The screen player's starting rates taken, where its first turn of a
+	/// new game is still to take them.
+	fn take_start_rates(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// The science advisor's tree set to show what a spy stole: the thief
 	/// and the player it stole from.
 	fn set_tech_tree_theft(&mut self, thief: i32, victim: i32);

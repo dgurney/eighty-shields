@@ -39,6 +39,19 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   ends it. The original ends the mode after one unit.
 - **Unused Win32 window messages:** Handlers for messages the host never sends
   are omitted.
+- **Starting rates (`civ3remaster.ini` `[NewGame]`):** In a new single-player
+  or network game (not a loaded one), this machine's player starts its first
+  turn with the science and luxury rates set in Remaster Settings, moved as
+  the domestic advisor's sliders move them (in a network game as the sliders'
+  rate messages). The starting government's limit holds each rate; where
+  taxes cannot take the rest within it, science and then luxury do, as the
+  game's own limit check at the start of a turn moves them. Moving straight
+  to the rates asked for would start the first turn with taxes over the
+  limit, and the next turn would collect income at them before that check.
+  Hotseat and play-by-email games are left alone: their people share one
+  machine or one game, so the machine's settings are no one person's. The
+  defaults, 50% science and 0% luxuries, are the original's start and move
+  nothing.
 
 ## Uninitialized memory reads
 

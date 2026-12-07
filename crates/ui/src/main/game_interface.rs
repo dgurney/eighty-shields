@@ -1409,6 +1409,14 @@ impl Interface for InterfaceState {
 		self.screen_mut().loading = u8::from(loading);
 	}
 
+	fn set_start_rates_pending(&mut self, players: u32) {
+		self.start_rates_pending = players;
+	}
+
+	fn take_start_rates(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::advisors::advisor_domestic::take_start_rates(&mut UiCx::new(gs, es, self));
+	}
+
 	fn set_tech_tree_theft(&mut self, thief: i32, victim: i32) {
 		let tree = self.windows.part_mut::<TechTree>(self.tech_tree.id);
 		tree.thief = thief;

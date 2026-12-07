@@ -92,6 +92,10 @@
 #   by its own mode 2, its one caller passes 1); the records go from the
 #   staging screen's launch (0x0048cc74 to 0x0048ccce, in 0x0048bdf0, a
 #   function Ghidra's export lacks).
+# - start_rates: before the lobby, Alice picks Starting Science 70% and
+#   Starting Luxuries 20% in Remaster Settings, and Bob 30% and 60%; then
+#   newgame's game to its first turn, where each game moves its own player's
+#   rates by the domestic advisor's rate messages, which reach both games.
 # - group: saves/rome_multiplayer.SAV as in wide; Alice activates a
 #   Rifleman from Rome's tile menu and presses j at once, before the
 #   activation has come back over the network, so the group go-to falls on
@@ -185,6 +189,11 @@ tiny = a: click 180 317;wait idle;click 62 339;wait idle;$(both 4 300)
 ready = b: click 981 167;$(both 6 300)a: click 981 132;$(both 6 300)a: click 790 411;$(both 40 300)ab: wait idle 60000;hash;
 # Each player's Settler founds a city, the name taken as offered.
 settle = a: key b;wait idle;key RETURN;wait idle;$(both 4 300)b: key b;wait idle;key RETURN;wait idle;$(both 4 300)
+# Remaster Settings (Preferences, then its button): the rows at y `science`
+# and `luxury` of Starting Science's and Starting Luxuries' lists, OK, and
+# the Preferences screen closed.
+def rates g science luxury = $g: wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle;click 600 308;wait idle;click 580 $science;wait idle;click 600 344;wait idle;click 580 $luxury;wait idle;click 663 535;wait idle;click 968 740;wait idle;
+session start_rates games=2 hashes=a:2 b:2 script=$(rates a 447 398)$(rates b 379 466)$lobby$hostnew;$joinlist;$tiny$ready$(both 6 300)ab: hash
 session newgame games=2 hashes=a:2 b:2 script=$lobby$hostnew;$joinlist;$tiny b: click 486 739;wait idle;type hi;key RETURN;wait idle;$(both 4 300)$ready$settle$(ends a)$(both 4 300)$(ends b)$(both 10 300)ab: hash
 # Game Mode, Scenario; the scenario list's No Civ Traits.biq, OK.
 session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 300)a: click 170 517;wait idle;click 972 744;wait idle;$(both 6 300)$tiny$ready

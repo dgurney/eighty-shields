@@ -1,6 +1,6 @@
 //! The remaster's settings file (`config`): the defaults written on the
-//! first run, values read back, and the window's size and the in-game
-//! popup's settings kept in it.
+//! first run, values read back, the window's size and the in-game popup's
+//! settings kept in it, and invalid starting rates reset.
 
 use std::fs;
 
@@ -59,20 +59,32 @@ fn settings_written_read_and_kept() {
 		fullscreen: true,
 		scale: 2.0,
 		skip_intro: false,
+		start_science: 70,
+		start_luxury: 30,
 	}));
 	let c = config::current();
 	assert!(c.fullscreen);
 	assert_eq!(c.scale, 2.0);
 	assert!(!c.skip_intro);
+	assert_eq!((c.start_science, c.start_luxury), (70, 30));
 	let updated = contents();
 	for line in [
 		"\nFullscreen=1\n",
 		"\nScale=2\n",
 		"\nSkipIntro=0\n",
+		"\nScience=70\nLuxuries=30\n",
 		"\nUpdateRate=110\n",
 	] {
 		assert!(updated.contains(line), "{line:?} in {updated}");
 	}
+
+	// Invalid starting rates load as the defaults, and the file is rewritten
+	// with them.
+	fs::write(&path, "[NewGame]\nScience=80\nLuxuries=30\n").unwrap();
+	assert!(config::load_settings(path.clone()));
+	let c = config::current();
+	assert_eq!((c.start_science, c.start_luxury), (50, 0));
+	assert!(contents().contains("\nScience=50\nLuxuries=0\n"));
 
 	// An unchanged size leaves the file alone.
 	fs::write(&path, "[Window]\nWidth=1280\nHeight=800\n").unwrap();

@@ -13,4 +13,6 @@ doctest = false
 tempfile = "3"
 
 [dev-dependencies]
+# Its DCL explode, for tests that change the install's compressed rules.
+civ3-base = { path = "../../crates/base" }
 regex-lite = "0.1"

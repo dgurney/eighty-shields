@@ -1,13 +1,15 @@
 //! The MCP server (CIV3R_MCP) as an agent uses it: the benchmark game
 //! loaded by its input tool, read by its other tools, a popup opened and
 //! the game ended by input; and the session's recording (CIV3R_CONTROL_LOG)
-//! keeps the input but not the reads.
+//! keeps the input but not the reads. Through it, too, a new game's person
+//! starts with civ3remaster.ini's starting rates, and a loaded game keeps
+//! its own.
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
-use civ3_game_runs::Case;
+use civ3_game_runs::{Case, Running};
 
 use crate::{expect_in, expect_not_in};
 
@@ -77,19 +79,19 @@ fn key(name: &str) -> String {
 	format!(r#"{{"type":"key","key":"{name}"}}"#)
 }
 
-#[test]
-fn play_through_mcp() {
-	let Some(case) = Case::start(LIMIT) else {
-		return;
-	};
+/// The game started on the bench overlay with the settings `settings`, its
+/// MCP server listening, and its input recorded in the scratch folder's
+/// session.txt.
+fn start(case: &Case, settings: &str) -> (Running, Client) {
 	let overlay = case.bench_overlay("ov_mcp");
-	let recording = case.scratch().join("session.txt");
+	let path = case.scratch().join("civ3remaster.ini");
+	std::fs::write(&path, settings).unwrap();
 	let port = free_port();
 	let mut command = case.command();
 	command
 		.env("CIV3R_OVERLAY", &overlay)
-		.env("CIV3R_SETTINGS", case.scratch().join("civ3remaster.ini"))
-		.env("CIV3R_CONTROL_LOG", &recording)
+		.env("CIV3R_SETTINGS", &path)
+		.env("CIV3R_CONTROL_LOG", case.scratch().join("session.txt"))
 		.env("CIV3R_MCP", port.to_string());
 	let running = case.spawn(command);
 	let client = Client {
@@ -100,6 +102,70 @@ fn play_through_mcp() {
 		assert!(Instant::now() < up, "the MCP server never listened");
 		std::thread::sleep(Duration::from_millis(50));
 	}
+	(running, client)
+}
+
+/// The window closed and its REALLYQUIT answered Yes, which ends the game
+/// during the wait, before it can answer: the connection stays open until
+/// then, since a call whose client leaves is dropped and a deterministic
+/// game runs only while a call waits.
+fn quit(running: Running, client: &Client) -> civ3_game_runs::Run {
+	client.input(r#"{"type":"close"}"#);
+	let last = client.send(
+		"input",
+		&format!(r#"{{"actions":[{},{}]}}"#, key("Down"), key("Return")),
+	);
+	let run = running.finish();
+	drop(last);
+	run
+}
+
+/// The human player's line of the game's state, whose lines the answer's
+/// JSON escapes.
+#[track_caller]
+fn human(state: &str) -> &str {
+	state
+		.split("\\n")
+		.find(|line| line.starts_with("player ") && line.contains(", human;"))
+		.unwrap_or_else(|| panic!("no human player in:\n{state}"))
+}
+
+/// A Quick Start with starting rates set: the person's first turn has them,
+/// taxes the rest, and the AIs keep the game's own.
+#[test]
+fn new_game_takes_start_rates() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let (running, client) = start(&case, "[NewGame]\nScience=70\nLuxuries=20\n");
+	expect_in(&client.call("wait", "{}"), " idle ");
+	expect_in(
+		&client.call("game_state", "{}"),
+		"  2. Quick Start at 219,383",
+	);
+	client.input(&[click(219, 383), click(219, 383)].join(","));
+	let dawn = client.call("game_state", "{}");
+	expect_in(&dawn, r#"title \"Dawn of Civilization\""#);
+	expect_in(&dawn, r#"    button with the tip \"OK\" at 787,257"#);
+	expect_in(human(&dawn), "Despotism, taxes 50% science 50% luxury 0%");
+	client.input(&click(787, 257));
+	let turn = client.call("game_state", "{}");
+	expect_in(human(&turn), "Despotism, taxes 10% science 70% luxury 20%");
+	expect_in(
+		&turn,
+		"\\nplayer 2: Vikings (Ragnar Lodbrok), AI; gold 10, Despotism, taxes 50% science 50% luxury 0%",
+	);
+	let run = quit(running, &client);
+	assert!(run.status.success(), "{}\n{}", run.status, run.output);
+}
+
+#[test]
+fn play_through_mcp() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let (running, client) = start(&case, "[NewGame]\nScience=0\nLuxuries=100\n");
+	let recording = case.scratch().join("session.txt");
 
 	expect_in(&client.call("wait", "{}"), " idle ");
 	let menu = client.call("game_state", "{}");
@@ -128,7 +194,8 @@ fn play_through_mcp() {
 	for needle in [
 		"game: turn 540, 2050 AD, difficulty Chieftain, map 160x160, wrapping east-west",
 		"screen player: 1, selected unit 397 (Worker at 100,60)",
-		"player 1: Persians (Xerxes), human; gold 2976, Democracy, taxes ",
+		// The settings' starting rates leave a loaded game's as saved.
+		"player 1: Persians (Xerxes), human; gold 2976, Democracy, taxes 50% science 40% luxury 10%,",
 		r#"    button with the tip \"(F)ortify\" at 468,734"#,
 		"  MainScreen 0,0 1024x768",
 	] {
@@ -166,17 +233,7 @@ fn play_through_mcp() {
 	// Its first choice, No, is the one picked.
 	client.input(&key("Return"));
 	expect_not_in(&client.call("game_state", "{}"), "REALLYRETIRE");
-	// The window's close asks REALLYQUIT, whose Yes ends the game during
-	// the wait, before it can answer. The connection stays open until then:
-	// a call whose client leaves is dropped, and a deterministic game runs
-	// only while a call waits.
-	client.input(r#"{"type":"close"}"#);
-	let last = client.send(
-		"input",
-		&format!(r#"{{"actions":[{},{}]}}"#, key("Down"), key("Return")),
-	);
-	let run = running.finish();
-	drop(last);
+	let run = quit(running, &client);
 	assert!(run.status.success(), "{}\n{}", run.status, run.output);
 	expect_in(&run.output, "MCP: serving at http://127.0.0.1:");
 

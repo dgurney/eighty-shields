@@ -2,8 +2,8 @@
 //! that play one network game together (platform/net.h), and compares what each game
 //! left between builds, as `golden check` does for one game.
 //!
-//! The games run in deterministic mode, each with its own overlay and control
-//! socket. A game stops between the steps it is sent,
+//! The games run in deterministic mode, each with its own overlay, settings
+//! file and control socket. A game stops between the steps it is sent,
 //! sees only what the others sent before its step began, and answers a step only once
 //! what it sent has reached the other games' transports (platform/host/net.h). The
 //! harness sends one step to one game at a time and waits for its answer, so a
@@ -348,6 +348,8 @@ fn launch(p: &Play, o: &Options, dir: &Path, g: usize, slots: &crate::slots::Slo
         .env("CIV3R_CONTROL", sockets(ports).join(format!("ctl-{name}")))
         .env("CIV3R_OVERLAY", &overlay)
         .env("CIV3R_OVERLAY_HIDE", "Conquests/Saves")
+        // Not the one beside the executable, which a player's changes reach.
+        .env("CIV3R_SETTINGS", overlay.join("civ3remaster.ini"))
         .env("CIV3_DIR", &o.game)
         .env("CIV3R_NET_PORT", ports.base.to_string())
         .env("CIV3R_NET_LAN", dir.join("lan"))

@@ -628,10 +628,11 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 /// the AIs' greetings and proposals [guess] and the trade between it and
 /// each other player [guess: deals] (DiploForm_do_diplomacy), then its
 /// production phase and the United Nations' vote; its start of turn
-/// (unless loading says it had it) and autosave; its turn on the main
-/// screen [guess]; and in a play-by-email game the next person's offer
-/// (MP_PBEM_QUESTION), whose acceptance runs the turn between the players'
-/// where it wraps round and saves the game. The original keeps the player
+/// (unless loading says it had it), on its first turn of a new
+/// single-player game civ3remaster.ini's starting rates, and autosave; its
+/// turn on the main screen [guess]; and in a play-by-email game the next
+/// person's offer (MP_PBEM_QUESTION), whose acceptance runs the turn
+/// between the players' where it wraps round and saves the game. The original keeps the player
 /// in a local 4 below the entry esp; the hotseat player is cleared at the
 /// end.
 pub fn people_turns(cx: &mut Cx<'_>) {
@@ -678,6 +679,8 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 			Player::review_units(cx, screen);
 			let screen = cx.ui.screen_player();
 			Player::begin_unit_turns(cx, screen);
+			// Before the autosave, so that the saved first turn has them.
+			cx.ui.take_start_rates(cx.gs, cx.es);
 			autosave(cx);
 		}
 		cx.ui.set_loading(false);

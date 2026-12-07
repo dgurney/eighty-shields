@@ -474,7 +474,8 @@ fn set_embassies(cx: &mut Cx<'_>, count: i32) {
 /// players of `count` (the barbarians aside) matched with the map's start
 /// locations and their civilizations (`civs`, the screen player's own
 /// `screen_civ`), and each one's start (players::start). The screen player
-/// takes `leader`. `hotseat`: an offline multiplayer game.
+/// takes `leader`. `hotseat`: an offline multiplayer game. Outside one, the
+/// screen player's first turn is to take civ3remaster.ini's starting rates.
 pub fn start_players(
 	cx: &mut Cx<'_>,
 	count: i32,
@@ -788,6 +789,14 @@ pub fn start_players(
 	set_alliances(cx.gs, count);
 	set_embassies(cx, count);
 	log_progress(cx, 1, b"");
+	// A hotseat or play-by-email game's people share this machine or its
+	// game, so the machine's settings are no one person's.
+	let person = if hotseat {
+		0
+	} else {
+		bit(cx.ui.screen_player())
+	};
+	cx.ui.set_start_rates_pending(person);
 
 	if started {
 		cx.ui.end_busy(cx.gs, cx.es);

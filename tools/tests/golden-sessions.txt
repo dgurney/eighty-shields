@@ -2037,13 +2037,16 @@ ranking_scroll += ;mouse down 954 146;wait 100;move 954 318;wait 100;mouse up 95
 ranking_scroll += ;move 700 250;wait idle;wheel 1;wait idle;hash;quit
 session victory_status_ranking_scroll 3 autosaves=0 save=saves/middle_ages_histograph.SAV script=$ranking_scroll
 
-# Preferences -> Remaster Settings: cancel once, then change all four settings
-# and accept, confirming the popup leaves game state and RNG untouched.
+# Preferences -> Remaster Settings: cancel once, then change every setting
+# (Starting Science 70%, Starting Luxuries 20%) and accept, confirming the
+# popup leaves game state and RNG untouched, the loaded game's rates too.
 remastersettings = $load;hash;key ctrl+p;wait idle;click 140 738;wait idle
-remastersettings += ;click 360 354;wait idle;click 685 387;wait idle;click 580 458;wait idle
-remastersettings += ;click 360 418;wait idle;click 360 446;wait idle;key ESCAPE;wait idle
+remastersettings += ;click 600 308;wait idle;click 580 447;wait idle;click 600 344;wait idle;click 580 398;wait idle
+remastersettings += ;click 360 394;wait idle;click 685 426;wait idle;click 580 498;wait idle
+remastersettings += ;click 360 458;wait idle;click 360 486;wait idle;key ESCAPE;wait idle
 remastersettings += ;click 140 738;wait idle
-remastersettings += ;click 360 354;wait idle;click 685 387;wait idle;click 580 458;wait idle
-remastersettings += ;click 360 418;wait idle;click 360 446;wait idle;click 663 487;wait idle
+remastersettings += ;click 600 308;wait idle;click 580 447;wait idle;click 600 344;wait idle;click 580 398;wait idle
+remastersettings += ;click 360 394;wait idle;click 685 426;wait idle;click 580 498;wait idle
+remastersettings += ;click 360 458;wait idle;click 360 486;wait idle;click 663 535;wait idle
 remastersettings += ;click 968 740;wait idle;hash;quit
 session remastersettings 2 autosaves=0 save=saves/rome_unit_actions.SAV script=$remastersettings

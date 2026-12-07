@@ -1,7 +1,8 @@
 //! The remaster's settings (civ3remaster.ini beside the executable, or with
 //! the bundle's saves), which change only the platform (display, input,
-//! network, the MCP server for agents), never the game's rules. The file also
-//! keeps the window's size between runs.
+//! network, the MCP server for agents) and the rates a person's new game
+//! starts with, never the game's rules. The file also keeps the window's size
+//! between runs.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
@@ -46,6 +47,9 @@ const PRESENT_MODES: [(&str, PresentMode); 4] = [
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
 	pub skip_intro: bool,
+	// Percentages: multiples of 10 that together make at most 100.
+	pub start_science: i32,
+	pub start_luxury: i32,
 	pub fullscreen: bool,
 	pub high_dpi: bool,
 	pub game_width: i32,
@@ -68,6 +72,8 @@ impl Default for Config {
 	fn default() -> Self {
 		Self {
 			skip_intro: false,
+			start_science: 50,
+			start_luxury: 0,
 			fullscreen: false,
 			high_dpi: true,
 			game_width: 0,
@@ -91,6 +97,8 @@ impl Default for Config {
 fn settings_text(c: &Config) -> Vec<u8> {
 	let Config {
 		skip_intro,
+		start_science,
+		start_luxury,
 		fullscreen,
 		high_dpi,
 		game_width,
@@ -126,12 +134,24 @@ fn settings_text(c: &Config) -> Vec<u8> {
 		.0;
 	let mut text = format!(
 		"; Civilization III remaster settings. These change only the platform layer
-; (display, input, network); the game itself is untouched. The game rewrites
-; this file to keep the window's size, so comments added here are not kept.
+; (display, input, network) and the rates a new game starts with; the game's
+; rules are untouched. The game rewrites this file to keep the window's size,
+; so comments added here are not kept.
 
 [General]
 ; Skip the intro movie on startup.
 SkipIntro={skip_intro}
+
+[NewGame]
+; The science and luxury rates, in percent, that the player on this computer
+; starts a new single-player or network game with (not a loaded one, nor a
+; hotseat or play-by-email game, whose players share one computer or game),
+; taxes taking the rest: 0 to 100 in steps of 10, together at most 100. The
+; starting government's limit holds each rate; where taxes cannot take the
+; rest within it, science and then luxury do, as at the start of a turn.
+; Invalid values reset both to 50 and 0.
+Science={start_science}
+Luxuries={start_luxury}
 
 [Display]
 ; Borderless fullscreen on the current desktop (Alt+Enter toggles).
@@ -205,6 +225,8 @@ Height={window_height}
 struct Parsed {
 	found: bool,
 	errors: Vec<String>,
+	// The starting rates were invalid, so both were reset to the defaults.
+	rates_reset: bool,
 }
 
 fn boolean(out: &mut bool, value: &[u8]) -> Result<(), String> {
@@ -244,6 +266,17 @@ fn scale(out: &mut f64, value: &[u8]) -> Result<(), String> {
 	Ok(())
 }
 
+// A starting rate taken where `value` is one: whether it is. Invalid rates
+// are no error, but reset both.
+fn start_rate(out: &mut i32, value: &[u8]) -> bool {
+	let mut rate = 0;
+	let valid = integer(&mut rate, value, 0, 100).is_ok() && rate % 10 == 0;
+	if valid {
+		*out = rate;
+	}
+	valid
+}
+
 fn choice<T: Copy>(out: &mut T, value: &[u8], choices: &[(&str, T)]) -> Result<(), String> {
 	let (_, matched) = choices
 		.iter()
@@ -269,6 +302,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 		..Parsed::default()
 	};
 	let mut section = Vec::new();
+	let mut invalid_rates = false;
 	for (index, line) in BufReader::new(file)
 		.split(b'\n')
 		.map_while(Result::ok)
@@ -282,6 +316,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			(!matches!(
 				section.as_slice(),
 				b"general"
+					| b"newgame"
 					| b"display"
 					| b"presentation"
 					| b"network"
@@ -295,6 +330,14 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			let value = trim(&line[equal + 1..]).to_ascii_lowercase();
 			let status = match (section.as_slice(), key.as_slice()) {
 				(b"general", b"skipintro") => boolean(&mut config.skip_intro, &value),
+				(b"newgame", b"science") => {
+					invalid_rates |= !start_rate(&mut config.start_science, &value);
+					Ok(())
+				}
+				(b"newgame", b"luxuries") => {
+					invalid_rates |= !start_rate(&mut config.start_luxury, &value);
+					Ok(())
+				}
 				(b"display", b"fullscreen") => boolean(&mut config.fullscreen, &value),
 				(b"display", b"gamewidth") => integer(&mut config.game_width, &value, 0, 8192),
 				(b"display", b"gameheight") => integer(&mut config.game_height, &value, 0, 8192),
@@ -323,6 +366,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 				_ => {
 					let section = match section.as_slice() {
 						b"general" => Some("General"),
+						b"newgame" => Some("NewGame"),
 						b"display" => Some("Display"),
 						b"presentation" => Some("Presentation"),
 						b"network" => Some("Network"),
@@ -357,6 +401,12 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 				.errors
 				.push(format!("{}:{}: {problem}", path.display(), index + 1));
 		}
+	}
+	if invalid_rates || config.start_science + config.start_luxury > 100 {
+		let defaults = Config::default();
+		config.start_science = defaults.start_science;
+		config.start_luxury = defaults.start_luxury;
+		parsed.rates_reset = true;
 	}
 	parsed
 }
@@ -408,18 +458,25 @@ pub struct RemasterSettings {
 	pub fullscreen: bool,
 	pub scale: f64,
 	pub skip_intro: bool,
+	pub start_science: i32,
+	pub start_luxury: i32,
+}
+
+impl RemasterSettings {
+	fn apply(self, config: &mut Config) {
+		config.fullscreen = self.fullscreen;
+		config.scale = self.scale;
+		config.skip_intro = self.skip_intro;
+		config.start_science = self.start_science;
+		config.start_luxury = self.start_luxury;
+	}
 }
 
 // Changes the settings in force and rewrites the file with the popup's
 // values, keeping the file's other settings as they are now.
 pub fn save_remaster(settings: RemasterSettings) -> bool {
-	{
-		let mut live = LIVE.write().unwrap();
-		live.fullscreen = settings.fullscreen;
-		live.scale = settings.scale;
-		live.skip_intro = settings.skip_intro;
-	}
-	save_remaster_settings(settings.fullscreen, settings.scale, settings.skip_intro)
+	settings.apply(&mut LIVE.write().unwrap());
+	save_remaster_settings(settings)
 }
 
 // Keeps the windowed size for the next run, where it changed: whether the
@@ -497,12 +554,26 @@ pub(crate) fn load(path: PathBuf, config: &mut Config) -> bool {
 			format_args!("loaded settings from {}", path.display()),
 		);
 	}
+	if parsed.rates_reset {
+		let written = if write_settings(&path, config).is_ok() {
+			"rewritten"
+		} else {
+			"left as it is"
+		};
+		log(
+			Level::Warn,
+			format_args!(
+				"invalid [NewGame] rates in {} reset to the defaults; the file is {written}",
+				path.display()
+			),
+		);
+	}
 	*saved_path = path;
 	answer_game_settings(game_chooses_display());
 	true
 }
 
-fn save_remaster_settings(fullscreen: bool, scale: f64, skip_intro: bool) -> bool {
+fn save_remaster_settings(settings: RemasterSettings) -> bool {
 	let path = SETTINGS_PATH.lock().unwrap();
 	if path.as_os_str().is_empty() {
 		return false;
@@ -517,9 +588,7 @@ fn save_remaster_settings(fullscreen: bool, scale: f64, skip_intro: bool) -> boo
 		);
 		return false;
 	}
-	config.fullscreen = fullscreen;
-	config.scale = scale;
-	config.skip_intro = skip_intro;
+	settings.apply(&mut config);
 	if write_settings(&path, &config).is_err() {
 		log(
 			Level::Warn,
@@ -583,7 +652,7 @@ mod tests {
 	fn keeps_settings_round_trippable() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, b"[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
+		fs::write(&path, b"[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[newgame]\nScience=30\nLuxuries=70\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
 		assert!(parsed.found);
@@ -593,6 +662,8 @@ mod tests {
 		assert_eq!(config.backend, Backend::Gpu);
 		assert_eq!(config.present_mode, PresentMode::Mailbox);
 		assert!(config.skip_intro);
+		assert_eq!((config.start_science, config.start_luxury), (30, 70));
+		assert!(!parsed.rates_reset);
 		assert_eq!(config.mcp_port, 8642);
 		write_settings(&path, &config).unwrap();
 		let mut reread = Config::default();
@@ -624,6 +695,41 @@ mod tests {
 			parsed.errors,
 			expected.map(|message| format!("{}:{message}", path.display()))
 		);
+	}
+
+	#[test]
+	fn invalid_start_rates_reset_both() {
+		let root = tempfile::tempdir().unwrap();
+		let path = root.path().join("settings.ini");
+		for rates in [
+			"Science=55\nLuxuries=20",
+			"Science=60\nLuxuries=50",
+			"Science=110\nLuxuries=0",
+			"Science=-10\nLuxuries=20",
+			"Science=+20\nLuxuries=20",
+			"Science=many\nLuxuries=20",
+			"Science=\nLuxuries=20",
+			"Science=20\nLuxuries=20\nLuxuries=90",
+			"Luxuries=60",
+		] {
+			fs::write(&path, format!("[NewGame]\n{rates}\n")).unwrap();
+			let mut config = Config::default();
+			config.skip_intro = true;
+			let parsed = parse_settings(&path, &mut config);
+			assert_eq!(parsed.errors, Vec::<String>::new(), "{rates}");
+			assert!(parsed.rates_reset, "{rates}");
+			assert_eq!(
+				(config.start_science, config.start_luxury),
+				(50, 0),
+				"{rates}"
+			);
+			assert!(config.skip_intro);
+		}
+		fs::write(&path, b"[NewGame]\nScience=0\nLuxuries=100\n").unwrap();
+		let mut config = Config::default();
+		let parsed = parse_settings(&path, &mut config);
+		assert!(!parsed.rates_reset);
+		assert_eq!((config.start_science, config.start_luxury), (0, 100));
 	}
 
 	#[test]

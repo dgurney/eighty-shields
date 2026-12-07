@@ -1,7 +1,8 @@
 //! The Remaster Settings popup (Preferences, then Remaster Settings): OK
-//! saves all three of its settings to civ3remaster.ini and WindowsFileBox to
-//! conquests.ini, Escape cancels without writing either, and UI Scale is
-//! disabled when GameWidth and GameHeight are both set.
+//! saves its settings to civ3remaster.ini and WindowsFileBox to
+//! conquests.ini, a starting rate raised past the whole lowers the other,
+//! Escape cancels without writing either, and UI Scale is disabled when
+//! GameWidth and GameHeight are both set.
 
 use std::path::Path;
 use std::time::Duration;
@@ -43,26 +44,41 @@ fn play(case: &Case, initial: &str, script: &str) -> (String, String) {
 	(saved, prefs)
 }
 
-/// All four settings changed, then OK.
+/// Every setting changed, then OK: Starting Science 70%, then Starting
+/// Luxuries 60%, which lowers science to 40%.
 #[test]
 fn save() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
 	let script = format!(
-		"{OPEN};click 360 354;wait idle;click 685 387;wait idle;click 580 458;wait idle;click 360 418;wait idle;click 360 446;wait idle;click 663 487;wait idle"
+		"{OPEN};click 600 308;wait idle;click 580 447;wait idle;click 600 344;wait idle;click 580 466;wait idle;click 360 394;wait idle;click 685 426;wait idle;click 580 498;wait idle;click 360 458;wait idle;click 360 486;wait idle;click 663 535;wait idle"
 	);
 	let (saved, prefs) = play(&case, "[Debug]\nUpdateRate=90\n", &script);
 	expect_in(&prefs, "WindowsFileBox=1");
 	for line in [
 		"[General]\n",
 		"\nSkipIntro=1\n",
+		"\nScience=40\nLuxuries=60\n",
 		"\nFullscreen=1\n",
 		"\nScale=1.5\n",
 		"\nUpdateRate=90\n",
 	] {
 		expect_in(&saved, line);
 	}
+}
+
+/// Starting Science raised to 90% from 30% with Luxuries at 40%, which
+/// lowers luxuries to 10%, then OK.
+#[test]
+fn rates_kept_whole() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let script =
+		format!("{OPEN};click 600 308;wait idle;click 580 481;wait idle;click 663 535;wait idle");
+	let (saved, _) = play(&case, "[NewGame]\nScience=30\nLuxuries=40\n", &script);
+	expect_in(&saved, "\nScience=90\nLuxuries=10\n");
 }
 
 /// Settings toggled, then Escape cancels.
@@ -73,7 +89,7 @@ fn cancel() {
 	};
 	let initial = "[General]\nSkipIntro=0\n[Display]\nFullscreen=0\nScale=1\n";
 	let script = format!(
-		"{OPEN};click 360 354;wait idle;click 360 418;wait idle;click 360 446;wait idle;key ESCAPE;wait idle"
+		"{OPEN};click 600 308;wait idle;click 580 447;wait idle;click 360 394;wait idle;click 360 458;wait idle;click 360 486;wait idle;key ESCAPE;wait idle"
 	);
 	let (saved, prefs) = play(&case, initial, &script);
 	assert!(
@@ -95,7 +111,7 @@ fn fixed_scale() {
 	// The disabled Scale picker clicked, and where its list would open below
 	// the last row, then SkipIntro toggled and OK.
 	let script = format!(
-		"{OPEN};click 600 378;wait idle;click 580 475;wait idle;click 360 427;wait idle;click 663 496;wait idle"
+		"{OPEN};click 600 423;wait idle;click 580 525;wait idle;click 360 473;wait idle;click 663 539;wait idle"
 	);
 	let (saved, _) = play(
 		&case,

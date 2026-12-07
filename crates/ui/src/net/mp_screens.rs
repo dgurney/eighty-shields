@@ -255,8 +255,9 @@ pub fn unit_wait(cx: &mut UiCx<'_>) {
 }
 
 /// (0x004695f0, mp_run_game) The network game's loop: a new resolution
-/// taken, the network polled, the next unit waited for, and the run of the
-/// player's orders asked of the others once a turn where it has no unit
+/// taken, the network polled, a new game's starting rates sent once the
+/// game's first steps have run, the next unit waited for, and the run of
+/// the player's orders asked of the others once a turn where it has no unit
 /// to move, until the game is won; then the deferred deletions flushed.
 pub fn run_game(cx: &mut UiCx<'_>) {
 	loop {
@@ -266,6 +267,10 @@ pub fn run_game(cx: &mut UiCx<'_>) {
 		// A new resolution taken while the game runs.
 		crate::screens::screen_fit::screen_fit_on_map(cx);
 		crate::net::poll::poll(cx);
+		// Rate changes sent before then are dropped.
+		if cx.gs.mp_object.started() {
+			crate::advisors::advisor_domestic::take_start_rates(cx);
+		}
 		let cur = current_unit(cx);
 		if cur.is_none_or(|cur| !can_move(cx, cur)) {
 			if cx.gs.game.preferences & civ3_game::game::Game::no_unit_cycle != 0 {

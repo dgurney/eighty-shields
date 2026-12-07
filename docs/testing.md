@@ -17,7 +17,7 @@ to `main`. Under the heavy-work lock, it runs one fail-fast job pool:
 - **Formatting:** `cargo +stable fmt --all --check`.
 - **Build & verify (cargo target directory `target` by default, `cargo build
   --release` with stable Rust):** runs the workspace tests (below), all 135
-  single-player and 35 multiplayer session hashes (`golden verify
+  single-player and 36 multiplayer session hashes (`golden verify
   --no-build`), and all 67 save round-trips (`golden roundtrip --no-build`)
   concurrently once built.
 
@@ -82,8 +82,10 @@ install (`CIV3_DIR`) and the built game (`CIV3_GAME`):
 - `civ3-game-runs` runs the built `Civ3Remaster`: headless startup and CLI
   validation (`launch::*`), closing the window (`window_close::*`), dynamic
   resize equivalence (`window_resize::*`), the Remaster Settings popup
-  (`remaster_settings::*`), and a game played through the MCP server
-  (`mcp::*`).
+  (`remaster_settings::*`), a new game's starting rates (`start_rates::*`),
+  and a game played through the MCP server (`mcp::*`). The game runs on its
+  virtual clock, so a scripted run, even of several turns, takes well under a
+  second; a fast pass is normal, not a sign the game did not run.
 - Beside them, on Unix: `tools/tests/heavy_test.sh`, `hooks_test.sh`, and
   `slots_test.sh` (with the `civ3-slot` launcher it builds).
 

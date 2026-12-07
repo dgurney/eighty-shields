@@ -1391,6 +1391,10 @@ impl Interface for Headless {
 	fn set_loading(&mut self, loading: bool) {
 		self.loading = loading;
 	}
+	// The tests' settings are the defaults, whose starting rates a new
+	// player already has.
+	fn set_start_rates_pending(&mut self, players: u32) {}
+	fn take_start_rates(&mut self, gs: &mut GameState, es: &mut EngineState) {}
 	fn set_tech_tree_theft(&mut self, thief: i32, victim: i32) {
 		self.unasked("set_tech_tree_theft")
 	}

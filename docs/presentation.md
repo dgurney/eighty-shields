@@ -126,13 +126,16 @@ and defaults game resolution to `window_pixels / desktop_scale`.
 
 ## Settings (`civ3remaster.ini`)
 
-`Fullscreen`, `Scale`, `SkipIntro`, and `conquests.ini`'s `WindowsFileBox` can
-also be changed in-game via **Remaster Settings** on the Preferences screen (on
-iOS, Fullscreen and file dialogs are omitted).
+`Science`, `Luxuries`, `Fullscreen`, `Scale`, `SkipIntro`, and `conquests.ini`'s
+`WindowsFileBox` can also be changed in-game via **Remaster Settings** on the
+Preferences screen (on iOS, Fullscreen and file dialogs are omitted), where a
+starting rate raised past 100% with the other lowers the other, as on the
+domestic advisor.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `[General] SkipIntro` | `0` | Skip the intro movie |
+| `[NewGame] Science`, `Luxuries` | `50`, `0` | Starting rates of this machine's player in a new single-player or network game, not hotseat or play by email (`0`–`100` in steps of `10`, together at most `100`; taxes take the rest; the starting government's limit holds each, science and then luxury taking what taxes cannot) |
 | `[Display] Fullscreen` | `0` | Borderless fullscreen (`Alt+Enter` toggles) |
 | `HighDPI` | `1` | Present at native pixel density |
 | `GameWidth`, `GameHeight` | `0` | Game resolution (≥ 1024×768, even width; `0` = follow window) |
@@ -146,7 +149,8 @@ iOS, Fullscreen and file dialogs are omitted).
 | `[Debug] UpdateRate` | `60` | Simulated window blit rate (`60`–`120` Hz) |
 | `[Window] Width`, `Height` | `0` | Last windowed size (rewritten on exit) |
 
-Unknown keys or sections are fatal on startup.
+Unknown keys or sections are fatal on startup. Invalid `[NewGame]` rates are
+not: both are reset to their defaults and the file is rewritten.
 
 ## Debugging and known gaps
 

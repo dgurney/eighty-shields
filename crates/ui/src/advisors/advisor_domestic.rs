@@ -4,6 +4,7 @@
 //! tests, and the players' incomes and costs it shows.
 
 use civ3_base::FixedString;
+use civ3_base::x86::bit;
 use civ3_engine::drawing::{DrawingFont, DrawingFontRef};
 use civ3_engine::feedback::{feedback_on, feedback_play, feedback_stop};
 use civ3_engine::flc::{Sprite, SpriteRef};
@@ -2101,11 +2102,21 @@ fn ruler_title(cx: &mut UiCx<'_>) -> Vec<u8> {
 	leader_title(&mut cx.rules(), government, gender).to_vec()
 }
 
+/// The player's rate moved (`move_rate`), the sound of the change, and the
+/// screen refreshed outside a network game.
+fn set_rate(cx: &mut UiCx<'_>, id: WindowId, delta: i32, science: bool) {
+	let effect = if delta < 1 { 0x1f } else { 0x20 };
+	move_rate(cx, delta, science);
+	sound(cx, effect);
+	if !is_multiplayer(cx.gs) {
+		dispatch::refresh(cx, id);
+	}
+}
+
 /// The player's science or luxury rate moved by `delta` tenths, within its
 /// government's cap and the ten: down, into the taxes; up, the other two
-/// lowered to fit. In a network game the change is sent instead. The
-/// sound of the change, and the screen refreshed outside a network game.
-fn set_rate(cx: &mut UiCx<'_>, id: WindowId, delta: i32, science: bool) {
+/// lowered to fit. In a network game the change is sent instead.
+fn move_rate(cx: &mut UiCx<'_>, delta: i32, science: bool) {
 	let mut delta = delta;
 	let me = |cx: &UiCx<'_>| screen_player(cx);
 	let economy = |cx: &mut UiCx<'_>| {
@@ -2116,7 +2127,6 @@ fn set_rate(cx: &mut UiCx<'_>, id: WindowId, delta: i32, science: bool) {
 	let government = cx.gs.players[me(cx) as usize].government;
 	let cap = scenario::government(cx.gs, government).rate_cap;
 	let network = is_multiplayer(cx.gs);
-	let effect;
 	if delta < 1 {
 		let down = if -delta != now && now <= -delta {
 			now
@@ -2131,7 +2141,6 @@ fn set_rate(cx: &mut UiCx<'_>, id: WindowId, delta: i32, science: bool) {
 			cx.gs.players[me(cx) as usize].tax_rate += down;
 			economy(cx);
 		}
-		effect = 0x1f;
 	} else {
 		if cap < now + delta {
 			delta = cap - now;
@@ -2160,12 +2169,63 @@ fn set_rate(cx: &mut UiCx<'_>, id: WindowId, delta: i32, science: bool) {
 				economy(cx);
 			}
 		}
-		effect = 0x20;
 	}
-	sound(cx, effect);
-	if !is_multiplayer(cx.gs) {
-		dispatch::refresh(cx, id);
+}
+
+/// civ3remaster.ini's starting rates taken by the screen player, where its
+/// first turn of a new game is played on this machine: science moved, then
+/// luxury, as the sliders move them, to what its government's cap leaves of
+/// them (`start_rates_within`). The defaults, the game's own starting
+/// rates, move nothing. New code with no original address.
+pub fn take_start_rates(cx: &mut UiCx<'_>) {
+	let me = bit(screen_player(cx));
+	if cx.ui.start_rates_pending & me == 0 {
+		return;
 	}
+	cx.ui.start_rates_pending &= !me;
+	let config = civ3_io::config::current();
+	let defaults = civ3_io::config::Config::default();
+	if (config.start_science, config.start_luxury)
+		== (defaults.start_science, defaults.start_luxury)
+	{
+		return;
+	}
+	let p = screen_player(cx) as usize;
+	let government = cx.gs.players[p].government;
+	let cap = scenario::government(cx.gs, government).rate_cap;
+	let (science, luxury) =
+		start_rates_within(cap, config.start_science / 10, config.start_luxury / 10);
+	let science = science - cx.gs.players[p].science_rate;
+	if science != 0 {
+		move_rate(cx, science, true);
+	}
+	// A network game's move applies only when its message comes back, but a
+	// new player's luxury is too low for the science's move to lower it.
+	let luxury = luxury - cx.gs.players[p].luxury_rate;
+	if luxury != 0 {
+		move_rate(cx, luxury, false);
+	}
+}
+
+/// The science and luxury, in tenths, that a cap of `cap` leaves of the
+/// starting rates asked for, as limit_rates leaves rates at the start of a
+/// turn: each held to the cap, then taxes, science and luxury raised in
+/// turn, each to the cap, until the three make the whole. Lowering a
+/// slider puts the difference into taxes whatever their cap, so moving
+/// straight to the rates asked for could start the first turn with taxes
+/// over the cap, whose income the next turn would collect before
+/// limit_rates takes them down.
+fn start_rates_within(cap: i32, science: i32, luxury: i32) -> (i32, i32) {
+	let mut rates = [10 - science - luxury, science, luxury].map(|rate| rate.min(cap));
+	let mut sum: i32 = rates.iter().sum();
+	while sum < 10 {
+		let Some(rate) = rates.iter_mut().find(|rate| **rate < cap) else {
+			break;
+		};
+		*rate += 1;
+		sum += 1;
+	}
+	(rates[1], rates[2])
 }
 
 /// The player's science rate, or its luxury rate.
@@ -2298,6 +2358,22 @@ mod tests {
 		assert_eq!(rate_at(0x23b + 16 * 4, 16), 4);
 		assert_eq!(rate_at(0x23b + 17 * 4 + 16, 17), 4);
 		assert_eq!(rate_at(0x23b + 16 * 30, 16), 10);
+	}
+
+	#[test]
+	fn start_rates_within_the_cap() {
+		// The stock rules' cap of the whole: as asked.
+		assert_eq!(start_rates_within(10, 8, 1), (8, 1));
+		assert_eq!(start_rates_within(10, 0, 0), (0, 0));
+		assert_eq!(start_rates_within(10, 0, 10), (0, 10));
+		// Science over the cap, which taxes take the rest of.
+		assert_eq!(start_rates_within(6, 8, 1), (6, 1));
+		// Taxes over the cap, which science takes the rest of.
+		assert_eq!(start_rates_within(6, 2, 0), (4, 0));
+		// Both, then luxury too: at most 40% each.
+		assert_eq!(start_rates_within(4, 8, 1), (4, 2));
+		// No three rates of the cap make the whole: all at the cap.
+		assert_eq!(start_rates_within(3, 8, 1), (3, 3));
 	}
 
 	#[test]

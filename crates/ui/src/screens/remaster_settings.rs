@@ -1,10 +1,12 @@
 //! The Remaster Settings popup (`crate::remaster_settings`). New code
 //! with no original address: it lets the player adjust the remaster
-//! settings (Fullscreen, UI Scale, Skip Intro Movie) from a Civ3-styled
-//! popup and saves them to civ3remaster.ini, along with conquests.ini's
-//! WindowsFileBox, which the game reads but has no control for. A host
-//! that is only ever fullscreen, or has no file dialogs (iOS), leaves out
-//! the box it can't honour.
+//! settings (a new game's starting science and luxuries, Fullscreen, UI
+//! Scale, Skip Intro Movie) from a Civ3-styled popup and saves them to
+//! civ3remaster.ini, along with conquests.ini's WindowsFileBox, which the
+//! game reads but has no control for. A host that is only ever fullscreen,
+//! or has no file dialogs (iOS), leaves out the box it can't honour. The
+//! starting rates keep within the whole as the domestic advisor's sliders
+//! do: one raised past it lowers the other.
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::{str_mouseoverleft, str_windows_file_box};
@@ -76,6 +78,18 @@ const box_labels: [&[u8]; box_count] = [
 	b"Native Load/Save Dialog",
 ];
 
+// The starting rates' choices: 0% to 100%, a choice per tenth.
+const rate_choices: i32 = 11;
+const rates_whole: i32 = rate_choices - 1;
+
+/// What a picker of the popup sets.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PickerSetting {
+	Scale,
+	Science,
+	Luxury,
+}
+
 /// A choice of the UI scale: its value (0 for the desktop's) and its label.
 #[derive(Clone, Debug, Default)]
 pub struct ScaleOption {
@@ -104,12 +118,14 @@ impl Row {
 	}
 }
 
-/// `civ3::ui::RemasterSettingsDialog`: the popup's form, its scale's
-/// picker and its two buttons, the choices and the rows they are laid out
-/// in.
+/// `civ3::ui::RemasterSettingsDialog`: the popup's form, its pickers (the
+/// starting rates' and the scale's) and its two buttons, the choices and the
+/// rows they are laid out in. The rates' choices are in tenths.
 #[derive(Clone, Debug)]
 pub struct RemasterSettingsDialog {
 	pub form: Form,
+	pub science_picker: PickerRef,
+	pub luxury_picker: PickerRef,
 	pub scale_picker: PickerRef,
 	pub ok_button: Embedded<Button>,
 	pub cancel_button: Embedded<Button>,
@@ -119,10 +135,15 @@ pub struct RemasterSettingsDialog {
 	pub file_dialog_was: bool,
 	pub scale_fixed: bool,
 	pub game_display: bool,
+	pub science_choice: i32,
+	pub luxury_choice: i32,
 	pub scale_choice: i32,
 	pub hovered_box: i32,
 	pub accepted: bool,
 	pub box_rows: [Row; box_count],
+	pub science_row: Row,
+	pub luxury_row: Row,
+	pub rates_note_y: i32,
 	pub scale_row: Row,
 	pub scale_note_y: i32,
 	pub button_y: i32,
@@ -130,12 +151,12 @@ pub struct RemasterSettingsDialog {
 }
 
 /// `civ3::ui::RemasterPicker`, the remaster's settings dialog's picker
-/// (`crate::picker`): the dialog it tells of a choice, and whether the
-/// choice goes to the dialog's scale.
+/// (`crate::picker`): the dialog it tells of a choice, and the setting the
+/// choice goes to.
 #[derive(Clone, Debug, Default)]
 pub struct RemasterPicker {
 	pub owner: Option<WindowId>,
-	pub target: bool,
+	pub setting: Option<PickerSetting>,
 }
 
 fn dialog<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a RemasterSettingsDialog {
@@ -157,8 +178,19 @@ fn font(cx: &UiCx<'_>, size: i32) -> DrawingFontRef {
 	font_get(cx, size, 0).expect("the interface's fonts are made")
 }
 
-fn drop_height(cx: &UiCx<'_>, id: WindowId) -> i32 {
-	26 + 19 * dialog(cx, id).scale_options.len() as i32
+/// A picker's height with its list dropped: its field's, a row of the
+/// list's font per choice, and the list's margins.
+fn drop_height(cx: &UiCx<'_>, choices: i32) -> i32 {
+	26 + cx.es.fonts[font(cx, 14)].line_height * choices
+}
+
+fn scale_drop_height(cx: &UiCx<'_>, id: WindowId) -> i32 {
+	drop_height(cx, dialog(cx, id).scale_options.len() as i32)
+}
+
+fn pickers(cx: &UiCx<'_>, id: WindowId) -> [PickerRef; 3] {
+	let d = dialog(cx, id);
+	[d.science_picker, d.luxury_picker, d.scale_picker]
 }
 
 fn box_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
@@ -178,16 +210,24 @@ fn box_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	-1
 }
 
+fn open_picker(cx: &UiCx<'_>, id: WindowId) -> Option<PickerRef> {
+	pickers(cx, id)
+		.into_iter()
+		.find(|&picker| cx.ui.windows.pickers[picker].picker.flags & Picker::open != 0)
+}
+
 fn picker_open(cx: &UiCx<'_>, id: WindowId) -> bool {
-	let picker = dialog(cx, id).scale_picker;
-	cx.ui.windows.pickers[picker].picker.flags & Picker::open != 0
+	open_picker(cx, id).is_some()
 }
 
 fn close_picker(cx: &mut UiCx<'_>, id: WindowId) {
-	if picker_open(cx, id) {
-		let picker = dialog(cx, id).scale_picker;
+	if let Some(picker) = open_picker(cx, id) {
 		Picker::close(cx, picker);
 	}
+}
+
+fn rate_label(tenths: i32) -> Vec<u8> {
+	format!("{}%", tenths * 10).into_bytes()
 }
 
 impl RemasterSettingsDialog {
@@ -199,9 +239,19 @@ impl RemasterSettingsDialog {
 		let picker_h = picker_field_height(cx);
 		let note_line = cx.es.fonts[font(cx, 12)].line_height;
 		let ok_h = cx.es.sprites[cx.ui.ok_button_sprites[0]].height;
-		let drop_h = drop_height(cx, id);
+		let scale_drop_h = scale_drop_height(cx, id);
+		let rates_drop_h = drop_height(cx, rate_choices);
 		let d = dialog_mut(cx, id);
 		let mut y = pad_top;
+		let mut next = |h: i32| {
+			let row = Row { y, h };
+			y += h + row_gap;
+			row
+		};
+		d.science_row = next(picker_h);
+		d.luxury_row = next(picker_h);
+		d.rates_note_y = d.luxury_row.y + d.luxury_row.h + note_gap;
+		y = d.rates_note_y + note_line + row_gap;
 		let mut next = |h: i32| {
 			let row = Row { y, h };
 			y += h + row_gap;
@@ -226,10 +276,16 @@ impl RemasterSettingsDialog {
 		}
 		d.button_y = y - row_gap + buttons_gap;
 		d.client_h = d.button_y + ok_h + pad_bottom;
-		// The scale's list drops inside the popup, which clips it: with few
-		// rows (a host that hides some boxes) the popup grows to hold it,
-		// its buttons kept at the bottom.
-		let list_bottom = d.scale_row.centred(picker_h) + drop_h + pad_bottom;
+		// The pickers' lists drop inside the popup, which clips them: the
+		// popup grows to hold the lowest, its buttons kept at the bottom.
+		let list_bottom = [
+			(d.science_row, rates_drop_h),
+			(d.luxury_row, rates_drop_h),
+			(d.scale_row, scale_drop_h),
+		]
+		.into_iter()
+		.map(|(row, drop_h)| row.centred(picker_h) + drop_h + pad_bottom)
+		.fold(0, i32::max);
 		if d.client_h < list_bottom {
 			d.button_y += list_bottom - d.client_h;
 			d.client_h = list_bottom;
@@ -247,6 +303,8 @@ impl RemasterSettingsDialog {
 		d.checked[skip_intro_box] = cfg.skip_intro;
 		d.file_dialog_was = file_dialog_was;
 		d.checked[file_dialog_box] = d.file_dialog_was;
+		d.science_choice = cfg.start_science / 10;
+		d.luxury_choice = cfg.start_luxury / 10;
 		d.game_display = civ3_io::config::game_chooses_display();
 		d.scale_fixed = d.game_display || (cfg.game_width > 0 && cfg.game_height > 0);
 		d.scale_options = [
@@ -279,11 +337,27 @@ impl RemasterSettingsDialog {
 		}
 	}
 
-	fn setup_scale_picker(cx: &mut UiCx<'_>, id: WindowId) {
-		let picker = dialog(cx, id).scale_picker;
+	/// A picker made at its row, beside its label, with its choices, given
+	/// the setting it sets; muted and disabled where `enabled` is not.
+	fn setup_picker(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		setting: PickerSetting,
+		labels: &[Vec<u8>],
+		row: Row,
+		enabled: bool,
+	) {
+		let picker = {
+			let d = dialog(cx, id);
+			match setting {
+				PickerSetting::Science => d.science_picker,
+				PickerSetting::Luxury => d.luxury_picker,
+				PickerSetting::Scale => d.scale_picker,
+			}
+		};
 		let own = picker_fields(cx, picker);
 		own.owner = Some(id);
-		own.target = true;
+		own.setting = Some(setting);
 		let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
 		let base = cx.ui.windows.part_mut::<ListBoxBase>(drop);
 		base.rows.clear_names(cx.es);
@@ -291,28 +365,68 @@ impl RemasterSettingsDialog {
 		let list = cx.ui.windows.part_mut::<ListBox>(drop);
 		list.top = 0;
 		list.lines = 0;
-		let labels: Vec<Vec<u8>> = dialog(cx, id)
+		for (i, label) in labels.iter().enumerate() {
+			Picker::add(cx, picker, Some(label), i as i32);
+		}
+		let drop_h = drop_height(cx, labels.len() as i32) as u32;
+		let f = font_get(cx, 14, 0);
+		cx.ui.windows.pickers[picker].picker.list_font = f;
+		let y = row.centred(picker_field_height(cx));
+		Picker::create(cx, picker, picker_x, y, picker_w, drop_h, Some(id), 0);
+		list_part_set_fonts(cx, drop, f, None, None);
+		let field = cx.ui.windows.pickers[picker].picker.field.id;
+		let es = &*cx.es;
+		let surface = &mut cx.ui.windows.part_mut::<Form>(field).surface;
+		surface.set_style0(
+			if enabled { color_ink } else { color_muted },
+			no_shadow,
+			2,
+			2,
+		);
+		surface.set_font(es, f, None, None, None);
+		Picker::enable(cx, picker, u8::from(enabled));
+		Picker::reset(cx, picker);
+	}
+
+	fn setup_pickers(cx: &mut UiCx<'_>, id: WindowId) {
+		let rates: Vec<Vec<u8>> = (0..rate_choices).map(rate_label).collect();
+		let (science_row, luxury_row, scale_row, fixed) = {
+			let d = dialog(cx, id);
+			(d.science_row, d.luxury_row, d.scale_row, d.scale_fixed)
+		};
+		let scales: Vec<Vec<u8>> = dialog(cx, id)
 			.scale_options
 			.iter()
 			.map(|o| o.label.clone())
 			.collect();
-		for (i, label) in labels.iter().enumerate() {
-			Picker::add(cx, picker, Some(label), i as i32);
+		let science = PickerSetting::Science;
+		RemasterSettingsDialog::setup_picker(cx, id, science, &rates, science_row, true);
+		let luxury = PickerSetting::Luxury;
+		RemasterSettingsDialog::setup_picker(cx, id, luxury, &rates, luxury_row, true);
+		let scale = PickerSetting::Scale;
+		RemasterSettingsDialog::setup_picker(cx, id, scale, &scales, scale_row, !fixed);
+	}
+
+	/// A starting rate chosen, in tenths: the other lowered where the two
+	/// would pass the whole, as the domestic advisor's sliders lower it, its
+	/// picker showing it.
+	fn choose_rate(cx: &mut UiCx<'_>, id: WindowId, science: bool, tenths: i32) {
+		let d = dialog_mut(cx, id);
+		let (chosen, other, other_picker) = if science {
+			(&mut d.science_choice, &mut d.luxury_choice, d.luxury_picker)
+		} else {
+			(
+				&mut d.luxury_choice,
+				&mut d.science_choice,
+				d.science_picker,
+			)
+		};
+		*chosen = tenths;
+		if *other + tenths > rates_whole {
+			*other = rates_whole - tenths;
+			let other = *other;
+			Picker::select(cx, other_picker, other);
 		}
-		let drop_h = drop_height(cx, id) as u32;
-		let f = font_get(cx, 14, 0);
-		cx.ui.windows.pickers[picker].picker.list_font = f;
-		let y = dialog(cx, id).scale_row.centred(picker_field_height(cx));
-		Picker::create(cx, picker, picker_x, y, picker_w, drop_h, Some(id), 0);
-		list_part_set_fonts(cx, drop, f, None, None);
-		let field = cx.ui.windows.pickers[picker].picker.field.id;
-		let fixed = dialog(cx, id).scale_fixed;
-		let es = &*cx.es;
-		let surface = &mut cx.ui.windows.part_mut::<Form>(field).surface;
-		surface.set_style0(if fixed { color_muted } else { color_ink }, no_shadow, 2, 2);
-		surface.set_font(es, f, None, None, None);
-		Picker::enable(cx, picker, u8::from(!fixed));
-		Picker::reset(cx, picker);
 	}
 
 	fn setup_icon_button(
@@ -380,7 +494,7 @@ impl RemasterSettingsDialog {
 		let sy = (cx.gs.scenario.screen_height - fh) / 2;
 		Window::r#move(cx, id, sx as u32, sy as u32);
 
-		RemasterSettingsDialog::setup_scale_picker(cx, id);
+		RemasterSettingsDialog::setup_pickers(cx, id);
 		let (ok, cancel) = (dialog(cx, id).ok_button.id, dialog(cx, id).cancel_button.id);
 		let ok_sprites = cx.ui.ok_button_sprites;
 		RemasterSettingsDialog::setup_icon_button(cx, id, ok, ok_sprites, cmd_ok, ok_x, b"OK");
@@ -397,14 +511,21 @@ impl RemasterSettingsDialog {
 
 		play_sound_effect(&mut cx.rules(), sound_popup_open);
 		window_open(cx, id, 0);
-		let (picker, choice) = (dialog(cx, id).scale_picker, dialog(cx, id).scale_choice);
-		Picker::select(cx, picker, choice);
+		let chosen = {
+			let d = dialog(cx, id);
+			[d.science_choice, d.luxury_choice, d.scale_choice]
+		};
+		for (picker, choice) in pickers(cx, id).into_iter().zip(chosen) {
+			Picker::select(cx, picker, choice);
+		}
 		dispatch::open(cx, ok, 0);
 		dispatch::open(cx, cancel, 0);
 		dispatch::run(cx, id, 0, None, None);
 
 		close_picker(cx, id);
-		Picker::close_field(cx, picker);
+		for picker in pickers(cx, id) {
+			Picker::close_field(cx, picker);
+		}
 		dispatch::reset(cx, ok);
 		dispatch::reset(cx, cancel);
 		Form::reset_form(cx, id);
@@ -422,6 +543,8 @@ impl RemasterSettingsDialog {
 			},
 			scale: d.scale_options[d.scale_choice as usize].value,
 			skip_intro: d.checked[skip_intro_box],
+			start_science: d.science_choice * 10,
+			start_luxury: d.luxury_choice * 10,
 		};
 		let (shown, checked, was) = (d.shown, d.checked, d.file_dialog_was);
 		civ3_io::config::save_remaster(next);
@@ -444,9 +567,9 @@ impl RemasterSettingsDialog {
 		1
 	}
 
-	/// `void paint()`, slot 0x58: the popup's background tiled, each box
-	/// shown and its label, and the scale's label and its note where it is
-	/// fixed.
+	/// `void paint()`, slot 0x58: the popup's background tiled, the
+	/// starting rates' labels and their note, each box shown and its label,
+	/// and the scale's label and its note where it is fixed.
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let drawing = cx.ui.windows.part::<Form>(id).surface.jgl_surface;
@@ -498,6 +621,23 @@ impl RemasterSettingsDialog {
 			draw_text(cx, body, color_ink, box_labels[i], label_x, y);
 		}
 		let d = dialog(cx, id);
+		let (science_row, luxury_row, rates_note_y) = (d.science_row, d.luxury_row, d.rates_note_y);
+		for (row, label) in [
+			(science_row, &b"Starting Science"[..]),
+			(luxury_row, b"Starting Luxuries"),
+		] {
+			let y = row.text_y(cx, body);
+			draw_text(cx, body, color_ink, label, pad_x, y);
+		}
+		draw_text(
+			cx,
+			note,
+			color_muted,
+			b"Taxes take the rest; the starting government's limit applies.",
+			pad_x,
+			rates_note_y,
+		);
+		let d = dialog(cx, id);
 		let (fixed, game_display, scale_row, note_y) =
 			(d.scale_fixed, d.game_display, d.scale_row, d.scale_note_y);
 		let y = scale_row.text_y(cx, body);
@@ -520,8 +660,8 @@ impl RemasterSettingsDialog {
 	}
 
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: the box under the
-	/// mouse lit, its sound as it comes onto one, while the scale's list is
-	/// closed.
+	/// mouse lit, its sound as it comes onto one, while no picker's list is
+	/// open.
 	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		if picker_open(cx, id) {
 			return;
@@ -545,8 +685,8 @@ impl RemasterSettingsDialog {
 		}
 	}
 
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: the
-	/// scale's open list closed, or the box under the mouse checked or not.
+	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: a
+	/// picker's open list closed, or the box under the mouse checked or not.
 	/// 0.
 	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		if picker_open(cx, id) {
@@ -582,7 +722,7 @@ impl RemasterSettingsDialog {
 	}
 
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: Escape closes
-	/// the scale's open list, else cancels; Return accepts. 1.
+	/// a picker's open list, else cancels; Return accepts. 1.
 	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
 		if key as u32 == key_escape {
 			if picker_open(cx, id) {
@@ -600,16 +740,18 @@ impl RemasterSettingsDialog {
 		1
 	}
 
-	/// Its constructor: its form's, then its members' (its scale's picker
-	/// and its buttons) and their initial values.
+	/// Its constructor: its form's, then its members' (its pickers and its
+	/// buttons) and their initial values.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		Form::construct(cx, id);
-		let (picker, ok, cancel) = {
+		let (ok, cancel) = {
 			let d = dialog(cx, id);
-			(d.scale_picker, d.ok_button.id, d.cancel_button.id)
+			(d.ok_button.id, d.cancel_button.id)
 		};
-		Picker::construct(cx, picker);
-		*picker_fields(cx, picker) = RemasterPicker::default();
+		for picker in pickers(cx, id) {
+			Picker::construct(cx, picker);
+			*picker_fields(cx, picker) = RemasterPicker::default();
+		}
 		Button::construct(cx, ok);
 		Button::construct(cx, cancel);
 		let d = dialog_mut(cx, id);
@@ -619,10 +761,15 @@ impl RemasterSettingsDialog {
 		d.file_dialog_was = false;
 		d.scale_fixed = false;
 		d.game_display = false;
+		d.science_choice = 0;
+		d.luxury_choice = 0;
 		d.scale_choice = 0;
 		d.hovered_box = -1;
 		d.accepted = false;
 		d.box_rows = [Row::default(); box_count];
+		d.science_row = Row::default();
+		d.luxury_row = Row::default();
+		d.rates_note_y = 0;
 		d.scale_row = Row::default();
 		d.scale_note_y = 0;
 		d.button_y = 0;
@@ -631,13 +778,15 @@ impl RemasterSettingsDialog {
 
 	/// Its destructor: its members', the last first, then its form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		let (picker, ok, cancel) = {
+		let (ok, cancel) = {
 			let d = dialog(cx, id);
-			(d.scale_picker, d.ok_button.id, d.cancel_button.id)
+			(d.ok_button.id, d.cancel_button.id)
 		};
 		Button::destruct(cx, cancel);
 		Button::destruct(cx, ok);
-		Picker::destruct(cx, picker);
+		for picker in pickers(cx, id).into_iter().rev() {
+			Picker::destruct(cx, picker);
+		}
 		dialog_mut(cx, id).scale_options = Vec::new();
 		Form::destruct(cx, id);
 	}
@@ -647,11 +796,16 @@ impl WindowClass for RemasterSettingsDialog {
 	const CLASS: ClassId = ClassId::RemasterSettingsDialog;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		let form = Form::zeroed(windows, es);
-		let scale_picker = windows.make_picker(es, PickerClass::RemasterPicker(Box::default()));
+		let mut picker = || windows.make_picker(es, PickerClass::RemasterPicker(Box::default()));
+		let science_picker = picker();
+		let luxury_picker = picker();
+		let scale_picker = picker();
 		let ok_button = windows.make::<Button>(es);
 		let cancel_button = windows.make::<Button>(es);
 		Self {
 			form,
+			science_picker,
+			luxury_picker,
 			scale_picker,
 			ok_button,
 			cancel_button,
@@ -661,10 +815,15 @@ impl WindowClass for RemasterSettingsDialog {
 			file_dialog_was: false,
 			scale_fixed: false,
 			game_display: false,
+			science_choice: 0,
+			luxury_choice: 0,
 			scale_choice: 0,
 			hovered_box: 0,
 			accepted: false,
 			box_rows: [Row::default(); box_count],
+			science_row: Row::default(),
+			luxury_row: Row::default(),
+			rates_note_y: 0,
 			scale_row: Row::default(),
 			scale_note_y: 0,
 			button_y: 0,
@@ -690,16 +849,24 @@ impl RemasterPicker {
 		Picker::open_with_sound(cx, picker)
 	}
 
-	/// Its choice (slot 8): the scale's choice kept where one is chosen,
+	/// Its choice (slot 8): its setting's choice kept where one is chosen,
 	/// the choice's sound, and the popup redrawn.
 	pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
 		let chosen = cx.ui.windows.pickers[picker].picker.chosen;
 		let own = picker_fields(cx, picker).clone();
 		if chosen >= 0
-			&& own.target
+			&& let Some(setting) = own.setting
 			&& let Some(owner) = own.owner
 		{
-			dialog_mut(cx, owner).scale_choice = chosen;
+			match setting {
+				PickerSetting::Scale => dialog_mut(cx, owner).scale_choice = chosen,
+				PickerSetting::Science => {
+					RemasterSettingsDialog::choose_rate(cx, owner, true, chosen)
+				}
+				PickerSetting::Luxury => {
+					RemasterSettingsDialog::choose_rate(cx, owner, false, chosen)
+				}
+			}
 		}
 		play_sound_effect(&mut cx.rules(), sound_pick);
 		let owner = own

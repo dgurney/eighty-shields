@@ -427,6 +427,7 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 				cx.ui.select_unit(cx.gs, cx.es, None, 0);
 				cx.ui.set_turn_waiting(false);
 				cx.ui.set_loading(true);
+				cx.ui.set_start_rates_pending(0);
 				cx.ui.progress(cx.gs, cx.es, 1, b"");
 				if serialize_game_data(cx, &mut view[records..], false) == 0 {
 					r = load::bad_records;
