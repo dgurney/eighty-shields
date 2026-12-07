@@ -21,7 +21,7 @@ pub struct Experience {
 }
 
 impl Experience {
-	pub const tag: u32 = fourcc(b"EXPR");
+	pub const TAG: u32 = fourcc(b"EXPR");
 
 	/// The name, then the numbers as one group. Returns fseek's result.
 	pub fn read(&mut self, file: &mut CrtFile) -> i32 {

@@ -28,72 +28,72 @@ use crate::engine::window::window_helpers::reset_clip;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_credits_art_dir: &[u8] = b"art\\credits\\";
-	pub const str_credits_background: &[u8] = b"art\\Credits\\credits_BACKGROUND.pcx";
-	pub const str_credits_bink: &[u8] = b"art\\Credits\\bink64.pcx";
-	pub const str_credits_complete_back: &[u8] = b"art\\Credits\\Complete_Credit_Back.pcx";
-	pub const str_credits_file: &[u8] = b"Text\\complete_credits.txt";
-	pub const str_credits_mss: &[u8] = b"art\\Credits\\mss64.pcx";
-	pub const str_credits_section: &[u8] = b"CREDITS";
-	pub const str_credits_xcredit: &[u8] = b"XCREDIT";
+	pub const STR_CREDITS_ART_DIR: &[u8] = b"art\\credits\\";
+	pub const STR_CREDITS_BACKGROUND: &[u8] = b"art\\Credits\\credits_BACKGROUND.pcx";
+	pub const STR_CREDITS_BINK: &[u8] = b"art\\Credits\\bink64.pcx";
+	pub const STR_CREDITS_COMPLETE_BACK: &[u8] = b"art\\Credits\\Complete_Credit_Back.pcx";
+	pub const STR_CREDITS_FILE: &[u8] = b"Text\\complete_credits.txt";
+	pub const STR_CREDITS_MSS: &[u8] = b"art\\Credits\\mss64.pcx";
+	pub const STR_CREDITS_SECTION: &[u8] = b"CREDITS";
+	pub const STR_CREDITS_XCREDIT: &[u8] = b"XCREDIT";
 }
 use source_literals::*;
 
-const first_scrolled: i32 = 0x54;
+const FIRST_SCROLLED: i32 = 0x54;
 
 /// The stages (Credits::stage).
-const pictures: i32 = 1;
-const scroll_start: i32 = 2;
-const scroll: i32 = 3;
-const background_fade: i32 = 4;
+const PICTURES: i32 = 1;
+const SCROLL_START: i32 = 2;
+const SCROLL: i32 = 3;
+const BACKGROUND_FADE: i32 = 4;
 /// The screen's size, which the scroll is laid out in.
-const screen_w: i32 = 0x400;
-const screen_h: i32 = 0x300;
+const SCREEN_W: i32 = 0x400;
+const SCREEN_H: i32 = 0x300;
 /// The pictures' stage: its wait before the first entry, each entry's time
 /// and its fade's (all ms), and where each side's picture and lines are.
-const first_wait: i32 = 0x800;
-const entry_time: i32 = 0x1400;
-const fade_time: i32 = 0x800;
-const crossfade_end: i32 = 0x1c00;
-const left_x: i32 = 0x8b;
-const left_y: i32 = 0x78;
-const right_x: i32 = 0x2a7;
-const right_y: i32 = 0x199;
+const FIRST_WAIT: i32 = 0x800;
+const ENTRY_TIME: i32 = 0x1400;
+const FADE_TIME: i32 = 0x800;
+const CROSSFADE_END: i32 = 0x1c00;
+const LEFT_X: i32 = 0x8b;
+const LEFT_Y: i32 = 0x78;
+const RIGHT_X: i32 = 0x2a7;
+const RIGHT_Y: i32 = 0x199;
 /// The lines: the first at the far side's x, and its two lines' y.
-const text_left_x: i32 = 0x153;
-const text_right_x: i32 = 0x2a7;
-const text_y: i32 = 0xb4;
-const text_second_y: i32 = 0xe6;
-const text_side_step: i32 = 0x121;
+const TEXT_LEFT_X: i32 = 0x153;
+const TEXT_RIGHT_X: i32 = 0x2a7;
+const TEXT_Y: i32 = 0xb4;
+const TEXT_SECOND_Y: i32 = 0xe6;
+const TEXT_SIDE_STEP: i32 = 0x121;
 /// The fonts: the scroll's, an entry's first line's and its second's
 /// (font_get's sizes).
-const scroll_font: u32 = 0x18;
-const first_font: u32 = 0x24;
-const second_font: u32 = 0x14;
+const SCROLL_FONT: u32 = 0x18;
+const FIRST_FONT: u32 = 0x24;
+const SECOND_FONT: u32 = 0x14;
 /// The fade's step (ms) and its share's step; the whole share.
-const step_ms: u32 = 0x50;
-const fade_step: f64 = 0.0625;
-const opaque: f64 = 1.0;
+const STEP_MS: u32 = 0x50;
+const FADE_STEP: f64 = 0.0625;
+const OPAQUE: f64 = 1.0;
 /// A share of the fade by the ms (1/2048), the grey's level by them
 /// (255/2048), and its level by a share.
-const per_ms: f64 = 0.00048828125;
-const grey_per_ms: f64 = 0.12451171875;
-const grey_per_share: f64 = 255.0;
+const PER_MS: f64 = 0.00048828125;
+const GREY_PER_MS: f64 = 0.12451171875;
+const GREY_PER_SHARE: f64 = 255.0;
 /// The grey's levels too dark to draw the lines in.
-const darkest: u8 = 0xf;
+const DARKEST: u8 = 0xf;
 /// The scroll's clip: the screen but 0x32 at the left and 0x34 at the
 /// right.
-const clip_left: i32 = 0x32;
-const clip_right: i32 = 0x3cc;
+const CLIP_LEFT: i32 = 0x32;
+const CLIP_RIGHT: i32 = 0x3cc;
 /// White, and the empty grey, in RGB555 (the original asks jgl's
 /// IsRGB565, which these colours take its 0 for; the clear's black it
 /// pushes whatever the answer, 0x004f85b5).
-const white: u32 = 0x80007fff;
-const black: u32 = 0x80000000;
-const none: u32 = 0xffffffff;
+const WHITE: u32 = 0x80007fff;
+const BLACK: u32 = 0x80000000;
+const NONE: u32 = 0xffffffff;
 /// The sprites' indexes of the lines' logos (Credits::sprites).
-const bink_logo: usize = 1;
-const mss_logo: usize = 2;
+const BINK_LOGO: usize = 1;
+const MSS_LOGO: usize = 2;
 
 /// A grey of `level` (0 to 255) in RGB555.
 fn grey(level: u8) -> u32 {
@@ -165,7 +165,7 @@ fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<DrawingFontRef>) {
 }
 
 fn colour(cx: &mut UiCx<'_>, id: WindowId, value: u32) {
-	SurfaceAt::Form(id).get(cx).set_style0(value, none, 2, 2);
+	SurfaceAt::Form(id).get(cx).set_style0(value, NONE, 2, 2);
 }
 
 /// The place of an entry in the pictures' list (Credits::entries), the
@@ -228,9 +228,9 @@ fn draw_entry(cx: &mut UiCx<'_>, id: WindowId, at: EntryAt, x: i32, y: i32) {
 impl Credits {
 	/// The screen's vtables, as its destructor writes them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(credits_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CREDITS_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(credits_part_vtable),
+			vtable: civ3_base::vtable!(CREDITS_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -255,19 +255,19 @@ impl Credits {
 		}
 		let c = credits_mut(cx, id);
 		c.count = 0;
-		c.scrolled = first_scrolled;
+		c.scrolled = FIRST_SCROLLED;
 	}
 
 	/// (0x004f7670) Its form in the middle of the screen, its scroll's
 	/// font and line height, and its close button.
 	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) {
-		let y = (cx.gs.scenario.screen_height as u32).wrapping_sub(screen_h as u32) as i32 / 2;
-		let x = (cx.gs.scenario.screen_width as u32).wrapping_sub(screen_w as u32) as i32 / 2;
-		Form::create(cx, id, x, y, screen_w, screen_h, None, 0, None, None, None);
+		let y = (cx.gs.scenario.screen_height as u32).wrapping_sub(SCREEN_H as u32) as i32 / 2;
+		let x = (cx.gs.scenario.screen_width as u32).wrapping_sub(SCREEN_W as u32) as i32 / 2;
+		Form::create(cx, id, x, y, SCREEN_W, SCREEN_H, None, 0, None, None, None);
 		let c = credits_mut(cx, id);
-		c.scrolled = first_scrolled;
+		c.scrolled = FIRST_SCROLLED;
 		c.ticked = 0;
-		let font = font_get(cx, scroll_font as i32, 0);
+		let font = font_get(cx, SCROLL_FONT as i32, 0);
 		credits_mut(cx, id).scroll_font = font;
 		let f = &cx.es.fonts[font.expect("the font table has the scroll's font")];
 		let extra = f.extra_height;
@@ -285,7 +285,7 @@ impl Credits {
 			b.images[k] = Some(sprites[k]);
 		}
 		cx.es.temp_str.data_mut()[0] = 0;
-		let exit = label_text(cx, civ3_game::labels::exit_word);
+		let exit = label_text(cx, civ3_game::labels::EXIT_WORD);
 		cx.es.temp_str.assign(cstr::view(&exit));
 		let tip = cx.es.temp_str.view().to_vec();
 		Button::set_tooltip(cx, button, Some(&tip));
@@ -329,22 +329,22 @@ impl Credits {
 		c.entries = None;
 		Credits::free(cx, id);
 
-		read_pcx(cx, &mut surf, str_credits_complete_back);
+		read_pcx(cx, &mut surf, STR_CREDITS_COMPLETE_BACK);
 		let back = credits(cx, id).sprite_1498.0;
-		copy_from(cx, back, &mut surf, 0, 0, screen_w, screen_h, 1, 1);
+		copy_from(cx, back, &mut surf, 0, 0, SCREEN_W, SCREEN_H, 1, 1);
 
-		read_pcx(cx, &mut surf, str_credits_background);
+		read_pcx(cx, &mut surf, STR_CREDITS_BACKGROUND);
 		if credits(cx, id).sprites[0].is_none() {
 			let sprite = cx.es.sprites.insert(Sprite::new());
 			credits_mut(cx, id).sprites[0] = Some(sprite);
-			copy_from(cx, sprite, &mut surf, 0, 0, screen_w, screen_h, 1, 1);
+			copy_from(cx, sprite, &mut surf, 0, 0, SCREEN_W, SCREEN_H, 1, 1);
 		}
 
-		load_logo(cx, &mut surf, bink_logo, str_credits_bink);
-		load_logo(cx, &mut surf, mss_logo, str_credits_mss);
+		load_logo(cx, &mut surf, BINK_LOGO, STR_CREDITS_BINK);
+		load_logo(cx, &mut surf, MSS_LOGO, STR_CREDITS_MSS);
 
-		let xcredit_path = Art::resolve(cx, str_credits_file);
-		if !text_open(cx.es, Some(&xcredit_path), Some(str_credits_xcredit)) {
+		let xcredit_path = Art::resolve(cx, STR_CREDITS_FILE);
+		if !text_open(cx.es, Some(&xcredit_path), Some(STR_CREDITS_XCREDIT)) {
 			let mut tail: Option<EntryAt> = None;
 			loop {
 				// A section that runs to the file's end ends there, where
@@ -372,7 +372,7 @@ impl Credits {
 				let art_name = &rest[second_sep + 1..];
 
 				cx.es.temp_str.data_mut()[0] = 0;
-				cx.es.temp_str.assign(str_credits_art_dir);
+				cx.es.temp_str.assign(STR_CREDITS_ART_DIR);
 				cx.es.temp_str.append(art_name);
 				let name = cx.es.temp_str.view().to_vec();
 				read_pcx(cx, &mut surf, &name);
@@ -401,8 +401,8 @@ impl Credits {
 
 		surf.release_surface(cx.es);
 
-		let credits_path = Art::resolve(cx, str_credits_file);
-		if !text_open(cx.es, Some(&credits_path), Some(str_credits_section)) {
+		let credits_path = Art::resolve(cx, STR_CREDITS_FILE);
+		if !text_open(cx.es, Some(&credits_path), Some(STR_CREDITS_SECTION)) {
 			credits_mut(cx, id).max_line_width = 0;
 			loop {
 				// The section's end without its '#' ends it at the file's
@@ -451,15 +451,15 @@ impl Credits {
 		let times = |ms: i32, by: f64| f64::from(ms) * by;
 		let level = |v: f64| ftol(v) as u8;
 
-		let f = font(cx, scroll_font);
+		let f = font(cx, SCROLL_FONT);
 		set_font(cx, id, f);
-		colour(cx, id, white);
+		colour(cx, id, WHITE);
 		let back = credits(cx, id).sprite_1498.0;
-		if credits(cx, id).stage == scroll {
+		if credits(cx, id).stage == SCROLL {
 			draw_sprite(cx, back, at, 0, 0, None);
 		}
 		// The first line shown and its y: those scrolled off the top gone.
-		let mut y = screen_h - credits(cx, id).scrolled;
+		let mut y = SCREEN_H - credits(cx, id).scrolled;
 		let line_height = credits(cx, id).line_height;
 		let mut first = 0;
 		if y <= 0u32.wrapping_sub(line_height as u32) as i32 {
@@ -470,14 +470,14 @@ impl Credits {
 			y %= line_height;
 		}
 
-		if credits(cx, id).stage == pictures {
+		if credits(cx, id).stage == PICTURES {
 			draw_sprite(cx, back, at, 0, 0, None);
 			let end_pictures = |cx: &mut UiCx<'_>| {
 				let c = credits_mut(cx, id);
-				c.stage = scroll_start;
+				c.stage = SCROLL_START;
 				c.started = milliseconds();
 			};
-			if milliseconds().wrapping_sub(credits(cx, id).started) <= first_wait as u32 {
+			if milliseconds().wrapping_sub(credits(cx, id).started) <= FIRST_WAIT as u32 {
 				return;
 			}
 			let mut entry = credits(cx, id).entries.is_some().then_some(0);
@@ -495,13 +495,13 @@ impl Credits {
 			let shown = credits(cx, id).entry_shown;
 			let started = credits(cx, id).started;
 			let mut t = milliseconds().wrapping_add(
-				0u32.wrapping_sub(first_wait as u32)
-					.wrapping_sub((shown as u32).wrapping_mul(entry_time as u32))
+				0u32.wrapping_sub(FIRST_WAIT as u32)
+					.wrapping_sub((shown as u32).wrapping_mul(ENTRY_TIME as u32))
 					.wrapping_sub(started),
 			) as i32;
-			if t > crossfade_end {
+			if t > CROSSFADE_END {
 				let next = next_entry(cx, id, e);
-				t -= entry_time;
+				t -= ENTRY_TIME;
 				credits_mut(cx, id).entry_shown = shown + 1;
 				let Some(next) = next else {
 					return end_pictures(cx);
@@ -514,8 +514,8 @@ impl Credits {
 			// beside a picture at the right.
 			let lines = |cx: &mut UiCx<'_>, e: EntryAt, near: bool| {
 				let left = odd(cx) == near;
-				let x = if left { text_left_x } else { text_right_x };
-				let first_line_font = font(cx, first_font);
+				let x = if left { TEXT_LEFT_X } else { TEXT_RIGHT_X };
+				let first_line_font = font(cx, FIRST_FONT);
 				let text = entry_at(cx, id, e).first_line.view().to_vec();
 				Surface::draw_text_centered_at_with_font(
 					cx,
@@ -523,16 +523,16 @@ impl Credits {
 					first_line_font,
 					&text,
 					x as u32,
-					(text_y + if left { text_side_step } else { 0 }) as u32,
+					(TEXT_Y + if left { TEXT_SIDE_STEP } else { 0 }) as u32,
 					text.len() as i32,
 				);
 				let second_left = odd(cx) == near;
 				let second_x = if second_left {
-					text_left_x
+					TEXT_LEFT_X
 				} else {
-					text_right_x
+					TEXT_RIGHT_X
 				};
-				let second = font(cx, second_font);
+				let second = font(cx, SECOND_FONT);
 				let line = entry_at(cx, id, e).second_line.view().to_vec();
 				Surface::draw_text_centered_at_with_font(
 					cx,
@@ -540,36 +540,36 @@ impl Credits {
 					second,
 					&line,
 					second_x as u32,
-					(text_second_y + if second_left { text_side_step } else { 0 }) as u32,
+					(TEXT_SECOND_Y + if second_left { TEXT_SIDE_STEP } else { 0 }) as u32,
 					line.len() as i32,
 				);
 			};
-			let side_x = |right: bool| if right { right_x } else { left_x };
-			let side_y = |right: bool| if right { right_y } else { left_y };
-			if t < fade_time {
+			let side_x = |right: bool| if right { RIGHT_X } else { LEFT_X };
+			let side_y = |right: bool| if right { RIGHT_Y } else { LEFT_Y };
+			if t < FADE_TIME {
 				// Faded in, at the left whichever entry it is.
-				draw_entry_tinted(cx, id, e, left_x, left_y, float_bits(times(t, per_ms)));
-				let g = level(times(t, grey_per_ms));
-				if g <= darkest {
+				draw_entry_tinted(cx, id, e, LEFT_X, LEFT_Y, float_bits(times(t, PER_MS)));
+				let g = level(times(t, GREY_PER_MS));
+				if g <= DARKEST {
 					return;
 				}
 				colour(cx, id, grey(g));
 				lines(cx, e, true);
 				return;
 			}
-			if t < entry_time {
+			if t < ENTRY_TIME {
 				let right = odd(cx);
 				draw_entry(cx, id, e, side_x(right), side_y(right));
 				lines(cx, e, true);
 				return;
 			}
 			// The crossfade: this one out, the next in at the other side.
-			let left_ms = crossfade_end - t;
-			let out = times(left_ms, per_ms);
+			let left_ms = CROSSFADE_END - t;
+			let out = times(left_ms, PER_MS);
 			let right = odd(cx);
 			draw_entry_tinted(cx, id, e, side_x(right), side_y(right), float_bits(out));
-			let g = level(times(left_ms, grey_per_ms));
-			if g > darkest {
+			let g = level(times(left_ms, GREY_PER_MS));
+			if g > DARKEST {
 				colour(cx, id, grey(g));
 				lines(cx, e, true);
 			}
@@ -583,36 +583,36 @@ impl Credits {
 				next,
 				side_x(right),
 				side_y(right),
-				float_bits(times(t - entry_time, per_ms)),
+				float_bits(times(t - ENTRY_TIME, PER_MS)),
 			);
-			let g2 = level((opaque - out) * grey_per_share);
-			if g2 <= darkest {
+			let g2 = level((OPAQUE - out) * GREY_PER_SHARE);
+			if g2 <= DARKEST {
 				return;
 			}
 			colour(cx, id, grey(g2));
 			lines(cx, next, false);
 			return;
 		}
-		if credits(cx, id).stage == scroll_start {
+		if credits(cx, id).stage == SCROLL_START {
 			draw_sprite(cx, back, at, 0, 0, None);
 			let c = credits_mut(cx, id);
-			c.stage = scroll;
+			c.stage = SCROLL;
 			c.started = milliseconds();
-			c.scrolled = first_scrolled;
+			c.scrolled = FIRST_SCROLLED;
 			return;
 		}
 		if first < credits(cx, id).count {
 			let clip = Clip {
-				left: clip_left,
+				left: CLIP_LEFT,
 				top: 0,
-				right: clip_right,
-				bottom: screen_h,
+				right: CLIP_RIGHT,
+				bottom: SCREEN_H,
 			};
 			cx.with_surface(at, |calls, s| {
 				s.set_clip(SurfaceOwner::es(calls), Some(&clip))
 			});
 			let mut line = first;
-			while y < screen_h {
+			while y < SCREEN_H {
 				if line >= credits(cx, id).count || line < 0 {
 					break;
 				}
@@ -628,14 +628,14 @@ impl Credits {
 						&text,
 						0,
 						y as u32,
-						screen_w as u32,
+						SCREEN_W as u32,
 						text.len() as i32,
 					);
 				}
 				if !text.is_empty() && is(b"$bink") {
 					let logo =
-						credits(cx, id).sprites[bink_logo].expect("the load makes the logos");
-					let x = (screen_w - cx.es.sprites[logo].trimmed_width) / 2;
+						credits(cx, id).sprites[BINK_LOGO].expect("the load makes the logos");
+					let x = (SCREEN_W - cx.es.sprites[logo].trimmed_width) / 2;
 					let mut sprite = std::mem::take(&mut cx.es.sprites[logo]);
 					cx.with_surface(at, |calls, s| {
 						sprite.draw_direct(
@@ -649,8 +649,8 @@ impl Credits {
 					cx.es.sprites[logo] = sprite;
 				}
 				if !text.is_empty() && is(b"$mss") {
-					let logo = credits(cx, id).sprites[mss_logo].expect("the load makes the logos");
-					let x = (screen_w - cx.es.sprites[logo].trimmed_width) / 2;
+					let logo = credits(cx, id).sprites[MSS_LOGO].expect("the load makes the logos");
+					let x = (SCREEN_W - cx.es.sprites[logo].trimmed_width) / 2;
 					draw_sprite(cx, logo, at, x as u32, y as u32, None);
 				}
 				y += credits(cx, id).line_height;
@@ -675,26 +675,26 @@ impl Credits {
 		if Window::shown(cx, button) != 0 {
 			dispatch::close(cx, button);
 		}
-		if credits(cx, id).stage == scroll {
+		if credits(cx, id).stage == SCROLL {
 			let c = credits_mut(cx, id);
-			c.stage = background_fade;
+			c.stage = BACKGROUND_FADE;
 			c.step_time = milliseconds();
 			return;
 		}
-		if credits(cx, id).stage != background_fade {
+		if credits(cx, id).stage != BACKGROUND_FADE {
 			return;
 		}
-		if milliseconds().wrapping_sub(credits(cx, id).step_time) <= step_ms {
+		if milliseconds().wrapping_sub(credits(cx, id).step_time) <= STEP_MS {
 			return;
 		}
 		let alpha = f64::from(credits(cx, id).alpha.get());
-		if alpha == fade_step {
+		if alpha == FADE_STEP {
 			let c = credits_mut(cx, id);
 			c.alpha = F32::new(0.0);
 			c.done = 1;
 			return;
 		}
-		Form::clear(cx, id, black);
+		Form::clear(cx, id, BLACK);
 		let amount = credits(cx, id).alpha.stored();
 		let mut sprite = std::mem::take(&mut cx.es.sprites[back]);
 		cx.with_surface(at, |calls, s| {
@@ -702,7 +702,7 @@ impl Credits {
 		});
 		cx.es.sprites[back] = sprite;
 		let c = credits_mut(cx, id);
-		c.alpha = F32::new((f64::from(c.alpha.get()) - fade_step) as f32);
+		c.alpha = F32::new((f64::from(c.alpha.get()) - FADE_STEP) as f32);
 		c.step_time = milliseconds();
 	}
 
@@ -721,9 +721,9 @@ impl Credits {
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c (0x004f8970):
 	/// Escape and Return end it. 1.
 	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
-		const escape: i32 = 0x1b;
-		const enter: i32 = 0xd;
-		if key == escape || key == enter {
+		const ESCAPE: i32 = 0x1b;
+		const ENTER: i32 = 0xd;
+		if key == ESCAPE || key == ENTER {
 			credits_mut(cx, id).done = 1;
 		}
 		1
@@ -746,8 +746,8 @@ impl Credits {
 		// The sound of its opening and its close, and the time between
 		// ticks (ms): a tick comes once more than this passed since the
 		// last.
-		const whoosh: u32 = 0x15;
-		const tick_ms: u32 = 0x32;
+		const WHOOSH: u32 = 0x15;
+		const TICK_MS: u32 = 0x32;
 		let drain = |cx: &mut UiCx<'_>| {
 			pump_mouse(cx);
 			pump_keyboard(cx);
@@ -755,7 +755,7 @@ impl Credits {
 		};
 		Credits::set_up(cx, id);
 		Window::show(cx, id);
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), whoosh);
+		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), WHOOSH);
 		credits_mut(cx, id).done = 0;
 		Credits::load(cx, id);
 		let c = credits_mut(cx, id);
@@ -765,7 +765,7 @@ impl Credits {
 		let button = credits(cx, id).button_59c.id;
 		dispatch::open(cx, button, 0);
 		let c = credits_mut(cx, id);
-		c.stage = pictures;
+		c.stage = PICTURES;
 		c.entry_shown = 0;
 		drain(cx);
 		let started = milliseconds();
@@ -775,18 +775,18 @@ impl Credits {
 		while credits(cx, id).done == 0 {
 			// The original's own test, after every wait too.
 			let ticked = credits(cx, id).ticked;
-			if milliseconds().wrapping_sub(ticked) > tick_ms {
+			if milliseconds().wrapping_sub(ticked) > TICK_MS {
 				credits_mut(cx, id).ticked = milliseconds();
 				dispatch::refresh(cx, id);
 				drain(cx);
 			} else {
 				// The only change from the original, which spins on the
 				// clock here (0x004f8a96, 0x004f8ac4) until the test holds.
-				let spin = Spin::proven_at(spins::Proven::credits_run_tick.address());
-				wait_until(spin, ticked.wrapping_add(tick_ms).wrapping_add(1));
+				let spin = Spin::proven_at(spins::Proven::CREDITS_RUN_TICK.address());
+				wait_until(spin, ticked.wrapping_add(TICK_MS).wrapping_add(1));
 			}
 		}
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), whoosh);
+		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), WHOOSH);
 		dispatch::close(cx, id);
 		Form::reset_form(cx, id);
 		let main_screen = cx.ui.main_screen.id;

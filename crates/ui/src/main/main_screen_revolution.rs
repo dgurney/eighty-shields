@@ -22,17 +22,17 @@ use crate::popup::popup::get_popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_already_revolting: &[u8] = b"ALREADYREVOLTING";
-	pub const str_confirm_revolution: &[u8] = b"CONFIRMREVOLUTION";
-	pub const str_revolution_not_available: &[u8] = b"REVOLUTIONNOTAVAILABLE";
+	pub const STR_ALREADY_REVOLTING: &[u8] = b"ALREADYREVOLTING";
+	pub const STR_CONFIRM_REVOLUTION: &[u8] = b"CONFIRMREVOLUTION";
+	pub const STR_REVOLUTION_NOT_AVAILABLE: &[u8] = b"REVOLUTIONNOTAVAILABLE";
 }
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 /// The civilopedia's kind of a government's link.
-const link_government: i32 = 4;
+const LINK_GOVERNMENT: i32 = 4;
 /// The network's pending message (the mp object's 0x2064 on) of a new
 /// government.
-const pending_government: u32 = 0x40;
+const PENDING_GOVERNMENT: u32 = 0x40;
 
 /// A tech's icon (tech_icons, the tech tree's), which the tree's start-up
 /// loads for each tech.
@@ -62,7 +62,7 @@ pub(crate) fn show_picture(cx: &mut UiCx<'_>, popup: WindowId, picture: SpriteRe
 /// Not to be shown in a network game's AI turn.
 fn popup_flag(cx: &UiCx<'_>) -> u32 {
 	if is_multiplayer(cx.gs) {
-		Popup::not_now
+		Popup::NOT_NOW
 	} else {
 		0
 	}
@@ -78,10 +78,10 @@ impl MainScreen {
 		let popup = get_popup_form(cx);
 		if is_multiplayer(cx.gs) {
 			let owner = &mut cx.gs.mp_object;
-			owner.deferred_popup = pending_government;
+			owner.deferred_popup = PENDING_GOVERNMENT;
 			owner.deferred_args[0] = tech;
 			for k in 2..5 {
-				owner.deferred_args[k - 1] = none as i32;
+				owner.deferred_args[k - 1] = NONE as i32;
 			}
 			return;
 		}
@@ -98,20 +98,20 @@ impl MainScreen {
 			let gov = cx.gs.players[player as usize].government;
 			let gender = Player::leader_gender(cx.gs, player) as u32;
 			let title = leader_title(&mut cx.rules(), gov, gender as i32).to_vec();
-			text_param_string(cx.es, 0, &title, none as i32, none as i32);
+			text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 			let own = cx.gs.players[who(cx) as usize].government;
 			let own_name = scenario::government(cx.gs, own).name.view().to_vec();
-			text_param_string(cx.es, 2, &own_name, none as i32, none as i32);
+			text_param_string(cx.es, 2, &own_name, NONE as i32, NONE as i32);
 			let name = scenario::government(cx.gs, g).name.view().to_vec();
 			let pedia = cx.ui.civilopedia.id;
-			let link = Civilopedia::linked_entry(cx.ui, pedia, g, link_government);
+			let link = Civilopedia::linked_entry(cx.ui, pedia, g, LINK_GOVERNMENT);
 			text_param_link(cx.es, 0, &name, link);
 			let script = cx.ui.script_path.view().to_vec();
 			dispatch::set_script_text(
 				cx,
 				popup,
 				&script,
-				literals::str_new_government_available,
+				literals::STR_NEW_GOVERNMENT_AVAILABLE,
 				-1,
 				None,
 				0,
@@ -155,8 +155,8 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				source_literals::str_already_revolting,
-				none as i32,
+				source_literals::STR_ALREADY_REVOLTING,
+				NONE as i32,
 				None,
 				flag,
 				None,
@@ -179,7 +179,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				source_literals::str_revolution_not_available,
+				source_literals::STR_REVOLUTION_NOT_AVAILABLE,
 				-1,
 				None,
 				flag,
@@ -192,7 +192,7 @@ impl MainScreen {
 			crate::net::popup_text::set_base_script_text(
 				cx,
 				local,
-				source_literals::str_confirm_revolution,
+				source_literals::STR_CONFIRM_REVOLUTION,
 				0,
 			);
 			if Popup::show(cx, local, 0, None) as u32 == 0 {

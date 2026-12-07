@@ -27,17 +27,17 @@ use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::state::UiCx;
 
-pub const str_label_number: &[u8] = b"%s: %d";
-pub const str_label_link: &[u8] = b"%s: $LINK<%s=%d>";
-pub const str_links_limit: &[u8] = b"Maximum hypertext links exceeded!";
+pub const STR_LABEL_NUMBER: &[u8] = b"%s: %d";
+pub const STR_LABEL_LINK: &[u8] = b"%s: $LINK<%s=%d>";
+pub const STR_LINKS_LIMIT: &[u8] = b"Maximum hypertext links exceeded!";
 
-pub const black: u32 = 0x80000000;
-pub const blue: u32 = 0x8000001f;
+pub const BLACK: u32 = 0x80000000;
+pub const BLUE: u32 = 0x8000001f;
 // The form's fonts by what the pages draw with them: a title's, a heading's
 // and the text's, whose three styles follow it.
-pub const title_font: u32 = 1;
-pub const heading_font: u32 = 2;
-pub const text_font: u32 = 3;
+pub const TITLE_FONT: u32 = 1;
+pub const HEADING_FONT: u32 = 2;
+pub const TEXT_FONT: u32 = 3;
 
 /// The game's one Civilopedia.
 pub fn pedia(cx: &UiCx<'_>) -> WindowId {
@@ -76,12 +76,12 @@ pub fn record_at(cx: &UiCx<'_>, place: i32) -> i32 {
 /// A resource's kind, as its entry's: asked of its record, a luxury first.
 pub fn resource_kind(r: &Resource) -> i32 {
 	if r.is_luxury() {
-		return CivilopediaEntry::luxury_resource;
+		return CivilopediaEntry::LUXURY_RESOURCE;
 	}
 	if r.is_strategic() {
-		CivilopediaEntry::strategic_resource
+		CivilopediaEntry::STRATEGIC_RESOURCE
 	} else {
-		CivilopediaEntry::bonus_resource
+		CivilopediaEntry::BONUS_RESOURCE
 	}
 }
 
@@ -170,7 +170,7 @@ impl Page {
 	/// The text's font and its three styles.
 	pub fn text_fonts(&self, cx: &mut UiCx<'_>) {
 		let fonts = self.form(cx).fonts;
-		let first = text_font as usize;
+		let first = TEXT_FONT as usize;
 		let es = &*cx.es;
 		cx.ui.windows.part_mut::<Form>(self.pedia).surface.set_font(
 			es,
@@ -187,7 +187,7 @@ impl Page {
 	}
 	/// The same, the colour as it is.
 	pub fn plain_blue_links(&self, cx: &mut UiCx<'_>) {
-		self.link_colour(cx, blue);
+		self.link_colour(cx, BLUE);
 		self.text_fonts(cx);
 	}
 
@@ -312,7 +312,7 @@ impl Page {
 		cx.es.temp_str.chars[0] = 0;
 		let name = label(cx, label_offset);
 		let text = sprintf(
-			str_label_number,
+			STR_LABEL_NUMBER,
 			&[Arg::Text(name.as_deref()), Arg::Int(v as u32)],
 		);
 		cx.es.temp_str.assign(&text);
@@ -323,7 +323,7 @@ impl Page {
 		let name = label(cx, label_offset);
 		let entry_name = entry(cx, place).name.view().to_vec();
 		let text = sprintf(
-			str_label_link,
+			STR_LABEL_LINK,
 			&[
 				Arg::Text(name.as_deref()),
 				Arg::Text(Some(&entry_name)),
@@ -335,7 +335,7 @@ impl Page {
 	/// An icon after temp_str's text, which starts at `x`, in the middle of
 	/// a line of the text's font at `y`.
 	pub fn icon_after_text(&self, cx: &mut UiCx<'_>, icon: SpriteRef, x: i32, y: i32) {
-		let at = self.baseline(cx, text_font) / 2 - cx.es.sprites[icon].height / 2 + y;
+		let at = self.baseline(cx, TEXT_FONT) / 2 - cx.es.sprites[icon].height / 2 + y;
 		let text = temp(cx);
 		let width = self.text_width(cx, &text);
 		self.draw_sprite(cx, icon, width + x, at);
@@ -355,8 +355,8 @@ impl Page {
 		let count = self.own_surface(cx).link_count;
 		if count as i32 > 0x28 {
 			civ3_window::dialog::message(
-				str_links_limit,
-				civ3_engine::source_literals::str_warning,
+				STR_LINKS_LIMIT,
+				civ3_engine::source_literals::STR_WARNING,
 				civ3_window::dialog::Buttons::Ok,
 				civ3_window::dialog::Icon::Information,
 			);
@@ -396,9 +396,9 @@ impl Page {
 	pub fn title(&self, cx: &mut UiCx<'_>, place: i32, colour: u32, y: i32) {
 		self.text_colour(cx, colour);
 		let name = entry(cx, place).name.view().to_vec();
-		let font = self.font(cx, title_font);
+		let font = self.font(cx, TITLE_FONT);
 		self.text_in(cx, font, Some(&name), 0x33, y);
-		self.text_colour(cx, black);
+		self.text_colour(cx, BLACK);
 	}
 	/// The page's head: the bar, the entry's large picture and its name at
 	/// `name_y`.

@@ -17,7 +17,7 @@ impl Arena {
 	/// The constructor: its vtable, no buffer.
 	pub fn new() -> Self {
 		let mut arena = Arena {
-			vtable: Arena::class_vtable,
+			vtable: Arena::CLASS_VTABLE,
 			..Arena::default()
 		};
 		arena_initialize(&mut arena);
@@ -69,13 +69,13 @@ mod tests {
 	#[test]
 	fn resize_and_reset() {
 		let mut arena = Arena::new();
-		assert_eq!(arena.vtable, civ3_base::vtable!(arena_vtable));
+		assert_eq!(arena.vtable, civ3_base::vtable!(ARENA_VTABLE));
 		assert_eq!(arena.resize(0x20), 0);
 		assert_eq!(
 			(arena.size, arena.free, arena.next),
 			(0x20, 0x20, Some(ArenaAt(0)))
 		);
-		arena.flags = Arena::fixed;
+		arena.flags = Arena::FIXED;
 		arena.reset();
 		assert_eq!((arena.size, arena.free, arena.flags), (0, 0, 0));
 		assert!(arena.buffer.is_none() && arena.next.is_none());

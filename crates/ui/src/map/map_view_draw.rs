@@ -18,18 +18,18 @@ use crate::engine::form::SurfaceAt;
 use crate::main_screen::{MainGui, MainScreen};
 use crate::map::map_renderer::{get_clip, set_clip};
 use crate::map_view::{
-	MapView, MapViewHolder, MapViewTile, Point16, map_view_draw_whole, map_view_no_view_box,
+	MAP_VIEW_DRAW_WHOLE, MAP_VIEW_NO_VIEW_BOX, MapView, MapViewHolder, MapViewTile, Point16,
 };
 use crate::state::UiCx;
 use crate::windows::Held;
 
 /// The debug bits (Game::debug_bits) that a network game clears, and the
 /// one that shows everything.
-const network_cleared: u32 = 0x0c;
-const reveal_all: u32 = 0x08;
+const NETWORK_CLEARED: u32 = 0x0c;
+const REVEAL_ALL: u32 = 0x08;
 
 /// The grey the shaded terrain goes halfway to.
-const grey: u32 = 0x8000_1ce7;
+const GREY: u32 = 0x8000_1ce7;
 
 /// A surface's jgl surface (Surface's 4).
 fn jgl_of(cx: &UiCx<'_>, surface: Held<civ3_engine::pcx::Surface>) -> Option<JglSurfaceRef> {
@@ -152,9 +152,9 @@ fn shade(cx: &mut UiCx<'_>, shaded: Held<civ3_engine::pcx::Surface>) {
 		return;
 	};
 	let jgl = jgl.expect("a surface with bits has its jgl surface");
-	let grey_blue = (grey << 3) & 0xff;
-	let grey_green = color_green_byte(grey as i32) & 0xff;
-	let grey_red = color_red_byte(grey as i32) & 0xff;
+	let grey_blue = (GREY << 3) & 0xff;
+	let grey_green = color_green_byte(GREY as i32) & 0xff;
+	let grey_red = color_red_byte(GREY as i32) & 0xff;
 	with_surface_pixels(&mut cx.es.jgl_state, jgl, |bytes| {
 		for i in 0..count {
 			let at = pixels.0 as usize + 2 * i as usize;
@@ -301,7 +301,7 @@ impl MapView {
 				}
 				let w = map.width;
 				let mut tx = c;
-				if map.wrap_flags & civ3_game::map::Map::wraps_x != 0 {
+				if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 {
 					tx = if c < 0 {
 						w + c
 					} else if c >= w {
@@ -625,10 +625,10 @@ impl MapView {
 			}
 		}
 		if is_multiplayer(cx.gs) {
-			cx.gs.game.debug_bits &= !network_cleared;
+			cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 		}
 		let whole =
-			cx.gs.game.debug_bits & reveal_all == reveal_all || flags & map_view_draw_whole != 0;
+			cx.gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL || flags & MAP_VIEW_DRAW_WHOLE != 0;
 		let v = MapView::of(cx.ui, view);
 		let from = if whole {
 			v.shown.expect("a laid out view shows a surface")
@@ -648,7 +648,7 @@ impl MapView {
 				h as u32,
 			);
 		});
-		if flags & map_view_no_view_box == 0 {
+		if flags & MAP_VIEW_NO_VIEW_BOX == 0 {
 			MapView::draw_view_box(cx, view);
 		}
 		MapView::of_mut(cx.ui, view).laid_out = 0;
@@ -690,19 +690,19 @@ impl MapView {
 		};
 		let s = cx.ui.windows.part::<MainScreen>(cx.ui.main_screen.id);
 		let (left, top) = (
-			corner(s.screen_tile_left, map.width, civ3_game::map::Map::wraps_x),
-			corner(s.screen_tile_top, map.height, civ3_game::map::Map::wraps_y),
+			corner(s.screen_tile_left, map.width, civ3_game::map::Map::WRAPS_X),
+			corner(s.screen_tile_top, map.height, civ3_game::map::Map::WRAPS_Y),
 		);
 		let v = MapView::of(cx.ui, view);
 		let Some(from) = pixel(left, top, v.width, v.height) else {
 			return;
 		};
 		let (right, bottom) = (
-			corner(s.screen_tile_right, map.width, civ3_game::map::Map::wraps_x),
+			corner(s.screen_tile_right, map.width, civ3_game::map::Map::WRAPS_X),
 			corner(
 				s.screen_tile_bottom,
 				map.height,
-				civ3_game::map::Map::wraps_y,
+				civ3_game::map::Map::WRAPS_Y,
 			),
 		);
 		let Some(to) = pixel(right, bottom, v.width, v.height) else {
@@ -721,15 +721,15 @@ impl MapView {
 		);
 		let (view_right, view_bottom) = (width + view_left - 1, height + view_top - 1);
 		// White, in RGB555.
-		const white: u32 = 0x8000_7fff;
+		const WHITE: u32 = 0x8000_7fff;
 		let hline = |cx: &mut UiCx<'_>, xa: i32, xb: i32, y: i32| {
 			cx.with_surface(target, |calls, s| {
-				s.hline(calls.es(), xa as u32, xb as u32, y as u32, white)
+				s.hline(calls.es(), xa as u32, xb as u32, y as u32, WHITE)
 			});
 		};
 		let vline = |cx: &mut UiCx<'_>, x: i32, ya: i32, yb: i32| {
 			cx.with_surface(target, |calls, s| {
-				s.vline(calls.es(), x as u32, ya as u32, yb as u32, white)
+				s.vline(calls.es(), x as u32, ya as u32, yb as u32, WHITE)
 			});
 		};
 		if x1 > x2 && y1 > y2 {
@@ -844,7 +844,7 @@ fn mark(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, r: i32, replay: 
 		}
 		None => (0, 0),
 	};
-	const white: u32 = 0x8000_7fff;
+	const WHITE: u32 = 0x8000_7fff;
 	let mut row = (tile_pixels >> 4) - r + py;
 	loop {
 		if replay {
@@ -874,7 +874,7 @@ fn mark(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, r: i32, replay: 
 				continue;
 			}
 			let jgl = jgl.expect("a surface of a size has its jgl surface");
-			write_pixel(cx.es, jgl, c as u32, rr as u32, white as u16);
+			write_pixel(cx.es, jgl, c as u32, rr as u32, WHITE as u16);
 		}
 		row += 1;
 	}

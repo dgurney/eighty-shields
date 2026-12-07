@@ -3,7 +3,7 @@
 //! players, and the wait for the other machines; a new multiplayer game's
 //! players; and the start's waiting popup's life.
 
-use civ3_base::literals::source::{str_latest_save, str_none, str_start_loc_error};
+use civ3_base::literals::source::{STR_LATEST_SAVE, STR_NONE, STR_START_LOC_ERROR};
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::civilization::Civilization;
 use civ3_game::game::clamp_int;
@@ -27,7 +27,7 @@ use crate::mp_setup_screen::MpSession;
 use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
-const str_waiting_for_session: &[u8] = b"WAITINGFORSESSION";
+const STR_WAITING_FOR_SESSION: &[u8] = b"WAITINGFORSESSION";
 
 /// A map index's tile: its row, and its column of the row's half-width,
 /// shifted by the row's parity, as the map's x of a diamond.
@@ -82,17 +82,17 @@ fn set_up_new_game(cx: &mut UiCx<'_>) {
 	cx.gs.mp_object.clock = 0;
 	cx.gs.game.human_players = 0;
 	let mut humans = 0u32;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let r = cx.ui.net.record(k);
-		if r.civ != -1 && r.kind == mp_player::remote {
+		if r.civ != -1 && r.kind == mp_player::REMOTE {
 			humans |= bit(r.slot);
 		}
 	}
 	cx.gs.game.human_players = humans;
-	let played = (1..=mp_player::machines)
+	let played = (1..=mp_player::MACHINES)
 		.filter(|&k| {
 			let kind = cx.ui.net.record(k).kind;
-			kind == mp_player::remote || kind == mp_player::ai
+			kind == mp_player::REMOTE || kind == mp_player::AI
 		})
 		.count() as i32;
 	cx.gs.scenario.map.civ_count = clamp_int(played, 1, 0x1f);
@@ -118,20 +118,20 @@ fn set_up_new_game(cx: &mut UiCx<'_>) {
 		// The records with a civilization chosen that the civilization's
 		// trait 7 (seafaring) has.
 		let mut chosen = 0;
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			let (kind, civ) = {
 				let r = cx.ui.net.record(k);
 				(r.kind, r.civ)
 			};
-			if kind == mp_player::open
-				|| kind == mp_player::closed
+			if kind == mp_player::OPEN
+				|| kind == mp_player::CLOSED
 				|| civ <= 0
 				|| civ >= cx.gs.scenario.civilization_count
 			{
 				continue;
 			}
 			let record = civ3_game::state::scenario::civilization(cx.gs, civ);
-			if record.has_trait(Civilization::seafaring as i32) as u8 != 0 {
+			if record.has_trait(Civilization::SEAFARING as i32) as u8 != 0 {
 				chosen += 1;
 			}
 		}
@@ -169,7 +169,7 @@ fn start_new_game(cx: &mut UiCx<'_>, host_count: i32) {
 	let screen = main_screen(cx).screen_player;
 	let era = cx.gs.players[screen as usize].era;
 	civ3_game::audio_policy::initialize_map_music(&mut cx.rules(), screen as u32, era as u32, 1);
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let r = cx.ui.net.record(k);
 		if r.id != 0 {
 			let repeat = r.repeat_unit_production;
@@ -194,7 +194,7 @@ fn start_new_game(cx: &mut UiCx<'_>, host_count: i32) {
 			let map = &cx.gs.scenario.map;
 			let (wraps, width, height) = (map.wrap_flags, map.width, map.height);
 			let mut nx = dx + x;
-			if wraps & Map::wraps_x != 0 {
+			if wraps & Map::WRAPS_X != 0 {
 				if nx < 0 {
 					nx += width;
 				} else if nx >= width {
@@ -202,7 +202,7 @@ fn start_new_game(cx: &mut UiCx<'_>, host_count: i32) {
 				}
 			}
 			let mut ny = dy + y;
-			if wraps & Map::wraps_y != 0 {
+			if wraps & Map::WRAPS_Y != 0 {
 				if ny < 0 {
 					ny += height;
 				} else if ny >= height {
@@ -226,7 +226,7 @@ fn start_new_game(cx: &mut UiCx<'_>, host_count: i32) {
 		(s.sends_scenario, s.from_save)
 	};
 	if (sends_scenario == 0 || cx.ui.net.mp_setup.game_kind == 3) && from_save == 0 {
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			let r = cx.ui.net.record_mut(k);
 			if r.id == 0 {
 				continue;
@@ -235,7 +235,7 @@ fn start_new_game(cx: &mut UiCx<'_>, host_count: i32) {
 			r.slot = k as i32;
 		}
 	} else {
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			let r = cx.ui.net.record_mut(k);
 			if r.id != 0 {
 				r.player = r.slot;
@@ -255,14 +255,14 @@ fn start_saved_game(cx: &mut UiCx<'_>) {
 	let player = cx.ui.net.record(local as u32).player;
 	main_screen(cx).screen_player = player;
 	let mut humans = 0u32;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let r = cx.ui.net.record(k);
-		if r.kind == mp_player::remote {
+		if r.kind == mp_player::REMOTE {
 			humans |= bit(r.player);
 		}
 	}
 	cx.gs.game.human_players = humans;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let player = cx.ui.net.record(k).player;
 		if !in_game(cx, player) {
 			continue;
@@ -287,9 +287,9 @@ fn start_saved_game(cx: &mut UiCx<'_>) {
 			continue;
 		}
 		if cx.ui.net.mp_setup.game_type != 2 {
-			let kept = (1..=mp_player::machines).any(|k| {
+			let kept = (1..=mp_player::MACHINES).any(|k| {
 				let r = cx.ui.net.record(k);
-				r.player == i && r.kind == mp_player::ai
+				r.player == i && r.kind == mp_player::AI
 			});
 			if kept {
 				continue;
@@ -314,7 +314,7 @@ pub fn mp_setup_screen(cx: &mut UiCx<'_>, unused_a: i32, unused_b: i32) -> u32 {
 		(s.from_save != 0, s.sends_scenario != 0)
 	};
 	if !from_save && !sends_scenario {
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			cx.ui.net.record_mut(k).player = k as i32;
 		}
 	}
@@ -387,7 +387,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 
 		cx,
 		popup,
 		&script,
-		str_waiting_for_session,
+		STR_WAITING_FOR_SESSION,
 		-1,
 		None,
 		0,
@@ -437,7 +437,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 
 	// go, then tells them all, and the game runs.
 	let send_go = |cx: &mut UiCx<'_>, to: u32, player: i32| {
 		let mut go = crate::net::setup_screen_messages::GoMessage::default();
-		crate::net::message::make(cx, &mut go.head, MessageKind::go, 0x34, 0, 0);
+		crate::net::message::make(cx, &mut go.head, MessageKind::Go, 0x34, 0, 0);
 		go.player = player;
 		let body = go.player.to_le_bytes();
 		crate::net::layer_state::message_send(cx, to as i32, &mut go.head, &body, 8);
@@ -489,7 +489,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 
 /// This machine's player is to take civ3remaster.ini's starting rates once
 /// the game runs.
 pub fn mp_start_players(cx: &mut UiCx<'_>) {
-	let played = |kind: i32| kind == mp_player::remote || kind == mp_player::ai;
+	let played = |kind: i32| kind == mp_player::REMOTE || kind == mp_player::AI;
 	let civ_count = |cx: &UiCx<'_>| cx.gs.scenario.civilization_count;
 	let start = |cx: &UiCx<'_>, k: i32| cx.gs.scenario.map.start_locations[k as usize];
 	// The busy cursor while it works.
@@ -497,7 +497,7 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 	input::set_cursor(input::cursor::WAIT);
 	civ3_game::game_start::save_version_reset(cx.gs);
 	let mut taken = [false; 32];
-	let count = (1..=mp_player::machines)
+	let count = (1..=mp_player::MACHINES)
 		.filter(|&k| played(cx.ui.net.record(k).kind))
 		.count() as i32;
 	civ3_game::new_game::reset(&mut cx.rules());
@@ -505,8 +505,8 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 	cx.gs.game.is_offline_mp = 0;
 	cx.gs.game.is_pbem = 0;
 	civ3_game::save::save::remove_autosaves(&mut cx.rules());
-	civ3_game::prefs::write_string(cx.gs, str_latest_save, str_none);
-	for p in 0..Player::count as i32 {
+	civ3_game::prefs::write_string(cx.gs, STR_LATEST_SAVE, STR_NONE);
+	for p in 0..Player::COUNT as i32 {
 		Player::start(&mut cx.rules(), p, -1);
 	}
 	cx.gs.game.races |= 1;
@@ -515,39 +515,39 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 	// The records' custom names given to their players: the hosts' and the
 	// AI's (only the hosts' in a game of type 2) with a start location; a
 	// host without one is told so.
-	for k in 1..=mp_player::machines as i32 {
+	for k in 1..=mp_player::MACHINES as i32 {
 		let r = cx.ui.net.record(k as u32).clone();
-		if r.kind == mp_player::closed || r.kind == mp_player::open {
+		if r.kind == mp_player::CLOSED || r.kind == mp_player::OPEN {
 			continue;
 		}
-		if cx.ui.net.mp_setup.game_type == 2 && r.kind != mp_player::remote {
+		if cx.ui.net.mp_setup.game_type == 2 && r.kind != mp_player::REMOTE {
 			continue;
 		}
 		if start(cx, k) < 0 {
-			if r.kind == mp_player::remote {
-				crate::popup::error_message::error_message(cx, str_start_loc_error, 1);
+			if r.kind == mp_player::REMOTE {
+				crate::popup::error_message::error_message(cx, STR_START_LOC_ERROR, 1);
 			}
 			continue;
 		}
 		let p = &mut cx.gs.players[k as usize];
 		let take = |p: &mut Player, from: &[u8], into: CustomText| {
-			if civ3_base::text::cstr::view(from) == str_none {
+			if civ3_base::text::cstr::view(from) == STR_NONE {
 				return false;
 			}
 			p.copy_custom_text(into, civ3_base::text::cstr::view(from));
 			true
 		};
-		take(p, r.adjective.view(), CustomText::adjective);
-		take(p, r.formal_name.view(), CustomText::formal_name);
-		if take(p, r.name.view(), CustomText::leader_name) {
+		take(p, r.adjective.view(), CustomText::Adjective);
+		take(p, r.formal_name.view(), CustomText::FormalName);
+		if take(p, r.name.view(), CustomText::LeaderName) {
 			p.custom_gender = r.gender;
 		}
-		take(p, r.noun.view(), CustomText::noun);
-		take(p, r.title.view(), CustomText::leader_title);
+		take(p, r.noun.view(), CustomText::Noun);
+		take(p, r.title.view(), CustomText::LeaderTitle);
 	}
 	let mut humans = cx.gs.game.human_players;
-	for k in 1..=mp_player::machines as i32 {
-		if cx.ui.net.record(k as u32).kind == mp_player::remote {
+	for k in 1..=mp_player::MACHINES as i32 {
+		if cx.ui.net.record(k as u32).kind == mp_player::REMOTE {
 			humans |= bit(k);
 		}
 	}
@@ -626,7 +626,7 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 		// as left the game. (The original's trace of it, a call of an empty
 		// function, is left out.)
 		cx.ui.net.record_mut(i as u32).civ = -1;
-		if r.kind != mp_player::remote {
+		if r.kind != mp_player::REMOTE {
 			continue;
 		}
 		// mp_slot_add, inlined.
@@ -661,13 +661,13 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 		civ != 0
 			&& civ != -1
 			&& civ3_game::state::scenario::civilization(cx.gs, civ)
-				.has_trait(Civilization::seafaring as i32) as u8
+				.has_trait(Civilization::SEAFARING as i32) as u8
 				!= 0
 	};
 	if cx.gs.scenario.start_location_count == 0 {
 		for i in 1..=count {
 			let kind = cx.ui.net.record(i as u32).kind;
-			if kind == mp_player::remote
+			if kind == mp_player::REMOTE
 				&& seafaring(cx, i)
 				&& start(cx, i) >= 0
 				&& coastal[i as usize]
@@ -865,8 +865,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(mp_waiting_popup_vtable),
-		civ3_base::vtable!(mp_waiting_popup_part_vtable),
+		civ3_base::vtable!(MP_WAITING_POPUP_VTABLE),
+		civ3_base::vtable!(MP_WAITING_POPUP_PART_VTABLE),
 	);
 }
 

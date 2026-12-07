@@ -5,7 +5,7 @@
 //! state's too.
 
 use civ3_base::crt::strings::same_ignoring_case;
-use civ3_base::literals::source::str_labels_txt;
+use civ3_base::literals::source::STR_LABELS_TXT;
 use civ3_engine::files::text_open;
 use civ3_engine::text::text_fields::{text_close, text_read_line_pooled};
 
@@ -13,13 +13,13 @@ use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 
 mod source_literals {
-	pub const str_labels: &[u8] = b"labels";
+	pub const STR_LABELS: &[u8] = b"labels";
 }
 
 /// The labels' lines: the table that the load allocates holds this many.
-const label_count: u32 = 0x362;
+const LABEL_COUNT: u32 = 0x362;
 /// The text buffer's size, which each load of the labels resets it to.
-const text_buffer_size: u32 = 0xc320;
+const TEXT_BUFFER_SIZE: u32 = 0xc320;
 
 /// The labels' array, which the label file's load allocates, freed.
 pub fn text_labels_free(gs: &mut GameState) {
@@ -36,18 +36,18 @@ pub fn text_labels_free(gs: &mut GameState) {
 /// original's true where the heap has no room for the table has no
 /// counterpart, as a Rust allocation that fails ends the process.
 pub fn labels_load(cx: &mut Cx<'_>) -> bool {
-	let path = Scenario::resolve(cx, str_labels_txt, true).to_vec();
+	let path = Scenario::resolve(cx, STR_LABELS_TXT, true).to_vec();
 	if same_ignoring_case(&path, cx.gs.loaded_labels_path.view()) {
 		return false;
 	}
 	cx.gs.loaded_labels_path.assign(&path);
-	cx.es.text_buffer.reset(text_buffer_size);
+	cx.es.text_buffer.reset(TEXT_BUFFER_SIZE);
 	text_labels_free(cx.gs);
-	if text_open(cx.es, Some(&path), Some(source_literals::str_labels)) {
+	if text_open(cx.es, Some(&path), Some(source_literals::STR_LABELS)) {
 		return true;
 	}
-	cx.gs.text_label_count = label_count;
-	let mut labels = vec![None; label_count as usize];
+	cx.gs.text_label_count = LABEL_COUNT;
+	let mut labels = vec![None; LABEL_COUNT as usize];
 	for label in labels.iter_mut() {
 		*label = text_read_line_pooled(cx.es);
 	}

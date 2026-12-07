@@ -16,12 +16,12 @@ use civ3_window::dialog::{self, Filter, Kind, Request};
 use crate::engine::file_dialog::FileDialog;
 
 /// The filter's capacity.
-const filter_size: usize = 0x104;
+const FILTER_SIZE: usize = 0x104;
 
 /// The filter's string at `at`, and `at` moved past its NUL.
 fn next_string(filter: &[u8], at: &mut usize) -> Vec<u8> {
 	let mut text = Vec::new();
-	while *at < filter_size {
+	while *at < FILTER_SIZE {
 		let ch = filter[*at];
 		if ch == 0 {
 			break;
@@ -38,7 +38,7 @@ fn filters(d: &FileDialog) -> Vec<Filter> {
 	let mut out = Vec::new();
 	let filter = d.filter.data();
 	let mut at = 0;
-	while at < filter_size {
+	while at < FILTER_SIZE {
 		let description = next_string(filter, &mut at);
 		if description.is_empty() {
 			break;
@@ -109,7 +109,7 @@ impl FileDialog {
 	/// The constructor: no file, title, filter, extension or folder.
 	pub fn new() -> Self {
 		let mut dialog = FileDialog {
-			vtable: civ3_base::vtable!(file_dialog_vtable),
+			vtable: civ3_base::vtable!(FILE_DIALOG_VTABLE),
 			..FileDialog::default()
 		};
 		dialog.filter_end = 0;
@@ -141,7 +141,7 @@ impl FileDialog {
 	/// The deleting destructor: the destructor, which only restores the
 	/// class; its storage is its owner's to free where `flags` has bit 0.
 	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
-		self.vtable = civ3_base::vtable!(file_dialog_vtable);
+		self.vtable = civ3_base::vtable!(FILE_DIALOG_VTABLE);
 	}
 
 	/// A pair of the filter added, its description first: 0, or 3 where
@@ -167,18 +167,18 @@ impl FileDialog {
 			let length = cstr::view(&filter[end..]).len();
 			let mut at = end + length;
 			for &c in text.iter().chain(std::iter::once(&0)) {
-				if at < filter_size {
+				if at < FILTER_SIZE {
 					filter[at] = c;
 				}
 				at += 1;
 			}
-			let length = if end < filter_size {
+			let length = if end < FILTER_SIZE {
 				cstr::view(&filter[end..]).len()
 			} else {
 				0
 			};
 			self.filter_end = (end + length + 1) as u32;
-			if (self.filter_end as usize) < filter_size {
+			if (self.filter_end as usize) < FILTER_SIZE {
 				filter[self.filter_end as usize] = 0;
 			}
 		}

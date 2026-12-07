@@ -59,8 +59,8 @@ pub struct LeaderArt {
 }
 
 impl LeaderArt {
-	pub const size: u32 = 0x474;
-	pub const class_vtable: Vtable = civ3_base::vtable!(leader_art_vtable);
+	pub const SIZE: u32 = 0x474;
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(LEADER_ART_VTABLE);
 
 	/// The head zero-filled, as its holder's storage is before its
 	/// constructor: its animations made in the engine's FLCs.

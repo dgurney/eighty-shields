@@ -70,22 +70,22 @@ pub struct VictoryScreen {
 }
 
 impl VictoryScreen {
-	pub const size: u32 = 0x8fc;
-	pub const close_box: i32 = 0x1f;
-	pub const leader_slots: u32 = 8;
+	pub const SIZE: u32 = 0x8fc;
+	pub const CLOSE_BOX: i32 = 0x1f;
+	pub const LEADER_SLOTS: u32 = 8;
 
 	// Its kinds, from Game::EndKind; wonders uses defeat.pcx and
 	// victory_points the domination's art.
-	pub const conquest: i32 = 0;
-	pub const culture: i32 = 1;
-	pub const diplomatic: i32 = 2;
-	pub const space_race: i32 = 3;
-	pub const domination: i32 = 4;
-	pub const score: i32 = 5;
-	pub const retirement: i32 = 6;
-	pub const defeat: i32 = 7;
-	pub const wonders: i32 = 8;
-	pub const victory_points: i32 = 9;
+	pub const CONQUEST: i32 = 0;
+	pub const CULTURE: i32 = 1;
+	pub const DIPLOMATIC: i32 = 2;
+	pub const SPACE_RACE: i32 = 3;
+	pub const DOMINATION: i32 = 4;
+	pub const SCORE: i32 = 5;
+	pub const RETIREMENT: i32 = 6;
+	pub const DEFEAT: i32 = 7;
+	pub const WONDERS: i32 = 8;
+	pub const VICTORY_POINTS: i32 = 9;
 
 	/// Its sprites held by value, in their order in it.
 	pub fn sprites(&self) -> impl Iterator<Item = Held<Sprite>> + '_ {
@@ -101,9 +101,9 @@ impl VictoryScreen {
 
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(victory_screen_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(VICTORY_SCREEN_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(victory_screen_part_vtable),
+			vtable: civ3_base::vtable!(VICTORY_SCREEN_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -178,15 +178,15 @@ pub struct RankView {
 }
 
 impl RankView {
-	pub const size: u32 = 0xb98;
-	pub const close_box: i32 = 0x1f;
-	pub const bulb_count: i32 = 14;
+	pub const SIZE: u32 = 0xb98;
+	pub const CLOSE_BOX: i32 = 0x1f;
+	pub const BULB_COUNT: i32 = 14;
 
 	// RankView::Warrior, the FLCs' and their players' order.
-	pub const smash: u32 = 0;
-	pub const scratch: u32 = 1;
-	pub const victory: u32 = 2;
-	pub const death: u32 = 3;
+	pub const SMASH: u32 = 0;
+	pub const SCRATCH: u32 = 1;
+	pub const VICTORY: u32 = 2;
+	pub const DEATH: u32 = 3;
 
 	/// Its sprites in their declared order.
 	fn sprites(&self) -> Vec<Held<Sprite>> {
@@ -198,9 +198,9 @@ impl RankView {
 
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(rank_view_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(RANK_VIEW_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(rank_view_part_vtable),
+			vtable: civ3_base::vtable!(RANK_VIEW_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}

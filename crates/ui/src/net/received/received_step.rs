@@ -1,12 +1,12 @@
 //! The handler of the network game's turn's step, the host's, and its
 //! helpers (`net::received`).
 
-use civ3_base::literals::source::str_city_net_update;
+use civ3_base::literals::source::STR_CITY_NET_UPDATE;
 use civ3_base::x86::bit;
 use civ3_game::city::find_city;
 use civ3_game::engine::graphics::unit_art::UnitArtRules;
 use civ3_game::game::Game;
-use civ3_game::net::message::{MessageKind, guaranteed, to_all};
+use civ3_game::net::message::{GUARANTEED, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::{is_multiplayer, is_multiplayer_host};
 use civ3_game::player::Player;
 use civ3_game::score::History;
@@ -72,7 +72,7 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 		make(
 			cx,
 			&mut m.head,
-			MessageKind::interval,
+			MessageKind::Interval,
 			IntervalMessage::size(),
 			0,
 			0,
@@ -83,7 +83,7 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 	send_step(cx, 0);
 	// The turns done of the players' machines, nine bytes.
 	cx.gs.mp_object.turn_done = [0; 9];
-	let count = civ3_game::net::mp_object::MpAbandons::count as usize;
+	let count = civ3_game::net::mp_object::MpAbandons::COUNT as usize;
 	for k in 0..count {
 		let id = cx.ui.net.mp_abandons.city[k];
 		if id == -1 {
@@ -130,7 +130,7 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 			}
 			unit_turn(cx, u);
 		}
-		for p in 0..Player::count as usize {
+		for p in 0..Player::COUNT as usize {
 			cx.gs.mp_object.run_sent[p] = 0;
 			let b = bit_of(cx, p);
 			if cx.gs.game.player_bits & b != 0 && cx.gs.game.human_players & b != 0 {
@@ -152,7 +152,7 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 			}
 			unit_turn(cx, u);
 		}
-		for p in 0..Player::count as usize {
+		for p in 0..Player::COUNT as usize {
 			let b = bit_of(cx, p);
 			if cx.gs.game.player_bits & b == 0 {
 				continue;
@@ -169,7 +169,7 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 		}
 		TradeNet::recompute_resources(&mut cx.rules(), false);
 	}
-	if cx.ui.net.mp_setup.game_kind == mp_setup::saved_game {
+	if cx.ui.net.mp_setup.game_kind == mp_setup::SAVED_GAME {
 		let mut k = 0;
 		while k <= cx.gs.unit_list.last {
 			let at = k;
@@ -193,19 +193,19 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 		make(
 			cx,
 			&mut m.head,
-			MessageKind::contacts,
+			MessageKind::Contacts,
 			ContactsMessage::size(),
 			0,
 			0,
 		);
-		for p in 0..Player::count as usize {
+		for p in 0..Player::COUNT as usize {
 			for k in 0..32 {
 				m.contact[p][k] = cx.gs.players[p].contact[k];
 			}
 		}
 		if cx.gs.mp_object.started() || kind_sent_before_start(m.head.kind) {
 			let body = m.body();
-			message_send(cx, to_all, &mut m.head, &body, guaranteed);
+			message_send(cx, TO_ALL, &mut m.head, &body, GUARANTEED);
 		}
 	}
 	civ3_game::save::save::autosave(&mut cx.rules());
@@ -347,7 +347,7 @@ pub fn world_turn(cx: &mut UiCx<'_>) {
 		let book = cx.ui.history_book.id;
 		crate::history_book::HistoryBook::turn(cx, book, era);
 	}
-	civ3_core::process::debug_output(str_city_net_update);
+	civ3_core::process::debug_output(STR_CITY_NET_UPDATE);
 	TradeNet::recompute_city_connections(&mut cx.rules(), 1);
 	Game::power_ranking(cx.gs);
 	Game::update_averages(cx.gs);

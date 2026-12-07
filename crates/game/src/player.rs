@@ -131,7 +131,7 @@ pub struct Culture {
 	pub owner: i32,
 }
 
-pub const culture_block: SavedRange = saved!(Culture, "level", "owner");
+pub const CULTURE_BLOCK: SavedRange = saved!(Culture, "level", "owner");
 
 /// A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
 /// to 0x3b, the diplomat's (kind 1) and the spy's (2), with the mission it
@@ -173,10 +173,10 @@ pub struct Espionage {
 impl Espionage {
 	/// The vtable's slot after DataIO's five: whether it can act (its
 	/// owner's capital and diplomacy's tech, or its intelligence agency).
-	pub const can_act: u32 = 0x14;
+	pub const CAN_ACT: u32 = 0x14;
 }
 
-pub const espionage_block: SavedRange = saved!(Espionage, "owner", "cost");
+pub const ESPIONAGE_BLOCK: SavedRange = saved!(Espionage, "owner", "cost");
 
 /// A queue of up to 256 dwords in a ring; its methods are not identified.
 #[derive(Clone, Default, Fields)]
@@ -233,18 +233,18 @@ impl Visit for PlayerHash {
 
 impl PlayerHash {
 	/// A bucket's bytes, its key first.
-	pub const bucket_size: u32 = 8;
+	pub const BUCKET_SIZE: u32 = 8;
 }
 
 /// What copy_custom_text sets: a custom leader's text, from
 /// custom_leader_name to custom_adjective.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CustomText {
-	leader_name,
-	leader_title,
-	formal_name,
-	noun,
-	adjective,
+	LeaderName,
+	LeaderTitle,
+	FormalName,
+	Noun,
+	Adjective,
 }
 
 /// A player, of a class with an abstract base: the base has all the fields
@@ -678,7 +678,7 @@ impl Visit for Player {
 			h.array(
 				"unknown_1614",
 				self.unknown_1614.as_deref(),
-				resources * i64::from(Player::count) * 3,
+				resources * i64::from(Player::COUNT) * 3,
 			);
 			h.array(
 				"spare_resources",
@@ -703,139 +703,139 @@ impl Player {
 	/// A bit of `flags`: the person has seen the plague's popup
 	/// (VERBOSE_PLAGUE), after which a city's plague is told by a summary
 	/// (cities::catch_plague).
-	pub const plague_popup_shown: u32 = 0x200;
+	pub const PLAGUE_POPUP_SHOWN: u32 = 0x200;
 	/// The record version the game writes; reading a record before major
 	/// 0x16 leaves it 0. From version 1 on, the record ends with more dwords.
-	pub const current_record_version: i32 = 4;
-	pub const count: u32 = 32;
+	pub const CURRENT_RECORD_VERSION: i32 = 4;
+	pub const COUNT: u32 = 32;
 
 	// The relations' fields toward another player, named where what writes
 	// them says what they count.
 	/// Deals with it broken (0x00500830, 0x00503a10) [guess].
-	pub const deals_broken: u32 = 1;
+	pub const DEALS_BROKEN: u32 = 1;
 	/// Wars it declared with units in the other's territory
 	/// (Leader_declare_war) [guess].
-	pub const sneak_attacks: u32 = 3;
+	pub const SNEAK_ATTACKS: u32 = 3;
 	/// Its attacks in the other's territory or near it
 	/// (unit_may_declare_war, unit_attack_tile) [guess].
-	pub const incidents: u32 = 5;
+	pub const INCIDENTS: u32 = 5;
 	/// Attacks and captures by it (player_count_aggression), halved at
 	/// peace.
-	pub const aggression: u32 = 13;
+	pub const AGGRESSION: u32 = 13;
 	/// The same this turn: cleared at peace and at each turn's start.
-	pub const aggression_now: u32 = 14;
+	pub const AGGRESSION_NOW: u32 = 14;
 	/// The other's cities it abandoned whose citizens were most of this
 	/// player's race (MainScreen::abandon_city).
-	pub const abandoned_cities: u32 = 16;
+	pub const ABANDONED_CITIES: u32 = 16;
 	/// Units of this race lost to it (unit_despawn) [guess].
-	pub const units_lost: u32 = 17;
+	pub const UNITS_LOST: u32 = 17;
 	/// The AI's threats over its units in this territory (0x00438370).
-	pub const threats: u32 = 18;
+	pub const THREATS: u32 = 18;
 
 	// Bits of `contact`.
 	/// The AIs negotiate only with players they have it with.
-	pub const has_contact: u32 = 1 << 0;
+	pub const HAS_CONTACT: u32 = 1 << 0;
 	/// It plots war against the other (players::choose_war).
-	pub const war_plotted: u32 = 1 << 5;
+	pub const WAR_PLOTTED: u32 = 1 << 5;
 	/// It sees the other's invisible units as its own do (C3X's
 	/// LCF_HAVE_MILITARY_MAP).
-	pub const military_map: u32 = 1 << 6;
+	pub const MILITARY_MAP: u32 = 1 << 6;
 
 	// The vtable's slots (thiscall), named where their code says what they
 	// do. The base's vtable has the first five and _purecall for the others.
 	/// (flags)
-	pub const scalar_deleting_destructor: u32 = 0x00;
+	pub const SCALAR_DELETING_DESTRUCTOR: u32 = 0x00;
 	/// (write, bytes), DataIO's
-	pub const serialize: u32 = 0x04;
+	pub const SERIALIZE: u32 = 0x04;
 	/// (bytes) -> the bytes written, or 0
-	pub const write_slot: u32 = 0x08;
+	pub const WRITE_SLOT: u32 = 0x08;
 	/// (bytes) -> the bytes read, or 0
-	pub const read_slot: u32 = 0x0c;
+	pub const READ_SLOT: u32 = 0x0c;
 	/// () -> the record's bytes
-	pub const record_size_slot: u32 = 0x10;
+	pub const RECORD_SIZE_SLOT: u32 = 0x10;
 	/// (city) -> bool (players::accepts_converted_city)
-	pub const accepts_converted_city_slot: u32 = 0x14;
+	pub const ACCEPTS_CONVERTED_CITY_SLOT: u32 = 0x14;
 	/// (city) -> bool (players::razes_captured_city)
-	pub const razes_captured_city_slot: u32 = 0x18;
+	pub const RAZES_CAPTURED_CITY_SLOT: u32 = 0x18;
 	/// () -> the GOVT the AI would pick, of those it has the tech for
-	pub const best_government_slot: u32 = 0x1c;
+	pub const BEST_GOVERNMENT_SLOT: u32 = 0x1c;
 	/// (): picks one through best_government when government_timer is out
-	pub const update_government_slot: u32 = 0x20;
+	pub const UPDATE_GOVERNMENT_SLOT: u32 = 0x20;
 	/// (): counts government_timer down, or a draw calls update_government
-	pub const consider_revolution_slot: u32 = 0x24;
+	pub const CONSIDER_REVOLUTION_SLOT: u32 = 0x24;
 	/// (): mobilized where its foes on its capital's landmass are aggressive
-	pub const consider_mobilization_slot: u32 = 0x28;
+	pub const CONSIDER_MOBILIZATION_SLOT: u32 = 0x28;
 	/// (): the AI's rates, a tenth at a time (players::balance_rates)
-	pub const balance_rates_slot: u32 = 0x2c;
+	pub const BALANCE_RATES_SLOT: u32 = 0x2c;
 	/// (): its embassies, spies and missions (players::plan_espionage)
-	pub const plan_espionage_slot: u32 = 0x30;
+	pub const PLAN_ESPIONAGE_SLOT: u32 = 0x30;
 	/// () -> the unit it would disband first, or none
 	/// (players::unit_to_disband)
-	pub const unit_to_disband_slot: u32 = 0x34;
+	pub const UNIT_TO_DISBAND_SLOT: u32 = 0x34;
 	/// (theirs, mine, other) -> bool: a deal's headers (players::deal_ends)
-	pub const deal_ends_slot: u32 = 0x38;
+	pub const DEAL_ENDS_SLOT: u32 = 0x38;
 	/// (): its units woken, disbanded and upgraded (players::review_units)
-	pub const review_units_slot: u32 = 0x3c;
+	pub const REVIEW_UNITS_SLOT: u32 = 0x3c;
 	/// (): players::begin_turn
-	pub const begin_turn_slot: u32 = 0x40;
+	pub const BEGIN_TURN_SLOT: u32 = 0x40;
 	/// (targets): its landmasses' threats and targets
 	/// (players::recompute_landmasses)
-	pub const recompute_landmasses_slot: u32 = 0x44;
+	pub const RECOMPUTE_LANDMASSES_SLOT: u32 = 0x44;
 	/// (): each of its cities' rush_unit (players::cities_rush_unit)
-	pub const cities_rush_unit_slot: u32 = 0x48;
+	pub const CITIES_RUSH_UNIT_SLOT: u32 = 0x48;
 	/// (landmass) -> the id of its foes' weakest city on it, or -1
 	/// (players::weakest_target_city)
-	pub const weakest_target_city_slot: u32 = 0x4c;
+	pub const WEAKEST_TARGET_CITY_SLOT: u32 = 0x4c;
 	/// ()
-	pub const slot_50: u32 = 0x50;
+	pub const SLOT_50: u32 = 0x50;
 	/// (tech, ai, noise) -> the AI's value of the tech (players::tech_value)
-	pub const tech_value_slot: u32 = 0x54;
+	pub const TECH_VALUE_SLOT: u32 = 0x54;
 	/// (a) -> the tech of the highest tech_value(tech, 1, a) it can research
-	pub const choose_research_slot: u32 = 0x58;
+	pub const CHOOSE_RESEARCH_SLOT: u32 = 0x58;
 	/// (other, own_territory) -> the value of other's map to it
-	pub const map_value_slot: u32 = 0x5c;
+	pub const MAP_VALUE_SLOT: u32 = 0x5c;
 	/// (first): its units' standing orders (players::run_unit_orders)
-	pub const run_unit_orders_slot: u32 = 0x60;
+	pub const RUN_UNIT_ORDERS_SLOT: u32 = 0x60;
 	/// (other) -> the tech of other's it values most and can research
-	pub const best_tech_from_slot: u32 = 0x64;
+	pub const BEST_TECH_FROM_SLOT: u32 = 0x64;
 	/// (a)
-	pub const slot_68: u32 = 0x68;
+	pub const SLOT_68: u32 = 0x68;
 	/// (a)
-	pub const slot_6c: u32 = 0x6c;
+	pub const SLOT_6C: u32 = 0x6c;
 	/// (): the items of its deals whose turn has come end, and are offered
 	/// again
-	pub const expire_deals_slot: u32 = 0x70;
+	pub const EXPIRE_DEALS_SLOT: u32 = 0x70;
 	/// (other, propose): the meeting its contact's bit 2 asks for
-	pub const hold_meeting_slot: u32 = 0x74;
+	pub const HOLD_MEETING_SLOT: u32 = 0x74;
 	/// (other): its treaties with other
-	pub const propose_treaties_slot: u32 = 0x78;
+	pub const PROPOSE_TREATIES_SLOT: u32 = 0x78;
 	/// (other)
-	pub const negotiate_with_slot: u32 = 0x7c;
+	pub const NEGOTIATE_WITH_SLOT: u32 = 0x7c;
 	/// (): negotiate_with each AI in contact
-	pub const negotiate_all_slot: u32 = 0x80;
+	pub const NEGOTIATE_ALL_SLOT: u32 = 0x80;
 	/// (other, alone) -> its hostility toward other (players::attitude_toward)
-	pub const attitude_toward_slot: u32 = 0x84;
+	pub const ATTITUDE_TOWARD_SLOT: u32 = 0x84;
 	/// (other, alone) -> 0 to 4, from attitude_toward and the map's size
-	pub const mood_toward_slot: u32 = 0x88;
+	pub const MOOD_TOWARD_SLOT: u32 = 0x88;
 	/// (other) -> whether other's provocation brings war
-	pub const roll_to_declare_war_slot: u32 = 0x8c;
+	pub const ROLL_TO_DECLARE_WAR_SLOT: u32 = 0x8c;
 	/// (other, amount) -> bool: unknown_c30[other] += amount if it stays
 	/// above 0
-	pub const would_yield_to_demand_slot: u32 = 0x90;
+	pub const WOULD_YIELD_TO_DEMAND_SLOT: u32 = 0x90;
 	/// (10 arguments) -> the AI's answer to a deal (players::consider_trade)
-	pub const consider_trade_slot: u32 = 0x94;
+	pub const CONSIDER_TRADE_SLOT: u32 = 0x94;
 	/// (other) -> 8 * the mean of relations' first fields both ways
-	pub const relation_score_slot: u32 = 0x98;
+	pub const RELATION_SCORE_SLOT: u32 = 0x98;
 	/// () -> 8
-	pub const eight_slot: u32 = 0x9c;
+	pub const EIGHT_SLOT: u32 = 0x9c;
 	/// (other): in a scenario of alliances, peace between alliances at war
-	pub const make_alliance_peace_slot: u32 = 0xa0;
+	pub const MAKE_ALLIANCE_PEACE_SLOT: u32 = 0xa0;
 	/// (tech, other) -> bool: player_would_trade_tech (0x00437f80)
-	pub const would_trade_tech_slot: u32 = 0xa4;
+	pub const WOULD_TRADE_TECH_SLOT: u32 = 0xa4;
 	/// (other): compares the RACE records' 0x960
-	pub const compare_races_slot: u32 = 0xa8;
-	pub const slot_count: u32 = 0xac / 4;
-	pub const base_slot_count: u32 = 0xa4 / 4;
+	pub const COMPARE_RACES_SLOT: u32 = 0xa8;
+	pub const SLOT_COUNT: u32 = 0xac / 4;
+	pub const BASE_SLOT_COUNT: u32 = 0xa4 / 4;
 
 	pub fn is_at_war_with(&self, other: u32) -> bool {
 		self.at_war[other as i32 as usize] != 0

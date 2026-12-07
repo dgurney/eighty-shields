@@ -28,12 +28,12 @@ use crate::state::JglState;
 use crate::surface::{PixelAt, Surface, SurfaceFormat, SurfaceRef, live};
 
 /// shade_16's: the rectangle outside the bounds
-const no_pixels: u32 = 3;
+const NO_PIXELS: u32 = 3;
 /// the first pixel's address is null
-const not_locked: u32 = 7;
-const no_argument: u32 = 0x10;
+const NOT_LOCKED: u32 = 7;
+const NO_ARGUMENT: u32 = 0x10;
 /// neither 8 nor 16 bits, where a slot asks
-const bad_bits: u32 = 0x17;
+const BAD_BITS: u32 = 0x17;
 
 /// `colour`, where it is 0 or more, as the pixel of its low byte in the
 /// surface's palette, or the global holder's where the surface has none, in
@@ -229,7 +229,7 @@ impl Surface {
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		if live(jgl, surface).format().bits != 16 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		tint_16(
 			jgl,
@@ -256,11 +256,11 @@ impl Surface {
 		table: &[u16],
 	) -> u32 {
 		if live(jgl, surface).format().bits != 16 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		let from = from.expect("a shade's other surface is given");
 		if live(jgl, from).format().bits != 16 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		shade_16(
 			jgl,
@@ -283,7 +283,7 @@ impl Surface {
 		to: u32,
 	) -> u32 {
 		let Some(rect) = rect else {
-			return no_argument;
+			return NO_ARGUMENT;
 		};
 		let s = live(jgl, surface);
 		let bits = s.format().bits;
@@ -292,7 +292,7 @@ impl Surface {
 		match bits {
 			16 => replace_16(s, x, y, w, h, from, to),
 			8 => replace_8(s, x, y, w, h, from, to),
-			_ => bad_bits,
+			_ => BAD_BITS,
 		}
 	}
 
@@ -1085,7 +1085,7 @@ pub fn shade_16(
 	let s = live(jgl, surface);
 	let r = rect.intersect(*s.bounds_rect());
 	if r.empty() {
-		return no_pixels;
+		return NO_PIXELS;
 	}
 	let PixelAt(mut to) = s
 		.pixel16(r.left, r.top)
@@ -1167,7 +1167,7 @@ pub fn replace_16(
 		return 0;
 	}
 	let Some(PixelAt(mut at)) = s.pixel16(r.left, r.top) else {
-		return not_locked;
+		return NOT_LOCKED;
 	};
 	let w = (r.right as u32) - (r.left as u32);
 	let rows = (r.bottom as u32) - (r.top as u32);
@@ -1218,7 +1218,7 @@ pub fn replace_8(
 		return 0;
 	}
 	let Some(PixelAt(mut at)) = s.pixel8(r.left, r.top) else {
-		return not_locked;
+		return NOT_LOCKED;
 	};
 	let w = (r.right as u32) - (r.left as u32);
 	let rows = (r.bottom as u32) - (r.top as u32);
@@ -1258,7 +1258,7 @@ pub fn remap_8(
 	table: Option<&[u8; 256]>,
 ) -> u32 {
 	let Some(table) = table else {
-		return no_argument;
+		return NO_ARGUMENT;
 	};
 	let r = Rect {
 		left,
@@ -1274,7 +1274,7 @@ pub fn remap_8(
 	let rows = (r.bottom as u32) - (r.top as u32);
 	let skip = s.get_pitch() - width;
 	let Some(PixelAt(mut at)) = s.pixel(r.left, r.top) else {
-		return not_locked;
+		return NOT_LOCKED;
 	};
 	lend_one(s.dc, |pixels| {
 		let mut row = rows;

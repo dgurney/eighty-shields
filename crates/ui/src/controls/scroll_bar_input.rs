@@ -30,7 +30,7 @@ use crate::engine::window::window_helpers::{surface_bounds, surface_height, surf
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-civ3_base::string!(str_mousescroll = b"mousescroll");
+civ3_base::string!(STR_MOUSESCROLL = b"mousescroll");
 
 /// The jgl surface's width, 0 without one.
 fn width_of(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
@@ -158,9 +158,9 @@ impl ScrollBar {
 
 	/// Its class's vtables, which its constructor and destructor write.
 	fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(scroll_bar_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(SCROLL_BAR_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(scroll_bar_part_vtable),
+			vtable: civ3_base::vtable!(SCROLL_BAR_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -535,7 +535,7 @@ impl ScrollBar {
 		if cx.ui.windows.part::<ScrollBar>(id).pointer_entered == 0 {
 			cx.ui.windows.part_mut::<ScrollBar>(id).pointer_entered = 1;
 			if feedback_on(cx.es) != 0 {
-				feedback_play(civ3_base::literals::source::str_mouseoverleft.value);
+				feedback_play(civ3_base::literals::source::STR_MOUSEOVERLEFT.value);
 			}
 		}
 		let state = &cx.ui.ui_defaults;
@@ -649,7 +649,7 @@ impl ScrollBar {
 			cx.ui.windows.part_mut::<ScrollBar>(id).repeat_direction = 0;
 		}
 		if feedback_on(cx.es) != 0 {
-			feedback_play(str_mousescroll.value);
+			feedback_play(STR_MOUSESCROLL.value);
 		}
 		let state = &mut cx.ui.ui_defaults;
 		if state.input_holder.is_none() {
@@ -662,7 +662,7 @@ impl ScrollBar {
 	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
 		refresh(cx, id);
 		if feedback_on(cx.es) != 0 {
-			feedback_stop(str_mousescroll.value);
+			feedback_stop(STR_MOUSESCROLL.value);
 		}
 		if cx.ui.ui_defaults.input_holder == Some(id) {
 			cx.ui.ui_defaults.input_holder = None;
@@ -686,19 +686,19 @@ impl ScrollBar {
 	/// Up and Page Down by a page; 1 if it moved, 0 for another key or an
 	/// end already.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: u32) -> u32 {
-		const page_up: u32 = 0x21;
-		const page_down: u32 = 0x22;
-		const end: u32 = 0x23;
-		const home: u32 = 0x24;
+		const PAGE_UP: u32 = 0x21;
+		const PAGE_DOWN: u32 = 0x22;
+		const END: u32 = 0x23;
+		const HOME: u32 = 0x24;
 		cx.ui.scroll_bar_keyed = 1;
 		let width = width_of(cx, id);
 		let across = width > height_of(cx, id);
 		let bar = cx.ui.windows.part_mut::<ScrollBar>(id);
-		if key == end {
+		if key == END {
 			bar.position = bar.maximum;
-		} else if key == home {
+		} else if key == HOME {
 			bar.position = bar.minimum;
-		} else if !across && key == page_up {
+		} else if !across && key == PAGE_UP {
 			if bar.position == bar.minimum {
 				return 0;
 			}
@@ -706,7 +706,7 @@ impl ScrollBar {
 			if bar.position < bar.minimum {
 				bar.position = bar.minimum;
 			}
-		} else if !across && key == page_down {
+		} else if !across && key == PAGE_DOWN {
 			if bar.position == bar.maximum {
 				return 0;
 			}

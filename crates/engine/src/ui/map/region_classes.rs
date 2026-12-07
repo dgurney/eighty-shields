@@ -9,7 +9,7 @@ use crate::ui::map::regions::region_entry_delete;
 
 impl RegionEntry {
 	/// region_entry_vtable, 0x006716f0
-	pub const class_vtable: Vtable = civ3_base::vtable!(region_entry_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(REGION_ENTRY_VTABLE);
 
 	/// region_entry_vtable's slot 0 of the first of `entries`, the array it
 	/// is the first of: `region_entry_delete`.
@@ -20,5 +20,5 @@ impl RegionEntry {
 
 impl RegionMap {
 	/// region_map_vtable, 0x006716f4
-	pub const class_vtable: Vtable = civ3_base::vtable!(region_map_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(REGION_MAP_VTABLE);
 }

@@ -8,20 +8,20 @@ use crate::interface::Screen;
 use crate::map::map::neighbor_offset;
 use crate::map::{Map, Tile, wrap_coord};
 use crate::player::Player;
-use crate::source_literals::{direction_next, direction_previous};
+use crate::source_literals::{DIRECTION_NEXT, DIRECTION_PREVIOUS};
 use crate::state::{Cx, GameState, map};
 use crate::unit::{Unit, find_unit};
 
-const mountains: i32 = 6;
-const closing_counts: [i32; 3] = [35, 55, 75];
-const within_1: i32 = 9;
-const within_2: i32 = 25;
-const within_3: i32 = 49;
-const searched: i32 = 81;
-const first_ring_end: i32 = 9;
-const around: i32 = 25;
+const MOUNTAINS: i32 = 6;
+const CLOSING_COUNTS: [i32; 3] = [35, 55, 75];
+const WITHIN_1: i32 = 9;
+const WITHIN_2: i32 = 25;
+const WITHIN_3: i32 = 49;
+const SEARCHED: i32 = 81;
+const FIRST_RING_END: i32 = 9;
+const AROUND: i32 = 25;
 
-const ring2_between: [i32; 32] = [
+const RING2_BETWEEN: [i32; 32] = [
 	8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4, 5, 0, 5, 5, 6, 6, 7, 0, 7, 7, 8, 8, 0, 2, 0, 4, 0, 6, 0,
 ];
 
@@ -92,7 +92,7 @@ fn step(map: &Map, from: Place, d: i32) -> Place {
 	let mut dx_storage = 0;
 	neighbor_offset(d, &mut dx_storage, &mut dy_storage);
 	let mut x = dx_storage + from.x;
-	if map.wrap_flags & Map::wraps_x != 0 {
+	if map.wrap_flags & Map::WRAPS_X != 0 {
 		if x < 0 {
 			x += map.width;
 		} else if x >= map.width {
@@ -100,7 +100,7 @@ fn step(map: &Map, from: Place, d: i32) -> Place {
 		}
 	}
 	let mut y = dy_storage + from.y;
-	if map.wrap_flags & Map::wraps_y != 0 {
+	if map.wrap_flags & Map::WRAPS_Y != 0 {
 		if y < 0 {
 			y += map.height;
 		} else if y >= map.height {
@@ -120,7 +120,7 @@ fn terrain(gs: &GameState, p: Place) -> i32 {
 
 /// Pairs ordered by second-ring tile indices (9 to 24).
 fn between(n: i32, k: u32) -> i32 {
-	ring2_between[((n as u32).wrapping_sub(9) * 2 + k) as usize]
+	RING2_BETWEEN[((n as u32).wrapping_sub(9) * 2 + k) as usize]
 }
 
 impl Player {
@@ -146,7 +146,7 @@ impl Player {
 			cx.gs.players[player as usize].tiles_discovered += 1;
 			if on_screen(cx, player) {
 				cx.ui.refresh_map_view(1);
-				for n in closing_counts {
+				for n in CLOSING_COUNTS {
 					if cx.gs.players[player as usize].tiles_discovered == n {
 						map_music_next_track(cx);
 					}
@@ -209,34 +209,34 @@ impl Player {
 	) -> bool {
 		let mut dy_storage = 0;
 		let mut dx_storage = 0;
-		for n in 0..searched {
+		for n in 0..SEARCHED {
 			neighbor_offset(n, &mut dx_storage, &mut dy_storage);
 			let map = &gs.scenario.map;
 			let wraps = map.wrap_flags;
-			let nx = wrap_coord(dx_storage + x, map.width, wraps & Map::wraps_x != 0);
-			let ny = wrap_coord(dy_storage + y, map.height, wraps & Map::wraps_y != 0);
+			let nx = wrap_coord(dx_storage + x, map.width, wraps & Map::WRAPS_X != 0);
+			let ny = wrap_coord(dy_storage + y, map.height, wraps & Map::WRAPS_Y != 0);
 			if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 				continue;
 			}
 			let t = &gs.tiles[map::tile_at(gs, nx, ny)];
-			if n < within_2 && t.has_radar(0) != 0 && owns_building(gs, player, t) {
+			if n < WITHIN_2 && t.has_radar(0) != 0 && owns_building(gs, player, t) {
 				return true;
 			}
 			if radar_only {
 				continue;
 			}
-			if n < within_1
+			if n < WITHIN_1
 				&& (t.has_colony() || t.has_airfield(0) != 0)
 				&& owns_building(gs, player, t)
 			{
 				return true;
 			}
 			if t.has_outpost(0) != 0 && owns_building(gs, player, t) {
-				if t.terrain_type() == mountains {
-					if n < within_3 {
+				if t.terrain_type() == MOUNTAINS {
+					if n < WITHIN_3 {
 						return true;
 					}
-				} else if n < within_2 {
+				} else if n < WITHIN_2 {
 					return true;
 				}
 			}
@@ -260,7 +260,7 @@ impl Player {
 			return;
 		}
 		if cx.gs.game.player_bits & bit(id_of(cx.gs, player)) != 0 {
-			cx.ui.refresh(cx.gs, cx.es, Screen::main_gui);
+			cx.ui.refresh(cx.gs, cx.es, Screen::MainGui);
 		}
 	}
 }
@@ -271,7 +271,7 @@ impl Map {
 		let t = map::tile_at(gs, x, y);
 		gs.tiles[t].sight_mask = 0;
 		let centre = Place { x, y };
-		for n in 0..around {
+		for n in 0..AROUND {
 			let map = &gs.scenario.map;
 			let target = step(map, centre, n);
 			if !on_map(map, target) {
@@ -290,13 +290,13 @@ fn refresh_sees(gs: &GameState, centre: Place, target: Place, n: i32) -> bool {
 	let map = &gs.scenario.map;
 	let beyond = |a: Place, d: i32| {
 		step(map, a, d) == target
-			|| step(map, a, direction_previous[d as usize]) == target
-			|| step(map, a, direction_next[d as usize]) == target
+			|| step(map, a, DIRECTION_PREVIOUS[d as usize]) == target
+			|| step(map, a, DIRECTION_NEXT[d as usize]) == target
 	};
-	if n < first_ring_end {
+	if n < FIRST_RING_END {
 		return true;
 	}
-	for d in 1..first_ring_end {
+	for d in 1..FIRST_RING_END {
 		let a = step(map, centre, d);
 		if !on_map(map, a) {
 			continue;
@@ -306,12 +306,12 @@ fn refresh_sees(gs: &GameState, centre: Place, target: Place, n: i32) -> bool {
 			return true;
 		}
 	}
-	if terrain(gs, centre) == Tile::mountains || terrain(gs, centre) == Tile::volcano {
-		for d in 1..first_ring_end {
+	if terrain(gs, centre) == Tile::MOUNTAINS || terrain(gs, centre) == Tile::VOLCANO {
+		for d in 1..FIRST_RING_END {
 			let a = step(map, centre, d);
 			if !on_map(map, a)
-				|| terrain(gs, a) == Tile::mountains
-				|| terrain(gs, a) == Tile::volcano
+				|| terrain(gs, a) == Tile::MOUNTAINS
+				|| terrain(gs, a) == Tile::VOLCANO
 			{
 				continue;
 			}
@@ -320,15 +320,15 @@ fn refresh_sees(gs: &GameState, centre: Place, target: Place, n: i32) -> bool {
 			}
 		}
 	}
-	if terrain(gs, centre) == Tile::hills {
-		for d in 1..first_ring_end {
+	if terrain(gs, centre) == Tile::HILLS {
+		for d in 1..FIRST_RING_END {
 			let a = step(map, centre, d);
 			if !on_map(map, a)
-				|| terrain(gs, a) == Tile::mountains
-				|| terrain(gs, a) == Tile::volcano
-				|| terrain(gs, a) == Tile::hills
-				|| terrain(gs, a) == Tile::forest
-				|| terrain(gs, a) == Tile::jungle
+				|| terrain(gs, a) == Tile::MOUNTAINS
+				|| terrain(gs, a) == Tile::VOLCANO
+				|| terrain(gs, a) == Tile::HILLS
+				|| terrain(gs, a) == Tile::FOREST
+				|| terrain(gs, a) == Tile::JUNGLE
 			{
 				continue;
 			}
@@ -337,32 +337,32 @@ fn refresh_sees(gs: &GameState, centre: Place, target: Place, n: i32) -> bool {
 			}
 		}
 	}
-	if terrain(gs, target) == Tile::mountains || terrain(gs, target) == Tile::volcano {
+	if terrain(gs, target) == Tile::MOUNTAINS || terrain(gs, target) == Tile::VOLCANO {
 		for k in 0..2 {
 			let a = step(map, centre, between(n, k));
-			if !on_map(map, a) || a == centre || terrain(gs, a) == Tile::mountains {
+			if !on_map(map, a) || a == centre || terrain(gs, a) == Tile::MOUNTAINS {
 				continue;
 			}
-			if terrain(gs, a) != Tile::volcano {
+			if terrain(gs, a) != Tile::VOLCANO {
 				return true;
 			}
 		}
 	}
-	if terrain(gs, target) != Tile::hills {
+	if terrain(gs, target) != Tile::HILLS {
 		return false;
 	}
 	for k in 0..2 {
 		let a = step(map, centre, between(n, k));
 		if !on_map(map, a)
 			|| a == centre
-			|| terrain(gs, a) == Tile::mountains
-			|| terrain(gs, a) == Tile::hills
-			|| terrain(gs, a) == Tile::volcano
-			|| terrain(gs, a) == Tile::forest
+			|| terrain(gs, a) == Tile::MOUNTAINS
+			|| terrain(gs, a) == Tile::HILLS
+			|| terrain(gs, a) == Tile::VOLCANO
+			|| terrain(gs, a) == Tile::FOREST
 		{
 			continue;
 		}
-		if terrain(gs, a) != Tile::jungle {
+		if terrain(gs, a) != Tile::JUNGLE {
 			return true;
 		}
 	}

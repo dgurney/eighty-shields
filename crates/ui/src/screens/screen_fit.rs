@@ -40,13 +40,13 @@ use crate::screens::screens_start_up::{centred_block_corner, map_renderer_init};
 use crate::state::UiCx;
 
 /// The game's depth, which it asks of the display as it starts.
-const depth_bits: i32 = 16;
+const DEPTH_BITS: i32 = 16;
 
 /// The window moved by (dx, dy), its frame's corner where it has one, else
 /// its client area's, as Window::move takes it.
 fn shift(cx: &mut UiCx<'_>, window: WindowId, dx: i32, dy: i32) {
 	let w = cx.ui.windows.window(window);
-	let framed = w.style & Window::child != 0;
+	let framed = w.style & Window::CHILD != 0;
 	let x = if framed { w.left } else { w.area_left };
 	let y = if framed { w.top } else { w.area_top };
 	Window::r#move(cx, window, (x + dx) as u32, (y + dy) as u32);
@@ -137,7 +137,7 @@ pub(crate) fn fit_city_form(
 	for pick in buttons {
 		let (button, b) = pick(cx.ui.windows.part_mut::<CityForm>(city));
 		shift_box(b, dx, dy);
-		if cx.ui.windows.window(button).style & Window::made != 0 {
+		if cx.ui.windows.window(button).style & Window::MADE != 0 {
 			shift(cx, button, dx, dy);
 		}
 	}
@@ -209,7 +209,7 @@ fn fit_screens(cx: &mut UiCx<'_>, width: u32, height: u32) {
 	// jgl.dll 0x1003b810: the screen surface made anew at the size, the
 	// display left as it is.
 	if let Some(graphics) = cx.es.window_graphics() {
-		Graphsy::keep_mode(cx, graphics, width as i32, height as i32, depth_bits, 1);
+		Graphsy::keep_mode(cx, graphics, width as i32, height as i32, DEPTH_BITS, 1);
 	}
 	// The host window's resize reaches the main screen's form through
 	// WindowEventSink::set_size, as the start-up's window_set_host does; the

@@ -17,22 +17,22 @@ use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::window_helpers::{reset_clip, surface_bounds};
 use crate::state::{InterfaceState, UiCx};
 
-const str_air_and_harbour: &[u8] = b"art\\cities\\airAndHarb.pcx";
-const str_barracks_icon: &[u8] = b"art\\cities\\barracks.pcx";
-const str_buttons_final: &[u8] = b"art\\buttonsFINAL.pcx";
-const str_cursor_ini: &[u8] = b"Art\\Animations\\Cursor\\Cursor.ini";
-const str_cursor_pcx: &[u8] = b"Art\\CURSOR.PCX";
-const str_exit_box_background: &[u8] = b"art\\exitBox-background.pcx";
-const str_exit_box_states: &[u8] = b"art\\exitBox-backgroundStates.pcx";
-const str_exit_x: &[u8] = b"art\\city view\\city interface\\ExitX.pcx";
-const str_old_interface: &[u8] = b"Art\\oldinterface.pcx";
-const str_popup_borders: &[u8] = b"Art\\popupborders.pcx";
-const str_progress_bar: &[u8] = b"art\\ProgressBar.pcx";
-const str_pulldown_arrows: &[u8] = b"Art\\pulldownArrows.pcx";
-const str_scroll: &[u8] = b"Art\\Scroll.PCX";
+const STR_AIR_AND_HARBOUR: &[u8] = b"art\\cities\\airAndHarb.pcx";
+const STR_BARRACKS_ICON: &[u8] = b"art\\cities\\barracks.pcx";
+const STR_BUTTONS_FINAL: &[u8] = b"art\\buttonsFINAL.pcx";
+const STR_CURSOR_INI: &[u8] = b"Art\\Animations\\Cursor\\Cursor.ini";
+const STR_CURSOR_PCX: &[u8] = b"Art\\CURSOR.PCX";
+const STR_EXIT_BOX_BACKGROUND: &[u8] = b"art\\exitBox-background.pcx";
+const STR_EXIT_BOX_STATES: &[u8] = b"art\\exitBox-backgroundStates.pcx";
+const STR_EXIT_X: &[u8] = b"art\\city view\\city interface\\ExitX.pcx";
+const STR_OLD_INTERFACE: &[u8] = b"Art\\oldinterface.pcx";
+const STR_POPUP_BORDERS: &[u8] = b"Art\\popupborders.pcx";
+const STR_PROGRESS_BAR: &[u8] = b"art\\ProgressBar.pcx";
+const STR_PULLDOWN_ARROWS: &[u8] = b"Art\\pulldownArrows.pcx";
+const STR_SCROLL: &[u8] = b"Art\\Scroll.PCX";
 
 /// The count of the cursors.
-pub const cursors: usize = 23;
+pub const CURSORS: usize = 23;
 
 /// A changed picture read, its cuts taken and the surface let go.
 fn load(
@@ -79,15 +79,15 @@ fn centre(cx: &mut UiCx<'_>, art: &mut Art, into: SurfaceRef, x: i32, y: i32, w:
 /// The eight pieces of a frame, by where they go, as the frames' tables
 /// of control_styles have them.
 mod piece {
-	pub const top_left: usize = 0;
-	pub const top_right: usize = 1;
-	pub const bottom_left: usize = 2;
-	pub const bottom_right: usize = 3;
-	pub const top: usize = 4;
-	pub const bottom: usize = 5;
-	pub const left: usize = 6;
-	pub const right: usize = 7;
-	pub const pieces: usize = 8;
+	pub const TOP_LEFT: usize = 0;
+	pub const TOP_RIGHT: usize = 1;
+	pub const BOTTOM_LEFT: usize = 2;
+	pub const BOTTOM_RIGHT: usize = 3;
+	pub const TOP: usize = 4;
+	pub const BOTTOM: usize = 5;
+	pub const LEFT: usize = 6;
+	pub const RIGHT: usize = 7;
+	pub const PIECES: usize = 8;
 }
 
 /// (0x00549d10) The controls' frames' three styles, the popups' frame and
@@ -100,11 +100,11 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 	// eight pieces, its centre made its background surface (none where its
 	// first pixel is 0xff, the transparent colour) with the pieces'
 	// palette, and their table.
-	let path = Art::resolve(cx, str_old_interface);
+	let path = Art::resolve(cx, STR_OLD_INTERFACE);
 	if Art::changed(&path, &mut cx.ui.loaded_old_interface) {
 		art.read(cx, &path);
 		let ui = &cx.ui;
-		let sprites: [[SpriteRef; 3]; piece::pieces] = [
+		let sprites: [[SpriteRef; 3]; piece::PIECES] = [
 			ui.control_border_top_lefts,
 			ui.control_border_top_rights,
 			ui.control_border_bottom_lefts,
@@ -117,14 +117,14 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 		for k in 0..3usize {
 			let x = 8 + 0x2f * k as i32;
 			let p = |which: usize| sprites[which][k];
-			cut(cx, &mut art, p(piece::top_left), x - 7, 1, 6, 6);
-			cut(cx, &mut art, p(piece::top_right), x + 0x21, 1, 6, 6);
-			cut(cx, &mut art, p(piece::bottom_left), x - 7, 0x29, 6, 6);
-			cut(cx, &mut art, p(piece::bottom_right), x + 0x21, 0x29, 6, 6);
-			cut(cx, &mut art, p(piece::top), x, 1, 0x20, 6);
-			cut(cx, &mut art, p(piece::bottom), x, 0x29, 0x20, 6);
-			cut(cx, &mut art, p(piece::left), x - 7, 8, 6, 0x20);
-			cut(cx, &mut art, p(piece::right), x + 0x21, 8, 6, 0x20);
+			cut(cx, &mut art, p(piece::TOP_LEFT), x - 7, 1, 6, 6);
+			cut(cx, &mut art, p(piece::TOP_RIGHT), x + 0x21, 1, 6, 6);
+			cut(cx, &mut art, p(piece::BOTTOM_LEFT), x - 7, 0x29, 6, 6);
+			cut(cx, &mut art, p(piece::BOTTOM_RIGHT), x + 0x21, 0x29, 6, 6);
+			cut(cx, &mut art, p(piece::TOP), x, 1, 0x20, 6);
+			cut(cx, &mut art, p(piece::BOTTOM), x, 0x29, 0x20, 6);
+			cut(cx, &mut art, p(piece::LEFT), x - 7, 8, 6, 0x20);
+			cut(cx, &mut art, p(piece::RIGHT), x + 0x21, 8, 6, 0x20);
 			let background = cx.ui.control_style_backgrounds[k];
 			cx.engine(|calls, _| {
 				calls.with_surface(background, |calls, s| {
@@ -135,7 +135,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 			let picture = cx.es.sprites.insert(Sprite::new());
 			cut(cx, &mut art, picture, x, 8, 0x20, 0x20);
 			draw_sprite(cx, picture, SurfaceAt::Engine(background), 0, 0);
-			let corner = cx.es.sprites[p(piece::top_left)]
+			let corner = cx.es.sprites[p(piece::TOP_LEFT)]
 				.jgl_sprite
 				.expect("a frame's corner cut from a picture");
 			let palette = cx.es.jgl_state.sprites[corner].get_palette();
@@ -149,10 +149,10 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 				frame.corners[which] = Some(p(which));
 			}
 			for which in 0..2 {
-				frame.horizontal[which] = Some(p(piece::top + which));
+				frame.horizontal[which] = Some(p(piece::TOP + which));
 			}
 			for which in 0..2 {
-				frame.vertical[which] = Some(p(piece::left + which));
+				frame.vertical[which] = Some(p(piece::LEFT + which));
 			}
 			let corner_pixel = {
 				let mut surface = std::mem::take(&mut cx.es.surfaces[background]);
@@ -179,7 +179,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_popup_borders,
+		STR_POPUP_BORDERS,
 		|ui| &mut ui.loaded_popup_borders,
 		|cx, art| {
 			let ui = &cx.ui;
@@ -209,7 +209,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_progress_bar,
+		STR_PROGRESS_BAR,
 		|ui| &mut ui.loaded_progress_bar,
 		|cx, art| {
 			let ui = &cx.ui;
@@ -246,7 +246,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_air_and_harbour,
+		STR_AIR_AND_HARBOUR,
 		|ui| &mut ui.loaded_air_and_harbour,
 		|cx, art| {
 			let (airport, harbour) = (cx.ui.airport_icon, cx.ui.harbour_icon);
@@ -257,7 +257,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_barracks_icon,
+		STR_BARRACKS_ICON,
 		|ui| &mut ui.loaded_barracks_icon,
 		|cx, art| {
 			let barracks = cx.ui.barracks_icon;
@@ -268,7 +268,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_exit_x,
+		STR_EXIT_X,
 		|ui| &mut ui.loaded_exit_x,
 		|cx, art| {
 			let sprites = cx.ui.exit_x_sprites;
@@ -284,7 +284,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_pulldown_arrows,
+		STR_PULLDOWN_ARROWS,
 		|ui| &mut ui.loaded_pulldown_arrows,
 		|cx, art| {
 			let arrows = cx.ui.menu_scroll_arrows;
@@ -298,7 +298,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_scroll,
+		STR_SCROLL,
 		|ui| &mut ui.loaded_scroll,
 		|cx, art| {
 			let arrows = |cx: &mut UiCx<'_>,
@@ -362,7 +362,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_buttons_final,
+		STR_BUTTONS_FINAL,
 		|ui| &mut ui.loaded_buttons_final,
 		|cx, art| {
 			let sprites = cx.ui.round_button_sprites;
@@ -385,7 +385,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_exit_box_background,
+		STR_EXIT_BOX_BACKGROUND,
 		|ui| &mut ui.loaded_exit_box_background,
 		|cx, art| {
 			let h = art.height(cx);
@@ -397,7 +397,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_exit_box_states,
+		STR_EXIT_BOX_STATES,
 		|ui| &mut ui.loaded_exit_box_states,
 		|cx, art| {
 			let sprites = cx.ui.advisor_close_sprites;
@@ -418,13 +418,13 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_cursor_pcx,
+		STR_CURSOR_PCX,
 		|ui| &mut ui.loaded_cursor_pcx,
 		|cx, art| {
 			let marked = |cx: &mut UiCx<'_>, art: &mut Art, x: i32, y: i32| {
 				art.surface().get_pixel(cx.es, x as u32, y as u32) == 0xfb
 			};
-			for k in 0..cursors {
+			for k in 0..CURSORS {
 				let x = 1 + 0x21 * k as i32;
 				let (mut hot_x, mut hot_y) = (0, 0);
 				for j in 0..0x20 {
@@ -460,7 +460,7 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 /// main screen's animator) loaded from the cursor's INI, with its sounds.
 pub fn animator_load_cursor(cx: &mut UiCx<'_>) {
 	crate::map::animator::with_marker(cx, |cx, marker| {
-		UnitArt::load_animation(&mut cx.rules(), str_cursor_ini, marker, 0, !0, 1, true);
+		UnitArt::load_animation(&mut cx.rules(), STR_CURSOR_INI, marker, 0, !0, 1, true);
 	});
 }
 

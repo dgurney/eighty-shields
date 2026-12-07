@@ -16,133 +16,129 @@ use crate::state::UiCx;
 /// original function, which its start-up registers with atexit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExitDestroyer {
-	engine_destruct_surface_a,
-	engine_destruct_surface_b,
-	debug_window_destroy,
-	engine_cursor_sprite_destroy,
+	EngineDestructSurfaceA,
+	EngineDestructSurfaceB,
+	DebugWindowDestroy,
+	EngineCursorSpriteDestroy,
 	/// One of the interface's art statics (`art::art_statics`).
-	art(crate::art::art_statics::ArtStatic),
+	Art(crate::art::art_statics::ArtStatic),
 	/// One of the screens' statics (`screens::screen_statics`).
-	screen(crate::screens::screen_statics::ScreenStatic),
-	font_table_static_destroy,
-	file_browser_folder_icon_destroy,
-	file_browser_file_icon_destroy,
-	file_browser_up_icon_destroy,
-	city_form_static_destroy,
-	luxury_list_static_destroy,
-	governor_static_destroy,
-	tech_tree_static_destruct,
-	aerial_view_static_destruct,
-	gamespy_connecting_static_destroy,
-	gamespy_staging_static_destroy,
-	mp_filters_static_destroy,
-	mp_joining_static_destroy,
-	mp_lobby_static_destroy,
-	mp_waiting_static_destroy,
-	mp_session_static_destroy,
-	mp_empty_static_destroy,
-	mp_player_records_static_destroy,
-	mp_session_game_destroy,
-	advisor_words_destroy,
-	cursor_sprites_destroy,
-	citizen_art_destroy,
-	victory_status_destroy,
-	preferences_destroy,
+	Screen(crate::screens::screen_statics::ScreenStatic),
+	FontTableStaticDestroy,
+	FileBrowserFolderIconDestroy,
+	FileBrowserFileIconDestroy,
+	FileBrowserUpIconDestroy,
+	CityFormStaticDestroy,
+	LuxuryListStaticDestroy,
+	GovernorStaticDestroy,
+	TechTreeStaticDestruct,
+	AerialViewStaticDestruct,
+	GamespyConnectingStaticDestroy,
+	GamespyStagingStaticDestroy,
+	MpFiltersStaticDestroy,
+	MpJoiningStaticDestroy,
+	MpLobbyStaticDestroy,
+	MpWaitingStaticDestroy,
+	MpSessionStaticDestroy,
+	MpEmptyStaticDestroy,
+	MpPlayerRecordsStaticDestroy,
+	MpSessionGameDestroy,
+	AdvisorWordsDestroy,
+	CursorSpritesDestroy,
+	CitizenArtDestroy,
+	VictoryStatusDestroy,
+	PreferencesDestroy,
 	/// The network layer's queue of received messages (0x0049b060).
-	received_destroy,
+	ReceivedDestroy,
 	/// The network layer's list of the hosts found (0x0049b480).
-	hosts_destroy,
+	HostsDestroy,
 }
 
 impl ExitDestroyer {
 	pub fn call(self, cx: &mut UiCx<'_>) {
 		match self {
-			ExitDestroyer::engine_destruct_surface_a => engine_destruct_surface_a(cx),
-			ExitDestroyer::engine_destruct_surface_b => engine_destruct_surface_b(cx),
-			ExitDestroyer::debug_window_destroy => {
+			ExitDestroyer::EngineDestructSurfaceA => engine_destruct_surface_a(cx),
+			ExitDestroyer::EngineDestructSurfaceB => engine_destruct_surface_b(cx),
+			ExitDestroyer::DebugWindowDestroy => {
 				crate::engine::window::debug_window::debug_window_destroy(cx)
 			}
-			ExitDestroyer::engine_cursor_sprite_destroy => {
+			ExitDestroyer::EngineCursorSpriteDestroy => {
 				crate::engine::engine_start::engine_cursor_sprite_destroy(cx)
 			}
-			ExitDestroyer::art(art) => {
+			ExitDestroyer::Art(art) => {
 				art.destroy(cx);
 			}
-			ExitDestroyer::screen(screen) => screen.destroy(cx),
-			ExitDestroyer::font_table_static_destroy => {
+			ExitDestroyer::Screen(screen) => screen.destroy(cx),
+			ExitDestroyer::FontTableStaticDestroy => {
 				crate::art::interface_art::font_table_static_destroy(cx)
 			}
-			ExitDestroyer::file_browser_folder_icon_destroy => {
+			ExitDestroyer::FileBrowserFolderIconDestroy => {
 				crate::controls::file_browser_setup::file_browser_folder_icon_destroy(cx);
 			}
-			ExitDestroyer::file_browser_file_icon_destroy => {
+			ExitDestroyer::FileBrowserFileIconDestroy => {
 				crate::controls::file_browser_setup::file_browser_file_icon_destroy(cx);
 			}
-			ExitDestroyer::file_browser_up_icon_destroy => {
+			ExitDestroyer::FileBrowserUpIconDestroy => {
 				crate::controls::file_browser_setup::file_browser_up_icon_destroy(cx);
 			}
-			ExitDestroyer::city_form_static_destroy => {
+			ExitDestroyer::CityFormStaticDestroy => {
 				crate::city::city_form_life::city_form_static_destroy(cx);
 			}
-			ExitDestroyer::luxury_list_static_destroy => {
+			ExitDestroyer::LuxuryListStaticDestroy => {
 				crate::city::city_form_methods::luxury_list_static_destroy(cx);
 			}
-			ExitDestroyer::governor_static_destroy => {
+			ExitDestroyer::GovernorStaticDestroy => {
 				crate::city::governor::governor_static_destroy(cx);
 			}
-			ExitDestroyer::tech_tree_static_destruct => {
+			ExitDestroyer::TechTreeStaticDestruct => {
 				crate::screens::screen_statics::tech_tree_static_destruct(cx);
 			}
-			ExitDestroyer::aerial_view_static_destruct => {
+			ExitDestroyer::AerialViewStaticDestruct => {
 				crate::city::aerial_view::aerial_view_static_destruct(cx);
 			}
-			ExitDestroyer::gamespy_connecting_static_destroy => {
+			ExitDestroyer::GamespyConnectingStaticDestroy => {
 				crate::mp::gamespy_connecting::gamespy_connecting_static_destroy(cx);
 			}
-			ExitDestroyer::gamespy_staging_static_destroy => {
+			ExitDestroyer::GamespyStagingStaticDestroy => {
 				crate::mp::gamespy_staging::gamespy_staging_static_destroy(cx);
 			}
-			ExitDestroyer::mp_filters_static_destroy => {
+			ExitDestroyer::MpFiltersStaticDestroy => {
 				crate::mp::mp_filters::mp_filters_static_destroy(cx);
 			}
-			ExitDestroyer::mp_joining_static_destroy => {
+			ExitDestroyer::MpJoiningStaticDestroy => {
 				crate::mp::mp_joining::mp_joining_static_destroy(cx);
 			}
-			ExitDestroyer::mp_lobby_static_destroy => {
-				crate::mp::mp_lobby::mp_lobby_static_destroy(cx)
-			}
-			ExitDestroyer::mp_waiting_static_destroy => {
+			ExitDestroyer::MpLobbyStaticDestroy => crate::mp::mp_lobby::mp_lobby_static_destroy(cx),
+			ExitDestroyer::MpWaitingStaticDestroy => {
 				crate::mp::mp_waiting::mp_waiting_static_destroy(cx);
 			}
-			ExitDestroyer::mp_session_static_destroy => {
+			ExitDestroyer::MpSessionStaticDestroy => {
 				crate::mp::mp_setup_session::mp_session_static_destroy(cx);
 			}
-			ExitDestroyer::mp_empty_static_destroy => {
+			ExitDestroyer::MpEmptyStaticDestroy => {
 				crate::mp::mp_setup_session::mp_empty_static_destroy(cx);
 			}
-			ExitDestroyer::mp_player_records_static_destroy => {
+			ExitDestroyer::MpPlayerRecordsStaticDestroy => {
 				crate::mp::mp_setup_session::mp_player_records_static_destroy(cx);
 			}
-			ExitDestroyer::mp_session_game_destroy => {
-				crate::mp::mp_lobby::mp_session_game_destroy(cx)
-			}
-			ExitDestroyer::advisor_words_destroy => {
+			ExitDestroyer::MpSessionGameDestroy => crate::mp::mp_lobby::mp_session_game_destroy(cx),
+			ExitDestroyer::AdvisorWordsDestroy => {
 				crate::screens::interface_statics::advisor_words_destroy(cx);
 			}
-			ExitDestroyer::cursor_sprites_destroy => {
+			ExitDestroyer::CursorSpritesDestroy => {
 				crate::screens::interface_statics::cursor_sprites_destroy(cx);
 			}
-			ExitDestroyer::citizen_art_destroy => {
+			ExitDestroyer::CitizenArtDestroy => {
 				crate::screens::interface_statics::citizen_art_destroy(cx);
 			}
-			ExitDestroyer::victory_status_destroy => {
+			ExitDestroyer::VictoryStatusDestroy => {
 				crate::screens::interface_statics::victory_status_destroy(cx);
 			}
-			ExitDestroyer::preferences_destroy => {
+			ExitDestroyer::PreferencesDestroy => {
 				crate::screens::interface_statics::preferences_destroy(cx);
 			}
-			ExitDestroyer::received_destroy => crate::net::layer_state::received_destroy(cx),
-			ExitDestroyer::hosts_destroy => crate::net::layer_state::hosts_destroy(cx),
+			ExitDestroyer::ReceivedDestroy => crate::net::layer_state::received_destroy(cx),
+			ExitDestroyer::HostsDestroy => crate::net::layer_state::hosts_destroy(cx),
 		}
 	}
 }
@@ -171,7 +167,7 @@ fn destroy(cx: &mut UiCx<'_>, flag: u8, surface: SurfaceAt) {
 
 /// The window's event sink constructed: its class.
 pub fn engine_init_hook(cx: &mut UiCx<'_>) -> u32 {
-	cx.ui.window_jgl_hook = civ3_base::vtable!(window_jgl_hook_vtable);
+	cx.ui.window_jgl_hook = civ3_base::vtable!(WINDOW_JGL_HOOK_VTABLE);
 	0
 }
 
@@ -196,11 +192,11 @@ pub fn engine_construct_surface_b(cx: &mut UiCx<'_>) -> Option<SurfaceAt> {
 }
 
 pub fn engine_register_surface_a(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::engine_destruct_surface_a)
+	at_exit(cx, ExitDestroyer::EngineDestructSurfaceA)
 }
 
 pub fn engine_register_surface_b(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::engine_destruct_surface_b)
+	at_exit(cx, ExitDestroyer::EngineDestructSurfaceB)
 }
 
 pub fn engine_init_surface_a(cx: &mut UiCx<'_>) -> u32 {

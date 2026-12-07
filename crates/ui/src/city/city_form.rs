@@ -6,8 +6,8 @@ use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::strings::{same_ignoring_case, write_decimal};
 use civ3_base::literals::source::{
-	diagonal_dx, diagonal_dy, str_close_paren, str_labels_txt, str_mouseoverleft, str_open_paren,
-	str_space,
+	DIAGONAL_DX, DIAGONAL_DY, STR_CLOSE_PAREN, STR_LABELS_TXT, STR_MOUSEOVERLEFT, STR_OPEN_PAREN,
+	STR_SPACE,
 };
 use civ3_base::text::cstr;
 use civ3_base::x86::{divide_error, ftol};
@@ -56,36 +56,36 @@ use crate::popup::PopupChoices;
 use crate::popup::popup::get_popup_form;
 use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
-use crate::source_literals::{str_art_city_background, str_mouseoverleftright, str_mouseoverright};
+use crate::source_literals::{STR_ART_CITY_BACKGROUND, STR_MOUSEOVERLEFTRIGHT, STR_MOUSEOVERRIGHT};
 use crate::state::UiCx;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 
 pub mod source_literals {
-	pub const str_art_city_bottom_alpha: &[u8] = b"art\\City Screen\\BottomFadeBarAlpha.pcx";
-	pub const str_art_city_bottom_bar: &[u8] = b"art\\City Screen\\BottomFadeBar.pcx";
-	pub const str_art_city_buttons: &[u8] = b"art\\City Screen\\cityMgmtButtons.pcx";
-	pub const str_art_city_draft: &[u8] = b"art\\City Screen\\DraftButton.pcx";
-	pub const str_art_city_govern: &[u8] = b"Art\\city screen\\govern.pcx";
-	pub const str_art_city_hurry: &[u8] = b"art\\City Screen\\HurryButton.pcx";
-	pub const str_art_city_icons: &[u8] = b"art\\City Screen\\CityIcons.pcx";
-	pub const str_art_city_icons42: &[u8] = b"art\\City Screen\\CityIcons42x42.pcx";
-	pub const str_art_city_luxuries: &[u8] = b"art\\city screen\\luxuryicons_small.pcx";
-	pub const str_art_city_pophead: &[u8] = b"art\\City Screen\\PopheadHilite.pcx";
-	pub const str_art_city_prod: &[u8] = b"art\\City Screen\\ProdButton.pcx";
-	pub const str_art_city_queue_bar: &[u8] = b"art\\City Screen\\ProductionQueueBar.pcx";
-	pub const str_art_city_queue_box: &[u8] = b"art\\City Screen\\ProductionQueueBox.pcx";
-	pub const str_art_city_queuebase: &[u8] = b"art\\City Screen\\queuebase.pcx";
-	pub const str_art_city_top_alpha: &[u8] = b"art\\City Screen\\TopFadeBarAlpha.pcx";
-	pub const str_art_city_top_bar: &[u8] = b"art\\City Screen\\TopFadeBar.pcx";
-	pub const str_art_city_xandview: &[u8] = b"art\\City Screen\\xandview.pcx";
-	pub const str_cs_city_name: &[u8] = b"CS_CITY_NAME";
-	pub const str_cs_culture_panel: &[u8] = b"CS_CULTURE_PANEL";
-	pub const str_cs_garrison: &[u8] = b"CS_GARRISON";
-	pub const str_cs_mouseover: &[u8] = b"CS_MOUSEOVER";
-	pub const str_cs_queue: &[u8] = b"CS_QUEUE";
-	pub const str_cs_section_labels: &[u8] = b"CS_SECTION_LABELS";
-	pub const str_culture_count: &[u8] = b"%s: %d/%d";
-	pub const str_editorbldg: &[u8] = b"EDITORBLDG";
+	pub const STR_ART_CITY_BOTTOM_ALPHA: &[u8] = b"art\\City Screen\\BottomFadeBarAlpha.pcx";
+	pub const STR_ART_CITY_BOTTOM_BAR: &[u8] = b"art\\City Screen\\BottomFadeBar.pcx";
+	pub const STR_ART_CITY_BUTTONS: &[u8] = b"art\\City Screen\\cityMgmtButtons.pcx";
+	pub const STR_ART_CITY_DRAFT: &[u8] = b"art\\City Screen\\DraftButton.pcx";
+	pub const STR_ART_CITY_GOVERN: &[u8] = b"Art\\city screen\\govern.pcx";
+	pub const STR_ART_CITY_HURRY: &[u8] = b"art\\City Screen\\HurryButton.pcx";
+	pub const STR_ART_CITY_ICONS: &[u8] = b"art\\City Screen\\CityIcons.pcx";
+	pub const STR_ART_CITY_ICONS42: &[u8] = b"art\\City Screen\\CityIcons42x42.pcx";
+	pub const STR_ART_CITY_LUXURIES: &[u8] = b"art\\city screen\\luxuryicons_small.pcx";
+	pub const STR_ART_CITY_POPHEAD: &[u8] = b"art\\City Screen\\PopheadHilite.pcx";
+	pub const STR_ART_CITY_PROD: &[u8] = b"art\\City Screen\\ProdButton.pcx";
+	pub const STR_ART_CITY_QUEUE_BAR: &[u8] = b"art\\City Screen\\ProductionQueueBar.pcx";
+	pub const STR_ART_CITY_QUEUE_BOX: &[u8] = b"art\\City Screen\\ProductionQueueBox.pcx";
+	pub const STR_ART_CITY_QUEUEBASE: &[u8] = b"art\\City Screen\\queuebase.pcx";
+	pub const STR_ART_CITY_TOP_ALPHA: &[u8] = b"art\\City Screen\\TopFadeBarAlpha.pcx";
+	pub const STR_ART_CITY_TOP_BAR: &[u8] = b"art\\City Screen\\TopFadeBar.pcx";
+	pub const STR_ART_CITY_XANDVIEW: &[u8] = b"art\\City Screen\\xandview.pcx";
+	pub const STR_CS_CITY_NAME: &[u8] = b"CS_CITY_NAME";
+	pub const STR_CS_CULTURE_PANEL: &[u8] = b"CS_CULTURE_PANEL";
+	pub const STR_CS_GARRISON: &[u8] = b"CS_GARRISON";
+	pub const STR_CS_MOUSEOVER: &[u8] = b"CS_MOUSEOVER";
+	pub const STR_CS_QUEUE: &[u8] = b"CS_QUEUE";
+	pub const STR_CS_SECTION_LABELS: &[u8] = b"CS_SECTION_LABELS";
+	pub const STR_CULTURE_COUNT: &[u8] = b"%s: %d/%d";
+	pub const STR_EDITORBLDG: &[u8] = b"EDITORBLDG";
 }
 
 use source_literals::*;
@@ -201,7 +201,7 @@ fn load_animation_of(cx: &mut UiCx<'_>, id: WindowId, r#type: i32) {
 	UnitArt::load_animation(
 		&mut cx.rules(),
 		&path,
-		AnimationAt::engine(animation),
+		AnimationAt::Engine(animation),
 		owner,
 		0xffffffff,
 		0xffffffff,
@@ -236,7 +236,7 @@ impl CityForm {
 	pub fn redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let list = form(cx, id).production_list.id;
 		TaggedListBox::city_refresh(cx, list);
-		if cx.gs.cities[shown_city(cx, id)].order.r#type == City::unit {
+		if cx.gs.cities[shown_city(cx, id)].order.r#type == City::UNIT {
 			CityForm::load_unit_animation(cx, id);
 		}
 		dispatch::refresh(cx, id);
@@ -350,8 +350,8 @@ impl CityForm {
 			// control (off its 21 tiles or not its own), which outlines its
 			// area.
 			for j in 0..4 {
-				let ox = diagonal_dx.get()[j];
-				let oy = diagonal_dy.get()[j];
+				let ox = DIAGONAL_DX.get()[j];
+				let oy = DIAGONAL_DY.get()[j];
 				let map = &cx.gs.scenario.map;
 				let nx = map.wrap_x(x + ox);
 				let ny = map.wrap_y(y + oy);
@@ -393,7 +393,7 @@ impl CityForm {
 		let city = shown_city(cx, id);
 		// The food eaten, from the left.
 		{
-			let icon = form(cx, id).icons[CityForm::food_eaten_icon].0;
+			let icon = form(cx, id).icons[CityForm::FOOD_EATEN_ICON].0;
 			let b = form(cx, id).eaten_box;
 			let (w, ih) = sprite_size(cx, icon);
 			let room = b[2] - b[0];
@@ -417,12 +417,12 @@ impl CityForm {
 		}
 		// The surplus, from the right.
 		{
-			let icon = form(cx, id).icons[CityForm::food_icon].0;
+			let icon = form(cx, id).icons[CityForm::FOOD_ICON].0;
 			let b = form(cx, id).surplus_box;
 			let (w, ih) = sprite_size(cx, icon);
 			let y = ((b[3] - b[1]) >> 1) - (ih >> 1) - 1;
 			let room = b[2] - b[0];
-			let n = cx.gs.cities[city].yields[City::food_surplus as usize];
+			let n = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 			let mut step = w;
 			if n > 1 && (n as u32 * w as u32) as i32 > room {
 				let v = (room - w) / (n - 1);
@@ -435,7 +435,7 @@ impl CityForm {
 				};
 			}
 			let (mut k, mut at) = (0, 0);
-			while k < cx.gs.cities[city].yields[City::food_surplus as usize] {
+			while k < cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] {
 				draw_sprite(cx, icon, surface_of(id), b[2] - at - w, b[1] + y);
 				k += 1;
 				at += step;
@@ -462,11 +462,11 @@ impl CityForm {
 			(o.r#type, o.id)
 		};
 		let owner = i32::from(cx.gs.cities[city].owner);
-		if r#type == City::improvement {
+		if r#type == City::IMPROVEMENT {
 			Player::improvement_cost(cx.gs, owner, order, false);
 			let name = scenario::building(cx.gs, order).name;
 			cx.es.temp_str.append(name.view());
-		} else if r#type == City::unit {
+		} else if r#type == City::UNIT {
 			Player::unit_cost(cx.gs, owner, order, false);
 			let name = scenario::unit_type(cx.gs, order).name;
 			cx.es.temp_str.append(name.view());
@@ -480,16 +480,16 @@ impl CityForm {
 				cx.es.temp_str.append(cstr::view(&text));
 			}
 		};
-		append(cx, section_label(cx, id, CityForm::turns_before_label));
-		cx.es.temp_str.append(str_space.get());
+		append(cx, section_label(cx, id, CityForm::TURNS_BEFORE_LABEL));
+		cx.es.temp_str.append(STR_SPACE.get());
 		let turns = |cx: &mut UiCx<'_>| City::turns_to_build(cx.gs, city, r#type, order, true);
 		write_decimal(digits.data_mut(), turns(cx));
 		cx.es.temp_str.append(digits.view());
-		cx.es.temp_str.append(str_space.get());
+		cx.es.temp_str.append(STR_SPACE.get());
 		let k = if turns(cx) == 1 {
-			CityForm::turn_label
+			CityForm::TURN_LABEL
 		} else {
-			CityForm::turns_label
+			CityForm::TURNS_LABEL
 		};
 		append(cx, section_label(cx, id, k));
 		out.turns.assign(cx.es.temp_str.view());
@@ -533,7 +533,7 @@ impl CityForm {
 		f.opener = opener;
 		f.city = Some(city);
 		CityForm::center(cx, id);
-		if cx.gs.cities[city].order.r#type == City::unit {
+		if cx.gs.cities[city].order.r#type == City::UNIT {
 			CityForm::load_unit_animation(cx, id);
 		}
 		let colour = clear_colour(cx, id);
@@ -587,13 +587,13 @@ impl CityForm {
 			for k in 0..3 {
 				b.images[k] = Some(pictures[if own { k } else { 0 }].0);
 			}
-			b.sound = own.then_some(str_mouseoverleft);
+			b.sound = own.then_some(STR_MOUSEOVERLEFT);
 		}
 		let b = cx.ui.windows.part_mut::<Button>(resources);
 		for k in 0..3 {
 			b.images[k] = Some(resources_pictures[k].0);
 		}
-		b.sound = own.then_some(str_mouseoverleft);
+		b.sound = own.then_some(STR_MOUSEOVERLEFT);
 		close_popups(cx, false);
 		dispatch::run(cx, id, 0, None, None);
 	}
@@ -722,7 +722,7 @@ impl CityForm {
 							kept.id = queued.id;
 							kept.r#type = queued.r#type;
 						} else {
-							kept.r#type = City::nothing;
+							kept.r#type = City::NOTHING;
 						}
 					}
 					break 'q;
@@ -732,9 +732,9 @@ impl CityForm {
 				let mut at = 0u32;
 				for n in 0..9usize {
 					let kept = cx.gs.players[screen as usize].kept_queue[n];
-					let can = if kept.r#type == City::improvement {
+					let can = if kept.r#type == City::IMPROVEMENT {
 						City::can_build_improvement(cx.gs, city, kept.id, 1)
-					} else if kept.r#type == City::unit {
+					} else if kept.r#type == City::UNIT {
 						City::can_build_unit(cx.gs, city, kept.id, true, 0, 0)
 					} else {
 						continue;
@@ -794,7 +794,7 @@ impl CityForm {
 				}
 				let popup = get_popup_form(cx);
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(cx, popup, &script, str_editorbldg, -1, None, 0x40, None);
+				dispatch::set_script_text(cx, popup, &script, STR_EDITORBLDG, -1, None, 0x40, None);
 				let mut listed = 0;
 				let count = cx.gs.scenario.building_count;
 				for b in 0..count {
@@ -864,11 +864,11 @@ impl CityForm {
 		let enter = |cx: &mut UiCx<'_>, region: i32| {
 			if form(cx, id).cursor_set == 0 {
 				if cx.gs.game.preferences & 0x80000 != 0 {
-					const city_cursor_index: usize = 13;
+					const CITY_CURSOR_INDEX: usize = 13;
 					let (sprite, hot_x, hot_y) = (
-						cx.ui.cursor_sprites[city_cursor_index],
-						cx.ui.cursor_hot_x[city_cursor_index],
-						cx.ui.cursor_hot_y[city_cursor_index],
+						cx.ui.cursor_sprites[CITY_CURSOR_INDEX],
+						cx.ui.cursor_hot_x[CITY_CURSOR_INDEX],
+						cx.ui.cursor_hot_y[CITY_CURSOR_INDEX],
 					);
 					Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
 				}
@@ -879,7 +879,7 @@ impl CityForm {
 			}
 			form_mut(cx, id).hover_region = region;
 			if feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverright.get());
+				feedback_play(STR_MOUSEOVERRIGHT.get());
 			}
 		};
 		let region = {
@@ -993,11 +993,11 @@ impl CityForm {
 				let r = cx.gs.citizens[citizen].index + 0x17;
 				if form(cx, id).hover_region != r {
 					form_mut(cx, id).hover_region = r;
-					let unhappy = cx.gs.citizens[citizen].mood > Citizen::content;
+					let unhappy = cx.gs.citizens[citizen].mood > Citizen::CONTENT;
 					let name = if controls(cx) && unhappy {
-						str_mouseoverleftright
+						STR_MOUSEOVERLEFTRIGHT
 					} else {
-						str_mouseoverright.get()
+						STR_MOUSEOVERRIGHT.get()
 					};
 					sound(cx, name);
 				}
@@ -1109,7 +1109,7 @@ impl CityForm {
 				};
 				Window::show_tip(cx, id, Some(&name), Some(&tip));
 				if controls(cx) {
-					sound(cx, str_mouseoverright.get());
+					sound(cx, STR_MOUSEOVERRIGHT.get());
 				}
 				form_mut(cx, id).hover_region = -1;
 			}
@@ -1171,7 +1171,7 @@ impl ArtSurface {
 		}
 		form_mut(cx, id).paths[kept].assign(cstr::view(&path));
 		self.surface
-			.read_pcx(cx, &path, None, 0, 0x100, Surface::from_list);
+			.read_pcx(cx, &path, None, 0, 0x100, Surface::FROM_LIST);
 		true
 	}
 
@@ -1255,11 +1255,11 @@ impl CityForm {
 		let held = |pictures: [crate::windows::Held<Sprite>; 3]| pictures.map(|p| p.0);
 
 		let background = form(cx, id).background.0;
-		if art.read(cx, id, str_art_city_background, CityForm::background_path) {
+		if art.read(cx, id, STR_ART_CITY_BACKGROUND, CityForm::BACKGROUND_PATH) {
 			art.whole(cx, background);
 		}
 		let (left, top) = corner(cx, id);
-		if art.read(cx, id, str_art_city_icons, CityForm::icons_path) {
+		if art.read(cx, id, STR_ART_CITY_ICONS, CityForm::ICONS_PATH) {
 			// 25 icons in a row, the picture's width split among them.
 			let w = (art.width(cx) - 1) / 25;
 			let h = art.height(cx);
@@ -1270,7 +1270,7 @@ impl CityForm {
 				x += w;
 			}
 		}
-		if art.read(cx, id, str_art_city_buttons, CityForm::buttons_path) {
+		if art.read(cx, id, STR_ART_CITY_BUTTONS, CityForm::BUTTONS_PATH) {
 			// The previous button's three pictures then the next's, in two
 			// columns of three; they run on into the next button's array, as
 			// the original's pointer does.
@@ -1298,8 +1298,8 @@ impl CityForm {
 				form(cx, id).previous_button.id,
 				held(form(cx, id).previous_pictures),
 			);
-			button(cx, previous, CityForm::previous_id, b, pictures);
-			tooltip(cx, previous, labels::previous_city);
+			button(cx, previous, CityForm::PREVIOUS_ID, b, pictures);
+			tooltip(cx, previous, labels::PREVIOUS_CITY);
 			set_630(cx, previous);
 			let b = [left + 0x261, top + 0x23, left + 0x289, top + 0x4b];
 			form_mut(cx, id).next_box = b;
@@ -1307,11 +1307,11 @@ impl CityForm {
 				form(cx, id).next_button.id,
 				held(form(cx, id).next_pictures),
 			);
-			button(cx, next, CityForm::next_id, b, pictures);
-			tooltip(cx, next, labels::next_city);
+			button(cx, next, CityForm::NEXT_ID, b, pictures);
+			tooltip(cx, next, labels::NEXT_CITY);
 			set_630(cx, next);
 		}
-		if art.read(cx, id, str_art_city_xandview, CityForm::xandview_path) {
+		if art.read(cx, id, STR_ART_CITY_XANDVIEW, CityForm::XANDVIEW_PATH) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0xd8 {
 				let sprite = form(cx, id).city_view_pictures[k].0;
@@ -1326,8 +1326,8 @@ impl CityForm {
 				form(cx, id).city_view_button.id,
 				held(form(cx, id).city_view_pictures),
 			);
-			button(cx, view, CityForm::city_view_id, b, pictures);
-			tooltip(cx, view, labels::city_view);
+			button(cx, view, CityForm::CITY_VIEW_ID, b, pictures);
+			tooltip(cx, view, labels::CITY_VIEW);
 			set_630(cx, view);
 			let (mut k, mut x) = (0, 1);
 			while x < 0x70 {
@@ -1349,7 +1349,7 @@ impl CityForm {
 				form(cx, id).close_button.id,
 				held(form(cx, id).close_pictures),
 			);
-			button(cx, close, CityForm::close_id, b, pictures);
+			button(cx, close, CityForm::CLOSE_ID, b, pictures);
 		}
 		// A button's box of its picture's size at an offset from the screen.
 		let placed = |w: i32, h: i32, dx: i32, dy: i32| {
@@ -1361,7 +1361,7 @@ impl CityForm {
 				b[3] + top + dy,
 			]
 		};
-		if art.read(cx, id, str_art_city_hurry, CityForm::hurry_path) {
+		if art.read(cx, id, STR_ART_CITY_HURRY, CityForm::HURRY_PATH) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0x54 {
 				let sprite = form(cx, id).hurry_pictures[k].0;
@@ -1375,11 +1375,11 @@ impl CityForm {
 				form(cx, id).hurry_button.id,
 				held(form(cx, id).hurry_pictures),
 			);
-			button(cx, hurry, CityForm::hurry_id, b, pictures);
-			tooltip(cx, hurry, labels::hurry_production);
+			button(cx, hurry, CityForm::HURRY_ID, b, pictures);
+			tooltip(cx, hurry, labels::HURRY_PRODUCTION);
 			set_630(cx, hurry);
 		}
-		if art.read(cx, id, str_art_city_xandview, CityForm::resources_path) {
+		if art.read(cx, id, STR_ART_CITY_XANDVIEW, CityForm::RESOURCES_PATH) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0xd8 {
 				let sprite = form(cx, id).resources_pictures[k].0;
@@ -1394,11 +1394,11 @@ impl CityForm {
 				form(cx, id).resources_button.id,
 				held(form(cx, id).resources_pictures),
 			);
-			button(cx, resources, CityForm::resources_id, b, pictures);
-			tooltip(cx, resources, labels::strategic_resources);
+			button(cx, resources, CityForm::RESOURCES_ID, b, pictures);
+			tooltip(cx, resources, labels::STRATEGIC_RESOURCES);
 			set_630(cx, resources);
 		}
-		if art.read(cx, id, str_art_city_govern, CityForm::govern_path) {
+		if art.read(cx, id, STR_ART_CITY_GOVERN, CityForm::GOVERN_PATH) {
 			let (mut k, mut x) = (0, 1);
 			while x < 0x58 {
 				let sprite = form(cx, id).governor_pictures[k].0;
@@ -1412,11 +1412,11 @@ impl CityForm {
 				form(cx, id).governor_button.id,
 				held(form(cx, id).governor_pictures),
 			);
-			button(cx, governor, CityForm::governor_id, b, pictures);
-			tooltip(cx, governor, labels::contact_governor);
+			button(cx, governor, CityForm::GOVERNOR_ID, b, pictures);
+			tooltip(cx, governor, labels::CONTACT_GOVERNOR);
 			set_630(cx, governor);
 		}
-		if art.read(cx, id, str_art_city_draft, CityForm::draft_path) {
+		if art.read(cx, id, STR_ART_CITY_DRAFT, CityForm::DRAFT_PATH) {
 			let (mut k, mut x) = (0, 1);
 			while x < 0x3d {
 				let sprite = form(cx, id).draft_pictures[k].0;
@@ -1430,11 +1430,11 @@ impl CityForm {
 				form(cx, id).draft_button.id,
 				held(form(cx, id).draft_pictures),
 			);
-			button(cx, draft, CityForm::draft_id, b, pictures);
-			tooltip(cx, draft, labels::draft_citizen);
+			button(cx, draft, CityForm::DRAFT_ID, b, pictures);
+			tooltip(cx, draft, labels::DRAFT_CITIZEN);
 			set_630(cx, draft);
 		}
-		if art.read(cx, id, str_art_city_icons42, CityForm::icons42_path) {
+		if art.read(cx, id, STR_ART_CITY_ICONS42, CityForm::ICONS42_PATH) {
 			let (mut k, mut x) = (0, 1);
 			while x < 0xad {
 				let sprite = form(cx, id).large_icons[k].0;
@@ -1446,34 +1446,34 @@ impl CityForm {
 		let f = form(cx, id);
 		let bars: [(&[u8], usize, SpriteRef); 7] = [
 			(
-				str_art_city_queuebase,
-				CityForm::queuebase_path,
+				STR_ART_CITY_QUEUEBASE,
+				CityForm::QUEUEBASE_PATH,
 				f.queue_base.0,
 			),
 			(
-				str_art_city_queue_box,
-				CityForm::queue_box_path,
+				STR_ART_CITY_QUEUE_BOX,
+				CityForm::QUEUE_BOX_PATH,
 				f.queue_box.0,
 			),
 			(
-				str_art_city_queue_bar,
-				CityForm::queue_bar_path,
+				STR_ART_CITY_QUEUE_BAR,
+				CityForm::QUEUE_BAR_PATH,
 				f.queue_bar.0,
 			),
 			(
-				str_art_city_bottom_bar,
-				CityForm::bottom_bar_path,
+				STR_ART_CITY_BOTTOM_BAR,
+				CityForm::BOTTOM_BAR_PATH,
 				f.bottom_bar.0,
 			),
 			(
-				str_art_city_bottom_alpha,
-				CityForm::bottom_alpha_path,
+				STR_ART_CITY_BOTTOM_ALPHA,
+				CityForm::BOTTOM_ALPHA_PATH,
 				f.bottom_alpha.0,
 			),
-			(str_art_city_top_bar, CityForm::top_bar_path, f.top_bar.0),
+			(STR_ART_CITY_TOP_BAR, CityForm::TOP_BAR_PATH, f.top_bar.0),
 			(
-				str_art_city_top_alpha,
-				CityForm::top_alpha_path,
+				STR_ART_CITY_TOP_ALPHA,
+				CityForm::TOP_ALPHA_PATH,
 				f.top_alpha.0,
 			),
 		];
@@ -1482,7 +1482,7 @@ impl CityForm {
 				art.whole(cx, sprite);
 			}
 		}
-		if art.read(cx, id, str_art_city_prod, CityForm::prod_path) {
+		if art.read(cx, id, STR_ART_CITY_PROD, CityForm::PROD_PATH) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0x159 {
 				let sprite = form(cx, id).production_pictures[k].0;
@@ -1502,21 +1502,21 @@ impl CityForm {
 				form(cx, id).production_button.id,
 				held(form(cx, id).production_pictures),
 			);
-			button(cx, production, CityForm::production_id, b, pictures);
+			button(cx, production, CityForm::PRODUCTION_ID, b, pictures);
 			let control = cx
 				.ui
 				.windows
 				.part_mut::<crate::controls::Control>(production);
 			control.unknown_5ec = 0;
 			control.unknown_5f0 = 0x20;
-			tooltip(cx, production, labels::production);
+			tooltip(cx, production, labels::PRODUCTION);
 			set_630(cx, production);
 		}
-		if art.read(cx, id, str_art_city_pophead, CityForm::pophead_path) {
+		if art.read(cx, id, STR_ART_CITY_POPHEAD, CityForm::POPHEAD_PATH) {
 			let head = form(cx, id).citizens_head.0;
 			art.whole(cx, head);
 		}
-		if art.read(cx, id, str_art_city_luxuries, CityForm::luxuries_path) {
+		if art.read(cx, id, STR_ART_CITY_LUXURIES, CityForm::LUXURIES_PATH) {
 			// Cells of 22 pixels, at most 8 across, in an array of the heap,
 			// the old one deleted.
 			let mut cols = art.width(cx) / 0x16;
@@ -1548,12 +1548,12 @@ impl CityForm {
 		art.surface.release_surface(cx.es);
 		// The texts, where Text\labels.txt resolves anew: each section's lines
 		// copied into blocks of the heap.
-		let file = Scenario::resolve(&mut cx.rules(), str_labels_txt, true).to_vec();
+		let file = Scenario::resolve(&mut cx.rules(), STR_LABELS_TXT, true).to_vec();
 		if !same_ignoring_case(
 			cstr::view(&file),
-			form(cx, id).paths[CityForm::labels_path].view(),
+			form(cx, id).paths[CityForm::LABELS_PATH].view(),
 		) {
-			form_mut(cx, id).paths[CityForm::labels_path].assign(cstr::view(&file));
+			form_mut(cx, id).paths[CityForm::LABELS_PATH].assign(cstr::view(&file));
 			let mut reader = TextReader::new();
 			CityForm::load_texts(cx, id, &mut reader, &file, &mut line_copy);
 			reader.destruct();
@@ -1580,11 +1580,11 @@ impl CityForm {
 		};
 		type Texts = fn(&mut CityForm) -> &mut [Option<Vec<u8>>];
 		let sections: [(&[u8], Texts); 5] = [
-			(str_cs_section_labels, |f| &mut f.section_labels),
-			(str_cs_city_name, |f| &mut f.city_name_texts),
-			(str_cs_culture_panel, |f| &mut f.culture_texts),
-			(str_cs_queue, |f| &mut f.queue_texts),
-			(str_cs_garrison, |f| &mut f.garrison_texts),
+			(STR_CS_SECTION_LABELS, |f| &mut f.section_labels),
+			(STR_CS_CITY_NAME, |f| &mut f.city_name_texts),
+			(STR_CS_CULTURE_PANEL, |f| &mut f.culture_texts),
+			(STR_CS_QUEUE, |f| &mut f.queue_texts),
+			(STR_CS_GARRISON, |f| &mut f.garrison_texts),
 		];
 		for (section, at) in sections {
 			if reader.open(cx.es, Some(file), Some(section)) {
@@ -1596,7 +1596,7 @@ impl CityForm {
 				at(form_mut(cx, id))[k] = Some(text);
 			}
 		}
-		if reader.open(cx.es, Some(file), Some(str_cs_mouseover)) {
+		if reader.open(cx.es, Some(file), Some(STR_CS_MOUSEOVER)) {
 			return;
 		}
 		// The regions of the mouse's tips: the food's two boxes, the halves
@@ -1641,9 +1641,9 @@ impl CityForm {
 		}
 		let f = form(cx, id);
 		let signs = [
-			(f.tax_box, f.icons[CityForm::tax_icon].0),
-			(f.science_box, f.icons[CityForm::science_icon].0),
-			(f.luxury_box, f.icons[CityForm::luxury_icon].0),
+			(f.tax_box, f.icons[CityForm::TAX_ICON].0),
+			(f.science_box, f.icons[CityForm::SCIENCE_ICON].0),
+			(f.luxury_box, f.icons[CityForm::LUXURY_ICON].0),
 		];
 		for (k, (at, sign)) in signs.into_iter().enumerate() {
 			let (w, h) = sprite_size(cx, sign);
@@ -1769,7 +1769,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	city_draw_citizens(cx, city, Some(surface), &mut citizens, 0);
 	CityForm::draw_header(cx, id, left, top + 8);
 	font_style(cx, 0xc);
-	if let Some(text) = section_label(cx, id, CityForm::improvements_label) {
+	if let Some(text) = section_label(cx, id, CityForm::IMPROVEMENTS_LABEL) {
 		let x = form(cx, id).improvements_box[0] + 9;
 		draw_text(cx, &text, x, top + 0x202);
 	}
@@ -1793,13 +1793,13 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	let share = (f64::from(culture) / f64::from(next)) as f32;
 	{
 		let x = form(cx, id).culture_box[0] + 3;
-		let end = heading(cx, CityForm::culture_label, x, top + 8);
+		let end = heading(cx, CityForm::CULTURE_LABEL, x, top + 8);
 		font_style(cx, 0xa);
 		clear_temp(cx);
 		let income = cx.gs.cities[city].culture_income;
 		append_number(cx, income);
-		append(cx, str_space.get());
-		append_label(cx, section_label(cx, id, CityForm::per_turn_label));
+		append(cx, STR_SPACE.get());
+		append_label(cx, section_label(cx, id, CityForm::PER_TURN_LABEL));
 		let text = temp(cx);
 		draw_text(cx, &text, end + 10, top + 8);
 	}
@@ -1817,10 +1817,10 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		);
 		if cx.gs.cities[city].culture_income > 0 {
 			clear_temp(cx);
-			append_label(cx, label(cx, labels::expand));
-			append(cx, str_space.get());
-			append_label(cx, label(cx, labels::r#in));
-			append(cx, str_space.get());
+			append_label(cx, label(cx, labels::EXPAND));
+			append(cx, STR_SPACE.get());
+			append_label(cx, label(cx, labels::IN));
+			append(cx, STR_SPACE.get());
 			let left_over = (next as u32 - culture as u32) as i32;
 			let income = cx.gs.cities[city].culture_income;
 			let mut turns = left_over / income;
@@ -1828,11 +1828,11 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 				turns += 1;
 			}
 			append_number(cx, turns);
-			append(cx, str_space.get());
+			append(cx, STR_SPACE.get());
 			let k = if turns == 1 {
-				CityForm::turn_label
+				CityForm::TURN_LABEL
 			} else {
-				CityForm::turns_label
+				CityForm::TURNS_LABEL
 			};
 			append_label(cx, section_label(cx, id, k));
 			let text = temp(cx);
@@ -1843,7 +1843,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	{
 		let name = form(cx, id).culture_texts[1].clone();
 		let text = sprintf(
-			str_culture_count,
+			STR_CULTURE_COUNT,
 			&[
 				Arg::Text(name.as_deref()),
 				Arg::Int(culture as u32),
@@ -1861,21 +1861,21 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	clear_temp(cx);
 	{
 		let text;
-		let surplus = cx.gs.cities[city].yields[City::food_surplus as usize];
+		let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 		if surplus < 0 {
 			font(cx, 0xe, 1);
 			style(cx, 0x80007c00);
-			text = section_label(cx, id, CityForm::starving_label);
+			text = section_label(cx, id, CityForm::STARVING_LABEL);
 		} else if surplus == 0 {
-			text = section_label(cx, id, CityForm::stagnant_label);
+			text = section_label(cx, id, CityForm::STAGNANT_LABEL);
 		} else {
-			append_label(cx, section_label(cx, id, CityForm::growth_label));
-			append(cx, str_space.get());
+			append_label(cx, section_label(cx, id, CityForm::GROWTH_LABEL));
+			append(cx, STR_SPACE.get());
 			let mut turns = 9999;
-			if cx.gs.cities[city].yields[City::food_surplus as usize] > 0 {
+			if cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] > 0 {
 				let cost = food_cost(cx);
 				let food = cx.gs.cities[city].food;
-				let surplus = cx.gs.cities[city].yields[City::food_surplus as usize];
+				let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 				let mut q = (((size_level(cx) as u32 + 1) * cost as u32 * 2) - food as u32) as i32
 					/ surplus;
 				let need = ((size_level(cx) as u32 * 2 + 2) * cost as u32
@@ -1896,11 +1896,11 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 				};
 			}
 			append_number(cx, turns);
-			append(cx, str_space.get());
+			append(cx, STR_SPACE.get());
 			let k = if turns > 1 {
-				CityForm::turns_label
+				CityForm::TURNS_LABEL
 			} else {
-				CityForm::turn_label
+				CityForm::TURN_LABEL
 			};
 			text = section_label(cx, id, k);
 		}
@@ -1925,8 +1925,8 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		font_style(cx, 0xa);
 		clear_temp(cx);
 		append_number(cx, number);
-		append(cx, str_space.get());
-		append_label(cx, section_label(cx, id, CityForm::per_turn_label));
+		append(cx, STR_SPACE.get());
+		append_label(cx, section_label(cx, id, CityForm::PER_TURN_LABEL));
 		let text = temp(cx);
 		draw_text(cx, &text, end + 10, ny);
 	};
@@ -1935,20 +1935,20 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	let eaten_box = form(cx, id).eaten_box;
 	heading_number(
 		cx,
-		CityForm::production_label,
+		CityForm::PRODUCTION_LABEL,
 		shields_box[0] + 0xc,
 		top + 0x202,
-		yields[City::shields_net as usize] + yields[City::shield_waste as usize],
+		yields[City::SHIELDS_NET as usize] + yields[City::SHIELD_WASTE as usize],
 		shields_box[1] + 4,
 	);
 	let mut shields = rect(shields_box);
 	city_draw_production_income_icons(cx, city, Some(surface), &mut shields);
 	heading_number(
 		cx,
-		CityForm::food_label,
+		CityForm::FOOD_LABEL,
 		shields_box[0] + 0xc,
 		eaten_box[1] - 10,
-		yields[City::food_eaten as usize] + yields[City::food_surplus as usize],
+		yields[City::FOOD_EATEN as usize] + yields[City::FOOD_SURPLUS as usize],
 		eaten_box[1] - 10,
 	);
 	CityForm::draw_food(cx, id);
@@ -1980,7 +1980,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 			}
 			CityForm::draw_stock(cx, id, 6, &rect(stock_box), per, count as i32, half, mark);
 			let x = stock_box[0] + 3;
-			let end = match section_label(cx, id, CityForm::granary_label) {
+			let end = match section_label(cx, id, CityForm::GRANARY_LABEL) {
 				Some(text) => draw_text(cx, &text, x, stock_box[1] - 8),
 				None => x,
 			};
@@ -2013,22 +2013,22 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	let yields = cx.gs.cities[city].yields;
 	heading_number(
 		cx,
-		CityForm::commerce_label,
+		CityForm::COMMERCE_LABEL,
 		commerce_box[0] + 0xc,
 		commerce_box[1] + 8,
-		yields[City::commerce_net as usize] + yields[City::corruption as usize],
+		yields[City::COMMERCE_NET as usize] + yields[City::CORRUPTION as usize],
 		commerce_box[1] + 10,
 	);
-	if cx.gs.cities[city].yields[City::corruption as usize] > 0 {
+	if cx.gs.cities[city].yields[City::CORRUPTION as usize] > 0 {
 		clear_temp(cx);
-		append_number(cx, cx.gs.cities[city].yields[City::corruption as usize]);
+		append_number(cx, cx.gs.cities[city].yields[City::CORRUPTION as usize]);
 		let corruption_box = form(cx, id).corruption_box;
 		let text = temp(cx);
 		draw_text(cx, &text, corruption_box[0] + 5, corruption_box[3] + 10);
 	}
 	// The commerce's kinds (City::net_commerce's): luxury 0, science 1,
 	// tax 2.
-	const rates: [(i32, i32); 3] = [(2, 0x1b), (1, 0x3b), (0, 0x5b)];
+	const RATES: [(i32, i32); 3] = [(2, 0x1b), (1, 0x3b), (0, 0x5b)];
 	let rate = |cx: &UiCx<'_>, kind: i32| {
 		let p = player(cx.gs, owner as u32);
 		match kind {
@@ -2038,15 +2038,15 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		}
 	};
 	let commerce = |cx: &mut UiCx<'_>, kind: i32| City::net_commerce(cx.gs, city, kind, true);
-	for (kind, dy) in rates {
+	for (kind, dy) in RATES {
 		clear_temp(cx);
 		let value = commerce(cx, kind);
 		append_number(cx, value);
-		append(cx, str_space.get());
-		append(cx, str_open_paren.get());
+		append(cx, STR_SPACE.get());
+		append(cx, STR_OPEN_PAREN.get());
 		append_number(cx, rate(cx, kind) * 10);
-		append_label(cx, section_label(cx, id, CityForm::percent_label));
-		append(cx, str_close_paren.get());
+		append_label(cx, section_label(cx, id, CityForm::PERCENT_LABEL));
+		append(cx, STR_CLOSE_PAREN.get());
 		let text = temp(cx);
 		Surface::draw_text_right(
 			cx,
@@ -2060,12 +2060,12 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	// Their icons, from the right of their boxes, and each row's sign past
 	// it.
 	{
-		let w = sprite_size(cx, icon_of(cx, CityForm::commerce_icon)).0;
+		let w = sprite_size(cx, icon_of(cx, CityForm::COMMERCE_ICON)).0;
 		let f = form(cx, id);
 		let rows = [
-			(f.tax_box, 2, CityForm::tax_icon),
-			(f.science_box, 1, CityForm::science_icon),
-			(f.luxury_box, 0, CityForm::luxury_icon),
+			(f.tax_box, 2, CityForm::TAX_ICON),
+			(f.science_box, 1, CityForm::SCIENCE_ICON),
+			(f.luxury_box, 0, CityForm::LUXURY_ICON),
 		];
 		for (b, kind, sign) in rows {
 			let y = b[1];
@@ -2074,7 +2074,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 			let step = step_of(n, w, b[2] - b[0]);
 			let mut k = 0;
 			while k < commerce(cx, kind) {
-				let icon = icon_of(cx, CityForm::commerce_icon);
+				let icon = icon_of(cx, CityForm::COMMERCE_ICON);
 				sprite(cx, icon, x, y);
 				k += 1;
 				x = (x as u32 - step as u32) as i32;
@@ -2088,12 +2088,12 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		let b = form(cx, id).corruption_box;
 		let mut x = b[0];
 		let y = b[1];
-		let corruption = cx.gs.cities[city].yields[City::corruption as usize];
-		let w = sprite_size(cx, icon_of(cx, CityForm::commerce_icon)).0;
+		let corruption = cx.gs.cities[city].yields[City::CORRUPTION as usize];
+		let w = sprite_size(cx, icon_of(cx, CityForm::COMMERCE_ICON)).0;
 		let step = step_of(corruption, w, b[2] - x);
 		let mut k = 0;
-		while k < cx.gs.cities[city].yields[City::corruption as usize] {
-			let icon = icon_of(cx, CityForm::corruption_icon);
+		while k < cx.gs.cities[city].yields[City::CORRUPTION as usize] {
+			let icon = icon_of(cx, CityForm::CORRUPTION_ICON);
 			sprite(cx, icon, x, y);
 			k += 1;
 			x = (x as u32 + step as u32) as i32;
@@ -2105,7 +2105,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	// has to spare plus one; or, where there are more than 8, the button
 	// that shows them.
 	font_style(cx, 0xc);
-	if let Some(text) = section_label(cx, id, CityForm::resources_label) {
+	if let Some(text) = section_label(cx, id, CityForm::RESOURCES_LABEL) {
 		draw_text(cx, &text, left + 0x11, top + 8);
 	}
 	font_style(cx, 0xa);
@@ -2208,13 +2208,13 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 
 	// The pollution's icons.
 	font_style(cx, 0xc);
-	if let Some(text) = section_label(cx, id, CityForm::pollution_label) {
+	if let Some(text) = section_label(cx, id, CityForm::POLLUTION_LABEL) {
 		draw_text(cx, &text, left + 0xa2, top + 0x2cf);
 	}
 	let pollution = City::total_pollution(cx.gs, city);
 	if pollution > 0 {
 		let mut x = left + 0xa2;
-		let icon = icon_of(cx, CityForm::pollution_icon);
+		let icon = icon_of(cx, CityForm::POLLUTION_ICON);
 		let pollution_box = form(cx, id).pollution_box;
 		let y = pollution_box[1] + 0xc;
 		let step = step_of(pollution, sprite_size(cx, icon).0, pollution_box[2] - x);
@@ -2300,12 +2300,12 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		dispatch::refresh(cx, queue);
 	}
 	let mut cost = 0;
-	if r#type == City::improvement {
+	if r#type == City::IMPROVEMENT {
 		cost = Player::improvement_cost(cx.gs, owner, order, false);
 		if scenario::building(cx.gs, order).flags & 0x80000 != 0 {
 			cost = 0;
 		}
-	} else if r#type == City::unit {
+	} else if r#type == City::UNIT {
 		cost = Player::unit_cost(cx.gs, owner, order, false);
 	}
 	let shields = cx.gs.cities[city].shields_toward_order();

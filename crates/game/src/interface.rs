@@ -35,40 +35,40 @@ use crate::unit::UnitRef;
 #[repr(u8)]
 pub enum Screen {
 	/// The map and its controls (main_screen).
-	main,
+	Main,
 	/// The main screen's buttons, log and notices (main_gui).
-	main_gui,
+	MainGui,
 	/// The city screen (city_form).
-	city,
+	City,
 	/// The diplomacy screen (diplomacy_form).
-	diplomacy,
+	Diplomacy,
 	/// The advisors' screens (advisors_form).
-	advisors,
+	Advisors,
 	/// The city view (aerial_view).
-	aerial,
+	Aerial,
 	/// The spaceship advisor's screen.
-	spaceship,
+	Spaceship,
 	/// The game's popup (get_popup_form).
-	popup,
+	Popup,
 	/// The long tasks' busy cursor's form.
-	busy_cursor,
+	BusyCursor,
 }
 
 /// A goody hut's message's value (the original's Word): the gold it gave,
 /// or the name it shows (a unit type's, a tech's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HutValue<'a> {
-	count(u32),
-	text(&'a [u8]),
+	Count(u32),
+	Text(&'a [u8]),
 }
 
 /// What a notice's click opens (MainGui::show_notice's action).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum NoticeAction {
-	none,
-	culture_advisor,
-	foreign_advisor,
+	None,
+	CultureAdvisor,
+	ForeignAdvisor,
 }
 
 /// The map tiles that the main screen shows.
@@ -92,27 +92,27 @@ pub struct ScreenTiles {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PopupKind {
-	shared,
-	own,
-	own_slot,
-	telepad,
-	stealth_target,
-	unit_selection,
-	tutorial_lesson,
+	Shared,
+	Own,
+	OwnSlot,
+	Telepad,
+	StealthTarget,
+	UnitSelection,
+	TutorialLesson,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PopupEnd {
-	destruct,
-	destroy,
+	Destruct,
+	Destroy,
 }
 
 /// The pictures a popup's picture grid shows: the embassy's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PopupPicture {
-	embassy,
+	Embassy,
 }
 
 /// The interface's popup form that a Popup builds; only the interface sees
@@ -126,9 +126,9 @@ pub type PopupForm = Handle<PopupFormObject>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum FileWindowEnd {
-	cancelled,
-	saved,
-	loaded,
+	Cancelled,
+	Saved,
+	Loaded,
 }
 
 /// What choose_build answers: the popup's answer and the build chosen.
@@ -151,33 +151,33 @@ pub struct Popup {
 impl Popup {
 	// What a popup's flags ask of it.
 	/// A Cancel button.
-	pub const cancel: u32 = 0x40;
+	pub const CANCEL: u32 = 0x40;
 	/// Laid out but not shown nor run [guess].
-	pub const hidden: u32 = 0x100;
+	pub const HIDDEN: u32 = 0x100;
 	/// Not closed after its modal loop [guess].
-	pub const stays_open: u32 = 0x200;
+	pub const STAYS_OPEN: u32 = 0x200;
 	/// Its line heights not scaled up on a large screen.
-	pub const big: u32 = 0x400;
+	pub const BIG: u32 = 0x400;
 	/// Not shown in a network game's AI turn [guess].
-	pub const not_now: u32 = 0x4000;
+	pub const NOT_NOW: u32 = 0x4000;
 	/// Not shown at all: the show returns 0.
-	pub const quiet: u32 = 0x8000;
+	pub const QUIET: u32 = 0x8000;
 	/// No OK button.
-	pub const no_ok: u32 = 0x10000;
+	pub const NO_OK: u32 = 0x10000;
 	/// [guess]
-	pub const no_frame: u32 = 0x20000;
+	pub const NO_FRAME: u32 = 0x20000;
 	/// Its buttons neither made nor drawn.
-	pub const buttons_hidden: u32 = 0x80000;
+	pub const BUTTONS_HIDDEN: u32 = 0x80000;
 	/// Shown in its owner, while it has one.
-	pub const in_owner: u32 = 0x100000;
+	pub const IN_OWNER: u32 = 0x100000;
 	/// Run with the modal loop's flag 1 [guess].
-	pub const modal_flags: u32 = 0x200000;
+	pub const MODAL_FLAGS: u32 = 0x200000;
 	/// The choices' hook not called.
-	pub const no_hook: u32 = 0x400000;
+	pub const NO_HOOK: u32 = 0x400000;
 	/// Its text drawn with the flag 0x1000 [guess].
-	pub const text_framed: u32 = 0x800000;
+	pub const TEXT_FRAMED: u32 = 0x800000;
 	/// No text on its OK and Cancel buttons.
-	pub const no_texts: u32 = 0x1000000;
+	pub const NO_TEXTS: u32 = 0x1000000;
 
 	/// The form opened (get_popup_form, or a GamePopup constructed) where
 	/// the original opens it.

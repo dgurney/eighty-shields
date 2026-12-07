@@ -3,4 +3,4 @@
 
 /// A quarter more: the science age's factor of science
 /// (`crate::city::city_queries`, `crate::player::player_research`).
-pub const float_1_25: f32 = 1.25;
+pub const FLOAT_1_25: f32 = 1.25;

@@ -28,23 +28,23 @@ use crate::state::UiCx;
 
 /// The script's condition that gives a message its time, in seconds
 /// (script_line_condition's 7, "#time").
-const time_condition: i32 = 7;
+const TIME_CONDITION: i32 = 7;
 /// The timer's mode, and its first second and the rest of the time.
-const timer_mode: u32 = 5;
-const first_second: u32 = 1000;
-const rest: u32 = 4000;
+const TIMER_MODE: u32 = 5;
+const FIRST_SECOND: u32 = 1000;
+const REST: u32 = 4000;
 
 /// A map message's word, which its timer's callbacks are given: its offset
 /// in the main screen, as the original's is its address there.
 fn message_word(index: usize) -> Word {
-	Word::Integer(MainScreen::map_messages_offset + index as u32 * MapMessage::size)
+	Word::Integer(MainScreen::MAP_MESSAGES_OFFSET + index as u32 * MapMessage::SIZE)
 }
 
 /// The map message a timer's word names, or none for a null word.
 fn word_message(word: Word) -> Option<usize> {
 	match word {
-		Word::Integer(at) if at >= MainScreen::map_messages_offset => {
-			Some(((at - MainScreen::map_messages_offset) / MapMessage::size) as usize)
+		Word::Integer(at) if at >= MainScreen::MAP_MESSAGES_OFFSET => {
+			Some(((at - MainScreen::MAP_MESSAGES_OFFSET) / MapMessage::SIZE) as usize)
 		}
 		_ => None,
 	}
@@ -54,9 +54,9 @@ fn word_message(word: Word) -> Option<usize> {
 fn timer_at(screen: WindowId, index: usize) -> TimerAt {
 	TimerAt::Window(
 		screen,
-		MainScreen::map_messages_offset
-			+ index as u32 * MapMessage::size
-			+ MapMessage::timer_offset,
+		MainScreen::MAP_MESSAGES_OFFSET
+			+ index as u32 * MapMessage::SIZE
+			+ MapMessage::TIMER_OFFSET,
 	)
 }
 
@@ -82,7 +82,7 @@ fn set_timer(
 		callback,
 		message_word(index),
 		interval,
-		timer_mode,
+		TIMER_MODE,
 	)
 }
 
@@ -90,7 +90,7 @@ impl MapMessage {
 	/// Made (0x004ee490): its vtable and its timer; not waiting, lowered or
 	/// on the screen, no text, no font, its colours, flags and tile -1.
 	pub fn construct(&mut self) {
-		self.vtable = civ3_base::vtable!(map_message_vtable);
+		self.vtable = civ3_base::vtable!(MAP_MESSAGE_VTABLE);
 		self.timer = civ3_engine::timer::EngineTimer::new();
 		self.waiting = 0;
 		self.lowered = 0;
@@ -152,7 +152,7 @@ impl MapMessage {
 				if condition == -1 {
 					break;
 				}
-				if condition == time_condition {
+				if condition == TIME_CONDITION {
 					// The "%d\n" at 0x00685f24 leaves the previous value
 					// where the script has no number.
 					let mut input = scan::Text::new(&after);
@@ -214,8 +214,8 @@ impl MapMessage {
 			cx,
 			screen,
 			index,
-			TimerCallback::map_message_first_second,
-			first_second,
+			TimerCallback::MapMessageFirstSecond,
+			FIRST_SECOND,
 		);
 		if wait != 0 {
 			while message(cx, screen, index).waiting != 0 {
@@ -229,7 +229,7 @@ impl MapMessage {
 				// the timer tick would.
 				if cx.ui.engine_pump_mask != 0
 					&& milliseconds().wrapping_sub(message(cx, screen, index).shown_at)
-						>= first_second
+						>= FIRST_SECOND
 				{
 					map_message_first_second(cx, message_word(index));
 				}
@@ -348,8 +348,8 @@ pub fn map_message_first_second(cx: &mut UiCx<'_>, word: Word) -> u32 {
 		cx,
 		screen,
 		index,
-		TimerCallback::map_message_time_restart,
-		rest,
+		TimerCallback::MapMessageTimeRestart,
+		REST,
 	)
 }
 

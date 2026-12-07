@@ -34,9 +34,9 @@ pub struct Advisor {
 }
 
 impl Advisor {
-	pub const size: u32 = 0x5b8;
+	pub const SIZE: u32 = 0x5b8;
 	/// The vtable slot returning the advisor's index (6 for none).
-	pub const kind_slot: u32 = 0x170;
+	pub const KIND_SLOT: u32 = 0x170;
 }
 
 impl WindowClass for Advisor {

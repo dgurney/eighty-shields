@@ -111,7 +111,7 @@ pub fn table_at_byte(table: &[u16], at: u32) -> Option<u16> {
 /// draws. The original reads the memory before or after the sprite's block
 /// there (its mirrored walks, its blended walk at other scales than a
 /// half, an alpha sprite or a mask smaller than the sprite).
-pub const past_sprite: u8 = 0xff;
+pub const PAST_SPRITE: u8 = 0xff;
 
 /// What a draw reads besides the pixels it writes: other pixels, or the
 /// written ones themselves, as where a surface is drawn onto itself.
@@ -131,9 +131,9 @@ impl Reads<'_> {
 		}
 	}
 
-	/// A sprite's index at `at`: past its pixels, `past_sprite`.
+	/// A sprite's index at `at`: past its pixels, `PAST_SPRITE`.
 	pub fn index(self, written: &[u8], at: u32) -> u8 {
-		self.byte(written, at).unwrap_or(past_sprite)
+		self.byte(written, at).unwrap_or(PAST_SPRITE)
 	}
 
 	pub fn word(self, written: &[u8], at: u32) -> Option<u16> {

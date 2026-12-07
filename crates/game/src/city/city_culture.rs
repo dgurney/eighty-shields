@@ -1,6 +1,6 @@
 //! City and player culture accumulation and border expansion.
 
-use civ3_base::literals::source::{float_100, float_half};
+use civ3_base::literals::source::{FLOAT_100, FLOAT_HALF};
 use civ3_base::x86::ftol;
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -12,14 +12,14 @@ use crate::map::Map;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::player_names::leader_title;
 use crate::player::{Culture, Player};
-use crate::source_literals::float_0_51;
+use crate::source_literals::FLOAT_0_51;
 use crate::state::{Cx, GameState, player, scenario};
 
-const str_culture_border: &[u8] = b"CULTUREBORDER";
-const str_culture_border_over: &[u8] = b"CULTUREBORDEROVER";
-const str_culture_border_verbose: &[u8] = b"CULTUREBORDERVERBOSE";
+const STR_CULTURE_BORDER: &[u8] = b"CULTUREBORDER";
+const STR_CULTURE_BORDER_OVER: &[u8] = b"CULTUREBORDEROVER";
+const STR_CULTURE_BORDER_VERBOSE: &[u8] = b"CULTUREBORDERVERBOSE";
 
-const catastrophic: i32 = 4;
+const CATASTROPHIC: i32 = 4;
 
 fn points(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
 	let owner = i32::from(gs.cities[city].owner);
@@ -31,7 +31,7 @@ fn earns(gs: &mut GameState, city: CityRef, b: i32) -> bool {
 		return false;
 	}
 	!City::improvement_obsolete(gs, city, b)
-		|| scenario::building(gs, b).characteristics & Building::wonder != 0
+		|| scenario::building(gs, b).characteristics & Building::WONDER != 0
 }
 
 fn add_income(gs: &mut GameState, city: CityRef) {
@@ -64,7 +64,7 @@ impl City {
 		add_income(gs, city);
 		let owner = i32::from(gs.cities[city].owner);
 		let gov = scenario::government(gs, player(gs, owner as u32).government);
-		if gov.corruption == catastrophic {
+		if gov.corruption == CATASTROPHIC {
 			return;
 		}
 		if gov.xenophobic != 0 {
@@ -73,7 +73,7 @@ impl City {
 			let citizens = City::citizen_count(gs, city);
 			if citizens > 0 {
 				let share = f64::from(natives) / f64::from(citizens);
-				if share < f64::from(float_0_51) {
+				if share < f64::from(FLOAT_0_51) {
 					return;
 				}
 			}
@@ -108,7 +108,7 @@ impl City {
 		quiet: bool,
 		keep_borders: bool,
 	) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		cultural_level(cx, &mut popup, city, force, quiet, keep_borders);
 		popup.release(cx);
 	}
@@ -123,13 +123,13 @@ fn cultural_level(
 	quiet: bool,
 	keep_borders: bool,
 ) {
-	const none: u32 = 0xFFFF_FFFF;
-	const borders_told: u32 = 8;
-	const most_levels: i32 = 6;
+	const NONE: u32 = 0xFFFF_FFFF;
+	const BORDERS_TOLD: u32 = 8;
+	const MOST_LEVELS: i32 = 6;
 	let factor = cx.gs.scenario.rules.border_factor;
 	let mut level = 1;
 	let mut needed = factor;
-	while level < most_levels {
+	while level < MOST_LEVELS {
 		let c = &cx.gs.cities[city];
 		if c.culture[usize::from(c.owner)] < needed {
 			break;
@@ -156,28 +156,28 @@ fn cultural_level(
 	if !force && !quiet && owner == screen {
 		if level > old {
 			let flags = player(cx.gs, screen as u32).flags;
-			if flags & borders_told != 0 || is_multiplayer(cx.gs) {
+			if flags & BORDERS_TOLD != 0 || is_multiplayer(cx.gs) {
 				cx.ui
-					.map_message(cx.gs, cx.es, x as i32, y as i32, str_culture_border, 1);
+					.map_message(cx.gs, cx.es, x as i32, y as i32, STR_CULTURE_BORDER, 1);
 			} else {
 				let government = player(cx.gs, owner as u32).government;
 				let gender = Player::leader_gender(cx.gs, owner);
 				let title = leader_title(cx, government, gender).to_vec();
-				text_param_string(cx.es, 0, &title, none as i32, none as i32);
+				text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 				let name = cx.gs.cities[city].name.view().to_vec();
-				text_param_string(cx.es, 1, &name, none as i32, none as i32);
+				text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 				let networked = if is_multiplayer(cx.gs) {
-					Popup::not_now
+					Popup::NOT_NOW
 				} else {
 					0
 				};
-				popup.text(cx, str_culture_border_verbose, -1, None, networked);
+				popup.text(cx, STR_CULTURE_BORDER_VERBOSE, -1, None, networked);
 				popup.show(cx);
-				cx.gs.players[screen as usize].flags |= borders_told;
+				cx.gs.players[screen as usize].flags |= BORDERS_TOLD;
 			}
 		} else {
 			cx.ui
-				.map_message(cx.gs, cx.es, x as i32, y as i32, str_culture_border_over, 1);
+				.map_message(cx.gs, cx.es, x as i32, y as i32, STR_CULTURE_BORDER_OVER, 1);
 		}
 	}
 	let reach = if level > old { level } else { old };
@@ -210,7 +210,7 @@ impl Culture {
 	pub fn add_turn(gs: &mut GameState, player: i32) {
 		let p = gs.players[player as u32 as usize].culture.owner;
 		let gov = crate::state::player(gs, p as u32).government;
-		if scenario::government(gs, gov).corruption == catastrophic {
+		if scenario::government(gs, gov).corruption == CATASTROPHIC {
 			return;
 		}
 		let mut per_turn = 0;
@@ -238,7 +238,7 @@ impl Culture {
 /// argument not read): the record whose ratio_percent the ratio in a
 /// hundred reaches, the highest of them, else the lowest record.
 pub fn opinion(gs: &mut GameState, unused: u32, mine: i32, theirs: i32) -> i32 {
-	let pct = f64::from(mine) * f64::from(float_100) / f64::from(theirs) + f64::from(float_half);
+	let pct = f64::from(mine) * f64::from(FLOAT_100) / f64::from(theirs) + f64::from(FLOAT_HALF);
 	let ratio = ftol(pct);
 	let s = &gs.scenario;
 	let mut best = -1;

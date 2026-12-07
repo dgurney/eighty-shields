@@ -23,19 +23,19 @@ use crate::popup::popup::get_popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_enemy_unit_doubleclick: &[u8] = b"ENEMY_UNIT_DOUBLECLICK";
-	pub const str_rename_unit: &[u8] = b"RENAME_UNIT";
-	pub const str_unit_produced_leader: &[u8] = b"UNIT_PRODUCED_LEADER";
+	pub const STR_ENEMY_UNIT_DOUBLECLICK: &[u8] = b"ENEMY_UNIT_DOUBLECLICK";
+	pub const STR_RENAME_UNIT: &[u8] = b"RENAME_UNIT";
+	pub const STR_UNIT_PRODUCED_LEADER: &[u8] = b"UNIT_PRODUCED_LEADER";
 }
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 /// The preference that keeps the screen's player from hearing that a city
 /// needs an improvement to grow, which its popup's fourth choice sets.
-const no_growth_reports: u32 = 0x40_0000;
+const NO_GROWTH_REPORTS: u32 = 0x40_0000;
 /// The multiplayer request of that popup (mp_deferred_popup's kind).
-const mp_request_population_limit: u32 = 0x100;
+const MP_REQUEST_POPULATION_LIMIT: u32 = 0x100;
 /// The multiplayer request of a disorder's report.
-const mp_request_disorder: u32 = 0x80;
+const MP_REQUEST_DISORDER: u32 = 0x80;
 
 /// The popup's text from the game's script, through its vtable's slot.
 fn set_script_text(
@@ -69,7 +69,7 @@ impl MainScreen {
 		if is_multiplayer(cx.gs) {
 			let city_id = cx.gs.cities[city].id;
 			let network = &mut cx.gs.mp_object;
-			network.deferred_popup = mp_request_disorder;
+			network.deferred_popup = MP_REQUEST_DISORDER;
 			network.deferred_args[1] = city_id;
 			network.deferred_args[0] = i32::from(deferred);
 			network.deferred_args[2] = -1;
@@ -79,9 +79,9 @@ impl MainScreen {
 		let government = cx.gs.players[screen_player as usize].government;
 		let gender = Player::leader_gender(cx.gs, screen_player);
 		let title = leader_title(&mut cx.rules(), government, gender).to_vec();
-		text_param_string(cx.es, 0, &title, none as i32, none as i32);
+		text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 		let name = cx.gs.cities[city].name.view().to_vec();
-		text_param_string(cx.es, 1, &name, none as i32, none as i32);
+		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 		let entertainers = City::can_add_specialist(cx.gs, city, false);
 		cx.es.temp_str.data_mut()[0] = 0;
 		cx.es.temp_str.append(if entertainers {
@@ -90,8 +90,8 @@ impl MainScreen {
 			b"DISORDER_REPORT"
 		});
 		let c = &cx.gs.cities[city];
-		let war = i32::from(c.unhappiness[City::unhappy_aggression as usize])
-			+ i32::from(c.unhappiness[City::unhappy_war_weariness as usize]);
+		let war = i32::from(c.unhappiness[City::UNHAPPY_AGGRESSION as usize])
+			+ i32::from(c.unhappiness[City::UNHAPPY_WAR_WEARINESS as usize]);
 		if war > 0 {
 			let unhappy = City::citizens_in_mood(cx.gs, city, 2) / 2;
 			if war >= unhappy {
@@ -99,7 +99,7 @@ impl MainScreen {
 			}
 		}
 		let key = cx.es.temp_str.view().to_vec();
-		set_script_text(cx, form, &key, none as i32, None, 0);
+		set_script_text(cx, form, &key, NONE as i32, None, 0);
 		match Popup::show(cx, form, 0, None) {
 			1 => City::restore_order(cx.gs, city),
 			2 => {
@@ -140,12 +140,12 @@ impl MainScreen {
 					.name
 					.view()
 					.to_vec();
-				text_param_string(cx.es, 1, &r#type, none as i32, none as i32);
+				text_param_string(cx.es, 1, &r#type, NONE as i32, NONE as i32);
 				set_script_text(
 					cx,
 					popup,
-					source_literals::str_enemy_unit_doubleclick,
-					none as i32,
+					source_literals::STR_ENEMY_UNIT_DOUBLECLICK,
+					NONE as i32,
 					None,
 					0,
 				);
@@ -175,10 +175,10 @@ impl MainScreen {
 			offered.assign_n(&name, 0x38);
 			offered.data_mut()[0x38] = 0;
 			// A great leader's name (`leader`), or a rename of the unit.
-			let mut key = source_literals::str_unit_produced_leader;
+			let mut key = source_literals::STR_UNIT_PRODUCED_LEADER;
 			if leader == 0 {
-				text_param_string(cx.es, 0, offered.view(), none as i32, none as i32);
-				key = source_literals::str_rename_unit;
+				text_param_string(cx.es, 0, offered.view(), NONE as i32, NONE as i32);
+				key = source_literals::STR_RENAME_UNIT;
 			}
 			set_script_text(cx, popup, key, 0x38, Some(offered.view()), 0x44);
 			if Popup::show(cx, popup, 0, None) as u32 == 0 {
@@ -204,7 +204,7 @@ impl MainScreen {
 		if is_multiplayer(cx.gs) {
 			let city_id = cx.gs.cities[city].id;
 			let mp = &mut cx.gs.mp_object;
-			mp.deferred_popup = mp_request_population_limit;
+			mp.deferred_popup = MP_REQUEST_POPULATION_LIMIT;
 			mp.deferred_args[0] = building;
 			mp.deferred_args[1] = city_id;
 			mp.deferred_args[2] = -1;
@@ -219,36 +219,36 @@ impl MainScreen {
 			let c = &cx.gs.cities[city];
 			(c.order.id, c.order.r#type)
 		};
-		if cx.gs.cities[city].queue_has(City::improvement, building) {
+		if cx.gs.cities[city].queue_has(City::IMPROVEMENT, building) {
 			return;
 		}
-		if order_type == City::improvement && order == building {
+		if order_type == City::IMPROVEMENT && order == building {
 			return;
 		}
 		let screen = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		let government = cx.gs.players[screen as usize].government;
 		let gender = Player::leader_gender(cx.gs, screen);
 		let title = leader_title(&mut cx.rules(), government, gender).to_vec();
-		text_param_string(cx.es, 0, &title, none as i32, none as i32);
+		text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 		let name = cx.gs.cities[city].name.view().to_vec();
-		text_param_string(cx.es, 1, &name, none as i32, none as i32);
+		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 		let building_name = scenario::building(cx.gs, building).name.view().to_vec();
-		text_param_string(cx.es, 2, &building_name, none as i32, none as i32);
-		if order_type == City::improvement {
+		text_param_string(cx.es, 2, &building_name, NONE as i32, NONE as i32);
+		if order_type == City::IMPROVEMENT {
 			let built = scenario::building(cx.gs, order).name.view().to_vec();
-			text_param_string(cx.es, 3, &built, none as i32, none as i32);
-		} else if order_type == City::unit {
+			text_param_string(cx.es, 3, &built, NONE as i32, NONE as i32);
+		} else if order_type == City::UNIT {
 			let built = scenario::unit_type(cx.gs, order).name.view().to_vec();
-			text_param_string(cx.es, 3, &built, none as i32, none as i32);
+			text_param_string(cx.es, 3, &built, NONE as i32, NONE as i32);
 		}
-		set_script_text(cx, popup, literals::str_population_limit, -1, None, 0);
+		set_script_text(cx, popup, literals::STR_POPULATION_LIMIT, -1, None, 0);
 		match Popup::show(cx, popup, 0, None) as u32 {
-			0 => City::set_production(&mut cx.rules(), city, City::improvement, building, 1),
+			0 => City::set_production(&mut cx.rules(), city, City::IMPROVEMENT, building, 1),
 			1 => {
-				cx.gs.cities[city].queue_add(City::improvement, building, 0, true);
+				cx.gs.cities[city].queue_add(City::IMPROVEMENT, building, 0, true);
 			}
 			3 => {
-				cx.gs.game.preferences |= no_growth_reports;
+				cx.gs.game.preferences |= NO_GROWTH_REPORTS;
 				civ3_game::prefs::write_setup(&mut cx.rules());
 			}
 			_ => {}

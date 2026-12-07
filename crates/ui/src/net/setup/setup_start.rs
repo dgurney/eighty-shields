@@ -37,10 +37,10 @@ fn take_limits(cx: &mut UiCx<'_>) {
 		0
 	};
 	// The first five conditions' defaults; the others are taken as they are.
-	const defaults: [i32; 5] = [1, 20000, 100000, 0x42, 0x42];
+	const DEFAULTS: [i32; 5] = [1, 20000, 100000, 0x42, 0x42];
 	for k in 0..11 {
 		let v = s.victory[k];
-		game.unknown_340[k] = if k < 5 && v == 0 { defaults[k] } else { v };
+		game.unknown_340[k] = if k < 5 && v == 0 { DEFAULTS[k] } else { v };
 	}
 	game.gold_for_capture = s.gold_for_capture;
 	game.aggression = s.aggression;
@@ -50,18 +50,18 @@ fn take_limits(cx: &mut UiCx<'_>) {
 /// the slots nobody plays out of the game, the others' too past the eight.
 fn start_saved(cx: &mut UiCx<'_>) {
 	cx.gs.game.human_players = 0;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let kind = cx.ui.net.record(k).kind;
-		if kind == mp_player::person || kind == mp_player::remote {
+		if kind == mp_player::PERSON || kind == mp_player::REMOTE {
 			cx.gs.game.human_players |= 1 << k;
 		}
-		if (kind == mp_player::open || kind == mp_player::closed)
+		if (kind == mp_player::OPEN || kind == mp_player::CLOSED)
 			&& cx.gs.game.player_bits & bit(cx.gs.players[k as usize].id) != 0
 		{
 			Player::check_elimination(&mut cx.rules(), k as i32, -1, 0, false);
 		}
 	}
-	for p in mp_player::records..Player::count {
+	for p in mp_player::RECORDS..Player::COUNT {
 		if cx.gs.game.player_bits & bit(cx.gs.players[p as usize].id) != 0 {
 			Player::check_elimination(&mut cx.rules(), p as i32, -1, 0, true);
 		}
@@ -85,7 +85,7 @@ fn draw_civ(cx: &mut UiCx<'_>, record: u32) {
 		if !cx.gs.scenario.game_setup.is_playable(civ) {
 			continue;
 		}
-		let taken = (1..=mp_player::machines).any(|s| cx.ui.net.record(s).civ == civ);
+		let taken = (1..=mp_player::MACHINES).any(|s| cx.ui.net.record(s).civ == civ);
 		if taken {
 			continue;
 		}
@@ -99,17 +99,17 @@ fn draw_civ(cx: &mut UiCx<'_>, record: u32) {
 /// civilization below none (another machine's record) counts as none.
 fn generate_map(cx: &mut UiCx<'_>) {
 	let mut seafaring = 0;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let r = cx.ui.net.record(k);
 		let civ = r.civ;
-		if r.kind == mp_player::open
-			|| r.kind == mp_player::closed
+		if r.kind == mp_player::OPEN
+			|| r.kind == mp_player::CLOSED
 			|| civ <= 0
 			|| civ >= cx.gs.scenario.civilization_count
 		{
 			continue;
 		}
-		if scenario::civilization(cx.gs, civ).has_trait(Civilization::seafaring as i32) as u8 != 0 {
+		if scenario::civilization(cx.gs, civ).has_trait(Civilization::SEAFARING as i32) as u8 != 0 {
 			seafaring += 1;
 		}
 	}
@@ -143,9 +143,9 @@ fn generate_map(cx: &mut UiCx<'_>) {
 fn set_up_scenario_map(cx: &mut UiCx<'_>, players: i32) {
 	let mut civs = [-1i32; 32];
 	let count = cx.gs.scenario.civilization_count;
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		let r = cx.ui.net.record_mut(k);
-		if r.kind == mp_player::open || r.kind == mp_player::closed {
+		if r.kind == mp_player::OPEN || r.kind == mp_player::CLOSED {
 			continue;
 		}
 		if r.civ < 0 {
@@ -169,7 +169,7 @@ impl MpSession {
 	/// the map generated or the scenario's set up, and the players started.
 	pub fn start_game(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.gs.game.is_offline_mp = 1;
-		if cx.ui.net.mp_setup.game_type == mp_setup::email {
+		if cx.ui.net.mp_setup.game_type == mp_setup::EMAIL {
 			cx.gs.game.is_pbem = 1;
 		}
 		let from_save = cx.ui.windows.part::<MpSession>(id).from_save != 0;
@@ -183,22 +183,22 @@ impl MpSession {
 		}
 		// The players: the slots somebody plays, each of whom takes its name,
 		// and a civilization drawn for those of a random one.
-		let players = (1..=mp_player::machines)
+		let players = (1..=mp_player::MACHINES)
 			.filter(|&k| {
 				let kind = cx.ui.net.record(k).kind;
-				kind != mp_player::open && kind != mp_player::closed
+				kind != mp_player::OPEN && kind != mp_player::CLOSED
 			})
 			.count() as i32;
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			let r = cx.ui.net.record(k);
-			if r.kind != mp_player::remote && r.kind != mp_player::ai && r.kind != mp_player::person
+			if r.kind != mp_player::REMOTE && r.kind != mp_player::AI && r.kind != mp_player::PERSON
 			{
 				continue;
 			}
 			// strcpy into a field of 0x20 bytes, which a record's name of up
 			// to 0x103 characters runs past into the player's fields after it.
 			let name = r.name.view().to_vec();
-			cx.gs.players[k as usize].copy_custom_text(CustomText::leader_name, &name);
+			cx.gs.players[k as usize].copy_custom_text(CustomText::LeaderName, &name);
 			if cx.ui.net.record(k).civ >= cx.gs.scenario.civilization_count {
 				draw_civ(cx, k);
 			}

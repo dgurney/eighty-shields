@@ -118,7 +118,7 @@ pub struct Control {
 }
 
 impl Control {
-	pub const size: u32 = 0x630;
+	pub const SIZE: u32 = 0x630;
 }
 
 /// `civ3::Button` (vtable button_vtable, 0x006656c0; its surface's
@@ -156,15 +156,15 @@ pub struct Button {
 }
 
 impl Button {
-	pub const size: u32 = 0x6d4;
-	pub const style: u32 = 0x220;
-	pub const toggle_style: u32 = 0x8000;
-	pub const made_style: u32 = 0x1000000;
+	pub const SIZE: u32 = 0x6d4;
+	pub const STYLE: u32 = 0x220;
+	pub const TOGGLE_STYLE: u32 = 0x8000;
+	pub const MADE_STYLE: u32 = 0x1000000;
 
 	// Button::Error
-	pub const ok: i32 = 0;
-	pub const no_parent: i32 = 3;
-	pub const out_of_memory: i32 = 4;
+	pub const OK: i32 = 0;
+	pub const NO_PARENT: i32 = 3;
+	pub const OUT_OF_MEMORY: i32 = 4;
 }
 
 impl WindowClass for Control {

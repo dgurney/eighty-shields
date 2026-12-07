@@ -28,10 +28,10 @@ use crate::id_list::{
 	UnitList, VictoryLocationIdList,
 };
 use crate::interface::Interface;
-use crate::list_classes::{NodeStore, history_turn_vtable};
+use crate::list_classes::{HISTORY_TURN_VTABLE, NodeStore};
 use crate::map::{Tile, TileRef};
 use crate::object_lifetimes::{self, destruct_dataio, global_place, member_place, set_block_at};
-use crate::palace::{Palace, palace_block};
+use crate::palace::{PALACE_BLOCK, Palace};
 use crate::path_finder::PathFinder;
 use crate::player::Player;
 use crate::replay::Replay;
@@ -40,55 +40,55 @@ use crate::state::{Cx, GameState};
 use crate::trade_net::TradeNet;
 use crate::unit::TileUnits;
 
-const guid_null: [u8; 16] = [0; 16];
-const str_game_fourcc: &[u8] = b"GAME";
-const str_hist: &[u8] = b"HIST";
-const str_palv: &[u8] = b"PalV";
-const str_plgi: &[u8] = b"PLGI";
-const str_remark_group_not_found: &[u8] = b"Remark Group \"%s\" *** NOT FOUND ***\n";
+const GUID_NULL: [u8; 16] = [0; 16];
+const STR_GAME_FOURCC: &[u8] = b"GAME";
+const STR_HIST: &[u8] = b"HIST";
+const STR_PALV: &[u8] = b"PalV";
+const STR_PLGI: &[u8] = b"PLGI";
+const STR_REMARK_GROUP_NOT_FOUND: &[u8] = b"Remark Group \"%s\" *** NOT FOUND ***\n";
 
 /// A destructor that a static constructor of the game's gives atexit, by
 /// its function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Destroyer {
-	unit_art_destroy,
-	trivial_static_destroy,
-	mp_object_end,
-	campaign_record_destroy,
-	input_timer_destroy,
-	lava_destroy,
-	path_finder_destroy,
-	city_list_destroy,
-	colony_list_destroy,
-	airbase_list_destroy,
-	radar_tower_list_destroy,
-	outpost_list_destroy,
-	victory_location_list_destroy,
-	unit_list_destroy,
-	tile_units_destroy,
-	players_destroy,
-	game_destroy,
-	opengl_renderer_destroy,
-	history_destroy,
-	static_palette_destroy,
-	palaces_destroy,
-	trade_net_destroy,
-	replay_city_tiles_destroy,
-	replay_destroy,
-	deferred_deletions_destroy,
-	flak_units_destroy,
-	stealth_target_candidates_destroy,
-	dummy_tile_destroy,
-	unused_playlist_destroy,
-	menu_sound_destroy,
-	credits_sound_destroy,
-	unit_sounds_destroy,
-	interface_sounds_destroy,
-	diplomacy_sounds_destroy,
-	button_hover_sound_destroy,
-	ok_click_sound_destroy,
-	diplomacy_sound_destroy,
-	title_sound_destroy,
+	UnitArtDestroy,
+	TrivialStaticDestroy,
+	MpObjectEnd,
+	CampaignRecordDestroy,
+	InputTimerDestroy,
+	LavaDestroy,
+	PathFinderDestroy,
+	CityListDestroy,
+	ColonyListDestroy,
+	AirbaseListDestroy,
+	RadarTowerListDestroy,
+	OutpostListDestroy,
+	VictoryLocationListDestroy,
+	UnitListDestroy,
+	TileUnitsDestroy,
+	PlayersDestroy,
+	GameDestroy,
+	OpenglRendererDestroy,
+	HistoryDestroy,
+	StaticPaletteDestroy,
+	PalacesDestroy,
+	TradeNetDestroy,
+	ReplayCityTilesDestroy,
+	ReplayDestroy,
+	DeferredDeletionsDestroy,
+	FlakUnitsDestroy,
+	StealthTargetCandidatesDestroy,
+	DummyTileDestroy,
+	UnusedPlaylistDestroy,
+	MenuSoundDestroy,
+	CreditsSoundDestroy,
+	UnitSoundsDestroy,
+	InterfaceSoundsDestroy,
+	DiplomacySoundsDestroy,
+	ButtonHoverSoundDestroy,
+	OkClickSoundDestroy,
+	DiplomacySoundDestroy,
+	TitleSoundDestroy,
 }
 
 /// atexit(destroy): its 0.
@@ -106,7 +106,7 @@ pub fn run_exit_destroyers<U: Interface + TimerSink>(
 	ui: &mut U,
 ) {
 	while let Some(destroy) = gs.exit_destroyers.pop() {
-		if destroy == Destroyer::input_timer_destroy {
+		if destroy == Destroyer::InputTimerDestroy {
 			input_timer_destroy(gs, es, ui);
 		} else {
 			run_exit_destroyer(&mut Cx { gs, es, ui }, destroy);
@@ -120,58 +120,58 @@ pub fn run_exit_destroyers<U: Interface + TimerSink>(
 /// `input_timer_destroy`, which takes the event sink that its flush needs.
 pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 	match destroy {
-		Destroyer::unit_art_destroy => civ3_engine::graphics::unit_art::unit_art_destroy(cx.es),
-		Destroyer::trivial_static_destroy => trivial_static_destroy(),
-		Destroyer::mp_object_end => crate::net::mp_object::end(cx.gs),
-		Destroyer::campaign_record_destroy => campaign_record_destroy(cx.gs),
-		Destroyer::input_timer_destroy => {
+		Destroyer::UnitArtDestroy => civ3_engine::graphics::unit_art::unit_art_destroy(cx.es),
+		Destroyer::TrivialStaticDestroy => trivial_static_destroy(),
+		Destroyer::MpObjectEnd => crate::net::mp_object::end(cx.gs),
+		Destroyer::CampaignRecordDestroy => campaign_record_destroy(cx.gs),
+		Destroyer::InputTimerDestroy => {
 			unreachable!("the input timer's destroyer is run with its event sink")
 		}
-		Destroyer::lava_destroy => {
+		Destroyer::LavaDestroy => {
 			lava_destroy(cx.gs);
 		}
-		Destroyer::path_finder_destroy => path_finder_destroy(cx.gs),
-		Destroyer::city_list_destroy => object_lifetimes::city_list_destroy(cx),
-		Destroyer::colony_list_destroy => object_lifetimes::colony_list_destroy(cx),
-		Destroyer::airbase_list_destroy => object_lifetimes::airbase_list_destroy(cx),
-		Destroyer::radar_tower_list_destroy => object_lifetimes::radar_tower_list_destroy(cx),
-		Destroyer::outpost_list_destroy => object_lifetimes::outpost_list_destroy(cx),
-		Destroyer::victory_location_list_destroy => {
+		Destroyer::PathFinderDestroy => path_finder_destroy(cx.gs),
+		Destroyer::CityListDestroy => object_lifetimes::city_list_destroy(cx),
+		Destroyer::ColonyListDestroy => object_lifetimes::colony_list_destroy(cx),
+		Destroyer::AirbaseListDestroy => object_lifetimes::airbase_list_destroy(cx),
+		Destroyer::RadarTowerListDestroy => object_lifetimes::radar_tower_list_destroy(cx),
+		Destroyer::OutpostListDestroy => object_lifetimes::outpost_list_destroy(cx),
+		Destroyer::VictoryLocationListDestroy => {
 			object_lifetimes::victory_location_list_destroy(cx)
 		}
-		Destroyer::unit_list_destroy => object_lifetimes::unit_list_destroy(cx),
-		Destroyer::tile_units_destroy => object_lifetimes::tile_units_destroy(cx.gs),
-		Destroyer::players_destroy => object_lifetimes::players_destroy(cx.gs),
-		Destroyer::game_destroy => object_lifetimes::game_destroy(cx.gs),
-		Destroyer::opengl_renderer_destroy => object_lifetimes::opengl_renderer_destroy(cx),
-		Destroyer::history_destroy => history_destroy(cx.gs),
-		Destroyer::static_palette_destroy => static_palette_destroy(cx),
-		Destroyer::palaces_destroy => palaces_destroy(cx.gs),
-		Destroyer::trade_net_destroy => trade_net_destroy(cx.gs),
-		Destroyer::replay_city_tiles_destroy => {
+		Destroyer::UnitListDestroy => object_lifetimes::unit_list_destroy(cx),
+		Destroyer::TileUnitsDestroy => object_lifetimes::tile_units_destroy(cx.gs),
+		Destroyer::PlayersDestroy => object_lifetimes::players_destroy(cx.gs),
+		Destroyer::GameDestroy => object_lifetimes::game_destroy(cx.gs),
+		Destroyer::OpenglRendererDestroy => object_lifetimes::opengl_renderer_destroy(cx),
+		Destroyer::HistoryDestroy => history_destroy(cx.gs),
+		Destroyer::StaticPaletteDestroy => static_palette_destroy(cx),
+		Destroyer::PalacesDestroy => palaces_destroy(cx.gs),
+		Destroyer::TradeNetDestroy => trade_net_destroy(cx.gs),
+		Destroyer::ReplayCityTilesDestroy => {
 			replay_city_tiles_destroy(cx.gs);
 		}
-		Destroyer::replay_destroy => replay_destroy(cx.gs),
-		Destroyer::deferred_deletions_destroy => deferred_deletions_destroy(cx.gs),
-		Destroyer::flak_units_destroy => {
+		Destroyer::ReplayDestroy => replay_destroy(cx.gs),
+		Destroyer::DeferredDeletionsDestroy => deferred_deletions_destroy(cx.gs),
+		Destroyer::FlakUnitsDestroy => {
 			crate::unit::unit_life::flak_units_destroy(cx.gs);
 		}
-		Destroyer::stealth_target_candidates_destroy => {
+		Destroyer::StealthTargetCandidatesDestroy => {
 			crate::unit::unit_life::stealth_target_candidates_destroy(cx.gs);
 		}
-		Destroyer::dummy_tile_destroy => dummy_tile_destroy(cx),
-		Destroyer::unused_playlist_destroy => audio_policy::unused_playlist_destroy(cx.gs, cx.es),
-		Destroyer::menu_sound_destroy => audio_policy::menu_sound_destroy(cx.gs, cx.es),
-		Destroyer::credits_sound_destroy => audio_policy::credits_sound_destroy(cx.gs, cx.es),
-		Destroyer::unit_sounds_destroy => audio_policy::unit_sounds_destroy(cx.gs, cx.es),
-		Destroyer::interface_sounds_destroy => audio_policy::interface_sounds_destroy(cx.gs, cx.es),
-		Destroyer::diplomacy_sounds_destroy => audio_policy::diplomacy_sounds_destroy(cx.gs, cx.es),
-		Destroyer::button_hover_sound_destroy => {
+		Destroyer::DummyTileDestroy => dummy_tile_destroy(cx),
+		Destroyer::UnusedPlaylistDestroy => audio_policy::unused_playlist_destroy(cx.gs, cx.es),
+		Destroyer::MenuSoundDestroy => audio_policy::menu_sound_destroy(cx.gs, cx.es),
+		Destroyer::CreditsSoundDestroy => audio_policy::credits_sound_destroy(cx.gs, cx.es),
+		Destroyer::UnitSoundsDestroy => audio_policy::unit_sounds_destroy(cx.gs, cx.es),
+		Destroyer::InterfaceSoundsDestroy => audio_policy::interface_sounds_destroy(cx.gs, cx.es),
+		Destroyer::DiplomacySoundsDestroy => audio_policy::diplomacy_sounds_destroy(cx.gs, cx.es),
+		Destroyer::ButtonHoverSoundDestroy => {
 			audio_policy::button_hover_sound_destroy(cx.gs, cx.es)
 		}
-		Destroyer::ok_click_sound_destroy => audio_policy::ok_click_sound_destroy(cx.gs, cx.es),
-		Destroyer::diplomacy_sound_destroy => audio_policy::diplomacy_sound_destroy(cx.gs, cx.es),
-		Destroyer::title_sound_destroy => audio_policy::title_sound_destroy(cx.gs, cx.es),
+		Destroyer::OkClickSoundDestroy => audio_policy::ok_click_sound_destroy(cx.gs, cx.es),
+		Destroyer::DiplomacySoundDestroy => audio_policy::diplomacy_sound_destroy(cx.gs, cx.es),
+		Destroyer::TitleSoundDestroy => audio_policy::title_sound_destroy(cx.gs, cx.es),
 	}
 }
 
@@ -179,13 +179,13 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 /// image value is remark_output_debug_string).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RemarkOutput {
-	remark_output_debug_string,
+	RemarkOutputDebugString,
 }
 
 impl RemarkOutput {
 	pub fn call(self, text: &[u8], arg: i32) -> u32 {
 		match self {
-			RemarkOutput::remark_output_debug_string => remark_output_debug_string(text, arg),
+			RemarkOutput::RemarkOutputDebugString => remark_output_debug_string(text, arg),
 		}
 	}
 }
@@ -214,7 +214,7 @@ impl DeferredDeletions {
 /// no plague yet.
 fn plague_reset(p: &mut Plague, gs: &GameState) {
 	// The game's only plague, at the game's place.
-	let game = global_place(civ3_base::symbols::globals::game);
+	let game = global_place(civ3_base::symbols::globals::GAME);
 	let checked = member_place(game, civ3_base::original_offset!(Game, "plague.checked"));
 	let start = member_place(game, civ3_base::original_offset!(Game, "plague.start"));
 	p.checked.reset_to_start(gs, checked.owner, checked.offset);
@@ -227,7 +227,7 @@ impl Plague {
 	/// The plague: its DataIO and its two dates, then "PLGI" and its reset.
 	/// The game's only, so its place is the game's.
 	pub fn new(gs: &mut GameState) -> Self {
-		let game = global_place(civ3_base::symbols::globals::game);
+		let game = global_place(civ3_base::symbols::globals::GAME);
 		let mut p = Plague {
 			io: DataIOBase::new(),
 			start: Date::at(
@@ -240,8 +240,8 @@ impl Plague {
 			),
 			..Plague::default()
 		};
-		p.io.vtable = vtable!(plague_vtable);
-		p.io.fourcc = record_code(str_plgi, true);
+		p.io.vtable = vtable!(PLAGUE_VTABLE);
+		p.io.fourcc = record_code(STR_PLGI, true);
 		plague_reset(&mut p, gs);
 		p
 	}
@@ -261,7 +261,7 @@ impl Game {
 	/// none. The original resets the dates and clears the plague's two
 	/// dwords twice.
 	pub fn new_base(gs: &mut GameState) -> Self {
-		let game = global_place(civ3_base::symbols::globals::game);
+		let game = global_place(civ3_base::symbols::globals::GAME);
 		let mut g = Game {
 			io: DataIOBase::new(),
 			date: Date::at(
@@ -271,9 +271,9 @@ impl Game {
 			plague: Plague::new(gs),
 			..Game::default()
 		};
-		g.io.vtable = vtable!(game_base_vtable);
+		g.io.vtable = vtable!(GAME_BASE_VTABLE);
 		g.random.state = 0;
-		g.io.fourcc = record_code(str_game_fourcc, true);
+		g.io.fourcc = record_code(STR_GAME_FOURCC, true);
 		g.ai_patrol = 1;
 		g.per_continent = None;
 		g.per_tech_1 = None;
@@ -313,7 +313,7 @@ impl Game {
 		g.gold_for_capture = 0;
 		g.aggression = 2;
 		let date = member_place(
-			global_place(civ3_base::symbols::globals::game),
+			global_place(civ3_base::symbols::globals::GAME),
 			civ3_base::original_offset!(Game, "date"),
 		);
 		g.date.reset_to_start(gs, date.owner, date.offset);
@@ -331,7 +331,7 @@ impl Game {
 	/// The game: its base, then the game's vtable.
 	pub fn new(gs: &mut GameState) -> Self {
 		let mut g = Game::new_base(gs);
-		g.io.vtable = vtable!(game_vtable);
+		g.io.vtable = vtable!(GAME_VTABLE);
 		g
 	}
 }
@@ -343,16 +343,16 @@ impl Palace {
 	pub fn new(palace: i32) -> Self {
 		let size = <Palace as civ3_base::layout::OriginalLayout>::LAYOUT.size;
 		let place = global_place(
-			civ3_base::symbols::globals::palaces.wrapping_add((palace as u32).wrapping_mul(size)),
+			civ3_base::symbols::globals::PALACES.wrapping_add((palace as u32).wrapping_mul(size)),
 		);
 		let mut p = Palace {
 			io: DataIOBase::new(),
 			..Palace::default()
 		};
-		p.io.vtable = vtable!(palace_vtable);
+		p.io.vtable = vtable!(PALACE_VTABLE);
 		p.levels_to_build = 0;
-		p.io.fourcc = record_code(str_palv, true);
-		set_block_at(&mut p.io, place, &palace_block);
+		p.io.fourcc = record_code(STR_PALV, true);
+		set_block_at(&mut p.io, place, &PALACE_BLOCK);
 		p
 	}
 }
@@ -371,7 +371,7 @@ impl HistoryTurn {
 	/// and with bit 0 the turn freed from the history's turns.
 	pub fn delete_with(turns: &mut NodeStore<HistoryTurn>, turn: HistoryTurnRef, flags: u32) {
 		let t = &mut turns[turn];
-		t.vtable = history_turn_vtable;
+		t.vtable = HISTORY_TURN_VTABLE;
 		t.destruct();
 		if flags & 1 != 0 {
 			turns.remove(turn);
@@ -386,12 +386,12 @@ impl History {
 			io: DataIOBase::new(),
 			..History::default()
 		};
-		h.io.vtable = vtable!(history_vtable);
+		h.io.vtable = vtable!(HISTORY_VTABLE);
 		h.first = None;
 		h.last = None;
 		h.turn_count = 0;
 		h.players = 0;
-		h.io.fourcc = record_code(str_hist, true);
+		h.io.fourcc = record_code(STR_HIST, true);
 		h
 	}
 
@@ -527,7 +527,7 @@ pub fn print_group(
 	if index == count {
 		output_remark(
 			gs,
-			str_remark_group_not_found,
+			STR_REMARK_GROUP_NOT_FOUND,
 			&[Arg::Text(Some(group.get()))],
 		);
 		index = 0;
@@ -556,7 +556,7 @@ pub fn print_group(
 	);
 	// A truncated format returns -1, which puts the newline over the space.
 	let newline = end.wrapping_add(2).wrapping_add(written) as usize;
-	cstr::copy(&mut line[newline..], crate::source_literals::str_newline);
+	cstr::copy(&mut line[newline..], crate::source_literals::STR_NEWLINE);
 	let output = gs.remark_output;
 	output.call(until_nul(&line), level);
 	1
@@ -574,7 +574,7 @@ pub fn remark_groups_initialize(gs: &mut GameState) -> u32 {
 	let result = crate::state::game::print_main_remark(
 		gs,
 		1,
-		Some(civ3_base::literals::source::str_adding_remark_group),
+		Some(civ3_base::literals::source::STR_ADDING_REMARK_GROUP),
 		&[Arg::Int(0), Arg::Text(Some(main))],
 	);
 	gs.remark_return_address = 0;
@@ -585,48 +585,48 @@ pub fn remark_groups_initialize(gs: &mut GameState) -> u32 {
 
 /// The saved game's GUID starts as GUID_NULL.
 pub fn save_guid_initialize(gs: &mut GameState) {
-	gs.save_guid = guid_null;
+	gs.save_guid = GUID_NULL;
 }
 
 // The game's lists by id, empty, each with its destructor.
 pub fn city_list_initialize(gs: &mut GameState) -> u32 {
 	gs.city_list = CityIdList::new();
-	at_exit(gs, Destroyer::city_list_destroy)
+	at_exit(gs, Destroyer::CityListDestroy)
 }
 
 pub fn colony_list_initialize(gs: &mut GameState) -> u32 {
 	gs.colony_list = ColonyIdList::new();
-	at_exit(gs, Destroyer::colony_list_destroy)
+	at_exit(gs, Destroyer::ColonyListDestroy)
 }
 
 pub fn airbase_list_initialize(gs: &mut GameState) -> u32 {
 	gs.airbase_list = AirbaseIdList::new();
-	at_exit(gs, Destroyer::airbase_list_destroy)
+	at_exit(gs, Destroyer::AirbaseListDestroy)
 }
 
 pub fn radar_tower_list_initialize(gs: &mut GameState) -> u32 {
 	gs.radar_tower_list = RadarTowerIdList::new();
-	at_exit(gs, Destroyer::radar_tower_list_destroy)
+	at_exit(gs, Destroyer::RadarTowerListDestroy)
 }
 
 pub fn outpost_list_initialize(gs: &mut GameState) -> u32 {
 	gs.outpost_list = OutpostIdList::new();
-	at_exit(gs, Destroyer::outpost_list_destroy)
+	at_exit(gs, Destroyer::OutpostListDestroy)
 }
 
 pub fn victory_location_list_initialize(gs: &mut GameState) -> u32 {
 	gs.victory_location_list = VictoryLocationIdList::new();
-	at_exit(gs, Destroyer::victory_location_list_destroy)
+	at_exit(gs, Destroyer::VictoryLocationListDestroy)
 }
 
 pub fn unit_list_initialize(gs: &mut GameState) -> u32 {
 	gs.unit_list = UnitList::new();
-	at_exit(gs, Destroyer::unit_list_destroy)
+	at_exit(gs, Destroyer::UnitListDestroy)
 }
 
 pub fn deferred_deletions_initialize(gs: &mut GameState) -> u32 {
 	gs.deferred_deletions = DeferredDeletions::new();
-	at_exit(gs, Destroyer::deferred_deletions_destroy)
+	at_exit(gs, Destroyer::DeferredDeletionsDestroy)
 }
 
 /// The deferred deletions' destructor at the exit, guarded by a bit of its
@@ -643,12 +643,12 @@ pub fn deferred_deletions_destroy(gs: &mut GameState) {
 /// The tiles' chains of units: a list by id too.
 pub fn tile_units_initialize(gs: &mut GameState) -> u32 {
 	gs.tile_units = TileUnits::new();
-	at_exit(gs, Destroyer::tile_units_destroy)
+	at_exit(gs, Destroyer::TileUnitsDestroy)
 }
 
 /// A global whose destructor is empty, which atexit is given all the same.
 pub fn trivial_static_initialize(gs: &mut GameState) -> u32 {
-	at_exit(gs, Destroyer::trivial_static_destroy)
+	at_exit(gs, Destroyer::TrivialStaticDestroy)
 }
 
 pub fn trivial_static_destroy() {}
@@ -657,7 +657,7 @@ pub fn trivial_static_destroy() {}
 // their destructors.
 pub fn path_finder_initialize(gs: &mut GameState) -> u32 {
 	gs.path_finder = PathFinder::new();
-	at_exit(gs, Destroyer::path_finder_destroy)
+	at_exit(gs, Destroyer::PathFinderDestroy)
 }
 
 /// The path finder's destructor, which holds nothing to release.
@@ -665,30 +665,30 @@ pub fn path_finder_destroy(gs: &mut GameState) {}
 
 pub fn trade_net_initialize(gs: &mut GameState) -> u32 {
 	gs.trade_net = TradeNet::new();
-	at_exit(gs, Destroyer::trade_net_destroy)
+	at_exit(gs, Destroyer::TradeNetDestroy)
 }
 
 /// The stealth attack's candidates (unit_choose_stealth_target), an empty
 /// vector.
 pub fn stealth_target_candidates_initialize(gs: &mut GameState) -> u32 {
 	gs.stealth_target_candidates = Vec::new();
-	at_exit(gs, Destroyer::stealth_target_candidates_destroy)
+	at_exit(gs, Destroyer::StealthTargetCandidatesDestroy)
 }
 
 // The arrays of objects, each element constructed in order, as the C
 // runtime's array iterator does.
 pub fn players_initialize(gs: &mut GameState) -> u32 {
-	for i in 0..Player::count as i32 {
+	for i in 0..Player::COUNT as i32 {
 		gs.players[i as usize] = Player::new(i);
 	}
-	at_exit(gs, Destroyer::players_destroy)
+	at_exit(gs, Destroyer::PlayersDestroy)
 }
 
 pub fn palaces_initialize(gs: &mut GameState) -> u32 {
-	for i in 0..Palace::count as i32 {
+	for i in 0..Palace::COUNT as i32 {
 		gs.palaces[i as usize] = Palace::new(i);
 	}
-	at_exit(gs, Destroyer::palaces_destroy)
+	at_exit(gs, Destroyer::PalacesDestroy)
 }
 
 /// That destructor, which exit calls: each palace's (its DataIO's), from the
@@ -702,65 +702,65 @@ pub fn palaces_destroy(gs: &mut GameState) {
 // The objects constructed by their classes' constructors.
 pub fn unit_art_initialize(cx: &mut Cx<'_>) -> u32 {
 	cx.es.unit_art = UnitArt::new(cx.es);
-	at_exit(cx.gs, Destroyer::unit_art_destroy)
+	at_exit(cx.gs, Destroyer::UnitArtDestroy)
 }
 
 pub fn input_timer_initialize(gs: &mut GameState) -> u32 {
 	gs.input_timer = EngineTimer::new();
-	at_exit(gs, Destroyer::input_timer_destroy)
+	at_exit(gs, Destroyer::InputTimerDestroy)
 }
 
 pub fn lava_initialize(gs: &mut GameState) -> u32 {
 	gs.lava = Vec::new();
-	at_exit(gs, Destroyer::lava_destroy)
+	at_exit(gs, Destroyer::LavaDestroy)
 }
 
 pub fn game_initialize(gs: &mut GameState) -> u32 {
 	gs.game = Game::new(gs);
-	at_exit(gs, Destroyer::game_destroy)
+	at_exit(gs, Destroyer::GameDestroy)
 }
 
 pub fn opengl_renderer_initialize(cx: &mut Cx<'_>) -> u32 {
 	cx.es.opengl_renderer = LineRenderer::new();
-	at_exit(cx.gs, Destroyer::opengl_renderer_destroy)
+	at_exit(cx.gs, Destroyer::OpenglRendererDestroy)
 }
 
 pub fn history_initialize(gs: &mut GameState) -> u32 {
 	gs.history = History::new();
-	at_exit(gs, Destroyer::history_destroy)
+	at_exit(gs, Destroyer::HistoryDestroy)
 }
 
 pub fn static_palette_initialize(cx: &mut Cx<'_>) -> u32 {
 	let palette = cx.es.static_palette;
 	cx.es.palettes[palette] = Palette::new();
-	at_exit(cx.gs, Destroyer::static_palette_destroy)
+	at_exit(cx.gs, Destroyer::StaticPaletteDestroy)
 }
 
 pub fn replay_city_tiles_initialize(gs: &mut GameState) -> u32 {
 	gs.replay_city_tiles = Vec::new();
-	at_exit(gs, Destroyer::replay_city_tiles_destroy)
+	at_exit(gs, Destroyer::ReplayCityTilesDestroy)
 }
 
 pub fn flak_units_initialize(gs: &mut GameState) -> u32 {
 	crate::unit::unit_life::flak_units_clear(gs);
-	at_exit(gs, Destroyer::flak_units_destroy)
+	at_exit(gs, Destroyer::FlakUnitsDestroy)
 }
 
 /// The dummy tile constructed in its place in the tiles' arena.
 pub fn dummy_tile_initialize(gs: &mut GameState) -> u32 {
 	let tile = gs.dummy_tile;
 	Tile::construct(gs, tile);
-	at_exit(gs, Destroyer::dummy_tile_destroy)
+	at_exit(gs, Destroyer::DummyTileDestroy)
 }
 
 pub fn campaign_record_initialize(cx: &mut Cx<'_>) -> u32 {
 	CampaignRecord::construct(cx);
-	at_exit(cx.gs, Destroyer::campaign_record_destroy)
+	at_exit(cx.gs, Destroyer::CampaignRecordDestroy)
 }
 
 pub fn replay_initialize(gs: &mut GameState) -> u32 {
 	Replay::construct(gs);
-	at_exit(gs, Destroyer::replay_destroy)
+	at_exit(gs, Destroyer::ReplayDestroy)
 }
 
 // Their destroyers, each its class's destructor on its global.

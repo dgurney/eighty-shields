@@ -10,9 +10,9 @@ use crate::mp_joining::MpJoining;
 use crate::mp_setup_screen::MpSession;
 use crate::state::UiCx;
 
-const str_ip_logfile: &[u8] = b"IPLogfile.txt";
-const str_a_plus: &[u8] = b"a+";
-const str_ip_log_format: &[u8] = b"IP is %s, name is %s\n";
+const STR_IP_LOGFILE: &[u8] = b"IPLogfile.txt";
+const STR_A_PLUS: &[u8] = b"a+";
+const STR_IP_LOG_FORMAT: &[u8] = b"IP is %s, name is %s\n";
 
 impl MpJoining {
 	/// (0x0047aea0, mp_connect_direct) The session at `address` joined as
@@ -34,9 +34,9 @@ impl MpJoining {
 		joining.connect = connect;
 		joining.attempts += 1;
 		MpJoining::setup(cx, id);
-		if let Some(mut log) = fopen(str_ip_logfile, str_a_plus) {
+		if let Some(mut log) = fopen(STR_IP_LOGFILE, STR_A_PLUS) {
 			let line = sprintf(
-				str_ip_log_format,
+				STR_IP_LOG_FORMAT,
 				&[Arg::Text(Some(address)), Arg::Text(Some(name))],
 			);
 			put_text(&mut log, &line);

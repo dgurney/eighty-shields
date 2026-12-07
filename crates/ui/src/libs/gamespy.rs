@@ -10,14 +10,14 @@ use crate::state::UiCx;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConnectCallback {
 	/// `ui::gamespy_connecting_answer` (0x0053a4f0)
-	gamespy_connecting_answer,
+	GamespyConnectingAnswer,
 }
 
 impl ConnectCallback {
 	pub fn address(self) -> u32 {
 		match self {
-			ConnectCallback::gamespy_connecting_answer => {
-				civ3_base::symbols::functions::gamespy_connecting_answer
+			ConnectCallback::GamespyConnectingAnswer => {
+				civ3_base::symbols::functions::GAMESPY_CONNECTING_ANSWER
 			}
 		}
 	}
@@ -26,7 +26,7 @@ impl ConnectCallback {
 	/// connect's parameter.
 	pub fn call(self, cx: &mut UiCx<'_>, peer: u32, success: i32, param: u32) {
 		match self {
-			ConnectCallback::gamespy_connecting_answer => {
+			ConnectCallback::GamespyConnectingAnswer => {
 				crate::mp::gamespy_connecting::gamespy_connecting_answer(cx, peer, success, param)
 			}
 		}
@@ -43,12 +43,12 @@ pub struct PendingConnect {
 }
 
 /// The one peer's handle.
-const peer_handle: u32 = 1;
+const PEER_HANDLE: u32 = 1;
 
 /// (peerInitialize) The peer, no connect pending.
 pub fn peer_initialize(cx: &mut UiCx<'_>, _callbacks: &[u32]) -> u32 {
 	cx.ui.net.gamespy_pending = PendingConnect::default();
-	peer_handle
+	PEER_HANDLE
 }
 
 /// (peerSetTitle) 1: the title taken.

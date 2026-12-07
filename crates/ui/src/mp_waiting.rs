@@ -42,13 +42,13 @@ pub struct MpWaiting {
 }
 
 impl MpWaiting {
-	pub const size: u32 = 0xce8;
+	pub const SIZE: u32 = 0xce8;
 	/// The seconds it waits, and those after which it offers to drop the
 	/// player.
-	pub const timeout: i32 = 60;
-	pub const offer: i32 = 30;
+	pub const TIMEOUT: i32 = 60;
+	pub const OFFER: i32 = 30;
 	/// The widest its first line is drawn, in pixels.
-	pub const line_width: i32 = 0x118;
+	pub const LINE_WIDTH: i32 = 0x118;
 }
 
 impl WindowClass for MpWaiting {

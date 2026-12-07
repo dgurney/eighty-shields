@@ -13,103 +13,103 @@ use civ3_base::{FixedString, original_offset, record_code};
 use crate::city::City;
 use crate::engine::dataio::{BlockOwner, DataIOBase, Error, copy_saved};
 use crate::engine::saved_fields::{read_saved_record_in, write_saved_record_in};
-use crate::game::{Date, DateAt, Game, clamp_int, date_block};
+use crate::game::{DATE_BLOCK, Date, DateAt, Game, clamp_int};
 use crate::image_strings::*;
 use crate::state::{Cx, GameState, labels};
 
 mod source_literals {
-	pub const str_date: &[u8] = b"DATE";
-	pub const str_date_long_count: &[u8] = b"%d.%d.%d.%d.%d";
-	pub const str_date_number_name: &[u8] = b"%d %s";
+	pub const STR_DATE: &[u8] = b"DATE";
+	pub const STR_DATE_LONG_COUNT: &[u8] = b"%d.%d.%d.%d.%d";
+	pub const STR_DATE_NUMBER_NAME: &[u8] = b"%d %s";
 	// The Mayan calendar's year.
-	pub const days_per_year: f32 = 365.25;
+	pub const DAYS_PER_YEAR: f32 = 365.25;
 }
 
 /// The haab months' and the tzolkin days' names, from 1 (the original's
-/// tables of their addresses, `haab_months` and `tzolkin_days`, whose first
+/// tables of their addresses, `HAAB_MONTHS` and `TZOLKIN_DAYS`, whose first
 /// entries are null).
-const haab_months: [Option<Text>; 20] = [
+const HAAB_MONTHS: [Option<Text>; 20] = [
 	None,
-	Some(str_haab_months_1),
-	Some(str_haab_months_2),
-	Some(str_haab_months_3),
-	Some(str_haab_months_4),
-	Some(str_haab_months_5),
-	Some(str_haab_months_6),
-	Some(str_haab_months_7),
-	Some(str_haab_months_8),
-	Some(str_haab_months_9),
-	Some(str_haab_months_10),
-	Some(str_haab_months_11),
-	Some(str_haab_months_12),
-	Some(str_haab_months_13),
-	Some(str_haab_months_14),
-	Some(str_haab_months_15),
-	Some(str_haab_months_16),
-	Some(str_haab_months_17),
-	Some(str_haab_months_18),
-	Some(str_haab_months_19),
+	Some(STR_HAAB_MONTHS_1),
+	Some(STR_HAAB_MONTHS_2),
+	Some(STR_HAAB_MONTHS_3),
+	Some(STR_HAAB_MONTHS_4),
+	Some(STR_HAAB_MONTHS_5),
+	Some(STR_HAAB_MONTHS_6),
+	Some(STR_HAAB_MONTHS_7),
+	Some(STR_HAAB_MONTHS_8),
+	Some(STR_HAAB_MONTHS_9),
+	Some(STR_HAAB_MONTHS_10),
+	Some(STR_HAAB_MONTHS_11),
+	Some(STR_HAAB_MONTHS_12),
+	Some(STR_HAAB_MONTHS_13),
+	Some(STR_HAAB_MONTHS_14),
+	Some(STR_HAAB_MONTHS_15),
+	Some(STR_HAAB_MONTHS_16),
+	Some(STR_HAAB_MONTHS_17),
+	Some(STR_HAAB_MONTHS_18),
+	Some(STR_HAAB_MONTHS_19),
 ];
-const tzolkin_days: [Option<Text>; 21] = [
+const TZOLKIN_DAYS: [Option<Text>; 21] = [
 	None,
-	Some(str_tzolkin_days_1),
-	Some(str_tzolkin_days_2),
-	Some(str_tzolkin_days_3),
-	Some(str_tzolkin_days_4),
-	Some(str_tzolkin_days_5),
-	Some(str_tzolkin_days_6),
-	Some(str_tzolkin_days_7),
-	Some(str_tzolkin_days_8),
-	Some(str_tzolkin_days_9),
-	Some(str_tzolkin_days_10),
-	Some(str_tzolkin_days_11),
-	Some(str_tzolkin_days_12),
-	Some(str_tzolkin_days_13),
-	Some(str_tzolkin_days_14),
-	Some(str_tzolkin_days_15),
-	Some(str_tzolkin_days_16),
-	Some(str_tzolkin_days_17),
-	Some(str_tzolkin_days_18),
-	Some(str_tzolkin_days_19),
-	Some(str_tzolkin_days_20),
+	Some(STR_TZOLKIN_DAYS_1),
+	Some(STR_TZOLKIN_DAYS_2),
+	Some(STR_TZOLKIN_DAYS_3),
+	Some(STR_TZOLKIN_DAYS_4),
+	Some(STR_TZOLKIN_DAYS_5),
+	Some(STR_TZOLKIN_DAYS_6),
+	Some(STR_TZOLKIN_DAYS_7),
+	Some(STR_TZOLKIN_DAYS_8),
+	Some(STR_TZOLKIN_DAYS_9),
+	Some(STR_TZOLKIN_DAYS_10),
+	Some(STR_TZOLKIN_DAYS_11),
+	Some(STR_TZOLKIN_DAYS_12),
+	Some(STR_TZOLKIN_DAYS_13),
+	Some(STR_TZOLKIN_DAYS_14),
+	Some(STR_TZOLKIN_DAYS_15),
+	Some(STR_TZOLKIN_DAYS_16),
+	Some(STR_TZOLKIN_DAYS_17),
+	Some(STR_TZOLKIN_DAYS_18),
+	Some(STR_TZOLKIN_DAYS_19),
+	Some(STR_TZOLKIN_DAYS_20),
 ];
 
 // The calendars' offsets, writable globals of the original that nothing
 // writes: tzolkin_day_offset, tzolkin_number_offset, haab_month_offset and
 // haab_day_offset.
-const tzolkin_day_offset: i32 = 20;
-const tzolkin_number_offset: i32 = 4;
-const haab_month_offset: i32 = 18;
-const haab_day_offset: i32 = 8;
+const TZOLKIN_DAY_OFFSET: i32 = 20;
+const TZOLKIN_NUMBER_OFFSET: i32 = 4;
+const HAAB_MONTH_OFFSET: i32 = 18;
+const HAAB_DAY_OFFSET: i32 = 8;
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 // The time scale's parts.
-const parts: u32 = 7;
+const PARTS: u32 = 7;
 // The labels (their offsets in the text labels' table): the eras' BC and AD
 // (by whether the year is not negative), the months' names, and the date's
 // texts of years, months and weeks.
-const label_bc: u32 = 0x12a * 4;
-const label_month: u32 = 0xbf8;
-const label_years: u32 = 0xc28;
-const label_months: u32 = 0xc2c;
-const label_weeks: u32 = 0xc30;
+const LABEL_BC: u32 = 0x12a * 4;
+const LABEL_MONTH: u32 = 0xbf8;
+const LABEL_YEARS: u32 = 0xc28;
+const LABEL_MONTHS: u32 = 0xc2c;
+const LABEL_WEEKS: u32 = 0xc30;
 // The Mayan calendar's day of 13 August 3114 BC, and its long count's parts
 // in days (a baktun, katun, tun and uinal).
-const long_count_start: i32 = 0x1159f6;
-const haab_start: i32 = 0x1159e2;
-const baktun: i32 = 144000;
-const katun: i32 = 7200;
-const tun: i32 = 360;
-const uinal: i32 = 20;
-const haab_year: i32 = 365;
-const tzolkin_numbers: i32 = 13;
-const tzolkin_day_count: i32 = 20;
+const LONG_COUNT_START: i32 = 0x1159f6;
+const HAAB_START: i32 = 0x1159e2;
+const BAKTUN: i32 = 144000;
+const KATUN: i32 = 7200;
+const TUN: i32 = 360;
+const UINAL: i32 = 20;
+const HAAB_YEAR: i32 = 365;
+const TZOLKIN_NUMBERS: i32 = 13;
+const TZOLKIN_DAY_COUNT: i32 = 20;
 
 /// A year's days from the Mayan calendar's start: the year by the year's
 /// days (365.25), with `days` added, cut by ftol.
 fn days_of(year: i32, days: i32, day: i32) -> i32 {
 	ftol(
-		f64::from(year) * f64::from(source_literals::days_per_year)
+		f64::from(year) * f64::from(source_literals::DAYS_PER_YEAR)
 			+ f64::from(days)
 			+ f64::from(day),
 	)
@@ -118,19 +118,19 @@ fn days_of(year: i32, days: i32, day: i32) -> i32 {
 /// The long count of the year and of `days` more (date_long_count_text,
 /// which only the date's format reads, so its text is returned).
 fn long_count(year: i32, days: i32) -> FixedString<0x108> {
-	let total = f64::from(days) + f64::from(year) * f64::from(source_literals::days_per_year);
-	let d = (ftol(total) as u32).wrapping_add(long_count_start as u32) as i32;
-	let r1 = d % baktun;
-	let r2 = r1 % katun;
-	let r3 = r2 % tun;
+	let total = f64::from(days) + f64::from(year) * f64::from(source_literals::DAYS_PER_YEAR);
+	let d = (ftol(total) as u32).wrapping_add(LONG_COUNT_START as u32) as i32;
+	let r1 = d % BAKTUN;
+	let r2 = r1 % KATUN;
+	let r3 = r2 % TUN;
 	formatted(
-		source_literals::str_date_long_count,
+		source_literals::STR_DATE_LONG_COUNT,
 		&[
-			Arg::from(d / baktun),
-			Arg::from(r1 / katun),
-			Arg::from(r2 / tun),
-			Arg::from(r3 / uinal),
-			Arg::from(r3 % uinal),
+			Arg::from(d / BAKTUN),
+			Arg::from(r1 / KATUN),
+			Arg::from(r2 / TUN),
+			Arg::from(r3 / UINAL),
+			Arg::from(r3 % UINAL),
 		],
 	)
 }
@@ -144,22 +144,22 @@ impl DateAt {
 	/// Where the date's record's block is: the object that holds the date
 	/// and the date's offset in it.
 	pub fn place(self) -> (BlockOwner, u32) {
-		let game = BlockOwner::Global(civ3_base::symbols::globals::game);
+		let game = BlockOwner::Global(civ3_base::symbols::globals::GAME);
 		match self {
-			DateAt::game => (game, original_offset!(Game, "date")),
-			DateAt::plague_start => (game, original_offset!(Game, "plague.start")),
-			DateAt::plague_checked => (game, original_offset!(Game, "plague.checked")),
-			DateAt::founded(city) => (BlockOwner::object(city), original_offset!(City, "founded")),
+			DateAt::Game => (game, original_offset!(Game, "date")),
+			DateAt::PlagueStart => (game, original_offset!(Game, "plague.start")),
+			DateAt::PlagueChecked => (game, original_offset!(Game, "plague.checked")),
+			DateAt::Founded(city) => (BlockOwner::object(city), original_offset!(City, "founded")),
 		}
 	}
 
 	/// The date itself.
 	pub fn date(self, gs: &mut GameState) -> &mut Date {
 		match self {
-			DateAt::game => &mut gs.game.date,
-			DateAt::plague_start => &mut gs.game.plague.start,
-			DateAt::plague_checked => &mut gs.game.plague.checked,
-			DateAt::founded(city) => &mut gs.cities[city].founded,
+			DateAt::Game => &mut gs.game.date,
+			DateAt::PlagueStart => &mut gs.game.plague.start,
+			DateAt::PlagueChecked => &mut gs.game.plague.checked,
+			DateAt::Founded(city) => &mut gs.cities[city].founded,
 		}
 	}
 }
@@ -177,7 +177,7 @@ impl Date {
 			io: DataIOBase::new(),
 			..Date::default()
 		};
-		d.io.vtable = civ3_base::vtable!(date_vtable);
+		d.io.vtable = civ3_base::vtable!(DATE_VTABLE);
 		d.reset_to_start(gs, owner, at);
 		d
 	}
@@ -189,7 +189,7 @@ impl Date {
 		let (owner, at) = date.place();
 		let d = date.date(gs);
 		let mut io = d.io;
-		let n = write_saved_record_in(&mut io, owner, at, &*d, &date_block, bytes);
+		let n = write_saved_record_in(&mut io, owner, at, &*d, &DATE_BLOCK, bytes);
 		d.io = io;
 		n
 	}
@@ -198,7 +198,7 @@ impl Date {
 		let (owner, at) = date.place();
 		let d = date.date(gs);
 		let mut io = d.io;
-		let n = read_saved_record_in(&mut io, owner, at, d, &date_block, bytes);
+		let n = read_saved_record_in(&mut io, owner, at, d, &DATE_BLOCK, bytes);
 		d.io = io;
 		n
 	}
@@ -206,7 +206,7 @@ impl Date {
 	pub fn record_size(gs: &mut GameState, date: DateAt) -> u32 {
 		let (owner, at) = date.place();
 		let d = date.date(gs);
-		d.io.set_block_in(owner, at, &date_block);
+		d.io.set_block_in(owner, at, &DATE_BLOCK);
 		d.io.block_record_size()
 	}
 
@@ -214,28 +214,28 @@ impl Date {
 	/// bytes of the record's (the block is 0x54) without its size, and
 	/// returns the record's size with the header.
 	pub fn read_old_record(&mut self, record: &[u8]) -> u32 {
-		const copied: u32 = 0x50;
+		const COPIED: u32 = 0x50;
 		if self.io.size <= 0 || self.io.block_begin.is_none() {
 			return 0;
 		}
 		// A record that the bytes the reader has cut short fails as past
 		// their end, where the original reads it past the file's view.
-		if record.len() < DataIOBase::header as usize {
+		if record.len() < DataIOBase::HEADER as usize {
 			self.io.fail(1, 0);
 			return 0;
 		}
 		let fourcc: u32 = load(record, 0);
 		if self.io.fourcc != fourcc {
-			civ3_core::process::debug_output(source::str_fourcc_mismatch);
-			self.io.fail(0, Error::out_of_sync as u32);
+			civ3_core::process::debug_output(source::STR_FOURCC_MISMATCH);
+			self.io.fail(0, Error::OutOfSync as u32);
 			return 0;
 		}
 		let size: i32 = load(record, 4);
-		let Some(payload) = self.io.payload(record, copied) else {
+		let Some(payload) = self.io.payload(record, COPIED) else {
 			return 0;
 		};
-		copy_saved(self, &date_block, payload, copied);
-		(size as u32).wrapping_add(DataIOBase::header as u32)
+		copy_saved(self, &DATE_BLOCK, payload, COPIED);
+		(size as u32).wrapping_add(DataIOBase::HEADER as u32)
 	}
 
 	/// The date at the time scale's start: "DATE" and its block (0x1c to
@@ -244,8 +244,8 @@ impl Date {
 	/// original repeats on live dates.
 	pub fn reset_to_start(&mut self, gs: &GameState, owner: BlockOwner, at: u32) {
 		let setup = &gs.scenario.game_setup;
-		self.io.fourcc = record_code(source_literals::str_date, true);
-		self.io.set_block_in(owner, at, &date_block);
+		self.io.fourcc = record_code(source_literals::STR_DATE, true);
+		self.io.set_block_in(owner, at, &DATE_BLOCK);
 		self.text[0] = 0;
 		self.unit = setup.base_time_unit;
 		self.month = setup.start_month - 1;
@@ -262,7 +262,7 @@ impl Date {
 		let setup = &gs.scenario.game_setup;
 		let mut turn = turn;
 		let mut units: u32 = 0;
-		for k in 0..parts as usize {
+		for k in 0..PARTS as usize {
 			let n = setup.turns_per_timescale_part[k] as u32;
 			let per_turn = setup.time_units_per_turn[k] as u32;
 			if turn < n {
@@ -308,13 +308,13 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
 		year as u32
 	};
 	civ3_engine::graphics::snippets::text_param_int(cx.es, 0, magnitude as i32);
-	if let Some(era) = label(cx, label_bc + if year_or_1(d) >= 0 { 4 } else { 0 }) {
+	if let Some(era) = label(cx, LABEL_BC + if year_or_1(d) >= 0 { 4 } else { 0 }) {
 		civ3_engine::graphics::snippets::text_param_string(
 			cx.es,
 			0,
 			&era,
-			none as i32,
-			none as i32,
+			NONE as i32,
+			NONE as i32,
 		);
 	}
 	let calendar = cx.gs.date_calendar;
@@ -333,37 +333,37 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
 		let tzolkin = date_tzolkin(0, month, year);
 		let haab = date_haab(0, month, year);
 		let both: FixedString<0x108> = formatted(
-			source::str_two_texts,
+			source::STR_TWO_TEXTS,
 			&[Arg::from(haab.view()), Arg::from(tzolkin.view())],
 		);
 		copy_text(mayan_text, both.view());
 	};
 	let mut text = 0;
 	match d.unit {
-		Date::years => {
+		Date::YEARS => {
 			if mayan {
 				mayan_date(0, &mut mayan_text);
 			}
-			text = label_years;
+			text = LABEL_YEARS;
 		}
-		Date::months => {
+		Date::MONTHS => {
 			if mayan {
 				mayan_date(d.month + 1, &mut mayan_text);
 			}
-			if let Some(month) = label(cx, label_month + 4 * d.month as u32) {
+			if let Some(month) = label(cx, LABEL_MONTH + 4 * d.month as u32) {
 				civ3_engine::graphics::snippets::text_param_string(
 					cx.es,
 					1,
 					&month,
-					none as i32,
-					none as i32,
+					NONE as i32,
+					NONE as i32,
 				);
 			}
-			text = label_months;
+			text = LABEL_MONTHS;
 		}
-		Date::weeks => {
+		Date::WEEKS => {
 			civ3_engine::graphics::snippets::text_param_int(cx.es, 1, d.week + 1);
-			text = label_weeks;
+			text = LABEL_WEEKS;
 		}
 		_ => {}
 	}
@@ -373,7 +373,7 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
 				.process_text_snippet(cx.gs, cx.es, &input, d.text.data_mut());
 		}
 	}
-	let from_mayan = mayan && d.unit != Date::weeks && (1..=4).contains(&calendar);
+	let from_mayan = mayan && d.unit != Date::WEEKS && (1..=4).contains(&calendar);
 	if from_mayan {
 		cstr::append(out, &mayan_text);
 	} else {
@@ -408,17 +408,17 @@ pub fn date_haab(day: i32, month: i32, year: i32) -> FixedString<0x104> {
 		0
 	};
 	let v = days_of(year, days, day);
-	let r = ((haab_day_offset as u32)
+	let r = ((HAAB_DAY_OFFSET as u32)
 		.wrapping_add(v as u32)
-		.wrapping_add((haab_month_offset as u32).wrapping_mul(20))
-		.wrapping_add(haab_start as u32) as i32)
-		% haab_year;
+		.wrapping_add((HAAB_MONTH_OFFSET as u32).wrapping_mul(20))
+		.wrapping_add(HAAB_START as u32) as i32)
+		% HAAB_YEAR;
 	let m = clamp_int(r / 20 + 1, 1, 19);
 	formatted(
-		source_literals::str_date_number_name,
+		source_literals::STR_DATE_NUMBER_NAME,
 		&[
 			Arg::from(r % 20),
-			Arg::Text(haab_months[m as usize].map(|t| t.get())),
+			Arg::Text(HAAB_MONTHS[m as usize].map(|t| t.get())),
 		],
 	)
 }
@@ -432,23 +432,23 @@ pub fn date_tzolkin(day: i32, month: i32, year: i32) -> FixedString<0x108> {
 		0
 	};
 	let v = days_of(year, days, day);
-	let d = (v as u32).wrapping_add(long_count_start as u32);
-	let number = ((tzolkin_number_offset as u32)
+	let d = (v as u32).wrapping_add(LONG_COUNT_START as u32);
+	let number = ((TZOLKIN_NUMBER_OFFSET as u32)
 		.wrapping_add(d)
 		.wrapping_sub(1) as i32)
-		% tzolkin_numbers
+		% TZOLKIN_NUMBERS
 		+ 1;
 	let name = clamp_int(
-		((tzolkin_day_offset as u32).wrapping_add(d).wrapping_sub(1) as i32) % tzolkin_day_count
+		((TZOLKIN_DAY_OFFSET as u32).wrapping_add(d).wrapping_sub(1) as i32) % TZOLKIN_DAY_COUNT
 			+ 1,
 		1,
 		20,
 	);
 	formatted(
-		source_literals::str_date_number_name,
+		source_literals::STR_DATE_NUMBER_NAME,
 		&[
 			Arg::from(number),
-			Arg::Text(tzolkin_days[name as usize].map(|t| t.get())),
+			Arg::Text(TZOLKIN_DAYS[name as usize].map(|t| t.get())),
 		],
 	)
 }
@@ -461,17 +461,17 @@ pub fn current_date(gs: &GameState) -> Date {
 	let setup = &gs.scenario.game_setup;
 	let (month, year) = (setup.start_month, setup.start_year);
 	match d.unit {
-		Date::years => {
+		Date::YEARS => {
 			d.year = (d.units_at_turn(gs, turn as u32) as u32).wrapping_add(year as u32) as i32;
 		}
-		Date::months => {
+		Date::MONTHS => {
 			let i = (d.units_at_turn(gs, turn as u32) as u32)
 				.wrapping_add(month as u32)
 				.wrapping_sub(1) as i32;
 			d.month = i % 12;
 			d.year = ((i / 12) as u32).wrapping_add(year as u32) as i32;
 		}
-		Date::weeks => {
+		Date::WEEKS => {
 			d.set_turn_weeks(gs, turn as u32);
 		}
 		_ => {}

@@ -62,11 +62,11 @@ fn record_count(gs: &GameState, tag: u32) -> i32 {
 }
 
 fn resource_rule(gs: &GameState, good: i32) -> Option<&Resource> {
-	record_index(gs, good_tag, good).map(|i| scenario::resource(gs, i))
+	record_index(gs, GOOD_TAG, good).map(|i| scenario::resource(gs, i))
 }
 
 fn terrain_index(gs: &GameState, terrain: i32) -> Option<i32> {
-	record_index(gs, terrain_tag, terrain)
+	record_index(gs, TERRAIN_TAG, terrain)
 }
 
 /// The record of a GOOD index the caller has from the section's count.
@@ -97,7 +97,7 @@ fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool
 	let wraps = map.wrap_flags;
 	let mut nx = x + dx;
 	let mut ny = y + dy;
-	if wraps & Map::wraps_x != 0 {
+	if wraps & Map::WRAPS_X != 0 {
 		let width = map.width;
 		if nx < 0 {
 			nx += width;
@@ -105,7 +105,7 @@ fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool
 			nx -= width;
 		}
 	}
-	if wraps & Map::wraps_y != 0 {
+	if wraps & Map::WRAPS_Y != 0 {
 		let height = map.height;
 		if ny < 0 {
 			ny += height;
@@ -120,7 +120,7 @@ fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool
 /// x wrapped once where the map wraps east to west, inline as the original
 /// has it.
 fn wrap_x_once(map: &Map, x: i32) -> i32 {
-	if map.wrap_flags & Map::wraps_x == 0 {
+	if map.wrap_flags & Map::WRAPS_X == 0 {
 		return x;
 	}
 	if x < 0 {
@@ -155,19 +155,19 @@ fn shuffle(map: &Map, rng: &mut Random, order: &mut [u32]) {
 	}
 }
 
-const good_tag: u32 = Resource::tag;
-const terrain_tag: u32 = Terrain::tag;
+const GOOD_TAG: u32 = Resource::TAG;
+const TERRAIN_TAG: u32 = Terrain::TAG;
 /// The features' bit of a start location, which the checks refuse a site of.
-const feature_start: u32 = 1 << 19;
+const FEATURE_START: u32 = 1 << 19;
 /// The TERR records from this one on (water) count five times in a
 /// resource's share of the terrains.
-const water_terrains: i32 = 11;
+const WATER_TERRAINS: i32 = 11;
 // The landmasses a camp, a start location and a coastal start want: 75
 // tiles, or 37 in the passes from the third; a sea of more than 20.
-const camp_landmass: i32 = 75;
-const start_landmass: i32 = 75;
-const small_start_landmass: i32 = 37;
-const coastal_sea: i32 = 20;
+const CAMP_LANDMASS: i32 = 75;
+const START_LANDMASS: i32 = 75;
+const SMALL_START_LANDMASS: i32 = 37;
+const COASTAL_SEA: i32 = 20;
 
 /// The resources' step's state: the generator, the order of the tiles, and
 /// the resources placed, of every kind.
@@ -184,7 +184,7 @@ struct Resources {
 impl Resources {
 	/// The terrains that the resource may be on, five for each of water.
 	fn share(&self, gs: &GameState, good: i32) -> i32 {
-		let terrains = record_count(gs, terrain_tag);
+		let terrains = record_count(gs, TERRAIN_TAG);
 		let mut n = 0;
 		for t in 0..terrains {
 			let Some(rule) = terrain_index(gs, t) else {
@@ -194,7 +194,7 @@ impl Resources {
 				continue;
 			}
 			n += 1;
-			if t >= water_terrains {
+			if t >= WATER_TERRAINS {
 				n += 4;
 			}
 		}
@@ -397,8 +397,8 @@ fn start_distance(map: &Map, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
 		wrapping_abs(d)
 	};
 	let wraps = map.wrap_flags;
-	let dx = across(x1, x2, wraps & Map::wraps_x != 0, map.width);
-	let dy = across(y1, y2, wraps & Map::wraps_y != 0, map.height);
+	let dx = across(x1, x2, wraps & Map::WRAPS_X != 0, map.width);
+	let dy = across(y1, y2, wraps & Map::WRAPS_Y != 0, map.height);
 	let big = if dx > dy { dx } else { dy };
 	let small = if dx < dy { dx } else { dy };
 	big - half_of(half_of(dy + dx) - small + 1)
@@ -452,9 +452,9 @@ impl Map {
 		if luxury {
 			let land = gs.scenario.map.continent(landmass);
 			let least = if early {
-				start_landmass
+				START_LANDMASS
 			} else {
-				small_start_landmass
+				SMALL_START_LANDMASS
 			};
 			if gs.continents[land].tile_count < least {
 				return 0;
@@ -464,7 +464,7 @@ impl Map {
 		let terrain = gs.tiles[tile_at_xy(gs, x, y)].terrain_type();
 		let ground = terrain_index(gs, terrain).expect("a TERR record of a tile's terrain");
 		if !scenario::terrain(gs, ground).has_resource_bits() {
-			let count = record_count(gs, good_tag);
+			let count = record_count(gs, GOOD_TAG);
 			let terrains = gs
 				.scenario
 				.terrains
@@ -549,7 +549,7 @@ impl Map {
 		{
 			return false;
 		}
-		if gs.continents[map.continent(landmass_of(gs, here))].tile_count < camp_landmass {
+		if gs.continents[map.continent(landmass_of(gs, here))].tile_count < CAMP_LANDMASS {
 			return false;
 		}
 		let k = half_of(map.width + map.height);
@@ -582,21 +582,21 @@ impl Map {
 		let here = tile_at_xy(gs, x, y);
 		let tile = &gs.tiles[here];
 		if check_city && tile.has_city() {
-			return site_blocked::site_taken;
+			return site_blocked::SITE_TAKEN;
 		}
 		if tile.has_building() != 0 && tile.building_owner(gs) != player {
-			return site_blocked::site_taken;
+			return site_blocked::SITE_TAKEN;
 		}
 		if tile.has_camp(0) != 0 {
-			return site_blocked::site_taken;
+			return site_blocked::SITE_TAKEN;
 		}
 		let terrain = tile.terrain_type();
 		let rule = terrain_index(gs, terrain).expect("a TERR record of a tile's terrain");
 		if scenario::terrain(gs, rule).allow_cities == 0 {
 			return if tile.is_water() != 0 {
-				site_blocked::site_water
+				site_blocked::SITE_WATER
 			} else {
-				site_blocked::site_terrain
+				site_blocked::SITE_TERRAIN
 			};
 		}
 		for n in 1..9 {
@@ -605,10 +605,10 @@ impl Map {
 			if neighbor(&gs.scenario.map, x, y, d.x, d.y, &mut q)
 				&& gs.tiles[tile_at_xy(gs, q.x, q.y)].has_city()
 			{
-				return site_blocked::site_next_to_city;
+				return site_blocked::SITE_NEXT_TO_CITY;
 			}
 		}
-		site_blocked::site_open
+		site_blocked::SITE_OPEN
 	}
 
 	/// 0x005f21b0
@@ -641,14 +641,14 @@ impl Map {
 				continue;
 			}
 			let t = cx.gs.scenario.map.tile_unchecked(index as i32);
-			Tile::set_flags(cx, t, Tile::overlays as i32, Tile::goody_hut, -1, -1);
+			Tile::set_flags(cx, t, Tile::OVERLAYS as i32, Tile::GOODY_HUT, -1, -1);
 		}
 	}
 
 	/// 0x005f22a0. The GOOD records' landmasses (the luxuries') are kept
 	/// only where there are GOOD records.
 	pub fn place_resources(cx: &mut Cx<'_>, multiplier: i32) {
-		let goods = record_count(cx.gs, good_tag);
+		let goods = record_count(cx.gs, GOOD_TAG);
 		let mut landmasses: Vec<i32> = if goods > 0 {
 			vec![-1; goods as usize]
 		} else {
@@ -677,7 +677,7 @@ impl Map {
 		}
 
 		for g in 0..goods {
-			if resource_at(cx.gs, g).r#type != Resource::luxury {
+			if resource_at(cx.gs, g).r#type != Resource::LUXURY {
 				continue;
 			}
 			let mut share = 0;
@@ -692,7 +692,7 @@ impl Map {
 		// the luxuries.
 		r.total = 0;
 		for g in 0..goods {
-			if resource_at(cx.gs, g).r#type != Resource::strategic {
+			if resource_at(cx.gs, g).r#type != Resource::STRATEGIC {
 				continue;
 			}
 			let mut share = 0;
@@ -707,7 +707,7 @@ impl Map {
 				let before = r.total;
 				for g in 0..goods {
 					let kind = resource_at(cx.gs, g).r#type;
-					if kind != Resource::luxury && kind != Resource::strategic {
+					if kind != Resource::LUXURY && kind != Resource::STRATEGIC {
 						r.bonus(cx.gs, g);
 					}
 				}
@@ -746,8 +746,8 @@ impl Map {
 		let mut starts = vec![0i32; landmass_count];
 		let mut luxury_kinds = 0;
 		let mut g = 0;
-		while g < record_count(cx.gs, good_tag) {
-			if resource_at(cx.gs, g).r#type == Resource::luxury {
+		while g < record_count(cx.gs, GOOD_TAG) {
+			if resource_at(cx.gs, g).r#type == Resource::LUXURY {
 				for t in 0..i32::from(cx.gs.scenario.map.tile_count) {
 					let tile = cx.gs.scenario.map.tile_unchecked(t);
 					if resource_of(cx.gs, tile) != g {
@@ -837,7 +837,7 @@ impl Map {
 					);
 					if sea == -1
 						|| cx.gs.continents[cx.gs.scenario.map.continent(sea)].tile_count
-							<= coastal_sea
+							<= COASTAL_SEA
 					{
 						continue;
 					}
@@ -864,7 +864,7 @@ impl Map {
 					continue;
 				}
 				let size = cx.gs.continents[cx.gs.scenario.map.continent(landmass)].tile_count;
-				if size < start_landmass && (pass < 2 || size < small_start_landmass) && pass < 5 {
+				if size < START_LANDMASS && (pass < 2 || size < SMALL_START_LANDMASS) && pass < 5 {
 					continue;
 				}
 				if pass < 7 && values[current] <= 0 {
@@ -895,7 +895,7 @@ impl Map {
 					continue;
 				}
 				cx.gs.scenario.map.start_locations[slot as usize] = index as i32;
-				Tile::set_flags(cx, tile, Tile::features as i32, feature_start, -1, -1);
+				Tile::set_flags(cx, tile, Tile::FEATURES as i32, FEATURE_START, -1, -1);
 				starts[lm] += 1;
 				next += 1;
 				placed += 1;

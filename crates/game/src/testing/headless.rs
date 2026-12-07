@@ -75,7 +75,7 @@ mod screen;
 pub use screen::Animator;
 
 mod source_literals {
-	pub const str_explosion_palette: &[u8] = b"Art\\ExplosionPalette.pcx";
+	pub const STR_EXPLOSION_PALETTE: &[u8] = b"Art\\ExplosionPalette.pcx";
 }
 
 pub struct Headless {
@@ -107,20 +107,20 @@ pub struct Headless {
 
 impl Default for Headless {
 	fn default() -> Self {
-		let mut console = RecordBytes::new(b"CNSL", console::size);
+		let mut console = RecordBytes::new(b"CNSL", console::SIZE);
 		// MainScreen::MainScreen's values of the record's fields: no site,
 		// no drag, no dirty area.
-		for at in [console::site_unit, console::site_x, console::site_y] {
+		for at in [console::SITE_UNIT, console::SITE_X, console::SITE_Y] {
 			console.set_dword(at, -1);
 		}
 		for k in 0..4 {
-			console.set_dword(console::drag + 4 * k, -1);
-			console.set_dword(console::dirty_area + 4 * k, -1);
+			console.set_dword(console::DRAG + 4 * k, -1);
+			console.set_dword(console::DIRTY_AREA + 4 * k, -1);
 		}
 		Headless {
 			errors: Vec::new(),
 			console,
-			foreign: RecordBytes::new(b"FAXX", foreign::size),
+			foreign: RecordBytes::new(b"FAXX", foreign::SIZE),
 			current_unit: None,
 			turn_waiting: false,
 			loading: false,
@@ -143,30 +143,30 @@ impl Headless {
 /// The CNSL record's fields that the stand-ins read or write, by their
 /// offsets in its payload (from MainScreen+0x4dbc).
 pub mod console {
-	pub const size: usize = 0xe4;
-	pub const screen_player: usize = 0x00;
-	pub const site_unit: usize = 0x04;
-	pub const site_x: usize = 0x08;
-	pub const site_y: usize = 0x0c;
-	pub const dirty_area: usize = 0xa0;
-	pub const screen_tile_left: usize = 0xb4;
-	pub const screen_tile_right: usize = 0xb8;
-	pub const screen_tile_top: usize = 0xbc;
-	pub const screen_tile_bottom: usize = 0xc0;
-	pub const dragging: usize = 0xc4;
-	pub const drag: usize = 0xc8;
-	pub const unknown_4e94: usize = 0xd8;
-	pub const scroll_x: usize = 0xdc;
-	pub const scroll_y: usize = 0xe0;
+	pub const SIZE: usize = 0xe4;
+	pub const SCREEN_PLAYER: usize = 0x00;
+	pub const SITE_UNIT: usize = 0x04;
+	pub const SITE_X: usize = 0x08;
+	pub const SITE_Y: usize = 0x0c;
+	pub const DIRTY_AREA: usize = 0xa0;
+	pub const SCREEN_TILE_LEFT: usize = 0xb4;
+	pub const SCREEN_TILE_RIGHT: usize = 0xb8;
+	pub const SCREEN_TILE_TOP: usize = 0xbc;
+	pub const SCREEN_TILE_BOTTOM: usize = 0xc0;
+	pub const DRAGGING: usize = 0xc4;
+	pub const DRAG: usize = 0xc8;
+	pub const UNKNOWN_4E94: usize = 0xd8;
+	pub const SCROLL_X: usize = 0xdc;
+	pub const SCROLL_Y: usize = 0xe0;
 }
 
 /// The FAXX record's fields that the stand-ins write, by their offsets in
 /// its payload (from ForeignRecord+0x1c).
 pub mod foreign {
-	pub const size: usize = 0x58;
-	pub const mode: usize = 0x00;
-	pub const mode_0_boxes: usize = 0x2c;
-	pub const mode_1_boxes: usize = 0x32;
+	pub const SIZE: usize = 0x58;
+	pub const MODE: usize = 0x00;
+	pub const MODE_0_BOXES: usize = 0x2c;
+	pub const MODE_1_BOXES: usize = 0x32;
 }
 
 /// An interface's record as the bytes of its payload, with its DataIO base:
@@ -286,15 +286,15 @@ impl Headless {
 		}
 		self.current_unit = unit;
 		let c = &mut self.console;
-		c.set_dword(console::site_unit, -1);
-		if c.bytes[console::dragging] != 0 {
-			c.bytes[console::dragging] = 0;
+		c.set_dword(console::SITE_UNIT, -1);
+		if c.bytes[console::DRAGGING] != 0 {
+			c.bytes[console::DRAGGING] = 0;
 		}
 		for k in 0..4 {
-			c.set_dword(console::drag + 4 * k, -1);
+			c.set_dword(console::DRAG + 4 * k, -1);
 		}
-		if c.bytes[console::unknown_4e94] != 0 {
-			c.bytes[console::unknown_4e94] = 0;
+		if c.bytes[console::UNKNOWN_4E94] != 0 {
+			c.bytes[console::UNKNOWN_4E94] = 0;
 		}
 	}
 }
@@ -609,10 +609,10 @@ impl Network for Headless {
 
 impl Interface for Headless {
 	fn screen_player(&self) -> i32 {
-		self.console.dword(console::screen_player)
+		self.console.dword(console::SCREEN_PLAYER)
 	}
 	fn set_screen_player(&mut self, player: i32) {
-		self.console.set_dword(console::screen_player, player)
+		self.console.set_dword(console::SCREEN_PLAYER, player)
 	}
 	fn tile_on_screen(&self, gs: &GameState, x: i32, y: i32, margin_x: i32, margin_y: i32) -> bool {
 		self.view_tile_on_screen(gs, x, y, margin_x, margin_y)
@@ -626,10 +626,10 @@ impl Interface for Headless {
 	}
 	fn screen_tiles(&self) -> ScreenTiles {
 		ScreenTiles {
-			left: self.console.dword(console::screen_tile_left),
-			top: self.console.dword(console::screen_tile_top),
-			right: self.console.dword(console::screen_tile_right),
-			bottom: self.console.dword(console::screen_tile_bottom),
+			left: self.console.dword(console::SCREEN_TILE_LEFT),
+			top: self.console.dword(console::SCREEN_TILE_TOP),
+			right: self.console.dword(console::SCREEN_TILE_RIGHT),
+			bottom: self.console.dword(console::SCREEN_TILE_BOTTOM),
 		}
 	}
 	fn selected_unit(&self) -> Option<UnitRef> {
@@ -1063,13 +1063,13 @@ impl Interface for Headless {
 		// MainScreen::hut_message: for the screen's player alone, the
 		// outcome's text and its map message, or for a tech the game's
 		// popup shown, which no rule test reaches.
-		const tech: i32 = 6;
-		const barbarians: i32 = 7;
-		if player != self.screen_player() || kind as u32 > barbarians as u32 {
+		const TECH: i32 = 6;
+		const BARBARIANS: i32 = 7;
+		if player != self.screen_player() || kind as u32 > BARBARIANS as u32 {
 			return;
 		}
 		assert!(
-			kind != tech,
+			kind != TECH,
 			"a rule test's person learns a tech from a hut"
 		);
 		self.map_message(gs, es, x, y, b"", 1);
@@ -1173,8 +1173,8 @@ impl Interface for Headless {
 	}
 	fn scroll_back(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let (x, y) = (
-			self.console.dword(console::scroll_x),
-			self.console.dword(console::scroll_y),
+			self.console.dword(console::SCROLL_X),
+			self.console.dword(console::SCROLL_Y),
 		);
 		self.view_scroll_to(gs, x, y, true);
 	}
@@ -1249,7 +1249,7 @@ impl Interface for Headless {
 		}
 	}
 	fn end_shown_battle(&mut self) {
-		self.console.bytes[console::unknown_4e94] = 1;
+		self.console.bytes[console::UNKNOWN_4E94] = 1;
 		self.animator.battle_shown &= !1;
 	}
 	fn add_battle_unit(&mut self, u: UnitRef) {
@@ -1426,7 +1426,7 @@ impl Interface for Headless {
 		gs.scenario.explosion_palette = None;
 		let path = {
 			let mut cx = Cx { gs, es, ui: self };
-			Scenario::resolve(&mut cx, source_literals::str_explosion_palette, true).to_vec()
+			Scenario::resolve(&mut cx, source_literals::STR_EXPLOSION_PALETTE, true).to_vec()
 		};
 		let mut tables = None;
 		shade_tables_make(&mut Statics(es), &mut tables, &path);
@@ -1440,7 +1440,7 @@ impl Interface for Headless {
 		es: &mut EngineState,
 		renderer: &mut crate::engine::map_renderer::MapRenderer,
 	) {
-		renderer.surface.surface_vtable.vtable = vtable!(map_renderer_vtable);
+		renderer.surface.surface_vtable.vtable = vtable!(MAP_RENDERER_VTABLE);
 	}
 	fn map_renderer_end(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		self.unasked("map_renderer_end")
@@ -1449,13 +1449,13 @@ impl Interface for Headless {
 	fn reset_screens(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		// The foreign advisor's reset_for_game: its mode 0; its boxes
 		// stay while a game loads.
-		self.foreign.set_dword(foreign::mode, 0);
+		self.foreign.set_dword(foreign::MODE, 0);
 		if !self.loading {
 			for i in 0..6 {
-				self.foreign.bytes[foreign::mode_0_boxes + i] = u8::from(i < 2);
+				self.foreign.bytes[foreign::MODE_0_BOXES + i] = u8::from(i < 2);
 			}
 			for i in 0..3 {
-				self.foreign.bytes[foreign::mode_1_boxes + i] = u8::from(i < 2);
+				self.foreign.bytes[foreign::MODE_1_BOXES + i] = u8::from(i < 2);
 			}
 		}
 	}
@@ -1477,14 +1477,14 @@ impl Interface for Headless {
 	fn reset_main_screen(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		// MainScreen's reset: no site, the units' 0x24c cleared and the list
 		// it cycles through emptied, and no dirty area.
-		self.console.set_dword(console::site_unit, -1);
+		self.console.set_dword(console::SITE_UNIT, -1);
 		for id in 0..=gs.unit_list.last {
 			if let Some(u) = crate::state::find_unit(gs, id) {
 				gs.units[u].unknown_24c = 0;
 			}
 		}
 		for k in 0..4 {
-			self.console.set_dword(console::dirty_area + 4 * k, -1);
+			self.console.set_dword(console::DIRTY_AREA + 4 * k, -1);
 		}
 	}
 	fn show_grid(&mut self, gs: &mut GameState, es: &mut EngineState) {

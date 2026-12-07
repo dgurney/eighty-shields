@@ -261,146 +261,146 @@ impl MapRenderer {
 	// tile's place on it; the pictures' slots the surface, the place and
 	// what to draw.
 	/// 5 () -> bool in al: the clean map is shown (MapRenderer::shows_clean_map)
-	pub const clean_map_slot: u32 = 0x014;
+	pub const CLEAN_MAP_SLOT: u32 = 0x014;
 	/// 6 (x, y, surface, px, py, neighbours)
-	pub const terrain: u32 = 0x018;
+	pub const TERRAIN: u32 = 0x018;
 	/// 7 (player, x, y, surface, px, py)
-	pub const city_and_victory: u32 = 0x01c;
+	pub const CITY_AND_VICTORY: u32 = 0x01c;
 	/// 8 (x, y, surface, px, py)
-	pub const forests: u32 = 0x020;
+	pub const FORESTS: u32 = 0x020;
 	/// 9 (player, x, y, surface, px, py)
-	pub const resources: u32 = 0x024;
+	pub const RESOURCES: u32 = 0x024;
 	/// 10 (x, y, surface, px, py, layers)
-	pub const mountains: u32 = 0x028;
+	pub const MOUNTAINS: u32 = 0x028;
 	/// 11 (player, x, y, surface, px, py)
-	pub const irrigation: u32 = 0x02c;
+	pub const IRRIGATION: u32 = 0x02c;
 	/// 12 (player, x, y, surface, px, py)
-	pub const buildings: u32 = 0x030;
+	pub const BUILDINGS: u32 = 0x030;
 	/// 13 (player, x, y, surface, px, py)
-	pub const pollution: u32 = 0x034;
+	pub const POLLUTION: u32 = 0x034;
 	/// 14 (player, x, y, surface, px, py)
-	pub const railroads: u32 = 0x038;
+	pub const RAILROADS: u32 = 0x038;
 	/// 15 (x, y, surface, px, py, layers)
-	pub const rivers: u32 = 0x03c;
+	pub const RIVERS: u32 = 0x03c;
 	/// 16 (player, x, y, surface, px, py)
-	pub const roads: u32 = 0x040;
+	pub const ROADS: u32 = 0x040;
 	/// 17 (x, y, surface, px, py)
-	pub const territory: u32 = 0x044;
+	pub const TERRITORY: u32 = 0x044;
 	/// 18 (x, y, surface, px, py)
-	pub const tnt: u32 = 0x048;
+	pub const TNT: u32 = 0x048;
 	/// 19 (player, px, py, surface, neighbours, x, y, layers)
-	pub const tile: u32 = 0x04c;
+	pub const TILE: u32 = 0x04c;
 	/// 20 (player, px, py, surface, rect, x, y): the layers' passes, the
 	/// player cleared where the debug bits show everything
-	pub const draw_area_slot: u32 = 0x050;
+	pub const DRAW_AREA_SLOT: u32 = 0x050;
 	/// 21 (player, px, py, surface, rect, x, y, layers)
-	pub const tiles_slot: u32 = 0x054;
+	pub const TILES_SLOT: u32 = 0x054;
 	/// 24 (art's high bits, art's low byte, surface, px, py, neighbours, landmark)
-	pub const terrain_images_slot: u32 = 0x060;
+	pub const TERRAIN_IMAGES_SLOT: u32 = 0x060;
 	/// 27 (sides, surface, px, py)
-	pub const flood_plains_slot: u32 = 0x06c;
+	pub const FLOOD_PLAINS_SLOT: u32 = 0x06c;
 	/// 28 (kind, picture, surface, px, py, landmark)
-	pub const forests_large_slot: u32 = 0x070;
+	pub const FORESTS_LARGE_SLOT: u32 = 0x070;
 	/// 29
-	pub const forests_pines_slot: u32 = 0x074;
+	pub const FORESTS_PINES_SLOT: u32 = 0x074;
 	/// 30
-	pub const forests_small_slot: u32 = 0x078;
+	pub const FORESTS_SMALL_SLOT: u32 = 0x078;
 	/// 35 (surface, x, y, px, py)
-	pub const grid_outline: u32 = 0x08c;
+	pub const GRID_OUTLINE: u32 = 0x08c;
 	/// 36 (surface, x, y, px, py)
-	pub const range_outline: u32 = 0x090;
+	pub const RANGE_OUTLINE: u32 = 0x090;
 	/// 37 (kind, corners, surface, px, py, landmark)
-	pub const hills_slot: u32 = 0x094;
+	pub const HILLS_SLOT: u32 = 0x094;
 	/// 38 (base terrain, corners, surface, px, py)
-	pub const irrigation_picture: u32 = 0x098;
+	pub const IRRIGATION_PICTURE: u32 = 0x098;
 	/// 39 (kind, picture, surface, px, py)
-	pub const jungles_large: u32 = 0x09c;
+	pub const JUNGLES_LARGE: u32 = 0x09c;
 	/// 40
-	pub const jungles_small: u32 = 0x0a0;
+	pub const JUNGLES_SMALL: u32 = 0x0a0;
 	/// 42 (kind, corners, surface, px, py, landmark)
-	pub const mountains_picture_slot: u32 = 0x0a8;
+	pub const MOUNTAINS_PICTURE_SLOT: u32 = 0x0a8;
 	/// 43 (kind, picture, surface, px, py)
-	pub const marsh_large: u32 = 0x0ac;
+	pub const MARSH_LARGE: u32 = 0x0ac;
 	/// 44
-	pub const marsh_small: u32 = 0x0b0;
+	pub const MARSH_SMALL: u32 = 0x0b0;
 	/// 45 (kind, corners, surface, px, py)
-	pub const volcano_slot: u32 = 0x0b4;
+	pub const VOLCANO_SLOT: u32 = 0x0b4;
 	/// 47 (picture, surface, px, py)
-	pub const polar_icecaps: u32 = 0x0bc;
+	pub const POLAR_ICECAPS: u32 = 0x0bc;
 	/// 51 (sides, picture, surface, px, py)
-	pub const rivers_picture_slot: u32 = 0x0cc;
+	pub const RIVERS_PICTURE_SLOT: u32 = 0x0cc;
 	/// 54 (player, surface, x, y, px, py)
-	pub const units: u32 = 0x0d8;
+	pub const UNITS: u32 = 0x0d8;
 	/// 56 (player, surface, x, y, px, py)
-	pub const fog: u32 = 0x0e0;
+	pub const FOG: u32 = 0x0e0;
 	/// 58 (terrain, surface, px, py)
-	pub const landmark_terrain: u32 = 0x0e8;
+	pub const LANDMARK_TERRAIN: u32 = 0x0e8;
 	/// 65 (player, x, y, surface, px, py)
-	pub const layer_10000: u32 = 0x104;
+	pub const LAYER_10000: u32 = 0x104;
 	/// 68 (): the grid flipped (0x004c39a0) and its preference written
-	pub const toggle_grid_slot: u32 = 0x110;
+	pub const TOGGLE_GRID_SLOT: u32 = 0x110;
 	/// 69 (map): the grid's and the range's colours by jgl's pixels, and the map
-	pub const set_map_slot: u32 = 0x114;
+	pub const SET_MAP_SLOT: u32 = 0x114;
 	/// 22 (player, x, y, surface, px, py)
-	pub const airfield: u32 = 0x058;
+	pub const AIRFIELD: u32 = 0x058;
 	/// 23 (tribe, surface, px, py)
-	pub const camp_slot: u32 = 0x05c;
+	pub const CAMP_SLOT: u32 = 0x05c;
 	/// 25 (player, x, y, surface, px, py)
-	pub const city_image: u32 = 0x064;
+	pub const CITY_IMAGE: u32 = 0x064;
 	/// 26 (player, x, y, surface, px, py)
-	pub const colony: u32 = 0x068;
+	pub const COLONY: u32 = 0x068;
 	/// 31 (player, x, y, surface, px, py)
-	pub const fortress: u32 = 0x07c;
+	pub const FORTRESS: u32 = 0x07c;
 	/// 32 (player, x, y, surface, px, py)
-	pub const barricade: u32 = 0x080;
+	pub const BARRICADE: u32 = 0x080;
 	/// 33 (icon, player, x, y, surface, px, py)
-	pub const resource_icon: u32 = 0x084;
+	pub const RESOURCE_ICON: u32 = 0x084;
 	/// 34 (picture, surface, px, py)
-	pub const goody_hut: u32 = 0x088;
+	pub const GOODY_HUT: u32 = 0x088;
 	/// 41 (surface, px, py)
-	pub const mine_slot: u32 = 0x0a4;
+	pub const MINE_SLOT: u32 = 0x0a4;
 	/// 46 (player, x, y, surface, px, py)
-	pub const outpost: u32 = 0x0b8;
+	pub const OUTPOST: u32 = 0x0b8;
 	/// 48 (picture, surface, px, py)
-	pub const pollution_picture: u32 = 0x0c0;
+	pub const POLLUTION_PICTURE: u32 = 0x0c0;
 	/// 49 (picture, surface, px, py)
-	pub const craters: u32 = 0x0c4;
+	pub const CRATERS: u32 = 0x0c4;
 	/// 50 (picture, surface, px, py)
-	pub const railroads_picture_slot: u32 = 0x0c8;
+	pub const RAILROADS_PICTURE_SLOT: u32 = 0x0c8;
 	/// 52 (picture, surface, px, py)
-	pub const roads_picture_slot: u32 = 0x0d0;
+	pub const ROADS_PICTURE_SLOT: u32 = 0x0d0;
 	/// 53 (picture, surface, px, py)
-	pub const ruins: u32 = 0x0d4;
+	pub const RUINS: u32 = 0x0d4;
 	/// 55 (player, side, outer, x, y, surface, px, py)
-	pub const border_slot: u32 = 0x0dc;
+	pub const BORDER_SLOT: u32 = 0x0dc;
 	/// 57 (player, x, y, surface, px, py)
-	pub const radar: u32 = 0x0e4;
+	pub const RADAR: u32 = 0x0e4;
 	/// 59 (picture, surface, px, py, landmark)
-	pub const yields_desert_slot: u32 = 0x0ec;
+	pub const YIELDS_DESERT_SLOT: u32 = 0x0ec;
 	/// 60 (picture, surface, px, py)
-	pub const yields_flood_plain: u32 = 0x0f0;
+	pub const YIELDS_FLOOD_PLAIN: u32 = 0x0f0;
 	/// 61 (picture, surface, px, py, landmark)
-	pub const yields_grassland_slot: u32 = 0x0f4;
+	pub const YIELDS_GRASSLAND_SLOT: u32 = 0x0f4;
 	/// 62
-	pub const yields_shield_grassland_slot: u32 = 0x0f8;
+	pub const YIELDS_SHIELD_GRASSLAND_SLOT: u32 = 0x0f8;
 	/// 63
-	pub const yields_plains_slot: u32 = 0x0fc;
+	pub const YIELDS_PLAINS_SLOT: u32 = 0x0fc;
 	/// 64 (picture, surface, px, py)
-	pub const yields_tundra: u32 = 0x100;
+	pub const YIELDS_TUNDRA: u32 = 0x100;
 	/// 66 (player, x, y, surface, px, py)
-	pub const victory_point: u32 = 0x108;
+	pub const VICTORY_POINT: u32 = 0x108;
 	/// 70 (player, px, py, surface, x, y)
-	pub const draw_info_tile_slot: u32 = 0x118;
+	pub const DRAW_INFO_TILE_SLOT: u32 = 0x118;
 	/// 72 (): MapRenderer::load_images
-	pub const load_images_slot: u32 = 0x120;
+	pub const LOAD_IMAGES_SLOT: u32 = 0x120;
 	/// 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
-	pub const draw_screen_slot: u32 = 0x11c;
+	pub const DRAW_SCREEN_SLOT: u32 = 0x11c;
 
 	// The tile's layers (the `layers` of slots 19 and 21), of which tiles of
 	// an odd x + y take the first four and those of an even one the rest
 	// [guess: the two halves of a tile's diamond].
-	pub const odd_layers: u32 = 0xfffe000f;
-	pub const even_layers: u32 = 0xfffffff0;
+	pub const ODD_LAYERS: u32 = 0xfffe000f;
+	pub const EVEN_LAYERS: u32 = 0xfffffff0;
 
 	pub fn surface(&mut self) -> &mut Surface {
 		&mut self.surface

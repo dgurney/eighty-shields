@@ -30,7 +30,7 @@ pub struct ControlSettings {
 
 impl ControlSettings {
 	/// Its initial value in the image.
-	pub const initial: Self = Self {
+	pub const INITIAL: Self = Self {
 		setting_5fc: 247,
 		setting_600: 7,
 		setting_604: 248,

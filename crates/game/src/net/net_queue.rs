@@ -61,12 +61,12 @@ pub struct NetQueue {
 
 impl NetQueue {
 	/// A node's bytes, which operator new allocates.
-	pub const node_size: u32 = 8;
+	pub const NODE_SIZE: u32 = 8;
 	/// The bytes of a saved queue's count, before its messages.
-	pub const count_size: u32 = 4;
+	pub const COUNT_SIZE: u32 = 4;
 }
 
-const str_net_queue_bad_count: &[u8] = b"FNetQueue::readData  bad itotalnodes count...\n";
+const STR_NET_QUEUE_BAD_COUNT: &[u8] = b"FNetQueue::readData  bad itotalnodes count...\n";
 
 /// What net_queue_add leaves in eax on each of its paths: the new message
 /// (`message`), the new node where the queue was empty, the old first node
@@ -74,10 +74,10 @@ const str_net_queue_bad_count: &[u8] = b"FNetQueue::readData  bad itotalnodes co
 /// sender.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Added {
-	message,
-	node(QueueNodeRef),
-	old_first(QueueNodeRef),
-	sender(u32),
+	Message,
+	Node(QueueNodeRef),
+	OldFirst(QueueNodeRef),
+	Sender(u32),
 }
 
 // A message's head's fields, as the queue reads them. A message shorter
@@ -100,7 +100,7 @@ fn time_of(m: &[u8]) -> u32 {
 }
 
 /// The bytes of a message's head, which mp_message_make makes whole.
-const head_size: u32 = 0x30;
+const HEAD_SIZE: u32 = 0x30;
 
 /// A block of `size` bytes for a message from operator new; none where the
 /// heap's request is too large for it.
@@ -121,9 +121,9 @@ fn queue_saves(step: i32, m: &[u8]) -> bool {
 		return true;
 	}
 	let kind = kind_of(m);
-	kind == MessageKind::unit_moved as u32
-		|| kind == MessageKind::unit as u32
-		|| kind == MessageKind::city as u32
+	kind == MessageKind::UnitMoved as u32
+		|| kind == MessageKind::Unit as u32
+		|| kind == MessageKind::City as u32
 }
 
 impl NetQueue {
@@ -134,7 +134,7 @@ impl NetQueue {
 			io: DataIOBase::new(),
 			..NetQueue::default()
 		};
-		q.io.vtable = vtable!(net_queue_vtable);
+		q.io.vtable = vtable!(NET_QUEUE_VTABLE);
 		q.io.fourcc = fourcc(b"NETQ");
 		q.head = None;
 		q.cursor = None;
@@ -166,7 +166,7 @@ impl NetQueue {
 		q.walk(|m| count += u32::from(queue_saves(step, m)));
 		store(bytes, 0, count);
 		count = 0;
-		let mut at = NetQueue::count_size;
+		let mut at = NetQueue::COUNT_SIZE;
 		q.walk(|m| {
 			if !queue_saves(step, m) {
 				return;
@@ -188,7 +188,7 @@ impl NetQueue {
 	/// (0x00484520, net_queue_record_size) The bytes NetQueue::write writes.
 	pub fn record_size(gs: &mut GameState) -> u32 {
 		let step = gs.mp_object.step;
-		let mut size = NetQueue::count_size;
+		let mut size = NetQueue::COUNT_SIZE;
 		gs.mp_object.queue.walk(|m| {
 			if queue_saves(step, m) {
 				size = size.wrapping_add(size_of(m));
@@ -201,7 +201,7 @@ impl NetQueue {
 	/// destructor: the destructor, then the queue freed where bit 0 of `flags`
 	/// is set; the queue is the network object's, freed with it.
 	pub fn delete_queue(&mut self, flags: u32) {
-		self.io.vtable = vtable!(dataio_vtable);
+		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 
 	/// (0x00484010, net_queue_clear) Every node freed, the queue left empty;
@@ -242,7 +242,7 @@ impl NetQueue {
 			});
 			self.head = Some(node);
 			self.cursor = Some(node);
-			return Added::node(node);
+			return Added::Node(node);
 		}
 		let node = self.nodes.insert(QueueNode {
 			message: Some(message),
@@ -289,15 +289,15 @@ impl NetQueue {
 		}
 		let Some(at) = self.cursor else {
 			append(self, before);
-			return Added::message;
+			return Added::Message;
 		};
 		if before.is_none() && m_due < first(self).0 {
 			push_front(self);
-			return Added::message;
+			return Added::Message;
 		}
 		if m_due != msg(self, at).0 {
 			insert(self, before);
-			return Added::message;
+			return Added::Message;
 		}
 
 		// Of the same step, by the time.
@@ -310,15 +310,15 @@ impl NetQueue {
 		}
 		let Some(at) = self.cursor else {
 			append(self, before);
-			return Added::message;
+			return Added::Message;
 		};
 		if before.is_none() && m_time < first(self).1 {
 			push_front(self);
-			return Added::message;
+			return Added::Message;
 		}
 		if m_time != msg(self, at).1 {
 			insert(self, before);
-			return Added::message;
+			return Added::Message;
 		}
 
 		// Of the same time, by the kind.
@@ -331,15 +331,15 @@ impl NetQueue {
 		}
 		let Some(at) = self.cursor else {
 			append(self, before);
-			return Added::message;
+			return Added::Message;
 		};
 		if before.is_none() && m_kind < first(self).2 {
 			push_front(self);
-			return Added::message;
+			return Added::Message;
 		}
 		if m_kind != msg(self, at).2 {
 			insert(self, before);
-			return Added::message;
+			return Added::Message;
 		}
 
 		// Of the same kind, by the sender, against the new message's kind.
@@ -352,15 +352,15 @@ impl NetQueue {
 		}
 		if self.cursor.is_none() {
 			append(self, before);
-			return Added::message;
+			return Added::Message;
 		}
 		if before.is_none() && m_from < first(self).3 {
 			let old_first = self.head.expect("the queue's first node");
 			push_front(self);
-			return Added::old_first(old_first);
+			return Added::OldFirst(old_first);
 		}
 		insert(self, before);
-		Added::sender(m_from)
+		Added::Sender(m_from)
 	}
 
 	/// (0x00484260, net_queue_take) The first message if it is due at `step`,
@@ -414,20 +414,20 @@ impl NetQueue {
 		// The message at `at` of `size` bytes, where the save holds it whole
 		// and it holds its head.
 		let message_at = |at: u32, size: u32| {
-			let held = size >= head_size && u64::from(at) + u64::from(size) <= bytes.len() as u64;
+			let held = size >= HEAD_SIZE && u64::from(at) + u64::from(size) <= bytes.len() as u64;
 			let mut message = new_message(size).filter(|_| held)?;
 			message.copy_from_slice(&bytes[at as usize..(at + size) as usize]);
 			Some(message)
 		};
 		let count: i32 = save_load(bytes, 0);
-		let mut at = NetQueue::count_size;
+		let mut at = NetQueue::COUNT_SIZE;
 		if count != 0 {
 			let size = size_at(at);
 			let node = self.nodes.insert(QueueNode::default());
 			self.head = Some(node);
 			self.cursor = Some(node);
 			let Some(message) = message_at(at, size) else {
-				civ3_core::process::debug_output(str_net_queue_bad_count);
+				civ3_core::process::debug_output(STR_NET_QUEUE_BAD_COUNT);
 				return at;
 			};
 			at += size;
@@ -441,7 +441,7 @@ impl NetQueue {
 			self.nodes[cursor].next = Some(node);
 			self.cursor = Some(node);
 			let Some(message) = message_at(at, size) else {
-				civ3_core::process::debug_output(str_net_queue_bad_count);
+				civ3_core::process::debug_output(STR_NET_QUEUE_BAD_COUNT);
 				return at;
 			};
 			self.nodes[node].message = Some(message);

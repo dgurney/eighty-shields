@@ -17,80 +17,80 @@ use crate::player::{Espionage, Player};
 use crate::state::game::player_is_human;
 use crate::state::{Cx, GameState, scenario};
 
-const str_espionage_caught_exposing_spy: &[u8] = b"ESPIONAGE_CAUGHT_EXPOSING_MOLE";
-const str_espionage_caught_exposing_spy_success: &[u8] = b"ESPIONAGE_CAUGHT_EXPOSING_MOLE_SUCCESS";
-const str_espionage_caught_sabotaging: &[u8] = b"ESPIONAGE_CAUGHT_SABOTAGING";
-const str_espionage_caught_sabotaging_success: &[u8] = b"ESPIONAGE_CAUGHT_SABOTAGING_SUCCESS";
-const str_espionage_caught_spy: &[u8] = b"ESPIONAGE_CAUGHT_MOLE";
-const str_espionage_caught_stealing_map: &[u8] = b"ESPIONAGE_CAUGHT_STEALING_MAP";
-const str_espionage_caught_stealing_plans: &[u8] = b"ESPIONAGE_CAUGHT_STEALING_PLANS";
-const str_espionage_caught_stealing_plans_success: &[u8] =
+const STR_ESPIONAGE_CAUGHT_EXPOSING_SPY: &[u8] = b"ESPIONAGE_CAUGHT_EXPOSING_MOLE";
+const STR_ESPIONAGE_CAUGHT_EXPOSING_SPY_SUCCESS: &[u8] = b"ESPIONAGE_CAUGHT_EXPOSING_MOLE_SUCCESS";
+const STR_ESPIONAGE_CAUGHT_SABOTAGING: &[u8] = b"ESPIONAGE_CAUGHT_SABOTAGING";
+const STR_ESPIONAGE_CAUGHT_SABOTAGING_SUCCESS: &[u8] = b"ESPIONAGE_CAUGHT_SABOTAGING_SUCCESS";
+const STR_ESPIONAGE_CAUGHT_SPY: &[u8] = b"ESPIONAGE_CAUGHT_MOLE";
+const STR_ESPIONAGE_CAUGHT_STEALING_MAP: &[u8] = b"ESPIONAGE_CAUGHT_STEALING_MAP";
+const STR_ESPIONAGE_CAUGHT_STEALING_PLANS: &[u8] = b"ESPIONAGE_CAUGHT_STEALING_PLANS";
+const STR_ESPIONAGE_CAUGHT_STEALING_PLANS_SUCCESS: &[u8] =
 	b"ESPIONAGE_CAUGHT_STEALING_PLANS_SUCCESS";
-const str_espionage_caught_stealing_tech: &[u8] = b"ESPIONAGE_CAUGHT_STEALING_TECH";
-const str_espionage_embassy_success: &[u8] = b"ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS";
-const str_espionage_expose_spy_failure: &[u8] = b"ESPIONAGE_MISSION_EXPOSE_MOLE_FAILURE";
-const str_espionage_expose_spy_success: &[u8] = b"ESPIONAGE_MISSION_EXPOSE_MOLE_SUCCESS";
-const str_espionage_exposed: &[u8] = b"_EXPOSED";
-const str_espionage_foreign_embassy: &[u8] = b"ESPIONAGE_FOREIGN_EMBASSY_ESTABLISHED";
-const str_espionage_investigation_success: &[u8] = b"ESPIONAGE_MISSION_INVESTIGATE_CITY_SUCCESS";
-const str_espionage_missed_exposing_spy: &[u8] = b"ESPIONAGE_MISSED_EXPOSING_MOLE";
-const str_espionage_missed_propaganda: &[u8] = b"ESPIONAGE_MISSED_PROPAGANDA";
-const str_espionage_missed_propaganda_lost_city: &[u8] = b"ESPIONAGE_MISSED_PROPAGANDA_LOST_CITY";
-const str_espionage_missed_sabotaging: &[u8] = b"ESPIONAGE_MISSED_SABOTAGING";
-const str_espionage_missed_stealing_plans: &[u8] = b"ESPIONAGE_MISSED_STEALING_PLANS";
-const str_espionage_plant_spy_failure: &[u8] = b"ESPIONAGE_MISSION_PLANT_MOLE_FAILURE";
-const str_espionage_plant_spy_success: &[u8] = b"ESPIONAGE_MISSION_PLANT_MOLE_SUCCESS";
-const str_espionage_propaganda_failure: &[u8] = b"ESPIONAGE_MISSION_INITIATE_PROPAGANDA_FAILURE";
-const str_espionage_propaganda_success: &[u8] = b"ESPIONAGE_MISSION_INITIATE_PROPAGANDA_SUCCESS";
-const str_espionage_sabotage_failure: &[u8] = b"ESPIONAGE_MISSION_SABOTAGE_PRODUCTION_FAILURE";
-const str_espionage_sabotage_success: &[u8] = b"ESPIONAGE_MISSION_SABOTAGE_PRODUCTION_SUCCESS";
-const str_espionage_steal_map_caught: &[u8] = b"ESPIONAGE_MISSION_STEAL_WORLD_MAP_FAILURE_CAUGHT";
-const str_espionage_steal_map_failure: &[u8] = b"ESPIONAGE_MISSION_STEAL_WORLD_MAP_FAILURE";
-const str_espionage_steal_map_success: &[u8] = b"ESPIONAGE_MISSION_STEAL_WORLD_MAP_SUCCESS";
-const str_espionage_steal_plans_failure: &[u8] = b"ESPIONAGE_MISSION_STEAL_PLANS_FAILURE";
-const str_espionage_steal_plans_success: &[u8] = b"ESPIONAGE_MISSION_STEAL_PLANS_SUCCESS";
-const str_espionage_steal_tech_caught: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_FAILURE_CAUGHT";
-const str_espionage_steal_tech_failure: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_FAILURE";
-const str_espionage_steal_tech_success: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_SUCCESS";
-const str_espionage_steal_tech_unable: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_UNABLE";
+const STR_ESPIONAGE_CAUGHT_STEALING_TECH: &[u8] = b"ESPIONAGE_CAUGHT_STEALING_TECH";
+const STR_ESPIONAGE_EMBASSY_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS";
+const STR_ESPIONAGE_EXPOSE_SPY_FAILURE: &[u8] = b"ESPIONAGE_MISSION_EXPOSE_MOLE_FAILURE";
+const STR_ESPIONAGE_EXPOSE_SPY_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_EXPOSE_MOLE_SUCCESS";
+const STR_ESPIONAGE_EXPOSED: &[u8] = b"_EXPOSED";
+const STR_ESPIONAGE_FOREIGN_EMBASSY: &[u8] = b"ESPIONAGE_FOREIGN_EMBASSY_ESTABLISHED";
+const STR_ESPIONAGE_INVESTIGATION_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_INVESTIGATE_CITY_SUCCESS";
+const STR_ESPIONAGE_MISSED_EXPOSING_SPY: &[u8] = b"ESPIONAGE_MISSED_EXPOSING_MOLE";
+const STR_ESPIONAGE_MISSED_PROPAGANDA: &[u8] = b"ESPIONAGE_MISSED_PROPAGANDA";
+const STR_ESPIONAGE_MISSED_PROPAGANDA_LOST_CITY: &[u8] = b"ESPIONAGE_MISSED_PROPAGANDA_LOST_CITY";
+const STR_ESPIONAGE_MISSED_SABOTAGING: &[u8] = b"ESPIONAGE_MISSED_SABOTAGING";
+const STR_ESPIONAGE_MISSED_STEALING_PLANS: &[u8] = b"ESPIONAGE_MISSED_STEALING_PLANS";
+const STR_ESPIONAGE_PLANT_SPY_FAILURE: &[u8] = b"ESPIONAGE_MISSION_PLANT_MOLE_FAILURE";
+const STR_ESPIONAGE_PLANT_SPY_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_PLANT_MOLE_SUCCESS";
+const STR_ESPIONAGE_PROPAGANDA_FAILURE: &[u8] = b"ESPIONAGE_MISSION_INITIATE_PROPAGANDA_FAILURE";
+const STR_ESPIONAGE_PROPAGANDA_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_INITIATE_PROPAGANDA_SUCCESS";
+const STR_ESPIONAGE_SABOTAGE_FAILURE: &[u8] = b"ESPIONAGE_MISSION_SABOTAGE_PRODUCTION_FAILURE";
+const STR_ESPIONAGE_SABOTAGE_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_SABOTAGE_PRODUCTION_SUCCESS";
+const STR_ESPIONAGE_STEAL_MAP_CAUGHT: &[u8] = b"ESPIONAGE_MISSION_STEAL_WORLD_MAP_FAILURE_CAUGHT";
+const STR_ESPIONAGE_STEAL_MAP_FAILURE: &[u8] = b"ESPIONAGE_MISSION_STEAL_WORLD_MAP_FAILURE";
+const STR_ESPIONAGE_STEAL_MAP_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_STEAL_WORLD_MAP_SUCCESS";
+const STR_ESPIONAGE_STEAL_PLANS_FAILURE: &[u8] = b"ESPIONAGE_MISSION_STEAL_PLANS_FAILURE";
+const STR_ESPIONAGE_STEAL_PLANS_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_STEAL_PLANS_SUCCESS";
+const STR_ESPIONAGE_STEAL_TECH_CAUGHT: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_FAILURE_CAUGHT";
+const STR_ESPIONAGE_STEAL_TECH_FAILURE: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_FAILURE";
+const STR_ESPIONAGE_STEAL_TECH_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_SUCCESS";
+const STR_ESPIONAGE_STEAL_TECH_UNABLE: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_UNABLE";
 
-const none: u32 = 0xFFFF_FFFF;
-const embassy_picture_kind: i32 = 2;
+const NONE: u32 = 0xFFFF_FFFF;
+const EMBASSY_PICTURE_KIND: i32 = 2;
 // The draws: of 100 against the chance, and the second's thresholds.
-const percent: u32 = 100;
-const theft_succeeds: i32 = 80;
-const plans_exposed: i32 = 10;
-const sabotage_exposed: i32 = 20;
-const exposure_exposed: i32 = 10;
+const PERCENT: u32 = 100;
+const THEFT_SUCCEEDS: i32 = 80;
+const PLANS_EXPOSED: i32 = 10;
+const SABOTAGE_EXPOSED: i32 = 20;
+const EXPOSURE_EXPOSED: i32 = 10;
 // The tiles that an investigation and an embassy reveal (neighbor_offset's
 // first 21) around a city.
-const revealed: i32 = 21;
+const REVEALED: i32 = 21;
 // The kind of espionage object whose capture loses its spy in the victim.
-const kind_spy: i32 = 2;
+const KIND_SPY: i32 = 2;
 // The contact bit that stolen plans set (the other's units seen [guess]),
 // and the network's kind of that change.
-const contact_plans: u32 = 0x40;
-const mp_contact_plans: i32 = 0x40;
+const CONTACT_PLANS: u32 = 0x40;
+const MP_CONTACT_PLANS: i32 = 0x40;
 // Propaganda: what each unit in the city, the capital and an improvement
 // of flag 0x80 take off the chance, what the city's status 2 takes off and
 // status 1 adds, what a citizen of the spy's race adds, the chance's most,
 // and the share of the citizens it must win.
-const per_unit: i32 = 5;
-const capital_penalty: i32 = 40;
-const improvement_penalty: i32 = 20;
-const status_effect: i32 = 10;
-const own_race: i32 = 20;
-const propaganda_most: i32 = 95;
-const propaganda_share: i32 = 75;
-const unit_filter: u32 = 4;
-const propaganda_flag: u32 = 0x80;
+const PER_UNIT: i32 = 5;
+const CAPITAL_PENALTY: i32 = 40;
+const IMPROVEMENT_PENALTY: i32 = 20;
+const STATUS_EFFECT: i32 = 10;
+const OWN_RACE: i32 = 20;
+const PROPAGANDA_MOST: i32 = 95;
+const PROPAGANDA_SHARE: i32 = 75;
+const UNIT_FILTER: u32 = 4;
+const PROPAGANDA_FLAG: u32 = 0x80;
 // The science advisor, on which a person chooses the tech it steals.
-const science_advisor: i32 = 5;
+const SCIENCE_ADVISOR: i32 = 5;
 // The relation of spies caught.
-const relation_spies_caught: u32 = 4;
+const RELATION_SPIES_CAUGHT: u32 = 4;
 // The labels that a theft gives a person's science advisor.
-const order_improvement: i32 = 1;
-const order_unit: i32 = 2;
+const ORDER_IMPROVEMENT: i32 = 1;
+const ORDER_UNIT: i32 = 2;
 
 fn at(i: i32) -> usize {
 	i as usize
@@ -118,7 +118,7 @@ fn set_key(cx: &mut Cx<'_>, s: &[u8]) {
 }
 
 fn text(cx: &mut Cx<'_>, index: u32, s: &[u8]) {
-	text_param_string(cx.es, index, s, none as i32, none as i32);
+	text_param_string(cx.es, index, s, NONE as i32, NONE as i32);
 }
 
 fn government_title(cx: &mut Cx<'_>, q: i32) -> Vec<u8> {
@@ -128,12 +128,12 @@ fn government_title(cx: &mut Cx<'_>, q: i32) -> Vec<u8> {
 }
 
 fn tell(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
-	popup.text(cx, key, none as i32, None, 0);
+	popup.text(cx, key, NONE as i32, None, 0);
 	popup.show(cx);
 }
 
 fn summary(cx: &mut Cx<'_>, key: &[u8]) {
-	cx.ui.notice(cx.gs, cx.es, key, NoticeAction::none);
+	cx.ui.notice(cx.gs, cx.es, key, NoticeAction::None);
 }
 
 /// The spy's leader as the victim learns of it: the title, name and noun.
@@ -175,7 +175,7 @@ fn mission_of(gs: &GameState, player: i32, slot: i32) -> Mission {
 /// The incident of e's spy caught by the city's owner.
 fn caught(cx: &mut Cx<'_>, e: &Mission, city: CityRef) {
 	let victim = owner_of(cx.gs, city);
-	Player::spy_caught(cx, victim, e.owner, e.kind == kind_spy);
+	Player::spy_caught(cx, victim, e.owner, e.kind == KIND_SPY);
 }
 
 /// The thefts of a tech and of the world map caught: the incident, then the
@@ -216,7 +216,7 @@ fn reveal_around(
 	dy: &mut i32,
 	wrap: impl Fn(&Map, i32, i32) -> (i32, i32),
 ) {
-	for n in 0..revealed {
+	for n in 0..REVEALED {
 		neighbor_offset(n, dx, dy);
 		let map = &cx.gs.scenario.map;
 		let (nx, ny) = wrap(map, x + *dx, y + *dy);
@@ -230,9 +230,9 @@ fn reveal_around(
 /// The thefts' and the sabotage's key, the expose's suffix, and the
 /// exposure's draw: the second key a success may end with.
 fn key_exposed(cx: &mut Cx<'_>, e: &Mission, below: i32, exposed: &mut bool) {
-	*exposed = draw(cx.gs, percent) < below;
+	*exposed = draw(cx.gs, PERCENT) < below;
 	if *exposed && e.owner == cx.ui.screen_player() {
-		cx.es.temp_append(str_espionage_exposed);
+		cx.es.temp_append(STR_ESPIONAGE_EXPOSED);
 	}
 }
 
@@ -249,7 +249,7 @@ impl Espionage {
 		let Some(city) = city_at(cx.gs, e.city) else {
 			return;
 		};
-		if draw(cx.gs, percent) >= e.chance {
+		if draw(cx.gs, PERCENT) >= e.chance {
 			return;
 		}
 		let owner = owner_of(cx.gs, city);
@@ -257,7 +257,7 @@ impl Espionage {
 		let owner = owner_of(cx.gs, city);
 		Player::establish_embassy(cx, owner, e.owner);
 		if e.owner == cx.ui.screen_player() {
-			let mut popup = Popup::new(cx, PopupKind::own);
+			let mut popup = Popup::new(cx, PopupKind::Own);
 			let title = government_title(cx, e.owner);
 			text(cx, 0, &title);
 			let adjective = Player::civ_adjective(cx.gs, owner_of(cx.gs, city));
@@ -275,11 +275,11 @@ impl Espionage {
 			text(cx, 2, &name);
 			let name = city_text(cx.gs, city);
 			text(cx, 3, &name);
-			popup.text(cx, str_espionage_embassy_success, -1, None, 0);
-			popup.picture(cx, PopupPicture::embassy, 0, embassy_picture_kind);
+			popup.text(cx, STR_ESPIONAGE_EMBASSY_SUCCESS, -1, None, 0);
+			popup.picture(cx, PopupPicture::Embassy, 0, EMBASSY_PICTURE_KIND);
 			popup.show(cx);
 			City::zoom_to(cx, city, 0);
-			popup.end(cx, PopupEnd::destroy);
+			popup.end(cx, PopupEnd::Destroy);
 			popup.release(cx);
 			return;
 		}
@@ -293,13 +293,13 @@ impl Espionage {
 		text(cx, 1, &name);
 		let noun = Player::civ_noun(cx, e.owner);
 		text(cx, 2, &noun);
-		summary(cx, str_espionage_foreign_embassy);
+		summary(cx, STR_ESPIONAGE_FOREIGN_EMBASSY);
 	}
 
 	/// The 21 tiles around the city revealed to the spy; its person sees the
 	/// city. A failure is silent.
 	pub fn investigate_city(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		investigation(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
@@ -310,14 +310,14 @@ impl Espionage {
 	/// science advisor, which offers the techs of the victim's era as the
 	/// spy's. Without one, the spy's person is told it was unable.
 	pub fn steal_tech(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		tech_theft(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
 
 	/// At a second draw under 80 the city's owner's map revealed to the spy.
 	pub fn steal_world_map(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		map_theft(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
@@ -327,7 +327,7 @@ impl Espionage {
 	/// one draw in 3): then, as on a failure, the incident and unknown_d90
 	/// set.
 	pub fn plant_spy(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		planting(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
@@ -338,7 +338,7 @@ impl Espionage {
 	/// incident; the victim's person told in the log either way. The spy's
 	/// person is told on the screen, the key built in temp_str.
 	pub fn steal_plans(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		plans_theft(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
@@ -351,7 +351,7 @@ impl Espionage {
 	/// city; then, or lost, the city's unhappiness from propaganda is at
 	/// least the citizens won.
 	pub fn spread_propaganda(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		propaganda(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
@@ -361,7 +361,7 @@ impl Espionage {
 	/// exposed at a second draw under 20; a failure is always exposed. The
 	/// spy's person learns what the city built.
 	pub fn sabotage_production(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		sabotage(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
@@ -370,7 +370,7 @@ impl Espionage {
 	/// it and is exposed at a second draw under 10; a failure, or no spy, is
 	/// always exposed. Nothing without the spy's own capital.
 	pub fn expose_spy(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		exposure(cx, &mut popup, player, slot);
 		popup.release(cx);
 	}
@@ -383,7 +383,7 @@ fn investigation(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	let Some(city) = city_at(cx.gs, e.city) else {
 		return;
 	};
-	if draw(cx.gs, percent) >= e.chance {
+	if draw(cx.gs, PERCENT) >= e.chance {
 		return;
 	}
 	let (x, y) = (
@@ -409,7 +409,7 @@ fn investigation(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	text(cx, 0, &name);
 	let name = city_text(cx.gs, city);
 	text(cx, 1, &name);
-	tell(cx, popup, str_espionage_investigation_success);
+	tell(cx, popup, STR_ESPIONAGE_INVESTIGATION_SUCCESS);
 	City::zoom_to(cx, city, 0);
 }
 
@@ -418,19 +418,19 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	let Some(city) = city_at(cx.gs, e.city) else {
 		return;
 	};
-	if draw(cx.gs, percent) >= e.chance {
+	if draw(cx.gs, PERCENT) >= e.chance {
 		theft_caught(
 			cx,
 			&e,
 			city,
 			popup,
-			str_espionage_steal_tech_caught,
-			str_espionage_caught_stealing_tech,
+			STR_ESPIONAGE_STEAL_TECH_CAUGHT,
+			STR_ESPIONAGE_CAUGHT_STEALING_TECH,
 		);
 		return;
 	}
 	let victim = owner_of(cx.gs, city);
-	if draw(cx.gs, percent) >= theft_succeeds {
+	if draw(cx.gs, PERCENT) >= THEFT_SUCCEEDS {
 		if e.owner != cx.ui.screen_player() {
 			return;
 		}
@@ -438,7 +438,7 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 0, &name);
 		let name = city_text(cx.gs, city);
 		text(cx, 1, &name);
-		tell(cx, popup, str_espionage_steal_tech_failure);
+		tell(cx, popup, STR_ESPIONAGE_STEAL_TECH_FAILURE);
 		return;
 	}
 	let mut found = false;
@@ -467,7 +467,7 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 1, &noun);
 		let title = government_title(cx, e.owner);
 		text(cx, 2, &title);
-		tell(cx, popup, str_espionage_steal_tech_unable);
+		tell(cx, popup, STR_ESPIONAGE_STEAL_TECH_UNABLE);
 		return;
 	}
 	if e.owner == cx.ui.screen_player() {
@@ -475,7 +475,7 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 0, &name);
 		let noun = Player::civ_noun(cx, victim);
 		text(cx, 1, &noun);
-		tell(cx, popup, str_espionage_steal_tech_success);
+		tell(cx, popup, STR_ESPIONAGE_STEAL_TECH_SUCCESS);
 	}
 	if !player_is_human(cx.gs, cx.gs.players[at(e.owner)].id) {
 		let tech = Player::best_tech_from(cx.gs, e.owner, victim);
@@ -497,7 +497,7 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	cx.gs.players[at(victim)].era = cx.gs.players[at(e.owner)].era;
 	cx.ui.set_tech_tree_theft(e.owner, victim);
 	cx.gs.advisor_city = Some(city);
-	cx.ui.open_advisor(cx.gs, cx.es, science_advisor);
+	cx.ui.open_advisor(cx.gs, cx.es, SCIENCE_ADVISOR);
 	// The city's owner after the advisor, which the network's messages it
 	// pumps may have changed; a city they ended keeps the victim's, where
 	// the original reads the freed city.
@@ -514,18 +514,18 @@ fn map_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	let Some(city) = city_at(cx.gs, e.city) else {
 		return;
 	};
-	if draw(cx.gs, percent) >= e.chance {
+	if draw(cx.gs, PERCENT) >= e.chance {
 		theft_caught(
 			cx,
 			&e,
 			city,
 			popup,
-			str_espionage_steal_map_caught,
-			str_espionage_caught_stealing_map,
+			STR_ESPIONAGE_STEAL_MAP_CAUGHT,
+			STR_ESPIONAGE_CAUGHT_STEALING_MAP,
 		);
 		return;
 	}
-	if draw(cx.gs, percent) >= theft_succeeds {
+	if draw(cx.gs, PERCENT) >= THEFT_SUCCEEDS {
 		if e.owner != cx.ui.screen_player() {
 			return;
 		}
@@ -533,7 +533,7 @@ fn map_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 0, &name);
 		let name = city_text(cx.gs, city);
 		text(cx, 1, &name);
-		tell(cx, popup, str_espionage_steal_map_failure);
+		tell(cx, popup, STR_ESPIONAGE_STEAL_MAP_FAILURE);
 		return;
 	}
 	Player::reveal_map(cx, owner_of(cx.gs, city), e.owner, false);
@@ -545,7 +545,7 @@ fn map_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	text(cx, 0, &name);
 	let noun = Player::civ_noun(cx, owner);
 	text(cx, 1, &noun);
-	tell(cx, popup, str_espionage_steal_map_success);
+	tell(cx, popup, STR_ESPIONAGE_STEAL_MAP_SUCCESS);
 }
 
 fn planting(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
@@ -555,7 +555,7 @@ fn planting(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	};
 	let victim = owner_of(cx.gs, city);
 	let was_caught = cx.gs.players[at(e.owner)].unknown_d90[at(victim)];
-	if was_caught == 0 && draw(cx.gs, percent) < e.chance {
+	if was_caught == 0 && draw(cx.gs, PERCENT) < e.chance {
 		let owner = owner_of(cx.gs, city);
 		cx.gs.players[at(e.owner)].spy[at(owner)] = 1;
 		if let Some(capital) = city_at(cx.gs, cx.gs.players[at(owner)].capital) {
@@ -567,7 +567,7 @@ fn planting(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		}
 		let name = city_text(cx.gs, city);
 		text(cx, 0, &name);
-		tell(cx, popup, str_espionage_plant_spy_success);
+		tell(cx, popup, STR_ESPIONAGE_PLANT_SPY_SUCCESS);
 		return;
 	}
 	caught(cx, &e, city);
@@ -580,10 +580,10 @@ fn planting(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 1, &title);
 		let name = Player::leader_name(cx, owner);
 		text(cx, 2, &name);
-		tell(cx, popup, str_espionage_plant_spy_failure);
+		tell(cx, popup, STR_ESPIONAGE_PLANT_SPY_FAILURE);
 	} else if owner == cx.ui.screen_player() {
 		spy_texts(cx, e.owner);
-		summary(cx, str_espionage_caught_spy);
+		summary(cx, STR_ESPIONAGE_CAUGHT_SPY);
 	}
 }
 
@@ -602,7 +602,7 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		let name = Player::leader_name(cx, owner);
 		text(cx, 2, &name);
 	}
-	let succeeded = draw(cx.gs, percent) < e.chance;
+	let succeeded = draw(cx.gs, PERCENT) < e.chance;
 	let mut exposed = true;
 	if succeeded {
 		if e.owner == cx.ui.screen_player() {
@@ -610,21 +610,21 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			let mut pronoun = [0u8; 0x18];
 			Player::leader_pronoun(cx, owner_of(cx.gs, city), &mut pronoun, 0x18);
 			text(cx, 3, until_nul(&pronoun));
-			cx.es.temp_append(str_espionage_steal_plans_success);
+			cx.es.temp_append(STR_ESPIONAGE_STEAL_PLANS_SUCCESS);
 		}
-		key_exposed(cx, &e, plans_exposed, &mut exposed);
+		key_exposed(cx, &e, PLANS_EXPOSED, &mut exposed);
 		let victim = owner_of(cx.gs, city);
 		if is_multiplayer(cx.gs)
 			&& (player_is_human(cx.gs, cx.gs.players[at(e.owner)].id)
 				|| player_is_human(cx.gs, cx.gs.players[at(victim)].id))
 		{
 			cx.ui
-				.send_diplomacy(cx.gs, cx.es, e.owner, victim, mp_contact_plans, 0);
+				.send_diplomacy(cx.gs, cx.es, e.owner, victim, MP_CONTACT_PLANS, 0);
 		} else {
-			cx.gs.players[at(e.owner)].contact[at(victim)] |= contact_plans;
+			cx.gs.players[at(e.owner)].contact[at(victim)] |= CONTACT_PLANS;
 		}
 	} else if e.owner == cx.ui.screen_player() {
-		set_key(cx, str_espionage_steal_plans_failure);
+		set_key(cx, STR_ESPIONAGE_STEAL_PLANS_FAILURE);
 	}
 	if exposed {
 		if owner_of(cx.gs, city) == cx.ui.screen_player() {
@@ -632,15 +632,15 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			summary(
 				cx,
 				if succeeded {
-					str_espionage_caught_stealing_plans_success
+					STR_ESPIONAGE_CAUGHT_STEALING_PLANS_SUCCESS
 				} else {
-					str_espionage_caught_stealing_plans
+					STR_ESPIONAGE_CAUGHT_STEALING_PLANS
 				},
 			);
 		}
 		caught(cx, &e, city);
 	} else if owner_of(cx.gs, city) == cx.ui.screen_player() {
-		summary(cx, str_espionage_missed_stealing_plans);
+		summary(cx, STR_ESPIONAGE_MISSED_STEALING_PLANS);
 	}
 	if e.owner == cx.ui.screen_player() {
 		let key = temp_text(cx);
@@ -657,20 +657,20 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		i32::from(cx.gs.cities[city].x),
 		i32::from(cx.gs.cities[city].y),
 	);
-	let mut base = -per_unit * count_units_at(cx.gs, x, y, unit_filter, -1, 0, -1);
+	let mut base = -PER_UNIT * count_units_at(cx.gs, x, y, UNIT_FILTER, -1, 0, -1);
 	let owner = owner_of(cx.gs, city);
 	if cx.gs.cities[city].id == cx.gs.players[at(owner)].capital {
-		base -= capital_penalty;
+		base -= CAPITAL_PENALTY;
 	}
-	if City::count_improvements_with_flag(cx.gs, city, propaganda_flag) as u32 != 0 {
-		base -= improvement_penalty;
+	if City::count_improvements_with_flag(cx.gs, city, PROPAGANDA_FLAG) as u32 != 0 {
+		base -= IMPROVEMENT_PENALTY;
 	}
 	let status = cx.gs.cities[city].status;
 	if status & 2 == 2 {
-		base -= status_effect;
+		base -= STATUS_EFFECT;
 	}
 	if status & 1 == 1 {
-		base += status_effect;
+		base += STATUS_EFFECT;
 	}
 	let spy_government = cx.gs.players[at(e.owner)].government;
 	let relations = &scenario::government(cx.gs, spy_government).relations;
@@ -686,10 +686,10 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		};
 		let mut chance = e.chance + base;
 		if cx.gs.citizens[z].race == spy_race {
-			chance += own_race;
+			chance += OWN_RACE;
 		}
-		chance = chance.clamp(0, propaganda_most);
-		if draw(cx.gs, percent) < chance {
+		chance = chance.clamp(0, PROPAGANDA_MOST);
+		if draw(cx.gs, PERCENT) < chance {
 			won += 1;
 		}
 	}
@@ -697,7 +697,7 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	if size == 0 || (won * 100 == i32::MIN && size == -1) {
 		divide_error("Espionage::spread_propaganda");
 	}
-	let captured = (won * 100) / size >= propaganda_share;
+	let captured = (won * 100) / size >= PROPAGANDA_SHARE;
 	let unhappy = |gs: &mut GameState| {
 		let c = &mut gs.cities[city];
 		c.propaganda_unhappy = c.propaganda_unhappy.max(won);
@@ -720,9 +720,9 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			cx,
 			popup,
 			if captured {
-				str_espionage_propaganda_success
+				STR_ESPIONAGE_PROPAGANDA_SUCCESS
 			} else {
-				str_espionage_propaganda_failure
+				STR_ESPIONAGE_PROPAGANDA_FAILURE
 			},
 		);
 	} else if owner_of(cx.gs, city) == cx.ui.screen_player() {
@@ -731,9 +731,9 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		summary(
 			cx,
 			if captured {
-				str_espionage_missed_propaganda_lost_city
+				STR_ESPIONAGE_MISSED_PROPAGANDA_LOST_CITY
 			} else {
-				str_espionage_missed_propaganda
+				STR_ESPIONAGE_MISSED_PROPAGANDA
 			},
 		);
 	}
@@ -750,22 +750,22 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		let name = capital_name(cx.gs, owner_of(cx.gs, city));
 		text(cx, 4, &name);
 	}
-	let succeeded = draw(cx.gs, percent) < e.chance;
+	let succeeded = draw(cx.gs, PERCENT) < e.chance;
 	let mut exposed = true;
 	if succeeded {
 		if e.owner == cx.ui.screen_player() {
-			set_key(cx, str_espionage_sabotage_success);
+			set_key(cx, STR_ESPIONAGE_SABOTAGE_SUCCESS);
 			let order = cx.gs.cities[city].order;
 			let id = order.id;
-			if order.r#type == order_improvement {
+			if order.r#type == ORDER_IMPROVEMENT {
 				let name = scenario::building(cx.gs, id).name.view().to_vec();
 				text(cx, 1, &name);
-			} else if order.r#type == order_unit {
+			} else if order.r#type == ORDER_UNIT {
 				let name = scenario::unit_type(cx.gs, id).name.view().to_vec();
 				text(cx, 1, &name);
 			}
 		}
-		key_exposed(cx, &e, sabotage_exposed, &mut exposed);
+		key_exposed(cx, &e, SABOTAGE_EXPOSED, &mut exposed);
 		let half = cx.gs.cities[city].shields / 2;
 		let cost = City::order_cost(cx.gs, city);
 		let shields = if half < cost {
@@ -775,7 +775,7 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		};
 		cx.gs.cities[city].shields = shields;
 	} else if e.owner == cx.ui.screen_player() {
-		set_key(cx, str_espionage_sabotage_failure);
+		set_key(cx, STR_ESPIONAGE_SABOTAGE_FAILURE);
 	}
 	if exposed {
 		let owner = owner_of(cx.gs, city);
@@ -791,9 +791,9 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			summary(
 				cx,
 				if succeeded {
-					str_espionage_caught_sabotaging_success
+					STR_ESPIONAGE_CAUGHT_SABOTAGING_SUCCESS
 				} else {
-					str_espionage_caught_sabotaging
+					STR_ESPIONAGE_CAUGHT_SABOTAGING
 				},
 			);
 		}
@@ -801,7 +801,7 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	} else if owner_of(cx.gs, city) == cx.ui.screen_player() {
 		let name = city_text(cx.gs, city);
 		text(cx, 0, &name);
-		summary(cx, str_espionage_missed_sabotaging);
+		summary(cx, STR_ESPIONAGE_MISSED_SABOTAGING);
 	}
 	if e.owner == cx.ui.screen_player() {
 		let key = temp_text(cx);
@@ -825,19 +825,19 @@ fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		let name = Player::leader_name(cx, owner);
 		text(cx, 2, &name);
 	}
-	let failed = draw(cx.gs, percent) >= e.chance;
+	let failed = draw(cx.gs, PERCENT) >= e.chance;
 	let victim = owner_of(cx.gs, city);
 	let has_spy = cx.gs.players[at(victim)].spy[at(e.owner)] != 0;
 	let succeeded = has_spy && !failed;
 	let mut exposed = true;
 	if succeeded {
 		if e.owner == cx.ui.screen_player() {
-			set_key(cx, str_espionage_expose_spy_success);
+			set_key(cx, STR_ESPIONAGE_EXPOSE_SPY_SUCCESS);
 		}
-		key_exposed(cx, &e, exposure_exposed, &mut exposed);
+		key_exposed(cx, &e, EXPOSURE_EXPOSED, &mut exposed);
 		cx.gs.players[at(victim)].spy[at(e.owner)] = 0;
 	} else if e.owner == cx.ui.screen_player() {
-		set_key(cx, str_espionage_expose_spy_failure);
+		set_key(cx, STR_ESPIONAGE_EXPOSE_SPY_FAILURE);
 	}
 	if exposed {
 		if owner_of(cx.gs, city) == cx.ui.screen_player() {
@@ -847,9 +847,9 @@ fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			summary(
 				cx,
 				if succeeded {
-					str_espionage_caught_exposing_spy_success
+					STR_ESPIONAGE_CAUGHT_EXPOSING_SPY_SUCCESS
 				} else {
-					str_espionage_caught_exposing_spy
+					STR_ESPIONAGE_CAUGHT_EXPOSING_SPY
 				},
 			);
 		}
@@ -857,7 +857,7 @@ fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	} else if owner_of(cx.gs, city) == cx.ui.screen_player() {
 		let name = city_text(cx.gs, own);
 		text(cx, 0, &name);
-		summary(cx, str_espionage_missed_exposing_spy);
+		summary(cx, STR_ESPIONAGE_MISSED_EXPOSING_SPY);
 	}
 	if e.owner == cx.ui.screen_player() {
 		let key = temp_text(cx);
@@ -886,7 +886,7 @@ impl Player {
 			&mut dy_storage,
 			|map, mut x, mut y| {
 				let wraps = map.wrap_flags;
-				if wraps & Map::wraps_x != 0 {
+				if wraps & Map::WRAPS_X != 0 {
 					x = if x < 0 {
 						x + map.width
 					} else if x >= map.width {
@@ -895,7 +895,7 @@ impl Player {
 						x
 					};
 				}
-				if wraps & Map::wraps_y != 0 {
+				if wraps & Map::WRAPS_Y != 0 {
 					y = if y < 0 {
 						y + map.height
 					} else if y >= map.height {
@@ -916,7 +916,7 @@ impl Player {
 	pub fn spy_caught(cx: &mut Cx<'_>, player: i32, spy: i32, by_spy: bool) {
 		let victim = player;
 		let id = cx.gs.players[at(victim)].id;
-		cx.gs.players[at(victim)].relations[at(spy)][relation_spies_caught as usize] += 1;
+		cx.gs.players[at(victim)].relations[at(spy)][RELATION_SPIES_CAUGHT as usize] += 1;
 		if by_spy {
 			cx.gs.players[at(spy)].spy[at(id)] = 0;
 		}

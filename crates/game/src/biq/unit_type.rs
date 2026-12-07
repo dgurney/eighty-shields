@@ -17,19 +17,19 @@ use crate::game::clamp_int;
 use crate::int_vector;
 use crate::scenario::Scenario;
 
-const str_new_proto: &[u8] = b"New Proto";
+const STR_NEW_PROTO: &[u8] = b"New Proto";
 
-const str_prto_translating: &[u8] =
+const STR_PRTO_TRANSLATING: &[u8] =
 	b"[Scenario::loadPRTO()]: Translating Civ3 unit actions to Civ3X unit actions\n";
-const str_prto_v11_00: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.00\n";
-const str_prto_v11_01: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.01\n";
-const str_prto_v11_03: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.03\n";
-const str_prto_v11_05: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.05\n";
-const str_prto_v2_11: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v2.11\n";
+const STR_PRTO_V11_00: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.00\n";
+const STR_PRTO_V11_01: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.01\n";
+const STR_PRTO_V11_03: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.03\n";
+const STR_PRTO_V11_05: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.05\n";
+const STR_PRTO_V2_11: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v2.11\n";
 
 /// The worker actions whose units have a worker strength when the file
 /// gives none: those of terraforming.
-const terraforming_actions: u32 = 0x1e7fd;
+const TERRAFORMING_ACTIONS: u32 = 0x1e7fd;
 
 /// MSVC 6's std::vector<int>, which this header declares and
 /// `int_vector` ports.
@@ -204,63 +204,63 @@ pub struct UnitType {
 }
 
 impl UnitType {
-	pub const tag: u32 = fourcc(b"PRTO");
+	pub const TAG: u32 = fourcc(b"PRTO");
 
 	// unit_class (UnitType::Class).
-	pub const land: i32 = 0;
-	pub const sea: i32 = 1;
-	pub const air: i32 = 2;
+	pub const LAND: i32 = 0;
+	pub const SEA: i32 = 1;
+	pub const AIR: i32 = 2;
 	// The words of `actions` (UnitType::Actions). An action's id has the
 	// word in its top 4 bits and the action's bit below them.
-	pub const orders: u32 = 0;
-	pub const special_actions: u32 = 1;
-	pub const worker_actions: u32 = 2;
-	pub const air_missions: u32 = 3;
-	pub const actions_mix: u32 = 4;
-	pub const action_bits: u32 = 0x0fffffff;
+	pub const ORDERS: u32 = 0;
+	pub const SPECIAL_ACTIONS: u32 = 1;
+	pub const WORKER_ACTIONS: u32 = 2;
+	pub const AIR_MISSIONS: u32 = 3;
+	pub const ACTIONS_MIX: u32 = 4;
+	pub const ACTION_BITS: u32 = 0x0fffffff;
 	// Abilities, by the index has_ability takes. The cruise missile's and
 	// the nuclear weapon's are those prepare_bombard sends to cruise_missile
 	// and nuke (unit_strikes); the great leader's the one the scientific
 	// leader's age asks (can_perform_command's 0x10200000); the king's the
 	// one whose last unit loses a regicide game (player_end).
-	pub const wheeled: u32 = 0;
-	pub const foot_unit: u32 = 1;
-	pub const blitz: u32 = 2;
-	pub const cruise_missile: u32 = 3;
-	pub const all_terrain_as_roads: u32 = 4;
-	pub const radar: u32 = 5;
-	pub const amphibious: u32 = 6;
-	pub const invisible: u32 = 7;
-	pub const carries_only_aircraft: u32 = 8;
-	pub const draftable: u32 = 9;
-	pub const immobile: u32 = 10;
-	pub const sinks_at_sea: u32 = 0x0b;
-	pub const sinks_in_ocean: u32 = 0x0c;
-	pub const flag_unit: u32 = 0x0d;
-	pub const carries_only_foot_units: u32 = 0x0e;
-	pub const starts_golden_age: u32 = 0x0f;
-	pub const nuclear: u32 = 0x10;
-	pub const hidden_nationality: u32 = 0x11;
-	pub const army: u32 = 0x12;
-	pub const great_leader: u32 = 0x13;
-	pub const stealth: u32 = 0x15;
-	pub const detects_invisible: u32 = 0x16;
-	pub const tactical_missile: u32 = 0x17;
-	pub const carries_only_tactical_missiles: u32 = 0x18;
+	pub const WHEELED: u32 = 0;
+	pub const FOOT_UNIT: u32 = 1;
+	pub const BLITZ: u32 = 2;
+	pub const CRUISE_MISSILE: u32 = 3;
+	pub const ALL_TERRAIN_AS_ROADS: u32 = 4;
+	pub const RADAR: u32 = 5;
+	pub const AMPHIBIOUS: u32 = 6;
+	pub const INVISIBLE: u32 = 7;
+	pub const CARRIES_ONLY_AIRCRAFT: u32 = 8;
+	pub const DRAFTABLE: u32 = 9;
+	pub const IMMOBILE: u32 = 10;
+	pub const SINKS_AT_SEA: u32 = 0x0b;
+	pub const SINKS_IN_OCEAN: u32 = 0x0c;
+	pub const FLAG_UNIT: u32 = 0x0d;
+	pub const CARRIES_ONLY_FOOT_UNITS: u32 = 0x0e;
+	pub const STARTS_GOLDEN_AGE: u32 = 0x0f;
+	pub const NUCLEAR: u32 = 0x10;
+	pub const HIDDEN_NATIONALITY: u32 = 0x11;
+	pub const ARMY: u32 = 0x12;
+	pub const GREAT_LEADER: u32 = 0x13;
+	pub const STEALTH: u32 = 0x15;
+	pub const DETECTS_INVISIBLE: u32 = 0x16;
+	pub const TACTICAL_MISSILE: u32 = 0x17;
+	pub const CARRIES_ONLY_TACTICAL_MISSILES: u32 = 0x18;
 	/// The editor's names: a battle of two of them shows their attacks from
 	/// their tiles (fight_animations' animate_start), and one turns to face
 	/// its target first (animate_face, play_attack_animation).
-	pub const ranged_attack_animations: u32 = 0x19;
-	pub const rotate_before_attack: u32 = 0x1a;
-	pub const lethal_land: u32 = 0x1b;
-	pub const lethal_sea: u32 = 0x1c;
-	pub const king: u32 = 0x1d;
+	pub const RANGED_ATTACK_ANIMATIONS: u32 = 0x19;
+	pub const ROTATE_BEFORE_ATTACK: u32 = 0x1a;
+	pub const LETHAL_LAND: u32 = 0x1b;
+	pub const LETHAL_SEA: u32 = 0x1c;
+	pub const KING: u32 = 0x1d;
 	/// The strategy of ai_strategies that the reader gives a worker
 	/// strength.
-	pub const terraform: u32 = 12;
+	pub const TERRAFORM: u32 = 12;
 	/// The cost_format a record has after it is read; the reader multiplies
 	/// the cost of a record of an older one by 10.
-	pub const current_cost_format: i32 = 7;
+	pub const CURRENT_COST_FORMAT: i32 = 7;
 
 	/// The constructor: the lists made empty (their vectors' constructors),
 	/// then each list's reset and the record's. Its destructor is its lists'
@@ -282,11 +282,11 @@ impl UnitType {
 			*word = 0;
 		}
 		let (orders, missions) = (self.old_orders, self.old_air_missions);
-		self.actions[Self::orders as usize] |= orders & 0x1f;
-		self.actions[Self::special_actions as usize] |= orders >> 5 & 0x1ff;
-		self.actions[Self::worker_actions as usize] |= orders >> 14 & 0x1fff;
-		self.actions[Self::air_missions as usize] |= missions & 0x1f;
-		self.actions[Self::actions_mix as usize] |= missions >> 5 & 0x3fff;
+		self.actions[Self::ORDERS as usize] |= orders & 0x1f;
+		self.actions[Self::SPECIAL_ACTIONS as usize] |= orders >> 5 & 0x1ff;
+		self.actions[Self::WORKER_ACTIONS as usize] |= orders >> 14 & 0x1fff;
+		self.actions[Self::AIR_MISSIONS as usize] |= missions & 0x1f;
+		self.actions[Self::ACTIONS_MIX as usize] |= missions >> 5 & 0x3fff;
 		self.old_air_missions = 0;
 		self.old_orders = 0;
 		0
@@ -300,7 +300,7 @@ impl UnitType {
 	pub fn reset(&mut self) {
 		self.unread = 0;
 		self.zone_of_control = 0;
-		self.name.assign_padded(str_new_proto);
+		self.name.assign_padded(STR_NEW_PROTO);
 		self.civilopedia_entry.assign_padded(b"");
 		self.bombard_strength = clamp_int(0, 0, 1000);
 		self.bombard_range = clamp_int(0, 0, 362);
@@ -325,8 +325,8 @@ impl UnitType {
 		for word in &mut self.actions {
 			*word = 0;
 		}
-		self.actions[Self::orders as usize] |= Self::action_bits;
-		self.unit_class = Self::land;
+		self.actions[Self::ORDERS as usize] |= Self::ACTION_BITS;
+		self.unit_class = Self::LAND;
 		self.base_type = -1;
 		self.hit_point_bonus = 0;
 		self.bombard_effects = 0;
@@ -348,7 +348,7 @@ impl UnitType {
 			targets.erase(0, last);
 		}
 		self.creates_craters = 0;
-		self.cost_format = Self::current_cost_format;
+		self.cost_format = Self::CURRENT_COST_FORMAT;
 		self.worker_strength = F32::new(1.0);
 		self.air_defence = 0;
 	}
@@ -410,8 +410,8 @@ impl UnitType {
 			self.creates_craters = 0;
 		}
 		if !r.field_of(&mut self.worker_strength) {
-			let worker = self.ai_strategies >> Self::terraform & 1 != 0
-				|| self.actions[Self::worker_actions as usize] & terraforming_actions != 0;
+			let worker = self.ai_strategies >> Self::TERRAFORM & 1 != 0
+				|| self.actions[Self::WORKER_ACTIONS as usize] & TERRAFORMING_ACTIONS != 0;
 			self.worker_strength = F32::new(if worker { 1.0 } else { 0.0 });
 		}
 		if !r.field_of(&mut self.more_abilities) {
@@ -420,10 +420,10 @@ impl UnitType {
 		if !r.field_of(&mut self.air_defence) {
 			self.air_defence = 0;
 		}
-		if self.cost_format < Self::current_cost_format {
+		if self.cost_format < Self::CURRENT_COST_FORMAT {
 			self.shield_cost *= 10;
 		}
-		self.cost_format = Self::current_cost_format;
+		self.cost_format = Self::CURRENT_COST_FORMAT;
 		self.unread = r.left();
 		r.finish() as i32
 	}
@@ -533,21 +533,21 @@ impl Scenario {
 			None => &mut [],
 		};
 		if version.below(10.0) {
-			debug_output(str_prto_translating);
+			debug_output(STR_PRTO_TRANSLATING);
 			for t in types.iter_mut() {
 				t.upgrade_actions();
 			}
 		}
 		if version.below(2.11) {
-			debug_output(str_prto_v2_11);
+			debug_output(STR_PRTO_V2_11);
 			for t in types.iter_mut() {
 				let a = &mut t.actions;
-				let special = a[UnitType::special_actions as usize];
-				let worker = a[UnitType::worker_actions as usize];
-				let air = a[UnitType::air_missions as usize];
+				let special = a[UnitType::SPECIAL_ACTIONS as usize];
+				let worker = a[UnitType::WORKER_ACTIONS as usize];
+				let air = a[UnitType::AIR_MISSIONS as usize];
 				let mut add = |on: bool, bit: u32| {
 					if on {
-						a[UnitType::actions_mix as usize] |= bit;
+						a[UnitType::ACTIONS_MIX as usize] |= bit;
 					}
 				};
 				add(special >> 4 & 1 != 0, 0x2);
@@ -565,24 +565,24 @@ impl Scenario {
 				add(air >> 4 & 1 != 0, 0x2000);
 			}
 		}
-		let immobile = |t: &UnitType| t.has_ability(UnitType::immobile as i32);
+		let immobile = |t: &UnitType| t.has_ability(UnitType::IMMOBILE as i32);
 		if version.below(11.0) {
-			debug_output(str_prto_v11_00);
+			debug_output(STR_PRTO_V11_00);
 			for t in types.iter_mut() {
-				let orders = UnitType::orders as usize;
-				let worker_actions = UnitType::worker_actions as usize;
-				let mix = UnitType::actions_mix as usize;
+				let orders = UnitType::ORDERS as usize;
+				let worker_actions = UnitType::WORKER_ACTIONS as usize;
+				let mix = UnitType::ACTIONS_MIX as usize;
 				if t.actions[orders] >> 2 & 1 != 0 {
 					t.actions[orders] |= 0x40;
 				}
 				if t.ai_strategies >> 3 & 1 != 0 {
 					t.actions[orders] |= 0x20;
 				}
-				if !immobile(t) && t.attack > 0 && t.unit_class == UnitType::land {
-					t.actions[UnitType::special_actions as usize] |= 0x200;
+				if !immobile(t) && t.attack > 0 && t.unit_class == UnitType::LAND {
+					t.actions[UnitType::SPECIAL_ACTIONS as usize] |= 0x200;
 				}
 				for bit in [0x2000u32, 0x4000, 0x8000] {
-					if t.ai_strategies >> UnitType::terraform & 1 != 0 {
+					if t.ai_strategies >> UnitType::TERRAFORM & 1 != 0 {
 						t.actions[worker_actions] |= bit;
 					}
 				}
@@ -593,28 +593,28 @@ impl Scenario {
 					t.actions[mix] |= 0x4000;
 				}
 				if t.actions[orders] >> 4 & 1 != 0
-					|| t.actions[UnitType::air_missions as usize] >> 3 & 1 != 0
+					|| t.actions[UnitType::AIR_MISSIONS as usize] >> 3 & 1 != 0
 				{
 					t.actions[mix] |= 0x8000;
 				}
 			}
 		}
 		if version.below(11.01) {
-			debug_output(str_prto_v11_01);
+			debug_output(STR_PRTO_V11_01);
 			for t in types.iter_mut() {
 				if !immobile(t) {
-					t.actions[UnitType::orders as usize] |= 0x20;
+					t.actions[UnitType::ORDERS as usize] |= 0x20;
 				}
 			}
 		}
 		if version.below(11.03) {
-			debug_output(str_prto_v11_03);
+			debug_output(STR_PRTO_V11_03);
 			for t in types.iter_mut() {
-				t.actions[UnitType::actions_mix as usize] |= 0x10000;
+				t.actions[UnitType::ACTIONS_MIX as usize] |= 0x10000;
 			}
 		}
 		if version.below(11.05) {
-			debug_output(str_prto_v11_05);
+			debug_output(STR_PRTO_V11_05);
 			for t in types.iter_mut() {
 				if t.bombard_strength > 0 {
 					t.bombard_effects = 1;

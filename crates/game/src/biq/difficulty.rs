@@ -45,7 +45,7 @@ pub struct Difficulty {
 }
 
 impl Difficulty {
-	pub const tag: u32 = fourcc(b"DIFF");
+	pub const TAG: u32 = fourcc(b"DIFF");
 
 	/// The name, then the rest as one group. Returns fseek's result.
 	pub fn read(&mut self, file: &mut CrtFile) -> i32 {

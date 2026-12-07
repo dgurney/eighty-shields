@@ -52,7 +52,7 @@ fn with_save<T>(
 	let mut session = civ3_game::testing::load::Session::start();
 	assert_eq!(
 		session.load(b"Saves\\RuleTest\\test.SAV"),
-		civ3_game::save::load::loaded,
+		civ3_game::save::load::LOADED,
 		"{file}"
 	);
 	let (mut gs, mut es) = (session.gs, session.es);
@@ -230,7 +230,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 
 	// The lobby.
 	let l = cx.ui.windows.part_mut::<MpLobby>(lobby);
-	const spots: [[i32; 4]; 14] = [
+	const SPOTS: [[i32; 4]; 14] = [
 		[0x19, 0x90, 0xcd, 0xa8],
 		[0x19, 0xb1, 0xcd, 0xc9],
 		[0x19, 0xd2, 0xcd, 0xea],
@@ -246,7 +246,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 		[0x19, 0x5a, 0xcd, 0x72],
 		[0x1a, 0x48, 0x2a, 0x58],
 	];
-	for (k, [left, top, right, bottom]) in spots.into_iter().enumerate() {
+	for (k, [left, top, right, bottom]) in SPOTS.into_iter().enumerate() {
 		l.spots[k] = UiRect {
 			left,
 			top,
@@ -339,17 +339,17 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	});
 
 	// The setup screen.
-	for k in 0..=mp_player::machines {
+	for k in 0..=mp_player::MACHINES {
 		record(cx, k).reset();
 	}
 	for (k, kind, civ, name, ready, id) in [
-		(1, mp_player::remote, 3, &b"Host"[..], 1u8, 11u32),
-		(2, mp_player::remote, 5, b"Second_player", 0, 12),
-		(3, mp_player::ai, 7, b"", 0, 0),
-		(4, mp_player::closed, -1, b"", 0, 0),
+		(1, mp_player::REMOTE, 3, &b"Host"[..], 1u8, 11u32),
+		(2, mp_player::REMOTE, 5, b"Second_player", 0, 12),
+		(3, mp_player::AI, 7, b"", 0, 0),
+		(4, mp_player::CLOSED, -1, b"", 0, 0),
 		(
 			5,
-			mp_player::ai,
+			mp_player::AI,
 			cx.gs.scenario.civilization_count,
 			b"",
 			0,
@@ -392,14 +392,14 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	s.unknown_73f44 = 2;
 	s.unknown_73f50 = 2;
 	s.rules_scroll = 0;
-	const rects: [[i32; 4]; 5] = [
+	const RECTS: [[i32; 4]; 5] = [
 		[0x17d, 0x18f, 0x28f, 0x1a6],
 		[0x29f, 0x18f, 0x38b, 0x1a6],
 		[0x168, 0x1be, 0x3ec, 0x24e],
 		[0x12, 0x25c, 0x3ec, 0x2c6],
 		[0x2a, 0x74, 0x13d, 0x90],
 	];
-	for (k, [left, top, right, bottom]) in rects.into_iter().enumerate() {
+	for (k, [left, top, right, bottom]) in RECTS.into_iter().enumerate() {
 		s.unknown_rects[k] = UiRect {
 			left,
 			top,
@@ -408,7 +408,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 		};
 	}
 	for k in 0..8 {
-		let top = 0x78 + MpSession::row_height * k as i32;
+		let top = 0x78 + MpSession::ROW_HEIGHT * k as i32;
 		s.number_spots[k] = UiRect {
 			left: 0x172,
 			top,
@@ -418,9 +418,9 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	}
 	s.own_row = UiRect {
 		left: 0x3c9,
-		top: 0x56 + MpSession::row_height,
+		top: 0x56 + MpSession::ROW_HEIGHT,
 		right: 0x3e1,
-		bottom: 0x56 + MpSession::row_height + 0x17,
+		bottom: 0x56 + MpSession::ROW_HEIGHT + 0x17,
 	};
 	s.joined = [0, 1, 1, 0, 0, 0, 0, 0, 0];
 	s.ready = [1; 9];
@@ -499,7 +499,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 
 fn records(cx: &mut UiCx<'_>, out: &mut String, tag: &str) {
 	let mut text = tag.to_string();
-	for k in 0..=mp_player::machines {
+	for k in 0..=mp_player::MACHINES {
 		let r = record(cx, k);
 		text += &format!(
 			" {}/{}/{}/{}/{}",
@@ -593,18 +593,18 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		let text = format!("w {} {}", m.rules_scroll, m.messages_scroll);
 		line(out, text);
 	}
-	for k in 0..=mp_player::machines {
+	for k in 0..=mp_player::MACHINES {
 		record(cx, k).reset();
 	}
 	let kinds = [
-		mp_player::remote,
-		mp_player::open,
-		mp_player::ai,
-		mp_player::closed,
-		mp_player::remote,
-		mp_player::open,
-		mp_player::ai,
-		mp_player::person,
+		mp_player::REMOTE,
+		mp_player::OPEN,
+		mp_player::AI,
+		mp_player::CLOSED,
+		mp_player::REMOTE,
+		mp_player::OPEN,
+		mp_player::AI,
+		mp_player::PERSON,
 	];
 	for k in 1..=8u32 {
 		let r = record(cx, k);
@@ -612,7 +612,7 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		r.player = k as i32;
 		r.slot = k as i32;
 		r.civ = (k + 1) as i32;
-		r.id = if r.kind == mp_player::remote {
+		r.id = if r.kind == mp_player::REMOTE {
 			100 + k
 		} else {
 			0
@@ -634,13 +634,13 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 	);
 	MpSession::fit_world_size(cx, s);
 	line(out, format!("ws {}", cx.ui.net.mp_setup.world_size));
-	record(cx, 2).kind = mp_player::ai;
-	record(cx, 4).kind = mp_player::ai;
+	record(cx, 2).kind = mp_player::AI;
+	record(cx, 4).kind = mp_player::AI;
 	cx.ui.net.mp_setup.world_size = 1;
 	MpSession::fit_world_size(cx, s);
 	line(out, format!("ws {}", cx.ui.net.mp_setup.world_size));
-	record(cx, 2).kind = mp_player::open;
-	record(cx, 4).kind = mp_player::open;
+	record(cx, 2).kind = mp_player::OPEN;
+	record(cx, 4).kind = mp_player::OPEN;
 	records(cx, out, "r0");
 	crate::mp::mp_setup_session::mp_sort_player_records(cx);
 	records(cx, out, "r1");

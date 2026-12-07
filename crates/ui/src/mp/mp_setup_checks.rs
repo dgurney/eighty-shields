@@ -12,14 +12,14 @@ use crate::popup::Popup;
 use crate::popup::popup::get_popup_form;
 use crate::state::UiCx;
 
-const str_mp_hotseat_player_in_normal_game: &[u8] = b"MP_HOTSEAT_PLAYER_IN_NORMAL_GAME";
-const str_mp_no_ai_in_turnless: &[u8] = b"MP_NO_AI_IN_TURNLESS";
-const str_mp_no_exit: &[u8] = b"MP_NO_EXIT";
-const str_mp_no_same_races: &[u8] = b"MP_NO_SAME_RACES";
-const str_mp_not_everyone_ready: &[u8] = b"MP_NOT_EVERYONE_READY";
-const str_mp_other_players_connected: &[u8] = b"MP_OTHER_PLAYERS_CONNECTED";
-const str_mp_too_many_players: &[u8] = b"MP_TOO_MANY_PLAYERS";
-const str_mp_two_players_with_same_number: &[u8] = b"MP_TWO_PLAYERS_WITH_SAME_NUMBER";
+const STR_MP_HOTSEAT_PLAYER_IN_NORMAL_GAME: &[u8] = b"MP_HOTSEAT_PLAYER_IN_NORMAL_GAME";
+const STR_MP_NO_AI_IN_TURNLESS: &[u8] = b"MP_NO_AI_IN_TURNLESS";
+const STR_MP_NO_EXIT: &[u8] = b"MP_NO_EXIT";
+const STR_MP_NO_SAME_RACES: &[u8] = b"MP_NO_SAME_RACES";
+const STR_MP_NOT_EVERYONE_READY: &[u8] = b"MP_NOT_EVERYONE_READY";
+const STR_MP_OTHER_PLAYERS_CONNECTED: &[u8] = b"MP_OTHER_PLAYERS_CONNECTED";
+const STR_MP_TOO_MANY_PLAYERS: &[u8] = b"MP_TOO_MANY_PLAYERS";
+const STR_MP_TWO_PLAYERS_WITH_SAME_NUMBER: &[u8] = b"MP_TWO_PLAYERS_WITH_SAME_NUMBER";
 
 /// The script's popup of `key` shown on `popup`.
 fn refuse_on(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8]) {
@@ -35,7 +35,7 @@ fn refuse(cx: &mut UiCx<'_>, key: &[u8]) {
 }
 
 fn plays(kind: i32) -> bool {
-	kind == mp_player::remote || kind == mp_player::ai || kind == mp_player::person
+	kind == mp_player::REMOTE || kind == mp_player::AI || kind == mp_player::PERSON
 }
 
 /// Whether Launch's countdown has run more than 7 s.
@@ -67,7 +67,7 @@ impl MpSession {
 			return 1;
 		}
 		if tell != 0 {
-			refuse(cx, str_mp_no_exit);
+			refuse(cx, STR_MP_NO_EXIT);
 		}
 		u8::from(ok)
 	}
@@ -79,9 +79,9 @@ impl MpSession {
 		}
 		for k in 1..=8 {
 			let r = cx.ui.net.record(k);
-			if r.kind == mp_player::remote && r.ready == 0 {
+			if r.kind == mp_player::REMOTE && r.ready == 0 {
 				if tell != 0 {
-					refuse(cx, str_mp_not_everyone_ready);
+					refuse(cx, STR_MP_NOT_EVERYONE_READY);
 				}
 				return 0;
 			}
@@ -95,8 +95,8 @@ impl MpSession {
 			return 1;
 		}
 		for k in 2..=8 {
-			if kind(cx, k) == mp_player::ai {
-				refuse(cx, str_mp_no_ai_in_turnless);
+			if kind(cx, k) == mp_player::AI {
+				refuse(cx, STR_MP_NO_AI_IN_TURNLESS);
 				return 0;
 			}
 		}
@@ -111,13 +111,13 @@ impl MpSession {
 		let mut taken = 0u32;
 		for k in 1..=8 {
 			let r = cx.ui.net.record(k);
-			if r.kind != mp_player::remote && r.kind != mp_player::ai {
+			if r.kind != mp_player::REMOTE && r.kind != mp_player::AI {
 				continue;
 			}
 			let p = r.player;
 			let bit = 1u32 << (p as u32 & 31);
 			if p > 0 && taken & bit != 0 {
-				refuse(cx, str_mp_two_players_with_same_number);
+				refuse(cx, STR_MP_TWO_PLAYERS_WITH_SAME_NUMBER);
 				return 0;
 			}
 			taken |= bit;
@@ -140,7 +140,7 @@ impl MpSession {
 			for j in i + 1..=8 {
 				let b = cx.ui.net.record(j as u32);
 				if plays(b.kind) && a.civ == b.civ && a.civ < count {
-					refuse(cx, str_mp_no_same_races);
+					refuse(cx, STR_MP_NO_SAME_RACES);
 					return 0;
 				}
 			}
@@ -155,8 +155,8 @@ impl MpSession {
 		let popup = get_popup_form(cx);
 		if !offline(cx) {
 			for k in 1..=8 {
-				if kind(cx, k) == mp_player::person {
-					refuse_on(cx, popup, str_mp_hotseat_player_in_normal_game);
+				if kind(cx, k) == mp_player::PERSON {
+					refuse_on(cx, popup, STR_MP_HOTSEAT_PLAYER_IN_NORMAL_GAME);
 					return 0;
 				}
 			}
@@ -168,7 +168,7 @@ impl MpSession {
 				local = 0;
 				let mine = layer_local_id(cx);
 				let mut m = 1;
-				while m <= mp_player::machines as i32 && local == 0 {
+				while m <= mp_player::MACHINES as i32 && local == 0 {
 					if cx.ui.net.record(m as u32).id == mine {
 						local = m;
 					}
@@ -179,8 +179,8 @@ impl MpSession {
 				continue;
 			}
 			let r = cx.ui.net.record(k as u32);
-			if r.id != 0 || r.kind == mp_player::remote {
-				refuse_on(cx, popup, str_mp_other_players_connected);
+			if r.id != 0 || r.kind == mp_player::REMOTE {
+				refuse_on(cx, popup, STR_MP_OTHER_PLAYERS_CONNECTED);
 				return 0;
 			}
 		}
@@ -193,7 +193,7 @@ impl MpSession {
 		let count = (1..=8)
 			.filter(|&k| {
 				let kind = kind(cx, k);
-				kind != mp_player::open && kind != mp_player::closed
+				kind != mp_player::OPEN && kind != mp_player::CLOSED
 			})
 			.count() as i32;
 		let most = if human_leader(cx) {
@@ -204,7 +204,7 @@ impl MpSession {
 		if count <= most {
 			return 1;
 		}
-		refuse(cx, str_mp_too_many_players);
+		refuse(cx, STR_MP_TOO_MANY_PLAYERS);
 		0
 	}
 
@@ -224,7 +224,7 @@ impl MpSession {
 			k += 1;
 		}
 		if !ok {
-			refuse(cx, str_mp_no_exit);
+			refuse(cx, STR_MP_NO_EXIT);
 		}
 		u8::from(ok)
 	}
@@ -241,7 +241,7 @@ impl MpSession {
 		let count = (1..=8)
 			.filter(|&k| {
 				let kind = kind(cx, k);
-				kind != mp_player::closed && kind != mp_player::open
+				kind != mp_player::CLOSED && kind != mp_player::OPEN
 			})
 			.count();
 		let size = &mut cx.ui.net.mp_setup.world_size;

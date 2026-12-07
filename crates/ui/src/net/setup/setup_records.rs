@@ -11,7 +11,7 @@ use civ3_game::player::Player;
 use civ3_game::state::GameState;
 
 use crate::mp_setup_screen::MpSession;
-use crate::net::mp_session::{host_left, kicked};
+use crate::net::mp_session::{HOST_LEFT, KICKED};
 use crate::picker::Picker;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
@@ -60,7 +60,7 @@ impl MpSession {
 		for picker in settings {
 			Picker::close(cx, picker);
 		}
-		for i in 0..mp_player::machines as usize {
+		for i in 0..mp_player::MACHINES as usize {
 			Picker::close(cx, players[i]);
 			Picker::close(cx, civs[i]);
 		}
@@ -84,7 +84,7 @@ pub fn records_take_leaders(cx: &mut UiCx<'_>) {
 			continue;
 		};
 		let (name, gender) = (l.name, l.gender);
-		if (k + 1) as u32 >= mp_player::count {
+		if (k + 1) as u32 >= mp_player::COUNT {
 			continue;
 		}
 		let r = cx.ui.net.record_mut((k + 1) as u32);
@@ -111,12 +111,12 @@ impl MpSession {
 			}
 			let at = k;
 			k += 1;
-			if at >= mp_player::count {
+			if at >= mp_player::COUNT {
 				continue;
 			}
 			let r = cx.ui.net.record(at);
 			let kind = r.kind;
-			if kind != mp_player::remote && kind != mp_player::ai && kind != mp_player::person {
+			if kind != mp_player::REMOTE && kind != mp_player::AI && kind != mp_player::PERSON {
 				continue;
 			}
 			// The record's leader counts from 1 (0x00493eef: [leaders + 0x6c *
@@ -202,7 +202,7 @@ pub fn setup_take_difficulty(cx: &mut UiCx<'_>) {
 	let Some(d) = leader(cx.gs, first).map(|l| l.difficulty) else {
 		return;
 	};
-	if d != Leader::default_difficulty {
+	if d != Leader::DEFAULT_DIFFICULTY {
 		cx.ui.net.mp_setup.difficulty = d;
 	}
 }
@@ -218,7 +218,7 @@ impl MpSession {
 		let mut any = false;
 		let bits = cx.gs.game.player_bits;
 		let local = local_slot(cx);
-		for p in 1..Player::count {
+		for p in 1..Player::COUNT {
 			let player_id = cx.gs.players[p as usize].id;
 			if bits & bit(player_id) == 0 || player_id == 0 {
 				continue;
@@ -226,7 +226,7 @@ impl MpSession {
 			let name = Player::leader_name(&mut cx.rules(), p as i32);
 			let Some(record) = usize::try_from(local)
 				.ok()
-				.filter(|&k| k < mp_player::count as usize)
+				.filter(|&k| k < mp_player::COUNT as usize)
 			else {
 				continue;
 			};
@@ -246,7 +246,7 @@ impl MpSession {
 	/// (kicked) or the host's (host_left, every record emptied). A slot
 	/// past the setup's (another machine's message) empties nothing.
 	pub fn remove_player(cx: &mut UiCx<'_>, id: WindowId, slot: i32) {
-		if !(0..=mp_player::machines as i32).contains(&slot) {
+		if !(0..=mp_player::MACHINES as i32).contains(&slot) {
 			return;
 		}
 		let k = slot as usize;
@@ -262,7 +262,7 @@ impl MpSession {
 		if slot == local_slot(cx) && slot != 1 {
 			let s = session_mut(cx, id);
 			s.leaving = 1;
-			s.result = kicked;
+			s.result = KICKED;
 			crate::dispatch::end_modal(cx, id);
 		}
 		cx.ui.net.mp_setup.machine_count -= 1;
@@ -277,11 +277,11 @@ impl MpSession {
 				s.joined[1] = 0;
 				s.joined_at[1] = !0;
 			}
-			for r in 0..mp_player::records {
+			for r in 0..mp_player::RECORDS {
 				cx.ui.net.record_mut(r).reset();
 			}
 			crate::net::setup_resets::game_type_reset(cx, true);
-			session_mut(cx, id).result = host_left;
+			session_mut(cx, id).result = HOST_LEFT;
 			crate::dispatch::end_modal(cx, id);
 			return;
 		}

@@ -10,25 +10,25 @@ use civ3_engine::text::text_fields::text_read_field_pooled;
 use civ3_game::scenario::Scenario;
 
 use crate::diplomacy_form::{DiplomacyForm, TradableItem, TradableLabel};
-use crate::source_literals::str_diplomacy_file;
+use crate::source_literals::STR_DIPLOMACY_FILE;
 use crate::state::UiCx;
 
-civ3_base::string!(str_agreements = b"AGREEMENTS");
-civ3_base::string!(str_alliances = b"ALLIANCES");
-const str_anger_at_levels: &[u8] = b"ANGER_AT_LEVELS";
-const str_art_diplomacy_box: &[u8] = b"art\\Advisors\\diplowinbox.pcx";
-const str_art_diplomacy_consider: &[u8] = b"Art\\Diplomacy\\consider.pcx";
-const str_art_diplomacy_counter: &[u8] = b"Art\\Diplomacy\\counter.pcx";
-const str_art_diplomacy_down_arrow: &[u8] = b"Art\\Diplomacy\\downarrow.pcx";
-const str_art_diplomacy_icons: &[u8] = b"Art\\Diplomacy\\diplo_icons.pcx";
-const str_art_diplomacy_mp_counter: &[u8] = b"Art\\Diplomacy\\MPcounter.pcx";
-const str_art_diplomacy_talk_offer: &[u8] = b"Art\\Diplomacy\\talk_offer.pcx";
-const str_art_diplomacy_up_arrow: &[u8] = b"Art\\Diplomacy\\uparrow.pcx";
-civ3_base::string!(str_communications = b"COMMUNICATIONS");
-civ3_base::string!(str_embargoes = b"EMBARGOES");
-civ3_base::string!(str_gold = b"GOLD");
-const str_headings: &[u8] = b"HEADINGS";
-civ3_base::string!(str_maps = b"MAPS");
+civ3_base::string!(STR_AGREEMENTS = b"AGREEMENTS");
+civ3_base::string!(STR_ALLIANCES = b"ALLIANCES");
+const STR_ANGER_AT_LEVELS: &[u8] = b"ANGER_AT_LEVELS";
+const STR_ART_DIPLOMACY_BOX: &[u8] = b"art\\Advisors\\diplowinbox.pcx";
+const STR_ART_DIPLOMACY_CONSIDER: &[u8] = b"Art\\Diplomacy\\consider.pcx";
+const STR_ART_DIPLOMACY_COUNTER: &[u8] = b"Art\\Diplomacy\\counter.pcx";
+const STR_ART_DIPLOMACY_DOWN_ARROW: &[u8] = b"Art\\Diplomacy\\downarrow.pcx";
+const STR_ART_DIPLOMACY_ICONS: &[u8] = b"Art\\Diplomacy\\diplo_icons.pcx";
+const STR_ART_DIPLOMACY_MP_COUNTER: &[u8] = b"Art\\Diplomacy\\MPcounter.pcx";
+const STR_ART_DIPLOMACY_TALK_OFFER: &[u8] = b"Art\\Diplomacy\\talk_offer.pcx";
+const STR_ART_DIPLOMACY_UP_ARROW: &[u8] = b"Art\\Diplomacy\\uparrow.pcx";
+civ3_base::string!(STR_COMMUNICATIONS = b"COMMUNICATIONS");
+civ3_base::string!(STR_EMBARGOES = b"EMBARGOES");
+civ3_base::string!(STR_GOLD = b"GOLD");
+const STR_HEADINGS: &[u8] = b"HEADINGS";
+civ3_base::string!(STR_MAPS = b"MAPS");
 
 fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut DiplomacyForm {
 	cx.ui.windows.part_mut::<DiplomacyForm>(id)
@@ -124,50 +124,50 @@ impl DiplomacyForm {
 		whole(
 			cx,
 			&mut surface,
-			str_art_diplomacy_talk_offer,
-			DiplomacyForm::talk_art_path,
+			STR_ART_DIPLOMACY_TALK_OFFER,
+			DiplomacyForm::TALK_ART_PATH,
 			talk,
 		);
 		whole(
 			cx,
 			&mut surface,
-			str_art_diplomacy_consider,
-			DiplomacyForm::proposal_art_path,
+			STR_ART_DIPLOMACY_CONSIDER,
+			DiplomacyForm::PROPOSAL_ART_PATH,
 			proposal,
 		);
 		whole(
 			cx,
 			&mut surface,
-			str_art_diplomacy_counter,
-			DiplomacyForm::trade_art_path,
+			STR_ART_DIPLOMACY_COUNTER,
+			DiplomacyForm::TRADE_ART_PATH,
 			trade,
 		);
 		arrow(
 			cx,
 			&mut surface,
-			str_art_diplomacy_up_arrow,
-			DiplomacyForm::up_arrow_path,
+			STR_ART_DIPLOMACY_UP_ARROW,
+			DiplomacyForm::UP_ARROW_PATH,
 			up,
 		);
 		arrow(
 			cx,
 			&mut surface,
-			str_art_diplomacy_down_arrow,
-			DiplomacyForm::down_arrow_path,
+			STR_ART_DIPLOMACY_DOWN_ARROW,
+			DiplomacyForm::DOWN_ARROW_PATH,
 			down,
 		);
 		whole(
 			cx,
 			&mut surface,
-			str_art_diplomacy_mp_counter,
-			DiplomacyForm::person_art_path,
+			STR_ART_DIPLOMACY_MP_COUNTER,
+			DiplomacyForm::PERSON_ART_PATH,
 			person,
 		);
 		if read(
 			cx,
 			&mut surface,
-			str_art_diplomacy_icons,
-			DiplomacyForm::icons_path,
+			STR_ART_DIPLOMACY_ICONS,
+			DiplomacyForm::ICONS_PATH,
 		) {
 			// Each category's two icons: the large in the picture's first
 			// column, the small in a column of their own.
@@ -180,13 +180,13 @@ impl DiplomacyForm {
 		whole(
 			cx,
 			&mut surface,
-			str_art_diplomacy_box,
-			DiplomacyForm::advice_box_path,
+			STR_ART_DIPLOMACY_BOX,
+			DiplomacyForm::ADVICE_BOX_PATH,
 			box_,
 		);
 		// The names, each section of Text\diplomacy.txt until one is missing.
-		let words = resolve(cx, str_diplomacy_file);
-		form_mut(cx, id).paths[DiplomacyForm::words_path].assign(&words);
+		let words = resolve(cx, STR_DIPLOMACY_FILE);
+		form_mut(cx, id).paths[DiplomacyForm::WORDS_PATH].assign(&words);
 		DiplomacyForm::load_names(cx, id, &words);
 		surface.destruct(cx);
 	}
@@ -211,7 +211,7 @@ impl DiplomacyForm {
 			}
 			items
 		};
-		if !open(cx, str_anger_at_levels) {
+		if !open(cx, STR_ANGER_AT_LEVELS) {
 			return;
 		}
 		for k in 0..5 {
@@ -221,19 +221,19 @@ impl DiplomacyForm {
 			};
 			form_mut(cx, id).moods[k] = mood;
 		}
-		if !open(cx, str_headings) {
+		if !open(cx, STR_HEADINGS) {
 			return;
 		}
 		form_mut(cx, id).categories = None;
 		let categories = list(cx, 11, false);
 		form_mut(cx, id).categories = Some(categories);
 		for (section, k, count, one) in [
-			(str_agreements, 0, 3, false),
-			(str_alliances, 1, 32, true),
-			(str_embargoes, 2, 32, true),
-			(str_maps, 3, 2, false),
-			(str_communications, 4, 32, true),
-			(str_gold, 7, 2, false),
+			(STR_AGREEMENTS, 0, 3, false),
+			(STR_ALLIANCES, 1, 32, true),
+			(STR_EMBARGOES, 2, 32, true),
+			(STR_MAPS, 3, 2, false),
+			(STR_COMMUNICATIONS, 4, 32, true),
+			(STR_GOLD, 7, 2, false),
 		] {
 			if !open(cx, section.get()) {
 				return;

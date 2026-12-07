@@ -15,17 +15,17 @@ use crate::timer::EngineTimer;
 
 impl TextReader {
 	/// text_reader_vtable, 0x00666218
-	pub const class_vtable: Vtable = civ3_base::vtable!(text_reader_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(TEXT_READER_VTABLE);
 }
 
 impl TextIndex {
 	/// text_index_vtable, 0x006716e8
-	pub const class_vtable: Vtable = civ3_base::vtable!(text_index_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(TEXT_INDEX_VTABLE);
 }
 
 impl MappedFile {
 	/// mapped_file_vtable, 0x006724ac
-	pub const class_vtable: Vtable = civ3_base::vtable!(mapped_file_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(MAPPED_FILE_VTABLE);
 
 	/// Its vtable's slot 0: the scalar deleting destructor. The original
 	/// returns the file's address, which no caller reads: 0.
@@ -37,22 +37,22 @@ impl MappedFile {
 
 impl EngineTimer {
 	/// timer_vtable, 0x00671f94
-	pub const class_vtable: Vtable = civ3_base::vtable!(timer_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(TIMER_VTABLE);
 }
 
 impl IniFile {
 	/// ini_file_vtable, 0x00666a9c
-	pub const class_vtable: Vtable = civ3_base::vtable!(ini_file_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(INI_FILE_VTABLE);
 }
 
 impl LineRenderer {
 	/// line_renderer_vtable, 0x006724b4
-	pub const class_vtable: Vtable = civ3_base::vtable!(line_renderer_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(LINE_RENDERER_VTABLE);
 }
 
 impl DrawingFont {
 	/// font_vtable, 0x0066c3fc
-	pub const class_vtable: Vtable = civ3_base::vtable!(font_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(FONT_VTABLE);
 
 	/// Its vtable's slot 1: the vector deleting destructor, of the array
 	/// `fonts` whose first it is.
@@ -63,15 +63,15 @@ impl DrawingFont {
 
 impl DrawingFontTable {
 	/// font_table_vtable, 0x0066d520
-	pub const class_vtable: Vtable = civ3_base::vtable!(font_table_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(FONT_TABLE_VTABLE);
 }
 
 impl Arena {
 	/// arena_vtable, 0x00670994
-	pub const class_vtable: Vtable = civ3_base::vtable!(arena_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(ARENA_VTABLE);
 }
 
 impl StringPool {
 	/// string_pool_vtable, 0x006716fc
-	pub const class_vtable: Vtable = civ3_base::vtable!(string_pool_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(STRING_POOL_VTABLE);
 }

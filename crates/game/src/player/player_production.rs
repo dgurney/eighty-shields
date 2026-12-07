@@ -27,30 +27,30 @@ use crate::player::Player;
 use crate::player::player_queries::{array_at, array_at_mut};
 use crate::state::{Cx, GameState, find_city, game, map, scenario};
 
-const str_palace_view_upgrade: &[u8] = b"PALACE_VIEW_UPGRADE";
-const str_summary_end_golden_age: &[u8] = b"SUMMARY_END_GOLDEN_AGE";
-const str_summary_low_treasury: &[u8] = b"SUMMARY_LOW_TREASURY";
+const STR_PALACE_VIEW_UPGRADE: &[u8] = b"PALACE_VIEW_UPGRADE";
+const STR_SUMMARY_END_GOLDEN_AGE: &[u8] = b"SUMMARY_END_GOLDEN_AGE";
+const STR_SUMMARY_LOW_TREASURY: &[u8] = b"SUMMARY_LOW_TREASURY";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The popup's flags of the palace's upgrade [guess: no cancel].
-const popup_flags_palace: u32 = 0x40;
+const POPUP_FLAGS_PALACE: u32 = 0x40;
 // The sound of the palace's upgrade.
-const sound_palace: u32 = 0x10;
+const SOUND_PALACE: u32 = 0x10;
 // The kind of war weariness under which a government falls to anarchy
 // (Government::war_weariness), above the weariness it does at.
-const war_weariness_revolts: i32 = 2;
-const revolt_weariness: i32 = 0x5a;
+const WAR_WEARINESS_REVOLTS: i32 = 2;
+const REVOLT_WEARINESS: i32 = 0x5a;
 // The game type at which the network game's turn skips the cities' and
 // units' upkeep [guess].
-const game_type_2: i32 = 2;
+const GAME_TYPE_2: i32 = 2;
 // The wonders' interest on the treasury: one in 20 of the gold for each, at
 // most 50.
-const interest_divisor: i32 = 20;
-const interest_cap: i32 = 50;
+const INTEREST_DIVISOR: i32 = 20;
+const INTEREST_CAP: i32 = 50;
 // A sea larger than this is no lake.
-const lake_tiles: i32 = 20;
+const LAKE_TILES: i32 = 20;
 // Below this the screen's player hears of a falling treasury.
-const low_treasury: i32 = 10;
+const LOW_TREASURY: i32 = 10;
 
 fn players_in_game(gs: &GameState) -> i32 {
 	gs.game.player_bits.count_ones() as i32
@@ -109,10 +109,10 @@ fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: i32, y: i32, camp: TileRe
 		x,
 		y,
 		i32::from(tribe),
-		none as i32,
+		NONE as i32,
 		0,
 		0,
-		none as i32,
+		NONE as i32,
 	);
 	if let Some(u) = u {
 		cx.gs.units[u].experience = 0;
@@ -144,7 +144,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		}
 		camps += 1;
 		let activity = cx.gs.scenario.map.world.barbarian_activity;
-		if i32::from(units_of_class(cx.gs, player, UnitType::land))
+		if i32::from(units_of_class(cx.gs, player, UnitType::LAND))
 			< (players_in_game(cx.gs) - 1) * activity * 2
 			&& (cx.gs.game.random.draw(8) & 0xFFFF) == 0
 		{
@@ -160,7 +160,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		if !late {
 			continue;
 		}
-		let sea = i32::from(units_of_class(cx.gs, player, UnitType::sea));
+		let sea = i32::from(units_of_class(cx.gs, player, UnitType::SEA));
 		if sea >= ((players_in_game(cx.gs) - 1) * cx.gs.scenario.map.world.barbarian_activity) / 2
 			|| (cx.gs.game.random.draw(8) & 0xFFFF) != 0
 		{
@@ -179,7 +179,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		let nx = cx.gs.scenario.map.wrap_x(camp_x + dx);
 		let ny = cx.gs.scenario.map.wrap_y(camp_y + dy);
 		let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].get_landmass();
-		if continent_tiles(cx.gs, i32::from(landmass)) <= lake_tiles {
+		if continent_tiles(cx.gs, i32::from(landmass)) <= LAKE_TILES {
 			continue;
 		}
 		let camp = camp_tile(cx.gs, y, half_x);
@@ -210,15 +210,15 @@ fn pay_improvements(cx: &mut Cx<'_>, player: i32) {
 /// The palace's upgrade that the screen's player chooses, on its stack's
 /// popup, and the palace's view unless it is cancelled.
 fn palace_popup(cx: &mut Cx<'_>, palace: i32) {
-	play_sound_effect(cx, sound_palace);
+	play_sound_effect(cx, SOUND_PALACE);
 	cx.gs.palaces[palace as usize].upgrade();
-	let mut popup = Popup::new(cx, PopupKind::own);
-	popup.base_text(cx, str_palace_view_upgrade, popup_flags_palace);
+	let mut popup = Popup::new(cx, PopupKind::Own);
+	popup.base_text(cx, STR_PALACE_VIEW_UPGRADE, POPUP_FLAGS_PALACE);
 	if popup.show(cx) as u32 == 0 {
 		cx.ui.palace_view(cx.gs, cx.es, palace);
 	}
 	cx.ui.redraw_map();
-	popup.end(cx, PopupEnd::destruct);
+	popup.end(cx, PopupEnd::Destruct);
 	popup.release(cx);
 }
 
@@ -227,10 +227,10 @@ fn palace_popup(cx: &mut Cx<'_>, palace: i32) {
 fn treasury_falls(gs: &mut GameState, player: i32) -> bool {
 	let id = id_of(gs, player);
 	let commerce = sum_cities(gs, id, |c| {
-		c.yields[City::commerce_net as usize] + c.yields[City::corruption as usize]
+		c.yields[City::COMMERCE_NET as usize] + c.yields[City::CORRUPTION as usize]
 	});
 	let mut paid_to_it = 0;
-	for q in 1..Player::count as i32 {
+	for q in 1..Player::COUNT as i32 {
 		if crate::player::player::in_game(gs, q) {
 			paid_to_it += gs.players[q as usize].unknown_e30[id as usize];
 		}
@@ -238,11 +238,11 @@ fn treasury_falls(gs: &mut GameState, player: i32) -> bool {
 	let mut income = Player::cities_gold(gs, player) + paid_to_it;
 	income += commerce;
 	let wonders =
-		Player::count_wonders_with_small_flag(gs, player, Building::treasury_interest, None);
+		Player::count_wonders_with_small_flag(gs, player, Building::TREASURY_INTEREST, None);
 	let treasury = gs.players[player as usize].treasury();
-	income += ((wonders * treasury) / interest_divisor).min(interest_cap);
-	let science = sum_cities(gs, id, |c| c.yields[City::science as usize]);
-	let luxury = sum_cities(gs, id, |c| c.yields[City::luxury as usize]);
+	income += ((wonders * treasury) / INTEREST_DIVISOR).min(INTEREST_CAP);
+	let science = sum_cities(gs, id, |c| c.yields[City::SCIENCE as usize]);
+	let luxury = sum_cities(gs, id, |c| c.yields[City::LUXURY as usize]);
 	let mut spent = Player::cities_corruption(gs, player);
 	spent = spent + luxury + science;
 	let g = gs.players[player as usize].government;
@@ -250,7 +250,7 @@ fn treasury_falls(gs: &mut GameState, player: i32) -> bool {
 	let upkeep = units + Player::improvements_maintenance(gs, player, g);
 	let paid = Player::gold_paid(gs, player);
 	let net = income - upkeep - spent - paid;
-	net < 0 && gs.players[player as usize].treasury() + net < low_treasury
+	net < 0 && gs.players[player as usize].treasury() + net < LOW_TREASURY
 }
 
 impl Player {
@@ -280,7 +280,7 @@ impl Player {
 			}
 			if id_of(cx.gs, player) == cx.ui.screen_player() {
 				cx.ui
-					.notice(cx.gs, cx.es, str_summary_end_golden_age, NoticeAction::none);
+					.notice(cx.gs, cx.es, STR_SUMMARY_END_GOLDEN_AGE, NoticeAction::None);
 			}
 		}
 		if game::player_is_human(cx.gs, id_of(cx.gs, player)) {
@@ -301,10 +301,10 @@ impl Player {
 				}
 			}
 		}
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if q != id_of(cx.gs, player)
 				&& cx.gs.game.player_bits & bit(cx.gs.players[q as usize].id) != 0
-				&& cx.gs.players[pl].contact[q as usize] & Player::has_contact == 0
+				&& cx.gs.players[pl].contact[q as usize] & Player::HAS_CONTACT == 0
 			{
 				Player::check_contact(cx, player, q);
 			}
@@ -315,11 +315,11 @@ impl Player {
 
 		// The wonders' interest, then the deals' gold.
 		let wonders =
-			Player::count_wonders_with_small_flag(cx.gs, player, Building::treasury_interest, None);
+			Player::count_wonders_with_small_flag(cx.gs, player, Building::TREASURY_INTEREST, None);
 		let p = &mut cx.gs.players[pl];
 		let had = p.treasury();
-		p.set_treasury(had + ((wonders * had) / interest_divisor).min(interest_cap));
-		for q in 1..Player::count as usize {
+		p.set_treasury(had + ((wonders * had) / INTEREST_DIVISOR).min(INTEREST_CAP));
+		for q in 1..Player::COUNT as usize {
 			let id = id_of(cx.gs, player);
 			if q as i32 == id || cx.gs.game.player_bits & bit(cx.gs.players[q].id) == 0 {
 				continue;
@@ -336,7 +336,7 @@ impl Player {
 			p.set_treasury(p.treasury() + v);
 		}
 		Player::collect_income(cx.gs, player);
-		for q in 1..Player::count as usize {
+		for q in 1..Player::COUNT as usize {
 			let id = id_of(cx.gs, player);
 			if q as i32 == id || cx.gs.game.player_bits & bit(cx.gs.players[q].id) == 0 {
 				continue;
@@ -360,7 +360,7 @@ impl Player {
 		}
 
 		Player::advance_research(cx, player);
-		if !(is_multiplayer(cx.gs) && cx.ui.game_type() == game_type_2) {
+		if !(is_multiplayer(cx.gs) && cx.ui.game_type() == GAME_TYPE_2) {
 			Player::update_cities_and_units(cx, player);
 		}
 		let government = cx.gs.players[pl].government;
@@ -372,22 +372,22 @@ impl Player {
 			if p.anarchy_turns == 0 {
 				Player::choose_government(cx, player);
 			}
-		} else if scenario::government(cx.gs, government).war_weariness == war_weariness_revolts
-			&& Player::war_weariness(cx.gs, player) > revolt_weariness
+		} else if scenario::government(cx.gs, government).war_weariness == WAR_WEARINESS_REVOLTS
+			&& Player::war_weariness(cx.gs, player) > REVOLT_WEARINESS
 		{
 			Player::start_revolution(cx, player);
 		}
 		crate::player::Culture::add_turn(cx.gs, player);
 		Player::update_war_weariness(cx, player);
-		for q in 1..Player::count as usize {
+		for q in 1..Player::COUNT as usize {
 			if cx.gs.game.player_bits & bit(cx.gs.players[q].id) == 0 {
 				continue;
 			}
 			let p = &mut cx.gs.players[pl];
-			if p.contact[q] & Player::has_contact == 0 {
+			if p.contact[q] & Player::HAS_CONTACT == 0 {
 				continue;
 			}
-			p.contact[q] &= !Player::military_map;
+			p.contact[q] &= !Player::MILITARY_MAP;
 			if p.unknown_d90[q] != 0 && (cx.gs.game.random.draw(3) & 0xFFFF) == 0 {
 				cx.gs.players[pl].unknown_d90[q] = 0;
 			}
@@ -411,7 +411,7 @@ impl Player {
 		}
 		if id_of(cx.gs, player) == cx.ui.screen_player() && treasury_falls(cx.gs, player) {
 			cx.ui
-				.notice(cx.gs, cx.es, str_summary_low_treasury, NoticeAction::none);
+				.notice(cx.gs, cx.es, STR_SUMMARY_LOW_TREASURY, NoticeAction::None);
 		}
 	}
 }

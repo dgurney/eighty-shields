@@ -18,10 +18,10 @@ use civ3_engine::regions::WindowId;
 use civ3_engine::timer::Word;
 use civ3_engine::ui::name_list::{NameList, NameNode};
 use civ3_game::image_strings::{
-	str_scenario_extensions_0, str_scenario_extensions_1, str_scenario_extensions_2,
+	STR_SCENARIO_EXTENSIONS_0, STR_SCENARIO_EXTENSIONS_1, STR_SCENARIO_EXTENSIONS_2,
 };
 use civ3_game::scenario::Scenario;
-use civ3_game::source_literals::{str_any_extension, str_conquests_folder, str_latest_scenario};
+use civ3_game::source_literals::{STR_ANY_EXTENSION, STR_CONQUESTS_FOLDER, STR_LATEST_SCENARIO};
 
 use crate::controls::list_box::{list_part_set_fonts, list_set_normal_text_style};
 use crate::controls::list_part::{list_part_set_bounds, name_list_construct};
@@ -29,12 +29,12 @@ use crate::controls::ui_styles::font_get;
 use crate::dispatch;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
 use crate::list_box::{ListBox, ListBoxBase, ListRowDraw};
-use crate::scenario_list::{ScenarioScreen, tag_civ3, tag_conquests, tag_ptw};
+use crate::scenario_list::{ScenarioScreen, TAG_CIV3, TAG_CONQUESTS, TAG_PTW};
 use crate::screens::screen_statics::ScreenStatic;
 use crate::state::{InterfaceState, UiCx};
 
 mod source_literals {
-	pub const str_scenarios: &[u8] = b"Scenarios\\";
+	pub const STR_SCENARIOS: &[u8] = b"Scenarios\\";
 }
 
 /// The three lists, in the order the originals go through them: the
@@ -42,27 +42,27 @@ mod source_literals {
 /// and the BIC files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ScenarioList {
-	biq,
-	bix,
-	bic,
+	Biq,
+	Bix,
+	Bic,
 }
 
-pub(crate) const lists: [ScenarioList; 3] =
-	[ScenarioList::biq, ScenarioList::bix, ScenarioList::bic];
+pub(crate) const LISTS: [ScenarioList; 3] =
+	[ScenarioList::Biq, ScenarioList::Bix, ScenarioList::Bic];
 
 pub(crate) fn list_mut(ui: &mut InterfaceState, which: ScenarioList) -> &mut NameList {
 	match which {
-		ScenarioList::biq => &mut ui.scenario_list_biq,
-		ScenarioList::bix => &mut ui.scenario_list_bix,
-		ScenarioList::bic => &mut ui.scenario_list_bic,
+		ScenarioList::Biq => &mut ui.scenario_list_biq,
+		ScenarioList::Bix => &mut ui.scenario_list_bix,
+		ScenarioList::Bic => &mut ui.scenario_list_bic,
 	}
 }
 
 pub(crate) fn list(ui: &InterfaceState, which: ScenarioList) -> &NameList {
 	match which {
-		ScenarioList::biq => &ui.scenario_list_biq,
-		ScenarioList::bix => &ui.scenario_list_bix,
-		ScenarioList::bic => &ui.scenario_list_bic,
+		ScenarioList::Biq => &ui.scenario_list_biq,
+		ScenarioList::Bix => &ui.scenario_list_bix,
+		ScenarioList::Bic => &ui.scenario_list_bic,
 	}
 }
 
@@ -95,9 +95,9 @@ pub(crate) fn search_next(nodes: &Arena<NameNode>, list: &mut NameList) {
 /// Scenarios folders (0x00593f20's).
 pub(crate) fn folder(scenarios: i32) -> Vec<u8> {
 	if scenarios != 0 {
-		source_literals::str_scenarios.to_vec()
+		source_literals::STR_SCENARIOS.to_vec()
 	} else {
-		cstr::view(&str_conquests_folder).to_vec()
+		cstr::view(&STR_CONQUESTS_FOLDER).to_vec()
 	}
 }
 
@@ -105,16 +105,16 @@ pub(crate) fn folder(scenarios: i32) -> Vec<u8> {
 /// "BIQ" (image_strings::scenario_extensions, a table no code writes).
 #[derive(Clone, Copy)]
 enum Extension {
-	bic,
-	bix,
-	biq,
+	Bic,
+	Bix,
+	Biq,
 }
 
 fn extension(e: Extension) -> &'static [u8] {
 	match e {
-		Extension::bic => str_scenario_extensions_0,
-		Extension::bix => str_scenario_extensions_1,
-		Extension::biq => str_scenario_extensions_2,
+		Extension::Bic => STR_SCENARIO_EXTENSIONS_0,
+		Extension::Bix => STR_SCENARIO_EXTENSIONS_1,
+		Extension::Biq => STR_SCENARIO_EXTENSIONS_2,
 	}
 }
 
@@ -122,10 +122,10 @@ fn extension(e: Extension) -> &'static [u8] {
 /// Civilization III's for "BIC ", Play the World's for "BICX", none for
 /// the current folder's.
 pub(crate) fn root(cx: &mut UiCx<'_>, tag: u32) -> Vec<u8> {
-	if tag == tag_civ3 {
+	if tag == TAG_CIV3 {
 		return Scenario::get_civ3_folder(&mut cx.rules()).to_vec();
 	}
-	if tag == tag_ptw {
+	if tag == TAG_PTW {
 		return Scenario::get_ptw_folder(&mut cx.rules()).to_vec();
 	}
 	Vec::new()
@@ -180,14 +180,14 @@ pub(crate) fn path_text(cx: &UiCx<'_>, id: WindowId) -> Vec<u8> {
 /// own.
 #[derive(Clone, Copy)]
 enum Into {
-	list(ScenarioList),
-	conquests,
+	List(ScenarioList),
+	Conquests,
 }
 
 fn into_mut(ui: &mut InterfaceState, into: Into) -> &mut NameList {
 	match into {
-		Into::list(which) => list_mut(ui, which),
-		Into::conquests => &mut ui.conquests_scenario_list,
+		Into::List(which) => list_mut(ui, which),
+		Into::Conquests => &mut ui.conquests_scenario_list,
 	}
 }
 
@@ -222,7 +222,7 @@ impl ScenarioScreen {
 	/// folder's game; then each list sorted by name, without case.
 	pub fn fill_list(cx: &mut UiCx<'_>, id: WindowId) {
 		let scenarios = cx.ui.windows.part::<ScenarioScreen>(id).scenarios;
-		let any = str_any_extension;
+		let any = STR_ANY_EXTENSION;
 		let mut next = 0;
 		// Each folder's root asked for before the folder is listed.
 		let mut search = |cx: &mut UiCx<'_>, tag: u32, e: Extension, list: ScenarioList| {
@@ -230,25 +230,25 @@ impl ScenarioScreen {
 			pattern.extend_from_slice(&folder(scenarios));
 			pattern.extend_from_slice(any);
 			pattern.extend_from_slice(extension(e));
-			list_files(cx, Into::list(list), &pattern, tag, &mut next);
+			list_files(cx, Into::List(list), &pattern, tag, &mut next);
 		};
 		use Extension::*;
 		use ScenarioList as L;
 		if scenarios == 0 {
-			search(cx, tag_conquests, biq, L::biq);
+			search(cx, TAG_CONQUESTS, Biq, L::Biq);
 		} else {
-			search(cx, tag_conquests, biq, L::biq);
-			search(cx, tag_ptw, biq, L::bix);
-			search(cx, tag_civ3, biq, L::bix);
-			search(cx, tag_ptw, bix, L::bix);
-			search(cx, tag_civ3, bix, L::bix);
-			search(cx, tag_conquests, bix, L::bix);
-			search(cx, tag_civ3, bic, L::bic);
-			search(cx, tag_ptw, bic, L::bic);
-			search(cx, tag_conquests, bic, L::bic);
+			search(cx, TAG_CONQUESTS, Biq, L::Biq);
+			search(cx, TAG_PTW, Biq, L::Bix);
+			search(cx, TAG_CIV3, Biq, L::Bix);
+			search(cx, TAG_PTW, Bix, L::Bix);
+			search(cx, TAG_CIV3, Bix, L::Bix);
+			search(cx, TAG_CONQUESTS, Bix, L::Bix);
+			search(cx, TAG_CIV3, Bic, L::Bic);
+			search(cx, TAG_PTW, Bic, L::Bic);
+			search(cx, TAG_CONQUESTS, Bic, L::Bic);
 		}
 		// By name without case (1; 0 sorts with strcmp).
-		for which in [L::bic, L::bix, L::biq] {
+		for which in [L::Bic, L::Bix, L::Biq] {
 			list_mut(cx.ui, which).sort(cx.es, 1);
 		}
 	}
@@ -266,16 +266,16 @@ impl ScenarioScreen {
 			name_list_construct(cx.es, &mut cx.ui.conquests_scenario_list);
 			at_exit(
 				cx,
-				ExitDestroyer::screen(ScreenStatic::conquests_scenario_list_destroy),
+				ExitDestroyer::Screen(ScreenStatic::ConquestsScenarioListDestroy),
 			);
 		}
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).path.data_mut()[..0x104].fill(0);
 		let scenarios = cx.ui.windows.part::<ScenarioScreen>(id).scenarios;
 		let mut pattern = folder(scenarios);
-		pattern.extend_from_slice(str_any_extension);
-		pattern.extend_from_slice(extension(Extension::biq));
+		pattern.extend_from_slice(STR_ANY_EXTENSION);
+		pattern.extend_from_slice(extension(Extension::Biq));
 		let mut next = 0;
-		list_files(cx, Into::conquests, &pattern, tag_conquests, &mut next);
+		list_files(cx, Into::Conquests, &pattern, TAG_CONQUESTS, &mut next);
 		cx.ui.conquests_scenario_list.list.rewind();
 		let name = cstr::view(name);
 		for _ in 0..cx.ui.conquests_scenario_list.list.count {
@@ -320,7 +320,7 @@ impl ScenarioScreen {
 		};
 		ListBox::clear(cx, list_box);
 		list_part_set_bounds(cx, list_box, 0x49, 0x73, 0x190, 0x21c, 0);
-		cx.ui.windows.part_mut::<ListBox>(list_box).row_draw = Some(ListRowDraw::scenario_row_draw);
+		cx.ui.windows.part_mut::<ListBox>(list_box).row_draw = Some(ListRowDraw::ScenarioRowDraw);
 		// The rows 1.5 times as high as the wider of the BIC and BIX icons is
 		// wide, truncated.
 		let icon = cx.es.sprites[cx.ui.scenario_icon_bic]
@@ -339,7 +339,7 @@ impl ScenarioScreen {
 		let font = font_get(cx, 0x12, 0);
 		list_part_set_fonts(cx, list_box, font, None, None);
 		list_set_normal_text_style(cx, list_box, 0x80007fd9_u32 as i32, -1, 1, 1);
-		for which in lists {
+		for which in LISTS {
 			list_mut(cx.ui, which).list.rewind();
 			for _ in 0..list(cx.ui, which).list.count {
 				let l = list(cx.ui, which);
@@ -357,8 +357,8 @@ impl ScenarioScreen {
 		// lstrcpynA's: at most 0x103 bytes of it.
 		let mut latest = civ3_game::prefs::read_string(
 			&mut cx.rules(),
-			str_latest_scenario,
-			civ3_base::literals::source::str_none,
+			STR_LATEST_SCENARIO,
+			civ3_base::literals::source::STR_NONE,
 			0,
 		);
 		latest = cstr::view(&latest).to_vec();
@@ -367,7 +367,7 @@ impl ScenarioScreen {
 		// Scenario without case; every list's cursor goes back to its first.
 		let mut found = -1;
 		if !latest.is_empty() {
-			for which in lists {
+			for which in LISTS {
 				list_mut(cx.ui, which).list.rewind();
 				let mut i = 0;
 				while found == -1 && i < list(cx.ui, which).list.count {
@@ -413,7 +413,7 @@ impl ScenarioScreen {
 		let scenarios = cx.ui.windows.part::<ScenarioScreen>(id).scenarios;
 		// Each list searched from its first node, its cursor left on the file
 		// or back on the first, its index past the last.
-		'lists: for which in lists {
+		'lists: for which in LISTS {
 			if list(cx.ui, which).list.first.is_none() {
 				continue;
 			}

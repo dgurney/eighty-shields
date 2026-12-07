@@ -14,16 +14,16 @@ use crate::graphics::flc::fill_bytes;
 use crate::pcx::{Clip, PcxHeader, Surface, SurfaceOwner, with_surface_pixels};
 use crate::state::EngineState;
 
-const pcx_magic16: &[u8] = b"monkey sweats on a tuesday";
-const pcx_magic8: &[u8] = b"monkey sweats on a tuesday";
+const PCX_MAGIC16: &[u8] = b"monkey sweats on a tuesday";
+const PCX_MAGIC8: &[u8] = b"monkey sweats on a tuesday";
 
 /// The header's checks, which both decoders make alike: a file of 8-bit
 /// RLE PCX, and of version 4 or later (which has the palette) if a palette
 /// is asked for.
 fn readable(h: &PcxHeader, palette: bool) -> bool {
-	h.manufacturer == PcxHeader::zsoft
-		&& h.encoding == PcxHeader::rle
-		&& (h.version >= PcxHeader::palette_version || !palette)
+	h.manufacturer == PcxHeader::ZSOFT
+		&& h.encoding == PcxHeader::RLE
+		&& (h.version >= PcxHeader::PALETTE_VERSION || !palette)
 }
 
 /// 256 colours: planes << bits, so that bits is not 0 in the line's
@@ -85,8 +85,8 @@ pub fn decode_runs(
 		let mut b = u32::from(run);
 		let mut count = 1;
 		p += 1;
-		if run & PcxHeader::run == PcxHeader::run {
-			count = b & u32::from(PcxHeader::run_count);
+		if run & PcxHeader::RUN == PcxHeader::RUN {
+			count = b & u32::from(PcxHeader::RUN_COUNT);
 			let Some(&value) = src.get(p) else {
 				break;
 			};
@@ -128,7 +128,7 @@ impl Surface {
 		first: u32,
 		count: u32,
 	) -> u32 {
-		let past = past_prefix(crate::source_literals::pcx_magic, data);
+		let past = past_prefix(crate::source_literals::PCX_MAGIC, data);
 		let size = size - past as u32;
 		let data = data.get(past..).unwrap_or_default();
 		// A file too short for its bits per pixel has none.
@@ -178,7 +178,7 @@ impl Surface {
 			.jgl_palette
 			.map(|colours: JglPaletteRef| *es.jgl_state.palettes[colours].rgb555_table());
 		let data = data
-			.get(past_prefix(pcx_magic16, data)..)
+			.get(past_prefix(PCX_MAGIC16, data)..)
 			.unwrap_or_default();
 		let h = PcxHeader::read(data);
 		if !readable(&h, to.is_some()) {
@@ -201,7 +201,7 @@ impl Surface {
 			return 7;
 		};
 		let pitch = es.jgl_state.surfaces[graphics].get_pitch();
-		let src = data.get(PcxHeader::size as usize..).unwrap_or_default();
+		let src = data.get(PcxHeader::SIZE as usize..).unwrap_or_default();
 		with_surface_pixels(&mut es.jgl_state, graphics, |pixels| {
 			decode_runs(
 				src,
@@ -243,7 +243,7 @@ impl Surface {
 		first: u32,
 		count: u32,
 	) -> u32 {
-		let past = past_prefix(pcx_magic8, data);
+		let past = past_prefix(PCX_MAGIC8, data);
 		let size = size - past as u32;
 		let data = data.get(past..).unwrap_or_default();
 		let h = PcxHeader::read(data);
@@ -267,7 +267,7 @@ impl Surface {
 			return 7;
 		};
 		let pitch = es.jgl_state.surfaces[graphics].get_pitch();
-		let src = data.get(PcxHeader::size as usize..).unwrap_or_default();
+		let src = data.get(PcxHeader::SIZE as usize..).unwrap_or_default();
 		with_surface_pixels(&mut es.jgl_state, graphics, |pixels| {
 			decode_runs(
 				src,
@@ -288,11 +288,11 @@ impl Surface {
 		// The PCX trailer supplies the palette entries in RGB order. The
 		// first pixel index selects their destination in the 256-entry
 		// colour table.
-		if size < PcxHeader::palette_bytes || first > 256 || count > 256 - first {
+		if size < PcxHeader::PALETTE_BYTES || first > 256 || count > 256 - first {
 			return 3;
 		}
 		let mut info = BitmapInfo::default();
-		let rgb = &data[(size - PcxHeader::palette_bytes) as usize..];
+		let rgb = &data[(size - PcxHeader::PALETTE_BYTES) as usize..];
 		for i in 0..count as usize {
 			let quad = &mut info.colors[first as usize + i];
 			quad.red = rgb[3 * i];
@@ -536,7 +536,7 @@ mod tests {
 
 	#[test]
 	fn prefixes() {
-		let magic = crate::source_literals::pcx_magic;
+		let magic = crate::source_literals::PCX_MAGIC;
 		let mut file = magic.to_vec();
 		file.push(0);
 		file.push(0x0a);

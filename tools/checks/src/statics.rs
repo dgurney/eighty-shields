@@ -26,7 +26,7 @@ const CRATES: [&str; 7] = ["base", "derive", "jgl", "engine", "game", "ui", "app
 pub const ALLOWED: &[(&str, &str)] = &[
 	// CIV3R_SCAN_MEMO, read once: the process's configuration of the path
 	// search's memos, which no walk or save sees, not the game's state.
-	("crates/game/src/combat/enemy_scan.rs", "mode"),
+	("crates/game/src/combat/enemy_scan.rs", "MODE"),
 ];
 
 /// Type names whose values change through a shared reference.

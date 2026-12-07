@@ -39,8 +39,8 @@ use crate::state::{InterfaceState, UiCx};
 
 /// The debug bits (Game::debug_bits) that a network game clears, and the
 /// one that shows everything (as `civ3_game::unit::unit_move`'s).
-const network_cleared: u32 = 0x0c;
-const reveal_all: u32 = 0x08;
+const NETWORK_CLEARED: u32 = 0x0c;
+const REVEAL_ALL: u32 = 0x08;
 
 /// The animator, the main screen's.
 pub(crate) fn animator(ui: &InterfaceState) -> &Animator {
@@ -79,7 +79,7 @@ pub(crate) fn with_marker<T>(
 ) -> T {
 	let marker = std::mem::take(&mut animator_mut(cx.ui).marker);
 	let lent = cx.es.animations.insert(marker);
-	let result = f(cx, AnimationAt::engine(lent));
+	let result = f(cx, AnimationAt::Engine(lent));
 	animator_mut(cx.ui).marker = cx
 		.es
 		.animations
@@ -144,13 +144,13 @@ impl Animator {
 			let map = &gs.scenario.map;
 			let renderer = &map.renderer;
 			let zoomed = map.zoomed(gs);
-			if map.wrap_flags & civ3_game::map::Map::wraps_x != 0 {
+			if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 {
 				let half = (if zoomed { 0x40u32 } else { 0x80 }) / 2;
 				let limit = (half * map.width as u32 - renderer.area_right as u32
 					+ renderer.area_left as u32) as i32;
 				x_wrap = s.scroll_x > limit;
 			}
-			if map.wrap_flags & civ3_game::map::Map::wraps_y != 0 {
+			if map.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0 {
 				let half = (if zoomed { 0x20u32 } else { 0x40 }) / 2;
 				let limit = (half * map.height as u32 - renderer.area_bottom as u32
 					+ renderer.area_top as u32) as i32;
@@ -233,7 +233,7 @@ impl Animator {
 		}
 		// The cursor's state by the mode, kept where the screen asks it to.
 		let mode = screen(cx.ui).mode;
-		if (mode == 0 || mode == MainScreen::mode_7f00) && animator(cx.ui).keep_cursor == 0 {
+		if (mode == 0 || mode == MainScreen::MODE_7F00) && animator(cx.ui).keep_cursor == 0 {
 			let d = animator(cx.ui).dirty;
 			let mut dirty = UiRect {
 				left: d[0],
@@ -248,7 +248,7 @@ impl Animator {
 		}
 		MainGui::draw_messages(cx, gui);
 		let s = screen(cx.ui);
-		if s.mode != 0 && s.mode != MainScreen::mode_7f00 {
+		if s.mode != 0 && s.mode != MainScreen::MODE_7F00 {
 			if s.dragging != 0 && (s.mode == 1 || s.mode == 0x12) {
 				MainScreen::goto_path(cx, id);
 			} else {
@@ -304,7 +304,7 @@ impl Animator {
 			let (mut at_x, mut at_y) = (place_x, place_y);
 			// On a volcano (0x005da570, inlined), moved with its eruption.
 			let tile = &cx.gs.tiles[t];
-			if tile.terrain_type() as u32 == Tile::volcano as u32 {
+			if tile.terrain_type() as u32 == Tile::VOLCANO as u32 {
 				tile.volcano_offset(cx.gs, &mut at_x, &mut at_y);
 			}
 			Animator::draw_animation(cx, at, &mut one, at_x, at_y);
@@ -637,7 +637,7 @@ impl Animator {
 			let at = animator(cx.ui).animations.items[k];
 			k += 1;
 			let a = animation(cx, at);
-			if a.info.is_none() || (a.kind == Animation::death) != (deaths != 0) {
+			if a.info.is_none() || (a.kind == Animation::DEATH) != (deaths != 0) {
 				continue;
 			}
 			// Its tile by its x and y's words, as the original indexes it.
@@ -657,7 +657,7 @@ impl Animator {
 			}
 			Animator::draw_animation(cx, at, &mut drawn, at_x, at_y);
 			let a = animation(cx, at);
-			if a.kind != Animation::idle && a.unknown_184 != 0 {
+			if a.kind != Animation::IDLE && a.unknown_184 != 0 {
 				Animation::draw_extra(cx, at, SurfaceAt::Form(turn_window), at_x, at_y, 1);
 			}
 			*changed = changed.united(drawn);
@@ -679,10 +679,7 @@ impl Animator {
 			// value, 0, over the flag's argument for its insert, which a
 			// shrink never calls; every caller is hand-written and reads
 			// nothing of its frame.
-			if let Some(i) = v
-				.iter()
-				.position(|&a| a == AnimationAt::tile_effect(effect))
-			{
+			if let Some(i) = v.iter().position(|&a| a == AnimationAt::TileEffect(effect)) {
 				v.remove(i);
 			}
 		}
@@ -775,7 +772,7 @@ impl Animator {
 			if ux < 0 || ux >= map.width || uy < 0 || uy >= map.height {
 				continue;
 			}
-			if is_multiplayer(gs) && has(gs, u, UnitType::army) && attacking(gs, u) {
+			if is_multiplayer(gs) && has(gs, u, UnitType::ARMY) && attacking(gs, u) {
 				// The army's units on its tile, by the tile's chain.
 				let mut id = -1;
 				if gs.scenario.map.in_bounds(ux, uy) {
@@ -808,13 +805,13 @@ impl Animator {
 			if is_multiplayer(gs) && attacking(gs, u) {
 				queue_idle(gs, u);
 			}
-			Animation::decode_frame(cx, AnimationAt::unit(u), 0, -1);
-			if has(cx.gs, u, UnitType::army) {
+			Animation::decode_frame(cx, AnimationAt::Unit(u), 0, -1);
+			if has(cx.gs, u, UnitType::ARMY) {
 				let top = cx.gs.units[u].army_top_defender;
 				if top != -1 && top >= 0 && top <= cx.gs.unit_list.last {
 					match find_unit(cx.gs, top) {
 						Some(defender) => {
-							Animation::decode_frame(cx, AnimationAt::unit(defender), 0, -1);
+							Animation::decode_frame(cx, AnimationAt::Unit(defender), 0, -1);
 						}
 						None => cx.gs.units[u].army_top_defender = -1,
 					}
@@ -908,9 +905,9 @@ impl Animator {
 					{
 						let p = screen(cx.ui).screen_player;
 						if is_multiplayer(cx.gs) {
-							cx.gs.game.debug_bits &= !network_cleared;
+							cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 						}
-						let mut shown = cx.gs.game.debug_bits & reveal_all == reveal_all;
+						let mut shown = cx.gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL;
 						if !shown {
 							let under_unit = &cx.gs.units[under];
 							let ty = if wy == -1 { under_unit.y } else { wy };
@@ -919,7 +916,7 @@ impl Animator {
 							shown = Player::sees_tile(cx.gs, p, tx, ty)
 								|| civ3_game::state::player(cx.gs, p as u32).contact
 									[owner as u32 as usize]
-									& Player::military_map
+									& Player::MILITARY_MAP
 									!= 0;
 						}
 						if shown {
@@ -1006,7 +1003,7 @@ impl Animator {
 				}
 				animator_mut(cx.ui)
 					.animations
-					.append(AnimationAt::city(city));
+					.append(AnimationAt::City(city));
 			}
 		}
 		// The screen's corners wrapped onto the map, as the effects' places
@@ -1024,8 +1021,8 @@ impl Animator {
 		};
 		let flags = cx.gs.scenario.map.wrap_flags;
 		let (wx, wy) = (
-			flags & civ3_game::map::Map::wraps_x != 0,
-			flags & civ3_game::map::Map::wraps_y != 0,
+			flags & civ3_game::map::Map::WRAPS_X != 0,
+			flags & civ3_game::map::Map::WRAPS_Y != 0,
 		);
 		let (l, t, r, b) = {
 			let s = screen(cx.ui);
@@ -1074,7 +1071,7 @@ impl Animator {
 			{
 				animator_mut(cx.ui)
 					.animations
-					.append(AnimationAt::tile_effect(e));
+					.append(AnimationAt::TileEffect(e));
 			}
 			at = cx.gs.tile_effect_arena[e].next;
 		}
@@ -1082,7 +1079,7 @@ impl Animator {
 		for effect in effects {
 			animator_mut(cx.ui)
 				.animations
-				.append(AnimationAt::engine(effect));
+				.append(AnimationAt::Engine(effect));
 		}
 	}
 
@@ -1139,5 +1136,5 @@ pub fn unit_seen_by(gs: &mut GameState, u: UnitRef, player: i32, mut x: i32, mut
 		return 1;
 	}
 	let contact = viewer.contact[unit.owner as u32 as usize];
-	u8::from(contact & Player::military_map != 0)
+	u8::from(contact & Player::MILITARY_MAP != 0)
 }

@@ -21,35 +21,35 @@ use civ3_engine::files::{MappedFile, TextReader};
 use crate::engine::dataio::{BlockOwner, rest};
 use crate::engine::saved_fields::read_saved_record;
 use crate::hall_of_fame::{
-	CampaignEntries, CampaignEntry, CampaignRecord, campaign_entry_fields, campaign_entry_names,
-	campaign_entry_version,
+	CAMPAIGN_ENTRY_FIELDS, CAMPAIGN_ENTRY_NAMES, CAMPAIGN_ENTRY_VERSION, CampaignEntries,
+	CampaignEntry, CampaignRecord,
 };
-use crate::image_strings::{str_campaign_record_file_text, str_scenario_extensions_2};
+use crate::image_strings::{STR_CAMPAIGN_RECORD_FILE_TEXT, STR_SCENARIO_EXTENSIONS_2};
 use crate::map::paths::resolve_before_scenario;
 use crate::player::Player;
 use crate::save::campaign_entries::campaign_entries_copy;
 use crate::source_literals::{
-	float_1_1, float_1_4, str_any_extension, str_conquests_folder, str_gmrc,
+	FLOAT_1_1, FLOAT_1_4, STR_ANY_EXTENSION, STR_CONQUESTS_FOLDER, STR_GMRC,
 };
 use crate::state::{Cx, GameState};
 
 mod source_literals {
-	pub const float_0_6: f32 = f32::from_bits(0x3f19_999a);
-	pub const float_0_8: f32 = f32::from_bits(0x3f4c_cccd);
-	pub const float_1_2: f32 = f32::from_bits(0x3f99_999a);
-	pub const float_1_6: f32 = f32::from_bits(0x3fcc_cccd);
-	pub const float_1_8: f32 = f32::from_bits(0x3fe6_6666);
-	pub const str_append: &[u8] = b"a";
-	pub const str_campaign_record: &[u8] = b"CAMPAIGN_RECORD";
-	pub const str_cmrc: &[u8] = b"CMRC";
-	pub const str_high_score_format: &[u8] = b"%s %d %d %d %d %d\n";
-	pub const str_high_scores: &[u8] = b"HighScores.cv3";
+	pub const FLOAT_0_6: f32 = f32::from_bits(0x3f19_999a);
+	pub const FLOAT_0_8: f32 = f32::from_bits(0x3f4c_cccd);
+	pub const FLOAT_1_2: f32 = f32::from_bits(0x3f99_999a);
+	pub const FLOAT_1_6: f32 = f32::from_bits(0x3fcc_cccd);
+	pub const FLOAT_1_8: f32 = f32::from_bits(0x3fe6_6666);
+	pub const STR_APPEND: &[u8] = b"a";
+	pub const STR_CAMPAIGN_RECORD: &[u8] = b"CAMPAIGN_RECORD";
+	pub const STR_CMRC: &[u8] = b"CMRC";
+	pub const STR_HIGH_SCORE_FORMAT: &[u8] = b"%s %d %d %d %d %d\n";
+	pub const STR_HIGH_SCORES: &[u8] = b"HighScores.cv3";
 }
 
 /// The record's file, campaign_record_file's string (a pointer slot of the
 /// original's that nothing writes).
 fn record_file() -> &'static [u8] {
-	str_campaign_record_file_text
+	STR_CAMPAIGN_RECORD_FILE_TEXT
 }
 
 /// The vector made `target` entries long: copies of `fill` added at its
@@ -74,7 +74,7 @@ fn record_size_of(entries: &CampaignEntries) -> i32 {
 /// times it, truncated.
 fn file_size(record: &mut CampaignRecord) -> u32 {
 	let size = record.record_size() as i32;
-	ftol(f64::from(size) * f64::from(float_1_1)) as u32
+	ftol(f64::from(size) * f64::from(FLOAT_1_1)) as u32
 }
 
 /// The record read from its file through `mapped`, or the file made where
@@ -107,29 +107,29 @@ fn write_file(gs: &mut GameState) {
 // The campaigns' labels of #CAMPAIGN_RECORD (Labels.txt), 0x104 bytes
 // each: the screen's texts, then from the tenth the campaigns' names, which
 // a scenario's file name starts with.
-const label_size: u32 = 0x104;
-const label_count: u32 = 19;
-const first_campaign: u32 = 10;
-const campaigns: u32 = 9;
+const LABEL_SIZE: u32 = 0x104;
+const LABEL_COUNT: u32 = 19;
+const FIRST_CAMPAIGN: u32 = 10;
+const CAMPAIGNS: u32 = 9;
 
 /// The score weighed by the difficulty, as the original's switch: twice it,
 /// 1.8, 1.6, 1.4, 1.2, as it is and 0.8 times it from the hardest down, 0.6
 /// times it for the first and any other, truncated.
 fn weighed(score: i32, difficulty: i32) -> i32 {
 	let factors = [
-		source_literals::float_0_8,
+		source_literals::FLOAT_0_8,
 		1.0f32,
-		source_literals::float_1_2,
-		float_1_4,
-		source_literals::float_1_6,
-		source_literals::float_1_8,
+		source_literals::FLOAT_1_2,
+		FLOAT_1_4,
+		source_literals::FLOAT_1_6,
+		source_literals::FLOAT_1_8,
 	];
 	let mut v = f64::from(score);
 	let k = (difficulty as u32).wrapping_sub(1);
 	if k == 6 {
 		v += v;
 	} else if k > 6 {
-		v *= f64::from(source_literals::float_0_6);
+		v *= f64::from(source_literals::FLOAT_0_6);
 	} else if k != 1 {
 		v *= f64::from(factors[k as usize]);
 	}
@@ -150,14 +150,14 @@ fn civilization_noun(cx: &mut Cx<'_>, i: i32) -> Vec<u8> {
 
 // Game::flags under which a player's score is its victory points [guess:
 // victory point scoring's].
-const victory_point_flags: u32 = 0x26000;
+const VICTORY_POINT_FLAGS: u32 = 0x26000;
 
 impl CampaignEntry {
 	/// An entry's scalar deleting destructor, slot 0 of its vtable: its
 	/// DataIO's destructor. The vector's entries are freed with its block.
 	pub fn delete_this(&mut self, flags: u32) {
 		let _ = flags;
-		self.io.vtable = vtable!(dataio_vtable);
+		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 
 	/// An entry's read (DataIO::read_slot, slot 0xc) from `bytes`: its
@@ -169,14 +169,14 @@ impl CampaignEntry {
 			&mut io,
 			BlockOwner::Frame,
 			self,
-			&campaign_entry_version,
+			&CAMPAIGN_ENTRY_VERSION,
 			bytes,
 		);
 		n = n.wrapping_add(read_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			self,
-			&campaign_entry_fields,
+			&CAMPAIGN_ENTRY_FIELDS,
 			rest(bytes, n),
 		));
 		if self.version >= 1 {
@@ -184,7 +184,7 @@ impl CampaignEntry {
 				&mut io,
 				BlockOwner::Frame,
 				self,
-				&campaign_entry_names,
+				&CAMPAIGN_ENTRY_NAMES,
 				rest(bytes, n),
 			));
 		}
@@ -201,34 +201,34 @@ impl CampaignRecord {
 	pub fn construct(cx: &mut Cx<'_>) {
 		let record = &mut cx.gs.campaign_record;
 		record.io = crate::engine::dataio::DataIOBase::new();
-		record.io.vtable = vtable!(campaign_record_vtable);
+		record.io.vtable = vtable!(CAMPAIGN_RECORD_VTABLE);
 		record.entries = CampaignEntries::new();
 		{
 			let mut fill = CampaignEntry::new();
-			fill.set_fourcc(str_gmrc);
-			record.entries.resize(CampaignEntries::least, &fill);
+			fill.set_fourcc(STR_GMRC);
+			record.entries.resize(CampaignEntries::LEAST, &fill);
 		}
 		let mut mapped = MappedFile::new();
 		if cx.gs.campaign_labels_loaded == 0 {
-			let mut reader = TextReader::with_size(label_size);
+			let mut reader = TextReader::with_size(LABEL_SIZE);
 			let labels = cx.es.labels_file.get();
 			let path = resolve_before_scenario(cx, labels, true).to_vec();
 			let missing = reader.open(
 				cx.es,
 				Some(&path),
-				Some(source_literals::str_campaign_record),
+				Some(source_literals::STR_CAMPAIGN_RECORD),
 			);
 			if !missing {
 				// lstrcpynA's: at most 0x103 bytes and a NUL. A line past the
 				// file's end (read_line's null) leaves the label as it was,
 				// as lstrcpynA's exception handler leaves it ("Campaign
 				// labels past the labels' end").
-				for i in 0..label_count as usize {
+				for i in 0..LABEL_COUNT as usize {
 					let Some(line) = reader.read_line() else {
 						continue;
 					};
 					let line = cstr::view(line).to_vec();
-					let n = line.len().min(label_size as usize - 1);
+					let n = line.len().min(LABEL_SIZE as usize - 1);
 					cx.gs.campaign_labels[i].assign(&line[..n]);
 				}
 			}
@@ -237,10 +237,10 @@ impl CampaignRecord {
 			cx.gs.campaign_labels_loaded = 1;
 		}
 		let record = &mut cx.gs.campaign_record;
-		record.io.fourcc = record_code(source_literals::str_cmrc, true);
+		record.io.fourcc = record_code(source_literals::STR_CMRC, true);
 		let last = record.entries.first.len();
 		record.entries.erase(0, last);
-		resize(record, CampaignEntries::least as i32, &CampaignEntry::new());
+		resize(record, CampaignEntries::LEAST as i32, &CampaignEntry::new());
 		record.unknown_1c = 0;
 		record.count = 0;
 		if mapped
@@ -259,9 +259,9 @@ impl CampaignRecord {
 	/// campaign's, not won yet, and the file written after each. Whether it
 	/// added any. The pattern is built in the game's temporary string.
 	pub fn create(cx: &mut Cx<'_>) -> bool {
-		let mut pattern = cstr::view(&str_conquests_folder).to_vec();
-		pattern.extend_from_slice(str_any_extension);
-		pattern.extend_from_slice(str_scenario_extensions_2);
+		let mut pattern = cstr::view(&STR_CONQUESTS_FOLDER).to_vec();
+		pattern.extend_from_slice(STR_ANY_EXTENSION);
+		pattern.extend_from_slice(STR_SCENARIO_EXTENSIONS_2);
 		cx.es.temp_str.assign(&pattern);
 		let Ok(found) = civ3_io::file::find(cx.es.temp_str.view()) else {
 			return false;
@@ -287,10 +287,10 @@ impl CampaignRecord {
 			};
 			e.name.assign(stem);
 			let entry_name = e.name_text();
-			let campaign = (first_campaign..first_campaign + campaigns)
+			let campaign = (FIRST_CAMPAIGN..FIRST_CAMPAIGN + CAMPAIGNS)
 				.any(|i| entry_name.starts_with(cx.gs.campaign_labels[i as usize].view()));
 			if campaign {
-				e.score = CampaignEntry::no_score;
+				e.score = CampaignEntry::NO_SCORE;
 				e.campaign = 1;
 				let record = &mut cx.gs.campaign_record;
 				if record.size() <= record.count {
@@ -316,7 +316,7 @@ impl CampaignRecord {
 		let last = record.entries.first.len();
 		let kept = campaign_entries_copy(&[], &mut record.entries.first);
 		record.entries.destroy(kept, last);
-		resize(record, CampaignEntries::least as i32, &CampaignEntry::new());
+		resize(record, CampaignEntries::LEAST as i32, &CampaignEntry::new());
 		record.unknown_1c = 0;
 		record.count = 0;
 		read_or_create(cx, &mut mapped);
@@ -340,7 +340,7 @@ impl CampaignRecord {
 		race: i32,
 	) -> bool {
 		let mut won = CampaignEntry::new();
-		won.set_fourcc(str_gmrc);
+		won.set_fourcc(STR_GMRC);
 		won.campaign = campaign;
 		won.name.assign(name);
 		won.civilization = civilization;
@@ -439,8 +439,8 @@ pub fn score(score: i32, difficulty: i32) -> i32 {
 /// null stream.
 pub fn scores_write(cx: &mut Cx<'_>, victory: i32, won: i32) {
 	let f = fopen(
-		source_literals::str_high_scores,
-		source_literals::str_append,
+		source_literals::STR_HIGH_SCORES,
+		source_literals::STR_APPEND,
 	);
 	let id = cx.ui.screen_player();
 	let mut name = Player::leader_name(cx, id);
@@ -452,13 +452,13 @@ pub fn scores_write(cx: &mut Cx<'_>, victory: i32, won: i32) {
 	let mut buffer = FixedString::<0x100>::new();
 	buffer.assign(&name);
 	let p = &cx.gs.players[id as usize];
-	let score = if cx.gs.game.flags & victory_point_flags != 0 {
+	let score = if cx.gs.game.flags & VICTORY_POINT_FLAGS != 0 {
 		p.victory_points[0]
 	} else {
 		ftol(f64::from(p.score.get()))
 	};
 	let line = sprintf(
-		source_literals::str_high_score_format,
+		source_literals::STR_HIGH_SCORE_FORMAT,
 		&[
 			Arg::from(buffer.view()),
 			Arg::from(p.race),

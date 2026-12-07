@@ -46,7 +46,7 @@ impl ControlList {
 	/// arena, of its class.
 	pub fn new() -> Self {
 		Self {
-			vtable: civ3_base::vtable!(control_list_vtable),
+			vtable: civ3_base::vtable!(CONTROL_LIST_VTABLE),
 			first: None,
 			cursor: None,
 			count: 0,
@@ -137,12 +137,12 @@ impl Window {
 	/// The window's hooks constructed: copied from the defaults
 	/// (`WindowHooks::WindowHooks`, and its destructor's the same).
 	pub fn construct_hooks(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(window_hooks_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WINDOW_HOOKS_VTABLE);
 		Window::reset_hooks(cx, id);
 	}
 
 	pub fn destruct_hooks(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(window_hooks_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WINDOW_HOOKS_VTABLE);
 		Window::reset_hooks(cx, id);
 	}
 
@@ -242,7 +242,7 @@ impl Window {
 			dispatch::open(cx, window, 0);
 		}
 		message_pump::game_prepare_screens(cx);
-		civ3_window::input::set_cursor(cursor_arrow);
+		civ3_window::input::set_cursor(CURSOR_ARROW);
 		if flags & 2 != 0 {
 			return 0;
 		}
@@ -264,7 +264,7 @@ impl Window {
 }
 
 /// IDC_ARROW, the system cursor the modal loop shows.
-const cursor_arrow: u32 = 32512;
+const CURSOR_ARROW: u32 = 32512;
 
 impl Window {
 	/// `child` made the window's front child, or its back one where it

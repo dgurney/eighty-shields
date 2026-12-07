@@ -35,10 +35,10 @@ use crate::state::{InterfaceState, UiCx};
 use crate::victory_status::VictoryStatus;
 
 /// The prefix of a child's lines of results on its output.
-const result_prefix: &str = "screens-check: ";
+const RESULT_PREFIX: &str = "screens-check: ";
 
 /// The variable that tells a child which check it runs.
-const child_variable: &str = "CIV3R_SCREENS_CHILD_CHECK";
+const CHILD_VARIABLE: &str = "CIV3R_SCREENS_CHILD_CHECK";
 
 struct Fnv(u64);
 
@@ -98,7 +98,7 @@ fn sprite_size(cx: &UiCx<'_>, sprite: civ3_engine::flc::SpriteRef) -> String {
 fn run_in_child(test: &str, name: &str, expected: &str) {
 	let output = std::process::Command::new(std::env::current_exe().unwrap())
 		.args(["--exact", test, "--nocapture", "--test-threads=1"])
-		.env(child_variable, name)
+		.env(CHILD_VARIABLE, name)
 		.env("CIV3R_DETERMINISTIC", "1")
 		.env("SDL_VIDEO_DRIVER", "offscreen")
 		.env("SDL_AUDIO_DRIVER", "dummy")
@@ -116,8 +116,8 @@ fn run_in_child(test: &str, name: &str, expected: &str) {
 		// libtest's line of the test's name runs on into the child's first
 		// line.
 		.filter_map(|line| {
-			line.find(result_prefix)
-				.map(|at| line[at + result_prefix.len()..].to_string())
+			line.find(RESULT_PREFIX)
+				.map(|at| line[at + RESULT_PREFIX.len()..].to_string())
 		})
 		.collect();
 	let want: Vec<&str> = expected.lines().collect();
@@ -302,7 +302,7 @@ fn list_digest(cx: &UiCx<'_>, first: Option<HighScoreRef>) -> String {
 /// A HighScores.cv3 of edge cases: names with '_' and the German letters,
 /// equal scores, a loss and a win, races of several civilizations, a word
 /// alone, and a last line without its numbers' end.
-const high_scores: &[u8] = b"Abraham_Lincoln 2 1200 3 1 1\n\
+const HIGH_SCORES: &[u8] = b"Abraham_Lincoln 2 1200 3 1 1\n\
 M\xfcller 5 1200 1 2 0\n\
 Zed 2 50 4 0 1\n\
 \xdfa 7 1200 1 2 0\n\
@@ -330,7 +330,7 @@ fn saves(out: &mut String) {
 			b"[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n",
 		)
 		.unwrap();
-		std::fs::write(conquests.join("HighScores.cv3"), high_scores).unwrap();
+		std::fs::write(conquests.join("HighScores.cv3"), HIGH_SCORES).unwrap();
 		std::fs::copy(repo_saves.join(file), folder.join("test.SAV")).unwrap();
 		let _files = crate::testing::files(
 			install.clone(),
@@ -340,7 +340,7 @@ fn saves(out: &mut String) {
 		let mut session = civ3_game::testing::load::Session::start();
 		assert_eq!(
 			session.load(b"Saves\\RuleTest\\test.SAV"),
-			civ3_game::save::load::loaded,
+			civ3_game::save::load::LOADED,
 			"{file}"
 		);
 		let me = civ3_game::interface::Interface::screen_player(&session.ui);
@@ -475,11 +475,11 @@ fn saves(out: &mut String) {
 			while let Some(t) = turn {
 				let next = cx.gs.history.turns[t].next;
 				let key = match next {
-					Some(n) if axis == VictoryStatus::turns => cx.gs.history.turns[n].turn,
+					Some(n) if axis == VictoryStatus::TURNS => cx.gs.history.turns[n].turn,
 					Some(n) => cx.gs.history.turns[n].year,
 					None => {
 						let t = &cx.gs.history.turns[t];
-						if axis == VictoryStatus::turns {
+						if axis == VictoryStatus::TURNS {
 							t.turn
 						} else {
 							t.year
@@ -522,7 +522,7 @@ fn child(name: &str) {
 		_ => panic!("no check {name}"),
 	}
 	for line in out.lines() {
-		println!("{result_prefix}{line}");
+		println!("{RESULT_PREFIX}{line}");
 	}
 }
 
@@ -531,7 +531,7 @@ fn front_end_checks() {
 	if std::env::var_os("CIV3_DIR").is_none() {
 		return;
 	}
-	if let Some(name) = std::env::var_os(child_variable) {
+	if let Some(name) = std::env::var_os(CHILD_VARIABLE) {
 		return child(&name.to_string_lossy());
 	}
 	run_in_child(
@@ -546,7 +546,7 @@ fn end_screen_checks() {
 	if std::env::var_os("CIV3_DIR").is_none() {
 		return;
 	}
-	if let Some(name) = std::env::var_os(child_variable) {
+	if let Some(name) = std::env::var_os(CHILD_VARIABLE) {
 		return child(&name.to_string_lossy());
 	}
 	run_in_child(

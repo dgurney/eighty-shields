@@ -24,11 +24,11 @@ use crate::source_literals as ui_literals;
 use crate::state::UiCx;
 use civ3_base::literals::source as literals;
 
-civ3_base::string!(str_advice_deal_accept = b"DIPLOADVICETRADE_DEAL_ACCEPT");
-civ3_base::string!(str_advice_deal_neutral_reject = b"DIPLOADVICETRADE_DEAL_NEUTRALREJECT");
-civ3_base::string!(str_advice_deal_strong_reject = b"DIPLOADVICETRADE_DEAL_STRONGREJECT");
-const str_advice_deal_total_reject: &[u8] = b"DIPLOADVICETRADE_DEAL_TOTALREJECT";
-civ3_base::string!(str_advice_deal_weak_reject = b"DIPLOADVICETRADE_DEAL_WEAKREJECT");
+civ3_base::string!(STR_ADVICE_DEAL_ACCEPT = b"DIPLOADVICETRADE_DEAL_ACCEPT");
+civ3_base::string!(STR_ADVICE_DEAL_NEUTRAL_REJECT = b"DIPLOADVICETRADE_DEAL_NEUTRALREJECT");
+civ3_base::string!(STR_ADVICE_DEAL_STRONG_REJECT = b"DIPLOADVICETRADE_DEAL_STRONGREJECT");
+const STR_ADVICE_DEAL_TOTAL_REJECT: &[u8] = b"DIPLOADVICETRADE_DEAL_TOTALREJECT";
+civ3_base::string!(STR_ADVICE_DEAL_WEAK_REJECT = b"DIPLOADVICETRADE_DEAL_WEAKREJECT");
 
 /// The AI's answer to the offers on the table (Player::consider_trade's
 /// slot 0x94, as the screen asks it: no random adjustment, by its
@@ -81,7 +81,7 @@ impl DiplomacyForm {
 		let me = cx.ui.screen_player();
 		let other = form(cx, id).other;
 		let script =
-			Scenario::resolve(&mut cx.rules(), ui_literals::str_diplomacy_file, true).to_vec();
+			Scenario::resolve(&mut cx.rules(), ui_literals::STR_DIPLOMACY_FILE, true).to_vec();
 		if text_open(cx.es, Some(&script), Some(section.view())) {
 			return;
 		}
@@ -179,7 +179,7 @@ impl DiplomacyForm {
 			cx.gs.game.debug_bits &= !0xc;
 		}
 		if cx.gs.game.debug_bits & 4 != 0 {
-			cx.es.temp_str.append(literals::str_space.get());
+			cx.es.temp_str.append(literals::STR_SPACE.get());
 			cx.es.temp_str.append(section.view());
 		}
 	}
@@ -289,10 +289,10 @@ impl DiplomacyForm {
 		let answer = consider_trade(cx, id, &mut shortfall, &mut third);
 		let into = WordAt::Trade;
 		let section = match answer {
-			0x24 => Some(str_advice_deal_accept),
-			0x25 => Some(str_advice_deal_weak_reject),
-			0x26 => Some(str_advice_deal_neutral_reject),
-			0x27 => Some(str_advice_deal_strong_reject),
+			0x24 => Some(STR_ADVICE_DEAL_ACCEPT),
+			0x25 => Some(STR_ADVICE_DEAL_WEAK_REJECT),
+			0x26 => Some(STR_ADVICE_DEAL_NEUTRAL_REJECT),
+			0x27 => Some(STR_ADVICE_DEAL_STRONG_REJECT),
 			_ => None,
 		};
 		match section {
@@ -306,7 +306,7 @@ impl DiplomacyForm {
 					&mut value_at,
 				);
 			}
-			None => advisor_say_skipping(cx, str_advice_deal_total_reject, into),
+			None => advisor_say_skipping(cx, STR_ADVICE_DEAL_TOTAL_REJECT, into),
 		}
 		let f = form_mut(cx, id);
 		f.advice_stays = 1;

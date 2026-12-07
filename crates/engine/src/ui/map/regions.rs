@@ -224,7 +224,7 @@ pub fn region_map_hover<C>(
 			reset_timer(cx);
 			let timer = &mut map(cx).timer;
 			timer.configure_method_fields(
-				Some(TimerMethod::region_map_timer),
+				Some(TimerMethod::RegionMapTimer),
 				Word::Integer(i as u32),
 				map_word,
 				delay,
@@ -254,7 +254,7 @@ impl RegionEntry {
 	/// The constructor: no tooltip.
 	pub fn new() -> Self {
 		RegionEntry {
-			vtable: RegionEntry::class_vtable,
+			vtable: RegionEntry::CLASS_VTABLE,
 			tooltip: None,
 			..RegionEntry::default()
 		}
@@ -271,7 +271,7 @@ impl RegionMap {
 	/// (`region_map_initialize`).
 	pub fn new(graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) -> Self {
 		let mut map = RegionMap {
-			vtable: RegionMap::class_vtable,
+			vtable: RegionMap::CLASS_VTABLE,
 			timer: EngineTimer::new(),
 			..RegionMap::default()
 		};

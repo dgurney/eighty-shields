@@ -13,7 +13,7 @@
 //! The start-up's folders go through the C runtime's _mkdir, which is the
 //! platform's (`civ3_base::crt`).
 
-use civ3_base::literals::source::str_version_txt;
+use civ3_base::literals::source::STR_VERSION_TXT;
 use civ3_engine::engine_statics::language_set;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::text::text_fields::{text_close, text_read_number};
@@ -24,11 +24,11 @@ use crate::scenario::Scenario;
 use crate::state::Cx;
 
 mod source_literals {
-	pub const str_language: &[u8] = b"Language";
-	pub const str_language_key: &[u8] = b"LANGUAGE";
-	civ3_base::string!(pub str_saves = b"Saves");
-	civ3_base::string!(pub str_saves_auto = b"Saves\\Auto");
-	civ3_base::string!(pub str_scenarios_folder = b"Scenarios");
+	pub const STR_LANGUAGE: &[u8] = b"Language";
+	pub const STR_LANGUAGE_KEY: &[u8] = b"LANGUAGE";
+	civ3_base::string!(pub STR_SAVES = b"Saves");
+	civ3_base::string!(pub STR_SAVES_AUTO = b"Saves\\Auto");
+	civ3_base::string!(pub STR_SCENARIOS_FOLDER = b"Scenarios");
 }
 use source_literals::*;
 
@@ -44,16 +44,16 @@ pub fn min_install() -> bool {
 /// explosions' palette, and the interface's start-up (its fonts). true where
 /// the labels cannot be read.
 pub fn startup_init(cx: &mut Cx<'_>) -> bool {
-	for folder in [str_saves, str_saves_auto, str_scenarios_folder] {
+	for folder in [STR_SAVES, STR_SAVES_AUTO, STR_SCENARIOS_FOLDER] {
 		let _ = civ3_io::file::make_directory(folder.get());
 	}
 	cx.gs.no_game_running = 1;
-	let version = Scenario::resolve(cx, str_version_txt, true).to_vec();
-	text_open(cx.es, Some(&version), Some(str_language_key));
+	let version = Scenario::resolve(cx, STR_VERSION_TXT, true).to_vec();
+	text_open(cx.es, Some(&version), Some(STR_LANGUAGE_KEY));
 	text_read_line(cx.es);
 	let language = text_read_number(cx.es);
 	text_close(cx.es);
-	let language = prefs::read_int(cx, str_language, language as i32, 0);
+	let language = prefs::read_int(cx, STR_LANGUAGE, language as i32, 0);
 	language_set(cx.es, language as u32);
 	if labels_load(cx) {
 		return true;

@@ -15,9 +15,9 @@ use civ3_jgl::surface::{Surface as JglSurface, SurfaceRef as JglSurfaceRef};
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
-const width: i32 = 7;
-const height: i32 = 5;
-const digits: &[u8; 16] = b"0123456789abcdef";
+const WIDTH: i32 = 7;
+const HEIGHT: i32 = 5;
+const DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 /// jgl's state with graphsy's global palette holder, which jgl's draws of
 /// palette indices read where a surface or sprite has no palette of its
@@ -67,14 +67,14 @@ fn pixels(es: &EngineState, surface: JglSurfaceRef) -> String {
 	let pitch = es.jgl_state.surfaces[surface].get_pitch() as usize;
 	let indices = surface_bytes(es, surface);
 	let mut result = String::new();
-	for y in 0..height as usize {
+	for y in 0..HEIGHT as usize {
 		if y != 0 {
 			result.push('/');
 		}
-		for x in 0..width as usize {
+		for x in 0..WIDTH as usize {
 			let index = indices[y * pitch + x];
-			result.push(digits[usize::from(index >> 4)] as char);
-			result.push(digits[usize::from(index & 15)] as char);
+			result.push(DIGITS[usize::from(index >> 4)] as char);
+			result.push(DIGITS[usize::from(index & 15)] as char);
 		}
 	}
 	result
@@ -121,9 +121,9 @@ fn test_indexed_surface(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let src = test_surface(&mut h.es);
 	let dst = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, src, width, height, 8, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, src, WIDTH, HEIGHT, 8, 0) == 0;
 	h.require(ok, "Graphsy created the source DIB");
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, dst, width, height, 8, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, dst, WIDTH, HEIGHT, 8, 0) == 0;
 	h.require(ok, "Graphsy created the destination DIB");
 	let snapshot = |h: &mut Harness, function: &str, address: &str, name: &str| {
 		let r = Record::new().add("pixels", pixels(&h.es, dst));
@@ -187,11 +187,11 @@ fn test_indexed_surface(h: &mut Harness) {
 	fill(h, src, 5);
 	let ok = set_clip(h, None) == 0;
 	h.require(ok, "The original clip is restored");
-	for columns in 4..=width {
+	for columns in 4..=WIDTH {
 		fill(h, dst, 20);
-		line(h, 2, 0, 2, height - 1, 9);
+		line(h, 2, 0, 2, HEIGHT - 1, 9);
 		let drawn = with_jgl(&mut h.es, |jgl, global| {
-			JglSurface::draw_behind(jgl, src, dst, 0, 0, 0, 0, columns, height, 20, global)
+			JglSurface::draw_behind(jgl, src, dst, 0, 0, 0, 0, columns, HEIGHT, 20, global)
 		});
 		let r = Record::new()
 			.add("status", drawn)
@@ -268,7 +268,7 @@ fn test_sprite_copy_and_blit(h: &mut Harness) {
 	h.check_in("sprite_object_copy", "0x10009eb0", "replace_image", r);
 
 	let surface = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, width, height, 8, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, WIDTH, HEIGHT, 8, 0) == 0;
 	h.require(ok, "Graphsy created the indexed target DIB");
 	// The direct blit keeps index 0xfe and leaves 0xff transparent
 	// (0x10036210). A negative left edge also clips a column of each row.
@@ -440,9 +440,9 @@ fn test_rgb555_sprite(h: &mut Harness) {
 	});
 	// The shade table uses byte offset (source << 16) | target (0x1000a740).
 	// The destination clips the sprite to its two initialized source pixels.
-	const shade_one_over_zero: usize = (1 << 16) / std::mem::size_of::<u16>();
-	let mut shades = vec![0u16; shade_one_over_zero + 1];
-	shades[shade_one_over_zero] = 0x1234;
+	const SHADE_ONE_OVER_ZERO: usize = (1 << 16) / std::mem::size_of::<u16>();
+	let mut shades = vec![0u16; SHADE_ONE_OVER_ZERO + 1];
+	shades[SHADE_ONE_OVER_ZERO] = 0x1234;
 	let shaded = with_jgl(&mut h.es, |jgl, global| {
 		JglSprite::do_draw_shaded(jgl, sprite, Some(surface), 0, 0, &shades, None, global)
 	});
@@ -509,15 +509,15 @@ fn end_drawing_surface(h: &mut Harness, mut surface: Surface) {
 /// hex digits each, its rows parted by '/'.
 fn drawing_pixels(es: &mut EngineState, surface: &mut Surface, bits: u32) -> String {
 	let mut result = String::new();
-	for y in 0..height as u32 {
+	for y in 0..HEIGHT as u32 {
 		if y != 0 {
 			result.push('/');
 		}
-		for x in 0..width as u32 {
+		for x in 0..WIDTH as u32 {
 			let pixel = surface.get_pixel(es, x, y);
 			let mut shift = bits;
 			while shift != 0 {
-				result.push(digits[((pixel >> (shift - 4)) & 15) as usize] as char);
+				result.push(DIGITS[((pixel >> (shift - 4)) & 15) as usize] as char);
 				shift -= 4;
 			}
 		}
@@ -535,10 +535,10 @@ fn test_dotted_frames(h: &mut Harness) {
 	};
 	for bits in [8u32, 16] {
 		let mut surface = drawing_surface(h);
-		let created = surface.create(&mut h.ui_cx(), width as u32, height as u32, bits);
+		let created = surface.create(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, bits);
 		h.require(created == 0, "Civ3 created the drawing surface");
 		let es = &mut *h.es;
-		surface.fill(es, 0, 0, width as u32, height as u32, 0);
+		surface.fill(es, 0, 0, WIDTH as u32, HEIGHT as u32, 0);
 		// A radio-list row calls the rectangle wrapper at 0x00600b00,
 		// whose frame dispatches dotted horizontal and vertical lines.
 		let status = surface.draw_dotted_frame_rect(es, Some(&rectangle), 0x2a);
@@ -553,14 +553,14 @@ fn test_dotted_frames(h: &mut Harness) {
 fn test_engine_clip(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let mut surface = drawing_surface(h);
-	let created = surface.create(&mut h.ui_cx(), width as u32, height as u32, 8);
+	let created = surface.create(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, 8);
 	h.require(created == 0, "Civ3 created the indexed drawing surface");
 	let es = &mut *h.es;
 	surface.clear(es, 1);
 	// The Foreign Advisor sets a clip by origin and size (0x005fcad0).
 	// Filling a larger rectangle preserves the pixels immediately outside.
 	let clipped = surface.set_clip_size(es, 1, 1, 4, 2);
-	let filled = surface.fill(es, 0, 0, width as u32, height as u32, 2);
+	let filled = surface.fill(es, 0, 0, WIDTH as u32, HEIGHT as u32, 2);
 	let r = Record::new()
 		.add("clip_status", clipped)
 		.add("fill_status", filled)
@@ -574,14 +574,14 @@ fn test_engine_keyed_copy(h: &mut Harness) {
 	let mut src = drawing_surface(h);
 	let mut dst = drawing_surface(h);
 	let made = src.create(&mut h.ui_cx(), 2, 2, 16) == 0
-		&& dst.create(&mut h.ui_cx(), width as u32, height as u32, 16) == 0;
+		&& dst.create(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, 16) == 0;
 	h.require(
 		made,
 		"Civ3 created the source and destination RGB555 surfaces",
 	);
 	let es = &mut *h.es;
 	src.fill(es, 0, 0, 2, 2, 0);
-	dst.fill(es, 0, 0, width as u32, height as u32, 0x21);
+	dst.fill(es, 0, 0, WIDTH as u32, HEIGHT as u32, 0x21);
 	src.fill(es, 1, 1, 1, 1, 0x3e0);
 	// Sprite::draw_keyed forwards its temporary surface through this
 	// entry (0x005f8570). Graphsy's keyed slot returns status 24.
@@ -617,23 +617,23 @@ fn test_popup_picture_size(h: &mut Harness) {
 
 fn test_fli_and_black_chunks(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	const w: u32 = 4;
-	const hgt: u32 = 2;
+	const W: u32 = 4;
+	const HGT: u32 = 2;
 	let es = &mut *h.es;
 	let flc = es.flcs.insert(Flc::new());
 	// The FLC's player base, whose sprite the chunks decode into, lent to
 	// the decoder as the original passes the FLC as its own player.
 	let mut player = std::mem::take(&mut es.flcs[flc].player);
-	let made = player.sprite.create8(es, w, hgt);
+	let made = player.sprite.create8(es, W, HGT);
 	let drawable = drawing_sprite(&player.sprite).filter(|&d| {
 		let d = &es.jgl_state.sprites[d];
-		d.get_width() == w && d.get_height() == hgt && d.get_pitch() == w
+		d.get_width() == W && d.get_height() == HGT && d.get_pitch() == W
 	});
 	if let Some(d) = drawable {
 		let pixels = es.jgl_state.sprites[d]
 			.heap_pixels_mut()
 			.expect("the sprite has its pixels");
-		for (i, p) in pixels.iter_mut().take((w * hgt) as usize).enumerate() {
+		for (i, p) in pixels.iter_mut().take((W * HGT) as usize).enumerate() {
 			*p = i as u8 + 1;
 		}
 	}
@@ -643,9 +643,9 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 			.heap_pixels()
 			.expect("the sprite has its pixels");
 		let mut result = String::new();
-		for &p in &pixels[..(w * hgt) as usize] {
-			result.push(digits[usize::from(p >> 4)] as char);
-			result.push(digits[usize::from(p & 15)] as char);
+		for &p in &pixels[..(W * HGT) as usize] {
+			result.push(DIGITS[usize::from(p >> 4)] as char);
+			result.push(DIGITS[usize::from(p & 15)] as char);
 		}
 		result
 	};
@@ -654,7 +654,7 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	// pixel and repeats colour 9 four times.
 	let mut line = Vec::new();
 	line.extend_from_slice(&14u32.to_le_bytes());
-	line.extend_from_slice(&FlcChunk::delta_fli.to_le_bytes());
+	line.extend_from_slice(&FlcChunk::DELTA_FLI.to_le_bytes());
 	line.extend_from_slice(&0u16.to_le_bytes());
 	line.extend_from_slice(&1u16.to_le_bytes());
 	line.extend_from_slice(&[1, 0, (-4i8) as u8, 9]);
@@ -666,8 +666,8 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 
 	// A black chunk has only its header. The original BLACK handler
 	// clears the sprite that the animation would otherwise keep.
-	line[..4].copy_from_slice(&FlcChunk::data.to_le_bytes());
-	line[4..6].copy_from_slice(&FlcChunk::black.to_le_bytes());
+	line[..4].copy_from_slice(&FlcChunk::DATA.to_le_bytes());
+	line[4..6].copy_from_slice(&FlcChunk::BLACK.to_le_bytes());
 	es.flcs[flc].data = Some(FlcData::Copy(line));
 	let black = drawable.map(|_| Flc::chunk(es, flc, ByteAt(0), &mut player, None));
 	let cleared = drawable.map(|_| indices(es));

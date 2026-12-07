@@ -19,9 +19,9 @@ use crate::picker::{Picker, PickerClass, PickerRef};
 use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
-const str_improvement_complete: &[u8] = b"IMPROVEMENT_COMPLETE";
+const STR_IMPROVEMENT_COMPLETE: &[u8] = b"IMPROVEMENT_COMPLETE";
 
-const none: u32 = 0xFFFFFFFF;
+const NONE: u32 = 0xFFFFFFFF;
 
 /// A Civilopedia's picker made (`make_owned_window`'s zero-filled storage
 /// and its constructor: the picker's, then its vtable).
@@ -70,7 +70,7 @@ pub fn production_done_popup(
 	r#type: i32,
 	id: i32,
 ) -> BuildChoice {
-	const unit_link: i32 = 9;
+	const UNIT_LINK: i32 = 9;
 
 	let picker = make_picker(cx);
 	if let Some(old) = cx.ui.production_done_picker.replace(picker) {
@@ -87,9 +87,9 @@ pub fn production_done_popup(
 	let government = cx.gs.players[own as usize].government;
 	let gender = Player::leader_gender(cx.gs, i32::from(own));
 	let title = leader_title(&mut cx.rules(), government, gender).to_vec();
-	text_param_string(cx.es, 0, &title, none as i32, none as i32);
+	text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 	let name = cx.gs.cities[city].name.view().to_vec();
-	text_param_string(cx.es, 1, &name, none as i32, none as i32);
+	text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 	let pedia = cx.ui.civilopedia.id;
 	let link = |cx: &mut UiCx<'_>, t: i32, k: i32| Civilopedia::linked_entry(cx.ui, pedia, t, k);
 	let improvement_link = |cx: &mut UiCx<'_>, b: i32| {
@@ -97,24 +97,24 @@ pub fn production_done_popup(
 		link(cx, b, kind)
 	};
 	let unit_name =
-		(r#type == City::unit).then(|| scenario::unit_type(cx.gs, id).name.view().to_vec());
-	if r#type == City::improvement {
+		(r#type == City::UNIT).then(|| scenario::unit_type(cx.gs, id).name.view().to_vec());
+	if r#type == City::IMPROVEMENT {
 		let name = scenario::building(cx.gs, id).name.view().to_vec();
 		let target = improvement_link(cx, id);
 		text_param_link(cx.es, 0, &name, target);
-	} else if r#type == City::unit {
-		let target = link(cx, id, unit_link);
+	} else if r#type == City::UNIT {
+		let target = link(cx, id, UNIT_LINK);
 		text_param_link(cx.es, 0, &unit_name.unwrap_or_default(), target);
 	}
 	let (next_type, next) = {
 		let c = &cx.gs.cities[city];
 		(c.order.r#type, c.order.id)
 	};
-	if next_type == City::improvement {
+	if next_type == City::IMPROVEMENT {
 		let target = improvement_link(cx, next);
 		text_param_list(cx.es, 0, Some(picker), target);
-	} else if next_type == City::unit {
-		let target = link(cx, next, unit_link);
+	} else if next_type == City::UNIT {
+		let target = link(cx, next, UNIT_LINK);
 		text_param_list(cx.es, 0, Some(picker), target);
 	}
 	scroll_bar_defaults_large(cx);
@@ -123,7 +123,7 @@ pub fn production_done_popup(
 		cx,
 		popup,
 		&script,
-		str_improvement_complete,
+		STR_IMPROVEMENT_COMPLETE,
 		-1,
 		None,
 		0,
@@ -138,10 +138,10 @@ pub fn production_done_popup(
 		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 = if count == 0 { icon } else { None };
 		crate::controls::choice_grid::popup_picture_set(cx, grid, icon, None, 0);
 	};
-	if r#type == City::improvement {
+	if r#type == City::IMPROVEMENT {
 		let icon = crate::interface_art::ImprovementArt::load_icon(cx, id, i32::from(own), false);
 		picture(cx, Some(icon));
-	} else if r#type == City::unit {
+	} else if r#type == City::UNIT {
 		let index = icon_index(&mut cx.rules(), id, i32::from(own), 0);
 		let icon = crate::city::city_form_methods::unit_icon(cx, index);
 		picture(cx, icon);
@@ -157,10 +157,10 @@ pub fn production_done_popup(
 	let kind = Civilopedia::link_kind(cx, pedia, chosen);
 	BuildChoice {
 		answer: shown as i32,
-		r#type: if kind == unit_link {
-			City::unit
+		r#type: if kind == UNIT_LINK {
+			City::UNIT
 		} else {
-			City::improvement
+			City::IMPROVEMENT
 		},
 		id: record,
 	}

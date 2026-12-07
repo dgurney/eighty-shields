@@ -12,11 +12,11 @@ use crate::engine::form::SurfaceAt;
 use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
-const build_city: u32 = 0x20000002;
+const BUILD_CITY: u32 = 0x20000002;
 
 // Center tile + 8 inner ring + 12 outer ring.
-const site_tiles: i32 = 21;
-const near_tiles: i32 = 9;
+const SITE_TILES: i32 = 21;
+const NEAR_TILES: i32 = 9;
 
 /// Negated sign of a non-zero offset (-v / |v|). The site's offsets past
 /// the eight neighbours (9 to 20) lie off the diamond's corners, so neither
@@ -54,7 +54,7 @@ impl MainScreen {
 		let (mut dx, mut dy) = (0, 0);
 		let (mut point_x, mut point_y) = (0, 0);
 		let (mut x, mut y) = (-1, -1);
-		if Unit::can_perform_command(&mut cx.rules(), unit, build_city) {
+		if Unit::can_perform_command(&mut cx.rules(), unit, BUILD_CITY) {
 			let s = cx.ui.windows.part::<MainScreen>(id);
 			let (tx, ty) = (s.drag[2], s.drag[3]);
 			if !cx.gs.scenario.map.in_bounds(tx, ty) {
@@ -99,10 +99,10 @@ impl MainScreen {
 					                claimant: i32,
 					                dx: i32,
 					                dy: i32| {
-						if n < near_tiles {
+						if n < NEAR_TILES {
 							return claimant == owner || claimant == 0;
 						}
-						if n >= site_tiles {
+						if n >= SITE_TILES {
 							return false;
 						}
 						let t = cx.gs.scenario.map.tile_at(cx.gs, tx, ty);
@@ -112,7 +112,7 @@ impl MainScreen {
 						let hole = neighbor_index_of_offset(away(dx), away(dy), 9);
 						Map::hole_owner(cx.gs, tx, ty, hole, owner) == owner
 					};
-					for k in 0..site_tiles {
+					for k in 0..SITE_TILES {
 						neighbor_offset(k, &mut dx, &mut dy);
 						let map = &cx.gs.scenario.map;
 						let nx = map.wrap_x(dx + x);
@@ -125,8 +125,8 @@ impl MainScreen {
 						}
 						for j in 0..4 {
 							let map = &cx.gs.scenario.map;
-							let mx = map.wrap_x(literals::diagonal_dx.get()[j] + nx);
-							let my = map.wrap_y(literals::diagonal_dy.get()[j] + ny);
+							let mx = map.wrap_x(literals::DIAGONAL_DX.get()[j] + nx);
+							let my = map.wrap_y(literals::DIAGONAL_DY.get()[j] + ny);
 							if !map.in_bounds(mx, my) {
 								continue;
 							}
@@ -155,23 +155,23 @@ impl MainScreen {
 					v
 				}
 			};
-			for k in 0..site_tiles {
+			for k in 0..SITE_TILES {
 				neighbor_offset(k, &mut dx, &mut dy);
 				let map = &cx.gs.scenario.map;
-				let sx = wrap(map, dx + x, map.width, Map::wraps_x);
-				let sy = wrap(map, dy + y, map.height, Map::wraps_y);
+				let sx = wrap(map, dx + x, map.width, Map::WRAPS_X);
+				let sy = wrap(map, dy + y, map.height, Map::WRAPS_Y);
 				if !map.in_bounds(sx, sy) {
 					continue;
 				}
 				for j in 0..4 {
 					let (ox, oy) = (
-						literals::diagonal_dx.get()[j],
-						literals::diagonal_dy.get()[j],
+						literals::DIAGONAL_DX.get()[j],
+						literals::DIAGONAL_DY.get()[j],
 					);
 					let map = &cx.gs.scenario.map;
 					if !map.in_bounds(
-						wrap(map, ox + sx, map.width, Map::wraps_x),
-						wrap(map, oy + sy, map.height, Map::wraps_y),
+						wrap(map, ox + sx, map.width, Map::WRAPS_X),
+						wrap(map, oy + sy, map.height, Map::WRAPS_Y),
 					) {
 						continue;
 					}

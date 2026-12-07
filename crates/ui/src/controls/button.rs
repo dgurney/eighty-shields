@@ -1,7 +1,7 @@
 //! The button's construction, its making in a parent, its tooltip and its
 //! destruction.
 
-use civ3_base::literals::source::str_mouseoverleft;
+use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::regions::WindowId;
 
 use crate::controls::button_input::set_class;
@@ -36,8 +36,8 @@ impl Button {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(button_vtable),
-			civ3_base::vtable!(button_part_vtable),
+			civ3_base::vtable!(BUTTON_VTABLE),
+			civ3_base::vtable!(BUTTON_PART_VTABLE),
 		);
 		let art = &cx.es.button_art;
 		let (fills, pieces) = (art.state_fills, art.piece_sprites);
@@ -48,7 +48,7 @@ impl Button {
 		button.alpha = None;
 		button.unknown_664 = None;
 		button.unknown_634 = -1;
-		button.sound = Some(str_mouseoverleft);
+		button.sound = Some(STR_MOUSEOVERLEFT);
 		for k in 0..3 {
 			button.state_fills[k] = fills[k];
 			button.unknown_63c[k] = -1;
@@ -76,14 +76,14 @@ impl Button {
 	) -> i32 {
 		dispatch::reset(cx, id);
 		if parent.is_none() {
-			return Button::no_parent;
+			return Button::NO_PARENT;
 		}
 		if let Some(text) = text {
 			cx.ui.windows.part_mut::<Control>(id).text =
 				Some(civ3_base::text::cstr::view(text).to_vec());
 		}
 		let style =
-			if toggle != 0 { Button::toggle_style } else { 0 } | Button::style | Button::made_style;
+			if toggle != 0 { Button::TOGGLE_STYLE } else { 0 } | Button::STYLE | Button::MADE_STYLE;
 		let error = Form::create(cx, id, x, y, width, height, None, style, parent, None, None);
 		if error != 0 {
 			return error as i32;
@@ -94,14 +94,14 @@ impl Button {
 		let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
 		surface.set_font(cx.es, fonts[0], fonts[1], fonts[2], None);
 		dispatch::open(cx, id, 0);
-		Button::ok
+		Button::OK
 	}
 
 	/// Its tooltip: a copy of `text`, or none.
 	pub fn set_tooltip(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> i32 {
 		let control = cx.ui.windows.part_mut::<Control>(id);
 		control.tooltip = text.map(|text| civ3_base::text::cstr::view(text).to_vec());
-		Button::ok
+		Button::OK
 	}
 
 	/// The destructor: its reset, then the control's destructor.
@@ -109,8 +109,8 @@ impl Button {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(button_vtable),
-			civ3_base::vtable!(button_part_vtable),
+			civ3_base::vtable!(BUTTON_VTABLE),
+			civ3_base::vtable!(BUTTON_PART_VTABLE),
 		);
 		Button::reset_button(cx, id);
 		Control::destruct(cx, id);

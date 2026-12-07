@@ -19,9 +19,9 @@ use crate::replay::{
 use crate::state::GameState;
 
 mod source_literals {
-	pub const str_rple: &[u8] = b"RPLE";
-	pub const str_rpls: &[u8] = b"RPLS";
-	pub const str_rplt: &[u8] = b"RPLT";
+	pub const STR_RPLE: &[u8] = b"RPLE";
+	pub const STR_RPLS: &[u8] = b"RPLS";
+	pub const STR_RPLT: &[u8] = b"RPLT";
 }
 
 fn make_fourcc(text: &[u8]) -> u32 {
@@ -90,12 +90,12 @@ fn last_turn(gs: &GameState) -> ReplayTurnRef {
 }
 
 /// The turn's block: its turn and unknown_20.
-const turn_block: SavedRange = saved!(ReplayTurn, "turn", "unknown_20");
+const TURN_BLOCK: SavedRange = saved!(ReplayTurn, "turn", "unknown_20");
 
 /// RPLE at 0x0058aca0 writes ten bytes from kind, including one padding
 /// byte and the low half of the text pointer. Only the trailing string
 /// identifies the text across processes (0x0058ad10).
-const entry_payload_size: u32 = 10;
+const ENTRY_PAYLOAD_SIZE: u32 = 10;
 
 fn entry_fields(e: &mut ReplayEntry, fields: &mut SavedFields<'_>) {
 	fields.scalar(0, &mut e.kind);
@@ -115,7 +115,7 @@ fn set_entry_block(entry: ReplayEntryRef, e: &mut ReplayEntry) {
 		owner,
 		offset: original_offset!(ReplayEntry, "other"),
 	});
-	e.io.size = entry_payload_size as i32;
+	e.io.size = ENTRY_PAYLOAD_SIZE as i32;
 }
 
 /// A text and its NUL, as the original's strlen and copy go.
@@ -247,8 +247,8 @@ impl ReplayEntry {
 	/// Its record ("RPLE"), no text.
 	pub fn new() -> Self {
 		let mut io = DataIOBase::new();
-		io.vtable = vtable!(replay_entry_vtable);
-		io.fourcc = make_fourcc(source_literals::str_rple);
+		io.vtable = vtable!(REPLAY_ENTRY_VTABLE);
+		io.fourcc = make_fourcc(source_literals::STR_RPLE);
 		ReplayEntry {
 			io,
 			x: 0,
@@ -277,10 +277,10 @@ impl ReplayEntry {
 		set_entry_block(entry, e);
 		store(bytes, 0, e.io.fourcc);
 		store(bytes, 4, e.io.size);
-		let header = DataIOBase::header as usize;
-		let payload = &mut bytes[header..header + entry_payload_size as usize];
-		entry_fields(e, &mut SavedFields::new(payload, entry_payload_size, true));
-		let n = DataIOBase::header as u32 + entry_payload_size;
+		let header = DataIOBase::HEADER as usize;
+		let payload = &mut bytes[header..header + ENTRY_PAYLOAD_SIZE as usize];
+		entry_fields(e, &mut SavedFields::new(payload, ENTRY_PAYLOAD_SIZE, true));
+		let n = DataIOBase::HEADER as u32 + ENTRY_PAYLOAD_SIZE;
 		if let Some(text) = &e.text {
 			let m = text_size(text);
 			let at = n as usize;
@@ -298,13 +298,13 @@ impl ReplayEntry {
 		let Some(size) = e.io.payload_size(bytes) else {
 			return 0;
 		};
-		let count = size.min(entry_payload_size);
+		let count = size.min(ENTRY_PAYLOAD_SIZE);
 		let Some(payload) = e.io.payload(bytes, count) else {
 			return 0;
 		};
 		let mut payload = payload.to_vec();
 		entry_fields(e, &mut SavedFields::new(&mut payload, count, false));
-		let n = (DataIOBase::header as u32).wrapping_add(size);
+		let n = (DataIOBase::HEADER as u32).wrapping_add(size);
 		// A text that the bytes the reader has end before its NUL fails the
 		// entry, where the original reads on past the file's view.
 		let text = rest(bytes, n);
@@ -337,8 +337,8 @@ impl ReplayTurn {
 	/// copies a byte of its frame that nothing set).
 	pub fn new(entry_nodes: &mut Arena<ListNode<ReplayEntry>>) -> Self {
 		let mut io = DataIOBase::new();
-		io.vtable = vtable!(replay_turn_vtable);
-		io.fourcc = make_fourcc(source_literals::str_rplt);
+		io.vtable = vtable!(REPLAY_TURN_VTABLE);
+		io.fourcc = make_fourcc(source_literals::STR_RPLT);
 		let entries = new_head(entry_nodes);
 		ReplayTurn {
 			io,
@@ -376,7 +376,7 @@ impl ReplayTurn {
 		let t = &mut gs.replay_turns[turn];
 		let mut io = t.io;
 		let n =
-			write_saved_record(&mut io, BlockOwner::object(turn), &*t, &turn_block, bytes) as i32;
+			write_saved_record(&mut io, BlockOwner::object(turn), &*t, &TURN_BLOCK, bytes) as i32;
 		t.io = io;
 		store(bytes, n as usize, t.entry_count);
 		each_entry(gs, turn, Some(&mut bytes[n as usize + 4..]), n + 4) as u32
@@ -387,7 +387,7 @@ impl ReplayTurn {
 	pub fn read(gs: &mut GameState, turn: ReplayTurnRef, bytes: &[u8]) -> u32 {
 		let t = &mut gs.replay_turns[turn];
 		let mut io = t.io;
-		let n = read_saved_record(&mut io, BlockOwner::object(turn), t, &turn_block, bytes) as i32;
+		let n = read_saved_record(&mut io, BlockOwner::object(turn), t, &TURN_BLOCK, bytes) as i32;
 		t.io = io;
 		// A count past the bytes the reader has fails the turn, where the
 		// original reads it past the file's view.
@@ -420,7 +420,7 @@ impl ReplayTurn {
 
 	pub fn record_size(gs: &mut GameState, turn: ReplayTurnRef) -> u32 {
 		let t = &mut gs.replay_turns[turn];
-		t.io.set_block_of(BlockOwner::object(turn), &turn_block);
+		t.io.set_block_of(BlockOwner::object(turn), &TURN_BLOCK);
 		let n = t.io.block_record_size() as i32;
 		if n <= 0 {
 			return 0;
@@ -435,7 +435,7 @@ impl Replay {
 	/// which nothing reads either: 0 here.
 	pub fn construct(gs: &mut GameState) {
 		let mut io = DataIOBase::new();
-		io.vtable = vtable!(replay_vtable);
+		io.vtable = vtable!(REPLAY_VTABLE);
 		gs.replay.io = io;
 		gs.replay.turns = Some(new_head(&mut gs.replay_turn_nodes));
 		gs.replay.turn_count = 0;
@@ -446,7 +446,7 @@ impl Replay {
 		let head = gs.replay.turns.expect("the head just made");
 		push_back(&mut gs.replay_turn_nodes, head, first);
 		gs.replay.turn_count += 1;
-		gs.replay.io.fourcc = make_fourcc(source_literals::str_rpls);
+		gs.replay.io.fourcc = make_fourcc(source_literals::STR_RPLS);
 	}
 
 	/// The log emptied by the clear first, which adds a first turn again,

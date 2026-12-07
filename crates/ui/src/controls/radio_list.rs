@@ -115,12 +115,12 @@ impl RadioList {
 
 /// The radio list's vtables: its form's, its surface's and its list part's.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(radio_list_form_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(RADIO_LIST_FORM_VTABLE);
 	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(radio_list_surface_vtable),
+		vtable: civ3_base::vtable!(RADIO_LIST_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
-	cx.ui.windows.part_mut::<ListBoxBase>(id).vtable = civ3_base::vtable!(radio_list_part_vtable);
+	cx.ui.windows.part_mut::<ListBoxBase>(id).vtable = civ3_base::vtable!(RADIO_LIST_PART_VTABLE);
 }
 
 /// The list part's attach (slot 4; 0x0061c910): the rows measured, then the
@@ -199,10 +199,10 @@ pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32
 	};
 	let chosen = list_box_selected_id(cx, id);
 	match callback {
-		RadioListChoice::popup_answer_choice => {
+		RadioListChoice::PopupAnswerChoice => {
 			crate::popup::popup_setters::popup_answer_choice(cx, chosen)
 		}
-		RadioListChoice::era_splash_answer => {
+		RadioListChoice::EraSplashAnswer => {
 			crate::screens::era_splash::era_splash_answer(cx, chosen)
 		}
 	}

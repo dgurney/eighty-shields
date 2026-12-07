@@ -19,8 +19,8 @@ use crate::tile_effect::TileEffect;
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	pub const str_sam_animation: &[u8] = b"Art\\Animations\\SAM\\SAM.ini";
-	pub const str_sdi_animation: &[u8] = b"Art\\Animations\\SDI\\SDI.ini";
+	pub const STR_SAM_ANIMATION: &[u8] = b"Art\\Animations\\SAM\\SAM.ini";
+	pub const STR_SDI_ANIMATION: &[u8] = b"Art\\Animations\\SDI\\SDI.ini";
 }
 
 use source_literals::*;
@@ -114,8 +114,8 @@ fn place(a: &mut Animation, px: i32, py: i32) {
 fn aim(a: &mut Animation, px: i32, py: i32) {
 	a.set_target(px, py);
 }
-const walk: i32 = 1;
-const hit: i32 = 9;
+const WALK: i32 = 1;
+const HIT: i32 = 9;
 fn distance(a: &Animation) -> i32 {
 	(a.to_y - a.y).abs() + (a.to_x - a.x).abs()
 }
@@ -123,7 +123,7 @@ fn distance(a: &Animation) -> i32 {
 fn end_drop(gs: &mut GameState, u: UnitRef) {
 	let a = &mut gs.units[u].animation;
 	a.kind = 0;
-	a.queued_kind = Animation::idle;
+	a.queued_kind = Animation::IDLE;
 }
 fn forget_drop(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
 	cx.gs.units[u].unknown_24e = 0;
@@ -389,8 +389,8 @@ impl Unit {
 		} else {
 			UnitArt::load_animation(
 				cx,
-				str_sdi_animation,
-				AnimationAt::engine(effect),
+				STR_SDI_ANIMATION,
+				AnimationAt::Engine(effect),
 				0,
 				!0,
 				1,
@@ -632,7 +632,7 @@ impl Unit {
 		let start = {
 			let a = &mut cx.gs.units[u].animation;
 			aim(a, pixel(to_x, 7), pixel(to_y, 6));
-			a.queued_kind = walk;
+			a.queued_kind = WALK;
 			a.direction = facing;
 			distance(a)
 		};
@@ -648,7 +648,7 @@ impl Unit {
 				e.unknown_184 = 1;
 				e.tile_x = real_x;
 				e.tile_y = real_y;
-				e.queued_kind = hit;
+				e.queued_kind = HIT;
 				hit_queued = true;
 			}
 			run_animations(cx);
@@ -674,7 +674,7 @@ impl Unit {
 		// TextReader::line_max - 1 bytes, so this one holds Art\Units\,
 		// both, \,.INI and the NUL.
 		let mut path =
-			vec![0u8; b"Art\\Units\\\\.INI\0".len() + 2 * (TextReader::line_max as usize - 1)];
+			vec![0u8; b"Art\\Units\\\\.INI\0".len() + 2 * (TextReader::LINE_MAX as usize - 1)];
 		let (centre_x, centre_y) = screen_centre(cx);
 		// The effect's animation, a local of the frame made here.
 		let effect = frame_effect(cx);
@@ -694,7 +694,7 @@ impl Unit {
 		let era = player(cx.gs, owner as u32).era;
 		Scenario::animation_path(cx, u, era, &mut path, owner);
 		let path = civ3_base::text::cstr::view(&path).to_vec();
-		UnitArt::load_animation(cx, &path, AnimationAt::engine(effect), 0, !0, 1, true);
+		UnitArt::load_animation(cx, &path, AnimationAt::Engine(effect), 0, !0, 1, true);
 		{
 			let e = &mut cx.es.animations[effect];
 			e.unknown_184 = 0;
@@ -798,15 +798,15 @@ impl Unit {
 		let which = (cx.es.rand.rand() as i32) % 4;
 		// The hits' kinds by the third draw, and the misses' on land and
 		// water (effect_animation_load's).
-		const hits: [i32; 4] = [6, 4, 3, 5];
-		const miss: i32 = 7;
-		const miss_on_water: i32 = 8;
+		const HITS: [i32; 4] = [6, 4, 3, 5];
+		const MISS: i32 = 7;
+		const MISS_ON_WATER: i32 = 8;
 		let kind = if hit_ {
-			hits[which as usize]
+			HITS[which as usize]
 		} else if on_water {
-			miss_on_water
+			MISS_ON_WATER
 		} else {
-			miss
+			MISS
 		};
 		{
 			let effect = &mut cx.gs.tile_effect_arena[e];
@@ -818,7 +818,7 @@ impl Unit {
 			effect.next = None;
 			effect.prev = None;
 		}
-		UnitArt::load_effect(cx, AnimationAt::tile_effect(e), kind);
+		UnitArt::load_effect(cx, AnimationAt::TileEffect(e), kind);
 		let (dx, dy) = if hit_ {
 			(0, 0x14)
 		} else {
@@ -831,7 +831,7 @@ impl Unit {
 			place(effect, pixel(x, 7) + dx, pixel(y, 6) - dy);
 			aim(effect, pixel(x, 7) + dx, pixel(y, 6) - dy);
 			effect.direction = 5;
-			effect.queued_kind = Animation::death;
+			effect.queued_kind = Animation::DEATH;
 		}
 		// Linked at the end of the effects' list.
 		if let Some(first) = cx.gs.tile_effects {
@@ -891,7 +891,7 @@ impl Unit {
 		if cx.gs.units[u].animation.holds_art != 0 {
 			cx.ui.toggle_shaking();
 			cx.gs.units[u].animation.direction = 5;
-			play(cx, u, Animation::death);
+			play(cx, u, Animation::DEATH);
 			cx.ui.toggle_shaking();
 			cx.ui.redraw_map();
 			cx.ui.keep_cursor();
@@ -929,8 +929,8 @@ impl Unit {
 		let from_y = map.wrap_y(y - 2 * offset_b);
 		UnitArt::load_animation(
 			cx,
-			str_sam_animation,
-			AnimationAt::engine(effect),
+			STR_SAM_ANIMATION,
+			AnimationAt::Engine(effect),
 			0,
 			!0,
 			1,
@@ -959,7 +959,7 @@ impl Unit {
 		cx.gs.units[u].unknown_24e = 1;
 		cx.ui.add_battle_unit(u);
 		cx.ui.show_battle(true);
-		cx.es.animations[effect].queued_kind = Animation::death;
+		cx.es.animations[effect].queued_kind = Animation::DEATH;
 		let (old_x, old_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		cx.gs.units[u].x = from_x;
 		cx.gs.units[u].y = from_y;
@@ -974,7 +974,7 @@ impl Unit {
 		Unit::animate_move(cx, u, x1, y1, dir, f, 0);
 		cx.gs.units[u].x = x2;
 		cx.gs.units[u].y = y2;
-		cx.gs.units[u].animation.queued_kind = Animation::death;
+		cx.gs.units[u].animation.queued_kind = Animation::DEATH;
 		let f = follow(cx.gs);
 		Unit::animate_move(cx, u, x2, y2, dir, f, 0);
 		let (x3, y3) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
@@ -1132,7 +1132,7 @@ impl Unit {
 			behind.y = ny;
 		}
 		cx.gs.units[winner].animation.unknown_184 = 1;
-		cx.gs.units[winner].animation.queued_kind = Animation::attack;
+		cx.gs.units[winner].animation.queued_kind = Animation::ATTACK;
 		together(cx, ahead, behind);
 		{
 			let (nx, ny) = step_from(cx.gs, behind.x, behind.y, behind.direction);
@@ -1148,8 +1148,8 @@ impl Unit {
 			cx.gs.units[winner].y = ny;
 			cx.gs.units[winner].x = nx;
 		}
-		cx.gs.units[winner].animation.queued_kind = walk;
-		cx.gs.units[loser].animation.queued_kind = Animation::death;
+		cx.gs.units[winner].animation.queued_kind = WALK;
+		cx.gs.units[loser].animation.queued_kind = Animation::DEATH;
 		together(cx, ahead, behind);
 		{
 			// The way behind's last tile, which nothing reads after.

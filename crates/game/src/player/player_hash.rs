@@ -7,10 +7,10 @@ use crate::object_lifetimes::heap_array;
 use crate::player::{Player, PlayerHash, PlayerHashBucket};
 use crate::state::{GameState, find_city, scenario};
 
-const none: i32 = -1;
+const NONE: i32 = -1;
 // A new table's buckets, and the least the shrinking leaves.
-const first_buckets: i32 = 0x20;
-const least_shrunk: i32 = 0x40;
+const FIRST_BUCKETS: i32 = 0x20;
+const LEAST_SHRUNK: i32 = 0x40;
 
 /// Every bucket emptied: its value 0 and its key -1.
 fn empty(h: &mut PlayerHash) {
@@ -20,7 +20,7 @@ fn empty(h: &mut PlayerHash) {
 	for i in 0..count {
 		let entry = &mut buckets[i as usize];
 		entry.value = 0;
-		entry.key = none;
+		entry.key = NONE;
 	}
 }
 
@@ -44,7 +44,7 @@ fn insert(h: &mut PlayerHash, key: i32, value: u32) {
 	};
 	loop {
 		let k = buckets[i as i32 as usize].key;
-		if k == none {
+		if k == NONE {
 			break;
 		}
 		if k == key {
@@ -64,14 +64,14 @@ fn rehash(h: &mut PlayerHash, size: i32) {
 	let old = h.buckets.take();
 	h.bucket_count = size;
 	h.mask = (size - 1) as u32;
-	h.buckets = heap_array::<PlayerHashBucket>(size as u32, PlayerHash::bucket_size);
+	h.buckets = heap_array::<PlayerHashBucket>(size as u32, PlayerHash::BUCKET_SIZE);
 	if h.buckets.is_some() {
 		empty(h);
 	}
 	if let Some(old) = old {
 		for i in 0..old_count {
 			let entry = old[i as usize];
-			if entry.key != none {
+			if entry.key != NONE {
 				insert(h, entry.key, entry.value);
 			}
 		}
@@ -82,10 +82,10 @@ impl PlayerHash {
 	/// Its first 32 buckets, empty, the old ones freed.
 	pub fn allocate_buckets(&mut self) {
 		let h = self;
-		h.bucket_count = first_buckets;
-		h.mask = (first_buckets - 1) as u32;
+		h.bucket_count = FIRST_BUCKETS;
+		h.mask = (FIRST_BUCKETS - 1) as u32;
 		h.buckets = None;
-		h.buckets = heap_array::<PlayerHashBucket>(h.bucket_count as u32, PlayerHash::bucket_size);
+		h.buckets = heap_array::<PlayerHashBucket>(h.bucket_count as u32, PlayerHash::BUCKET_SIZE);
 		if h.buckets.is_some() {
 			empty(h);
 		}
@@ -101,7 +101,7 @@ impl PlayerHash {
 	/// or less.
 	pub fn shrink(&mut self) {
 		let h = self;
-		if h.bucket_count < least_shrunk {
+		if h.bucket_count < LEAST_SHRUNK {
 			return;
 		}
 		if (h.count as u32).wrapping_mul(2) as i32 > h.bucket_count {
@@ -124,7 +124,7 @@ impl Player {
 		}
 		for b in 0..gs.scenario.building_count {
 			let bldg = scenario::building(gs, b);
-			if bldg.characteristics & Building::wonder == 0 {
+			if bldg.characteristics & Building::WONDER == 0 {
 				continue;
 			}
 			if bldg.gain_in_every_city == -1 && bldg.gain_on_continent == -1 {

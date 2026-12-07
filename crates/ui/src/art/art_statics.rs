@@ -13,7 +13,7 @@ use crate::state::UiCx;
 fn surface(cx: &mut UiCx<'_>, object: SurfaceRef, destroy: ArtStatic) -> u32 {
 	let made = Surface::new(cx);
 	cx.es.surfaces[object] = made;
-	at_exit(cx, ExitDestroyer::art(destroy))
+	at_exit(cx, ExitDestroyer::Art(destroy))
 }
 
 fn surface_destroy(cx: &mut UiCx<'_>, object: SurfaceRef) -> u32 {
@@ -28,7 +28,7 @@ fn surfaces(cx: &mut UiCx<'_>, objects: &[SurfaceRef], destroy: ArtStatic) -> u3
 		let made = Surface::new(cx);
 		cx.es.surfaces[object] = made;
 	}
-	at_exit(cx, ExitDestroyer::art(destroy))
+	at_exit(cx, ExitDestroyer::Art(destroy))
 }
 
 /// The array's destructors, the last element first.
@@ -41,7 +41,7 @@ fn surfaces_destroy(cx: &mut UiCx<'_>, objects: &[SurfaceRef]) -> u32 {
 
 fn sprite(cx: &mut UiCx<'_>, object: SpriteRef, destroy: ArtStatic) -> u32 {
 	cx.es.sprites[object] = Sprite::new();
-	at_exit(cx, ExitDestroyer::art(destroy))
+	at_exit(cx, ExitDestroyer::Art(destroy))
 }
 
 // These initializers' matching destructors inline the sprite's destructor,
@@ -57,7 +57,7 @@ fn sprites(cx: &mut UiCx<'_>, objects: &[SpriteRef], destroy: ArtStatic) -> u32 
 	for &object in objects {
 		cx.es.sprites[object] = Sprite::new();
 	}
-	at_exit(cx, ExitDestroyer::art(destroy))
+	at_exit(cx, ExitDestroyer::Art(destroy))
 }
 
 /// The array's destructors, the last element first.
@@ -69,150 +69,149 @@ fn sprites_destroy(cx: &mut UiCx<'_>, objects: &[SpriteRef]) -> u32 {
 }
 
 /// The interface's art statics, by the exit destructor each registers.
-#[allow(non_camel_case_types)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArtStatic {
-	popup_border_centre_surface,
-	progress_frame_background,
-	popup_background_surface,
-	control_style_backgrounds,
-	foreign_deals_sprite,
-	exit_box_sprite,
-	harbour_icon,
-	airport_icon,
-	barracks_icon,
-	unit_oval_sprite,
-	unit_oval_zoomed_out_sprite,
-	domestic_gold_icon,
-	popup_border_bottom,
-	popup_border_bottom_left,
-	popup_border_bottom_right,
-	popup_border_left,
-	popup_border_right,
-	popup_border_top,
-	popup_border_top_left,
-	popup_border_top_right,
-	progress_border_bottom,
-	progress_border_bottom_left,
-	progress_border_bottom_right,
-	progress_border_top,
-	progress_border_left,
-	progress_border_right,
-	progress_border_top_left,
-	progress_border_top_right,
-	scroll_track_sprite,
-	slider_track_sprite,
-	small_scroll_track_sprite,
-	list_bar_sprite,
-	scroll_thumb_sprite,
-	small_scroll_thumb_sprite,
-	worked_elsewhere_sprite,
-	title_background_sprite,
-	foreign_trade_tab_sprite,
-	foreign_tab_sprite,
-	advisor_button_sprites,
-	control_border_bottoms,
-	control_border_bottom_lefts,
-	control_border_bottom_rights,
-	control_border_lefts,
-	control_border_rights,
-	control_border_tops,
-	control_border_top_lefts,
-	control_border_top_rights,
-	close_button_sprites,
-	check_box_sprites,
-	destroyed_city_sprites,
-	exit_x_sprites,
-	city_icon_sprites,
-	advisor_close_sprites,
-	plane_sprites,
-	small_plane_sprites,
-	movement_led_sprites,
-	menu_scroll_arrows,
-	title_button_sprites,
-	ok_button_sprites,
-	scroll_arrow_sprites,
-	small_scroll_arrow_sprites,
-	round_button_sprites,
-	city_sprites,
-	leader_pictures,
+	PopupBorderCentreSurface,
+	ProgressFrameBackground,
+	PopupBackgroundSurface,
+	ControlStyleBackgrounds,
+	ForeignDealsSprite,
+	ExitBoxSprite,
+	HarbourIcon,
+	AirportIcon,
+	BarracksIcon,
+	UnitOvalSprite,
+	UnitOvalZoomedOutSprite,
+	DomesticGoldIcon,
+	PopupBorderBottom,
+	PopupBorderBottomLeft,
+	PopupBorderBottomRight,
+	PopupBorderLeft,
+	PopupBorderRight,
+	PopupBorderTop,
+	PopupBorderTopLeft,
+	PopupBorderTopRight,
+	ProgressBorderBottom,
+	ProgressBorderBottomLeft,
+	ProgressBorderBottomRight,
+	ProgressBorderTop,
+	ProgressBorderLeft,
+	ProgressBorderRight,
+	ProgressBorderTopLeft,
+	ProgressBorderTopRight,
+	ScrollTrackSprite,
+	SliderTrackSprite,
+	SmallScrollTrackSprite,
+	ListBarSprite,
+	ScrollThumbSprite,
+	SmallScrollThumbSprite,
+	WorkedElsewhereSprite,
+	TitleBackgroundSprite,
+	ForeignTradeTabSprite,
+	ForeignTabSprite,
+	AdvisorButtonSprites,
+	ControlBorderBottoms,
+	ControlBorderBottomLefts,
+	ControlBorderBottomRights,
+	ControlBorderLefts,
+	ControlBorderRights,
+	ControlBorderTops,
+	ControlBorderTopLefts,
+	ControlBorderTopRights,
+	CloseButtonSprites,
+	CheckBoxSprites,
+	DestroyedCitySprites,
+	ExitXSprites,
+	CityIconSprites,
+	AdvisorCloseSprites,
+	PlaneSprites,
+	SmallPlaneSprites,
+	MovementLedSprites,
+	MenuScrollArrows,
+	TitleButtonSprites,
+	OkButtonSprites,
+	ScrollArrowSprites,
+	SmallScrollArrowSprites,
+	RoundButtonSprites,
+	CitySprites,
+	LeaderPictures,
 }
 
 impl ArtStatic {
 	/// The static's exit destructor.
 	pub fn destroy(self, cx: &mut UiCx<'_>) -> u32 {
 		match self {
-			ArtStatic::popup_border_centre_surface => popup_border_centre_surface_destroy(cx),
-			ArtStatic::progress_frame_background => progress_frame_background_destroy(cx),
-			ArtStatic::popup_background_surface => popup_background_surface_destroy(cx),
-			ArtStatic::control_style_backgrounds => control_style_backgrounds_destroy(cx),
-			ArtStatic::foreign_deals_sprite => foreign_deals_sprite_destroy(cx),
-			ArtStatic::exit_box_sprite => exit_box_sprite_destroy(cx),
-			ArtStatic::harbour_icon => harbour_icon_destroy(cx),
-			ArtStatic::airport_icon => airport_icon_destroy(cx),
-			ArtStatic::barracks_icon => barracks_icon_destroy(cx),
-			ArtStatic::unit_oval_sprite => unit_oval_sprite_destroy(cx),
-			ArtStatic::unit_oval_zoomed_out_sprite => unit_oval_zoomed_out_sprite_destroy(cx),
-			ArtStatic::domestic_gold_icon => domestic_gold_icon_destroy(cx),
-			ArtStatic::popup_border_bottom => popup_border_bottom_destroy(cx),
-			ArtStatic::popup_border_bottom_left => popup_border_bottom_left_destroy(cx),
-			ArtStatic::popup_border_bottom_right => popup_border_bottom_right_destroy(cx),
-			ArtStatic::popup_border_left => popup_border_left_destroy(cx),
-			ArtStatic::popup_border_right => popup_border_right_destroy(cx),
-			ArtStatic::popup_border_top => popup_border_top_destroy(cx),
-			ArtStatic::popup_border_top_left => popup_border_top_left_destroy(cx),
-			ArtStatic::popup_border_top_right => popup_border_top_right_destroy(cx),
-			ArtStatic::progress_border_bottom => progress_border_bottom_destroy(cx),
-			ArtStatic::progress_border_bottom_left => progress_border_bottom_left_destroy(cx),
-			ArtStatic::progress_border_bottom_right => progress_border_bottom_right_destroy(cx),
-			ArtStatic::progress_border_top => progress_border_top_destroy(cx),
-			ArtStatic::progress_border_left => progress_border_left_destroy(cx),
-			ArtStatic::progress_border_right => progress_border_right_destroy(cx),
-			ArtStatic::progress_border_top_left => progress_border_top_left_destroy(cx),
-			ArtStatic::progress_border_top_right => progress_border_top_right_destroy(cx),
-			ArtStatic::scroll_track_sprite => scroll_track_sprite_destroy(cx),
-			ArtStatic::slider_track_sprite => slider_track_sprite_destroy(cx),
-			ArtStatic::small_scroll_track_sprite => small_scroll_track_sprite_destroy(cx),
-			ArtStatic::list_bar_sprite => list_bar_sprite_destroy(cx),
-			ArtStatic::scroll_thumb_sprite => scroll_thumb_sprite_destroy(cx),
-			ArtStatic::small_scroll_thumb_sprite => small_scroll_thumb_sprite_destroy(cx),
-			ArtStatic::worked_elsewhere_sprite => worked_elsewhere_sprite_destroy(cx),
-			ArtStatic::title_background_sprite => title_background_sprite_destroy(cx),
-			ArtStatic::foreign_trade_tab_sprite => foreign_trade_tab_sprite_destroy(cx),
-			ArtStatic::foreign_tab_sprite => foreign_tab_sprite_destroy(cx),
-			ArtStatic::advisor_button_sprites => advisor_button_sprites_destroy(cx),
-			ArtStatic::control_border_bottoms => control_border_bottoms_destroy(cx),
-			ArtStatic::control_border_bottom_lefts => control_border_bottom_lefts_destroy(cx),
-			ArtStatic::control_border_bottom_rights => control_border_bottom_rights_destroy(cx),
-			ArtStatic::control_border_lefts => control_border_lefts_destroy(cx),
-			ArtStatic::control_border_rights => control_border_rights_destroy(cx),
-			ArtStatic::control_border_tops => control_border_tops_destroy(cx),
-			ArtStatic::control_border_top_lefts => control_border_top_lefts_destroy(cx),
-			ArtStatic::control_border_top_rights => control_border_top_rights_destroy(cx),
-			ArtStatic::close_button_sprites => close_button_sprites_destroy(cx),
-			ArtStatic::check_box_sprites => check_box_sprites_destroy(cx),
-			ArtStatic::destroyed_city_sprites => destroyed_city_sprites_destroy(cx),
-			ArtStatic::exit_x_sprites => exit_x_sprites_destroy(cx),
-			ArtStatic::city_icon_sprites => city_icon_sprites_destroy(cx),
-			ArtStatic::advisor_close_sprites => advisor_close_sprites_destroy(cx),
-			ArtStatic::plane_sprites => plane_sprites_destroy(cx),
-			ArtStatic::small_plane_sprites => small_plane_sprites_destroy(cx),
-			ArtStatic::movement_led_sprites => movement_led_sprites_destroy(cx),
-			ArtStatic::menu_scroll_arrows => menu_scroll_arrows_destroy(cx),
-			ArtStatic::title_button_sprites => title_button_sprites_destroy(cx),
-			ArtStatic::ok_button_sprites => ok_button_sprites_destroy(cx),
-			ArtStatic::scroll_arrow_sprites => scroll_arrow_sprites_destroy(cx),
-			ArtStatic::small_scroll_arrow_sprites => small_scroll_arrow_sprites_destroy(cx),
-			ArtStatic::round_button_sprites => round_button_sprites_destroy(cx),
-			ArtStatic::city_sprites => city_sprites_destroy(cx),
-			ArtStatic::leader_pictures => leader_pictures_destroy(cx),
+			ArtStatic::PopupBorderCentreSurface => popup_border_centre_surface_destroy(cx),
+			ArtStatic::ProgressFrameBackground => progress_frame_background_destroy(cx),
+			ArtStatic::PopupBackgroundSurface => popup_background_surface_destroy(cx),
+			ArtStatic::ControlStyleBackgrounds => control_style_backgrounds_destroy(cx),
+			ArtStatic::ForeignDealsSprite => foreign_deals_sprite_destroy(cx),
+			ArtStatic::ExitBoxSprite => exit_box_sprite_destroy(cx),
+			ArtStatic::HarbourIcon => harbour_icon_destroy(cx),
+			ArtStatic::AirportIcon => airport_icon_destroy(cx),
+			ArtStatic::BarracksIcon => barracks_icon_destroy(cx),
+			ArtStatic::UnitOvalSprite => unit_oval_sprite_destroy(cx),
+			ArtStatic::UnitOvalZoomedOutSprite => unit_oval_zoomed_out_sprite_destroy(cx),
+			ArtStatic::DomesticGoldIcon => domestic_gold_icon_destroy(cx),
+			ArtStatic::PopupBorderBottom => popup_border_bottom_destroy(cx),
+			ArtStatic::PopupBorderBottomLeft => popup_border_bottom_left_destroy(cx),
+			ArtStatic::PopupBorderBottomRight => popup_border_bottom_right_destroy(cx),
+			ArtStatic::PopupBorderLeft => popup_border_left_destroy(cx),
+			ArtStatic::PopupBorderRight => popup_border_right_destroy(cx),
+			ArtStatic::PopupBorderTop => popup_border_top_destroy(cx),
+			ArtStatic::PopupBorderTopLeft => popup_border_top_left_destroy(cx),
+			ArtStatic::PopupBorderTopRight => popup_border_top_right_destroy(cx),
+			ArtStatic::ProgressBorderBottom => progress_border_bottom_destroy(cx),
+			ArtStatic::ProgressBorderBottomLeft => progress_border_bottom_left_destroy(cx),
+			ArtStatic::ProgressBorderBottomRight => progress_border_bottom_right_destroy(cx),
+			ArtStatic::ProgressBorderTop => progress_border_top_destroy(cx),
+			ArtStatic::ProgressBorderLeft => progress_border_left_destroy(cx),
+			ArtStatic::ProgressBorderRight => progress_border_right_destroy(cx),
+			ArtStatic::ProgressBorderTopLeft => progress_border_top_left_destroy(cx),
+			ArtStatic::ProgressBorderTopRight => progress_border_top_right_destroy(cx),
+			ArtStatic::ScrollTrackSprite => scroll_track_sprite_destroy(cx),
+			ArtStatic::SliderTrackSprite => slider_track_sprite_destroy(cx),
+			ArtStatic::SmallScrollTrackSprite => small_scroll_track_sprite_destroy(cx),
+			ArtStatic::ListBarSprite => list_bar_sprite_destroy(cx),
+			ArtStatic::ScrollThumbSprite => scroll_thumb_sprite_destroy(cx),
+			ArtStatic::SmallScrollThumbSprite => small_scroll_thumb_sprite_destroy(cx),
+			ArtStatic::WorkedElsewhereSprite => worked_elsewhere_sprite_destroy(cx),
+			ArtStatic::TitleBackgroundSprite => title_background_sprite_destroy(cx),
+			ArtStatic::ForeignTradeTabSprite => foreign_trade_tab_sprite_destroy(cx),
+			ArtStatic::ForeignTabSprite => foreign_tab_sprite_destroy(cx),
+			ArtStatic::AdvisorButtonSprites => advisor_button_sprites_destroy(cx),
+			ArtStatic::ControlBorderBottoms => control_border_bottoms_destroy(cx),
+			ArtStatic::ControlBorderBottomLefts => control_border_bottom_lefts_destroy(cx),
+			ArtStatic::ControlBorderBottomRights => control_border_bottom_rights_destroy(cx),
+			ArtStatic::ControlBorderLefts => control_border_lefts_destroy(cx),
+			ArtStatic::ControlBorderRights => control_border_rights_destroy(cx),
+			ArtStatic::ControlBorderTops => control_border_tops_destroy(cx),
+			ArtStatic::ControlBorderTopLefts => control_border_top_lefts_destroy(cx),
+			ArtStatic::ControlBorderTopRights => control_border_top_rights_destroy(cx),
+			ArtStatic::CloseButtonSprites => close_button_sprites_destroy(cx),
+			ArtStatic::CheckBoxSprites => check_box_sprites_destroy(cx),
+			ArtStatic::DestroyedCitySprites => destroyed_city_sprites_destroy(cx),
+			ArtStatic::ExitXSprites => exit_x_sprites_destroy(cx),
+			ArtStatic::CityIconSprites => city_icon_sprites_destroy(cx),
+			ArtStatic::AdvisorCloseSprites => advisor_close_sprites_destroy(cx),
+			ArtStatic::PlaneSprites => plane_sprites_destroy(cx),
+			ArtStatic::SmallPlaneSprites => small_plane_sprites_destroy(cx),
+			ArtStatic::MovementLedSprites => movement_led_sprites_destroy(cx),
+			ArtStatic::MenuScrollArrows => menu_scroll_arrows_destroy(cx),
+			ArtStatic::TitleButtonSprites => title_button_sprites_destroy(cx),
+			ArtStatic::OkButtonSprites => ok_button_sprites_destroy(cx),
+			ArtStatic::ScrollArrowSprites => scroll_arrow_sprites_destroy(cx),
+			ArtStatic::SmallScrollArrowSprites => small_scroll_arrow_sprites_destroy(cx),
+			ArtStatic::RoundButtonSprites => round_button_sprites_destroy(cx),
+			ArtStatic::CitySprites => city_sprites_destroy(cx),
+			ArtStatic::LeaderPictures => leader_pictures_destroy(cx),
 		}
 	}
 }
 
 pub fn popup_border_centre_surface_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_centre_surface;
-	surface(cx, object, ArtStatic::popup_border_centre_surface)
+	surface(cx, object, ArtStatic::PopupBorderCentreSurface)
 }
 
 pub fn popup_border_centre_surface_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -222,7 +221,7 @@ pub fn popup_border_centre_surface_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_frame_background_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_frame_background;
-	surface(cx, object, ArtStatic::progress_frame_background)
+	surface(cx, object, ArtStatic::ProgressFrameBackground)
 }
 
 pub fn progress_frame_background_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -232,7 +231,7 @@ pub fn progress_frame_background_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_background_surface_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_background_surface;
-	surface(cx, object, ArtStatic::popup_background_surface)
+	surface(cx, object, ArtStatic::PopupBackgroundSurface)
 }
 
 pub fn popup_background_surface_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -242,7 +241,7 @@ pub fn popup_background_surface_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_style_backgrounds_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_style_backgrounds;
-	surfaces(cx, &objects, ArtStatic::control_style_backgrounds)
+	surfaces(cx, &objects, ArtStatic::ControlStyleBackgrounds)
 }
 
 pub fn control_style_backgrounds_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -252,7 +251,7 @@ pub fn control_style_backgrounds_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn foreign_deals_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.foreign_deals_sprite;
-	sprite(cx, object, ArtStatic::foreign_deals_sprite)
+	sprite(cx, object, ArtStatic::ForeignDealsSprite)
 }
 
 pub fn foreign_deals_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -262,7 +261,7 @@ pub fn foreign_deals_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn exit_box_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.exit_box_sprite;
-	sprite(cx, object, ArtStatic::exit_box_sprite)
+	sprite(cx, object, ArtStatic::ExitBoxSprite)
 }
 
 pub fn exit_box_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -272,7 +271,7 @@ pub fn exit_box_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn harbour_icon_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.harbour_icon;
-	sprite(cx, object, ArtStatic::harbour_icon)
+	sprite(cx, object, ArtStatic::HarbourIcon)
 }
 
 pub fn harbour_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -282,7 +281,7 @@ pub fn harbour_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn airport_icon_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.airport_icon;
-	sprite(cx, object, ArtStatic::airport_icon)
+	sprite(cx, object, ArtStatic::AirportIcon)
 }
 
 pub fn airport_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -292,7 +291,7 @@ pub fn airport_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn barracks_icon_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.barracks_icon;
-	sprite(cx, object, ArtStatic::barracks_icon)
+	sprite(cx, object, ArtStatic::BarracksIcon)
 }
 
 pub fn barracks_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -302,7 +301,7 @@ pub fn barracks_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn unit_oval_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.unit_oval_sprite;
-	sprite(cx, object, ArtStatic::unit_oval_sprite)
+	sprite(cx, object, ArtStatic::UnitOvalSprite)
 }
 
 pub fn unit_oval_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -312,7 +311,7 @@ pub fn unit_oval_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn unit_oval_zoomed_out_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.unit_oval_zoomed_out_sprite;
-	sprite(cx, object, ArtStatic::unit_oval_zoomed_out_sprite)
+	sprite(cx, object, ArtStatic::UnitOvalZoomedOutSprite)
 }
 
 pub fn unit_oval_zoomed_out_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -322,7 +321,7 @@ pub fn unit_oval_zoomed_out_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn domestic_gold_icon_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.domestic_gold_icon;
-	sprite(cx, object, ArtStatic::domestic_gold_icon)
+	sprite(cx, object, ArtStatic::DomesticGoldIcon)
 }
 
 pub fn domestic_gold_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -332,7 +331,7 @@ pub fn domestic_gold_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_bottom_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_bottom;
-	sprite(cx, object, ArtStatic::popup_border_bottom)
+	sprite(cx, object, ArtStatic::PopupBorderBottom)
 }
 
 pub fn popup_border_bottom_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -342,7 +341,7 @@ pub fn popup_border_bottom_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_bottom_left_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_bottom_left;
-	sprite(cx, object, ArtStatic::popup_border_bottom_left)
+	sprite(cx, object, ArtStatic::PopupBorderBottomLeft)
 }
 
 pub fn popup_border_bottom_left_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -352,7 +351,7 @@ pub fn popup_border_bottom_left_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_bottom_right_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_bottom_right;
-	sprite(cx, object, ArtStatic::popup_border_bottom_right)
+	sprite(cx, object, ArtStatic::PopupBorderBottomRight)
 }
 
 pub fn popup_border_bottom_right_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -362,7 +361,7 @@ pub fn popup_border_bottom_right_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_left_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_left;
-	sprite(cx, object, ArtStatic::popup_border_left)
+	sprite(cx, object, ArtStatic::PopupBorderLeft)
 }
 
 pub fn popup_border_left_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -372,7 +371,7 @@ pub fn popup_border_left_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_right_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_right;
-	sprite(cx, object, ArtStatic::popup_border_right)
+	sprite(cx, object, ArtStatic::PopupBorderRight)
 }
 
 pub fn popup_border_right_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -382,7 +381,7 @@ pub fn popup_border_right_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_top_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_top;
-	sprite(cx, object, ArtStatic::popup_border_top)
+	sprite(cx, object, ArtStatic::PopupBorderTop)
 }
 
 pub fn popup_border_top_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -392,7 +391,7 @@ pub fn popup_border_top_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_top_left_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_top_left;
-	sprite(cx, object, ArtStatic::popup_border_top_left)
+	sprite(cx, object, ArtStatic::PopupBorderTopLeft)
 }
 
 pub fn popup_border_top_left_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -402,7 +401,7 @@ pub fn popup_border_top_left_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn popup_border_top_right_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.popup_border_top_right;
-	sprite(cx, object, ArtStatic::popup_border_top_right)
+	sprite(cx, object, ArtStatic::PopupBorderTopRight)
 }
 
 pub fn popup_border_top_right_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -412,7 +411,7 @@ pub fn popup_border_top_right_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_bottom_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_bottom;
-	sprite(cx, object, ArtStatic::progress_border_bottom)
+	sprite(cx, object, ArtStatic::ProgressBorderBottom)
 }
 
 pub fn progress_border_bottom_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -422,7 +421,7 @@ pub fn progress_border_bottom_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_bottom_left_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_bottom_left;
-	sprite(cx, object, ArtStatic::progress_border_bottom_left)
+	sprite(cx, object, ArtStatic::ProgressBorderBottomLeft)
 }
 
 pub fn progress_border_bottom_left_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -432,7 +431,7 @@ pub fn progress_border_bottom_left_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_bottom_right_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_bottom_right;
-	sprite(cx, object, ArtStatic::progress_border_bottom_right)
+	sprite(cx, object, ArtStatic::ProgressBorderBottomRight)
 }
 
 pub fn progress_border_bottom_right_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -442,7 +441,7 @@ pub fn progress_border_bottom_right_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_top_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_top;
-	sprite(cx, object, ArtStatic::progress_border_top)
+	sprite(cx, object, ArtStatic::ProgressBorderTop)
 }
 
 pub fn progress_border_top_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -452,7 +451,7 @@ pub fn progress_border_top_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_left_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_left;
-	sprite(cx, object, ArtStatic::progress_border_left)
+	sprite(cx, object, ArtStatic::ProgressBorderLeft)
 }
 
 pub fn progress_border_left_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -462,7 +461,7 @@ pub fn progress_border_left_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_right_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_right;
-	sprite(cx, object, ArtStatic::progress_border_right)
+	sprite(cx, object, ArtStatic::ProgressBorderRight)
 }
 
 pub fn progress_border_right_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -472,7 +471,7 @@ pub fn progress_border_right_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_top_left_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_top_left;
-	sprite(cx, object, ArtStatic::progress_border_top_left)
+	sprite(cx, object, ArtStatic::ProgressBorderTopLeft)
 }
 
 pub fn progress_border_top_left_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -482,7 +481,7 @@ pub fn progress_border_top_left_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn progress_border_top_right_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.progress_border_top_right;
-	sprite(cx, object, ArtStatic::progress_border_top_right)
+	sprite(cx, object, ArtStatic::ProgressBorderTopRight)
 }
 
 pub fn progress_border_top_right_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -492,7 +491,7 @@ pub fn progress_border_top_right_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn scroll_track_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.scroll_track_sprite;
-	sprite(cx, object, ArtStatic::scroll_track_sprite)
+	sprite(cx, object, ArtStatic::ScrollTrackSprite)
 }
 
 pub fn scroll_track_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -502,7 +501,7 @@ pub fn scroll_track_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn slider_track_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.slider_track_sprite;
-	sprite(cx, object, ArtStatic::slider_track_sprite)
+	sprite(cx, object, ArtStatic::SliderTrackSprite)
 }
 
 pub fn slider_track_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -512,7 +511,7 @@ pub fn slider_track_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn small_scroll_track_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.small_scroll_track_sprite;
-	sprite(cx, object, ArtStatic::small_scroll_track_sprite)
+	sprite(cx, object, ArtStatic::SmallScrollTrackSprite)
 }
 
 pub fn small_scroll_track_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -522,7 +521,7 @@ pub fn small_scroll_track_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn list_bar_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.list_bar_sprite;
-	sprite(cx, object, ArtStatic::list_bar_sprite)
+	sprite(cx, object, ArtStatic::ListBarSprite)
 }
 
 pub fn list_bar_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -532,7 +531,7 @@ pub fn list_bar_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn scroll_thumb_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.scroll_thumb_sprite;
-	sprite(cx, object, ArtStatic::scroll_thumb_sprite)
+	sprite(cx, object, ArtStatic::ScrollThumbSprite)
 }
 
 pub fn scroll_thumb_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -542,7 +541,7 @@ pub fn scroll_thumb_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn small_scroll_thumb_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.small_scroll_thumb_sprite;
-	sprite(cx, object, ArtStatic::small_scroll_thumb_sprite)
+	sprite(cx, object, ArtStatic::SmallScrollThumbSprite)
 }
 
 pub fn small_scroll_thumb_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -552,7 +551,7 @@ pub fn small_scroll_thumb_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn worked_elsewhere_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.worked_elsewhere_sprite;
-	sprite(cx, object, ArtStatic::worked_elsewhere_sprite)
+	sprite(cx, object, ArtStatic::WorkedElsewhereSprite)
 }
 
 pub fn worked_elsewhere_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -562,7 +561,7 @@ pub fn worked_elsewhere_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn title_background_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.title_background_sprite;
-	sprite(cx, object, ArtStatic::title_background_sprite)
+	sprite(cx, object, ArtStatic::TitleBackgroundSprite)
 }
 
 pub fn title_background_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -572,7 +571,7 @@ pub fn title_background_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn foreign_trade_tab_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.foreign_trade_tab_sprite;
-	sprite(cx, object, ArtStatic::foreign_trade_tab_sprite)
+	sprite(cx, object, ArtStatic::ForeignTradeTabSprite)
 }
 
 pub fn foreign_trade_tab_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -582,7 +581,7 @@ pub fn foreign_trade_tab_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn foreign_tab_sprite_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let object = cx.ui.foreign_tab_sprite;
-	sprite(cx, object, ArtStatic::foreign_tab_sprite)
+	sprite(cx, object, ArtStatic::ForeignTabSprite)
 }
 
 pub fn foreign_tab_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -592,7 +591,7 @@ pub fn foreign_tab_sprite_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn advisor_button_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.advisor_button_sprites;
-	sprites(cx, &objects, ArtStatic::advisor_button_sprites)
+	sprites(cx, &objects, ArtStatic::AdvisorButtonSprites)
 }
 
 pub fn advisor_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -602,7 +601,7 @@ pub fn advisor_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_bottoms_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_bottoms;
-	sprites(cx, &objects, ArtStatic::control_border_bottoms)
+	sprites(cx, &objects, ArtStatic::ControlBorderBottoms)
 }
 
 pub fn control_border_bottoms_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -612,7 +611,7 @@ pub fn control_border_bottoms_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_bottom_lefts_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_bottom_lefts;
-	sprites(cx, &objects, ArtStatic::control_border_bottom_lefts)
+	sprites(cx, &objects, ArtStatic::ControlBorderBottomLefts)
 }
 
 pub fn control_border_bottom_lefts_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -622,7 +621,7 @@ pub fn control_border_bottom_lefts_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_bottom_rights_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_bottom_rights;
-	sprites(cx, &objects, ArtStatic::control_border_bottom_rights)
+	sprites(cx, &objects, ArtStatic::ControlBorderBottomRights)
 }
 
 pub fn control_border_bottom_rights_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -632,7 +631,7 @@ pub fn control_border_bottom_rights_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_lefts_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_lefts;
-	sprites(cx, &objects, ArtStatic::control_border_lefts)
+	sprites(cx, &objects, ArtStatic::ControlBorderLefts)
 }
 
 pub fn control_border_lefts_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -642,7 +641,7 @@ pub fn control_border_lefts_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_rights_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_rights;
-	sprites(cx, &objects, ArtStatic::control_border_rights)
+	sprites(cx, &objects, ArtStatic::ControlBorderRights)
 }
 
 pub fn control_border_rights_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -652,7 +651,7 @@ pub fn control_border_rights_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_tops_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_tops;
-	sprites(cx, &objects, ArtStatic::control_border_tops)
+	sprites(cx, &objects, ArtStatic::ControlBorderTops)
 }
 
 pub fn control_border_tops_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -662,7 +661,7 @@ pub fn control_border_tops_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_top_lefts_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_top_lefts;
-	sprites(cx, &objects, ArtStatic::control_border_top_lefts)
+	sprites(cx, &objects, ArtStatic::ControlBorderTopLefts)
 }
 
 pub fn control_border_top_lefts_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -672,7 +671,7 @@ pub fn control_border_top_lefts_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn control_border_top_rights_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.control_border_top_rights;
-	sprites(cx, &objects, ArtStatic::control_border_top_rights)
+	sprites(cx, &objects, ArtStatic::ControlBorderTopRights)
 }
 
 pub fn control_border_top_rights_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -682,7 +681,7 @@ pub fn control_border_top_rights_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn close_button_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.close_button_sprites;
-	sprites(cx, &objects, ArtStatic::close_button_sprites)
+	sprites(cx, &objects, ArtStatic::CloseButtonSprites)
 }
 
 pub fn close_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -692,7 +691,7 @@ pub fn close_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn check_box_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.check_box_sprites;
-	sprites(cx, &objects, ArtStatic::check_box_sprites)
+	sprites(cx, &objects, ArtStatic::CheckBoxSprites)
 }
 
 pub fn check_box_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -702,7 +701,7 @@ pub fn check_box_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn destroyed_city_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.destroyed_city_sprites;
-	sprites(cx, &objects, ArtStatic::destroyed_city_sprites)
+	sprites(cx, &objects, ArtStatic::DestroyedCitySprites)
 }
 
 pub fn destroyed_city_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -712,7 +711,7 @@ pub fn destroyed_city_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn exit_x_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.exit_x_sprites;
-	sprites(cx, &objects, ArtStatic::exit_x_sprites)
+	sprites(cx, &objects, ArtStatic::ExitXSprites)
 }
 
 pub fn exit_x_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -722,7 +721,7 @@ pub fn exit_x_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn city_icon_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.city_icon_sprites;
-	sprites(cx, &objects, ArtStatic::city_icon_sprites)
+	sprites(cx, &objects, ArtStatic::CityIconSprites)
 }
 
 pub fn city_icon_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -732,7 +731,7 @@ pub fn city_icon_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn advisor_close_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.advisor_close_sprites;
-	sprites(cx, &objects, ArtStatic::advisor_close_sprites)
+	sprites(cx, &objects, ArtStatic::AdvisorCloseSprites)
 }
 
 pub fn advisor_close_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -742,7 +741,7 @@ pub fn advisor_close_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn plane_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.plane_sprites;
-	sprites(cx, &objects, ArtStatic::plane_sprites)
+	sprites(cx, &objects, ArtStatic::PlaneSprites)
 }
 
 pub fn plane_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -752,7 +751,7 @@ pub fn plane_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn small_plane_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.small_plane_sprites;
-	sprites(cx, &objects, ArtStatic::small_plane_sprites)
+	sprites(cx, &objects, ArtStatic::SmallPlaneSprites)
 }
 
 pub fn small_plane_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -762,7 +761,7 @@ pub fn small_plane_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn movement_led_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.movement_led_sprites;
-	sprites(cx, &objects, ArtStatic::movement_led_sprites)
+	sprites(cx, &objects, ArtStatic::MovementLedSprites)
 }
 
 pub fn movement_led_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -772,7 +771,7 @@ pub fn movement_led_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn menu_scroll_arrows_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.menu_scroll_arrows;
-	sprites(cx, &objects, ArtStatic::menu_scroll_arrows)
+	sprites(cx, &objects, ArtStatic::MenuScrollArrows)
 }
 
 pub fn menu_scroll_arrows_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -782,7 +781,7 @@ pub fn menu_scroll_arrows_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn title_button_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.title_button_sprites;
-	sprites(cx, &objects, ArtStatic::title_button_sprites)
+	sprites(cx, &objects, ArtStatic::TitleButtonSprites)
 }
 
 pub fn title_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -792,7 +791,7 @@ pub fn title_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn ok_button_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.ok_button_sprites;
-	sprites(cx, &objects, ArtStatic::ok_button_sprites)
+	sprites(cx, &objects, ArtStatic::OkButtonSprites)
 }
 
 pub fn ok_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -802,7 +801,7 @@ pub fn ok_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn scroll_arrow_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.scroll_arrow_sprites;
-	sprites(cx, &objects, ArtStatic::scroll_arrow_sprites)
+	sprites(cx, &objects, ArtStatic::ScrollArrowSprites)
 }
 
 pub fn scroll_arrow_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -812,7 +811,7 @@ pub fn scroll_arrow_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn small_scroll_arrow_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.small_scroll_arrow_sprites;
-	sprites(cx, &objects, ArtStatic::small_scroll_arrow_sprites)
+	sprites(cx, &objects, ArtStatic::SmallScrollArrowSprites)
 }
 
 pub fn small_scroll_arrow_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -822,7 +821,7 @@ pub fn small_scroll_arrow_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn round_button_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.round_button_sprites;
-	sprites(cx, &objects, ArtStatic::round_button_sprites)
+	sprites(cx, &objects, ArtStatic::RoundButtonSprites)
 }
 
 pub fn round_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -832,7 +831,7 @@ pub fn round_button_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn city_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.city_sprites;
-	sprites(cx, &objects, ArtStatic::city_sprites)
+	sprites(cx, &objects, ArtStatic::CitySprites)
 }
 
 pub fn city_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
@@ -842,7 +841,7 @@ pub fn city_sprites_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn leader_pictures_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let objects = cx.ui.leader_pictures;
-	sprites(cx, &objects, ArtStatic::leader_pictures)
+	sprites(cx, &objects, ArtStatic::LeaderPictures)
 }
 
 pub fn leader_pictures_destroy(cx: &mut UiCx<'_>) -> u32 {

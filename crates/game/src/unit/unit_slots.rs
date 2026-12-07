@@ -17,31 +17,31 @@ use crate::state::{Cx, GameState, find_unit, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	pub const double_1_1: f64 = f64::from_bits(0x3ff1_9999_9999_999a);
-	pub const double_1_2: f64 = f64::from_bits(0x3ff3_3333_3333_3333);
-	pub const double_1_25: f64 = f64::from_bits(0x3ff4_0000_0000_0000);
-	pub const double_1_5: f64 = f64::from_bits(0x3ff8_0000_0000_0000);
+	pub const DOUBLE_1_1: f64 = f64::from_bits(0x3ff1_9999_9999_999a);
+	pub const DOUBLE_1_2: f64 = f64::from_bits(0x3ff3_3333_3333_3333);
+	pub const DOUBLE_1_25: f64 = f64::from_bits(0x3ff4_0000_0000_0000);
+	pub const DOUBLE_1_5: f64 = f64::from_bits(0x3ff8_0000_0000_0000);
 }
 
 /// The special actions of a telepad and of a teleport (C3X's telepad
 /// flags), and three of their word's others that a target's value counts.
-const telepad: u32 = 0x1000_4000;
-const teleports: u32 = 0x1000_8000;
+const TELEPAD: u32 = 0x1000_4000;
+const TELEPORTS: u32 = 0x1000_8000;
 /// The upgrade's command, and the AI strategy that upgrades a leader-like
 /// unit anyway, and the one whose type sets a target.
-const upgrade_command: u32 = 0x1000_0100;
-const strategy_upgrades: u32 = 1 << 1;
-const strategy_targets: u32 = 1 << 13;
+const UPGRADE_COMMAND: u32 = 0x1000_0100;
+const STRATEGY_UPGRADES: u32 = 1 << 1;
+const STRATEGY_TARGETS: u32 = 1 << 13;
 /// The status bits that clearing the orders drops.
-const cleared_status: u32 = 0x180;
+const CLEARED_STATUS: u32 = 0x180;
 
 fn special_actions(gs: &GameState, r#type: i32) -> u32 {
-	scenario::unit_type(gs, r#type).actions[UnitType::special_actions as usize]
+	scenario::unit_type(gs, r#type).actions[UnitType::SPECIAL_ACTIONS as usize]
 }
 
 impl Unit {
 	pub fn set_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) {
-		if scenario::unit_type(gs, gs.units[unit].r#type).ai_strategies & strategy_targets == 0 {
+		if scenario::unit_type(gs, gs.units[unit].r#type).ai_strategies & STRATEGY_TARGETS == 0 {
 			return;
 		}
 		if !Unit::site_unclaimed(gs, unit, x, y) {
@@ -80,7 +80,7 @@ impl Unit {
 	) -> i32 {
 		let (mut dx, mut dy) = (x, 0);
 		gs.tiles[map::tile_at(gs, x, y)].get_landmass();
-		let land = scenario::unit_type(gs, gs.units[unit].r#type).unit_class == UnitType::land;
+		let land = scenario::unit_type(gs, gs.units[unit].r#type).unit_class == UnitType::LAND;
 		if !Unit::ai_can_drop_at(gs, unit, x, y, land) {
 			return 0;
 		}
@@ -92,13 +92,13 @@ impl Unit {
 		let map = &gs.scenario.map;
 		let d = map.distance(x, y, gs.units[unit].x, gs.units[unit].y);
 		let actions = special_actions(gs, gs.units[unit].r#type);
-		let mut value = if actions & telepad != 0 {
-			if actions & teleports != 0 {
+		let mut value = if actions & TELEPAD != 0 {
+			if actions & TELEPORTS != 0 {
 				0
 			} else {
 				1000 / (d / 5 + 1)
 			}
-		} else if actions & teleports != 0 {
+		} else if actions & TELEPORTS != 0 {
 			0
 		} else {
 			return 0;
@@ -106,8 +106,8 @@ impl Unit {
 		let (width, height, wraps) = (map.width, map.height, map.wrap_flags);
 		for k in 1..9 {
 			neighbor_offset(k, &mut dx, &mut dy);
-			let nx = wrap_coord(dx + x, width, wraps & Map::wraps_x != 0);
-			let ny = wrap_coord(dy + y, height, wraps & Map::wraps_y != 0);
+			let nx = wrap_coord(dx + x, width, wraps & Map::WRAPS_X != 0);
+			let ny = wrap_coord(dy + y, height, wraps & Map::WRAPS_Y != 0);
 			if x < 0 || x >= width || y < 0 || y >= height {
 				continue;
 			}
@@ -129,24 +129,24 @@ impl Unit {
 		if scenario::unit_type(gs, gs.units[unit].r#type).attack < defence {
 			return 1;
 		}
-		let actions = t.actions[UnitType::special_actions as usize];
+		let actions = t.actions[UnitType::SPECIAL_ACTIONS as usize];
 		let mut v = value;
 		let mut add = |base: i32, factor: f64| {
 			v = ftol(f64::from(base) * factor + f64::from(v));
 		};
 		if actions & 0x1002_0000 != 0 {
-			add(t.attack, source_literals::double_1_2);
+			add(t.attack, source_literals::DOUBLE_1_2);
 		}
 		if actions & 0x1004_0000 != 0 {
-			add(t.attack, source_literals::double_1_5);
+			add(t.attack, source_literals::DOUBLE_1_5);
 		}
 		if actions & 0x1001_0000 != 0 {
-			add(t.attack, source_literals::double_1_25);
+			add(t.attack, source_literals::DOUBLE_1_25);
 		}
-		if actions & teleports != 0 {
-			add(defence, source_literals::double_1_1);
+		if actions & TELEPORTS != 0 {
+			add(defence, source_literals::DOUBLE_1_1);
 		}
-		if actions & telepad != 0 {
+		if actions & TELEPAD != 0 {
 			v += 3;
 		}
 		v
@@ -176,7 +176,7 @@ impl Unit {
 					if gs.units[v].owner != owner {
 						return 0;
 					}
-					if special_actions(gs, gs.units[v].r#type) & telepad != 0 {
+					if special_actions(gs, gs.units[v].r#type) & TELEPAD != 0 {
 						value /= 2;
 					}
 				}
@@ -186,7 +186,7 @@ impl Unit {
 		for k in 1..25 {
 			neighbor_offset(k, &mut dx, &mut dy);
 			let nx = map.wrap_x(dx + x);
-			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Map::wraps_y != 0);
+			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
 			if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 				continue;
 			}
@@ -204,13 +204,13 @@ impl Unit {
 	/// A unit that starts a golden age upgrades only of the strategy that lets
 	/// it, or once its owner's golden age has been.
 	pub fn ai_upgrade(cx: &mut Cx<'_>, unit: UnitRef) {
-		if !Unit::can_perform_command(cx, unit, upgrade_command) {
+		if !Unit::can_perform_command(cx, unit, UPGRADE_COMMAND) {
 			return;
 		}
 		let gs = &*cx.gs;
 		let u = &gs.units[unit];
-		if Unit::has_ability(gs, unit, UnitType::starts_golden_age as i32)
-			&& scenario::unit_type(gs, u.r#type).ai_strategies & strategy_upgrades == 0
+		if Unit::has_ability(gs, unit, UnitType::STARTS_GOLDEN_AGE as i32)
+			&& scenario::unit_type(gs, u.r#type).ai_strategies & STRATEGY_UPGRADES == 0
 			&& player(gs, u.owner as u32).golden_age_end == -1
 		{
 			return;
@@ -219,11 +219,11 @@ impl Unit {
 	}
 
 	pub fn clear_orders(cx: &mut Cx<'_>, unit: UnitRef) {
-		Unit::set_state(cx, unit, Unit::no_orders);
+		Unit::set_state(cx, unit, Unit::NO_ORDERS);
 		let u = &mut cx.gs.units[unit];
 		let grouped = u.group_move != 0;
 		u.automated = 0;
-		u.status &= !cleared_status;
+		u.status &= !CLEARED_STATUS;
 		if grouped {
 			Unit::leave_group(cx, unit);
 		}
@@ -269,7 +269,7 @@ impl Unit {
 		} else if o.is_at_war_with(player as u32) {
 			return 1;
 		}
-		if !Unit::has_ability(gs, unit, UnitType::hidden_nationality as i32) || owner == player {
+		if !Unit::has_ability(gs, unit, UnitType::HIDDEN_NATIONALITY as i32) || owner == player {
 			return 0;
 		}
 		u8::from(Player::mood_toward(gs, owner, player, 0) != 0)
@@ -285,7 +285,7 @@ impl Unit {
 	) -> u8 {
 		let other = other.expect("the unit it may be the enemy of");
 		let owner = gs.units[unit].owner;
-		let hidden = Unit::has_ability(gs, other, UnitType::hidden_nationality as i32);
+		let hidden = Unit::has_ability(gs, other, UnitType::HIDDEN_NATIONALITY as i32);
 		let other_owner = gs.units[other].owner;
 		let player = if hidden && owner != -1 && owner != 0 && owner != other_owner {
 			0

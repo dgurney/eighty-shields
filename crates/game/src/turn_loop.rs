@@ -15,8 +15,8 @@
 //! pacing of their own.
 
 use civ3_base::literals::source::{
-	str_city_net_update, str_mp_enter_password, str_mp_invalid_password, str_mp_retrieve_password,
-	str_none,
+	STR_CITY_NET_UPDATE, STR_MP_ENTER_PASSWORD, STR_MP_INVALID_PASSWORD, STR_MP_RETRIEVE_PASSWORD,
+	STR_NONE,
 };
 use civ3_base::text::cstr;
 use civ3_base::x86::{bit, checked_div};
@@ -36,7 +36,7 @@ use crate::game::{Date, Game};
 use crate::game_start::game_start_single;
 use crate::id_list::deferred_deletions_flush;
 use crate::interface::{Popup, PopupEnd, PopupKind, Screen};
-use crate::list_classes::triple_node_vtable;
+use crate::list_classes::TRIPLE_NODE_VTABLE;
 use crate::map::Map;
 use crate::net::multiplayer::is_multiplayer;
 use crate::new_game;
@@ -49,36 +49,36 @@ use crate::unit::Unit;
 use crate::victory;
 
 mod source_literals {
-	pub const str_movement_phase: &[u8] = b"MOVEMENT_PHASE";
-	pub const str_mp_enter_admin_password: &[u8] = b"MP_ENTER_ADMIN_PASSWORD";
-	pub const str_mp_pbem_question: &[u8] = b"MP_PBEM_QUESTION";
+	pub const STR_MOVEMENT_PHASE: &[u8] = b"MOVEMENT_PHASE";
+	pub const STR_MP_ENTER_ADMIN_PASSWORD: &[u8] = b"MP_ENTER_ADMIN_PASSWORD";
+	pub const STR_MP_PBEM_QUESTION: &[u8] = b"MP_PBEM_QUESTION";
 }
 use source_literals::*;
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The wait cursor.
-const idc_wait: u32 = input::cursor::WAIT;
+const IDC_WAIT: u32 = input::cursor::WAIT;
 // A city's status bit of the two most cultured [guess: their culture's
 // display], and the culture a turn above which a city counts.
-const culture_leader: u32 = 8;
-const least_culture_income: i32 = 2;
+const CULTURE_LEADER: u32 = 8;
+const LEAST_CULTURE_INCOME: i32 = 2;
 // The people's turns: the popup's flags of the passwords, and the text
 // field's length.
-const popup_flags_password: u32 = 0x44;
-const password_size: i32 = 0xe4;
+const POPUP_FLAGS_PASSWORD: u32 = 0x44;
+const PASSWORD_SIZE: i32 = 0xe4;
 // The game loop's mode of a loaded game with none to load [guess].
-const loaded_none: i32 = 0x521;
+const LOADED_NONE: i32 = 0x521;
 // The labels of the password popups' text and field.
-const password_text_label: u32 = 0x38;
-const password_field_label: u32 = 0x34;
+const PASSWORD_TEXT_LABEL: u32 = 0x38;
+const PASSWORD_FIELD_LABEL: u32 = 0x34;
 
 // The power ranking's points: of a city's strategic and luxury resources,
 // of a nuclear weapon (ability 0x10), and of an improvement
 // player_has_wonder gives it but a great wonder [sic].
-const strategic_points: i32 = 20;
-const luxury_points: i32 = 10;
-const nuclear_points: i32 = 100;
-const building_points: i32 = 200;
+const STRATEGIC_POINTS: i32 = 20;
+const LUXURY_POINTS: i32 = 10;
+const NUCLEAR_POINTS: i32 = 100;
+const BUILDING_POINTS: i32 = 200;
 
 fn quitting(gs: &GameState) -> bool {
 	gs.quit_game != 0
@@ -126,7 +126,7 @@ pub fn mark_culture_leaders(gs: &mut GameState) {
 	let mut i = 0;
 	while i <= gs.city_list.last {
 		if let Some(city) = find_city(gs, i) {
-			gs.cities[city].status &= !culture_leader;
+			gs.cities[city].status &= !CULTURE_LEADER;
 		}
 		i += 1;
 	}
@@ -143,7 +143,7 @@ pub fn mark_culture_leaders(gs: &mut GameState) {
 		let Some(city) = find_city(gs, id) else {
 			continue;
 		};
-		if gs.cities[city].culture_income <= least_culture_income {
+		if gs.cities[city].culture_income <= LEAST_CULTURE_INCOME {
 			continue;
 		}
 		let Some(f) = first else {
@@ -162,10 +162,10 @@ pub fn mark_culture_leaders(gs: &mut GameState) {
 		}
 	}
 	if let Some(f) = first {
-		gs.cities[f].status |= culture_leader;
+		gs.cities[f].status |= CULTURE_LEADER;
 	}
 	if let Some(s) = second {
-		gs.cities[s].status |= culture_leader;
+		gs.cities[s].status |= CULTURE_LEADER;
 	}
 }
 
@@ -180,9 +180,9 @@ pub fn mark_culture_leaders(gs: &mut GameState) {
 /// power ranking, the scores, the next turn, and the screen refreshed. The
 /// quit flag stops it between players.
 pub fn interturn(cx: &mut Cx<'_>) {
-	cx.ui.refresh(cx.gs, cx.es, Screen::main_gui);
+	cx.ui.refresh(cx.gs, cx.es, Screen::MainGui);
 	let cursor = input::cursor();
-	input::set_cursor(idc_wait);
+	input::set_cursor(IDC_WAIT);
 	let done = |cx: &mut Cx<'_>| {
 		input::set_cursor(cursor);
 		// From the entry esp, as the original's tail jump to it.
@@ -191,7 +191,7 @@ pub fn interturn(cx: &mut Cx<'_>) {
 	let human = |gs: &GameState, id: i32| gs.game.human_players & bit(id) != 0;
 	let offline_mp = |gs: &GameState| gs.game.is_offline_mp != 0;
 	if !quitting(cx.gs) {
-		let mut q = Player::count as i32 - 1;
+		let mut q = Player::COUNT as i32 - 1;
 		while q >= 0 {
 			let id = cx.gs.players[q as usize].id;
 			if !human(cx.gs, id) || cx.gs.game.is_pbem != 0 || is_multiplayer(cx.gs) {
@@ -220,7 +220,7 @@ pub fn interturn(cx: &mut Cx<'_>) {
 		}
 	}
 	if !quitting(cx.gs) {
-		for q in 0..Player::count as i32 {
+		for q in 0..Player::COUNT as i32 {
 			let id = cx.gs.players[q as usize].id;
 			if cx.gs.game.player_bits & bit(id) != 0 && !(offline_mp(cx.gs) && human(cx.gs, id)) {
 				Player::do_production_phase(cx, q);
@@ -247,13 +247,13 @@ pub fn interturn(cx: &mut Cx<'_>) {
 		let era = cx.gs.players[screen as usize].era;
 		cx.ui.history_book(cx.gs, cx.es, era);
 	}
-	civ3_core::process::debug_output(str_city_net_update);
+	civ3_core::process::debug_output(STR_CITY_NET_UPDATE);
 	TradeNet::recompute_city_connections(cx, 1);
 	Game::power_ranking(cx.gs);
 	Game::update_averages(cx.gs);
 	cx.gs.game.turn += 1;
 	History::record_turn(cx.gs);
-	cx.ui.refresh(cx.gs, cx.es, Screen::main_gui);
+	cx.ui.refresh(cx.gs, cx.es, Screen::MainGui);
 	cx.ui.redraw_map();
 	<UnitArt as UnitArtRules>::refresh(cx.es);
 	deferred_deletions_flush(cx);
@@ -280,7 +280,7 @@ impl Game {
 		for t in 0..types {
 			let mut held = false;
 			let mut q = 1;
-			while q < Player::count as i32 && !held {
+			while q < Player::COUNT as i32 && !held {
 				let p = &gs.players[q as usize];
 				held = gs.game.player_bits & bit(p.id) != 0 && type_count(p, t) > 0;
 				q += 1;
@@ -304,8 +304,8 @@ impl Game {
 				best_bombard[k] = r#type.bombard_strength;
 			}
 		}
-		let mut points = [0i32; Player::count as usize];
-		for q in 1..Player::count as i32 {
+		let mut points = [0i32; Player::COUNT as usize];
+		for q in 1..Player::COUNT as i32 {
 			let p = &mut gs.players[q as usize];
 			p.unknown_24 = 0;
 			p.unknown_28 = 0;
@@ -333,10 +333,10 @@ impl Game {
 						continue;
 					}
 					let kind = scenario::resource(gs, g).r#type;
-					if kind == Resource::strategic {
-						v += strategic_points;
-					} else if kind == Resource::luxury {
-						v += luxury_points;
+					if kind == Resource::STRATEGIC {
+						v += STRATEGIC_POINTS;
+					} else if kind == Resource::LUXURY {
+						v += LUXURY_POINTS;
 					}
 				}
 			}
@@ -360,28 +360,28 @@ impl Game {
 			while i <= gs.unit_list.last {
 				if let Some(u) = gs.unit_list.object(i)
 					&& gs.units[u].owner == q
-					&& Unit::has_ability(gs, u, UnitType::nuclear as i32)
+					&& Unit::has_ability(gs, u, UnitType::NUCLEAR as i32)
 				{
-					v += nuclear_points;
+					v += NUCLEAR_POINTS;
 				}
 				i += 1;
 			}
 			let buildings = gs.scenario.building_count;
 			for b in 0..buildings {
-				if scenario::building(gs, b).characteristics & Building::wonder != 0 {
+				if scenario::building(gs, b).characteristics & Building::WONDER != 0 {
 					continue;
 				}
 				if Player::has_wonder(gs, q, b) {
-					v += building_points;
+					v += BUILDING_POINTS;
 				}
 			}
 			points[q as usize] = v;
 		}
-		let mut rank = Player::count as i32 - 1;
+		let mut rank = Player::COUNT as i32 - 1;
 		while rank > 0 {
 			let mut most = 0;
 			let mut at = 0;
-			for q in 1..Player::count as usize {
+			for q in 1..Player::COUNT as usize {
 				if points[q] > most {
 					most = points[q];
 					at = q;
@@ -392,8 +392,8 @@ impl Game {
 			gs.players[at].unknown_28 = most;
 			rank -= 1;
 		}
-		gs.game.players_by_rank = [0; Player::count as usize];
-		for q in 1..Player::count as usize {
+		gs.game.players_by_rank = [0; Player::COUNT as usize];
+		for q in 1..Player::COUNT as usize {
 			let p = &gs.players[q];
 			if gs.game.player_bits & bit(p.id) != 0 {
 				let at = p.unknown_24 as usize;
@@ -433,11 +433,11 @@ fn name_param(cx: &mut Cx<'_>, i: u32, k: i32) {
 /// takes as nothing to add; the field's label is then empty, where the
 /// original passes the null on.
 fn password_field(cx: &mut Cx<'_>, popup: &mut Popup) {
-	if let Some(text) = label(cx, password_text_label) {
+	if let Some(text) = label(cx, PASSWORD_TEXT_LABEL) {
 		popup.add_text(cx, &text, false);
 	}
-	let field = label(cx, password_field_label).unwrap_or_default();
-	popup.add_field(cx, &field, str_none, password_size);
+	let field = label(cx, PASSWORD_FIELD_LABEL).unwrap_or_default();
+	popup.add_field(cx, &field, STR_NONE, PASSWORD_SIZE);
 }
 
 /// A copy of a list of offers that lives in the game's state, for the
@@ -451,7 +451,7 @@ fn copied(l: &TripleList) -> TripleList {
 	let mut node = l.head;
 	while let Some(n) = node.and_then(|n| l.nodes.get(n)) {
 		let at = copy.nodes.insert(TripleNode {
-			vtable: triple_node_vtable,
+			vtable: TRIPLE_NODE_VTABLE,
 			item: n.item,
 			next: None,
 			prev: copy.tail,
@@ -473,17 +473,17 @@ fn enter_password(cx: &mut Cx<'_>, popup: &mut Popup) {
 	name_param(cx, 1, screen);
 	popup.text(
 		cx,
-		str_mp_enter_password,
-		none as i32,
+		STR_MP_ENTER_PASSWORD,
+		NONE as i32,
 		None,
-		popup_flags_password,
+		POPUP_FLAGS_PASSWORD,
 	);
 	password_field(cx, popup);
 	let r = popup.show(cx);
 	let password = if r == 0 {
 		popup.entered(cx)
 	} else {
-		str_none.to_vec()
+		STR_NONE.to_vec()
 	};
 	let screen = cx.ui.screen_player();
 	cx.gs.players[screen as usize]
@@ -494,7 +494,7 @@ fn enter_password(cx: &mut Cx<'_>, popup: &mut Popup) {
 /// The hotseat's password and the start of the person's turn; false where
 /// it ended the game.
 fn hotseat(cx: &mut Cx<'_>, slot: i32) -> bool {
-	let mut popup = Popup::new(cx, PopupKind::shared);
+	let mut popup = Popup::new(cx, PopupKind::Shared);
 	let started = hotseat_turn(cx, &mut popup, slot);
 	popup.release(cx);
 	started
@@ -504,7 +504,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	cx.ui.hide_main(cx.gs, cx.es);
 	cx.ui.end_messages();
 	let screen = cx.ui.screen_player();
-	let none_set = cx.gs.players[screen as usize].password.view() == str_none;
+	let none_set = cx.gs.players[screen as usize].password.view() == STR_NONE;
 	if cx.gs.game.turn == 0 && none_set {
 		enter_password(cx, popup);
 	} else if !none_set {
@@ -513,10 +513,10 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 			name_param(cx, 1, screen);
 			popup.text(
 				cx,
-				str_mp_retrieve_password,
-				password_size,
-				Some(str_none),
-				popup_flags_password,
+				STR_MP_RETRIEVE_PASSWORD,
+				PASSWORD_SIZE,
+				Some(STR_NONE),
+				POPUP_FLAGS_PASSWORD,
 			);
 			if popup.show(cx) != 0 {
 				quit(cx.gs);
@@ -532,7 +532,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 				enter_password(cx, popup);
 				break;
 			}
-			popup.text(cx, str_mp_invalid_password, -1, None, 0);
+			popup.text(cx, STR_MP_INVALID_PASSWORD, -1, None, 0);
 			popup.show(cx);
 		}
 	}
@@ -541,11 +541,11 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	}
 	let q = slot;
 	cx.gs.game.unknown_158 = q;
-	let mut phase = Popup::new(cx, PopupKind::shared);
+	let mut phase = Popup::new(cx, PopupKind::Shared);
 	let leader = cx.gs.players[q as usize].custom_leader_name;
-	text_param_string(cx.es, 0, leader.view(), none as i32, none as i32);
+	text_param_string(cx.es, 0, leader.view(), NONE as i32, NONE as i32);
 	text_param_int(cx.es, 0, q);
-	phase.text(cx, str_movement_phase, -1, None, 0);
+	phase.text(cx, STR_MOVEMENT_PHASE, -1, None, 0);
 	phase.show(cx);
 	// The map at its capital, else at its first unit.
 	let capital = cx.gs.players[q as usize].capital;
@@ -570,7 +570,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	}
 	cx.ui.show_turn_screens(cx.gs, cx.es);
 	// The AIs' greetings and proposals [guess], and the trade.
-	for r in 0..Player::count as i32 {
+	for r in 0..Player::COUNT as i32 {
 		let ai = |gs: &GameState, id: i32| in_game(gs, Some(id)) && id != 0 && !human(gs, Some(id));
 		let screen = cx.ui.screen_player();
 		if r != screen {
@@ -603,7 +603,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 			cx.ui.diplomacy(
 				cx.gs,
 				cx.es,
-				none as i32,
+				NONE as i32,
 				0,
 				r,
 				1,
@@ -642,7 +642,7 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		cx.gs.game.human_players = bit(cx.ui.screen_player());
 		0
 	};
-	while slot < Player::count as i32 {
+	while slot < Player::COUNT as i32 {
 		if quitting(cx.gs) {
 			break;
 		}
@@ -691,28 +691,28 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		// The next person's offer, round from the first where none follows.
 		// After the last player the original reads on past the players
 		// without wrapping; here it wraps round at once.
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		let bits = cx.gs.game.player_bits;
 		let mut next = q + 1;
 		let mut wrapped = false;
-		if next == Player::count as i32 {
+		if next == Player::COUNT as i32 {
 			next = 0;
 			wrapped = true;
 		}
-		for _ in 0..Player::count {
+		for _ in 0..Player::COUNT {
 			let nid = id_of(cx.gs, next);
 			if nid.is_some_and(|nid| bits & bit(nid) != 0) && human(cx.gs, nid) {
 				break;
 			}
 			next += 1;
-			if next == Player::count as i32 {
+			if next == Player::COUNT as i32 {
 				next = 0;
 				wrapped = true;
 			}
 		}
 		cx.gs.game.unknown_158 = next;
 		name_param(cx, 0, next);
-		popup.text(cx, str_mp_pbem_question, -1, None, 0);
+		popup.text(cx, STR_MP_PBEM_QUESTION, -1, None, 0);
 		let r = popup.show(cx);
 		if r == 0 {
 			if wrapped {
@@ -742,7 +742,7 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 pub fn game_loop(cx: &mut Cx<'_>, mode: i32) {
 	// The master password's popup: one frame slot of the original's for
 	// every game this loop starts, each popup built over what the last left.
-	let mut popup = Popup::new(cx, PopupKind::own_slot);
+	let mut popup = Popup::new(cx, PopupKind::OwnSlot);
 	run_games(cx, &mut popup, mode);
 	popup.release(cx);
 }
@@ -758,7 +758,7 @@ fn prepare(cx: &mut Cx<'_>) {
 fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 	if mode == 0 {
 		cx.ui.new_game(cx.gs, cx.es);
-	} else if mode == loaded_none {
+	} else if mode == LOADED_NONE {
 		mode = 0;
 	}
 	let start = |cx: &mut Cx<'_>, loaded: u8| cx.ui.front_end(cx.gs, cx.es, loaded != 0) != 0;
@@ -808,7 +808,7 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					continue;
 				};
 				let (r#type, x, y) = (cx.gs.units[u].r#type, cx.gs.units[u].x, cx.gs.units[u].y);
-				if scenario::unit_type(cx.gs, r#type).unit_class == UnitType::sea {
+				if scenario::unit_type(cx.gs, r#type).unit_class == UnitType::SEA {
 					continue;
 				}
 				let t = map::tile_at(cx.gs, x, y);
@@ -826,21 +826,21 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					cx.ui.hide_main(cx.gs, cx.es);
 					popup.text(
 						cx,
-						str_mp_enter_admin_password,
+						STR_MP_ENTER_ADMIN_PASSWORD,
 						-1,
 						None,
-						popup_flags_password,
+						POPUP_FLAGS_PASSWORD,
 					);
 					password_field(cx, popup);
 					let cancelled = popup.show(cx) as u32 != 0;
 					let password = if cancelled {
-						str_none.to_vec()
+						STR_NONE.to_vec()
 					} else {
 						popup.entered(cx)
 					};
 					cx.gs.game.password.assign(cstr::view(&password));
 					cx.ui.resume_input(cx.gs, cx.es);
-					popup.end(cx, PopupEnd::destruct);
+					popup.end(cx, PopupEnd::Destruct);
 				} else {
 					game_start_single(cx);
 				}
@@ -905,9 +905,9 @@ impl Date {
 			(year, i % per_year)
 		};
 		match self.unit {
-			Date::years => self.year = units.wrapping_add(setup.start_year as u32) as i32,
-			Date::months => (self.year, self.month) = split(setup.start_month, 12),
-			Date::weeks => (self.year, self.week) = split(setup.start_week, 52),
+			Date::YEARS => self.year = units.wrapping_add(setup.start_year as u32) as i32,
+			Date::MONTHS => (self.year, self.month) = split(setup.start_month, 12),
+			Date::WEEKS => (self.year, self.week) = split(setup.start_week, 52),
 			_ => {}
 		}
 	}

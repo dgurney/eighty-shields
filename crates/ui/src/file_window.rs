@@ -28,7 +28,7 @@ pub struct FileWindow {
 }
 
 impl FileWindow {
-	pub const size: u32 = 0x4ef0;
+	pub const SIZE: u32 = 0x4ef0;
 }
 
 impl WindowClass for FileWindow {

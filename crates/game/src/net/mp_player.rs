@@ -12,27 +12,27 @@
 
 use civ3_base::{Fields, FixedString};
 
-pub const size: u32 = 0x63c;
+pub const SIZE: u32 = 0x63c;
 /// Its machine's DirectPlay id in the session, in the dword before the
 /// record: none (0) where no machine plays it. mp_message_send addresses a
 /// message to the machine of a record (1 to 8) by it (0x0047b4c6).
-pub const id_before: u32 = 4;
+pub const ID_BEFORE: u32 = 4;
 /// The player that the machine plays.
-pub const player_at: u32 = 0x62c;
+pub const PLAYER_AT: u32 = 0x62c;
 /// The setup's slot of the record, by which the reply check finds the
 /// machine of a slot (0x0046e95e) [what: who sets it].
-pub const slot_at: u32 = 0x61c;
-pub const machines: u32 = 8;
+pub const SLOT_AT: u32 = 0x61c;
+pub const MACHINES: u32 = 8;
 /// The setup's records: the barbarians' (0), which no machine plays, and
 /// the eight machines'; and all of them, one per player, which the setup's
 /// loops up to the map's count of civilizations reach
 /// (mp_session_take_leader_civs) and mp_player_records_clear clears
 /// (0x00485870).
-pub const records: u32 = machines + 1;
-pub const all: u32 = 32;
+pub const RECORDS: u32 = MACHINES + 1;
+pub const ALL: u32 = 32;
 /// The records the static initialiser constructs (0x0048467a), from the
 /// barbarians' on.
-pub const count: u32 = 33;
+pub const COUNT: u32 = 33;
 
 // Who plays a record's player (`kind`): nobody, a slot the host closed, the
 // AI, a person at the host's machine [guess: a hotseat game's, which the
@@ -40,11 +40,11 @@ pub const count: u32 = 33;
 // person at a machine of the session (a new machine's, 0x004918f0). The
 // game's start counts 0 and 1 out of the game and 3 and 4 as people
 // (0x0048df7e, 0x0048e031).
-pub const open: i32 = 0;
-pub const closed: i32 = 1;
-pub const ai: i32 = 2;
-pub const person: i32 = 3;
-pub const remote: i32 = 4;
+pub const OPEN: i32 = 0;
+pub const CLOSED: i32 = 1;
+pub const AI: i32 = 2;
+pub const PERSON: i32 = 3;
+pub const REMOTE: i32 = 4;
 
 /// The record as the constructor makes it (0x00484830): no id, the texts
 /// empty, the slot and the civilization none (-1), the leader the first.
@@ -114,13 +114,13 @@ impl Record {
 		self.ready = 0;
 		self.unknown_628 = 2;
 		self.civ = -1;
-		self.kind = open;
+		self.kind = OPEN;
 		self.player = 1;
 		self.repeat_unit_production = 0;
 	}
 
 	/// A person plays it, at a machine of the session or at the host's.
 	pub fn human(&self) -> bool {
-		self.kind == remote || self.kind == person
+		self.kind == REMOTE || self.kind == PERSON
 	}
 }

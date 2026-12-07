@@ -18,9 +18,9 @@ use crate::advisor_foreign::ForeignAdvisor;
 use crate::city::saved_games::{children, load, report};
 
 /// The variable that tells a child which save it loads.
-const child_variable: &str = "CIV3R_FOREIGN_RECORD_SAVE";
+const CHILD_VARIABLE: &str = "CIV3R_FOREIGN_RECORD_SAVE";
 
-const expected: &str = include_str!("foreign_record_expected.txt");
+const EXPECTED: &str = include_str!("foreign_record_expected.txt");
 
 /// The child's save: the record read from the save's bytes, then its
 /// fields, its size and its write.
@@ -34,10 +34,10 @@ fn record_lines(install: &Path, save: &str) -> Vec<String> {
 		|_| {},
 	);
 	let payload = loaded.session.ui.foreign.bytes.clone();
-	let mut bytes = vec![0u8; DataIOBase::header as usize + payload.len()];
+	let mut bytes = vec![0u8; DataIOBase::HEADER as usize + payload.len()];
 	bytes[..4].copy_from_slice(b"FAXX");
 	store(&mut bytes, 4, payload.len() as u32);
-	bytes[DataIOBase::header as usize..].copy_from_slice(&payload);
+	bytes[DataIOBase::HEADER as usize..].copy_from_slice(&payload);
 	let mut cx = loaded.cx();
 	let rules = &mut cx.rules();
 	TheForeignRecord.read(rules, &bytes);
@@ -83,13 +83,13 @@ fn foreign_record_as_the_cpp() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Some(save) = std::env::var_os(child_variable) {
+	if let Some(save) = std::env::var_os(CHILD_VARIABLE) {
 		for line in record_lines(Path::new(&install), &save.to_string_lossy()) {
 			report(&line);
 		}
 		return;
 	}
-	let saves: Vec<&str> = expected
+	let saves: Vec<&str> = EXPECTED
 		.lines()
 		.filter_map(|line| line.strip_prefix("save "))
 		.collect();
@@ -99,12 +99,12 @@ fn foreign_record_as_the_cpp() {
 		.flat_map(|chunk| {
 			children(
 				"engine::dataio_classes::tests::foreign_record_as_the_cpp",
-				child_variable,
+				CHILD_VARIABLE,
 				chunk,
 			)
 		})
 		.collect();
-	let want: Vec<&str> = expected
+	let want: Vec<&str> = EXPECTED
 		.lines()
 		.filter(|line| !line.starts_with("save "))
 		.collect();

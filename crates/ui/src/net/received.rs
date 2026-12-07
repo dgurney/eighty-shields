@@ -33,7 +33,7 @@ pub mod session_received;
 pub(crate) fn player_at(player: i32) -> Option<usize> {
 	usize::try_from(player)
 		.ok()
-		.filter(|&k| k < civ3_game::player::Player::count as usize)
+		.filter(|&k| k < civ3_game::player::Player::COUNT as usize)
 }
 
 /// A player's palace as it stands (mp_send_palace, 0x00475830): the fields of
@@ -70,7 +70,7 @@ pub struct ContactsMessage {
 
 impl ContactsMessage {
 	/// The players and the others that the handler takes.
-	pub const taken: u32 = 8;
+	pub const TAKEN: u32 = 8;
 }
 
 /// An order added to a city's queue (0x0046cf40, the host's turn of a city):
@@ -182,10 +182,10 @@ pub struct SpaceshipChoiceMessage {
 /// (0x0047a418) takes them: the city shown, the part built now, next or
 /// last.
 pub mod spaceship_choice {
-	pub const show_city: i32 = 0;
-	pub const build_now: i32 = 1;
-	pub const build_next: i32 = 2;
-	pub const build_last: i32 = 3;
+	pub const SHOW_CITY: i32 = 0;
+	pub const BUILD_NOW: i32 = 1;
+	pub const BUILD_NEXT: i32 = 2;
+	pub const BUILD_LAST: i32 = 3;
 }
 
 /// A city that flips to another player by its culture (0x0046cf40, the
@@ -284,9 +284,9 @@ pub struct OfferMessage {
 /// The changes of an `OfferMessage`: an offer put on the table, one taken
 /// off, or the table cleared.
 pub mod offer_change {
-	pub const put: i32 = 0;
-	pub const withdraw: i32 = 1;
-	pub const clear: i32 = 2;
+	pub const PUT: i32 = 0;
+	pub const WITHDRAW: i32 = 1;
+	pub const CLEAR: i32 = 2;
 }
 
 /// The steps' interval, the host's at its step (0x00476330): the step's
@@ -363,25 +363,25 @@ pub struct SellImprovementMessage {
 }
 
 messages! {
-	PalaceMessage => palace,
-	ContactsMessage => contacts,
-	QueueAddMessage => queue_add,
-	FoundCityMessage => build_city,
-	AirdropMessage => airdrop,
-	InterceptedMessage => intercepted,
-	ClearQueueMessage => clear_queue,
-	SpaceshipChoiceMessage => spaceship_choice,
-	CaptureCityMessage => capture_city,
-	GoalsMessage => goals,
-	AlliancePeaceMessage => alliance_peace,
-	AcceptDealMessage => accept_deal,
-	OfferMessage => offer,
-	IntervalMessage => interval,
-	UnVoteMessage => un_vote,
-	WorkTileMessage => work_tile,
-	BounceTrespassersMessage => bounce_trespassers,
-	CityRestoreOrderMessage => city_restore_order,
-	SellImprovementMessage => sell_improvement,
+	PalaceMessage => Palace,
+	ContactsMessage => Contacts,
+	QueueAddMessage => QueueAdd,
+	FoundCityMessage => BuildCity,
+	AirdropMessage => Airdrop,
+	InterceptedMessage => Intercepted,
+	ClearQueueMessage => ClearQueue,
+	SpaceshipChoiceMessage => SpaceshipChoice,
+	CaptureCityMessage => CaptureCity,
+	GoalsMessage => Goals,
+	AlliancePeaceMessage => AlliancePeace,
+	AcceptDealMessage => AcceptDeal,
+	OfferMessage => Offer,
+	IntervalMessage => Interval,
+	UnVoteMessage => UnVote,
+	WorkTileMessage => WorkTile,
+	BounceTrespassersMessage => BounceTrespassers,
+	CityRestoreOrderMessage => CityRestoreOrder,
+	SellImprovementMessage => SellImprovement,
 }
 
 #[cfg(test)]

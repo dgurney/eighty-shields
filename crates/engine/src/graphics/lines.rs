@@ -35,7 +35,7 @@ impl LineRenderer {
 	/// white.
 	pub fn new() -> Self {
 		Self {
-			vtable: civ3_base::vtable!(line_renderer_vtable),
+			vtable: civ3_base::vtable!(LINE_RENDERER_VTABLE),
 			// The original sets this on Windows 2000 and later
 			// (GetVersionExA's major version 5 or more), which the game is
 			// taken to run on.
@@ -50,7 +50,7 @@ impl LineRenderer {
 	/// The scalar deleting destructor (0x0062b170), whose destructor only
 	/// restores the class's vtable (the object's place is its owner's).
 	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
-		self.vtable = civ3_base::vtable!(line_renderer_vtable);
+		self.vtable = civ3_base::vtable!(LINE_RENDERER_VTABLE);
 	}
 
 	/// Made ready to draw on `surface`'s drawing surface (0x0062b1a0): 0, or

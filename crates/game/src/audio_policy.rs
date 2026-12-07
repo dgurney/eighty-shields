@@ -22,17 +22,17 @@ use crate::prefs;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 
-const str_music_list: &[u8] = b"text\\music.txt";
-const str_read: &[u8] = b"r";
-const str_main_volume: &[u8] = b"Main Volume";
-const str_music_volume: &[u8] = b"Music Volume";
-const str_sfx_volume: &[u8] = b"SFX Volume";
+const STR_MUSIC_LIST: &[u8] = b"text\\music.txt";
+const STR_READ: &[u8] = b"r";
+const STR_MAIN_VOLUME: &[u8] = b"Main Volume";
+const STR_MUSIC_VOLUME: &[u8] = b"Music Volume";
+const STR_SFX_VOLUME: &[u8] = b"SFX Volume";
 
-const wave: SoundDevicePlace = SoundDevicePlace::Wave;
+const WAVE: SoundDevicePlace = SoundDevicePlace::Wave;
 
 /// map_music_culture_order (0x0072aea0), by era: the culture groups' order
 /// of the full tracks.
-const map_music_culture_order: [[i32; 5]; 4] = [
+const MAP_MUSIC_CULTURE_ORDER: [[i32; 5]; 4] = [
 	[3, 2, 4, 0, 1],
 	[3, 1, 4, 2, 0],
 	[3, 2, 4, 0, 1],
@@ -41,7 +41,7 @@ const map_music_culture_order: [[i32; 5]; 4] = [
 
 /// map_music_names (0x0072aef0), by era and culture group: a track's name
 /// and its introductions (MusicTrack's fields).
-const map_music_names: [[(&[u8], i32); 5]; 4] = [
+const MAP_MUSIC_NAMES: [[(&[u8], i32); 5]; 4] = [
 	[
 		(b"Ancient\\AncNA", 7),
 		(b"Ancient\\AncEC", 9),
@@ -73,7 +73,7 @@ const map_music_names: [[(&[u8], i32); 5]; 4] = [
 ];
 
 /// map_music_fantasy_names (0x0072b120), by culture group.
-const map_music_fantasy_names: [(&[u8], i32); 5] = [
+const MAP_MUSIC_FANTASY_NAMES: [(&[u8], i32); 5] = [
 	(b"Fantasy\\Fantasy Mix", 0),
 	(b"Middle Ages\\MidEC", 0),
 	(b"Middle Ages\\MidGR", 0),
@@ -83,7 +83,7 @@ const map_music_fantasy_names: [(&[u8], i32); 5] = [
 
 /// interface_sound_filenames (0x0072b61c): the interface sounds' files, at
 /// the offsets interface_sound_load reads them from.
-const interface_sound_filenames: &[u8] = b"\
+const INTERFACE_SOUND_FILENAMES: &[u8] = b"\
 	Sounds\\Era Change.wav\0\0\0\
 	Sounds\\Enslave Ship.wav\0\
 	Sounds\\Enslave Unit.wav\0\
@@ -150,7 +150,7 @@ const interface_sound_filenames: &[u8] = b"\
 
 /// The interface sounds by the offset of their file's name. The last voices
 /// were added between the original effect indices.
-const interface_sound_files: [(u32, u32); 63] = [
+const INTERFACE_SOUND_FILES: [(u32, u32); 63] = [
 	(0, 0x608),
 	(1, 0x5ec),
 	(2, 0x5d8),
@@ -222,7 +222,7 @@ fn resolve_sound(cx: &mut Cx<'_>, name: &[u8], fatal: bool) -> Vec<u8> {
 
 fn stop_map_music(cx: &mut Cx<'_>) {
 	if let Some(music) = cx.gs.map_music {
-		SoundDevice::mixer_remove(cx.es, wave, Some(music));
+		SoundDevice::mixer_remove(cx.es, WAVE, Some(music));
 		SoundPlaylist::clear(cx.es, music);
 		SoundProxy::delete_object(cx.es, music);
 	}
@@ -240,11 +240,11 @@ pub fn map_music_custom(cx: &mut Cx<'_>, cd: bool, prefix: &[u8]) -> u32 {
 	let mut path = FixedString::<{ b"sounds\\build\\".len() + 0x104 }>::new();
 	line.data_mut()[0] = 0;
 	path.data_mut()[0] = 0;
-	let file = resolve_sound(cx, str_music_list, false);
+	let file = resolve_sound(cx, STR_MUSIC_LIST, false);
 	if civ3_io::file::attributes(civ3_base::text::until_nul(&file)).is_err() {
 		return 0;
 	}
-	if let Some(mut stream) = fopen(&file, str_read) {
+	if let Some(mut stream) = fopen(&file, STR_READ) {
 		while !at_eof(&stream) {
 			if !fgets(line.data_mut(), 0x104, &mut stream) {
 				continue;
@@ -283,7 +283,7 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 	install::min_install();
 	let mut result = 0;
 	if let Some(old) = cx.gs.map_music {
-		SoundDevice::mixer_remove(cx.es, wave, Some(old));
+		SoundDevice::mixer_remove(cx.es, WAVE, Some(old));
 		cx.gs.map_music_previous = Some(old);
 		result = Sound::start_fade(cx.es, old);
 		cx.gs.map_music_previous_track = -1;
@@ -315,12 +315,12 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 		let track_at = |i: i32| -> Option<(&'static [u8], i32)> {
 			let i = usize::try_from(i).ok()?;
 			if fantasy {
-				map_music_fantasy_names.get(i).copied()
+				MAP_MUSIC_FANTASY_NAMES.get(i).copied()
 			} else {
-				map_music_names.get(era as usize)?.get(i).copied()
+				MAP_MUSIC_NAMES.get(era as usize)?.get(i).copied()
 			}
 		};
-		let order_row = map_music_culture_order.get(era as usize);
+		let order_row = MAP_MUSIC_CULTURE_ORDER.get(era as usize);
 		match (track_at(culture), order_row) {
 			(Some((own_name, own_introductions)), Some(order_row))
 				if order_row.contains(&culture) =>
@@ -364,7 +364,7 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 	}
 	if let Some(music) = cx.gs.map_music {
 		SoundPlaylist::queue_track(cx.es, music, 0);
-		result = SoundDevice::mixer_add(cx.es, wave, 0, Some(music));
+		result = SoundDevice::mixer_add(cx.es, WAVE, 0, Some(music));
 	}
 	cx.gs.map_music_previous_track = -1;
 	result
@@ -376,14 +376,14 @@ pub fn play_sound_effect(cx: &mut Cx<'_>, effect: u32) -> u32 {
 }
 
 pub fn main_menu_music(cx: &mut Cx<'_>) -> u32 {
-	let main = prefs::read_int(cx, str_main_volume, 127, 0);
+	let main = prefs::read_int(cx, STR_MAIN_VOLUME, 127, 0);
 	let fraction = f64::from(main) * (1.0 / 127.0);
-	let music = prefs::read_int(cx, str_music_volume, 127, 0);
+	let music = prefs::read_int(cx, STR_MUSIC_VOLUME, 127, 0);
 	let music_volume = ftol(f64::from(music) * fraction) as u32;
-	SoundDevice::mixer_set_volume(cx.es, wave, 0, music_volume);
-	let effects = prefs::read_int(cx, str_sfx_volume, 127, 0);
+	SoundDevice::mixer_set_volume(cx.es, WAVE, 0, music_volume);
+	let effects = prefs::read_int(cx, STR_SFX_VOLUME, 127, 0);
 	let sound_volume = ftol(f64::from(effects) * fraction) as u32;
-	SoundDevice::mixer_set_volume(cx.es, wave, 1, sound_volume)
+	SoundDevice::mixer_set_volume(cx.es, WAVE, 1, sound_volume)
 }
 
 pub fn map_music_stop(cx: &mut Cx<'_>) -> u32 {
@@ -407,7 +407,7 @@ pub fn map_music_next_track(cx: &mut Cx<'_>) -> u32 {
 	if let Some(previous) = cx.gs.map_music_previous
 		&& Sound::is_playing(cx.es, previous) == 0
 	{
-		SoundDevice::mixer_remove(cx.es, wave, Some(previous));
+		SoundDevice::mixer_remove(cx.es, WAVE, Some(previous));
 		SoundPlaylist::clear(cx.es, previous);
 		SoundProxy::delete_object(cx.es, previous);
 		cx.gs.map_music_previous = None;
@@ -480,13 +480,13 @@ pub fn map_music_poll(cx: &mut Cx<'_>) -> u32 {
 pub fn interface_sound_load(cx: &mut Cx<'_>, system: &mut u16) -> u32 {
 	for i in 0..63 {
 		let sound = cx.gs.interface_sounds[i];
-		SoundDevice::mixer_remove(cx.es, wave, Some(sound));
+		SoundDevice::mixer_remove(cx.es, WAVE, Some(sound));
 		SoundProxy::wave_unload(cx.es, sound);
 	}
 	let volume = cx.gs.new_game.sound_volume as u32;
-	for (index, filename) in interface_sound_files {
+	for (index, filename) in INTERFACE_SOUND_FILES {
 		let sound = cx.gs.interface_sounds[index as usize];
-		let name = civ3_base::text::until_nul(&interface_sound_filenames[filename as usize..]);
+		let name = civ3_base::text::until_nul(&INTERFACE_SOUND_FILENAMES[filename as usize..]);
 		let path = resolve_sound(cx, name, true);
 		SoundProxy::wave_open(cx.es, sound, Some(&path), 0);
 		SoundProxy::stream_set_volume(cx.es, sound, volume);
@@ -499,7 +499,7 @@ pub fn interface_sound_load(cx: &mut Cx<'_>, system: &mut u16) -> u32 {
 			other => other,
 		};
 		let member = cx.gs.interface_sounds[registered as usize];
-		SoundDevice::mixer_add(cx.es, wave, 1, Some(member));
+		SoundDevice::mixer_add(cx.es, WAVE, 1, Some(member));
 	}
 	0
 }
@@ -569,7 +569,7 @@ fn end_waves(es: &mut EngineState, sounds: &[SoundRef]) {
 
 pub fn unused_playlist_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	es.sounds[gs.unused_playlist_proxy] = Sound::PlaylistProxy(SoundPlaylistProxy::new());
-	at_exit(gs, Destroyer::unused_playlist_destroy)
+	at_exit(gs, Destroyer::UnusedPlaylistDestroy)
 }
 
 pub fn unused_playlist_destroy(gs: &GameState, es: &mut EngineState) {
@@ -578,7 +578,7 @@ pub fn unused_playlist_destroy(gs: &GameState, es: &mut EngineState) {
 
 pub fn menu_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	make_wave(es, gs.menu_music);
-	at_exit(gs, Destroyer::menu_sound_destroy)
+	at_exit(gs, Destroyer::MenuSoundDestroy)
 }
 
 pub fn menu_sound_destroy(gs: &GameState, es: &mut EngineState) {
@@ -587,7 +587,7 @@ pub fn menu_sound_destroy(gs: &GameState, es: &mut EngineState) {
 
 pub fn credits_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	make_wave(es, gs.credits_music);
-	at_exit(gs, Destroyer::credits_sound_destroy)
+	at_exit(gs, Destroyer::CreditsSoundDestroy)
 }
 
 pub fn credits_sound_destroy(gs: &GameState, es: &mut EngineState) {
@@ -598,7 +598,7 @@ pub fn unit_sounds_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	for sound in gs.unit_sounds {
 		make_wave(es, sound);
 	}
-	at_exit(gs, Destroyer::unit_sounds_destroy)
+	at_exit(gs, Destroyer::UnitSoundsDestroy)
 }
 
 pub fn unit_sounds_destroy(gs: &GameState, es: &mut EngineState) {
@@ -609,7 +609,7 @@ pub fn interface_sounds_initialize(gs: &mut GameState, es: &mut EngineState) -> 
 	for &sound in gs.interface_sounds.iter() {
 		make_wave(es, sound);
 	}
-	at_exit(gs, Destroyer::interface_sounds_destroy)
+	at_exit(gs, Destroyer::InterfaceSoundsDestroy)
 }
 
 pub fn interface_sounds_destroy(gs: &GameState, es: &mut EngineState) {
@@ -620,7 +620,7 @@ pub fn diplomacy_sounds_initialize(gs: &mut GameState, es: &mut EngineState) -> 
 	for sound in gs.diplomacy_sounds {
 		make_wave(es, sound);
 	}
-	at_exit(gs, Destroyer::diplomacy_sounds_destroy)
+	at_exit(gs, Destroyer::DiplomacySoundsDestroy)
 }
 
 pub fn diplomacy_sounds_destroy(gs: &GameState, es: &mut EngineState) {
@@ -629,7 +629,7 @@ pub fn diplomacy_sounds_destroy(gs: &GameState, es: &mut EngineState) {
 
 pub fn button_hover_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	make_wave(es, gs.button_hover_sound);
-	at_exit(gs, Destroyer::button_hover_sound_destroy)
+	at_exit(gs, Destroyer::ButtonHoverSoundDestroy)
 }
 
 pub fn button_hover_sound_destroy(gs: &GameState, es: &mut EngineState) {
@@ -638,7 +638,7 @@ pub fn button_hover_sound_destroy(gs: &GameState, es: &mut EngineState) {
 
 pub fn ok_click_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	es.sounds[gs.ok_click_sound] = Sound::Proxy(SoundWave::new());
-	at_exit(gs, Destroyer::ok_click_sound_destroy)
+	at_exit(gs, Destroyer::OkClickSoundDestroy)
 }
 
 pub fn ok_click_sound_destroy(gs: &GameState, es: &mut EngineState) {
@@ -647,7 +647,7 @@ pub fn ok_click_sound_destroy(gs: &GameState, es: &mut EngineState) {
 
 pub fn diplomacy_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	make_wave(es, gs.diplomacy_music);
-	at_exit(gs, Destroyer::diplomacy_sound_destroy)
+	at_exit(gs, Destroyer::DiplomacySoundDestroy)
 }
 
 pub fn diplomacy_sound_destroy(gs: &GameState, es: &mut EngineState) {
@@ -656,7 +656,7 @@ pub fn diplomacy_sound_destroy(gs: &GameState, es: &mut EngineState) {
 
 pub fn title_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
 	es.sounds[gs.title_music] = Sound::Proxy(SoundWave::new());
-	at_exit(gs, Destroyer::title_sound_destroy)
+	at_exit(gs, Destroyer::TitleSoundDestroy)
 }
 
 pub fn title_sound_destroy(gs: &GameState, es: &mut EngineState) {
@@ -671,17 +671,17 @@ mod tests {
 	/// table holds them: each offset the start of a name.
 	#[test]
 	fn interface_sounds_name_their_files() {
-		assert!(interface_sound_filenames.len() <= 0x620);
-		for (index, offset) in interface_sound_files {
+		assert!(INTERFACE_SOUND_FILENAMES.len() <= 0x620);
+		for (index, offset) in INTERFACE_SOUND_FILES {
 			let offset = offset as usize;
-			assert!(offset == 0 || interface_sound_filenames[offset - 1] == 0);
-			let name = civ3_base::text::until_nul(&interface_sound_filenames[offset..]);
+			assert!(offset == 0 || INTERFACE_SOUND_FILENAMES[offset - 1] == 0);
+			let name = civ3_base::text::until_nul(&INTERFACE_SOUND_FILENAMES[offset..]);
 			assert!(
 				name.starts_with(b"Sounds\\") && name.ends_with(b".wav"),
 				"{index}"
 			);
 		}
-		let name = |offset: usize| civ3_base::text::until_nul(&interface_sound_filenames[offset..]);
+		let name = |offset: usize| civ3_base::text::until_nul(&INTERFACE_SOUND_FILENAMES[offset..]);
 		assert_eq!(name(0x608), b"Sounds\\Button OK.wav");
 		assert_eq!(name(0x19c), b"Sounds\\Ambience Sfx\\Cricket.wav");
 		assert_eq!(name(0), b"Sounds\\Era Change.wav");

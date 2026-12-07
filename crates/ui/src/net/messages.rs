@@ -10,14 +10,14 @@
 
 use civ3_base::layout::{SavedFields, load_range, save_range};
 use civ3_base::{Fields, FixedString};
-use civ3_game::net::message::{MessageHead, MessageKind, head_size};
+use civ3_game::net::message::{HEAD_SIZE, MessageHead, MessageKind};
 use civ3_game::state::Array;
 
 /// A message's layout: its head, then its fields at their original offsets,
 /// of the kind its sender makes it with.
 pub trait Message: SavedFields + Default {
 	/// The kind its sender makes it with.
-	const kind: MessageKind;
+	const KIND: MessageKind;
 
 	fn head(&mut self) -> &mut MessageHead;
 
@@ -46,7 +46,7 @@ pub trait Message: SavedFields + Default {
 
 	/// The bytes past its head, which `message_send` sends after it.
 	fn body(&self) -> Vec<u8> {
-		self.to_bytes().split_off(head_size as usize)
+		self.to_bytes().split_off(HEAD_SIZE as usize)
 	}
 }
 
@@ -54,7 +54,7 @@ pub trait Message: SavedFields + Default {
 macro_rules! messages {
 	($($t:ty => $kind:ident),* $(,)?) => {$(
 		impl $crate::net::messages::Message for $t {
-			const kind: ::civ3_game::net::message::MessageKind =
+			const KIND: ::civ3_game::net::message::MessageKind =
 				::civ3_game::net::message::MessageKind::$kind;
 			fn head(&mut self) -> &mut ::civ3_game::net::message::MessageHead {
 				&mut self.head
@@ -1071,7 +1071,7 @@ pub struct RunGameMessage {
 }
 
 /// The items of one side of a deal: 0x264 of three dwords each.
-pub const deal_items: usize = 1836;
+pub const DEAL_ITEMS: usize = 1836;
 
 /// A trade agreed (mp_send_deal's, `crate::diplomacy::diplomacy_deal`): the
 /// player, the other and the two sides' items, 0x264 of three dwords each,
@@ -1086,77 +1086,77 @@ pub struct DealMessage {
 	/// 0x34
 	pub other: i32,
 	/// 0x38
-	pub ours: Array<i32, deal_items>,
+	pub ours: Array<i32, DEAL_ITEMS>,
 	/// 0x1ce8
-	pub theirs: Array<i32, deal_items>,
+	pub theirs: Array<i32, DEAL_ITEMS>,
 }
 
 messages! {
-	HurryMessage => hurry,
-	UnitNameMessage => unit_name,
-	UnitWakeMessage => unit_wake,
-	GoToMessage => go_to,
-	RateChangeMessage => rate_change,
-	QueueSetMessage => queue_set,
-	CityNameMessage => city_name,
-	UnitSetStateMessage => unit_set_state,
-	SpecialistTypeMessage => specialist_type,
-	EspionageMessage => espionage,
-	UnitTargetMessage => unit_target,
-	StartRevolutionMessage => start_revolution,
-	CityCitizensMessage => city_citizens,
-	UpgradeAllMessage => upgrade_all,
-	MobilizationMessage => mobilization,
-	LeaveGroupMessage => leave_group,
-	GovernorMessage => governor,
-	RelationMessage => relation,
-	EndDealsMessage => end_deals,
-	WarMessage => war,
-	CreateUnitMessage => create_unit,
-	UnitActionMessage => unit_action,
-	StepDelayMessage => step_delay,
-	FortifyAllMessage => fortify_all,
-	WakeAllMessage => wake_all,
-	CityRallyMessage => city_rally,
-	DefensiveBombardMessage => defensive_bombard,
-	NukeMessage => nuke,
-	MissileTileMessage => missile_tile,
-	MissileBombardMessage => missile_bombard,
-	InterceptionMessage => interception,
-	AirBombardMessage => air_bombard,
-	ExpressionMessage => expression,
-	PreferencesMessage => preferences,
-	WakeTransportedMessage => wake_transported,
-	ResearchMessage => research,
-	CheckEliminationMessage => check_elimination,
-	DiplomacyMessage => diplomacy,
-	PillageMessage => pillage,
-	UnitExperienceMessage => unit_experience,
-	UnitStatusMessage => unit_status,
-	AttackMessage => attack,
-	EndDealItemMessage => end_deal_item,
-	LandmassRallyMessage => landmass_rally,
-	RebaseMessage => rebase,
-	TeleportMessage => teleport,
-	BombardTileMessage => unit_order,
-	GovernmentMessage => government,
-	BattleMessage => battle,
-	UnlockTechnologyMessage => unlock_technology,
-	AbandonCityMessage => abandon_city,
-	UnElectionMessage => un_election,
-	SaveGameMessage => save_game,
-	BuildCityMessage => build_city,
-	CityOwnerMessage => city_owner,
-	ProductionMessage => production,
-	UnitMovedMessage => unit_moved,
-	UnitMessage => unit,
-	CityMessage => city,
-	StepMessage => step,
-	UnitCommandMessage => unit_command,
-	JoinMessage => join,
-	AirActionMessage => air_action,
-	RunGameMessage => run_game,
-	DealMessage => deal,
+	HurryMessage => Hurry,
+	UnitNameMessage => UnitName,
+	UnitWakeMessage => UnitWake,
+	GoToMessage => GoTo,
+	RateChangeMessage => RateChange,
+	QueueSetMessage => QueueSet,
+	CityNameMessage => CityName,
+	UnitSetStateMessage => UnitSetState,
+	SpecialistTypeMessage => SpecialistType,
+	EspionageMessage => Espionage,
+	UnitTargetMessage => UnitTarget,
+	StartRevolutionMessage => StartRevolution,
+	CityCitizensMessage => CityCitizens,
+	UpgradeAllMessage => UpgradeAll,
+	MobilizationMessage => Mobilization,
+	LeaveGroupMessage => LeaveGroup,
+	GovernorMessage => Governor,
+	RelationMessage => Relation,
+	EndDealsMessage => EndDeals,
+	WarMessage => War,
+	CreateUnitMessage => CreateUnit,
+	UnitActionMessage => UnitAction,
+	StepDelayMessage => StepDelay,
+	FortifyAllMessage => FortifyAll,
+	WakeAllMessage => WakeAll,
+	CityRallyMessage => CityRally,
+	DefensiveBombardMessage => DefensiveBombard,
+	NukeMessage => Nuke,
+	MissileTileMessage => MissileTile,
+	MissileBombardMessage => MissileBombard,
+	InterceptionMessage => Interception,
+	AirBombardMessage => AirBombard,
+	ExpressionMessage => Expression,
+	PreferencesMessage => Preferences,
+	WakeTransportedMessage => WakeTransported,
+	ResearchMessage => Research,
+	CheckEliminationMessage => CheckElimination,
+	DiplomacyMessage => Diplomacy,
+	PillageMessage => Pillage,
+	UnitExperienceMessage => UnitExperience,
+	UnitStatusMessage => UnitStatus,
+	AttackMessage => Attack,
+	EndDealItemMessage => EndDealItem,
+	LandmassRallyMessage => LandmassRally,
+	RebaseMessage => Rebase,
+	TeleportMessage => Teleport,
+	BombardTileMessage => UnitOrder,
+	GovernmentMessage => Government,
+	BattleMessage => Battle,
+	UnlockTechnologyMessage => UnlockTechnology,
+	AbandonCityMessage => AbandonCity,
+	UnElectionMessage => UnElection,
+	SaveGameMessage => SaveGame,
+	BuildCityMessage => BuildCity,
+	CityOwnerMessage => CityOwner,
+	ProductionMessage => Production,
+	UnitMovedMessage => UnitMoved,
+	UnitMessage => Unit,
+	CityMessage => City,
+	StepMessage => Step,
+	UnitCommandMessage => UnitCommand,
+	JoinMessage => Join,
+	AirActionMessage => AirAction,
+	RunGameMessage => RunGame,
+	DealMessage => Deal,
 }
 
 #[cfg(test)]

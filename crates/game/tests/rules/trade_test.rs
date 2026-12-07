@@ -12,14 +12,14 @@ use civ3_game::state::{GameState, find_city, scenario};
 
 use crate::harness::{Harness, Record, RuleEdits, TestEntry, rule_test};
 
-const seed: u32 = 0x2468_ace1;
+const SEED: u32 = 0x2468_ace1;
 
 fn in_game(gs: &GameState, i: i32) -> bool {
 	gs.game.player_bits & (1u32 << i) != 0
 }
 
 fn knows(gs: &GameState, p: i32, other: i32) -> bool {
-	gs.players[p as usize].contact[other as usize] & Player::has_contact != 0
+	gs.players[p as usize].contact[other as usize] & Player::HAS_CONTACT != 0
 }
 
 fn test_trade_routes(h: &mut Harness) {
@@ -28,12 +28,12 @@ fn test_trade_routes(h: &mut Harness) {
 	// Query the saved capital network with the two wartime rules in
 	// player_trade_route_to. Compare offered resources with and without the
 	// spare-only constraint in player_can_import_from.
-	for other in 2..Player::count as i32 {
+	for other in 2..Player::COUNT as i32 {
 		if !in_game(&h.gs, other) {
 			continue;
 		}
 		let name = format!("player_{other}");
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let peace_route = Player::trade_route_to(&mut h.gs, 1, other, true);
 		let route = Player::trade_route_to(&mut h.gs, 1, other, false);
 		let rec = Record::new()
@@ -67,7 +67,7 @@ fn test_trade_routes(h: &mut Harness) {
 
 fn test_diplomatic_attitude(h: &mut Harness) {
 	h.load_save("saves/iroquois_democracy_war_weary.SAV");
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let weariness = Player::war_weariness(&mut h.gs, 1);
 	let rec = Record::new()
 		.add("weariness", weariness)
@@ -78,11 +78,11 @@ fn test_diplomatic_attitude(h: &mut Harness) {
 		"democracy_at_war",
 		rec,
 	);
-	for other in 2..Player::count as i32 {
+	for other in 2..Player::COUNT as i32 {
 		if !in_game(&h.gs, other) || !knows(&h.gs, 1, other) {
 			continue;
 		}
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let attitude = Player::attitude_toward(&mut h.gs, 1, other, 0);
 		let alone = Player::attitude_toward(&mut h.gs, 1, other, 1);
 		let rec = Record::new()
@@ -100,7 +100,7 @@ fn test_research_costs(h: &mut Harness) {
 	// The active technology distinguishes remaining bulbs from full cost.
 	// The tech tree supplies real prerequisites and eras for can_research.
 	for tech in 0..h.gs.scenario.tech_count {
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let allowed = Player::can_research(&h.gs, 1, tech);
 		let cost = Player::tech_cost(&mut h.gs, 1, tech, false);
 		let full = Player::tech_cost(&mut h.gs, 1, tech, true);
@@ -128,7 +128,7 @@ fn test_research_costs(h: &mut Harness) {
 fn test_gold_deals(h: &mut Harness) {
 	h.load_save("saves/xerxes_rich_rivals_tribute.SAV");
 	let mut giver = -1;
-	for i in 2..Player::count as i32 {
+	for i in 2..Player::COUNT as i32 {
 		let gs = &*h.gs;
 		if !in_game(gs, i)
 			|| !knows(gs, 1, i)
@@ -144,7 +144,7 @@ fn test_gold_deals(h: &mut Harness) {
 	let mine = h.gs.players[1].treasury();
 	let theirs = h.gs.players[giver as usize].treasury();
 	let tribute = Player::gold_paid(&mut h.gs, giver);
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	// Trade's item_gold value is 7, with 1 for a lump sum and 0 for gold
 	// per turn (`civ3_game::diplomacy::diplomacy_deals`,
 	// player_apply_deal_item).
@@ -154,7 +154,7 @@ fn test_gold_deals(h: &mut Harness) {
 		.add("paid", theirs - h.gs.players[giver as usize].treasury())
 		.hex("rng", h.game_rng());
 	h.check("lump_sum", rec);
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	Player::apply_deal_item(&mut h.cx(), 1, giver, 7, 0, 2);
 	let scheduled = Player::gold_paid(&mut h.gs, giver) - tribute;
 	let rec = Record::new()
@@ -178,42 +178,42 @@ fn test_gold_deals(h: &mut Harness) {
 
 fn test_trade_embargo(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	const first: i32 = 5;
-	const partner: i32 = 7;
-	const enemy: i32 = 2;
-	const players: u32 = (1 << first) | (1 << partner) | (1 << enemy);
+	const FIRST: i32 = 5;
+	const PARTNER: i32 = 7;
+	const ENEMY: i32 = 2;
+	const PLAYERS: u32 = (1 << FIRST) | (1 << PARTNER) | (1 << ENEMY);
 	let game = &h.gs.game;
 	h.require(
-		game.player_bits & players == players && game.human_players & players == 0,
+		game.player_bits & PLAYERS == PLAYERS && game.human_players & PLAYERS == 0,
 		"The three saved civilizations are AI players",
 	);
 	let gs = &*h.gs;
-	let (importer, ally) = (&gs.players[first as usize], &gs.players[partner as usize]);
+	let (importer, ally) = (&gs.players[FIRST as usize], &gs.players[PARTNER as usize]);
 	h.require(
-		importer.at_war[partner as usize] == 0
-			&& ally.contact[enemy as usize] & Player::has_contact != 0
-			&& ally.embargoes[enemy as usize] == 0
-			&& Player::can_sign_embargo(gs, first, partner, enemy, false),
+		importer.at_war[PARTNER as usize] == 0
+			&& ally.contact[ENEMY as usize] & Player::HAS_CONTACT != 0
+			&& ally.embargoes[ENEMY as usize] == 0
+			&& Player::can_sign_embargo(gs, FIRST, PARTNER, ENEMY, false),
 		"The original permits the two partners to agree an embargo",
 	);
-	let out = Player::trade_route_to(&mut h.gs, first, enemy, true);
-	let back = Player::trade_route_to(&mut h.gs, enemy, first, true);
+	let out = Player::trade_route_to(&mut h.gs, FIRST, ENEMY, true);
+	let back = Player::trade_route_to(&mut h.gs, ENEMY, FIRST, true);
 	h.require(out && back, "The saved route is open in both directions");
 	// The original applies one Trade Embargo item for each partner
 	// (0x00502d90) and clears it at expiry (0x005035b0).
-	const embargo: i32 = 2;
+	const EMBARGO: i32 = 2;
 	let record = |h: &mut Harness, name: &str| {
 		let gs = &*h.gs;
 		let importer_signed =
-			gs.players[first as usize].embargoes[enemy as usize] & (1 << partner) != 0;
+			gs.players[FIRST as usize].embargoes[ENEMY as usize] & (1 << PARTNER) != 0;
 		let partner_signed =
-			gs.players[partner as usize].embargoes[enemy as usize] & (1 << first) != 0;
-		let route_out = Player::trade_route_to(&mut h.gs, first, enemy, true);
-		let route_in = Player::trade_route_to(&mut h.gs, enemy, first, true);
+			gs.players[PARTNER as usize].embargoes[ENEMY as usize] & (1 << FIRST) != 0;
+		let route_out = Player::trade_route_to(&mut h.gs, FIRST, ENEMY, true);
+		let route_in = Player::trade_route_to(&mut h.gs, ENEMY, FIRST, true);
 		let rec = Record::new()
-			.add("importer", first)
-			.add("partner", partner)
-			.add("target", enemy)
+			.add("importer", FIRST)
+			.add("partner", PARTNER)
+			.add("target", ENEMY)
 			.add("importer_signed", importer_signed)
 			.add("partner_signed", partner_signed)
 			.add("route_out", route_out)
@@ -222,14 +222,14 @@ fn test_trade_embargo(h: &mut Harness) {
 			.hex("crt_rng", h.crt_rng());
 		h.check(name, rec);
 	};
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	record(h, "open_trade_route");
-	Player::apply_deal_item(&mut h.cx(), first, partner, embargo, enemy, 0);
-	Player::apply_deal_item(&mut h.cx(), partner, first, embargo, enemy, 0);
+	Player::apply_deal_item(&mut h.cx(), FIRST, PARTNER, EMBARGO, ENEMY, 0);
+	Player::apply_deal_item(&mut h.cx(), PARTNER, FIRST, EMBARGO, ENEMY, 0);
 	record(h, "embargo_closes_both_routes");
-	Player::end_deal_item(&mut h.cx(), first, partner, embargo, enemy, 0);
-	Player::end_deal_item(&mut h.cx(), partner, first, embargo, enemy, 0);
+	Player::end_deal_item(&mut h.cx(), FIRST, PARTNER, EMBARGO, ENEMY, 0);
+	Player::end_deal_item(&mut h.cx(), PARTNER, FIRST, EMBARGO, ENEMY, 0);
 	record(h, "expiry_restores_both_routes");
 }
 
@@ -254,7 +254,7 @@ fn test_hotseat_trade_table(h: &mut Harness) {
 	let other = 3 - me;
 	let mine = &h.gs.players[me as usize];
 	h.require(
-		mine.contact[other as usize] & Player::has_contact != 0
+		mine.contact[other as usize] & Player::HAS_CONTACT != 0
 			&& mine.gold_key + mine.gold_rest > 0,
 		"The current player knows the other and can offer a gold piece",
 	);
@@ -263,10 +263,10 @@ fn test_hotseat_trade_table(h: &mut Harness) {
 	}
 	// The science advisor's debug command can grant the advance
 	// (0x00561860). The embassy operation establishes both sides (0x00526870).
-	const passage_flag: u32 = 0x200;
+	const PASSAGE_FLAG: u32 = 0x200;
 	let gs = &*h.gs;
 	let technology = (0..gs.scenario.tech_count)
-		.find(|&t| scenario::tech(gs, t).flags & passage_flag != 0)
+		.find(|&t| scenario::tech(gs, t).flags & PASSAGE_FLAG != 0)
 		.unwrap_or(gs.scenario.tech_count);
 	h.require(
 		technology < h.gs.scenario.tech_count,
@@ -298,20 +298,20 @@ fn test_hotseat_trade_table(h: &mut Harness) {
 			&& !accepted(gs, other, me),
 		"The previously accepted deal has cleared both tables",
 	);
-	const gold: i32 = 7;
-	const lump_sum: i32 = 1;
-	const treaty: i32 = 0;
-	const passage: i32 = 2;
+	const GOLD: i32 = 7;
+	const LUMP_SUM: i32 = 1;
+	const TREATY: i32 = 0;
+	const PASSAGE: i32 = 2;
 	// 0x005098ff appends the gold. At 0x0050901a and 0x0050904f
 	// the right of passage goes first on both sides and clears acceptance.
-	Player::hotseat_offer(&mut h.cx(), me, gold, lump_sum, 1, other);
+	Player::hotseat_offer(&mut h.cx(), me, GOLD, LUMP_SUM, 1, other);
 	h.gs.players[me as usize].toggle_hotseat_accepted(other);
 	h.require(
 		accepted(&h.gs, me, other) && !accepted(&h.gs, other, me),
 		"Only the active player has accepted",
 	);
-	Player::hotseat_offer_first(&mut h.cx(), me, treaty, passage, 0, other);
-	Player::hotseat_offer_first(&mut h.cx(), other, treaty, passage, 0, me);
+	Player::hotseat_offer_first(&mut h.cx(), me, TREATY, PASSAGE, 0, other);
+	Player::hotseat_offer_first(&mut h.cx(), other, TREATY, PASSAGE, 0, me);
 	let gs = &*h.gs;
 	let ours = &gs.players[me as usize].hotseat_offers[other as usize];
 	let opponent = &gs.players[other as usize].hotseat_offers[me as usize];
@@ -320,15 +320,15 @@ fn test_hotseat_trade_table(h: &mut Harness) {
 		.add("theirs", opponent.count)
 		.add(
 			"starts_with_passage",
-			item_is(ours, ours.head, treaty, passage, 0),
+			item_is(ours, ours.head, TREATY, PASSAGE, 0),
 		)
 		.add(
 			"ends_with_cash",
-			item_is(ours, ours.tail, gold, lump_sum, 1),
+			item_is(ours, ours.tail, GOLD, LUMP_SUM, 1),
 		)
 		.add(
 			"reciprocal_passage",
-			item_is(opponent, opponent.head, treaty, passage, 0),
+			item_is(opponent, opponent.head, TREATY, PASSAGE, 0),
 		)
 		.add(
 			"acceptance_cleared",
@@ -339,13 +339,13 @@ fn test_hotseat_trade_table(h: &mut Harness) {
 	// The original click withdraws both treaty items at 0x0050a95c
 	// and 0x0050a999. The gold stays in the offer.
 	h.gs.players[me as usize].toggle_hotseat_accepted(other);
-	Player::hotseat_withdraw(&mut h.cx(), me, treaty, passage, 0, other);
-	Player::hotseat_withdraw(&mut h.cx(), other, treaty, passage, 0, me);
+	Player::hotseat_withdraw(&mut h.cx(), me, TREATY, PASSAGE, 0, other);
+	Player::hotseat_withdraw(&mut h.cx(), other, TREATY, PASSAGE, 0, me);
 	let gs = &*h.gs;
 	let ours = &gs.players[me as usize].hotseat_offers[other as usize];
 	let opponent = &gs.players[other as usize].hotseat_offers[me as usize];
 	let remaining = ours.head;
-	let cash_only = item_is(ours, remaining, gold, lump_sum, 1)
+	let cash_only = item_is(ours, remaining, GOLD, LUMP_SUM, 1)
 		&& remaining == ours.tail
 		&& remaining.is_some_and(|n| ours.nodes[n].next.is_none() && ours.nodes[n].prev.is_none());
 	let rec = Record::new()
@@ -374,7 +374,7 @@ fn test_peace(h: &mut Harness) {
 		h.gs.players[1].at_war[4] != 0 && h.gs.players[4].at_war[1] != 0,
 		"Egypt and the Iroquois are at war",
 	);
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let price = Player::peace_value(&mut h.gs, 1, 4);
 	Player::make_peace(&mut h.cx(), 1, 4);
 	// Peace clears the war in both directions and adjusts aggression
@@ -385,7 +385,7 @@ fn test_peace(h: &mut Harness) {
 		.add("their_war", h.gs.players[4].at_war[1])
 		.add(
 			"aggression",
-			h.gs.players[1].relations[4][Player::aggression as usize],
+			h.gs.players[1].relations[4][Player::AGGRESSION as usize],
 		)
 		.hex("rng", h.game_rng());
 	h.check("war_to_peace", rec);
@@ -393,7 +393,7 @@ fn test_peace(h: &mut Harness) {
 
 fn test_embassy(h: &mut Harness) {
 	h.load_save("saves/xerxes_espionage.SAV");
-	for i in 2..Player::count as i32 {
+	for i in 2..Player::COUNT as i32 {
 		let gs = &*h.gs;
 		let p = &gs.players[1];
 		if !in_game(gs, i)
@@ -408,7 +408,7 @@ fn test_embassy(h: &mut Harness) {
 		};
 		let c = &gs.cities[capital];
 		let tile = tile_at(gs, i32::from(c.x), i32::from(c.y));
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let established = Player::establish_embassy(&mut h.cx(), 1, i);
 		// The embassy reveals the rival capital
 		// (`civ3_game::diplomacy::espionage_outcomes`).
@@ -430,7 +430,7 @@ fn test_embassy(h: &mut Harness) {
 fn test_treaty_values(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let mut rivals = 0;
-	for id in 2..Player::count as i32 {
+	for id in 2..Player::COUNT as i32 {
 		let gs = &*h.gs;
 		if !in_game(gs, id) || !knows(gs, 1, id) || gs.players[1].at_war[id as usize] != 0 {
 			continue;
@@ -440,7 +440,7 @@ fn test_treaty_values(h: &mut Harness) {
 		// regard for a human and attitude toward the partner for an AI
 		// (`civ3_game::diplomacy::diplomacy_value`, player_pact_value and
 		// player_passage_value).
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let human_pact = Player::pact_value(&mut h.gs, 1, rival);
 		let ai_pact = Player::pact_value(&mut h.gs, id, persia);
 		let human_passage = Player::passage_value(&mut h.gs, 1, rival);
@@ -473,8 +473,8 @@ fn test_espionage_prices(h: &mut Harness) {
 	let japan = h.gs.players[8].id;
 	// Each ESPN mission has a separate base price and uses the target
 	// city's distance, size, and nationality discounts (00523e40).
-	for m in mission::establish_embassy..=mission::expose_spy {
-		h.set_game_rng(seed);
+	for m in mission::ESTABLISH_EMBASSY..=mission::EXPOSE_SPY {
+		h.set_game_rng(SEED);
 		let cost = Espionage::mission_cost(&mut h.gs, 1, 0, m, target_id);
 		let diplomat_can = Espionage::can_run(&h.gs, 1, 0, m, japan);
 		let spy_can = Espionage::can_run(&h.gs, 1, 1, m, japan);
@@ -487,7 +487,7 @@ fn test_espionage_prices(h: &mut Harness) {
 	}
 }
 
-const spies_caught: usize = 4;
+const SPIES_CAUGHT: usize = 4;
 
 fn test_planting_spies(h: &mut Harness) {
 	// Planting uses a single chance draw at 0x00527870. Seeds 0 and 72
@@ -501,7 +501,7 @@ fn test_planting_spies(h: &mut Harness) {
 		let gs = &*h.gs;
 		let game = &gs.game;
 		let mut found = None;
-		'actors: for i in 2..Player::count as i32 {
+		'actors: for i in 2..Player::COUNT as i32 {
 			if game.player_bits & (1 << i) == 0 || game.human_players & (1 << i) != 0 {
 				continue;
 			}
@@ -509,12 +509,12 @@ fn test_planting_spies(h: &mut Harness) {
 				continue;
 			}
 			let candidate = &gs.players[i as usize];
-			for j in 2..Player::count as i32 {
+			for j in 2..Player::COUNT as i32 {
 				if j == i || game.player_bits & (1 << j) == 0 || game.human_players & (1 << j) != 0
 				{
 					continue;
 				}
-				if candidate.contact[j as usize] & Player::has_contact == 0
+				if candidate.contact[j as usize] & Player::HAS_CONTACT == 0
 					|| candidate.spy[j as usize] != 0
 					|| candidate.unknown_d90[j as usize] != 0
 				{
@@ -522,7 +522,7 @@ fn test_planting_spies(h: &mut Harness) {
 				}
 				let target = &gs.players[j as usize];
 				if target.capital == -1
-					|| scenario::government(gs, target.government).immune_to == mission::plant_spy
+					|| scenario::government(gs, target.government).immune_to == mission::PLANT_SPY
 				{
 					continue;
 				}
@@ -536,7 +536,7 @@ fn test_planting_spies(h: &mut Harness) {
 		);
 		let (actor, victim) = found.unwrap();
 		let victim_capital = h.gs.players[victim as usize].capital;
-		let cost = Espionage::mission_cost(&mut h.gs, actor, 1, mission::plant_spy, victim_capital);
+		let cost = Espionage::mission_cost(&mut h.gs, actor, 1, mission::PLANT_SPY, victim_capital);
 		h.require(cost > 0, "The mission has a positive price");
 		let (actor_id, victim_id) = (
 			h.gs.players[actor as usize].id,
@@ -547,7 +547,7 @@ fn test_planting_spies(h: &mut Harness) {
 		let attempt = |h: &mut Harness, name: &str, state: u32, gold: i32| {
 			h.gs.players[actor as usize].set_treasury(gold);
 			let caught_before =
-				h.gs.players[victim as usize].relations[actor_id as usize][spies_caught];
+				h.gs.players[victim as usize].relations[actor_id as usize][SPIES_CAUGHT];
 			h.set_game_rng(state);
 			h.set_crt_rng(state);
 			let started = Espionage::start_planting(&mut h.cx(), actor, 1, victim_id, None);
@@ -561,7 +561,7 @@ fn test_planting_spies(h: &mut Harness) {
 				.add("spy", h.gs.players[actor as usize].spy[victim_id as usize])
 				.add(
 					"caught",
-					h.gs.players[victim as usize].relations[actor_id as usize][spies_caught]
+					h.gs.players[victim as usize].relations[actor_id as usize][SPIES_CAUGHT]
 						- caught_before,
 				)
 				.hex("rng", h.game_rng())
@@ -576,7 +576,7 @@ fn test_planting_spies(h: &mut Harness) {
 }
 
 fn test_sabotage_production(h: &mut Harness) {
-	let m = mission::sabotage_production;
+	let m = mission::SABOTAGE_PRODUCTION;
 	// random_int's first two draws in 100 are (0, 65), (9, 4)
 	// and (99, 13). Sabotage's exposure threshold is 20, and only
 	// succeeding at the mission uses the second draw (0x005283e0).
@@ -586,12 +586,12 @@ fn test_sabotage_production(h: &mut Harness) {
 		("caught_on_failure", 72),
 	] {
 		h.load_save("saves/xerxes_rich_rivals_spies.SAV");
-		const actor_id: u32 = 7;
-		const victim_id: u32 = 4;
-		let (actor, victim) = (actor_id as i32, victim_id as i32);
+		const ACTOR_ID: u32 = 7;
+		const VICTIM_ID: u32 = 4;
+		let (actor, victim) = (ACTOR_ID as i32, VICTIM_ID as i32);
 		let gs = &*h.gs;
 		h.require(
-			gs.game.human_players & ((1 << actor_id) | (1 << victim_id)) == 0
+			gs.game.human_players & ((1 << ACTOR_ID) | (1 << VICTIM_ID)) == 0
 				&& knows(gs, actor, victim),
 			"Greece knows the AI rival",
 		);
@@ -605,7 +605,7 @@ fn test_sabotage_production(h: &mut Harness) {
 		if h.gs.players[actor as usize].spy[victim as usize] == 0 {
 			h.require(
 				h.gs.players[actor as usize].unknown_d90[victim as usize] == 0
-					&& immunity != mission::plant_spy,
+					&& immunity != mission::PLANT_SPY,
 				"Greece can plant a spy in the rival's capital",
 			);
 			h.set_game_rng(0);
@@ -625,7 +625,7 @@ fn test_sabotage_production(h: &mut Harness) {
 		let city = city.unwrap();
 		let gold = h.gs.players[actor as usize].treasury();
 		let shields = h.gs.cities[city].shields;
-		let caught = h.gs.players[victim as usize].relations[actor as usize][spies_caught];
+		let caught = h.gs.players[victim as usize].relations[actor as usize][SPIES_CAUGHT];
 		h.set_game_rng(random_state);
 		h.set_crt_rng(random_state);
 		let started = Espionage::start_sabotage(&mut h.cx(), actor, 1, victim, None);
@@ -636,15 +636,15 @@ fn test_sabotage_production(h: &mut Harness) {
 		let chance = h.gs.players[actor as usize].espionage_record(1).chance;
 		let gs = &*h.gs;
 		let rec = Record::new()
-			.add("actor", actor_id)
-			.add("victim", victim_id)
+			.add("actor", ACTOR_ID)
+			.add("victim", VICTIM_ID)
 			.add("city", gs.cities[city].id)
 			.add("chance", chance)
 			.add("spent", gold - gs.players[actor as usize].treasury())
 			.add("lost_shields", shields - gs.cities[city].shields)
 			.add(
 				"caught",
-				gs.players[victim as usize].relations[actor as usize][spies_caught] - caught,
+				gs.players[victim as usize].relations[actor as usize][SPIES_CAUGHT] - caught,
 			)
 			.add("spy", gs.players[actor as usize].spy[victim as usize])
 			.hex("rng", h.game_rng())
@@ -654,16 +654,16 @@ fn test_sabotage_production(h: &mut Harness) {
 }
 
 fn test_propaganda_outcomes(h: &mut Harness) {
-	let m = mission::propaganda;
-	const greece: i32 = 7;
-	const rival: i32 = 4;
+	let m = mission::PROPAGANDA;
+	const GREECE: i32 = 7;
+	const RIVAL: i32 = 4;
 	for advertised_chance in [0, 100] {
 		h.load_save("saves/xerxes_rich_rivals_spies.SAV");
 		// This variant leaves the rival's government vulnerable to spies.
 		// GOVT reads the selected immune mission at 0x005e3e80, including
 		// the default -1 that disables immunity.
 		let rules = RuleEdits::new(h);
-		let government = h.gs.players[rival as usize].government;
+		let government = h.gs.players[RIVAL as usize].government;
 		rules.set(
 			h,
 			move |gs| {
@@ -672,26 +672,26 @@ fn test_propaganda_outcomes(h: &mut Harness) {
 			-1,
 		);
 		h.require(
-			h.gs.game.human_players & ((1 << greece) | (1 << rival)) == 0
-				&& Espionage::can_run_mission(&h.gs, greece, 1) != 0,
+			h.gs.game.human_players & ((1 << GREECE) | (1 << RIVAL)) == 0
+				&& Espionage::can_run_mission(&h.gs, GREECE, 1) != 0,
 			"The AI spy can use propaganda against this rival",
 		);
-		if h.gs.players[greece as usize].spy[rival as usize] == 0 {
+		if h.gs.players[GREECE as usize].spy[RIVAL as usize] == 0 {
 			h.require(
-				h.gs.players[greece as usize].unknown_d90[rival as usize] == 0,
+				h.gs.players[GREECE as usize].unknown_d90[RIVAL as usize] == 0,
 				"Greece can plant a spy in the rival's capital",
 			);
 			h.set_game_rng(0);
-			Espionage::start_planting(&mut h.cx(), greece, 1, rival, None);
+			Espionage::start_planting(&mut h.cx(), GREECE, 1, RIVAL, None);
 		}
 		h.require(
-			Espionage::can_run(&h.gs, greece, 1, m, rival),
+			Espionage::can_run(&h.gs, GREECE, 1, m, RIVAL),
 			"Greece has planted its spy",
 		);
-		let selected = Player::ai_propaganda_target(&mut h.gs, greece, rival);
+		let selected = Player::ai_propaganda_target(&mut h.gs, GREECE, RIVAL);
 		let city = find_city(&h.gs, selected);
 		h.require(
-			city.is_some_and(|c| i32::from(h.gs.cities[c].owner) == rival),
+			city.is_some_and(|c| i32::from(h.gs.cities[c].owner) == RIVAL),
 			"The original target scorer chooses a rival city",
 		);
 		let city = city.unwrap();
@@ -708,8 +708,8 @@ fn test_propaganda_outcomes(h: &mut Harness) {
 		}
 
 		let gold = |gs: &GameState| {
-			i64::from(gs.players[greece as usize].gold_key)
-				+ i64::from(gs.players[greece as usize].gold_rest)
+			i64::from(gs.players[GREECE as usize].gold_key)
+				+ i64::from(gs.players[GREECE as usize].gold_rest)
 		};
 		let before = gold(&h.gs);
 		let c = &h.gs.cities[city];
@@ -718,7 +718,7 @@ fn test_propaganda_outcomes(h: &mut Harness) {
 		let unhappiness = c.propaganda_unhappy;
 		h.set_game_rng(0);
 		h.set_crt_rng(0x7fed_cba9);
-		let started = Espionage::start_propaganda(&mut h.cx(), greece, 1, rival, None);
+		let started = Espionage::start_propaganda(&mut h.cx(), GREECE, 1, RIVAL, None);
 		h.require(
 			started && gold(&h.gs) < before,
 			"The original mission started and charged the treasury",
@@ -729,7 +729,7 @@ fn test_propaganda_outcomes(h: &mut Harness) {
 			"The mission leaves a city at the chosen site",
 		);
 		let result = result.unwrap();
-		let chance = h.gs.players[greece as usize].espionage_record(1).chance;
+		let chance = h.gs.players[GREECE as usize].espionage_record(1).chance;
 		let gs = &*h.gs;
 		let rec = Record::new()
 			.add("city", selected)
@@ -741,7 +741,7 @@ fn test_propaganda_outcomes(h: &mut Harness) {
 				"unhappiness_added",
 				gs.cities[result].propaganda_unhappy - unhappiness,
 			)
-			.add("has_spy", gs.players[greece as usize].spy[rival as usize])
+			.add("has_spy", gs.players[GREECE as usize].spy[RIVAL as usize])
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check(

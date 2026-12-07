@@ -17,8 +17,8 @@ use crate::net::received::*;
 use crate::net::setup_messages::{SetupPlayerMessage, SetupReadyMessage, SetupRecordsMessage};
 use crate::state::UiCx;
 
-const save: &str = "iroquois_culture.SAV";
-const child_save: &str = "CIV3R_HANDLERS_CHILD_SAVE";
+const SAVE: &str = "iroquois_culture.SAV";
+const CHILD_SAVE: &str = "CIV3R_HANDLERS_CHILD_SAVE";
 
 fn digest(words: impl IntoIterator<Item = i32>) -> String {
 	let bytes: Vec<u8> = words.into_iter().flat_map(|w| w.to_le_bytes()).collect();
@@ -97,7 +97,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		.expect("another player in the game");
 	let unit_id = gs.units[unit].id;
 	let city_id = gs.cities[city].id;
-	cx.gs.multiplayer_state = LayerState::layer_host;
+	cx.gs.multiplayer_state = LayerState::LayerHost;
 
 	cx.ui.net.mp_players_state.reset();
 	let p = &cx.ui.net.mp_players_state;
@@ -116,8 +116,8 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	crate::net::setup_resets::game_type_reset(cx, true);
 	let mut setup = cx.ui.net.mp_setup.clone();
 	setup.seed = 0;
-	let mut bytes = vec![0u8; crate::net::mp_setup::MpSetup::size as usize];
-	civ3_base::layout::save_range(&setup, 0, crate::net::mp_setup::MpSetup::size, &mut bytes);
+	let mut bytes = vec![0u8; crate::net::mp_setup::MpSetup::SIZE as usize];
+	civ3_base::layout::save_range(&setup, 0, crate::net::mp_setup::MpSetup::SIZE, &mut bytes);
 	lines.push(format!(
 		"game_type_reset {:016x}",
 		fnv1a64(&bytes, FNV_BASIS)
@@ -270,7 +270,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	lines.push(format!("mp_restart {}", digest(mp_words(cx))));
 
 	// The setup's handler, on a machine that does not host.
-	cx.gs.multiplayer_state = LayerState::layer_joined;
+	cx.gs.multiplayer_state = LayerState::LayerJoined;
 	let session = cx.ui.windows.make::<MpSession>(cx.es).id;
 	{
 		let s = cx.ui.windows.part_mut::<MpSession>(session);
@@ -280,19 +280,19 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		s.joined_at = [0; 9];
 	}
 	let mut m = SetupRecordsMessage::default();
-	for k in 0..mp_player::records as usize {
+	for k in 0..mp_player::RECORDS as usize {
 		let r = &mut m.records[k];
 		*r = Record::new();
 		r.id = (k * 3) as u32;
 		r.slot = k as i32;
 		r.player = k as i32 + 1;
-		r.kind = mp_player::remote;
+		r.kind = mp_player::REMOTE;
 		r.name.assign(format!("P{k}").as_bytes());
 	}
-	m.head.kind = SetupRecordsMessage::kind as u32;
+	m.head.kind = SetupRecordsMessage::KIND as u32;
 	m.head.size = SetupRecordsMessage::size();
 	MpSession::handle(cx, session, &m.to_bytes());
-	let words = (0..mp_player::records)
+	let words = (0..mp_player::RECORDS)
 		.flat_map(|k| record_words(cx.ui.net.record(k)))
 		.collect::<Vec<_>>();
 	let owes = cx.ui.windows.part::<MpSession>(session).owes_record;
@@ -310,7 +310,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	m.record.id = 0x77;
 	m.record.civ = 5;
 	m.record.name.assign(b"Joiner");
-	m.head.kind = SetupPlayerMessage::kind as u32;
+	m.head.kind = SetupPlayerMessage::KIND as u32;
 	m.head.size = SetupPlayerMessage::size();
 	m.head.from = 2;
 	MpSession::handle(cx, session, &m.to_bytes());
@@ -327,7 +327,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		slot: 3,
 		..Default::default()
 	};
-	m.head.kind = SetupReadyMessage::kind as u32;
+	m.head.kind = SetupReadyMessage::KIND as u32;
 	m.head.size = SetupReadyMessage::size();
 	MpSession::handle(cx, session, &m.to_bytes());
 	let s = cx.ui.windows.part::<MpSession>(session);
@@ -344,7 +344,7 @@ fn run_save(install: &Path, name: &str) {
 	// them (mp_player_records_static_initialize), which the game's start-up
 	// runs.
 	let records = |cx: &mut UiCx<'_>| {
-		for k in 0..mp_player::count {
+		for k in 0..mp_player::COUNT {
 			*cx.ui.net.record_mut(k) = Record::new();
 		}
 	};
@@ -360,14 +360,14 @@ fn handlers_as_the_cpp() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(name) = std::env::var(child_save) {
+	if let Ok(name) = std::env::var(CHILD_SAVE) {
 		run_save(Path::new(&install), &name);
 		return;
 	}
 	let lines = children(
 		"net::received::tests::handlers_as_the_cpp",
-		child_save,
-		&[save],
+		CHILD_SAVE,
+		&[SAVE],
 	);
 	let expected: Vec<&str> = include_str!("tests/expected.txt").lines().collect();
 	for (k, (got, want)) in lines.iter().zip(&expected).enumerate() {

@@ -71,7 +71,7 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 /// Saves tested for each part, in expected-output order.
-const parts: [(&str, &[&str]); 4] = [
+const PARTS: [(&str, &[&str]); 4] = [
 	(
 		"palace",
 		&[
@@ -111,7 +111,7 @@ const parts: [(&str, &[&str]); 4] = [
 ];
 
 /// The child's environment variable that names its part and save.
-const child_case: &str = "CIV3R_SCREEN_SAVE_TESTS_CHILD";
+const CHILD_CASE: &str = "CIV3R_SCREEN_SAVE_TESTS_CHILD";
 
 fn hex(v: u64) -> String {
 	format!("{v:016x}")
@@ -207,7 +207,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 }
 
 /// The ranking's phases and times drawn.
-const rank_steps: [(i32, i32); 14] = [
+const RANK_STEPS: [(i32, i32); 14] = [
 	(0, 0),
 	(0, 700),
 	(0, 1600),
@@ -252,7 +252,7 @@ fn rank(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		v.smash_sounded = 0;
 		v.result_sounded = 0;
 		v.victory_sounded = 0;
-		for (phase, elapsed) in rank_steps {
+		for (phase, elapsed) in RANK_STEPS {
 			cx.ui.windows.part_mut::<RankView>(id).phase_done = 0;
 			cx.with_surface(SurfaceAt::Form(id), |calls, s| {
 				s.fill(calls.es(), 0, 0, 1024, 768, 0);
@@ -281,7 +281,7 @@ fn rank(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	// and close box, plain and lit.
 	cx.ui.windows.part_mut::<RankView>(id).phase = 3;
 	let mut painted = format!("{save} paint");
-	for hovered in [-1, RankView::close_box] {
+	for hovered in [-1, RankView::CLOSE_BOX] {
 		cx.ui.windows.part_mut::<RankView>(id).hovered = hovered;
 		cx.with_surface(SurfaceAt::Form(id), |calls, s| {
 			s.fill(calls.es(), 0, 0, 1024, 768, 0);
@@ -423,9 +423,9 @@ fn replay_listed(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let picker = cx.ui.windows.part::<ReplayScreen>(id).picker.picker;
 	let mut painted = format!("{save} paint");
 	for (hovered, playing, chosen) in [
-		(ReplayScreen::none, 0, None),
-		(ReplayScreen::play, 1, None),
-		(ReplayScreen::none, 0, Some(3)),
+		(ReplayScreen::NONE, 0, None),
+		(ReplayScreen::PLAY, 1, None),
+		(ReplayScreen::NONE, 0, Some(3)),
 	] {
 		let s = cx.ui.windows.part_mut::<ReplayScreen>(id);
 		s.hovered = hovered;
@@ -657,7 +657,7 @@ fn screens_as_the_cpp() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(case) = std::env::var(child_case) {
+	if let Ok(case) = std::env::var(CHILD_CASE) {
 		let (part, save) = case.split_once(':').unwrap();
 		let lines = run(Path::new(&install), part, save);
 		// The lines themselves, for a comparison by hand where the digest
@@ -668,14 +668,14 @@ fn screens_as_the_cpp() {
 		report(&summary(part, save, &lines));
 		return;
 	}
-	let cases: Vec<String> = parts
+	let cases: Vec<String> = PARTS
 		.iter()
 		.flat_map(|(part, saves)| saves.iter().map(move |save| format!("{part}:{save}")))
 		.collect();
 	let names: Vec<&str> = cases.iter().map(String::as_str).collect();
 	let lines = children(
 		"screens::save_tests::screens_as_the_cpp",
-		child_case,
+		CHILD_CASE,
 		&names,
 	);
 	let actual = lines.join("\n");

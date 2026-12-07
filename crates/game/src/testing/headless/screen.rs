@@ -62,12 +62,12 @@ pub struct Animator {
 }
 
 /// Room for the units it animates or draws.
-const most_moving: usize = 0x200;
-const most_timers: usize = 0x3ff;
+const MOST_MOVING: usize = 0x200;
+const MOST_TIMERS: usize = 0x3ff;
 
 /// The debug bits: everything shown (8), which a network game clears with 4.
-const network_cleared: u32 = 0x0c;
-const reveal_all: u32 = 0x08;
+const NETWORK_CLEARED: u32 = 0x0c;
+const REVEAL_ALL: u32 = 0x08;
 
 /// The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much zoomed
 /// out.
@@ -107,10 +107,10 @@ impl Headless {
 			return false;
 		}
 		let map = &gs.scenario.map;
-		let mut left = map.wrap_x(self.view(console::screen_tile_left) + margin_x);
-		let right = map.wrap_x(self.view(console::screen_tile_right) - margin_x);
-		let mut top = map.wrap_y(self.view(console::screen_tile_top) + margin_y);
-		let bottom = map.wrap_y(self.view(console::screen_tile_bottom) - margin_y);
+		let mut left = map.wrap_x(self.view(console::SCREEN_TILE_LEFT) + margin_x);
+		let right = map.wrap_x(self.view(console::SCREEN_TILE_RIGHT) - margin_x);
+		let mut top = map.wrap_y(self.view(console::SCREEN_TILE_TOP) + margin_y);
+		let bottom = map.wrap_y(self.view(console::SCREEN_TILE_BOTTOM) - margin_y);
 		let wraps = map.wrap_flags;
 		let (width, height) = (map.width, map.height);
 		// Where the shown tiles run across the map's edge, a tile past it is
@@ -129,14 +129,14 @@ impl Headless {
 			v
 		};
 		let tx = across(
-			wraps & crate::map::Map::wraps_x != 0,
+			wraps & crate::map::Map::WRAPS_X != 0,
 			&mut left,
 			right,
 			x,
 			width,
 		);
 		let ty = across(
-			wraps & crate::map::Map::wraps_y != 0,
+			wraps & crate::map::Map::WRAPS_Y != 0,
 			&mut top,
 			bottom,
 			y,
@@ -171,7 +171,7 @@ impl Headless {
 	/// flag 4 from 0 to its edge); where it moved, or forced, the tiles
 	/// shown anew, one more around, and the map to be drawn anew.
 	pub fn view_scroll_to(&mut self, gs: &GameState, px: i32, py: i32, force: bool) {
-		let old = (self.view(console::scroll_x), self.view(console::scroll_y));
+		let old = (self.view(console::SCROLL_X), self.view(console::SCROLL_Y));
 		let (mut sx, mut sy) = (px, py);
 		let map = &gs.scenario.map;
 		let r = &map.renderer;
@@ -180,7 +180,7 @@ impl Headless {
 		let map_height = (tile_height(gs) / 2) * map.height;
 		let view_height = bottom - top;
 		let wraps = map.wrap_flags;
-		if wraps & crate::map::Map::wraps_x == 0 {
+		if wraps & crate::map::Map::WRAPS_X == 0 {
 			let last = left - right + map_width;
 			let edge = tile_width(gs) / 2;
 			sx = if last < edge || sx < edge {
@@ -195,7 +195,7 @@ impl Headless {
 		} else if sx > map_width {
 			sx -= map_width;
 		}
-		if wraps & crate::map::Map::wraps_y != 0 {
+		if wraps & crate::map::Map::WRAPS_Y != 0 {
 			if sy < 0 {
 				sy += map_height;
 			} else if sy > map_height {
@@ -221,28 +221,28 @@ impl Headless {
 				sy
 			};
 		}
-		self.console.set_dword(console::scroll_x, sx);
-		self.console.set_dword(console::scroll_y, sy);
+		self.console.set_dword(console::SCROLL_X, sx);
+		self.console.set_dword(console::SCROLL_Y, sy);
 		if !force && old == (sx, sy) {
 			return;
 		}
 		let (tw, th) = (tile_width(gs) / 2, tile_height(gs) / 2);
 		self.console
-			.set_dword(console::screen_tile_left, (left + sx) / tw - 1);
+			.set_dword(console::SCREEN_TILE_LEFT, (left + sx) / tw - 1);
 		self.console
-			.set_dword(console::screen_tile_right, (right + sx) / tw + 1);
+			.set_dword(console::SCREEN_TILE_RIGHT, (right + sx) / tw + 1);
 		self.animator.map_redraw = true;
 		self.console
-			.set_dword(console::screen_tile_top, (top + sy) / th - 1);
+			.set_dword(console::SCREEN_TILE_TOP, (top + sy) / th - 1);
 		self.console
-			.set_dword(console::screen_tile_bottom, (bottom + sy) / th + 1);
+			.set_dword(console::SCREEN_TILE_BOTTOM, (bottom + sy) / th + 1);
 	}
 
 	/// MainScreen::extend_dirty: each bound of the dirty area becomes x or
 	/// y where it is -1 (none yet), else the lesser or the greater.
 	pub fn view_extend_dirty(&mut self, x: i32, y: i32) {
 		let mut extend = |k: usize, v: i32, least: bool| {
-			let at = console::dirty_area + 4 * k;
+			let at = console::DIRTY_AREA + 4 * k;
 			let now = self.console.dword(at);
 			let v = if now == -1 {
 				v
@@ -271,7 +271,7 @@ impl Headless {
 	}
 
 	fn screen_player_of(&self) -> i32 {
-		self.console.dword(console::screen_player)
+		self.console.dword(console::SCREEN_PLAYER)
 	}
 
 	/// MainScreen::unit_at: the unit the screen shows on (x, y) but
@@ -350,13 +350,13 @@ impl Headless {
 				let class = scenario::unit_type(gs, r#type).unit_class;
 				if let Some(army) = Unit::containing_army(gs, u) {
 					bonus = Unit::fortification_bonus(gs, army);
-				} else if class == UnitType::land {
+				} else if class == UnitType::LAND {
 					let unit = &gs.units[u];
 					let i = ((((gs.scenario.map.width >> 1) as u32).wrapping_mul(unit.y as u32)
 						+ ((unit.x as u32 & 0xffff) >> 1))
 						& 0xffff) as i32;
 					let t = gs.scenario.map.tile(gs, i);
-					if gs.tiles[t].is_water() == 0 && unit.state == Unit::fortified {
+					if gs.tiles[t].is_water() == 0 && unit.state == Unit::FORTIFIED {
 						let left = Unit::max_move_points(gs, u) - gs.units[u].moves_used;
 						if left.clamp(0, 9999) > 0 {
 							bonus = gs.scenario.rules.fortification_defence_bonus;
@@ -390,9 +390,9 @@ impl Headless {
 	/// player, else where it has the owner's military map.
 	fn unit_seen_by(gs: &mut GameState, u: UnitRef, player_id: i32, x: i32, y: i32) -> bool {
 		if is_multiplayer(gs) {
-			gs.game.debug_bits &= !network_cleared;
+			gs.game.debug_bits &= !NETWORK_CLEARED;
 		}
-		if gs.game.debug_bits & reveal_all == reveal_all {
+		if gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL {
 			return true;
 		}
 		let (x, y) = (
@@ -409,7 +409,7 @@ impl Headless {
 		if seen & 1u32.wrapping_shl(viewer.id as u32 & 31) != 0 {
 			return true;
 		}
-		viewer.contact[gs.units[u].owner as usize] & Player::military_map != 0
+		viewer.contact[gs.units[u].owner as usize] & Player::MILITARY_MAP != 0
 	}
 
 	/// Animator::collect_units: the units it drew last let go, then each
@@ -435,12 +435,12 @@ impl Headless {
 		self.animator.timers.clear();
 		let screen = self.screen_player_of();
 		let (top, bottom) = (
-			self.view(console::screen_tile_top),
-			self.view(console::screen_tile_bottom),
+			self.view(console::SCREEN_TILE_TOP),
+			self.view(console::SCREEN_TILE_BOTTOM),
 		);
 		let (left, right) = (
-			self.view(console::screen_tile_left),
-			self.view(console::screen_tile_right),
+			self.view(console::SCREEN_TILE_LEFT),
+			self.view(console::SCREEN_TILE_RIGHT),
 		);
 		for y in top..=bottom {
 			let mut x = right - 1;
@@ -463,7 +463,7 @@ impl Headless {
 				{
 					continue;
 				}
-				if self.animator.timers.len() >= most_timers {
+				if self.animator.timers.len() >= MOST_TIMERS {
 					continue;
 				}
 				if is_multiplayer(gs) && gs.units[u].unknown_250 != 0 {
@@ -478,15 +478,15 @@ impl Headless {
 						&& gs.units[under].container == -1
 					{
 						if is_multiplayer(gs) {
-							gs.game.debug_bits &= !network_cleared;
+							gs.game.debug_bits &= !NETWORK_CLEARED;
 						}
-						let mut shown = gs.game.debug_bits & reveal_all == reveal_all;
+						let mut shown = gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL;
 						if !shown {
 							let (tx, ty) = (wx, wy);
 							let owner = gs.units[under].owner;
 							shown = Player::sees_tile(gs, screen, tx, ty)
 								|| player(gs, screen as u32).contact[owner as usize]
-									& Player::military_map
+									& Player::MILITARY_MAP
 									!= 0;
 						}
 						if shown {
@@ -554,7 +554,7 @@ impl Headless {
 		if !self.turn_waiting && !a.map_redraw && a.moving.is_empty() && !a.animating {
 			return;
 		}
-		let (sx, sy) = (self.view(console::scroll_x), self.view(console::scroll_y));
+		let (sx, sy) = (self.view(console::SCROLL_X), self.view(console::SCROLL_Y));
 		let a = &mut self.animator;
 		let mut drawn = false;
 		if !a.map_redraw && a.scroll_x == sx && a.scroll_y == sy {
@@ -587,7 +587,7 @@ impl Headless {
 	/// held, and the best defender of each living army among them (or the
 	/// army's defender forgotten where the list has none holding its art).
 	fn step_animations(&mut self, gs: &mut GameState, es: &mut EngineState, seconds: f32) {
-		let half = &civ3_base::literals::source::float_half;
+		let half = &civ3_base::literals::source::FLOAT_HALF;
 		let step = if !(f64::from(seconds) > f64::from(*half)) {
 			F32::new(seconds)
 		} else {
@@ -611,7 +611,7 @@ impl Headless {
 			if gs.units[u].animation.holds_art != 0 {
 				update(gs, es, u);
 			}
-			if !Unit::has_ability(gs, u, UnitType::army as i32) {
+			if !Unit::has_ability(gs, u, UnitType::ARMY as i32) {
 				continue;
 			}
 			if Unit::max_hit_points(gs, u) - gs.units[u].damage <= 0 {
@@ -742,10 +742,10 @@ impl Headless {
 				return;
 			};
 			let count = es.unit_type_arts[art].frame_count(a.kind);
-			if a.kind == Animation::idle {
+			if a.kind == Animation::IDLE {
 				return;
 			}
-			let last = if a.kind == Animation::fortify {
+			let last = if a.kind == Animation::FORTIFY {
 				count - 1
 			} else {
 				count
@@ -774,7 +774,7 @@ impl Animator {
 	/// Animator::add_moving: the unit added to the units whose moves it
 	/// animates, while it has room: their count.
 	pub fn add_moving(&mut self, u: UnitRef) -> i32 {
-		if self.moving.len() < most_moving {
+		if self.moving.len() < MOST_MOVING {
 			self.moving.push(u);
 		}
 		self.moving.len() as i32

@@ -179,7 +179,7 @@ pub fn screens_free(cx: &mut UiCx<'_>, espionage_too: bool, advisors_too: bool) 
 	}
 	if let Some(popup) = cx.ui.popup_running
 		&& shown(cx, popup)
-		&& cx.ui.windows.part::<Popup>(popup).flags & Popup::not_now == 0
+		&& cx.ui.windows.part::<Popup>(popup).flags & Popup::NOT_NOW == 0
 	{
 		return false;
 	}
@@ -273,7 +273,7 @@ pub fn run_game(cx: &mut UiCx<'_>) {
 		}
 		let cur = current_unit(cx);
 		if cur.is_none_or(|cur| !can_move(cx, cur)) {
-			if cx.gs.game.preferences & civ3_game::game::Game::no_unit_cycle != 0 {
+			if cx.gs.game.preferences & civ3_game::game::Game::NO_UNIT_CYCLE != 0 {
 				select(cx, None);
 			} else {
 				unit_wait(cx);
@@ -291,7 +291,7 @@ pub fn run_game(cx: &mut UiCx<'_>) {
 			&& cx.gs.quit_game == 0
 			&& (game_type(cx) == 0 || game_type(cx) == 1)
 		{
-			let mut message = made::<RunGameMessage>(cx, MessageKind::run_game);
+			let mut message = made::<RunGameMessage>(cx, MessageKind::RunGame);
 			message.player = player;
 			// The head's time overwritten with the player's mark
 			// (0x004696b1).
@@ -368,7 +368,7 @@ impl MainScreen {
 			cx,
 			popup,
 			&script,
-			literals::str_newcity,
+			literals::STR_NEWCITY,
 			0x17,
 			Some(name.view()),
 			0x44,

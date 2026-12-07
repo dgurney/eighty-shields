@@ -1,7 +1,7 @@
 //! The replay screen (`crate::replay_screen`): its deleting destructors,
 //! its showing and set-up, and its slots of input and time.
 
-use civ3_base::literals::source::{str_mouseoverleft, str_none};
+use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_NONE};
 use civ3_base::text::cstr;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::graphics::drawing_helpers::rect_set;
@@ -36,29 +36,29 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	pub const str_replay_background: &[u8] = b"art\\Replay\\replay_background.pcx";
-	pub const str_replay_nav: &[u8] = b"art\\Replay\\replay_nav.pcx";
-	pub const str_replay_progressbar: &[u8] = b"art\\Replay\\replay_progressbar.pcx";
+	pub const STR_REPLAY_BACKGROUND: &[u8] = b"art\\Replay\\replay_background.pcx";
+	pub const STR_REPLAY_NAV: &[u8] = b"art\\Replay\\replay_nav.pcx";
+	pub const STR_REPLAY_PROGRESSBAR: &[u8] = b"art\\Replay\\replay_progressbar.pcx";
 }
 use source_literals::*;
 
 /// The game's rules that count victory points (Game::flags), under which
 /// the histograph also offers them (`civ3_game::score`'s HistoryTurn).
-const victory_point_rules: u32 = 0x26000;
+const VICTORY_POINT_RULES: u32 = 0x26000;
 // The sounds the buttons play (play_sound_effect's): back and rewind's,
 // stop's, play and forward's, the screen's opening.
-const sound_back: u32 = 0x1f;
-const sound_stop: u32 = 0x1b;
-const sound_play: u32 = 0x20;
-const sound_open: u32 = 0x15;
+const SOUND_BACK: u32 = 0x1f;
+const SOUND_STOP: u32 = 0x1b;
+const SOUND_PLAY: u32 = 0x20;
+const SOUND_OPEN: u32 = 0x15;
 /// The milliseconds between play's steps.
-const step_ms: u32 = 500;
+const STEP_MS: u32 = 500;
 // The keys that close it.
-const key_escape: i32 = 0x1b;
-const key_return: i32 = 0xd;
+const KEY_ESCAPE: i32 = 0x1b;
+const KEY_RETURN: i32 = 0xd;
 /// The sound proxy its check box's window plays (event_hooks[3]): the
 /// interface's 13th, as the preferences' check boxes have it.
-const check_box_sound: usize = 13;
+const CHECK_BOX_SOUND: usize = 13;
 
 pub(crate) fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a B {
 	cx.ui.windows.part::<B>(id)
@@ -153,13 +153,13 @@ impl B {
 				bottom,
 			};
 		};
-		rect(B::back_rect, 0x180, 0x188, 0x1b4, 0x1a5);
-		rect(B::stop_rect, 0x1cc, 0x188, 0x1f7, 0x1a5);
-		rect(B::play_rect, 0x204, 0x188, 0x230, 0x1a5);
-		rect(B::forward_rect, 0x25a, 0x188, 0x290, 0x1a5);
-		rect(B::rewind_rect, 0x127, 0x188, 0x164, 0x1a5);
-		rect(B::map_rect, 0x127, 0x8e, 0x2d1, 0x158);
-		sound(cx, sound_open);
+		rect(B::BACK_RECT, 0x180, 0x188, 0x1b4, 0x1a5);
+		rect(B::STOP_RECT, 0x1cc, 0x188, 0x1f7, 0x1a5);
+		rect(B::PLAY_RECT, 0x204, 0x188, 0x230, 0x1a5);
+		rect(B::FORWARD_RECT, 0x25a, 0x188, 0x290, 0x1a5);
+		rect(B::REWIND_RECT, 0x127, 0x188, 0x164, 0x1a5);
+		rect(B::MAP_RECT, 0x127, 0x8e, 0x2d1, 0x158);
+		sound(cx, SOUND_OPEN);
 		window_open(cx, id, 0);
 		let exit = screen(cx, id).exit.id;
 		dispatch::open(cx, exit, 0);
@@ -179,8 +179,8 @@ impl B {
 		let s = screen_mut(cx, id);
 		s.left = left;
 		s.top = top;
-		s.hovered = B::none;
-		s.tipped = B::none;
+		s.hovered = B::NONE;
+		s.tipped = B::NONE;
 		s.drawn = 0;
 		s.closing = 0;
 		let main = cx.ui.main_screen.id;
@@ -204,13 +204,13 @@ impl B {
 		let cut = |cx: &mut UiCx<'_>, surface: &Surface, sprite, x, y, w, h| {
 			cut_from(cx, sprite, surface, x, y, w, h, 1, 1);
 		};
-		read(cx, &mut surface, str_replay_background);
+		read(cx, &mut surface, STR_REPLAY_BACKGROUND);
 		let background = screen(cx, id).background.0;
 		cut(cx, &surface, background, 0, 0, 0x400, 0x300);
 		surface.release_surface(cx.es);
 		// The buttons' pictures: each button's column of the file, its
 		// states a row each, 0x1e apart.
-		read(cx, &mut surface, str_replay_nav);
+		read(cx, &mut surface, STR_REPLAY_NAV);
 		let buttons = screen(cx, id).buttons.map(|b| b.0);
 		let mut y = 1;
 		let mut row = 0;
@@ -218,7 +218,7 @@ impl B {
 			cut(
 				cx,
 				&surface,
-				buttons[(B::back_pictures + row) as usize],
+				buttons[(B::BACK_PICTURES + row) as usize],
 				1,
 				y,
 				0x34,
@@ -227,7 +227,7 @@ impl B {
 			cut(
 				cx,
 				&surface,
-				buttons[(B::play_pictures + row) as usize],
+				buttons[(B::PLAY_PICTURES + row) as usize],
 				0x36,
 				y,
 				0x2c,
@@ -236,7 +236,7 @@ impl B {
 			cut(
 				cx,
 				&surface,
-				buttons[(B::stop_pictures + row) as usize],
+				buttons[(B::STOP_PICTURES + row) as usize],
 				0x63,
 				y,
 				0x2b,
@@ -245,7 +245,7 @@ impl B {
 			cut(
 				cx,
 				&surface,
-				buttons[(B::forward_pictures + row) as usize],
+				buttons[(B::FORWARD_PICTURES + row) as usize],
 				0x8f,
 				y,
 				0x36,
@@ -254,7 +254,7 @@ impl B {
 			cut(
 				cx,
 				&surface,
-				buttons[(B::rewind_pictures + row) as usize],
+				buttons[(B::REWIND_PICTURES + row) as usize],
 				0xc6,
 				y,
 				0x3d,
@@ -264,7 +264,7 @@ impl B {
 			row += 1;
 		}
 		// The progress bar's, the whole of its file.
-		read(cx, &mut surface, str_replay_progressbar);
+		read(cx, &mut surface, STR_REPLAY_PROGRESSBAR);
 		let (mut width, mut height) = (0, 0);
 		if let Some(image) = surface.jgl_surface {
 			height = cx.es.jgl_state.surfaces[image].get_height() as i32;
@@ -278,18 +278,18 @@ impl B {
 		// The buttons' rectangles (rect_set's right and bottom, the left
 		// and top plus the size) and the map view's.
 		let s = screen_mut(cx, id);
-		s.rects[B::back_rect as usize] = UiRect {
+		s.rects[B::BACK_RECT as usize] = UiRect {
 			left: 0x180,
 			top: 0x188,
 			right: 0x1b4,
 			bottom: 0x1a5,
 		};
 		for (k, x, y, w, h) in [
-			(B::stop_rect, 0x1cc, 0x188, 0x2b, 0x1d),
-			(B::play_rect, 0x204, 0x188, 0x2c, 0x1d),
-			(B::forward_rect, 0x25a, 0x188, 0x36, 0x1d),
-			(B::rewind_rect, 0x127, 0x188, 0x3d, 0x1d),
-			(B::map_rect, 0x127, 0x8e, 0x1aa, 0xca),
+			(B::STOP_RECT, 0x1cc, 0x188, 0x2b, 0x1d),
+			(B::PLAY_RECT, 0x204, 0x188, 0x2c, 0x1d),
+			(B::FORWARD_RECT, 0x25a, 0x188, 0x36, 0x1d),
+			(B::REWIND_RECT, 0x127, 0x188, 0x3d, 0x1d),
+			(B::MAP_RECT, 0x127, 0x8e, 0x1aa, 0xca),
 		] {
 			rect_set(&mut s.rects[k as usize], x, y, w, h);
 		}
@@ -318,11 +318,11 @@ impl B {
 			let text = cx.es.temp_str.view().to_vec();
 			Picker::add(cx, picker, Some(&text), measure_id);
 		};
-		measure(cx, labels::power, 1);
-		measure(cx, labels::score, 2);
-		measure(cx, labels::culture, 3);
-		if cx.gs.game.flags & victory_point_rules != 0 {
-			measure(cx, labels::victory_points, 4);
+		measure(cx, labels::POWER, 1);
+		measure(cx, labels::SCORE, 2);
+		measure(cx, labels::CULTURE, 3);
+		if cx.gs.game.flags & VICTORY_POINT_RULES != 0 {
+			measure(cx, labels::VICTORY_POINTS, 4);
 		}
 		Picker::create(cx, picker, 0x182, 0x1b6, 0x64, 0x5a, Some(id), 0);
 		let page = cx.ui.windows.part::<VictoryStatus>(status).page;
@@ -344,12 +344,12 @@ impl B {
 		let b = screen(cx, id).locate.id;
 		CheckBoxState::reset_control(cx, b);
 		list_part_set_bounds(cx, b, 0x217, 0x1b6, 0x10, 0x10, 0);
-		CheckBoxState::set_text(cx, b, Some(str_none), 0, 1);
+		CheckBoxState::set_text(cx, b, Some(STR_NONE), 0, 1);
 		dispatch::attach_to(cx, b, Some(id), 0x217, 0x1b6, 0x1000120);
 		dispatch::open(cx, b, 0);
 		CheckBoxState::set_checked(cx, b, 1);
 		dispatch::refresh(cx, b);
-		let check_sound = cx.gs.interface_sounds[check_box_sound];
+		let check_sound = cx.gs.interface_sounds[CHECK_BOX_SOUND];
 		cx.ui.windows.window_mut(b).event_hooks[3] = Some(check_sound);
 		// The event list: rows of 0x14, black, the chosen row's fill a light
 		// yellow (RGB555's: the original asks jgl's IsRGB565, slot 0xb4,
@@ -395,7 +395,7 @@ impl B {
 		Button::create_button(cx, exit, None, 0, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let images = cx.ui.advisor_close_sprites.map(Some);
 		cx.ui.windows.part_mut::<Button>(exit).images = images;
-		set_temp(cx, labels::exit_word);
+		set_temp(cx, labels::EXIT_WORD);
 		let tip = cx.es.temp_str.view().to_vec();
 		Button::set_tooltip(cx, exit, Some(&tip));
 		dispatch::close(cx, exit);
@@ -412,31 +412,31 @@ impl B {
 			button: i32,
 			label: u32,
 		}
-		const tips: [Tip; 5] = [
+		const TIPS: [Tip; 5] = [
 			Tip {
-				rect: B::back_rect,
-				button: B::back,
-				label: labels::replay_back,
+				rect: B::BACK_RECT,
+				button: B::BACK,
+				label: labels::REPLAY_BACK,
 			},
 			Tip {
-				rect: B::stop_rect,
-				button: B::stop,
-				label: labels::replay_stop,
+				rect: B::STOP_RECT,
+				button: B::STOP,
+				label: labels::REPLAY_STOP,
 			},
 			Tip {
-				rect: B::play_rect,
-				button: B::play,
-				label: labels::replay_play,
+				rect: B::PLAY_RECT,
+				button: B::PLAY,
+				label: labels::REPLAY_PLAY,
 			},
 			Tip {
-				rect: B::forward_rect,
-				button: B::forward,
-				label: labels::replay_forward,
+				rect: B::FORWARD_RECT,
+				button: B::FORWARD,
+				label: labels::REPLAY_FORWARD,
 			},
 			Tip {
-				rect: B::rewind_rect,
-				button: B::rewind,
-				label: labels::replay_rewind,
+				rect: B::REWIND_RECT,
+				button: B::REWIND,
+				label: labels::REPLAY_REWIND,
 			},
 		];
 		let redraw = |cx: &mut UiCx<'_>| {
@@ -445,7 +445,7 @@ impl B {
 				refresh(cx, id);
 			}
 		};
-		for t in &tips {
+		for t in &TIPS {
 			if !inside(cx, id, t.rect, x, y) {
 				continue;
 			}
@@ -456,7 +456,7 @@ impl B {
 			}
 			screen_mut(cx, id).tipped = t.button;
 			if feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverleft.get());
+				feedback_play(STR_MOUSEOVERLEFT.get());
 			}
 			redraw(cx);
 			let mut tip = UiRect {
@@ -478,11 +478,11 @@ impl B {
 			return;
 		}
 		let was = screen(cx, id).tipped;
-		screen_mut(cx, id).hovered = B::none;
-		if was == B::none {
+		screen_mut(cx, id).hovered = B::NONE;
+		if was == B::NONE {
 			return;
 		}
-		screen_mut(cx, id).tipped = B::none;
+		screen_mut(cx, id).tipped = B::NONE;
 		redraw(cx);
 		tooltip_hide(cx);
 	}
@@ -493,18 +493,18 @@ impl B {
 		tooltip_hide(cx);
 		let picker = screen(cx, id).picker.picker;
 		Picker::close(cx, picker);
-		if inside(cx, id, B::back_rect, x, y) {
+		if inside(cx, id, B::BACK_RECT, x, y) {
 			// Back one turn: the turn shown undone, and the turn before it
 			// shown where it was drawn.
 			screen_mut(cx, id).playing = 0;
 			if screen(cx, id).turn.is_none() {
 				restart(cx, id);
 				if screen(cx, id).turn.is_none() {
-					return sound(cx, sound_back);
+					return sound(cx, SOUND_BACK);
 				}
 			}
 			if screen(cx, id).popup_open != 0 {
-				return sound(cx, sound_back);
+				return sound(cx, SOUND_BACK);
 			}
 			if screen(cx, id).drawn == 0 {
 				let turn = Replay::previous_turn(cx.gs);
@@ -513,20 +513,20 @@ impl B {
 			replay_undraw_turn(cx, id, 0);
 			screen_mut(cx, id).drawn = 0;
 			refresh(cx, id);
-			return sound(cx, sound_back);
+			return sound(cx, SOUND_BACK);
 		}
-		if inside(cx, id, B::stop_rect, x, y) {
+		if inside(cx, id, B::STOP_RECT, x, y) {
 			screen_mut(cx, id).playing = 0;
 			refresh(cx, id);
-			return sound(cx, sound_stop);
+			return sound(cx, SOUND_STOP);
 		}
-		if inside(cx, id, B::play_rect, x, y) {
+		if inside(cx, id, B::PLAY_RECT, x, y) {
 			let s = screen_mut(cx, id);
 			s.playing = 1;
 			s.stepped_at = civ3_core::timer::milliseconds();
-			return sound(cx, sound_play);
+			return sound(cx, SOUND_PLAY);
 		}
-		if inside(cx, id, B::forward_rect, x, y) {
+		if inside(cx, id, B::FORWARD_RECT, x, y) {
 			// Forward one turn: the turn shown drawn, and the next one shown,
 			// up to the log's last.
 			screen_mut(cx, id).playing = 0;
@@ -548,9 +548,9 @@ impl B {
 				}
 				refresh(cx, id);
 			}
-			return sound(cx, sound_play);
+			return sound(cx, SOUND_PLAY);
 		}
-		if !inside(cx, id, B::rewind_rect, x, y) {
+		if !inside(cx, id, B::REWIND_RECT, x, y) {
 			return;
 		}
 		// Rewind: every turn shown so far undone, back to the first, and the
@@ -567,13 +567,13 @@ impl B {
 		restart(cx, id);
 		screen_mut(cx, id).rows = 0;
 		refresh(cx, id);
-		sound(cx, sound_back);
+		sound(cx, SOUND_BACK);
 	}
 
 	/// A key (slot 0x8c): Escape and Return close it, at the next tick. 1.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> u32 {
 		let _ = character;
-		if key == key_escape || key == key_return {
+		if key == KEY_ESCAPE || key == KEY_RETURN {
 			screen_mut(cx, id).closing = 1;
 		}
 		1
@@ -601,7 +601,7 @@ impl B {
 				close(cx);
 				return 1;
 			}
-			if civ3_core::timer::milliseconds().wrapping_sub(screen(cx, id).stepped_at) > step_ms {
+			if civ3_core::timer::milliseconds().wrapping_sub(screen(cx, id).stepped_at) > STEP_MS {
 				// Play's step: the turn shown drawn and the next one shown,
 				// play stopped at the log's last turn.
 				tooltip_hide(cx);

@@ -9,7 +9,7 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 /// The slots of the twelve arrow sprites cut from Art/Scroll.PCX.
-const button_slots: [usize; 12] = [3, 4, 5, 9, 10, 11, 0, 1, 2, 6, 7, 8];
+const BUTTON_SLOTS: [usize; 12] = [3, 4, 5, 9, 10, 11, 0, 1, 2, 6, 7, 8];
 
 /// The live defaults' arrows, thumb and track from the art's, and the
 /// scroll bars' width the thumb's: its width.
@@ -22,7 +22,7 @@ fn set_defaults(
 	let width = cx.es.sprites[thumb].width;
 	let defaults = &mut cx.ui.scroll_bar_live_defaults;
 	for k in 0..12 {
-		defaults.arrows[button_slots[k]] = Some(buttons[k]);
+		defaults.arrows[BUTTON_SLOTS[k]] = Some(buttons[k]);
 	}
 	defaults.thumb = Some(thumb);
 	defaults.track = Some(track);

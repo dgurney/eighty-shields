@@ -68,10 +68,10 @@ pub struct HistoryBook {
 }
 
 impl HistoryBook {
-	pub const size: u32 = 0x2990;
-	pub const historian_count: u32 = 11;
-	pub const title_count: u32 = 5;
-	pub const rank_count: u32 = 8;
+	pub const SIZE: u32 = 0x2990;
+	pub const HISTORIAN_COUNT: u32 = 11;
+	pub const TITLE_COUNT: u32 = 5;
+	pub const RANK_COUNT: u32 = 8;
 }
 
 impl WindowClass for HistoryBook {

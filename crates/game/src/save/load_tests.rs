@@ -8,7 +8,7 @@
 //! one hour and C `rand` seeded to 1. Because a full UI load advances the clock
 //! further (art, palettes, screen timers, paints) than the headless interface
 //! does, the two clock-derived fields kept by the loaded game
-//! (`Game::ticks_at_save` and, without `keep_random_state`, the reseeded random
+//! (`Game::ticks_at_save` and, without `KEEP_RANDOM_STATE`, the reseeded random
 //! state) are verified to come from this load's clock and then pinned to the
 //! expected baseline values before hashing. Without `CIV3_DIR` the test does
 //! nothing.
@@ -28,9 +28,9 @@ use crate::testing::load::{Scratch, Session};
 use crate::testing::save_bytes::{self, Counts};
 
 /// Deterministic clock starting point (1 hour, in microseconds) for each load.
-const load_at_us: u64 = 3_600_000_000;
+const LOAD_AT_US: u64 = 3_600_000_000;
 /// The child's environment variable that names its save.
-const child_save: &str = "CIV3R_LOAD_CHILD_SAVE";
+const CHILD_SAVE: &str = "CIV3R_LOAD_CHILD_SAVE";
 
 /// A save's line of the recorded results.
 struct Expected {
@@ -80,7 +80,7 @@ fn every_save_loads_and_saves_as_the_cpp() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(name) = std::env::var(child_save) {
+	if let Ok(name) = std::env::var(CHILD_SAVE) {
 		let e = expected().into_iter().find(|e| e.name == name).unwrap();
 		if let Err(why) = round_trip(Path::new(&install), &e) {
 			eprintln!("{why}");
@@ -110,7 +110,7 @@ fn every_save_loads_and_saves_as_the_cpp() {
 							"--nocapture",
 							"--test-threads=1",
 						])
-						.env(child_save, &e.name)
+						.env(CHILD_SAVE, &e.name)
 						.env("CIV3R_DETERMINISTIC", "1")
 						.env_remove("DISPLAY")
 						.env_remove("WAYLAND_DISPLAY")
@@ -163,14 +163,14 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 	let mut s = Session::start();
 	let now = civ3_core::clock::now_us();
 	assert!(
-		now < load_at_us,
+		now < LOAD_AT_US,
 		"the start-up's clock {now} is past the load's"
 	);
-	civ3_core::clock::advance_us(load_at_us - now);
+	civ3_core::clock::advance_us(LOAD_AT_US - now);
 	s.es.rand.srand(1);
 	let start = civ3_core::timer::tick_count();
 	let r = s.load(b"Saves\\RoundTrip\\in.SAV");
-	if r != load::loaded {
+	if r != load::LOADED {
 		let errors: Vec<String> =
 			s.ui.errors
 				.iter()
@@ -182,7 +182,7 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 	let mut why = Vec::new();
 	let game = &mut s.gs.game;
 	let own = (game.ticks_at_save, game.random.state);
-	let reseeded = game.flags & Game::keep_random_state == 0;
+	let reseeded = game.flags & Game::KEEP_RANDOM_STATE == 0;
 	let reading = |what: &str, value: u32, why: &mut Vec<String>| {
 		if !(start..=end).contains(&value) {
 			why.push(format!(

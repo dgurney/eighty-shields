@@ -30,19 +30,19 @@ use crate::state::UiCx;
 use crate::windows::Held;
 
 mod source_literals {
-	pub const str_art_espionage_background: &[u8] = b"art\\espionage\\x_espionagebkg.pcx";
-	pub const str_art_espionage_parts: &[u8] = b"art\\espionage\\x_espionage parts.pcx";
-	pub const str_art_espionage_parts2: &[u8] = b"art\\espionage\\x_espionage parts2.pcx";
-	pub const str_espionage_cost: &[u8] = b" (%d %s)";
-	pub const str_gcon_espionage_missions: &[u8] = b"GCON_Espionage_Missions";
-	civ3_base::string!(pub str_mouseoverright = b"mouseoverright");
-	civ3_base::string!(pub str_space = b" ");
-	pub const str_hyphen: &[u8] = b"-";
+	pub const STR_ART_ESPIONAGE_BACKGROUND: &[u8] = b"art\\espionage\\x_espionagebkg.pcx";
+	pub const STR_ART_ESPIONAGE_PARTS: &[u8] = b"art\\espionage\\x_espionage parts.pcx";
+	pub const STR_ART_ESPIONAGE_PARTS2: &[u8] = b"art\\espionage\\x_espionage parts2.pcx";
+	pub const STR_ESPIONAGE_COST: &[u8] = b" (%d %s)";
+	pub const STR_GCON_ESPIONAGE_MISSIONS: &[u8] = b"GCON_Espionage_Missions";
+	civ3_base::string!(pub STR_MOUSEOVERRIGHT = b"mouseoverright");
+	civ3_base::string!(pub STR_SPACE = b" ");
+	pub const STR_HYPHEN: &[u8] = b"-";
 }
 use source_literals::*;
 
 /// The city cursor's place among the screen's cursors.
-const city_cursor_index: usize = 13;
+const CITY_CURSOR_INDEX: usize = 13;
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a EspionageState {
 	cx.ui.windows.part::<EspionageState>(id)
@@ -258,8 +258,8 @@ impl EspionageState {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(espionage_screen_vtable),
-			civ3_base::vtable!(espionage_screen_part_vtable),
+			civ3_base::vtable!(ESPIONAGE_SCREEN_VTABLE),
+			civ3_base::vtable!(ESPIONAGE_SCREEN_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (background, ok, close, bars) =
@@ -285,8 +285,8 @@ impl EspionageState {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(espionage_screen_vtable),
-			civ3_base::vtable!(espionage_screen_part_vtable),
+			civ3_base::vtable!(ESPIONAGE_SCREEN_VTABLE),
+			civ3_base::vtable!(ESPIONAGE_SCREEN_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (background, ok, close, bars) =
@@ -336,14 +336,14 @@ impl EspionageState {
 			s.button_sprites,
 			s.intelligence_icons,
 		);
-		read_art(cx, surface, str_art_espionage_background);
+		read_art(cx, surface, STR_ART_ESPIONAGE_BACKGROUND);
 		let (mut w, mut h) = (0, 0);
 		if let Some(jgl) = surface.jgl_surface {
 			h = cx.es.jgl_state.surfaces[jgl].get_height();
 			w = cx.es.jgl_state.surfaces[jgl].get_width();
 		}
 		copy(cx, surface, background, 0, 0, w, h);
-		read_art(cx, surface, str_art_espionage_parts);
+		read_art(cx, surface, STR_ART_ESPIONAGE_PARTS);
 		copy(cx, surface, rows[0], 2, 0, 0x141, 0x30);
 		copy(cx, surface, rows[2], 2, 0x38, 0x141, 0x30);
 		copy(cx, surface, rows[1], 2, 0x150, 0x141, 0x30);
@@ -362,7 +362,7 @@ impl EspionageState {
 		copy(cx, surface, buttons[3], 0x123, 0x11b, 0x18, 0x18);
 		copy(cx, surface, icons[0], 1, 0x79, 0x18, 0x18);
 		copy(cx, surface, icons[1], 1, 0x9e, 0x18, 0x18);
-		read_art(cx, surface, str_art_espionage_parts2);
+		read_art(cx, surface, STR_ART_ESPIONAGE_PARTS2);
 		copy(cx, surface, buttons[1], 0, 0, 0x18, 0x18);
 		copy(cx, surface, buttons[2], 0, 0x19, 0x18, 0x18);
 		surface.release_surface(cx.es);
@@ -626,9 +626,9 @@ impl EspionageState {
 		cx.es.temp_str.data_mut()[0] = 0;
 		let name = Player::civ_formal_name(&mut cx.rules(), mine);
 		cx.es.temp_str.append(&name);
-		cx.es.temp_str.append(str_space.get());
-		cx.es.temp_str.append(str_hyphen);
-		cx.es.temp_str.append(str_space.get());
+		cx.es.temp_str.append(STR_SPACE.get());
+		cx.es.temp_str.append(STR_HYPHEN);
+		cx.es.temp_str.append(STR_SPACE.get());
 		let words = label(cx, 0xbb4);
 		cx.es.temp_str.append(&words);
 		let temp = cx.es.temp_str.view().to_vec();
@@ -638,7 +638,7 @@ impl EspionageState {
 		cx.es.temp_str.data_mut()[0] = 0;
 		let digits = gold(cx).to_string();
 		cx.es.temp_str.assign(digits.as_bytes());
-		cx.es.temp_str.append(str_space.get());
+		cx.es.temp_str.append(STR_SPACE.get());
 		let words = label(cx, 0x360);
 		cx.es.temp_str.append(&words);
 		let temp = cx.es.temp_str.view().to_vec();
@@ -861,7 +861,7 @@ impl EspionageState {
 		let mission = s.mission;
 		let leveled = mission == 2 || mission == 5 || mission == 7 || mission == 8 || mission == 3;
 		let levels_x = x0 + 0x2d8;
-		const percents: [u32; 3] = [100, 150, 200];
+		const PERCENTS: [u32; 3] = [100, 150, 200];
 		for k in 0..3 {
 			let y = y0 + 0x20e + 0x20 * k;
 			let mut cost = -1;
@@ -870,7 +870,7 @@ impl EspionageState {
 			if target != -1 {
 				let slot = if agent == 1 { 1 } else { 0 };
 				let base = Espionage::mission_cost(cx.gs, mine, slot, mission, target);
-				let percent = if leveled { percents[k as usize] } else { 100 };
+				let percent = if leveled { PERCENTS[k as usize] } else { 100 };
 				cost = (base as u32).wrapping_mul(percent) as i32 / 100;
 			}
 			if target != -1 && cost > 0 && cost <= gold(cx) && (k == 2 || leveled) {
@@ -893,7 +893,7 @@ impl EspionageState {
 				cx.es.temp_str.data_mut()[0] = 0;
 				let gold_word = label_or_none(cx, 0x360);
 				let formatted = sprintf(
-					str_espionage_cost,
+					STR_ESPIONAGE_COST,
 					&[Arg::Int(cost as u32), Arg::Text(gold_word.as_deref())],
 				);
 				cx.es.temp_str.assign(&formatted);
@@ -1038,16 +1038,16 @@ impl EspionageState {
 		let now = screen(cx, id).hover;
 		if over_missions(x, y, x0, y0) || (now != before && now != -1 && now < 0x20) {
 			if cx.gs.game.preferences & 0x80000 != 0 && screen(cx, id).cursor_set == 0 {
-				let image = cx.ui.cursor_sprites[city_cursor_index];
+				let image = cx.ui.cursor_sprites[CITY_CURSOR_INDEX];
 				let (hot_x, hot_y) = (
-					cx.ui.cursor_hot_x[city_cursor_index],
-					cx.ui.cursor_hot_y[city_cursor_index],
+					cx.ui.cursor_hot_x[CITY_CURSOR_INDEX],
+					cx.ui.cursor_hot_y[CITY_CURSOR_INDEX],
 				);
 				Window::set_cursor_image(cx, id, Some(image), hot_x, hot_y);
 				screen_mut(cx, id).cursor_set = 1;
 			}
 			if feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverright.get());
+				feedback_play(STR_MOUSEOVERRIGHT.get());
 			}
 		} else if (now < 0 || now > 0x20) && screen(cx, id).cursor_set != 0 {
 			Window::set_cursor(cx, id, 0x7f00);
@@ -1065,7 +1065,7 @@ impl EspionageState {
 		hover_at(cx, id, x, y);
 		let pedia = cx.ui.civilopedia.id;
 		if over_missions(x, y, x0, y0) {
-			let entry = Civilopedia::find_key(cx, pedia, str_gcon_espionage_missions);
+			let entry = Civilopedia::find_key(cx, pedia, STR_GCON_ESPIONAGE_MISSIONS);
 			Civilopedia::show_entry(cx, pedia, entry, 1);
 		}
 		let hover = screen(cx, id).hover;

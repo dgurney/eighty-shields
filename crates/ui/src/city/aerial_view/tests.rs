@@ -22,7 +22,7 @@ use crate::engine::form::{Form, SurfaceAt};
 use crate::state::UiCx;
 
 /// The saves, and how many of each one's first cities to draw.
-const saves: [(&str, i32); 9] = [
+const SAVES: [(&str, i32); 9] = [
 	("iroquois_wonders.SAV", 4),
 	("celts_space_race.SAV", 4),
 	("middle_ages_flags.SAV", 4),
@@ -57,7 +57,7 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<String
 	let v = cx.ui.windows.part_mut::<AerialView>(id);
 	v.hovered = -1;
 	v.last_hovered = -1;
-	v.lot_override = [AerialView::empty; 13 * 17];
+	v.lot_override = [AerialView::EMPTY; 13 * 17];
 	v.landmark_twice = [-1; 0xff];
 	// The form's surface, of the screen's size and bits, in the window's
 	// making's place.
@@ -109,7 +109,7 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<String
 }
 
 /// The child's environment variable that names its save.
-const child_save: &str = "CIV3R_AERIAL_VIEW_CHILD_SAVE";
+const CHILD_SAVE: &str = "CIV3R_AERIAL_VIEW_CHILD_SAVE";
 
 /// The cities of `save` drawn in this process: their lines of results.
 fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
@@ -144,17 +144,17 @@ fn the_city_view_draws_as_the_cpp_port() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(name) = std::env::var(child_save) {
-		let (save, count) = saves.into_iter().find(|(save, _)| *save == name).unwrap();
+	if let Ok(name) = std::env::var(CHILD_SAVE) {
+		let (save, count) = SAVES.into_iter().find(|(save, _)| *save == name).unwrap();
 		for line in draw_save(Path::new(&install), save, count) {
 			report(&line);
 		}
 		return;
 	}
-	let names: Vec<&str> = saves.iter().map(|(save, _)| *save).collect();
+	let names: Vec<&str> = SAVES.iter().map(|(save, _)| *save).collect();
 	let lines = children(
 		"city::aerial_view::tests::the_city_view_draws_as_the_cpp_port",
-		child_save,
+		CHILD_SAVE,
 		&names,
 	);
 	let actual = lines.join("\n");

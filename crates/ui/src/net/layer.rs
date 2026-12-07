@@ -43,7 +43,7 @@ use civ3_base::Fields;
 use civ3_base::FixedString;
 use civ3_base::crt::format::Arg;
 use civ3_base::literals::source as literals;
-use civ3_game::net::message::{MessageHead, head_size};
+use civ3_game::net::message::{HEAD_SIZE, MessageHead};
 use civ3_game::net::multiplayer::LayerState;
 use civ3_net::{Address, Answer, Description, Event, Listener, Player, PlayerInfo, Reason, Status};
 
@@ -57,40 +57,40 @@ use crate::state::UiCx;
 /// The HRESULTs the layer returns, as the original's code and DirectPlay
 /// make them.
 pub mod hr {
-	pub const ok: u32 = 0;
+	pub const OK: u32 = 0;
 	/// DPNSUCCESS_PENDING
-	pub const pending: u32 = 0x0015_800e;
+	pub const PENDING: u32 = 0x0015_800e;
 	/// E_NOINTERFACE
-	pub const no_interface: u32 = 0x8000_4002;
+	pub const NO_INTERFACE: u32 = 0x8000_4002;
 	/// E_POINTER
-	pub const pointer: u32 = 0x8000_4003;
+	pub const POINTER: u32 = 0x8000_4003;
 	/// E_INVALIDARG
-	pub const invalid_arg: u32 = 0x8007_0057;
+	pub const INVALID_ARG: u32 = 0x8007_0057;
 	/// REGDB_E_CLASSNOTREG
-	pub const class_not_registered: u32 = 0x8004_0154;
-	pub const already_connected: u32 = 0x8015_8060;
-	pub const already_initialized: u32 = 0x8015_8080;
-	pub const buffer_too_small: u32 = 0x8015_8100;
-	pub const host_rejected: u32 = 0x8015_8260;
-	pub const invalid_address: u32 = 0x8015_8370;
-	pub const invalid_handle: u32 = 0x8015_8360;
-	pub const invalid_player: u32 = 0x8015_83b0;
-	pub const no_connection: u32 = 0x8015_8400;
-	pub const no_response: u32 = 0x8015_8430;
-	pub const not_allowed: u32 = 0x8015_8440;
-	pub const not_host: u32 = 0x8015_8450;
-	pub const session_full: u32 = 0x8015_84d0;
-	pub const uninitialized: u32 = 0x8015_8500;
-	pub const user_cancel: u32 = 0x8015_8520;
+	pub const CLASS_NOT_REGISTERED: u32 = 0x8004_0154;
+	pub const ALREADY_CONNECTED: u32 = 0x8015_8060;
+	pub const ALREADY_INITIALIZED: u32 = 0x8015_8080;
+	pub const BUFFER_TOO_SMALL: u32 = 0x8015_8100;
+	pub const HOST_REJECTED: u32 = 0x8015_8260;
+	pub const INVALID_ADDRESS: u32 = 0x8015_8370;
+	pub const INVALID_HANDLE: u32 = 0x8015_8360;
+	pub const INVALID_PLAYER: u32 = 0x8015_83b0;
+	pub const NO_CONNECTION: u32 = 0x8015_8400;
+	pub const NO_RESPONSE: u32 = 0x8015_8430;
+	pub const NOT_ALLOWED: u32 = 0x8015_8440;
+	pub const NOT_HOST: u32 = 0x8015_8450;
+	pub const SESSION_FULL: u32 = 0x8015_84d0;
+	pub const UNINITIALIZED: u32 = 0x8015_8500;
+	pub const USER_CANCEL: u32 = 0x8015_8520;
 	/// What the handler answers a search or a join with while the network
 	/// object finds no machine's player (0x0049b9eb, 0x0049ba58).
-	pub const refused: u32 = 0x8015_8610;
+	pub const REFUSED: u32 = 0x8015_8610;
 	/// mp_close's of a layer never started (0x0049994f).
-	pub const not_started: u32 = 0x8015_8640;
+	pub const NOT_STARTED: u32 = 0x8015_8640;
 	/// DirectPlay Voice's: not initialised (0x0049bcf9), and a target that
 	/// is none of its players (0x0049bd76).
-	pub const voice_not_initialized: u32 = 0x8015_0169;
-	pub const voice_invalid_target: u32 = 0x8015_0087;
+	pub const VOICE_NOT_INITIALIZED: u32 = 0x8015_0169;
+	pub const VOICE_INVALID_TARGET: u32 = 0x8015_0087;
 }
 
 /// The DirectPlay ids the game knows a player by: the platform's, which
@@ -118,7 +118,7 @@ pub struct MessageDeque {
 
 impl MessageDeque {
 	/// A block of the deque: 0x400 pointers.
-	pub const block_size: i32 = 0x400;
+	pub const BLOCK_SIZE: i32 = 0x400;
 }
 
 // ---------------------------------------------------------------- the hosts found
@@ -194,11 +194,11 @@ pub struct HostList {
 
 /// A found host's entry is kept for three of DirectPlay's enumeration
 /// intervals since its last answer (0x0049b4e0, 0x0049ae60).
-pub const host_kept_intervals: u32 = 3;
+pub const HOST_KEPT_INTERVALS: u32 = 3;
 /// TCP/IP's enumeration interval, DPN_SP_CAPS' dwDefaultEnumRetryInterval,
 /// which the original takes from GetSPCaps (0x0049a54e) into
 /// `mp_enum_interval`: DirectPlay's default.
-pub const enum_interval_ms: u32 = 1500;
+pub const ENUM_INTERVAL_MS: u32 = 1500;
 
 // ---------------------------------------------------------------- the session
 
@@ -213,18 +213,18 @@ const fn widen<const N: usize>(text: &[u8; N]) -> [u16; N] {
 	wide
 }
 
-const str_mp_default_session: [u16; 19] = widen(b"Mission Impossible\0");
-const str_mp_description: &[u8] = b"%S - %d/%d flags:%X";
-const str_mp_join_data: &[u8] = b"Firaxis";
-const str_mp_join_refusal: &[u8] = b"You are so uncool, get outa here";
-const str_mp_join_welcome: &[u8] = b"You are a hipster, come on in";
-const str_mp_port: &[u8] = b"Port = %d";
-const str_mp_receive_bytes: &[u8] = b"RecvBytes = %u";
-const str_mp_receive_calls: &[u8] = b"RecvCalls = %u";
-const str_mp_send_bytes: &[u8] = b"SendBytes = %u";
-const str_mp_send_calls: &[u8] = b"SendCalls = %u";
-const str_mp_sent: &[u8] = b"[%4d] %4d.%03d NetMsg[%d] to %d, size %d";
-const str_mp_time_alive: &[u8] = b"TimeAlive = %u";
+const STR_MP_DEFAULT_SESSION: [u16; 19] = widen(b"Mission Impossible\0");
+const STR_MP_DESCRIPTION: &[u8] = b"%S - %d/%d flags:%X";
+const STR_MP_JOIN_DATA: &[u8] = b"Firaxis";
+const STR_MP_JOIN_REFUSAL: &[u8] = b"You are so uncool, get outa here";
+const STR_MP_JOIN_WELCOME: &[u8] = b"You are a hipster, come on in";
+const STR_MP_PORT: &[u8] = b"Port = %d";
+const STR_MP_RECEIVE_BYTES: &[u8] = b"RecvBytes = %u";
+const STR_MP_RECEIVE_CALLS: &[u8] = b"RecvCalls = %u";
+const STR_MP_SEND_BYTES: &[u8] = b"SendBytes = %u";
+const STR_MP_SEND_CALLS: &[u8] = b"SendCalls = %u";
+const STR_MP_SENT: &[u8] = b"[%4d] %4d.%03d NetMsg[%d] to %d, size %d";
+const STR_MP_TIME_ALIVE: &[u8] = b"TimeAlive = %u";
 
 /// Host-only network session state (not an original global; ignored by state
 /// walks and saves).
@@ -286,27 +286,27 @@ fn set_state(cx: &mut UiCx<'_>, s: LayerState) {
 /// result) and tells by its sign whether the join failed.
 fn join_hresult(r: Status) -> u32 {
 	match r {
-		Status::Ok => hr::ok,
-		Status::Pending => hr::pending,
-		Status::NotStarted => hr::uninitialized,
-		Status::AlreadyStarted => hr::already_initialized,
-		Status::InSession => hr::already_connected,
-		Status::NoSession => hr::no_connection,
-		Status::NotHost => hr::not_host,
-		Status::NoPlayer => hr::invalid_player,
-		Status::NoResponse => hr::no_response,
-		Status::NotAllowed => hr::not_allowed,
-		Status::SessionFull => hr::session_full,
-		Status::OtherBuild => hr::host_rejected,
-		Status::UncomparedBuild => hr::host_rejected,
-		Status::Cancelled => hr::user_cancel,
+		Status::Ok => hr::OK,
+		Status::Pending => hr::PENDING,
+		Status::NotStarted => hr::UNINITIALIZED,
+		Status::AlreadyStarted => hr::ALREADY_INITIALIZED,
+		Status::InSession => hr::ALREADY_CONNECTED,
+		Status::NoSession => hr::NO_CONNECTION,
+		Status::NotHost => hr::NOT_HOST,
+		Status::NoPlayer => hr::INVALID_PLAYER,
+		Status::NoResponse => hr::NO_RESPONSE,
+		Status::NotAllowed => hr::NOT_ALLOWED,
+		Status::SessionFull => hr::SESSION_FULL,
+		Status::OtherBuild => hr::HOST_REJECTED,
+		Status::UncomparedBuild => hr::HOST_REJECTED,
+		Status::Cancelled => hr::USER_CANCEL,
 	}
 }
 
 /// The DirectPlay values that the game keeps: DPNSESSION_MIGRATE_HOST, of a
 /// found host's copy of its description, and DPNDESTROYPLAYERREASON_NORMAL,
 /// _CONNECTIONLOST and _SESSIONTERMINATED, of a departed player's slot.
-const session_migrate_host: u32 = 4;
+const SESSION_MIGRATE_HOST: u32 = 4;
 
 fn destroy_reason(r: Reason) -> u32 {
 	match r {
@@ -320,16 +320,16 @@ fn destroy_reason(r: Reason) -> u32 {
 /// or 0x104 of them, the most that the original widens for DirectPlay
 /// (0x0049a93d) and narrows back (0x0049b939). Another machine's string may
 /// hold anything; it is cut the same way.
-const max_text: usize = 0x104;
+const MAX_TEXT: usize = 0x104;
 
 pub(crate) fn text(at: &[u8]) -> Vec<u8> {
 	let end = at.iter().position(|&c| c == 0).unwrap_or(at.len());
-	at[..end.min(max_text)].to_vec()
+	at[..end.min(MAX_TEXT)].to_vec()
 }
 
 /// The game's connect data: "Firaxis" with its NUL, eight bytes.
 fn join_data() -> Vec<u8> {
-	let mut data = str_mp_join_data.to_vec();
+	let mut data = STR_MP_JOIN_DATA.to_vec();
 	data.push(0);
 	data
 }
@@ -353,14 +353,14 @@ fn description_read(cx: &mut UiCx<'_>) {
 		let mut name: Vec<u16> = d.name.iter().map(|&c| c as i8 as i16 as u16).collect();
 		name.push(0);
 		let flags = if d.migrate_host {
-			session_migrate_host
+			SESSION_MIGRATE_HOST
 		} else {
 			0
 		};
 		remark(
 			cx,
 			1,
-			str_mp_description,
+			STR_MP_DESCRIPTION,
 			&[
 				Arg::Wide(Some(&name)),
 				Arg::Int(d.players),
@@ -381,11 +381,11 @@ fn voice_start(cx: &mut UiCx<'_>) -> u32 {
 	cx.ui.net.voice_ready = 0;
 	cx.ui.net.voice_player_count = 0;
 	let quality =
-		civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::str_voice_quality, 0);
+		civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::STR_VOICE_QUALITY, 0);
 	if quality == 0 || quality as u32 > 7 {
-		return hr::voice_not_initialized;
+		return hr::VOICE_NOT_INITIALIZED;
 	}
-	hr::class_not_registered
+	hr::CLASS_NOT_REGISTERED
 }
 
 /// What a join that has its result does next (0x0049acb2, 0x0049ad8e), and
@@ -403,14 +403,14 @@ fn session_begun(cx: &mut UiCx<'_>) {
 /// first.
 fn join(cx: &mut UiCx<'_>, name: &[u8], wait: u8) -> u32 {
 	let Some(host) = cx.ui.net.session.host_address.clone() else {
-		return hr::invalid_address;
+		return hr::INVALID_ADDRESS;
 	};
 	cx.ui.net.session.local.name = text(name);
 	let r = civ3_net::set_local_info(cx.ui.net.session.local.clone());
 	if r != Status::Ok {
 		return join_hresult(r);
 	}
-	set_state(cx, LayerState::layer_joining);
+	set_state(cx, LayerState::LayerJoining);
 	let data = join_data();
 	let local = cx.ui.net.session.local.clone();
 	let r = civ3_net::join(cx, host, local, &data, wait != 0);
@@ -420,9 +420,9 @@ fn join(cx: &mut UiCx<'_>, name: &[u8], wait: u8) -> u32 {
 	set_state(
 		cx,
 		if joined {
-			LayerState::layer_joined
+			LayerState::LayerJoined
 		} else {
-			LayerState::layer_started
+			LayerState::LayerStarted
 		},
 	);
 	if joined && wait != 0 {
@@ -438,7 +438,7 @@ fn set_host_address(cx: &mut UiCx<'_>, host: &[u8], port: u32) {
 		host: String::from_utf8_lossy(civ3_base::text::until_nul(host)).into_owned(),
 		port: port as u16,
 	});
-	remark(cx, 2, str_mp_port, &[Arg::Int(port)]);
+	remark(cx, 2, STR_MP_PORT, &[Arg::Int(port)]);
 }
 
 fn port_of(attempt: i32) -> u32 {
@@ -463,7 +463,7 @@ impl Listener for UiCx<'_> {
 				// DPNMSG_CONNECT_COMPLETE's result: a host's refusal is
 				// DPNERR_HOSTREJECTEDCONNECTION.
 				let result = if result == Status::NotAllowed {
-					hr::host_rejected
+					hr::HOST_REJECTED
 				} else {
 					join_hresult(result)
 				};
@@ -472,7 +472,7 @@ impl Listener for UiCx<'_> {
 			Event::HostMigrated(p) => {
 				self.ui.net.mp_host_id = p;
 				if p == self.ui.net.mp_local_id {
-					set_state(self, LayerState::layer_host);
+					set_state(self, LayerState::LayerHost);
 				}
 			}
 			// DPNMSG_TERMINATE_SESSION, which the original's handler
@@ -495,9 +495,9 @@ impl Listener for UiCx<'_> {
 		Answer {
 			accept: game,
 			reply: copy_text(if game {
-				str_mp_join_welcome
+				STR_MP_JOIN_WELCOME
 			} else {
-				str_mp_join_refusal
+				STR_MP_JOIN_REFUSAL
 			}),
 		}
 	}
@@ -570,7 +570,7 @@ fn destroyed(cx: &mut UiCx<'_>, p: Player, reason: Reason) {
 /// block holds a whole head at least, which the handler writes into; a
 /// shorter message's bytes past it are zero.
 fn received(cx: &mut UiCx<'_>, p: Player, data: &[u8]) {
-	let size = data.len().max(head_size as usize);
+	let size = data.len().max(HEAD_SIZE as usize);
 	let mut block = vec![0u8; size];
 	block[..data.len()].copy_from_slice(data);
 	let session = &mut cx.ui.net.session;
@@ -597,7 +597,7 @@ fn host_found(cx: &mut UiCx<'_>, d: &Description, host: Address, round_trip: u32
 		let copy = &mut entry.description;
 		copy.size = 0x48;
 		copy.flags = if d.migrate_host {
-			session_migrate_host
+			SESSION_MIGRATE_HOST
 		} else {
 			0
 		};
@@ -667,19 +667,19 @@ pub fn host_begin(cx: &mut UiCx<'_>, guid: Option<&[u8; 16]>, _unused: u32) {
 	}
 	s.description.max_players = 8;
 	// The default name is DirectPlay's wide string of ASCII.
-	let default_name = &str_mp_default_session;
+	let default_name = &STR_MP_DEFAULT_SESSION;
 	s.description.name = default_name[..default_name.len() - 1]
 		.iter()
 		.map(|&c| c as u8)
 		.collect();
-	set_state(cx, LayerState::layer_started);
+	set_state(cx, LayerState::LayerStarted);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
-	civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::str_voice_quality, 0);
+	civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::STR_VOICE_QUALITY, 0);
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.
-	cx.ui.net.mp_enum_interval = enum_interval_ms;
+	cx.ui.net.mp_enum_interval = ENUM_INTERVAL_MS;
 	// The search for the application's sessions on the local network,
 	// without end (0x0049a6e0).
 	hosts_clear(cx);
@@ -692,22 +692,22 @@ pub fn host_begin(cx: &mut UiCx<'_>, guid: Option<&[u8; 16]>, _unused: u32) {
 /// layer's state emptied. 0, or where the layer was not started its
 /// HRESULT.
 pub fn close(cx: &mut UiCx<'_>) -> u32 {
-	if state(cx) == LayerState::layer_none {
-		return hr::not_started;
+	if state(cx) == LayerState::LayerNone {
+		return hr::NOT_STARTED;
 	}
 	if !cx.ui.net.session.started {
-		return hr::no_interface;
+		return hr::NO_INTERFACE;
 	}
 	let net = &cx.ui.net;
 	let alive = civ3_core::timer::milliseconds().wrapping_sub(net.mp_layer_started);
 	let (received, received_bytes) = (net.mp_messages_received, net.mp_bytes_received);
 	let (sent, sent_bytes) = (net.mp_messages_sent, net.mp_bytes_sent);
-	remark(cx, 1, str_mp_time_alive, &[Arg::Int(alive)]);
-	remark(cx, 1, str_mp_receive_calls, &[Arg::Int(received)]);
-	remark(cx, 1, str_mp_receive_bytes, &[Arg::Int(received_bytes)]);
-	remark(cx, 1, str_mp_send_calls, &[Arg::Int(sent)]);
-	remark(cx, 1, str_mp_send_bytes, &[Arg::Int(sent_bytes)]);
-	set_state(cx, LayerState::layer_closing);
+	remark(cx, 1, STR_MP_TIME_ALIVE, &[Arg::Int(alive)]);
+	remark(cx, 1, STR_MP_RECEIVE_CALLS, &[Arg::Int(received)]);
+	remark(cx, 1, STR_MP_RECEIVE_BYTES, &[Arg::Int(received_bytes)]);
+	remark(cx, 1, STR_MP_SEND_CALLS, &[Arg::Int(sent)]);
+	remark(cx, 1, STR_MP_SEND_BYTES, &[Arg::Int(sent_bytes)]);
+	set_state(cx, LayerState::LayerClosing);
 	// The voice's stop (0x0049c580), which has nothing to stop. The peer's
 	// Close: the session left, every player's departure handled before it
 	// returns, and the network stopped.
@@ -724,7 +724,7 @@ pub fn close(cx: &mut UiCx<'_>) -> u32 {
 	let s = &mut cx.ui.net.session;
 	s.host_address = None;
 	s.buffers.clear();
-	set_state(cx, LayerState::layer_none);
+	set_state(cx, LayerState::LayerNone);
 	let net = &mut cx.ui.net;
 	net.mp_host_id = 0;
 	net.mp_local_id = 0;
@@ -755,7 +755,7 @@ pub fn host_session(cx: &mut UiCx<'_>, player: &[u8], name: &[u8]) {
 	}
 	cx.ui.net.session.host_address = Some(Address::default());
 	cx.ui.net.session.description.name = text(name);
-	set_state(cx, LayerState::layer_hosting);
+	set_state(cx, LayerState::LayerHosting);
 	let description = cx.ui.net.session.description.clone();
 	let local = cx.ui.net.session.local.clone();
 	let r = civ3_net::host(cx, description, local);
@@ -763,9 +763,9 @@ pub fn host_session(cx: &mut UiCx<'_>, player: &[u8], name: &[u8]) {
 	set_state(
 		cx,
 		if hosted {
-			LayerState::layer_host
+			LayerState::LayerHost
 		} else {
-			LayerState::layer_started
+			LayerState::LayerStarted
 		},
 	);
 	if hosted {
@@ -784,12 +784,12 @@ pub fn set_player_name(cx: &mut UiCx<'_>, name: &[u8]) {
 /// join's result is waited for.
 pub fn join_found_host(cx: &mut UiCx<'_>, name: &[u8], index: i32, wait: u8) -> u32 {
 	let Some(at) = host_at(cx, index) else {
-		return hr::invalid_address;
+		return hr::INVALID_ADDRESS;
 	};
-	let kept = (host_kept_intervals.wrapping_mul(cx.ui.net.mp_enum_interval)) as i32;
+	let kept = (HOST_KEPT_INTERVALS.wrapping_mul(cx.ui.net.mp_enum_interval)) as i32;
 	let entry = &cx.ui.net.mp_hosts.entries[at];
 	if civ3_core::timer::milliseconds().wrapping_sub(entry.found_at) as i32 > kept {
-		return hr::invalid_address;
+		return hr::INVALID_ADDRESS;
 	}
 	cx.ui.net.session.host_address = Some(entry.host.clone());
 	join(cx, name, wait)
@@ -819,7 +819,7 @@ pub fn connect_ip(cx: &mut UiCx<'_>, name: &[u8], ip: u32, wait: u8, attempt: i3
 		host,
 		port: port as u16,
 	});
-	remark(cx, 2, str_mp_port, &[Arg::Int(port)]);
+	remark(cx, 2, STR_MP_PORT, &[Arg::Int(port)]);
 	join(cx, name, wait)
 }
 
@@ -837,10 +837,10 @@ pub fn join_complete(cx: &mut UiCx<'_>) -> u32 {
 /// comes as cancelled. 0, as CancelAsyncOperation's.
 pub fn cancel_connect(cx: &mut UiCx<'_>) -> u32 {
 	if !cx.ui.net.session.started {
-		return hr::uninitialized;
+		return hr::UNINITIALIZED;
 	}
 	civ3_net::stop_joining();
-	hr::ok
+	hr::OK
 }
 
 // ---------------------------------------------------------------- the messages
@@ -859,8 +859,8 @@ pub fn send(cx: &mut UiCx<'_>, head: &mut MessageHead, body: &[u8]) {
 	head.sent_at = civ3_core::timer::milliseconds().wrapping_sub(net.mp_layer_started);
 	// DPNSEND_NOLOOPBACK of the head's flags. Its DPNSEND_SYNC (0x80000000)
 	// changed only the HRESULT, which no caller reads.
-	const no_loopback: u32 = 0x20;
-	let loopback = head.send_flags & no_loopback == 0;
+	const NO_LOOPBACK: u32 = 0x20;
+	let loopback = head.send_flags & NO_LOOPBACK == 0;
 	let mut bytes = head_bytes(head).to_vec();
 	bytes.extend_from_slice(body);
 	bytes.resize(size as usize, 0);
@@ -880,7 +880,7 @@ pub fn send(cx: &mut UiCx<'_>, head: &mut MessageHead, body: &[u8]) {
 		remark(
 			cx,
 			3,
-			str_mp_sent,
+			STR_MP_SENT,
 			&[
 				Arg::Int(head.sequence),
 				Arg::Int(at / 1000),
@@ -898,11 +898,11 @@ pub fn send(cx: &mut UiCx<'_>, head: &mut MessageHead, body: &[u8]) {
 pub fn give_back(cx: &mut UiCx<'_>, message: &[u8]) -> u32 {
 	let s = &mut cx.ui.net.session;
 	if !s.started {
-		return hr::uninitialized;
+		return hr::UNINITIALIZED;
 	}
 	let handle: u32 = civ3_game::object_lifetimes::save_load(message, 0x20);
 	if !s.buffers.remove(&handle) {
-		return hr::invalid_handle;
+		return hr::INVALID_HANDLE;
 	}
 	0
 }

@@ -42,18 +42,18 @@ use crate::state::UiCx;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 
 mod source_literals {
-	pub const str_gcon_culture: &[u8] = b"GCON_Culture";
-	civ3_base::string!(pub str_mouseoverright = b"mouseoverright");
-	pub const str_mouseoverleftright: &[u8] = b"mouseoverleft/right";
+	pub const STR_GCON_CULTURE: &[u8] = b"GCON_Culture";
+	civ3_base::string!(pub STR_MOUSEOVERRIGHT = b"mouseoverright");
+	pub const STR_MOUSEOVERLEFTRIGHT: &[u8] = b"mouseoverleft/right";
 }
 use source_literals::*;
 
 /// The rows of cities and of buildings it shows.
-const rows: u32 = 8;
-const building_rows: u32 = 7;
+const ROWS: u32 = 8;
+const BUILDING_ROWS: u32 = 7;
 
 /// The city cursor's place among the screen's cursors.
-const city_cursor_index: usize = 13;
+const CITY_CURSOR_INDEX: usize = 13;
 
 fn advisor<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a CultureAdvisor {
 	cx.ui.windows.part::<CultureAdvisor>(id)
@@ -99,10 +99,10 @@ fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 
 fn set_city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 	if cx.gs.game.preferences & 0x80000 != 0 && advisor(cx, id).cursor_set == 0 {
-		let image = cx.ui.cursor_sprites[city_cursor_index];
+		let image = cx.ui.cursor_sprites[CITY_CURSOR_INDEX];
 		let (hot_x, hot_y) = (
-			cx.ui.cursor_hot_x[city_cursor_index],
-			cx.ui.cursor_hot_y[city_cursor_index],
+			cx.ui.cursor_hot_x[CITY_CURSOR_INDEX],
+			cx.ui.cursor_hot_y[CITY_CURSOR_INDEX],
 		);
 		Window::set_cursor_image(cx, id, Some(image), hot_x, hot_y);
 		advisor_mut(cx, id).cursor_set = 1;
@@ -180,10 +180,10 @@ pub fn culture_date_after(a: &Date, b: &Date) -> bool {
 	let mine = if my_year == 0 { 1 } else { my_year };
 	let theirs = if their_year == 0 { 1 } else { their_year };
 	let calendar = a.unit as u32;
-	if calendar == Date::years as u32 {
+	if calendar == Date::YEARS as u32 {
 		return mine > theirs;
 	}
-	if calendar > Date::weeks as u32 {
+	if calendar > Date::WEEKS as u32 {
 		return false;
 	}
 	if mine > theirs {
@@ -191,7 +191,7 @@ pub fn culture_date_after(a: &Date, b: &Date) -> bool {
 	}
 	// In the same year the original accepts equality of the parts.
 	mine == theirs
-		&& if calendar == Date::months as u32 {
+		&& if calendar == Date::MONTHS as u32 {
 			a.month == b.month
 		} else {
 			a.week == b.week
@@ -204,13 +204,13 @@ pub fn date_before(a: &Date, b: &Date) -> bool {
 	let mine = if my_year == 0 { 1 } else { my_year };
 	let theirs = if their_year == 0 { 1 } else { their_year };
 	match a.unit {
-		Date::years => mine < theirs,
+		Date::YEARS => mine < theirs,
 		// The original adds one before comparing, including signed wrap.
-		Date::months => {
+		Date::MONTHS => {
 			mine < theirs
 				|| (mine == theirs && ((a.month as u32 + 1) as i32) < ((b.month as u32 + 1) as i32))
 		}
-		Date::weeks => mine == theirs,
+		Date::WEEKS => mine == theirs,
 		_ => false,
 	}
 }
@@ -241,7 +241,7 @@ pub fn culture_city_points(
 			continue;
 		}
 		let obsolete = City::improvement_obsolete(gs, city, i);
-		let wonder = scenario::building(gs, i).characteristics & Building::wonder != 0;
+		let wonder = scenario::building(gs, i).characteristics & Building::WONDER != 0;
 		if obsolete && !wonder {
 			continue;
 		}
@@ -271,8 +271,8 @@ impl CultureAdvisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(culture_advisor_vtable),
-			civ3_base::vtable!(culture_advisor_part_vtable),
+			civ3_base::vtable!(CULTURE_ADVISOR_VTABLE),
+			civ3_base::vtable!(CULTURE_ADVISOR_PART_VTABLE),
 		);
 		let screen = advisor(cx, id);
 		let buttons: Vec<WindowId> = screen
@@ -299,8 +299,8 @@ impl CultureAdvisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(culture_advisor_vtable),
-			civ3_base::vtable!(culture_advisor_part_vtable),
+			civ3_base::vtable!(CULTURE_ADVISOR_VTABLE),
+			civ3_base::vtable!(CULTURE_ADVISOR_PART_VTABLE),
 		);
 		let screen = advisor(cx, id);
 		let buttons: Vec<WindowId> = screen
@@ -365,7 +365,7 @@ impl CultureAdvisor {
 		// The rows' boxes, each also a region of the mouse's, and the
 		// buildings'.
 		let mut y = 0x13a;
-		for k in 0..rows {
+		for k in 0..ROWS {
 			let screen = cx.ui.windows.part_mut::<CultureAdvisor>(id);
 			screen.row_boxes[k as usize] = UiRect {
 				left: 0x72,
@@ -387,7 +387,7 @@ impl CultureAdvisor {
 			y += 0x2d;
 		}
 		let mut y = 0x136;
-		for k in 0..building_rows {
+		for k in 0..BUILDING_ROWS {
 			let screen = cx.ui.windows.part_mut::<CultureAdvisor>(id);
 			screen.building_boxes[k as usize] = UiRect {
 				left: 0x2d4,
@@ -398,7 +398,7 @@ impl CultureAdvisor {
 			region_map_add(
 				cx.es,
 				&mut screen.regions,
-				(rows + k) as i32,
+				(ROWS + k) as i32,
 				0,
 				0x2d4,
 				y,
@@ -420,17 +420,17 @@ impl CultureAdvisor {
 			cx.ui.windows.part_mut::<Button>(close).images[k] = Some(sprites[k]);
 		}
 		temp_clear(cx);
-		let exit = game_label(cx, civ3_game::labels::exit_word);
+		let exit = game_label(cx, civ3_game::labels::EXIT_WORD);
 		temp_append_at(cx, &exit);
 		let tip = temp(cx);
 		Button::set_tooltip(cx, close, Some(&tip));
 		dispatch::close(cx, close);
 		// The map's frame (left, top, right, bottom, twice).
-		const frame: [u32; 8] = [0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7];
+		const FRAME: [u32; 8] = [0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7];
 		// The advisors' map, which the advisors' form holds.
 		let map = advisors(cx);
 		let screen = advisor_mut(cx, id);
-		for (k, &at) in frame.iter().enumerate() {
+		for (k, &at) in FRAME.iter().enumerate() {
 			screen.map_frame[k] = at as i32;
 		}
 		screen.map = Some(map);
@@ -515,8 +515,8 @@ impl CultureAdvisor {
 		if row < 0 {
 			row = 0;
 			screen.selected_row = top;
-		} else if row >= rows as i32 {
-			row = rows as i32 - 1;
+		} else if row >= ROWS as i32 {
+			row = ROWS as i32 - 1;
 			screen.selected_row = top + row;
 		}
 		let place = screen.row_boxes[row as usize];
@@ -599,7 +599,7 @@ impl CultureAdvisor {
 		let mut k = advisor(cx, id).first_city;
 		let scrolled = k > 0;
 		let mut row = 0u32;
-		while slot(cx, id, k) != -1 && row < rows {
+		while slot(cx, id, k) != -1 && row < ROWS {
 			let place = advisor(cx, id).row_boxes[row as usize];
 			style_black(cx, surface);
 			if advisor(cx, id).hovered_row == row as i32 {
@@ -648,9 +648,9 @@ impl CultureAdvisor {
 		let screen = advisor(cx, id);
 		if screen.city_count > k || scrolled {
 			let count = screen.city_count;
-			ScrollBar::set_range(cx, bar, 0, count - rows as i32);
+			ScrollBar::set_range(cx, bar, 0, count - ROWS as i32);
 			let screen = advisor_mut(cx, id);
-			let (last, top) = (screen.city_count - rows as i32, screen.first_city);
+			let (last, top) = (screen.city_count - ROWS as i32, screen.first_city);
 			screen.previous_first_city = last;
 			ScrollBar::set_position(cx, bar, top);
 			if Window::shown(cx, bar) == 0 {
@@ -763,7 +763,7 @@ impl CultureAdvisor {
 		};
 		let text = temp(cx);
 		Surface::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
-		advisor_mut(cx, id).shown_buildings = [-1; building_rows as usize];
+		advisor_mut(cx, id).shown_buildings = [-1; BUILDING_ROWS as usize];
 		let f = font(cx, 0xa);
 		set_font(cx, surface, f);
 		let mut more = false;
@@ -792,7 +792,7 @@ impl CultureAdvisor {
 			}
 			let screen = advisor(cx, id);
 			let row = screen.building_count - screen.first_building;
-			if row < 0 || row >= building_rows as i32 {
+			if row < 0 || row >= BUILDING_ROWS as i32 {
 				more = true;
 			} else {
 				advisor_mut(cx, id).shown_buildings[row as usize] = i;
@@ -856,10 +856,10 @@ impl CultureAdvisor {
 		let bar = advisor(cx, id).buildings_bar.id;
 		if more {
 			let count = advisor(cx, id).building_count;
-			ScrollBar::set_range(cx, bar, 0, count - building_rows as i32);
+			ScrollBar::set_range(cx, bar, 0, count - BUILDING_ROWS as i32);
 			let screen = advisor_mut(cx, id);
 			let (last, top) = (
-				screen.building_count - building_rows as i32,
+				screen.building_count - BUILDING_ROWS as i32,
 				screen.first_building,
 			);
 			screen.previous_first_building = last;
@@ -963,7 +963,7 @@ impl CultureAdvisor {
 		let shift = civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT);
 		CultureAdvisor::header_click(cx, id, x, y, shift);
 		let region = region_id_at(cx, id, x, y);
-		if region != -1 && region < rows as i32 {
+		if region != -1 && region < ROWS as i32 {
 			let k = advisor(cx, id).first_city + region;
 			if city_at(cx, slot(cx, id, k)).is_some() {
 				let screen = advisor_mut(cx, id);
@@ -993,14 +993,14 @@ impl CultureAdvisor {
 		let (x, y) = (a0 as i32, a1 as i32);
 		let pedia = cx.ui.civilopedia.id;
 		if over_culture_help(x, y) {
-			Civilopedia::open_entry(cx, pedia, str_gcon_culture, 1);
+			Civilopedia::open_entry(cx, pedia, STR_GCON_CULTURE, 1);
 			return;
 		}
 		let region = region_id_at(cx, id, x, y);
 		if region == -1 {
 			return;
 		}
-		if region < rows as i32 {
+		if region < ROWS as i32 {
 			// A city: to the domestic advisor, if the one shown closes.
 			let form = advisors(cx);
 			if slot(cx, id, region) == -1 || cx.ui.windows.part::<AdvisorsForm>(form).current == 0 {
@@ -1017,8 +1017,8 @@ impl CultureAdvisor {
 			AdvisorsForm::refresh_shown(cx, form);
 			return;
 		}
-		let n = (region as u32).wrapping_sub(rows);
-		if n as i32 >= building_rows as i32 {
+		let n = (region as u32).wrapping_sub(ROWS);
+		if n as i32 >= BUILDING_ROWS as i32 {
 			return;
 		}
 		let building = advisor(cx, id).shown_buildings[n as usize];
@@ -1056,7 +1056,7 @@ impl CultureAdvisor {
 		if over_culture_help(x, y) {
 			set_city_cursor(cx, id);
 			if before != 8 {
-				sound_if_on(cx, str_mouseoverright.get());
+				sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
 			}
 			hovered = 8;
 		} else {
@@ -1070,12 +1070,12 @@ impl CultureAdvisor {
 				0
 			};
 			if region != -1
-				&& hovered >= rows as i32
-				&& advisor(cx, id).shown_buildings[(hovered as u32 - rows) as usize] != -1
+				&& hovered >= ROWS as i32
+				&& advisor(cx, id).shown_buildings[(hovered as u32 - ROWS) as usize] != -1
 			{
 				set_city_cursor(cx, id);
 				if hovered != advisor(cx, id).advisor.mouse_away {
-					sound_if_on(cx, str_mouseoverright.get());
+					sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
 				}
 			} else if advisor(cx, id).cursor_set != 0 {
 				Window::set_cursor(cx, id, 0x7f00);
@@ -1083,7 +1083,7 @@ impl CultureAdvisor {
 			}
 		}
 		advisor_mut(cx, id).advisor.mouse_away = hovered;
-		for row in 0..rows {
+		for row in 0..ROWS {
 			let place = advisor(cx, id).row_boxes[row as usize];
 			if x < place.left || x > place.right || y > place.bottom || y < place.top {
 				continue;
@@ -1096,7 +1096,7 @@ impl CultureAdvisor {
 			}
 			advisor_mut(cx, id).sounded_row = row as i32;
 			if slot(cx, id, row as i32) != -1 {
-				sound_if_on(cx, str_mouseoverleftright);
+				sound_if_on(cx, STR_MOUSEOVERLEFTRIGHT);
 				sound(cx, 0xf);
 			}
 			refresh(cx, id);
@@ -1143,7 +1143,7 @@ impl CultureAdvisor {
 	/// the city's screen opened.
 	pub fn double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let region = region_id_at(cx, id, x, y);
-		if region == -1 || region >= rows as i32 {
+		if region == -1 || region >= ROWS as i32 {
 			return;
 		}
 		let k = advisor(cx, id).first_city + region;
@@ -1179,11 +1179,11 @@ impl CultureAdvisor {
 		let screen = advisor_mut(cx, id);
 		let count = screen.city_count;
 		if screen.first_city != 0 {
-			if count < rows as i32 {
+			if count < ROWS as i32 {
 				screen.first_city = 0;
 			}
-			if screen.first_city + rows as i32 > count {
-				screen.first_city = count - rows as i32;
+			if screen.first_city + ROWS as i32 > count {
+				screen.first_city = count - ROWS as i32;
 			}
 		}
 		if screen.selected_row < 0 && screen.city_count > 0 {
@@ -1379,7 +1379,7 @@ impl CultureAdvisor {
 	/// CULTURALADVICEWONDER's wonder (0x004fb4a0): one a city of the screen
 	/// player's can build. Whether there is one.
 	pub fn wonder_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		building_advice(cx, |r| r.characteristics & Building::wonder != 0)
+		building_advice(cx, |r| r.characteristics & Building::WONDER != 0)
 	}
 
 	/// CULTURALADVICEIMPROVEMENT's improvement (0x004fb660): one a city of
@@ -1389,8 +1389,8 @@ impl CultureAdvisor {
 	pub fn improvement_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		building_advice(cx, |r| {
 			let kinds = r.characteristics;
-			kinds & Building::wonder == 0
-				&& kinds & Building::small_wonder == 0
+			kinds & Building::WONDER == 0
+				&& kinds & Building::SMALL_WONDER == 0
 				&& r.flags & 1 == 0
 				&& r.culture > 0
 		})
@@ -1468,7 +1468,7 @@ pub fn culture_compare_text(cx: &mut UiCx<'_>, mine: i32, theirs: i32) -> Vec<u8
 	// The call at 0x004f8dfe keeps the receiver and two saved registers.
 	let k = civ3_game::city::city_culture::opinion(
 		cx.gs,
-		civ3_base::symbols::globals::unknown_00a2a7e8,
+		civ3_base::symbols::globals::UNKNOWN_00A2A7E8,
 		mine,
 		theirs,
 	);
@@ -1525,7 +1525,7 @@ fn met_in_game(cx: &UiCx<'_>, p: u32) -> bool {
 	} else {
 		mine.treaties[(p - 32) as usize]
 	};
-	contact & Player::has_contact != 0
+	contact & Player::HAS_CONTACT != 0
 }
 
 /// The buildings a city of the screen player's can build (its query with
@@ -1607,47 +1607,47 @@ mod tests {
 	fn founding_dates_compare() {
 		// Years: a 0 stands for 1.
 		assert!(date_before(
-			&date(Date::years, 0, 0, 0),
-			&date(Date::years, 2, 0, 0)
+			&date(Date::YEARS, 0, 0, 0),
+			&date(Date::YEARS, 2, 0, 0)
 		));
 		assert!(!date_before(
-			&date(Date::years, 1, 0, 0),
-			&date(Date::years, 0, 0, 0)
+			&date(Date::YEARS, 1, 0, 0),
+			&date(Date::YEARS, 0, 0, 0)
 		));
 		assert!(culture_date_after(
-			&date(Date::years, 3, 0, 0),
-			&date(Date::years, 0, 0, 0)
+			&date(Date::YEARS, 3, 0, 0),
+			&date(Date::YEARS, 0, 0, 0)
 		));
 		// Months: the same year takes the month; after accepts equal months.
 		assert!(date_before(
-			&date(Date::months, 5, 1, 0),
-			&date(Date::months, 5, 2, 0)
+			&date(Date::MONTHS, 5, 1, 0),
+			&date(Date::MONTHS, 5, 2, 0)
 		));
 		assert!(!date_before(
-			&date(Date::months, 5, 2, 0),
-			&date(Date::months, 5, 2, 0)
+			&date(Date::MONTHS, 5, 2, 0),
+			&date(Date::MONTHS, 5, 2, 0)
 		));
 		assert!(culture_date_after(
-			&date(Date::months, 5, 2, 0),
-			&date(Date::months, 5, 2, 0)
+			&date(Date::MONTHS, 5, 2, 0),
+			&date(Date::MONTHS, 5, 2, 0)
 		));
 		assert!(!culture_date_after(
-			&date(Date::months, 5, 1, 0),
-			&date(Date::months, 5, 2, 0)
+			&date(Date::MONTHS, 5, 1, 0),
+			&date(Date::MONTHS, 5, 2, 0)
 		));
 		// The month's add of one wraps as the original's.
 		assert!(date_before(
-			&date(Date::months, 5, i32::MAX, 0),
-			&date(Date::months, 5, 0, 0)
+			&date(Date::MONTHS, 5, i32::MAX, 0),
+			&date(Date::MONTHS, 5, 0, 0)
 		));
 		// Weeks: only the year counts before, the week after.
 		assert!(date_before(
-			&date(Date::weeks, 5, 0, 9),
-			&date(Date::weeks, 5, 0, 1)
+			&date(Date::WEEKS, 5, 0, 9),
+			&date(Date::WEEKS, 5, 0, 1)
 		));
 		assert!(culture_date_after(
-			&date(Date::weeks, 5, 0, 1),
-			&date(Date::weeks, 5, 0, 1)
+			&date(Date::WEEKS, 5, 0, 1),
+			&date(Date::WEEKS, 5, 0, 1)
 		));
 		// Another unit: never.
 		assert!(!date_before(&date(3, 1, 0, 0), &date(3, 2, 0, 0)));

@@ -39,7 +39,7 @@ pub struct SnippetList {
 }
 
 pub mod snippet_state {
-	pub const text_count: u32 = 10;
-	pub const text_size: u32 = 0x1000;
-	pub const number_count: u32 = 20;
+	pub const TEXT_COUNT: u32 = 10;
+	pub const TEXT_SIZE: u32 = 0x1000;
+	pub const NUMBER_COUNT: u32 = 20;
 }

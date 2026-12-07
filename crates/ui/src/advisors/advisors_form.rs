@@ -3,7 +3,7 @@
 //! and destructor.
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::str_mouseoverleft;
+use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::Sprite;
 use civ3_engine::pcx::{Surface, SurfaceClass};
@@ -27,12 +27,12 @@ use crate::map_view::{MapView, MapViewHolder, MapViewTile, PointRefs};
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
-const tab_count: i32 = 6;
-const tab_first_y: i32 = 0xf2;
-const tab_height: i32 = 0x3e;
-const tab_x: i32 = 4;
-const tab_width: i32 = 0x40;
-const no_tab: i32 = -1;
+const TAB_COUNT: i32 = 6;
+const TAB_FIRST_Y: i32 = 0xf2;
+const TAB_HEIGHT: i32 = 0x3e;
+const TAB_X: i32 = 4;
+const TAB_WIDTH: i32 = 0x40;
+const NO_TAB: i32 = -1;
 
 fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AdvisorsForm {
 	cx.ui.windows.part::<AdvisorsForm>(id)
@@ -60,16 +60,16 @@ fn shown(cx: &UiCx<'_>, window: WindowId) -> bool {
 }
 
 fn tab_y(tab: i32) -> i32 {
-	tab_first_y + tab * tab_height
+	TAB_FIRST_Y + tab * TAB_HEIGHT
 }
 
 fn tab_at(x: i32, y: i32) -> i32 {
-	for k in 0..tab_count {
-		if x >= tab_x && x <= tab_x + tab_width && y >= tab_y(k) && y <= tab_y(k) + tab_height {
+	for k in 0..TAB_COUNT {
+		if x >= TAB_X && x <= TAB_X + TAB_WIDTH && y >= tab_y(k) && y <= tab_y(k) + TAB_HEIGHT {
 			return k;
 		}
 	}
-	no_tab
+	NO_TAB
 }
 
 // The two below are AdvisorsForm::can_close_shown and
@@ -135,11 +135,11 @@ fn pass_mouse(cx: &mut UiCx<'_>, id: WindowId, slot: u32, test: i32, x: i32, y: 
 	}
 	let target = shown_screen(cx, id);
 	match slot {
-		AdvisorsForm::mouse_down_slot => {
+		AdvisorsForm::MOUSE_DOWN_SLOT => {
 			dispatch::left_button_up(cx, target, x, y);
 		}
-		AdvisorsForm::mouse_up_slot => dispatch::right_up(cx, target, x as u32, y as u32),
-		AdvisorsForm::mouse_move_slot => dispatch::mouse_move(cx, target, x as u32, y as u32),
+		AdvisorsForm::MOUSE_UP_SLOT => dispatch::right_up(cx, target, x as u32, y as u32),
+		AdvisorsForm::MOUSE_MOVE_SLOT => dispatch::mouse_move(cx, target, x as u32, y as u32),
 		_ => {}
 	}
 }
@@ -151,7 +151,7 @@ fn draw_tab(cx: &mut UiCx<'_>, id: WindowId, tab: i32, which: u32) {
 		cx,
 		sprite,
 		SurfaceAt::Form(id),
-		tab_x as u32,
+		TAB_X as u32,
 		tab_y(tab) as u32,
 		None,
 	);
@@ -159,9 +159,9 @@ fn draw_tab(cx: &mut UiCx<'_>, id: WindowId, tab: i32, which: u32) {
 
 impl AdvisorsForm {
 	// A screen's slots that the form passes the mouse to.
-	pub const mouse_move_slot: u32 = 0x6c;
-	pub const mouse_down_slot: u32 = 0x74;
-	pub const mouse_up_slot: u32 = 0x80;
+	pub const MOUSE_MOVE_SLOT: u32 = 0x6c;
+	pub const MOUSE_DOWN_SLOT: u32 = 0x74;
+	pub const MOUSE_UP_SLOT: u32 = 0x80;
 
 	/// The screen shown refreshed, and shown if it asks to be; the science
 	/// advisor's (5) refreshed once more through its own slot.
@@ -196,10 +196,10 @@ impl AdvisorsForm {
 		{
 			return 1;
 		}
-		const f1: i32 = 0x70;
-		const f6: i32 = 0x75;
-		const f7: i32 = 0x76;
-		const f11: i32 = 0x7a;
+		const F1: i32 = 0x70;
+		const F6: i32 = 0x75;
+		const F7: i32 = 0x76;
+		const F11: i32 = 0x7a;
 		if key == 0xd || key == 0x1b {
 			play_sound_effect(&mut cx.rules(), 0x15);
 			dispatch::close(cx, id);
@@ -207,15 +207,15 @@ impl AdvisorsForm {
 			window_refresh(cx, gui);
 			return 1;
 		}
-		if (f7..=f11).contains(&key) {
+		if (F7..=F11).contains(&key) {
 			dispatch::close(cx, id);
 			form_mut(cx, id).key_after = key;
 			return 1;
 		}
-		if !(f1..=f6).contains(&key) {
+		if !(F1..=F6).contains(&key) {
 			return 1;
 		}
-		let tab = key - f1;
+		let tab = key - F1;
 		if tab == form(cx, id).current {
 			return 1;
 		}
@@ -242,22 +242,22 @@ impl AdvisorsForm {
 	pub fn left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		tooltip_hide(cx);
 		let tab = tab_at(x, y);
-		if tab != no_tab {
+		if tab != NO_TAB {
 			choose(cx, id, tab);
 		}
-		pass_mouse(cx, id, AdvisorsForm::mouse_down_slot, y, x, y);
+		pass_mouse(cx, id, AdvisorsForm::MOUSE_DOWN_SLOT, y, x, y);
 	}
 
 	/// The mouse's move (slot 0x6c): the tab under it lit, and the move
 	/// passed on.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		AdvisorsForm::hover_tabs(cx, id, x, y);
-		pass_mouse(cx, id, AdvisorsForm::mouse_move_slot, x, x, y);
+		pass_mouse(cx, id, AdvisorsForm::MOUSE_MOVE_SLOT, x, x, y);
 	}
 
 	/// The mouse's right release (slot 0x80), passed on.
 	pub fn right_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		pass_mouse(cx, id, AdvisorsForm::mouse_up_slot, x, x, y);
+		pass_mouse(cx, id, AdvisorsForm::MOUSE_UP_SLOT, x, x, y);
 	}
 
 	/// The tab under the mouse lit with its tooltip, the last one put back.
@@ -266,18 +266,18 @@ impl AdvisorsForm {
 		let tab = tab_at(x, y);
 		let last = form(cx, id).hovered;
 		let current = form(cx, id).current;
-		if tab == no_tab {
-			if last != no_tab {
+		if tab == NO_TAB {
+			if last != NO_TAB {
 				draw_tab(cx, id, last, if last == current { 2 } else { 0 });
 				tooltip_hide(cx);
 			}
-			form_mut(cx, id).hovered = no_tab;
+			form_mut(cx, id).hovered = NO_TAB;
 			return false;
 		}
 		if tab == last {
 			return true;
 		}
-		if last != no_tab && last != current {
+		if last != NO_TAB && last != current {
 			draw_tab(cx, id, last, 0);
 		}
 		if tab != current {
@@ -318,7 +318,7 @@ impl AdvisorsForm {
 		let stored = form(cx, id).tip;
 		Window::show_tip(cx, id, Some(stored.view()), Some(&rect));
 		if feedback_on(cx.es) != 0 {
-			feedback_play(str_mouseoverleft.get());
+			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
 		form_mut(cx, id).hovered = tab;
 		true
@@ -402,7 +402,7 @@ impl AdvisorsForm {
 		let picture = ((era + current * 4) * 4 + mood) as u32;
 		let sprite = form(cx, id).advisor_pictures[picture as usize].0;
 		draw_sprite(cx, sprite, SurfaceAt::Form(id), 0x352, 0, None);
-		for tab in 0..tab_count {
+		for tab in 0..TAB_COUNT {
 			let which = if form(cx, id).current == tab { 2 } else { 0 };
 			draw_tab(cx, id, tab, which);
 		}
@@ -416,9 +416,9 @@ impl AdvisorsForm {
 
 	/// The form's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(advisors_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(ADVISORS_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(advisors_part_vtable),
+			vtable: civ3_base::vtable!(ADVISORS_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}

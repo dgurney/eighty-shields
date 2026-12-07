@@ -35,14 +35,14 @@ impl Holders for FontHolders<'_> {
 }
 
 mod source_literals {
-	pub const font_default_name: &[u8] = b"Times New Roman";
+	pub const FONT_DEFAULT_NAME: &[u8] = b"Times New Roman";
 }
 
 impl DrawingFont {
 	/// The constructor: its vtable, no jgl font.
 	pub fn new() -> Self {
 		DrawingFont {
-			vtable: DrawingFont::class_vtable,
+			vtable: DrawingFont::CLASS_VTABLE,
 			jgl_font: None,
 			..DrawingFont::default()
 		}
@@ -240,7 +240,7 @@ impl DrawingFontTable {
 	/// The constructor: its vtable, no fonts.
 	pub fn new() -> Self {
 		DrawingFontTable {
-			vtable: DrawingFontTable::class_vtable,
+			vtable: DrawingFontTable::CLASS_VTABLE,
 			count: 0,
 			fonts: None,
 			..DrawingFontTable::default()
@@ -364,7 +364,7 @@ pub fn fonts_initialize(es: &mut EngineState, font: Option<DrawingFontRef>) -> u
 	}
 	es.default_font = Some(font);
 	if es.fonts[font].jgl_font.is_none() {
-		return DrawingFont::create(es, font, source_literals::font_default_name, 12, 0);
+		return DrawingFont::create(es, font, source_literals::FONT_DEFAULT_NAME, 12, 0);
 	}
 	0
 }

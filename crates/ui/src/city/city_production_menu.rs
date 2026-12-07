@@ -18,9 +18,9 @@ use crate::picker::{Picker, PickerRef};
 use crate::state::UiCx;
 
 /// The Civilopedia's link kind of a unit's entry.
-const unit_link: i32 = 9;
+const UNIT_LINK: i32 = 9;
 /// What a city that makes no shields takes to build anything.
-const never: i32 = 9999;
+const NEVER: i32 = 9999;
 
 /// An item's text: its name, then its turns where the city makes shields:
 /// " (3turns)", or " (3 turns)" with a space after the digits, which the
@@ -32,33 +32,33 @@ fn item_text(cx: &mut UiCx<'_>, name: &[u8]) {
 }
 
 fn item_turns(cx: &mut UiCx<'_>, turns: i32, spaced: bool) {
-	if turns == never {
+	if turns == NEVER {
 		return;
 	}
-	let space = civ3_base::literals::source::str_space.get();
+	let space = civ3_base::literals::source::STR_SPACE.get();
 	cx.es.temp_append(space);
 	cx.es
-		.temp_append(civ3_base::literals::source::str_open_paren.get());
+		.temp_append(civ3_base::literals::source::STR_OPEN_PAREN.get());
 	cx.es.temp_append(turns.to_string().as_bytes());
 	if spaced {
 		cx.es.temp_append(space);
 	}
 	let label = if turns != 1 {
-		labels::turns
+		labels::TURNS
 	} else {
-		labels::turn
+		labels::TURN
 	};
 	let text = labels_text(cx, label).unwrap_or_default();
 	cx.es.temp_append(&text);
 	cx.es
-		.temp_append(civ3_base::literals::source::str_close_paren.get());
+		.temp_append(civ3_base::literals::source::STR_CLOSE_PAREN.get());
 }
 
 /// The unit types in the menus' order: by era (of their tech; none's the
 /// first), land, sea and air in each, each offered to `offer`.
 fn each_unit_type(cx: &mut UiCx<'_>, mut offer: impl FnMut(&mut UiCx<'_>, i32)) {
 	for era in 0..4 {
-		for kind in [UnitType::land, UnitType::sea, UnitType::air] {
+		for kind in [UnitType::LAND, UnitType::SEA, UnitType::AIR] {
 			for t in 0..cx.gs.scenario.unit_type_count as u32 as i32 {
 				let (class, tech) = {
 					let u = scenario::unit_type(cx.gs, t);
@@ -101,8 +101,8 @@ impl Menu {
 		let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
 		item_text(cx, &name);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, pedia, t, unit_link);
-		let turns = City::turns_to_build(cx.gs, self.city, City::unit, t, true);
+		let link = Civilopedia::linked_entry(cx.ui, pedia, t, UNIT_LINK);
+		let turns = City::turns_to_build(cx.gs, self.city, City::UNIT, t, true);
 		item_turns(cx, turns, false);
 		let owner = i32::from(cx.gs.cities[self.city].owner);
 		let index = icon_index(&mut cx.rules(), t, owner, 0);
@@ -120,7 +120,7 @@ impl Menu {
 		let kind = civilopedia_kind(cx.gs, b as u32);
 		let pedia = cx.ui.civilopedia.id;
 		let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32);
-		let turns = City::turns_to_build(cx.gs, self.city, City::improvement, b, true);
+		let turns = City::turns_to_build(cx.gs, self.city, City::IMPROVEMENT, b, true);
 		item_turns(cx, turns, false);
 		let screen = city_form(cx);
 		let icon = CityForm::building_icon(cx, screen, b, false);
@@ -153,13 +153,13 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 	};
 	ContextMenu::create_menu(cx, m.menu, None);
 	cx.gs.cities[city].get_order(Some(&mut m.order_type), Some(&mut m.order_id));
-	if m.order_type == City::unit {
+	if m.order_type == City::UNIT {
 		m.unit(cx, m.order_id);
-	} else if m.order_type == City::improvement {
+	} else if m.order_type == City::IMPROVEMENT {
 		m.building(cx, m.order_id);
 	}
 	each_unit_type(cx, |cx, t| {
-		if m.is_order(City::unit, t) {
+		if m.is_order(City::UNIT, t) {
 			return;
 		}
 		if !City::can_build_unit(cx.gs, m.city, t, true, 0, 0) {
@@ -168,7 +168,7 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 		m.unit(cx, t);
 	});
 	each_improvement(cx, |cx, b| {
-		if m.is_order(City::improvement, b) {
+		if m.is_order(City::IMPROVEMENT, b) {
 			return;
 		}
 		if !City::can_build_improvement(cx.gs, m.city, b, 1) {
@@ -195,8 +195,8 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRe
 	let unit = |cx: &mut UiCx<'_>, t: i32, spaced: bool| {
 		let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
 		item_text(cx, &name);
-		let link = Civilopedia::linked_entry(cx.ui, pedia, t, unit_link);
-		let turns = City::turns_to_build(cx.gs, city, City::unit, t, true);
+		let link = Civilopedia::linked_entry(cx.ui, pedia, t, UNIT_LINK);
+		let turns = City::turns_to_build(cx.gs, city, City::UNIT, t, true);
 		item_turns(cx, turns, spaced);
 		add(cx, link);
 		link
@@ -206,21 +206,21 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRe
 		item_text(cx, &name);
 		let kind = civilopedia_kind(cx.gs, b as u32);
 		let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32);
-		let turns = City::turns_to_build(cx.gs, city, City::improvement, b, true);
+		let turns = City::turns_to_build(cx.gs, city, City::IMPROVEMENT, b, true);
 		item_turns(cx, turns, spaced);
 		add(cx, link);
 		link
 	};
 	// The order's item first, and chosen; no order chooses none.
 	let mut chosen = -1;
-	if r#type == City::unit {
+	if r#type == City::UNIT {
 		chosen = unit(cx, id, true);
-	} else if r#type == City::improvement {
+	} else if r#type == City::IMPROVEMENT {
 		chosen = building(cx, id, false);
 	}
 	Picker::select(cx, picker, chosen);
 	each_unit_type(cx, |cx, t| {
-		if r#type == City::unit && t == id {
+		if r#type == City::UNIT && t == id {
 			return;
 		}
 		if !City::can_build_unit(cx.gs, city, t, true, 0, 0) {
@@ -229,7 +229,7 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRe
 		unit(cx, t, false);
 	});
 	each_improvement(cx, |cx, b| {
-		if r#type == City::improvement && b == id {
+		if r#type == City::IMPROVEMENT && b == id {
 			return;
 		}
 		if !City::can_build_improvement(cx.gs, city, b, 1) {

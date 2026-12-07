@@ -14,116 +14,116 @@ use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
 pub mod source_literals {
-	pub const str_city_view_imp_ages1: &[u8] = b"art\\city view\\Buildings\\IMP-Ages1.pcx";
-	pub const str_city_view_imp_ages1_sh: &[u8] = b"art\\city view\\Buildings\\IMP-Ages1_Sh.pcx";
-	pub const str_city_view_imp_ages2_up: &[u8] = b"art\\city view\\Buildings\\IMP-Ages2-UP.pcx";
-	pub const str_city_view_imp_ages2_up_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_AGES1: &[u8] = b"art\\city view\\Buildings\\IMP-Ages1.pcx";
+	pub const STR_CITY_VIEW_IMP_AGES1_SH: &[u8] = b"art\\city view\\Buildings\\IMP-Ages1_Sh.pcx";
+	pub const STR_CITY_VIEW_IMP_AGES2_UP: &[u8] = b"art\\city view\\Buildings\\IMP-Ages2-UP.pcx";
+	pub const STR_CITY_VIEW_IMP_AGES2_UP_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-Ages2-UP_Sh.pcx";
-	pub const str_city_view_imp_ages4: &[u8] = b"art\\city view\\Buildings\\IMP-Ages4.pcx";
-	pub const str_city_view_imp_ages4_sh: &[u8] = b"art\\city view\\Buildings\\IMP-Ages4_Sh.pcx";
-	pub const str_city_view_imp_aqueduct_anc_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_AGES4: &[u8] = b"art\\city view\\Buildings\\IMP-Ages4.pcx";
+	pub const STR_CITY_VIEW_IMP_AGES4_SH: &[u8] = b"art\\city view\\Buildings\\IMP-Ages4_Sh.pcx";
+	pub const STR_CITY_VIEW_IMP_AQUEDUCT_ANC_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-Aqueduct-ANC_Sh.pcx";
-	pub const str_city_view_imp_aqueduct_mod_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_AQUEDUCT_MOD_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-Aqueduct-MOD_Sh.pcx";
-	pub const str_city_view_imp_cultures1: &[u8] = b"art\\city view\\Buildings\\IMP-Cultures1.pcx";
-	pub const str_city_view_imp_cultures1_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_CULTURES1: &[u8] = b"art\\city view\\Buildings\\IMP-Cultures1.pcx";
+	pub const STR_CITY_VIEW_IMP_CULTURES1_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-Cultures1_Sh.pcx";
-	pub const str_city_view_imp_offshore: &[u8] = b"art\\city view\\Buildings\\IMP-Offshore.pcx";
-	pub const str_city_view_imp_offshore_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_OFFSHORE: &[u8] = b"art\\city view\\Buildings\\IMP-Offshore.pcx";
+	pub const STR_CITY_VIEW_IMP_OFFSHORE_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-Offshore_Sh.pcx";
-	pub const str_city_view_imp_palace_cave: &[u8] =
+	pub const STR_CITY_VIEW_IMP_PALACE_CAVE: &[u8] =
 		b"art\\city view\\Buildings\\Imp-Palace-CAVE.pcx";
-	pub const str_city_view_imp_palace_cave_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_PALACE_CAVE_SH: &[u8] =
 		b"art\\city view\\Buildings\\Imp-Palace-CAVE_Sh.pcx";
-	pub const str_city_view_imp_planthydro_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_PLANTHYDRO_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-PlantHydro_Sh.pcx";
-	pub const str_city_view_imp_plantnuke_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_PLANTNUKE_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-PlantNuke_Sh.pcx";
-	pub const str_city_view_imp_plantsolar_sh: &[u8] =
+	pub const STR_CITY_VIEW_IMP_PLANTSOLAR_SH: &[u8] =
 		b"art\\city view\\Buildings\\IMP-PlantSolar_Sh.pcx";
-	pub const str_city_view_roads_anc: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-ANC.pcx";
-	pub const str_city_view_roads_ind: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-IND.pcx";
-	pub const str_city_view_roads_mod: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-MOD.pcx";
-	pub const str_city_view_roads_ren: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-REN.pcx";
-	pub const str_city_view_ruins: &[u8] = b"art\\city view\\Miscellaneous\\Ruins.pcx";
-	pub const str_city_view_ruins_sh: &[u8] = b"art\\city view\\Miscellaneous\\Ruins_sh.pcx";
-	pub const str_city_view_swon_ages2_down: &[u8] =
+	pub const STR_CITY_VIEW_ROADS_ANC: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-ANC.pcx";
+	pub const STR_CITY_VIEW_ROADS_IND: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-IND.pcx";
+	pub const STR_CITY_VIEW_ROADS_MOD: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-MOD.pcx";
+	pub const STR_CITY_VIEW_ROADS_REN: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-REN.pcx";
+	pub const STR_CITY_VIEW_RUINS: &[u8] = b"art\\city view\\Miscellaneous\\Ruins.pcx";
+	pub const STR_CITY_VIEW_RUINS_SH: &[u8] = b"art\\city view\\Miscellaneous\\Ruins_sh.pcx";
+	pub const STR_CITY_VIEW_SWON_AGES2_DOWN: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Ages2-DOWN.pcx";
-	pub const str_city_view_swon_ages2_down_sh: &[u8] =
+	pub const STR_CITY_VIEW_SWON_AGES2_DOWN_SH: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Ages2-DOWN_Sh.pcx";
-	pub const str_city_view_swon_ages2_up: &[u8] = b"art\\city view\\Buildings\\SWON-Ages2-UP.pcx";
-	pub const str_city_view_swon_ages2_up_sh: &[u8] =
+	pub const STR_CITY_VIEW_SWON_AGES2_UP: &[u8] = b"art\\city view\\Buildings\\SWON-Ages2-UP.pcx";
+	pub const STR_CITY_VIEW_SWON_AGES2_UP_SH: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Ages2-UP_Sh.pcx";
-	pub const str_city_view_swon_cultures4: &[u8] =
+	pub const STR_CITY_VIEW_SWON_CULTURES4: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Cultures4.pcx";
-	pub const str_city_view_swon_cultures4_sh: &[u8] =
+	pub const STR_CITY_VIEW_SWON_CULTURES4_SH: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Cultures4_Sh.pcx";
-	pub const str_city_view_swon_monuments1: &[u8] =
+	pub const STR_CITY_VIEW_SWON_MONUMENTS1: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Monuments1.pcx";
-	pub const str_city_view_swon_monuments1_sh: &[u8] =
+	pub const STR_CITY_VIEW_SWON_MONUMENTS1_SH: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Monuments1_Sh.pcx";
-	pub const str_city_view_swon_pentagon_sh: &[u8] =
+	pub const STR_CITY_VIEW_SWON_PENTAGON_SH: &[u8] =
 		b"art\\city view\\Buildings\\SWON-Pentagon_Sh.pcx";
-	pub const str_city_view_swon_sdi: &[u8] = b"art\\city view\\Buildings\\SWON-SDI.pcx";
-	pub const str_city_view_swon_sdi_sh: &[u8] = b"art\\city view\\Buildings\\SWON-SDI_Sh.pcx";
-	pub const str_city_view_wall0_fort_sh: &[u8] = b"art\\city view\\City Walls\\Wall0-Fort_Sh.pcx";
-	pub const str_city_view_wall0_nofort_sh: &[u8] =
+	pub const STR_CITY_VIEW_SWON_SDI: &[u8] = b"art\\city view\\Buildings\\SWON-SDI.pcx";
+	pub const STR_CITY_VIEW_SWON_SDI_SH: &[u8] = b"art\\city view\\Buildings\\SWON-SDI_Sh.pcx";
+	pub const STR_CITY_VIEW_WALL0_FORT_SH: &[u8] = b"art\\city view\\City Walls\\Wall0-Fort_Sh.pcx";
+	pub const STR_CITY_VIEW_WALL0_NOFORT_SH: &[u8] =
 		b"art\\city view\\City Walls\\Wall0-NOFort_Sh.pcx";
-	pub const str_city_view_wall0_noharb_sh: &[u8] =
+	pub const STR_CITY_VIEW_WALL0_NOHARB_SH: &[u8] =
 		b"art\\city view\\City Walls\\Wall0-NOHarb_Sh.pcx";
-	pub const str_city_view_wall0sml_sh: &[u8] = b"art\\city view\\City Walls\\Wall0SML_Sh.pcx";
-	pub const str_city_view_wall0smlold_sh: &[u8] =
+	pub const STR_CITY_VIEW_WALL0SML_SH: &[u8] = b"art\\city view\\City Walls\\Wall0SML_Sh.pcx";
+	pub const STR_CITY_VIEW_WALL0SMLOLD_SH: &[u8] =
 		b"art\\city view\\City Walls\\Wall0SMLold_Sh.pcx";
-	pub const str_city_view_won_ages3: &[u8] = b"art\\city view\\Buildings\\WON-Ages3.pcx";
-	pub const str_city_view_won_ages3_sh: &[u8] = b"art\\city view\\Buildings\\WON-Ages3_Sh.pcx";
-	pub const str_city_view_won_ages4: &[u8] = b"art\\city view\\Buildings\\WON-Ages4.pcx";
-	pub const str_city_view_won_ages4_sh: &[u8] = b"art\\city view\\Buildings\\WON-Ages4_Sh.pcx";
-	pub const str_city_view_won_apollo_sh: &[u8] = b"art\\city view\\Buildings\\WON-Apollo_Sh.pcx";
-	pub const str_city_view_won_colossus_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_AGES3: &[u8] = b"art\\city view\\Buildings\\WON-Ages3.pcx";
+	pub const STR_CITY_VIEW_WON_AGES3_SH: &[u8] = b"art\\city view\\Buildings\\WON-Ages3_Sh.pcx";
+	pub const STR_CITY_VIEW_WON_AGES4: &[u8] = b"art\\city view\\Buildings\\WON-Ages4.pcx";
+	pub const STR_CITY_VIEW_WON_AGES4_SH: &[u8] = b"art\\city view\\Buildings\\WON-Ages4_Sh.pcx";
+	pub const STR_CITY_VIEW_WON_APOLLO_SH: &[u8] = b"art\\city view\\Buildings\\WON-Apollo_Sh.pcx";
+	pub const STR_CITY_VIEW_WON_COLOSSUS_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Colossus_Sh.pcx";
-	pub const str_city_view_won_cultures1: &[u8] = b"art\\city view\\Buildings\\WON-Cultures1.pcx";
-	pub const str_city_view_won_cultures1_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_CULTURES1: &[u8] = b"art\\city view\\Buildings\\WON-Cultures1.pcx";
+	pub const STR_CITY_VIEW_WON_CULTURES1_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Cultures1_sh.pcx";
-	pub const str_city_view_won_cultures2_down: &[u8] =
+	pub const STR_CITY_VIEW_WON_CULTURES2_DOWN: &[u8] =
 		b"art\\city view\\Buildings\\WON-Cultures2-DOWN.pcx";
-	pub const str_city_view_won_cultures2_down_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_CULTURES2_DOWN_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Cultures2-DOWN_Sh.pcx";
-	pub const str_city_view_won_cultures2_up: &[u8] =
+	pub const STR_CITY_VIEW_WON_CULTURES2_UP: &[u8] =
 		b"art\\city view\\Buildings\\WON-Cultures2-UP.pcx";
-	pub const str_city_view_won_cultures2_up_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_CULTURES2_UP_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Cultures2-UP_Sh.pcx";
-	pub const str_city_view_won_cultures4: &[u8] = b"art\\city view\\Buildings\\WON-Cultures4.pcx";
-	pub const str_city_view_won_cultures4_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_CULTURES4: &[u8] = b"art\\city view\\Buildings\\WON-Cultures4.pcx";
+	pub const STR_CITY_VIEW_WON_CULTURES4_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Cultures4_Sh.pcx";
-	pub const str_city_view_won_dam_sh: &[u8] = b"art\\city view\\Buildings\\WON-Dam_Sh.pcx";
-	pub const str_city_view_won_gardens_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_DAM_SH: &[u8] = b"art\\city view\\Buildings\\WON-Dam_Sh.pcx";
+	pub const STR_CITY_VIEW_WON_GARDENS_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Gardens_Sh.pcx";
-	pub const str_city_view_won_lhalex: &[u8] = b"art\\city view\\Buildings\\WON-LHAlex.pcx";
-	pub const str_city_view_won_lhalex_sh: &[u8] = b"art\\city view\\Buildings\\WON-LHAlex_Sh.pcx";
-	pub const str_city_view_won_monuments1: &[u8] =
+	pub const STR_CITY_VIEW_WON_LHALEX: &[u8] = b"art\\city view\\Buildings\\WON-LHAlex.pcx";
+	pub const STR_CITY_VIEW_WON_LHALEX_SH: &[u8] = b"art\\city view\\Buildings\\WON-LHAlex_Sh.pcx";
+	pub const STR_CITY_VIEW_WON_MONUMENTS1: &[u8] =
 		b"art\\city view\\Buildings\\WON-Monuments1.pcx";
-	pub const str_city_view_won_monuments1_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_MONUMENTS1_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Monuments1_Sh.pcx";
-	pub const str_city_view_won_oracle_sh: &[u8] = b"art\\city view\\Buildings\\WON-Oracle_Sh.pcx";
-	pub const str_city_view_won_pyramid_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_ORACLE_SH: &[u8] = b"art\\city view\\Buildings\\WON-Oracle_Sh.pcx";
+	pub const STR_CITY_VIEW_WON_PYRAMID_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-Pyramid_Sh.pcx";
-	pub const str_city_view_won_solarsys_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_SOLARSYS_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-SolarSys_Sh.pcx";
-	pub const str_city_view_won_tradingco_sh: &[u8] =
+	pub const STR_CITY_VIEW_WON_TRADINGCO_SH: &[u8] =
 		b"art\\city view\\Buildings\\WON-TradingCo_Sh.pcx";
-	pub const str_city_view_x_civildefence: &[u8] =
+	pub const STR_CITY_VIEW_X_CIVILDEFENCE: &[u8] =
 		b"art\\city view\\Buildings\\x_civildefence.pcx";
-	pub const str_city_view_x_civildefence_shadow: &[u8] =
+	pub const STR_CITY_VIEW_X_CIVILDEFENCE_SHADOW: &[u8] =
 		b"art\\city view\\Buildings\\x_civildefence_shadow.pcx";
-	pub const str_city_view_x_commdock: &[u8] = b"art\\city view\\Buildings\\x_commdock.pcx";
-	pub const str_city_view_x_commdock_shadow: &[u8] =
+	pub const STR_CITY_VIEW_X_COMMDOCK: &[u8] = b"art\\city view\\Buildings\\x_commdock.pcx";
+	pub const STR_CITY_VIEW_X_COMMDOCK_SHADOW: &[u8] =
 		b"art\\city view\\Buildings\\x_commdock_shadow.pcx";
-	pub const str_city_view_x_internet: &[u8] = b"art\\city view\\Buildings\\x_internet.pcx";
-	pub const str_city_view_x_internet_shadow: &[u8] =
+	pub const STR_CITY_VIEW_X_INTERNET: &[u8] = b"art\\city view\\Buildings\\x_internet.pcx";
+	pub const STR_CITY_VIEW_X_INTERNET_SHADOW: &[u8] =
 		b"art\\city view\\Buildings\\x_internet_shadow.pcx";
-	pub const str_city_view_x_stockexchange: &[u8] =
+	pub const STR_CITY_VIEW_X_STOCKEXCHANGE: &[u8] =
 		b"art\\city view\\Buildings\\x_stockexchange.pcx";
-	pub const str_city_view_x_stockexchange_shadow: &[u8] =
+	pub const STR_CITY_VIEW_X_STOCKEXCHANGE_SHADOW: &[u8] =
 		b"art\\city view\\Buildings\\x_stockexchange_shadow.pcx";
 }
 
@@ -132,8 +132,7 @@ use source_literals::*;
 /// aerial_view_background_paths (0x00680e10): the backgrounds by terrain,
 /// from plains' back to grassland's, each of the three sizes, every path
 /// 0x24 bytes with its NUL; nothing writes it.
-#[allow(non_upper_case_globals)]
-const aerial_view_background_paths: [&[u8]; 12] = [
+const AERIAL_VIEW_BACKGROUND_PATHS: [&[u8]; 12] = [
 	b"art\\city view\\Backgrounds\\P-SML.pcx",
 	b"art\\city view\\Backgrounds\\P-MED.pcx",
 	b"art\\city view\\Backgrounds\\P-LRG.pcx",
@@ -149,7 +148,7 @@ const aerial_view_background_paths: [&[u8]; 12] = [
 ];
 
 /// The PCX reader's flags of the view's reads: the surface's own palette.
-const own_palette: u32 = Surface::own_palette_mode;
+const OWN_PALETTE: u32 = Surface::OWN_PALETTE_MODE;
 
 /// The surface's PCX read (0x00412c00), a forwarder that the later sheets
 /// read through: the reader's result.
@@ -200,14 +199,14 @@ impl Loader {
 	fn read(&mut self, cx: &mut UiCx<'_>, name: &[u8], fatal: bool) -> bool {
 		let file = Scenario::resolve(&mut cx.rules(), name, fatal).to_vec();
 		self.surface
-			.read_pcx(cx, &file, None, 0, 0x100, own_palette)
+			.read_pcx(cx, &file, None, 0, 0x100, OWN_PALETTE)
 			== 0
 	}
 
 	/// The same through the view's forwarders, as the later sheets read.
 	fn read_forwarded(&mut self, cx: &mut UiCx<'_>, name: &[u8]) -> bool {
 		let file = aerial_view_resolve(cx, name, 0);
-		aerial_view_pcx_read(cx, &mut self.surface, &file, 0, 0x100, own_palette as i32) == 0
+		aerial_view_pcx_read(cx, &mut self.surface, &file, 0, 0x100, OWN_PALETTE as i32) == 0
 	}
 
 	fn copy(
@@ -298,21 +297,21 @@ const fn cell(art: i32, x: i32, y: i32, w: i32, h: i32) -> Cell {
 /// others cut from it (the sheet's own sprite), or each copied.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cut {
-	first_copied,
-	each_copied,
+	FirstCopied,
+	EachCopied,
 }
 
 /// Of the buildings' pictures or their shadows.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Into {
-	pictures,
-	shadows,
+	Pictures,
+	Shadows,
 }
 
 fn building_slot(view: &AerialView, into: Into, b: i32) -> Option<SpriteRef> {
 	match into {
-		Into::pictures => view.building_sprites[b as usize],
-		Into::shadows => view.building_shadows[b as usize],
+		Into::Pictures => view.building_sprites[b as usize],
+		Into::Shadows => view.building_shadows[b as usize],
 	}
 }
 
@@ -336,7 +335,7 @@ fn cut_cells(cx: &mut UiCx<'_>, l: &mut Loader, cells: &[Cell], into: Into, how:
 			continue;
 		}
 		let sprite = building_slot(view(cx, l.id), into, b);
-		if first || how == Cut::each_copied {
+		if first || how == Cut::EachCopied {
 			l.copy(cx, sprite, c.x, c.y, c.w, c.h);
 		} else {
 			l.cut(cx, sprite, c.x, c.y, c.w, c.h);
@@ -356,10 +355,10 @@ fn sheet(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], shadow: &[u8], cells: &
 		return;
 	}
 	if l.read(cx, name, false) {
-		cut_cells(cx, l, cells, Into::pictures, how);
+		cut_cells(cx, l, cells, Into::Pictures, how);
 	}
 	if l.read(cx, shadow, false) {
-		cut_cells(cx, l, cells, Into::shadows, Cut::first_copied);
+		cut_cells(cx, l, cells, Into::Shadows, Cut::FirstCopied);
 	}
 }
 
@@ -369,10 +368,10 @@ fn forwarded_sheet(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], shadow: &[u8]
 		return;
 	}
 	if l.read_forwarded(cx, name) {
-		cut_cells(cx, l, cells, Into::pictures, Cut::first_copied);
+		cut_cells(cx, l, cells, Into::Pictures, Cut::FirstCopied);
 	}
 	if l.read_forwarded(cx, shadow) {
-		cut_cells(cx, l, cells, Into::shadows, Cut::first_copied);
+		cut_cells(cx, l, cells, Into::Shadows, Cut::FirstCopied);
 	}
 }
 
@@ -419,7 +418,7 @@ fn single(
 
 /// The cultures' folder suffixes (`Civilization::culture_group`: American,
 /// European, Roman, Middle Eastern, Far Eastern).
-const culture_names: [&[u8]; 5] = [b"AMR", b"EUR", b"ROM", b"MEA", b"FEA"];
+const CULTURE_NAMES: [&[u8]; 5] = [b"AMR", b"EUR", b"ROM", b"MEA", b"FEA"];
 
 /// The towers' storeys of the industrial and modern eras, by the plan's
 /// size (counted again for each, as the original does).
@@ -461,34 +460,34 @@ impl AerialView {
 	pub fn load_terrain(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut l = Loader::new(cx, id);
 		let water = view(cx, id).water;
-		if water <= AerialView::inland {
+		if water <= AerialView::INLAND {
 			l.end(cx);
 			return;
 		}
 		// The terrain's folder of its pictures by water (the terrain is one
 		// of the four: the site's reading set it).
 		let terrain = view(cx, id).terrain;
-		const letters: &[u8] = b"GDTP";
+		const LETTERS: &[u8] = b"GDTP";
 		let mut folder = b"art\\city view\\Backgrounds\\".to_vec();
-		folder.push(letters[terrain as usize]);
+		folder.push(LETTERS[terrain as usize]);
 		folder.extend_from_slice(b"-H2O-");
-		const river_front: usize = 0;
-		const river_back: usize = 1;
-		const no_river: usize = 2;
-		const coast_right: usize = 3;
-		const coast_back: usize = 4;
-		const island_left: usize = 5;
-		const harbor: usize = 6;
+		const RIVER_FRONT: usize = 0;
+		const RIVER_BACK: usize = 1;
+		const NO_RIVER: usize = 2;
+		const COAST_RIGHT: usize = 3;
+		const COAST_BACK: usize = 4;
+		const ISLAND_LEFT: usize = 5;
+		const HARBOR: usize = 6;
 		let load = |cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], k: usize| {
 			let file = build(&folder, name);
 			let resolved = Scenario::resolve(&mut cx.rules(), &file, true).to_vec();
 			l.surface
-				.read_pcx(cx, &resolved, None, 0, 0x100, own_palette);
+				.read_pcx(cx, &resolved, None, 0, 0x100, OWN_PALETTE);
 			let part = view(cx, id).terrain_sprites[terrain as usize][k].0;
 			l.copy_whole(cx, Some(part));
 		};
-		let flood_plain = water == AerialView::flood_plain
-			|| water == AerialView::flood_plain + AerialView::water_trade;
+		let flood_plain = water == AerialView::FLOOD_PLAIN
+			|| water == AerialView::FLOOD_PLAIN + AerialView::WATER_TRADE;
 		load(
 			cx,
 			&mut l,
@@ -497,24 +496,24 @@ impl AerialView {
 			} else {
 				b"RiverFore.pcx"
 			},
-			river_front,
+			RIVER_FRONT,
 		);
-		if water == AerialView::by_river || water == AerialView::river_and_sea {
-			load(cx, &mut l, b"RiverBack.pcx", river_back);
-			if water == AerialView::river_and_sea {
-				load(cx, &mut l, b"IslandLeft.pcx", island_left);
+		if water == AerialView::BY_RIVER || water == AerialView::RIVER_AND_SEA {
+			load(cx, &mut l, b"RiverBack.pcx", RIVER_BACK);
+			if water == AerialView::RIVER_AND_SEA {
+				load(cx, &mut l, b"IslandLeft.pcx", ISLAND_LEFT);
 			}
 		} else {
-			load(cx, &mut l, b"NOTtheRiver.pcx", no_river);
-			load(cx, &mut l, b"CoastRight.pcx", coast_right);
+			load(cx, &mut l, b"NOTtheRiver.pcx", NO_RIVER);
+			load(cx, &mut l, b"CoastRight.pcx", COAST_RIGHT);
 			if water > 3 {
-				load(cx, &mut l, b"CoastBack.pcx", coast_back);
+				load(cx, &mut l, b"CoastBack.pcx", COAST_BACK);
 			}
 			if water > 5 {
-				load(cx, &mut l, b"IslandLeft.pcx", island_left);
+				load(cx, &mut l, b"IslandLeft.pcx", ISLAND_LEFT);
 			}
 			if water == 3 || water == 5 || water == 7 || water == 10 {
-				load(cx, &mut l, b"Harbor.pcx", harbor);
+				load(cx, &mut l, b"Harbor.pcx", HARBOR);
 			}
 		}
 		l.finish(cx);
@@ -539,7 +538,7 @@ impl AerialView {
 				1 => 1,
 				_ => 2,
 			};
-			let path = aerial_view_background_paths[(3 * (3 - terrain) + size) as usize];
+			let path = AERIAL_VIEW_BACKGROUND_PATHS[(3 * (3 - terrain) + size) as usize];
 			l.read(cx, path, true);
 			view_mut(cx, id).backgrounds_loaded[(3 * terrain + size) as usize] = 1;
 		}
@@ -552,13 +551,13 @@ impl AerialView {
 			// closed.
 			view_mut(cx, id).roads = [-1; 14 * 18];
 			let corner = |row: i32, column: i32| (row * 18 + column) as usize;
-			for row in 0..AerialView::rows {
-				for column in 0..AerialView::columns {
+			for row in 0..AerialView::ROWS {
+				for column in 0..AerialView::COLUMNS {
 					let what = view_lot(cx.ui, view(cx, id), row, column);
-					if what != AerialView::houses
-						&& what != AerialView::park
-						&& what != AerialView::tower_low
-						&& what != AerialView::tower_high
+					if what != AerialView::HOUSES
+						&& what != AerialView::PARK
+						&& what != AerialView::TOWER_LOW
+						&& what != AerialView::TOWER_HIGH
 					{
 						continue;
 					}
@@ -579,10 +578,10 @@ impl AerialView {
 					}
 				}
 			}
-			for row in 0..AerialView::rows {
-				for column in 0..AerialView::columns {
+			for row in 0..AerialView::ROWS {
+				for column in 0..AerialView::COLUMNS {
 					let what = view_lot(cx.ui, view(cx, id), row, column);
-					if what != AerialView::road_main && what != AerialView::road_end {
+					if what != AerialView::ROAD_MAIN && what != AerialView::ROAD_END {
 						continue;
 					}
 					let turns = row & 1 == 0 || (column - 1) & 1 == 0;
@@ -611,33 +610,33 @@ impl AerialView {
 		// its row of the terrain.
 		let mut y = 1;
 		if view(cx, id).city.is_none() {
-			l.read(cx, str_city_view_roads_anc, true);
+			l.read(cx, STR_CITY_VIEW_ROADS_ANC, true);
 		} else {
 			let sheets = [
-				str_city_view_roads_anc,
-				str_city_view_roads_ren,
-				str_city_view_roads_ind,
-				str_city_view_roads_mod,
+				STR_CITY_VIEW_ROADS_ANC,
+				STR_CITY_VIEW_ROADS_REN,
+				STR_CITY_VIEW_ROADS_IND,
+				STR_CITY_VIEW_ROADS_MOD,
 			];
 			let era = owner_era(cx.gs, view(cx, id));
 			if (0..4).contains(&era) {
 				l.read(cx, sheets[era as usize], true);
 			}
-			const rows: [i32; 4] = [1, 0xdb, 0x1b5, 0x28f];
+			const ROWS: [i32; 4] = [1, 0xdb, 0x1b5, 0x28f];
 			let terrain = view(cx, id).terrain;
 			y = if (0..4).contains(&terrain) {
-				rows[terrain as usize]
+				ROWS[terrain as usize]
 			} else {
 				1
 			};
 		}
 		// The cells in the sheet's order: the roads by their ways less one,
 		// then the main road's lots (15 to 17).
-		const order: [usize; 18] = [14, 9, 4, 7, 3, 1, 0, 8, 11, 5, 2, 12, 13, 6, 10, 15, 16, 17];
+		const ORDER: [usize; 18] = [14, 9, 4, 7, 3, 1, 0, 8, 11, 5, 2, 12, 13, 6, 10, 15, 16, 17];
 		for k in 0..18 {
 			let x = 1 + 0x4c * (k % 9) as i32;
 			let at_y = if k < 9 { y } else { y + 0x6d };
-			let sprite = view(cx, id).road_sprites[order[k]];
+			let sprite = view(cx, id).road_sprites[ORDER[k]];
 			if k == 0 {
 				l.copy(cx, sprite, x, at_y, 0x4b, 0x6c);
 			} else {
@@ -668,14 +667,14 @@ impl AerialView {
 		}
 		// Every building's picture made anew (the old ones are kept nowhere),
 		// and no art taken.
-		for k in 0..AerialView::art_slots as usize {
+		for k in 0..AerialView::ART_SLOTS as usize {
 			let sprite = new_sprite(cx);
 			let shadow = new_sprite(cx);
 			let v = view_mut(cx, id);
 			v.building_sprites[k] = sprite;
 			v.building_shadows[k] = shadow;
 			v.art_taken[k] = 0;
-			v.art_of[k] = AerialView::no_art;
+			v.art_of[k] = AerialView::NO_ART;
 		}
 		for k in 0..12 {
 			ensure!(cx, id, house_sprites[k]);
@@ -693,7 +692,7 @@ impl AerialView {
 			let folder: &[u8] = b"art\\city view\\Miscellaneous\\FILLER-";
 			let houses = |cx: &mut UiCx<'_>, l: &mut Loader, suffix: &[u8], shadows: bool| {
 				let name = if (0..5).contains(&culture) {
-					[culture_names[culture as usize], suffix].concat()
+					[CULTURE_NAMES[culture as usize], suffix].concat()
 				} else {
 					Vec::new()
 				};
@@ -718,8 +717,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4a,
-			str_city_view_x_internet,
-			str_city_view_x_internet_shadow,
+			STR_CITY_VIEW_X_INTERNET,
+			STR_CITY_VIEW_X_INTERNET_SHADOW,
 			0x4b,
 			0x6c,
 			-1,
@@ -728,8 +727,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4d,
-			str_city_view_x_commdock,
-			str_city_view_x_commdock_shadow,
+			STR_CITY_VIEW_X_COMMDOCK,
+			STR_CITY_VIEW_X_COMMDOCK_SHADOW,
 			0x99,
 			0x7c,
 			-1,
@@ -738,8 +737,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4c,
-			str_city_view_x_stockexchange,
-			str_city_view_x_stockexchange_shadow,
+			STR_CITY_VIEW_X_STOCKEXCHANGE,
+			STR_CITY_VIEW_X_STOCKEXCHANGE_SHADOW,
 			0x4b,
 			0x6c,
 			0x4c,
@@ -748,8 +747,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4b,
-			str_city_view_x_civildefence,
-			str_city_view_x_civildefence_shadow,
+			STR_CITY_VIEW_X_CIVILDEFENCE,
+			STR_CITY_VIEW_X_CIVILDEFENCE_SHADOW,
 			0x99,
 			0x7c,
 			-1,
@@ -776,15 +775,15 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_ages1,
-				str_city_view_imp_ages1_sh,
+				STR_CITY_VIEW_IMP_AGES1,
+				STR_CITY_VIEW_IMP_AGES1_SH,
 				&cells,
-				Cut::first_copied,
+				Cut::FirstCopied,
 			);
 		}
 		// The monuments, small wonders and wonders.
 		{
-			const small: [Cell; 3] = [
+			const SMALL: [Cell; 3] = [
 				cell(0x36, 1, 1, 0x4b, 0x6c),
 				cell(0x32, 0x4d, 1, 0x4b, 0x6c),
 				cell(0x3f, 0x99, 1, 0x4b, 0x6c),
@@ -792,12 +791,12 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_swon_monuments1,
-				str_city_view_swon_monuments1_sh,
-				&small,
-				Cut::first_copied,
+				STR_CITY_VIEW_SWON_MONUMENTS1,
+				STR_CITY_VIEW_SWON_MONUMENTS1_SH,
+				&SMALL,
+				Cut::FirstCopied,
 			);
-			const great: [Cell; 5] = [
+			const GREAT: [Cell; 5] = [
 				cell(0x25, 1, 1, 0x4b, 0x6c),
 				cell(0x34, 0x4d, 1, 0x4b, 0x6c),
 				cell(0x30, 0x99, 1, 0x4b, 0x6c),
@@ -809,11 +808,11 @@ impl AerialView {
 				.into_iter()
 				.any(|art| has_art(cx.gs, view(cx, id), art));
 			if has_any {
-				if l.read(cx, str_city_view_won_monuments1, false) {
-					cut_cells(cx, &mut l, &great, Into::pictures, Cut::first_copied);
+				if l.read(cx, STR_CITY_VIEW_WON_MONUMENTS1, false) {
+					cut_cells(cx, &mut l, &GREAT, Into::Pictures, Cut::FirstCopied);
 				}
-				if l.read(cx, str_city_view_won_monuments1_sh, false) {
-					cut_cells(cx, &mut l, &great, Into::shadows, Cut::first_copied);
+				if l.read(cx, STR_CITY_VIEW_WON_MONUMENTS1_SH, false) {
+					cut_cells(cx, &mut l, &GREAT, Into::Shadows, Cut::FirstCopied);
 				}
 			}
 		}
@@ -824,10 +823,10 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_ages2_up,
-				str_city_view_imp_ages2_up_sh,
+				STR_CITY_VIEW_IMP_AGES2_UP,
+				STR_CITY_VIEW_IMP_AGES2_UP_SH,
 				&up,
-				Cut::first_copied,
+				Cut::FirstCopied,
 			);
 			let down = [
 				cell(0x37, x, 1, 0x70, 0x7c),
@@ -836,10 +835,10 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_swon_ages2_down,
-				str_city_view_swon_ages2_down_sh,
+				STR_CITY_VIEW_SWON_AGES2_DOWN,
+				STR_CITY_VIEW_SWON_AGES2_DOWN_SH,
 				&down,
-				Cut::first_copied,
+				Cut::FirstCopied,
 			);
 			let small_up = [
 				cell(0x3e, x, 1, 0x70, 0x6c),
@@ -848,21 +847,21 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_swon_ages2_up,
-				str_city_view_swon_ages2_up_sh,
+				STR_CITY_VIEW_SWON_AGES2_UP,
+				STR_CITY_VIEW_SWON_AGES2_UP_SH,
 				&small_up,
-				Cut::each_copied,
+				Cut::EachCopied,
 			);
 		}
 		// The Great Library, of the third age, where it is claimed.
 		{
 			let b = view(cx, id).building_of(cx.gs, 0x22);
 			if claim(cx, id, b, 0x22) {
-				if l.read_forwarded(cx, str_city_view_won_ages3) {
+				if l.read_forwarded(cx, STR_CITY_VIEW_WON_AGES3) {
 					let sprite = view(cx, id).building_sprites[b as usize];
 					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
-				if l.read_forwarded(cx, str_city_view_won_ages3_sh) {
+				if l.read_forwarded(cx, STR_CITY_VIEW_WON_AGES3_SH) {
 					let sprite = view(cx, id).building_shadows[b as usize];
 					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
@@ -875,8 +874,8 @@ impl AerialView {
 			forwarded_sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_ages4,
-				str_city_view_imp_ages4_sh,
+				STR_CITY_VIEW_IMP_AGES4,
+				STR_CITY_VIEW_IMP_AGES4_SH,
 				&improvements,
 			);
 			let wonders = [
@@ -886,14 +885,14 @@ impl AerialView {
 			forwarded_sheet(
 				cx,
 				&mut l,
-				str_city_view_won_ages4,
-				str_city_view_won_ages4_sh,
+				STR_CITY_VIEW_WON_AGES4,
+				STR_CITY_VIEW_WON_AGES4_SH,
 				&wonders,
 			);
 		}
 		// The empty plots by shape and the ruins.
 		{
-			const plots: [Cell; 8] = [
+			const PLOTS: [Cell; 8] = [
 				cell(0, 1, 1, 0x4b, 0x6c),
 				cell(0, 0x4d, 1, 0x72, 0x6c),
 				cell(0, 0xc0, 1, 0x96, 0x6c),
@@ -904,7 +903,7 @@ impl AerialView {
 				cell(0, 0x7d, 0x178, 0x7c, 0x36),
 			];
 			let cut_plots = |cx: &mut UiCx<'_>, l: &mut Loader, shadows: bool| {
-				for (k, p) in plots.iter().enumerate() {
+				for (k, p) in PLOTS.iter().enumerate() {
 					let v = view(cx, id);
 					let sprite = if shadows {
 						v.plot_shadows[k]
@@ -918,10 +917,10 @@ impl AerialView {
 					}
 				}
 			};
-			if l.read_forwarded(cx, str_city_view_ruins) {
+			if l.read_forwarded(cx, STR_CITY_VIEW_RUINS) {
 				cut_plots(cx, &mut l, false);
 			}
-			if l.read_forwarded(cx, str_city_view_ruins_sh) {
+			if l.read_forwarded(cx, STR_CITY_VIEW_RUINS_SH) {
 				cut_plots(cx, &mut l, true);
 			}
 		}
@@ -981,25 +980,25 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x1a,
-			str_city_view_imp_offshore,
-			str_city_view_imp_offshore_sh,
+			STR_CITY_VIEW_IMP_OFFSHORE,
+			STR_CITY_VIEW_IMP_OFFSHORE_SH,
 		);
 		whole_single(
 			cx,
 			&mut l,
 			0x21,
-			str_city_view_won_lhalex,
-			str_city_view_won_lhalex_sh,
+			STR_CITY_VIEW_WON_LHALEX,
+			STR_CITY_VIEW_WON_LHALEX_SH,
 		);
 		whole_single(
 			cx,
 			&mut l,
 			0x3d,
-			str_city_view_swon_sdi,
-			str_city_view_swon_sdi_sh,
+			STR_CITY_VIEW_SWON_SDI,
+			STR_CITY_VIEW_SWON_SDI_SH,
 		);
-		whole_piece(cx, &mut l, str_city_view_wall0smlold_sh, 0);
-		whole_piece(cx, &mut l, str_city_view_wall0sml_sh, 1);
+		whole_piece(cx, &mut l, STR_CITY_VIEW_WALL0SMLOLD_SH, 0);
+		whole_piece(cx, &mut l, STR_CITY_VIEW_WALL0SML_SH, 1);
 		// The walls' shadow without the coastal fortress, where the city lacks
 		// its art, into the walls' shadow (building 7's), made where it is
 		// none.
@@ -1008,13 +1007,13 @@ impl AerialView {
 			let sprite = view(cx, id).building_shadows[7];
 			l.copy_whole(cx, sprite);
 		};
-		if l.read(cx, str_city_view_wall0_nofort_sh, false) && !has_art(cx.gs, view(cx, id), 0x17) {
+		if l.read(cx, STR_CITY_VIEW_WALL0_NOFORT_SH, false) && !has_art(cx.gs, view(cx, id), 0x17) {
 			walls_shadow(cx, &mut l);
 		}
-		whole_piece(cx, &mut l, str_city_view_wall0_noharb_sh, 4);
+		whole_piece(cx, &mut l, STR_CITY_VIEW_WALL0_NOHARB_SH, 4);
 		// With it, where the city has its art (claimed).
 		let fortress = view(cx, id).building_of(cx.gs, 0x17);
-		if claim(cx, id, fortress, 0x17) && l.read(cx, str_city_view_wall0_fort_sh, false) {
+		if claim(cx, id, fortress, 0x17) && l.read(cx, STR_CITY_VIEW_WALL0_FORT_SH, false) {
 			walls_shadow(cx, &mut l);
 		}
 		l.finish(cx);
@@ -1027,12 +1026,12 @@ impl AerialView {
 	pub fn load_harbor_towers(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut l = Loader::new(cx, id);
 		// The era's tag of the pictures' names.
-		const tags: [&[u8]; 4] = [b"ANC", b"REN", b"IND", b"MOD"];
+		const TAGS: [&[u8]; 4] = [b"ANC", b"REN", b"IND", b"MOD"];
 		let era = view(cx, id).era;
 		let mut tag: Vec<u8> = (if era == -1 {
-			tags[0]
+			TAGS[0]
 		} else {
-			tags[era as usize]
+			TAGS[era as usize]
 		})
 		.to_vec();
 		// The harbour, where it is claimed.
@@ -1059,10 +1058,10 @@ impl AerialView {
 		// never loads those shadows.
 		#[derive(Clone, Copy)]
 		enum Storeys {
-			low_pictures,
-			low_shadows,
-			high_pictures,
-			high_shadows,
+			LowPictures,
+			LowShadows,
+			HighPictures,
+			HighShadows,
 		}
 		let towers = |cx: &mut UiCx<'_>,
 		              l: &mut Loader,
@@ -1084,18 +1083,18 @@ impl AerialView {
 			loop {
 				let v = view(cx, id);
 				let count = match storeys {
-					Storeys::low_pictures | Storeys::low_shadows => low_towers(v),
-					Storeys::high_pictures | Storeys::high_shadows => high_towers(v),
+					Storeys::LowPictures | Storeys::LowShadows => low_towers(v),
+					Storeys::HighPictures | Storeys::HighShadows => high_towers(v),
 				};
 				if k as i32 >= count {
 					break;
 				}
 				let c = &cx.gs.cities[city];
 				let (variant, sprite) = match storeys {
-					Storeys::low_pictures => (c.variants[k], v.low_tower_sprites[k]),
-					Storeys::low_shadows => (c.variants[k], v.low_tower_shadows[k]),
-					Storeys::high_pictures => (c.variants_too[k], v.high_tower_sprites[k]),
-					Storeys::high_shadows => (c.variants_too[k], v.high_tower_shadows[k]),
+					Storeys::LowPictures => (c.variants[k], v.low_tower_sprites[k]),
+					Storeys::LowShadows => (c.variants[k], v.low_tower_shadows[k]),
+					Storeys::HighPictures => (c.variants_too[k], v.high_tower_sprites[k]),
+					Storeys::HighShadows => (c.variants_too[k], v.high_tower_shadows[k]),
 				};
 				let x = variant * 0x4c + 1;
 				if k == 0 {
@@ -1120,7 +1119,7 @@ impl AerialView {
 				&mut tag,
 				high,
 				b".pcx",
-				Storeys::low_pictures,
+				Storeys::LowPictures,
 				0xd8,
 				false,
 			);
@@ -1130,7 +1129,7 @@ impl AerialView {
 				&mut tag,
 				high,
 				b"_Sh.pcx",
-				Storeys::low_shadows,
+				Storeys::LowShadows,
 				0xd8,
 				false,
 			);
@@ -1142,7 +1141,7 @@ impl AerialView {
 				&mut tag,
 				sky,
 				b".pcx",
-				Storeys::high_pictures,
+				Storeys::HighPictures,
 				0x144,
 				true,
 			);
@@ -1152,7 +1151,7 @@ impl AerialView {
 				&mut tag,
 				sky,
 				b"_Sh.pcx",
-				Storeys::high_shadows,
+				Storeys::HighShadows,
 				0x144,
 				false,
 			);
@@ -1168,12 +1167,12 @@ impl AerialView {
 		let mut l = Loader::new(cx, id);
 		// The terrain's tag of the pictures' names (grassland's for one of
 		// none).
-		const tags: [&[u8]; 4] = [b"G.pcx", b"D.pcx", b"T.pcx", b"P.pcx"];
+		const TAGS: [&[u8]; 4] = [b"G.pcx", b"D.pcx", b"T.pcx", b"P.pcx"];
 		let terrain = view(cx, id).terrain;
 		let tag = if (0..4).contains(&terrain) {
-			tags[terrain as usize]
+			TAGS[terrain as usize]
 		} else {
-			tags[0]
+			TAGS[0]
 		};
 		let buildings: &[u8] = b"art\\city view\\Buildings\\";
 		// A wonder claimed: its picture of the terrain, then its shadow's
@@ -1217,7 +1216,7 @@ impl AerialView {
 				&mut l,
 				8,
 				b"IMP-Aqueduct-ANC-",
-				Some(str_city_view_imp_aqueduct_anc_sh),
+				Some(STR_CITY_VIEW_IMP_AQUEDUCT_ANC_SH),
 				true,
 			);
 		} else {
@@ -1226,7 +1225,7 @@ impl AerialView {
 				&mut l,
 				8,
 				b"IMP-Aqueduct-MOD-",
-				Some(str_city_view_imp_aqueduct_mod_sh),
+				Some(STR_CITY_VIEW_IMP_AQUEDUCT_MOD_SH),
 				true,
 			);
 		}
@@ -1235,7 +1234,7 @@ impl AerialView {
 			&mut l,
 			0x18,
 			b"IMP-PlantSolar-",
-			Some(str_city_view_imp_plantsolar_sh),
+			Some(STR_CITY_VIEW_IMP_PLANTSOLAR_SH),
 			false,
 		);
 		wonder(
@@ -1243,7 +1242,7 @@ impl AerialView {
 			&mut l,
 			0x11,
 			b"IMP-PlantHydro-",
-			Some(str_city_view_imp_planthydro_sh),
+			Some(STR_CITY_VIEW_IMP_PLANTHYDRO_SH),
 			false,
 		);
 		wonder(
@@ -1251,7 +1250,7 @@ impl AerialView {
 			&mut l,
 			0x12,
 			b"IMP-PlantNuke-",
-			Some(str_city_view_imp_plantnuke_sh),
+			Some(STR_CITY_VIEW_IMP_PLANTNUKE_SH),
 			false,
 		);
 		// The airport, by the screen player's era (not the city's owner's).
@@ -1284,15 +1283,15 @@ impl AerialView {
 			}
 		}
 		let wonders: [(i32, &[u8], &[u8]); 9] = [
-			(0x3a, b"SWON-Pentagon-", str_city_view_swon_pentagon_sh),
-			(0x3c, b"WON-Apollo-", str_city_view_won_apollo_sh),
-			(0x2f, b"WON-Dam-", str_city_view_won_dam_sh),
-			(0x23, b"WON-Oracle-", str_city_view_won_oracle_sh),
-			(0x1e, b"WON-Pyramid-", str_city_view_won_pyramid_sh),
-			(0x1f, b"WON-Gardens-", str_city_view_won_gardens_sh),
-			(0x20, b"WON-Colossus-", str_city_view_won_colossus_sh),
-			(0x2d, b"WON-TradingCo-", str_city_view_won_tradingco_sh),
-			(0x28, b"WON-SolarSys-", str_city_view_won_solarsys_sh),
+			(0x3a, b"SWON-Pentagon-", STR_CITY_VIEW_SWON_PENTAGON_SH),
+			(0x3c, b"WON-Apollo-", STR_CITY_VIEW_WON_APOLLO_SH),
+			(0x2f, b"WON-Dam-", STR_CITY_VIEW_WON_DAM_SH),
+			(0x23, b"WON-Oracle-", STR_CITY_VIEW_WON_ORACLE_SH),
+			(0x1e, b"WON-Pyramid-", STR_CITY_VIEW_WON_PYRAMID_SH),
+			(0x1f, b"WON-Gardens-", STR_CITY_VIEW_WON_GARDENS_SH),
+			(0x20, b"WON-Colossus-", STR_CITY_VIEW_WON_COLOSSUS_SH),
+			(0x2d, b"WON-TradingCo-", STR_CITY_VIEW_WON_TRADINGCO_SH),
+			(0x28, b"WON-SolarSys-", STR_CITY_VIEW_WON_SOLARSYS_SH),
 		];
 		for (art, name, shadow) in wonders {
 			wonder(cx, &mut l, art, name, Some(shadow), false);
@@ -1301,13 +1300,13 @@ impl AerialView {
 		// The trees by the walls, of the terrain, made where they are none.
 		ensure!(cx, id, pieces[2]);
 		ensure!(cx, id, pieces[3]);
-		const letters: [&[u8]; 4] = [b"G", b"D", b"T", b"P"];
+		const LETTERS: [&[u8]; 4] = [b"G", b"D", b"T", b"P"];
 		let trees = [
 			b"art\\city view\\City Walls\\Wall5SML-".as_slice(),
 			if (0..4).contains(&terrain) {
-				letters[terrain as usize]
+				LETTERS[terrain as usize]
 			} else {
-				letters[0]
+				LETTERS[0]
 			},
 		]
 		.concat();
@@ -1341,18 +1340,18 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_cultures1,
-				str_city_view_imp_cultures1_sh,
+				STR_CITY_VIEW_IMP_CULTURES1,
+				STR_CITY_VIEW_IMP_CULTURES1_SH,
 				&cells,
-				Cut::first_copied,
+				Cut::FirstCopied,
 			);
 			let b = view(cx, id).building_of(cx.gs, 0x27);
 			if claim(cx, id, b, 0x27) {
-				if l.read(cx, str_city_view_won_cultures1, false) {
+				if l.read(cx, STR_CITY_VIEW_WON_CULTURES1, false) {
 					let sprite = view(cx, id).building_sprites[b as usize];
 					l.copy(cx, sprite, x, 1, 0x4b, 0x6c);
 				}
-				if l.read(cx, str_city_view_won_cultures1_sh, false) {
+				if l.read(cx, STR_CITY_VIEW_WON_CULTURES1_SH, false) {
 					let sprite = view(cx, id).building_shadows[b as usize];
 					l.copy(cx, sprite, x, 1, 0x4b, 0x6c);
 				}
@@ -1383,16 +1382,16 @@ impl AerialView {
 				cx,
 				&mut l,
 				0x26,
-				str_city_view_won_cultures2_up,
-				str_city_view_won_cultures2_up_sh,
+				STR_CITY_VIEW_WON_CULTURES2_UP,
+				STR_CITY_VIEW_WON_CULTURES2_UP_SH,
 				0x6c,
 			);
 			one(
 				cx,
 				&mut l,
 				0x31,
-				str_city_view_won_cultures2_down,
-				str_city_view_won_cultures2_down_sh,
+				STR_CITY_VIEW_WON_CULTURES2_DOWN,
+				STR_CITY_VIEW_WON_CULTURES2_DOWN_SH,
 				0x7c,
 			);
 		}
@@ -1406,20 +1405,20 @@ impl AerialView {
 			if owner_palace_stage(cx, id) < 1 {
 				let v = view(cx, id);
 				if v.building_sprites[0].is_some() && v.building_sprites[0x4e].is_some() {
-					if l.read(cx, str_city_view_imp_palace_cave, false) {
-						let (first, second) = palace(cx, Into::pictures);
+					if l.read(cx, STR_CITY_VIEW_IMP_PALACE_CAVE, false) {
+						let (first, second) = palace(cx, Into::Pictures);
 						l.copy(cx, first, 1, 1, 0x96, 0x6c);
 						l.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
 					}
-					if l.read(cx, str_city_view_imp_palace_cave_sh, false) {
-						let (first, second) = palace(cx, Into::shadows);
+					if l.read(cx, STR_CITY_VIEW_IMP_PALACE_CAVE_SH, false) {
+						let (first, second) = palace(cx, Into::Shadows);
 						l.copy(cx, first, 1, 1, 0x96, 0x6c);
 						l.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
 					}
 				}
 			} else {
 				let staged = |cx: &mut UiCx<'_>, l: &mut Loader, suffix: &[u8], into: Into| {
-					let name = [culture_names[culture as usize], suffix].concat();
+					let name = [CULTURE_NAMES[culture as usize], suffix].concat();
 					if !l.read(
 						cx,
 						&build(b".\\art\\city view\\Buildings\\Imp-Palace-", &name),
@@ -1436,8 +1435,8 @@ impl AerialView {
 					}
 				};
 				if named {
-					staged(cx, &mut l, b".pcx", Into::pictures);
-					staged(cx, &mut l, b"_sh.pcx", Into::shadows);
+					staged(cx, &mut l, b".pcx", Into::Pictures);
+					staged(cx, &mut l, b"_sh.pcx", Into::Shadows);
 				}
 			}
 		}
@@ -1445,11 +1444,11 @@ impl AerialView {
 			let x = culture * 0x9a + 1;
 			let b = view(cx, id).building_of(cx.gs, 0x38);
 			if claim(cx, id, b, 0x38) {
-				if l.read(cx, str_city_view_swon_cultures4, false) {
+				if l.read(cx, STR_CITY_VIEW_SWON_CULTURES4, false) {
 					let sprite = view(cx, id).building_sprites[b as usize];
 					l.copy(cx, sprite, x, 1, 0x96, 0x7c);
 				}
-				if l.read(cx, str_city_view_swon_cultures4_sh, false) {
+				if l.read(cx, STR_CITY_VIEW_SWON_CULTURES4_SH, false) {
 					let sprite = view(cx, id).building_shadows[b as usize];
 					l.copy(cx, sprite, x, 1, 0x96, 0x7c);
 				}
@@ -1461,20 +1460,20 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_won_cultures4,
-				str_city_view_won_cultures4_sh,
+				STR_CITY_VIEW_WON_CULTURES4,
+				STR_CITY_VIEW_WON_CULTURES4_SH,
 				&cells,
-				Cut::first_copied,
+				Cut::FirstCopied,
 			);
 		}
 		// The culture's walls: their pieces 5 to 13 (`AerialView::pieces`).
 		if named {
 			let folder = [
 				b"art\\city view\\City Walls\\Wall".as_slice(),
-				culture_names[culture as usize],
+				CULTURE_NAMES[culture as usize],
 			]
 			.concat();
-			const parts: [&[u8]; 9] = [
+			const PARTS: [&[u8]; 9] = [
 				b"0-Harb_Sh.pcx",
 				b"1-SML.pcx",
 				b"1-SMLold.pcx",
@@ -1485,7 +1484,7 @@ impl AerialView {
 				b"4-SML.pcx",
 				b"4-SMLold.pcx",
 			];
-			for (k, part) in parts.iter().enumerate() {
+			for (k, part) in PARTS.iter().enumerate() {
 				if l.read(cx, &build(&folder, part), false) {
 					let sprite = view(cx, id).pieces[5 + k];
 					l.copy_whole(cx, sprite);

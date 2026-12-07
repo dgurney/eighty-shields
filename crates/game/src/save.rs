@@ -43,13 +43,13 @@ pub struct SaveHeader {
 impl SaveHeader {
 	/// The format the game writes. The loader refuses majors below 0x0e and
 	/// the minor 1.
-	pub const current_major: i32 = 0x18;
-	pub const current_minor: i32 = 0x0a;
-	pub const oldest_major: i32 = 0x0e;
+	pub const CURRENT_MAJOR: i32 = 0x18;
+	pub const CURRENT_MINOR: i32 = 0x0a;
+	pub const OLDEST_MAJOR: i32 = 0x0e;
 	/// The first formats with a minor version, and with a GUID.
-	pub const first_major_with_minor: i32 = 0x11;
-	pub const first_minor_with_guid: i32 = 7;
-	pub const end_of_text_mark: u8 = 0x1a;
+	pub const FIRST_MAJOR_WITH_MINOR: i32 = 0x11;
+	pub const FIRST_MINOR_WITH_GUID: i32 = 7;
+	pub const END_OF_TEXT_MARK: u8 = 0x1a;
 }
 
 /// The compressor's temporary file (0x005f7800 constructs one, 0x400 bytes
@@ -65,7 +65,7 @@ pub struct TempFile {
 
 impl TempFile {
 	/// The names compress and decompress try, save0.tmp to save4.tmp.
-	pub const names: i32 = 5;
+	pub const NAME_COUNT: i32 = 5;
 }
 
 /// What compress and decompress give the DCL's callbacks (implode's and
@@ -82,9 +82,9 @@ pub struct FileStreams<'a> {
 
 /// load_game's results (save::Load).
 pub mod load {
-	pub const loaded: i32 = 0;
-	pub const cannot_open: i32 = 1;
-	pub const bad_magic: i32 = 2;
-	pub const refused: i32 = 3;
-	pub const bad_records: i32 = 4;
+	pub const LOADED: i32 = 0;
+	pub const CANNOT_OPEN: i32 = 1;
+	pub const BAD_MAGIC: i32 = 2;
+	pub const REFUSED: i32 = 3;
+	pub const BAD_RECORDS: i32 = 4;
 }

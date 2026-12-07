@@ -26,27 +26,27 @@ use crate::map::unit_strength::unit_draw_health_bar;
 use crate::state::{EngineCalls, InterfaceState, UiCx};
 
 pub mod source_literals {
-	pub const citizen_head_width: i32 = 49;
+	pub const CITIZEN_HEAD_WIDTH: i32 = 49;
 }
 
-use source_literals::citizen_head_width;
+use source_literals::CITIZEN_HEAD_WIDTH;
 
 /// The sprites of domestic_icons (the city screen's icons from its second)
 /// that the city's drawing takes, by their index (the domestic advisor's
 /// luxury_icon is the 11th): a citizen's luxury, construction, tax, science
 /// and corruption, and a shield wasted and kept.
 mod domestic_icon {
-	pub const shield_icon: usize = 3;
-	pub const wasted_shield_icon: usize = 4;
-	pub const luxury_icon: usize = 11;
-	pub const construction_icon: usize = 12;
+	pub const SHIELD_ICON: usize = 3;
+	pub const WASTED_SHIELD_ICON: usize = 4;
+	pub const LUXURY_ICON: usize = 11;
+	pub const CONSTRUCTION_ICON: usize = 12;
 	/// tourism_icon
-	pub const tax_icon: usize = 13;
-	pub const science_icon: usize = 15;
+	pub const TAX_ICON: usize = 13;
+	pub const SCIENCE_ICON: usize = 15;
 	/// maintenance_icon
-	pub const corruption_icon: usize = 16;
+	pub const CORRUPTION_ICON: usize = 16;
 	/// happy_icon
-	pub const happy_icon: usize = 18;
+	pub const HAPPY_ICON: usize = 18;
 }
 
 /// domestic_icons()[k]: the city screen's icon k + 1.
@@ -121,12 +121,12 @@ pub fn city_draw_citizens(
 ) {
 	// The colours of a head's palette, where the original's frame has them.
 	let mut colours = [0u8; 0x300];
-	let head = citizen_head_width;
+	let head = CITIZEN_HEAD_WIDTH;
 	let size = cx.gs.cities[city].population.size;
 	let step = squeezed(size + 4, head, rect.right - rect.left);
 	let owner = u32::from(cx.gs.cities[city].owner);
 	let mut at = 0;
-	for mood in Citizen::happy..=Citizen::specialist {
+	for mood in Citizen::HAPPY..=Citizen::SPECIALIST {
 		let mut any = false;
 		let mut i = 0;
 		while i <= cx.gs.cities[city].citizens.last {
@@ -196,13 +196,13 @@ pub fn city_draw_citizens(
 					.map_or([0; 5], |k| {
 						[k.luxury, k.research, k.tax, k.construction, k.corruption]
 					});
-				row(cx, domestic_icon::luxury_icon, kind[0]);
-				row(cx, domestic_icon::science_icon, kind[1]);
-				row(cx, domestic_icon::tax_icon, kind[2]);
-				if cx.gs.cities[city].order.r#type == City::improvement {
-					row(cx, domestic_icon::construction_icon, kind[3]);
+				row(cx, domestic_icon::LUXURY_ICON, kind[0]);
+				row(cx, domestic_icon::SCIENCE_ICON, kind[1]);
+				row(cx, domestic_icon::TAX_ICON, kind[2]);
+				if cx.gs.cities[city].order.r#type == City::IMPROVEMENT {
+					row(cx, domestic_icon::CONSTRUCTION_ICON, kind[3]);
 				}
-				row(cx, domestic_icon::corruption_icon, kind[4]);
+				row(cx, domestic_icon::CORRUPTION_ICON, kind[4]);
 			}
 			at += step;
 		}
@@ -221,14 +221,14 @@ pub fn city_citizen_at(cx: &mut UiCx<'_>, city: CityRef, x: i32, y: i32, rect: &
 	}
 	let gs: &GameState = cx.gs;
 	let heads = gs.cities[city].population.size + 4;
-	let step = squeezed(heads, citizen_head_width, rect.right - rect.left);
+	let step = squeezed(heads, CITIZEN_HEAD_WIDTH, rect.right - rect.left);
 	let mut column = (x - rect.left) / step;
 	if column >= heads || column < 0 {
 		return -1;
 	}
 	// The heads to the column, counting a gap after each mood's group.
 	let mut found = -1;
-	for mood in Citizen::happy..=Citizen::specialist {
+	for mood in Citizen::HAPPY..=Citizen::SPECIALIST {
 		let mut any = false;
 		let mut i = 0;
 		while i <= gs.cities[city].citizens.last && found == -1 {
@@ -265,10 +265,10 @@ pub fn city_draw_production_income_icons(
 	surface: Option<SurfaceAt>,
 	rect: &mut UiRect,
 ) {
-	let shield = domestic_icon(cx.ui, domestic_icon::shield_icon);
-	let wasted = domestic_icon(cx.ui, domestic_icon::wasted_shield_icon);
-	let waste = |gs: &GameState| gs.cities[city].yields[City::shield_waste as usize];
-	let kept = |gs: &GameState| gs.cities[city].yields[City::shields_net as usize];
+	let shield = domestic_icon(cx.ui, domestic_icon::SHIELD_ICON);
+	let wasted = domestic_icon(cx.ui, domestic_icon::WASTED_SHIELD_ICON);
+	let waste = |gs: &GameState| gs.cities[city].yields[City::SHIELD_WASTE as usize];
+	let kept = |gs: &GameState| gs.cities[city].yields[City::SHIELDS_NET as usize];
 	let shield_width = cx.es.sprites[shield].width;
 	let step = squeezed(
 		waste(cx.gs) + kept(cx.gs) + 2,
@@ -356,7 +356,7 @@ pub fn city_draw_units(
 					.expect("the units' icons, which the art loads")[index as u32 as usize];
 				let class = scenario::unit_type(cx.gs, r#type).unit_class;
 				let mut polices = false;
-				if class == UnitType::land
+				if class == UnitType::LAND
 					&& (Unit::attack_strength(cx.gs, unit) > 0
 						|| Unit::defence_strength(cx.gs, unit) > 0)
 					&& police < limit
@@ -382,7 +382,7 @@ pub fn city_draw_units(
 							0
 						};
 					if polices {
-						let happy = domestic_icon(cx.ui, domestic_icon::happy_icon);
+						let happy = domestic_icon(cx.ui, domestic_icon::HAPPY_ICON);
 						draw(cx, happy, surface, left + 10, top - 10);
 					}
 					let palette = player_palette(cx, player(cx.gs, owner).colour);
@@ -419,9 +419,9 @@ fn with_surface_mut<T>(cx: &mut UiCx<'_>, at: SurfaceAt, f: impl FnOnce(&mut Sur
 /// spy's where the screen's player has one there, the capital's, and the
 /// embassy's where it has one and is at peace with the owner.
 pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i32, y: i32) {
-	const spy_icon: i32 = 0;
-	const capital_icon: i32 = 1;
-	const embassy_icon: i32 = 2;
+	const SPY_ICON: i32 = 0;
+	const CAPITAL_ICON: i32 = 1;
+	const EMBASSY_ICON: i32 = 2;
 	{
 		let c = &mut cx.gs.cities[city];
 		c.hud_icons = [-1; 9];
@@ -440,19 +440,19 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 		if Player::count_wonders_with_small_flag(
 			cx.gs,
 			owner,
-			Building::allows_spy_missions,
+			Building::ALLOWS_SPY_MISSIONS,
 			Some(city),
 		) > 0
 			&& Espionage::can_run_mission(cx.gs, owner, 1) != 0
 		{
-			icons[n] = spy_icon;
+			icons[n] = SPY_ICON;
 			n += 1;
 		}
 		if capital(cx.gs) {
-			icons[n] = capital_icon;
+			icons[n] = CAPITAL_ICON;
 			n += 1;
 			if Espionage::can_run_mission(cx.gs, owner, 0) != 0 {
-				icons[n] = embassy_icon;
+				icons[n] = EMBASSY_ICON;
 				n += 1;
 			}
 		}
@@ -464,13 +464,13 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 			viewer.at_war[owner as usize],
 		);
 		if spy != 0 {
-			icons[n] = spy_icon;
+			icons[n] = SPY_ICON;
 			n += 1;
 		}
-		icons[n] = capital_icon;
+		icons[n] = CAPITAL_ICON;
 		n += 1;
 		if embassy != 0 && at_war == 0 {
-			icons[n] = embassy_icon;
+			icons[n] = EMBASSY_ICON;
 			n += 1;
 		}
 	}
@@ -490,15 +490,15 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 /// are 25 pixels and edges, a constant of.rdata (0x0066d518); the fourth
 /// argument is unread.
 pub fn hud_icon_at(gs: &GameState, city: CityRef, x: i32, y: i32, unread: u32) -> i32 {
-	const size: i32 = 25;
-	const capital_icon: i32 = 1;
+	const SIZE: i32 = 25;
+	const CAPITAL_ICON: i32 = 1;
 	let icons = &gs.cities[city].hud_icons;
 	for k in 0..3 {
 		let (kind, left, top) = (icons[3 * k], icons[3 * k + 1], icons[3 * k + 2]);
-		if kind <= -1 || kind == capital_icon {
+		if kind <= -1 || kind == CAPITAL_ICON {
 			continue;
 		}
-		if x < left || x > left + size || y < top || y > top + size {
+		if x < left || x > left + SIZE || y < top || y > top + SIZE {
 			continue;
 		}
 		return kind;

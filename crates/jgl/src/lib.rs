@@ -1,13 +1,7 @@
 //! jgl.dll rewritten: graphics, windows, fonts, sprites, surfaces and palettes.
 #![forbid(unsafe_code)]
-// Names keep the original symbols' spelling; slots take the original's arguments.
-#![allow(
-	non_camel_case_types,
-	non_upper_case_globals,
-	non_snake_case,
-	clippy::module_inception,
-	clippy::too_many_arguments
-)]
+// Slots take the original's arguments.
+#![allow(clippy::module_inception, clippy::too_many_arguments)]
 
 pub mod blit;
 pub mod font;

@@ -18,7 +18,7 @@ use civ3_game::state::game::player_in_game;
 use civ3_game::state::scenario;
 
 use crate::advisor_base::Advisor;
-use crate::advisor_foreign::{ForeignAdvisor, foreign_block};
+use crate::advisor_foreign::{FOREIGN_BLOCK, ForeignAdvisor};
 use crate::advisors::AdvisorWords;
 use crate::advisors::advisor_base::{advisors, screen_player, set_class, sound};
 use crate::advisors::advisor_culture::culture_compare_text;
@@ -46,62 +46,62 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_fa_best_unit: &[u8] = b"FA_BEST_UNIT";
-	pub const str_fa_cultural: &[u8] = b"FA_CULTURAL";
-	pub const str_fa_export_good: &[u8] = b"FA_EXPORT_GOOD";
-	pub const str_fa_happiness_1: &[u8] = b"FA_HAPPINESS_1";
-	pub const str_fa_happiness_2: &[u8] = b"FA_HAPPINESS_2";
-	pub const str_fa_import_good: &[u8] = b"FA_IMPORT_GOOD";
-	pub const str_fa_no_can_trade: &[u8] = b"FA_NO_CAN_TRADE";
-	pub const str_fa_no_knowledge: &[u8] = b"FA_NO_KNOWLEDGE";
-	pub const str_fa_no_surplus: &[u8] = b"FA_NO_SURPLUS";
-	pub const str_fa_we_no_surplus: &[u8] = b"FA_WE_NO_SURPLUS";
-	pub const str_faxx: &[u8] = b"FAXX";
-	pub const str_more_civs: &[u8] = b"MORE_CIVS_FA_1";
-	pub const str_mouseoverleftright: &[u8] = b"mouseoverleft/right";
-	pub const str_no_diplomacy: &[u8] = b"NODIPLOMACY";
-	pub const str_gcon_agreements: &[u8] = b"GCON_Agreements";
-	pub const str_gcon_trade: &[u8] = b"GCON_Trade";
+	pub const STR_FA_BEST_UNIT: &[u8] = b"FA_BEST_UNIT";
+	pub const STR_FA_CULTURAL: &[u8] = b"FA_CULTURAL";
+	pub const STR_FA_EXPORT_GOOD: &[u8] = b"FA_EXPORT_GOOD";
+	pub const STR_FA_HAPPINESS_1: &[u8] = b"FA_HAPPINESS_1";
+	pub const STR_FA_HAPPINESS_2: &[u8] = b"FA_HAPPINESS_2";
+	pub const STR_FA_IMPORT_GOOD: &[u8] = b"FA_IMPORT_GOOD";
+	pub const STR_FA_NO_CAN_TRADE: &[u8] = b"FA_NO_CAN_TRADE";
+	pub const STR_FA_NO_KNOWLEDGE: &[u8] = b"FA_NO_KNOWLEDGE";
+	pub const STR_FA_NO_SURPLUS: &[u8] = b"FA_NO_SURPLUS";
+	pub const STR_FA_WE_NO_SURPLUS: &[u8] = b"FA_WE_NO_SURPLUS";
+	pub const STR_FAXX: &[u8] = b"FAXX";
+	pub const STR_MORE_CIVS: &[u8] = b"MORE_CIVS_FA_1";
+	pub const STR_MOUSEOVERLEFTRIGHT: &[u8] = b"mouseoverleft/right";
+	pub const STR_NO_DIPLOMACY: &[u8] = b"NODIPLOMACY";
+	pub const STR_GCON_AGREEMENTS: &[u8] = b"GCON_Agreements";
+	pub const STR_GCON_TRADE: &[u8] = b"GCON_Trade";
 }
 
-use civ3_base::literals::source::{str_close_paren, str_open_paren, str_space};
+use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_OPEN_PAREN, STR_SPACE};
 use source_literals::*;
 
 /// The panel strings' order in the screen's 46 loaded labels.
 mod label {
-	pub const triangle: usize = 8;
-	pub const alliance: usize = 12;
-	pub const tab_relations: usize = 14;
-	pub const tab_trade: usize = 15;
-	pub const tab_deals: usize = 16;
-	pub const title: usize = 17;
-	pub const trading: usize = 18;
-	pub const route: usize = 19;
-	pub const embargo: usize = 20;
-	pub const triangle_right: usize = 21;
-	pub const war: usize = 22;
-	pub const peace: usize = 23;
-	pub const pact: usize = 24;
-	pub const passage: usize = 25;
-	pub const of: usize = 33;
-	pub const all: usize = 34;
-	pub const none: usize = 35;
-	pub const deals_choose: usize = 41;
-	pub const deals_none: usize = 42;
-	pub const mpp: usize = 43;
+	pub const TRIANGLE: usize = 8;
+	pub const ALLIANCE: usize = 12;
+	pub const TAB_RELATIONS: usize = 14;
+	pub const TAB_TRADE: usize = 15;
+	pub const TAB_DEALS: usize = 16;
+	pub const TITLE: usize = 17;
+	pub const TRADING: usize = 18;
+	pub const ROUTE: usize = 19;
+	pub const EMBARGO: usize = 20;
+	pub const TRIANGLE_RIGHT: usize = 21;
+	pub const WAR: usize = 22;
+	pub const PEACE: usize = 23;
+	pub const PACT: usize = 24;
+	pub const PASSAGE: usize = 25;
+	pub const OF: usize = 33;
+	pub const ALL: usize = 34;
+	pub const NONE: usize = 35;
+	pub const DEALS_CHOOSE: usize = 41;
+	pub const DEALS_NONE: usize = 42;
+	pub const MPP: usize = 43;
 }
 
 /// The check boxes, by their places among the nine.
 mod relation_box {
-	pub const war: usize = 0;
-	pub const peace: usize = 1;
-	pub const pact: usize = 2;
-	pub const passage: usize = 3;
-	pub const alliance: usize = 4;
-	pub const mpp: usize = 5;
-	pub const trading: usize = 6;
-	pub const route: usize = 7;
-	pub const embargo: usize = 8;
+	pub const WAR: usize = 0;
+	pub const PEACE: usize = 1;
+	pub const PACT: usize = 2;
+	pub const PASSAGE: usize = 3;
+	pub const ALLIANCE: usize = 4;
+	pub const MPP: usize = 5;
+	pub const TRADING: usize = 6;
+	pub const ROUTE: usize = 7;
+	pub const EMBARGO: usize = 8;
 }
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a ForeignAdvisor {
@@ -457,7 +457,7 @@ impl ForeignAdvisor {
 			draw(cx, id, sprite, leader_x(hot) - 5, leader_y(hot) - 5);
 		}
 		// The highlight of the leaders shown, in each player's colours.
-		const marks: [(i32, i32); 8] = [
+		const MARKS: [(i32, i32); 8] = [
 			(0x166, 0x5e),
 			(0xb4, 0xa8),
 			(0x20b, 0xa8),
@@ -484,7 +484,7 @@ impl ForeignAdvisor {
 			{
 				cx.es.jgl_state.palettes[target].set_entries(&buffer, 0, 0x40);
 			}
-			draw(cx, id, highlight, marks[k as usize].0, marks[k as usize].1);
+			draw(cx, id, highlight, MARKS[k as usize].0, MARKS[k as usize].1);
 		}
 		// The leaders' pictures, by era and mood; an embassy's mark on
 		// those known. A race past the pictures' 32 (a scenario of more
@@ -535,20 +535,20 @@ impl ForeignAdvisor {
 		let tab = cx.ui.foreign_tab_sprite;
 		tab_sprite(cx, id, tab);
 		let font = font_get(cx, 0xc, 0);
-		this_tab(cx, id, font, label::tab_relations, 0x2e7);
-		tab_title(cx, id, font, label::tab_trade, 0x32f, 0);
-		tab_title(cx, id, font, label::tab_deals, 0x37b, 2);
+		this_tab(cx, id, font, label::TAB_RELATIONS, 0x2e7);
+		tab_title(cx, id, font, label::TAB_TRADE, 0x32f, 0);
+		tab_title(cx, id, font, label::TAB_DEALS, 0x37b, 2);
 		set_font(cx, id, font);
 		cx.es.opengl_renderer.set_line_width(3);
 		let font = font_get(cx, 0xe, 0);
 		let mut legend = Legend { id, font };
 
-		let text = label_text(cx, id, label::war);
+		let text = label_text(cx, id, label::WAR);
 		legend.show(cx, &text, 0x14e, 0x80007c00, false);
-		refresh_box(cx, id, relation_box::war);
-		let text = label_text(cx, id, label::peace);
+		refresh_box(cx, id, relation_box::WAR);
+		let text = label_text(cx, id, label::PEACE);
 		legend.show(cx, &text, 0x16f, 0x8000001f, false);
-		refresh_box(cx, id, relation_box::peace);
+		refresh_box(cx, id, relation_box::PEACE);
 
 		let mut any = false;
 		for a in 0..32 {
@@ -565,11 +565,11 @@ impl ForeignAdvisor {
 			}
 		}
 		if any {
-			let text = label_text(cx, id, label::pact);
+			let text = label_text(cx, id, label::PACT);
 			legend.show(cx, &text, 400, 0x80000210, false);
-			show_box(cx, id, relation_box::pact);
+			show_box(cx, id, relation_box::PACT);
 		} else {
-			close_box(cx, id, relation_box::pact);
+			close_box(cx, id, relation_box::PACT);
 		}
 		any = false;
 		for a in 0..32 {
@@ -586,11 +586,11 @@ impl ForeignAdvisor {
 			}
 		}
 		if any {
-			let text = label_text(cx, id, label::passage);
+			let text = label_text(cx, id, label::PASSAGE);
 			legend.show(cx, &text, 0x1b1, 0x80000200, false);
-			show_box(cx, id, relation_box::passage);
+			show_box(cx, id, relation_box::PASSAGE);
 		} else {
-			close_box(cx, id, relation_box::passage);
+			close_box(cx, id, relation_box::PASSAGE);
 		}
 		any = false;
 		for a in 0..32 {
@@ -614,37 +614,37 @@ impl ForeignAdvisor {
 			}
 		}
 		if any {
-			let text = label_text(cx, id, label::alliance);
+			let text = label_text(cx, id, label::ALLIANCE);
 			legend.show(cx, &text, 0x1d2, 0x80007984, true);
 			legend.words(cx, 0x1dc);
-			show_box(cx, id, relation_box::alliance);
+			show_box(cx, id, relation_box::ALLIANCE);
 		} else {
-			close_box(cx, id, relation_box::alliance);
+			close_box(cx, id, relation_box::ALLIANCE);
 		}
-		let text = label_text(cx, id, label::mpp);
+		let text = label_text(cx, id, label::MPP);
 		legend.show(cx, &text, 499, 0x80004210, false);
-		show_box(cx, id, relation_box::mpp);
+		show_box(cx, id, relation_box::MPP);
 	}
 
 	pub fn draw_trade_panel(cx: &mut UiCx<'_>, id: WindowId) {
 		let tab = cx.ui.foreign_trade_tab_sprite;
 		tab_sprite(cx, id, tab);
 		let font = font_get(cx, 0xc, 0);
-		this_tab(cx, id, font, label::tab_trade, 0x32f);
+		this_tab(cx, id, font, label::TAB_TRADE, 0x32f);
 		let font = font_get(cx, 0xc, 0);
-		tab_title(cx, id, font, label::tab_relations, 0x2e7, 1);
-		tab_title(cx, id, font, label::tab_deals, 0x37b, 2);
+		tab_title(cx, id, font, label::TAB_RELATIONS, 0x2e7, 1);
+		tab_title(cx, id, font, label::TAB_DEALS, 0x37b, 2);
 		let font = font_get(cx, 0xe, 0);
 		set_font(cx, id, font);
 		cx.es.opengl_renderer.set_line_width(3);
 		let font = font_get(cx, 0xe, 0);
 		let mut legend = Legend { id, font };
-		let text = label_text(cx, id, label::trading);
+		let text = label_text(cx, id, label::TRADING);
 		legend.show(cx, &text, 0x14e, 0x8000001f, false);
-		refresh_box(cx, id, relation_box::trading);
-		let text = label_text(cx, id, label::route);
+		refresh_box(cx, id, relation_box::TRADING);
+		let text = label_text(cx, id, label::ROUTE);
 		legend.show(cx, &text, 0x16f, 0x80004200, false);
-		refresh_box(cx, id, relation_box::route);
+		refresh_box(cx, id, relation_box::ROUTE);
 		let mut any = false;
 		for a in 0..32 {
 			if !in_game(cx, a) {
@@ -667,13 +667,13 @@ impl ForeignAdvisor {
 			}
 		}
 		if !any {
-			close_box(cx, id, relation_box::embargo);
+			close_box(cx, id, relation_box::EMBARGO);
 			return;
 		}
-		let text = label_text(cx, id, label::embargo);
+		let text = label_text(cx, id, label::EMBARGO);
 		legend.show(cx, &text, 400, 0x80007984, true);
 		legend.words(cx, 0x19a);
-		show_box(cx, id, relation_box::embargo);
+		show_box(cx, id, relation_box::EMBARGO);
 	}
 
 	pub fn draw_deals_panel(cx: &mut UiCx<'_>, id: WindowId) {
@@ -681,10 +681,10 @@ impl ForeignAdvisor {
 		let tab = cx.ui.foreign_deals_sprite;
 		tab_sprite(cx, id, tab);
 		let font = font_get(cx, 0xc, 0);
-		this_tab(cx, id, font, label::tab_deals, 0x37a);
+		this_tab(cx, id, font, label::TAB_DEALS, 0x37a);
 		let font = font_get(cx, 0xc, 0);
-		tab_title(cx, id, font, label::tab_trade, 0x32f, 0);
-		tab_title(cx, id, font, label::tab_relations, 0x2e7, 1);
+		tab_title(cx, id, font, label::TAB_TRADE, 0x32f, 0);
+		tab_title(cx, id, font, label::TAB_RELATIONS, 0x2e7, 1);
 		set_font(cx, id, font);
 
 		let wrapped = |cx: &mut UiCx<'_>, text: usize, y: i32| {
@@ -696,7 +696,7 @@ impl ForeignAdvisor {
 		};
 		let chosen = screen(cx, id).deals_of;
 		if chosen == -1 {
-			wrapped(cx, label::deals_choose, 0x145);
+			wrapped(cx, label::DEALS_CHOOSE, 0x145);
 			return;
 		}
 		let other = screen(cx, id).record.compared[chosen as usize];
@@ -705,7 +705,7 @@ impl ForeignAdvisor {
 			&& in_game(cx, other)
 			&& in_game(cx, m))
 		{
-			wrapped(cx, label::deals_none, 0x149);
+			wrapped(cx, label::DEALS_NONE, 0x149);
 			return;
 		}
 		let top = 0x155 - screen(cx, id).deals_scroll;
@@ -730,20 +730,20 @@ impl ForeignAdvisor {
 			if now < until {
 				// A grey's green (0x8000294a's), darker by a twentieth of it
 				// for each turn since the 20th before `until`.
-				const green: u32 = (0x8000294au32 >> 2) & 0xf8;
+				const GREEN: u32 = (0x8000294au32 >> 2) & 0xf8;
 				let step =
-					((cx.gs.game.turn - until + 0x14) as u32).wrapping_mul(green) as i32 / 0x14;
-				let w = ((green.wrapping_sub(step as u32)) & 0xff) >> 3;
+					((cx.gs.game.turn - until + 0x14) as u32).wrapping_mul(GREEN) as i32 / 0x14;
+				let w = ((GREEN.wrapping_sub(step as u32)) & 0xff) >> 3;
 				color = (((w | 0xffe00000) << 5 | w) << 5) | w;
 			}
 			style(cx, id, color);
 			let left = cx.gs.game.turn;
 			cx.es.temp_str.data_mut()[0] = 0;
 			if left < until {
-				cx.es.temp_str.append(str_open_paren.get());
+				cx.es.temp_str.append(STR_OPEN_PAREN.get());
 				cx.es.temp_str.append((until - left).to_string().as_bytes());
-				cx.es.temp_str.append(str_close_paren.get());
-				cx.es.temp_str.append(str_space.get());
+				cx.es.temp_str.append(STR_CLOSE_PAREN.get());
+				cx.es.temp_str.append(STR_SPACE.get());
 			}
 			let mut out = temp(cx);
 			let form = cx.ui.diplomacy_form.id;
@@ -809,7 +809,7 @@ impl ForeignAdvisor {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let name = Player::leader_name(&mut cx.rules(), other);
 			cx.es.temp_str.append(cstr::view(&name));
-			cx.es.temp_str.append(str_space.get());
+			cx.es.temp_str.append(STR_SPACE.get());
 			let label = game_label(cx, 0x344);
 			cx.es.temp_str.append(cstr::view(&label));
 			let text = temp(cx);
@@ -822,7 +822,7 @@ impl ForeignAdvisor {
 		cx.es.temp_str.data_mut()[0] = 0;
 		let label = game_label(cx, 0x32c);
 		cx.es.temp_str.append(cstr::view(&label));
-		cx.es.temp_str.append(str_space.get());
+		cx.es.temp_str.append(STR_SPACE.get());
 		let label = game_label(cx, 0x340);
 		cx.es.temp_str.append(cstr::view(&label));
 		let text = temp(cx);
@@ -834,7 +834,7 @@ impl ForeignAdvisor {
 		let font = font_get(cx, 0x18, 0);
 		set_font(cx, id, font);
 		style(cx, id, 0x80000000);
-		let title = label_text(cx, id, label::title);
+		let title = label_text(cx, id, label::TITLE);
 		set_temp(cx, &title);
 		// The title's box, where the original's frame has it; the calls go
 		// below.
@@ -861,13 +861,13 @@ impl ForeignAdvisor {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let title = Player::leader_title(&mut cx.rules(), p);
 			cx.es.temp_str.append(cstr::view(&title));
-			cx.es.temp_str.append(str_space.get());
+			cx.es.temp_str.append(STR_SPACE.get());
 			let name = Player::leader_name(&mut cx.rules(), p);
 			cx.es.temp_str.append(cstr::view(&name));
-			cx.es.temp_str.append(str_space.get());
-			let of = label_text(cx, id, label::of);
+			cx.es.temp_str.append(STR_SPACE.get());
+			let of = label_text(cx, id, label::OF);
 			cx.es.temp_str.append(&of);
-			cx.es.temp_str.append(str_space.get());
+			cx.es.temp_str.append(STR_SPACE.get());
 			let formal = Player::civ_formal_name(&mut cx.rules(), p);
 			cx.es.temp_str.append(cstr::view(&formal));
 		};
@@ -924,7 +924,7 @@ impl ForeignAdvisor {
 		};
 		let on = screen(cx, id).hover_all != 0;
 		hovered(cx, on);
-		let all = label_text(cx, id, label::all);
+		let all = label_text(cx, id, label::ALL);
 		set_temp(cx, &all);
 		let text = temp(cx);
 		let mut rect = screen(cx, id).box_all;
@@ -940,7 +940,7 @@ impl ForeignAdvisor {
 		cx.es.temp_str.data_mut()[0] = 0;
 		let on = screen(cx, id).hover_none != 0;
 		hovered(cx, on);
-		let none = label_text(cx, id, label::none);
+		let none = label_text(cx, id, label::NONE);
 		set_temp(cx, &none);
 		let text = temp(cx);
 		let mut rect = screen(cx, id).box_none;
@@ -1084,7 +1084,7 @@ impl ForeignAdvisor {
 				over_tab = true;
 				if screen(cx, id).sounded == 0 {
 					if feedback_on(cx.es) != 0 {
-						feedback_play(str_mouseoverleftright);
+						feedback_play(STR_MOUSEOVERLEFTRIGHT);
 					}
 					screen_mut(cx, id).sounded = 1;
 				}
@@ -1207,8 +1207,8 @@ impl ForeignAdvisor {
 		s.shown_tab = -1;
 		s.hover_leader = -1;
 		s.deals_of = 0xffffu16 as i16;
-		const tabs: [[i32; 2]; 3] = [[0x2df, 0x327], [0x32b, 0x373], [0x377, 0x3bf]];
-		for (k, tab) in tabs.iter().enumerate() {
+		const TABS: [[i32; 2]; 3] = [[0x2df, 0x327], [0x32b, 0x373], [0x377, 0x3bf]];
+		for (k, tab) in TABS.iter().enumerate() {
 			let b = &mut s.tab_boxes[k];
 			b.left = tab[0];
 			b.right = tab[1];
@@ -1293,21 +1293,21 @@ impl ForeignAdvisor {
 			let bar = screen(cx, id).deals_bar.id;
 			dispatch::close(cx, bar);
 			sound(cx, 0x15);
-			hide(cx, relation_box::war, 6);
-			show(cx, relation_box::trading, 3, true);
+			hide(cx, relation_box::WAR, 6);
+			show(cx, relation_box::TRADING, 3, true);
 			screen_mut(cx, id).record.mode = 1;
 		}
 		if in_box(&tabs[0], x, y) {
 			let bar = screen(cx, id).deals_bar.id;
 			dispatch::close(cx, bar);
 			sound(cx, 0x15);
-			hide(cx, relation_box::trading, 3);
-			show(cx, relation_box::war, 6, false);
+			hide(cx, relation_box::TRADING, 3);
+			show(cx, relation_box::WAR, 6, false);
 			screen_mut(cx, id).record.mode = 0;
 		}
 		if in_box(&tabs[2], x, y) {
-			hide(cx, relation_box::trading, 3);
-			hide(cx, relation_box::war, 6);
+			hide(cx, relation_box::TRADING, 3);
+			hide(cx, relation_box::WAR, 6);
 			let s = screen_mut(cx, id);
 			s.record.compared_flags = [0; 8];
 			let chosen = s.deals_of as u16;
@@ -1368,9 +1368,9 @@ impl ForeignAdvisor {
 			}
 			sound(cx, 0xd);
 			let first = if mode == 0 {
-				relation_box::war
+				relation_box::WAR
 			} else {
-				relation_box::trading
+				relation_box::TRADING
 			};
 			let n = if mode == 0 { 6 } else { 3 };
 			for k in 0..n {
@@ -1434,7 +1434,7 @@ impl ForeignAdvisor {
 					cx,
 					form,
 					&script,
-					str_no_diplomacy,
+					STR_NO_DIPLOMACY,
 					-1,
 					None,
 					flag,
@@ -1572,12 +1572,12 @@ impl ForeignAdvisor {
 				advisor_key(cx, key);
 			};
 			if mood == 0 || mood == 1 {
-				mood_word(cx, 0x1c + usize::from(mood != 0), 0, str_fa_happiness_1);
+				mood_word(cx, 0x1c + usize::from(mood != 0), 0, STR_FA_HAPPINESS_1);
 			}
 			if mood == 2 {
-				mood_word(cx, 0x1e, 0, str_fa_happiness_1);
+				mood_word(cx, 0x1e, 0, STR_FA_HAPPINESS_1);
 			} else if mood == 3 || mood == 4 {
-				mood_word(cx, 0x1f + usize::from(mood != 3), 2, str_fa_happiness_2);
+				mood_word(cx, 0x1f + usize::from(mood != 3), 2, STR_FA_HAPPINESS_2);
 			}
 			opened(cx);
 			window_refresh(cx, id);
@@ -1624,13 +1624,13 @@ impl ForeignAdvisor {
 			if best == -1 {
 				let text = adjective(cx);
 				param(cx, 0, &text);
-				return say(cx, str_fa_no_knowledge);
+				return say(cx, STR_FA_NO_KNOWLEDGE);
 			}
 			let text = noun(cx);
 			param(cx, 0, &text);
 			let name = scenario::unit_type(cx.gs, best).name.view().to_vec();
 			param(cx, 1, &name);
-			return say(cx, str_fa_best_unit);
+			return say(cx, STR_FA_BEST_UNIT);
 		}
 		if relations && kind == 2 {
 			let text = adjective(cx);
@@ -1641,7 +1641,7 @@ impl ForeignAdvisor {
 			);
 			let compare = culture_compare_text(cx, mine_total, their_total);
 			param(cx, 1, &compare);
-			return say(cx, str_fa_cultural);
+			return say(cx, STR_FA_CULTURAL);
 		}
 		if relations || (kind != 1 && kind != 2) {
 			return true;
@@ -1651,7 +1651,7 @@ impl ForeignAdvisor {
 		if !Player::trade_route_to(cx.gs, mine, other, true) {
 			let text = adjective(cx);
 			param(cx, 0, &text);
-			return say(cx, str_fa_no_can_trade);
+			return say(cx, STR_FA_NO_CAN_TRADE);
 		}
 		let sp = screen_player(cx);
 		let seller = if kind == 1 { other } else { mine };
@@ -1667,9 +1667,9 @@ impl ForeignAdvisor {
 			return say(
 				cx,
 				if kind == 1 {
-					str_fa_import_good
+					STR_FA_IMPORT_GOOD
 				} else {
-					str_fa_export_good
+					STR_FA_EXPORT_GOOD
 				},
 			);
 		}
@@ -1678,9 +1678,9 @@ impl ForeignAdvisor {
 		say(
 			cx,
 			if kind == 1 {
-				str_fa_no_surplus
+				STR_FA_NO_SURPLUS
 			} else {
-				str_fa_we_no_surplus
+				STR_FA_WE_NO_SURPLUS
 			},
 		)
 	}
@@ -1722,7 +1722,7 @@ impl ForeignAdvisor {
 		let last_error = io.last_error;
 		*io = DataIOBase::new();
 		io.last_error = last_error;
-		io.vtable = civ3_base::vtable!(foreign_advisor_dataio_vtable);
+		io.vtable = civ3_base::vtable!(FOREIGN_ADVISOR_DATAIO_VTABLE);
 		set_vtables(cx, id);
 		let (more, close, boxes, bar) = members(cx, id);
 		Button::construct(cx, more);
@@ -1754,12 +1754,12 @@ impl ForeignAdvisor {
 			screen.spoken[k] = 0;
 			screen.record.compared_flags[k] = 0;
 			let b = &mut screen.leader_boxes[k];
-			b.left = leader_left[k];
-			b.top = leader_top[k];
-			b.right = leader_left[k] + 0x72;
-			b.bottom = leader_top[k] + 0x72;
-			screen.leader_xs[k] = leader_3614[k];
-			screen.leader_ys[k] = leader_3634[k];
+			b.left = LEADER_LEFT[k];
+			b.top = LEADER_TOP[k];
+			b.right = LEADER_LEFT[k] + 0x72;
+			b.bottom = LEADER_TOP[k] + 0x72;
+			screen.leader_xs[k] = LEADER_3614[k];
+			screen.leader_ys[k] = LEADER_3634[k];
 		}
 		screen.record.compared_flags[0] = 1;
 		for k in 0..6 {
@@ -1769,10 +1769,10 @@ impl ForeignAdvisor {
 			screen.record.mode_1_boxes[k] = u8::from(k < 2);
 		}
 		screen.record.mode = 0;
-		screen.record.io.fourcc = civ3_base::record_code(str_faxx, true);
+		screen.record.io.fourcc = civ3_base::record_code(STR_FAXX, true);
 		screen.record.io.set_block_of(
-			BlockOwner::Global(civ3_base::symbols::globals::faxx),
-			&foreign_block,
+			BlockOwner::Global(civ3_base::symbols::globals::FAXX),
+			&FOREIGN_BLOCK,
 		);
 	}
 
@@ -1780,7 +1780,7 @@ impl ForeignAdvisor {
 	/// first, then its record's (the DataIO's) and its advisor's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		set_vtables(cx, id);
-		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(foreign_advisor_dataio_vtable);
+		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(FOREIGN_ADVISOR_DATAIO_VTABLE);
 		let (more, close, boxes, bar) = members(cx, id);
 		ScrollBar::destruct(cx, bar);
 		for one in boxes.into_iter().rev() {
@@ -1788,8 +1788,8 @@ impl ForeignAdvisor {
 		}
 		Button::destruct(cx, close);
 		Button::destruct(cx, more);
-		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(foreign_advisor_dataio_vtable);
-		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(dataio_vtable);
+		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(FOREIGN_ADVISOR_DATAIO_VTABLE);
+		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(DATAIO_VTABLE);
 		Advisor::destruct(cx, id);
 	}
 
@@ -1815,18 +1815,18 @@ impl ForeignAdvisor {
 /// The leaders' places, by the slot of the screen: the corners of each
 /// leader's box (0x3830, 16 bytes each, their right and bottom 0x72 past
 /// their left and top) and the two dwords at 0x3614 and 0x3634.
-const leader_left: [i32; 8] = [0x16b, 0xb9, 0x210, 0x6b, 0x263, 0xb9, 0x210, 0x16b];
-const leader_top: [i32; 8] = [0x63, 0xad, 0xad, 0x15e, 0x15e, 0x20e, 0x20e, 0x255];
-const leader_3614: [i32; 8] = [0x1a4, 0xf2, 0x249, 0xa4, 0x29c, 0xf2, 0x249, 0x1a4];
-const leader_3634: [i32; 8] = [0x9c, 0xe6, 0xe6, 0x197, 0x197, 0x247, 0x247, 0x28e];
+const LEADER_LEFT: [i32; 8] = [0x16b, 0xb9, 0x210, 0x6b, 0x263, 0xb9, 0x210, 0x16b];
+const LEADER_TOP: [i32; 8] = [0x63, 0xad, 0xad, 0x15e, 0x15e, 0x20e, 0x20e, 0x255];
+const LEADER_3614: [i32; 8] = [0x1a4, 0xf2, 0x249, 0xa4, 0x29c, 0xf2, 0x249, 0x1a4];
+const LEADER_3634: [i32; 8] = [0x9c, 0xe6, 0xe6, 0x197, 0x197, 0x247, 0x247, 0x28e];
 
 /// Its class's vtables, which its constructor and destructor write.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_class(
 		cx,
 		id,
-		civ3_base::vtable!(foreign_advisor_vtable),
-		civ3_base::vtable!(foreign_advisor_part_vtable),
+		civ3_base::vtable!(FOREIGN_ADVISOR_VTABLE),
+		civ3_base::vtable!(FOREIGN_ADVISOR_PART_VTABLE),
 	);
 }
 
@@ -2037,7 +2037,7 @@ impl Legend {
 	fn words(&mut self, cx: &mut UiCx<'_>, y: i32) {
 		let surface = SurfaceAt::Form(self.id);
 		self.font = font_get(cx, 10, 0);
-		let buffer = label_text(cx, self.id, label::triangle);
+		let buffer = label_text(cx, self.id, label::TRIANGLE);
 		Surface::draw_text_at(
 			cx,
 			surface,
@@ -2047,7 +2047,7 @@ impl Legend {
 			y as u32,
 			buffer.len() as i32,
 		);
-		let buffer = label_text(cx, self.id, label::triangle_right);
+		let buffer = label_text(cx, self.id, label::TRIANGLE_RIGHT);
 		Surface::draw_text_right_width_with_font(
 			cx,
 			surface,
@@ -2233,7 +2233,7 @@ fn on_button_with(cx: &mut UiCx<'_>, id: WindowId, button: i32, menu: WindowId) 
 				let popup = cx.ui.windows.make::<GamePopup>(cx.es).id;
 				GamePopup::construct(cx, popup);
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(cx, popup, &script, str_more_civs, -1, None, 0, None);
+				dispatch::set_script_text(cx, popup, &script, STR_MORE_CIVS, -1, None, 0, None);
 				Popup::show(cx, popup, 0, None);
 				GamePopup::destruct(cx, popup);
 				cx.ui.windows.free(cx.es, popup);
@@ -2248,11 +2248,11 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 	let row = (0x122..0x136).contains(&y);
 	let pedia = cx.ui.civilopedia.id;
 	if row && (0x2df..0x327).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, str_gcon_agreements, 1);
+		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, 1);
 	} else if row && (0x32b..0x373).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, str_gcon_trade, 1);
+		Civilopedia::open_entry(cx, pedia, STR_GCON_TRADE, 1);
 	} else if row && (0x377..0x3bf).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, str_gcon_agreements, 1);
+		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, 1);
 	} else {
 		for k in 0..8 {
 			if !in_box(&screen(cx, id).leader_boxes[k], x, y) {
@@ -2335,11 +2335,11 @@ mod tests {
 	fn leaders_places() {
 		assert_eq!(
 			(0..8).map(leader_x).collect::<Vec<_>>(),
-			leader_left.to_vec()
+			LEADER_LEFT.to_vec()
 		);
 		assert_eq!(
 			(0..8).map(leader_y).collect::<Vec<_>>(),
-			leader_top.to_vec()
+			LEADER_TOP.to_vec()
 		);
 	}
 
@@ -2368,23 +2368,23 @@ mod tests {
 		assert_eq!(record.io.fourcc, civ3_base::record_code(b"FAXX", true));
 		assert_eq!(
 			record.io.vtable,
-			civ3_base::vtable!(foreign_advisor_dataio_vtable)
+			civ3_base::vtable!(FOREIGN_ADVISOR_DATAIO_VTABLE)
 		);
 		assert_eq!(record.io.size, 0x58);
 		let (begin, end) = (record.io.block_begin.unwrap(), record.io.block_end.unwrap());
 		assert_eq!(
 			begin.owner,
-			BlockOwner::Global(civ3_base::symbols::globals::faxx)
+			BlockOwner::Global(civ3_base::symbols::globals::FAXX)
 		);
 		assert_eq!((begin.offset, end.offset), (0x1c, 0x54));
 		assert_eq!(screen.relation_colors, [0xffffffff; 6]);
 		assert_eq!(screen.leader_boxes[7].bottom, 0x255 + 0x72);
 		assert_eq!(
 			cx.ui.windows.window(id).vtable,
-			civ3_base::vtable!(foreign_advisor_vtable)
+			civ3_base::vtable!(FOREIGN_ADVISOR_VTABLE)
 		);
 		ForeignAdvisor::destruct(cx, id);
 		let screen = cx.ui.windows.part::<ForeignAdvisor>(id);
-		assert_eq!(screen.record.io.vtable, civ3_base::vtable!(dataio_vtable));
+		assert_eq!(screen.record.io.vtable, civ3_base::vtable!(DATAIO_VTABLE));
 	}
 }

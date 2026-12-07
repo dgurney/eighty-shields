@@ -52,7 +52,7 @@ pub struct TradableItem {
 }
 
 impl TradableItem {
-	pub const size: u32 = 0xc;
+	pub const SIZE: u32 = 0xc;
 }
 
 pub type MessageNodeRef = Handle<MessageNode>;
@@ -75,7 +75,7 @@ pub struct MessageNode {
 }
 
 impl MessageNode {
-	pub const class_vtable: Vtable = civ3_base::vtable!(message_node_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(MESSAGE_NODE_VTABLE);
 }
 
 /// `civ3::ui::MessageList` (message_list_vtable, 0x0066c24c): the screen's
@@ -99,7 +99,7 @@ pub struct MessageList {
 }
 
 impl MessageList {
-	pub const class_vtable: Vtable = civ3_base::vtable!(message_list_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(MESSAGE_LIST_VTABLE);
 }
 
 /// `civ3::DiplomacyForm` (vtable diplomacy_form_vtable, 0x0066c0d8; its
@@ -299,74 +299,74 @@ pub struct DiplomacyForm {
 }
 
 impl DiplomacyForm {
-	pub const size: u32 = 0x3a14;
-	pub const class_vtable: Vtable = civ3_base::vtable!(diplomacy_form_vtable);
-	pub const surface_class: Vtable = civ3_base::vtable!(diplomacy_form_surface_vtable);
+	pub const SIZE: u32 = 0x3a14;
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(DIPLOMACY_FORM_VTABLE);
+	pub const SURFACE_CLASS: Vtable = civ3_base::vtable!(DIPLOMACY_FORM_SURFACE_VTABLE);
 
 	// The categories of what can be traded (C3X's TradableItemKind), which
 	// are an offer's kinds too (DiplomacyForm::Category).
-	pub const treaties: i32 = 0;
-	pub const alliances: i32 = 1;
-	pub const embargoes: i32 = 2;
-	pub const maps: i32 = 3;
-	pub const contacts: i32 = 4;
-	pub const strategic_resources: i32 = 5;
-	pub const luxuries: i32 = 6;
-	pub const gold: i32 = 7;
-	pub const technologies: i32 = 8;
-	pub const cities: i32 = 9;
-	pub const units: i32 = 10;
-	pub const category_count: i32 = 11;
+	pub const TREATIES: i32 = 0;
+	pub const ALLIANCES: i32 = 1;
+	pub const EMBARGOES: i32 = 2;
+	pub const MAPS: i32 = 3;
+	pub const CONTACTS: i32 = 4;
+	pub const STRATEGIC_RESOURCES: i32 = 5;
+	pub const LUXURIES: i32 = 6;
+	pub const GOLD: i32 = 7;
+	pub const TECHNOLOGIES: i32 = 8;
+	pub const CITIES: i32 = 9;
+	pub const UNITS: i32 = 10;
+	pub const CATEGORY_COUNT: i32 = 11;
 
 	// Its boxes by id, as its start-up makes them (DiplomacyForm::Box): the
 	// table's three tabs, the arrows of our list and of theirs, the table
 	// and the arrows of their offers and of ours, the advisor's head and
 	// words, and the two buttons of a network game.
-	pub const clear_table_box: i32 = 0;
-	pub const new_deal_box: i32 = 1;
-	pub const active_deals_box: i32 = 2;
-	pub const ours_up_box: i32 = 3;
-	pub const ours_down_box: i32 = 4;
-	pub const theirs_up_box: i32 = 5;
-	pub const theirs_down_box: i32 = 6;
-	pub const table_box: i32 = 7;
-	pub const their_offers_up_box: i32 = 8;
-	pub const their_offers_down_box: i32 = 9;
-	pub const our_offers_up_box: i32 = 10;
-	pub const our_offers_down_box: i32 = 11;
-	pub const advisor_head_box: i32 = 12;
-	pub const advisor_words_box: i32 = 13;
-	pub const accept_box: i32 = 14;
-	pub const send_box: i32 = 15;
+	pub const CLEAR_TABLE_BOX: i32 = 0;
+	pub const NEW_DEAL_BOX: i32 = 1;
+	pub const ACTIVE_DEALS_BOX: i32 = 2;
+	pub const OURS_UP_BOX: i32 = 3;
+	pub const OURS_DOWN_BOX: i32 = 4;
+	pub const THEIRS_UP_BOX: i32 = 5;
+	pub const THEIRS_DOWN_BOX: i32 = 6;
+	pub const TABLE_BOX: i32 = 7;
+	pub const THEIR_OFFERS_UP_BOX: i32 = 8;
+	pub const THEIR_OFFERS_DOWN_BOX: i32 = 9;
+	pub const OUR_OFFERS_UP_BOX: i32 = 10;
+	pub const OUR_OFFERS_DOWN_BOX: i32 = 11;
+	pub const ADVISOR_HEAD_BOX: i32 = 12;
+	pub const ADVISOR_WORDS_BOX: i32 = 13;
+	pub const ACCEPT_BOX: i32 = 14;
+	pub const SEND_BOX: i32 = 15;
 
 	// `paths`' pictures and words, in the order the form keeps them
 	// (DiplomacyForm::Path).
-	pub const advice_box_path: usize = 0;
-	pub const proposal_art_path: usize = 1;
-	pub const trade_art_path: usize = 2;
-	pub const down_arrow_path: usize = 3;
-	pub const person_art_path: usize = 4;
-	pub const talk_art_path: usize = 5;
-	pub const words_path: usize = 6;
-	pub const up_arrow_path: usize = 7;
-	pub const icons_path: usize = 8;
+	pub const ADVICE_BOX_PATH: usize = 0;
+	pub const PROPOSAL_ART_PATH: usize = 1;
+	pub const TRADE_ART_PATH: usize = 2;
+	pub const DOWN_ARROW_PATH: usize = 3;
+	pub const PERSON_ART_PATH: usize = 4;
+	pub const TALK_ART_PATH: usize = 5;
+	pub const WORDS_PATH: usize = 6;
+	pub const UP_ARROW_PATH: usize = 7;
+	pub const ICONS_PATH: usize = 8;
 
 	// trade_state's values (DiplomacyForm::TradeState).
-	pub const new_deal: i32 = 1;
-	pub const deals_in_force: i32 = 2;
+	pub const NEW_DEAL: i32 = 1;
+	pub const DEALS_IN_FORCE: i32 = 2;
 	// TradableItem::offered's bits (DiplomacyForm::Offered).
-	pub const by_them: u32 = 1;
-	pub const by_us: u32 = 2;
+	pub const BY_THEM: u32 = 1;
+	pub const BY_US: u32 = 2;
 	/// The first of the player's messages that the AI can refuse for good
 	/// (`can_say`).
-	pub const first_refusable: i32 = 0x41;
+	pub const FIRST_REFUSABLE: i32 = 0x41;
 	/// The vtable's slots: its drawing, and its last, which leaves the
 	/// window (DiplomacyForm::leave: with 1 the leader's art stays).
-	pub const draw_slot: u32 = 0x58;
-	pub const leave_slot: u32 = 0x170;
+	pub const DRAW_SLOT: u32 = 0x58;
+	pub const LEAVE_SLOT: u32 = 0x170;
 	/// The offset of its boxes' hover timer in the window, by which the
 	/// event sink finds it.
-	pub const boxes_timer_at: u32 = 0x1400;
+	pub const BOXES_TIMER_AT: u32 = 0x1400;
 
 	/// The items of a category, where its list is made: none for another
 	/// than the 11.

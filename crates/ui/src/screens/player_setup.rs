@@ -137,13 +137,13 @@ impl PlayerSetupPicker {
 	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
 		Picker::construct(cx, picker);
 		cx.ui.windows.pickers[picker].picker.vtable =
-			civ3_base::vtable!(player_setup_picker_vtable);
+			civ3_base::vtable!(PLAYER_SETUP_PICKER_VTABLE);
 	}
 
 	/// Its destructor: its vtable, then its picker's.
 	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
 		cx.ui.windows.pickers[picker].picker.vtable =
-			civ3_base::vtable!(player_setup_picker_vtable);
+			civ3_base::vtable!(PLAYER_SETUP_PICKER_VTABLE);
 		Picker::destruct(cx, picker);
 	}
 }
@@ -151,9 +151,9 @@ impl PlayerSetupPicker {
 impl PlayerSetup {
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(player_setup_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PLAYER_SETUP_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(player_setup_surface_vtable),
+			vtable: civ3_base::vtable!(PLAYER_SETUP_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -292,7 +292,7 @@ impl PlayerSetup {
 			dispatch::open(cx, b, 0);
 		}
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, Some(ModalPoll::player_setup_animate), None);
+		dispatch::run(cx, id, 0, Some(ModalPoll::PlayerSetupAnimate), None);
 		PlayerSetup::place_players(cx, id);
 		civs.copy_from_slice(
 			setup(cx, id)

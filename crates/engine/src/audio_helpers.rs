@@ -5,8 +5,8 @@
 use civ3_audio::Device;
 
 use crate::audio::{
-	AudioDevice, Sound, SoundAmb, SoundInputManager, SoundPlaylistProxy, SoundProxy, SoundRef,
-	SoundStream, SoundWave, sound_playlist_proxy_class,
+	AudioDevice, SOUND_PLAYLIST_PROXY_CLASS, Sound, SoundAmb, SoundInputManager,
+	SoundPlaylistProxy, SoundProxy, SoundRef, SoundStream, SoundWave,
 };
 use crate::state::EngineState;
 use crate::timer::Word;
@@ -101,7 +101,7 @@ impl SoundPlaylistProxy {
 	/// The playlist: a wave, no tracks.
 	pub fn new() -> Self {
 		let mut wave = SoundWave::new();
-		wave.vtable = sound_playlist_proxy_class;
+		wave.vtable = SOUND_PLAYLIST_PROXY_CLASS;
 		Self {
 			wave,
 			tracks: std::array::from_fn(|_| None),

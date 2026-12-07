@@ -3,7 +3,7 @@
 //! animation, a great leader's name, and its move onto its tile.
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::x86::divide_error;
 use civ3_engine::animation::AnimationObject;
 use civ3_engine::unit_art::UnitArt;
@@ -19,17 +19,17 @@ use crate::state::{Cx, GameState, find_unit, scenario};
 use crate::unit::{Unit, UnitRef};
 
 /// The units the list may hold.
-const most_units: i32 = 0x2000;
+const MOST_UNITS: i32 = 0x2000;
 /// The strategies whose variant of a type a person's new unit takes:
 /// defence, air defence and naval missile transport (bits 1, 7 and 17).
-const person_strategies: u32 = 0x82;
-const person_strategies_high: u32 = 0x20000;
+const PERSON_STRATEGIES: u32 = 0x82;
+const PERSON_STRATEGIES_HIGH: u32 = 0x20000;
 /// The strategies the player counts its units by.
-const counted_strategies: i32 = 20;
+const COUNTED_STRATEGIES: i32 = 20;
 /// The cursor while the unit is made (IDC_WAIT).
-const idc_wait: u32 = 32514;
+const IDC_WAIT: u32 = 32514;
 /// A barbarian's tribe where it is spawned with none.
-const barbarian_tribe: i32 = 0x4b;
+const BARBARIAN_TRIBE: i32 = 0x4b;
 
 pub fn list_text<'a, const N: usize>(
 	mut names: impl Iterator<Item = &'a FixedString<N>>,
@@ -45,7 +45,7 @@ impl Unit {
 	/// one the cycle is on.
 	pub fn init(cx: &mut Cx<'_>, unit: UnitRef, id: i32, r#type: i32, owner: i32, tribe: i32) {
 		let tribe = if owner == 0 && tribe == -1 {
-			barbarian_tribe
+			BARBARIAN_TRIBE
 		} else {
 			tribe
 		};
@@ -115,7 +115,7 @@ impl Unit {
 		let u = &mut cx.gs.units[unit];
 		u.escorters.reset();
 		u.name[0] = 0;
-		u.record_version = Unit::current_record_version;
+		u.record_version = Unit::CURRENT_RECORD_VERSION;
 		u.unknown_26c = [width, height, 0, 0];
 		// The original calls set_state(0) before anything sets u.state()
 		// (Unit+0x64): stale heap bytes of 0 return early (skipping the idle
@@ -137,11 +137,11 @@ impl Unit {
 	pub fn is_scientific_leader(gs: &GameState, unit: UnitRef) -> bool {
 		let army = Unit::army_type(gs, unit);
 		let has = |r#type: i32| {
-			scenario::unit_type(gs, r#type).has_ability(UnitType::great_leader as i32)
+			scenario::unit_type(gs, r#type).has_ability(UnitType::GREAT_LEADER as i32)
 		};
 		let u = &gs.units[unit];
 		let kind = has(u.r#type) || (army != -1 && has(army));
-		kind && u.leader_kind & Unit::scientific_leader != 0
+		kind && u.leader_kind & Unit::SCIENTIFIC_LEADER != 0
 	}
 }
 
@@ -169,7 +169,7 @@ impl Player {
 		let mut r#type = r#type;
 		let mut id = id;
 		let list = &cx.gs.unit_list;
-		if list.last - list.free_count + 1 >= most_units {
+		if list.last - list.free_count + 1 >= MOST_UNITS {
 			return None;
 		}
 		if r#type == -1 {
@@ -205,7 +205,7 @@ impl Player {
 					continue;
 				}
 				let s = scenario::unit_type(cx.gs, d).ai_strategies;
-				if s & person_strategies != 0 || s & person_strategies_high != 0 {
+				if s & PERSON_STRATEGIES != 0 || s & PERSON_STRATEGIES_HIGH != 0 {
 					r#type = d;
 					break;
 				}
@@ -221,22 +221,22 @@ impl Player {
 		let mut military = Unit::attack_strength(gs, u) > 0 || Unit::defence_strength(gs, u) > 0;
 		if !military {
 			let bombard = || scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0;
-			let cruise = || Unit::has_ability(gs, u, UnitType::cruise_missile as i32);
+			let cruise = || Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32);
 			military = if bombard() && !cruise() {
 				true
-			} else if Unit::has_ability(gs, u, UnitType::nuclear as i32) {
+			} else if Unit::has_ability(gs, u, UnitType::NUCLEAR as i32) {
 				true
 			} else {
 				bombard() && cruise()
 			};
 		}
 		let strategies = scenario::unit_type(gs, r#type).ai_strategies;
-		let army = scenario::unit_type(gs, r#type).has_ability(UnitType::army as i32);
+		let army = scenario::unit_type(gs, r#type).has_ability(UnitType::ARMY as i32);
 		let p = &mut cx.gs.players[player as u32 as usize];
 		if military {
 			p.military_unit_count += 1;
 		}
-		for s in 0..counted_strategies {
+		for s in 0..COUNTED_STRATEGIES {
 			if strategies & 1u32 << s != 0 {
 				p.units_by_strategy[s as usize] += 1;
 			}
@@ -250,7 +250,7 @@ impl Player {
 			p.army_count += 1;
 		}
 		let cursor = civ3_window::input::cursor();
-		civ3_window::input::set_cursor(idc_wait);
+		civ3_window::input::set_cursor(IDC_WAIT);
 		if race != -1 {
 			cx.gs.units[u].race = race;
 		}
@@ -262,7 +262,7 @@ impl Player {
 		cx.es.temp_str = path;
 		let path = cx.es.temp_str.view().to_vec();
 		let unit_owner = cx.gs.units[u].owner;
-		UnitArt::load_animation(cx, &path, AnimationAt::unit(u), unit_owner, !0, 1, true);
+		UnitArt::load_animation(cx, &path, AnimationAt::Unit(u), unit_owner, !0, 1, true);
 		let a = &mut cx.gs.units[u].animation;
 		if a.holds_art != 0 {
 			a.tile_y = y;
@@ -275,13 +275,13 @@ impl Player {
 			a.hold_position();
 			a.object = Some(AnimationObject::of(u));
 		}
-		if Unit::has_ability(cx.gs, u, UnitType::king as i32) {
+		if Unit::has_ability(cx.gs, u, UnitType::KING as i32) {
 			// The leader's title, a space and the leader's name, as
 			// player_leader_title and player_leader_name give them (inlined).
 			cx.es.temp_str[0] = 0;
 			let title = Player::leader_title_text(cx, player);
 			cx.es.temp_append(&title);
-			cx.es.temp_str.append(str_space.get());
+			cx.es.temp_str.append(STR_SPACE.get());
 			let name = Player::leader_name_text(cx, player);
 			cx.es.temp_append(&name);
 			let text = cx.es.temp_str.view().to_vec();

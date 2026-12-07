@@ -17,9 +17,9 @@ use crate::main_screen::{MainScreen, MenuUnitItem, MenuUnitItems};
 use crate::state::UiCx;
 
 // The interface's source strings that an item's line takes.
-civ3_base::string!(str_indent = b"   ");
-civ3_base::string!(str_comma = b",");
-civ3_base::string!(str_star = b"*");
+civ3_base::string!(STR_INDENT = b"   ");
+civ3_base::string!(STR_COMMA = b",");
+civ3_base::string!(STR_STAR = b"*");
 
 /// The unit's army or transport, by the unit list's look-up, or none.
 fn container_of(gs: &GameState, u: UnitRef) -> Option<UnitRef> {
@@ -55,8 +55,8 @@ fn compare_text(a: &[u8], b: &[u8]) -> i32 {
 
 /// The debug bits (Game::debug_bits) that a network game clears, and the one
 /// that shows everything (as unit_move's).
-const network_cleared: u32 = 0x0c;
-const reveal_all: u32 = 0x08;
+const NETWORK_CLEARED: u32 = 0x0c;
+const REVEAL_ALL: u32 = 0x08;
 
 /// Whether `u` is a military great leader: a leader's type (ability 0x13), of
 /// the unit or its army's type, and the leader's kind.
@@ -69,7 +69,7 @@ pub fn unit_is_military_leader(gs: &GameState, u: UnitRef) -> u32 {
 	} else {
 		scenario::unit_type(gs, r#type).has_ability(0x13)
 	};
-	u32::from(leader && gs.units[u].leader_kind & Unit::military_leader != 0)
+	u32::from(leader && gs.units[u].leader_kind & Unit::MILITARY_LEADER != 0)
 }
 
 /// The item's constructor (0x004e7ae0): of the unit `u`, or of none.
@@ -232,7 +232,7 @@ impl MenuUnitItems {
 	/// `idle`, which the original copies from bytes of its frame that nothing
 	/// set, nothing reads.
 	pub fn construct(&mut self) {
-		const n: usize = 0x400;
+		const N: usize = 0x400;
 		self.allocator = 0;
 		self.room = None;
 		self.last = 0;
@@ -244,8 +244,8 @@ impl MenuUnitItems {
 			idle: 1,
 		};
 		// The old room freed, which an empty list has none of.
-		self.room = Some(vec![blank; n]);
-		self.last = n as u32;
+		self.room = Some(vec![blank; N]);
+		self.last = N as u32;
 	}
 
 	/// Its destructor (0x004e86f0): its room freed.
@@ -347,7 +347,7 @@ impl MenuUnitItem {
 		};
 		cx.es.temp_str.data_mut()[0] = 0;
 		for _ in 0..self.depth {
-			append_literal(cx, str_indent);
+			append_literal(cx, STR_INDENT);
 		}
 		let u = self.unit.expect("a menu's item of a unit");
 		let screen = cx
@@ -359,7 +359,7 @@ impl MenuUnitItem {
 		let owner = cx.gs.units[u].owner;
 		if owner == screen {
 			if !army(cx) {
-				let orders = if cx.gs.units[u].state == Unit::fortified {
+				let orders = if cx.gs.units[u].state == Unit::FORTIFIED {
 					0x400
 				} else {
 					0x3fc
@@ -370,11 +370,11 @@ impl MenuUnitItem {
 			let race = cx.gs.units[u].race;
 			if race != player(cx.gs, screen as u32).race {
 				let of = scenario::civilization(cx.gs, race).player(cx.gs) as u32;
-				append_literal(cx, source::str_space);
-				append_literal(cx, source::str_open_paren);
+				append_literal(cx, source::STR_SPACE);
+				append_literal(cx, source::STR_OPEN_PAREN);
 				let adjective = Player::civ_adjective(cx.gs, of as i32);
 				append(cx, &adjective);
-				append_literal(cx, source::str_close_paren);
+				append_literal(cx, source::STR_CLOSE_PAREN);
 			}
 		} else if owner == 0 {
 			// The tribe's name as the original reads it, a C string from
@@ -395,9 +395,9 @@ impl MenuUnitItem {
 			let mut shown = true;
 			if Unit::has_ability(cx.gs, u, 0x11) && screen != -1 && screen != 0 {
 				if is_multiplayer(cx.gs) {
-					cx.gs.game.debug_bits &= !network_cleared;
+					cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 				}
-				shown = cx.gs.game.debug_bits & reveal_all == reveal_all;
+				shown = cx.gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL;
 			}
 			if shown {
 				// Where the screen player sees the tile, the label before it.
@@ -409,14 +409,14 @@ impl MenuUnitItem {
 				if (recon | v2 | v1 | v0) & bit != 0 {
 					let text = label(cx, 0x404);
 					append(cx, &text);
-					append_literal(cx, source::str_space);
+					append_literal(cx, source::STR_SPACE);
 				}
 				let name = Player::civ_formal_name(&mut cx.rules(), owner);
 				append(cx, &name);
-				append_literal(cx, str_comma);
+				append_literal(cx, STR_COMMA);
 			}
 		}
-		append_literal(cx, source::str_space);
+		append_literal(cx, source::STR_SPACE);
 		if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0 {
 			let experience = cx.gs.units[u].experience;
 			let name = scenario::record(&cx.gs.scenario.experience, experience)
@@ -424,69 +424,69 @@ impl MenuUnitItem {
 				.view()
 				.to_vec();
 			append(cx, &name);
-			if cx.gs.units[u].status & Unit::made_leader != 0 {
-				append_literal(cx, str_star);
+			if cx.gs.units[u].status & Unit::MADE_LEADER != 0 {
+				append_literal(cx, STR_STAR);
 			}
-			append_literal(cx, source::str_space);
+			append_literal(cx, source::STR_SPACE);
 			if !army(cx) {
-				append_literal(cx, source::str_open_paren);
+				append_literal(cx, source::STR_OPEN_PAREN);
 				// The clamp's bounds are pushed before the hit points are
 				// asked.
 				let most = Unit::max_hit_points(cx.gs, u);
 				let left = clamp_int(most - cx.gs.units[u].damage, 0, 9999);
 				number(cx, &mut digits, left);
-				append_literal(cx, source::str_slash);
+				append_literal(cx, source::STR_SLASH);
 				let most = Unit::max_hit_points(cx.gs, u);
 				number(cx, &mut digits, most);
-				append_literal(cx, source::str_close_paren);
-				append_literal(cx, source::str_space);
+				append_literal(cx, source::STR_CLOSE_PAREN);
+				append_literal(cx, source::STR_SPACE);
 			}
 		}
 		let name = name_of(cx.gs, u);
 		append(cx, &name);
-		append_literal(cx, source::str_space);
+		append_literal(cx, source::STR_SPACE);
 		if let Some(within) = container_of(cx.gs, u) {
 			let text = label(cx, 0x304);
 			append(cx, &text);
-			append_literal(cx, source::str_space);
+			append_literal(cx, source::STR_SPACE);
 			let name = name_of(cx.gs, within);
 			append(cx, &name);
-			append_literal(cx, source::str_space);
+			append_literal(cx, source::STR_SPACE);
 		}
-		append_literal(cx, source::str_open_paren);
+		append_literal(cx, source::STR_OPEN_PAREN);
 		let attack = Unit::attack_strength(cx.gs, u);
 		number(cx, &mut digits, attack);
 		let bombard = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_strength;
 		if bombard > 0 {
-			append_literal(cx, source::str_open_paren);
+			append_literal(cx, source::STR_OPEN_PAREN);
 			number(cx, &mut digits, bombard);
-			append_literal(cx, source::str_close_paren);
+			append_literal(cx, source::STR_CLOSE_PAREN);
 		}
-		append_literal(cx, source::str_dot);
+		append_literal(cx, source::STR_DOT);
 		let defence = Unit::defence_strength(cx.gs, u);
 		number(cx, &mut digits, defence);
 		// Its moves, but for an immobile unit or one in an army: those left
 		// of the screen player's, and its most, in whole moves.
-		if !Unit::has_ability(cx.gs, u, UnitType::immobile as i32) && !army(cx) {
-			append_literal(cx, source::str_dot);
+		if !Unit::has_ability(cx.gs, u, UnitType::IMMOBILE as i32) && !army(cx) {
+			append_literal(cx, source::STR_DOT);
 			if owner == screen {
 				let used = cx.gs.units[u].moves_used;
 				let left = Unit::max_move_points(cx.gs, u) - used;
 				let now = left.clamp(0, 9999);
 				let rate = cx.gs.scenario.rules.road_movement_rate as u32 as i32;
 				number(cx, &mut digits, (rate + now - 1) / rate);
-				append_literal(cx, source::str_slash);
+				append_literal(cx, source::STR_SLASH);
 			}
 			let rate = cx.gs.scenario.rules.road_movement_rate as u32 as i32;
 			let most = Unit::max_move_points(cx.gs, u);
 			number(cx, &mut digits, most / rate);
 		}
-		append_literal(cx, source::str_close_paren);
+		append_literal(cx, source::STR_CLOSE_PAREN);
 		// The debug bits cleared again where the game turned out to be a
 		// network one between two asks [guess: a leftover of an inlined
 		// check].
 		if !is_multiplayer(cx.gs) && is_multiplayer(cx.gs) {
-			cx.gs.game.debug_bits &= !network_cleared;
+			cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 		}
 	}
 }

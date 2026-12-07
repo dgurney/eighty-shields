@@ -185,7 +185,7 @@ impl ChoiceGridState {
 		let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
 		let list = &mut state.pictures.list;
 		list.base_arena = base_arena;
-		list.vtable = PictureList::list_class;
+		list.vtable = PictureList::LIST_CLASS;
 		list.first = None;
 		list.cursor = None;
 		list.count = 0;
@@ -247,7 +247,7 @@ impl ChoiceGridState {
 	/// (or of its height, where its look fixes it) give its window's size:
 	/// 7 without pictures.
 	pub fn layout(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		const function: &str = "ChoiceGrid::layout";
+		const FUNCTION: &str = "ChoiceGrid::layout";
 		if ChoiceGridState::of(&cx.ui.windows, id).pictures.list.count as u32 == 0 {
 			return 7;
 		}
@@ -279,7 +279,7 @@ impl ChoiceGridState {
 				None
 			};
 			let sprite = sprite.expect("a grid's picture");
-			let (w, h) = scaled(cx, id, sprite, function);
+			let (w, h) = scaled(cx, id, sprite, FUNCTION);
 			let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
 			if state.cell_width <= w {
 				state.cell_width = w;
@@ -320,18 +320,18 @@ impl ChoiceGridState {
 			part.most_column_rows
 		};
 		if part.flags & 1 != 0 && part.height != 0 {
-			part.column_rows = checked_div(part.height, part.row_height, function);
+			part.column_rows = checked_div(part.height, part.row_height, FUNCTION);
 			part.window_height = part.height;
 		} else {
 			part.window_height = part.row_height * part.column_rows + part.gap;
 		}
 		if part.flags & 2 != 0 && part.width != 0 {
-			part.columns = checked_div(part.width, part.column_width, function);
+			part.columns = checked_div(part.width, part.column_width, FUNCTION);
 			part.window_width = part.width;
 			return 0;
 		}
 		let per = part.column_rows;
-		part.columns = checked_div(per + n - 1, per, function);
+		part.columns = checked_div(per + n - 1, per, FUNCTION);
 		let wide = (part.column_width + part.gap) * part.columns - part.gap;
 		part.window_width = if part.width > wide { part.width } else { wide };
 		0
@@ -342,7 +342,7 @@ impl ChoiceGridState {
 	/// its drawing hook), the selected one framed where the grid frames it,
 	/// and its caption beside it.
 	pub fn draw_item(cx: &mut UiCx<'_>, id: WindowId, at: i32) {
-		const function: &str = "ChoiceGrid::draw_item";
+		const FUNCTION: &str = "ChoiceGrid::draw_item";
 		let Some(parent) = cx.ui.windows.window(id).parent else {
 			return;
 		};
@@ -353,7 +353,7 @@ impl ChoiceGridState {
 		}
 		let part = cx.ui.windows.part::<ListBoxBase>(id);
 		let per = part.column_rows;
-		let col = checked_div(at, per, function);
+		let col = checked_div(at, per, FUNCTION);
 		let mut x = col * (part.column_width + part.gap);
 		let mut y = (at - per * col) * part.row_height + (part.gap >> 1);
 		if !seek(cx, id, at) {
@@ -390,10 +390,10 @@ impl ChoiceGridState {
 			},
 		);
 		let sprite = sprite_of(cx, id).expect("a grid's picture");
-		let (_, h) = scaled(cx, id, sprite, function);
+		let (_, h) = scaled(cx, id, sprite, FUNCTION);
 		y += (row_height - h) / 2;
 		let sprite = sprite_of(cx, id).expect("a grid's picture");
-		let (w, _) = scaled(cx, id, sprite, function);
+		let (w, _) = scaled(cx, id, sprite, FUNCTION);
 		x += (cell_width - w) / 2;
 		match ChoiceGridState::of(&cx.ui.windows, id).draw_picture {
 			Some(hook) => match hook {},
@@ -407,7 +407,7 @@ impl ChoiceGridState {
 		if selected == at && state.selected_frame != 0 {
 			let color = state.frame_color;
 			let picture = sprite_of(cx, id).expect("a grid's picture");
-			let (fw, _) = scaled(cx, id, picture, function);
+			let (fw, _) = scaled(cx, id, picture, FUNCTION);
 			let row_height = cx.ui.windows.part::<ListBoxBase>(id).row_height;
 			let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
 			surface.draw_frame_at(
@@ -634,11 +634,11 @@ impl ChoiceGrid {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(choice_grid_form_vtable),
-			civ3_base::vtable!(choice_grid_surface_vtable),
+			civ3_base::vtable!(CHOICE_GRID_FORM_VTABLE),
+			civ3_base::vtable!(CHOICE_GRID_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(choice_grid_part_vtable);
+			civ3_base::vtable!(CHOICE_GRID_PART_VTABLE);
 	}
 
 	/// The destructor: its vtables, its state's destructor, then its list
@@ -647,11 +647,11 @@ impl ChoiceGrid {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(choice_grid_form_vtable),
-			civ3_base::vtable!(choice_grid_surface_vtable),
+			civ3_base::vtable!(CHOICE_GRID_FORM_VTABLE),
+			civ3_base::vtable!(CHOICE_GRID_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(choice_grid_part_vtable);
+			civ3_base::vtable!(CHOICE_GRID_PART_VTABLE);
 		ChoiceGridState::destruct(cx, id);
 		list_part_destruct(cx, id);
 		Form::destruct(cx, id);

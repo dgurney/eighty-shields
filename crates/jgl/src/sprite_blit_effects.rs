@@ -9,13 +9,13 @@ use crate::palette::{
 };
 use crate::rect::Rect;
 use crate::sprite::{self, Sprite, SpriteRef};
-use crate::sprite_draw::{OwnPalette, bad_bits, no_pixels, not_drawable, ok};
+use crate::sprite_draw::{BAD_BITS, NO_PIXELS, NOT_DRAWABLE, OK, OwnPalette};
 use crate::state::JglState;
 use crate::surface::{self, PixelAt, SurfaceRef};
 
 /// A null pointer where there must be an object: the surface, the sprite's
 /// pixels or the palette.
-const null_pointer: u32 = 0x10;
+const NULL_POINTER: u32 = 0x10;
 
 /// What the 8-bit draws onto 16 bits ask for before their walk: the
 /// sprite's pixels, the surface and its lock, and the palette (the
@@ -28,19 +28,19 @@ fn start_8_to_16(
 	global: Global,
 ) -> Result<(SurfaceRef, PaletteRef), u32> {
 	let Some(onto) = surface else {
-		return Err(no_pixels);
+		return Err(NO_PIXELS);
 	};
 	if sprite::live(jgl, sprite).pixels.is_none()
 		|| surface::live(jgl, onto).lock_pixels().is_none()
 	{
-		return Err(no_pixels);
+		return Err(NO_PIXELS);
 	}
 	let palette = sprite::live(jgl, sprite)
 		.palette
 		.or_else(|| global_jgl_palette(global));
 	let Some(palette) = palette else {
 		surface::live(jgl, onto).unlock(1);
-		return Err(null_pointer);
+		return Err(NULL_POINTER);
 	};
 	Ok((onto, palette))
 }
@@ -110,30 +110,30 @@ fn draw_through(
 	// Without a surface or pixels the original returns before it gives the
 	// palette back.
 	let Some(onto) = surface else {
-		return null_pointer;
+		return NULL_POINTER;
 	};
 	if sprite::live(jgl, sprite).pixel_data().is_none() {
-		return not_drawable;
+		return NOT_DRAWABLE;
 	}
 	let bits = sprite::live(jgl, sprite).bits;
 	if bits != 8 && bits != 16 {
-		return own.done(jgl, bad_bits);
+		return own.done(jgl, BAD_BITS);
 	}
 	let onto_bits = surface::live(jgl, onto).format().bits;
 	// The original's test of a trimmed sprite, which it does not draw, is
 	// left out, as no sprite is trimmed (sprite_flag::trimmed).
 	if bits == 16 {
 		if onto_bits != 16 {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		let result = from_16(jgl, sprite, surface, x, y, table, global);
 		return own.done(jgl, result);
 	}
 	if onto_bits == 8 {
-		return own.done(jgl, ok);
+		return own.done(jgl, OK);
 	}
 	if onto_bits != 16 {
-		return own.done(jgl, bad_bits);
+		return own.done(jgl, BAD_BITS);
 	}
 	let result = from_8(jgl, sprite, surface, x, y, table, global);
 	own.done(jgl, result)
@@ -157,27 +157,27 @@ impl Sprite {
 		// Without a surface or pixels the original returns before it gives
 		// the palette back.
 		let Some(onto) = surface else {
-			return null_pointer;
+			return NULL_POINTER;
 		};
 		if sprite::live(jgl, sprite).pixel_data().is_none() {
-			return null_pointer;
+			return NULL_POINTER;
 		}
 		let bits = sprite::live(jgl, sprite).bits;
 		if bits != 8 && bits != 16 {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		// The original asks for a 16-bit sprite's surface's format, and goes
 		// no further.
 		let onto_bits = surface::live(jgl, onto).format().bits;
 		if bits == 16 {
-			return own.done(jgl, bad_bits);
+			return own.done(jgl, BAD_BITS);
 		}
 		// The original's draws of a trimmed sprite are left out, as no
 		// sprite is trimmed (sprite_flag::trimmed).
 		let result = match onto_bits {
 			16 => Self::draw_keyed_8_to_16(jgl, sprite, surface, x, y, colour, global),
 			8 => Self::draw_keyed_8_to_8(jgl, sprite, surface, x, y, colour as u8),
-			_ => bad_bits,
+			_ => BAD_BITS,
 		};
 		own.done(jgl, result)
 	}
@@ -330,12 +330,12 @@ impl Sprite {
 		_global: Global,
 	) -> u32 {
 		let Some(onto) = surface else {
-			return no_pixels;
+			return NO_PIXELS;
 		};
 		if sprite::live(jgl, sprite).pixels.is_none()
 			|| surface::live(jgl, onto).lock_pixels().is_none()
 		{
-			return no_pixels;
+			return NO_PIXELS;
 		}
 		let s = Scale::new(jgl);
 		let ratios = blit::Ratios::new(&s);
@@ -356,7 +356,7 @@ impl Sprite {
 			r.bottom = ((height as u32) + (y as u32)) as i32;
 			if !blit::clip(surface::live(jgl, onto), &mut r) || s.x < 0 || s.y < 0 {
 				surface::live(jgl, onto).unlock(1);
-				return ok;
+				return OK;
 			}
 			let (left, top) = (r.left as u32, r.top as u32);
 			let mut from = 2 * ((top - (y as u32)) * from_pitch - (x as u32) + left);
@@ -392,7 +392,7 @@ impl Sprite {
 				}
 			});
 			surface::live(jgl, onto).unlock(1);
-			return ok;
+			return OK;
 		}
 		// Scaled: the rectangle's size from the ratios, at (x, y).
 		r.right = (blit::ftol(f64::from(width) * f64::from(ratios.x)) + (x as u32)) as i32;
@@ -409,7 +409,7 @@ impl Sprite {
 			}
 		}
 		onto.unlock(1);
-		ok
+		OK
 	}
 
 	/// Slot 0x84 for 16-bit sprites (0x1000aa40): a 16-bit sprite filtered,
@@ -423,6 +423,6 @@ impl Sprite {
 		_table: &[u16],
 		_global: Global,
 	) -> u32 {
-		ok
+		OK
 	}
 }

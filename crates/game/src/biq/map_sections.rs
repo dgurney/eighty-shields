@@ -17,7 +17,7 @@ use crate::state::{Cx, GameState};
 
 /// The version before which a tile's record is of the older format, which
 /// its reader is told.
-const tile_format_below: f32 = 12.0;
+const TILE_FORMAT_BELOW: f32 = 12.0;
 
 /// The tag and the count, each into a dword that was 0: a file that ends
 /// inside one leaves the bytes it lacks. The count.
@@ -92,7 +92,7 @@ impl Scenario {
 		while i < i32::from(cx.gs.scenario.map.tile_count) {
 			let tile = cx.gs.scenario.map.tile(cx.gs, i);
 			cx.gs.tiles[tile].set_stage(0);
-			let old_version = Version::of(&cx.gs.scenario).unrounded_below(tile_format_below);
+			let old_version = Version::of(&cx.gs.scenario).unrounded_below(TILE_FORMAT_BELOW);
 			let old_format = i32::from(cx.gs.scenario.old_format);
 			if Tile::read_biq(cx, tile, file, old_format, old_version) != 0 {
 				return false;

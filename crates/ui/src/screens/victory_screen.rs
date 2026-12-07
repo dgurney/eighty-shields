@@ -5,7 +5,7 @@
 //! the speaker, a run of draws thrown away, the next remark's time and the
 //! remark among those the speaker's fate allows.
 
-use civ3_base::literals::source::{str_pedia_icons, str_pedia_icons_missing_entry};
+use civ3_base::literals::source::{STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_base::symbols::rounds;
 use civ3_base::x86::{divide_error, ftol};
 use civ3_engine::files::TextReader;
@@ -37,26 +37,26 @@ use crate::state::UiCx;
 use crate::windows::Held;
 
 mod source_literals {
-	pub const str_angry_: &[u8] = b"ANGRY_";
-	pub const str_happy_: &[u8] = b"HAPPY_";
-	pub const str_hurtn_: &[u8] = b"HURTN_";
-	pub const str_ilove_: &[u8] = b"ILOVE_";
-	pub const str_lhurt_: &[u8] = b"LHURT_";
-	pub const str_lkiss_: &[u8] = b"LKISS_";
-	pub const str_loved_: &[u8] = b"LOVED_";
-	pub const str_shapp_: &[u8] = b"SHAPP_";
-	pub const str_skiss_: &[u8] = b"SKISS_";
-	pub const str_textbubble_bot: &[u8] = b"Art\\VictoryScreen\\textbubble_bot.pcx";
-	pub const str_textbubble_mid: &[u8] = b"Art\\VictoryScreen\\textbubble_mid.pcx";
-	pub const str_textbubble_top: &[u8] = b"Art\\VictoryScreen\\textbubble_top.pcx";
-	pub const victory_screen_leader_x: [i32; 80] = [
+	pub const STR_ANGRY: &[u8] = b"ANGRY_";
+	pub const STR_HAPPY: &[u8] = b"HAPPY_";
+	pub const STR_HURTN: &[u8] = b"HURTN_";
+	pub const STR_ILOVE: &[u8] = b"ILOVE_";
+	pub const STR_LHURT: &[u8] = b"LHURT_";
+	pub const STR_LKISS: &[u8] = b"LKISS_";
+	pub const STR_LOVED: &[u8] = b"LOVED_";
+	pub const STR_SHAPP: &[u8] = b"SHAPP_";
+	pub const STR_SKISS: &[u8] = b"SKISS_";
+	pub const STR_TEXTBUBBLE_BOT: &[u8] = b"Art\\VictoryScreen\\textbubble_bot.pcx";
+	pub const STR_TEXTBUBBLE_MID: &[u8] = b"Art\\VictoryScreen\\textbubble_mid.pcx";
+	pub const STR_TEXTBUBBLE_TOP: &[u8] = b"Art\\VictoryScreen\\textbubble_top.pcx";
+	pub const VICTORY_SCREEN_LEADER_X: [i32; 80] = [
 		409, 281, 449, 614, 218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681, 409, 281,
 		449, 614, 218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681, 409, 281, 449, 614,
 		218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681, 409, 450, 222, 678, 128, 765,
 		222, 678, 409, 450, 222, 678, 128, 765, 222, 678, 409, 450, 222, 678, 128, 765, 222, 678,
 		409, 281, 449, 614, 218, 371, 528, 681,
 	];
-	pub const victory_screen_leader_y: [i32; 80] = [
+	pub const VICTORY_SCREEN_LEADER_Y: [i32; 80] = [
 		67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367,
 		367, 541, 541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367, 367, 541,
 		541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541, 302, 57, 141, 141, 355, 355, 562,
@@ -68,44 +68,44 @@ use source_literals::*;
 
 /// image_strings::victory_screen_pictures, a table no code writes: the
 /// kind's picture.
-const victory_screen_pictures: [civ3_base::literals::Text; 10] = [
-	str_victory_screen_pictures_0,
-	str_victory_screen_pictures_1,
-	str_victory_screen_pictures_2,
-	str_victory_screen_pictures_3,
-	str_victory_screen_pictures_4,
-	str_victory_screen_pictures_5,
-	str_victory_screen_pictures_6,
-	str_victory_screen_pictures_6,
-	str_victory_screen_pictures_6,
-	str_victory_screen_pictures_4,
+const VICTORY_SCREEN_PICTURES: [civ3_base::literals::Text; 10] = [
+	STR_VICTORY_SCREEN_PICTURES_0,
+	STR_VICTORY_SCREEN_PICTURES_1,
+	STR_VICTORY_SCREEN_PICTURES_2,
+	STR_VICTORY_SCREEN_PICTURES_3,
+	STR_VICTORY_SCREEN_PICTURES_4,
+	STR_VICTORY_SCREEN_PICTURES_5,
+	STR_VICTORY_SCREEN_PICTURES_6,
+	STR_VICTORY_SCREEN_PICTURES_6,
+	STR_VICTORY_SCREEN_PICTURES_6,
+	STR_VICTORY_SCREEN_PICTURES_4,
 ];
 
-const default_text_parameter: i32 = -1;
-const no_shadow: u32 = 0xffff_ffff;
+const DEFAULT_TEXT_PARAMETER: i32 = -1;
+const NO_SHADOW: u32 = 0xffff_ffff;
 /// Treaties' bit of an alliance of the scenario's.
-const treaty_alliance: u32 = 4;
+const TREATY_ALLIANCE: u32 = 4;
 // The remark's sound, its margin in its bubble, and the close box's place
 // on the picture.
-const remark_sound: u32 = 0x13;
-const margin: i32 = 0xc;
-const close_x: i32 = 0x3cc;
-const close_y: i32 = 0xf;
+const REMARK_SOUND: u32 = 0x13;
+const MARGIN: i32 = 0xc;
+const CLOSE_X: i32 = 0x3cc;
+const CLOSE_Y: i32 = 0xf;
 // The remark's times in ms: from its first, which the run sets, to the
 // next, at random (0 or 0x200 later); the fade after 0x1400 and its end at
 // 0x1800.
-const first_after: u32 = 0x600;
-const next_after: i32 = 0x1a00;
-const fade_from: i32 = 0x1400;
-const gone_at: i32 = 0x1800;
+const FIRST_AFTER: u32 = 0x600;
+const NEXT_AFTER: i32 = 0x1a00;
+const FADE_FROM: i32 = 0x1400;
+const GONE_AT: i32 = 0x1800;
 // Its fade's share a ms (1/1024), the colour that the remark's text fades
 // toward (233, 224, 198), drawn while the share is below a half, and the
 // surface's default colour that it goes back to (style 0's RGB black).
-const fade_a_ms: f32 = 1.0 / 1024.0;
-const red: f32 = 233.0;
-const green: f32 = 224.0;
-const blue: f32 = 198.0;
-const default_colour: u32 = 0x8000_0000;
+const FADE_A_MS: f32 = 1.0 / 1024.0;
+const RED: f32 = 233.0;
+const GREEN: f32 = 224.0;
+const BLUE: f32 = 198.0;
+const DEFAULT_COLOUR: u32 = 0x8000_0000;
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a VictoryScreen {
 	cx.ui.windows.part::<VictoryScreen>(id)
@@ -120,26 +120,26 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut VictoryScreen {
 fn mood_key(kind: i32, shown_player: bool, alive: bool, allied: bool) -> &'static [u8] {
 	if shown_player {
 		if allied {
-			return str_happy_;
+			return STR_HAPPY;
 		}
 		return match kind {
-			VictoryScreen::culture | VictoryScreen::diplomatic => str_lkiss_,
-			VictoryScreen::retirement | VictoryScreen::defeat => str_lhurt_,
-			_ => str_happy_,
+			VictoryScreen::CULTURE | VictoryScreen::DIPLOMATIC => STR_LKISS,
+			VictoryScreen::RETIREMENT | VictoryScreen::DEFEAT => STR_LHURT,
+			_ => STR_HAPPY,
 		};
 	}
 	if !alive {
-		return str_hurtn_;
+		return STR_HURTN;
 	}
 	if allied {
-		return str_skiss_;
+		return STR_SKISS;
 	}
 	match kind {
-		VictoryScreen::conquest => str_hurtn_,
-		VictoryScreen::culture => str_ilove_,
-		VictoryScreen::diplomatic => str_skiss_,
-		VictoryScreen::retirement | VictoryScreen::defeat => str_shapp_,
-		_ => str_angry_,
+		VictoryScreen::CONQUEST => STR_HURTN,
+		VictoryScreen::CULTURE => STR_ILOVE,
+		VictoryScreen::DIPLOMATIC => STR_SKISS,
+		VictoryScreen::RETIREMENT | VictoryScreen::DEFEAT => STR_SHAPP,
+		_ => STR_ANGRY,
 	}
 }
 
@@ -156,11 +156,11 @@ fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
 }
 
 fn leader_x(kind: i32, slot: u32) -> i32 {
-	victory_screen_leader_x[(slot + kind as u32 * VictoryScreen::leader_slots) as usize]
+	VICTORY_SCREEN_LEADER_X[(slot + kind as u32 * VictoryScreen::LEADER_SLOTS) as usize]
 }
 
 fn leader_y(kind: i32, slot: u32) -> i32 {
-	victory_screen_leader_y[(slot + kind as u32 * VictoryScreen::leader_slots) as usize]
+	VICTORY_SCREEN_LEADER_Y[(slot + kind as u32 * VictoryScreen::LEADER_SLOTS) as usize]
 }
 
 fn draw_at(cx: &mut UiCx<'_>, id: WindowId, sprite: Held<Sprite>, x: i32, y: i32) {
@@ -229,9 +229,9 @@ fn draw_remark(cx: &mut UiCx<'_>, id: WindowId) {
 		cx,
 		SurfaceAt::Form(id),
 		Some(&remark),
-		x + margin,
-		y + margin,
-		width - 2 * margin,
+		x + MARGIN,
+		y + MARGIN,
+		width - 2 * MARGIN,
 	);
 }
 
@@ -270,59 +270,59 @@ fn remarks_of(cx: &UiCx<'_>, id: WindowId, p: i32) -> Remarks {
 	let (kind, winner) = (screen(cx, id).kind, screen(cx, id).winner);
 	let sp = cx.ui.screen_player();
 	let who = &cx.gs.players[p as usize];
-	if winner == sp && kind != VictoryScreen::retirement {
+	if winner == sp && kind != VictoryScreen::RETIREMENT {
 		// To the screen player's victory.
 		if cx.gs.scenario.game_setup.has_alliances() {
-			if who.treaties[winner as usize] & treaty_alliance != 0 {
-				r.add(labels::remarks_winning_alliance, 5);
+			if who.treaties[winner as usize] & TREATY_ALLIANCE != 0 {
+				r.add(labels::REMARKS_WINNING_ALLIANCE, 5);
 			} else {
-				r.add(labels::remarks_losing_alliance, 5);
+				r.add(labels::REMARKS_LOSING_ALLIANCE, 5);
 			}
 			return r;
 		}
 		let alive = in_game(cx, p);
-		if alive && (kind == VictoryScreen::culture || kind == VictoryScreen::diplomatic) {
-			r.add(labels::remarks_peaceful_victory, 10);
+		if alive && (kind == VictoryScreen::CULTURE || kind == VictoryScreen::DIPLOMATIC) {
+			r.add(labels::REMARKS_PEACEFUL_VICTORY, 10);
 			return r;
 		}
-		r.add(labels::remarks_beaten, 10);
+		r.add(labels::REMARKS_BEATEN, 10);
 		if alive {
 			// The pairs' loops count down the kind itself (0x005ceca2,
 			// 0x005cecc7): three of the space race's, four of the
 			// domination's.
-			if kind == VictoryScreen::space_race {
+			if kind == VictoryScreen::SPACE_RACE {
 				for _ in 0..3 {
-					r.add(labels::remarks_space_race, 2);
+					r.add(labels::REMARKS_SPACE_RACE, 2);
 				}
-			} else if kind == VictoryScreen::domination {
+			} else if kind == VictoryScreen::DOMINATION {
 				for _ in 0..4 {
-					r.add(labels::remarks_domination, 2);
+					r.add(labels::REMARKS_DOMINATION, 2);
 				}
 			}
 		} else if i32::from(who.destroyed_by) == sp {
 			for _ in 0..2 {
-				r.add(labels::remarks_eliminated, 4);
+				r.add(labels::REMARKS_ELIMINATED, 4);
 			}
-			if kind == VictoryScreen::diplomatic {
-				r.repeat(labels::remark_needed_no_allies, 8);
+			if kind == VictoryScreen::DIPLOMATIC {
+				r.repeat(labels::REMARK_NEEDED_NO_ALLIES, 8);
 			}
-			if kind == VictoryScreen::culture {
-				r.repeat(labels::remark_assimilated, 8);
+			if kind == VictoryScreen::CULTURE {
+				r.repeat(labels::REMARK_ASSIMILATED, 8);
 			}
-		} else if cx.gs.players[sp as usize].contact[p as usize] & Player::has_contact == 0 {
+		} else if cx.gs.players[sp as usize].contact[p as usize] & Player::HAS_CONTACT == 0 {
 			for _ in 0..2 {
-				r.add(labels::remarks_never_met, 2);
+				r.add(labels::REMARKS_NEVER_MET, 2);
 			}
 		}
 		return r;
 	}
-	if kind == VictoryScreen::retirement {
-		r.add(labels::remarks_retirement, 10);
+	if kind == VictoryScreen::RETIREMENT {
+		r.add(labels::REMARKS_RETIREMENT, 10);
 		if !in_game(cx, p) {
 			let pair = if i32::from(who.destroyed_by) == sp {
-				labels::remarks_retired_killer
+				labels::REMARKS_RETIRED_KILLER
 			} else {
-				labels::remarks_retired_survivor
+				labels::REMARKS_RETIRED_SURVIVOR
 			};
 			for _ in 0..3 {
 				r.add(pair, 2);
@@ -334,12 +334,12 @@ fn remarks_of(cx: &UiCx<'_>, id: WindowId, p: i32) -> Remarks {
 	// the defeat here (0x005ced8a to 0x005ceea3: a diplomatic, a cultural, a
 	// conquest's or a score's), but tests the screen's kind, which is 7 in
 	// every defeat (VictoryScreen::show, 0x005ce830), so they never come.
-	r.add(labels::remarks_defeat, 10);
+	r.add(labels::REMARKS_DEFEAT, 10);
 	if !in_game(cx, p) {
 		let remark = if i32::from(who.destroyed_by) == sp {
-			labels::remark_killed_off
+			labels::REMARK_KILLED_OFF
 		} else {
-			labels::remark_together
+			labels::REMARK_TOGETHER
 		};
 		r.repeat(remark, 4);
 	}
@@ -361,14 +361,14 @@ fn remark_still(screen: &VictoryScreen, reading: u32) -> Option<u32> {
 	let t = i64::from(reading as i32);
 	let next = i64::from(screen.next_change as i32);
 	let last = i64::from(screen.last_change as i32);
-	let fade = i64::from(screen.last_change.wrapping_add(fade_from as u32) as i32);
-	let gone = i64::from(screen.last_change.wrapping_add(gone_at as u32) as i32);
+	let fade = i64::from(screen.last_change.wrapping_add(FADE_FROM as u32) as i32);
+	let gone = i64::from(screen.last_change.wrapping_add(GONE_AT as u32) as i32);
 	if t >= next {
 		// a new remark
 		return None;
 	}
 	let ahead = screen.next_change.wrapping_sub(reading);
-	if ahead == next_after as u32 || ahead == next_after as u32 + 0x200 {
+	if ahead == NEXT_AFTER as u32 || ahead == NEXT_AFTER as u32 + 0x200 {
 		return None;
 	}
 	let mut end = if t > fade {
@@ -411,32 +411,32 @@ impl VictoryScreen {
 		rng.step();
 		if winner == cx.ui.screen_player() {
 			// The screen player's victory, by the end's kind (Game::EndKind).
-			const kinds: [i32; 9] = [
-				VictoryScreen::domination,
-				VictoryScreen::conquest,
-				VictoryScreen::culture,
-				VictoryScreen::diplomatic,
-				VictoryScreen::space_race,
-				VictoryScreen::score,
-				VictoryScreen::retirement,
-				VictoryScreen::wonders,
-				VictoryScreen::victory_points,
+			const KINDS: [i32; 9] = [
+				VictoryScreen::DOMINATION,
+				VictoryScreen::CONQUEST,
+				VictoryScreen::CULTURE,
+				VictoryScreen::DIPLOMATIC,
+				VictoryScreen::SPACE_RACE,
+				VictoryScreen::SCORE,
+				VictoryScreen::RETIREMENT,
+				VictoryScreen::WONDERS,
+				VictoryScreen::VICTORY_POINTS,
 			];
-			if let Some(&k) = kinds.get(kind as u32 as usize) {
+			if let Some(&k) = KINDS.get(kind as u32 as usize) {
 				screen_mut(cx, id).kind = k;
 			}
 		} else {
-			screen_mut(cx, id).kind = if kind == Game::end_retirement {
-				VictoryScreen::retirement
+			screen_mut(cx, id).kind = if kind == Game::END_RETIREMENT {
+				VictoryScreen::RETIREMENT
 			} else {
-				VictoryScreen::defeat
+				VictoryScreen::DEFEAT
 			};
 		}
 		VictoryScreen::set_up(cx, id);
 		let delay = rng.draw(0x200) as u32 & 0xffff;
 		let first = delay
 			.wrapping_add(civ3_core::timer::milliseconds())
-			.wrapping_add(first_after);
+			.wrapping_add(FIRST_AFTER);
 		let s = screen_mut(cx, id);
 		s.next_change = first;
 		s.last_change = first;
@@ -444,7 +444,7 @@ impl VictoryScreen {
 		dispatch::present(cx, id);
 		// Until a click or a key ends it.
 		let round =
-			civ3_window::Round::proven_at(rounds::Proven::victory_screen_show_round.address());
+			civ3_window::Round::proven_at(rounds::Proven::VICTORY_SCREEN_SHOW_ROUND.address());
 		while screen(cx, id).done == 0 {
 			dispatch::refresh(cx, id);
 			dispatch::present(cx, id);
@@ -533,27 +533,27 @@ impl VictoryScreen {
 		// its error, which ends the game. A line past the file's end is
 		// empty, where the original resolves the null line and faults.
 		let entry_of = |cx: &mut UiCx<'_>, reader: &mut TextReader| -> Option<Vec<u8>> {
-			let icons = resolve(cx, str_pedia_icons);
+			let icons = resolve(cx, STR_PEDIA_ICONS);
 			let key = cx.es.temp_str.view().to_vec();
 			if !reader.open(cx.es, Some(&icons), Some(&key)) {
 				return Some(line_or_empty(reader.read_line()));
 			}
-			let icons = resolve(cx, str_pedia_icons);
+			let icons = resolve(cx, STR_PEDIA_ICONS);
 			text_param_string(
 				cx.es,
 				0,
 				&icons,
-				default_text_parameter,
-				default_text_parameter,
+				DEFAULT_TEXT_PARAMETER,
+				DEFAULT_TEXT_PARAMETER,
 			);
 			text_param_string(
 				cx.es,
 				1,
 				&key,
-				default_text_parameter,
-				default_text_parameter,
+				DEFAULT_TEXT_PARAMETER,
+				DEFAULT_TEXT_PARAMETER,
 			);
-			error_message(cx, str_pedia_icons_missing_entry, 1);
+			error_message(cx, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
 			None
 		};
 		let s = screen(cx, id);
@@ -567,21 +567,21 @@ impl VictoryScreen {
 		load(
 			cx,
 			surface,
-			victory_screen_pictures[kind as usize].get(),
+			VICTORY_SCREEN_PICTURES[kind as usize].get(),
 			picture,
 		);
-		load(cx, surface, str_textbubble_top, top);
-		load(cx, surface, str_textbubble_bot, bottom);
-		load(cx, surface, str_textbubble_mid, middle);
+		load(cx, surface, STR_TEXTBUBBLE_TOP, top);
+		load(cx, surface, STR_TEXTBUBBLE_BOT, bottom);
+		load(cx, surface, STR_TEXTBUBBLE_MID, middle);
 		let s = screen_mut(cx, id);
 		s.leaders = [-1; 8];
 		s.leader_count = 0;
 		// The leaders but the barbarians': the screen player's in place 0,
 		// the others in turn, the winner in place 1 of a defeat's.
 		let mut next = 1i32;
-		for k in 1..Player::count as i32 {
+		for k in 1..Player::COUNT as i32 {
 			let winner = screen(cx, id).winner;
-			if next >= VictoryScreen::leader_slots as i32 && k >= winner {
+			if next >= VictoryScreen::LEADER_SLOTS as i32 && k >= winner {
 				break;
 			}
 			if k > cx.gs.game.last_player {
@@ -592,12 +592,12 @@ impl VictoryScreen {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let allied = k != w
 				&& alliances
-				&& cx.gs.players[w as usize].treaties[k as usize] & treaty_alliance != 0;
+				&& cx.gs.players[w as usize].treaties[k as usize] & TREATY_ALLIANCE != 0;
 			let key = if sp == k {
 				slot = 0;
 				mood_key(kind, true, true, allied)
 			} else {
-				if kind == VictoryScreen::defeat || (kind == VictoryScreen::retirement && w != sp) {
+				if kind == VictoryScreen::DEFEAT || (kind == VictoryScreen::RETIREMENT && w != sp) {
 					if k == w {
 						slot = 1;
 					} else if k < w {
@@ -613,12 +613,12 @@ impl VictoryScreen {
 			cx.es.temp_str.append(&civilopedia);
 			let path = entry_of(cx, reader).unwrap_or_default();
 			if slot != 0 {
-				if slot >= VictoryScreen::leader_slots as i32 {
+				if slot >= VictoryScreen::LEADER_SLOTS as i32 {
 					continue;
 				}
 				next += 1;
 			}
-			if slot >= VictoryScreen::leader_slots as i32 {
+			if slot >= VictoryScreen::LEADER_SLOTS as i32 {
 				continue;
 			}
 			let s = screen_mut(cx, id);
@@ -627,10 +627,10 @@ impl VictoryScreen {
 			let sprite = s.leader_pictures[slot as usize];
 			load(cx, surface, &path, sprite);
 		}
-		if screen(cx, id).kind == VictoryScreen::culture {
+		if screen(cx, id).kind == VictoryScreen::CULTURE {
 			// The winner's civilization's icon, keyed, over the leaders.
 			cx.es.temp_str.data_mut()[0] = 0;
-			cx.es.temp_str.append(str_loved_);
+			cx.es.temp_str.append(STR_LOVED);
 			let winner = screen(cx, id).winner;
 			let race = cx.gs.players[winner as usize].race;
 			let civilopedia = civilopedia_of(cx, race);
@@ -675,7 +675,7 @@ impl VictoryScreen {
 		crate::advisor_text::set_font(cx, at, font);
 		draw_at(cx, id, picture, left, top);
 		let kind = screen(cx, id).kind;
-		for k in 0..VictoryScreen::leader_slots {
+		for k in 0..VictoryScreen::LEADER_SLOTS {
 			let s = screen(cx, id);
 			let p = s.leaders[k as usize];
 			if p <= -1 {
@@ -689,10 +689,10 @@ impl VictoryScreen {
 				leader_x(kind, k) + left,
 				leader_y(kind, k) + top,
 			);
-			if kind == VictoryScreen::culture && k > 0 && in_game(cx, p) {
+			if kind == VictoryScreen::CULTURE && k > 0 && in_game(cx, p) {
 				let (x, y) = (
-					leader_x(VictoryScreen::culture, k) + left,
-					leader_y(VictoryScreen::culture, k) + top,
+					leader_x(VictoryScreen::CULTURE, k) + left,
+					leader_y(VictoryScreen::CULTURE, k) + top,
 				);
 				draw_at(cx, id, loved, x, y);
 			}
@@ -725,7 +725,7 @@ impl VictoryScreen {
 			s.remark.data_mut()[0] = 0;
 			s.next_change = late
 				.wrapping_add(now as u32)
-				.wrapping_add(next_after as u32);
+				.wrapping_add(NEXT_AFTER as u32);
 			let speaker_player = s.leaders[s.speaker as usize];
 			let r = remarks_of(cx, id, speaker_player);
 			let n = r.n;
@@ -744,7 +744,7 @@ impl VictoryScreen {
 				)
 			};
 			let top_width = cx.es.sprites[bubble_top.0].width;
-			Surface::wrap(cx, at, Some(&remark), top_width - 2 * margin, None, None);
+			Surface::wrap(cx, at, Some(&remark), top_width - 2 * MARGIN, None, None);
 			// The bubble over the speaker, centred on its place, but not
 			// above the screen's top.
 			let lines = at.get(cx).lines as i32;
@@ -759,32 +759,32 @@ impl VictoryScreen {
 			s.bubble_y = if y < 0 { 0 } else { y };
 			s.bubble_x = x;
 			bubble(cx, id, |cx, sprite, x, y| draw_at(cx, id, sprite, x, y));
-			play_sound_effect(&mut cx.rules(), remark_sound);
+			play_sound_effect(&mut cx.rules(), REMARK_SOUND);
 			draw_remark(cx, id);
-		} else if now > last_change.wrapping_add(fade_from as u32) as i32 {
-			if now < last_change.wrapping_add(gone_at as u32) as i32 {
+		} else if now > last_change.wrapping_add(FADE_FROM as u32) as i32 {
+			if now < last_change.wrapping_add(GONE_AT as u32) as i32 {
 				// The bubble fades out, and its text from its colour toward
 				// the background's while the bubble's share is above a half.
 				let faded =
-					(f64::from(now - last_change as i32 - fade_from) * f64::from(fade_a_ms)) as f32;
+					(f64::from(now - last_change as i32 - FADE_FROM) * f64::from(FADE_A_MS)) as f32;
 				let tint = ((1.0 - f64::from(faded)) as f32).to_bits();
 				bubble(cx, id, |cx, sprite, x, y| {
 					draw_tinted(cx, id, sprite, x, y, tint)
 				});
 				if f64::from(faded) < 0.5 {
-					let r = ftol(f64::from(faded) * f64::from(red)) as u32 & 0xff;
-					let g = ftol(f64::from(faded) * f64::from(green)) as u32 & 0xff;
-					let b = ftol(f64::from(faded) * f64::from(blue)) as u32 & 0xff;
+					let r = ftol(f64::from(faded) * f64::from(RED)) as u32 & 0xff;
+					let g = ftol(f64::from(faded) * f64::from(GREEN)) as u32 & 0xff;
+					let b = ftol(f64::from(faded) * f64::from(BLUE)) as u32 & 0xff;
 					// An RGB colour (bit 31) of the display's format.
 					let colour = if civ3_jgl::graphsy::is_rgb565() == 1 {
 						((r >> 3 | 0xfff0_0000) << 6 | g >> 2) << 5 | b >> 3
 					} else {
 						((r >> 3 | 0xffe0_0000) << 5 | g >> 3) << 5 | b >> 3
 					};
-					at.get(cx).set_style0(colour, no_shadow, 2, 2);
+					at.get(cx).set_style0(colour, NO_SHADOW, 2, 2);
 					draw_remark(cx, id);
 					civ3_jgl::graphsy::is_rgb565();
-					at.get(cx).set_style0(default_colour, no_shadow, 2, 2);
+					at.get(cx).set_style0(DEFAULT_COLOUR, NO_SHADOW, 2, 2);
 				}
 			}
 		} else if now > last_change as i32 {
@@ -792,12 +792,12 @@ impl VictoryScreen {
 			draw_remark(cx, id);
 		}
 		let hovered = screen(cx, id).hovered;
-		let r#box = cx.ui.exit_x_sprites[if hovered == VictoryScreen::close_box {
+		let r#box = cx.ui.exit_x_sprites[if hovered == VictoryScreen::CLOSE_BOX {
 			1
 		} else {
 			0
 		}];
-		draw_at(cx, id, Held(r#box), left + close_x, top + close_y);
+		draw_at(cx, id, Held(r#box), left + CLOSE_X, top + CLOSE_Y);
 	}
 }
 

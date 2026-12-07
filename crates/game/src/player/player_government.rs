@@ -3,7 +3,7 @@
 //! government with its cities' resettlement, war weariness, and the golden
 //! and scientific ages with the cities' and units' upkeep of a turn.
 
-use civ3_base::literals::source::str_change_government;
+use civ3_base::literals::source::STR_CHANGE_GOVERNMENT;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -15,51 +15,51 @@ use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::player::player_queries::{knows, owner_seen_by};
 use crate::replay::Replay;
-use crate::source_literals::str_summary_golden_age;
+use crate::source_literals::STR_SUMMARY_GOLDEN_AGE;
 use crate::state::{Cx, GameState, find_city, game, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
-const str_revolution: &[u8] = b"REVOLUTION";
-const str_summary_end_science_age: &[u8] = b"SUMMARY_END_SCIENCE_AGE";
-const str_summary_science_age: &[u8] = b"SUMMARY_SCIENCE_AGE";
+const STR_REVOLUTION: &[u8] = b"REVOLUTION";
+const STR_SUMMARY_END_SCIENCE_AGE: &[u8] = b"SUMMARY_END_SCIENCE_AGE";
+const STR_SUMMARY_SCIENCE_AGE: &[u8] = b"SUMMARY_SCIENCE_AGE";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The civilizations' trait whose revolutions are of the least anarchy
 // [guess: religious], and its turns; the draws of the rest, and the most
 // that its cities over the optimal number add.
-const trait_short_anarchy: i32 = 4;
-const least_anarchy: i32 = 2;
-const most_for_cities: i32 = 3;
-const anarchy_draw: u32 = 3;
+const TRAIT_SHORT_ANARCHY: i32 = 4;
+const LEAST_ANARCHY: i32 = 2;
+const MOST_FOR_CITIES: i32 = 3;
+const ANARCHY_DRAW: u32 = 3;
 // A city's sizes of the resettlement's levels.
-const resettle_large: i32 = 3;
-const resettle_medium: i32 = 2;
-const resettle_small: i32 = 1;
+const RESETTLE_LARGE: i32 = 3;
+const RESETTLE_MEDIUM: i32 = 2;
+const RESETTLE_SMALL: i32 = 1;
 // The popup's flags of the choice of a government.
-const popup_flags_government: u32 = 0x40;
+const POPUP_FLAGS_GOVERNMENT: u32 = 0x40;
 // The network's pending message (the mp object's 0x2064 on), of a person's
 // choice of a government.
-const pending_choose_government: u32 = 2;
+const PENDING_CHOOSE_GOVERNMENT: u32 = 2;
 // A player's relation that adds to the war weariness [guess: the war's
 // losses of a turn], the weariness below which it does not fall in a war,
 // and a mobilized player's [guess: mobilization's value].
-const relation_weariness: usize = 14;
-const weariness_floor: i32 = 30;
-const mobilized: i32 = 1;
+const RELATION_WEARINESS: usize = 14;
+const WEARINESS_FLOOR: i32 = 30;
+const MOBILIZED: i32 = 1;
 // Treaties of others with whom a war is shared [guess: a military alliance
 // and a mutual protection pact].
-const treaty_1: u32 = 1;
-const treaty_4: u32 = 4;
+const TREATY_1: u32 = 1;
+const TREATY_4: u32 = 4;
 // The war declared on the invader's behalf: the reason's offset of the
 // player for whom.
-const war_reason_offset: i32 = 2;
+const WAR_REASON_OFFSET: i32 = 2;
 // A scientific age's turns, the replay's event of a golden age.
-const science_age_turns: i32 = 20;
-const replay_golden_age: u8 = 0xe;
+const SCIENCE_AGE_TURNS: i32 = 20;
+const REPLAY_GOLDEN_AGE: u8 = 0xe;
 
 fn popup_flag(gs: &GameState) -> u32 {
 	if is_multiplayer(gs) {
-		Popup::not_now
+		Popup::NOT_NOW
 	} else {
 		0
 	}
@@ -84,7 +84,7 @@ fn each_city(cx: &mut Cx<'_>, id: i32, mut f: impl FnMut(&mut Cx<'_>, CityRef)) 
 }
 
 fn summary(cx: &mut Cx<'_>, key: &[u8]) {
-	cx.ui.notice(cx.gs, cx.es, key, NoticeAction::none);
+	cx.ui.notice(cx.gs, cx.es, key, NoticeAction::None);
 }
 
 /// The territory of a place, as the original inlines tile_at's index.
@@ -103,7 +103,7 @@ fn military(gs: &mut GameState, u: UnitRef) -> bool {
 		return true;
 	}
 	let t = scenario::unit_type(gs, gs.units[u].r#type);
-	if t.bombard_strength > 0 && !Unit::has_ability(gs, u, UnitType::cruise_missile as i32) {
+	if t.bombard_strength > 0 && !Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32) {
 		return true;
 	}
 	Unit::has_military_ability(gs, u)
@@ -117,14 +117,14 @@ impl City {
 		let size = cx.gs.cities[city].population.size;
 		let level_max = |k: usize| cx.gs.scenario.rules.city_level_max_size[k];
 		let most = if size > level_max(1) {
-			resettle_large
+			RESETTLE_LARGE
 		} else if size > level_max(0) {
-			resettle_medium
+			RESETTLE_MEDIUM
 		} else {
-			resettle_small
+			RESETTLE_SMALL
 		};
 		let mut lose = most;
-		while lose >= resettle_small {
+		while lose >= RESETTLE_SMALL {
 			if size > lose {
 				City::remove_population(cx, city, lose, -1, false);
 				return;
@@ -159,7 +159,7 @@ impl Player {
 	/// which no one knows, rules one out). In a network game the network
 	/// asks instead.
 	pub fn choose_government(cx: &mut Cx<'_>, player: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		choose_government(cx, &mut popup, player);
 		popup.release(cx);
 	}
@@ -167,7 +167,7 @@ impl Player {
 	/// A revolution into anarchy, of the turns anarchy_length gives; one of
 	/// a turn or none chooses at once.
 	pub fn start_revolution(cx: &mut Cx<'_>, player: i32) {
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		start_revolution(cx, &mut popup, player);
 		popup.release(cx);
 	}
@@ -178,7 +178,7 @@ impl Player {
 	pub fn war_weariness(gs: &mut GameState, player: i32) -> i32 {
 		let p = &gs.players[player as usize];
 		let (mut sum, mut count) = (0, 0);
-		for q in 1..Player::count as usize {
+		for q in 1..Player::COUNT as usize {
 			if !game::player_in_game(gs, gs.players[q].id) || p.contact[q] & 1 == 0 {
 				continue;
 			}
@@ -200,22 +200,22 @@ impl Player {
 	/// player declare war.
 	pub fn update_war_weariness(cx: &mut Cx<'_>, player: i32) {
 		let pl = player as usize;
-		for q in 1..Player::count as usize {
+		for q in 1..Player::COUNT as usize {
 			if !game::player_in_game(cx.gs, cx.gs.players[q].id) {
 				continue;
 			}
 			let p = &mut cx.gs.players[pl];
 			if p.at_war[q] == 0 {
-				if p.mobilized != mobilized && p.unknown_cb0[q] > 0 {
+				if p.mobilized != MOBILIZED && p.unknown_cb0[q] > 0 {
 					p.unknown_cb0[q] = (p.unknown_cb0[q] * 19) / 20;
 				}
 				continue;
 			}
 			let (mut theirs_entered, mut ours_seen) = (false, false);
 			let mut weariness = p.unknown_cb0[q];
-			weariness += p.relations[q][relation_weariness];
+			weariness += p.relations[q][RELATION_WEARINESS];
 			let id = p.id;
-			let other = cx.gs.players[q].relations[id as usize][relation_weariness];
+			let other = cx.gs.players[q].relations[id as usize][RELATION_WEARINESS];
 			weariness += other;
 			let mut i = 0;
 			while i <= cx.gs.unit_list.last {
@@ -244,11 +244,11 @@ impl Player {
 			}
 			if theirs_entered {
 				weariness += 1;
-			} else if !ours_seen && weariness > weariness_floor {
+			} else if !ours_seen && weariness > WEARINESS_FLOOR {
 				weariness -= 1;
 			}
 			let p = &mut cx.gs.players[pl];
-			if p.mobilized == mobilized {
+			if p.mobilized == MOBILIZED {
 				weariness += 1;
 			}
 			p.unknown_cb0[q] = weariness;
@@ -273,20 +273,20 @@ impl Player {
 			if invader <= 0 || cx.gs.players[pl].at_war[invader as usize] == 0 {
 				continue;
 			}
-			for r in 1..Player::count as i32 {
+			for r in 1..Player::COUNT as i32 {
 				let ally_id = cx.gs.players[r as usize].id;
 				let id = id_of(cx.gs, player);
 				if r == id || r == invader || !game::player_in_game(cx.gs, ally_id) {
 					continue;
 				}
 				let treaty = cx.gs.players[pl].treaties[r as usize];
-				if treaty & treaty_4 == 0 && treaty & treaty_1 == 0 {
+				if treaty & TREATY_4 == 0 && treaty & TREATY_1 == 0 {
 					continue;
 				}
 				if cx.gs.players[r as usize].at_war[invader as usize] != 0 {
 					continue;
 				}
-				Player::declare_war(cx, r, invader, id + war_reason_offset);
+				Player::declare_war(cx, r, invader, id + WAR_REASON_OFFSET);
 			}
 		}
 	}
@@ -307,14 +307,14 @@ impl Player {
 			City::recompute_yields_and_happiness(cx.gs, city)
 		});
 		if id_of(cx.gs, player) == cx.ui.screen_player() {
-			summary(cx, str_summary_golden_age);
+			summary(cx, STR_SUMMARY_GOLDEN_AGE);
 		}
 		let capital = find_city(cx.gs, cx.gs.players[player as usize].capital);
 		if let Some(capital) = capital {
 			let c = &cx.gs.cities[capital];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
 			let id = id_of(cx.gs, player);
-			Replay::add(cx.gs, replay_golden_age, i32::from(id as u8), x, y, None, 0);
+			Replay::add(cx.gs, REPLAY_GOLDEN_AGE, i32::from(id as u8), x, y, None, 0);
 		}
 	}
 
@@ -328,9 +328,9 @@ impl Player {
 			return;
 		}
 		p.age_flags |= 1;
-		p.science_age_end = turn + science_age_turns;
+		p.science_age_end = turn + SCIENCE_AGE_TURNS;
 		if p.id == cx.ui.screen_player() {
-			summary(cx, str_summary_science_age);
+			summary(cx, STR_SUMMARY_SCIENCE_AGE);
 		}
 	}
 
@@ -348,7 +348,7 @@ impl Player {
 		let age = p.age_flags & 1 != 0;
 		if !age || turn > p.science_age_end {
 			if age && p.id == cx.ui.screen_player() {
-				summary(cx, str_summary_end_science_age);
+				summary(cx, STR_SUMMARY_END_SCIENCE_AGE);
 			}
 			let p = &mut cx.gs.players[player as usize];
 			p.age_flags &= !1;
@@ -372,19 +372,19 @@ impl Player {
 /// quotient is at most 3 and reads the city count again for the second.
 pub fn anarchy_length(gs: &mut GameState, id: i32) -> i32 {
 	let race = player(gs, id as u32).race;
-	if scenario::civilization(gs, race).has_trait(trait_short_anarchy) as u8 != 0 {
-		return least_anarchy;
+	if scenario::civilization(gs, race).has_trait(TRAIT_SHORT_ANARCHY) as u8 != 0 {
+		return LEAST_ANARCHY;
 	}
-	let mut turns = (gs.game.random.draw(anarchy_draw) & 0xFFFF) + least_anarchy;
-	turns += gs.game.random.draw(anarchy_draw) & 0xFFFF;
+	let mut turns = (gs.game.random.draw(ANARCHY_DRAW) & 0xFFFF) + LEAST_ANARCHY;
+	turns += gs.game.random.draw(ANARCHY_DRAW) & 0xFFFF;
 	let for_cities = |gs: &mut GameState| {
 		let count = player(gs, id as u32).city_count;
 		let optimal = Player::optimal_city_count(gs, id);
 		checked_div(count * 3, optimal, "player_anarchy_length")
 	};
 	let mut extra = for_cities(gs);
-	if extra > most_for_cities {
-		extra = most_for_cities;
+	if extra > MOST_FOR_CITIES {
+		extra = MOST_FOR_CITIES;
 	} else {
 		extra = for_cities(gs);
 	}
@@ -415,13 +415,13 @@ fn choose_government(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	}
 	if is_multiplayer(cx.gs) {
 		let deferred_owner = &mut cx.gs.mp_object;
-		deferred_owner.deferred_popup = pending_choose_government;
+		deferred_owner.deferred_popup = PENDING_CHOOSE_GOVERNMENT;
 		for k in 1..5 {
-			deferred_owner.deferred_args[k - 1] = none as i32;
+			deferred_owner.deferred_args[k - 1] = NONE as i32;
 		}
 		return;
 	}
-	popup.text(cx, str_change_government, -1, None, popup_flags_government);
+	popup.text(cx, STR_CHANGE_GOVERNMENT, -1, None, POPUP_FLAGS_GOVERNMENT);
 	let mut choices = 0;
 	let mut g = 0;
 	while g < cx.gs.scenario.government_count {
@@ -472,8 +472,8 @@ fn start_revolution(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		return;
 	}
 	let name = scenario::government(cx.gs, old).name.view().to_vec();
-	text_param_string(cx.es, 0, &name, none as i32, none as i32);
+	text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 	let flag = popup_flag(cx.gs);
-	popup.text(cx, str_revolution, -1, None, flag);
+	popup.text(cx, STR_REVOLUTION, -1, None, flag);
 	popup.show(cx);
 }

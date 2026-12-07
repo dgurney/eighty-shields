@@ -29,8 +29,8 @@ use crate::text_field_group::TextFieldGroupState;
 // carets): after "^^" a line on its own, which is wrapped, and a lone "^"
 // an empty line of a line's height; the others (plain, and after one "^")
 // run on with the lines before them.
-const line_wrapped: u32 = 2;
-const line_blank: u32 = 3;
+const LINE_WRAPPED: u32 = 2;
+const LINE_BLANK: u32 = 3;
 
 /// The surface the popup draws its text on: its frame's.
 fn drawing_frame(cx: &mut UiCx<'_>, id: WindowId) -> SurfaceAt {
@@ -90,7 +90,7 @@ fn place_in_owner(cx: &mut UiCx<'_>, id: WindowId, height: i32, spacing: i32) {
 		(p.owner_x, p.owner_y)
 	};
 	Popup::set_position(cx, id, x, y);
-	choices_part(cx, id).flags |= ListBoxBase::fixed_height | ListBoxBase::fixed_width;
+	choices_part(cx, id).flags |= ListBoxBase::FIXED_HEIGHT | ListBoxBase::FIXED_WIDTH;
 }
 
 fn jgl_set_scale(cx: &mut UiCx<'_>, x: u32, y: u32, divisor: u32) {
@@ -136,10 +136,10 @@ impl Popup {
 		{
 			let p = popup(cx, id);
 			p.unknown_1f88 = p.script_button_count;
-			if flags & Popup::cancel != 0 {
+			if flags & Popup::CANCEL != 0 {
 				p.unknown_1f88 += 1;
 			}
-			if flags & (Popup::no_ok | Popup::hidden) == 0 {
+			if flags & (Popup::NO_OK | Popup::HIDDEN) == 0 {
 				p.unknown_1f88 += 1;
 			}
 		}
@@ -154,7 +154,7 @@ impl Popup {
 		if p.owner.is_some() {
 			p.button_bottom = 0;
 			p.button_gap = p.text_flags[1] as i32;
-		} else if flags & Popup::big == 0 && has_jgl && wide {
+		} else if flags & Popup::BIG == 0 && has_jgl && wide {
 			p.button_bottom = (p.text_flags[0] as i32 * 3) / 2;
 			p.button_gap = (p.text_flags[1] as i32 * 3) / 2;
 		} else {
@@ -287,25 +287,25 @@ impl Popup {
 		let preset = popup(cx, id).preset;
 		match cx.ui.windows.part::<PopupChoices>(choices).kind {
 			u32::MAX => {}
-			PopupChoices::check_kind => {
+			PopupChoices::CHECK_KIND => {
 				CheckBoxState::of_mut(&mut cx.ui.windows, choices).on_choose =
-					Some(CheckBoxChoose::popup_answer_checked);
+					Some(CheckBoxChoose::PopupAnswerChecked);
 			}
-			PopupChoices::list_kind => {
+			PopupChoices::LIST_KIND => {
 				if preset != -1 {
 					ListBox::select(cx, choices, preset);
 				} else {
 					ListBox::select_row(cx, choices, 0, 1);
 				}
 				cx.ui.windows.part_mut::<ListBox>(choices).on_chosen =
-					Some(ListBoxChosen::popup_answer_chosen);
+					Some(ListBoxChosen::PopupAnswerChosen);
 			}
-			PopupChoices::text_kind => {
+			PopupChoices::TEXT_KIND => {
 				if preset != -1 {
 					TextFieldGroupState::set_limits(cx, choices, preset as u32);
 				}
 			}
-			PopupChoices::grid_kind => {
+			PopupChoices::GRID_KIND => {
 				let (handlers, scale) = {
 					let p = popup(cx, id);
 					(p.unknown_2038, p.unknown_1fdc)
@@ -324,7 +324,7 @@ impl Popup {
 					cx.ui.windows.part_mut::<ListBoxBase>(choices).selected = 0;
 				}
 				RadioListState::of_mut(&mut cx.ui.windows, choices).on_choice =
-					Some(RadioListChoice::popup_answer_choice);
+					Some(RadioListChoice::PopupAnswerChoice);
 			}
 		}
 
@@ -343,8 +343,8 @@ impl Popup {
 		popup(cx, id).unknown_1fac[0] = 0;
 		let grow = |cx: &mut UiCx<'_>, h: i32| popup(cx, id).unknown_1fac[0] += h;
 		let kind = line_kind(cx, &lines);
-		if kind == line_blank || kind == line_wrapped {
-			let h = if kind == line_blank {
+		if kind == LINE_BLANK || kind == LINE_WRAPPED {
+			let h = if kind == LINE_BLANK {
 				Surface::line_height(cx, frame) as i32
 			} else {
 				let name = line_name(cx, &lines);
@@ -378,8 +378,8 @@ impl Popup {
 			}
 			let ended = Surface::end_text_measure(cx, frame) as i32;
 			grow(cx, ended);
-			if k == line_wrapped || k == line_blank {
-				let h = if k == line_wrapped {
+			if k == LINE_WRAPPED || k == LINE_BLANK {
+				let h = if k == LINE_WRAPPED {
 					Surface::wrap(cx, own, text.as_deref(), width, None, None) as i32
 				} else {
 					Surface::line_height(cx, frame) as i32
@@ -418,7 +418,7 @@ impl Popup {
 			}
 		}
 		crate::dispatch::layout_buttons(cx, id);
-		if popup(cx, id).flags & Popup::hidden != 0 {
+		if popup(cx, id).flags & Popup::HIDDEN != 0 {
 			popup(cx, id).button_height = 0;
 		}
 

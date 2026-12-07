@@ -14,8 +14,8 @@ use crate::unit::animation_queue as mp;
 use crate::unit::unit_life::unit_set_moving;
 use crate::unit::{Unit, UnitRef};
 
-const walk: i32 = Animation::idle;
-const fortify: i32 = Animation::fortify;
+const WALK: i32 = Animation::IDLE;
+const FORTIFY: i32 = Animation::FORTIFY;
 
 fn play(cx: &mut Cx<'_>, u: UnitRef, kind: i32) {
 	cx.ui.play_unit(cx.gs, cx.es, u, kind, false);
@@ -50,14 +50,14 @@ fn pixel_y(y: i32) -> i32 {
 fn queue_fortify(gs: &mut GameState, u: UnitRef, flag_b: u8) {
 	let now = civ3_core::timer::milliseconds();
 	let id = gs.units[u].id;
-	mp::queue_animation(gs, id, fortify, -1, now, !0, !0, !0, flag_b);
+	mp::queue_animation(gs, id, FORTIFY, -1, now, !0, !0, !0, flag_b);
 }
 
 impl Fighter {
 	/// Battle animations: units turned a step at a time toward their
 	/// battle's facing (0x004a51e0).
 	pub fn animate_turn(cx: &mut Cx<'_>, first: UnitRef, second: Option<UnitRef>, direction: i32) {
-		let ship = |gs: &GameState, u: UnitRef| class_of(gs, u) == UnitType::sea;
+		let ship = |gs: &GameState, u: UnitRef| class_of(gs, u) == UnitType::SEA;
 		let wrapped = |d: i32, by: i32, back: i32| if d + by <= 8 { d + by } else { d + back };
 		let first_to = if ship(cx.gs, first) {
 			wrapped(direction, 6, -2)
@@ -129,8 +129,8 @@ impl Fighter {
 			let f = &cx.gs.scenario.fighter;
 			(f.attack_direction, f.defence_direction)
 		};
-		if type_has(cx.gs, attacker, UnitType::rotate_before_attack) {
-			if type_has(cx.gs, defender, UnitType::rotate_before_attack) {
+		if type_has(cx.gs, attacker, UnitType::ROTATE_BEFORE_ATTACK) {
+			if type_has(cx.gs, defender, UnitType::ROTATE_BEFORE_ATTACK) {
 				Fighter::animate_turn(cx, attacker, Some(defender), attack_direction);
 			} else {
 				cx.gs.units[defender].animation.direction = defence_direction;
@@ -138,7 +138,7 @@ impl Fighter {
 			}
 		} else {
 			cx.gs.units[attacker].animation.direction = attack_direction;
-			if type_has(cx.gs, defender, UnitType::rotate_before_attack) {
+			if type_has(cx.gs, defender, UnitType::ROTATE_BEFORE_ATTACK) {
 				let defence_direction = cx.gs.scenario.fighter.defence_direction;
 				Fighter::animate_turn(cx, defender, None, defence_direction);
 			} else {
@@ -146,17 +146,17 @@ impl Fighter {
 					cx.gs.scenario.fighter.defence_direction;
 			}
 		}
-		if class_of(cx.gs, attacker) == UnitType::sea
-			|| class_of(cx.gs, defender) == UnitType::sea
-			|| cx.gs.units[defender].state == Unit::fortified
-			|| !art_has(cx, defender, fortify)
+		if class_of(cx.gs, attacker) == UnitType::SEA
+			|| class_of(cx.gs, defender) == UnitType::SEA
+			|| cx.gs.units[defender].state == Unit::FORTIFIED
+			|| !art_has(cx, defender, FORTIFY)
 		{
 			return;
 		}
 		if is_multiplayer(cx.gs) {
 			return queue_fortify(cx.gs, defender, 0);
 		}
-		play(cx, defender, fortify);
+		play(cx, defender, FORTIFY);
 	}
 
 	/// The attacker advanced halfway toward the defender's tile
@@ -173,7 +173,7 @@ impl Fighter {
 		{
 			let a = &mut cx.gs.units[attacker].animation;
 			a.set_target(x, y);
-			a.queued_kind = walk;
+			a.queued_kind = WALK;
 			a.direction = attack_direction;
 		}
 		if !Fighter::shows_battle(cx, attacker, defender, true) {
@@ -182,12 +182,12 @@ impl Fighter {
 			return;
 		}
 		unit_set_moving(cx, attacker, 1);
-		if cx.gs.units[defender].state != Unit::fortified && art_has(cx, defender, fortify) {
+		if cx.gs.units[defender].state != Unit::FORTIFIED && art_has(cx, defender, FORTIFY) {
 			if is_multiplayer(cx.gs) {
 				queue_fortify(cx.gs, defender, 1);
 			} else {
-				play(cx, defender, fortify);
-				cx.gs.units[defender].animation.queued_kind = walk;
+				play(cx, defender, FORTIFY);
+				cx.gs.units[defender].animation.queued_kind = WALK;
 			}
 		}
 		while !complete(cx.gs, attacker) {
@@ -200,8 +200,8 @@ impl Fighter {
 	/// have ranged attacks and the attacker may not retreat, else the
 	/// attacker's advance (0x004a8240).
 	pub fn animate_start(cx: &mut Cx<'_>, attacker: UnitRef, defender: UnitRef) {
-		if Unit::has_ability(cx.gs, attacker, UnitType::ranged_attack_animations as i32)
-			&& Unit::has_ability(cx.gs, defender, UnitType::ranged_attack_animations as i32)
+		if Unit::has_ability(cx.gs, attacker, UnitType::RANGED_ATTACK_ANIMATIONS as i32)
+			&& Unit::has_ability(cx.gs, defender, UnitType::RANGED_ATTACK_ANIMATIONS as i32)
 			&& cx.gs.scenario.fighter.attacker_may_retreat == 0
 		{
 			let attack_direction = cx.gs.scenario.fighter.attack_direction;
@@ -223,15 +223,15 @@ impl Fighter {
 			kind == 3 || kind == 4 || kind == 5
 		};
 		if !fighting(cx.gs, defender) {
-			cx.gs.units[defender].animation.queued_kind = Animation::attack;
+			cx.gs.units[defender].animation.queued_kind = Animation::ATTACK;
 		}
 		if !fighting(cx.gs, attacker) {
-			cx.gs.units[attacker].animation.queued_kind = fortify;
+			cx.gs.units[attacker].animation.queued_kind = FORTIFY;
 		}
 		if !is_multiplayer(cx.gs) {
 			cx.ui.wait(cx.gs, cx.es, 650, false);
 		}
-		cx.gs.units[attacker].animation.queued_kind = Animation::attack;
+		cx.gs.units[attacker].animation.queued_kind = Animation::ATTACK;
 	}
 
 	/// The attacker walked back to its own tile (0x004a4b30).
@@ -255,7 +255,7 @@ impl Fighter {
 			cx.ui.run_animations(cx.gs, cx.es);
 			return;
 		}
-		cx.gs.units[u].animation.queued_kind = walk;
+		cx.gs.units[u].animation.queued_kind = WALK;
 		unit_set_moving(cx, u, 1);
 		while !complete(cx.gs, u) {
 			cx.ui.run_animations(cx.gs, cx.es);
@@ -275,7 +275,7 @@ impl Unit {
 		cx.ui.set_animating(true);
 		let army = Unit::army_type(cx.gs, u);
 		let rotates = |gs: &GameState, t: i32| {
-			scenario::unit_type(gs, t).has_ability(UnitType::rotate_before_attack as i32)
+			scenario::unit_type(gs, t).has_ability(UnitType::ROTATE_BEFORE_ATTACK as i32)
 		};
 		let own = cx.gs.units[u].r#type;
 		let turns = if army != -1 {
@@ -288,11 +288,11 @@ impl Unit {
 		} else {
 			cx.gs.units[u].animation.direction = direction;
 		}
-		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != UnitType::sea {
-			play(cx, u, fortify);
+		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != UnitType::SEA {
+			play(cx, u, FORTIFY);
 		}
-		play(cx, u, Animation::attack);
-		cx.gs.units[u].animation.queued_kind = Animation::idle;
+		play(cx, u, Animation::ATTACK);
+		cx.gs.units[u].animation.queued_kind = Animation::IDLE;
 		cx.ui.run_animations(cx.gs, cx.es);
 		cx.ui.set_animating(false);
 	}
@@ -301,7 +301,7 @@ impl Unit {
 	/// fortifying where nothing of it is queued (0x005cd490).
 	pub fn set_network_ready(gs: &mut GameState, unit: UnitRef, ready: bool) {
 		gs.units[unit].network_ready = u8::from(ready);
-		if !ready || gs.units[unit].state != Unit::fortified || is_multiplayer(gs) as u8 == 0 {
+		if !ready || gs.units[unit].state != Unit::FORTIFIED || is_multiplayer(gs) as u8 == 0 {
 			return;
 		}
 		let id = gs.units[unit].id;
@@ -309,6 +309,6 @@ impl Unit {
 			return;
 		}
 		let now = civ3_core::timer::milliseconds();
-		mp::queue_animation(gs, id, fortify, -1, now, !0, !0, !0, 0);
+		mp::queue_animation(gs, id, FORTIFY, -1, now, !0, !0, !0, 0);
 	}
 }

@@ -92,10 +92,10 @@ pub(crate) fn scroll_to(cx: &mut UiCx<'_>, id: WindowId, top: i32) {
 pub(crate) fn scroll_ranges(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
 	let part = cx.ui.windows.part::<ListBoxBase>(id);
 	let (count, column_rows, columns) = (part.rows.list.count, part.column_rows, part.columns);
-	if flags & ListBox::scrolls_down != 0 {
+	if flags & ListBox::SCROLLS_DOWN != 0 {
 		Window::scroll_v_range(cx, id, 0, count - 1);
 		Window::scroll_v_page(cx, id, column_rows - 1);
-	} else if flags & ListBox::scrolls_across != 0 {
+	} else if flags & ListBox::SCROLLS_ACROSS != 0 {
 		Window::scroll_h_range(
 			cx,
 			id,
@@ -118,13 +118,13 @@ pub(crate) fn set_part_font(cx: &mut UiCx<'_>, id: WindowId) {
 /// destructor write them.
 fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	let (window, list_box) = cx.ui.windows.window_and_part_mut::<ListBox>(id);
-	window.vtable = civ3_base::vtable!(list_box_form_vtable);
+	window.vtable = civ3_base::vtable!(LIST_BOX_FORM_VTABLE);
 	list_box.form.surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(list_box_surface_vtable),
+		vtable: civ3_base::vtable!(LIST_BOX_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
-	list_box.part.vtable = civ3_base::vtable!(list_box_part_vtable);
-	list_box.vtable = civ3_base::vtable!(list_box_vtable);
+	list_box.part.vtable = civ3_base::vtable!(LIST_BOX_PART_VTABLE);
+	list_box.vtable = civ3_base::vtable!(LIST_BOX_VTABLE);
 }
 
 /// The box's own fields from the looks, as its constructor and its clear
@@ -410,7 +410,7 @@ pub fn list_box_attach(
 	let Some(parent) = parent else {
 		return 3;
 	};
-	let mut flags = (flags & !(ListBox::scrolls_across | ListBox::scrolls_down)) | ListBox::always;
+	let mut flags = (flags & !(ListBox::SCROLLS_ACROSS | ListBox::SCROLLS_DOWN)) | ListBox::ALWAYS;
 	cx.ui.windows.window_mut(id).flags = flags;
 	let drawn = ListBox::draw_list(cx, id) as i32;
 	if drawn != 0 {
@@ -428,17 +428,17 @@ pub fn list_box_attach(
 	b.part.y = y;
 	if b.lines > b.shown {
 		flags |= if b.part.columns > 1 {
-			ListBox::scrolls_across
+			ListBox::SCROLLS_ACROSS
 		} else {
-			ListBox::scrolls_down
+			ListBox::SCROLLS_DOWN
 		};
 	}
 	let (width, height) = (b.part.window_width, b.part.window_height);
-	if cx.ui.windows.window(parent).flags & ListBox::parent_flag == 0 {
-		flags |= ListBox::flag_100000;
+	if cx.ui.windows.window(parent).flags & ListBox::PARENT_FLAG == 0 {
+		flags |= ListBox::FLAG_100000;
 	}
-	if flags & ListBox::flag_40 != 0 {
-		flags |= ListBox::flag_800;
+	if flags & ListBox::FLAG_40 != 0 {
+		flags |= ListBox::FLAG_800;
 	}
 	let error = Form::create(
 		cx,

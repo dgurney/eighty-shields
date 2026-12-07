@@ -181,35 +181,35 @@ fn live_cities(gs: &GameState) -> impl Iterator<Item = (CityRef, &civ3_game::cit
 fn orders(gs: &GameState, unit: &Unit) -> String {
 	let state = unit.state;
 	match state {
-		Unit::no_orders => String::from("no orders"),
-		Unit::fortified => String::from("fortified"),
-		Unit::first_job..=Unit::last_job => format!(
+		Unit::NO_ORDERS => String::from("no orders"),
+		Unit::FORTIFIED => String::from("fortified"),
+		Unit::FIRST_JOB..=Unit::LAST_JOB => format!(
 			"working: {}",
 			named(
 				&gs.scenario.worker_jobs,
-				state - Unit::first_job,
+				state - Unit::FIRST_JOB,
 				|j| fixed(&j.name)
 			)
 		),
-		Unit::sentry => String::from("sentry"),
-		Unit::go_to => format!("going to {},{}", unit.goto_x, unit.goto_y),
-		Unit::road_to => String::from("building a road to its goal"),
-		Unit::railroad_to => String::from("building a railroad to its goal"),
-		Unit::colony => String::from("building a colony"),
-		Unit::irrigate => String::from("irrigating to its goal"),
-		Unit::trade_routes => String::from("connecting trade routes"),
-		Unit::clear_forest => String::from("clearing forests"),
-		Unit::clear_swamp => String::from("clearing swamps"),
-		Unit::clear_pollution => String::from("clearing pollution"),
-		Unit::city_tiles => String::from("improving city tiles"),
-		Unit::explore => String::from("exploring"),
-		Unit::heal => String::from("healing"),
-		Unit::fleeing | Unit::fleeing_1d => String::from("fleeing"),
-		Unit::raiding => String::from("raiding"),
-		Unit::auto_bombard => String::from("bombarding"),
-		Unit::auto_air_bombard => String::from("air bombarding"),
-		Unit::auto_precision_strike => String::from("precision striking"),
-		Unit::exhausted => String::from("no moves left"),
+		Unit::SENTRY => String::from("sentry"),
+		Unit::GO_TO => format!("going to {},{}", unit.goto_x, unit.goto_y),
+		Unit::ROAD_TO => String::from("building a road to its goal"),
+		Unit::RAILROAD_TO => String::from("building a railroad to its goal"),
+		Unit::COLONY => String::from("building a colony"),
+		Unit::IRRIGATE => String::from("irrigating to its goal"),
+		Unit::TRADE_ROUTES => String::from("connecting trade routes"),
+		Unit::CLEAR_FOREST => String::from("clearing forests"),
+		Unit::CLEAR_SWAMP => String::from("clearing swamps"),
+		Unit::CLEAR_POLLUTION => String::from("clearing pollution"),
+		Unit::CITY_TILES => String::from("improving city tiles"),
+		Unit::EXPLORE => String::from("exploring"),
+		Unit::HEAL => String::from("healing"),
+		Unit::FLEEING | Unit::FLEEING_1D => String::from("fleeing"),
+		Unit::RAIDING => String::from("raiding"),
+		Unit::AUTO_BOMBARD => String::from("bombarding"),
+		Unit::AUTO_AIR_BOMBARD => String::from("air bombarding"),
+		Unit::AUTO_PRECISION_STRIKE => String::from("precision striking"),
+		Unit::EXHAUSTED => String::from("no moves left"),
 		_ => format!("state {state}"),
 	}
 }
@@ -219,8 +219,8 @@ fn overview(gs: &GameState, es: &EngineState, ui: &InterfaceState) -> String {
 	if running(gs) {
 		let map = &gs.scenario.map;
 		let wraps = match (
-			map.wrap_flags & Map::wraps_x != 0,
-			map.wrap_flags & Map::wraps_y != 0,
+			map.wrap_flags & Map::WRAPS_X != 0,
+			map.wrap_flags & Map::WRAPS_Y != 0,
 		) {
 			(true, true) => ", wrapping both ways",
 			(true, false) => ", wrapping east-west",
@@ -407,7 +407,7 @@ fn control_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut S
 		return;
 	};
 	let w = &object.window;
-	if w.style & Window::open_style == 0 || object.class.id() == ClassId::PopupChoices {
+	if w.style & Window::OPEN_STYLE == 0 || object.class.id() == ClassId::PopupChoices {
 		return;
 	}
 	let (x, y) = origin(ui, id);
@@ -540,7 +540,7 @@ fn window_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut St
 		return false;
 	};
 	let w = &object.window;
-	if w.style & Window::open_style == 0 || control(object.class.id()) {
+	if w.style & Window::OPEN_STYLE == 0 || control(object.class.id()) {
 		return false;
 	}
 	let (x, y) = origin(ui, id);
@@ -592,7 +592,7 @@ fn menu_items(menu: &ContextMenu, out: &mut String) {
 	let count = usize::try_from(menu.count).unwrap_or(0);
 	let mut number = 0;
 	for (k, item) in menu.items.iter().take(count).enumerate() {
-		if item.flags & MenuItem::used == 0 || item.flags & MenuItem::separator != 0 {
+		if item.flags & MenuItem::USED == 0 || item.flags & MenuItem::SEPARATOR != 0 {
 			continue;
 		}
 		number += 1;
@@ -783,11 +783,11 @@ fn choices(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut String
 		return;
 	}
 	let how = match choices.kind {
-		PopupChoices::radio_kind | PopupChoices::list_kind => {
+		PopupChoices::RADIO_KIND | PopupChoices::LIST_KIND => {
 			"Up and Down move the selection, Return picks it"
 		}
-		PopupChoices::check_kind => "check boxes",
-		PopupChoices::text_kind => "text fields",
+		PopupChoices::CHECK_KIND => "check boxes",
+		PopupChoices::TEXT_KIND => "text fields",
 		_ => "pictures",
 	};
 	let _ = writeln!(out, "    choices ({how}):");
@@ -841,8 +841,8 @@ fn units(gs: &GameState, player: Option<i32>, area: Option<Area>) -> String {
 
 fn order_text(gs: &GameState, city: &civ3_game::city::City) -> String {
 	match city.order.r#type {
-		civ3_game::city::City::improvement => building_name(gs, city.order.id),
-		civ3_game::city::City::unit => format!("{} (unit)", unit_type_name(gs, city.order.id)),
+		civ3_game::city::City::IMPROVEMENT => building_name(gs, city.order.id),
+		civ3_game::city::City::UNIT => format!("{} (unit)", unit_type_name(gs, city.order.id)),
 		_ => String::from("nothing"),
 	}
 }
@@ -884,19 +884,19 @@ fn cities(gs: &GameState, player: Option<i32>) -> String {
 
 /// The overlays' names, as tiles list them.
 const OVERLAYS: [(u32, &str); 13] = [
-	(Tile::road, "road"),
-	(Tile::railroad, "railroad"),
-	(Tile::irrigation, "irrigation"),
-	(Tile::mine, "mine"),
-	(Tile::fortress, "fortress"),
-	(Tile::barricade, "barricade"),
-	(Tile::airfield, "airfield"),
-	(Tile::radar, "radar tower"),
-	(Tile::outpost, "outpost"),
-	(Tile::camp, "camp"),
-	(Tile::goody_hut, "goody hut"),
-	(Tile::pollution, "pollution"),
-	(Tile::craters, "craters"),
+	(Tile::ROAD, "road"),
+	(Tile::RAILROAD, "railroad"),
+	(Tile::IRRIGATION, "irrigation"),
+	(Tile::MINE, "mine"),
+	(Tile::FORTRESS, "fortress"),
+	(Tile::BARRICADE, "barricade"),
+	(Tile::AIRFIELD, "airfield"),
+	(Tile::RADAR, "radar tower"),
+	(Tile::OUTPOST, "outpost"),
+	(Tile::CAMP, "camp"),
+	(Tile::GOODY_HUT, "goody hut"),
+	(Tile::POLLUTION, "pollution"),
+	(Tile::CRATERS, "craters"),
 ];
 
 /// Where the main screen shows the centre of tile (x, y), if it shows the
@@ -907,7 +907,7 @@ const OVERLAYS: [(u32, &str); 13] = [
 fn screen_point(gs: &GameState, ui: &InterfaceState, x: i32, y: i32) -> Option<(i32, i32)> {
 	let object = ui.windows.get(ui.main_screen.id)?;
 	let screen = MainScreen::of(&object.class)?;
-	if object.window.style & Window::open_style == 0 || screen.tile_on_screen(gs, x, y, 0, 0) == 0 {
+	if object.window.style & Window::OPEN_STYLE == 0 || screen.tile_on_screen(gs, x, y, 0, 0) == 0 {
 		return None;
 	}
 	let map = &gs.scenario.map;
@@ -916,8 +916,8 @@ fn screen_point(gs: &GameState, ui: &InterfaceState, x: i32, y: i32) -> Option<(
 	let shifts = |wraps: bool, size: i32| {
 		if wraps { vec![0, -size, size] } else { vec![0] }
 	};
-	for dx in shifts(map.wrap_flags & Map::wraps_x != 0, map.width) {
-		for dy in shifts(map.wrap_flags & Map::wraps_y != 0, map.height) {
+	for dx in shifts(map.wrap_flags & Map::WRAPS_X != 0, map.width) {
+		for dy in shifts(map.wrap_flags & Map::WRAPS_Y != 0, map.height) {
 			let sx = (x + dx + 1) * half_w - screen.scroll_x;
 			let sy = (y + dy + 1) * half_h - screen.scroll_y;
 			if sx >= area.area_left
@@ -967,7 +967,7 @@ fn tiles(gs: &GameState, ui: &InterfaceState, area: Area) -> String {
 			if t.rivers != 0 {
 				out.push_str(", river");
 			}
-			let overlays = t.flags[Tile::overlays];
+			let overlays = t.flags[Tile::OVERLAYS];
 			for (bit, name) in OVERLAYS {
 				if overlays & bit != 0 {
 					let _ = write!(out, ", {name}");

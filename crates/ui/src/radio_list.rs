@@ -24,8 +24,8 @@ civ3_base::pointer_layout!(RadioListRow);
 /// function: the popups' answer, and the era splash's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RadioListChoice {
-	popup_answer_choice,
-	era_splash_answer,
+	PopupAnswerChoice,
+	EraSplashAnswer,
 }
 civ3_base::pointer_layout!(RadioListChoice);
 

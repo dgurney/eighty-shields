@@ -2,7 +2,7 @@
 //! its cursor and Space toggles), its choice, its paint, its hover, and
 //! its control's construction, destruction and vtable thunks.
 
-use civ3_base::literals::source::str_mouseoverleft;
+use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::Word;
@@ -132,7 +132,7 @@ pub fn check_box_chosen(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 
 	};
 	let mask = cx.ui.windows.part::<ListBoxBase>(id).selected as u32;
 	match callback {
-		CheckBoxChoose::popup_answer_checked => {
+		CheckBoxChoose::PopupAnswerChecked => {
 			crate::popup::popup_setters::popup_answer_checked(cx, mask)
 		}
 	}
@@ -193,7 +193,7 @@ pub fn check_box_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> 
 	let row = row_at(cx.ui.windows.part::<ListBoxBase>(id), x, y);
 	if cx.ui.windows.part::<ListBoxBase>(id).unknown_f8 == 0 {
 		if feedback_on(cx.es) != 0 {
-			feedback_play(str_mouseoverleft.get());
+			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
 		cx.ui.windows.part_mut::<ListBoxBase>(id).unknown_f8 = -1;
 	}
@@ -229,11 +229,11 @@ impl CheckBox {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(check_box_vtable),
-			civ3_base::vtable!(check_box_surface_vtable),
+			civ3_base::vtable!(CHECK_BOX_VTABLE),
+			civ3_base::vtable!(CHECK_BOX_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(check_box_part_vtable);
+			civ3_base::vtable!(CHECK_BOX_PART_VTABLE);
 	}
 
 	/// The destructor: its vtables, its state's destructor,
@@ -242,11 +242,11 @@ impl CheckBox {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(check_box_vtable),
-			civ3_base::vtable!(check_box_surface_vtable),
+			civ3_base::vtable!(CHECK_BOX_VTABLE),
+			civ3_base::vtable!(CHECK_BOX_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(check_box_part_vtable);
+			civ3_base::vtable!(CHECK_BOX_PART_VTABLE);
 		CheckBoxState::destruct(cx, id);
 		list_part_destruct(cx, id);
 		Form::destruct(cx, id);

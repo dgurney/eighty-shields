@@ -1008,9 +1008,9 @@ impl InterfaceState {
 			production_done_picker: None,
 			civilopedia: windows.make::<Civilopedia>(es),
 			civilopedia_covers: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
-			menu_look: ContextMenuColors::initial,
+			menu_look: ContextMenuColors::INITIAL,
 			menu_colors: ContextMenuSelectionColors::default(),
-			menu_item_colors: ContextMenuMarkedColors::initial,
+			menu_item_colors: ContextMenuMarkedColors::INITIAL,
 			menu_border: 2,
 			menu_margin: 10,
 			font_14: None,
@@ -1087,14 +1087,14 @@ impl InterfaceState {
 			small_scroll_track_sprite: es.sprites.insert(Sprite::default()),
 			victory_status_scrolls: 0,
 			control_metrics: WindowMetrics::default(),
-			control_settings: ControlSettings::initial,
+			control_settings: ControlSettings::INITIAL,
 			control_setting_defaults: ControlSettingDefaults::default(),
 			wonder_movie: windows.make::<WonderSplash>(es),
-			aerial_view_lots: lot_table,
-			aerial_view_lot_layers: lot_layers,
-			aerial_view_corner_x: grid_x,
-			aerial_view_corner_y: grid_y,
-			aerial_view_art_shapes: art_shapes,
+			aerial_view_lots: LOT_TABLE,
+			aerial_view_lot_layers: LOT_LAYERS,
+			aerial_view_corner_x: GRID_X,
+			aerial_view_corner_y: GRID_Y,
+			aerial_view_art_shapes: ART_SHAPES,
 			popup_background_surface: es.surfaces.insert(Surface::default()),
 			foreign_deals_sprite: es.sprites.insert(Sprite::default()),
 			exit_box_sprite: es.sprites.insert(Sprite::default()),
@@ -1119,7 +1119,7 @@ impl InterfaceState {
 			title_button_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			city_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			leader_pictures: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
-			ui_colors_a: EditFieldStyle::initial,
+			ui_colors_a: EditFieldStyle::INITIAL,
 			ui_colors_b: EditFieldColors::default(),
 			window_frame_initial: [None; 11],
 			popup_border_bottom: es.sprites.insert(Sprite::default()),
@@ -1183,7 +1183,7 @@ impl InterfaceState {
 			menu_bar_colors: [0; 2],
 			radio_list_defaults: RadioListDefaults {
 				images: es.text_sprites.map(Some),
-				sound: Some(civ3_base::literals::source::str_mouseoverleft),
+				sound: Some(civ3_base::literals::source::STR_MOUSEOVERLEFT),
 			},
 			focus_lost_writes: 0,
 			focus_lost: None,
@@ -1256,10 +1256,10 @@ impl InterfaceState {
 			loaded_more_civs_button: FixedString::new(),
 			loaded_city_icons: FixedString::new(),
 			loaded_movement_leds: FixedString::new(),
-			city_icons_file: crate::art::interface_art::source_literals::str_city_icons_file_text,
+			city_icons_file: crate::art::interface_art::source_literals::STR_CITY_ICONS_FILE_TEXT,
 			citizen_heads_file:
-				crate::art::scenario_art::source_literals::str_citizen_heads_file_text,
-			citizen_labels_file: crate::art::interface_art::source_literals::str_main_gui_labels,
+				crate::art::scenario_art::source_literals::STR_CITIZEN_HEADS_FILE_TEXT,
+			citizen_labels_file: crate::art::interface_art::source_literals::STR_MAIN_GUI_LABELS,
 			text_flow_buffer: FixedString::new(),
 			popup_depth: 0,
 			popup_last_place: [0; 2],
@@ -1390,7 +1390,7 @@ impl InterfaceState {
 }
 
 /// The initial `aerial_view_lots` (lot_table).
-const lot_table: [i32; 0xa5c / 4] = [
+const LOT_TABLE: [i32; 0xa5c / 4] = [
 	-8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8,
 	-8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8,
 	-8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8,
@@ -1422,7 +1422,7 @@ const lot_table: [i32; 0xa5c / 4] = [
 ];
 
 /// The initial `aerial_view_lot_layers` (lot_layers).
-const lot_layers: [i32; 13 * 17] = [
+const LOT_LAYERS: [i32; 13 * 17] = [
 	2, 2, 2, 2, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 2, 2, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 0, 0, 2, 2, 2, 0, 3, 3, 1, 1, 1, 1, 3, 0, 0, 0, 0, 0, 0, 2, 2, 2, 3, 1, 1, 1, 1, 1, 1, 1,
@@ -1433,7 +1433,7 @@ const lot_layers: [i32; 13 * 17] = [
 ];
 
 /// The initial `aerial_view_corner_x` (grid_x).
-const grid_x: [i32; 14 * 18] = [
+const GRID_X: [i32; 14 * 18] = [
 	-141, -102, -63, -24, 15, 54, 93, 132, 171, 210, 249, 288, 327, 366, 405, 444, 483, 522, -102,
 	-63, -24, 15, 54, 93, 132, 171, 210, 249, 288, 327, 366, 405, 444, 483, 522, 561, -63, -24, 15,
 	54, 93, 132, 171, 210, 249, 288, 327, 366, 405, 444, 483, 522, 561, 600, -24, 15, 54, 93, 132,
@@ -1451,7 +1451,7 @@ const grid_x: [i32; 14 * 18] = [
 ];
 
 /// The initial `aerial_view_corner_y` (grid_y).
-const grid_y: [i32; 14 * 18] = [
+const GRID_Y: [i32; 14 * 18] = [
 	366, 351, 336, 321, 306, 291, 276, 261, 246, 231, 216, 201, 186, 171, 156, 141, 126, 111, 382,
 	367, 352, 337, 322, 307, 292, 277, 262, 247, 232, 217, 202, 187, 172, 157, 142, 127, 398, 383,
 	368, 353, 338, 323, 308, 293, 278, 263, 248, 233, 218, 203, 188, 173, 158, 143, 414, 399, 384,
@@ -1469,7 +1469,7 @@ const grid_y: [i32; 14 * 18] = [
 ];
 
 /// The initial `aerial_view_art_shapes` (art_shapes).
-const art_shapes: [i32; 0x13c / 4] = [
+const ART_SHAPES: [i32; 0x13c / 4] = [
 	2, 1, 0, 0, 1, 0, 0, -1, -1, 0, 0, 4, 4, 0, 0, 0, 0, -1, -1, 0, 0, 0, 0, -1, -1, -1, -1, -1, 0,
 	-1, -1, -1, -1, -1, 5, -1, -1, 0, 1, 0, 0, 4, 4, 4, 4, -1, 0, -1, 0, 3, 0, 0, 0, 3, 0, 3, 4, 1,
 	-1, 3, -1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 4, 0,

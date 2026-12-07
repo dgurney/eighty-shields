@@ -14,140 +14,140 @@ use crate::victory_status::VictoryStatus;
 /// the labels' table.
 pub mod label {
 	/// "Culture", a page
-	pub const culture: u32 = 0x648;
+	pub const CULTURE: u32 = 0x648;
 	/// "BC", "AD", after the graph's years
-	pub const bc: u32 = 0x4a8;
-	pub const ad: u32 = 0x4ac;
+	pub const BC: u32 = 0x4a8;
+	pub const AD: u32 = 0x4ac;
 	/// "Exit", the close button's tooltip
-	pub const exit: u32 = 0x6f0;
+	pub const EXIT: u32 = 0x6f0;
 	/// "HISTOGRAPH"
-	pub const histograph: u32 = 0x730;
+	pub const HISTOGRAPH: u32 = 0x730;
 	/// "SCORE"
-	pub const histograph_score: u32 = 0x734;
+	pub const HISTOGRAPH_SCORE: u32 = 0x734;
 	/// "Show", before the pages' picker
-	pub const show: u32 = 0x740;
+	pub const SHOW: u32 = 0x740;
 	/// "Power", a page
-	pub const power: u32 = 0x744;
+	pub const POWER: u32 = 0x744;
 	/// "Score", a page
-	pub const score: u32 = 0x748;
+	pub const SCORE: u32 = 0x748;
 	/// "Victory Points", a page in their games
-	pub const victory_points: u32 = 0x74c;
+	pub const VICTORY_POINTS: u32 = 0x74c;
 	/// "Victory Status", the first page
-	pub const victory_status: u32 = 0x750;
+	pub const VICTORY_STATUS: u32 = 0x750;
 	// The side of the score's pages, from "Summary:" to "World Ranking:",
 	// and of the victory points' (the labels after them).
 	/// "Current Turn:"
-	pub const current_turn_score: u32 = 0x760;
+	pub const CURRENT_TURN_SCORE: u32 = 0x760;
 	/// "Your Score:"
-	pub const your_score: u32 = 0x764;
-	pub const summary: u32 = 0x768;
-	pub const happy: u32 = 0x76c;
-	pub const content: u32 = 0x770;
-	pub const territory: u32 = 0x774;
-	pub const future_techs: u32 = 0x778;
-	pub const ranking: u32 = 0x780;
+	pub const YOUR_SCORE: u32 = 0x764;
+	pub const SUMMARY: u32 = 0x768;
+	pub const HAPPY: u32 = 0x76c;
+	pub const CONTENT: u32 = 0x770;
+	pub const TERRITORY: u32 = 0x774;
+	pub const FUTURE_TECHS: u32 = 0x778;
+	pub const RANKING: u32 = 0x780;
 	// "Points by Location:" to "Points by Conquest:", then the screen
 	// player's and the world's: the victory points' page.
-	pub const by_location: u32 = 0x784;
-	pub const by_capture: u32 = 0x788;
-	pub const by_wonder: u32 = 0x78c;
-	pub const by_advance: u32 = 0x790;
-	pub const by_kill: u32 = 0x794;
-	pub const by_conquest: u32 = 0x798;
-	pub const your_points: u32 = 0x79c;
-	pub const world_points: u32 = 0x7a0;
+	pub const BY_LOCATION: u32 = 0x784;
+	pub const BY_CAPTURE: u32 = 0x788;
+	pub const BY_WONDER: u32 = 0x78c;
+	pub const BY_ADVANCE: u32 = 0x790;
+	pub const BY_KILL: u32 = 0x794;
+	pub const BY_CONQUEST: u32 = 0x798;
+	pub const YOUR_POINTS: u32 = 0x79c;
+	pub const WORLD_POINTS: u32 = 0x7a0;
 	// What each page's value is: power, culture, the averaged score and
 	// this turn's.
-	pub const about_power: u32 = 0x7a4;
-	pub const about_culture: u32 = 0x7a8;
-	pub const about_score: u32 = 0x7ac;
-	pub const about_turn_score: u32 = 0x7b0;
+	pub const ABOUT_POWER: u32 = 0x7a4;
+	pub const ABOUT_CULTURE: u32 = 0x7a8;
+	pub const ABOUT_SCORE: u32 = 0x7ac;
+	pub const ABOUT_TURN_SCORE: u32 = 0x7b0;
 	// The first page's title, header and columns, then each victory's
 	// rows, from "CIV III: CONQUESTS -- VICTORY STATUS SCREEN" to "Kings
 	// left:".
-	pub const title: u32 = 0xcd0;
-	pub const condition: u32 = 0xcd4;
-	pub const to_win: u32 = 0xcd8;
-	pub const rivals: u32 = 0xcdc;
-	pub const top_rival: u32 = 0xce0;
-	pub const domination: u32 = 0xce4;
-	pub const world_population: u32 = 0xce8;
-	pub const own_population: u32 = 0xcec;
-	pub const world_area: u32 = 0xcf0;
-	pub const own_area: u32 = 0xcf4;
-	pub const cultural: u32 = 0xcf8;
-	pub const one_city: u32 = 0xcfc;
-	pub const entire_civilization: u32 = 0xd00;
-	pub const score_row: u32 = 0xd04;
-	pub const tie_breaker: u32 = 0xd08;
-	pub const current_score: u32 = 0xd0c;
-	pub const points_row: u32 = 0xd10;
-	pub const limit: u32 = 0xd14;
-	pub const current_points: u32 = 0xd18;
-	pub const space_race: u32 = 0xd1c;
-	pub const parts_built: u32 = 0xd20;
-	pub const diplomatic: u32 = 0xd24;
-	pub const elected: u32 = 0xd28;
-	pub const united_nations_built_by: u32 = 0xd2c;
-	pub const no_one: u32 = 0xd30;
-	pub const conquest: u32 = 0xd34;
-	pub const eliminate: u32 = 0xd38;
-	pub const rivals_alive: u32 = 0xd3c;
-	pub const time_limits: u32 = 0xd40;
-	pub const wonder: u32 = 0xd44;
-	pub const total_to_build: u32 = 0xd48;
-	pub const wonders_built: u32 = 0xd4c;
-	pub const built_by_rivals: u32 = 0xd50;
-	pub const turns: u32 = 0xd54;
-	pub const turns_in_game: u32 = 0xd58;
-	pub const current_turn: u32 = 0xd5c;
-	pub const instant_elimination: u32 = 0xd60;
-	pub const elimination: u32 = 0xd64;
-	pub const lose_cities: u32 = 0xd68;
-	pub const cities_lost: u32 = 0xd6c;
-	pub const regicide: u32 = 0xd70;
-	pub const lose_one_king: u32 = 0xd74;
-	pub const lose_all_kings: u32 = 0xd78;
-	pub const kings_left: u32 = 0xd7c;
+	pub const TITLE: u32 = 0xcd0;
+	pub const CONDITION: u32 = 0xcd4;
+	pub const TO_WIN: u32 = 0xcd8;
+	pub const RIVALS: u32 = 0xcdc;
+	pub const TOP_RIVAL: u32 = 0xce0;
+	pub const DOMINATION: u32 = 0xce4;
+	pub const WORLD_POPULATION: u32 = 0xce8;
+	pub const OWN_POPULATION: u32 = 0xcec;
+	pub const WORLD_AREA: u32 = 0xcf0;
+	pub const OWN_AREA: u32 = 0xcf4;
+	pub const CULTURAL: u32 = 0xcf8;
+	pub const ONE_CITY: u32 = 0xcfc;
+	pub const ENTIRE_CIVILIZATION: u32 = 0xd00;
+	pub const SCORE_ROW: u32 = 0xd04;
+	pub const TIE_BREAKER: u32 = 0xd08;
+	pub const CURRENT_SCORE: u32 = 0xd0c;
+	pub const POINTS_ROW: u32 = 0xd10;
+	pub const LIMIT: u32 = 0xd14;
+	pub const CURRENT_POINTS: u32 = 0xd18;
+	pub const SPACE_RACE: u32 = 0xd1c;
+	pub const PARTS_BUILT: u32 = 0xd20;
+	pub const DIPLOMATIC: u32 = 0xd24;
+	pub const ELECTED: u32 = 0xd28;
+	pub const UNITED_NATIONS_BUILT_BY: u32 = 0xd2c;
+	pub const NO_ONE: u32 = 0xd30;
+	pub const CONQUEST: u32 = 0xd34;
+	pub const ELIMINATE: u32 = 0xd38;
+	pub const RIVALS_ALIVE: u32 = 0xd3c;
+	pub const TIME_LIMITS: u32 = 0xd40;
+	pub const WONDER: u32 = 0xd44;
+	pub const TOTAL_TO_BUILD: u32 = 0xd48;
+	pub const WONDERS_BUILT: u32 = 0xd4c;
+	pub const BUILT_BY_RIVALS: u32 = 0xd50;
+	pub const TURNS: u32 = 0xd54;
+	pub const TURNS_IN_GAME: u32 = 0xd58;
+	pub const CURRENT_TURN: u32 = 0xd5c;
+	pub const INSTANT_ELIMINATION: u32 = 0xd60;
+	pub const ELIMINATION: u32 = 0xd64;
+	pub const LOSE_CITIES: u32 = 0xd68;
+	pub const CITIES_LOST: u32 = 0xd6c;
+	pub const REGICIDE: u32 = 0xd70;
+	pub const LOSE_ONE_KING: u32 = 0xd74;
+	pub const LOSE_ALL_KINGS: u32 = 0xd78;
+	pub const KINGS_LEFT: u32 = 0xd7c;
 }
 
 // Game::flags: the victories and losses the game has, as the setup's rules
 // give them (`civ3_game::victory`'s).
-pub const allows_domination: u32 = 0x1;
-pub const allows_space_race: u32 = 0x2;
-pub const allows_diplomatic: u32 = 0x4;
-pub const allows_conquest: u32 = 0x8;
-pub const allows_culture: u32 = 0x10;
-pub const allows_wonders: u32 = 0x10000;
+pub const ALLOWS_DOMINATION: u32 = 0x1;
+pub const ALLOWS_SPACE_RACE: u32 = 0x2;
+pub const ALLOWS_DIPLOMATIC: u32 = 0x4;
+pub const ALLOWS_CONQUEST: u32 = 0x8;
+pub const ALLOWS_CULTURE: u32 = 0x10;
+pub const ALLOWS_WONDERS: u32 = 0x10000;
 /// The losses: of cities (elimination), of the kings (regicide, and all of
 /// them for 0x1000), any of them headed by "INSTANT ELIMINATION".
-pub const elimination_games: u32 = 0x400;
-pub const regicide_games: u32 = 0x1800;
-pub const all_kings_games: u32 = 0x1000;
-pub const instant_losses: u32 = 0x1c00;
+pub const ELIMINATION_GAMES: u32 = 0x400;
+pub const REGICIDE_GAMES: u32 = 0x1800;
+pub const ALL_KINGS_GAMES: u32 = 0x1000;
+pub const INSTANT_LOSSES: u32 = 0x1c00;
 /// The games of victory points (the score's histograph page is theirs),
 /// and their points of the victory locations and of captured units.
-pub const point_games: u32 = 0x26000;
-pub const location_points: u32 = 0x2000;
-pub const capture_points: u32 = 0x24000;
+pub const POINT_GAMES: u32 = 0x26000;
+pub const LOCATION_POINTS: u32 = 0x2000;
+pub const CAPTURE_POINTS: u32 = 0x24000;
 /// The wonder flag of the United Nations, whose builder the diplomatic row
 /// names.
-pub const united_nations: u32 = 0x2000;
+pub const UNITED_NATIONS: u32 = 0x2000;
 // Game::unknown_340, the setup's victory conditions: the cities a player
 // may lose, the culture of a city's victory, the domination's percentages
 // of the land and of the population.
-pub const cities_to_lose: usize = 0;
-pub const city_culture_to_win: usize = 1;
-pub const domination_land: usize = 3;
-pub const domination_population: usize = 4;
+pub const CITIES_TO_LOSE: usize = 0;
+pub const CITY_CULTURE_TO_WIN: usize = 1;
+pub const DOMINATION_LAND: usize = 3;
+pub const DOMINATION_POPULATION: usize = 4;
 /// The terrain type of a lake, which the domination counts as land.
-pub const lake: i32 = 0xb;
+pub const LAKE: i32 = 0xb;
 /// The entries of the counts: the players' 32, then an alliance's at 32
 /// and its number (1 to 4), 37 in all.
-pub const alliance_base: usize = 32;
-pub const entry_count: usize = 37;
+pub const ALLIANCE_BASE: usize = 32;
+pub const ENTRY_COUNT: usize = 37;
 /// The debug bit that shows every civilization outside a network game.
-pub const debug_see_all: u32 = 4;
+pub const DEBUG_SEE_ALL: u32 = 4;
 
 /// Whether the scenario's alliances win together (its alliances, and their
 /// victory's kind not 0).
@@ -172,7 +172,7 @@ pub fn alliance_name(cx: &UiCx<'_>, alliance: i32) -> Vec<u8> {
 /// which asks is_multiplayer again and clears the network's bits), or once
 /// the game is over, else the screen's player and those it has met.
 pub fn shown(cx: &mut UiCx<'_>, id: WindowId, p: i32) -> bool {
-	if !is_multiplayer(cx.gs) && Game::has_debug_bit(cx.gs, debug_see_all) {
+	if !is_multiplayer(cx.gs) && Game::has_debug_bit(cx.gs, DEBUG_SEE_ALL) {
 		return true;
 	}
 	let sp = cx.ui.screen_player();

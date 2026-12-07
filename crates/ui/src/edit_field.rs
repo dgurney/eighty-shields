@@ -31,7 +31,7 @@ pub struct EditFieldStyle {
 
 impl EditFieldStyle {
 	/// Its initial value in the image.
-	pub const initial: Self = Self {
+	pub const INITIAL: Self = Self {
 		background: 255,
 		frame_width: 1,
 		padding: 4,
@@ -55,8 +55,8 @@ pub struct EditFieldColors {
 }
 
 /// The asterisks' buffer's size, and the most lines a field's wrap keeps.
-pub const mask_size: usize = 0x100;
-pub const line_capacity: usize = 0x400;
+pub const MASK_SIZE: usize = 0x100;
+pub const LINE_CAPACITY: usize = 0x400;
 
 /// The field's own surface.
 pub fn surface(field: WindowId) -> SurfaceAt {
@@ -92,13 +92,13 @@ pub fn rows(cx: &mut UiCx<'_>, field: WindowId, function: &str) -> i32 {
 }
 
 /// The field's text as asterisks, one for each of its characters, as the
-/// original writes them into a buffer of `mask_size`. Only a text field
-/// group's field in a popup of the flag `text_framed` is masked, which no
+/// original writes them into a buffer of `MASK_SIZE`. Only a text field
+/// group's field in a popup of the flag `TEXT_FRAMED` is masked, which no
 /// caller passes; its text would stay under 0x100 characters by its
 /// limit's setting, so the buffer is cut there.
 pub fn mask(cx: &UiCx<'_>, field: WindowId) -> Vec<u8> {
 	let n = cx.ui.windows.part::<TextField>(field).text_len();
-	vec![b'*'; n.min(mask_size - 1)]
+	vec![b'*'; n.min(MASK_SIZE - 1)]
 }
 
 /// The C string at `at` of a field's buffer (its text, or its asterisks):
@@ -125,5 +125,5 @@ pub fn raw_text(cx: &UiCx<'_>, field: WindowId) -> Vec<u8> {
 
 /// Whether the field shows its text as asterisks.
 pub fn masked(cx: &UiCx<'_>, field: WindowId) -> bool {
-	cx.ui.windows.part::<TextField>(field).flags & TextField::masked != 0
+	cx.ui.windows.part::<TextField>(field).flags & TextField::MASKED != 0
 }

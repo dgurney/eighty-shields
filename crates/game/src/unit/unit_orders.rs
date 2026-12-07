@@ -15,17 +15,17 @@ use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
-const fortress_job: i32 = WorkerJob::fortress;
-const road_job: i32 = WorkerJob::road;
-const railroad_job: i32 = WorkerJob::railroad;
-const go_to_flags: u32 = 0x101;
-const by_hand_flag: u32 = 0x2000;
-const road_flags: u32 = 0x143;
-const terraform: u32 = 12;
-const most_steps: i32 = 0x100;
-const most_terraform: i32 = 4;
-const most_points: i32 = 9999;
-const moved_id_mark: i32 = 0x7a120;
+const FORTRESS_JOB: i32 = WorkerJob::FORTRESS;
+const ROAD_JOB: i32 = WorkerJob::ROAD;
+const RAILROAD_JOB: i32 = WorkerJob::RAILROAD;
+const GO_TO_FLAGS: u32 = 0x101;
+const BY_HAND_FLAG: u32 = 0x2000;
+const ROAD_FLAGS: u32 = 0x143;
+const TERRAFORM: u32 = 12;
+const MOST_STEPS: i32 = 0x100;
+const MOST_TERRAFORM: i32 = 4;
+const MOST_POINTS: i32 = 9999;
+const MOVED_ID_MARK: i32 = 0x7a120;
 
 fn by_hand(gs: &GameState, u: UnitRef) -> bool {
 	player_is_human(gs, player(gs, gs.units[u].owner as u32).id) && gs.units[u].automated == 0
@@ -33,7 +33,7 @@ fn by_hand(gs: &GameState, u: UnitRef) -> bool {
 
 fn moves_left_now(gs: &GameState, u: UnitRef) -> i32 {
 	let v = Unit::max_move_points(gs, u) - gs.units[u].moves_used;
-	v.clamp(0, most_points)
+	v.clamp(0, MOST_POINTS)
 }
 fn alive_now(gs: &GameState, u: UnitRef) -> bool {
 	Unit::max_hit_points(gs, u) - gs.units[u].damage > 0
@@ -84,7 +84,7 @@ fn go_to_step(cx: &mut Cx<'_>, u: UnitRef, flags: u32) -> i32 {
 	TradeNet::set_unit_path(cx, x, y, to_x, to_y, Some(u), owner, flags, None)
 }
 fn go_to_search(gs: &GameState, u: UnitRef) -> u32 {
-	go_to_flags | if by_hand(gs, u) { by_hand_flag } else { 0 }
+	GO_TO_FLAGS | if by_hand(gs, u) { BY_HAND_FLAG } else { 0 }
 }
 fn can_do_job(cx: &mut Cx<'_>, u: UnitRef, job: i32, x: i32, y: i32) -> bool {
 	let owner = cx.gs.units[u].owner;
@@ -100,7 +100,7 @@ fn step_on(cx: &mut Cx<'_>, u: UnitRef, step: i32) {
 			return;
 		}
 	}
-	give_orders(cx, u, Unit::no_orders);
+	give_orders(cx, u, Unit::NO_ORDERS);
 }
 
 /// The next escorter of `e` from the start of its escorters.
@@ -115,53 +115,53 @@ impl Unit {
 			is_multiplayer(gs) && player_is_human(gs, player(gs, gs.units[unit].owner as u32).id)
 		};
 		let state = cx.gs.units[unit].state;
-		if (Unit::first_job..=Unit::last_job).contains(&state) {
-			Unit::work_simple_job(cx, unit, state - Unit::first_job);
-		} else if state == Unit::go_to {
+		if (Unit::FIRST_JOB..=Unit::LAST_JOB).contains(&state) {
+			Unit::work_simple_job(cx, unit, state - Unit::FIRST_JOB);
+		} else if state == Unit::GO_TO {
 			if person_online(cx.gs) {
 				if moves_left_now(cx.gs, unit) != 0 {
 					let mut steps = 0;
-					while cx.gs.units[unit].state == Unit::go_to && steps < most_steps {
+					while cx.gs.units[unit].state == Unit::GO_TO && steps < MOST_STEPS {
 						Unit::go_to_turn(cx, unit);
 						steps += 1;
 						if moves_left_now(cx.gs, unit) == 0 {
 							break;
 						}
 					}
-					if steps >= most_steps {
+					if steps >= MOST_STEPS {
 						cx.gs.units[unit].moves_used = Unit::max_move_points(cx.gs, unit);
 					}
 				}
 			} else {
 				Unit::go_to_turn(cx, unit);
 			}
-		} else if state == Unit::road_to || state == Unit::railroad_to {
+		} else if state == Unit::ROAD_TO || state == Unit::RAILROAD_TO {
 			Unit::road_to_tile(cx, unit);
-		} else if state == Unit::colony {
+		} else if state == Unit::COLONY {
 			Unit::colony_turn(cx, unit);
-		} else if state == Unit::irrigate {
+		} else if state == Unit::IRRIGATE {
 			Unit::auto_irrigate(cx, unit);
-		} else if state == Unit::trade_routes {
+		} else if state == Unit::TRADE_ROUTES {
 			Unit::auto_trade_routes(cx, unit);
-		} else if state == Unit::clear_forest {
+		} else if state == Unit::CLEAR_FOREST {
 			Unit::auto_clear_forest(cx, unit);
-		} else if state == Unit::clear_swamp {
+		} else if state == Unit::CLEAR_SWAMP {
 			Unit::auto_clear_swamp(cx, unit);
-		} else if state == Unit::clear_pollution {
+		} else if state == Unit::CLEAR_POLLUTION {
 			Unit::auto_clear_pollution(cx, unit);
-		} else if state == Unit::city_tiles {
+		} else if state == Unit::CITY_TILES {
 			Unit::auto_city_tiles(cx, unit);
-		} else if state == Unit::explore {
+		} else if state == Unit::EXPLORE {
 			if person_online(cx.gs) {
-				while moves_left_now(cx.gs, unit) != 0 && cx.gs.units[unit].state == Unit::explore {
+				while moves_left_now(cx.gs, unit) != 0 && cx.gs.units[unit].state == Unit::EXPLORE {
 					Unit::explore_turn(cx, unit);
 				}
 			} else {
 				Unit::explore_turn(cx, unit);
 			}
-		} else if state == Unit::heal {
+		} else if state == Unit::HEAL {
 			Unit::go_heal(cx, unit);
-		} else if state == Unit::fleeing {
+		} else if state == Unit::FLEEING {
 			let mut flees = false;
 			if Unit::escorter_here(cx.gs, unit) == 0 {
 				let gs = &mut *cx.gs;
@@ -179,19 +179,19 @@ impl Unit {
 			if flees {
 				Unit::flee(cx, unit);
 			} else {
-				give_orders(cx, unit, Unit::fortified);
+				give_orders(cx, unit, Unit::FORTIFIED);
 			}
-		} else if state == Unit::fleeing_1d {
+		} else if state == Unit::FLEEING_1D {
 			Unit::flee(cx, unit);
-		} else if state == Unit::raiding {
+		} else if state == Unit::RAIDING {
 			Unit::raid(cx, unit);
-		} else if state == Unit::auto_bombard {
+		} else if state == Unit::AUTO_BOMBARD {
 			Unit::auto_bombard_turn(cx, unit);
-		} else if state == Unit::auto_air_bombard || state == Unit::auto_precision_strike {
+		} else if state == Unit::AUTO_AIR_BOMBARD || state == Unit::AUTO_PRECISION_STRIKE {
 			let u = &cx.gs.units[unit];
 			let (bx, by) = (u.bombard_x, u.bombard_y);
 			let holder = holder_at(cx.gs, bx, by, -1, true);
-			let aimed = if state == Unit::auto_air_bombard {
+			let aimed = if state == Unit::AUTO_AIR_BOMBARD {
 				Unit::check_bombard_target(cx.gs, unit, bx, by)
 			} else {
 				Unit::check_precision_strike_target(cx.gs, unit, bx, by)
@@ -199,14 +199,14 @@ impl Unit {
 			let owner = cx.gs.units[unit].owner;
 			if !aimed || (holder != -1 && player(cx.gs, owner as u32).at_war[holder as usize] == 0)
 			{
-				give_orders(cx, unit, Unit::no_orders);
-			} else if state == Unit::auto_air_bombard {
+				give_orders(cx, unit, Unit::NO_ORDERS);
+			} else if state == Unit::AUTO_AIR_BOMBARD {
 				Unit::bombard(cx, unit, bx, by);
 			} else {
 				Unit::precision_strike(cx, unit, bx, by);
 			}
-		} else if state == Unit::exhausted {
-			give_orders(cx, unit, Unit::no_orders);
+		} else if state == Unit::EXHAUSTED {
+			give_orders(cx, unit, Unit::NO_ORDERS);
 		}
 		u8::from(!alive_now(cx.gs, unit))
 	}
@@ -226,20 +226,20 @@ impl Unit {
 		let reach = spread(across, wrapping_abs(map.distance_y(u.y, o.y)));
 		let hit_points = |gs: &GameState, e: UnitRef| {
 			let v = Unit::max_hit_points(gs, e) - gs.units[e].damage;
-			v.clamp(0, most_points)
+			v.clamp(0, MOST_POINTS)
 		};
 		let bonus_of = |gs: &mut GameState, e: UnitRef| -> i32 {
 			if let Some(army) = Unit::containing_army(gs, e) {
 				return Unit::fortification_bonus(gs, army);
 			}
 			let eu = &gs.units[e];
-			if scenario::unit_type(gs, eu.r#type).unit_class != UnitType::land {
+			if scenario::unit_type(gs, eu.r#type).unit_class != UnitType::LAND {
 				return 0;
 			}
 			if gs.tiles[crate::state::map::tile_at(gs, eu.x, eu.y)].is_water() != 0 {
 				return 0;
 			}
-			if eu.state != Unit::fortified || Unit::moves_left(gs, e) <= 0 {
+			if eu.state != Unit::FORTIFIED || Unit::moves_left(gs, e) <= 0 {
 				return 0;
 			}
 			gs.scenario.rules.fortification_defence_bonus
@@ -259,7 +259,7 @@ impl Unit {
 				let map = &gs.scenario.map;
 				let (u, eu) = (&gs.units[unit], &gs.units[e]);
 				let mut dx = wrapping_abs(u.x - eu.x);
-				if map.wrap_flags & Map::wraps_x != 0 && dx > map.width / 2 {
+				if map.wrap_flags & Map::WRAPS_X != 0 && dx > map.width / 2 {
 					dx = map.width - dx;
 				}
 				if spread(wrapping_abs(dx), wrapping_abs(map.distance_y(u.y, eu.y))) <= reach {
@@ -283,18 +283,18 @@ impl Unit {
 	}
 
 	pub fn standing_orders(cx: &mut Cx<'_>, unit: UnitRef, pass: i32) {
-		const strategy: [u8; 12] = [16, 17, 15, 5, 11, 7, 6, 2, 8, 0, 1, 4];
-		const naval: u32 = 1 << 9 | 1 << 10 | 1 << 17;
+		const STRATEGY: [u8; 12] = [16, 17, 15, 5, 11, 7, 6, 2, 8, 0, 1, 4];
+		const NAVAL: u32 = 1 << 9 | 1 << 10 | 1 << 17;
 		if pass as u32 > 14 {
 			return;
 		}
 		let s = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).ai_strategies;
 		let take = if pass < 12 {
-			s >> strategy[pass as usize] & 1 != 0
+			s >> STRATEGY[pass as usize] & 1 != 0
 		} else if pass == 12 {
-			s & naval == 0
+			s & NAVAL == 0
 		} else if pass == 13 {
-			s & naval != 0
+			s & NAVAL != 0
 		} else {
 			true
 		};
@@ -332,16 +332,16 @@ impl Unit {
 		if !by_hand(cx.gs, unit) {
 			let u = &cx.gs.units[unit];
 			let state = u.state;
-			if state == Unit::fleeing_1d
-				|| ((state == Unit::fortified || state == Unit::sentry)
+			if state == Unit::FLEEING_1D
+				|| ((state == Unit::FORTIFIED || state == Unit::SENTRY)
 					&& (u.container == -1
-						|| scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::air))
+						|| scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::AIR))
 			{
-				give_orders(cx, unit, Unit::no_orders);
+				give_orders(cx, unit, Unit::NO_ORDERS);
 			}
 		}
 		let state = cx.gs.units[unit].state;
-		if state != Unit::fortified && state != Unit::sentry {
+		if state != Unit::FORTIFIED && state != Unit::SENTRY {
 			let mut id = cx.gs.units[unit].next_escorter(&mut first_cursor, true);
 			while id != -1 {
 				if let Some(e) = find_unit(cx.gs, id) {
@@ -363,7 +363,7 @@ impl Unit {
 		let mut steps = 0;
 		loop {
 			let state = cx.gs.units[unit].state;
-			if state == Unit::fortified || state == Unit::sentry {
+			if state == Unit::FORTIFIED || state == Unit::SENTRY {
 				return;
 			}
 			let left = Unit::max_move_points(cx.gs, unit) - cx.gs.units[unit].moves_used;
@@ -380,7 +380,7 @@ impl Unit {
 				cx.gs.units[unit].path_length = 0;
 			}
 			forget_search(cx.gs);
-			if cx.gs.units[unit].state == Unit::no_orders {
+			if cx.gs.units[unit].state == Unit::NO_ORDERS {
 				if by_hand(cx.gs, unit) {
 					return;
 				}
@@ -388,7 +388,7 @@ impl Unit {
 					return;
 				}
 				if scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).ai_strategies
-					& 1 << terraform
+					& 1 << TERRAFORM
 					!= 0
 				{
 					terraformers += 1;
@@ -407,7 +407,7 @@ impl Unit {
 				let at = tile_index(cx.gs, unit);
 				if at != last {
 					let visits_wanted =
-						if by_hand(cx.gs, unit) && cx.gs.units[unit].state == Unit::no_orders {
+						if by_hand(cx.gs, unit) && cx.gs.units[unit].state == Unit::NO_ORDERS {
 							1
 						} else {
 							2
@@ -420,7 +420,7 @@ impl Unit {
 				}
 			}
 			steps += 1;
-			if steps > most_steps || terraformers > most_terraform {
+			if steps > MOST_STEPS || terraformers > MOST_TERRAFORM {
 				return;
 			}
 		}
@@ -433,7 +433,7 @@ impl Unit {
 			if Unit::step(cx, unit, step, false) == 0 {
 				let u = &cx.gs.units[unit];
 				if u.x == u.goto_x && u.y == u.goto_y {
-					give_orders(cx, unit, Unit::no_orders);
+					give_orders(cx, unit, Unit::NO_ORDERS);
 				}
 				return;
 			}
@@ -441,7 +441,7 @@ impl Unit {
 				return;
 			}
 		}
-		give_orders(cx, unit, Unit::no_orders);
+		give_orders(cx, unit, Unit::NO_ORDERS);
 	}
 
 	pub fn group_turn(cx: &mut Cx<'_>, unit: UnitRef) {
@@ -483,7 +483,7 @@ impl Unit {
 				}
 				if is_multiplayer(cx.gs) && !moving {
 					let mark = if at == unit {
-						cx.gs.units[at].id + moved_id_mark
+						cx.gs.units[at].id + MOVED_ID_MARK
 					} else {
 						0
 					};
@@ -516,7 +516,7 @@ impl Unit {
 			}
 		}
 		if alive_now(cx.gs, unit) {
-			give_orders(cx, unit, Unit::no_orders);
+			give_orders(cx, unit, Unit::NO_ORDERS);
 		}
 	}
 
@@ -527,15 +527,15 @@ impl Unit {
 			Player::can_do_worker_job(cx, owner, job, x, y, false) || cx.gs.units[unit].job == job
 		};
 		let state = cx.gs.units[unit].state;
-		if state == Unit::road_to || state == Unit::railroad_to {
-			if can(cx, road_job) {
-				return Unit::work_simple_job(cx, unit, road_job);
+		if state == Unit::ROAD_TO || state == Unit::RAILROAD_TO {
+			if can(cx, ROAD_JOB) {
+				return Unit::work_simple_job(cx, unit, ROAD_JOB);
 			}
-			if state == Unit::railroad_to && can(cx, railroad_job) {
-				return Unit::work_simple_job(cx, unit, railroad_job);
+			if state == Unit::RAILROAD_TO && can(cx, RAILROAD_JOB) {
+				return Unit::work_simple_job(cx, unit, RAILROAD_JOB);
 			}
 		}
-		let step = go_to_step(cx, unit, road_flags);
+		let step = go_to_step(cx, unit, ROAD_FLAGS);
 		step_on(cx, unit, step);
 	}
 
@@ -544,27 +544,27 @@ impl Unit {
 	pub fn colony_turn(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = &cx.gs.units[unit];
 		if Map::colony_blocked(cx.gs, u.goto_x, u.goto_y, u.owner) != 0 {
-			return give_orders(cx, unit, Unit::no_orders);
+			return give_orders(cx, unit, Unit::NO_ORDERS);
 		}
 		let (x, y) = (u.x, u.y);
 		if x == u.goto_x && y == u.goto_y {
 			let owner = u.owner;
 			if !player_is_human(cx.gs, player(cx.gs, owner as u32).id)
-				&& (can_do_job(cx, unit, fortress_job, x, y)
-					|| cx.gs.units[unit].job == fortress_job)
+				&& (can_do_job(cx, unit, FORTRESS_JOB, x, y)
+					|| cx.gs.units[unit].job == FORTRESS_JOB)
 			{
-				return Unit::work_simple_job(cx, unit, fortress_job);
+				return Unit::work_simple_job(cx, unit, FORTRESS_JOB);
 			}
 			Unit::build_colony(cx, unit);
 			return;
 		}
-		if can_do_job(cx, unit, road_job, x, y) || cx.gs.units[unit].job == road_job {
-			return Unit::work_simple_job(cx, unit, road_job);
+		if can_do_job(cx, unit, ROAD_JOB, x, y) || cx.gs.units[unit].job == ROAD_JOB {
+			return Unit::work_simple_job(cx, unit, ROAD_JOB);
 		}
-		if can_do_job(cx, unit, railroad_job, x, y) || cx.gs.units[unit].job == railroad_job {
-			return Unit::work_simple_job(cx, unit, railroad_job);
+		if can_do_job(cx, unit, RAILROAD_JOB, x, y) || cx.gs.units[unit].job == RAILROAD_JOB {
+			return Unit::work_simple_job(cx, unit, RAILROAD_JOB);
 		}
-		let step = go_to_step(cx, unit, road_flags);
+		let step = go_to_step(cx, unit, ROAD_FLAGS);
 		step_on(cx, unit, step);
 	}
 

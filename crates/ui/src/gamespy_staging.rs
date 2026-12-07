@@ -30,7 +30,7 @@ pub struct GamespyPicker {
 }
 
 impl GamespyPicker {
-	pub const size: u32 = 0x34c0;
+	pub const SIZE: u32 = 0x34c0;
 }
 
 /// `civ3::GamespyStaging` (vtables gamespy_staging_vtable, 0x006676d8, and

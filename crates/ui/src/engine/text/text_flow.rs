@@ -2,7 +2,7 @@
 //! on the engine's surface (`SurfaceTextFlow`, on the surface as the
 //! window system passes one).
 
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::UiRect;
@@ -17,7 +17,7 @@ use crate::engine::text::text_run::SurfaceTextRun;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_dropdown_limit: &[u8] = b"Maximum drop down spots exceeded!";
+	pub const STR_DROPDOWN_LIMIT: &[u8] = b"Maximum drop down spots exceeded!";
 }
 
 /// The styles and tag that the flows leave cleared as they end.
@@ -426,7 +426,7 @@ impl SurfaceTextFlow for Surface {
 			let length = cstr::len(line) as u32;
 			match Surface::wrap_text(cx, surface, line, &mut available, length) {
 				None => {
-					let space = Surface::text_width(cx, surface, Some(str_space.get())) as i32;
+					let space = Surface::text_width(cx, surface, Some(STR_SPACE.get())) as i32;
 					cx.ui.text_flow.used += space;
 					break;
 				}
@@ -494,8 +494,8 @@ impl SurfaceTextFlow for Surface {
 		let mut at = 0usize;
 		loop {
 			if !cx.ui.text_flow_buffer.is_empty() {
-				cx.ui.text_flow_buffer.append(str_space.get());
-				let space = Surface::text_width(cx, surface, Some(str_space.get())) as i32;
+				cx.ui.text_flow_buffer.append(STR_SPACE.get());
+				let space = Surface::text_width(cx, surface, Some(STR_SPACE.get())) as i32;
 				cx.ui.text_flow.used += space;
 			}
 			let line = tail(text, at);
@@ -648,8 +648,8 @@ impl SurfaceTextFlow for Surface {
 		};
 		if count as i32 > 20 {
 			return civ3_window::dialog::message(
-				source_literals::str_dropdown_limit,
-				civ3_engine::source_literals::str_warning,
+				source_literals::STR_DROPDOWN_LIMIT,
+				civ3_engine::source_literals::STR_WARNING,
 				Buttons::Ok,
 				Icon::Information,
 			) as u32;

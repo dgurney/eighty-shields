@@ -54,10 +54,10 @@ use crate::screens::screens_start_up::centred_block_corner;
 use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
-const child_case: &str = "CIV3R_SCREENS_TEST_CASE";
+const CHILD_CASE: &str = "CIV3R_SCREENS_TEST_CASE";
 
 /// The cases, each a child's: the saves of the victory status's.
-const cases: [&str; 12] = [
+const CASES: [&str; 12] = [
 	"fit",
 	"scenario",
 	"status middle_ages_histograph.SAV",
@@ -77,14 +77,14 @@ fn the_screens_compute_and_draw_as_the_cpp_port_does() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(case) = std::env::var(child_case) {
+	if let Ok(case) = std::env::var(CHILD_CASE) {
 		run_case(Path::new(&install), &case);
 		return;
 	}
 	let lines = children(
 		"screens::screens_tests::the_screens_compute_and_draw_as_the_cpp_port_does",
-		child_case,
-		&cases,
+		CHILD_CASE,
+		&CASES,
 	);
 	let expected: Vec<&str> = include_str!("screens_tests/expected.txt")
 		.lines()
@@ -160,7 +160,7 @@ fn run_case(install: &Path, case: &str) {
 		Some("status") => status(&mut cx, save),
 		Some("victory") if save == "diplo_win_soon.SAV" => {
 			let me = cx.ui.screen_player();
-			victory_case(&mut cx, "diplomatic", VictoryScreen::diplomatic, me);
+			victory_case(&mut cx, "diplomatic", VictoryScreen::DIPLOMATIC, me);
 		}
 		Some("victory") => victory(&mut cx),
 		Some("world") => world(&mut cx),
@@ -200,11 +200,11 @@ fn scenario(cx: &mut UiCx<'_>) {
 		ScenarioScreen::load_art(cx, id);
 		ScenarioScreen::fill_list(cx, id);
 		let tag = format!("scenario{scenarios}");
-		let (h, n) = list_text(cx, ScenarioList::biq);
+		let (h, n) = list_text(cx, ScenarioList::Biq);
 		report(&format!("{tag} biq {} {n}", hex(h)));
-		let (h, n) = list_text(cx, ScenarioList::bix);
+		let (h, n) = list_text(cx, ScenarioList::Bix);
 		report(&format!("{tag} bix {} {n}", hex(h)));
-		let (h, n) = list_text(cx, ScenarioList::bic);
+		let (h, n) = list_text(cx, ScenarioList::Bic);
 		report(&format!("{tag} bic {} {n}", hex(h)));
 		let mut labels = Vec::new();
 		for label in &cx.ui.windows.part::<ScenarioScreen>(id).labels {
@@ -242,7 +242,7 @@ fn status(cx: &mut UiCx<'_>, save: &str) {
 		VictoryStatus::set_up(cx, id, false);
 		let s = cx.ui.windows.part_mut::<VictoryStatus>(id);
 		s.game_over = over;
-		s.page = VictoryStatus::status;
+		s.page = VictoryStatus::STATUS;
 		fill(cx, SurfaceAt::Form(id), 1024, 768, 0);
 		VictoryStatus::paint(cx, id);
 		let d = pixels_digest(cx, SurfaceAt::Form(id));
@@ -263,8 +263,8 @@ fn victory_screen(cx: &mut UiCx<'_>) -> WindowId {
 	set_class(
 		cx,
 		id,
-		civ3_base::vtable!(victory_screen_vtable),
-		civ3_base::vtable!(victory_screen_part_vtable),
+		civ3_base::vtable!(VICTORY_SCREEN_VTABLE),
+		civ3_base::vtable!(VICTORY_SCREEN_PART_VTABLE),
 	);
 	let sprites: Vec<_> = cx.ui.windows.part::<VictoryScreen>(id).sprites().collect();
 	for sprite in sprites {
@@ -309,17 +309,17 @@ fn victory_case(cx: &mut UiCx<'_>, name: &str, kind: i32, winner: i32) {
 	paint(cx, "new", 0, 0);
 	paint(cx, "shown", 0x100, 0x1000);
 	paint(cx, "fading", 0x1500, 0x1000);
-	cx.ui.windows.part_mut::<VictoryScreen>(id).hovered = VictoryScreen::close_box;
+	cx.ui.windows.part_mut::<VictoryScreen>(id).hovered = VictoryScreen::CLOSE_BOX;
 	paint(cx, "gone", 0x1900, 0x1000);
 }
 
 fn victory(cx: &mut UiCx<'_>) {
 	let me = cx.ui.screen_player();
-	victory_case(cx, "domination", VictoryScreen::domination, me);
-	victory_case(cx, "culture", VictoryScreen::culture, me);
-	victory_case(cx, "space", VictoryScreen::space_race, me);
-	victory_case(cx, "defeat", VictoryScreen::defeat, 3);
-	victory_case(cx, "retirement", VictoryScreen::retirement, me);
+	victory_case(cx, "domination", VictoryScreen::DOMINATION, me);
+	victory_case(cx, "culture", VictoryScreen::CULTURE, me);
+	victory_case(cx, "space", VictoryScreen::SPACE_RACE, me);
+	victory_case(cx, "defeat", VictoryScreen::DEFEAT, 3);
+	victory_case(cx, "retirement", VictoryScreen::RETIREMENT, me);
 }
 
 fn world(cx: &mut UiCx<'_>) {
@@ -338,10 +338,10 @@ fn world(cx: &mut UiCx<'_>) {
 		s.init(calls, 0x400, 0x300, 8, 1, 0, 0)
 	});
 	let choices: [[i32; 8]; 4] = [
-		[2, 3, 1, 1, 0, 2, 1, WorldSetup::spot_landmass + 4],
-		[5, 0, 2, 3, 3, 3, 3, WorldSetup::spot_climate + 3],
+		[2, 3, 1, 1, 0, 2, 1, WorldSetup::SPOT_LANDMASS + 4],
+		[5, 0, 2, 3, 3, 3, 3, WorldSetup::SPOT_CLIMATE + 3],
 		[0, 5, 0, 0, 2, 0, 0, 3],
-		[1, 1, 2, 2, 1, 1, 2, WorldSetup::spot_age + 1],
+		[1, 1, 2, 2, 1, 1, 2, WorldSetup::SPOT_AGE + 1],
 	];
 	for (k, c) in choices.iter().enumerate() {
 		let w = cx.ui.windows.part_mut::<WorldSetup>(id);

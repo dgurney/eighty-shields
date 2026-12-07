@@ -64,15 +64,15 @@ pub struct CaptureMessage {
 }
 
 messages! {
-	DespawnMessage => despawn,
-	CaptureMessage => capture,
+	DespawnMessage => Despawn,
+	CaptureMessage => Capture,
 }
 
 // ---------------------------------------------------------------- mp_fight
 
 /// The most hit points and move points that the checks count (clamp_int's
 /// bound).
-const most_points: i32 = 9999;
+const MOST_POINTS: i32 = 9999;
 
 /// The unit's hit points left, unclamped.
 fn hit_points(cx: &UiCx<'_>, u: UnitRef) -> i32 {
@@ -91,7 +91,7 @@ fn forget_opponent(cx: &mut UiCx<'_>, u: UnitRef) {
 
 /// The animation's next kind (method_set_dword_at_8 on the unit's
 /// animation, inlined): 1 [guess: the battle's end].
-const battle_over: i32 = 1;
+const BATTLE_OVER: i32 = 1;
 
 fn set_kind(cx: &mut UiCx<'_>, u: UnitRef, kind: i32) {
 	cx.gs.units[u].animation.queued_kind = kind;
@@ -160,7 +160,7 @@ fn send_death(cx: &mut UiCx<'_>, id: i32) {
 	if owner != screen_player(cx) && (!is_multiplayer_host(cx.gs) || human(cx, owner)) {
 		return;
 	}
-	let mut m = made::<DespawnMessage>(cx, MessageKind::despawn);
+	let mut m = made::<DespawnMessage>(cx, MessageKind::Despawn);
 	m.unit = id;
 	m.player = 0;
 	m.count_loss = 0;
@@ -173,7 +173,7 @@ fn send_death(cx: &mut UiCx<'_>, id: i32) {
 /// The battle of the waiting attacker `u`, where it may be fought this
 /// round. Whether its tiles were marked.
 fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
-	if clamp_int(hit_points(cx, u), 0, most_points) == 0 {
+	if clamp_int(hit_points(cx, u), 0, MOST_POINTS) == 0 {
 		return false;
 	}
 	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
@@ -214,9 +214,9 @@ fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
 	if !Fighter::fight(&mut cx.rules(), u, direction, None) {
 		return true;
 	}
-	set_kind(cx, u, battle_over);
+	set_kind(cx, u, BATTLE_OVER);
 	if let Some(o) = opponent(cx, u) {
-		set_kind(cx, o, battle_over);
+		set_kind(cx, o, BATTLE_OVER);
 	}
 	let won = Unit::after_win(&mut cx.rules(), u, target.x, target.y, target.holder);
 	if won == 2 {
@@ -234,7 +234,7 @@ fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
 			if is_multiplayer_host(cx.gs) {
 				let direction = cx.gs.units[u].attack_direction;
 				let used = cx.gs.units[u].moves_used;
-				if clamp_int(Unit::max_move_points(cx.gs, u) - used, 0, most_points) != 0 {
+				if clamp_int(Unit::max_move_points(cx.gs, u) - used, 0, MOST_POINTS) != 0 {
 					let mut go = true;
 					// Into a tile of a player at peace, only with the war
 					// confirmed.
@@ -245,7 +245,7 @@ fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
 					}
 					if go {
 						let player = screen_player(cx);
-						let mut m = made::<CaptureMessage>(cx, MessageKind::capture);
+						let mut m = made::<CaptureMessage>(cx, MessageKind::Capture);
 						let unit = &cx.gs.units[u];
 						m.player = player;
 						m.unit = unit.id;
@@ -262,13 +262,13 @@ fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
 		cx.gs.units[u].moves_used += rate as u32 as i32;
 	}
 	if let Some(o) = opponent(cx, u) {
-		set_kind(cx, o, battle_over);
+		set_kind(cx, o, BATTLE_OVER);
 		forget_opponent(cx, o);
 	}
 	if let Some(o) = opponent(cx, u) {
 		Unit::set_network_ready(cx.gs, o, true);
 	}
-	set_kind(cx, u, battle_over);
+	set_kind(cx, u, BATTLE_OVER);
 	forget_opponent(cx, u);
 	Unit::set_network_ready(cx.gs, u, true);
 	true
@@ -407,10 +407,10 @@ pub fn fight_attacks(cx: &mut UiCx<'_>, again: bool) -> bool {
 /// The unit's attack's animation toward a direction of its own, and the
 /// animations of the kinds that hide the unit's other drawing while they
 /// play (animating, unknown_1dc) [what: 12].
-const kind_12: i32 = 12;
+const KIND_12: i32 = 12;
 /// The command that an action 4's message sends [what: 0x10000008].
-const action_4_command: u32 = 0x1000_0008;
-const facing_down: i32 = 3;
+const ACTION_4_COMMAND: u32 = 0x1000_0008;
+const FACING_DOWN: i32 = 3;
 
 /// A queued animation's own message kinds: a unit's order (0x0047a990's).
 #[derive(Clone, Debug, Default, Fields)]
@@ -495,17 +495,17 @@ pub struct AirdropMessage {
 }
 
 messages! {
-	OrderMessage => unit_order,
-	PairMessage => defensive_bombard,
-	CommandMessage => unit_command,
-	InterceptedMessage => intercepted,
-	AirdropMessage => airdrop,
+	OrderMessage => UnitOrder,
+	PairMessage => DefensiveBombard,
+	CommandMessage => UnitCommand,
+	InterceptedMessage => Intercepted,
+	AirdropMessage => Airdrop,
 }
 
 /// A death's message (0x0047aa60, inlined) of the unit, sent through
 /// mp_send_to_all.
 fn send_despawn(cx: &mut UiCx<'_>, id: i32, player: i32, flag_1: u8) {
-	let mut m = made::<DespawnMessage>(cx, MessageKind::despawn);
+	let mut m = made::<DespawnMessage>(cx, MessageKind::Despawn);
 	m.unit = id;
 	m.player = player;
 	m.count_loss = 0;
@@ -596,7 +596,7 @@ impl Walk {
 		queues(cx).started[a] = 1;
 		if let Some(u) = u {
 			let kind = queues(cx).kind[a];
-			if kind == kind_12 || kind == Animation::fortify {
+			if kind == KIND_12 || kind == Animation::FORTIFY {
 				cx.ui.animator_mut().animating = 1;
 				cx.gs.units[u].unknown_1dc = 1;
 			}
@@ -607,8 +607,8 @@ impl Walk {
 			if attack_like {
 				if !window_open(cx, city_form)
 					&& !window_open(cx, advisors)
-					&& !Unit::has_ability(cx.gs, u, UnitType::nuclear as i32)
-					&& !Unit::has_ability(cx.gs, u, UnitType::cruise_missile as i32)
+					&& !Unit::has_ability(cx.gs, u, UnitType::NUCLEAR as i32)
+					&& !Unit::has_ability(cx.gs, u, UnitType::CRUISE_MISSILE as i32)
 				{
 					cx.gs.units[u].unknown_1dc = 1;
 					let (by, facing) = (queues(cx).by[a], queues(cx).facing[a]);
@@ -631,15 +631,15 @@ impl Walk {
 							cx.gs.units[u].unknown_1dc = 0;
 						}
 						4 => {
-							Unit::play_attack_animation(&mut cx.rules(), u, facing_down);
+							Unit::play_attack_animation(&mut cx.rules(), u, FACING_DOWN);
 							cx.gs.units[u].unknown_1dc = 0;
 						}
 						5 | 9 => {
 							if cx.gs.units[u].owner == screen_player(cx) {
 								let key = if action == 5 {
-									literals::str_air_sam_intercepted
+									literals::STR_AIR_SAM_INTERCEPTED
 								} else {
-									literals::str_air_flak_intercepted
+									literals::STR_AIR_FLAK_INTERCEPTED
 								};
 								let screen = cx.ui.main_screen.id;
 								MainScreen::map_message(cx, screen, by, facing, key, 0);
@@ -666,13 +666,13 @@ impl Walk {
 	fn after(&mut self, cx: &mut UiCx<'_>, a: usize, u: UnitRef) {
 		let q = queues(cx);
 		let (kind, action) = (q.kind[a], q.action[a]);
-		if kind == kind_12 || kind == Animation::fortify || action == 1 {
+		if kind == KIND_12 || kind == Animation::FORTIFY || action == 1 {
 			cx.gs.units[u].unknown_1dc = 0;
 			cx.ui.animator_mut().animating = 0;
 		}
 		let q = queues(cx);
-		if q.flag_b[a] != 0 && q.kind[a] != kind_12 && q.action[a] != 6 {
-			set_kind(cx, u, battle_over);
+		if q.flag_b[a] != 0 && q.kind[a] != KIND_12 && q.action[a] != 6 {
+			set_kind(cx, u, BATTLE_OVER);
 			Animator::run(cx);
 			cx.ui.animator_mut().animating = 0;
 		}
@@ -695,7 +695,7 @@ impl Walk {
 				if cx.gs.mp_object.steps_since_reset > 3 {
 					crate::net::senders::send_build_city(cx, Some(u));
 				} else {
-					set_kind(cx, u, battle_over);
+					set_kind(cx, u, BATTLE_OVER);
 				}
 			}
 			1 => {
@@ -705,7 +705,7 @@ impl Walk {
 				let looked = unit(cx, id).unwrap_or(u);
 				let (x, y) = (cx.gs.units[looked].x, cx.gs.units[looked].y);
 				let flag = queues(cx).byte_38268[a];
-				let mut m = made::<OrderMessage>(cx, MessageKind::unit_order);
+				let mut m = made::<OrderMessage>(cx, MessageKind::UnitOrder);
 				m.unit = id;
 				m.by = by;
 				m.facing = facing;
@@ -720,7 +720,7 @@ impl Walk {
 				};
 				let direction = facing;
 				let used = cx.gs.units[o].moves_used;
-				if clamp_int(Unit::max_move_points(cx.gs, o) - used, 0, most_points) == 0 {
+				if clamp_int(Unit::max_move_points(cx.gs, o) - used, 0, MOST_POINTS) == 0 {
 					return;
 				}
 				if Unit::can_move_to_adjacent_tile(&mut cx.rules(), o, direction, false) == 9 {
@@ -731,7 +731,7 @@ impl Walk {
 					}
 				}
 				let player = screen_player(cx);
-				let mut m = made::<CaptureMessage>(cx, MessageKind::capture);
+				let mut m = made::<CaptureMessage>(cx, MessageKind::Capture);
 				let other = &cx.gs.units[o];
 				m.player = player;
 				m.unit = other.id;
@@ -749,18 +749,18 @@ impl Walk {
 				if hit_points(cx, u) <= 0 || hit_points(cx, o) <= 0 {
 					return;
 				}
-				let mut m = made::<PairMessage>(cx, MessageKind::defensive_bombard);
+				let mut m = made::<PairMessage>(cx, MessageKind::DefensiveBombard);
 				m.unit = cx.gs.units[u].id;
 				m.other = cx.gs.units[o].id;
 				send_message_to_all(cx, &mut m);
 			}
 			4 => {
 				let player = screen_player(cx);
-				let mut m = made::<CommandMessage>(cx, MessageKind::unit_command);
+				let mut m = made::<CommandMessage>(cx, MessageKind::UnitCommand);
 				let unit = &cx.gs.units[u];
 				m.player = player;
 				m.unit = unit.id;
-				m.command = action_4_command;
+				m.command = ACTION_4_COMMAND;
 				m.x = unit.x;
 				m.y = unit.y;
 				send_message_to_all(cx, &mut m);
@@ -792,7 +792,7 @@ impl Walk {
 					own.map_or(-1, |o| cx.gs.units[o].id)
 				};
 				let flag = queues(cx).flag_b[a];
-				let mut m = made::<InterceptedMessage>(cx, MessageKind::intercepted);
+				let mut m = made::<InterceptedMessage>(cx, MessageKind::Intercepted);
 				m.unit = cx.gs.units[u].id;
 				m.other = other_id;
 				m.x = by;
@@ -802,7 +802,7 @@ impl Walk {
 			}
 			7 | 8 => {
 				let action = queues(cx).action[a];
-				let mut m = made::<AirdropMessage>(cx, MessageKind::airdrop);
+				let mut m = made::<AirdropMessage>(cx, MessageKind::Airdrop);
 				m.unit = cx.gs.units[u].id;
 				m.x = by;
 				m.y = facing;
@@ -840,7 +840,7 @@ impl Walk {
 				civ3_game::map::map::neighbor_offset(step, &mut dx, &mut dy);
 				let map = &cx.gs.scenario.map;
 				let mut x = (move_x as u32).wrapping_add(dx as u32) as i32;
-				if map.wrap_flags & civ3_game::map::Map::wraps_x != 0 {
+				if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 {
 					if x < 0 {
 						x = (map.width as u32).wrapping_add(x as u32) as i32;
 					} else if x >= map.width {
@@ -848,7 +848,7 @@ impl Walk {
 					}
 				}
 				let mut y = (move_y as u32).wrapping_add(dy as u32) as i32;
-				if map.wrap_flags & civ3_game::map::Map::wraps_y != 0 {
+				if map.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0 {
 					if y < 0 {
 						y = (y as u32).wrapping_add(map.height as u32) as i32;
 					} else if y >= map.height {
@@ -860,13 +860,13 @@ impl Walk {
 				let animation = &mut cx.gs.units[u].animation;
 				animation.set_position(px, py);
 				animation.set_target(px, py);
-				if Unit::has_ability(cx.gs, u, UnitType::army as i32) {
+				if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
 					let top = cx.gs.units[u].army_top_defender;
 					if top != -1
 						&& let Some(d) = unit(cx, top)
 					{
 						cx.gs.units[d].animation.set_target(px, py);
-						set_kind(cx, d, battle_over);
+						set_kind(cx, d, BATTLE_OVER);
 					}
 				}
 			}
@@ -884,7 +884,7 @@ impl Walk {
 		let an = &unit.animation;
 		let centred = an.x == ((unit.x as u32) << 7) as i32 / 2 + 0x40
 			&& an.y == ((unit.y as u32) << 6) as i32 / 2 + 0x20;
-		if !centred || (an.queued_kind != Animation::idle && an.queued_kind != 0) {
+		if !centred || (an.queued_kind != Animation::IDLE && an.queued_kind != 0) {
 			let (x, y) = (unit.x, unit.y);
 			Unit::animate_battle_move(&mut cx.rules(), u, x, y, 1, 1);
 		}
@@ -896,7 +896,7 @@ impl Walk {
 /// time; the walk starts again from the first where a move changed the
 /// queue of moves.
 pub fn play_animations(cx: &mut UiCx<'_>) {
-	use civ3_game::animation_queue::queue_entries;
+	use civ3_game::animation_queue::QUEUE_ENTRIES;
 	cx.gs.mp_object.animating = 1;
 	let modal = |cx: &UiCx<'_>| cx.ui.ui_defaults.modal_count != 0;
 	let screen = cx.ui.main_screen.id;
@@ -912,7 +912,7 @@ pub fn play_animations(cx: &mut UiCx<'_>) {
 	let mut w = Walk::default();
 	let q = queues(cx);
 	let (mut last_move, mut last) = (0usize, 0usize);
-	for i in 0..queue_entries {
+	for i in 0..QUEUE_ENTRIES {
 		if q.move_time[i] != 0 {
 			last_move = i;
 		}
@@ -923,7 +923,7 @@ pub fn play_animations(cx: &mut UiCx<'_>) {
 	let (mut a, mut m) = (0usize, 0usize);
 	q.moves_changed = 0;
 	loop {
-		if m >= queue_entries || (m > last_move && a > last) {
+		if m >= QUEUE_ENTRIES || (m > last_move && a > last) {
 			break;
 		}
 		let q = queues(cx);
@@ -944,7 +944,7 @@ pub fn play_animations(cx: &mut UiCx<'_>) {
 			queues(cx).moves_changed = 0;
 			continue;
 		}
-		if a >= queue_entries {
+		if a >= QUEUE_ENTRIES {
 			break;
 		}
 	}

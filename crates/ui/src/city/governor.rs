@@ -33,8 +33,8 @@ use crate::list_box::ListBoxBase;
 use crate::picker::{Picker, PickerClass, PickerRef};
 use crate::state::UiCx;
 
-const str_governor_background: &[u8] = b"art\\City Screen\\governorBack.pcx";
-const str_governor_win: &[u8] = b"GOVERNOR_WIN";
+const STR_GOVERNOR_BACKGROUND: &[u8] = b"art\\City Screen\\governorBack.pcx";
+const STR_GOVERNOR_WIN: &[u8] = b"GOVERNOR_WIN";
 
 /// The frame of the popups (Art\popupborders.pcx's pieces) drawn around a
 /// surface's jgl surface, whose slot 0xd4 gives its rectangle; none without
@@ -116,8 +116,8 @@ fn governor_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Governor {
 fn each_field(cx: &mut UiCx<'_>, id: WindowId, f: fn(&mut UiCx<'_>, PickerRef) -> u32) {
 	let mut production = 0;
 	for column in 0..2 {
-		for row in 0..Governor::production_rows {
-			if row < Governor::general_rows {
+		for row in 0..Governor::PRODUCTION_ROWS {
+			if row < Governor::GENERAL_ROWS {
 				let p = governor(cx, id).general_pickers[(7 * column + row) as usize].picker;
 				f(cx, p);
 			}
@@ -187,7 +187,7 @@ fn each_city(
 		if i32::from(cx.gs.cities[other].owner) != player {
 			continue;
 		}
-		if scope == Governor::continental_cities && landmass_of(cx, other) != landmass {
+		if scope == Governor::CONTINENTAL_CITIES && landmass_of(cx, other) != landmass {
 			continue;
 		}
 		change(&mut cx.gs.cities[other]);
@@ -214,13 +214,13 @@ impl GovernorPicker {
 	/// id 0.
 	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
 		Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(governor_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GOVERNOR_PICKER_VTABLE);
 		set_picker_id(cx, picker, 0);
 	}
 
 	/// Its destructor: its vtable, then the picker's.
 	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(governor_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GOVERNOR_PICKER_VTABLE);
 		Picker::destruct(cx, picker);
 	}
 
@@ -247,10 +247,10 @@ impl GovernorPicker {
 		// Production tab's (whose index the original computes apart for
 		// each column, to the same place).
 		let g = governor_mut(cx, id);
-		if picker_id < 2 * Governor::general_rows {
+		if picker_id < 2 * Governor::GENERAL_ROWS {
 			g.general[picker_id as usize] = chosen;
 		} else {
-			g.production[(picker_id - 2 * Governor::general_rows) as usize] = chosen;
+			g.production[(picker_id - 2 * Governor::GENERAL_ROWS) as usize] = chosen;
 		}
 		dispatch::refresh(cx, id);
 		governor_mut(cx, id).open_picker = -1;
@@ -259,9 +259,9 @@ impl GovernorPicker {
 
 /// Its vtables: its own and its surface's.
 fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(governor_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(GOVERNOR_VTABLE);
 	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(governor_surface_vtable),
+		vtable: civ3_base::vtable!(GOVERNOR_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
 }
@@ -316,10 +316,10 @@ impl Governor {
 		// (the original finds the column and row of each tab's and puts
 		// them back together).
 		let open = governor(cx, id).open_picker;
-		let picker = if open < 2 * Governor::general_rows {
+		let picker = if open < 2 * Governor::GENERAL_ROWS {
 			governor(cx, id).general_pickers[open as usize].picker
 		} else {
-			governor(cx, id).production_pickers[(open - 2 * Governor::general_rows) as usize].picker
+			governor(cx, id).production_pickers[(open - 2 * Governor::GENERAL_ROWS) as usize].picker
 		};
 		Picker::close(cx, picker);
 		governor_mut(cx, id).open_picker = -1;
@@ -345,22 +345,22 @@ impl Governor {
 		let mut reader = TextReader::new();
 		governor_mut(cx, id).open_picker = -1;
 		// The background, read and let go at once: nothing draws it.
-		let background = Scenario::resolve(&mut cx.rules(), str_governor_background, true).to_vec();
+		let background = Scenario::resolve(&mut cx.rules(), STR_GOVERNOR_BACKGROUND, true).to_vec();
 		surface.read_pcx(cx, &background, None, 0, 0x100, 2);
 		surface.release_surface(cx.es);
 		Form::create(cx, id, 0xac, 0x53, 0x2a5, 0x26c, None, 0, None, None, None);
 		let g = governor_mut(cx, id);
 		g.tab = 0;
-		g.hover_tab = Governor::no_tab;
-		g.hover_tab_shown = Governor::no_tab;
+		g.hover_tab = Governor::NO_TAB;
+		g.hover_tab_shown = Governor::NO_TAB;
 		for line in &mut g.texts {
 			line.data_mut()[0] = 0;
 		}
 		reader.init(0x104);
 		let labels_file = cx.es.labels_file.get();
 		let labels = Scenario::resolve(&mut cx.rules(), labels_file, true).to_vec();
-		if !reader.open(cx.es, Some(&labels), Some(str_governor_win)) {
-			for line in 0..Governor::text_count as usize {
+		if !reader.open(cx.es, Some(&labels), Some(STR_GOVERNOR_WIN)) {
+			for line in 0..Governor::TEXT_COUNT as usize {
 				let text = cstr::view(reader.read_line().unwrap_or_default()).to_vec();
 				governor_mut(cx, id).texts[line].assign_capped(&text, 0x104);
 			}
@@ -407,21 +407,21 @@ impl Governor {
 		};
 		for column in 0..2 {
 			let x = if column != 0 { 0x1bd } else { 0xb9 };
-			for row in 0..Governor::production_rows {
+			for row in 0..Governor::PRODUCTION_ROWS {
 				let y = 0x5b + 0x1e * row;
-				if row < Governor::general_rows {
+				if row < Governor::GENERAL_ROWS {
 					let at = 7 * column + row;
 					let g = governor(cx, id).general_pickers[at as usize].picker;
 					if column == 0 {
-						add_choices(cx, g, &[Governor::no_text, Governor::yes_text]);
+						add_choices(cx, g, &[Governor::NO_TEXT, Governor::YES_TEXT]);
 					} else {
 						add_choices(
 							cx,
 							g,
 							&[
-								Governor::this_city_text,
-								Governor::all_cities_text,
-								Governor::continental_text,
+								Governor::THIS_CITY_TEXT,
+								Governor::ALL_CITIES_TEXT,
+								Governor::CONTINENTAL_TEXT,
 							],
 						);
 					}
@@ -432,16 +432,16 @@ impl Governor {
 					Picker::select(cx, g, setting);
 					style(cx, g);
 				}
-				let at = Governor::production_rows * column + row;
+				let at = Governor::PRODUCTION_ROWS * column + row;
 				let p = governor(cx, id).production_pickers[at as usize].picker;
 				if column == 0 {
 					add_choices(
 						cx,
 						p,
 						&[
-							Governor::never_text,
-							Governor::sometimes_text,
-							Governor::often_text,
+							Governor::NEVER_TEXT,
+							Governor::SOMETIMES_TEXT,
+							Governor::OFTEN_TEXT,
 						],
 					);
 				} else {
@@ -449,14 +449,14 @@ impl Governor {
 						cx,
 						p,
 						&[
-							Governor::this_city_text,
-							Governor::all_cities_text,
-							Governor::continental_text,
+							Governor::THIS_CITY_TEXT,
+							Governor::ALL_CITIES_TEXT,
+							Governor::CONTINENTAL_TEXT,
 						],
 					);
 				}
 				Picker::create(cx, p, x, y, 200, 0x6e, Some(id), 0);
-				set_picker_id(cx, p, 2 * Governor::general_rows + at);
+				set_picker_id(cx, p, 2 * Governor::GENERAL_ROWS + at);
 				let setting = governor(cx, id).production[at as usize];
 				Picker::select(cx, p, setting);
 				style(cx, p);
@@ -467,7 +467,7 @@ impl Governor {
 		let check = governor(cx, id).defaults_box.id;
 		CheckBoxState::reset_control(cx, check);
 		list_part_set_bounds(cx, check, 0x1e, 0x23a, 0x10, 0x10, 0);
-		CheckBoxState::set_text(cx, check, Some(civ3_base::literals::source::str_none), 0, 0);
+		CheckBoxState::set_text(cx, check, Some(civ3_base::literals::source::STR_NONE), 0, 0);
 		dispatch::attach_to(cx, check, Some(id), 0x1e, 0x23a, 0x1000120);
 		dispatch::open(cx, check, 0);
 		dispatch::refresh(cx, check);
@@ -486,24 +486,24 @@ impl Governor {
 			(c.governor, c.build_never, c.build_often)
 		};
 		let g = governor_mut(cx, id);
-		for k in 0..Governor::general_rows as u32 {
+		for k in 0..Governor::GENERAL_ROWS as u32 {
 			g.general[k as usize] = (bits >> k & 1) as i32;
-			g.general[(Governor::general_rows as u32 + k) as usize] = Governor::this_city;
+			g.general[(Governor::GENERAL_ROWS as u32 + k) as usize] = Governor::THIS_CITY;
 		}
-		for k in 0..Governor::production_rows as u32 {
+		for k in 0..Governor::PRODUCTION_ROWS as u32 {
 			let bit = 1u32 << k;
 			g.production[k as usize] = if never & bit == bit {
-				Governor::never
+				Governor::NEVER
 			} else if often & bit == bit {
-				Governor::often
+				Governor::OFTEN
 			} else {
-				Governor::sometimes
+				Governor::SOMETIMES
 			};
-			g.production[(Governor::production_rows as u32 + k) as usize] = Governor::this_city;
+			g.production[(Governor::PRODUCTION_ROWS as u32 + k) as usize] = Governor::THIS_CITY;
 		}
 		g.ok_sprite = 0;
 		g.close_sprite = 0;
-		g.hover_button = Governor::no_button;
+		g.hover_button = Governor::NO_BUTTON;
 	}
 
 	/// The settings applied (0x0053c820) to the city `city_id` of `player`
@@ -532,7 +532,7 @@ impl Governor {
 
 		// The governor's bits: the city's own first, then those of the
 		// cities the row names (this city among them).
-		for k in 0..Governor::general_rows {
+		for k in 0..Governor::GENERAL_ROWS {
 			let bit = 1u32 << k;
 			let on = setting(k) == 1;
 			let change = |of: &mut City| {
@@ -543,15 +543,15 @@ impl Governor {
 				}
 			};
 			change(&mut cx.gs.cities[city]);
-			let scope = setting(Governor::general_rows + k);
-			if scope == Governor::all_cities || scope == Governor::continental_cities {
+			let scope = setting(Governor::GENERAL_ROWS + k);
+			if scope == Governor::ALL_CITIES || scope == Governor::CONTINENTAL_CITIES {
 				each_city(cx, player, scope, landmass, change);
 			}
 		}
 		// The builds it never makes, then those it makes often: those of the
 		// cities the row names, or the city's alone.
 		let builds_of = |cx: &mut UiCx<'_>, field: fn(&mut City) -> &mut u32, wanted: i32| {
-			for k in 0..Governor::production_rows {
+			for k in 0..Governor::PRODUCTION_ROWS {
 				let bit = 1u32 << k;
 				let on = build(k) == wanted;
 				let change = |of: &mut City| {
@@ -561,16 +561,16 @@ impl Governor {
 						*field(of) &= !bit;
 					}
 				};
-				let scope = build(Governor::production_rows + k);
-				if scope == Governor::all_cities || scope == Governor::continental_cities {
+				let scope = build(Governor::PRODUCTION_ROWS + k);
+				if scope == Governor::ALL_CITIES || scope == Governor::CONTINENTAL_CITIES {
 					each_city(cx, player, scope, landmass, change);
 				} else {
 					change(&mut cx.gs.cities[city]);
 				}
 			}
 		};
-		builds_of(cx, |of| &mut of.build_never, Governor::never);
-		builds_of(cx, |of| &mut of.build_often, Governor::often);
+		builds_of(cx, |of| &mut of.build_never, Governor::NEVER);
+		builds_of(cx, |of| &mut of.build_often, Governor::OFTEN);
 
 		// Each of the player's cities arranged anew.
 		let mut other_id = 0;
@@ -620,7 +620,7 @@ impl Governor {
 		let surface = SurfaceAt::Form(id);
 		black(cx, id);
 		let title_font = font(cx, 0x18);
-		let title = governor(cx, id).texts[Governor::title as usize]
+		let title = governor(cx, id).texts[Governor::TITLE as usize]
 			.view()
 			.to_vec();
 		let title = temp_text(cx, &title);
@@ -640,14 +640,14 @@ impl Governor {
 		let (font_a, font_b) = (font(cx, 0x10), font(cx, 0x10));
 		set_font(cx, id, font_b);
 		let general_shown = governor(cx, id).tab == 0;
-		let general = governor(cx, id).texts[Governor::general_title as usize]
+		let general = governor(cx, id).texts[Governor::GENERAL_TITLE as usize]
 			.view()
 			.to_vec();
 		let general = temp_text(cx, &general);
 		set_font(cx, id, font_a);
 		if general_shown {
 			tab_shown_colour(cx, id);
-		} else if governor(cx, id).hover_tab == Governor::general_tab {
+		} else if governor(cx, id).hover_tab == Governor::GENERAL_TAB {
 			tab_hovered_colour(cx, id);
 		} else {
 			black(cx, id);
@@ -662,14 +662,14 @@ impl Governor {
 			bottom: 0x3a,
 		};
 		let x = text_width(cx, id, &general) + 0x19;
-		let production = governor(cx, id).texts[Governor::production_title as usize]
+		let production = governor(cx, id).texts[Governor::PRODUCTION_TITLE as usize]
 			.view()
 			.to_vec();
 		let production = temp_text(cx, &production);
 		set_font(cx, id, if general_shown { font_a } else { font_b });
 		if !general_shown {
 			tab_shown_colour(cx, id);
-		} else if governor(cx, id).hover_tab == Governor::production_tab {
+		} else if governor(cx, id).hover_tab == Governor::PRODUCTION_TAB {
 			tab_hovered_colour(cx, id);
 		} else {
 			black(cx, id);
@@ -693,14 +693,14 @@ impl Governor {
 		set_font(cx, id, rows_font);
 		let general = governor(cx, id).tab == 0;
 		let first = if general {
-			Governor::first_setting
+			Governor::FIRST_SETTING
 		} else {
-			Governor::first_kind
+			Governor::FIRST_KIND
 		};
 		let rows = if general {
-			Governor::general_rows
+			Governor::GENERAL_ROWS
 		} else {
-			Governor::production_rows
+			Governor::PRODUCTION_ROWS
 		};
 		for row in 0..rows as u32 {
 			let y = 0x5e + 0x1e * row;
@@ -709,7 +709,7 @@ impl Governor {
 				.to_vec();
 			let name = temp_text(cx, &name);
 			Surface::draw_wrapped_at(cx, surface, Some(&name), 5, y as i32, 0xb4);
-			let r#in = governor(cx, id).texts[Governor::in_text as usize]
+			let r#in = governor(cx, id).texts[Governor::IN_TEXT as usize]
 				.view()
 				.to_vec();
 			let r#in = temp_text(cx, &r#in);
@@ -717,7 +717,7 @@ impl Governor {
 		}
 		let check = governor(cx, id).defaults_box.id;
 		dispatch::refresh(cx, check);
-		let label = labels_text(cx, labels::default_setting_for_new_cities).unwrap_or_default();
+		let label = labels_text(cx, labels::DEFAULT_SETTING_FOR_NEW_CITIES).unwrap_or_default();
 		let text = temp_text(cx, cstr::view(&label));
 		Surface::draw_text(cx, surface, &text, 0x30, 0x23d, text.len() as i32);
 	}
@@ -727,9 +727,9 @@ impl Governor {
 	pub fn show_pickers(cx: &mut UiCx<'_>, id: WindowId) {
 		each_field(cx, id, Picker::close_field);
 		for column in 0..2 {
-			for row in 0..Governor::production_rows {
+			for row in 0..Governor::PRODUCTION_ROWS {
 				let general = governor(cx, id).tab == 0;
-				if general && row < Governor::general_rows {
+				if general && row < Governor::GENERAL_ROWS {
 					let at = (7 * column + row) as usize;
 					let g = governor(cx, id).general_pickers[at].picker;
 					Picker::reset(cx, g);
@@ -737,7 +737,7 @@ impl Governor {
 					Picker::select(cx, g, setting);
 				}
 				if governor(cx, id).tab != 0 {
-					let at = (Governor::production_rows * column + row) as usize;
+					let at = (Governor::PRODUCTION_ROWS * column + row) as usize;
 					let p = governor(cx, id).production_pickers[at].picker;
 					Picker::reset(cx, p);
 					let setting = governor(cx, id).production[at];
@@ -768,24 +768,24 @@ impl Governor {
 			)
 		};
 		if inside(&general, x, y) {
-			hover_tab(cx, Governor::general_tab);
+			hover_tab(cx, Governor::GENERAL_TAB);
 		} else if inside(&production, x, y) {
-			hover_tab(cx, Governor::production_tab);
+			hover_tab(cx, Governor::PRODUCTION_TAB);
 		} else {
-			hover_tab(cx, Governor::no_tab);
+			hover_tab(cx, Governor::NO_TAB);
 		}
 		let ok = inside(&ok_rect, x, y);
-		let mut button = Governor::no_button;
+		let mut button = Governor::NO_BUTTON;
 		if ok || inside(&close_rect, x, y) {
 			button = if ok {
-				Governor::ok_button
+				Governor::OK_BUTTON
 			} else {
-				Governor::close_button
+				Governor::CLOSE_BUTTON
 			};
 		}
 		let g = governor_mut(cx, id);
-		g.ok_sprite = i32::from(button == Governor::ok_button);
-		g.close_sprite = i32::from(button == Governor::close_button);
+		g.ok_sprite = i32::from(button == Governor::OK_BUTTON);
+		g.close_sprite = i32::from(button == Governor::CLOSE_BUTTON);
 		if g.hover_button == button {
 			return;
 		}
@@ -852,7 +852,7 @@ impl Governor {
 pub fn governor_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let id = cx.ui.governor.id;
 	Governor::construct(cx, id);
-	at_exit(cx, ExitDestroyer::governor_static_destroy)
+	at_exit(cx, ExitDestroyer::GovernorStaticDestroy)
 }
 
 /// That destructor, which exit calls.

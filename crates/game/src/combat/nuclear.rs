@@ -16,17 +16,17 @@ use crate::tile::MapBuilding;
 use crate::unit::{Unit, UnitRef, find_unit};
 
 mod source_literals {
-	pub const str_our_nuke_failed: &[u8] = b"OURNUKEFAILED";
-	pub const str_their_nuke_failed_by_others: &[u8] = b"THEIRNUKEFAILEDBYOTHERS";
-	pub const str_their_nuke_failed_by_us: &[u8] = b"THEIRNUKEFAILEDBYUS";
+	pub const STR_OUR_NUKE_FAILED: &[u8] = b"OURNUKEFAILED";
+	pub const STR_THEIR_NUKE_FAILED_BY_OTHERS: &[u8] = b"THEIRNUKEFAILEDBYOTHERS";
+	pub const STR_THEIR_NUKE_FAILED_BY_US: &[u8] = b"THEIRNUKEFAILEDBYUS";
 }
 
 use source_literals::*;
 
 /// The victim's and the witnesses' counters of a nuclear strike
 /// (unit_nuke, 0x005b3d10), toward the attacker.
-const nuked_by: usize = 11;
-const witnessed_nuke_by: usize = 12;
+const NUKED_BY: usize = 11;
+const WITNESSED_NUKE_BY: usize = 12;
 
 fn player_id(gs: &GameState, p: i32) -> u32 {
 	player(gs, p as u32).id as u32
@@ -164,7 +164,7 @@ impl Unit {
 			}
 			let owner = cx.gs.units[u].owner;
 			if cx.gs.nuke_victims[p as usize] != 0 {
-				player_mut(cx.gs, p as u32).relations[owner as usize][nuked_by] += 1;
+				player_mut(cx.gs, p as u32).relations[owner as usize][NUKED_BY] += 1;
 				continue;
 			}
 			for q in 1..32 {
@@ -172,9 +172,9 @@ impl Unit {
 					continue;
 				}
 				let owner = cx.gs.units[u].owner;
-				player_mut(cx.gs, p as u32).relations[owner as usize][witnessed_nuke_by] += 1;
+				player_mut(cx.gs, p as u32).relations[owner as usize][WITNESSED_NUKE_BY] += 1;
 				if !human(cx.gs, p)
-					&& player(cx.gs, p as u32).contact[owner as usize] & Player::has_contact != 0
+					&& player(cx.gs, p as u32).contact[owner as usize] & Player::HAS_CONTACT != 0
 					&& Player::roll_to_declare_war(cx.gs, p, owner) != 0
 					&& !allied(cx.gs, p, owner)
 				{
@@ -224,7 +224,7 @@ impl Unit {
 		victims: &mut [u8],
 	) {
 		let u = unit;
-		let mut popup = Popup::new(cx, PopupKind::shared);
+		let mut popup = Popup::new(cx, PopupKind::Shared);
 		if !is_multiplayer(cx.gs) {
 			detach(cx, u);
 			if watches(cx, u, x, y) {
@@ -238,7 +238,7 @@ impl Unit {
 		let key;
 		let screen = cx.ui.screen_player();
 		if cx.gs.units[u].owner == screen {
-			key = str_our_nuke_failed;
+			key = STR_OUR_NUKE_FAILED;
 		} else {
 			if victims[screen as usize] == 0 {
 				popup.release(cx);
@@ -253,9 +253,9 @@ impl Unit {
 				text_param_string(cx.es, 1, &protector, -1, -1);
 			}
 			key = if defended {
-				str_their_nuke_failed_by_us
+				STR_THEIR_NUKE_FAILED_BY_US
 			} else {
-				str_their_nuke_failed_by_others
+				STR_THEIR_NUKE_FAILED_BY_OTHERS
 			};
 		}
 		let flags = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
@@ -307,7 +307,7 @@ impl Unit {
 						&& cx.gs.units[aircraft].x == nx
 						&& cx.gs.units[aircraft].y == ny
 						&& scenario::unit_type(cx.gs, cx.gs.units[aircraft].r#type).unit_class
-							== UnitType::air
+							== UnitType::AIR
 					{
 						remove_unit(cx, aircraft);
 					}
@@ -349,12 +349,12 @@ impl Unit {
 						let kind =
 							scenario::unit_type(cx.gs, cx.gs.units[target].r#type).unit_class;
 						if Unit::defence_strength(cx.gs, target) > 0
-							&& !((kind == UnitType::land || kind == UnitType::sea)
+							&& !((kind == UnitType::LAND || kind == UnitType::SEA)
 								&& hit_points(cx.gs, target) < 2)
 							&& draw(cx.gs, 3) == 0
 						{
 							let state = cx.gs.units[target].state;
-							if state != Unit::fortified && state != 0xf {
+							if state != Unit::FORTIFIED && state != 0xf {
 								Unit::set_state(cx, target, 0);
 							}
 							let left = (hit_points(cx.gs, target) / 2).max(1);

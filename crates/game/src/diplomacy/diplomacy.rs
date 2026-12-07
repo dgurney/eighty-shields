@@ -11,26 +11,26 @@ use crate::state::{GameState, scenario};
 // The TECH flags that enable a treaty or a trade: a mutual protection pact,
 // a right of passage, a military alliance, a trade embargo, the maps and
 // the communications.
-const tech_pact: u32 = 0x100;
-const tech_passage: u32 = 0x200;
-const tech_alliance: u32 = 0x400;
-const tech_embargo: u32 = 0x800;
-const tech_maps: u32 = 0x8000;
-const tech_communications: u32 = 0x10000;
+const TECH_PACT: u32 = 0x100;
+const TECH_PASSAGE: u32 = 0x200;
+const TECH_ALLIANCE: u32 = 0x400;
+const TECH_EMBARGO: u32 = 0x800;
+const TECH_MAPS: u32 = 0x8000;
+const TECH_COMMUNICATIONS: u32 = 0x10000;
 // The TECH flag of a tech that no player trades (would_trade_tech).
-const tech_untradable: u32 = 0x80000;
+const TECH_UNTRADABLE: u32 = 0x80000;
 // The affinity a person's side takes for any tech: the mean of no flavours.
-const person_affinity: i32 = 0x32;
+const PERSON_AFFINITY: i32 = 0x32;
 // The treaties' bits: a mutual protection pact, a right of passage, and
 // the bit tested with the pact that no code sets.
-const treaty_pact: u32 = 1;
-const treaty_passage: u32 = 2;
-const treaty_4: u32 = 4;
+const TREATY_PACT: u32 = 1;
+const TREATY_PASSAGE: u32 = 2;
+const TREATY_4: u32 = 4;
 // The contact's bit that the count of wars counts with its argument.
-const contact_war_plotted: u32 = 0x20;
+const CONTACT_WAR_PLOTTED: u32 = 0x20;
 // A resource trade's bytes: 3 by player, 0x60 by GOOD record.
-const trade_by_player: u32 = 3;
-const trade_by_good: u32 = 0x60;
+const TRADE_BY_PLAYER: u32 = 3;
+const TRADE_BY_GOOD: u32 = 0x60;
 
 fn at(i: i32) -> usize {
 	i as usize
@@ -47,7 +47,7 @@ fn either_knows(gs: &GameState, p: i32, q: i32, flags: u32) -> bool {
 
 /// A pact's bits of a treaty.
 fn pact(treaty: u32) -> bool {
-	treaty & treaty_4 != 0 || treaty & treaty_pact != 0
+	treaty & TREATY_4 != 0 || treaty & TREATY_PACT != 0
 }
 
 /// A byte of its resource trades. A player in the game has its trades
@@ -71,8 +71,8 @@ pub(crate) fn trades_resource(gs: &GameState, p: i32, q: i32) -> bool {
 			gs,
 			p,
 			(q as u32)
-				.wrapping_mul(trade_by_player)
-				.wrapping_add((i as u32).wrapping_mul(trade_by_good)),
+				.wrapping_mul(TRADE_BY_PLAYER)
+				.wrapping_add((i as u32).wrapping_mul(TRADE_BY_GOOD)),
 		) != 0
 		{
 			return true;
@@ -105,7 +105,7 @@ impl Player {
 	/// tech's flavours, by its civilization's, at least tech_trade_flavor_min.
 	pub fn would_trade_tech(gs: &mut GameState, player: i32, tech: i32, other: i32) -> u8 {
 		let record = scenario::tech(gs, tech);
-		if record.flags & tech_untradable == tech_untradable {
+		if record.flags & TECH_UNTRADABLE == TECH_UNTRADABLE {
 			return 0;
 		}
 		let tech_flavours = record.flavours;
@@ -113,7 +113,7 @@ impl Player {
 		// person's takes any.
 		let affinity = |gs: &GameState, id: i32, race: i32| {
 			if gs.game.human_players & bit(id) != 0 {
-				return person_affinity;
+				return PERSON_AFFINITY;
 			}
 			let civ = scenario::civilization(gs, race);
 			flavors(gs).affinity(tech_flavours, civ.flavours)
@@ -143,7 +143,7 @@ impl Player {
 	/// alliance against the other.
 	pub fn can_sign_pact(gs: &GameState, player: i32, q: i32, ignore_alliances: bool) -> bool {
 		let p = &gs.players[at(player)];
-		if !either_knows(gs, player, q, tech_pact)
+		if !either_knows(gs, player, q, TECH_PACT)
 			|| p.embassy[at(q)] == 0
 			|| pact(p.treaties[at(q)])
 		{
@@ -159,9 +159,9 @@ impl Player {
 	/// its flag, an embassy, none yet. The third argument is not read.
 	pub fn can_sign_passage(gs: &GameState, player: i32, q: i32, unread: i32) -> bool {
 		let p = &gs.players[at(player)];
-		either_knows(gs, player, q, tech_passage)
+		either_knows(gs, player, q, TECH_PASSAGE)
 			&& p.embassy[at(q)] != 0
-			&& p.treaties[at(q)] & treaty_passage == 0
+			&& p.treaties[at(q)] & TREATY_PASSAGE == 0
 	}
 
 	/// Whether it may sign an alliance with q against e: either knows a tech
@@ -176,7 +176,7 @@ impl Player {
 		ignore_wars: bool,
 	) -> bool {
 		let p = &gs.players[at(player)];
-		if !either_knows(gs, player, q, tech_alliance)
+		if !either_knows(gs, player, q, TECH_ALLIANCE)
 			|| p.embassy[at(q)] == 0
 			|| p.alliances[at(e)] & bit(q) != 0
 		{
@@ -206,7 +206,7 @@ impl Player {
 		ignore_trade: bool,
 	) -> bool {
 		let p = &gs.players[at(player)];
-		if !either_knows(gs, player, q, tech_embargo)
+		if !either_knows(gs, player, q, TECH_EMBARGO)
 			|| p.embassy[at(q)] == 0
 			|| p.embargoes[at(e)] & bit(q) != 0
 		{
@@ -221,11 +221,11 @@ impl Player {
 	/// Whether either knows a tech that allows trading maps, or
 	/// communications.
 	pub fn can_trade_maps(gs: &GameState, player: i32, q: i32) -> bool {
-		either_knows(gs, player, q, tech_maps)
+		either_knows(gs, player, q, TECH_MAPS)
 	}
 
 	pub fn can_trade_communications(gs: &GameState, player: i32, q: i32) -> bool {
-		either_knows(gs, player, q, tech_communications)
+		either_knows(gs, player, q, TECH_COMMUNICATIONS)
 	}
 
 	/// Whether both have cities on one of the map's landmasses (as many as
@@ -244,7 +244,7 @@ impl Player {
 	/// (1) or for bit 4 alone, bit 4 answers 1 by itself.
 	pub fn has_treaty(&self, q: i32, kinds: u32) -> u32 {
 		let treaties = self.treaties[at(q)];
-		if (kinds == treaty_pact || kinds == treaty_4) && treaties & treaty_4 != 0 {
+		if (kinds == TREATY_PACT || kinds == TREATY_4) && treaties & TREATY_4 != 0 {
 			return 1;
 		}
 		treaties & kinds
@@ -265,8 +265,8 @@ impl Player {
 		let goods = gs.scenario.resource_count;
 		for i in 0..goods {
 			let at_byte = (q as u32)
-				.wrapping_mul(trade_by_player)
-				.wrapping_add((i as u32).wrapping_mul(trade_by_good));
+				.wrapping_mul(TRADE_BY_PLAYER)
+				.wrapping_add((i as u32).wrapping_mul(TRADE_BY_GOOD));
 			if trade(gs, player, at_byte) != 0 && trade(gs, player, at_byte.wrapping_add(1)) != 0 {
 				return true;
 			}
@@ -278,8 +278,8 @@ impl Player {
 	pub fn contact_count(gs: &mut GameState, player: i32) -> i32 {
 		let p = &gs.players[at(player)];
 		let mut n = 0;
-		for q in 1..Player::count as i32 {
-			if q != p.id && in_game(gs, q) && p.contact[at(q)] & Player::has_contact != 0 {
+		for q in 1..Player::COUNT as i32 {
+			if q != p.id && in_game(gs, q) && p.contact[at(q)] & Player::HAS_CONTACT != 0 {
 				n += 1;
 			}
 		}
@@ -292,11 +292,11 @@ impl Player {
 	pub fn war_count(gs: &mut GameState, player: i32, with_plotted: bool) -> i32 {
 		let p = &gs.players[at(player)];
 		let mut n = 0;
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if q == p.id || !in_game(gs, q) {
 				continue;
 			}
-			if p.at_war[at(q)] != 0 || (with_plotted && p.contact[at(q)] & contact_war_plotted != 0)
+			if p.at_war[at(q)] != 0 || (with_plotted && p.contact[at(q)] & CONTACT_WAR_PLOTTED != 0)
 			{
 				n += 1;
 			}
@@ -308,7 +308,7 @@ impl Player {
 	pub fn pact_count(gs: &mut GameState, player: i32) -> i32 {
 		let p = &gs.players[at(player)];
 		let mut n = 0;
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if in_game(gs, q) && pact(p.treaties[at(q)]) {
 				n += 1;
 			}
@@ -320,7 +320,7 @@ impl Player {
 	pub fn alliances_with_count(gs: &mut GameState, player: i32, ally: i32) -> i32 {
 		let p = &gs.players[at(player)];
 		let mut n = 0;
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if in_game(gs, q) && p.alliances[at(q)] & bit(ally) != 0 {
 				n += 1;
 			}
@@ -332,7 +332,7 @@ impl Player {
 	pub fn allies_against_count(gs: &mut GameState, player: i32, e: i32) -> i32 {
 		let p = &gs.players[at(player)];
 		let mut n = 0;
-		for q in 1..Player::count as i32 {
+		for q in 1..Player::COUNT as i32 {
 			if in_game(gs, q) && p.alliances[at(e)] & bit(q) != 0 {
 				n += 1;
 			}

@@ -31,7 +31,7 @@ pub struct Culture {
 }
 
 impl Culture {
-	pub const tag: u32 = fourcc(b"CULT");
+	pub const TAG: u32 = fourcc(b"CULT");
 
 	/// The record reader (reader.rs): the name, then the rest as one group.
 	/// Returns fseek's result.

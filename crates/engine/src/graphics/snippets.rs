@@ -22,7 +22,7 @@ pub fn append_newline(text: &mut [u8]) -> u32 {
 
 /// `$NUM<index>`'s value.
 pub fn text_param_int(es: &mut EngineState, index: u32, value: i32) -> u32 {
-	if index >= snippet_state::number_count {
+	if index >= snippet_state::NUMBER_COUNT {
 		return 3;
 	}
 	es.text_param_numbers[index as usize] = value;
@@ -38,7 +38,7 @@ pub fn text_param_string(
 	gender: i32,
 	plural: i32,
 ) -> u32 {
-	if index >= snippet_state::text_count {
+	if index >= snippet_state::TEXT_COUNT {
 		return 3;
 	}
 	let i = index as usize;
@@ -60,7 +60,7 @@ pub fn text_param_string(
 
 /// `$LINK<index>`'s text and target.
 pub fn text_param_link(es: &mut EngineState, index: u32, source: &[u8], target: i32) -> u32 {
-	if index >= snippet_state::text_count {
+	if index >= snippet_state::TEXT_COUNT {
 		return 3;
 	}
 	let link = &mut es.text_param_links[index as usize];
@@ -77,7 +77,7 @@ pub fn text_param_list(
 	list: Option<SnippetPicker>,
 	target: i32,
 ) -> u32 {
-	if index >= snippet_state::text_count || list.is_none() {
+	if index >= snippet_state::TEXT_COUNT || list.is_none() {
 		return 3;
 	}
 	let entry = &mut es.text_param_lists[index as usize];

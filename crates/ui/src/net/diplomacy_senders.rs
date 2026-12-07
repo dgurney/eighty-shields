@@ -1,7 +1,7 @@
 //! The network game's messages of the diplomacy screen's clicks
 //! (`crate::diplomacy_click`).
 
-use civ3_game::net::message::{MessageHead, MessageKind, guaranteed, head_size, to_all, to_self};
+use civ3_game::net::message::{GUARANTEED, HEAD_SIZE, MessageHead, MessageKind, TO_ALL, TO_SELF};
 
 use crate::state::UiCx;
 
@@ -12,9 +12,9 @@ fn make(cx: &mut UiCx<'_>, head: &mut MessageHead, kind: MessageKind, fields: &[
 		cx,
 		head,
 		kind,
-		head_size + 4 * fields.len() as u32,
+		HEAD_SIZE + 4 * fields.len() as u32,
 		0,
-		to_all,
+		TO_ALL,
 	);
 	fields
 		.iter()
@@ -28,15 +28,15 @@ fn send_both(cx: &mut UiCx<'_>, kind: MessageKind, fields: &[i32], other: i32) {
 	let mut head = MessageHead::default();
 	let body = make(cx, &mut head, kind, fields);
 	let machine = cx.ui.net.machine_of(other);
-	crate::net::layer_state::message_send(cx, machine, &mut head, &body, guaranteed);
+	crate::net::layer_state::message_send(cx, machine, &mut head, &body, GUARANTEED);
 	let body = make(cx, &mut head, kind, fields);
-	crate::net::layer_state::message_send(cx, to_self, &mut head, &body, guaranteed);
+	crate::net::layer_state::message_send(cx, TO_SELF, &mut head, &body, GUARANTEED);
 }
 
 /// (0x00472940, mp_send_accept_deal) The deal with `other` accepted
 /// (message 0x23).
 pub fn mp_send_accept_deal(cx: &mut UiCx<'_>, other: i32) {
-	send_both(cx, MessageKind::accept_deal, &[other], other);
+	send_both(cx, MessageKind::AcceptDeal, &[other], other);
 }
 
 /// (0x004729c0, mp_send_offer) A change of the player's offers to `other`
@@ -53,7 +53,7 @@ pub fn mp_send_offer(
 ) {
 	send_both(
 		cx,
-		MessageKind::offer,
+		MessageKind::Offer,
 		&[other, index, kind, id, amount, change],
 		other,
 	);
@@ -66,12 +66,12 @@ pub fn mp_send_bounce_trespassers(cx: &mut UiCx<'_>, whose: i32, from: i32) {
 	let body = make(
 		cx,
 		&mut head,
-		MessageKind::bounce_trespassers,
+		MessageKind::BounceTrespassers,
 		&[whose, from],
 	);
 	if cx.gs.mp_object.started()
-		|| crate::net::poll::sent_kind_before_start(MessageKind::bounce_trespassers as u32)
+		|| crate::net::poll::sent_kind_before_start(MessageKind::BounceTrespassers as u32)
 	{
-		crate::net::layer_state::message_send(cx, to_all, &mut head, &body, guaranteed);
+		crate::net::layer_state::message_send(cx, TO_ALL, &mut head, &body, GUARANTEED);
 	}
 }

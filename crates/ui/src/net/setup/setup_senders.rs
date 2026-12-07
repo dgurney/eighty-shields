@@ -3,12 +3,12 @@
 //! and sent to the machines of the records.
 
 use civ3_base::literals::source::{
-	str_none, str_space, version_letter, version_major, version_minor,
+	STR_NONE, STR_SPACE, VERSION_LETTER, VERSION_MAJOR, VERSION_MINOR,
 };
 use civ3_base::text::cstr;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
-use civ3_game::net::message::{MessageKind, guaranteed, to_all, to_host};
+use civ3_game::net::message::{GUARANTEED, MessageKind, TO_ALL, TO_HOST};
 use civ3_game::net::mp_player::{self, Record};
 use civ3_game::net::multiplayer::is_multiplayer_host;
 
@@ -26,7 +26,7 @@ use crate::picker::Picker;
 use crate::state::UiCx;
 use crate::text_field::TextField;
 
-const str_chat_prompt: &[u8] = b":>  ";
+const STR_CHAT_PROMPT: &[u8] = b":>  ";
 
 fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
 	cx.ui.windows.part::<MpSession>(id)
@@ -46,13 +46,13 @@ fn label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 /// A message of the setup, which begins with its head, sent to `to`.
 fn send_to<M: Message>(cx: &mut UiCx<'_>, to: i32, message: &mut M) {
 	let body = message.body();
-	message_send(cx, to, message.head(), &body, guaranteed);
+	message_send(cx, to, message.head(), &body, GUARANTEED);
 }
 
 /// A log's line to every machine but this one that has its record (kind 4),
 /// each made anew in the frame, the text copied to its NUL.
 fn line_to_machines(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], colour: u32) {
-	for k in 1..=mp_player::machines {
+	for k in 1..=mp_player::MACHINES {
 		if cx.ui.net.record(k).id == 0 || session(cx, id).joined[k as usize] == 0 {
 			continue;
 		}
@@ -78,7 +78,7 @@ fn name_line(cx: &mut UiCx<'_>, id: WindowId, record: u32, offset: u32) -> Vec<u
 	let text = &mut session_mut(cx, id).text;
 	text.chars[0] = 0;
 	text.append(name.view());
-	text.append(str_space.get());
+	text.append(STR_SPACE.get());
 	text.append(&label);
 	text.view().to_vec()
 }
@@ -94,15 +94,15 @@ impl MpSession {
 		let mut message = SetupGameMessage::default();
 		make_message(cx, &mut message);
 		let s = &mut cx.ui.net.mp_setup;
-		s.version_major = *version_major.get();
-		s.version_minor = version_minor;
-		s.version_letter = *version_letter.get();
+		s.version_major = *VERSION_MAJOR.get();
+		s.version_minor = VERSION_MINOR;
+		s.version_letter = *VERSION_LETTER.get();
 		crate::mp::mp_lobby::mp_session_describe(cx);
 		message.setup = cx.ui.net.mp_setup.clone();
 		// To every machine, once for each record that has a machine.
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id != 0 {
-				send_to(cx, to_all, &mut message);
+				send_to(cx, TO_ALL, &mut message);
 			}
 		}
 	}
@@ -118,18 +118,18 @@ impl MpSession {
 		}
 		// The session's lock is left out: no other thread shares the game's
 		// state.
-		let Some(record) = u32::try_from(slot).ok().filter(|&k| k < mp_player::count) else {
+		let Some(record) = u32::try_from(slot).ok().filter(|&k| k < mp_player::COUNT) else {
 			return;
 		};
 		let r = cx.ui.net.record(record);
 		// A machine's record yet to come leaves the lock held, as the
 		// original's return past its leave does (0x0048fc01).
-		if r.id == 0 && r.kind == mp_player::remote {
+		if r.id == 0 && r.kind == mp_player::REMOTE {
 			return;
 		}
 		message.record = r.clone();
 		message.record.slot = slot;
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id != 0 {
 				send_to(cx, k as i32, &mut message);
 			}
@@ -153,7 +153,7 @@ impl MpSession {
 			cx.ui.net.mp_records_pending = 0;
 		}
 		MpSession::send_game_setup(cx, id, 1);
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id == 0 {
 				continue;
 			}
@@ -170,9 +170,9 @@ impl MpSession {
 			}
 			if cx.ui.net.record(k).id != cx.ui.net.mp_local_id {
 				let kind = cx.ui.net.mp_setup.game_kind;
-				if kind == mp_setup::new_map {
+				if kind == mp_setup::NEW_MAP {
 					crate::net::transfers::send_rules_file(cx, k as i32);
-				} else if kind == mp_setup::scenario || kind == mp_setup::tournament {
+				} else if kind == mp_setup::SCENARIO || kind == mp_setup::TOURNAMENT {
 					if session(cx, id).joined[k as usize] == 0 {
 						session_mut(cx, id).owes_scenario[k as usize] = 1;
 					} else {
@@ -196,9 +196,9 @@ impl MpSession {
 		}
 		// The first slot from 2 that no machine holds and nobody plays, or 9.
 		let mut slot = 2;
-		while slot <= mp_player::machines {
+		while slot <= mp_player::MACHINES {
 			let r = cx.ui.net.record(slot);
-			if r.kind == mp_player::open && r.id == 0 {
+			if r.kind == mp_player::OPEN && r.id == 0 {
 				break;
 			}
 			slot += 1;
@@ -206,15 +206,15 @@ impl MpSession {
 		if cx.ui.net.mp_local_id == player {
 			slot = 1;
 		}
-		if slot > mp_player::machines || session(cx, id).counting_down != 0 {
+		if slot > mp_player::MACHINES || session(cx, id).counting_down != 0 {
 			// The session full: a head alone of kind 8, from slot 1, to the
 			// machine itself through the layer, past mp_message_send. The
 			// original makes it of kind 0 and writes the kind after.
 			let mut head = civ3_game::net::message::MessageHead::default();
-			crate::net::message::make(cx, &mut head, MessageKind::setup_full, 0, 0, to_all);
-			head.kind = MessageKind::setup_full as u32;
+			crate::net::message::make(cx, &mut head, MessageKind::SetupFull, 0, 0, TO_ALL);
+			head.kind = MessageKind::SetupFull as u32;
 			head.from = 1;
-			head.to = to_host;
+			head.to = TO_HOST;
 			head.send_flags = 0;
 			head.to_id = player;
 			crate::net::layer::send(cx, &mut head, &[]);
@@ -226,9 +226,9 @@ impl MpSession {
 		r.player = slot as i32;
 		r.civ = civilizations;
 		r.unknown_628 = 2;
-		r.unknown_51c.assign(str_none);
+		r.unknown_51c.assign(STR_NONE);
 		r.ready = 0;
-		r.kind = mp_player::remote;
+		r.kind = mp_player::REMOTE;
 		// strcpy: a name of 0x104 bytes, the most the layer carries (the
 		// layer's text), puts its NUL on formal_name's first byte.
 		let joined = cstr::view(name);
@@ -241,11 +241,11 @@ impl MpSession {
 		}
 		r.id = player;
 		session_mut(cx, id).owes_files[slot as usize] = 1;
-		let line = name_line(cx, id, slot, labels::has_joined);
+		let line = name_line(cx, id, slot, labels::HAS_JOINED);
 		if slot == 1 {
-			MpSession::add_line(cx, id, &line, MpSession::log_black);
+			MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
 		} else {
-			line_to_machines(cx, id, &line, MpSession::log_black);
+			line_to_machines(cx, id, &line, MpSession::LOG_BLACK);
 		}
 		session_mut(cx, id).joined_at[slot as usize] = civ3_core::timer::milliseconds() as i32;
 		if slot as i32 == local_slot(cx) {
@@ -267,7 +267,7 @@ impl MpSession {
 		}
 		cx.ui.net.mp_setup.machine_count += 1;
 		let s = session_mut(cx, id);
-		s.owes_record = [1; mp_player::records as usize];
+		s.owes_record = [1; mp_player::RECORDS as usize];
 		s.hosting = 1;
 	}
 
@@ -276,7 +276,7 @@ impl MpSession {
 	/// its slot to every machine (kind 5). `name` is not read.
 	pub fn player_left(cx: &mut UiCx<'_>, id: WindowId, name: &[u8], player: u32) {
 		let mut slot = 0;
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id == player {
 				slot = k as i32;
 				break;
@@ -285,16 +285,16 @@ impl MpSession {
 		if slot <= 0 {
 			return;
 		}
-		let line = name_line(cx, id, slot as u32, labels::has_left);
+		let line = name_line(cx, id, slot as u32, labels::HAS_LEFT);
 		if slot == 1 {
-			MpSession::add_line(cx, id, &line, MpSession::log_black);
+			MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
 		} else {
-			line_to_machines(cx, id, &line, MpSession::log_black);
+			line_to_machines(cx, id, &line, MpSession::LOG_BLACK);
 		}
 		let mut message = SetupLeaveMessage::default();
 		make_message(cx, &mut message);
 		message.slot = slot;
-		send_to(cx, to_all, &mut message);
+		send_to(cx, TO_ALL, &mut message);
 	}
 
 	/// (0x00492c10, mp_session_send_chat) The chat's field, where it is not
@@ -317,13 +317,13 @@ impl MpSession {
 		let local = local_slot(cx);
 		let mut line = u32::try_from(local)
 			.ok()
-			.filter(|&k| k < mp_player::count)
+			.filter(|&k| k < mp_player::COUNT)
 			.map(|k| cx.ui.net.record(k).name.view().to_vec())
 			.unwrap_or_default();
-		line.extend_from_slice(str_chat_prompt);
+		line.extend_from_slice(STR_CHAT_PROMPT);
 		let room = 0x103usize.wrapping_sub(line.len());
 		line.extend_from_slice(&chat[..room.min(chat.len())]);
-		let mut none = str_none.to_vec();
+		let mut none = STR_NONE.to_vec();
 		TextField::set_text(cx, field, Some(&mut none));
 		// The chat's colour, RGB555's (the original asks jgl's IsRGB565 for
 		// each, which answers 0).
@@ -347,8 +347,8 @@ impl MpSession {
 		list_box.top = 0;
 		list_box.lines = 0;
 		let mut choice = 0;
-		let mut l = labels::speed_slow;
-		while l < labels::speed_end {
+		let mut l = labels::SPEED_SLOW;
+		while l < labels::SPEED_END {
 			let text = label(cx, l);
 			session_mut(cx, id).text.assign(&text);
 			let text = session(cx, id).text.view().to_vec();
@@ -357,7 +357,7 @@ impl MpSession {
 			choice += 1;
 		}
 		if cx.ui.net.mp_setup.game_type != 2 {
-			let text = label(cx, labels::none);
+			let text = label(cx, labels::NONE);
 			session_mut(cx, id).text.assign(&text);
 			let text = session(cx, id).text.view().to_vec();
 			Picker::add(cx, p, Some(&text), choice);

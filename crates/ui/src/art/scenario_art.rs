@@ -2,7 +2,7 @@
 //! (called from 0x0059a760).
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::{str_pcx, str_pedia_icons, str_zero};
+use civ3_base::literals::source::{STR_PCX, STR_PEDIA_ICONS, STR_ZERO};
 use civ3_base::text::cstr;
 use civ3_engine::files::{TextReader, text_open, text_read_line};
 use civ3_engine::flc::Palette;
@@ -30,7 +30,7 @@ pub mod source_literals {
 		out
 	}
 
-	pub const advisor_background_files: [[u8; 260]; 10] = [
+	pub const ADVISOR_BACKGROUND_FILES: [[u8; 260]; 10] = [
 		padded(b"art\\Advisors\\domestic.pcx"),
 		padded(b"art\\Advisors\\trade.pcx"),
 		padded(b"art\\Advisors\\military.pcx"),
@@ -42,7 +42,7 @@ pub mod source_literals {
 		padded(b"art\\Advisors\\science_modern.pcx"),
 		padded(b"art\\Advisors\\dialogbox.pcx"),
 	];
-	pub const advisor_picture_files: [[u8; 260]; 6] = [
+	pub const ADVISOR_PICTURE_FILES: [[u8; 260]; 6] = [
 		padded(b"art\\SmallHeads\\popupDomestic.pcx"),
 		padded(b"art\\SmallHeads\\popupTrade.pcx"),
 		padded(b"art\\SmallHeads\\popupMilitary.pcx"),
@@ -50,16 +50,16 @@ pub mod source_literals {
 		padded(b"art\\SmallHeads\\popupCulture.pcx"),
 		padded(b"art\\SmallHeads\\popupScience.pcx"),
 	];
-	pub const str_advisor_exit: &[u8] = b"art\\Advisors\\advisor_EXIT.pcx";
-	pub const str_advisor_moods: &[u8] = b"ADVISOR_MOODS";
-	pub const str_advisor_science_industrial: &[u8] = b"art\\Advisors\\science_industrial.pcx";
-	pub const str_advisor_tab: &[u8] = b"art\\smallheads\\advisor_tab.pcx";
-	pub const str_advisors_section: &[u8] = b"ADVISORS";
-	pub const str_citizen_descriptions: &[u8] = b"CITIZEN_DESCRIPTIONS";
-	pub const str_citizen_unhappy_reasons: &[u8] = b"CITIZEN_UNHAPPY_REASONS";
-	pub const str_foreign_mystery: &[u8] = b"art\\Advisors\\foreignMYSTERY.pcx";
-	pub const str_unit_palettes: &[u8] = b"Art\\Units\\Palettes\\ntp";
-	civ3_base::string!(pub str_citizen_heads_file_text = b"art\\smallHeads\\popHeads.pcx");
+	pub const STR_ADVISOR_EXIT: &[u8] = b"art\\Advisors\\advisor_EXIT.pcx";
+	pub const STR_ADVISOR_MOODS: &[u8] = b"ADVISOR_MOODS";
+	pub const STR_ADVISOR_SCIENCE_INDUSTRIAL: &[u8] = b"art\\Advisors\\science_industrial.pcx";
+	pub const STR_ADVISOR_TAB: &[u8] = b"art\\smallheads\\advisor_tab.pcx";
+	pub const STR_ADVISORS_SECTION: &[u8] = b"ADVISORS";
+	pub const STR_CITIZEN_DESCRIPTIONS: &[u8] = b"CITIZEN_DESCRIPTIONS";
+	pub const STR_CITIZEN_UNHAPPY_REASONS: &[u8] = b"CITIZEN_UNHAPPY_REASONS";
+	pub const STR_FOREIGN_MYSTERY: &[u8] = b"art\\Advisors\\foreignMYSTERY.pcx";
+	pub const STR_UNIT_PALETTES: &[u8] = b"Art\\Units\\Palettes\\ntp";
+	civ3_base::string!(pub STR_CITIZEN_HEADS_FILE_TEXT = b"art\\smallHeads\\popHeads.pcx");
 }
 
 fn resolve(cx: &mut UiCx<'_>, name: &[u8]) -> Vec<u8> {
@@ -106,12 +106,12 @@ pub fn unit_art_load_palettes(cx: &mut UiCx<'_>) -> i32 {
 	let mut surface = Surface::new(cx);
 	let mut result = 0;
 	for k in 0..cx.es.unit_art.palettes.len() {
-		let mut path = source_literals::str_unit_palettes.to_vec();
+		let mut path = source_literals::STR_UNIT_PALETTES.to_vec();
 		if k < 10 {
-			path.extend_from_slice(str_zero.get());
+			path.extend_from_slice(STR_ZERO.get());
 		}
 		path.extend_from_slice(k.to_string().as_bytes());
-		path.extend_from_slice(str_pcx);
+		path.extend_from_slice(STR_PCX);
 		cx.es.temp_str.assign(&path);
 		if let Some(old) = cx.es.unit_art.palettes[k].take() {
 			Palette::destruct(cx.es, old);
@@ -143,16 +143,16 @@ impl CitizenArts {
 	}
 
 	fn load_heads_with(cx: &mut UiCx<'_>, surface: &mut Surface) {
-		const rows: [i32; 4] = [1, 0, 3, 2];
+		const ROWS: [i32; 4] = [1, 0, 3, 2];
 		let name = cx.ui.citizen_heads_file.get();
 		let file = resolve(cx, name);
 		if !changed(&file, &mut cx.ui.citizen_art.heads_file) {
 			return;
 		}
-		surface.read_pcx(cx, &file, None, 0, 0x100, Surface::from_list);
+		surface.read_pcx(cx, &file, None, 0, 0x100, Surface::FROM_LIST);
 		for era in 0..4u32 {
 			for kind in 0..4u32 {
-				let y = (rows[kind as usize] + 4 * era as i32) * 50 + 1;
+				let y = (ROWS[kind as usize] + 4 * era as i32) * 50 + 1;
 				let mut to = era + 4 * kind;
 				let mut x = 1;
 				while x < 0x1f5 {
@@ -204,7 +204,7 @@ impl CitizenArts {
 		reader.open(
 			cx.es,
 			Some(&file),
-			Some(source_literals::str_citizen_descriptions),
+			Some(source_literals::STR_CITIZEN_DESCRIPTIONS),
 		);
 		for k in 0..cx.ui.citizen_art.description_templates.len() {
 			let line = line_or_empty(reader.read_line());
@@ -214,7 +214,7 @@ impl CitizenArts {
 		reader.open(
 			cx.es,
 			Some(&file),
-			Some(source_literals::str_citizen_unhappy_reasons),
+			Some(source_literals::STR_CITIZEN_UNHAPPY_REASONS),
 		);
 		for k in 0..cx.ui.citizen_art.unhappiness_reasons.len() {
 			let line = line_or_empty(reader.read_line());
@@ -239,11 +239,11 @@ impl MainScreen {
 		let count = cx.gs.scenario.civilization_count;
 		for i in 0..count {
 			let mut to = 12 * i as u32;
-			let icons = resolve(cx, str_pedia_icons);
+			let icons = resolve(cx, STR_PEDIA_ICONS);
 			let key = scenario::civilization(cx.gs, i).civilopedia.view().to_vec();
 			if text_open(cx.es, Some(&icons), Some(&key)) {
-				let mystery = resolve(cx, source_literals::str_foreign_mystery);
-				surface.read_pcx(cx, &mystery, None, 0, 0x100, Surface::own_palette_mode);
+				let mystery = resolve(cx, source_literals::STR_FOREIGN_MYSTERY);
+				surface.read_pcx(cx, &mystery, None, 0, 0x100, Surface::OWN_PALETTE_MODE);
 				for _ in 0..12 {
 					let sprite = cx.ui.leader_pictures[to as usize];
 					copy_from(cx, sprite, &mut surface, 0, 0, 0x72, 0x72, 1, 1);
@@ -253,7 +253,7 @@ impl MainScreen {
 				text_read_line(cx.es);
 				let name = line_or_empty(text_read_line(cx.es));
 				let sheet = resolve(cx, &name);
-				surface.read_pcx(cx, &sheet, None, 0, 0x100, Surface::from_list);
+				surface.read_pcx(cx, &sheet, None, 0, 0x100, Surface::FROM_LIST);
 				let mut x = 0;
 				while x < 4 * 0x73 {
 					let mut y = 0;
@@ -294,7 +294,7 @@ impl AdvisorsForm {
 			cx,
 			reader,
 			&file,
-			source_literals::str_advisors_section,
+			source_literals::STR_ADVISORS_SECTION,
 			&mut tabs,
 		);
 		cx.ui.windows.part_mut::<AdvisorsForm>(id).tab_names = tabs;
@@ -303,7 +303,7 @@ impl AdvisorsForm {
 			cx,
 			reader,
 			&file,
-			source_literals::str_advisor_moods,
+			source_literals::STR_ADVISOR_MOODS,
 			&mut moods,
 		);
 		cx.ui.windows.part_mut::<AdvisorsForm>(id).mood_names = moods;
@@ -346,7 +346,7 @@ impl AdvisorsForm {
 			}
 			surface.read_pcx(cx, name, None, 0, 0x100, mode) == 0
 		};
-		let backgrounds = source_literals::advisor_background_files;
+		let backgrounds = source_literals::ADVISOR_BACKGROUND_FILES;
 		for k in 0..10usize {
 			let file = resolve(cx, cstr::view(&backgrounds[k]));
 			if read(cx, &mut surface, &file, Kept::Background(k), 1, &file) {
@@ -357,14 +357,14 @@ impl AdvisorsForm {
 		if cx.gs.save_minor < 10 {
 			// The original reads by the literal's name rather than the
 			// resolved path.
-			let name = source_literals::str_advisor_science_industrial;
+			let name = source_literals::STR_ADVISOR_SCIENCE_INDUSTRIAL;
 			let file = resolve(cx, name);
 			if read(cx, &mut surface, &file, Kept::Background(7), 1, name) {
 				let sprite = form(cx, id).background_sprites[7].0;
 				copy_whole(cx, sprite, &mut surface);
 			}
 		}
-		let tabs = resolve(cx, source_literals::str_advisor_tab);
+		let tabs = resolve(cx, source_literals::STR_ADVISOR_TAB);
 		if read(cx, &mut surface, &tabs, Kept::Tabs, 2, &tabs) {
 			for row in 0..6usize {
 				for column in 0..3usize {
@@ -374,7 +374,7 @@ impl AdvisorsForm {
 				}
 			}
 		}
-		let pictures = source_literals::advisor_picture_files;
+		let pictures = source_literals::ADVISOR_PICTURE_FILES;
 		for k in 0..6usize {
 			let file = resolve(cx, cstr::view(&pictures[k]));
 			if !read(cx, &mut surface, &file, Kept::Picture(k), 2, &file) {
@@ -393,7 +393,7 @@ impl AdvisorsForm {
 				y += 0x96;
 			}
 		}
-		let exit = resolve(cx, source_literals::str_advisor_exit);
+		let exit = resolve(cx, source_literals::STR_ADVISOR_EXIT);
 		if read(cx, &mut surface, &exit, Kept::Close, 2, &exit) {
 			for k in 0..3usize {
 				let sprite = form(cx, id).close_pictures[k].0;
@@ -435,9 +435,9 @@ impl DiplomacyForm {
 		let resources = cx.gs.scenario.resource_count;
 		let techs = cx.gs.scenario.tech_count;
 		for (table, count) in [
-			(DiplomacyForm::strategic_resources, resources),
-			(DiplomacyForm::luxuries, resources),
-			(DiplomacyForm::technologies, techs),
+			(DiplomacyForm::STRATEGIC_RESOURCES, resources),
+			(DiplomacyForm::LUXURIES, resources),
+			(DiplomacyForm::TECHNOLOGIES, techs),
 		] {
 			let items = &mut cx.ui.windows.part_mut::<DiplomacyForm>(id).items[table as usize];
 			*items = None;

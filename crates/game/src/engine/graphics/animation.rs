@@ -9,31 +9,31 @@ use civ3_engine::unit_art::UnitArt;
 use crate::engine::graphics::unit_art::{AnimationAt, UnitArtRules};
 use crate::state::Cx;
 
-civ3_base::string!(str_animation_disorder = b"Art\\Animations\\Disorder\\Disorder.ini");
-civ3_base::string!(str_animation_eruption = b"Art\\Animations\\Eruption\\Eruption.ini");
-civ3_base::string!(str_animation_fireworks = b"Art\\Animations\\Fireworks\\Fireworks.ini");
-civ3_base::string!(str_animation_hit = b"Art\\Animations\\Trajectory\\Hit.ini");
-civ3_base::string!(str_animation_hit2 = b"Art\\Animations\\Trajectory\\Hit2.ini");
-civ3_base::string!(str_animation_hit3 = b"Art\\Animations\\Trajectory\\Hit3.ini");
-civ3_base::string!(str_animation_hit5 = b"Art\\Animations\\Trajectory\\Hit5.ini");
-civ3_base::string!(str_animation_miss = b"Art\\Animations\\Trajectory\\Miss.ini");
-civ3_base::string!(str_animation_plague = b"Art\\Animations\\Plague\\Plague.ini");
-civ3_base::string!(str_animation_smolder = b"Art\\Animations\\Smolder\\Smolder.ini");
-civ3_base::string!(str_animation_water_miss = b"Art\\Animations\\Trajectory\\water Miss.ini");
+civ3_base::string!(STR_ANIMATION_DISORDER = b"Art\\Animations\\Disorder\\Disorder.ini");
+civ3_base::string!(STR_ANIMATION_ERUPTION = b"Art\\Animations\\Eruption\\Eruption.ini");
+civ3_base::string!(STR_ANIMATION_FIREWORKS = b"Art\\Animations\\Fireworks\\Fireworks.ini");
+civ3_base::string!(STR_ANIMATION_HIT = b"Art\\Animations\\Trajectory\\Hit.ini");
+civ3_base::string!(STR_ANIMATION_HIT2 = b"Art\\Animations\\Trajectory\\Hit2.ini");
+civ3_base::string!(STR_ANIMATION_HIT3 = b"Art\\Animations\\Trajectory\\Hit3.ini");
+civ3_base::string!(STR_ANIMATION_HIT5 = b"Art\\Animations\\Trajectory\\Hit5.ini");
+civ3_base::string!(STR_ANIMATION_MISS = b"Art\\Animations\\Trajectory\\Miss.ini");
+civ3_base::string!(STR_ANIMATION_PLAGUE = b"Art\\Animations\\Plague\\Plague.ini");
+civ3_base::string!(STR_ANIMATION_SMOLDER = b"Art\\Animations\\Smolder\\Smolder.ini");
+civ3_base::string!(STR_ANIMATION_WATER_MISS = b"Art\\Animations\\Trajectory\\water Miss.ini");
 
 /// The effects' INIs, by kind less 1.
-const effect_paths: [Text; 11] = [
-	str_animation_disorder,
-	str_animation_fireworks,
-	str_animation_hit,
-	str_animation_hit2,
-	str_animation_hit3,
-	str_animation_hit5,
-	str_animation_miss,
-	str_animation_water_miss,
-	str_animation_smolder,
-	str_animation_eruption,
-	str_animation_plague,
+const EFFECT_PATHS: [Text; 11] = [
+	STR_ANIMATION_DISORDER,
+	STR_ANIMATION_FIREWORKS,
+	STR_ANIMATION_HIT,
+	STR_ANIMATION_HIT2,
+	STR_ANIMATION_HIT3,
+	STR_ANIMATION_HIT5,
+	STR_ANIMATION_MISS,
+	STR_ANIMATION_WATER_MISS,
+	STR_ANIMATION_SMOLDER,
+	STR_ANIMATION_ERUPTION,
+	STR_ANIMATION_PLAGUE,
 ];
 
 pub trait UnitArtEffects {
@@ -46,7 +46,7 @@ pub trait UnitArtEffects {
 impl UnitArtEffects for UnitArt {
 	fn load_effect(cx: &mut Cx<'_>, animation: AnimationAt, kind: i32) -> u32 {
 		let k = (kind as u32).wrapping_sub(1);
-		let Some(path) = effect_paths.get(k as usize) else {
+		let Some(path) = EFFECT_PATHS.get(k as usize) else {
 			return k;
 		};
 		UnitArt::load_animation(cx, path.get(), animation, 0, 0xffff_ffff, 1, true);

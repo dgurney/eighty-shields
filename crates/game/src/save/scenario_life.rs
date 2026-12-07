@@ -28,7 +28,7 @@ use crate::state::{Cx, GameState, MapPlace};
 use crate::turn_loop::game_loop;
 
 mod source_literals {
-	pub const str_wrld: &[u8] = b"wrld";
+	pub const STR_WRLD: &[u8] = b"wrld";
 }
 
 impl Fighter {
@@ -55,7 +55,7 @@ impl Scenario {
 	pub fn construct_base(cx: &mut Cx<'_>) {
 		let s = &mut cx.gs.scenario;
 		s.io = DataIOBase::new();
-		s.io.vtable = vtable!(scenario_base_vtable);
+		s.io.vtable = vtable!(SCENARIO_BASE_VTABLE);
 		s.game_setup = GameSetup::new();
 		s.rules = Rules::new();
 		for loaded in s.sections_loaded.iter_mut() {
@@ -67,7 +67,7 @@ impl Scenario {
 		version.major = 12;
 		version.minor = 8;
 		version.description.assign_padded(b"");
-		version.set_title(civ3_base::literals::image_strings::ansi_empty.get());
+		version.set_title(civ3_base::literals::image_strings::ANSI_EMPTY.get());
 		remove_temp_files(cx.es);
 		let s = &mut cx.gs.scenario;
 		s.io.fourcc = civ3_base::fourcc(b"BIC ");
@@ -111,7 +111,7 @@ impl Scenario {
 		remove_temp_files(cx.es);
 		cx.gs.scenario.rules.delete_with(0);
 		cx.gs.scenario.game_setup.set_playable_civ_count(0);
-		cx.gs.scenario.io.vtable = vtable!(dataio_vtable);
+		cx.gs.scenario.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 
 	/// Its deleting destructor (0x004c94c0), slot 0 of the BIQ data's vtable.
@@ -125,7 +125,7 @@ impl Scenario {
 	/// map, the whole object's vtable and no explosions' palette.
 	pub fn construct(cx: &mut Cx<'_>) {
 		Scenario::construct_base(cx);
-		cx.gs.scenario.io.vtable = vtable!(scenario_vtable);
+		cx.gs.scenario.io.vtable = vtable!(SCENARIO_VTABLE);
 		cx.gs.scenario.fighter = Fighter::new();
 		Map::construct(cx);
 		cx.gs.scenario.explosion_palette = None;
@@ -165,7 +165,7 @@ impl Map {
 	/// which is a Map once its own constructor has run.
 	pub fn construct_base(gs: &mut GameState) {
 		let map = &mut gs.scenario.map;
-		map.vtable = vtable!(map_base_vtable);
+		map.vtable = vtable!(MAP_BASE_VTABLE);
 		let w = &mut map.world;
 		w.aridity = 1;
 		w.final_aridity = 1;
@@ -212,7 +212,7 @@ impl Map {
 	/// The map the tiles' methods ask (globals::tile_map, 0x005ea600), which
 	/// its constructor sets.
 	pub fn set_tile_map(gs: &mut GameState) {
-		gs.tile_map = Some(MapPlace::scenario);
+		gs.tile_map = Some(MapPlace::Scenario);
 	}
 
 	/// The map built (0x005d8990): its base, its DataIO ("WRLD"), its list
@@ -221,15 +221,15 @@ impl Map {
 		Map::construct_base(cx.gs);
 		let map = &mut cx.gs.scenario.map;
 		map.world_record = DataIOBase::new();
-		map.world_record.vtable = vtable!(map_io_vtable);
+		map.world_record.vtable = vtable!(MAP_IO_VTABLE);
 		map.landmasses = LandmassList::new();
 		cx.ui
 			.construct_map_renderer(cx.es, &mut cx.gs.scenario.map.renderer);
 		let map = &mut cx.gs.scenario.map;
-		map.vtable = vtable!(map_vtable);
+		map.vtable = vtable!(MAP_VTABLE);
 		map.unknown_210 = 0;
 		map.continents = None;
-		map.world_record.fourcc = record_code(source_literals::str_wrld, true);
+		map.world_record.fourcc = record_code(source_literals::STR_WRLD, true);
 	}
 }
 
@@ -263,56 +263,56 @@ pub fn construct_job(job: &mut MapJob, index: i32) {
 	match index {
 		// a mine: no irrigation
 		0 => {
-			job.adds = Tile::mine;
-			job.removes = Tile::irrigation;
+			job.adds = Tile::MINE;
+			job.removes = Tile::IRRIGATION;
 		}
 		// irrigation: no mine
 		1 => {
-			job.adds = Tile::irrigation;
-			job.removes = Tile::mine;
+			job.adds = Tile::IRRIGATION;
+			job.removes = Tile::MINE;
 		}
 		// a fortress: no airfield, radar tower or outpost
 		2 => {
-			job.adds = Tile::fortress;
-			job.removes = Tile::airfield | Tile::radar | Tile::outpost;
+			job.adds = Tile::FORTRESS;
+			job.removes = Tile::AIRFIELD | Tile::RADAR | Tile::OUTPOST;
 		}
 		// a road
-		3 => job.adds = Tile::road,
+		3 => job.adds = Tile::ROAD,
 		// a railroad, on a road
 		4 => {
-			job.adds = Tile::railroad;
-			job.needs = Tile::road;
+			job.adds = Tile::RAILROAD;
+			job.needs = Tile::ROAD;
 		}
 		// a forest planted: no mine or irrigation
 		5 => {
-			job.removes = Tile::mine | Tile::irrigation;
-			job.changes_terrain = Tile::forest;
+			job.removes = Tile::MINE | Tile::IRRIGATION;
+			job.changes_terrain = Tile::FOREST;
 		}
 		// a forest or a jungle cleared
-		6 | 7 => job.changes_terrain = Tile::any,
+		6 | 7 => job.changes_terrain = Tile::ANY,
 		// pollution cleaned
-		8 => job.removes = Tile::pollution,
+		8 => job.removes = Tile::POLLUTION,
 		// an airfield: none of the others, nor a fortress, mine or irrigation
 		9 => {
-			job.adds = Tile::airfield;
+			job.adds = Tile::AIRFIELD;
 			job.removes =
-				Tile::radar | Tile::outpost | Tile::fortress | Tile::mine | Tile::irrigation;
+				Tile::RADAR | Tile::OUTPOST | Tile::FORTRESS | Tile::MINE | Tile::IRRIGATION;
 		}
 		// a radar tower: no airfield, outpost or fortress
 		10 => {
-			job.adds = Tile::radar;
-			job.removes = Tile::airfield | Tile::outpost | Tile::fortress;
+			job.adds = Tile::RADAR;
+			job.removes = Tile::AIRFIELD | Tile::OUTPOST | Tile::FORTRESS;
 		}
 		// an outpost: no airfield, radar tower or fortress
 		11 => {
-			job.adds = Tile::outpost;
-			job.removes = Tile::airfield | Tile::radar | Tile::fortress;
+			job.adds = Tile::OUTPOST;
+			job.removes = Tile::AIRFIELD | Tile::RADAR | Tile::FORTRESS;
 		}
 		// a barricade, on a fortress: no airfield, radar tower or outpost
 		12 => {
-			job.adds = Tile::barricade;
-			job.removes = Tile::airfield | Tile::radar | Tile::outpost;
-			job.needs = Tile::fortress;
+			job.adds = Tile::BARRICADE;
+			job.removes = Tile::AIRFIELD | Tile::RADAR | Tile::OUTPOST;
+			job.needs = Tile::FORTRESS;
 		}
 		_ => {}
 	}

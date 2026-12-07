@@ -32,10 +32,10 @@ use crate::unit::{Unit, UnitRef};
 use super::player_ai::landmass_count;
 
 // The state of a go-to and the special action of pillage.
-const going_to: i32 = 0x10;
-const pillage_action: u32 = 1 << 3;
+const GOING_TO: i32 = 0x10;
+const PILLAGE_ACTION: u32 = 1 << 3;
 // What a search gives where it had the unit's turn itself.
-const had_turn: i32 = i32::MAX;
+const HAD_TURN: i32 = i32::MAX;
 
 fn strategy(gs: &GameState, r#type: i32, s: i32) -> bool {
 	scenario::unit_type(gs, r#type).ai_strategies & bit(s) != 0
@@ -402,7 +402,7 @@ fn fortify(cx: &mut Cx<'_>, u: UnitRef) {
 /// It lets go of its escortee and fortifies (state 1).
 fn fortify_at(cx: &mut Cx<'_>, u: UnitRef) -> bool {
 	Unit::set_escortee(cx, u, -1);
-	Unit::set_state(cx, u, Unit::fortified);
+	Unit::set_state(cx, u, Unit::FORTIFIED);
 	true
 }
 
@@ -729,14 +729,14 @@ fn work_for(cx: &mut Cx<'_>, u: UnitRef, city: CityRef, state: i32) {
 // The worker strategy's bit of the type's worker actions that builds a
 // barricade.
 fn barricades(gs: &GameState, u: UnitRef) -> bool {
-	scenario::unit_type(gs, gs.units[u].r#type).actions[UnitType::worker_actions as usize]
+	scenario::unit_type(gs, gs.units[u].r#type).actions[UnitType::WORKER_ACTIONS as usize]
 		& (1 << 16)
 		!= 0
 }
-const job_road: i32 = WorkerJob::road;
-const job_railroad: i32 = WorkerJob::railroad;
-const job_fortress: i32 = WorkerJob::fortress;
-const job_barricade: i32 = WorkerJob::barricade;
+const JOB_ROAD: i32 = WorkerJob::ROAD;
+const JOB_RAILROAD: i32 = WorkerJob::RAILROAD;
+const JOB_FORTRESS: i32 = WorkerJob::FORTRESS;
+const JOB_BARRICADE: i32 = WorkerJob::BARRICADE;
 
 /// The nearest of the places a search offers by the path's length: their
 /// direction (path flags 0x101), 0 for none, or with `stays` had_turn where
@@ -775,7 +775,7 @@ impl Nearest {
 	fn end(self, cx: &mut Cx<'_>, u: UnitRef) -> i32 {
 		if self.kept {
 			fortify(cx, u);
-			return had_turn;
+			return HAD_TURN;
 		}
 		if inside(cx.gs, self.bx, self.by) {
 			path(cx, u, self.bx, self.by, 0x101, None)
@@ -873,7 +873,7 @@ fn toward_army(cx: &mut Cx<'_>, u: UnitRef, land: i32, length: &mut i32) -> i32 
 		{
 			continue;
 		}
-		if !Unit::has_ability(cx.gs, a, UnitType::army as i32)
+		if !Unit::has_ability(cx.gs, a, UnitType::ARMY as i32)
 			|| !Unit::can_load(cx.gs, a, u)
 			|| Unit::takes_aboard(cx.gs, a, u) == 0
 		{
@@ -1861,7 +1861,7 @@ impl Unit {
 		let (city_x, city_y) = city_xy(cx.gs, city);
 		let city_id = cx.gs.cities[city].id;
 		if !Player::knows_tech_with_flags(cx.gs, cx.gs.units[u].owner, 2)
-			&& cx.gs.cities[city].yields[City::food_surplus as usize] <= 1
+			&& cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] <= 1
 			&& City::requires_improvement_to_grow(cx.gs, city) == -1
 			&& !Map::near_fresh_water(cx.gs, city_x, city_y, true)
 			&& exact & 1 != 0
@@ -1915,7 +1915,7 @@ impl Unit {
 		if path(cx, u, x, y, 1, None) <= 0 {
 			return false;
 		}
-		work_for(cx, u, city, going_to);
+		work_for(cx, u, city, GOING_TO);
 		cx.gs.units[u].goto_x = x;
 		cx.gs.units[u].goto_y = y;
 		true
@@ -2013,16 +2013,16 @@ impl Unit {
 			return false;
 		}
 		let gs = &mut *cx.gs;
-		if !may_build(gs, u, job_road, city_x, city_y)
-			&& !may_build(gs, u, job_railroad, city_x, city_y)
+		if !may_build(gs, u, JOB_ROAD, city_x, city_y)
+			&& !may_build(gs, u, JOB_RAILROAD, city_x, city_y)
 		{
 			return false;
 		}
 		let build = |cx: &mut Cx<'_>, x: i32, y: i32, rail_by_target: bool| {
 			let rail = if rail_by_target {
-				may_build(cx.gs, u, job_railroad, bx, by)
+				may_build(cx.gs, u, JOB_RAILROAD, bx, by)
 			} else {
-				may_build(cx.gs, u, job_railroad, city_x, city_y)
+				may_build(cx.gs, u, JOB_RAILROAD, city_x, city_y)
 			};
 			work_for(cx, u, city, if rail { 0x12 } else { 0x11 });
 			cx.gs.units[u].goto_x = x;
@@ -2030,7 +2030,7 @@ impl Unit {
 			true
 		};
 		if xy(gs, u) == (bx, by)
-			&& (may_build(gs, u, job_road, bx, by) || may_build(gs, u, job_railroad, bx, by))
+			&& (may_build(gs, u, JOB_ROAD, bx, by) || may_build(gs, u, JOB_RAILROAD, bx, by))
 			&& path(cx, u, city_x, city_y, 0x41, None) > 0
 		{
 			return build(cx, city_x, city_y, true);
@@ -2045,7 +2045,7 @@ impl Unit {
 		if path(cx, u, city_x, city_y, 1, None) <= 0 {
 			return false;
 		}
-		work_for(cx, u, city, going_to);
+		work_for(cx, u, city, GOING_TO);
 		cx.gs.units[u].goto_x = city_x;
 		cx.gs.units[u].goto_y = city_y;
 		true
@@ -2093,8 +2093,8 @@ impl Unit {
 			if !here && Player::workers_at(cx.gs, owner, x, y) > 1 {
 				continue;
 			}
-			if !can(cx, u, job_fortress, x, y)
-				&& !(can(cx, u, job_barricade, x, y) && barricades(cx.gs, u))
+			if !can(cx, u, JOB_FORTRESS, x, y)
+				&& !(can(cx, u, JOB_BARRICADE, x, y) && barricades(cx.gs, u))
 			{
 				continue;
 			}
@@ -2120,7 +2120,7 @@ impl Unit {
 		cx.gs.units[u].ai_city = -1;
 		Unit::set_escortee(cx, u, -1);
 		if xy(cx.gs, u) == (bx, by) {
-			let state = if can(cx, u, job_barricade, bx, by) && barricades(cx.gs, u) {
+			let state = if can(cx, u, JOB_BARRICADE, bx, by) && barricades(cx.gs, u) {
 				0xe
 			} else {
 				4
@@ -2128,7 +2128,7 @@ impl Unit {
 			Unit::set_state(cx, u, state);
 			return true;
 		}
-		Unit::set_state(cx, u, going_to);
+		Unit::set_state(cx, u, GOING_TO);
 		cx.gs.units[u].goto_x = bx;
 		cx.gs.units[u].goto_y = by;
 		false
@@ -2161,7 +2161,7 @@ impl Unit {
 					}
 					cx.gs.units[u].ai_city = -1;
 					Unit::set_escortee(cx, u, -1);
-					Unit::set_state(cx, u, Unit::fortified);
+					Unit::set_state(cx, u, Unit::FORTIFIED);
 					return true;
 				}
 			}
@@ -2733,7 +2733,7 @@ impl Unit {
 				let attackers = count_at(cx.gs, Some(u), 3, 0, -1, -1);
 				if artillery + defenders * 2 + attackers <= 2 {
 					fortify(cx, u);
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			let d = Unit::ai_seek_city(cx, u, 0, 1);
@@ -2751,7 +2751,7 @@ impl Unit {
 				return d;
 			}
 			if cx.gs.units[u].damage > lost_third(cx.gs) && take_order_at(cx, u, 0x1b) {
-				return had_turn;
+				return HAD_TURN;
 			}
 
 			let d = attack_target(cx, u, land, &mut near_length, "unit_ai_army");
@@ -2759,7 +2759,7 @@ impl Unit {
 				return d;
 			}
 			if cx.gs.units[u].damage >= lost_third(cx.gs) && take_order_at(cx, u, 0x1b) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			let owner = cx.gs.units[u].owner as usize;
 			if let Some(home) = find_city(
@@ -2773,7 +2773,7 @@ impl Unit {
 				}
 			}
 			if cx.gs.units[u].damage > 0 && take_order_at(cx, u, 0x1b) {
-				return had_turn;
+				return HAD_TURN;
 			}
 
 			let mut best = 0;
@@ -2835,7 +2835,7 @@ impl Unit {
 				&& let Some(transport) = Unit::find_transport(cx.gs, u, ux, uy)
 			{
 				board(cx, u, transport);
-				return had_turn;
+				return HAD_TURN;
 			}
 			let mut carrier = None;
 			fewest = 9999;
@@ -2878,7 +2878,7 @@ impl Unit {
 		};
 		if direction == 0 {
 			direction = search(cx);
-			if direction == had_turn {
+			if direction == HAD_TURN {
 				return;
 			}
 		}
@@ -2951,7 +2951,7 @@ impl Unit {
 				&& defenders_here(cx.gs) <= 2
 			{
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			let (ux, uy) = xy(cx.gs, u);
 			if let Some(city) = city_at(cx.gs, ux, uy) {
@@ -2962,26 +2962,26 @@ impl Unit {
 				{
 					if defenders_here(cx.gs) <= 1 {
 						fortify(cx, u);
-						return had_turn;
+						return HAD_TURN;
 					}
 				} else if City::keeps_defender(cx.gs, city, cx.gs.units[u].r#type) != 0 {
 					fortify(cx, u);
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			if flags(cx.gs) & 0x1800 != 0 && escort(cx, 0x13, 0, 0) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if flags(cx.gs) & 0x2_4000 != 0 && escort(cx, 0x12, 0, 0) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & 0x1000_4000 != 0
 				&& Unit::ai_seek_best_tile(cx, u)
 			{
-				return had_turn;
+				return HAD_TURN;
 			}
 			if escort(cx, 0xe, 0, 0) || escort(cx, 4, 1, 0) || escort(cx, 0xd, 0, 0) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			let (ux, uy) = xy(cx.gs, u);
 			let city = city_at(cx.gs, ux, uy);
@@ -2989,7 +2989,7 @@ impl Unit {
 				&& City::keeps_defender(cx.gs, c, cx.gs.units[u].r#type) != 0
 			{
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			let h = here(cx.gs);
 			if cx.gs.tiles[h].has_colony()
@@ -2997,35 +2997,35 @@ impl Unit {
 				&& cx.gs.tiles[h].connected_city[cx.gs.units[u].owner as usize] != -1
 			{
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			if cx.gs.tiles[h].has_airfield(0) != 0 && defenders_here(cx.gs) <= 2 {
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			if cx.gs.tiles[h].has_radar(0) != 0 && defenders_here(cx.gs) <= 1 {
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			if cx.gs.tiles[h].is_chokepoint() != 0
 				&& not_rival(cx.gs, u32::from(cx.gs.tiles[h].get_territory()))
 				&& defenders_here(cx.gs) <= 1
 			{
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			if Unit::ai_board_here(cx, u) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if city.is_some() {
 				let (ux, uy) = xy(cx.gs, u);
 				if let Some(transport) = Unit::find_transport(cx.gs, u, ux, uy) {
 					board(cx, u, transport);
-					return had_turn;
+					return HAD_TURN;
 				}
 				if cx.gs.units[u].damage > 0 {
 					fortify(cx, u);
-					return had_turn;
+					return HAD_TURN;
 				}
 				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & 4 != 0
 					&& Unit::can_airlift(cx.gs, u)
@@ -3057,13 +3057,13 @@ impl Unit {
 					if inside(cx.gs, bx, by) && xy(cx.gs, u) != (bx, by) {
 						Unit::set_escortee(cx, u, -1);
 						Unit::airlift(cx, u, bx, by);
-						return had_turn;
+						return HAD_TURN;
 					}
 				}
 				let (ux, uy) = xy(cx.gs, u);
 				if let Some(carrier) = Unit::ai_find_carrier(cx.gs, u, ux, uy) {
 					board(cx, u, carrier);
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			let d = Unit::ai_seek_city(cx, u, 1, 3);
@@ -3089,23 +3089,23 @@ impl Unit {
 				return d;
 			}
 			if escort(cx, 2, 0, 1) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			let d = attack_target(cx, u, land, &mut near_length, "unit_ai_defence");
 			if d != 0 {
 				return d;
 			}
 			if cx.gs.units[u].damage > 0 && take_order_at(cx, u, 0x1b) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if owner_flags(cx.gs) & 2 != 0
 				&& Player::units_in_state_on(cx.gs, owner, 0x1e, land) < 2
 				&& take_order_at(cx, u, 0x1e)
 			{
-				return had_turn;
+				return HAD_TURN;
 			}
 			if pillage_here(cx, u) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			{
 				let mut best = 0;
@@ -3263,18 +3263,18 @@ impl Unit {
 				}
 			}
 			if Unit::ai_work(cx, u, 1) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			let p = &cx.gs.players[owner as usize];
 			if owner_flags(cx.gs) & 3 == 0 && landmass_flags(&p.unknown_1604, land) == 0 {
 				let exploring = Player::units_in_state_on(cx.gs, owner, 0x1a, land);
 				let wars = Player::war_count(cx.gs, owner, true);
 				if exploring < 2 - i32::from(wars != 0) && take_order_at(cx, u, 0x1a) {
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			if escort(cx, 0, 1, 0) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			{
 				let mut fewest = 9999;
@@ -3315,13 +3315,13 @@ impl Unit {
 				}
 			}
 			if Unit::ai_work(cx, u, 1) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			0
 		};
 		if direction == 0 {
 			direction = search(cx);
-			if direction == had_turn {
+			if direction == HAD_TURN {
 				return;
 			}
 		}
@@ -3392,22 +3392,22 @@ impl Unit {
 				let attackers = at_unit(cx.gs, 0);
 				if artillery + defenders * 2 + attackers <= 2 {
 					fortify(cx, u);
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			if flags(cx.gs) & 0x1800 != 0 && escort(cx, 0x13) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if flags(cx.gs) & 0x2_4000 != 0 && escort(cx, 0x12) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if escort(cx, 0xe) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if landmass_count(&cx.gs.players[owner as usize].cities_on_landmass, land) == 0
 				&& escort(cx, 0xd)
 			{
-				return had_turn;
+				return HAD_TURN;
 			}
 			let h = here(cx.gs);
 			if cx.gs.tiles[h].has_colony()
@@ -3415,18 +3415,18 @@ impl Unit {
 				&& cx.gs.tiles[h].connected_city[cx.gs.units[u].owner as usize] != -1
 			{
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			if cx.gs.tiles[h].has_airfield(0) != 0 && guards(cx.gs) <= 2 {
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			if cx.gs.tiles[h].has_radar(0) != 0 && guards(cx.gs) <= 1 {
 				fortify(cx, u);
-				return had_turn;
+				return HAD_TURN;
 			}
 			if Unit::ai_board_here(cx, u) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if Unit::may_teleport(cx.gs, u)
 				&& Unit::find_teleport_target(cx, u, &mut tx, &mut ty)
@@ -3438,7 +3438,7 @@ impl Unit {
 					let used = cx.gs.units[u].moves_used;
 					let left = clamp_int(Unit::max_move_points(cx.gs, u) - used, 0, 9999);
 					if left <= 0 {
-						return had_turn;
+						return HAD_TURN;
 					}
 				}
 			}
@@ -3446,11 +3446,11 @@ impl Unit {
 				let (ux, uy) = xy(cx.gs, u);
 				if let Some(transport) = Unit::find_transport(cx.gs, u, ux, uy) {
 					board(cx, u, transport);
-					return had_turn;
+					return HAD_TURN;
 				}
 				if cx.gs.units[u].damage > 0 {
 					fortify(cx, u);
-					return had_turn;
+					return HAD_TURN;
 				}
 				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & 4 != 0
 					&& Unit::can_airlift(cx.gs, u)
@@ -3497,13 +3497,13 @@ impl Unit {
 					if inside(cx.gs, bx, by) && xy(cx.gs, u) != (bx, by) {
 						Unit::set_escortee(cx, u, -1);
 						Unit::airlift(cx, u, bx, by);
-						return had_turn;
+						return HAD_TURN;
 					}
 				}
 				let (ux, uy) = xy(cx.gs, u);
 				if let Some(carrier) = Unit::ai_find_carrier(cx.gs, u, ux, uy) {
 					board(cx, u, carrier);
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & 0x20 != 0
@@ -3534,7 +3534,7 @@ impl Unit {
 				if inside(cx.gs, bx, by) {
 					Unit::set_escortee(cx, u, -1);
 					Unit::airdrop(cx, u, bx, by);
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			let d = Unit::ai_seek_city(cx, u, 1, 1);
@@ -3560,7 +3560,7 @@ impl Unit {
 				return d;
 			}
 			if Player::contact_count(cx.gs, owner) == 0 && escort(cx, 0xd) {
-				return had_turn;
+				return HAD_TURN;
 			}
 
 			{
@@ -3633,10 +3633,10 @@ impl Unit {
 				}
 			}
 			if cx.gs.units[u].damage > 0 && take_order_at(cx, u, 0x1b) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if Unit::ai_wait_for_escorts(cx, u) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			{
 				let d = toward_army(cx, u, land, &mut far_length);
@@ -3714,10 +3714,10 @@ impl Unit {
 					}
 					if !gather {
 						if pillage_here(cx, u) {
-							return had_turn;
+							return HAD_TURN;
 						}
 						fortify(cx, u);
-						return had_turn;
+						return HAD_TURN;
 					}
 					let d = path(cx, u, hx, hy, 0x181, None);
 					if d != 0 {
@@ -3726,13 +3726,13 @@ impl Unit {
 				}
 			}
 			if pillage_here(cx, u) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if owner_flags(cx.gs) & 2 != 0
 				&& Player::units_in_state_on(cx.gs, owner, 0x1e, land) == 0
 				&& take_order_at(cx, u, 0x1e)
 			{
-				return had_turn;
+				return HAD_TURN;
 			}
 			let d = transport_from_cities(cx, u, land, 4, &mut length, "unit_ai_offence");
 			if d != 0 {
@@ -3741,20 +3741,20 @@ impl Unit {
 			if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & 0x1000_4000 != 0
 				&& Unit::ai_seek_best_tile(cx, u)
 			{
-				return had_turn;
+				return HAD_TURN;
 			}
 			if escort(cx, 0xd) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			if Unit::ai_work(cx, u, 0) {
-				return had_turn;
+				return HAD_TURN;
 			}
 			let p = &cx.gs.players[owner as usize];
 			if owner_flags(cx.gs) & 3 == 0 && landmass_flags(&p.unknown_1604, land) == 0 {
 				let exploring = Player::units_in_state_on(cx.gs, owner, 0x1a, land);
 				let wars = Player::war_count(cx.gs, owner, true);
 				if exploring < 2 - i32::from(wars != 0) && take_order_at(cx, u, 0x1a) {
-					return had_turn;
+					return HAD_TURN;
 				}
 			}
 			{
@@ -3829,7 +3829,7 @@ impl Unit {
 		};
 		if direction == 0 {
 			direction = search(cx);
-			if direction == had_turn {
+			if direction == HAD_TURN {
 				return;
 			}
 		}
@@ -3907,7 +3907,7 @@ impl Unit {
 			return false;
 		}
 		let army = most_carrying(cx.gs, &mut walk, slot, &|gs, v| {
-			Unit::has_ability(gs, v, UnitType::army as i32)
+			Unit::has_ability(gs, v, UnitType::ARMY as i32)
 				&& Unit::can_load(gs, v, u)
 				&& Unit::takes_aboard(gs, v, u) != 0
 		});
@@ -3972,8 +3972,8 @@ impl Unit {
 		}
 		let (ux, uy) = xy(cx.gs, u);
 		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions
-			[UnitType::special_actions as usize]
-			& pillage_action
+			[UnitType::SPECIAL_ACTIONS as usize]
+			& PILLAGE_ACTION
 			!= 0
 			&& Unit::can_pillage(cx.gs, u, ux, uy)
 			&& Unit::ai_pillage_value(cx.gs, u, ux, uy) > 0
@@ -4001,8 +4001,8 @@ impl Unit {
 			let (ux, uy) = xy(cx.gs, u);
 			let map = &cx.gs.scenario.map;
 			let wraps = map.wrap_flags;
-			let x = wrap_coord(dx + ux, map.width, wraps & Map::wraps_x != 0);
-			let y = wrap_coord(uy + dy, map.height, wraps & Map::wraps_y != 0);
+			let x = wrap_coord(dx + ux, map.width, wraps & Map::WRAPS_X != 0);
+			let y = wrap_coord(uy + dy, map.height, wraps & Map::WRAPS_Y != 0);
 			if !map.in_bounds(x, y) {
 				continue;
 			}
@@ -4020,7 +4020,7 @@ impl Unit {
 			return false;
 		}
 		Unit::set_escortee(cx, u, -1);
-		Unit::set_state(cx, u, going_to);
+		Unit::set_state(cx, u, GOING_TO);
 		cx.gs.units[u].goto_x = bx;
 		cx.gs.units[u].goto_y = by;
 		true
@@ -4030,11 +4030,11 @@ impl Unit {
 	/// one, or one of no kind, where its owner has enough cities for one
 	/// more army.
 	pub fn ai_can_form_army(gs: &mut GameState, unit: UnitRef) -> bool {
-		let leader = UnitType::great_leader as i32;
+		let leader = UnitType::GREAT_LEADER as i32;
 		let kind = gs.units[unit].leader_kind;
 		let kindless = Unit::has_ability(gs, unit, leader)
-			&& kind & (Unit::military_leader | Unit::scientific_leader) == 0;
-		if !kindless && !(Unit::has_ability(gs, unit, leader) && kind & Unit::military_leader != 0)
+			&& kind & (Unit::MILITARY_LEADER | Unit::SCIENTIFIC_LEADER) == 0;
+		if !kindless && !(Unit::has_ability(gs, unit, leader) && kind & Unit::MILITARY_LEADER != 0)
 		{
 			return false;
 		}
@@ -4055,7 +4055,7 @@ impl Unit {
 		}
 		let army = Unit::army_type(gs, unit);
 		let leads = |gs: &GameState, t: i32| {
-			scenario::unit_type(gs, t).has_ability(UnitType::great_leader as i32)
+			scenario::unit_type(gs, t).has_ability(UnitType::GREAT_LEADER as i32)
 		};
 		let r#type = gs.units[unit].r#type;
 		let leader = if army != -1 {
@@ -4063,7 +4063,7 @@ impl Unit {
 		} else {
 			leads(gs, r#type)
 		};
-		if !leader || gs.units[unit].leader_kind & Unit::scientific_leader == 0 {
+		if !leader || gs.units[unit].leader_kind & Unit::SCIENTIFIC_LEADER == 0 {
 			return false;
 		}
 		let owner = gs.units[unit].owner;

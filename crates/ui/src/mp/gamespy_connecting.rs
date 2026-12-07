@@ -22,7 +22,7 @@ use crate::mp::{
 };
 use crate::state::UiCx;
 
-const str_gamespy_connect_failed: &[u8] = b"***Error: Connect Failed\n";
+const STR_GAMESPY_CONNECT_FAILED: &[u8] = b"***Error: Connect Failed\n";
 
 fn connecting<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GamespyConnecting {
 	cx.ui.windows.part_mut::<GamespyConnecting>(id)
@@ -32,8 +32,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(gamespy_connecting_vtable),
-		civ3_base::vtable!(gamespy_connecting_surface_vtable),
+		civ3_base::vtable!(GAMESPY_CONNECTING_VTABLE),
+		civ3_base::vtable!(GAMESPY_CONNECTING_SURFACE_VTABLE),
 	);
 }
 
@@ -73,15 +73,15 @@ impl GamespyConnecting {
 	/// description box, the button "Cancel" below the text; and the clock
 	/// started, nothing answered yet.
 	pub fn setup(cx: &mut UiCx<'_>, id: WindowId) {
-		const width: i32 = 400;
-		const height: i32 = 200;
-		let top = (cx.gs.scenario.screen_height - height) / 2;
-		let left = (cx.gs.scenario.screen_width - width) / 2;
+		const WIDTH: i32 = 400;
+		const HEIGHT: i32 = 200;
+		let top = (cx.gs.scenario.screen_height - HEIGHT) / 2;
+		let left = (cx.gs.scenario.screen_width - WIDTH) / 2;
 		let mut rect = UiRect {
 			left,
 			top,
-			right: left + width,
-			bottom: top + height,
+			right: left + WIDTH,
+			bottom: top + HEIGHT,
 		};
 		connecting(cx, id).rect = rect;
 		let main = cx.ui.main_screen.id;
@@ -107,13 +107,13 @@ impl GamespyConnecting {
 			let image = &cx.es.sprites[sprites[0].0];
 			(image.width, image.height)
 		};
-		let text = label(cx, labels::cancel);
+		let text = label(cx, labels::CANCEL);
 		Button::create_button(
 			cx,
 			button,
 			Some(&text),
 			0,
-			(width - w) / 2,
+			(WIDTH - w) / 2,
 			0xbe - h,
 			w,
 			h,
@@ -154,7 +154,7 @@ impl GamespyConnecting {
 			nick,
 			0,
 			0,
-			Some(ConnectCallback::gamespy_connecting_answer),
+			Some(ConnectCallback::GamespyConnectingAnswer),
 			0,
 			0,
 		);
@@ -170,7 +170,7 @@ impl GamespyConnecting {
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		draw_popup_frame(cx, id);
-		let line = label(cx, labels::connecting_to_gamespy);
+		let line = label(cx, labels::CONNECTING_TO_GAMESPY);
 		let mut buffer = civ3_base::FixedString::<0x104>::new();
 		buffer.assign(&line);
 		Surface::draw_wrapped_at(cx, surface, Some(buffer.view()), 0xa, 0xa, 0x17c);
@@ -178,10 +178,10 @@ impl GamespyConnecting {
 		let seconds = connecting(cx, id).seconds;
 		write_decimal(
 			cx.es.temp_str.data_mut(),
-			GamespyConnecting::timeout - seconds,
+			GamespyConnecting::TIMEOUT - seconds,
 		);
-		temp_append(cx, civ3_base::literals::source::str_space.get());
-		let word = label(cx, labels::seconds);
+		temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
+		let word = label(cx, labels::SECONDS);
 		temp_append(cx, &word);
 		let y = Surface::baseline_height(cx, surface) as i32 * 2 + 0xe;
 		let text = temp(cx);
@@ -223,7 +223,7 @@ impl GamespyConnecting {
 		if peer != 0 && gamespy::peer_is_connected(cx, peer) != 0 {
 			connecting(cx, id).connected = 1;
 			end(cx, id);
-		} else if connecting(cx, id).seconds >= GamespyConnecting::timeout {
+		} else if connecting(cx, id).seconds >= GamespyConnecting::TIMEOUT {
 			connecting(cx, id).connected = 0;
 			if Window::shown(cx, id) != 0 {
 				end(cx, id);
@@ -255,7 +255,7 @@ pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, peer: u32, success: i32, par
 	let id = cx.ui.gamespy_connecting.id;
 	connecting(cx, id).success = success;
 	if success == 0 {
-		civ3_core::process::debug_output(str_gamespy_connect_failed);
+		civ3_core::process::debug_output(STR_GAMESPY_CONNECT_FAILED);
 	}
 	let connecting_peer = cx.ui.gamespy_peer;
 	if connecting_peer != 0 {
@@ -272,7 +272,7 @@ pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, peer: u32, success: i32, par
 pub fn gamespy_connecting_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let id = cx.ui.gamespy_connecting.id;
 	GamespyConnecting::construct(cx, id);
-	at_exit(cx, ExitDestroyer::gamespy_connecting_static_destroy)
+	at_exit(cx, ExitDestroyer::GamespyConnectingStaticDestroy)
 }
 
 pub fn gamespy_connecting_static_destroy(cx: &mut UiCx<'_>) {

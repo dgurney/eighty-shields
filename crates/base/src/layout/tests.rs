@@ -327,7 +327,7 @@ fn walks_by_field_class() {
 	let block = blocks.insert(Block);
 	let escorters = UnitEscorters {
 		io: DataIO {
-			vtable: Vtable::new(crate::symbols::globals::dataio_vtable),
+			vtable: Vtable::new(crate::symbols::globals::DATAIO_VTABLE),
 			last_error: 77,
 			fourcc: crate::fourcc(b"ESCT"),
 			size: 8,

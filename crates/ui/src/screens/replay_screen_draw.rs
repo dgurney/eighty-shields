@@ -2,7 +2,7 @@
 //! buttons, histograph, progress and map view; its entries' rows and
 //! their popup; the date of the turn shown.
 
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::pcx::Surface;
@@ -34,35 +34,35 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	pub const str_replay_win: &[u8] = b"REPLAY_WIN";
+	pub const STR_REPLAY_WIN: &[u8] = b"REPLAY_WIN";
 }
 use source_literals::*;
 
 // The colours, RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
 // before each, which answers 0 (jgl's SurfaceFormat): black, and the
 // progress bar's part still to come, a dark blue.
-const black: u32 = 0x8000_0000;
-const progress_left: u32 = 0x8000_5a94;
+const BLACK: u32 = 0x8000_0000;
+const PROGRESS_LEFT: u32 = 0x8000_5a94;
 /// The map view's drawing's flags (MapView::draw's).
-const map_view_flags: u32 = 0x11;
+const MAP_VIEW_FLAGS: u32 = 0x11;
 // The histograph's place and size, and the last argument the graph is
 // drawn with.
-const graph_x: i32 = 0xa6;
-const graph_y: i32 = 0x1d4;
-const graph_width: i32 = 0x140;
-const graph_height: i32 = 0xd0;
+const GRAPH_X: i32 = 0xa6;
+const GRAPH_Y: i32 = 0x1d4;
+const GRAPH_WIDTH: i32 = 0x140;
+const GRAPH_HEIGHT: i32 = 0xd0;
 // The progress bar's place, the width it spans over the turns, and its
 // end.
-const progress_x: i32 = 0x12b;
-const progress_y: i32 = 0x16c;
-const progress_span: i32 = 0x1a3;
-const progress_right: i32 = 0x2ce;
-const progress_bottom: i32 = 0x174;
+const PROGRESS_X: i32 = 0x12b;
+const PROGRESS_Y: i32 = 0x16c;
+const PROGRESS_SPAN: i32 = 0x1a3;
+const PROGRESS_RIGHT: i32 = 0x2ce;
+const PROGRESS_BOTTOM: i32 = 0x174;
 /// The REPLAY_WIN popup's flags: not shown in a network game's AI turn,
 /// and no OK button.
-const popup_flags: u32 = Popup::not_now | Popup::no_ok;
+const POPUP_FLAGS: u32 = Popup::NOT_NOW | Popup::NO_OK;
 /// The milliseconds the popup shows.
-const popup_ms: u32 = 1000;
+const POPUP_MS: u32 = 1000;
 
 fn temp(cx: &UiCx<'_>) -> Vec<u8> {
 	cx.es.temp_str.view().to_vec()
@@ -96,19 +96,19 @@ fn draw_texts(cx: &mut UiCx<'_>, id: WindowId, title: &mut UiRect) {
 		right: 0x309,
 		bottom: 0x2f,
 	};
-	set_temp(cx, labels::replay_title);
+	set_temp(cx, labels::REPLAY_TITLE);
 	text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
 	let text = temp(cx);
 	Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, title, text.len() as i32);
 	set_font(cx, id, 0x12);
-	set_temp(cx, labels::replay_date);
-	cx.es.temp_str.append(str_space.get());
+	set_temp(cx, labels::REPLAY_DATE);
+	cx.es.temp_str.append(STR_SPACE.get());
 	B::add_date(cx, id);
 	draw_temp(cx, id, 0x192, 0x70);
 	set_font(cx, id, 0xe);
-	set_temp(cx, labels::replay_histograph_by);
+	set_temp(cx, labels::REPLAY_HISTOGRAPH_BY);
 	draw_temp(cx, id, 0xf1, 0x1ba);
-	set_temp(cx, labels::replay_show_location);
+	set_temp(cx, labels::REPLAY_SHOW_LOCATION);
 	draw_temp(cx, id, 0x23e, 0x1ba);
 }
 
@@ -134,10 +134,10 @@ fn draw_button(cx: &mut UiCx<'_>, id: WindowId, pictures: u32, rect: u32, state:
 
 /// The map view's place cleared to black and the view drawn in it.
 fn draw_map(cx: &mut UiCx<'_>, id: WindowId) {
-	let mut rect = screen(cx, id).rects[B::map_rect as usize];
-	Form::fill_area(cx, id, &mut rect, black);
-	screen_mut(cx, id).rects[B::map_rect as usize] = rect;
-	MapView::draw(cx, id, SurfaceAt::Form(id), &rect, map_view_flags);
+	let mut rect = screen(cx, id).rects[B::MAP_RECT as usize];
+	Form::fill_area(cx, id, &mut rect, BLACK);
+	screen_mut(cx, id).rects[B::MAP_RECT as usize] = rect;
+	MapView::draw(cx, id, SurfaceAt::Form(id), &rect, MAP_VIEW_FLAGS);
 }
 
 /// The turn shown found where there is none, the events then emptied (the
@@ -174,10 +174,10 @@ fn draw_progress(cx: &mut UiCx<'_>, id: WindowId, rest: &mut UiRect) {
 		0,
 		if turn > 0 { turn } else { 0 },
 		SurfaceAt::Form(id),
-		graph_x,
-		graph_y,
-		graph_width,
-		graph_height,
+		GRAPH_X,
+		GRAPH_Y,
+		GRAPH_WIDTH,
+		GRAPH_HEIGHT,
 		true,
 	);
 	let events = screen(cx, id).events.id;
@@ -188,21 +188,21 @@ fn draw_progress(cx: &mut UiCx<'_>, id: WindowId, rest: &mut UiRect) {
 	}
 	let shown = Replay::cursor_turn_number(cx.gs);
 	*rest = UiRect {
-		left: ((shown as u32).wrapping_mul(progress_span as u32) as i32) / last + progress_x,
-		top: progress_y,
-		right: progress_right,
-		bottom: progress_bottom,
+		left: ((shown as u32).wrapping_mul(PROGRESS_SPAN as u32) as i32) / last + PROGRESS_X,
+		top: PROGRESS_Y,
+		right: PROGRESS_RIGHT,
+		bottom: PROGRESS_BOTTOM,
 	};
 	let progress = screen(cx, id).progress.0;
 	draw_sprite(
 		cx,
 		progress,
 		SurfaceAt::Form(id),
-		progress_x as u32,
-		progress_y as u32,
+		PROGRESS_X as u32,
+		PROGRESS_Y as u32,
 		None,
 	);
-	Form::fill_area(cx, id, rest, progress_left);
+	Form::fill_area(cx, id, rest, PROGRESS_LEFT);
 }
 
 impl B {
@@ -215,19 +215,19 @@ impl B {
 		tooltip_hide(cx);
 		draw_texts(cx, id, &mut title);
 		let hovered = |cx: &UiCx<'_>, place: i32| u32::from(screen(cx, id).hovered == place);
-		let state = hovered(cx, B::back);
-		draw_button(cx, id, B::back_pictures, B::back_rect, state);
-		let state = hovered(cx, B::play);
-		draw_button(cx, id, B::play_pictures, B::play_rect, state);
+		let state = hovered(cx, B::BACK);
+		draw_button(cx, id, B::BACK_PICTURES, B::BACK_RECT, state);
+		let state = hovered(cx, B::PLAY);
+		draw_button(cx, id, B::PLAY_PICTURES, B::PLAY_RECT, state);
 		if screen(cx, id).playing != 0 {
-			draw_button(cx, id, B::play_pictures, B::play_rect, 2);
+			draw_button(cx, id, B::PLAY_PICTURES, B::PLAY_RECT, 2);
 		}
-		let state = hovered(cx, B::stop);
-		draw_button(cx, id, B::stop_pictures, B::stop_rect, state);
-		let state = hovered(cx, B::forward);
-		draw_button(cx, id, B::forward_pictures, B::forward_rect, state);
-		let state = hovered(cx, B::rewind);
-		draw_button(cx, id, B::rewind_pictures, B::rewind_rect, state);
+		let state = hovered(cx, B::STOP);
+		draw_button(cx, id, B::STOP_PICTURES, B::STOP_RECT, state);
+		let state = hovered(cx, B::FORWARD);
+		draw_button(cx, id, B::FORWARD_PICTURES, B::FORWARD_RECT, state);
+		let state = hovered(cx, B::REWIND);
+		draw_button(cx, id, B::REWIND_PICTURES, B::REWIND_RECT, state);
 		draw_progress(cx, id, &mut rest);
 		draw_map(cx, id);
 	}
@@ -240,7 +240,7 @@ impl B {
 		if screen(cx, id).popup_open == 0 {
 			return;
 		}
-		if civ3_core::timer::milliseconds().wrapping_sub(screen(cx, id).popup_at) <= popup_ms {
+		if civ3_core::timer::milliseconds().wrapping_sub(screen(cx, id).popup_at) <= POPUP_MS {
 			return;
 		}
 		tooltip_hide(cx);
@@ -250,12 +250,12 @@ impl B {
 		draw_texts(cx, id, &mut title);
 		// The buttons plain, but play's on while it plays; the map before
 		// the histograph.
-		draw_button(cx, id, B::back_pictures, B::back_rect, 0);
+		draw_button(cx, id, B::BACK_PICTURES, B::BACK_RECT, 0);
 		let play = if screen(cx, id).playing != 0 { 2 } else { 0 };
-		draw_button(cx, id, B::play_pictures, B::play_rect, play);
-		draw_button(cx, id, B::stop_pictures, B::stop_rect, 0);
-		draw_button(cx, id, B::forward_pictures, B::forward_rect, 0);
-		draw_button(cx, id, B::rewind_pictures, B::rewind_rect, 0);
+		draw_button(cx, id, B::PLAY_PICTURES, B::PLAY_RECT, play);
+		draw_button(cx, id, B::STOP_PICTURES, B::STOP_RECT, 0);
+		draw_button(cx, id, B::FORWARD_PICTURES, B::FORWARD_RECT, 0);
+		draw_button(cx, id, B::REWIND_PICTURES, B::REWIND_RECT, 0);
 		draw_map(cx, id);
 		draw_progress(cx, id, &mut rest);
 	}
@@ -299,9 +299,9 @@ impl B {
 			return;
 		}
 		let kind = cx.gs.replay_entries[entry].kind;
-		if kind == Replay::scenario_placed {
+		if kind == Replay::SCENARIO_PLACED {
 			dispatch::refresh(cx, id);
-		} else if kind != Replay::territory && kind != Replay::city_founded_0 {
+		} else if kind != Replay::TERRITORY && kind != Replay::CITY_FOUNDED_0 {
 			B::list_entry(cx, id, entry, turn, remove);
 			let locate = screen(cx, id).locate.id;
 			if cx.ui.windows.part::<ListBoxBase>(locate).selected != 0 {
@@ -309,9 +309,9 @@ impl B {
 				// it to the entry's tile on the view, for a second.
 				let popup = screen(cx, id).popup_form.expect("the replay's popup form");
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(cx, popup, &script, str_replay_win, -1, None, 0, None);
+				dispatch::set_script_text(cx, popup, &script, STR_REPLAY_WIN, -1, None, 0, None);
 				let flags = Popup::flags(cx, popup);
-				Popup::set_flags(cx, popup, flags | popup_flags);
+				Popup::set_flags(cx, popup, flags | POPUP_FLAGS);
 				let (ex, ey) = {
 					let e = &cx.gs.replay_entries[entry];
 					(i32::from(e.x as u16), i32::from(e.y as u16))
@@ -411,11 +411,11 @@ impl B {
 		};
 		let mut listed = true;
 		match kind {
-			Replay::city_founded
-			| Replay::city_razed
-			| Replay::city_razed_own
-			| Replay::city_taken
-			| Replay::wonder => {
+			Replay::CITY_FOUNDED
+			| Replay::CITY_RAZED
+			| Replay::CITY_RAZED_OWN
+			| Replay::CITY_TAKEN
+			| Replay::WONDER => {
 				// A city's, or a wonder's: its name and the date.
 				dated(cx);
 				param(cx, 0, text.as_deref());
@@ -424,14 +424,14 @@ impl B {
 				text_of(
 					cx,
 					match kind {
-						Replay::city_founded => labels::replay_founded,
-						Replay::city_taken => labels::replay_captured,
-						Replay::wonder => labels::replay_wonder,
-						_ => labels::replay_destroyed,
+						Replay::CITY_FOUNDED => labels::REPLAY_FOUNDED,
+						Replay::CITY_TAKEN => labels::REPLAY_CAPTURED,
+						Replay::WONDER => labels::REPLAY_WONDER,
+						_ => labels::REPLAY_DESTROYED,
 					},
 				);
 			}
-			Replay::king => {
+			Replay::KING => {
 				// A king killed: his name, his civilization's noun and the
 				// date.
 				dated(cx);
@@ -440,9 +440,9 @@ impl B {
 				param(cx, 1, Some(&noun));
 				let date_text = temp(cx);
 				param(cx, 2, Some(&date_text));
-				text_of(cx, labels::replay_king_killed);
+				text_of(cx, labels::REPLAY_KING_KILLED);
 			}
-			Replay::princess_captured | Replay::princess_picked_up => {
+			Replay::PRINCESS_CAPTURED | Replay::PRINCESS_PICKED_UP => {
 				// A princess captured, or picked up: the civilization's noun
 				// and the date.
 				dated(cx);
@@ -452,17 +452,17 @@ impl B {
 				param(cx, 1, Some(&date_text));
 				text_of(
 					cx,
-					if kind == Replay::princess_captured {
-						labels::replay_princess_captured
+					if kind == Replay::PRINCESS_CAPTURED {
+						labels::REPLAY_PRINCESS_CAPTURED
 					} else {
-						labels::replay_princess_picked_up
+						labels::REPLAY_PRINCESS_PICKED_UP
 					},
 				);
 			}
-			Replay::princess_rescued
-			| Replay::location_taken
-			| Replay::location_lost
-			| Replay::golden_age => {
+			Replay::PRINCESS_RESCUED
+			| Replay::LOCATION_TAKEN
+			| Replay::LOCATION_LOST
+			| Replay::GOLDEN_AGE => {
 				// A princess rescued, a victory location secured or lost, a
 				// golden age: the civilization's formal name and the date.
 				dated(cx);
@@ -473,14 +473,14 @@ impl B {
 				text_of(
 					cx,
 					match kind {
-						Replay::princess_rescued => labels::replay_princess_rescued,
-						Replay::location_taken => labels::replay_location_secured,
-						Replay::location_lost => labels::replay_location_lost,
-						_ => labels::replay_golden_age,
+						Replay::PRINCESS_RESCUED => labels::REPLAY_PRINCESS_RESCUED,
+						Replay::LOCATION_TAKEN => labels::REPLAY_LOCATION_SECURED,
+						Replay::LOCATION_LOST => labels::REPLAY_LOCATION_LOST,
+						_ => labels::REPLAY_GOLDEN_AGE,
 					},
 				);
 			}
-			Replay::leader => {
+			Replay::LEADER => {
 				// A great leader: the civilization's formal name, the leader's
 				// name and the date.
 				dated(cx);
@@ -489,7 +489,7 @@ impl B {
 				param(cx, 1, text.as_deref());
 				let date_text = temp(cx);
 				param(cx, 2, Some(&date_text));
-				text_of(cx, labels::replay_great_leader);
+				text_of(cx, labels::REPLAY_GREAT_LEADER);
 			}
 			// The others (the 0th founding, a territory's change, a
 			// scenario's placing) have no row: only the last row is

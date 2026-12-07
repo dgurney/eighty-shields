@@ -1,7 +1,7 @@
 //! The City View's window (`crate::aerial_view`): its life and its art's
 //! freeing, its opening, its city's site and plan, and its methods.
 
-use civ3_base::literals::source::str_none;
+use civ3_base::literals::source::STR_NONE;
 use civ3_engine::feedback::{feedback_on, feedback_play, feedback_stop};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::pcx::{Surface, SurfaceOwner};
@@ -26,14 +26,14 @@ use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
-const str_mouseoverbuilding: &[u8] = b"mouseoverbuilding";
-const str_mouseoverwonder: &[u8] = b"mouseoverwonder";
+const STR_MOUSEOVERBUILDING: &[u8] = b"mouseoverbuilding";
+const STR_MOUSEOVERWONDER: &[u8] = b"mouseoverwonder";
 
 /// The arrow, the cursor the view goes back to off a building.
-const arrow_cursor: i32 = 0x7f00;
+const ARROW_CURSOR: i32 = 0x7f00;
 /// The keys that close it.
-const key_escape: i32 = 0x1b;
-const key_return: i32 = 0xd;
+const KEY_ESCAPE: i32 = 0x1b;
+const KEY_RETURN: i32 = 0xd;
 
 fn view<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AerialView {
 	cx.ui.windows.part::<AerialView>(id)
@@ -45,7 +45,7 @@ fn view_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AerialView {
 
 fn is_wonder(gs: &GameState, b: i32) -> bool {
 	let kind = scenario::building(gs, b).characteristics;
-	kind & Building::wonder != 0 || kind & Building::small_wonder != 0
+	kind & Building::WONDER != 0 || kind & Building::SMALL_WONDER != 0
 }
 
 /// The hit map's pixel under (x, y), a building's index or 255 off them,
@@ -67,7 +67,7 @@ fn arrow_back(cx: &mut UiCx<'_>, id: WindowId) {
 	if view(cx, id).cursor_set == 0 {
 		return;
 	}
-	Window::set_cursor(cx, id, arrow_cursor);
+	Window::set_cursor(cx, id, ARROW_CURSOR);
 	view_mut(cx, id).cursor_set = 0;
 }
 
@@ -84,10 +84,10 @@ fn open_page(cx: &mut UiCx<'_>, b: i32) {
 fn terrain_for(gs: &GameState, x: i32, y: i32) -> i32 {
 	let tile = map::tile_at(gs, x, y);
 	match gs.tiles[tile].base_terrain() {
-		Tile::desert => AerialView::desert,
-		Tile::plains => AerialView::plains,
-		Tile::tundra => AerialView::tundra,
-		_ => AerialView::grassland,
+		Tile::DESERT => AerialView::DESERT,
+		Tile::PLAINS => AerialView::PLAINS,
+		Tile::TUNDRA => AerialView::TUNDRA,
+		_ => AerialView::GRASSLAND,
 	}
 }
 
@@ -116,8 +116,8 @@ macro_rules! delete {
 /// row and lot after them.
 fn has_lot(cx: &UiCx<'_>, layout: i32, b: i32, overread: bool) -> bool {
 	let extra = i32::from(overread);
-	for row in 0..AerialView::rows + extra {
-		for column in 0..AerialView::columns + extra {
+	for row in 0..AerialView::ROWS + extra {
+		for column in 0..AerialView::COLUMNS + extra {
 			if lot(cx.ui, layout, row, column) == b {
 				return true;
 			}
@@ -199,10 +199,10 @@ impl AerialView {
 	/// walls' fifth place, which the destructor releases in place, and no
 	/// building's art taken.
 	pub fn free_art(cx: &mut UiCx<'_>, id: WindowId) {
-		for k in 0..AerialView::art_slots as usize {
+		for k in 0..AerialView::ART_SLOTS as usize {
 			let v = view_mut(cx, id);
 			v.art_taken[k] = 0;
-			v.art_of[k] = AerialView::no_art;
+			v.art_of[k] = AerialView::NO_ART;
 			delete!(cx, id, building_sprites[k]);
 			delete!(cx, id, building_shadows[k]);
 		}
@@ -248,7 +248,7 @@ impl AerialView {
 		for k in 0..18 {
 			delete!(cx, id, road_sprites[k]);
 		}
-		for k in 0..AerialView::art_slots as usize {
+		for k in 0..AerialView::ART_SLOTS as usize {
 			delete!(cx, id, building_sprites[k]);
 			delete!(cx, id, building_shadows[k]);
 		}
@@ -283,13 +283,13 @@ impl AerialView {
 		// lot for it and the plan none. The original asks it of the largest
 		// too (whether the city has each building, whose calls the tester
 		// logs), which it takes either way.
-		const largest: i32 = 2;
+		const LARGEST: i32 = 2;
 		loop {
 			let mut lacks = false;
 			for b in 0..cx.gs.scenario.building_count {
 				if view(cx, id).city_has(cx.gs, b)
-					&& layout < largest
-					&& has_lot(cx, largest, b, false)
+					&& layout < LARGEST
+					&& has_lot(cx, LARGEST, b, false)
 					&& !has_lot(cx, layout, b, true)
 				{
 					lacks = true;
@@ -347,7 +347,7 @@ impl AerialView {
 		let v = view_mut(cx, id);
 		v.hovered = -1;
 		v.last_hovered = -1;
-		v.lot_override = [AerialView::empty; 13 * 17];
+		v.lot_override = [AerialView::EMPTY; 13 * 17];
 		v.landmark_twice = [-1; 0xff];
 		let main_screen = cx.ui.main_screen.id;
 		Form::create(
@@ -357,7 +357,7 @@ impl AerialView {
 			(height - 0x300) / 2,
 			0x400,
 			0x300,
-			Some(str_none),
+			Some(STR_NONE),
 			0x4020,
 			Some(main_screen),
 			None,
@@ -407,7 +407,7 @@ impl AerialView {
 		let mut water_tiles = 0;
 		for n in 0..9 {
 			let (x, y) = neighbour(n);
-			if cx.gs.scenario.map.in_bounds(x, y) && terrain_at(cx.gs, x, y) >= Tile::coast {
+			if cx.gs.scenario.map.in_bounds(x, y) && terrain_at(cx.gs, x, y) >= Tile::COAST {
 				water_tiles += 1;
 			}
 		}
@@ -424,14 +424,14 @@ impl AerialView {
 			if cx.gs.tiles[tile].has_river() != 0 {
 				river = true;
 				view_mut(cx, id).near_river = 1;
-				if terrain_at(cx.gs, x, y) == Tile::flood_plain {
+				if terrain_at(cx.gs, x, y) == Tile::FLOOD_PLAIN {
 					let own = terrain_at(cx.gs, cx_, cy_);
-					if own == Tile::desert || terrain_at(cx.gs, cx_, cy_) == Tile::flood_plain {
+					if own == Tile::DESERT || terrain_at(cx.gs, cx_, cy_) == Tile::FLOOD_PLAIN {
 						flood_plain = true;
 					}
 				}
 			}
-			if water_tiles == 0 && terrain_at(cx.gs, x, y) >= Tile::coast {
+			if water_tiles == 0 && terrain_at(cx.gs, x, y) >= Tile::COAST {
 				far_sea = true;
 			}
 		}
@@ -450,24 +450,24 @@ impl AerialView {
 			if water_tiles >= 1 {
 				view_mut(cx, id).river_mouth = 1;
 			}
-			AerialView::flood_plain
+			AerialView::FLOOD_PLAIN
 		} else if water_tiles >= 5 {
-			AerialView::wide_coast
+			AerialView::WIDE_COAST
 		} else if water_tiles >= 3 {
-			AerialView::coast
+			AerialView::COAST
 		} else if water_tiles >= 1 {
-			AerialView::narrow_coast
+			AerialView::NARROW_COAST
 		} else if river {
 			if far_sea {
-				AerialView::river_and_sea
+				AerialView::RIVER_AND_SEA
 			} else {
-				AerialView::by_river
+				AerialView::BY_RIVER
 			}
 		} else {
-			AerialView::inland
+			AerialView::INLAND
 		};
 		if City::can_trade_via_water(cx.gs, city) {
-			water += AerialView::water_trade;
+			water += AerialView::WATER_TRADE;
 		}
 		view_mut(cx, id).water = water;
 		changed
@@ -502,7 +502,7 @@ impl AerialView {
 		Button::create_button(
 			cx,
 			close,
-			Some(str_none),
+			Some(STR_NONE),
 			2,
 			left,
 			top,
@@ -578,9 +578,9 @@ impl AerialView {
 				let wonder = is_wonder(cx.gs, now);
 				if feedback_on(cx.es) != 0 {
 					feedback_play(if wonder {
-						str_mouseoverwonder
+						STR_MOUSEOVERWONDER
 					} else {
-						str_mouseoverbuilding
+						STR_MOUSEOVERBUILDING
 					});
 				}
 			}
@@ -598,14 +598,14 @@ impl AerialView {
 			return;
 		}
 		if b < 0 || b >= cx.gs.scenario.building_count {
-			feedback_stop(str_mouseoverbuilding);
+			feedback_stop(STR_MOUSEOVERBUILDING);
 			return;
 		}
 		if feedback_on(cx.es) != 0 {
 			feedback_stop(if is_wonder(cx.gs, b) {
-				str_mouseoverwonder
+				STR_MOUSEOVERWONDER
 			} else {
-				str_mouseoverbuilding
+				STR_MOUSEOVERBUILDING
 			});
 		}
 		open_page(cx, b);
@@ -624,11 +624,11 @@ impl AerialView {
 		// button's.
 		let on = feedback_on(cx.es) != 0;
 		let kind = scenario::building(cx.gs, b).characteristics;
-		let wonder = (on && kind & Building::wonder != 0) || kind & Building::small_wonder != 0;
+		let wonder = (on && kind & Building::WONDER != 0) || kind & Building::SMALL_WONDER != 0;
 		feedback_stop(if wonder {
-			str_mouseoverwonder
+			STR_MOUSEOVERWONDER
 		} else {
-			str_mouseoverbuilding
+			STR_MOUSEOVERBUILDING
 		});
 		open_page(cx, b);
 	}
@@ -648,11 +648,11 @@ impl AerialView {
 	/// close it, as its button does but without the sound; another key
 	/// draws it again. 1.
 	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, key: i32) -> u32 {
-		if key != key_escape && key != key_return {
+		if key != KEY_ESCAPE && key != KEY_RETURN {
 			dispatch::refresh(cx, id);
 			return 1;
 		}
-		view_mut(cx, id).lot_override = [AerialView::empty; 13 * 17];
+		view_mut(cx, id).lot_override = [AerialView::EMPTY; 13 * 17];
 		AerialView::release_art(cx, id);
 		dispatch::close(cx, id);
 		1
@@ -661,13 +661,13 @@ impl AerialView {
 
 /// The view's vtables, as its constructor and destructor write them.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(aerial_view_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(AERIAL_VIEW_VTABLE);
 	cx.ui
 		.windows
 		.part_mut::<Form>(id)
 		.surface
 		.surface_vtable
-		.vtable = civ3_base::vtable!(aerial_view_surface_vtable);
+		.vtable = civ3_base::vtable!(AERIAL_VIEW_SURFACE_VTABLE);
 }
 
 /// The global view's static constructor (0x00406df0, which the C runtime's
@@ -675,7 +675,7 @@ fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 pub fn aerial_view_static_init(cx: &mut UiCx<'_>) -> u32 {
 	let id = cx.ui.aerial_view.id;
 	AerialView::construct(cx, id);
-	at_exit(cx, ExitDestroyer::aerial_view_static_destruct)
+	at_exit(cx, ExitDestroyer::AerialViewStaticDestruct)
 }
 
 pub fn aerial_view_static_destruct(cx: &mut UiCx<'_>) {

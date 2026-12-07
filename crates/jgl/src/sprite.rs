@@ -16,45 +16,45 @@ use crate::surface::{PixelAt, Surface, SurfaceRef};
 pub mod sprite_flag {
 	/// Trimmed-row flag (0x10070d94 is always 0 in jgl.dll, so no sprite is
 	/// ever trimmed).
-	pub const trimmed: u32 = 0x1;
+	pub const TRIMMED: u32 = 0x1;
 }
 
 pub mod sprite_slot {
 	/// (pixels, width, height, bits, flag, palette)
-	pub const create: u32 = 0x04;
+	pub const CREATE: u32 = 0x04;
 	/// (): its pixels freed
-	pub const free: u32 = 0x08;
+	pub const FREE: u32 = 0x08;
 	/// (sprite): copies its pixels and metadata
-	pub const copy: u32 = 0x0c;
+	pub const COPY: u32 = 0x0c;
 	/// (palette or null)
-	pub const set_palette: u32 = 0x10;
+	pub const SET_PALETTE: u32 = 0x10;
 	/// (): its pixels
-	pub const pixels: u32 = 0x20;
+	pub const PIXELS: u32 = 0x20;
 	/// (1): after its pixels were used, which does nothing
-	pub const written: u32 = 0x24;
+	pub const WRITTEN: u32 = 0x24;
 	/// (): its bits, 8 or 16
-	pub const bits: u32 = 0x28;
+	pub const BITS: u32 = 0x28;
 	/// (surface, x, y, palette or null)
-	pub const draw: u32 = 0x44;
+	pub const DRAW: u32 = 0x44;
 	/// (alpha sprite, under, onto, x, y, palette or null)
-	pub const draw_alpha: u32 = 0x50;
+	pub const DRAW_ALPHA: u32 = 0x50;
 	/// (mask sprite, surface, x, y, palette or null)
-	pub const draw_masked: u32 = 0x58;
+	pub const DRAW_MASKED: u32 = 0x58;
 	/// (surface, x, y, palette or null): index 0xfe drawn too
-	pub const draw_direct: u32 = 0x5c;
+	pub const DRAW_DIRECT: u32 = 0x5c;
 	/// (surface, x, y, colour, palette or null): its shape in one colour
-	pub const draw_keyed: u32 = 0x74;
+	pub const DRAW_KEYED: u32 = 0x74;
 	/// (surface, x, y, table, palette or null)
-	pub const draw_shaded: u32 = 0x7c;
+	pub const DRAW_SHADED: u32 = 0x7c;
 	/// (surface, x, y, table, palette or null)
-	pub const draw_filtered: u32 = 0x84;
+	pub const DRAW_FILTERED: u32 = 0x84;
 	/// (surface, x, y, level, palette or null, flag): blended with the
 	/// surface's pixels
-	pub const draw_translucent: u32 = 0x94;
+	pub const DRAW_TRANSLUCENT: u32 = 0x94;
 	/// (under, onto, x, y, x and y scale, unit, shades, palette or null)
-	pub const draw_blended_scaled: u32 = 0x88;
+	pub const DRAW_BLENDED_SCALED: u32 = 0x88;
 	/// (under, onto, x, y, shades, palette or null)
-	pub const draw_blended: u32 = 0x8c;
+	pub const DRAW_BLENDED: u32 = 0x8c;
 }
 
 /// Where a sprite's holder keeps it (`struct Sprite** holder`): the exe's
@@ -112,7 +112,7 @@ pub struct Sprite {
 }
 pub type SpriteRef = Handle<Sprite>;
 
-const out_of_memory: u32 = 4;
+const OUT_OF_MEMORY: u32 = 4;
 
 pub(crate) fn live(jgl: &mut JglState, sprite: SpriteRef) -> &mut Sprite {
 	jgl.sprites
@@ -143,7 +143,7 @@ fn make(
 	let mut pixels = Vec::new();
 	if pixels.try_reserve_exact(bytes as usize).is_err() {
 		s.pixels = None;
-		return out_of_memory;
+		return OUT_OF_MEMORY;
 	}
 	pixels.resize(bytes as usize, 0);
 	if let Some(from) = from {
@@ -190,7 +190,7 @@ impl Sprite {
 	pub fn construct(jgl: &mut JglState, sprite: SpriteRef, holder: Option<SpriteHolderId>) {
 		Object::construct(jgl, ObjectRef::Sprite(sprite));
 		let s = live(jgl, sprite);
-		s.vtable = civ3_base::jgl_vtable!(sprite_vtable);
+		s.vtable = civ3_base::jgl_vtable!(SPRITE_VTABLE);
 		s.holder = holder;
 		s.unknown_08 = 0;
 		s.palette = None;

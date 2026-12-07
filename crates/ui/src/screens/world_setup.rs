@@ -25,9 +25,9 @@ use crate::windows::Held;
 /// The colours of a choice's text, chosen and under the mouse, RGB555's; a
 /// plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
 /// each, even black, which answers 0.
-const chosen_colour: u32 = 0x800001d7;
-const hovered_colour: u32 = 0x80005960;
-const plain_colour: u32 = 0x80000000;
+const CHOSEN_COLOUR: u32 = 0x800001d7;
+const HOVERED_COLOUR: u32 = 0x80005960;
+const PLAIN_COLOUR: u32 = 0x80000000;
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WorldSetup {
 	cx.ui.windows.part::<WorldSetup>(id)
@@ -37,15 +37,15 @@ fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WorldSetup {
 /// pictures' and buttons' arrays follow each other: the background, the
 /// landmass's nine pictures and 27 buttons, then the climate's, the
 /// temperature's and the age's three pictures and nine buttons each.
-const landmass_pictures_at: i32 = 1;
-const landmass_buttons_at: i32 = 10;
-const climate_pictures_at: i32 = 37;
-const climate_buttons_at: i32 = 40;
-const temperature_pictures_at: i32 = 49;
-const temperature_buttons_at: i32 = 52;
-const age_pictures_at: i32 = 61;
-const age_buttons_at: i32 = 64;
-const sprite_count: i32 = 73;
+const LANDMASS_PICTURES_AT: i32 = 1;
+const LANDMASS_BUTTONS_AT: i32 = 10;
+const CLIMATE_PICTURES_AT: i32 = 37;
+const CLIMATE_BUTTONS_AT: i32 = 40;
+const TEMPERATURE_PICTURES_AT: i32 = 49;
+const TEMPERATURE_BUTTONS_AT: i32 = 52;
+const AGE_PICTURES_AT: i32 = 61;
+const AGE_BUTTONS_AT: i32 = 64;
+const SPRITE_COUNT: i32 = 73;
 
 /// The sprite `k` of the array at `at` among the screen's sprites, which
 /// lie one after another in it, so that an index past its array is
@@ -54,7 +54,7 @@ const sprite_count: i32 = 73;
 /// a sprite.
 fn sprite_at(cx: &UiCx<'_>, id: WindowId, at: i32, k: i32) -> Option<Held<Sprite>> {
 	let index = at.checked_add(k)?;
-	if !(0..sprite_count).contains(&index) {
+	if !(0..SPRITE_COUNT).contains(&index) {
 		return None;
 	}
 	screen(cx, id).sprites().nth(index as usize)
@@ -87,7 +87,7 @@ fn spot(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32, number:
 /// has none, where the original reads past the table.
 fn label(cx: &UiCx<'_>, offset: u32) -> Option<Vec<u8>> {
 	let table = cx.gs.text_labels.as_ref()?;
-	if (offset / civ3_game::labels::original_pointer_size) as usize >= table.len() {
+	if (offset / civ3_game::labels::ORIGINAL_POINTER_SIZE) as usize >= table.len() {
 		return None;
 	}
 	civ3_game::state::labels::get(cx.gs, cx.es, offset).map(<[u8]>::to_vec)
@@ -103,21 +103,21 @@ fn round_button(cx: &UiCx<'_>, state: u32) -> Option<Held<Sprite>> {
 /// else plain.
 fn state_of(chosen: bool, hovered: bool) -> u32 {
 	if chosen {
-		WorldSetup::chosen
+		WorldSetup::CHOSEN
 	} else if hovered {
-		WorldSetup::under_mouse
+		WorldSetup::UNDER_MOUSE
 	} else {
-		WorldSetup::plain
+		WorldSetup::PLAIN
 	}
 }
 
 fn colour_of(chosen: bool, hovered: bool) -> u32 {
 	if chosen {
-		chosen_colour
+		CHOSEN_COLOUR
 	} else if hovered {
-		hovered_colour
+		HOVERED_COLOUR
 	} else {
-		plain_colour
+		PLAIN_COLOUR
 	}
 }
 
@@ -155,7 +155,7 @@ fn draw_list(
 		draw_text(cx, text.as_deref(), text_y);
 		y += 0x16;
 	}
-	style(cx, at, plain_colour);
+	style(cx, at, PLAIN_COLOUR);
 }
 
 /// A row of three pictures' buttons (the climate's, the temperature's, the
@@ -178,7 +178,7 @@ fn draw_row(
 		let button = sprite_at(cx, id, buttons_at, (3 * state + k as u32) as i32);
 		draw(cx, id, button, x, 0x254);
 		spot(cx, id, x, 0x254, 0x4b, 0x32, k + first);
-		style(cx, at, if chosen { chosen_colour } else { plain_colour });
+		style(cx, at, if chosen { CHOSEN_COLOUR } else { PLAIN_COLOUR });
 		let text = label(cx, label_at + 4 * k as u32);
 		let font = font_get(cx, 0xc, 0);
 		if let Some(text) = text {
@@ -209,7 +209,7 @@ fn draw_picture(
 	let picture = sprite_at(cx, id, pictures_at, k);
 	draw(cx, id, picture, x, 0x186);
 	let at = SurfaceAt::Form(id);
-	style(cx, at, plain_colour);
+	style(cx, at, PLAIN_COLOUR);
 	if let Some(text) = label(cx, heading_label) {
 		let font = screen(cx, id).heading_font;
 		Surface::draw_text_centered_in(
@@ -228,7 +228,7 @@ fn draw_picture(
 /// The picture of a choice of three (the climate's and the age's), the
 /// random's (3) its first.
 fn picture_of(choice: i32) -> i32 {
-	if choice == WorldSetup::random_choice {
+	if choice == WorldSetup::RANDOM_CHOICE {
 		0
 	} else {
 		choice
@@ -243,8 +243,8 @@ impl WorldSetup {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(world_setup_vtable),
-			civ3_base::vtable!(world_setup_surface_vtable),
+			civ3_base::vtable!(WORLD_SETUP_VTABLE),
+			civ3_base::vtable!(WORLD_SETUP_SURFACE_VTABLE),
 		);
 		let s = screen(cx, id);
 		let sprites: Vec<Held<Sprite>> = s.sprites().collect();
@@ -264,8 +264,8 @@ impl WorldSetup {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(world_setup_vtable),
-			civ3_base::vtable!(world_setup_surface_vtable),
+			civ3_base::vtable!(WORLD_SETUP_VTABLE),
+			civ3_base::vtable!(WORLD_SETUP_SURFACE_VTABLE),
 		);
 		let s = screen(cx, id);
 		let sprites: Vec<Held<Sprite>> = s.sprites().collect();
@@ -412,7 +412,7 @@ impl WorldSetup {
 			id,
 			0x2e5,
 			0x2f1,
-			WorldSetup::spot_barbarians,
+			WorldSetup::SPOT_BARBARIANS,
 			chosen,
 			|cx, k| label(cx, if k == 5 { 0x884 } else { 0x818 + 4 * k as u32 }),
 			|cx, text, y| {
@@ -434,8 +434,8 @@ impl WorldSetup {
 			let s = screen(cx, id);
 			(s.landmass, s.ocean_coverage)
 		};
-		let row = if landmass == WorldSetup::random_choice {
-			WorldSetup::random_choice
+		let row = if landmass == WorldSetup::RANDOM_CHOICE {
+			WorldSetup::RANDOM_CHOICE
 		} else {
 			2 - landmass
 		};
@@ -443,7 +443,7 @@ impl WorldSetup {
 		let picture = sprite_at(
 			cx,
 			id,
-			landmass_pictures_at,
+			LANDMASS_PICTURES_AT,
 			if shown == 9 { 0 } else { shown },
 		);
 		draw(cx, id, picture, 0x169, 0x54);
@@ -460,26 +460,26 @@ impl WorldSetup {
 				text.len() as i32,
 			);
 		}
-		style(cx, at, plain_colour);
+		style(cx, at, PLAIN_COLOUR);
 		let mut k = 0;
 		let mut x = 0x96;
 		while x < 0x36f {
 			let (column, down) = (k % 3, k / 3);
 			let state = if shown == down + 3 * column {
-				WorldSetup::chosen
-			} else if screen(cx, id).hovered - WorldSetup::spot_landmass == k {
-				WorldSetup::under_mouse
+				WorldSetup::CHOSEN
+			} else if screen(cx, id).hovered - WorldSetup::SPOT_LANDMASS == k {
+				WorldSetup::UNDER_MOUSE
 			} else {
-				WorldSetup::plain
+				WorldSetup::PLAIN
 			};
 			let button = sprite_at(
 				cx,
 				id,
-				landmass_buttons_at,
+				LANDMASS_BUTTONS_AT,
 				(9 * state + 3 * column as u32 + down as u32) as i32,
 			);
 			draw(cx, id, button, x, 0x122);
-			spot(cx, id, x, 0x122, 0x4b, 0x32, k + WorldSetup::spot_landmass);
+			spot(cx, id, x, 0x122, 0x4b, 0x32, k + WorldSetup::SPOT_LANDMASS);
 			if column == 1 {
 				// "<landmass> (<water>)" for the chosen one.
 				cx.es.temp_str.data_mut()[0] = 0;
@@ -488,18 +488,18 @@ impl WorldSetup {
 				if 2 - landmass == down {
 					cx.es
 						.temp_str
-						.append(civ3_base::literals::source::str_space.get());
+						.append(civ3_base::literals::source::STR_SPACE.get());
 					cx.es
 						.temp_str
-						.append(civ3_base::literals::source::str_open_paren.get());
+						.append(civ3_base::literals::source::STR_OPEN_PAREN.get());
 					let water = label(cx, 0x830 + 4 * ocean as u32).unwrap_or_default();
 					cx.es.temp_str.append(&water);
 					cx.es
 						.temp_str
-						.append(civ3_base::literals::source::str_close_paren.get());
-					style(cx, at, chosen_colour);
+						.append(civ3_base::literals::source::STR_CLOSE_PAREN.get());
+					style(cx, at, CHOSEN_COLOUR);
 				} else {
-					style(cx, at, plain_colour);
+					style(cx, at, PLAIN_COLOUR);
 				}
 				let font = font_get(cx, 0xc, 0);
 				let text = cx.es.temp_str.view().to_vec();
@@ -524,10 +524,10 @@ impl WorldSetup {
 			0x16d,
 			0x2d5,
 			0x14,
-			WorldSetup::spot_landmass_random,
+			WorldSetup::SPOT_LANDMASS_RANDOM,
 		);
 		let chosen = shown == 9;
-		let hovered = screen(cx, id).hovered - WorldSetup::spot_landmass == 9;
+		let hovered = screen(cx, id).hovered - WorldSetup::SPOT_LANDMASS == 9;
 		style(cx, at, colour_of(chosen, hovered));
 		let button = round_button(cx, state_of(chosen, hovered));
 		draw(cx, id, button, 0x1d6, 0x16d);
@@ -537,7 +537,7 @@ impl WorldSetup {
 			let y = 0x182 - (h + 0x14) / 2;
 			Surface::draw_text_at(cx, at, font, &text, 0x1ef, y as u32, text.len() as i32);
 		}
-		style(cx, at, plain_colour);
+		style(cx, at, PLAIN_COLOUR);
 	}
 
 	/// The climate (0x005de350): its picture, its three buttons, and the random of all
@@ -548,7 +548,7 @@ impl WorldSetup {
 		draw_picture(
 			cx,
 			id,
-			climate_pictures_at,
+			CLIMATE_PICTURES_AT,
 			picture_of(aridity),
 			0x37,
 			0x848,
@@ -556,27 +556,27 @@ impl WorldSetup {
 		draw_row(
 			cx,
 			id,
-			climate_buttons_at,
+			CLIMATE_BUTTONS_AT,
 			0x55,
-			WorldSetup::spot_climate,
+			WorldSetup::SPOT_CLIMATE,
 			0x84c,
 			|cx, k| screen(cx, id).aridity == k,
 		);
-		let spot_random = WorldSetup::spot_climate + 3;
+		let spot_random = WorldSetup::SPOT_CLIMATE + 3;
 		spot(cx, id, 0x53, 0x2a1, 0x354, 0x14, spot_random);
 		let all_random = |cx: &UiCx<'_>| {
 			let s = screen(cx, id);
-			s.age == WorldSetup::random_choice
-				&& s.temperature == WorldSetup::random_choice
-				&& s.aridity == WorldSetup::random_choice
+			s.age == WorldSetup::RANDOM_CHOICE
+				&& s.temperature == WorldSetup::RANDOM_CHOICE
+				&& s.aridity == WorldSetup::RANDOM_CHOICE
 		};
 		let hovered = screen(cx, id).hovered == spot_random;
 		let colour = if all_random(cx) {
-			chosen_colour
+			CHOSEN_COLOUR
 		} else if hovered {
-			hovered_colour
+			HOVERED_COLOUR
 		} else {
-			plain_colour
+			PLAIN_COLOUR
 		};
 		style(cx, at, colour);
 		let button = round_button(cx, state_of(all_random(cx), hovered));
@@ -587,44 +587,44 @@ impl WorldSetup {
 			let y = 0x2aa - h / 2;
 			Surface::draw_text_at(cx, at, font, &text, 0x1ef, y as u32, text.len() as i32);
 		}
-		style(cx, at, plain_colour);
+		style(cx, at, PLAIN_COLOUR);
 	}
 
 	/// The temperature (0x005de6a0), whose pictures and buttons are in the order
 	/// opposite its choices'.
 	pub fn draw_temperature(cx: &mut UiCx<'_>, id: WindowId) {
 		let temperature = screen(cx, id).temperature;
-		let shown = if temperature == WorldSetup::random_choice {
+		let shown = if temperature == WorldSetup::RANDOM_CHOICE {
 			0
 		} else {
 			2 - temperature
 		};
-		draw_picture(cx, id, temperature_pictures_at, shown, 0x169, 0x858);
+		draw_picture(cx, id, TEMPERATURE_PICTURES_AT, shown, 0x169, 0x858);
 		draw_row(
 			cx,
 			id,
-			temperature_buttons_at,
+			TEMPERATURE_BUTTONS_AT,
 			0x187,
-			WorldSetup::spot_temperature,
+			WorldSetup::SPOT_TEMPERATURE,
 			0x85c,
 			|cx, k| 2 - screen(cx, id).temperature == k,
 		);
-		style(cx, SurfaceAt::Form(id), plain_colour);
+		style(cx, SurfaceAt::Form(id), PLAIN_COLOUR);
 	}
 
 	/// The age (0x005de8d0).
 	pub fn draw_age(cx: &mut UiCx<'_>, id: WindowId) {
 		let age = screen(cx, id).age;
-		draw_picture(cx, id, age_pictures_at, picture_of(age), 0x29b, 0x868);
+		draw_picture(cx, id, AGE_PICTURES_AT, picture_of(age), 0x29b, 0x868);
 		draw_row(
 			cx,
 			id,
-			age_buttons_at,
+			AGE_BUTTONS_AT,
 			0x2b9,
-			WorldSetup::spot_age,
+			WorldSetup::SPOT_AGE,
 			0x86c,
 			|cx, k| screen(cx, id).age == k,
 		);
-		style(cx, SurfaceAt::Form(id), plain_colour);
+		style(cx, SurfaceAt::Form(id), PLAIN_COLOUR);
 	}
 }

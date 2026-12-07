@@ -8,7 +8,7 @@
 //! (0x00492df0).
 
 use civ3_base::crt::strings::write_decimal;
-use civ3_base::literals::source::str_ellipsis;
+use civ3_base::literals::source::STR_ELLIPSIS;
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
@@ -29,16 +29,16 @@ use crate::mp::{
 use crate::mp_setup_screen::MpSession;
 use crate::net::layer_state::layer_local_id;
 use crate::picker::{Picker, PickerRef};
-use crate::source_literals::mp_setup_rules;
+use crate::source_literals::MP_SETUP_RULES;
 use crate::state::UiCx;
 
 // RGB555's colours.
-const black: u32 = 0x80000000;
-const plain: u32 = 0x80007ff9;
-const lit: u32 = 0x80005960;
-const mark: u32 = 0x80007c00;
-const checked: u32 = 0x8000039e;
-const message: u32 = 0x80007fd9;
+const BLACK: u32 = 0x80000000;
+const PLAIN: u32 = 0x80007ff9;
+const LIT: u32 = 0x80005960;
+const MARK: u32 = 0x80007c00;
+const CHECKED: u32 = 0x8000039e;
+const MESSAGE: u32 = 0x80007fd9;
 
 /// The screen's text.
 fn text(cx: &mut UiCx<'_>, id: WindowId) -> Vec<u8> {
@@ -115,7 +115,7 @@ fn fill(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32, colour:
 /// wider.
 fn fit(cx: &mut UiCx<'_>, id: WindowId, room: i32) {
 	let fits = |cx: &mut UiCx<'_>| {
-		let left = room - text_width(cx, id, str_ellipsis);
+		let left = room - text_width(cx, id, STR_ELLIPSIS);
 		let t = text(cx, id);
 		text_width(cx, id, &t) <= left
 	};
@@ -132,7 +132,7 @@ fn fit(cx: &mut UiCx<'_>, id: WindowId, room: i32) {
 			}
 		}
 	}
-	append(cx, id, str_ellipsis);
+	append(cx, id, STR_ELLIPSIS);
 }
 
 /// Whether this machine's record is found, by the screen player where the
@@ -142,7 +142,7 @@ fn found_local_slot(cx: &UiCx<'_>) -> bool {
 		return cx.ui.screen_player() != 0;
 	}
 	let local = layer_local_id(cx);
-	(1..=mp_player::machines).any(|k| cx.ui.net.record(k).id == local)
+	(1..=mp_player::MACHINES).any(|k| cx.ui.net.record(k).id == local)
 }
 
 /// The same, the screen player above 0.
@@ -151,7 +151,7 @@ fn has_local_slot(cx: &UiCx<'_>) -> bool {
 		return cx.ui.screen_player() > 0;
 	}
 	let local = layer_local_id(cx);
-	(1..=mp_player::machines).any(|k| cx.ui.net.record(k).id == local)
+	(1..=mp_player::MACHINES).any(|k| cx.ui.net.record(k).id == local)
 }
 
 fn hosts(cx: &UiCx<'_>) -> bool {
@@ -217,7 +217,7 @@ fn rect_empty(r: &UiRect) -> bool {
 impl MpSession {
 	/// The screen drawn (slot 0x58).
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		MpSession::draw_session_frame(cx, id);
 		set_font(cx, id, 0xe);
 		let local = local_slot(cx);
@@ -233,7 +233,7 @@ impl MpSession {
 	pub fn draw_session_frame(cx: &mut UiCx<'_>, id: WindowId) {
 		let background = session(cx, id).background;
 		draw_sprite(cx, background.0, id, 0, 0);
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		set_font(cx, id, 0x18);
 		let title = label(cx, 0x3c8);
 		set_text(cx, id, &title);
@@ -252,7 +252,7 @@ impl MpSession {
 			text_at(cx, id, x, y);
 		}
 		set_font(cx, id, 0x10);
-		set_style(cx, id, plain);
+		set_style(cx, id, PLAIN);
 		for k in 0..11 {
 			let t = label(cx, 0x200 + 4 * k as u32);
 			set_text(cx, id, &t);
@@ -271,16 +271,16 @@ impl MpSession {
 			centred(cx, id, 0x3c9, 0x69, 0x18);
 		}
 		let name_lit = hosts(cx) && session(cx, id).unknown_6210f != 0;
-		set_style(cx, id, if name_lit { lit } else { plain });
+		set_style(cx, id, if name_lit { LIT } else { PLAIN });
 		set_font(cx, id, 0x10);
 		let address = cx.ui.net.mp_setup.session_address;
 		set_text(cx, id, address.view());
 		fit(cx, id, 0x10a);
 		centred(cx, id, 0x2e, 0x7b, 0x10a);
-		set_style(cx, id, plain);
+		set_style(cx, id, PLAIN);
 		if hosts(cx) {
 			if session(cx, id).unknown_62101 != 0 {
-				set_style(cx, id, lit);
+				set_style(cx, id, LIT);
 			}
 			let t = label(cx, 0x188);
 			set_text(cx, id, &t);
@@ -288,16 +288,16 @@ impl MpSession {
 			in_rect(cx, id, r);
 		}
 		if session(cx, id).from_save == 0 {
-			set_style(cx, id, plain);
+			set_style(cx, id, PLAIN);
 			if session(cx, id).unknown_62102 != 0 {
-				set_style(cx, id, lit);
+				set_style(cx, id, LIT);
 			}
 			let t = label(cx, 0x7f0);
 			set_text(cx, id, &t);
 			let r = session(cx, id).unknown_rects[0];
 			in_rect(cx, id, r);
 		}
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 		if !offline(cx) {
 			let own = session(cx, id).own_row;
 			let sprites = session(cx, id).unknown_sprites_25898;
@@ -310,7 +310,7 @@ impl MpSession {
 						own.top - 2,
 						own.right - own.left + 4,
 						own.bottom - own.top + 4,
-						mark,
+						MARK,
 					);
 				}
 				draw_sprite(cx, sprites[1].0, id, own.left as u32, own.top as u32);
@@ -324,7 +324,7 @@ impl MpSession {
 				if k == local_slot(cx) && hovered {
 					continue;
 				}
-				if kind != mp_player::remote {
+				if kind != mp_player::REMOTE {
 					continue;
 				}
 				if k == local_slot(cx) && !rect_empty(&own) {
@@ -332,14 +332,14 @@ impl MpSession {
 						cx,
 						id,
 						0x3c7,
-						0x79 + MpSession::row_height * (k - 1) - 2,
+						0x79 + MpSession::ROW_HEIGHT * (k - 1) - 2,
 						own.right - own.left + 4,
 						own.bottom - own.top + 4,
-						mark,
+						MARK,
 					);
 				}
 				let sprite = if ready != 0 { sprites[2] } else { sprites[0] };
-				let y = 0x79 + MpSession::row_height * (k - 1);
+				let y = 0x79 + MpSession::ROW_HEIGHT * (k - 1);
 				draw_sprite(cx, sprite.0, id, 0x3c9, y as u32);
 			}
 		}
@@ -347,7 +347,7 @@ impl MpSession {
 		if human_leader(cx) || (!offline(cx) && session(cx, id).from_save != 0) {
 			MpSession::draw_numbers(cx, id);
 		}
-		set_style(cx, id, black);
+		set_style(cx, id, BLACK);
 	}
 
 	/// The players' numbers (0x0048a500). The original's loop goes to nine,
@@ -358,7 +358,7 @@ impl MpSession {
 			let local = local_slot(cx);
 			let r = session(cx, id).number_spot(local - 1);
 			let (left, top, right, bottom) = (r.left - 2, r.top - 2, r.right + 2, r.bottom + 2);
-			fill(cx, id, left, top, right - left + 2, bottom - top + 1, mark);
+			fill(cx, id, left, top, right - left + 2, bottom - top + 1, MARK);
 		}
 		for k in 0..9 {
 			let (kind, player) = {
@@ -366,15 +366,15 @@ impl MpSession {
 				(r.kind, r.player)
 			};
 			let r = session(cx, id).number_spot(k as i32);
-			let mut shown = kind == mp_player::remote
-				|| ((kind == mp_player::ai || kind == mp_player::person) && offline(cx));
+			let mut shown = kind == mp_player::REMOTE
+				|| ((kind == mp_player::AI || kind == mp_player::PERSON) && offline(cx));
 			if !shown && (session(cx, id).from_save != 0 || human_leader(cx)) {
-				shown = kind == mp_player::ai;
+				shown = kind == mp_player::AI;
 			}
 			if !shown {
 				continue;
 			}
-			set_style(cx, id, black);
+			set_style(cx, id, BLACK);
 			let local = local_slot(cx);
 			let (number_lit, rule_row, sprites) = {
 				let s = session(cx, id);
@@ -402,7 +402,7 @@ impl MpSession {
 		};
 		let global = cx.ui.mp_session.id;
 		for k in 0..18 {
-			let rule = mp_setup_rules[k as usize] as u32;
+			let rule = MP_SETUP_RULES[k as usize] as u32;
 			let row = k % 9 - session(cx, id).rules_scroll;
 			let mut editable = if victory_default != 0 {
 				rules_default != 0 || rule & 0x1001f != 0
@@ -425,13 +425,13 @@ impl MpSession {
 			let x = if k < 9 { 0x17e } else { 0x2a0 };
 			let check = cx.ui.check_box_sprites;
 			let sprite = if cx.ui.net.mp_setup.rules & rule != 0 {
-				set_style(cx, id, checked);
+				set_style(cx, id, CHECKED);
 				check[2]
 			} else if session(cx, id).unknown_73f44 == k {
-				set_style(cx, id, lit);
+				set_style(cx, id, LIT);
 				check[1]
 			} else {
-				set_style(cx, id, black);
+				set_style(cx, id, BLACK);
 				check[0]
 			};
 			if editable {
@@ -511,17 +511,17 @@ impl MpSession {
 			let t = label(cx, 0x58);
 			set_text(cx, id, &t);
 			set_font(cx, id, 0xa);
-			set_style(cx, id, plain);
+			set_style(cx, id, PLAIN);
 			centred(cx, id, 0x3a7, 0x69, 0x18);
 			set_font(cx, id, 0xe);
-			set_style(cx, id, black);
+			set_style(cx, id, BLACK);
 		}
 		if session(cx, id).from_save != 0 {
 			for k in 0..8i32 {
 				let y = 0x7e + 0x23 * k;
 				let kind = cx.ui.net.record(k as u32 + 1).kind;
 				if !offline(cx) {
-					if kind == mp_player::remote {
+					if kind == mp_player::REMOTE {
 						close(cx, players[k as usize]);
 					} else if in_game(cx, k + 1) {
 						reset(cx, players[k as usize]);
@@ -533,8 +533,8 @@ impl MpSession {
 					if in_game(cx, k + 1) {
 						clear(cx, id);
 						let ready = session(cx, id).ready[(k + 1) as usize];
-						if ready == 0 && kind == mp_player::remote && k != 0 {
-							set_style(cx, id, mark);
+						if ready == 0 && kind == mp_player::REMOTE && k != 0 {
+							set_style(cx, id, MARK);
 							let t = waiting(cx);
 							append(cx, id, &t);
 						} else {
@@ -542,7 +542,7 @@ impl MpSession {
 							append(cx, id, &t);
 						}
 						in_box(cx, id, 0x17e, y, 0x125, 0xc);
-						set_style(cx, id, black);
+						set_style(cx, id, BLACK);
 					}
 				}
 				close(cx, civs[k as usize]);
@@ -556,7 +556,7 @@ impl MpSession {
 					in_box(cx, id, 0x2ae, y, 0xd2, 0xc);
 				};
 				let kind = cx.ui.net.record(k as u32 + 1).kind;
-				if kind == mp_player::remote || kind == mp_player::ai {
+				if kind == mp_player::REMOTE || kind == mp_player::AI {
 					if !offline(cx) {
 						clear(cx, id);
 						// A player out of the game is given the first in it
@@ -574,7 +574,7 @@ impl MpSession {
 						}
 						let ready = session(cx, id).ready[(k + 1) as usize];
 						if ready == 0 && k != 0 {
-							set_style(cx, id, mark);
+							set_style(cx, id, MARK);
 							let t = waiting(cx);
 							append(cx, id, &t);
 						} else {
@@ -584,7 +584,7 @@ impl MpSession {
 							fit(cx, id, 0xfb);
 						}
 						in_box(cx, id, 0x17e, y, 0x125, 0xc);
-						set_style(cx, id, black);
+						set_style(cx, id, BLACK);
 					}
 					civ_text(cx);
 				} else {
@@ -628,7 +628,7 @@ impl MpSession {
 				leader(cx, player - 1).civ == -3
 			};
 			let kind = cx.ui.net.record(slot).kind;
-			if kind == mp_player::remote && session(cx, id).joined[slot as usize] != 0 {
+			if kind == mp_player::REMOTE && session(cx, id).joined[slot as usize] != 0 {
 				close(cx, players[k as usize]);
 				clear(cx, id);
 				let local = local_slot(cx);
@@ -682,7 +682,7 @@ impl MpSession {
 			}
 			select(cx, players[k as usize], kind);
 			reset(cx, players[k as usize]);
-			if kind != mp_player::ai && kind != mp_player::person {
+			if kind != mp_player::AI && kind != mp_player::PERSON {
 				if human_leader(cx) {
 					close(cx, civ_slot);
 				} else {
@@ -863,22 +863,22 @@ impl MpSession {
 				let kind = cx.ui.net.record(slot).kind;
 				if loaded && in_game(cx, k + 1) {
 					let ready = session(cx, id).ready[slot as usize];
-					if ready == 0 && kind == mp_player::remote && k != 0 {
+					if ready == 0 && kind == mp_player::REMOTE && k != 0 {
 						let t = leader_name(cx, k + 1);
 						append(cx, id, &t);
 					} else {
-						set_style(cx, id, mark);
+						set_style(cx, id, MARK);
 						let t = waiting(cx);
 						append(cx, id, &t);
 					}
-				} else if kind == mp_player::person || kind == mp_player::remote {
+				} else if kind == mp_player::PERSON || kind == mp_player::REMOTE {
 					let name = cx.ui.net.record(slot).name;
 					append(cx, id, name.view());
 					fit(cx, id, 0xfb);
-				} else if kind == mp_player::ai {
+				} else if kind == mp_player::AI {
 					let t = label(cx, 0x1e4);
 					append(cx, id, &t);
-				} else if kind == mp_player::closed {
+				} else if kind == mp_player::CLOSED {
 					let t = label(cx, 0x190);
 					append(cx, id, &t);
 				} else if !loaded {
@@ -886,7 +886,7 @@ impl MpSession {
 					append(cx, id, &t);
 				}
 				in_box(cx, id, 0x17e, y, 0xfb, 0xc);
-				set_style(cx, id, black);
+				set_style(cx, id, BLACK);
 				clear(cx, id);
 				let row_id = cx.gs.players[(k + 1) as usize].id;
 				if session(cx, id).from_save != 0 && in_game(cx, k + 1) && row_id != 0 {
@@ -912,7 +912,7 @@ impl MpSession {
 				close(cx, players[k as usize]);
 				close(cx, civs[k as usize]);
 				let kind = cx.ui.net.record(slot).kind;
-				if kind != mp_player::remote && kind != mp_player::ai {
+				if kind != mp_player::REMOTE && kind != mp_player::AI {
 					continue;
 				}
 				clear(cx, id);
@@ -929,8 +929,8 @@ impl MpSession {
 				}
 				let ready = session(cx, id).ready[slot as usize];
 				let kind = cx.ui.net.record(slot).kind;
-				if ready == 0 && kind != mp_player::ai && k != 0 {
-					set_style(cx, id, mark);
+				if ready == 0 && kind != mp_player::AI && k != 0 {
+					set_style(cx, id, MARK);
 					let t = waiting(cx);
 					append(cx, id, &t);
 				} else {
@@ -939,7 +939,7 @@ impl MpSession {
 					append(cx, id, &t);
 				}
 				in_box(cx, id, 0x17e, y, 0x125, 0xc);
-				set_style(cx, id, black);
+				set_style(cx, id, BLACK);
 				clear(cx, id);
 				let player = cx.ui.net.record(slot).player;
 				let race = cx.gs.players[player as usize].race;
@@ -978,10 +978,10 @@ impl MpSession {
 				in_box(cx, id, 0x2ae, y, 0xd2, 0xc);
 			};
 			let kind = cx.ui.net.record(slot).kind;
-			if kind != mp_player::remote {
-				let offset = if kind == mp_player::open {
+			if kind != mp_player::REMOTE {
+				let offset = if kind == mp_player::OPEN {
 					0x18c
-				} else if kind == mp_player::closed {
+				} else if kind == mp_player::CLOSED {
 					0x190
 				} else {
 					0x1e4
@@ -990,7 +990,7 @@ impl MpSession {
 				append(cx, id, &t);
 				in_box(cx, id, 0x17e, y, 0x125, 0xc);
 				close(cx, civ_slot);
-				if cx.ui.net.record(slot).kind == mp_player::ai {
+				if cx.ui.net.record(slot).kind == mp_player::AI {
 					civ_text(cx);
 				}
 				continue;
@@ -1068,7 +1068,7 @@ impl MpSession {
 		set_clip(cx, id, &clip);
 		let colour = |cx: &mut UiCx<'_>, m: i32| {
 			let own = session(cx, id).message_colors[m as usize];
-			set_style(cx, id, if own != 0 { own as u32 } else { message });
+			set_style(cx, id, if own != 0 { own as u32 } else { MESSAGE });
 		};
 		let draw = |cx: &mut UiCx<'_>, m: i32, y: i32| {
 			let t = session(cx, id).messages[m as usize].view().to_vec();

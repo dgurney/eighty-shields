@@ -1,7 +1,7 @@
 //! A network message's head made (`civ3_game::net::message`), and the
 //! head's bytes as the message carries them.
 
-use civ3_game::net::message::{MessageHead, MessageKind, head_size};
+use civ3_game::net::message::{HEAD_SIZE, MessageHead, MessageKind};
 use civ3_game::object_lifetimes::save_load;
 
 use crate::state::UiCx;
@@ -20,7 +20,7 @@ pub fn make(
 	// The layer's part (0x0049aff0): the size, 0 taken for 0x28 there and
 	// then for the head alone here (0x0047b443); the dwords that
 	// mp_message_send and the layer's send fill are left.
-	head.size = if size != 0 { size } else { head_size };
+	head.size = if size != 0 { size } else { HEAD_SIZE };
 	head.kind = kind as u32;
 	head.send_flags = flags;
 	head.to = to;
@@ -35,7 +35,7 @@ pub fn make(
 }
 
 /// A message's head in the original's layout: its twelve dwords.
-pub fn head_bytes(head: &MessageHead) -> [u8; head_size as usize] {
+pub fn head_bytes(head: &MessageHead) -> [u8; HEAD_SIZE as usize] {
 	let words = [
 		head.size,
 		head.kind,
@@ -50,7 +50,7 @@ pub fn head_bytes(head: &MessageHead) -> [u8; head_size as usize] {
 		head.due_step,
 		head.time,
 	];
-	let mut bytes = [0u8; head_size as usize];
+	let mut bytes = [0u8; HEAD_SIZE as usize];
 	for (k, word) in words.iter().enumerate() {
 		bytes[4 * k..4 * k + 4].copy_from_slice(&word.to_le_bytes());
 	}

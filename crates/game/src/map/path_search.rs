@@ -29,40 +29,40 @@ use crate::trade_net::{PathFlag, PathStep, TradeNet};
 use crate::unit::{Unit, UnitRef};
 
 /// The AI strategies of the workers and the settlers (PRTO ai_strategies).
-const terraform: u32 = 1 << 12;
-const settle: u32 = 1 << 13;
+const TERRAFORM: u32 = 1 << 12;
+const SETTLE: u32 = 1 << 13;
 /// The techs' flags it asks for (TECH flags): bridges, and trade over the
 /// sea and over the ocean.
-const bridges: u32 = 4;
-const sea_trade_tech: u32 = 0x2000;
-const ocean_trade_tech: u32 = 0x4000;
+const BRIDGES: u32 = 4;
+const SEA_TRADE_TECH: u32 = 0x2000;
+const OCEAN_TRADE_TECH: u32 = 0x4000;
 /// The treaty bit of a right of passage (Player::treaties).
-const passage: u32 = 2;
+const PASSAGE: u32 = 2;
 /// count_units_at's filter of the defenders (a defence above 0) of a class
 /// that a player (-1 for any) sees: the cost asks for those of the land on
 /// land and of the sea on water.
-const defenders: u32 = 6;
+const DEFENDERS: u32 = 6;
 /// The enemy scan's reach: the 8 neighbours, or for a worker the 48 within
 /// 3.
-const neighbours: i32 = 9;
-const worker_neighbours: i32 = 0x31;
+const NEIGHBOURS: i32 = 9;
+const WORKER_NEIGHBOURS: i32 = 0x31;
 /// The moves left are clamped to this.
-const most_moves: i32 = 9999;
+const MOST_MOVES: i32 = 9999;
 
 // The search's neighbor_offset's offsets, in its frame, and the calls below
 // them; the order it explores the neighbours in, diagonal steps first; each
 // direction's opposite (neighbor_offset's numbering, 0 for none); and how
 // many steps of the unit's path it walks back at most.
-const path_explore_order: [i32; 9] = [0, 1, 3, 5, 7, 2, 4, 6, 8];
-const opposite: [i32; 9] = [0, 5, 6, 7, 8, 1, 2, 3, 4];
+const PATH_EXPLORE_ORDER: [i32; 9] = [0, 1, 3, 5, 7, 2, 4, 6, 8];
+const OPPOSITE: [i32; 9] = [0, 5, 6, 7, 8, 1, 2, 3, 4];
 /// Ring-1 offsets of neighbor_offset(1..8), clockwise from NE.
-const dir_dx: [i8; 9] = [0, 1, 2, 1, 0, -1, -2, -1, 0];
-const dir_dy: [i8; 9] = [0, -1, 0, 1, 2, 1, 0, -1, -2];
-const most_steps: i32 = 0x100;
+const DIR_DX: [i8; 9] = [0, 1, 2, 1, 0, -1, -2, -1, 0];
+const DIR_DY: [i8; 9] = [0, -1, 0, 1, 2, 1, 0, -1, -2];
+const MOST_STEPS: i32 = 0x100;
 /// The unit types' AI strategy of offence (PRTO ai_strategies bit 0), whose
 /// units the search keeps apart, and count_units_at's filter of a unit type.
-const offence: u32 = 1;
-const of_type: u32 = 1;
+const OFFENCE: u32 = 1;
+const OF_TYPE: u32 = 1;
 
 fn id_bit(gs: &GameState, player: i32) -> u32 {
 	1u32 << (gs.players[player as usize].id as u32 & 31)
@@ -74,7 +74,7 @@ fn at_war(gs: &GameState, player: i32, other: i32) -> bool {
 	gs.players[player as usize].is_at_war_with(other as u32)
 }
 fn has_passage(gs: &GameState, player: i32, other: i32) -> bool {
-	gs.players[player as usize].treaties[other as usize] & passage != 0
+	gs.players[player as usize].treaties[other as usize] & PASSAGE != 0
 }
 fn relation_18(gs: &GameState, player: i32, other: i32) -> i32 {
 	gs.players[player as usize].relations[other as usize][18]
@@ -101,7 +101,7 @@ fn knows(gs: &GameState, player: i32, flags: u32) -> bool {
 	Player::knows_tech_with_flags(gs, player, flags)
 }
 fn safe_at_sea(gs: &GameState, player: i32) -> bool {
-	Player::count_wonders_with_flag(gs, player, Building::safe_sea_travel, None) != 0
+	Player::count_wonders_with_flag(gs, player, Building::SAFE_SEA_TRAVEL, None) != 0
 }
 /// Whether the unit may enter the territory of a player it meets there (the
 /// unit's virtual is_enemy_of_player).
@@ -114,7 +114,7 @@ fn enemy_of(gs: &mut GameState, u: UnitRef, other: i32, entering: bool) -> bool 
 fn inlined_moves_left(gs: &GameState, u: UnitRef) -> i32 {
 	let used = gs.units[u].moves_used;
 	let v = (Unit::max_move_points(gs, u) as u32).wrapping_sub(used as u32) as i32;
-	v.clamp(0, most_moves)
+	v.clamp(0, MOST_MOVES)
 }
 
 /// How far apart two coordinates are, the short way round where the map
@@ -164,8 +164,8 @@ fn enemy_near(
 	reach: i32,
 	found: &mut i32,
 ) -> bool {
-	let at_war_only = !Unit::has_ability(gs, u, UnitType::hidden_nationality as i32)
-		&& scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & settle == 0;
+	let at_war_only = !Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
+		&& scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & SETTLE == 0;
 	Player::find_enemy_near_memo(
 		gs,
 		player,
@@ -287,12 +287,12 @@ impl SearchContext {
 		let map = &gs.scenario.map;
 		let player_bit = id_bit(gs, p);
 		let player_is_human = gs.game.human_players & player_bit != 0;
-		let rules = f & PathFlag::terrain_only == 0;
+		let rules = f & PathFlag::TERRAIN_ONLY == 0;
 		let mut ctx = SearchContext {
 			map_width: map.width,
 			map_height: map.height,
-			wraps_x: map.wrap_flags & Map::wraps_x != 0,
-			wraps_y: map.wrap_flags & Map::wraps_y != 0,
+			wraps_x: map.wrap_flags & Map::WRAPS_X != 0,
+			wraps_y: map.wrap_flags & Map::WRAPS_Y != 0,
 			rate: gs.scenario.rules.road_movement_rate,
 			player: p,
 			player_bit,
@@ -300,7 +300,7 @@ impl SearchContext {
 			ai: !player_is_human,
 			flags: f,
 			rules,
-			roads: f & PathFlag::roads_only != 0,
+			roads: f & PathFlag::ROADS_ONLY != 0,
 			check_mode: check,
 			knows_bridges: None,
 			player_sea_trade: None,
@@ -348,25 +348,25 @@ impl SearchContext {
 		ctx.u_defence = Unit::defence_strength(gs, u);
 		ctx.u_max_moves = Unit::max_move_points(gs, u);
 		let v = (ctx.u_max_moves as u32).wrapping_sub(gs.units[u].moves_used as u32) as i32;
-		ctx.u_moves_left = v.clamp(0, most_moves);
-		ctx.u_all_terrain_as_roads = has_ab(gs, UnitType::all_terrain_as_roads);
-		ctx.u_wheeled = has_ab(gs, UnitType::wheeled);
-		ctx.u_hidden_nationality = has_ab(gs, UnitType::hidden_nationality);
-		ctx.u_sinks_at_sea = has_ab(gs, UnitType::sinks_at_sea);
-		ctx.u_sinks_in_ocean = has_ab(gs, UnitType::sinks_in_ocean);
+		ctx.u_moves_left = v.clamp(0, MOST_MOVES);
+		ctx.u_all_terrain_as_roads = has_ab(gs, UnitType::ALL_TERRAIN_AS_ROADS);
+		ctx.u_wheeled = has_ab(gs, UnitType::WHEELED);
+		ctx.u_hidden_nationality = has_ab(gs, UnitType::HIDDEN_NATIONALITY);
+		ctx.u_sinks_at_sea = has_ab(gs, UnitType::SINKS_AT_SEA);
+		ctx.u_sinks_in_ocean = has_ab(gs, UnitType::SINKS_IN_OCEAN);
 		let unit = &gs.units[u];
 		ctx.u_checks_enemies = rules
-			&& f & PathFlag::near_enemies == 0
+			&& f & PathFlag::NEAR_ENEMIES == 0
 			&& ctx.u_defence == 0
-			&& (!ctx.u_owner_is_human || unit.automated != 0 || unit.state == Unit::explore);
+			&& (!ctx.u_owner_is_human || unit.automated != 0 || unit.state == Unit::EXPLORE);
 		let strategies = scenario::unit_type(gs, ctx.u_type).ai_strategies;
-		ctx.u_enemy_reach = if strategies & terraform != 0 {
-			worker_neighbours
+		ctx.u_enemy_reach = if strategies & TERRAFORM != 0 {
+			WORKER_NEIGHBOURS
 		} else {
-			neighbours
+			NEIGHBOURS
 		};
-		ctx.u_enemy_at_war_only = !ctx.u_hidden_nationality && strategies & settle == 0;
-		ctx.u_is_offence = ctx.ai && strategies & offence != 0;
+		ctx.u_enemy_at_war_only = !ctx.u_hidden_nationality && strategies & SETTLE == 0;
+		ctx.u_is_offence = ctx.ai && strategies & OFFENCE != 0;
 		let terrains = gs.scenario.terrain_count.min(14);
 		for t in 0..terrains {
 			let ignores = scenario::unit_type(gs, ctx.u_type).ignore_movement_cost[t as usize] != 0
@@ -386,18 +386,18 @@ impl SearchContext {
 	fn player_knows_bridges(&mut self, gs: &GameState) -> bool {
 		*self
 			.knows_bridges
-			.get_or_insert_with(|| knows(gs, self.player, bridges))
+			.get_or_insert_with(|| knows(gs, self.player, BRIDGES))
 	}
 	fn player_can_sea_trade(&mut self, gs: &GameState) -> bool {
 		let player = self.player;
 		*self
 			.player_sea_trade
-			.get_or_insert_with(|| knows(gs, player, sea_trade_tech) || safe_at_sea(gs, player))
+			.get_or_insert_with(|| knows(gs, player, SEA_TRADE_TECH) || safe_at_sea(gs, player))
 	}
 	fn player_can_ocean_trade(&mut self, gs: &GameState) -> bool {
 		*self
 			.player_ocean_trade
-			.get_or_insert_with(|| knows(gs, self.player, ocean_trade_tech))
+			.get_or_insert_with(|| knows(gs, self.player, OCEAN_TRADE_TECH))
 	}
 	fn unit_safe_at_sea(&mut self, gs: &GameState) -> bool {
 		if !self.u_sinks_at_sea {
@@ -406,7 +406,7 @@ impl SearchContext {
 		let owner = self.u_owner;
 		*self
 			.u_safe_at_sea
-			.get_or_insert_with(|| knows(gs, owner, sea_trade_tech) || safe_at_sea(gs, owner))
+			.get_or_insert_with(|| knows(gs, owner, SEA_TRADE_TECH) || safe_at_sea(gs, owner))
 	}
 	fn unit_safe_in_ocean(&mut self, gs: &GameState) -> bool {
 		if !self.u_sinks_in_ocean {
@@ -414,7 +414,7 @@ impl SearchContext {
 		}
 		*self
 			.u_safe_in_ocean
-			.get_or_insert_with(|| knows(gs, self.u_owner, ocean_trade_tech))
+			.get_or_insert_with(|| knows(gs, self.u_owner, OCEAN_TRADE_TECH))
 	}
 	fn unit_enemy_of(&mut self, gs: &mut GameState, other: i32, entering: bool) -> bool {
 		let u = self.u.expect("a unit's search");
@@ -450,22 +450,22 @@ impl SearchContext {
 	}
 }
 
-const buckets: u32 = 2048;
-const words: u32 = buckets / 64;
+const BUCKETS: u32 = 2048;
+const WORDS: u32 = BUCKETS / 64;
 
 /// A host-side index of the frontier's sorted list by bucket of estimates,
 /// giving each bucket's last item, so that an insertion finds its place
 /// without walking the list from its head.
 struct FrontierIndex {
-	mask: [u64; words as usize],
-	tail: [u16; buckets as usize],
+	mask: [u64; WORDS as usize],
+	tail: [u16; BUCKETS as usize],
 }
 
 impl FrontierIndex {
 	fn new() -> FrontierIndex {
 		FrontierIndex {
-			mask: [0; words as usize],
-			tail: [0; buckets as usize],
+			mask: [0; WORDS as usize],
+			tail: [0; BUCKETS as usize],
 		}
 	}
 
@@ -478,7 +478,7 @@ impl FrontierIndex {
 			return b.min(511);
 		}
 		let b = 512 + ((est >> 16) - 1);
-		b.min(buckets - 1)
+		b.min(BUCKETS - 1)
 	}
 
 	fn set_bit(&mut self, b: u32) {
@@ -507,11 +507,11 @@ impl FrontierIndex {
 				return w << 6 | (63 - m.leading_zeros());
 			}
 		}
-		buckets
+		BUCKETS
 	}
 
 	fn rebuild(&mut self, frontier: &[PathStep]) {
-		self.mask = [0; words as usize];
+		self.mask = [0; WORDS as usize];
 		let mut j = u32::from(frontier[0].next);
 		while j != 0 {
 			let b = FrontierIndex::bucket_of(frontier[j as usize].estimate);
@@ -541,7 +541,7 @@ impl FrontierIndex {
 				return t;
 			}
 			let bp = self.prev_nonempty(b);
-			let mut before = if bp < buckets {
+			let mut before = if bp < BUCKETS {
 				u32::from(self.tail[bp as usize])
 			} else {
 				0
@@ -554,7 +554,7 @@ impl FrontierIndex {
 			return before;
 		}
 		let bp = self.prev_nonempty(b);
-		let before = if bp < buckets {
+		let before = if bp < BUCKETS {
 			u32::from(self.tail[bp as usize])
 		} else {
 			0
@@ -566,46 +566,46 @@ impl FrontierIndex {
 }
 
 // What the memo knows of a tile (PathTileMemo::Known).
-const k_is_water: u32 = 1 << 0;
-const k_terrain: u32 = 1 << 1;
-const k_territory: u32 = 1 << 2;
-const k_rivers: u32 = 1 << 3;
-const k_has_city: u32 = 1 << 4;
-const k_has_road: u32 = 1 << 5;
-const k_has_railroad: u32 = 1 << 6;
-const k_has_barricade: u32 = 1 << 7;
-const k_has_camp: u32 = 1 << 8;
-const k_has_road_for: u32 = 1 << 9;
-const k_holder: u32 = 1 << 10;
-const k_city_owner: u32 = 1 << 11;
-const k_building_owner: u32 = 1 << 12;
-const k_move_cost: u32 = 1 << 13;
-const k_can_leave: u32 = 1 << 14;
-const k_can_enter_holder: u32 = 1 << 15;
-const k_no_war_units: u32 = 1 << 16;
-const k_defenders_any: u32 = 1 << 17;
-const k_defenders_player: u32 = 1 << 18;
-const k_enemy_near: u32 = 1 << 19;
-const k_irrigable: u32 = 1 << 20;
-const k_ai_defence: u32 = 1 << 21;
-const k_ai_crowd: u32 = 1 << 22;
-const k_surface: u32 = 1 << 23;
+const K_IS_WATER: u32 = 1 << 0;
+const K_TERRAIN: u32 = 1 << 1;
+const K_TERRITORY: u32 = 1 << 2;
+const K_RIVERS: u32 = 1 << 3;
+const K_HAS_CITY: u32 = 1 << 4;
+const K_HAS_ROAD: u32 = 1 << 5;
+const K_HAS_RAILROAD: u32 = 1 << 6;
+const K_HAS_BARRICADE: u32 = 1 << 7;
+const K_HAS_CAMP: u32 = 1 << 8;
+const K_HAS_ROAD_FOR: u32 = 1 << 9;
+const K_HOLDER: u32 = 1 << 10;
+const K_CITY_OWNER: u32 = 1 << 11;
+const K_BUILDING_OWNER: u32 = 1 << 12;
+const K_MOVE_COST: u32 = 1 << 13;
+const K_CAN_LEAVE: u32 = 1 << 14;
+const K_CAN_ENTER_HOLDER: u32 = 1 << 15;
+const K_NO_WAR_UNITS: u32 = 1 << 16;
+const K_DEFENDERS_ANY: u32 = 1 << 17;
+const K_DEFENDERS_PLAYER: u32 = 1 << 18;
+const K_ENEMY_NEAR: u32 = 1 << 19;
+const K_IRRIGABLE: u32 = 1 << 20;
+const K_AI_DEFENCE: u32 = 1 << 21;
+const K_AI_CROWD: u32 = 1 << 22;
+const K_SURFACE: u32 = 1 << 23;
 
 // Its answers of yes or no (PathTileMemo::Flag).
-const f_is_water: u16 = 1 << 0;
-const f_has_city: u16 = 1 << 1;
-const f_has_road: u16 = 1 << 2;
-const f_has_railroad: u16 = 1 << 3;
-const f_has_barricade: u16 = 1 << 4;
-const f_has_camp: u16 = 1 << 5;
-const f_has_road_for: u16 = 1 << 6;
-const f_can_leave_ok: u16 = 1 << 7;
-const f_can_enter_holder_ok: u16 = 1 << 8;
-const f_no_war_units_ok: u16 = 1 << 9;
-const f_defenders_any: u16 = 1 << 10;
-const f_defenders_player: u16 = 1 << 11;
-const f_enemy_near_hit: u16 = 1 << 12;
-const f_irrigable_ok: u16 = 1 << 13;
+const F_IS_WATER: u16 = 1 << 0;
+const F_HAS_CITY: u16 = 1 << 1;
+const F_HAS_ROAD: u16 = 1 << 2;
+const F_HAS_RAILROAD: u16 = 1 << 3;
+const F_HAS_BARRICADE: u16 = 1 << 4;
+const F_HAS_CAMP: u16 = 1 << 5;
+const F_HAS_ROAD_FOR: u16 = 1 << 6;
+const F_CAN_LEAVE_OK: u16 = 1 << 7;
+const F_CAN_ENTER_HOLDER_OK: u16 = 1 << 8;
+const F_NO_WAR_UNITS_OK: u16 = 1 << 9;
+const F_DEFENDERS_ANY: u16 = 1 << 10;
+const F_DEFENDERS_PLAYER: u16 = 1 << 11;
+const F_ENEMY_NEAR_HIT: u16 = 1 << 12;
+const F_IRRIGABLE_OK: u16 = 1 << 13;
 
 #[derive(Clone, Copy, Default)]
 struct Entry {
@@ -625,7 +625,7 @@ struct Entry {
 	ai_crowd: i32,
 }
 
-const max_tiles: u32 = 0x10000;
+const MAX_TILES: u32 = 0x10000;
 
 /// Per-tile memo for one TradeNet::set_unit_path search: host state, never
 /// part of the game, hashed or saved. Each entry is valid only under the
@@ -660,18 +660,18 @@ pub struct PathTileMemo {
 /// no walk and no save.
 #[derive(Default)]
 pub struct PathTileMemos {
-	memos: [Option<Box<PathTileMemo>>; path_memo_depths as usize],
+	memos: [Option<Box<PathTileMemo>>; PATH_MEMO_DEPTHS as usize],
 	depth: u32,
 }
 
-const path_memo_depths: u32 = 4;
+const PATH_MEMO_DEPTHS: u32 = 4;
 
 impl PathTileMemo {
 	fn new() -> PathTileMemo {
 		PathTileMemo {
 			generation: 0,
 			frontier_index: FrontierIndex::new(),
-			entries: vec![Entry::default(); max_tiles as usize].into_boxed_slice(),
+			entries: vec![Entry::default(); MAX_TILES as usize].into_boxed_slice(),
 		}
 	}
 
@@ -716,89 +716,89 @@ impl PathTileMemo {
 	}
 
 	fn tile_is_water(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, k_is_water) {
-			self.set_flag(e, f_is_water, gs.tiles[t].is_water() != 0);
+		if self.learn(e, K_IS_WATER) {
+			self.set_flag(e, F_IS_WATER, gs.tiles[t].is_water() != 0);
 		}
-		self.flag(e, f_is_water)
+		self.flag(e, F_IS_WATER)
 	}
 	fn tile_terrain(&mut self, gs: &GameState, e: usize, t: TileRef) -> i32 {
-		if self.learn(e, k_terrain) {
+		if self.learn(e, K_TERRAIN) {
 			self.entries[e].terrain = gs.tiles[t].terrain_type() as u8;
 		}
 		i32::from(self.entries[e].terrain)
 	}
 	fn tile_territory(&mut self, gs: &GameState, e: usize, t: TileRef) -> i32 {
-		if self.learn(e, k_territory) {
+		if self.learn(e, K_TERRITORY) {
 			self.entries[e].territory = gs.tiles[t].get_territory();
 		}
 		i32::from(self.entries[e].territory)
 	}
 	fn tile_rivers(&mut self, gs: &GameState, e: usize, t: TileRef) -> u8 {
-		if self.learn(e, k_rivers) {
+		if self.learn(e, K_RIVERS) {
 			self.entries[e].rivers = gs.tiles[t].get_rivers();
 		}
 		self.entries[e].rivers
 	}
 	fn tile_has_city(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, k_has_city) {
-			self.set_flag(e, f_has_city, gs.tiles[t].has_city());
+		if self.learn(e, K_HAS_CITY) {
+			self.set_flag(e, F_HAS_CITY, gs.tiles[t].has_city());
 		}
-		self.flag(e, f_has_city)
+		self.flag(e, F_HAS_CITY)
 	}
 	fn tile_has_road(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, k_has_road) {
-			self.set_flag(e, f_has_road, gs.tiles[t].has_road(gs, 0) != 0);
+		if self.learn(e, K_HAS_ROAD) {
+			self.set_flag(e, F_HAS_ROAD, gs.tiles[t].has_road(gs, 0) != 0);
 		}
-		self.flag(e, f_has_road)
+		self.flag(e, F_HAS_ROAD)
 	}
 	fn tile_has_railroad(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, k_has_railroad) {
-			self.set_flag(e, f_has_railroad, gs.tiles[t].has_railroad(gs, 0) != 0);
+		if self.learn(e, K_HAS_RAILROAD) {
+			self.set_flag(e, F_HAS_RAILROAD, gs.tiles[t].has_railroad(gs, 0) != 0);
 		}
-		self.flag(e, f_has_railroad)
+		self.flag(e, F_HAS_RAILROAD)
 	}
 	fn tile_has_barricade(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, k_has_barricade) {
-			self.set_flag(e, f_has_barricade, gs.tiles[t].has_barricade(0) != 0);
+		if self.learn(e, K_HAS_BARRICADE) {
+			self.set_flag(e, F_HAS_BARRICADE, gs.tiles[t].has_barricade(0) != 0);
 		}
-		self.flag(e, f_has_barricade)
+		self.flag(e, F_HAS_BARRICADE)
 	}
 	fn tile_has_camp(&mut self, gs: &GameState, e: usize, t: TileRef, player: i32) -> bool {
-		if self.learn(e, k_has_camp) {
-			self.set_flag(e, f_has_camp, gs.tiles[t].has_camp(player as u32) != 0);
+		if self.learn(e, K_HAS_CAMP) {
+			self.set_flag(e, F_HAS_CAMP, gs.tiles[t].has_camp(player as u32) != 0);
 		}
-		self.flag(e, f_has_camp)
+		self.flag(e, F_HAS_CAMP)
 	}
 	fn tile_has_road_for(&mut self, gs: &GameState, e: usize, t: TileRef, player: i32) -> bool {
-		if self.learn(e, k_has_road_for) {
+		if self.learn(e, K_HAS_ROAD_FOR) {
 			self.set_flag(
 				e,
-				f_has_road_for,
+				F_HAS_ROAD_FOR,
 				gs.tiles[t].has_road_for(gs, player as u8),
 			);
 		}
-		self.flag(e, f_has_road_for)
+		self.flag(e, F_HAS_ROAD_FOR)
 	}
 	fn tile_holder(&mut self, gs: &GameState, e: usize, x: i32, y: i32, player: i32) -> i32 {
-		if self.learn(e, k_holder) {
+		if self.learn(e, K_HOLDER) {
 			self.entries[e].holder = holder_at(gs, x, y, player, true) as i8;
 		}
 		i32::from(self.entries[e].holder)
 	}
 	fn tile_city_owner(&mut self, gs: &GameState, e: usize, x: i32, y: i32) -> i32 {
-		if self.learn(e, k_city_owner) {
+		if self.learn(e, K_CITY_OWNER) {
 			self.entries[e].city_owner = city_owner_at(gs, x, y) as i8;
 		}
 		i32::from(self.entries[e].city_owner)
 	}
 	fn tile_building_owner(&mut self, gs: &GameState, e: usize, x: i32, y: i32) -> i32 {
-		if self.learn(e, k_building_owner) {
+		if self.learn(e, K_BUILDING_OWNER) {
 			self.entries[e].building_owner = building_owner_at(gs, x, y) as i8;
 		}
 		i32::from(self.entries[e].building_owner)
 	}
 	fn tile_move_cost(&mut self, gs: &GameState, e: usize, t: TileRef) -> i32 {
-		if self.learn(e, k_move_cost) {
+		if self.learn(e, K_MOVE_COST) {
 			self.entries[e].move_cost = gs.tiles[t].movement_cost(gs);
 		}
 		self.entries[e].move_cost
@@ -811,12 +811,12 @@ impl PathTileMemo {
 		y: i32,
 		t: TileRef,
 	) -> bool {
-		if self.learn(e, k_defenders_any) {
+		if self.learn(e, K_DEFENDERS_ANY) {
 			let water = i32::from(self.tile_is_water(gs, e, t));
-			let any = count_units_at(gs, x, y, defenders, -1, water, -1) > 0;
-			self.set_flag(e, f_defenders_any, any);
+			let any = count_units_at(gs, x, y, DEFENDERS, -1, water, -1) > 0;
+			self.set_flag(e, F_DEFENDERS_ANY, any);
 		}
-		self.flag(e, f_defenders_any)
+		self.flag(e, F_DEFENDERS_ANY)
 	}
 	fn tile_defenders_player(
 		&mut self,
@@ -827,12 +827,12 @@ impl PathTileMemo {
 		t: TileRef,
 		player: i32,
 	) -> bool {
-		if self.learn(e, k_defenders_player) {
+		if self.learn(e, K_DEFENDERS_PLAYER) {
 			let water = i32::from(self.tile_is_water(gs, e, t));
-			let any = count_units_at(gs, x, y, defenders, player, water, -1) > 0;
-			self.set_flag(e, f_defenders_player, any);
+			let any = count_units_at(gs, x, y, DEFENDERS, player, water, -1) > 0;
+			self.set_flag(e, F_DEFENDERS_PLAYER, any);
 		}
-		self.flag(e, f_defenders_player)
+		self.flag(e, F_DEFENDERS_PLAYER)
 	}
 	fn tile_enemy_near(
 		&mut self,
@@ -843,7 +843,7 @@ impl PathTileMemo {
 		y: i32,
 		found: &mut i32,
 	) -> bool {
-		if self.learn(e, k_enemy_near) {
+		if self.learn(e, K_ENEMY_NEAR) {
 			let mut f = 0;
 			let hit = Player::find_enemy_near_memo(
 				gs,
@@ -859,7 +859,7 @@ impl PathTileMemo {
 				&mut f,
 			) as u8
 				!= 0;
-			self.set_flag(e, f_enemy_near_hit, hit);
+			self.set_flag(e, F_ENEMY_NEAR_HIT, hit);
 			self.entries[e].enemy_found = f;
 		} else if ctx.check_mode {
 			let mut full_found = 0;
@@ -877,7 +877,7 @@ impl PathTileMemo {
 				&mut full_found,
 			) as u8
 				!= 0;
-			let cached_hit = self.flag(e, f_enemy_near_hit);
+			let cached_hit = self.flag(e, F_ENEMY_NEAR_HIT);
 			let cached_found = self.entries[e].enemy_found;
 			if cached_hit != full_hit || cached_found != full_found {
 				fatal(format_args!(
@@ -889,15 +889,15 @@ impl PathTileMemo {
 			}
 		}
 		*found = self.entries[e].enemy_found;
-		self.flag(e, f_enemy_near_hit)
+		self.flag(e, F_ENEMY_NEAR_HIT)
 	}
 	fn tile_irrigable_ok(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, k_irrigable) {
+		if self.learn(e, K_IRRIGABLE) {
 			let bonus = gs.tiles[t].irrigation_bonus(gs);
 			let ok = self.tile_has_city(gs, e, t) || bonus != 0;
-			self.set_flag(e, f_irrigable_ok, ok);
+			self.set_flag(e, F_IRRIGABLE_OK, ok);
 		}
-		self.flag(e, f_irrigable_ok)
+		self.flag(e, F_IRRIGABLE_OK)
 	}
 	fn tile_ai_defence(
 		&mut self,
@@ -908,7 +908,7 @@ impl PathTileMemo {
 		t: TileRef,
 		player: i32,
 	) -> i32 {
-		if self.learn(e, k_ai_defence) {
+		if self.learn(e, K_AI_DEFENCE) {
 			let bonus = gs.tiles[t].defence_bonus(gs) as u32;
 			let buildings = building_defence_bonus_at(gs, x, y, player) as u32;
 			self.entries[e].ai_defence = bonus.wrapping_add(buildings) as i32;
@@ -923,8 +923,8 @@ impl PathTileMemo {
 		y: i32,
 		unit_type: i32,
 	) -> i32 {
-		if self.learn(e, k_ai_crowd) {
-			self.entries[e].ai_crowd = count_units_at(gs, x, y, of_type, unit_type, -1, -1) / 4;
+		if self.learn(e, K_AI_CROWD) {
+			self.entries[e].ai_crowd = count_units_at(gs, x, y, OF_TYPE, unit_type, -1, -1) / 4;
 		}
 		self.entries[e].ai_crowd
 	}
@@ -939,7 +939,7 @@ impl PathTileMemo {
 		self.tile_has_railroad(gs, e, t);
 		self.tile_has_road(gs, e, t);
 		self.tile_has_barricade(gs, e, t);
-		self.entries[e].known |= k_surface;
+		self.entries[e].known |= K_SURFACE;
 	}
 }
 
@@ -954,7 +954,7 @@ impl PathTileMemoScope {
 	fn new(gs: &mut GameState, active: bool) -> PathTileMemoScope {
 		let memos = &mut gs.path_tile_memos;
 		let mut memo = None;
-		if active && memos.depth < path_memo_depths {
+		if active && memos.depth < PATH_MEMO_DEPTHS {
 			let slot = memos.depth as usize;
 			let mut m = memos.memos[slot]
 				.take()
@@ -1003,11 +1003,11 @@ fn can_pass_step(
 	if memo.tile_city_owner(gs, te, to_x, to_y) == ctx.u_owner {
 		return true;
 	}
-	if ctx.u_class == UnitType::air {
+	if ctx.u_class == UnitType::AIR {
 		return true;
 	}
 	let map = &gs.scenario.map;
-	if ctx.u_class == UnitType::sea {
+	if ctx.u_class == UnitType::SEA {
 		let here_water = memo.tile_is_water(gs, fe, here);
 		let there_water = memo.tile_is_water(gs, te, there);
 		if here_water && there_water {
@@ -1092,13 +1092,13 @@ fn movement_cost_in_search(
 
 	if ctx.rules {
 		if u.is_some() {
-			if memo.learn(fe, k_can_leave) {
+			if memo.learn(fe, K_CAN_LEAVE) {
 				let mut ok = true;
 				if !ctx.by_sight {
 					let h = memo.tile_holder(gs, fe, x, y, player);
 					if h >= 0
 						&& h != player
-						&& (flags & PathFlag::may_attack == 0
+						&& (flags & PathFlag::MAY_ATTACK == 0
 							|| !ctx.unit_enemy_of(gs, h, false)
 							|| ctx.u_attack == 0
 							|| memo.tile_defenders_player(gs, fe, x, y, here, player))
@@ -1123,13 +1123,13 @@ fn movement_cost_in_search(
 						}
 					}
 				}
-				memo.set_flag(fe, f_can_leave_ok, ok);
+				memo.set_flag(fe, F_CAN_LEAVE_OK, ok);
 			}
-			if !memo.flag(fe, f_can_leave_ok) {
+			if !memo.flag(fe, F_CAN_LEAVE_OK) {
 				return -1;
 			}
 
-			if flags & PathFlag::unknown_capped != 0 {
+			if flags & PathFlag::UNKNOWN_CAPPED != 0 {
 				let safe = ctx.unit_safe_at_sea(gs) && ctx.unit_safe_in_ocean(gs);
 				if safe && !explored_tile(gs, there) {
 					let mut most = moves_left_at(gs, steps_kept, from);
@@ -1156,17 +1156,17 @@ fn movement_cost_in_search(
 				-1
 			};
 		}
-		if (ctx.player_is_human || flags & PathFlag::sea_trade != 0)
+		if (ctx.player_is_human || flags & PathFlag::SEA_TRADE != 0)
 			&& (!explored_tile(gs, here) || !explored_tile(gs, there))
 		{
 			return -1;
 		}
-		if flags & PathFlag::no_war_units != 0 {
-			if memo.learn(te, k_no_war_units) {
+		if flags & PathFlag::NO_WAR_UNITS != 0 {
+			if memo.learn(te, K_NO_WAR_UNITS) {
 				let o = combat_occupier_at(gs, to_x, to_y, player, false);
-				memo.set_flag(te, f_no_war_units_ok, !(o >= 0 && at_war(gs, player, o)));
+				memo.set_flag(te, F_NO_WAR_UNITS_OK, !(o >= 0 && at_war(gs, player, o)));
 			}
-			if !memo.flag(te, f_no_war_units_ok) {
+			if !memo.flag(te, F_NO_WAR_UNITS_OK) {
 				return -1;
 			}
 		}
@@ -1176,7 +1176,7 @@ fn movement_cost_in_search(
 		if ctx.u_checks_enemies && !memo.tile_defenders_any(gs, te, to_x, to_y, there) {
 			let mut to_found = 0;
 			if memo.tile_enemy_near(gs, ctx, te, to_x, to_y, &mut to_found) {
-				if flags & PathFlag::away_from_enemies == 0 {
+				if flags & PathFlag::AWAY_FROM_ENEMIES == 0 {
 					return -1;
 				}
 				let mut from_found = 0;
@@ -1188,7 +1188,7 @@ fn movement_cost_in_search(
 				}
 			}
 		}
-		if memo.learn(te, k_can_enter_holder) {
+		if memo.learn(te, K_CAN_ENTER_HOLDER) {
 			let mut h = -1;
 			if ctx.by_sight {
 				if seen_tile(gs, there) {
@@ -1207,7 +1207,7 @@ fn movement_cost_in_search(
 			}
 			let mut ok = true;
 			if h >= 0 && h != player {
-				if flags & PathFlag::may_attack == 0 {
+				if flags & PathFlag::MAY_ATTACK == 0 {
 					ok = false;
 				} else if if ctx.by_sight {
 					!at_war(gs, player, h)
@@ -1219,9 +1219,9 @@ fn movement_cost_in_search(
 					ok = false;
 				}
 			}
-			memo.set_flag(te, f_can_enter_holder_ok, ok);
+			memo.set_flag(te, F_CAN_ENTER_HOLDER_OK, ok);
 		}
-		if !memo.flag(te, f_can_enter_holder_ok) {
+		if !memo.flag(te, F_CAN_ENTER_HOLDER_OK) {
 			return -1;
 		}
 		if !can_pass_step(gs, ctx, memo, x, y, to_x, to_y, here, there, fe, te) {
@@ -1229,48 +1229,48 @@ fn movement_cost_in_search(
 		}
 	}
 
-	if memo.entries[fe].known & k_surface == 0 {
+	if memo.entries[fe].known & K_SURFACE == 0 {
 		memo.fill_surface(gs, fe, here);
 	}
-	if memo.entries[te].known & k_surface == 0 {
+	if memo.entries[te].known & K_SURFACE == 0 {
 		memo.fill_surface(gs, te, there);
 	}
 	let held_here = i32::from(memo.entries[fe].territory);
 	let held_there = i32::from(memo.entries[te].territory);
 	let foreign = |gs: &GameState, o: i32| o > 0 && o != player && !has_passage(gs, player, o);
 	if ctx.rules {
-		if flags & PathFlag::own_ground != 0 && !foreign(gs, held_here) && foreign(gs, held_there) {
+		if flags & PathFlag::OWN_GROUND != 0 && !foreign(gs, held_here) && foreign(gs, held_there) {
 			return -1;
 		}
-		if flags & PathFlag::no_war_ground != 0
+		if flags & PathFlag::NO_WAR_GROUND != 0
 			&& !(held_here > 0 && at_war(gs, player, held_here))
 			&& held_there > 0
 			&& at_war(gs, player, held_there)
 		{
 			return -1;
 		}
-		if flags & PathFlag::irrigable != 0 && !memo.tile_irrigable_ok(gs, te, there) {
+		if flags & PathFlag::IRRIGABLE != 0 && !memo.tile_irrigable_ok(gs, te, there) {
 			return -1;
 		}
-		if flags & PathFlag::sea_trade != 0 {
+		if flags & PathFlag::SEA_TRADE != 0 {
 			if held_there > 0 && at_war(gs, player, held_there) {
 				return -1;
 			}
-			if !(memo.flag(fe, f_is_water) || memo.tile_has_city(gs, fe, here))
-				|| !(memo.flag(te, f_is_water) || memo.tile_has_city(gs, te, there))
+			if !(memo.flag(fe, F_IS_WATER) || memo.tile_has_city(gs, fe, here))
+				|| !(memo.flag(te, F_IS_WATER) || memo.tile_has_city(gs, te, there))
 			{
 				return -1;
 			}
 			let th = memo.tile_terrain(gs, fe, here);
 			let tt = memo.tile_terrain(gs, te, there);
-			if (th == Tile::sea || tt == Tile::sea) && !ctx.player_can_sea_trade(gs) {
+			if (th == Tile::SEA || tt == Tile::SEA) && !ctx.player_can_sea_trade(gs) {
 				return -1;
 			}
-			if (th == Tile::ocean || tt == Tile::ocean) && !ctx.player_can_ocean_trade(gs) {
+			if (th == Tile::OCEAN || tt == Tile::OCEAN) && !ctx.player_can_ocean_trade(gs) {
 				return -1;
 			}
 		}
-		if flags & PathFlag::liked_ground != 0 {
+		if flags & PathFlag::LIKED_GROUND != 0 {
 			let liked = |o: i32| o > 0 && o != player && relation_18(gs, player, o) > 0;
 			if !liked(held_here) && liked(held_there) {
 				return -1;
@@ -1291,7 +1291,7 @@ fn movement_cost_in_search(
 	// A unit's cost of the terrain: a whole move for an air unit or onto a
 	// terrain it ignores.
 	let unit_terrain_cost = |gs: &mut GameState, ctx: &SearchContext, memo: &mut PathTileMemo| {
-		if ctx.u_class == UnitType::air {
+		if ctx.u_class == UnitType::AIR {
 			return rate;
 		}
 		let terrain = memo.tile_terrain(gs, te, there);
@@ -1300,17 +1300,17 @@ fn movement_cost_in_search(
 		}
 		memo.tile_move_cost(gs, te, there) * rate
 	};
-	let here_water = memo.flag(fe, f_is_water);
-	let there_water = memo.flag(te, f_is_water);
-	let railroads = memo.flag(fe, f_has_railroad) && memo.flag(te, f_has_railroad);
-	let roads = memo.flag(fe, f_has_road) && memo.flag(te, f_has_road);
+	let here_water = memo.flag(fe, F_IS_WATER);
+	let there_water = memo.flag(te, F_IS_WATER);
+	let railroads = memo.flag(fe, F_HAS_RAILROAD) && memo.flag(te, F_HAS_RAILROAD);
+	let roads = memo.flag(fe, F_HAS_ROAD) && memo.flag(te, F_HAS_ROAD);
 	let mut cost;
 	if there_water || here_water {
 		cost = if u.is_none() {
 			memo.tile_move_cost(gs, te, there) * rate
 		} else if ctx.u_all_terrain_as_roads {
 			1
-		} else if ctx.u_class == UnitType::sea && !there_water {
+		} else if ctx.u_class == UnitType::SEA && !there_water {
 			rate
 		} else {
 			unit_terrain_cost(gs, ctx, memo)
@@ -1328,7 +1328,7 @@ fn movement_cost_in_search(
 			unit_terrain_cost(gs, ctx, memo)
 		};
 	}
-	if memo.flag(te, f_has_barricade)
+	if memo.flag(te, F_HAS_BARRICADE)
 		&& u.is_some()
 		&& held_there != player
 		&& !has_passage(gs, player, held_there)
@@ -1341,14 +1341,14 @@ fn movement_cost_in_search(
 	}
 	let left = moves_left_at(gs, steps_kept, from);
 	if ctx.u_sinks_at_sea
-		&& memo.tile_terrain(gs, te, there) == Tile::sea
+		&& memo.tile_terrain(gs, te, there) == Tile::SEA
 		&& !ctx.unit_safe_at_sea(gs)
 		&& left <= cost
 	{
 		return -1;
 	}
 	if ctx.u_sinks_in_ocean
-		&& memo.tile_terrain(gs, te, there) == Tile::ocean
+		&& memo.tile_terrain(gs, te, there) == Tile::OCEAN
 		&& !ctx.unit_safe_in_ocean(gs)
 		&& left <= cost
 	{
@@ -1389,15 +1389,15 @@ fn check_step_total(
 	let full_crowd = match u {
 		Some(u)
 			if full_ai
-				&& scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & offence != 0 =>
+				&& scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & OFFENCE != 0 =>
 		{
 			let r#type = gs.units[u].r#type;
-			count_units_at(gs, nx, ny, of_type, r#type, -1, -1) / 4
+			count_units_at(gs, nx, ny, OF_TYPE, r#type, -1, -1) / 4
 		}
 		_ => 0,
 	};
 	let mut full_exposed = 0;
-	if full_ai && flags & PathFlag::by_terrain == 0 && !roads {
+	if full_ai && flags & PathFlag::BY_TERRAIN == 0 && !roads {
 		let mut river = 0;
 		if there == to {
 			let bit = if direction != 8 { direction } else { 0 };
@@ -1413,7 +1413,7 @@ fn check_step_total(
 			/ 5;
 		full_exposed = lack.clamp(0, 40);
 	}
-	let full_terrain = if flags & PathFlag::by_terrain != 0 {
+	let full_terrain = if flags & PathFlag::BY_TERRAIN != 0 {
 		gs.tiles[t].movement_cost(gs) as u32
 	} else {
 		0
@@ -1472,10 +1472,10 @@ impl TradeNet {
 		let table = steps_of(self, kept != 0);
 		let index = (self.map_width / 2) * y + x / 2;
 		let flags = table[index as usize].flags;
-		if flags & PathStep::reached == 0 {
+		if flags & PathStep::REACHED == 0 {
 			return 0;
 		}
-		((flags >> PathStep::back_shift) & 7) as i32 + 1
+		((flags >> PathStep::BACK_SHIFT) & 7) as i32 + 1
 	}
 
 	/// The game's trade net's cost of a step, the search's steps its kept
@@ -1492,7 +1492,7 @@ impl TradeNet {
 		mut direction: i32,
 		steps_kept: Option<bool>,
 	) -> i32 {
-		let rules = flags & PathFlag::terrain_only == 0;
+		let rules = flags & PathFlag::TERRAIN_ONLY == 0;
 		let half = (cx.gs.trade_net.map_width / 2) as u32;
 		let from = half.wrapping_mul(y as u32).wrapping_add((x / 2) as u32) as i32;
 		let to = half
@@ -1538,14 +1538,14 @@ impl TradeNet {
 				if !by_sight(gs, u) {
 					let h = holder_at(gs, x, y, player, true);
 					if h >= 0 && h != player {
-						if flags & PathFlag::may_attack == 0
+						if flags & PathFlag::MAY_ATTACK == 0
 							|| !enemy_of(gs, u, h, false)
 							|| Unit::attack_strength(gs, u) == 0
 						{
 							return -1;
 						}
 						let water = i32::from(gs.tiles[here].is_water() != 0);
-						if count_units_at(gs, x, y, defenders, player, water, -1) > 0 {
+						if count_units_at(gs, x, y, DEFENDERS, player, water, -1) > 0 {
 							return -1;
 						}
 					}
@@ -1572,13 +1572,13 @@ impl TradeNet {
 				// left at the start, if fewer), or onto a barricade there of a
 				// player it has no right of passage from for its moves left
 				// this turn, if more.
-				if flags & PathFlag::unknown_capped != 0 {
+				if flags & PathFlag::UNKNOWN_CAPPED != 0 {
 					let owner = gs.units[u].owner;
-					let safe = (!ability(gs, u, UnitType::sinks_at_sea)
-						|| knows(gs, owner, sea_trade_tech)
+					let safe = (!ability(gs, u, UnitType::SINKS_AT_SEA)
+						|| knows(gs, owner, SEA_TRADE_TECH)
 						|| safe_at_sea(gs, owner))
-						&& (!ability(gs, u, UnitType::sinks_in_ocean)
-							|| knows(gs, owner, ocean_trade_tech));
+						&& (!ability(gs, u, UnitType::SINKS_IN_OCEAN)
+							|| knows(gs, owner, OCEAN_TRADE_TECH));
 					if safe && !explored(gs, player, to_x, to_y) {
 						let mut most = step_of(gs);
 						if rate < most {
@@ -1597,19 +1597,19 @@ impl TradeNet {
 				}
 			}
 			let gs = &mut *cx.gs;
-			if flags & PathFlag::roads_only != 0 {
+			if flags & PathFlag::ROADS_ONLY != 0 {
 				return if gs.tiles[there].has_road_for(gs, player as u8) {
 					0
 				} else {
 					-1
 				};
 			}
-			if (is_human(gs, player) || flags & PathFlag::sea_trade != 0)
+			if (is_human(gs, player) || flags & PathFlag::SEA_TRADE != 0)
 				&& (!explored(gs, player, x, y) || !explored(gs, player, to_x, to_y))
 			{
 				return -1;
 			}
-			if flags & PathFlag::no_war_units != 0 {
+			if flags & PathFlag::NO_WAR_UNITS != 0 {
 				let o = combat_occupier_at(gs, to_x, to_y, player, false);
 				if o >= 0 && at_war(gs, player, o) {
 					return -1;
@@ -1624,24 +1624,24 @@ impl TradeNet {
 			// them no nearer to it [what the original means to compare: its
 			// rings are all 0, so no such step is allowed].
 			if rules
-				&& flags & PathFlag::near_enemies == 0
+				&& flags & PathFlag::NEAR_ENEMIES == 0
 				&& Unit::defence_strength(gs, u) == 0
 				&& (!is_human(gs, gs.units[u].owner)
 					|| gs.units[u].automated != 0
-					|| gs.units[u].state == Unit::explore)
+					|| gs.units[u].state == Unit::EXPLORE)
 			{
 				let water = i32::from(gs.tiles[there].is_water() != 0);
-				if count_units_at(gs, to_x, to_y, defenders, -1, water, -1) == 0 {
+				if count_units_at(gs, to_x, to_y, DEFENDERS, -1, water, -1) == 0 {
 					let strategies = scenario::unit_type(gs, gs.units[u].r#type).ai_strategies;
-					let reach = if strategies & terraform != 0 {
-						worker_neighbours
+					let reach = if strategies & TERRAFORM != 0 {
+						WORKER_NEIGHBOURS
 					} else {
-						neighbours
+						NEIGHBOURS
 					};
 					let mut to_found = 0;
 					let mut from_found = 0;
 					if enemy_near(gs, u, player, to_x, to_y, reach, &mut to_found) {
-						if flags & PathFlag::away_from_enemies == 0 {
+						if flags & PathFlag::AWAY_FROM_ENEMIES == 0 {
 							return -1;
 						}
 						if !enemy_near(gs, u, player, x, y, reach, &mut from_found) {
@@ -1675,7 +1675,7 @@ impl TradeNet {
 				h = holder_at(gs, to_x, to_y, player, true);
 			}
 			if h >= 0 && h != player {
-				if flags & PathFlag::may_attack == 0 {
+				if flags & PathFlag::MAY_ATTACK == 0 {
 					return -1;
 				}
 				if if sees {
@@ -1701,26 +1701,26 @@ impl TradeNet {
 		// into.
 		let foreign = |gs: &GameState, o: i32| o > 0 && o != player && !has_passage(gs, player, o);
 		if rules {
-			if flags & PathFlag::own_ground != 0
+			if flags & PathFlag::OWN_GROUND != 0
 				&& !foreign(gs, held_here)
 				&& foreign(gs, held_there)
 			{
 				return -1;
 			}
-			if flags & PathFlag::no_war_ground != 0
+			if flags & PathFlag::NO_WAR_GROUND != 0
 				&& !(held_here > 0 && at_war(gs, player, held_here))
 				&& held_there > 0
 				&& at_war(gs, player, held_there)
 			{
 				return -1;
 			}
-			if flags & PathFlag::irrigable != 0 {
+			if flags & PathFlag::IRRIGABLE != 0 {
 				let bonus = gs.tiles[there].irrigation_bonus(gs);
 				if !gs.tiles[there].has_city() && bonus == 0 {
 					return -1;
 				}
 			}
-			if flags & PathFlag::sea_trade != 0 {
+			if flags & PathFlag::SEA_TRADE != 0 {
 				// Trade by sea: from water or a city to water or a city, the
 				// sea with its tech or a wonder of safe sea travel, the ocean
 				// with its tech, and not into the waters of an enemy.
@@ -1732,19 +1732,19 @@ impl TradeNet {
 					return -1;
 				}
 				let terrain = |t: TileRef| gs.tiles[t].terrain_type();
-				if (terrain(here) == Tile::sea || terrain(there) == Tile::sea)
-					&& !knows(gs, player, sea_trade_tech)
+				if (terrain(here) == Tile::SEA || terrain(there) == Tile::SEA)
+					&& !knows(gs, player, SEA_TRADE_TECH)
 					&& !safe_at_sea(gs, player)
 				{
 					return -1;
 				}
-				if (terrain(here) == Tile::ocean || terrain(there) == Tile::ocean)
-					&& !knows(gs, player, ocean_trade_tech)
+				if (terrain(here) == Tile::OCEAN || terrain(there) == Tile::OCEAN)
+					&& !knows(gs, player, OCEAN_TRADE_TECH)
 				{
 					return -1;
 				}
 			}
-			if flags & PathFlag::liked_ground != 0 {
+			if flags & PathFlag::LIKED_GROUND != 0 {
 				let liked = |o: i32| o > 0 && o != player && relation_18(gs, player, o) > 0;
 				if !liked(held_here) && liked(held_there) {
 					return -1;
@@ -1762,7 +1762,7 @@ impl TradeNet {
 				return false;
 			}
 			if (1u32 << direction) & u32::from(gs.tiles[here].get_rivers()) & 0xff != 0
-				&& !knows(gs, player, bridges)
+				&& !knows(gs, player, BRIDGES)
 			{
 				return false;
 			}
@@ -1773,17 +1773,17 @@ impl TradeNet {
 			let Some(u) = unit else {
 				return terrain_cost(gs);
 			};
-			if ability(gs, u, UnitType::all_terrain_as_roads) {
+			if ability(gs, u, UnitType::ALL_TERRAIN_AS_ROADS) {
 				return 1;
 			}
 			let cls = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
 			if by_sea
-				&& cls == UnitType::sea
+				&& cls == UnitType::SEA
 				&& gs.tiles[map::tile_at(gs, to_x, to_y)].is_water() == 0
 			{
 				return rate;
 			}
-			if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::air {
+			if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::AIR {
 				return rate;
 			}
 			let terrain = gs.tiles[there].terrain_type();
@@ -1829,17 +1829,17 @@ impl TradeNet {
 		// the step costs; and never more than the moves left.
 		let left = step_of(gs);
 		let owner = gs.units[u].owner;
-		if gs.tiles[there].terrain_type() == Tile::sea
-			&& ability(gs, u, UnitType::sinks_at_sea)
-			&& !knows(gs, owner, sea_trade_tech)
+		if gs.tiles[there].terrain_type() == Tile::SEA
+			&& ability(gs, u, UnitType::SINKS_AT_SEA)
+			&& !knows(gs, owner, SEA_TRADE_TECH)
 			&& !safe_at_sea(gs, owner)
 			&& left <= cost
 		{
 			return -1;
 		}
-		if gs.tiles[there].terrain_type() == Tile::ocean
-			&& ability(gs, u, UnitType::sinks_in_ocean)
-			&& !knows(gs, owner, ocean_trade_tech)
+		if gs.tiles[there].terrain_type() == Tile::OCEAN
+			&& ability(gs, u, UnitType::SINKS_IN_OCEAN)
+			&& !knows(gs, owner, OCEAN_TRADE_TECH)
 			&& left <= cost
 		{
 			return -1;
@@ -1898,23 +1898,23 @@ impl TradeNet {
 			{
 				let owner = gs.units[u].owner;
 				let terrain = gs.tiles[tile(gs, to)].terrain_type();
-				if terrain == Tile::sea
-					&& Unit::has_ability(gs, u, UnitType::sinks_at_sea as i32)
-					&& !Player::knows_tech_with_flags(gs, owner, sea_trade_tech)
-					&& Player::count_wonders_with_flag(gs, owner, Building::safe_sea_travel, None)
+				if terrain == Tile::SEA
+					&& Unit::has_ability(gs, u, UnitType::SINKS_AT_SEA as i32)
+					&& !Player::knows_tech_with_flags(gs, owner, SEA_TRADE_TECH)
+					&& Player::count_wonders_with_flag(gs, owner, Building::SAFE_SEA_TRAVEL, None)
 						== 0
 				{
 					return 0;
 				}
-				if gs.tiles[tile(gs, to)].terrain_type() == Tile::ocean
-					&& Unit::has_ability(gs, u, UnitType::sinks_in_ocean as i32)
-					&& !Player::knows_tech_with_flags(gs, owner, ocean_trade_tech)
+				if gs.tiles[tile(gs, to)].terrain_type() == Tile::OCEAN
+					&& Unit::has_ability(gs, u, UnitType::SINKS_IN_OCEAN as i32)
+					&& !Player::knows_tech_with_flags(gs, owner, OCEAN_TRADE_TECH)
 				{
 					return 0;
 				}
 			}
 		}
-		let roads = flags & PathFlag::roads_only != 0;
+		let roads = flags & PathFlag::ROADS_ONLY != 0;
 		let mut city: i16 = 0;
 		if roads {
 			let gs = &*cx.gs;
@@ -1929,18 +1929,18 @@ impl TradeNet {
 		// move points.
 		let at_sea = unit.is_some_and(|u| {
 			let gs = &*cx.gs;
-			scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::sea
-				&& !Unit::has_ability(gs, u, UnitType::all_terrain_as_roads as i32)
+			scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::SEA
+				&& !Unit::has_ability(gs, u, UnitType::ALL_TERRAIN_AS_ROADS as i32)
 		});
 
-		let kept = flags & PathFlag::keep_arrays != 0;
+		let kept = flags & PathFlag::KEEP_ARRAYS != 0;
 		let net = &cx.gs.trade_net;
 		if !kept
 			|| net.key_x != x
 			|| net.key_y != y
 			|| net.key_unit != unit
 			|| net.key_player != player
-			|| (net.key_flags ^ flags) & !PathFlag::new_path != 0
+			|| (net.key_flags ^ flags) & !PathFlag::NEW_PATH != 0
 		{
 			let moves = unit.map(|u| {
 				let gs = &*cx.gs;
@@ -1966,12 +1966,12 @@ impl TradeNet {
 			a.frontier[..tile_count].fill(PathStep::default());
 			a.frontier[0].next = 1;
 			let start = &mut a.frontier[1];
-			start.flags = PathStep::in_frontier;
+			start.flags = PathStep::IN_FRONTIER;
 			start.cost = 0;
 			start.estimate = 0;
 			if let Some(moves) = moves {
 				start.flags =
-					(start.flags & 0xff00_ffff) | (moves as u32 & 0xff) << PathStep::moves_shift;
+					(start.flags & 0xff00_ffff) | (moves as u32 & 0xff) << PathStep::MOVES_SHIFT;
 			}
 			start.link = from as u16;
 			start.next = 0;
@@ -1988,7 +1988,7 @@ impl TradeNet {
 		let goal_in = (to as u32) < u32::from(cx.gs.scenario.map.tile_count);
 		let needs_expansion = |net: &TradeNet| {
 			let a = (steps_of(net, kept), frontier_of(net, kept));
-			(roads || !goal_in || a.0[to as usize].flags & PathStep::reached == 0)
+			(roads || !goal_in || a.0[to as usize].flags & PathStep::REACHED == 0)
 				&& a.1[0].next != 0
 		};
 		if needs_expansion(&cx.gs.trade_net) {
@@ -1999,8 +1999,8 @@ impl TradeNet {
 			// rebuilding the frontier index.
 			let remembered_scans = Scope::new(cx.gs);
 			let memo_mode = scan_memo_mode();
-			let check = memo_mode == MemoMode::check;
-			let mut tile_memo_scope = PathTileMemoScope::new(cx.gs, memo_mode != MemoMode::off);
+			let check = memo_mode == MemoMode::Check;
+			let mut tile_memo_scope = PathTileMemoScope::new(cx.gs, memo_mode != MemoMode::Off);
 			let mut search_ctx = if tile_memo_scope.memo.is_some() {
 				Some(SearchContext::new(cx.gs, unit, player, flags, check))
 			} else {
@@ -2012,8 +2012,8 @@ impl TradeNet {
 			}
 			let map = &cx.gs.scenario.map;
 			let (map_width, map_height) = (map.width, map.height);
-			let wraps_x = map.wrap_flags & Map::wraps_x != 0;
-			let wraps_y = map.wrap_flags & Map::wraps_y != 0;
+			let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
+			let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
 			let half = cx.gs.trade_net.map_width / 2;
 			loop {
 				// The frontier's first item, the cheapest, reached.
@@ -2026,7 +2026,7 @@ impl TradeNet {
 				}
 				let cy = here as i32 / half;
 				let cx_ = (cy & 1) + here as i32 % half * 2;
-				a.steps[here as usize].flags |= PathStep::reached;
+				a.steps[here as usize].flags |= PathStep::REACHED;
 				if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
 					frontier_index.on_remove(a.frontier, k, 0, current.estimate);
 				}
@@ -2047,12 +2047,12 @@ impl TradeNet {
 					.map(|(_, memo)| memo.at(here, cx_, cy));
 
 				for n in 1..9 {
-					let direction = path_explore_order[n];
-					if memo_mode == MemoMode::check {
+					let direction = PATH_EXPLORE_ORDER[n];
+					if memo_mode == MemoMode::Check {
 						neighbor_offset(direction, &mut dx, &mut dy);
 						let (tdx, tdy) = (
-							i32::from(dir_dx[direction as usize]),
-							i32::from(dir_dy[direction as usize]),
+							i32::from(DIR_DX[direction as usize]),
+							i32::from(DIR_DY[direction as usize]),
 						);
 						if dx != tdx || dy != tdy {
 							fatal(format_args!(
@@ -2061,12 +2061,12 @@ impl TradeNet {
 						}
 					}
 					let nx = wrap_coord(
-						cx_ + i32::from(dir_dx[direction as usize]),
+						cx_ + i32::from(DIR_DX[direction as usize]),
 						map_width,
 						wraps_x,
 					);
 					let ny = wrap_coord(
-						cy + i32::from(dir_dy[direction as usize]),
+						cy + i32::from(DIR_DY[direction as usize]),
 						map_height,
 						wraps_y,
 					);
@@ -2075,10 +2075,10 @@ impl TradeNet {
 					}
 					let there = index(nx, ny);
 					let next = steps_of(&cx.gs.trade_net, kept)[there as usize];
-					if next.flags & PathStep::reached != 0 {
+					if next.flags & PathStep::REACHED != 0 {
 						continue;
 					}
-					if roads && next.flags & PathStep::in_frontier != 0 {
+					if roads && next.flags & PathStep::IN_FRONTIER != 0 {
 						continue;
 					}
 					let t = tile(cx.gs, there);
@@ -2109,7 +2109,7 @@ impl TradeNet {
 							direction,
 							kept,
 						);
-						if memo_mode == MemoMode::check {
+						if memo_mode == MemoMode::Check {
 							let full = TradeNet::movement_cost(
 								cx,
 								cx_,
@@ -2154,7 +2154,7 @@ impl TradeNet {
 								Some(ctx) => ctx.u_max_moves,
 								None => Unit::max_move_points(cx.gs, u),
 							};
-							if memo_mode == MemoMode::check && search_ctx.is_some() {
+							if memo_mode == MemoMode::Check && search_ctx.is_some() {
 								let full_max = Unit::max_move_points(cx.gs, u);
 								if moves != full_max {
 									fatal(format_args!(
@@ -2192,7 +2192,7 @@ impl TradeNet {
 						Some(ctx) => ctx.u_is_offence,
 						None => unit.is_some_and(|u| {
 							ai && scenario::unit_type(cx.gs, cx.gs.units[u].r#type).ai_strategies
-								& offence
+								& OFFENCE
 								!= 0
 						}),
 					};
@@ -2200,11 +2200,11 @@ impl TradeNet {
 						let r#type = cx.gs.units[u].r#type;
 						crowd = match (memo.as_deref_mut(), to_entry) {
 							(Some(memo), Some(te)) => memo.tile_ai_crowd(cx.gs, te, nx, ny, r#type),
-							_ => count_units_at(cx.gs, nx, ny, of_type, r#type, -1, -1) / 4,
+							_ => count_units_at(cx.gs, nx, ny, OF_TYPE, r#type, -1, -1) / 4,
 						};
 					}
 					let mut exposed = 0;
-					if ai && flags & PathFlag::by_terrain == 0 && !roads {
+					if ai && flags & PathFlag::BY_TERRAIN == 0 && !roads {
 						let mut river = 0;
 						if there == to {
 							let bit = if direction != 8 { direction } else { 0 };
@@ -2228,7 +2228,7 @@ impl TradeNet {
 							((river as u32).wrapping_sub(def as u32).wrapping_add(100) as i32) / 5;
 						exposed = lack.clamp(0, 40);
 					}
-					let terrain = if flags & PathFlag::by_terrain != 0 {
+					let terrain = if flags & PathFlag::BY_TERRAIN != 0 {
 						(match (memo.as_deref_mut(), to_entry) {
 							(Some(memo), Some(te)) => memo.tile_move_cost(cx.gs, te, t),
 							_ => cx.gs.tiles[t].movement_cost(cx.gs),
@@ -2242,13 +2242,13 @@ impl TradeNet {
 						.wrapping_add(exposed as u32)
 						.wrapping_add(crowd as u32)
 						.wrapping_add(ground as u32);
-					if memo_mode == MemoMode::check && to_entry.is_some() {
+					if memo_mode == MemoMode::Check && to_entry.is_some() {
 						check_step_total(
 							cx.gs, here_tile, t, nx, ny, there, to, direction, unit, player, flags,
 							roads, cost, at.cost, total, held,
 						);
 					}
-					if next.flags & PathStep::in_frontier != 0 && total as i32 >= next.cost as i32 {
+					if next.flags & PathStep::IN_FRONTIER != 0 && total as i32 >= next.cost as i32 {
 						continue;
 					}
 					let left = ((span(nx, to_x, map_width, wraps_x)
@@ -2259,7 +2259,7 @@ impl TradeNet {
 							(Some(memo), Some(te)) => memo.tile_has_railroad(cx.gs, te, t),
 							_ => cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0,
 						};
-						if memo_mode == MemoMode::check
+						if memo_mode == MemoMode::Check
 							&& to_entry.is_some()
 							&& has_rr != (cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0)
 						{
@@ -2277,13 +2277,13 @@ impl TradeNet {
 						(left << 16).wrapping_add(total)
 					};
 					let back =
-						((opposite[direction as usize] - 1) as u32 & 7) << PathStep::back_shift;
+						((OPPOSITE[direction as usize] - 1) as u32 & 7) << PathStep::BACK_SHIFT;
 
 					let a = arrays(&mut cx.gs.trade_net, kept);
 					let next = &mut a.steps[there as usize];
 					if unit.is_some() {
 						next.flags = (next.flags & 0xff00_ffff)
-							| (moves as u32 & 0xff) << PathStep::moves_shift;
+							| (moves as u32 & 0xff) << PathStep::MOVES_SHIFT;
 					}
 					next.cost = total;
 					next.estimate = estimate;
@@ -2292,7 +2292,7 @@ impl TradeNet {
 					// Its frontier item: the one it has, taken out of the list,
 					// or a free one.
 					let i;
-					if a.steps[there as usize].flags & PathStep::in_frontier != 0 {
+					if a.steps[there as usize].flags & PathStep::IN_FRONTIER != 0 {
 						let before_rm = u32::from(a.steps[there as usize].link);
 						i = u32::from(a.frontier[before_rm as usize].next);
 						if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
@@ -2315,7 +2315,7 @@ impl TradeNet {
 						} else {
 							(i + 1) as i32
 						};
-						a.steps[there as usize].flags |= PathStep::in_frontier;
+						a.steps[there as usize].flags |= PathStep::IN_FRONTIER;
 						let next = a.steps[there as usize];
 						copy(&mut a.frontier[i as usize], &next);
 						a.frontier[i as usize].link = there as u16;
@@ -2332,7 +2332,7 @@ impl TradeNet {
 						let estimate = a.steps[there as usize].estimate;
 						if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
 							before = frontier_index.find_before_and_insert(a.frontier, i, estimate);
-							if memo_mode == MemoMode::check {
+							if memo_mode == MemoMode::Check {
 								check_frontier_before(a.frontier, estimate, before);
 							}
 						} else {
@@ -2364,25 +2364,25 @@ impl TradeNet {
 		}
 		let steps = steps_of(&cx.gs.trade_net, kept);
 		let last = steps[index(to_x, to_y) as usize];
-		if last.flags & PathStep::reached == 0 {
+		if last.flags & PathStep::REACHED == 0 {
 			return 0;
 		}
 		if let Some(length) = length {
 			*length = (steps[to as usize].cost >> 16) as i32;
 		}
 		let back = |s: &PathStep| {
-			if s.flags & PathStep::reached != 0 {
-				((s.flags >> PathStep::back_shift) & 7) as i32 + 1
+			if s.flags & PathStep::REACHED != 0 {
+				((s.flags >> PathStep::BACK_SHIFT) & 7) as i32 + 1
 			} else {
 				0
 			}
 		};
 		let Some(u) = unit else {
-			return opposite[back(&steps[index(to_x, to_y) as usize]) as usize];
+			return OPPOSITE[back(&steps[index(to_x, to_y) as usize]) as usize];
 		};
 		// The way back from the destination: the unit's path is the steps
 		// after the first, which it gives.
-		let write = flags & PathFlag::new_path != 0;
+		let write = flags & PathFlag::NEW_PATH != 0;
 		if write {
 			cx.gs.units[u].path_length = 0;
 		}
@@ -2393,16 +2393,16 @@ impl TradeNet {
 			let d = back(&steps_of(&cx.gs.trade_net, kept)[index(px, py) as usize]);
 			neighbor_offset(d, &mut dx, &mut dy);
 			let map = &cx.gs.scenario.map;
-			px = wrap_coord(px + dx, map.width, map.wrap_flags & Map::wraps_x != 0);
-			py = wrap_coord(py + dy, map.height, map.wrap_flags & Map::wraps_y != 0);
+			px = wrap_coord(px + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
+			py = wrap_coord(py + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
 			if px == x && py == y {
-				return opposite[d as usize];
+				return OPPOSITE[d as usize];
 			}
 			if write {
-				cx.gs.units[u].add_path_step(opposite[d as usize] as i8);
+				cx.gs.units[u].add_path_step(OPPOSITE[d as usize] as i8);
 			}
-			if n > most_steps {
-				return opposite[d as usize];
+			if n > MOST_STEPS {
+				return OPPOSITE[d as usize];
 			}
 			n += 1;
 		}
@@ -2553,8 +2553,8 @@ mod tests {
 		let mut net = TradeNet::default();
 		net.map_width = 10;
 		let mut steps = vec![PathStep::default(); 50];
-		steps[5 * 3 + 2].flags = PathStep::reached | 6 << PathStep::back_shift;
-		steps[5 * 3 + 3].flags = 6 << PathStep::back_shift;
+		steps[5 * 3 + 2].flags = PathStep::REACHED | 6 << PathStep::BACK_SHIFT;
+		steps[5 * 3 + 3].flags = 6 << PathStep::BACK_SHIFT;
 		net.kept_steps = Some(steps);
 		net.steps = Some(vec![PathStep::default(); 50]);
 		assert_eq!(net.back_direction(4, 3, 1), 7);

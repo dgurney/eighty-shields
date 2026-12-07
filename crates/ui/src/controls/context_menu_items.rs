@@ -13,7 +13,7 @@ use crate::dispatch;
 use crate::engine::form::Form;
 use crate::state::UiCx;
 
-const str_menu_gap: &[u8] = b"  ";
+const STR_MENU_GAP: &[u8] = b"  ";
 
 /// `size` scaled by `by` over `over`, the product unsigned as the
 /// original's.
@@ -39,7 +39,7 @@ fn text_width(cx: &mut UiCx<'_>, text: &[u8]) -> i32 {
 }
 
 fn gap_width(cx: &mut UiCx<'_>) -> i32 {
-	text_width(cx, str_menu_gap)
+	text_width(cx, STR_MENU_GAP)
 }
 
 /// Its drawing hooks from the menus'.
@@ -79,8 +79,8 @@ impl ContextMenu {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(context_menu_vtable),
-			civ3_base::vtable!(context_menu_surface_vtable),
+			civ3_base::vtable!(CONTEXT_MENU_VTABLE),
+			civ3_base::vtable!(CONTEXT_MENU_SURFACE_VTABLE),
 		);
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		for item in &mut menu.items {
@@ -109,8 +109,8 @@ impl ContextMenu {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(context_menu_vtable),
-			civ3_base::vtable!(context_menu_surface_vtable),
+			civ3_base::vtable!(CONTEXT_MENU_VTABLE),
+			civ3_base::vtable!(CONTEXT_MENU_SURFACE_VTABLE),
 		);
 		free_texts(cx, id, false);
 		cx.ui.windows.part_mut::<ContextMenu>(id).dirty = 1;
@@ -186,70 +186,70 @@ impl ContextMenu {
 		ContextMenu::add_item(cx, id, item_id, text, false, None);
 		let k = ContextMenu::find(cx, id, item_id);
 		if k == -1 {
-			return ContextMenu::no_item;
+			return ContextMenu::NO_ITEM;
 		}
 		cx.ui.windows.part_mut::<ContextMenu>(id).items[k as usize].marked = mark;
-		ContextMenu::ok
+		ContextMenu::OK
 	}
 
 	/// The item at `index` hidden (0x0061a220).
 	pub fn hide(cx: &mut UiCx<'_>, id: WindowId, index: i32) -> i32 {
 		if index == -1 {
-			return ContextMenu::no_item;
+			return ContextMenu::NO_ITEM;
 		}
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		if index >= menu.count {
-			return ContextMenu::out_of_range;
+			return ContextMenu::OUT_OF_RANGE;
 		}
 		let item = &mut menu.items[index as usize];
-		if item.flags & MenuItem::used != 0 {
-			item.flags &= !MenuItem::used;
+		if item.flags & MenuItem::USED != 0 {
+			item.flags &= !MenuItem::USED;
 			menu.rows -= 1;
 		}
 		menu.dirty = 1;
-		ContextMenu::ok
+		ContextMenu::OK
 	}
 
 	/// The item at `index` shown (0x0061a280).
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId, index: i32) -> i32 {
 		if index == -1 {
-			return ContextMenu::no_item;
+			return ContextMenu::NO_ITEM;
 		}
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		if index >= menu.count {
-			return ContextMenu::out_of_range;
+			return ContextMenu::OUT_OF_RANGE;
 		}
 		let item = &mut menu.items[index as usize];
-		if item.flags & MenuItem::used == 0 {
-			item.flags |= MenuItem::used;
+		if item.flags & MenuItem::USED == 0 {
+			item.flags |= MenuItem::USED;
 			menu.rows += 1;
 		}
 		menu.dirty = 1;
-		ContextMenu::ok
+		ContextMenu::OK
 	}
 
 	/// The item of `item_id` disabled (0x0061a2e0).
 	pub fn disable_item(cx: &mut UiCx<'_>, id: WindowId, item_id: i32) -> i32 {
 		let k = ContextMenu::find(cx, id, item_id);
 		if k == -1 {
-			return ContextMenu::no_item;
+			return ContextMenu::NO_ITEM;
 		}
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
-		menu.items[k as usize].flags |= MenuItem::submenu;
+		menu.items[k as usize].flags |= MenuItem::SUBMENU;
 		menu.dirty = 1;
-		ContextMenu::ok
+		ContextMenu::OK
 	}
 
 	/// The item of `item_id` checked (0x0061a330), and measured again.
 	pub fn check(cx: &mut UiCx<'_>, id: WindowId, item_id: i32) -> i32 {
 		let k = ContextMenu::find(cx, id, item_id);
 		if k == -1 {
-			return ContextMenu::no_item;
+			return ContextMenu::NO_ITEM;
 		}
-		cx.ui.windows.part_mut::<ContextMenu>(id).items[k as usize].flags |= MenuItem::checked;
+		cx.ui.windows.part_mut::<ContextMenu>(id).items[k as usize].flags |= MenuItem::CHECKED;
 		ContextMenu::measure_item(cx, id, k);
 		cx.ui.windows.part_mut::<ContextMenu>(id).dirty = 1;
-		ContextMenu::ok
+		ContextMenu::OK
 	}
 
 	/// The item of `item_id` given its icon (0x0061a380), measured again,
@@ -262,14 +262,14 @@ impl ContextMenu {
 	) -> i32 {
 		let k = ContextMenu::find(cx, id, item_id);
 		if k == -1 {
-			return ContextMenu::no_item;
+			return ContextMenu::NO_ITEM;
 		}
 		let Some(icon) = icon else {
-			return ContextMenu::bad_argument;
+			return ContextMenu::BAD_ARGUMENT;
 		};
 		let item = &mut cx.ui.windows.part_mut::<ContextMenu>(id).items[k as usize];
 		item.icon = Some(icon);
-		item.flags |= MenuItem::has_icon;
+		item.flags |= MenuItem::HAS_ICON;
 		ContextMenu::measure_item(cx, id, k);
 		let trimmed = cx.es.sprites[icon].trimmed_height;
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
@@ -278,7 +278,7 @@ impl ContextMenu {
 			menu.row_height = height;
 		}
 		menu.dirty = 1;
-		ContextMenu::ok
+		ContextMenu::OK
 	}
 
 	/// The index of the item of `item_id` (0x0061af00), or -1: the items
@@ -305,11 +305,11 @@ impl ContextMenu {
 			return;
 		};
 		let mut before = 0;
-		if item.flags & MenuItem::checked != 0 {
+		if item.flags & MenuItem::CHECKED != 0 {
 			let mark = cx.ui.check_box_images[2].expect("the check box's mark");
 			before = cx.es.sprites[mark].width;
 		}
-		if item.flags & MenuItem::has_icon != 0 {
+		if item.flags & MenuItem::HAS_ICON != 0 {
 			let menu = cx.ui.windows.part::<ContextMenu>(id);
 			let (by, over) = (menu.icon_scale_x, menu.icon_scale);
 			let icon = item.icon.expect("an item with an icon has one");
@@ -344,7 +344,7 @@ impl ContextMenu {
 		menu_font(cx);
 		let Some(text) = text else {
 			cx.ui.windows.part_mut::<ContextMenu>(id).text_width = 0;
-			for k in 0..ContextMenu::capacity {
+			for k in 0..ContextMenu::CAPACITY {
 				ContextMenu::measure_item(cx, id, k);
 			}
 			return;
@@ -372,7 +372,7 @@ impl ContextMenu {
 	pub fn get_chosen(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 		let menu = cx.ui.windows.part::<ContextMenu>(id);
 		let k = menu.chosen;
-		if k == -1 || menu.items[k as usize].flags & MenuItem::submenu != 0 {
+		if k == -1 || menu.items[k as usize].flags & MenuItem::SUBMENU != 0 {
 			return -1;
 		}
 		k

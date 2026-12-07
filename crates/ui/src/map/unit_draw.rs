@@ -23,15 +23,15 @@ use crate::map::unit_strength::unit_draw_health_bar;
 use crate::state::UiCx;
 
 /// The debug bit that shows everything (as `crate::map::map_renderer`'s).
-const reveal_all: u32 = 0x08;
+const REVEAL_ALL: u32 = 0x08;
 
 /// The game's preferences: units drawn on a city's tile too (0x2000), and
 /// an oval under every unit off a city (0x800).
-const units_on_cities: u32 = 0x2000;
-const unit_ovals: u32 = 0x800;
+const UNITS_ON_CITIES: u32 = 0x2000;
+const UNIT_OVALS: u32 = 0x800;
 
 /// The command that founds a city, whose unit shows the new city's tiles.
-const build_city: u32 = 0x2000_0002;
+const BUILD_CITY: u32 = 0x2000_0002;
 
 /// The first 16 colours (0x30 bytes) at `colours` copied into the next
 /// `times - 1` groups of 16 after them, as the original's calls of memcpy
@@ -202,9 +202,9 @@ pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32, rest: i3
 	let gs = &*cx.gs;
 	let container = gs.units[u].container;
 	let army =
-		find_unit(gs, container).filter(|&a| Unit::has_ability(gs, a, UnitType::army as i32));
+		find_unit(gs, container).filter(|&a| Unit::has_ability(gs, a, UnitType::ARMY as i32));
 	let zoomed = gs.scenario.map_zoomed != 0;
-	let is_army = Unit::has_ability(gs, u, UnitType::army as i32);
+	let is_army = Unit::has_ability(gs, u, UnitType::ARMY as i32);
 	let top_defender = gs.units[u].army_top_defender;
 	let a = &gs.units[u].animation;
 	let (mut x, mut y) = (a.x, a.y);
@@ -279,7 +279,7 @@ pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32, rest: i3
 	}
 	let r#type = cx.gs.units[u].r#type;
 	let type_is_army =
-		civ3_game::state::scenario::unit_type(cx.gs, r#type).has_ability(UnitType::army as i32);
+		civ3_game::state::scenario::unit_type(cx.gs, r#type).has_ability(UnitType::ARMY as i32);
 	let top_defender = cx.gs.units[u].army_top_defender;
 	if type_is_army
 		&& top_defender != -1
@@ -315,8 +315,8 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 	};
 	let has = |gs: &GameState, ability: u32| Unit::has_ability(gs, u, ability as i32);
 	let mut owner = cx.gs.units[u].owner;
-	if debug_bits(cx.gs) & reveal_all != reveal_all
-		&& has(cx.gs, UnitType::hidden_nationality)
+	if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
+		&& has(cx.gs, UnitType::HIDDEN_NATIONALITY)
 		&& screen_player != -1
 		&& screen_player != 0
 		&& screen_player != cx.gs.units[u].owner
@@ -327,7 +327,7 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 		return;
 	}
 	let palette = Animation::player_palette(cx.gs, cx.es, &cx.gs.units[u].animation, owner);
-	if has(cx.gs, UnitType::army) {
+	if has(cx.gs, UnitType::ARMY) {
 		// The owner's own colours, the first 16, four times over in the
 		// palette's 0x40 to 0x7f.
 		scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner, &mut colours);
@@ -348,11 +348,11 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 	y -= dy;
 	x -= dx;
 	if !Unit::is_visible_to(cx.gs, u, screen_player, 1)
-		&& debug_bits(cx.gs) & reveal_all != reveal_all
+		&& debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
 	{
 		return;
 	}
-	if cx.gs.game.preferences & units_on_cities == 0
+	if cx.gs.game.preferences & UNITS_ON_CITIES == 0
 		&& on_city(cx.gs, u)
 		&& current != Some(u)
 		&& cx.gs.units[u].unknown_24e == 0
@@ -365,12 +365,12 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 			return;
 		}
 	}
-	if cx.gs.game.preferences & unit_ovals != 0 && !on_city(cx.gs, u) {
+	if cx.gs.game.preferences & UNIT_OVALS != 0 && !on_city(cx.gs, u) {
 		draw_oval(cx, surface, owner, x, y);
 	}
 	if current == Some(u) {
 		Animator::draw_marker(cx, x, y);
-		if civ3_game::unit::Unit::can_perform_command(&mut cx.rules(), u, build_city)
+		if civ3_game::unit::Unit::can_perform_command(&mut cx.rules(), u, BUILD_CITY)
 			&& cx.gs.units[u].animation.kind == 1
 		{
 			MainScreen::draw_city_site(cx, id);
@@ -443,8 +443,8 @@ pub fn unit_draw_army(
 		(s.screen_player, s.current_unit_holder.current_unit)
 	};
 	let mut owner = cx.gs.units[u].owner;
-	if debug_bits(cx.gs) & reveal_all != reveal_all
-		&& Unit::has_ability(cx.gs, u, UnitType::hidden_nationality as i32)
+	if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
+		&& Unit::has_ability(cx.gs, u, UnitType::HIDDEN_NATIONALITY as i32)
 		&& screen_player != -1
 		&& screen_player != 0
 		&& screen_player != cx.gs.units[u].owner
@@ -462,19 +462,19 @@ pub fn unit_draw_army(
 	repeat_colours(&mut colours, size);
 	set_army_colours(cx.es, palette, &colours, (size as u32) << 4);
 	if !Unit::is_visible_to(cx.gs, u, screen_player, 1)
-		&& debug_bits(cx.gs) & reveal_all != reveal_all
+		&& debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
 	{
 		return;
 	}
 	let kind = cx.gs.units[u].animation.kind;
-	if cx.gs.game.preferences & units_on_cities == 0
+	if cx.gs.game.preferences & UNITS_ON_CITIES == 0
 		&& on_city(cx.gs, u)
 		&& current != Some(u)
 		&& !(3..=6).contains(&kind)
 	{
 		return;
 	}
-	if cx.gs.game.preferences & unit_ovals != 0 && !on_city(cx.gs, u) {
+	if cx.gs.game.preferences & UNIT_OVALS != 0 && !on_city(cx.gs, u) {
 		draw_oval(cx, surface, owner, tx, ty);
 	}
 	if current == Some(u) {
@@ -501,7 +501,7 @@ pub fn unit_draw_still(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, r#box:
 		.animation
 		.info
 		.expect("a unit drawn still has its art");
-	let idle = cx.es.unit_type_arts[art].flcs.items()[Animation::idle as usize];
+	let idle = cx.es.unit_type_arts[art].flcs.items()[Animation::IDLE as usize];
 	let mirrored = cx.es.unit_art_mirror[2];
 	{
 		let player = &mut cx.gs.units[u].animation.player;
@@ -517,7 +517,7 @@ pub fn unit_draw_still(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, r#box:
 	cx.gs.units[u].animation.kind = 1;
 	let palette = Animation::player_palette(cx.gs, cx.es, &cx.gs.units[u].animation, screen_player);
 	cx.gs.units[u].animation.kind = kind;
-	if Unit::has_ability(cx.gs, u, UnitType::army as i32) {
+	if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
 		scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner, &mut colours);
 		repeat_colours(&mut colours, 4);
 		set_army_colours(cx.es, palette, &colours, 0x40);

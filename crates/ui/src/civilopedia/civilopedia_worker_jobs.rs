@@ -16,7 +16,7 @@ use crate::civilopedia_page::{
 	label, resource, resource_kind, temp, the_civilopedia, the_civilopedia_mut, window_surface,
 };
 use crate::engine::form::Form;
-use crate::source_literals::{str_concepts_large, str_concepts_small};
+use crate::source_literals::{STR_CONCEPTS_LARGE, STR_CONCEPTS_SMALL};
 use crate::state::UiCx;
 
 /// The place of a resource's entry, or -1.
@@ -40,7 +40,7 @@ impl CivilopediaMadeEntry {
 	pub fn worker_job(cx: &mut UiCx<'_>, index: i32, made: u8) -> Entry {
 		let mut m = CivilopediaMadeEntry {
 			entry: CivilopediaEntry {
-				vtable: civ3_base::vtable!(civilopedia_worker_job_vtable),
+				vtable: civ3_base::vtable!(CIVILOPEDIA_WORKER_JOB_VTABLE),
 				..CivilopediaEntry::default()
 			},
 			..CivilopediaMadeEntry::default()
@@ -48,7 +48,7 @@ impl CivilopediaMadeEntry {
 		m.entry.allowed = None;
 		m.entry.allowed_count = 0;
 		m.made = made;
-		m.entry.kind = CivilopediaEntry::worker_job;
+		m.entry.kind = CivilopediaEntry::WORKER_JOB;
 		if made == 0 {
 			let job = scenario::record(&cx.gs.scenario.worker_jobs, index);
 			let (name, key) = (
@@ -61,7 +61,7 @@ impl CivilopediaMadeEntry {
 			m.entry.key.assign(&key);
 		} else {
 			m.record_at = RecordAt::WorkerJob(Box::new(WorkerJob::new()));
-			let name = label(cx, labels::build_colony).unwrap_or_default();
+			let name = label(cx, labels::BUILD_COLONY).unwrap_or_default();
 			m.entry.name.assign(&name);
 			m.entry.name.chars[0x3f] = 0;
 			m.entry.key.assign(b"TFRM_Build_Colony");
@@ -110,14 +110,14 @@ impl Entry {
 		let mut requires_nothing = true;
 
 		// The tech it requires.
-		let heading = page.font(cx, page::heading_font);
-		let requires = label(cx, labels::requires_heading);
+		let heading = page.font(cx, page::HEADING_FONT);
+		let requires = label(cx, labels::REQUIRES_HEADING);
 		page.text_in(cx, heading, requires.as_deref(), 0x33, 0x1ce);
-		let mut y = page.baseline(cx, page::heading_font) + 0x1df;
-		let advances = label(cx, labels::advances);
+		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x1df;
+		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x33, y);
 		if job.required_tech != -1 {
-			let at = the_civilopedia(cx).link(CivilopediaEntry::tech, job.required_tech);
+			let at = the_civilopedia(cx).link(CivilopediaEntry::TECH, job.required_tech);
 			if at != -1 {
 				requires_nothing = false;
 				page.link_at(cx, at, 0xf2, y, 0);
@@ -127,7 +127,7 @@ impl Entry {
 		// The resources, up to its first of none.
 		y += 0x5c;
 		page.plain_blue_links(cx);
-		let resources = label(cx, labels::resources);
+		let resources = label(cx, labels::RESOURCES);
 		page.text(cx, resources.as_deref(), 0x33, y);
 		for k in 0..2 {
 			let r = job.required_resources[k];
@@ -143,7 +143,7 @@ impl Entry {
 		}
 
 		page.plain_blue_links(cx);
-		page.format_number(cx, labels::base_turns, job.turns);
+		page.format_number(cx, labels::BASE_TURNS, job.turns);
 		let text = temp(cx);
 		page.fitted(cx, &text, 0x36, 0x19e, 0x1a3);
 		page.text_paragraphs(cx, place, false, 0x36);
@@ -154,7 +154,7 @@ impl Entry {
 
 	pub fn worker_job_link_entry(cx: &mut UiCx<'_>, place: i32) {
 		let job = job_of(cx, place);
-		allow_by(cx, place, CivilopediaEntry::tech, job.required_tech);
+		allow_by(cx, place, CivilopediaEntry::TECH, job.required_tech);
 		for r in job.required_resources {
 			if r == -1 {
 				return;
@@ -175,7 +175,7 @@ impl Entry {
 		picture.init(cx, 0x80, 0x80, 0, 1, 0, 0);
 		let e = entry(cx, place);
 		let path = if e.large_picture.is_empty() {
-			str_concepts_large.get().to_vec()
+			STR_CONCEPTS_LARGE.get().to_vec()
 		} else {
 			e.large_picture.view().to_vec()
 		};
@@ -197,7 +197,7 @@ impl Entry {
 		Form::fill_rect(cx, form, x as u32, y as u32, 0x24, 0x24, 0x800003e0);
 		let e = entry(cx, place);
 		let path = if e.small_picture.is_empty() {
-			str_concepts_small.get().to_vec()
+			STR_CONCEPTS_SMALL.get().to_vec()
 		} else {
 			e.small_picture.view().to_vec()
 		};

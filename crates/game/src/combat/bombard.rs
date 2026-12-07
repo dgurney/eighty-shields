@@ -14,8 +14,8 @@ use crate::map::occupancy::holder_at;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::source_literals::{
-	str_bomb_failed, str_bombard_failed, str_facility_destroyed, str_their_bomb_failed,
-	str_their_bombard_failed,
+	STR_BOMB_FAILED, STR_BOMBARD_FAILED, STR_FACILITY_DESTROYED, STR_THEIR_BOMB_FAILED,
+	STR_THEIR_BOMBARD_FAILED,
 };
 use crate::state::map::tile_at;
 use crate::state::units::Stack;
@@ -24,30 +24,30 @@ use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef, find_unit};
 
 mod source_literals {
-	pub const str_pop_destroyed: &[u8] = b"POPDESTROYED";
-	pub const str_their_unit_bomb_succeeded: &[u8] = b"THEIRUNITBOMBSUCEEDED";
-	pub const str_their_unit_bombard_succeeded: &[u8] = b"THEIRUNITBOMBARDSUCEEDED";
-	pub const str_unit_bomb_succeeded: &[u8] = b"UNITBOMBSUCEEDED";
-	pub const str_unit_bombard_succeeded: &[u8] = b"UNITBOMBARDSUCEEDED";
+	pub const STR_POP_DESTROYED: &[u8] = b"POPDESTROYED";
+	pub const STR_THEIR_UNIT_BOMB_SUCCEEDED: &[u8] = b"THEIRUNITBOMBSUCEEDED";
+	pub const STR_THEIR_UNIT_BOMBARD_SUCCEEDED: &[u8] = b"THEIRUNITBOMBARDSUCEEDED";
+	pub const STR_UNIT_BOMB_SUCCEEDED: &[u8] = b"UNITBOMBSUCEEDED";
+	pub const STR_UNIT_BOMBARD_SUCCEEDED: &[u8] = b"UNITBOMBARDSUCEEDED";
 }
 
 use source_literals::*;
 
 /// The special action of collateral damage (UnitType::actions[1]), whose
 /// bombarders' failures the screen does not report.
-const collateral_damage_action: u32 = 0x10080000;
+const COLLATERAL_DAMAGE_ACTION: u32 = 0x10080000;
 /// What the original's caller passes for a place of "the neighbour".
-const neighbour: i32 = -500;
+const NEIGHBOUR: i32 = -500;
 /// The kinds of a city's bombard.
-const population: i32 = 0;
-const target_buildings: i32 = 1;
+const POPULATION: i32 = 0;
+const TARGET_BUILDINGS: i32 = 1;
 /// The states a defender keeps when bombarded: fortified and 0xf.
-const kept_state: i32 = 0x0f;
+const KEPT_STATE: i32 = 0x0f;
 /// The animation of a unit's death, and the pauses of a battle's start and
 /// of a round's hit, in milliseconds.
-const death_animation: i32 = 6;
-const start_pause: i32 = 0x96;
-const hit_pause: i32 = 0x12c;
+const DEATH_ANIMATION: i32 = 6;
+const START_PAUSE: i32 = 0x96;
+const HIT_PAUSE: i32 = 0x12c;
 
 /// The defence percentage of a tile against a bombard: its river's, for no
 /// attacker's place, and its buildings', for no owner.
@@ -121,12 +121,12 @@ fn mark_seen(cx: &mut Cx<'_>, t: TileRef) {
 /// The failure of a bombard, told to its owner, or to the victim for one
 /// that is not its own.
 fn failed_key(gs: &GameState, u: UnitRef, own: bool) -> &'static [u8] {
-	let air = scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::air;
+	let air = scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::AIR;
 	match (own, air) {
-		(true, true) => str_bomb_failed,
-		(true, false) => str_bombard_failed,
-		(false, true) => str_their_bomb_failed,
-		(false, false) => str_their_bombard_failed,
+		(true, true) => STR_BOMB_FAILED,
+		(true, false) => STR_BOMBARD_FAILED,
+		(false, true) => STR_THEIR_BOMB_FAILED,
+		(false, false) => STR_THEIR_BOMBARD_FAILED,
 	}
 }
 
@@ -177,7 +177,7 @@ impl Fighter {
 	pub fn collateral_damage(cx: &mut Cx<'_>, attacker: UnitRef, defender: UnitRef) -> bool {
 		let (x, y) = (cx.gs.units[defender].x, cx.gs.units[defender].y);
 		if let Some(city) = city_at(cx.gs, x, y) {
-			return Fighter::bombard_city(cx, attacker, city, target_buildings, 1);
+			return Fighter::bombard_city(cx, attacker, city, TARGET_BUILDINGS, 1);
 		}
 		if !Unit::can_pillage(cx.gs, attacker, x, y) {
 			return false;
@@ -211,7 +211,7 @@ impl Fighter {
 		};
 		let strength = t.bombard_strength;
 		let (cx_, cy) = city_place(cx.gs, city);
-		if kind == population {
+		if kind == POPULATION {
 			if cx.gs.cities[city].population.size > 1 {
 				let base = cx.gs.scenario.rules.citizen_defence_bonus;
 				let chance = chance_of(
@@ -233,7 +233,7 @@ impl Fighter {
 					{
 						let name = cx.gs.cities[city].name.view().to_vec();
 						text_param(cx, 0, &name);
-						message(cx, cx_, cy, str_pop_destroyed);
+						message(cx, cx_, cy, STR_POP_DESTROYED);
 					}
 					if on_screen(cx, cx_, cy) {
 						let t = tile_at(cx.gs, cx_, cy);
@@ -254,7 +254,7 @@ impl Fighter {
 			message(cx, cx_, cy, key);
 			return true;
 		}
-		if kind != target_buildings {
+		if kind != TARGET_BUILDINGS {
 			return false;
 		}
 		let base = cx.gs.scenario.rules.building_defence_bonus;
@@ -284,7 +284,7 @@ impl Fighter {
 		if cx.gs.units[u].owner != cx.ui.screen_player() {
 			return true;
 		}
-		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & collateral_damage_action
+		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & COLLATERAL_DAMAGE_ACTION
 			!= 0
 		{
 			return true;
@@ -304,7 +304,7 @@ impl Fighter {
 			cx.es.temp_str[0] = 0;
 			// A label the labels' table does not hold reads as empty, where
 			// the original copies the text buffer's null.
-			let notice = labels::get(cx.gs, cx.es, crate::labels::bombard_in_combat)
+			let notice = labels::get(cx.gs, cx.es, crate::labels::BOMBARD_IN_COMBAT)
 				.unwrap_or_default()
 				.to_vec();
 			cx.es.temp_str.assign(&notice);
@@ -312,7 +312,7 @@ impl Fighter {
 			cx.ui.log(cx.gs, cx.es, &text, x, y);
 			return;
 		}
-		if x == neighbour && y == neighbour {
+		if x == NEIGHBOUR && y == NEIGHBOUR {
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			x = cx.gs.scenario.map.wrap_x(ux + step_x);
 			y = cx.gs.scenario.map.wrap_y(uy + step_y);
@@ -321,10 +321,10 @@ impl Fighter {
 		if let Some(city) = city {
 			let mut nothing_destroyed: u8 = 0;
 			let cls = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
-			if cls == UnitType::land || cls == UnitType::sea {
+			if cls == UnitType::LAND || cls == UnitType::SEA {
 				let (city_x, city_y) = city_place(cx.gs, city);
 				let bonus = tile_bonus(cx.gs, city_x, city_y);
-				let strength = if cls == UnitType::land {
+				let strength = if cls == UnitType::LAND {
 					City::bombard_defence(cx.gs, city)
 				} else {
 					City::naval_bombard_defence(cx.gs, city)
@@ -341,7 +341,7 @@ impl Fighter {
 					let (owner, victim) =
 						(cx.gs.units[u].owner, i32::from(cx.gs.cities[city].owner));
 					aggression(cx.gs, owner, victim);
-					let building = if cls == UnitType::land {
+					let building = if cls == UnitType::LAND {
 						City::bombard_building(cx, city, Some(&mut nothing_destroyed))
 					} else {
 						City::naval_bombard_building(cx, city, Some(&mut nothing_destroyed))
@@ -357,12 +357,12 @@ impl Fighter {
 							let record = scenario::building(cx.gs, building).name.view().to_vec();
 							text_param(cx, 1, &record);
 							let (city_x, city_y) = city_place(cx.gs, city);
-							message(cx, city_x, city_y, str_facility_destroyed);
+							message(cx, city_x, city_y, STR_FACILITY_DESTROYED);
 						}
 						return;
 					}
 				}
-			} else if cls == UnitType::air {
+			} else if cls == UnitType::AIR {
 				let targets = Fighter::air_bombard_targets(cx.gs, u, x, y);
 				let kinds = 4 + u32::from(targets > 8) + u32::from(targets > 4);
 				let kind = draw(cx.gs, kinds);
@@ -372,8 +372,8 @@ impl Fighter {
 			}
 		}
 
-		let sea_lethal = Unit::has_ability(cx.gs, u, UnitType::lethal_sea as i32);
-		let land_lethal = Unit::has_ability(cx.gs, u, UnitType::lethal_land as i32);
+		let sea_lethal = Unit::has_ability(cx.gs, u, UnitType::LETHAL_SEA as i32);
+		let land_lethal = Unit::has_ability(cx.gs, u, UnitType::LETHAL_LAND as i32);
 		let owner = cx.gs.units[u].owner;
 		let Some(d) = Fighter::bombard_defender(cx.gs, u, x, y, owner, land_lethal, sea_lethal)
 		else {
@@ -387,7 +387,7 @@ impl Fighter {
 		};
 		let shows = Fighter::shows_battle(cx, u, d, false);
 		let state = cx.gs.units[d].state;
-		if state != Unit::fortified && state != kept_state {
+		if state != Unit::FORTIFIED && state != KEPT_STATE {
 			Unit::set_state(cx, d, 0);
 		}
 		let mut chance = Fighter::odds(cx.gs, u, d, true, false);
@@ -400,13 +400,13 @@ impl Fighter {
 			cx.ui.collect_units(cx.gs, cx.es);
 			if !is_multiplayer(cx.gs) {
 				cx.ui.run_animations(cx.gs, cx.es);
-				cx.ui.wait(cx.gs, cx.es, start_pause, false);
+				cx.ui.wait(cx.gs, cx.es, START_PAUSE, false);
 			}
 		}
 		// A ship in a city defends at half the odds, (chance + 1) * 0.5 as the
 		// original's x87 code truncates it.
 		if city.is_some()
-			&& scenario::unit_type(cx.gs, cx.gs.units[d].r#type).unit_class == UnitType::sea
+			&& scenario::unit_type(cx.gs, cx.gs.units[d].r#type).unit_class == UnitType::SEA
 		{
 			chance = (chance + 1) / 2;
 		}
@@ -424,7 +424,7 @@ impl Fighter {
 			hit = true;
 			animate(cx, u, x, y, true);
 			if shows && !is_multiplayer(cx.gs) {
-				cx.ui.wait(cx.gs, cx.es, hit_pause, false);
+				cx.ui.wait(cx.gs, cx.es, HIT_PAUSE, false);
 			}
 			let left = Unit::max_hit_points(cx.gs, d) - cx.gs.units[d].damage;
 			if left == 1 {
@@ -434,8 +434,8 @@ impl Fighter {
 				// lethal against, keeps its last hit point.
 				let cls = scenario::unit_type(cx.gs, cx.gs.units[d].r#type).unit_class;
 				if Unit::defence_strength(cx.gs, d) <= 0
-					|| (cls == UnitType::land && !land_lethal)
-					|| (cls == UnitType::sea && !sea_lethal)
+					|| (cls == UnitType::LAND && !land_lethal)
+					|| (cls == UnitType::SEA && !sea_lethal)
 				{
 					break;
 				}
@@ -449,9 +449,9 @@ impl Fighter {
 				if is_multiplayer(cx.gs) {
 					let (id, owner) = (cx.gs.units[d].id, cx.gs.units[u].owner);
 					let now = civ3_core::timer::milliseconds();
-					mp::queue_animation(cx.gs, id, death_animation, owner, now, !0, !0, !0, 0);
+					mp::queue_animation(cx.gs, id, DEATH_ANIMATION, owner, now, !0, !0, !0, 0);
 				} else {
-					cx.ui.play_unit(cx.gs, cx.es, d, death_animation, false);
+					cx.ui.play_unit(cx.gs, cx.es, d, DEATH_ANIMATION, false);
 				}
 			}
 			Unit::score_kill(cx, u, d, false);
@@ -470,13 +470,13 @@ impl Fighter {
 		if hit {
 			if owner == screen || victim == screen {
 				let air =
-					scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::air;
+					scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::AIR;
 				let own = owner == screen;
 				let key = match (own, air) {
-					(true, true) => str_unit_bomb_succeeded,
-					(true, false) => str_unit_bombard_succeeded,
-					(false, true) => str_their_unit_bomb_succeeded,
-					(false, false) => str_their_unit_bombard_succeeded,
+					(true, true) => STR_UNIT_BOMB_SUCCEEDED,
+					(true, false) => STR_UNIT_BOMBARD_SUCCEEDED,
+					(false, true) => STR_THEIR_UNIT_BOMB_SUCCEEDED,
+					(false, false) => STR_THEIR_UNIT_BOMBARD_SUCCEEDED,
 				};
 				message(cx, x, y, key);
 			}
@@ -513,7 +513,7 @@ impl Fighter {
 			Some(d) => {
 				let shows = Fighter::shows_battle(cx, u, d, false);
 				let state = cx.gs.units[d].state;
-				if state != Unit::fortified && state != kept_state {
+				if state != Unit::FORTIFIED && state != KEPT_STATE {
 					Unit::set_state(cx, d, 0);
 				}
 				let chance = Fighter::odds(cx.gs, u, d, true, false);
@@ -539,7 +539,7 @@ impl Fighter {
 					if shows {
 						cx.ui.run_animations(cx.gs, cx.es);
 						if !is_multiplayer(cx.gs) {
-							cx.ui.wait(cx.gs, cx.es, start_pause, false);
+							cx.ui.wait(cx.gs, cx.es, START_PAUSE, false);
 						}
 					}
 					let damage = cx.gs.units[d].damage + 1;
@@ -566,7 +566,7 @@ impl Fighter {
 							mp::queue_animation(
 								cx.gs,
 								id,
-								death_animation,
+								DEATH_ANIMATION,
 								owner,
 								now,
 								!0,
@@ -575,7 +575,7 @@ impl Fighter {
 								0,
 							);
 						} else {
-							cx.ui.play_unit(cx.gs, cx.es, d, death_animation, false);
+							cx.ui.play_unit(cx.gs, cx.es, d, DEATH_ANIMATION, false);
 						}
 					}
 					let killer = cx.gs.units[u].owner;
@@ -634,7 +634,7 @@ impl Fighter {
 		let target = |gs: &mut GameState, d: Option<UnitRef>| match d {
 			Some(d) => {
 				Unit::containing_army(gs, d).is_none()
-					&& scenario::unit_type(gs, gs.units[d].r#type).unit_class == UnitType::land
+					&& scenario::unit_type(gs, gs.units[d].r#type).unit_class == UnitType::LAND
 					&& Unit::is_visible_to(gs, d, owner, 1)
 			}
 			None => false,

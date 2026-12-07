@@ -100,13 +100,13 @@ pub fn write_saved_record_in<V: layout::SavedFields + ?Sized>(
 	io.set_block_in(owner, at, range);
 	store(record, 0, io.fourcc);
 	store(record, 4, range.size() as i32);
-	let header = DataIOBase::header as usize;
+	let header = DataIOBase::HEADER as usize;
 	write_block(
 		object,
 		range,
 		&mut record[header..header + range.size() as usize],
 	);
-	DataIOBase::header as u32 + range.size()
+	DataIOBase::HEADER as u32 + range.size()
 }
 
 /// A record of `range` of `object` read from `record`: the base's block set
@@ -140,7 +140,7 @@ pub fn read_saved_record_in<V: layout::SavedFields + ?Sized>(
 		return 0;
 	};
 	crate::engine::dataio::copy_saved(object, range, payload, count);
-	recorded.wrapping_add(DataIOBase::header as u32)
+	recorded.wrapping_add(DataIOBase::HEADER as u32)
 }
 
 #[cfg(test)]

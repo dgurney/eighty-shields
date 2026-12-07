@@ -26,14 +26,14 @@ use crate::popup::popup_setters::{
 };
 use crate::state::UiCx;
 
-const str_font_error: &[u8] = b"FONT_ERROR";
-const str_lsans_fot: &[u8] = b"LSANS.fot";
-const str_lsans_ttf: &[u8] = b"LSANS.TTF";
-const str_lucida_sans: &[u8] = b"Lucida Sans";
+const STR_FONT_ERROR: &[u8] = b"FONT_ERROR";
+const STR_LSANS_FOT: &[u8] = b"LSANS.fot";
+const STR_LSANS_TTF: &[u8] = b"LSANS.TTF";
+const STR_LUCIDA_SANS: &[u8] = b"Lucida Sans";
 
 /// The language (text\version.txt's, or the preferences') whose Cancel
 /// keeps its case; OK is always in upper case.
-const language_mixed_case: u32 = 2;
+const LANGUAGE_MIXED_CASE: u32 = 2;
 
 /// A label of the labels' table in the game's temporary string, in upper
 /// case where `upper`.
@@ -65,7 +65,7 @@ fn slot_font(cx: &UiCx<'_>, slot: usize) -> Option<DrawingFontRef> {
 
 /// The fonts the start-up makes, in its order: the slots of four sizes,
 /// each plain, italic, bold and underlined, and of the 12-pixel fonts.
-const sixteen: [(usize, u32, u32); 16] = [
+const SIXTEEN: [(usize, u32, u32); 16] = [
 	(24, 16, 0),
 	(20, 16, 2),
 	(19, 16, 1),
@@ -83,16 +83,16 @@ const sixteen: [(usize, u32, u32); 16] = [
 	(13, 16, 1),
 	(9, 16, 4),
 ];
-const twelve: [(usize, u32, u32); 4] = [(3, 12, 0), (2, 12, 2), (1, 12, 1), (0, 12, 4)];
+const TWELVE: [(usize, u32, u32); 4] = [(3, 12, 0), (2, 12, 2), (1, 12, 1), (0, 12, 4)];
 
 /// Once the text labels are read: the popups' Cancel (in upper case but in
 /// the mixed-case language) and OK, the start-up's art, and `fonts_init`.
 pub fn interface_start_up(cx: &mut UiCx<'_>) {
-	let mixed = cx.es.language != language_mixed_case;
-	label_to_temp(cx, labels::cancel, mixed);
+	let mixed = cx.es.language != LANGUAGE_MIXED_CASE;
+	label_to_temp(cx, labels::CANCEL, mixed);
 	let cancel = cx.es.temp_str.view().to_vec();
 	popup_set_cancel_text(cx, Some(&cancel));
-	label_to_temp(cx, labels::ok, true);
+	label_to_temp(cx, labels::OK, true);
 	let ok = cx.es.temp_str.view().to_vec();
 	popup_set_ok_text(cx, Some(&ok));
 	startup_load_art(cx);
@@ -115,24 +115,24 @@ pub fn fonts_init(cx: &mut UiCx<'_>) {
 	control_set_default_fonts(cx, main, None, None);
 	popup_set_heading_fonts(cx, main, None, None);
 	popup_set_default_fonts(cx, main, None, None, None);
-	let _ = civ3_io::file::remove(str_lsans_fot);
-	const smallest: i32 = 6;
-	const largest: i32 = 42;
-	const flags: i32 = 1;
+	let _ = civ3_io::file::remove(STR_LSANS_FOT);
+	const SMALLEST: i32 = 6;
+	const LARGEST: i32 = 42;
+	const FLAGS: i32 = 1;
 	let error = cx.ui.font_table.create(
 		cx.es,
-		Some(str_lsans_ttf),
-		str_lucida_sans,
-		smallest,
-		largest,
-		flags,
+		Some(STR_LSANS_TTF),
+		STR_LUCIDA_SANS,
+		SMALLEST,
+		LARGEST,
+		FLAGS,
 	);
 	if error != 0 {
 		text_param_int(cx.es, 0, error as i32);
-		error_message(cx, str_font_error, error as i32);
+		error_message(cx, STR_FONT_ERROR, error as i32);
 	}
 	cx.es.default_font = font(cx, 16, 0);
-	for (slot, size, style) in sixteen {
+	for (slot, size, style) in SIXTEEN {
 		set_font(cx, slot, size, style);
 	}
 	// Three of them are smaller on an 800-pixel screen.
@@ -144,7 +144,7 @@ pub fn fonts_init(cx: &mut UiCx<'_>) {
 	set_font(cx, 8, size, 0);
 	set_font(cx, 7, size, 2);
 	set_font(cx, 6, size, 1);
-	for (slot, size, style) in twelve {
+	for (slot, size, style) in TWELVE {
 		set_font(cx, slot, size, style);
 	}
 	let (first, second, third) = (font(cx, 16, 0), font(cx, 16, 0), font(cx, 16, 0));

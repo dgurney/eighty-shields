@@ -100,7 +100,7 @@ impl<Item> Clone for ArenaListNode<Item> {
 
 impl<Item: ListItem> ArenaObjectKind for ArenaListNode<Item> {
 	/// name_node_vtable, 0x006653e0, which every list's nodes share
-	const CLASS: Vtable = civ3_base::vtable!(name_node_vtable);
+	const CLASS: Vtable = civ3_base::vtable!(NAME_NODE_VTABLE);
 	/// The lists' adds' first allocation (0x00401130, 0x004017e0,
 	/// 0x00401bf0).
 	const SIZE: u32 = 0x1c;

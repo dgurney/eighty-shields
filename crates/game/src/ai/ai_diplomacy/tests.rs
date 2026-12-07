@@ -8,8 +8,8 @@ use civ3_engine::state::EngineState;
 use crate::player::Player;
 use crate::state::{GameState, player_mut};
 
-const expected_gold: u64 = 0x9b67_6343_c4e7_6ac4;
-const expected_markup: u64 = 0x1a58_c8a5_f4b0_308e;
+const EXPECTED_GOLD: u64 = 0x9b67_6343_c4e7_6ac4;
+const EXPECTED_MARKUP: u64 = 0x1a58_c8a5_f4b0_308e;
 
 fn put(s: &mut String, text: std::fmt::Arguments<'_>) {
 	use std::fmt::Write;
@@ -43,7 +43,7 @@ fn gold_makeweights_match_the_cpp_build() {
 			}
 		}
 	}
-	assert_eq!(fnv1a64(s.as_bytes(), FNV_BASIS), expected_gold);
+	assert_eq!(fnv1a64(s.as_bytes(), FNV_BASIS), EXPECTED_GOLD);
 }
 
 /// Player 1's markup of values to player 2 without its attitude, haggling
@@ -70,5 +70,5 @@ fn markups_match_the_cpp_build() {
 			}
 		}
 	}
-	assert_eq!(fnv1a64(s.as_bytes(), FNV_BASIS), expected_markup);
+	assert_eq!(fnv1a64(s.as_bytes(), FNV_BASIS), EXPECTED_MARKUP);
 }

@@ -13,18 +13,18 @@ use crate::state::{GameState, find_unit, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	pub const float_one_sixth: f32 = f32::from_bits(0x3e2a_aaab);
+	pub const FLOAT_ONE_SIXTH: f32 = f32::from_bits(0x3e2a_aaab);
 }
 
-const no_type: i32 = -1;
-const most_moves: i32 = 9999;
-const rests: u32 = 1;
+const NO_TYPE: i32 = -1;
+const MOST_MOVES: i32 = 9999;
+const RESTS: u32 = 1;
 /// Center tile plus first two rings checked for line of sight and detecting
 /// invisible units.
-const sight_tiles: i32 = 25;
-const state_0f: i32 = 0x0f;
-const teleport_action: u32 = 1 << 15;
-const precision_strike_tech: u32 = 0x80;
+const SIGHT_TILES: i32 = 25;
+const STATE_0F: i32 = 0x0f;
+const TELEPORT_ACTION: u32 = 1 << 15;
+const PRECISION_STRIKE_TECH: u32 = 0x80;
 
 fn road_rate(gs: &GameState) -> i32 {
 	gs.scenario.rules.road_movement_rate
@@ -77,7 +77,7 @@ fn mean(sum: i32, count: i32) -> i32 {
 }
 
 fn army_strength(gs: &GameState, u: UnitRef, strength: fn(&GameState, UnitRef) -> i32) -> i32 {
-	if !unit_has(gs, u, UnitType::army) {
+	if !unit_has(gs, u, UnitType::ARMY) {
 		return -1;
 	}
 	let (mut sum, mut count) = (-1i32, 0i32);
@@ -115,15 +115,15 @@ impl Unit {
 	/// Whether it has an ability: its type has it, or the type of the units in it
 	/// if it is an army of one type (army_type), but for the army ability itself.
 	pub fn has_ability(gs: &GameState, unit: UnitRef, ability: i32) -> bool {
-		let of_army = if ability as u32 != UnitType::army {
+		let of_army = if ability as u32 != UnitType::ARMY {
 			Unit::army_type(gs, unit)
 		} else {
-			no_type
+			NO_TYPE
 		};
 		if type_has(gs, gs.units[unit].r#type, ability as u32) {
 			return true;
 		}
-		of_army != no_type && type_has(gs, of_army, ability as u32)
+		of_army != NO_TYPE && type_has(gs, of_army, ability as u32)
 	}
 
 	/// Whether it moves onto a terrain at the cost of a road: its type's byte of
@@ -132,7 +132,7 @@ impl Unit {
 		let of_army = Unit::army_type(gs, unit);
 		let own = scenario::unit_type(gs, gs.units[unit].r#type).ignore_movement_cost
 			[terrain as u32 as usize];
-		if of_army == no_type {
+		if of_army == NO_TYPE {
 			return own;
 		}
 		u8::from(
@@ -145,18 +145,18 @@ impl Unit {
 	/// The type of the units in it if it is an army on the map and they are all
 	/// of one type, else -1.
 	pub fn army_type(gs: &GameState, unit: UnitRef) -> i32 {
-		if !unit_has(gs, unit, UnitType::army) {
-			return no_type;
+		if !unit_has(gs, unit, UnitType::ARMY) {
+			return NO_TYPE;
 		}
 		let map = &gs.scenario.map;
 		let (x, y) = (gs.units[unit].x, gs.units[unit].y);
 		if x < 0 || x >= map.width || y < 0 || y >= map.height {
-			return no_type;
+			return NO_TYPE;
 		}
 		let t = map.tile_at(gs, x, y);
 		let mut next = 0;
 		let mut s = Stack { next: &mut next };
-		let mut r#type = no_type;
+		let mut r#type = NO_TYPE;
 		let mut slot = s.first(gs, t);
 		while slot != -1 {
 			if let Some(other) = find_unit(gs, slot)
@@ -164,13 +164,13 @@ impl Unit {
 			{
 				let container = find_unit(gs, gs.units[other].container);
 				if let Some(container) = container
-					&& unit_has(gs, container, UnitType::army)
+					&& unit_has(gs, container, UnitType::ARMY)
 					&& container == unit
 				{
-					if r#type == no_type {
+					if r#type == NO_TYPE {
 						r#type = gs.units[other].r#type;
 					} else if r#type != gs.units[other].r#type {
-						return no_type;
+						return NO_TYPE;
 					}
 				}
 			}
@@ -182,7 +182,7 @@ impl Unit {
 	/// The army it is in, or none.
 	pub fn containing_army(gs: &mut GameState, unit: UnitRef) -> Option<UnitRef> {
 		let container = find_unit(gs, gs.units[unit].container);
-		container.filter(|&c| type_has(gs, gs.units[c].r#type, UnitType::army))
+		container.filter(|&c| type_has(gs, gs.units[c].r#type, UnitType::ARMY))
 	}
 
 	/// The id of the unit it escorts, or -1.
@@ -253,14 +253,14 @@ impl Unit {
 	pub fn may_teleport(gs: &mut GameState, unit: UnitRef) -> bool {
 		let u = &gs.units[unit];
 		u.container == -1
-			&& scenario::unit_type(gs, u.r#type).actions[UnitType::special_actions as usize]
-				& teleport_action
+			&& scenario::unit_type(gs, u.r#type).actions[UnitType::SPECIAL_ACTIONS as usize]
+				& TELEPORT_ACTION
 				!= 0
 	}
 
 	/// Whether its owner knows a tech that allows precision strikes.
 	pub fn can_precision_strike(gs: &GameState, unit: UnitRef) -> bool {
-		Player::knows_tech_with_flags(gs, gs.units[unit].owner, precision_strike_tech)
+		Player::knows_tech_with_flags(gs, gs.units[unit].owner, PRECISION_STRIKE_TECH)
 	}
 
 	/// Its move points for a turn: its type's for its owner, or an army's, the
@@ -270,7 +270,7 @@ impl Unit {
 			let u = &gs.units[unit];
 			scenario::unit_type(gs, u.r#type).max_move_points(gs, u.owner)
 		};
-		if !unit_has(gs, unit, UnitType::army) {
+		if !unit_has(gs, unit, UnitType::ARMY) {
 			return by_type();
 		}
 		let mut fewest = -1;
@@ -290,7 +290,7 @@ impl Unit {
 	/// sum of its units', with its type's bonus, and at least 1.
 	pub fn max_hit_points(gs: &GameState, unit: UnitRef) -> i32 {
 		let mut hp = -1i32;
-		if unit_has(gs, unit, UnitType::army) {
+		if unit_has(gs, unit, UnitType::ARMY) {
 			each_in_army(gs, unit, |other| {
 				let v = Unit::max_hit_points(gs, other);
 				hp = if hp == -1 {
@@ -347,8 +347,8 @@ impl Unit {
 		let (ux, uy) = (u.x, u.y);
 		let d = map.distance_sum(ux, uy, x, y);
 		let r#type = scenario::unit_type(gs, u.r#type);
-		if r#type.unit_class == UnitType::sea
-			&& (u.state == Unit::fortified || u.state == state_0f)
+		if r#type.unit_class == UnitType::SEA
+			&& (u.state == Unit::FORTIFIED || u.state == STATE_0F)
 			&& d <= 3
 		{
 			let tile = |tx: i32, ty: i32| &gs.tiles[map.tile_at(gs, tx, ty)];
@@ -362,14 +362,14 @@ impl Unit {
 			return false;
 		}
 		let of_army = Unit::army_type(gs, unit);
-		if type_has(gs, u.r#type, UnitType::radar) {
+		if type_has(gs, u.r#type, UnitType::RADAR) {
 			return true;
 		}
-		if of_army != no_type && type_has(gs, of_army, UnitType::radar) {
+		if of_army != NO_TYPE && type_has(gs, of_army, UnitType::RADAR) {
 			return true;
 		}
 		let sight = gs.tiles[map.tile_at(gs, ux, uy)].sight_mask;
-		let n = map.neighbor_index(ux, uy, x, y, sight_tiles) as u32;
+		let n = map.neighbor_index(ux, uy, x, y, SIGHT_TILES) as u32;
 		sight & 1u32 << (n & 31) != 0
 	}
 
@@ -390,13 +390,13 @@ impl Unit {
 		}
 		let detects = |v: UnitRef, ability: u32, of_army: i32| {
 			let t = gs.units[v].r#type;
-			if of_army == no_type {
+			if of_army == NO_TYPE {
 				return type_has(gs, t, ability);
 			}
 			type_has(gs, t, ability) || type_has(gs, of_army, ability)
 		};
 		let of_army = Unit::army_type(gs, unit);
-		if !detects(unit, UnitType::invisible, of_army) {
+		if !detects(unit, UnitType::INVISIBLE, of_army) {
 			return true;
 		}
 		if player == -1 {
@@ -410,7 +410,7 @@ impl Unit {
 				return true;
 			}
 		}
-		if contact_of(gs, player, owner) & Player::military_map != 0 {
+		if contact_of(gs, player, owner) & Player::MILITARY_MAP != 0 {
 			return true;
 		}
 		let map = &gs.scenario.map;
@@ -418,14 +418,14 @@ impl Unit {
 		let (mut dx, mut dy) = (0, 0);
 		let mut next = unused as i32;
 		let mut s = Stack { next: &mut next };
-		for n in 1..sight_tiles {
+		for n in 1..SIGHT_TILES {
 			neighbor_offset(n, &mut dx, &mut dy);
 			let (mut x, mut y) = (ux + dx, uy + dy);
 			let (w, h) = (map.width, map.height);
-			if map.wrap_flags & Map::wraps_x != 0 {
+			if map.wrap_flags & Map::WRAPS_X != 0 {
 				x = wrap_coord(x, w, true);
 			}
-			if map.wrap_flags & Map::wraps_y != 0 {
+			if map.wrap_flags & Map::WRAPS_Y != 0 {
 				y = wrap_coord(y, h, true);
 			}
 			if x < 0 || x >= w || y < 0 || y >= h || !map.in_bounds(x, y) {
@@ -438,7 +438,7 @@ impl Unit {
 					&& gs.units[other].owner == player
 				{
 					let its_army = Unit::army_type(gs, other);
-					if detects(other, UnitType::detects_invisible, its_army)
+					if detects(other, UnitType::DETECTS_INVISIBLE, its_army)
 						&& Unit::can_see_tile(gs, other, ux, uy)
 					{
 						return true;
@@ -456,10 +456,10 @@ impl Unit {
 	/// sum is kept as a float.
 	pub fn army_bonus(gs: &mut GameState, unit: UnitRef, defending: bool) -> i32 {
 		let mut a = Some(unit);
-		if !unit_has(gs, unit, UnitType::army) {
+		if !unit_has(gs, unit, UnitType::ARMY) {
 			let container = find_unit(gs, gs.units[unit].container);
 			match container {
-				Some(c) if unit_has(gs, c, UnitType::army) => {}
+				Some(c) if unit_has(gs, c, UnitType::ARMY) => {}
 				_ => return 0,
 			}
 			a = find_unit(gs, gs.units[unit].container);
@@ -496,7 +496,7 @@ impl Unit {
 		if count == 0 {
 			return 0;
 		}
-		ftol(f64::from(sum) * f64::from(source_literals::float_one_sixth))
+		ftol(f64::from(sum) * f64::from(source_literals::FLOAT_ONE_SIXTH))
 	}
 
 	/// The defence bonus of a fortified land unit (the rules'
@@ -508,7 +508,7 @@ impl Unit {
 			outer = a;
 		}
 		let o = &gs.units[outer];
-		if scenario::unit_type(gs, o.r#type).unit_class != UnitType::land {
+		if scenario::unit_type(gs, o.r#type).unit_class != UnitType::LAND {
 			return 0;
 		}
 		let map = &gs.scenario.map;
@@ -516,7 +516,7 @@ impl Unit {
 		if gs.tiles[t].is_water() != 0 {
 			return 0;
 		}
-		if o.state != Unit::fortified {
+		if o.state != Unit::FORTIFIED {
 			return 0;
 		}
 		if Unit::moves_left(gs, outer) <= 0 {
@@ -529,16 +529,16 @@ impl Unit {
 	pub fn moves_left(gs: &GameState, unit: UnitRef) -> i32 {
 		let used = gs.units[unit].moves_used;
 		let v = (Unit::max_move_points(gs, unit) as u32).wrapping_sub(used as u32) as i32;
-		v.clamp(0, most_moves)
+		v.clamp(0, MOST_MOVES)
 	}
 
 	/// Whether it is a great leader (ability 0x13), or an army of them.
 	pub fn is_leader(gs: &GameState, unit: UnitRef) -> bool {
 		let of_army = Unit::army_type(gs, unit);
-		if type_has(gs, gs.units[unit].r#type, UnitType::great_leader) {
+		if type_has(gs, gs.units[unit].r#type, UnitType::GREAT_LEADER) {
 			return true;
 		}
-		of_army != no_type && type_has(gs, of_army, UnitType::great_leader)
+		of_army != NO_TYPE && type_has(gs, of_army, UnitType::GREAT_LEADER)
 	}
 
 	/// Whether it is at (x, y).
@@ -548,7 +548,7 @@ impl Unit {
 
 	/// Whether a player has the military map of its owner (Player::military_map).
 	pub fn owner_on_military_map_of(gs: &mut GameState, unit: UnitRef, player: i32) -> bool {
-		contact_of(gs, player, gs.units[unit].owner) & Player::military_map != 0
+		contact_of(gs, player, gs.units[unit].owner) & Player::MILITARY_MAP != 0
 	}
 
 	/// Whether the player at the screen can still move it: a person's, not
@@ -558,7 +558,7 @@ impl Unit {
 		if gs.game.human_players & 1u32 << (player(gs, u.owner as u32).id as u32 & 31) == 0 {
 			return false;
 		}
-		if u.automated != 0 || u.state != Unit::no_orders {
+		if u.automated != 0 || u.state != Unit::NO_ORDERS {
 			return false;
 		}
 		if Unit::moves_left(gs, unit) == 0 {
@@ -572,7 +572,7 @@ impl Unit {
 	pub fn skip_turn(gs: &mut GameState, unit: UnitRef) {
 		let u = &mut gs.units[unit];
 		if u.damage > 0 && u.moves_used == 0 {
-			u.status |= rests;
+			u.status |= RESTS;
 		}
 		let max = Unit::max_move_points(gs, unit);
 		gs.units[unit].moves_used = max;
@@ -583,7 +583,7 @@ impl Unit {
 	pub fn upgrade_type(gs: &mut GameState, unit: UnitRef) -> i32 {
 		let (x, y, r#type) = (gs.units[unit].x, gs.units[unit].y, gs.units[unit].r#type);
 		let Some(city) = crate::map::map::city_at(gs, x, y) else {
-			return no_type;
+			return NO_TYPE;
 		};
 		crate::city::City::upgrade_type(gs, city, r#type)
 	}
@@ -597,19 +597,19 @@ impl UnitType {
 	pub fn max_move_points(&self, gs: &GameState, owner: i32) -> i32 {
 		let t = self;
 		let mut moves = (t.movement as u32).wrapping_mul(road_rate(gs) as u32);
-		if owner > 0 && t.unit_class == UnitType::sea {
-			if Player::count_wonders_with_flag(gs, owner, Building::plus_one_ship_movement, None)
+		if owner > 0 && t.unit_class == UnitType::SEA {
+			if Player::count_wonders_with_flag(gs, owner, Building::PLUS_ONE_SHIP_MOVEMENT, None)
 				> 0
 			{
 				moves = moves.wrapping_add(road_rate(gs) as u32);
 			}
-			if Player::count_wonders_with_flag(gs, owner, Building::plus_two_ship_movement, None)
+			if Player::count_wonders_with_flag(gs, owner, Building::PLUS_TWO_SHIP_MOVEMENT, None)
 				> 0
 			{
 				moves = moves.wrapping_add(2u32.wrapping_mul(road_rate(gs) as u32));
 			}
 			let civ = scenario::civilization(gs, race_of(gs, owner));
-			if civ.has_trait(Civilization::seafaring as i32) as u8 != 0 {
+			if civ.has_trait(Civilization::SEAFARING as i32) as u8 != 0 {
 				moves = moves.wrapping_add(road_rate(gs) as u32);
 			}
 		}

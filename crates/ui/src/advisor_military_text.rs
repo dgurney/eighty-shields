@@ -140,7 +140,7 @@ pub fn fit_text(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	}
 	cx.es
 		.temp_str
-		.append(civ3_base::literals::source::str_ellipsis);
+		.append(civ3_base::literals::source::STR_ELLIPSIS);
 }
 
 /// Whether the game's debug bits hold `bit`; a network game clears bits 2

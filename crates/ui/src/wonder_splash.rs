@@ -63,7 +63,7 @@ pub struct WonderSplash {
 }
 
 impl WonderSplash {
-	pub const size: u32 = 0x1b6c;
+	pub const SIZE: u32 = 0x1b6c;
 }
 
 impl WindowClass for WonderSplash {

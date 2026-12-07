@@ -8,9 +8,9 @@ use crate::pcx::{Surface, SurfaceOwner};
 
 /// The palette's colours that the blends go toward: the first 16 that are
 /// not the PCX's transparent blue (0, 0, 255).
-const most_colours: usize = 16;
+const MOST_COLOURS: usize = 16;
 /// The shades' tables before the blends'.
-const shades: i32 = 15;
+const SHADES: i32 = 15;
 
 /// A colour of 8-bit components in the screen's format. The original asks
 /// jgl's IsRGB565 (slot 0xb4) each time, which answers 0: RGB555.
@@ -56,11 +56,11 @@ fn fill(out: &mut [u16], table: u32, step: i32, start: impl Fn(usize) -> i32) {
 pub fn make_tables(rgb: Option<&[u8; 0x300]>) -> Vec<u16> {
 	// Without a palette (a missing PCX file) the original reads its buffer
 	// unset; it is taken to have no colours.
-	let mut colours = [Colour::default(); most_colours];
+	let mut colours = [Colour::default(); MOST_COLOURS];
 	let mut found = 0;
 	if let Some(rgb) = rgb {
 		for i in 0..0x100 {
-			if found >= most_colours {
+			if found >= MOST_COLOURS {
 				break;
 			}
 			let at = 3 * i;
@@ -81,13 +81,13 @@ pub fn make_tables(rgb: Option<&[u8; 0x300]>) -> Vec<u16> {
 			found += 1;
 		}
 	}
-	let tables = found as i32 + shades;
+	let tables = found as i32 + SHADES;
 	let mut out = vec![0u16; (tables as usize) << 15];
-	for k in 1..=shades {
+	for k in 1..=SHADES {
 		fill(&mut out, ((k - 1) as u32) << 15, 0x80 * k, |_| 0);
 	}
-	for t in shades..tables {
-		let colour = colours[(t - shades) as usize];
+	for t in SHADES..tables {
+		let colour = colours[(t - SHADES) as usize];
 		let weight = colour.index;
 		let from = [colour.r * weight, colour.g * weight, colour.b * weight];
 		fill(&mut out, (t as u32) << 15, (0x100 - weight) * 8, |i| {
@@ -117,12 +117,12 @@ pub fn shade_tables_make(
 	}
 	let palette = owner.es().palettes.insert(Palette::new());
 	let mut surface = Surface::new(owner);
-	let mut rgb = [0u8; 3 * Palette::entries as usize];
-	surface.read_pcx(owner, path, Some(palette), 0, Palette::entries, 0);
+	let mut rgb = [0u8; 3 * Palette::ENTRIES as usize];
+	surface.read_pcx(owner, path, Some(palette), 0, Palette::ENTRIES, 0);
 	let es = owner.es();
 	let jgl_palette = es.palettes[palette].jgl_palette;
 	if let Some(colours) = jgl_palette {
-		es.jgl_state.palettes[colours].get_entries(&mut rgb, 0, Palette::entries);
+		es.jgl_state.palettes[colours].get_entries(&mut rgb, 0, Palette::ENTRIES);
 	}
 	*tables_out = Some(make_tables(jgl_palette.map(|_| &rgb)));
 	surface.destruct(owner);

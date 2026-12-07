@@ -2,7 +2,7 @@
 //! release at its shutdown (0x0061dcf0): three pictures cut from
 //! jackal.pcx, read into a surface of the load's frame.
 
-use civ3_base::literals::source::str_jackal_pcx;
+use civ3_base::literals::source::STR_JACKAL_PCX;
 
 use crate::pcx::{Surface, SurfaceOwner};
 use crate::state::EngineState;
@@ -12,7 +12,7 @@ use crate::state::EngineState;
 /// with.
 pub fn text_sprites_load(owner: &mut dyn SurfaceOwner) -> u32 {
 	let mut surface = Surface::new(owner);
-	let error = surface.read_pcx(owner, str_jackal_pcx, None, 0, 0x100, 2);
+	let error = surface.read_pcx(owner, STR_JACKAL_PCX, None, 0, 0x100, 2);
 	if error != 0 {
 		surface.destruct(owner);
 		return error;

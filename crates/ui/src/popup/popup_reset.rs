@@ -19,7 +19,7 @@ use crate::radio_list::RadioListState;
 use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
 
-const owner_size_flags: u32 = ListBoxBase::fixed_height | ListBoxBase::fixed_width;
+const OWNER_SIZE_FLAGS: u32 = ListBoxBase::FIXED_HEIGHT | ListBoxBase::FIXED_WIDTH;
 
 /// The popup shown in its owner: its choices' height and spacing and its
 /// place the owner's, its choices' flags 1 and 2 set.
@@ -29,7 +29,7 @@ fn place_in_owner(cx: &mut UiCx<'_>, id: WindowId) {
 	Popup::set_choice_height(cx, id, w);
 	Popup::set_choice_spacing(cx, id, h);
 	Popup::set_position(cx, id, x, y);
-	choices_part(cx, id).flags |= owner_size_flags;
+	choices_part(cx, id).flags |= OWNER_SIZE_FLAGS;
 }
 
 /// The name list's inlined clear (NameList::clear_inline): its names
@@ -157,8 +157,8 @@ impl Popup {
 			p.text_margins[k] = margins[if k < 2 { k } else { 5 - k }];
 		}
 		p.text_flags = text_flags;
-		p.want_x = Popup::centred;
-		p.want_y = Popup::centred;
+		p.want_x = Popup::CENTRED;
+		p.want_y = Popup::CENTRED;
 		p.unknown_1f88 = 0;
 		p.x = 0;
 		p.y = 0;
@@ -206,18 +206,18 @@ impl Popup {
 	/// not shown in its owner.
 	pub fn clear_choices(cx: &mut UiCx<'_>, id: WindowId, flags: u32, bytes: i32) -> u32 {
 		Popup::reset_popup(cx, id);
-		if flags & Popup::in_owner == 0 {
+		if flags & Popup::IN_OWNER == 0 {
 			popup(cx, id).owner = None;
 		}
 		let choices = popup(cx, id).choices_id();
 		let kind = if flags & 1 != 0 {
-			PopupChoices::check_kind
+			PopupChoices::CHECK_KIND
 		} else if flags & 2 != 0 {
-			PopupChoices::list_kind
+			PopupChoices::LIST_KIND
 		} else if flags & 4 != 0 {
-			PopupChoices::text_kind
+			PopupChoices::TEXT_KIND
 		} else {
-			PopupChoices::radio_kind
+			PopupChoices::RADIO_KIND
 		};
 		cx.ui.windows.part_mut::<PopupChoices>(choices).kind = kind;
 		let arena = popup(cx, id).choices_arena.0;
@@ -264,13 +264,13 @@ impl Popup {
 		}
 		popup(cx, id).flags = flags;
 		if popup(cx, id).owner.is_none() {
-			choices_part(cx, id).flags &= !owner_size_flags;
-			Popup::set_position(cx, id, Popup::centred, Popup::centred);
+			choices_part(cx, id).flags &= !OWNER_SIZE_FLAGS;
+			Popup::set_position(cx, id, Popup::CENTRED, Popup::CENTRED);
 		} else {
 			place_in_owner(cx, id);
 		}
 		if flags & 0x1000 != 0 {
-			Popup::set_position(cx, id, Popup::centred, Popup::centred);
+			Popup::set_position(cx, id, Popup::CENTRED, Popup::CENTRED);
 		}
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
@@ -296,7 +296,7 @@ pub fn close_popups(cx: &mut UiCx<'_>, force: bool) {
 		return;
 	}
 	let close = |cx: &mut UiCx<'_>, id: WindowId| {
-		if Window::shown(cx, id) != 0 && popup(cx, id).flags & Popup::not_now != 0 {
+		if Window::shown(cx, id) != 0 && popup(cx, id).flags & Popup::NOT_NOW != 0 {
 			Popup::reset_popup(cx, id);
 		}
 	};

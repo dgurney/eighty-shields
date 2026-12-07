@@ -168,10 +168,10 @@ impl FlcHeader {
 		self.save_bytes(0, size, &mut bytes[..size as usize]);
 	}
 
-	pub const flc_magic: u16 = 0xaf12;
-	pub const civ3_creator: u32 = 0xf1f1_f2f2;
+	pub const FLC_MAGIC: u16 = 0xaf12;
+	pub const CIV3_CREATOR: u32 = 0xf1f1_f2f2;
 	/// What the decoder makes up for a file of another creator.
-	pub const made_up_58: u32 = 0x1c;
+	pub const MADE_UP_58: u32 = 0x1c;
 }
 
 /// A chunk: its bytes, with the header, and its type. A frame
@@ -203,26 +203,26 @@ impl FlcChunk {
 
 	// The chunk types the decoder knows; it skips the others.
 	/// the palette, 8 bits a channel
-	pub const color_256: u16 = 4;
+	pub const COLOR_256: u16 = 4;
 	/// lines of word packets
-	pub const delta_flc: u16 = 7;
+	pub const DELTA_FLC: u16 = 7;
 	/// the palette, 6 bits a channel, which the decoder does not scale
-	pub const color_64: u16 = 11;
+	pub const COLOR_64: u16 = 11;
 	/// lines of byte packets, which the decoder ignores
-	pub const delta_fli: u16 = 12;
+	pub const DELTA_FLI: u16 = 12;
 	/// the frame cleared
-	pub const black: u16 = 13;
+	pub const BLACK: u16 = 13;
 	/// the whole frame, run-length encoded
-	pub const byte_run: u16 = 15;
+	pub const BYTE_RUN: u16 = 15;
 	/// the whole frame, uncompressed
-	pub const fli_copy: u16 = 16;
+	pub const FLI_COPY: u16 = 16;
 	/// a frame, which holds the other chunks
-	pub const frame: u16 = 0xf1fa;
+	pub const FRAME: u16 = 0xf1fa;
 	/// Where a frame's first chunk starts.
-	pub const frame_header: u32 = 0x10;
+	pub const FRAME_HEADER: u32 = 0x10;
 	/// Where the data of the others start, but for delta_flc's, which follow
 	/// its line count.
-	pub const data: u32 = 0x06;
+	pub const DATA: u32 = 0x06;
 }
 
 /// A sprite of the engine's, 0x2c bytes, which holds one of jgl's sprites:
@@ -258,23 +258,23 @@ pub type SpriteRef = Handle<Sprite>;
 
 impl Sprite {
 	/// The size of one, as the players' caches have them in an array.
-	pub const size: u32 = 0x2c;
+	pub const SIZE: u32 = 0x2c;
 }
 
 /// The vtable slots of jgl's sprites that the decoder calls, all thiscall.
 pub mod jgl_sprite {
 	/// (): its jgl palette (Palette::jgl_get and jgl_set)
-	pub const palette: u32 = 0x14;
+	pub const PALETTE: u32 = 0x14;
 	/// (): its pixels, a byte each
-	pub const pixels: u32 = 0x20;
+	pub const PIXELS: u32 = 0x20;
 	/// (1), after the decoder has written them
-	pub const written: u32 = 0x24;
+	pub const WRITTEN: u32 = 0x24;
 	/// (): the bytes a row of its pixels takes
-	pub const pitch: u32 = 0x2c;
+	pub const PITCH: u32 = 0x2c;
 	/// ()
-	pub const width: u32 = 0x30;
+	pub const WIDTH: u32 = 0x30;
 	/// ()
-	pub const height: u32 = 0x34;
+	pub const HEIGHT: u32 = 0x34;
 }
 
 pub fn drawing_sprite(sprite: &Sprite) -> Option<JglSpriteRef> {
@@ -286,7 +286,7 @@ pub fn drawing_sprite(sprite: &Sprite) -> Option<JglSpriteRef> {
 /// engine clears its own `jgl_sprite` as it deletes the jgl sprite, as jgl's
 /// destructor clears it through the holder, so every engine sprite gives the
 /// same.
-pub const sprite_holder: SpriteHolderId = Handle::from_parts(0, 0);
+pub const SPRITE_HOLDER: SpriteHolderId = Handle::from_parts(0, 0);
 
 /// The pixels of jgl's sprite `sprite` lent to `f`, from the first, whose
 /// address its slot 0x20 gives; none where it has none.
@@ -353,13 +353,13 @@ pub struct Palette {
 pub type PaletteRef = Handle<Palette>;
 
 impl Palette {
-	pub const size: u32 = 0x58;
+	pub const SIZE: u32 = 0x58;
 	/// Its vtable's slot 0, and jgl's palette's GetRGB and SetRGB (buffer,
 	/// first, count), with three bytes an entry.
-	pub const make: u32 = 0x00;
-	pub const jgl_get: u32 = 0x10;
-	pub const jgl_set: u32 = 0x14;
-	pub const entries: u32 = 0x100;
+	pub const MAKE: u32 = 0x00;
+	pub const JGL_GET: u32 = 0x10;
+	pub const JGL_SET: u32 = 0x14;
+	pub const ENTRIES: u32 = 0x100;
 }
 
 pub fn drawing_palette(palette: &Palette) -> Option<JglPaletteRef> {
@@ -438,25 +438,25 @@ impl Flc {
 	/// open's and load's flags: keep a copy of the file rather than its view
 	/// (`copy`), and give the player a cache of each direction's first frame
 	/// (`cache`).
-	pub const copy: u32 = 4;
-	pub const cache: u32 = 2;
+	pub const COPY: u32 = 4;
+	pub const CACHE: u32 = 2;
 	/// open's palette modes: a palette of the FLC's own, or a new one added
 	/// to the engine's palette list; otherwise the one open is given.
-	pub const own_palette_mode: u32 = 1;
-	pub const from_list: u32 = 2;
+	pub const OWN_PALETTE_MODE: u32 = 1;
+	pub const FROM_LIST: u32 = 2;
 
 	// What open, load and index return.
-	pub const ok: u32 = 0;
+	pub const OK: u32 = 0;
 	/// a palette given with own_palette_mode
-	pub const has_palette: u32 = 3;
-	pub const out_of_memory: u32 = 4;
+	pub const HAS_PALETTE: u32 = 3;
+	pub const OUT_OF_MEMORY: u32 = 4;
 	/// the file did not open
-	pub const not_found: u32 = 6;
+	pub const NOT_FOUND: u32 = 6;
 	/// no file, or no data
-	pub const not_loaded: u32 = 7;
+	pub const NOT_LOADED: u32 = 7;
 	/// the magic is not FLC's
-	pub const not_flc: u32 = 0x16;
-	pub const not_8_bits: u32 = 0x17;
+	pub const NOT_FLC: u32 = 0x16;
+	pub const NOT_8_BITS: u32 = 0x17;
 }
 
 /// An item of the palette list: the palette its fill made.
@@ -473,7 +473,7 @@ pub struct PaletteListItem {
 
 impl ArenaObjectKind for PaletteListItem {
 	/// palette_item_virtual_vtable, 0x00665414
-	const CLASS: Vtable = civ3_base::vtable!(palette_item_virtual_vtable);
+	const CLASS: Vtable = civ3_base::vtable!(PALETTE_ITEM_VIRTUAL_VTABLE);
 	/// The palette list's add's item (0x004017e0).
 	const SIZE: u32 = 0x10;
 	fn objects(es: &mut EngineState) -> &mut civ3_base::Arena<Self> {

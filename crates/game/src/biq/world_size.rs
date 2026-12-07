@@ -30,10 +30,10 @@ pub struct WorldSize {
 }
 
 impl WorldSize {
-	pub const tag: u32 = fourcc(b"WSIZ");
+	pub const TAG: u32 = fourcc(b"WSIZ");
 
 	/// The count the loader expects, which it only reports an error for.
-	pub const expected_count: i32 = 5;
+	pub const EXPECTED_COUNT: i32 = 5;
 
 	/// The cities and the tech rate as one group, the unknown bytes and the
 	/// name alone, then the map's numbers as one group. Returns fseek's

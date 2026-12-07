@@ -5,7 +5,7 @@
 use civ3_engine::graphics::drawing_helpers::rect_set;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
-use civ3_game::net::message::{MessageKind, guaranteed};
+use civ3_game::net::message::{GUARANTEED, MessageKind};
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 
@@ -14,29 +14,29 @@ use crate::mp_setup_screen::MpSession;
 use crate::net::layer_state::message_send;
 use crate::net::message::read_head;
 use crate::net::messages::Message;
-use crate::net::mp_session::started;
+use crate::net::mp_session::STARTED;
 use crate::net::mp_setup;
 use crate::net::senders::make_message;
 use crate::net::setup::setup_records::local_slot;
 use crate::net::setup_messages::SaveQueryMessage;
 use crate::state::UiCx;
 
-const str_receiving_setup_message: &[u8] = b"Receiving setup message.\n";
+const STR_RECEIVING_SETUP_MESSAGE: &[u8] = b"Receiving setup message.\n";
 
 fn now() -> u32 {
 	civ3_core::timer::milliseconds()
 }
 
 // The sounds of the countdown: its first and its fifth second, and each.
-const sound_countdown_mark: u32 = 0x19;
-const sound_countdown_tick: u32 = 0x30;
+const SOUND_COUNTDOWN_MARK: u32 = 0x19;
+const SOUND_COUNTDOWN_TICK: u32 = 0x30;
 // The countdown's length, and its line at half of it.
-const countdown_ms: u32 = 10000;
-const countdown_half_ms: u32 = 5000;
+const COUNTDOWN_MS: u32 = 10000;
+const COUNTDOWN_HALF_MS: u32 = 5000;
 // How often the poll sends what is due, and how often it draws the screen.
-const send_ms: u32 = 5000;
-const redraw_period_ms: u32 = 6000;
-const redraw_half_ms: u32 = 3000;
+const SEND_MS: u32 = 5000;
+const REDRAW_PERIOD_MS: u32 = 6000;
+const REDRAW_HALF_MS: u32 = 3000;
 
 fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
 	cx.ui.windows.part::<MpSession>(id)
@@ -51,20 +51,20 @@ fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
 fn setup_kind(kind: u32) -> bool {
 	use MessageKind::*;
 	[
-		setup_player,
-		setup_game,
-		setup_countdown,
-		setup_chat,
-		setup_leave,
-		setup_save,
-		setup_ignored,
-		setup_full,
-		rules_file,
-		scenario_file,
-		setup_ready,
-		setup_records,
-		save_query,
-		save_reply,
+		SetupPlayer,
+		SetupGame,
+		SetupCountdown,
+		SetupChat,
+		SetupLeave,
+		SetupSave,
+		SetupIgnored,
+		SetupFull,
+		RulesFile,
+		ScenarioFile,
+		SetupReady,
+		SetupRecords,
+		SaveQuery,
+		SaveReply,
 	]
 	.into_iter()
 	.any(|k| k as u32 == kind)
@@ -79,7 +79,7 @@ fn log_label(cx: &mut UiCx<'_>, id: WindowId, offset: u32) {
 	s.text.chars[0] = 0;
 	s.text.append(&text);
 	let line = s.text.view().to_vec();
-	MpSession::add_line(cx, id, &line, MpSession::log_black);
+	MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
 	session_mut(cx, id).redraw = 1;
 }
 
@@ -88,7 +88,7 @@ fn log_label(cx: &mut UiCx<'_>, id: WindowId, offset: u32) {
 /// the setup; the saved game's queries; then the records to all, where they
 /// are due.
 fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
-	for k in 0..mp_player::records as usize {
+	for k in 0..mp_player::RECORDS as usize {
 		let owes = session(cx, id).owes_record[k] != 0;
 		if owes
 			|| (is_multiplayer_host(cx.gs)
@@ -107,7 +107,7 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 		MpSession::send_game_setup(cx, id, 0);
 		session_mut(cx, id).hosting = 0;
 	}
-	for k in 0..mp_player::records as usize {
+	for k in 0..mp_player::RECORDS as usize {
 		if session(cx, id).owes_save_query[k] == 0 {
 			continue;
 		}
@@ -116,7 +116,7 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 		message.path.assign(cx.ui.net.mp_setup.load_path.view());
 		message.guid = cx.gs.save_guid;
 		let body = message.body();
-		message_send(cx, k as i32, &mut message.head, &body, guaranteed);
+		message_send(cx, k as i32, &mut message.head, &body, GUARANTEED);
 		session_mut(cx, id).owes_save_query[k] = 0;
 	}
 	session_mut(cx, id).opened_at = now();
@@ -125,18 +125,18 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The countdown's end: the game starts.
 fn start(cx: &mut UiCx<'_>, id: WindowId) {
-	session_mut(cx, id).result = started;
+	session_mut(cx, id).result = STARTED;
 	let popup = crate::popup::popup::get_popup_form(cx);
 	if Window::shown(cx, popup) != 0 {
 		crate::dispatch::close(cx, popup);
 	}
 	let s = &mut cx.ui.net.mp_setup;
 	cx.gs.game.ai_patrol = s.ai_patrol as u8;
-	if s.game_type != mp_setup::hotseat && s.game_type != mp_setup::email {
+	if s.game_type != mp_setup::HOTSEAT && s.game_type != mp_setup::EMAIL {
 		cx.gs.game.is_offline_mp = 0;
 		cx.gs.game.is_pbem = 0;
 	}
-	if s.game_kind == mp_setup::tournament {
+	if s.game_kind == mp_setup::TOURNAMENT {
 		s.ocean_coverage = 4;
 	}
 	crate::dispatch::end_modal(cx, id);
@@ -146,28 +146,28 @@ fn start(cx: &mut UiCx<'_>, id: WindowId) {
 /// started after ten seconds, with a line at five and a sound each second.
 fn count_down(cx: &mut UiCx<'_>, id: WindowId) {
 	let r#type = cx.ui.net.mp_setup.game_type;
-	if r#type != mp_setup::hotseat && r#type != mp_setup::email {
-		for k in 1..=mp_player::machines {
+	if r#type != mp_setup::HOTSEAT && r#type != mp_setup::EMAIL {
+		for k in 1..=mp_player::MACHINES {
 			let r = cx.ui.net.record(k);
-			if r.kind == mp_player::remote && r.ready == 0 {
+			if r.kind == mp_player::REMOTE && r.ready == 0 {
 				let s = session_mut(cx, id);
 				s.countdown_began = !0;
 				s.countdown_seconds = -1;
 				s.counting_down = 0;
-				log_label(cx, id, labels::countdown_cancelled);
+				log_label(cx, id, labels::COUNTDOWN_CANCELLED);
 				return;
 			}
 		}
 	}
-	if now().wrapping_sub(session(cx, id).countdown_began as u32) > countdown_ms {
+	if now().wrapping_sub(session(cx, id).countdown_began as u32) > COUNTDOWN_MS {
 		start(cx, id);
 	} else {
 		let began = session(cx, id).countdown_began as u32;
-		if now().wrapping_sub(began) > countdown_half_ms
+		if now().wrapping_sub(began) > COUNTDOWN_HALF_MS
 			&& (session(cx, id).last_poll as u32).wrapping_sub(began) as i32
-				<= countdown_half_ms as i32
+				<= COUNTDOWN_HALF_MS as i32
 		{
-			log_label(cx, id, labels::begins_in_5);
+			log_label(cx, id, labels::BEGINS_IN_5);
 		}
 	}
 	let began = session(cx, id).countdown_began as u32;
@@ -175,9 +175,9 @@ fn count_down(cx: &mut UiCx<'_>, id: WindowId) {
 		let seconds = now().wrapping_sub(session(cx, id).countdown_began as u32) / 1000;
 		session_mut(cx, id).countdown_seconds = seconds as i32;
 		if seconds == 0 || seconds == 5 {
-			civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), sound_countdown_mark);
+			civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), SOUND_COUNTDOWN_MARK);
 		}
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), sound_countdown_tick);
+		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), SOUND_COUNTDOWN_TICK);
 	}
 }
 
@@ -203,7 +203,7 @@ impl MpSession {
 		}
 		// The widgets of the slots from 2 that a machine holds, shown again
 		// on the host.
-		for k in 2..=mp_player::machines {
+		for k in 2..=mp_player::MACHINES {
 			let widget = session(cx, id).slot_widget(k);
 			if cx.ui.net.record(k).id == 0
 				|| Window::shown(cx, widget) != 0
@@ -216,10 +216,10 @@ impl MpSession {
 		}
 		// The screen drawn as the clock passes each half of six seconds.
 		let last_check = cx.ui.net.mp_session_poll_ticks;
-		if (now() % redraw_period_ms < redraw_half_ms
-			&& last_check % redraw_period_ms >= redraw_half_ms)
-			|| (now() % redraw_period_ms > redraw_half_ms
-				&& last_check % redraw_period_ms <= redraw_half_ms)
+		if (now() % REDRAW_PERIOD_MS < REDRAW_HALF_MS
+			&& last_check % REDRAW_PERIOD_MS >= REDRAW_HALF_MS)
+			|| (now() % REDRAW_PERIOD_MS > REDRAW_HALF_MS
+				&& last_check % REDRAW_PERIOD_MS <= REDRAW_HALF_MS)
 		{
 			session_mut(cx, id).redraw = 1;
 		}
@@ -228,7 +228,7 @@ impl MpSession {
 			session_mut(cx, id).redraw = 0;
 			crate::dispatch::refresh(cx, id);
 		}
-		if now().wrapping_sub(session(cx, id).opened_at) > send_ms {
+		if now().wrapping_sub(session(cx, id).opened_at) > SEND_MS {
 			send_due(cx, id);
 		}
 		if local_slot(cx) > 0 {
@@ -242,7 +242,7 @@ impl MpSession {
 			crate::net::layer_state::message_next(cx, 0);
 			MpSession::handle(cx, id, &m);
 			crate::net::layer::give_back(cx, &m);
-			civ3_core::process::debug_output(str_receiving_setup_message);
+			civ3_core::process::debug_output(STR_RECEIVING_SETUP_MESSAGE);
 		}
 		if session(cx, id).counting_down != 0 {
 			count_down(cx, id);

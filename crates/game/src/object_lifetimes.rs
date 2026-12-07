@@ -20,7 +20,7 @@ use civ3_base::raw::Raw;
 use civ3_base::{Handle, record_code, vtable};
 
 use crate::city::{
-	Citizen, CitizenRef, City, CityBuildings, CityPopulation, CityRef, city_population_block,
+	CITY_POPULATION_BLOCK, Citizen, CitizenRef, City, CityBuildings, CityPopulation, CityRef,
 };
 use crate::engine::dataio::{BlockBound, BlockOwner, DataIO, DataIOBase};
 use crate::engine::saved_fields::write_saved_record;
@@ -30,15 +30,15 @@ use crate::id_list::{
 	UnitList, VictoryLocationIdList,
 };
 use crate::list_classes::{
-	NodeStore, list_item_vtable, player_hash_base_vtable, tile_units_vtable,
+	LIST_ITEM_VTABLE, NodeStore, PLAYER_HASH_BASE_VTABLE, TILE_UNITS_VTABLE,
 };
 use crate::player::{
-	Culture, Espionage, Player, PlayerHash, TripleList, TripleNode, TripleNodeRef, espionage_block,
+	Culture, ESPIONAGE_BLOCK, Espionage, Player, PlayerHash, TripleList, TripleNode, TripleNodeRef,
 };
 use crate::state::{Cx, GameState};
 use crate::unit::{TileUnits, Unit, UnitRef};
 
-const str_espn: &[u8] = b"Espn";
+const STR_ESPN: &[u8] = b"Espn";
 
 // ------------------------------------------------------------------ places
 
@@ -78,7 +78,7 @@ pub fn member_place(place: BlockBound, offset: u32) -> BlockBound {
 pub fn player_place(player: i32) -> BlockBound {
 	let size = <Player as layout::OriginalLayout>::LAYOUT.size;
 	global_place(
-		civ3_base::symbols::globals::players.wrapping_add((player as u32).wrapping_mul(size)),
+		civ3_base::symbols::globals::PLAYERS.wrapping_add((player as u32).wrapping_mul(size)),
 	)
 }
 
@@ -134,7 +134,7 @@ pub fn construct_dataio(io: &mut DataIOBase) {
 
 /// The DataIO's destructor: the base's vtable back.
 pub fn destruct_dataio(io: &mut DataIOBase) {
-	io.vtable = vtable!(dataio_vtable);
+	io.vtable = vtable!(DATAIO_VTABLE);
 }
 
 // ------------------------------------------------- saves and heap blocks
@@ -165,7 +165,7 @@ pub fn save_block(bytes: &[u8], at: u32, n: u32) -> Vec<u8> {
 }
 
 /// The heap's limit, past which malloc refuses a request (0x0064a0be).
-pub const heap_limit: u64 = 0xffff_ffe0;
+pub const HEAP_LIMIT: u64 = 0xffff_ffe0;
 
 /// A block from operator new of `count` elements of `size` bytes each, its
 /// elements zero; none where the request is past the heap's limit. The
@@ -173,7 +173,7 @@ pub const heap_limit: u64 = 0xffff_ffe0;
 /// large for it and gives a block too small for them.
 pub fn heap_array<T: Default + Clone>(count: u32, size: u32) -> Option<Vec<T>> {
 	let bytes = u64::from(count) * u64::from(size);
-	if bytes > heap_limit {
+	if bytes > HEAP_LIMIT {
 		return None;
 	}
 	Some(vec![T::default(); count as usize])
@@ -224,7 +224,7 @@ impl Citizen {
 	/// DataIO's), and with bit 0 the citizen freed.
 	pub fn delete_this(gs: &mut GameState, citizen: CitizenRef, flags: u32) {
 		let c = &mut gs.citizens[citizen];
-		c.list_item.vtable = list_item_vtable;
+		c.list_item.vtable = LIST_ITEM_VTABLE;
 		destruct_dataio(&mut c.io);
 		if flags & 1 != 0 {
 			gs.citizens.remove(citizen);
@@ -267,7 +267,7 @@ impl CityPopulation {
 			&mut io,
 			population_place(city),
 			&*p,
-			&city_population_block,
+			&CITY_POPULATION_BLOCK,
 			bytes,
 		);
 		p.io = io;
@@ -277,7 +277,7 @@ impl CityPopulation {
 	/// Its record's size: the block set to the two dwords at 0x1c first.
 	pub fn record_size(gs: &mut GameState, city: CityRef) -> u32 {
 		let p = &mut gs.cities[city].population;
-		set_block_at(&mut p.io, population_place(city), &city_population_block);
+		set_block_at(&mut p.io, population_place(city), &CITY_POPULATION_BLOCK);
 		p.io.block_record_size()
 	}
 }
@@ -319,7 +319,7 @@ impl TileUnits {
 	/// start sets it to -1.
 	pub fn new() -> Self {
 		TileUnits {
-			vtable: tile_units_vtable,
+			vtable: TILE_UNITS_VTABLE,
 			slots: None,
 			free_head: -1,
 			free_count: 0,
@@ -377,7 +377,7 @@ pub fn tile_units_destroy(gs: &mut GameState) {
 
 /// The players' array, each element's destructor from the last.
 pub fn players_destroy(gs: &mut GameState) {
-	for k in (0..Player::count as usize).rev() {
+	for k in (0..Player::COUNT as usize).rev() {
 		gs.players[k].destruct_base();
 	}
 }
@@ -433,7 +433,7 @@ impl PlayerHash {
 	/// and the mask of the first 32.
 	pub fn new_base() -> Self {
 		PlayerHash {
-			vtable: player_hash_base_vtable,
+			vtable: PLAYER_HASH_BASE_VTABLE,
 			count: 0,
 			bucket_count: 0,
 			buckets: None,
@@ -444,7 +444,7 @@ impl PlayerHash {
 	/// Its buckets freed, with the base's vtable (the table's destructor
 	/// leaves it the base's).
 	pub fn destruct_base(&mut self) {
-		self.vtable = player_hash_base_vtable;
+		self.vtable = PLAYER_HASH_BASE_VTABLE;
 		self.buckets = None;
 	}
 
@@ -512,11 +512,11 @@ impl Espionage {
 			io: DataIOBase::new(),
 			..Espionage::default()
 		};
-		e.io.vtable = vtable!(espionage_base_vtable);
+		e.io.vtable = vtable!(ESPIONAGE_BASE_VTABLE);
 		e.owner = -1;
 		e.kind = kind;
-		e.io.fourcc = record_code(str_espn, true);
-		set_block_at(&mut e.io, place, &espionage_block);
+		e.io.fourcc = record_code(STR_ESPN, true);
+		set_block_at(&mut e.io, place, &ESPIONAGE_BLOCK);
 		e
 	}
 
@@ -528,13 +528,13 @@ impl Espionage {
 
 	pub fn new_spy(place: BlockBound) -> Self {
 		let mut e = Espionage::new(2, place);
-		e.io.vtable = vtable!(espionage_vtable_2);
+		e.io.vtable = vtable!(ESPIONAGE_VTABLE_2);
 		e
 	}
 
 	pub fn new_diplomat(place: BlockBound) -> Self {
 		let mut e = Espionage::new(1, place);
-		e.io.vtable = vtable!(espionage_vtable_1);
+		e.io.vtable = vtable!(ESPIONAGE_VTABLE_1);
 		e
 	}
 }
@@ -633,10 +633,10 @@ impl Player {
 			p.spaceship_parts = heap_array(parts as u32, 2);
 		}
 		if goods != 0 {
-			let entries = u64::from(goods as u32) * u64::from(Player::count);
+			let entries = u64::from(goods as u32) * u64::from(Player::COUNT);
 			let bytes = entries * 3;
 			let mut trades: Option<Vec<u8>> =
-				(bytes <= heap_limit).then(|| vec![0; bytes as usize]);
+				(bytes <= HEAP_LIMIT).then(|| vec![0; bytes as usize]);
 			if let Some(trade) = trades.as_mut()
 				&& ((entries as u32).wrapping_sub(1) as i32) >= 0
 			{
@@ -688,7 +688,7 @@ impl Player {
 		// Each good's three bytes for each player, the bytes as the
 		// original's loop goes through them all.
 		let goods = count(goods);
-		fill(&mut p.unknown_1614, goods * u64::from(Player::count) * 3, 0);
+		fill(&mut p.unknown_1614, goods * u64::from(Player::COUNT) * 3, 0);
 		fill(&mut p.spare_resources, goods, 0);
 	}
 
@@ -741,8 +741,8 @@ impl City {
 	fn destruct_base(cx: &mut Cx<'_>, city: CityRef) {
 		{
 			let c = &mut cx.gs.cities[city];
-			c.io.vtable = vtable!(city_base_vtable);
-			c.item_vtable = crate::list_classes::city_base_item_vtable;
+			c.io.vtable = vtable!(CITY_BASE_VTABLE);
+			c.item_vtable = crate::list_classes::CITY_BASE_ITEM_VTABLE;
 		}
 		let Cx { gs, es, .. } = cx;
 		gs.cities[city].animation.destruct(es);
@@ -758,7 +758,7 @@ impl City {
 		CitizensList::destruct(cx, city);
 		let c = &mut cx.gs.cities[city];
 		c.buildings.destruct();
-		c.item_vtable = list_item_vtable;
+		c.item_vtable = LIST_ITEM_VTABLE;
 		destruct_dataio(&mut c.io);
 	}
 }

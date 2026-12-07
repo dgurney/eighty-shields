@@ -2,7 +2,7 @@
 //! conditions (`crate::victory_status`).
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::literals::source::{float_100, str_close_paren, str_open_paren};
+use civ3_base::literals::source::{FLOAT_100, STR_CLOSE_PAREN, STR_OPEN_PAREN};
 use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
 use civ3_engine::drawing::DrawingFontRef;
@@ -18,17 +18,17 @@ use crate::engine::form::{Form, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::screens::victory_status::count_kings;
-use crate::source_literals::str_number;
+use crate::source_literals::STR_NUMBER;
 use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 use crate::victory_status_text::*;
 
 mod source_literals {
-	pub const str_city_of_civ: &[u8] = b"%s(%s)";
+	pub const STR_CITY_OF_CIV: &[u8] = b"%s(%s)";
 }
 
 /// The colour of the text, black, with no shadow (Surface::set_style0's).
-const black: u32 = 0x8000_0000;
+const BLACK: u32 = 0x8000_0000;
 
 /// The background's place: the screen's middle less the art's, each
 /// halved on its own as the drawings do (the set-up halves the
@@ -55,14 +55,14 @@ fn screen_player(cx: &UiCx<'_>) -> i32 {
 /// rival, so those trailing bytes are read the same way. The bit test uses
 /// only the low five bits of each original dword.
 fn rival_player_bit(cx: &UiCx<'_>, k: i32) -> i32 {
-	if k < Player::count as i32 {
+	if k < Player::COUNT as i32 {
 		return cx.gs.players[k as usize].id;
 	}
 	let g = cx
 		.ui
 		.windows
 		.part::<crate::governor::Governor>(cx.ui.governor.id);
-	match k - Player::count as i32 {
+	match k - Player::COUNT as i32 {
 		0 => i32::from(cx.gs.saved_search_folder.data()[0x14]),
 		1 => i32::from(g.texts[6].data()[0xa4]),
 		2 => {
@@ -93,7 +93,7 @@ fn rival(cx: &UiCx<'_>, k: i32, mine: i32) -> bool {
 	if !player_in_game(cx.gs, rival_player_bit(cx, k)) || k == mine || k == sp {
 		return false;
 	}
-	k >= alliance_base as i32 || cx.gs.players[sp as usize].contact[k as usize] & 1 != 0
+	k >= ALLIANCE_BASE as i32 || cx.gs.players[sp as usize].contact[k as usize] & 1 != 0
 }
 
 /// The texts of a row, on the screen's surface, each with its length.
@@ -204,14 +204,14 @@ fn label_plain(cx: &mut UiCx<'_>, id: WindowId, offset: u32, x: i32, y: i32) {
 
 /// A number, sprintf's "%d", at the right.
 fn number(cx: &mut UiCx<'_>, id: WindowId, v: i32, x: i32, y: i32) {
-	let text = sprintf(str_number, &[Arg::Int(v as u32)]);
+	let text = sprintf(STR_NUMBER, &[Arg::Int(v as u32)]);
 	right(cx, id, &text, x, y);
 }
 
 /// An entry's name: its alliance's (from 32) or its player's.
 fn entry_name(cx: &mut UiCx<'_>, k: i32) -> Vec<u8> {
-	if k >= alliance_base as i32 {
-		return alliance_name(cx, k - alliance_base as i32);
+	if k >= ALLIANCE_BASE as i32 {
+		return alliance_name(cx, k - ALLIANCE_BASE as i32);
 	}
 	Player::civ_formal_name(&mut cx.rules(), k)
 }
@@ -229,7 +229,7 @@ fn rival_columns(cx: &mut UiCx<'_>, id: WindowId, values: &[i32], best: i32, y: 
 /// The percentage of `part` in `whole` (a float of the count): the
 /// quotient times 100.0f, truncated.
 fn percent(part: i32, whole: f32) -> i32 {
-	let v = (f64::from(part) / f64::from(whole)) * f64::from(float_100);
+	let v = (f64::from(part) / f64::from(whole)) * f64::from(FLOAT_100);
 	ftol(v)
 }
 
@@ -238,7 +238,7 @@ fn percent(part: i32, whole: f32) -> i32 {
 /// edited save, has none, where the original counts it past its frame's
 /// arrays.
 fn entry(owner: usize) -> Option<usize> {
-	(owner < entry_count).then_some(owner)
+	(owner < ENTRY_COUNT).then_some(owner)
 }
 
 impl VictoryStatus {
@@ -259,7 +259,7 @@ impl VictoryStatus {
 		*mine = -1;
 		*best = -1;
 		if alliances && alliances_win(cx) {
-			for p in 1..Player::count as i32 {
+			for p in 1..Player::COUNT as i32 {
 				let pl = &cx.gs.players[p as usize];
 				if !player_in_game(cx.gs, pl.id) {
 					continue;
@@ -267,9 +267,9 @@ impl VictoryStatus {
 				let a = alliance_of(cx, pl.race);
 				if a != 0 {
 					if p == sp {
-						*mine = a + alliance_base as i32;
+						*mine = a + ALLIANCE_BASE as i32;
 					}
-					let to = (a as u32 + alliance_base as u32) as usize;
+					let to = (a as u32 + ALLIANCE_BASE as u32) as usize;
 					values[to] += values[p as usize];
 					values[p as usize] = -1;
 				} else if p == sp {
@@ -279,7 +279,7 @@ impl VictoryStatus {
 		} else {
 			*mine = sp;
 		}
-		for k in 1..entry_count as i32 {
+		for k in 1..ENTRY_COUNT as i32 {
 			if !rival(cx, k, *mine) {
 				continue;
 			}
@@ -303,15 +303,15 @@ impl VictoryStatus {
 	) {
 		let _ = top;
 		let sp = screen_player(cx);
-		let mut people = [0i32; entry_count];
-		let mut land = [0i32; entry_count];
+		let mut people = [0i32; ENTRY_COUNT];
+		let mut land = [0i32; ENTRY_COUNT];
 		let (mut all_people, mut all_land, mut mine) = (0, 0, 0);
 		let alliances = alliances_win(cx);
 		// The land of each territory, a lake counting as land.
 		let map = &cx.gs.scenario.map;
 		for t in 0..i32::from(map.tile_count) {
 			let tile = &cx.gs.tiles[map.tile(cx.gs, t)];
-			if tile.is_water() != 0 && tile.terrain_type() != lake {
+			if tile.is_water() != 0 && tile.terrain_type() != LAKE {
 				continue;
 			}
 			let owner = usize::from(tile.get_territory());
@@ -333,7 +333,7 @@ impl VictoryStatus {
 			k += 1;
 		}
 		if alliances {
-			for p in 0..Player::count as usize {
+			for p in 0..Player::COUNT as usize {
 				let pl = &cx.gs.players[p];
 				if p == 0 || !player_in_game(cx.gs, pl.id) {
 					people[p] = -1;
@@ -347,7 +347,7 @@ impl VictoryStatus {
 					}
 					continue;
 				}
-				let to = a as usize + alliance_base;
+				let to = a as usize + ALLIANCE_BASE;
 				if p as i32 == sp {
 					mine = to as i32;
 				}
@@ -360,7 +360,7 @@ impl VictoryStatus {
 			mine = sp;
 		}
 		let (mut most_people, mut most_land) = (-1i32, -1i32);
-		for k in 1..entry_count as i32 {
+		for k in 1..ENTRY_COUNT as i32 {
 			if !rival(cx, k, mine) {
 				continue;
 			}
@@ -374,7 +374,7 @@ impl VictoryStatus {
 		}
 
 		let label_font = screen(cx, id).label_font;
-		label_at(cx, id, label_font, label::domination, left + 0xa7, *y);
+		label_at(cx, id, label_font, label::DOMINATION, left + 0xa7, *y);
 		*y += line;
 		// Each row: its label, the game's percentage to win, the screen
 		// player's own, and the leading rival's.
@@ -383,7 +383,7 @@ impl VictoryStatus {
 		           what: u32,
 		           own: u32,
 		           condition: usize,
-		           counts: &[i32; entry_count],
+		           counts: &[i32; ENTRY_COUNT],
 		           total: i32,
 		           most: i32| {
 			label_plain(cx, id, what, left + 0xb1, y);
@@ -414,9 +414,9 @@ impl VictoryStatus {
 		row(
 			cx,
 			*y,
-			label::world_area,
-			label::own_area,
-			domination_land,
+			label::WORLD_AREA,
+			label::OWN_AREA,
+			DOMINATION_LAND,
 			&land,
 			all_land,
 			most_land,
@@ -425,9 +425,9 @@ impl VictoryStatus {
 		row(
 			cx,
 			*y,
-			label::world_population,
-			label::own_population,
-			domination_population,
+			label::WORLD_POPULATION,
+			label::OWN_POPULATION,
+			DOMINATION_POPULATION,
 			&people,
 			all_people,
 			most_people,
@@ -447,7 +447,7 @@ impl VictoryStatus {
 		let _ = top;
 		let sp = screen_player(cx);
 		let alliances = alliances_win(cx);
-		let mut culture = [0i32; entry_count];
+		let mut culture = [0i32; ENTRY_COUNT];
 		// The screen player's city of the most culture, and its rivals' that
 		// it has met: the first of the list where every one has none. A city
 		// whose owner is past the players, from an edited save, has none of
@@ -482,7 +482,7 @@ impl VictoryStatus {
 		// The civilizations' culture, an alliance's its members' summed; the
 		// screen player's entry even where it is out of the game.
 		let mut mine = 0;
-		for p in 1..Player::count as i32 {
+		for p in 1..Player::COUNT as i32 {
 			let pl = &cx.gs.players[p as usize];
 			if !player_in_game(cx.gs, pl.id) && p != sp {
 				continue;
@@ -500,13 +500,13 @@ impl VictoryStatus {
 				culture[p as usize] = total;
 				continue;
 			}
-			culture[a as usize + alliance_base] += total;
+			culture[a as usize + ALLIANCE_BASE] += total;
 			if p == sp {
-				mine = a + alliance_base as i32;
+				mine = a + ALLIANCE_BASE as i32;
 			}
 		}
 		let mut best = -1i32;
-		for k in 1..entry_count as i32 {
+		for k in 1..ENTRY_COUNT as i32 {
 			if !rival(cx, k, mine) {
 				continue;
 			}
@@ -517,10 +517,10 @@ impl VictoryStatus {
 		}
 
 		let label_font = screen(cx, id).label_font;
-		label_at(cx, id, label_font, label::cultural, left + 0xa7, *y);
+		label_at(cx, id, label_font, label::CULTURAL, left + 0xa7, *y);
 		*y += line;
-		label_plain(cx, id, label::one_city, left + 0xb1, *y);
-		let to_win = cx.gs.game.unknown_340[city_culture_to_win];
+		label_plain(cx, id, label::ONE_CITY, left + 0xb1, *y);
+		let to_win = cx.gs.game.unknown_340[CITY_CULTURE_TO_WIN];
 		number(cx, id, to_win, left + 0x1a6, *y);
 		if let Some(city) = own_city {
 			let name = cx.gs.cities[city].name.view().to_vec();
@@ -532,7 +532,7 @@ impl VictoryStatus {
 			let (name, owner) = (c.name.view().to_vec(), i32::from(c.owner));
 			let civ = Player::civ_formal_name(&mut cx.rules(), owner);
 			let text = sprintf(
-				source_literals::str_city_of_civ,
+				source_literals::STR_CITY_OF_CIV,
 				&[Arg::Text(Some(&name)), Arg::Text(Some(&civ))],
 			);
 			// The original's buffer is 0x100 bytes, which a city's name and a
@@ -541,10 +541,10 @@ impl VictoryStatus {
 			number(cx, id, rival_most, left + 0x3a4, *y);
 		}
 		*y += line;
-		label_plain(cx, id, label::entire_civilization, left + 0xb1, *y);
+		label_plain(cx, id, label::ENTIRE_CIVILIZATION, left + 0xb1, *y);
 		let to_win = civ3_game::game::Game::culture_to_win(cx.gs);
 		number(cx, id, to_win, left + 0x1a6, *y);
-		label_plain(cx, id, label::entire_civilization, left + 0x1c4, *y);
+		label_plain(cx, id, label::ENTIRE_CIVILIZATION, left + 0x1c4, *y);
 		number(cx, id, culture[mine as usize], left + 0x29b, *y);
 		if best > 0 {
 			let name = entry_name(cx, best);
@@ -561,7 +561,7 @@ impl VictoryStatus {
 		let at = SurfaceAt::Form(id);
 		let bar = screen(cx, id).scroll_bar.id;
 		let scrolls = cx.ui.victory_status_scrolls != 0;
-		if screen(cx, id).page == VictoryStatus::status {
+		if screen(cx, id).page == VictoryStatus::STATUS {
 			if scrolls {
 				dispatch::close(cx, bar);
 			}
@@ -580,10 +580,10 @@ impl VictoryStatus {
 		let top = centred(cx.gs.scenario.screen_height, art_height);
 		draw_sprite(cx, art.0, at, left as u32, top as u32, None);
 		let title_font = screen(cx, id).title_font;
-		if let Some(t) = label_text(cx, label::histograph) {
+		if let Some(t) = label_text(cx, label::HISTOGRAPH) {
 			centred_in(cx, id, title_font, &t, left + 0x8e, top + 0x15, 0x258);
 		}
-		if let Some(t) = label_text(cx, label::histograph_score) {
+		if let Some(t) = label_text(cx, label::HISTOGRAPH_SCORE) {
 			Surface::draw_text_centered_at_with_font(
 				cx,
 				at,
@@ -614,7 +614,7 @@ impl VictoryStatus {
 		let width_of =
 			|cx: &mut UiCx<'_>, name: &[u8]| Surface::text_width(cx, at, Some(name)) as i32;
 		let (mut widths, mut count) = (0, 0);
-		for k in 0..Player::count as i32 {
+		for k in 0..Player::COUNT as i32 {
 			if !shown(cx, id, k) || cx.gs.history.players & civ3_base::x86::bit(k) == 0 {
 				continue;
 			}
@@ -635,7 +635,7 @@ impl VictoryStatus {
 			5
 		};
 		let (mut x, mut y) = (0x96, 0x50);
-		for k in 0..Player::count as i32 {
+		for k in 0..Player::COUNT as i32 {
 			if !shown(cx, id, k) || cx.gs.history.players & civ3_base::x86::bit(k) == 0 {
 				continue;
 			}
@@ -668,13 +668,13 @@ impl VictoryStatus {
 			plain(cx, id, &name, x + left + 3, y + top + 3);
 			x += gap + r#box;
 		}
-		at.get(cx).set_style0(black, !0, 2, 2);
-		if screen(cx, id).page == VictoryStatus::victory_points {
+		at.get(cx).set_style0(BLACK, !0, 2, 2);
+		if screen(cx, id).page == VictoryStatus::VICTORY_POINTS {
 			VictoryStatus::draw_points_side(cx, id);
 		} else {
 			VictoryStatus::draw_side(cx, id);
 		}
-		label_plain(cx, id, label::show, left + 0x96, top + 0x2a2);
+		label_plain(cx, id, label::SHOW, left + 0x96, top + 0x2a2);
 		if Window::shown(cx, bar) != 0 {
 			dispatch::refresh(cx, bar);
 		}
@@ -686,7 +686,7 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 	let at = SurfaceAt::Form(id);
 	let mut best = 0;
 	let mut mine = 0;
-	let mut values = [0i32; entry_count];
+	let mut values = [0i32; ENTRY_COUNT];
 	let sp = screen_player(cx);
 	let alliances = alliances_win(cx);
 	let own_race = cx.gs.players[sp as usize].race;
@@ -707,54 +707,54 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		(s.label_font, s.title_font, s.heading_font, s.text_font)
 	};
 	draw_sprite(cx, art.0, at, left as u32, top as u32, None);
-	if let Some(t) = label_text(cx, label::title) {
+	if let Some(t) = label_text(cx, label::TITLE) {
 		centred_in(cx, id, title_font, &t, left + 0x8e, top + 0x15, 0x258);
 	}
-	at.get(cx).set_style0(black, !0, 2, 2);
+	at.get(cx).set_style0(BLACK, !0, 2, 2);
 	crate::advisor_text::set_font(cx, at, text_font);
 	let line = Surface::line_height(cx, at) as i32;
 
 	// The header: the columns' titles, and the screen player's civilization
 	// (with its alliance where the alliances win together).
 	let mut at_y = top + 0x82;
-	label_at(cx, id, label_font, label::condition, left + 0xa7, at_y);
-	if let Some(t) = label_text(cx, label::to_win) {
+	label_at(cx, id, label_font, label::CONDITION, left + 0xa7, at_y);
+	if let Some(t) = label_text(cx, label::TO_WIN) {
 		right_with(cx, id, label_font, &t, left + 0x1a6, at_y);
 	}
 	let mut header = Player::civ_formal_name(&mut cx.rules(), sp);
 	if alliances && own_alliance != 0 {
-		header.extend_from_slice(str_open_paren.get());
+		header.extend_from_slice(STR_OPEN_PAREN.get());
 		header.extend_from_slice(&alliance_name(cx, own_alliance));
-		header.extend_from_slice(str_close_paren.get());
+		header.extend_from_slice(STR_CLOSE_PAREN.get());
 	}
 	centred_in(cx, id, label_font, &header, left + 0x1c4, at_y, 0xd7);
-	if let Some(t) = label_text(cx, label::rivals) {
+	if let Some(t) = label_text(cx, label::RIVALS) {
 		centred_in(cx, id, label_font, &t, left + 0x2b9, at_y, 0xeb);
 	}
 	at_y += line;
-	label_at(cx, id, heading_font, label::top_rival, left + 0x2b9, at_y);
+	label_at(cx, id, heading_font, label::TOP_RIVAL, left + 0x2b9, at_y);
 	at_y += line;
 	let mut y = at_y;
 
 	let flags = cx.gs.game.flags;
-	if flags & allows_domination != 0 {
+	if flags & ALLOWS_DOMINATION != 0 {
 		VictoryStatus::draw_domination(cx, id, &mut y, line, left, top);
 	}
-	if flags & allows_culture != 0 {
+	if flags & ALLOWS_CULTURE != 0 {
 		VictoryStatus::draw_culture(cx, id, &mut y, line, left, top);
 	}
 	at_y = y;
 	// Each player's value of a victory into `values`, by `of` for those in
 	// the game, from player `first`; then the leaders.
 	let fill = |cx: &mut UiCx<'_>,
-	            values: &mut [i32; entry_count],
+	            values: &mut [i32; ENTRY_COUNT],
 	            mine: &mut i32,
 	            best: &mut i32,
 	            first: i32,
 	            of: &dyn Fn(&mut UiCx<'_>, i32) -> i32,
 	            with_alliances: bool| {
 		values.fill(0);
-		for p in first..Player::count as i32 {
+		for p in first..Player::COUNT as i32 {
 			if player_in_game(cx.gs, cx.gs.players[p as usize].id) {
 				values[p as usize] = of(cx, p);
 			}
@@ -764,13 +764,13 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 	// The screen player's value: none where it has no entry (-1, out of the
 	// game while the alliances win together), where the original reads out
 	// of bounds below the values array.
-	let own_value = |values: &[i32; entry_count], mine: i32| {
+	let own_value = |values: &[i32; ENTRY_COUNT], mine: i32| {
 		if mine < 0 { 0 } else { values[mine as usize] }
 	};
 	// A victory's row: its name, the condition's label and value, the
 	// screen player's label and value, and the leading rival's.
 	let row = |cx: &mut UiCx<'_>,
-	           values: &[i32; entry_count],
+	           values: &[i32; ENTRY_COUNT],
 	           mine: i32,
 	           best: i32,
 	           at_y: i32,
@@ -786,7 +786,7 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		rival_columns(cx, id, values, best, at_y, left);
 	};
 
-	if flags & point_games == 0 {
+	if flags & POINT_GAMES == 0 {
 		fill(
 			cx,
 			&mut values,
@@ -796,9 +796,9 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 			&|cx, p| ftol(f64::from(cx.gs.players[p as usize].score.get())),
 			true,
 		);
-		label_at(cx, id, label_font, label::score_row, left + 0xa7, at_y);
-		label_right(cx, id, label::tie_breaker, left + 0x1a6, at_y);
-		label_plain(cx, id, label::current_score, left + 0x1c4, at_y);
+		label_at(cx, id, label_font, label::SCORE_ROW, left + 0xa7, at_y);
+		label_right(cx, id, label::TIE_BREAKER, left + 0x1a6, at_y);
+		label_plain(cx, id, label::CURRENT_SCORE, left + 0x1c4, at_y);
 		number(cx, id, own_value(&values, mine), left + 0x29b, at_y);
 		rival_columns(cx, id, &values, best, at_y, left);
 	} else {
@@ -818,15 +818,15 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 			mine,
 			best,
 			at_y,
-			label::points_row,
-			label::limit,
+			label::POINTS_ROW,
+			label::LIMIT,
 			limit,
-			label::current_points,
+			label::CURRENT_POINTS,
 		);
 	}
 	at_y += 2 * line;
 
-	if flags & allows_space_race != 0 {
+	if flags & ALLOWS_SPACE_RACE != 0 {
 		let parts = cx.gs.scenario.rules.spaceship_part_count;
 		fill(
 			cx,
@@ -862,26 +862,26 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 			mine,
 			best,
 			at_y,
-			label::space_race,
-			label::parts_built,
+			label::SPACE_RACE,
+			label::PARTS_BUILT,
 			parts,
-			label::parts_built,
+			label::PARTS_BUILT,
 		);
 		at_y += 2 * line;
 	}
 
-	if flags & allows_diplomatic != 0 {
-		label_at(cx, id, label_font, label::diplomatic, left + 0xa7, at_y);
-		label_right(cx, id, label::elected, left + 0x1a6, at_y);
-		label_plain(cx, id, label::united_nations_built_by, left + 0x2b9, at_y);
+	if flags & ALLOWS_DIPLOMATIC != 0 {
+		label_at(cx, id, label_font, label::DIPLOMATIC, left + 0xa7, at_y);
+		label_right(cx, id, label::ELECTED, left + 0x1a6, at_y);
+		label_plain(cx, id, label::UNITED_NATIONS_BUILT_BY, left + 0x2b9, at_y);
 		// The first player in the game with the United Nations, or no one.
 		best = -1;
 		let mut name = None;
-		for p in 1..Player::count as i32 {
+		for p in 1..Player::COUNT as i32 {
 			if !player_in_game(cx.gs, cx.gs.players[p as usize].id) {
 				continue;
 			}
-			if Player::count_wonders_with_flag(cx.gs, p, united_nations, None) == 0 {
+			if Player::count_wonders_with_flag(cx.gs, p, UNITED_NATIONS, None) == 0 {
 				continue;
 			}
 			best = p;
@@ -889,7 +889,7 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 			break;
 		}
 		if best == -1 {
-			name = label_text(cx, label::no_one);
+			name = label_text(cx, label::NO_ONE);
 		}
 		if let Some(name) = name {
 			right(cx, id, &name, left + 0x3a4, at_y);
@@ -897,10 +897,10 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		at_y += 2 * line;
 	}
 
-	if flags & allows_conquest != 0 {
-		label_at(cx, id, label_font, label::conquest, left + 0xa7, at_y);
-		label_right(cx, id, label::eliminate, left + 0x1a6, at_y);
-		label_plain(cx, id, label::rivals_alive, left + 0x2b9, at_y);
+	if flags & ALLOWS_CONQUEST != 0 {
+		label_at(cx, id, label_font, label::CONQUEST, left + 0xa7, at_y);
+		label_right(cx, id, label::ELIMINATE, left + 0x1a6, at_y);
+		label_plain(cx, id, label::RIVALS_ALIVE, left + 0x2b9, at_y);
 		// The rivals in the game, but the screen player's allies where the
 		// scenario has alliances (whatever their victory).
 		cx.ui.victory_status_count = 0;
@@ -910,7 +910,7 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		} else {
 			0
 		};
-		for p in 1..Player::count as i32 {
+		for p in 1..Player::COUNT as i32 {
 			let pl = &cx.gs.players[p as usize];
 			if !player_in_game(cx.gs, pl.id) || p == sp {
 				continue;
@@ -925,24 +925,24 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		at_y += 2 * line;
 	}
 
-	label_at(cx, id, label_font, label::time_limits, left + 0xa7, at_y);
+	label_at(cx, id, label_font, label::TIME_LIMITS, left + 0xa7, at_y);
 	at_y += 2 * line;
 
-	if flags & allows_wonders != 0 {
+	if flags & ALLOWS_WONDERS != 0 {
 		// The great wonders, those built by the screen player and by others
 		// (each owner counted, the barbarians too).
 		cx.ui.victory_status_count = 0;
 		let (mut own_built, mut others_built) = (0, 0);
 		for b in 0..cx.gs.scenario.building_count {
 			let characteristics = civ3_game::state::scenario::building(cx.gs, b).characteristics;
-			if characteristics & Building::wonder != Building::wonder {
+			if characteristics & Building::WONDER != Building::WONDER {
 				continue;
 			}
 			cx.ui.victory_status_count += 1;
 			if cx.gs.game.wonder_built(b) == 0 {
 				continue;
 			}
-			for q in 0..Player::count as i32 {
+			for q in 0..Player::COUNT as i32 {
 				let pl = &cx.gs.players[q as usize];
 				if !player_in_game(cx.gs, pl.id) || !Player::has_wonder(cx.gs, q, b) {
 					continue;
@@ -955,37 +955,37 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 			}
 		}
 		let wonders = cx.ui.victory_status_count;
-		label_at(cx, id, label_font, label::wonder, left + 0xa7, at_y);
-		label_right(cx, id, label::total_to_build, left + 0x174, at_y);
+		label_at(cx, id, label_font, label::WONDER, left + 0xa7, at_y);
+		label_right(cx, id, label::TOTAL_TO_BUILD, left + 0x174, at_y);
 		number(cx, id, wonders, left + 0x1a6, at_y);
-		label_plain(cx, id, label::wonders_built, left + 0x1c4, at_y);
+		label_plain(cx, id, label::WONDERS_BUILT, left + 0x1c4, at_y);
 		number(cx, id, own_built, left + 0x29b, at_y);
-		label_plain(cx, id, label::built_by_rivals, left + 0x2b9, at_y);
+		label_plain(cx, id, label::BUILT_BY_RIVALS, left + 0x2b9, at_y);
 		number(cx, id, others_built, left + 0x3a4, at_y);
 		at_y += line;
 	}
 
-	label_at(cx, id, label_font, label::turns, left + 0xa7, at_y);
-	label_right(cx, id, label::turns_in_game, left + 0x174, at_y);
+	label_at(cx, id, label_font, label::TURNS, left + 0xa7, at_y);
+	label_right(cx, id, label::TURNS_IN_GAME, left + 0x174, at_y);
 	let (turn_limit, turn) = (cx.gs.game.turn_limit, cx.gs.game.turn);
 	number(cx, id, turn_limit, left + 0x1a6, at_y);
-	label_plain(cx, id, label::current_turn, left + 0x2b9, at_y);
+	label_plain(cx, id, label::CURRENT_TURN, left + 0x2b9, at_y);
 	number(cx, id, turn, left + 0x3a4, at_y);
 	at_y += 2 * line;
 
-	if flags & instant_losses != 0 {
+	if flags & INSTANT_LOSSES != 0 {
 		label_at(
 			cx,
 			id,
 			label_font,
-			label::instant_elimination,
+			label::INSTANT_ELIMINATION,
 			left + 0xa7,
 			at_y,
 		);
 		at_y += 2 * line;
 	}
 
-	if flags & elimination_games != 0 {
+	if flags & ELIMINATION_GAMES != 0 {
 		fill(
 			cx,
 			&mut values,
@@ -995,22 +995,22 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 			&|cx, p| cx.gs.players[p as usize].cities_lost,
 			false,
 		);
-		let to_lose = cx.gs.game.unknown_340[cities_to_lose];
+		let to_lose = cx.gs.game.unknown_340[CITIES_TO_LOSE];
 		row(
 			cx,
 			&values,
 			mine,
 			best,
 			at_y,
-			label::elimination,
-			label::lose_cities,
+			label::ELIMINATION,
+			label::LOSE_CITIES,
 			to_lose,
-			label::cities_lost,
+			label::CITIES_LOST,
 		);
 		at_y += line;
 	}
 
-	if flags & regicide_games != 0 {
+	if flags & REGICIDE_GAMES != 0 {
 		fill(
 			cx,
 			&mut values,
@@ -1020,17 +1020,17 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 			&|cx, p| count_kings(cx.gs, p),
 			false,
 		);
-		label_at(cx, id, label_font, label::regicide, left + 0xa7, at_y);
-		let rule = if flags & all_kings_games != 0 {
-			label::lose_all_kings
+		label_at(cx, id, label_font, label::REGICIDE, left + 0xa7, at_y);
+		let rule = if flags & ALL_KINGS_GAMES != 0 {
+			label::LOSE_ALL_KINGS
 		} else {
-			label::lose_one_king
+			label::LOSE_ONE_KING
 		};
 		label_right(cx, id, rule, left + 0x174, at_y);
-		label_plain(cx, id, label::kings_left, left + 0x1c4, at_y);
+		label_plain(cx, id, label::KINGS_LEFT, left + 0x1c4, at_y);
 		number(cx, id, own_value(&values, mine), left + 0x29b, at_y);
 		rival_columns(cx, id, &values, best, at_y, left);
 	}
 
-	label_plain(cx, id, label::show, left + 0x96, top + 0x2a2);
+	label_plain(cx, id, label::SHOW, left + 0x96, top + 0x2a2);
 }

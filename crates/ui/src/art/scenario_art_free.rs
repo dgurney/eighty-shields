@@ -1,7 +1,7 @@
 //! The interface's art and settings let go of where the scenario's run
 //! ends.
 
-use civ3_base::literals::source::str_scroll_speed;
+use civ3_base::literals::source::STR_SCROLL_SPEED;
 use civ3_engine::regions::WindowId;
 use civ3_game::prefs;
 
@@ -41,7 +41,7 @@ impl MainScreen {
 	/// The map's scroll speed written to the preferences.
 	pub fn save_scroll_speed(cx: &mut UiCx<'_>, id: WindowId) {
 		let speed = cx.ui.windows.part::<MainScreen>(id).scroll_speed;
-		prefs::write_int(&mut cx.rules(), str_scroll_speed, speed as u32, 0);
+		prefs::write_int(&mut cx.rules(), STR_SCROLL_SPEED, speed as u32, 0);
 	}
 }
 

@@ -25,14 +25,14 @@ impl crate::gamespy_staging::GamespyPicker {
 	/// its dword 0.
 	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
 		Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(gamespy_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GAMESPY_PICKER_VTABLE);
 		set_unknown(cx, picker);
 	}
 
 	/// Its destructor (0x004968a0): its vtable and its dword 0, then the
 	/// picker's.
 	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(gamespy_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GAMESPY_PICKER_VTABLE);
 		set_unknown(cx, picker);
 		Picker::destruct(cx, picker);
 	}
@@ -42,8 +42,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(gamespy_staging_vtable),
-		civ3_base::vtable!(gamespy_staging_surface_vtable),
+		civ3_base::vtable!(GAMESPY_STAGING_VTABLE),
+		civ3_base::vtable!(GAMESPY_STAGING_SURFACE_VTABLE),
 	);
 }
 
@@ -144,7 +144,7 @@ impl GamespyStaging {
 pub fn gamespy_staging_static_initialize(cx: &mut UiCx<'_>) -> i32 {
 	let id = cx.ui.gamespy_staging.id;
 	GamespyStaging::construct(cx, id);
-	at_exit(cx, ExitDestroyer::gamespy_staging_static_destroy) as i32
+	at_exit(cx, ExitDestroyer::GamespyStagingStaticDestroy) as i32
 }
 
 pub fn gamespy_staging_static_destroy(cx: &mut UiCx<'_>) {

@@ -38,7 +38,7 @@ use civ3_ui::state::UiCx;
 use crate::harness::{Harness, Record, TestEntry, UiHarness, queue_steps, rule_test};
 
 /// Popup::keep: the position's coordinate kept.
-const popup_keep: i32 = 0x2000;
+const POPUP_KEEP: i32 = 0x2000;
 
 fn screen_player(h: &Harness) -> i32 {
 	let main = h.ui.main_screen.id;
@@ -1019,7 +1019,7 @@ fn test_script_buttons(h: &mut Harness) {
 		b"EDITORUNIT",
 		-1,
 		None,
-		Popup::cancel,
+		Popup::CANCEL,
 		None,
 	);
 	let choices = Popup::choices(&h.ui_cx(), popup);
@@ -1049,7 +1049,7 @@ fn test_script_buttons(h: &mut Harness) {
 		b"EDITORBLDG",
 		-1,
 		None,
-		Popup::cancel,
+		Popup::CANCEL,
 		None,
 	);
 	let labels =
@@ -1143,10 +1143,10 @@ fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &st
 	let mut cx = h.ui_cx();
 	let cx = &mut cx;
 	Popup::clear_choices(cx, popup, 0, 0);
-	Popup::set_position(cx, popup, popup_keep, 0x28);
+	Popup::set_position(cx, popup, POPUP_KEEP, 0x28);
 	let form = cx.ui.city_form.id;
 	let title =
-		cx.ui.windows.part::<CityForm>(form).section_labels[CityForm::resources_label].clone();
+		cx.ui.windows.part::<CityForm>(form).section_labels[CityForm::RESOURCES_LABEL].clone();
 	Popup::set_title(cx, popup, title.as_deref());
 	let choices = Popup::choices(cx, popup);
 	cx.ui

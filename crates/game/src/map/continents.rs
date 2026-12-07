@@ -12,15 +12,15 @@ use civ3_base::{record_code, vtable};
 use crate::engine::dataio::BlockBound;
 use crate::game::Game;
 use crate::id_list::{DeferredDeletions, IdList, IdSlot, LandmassList, ListItem, deferred_delete};
-use crate::list_classes::{continent_item_vtable, list_item_vtable};
-use crate::map::{Continent, ContinentRef, Map, continent_block};
+use crate::list_classes::{CONTINENT_ITEM_VTABLE, LIST_ITEM_VTABLE};
+use crate::map::{CONTINENT_BLOCK, Continent, ContinentRef, Map};
 use crate::object_lifetimes::{construct_dataio, frame_place, place_of, set_block_at};
 use crate::state::GameState;
 
-const str_cont: &[u8] = b"CONT";
+const STR_CONT: &[u8] = b"CONT";
 
-const first_capacity: i32 = 100;
-const delete_array: u32 = 3;
+const FIRST_CAPACITY: i32 = 100;
+const DELETE_ARRAY: u32 = 3;
 
 fn clear_slots(list: &mut IdList<ContinentRef>) {
 	let capacity = list.capacity.max(0) as usize;
@@ -79,8 +79,8 @@ impl LandmassList {
 	) -> Option<ContinentRef> {
 		let list: &mut IdList<ContinentRef> = self;
 		if list.slots.is_none() {
-			list.capacity = first_capacity;
-			list.slots = Some(vec![IdSlot::EMPTY; first_capacity as usize]);
+			list.capacity = FIRST_CAPACITY;
+			list.slots = Some(vec![IdSlot::EMPTY; FIRST_CAPACITY as usize]);
 			reset_counts(list);
 			clear_slots(list);
 		}
@@ -140,13 +140,13 @@ impl Continent {
 	pub fn new(place: BlockBound) -> Self {
 		let mut continent = Continent::default();
 		construct_dataio(&mut continent.io);
-		continent.item_vtable = list_item_vtable;
-		continent.io.vtable = vtable!(continent_vtable);
-		continent.item_vtable = continent_item_vtable;
+		continent.item_vtable = LIST_ITEM_VTABLE;
+		continent.io.vtable = vtable!(CONTINENT_VTABLE);
+		continent.item_vtable = CONTINENT_ITEM_VTABLE;
 		continent.is_land = 1;
 		continent.tile_count = 0;
-		continent.io.fourcc = record_code(str_cont, true);
-		set_block_at(&mut continent.io, place, &continent_block);
+		continent.io.fourcc = record_code(STR_CONT, true);
+		set_block_at(&mut continent.io, place, &CONTINENT_BLOCK);
 		continent
 	}
 
@@ -285,7 +285,7 @@ impl Map {
 	pub fn make_continents(gs: &mut GameState, count: i32) {
 		if let Some(array) = gs.scenario.map.continents.as_ref() {
 			if let Some(&first) = array.first() {
-				Continent::vector_delete(gs, first, delete_array);
+				Continent::vector_delete(gs, first, DELETE_ARRAY);
 			}
 			gs.scenario.map.continents = None;
 		}

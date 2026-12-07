@@ -34,24 +34,24 @@ pub struct MpSetupSlot {
 }
 
 impl MpSetupSlot {
-	pub const size: u32 = 0x34c0;
+	pub const SIZE: u32 = 0x34c0;
 
 	// MpSetupSlot::Id: the game's settings in the screen's left column (0
 	// to 10), the players' slots (11 to 18) and their civilizations (19 to
 	// 26).
-	pub const game_type: i32 = 0;
-	pub const game_mode: i32 = 1;
-	pub const turn_timer: i32 = 2;
-	pub const world_size: i32 = 3;
-	pub const barbarians: i32 = 4;
-	pub const land_mass: i32 = 5;
-	pub const water: i32 = 6;
-	pub const climate: i32 = 7;
-	pub const temperature: i32 = 8;
-	pub const age: i32 = 9;
-	pub const difficulty: i32 = 10;
-	pub const first_player: i32 = 11;
-	pub const first_civ: i32 = 19;
+	pub const GAME_TYPE: i32 = 0;
+	pub const GAME_MODE: i32 = 1;
+	pub const TURN_TIMER: i32 = 2;
+	pub const WORLD_SIZE: i32 = 3;
+	pub const BARBARIANS: i32 = 4;
+	pub const LAND_MASS: i32 = 5;
+	pub const WATER: i32 = 6;
+	pub const CLIMATE: i32 = 7;
+	pub const TEMPERATURE: i32 = 8;
+	pub const AGE: i32 = 9;
+	pub const DIFFICULTY: i32 = 10;
+	pub const FIRST_PLAYER: i32 = 11;
+	pub const FIRST_CIV: i32 = 19;
 
 	/// The id of a picker of this class.
 	pub fn id_of(windows: &Windows, picker: PickerRef) -> i32 {
@@ -131,7 +131,7 @@ pub struct MpSession {
 	/// 0x292f8, the players' civilizations (`MpSetupSlot::first_civ` on)
 	#[hash(skip)]
 	pub civs: [HeldPicker<MpSetupSlot>; 8],
-	/// 0x438f8, the players' slots (`MpSetupSlot::first_player` on)
+	/// 0x438f8, the players' slots (`MpSetupSlot::FIRST_PLAYER` on)
 	#[hash(skip)]
 	pub players: [HeldPicker<MpSetupSlot>; 8],
 	/// 0x5def8, the line the player types a message in
@@ -249,13 +249,13 @@ pub struct MpSession {
 }
 
 impl MpSession {
-	pub const size: u32 = 0x73fc8;
+	pub const SIZE: u32 = 0x73fc8;
 
-	pub const log_black: u32 = 0x80000000;
-	pub const messages_count: u32 = 256;
-	pub const message_size: u32 = 0x104;
+	pub const LOG_BLACK: u32 = 0x80000000;
+	pub const MESSAGES_COUNT: u32 = 256;
+	pub const MESSAGE_SIZE: u32 = 0x104;
 	/// Its rows: the eight slots, 0x23 pixels apart.
-	pub const row_height: i32 = 0x23;
+	pub const ROW_HEIGHT: i32 = 0x23;
 
 	/// The number spot `k`: the eight of `number_spots`, and past them, as
 	/// the original's reads of a ninth and on run, the rectangles that the
@@ -361,7 +361,7 @@ impl MpSession {
 
 	/// The timer setting is the third picker (original offset 0x7650).
 	pub fn speed_picker(&self) -> PickerRef {
-		self.settings[MpSetupSlot::turn_timer as usize].picker
+		self.settings[MpSetupSlot::TURN_TIMER as usize].picker
 	}
 
 	/// The ready button of `slot` (1 to 8).

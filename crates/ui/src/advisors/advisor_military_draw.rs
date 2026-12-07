@@ -58,7 +58,7 @@ pub(crate) fn live_city(cx: &UiCx<'_>, city: Option<CityRef>) -> Option<CityRef>
 /// Whether the screen's player has the other's military map.
 pub(crate) fn has_military_map(cx: &UiCx<'_>, other: i32) -> bool {
 	let me = screen_player(cx);
-	player(cx.gs, me as u32).contact[other as usize] & Player::military_map != 0
+	player(cx.gs, me as u32).contact[other as usize] & Player::MILITARY_MAP != 0
 }
 
 /// `text` drawn in a rectangle of the screen's, which the drawing is given
@@ -76,16 +76,16 @@ fn draw_in_field(
 
 /// "<label> <civilization> - <government>" of a player.
 fn text_of_player(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
-	use crate::source_literals::str_hyphen;
-	use civ3_base::literals::source::str_space;
+	use crate::source_literals::STR_HYPHEN;
+	use civ3_base::literals::source::STR_SPACE;
 	let first = label(cx, id, 0);
 	text_add(cx, &first);
-	text_add(cx, str_space.get());
+	text_add(cx, STR_SPACE.get());
 	let name = Player::civ_formal_name(&mut cx.rules(), p);
 	text_add(cx, &name);
-	text_add(cx, str_space.get());
-	text_add(cx, str_hyphen);
-	text_add(cx, str_space.get());
+	text_add(cx, STR_SPACE.get());
+	text_add(cx, STR_HYPHEN);
+	text_add(cx, STR_SPACE.get());
 	let government = player(cx.gs, p as u32).government;
 	let name = scenario::government(cx.gs, government).name.view().to_vec();
 	text_add(cx, &name);
@@ -132,7 +132,7 @@ impl MilitaryAdvisor {
 		let government = player(cx.gs, me as u32).government;
 		let cost = Player::units_maintenance(cx.gs, me, government);
 		text_add_number(cx, cost);
-		text_add(cx, civ3_base::literals::source::str_space.get());
+		text_add(cx, civ3_base::literals::source::STR_SPACE.get());
 		let text = label(cx, id, 14);
 		text_add(cx, &text);
 		centered(cx, 0x18c, 0xd7, 0x82);
@@ -581,7 +581,7 @@ impl MilitaryAdvisor {
 				text_clear(cx);
 				let turns = City::order_turns(cx.gs, city, &mut order, true);
 				text_add_number(cx, turns);
-				text_add(cx, civ3_base::literals::source::str_space.get());
+				text_add(cx, civ3_base::literals::source::STR_SPACE.get());
 				let text = label(cx, id, 12);
 				text_add(cx, &text);
 				style_gold(cx, surface);

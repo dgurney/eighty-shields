@@ -31,14 +31,14 @@ use crate::testing::{Headless, files, guest};
 
 /// Expected digests for coordinate helpers, noise maps, and each generated
 /// map case.
-const expected_coords: u64 = 0x003d_7e86_096e_a0b6;
-const expected_noise: u64 = 0xef62_858e_aed3_4d9d;
+const EXPECTED_COORDS: u64 = 0x003d_7e86_096e_a0b6;
+const EXPECTED_NOISE: u64 = 0xef62_858e_aed3_4d9d;
 /// The queries' answers for each tile of the two cases they run on.
-const expected_queries: [(&str, u64); 2] = [
+const EXPECTED_QUERIES: [(&str, u64); 2] = [
 	("standard_random", 0x5fe5_b792_c33c_569f),
 	("standard_random_tiles", 0xfd1c_f27d_ada1_190c),
 ];
-const expected_cases: [(&str, u64); 7] = [
+const EXPECTED_CASES: [(&str, u64); 7] = [
 	("standard_random", 0xd2aa_1abb_98a5_ed81),
 	("tiny_archipelago", 0xef38_5ba6_596c_1c02),
 	("large_continents", 0xfb02_e068_ea58_4c6b),
@@ -115,7 +115,7 @@ fn coordinate_helpers_match_the_cpp_build() {
 	dump_to("coords", &s);
 	assert_eq!(
 		fnv1a64(s.as_bytes(), FNV_BASIS),
-		expected_coords,
+		EXPECTED_COORDS,
 		"the coordinate helpers"
 	);
 }
@@ -169,7 +169,7 @@ fn noise_maps_match_the_cpp_build() {
 	dump_to("noise", &s);
 	assert_eq!(
 		fnv1a64(s.as_bytes(), FNV_BASIS),
-		expected_noise,
+		EXPECTED_NOISE,
 		"the noise maps"
 	);
 }
@@ -193,7 +193,7 @@ pub(crate) struct Case {
 	base_tiles: bool,
 }
 
-pub(crate) const cases: [Case; 7] = [
+pub(crate) const CASES: [Case; 7] = [
 	case(
 		"standard_random",
 		100,
@@ -286,7 +286,7 @@ const fn case(
 }
 
 pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
-	cx.gs.tile_map = Some(MapPlace::scenario);
+	cx.gs.tile_map = Some(MapPlace::Scenario);
 	Map::free_tiles(cx);
 	let gs = &mut *cx.gs;
 	let m = &mut gs.scenario.map;
@@ -321,11 +321,11 @@ pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
 
 /// Map::generate's steps, as the module's comment has it.
 pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
-	Map::reset_terrain(cx, Tile::ocean, false);
+	Map::reset_terrain(cx, Tile::OCEAN, false);
 	cx.gs.scenario.map.seed = c.seed;
 	cx.gs.scenario.map.finalize_settings();
 	Map::make_land(cx);
-	if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::continents {
+	if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::CONTINENTS {
 		Map::separate_continents(cx);
 	}
 	Map::make_coasts(cx);
@@ -343,10 +343,10 @@ pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
 	Map::make_rivers(cx);
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let t = cx.gs.scenario.map.tile_unchecked(i);
-		if cx.gs.tiles[t].has_river() == 0 || cx.gs.tiles[t].terrain_type() != Tile::desert {
+		if cx.gs.tiles[t].has_river() == 0 || cx.gs.tiles[t].terrain_type() != Tile::DESERT {
 			continue;
 		}
-		Tile::set_terrain_at(cx, t, Tile::flood_plain, -1, -1);
+		Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
 	}
 	if c.base_tiles {
 		Map::fix_tundra_and_coasts(cx);
@@ -354,7 +354,7 @@ pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
 	}
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let t = cx.gs.scenario.map.tile_unchecked(i);
-		Tile::clear_flags(cx, t, Tile::features as i32, 1 << 22, -1, -1);
+		Tile::clear_flags(cx, t, Tile::FEATURES as i32, 1 << 22, -1, -1);
 	}
 	Map::place_resources(cx, 1);
 	Map::place_huts(cx, 1);
@@ -558,7 +558,7 @@ fn generated_maps_match_the_cpp_build() {
 	gs.scenario.game_setup = GameSetup::new();
 	gs.scenario.rules = Rules::new();
 	Map::construct_base(&mut gs);
-	gs.scenario.map.vtable = vtable!(map_vtable);
+	gs.scenario.map.vtable = vtable!(MAP_VTABLE);
 	gs.scenario.map.landmasses = LandmassList::new();
 
 	let rules = exploded(&std::fs::read(install.join("Conquests/conquests.biq")).unwrap());
@@ -574,7 +574,7 @@ fn generated_maps_match_the_cpp_build() {
 	assert_eq!(loaded, 0, "the default rules' load");
 
 	let mut failures = Vec::new();
-	for (c, (name, digest)) in cases.iter().zip(expected_cases) {
+	for (c, (name, digest)) in CASES.iter().zip(EXPECTED_CASES) {
 		assert_eq!(c.name, name);
 		set_up(&mut cx, c);
 		run(&mut cx, c);
@@ -584,7 +584,7 @@ fn generated_maps_match_the_cpp_build() {
 		if got != digest {
 			failures.push(format!("{}: {got:016x}, expected {digest:016x}", c.name));
 		}
-		if let Some(&(_, digest)) = expected_queries.iter().find(|(name, _)| *name == c.name) {
+		if let Some(&(_, digest)) = EXPECTED_QUERIES.iter().find(|(name, _)| *name == c.name) {
 			let answers = queries(cx.gs);
 			dump_to(&format!("queries_{}", c.name), &answers);
 			let got = fnv1a64(answers.as_bytes(), FNV_BASIS);

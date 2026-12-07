@@ -85,9 +85,9 @@ pub struct PalaceView {
 }
 
 impl PalaceView {
-	pub const size: u32 = 0x344c;
-	pub const styles: u32 = 5;
-	pub const close_id: i32 = 5;
+	pub const SIZE: u32 = 0x344c;
+	pub const STYLES: u32 = 5;
+	pub const CLOSE_ID: i32 = 5;
 }
 
 impl WindowClass for PalaceView {
@@ -162,8 +162,8 @@ pub struct PalaceMessage {
 }
 
 impl PalaceMessage {
-	pub const kind: civ3_game::net::message::MessageKind =
-		civ3_game::net::message::MessageKind::palace;
+	pub const KIND: civ3_game::net::message::MessageKind =
+		civ3_game::net::message::MessageKind::Palace;
 }
 
 #[cfg(test)]

@@ -7,8 +7,6 @@
 #![forbid(unsafe_code)]
 // `main` is the launcher's module, not a binary's root.
 #![allow(special_module_name)]
-// Names keep the original symbols' spelling.
-#![allow(non_camel_case_types, non_upper_case_globals)]
 
 pub mod game;
 pub mod game_start;

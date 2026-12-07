@@ -14,7 +14,7 @@ use civ3_jgl::graphsy::Graphsy;
 
 use crate::files::MappedFile;
 use crate::flc::{Palette, PaletteList, PaletteRef};
-use crate::pcx::{JglSurface, Surface, SurfaceClass, SurfaceOwner, surface_holder};
+use crate::pcx::{JglSurface, SURFACE_HOLDER, Surface, SurfaceClass, SurfaceOwner};
 use crate::regions::RegionMap;
 use crate::state::EngineState;
 
@@ -88,7 +88,7 @@ impl Surface {
 		let dropdown_spots = RegionMap::new(graphics, owner);
 		let mut s = Self {
 			surface_vtable: SurfaceClass {
-				vtable: civ3_base::vtable!(surface_vtable),
+				vtable: civ3_base::vtable!(SURFACE_VTABLE),
 				owner_window: None,
 			},
 			link_spots,
@@ -122,7 +122,7 @@ impl Surface {
 	/// member first.
 	pub fn destruct(&mut self, owner: &mut dyn SurfaceOwner) {
 		self.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(surface_vtable),
+			vtable: civ3_base::vtable!(SURFACE_VTABLE),
 			owner_window: None,
 		};
 		self.release_surface(owner.es());
@@ -182,7 +182,7 @@ impl Surface {
 		self.release_surface(owner.es());
 		let flags = jgl_flags(self, flags);
 		let es = owner.es();
-		self.jgl_surface = Graphsy::make_surface(&mut es.jgl_state, Some(surface_holder), flags);
+		self.jgl_surface = Graphsy::make_surface(&mut es.jgl_state, Some(SURFACE_HOLDER), flags);
 		let graphics = self.jgl_surface.expect("graphsy makes the surface");
 		let made = JglSurface::create(
 			&mut es.jgl_state,
@@ -201,7 +201,7 @@ impl Surface {
 		let es = owner.es();
 		self.set_font(es, es.default_font, None, None, None);
 		self.kind = kind;
-		Surface::ok
+		Surface::OK
 	}
 
 	/// Slot 1, create(width, height, bits): a jgl surface of the size and
@@ -252,9 +252,9 @@ impl Surface {
 		let r = 'read: {
 			let mut palette = given;
 			let es = owner.es();
-			if flags & Surface::own_palette_mode != 0 {
+			if flags & Surface::OWN_PALETTE_MODE != 0 {
 				if given.is_some() {
-					break 'read Surface::bad_argument;
+					break 'read Surface::BAD_ARGUMENT;
 				}
 				let own = match self.own_palette {
 					Some(own) => own,
@@ -266,7 +266,7 @@ impl Surface {
 				};
 				palette = Some(own);
 				Palette::make_palette(es, own);
-			} else if flags & Surface::from_list != 0 {
+			} else if flags & Surface::FROM_LIST != 0 {
 				if let Some(own) = self.own_palette {
 					delete_palette(es, own);
 					self.own_palette = None;
@@ -288,17 +288,17 @@ impl Surface {
 			let length = source.len() as u32;
 			name.assign(source);
 			if !has_extension(name.data(), length) {
-				name.append(civ3_base::literals::source::str_pcx);
+				name.append(civ3_base::literals::source::STR_PCX);
 			}
-			let Some(view) = mapped.open(&mut es.search_paths, name.view(), MappedFile::sequential)
+			let Some(view) = mapped.open(&mut es.search_paths, name.view(), MappedFile::SEQUENTIAL)
 			else {
-				break 'read Surface::not_found;
+				break 'read Surface::NOT_FOUND;
 			};
 			// The view is the file whole: GetFileSize's.
 			let size = view.len() as u32;
 			let decoded = self.decode_pcx(owner, view, size, palette, first, count);
 			let es = owner.es();
-			if decoded == 0 && flags & (Surface::own_palette_mode | Surface::from_list) != 0 {
+			if decoded == 0 && flags & (Surface::OWN_PALETTE_MODE | Surface::FROM_LIST) != 0 {
 				let graphics = self
 					.jgl_surface
 					.expect("a decoded surface has its jgl surface");

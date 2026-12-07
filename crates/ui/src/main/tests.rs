@@ -31,7 +31,7 @@ impl Fnv {
 }
 
 /// A view: the screen's tiles (left, right, top, bottom) and its scroll.
-const views: [[i32; 6]; 3] = [
+const VIEWS: [[i32; 6]; 3] = [
 	[20, 38, 20, 44, 0x523, 0x345],
 	[0, 36, 0, 48, 0x40, 0x2],
 	[90, 8, 70, 4, 0x1700, 0x900],
@@ -83,7 +83,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 	set_area(cx, [0, 0, 1024, 768]);
 
 	let mut d1 = Fnv::new();
-	for v in views {
+	for v in VIEWS {
 		set_view(cx, v);
 		for zoomed in 0..2 {
 			cx.gs.scenario.map_zoomed = zoomed;
@@ -120,7 +120,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 		set_area(cx, area);
 		for zoomed in 0..2 {
 			cx.gs.scenario.map_zoomed = zoomed;
-			set_view(cx, views[0]);
+			set_view(cx, VIEWS[0]);
 			for p in [
 				[0, 0, 0],
 				[-500, 30, 0],
@@ -198,7 +198,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 
 	let mut d4 = Fnv::new();
 	screen_mut(cx).screen_player = 1;
-	set_view(cx, views[0]);
+	set_view(cx, VIEWS[0]);
 	for u in units_of(cx, 1, 24) {
 		screen_mut(cx).current_unit_holder.current_unit = Some(u);
 		for mode in [0, 4, 6, 7, 8, 0xa, 0xb, 0xc, 0xf, 0x10, 0x11, 0x13, 0x14] {
@@ -229,7 +229,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 		screen_mut(cx).screen_player = p;
 		for way in 0..4 {
 			cx.ui.zoom_city = -1;
-			set_view(cx, views[way % 3]);
+			set_view(cx, VIEWS[way % 3]);
 			for _ in 0..9 {
 				MainScreen::zoom_key(cx, id, (way & 1) as u32, (way >> 1) as i32);
 				d5.mix(cx.ui.zoom_city);
@@ -254,7 +254,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 		g.jump_at = 0;
 	}
 	screen_mut(cx).screen_player = 1;
-	set_view(cx, views[0]);
+	set_view(cx, VIEWS[0]);
 	let texts: [&[u8]; 16] = [
 		b"A",
 		b"B",
@@ -301,7 +301,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 
 	let mut d7 = Fnv::new();
 	screen_mut(cx).screen_player = 1;
-	set_view(cx, views[0]);
+	set_view(cx, VIEWS[0]);
 	for u in units_of(cx, 1, 12) {
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let s = screen_mut(cx);
@@ -383,7 +383,7 @@ fn the_screen_works_on_saves_as_the_cpp_port_does() {
 		let mut session = civ3_game::testing::load::Session::start();
 		assert_eq!(
 			session.load(b"Saves\\RuleTest\\test.SAV"),
-			civ3_game::save::load::loaded,
+			civ3_game::save::load::LOADED,
 			"{file}"
 		);
 		let (mut gs, mut es) = (session.gs, session.es);

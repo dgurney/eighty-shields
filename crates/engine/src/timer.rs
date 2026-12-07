@@ -44,22 +44,22 @@ impl Default for Word {
 /// arguments in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimerCallback {
-	text_field_blink,
-	map_message_first_second,
-	map_message_time_restart,
-	main_screen_timer_tick,
-	input_tick,
+	TextFieldBlink,
+	MapMessageFirstSecond,
+	MapMessageTimeRestart,
+	MainScreenTimerTick,
+	InputTick,
 }
 civ3_base::pointer_layout!(TimerCallback);
 
 impl TimerCallback {
 	pub const fn address(self) -> u32 {
 		match self {
-			TimerCallback::text_field_blink => functions::text_field_blink,
-			TimerCallback::map_message_first_second => functions::map_message_first_second,
-			TimerCallback::map_message_time_restart => functions::map_message_time_restart,
-			TimerCallback::main_screen_timer_tick => functions::main_screen_timer_tick,
-			TimerCallback::input_tick => functions::input_tick,
+			TimerCallback::TextFieldBlink => functions::TEXT_FIELD_BLINK,
+			TimerCallback::MapMessageFirstSecond => functions::MAP_MESSAGE_FIRST_SECOND,
+			TimerCallback::MapMessageTimeRestart => functions::MAP_MESSAGE_TIME_RESTART,
+			TimerCallback::MainScreenTimerTick => functions::MAIN_SCREEN_TIMER_TICK,
+			TimerCallback::InputTick => functions::INPUT_TICK,
 		}
 	}
 }
@@ -75,20 +75,20 @@ impl Reference for TimerCallback {
 /// packed tile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimerMethod {
-	button_timer,
-	main_screen_hold_timer,
-	main_screen_click_timer,
-	region_map_timer,
+	ButtonTimer,
+	MainScreenHoldTimer,
+	MainScreenClickTimer,
+	RegionMapTimer,
 }
 civ3_base::pointer_layout!(TimerMethod);
 
 impl TimerMethod {
 	pub const fn address(self) -> u32 {
 		match self {
-			TimerMethod::button_timer => functions::button_timer,
-			TimerMethod::main_screen_hold_timer => functions::main_screen_hold_timer,
-			TimerMethod::main_screen_click_timer => functions::main_screen_click_timer,
-			TimerMethod::region_map_timer => functions::region_map_timer,
+			TimerMethod::ButtonTimer => functions::BUTTON_TIMER,
+			TimerMethod::MainScreenHoldTimer => functions::MAIN_SCREEN_HOLD_TIMER,
+			TimerMethod::MainScreenClickTimer => functions::MAIN_SCREEN_CLICK_TIMER,
+			TimerMethod::RegionMapTimer => functions::REGION_MAP_TIMER,
 		}
 	}
 }
@@ -196,7 +196,7 @@ impl EngineTimer {
 	/// The constructor: its vtable, no callback, stopped.
 	pub fn new() -> Self {
 		Self {
-			vtable: Self::class_vtable,
+			vtable: Self::CLASS_VTABLE,
 			direct_callback: None,
 			flags: 0,
 			id: 0,
@@ -653,7 +653,7 @@ mod tests {
 			return;
 		}
 		let mut o = String::new();
-		let callback = Some(TimerCallback::input_tick);
+		let callback = Some(TimerCallback::InputTick);
 		let mut timers = [
 			EngineTimer::new(),
 			EngineTimer::new(),

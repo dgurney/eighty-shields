@@ -12,13 +12,13 @@ use crate::biq::version::Version;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 
-const str_black_death: &[u8] = b"Black Death";
-const str_unknown: &[u8] = b"Unknown";
+const STR_BLACK_DEATH: &[u8] = b"Black Death";
+const STR_UNKNOWN: &[u8] = b"Unknown";
 
 /// The GAME object's timescale, as reset sets it: the turns of each of its
 /// seven parts, and the years (base time units) of each turn in them.
-const timescale_turns: [i32; 7] = [25, 25, 40, 50, 100, 100, 100];
-const timescale_units: [i32; 7] = [50, 40, 25, 20, 10, 5, 2];
+const TIMESCALE_TURNS: [i32; 7] = [25, 25, 40, 50, 100, 100, 100];
+const TIMESCALE_UNITS: [i32; 7] = [50, 40, 25, 20, 10, 5, 2];
 
 /// The entry `i` of one of the playable civilizations' arrays, where the
 /// array has it.
@@ -174,11 +174,11 @@ impl Visit for GameSetup {
 }
 
 impl GameSetup {
-	pub const tag: u32 = fourcc(b"GAME");
+	pub const TAG: u32 = fourcc(b"GAME");
 
 	/// The bit of `rules` that the loader sets for a scenario before 12.08
 	/// [what it enables: not known].
-	pub const added_in_12_08: u32 = 0x40000;
+	pub const ADDED_IN_12_08: u32 = 0x40000;
 
 	/// The constructor: no arrays, not in fantasy mode, then the reset.
 	pub fn new() -> Self {
@@ -238,10 +238,10 @@ impl GameSetup {
 		self.minute_time_limit = clamp_int(0, 0, 1440);
 		self.turn_limit = clamp_int(540, 1, 1000);
 		for k in 0..7 {
-			self.turns_per_timescale_part[k] = clamp_int(timescale_turns[k], 0, 1000);
+			self.turns_per_timescale_part[k] = clamp_int(TIMESCALE_TURNS[k], 0, 1000);
 		}
 		for k in 0..7 {
-			self.time_units_per_turn[k] = clamp_int(timescale_units[k], 0, 1000);
+			self.time_units_per_turn[k] = clamp_int(TIMESCALE_UNITS[k], 0, 1000);
 		}
 		self.victory_point_limit = 50000;
 		self.city_elimination_count = 1;
@@ -273,13 +273,13 @@ impl GameSetup {
 		self.plague_variation = 0;
 		self.plague_duration = 0;
 		self.plague_strength = 0;
-		self.plague_name.assign_n(str_black_death, 0x103);
+		self.plague_name.assign_n(STR_BLACK_DEATH, 0x103);
 		self.plague_grace_period = 1;
 		self.plague_max_occurrences = 1;
 		self.unknown_1b90 = -1;
 		self.unknown_1b94 = 0;
 		// An inlined strcpy: the string and its NUL, and nothing after them.
-		self.scenario_name.assign(str_unknown);
+		self.scenario_name.assign(STR_UNKNOWN);
 		self.retain_culture = 0;
 		self.eruption_period = 5000;
 		self.mp_base_time = 24;
@@ -635,17 +635,17 @@ impl Visit for Rules {
 }
 
 impl Rules {
-	pub const tag: u32 = fourcc(b"RULE");
+	pub const TAG: u32 = fourcc(b"RULE");
 
 	/// The vtable's one slot (thiscall): (flags): bit 0 deletes the object.
-	pub const scalar_deleting_destructor: u32 = 0x0;
+	pub const SCALAR_DELETING_DESTRUCTOR: u32 = 0x0;
 	/// The most spaceship parts the reader allocates for.
-	pub const max_spaceship_part_count: i32 = 100;
+	pub const MAX_SPACESHIP_PART_COUNT: i32 = 100;
 
 	/// The constructor: no arrays, then the reset.
 	pub fn new() -> Self {
 		let mut r = Self::default();
-		r.vtable = vtable!(rules_vtable);
+		r.vtable = vtable!(RULES_VTABLE);
 		r.spaceship_parts = None;
 		r.culture_level_names = None;
 		r.reset();
@@ -697,7 +697,7 @@ impl Rules {
 		self.shield_value_in_gold = clamp_int(1, 1, 1000);
 		self.citizen_value_in_shields = 1;
 		self.spaceship_parts = None;
-		self.spaceship_part_count = clamp_int(0, 0, Self::max_spaceship_part_count);
+		self.spaceship_part_count = clamp_int(0, 0, Self::MAX_SPACESHIP_PART_COUNT);
 		let n = self.spaceship_part_count as u32;
 		if n != 0 {
 			self.spaceship_parts = new_block(n, 0);
@@ -718,7 +718,7 @@ impl Rules {
 	/// deletes the object, which here is the scenario's field, not a block
 	/// of its own.
 	pub fn delete_with(&mut self, flags: u32) {
-		self.vtable = vtable!(rules_vtable);
+		self.vtable = vtable!(RULES_VTABLE);
 		self.culture_level_names = None;
 		self.culture_level_count = 0;
 		self.spaceship_parts = None;
@@ -737,7 +737,7 @@ impl Rules {
 			r.field_of(&mut self.spaceship_part_count);
 			let n = self.spaceship_part_count;
 			self.spaceship_parts = None;
-			let most = Self::max_spaceship_part_count;
+			let most = Self::MAX_SPACESHIP_PART_COUNT;
 			self.spaceship_part_count = if n < 0 {
 				0
 			} else if n > most {
@@ -905,7 +905,7 @@ mod tests {
 	#[test]
 	fn culture_levels() {
 		let mut r = Rules::new();
-		assert_eq!(r.vtable, vtable!(rules_vtable));
+		assert_eq!(r.vtable, vtable!(RULES_VTABLE));
 		assert_eq!(r.culture_level(5), 0);
 		r.culture_level_count = 3;
 		r.border_expansion_multiplier = 10;

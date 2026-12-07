@@ -102,7 +102,7 @@ pub fn receive_go_to(cx: &mut UiCx<'_>, message: &GoToMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u {
 		move_to(cx, u, message.x, message.y);
-		Unit::set_state(&mut cx.rules(), u, Unit::go_to);
+		Unit::set_state(&mut cx.rules(), u, Unit::GO_TO);
 		cx.gs.units[u].goto_x = message.goto_x;
 		cx.gs.units[u].goto_y = message.goto_y;
 		Unit::take_turn(&mut cx.rules(), u);
@@ -229,7 +229,7 @@ pub fn receive_unit(cx: &mut UiCx<'_>, message: &UnitMessage) {
 		let owner = cx.gs.units[u].owner;
 		let person = cx.gs.game.human_players & bit(cx.gs.players[owner as usize].id) != 0;
 		let unit = &cx.gs.units[u];
-		if unit.state == Unit::no_orders && person && unit.automated == 0 {
+		if unit.state == Unit::NO_ORDERS && person && unit.automated == 0 {
 			send_moved(cx, u);
 		} else if unit.group_move == 0 {
 			send_unit(cx, u);

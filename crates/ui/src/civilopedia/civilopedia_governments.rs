@@ -17,7 +17,7 @@ use crate::civilopedia_page::{
 	the_civilopedia, window_surface,
 };
 use crate::engine::form::SurfaceAt;
-use crate::source_literals::{str_concepts_large, str_concepts_small};
+use crate::source_literals::{STR_CONCEPTS_LARGE, STR_CONCEPTS_SMALL};
 use crate::state::UiCx;
 
 fn required_tech(cx: &UiCx<'_>, place: i32) -> i32 {
@@ -41,16 +41,16 @@ impl Entry {
 			page.more_paragraphs(cx, place, 0x36);
 			return;
 		}
-		let heading = page.font(cx, page::heading_font);
-		let requires = label(cx, labels::requires_heading);
+		let heading = page.font(cx, page::HEADING_FONT);
+		let requires = label(cx, labels::REQUIRES_HEADING);
 		page.text_in(cx, heading, requires.as_deref(), 0x33, 0x1ed);
-		let tech_y = page.baseline(cx, page::heading_font) + 0x1fe;
-		let advances = label(cx, labels::advances);
+		let tech_y = page.baseline(cx, page::HEADING_FONT) + 0x1fe;
+		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, tech_y);
 		let mut no_tech = true;
 		let mut allows_nothing = true;
 		let tech = required_tech(cx, place);
-		let link = |cx: &UiCx<'_>| the_civilopedia(cx).link(CivilopediaEntry::tech, tech);
+		let link = |cx: &UiCx<'_>| the_civilopedia(cx).link(CivilopediaEntry::TECH, tech);
 		if tech != -1 && link(cx) != -1 {
 			no_tech = false;
 			let at = link(cx);
@@ -62,7 +62,7 @@ impl Entry {
 		// Its paragraphs that start with '^' keep it here, unlike the other
 		// pages'.
 		page.text_paragraphs(cx, place, true, 0x36);
-		let allows = label(cx, labels::allows_heading);
+		let allows = label(cx, labels::ALLOWS_HEADING);
 		page.text_in(cx, heading, allows.as_deref(), 0x33, 0x25f);
 		// What it allows, in a row: one in the middle, more spread from end
 		// to end.
@@ -75,7 +75,7 @@ impl Entry {
 				allowed.push(node.entry);
 				at = node.next.as_deref();
 			}
-			let y = page.baseline(cx, page::heading_font) + 0x263;
+			let y = page.baseline(cx, page::HEADING_FONT) + 0x263;
 			if count == 1 {
 				let first = allowed[0];
 				page.draw_link(cx, first, 0xf2, y, 0);
@@ -98,7 +98,7 @@ impl Entry {
 
 	pub fn government_link_entry(cx: &mut UiCx<'_>, place: i32) {
 		let tech = scenario::government(cx.gs, record_at(cx, place)).required_tech;
-		allow_by(cx, place, CivilopediaEntry::tech, tech);
+		allow_by(cx, place, CivilopediaEntry::TECH, tech);
 	}
 
 	pub fn government_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
@@ -137,7 +137,7 @@ impl Entry {
 				cx,
 				&mut other_surface,
 				&mut other_sprite,
-				str_concepts_large.get(),
+				STR_CONCEPTS_LARGE.get(),
 			);
 			draw(cx, &mut other_sprite);
 			other_surface.release_surface(cx.es);
@@ -174,7 +174,7 @@ impl Entry {
 				cx.es.sprites[icon] = lent;
 			}
 		} else {
-			cut_whole(cx, &mut surface, &mut sprite, str_concepts_small.get());
+			cut_whole(cx, &mut surface, &mut sprite, STR_CONCEPTS_SMALL.get());
 			draw(cx, &mut sprite);
 			surface.release_surface(cx.es);
 			sprite.release(cx.es);

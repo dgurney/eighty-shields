@@ -12,7 +12,7 @@ use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit};
 use civ3_game::unit::Unit;
 
-use super::{city_xy, neighbor, owner, seed, type_named, unit_named, xy};
+use super::{SEED, city_xy, neighbor, owner, type_named, unit_named, xy};
 use crate::harness::{Harness, Record, RuleEdits};
 
 fn site_value(gs: &mut GameState, x: i32, y: i32, player: i32) -> i32 {
@@ -56,7 +56,7 @@ pub fn test_city_sites(h: &mut Harness) {
 			}
 			// Settlers score a site for their owner. The separate map
 			// slot scores starting sites without a player (0x005d3830).
-			h.set_game_rng(seed);
+			h.set_game_rng(SEED);
 			let value = site_value(&mut h.gs, cx, cy, 1);
 			let r = Record::new()
 				.add("x", cx)
@@ -75,7 +75,7 @@ pub fn test_city_sites(h: &mut Harness) {
 
 pub fn test_site_radius(h: &mut Harness) {
 	let score = |h: &mut Harness, name: &str, x: i32, y: i32, o: i32| {
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let value = site_value(&mut h.gs, x, y, o);
 		let r = Record::new()
 			.add("x", x)
@@ -110,7 +110,7 @@ pub fn test_site_advice_details(h: &mut Harness) {
 		// The tutorial asks for the score and details at the settler's
 		// own position using a zeroed eleven-word buffer (0x005b1050).
 		let mut values = [0i32; 11];
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let (x, y) = xy(&h.gs, settler);
 		let o = h.gs.units[settler].owner;
 		let value = Game::city_site_value(&mut h.gs, x, y, o, false, Some(&mut values));
@@ -151,7 +151,7 @@ pub fn test_start_sites(h: &mut Harness) {
 		("distant_water", 38, 62),
 		("fresh_water_desert", 80, 56),
 	] {
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let value = Map::city_site_value(&mut h.gs, x, y);
 		let r = Record::new()
 			.add("x", x)
@@ -181,7 +181,7 @@ pub fn test_start_sites(h: &mut Harness) {
 		("two_good_shield_tiles", 84, 70),
 	] {
 		let tile = tile_at(&h.gs, x, y);
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let value = Map::city_site_value(&mut h.gs, x, y);
 		let r = Record::new()
 			.add("x", x)
@@ -196,8 +196,8 @@ pub fn test_start_sites(h: &mut Harness) {
 pub fn test_irrigable_starting_terrain(h: &mut Harness) {
 	h.load_save("saves/persia_before_first_city.SAV");
 	for (name, terrain, x, y) in [
-		("irrigable_jungle", Terrain::jungle, 20, 42),
-		("irrigable_tundra", Terrain::tundra, 75, 85),
+		("irrigable_jungle", Terrain::JUNGLE, 20, 42),
+		("irrigable_tundra", Terrain::TUNDRA, 75, 85),
 	] {
 		let tile = tile_at(&h.gs, x, y);
 		h.require(
@@ -228,8 +228,8 @@ pub fn test_irrigable_starting_terrain(h: &mut Harness) {
 			h.gs.tiles[tile].irrigation_bonus(&h.gs) == 1,
 			"The scenario permits irrigation here",
 		);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		let score = Map::city_site_value(&mut h.gs, x, y);
 		h.require(
 			score > 1,
@@ -257,7 +257,7 @@ pub fn test_island_without_site(h: &mut Harness) {
 	let (cx, cy) = city_xy(&h.gs, city);
 	let landmass = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].get_landmass());
 	let o = owner(&h.gs, city);
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let available = Player::landmass_has_site(&mut h.gs, o, landmass);
 	let r = Record::new()
 		.add("owner", h.gs.players[o as usize].id)
@@ -269,13 +269,13 @@ pub fn test_island_without_site(h: &mut Harness) {
 
 pub fn test_chokepoint_score(h: &mut Harness) {
 	h.load_save("saves/persia_before_first_city.SAV");
-	const cx: i32 = 62;
-	const cy: i32 = 8;
-	const x_radius: i32 = 14;
-	const y_radius: i32 = 8;
-	for y in cy - y_radius..=cy + y_radius {
-		let mut x = cx - x_radius + (y & 1);
-		while x <= cx + x_radius {
+	const CX: i32 = 62;
+	const CY: i32 = 8;
+	const X_RADIUS: i32 = 14;
+	const Y_RADIUS: i32 = 8;
+	for y in CY - Y_RADIUS..=CY + Y_RADIUS {
+		let mut x = CX - X_RADIUS + (y & 1);
+		while x <= CX + X_RADIUS {
 			let tile = tile_at(&h.gs, x, y);
 			let clear = h.gs.tiles[tile].is_water() != 0
 				&& h.gs.tiles[tile].get_resource() == -1
@@ -286,31 +286,31 @@ pub fn test_chokepoint_score(h: &mut Harness) {
 	}
 	// The tile's terrain slot (0x128) also paints the custom world's
 	// terrain, then the original finds and marks its landmasses.
-	for y in cy - 5..=cy + 5 {
-		let mut x = cx - 12 + (y & 1);
-		while x <= cx + 12 {
-			if !(x > cx - 2 && x < cx + 2 && (x != cx || y != cy)) {
+	for y in CY - 5..=CY + 5 {
+		let mut x = CX - 12 + (y & 1);
+		while x <= CX + 12 {
+			if !(x > CX - 2 && x < CX + 2 && (x != CX || y != CY)) {
 				let tile = tile_at(&h.gs, x, y);
-				Tile::set_terrain_at(&mut h.cx(), tile, Tile::grassland, x, y);
+				Tile::set_terrain_at(&mut h.cx(), tile, Tile::GRASSLAND, x, y);
 			}
 			x += 2;
 		}
 	}
 	Map::find_landmasses(&mut h.gs);
 	Map::mark_chokepoints(&mut h.cx());
-	let bridge = &h.gs.tiles[tile_at(&h.gs, cx, cy)];
+	let bridge = &h.gs.tiles[tile_at(&h.gs, CX, CY)];
 	h.require(
 		bridge.is_water() == 0 && bridge.is_chokepoint() != 0,
 		"The original marks the one-tile land bridge",
 	);
-	h.set_game_rng(seed);
-	h.set_crt_rng(seed);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
 	// The settler's site scorer adds four for this path (0x004426c0).
-	let value = site_value(&mut h.gs, cx, cy, 1);
+	let value = site_value(&mut h.gs, CX, CY, 1);
 	h.require(value > 0, "The bridge remains a legal city site");
 	let r = Record::new()
-		.add("x", cx)
-		.add("y", cy)
+		.add("x", CX)
+		.add("y", CY)
 		.add("value", value)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
@@ -339,8 +339,8 @@ pub fn test_first_settler(h: &mut Harness) {
 			Map::city_site_blocked(&h.gs, x, y, o, true) == 0,
 			"Rival's first settler can found on its starting tile",
 		);
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		Unit::ai_move_settler(&mut h.cx(), settler);
 		let city = city_at(&h.gs, x, y);
 		let p = &h.gs.players[o as usize];
@@ -366,8 +366,8 @@ pub fn test_first_settler(h: &mut Harness) {
 		let second = Player::spawn_unit(&mut h.cx(), o, settler_type, x, y, -1, -1, 1, 0, -1);
 		h.require(second.is_some(), "The next settler starts in the capital");
 		let second_id = h.gs.units[second.unwrap()].id;
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		// 0x0045f630 scores nearby land that a path reaches in time,
 		// then takes one step towards the chosen site.
 		Unit::ai_move_settler(&mut h.cx(), second.unwrap());
@@ -429,8 +429,8 @@ pub fn test_settler_in_full_empire(h: &mut Harness) {
 			let settler = settler.unwrap();
 			let settler_id = h.gs.units[settler].id;
 			let before = h.gs.cities[city].population.size;
-			h.set_game_rng(seed);
-			h.set_crt_rng(seed);
+			h.set_game_rng(SEED);
+			h.set_crt_rng(SEED);
 			Unit::ai_move_settler(&mut h.cx(), settler);
 			let r = Record::new()
 				.add("city", id)
@@ -470,7 +470,7 @@ pub fn test_settler_claims(h: &mut Harness) {
 	let settler = settler.unwrap();
 	let (sx, sy) = xy(&h.gs, settler);
 	let home = i32::from(h.gs.tiles[tile_at(&h.gs, sx, sy)].get_landmass());
-	h.set_game_rng(seed);
+	h.set_game_rng(SEED);
 	let home_available = Player::landmass_has_site(&mut h.gs, america, home);
 	let r = Record::new()
 		.add("landmass", home)
@@ -509,7 +509,7 @@ pub fn test_settler_claims(h: &mut Harness) {
 		let second = Player::spawn_unit(&mut h.cx(), america, stype, sx, sy, -1, -1, 1, 0, -1);
 		h.require(second.is_some(), "Another settler shares its tile");
 		let second = second.unwrap();
-		h.set_game_rng(seed);
+		h.set_game_rng(SEED);
 		let own_claim = Unit::site_unclaimed(&mut h.gs, settler, x, y);
 		let other_claim = Unit::site_unclaimed(&mut h.gs, second, x, y);
 		Unit::set_target(&mut h.gs, second, x, y);
@@ -527,8 +527,8 @@ pub fn test_settler_claims(h: &mut Harness) {
 		let second_id = h.gs.units[second].id;
 		let old_city_count = h.gs.players[america as usize].city_count;
 		h.gs.game.preferences = 0;
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		Unit::ai_move_settler(&mut h.cx(), second);
 		let after = find_unit(&h.gs, second_id);
 		let gs = &*h.gs;
@@ -562,7 +562,7 @@ pub fn test_settler_claims(h: &mut Harness) {
 fn make_grassland(h: &mut Harness, x: i32, y: i32) {
 	let tile = tile_at(&h.gs, x, y);
 	Tile::set_resource(&mut h.gs, tile, -1);
-	Tile::set_terrain_at(&mut h.cx(), tile, Tile::grassland, -1, -1);
+	Tile::set_terrain_at(&mut h.cx(), tile, Tile::GRASSLAND, -1, -1);
 }
 
 pub fn test_wrapped_site_claim(h: &mut Harness) {
@@ -579,9 +579,9 @@ pub fn test_wrapped_site_claim(h: &mut Harness) {
 		// The WMAP reader accepts the scenario's wrap flags (0x005d9580).
 		let map = &mut h.gs.scenario.map;
 		if wraps {
-			map.wrap_flags |= Map::wraps_x;
+			map.wrap_flags |= Map::WRAPS_X;
 		} else {
-			map.wrap_flags &= !Map::wraps_x;
+			map.wrap_flags &= !Map::WRAPS_X;
 		}
 		let (width, height) = (map.width, map.height);
 		let y = height / 2;
@@ -656,19 +656,19 @@ pub fn test_wrapped_site_claim(h: &mut Harness) {
 }
 
 pub fn test_site_occupancy(h: &mut Harness) {
-	const x: i32 = 46;
-	const y: i32 = 60;
-	const america: i32 = 5;
-	const rome: i32 = 1;
-	const rifleman: i32 = 124;
+	const X: i32 = 46;
+	const Y: i32 = 60;
+	const AMERICA: i32 = 5;
+	const ROME: i32 = 1;
+	const RIFLEMAN: i32 = 124;
 	for (name, occupant) in [
 		("unoccupied_neighbour", -1),
-		("friendly_neighbour", america),
-		("foreign_neighbour", rome),
+		("friendly_neighbour", AMERICA),
+		("foreign_neighbour", ROME),
 	] {
 		h.load_save("saves/rome_borders_buildings.SAV");
 		h.require(
-			super::type_name_is(&h.gs, rifleman, "Rifleman"),
+			super::type_name_is(&h.gs, RIFLEMAN, "Rifleman"),
 			"Rome and America have the stock Rifleman type",
 		);
 		// This is the existing American city-site case with three
@@ -678,7 +678,7 @@ pub fn test_site_occupancy(h: &mut Harness) {
 		for i in 1..9 {
 			let (mut dx, mut dy) = (0, 0);
 			civ3_game::map::map::neighbor_offset(i, &mut dx, &mut dy);
-			let (tx, ty) = (x + dx, y + dy);
+			let (tx, ty) = (X + dx, Y + dy);
 			h.require(
 				h.gs.scenario.map.in_bounds(tx, ty),
 				"The site is away from the map edge",
@@ -700,15 +700,15 @@ pub fn test_site_occupancy(h: &mut Harness) {
 			// The game's debug creator can place a Rifleman on neutral
 			// land for either owner (0x004e6cb0).
 			let unit =
-				Player::spawn_unit(&mut h.cx(), occupant, rifleman, nx, ny, -1, -1, 0, 0, -1);
+				Player::spawn_unit(&mut h.cx(), occupant, RIFLEMAN, nx, ny, -1, -1, 0, 0, -1);
 			h.require(unit.is_some(), "The Rifleman occupies the neutral tile");
 		}
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		// The original site scorer asks 0x0056d340 for visible combat
 		// occupants in the city area and subtracts foreign occupiers.
-		let occupant_at = combat_occupier_at(&mut h.gs, nx, ny, america, true);
-		let value = site_value(&mut h.gs, x, y, america);
+		let occupant_at = combat_occupier_at(&mut h.gs, nx, ny, AMERICA, true);
+		let value = site_value(&mut h.gs, X, Y, AMERICA);
 		let r = Record::new()
 			.add("neighbor_x", nx)
 			.add("neighbor_y", ny)
@@ -734,12 +734,12 @@ pub fn test_vertical_site_claim(h: &mut Harness) {
 		// WMAP allows north-south wrapping independently of east-west
 		// wrapping (0x005d9580). Add legal grassland at both ends via
 		// the terrain setter and then renumber the landmasses (0x005eb7d0).
-		let flat = h.gs.scenario.map.wrap_flags & !Map::wraps_y;
+		let flat = h.gs.scenario.map.wrap_flags & !Map::WRAPS_Y;
 		let flags = RuleEdits::new(h);
 		flags.set(
 			h,
 			|gs| &mut gs.scenario.map.wrap_flags,
-			if wraps { flat | Map::wraps_y } else { flat },
+			if wraps { flat | Map::WRAPS_Y } else { flat },
 		);
 		let (width, height) = (h.gs.scenario.map.width, h.gs.scenario.map.height);
 		let center = (width / 2) & !1;
@@ -786,8 +786,8 @@ pub fn test_vertical_site_claim(h: &mut Harness) {
 			"Both settlers start on their city sites",
 		);
 		let (north, other) = (north.unwrap(), other.unwrap());
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		let before = Unit::site_unclaimed(&mut h.gs, other, south_x, south);
 		Unit::set_target(&mut h.gs, north, center, 0);
 		let n = &h.gs.units[north];

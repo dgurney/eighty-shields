@@ -16,18 +16,18 @@ use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_gmenu_main: &[u8] = b"GMENU_MAIN";
-	pub const str_gmenu_map: &[u8] = b"GMENU_MAP";
-	pub const str_main_font_size: &[u8] = b"MainFontSize";
-	pub const str_mp_no_load: &[u8] = b"MP_NO_LOAD";
+	pub const STR_GMENU_MAIN: &[u8] = b"GMENU_MAIN";
+	pub const STR_GMENU_MAP: &[u8] = b"GMENU_MAP";
+	pub const STR_MAIN_FONT_SIZE: &[u8] = b"MainFontSize";
+	pub const STR_MP_NO_LOAD: &[u8] = b"MP_NO_LOAD";
 }
 
 // Screen IDs (0 = Map* menu, 7 = Main menu); bit 7 suppresses action on
 // Escape/Q.
-const map_menu: i32 = 0;
-const main_menu: i32 = 7;
-const escape: u32 = 0x1b;
-const escape_flag: u32 = 0x80;
+const MAP_MENU: i32 = 0;
+const MAIN_MENU: i32 = 7;
+const ESCAPE: u32 = 0x1b;
+const ESCAPE_FLAG: u32 = 0x80;
 
 /// The menu closed with `item` as its answer.
 fn choose(cx: &mut UiCx<'_>, popup: WindowId, item: i32) -> u32 {
@@ -41,13 +41,13 @@ fn choose(cx: &mut UiCx<'_>, popup: WindowId, item: i32) -> u32 {
 fn set_list_fonts(cx: &mut UiCx<'_>, menu: WindowId) {
 	let size = civ3_game::prefs::read_int(
 		&mut cx.rules(),
-		source_literals::str_main_font_size,
+		source_literals::STR_MAIN_FONT_SIZE,
 		0x10,
 		0,
 	);
-	const styles: [i32; 3] = [0, 4, 2];
+	const STYLES: [i32; 3] = [0, 4, 2];
 	for k in 0..3 {
-		let font = font_get(cx, size, styles[k]);
+		let font = font_get(cx, size, STYLES[k]);
 		cx.ui.windows.part_mut::<GameMenu>(menu).fonts[k] = font;
 	}
 	let choices = cx.ui.windows.part::<Popup>(menu).choices_storage.id;
@@ -65,24 +65,24 @@ impl GameMenu {
 	/// Its constructor: the game popup's, with its own vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		GamePopup::construct(cx, id);
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(game_menu_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(GAME_MENU_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<crate::engine::form::Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(game_menu_part_vtable);
+			.vtable = civ3_base::vtable!(GAME_MENU_PART_VTABLE);
 	}
 
 	/// Its destructor (0x0056c590): its vtables, then the game popup's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(game_menu_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(GAME_MENU_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<crate::engine::form::Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(game_menu_part_vtable);
+			.vtable = civ3_base::vtable!(GAME_MENU_PART_VTABLE);
 		GamePopup::destruct(cx, id);
 	}
 
@@ -106,8 +106,8 @@ impl GameMenu {
 	/// (Popup::movable2).
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, ch: u32, vk: u32) -> u32 {
 		let screen = cx.ui.windows.part::<GameMenu>(id).screen;
-		if vk == escape && screen != main_menu {
-			cx.ui.windows.part_mut::<GameMenu>(id).flags &= !escape_flag;
+		if vk == ESCAPE && screen != MAIN_MENU {
+			cx.ui.windows.part_mut::<GameMenu>(id).flags &= !ESCAPE_FLAG;
 		}
 		let upper = if (b'a' as u32..=b'z' as u32).contains(&ch) {
 			ch - (b'a' - b'A') as u32
@@ -116,7 +116,7 @@ impl GameMenu {
 		};
 		let letter =
 			(b'A' as u32..=b'Z' as u32).contains(&ch) || (b'a' as u32..=b'z' as u32).contains(&ch);
-		if screen == map_menu && letter {
+		if screen == MAP_MENU && letter {
 			match upper as u8 {
 				b'C' => return choose(cx, id, 1),
 				b'G' => return choose(cx, id, 0),
@@ -125,7 +125,7 @@ impl GameMenu {
 				b'Z' => return choose(cx, id, 5),
 				_ => {}
 			}
-		} else if screen == main_menu && letter {
+		} else if screen == MAIN_MENU && letter {
 			match upper as u8 {
 				b'L' => return choose(cx, id, 1),
 				b'M' => return choose(cx, id, 0),
@@ -150,7 +150,7 @@ impl GameMenu {
 	/// grid toggled, the map centred on the selected unit, the clean map
 	/// toggled or its settings, the cities' list, or the zoom toggled.
 	pub fn show_map(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		cx.ui.windows.part_mut::<GameMenu>(id).screen = map_menu;
+		cx.ui.windows.part_mut::<GameMenu>(id).screen = MAP_MENU;
 		// A label the labels' table does not hold leaves the parameter as it
 		// was, as text_param_string does with the text buffer's null.
 		let title = label_or_none(
@@ -164,7 +164,7 @@ impl GameMenu {
 		if let Some(title) = title {
 			text_param_string(cx.es, 0, &title, -1, -1);
 		}
-		set_script_text(cx, id, source_literals::str_gmenu_map, 0x40);
+		set_script_text(cx, id, source_literals::STR_GMENU_MAP, 0x40);
 		set_list_fonts(cx, id);
 		let item = Popup::show(cx, id, 0, None) as u32;
 		if cx.ui.windows.part::<GameMenu>(id).flags & 1 != 0 {
@@ -221,12 +221,12 @@ impl GameMenu {
 	/// none in an email game) and the quit.
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let menu = cx.ui.windows.part_mut::<GameMenu>(id);
-		menu.screen = main_menu;
+		menu.screen = MAIN_MENU;
 		menu.flags = 0;
-		set_script_text(cx, id, source_literals::str_gmenu_main, 0x40);
+		set_script_text(cx, id, source_literals::STR_GMENU_MAIN, 0x40);
 		set_list_fonts(cx, id);
 		let item = Popup::show(cx, id, 0, None) as u32;
-		if cx.ui.windows.part::<GameMenu>(id).flags & escape_flag != 0 {
+		if cx.ui.windows.part::<GameMenu>(id).flags & ESCAPE_FLAG != 0 {
 			return item;
 		}
 		let screen = cx.ui.main_screen.id;
@@ -235,7 +235,7 @@ impl GameMenu {
 			1 => {
 				if is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0 {
 					let no_load = crate::popup::popup::get_popup_form(cx);
-					set_script_text(cx, no_load, source_literals::str_mp_no_load, 0x4000);
+					set_script_text(cx, no_load, source_literals::STR_MP_NO_LOAD, 0x4000);
 					return Popup::show(cx, no_load, 0, None) as u32;
 				}
 				MainScreen::load_game(cx, screen);

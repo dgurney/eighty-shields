@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use civ3_core::log::{Level, log};
 
 use crate::enemy_scan::{
-	Block, BlockIndex, EnemyScanMemo, Entry, Key, MemoMode, Offset, Scope, tabled_offsets, verdict,
+	Block, BlockIndex, EnemyScanMemo, Entry, Key, MemoMode, Offset, Scope, TABLED_OFFSETS, verdict,
 };
 use crate::map::map::neighbor_offset;
 use crate::map::occupancy::{
@@ -17,8 +17,8 @@ use crate::map::{Map, TileRef, wrap_coord};
 use crate::player::Player;
 use crate::state::GameState;
 
-const any: i32 = -1;
-const barbarians: u32 = 0;
+const ANY: i32 = -1;
+const BARBARIANS: u32 = 0;
 
 /// The tile at (x, y), as tile_at computes its index: the original inlines
 /// it.
@@ -78,8 +78,8 @@ fn scan_of(
 		camps_need_units,
 		width: map.width,
 		height: map.height,
-		wraps_x: map.wrap_flags & Map::wraps_x != 0,
-		wraps_y: map.wrap_flags & Map::wraps_y != 0,
+		wraps_x: map.wrap_flags & Map::WRAPS_X != 0,
+		wraps_y: map.wrap_flags & Map::WRAPS_Y != 0,
 		id,
 		bit,
 		human,
@@ -122,7 +122,7 @@ fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> boo
 			if !has_camp(gs, t, id) {
 				return false;
 			}
-			owner = barbarians;
+			owner = BARBARIANS;
 		}
 	}
 	if owner == id {
@@ -135,13 +135,13 @@ fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> boo
 	if s.at_peace_only && at_war[owner as i32 as usize] != 0 {
 		return false;
 	}
-	if !s.with_barbarians && owner == barbarians {
+	if !s.with_barbarians && owner == BARBARIANS {
 		return false;
 	}
 	if s.camps_need_units
-		&& owner == barbarians
-		&& has_camp(gs, t, barbarians)
-		&& count_units_at(gs, x_at, y_at, barbarians, any, any, any) <= 1
+		&& owner == BARBARIANS
+		&& has_camp(gs, t, BARBARIANS)
+		&& count_units_at(gs, x_at, y_at, BARBARIANS, ANY, ANY, ANY) <= 1
 	{
 		return false;
 	}
@@ -302,9 +302,9 @@ fn verdict_remembered(
 	if e.verdict_generation != generation || e.verdict_place != np {
 		let t = gs.scenario.map.tile(gs, n as i32);
 		e.verdict = if verdict_of(gs, s, x, y, t) {
-			verdict::yes
+			verdict::YES
 		} else {
-			verdict::no
+			verdict::NO
 		};
 		e.verdict_generation = generation;
 		e.verdict_place = np;
@@ -369,11 +369,11 @@ fn scan_remembered(
 		0
 	};
 	if m.blocks.centre_misses >= block_threshold
-		&& (2..=tabled_offsets).contains(&neighbours)
+		&& (2..=TABLED_OFFSETS).contains(&neighbours)
 		&& s.width & 1 == 0
 		&& (x.wrapping_add(y)) & 1 == 0
 		&& expected_tiles == u64::from(gs.scenario.map.tile_count)
-		&& expected_tiles <= u64::from(EnemyScanMemo::tiles)
+		&& expected_tiles <= u64::from(EnemyScanMemo::TILES)
 	{
 		let radius = if neighbours <= 9 {
 			1
@@ -410,7 +410,7 @@ fn scan_remembered(
 										let px = ((tx as u32) << 1) | parity;
 										let n = row_base + tx as u32;
 										if verdict_remembered(gs, m, s, px, ty as u32, n)
-											== verdict::yes
+											== verdict::YES
 										{
 											let lm = landmass_of(gs, m, n);
 											if state == 0 {
@@ -453,23 +453,23 @@ fn scan_remembered(
 	}
 
 	let table = m.offsets.take().unwrap_or_else(|| {
-		let mut t = Box::new([Offset::default(); tabled_offsets as usize]);
+		let mut t = Box::new([Offset::default(); TABLED_OFFSETS as usize]);
 		let (mut dx, mut dy) = (0, 0);
-		for n in 1..tabled_offsets {
+		for n in 1..TABLED_OFFSETS {
 			neighbor_offset(n, &mut dx, &mut dy);
 			t[n as usize] = Offset { dx, dy };
 		}
 		t
 	});
 	// Past the table, the function, from where the table leaves off.
-	let mut far_dx = table[tabled_offsets as usize - 1].dx;
-	let mut far_dy = table[tabled_offsets as usize - 1].dy;
+	let mut far_dx = table[TABLED_OFFSETS as usize - 1].dx;
+	let mut far_dy = table[TABLED_OFFSETS as usize - 1].dy;
 	let mut word = 0;
 	*found = 0;
 	let mut i = 1;
 	while i < neighbours {
 		let (dx, dy);
-		if i < tabled_offsets {
+		if i < TABLED_OFFSETS {
 			dx = table[i as usize].dx;
 			dy = table[i as usize].dy;
 		} else {
@@ -482,7 +482,7 @@ fn scan_remembered(
 		if on_map(nx, ny) {
 			let n = index(gs, nx, ny);
 			if landmass_of(gs, m, n) == home
-				&& verdict_remembered(gs, m, s, nx, ny, n) == verdict::yes
+				&& verdict_remembered(gs, m, s, nx, ny, n) == verdict::YES
 			{
 				*found = i;
 				word = 1;
@@ -511,22 +511,22 @@ pub struct EnemyScans {
 	installed: Option<Box<EnemyScanMemo>>,
 	/// One memo for each depth of searches inside searches, made on first
 	/// use.
-	memos: [Option<Box<EnemyScanMemo>>; depths as usize],
+	memos: [Option<Box<EnemyScanMemo>>; DEPTHS as usize],
 	depth: u32,
 }
 
-const depths: u32 = 4;
+const DEPTHS: u32 = 4;
 
 /// Off, checked against the full scan, or trusted.
 pub fn scan_memo_mode() -> MemoMode {
 	// The environment's choice, read once, as the original's static: the
 	// process's configuration, not the game's state.
-	static mode: OnceLock<MemoMode> = OnceLock::new();
-	*mode.get_or_init(|| {
+	static MODE: OnceLock<MemoMode> = OnceLock::new();
+	*MODE.get_or_init(|| {
 		let usual = if civ3_core::clock::deterministic() {
-			MemoMode::check
+			MemoMode::Check
 		} else {
-			MemoMode::on
+			MemoMode::On
 		};
 		let Some(v) = std::env::var_os("CIV3R_SCAN_MEMO") else {
 			return usual;
@@ -537,7 +537,7 @@ pub fn scan_memo_mode() -> MemoMode {
 					Level::Info,
 					format_args!("CIV3R_SCAN_MEMO=off: the path search's memos are off"),
 				);
-				MemoMode::off
+				MemoMode::Off
 			}
 			Some("check") => {
 				log(
@@ -546,14 +546,14 @@ pub fn scan_memo_mode() -> MemoMode {
 						"CIV3R_SCAN_MEMO=check: the path search's memos are checked against full computations"
 					),
 				);
-				MemoMode::check
+				MemoMode::Check
 			}
 			Some("on") => {
 				log(
 					Level::Info,
 					format_args!("CIV3R_SCAN_MEMO=on: the path search's memos are trusted"),
 				);
-				MemoMode::on
+				MemoMode::On
 			}
 			_ => {
 				log(
@@ -589,7 +589,7 @@ impl Scope {
 		let previous = scans.installed.take();
 		let mut memo = None;
 		let m = scan_memo_mode();
-		if scans.depth < depths && m != MemoMode::off {
+		if scans.depth < DEPTHS && m != MemoMode::Off {
 			let mut slot = scans.memos[scans.depth as usize]
 				.take()
 				.unwrap_or_else(|| Box::new(EnemyScanMemo::new()));
@@ -643,7 +643,7 @@ impl Player {
 		let mut remembered_found = 0;
 		let word = scan_remembered(gs, &mut memo, &s, x, y, neighbours, &mut remembered_found);
 		gs.enemy_scans.installed = Some(memo);
-		if scan_memo_mode() == MemoMode::check {
+		if scan_memo_mode() == MemoMode::Check {
 			let mut full_found = 0;
 			let full = scan_in_full(gs, &s, x, y, neighbours, Some(&mut full_found));
 			if word != full || remembered_found != full_found {
@@ -743,7 +743,7 @@ mod tests {
 	fn scopes_install_and_put_back_their_memos() {
 		let mut es = Box::new(civ3_engine::state::EngineState::new());
 		let mut gs = GameState::new(&mut es);
-		if scan_memo_mode() == MemoMode::off {
+		if scan_memo_mode() == MemoMode::Off {
 			return;
 		}
 		let outer = Scope::new(&mut gs);

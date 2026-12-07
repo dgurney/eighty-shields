@@ -35,24 +35,24 @@ pub struct Demographics {
 }
 
 impl Demographics {
-	pub const size: u32 = 0x2630;
+	pub const SIZE: u32 = 0x2630;
 
 	// Demographics::Label, the lines of #DEMO_WIN
-	pub const top_cities: u32 = 0;
-	pub const title: u32 = 1;
-	pub const statistics: u32 = 2;
-	pub const percent: u32 = 15;
-	pub const dollars: u32 = 16;
-	pub const million: u32 = 17;
-	pub const megatons: u32 = 18;
-	pub const square_miles: u32 = 19;
-	pub const tons: u32 = 20;
-	pub const years: u32 = 21;
-	pub const children: u32 = 22;
-	pub const per_capita: u32 = 23;
-	pub const rank: u32 = 24;
+	pub const TOP_CITIES: u32 = 0;
+	pub const TITLE: u32 = 1;
+	pub const STATISTICS: u32 = 2;
+	pub const PERCENT: u32 = 15;
+	pub const DOLLARS: u32 = 16;
+	pub const MILLION: u32 = 17;
+	pub const MEGATONS: u32 = 18;
+	pub const SQUARE_MILES: u32 = 19;
+	pub const TONS: u32 = 20;
+	pub const YEARS: u32 = 21;
+	pub const CHILDREN: u32 = 22;
+	pub const PER_CAPITA: u32 = 23;
+	pub const RANK: u32 = 24;
 
-	pub const statistic_count: u32 = 13;
+	pub const STATISTIC_COUNT: u32 = 13;
 }
 
 impl WindowClass for Demographics {

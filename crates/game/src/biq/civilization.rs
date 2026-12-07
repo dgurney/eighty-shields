@@ -140,42 +140,42 @@ impl Visit for Civilization {
 }
 
 impl Civilization {
-	pub const tag: u32 = fourcc(b"RACE");
+	pub const TAG: u32 = fourcc(b"RACE");
 
 	// The vtable's slots (thiscall). The base class has the first eight, the
 	// scenario's class all nine; its name getters also set the grammar's
 	// gender and plurality for the text that follows [guess].
 	/// (trait) -> 0 or 1, its bit of traits
-	pub const has_trait_slot: u32 = 0x00;
+	pub const HAS_TRAIT_SLOT: u32 = 0x00;
 	/// () -> traits
-	pub const get_traits_slot: u32 = 0x04;
+	pub const GET_TRAITS_SLOT: u32 = 0x04;
 	/// () -> &adjective
-	pub const get_adjective_slot: u32 = 0x08;
+	pub const GET_ADJECTIVE_SLOT: u32 = 0x08;
 	/// () -> &name
-	pub const get_name_slot: u32 = 0x0c;
+	pub const GET_NAME_SLOT: u32 = 0x0c;
 	/// () -> &leader_name
-	pub const get_leader_name_slot: u32 = 0x10;
+	pub const GET_LEADER_NAME_SLOT: u32 = 0x10;
 	/// () -> &leader_title
-	pub const get_leader_title_slot: u32 = 0x14;
+	pub const GET_LEADER_TITLE_SLOT: u32 = 0x14;
 	/// () -> &noun
-	pub const get_noun_slot: u32 = 0x18;
+	pub const GET_NOUN_SLOT: u32 = 0x18;
 	/// (i) -> free_techs[i]
-	pub const get_free_tech_slot: u32 = 0x1c;
+	pub const GET_FREE_TECH_SLOT: u32 = 0x1c;
 	/// () -> aggression adjusted by the game's difficulty and aggression
 	/// setting, -2 to 2
-	pub const effective_aggression_slot: u32 = 0x20;
-	pub const base_slot_count: u32 = 8;
-	pub const slot_count: u32 = 9;
+	pub const EFFECTIVE_AGGRESSION_SLOT: u32 = 0x20;
+	pub const BASE_SLOT_COUNT: u32 = 8;
+	pub const SLOT_COUNT: u32 = 9;
 	/// The trait that has_trait takes for seafaring civilizations, whose sea
 	/// units have a move more (C3X's bit 7, RBF_Seafaring).
-	pub const seafaring: u32 = 7;
+	pub const SEAFARING: u32 = 7;
 
 	/// The format the reader converts a record of 0 to: such a record kept
 	/// the flavours in bits 8 to 14 of traits, which it moves to 0 to 6.
-	pub const current_format: i32 = 3;
-	pub const old_flavours: u32 = 0x7f00;
+	pub const CURRENT_FORMAT: i32 = 3;
+	pub const OLD_FLAVOURS: u32 = 0x7f00;
 	/// The most records the section's reader keeps.
-	pub const most: i32 = 32;
+	pub const MOST: i32 = 32;
 
 	/// The base class's constructor: no names or lists, no culture group,
 	/// governments, techs or king unit, a neutral aggression through
@@ -184,7 +184,7 @@ impl Civilization {
 	/// local and the zeroed heap leave them).
 	pub fn new_base() -> Self {
 		let mut r = Self::default();
-		r.vtable = vtable!(civilization_base_vtable);
+		r.vtable = vtable!(CIVILIZATION_BASE_VTABLE);
 		r.city_names_borrowed = 0;
 		r.military_leaders_borrowed = 0;
 		r.scientific_leaders_borrowed = 0;
@@ -235,7 +235,7 @@ impl Civilization {
 	/// The scenario's class's constructor: the base's, then its vtable.
 	pub fn new() -> Self {
 		let mut r = Self::new_base();
-		r.vtable = vtable!(civilization_vtable);
+		r.vtable = vtable!(CIVILIZATION_VTABLE);
 		r
 	}
 
@@ -390,15 +390,15 @@ impl Civilization {
 		read_list(&mut f, scientific_leaders(self));
 		if self.format == 0 {
 			let traits = self.traits;
-			if traits & Self::old_flavours != 0 {
+			if traits & Self::OLD_FLAVOURS != 0 {
 				for bit in 8..=14u32 {
 					if traits & 1 << bit != 0 {
 						self.flavours |= 1 << (bit - 8);
 					}
 				}
-				self.traits = traits & !Self::old_flavours;
+				self.traits = traits & !Self::OLD_FLAVOURS;
 			}
-			self.format = Self::current_format;
+			self.format = Self::CURRENT_FORMAT;
 		}
 		self.unread = f.left();
 		f.finish() as i32
@@ -414,7 +414,7 @@ impl Civilization {
 	/// The base's record read by the section's reader, assigned to the
 	/// scenario's.
 	pub fn assign(&mut self, es: &mut EngineState, src: &Civilization) {
-		let derived = src.vtable == vtable!(civilization_vtable);
+		let derived = src.vtable == vtable!(CIVILIZATION_VTABLE);
 		self.unread = src.unread;
 		assign_list(
 			city_names(self),
@@ -561,16 +561,16 @@ impl Scenario {
 		let mut temp = Civilization::new_base();
 		let _tag = read_dword(file);
 		let count = read_dword(file) as i32;
-		let n = if count < Civilization::most {
+		let n = if count < Civilization::MOST {
 			count
 		} else {
-			Civilization::most
+			Civilization::MOST
 		};
 		// The resize, which the original inlines.
 		self.resize_civilizations(n);
 		for k in 0..count {
 			temp.read(file);
-			if k >= Civilization::most {
+			if k >= Civilization::MOST {
 				continue;
 			}
 			let id = temp.id;
@@ -776,13 +776,13 @@ mod tests {
 	#[test]
 	fn traits_names_and_aggression() {
 		let mut c = Civilization::new();
-		assert_eq!(c.vtable, vtable!(civilization_vtable));
+		assert_eq!(c.vtable, vtable!(CIVILIZATION_VTABLE));
 		assert_eq!(
 			Civilization::new_base().vtable,
-			vtable!(civilization_base_vtable)
+			vtable!(CIVILIZATION_BASE_VTABLE)
 		);
-		c.traits = 1 << Civilization::seafaring | 1;
-		assert_eq!(c.has_trait(Civilization::seafaring as i32), 1);
+		c.traits = 1 << Civilization::SEAFARING | 1;
+		assert_eq!(c.has_trait(Civilization::SEAFARING as i32), 1);
 		// The shift's count is taken mod 32.
 		assert_eq!(c.has_trait(32), 1);
 		assert_eq!(c.base_has_trait(1), 0);

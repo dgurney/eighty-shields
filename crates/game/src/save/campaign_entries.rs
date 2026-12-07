@@ -18,28 +18,28 @@ use civ3_base::{record_code, vtable};
 use crate::engine::dataio::{BlockOwner, DataIOBase, rest};
 use crate::engine::saved_fields::{read_saved_record, write_saved_record};
 use crate::hall_of_fame::{
-	CampaignEntries, CampaignEntry, CampaignRecord, campaign_entry_fields, campaign_entry_names,
-	campaign_entry_version, campaign_record_count, campaign_record_first,
+	CAMPAIGN_ENTRY_FIELDS, CAMPAIGN_ENTRY_NAMES, CAMPAIGN_ENTRY_VERSION, CAMPAIGN_RECORD_COUNT,
+	CAMPAIGN_RECORD_FIRST, CampaignEntries, CampaignEntry, CampaignRecord,
 };
-use crate::source_literals::str_gmrc;
+use crate::source_literals::STR_GMRC;
 
 // The entries a record's read and reset keep beyond its count.
-const spare: i32 = 10;
+const SPARE: i32 = 10;
 // The least bytes of an entry's records: its version's and its fields'.
-const least_entry_bytes: usize = 8 + 4 + 8 + 0x120;
+const LEAST_ENTRY_BYTES: usize = 8 + 4 + 8 + 0x120;
 
 // The entry's members from the name on, in the original's order, as the
 // original's strcpy runs on through them: their bytes from the name's
 // offset (0x20) to the entry's end, which no gap interrupts.
-const members_first: u32 = 0x20;
-const members_end: u32 = CampaignEntry::size;
-const name_at: u32 = 0x20;
-const civilization_name_at: u32 = 0x140;
-const difficulty_name_at: u32 = 0x244;
+const MEMBERS_FIRST: u32 = 0x20;
+const MEMBERS_END: u32 = CampaignEntry::SIZE;
+const NAME_AT: u32 = 0x20;
+const CIVILIZATION_NAME_AT: u32 = 0x140;
+const DIFFICULTY_NAME_AT: u32 = 0x244;
 
 fn members(e: &CampaignEntry) -> Vec<u8> {
-	let mut out = vec![0u8; (members_end - members_first) as usize];
-	save_range(e, members_first, members_end, &mut out);
+	let mut out = vec![0u8; (MEMBERS_END - MEMBERS_FIRST) as usize];
+	save_range(e, MEMBERS_FIRST, MEMBERS_END, &mut out);
 	out
 }
 
@@ -62,22 +62,22 @@ fn assign_fields(to: &mut CampaignEntry, from: &CampaignEntry) {
 fn copy_name(dst: &mut CampaignEntry, src: &CampaignEntry, first: u32) {
 	let from = members(src);
 	let mut to = members(dst);
-	for i in (first - members_first) as usize..to.len() {
+	for i in (first - MEMBERS_FIRST) as usize..to.len() {
 		let b = from[i];
 		to[i] = b;
 		if b == 0 {
 			break;
 		}
 	}
-	load_range(dst, members_first, members_end, &to);
+	load_range(dst, MEMBERS_FIRST, MEMBERS_END, &to);
 }
 
 fn assign(dst: &mut CampaignEntry, src: &CampaignEntry) {
 	dst.version = src.version;
-	copy_name(dst, src, name_at);
+	copy_name(dst, src, NAME_AT);
 	assign_fields(dst, src);
-	copy_name(dst, src, civilization_name_at);
-	copy_name(dst, src, difficulty_name_at);
+	copy_name(dst, src, CIVILIZATION_NAME_AT);
+	copy_name(dst, src, DIFFICULTY_NAME_AT);
 }
 
 /// The entries from `first` to `last` of one vector assigned to those from
@@ -133,8 +133,8 @@ impl CampaignEntry {
 			io: DataIOBase::new(),
 			..CampaignEntry::default()
 		};
-		e.io.vtable = vtable!(campaign_entry_vtable);
-		e.io.fourcc = record_code(str_gmrc, true);
+		e.io.vtable = vtable!(CAMPAIGN_ENTRY_VTABLE);
+		e.io.fourcc = record_code(STR_GMRC, true);
 		e.clear();
 		e
 	}
@@ -143,7 +143,7 @@ impl CampaignEntry {
 	/// the entry's own, whole.
 	pub fn copy(src: &CampaignEntry) -> Self {
 		let mut e = src.clone();
-		e.io.vtable = vtable!(campaign_entry_vtable);
+		e.io.vtable = vtable!(CAMPAIGN_ENTRY_VTABLE);
 		e
 	}
 
@@ -156,21 +156,21 @@ impl CampaignEntry {
 			&mut io,
 			BlockOwner::Frame,
 			&*self,
-			&campaign_entry_version,
+			&CAMPAIGN_ENTRY_VERSION,
 			bytes,
 		);
 		n += write_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			&*self,
-			&campaign_entry_fields,
+			&CAMPAIGN_ENTRY_FIELDS,
 			&mut bytes[n as usize..],
 		);
 		n += write_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			&*self,
-			&campaign_entry_names,
+			&CAMPAIGN_ENTRY_NAMES,
 			&mut bytes[n as usize..],
 		);
 		self.io = io;
@@ -180,14 +180,14 @@ impl CampaignEntry {
 	/// Its size (slot 0x10): the names' only from version 1.
 	pub fn record_size(&mut self) -> u32 {
 		self.io
-			.set_block_of(BlockOwner::Frame, &campaign_entry_version);
+			.set_block_of(BlockOwner::Frame, &CAMPAIGN_ENTRY_VERSION);
 		let mut n = self.io.block_record_size();
 		self.io
-			.set_block_of(BlockOwner::Frame, &campaign_entry_fields);
+			.set_block_of(BlockOwner::Frame, &CAMPAIGN_ENTRY_FIELDS);
 		n += self.io.block_record_size();
 		if self.version >= 1 {
 			self.io
-				.set_block_of(BlockOwner::Frame, &campaign_entry_names);
+				.set_block_of(BlockOwner::Frame, &CAMPAIGN_ENTRY_NAMES);
 			n += self.io.block_record_size();
 		}
 		n
@@ -280,7 +280,7 @@ impl CampaignEntries {
 			// bytes), counted without the original's wrap, is not made, and
 			// the vector stays as it is.
 			let wanted = u64::from(if self.end != 0 && n < old { old } else { n }) + u64::from(old);
-			if wanted * u64::from(CampaignEntry::size) > 0xffff_ffe0 {
+			if wanted * u64::from(CampaignEntry::SIZE) > 0xffff_ffe0 {
 				return;
 			}
 			let total = (if self.end != 0 && n < old { old } else { n }).wrapping_add(old) as i32;
@@ -338,7 +338,7 @@ impl CampaignEntries {
 	pub fn reset(&mut self) {
 		let last = self.first.len();
 		self.erase(0, last);
-		self.resize(CampaignEntries::least, &temporary());
+		self.resize(CampaignEntries::LEAST, &temporary());
 	}
 }
 
@@ -355,13 +355,13 @@ impl CampaignRecord {
 	/// their vtables. Each returns the record's bytes.
 	pub fn write(&mut self, bytes: &mut [u8]) -> u32 {
 		let mut io = self.io;
-		let owner = BlockOwner::Global(civ3_base::symbols::globals::campaign_record);
-		let mut n = write_saved_record(&mut io, owner, &*self, &campaign_record_first, bytes);
+		let owner = BlockOwner::Global(civ3_base::symbols::globals::CAMPAIGN_RECORD);
+		let mut n = write_saved_record(&mut io, owner, &*self, &CAMPAIGN_RECORD_FIRST, bytes);
 		n += write_saved_record(
 			&mut io,
 			owner,
 			&*self,
-			&campaign_record_count,
+			&CAMPAIGN_RECORD_COUNT,
 			&mut bytes[n as usize..],
 		);
 		self.io = io;
@@ -375,13 +375,13 @@ impl CampaignRecord {
 	/// of cleared ones.
 	pub fn read(&mut self, bytes: &[u8]) -> u32 {
 		let mut io = self.io;
-		let owner = BlockOwner::Global(civ3_base::symbols::globals::campaign_record);
-		let mut n = read_saved_record(&mut io, owner, self, &campaign_record_first, bytes);
+		let owner = BlockOwner::Global(civ3_base::symbols::globals::CAMPAIGN_RECORD);
+		let mut n = read_saved_record(&mut io, owner, self, &CAMPAIGN_RECORD_FIRST, bytes);
 		n = n.wrapping_add(read_saved_record(
 			&mut io,
 			owner,
 			self,
-			&campaign_record_count,
+			&CAMPAIGN_RECORD_COUNT,
 			rest(bytes, n),
 		));
 		self.io = io;
@@ -389,13 +389,13 @@ impl CampaignRecord {
 		// each at least its version's and its fields' records, is cut to
 		// those the bytes hold, where the original reads on past the file's
 		// view.
-		let room = (rest(bytes, n).len() / least_entry_bytes) as i32;
+		let room = (rest(bytes, n).len() / LEAST_ENTRY_BYTES) as i32;
 		if self.count > room {
 			self.count = room;
 		}
 		{
 			let fill = temporary();
-			let target = (self.count as u32).wrapping_add(spare as u32);
+			let target = (self.count as u32).wrapping_add(SPARE as u32);
 			let have = self.entries.size() as u32;
 			if have < target {
 				let last = self.entries.first.len();
@@ -423,10 +423,10 @@ impl CampaignRecord {
 	}
 
 	pub fn record_size(&mut self) -> u32 {
-		let owner = BlockOwner::Global(civ3_base::symbols::globals::campaign_record);
-		self.io.set_block_of(owner, &campaign_record_first);
+		let owner = BlockOwner::Global(civ3_base::symbols::globals::CAMPAIGN_RECORD);
+		self.io.set_block_of(owner, &CAMPAIGN_RECORD_FIRST);
 		let mut n = self.io.block_record_size();
-		self.io.set_block_of(owner, &campaign_record_count);
+		self.io.set_block_of(owner, &CAMPAIGN_RECORD_COUNT);
 		n += self.io.block_record_size();
 		for i in 0..self.count {
 			n += entry(self, i).record_size();
@@ -439,7 +439,7 @@ impl CampaignRecord {
 	pub fn delete_this(&mut self, flags: u32) {
 		let _ = flags;
 		self.entries.destroy_all();
-		self.io.vtable = vtable!(dataio_vtable);
+		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 }
 

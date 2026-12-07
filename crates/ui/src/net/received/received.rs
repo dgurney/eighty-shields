@@ -32,11 +32,11 @@ use crate::net::received::{
 };
 use crate::state::UiCx;
 
-const str_saves_folder: &[u8] = b"\\Saves\\";
+const STR_SAVES_FOLDER: &[u8] = b"\\Saves\\";
 
 /// The bytes of a city name message's name that its handler copies, as
 /// lstrcpynA takes them (its count, 0x0046fa9e).
-const city_name_copied: usize = 0x18;
+const CITY_NAME_COPIED: usize = 0x18;
 
 /// The save's path's room: the longest folder GetCurrentDirectoryA gives
 /// (0x103 characters), "\Saves\" (7) and the message's whole name (0x100
@@ -44,7 +44,7 @@ const city_name_copied: usize = 0x18;
 /// over 0x103 characters together run the original's on over the governor's
 /// production array above its 0x104 bytes, which this case leaves unused,
 /// and past that over its caller's frame.
-const save_path_room: usize = 0x103 + 7 + 0x100 + 1;
+const SAVE_PATH_ROOM: usize = 0x103 + 7 + 0x100 + 1;
 
 /// A player of the 32 that a message names, or none.
 pub(crate) fn player_index(player: i32) -> Option<i32> {
@@ -75,13 +75,13 @@ fn refresh_main_screen(cx: &mut UiCx<'_>) {
 /// message's name, as GetCurrentDirectoryA (0x104 bytes at most, else
 /// nothing), the original's inlined strcat of the string at 0x00684c64
 /// and its strcat of the name give it.
-fn save_path(path: &mut FixedString<save_path_room>, name: &[u8]) {
+fn save_path(path: &mut FixedString<SAVE_PATH_ROOM>, name: &[u8]) {
 	path.data_mut()[0] = 0;
 	let folder = civ3_io::vfs::current_directory();
 	if folder.len() < 0x104 {
 		path.assign(&folder);
 	}
-	path.append(str_saves_folder);
+	path.append(STR_SAVES_FOLDER);
 	path.append(name);
 }
 
@@ -112,17 +112,17 @@ fn read<M: Message>(m: &[u8]) -> M {
 /// handler.
 pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 	// The save's path, a local of the original's frame.
-	let mut path = FixedString::<save_path_room>::new();
+	let mut path = FixedString::<SAVE_PATH_ROOM>::new();
 	let screen = cx.ui.main_screen.id;
 	let kind: u32 = save_load(m, 0x04);
 	let Some(kind) = message_kind(kind) else {
 		return;
 	};
 	match kind {
-		MessageKind::build_city => received_combat::receive_found_city(cx, &read(m)),
-		MessageKind::step => received_step::receive_step(cx),
-		MessageKind::battle => received_combat::receive_battle(cx, &read(m)),
-		MessageKind::unit_moved => {
+		MessageKind::BuildCity => received_combat::receive_found_city(cx, &read(m)),
+		MessageKind::Step => received_step::receive_step(cx),
+		MessageKind::Battle => received_combat::receive_battle(cx, &read(m)),
+		MessageKind::UnitMoved => {
 			let message: messages::UnitMovedMessage = read(m);
 			let Some(u) = find_unit(cx.gs, message.unit) else {
 				return;
@@ -139,11 +139,11 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 				crate::net::senders::send_unit_moved(cx, u, 0);
 			}
 		}
-		MessageKind::production => received_city_orders::receive_production(cx, &read(m)),
-		MessageKind::unit_command => received_units::receive_unit_command(cx, &read(m)),
-		MessageKind::unit => received_units::receive_unit(cx, &read(m)),
-		MessageKind::goals => received_deals::receive_goals(cx, &read(m)),
-		MessageKind::work_tile => {
+		MessageKind::Production => received_city_orders::receive_production(cx, &read(m)),
+		MessageKind::UnitCommand => received_units::receive_unit_command(cx, &read(m)),
+		MessageKind::Unit => received_units::receive_unit(cx, &read(m)),
+		MessageKind::Goals => received_deals::receive_goals(cx, &read(m)),
+		MessageKind::WorkTile => {
 			let w: layouts::WorkTileMessage = read(m);
 			let Some(city) = find_city(cx.gs, w.city) else {
 				return;
@@ -154,11 +154,11 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			}
 			refresh_city_form(cx);
 		}
-		MessageKind::unit_wake => received_units::receive_unit_wake(cx, &read(m)),
-		MessageKind::go_to => received_units::receive_go_to(cx, &read(m)),
-		MessageKind::rate_change => received_cities::receive_rate_change(cx, &read(m)),
-		MessageKind::queue_set => received_city_orders::receive_queue_set(cx, &read(m)),
-		MessageKind::city_name => {
+		MessageKind::UnitWake => received_units::receive_unit_wake(cx, &read(m)),
+		MessageKind::GoTo => received_units::receive_go_to(cx, &read(m)),
+		MessageKind::RateChange => received_cities::receive_rate_change(cx, &read(m)),
+		MessageKind::QueueSet => received_city_orders::receive_queue_set(cx, &read(m)),
+		MessageKind::CityName => {
 			let n: messages::CityNameMessage = read(m);
 			let Some(city) = find_city(cx.gs, n.city) else {
 				return;
@@ -166,11 +166,11 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			// lstrcpynA's: at most 0x17 bytes, a byte at a time, and a NUL.
 			cx.gs.cities[city]
 				.name
-				.assign_capped(n.name.data(), city_name_copied);
+				.assign_capped(n.name.data(), CITY_NAME_COPIED);
 			refresh_main_screen(cx);
 		}
-		MessageKind::unit_set_state => received_units::receive_unit_set_state(cx, &read(m)),
-		MessageKind::hurry => {
+		MessageKind::UnitSetState => received_units::receive_unit_set_state(cx, &read(m)),
+		MessageKind::Hurry => {
 			let h: messages::HurryMessage = read(m);
 			let Some(city) = find_city(cx.gs, h.city) else {
 				return;
@@ -178,39 +178,39 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			City::pay_hurry(&mut cx.rules(), city, h.reason);
 			refresh_city_form(cx);
 		}
-		MessageKind::specialist_type => received_cities::receive_specialist_type(cx, &read(m)),
-		MessageKind::end_audience => end_audience(cx),
-		MessageKind::accept_deal => received_deals::receive_accept_deal(cx, &read(m)),
-		MessageKind::offer => received_deals::receive_offer(cx, &read(m)),
-		MessageKind::deal => received_deals::receive_deal(cx, &read(m)),
-		MessageKind::espionage => received_deals::receive_espionage(cx, &read(m)),
-		MessageKind::unit_target => received_units::receive_unit_target(cx, &read(m)),
-		MessageKind::unit_order => received_units::receive_unit_order(cx, &read(m)),
-		MessageKind::save_game => {
+		MessageKind::SpecialistType => received_cities::receive_specialist_type(cx, &read(m)),
+		MessageKind::EndAudience => end_audience(cx),
+		MessageKind::AcceptDeal => received_deals::receive_accept_deal(cx, &read(m)),
+		MessageKind::Offer => received_deals::receive_offer(cx, &read(m)),
+		MessageKind::Deal => received_deals::receive_deal(cx, &read(m)),
+		MessageKind::Espionage => received_deals::receive_espionage(cx, &read(m)),
+		MessageKind::UnitTarget => received_units::receive_unit_target(cx, &read(m)),
+		MessageKind::UnitOrder => received_units::receive_unit_order(cx, &read(m)),
+		MessageKind::SaveGame => {
 			let s: messages::SaveGameMessage = read(m);
 			save_path(&mut path, s.name.view());
 			civ3_game::save::save::save_game(&mut cx.rules(), path.view(), true, Some(&s.guid));
 		}
-		MessageKind::start_revolution => {
+		MessageKind::StartRevolution => {
 			let s: messages::StartRevolutionMessage = read(m);
 			if let Some(player) = player_index(s.player) {
 				Player::start_revolution(&mut cx.rules(), player);
 			}
 		}
-		MessageKind::government => {
+		MessageKind::Government => {
 			let g: messages::GovernmentMessage = read(m);
 			if let Some(player) = player_index(g.player) {
 				Player::set_government(&mut cx.rules(), player, g.government);
 			}
 		}
-		MessageKind::city_restore_order => {
+		MessageKind::CityRestoreOrder => {
 			let r: layouts::CityRestoreOrderMessage = read(m);
 			if let Some(city) = find_city(cx.gs, r.city) {
 				City::restore_order(cx.gs, city);
 			}
 		}
-		MessageKind::city_citizens => received_city_orders::receive_city_citizens(cx, &read(m)),
-		MessageKind::city => {
+		MessageKind::CityCitizens => received_city_orders::receive_city_citizens(cx, &read(m)),
+		MessageKind::City => {
 			let c: messages::CityMessage = read(m);
 			let Some(city) = find_city(cx.gs, c.city) else {
 				return;
@@ -220,21 +220,21 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			let id = cx.gs.cities[city].id;
 			crate::net::senders::send_city(cx, id, 0);
 		}
-		MessageKind::upgrade_all => {
+		MessageKind::UpgradeAll => {
 			let u: messages::UpgradeAllMessage = read(m);
 			if let Some(player) = player_index(u.player) {
 				crate::net::poll::player_upgrade_all(cx, player, u.unit_type);
 			}
 		}
-		MessageKind::mobilization => {
+		MessageKind::Mobilization => {
 			let v: messages::MobilizationMessage = read(m);
 			if let Some(player) = player_index(v.player) {
 				cx.gs.players[player as usize].mobilized = v.mobilized;
 				Player::recompute_gains(cx.gs, player);
 			}
 		}
-		MessageKind::join => received_units::receive_join(cx, &read(m)),
-		MessageKind::leave_group => {
+		MessageKind::Join => received_units::receive_join(cx, &read(m)),
+		MessageKind::LeaveGroup => {
 			let l: messages::LeaveGroupMessage = read(m);
 			let Some(u) = find_unit(cx.gs, l.unit) else {
 				return;
@@ -245,7 +245,7 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			move_to(cx, u, l.x, l.y);
 			Unit::leave_group(&mut cx.rules(), u);
 		}
-		MessageKind::governor => {
+		MessageKind::Governor => {
 			let g: messages::GovernorMessage = read(m);
 			// Its two arrays copied into the frame, as Governor::apply takes
 			// them.
@@ -256,34 +256,34 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			let governor = cx.ui.governor.id;
 			Governor::apply(cx, governor, g.city, g.player, &general, &production);
 		}
-		MessageKind::air_action => received_combat::receive_air_action(cx, &read(m)),
-		MessageKind::relation => {
+		MessageKind::AirAction => received_combat::receive_air_action(cx, &read(m)),
+		MessageKind::Relation => {
 			let r: messages::RelationMessage = read(m);
 			if let Some(from) = player_index(r.from) {
 				cx.gs.players[from as usize].set_relation(r.to as u32, r.which as u32, r.value);
 			}
 		}
-		MessageKind::end_deals => received_deals::receive_end_deals(cx, &read(m)),
-		MessageKind::war => {
+		MessageKind::EndDeals => received_deals::receive_end_deals(cx, &read(m)),
+		MessageKind::War => {
 			let w: messages::WarMessage = read(m);
 			if let Some(player) = player_index(w.player) {
 				Player::declare_war(&mut cx.rules(), player, w.other, 0);
 			}
 		}
-		MessageKind::bounce_trespassers => {
+		MessageKind::BounceTrespassers => {
 			let b: layouts::BounceTrespassersMessage = read(m);
 			if let (Some(player), Some(other)) = (player_index(b.player), player_index(b.other)) {
 				Player::bounce_trespassers(&mut cx.rules(), player, other);
 				cx.gs.players[other as usize].unknown_db0[player as usize] = 0;
 			}
 		}
-		MessageKind::create_unit => {
+		MessageKind::CreateUnit => {
 			let u: messages::CreateUnitMessage = read(m);
 			MainScreen::set_debug_unit(cx, screen, u.player, u.r#type, u.experience);
 			MainScreen::create_unit(cx, screen, u.x, u.y);
 			*crate::animator::keep_cursor(cx) = 1;
 		}
-		MessageKind::unit_action => {
+		MessageKind::UnitAction => {
 			let a: messages::UnitActionMessage = read(m);
 			let Some(u) = find_unit(cx.gs, a.unit) else {
 				return;
@@ -303,7 +303,7 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 				a.target,
 			);
 		}
-		MessageKind::step_delay => {
+		MessageKind::StepDelay => {
 			let r#type = cx.ui.net.mp_setup.game_type;
 			let who = read::<messages::StepDelayMessage>(m).player;
 			if r#type == 1 {
@@ -321,7 +321,7 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 				}
 			}
 		}
-		MessageKind::despawn => {
+		MessageKind::Despawn => {
 			let x: crate::net::battles::DespawnMessage = read(m);
 			let Some(u) = find_unit(cx.gs, x.unit) else {
 				return;
@@ -344,22 +344,22 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 				false,
 			);
 		}
-		MessageKind::abandon_city => received_players::receive_abandon_city(cx, &read(m)),
-		MessageKind::fortify_all => {
+		MessageKind::AbandonCity => received_players::receive_abandon_city(cx, &read(m)),
+		MessageKind::FortifyAll => {
 			let f: messages::FortifyAllMessage = read(m);
 			if let Some(u) = find_unit(cx.gs, f.unit) {
 				move_to(cx, u, f.x, f.y);
 			}
 			MainScreen::fortify_all(cx, screen, f.unit);
 		}
-		MessageKind::wake_all => {
+		MessageKind::WakeAll => {
 			let w: messages::WakeAllMessage = read(m);
 			if let Some(u) = find_unit(cx.gs, w.unit) {
 				move_to(cx, u, w.x, w.y);
 			}
 			MainScreen::wake_all(cx, screen, w.unit);
 		}
-		MessageKind::unit_name => {
+		MessageKind::UnitName => {
 			let n: messages::UnitNameMessage = read(m);
 			let Some(u) = find_unit(cx.gs, n.unit) else {
 				return;
@@ -368,7 +368,7 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			cx.gs.units[u].name.assign(n.name.view());
 			refresh_main_screen(cx);
 		}
-		MessageKind::city_rally => {
+		MessageKind::CityRally => {
 			let r: messages::CityRallyMessage = read(m);
 			let Some(city) = find_city(cx.gs, r.city) else {
 				return;
@@ -377,60 +377,60 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			cx.gs.cities[city].rally_x = i32::from(r.x as i16);
 			cx.gs.cities[city].rally_y = i32::from(r.y as i16);
 		}
-		MessageKind::sell_improvement => {
+		MessageKind::SellImprovement => {
 			let s: layouts::SellImprovementMessage = read(m);
 			if let Some(city) = find_city(cx.gs, s.city) {
 				City::sell_improvement(&mut cx.rules(), city, s.building, u32::from(s.set_status));
 			}
 		}
-		MessageKind::defensive_bombard => received_combat::receive_defensive_bombard(cx, &read(m)),
-		MessageKind::nuke => received_units::receive_nuke(cx, &read(m)),
-		MessageKind::missile_tile => received_combat::receive_missile_tile(cx, &read(m)),
-		MessageKind::missile_bombard => {
+		MessageKind::DefensiveBombard => received_combat::receive_defensive_bombard(cx, &read(m)),
+		MessageKind::Nuke => received_units::receive_nuke(cx, &read(m)),
+		MessageKind::MissileTile => received_combat::receive_missile_tile(cx, &read(m)),
+		MessageKind::MissileBombard => {
 			let b: messages::MissileBombardMessage = read(m);
 			if let Some(u) = find_unit(cx.gs, b.unit) {
 				Fighter::missile_bombard(&mut cx.rules(), u, b.direction);
 			}
 		}
-		MessageKind::interception => received_combat::receive_interception(cx, &read(m)),
-		MessageKind::intercepted => received_combat::receive_intercepted(cx, &read(m)),
-		MessageKind::air_bombard => received_units::receive_air_bombard(cx, &read(m)),
-		MessageKind::airdrop => received_combat::receive_airdrop(cx, &read(m)),
-		MessageKind::queue_add => received_players::receive_queue_add(cx, &read(m)),
-		MessageKind::expression => received_cities::receive_expression(cx, &read(m)),
-		MessageKind::clear_queue => received_city_orders::receive_clear_queue(cx, &read(m)),
-		MessageKind::preferences => received_players::receive_preferences(cx, &read(m)),
-		MessageKind::un_election => received_un::receive_un_election(cx, &read(m)),
-		MessageKind::un_vote => received_un::receive_un_vote(cx, &read(m)),
-		MessageKind::wake_transported => received_players::receive_wake_transported(cx, &read(m)),
-		MessageKind::run_game => received_players::receive_run_game(cx, &read(m)),
-		MessageKind::city_owner => received_cities::receive_city_owner(cx, &read(m)),
-		MessageKind::interval => {
+		MessageKind::Interception => received_combat::receive_interception(cx, &read(m)),
+		MessageKind::Intercepted => received_combat::receive_intercepted(cx, &read(m)),
+		MessageKind::AirBombard => received_units::receive_air_bombard(cx, &read(m)),
+		MessageKind::Airdrop => received_combat::receive_airdrop(cx, &read(m)),
+		MessageKind::QueueAdd => received_players::receive_queue_add(cx, &read(m)),
+		MessageKind::Expression => received_cities::receive_expression(cx, &read(m)),
+		MessageKind::ClearQueue => received_city_orders::receive_clear_queue(cx, &read(m)),
+		MessageKind::Preferences => received_players::receive_preferences(cx, &read(m)),
+		MessageKind::UnElection => received_un::receive_un_election(cx, &read(m)),
+		MessageKind::UnVote => received_un::receive_un_vote(cx, &read(m)),
+		MessageKind::WakeTransported => received_players::receive_wake_transported(cx, &read(m)),
+		MessageKind::RunGame => received_players::receive_run_game(cx, &read(m)),
+		MessageKind::CityOwner => received_cities::receive_city_owner(cx, &read(m)),
+		MessageKind::Interval => {
 			cx.gs.mp_object.interval = read::<layouts::IntervalMessage>(m).interval;
 		}
-		MessageKind::research => received_players::receive_research(cx, &read(m)),
-		MessageKind::capture => received_combat::receive_capture(cx, &read(m)),
-		MessageKind::unlock_technology => received_deals::receive_unlock_technology(cx, &read(m)),
-		MessageKind::clear_deal => received_deals::receive_clear_deal(cx),
-		MessageKind::check_elimination => received_players::receive_check_elimination(cx, &read(m)),
-		MessageKind::diplomacy => received_players::receive_diplomacy(cx, &read(m)),
-		MessageKind::pillage => received_units::receive_pillage(cx, &read(m)),
-		MessageKind::palace => received_players::receive_palace(cx, &read(m)),
-		MessageKind::unit_experience => received_combat::receive_unit_experience(cx, &read(m)),
-		MessageKind::unit_status => received_players::receive_unit_status(cx, &read(m)),
-		MessageKind::spaceship_choice => {
+		MessageKind::Research => received_players::receive_research(cx, &read(m)),
+		MessageKind::Capture => received_combat::receive_capture(cx, &read(m)),
+		MessageKind::UnlockTechnology => received_deals::receive_unlock_technology(cx, &read(m)),
+		MessageKind::ClearDeal => received_deals::receive_clear_deal(cx),
+		MessageKind::CheckElimination => received_players::receive_check_elimination(cx, &read(m)),
+		MessageKind::Diplomacy => received_players::receive_diplomacy(cx, &read(m)),
+		MessageKind::Pillage => received_units::receive_pillage(cx, &read(m)),
+		MessageKind::Palace => received_players::receive_palace(cx, &read(m)),
+		MessageKind::UnitExperience => received_combat::receive_unit_experience(cx, &read(m)),
+		MessageKind::UnitStatus => received_players::receive_unit_status(cx, &read(m)),
+		MessageKind::SpaceshipChoice => {
 			received_city_orders::receive_spaceship_choice(cx, &read(m))
 		}
-		MessageKind::attack => received_units::receive_attack(cx, &read(m)),
-		MessageKind::end_deal_item => received_deals::receive_end_deal_item(cx, &read(m)),
-		MessageKind::request_end => received_players::receive_request_end(cx),
-		MessageKind::capture_city => received_city_orders::receive_capture_city(cx, &read(m)),
-		MessageKind::contacts => received_players::receive_contacts(cx, &read(m)),
+		MessageKind::Attack => received_units::receive_attack(cx, &read(m)),
+		MessageKind::EndDealItem => received_deals::receive_end_deal_item(cx, &read(m)),
+		MessageKind::RequestEnd => received_players::receive_request_end(cx),
+		MessageKind::CaptureCity => received_city_orders::receive_capture_city(cx, &read(m)),
+		MessageKind::Contacts => received_players::receive_contacts(cx, &read(m)),
 		// engine_noop_argument: nothing.
-		MessageKind::teleport => {}
-		MessageKind::landmass_rally => received_players::receive_landmass_rally(cx, &read(m)),
-		MessageKind::alliance_peace => received_deals::receive_alliance_peace(cx, &read(m)),
-		MessageKind::rebase => received_units::receive_rebase(cx, &read(m)),
+		MessageKind::Teleport => {}
+		MessageKind::LandmassRally => received_players::receive_landmass_rally(cx, &read(m)),
+		MessageKind::AlliancePeace => received_deals::receive_alliance_peace(cx, &read(m)),
+		MessageKind::Rebase => received_units::receive_rebase(cx, &read(m)),
 		_ => {}
 	}
 }

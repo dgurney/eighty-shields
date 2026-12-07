@@ -47,32 +47,32 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	pub const str_abandonbase: &[u8] = b"ABANDONBASE";
-	pub const str_bracket_paren: &[u8] = b"] [(";
-	pub const str_civ_destroyed: &[u8] = b"CIV_DESTROYED";
-	pub const str_civ_destroyed_by_civ: &[u8] = b"CIV_DESTROYED_BY_CIV";
-	pub const str_civ_destroyed_by_player: &[u8] = b"CIV_DESTROYED_BY_PLAYER";
-	pub const str_civ_destroyed_by_player_no_modal: &[u8] = b"CIV_DESTROYED_BY_PLAYER_NO_MODAL";
-	pub const str_clean_map_prefs: &[u8] = b"CLEAN_MAP_PREFS";
-	pub const str_close_brace: &[u8] = b"}";
-	pub const str_goto_city: &[u8] = b"GOTO_CITY";
-	pub const str_open_brace: &[u8] = b"{";
-	pub const str_open_bracket: &[u8] = b"[";
-	pub const str_paren_bracket: &[u8] = b")]";
-	pub const str_summary_prefix: &[u8] = b"SUMMARY_";
-	pub const str_verbose_prefix: &[u8] = b"VERBOSE_";
+	pub const STR_ABANDONBASE: &[u8] = b"ABANDONBASE";
+	pub const STR_BRACKET_PAREN: &[u8] = b"] [(";
+	pub const STR_CIV_DESTROYED: &[u8] = b"CIV_DESTROYED";
+	pub const STR_CIV_DESTROYED_BY_CIV: &[u8] = b"CIV_DESTROYED_BY_CIV";
+	pub const STR_CIV_DESTROYED_BY_PLAYER: &[u8] = b"CIV_DESTROYED_BY_PLAYER";
+	pub const STR_CIV_DESTROYED_BY_PLAYER_NO_MODAL: &[u8] = b"CIV_DESTROYED_BY_PLAYER_NO_MODAL";
+	pub const STR_CLEAN_MAP_PREFS: &[u8] = b"CLEAN_MAP_PREFS";
+	pub const STR_CLOSE_BRACE: &[u8] = b"}";
+	pub const STR_GOTO_CITY: &[u8] = b"GOTO_CITY";
+	pub const STR_OPEN_BRACE: &[u8] = b"{";
+	pub const STR_OPEN_BRACKET: &[u8] = b"[";
+	pub const STR_PAREN_BRACKET: &[u8] = b")]";
+	pub const STR_SUMMARY_PREFIX: &[u8] = b"SUMMARY_";
+	pub const STR_VERBOSE_PREFIX: &[u8] = b"VERBOSE_";
 }
 
 /// The debug bit that MainScreen::end_human_turn holds while the person's
 /// turn waits without a unit to move (0x004dfcf3, 0x004dfe11): the screen's
 /// next unit leaves out its pause for a unit off the screen (0x004dbd70),
 /// and the interface shows the turn's end (0x00554860, 0x00555f80).
-pub const debug_turn_end: u32 = 0x02;
+pub const DEBUG_TURN_END: u32 = 0x02;
 
 /// The debug unit popup's mode, whose click on a tile creates the unit.
-const create_unit: i32 = 12;
+const CREATE_UNIT: i32 = 12;
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 
 /// The distance the cycle orders units by, from the larger and the smaller
 /// of the two differences: as map_distance's, with halves rounded toward 0.
@@ -112,7 +112,7 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainScreen {
 /// in a network game.
 fn debug(cx: &mut UiCx<'_>, bit: u32) -> bool {
 	if is_multiplayer(cx.gs) {
-		cx.gs.game.debug_bits &= !Game::debug_bits_cleared_in_multiplayer;
+		cx.gs.game.debug_bits &= !Game::DEBUG_BITS_CLEARED_IN_MULTIPLAYER;
 	}
 	cx.gs.game.debug_bits & bit == bit
 }
@@ -233,9 +233,9 @@ impl MainScreen {
 					}
 				}
 				if is_multiplayer(cx.gs) {
-					cx.gs.game.debug_bits &= !Game::debug_bits_cleared_in_multiplayer;
+					cx.gs.game.debug_bits &= !Game::DEBUG_BITS_CLEARED_IN_MULTIPLAYER;
 				}
-				if cx.gs.game.debug_bits & debug_turn_end == 0 {
+				if cx.gs.game.debug_bits & DEBUG_TURN_END == 0 {
 					screen_mut(cx, id).animator.battle_shown |= 1;
 					if !is_multiplayer(cx.gs) {
 						crate::animator_state::Animator::wait(cx, 300, 0);
@@ -333,7 +333,7 @@ impl MainScreen {
 						continue;
 					}
 					let mut dx = wrapping_abs(px - unit.x);
-					if map.wrap_flags & civ3_game::map::Map::wraps_x != 0 && dx > map.width / 2 {
+					if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 && dx > map.width / 2 {
 						dx = map.width - dx;
 					}
 					dx = wrapping_abs(dx);
@@ -393,7 +393,7 @@ impl MainScreen {
 		s.drag = [-1; 4];
 		// The debug unit's mode outlasts the selection, which the turn's
 		// loop also changes, so one popup can place several units.
-		if s.mode_5 != 0 || (s.mode != 0 && s.mode != create_unit) {
+		if s.mode_5 != 0 || (s.mode != 0 && s.mode != CREATE_UNIT) {
 			// The tile under the mouse, which the callee writes into the
 			// argument slot of `unit` and the local below the return
 			// address, where the originals have them.
@@ -409,7 +409,7 @@ impl MainScreen {
 			{
 				MainScreen::mode_target(cx, id, tile_x, tile_y);
 				let mode = screen(cx, id).mode;
-				if mode != 0 && mode != MainScreen::mode_7f00 {
+				if mode != 0 && mode != MainScreen::MODE_7F00 {
 					MainScreen::mode_path(cx, id);
 				}
 			}
@@ -547,12 +547,12 @@ impl MainScreen {
 				civ3_game::tutorial::Tutorial::unit_lessons(&mut cx.rules());
 			}
 			if screen(cx, id).current_unit_holder.current_unit.is_none() {
-				cx.gs.game.debug_bits |= debug_turn_end;
+				cx.gs.game.debug_bits |= DEBUG_TURN_END;
 				while moving(cx) {
 					crate::animator_state::Animator::run(cx);
 				}
 				let turns_ended = cx.ui.turns_ended_unmoved;
-				if cx.gs.game.preferences & Game::wait_at_turn_end == 0
+				if cx.gs.game.preferences & Game::WAIT_AT_TURN_END == 0
 					&& (moved || turns_ended > 0)
 				{
 					screen_mut(cx, id).turn_waiting = 0;
@@ -591,7 +591,7 @@ impl MainScreen {
 			run_orders(cx, id, false);
 			run_orders(cx, id, true);
 		}
-		cx.gs.game.debug_bits &= !debug_turn_end;
+		cx.gs.game.debug_bits &= !DEBUG_TURN_END;
 		screen_mut(cx, id).turn_waiting = 0;
 	}
 
@@ -607,10 +607,10 @@ impl MainScreen {
 	) -> i32 {
 		frame_popup(cx, |cx, popup| {
 			let name = cx.gs.cities[city].name.view().to_vec();
-			text_param_string(cx.es, 0, &name, none as i32, none as i32);
+			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			let type_name = type_name(cx, r#type);
-			text_param_string(cx.es, 1, &type_name, none as i32, none as i32);
-			set_script_text(cx, popup, source_literals::str_abandonbase, none, 0);
+			text_param_string(cx.es, 1, &type_name, NONE as i32, NONE as i32);
+			set_script_text(cx, popup, source_literals::STR_ABANDONBASE, NONE, 0);
 			Popup::show(cx, popup, 0, None)
 		})
 	}
@@ -926,8 +926,8 @@ impl MainScreen {
 					form_set_text(
 						cx,
 						form,
-						source_literals::str_civ_destroyed_by_player_no_modal,
-						none as i32,
+						source_literals::STR_CIV_DESTROYED_BY_PLAYER_NO_MODAL,
+						NONE as i32,
 						None,
 						0x4000,
 					);
@@ -936,8 +936,8 @@ impl MainScreen {
 					set_script_text(
 						cx,
 						popup,
-						source_literals::str_civ_destroyed_by_player,
-						none,
+						source_literals::STR_CIV_DESTROYED_BY_PLAYER,
+						NONE,
 						0,
 					);
 					if Popup::show(cx, popup, 0, None) as u32 == 0 {
@@ -948,13 +948,13 @@ impl MainScreen {
 			});
 		} else {
 			let met = killer > 0
-				&& cx.gs.players[s as usize].contact[killer as usize] & Player::has_contact != 0;
+				&& cx.gs.players[s as usize].contact[killer as usize] & Player::HAS_CONTACT != 0;
 			key.assign(if met {
-				source_literals::str_civ_destroyed_by_civ
+				source_literals::STR_CIV_DESTROYED_BY_CIV
 			} else {
-				source_literals::str_civ_destroyed
+				source_literals::STR_CIV_DESTROYED
 			});
-			text.assign(source_literals::str_verbose_prefix);
+			text.assign(source_literals::STR_VERBOSE_PREFIX);
 			text.append(key.view());
 			let notice_window = cx
 				.ui
@@ -964,14 +964,14 @@ impl MainScreen {
 				.id;
 			let script = cx.ui.script_path.view().to_vec();
 			dispatch::set_script_text(cx, notice_window, &script, text.view(), -1, None, 0, None);
-			text.assign(source_literals::str_summary_prefix);
+			text.assign(source_literals::STR_SUMMARY_PREFIX);
 			text.append(key.view());
 			let gui = screen(cx, id).main_gui.id;
 			MainGui::show_notice(
 				cx,
 				gui,
 				text.view(),
-				Some(NoticeAction::summary_open_foreign_advisor),
+				Some(NoticeAction::SummaryOpenForeignAdvisor),
 			);
 		}
 		if cx.gs.players[dead as usize].id != 0 {
@@ -991,12 +991,12 @@ impl MainScreen {
 			form_set_text(
 				cx,
 				popup,
-				source_literals::str_clean_map_prefs,
+				source_literals::STR_CLEAN_MAP_PREFS,
 				-1,
 				None,
 				0x41,
 			);
-			for (k, &bits) in clean_map_boxes.iter().enumerate() {
+			for (k, &bits) in CLEAN_MAP_BOXES.iter().enumerate() {
 				let checked = Popup::is_checked(cx, popup);
 				let bit = 1u32 << k;
 				Popup::set_checked(
@@ -1011,7 +1011,7 @@ impl MainScreen {
 			}
 			if Popup::show(cx, popup, 0, None) >= 0 {
 				let mut bits = old;
-				for (k, &box_bits) in clean_map_boxes.iter().enumerate() {
+				for (k, &box_bits) in CLEAN_MAP_BOXES.iter().enumerate() {
 					let checked = Popup::is_checked(cx, popup);
 					bits = if (checked >> k) & 1 != 0 {
 						bits | box_bits
@@ -1028,7 +1028,7 @@ impl MainScreen {
 					}
 				};
 				network(cx);
-				if cx.gs.game.debug_bits & clean_map_on != 0 {
+				if cx.gs.game.debug_bits & CLEAN_MAP_ON != 0 {
 					if bits != old {
 						screen_mut(cx, id).animator.map_redraw = 1;
 					}
@@ -1074,8 +1074,8 @@ impl MainScreen {
 	/// text that there are none. The city picked is centred on. The list
 	/// and the popup are where the original has them.
 	pub fn cities_popup(cx: &mut UiCx<'_>, id: WindowId) {
-		const no_cities: u32 = 0x7dc;
-		const title: u32 = 0x7d8;
+		const NO_CITIES: u32 = 0x7dc;
+		const TITLE: u32 = 0x7d8;
 		let mut list = NameList::default();
 		name_list_construct(cx.es, &mut list);
 		frame_popup(cx, |cx, popup| {
@@ -1102,7 +1102,7 @@ impl MainScreen {
 				empty = false;
 			}
 			if empty {
-				let text = label_or_none(cx, no_cities);
+				let text = label_or_none(cx, NO_CITIES);
 				Popup::add_text(cx, popup, text.as_deref(), false);
 			} else {
 				list.sort(cx.es, 0);
@@ -1119,19 +1119,19 @@ impl MainScreen {
 					let others = owner != screen_player;
 					let capital = cx.gs.cities[city].id == cx.gs.players[owner as usize].capital;
 					if others {
-						text.extend_from_slice(source_literals::str_open_bracket);
+						text.extend_from_slice(source_literals::STR_OPEN_BRACKET);
 					}
 					if capital {
-						text.extend_from_slice(source_literals::str_open_brace);
+						text.extend_from_slice(source_literals::STR_OPEN_BRACE);
 					}
 					text.extend_from_slice(cx.gs.cities[city].name.view());
 					if capital {
-						text.extend_from_slice(source_literals::str_close_brace);
+						text.extend_from_slice(source_literals::STR_CLOSE_BRACE);
 					}
 					if others {
-						text.extend_from_slice(source_literals::str_bracket_paren);
+						text.extend_from_slice(source_literals::STR_BRACKET_PAREN);
 						text.extend_from_slice(&Player::civ_formal_name(&mut cx.rules(), owner));
-						text.extend_from_slice(source_literals::str_paren_bracket);
+						text.extend_from_slice(source_literals::STR_PAREN_BRACKET);
 					}
 					cx.es.temp_str.assign(&text);
 					let text = cx.es.temp_str.view().to_vec();
@@ -1141,7 +1141,7 @@ impl MainScreen {
 					list.next(cx.es);
 				}
 			}
-			let text = label_or_none(cx, title);
+			let text = label_or_none(cx, TITLE);
 			Popup::set_title(cx, popup, text.as_deref());
 			let picked = Popup::show(cx, popup, 0, None);
 			if picked >= 0
@@ -1164,9 +1164,9 @@ impl MainScreen {
 	/// none beside it is; an air unit's it can rebase to (GOTO_CITY, by name,
 	/// a name list on the stack sorting them).
 	pub fn go_to_city_popup(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>) {
-		const sea_label: u32 = 0x7e8;
-		const air_label: u32 = 0x7e0;
-		const land_label: u32 = 0x7e4;
+		const SEA_LABEL: u32 = 0x7e8;
+		const AIR_LABEL: u32 = 0x7e0;
+		const LAND_LABEL: u32 = 0x7e4;
 		let mut landmasses = [0i32; 8];
 		let mut list = NameList::default();
 		name_list_construct(cx.es, &mut list);
@@ -1195,7 +1195,7 @@ impl MainScreen {
 		let mut count = 0usize;
 		// A sea unit off the land's waters: the water landmasses beside it.
 		let largest_sea = cx.gs.scenario.map.largest_sea;
-		if kind == UnitType::sea && (largest_sea == -1 || landmass(cx, x, y) < largest_sea) {
+		if kind == UnitType::SEA && (largest_sea == -1 || landmass(cx, x, y) < largest_sea) {
 			for k in 1..9 {
 				let (nx, ny) = neighbor(cx, k, x, y);
 				if !cx.gs.scenario.map.in_bounds(nx, ny) || !water(cx, nx, ny) {
@@ -1213,7 +1213,7 @@ impl MainScreen {
 			}
 		}
 		frame_popup(cx, |cx, popup| {
-			form_set_text(cx, popup, source_literals::str_goto_city, -1, None, 0x40);
+			form_set_text(cx, popup, source_literals::STR_GOTO_CITY, -1, None, 0x40);
 			let screen_player = screen(cx, id).screen_player;
 			let mut empty = true;
 			for city_id in 0..=cx.gs.city_list.last {
@@ -1234,11 +1234,11 @@ impl MainScreen {
 					empty = false;
 					list.add(cx.es, city_id);
 				};
-				if kind == UnitType::land {
+				if kind == UnitType::LAND {
 					if landmass(cx, city_x, city_y) as i16 == landmass(cx, x, y) as i16 {
 						add(cx, &mut list);
 					}
-				} else if kind == UnitType::sea {
+				} else if kind == UnitType::SEA {
 					let mut open = true;
 					for k in 1..9 {
 						let (nx, ny) = neighbor(cx, k, city_x, city_y);
@@ -1261,19 +1261,19 @@ impl MainScreen {
 							open = false;
 						}
 					}
-				} else if kind == UnitType::air
+				} else if kind == UnitType::AIR
 					&& Unit::check_rebase_target(cx.gs, u, city_x, city_y)
 				{
 					add(cx, &mut list);
 				}
 			}
 			if empty {
-				let at = if kind == UnitType::sea {
-					sea_label
-				} else if kind == UnitType::air {
-					air_label
+				let at = if kind == UnitType::SEA {
+					SEA_LABEL
+				} else if kind == UnitType::AIR {
+					AIR_LABEL
 				} else {
-					land_label
+					LAND_LABEL
 				};
 				let text = label_or_none(cx, at);
 				Popup::add_text(cx, popup, text.as_deref(), false);
@@ -1302,7 +1302,7 @@ impl MainScreen {
 					i32::from(cx.gs.cities[city].x),
 					i32::from(cx.gs.cities[city].y),
 				);
-				if kind == UnitType::air {
+				if kind == UnitType::AIR {
 					if is_multiplayer(cx.gs) {
 						let unit_id = cx.gs.units[u].id;
 						crate::net::senders::send_air_action(cx, unit_id, city_x, city_y, 4);
@@ -1312,7 +1312,7 @@ impl MainScreen {
 				} else if is_multiplayer(cx.gs) {
 					crate::net::senders::send_goto(cx, u, city_x, city_y);
 				} else {
-					Unit::set_state(&mut cx.rules(), u, Unit::go_to as i32);
+					Unit::set_state(&mut cx.rules(), u, Unit::GO_TO as i32);
 					cx.gs.units[u].goto_x = city_x;
 					cx.gs.units[u].goto_y = city_y;
 				}
@@ -1324,18 +1324,18 @@ impl MainScreen {
 
 /// The clean map popup's check boxes in order, each with the clean map's
 /// bits it stands for (the first the three of 1 to 3 together).
-const clean_map_boxes: [u32; 13] = [
+const CLEAN_MAP_BOXES: [u32; 13] = [
 	0xe, 0x10, 0x4000, 0x20, 0x80, 0x400, 0x800, 0x1000, 0x40, 0x8000, 0x200, 0x2000, 0x10000,
 ];
 /// The debug bit of the clean map's being on.
-const clean_map_on: u32 = 1;
+const CLEAN_MAP_ON: u32 = 1;
 
 fn toggle_debug_clean_map(cx: &mut UiCx<'_>) {
 	let bits = cx.gs.game.debug_bits;
-	cx.gs.game.debug_bits = if bits & clean_map_on != 0 {
-		bits & !clean_map_on
+	cx.gs.game.debug_bits = if bits & CLEAN_MAP_ON != 0 {
+		bits & !CLEAN_MAP_ON
 	} else {
-		bits | clean_map_on
+		bits | CLEAN_MAP_ON
 	};
 }
 
@@ -1349,7 +1349,7 @@ fn load_and_zoom(cx: &mut UiCx<'_>, id: WindowId) {
 	if cx.gs.start_pending != 0 {
 		civ3_game::turn_loop::game_prepare_start(&mut cx.rules());
 	}
-	let zoom = civ3_game::prefs::read_int(&mut cx.rules(), literals::str_map_zoom, 0, 0) as u32;
+	let zoom = civ3_game::prefs::read_int(&mut cx.rules(), literals::STR_MAP_ZOOM, 0, 0) as u32;
 	cx.gs.scenario.map_zoomed = u8::from(zoom != 0);
 	screen_mut(cx, id).animator.map_redraw = 1;
 }
@@ -1508,7 +1508,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				return 1;
 			}
 			let form = cx.ui.diplomacy_form.id;
-			DiplomacyForm::do_diplomacy(cx, form, none as i32, 0, none as i32, 1, 0, 0, None, None);
+			DiplomacyForm::do_diplomacy(cx, form, NONE as i32, 0, NONE as i32, 1, 0, 0, None, None);
 		}
 		b'e' => {
 			if cur.is_some() {
@@ -1518,7 +1518,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		b'E' => {
 			if capital(cx).is_some() {
 				let espionage = cx.ui.espionage_screen.id;
-				EspionageState::open_on(cx, espionage, none as i32);
+				EspionageState::open_on(cx, espionage, NONE as i32);
 			}
 		}
 		b'f' => {
@@ -1816,7 +1816,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			cx.gs.scenario.map_zoomed = zoomed;
 			civ3_game::prefs::write_int(
 				&mut cx.rules(),
-				literals::str_map_zoom,
+				literals::STR_MAP_ZOOM,
 				u32::from(zoomed != 0),
 				0,
 			);
@@ -1901,7 +1901,7 @@ fn end_mode(cx: &mut UiCx<'_>, id: WindowId) {
 	let s = screen_mut(cx, id);
 	s.mode = 0;
 	s.mode_5 = 0;
-	Window::set_cursor(cx, id, MainScreen::mode_7f00);
+	Window::set_cursor(cx, id, MainScreen::MODE_7F00);
 	crate::engine::window::message_pump::cursor_update(cx);
 }
 
@@ -1915,7 +1915,7 @@ fn retarget(cx: &mut UiCx<'_>, id: WindowId) {
 	if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) != 0 {
 		MainScreen::mode_target(cx, id, tile_x, tile_y);
 		let mode = screen(cx, id).mode;
-		if mode != 0 && mode != MainScreen::mode_7f00 {
+		if mode != 0 && mode != MainScreen::MODE_7F00 {
 			MainScreen::mode_path(cx, id);
 		}
 	}
@@ -1942,7 +1942,7 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		let race = p.race;
 		scenario::civilization(cx.gs, race).get_name(cx.es).to_vec()
 	};
-	if cx.gs.players[player as usize].password.view() != literals::str_none {
+	if cx.gs.players[player as usize].password.view() != literals::STR_NONE {
 		let n = name(cx);
 		text_param_string(cx.es, 1, &n, -1, -1);
 		let script = cx.ui.script_path.view().to_vec();
@@ -1950,9 +1950,9 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 			cx,
 			popup,
 			&script,
-			literals::str_mp_retrieve_password,
+			literals::STR_MP_RETRIEVE_PASSWORD,
 			0xe4,
-			Some(literals::str_none),
+			Some(literals::STR_NONE),
 			0x44,
 			None,
 		);
@@ -1961,7 +1961,7 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		}
 		let entered = cx.es.entered_text[0].view().to_vec();
 		if entered != cx.gs.players[me].password.view() && entered != cx.gs.game.password.view() {
-			set_script_text(cx, popup, literals::str_mp_invalid_password, !0, 0);
+			set_script_text(cx, popup, literals::STR_MP_INVALID_PASSWORD, !0, 0);
 			Popup::show(cx, popup, 0, None);
 			return;
 		}
@@ -1973,15 +1973,15 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		cx,
 		popup,
 		&script,
-		literals::str_mp_enter_password,
+		literals::STR_MP_ENTER_PASSWORD,
 		0xe4,
-		Some(literals::str_none),
+		Some(literals::STR_NONE),
 		0x44,
 		None,
 	);
 	let cancelled = Popup::show(cx, popup, 0, None) as u32 != 0;
 	if cancelled {
-		cx.gs.players[me].password.assign(literals::str_none);
+		cx.gs.players[me].password.assign(literals::STR_NONE);
 	} else {
 		let entered = cx.es.entered_text[0].view().to_vec();
 		cx.gs.players[me].password.assign(&entered);

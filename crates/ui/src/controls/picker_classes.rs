@@ -62,25 +62,25 @@ fn kind_of(cx: &UiCx<'_>, picker: PickerRef) -> Kind {
 pub fn class_vtable(class: &PickerClass) -> Vtable {
 	match kind(class) {
 		// engine_picker_vtable, 0x00671f9c
-		Kind::Picker | Kind::RemasterPicker => civ3_base::vtable!(engine_picker_vtable),
+		Kind::Picker | Kind::RemasterPicker => civ3_base::vtable!(ENGINE_PICKER_VTABLE),
 		// governor_picker_vtable, 0x0066d000
-		Kind::GovernorPicker => civ3_base::vtable!(governor_picker_vtable),
+		Kind::GovernorPicker => civ3_base::vtable!(GOVERNOR_PICKER_VTABLE),
 		// mp_setup_slot_vtable, 0x006676b0
-		Kind::MpSetupSlot => civ3_base::vtable!(mp_setup_slot_vtable),
+		Kind::MpSetupSlot => civ3_base::vtable!(MP_SETUP_SLOT_VTABLE),
 		// player_setup_picker_vtable, 0x0066e460
-		Kind::PlayerSetupPicker => civ3_base::vtable!(player_setup_picker_vtable),
+		Kind::PlayerSetupPicker => civ3_base::vtable!(PLAYER_SETUP_PICKER_VTABLE),
 		// preferences_picker_vtable, 0x0066e798
-		Kind::AudioPicker => civ3_base::vtable!(preferences_picker_vtable),
+		Kind::AudioPicker => civ3_base::vtable!(PREFERENCES_PICKER_VTABLE),
 		// replay_picker_vtable, 0x0066e9a8
-		Kind::ReplayPicker => civ3_base::vtable!(replay_picker_vtable),
+		Kind::ReplayPicker => civ3_base::vtable!(REPLAY_PICKER_VTABLE),
 		// victory_status_picker_vtable, 0x0066d4f0
-		Kind::VictoryStatusPicker => civ3_base::vtable!(victory_status_picker_vtable),
+		Kind::VictoryStatusPicker => civ3_base::vtable!(VICTORY_STATUS_PICKER_VTABLE),
 		// mp_filters_picker_vtable, 0x00666e50
-		Kind::MpFiltersPicker => civ3_base::vtable!(mp_filters_picker_vtable),
+		Kind::MpFiltersPicker => civ3_base::vtable!(MP_FILTERS_PICKER_VTABLE),
 		// gamespy_picker_vtable, 0x00667848
-		Kind::GamespyPicker => civ3_base::vtable!(gamespy_picker_vtable),
+		Kind::GamespyPicker => civ3_base::vtable!(GAMESPY_PICKER_VTABLE),
 		// picker_vtable, 0x00669064
-		Kind::CivilopediaPicker => civ3_base::vtable!(picker_vtable),
+		Kind::CivilopediaPicker => civ3_base::vtable!(PICKER_VTABLE),
 	}
 }
 

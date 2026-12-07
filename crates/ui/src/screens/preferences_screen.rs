@@ -5,7 +5,7 @@
 //! settings.
 
 use civ3_base::F64;
-use civ3_base::literals::source::str_none;
+use civ3_base::literals::source::STR_NONE;
 use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
 use civ3_engine::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy};
@@ -40,18 +40,18 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_preferences_background: &[u8] = b"art\\interface\\x_pref background.pcx";
-	pub const preference_flags: [u32; 33] = [
+	pub const STR_PREFERENCES_BACKGROUND: &[u8] = b"art\\interface\\x_pref background.pcx";
+	pub const PREFERENCE_FLAGS: [u32; 33] = [
 		0x2, 0x100000, 0x1, 0x80000, 0xfffffffe, 0x4000000, 0x40000, 0x1000, 0x2000000, 0x10000,
 		0x200000, 0x400000, 0x8000000, 0x10000000, 0x20000000, 0x40000000, 0x100, 0x200, 0x800000,
 		0x1000000, 0x2000, 0x800, 0x400, 0x10, 0x20, 0x40, 0x80, 0x4000, 0x8000, 0x20000, 0xc, 0x8,
 		0x4,
 	];
-	pub const preference_box_x: [i32; 33] = [
+	pub const PREFERENCE_BOX_X: [i32; 33] = [
 		103, 103, 103, 103, 103, 103, 400, 400, 400, 400, 400, 400, 658, 658, 658, 658, 103, 103,
 		103, 103, 103, 103, 400, 400, 400, 400, 400, 658, 658, 658, 103, 103, 103,
 	];
-	pub const preference_box_y: [i32; 33] = [
+	pub const PREFERENCE_BOX_Y: [i32; 33] = [
 		143, 165, 187, 209, 231, 253, 143, 165, 187, 209, 231, 253, 143, 165, 187, 253, 346, 368,
 		390, 412, 434, 456, 346, 368, 390, 412, 434, 346, 368, 390, 555, 585, 615,
 	];
@@ -65,7 +65,7 @@ pub struct RemasterButtonState {
 	pub pressed: bool,
 }
 
-const wave: SoundDevicePlace = SoundDevicePlace::Wave;
+const WAVE: SoundDevicePlace = SoundDevicePlace::Wave;
 
 fn prefs<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AudioPreferences {
 	cx.ui.windows.part::<AudioPreferences>(id)
@@ -135,11 +135,11 @@ fn draw_remaster_button(cx: &mut UiCx<'_>, id: WindowId) {
 		.set_style0(0x8000_0000, 0xffff_ffff, 2, 2);
 	let font = font_get(cx, 14, 0);
 	set_font(cx, id, font);
-	const label: &[u8] = b"Remaster Settings";
+	const LABEL: &[u8] = b"Remaster Settings";
 	Surface::draw_text_in(
 		cx,
 		SurfaceAt::Form(id),
-		label,
+		LABEL,
 		rect.left as u32,
 		rect.top as u32,
 		(rect.right - rect.left) as u32,
@@ -253,24 +253,24 @@ impl AudioPreferences {
 		}
 		if enabled != 0 {
 			cx.gs.game.preferences |= 4;
-			if SoundDevice::mixer_disabled(cx.es, wave, 1) & 0xff != 0 {
-				SoundDevice::mixer_enable(cx.es, wave, 1);
+			if SoundDevice::mixer_disabled(cx.es, WAVE, 1) & 0xff != 0 {
+				SoundDevice::mixer_enable(cx.es, WAVE, 1);
 			}
-			SoundDevice::mixer_unpause(cx.es, wave, 1);
+			SoundDevice::mixer_unpause(cx.es, WAVE, 1);
 			let volume = preference_volume(cx, id, cx.gs.new_game.sound_volume);
-			SoundDevice::mixer_set_volume(cx.es, wave, 1, volume);
+			SoundDevice::mixer_set_volume(cx.es, WAVE, 1, volume);
 		} else {
 			cx.gs.game.preferences &= !4u32;
-			SoundDevice::mixer_pause(cx.es, wave, 1);
+			SoundDevice::mixer_pause(cx.es, WAVE, 1);
 		}
-		set_check(cx, id, AudioPreferences::effects_box, enabled);
+		set_check(cx, id, AudioPreferences::EFFECTS_BOX, enabled);
 		prefs_mut(cx, id).effects = u8::from(enabled != 0);
-		refresh_check(cx, id, AudioPreferences::effects_box);
+		refresh_check(cx, id, AudioPreferences::EFFECTS_BOX);
 		if update_all {
-			let all = enabled != 0 && checked(cx, id, AudioPreferences::music_box);
-			set_check(cx, id, AudioPreferences::all_box, u32::from(all));
+			let all = enabled != 0 && checked(cx, id, AudioPreferences::MUSIC_BOX);
+			set_check(cx, id, AudioPreferences::ALL_BOX, u32::from(all));
 			prefs_mut(cx, id).all = u8::from(all);
-			refresh_check(cx, id, AudioPreferences::all_box);
+			refresh_check(cx, id, AudioPreferences::ALL_BOX);
 			Window::set_cursor(cx, id, 0x7f00);
 		}
 		0
@@ -287,9 +287,9 @@ impl AudioPreferences {
 		}
 		if enabled != 0 {
 			cx.gs.game.preferences |= 8;
-			SoundDevice::mixer_enable(cx.es, wave, 0);
+			SoundDevice::mixer_enable(cx.es, WAVE, 0);
 			let volume = preference_volume(cx, id, cx.gs.new_game.music_volume);
-			SoundDevice::mixer_set_volume(cx.es, wave, 0, volume);
+			SoundDevice::mixer_set_volume(cx.es, WAVE, 0, volume);
 			if cx.ui.main_menu_shown != 0 {
 				let menu = cx.gs.menu_music;
 				SoundProxy::wave_play(cx.es, menu);
@@ -305,16 +305,16 @@ impl AudioPreferences {
 			}
 		} else {
 			cx.gs.game.preferences &= !8u32;
-			SoundDevice::mixer_disable(cx.es, wave, 0);
+			SoundDevice::mixer_disable(cx.es, WAVE, 0);
 		}
-		set_check(cx, id, AudioPreferences::music_box, enabled);
+		set_check(cx, id, AudioPreferences::MUSIC_BOX, enabled);
 		prefs_mut(cx, id).music = u8::from(enabled != 0);
-		refresh_check(cx, id, AudioPreferences::music_box);
+		refresh_check(cx, id, AudioPreferences::MUSIC_BOX);
 		if update_all {
-			let all = enabled != 0 && checked(cx, id, AudioPreferences::effects_box);
-			set_check(cx, id, AudioPreferences::all_box, u32::from(all));
+			let all = enabled != 0 && checked(cx, id, AudioPreferences::EFFECTS_BOX);
+			set_check(cx, id, AudioPreferences::ALL_BOX, u32::from(all));
 			prefs_mut(cx, id).all = u8::from(all);
-			refresh_check(cx, id, AudioPreferences::all_box);
+			refresh_check(cx, id, AudioPreferences::ALL_BOX);
 			Window::set_cursor(cx, id, 0x7f00);
 		}
 		0
@@ -328,25 +328,25 @@ impl AudioPreferences {
 		if Window::shown(cx, id) == 0 {
 			return 1;
 		}
-		let all = checked(cx, id, AudioPreferences::all_box);
+		let all = checked(cx, id, AudioPreferences::ALL_BOX);
 		if all != (prefs(cx, id).all != 0) {
 			Window::set_cursor(cx, id, 0x7f02);
-			if checked(cx, id, AudioPreferences::music_box) != all {
+			if checked(cx, id, AudioPreferences::MUSIC_BOX) != all {
 				AudioPreferences::enable_music(cx, id, u32::from(all), false);
 			}
-			if checked(cx, id, AudioPreferences::effects_box) != all {
+			if checked(cx, id, AudioPreferences::EFFECTS_BOX) != all {
 				AudioPreferences::enable_effects(cx, id, u32::from(all), false);
 			}
-			let now = checked(cx, id, AudioPreferences::all_box);
+			let now = checked(cx, id, AudioPreferences::ALL_BOX);
 			prefs_mut(cx, id).all = u8::from(now);
 			Window::set_cursor(cx, id, 0x7f00);
 			return 1;
 		}
-		let effects = checked(cx, id, AudioPreferences::effects_box);
+		let effects = checked(cx, id, AudioPreferences::EFFECTS_BOX);
 		if effects != (prefs(cx, id).effects != 0) {
 			AudioPreferences::enable_effects(cx, id, u32::from(effects), true);
 		}
-		let music = checked(cx, id, AudioPreferences::music_box);
+		let music = checked(cx, id, AudioPreferences::MUSIC_BOX);
 		if music != (prefs(cx, id).music != 0) {
 			AudioPreferences::enable_music(cx, id, u32::from(music), true);
 		}
@@ -368,7 +368,7 @@ impl AudioPreferences {
 		play_sound_effect(&mut cx.rules(), u32::from(accepted == 0));
 		if accepted != 0 {
 			for i in 0..33 {
-				let flag = preference_flags[i];
+				let flag = PREFERENCE_FLAGS[i];
 				if (flag as i32) > 0 && flag & flag.wrapping_sub(1) == 0 {
 					let on = checked(cx, id, i);
 					if on {
@@ -377,7 +377,7 @@ impl AudioPreferences {
 						cx.gs.game.preferences &= !flag;
 					}
 					if is_multiplayer(cx.gs)
-						&& flag == Game::repeat_unit_production
+						&& flag == Game::REPEAT_UNIT_PRODUCTION
 						&& cx.gs.mp_object.running != 0
 					{
 						let screen = cx.ui.screen_player();
@@ -421,25 +421,25 @@ impl AudioPreferences {
 			let slider = prefs(cx, id).effects_slider.id;
 			ScrollBar::set_position(cx, slider, effects);
 			let effect_volume = f64::from(effects) * prefs(cx, id).main_fraction.get();
-			SoundDevice::mixer_set_volume(cx.es, wave, 1, ftol(effect_volume) as u32);
+			SoundDevice::mixer_set_volume(cx.es, WAVE, 1, ftol(effect_volume) as u32);
 			let music_setting = f64::from(cx.gs.new_game.music_volume);
 			prefs_mut(cx, id).music_volume = F64::new(music_setting);
 			let music = prefs(cx, id).saved_music_volume;
 			let slider = prefs(cx, id).music_slider.id;
 			ScrollBar::set_position(cx, slider, music);
 			let music_volume = f64::from(music) * prefs(cx, id).main_fraction.get();
-			SoundDevice::mixer_set_volume(cx.es, wave, 0, ftol(music_volume) as u32);
+			SoundDevice::mixer_set_volume(cx.es, WAVE, 0, ftol(music_volume) as u32);
 			let old_effects = prefs(cx, id).old_effects != 0;
-			if old_effects != checked(cx, id, AudioPreferences::effects_box) {
+			if old_effects != checked(cx, id, AudioPreferences::EFFECTS_BOX) {
 				if old_effects {
-					SoundDevice::mixer_enable(cx.es, wave, 1);
+					SoundDevice::mixer_enable(cx.es, WAVE, 1);
 				} else {
-					SoundDevice::mixer_disable(cx.es, wave, 1);
+					SoundDevice::mixer_disable(cx.es, WAVE, 1);
 				}
 				AudioPreferences::enable_effects(cx, id, u32::from(old_effects), true);
 			}
 			let old_music = prefs(cx, id).old_music != 0;
-			if old_music != checked(cx, id, AudioPreferences::music_box) {
+			if old_music != checked(cx, id, AudioPreferences::MUSIC_BOX) {
 				AudioPreferences::enable_music(cx, id, u32::from(old_music), true);
 			}
 		}
@@ -468,7 +468,7 @@ impl AudioPreferences {
 		let mut surface = Surface::new(cx);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		surface.init(cx, sw as u32, sh as u32, 0, 1, 0, 0);
-		let file = Scenario::resolve(&mut cx.rules(), str_preferences_background, true).to_vec();
+		let file = Scenario::resolve(&mut cx.rules(), STR_PREFERENCES_BACKGROUND, true).to_vec();
 		surface.read_pcx(cx, &file, None, 0, 0x100, 1);
 		let height = match surface.jgl_surface {
 			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height(),
@@ -514,12 +514,12 @@ impl AudioPreferences {
 			};
 			for i in 0..33 {
 				let b = check_box(cx, id, i);
-				let bx = x + preference_box_x[i];
-				let by = y + preference_box_y[i];
+				let bx = x + PREFERENCE_BOX_X[i];
+				let by = y + PREFERENCE_BOX_Y[i];
 				CheckBoxState::reset_control(cx, b);
 				list_part_set_bounds(cx, b, bx - 2, by - 3, image_w, image_h, 0);
-				let bit = preference_flags[i];
-				CheckBoxState::set_text(cx, b, Some(str_none), bit as i32, 1);
+				let bit = PREFERENCE_FLAGS[i];
+				CheckBoxState::set_text(cx, b, Some(STR_NONE), bit as i32, 1);
 				dispatch::attach_to(cx, b, Some(id), bx - 1, by - 3, 0x1000120);
 				dispatch::open(cx, b, 0);
 				let on = if bit == 0xffff_fffe {
@@ -571,7 +571,7 @@ impl AudioPreferences {
 			ScrollBar::set_position(cx, music_slider, ftol(music));
 			prefs_mut(cx, id).saved_music_volume = ftol(music);
 			let fraction = prefs(cx, id).main_fraction.get();
-			SoundDevice::mixer_set_volume(cx.es, wave, 0, ftol(music * fraction) as u32);
+			SoundDevice::mixer_set_volume(cx.es, WAVE, 0, ftol(music * fraction) as u32);
 			dispatch::open(cx, music_slider, 0);
 			let effects_slider = prefs(cx, id).effects_slider.id;
 			preference_slider(cx, effects_slider, id, x + 0x104, y + 0x264, 0);
@@ -580,7 +580,7 @@ impl AudioPreferences {
 			ScrollBar::set_position(cx, effects_slider, ftol(sound));
 			prefs_mut(cx, id).saved_effects_volume = ftol(sound);
 			let fraction = prefs(cx, id).main_fraction.get();
-			SoundDevice::mixer_set_volume(cx.es, wave, 1, ftol(fraction * sound) as u32);
+			SoundDevice::mixer_set_volume(cx.es, WAVE, 1, ftol(fraction * sound) as u32);
 			dispatch::open(cx, effects_slider, 0);
 			let main_screen = cx.ui.main_screen.id;
 			let speed = cx
@@ -630,12 +630,12 @@ impl AudioPreferences {
 			0 => {
 				prefs_mut(cx, id).sound_volume = F64::new(position);
 				let fraction = prefs(cx, id).main_fraction.get();
-				SoundDevice::mixer_set_volume(cx.es, wave, 1, volume(position, fraction))
+				SoundDevice::mixer_set_volume(cx.es, WAVE, 1, volume(position, fraction))
 			}
 			1 => {
 				prefs_mut(cx, id).music_volume = F64::new(position);
 				let fraction = prefs(cx, id).main_fraction.get();
-				SoundDevice::mixer_set_volume(cx.es, wave, 0, volume(position, fraction))
+				SoundDevice::mixer_set_volume(cx.es, WAVE, 0, volume(position, fraction))
 			}
 			2 => {
 				let maximum = {
@@ -649,8 +649,8 @@ impl AudioPreferences {
 					p.sound_volume.get(),
 					p.music_volume.get(),
 				);
-				SoundDevice::mixer_set_volume(cx.es, wave, 1, volume(fraction, sound));
-				SoundDevice::mixer_set_volume(cx.es, wave, 0, volume(music, fraction));
+				SoundDevice::mixer_set_volume(cx.es, WAVE, 1, volume(fraction, sound));
+				SoundDevice::mixer_set_volume(cx.es, WAVE, 0, volume(music, fraction));
 				prefs_mut(cx, id).main_volume = F64::new(position);
 				position.to_bits() as u32
 			}
@@ -802,8 +802,8 @@ impl AudioPreferences {
 				cx,
 				id,
 				0xb00 + i as u32 * 4,
-				x + preference_box_x[i] + 20,
-				y + preference_box_y[i],
+				x + PREFERENCE_BOX_X[i] + 20,
+				y + PREFERENCE_BOX_Y[i],
 				false,
 			);
 			let b = check_box(cx, id, i);

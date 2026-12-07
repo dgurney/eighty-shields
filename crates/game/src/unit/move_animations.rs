@@ -31,7 +31,7 @@ fn facing(gs: &GameState, dx: i32, dy: i32) -> i32 {
 
 fn is_army(gs: &GameState, u: UnitRef) -> bool {
 	let r#type = gs.units[u].r#type;
-	scenario::unit_type(gs, r#type).has_ability(UnitType::army as i32)
+	scenario::unit_type(gs, r#type).has_ability(UnitType::ARMY as i32)
 }
 
 /// Its animator's list of the units whose moves it animates: in it, the
@@ -61,8 +61,8 @@ fn holder_of(gs: &GameState, u: UnitRef) -> UnitRef {
 
 // The kind an animation queues: animation 4's folded setter of its dword at
 // 8 (method_set_dword_at_8, 0x00403cc0), on its summary.
-const walk: i32 = 1;
-const army_walk: i32 = 2;
+const WALK: i32 = 1;
+const ARMY_WALK: i32 = 2;
 
 impl Unit {
 	/// A battle's slide (0x005babb0) to the tile (x, y) in `steps` steps of the
@@ -96,7 +96,7 @@ impl Unit {
 		start_moving(cx, u);
 		let direction = facing(cx.gs, x - ux, y - uy);
 		let a = &mut cx.gs.units[u].animation;
-		a.queued_kind = walk;
+		a.queued_kind = WALK;
 		a.direction = direction;
 		let start = civ3_core::timer::counter();
 		if steps > 1 {
@@ -221,7 +221,7 @@ impl Unit {
 					let t = &mut cx.gs.units[top].animation;
 					t.set_target(px, py);
 					t.direction = facing_top;
-					t.queued_kind = army_walk;
+					t.queued_kind = ARMY_WALK;
 				}
 			}
 			let mut turns = 0;

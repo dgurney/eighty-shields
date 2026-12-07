@@ -18,13 +18,13 @@ use crate::state::{Cx, GameState};
 /// The features' bit of a chokepoint, which mark_chokepoints sets, and bit
 /// 22, of a tile that the terrain's fixes keep, which the generation clears
 /// after them.
-const chokepoint: u32 = 1 << 23;
-const kept: u32 = 1 << 22;
+const CHOKEPOINT: u32 = 1 << 23;
+const KEPT: u32 = 1 << 22;
 /// A part of a landmass that a chokepoint parts from the rest has more than
 /// this many tiles, and the rest too.
-const part_min: i32 = 25;
+const PART_MIN: i32 = 25;
 /// The progress dialog's steps of a generated map.
-const generation_steps: u32 = 0x16;
+const GENERATION_STEPS: u32 = 0x16;
 
 /// A tile's place by its index (the index's low word): its row by `idiv` of
 /// the half width, and twice the remainder plus the row's parity.
@@ -35,7 +35,7 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 	let wraps = map.wrap_flags;
 	let mut nx = x + dx;
 	let mut ny = y + dy;
-	if wraps & Map::wraps_x != 0 {
+	if wraps & Map::WRAPS_X != 0 {
 		let width = map.width;
 		if nx < 0 {
 			nx += width;
@@ -43,7 +43,7 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 			nx -= width;
 		}
 	}
-	if wraps & Map::wraps_y != 0 {
+	if wraps & Map::WRAPS_Y != 0 {
 		let height = map.height;
 		if ny < 0 {
 			ny += height;
@@ -56,8 +56,8 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 
 /// The four tiles that share an edge with a tile, (dx, dy), as the table at
 /// 0x0067055c has them.
-const edge_dx: [i32; 4] = [1, 1, -1, -1];
-const edge_dy: [i32; 4] = [-1, 1, 1, -1];
+const EDGE_DX: [i32; 4] = [1, 1, -1, -1];
+const EDGE_DY: [i32; 4] = [-1, 1, 1, -1];
 
 fn at_xy(gs: &GameState, x: i32, y: i32) -> TileRef {
 	gs.scenario.map.tile_xy(x, y)
@@ -117,12 +117,12 @@ impl Map {
 	/// map's own, made here and freed after the climate's step; the seed is
 	/// stored after the reset, which clears it.
 	pub fn generate(cx: &mut Cx<'_>, seed: i32, several_people: bool, seafaring: i32) {
-		Map::reset_terrain(cx, Tile::ocean, false);
+		Map::reset_terrain(cx, Tile::OCEAN, false);
 		cx.gs.scenario.map.seed = seed;
 		cx.gs.scenario.map.finalize_settings();
 		Map::progress(cx);
 		Map::make_land(cx);
-		if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::continents {
+		if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::CONTINENTS {
 			Map::separate_continents(cx);
 		}
 		Map::progress(cx);
@@ -155,16 +155,16 @@ impl Map {
 			if cx.gs.tiles[t].has_river() == 0 {
 				continue;
 			}
-			if cx.gs.tiles[t].terrain_type() as u32 != Tile::desert as u32 {
+			if cx.gs.tiles[t].terrain_type() as u32 != Tile::DESERT as u32 {
 				continue;
 			}
-			Tile::set_terrain_at(cx, t, Tile::flood_plain, -1, -1);
+			Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
 		}
 		Map::progress(cx);
 		Map::fix_terrain(cx);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
-			Tile::clear_flags(cx, t, Tile::features as i32, kept, -1, -1);
+			Tile::clear_flags(cx, t, Tile::FEATURES as i32, KEPT, -1, -1);
 		}
 		Map::progress(cx);
 		Map::place_resources(cx, 1);
@@ -195,7 +195,7 @@ impl Map {
 		input::set_cursor(input::cursor::WAIT);
 		let started = !cx.ui.busy();
 		if started {
-			cx.ui.progress_begin(cx.gs, cx.es, generation_steps);
+			cx.ui.progress_begin(cx.gs, cx.es, GENERATION_STEPS);
 		}
 		let several_people = is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0;
 		let seed = if seed == 0 {
@@ -262,7 +262,7 @@ impl Map {
 			let mut apart = [false; 4];
 			let mut edges = 0;
 			for k in 0..4 {
-				let n = wrapped(map, x, y, edge_dx[k], edge_dy[k]);
+				let n = wrapped(map, x, y, EDGE_DX[k], EDGE_DY[k]);
 				let nx = (n.x as u32 & 0xffff) as i32;
 				let ny = (n.y as u32 & 0xffff) as i32;
 				apart[k] = !(nx < map.width
@@ -334,7 +334,7 @@ impl Map {
 					let qy = (q.y as u32 & 0xffff) as i32;
 					if water {
 						for k in 0..4 {
-							let e = wrapped(map, qx, qy, edge_dx[k], edge_dy[k]);
+							let e = wrapped(map, qx, qy, EDGE_DX[k], EDGE_DY[k]);
 							walk.take(gs, e.x, e.y, true);
 						}
 					} else {
@@ -349,14 +349,14 @@ impl Map {
 					}
 				}
 				let size = walk.size;
-				if size <= part_min {
+				if size <= PART_MIN {
 					continue;
 				}
 				let lm = landmass_at(gs, at_index(gs, index));
 				let whole = gs.continents[map.continent(lm)].tile_count;
-				if size < whole - part_min {
+				if size < whole - PART_MIN {
 					let t = at_index(gs, index);
-					Tile::set_flags(cx, t, Tile::features as i32, chokepoint, -1, -1);
+					Tile::set_flags(cx, t, Tile::FEATURES as i32, CHOKEPOINT, -1, -1);
 					break;
 				}
 			}

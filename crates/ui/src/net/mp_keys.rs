@@ -7,7 +7,7 @@
 use civ3_base::literals::source as literals;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::regions::WindowId;
-use civ3_game::net::message::{MessageKind, to_host};
+use civ3_game::net::message::{MessageKind, TO_HOST};
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::player::Player;
@@ -28,36 +28,36 @@ use crate::popup::{GamePopup, Popup};
 use crate::screen_statics::RightClickMenu;
 use crate::state::UiCx;
 
-const str_mp_dialog: &[u8] = b"MP_DIALOG";
+const STR_MP_DIALOG: &[u8] = b"MP_DIALOG";
 
 /// The keys' bits of Shift and Ctrl, which mp_key_down's callers or in.
-const shift_bit: u32 = 0x10000;
-const ctrl_bit: u32 = 0x20000;
+const SHIFT_BIT: u32 = 0x10000;
+const CTRL_BIT: u32 = 0x20000;
 /// The debug bits that a network game clears at Esc, and the one that a
 /// press of it clears first (Game::debug_bits).
-const network_cleared: u32 = 0x0c;
-const debug_esc: u32 = 1;
+const NETWORK_CLEARED: u32 = 0x0c;
+const DEBUG_ESC: u32 = 1;
 /// The AI's strategies of a unit's type that its keys tell apart
 /// (UnitType::ai_strategies' bits: 12 a settler's, 13 the one that builds
 /// a city with its animation, 14 a worker's [guess: from the keys'
 /// commands]).
-const settler_strategy: u32 = 12;
-const founder_strategy: u32 = 13;
-const worker_strategy: u32 = 14;
+const SETTLER_STRATEGY: u32 = 12;
+const FOUNDER_STRATEGY: u32 = 13;
+const WORKER_STRATEGY: u32 = 14;
 /// A unit's type's class of air units (UnitType::unit_class), whose keys
 /// issue its air missions.
-const air_class: i32 = 2;
+const AIR_CLASS: i32 = 2;
 /// The ability of a unit to carry one more (unit_has_ability's 0x12) where
 /// its owner has a wonder of the small flag 4 [guess: the Magellan's-like
 /// bonus], as the original's `l` reads it.
-const extra_capacity_ability: i32 = 0x12;
+const EXTRA_CAPACITY_ABILITY: i32 = 0x12;
 /// A city's founding's animation, as mp_queue_build_city queues it.
-const build_city_animation: i32 = 0xc;
+const BUILD_CITY_ANIMATION: i32 = 0xc;
 /// VK_SHIFT.
-const shift_key: u32 = 0x10;
+const SHIFT_KEY: u32 = 0x10;
 
 fn shift_down(cx: &mut UiCx<'_>) -> bool {
-	civ3_window::input::is_key_down(cx, shift_key)
+	civ3_window::input::is_key_down(cx, SHIFT_KEY)
 }
 
 fn current_unit(cx: &UiCx<'_>) -> Option<UnitRef> {
@@ -124,9 +124,9 @@ fn end_turn(cx: &mut UiCx<'_>, enter: bool) {
 		return;
 	}
 	cx.gs.mp_object.turn_begun = 0;
-	let mut message = made::<EndTurnMessage>(cx, MessageKind::end_turn);
+	let mut message = made::<EndTurnMessage>(cx, MessageKind::EndTurn);
 	message.player = screen_player(cx);
-	send_to(cx, to_host, &mut message);
+	send_to(cx, TO_HOST, &mut message);
 	cx.gs.mp_object.end_turn_step = cx.gs.mp_object.step;
 	if game_type(cx) == 1 {
 		let screen = cx.ui.main_screen.id;
@@ -152,12 +152,12 @@ fn capital(cx: &UiCx<'_>) -> Option<civ3_game::city::CityRef> {
 /// and the turn, and the characters' orders, most of a unit's sent to the
 /// others as its command; then a direction's battle.
 pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
-	let vk = (key as u32 & !(shift_bit | ctrl_bit)) as i32;
+	let vk = (key as u32 & !(SHIFT_BIT | CTRL_BIT)) as i32;
 	if vk == 0x12 || vk == 0 {
 		return;
 	}
-	let ctrl = key as u32 & ctrl_bit != 0;
-	let shift = key as u32 & shift_bit != 0;
+	let ctrl = key as u32 & CTRL_BIT != 0;
+	let shift = key as u32 & SHIFT_BIT != 0;
 	let mut character = if (b'A' as i32..=b'Z' as i32).contains(&vk) {
 		vk
 	} else {
@@ -178,15 +178,15 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 	let gui = cx.ui.main_gui();
 	if vk == 0x1b {
 		if is_multiplayer(cx.gs) {
-			cx.gs.game.debug_bits &= !network_cleared;
+			cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 		}
-		if cx.gs.game.debug_bits & debug_esc != debug_esc {
+		if cx.gs.game.debug_bits & DEBUG_ESC != DEBUG_ESC {
 			window_refresh(cx, screen);
 			window_refresh(cx, gui);
 			MainScreen::cancel(cx, screen);
 			return;
 		}
-		cx.gs.game.debug_bits &= !debug_esc;
+		cx.gs.game.debug_bits &= !DEBUG_ESC;
 		window_refresh(cx, screen);
 		return;
 	}
@@ -322,7 +322,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		b'>' => MainScreen::zoom_key(cx, screen, 0, 1),
 		b'A' => {
 			if let Some(u) = cur
-				&& strategy(cx, u, settler_strategy)
+				&& strategy(cx, u, SETTLER_STRATEGY)
 			{
 				send_command(cx, if ctrl { 0x2000_2000 } else { 0x4000_0800 });
 			}
@@ -336,7 +336,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				return;
 			};
 			let strategies = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).ai_strategies;
-			if (strategies >> founder_strategy) & 1 != 0 {
+			if (strategies >> FOUNDER_STRATEGY) & 1 != 0 {
 				let tile = tile_of(cx, u);
 				if cx.gs.tiles[tile].has_city() {
 					send_command(cx, 0x2000_1000);
@@ -350,7 +350,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 					crate::net::mp_queries::queue_animation(
 						cx,
 						Some(u),
-						build_city_animation,
+						BUILD_CITY_ANIMATION,
 						-1,
 						0,
 						0,
@@ -361,7 +361,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 						-1,
 					);
 				}
-			} else if (strategies >> settler_strategy) & 1 != 0 {
+			} else if (strategies >> SETTLER_STRATEGY) & 1 != 0 {
 				let tile = tile_of(cx, u);
 				let command = if cx.gs.tiles[tile].has_city() {
 					0x2000_1000
@@ -369,9 +369,9 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 					0x2000_0001
 				};
 				send_command(cx, command);
-			} else if (strategies >> worker_strategy) & 1 != 0 {
+			} else if (strategies >> WORKER_STRATEGY) & 1 != 0 {
 				send_command(cx, 0x1000_0040);
-			} else if unit_class(cx, u) == air_class {
+			} else if unit_class(cx, u) == AIR_CLASS {
 				issue(
 					cx,
 					if character == b'b' as i32 {
@@ -411,7 +411,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			}
 		}
 		b'D' => {
-			if ctrl || cur.is_none_or(|u| !strategy(cx, u, settler_strategy)) {
+			if ctrl || cur.is_none_or(|u| !strategy(cx, u, SETTLER_STRATEGY)) {
 				let form = cx.ui.diplomacy_form.id;
 				crate::diplomacy_form::DiplomacyForm::do_diplomacy(
 					cx, form, -1, 0, -1, 1, 0, 0, None, None,
@@ -428,7 +428,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'F' => {
 			if let Some(u) = cur
-				&& strategy(cx, u, settler_strategy)
+				&& strategy(cx, u, SETTLER_STRATEGY)
 			{
 				send_command(cx, 0x4000_0080);
 			}
@@ -474,9 +474,9 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			let Some(u) = cur else {
 				return;
 			};
-			if strategy(cx, u, settler_strategy) {
+			if strategy(cx, u, SETTLER_STRATEGY) {
 				send_command(cx, 0x4000_0200);
-			} else if unit_class(cx, u) == air_class {
+			} else if unit_class(cx, u) == AIR_CLASS {
 				issue(cx, 0x4000_2000, None);
 			} else {
 				send_command(cx, 0x1000_0008);
@@ -493,7 +493,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 					issue(cx, 0x4000_0010, None);
 				}
 			} else if let Some(u) = cur {
-				if unit_class(cx, u) == air_class {
+				if unit_class(cx, u) == AIR_CLASS {
 					issue(cx, 0x3000_0008, None);
 				} else {
 					send_command(cx, 0x2000_0008);
@@ -518,7 +518,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'W' => {
 			if let Some(u) = cur
-				&& strategy(cx, u, settler_strategy)
+				&& strategy(cx, u, SETTLER_STRATEGY)
 			{
 				send_command(cx, 0x4000_0100);
 			}
@@ -539,7 +539,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			let Some(u) = cur else {
 				return;
 			};
-			if strategy(cx, u, settler_strategy) {
+			if strategy(cx, u, SETTLER_STRATEGY) {
 				send_command(cx, 0x2000_0800);
 			} else {
 				issue(cx, 0x1000_0020, None);
@@ -596,13 +596,13 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			let r#type = cx.gs.units[u].r#type;
 			let mut capacity = scenario::unit_type(cx.gs, r#type).capacity;
 			let owner = cx.gs.units[u].owner;
-			if Unit::has_ability(cx.gs, u, extra_capacity_ability)
+			if Unit::has_ability(cx.gs, u, EXTRA_CAPACITY_ABILITY)
 				&& Player::count_wonders_with_small_flag(cx.gs, owner, 4, None) > 0
 			{
 				capacity =
 					(scenario::unit_type(cx.gs, r#type).capacity as u32).wrapping_add(1) as i32;
 			}
-			if capacity < 1 || Unit::has_ability(cx.gs, u, extra_capacity_ability) {
+			if capacity < 1 || Unit::has_ability(cx.gs, u, EXTRA_CAPACITY_ABILITY) {
 				issue(cx, 0x1000_0001, Some(u));
 			} else {
 				send_command(cx, 0x1000_0002);
@@ -619,7 +619,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		b'n' => {
 			if ctrl {
 				if let Some(u) = cur
-					&& strategy(cx, u, settler_strategy)
+					&& strategy(cx, u, SETTLER_STRATEGY)
 				{
 					send_command(cx, 0x4000_0020);
 				}
@@ -636,7 +636,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			if ctrl {
 				MainScreen::preferences(cx, screen);
 			} else if let Some(u) = cur {
-				if unit_class(cx, u) == air_class {
+				if unit_class(cx, u) == AIR_CLASS {
 					issue(cx, 0x3000_0010, None);
 				} else {
 					send_command(cx, 0x1000_0020);
@@ -658,7 +658,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			let Some(u) = cur else {
 				return;
 			};
-			if unit_class(cx, u) == air_class {
+			if unit_class(cx, u) == AIR_CLASS {
 				issue(cx, 0x3000_0002, None);
 				return;
 			}
@@ -670,7 +670,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			if ctrl {
 				crate::net::senders::save_game(cx);
 			} else if let Some(u) = cur
-				&& unit_class(cx, u) == air_class
+				&& unit_class(cx, u) == AIR_CLASS
 			{
 				send_command(cx, 0x3000_0004);
 			}
@@ -697,7 +697,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				.get(me as u32 as usize)
 				.is_some_and(|&sent| sent != 0);
 			if (game_type(cx) == 0 || game_type(cx) == 1) && !sent {
-				let mut message = made::<RunGameMessage>(cx, MessageKind::run_game);
+				let mut message = made::<RunGameMessage>(cx, MessageKind::RunGame);
 				message.player = me;
 				// The head's time overwritten with the player's mark
 				// (0x0046b466).
@@ -723,7 +723,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 /// is marked.
 pub fn chat(cx: &mut UiCx<'_>) {
 	// The field takes this many characters, so the line fits the message.
-	const line_limit: i32 = 200;
+	const LINE_LIMIT: i32 = 200;
 	if cx.gs.mp_object.game_end_running != 0 {
 		return;
 	}
@@ -736,8 +736,8 @@ pub fn chat(cx: &mut UiCx<'_>) {
 		cx,
 		popup,
 		&script,
-		str_mp_dialog,
-		line_limit,
+		STR_MP_DIALOG,
+		LINE_LIMIT,
 		None,
 		0x44,
 		None,
@@ -745,12 +745,12 @@ pub fn chat(cx: &mut UiCx<'_>) {
 	if Popup::show(cx, popup, 0, None) == 0 && cx.es.entered_text[0].data()[0] != 0 {
 		let line = cx.es.entered_text[0].view().to_vec();
 		let mut in_game = cx.gs.game.player_bits;
-		for slot in 1..=mp_player::machines as i32 {
+		for slot in 1..=mp_player::MACHINES as i32 {
 			// The slot's place among players 1 to 8 in the game, from 1,
 			// and whether the slot's player is in it.
 			let mut place = 1usize;
 			let mut listed = false;
-			for k in 1..=mp_player::machines {
+			for k in 1..=mp_player::MACHINES {
 				let id = cx.gs.players[k as usize].id as u32;
 				if in_game & (1u32 << (id & 31)) == 0 {
 					continue;
@@ -765,14 +765,14 @@ pub fn chat(cx: &mut UiCx<'_>) {
 				continue;
 			}
 			let machine = cx.ui.net.machine_of(slot);
-			if machine > mp_player::machines as i32 {
+			if machine > mp_player::MACHINES as i32 {
 				continue;
 			}
 			if cx.ui.net.record(machine as u32).id == 0 {
 				continue;
 			}
 			let player = screen_player(cx);
-			let mut message = made::<ChatMessage>(cx, MessageKind::chat);
+			let mut message = made::<ChatMessage>(cx, MessageKind::Chat);
 			message.text.assign(&line);
 			message.player = player;
 			send_to(cx, machine, &mut message);
@@ -790,7 +790,7 @@ pub fn chat(cx: &mut UiCx<'_>) {
 /// (mp_send_upgrade_all), else done (player_upgrade_all). The `U` key's in
 /// a network game.
 pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
-	const upgrade_command: u32 = 0x1000_0100;
+	const UPGRADE_COMMAND: u32 = 0x1000_0100;
 	let form = crate::popup::popup::get_popup_form(cx);
 	let self_id = cx.gs.players[player as u32 as usize].id;
 	// The player's units of the type that can upgrade, by the unit list's
@@ -803,7 +803,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 		let unit = &cx.gs.units[u];
 		if unit.owner == self_id
 			&& unit.r#type == r#type
-			&& Unit::can_perform_command(&mut cx.rules(), u, upgrade_command)
+			&& Unit::can_perform_command(&mut cx.rules(), u, UPGRADE_COMMAND)
 		{
 			upgradable.push(u);
 		}
@@ -816,7 +816,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 	}
 	let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 	let not_now = if is_multiplayer(cx.gs) {
-		Popup::not_now
+		Popup::NOT_NOW
 	} else {
 		0
 	};
@@ -827,7 +827,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			cx,
 			form,
 			&script,
-			literals::str_no_units_to_upgrade_all,
+			literals::STR_NO_UNITS_TO_UPGRADE_ALL,
 			-1,
 			None,
 			not_now,
@@ -843,7 +843,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			cx,
 			form,
 			&script,
-			literals::str_no_gold_to_upgrade_all,
+			literals::STR_NO_GOLD_TO_UPGRADE_ALL,
 			-1,
 			None,
 			not_now,
@@ -860,7 +860,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			cx,
 			popup,
 			&script,
-			literals::str_upgrade_all,
+			literals::STR_UPGRADE_ALL,
 			-1,
 			None,
 			0,

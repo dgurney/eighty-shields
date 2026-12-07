@@ -84,9 +84,9 @@ pub struct AdvisorsForm {
 }
 
 impl AdvisorsForm {
-	pub const size: u32 = 0x4cfc;
+	pub const SIZE: u32 = 0x4cfc;
 	/// The tabs' count, and the place of the tabs' names' word after them.
-	pub const tab_count: usize = 6;
+	pub const TAB_COUNT: usize = 6;
 }
 
 impl WindowClass for AdvisorsForm {

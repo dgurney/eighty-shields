@@ -22,14 +22,14 @@ impl MpSetupSlot {
 	/// 0.
 	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
 		Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(mp_setup_slot_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(MP_SETUP_SLOT_VTABLE);
 		MpSetupSlot::set_id(&mut cx.ui.windows, picker, 0);
 	}
 
 	/// Its destructor (0x00496200): its vtable and its id 0, then the
 	/// picker's.
 	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(mp_setup_slot_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(MP_SETUP_SLOT_VTABLE);
 		MpSetupSlot::set_id(&mut cx.ui.windows, picker, 0);
 		Picker::destruct(cx, picker);
 	}
@@ -39,8 +39,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(mp_session_vtable),
-		civ3_base::vtable!(mp_session_surface_vtable),
+		civ3_base::vtable!(MP_SESSION_VTABLE),
+		civ3_base::vtable!(MP_SESSION_SURFACE_VTABLE),
 	);
 }
 
@@ -181,11 +181,11 @@ pub fn mp_player_record_swap(net: &mut NetworkState, a: u32, b: u32) {
 /// Whether a record's player is played: by a machine, a person at the host
 /// or the AI.
 fn played(kind: i32) -> bool {
-	kind == mp_player::remote || kind == mp_player::person || kind == mp_player::ai
+	kind == mp_player::REMOTE || kind == mp_player::PERSON || kind == mp_player::AI
 }
 
 fn unplayed(kind: i32) -> bool {
-	kind == mp_player::open || kind == mp_player::closed
+	kind == mp_player::OPEN || kind == mp_player::CLOSED
 }
 
 /// The records put in order before the game starts (0x00494220): the
@@ -290,7 +290,7 @@ pub fn mp_sort_player_records(cx: &mut UiCx<'_>) {
 				break;
 			}
 			let mut placed = true;
-			for i in 1..=mp_player::machines as i32 {
+			for i in 1..=mp_player::MACHINES as i32 {
 				let (player, id) = {
 					let r = record(cx, i);
 					(r.player, r.id)
@@ -341,7 +341,7 @@ pub fn mp_sort_player_records(cx: &mut UiCx<'_>) {
 pub fn mp_session_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	let id = cx.ui.mp_session.id;
 	MpSession::construct(cx, id);
-	at_exit(cx, ExitDestroyer::mp_session_static_destroy)
+	at_exit(cx, ExitDestroyer::MpSessionStaticDestroy)
 }
 
 /// That destructor, which exit calls.
@@ -353,7 +353,7 @@ pub fn mp_session_static_destroy(cx: &mut UiCx<'_>) {
 /// A static object of no constructor and an empty destructor after the
 /// screen's [what: which global], whose destructor it registers.
 pub fn mp_empty_static_initialize(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::mp_empty_static_destroy)
+	at_exit(cx, ExitDestroyer::MpEmptyStaticDestroy)
 }
 
 pub fn mp_empty_static_destroy(cx: &mut UiCx<'_>) {}
@@ -364,7 +364,7 @@ pub fn mp_player_records_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	for record in cx.ui.net.mp_player_record_base.iter_mut() {
 		*record = Record::new();
 	}
-	at_exit(cx, ExitDestroyer::mp_player_records_static_destroy)
+	at_exit(cx, ExitDestroyer::MpPlayerRecordsStaticDestroy)
 }
 
 /// The records' destructor, an empty one that the linker folded with the

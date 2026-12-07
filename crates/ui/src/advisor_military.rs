@@ -234,7 +234,7 @@ pub struct MilitaryAdvisor {
 }
 
 impl MilitaryAdvisor {
-	pub const size: u32 = 0x28d3c;
+	pub const SIZE: u32 = 0x28d3c;
 
 	/// Its labels past the first (`labels()`): `section_labels` from 1.
 	pub fn label(&self, k: usize) -> &FixedString<0x104> {

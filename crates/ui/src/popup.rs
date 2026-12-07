@@ -134,21 +134,21 @@ pub struct PopupChoices {
 }
 
 impl PopupChoices {
-	pub const size: u32 = 0x880;
+	pub const SIZE: u32 = 0x880;
 	// Kind
-	pub const check_kind: u32 = 1;
-	pub const list_kind: u32 = 2;
-	pub const text_kind: u32 = 4;
-	pub const grid_kind: u32 = 8;
-	pub const radio_kind: u32 = 16;
-	pub const kind_mask: u32 =
-		Self::check_kind | Self::list_kind | Self::text_kind | Self::grid_kind | Self::radio_kind;
+	pub const CHECK_KIND: u32 = 1;
+	pub const LIST_KIND: u32 = 2;
+	pub const TEXT_KIND: u32 = 4;
+	pub const GRID_KIND: u32 = 8;
+	pub const RADIO_KIND: u32 = 16;
+	pub const KIND_MASK: u32 =
+		Self::CHECK_KIND | Self::LIST_KIND | Self::TEXT_KIND | Self::GRID_KIND | Self::RADIO_KIND;
 }
 
 impl OriginalLayout for PopupChoices {
 	const LAYOUT: Layout = Layout {
 		name: "PopupChoices",
-		size: PopupChoices::size,
+		size: PopupChoices::SIZE,
 		align: 4,
 		shape: Shape::Struct {
 			fields: &[],
@@ -397,30 +397,30 @@ pub struct Popup {
 }
 
 impl Popup {
-	pub const size: u32 = 0x2134;
+	pub const SIZE: u32 = 0x2134;
 	/// The game's popup form, which derives from the popup.
-	pub const game_popup_size: u32 = 0x26b4;
+	pub const GAME_POPUP_SIZE: u32 = 0x26b4;
 	/// Its text from a script's entry: its vtable's slot.
-	pub const text_slot: u32 = 0x170;
+	pub const TEXT_SLOT: u32 = 0x170;
 	// `want_x` and `want_y`: centred, and kept as they are by
 	// Popup::set_position.
-	pub const centred: i32 = 0x1000;
-	pub const keep: i32 = 0x2000;
+	pub const CENTRED: i32 = 0x1000;
+	pub const KEEP: i32 = 0x2000;
 	// `flags`: what the rules' popups ask of it (game::Popup::Flag).
-	pub const cancel: u32 = civ3_game::interface::Popup::cancel;
-	pub const no_frame: u32 = civ3_game::interface::Popup::no_frame;
-	pub const hidden: u32 = civ3_game::interface::Popup::hidden;
-	pub const no_ok: u32 = civ3_game::interface::Popup::no_ok;
-	pub const buttons_hidden: u32 = civ3_game::interface::Popup::buttons_hidden;
-	pub const not_now: u32 = civ3_game::interface::Popup::not_now;
-	pub const quiet: u32 = civ3_game::interface::Popup::quiet;
-	pub const no_hook: u32 = civ3_game::interface::Popup::no_hook;
-	pub const stays_open: u32 = civ3_game::interface::Popup::stays_open;
-	pub const big: u32 = civ3_game::interface::Popup::big;
-	pub const text_framed: u32 = civ3_game::interface::Popup::text_framed;
-	pub const no_texts: u32 = civ3_game::interface::Popup::no_texts;
-	pub const in_owner: u32 = civ3_game::interface::Popup::in_owner;
-	pub const modal_flags: u32 = civ3_game::interface::Popup::modal_flags;
+	pub const CANCEL: u32 = civ3_game::interface::Popup::CANCEL;
+	pub const NO_FRAME: u32 = civ3_game::interface::Popup::NO_FRAME;
+	pub const HIDDEN: u32 = civ3_game::interface::Popup::HIDDEN;
+	pub const NO_OK: u32 = civ3_game::interface::Popup::NO_OK;
+	pub const BUTTONS_HIDDEN: u32 = civ3_game::interface::Popup::BUTTONS_HIDDEN;
+	pub const NOT_NOW: u32 = civ3_game::interface::Popup::NOT_NOW;
+	pub const QUIET: u32 = civ3_game::interface::Popup::QUIET;
+	pub const NO_HOOK: u32 = civ3_game::interface::Popup::NO_HOOK;
+	pub const STAYS_OPEN: u32 = civ3_game::interface::Popup::STAYS_OPEN;
+	pub const BIG: u32 = civ3_game::interface::Popup::BIG;
+	pub const TEXT_FRAMED: u32 = civ3_game::interface::Popup::TEXT_FRAMED;
+	pub const NO_TEXTS: u32 = civ3_game::interface::Popup::NO_TEXTS;
+	pub const IN_OWNER: u32 = civ3_game::interface::Popup::IN_OWNER;
+	pub const MODAL_FLAGS: u32 = civ3_game::interface::Popup::MODAL_FLAGS;
 
 	/// Its choices' window.
 	pub fn choices_id(&self) -> WindowId {
@@ -466,7 +466,7 @@ pub struct GamePopup {
 }
 
 impl GamePopup {
-	pub const no_advisor: i32 = 6;
+	pub const NO_ADVISOR: i32 = 6;
 }
 
 impl WindowClass for PopupChoices {

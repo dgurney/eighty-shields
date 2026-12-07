@@ -27,12 +27,12 @@ use crate::state::{InterfaceState, UiCx};
 
 // CNSL file words in GOG 1.22, from the timer constructor (0x00620500)
 // and MainScreen::left_down. These values belong to the 32-bit file format.
-const gog_timer_vtable_word: u32 = 0x00671f94;
-const gog_hold_method_word: u32 = 0x004ee6b0;
-const gog_main_screen_word: u32 = 0x009f8700;
+const GOG_TIMER_VTABLE_WORD: u32 = 0x00671f94;
+const GOG_HOLD_METHOD_WORD: u32 = 0x004ee6b0;
+const GOG_MAIN_SCREEN_WORD: u32 = 0x009f8700;
 
 mod source_literals {
-	pub const str_cnsl: &[u8] = b"CNSL";
+	pub const STR_CNSL: &[u8] = b"CNSL";
 }
 
 /// The timer `f` names destroyed (its reset), the ticks its stop flushes
@@ -50,13 +50,13 @@ impl MainGui {
 	/// its members from the last (each button's destructor inlined in the
 	/// original) and its form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = vtable!(main_gui_vtable);
+		cx.ui.windows.window_mut(id).vtable = vtable!(MAIN_GUI_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = vtable!(main_gui_part_vtable);
+			.vtable = vtable!(MAIN_GUI_PART_VTABLE);
 		MainGui::reset_commands(cx, id);
 		if let Some(popup) = cx.ui.windows.part::<MainGui>(id).notice {
 			Popup::reset_popup(cx, popup);
@@ -123,7 +123,7 @@ impl MapMessage {
 	/// Its destructor (0x004ee4d0): its vtable, then its timer's.
 	pub fn destruct(cx: &mut UiCx<'_>, screen: WindowId, index: usize) {
 		cx.ui.windows.part_mut::<MainScreen>(screen).map_messages[index].vtable =
-			vtable!(map_message_vtable);
+			vtable!(MAP_MESSAGE_VTABLE);
 		destruct_timer(cx, |ui| {
 			&mut ui.windows.part_mut::<MainScreen>(screen).map_messages[index].timer
 		});
@@ -204,7 +204,7 @@ pub fn console_fields(ui: &mut InterfaceState, fields: &mut SavedFields<'_>) {
 	fields.saved_word(
 		0x7c,
 		if timer.method.is_some() {
-			gog_hold_method_word
+			GOG_HOLD_METHOD_WORD
 		} else {
 			0
 		},
@@ -219,7 +219,7 @@ pub fn console_fields(ui: &mut InterfaceState, fields: &mut SavedFields<'_>) {
 	fields.saved_word(
 		0x84,
 		if timer.first_argument == Word::Window(screen) {
-			gog_main_screen_word
+			GOG_MAIN_SCREEN_WORD
 		} else {
 			0
 		},
@@ -270,7 +270,7 @@ impl MainScreen {
 			message.construct();
 		}
 		s.current_unit_holder = CurrentUnitHolder {
-			vtable: vtable!(current_unit_holder_vtable),
+			vtable: vtable!(CURRENT_UNIT_HOLDER_VTABLE),
 			current_unit: None,
 		};
 		s.click_timer = EngineTimer::new();
@@ -281,7 +281,7 @@ impl MainScreen {
 		let s = screen_mut(cx, id);
 		// The selectable units' list, empty, as the original inlines its
 		// constructor.
-		s.selectable.vtable = vtable!(unit_ids_vtable);
+		s.selectable.vtable = vtable!(UNIT_IDS_VTABLE);
 		s.selectable.first = None;
 		s.selectable.last = None;
 		s.selectable.count = 0;
@@ -290,15 +290,15 @@ impl MainScreen {
 		let mut animator = std::mem::take(&mut s.animator);
 		animator.construct(cx.es);
 		screen_mut(cx, id).animator = animator;
-		cx.ui.windows.window_mut(id).vtable = vtable!(main_screen_vtable);
+		cx.ui.windows.window_mut(id).vtable = vtable!(MAIN_SCREEN_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = vtable!(main_screen_part_vtable);
+			.vtable = vtable!(MAIN_SCREEN_PART_VTABLE);
 		let s = screen_mut(cx, id);
-		s.cnsl.io.vtable = vtable!(main_screen_cnsl_vtable);
+		s.cnsl.io.vtable = vtable!(MAIN_SCREEN_CNSL_VTABLE);
 		s.mouse_x = 0;
 		s.mouse_y = 0;
 		MainScreen::select_unit(cx, id, None, 0);
@@ -332,17 +332,17 @@ impl MainScreen {
 		// at 0x4e9c). DataIO transfers these at file widths, the timer's
 		// included.
 		let io = &mut s.cnsl.io;
-		io.fourcc = record_code(source_literals::str_cnsl, true);
+		io.fourcc = record_code(source_literals::STR_CNSL, true);
 		let at = |offset| {
 			Some(BlockBound {
-				owner: BlockOwner::Global(globals::main_screen),
+				owner: BlockOwner::Global(globals::MAIN_SCREEN),
 				offset,
 			})
 		};
 		io.block_begin = at(0x4dbc);
 		io.block_end = at(0x4e98);
 		io.size = 0xe4;
-		cx.ui.saved_hold_timer_vtable = gog_timer_vtable_word;
+		cx.ui.saved_hold_timer_vtable = GOG_TIMER_VTABLE_WORD;
 	}
 
 	/// The main screen's destructor (0x004df360): its vtables; the redraw
@@ -354,15 +354,15 @@ impl MainScreen {
 	/// timer's, the interface's, the turn's window's, two timers', the unit
 	/// holder's, the map's messages', the CNSL record's and the form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = vtable!(main_screen_vtable);
+		cx.ui.windows.window_mut(id).vtable = vtable!(MAIN_SCREEN_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = vtable!(main_screen_part_vtable);
+			.vtable = vtable!(MAIN_SCREEN_PART_VTABLE);
 		let s = screen_mut(cx, id);
-		s.cnsl.io.vtable = vtable!(main_screen_cnsl_vtable);
+		s.cnsl.io.vtable = vtable!(MAIN_SCREEN_CNSL_VTABLE);
 		map_list_destroy_range(&mut s.map_list.places);
 		s.map_list.places.clear();
 		delete_selectable_nodes(s);
@@ -394,7 +394,7 @@ impl MainScreen {
 			MapMessage::destruct(cx, id, k);
 		}
 		// The CNSL record's base's destructor.
-		screen_mut(cx, id).cnsl.io.vtable = vtable!(dataio_vtable);
+		screen_mut(cx, id).cnsl.io.vtable = vtable!(DATAIO_VTABLE);
 		Form::destruct(cx, id);
 	}
 }

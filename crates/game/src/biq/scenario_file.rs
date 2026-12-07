@@ -30,7 +30,7 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::streams::{fclose, fopen, fread, fseek, ftell};
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::fourcc;
-use civ3_base::literals::source::{str_civ3f_bix, str_conquests_biq, str_rb};
+use civ3_base::literals::source::{STR_CIV3F_BIX, STR_CONQUESTS_BIQ, STR_RB};
 use civ3_base::text::until_nul;
 use civ3_core::process::debug_output;
 use civ3_window::input;
@@ -58,7 +58,7 @@ use crate::biq::unit_type::UnitType;
 use crate::biq::version::Version;
 use crate::biq::worker_job::WorkerJob;
 use crate::biq::world_size::WorldSize;
-use crate::image_strings::str_conquests_mb_name_text;
+use crate::image_strings::STR_CONQUESTS_MB_NAME_TEXT;
 use crate::interface::{Popup, PopupKind};
 use crate::map::Map;
 use crate::net::multiplayer::is_multiplayer;
@@ -66,20 +66,20 @@ use crate::save::TempFile;
 use crate::scenario::{BiqVersion, Scenario};
 use crate::state::{Cx, GameState};
 
-const str_bic_error_eras: &[u8] = b"BIC_ERROR_ERAS";
-const str_bic_error_expr: &[u8] = b"BIC_ERROR_EXPR";
-const str_cult_4_00: &[u8] = b"[Scenario::loadCULT()]: Setting up data removed in v4.00\n";
-const str_game_12_08: &[u8] = b"[Scenario::loadGAME()]: Setting up data added in v12.08\n";
-const str_load_scenario_error: &[u8] = b"LOAD_SCENARIO_ERROR";
+const STR_BIC_ERROR_ERAS: &[u8] = b"BIC_ERROR_ERAS";
+const STR_BIC_ERROR_EXPR: &[u8] = b"BIC_ERROR_EXPR";
+const STR_CULT_4_00: &[u8] = b"[Scenario::loadCULT()]: Setting up data removed in v4.00\n";
+const STR_GAME_12_08: &[u8] = b"[Scenario::loadGAME()]: Setting up data added in v12.08\n";
+const STR_LOAD_SCENARIO_ERROR: &[u8] = b"LOAD_SCENARIO_ERROR";
 
-const str_load_scenario_error_no_default_rules: &[u8] = b"LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES";
-const str_load_scenario_error_version: &[u8] = b"LOAD_SCENARIO_ERROR_VERSION";
-const str_version_format: &[u8] = b"%d.%02d";
+const STR_LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES: &[u8] = b"LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES";
+const STR_LOAD_SCENARIO_ERROR_VERSION: &[u8] = b"LOAD_SCENARIO_ERROR_VERSION";
+const STR_VERSION_FORMAT: &[u8] = b"%d.%02d";
 
-const seek_set: i32 = 0;
-const seek_cur: i32 = 1;
-const seek_end: i32 = 2;
-const max_path: usize = 0x104;
+const SEEK_SET: i32 = 0;
+const SEEK_CUR: i32 = 1;
+const SEEK_END: i32 = 2;
+const MAX_PATH: usize = 0x104;
 
 // ------------------------------------------------------------ VER#
 
@@ -129,41 +129,41 @@ impl BiqVersion {
 // ------------------------------------------------------------ the loader
 
 /// The loader's results.
-const loaded: i32 = 0;
-const truncated: i32 = 2;
-const too_large: i32 = 3;
-const bad_magic: i32 = 4;
-const cannot_open: i32 = 6;
-const bad_version: i32 = 7;
-const bad_map: i32 = 8;
+const LOADED: i32 = 0;
+const TRUNCATED: i32 = 2;
+const TOO_LARGE: i32 = 3;
+const BAD_MAGIC: i32 = 4;
+const CANNOT_OPEN: i32 = 6;
+const BAD_VERSION: i32 = 7;
+const BAD_MAP: i32 = 8;
 
 /// The largest file the loader takes, as ftell gives its size.
-const largest_file: u32 = 0xffff_fffd;
+const LARGEST_FILE: u32 = 0xffff_fffd;
 
 /// The tags that only the loader knows.
-const version_tag: u32 = fourcc(b"VER#");
-const flavors_tag: u32 = fourcc(b"FLAV");
-const continents_tag: u32 = fourcc(b"CONT");
-const tiles_tag: u32 = fourcc(b"TILE");
-const world_characteristics_tag: u32 = fourcc(b"WCHR");
-const world_map_tag: u32 = fourcc(b"WMAP");
-const world_map_bit: u32 = 0x10;
-const tiles_bit: u32 = 0x40;
-const map_geometry_bits: u32 = world_map_bit | tiles_bit;
+const VERSION_TAG: u32 = fourcc(b"VER#");
+const FLAVORS_TAG: u32 = fourcc(b"FLAV");
+const CONTINENTS_TAG: u32 = fourcc(b"CONT");
+const TILES_TAG: u32 = fourcc(b"TILE");
+const WORLD_CHARACTERISTICS_TAG: u32 = fourcc(b"WCHR");
+const WORLD_MAP_TAG: u32 = fourcc(b"WMAP");
+const WORLD_MAP_BIT: u32 = 0x10;
+const TILES_BIT: u32 = 0x40;
+const MAP_GEOMETRY_BITS: u32 = WORLD_MAP_BIT | TILES_BIT;
 
 /// The versions that the loader compares the scenario's with.
-const old_format_below: f32 = 12.03;
-const game_rules_below: f32 = 12.08;
-const cultures_padded_below: f32 = 4.0;
+const OLD_FORMAT_BELOW: f32 = 12.03;
+const GAME_RULES_BELOW: f32 = 12.08;
+const CULTURES_PADDED_BELOW: f32 = 4.0;
 /// The bytes more that a CULT section of a version before 4.00 has between
 /// its tag and its count.
-const cultures_padding: i32 = 8;
+const CULTURES_PADDING: i32 = 8;
 /// The major versions the loader takes.
-const oldest_major: u32 = 2;
-const newest_major: u32 = 12;
+const OLDEST_MAJOR: u32 = 2;
+const NEWEST_MAJOR: u32 = 12;
 /// The count of EXPR and ERAS that the loader expects, and which it only
 /// shows an error box for otherwise.
-const expected_count: u32 = 4;
+const EXPECTED_COUNT: u32 = 4;
 
 /// A dword read with `fread(&x, 4, 1, f)` into a local of 0.
 fn read_dword(f: &mut CrtFile) -> u32 {
@@ -198,9 +198,9 @@ impl Loader<'_> {
 	/// The section at the stream's position, whose tag is `tag`: read where
 	/// the mask has it, or skipped.
 	fn section(&mut self, cx: &mut Cx<'_>, f: &mut CrtFile, tag: u32, start: i32) -> i32 {
-		let mut r = loaded;
+		let mut r = LOADED;
 		self.dispatch(cx, f, tag, &mut r);
-		if r == loaded && ftell(f) == start {
+		if r == LOADED && ftell(f) == start {
 			skip(&cx.gs.scenario, f, tag);
 		}
 		r
@@ -212,8 +212,8 @@ impl Loader<'_> {
 		}
 		// When reading a complete map, both dimensions and tiles must come
 		// from this file.
-		if self.mask[1] & map_geometry_bits == map_geometry_bits
-			&& self.map_geometry_read != map_geometry_bits
+		if self.mask[1] & MAP_GEOMETRY_BITS == MAP_GEOMETRY_BITS
+			&& self.map_geometry_read != MAP_GEOMETRY_BITS
 		{
 			return false;
 		}
@@ -239,21 +239,21 @@ impl Loader<'_> {
 
 	fn dispatch(&mut self, cx: &mut Cx<'_>, f: &mut CrtFile, tag: u32, r: &mut i32) {
 		match tag {
-			version_tag => {
+			VERSION_TAG => {
 				header(f);
 				let s = &mut *cx.gs.scenario;
 				s.version.reset();
 				s.version.read(f);
-				if Version::of(s).unrounded_below(old_format_below) {
+				if Version::of(s).unrounded_below(OLD_FORMAT_BELOW) {
 					s.old_format = 1;
 				}
 				Self::done(cx.gs, 4, 1);
 				let major = cx.gs.scenario.version.major;
-				if !(oldest_major..=newest_major).contains(&major) {
-					*r = bad_version;
+				if !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&major) {
+					*r = BAD_VERSION;
 				}
 			}
-			GameSetup::tag => {
+			GameSetup::TAG => {
 				if !self.wanted(2, 1) {
 					return;
 				}
@@ -262,58 +262,58 @@ impl Loader<'_> {
 				s.game_setup.reset();
 				let version = Version::of(s);
 				s.game_setup.read(f, version.bits());
-				if version.below(game_rules_below) {
-					debug_output(str_game_12_08);
-					s.game_setup.rules |= GameSetup::added_in_12_08;
+				if version.below(GAME_RULES_BELOW) {
+					debug_output(STR_GAME_12_08);
+					s.game_setup.rules |= GameSetup::ADDED_IN_12_08;
 				}
 				Self::done(cx.gs, 2, 1);
 			}
-			Leader::tag => self.reader(cx, f, 2, 2, |cx, f| cx.gs.scenario.read_leaders(f)),
-			Building::tag => self.reader(cx, f, 0, 1, |cx, f| cx.gs.scenario.read_buildings(f)),
-			Difficulty::tag => {
+			Leader::TAG => self.reader(cx, f, 2, 2, |cx, f| cx.gs.scenario.read_leaders(f)),
+			Building::TAG => self.reader(cx, f, 0, 1, |cx, f| cx.gs.scenario.read_buildings(f)),
+			Difficulty::TAG => {
 				self.reader(cx, f, 0, 8, |cx, f| cx.gs.scenario.read_difficulties(f));
 			}
-			Espionage::tag => self.reader(cx, f, 0, 0x20, Scenario::read_espionage),
-			Government::tag => {
+			Espionage::TAG => self.reader(cx, f, 0, 0x20, Scenario::read_espionage),
+			Government::TAG => {
 				self.reader(cx, f, 0, 0x100, |cx, f| cx.gs.scenario.read_governments(f));
 			}
-			Rules::tag => self.reader(cx, f, 0, 0x200, |cx, f| cx.gs.scenario.read_rules(f)),
-			UnitType::tag => {
+			Rules::TAG => self.reader(cx, f, 0, 0x200, |cx, f| cx.gs.scenario.read_rules(f)),
+			UnitType::TAG => {
 				self.reader(cx, f, 0, 0x400, |cx, f| cx.gs.scenario.read_unit_types(f));
 			}
-			Civilization::tag => self.reader(cx, f, 0, 0x800, |cx, f| {
+			Civilization::TAG => self.reader(cx, f, 0, 0x800, |cx, f| {
 				cx.gs.scenario.read_civilizations(cx.es, f);
 			}),
-			Terrain::tag => self.reader(cx, f, 0, 0x2000, Scenario::read_terrains),
-			WorkerJob::tag => self.reader(cx, f, 0, 0x4000, Scenario::read_worker_jobs),
-			WorldSize::tag => self.reader(cx, f, 0, 0x8000, Scenario::read_world_sizes),
-			Unit::tag => self.reader(cx, f, 1, 8, |cx, f| cx.gs.scenario.read_units(f)),
-			world_map_tag => {
-				if !self.wanted(1, world_map_bit) {
+			Terrain::TAG => self.reader(cx, f, 0, 0x2000, Scenario::read_terrains),
+			WorkerJob::TAG => self.reader(cx, f, 0, 0x4000, Scenario::read_worker_jobs),
+			WorldSize::TAG => self.reader(cx, f, 0, 0x8000, Scenario::read_world_sizes),
+			Unit::TAG => self.reader(cx, f, 1, 8, |cx, f| cx.gs.scenario.read_units(f)),
+			WORLD_MAP_TAG => {
+				if !self.wanted(1, WORLD_MAP_BIT) {
 					return;
 				}
 				Scenario::read_world_map(cx.gs, f);
-				self.map_geometry_read |= world_map_bit;
-				Self::done(cx.gs, 1, world_map_bit);
+				self.map_geometry_read |= WORLD_MAP_BIT;
+				Self::done(cx.gs, 1, WORLD_MAP_BIT);
 			}
-			continents_tag => {
+			CONTINENTS_TAG => {
 				self.reader(cx, f, 1, 0x20, |cx, f| Scenario::read_continents(cx.gs, f));
 			}
-			tiles_tag => {
-				if !self.wanted(1, tiles_bit) {
+			TILES_TAG => {
+				if !self.wanted(1, TILES_BIT) {
 					return;
 				}
-				if !Scenario::read_tiles(cx, f, self.map_geometry_read & world_map_bit != 0) {
-					*r = bad_map;
+				if !Scenario::read_tiles(cx, f, self.map_geometry_read & WORLD_MAP_BIT != 0) {
+					*r = BAD_MAP;
 					return;
 				}
-				self.map_geometry_read |= tiles_bit;
-				Self::done(cx.gs, 1, tiles_bit);
+				self.map_geometry_read |= TILES_BIT;
+				Self::done(cx.gs, 1, TILES_BIT);
 			}
-			world_characteristics_tag => self.reader(cx, f, 1, 0x80, |cx, f| {
+			WORLD_CHARACTERISTICS_TAG => self.reader(cx, f, 1, 0x80, |cx, f| {
 				Scenario::read_world_characteristics(cx.gs, f);
 			}),
-			flavors_tag => {
+			FLAVORS_TAG => {
 				// FLAV's reader takes the section after its tag, which the
 				// loader reads.
 				if !self.wanted(0, 0x10000) {
@@ -323,7 +323,7 @@ impl Loader<'_> {
 				Flavors::read(cx, f);
 				Self::done(cx.gs, 0, 0x10000);
 			}
-			Resource::tag => {
+			Resource::TAG => {
 				if !self.wanted(0, 0x80) {
 					return;
 				}
@@ -336,7 +336,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 0x80);
 			}
-			Tech::tag => {
+			Tech::TAG => {
 				if !self.wanted(0, 0x1000) {
 					return;
 				}
@@ -355,7 +355,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 0x1000);
 			}
-			Citizen::tag => {
+			Citizen::TAG => {
 				if !self.wanted(0, 2) {
 					return;
 				}
@@ -374,13 +374,13 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 2);
 			}
-			Experience::tag => {
+			Experience::TAG => {
 				if !self.wanted(0, 0x40) {
 					return;
 				}
 				let count = header(f);
-				if count != expected_count {
-					count_error(cx, expected_count as i32, str_bic_error_expr);
+				if count != EXPECTED_COUNT {
+					count_error(cx, EXPECTED_COUNT as i32, STR_BIC_ERROR_EXPR);
 				}
 				let s = &mut *cx.gs.scenario;
 				s.resize_experience(count as i32);
@@ -391,13 +391,13 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 0x40);
 			}
-			Era::tag => {
+			Era::TAG => {
 				if !self.wanted(0, 0x10) {
 					return;
 				}
 				let count = header(f);
-				if count != expected_count {
-					count_error(cx, expected_count as i32, str_bic_error_eras);
+				if count != EXPECTED_COUNT {
+					count_error(cx, EXPECTED_COUNT as i32, STR_BIC_ERROR_ERAS);
 				}
 				let s = &mut *cx.gs.scenario;
 				s.resize_eras(count as i32);
@@ -408,15 +408,15 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 0x10);
 			}
-			Culture::tag => {
+			Culture::TAG => {
 				if !self.wanted(0, 4) {
 					return;
 				}
 				read_dword(f);
 				let s = &mut *cx.gs.scenario;
-				if Version::of(s).unrounded_below(cultures_padded_below) {
-					debug_output(str_cult_4_00);
-					fseek(f, cultures_padding, seek_cur);
+				if Version::of(s).unrounded_below(CULTURES_PADDED_BELOW) {
+					debug_output(STR_CULT_4_00);
+					fseek(f, CULTURES_PADDING, SEEK_CUR);
 				}
 				let count = read_dword(f);
 				s.resize_cultures(count as i32);
@@ -430,7 +430,7 @@ impl Loader<'_> {
 				s.find_lowest_culture_ratio();
 				Self::done(cx.gs, 0, 4);
 			}
-			StartLocation::tag => {
+			StartLocation::TAG => {
 				if !self.wanted(1, 4) {
 					return;
 				}
@@ -443,7 +443,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 1, 4);
 			}
-			Colony::tag => {
+			Colony::TAG => {
 				if !self.wanted(1, 2) {
 					return;
 				}
@@ -456,7 +456,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 1, 2);
 			}
-			City::tag => {
+			City::TAG => {
 				if !self.wanted(1, 1) {
 					return;
 				}
@@ -479,16 +479,16 @@ impl Loader<'_> {
 /// the file ends inside is what the local held before: 0 for the count, the
 /// record before's for a length.
 fn skip(s: &Scenario, f: &mut CrtFile, tag: u32) {
-	fseek(f, 4, seek_cur);
-	if tag == Culture::tag && Version::of(s).unrounded_below(cultures_padded_below) {
-		fseek(f, cultures_padding, seek_cur);
+	fseek(f, 4, SEEK_CUR);
+	if tag == Culture::TAG && Version::of(s).unrounded_below(CULTURES_PADDED_BELOW) {
+		fseek(f, CULTURES_PADDING, SEEK_CUR);
 	}
 	let mut count = [0u8; 4];
 	let mut length = [0u8; 4];
 	fread(&mut count, 4, 1, f);
 	for _ in 0..i32::from_le_bytes(count) {
 		fread(&mut length, 4, 1, f);
-		fseek(f, i32::from_le_bytes(length), seek_cur);
+		fseek(f, i32::from_le_bytes(length), SEEK_CUR);
 	}
 }
 
@@ -504,10 +504,10 @@ impl Scenario {
 	/// where a file of default rules has none.
 	pub fn load_sequence(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
 		let old_cursor = input::cursor();
-		input::set_cursor(idc_wait);
+		input::set_cursor(IDC_WAIT);
 		{
 			let s = &mut *cx.gs.scenario;
-			for k in 0..mask_words {
+			for k in 0..MASK_WORDS {
 				if mask[k] != 0 {
 					s.sections_loaded[k] = 0;
 				}
@@ -533,10 +533,10 @@ impl Scenario {
 		if r == 0 {
 			if cx.gs.scenario.sections_loaded[0] == 0 {
 				if same_ignoring_case(&file, &default_rules(&cx.gs.scenario)) {
-					r = no_default_rules;
+					r = NO_DEFAULT_RULES;
 					let network = is_multiplayer(cx.gs);
-					let flags = if network { Popup::not_now } else { 0 };
-					set_text(cx, str_load_scenario_error_no_default_rules, flags);
+					let flags = if network { Popup::NOT_NOW } else { 0 };
+					set_text(cx, STR_LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES, flags);
 					cx.gs.scenario.loaded = 0;
 				} else {
 					let s = &cx.gs.scenario;
@@ -547,7 +547,7 @@ impl Scenario {
 					} else {
 						let s = &mut *cx.gs.scenario;
 						s.default_rules_kind = s.rules_kind;
-						let rules_mask = [none, 0, 0, 0, 0];
+						let rules_mask = [NONE, 0, 0, 0, 0];
 						let rules = default_rules(s);
 						r = Scenario::load_sequence(cx, &rules, &rules_mask);
 						let s = &mut *cx.gs.scenario;
@@ -564,7 +564,7 @@ impl Scenario {
 				// the file's global conquests_mb_name, which holds the
 				// literal's address and which nothing writes.
 				let mut expected = 0u32;
-				if let Some(mut mb) = fopen(str_conquests_mb_name_text, str_rb.get()) {
+				if let Some(mut mb) = fopen(STR_CONQUESTS_MB_NAME_TEXT, STR_RB.get()) {
 					let mut bytes = expected.to_le_bytes();
 					fread(&mut bytes, 4, 1, &mut mb);
 					expected = u32::from_le_bytes(bytes);
@@ -598,19 +598,19 @@ impl Scenario {
 		}
 		cx.gs.scenario.rules_file[0] = 0;
 		input::set_cursor(old_cursor);
-		if r < 0 || (r > 1 && r != bad_version) {
-			set_text(cx, str_load_scenario_error, 0);
-		} else if r == bad_version {
-			let mut popup = Popup::new(cx, PopupKind::shared);
+		if r < 0 || (r > 1 && r != BAD_VERSION) {
+			set_text(cx, STR_LOAD_SCENARIO_ERROR, 0);
+		} else if r == BAD_VERSION {
+			let mut popup = Popup::new(cx, PopupKind::Shared);
 			let version = &cx.gs.scenario.version;
 			let text = sprintf(
-				str_version_format,
+				STR_VERSION_FORMAT,
 				&[Arg::Int(version.major), Arg::Int(version.minor)],
 			);
 			let scratch = &mut *cx.es.temp_str;
 			scratch[0] = 0;
 			scratch.assign(&text);
-			popup.text(cx, str_load_scenario_error_version, -1, None, 0);
+			popup.text(cx, STR_LOAD_SCENARIO_ERROR_VERSION, -1, None, 0);
 			popup.show(cx);
 			popup.release(cx);
 		} else if path != cx.es.bic_in_tmp_name.get() {
@@ -640,24 +640,24 @@ impl Scenario {
 	pub fn load_file(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
 		let s = &mut *cx.gs.scenario;
 		s.old_format = 0;
-		s.load_path.assign_capped(path, max_path);
-		let Some(mut f) = fopen(path, str_rb.get()) else {
-			return cannot_open;
+		s.load_path.assign_capped(path, MAX_PATH);
+		let Some(mut f) = fopen(path, STR_RB.get()) else {
+			return CANNOT_OPEN;
 		};
-		fseek(&mut f, 0, seek_end);
+		fseek(&mut f, 0, SEEK_END);
 		s.biq_size = ftell(&mut f) as u32;
-		fseek(&mut f, 0, seek_set);
+		fseek(&mut f, 0, SEEK_SET);
 		let mut tag = [0u8; 4];
-		let mut r = loaded;
-		if s.biq_size > largest_file {
-			r = too_large;
+		let mut r = LOADED;
+		if s.biq_size > LARGEST_FILE {
+			r = TOO_LARGE;
 		} else if fread(&mut tag, 1, 4, &mut f) != 4 {
-			r = truncated;
+			r = TRUNCATED;
 		} else if !matches!(
 			u32::from_le_bytes(tag),
-			Scenario::magic_bic | Scenario::magic_bicx | Scenario::magic_bicq
+			Scenario::MAGIC_BIC | Scenario::MAGIC_BICX | Scenario::MAGIC_BICQ
 		) {
-			r = bad_magic;
+			r = BAD_MAGIC;
 		} else {
 			let map = &cx.gs.scenario.map;
 			let (previous_width, previous_height) = (map.width, map.height);
@@ -671,15 +671,15 @@ impl Scenario {
 				if fread(&mut tag, 1, 4, &mut f) != 4 {
 					break;
 				}
-				fseek(&mut f, start, seek_set);
+				fseek(&mut f, start, SEEK_SET);
 				r = loader.section(cx, &mut f, u32::from_le_bytes(tag), start);
-				if r != loaded {
+				if r != LOADED {
 					break;
 				}
 			}
-			if r == bad_map || !loader.valid_map(&cx.gs.scenario.map) {
-				if r == loaded {
-					r = bad_map;
+			if r == BAD_MAP || !loader.valid_map(&cx.gs.scenario.map) {
+				if r == LOADED {
+					r = BAD_MAP;
 				}
 				// A rejected load must leave dimensions that fit the tiles
 				// still held.
@@ -711,12 +711,12 @@ impl Scenario {
 
 /// The load sequence's results besides the loader's: 5 where a file of the
 /// default rules has none.
-const no_default_rules: i32 = 5;
+const NO_DEFAULT_RULES: i32 = 5;
 /// The mask's words.
-const mask_words: usize = 5;
+const MASK_WORDS: usize = 5;
 /// The cursor while the scenario loads (IDC_WAIT).
-const idc_wait: u32 = 32514;
-const none: u32 = 0xffff_ffff;
+const IDC_WAIT: u32 = 32514;
+const NONE: u32 = 0xffff_ffff;
 
 /// The file the default rules are taken from: the scenario's rules_file, or
 /// that of its rules_kind (scenario_rules_file_name, 0x0059b650, with its
@@ -726,9 +726,9 @@ fn default_rules(s: &Scenario) -> Vec<u8> {
 		return s.rules_file.view().to_vec();
 	}
 	if s.rules_kind == 2 {
-		str_civ3f_bix.to_vec()
+		STR_CIV3F_BIX.to_vec()
 	} else {
-		str_conquests_biq.to_vec()
+		STR_CONQUESTS_BIQ.to_vec()
 	}
 }
 
@@ -741,7 +741,7 @@ pub(crate) fn default_rules_loaded(s: &Scenario) -> bool {
 /// A popup (shared) of `key`'s text with `flags` (its vtable's slot, which
 /// Popup::form_set_text calls too), shown, and its record ended.
 fn set_text(cx: &mut Cx<'_>, key: &[u8], flags: u32) {
-	let mut popup = Popup::new(cx, PopupKind::shared);
+	let mut popup = Popup::new(cx, PopupKind::Shared);
 	popup.text(cx, key, -1, None, flags);
 	popup.show(cx);
 	popup.release(cx);

@@ -37,7 +37,7 @@ impl MainScreen {
 		};
 		let r#type = scenario::unit_type(cx.gs, cx.gs.units[u].r#type);
 		let worker = (r#type.ai_strategies >> 12) & 1 != 0;
-		let actions = r#type.actions[UnitType::worker_actions as usize];
+		let actions = r#type.actions[UnitType::WORKER_ACTIONS as usize];
 		let railroad = worker || (actions >> 3) & 1 != 0;
 		let road = worker || (actions >> 2) & 1 != 0;
 		if !railroad && !road && !worker {
@@ -93,7 +93,7 @@ impl MainScreen {
 		}
 		MainScreen::mode_target(cx, id, tile_x, tile_y);
 		let mode = cx.ui.windows.part::<MainScreen>(id).mode;
-		if mode != 0 && mode != MainScreen::mode_7f00 {
+		if mode != 0 && mode != MainScreen::MODE_7F00 {
 			MainScreen::mode_path(cx, id);
 		}
 	}

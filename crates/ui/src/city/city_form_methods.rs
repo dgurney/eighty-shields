@@ -58,15 +58,15 @@ use crate::list_box::{
 };
 use crate::main_screen::{MainGui, MainScreen};
 use crate::popup::Popup;
-use crate::source_literals::str_mouseoverright;
+use crate::source_literals::STR_MOUSEOVERRIGHT;
 use crate::state::UiCx;
 
-const str_art_city_buildings_large: &[u8] = b"art\\city screen\\buildings-large.pcx";
-const str_art_city_buildings_small: &[u8] = b"art\\city screen\\buildings-small.pcx";
-const str_unhappiness_share: &[u8] = b"^%d%% %s";
-const str_unsigned: &[u8] = b"%lu";
+const STR_ART_CITY_BUILDINGS_LARGE: &[u8] = b"art\\city screen\\buildings-large.pcx";
+const STR_ART_CITY_BUILDINGS_SMALL: &[u8] = b"art\\city screen\\buildings-small.pcx";
+const STR_UNHAPPINESS_SHARE: &[u8] = b"^%d%% %s";
+const STR_UNSIGNED: &[u8] = b"%lu";
 
-const citizen_head_width: i32 = 49;
+const CITIZEN_HEAD_WIDTH: i32 = 49;
 
 // What the city screen's files share: the screen, its city, the person on
 // the screen, the controls' test and the sprites' draws.
@@ -231,16 +231,16 @@ pub(crate) fn queued_or_built(cx: &UiCx<'_>, city: CityRef, building: i32) -> bo
 	let c = &cx.gs.cities[city];
 	for k in 0..c.queue_count {
 		let o = &c.queue[k as usize];
-		if o.id == building && o.r#type == City::improvement {
+		if o.id == building && o.r#type == City::IMPROVEMENT {
 			return true;
 		}
 	}
-	c.order.r#type == City::improvement && c.order.id == building
+	c.order.r#type == City::IMPROVEMENT && c.order.id == building
 }
 
 /// The production list's window's flag (Window::flags) that its layout
 /// adds, which is not known.
-const production_list_flag: u32 = 0x80000;
+const PRODUCTION_LIST_FLAG: u32 = 0x80000;
 
 /// The production queue's chosen row after a change at `row`, round the
 /// queue's nine.
@@ -280,7 +280,7 @@ fn go_to(cx: &mut UiCx<'_>, id: WindowId, other: CityRef, rows_first: bool) {
 	if !rows_first {
 		form_mut(cx, id).first_unit_row = 0;
 	}
-	if cx.gs.cities[shown_city(cx, id)].order.r#type == City::unit {
+	if cx.gs.cities[shown_city(cx, id)].order.r#type == City::UNIT {
 		CityForm::load_unit_animation(cx, id);
 	}
 	crate::animator_state::Animator::run(cx);
@@ -528,7 +528,7 @@ impl CityForm {
 		draw_sprite(cx, queue_box, Some(at), 0, 0);
 		// An improvement that the city has queued or builds is not queued
 		// again.
-		if r#type == City::improvement {
+		if r#type == City::IMPROVEMENT {
 			if queued_or_built(cx, city, order) {
 				CityForm::queue_fill(cx, id);
 				CityForm::lay_out_production(cx, id);
@@ -570,7 +570,7 @@ impl CityForm {
 		let at = queue_surface(cx, id);
 		draw_sprite(cx, queue_box, Some(at), 0, 0);
 		let city = shown_city(cx, id);
-		if r#type == City::improvement {
+		if r#type == City::IMPROVEMENT {
 			if is_multiplayer(cx.gs) {
 				cx.gs.cities[city].queue_row = next_row(row);
 			}
@@ -644,9 +644,9 @@ impl CityForm {
 		cx.ui.windows.part_mut::<ListBox>(list).on_select = None;
 		let at = cx.ui.windows.window(queue).area_bottom + 0x14;
 		dispatch::attach_to(cx, list, Some(window), 5, at, 0x20);
-		cx.ui.windows.window_mut(list).flags |= production_list_flag;
+		cx.ui.windows.window_mut(list).flags |= PRODUCTION_LIST_FLAG;
 		cx.ui.windows.part_mut::<ListBox>(list).on_select =
-			Some(ListBoxSelect::city_form_production_choose);
+			Some(ListBoxSelect::CityFormProductionChoose);
 		dispatch::open(cx, list, 0);
 		dispatch::refresh(cx, window);
 		let bottom = cx.ui.windows.window(queue).area_bottom;
@@ -686,7 +686,7 @@ impl CityForm {
 			return;
 		}
 		// An improvement the city has queued or builds is not chosen again.
-		if chosen_type(cx, id) == City::improvement as u32 && queued_or_built(cx, city, order) {
+		if chosen_type(cx, id) == City::IMPROVEMENT as u32 && queued_or_built(cx, city, order) {
 			return;
 		}
 		if is_multiplayer(cx.gs) {
@@ -768,11 +768,11 @@ impl CityForm {
 				CityForm::citizen_place(cx, id, citizen);
 				tip_rect.left = x;
 				tip_rect.top = form(cx, id).citizens_box[1];
-				tip_rect.right = x + citizen_head_width;
+				tip_rect.right = x + CITIZEN_HEAD_WIDTH;
 				tip_rect.bottom = tip_rect.top + 0x19;
 				// An unhappy citizen's popup of the causes of the city's
 				// unhappiness, by their shares.
-				if cx.gs.citizens[citizen].mood == Citizen::unhappy && popup {
+				if cx.gs.citizens[citizen].mood == Citizen::UNHAPPY && popup {
 					let popup_form = crate::popup::popup::get_popup_form(cx);
 					let mut listed = 0;
 					for k in 0..9 {
@@ -785,7 +785,7 @@ impl CityForm {
 					}
 					sort_by_values(9, &mut causes, &mut shares, true);
 					Popup::clear_choices(cx, popup_form, 0, 0);
-					let title = labels_text(cx, labels::unhappiness_causes);
+					let title = labels_text(cx, labels::UNHAPPINESS_CAUSES);
 					Popup::set_title(cx, popup_form, title.as_deref());
 					for k in 0..listed {
 						let cause = causes[k as usize];
@@ -795,7 +795,7 @@ impl CityForm {
 						// Cut to the line's buffer, past which a long
 						// cause's name runs in the original.
 						let text = sprintf(
-							str_unhappiness_share,
+							STR_UNHAPPINESS_SHARE,
 							&[Arg::from(shares[k as usize]), Arg::from(&name[..])],
 						);
 						line.assign_truncated(&text);
@@ -975,7 +975,7 @@ impl CityForm {
 		}
 		let heads = form(cx, id).citizens_box;
 		let room = heads[2] - heads[0];
-		let w = citizen_head_width;
+		let w = CITIZEN_HEAD_WIDTH;
 		let count = cx.gs.cities[city].population.size + 4;
 		let mut step = w;
 		if count > 1 && w * count > room {
@@ -1012,7 +1012,7 @@ impl CityForm {
 		if form(cx, id).hover_region != region {
 			form_mut(cx, id).hover_region = region;
 			if feedback_on(cx.es) != 0 {
-				feedback_play(civ3_base::literals::source::str_mouseoverleft.get());
+				feedback_play(civ3_base::literals::source::STR_MOUSEOVERLEFT.get());
 			}
 		}
 		true
@@ -1075,7 +1075,7 @@ impl TaggedListBox {
 		cx.ui.windows.part_mut::<ListBoxBase>(id).rows.list.rewind();
 		let count = cx.ui.windows.part::<ListBoxBase>(id).rows.list.count;
 		for k in 0..count {
-			if cursor_tag_present(cx, id) && cursor_tag(cx, id) == City::improvement as u32 {
+			if cursor_tag_present(cx, id) && cursor_tag(cx, id) == City::IMPROVEMENT as u32 {
 				let mut value = 0;
 				if cx.ui.city_form_shift_held == 0 {
 					let screen = city_form(cx);
@@ -1207,7 +1207,7 @@ impl CityForm {
 			let made = sprites(cx, count);
 			form_mut(cx, id).improvement_icons_small = Some(made);
 		}
-		read(cx, &mut surface, str_art_city_buildings_small);
+		read(cx, &mut surface, STR_ART_CITY_BUILDINGS_SMALL);
 		for b in 0..cx.gs.scenario.building_count {
 			let row = improvement_art(cx, b).number;
 			let col = column(cx, b);
@@ -1225,7 +1225,7 @@ impl CityForm {
 		let made = sprites(cx, cx.gs.scenario.building_count);
 		form_mut(cx, id).improvement_icons_large = Some(made);
 		if cx.gs.scenario.building_count != 0 {
-			read(cx, &mut surface, str_art_city_buildings_large);
+			read(cx, &mut surface, STR_ART_CITY_BUILDINGS_LARGE);
 		}
 		for b in 0..cx.gs.scenario.building_count {
 			let row = improvement_art(cx, b).number;
@@ -1297,15 +1297,15 @@ pub(crate) fn each_improvement(cx: &mut UiCx<'_>, mut offer: impl FnMut(&mut UiC
 		(b.characteristics, b.flags, b.spaceship_part)
 	};
 	let plain = |(characteristics, _, part): (u32, u32, i32)| {
-		characteristics & Building::wonder == 0
-			&& characteristics & Building::small_wonder == 0
+		characteristics & Building::WONDER == 0
+			&& characteristics & Building::SMALL_WONDER == 0
 			&& part == -1
 	};
 	let groups: [&dyn Fn((u32, u32, i32)) -> bool; 5] = [
-		&|b| plain(b) && b.1 & Building::capitalization == 0,
-		&|b| plain(b) && b.1 & Building::capitalization != 0,
-		&|b| b.0 & Building::wonder != 0 && b.2 == -1,
-		&|b| b.0 & Building::small_wonder != 0 && b.2 == -1,
+		&|b| plain(b) && b.1 & Building::CAPITALIZATION == 0,
+		&|b| plain(b) && b.1 & Building::CAPITALIZATION != 0,
+		&|b| b.0 & Building::WONDER != 0 && b.2 == -1,
+		&|b| b.0 & Building::SMALL_WONDER != 0 && b.2 == -1,
 		&|b| b.2 != -1,
 	];
 	for group in groups {
@@ -1343,8 +1343,8 @@ impl CityForm {
 		t.count = 0;
 		TaggedListBox::set_rect(cx, list, Some(&r), 0);
 		let b = cx.ui.windows.part_mut::<ListBox>(list);
-		b.row_draw = Some(ListRowDraw::city_form_draw_improvement_icons);
-		b.draw_entire_row = Some(ListRowText::city_form_draw_improvement_text);
+		b.row_draw = Some(ListRowDraw::CityFormDrawImprovementIcons);
+		b.draw_entire_row = Some(ListRowText::CityFormDrawImprovementText);
 		b.part.unknown_4c = 0x20;
 		let a = font_get(cx, 0xa, 0);
 		let bf = font_get(cx, 0xa, 0);
@@ -1359,11 +1359,11 @@ impl CityForm {
 		b.unknown_18 = chosen as i32;
 		b.row_color = !0;
 		b.unknown_20 = 0;
-		b.unknown_44 = Some(str_mouseoverright);
+		b.unknown_44 = Some(STR_MOUSEOVERRIGHT);
 		b.part.unknown_b8 = 0;
 		b.part.text_indent = 0x20;
 		b.part.gap = 0;
-		b.on_select = Some(ListBoxSelect::debug_trace_id);
+		b.on_select = Some(ListBoxSelect::DebugTraceId);
 		// The city's improvements: the plain ones, those of the
 		// capitalization's kind, the wonders, the small wonders and the
 		// spaceship's parts, each a row of its name, of a value and a tag of
@@ -1386,7 +1386,7 @@ impl CityForm {
 		};
 		list_box_attach(cx, list, Some(id), x, y, 0x20);
 		ListBox::select_row(cx, list, -1, 1);
-		cx.ui.windows.window_mut(list).flags |= production_list_flag;
+		cx.ui.windows.window_mut(list).flags |= PRODUCTION_LIST_FLAG;
 		dispatch::open(cx, list, 0);
 	}
 
@@ -1411,11 +1411,11 @@ impl CityForm {
 		let icon = f.icons[kind as usize].0;
 		// The icon of what the stock lacks: an empty food or shield.
 		let empty = match kind {
-			6 => Some(f.icons[CityForm::empty_food_icon as usize].0),
-			4 => Some(f.icons[CityForm::empty_shield_icon as usize].0),
+			6 => Some(f.icons[CityForm::EMPTY_FOOD_ICON as usize].0),
+			4 => Some(f.icons[CityForm::EMPTY_SHIELD_ICON as usize].0),
 			_ => None,
 		};
-		let lost = f.icons[CityForm::lost_food_icon as usize].0;
+		let lost = f.icons[CityForm::LOST_FOOD_ICON as usize].0;
 		let food = kind == 6;
 		let surface = Some(SurfaceAt::Form(id));
 		// The grid's steps: the icon's size, or squeezed to fit the box, and
@@ -1448,7 +1448,7 @@ impl CityForm {
 					if n < amount {
 						let surplus = |cx: &UiCx<'_>| {
 							let city = shown_city(cx, id);
-							cx.gs.cities[city].yields[City::food_surplus as usize]
+							cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize]
 						};
 						if food && n >= surplus(cx) + amount {
 							draw_sprite(cx, lost, surface, px as u32, py as u32);
@@ -1563,7 +1563,7 @@ impl CityForm {
 		let founded_label = form(cx, id).city_name_texts[0].clone().unwrap_or_default();
 		cx.es.temp_append(&founded_label);
 		cx.es
-			.temp_append(civ3_base::literals::source::str_space.get());
+			.temp_append(civ3_base::literals::source::STR_SPACE.get());
 		{
 			let mut date = cx.gs.cities[city].founded.clone();
 			let mut out = *cx.es.temp_str;
@@ -1583,7 +1583,7 @@ impl CityForm {
 		write_decimal(gold_digits.data_mut(), gold);
 		cx.es.temp_append(gold_digits.view());
 		cx.es
-			.temp_append(civ3_base::literals::source::str_space.get());
+			.temp_append(civ3_base::literals::source::STR_SPACE.get());
 		let treasury_label = form(cx, id).city_name_texts[2].clone().unwrap_or_default();
 		cx.es.temp_append(&treasury_label);
 		upper_temp(cx);
@@ -1595,16 +1595,16 @@ impl CityForm {
 		let people_label = form(cx, id).city_name_texts[1].clone().unwrap_or_default();
 		cx.es.temp_append(&people_label);
 		cx.es
-			.temp_append(civ3_base::literals::source::str_space.get());
+			.temp_append(civ3_base::literals::source::STR_SPACE.get());
 		cx.es
-			.temp_append(civ3_base::literals::source::str_space.get());
+			.temp_append(civ3_base::literals::source::STR_SPACE.get());
 		let size = cx.gs.cities[city].population.size;
 		let food = cx.gs.cities[city].food * 10000;
 		if cost_factor == 0 || (cost_factor == -1 && food == i32::MIN) {
 			civ3_base::x86::divide_error("CityForm::draw_header");
 		}
 		let people = (size * (size + 1) / 2 * 10000) as u32 + (food / cost_factor) as u32;
-		population_digits.assign(&sprintf(str_unsigned, &[Arg::from(people)]));
+		population_digits.assign(&sprintf(STR_UNSIGNED, &[Arg::from(people)]));
 		let mut digits = population_digits.view().to_vec();
 		let (mut k, mut n) = (digits.len(), 0);
 		while k > 0 {
@@ -1691,7 +1691,7 @@ impl CityForm {
 			s.set_style0(0x80000000, !0, 2, 2);
 		}
 		if let Some(heading) =
-			kept_text(&form(cx, id).section_labels[CityForm::luxuries_label as usize])
+			kept_text(&form(cx, id).section_labels[CityForm::LUXURIES_LABEL as usize])
 		{
 			Surface::draw_text(
 				cx,
@@ -1725,7 +1725,7 @@ impl CityForm {
 			cx.ui.luxury_list[k as usize] = entry;
 		}
 		luxury_list_sort(&mut cx.ui.luxury_list);
-		let faces = &civ3_base::literals::source::marketplace_luxury_faces;
+		let faces = &civ3_base::literals::source::MARKETPLACE_LUXURY_FACES;
 		let mut luxuries: u32 = 0;
 		let owner = cx.gs.cities[city].owner;
 		for g in 0..goods {
@@ -1755,11 +1755,11 @@ impl CityForm {
 				.expect("a player's spare resources")[g as usize];
 			cx.es
 				.temp_str
-				.assign(civ3_base::literals::source::str_open_paren.get());
+				.assign(civ3_base::literals::source::STR_OPEN_PAREN.get());
 			write_decimal(digits.data_mut(), i32::from(spare) + 1);
 			cx.es.temp_append(digits.view());
 			cx.es
-				.temp_append(civ3_base::literals::source::str_close_paren.get());
+				.temp_append(civ3_base::literals::source::STR_CLOSE_PAREN.get());
 			let text = cx.es.temp_str.view().to_vec();
 			Surface::draw_text(
 				cx,
@@ -1769,7 +1769,7 @@ impl CityForm {
 				(y + 8) as u32,
 				text.len() as i32,
 			);
-			let face = form(cx, id).icons[CityForm::luxury_icon as usize].0;
+			let face = form(cx, id).icons[CityForm::LUXURY_ICON as usize].0;
 			if marketplace {
 				// The marketplace's faces of this luxury, the table's step.
 				let n = faces[luxuries as usize] - faces[luxuries as usize - 1];
@@ -1839,7 +1839,7 @@ impl CityForm {
 		}
 		<Animation as crate::engine::graphics::animation_step::AnimationStep>::decode_frame(
 			cx,
-			AnimationAt::engine(animation.0),
+			AnimationAt::Engine(animation.0),
 			3,
 			0,
 		);
@@ -1924,7 +1924,7 @@ impl CityForm {
 		// Three surfaces of the original's frame, made and destroyed unused.
 		let mut surfaces: [Surface; 3] = std::array::from_fn(|_| Surface::new(cx));
 		let screen = city_form(cx);
-		if r#type == City::improvement {
+		if r#type == City::IMPROVEMENT {
 			// The improvement's large icon, centred on the form, 0x13 pixels
 			// up.
 			CityForm::load_improvement_art(cx, screen);
@@ -1939,7 +1939,7 @@ impl CityForm {
 			s.origin_x = (width - s.trimmed_width) / 2;
 			s.origin_y = (height - s.trimmed_height) / 2 - 0x13;
 			draw_sprite(cx, icon, at, 0, 0);
-		} else if r#type == City::unit {
+		} else if r#type == City::UNIT {
 			CityForm::draw_unit_art(cx, screen, 0, 4, on.map(SurfaceAt::Form), order);
 		}
 		for surface in surfaces.iter_mut().rev() {
@@ -1988,10 +1988,10 @@ pub fn recolour_icon(
 	icon: Option<civ3_engine::flc::SpriteRef>,
 	colours: &mut [u8; 0x300],
 ) {
-	const first: u32 = 0;
-	const count: u32 = 0x40;
+	const FIRST: u32 = 0;
+	const COUNT: u32 = 0x40;
 	if let Some(source) = palette.and_then(|p| cx.es.palettes[p].jgl_palette) {
-		cx.es.jgl_state.palettes[source].get_entries(colours, first, count);
+		cx.es.jgl_state.palettes[source].get_entries(colours, FIRST, COUNT);
 	}
 	let Some(icon) = icon else {
 		return;
@@ -2000,7 +2000,7 @@ pub fn recolour_icon(
 		// An 8-bit jgl sprite has its palette, which the original calls
 		// unchecked.
 		if let Some(target) = cx.es.jgl_state.sprites[graphics].get_palette() {
-			cx.es.jgl_state.palettes[target].set_entries(colours, first, count);
+			cx.es.jgl_state.palettes[target].set_entries(colours, FIRST, COUNT);
 		}
 	}
 }
@@ -2013,7 +2013,7 @@ pub fn city_form_production_choose(cx: &mut UiCx<'_>, id: i32) {
 }
 
 /// A reset entry: no good and the icon 1000.
-const reset_entry: LuxuryEntry = LuxuryEntry {
+const RESET_ENTRY: LuxuryEntry = LuxuryEntry {
 	good: -1,
 	icon: 1000,
 };
@@ -2024,7 +2024,7 @@ pub fn luxury_list_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	luxury_list_construct(&mut cx.ui.luxury_list);
 	crate::engine::window::window_statics::at_exit(
 		cx,
-		crate::engine::window::window_statics::ExitDestroyer::luxury_list_static_destroy,
+		crate::engine::window::window_statics::ExitDestroyer::LuxuryListStaticDestroy,
 	)
 }
 
@@ -2034,7 +2034,7 @@ pub fn luxury_list_static_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 /// The luxuries' list's constructor: 100 reset entries.
 pub fn luxury_list_construct(list: &mut LuxuryList) {
-	*list = vec![reset_entry; 100];
+	*list = vec![RESET_ENTRY; 100];
 }
 
 /// Its destructor.
@@ -2047,7 +2047,7 @@ pub fn luxury_list_destruct(list: &mut LuxuryList) -> u32 {
 /// reads nothing of eax.
 pub fn luxury_list_reset(list: &mut LuxuryList, count: u32) -> u32 {
 	list.clear();
-	list.resize(count as usize, reset_entry);
+	list.resize(count as usize, RESET_ENTRY);
 	0
 }
 
@@ -2075,7 +2075,7 @@ mod tests {
 		// order; the reset entries' icon 1000 sorts them last.
 		let mut list = vec![
 			entry(5, 7),
-			reset_entry,
+			RESET_ENTRY,
 			entry(2, 3),
 			entry(9, 7),
 			entry(4, 1),
@@ -2090,7 +2090,7 @@ mod tests {
 				entry(6, 3),
 				entry(5, 7),
 				entry(9, 7),
-				reset_entry
+				RESET_ENTRY
 			]
 		);
 		let mut empty = LuxuryList::new();

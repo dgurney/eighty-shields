@@ -223,10 +223,10 @@ pub fn receive_found_city(cx: &mut UiCx<'_>, message: &FoundCityMessage) {
 		return;
 	};
 	// The unit's flag that its founding was sent, which the sender set.
-	const founding_sent: u32 = 0x200;
+	const FOUNDING_SENT: u32 = 0x200;
 	let owner = cx.gs.units[u].owner;
 	if civ3_game::map::Map::city_site_blocked(cx.gs, message.x, message.y, owner, true) != 0 {
-		cx.gs.units[u].status &= !founding_sent;
+		cx.gs.units[u].status &= !FOUNDING_SENT;
 		return;
 	}
 	if Some(u) == current_unit(cx) {
@@ -237,7 +237,7 @@ pub fn receive_found_city(cx: &mut UiCx<'_>, message: &FoundCityMessage) {
 	let Some(city) = city else {
 		// The unit's status written whether or not the founding took it out
 		// of the game, as the original's 0x0047629f does.
-		cx.gs.units[u].status &= !founding_sent;
+		cx.gs.units[u].status &= !FOUNDING_SENT;
 		return;
 	};
 	let c = &mut cx.gs.cities[city];
@@ -262,16 +262,16 @@ pub fn receive_found_city(cx: &mut UiCx<'_>, message: &FoundCityMessage) {
 
 // An air action's missions, as the handler's jump table (0x004786ec) takes
 // them.
-const airdrop: i32 = 0;
-const bombard: i32 = 1;
-const airlift: i32 = 2;
-const recon: i32 = 3;
-const rebase: i32 = 4;
-const precision_strike: i32 = 5;
+const AIRDROP: i32 = 0;
+const BOMBARD: i32 = 1;
+const AIRLIFT: i32 = 2;
+const RECON: i32 = 3;
+const REBASE: i32 = 4;
+const PRECISION_STRIKE: i32 = 5;
 /// MainScreen::unit_action's mode 0x20 [guess: which mission]
-const unit_action_20: i32 = 6;
+const UNIT_ACTION_20: i32 = 6;
 /// its mode 0x21
-const unit_action_21: i32 = 7;
+const UNIT_ACTION_21: i32 = 7;
 
 /// (0x004785c0, mp_receive_air_action) An air unit's mission from where it
 /// was ordered.
@@ -282,14 +282,14 @@ pub fn receive_air_action(cx: &mut UiCx<'_>, message: &AirActionMessage) {
 		let (x, y) = (message.x, message.y);
 		let screen = cx.ui.main_screen.id;
 		match message.action {
-			airdrop => Unit::airdrop(&mut cx.rules(), u, x, y),
-			bombard => Unit::bombard(&mut cx.rules(), u, x, y),
-			airlift => Unit::airlift(&mut cx.rules(), u, x, y),
-			recon => Unit::air_recon(&mut cx.rules(), u, x, y),
-			rebase => Unit::rebase(&mut cx.rules(), u, x, y),
-			precision_strike => Unit::precision_strike(&mut cx.rules(), u, x, y),
-			unit_action_20 => MainScreen::unit_action(cx, screen, Some(u), x, y, 0x20),
-			unit_action_21 => MainScreen::unit_action(cx, screen, Some(u), x, y, 0x21),
+			AIRDROP => Unit::airdrop(&mut cx.rules(), u, x, y),
+			BOMBARD => Unit::bombard(&mut cx.rules(), u, x, y),
+			AIRLIFT => Unit::airlift(&mut cx.rules(), u, x, y),
+			RECON => Unit::air_recon(&mut cx.rules(), u, x, y),
+			REBASE => Unit::rebase(&mut cx.rules(), u, x, y),
+			PRECISION_STRIKE => Unit::precision_strike(&mut cx.rules(), u, x, y),
+			UNIT_ACTION_20 => MainScreen::unit_action(cx, screen, Some(u), x, y, 0x20),
+			UNIT_ACTION_21 => MainScreen::unit_action(cx, screen, Some(u), x, y, 0x21),
 			_ => {}
 		}
 	}
@@ -387,9 +387,9 @@ pub fn receive_unit_experience(cx: &mut UiCx<'_>, message: &UnitExperienceMessag
 	// The promotion's key in temp_str, emptied and the key appended: none
 	// for a level other than the three.
 	let key = match cx.gs.units[u].experience {
-		1 => Some(literals::str_unit_promotion_regular),
-		2 => Some(literals::str_unit_promotion_veteran),
-		3 => Some(literals::str_unit_promotion_elite),
+		1 => Some(literals::STR_UNIT_PROMOTION_REGULAR),
+		2 => Some(literals::STR_UNIT_PROMOTION_VETERAN),
+		3 => Some(literals::STR_UNIT_PROMOTION_ELITE),
 		_ => None,
 	};
 	let temp = &mut cx.es.temp_str;
@@ -415,14 +415,14 @@ pub fn receive_unit_experience(cx: &mut UiCx<'_>, message: &UnitExperienceMessag
 	if civ3_game::game::Game::preferences_for(cx.gs, class) & 0x400 == 0 {
 		return;
 	}
-	if class == UnitType::air {
+	if class == UnitType::AIR {
 		return;
 	}
 	// The promotion's animation, of no player.
-	const promotion: i32 = 9;
+	const PROMOTION: i32 = 9;
 	let id = cx.gs.units[u].id;
 	let now = civ3_core::timer::milliseconds();
-	civ3_game::unit::animation_queue::queue_animation(cx.gs, id, promotion, -1, now, !0, !0, !0, 0);
+	civ3_game::unit::animation_queue::queue_animation(cx.gs, id, PROMOTION, -1, now, !0, !0, !0, 0);
 }
 
 impl MainScreen {
@@ -440,7 +440,7 @@ impl MainScreen {
 			i32::from(cx.gs.cities[city].y),
 		);
 		let screen = cx.ui.main_screen.id;
-		MainScreen::map_message(cx, screen, x, y, literals::str_settlement_founded, 1);
+		MainScreen::map_message(cx, screen, x, y, literals::STR_SETTLEMENT_FOUNDED, 1);
 		if zoom {
 			City::zoom_to(&mut cx.rules(), city, 0);
 		}

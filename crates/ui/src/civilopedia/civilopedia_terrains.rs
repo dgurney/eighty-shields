@@ -20,16 +20,16 @@ use crate::civilopedia_page::{
 };
 use crate::engine::form::Form;
 use crate::engine::text::text_flow::SurfaceTextFlow;
-use crate::source_literals::{str_concepts_large, str_concepts_small, str_number, str_plus_number};
+use crate::source_literals::{STR_CONCEPTS_LARGE, STR_CONCEPTS_SMALL, STR_NUMBER, STR_PLUS_NUMBER};
 use crate::state::UiCx;
 
-const str_label_colon: &[u8] = b"%s:";
-const str_label_percent: &[u8] = b"%s: +%d%%";
+const STR_LABEL_COLON: &[u8] = b"%s:";
+const STR_LABEL_PERCENT: &[u8] = b"%s: +%d%%";
 
 // The terrains made up, by how far their index is past the scenario's.
-const river: i32 = 0;
-const grassland_with_shield: i32 = 1;
-const fresh_water_lake: i32 = 2;
+const RIVER: i32 = 0;
+const GRASSLAND_WITH_SHIELD: i32 = 1;
+const FRESH_WATER_LAKE: i32 = 2;
 
 fn set_name(e: &mut CivilopediaEntry, name: &[u8]) {
 	e.name.assign(name);
@@ -69,7 +69,7 @@ impl CivilopediaMadeEntry {
 	pub fn terrain(cx: &mut UiCx<'_>, index: i32, made: u8) -> Entry {
 		let mut m = CivilopediaMadeEntry {
 			entry: CivilopediaEntry {
-				vtable: civ3_base::vtable!(civilopedia_terrain_vtable),
+				vtable: civ3_base::vtable!(CIVILOPEDIA_TERRAIN_VTABLE),
 				..CivilopediaEntry::default()
 			},
 			..CivilopediaMadeEntry::default()
@@ -77,7 +77,7 @@ impl CivilopediaMadeEntry {
 		m.entry.allowed = None;
 		m.entry.allowed_count = 0;
 		m.made = made;
-		m.entry.kind = CivilopediaEntry::terrain;
+		m.entry.kind = CivilopediaEntry::TERRAIN;
 		m.entry.record = index;
 		let set_key = |e: &mut CivilopediaEntry, key: &[u8]| {
 			e.key.assign(key);
@@ -95,19 +95,19 @@ impl CivilopediaMadeEntry {
 			let past =
 				(m.entry.record as u32).wrapping_sub(cx.gs.scenario.terrain_count as u32) as i32;
 			match past {
-				p if p == river => {
-					let name = label(cx, labels::river).unwrap_or_default();
+				p if p == RIVER => {
+					let name = label(cx, labels::RIVER).unwrap_or_default();
 					set_name(&mut m.entry, &name);
 					set_key(&mut m.entry, b"TERR_River");
 					own.food = clamp_int(0, 0, 25);
 					own.shields = clamp_int(0, 0, 25);
 					own.commerce = clamp_int(1, 0, 25);
 				}
-				p if p == grassland_with_shield => {
-					let name = label(cx, labels::grassland_with_shield).unwrap_or_default();
+				p if p == GRASSLAND_WITH_SHIELD => {
+					let name = label(cx, labels::GRASSLAND_WITH_SHIELD).unwrap_or_default();
 					set_name(&mut m.entry, &name);
 					set_key(&mut m.entry, b"TERR_Grassland_with_Shield");
-					let of = scenario_terrain(cx, Terrain::grassland);
+					let of = scenario_terrain(cx, Terrain::GRASSLAND);
 					own.food = clamp_int(of.food, 0, 25);
 					own.shields = clamp_int((of.shields as u32).wrapping_add(1) as i32, 0, 25);
 					own.commerce = clamp_int(of.commerce, 0, 25);
@@ -117,11 +117,11 @@ impl CivilopediaMadeEntry {
 					own.defence_bonus = clamp_int(of.defence_bonus, -100, 1000);
 					own.movement_cost = clamp_int(of.movement_cost, 0, 1000);
 				}
-				p if p == fresh_water_lake => {
-					let name = label(cx, labels::fresh_water_lake).unwrap_or_default();
+				p if p == FRESH_WATER_LAKE => {
+					let name = label(cx, labels::FRESH_WATER_LAKE).unwrap_or_default();
 					set_name(&mut m.entry, &name);
 					set_key(&mut m.entry, b"TERR_Fresh_Water_Lake");
-					let of = scenario_terrain(cx, Terrain::coast);
+					let of = scenario_terrain(cx, Terrain::COAST);
 					own.food = clamp_int((of.food as u32).wrapping_add(1) as i32, 0, 25);
 					own.shields = clamp_int(of.shields, 0, 25);
 					own.commerce = clamp_int(of.commerce, 0, 25);
@@ -176,7 +176,7 @@ impl Entry {
 		}
 		let terrain = terrain_of(cx, place);
 		let set_heading_font = |cx: &mut UiCx<'_>| {
-			let font = page.font(cx, page::heading_font);
+			let font = page.font(cx, page::HEADING_FONT);
 			let es = &*cx.es;
 			cx.ui
 				.windows
@@ -192,7 +192,7 @@ impl Entry {
 		let label_colon = |cx: &mut UiCx<'_>, offset: u32| {
 			cx.es.temp_str.chars[0] = 0;
 			let name = label(cx, offset);
-			let text = sprintf(str_label_colon, &[Arg::Text(name.as_deref())]);
+			let text = sprintf(STR_LABEL_COLON, &[Arg::Text(name.as_deref())]);
 			cx.es.temp_str.assign(&text);
 		};
 		// A number right of its icon, a digit's width nearer for a 1.
@@ -206,15 +206,15 @@ impl Entry {
 		};
 
 		set_heading_font(cx);
-		let mut y = wrapped_label(cx, labels::statistics, 0x36, 0xf0);
+		let mut y = wrapped_label(cx, labels::STATISTICS, 0x36, 0xf0);
 		page.blue_links(cx);
-		page.format_number(cx, labels::movement_cost, terrain.movement_cost);
+		page.format_number(cx, labels::MOVEMENT_COST, terrain.movement_cost);
 		let text = temp(cx);
 		y = page.wrapped(cx, &text, 0xd6, y, 0x1a3) + 3;
 		cx.es.temp_str.chars[0] = 0;
-		let defensive = label(cx, labels::defensive_bonus);
+		let defensive = label(cx, labels::DEFENSIVE_BONUS);
 		let text = sprintf(
-			str_label_percent,
+			STR_LABEL_PERCENT,
 			&[
 				Arg::Text(defensive.as_deref()),
 				Arg::Int(terrain.defence_bonus as u32),
@@ -227,33 +227,33 @@ impl Entry {
 		// Its yield, each number by its icon in the middle of the text's
 		// line.
 		set_heading_font(cx);
-		y = wrapped_label(cx, labels::r#yield, 0x33, 0x147) + 0x19;
+		y = wrapped_label(cx, labels::YIELD, 0x33, 0x147) + 0x19;
 		page.blue_links(cx);
 		let icon_top = |cx: &UiCx<'_>, icon: SpriteRef, y: i32| {
-			y - (cx.es.sprites[icon].height - page.baseline(cx, page::text_font)) / 2 - 1
+			y - (cx.es.sprites[icon].height - page.baseline(cx, page::TEXT_FONT)) / 2 - 1
 		};
 		let (food, shield, commerce) = (
 			page::food_icon(cx),
 			page::shield_icon(cx),
 			page::commerce_icon(cx),
 		);
-		label_colon(cx, labels::base_tile_yield);
+		label_colon(cx, labels::BASE_TILE_YIELD);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_number, terrain.food as u32);
+		format(cx, STR_NUMBER, terrain.food as u32);
 		let at = icon_top(cx, food, y);
 		page.draw_sprite(cx, food, 0x105, at);
 		number(cx, terrain.food, 0x105, y);
-		format(cx, str_number, terrain.shields as u32);
+		format(cx, STR_NUMBER, terrain.shields as u32);
 		let at = icon_top(cx, shield, y);
 		page.draw_sprite(cx, shield, 0x137, at);
 		number(cx, terrain.shields, 0x137, y);
 		// The river's commerce is what it adds.
 		let is_river = entry(cx, place).record as u32 == cx.gs.scenario.terrain_count as u32;
 		let commerce_format = if is_river {
-			str_plus_number
+			STR_PLUS_NUMBER
 		} else {
-			str_number
+			STR_NUMBER
 		};
 		format(cx, commerce_format, terrain.commerce as u32);
 		let at = icon_top(cx, commerce, y);
@@ -263,29 +263,29 @@ impl Entry {
 		// The bonuses, whose icons all sit as the food's would, the last two
 		// a pixel lower.
 		let bonus_top = |cx: &UiCx<'_>, y: i32| {
-			page.baseline(cx, page::text_font) / 2 - cx.es.sprites[food].height / 2 + y
+			page.baseline(cx, page::TEXT_FONT) / 2 - cx.es.sprites[food].height / 2 + y
 		};
 		y += 0x16;
-		label_colon(cx, labels::irrigation_bonus);
+		label_colon(cx, labels::IRRIGATION_BONUS);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_plus_number, terrain.irrigation_bonus as u32);
+		format(cx, STR_PLUS_NUMBER, terrain.irrigation_bonus as u32);
 		let at = bonus_top(cx, y) - 1;
 		page.draw_sprite(cx, food, 0x105, at);
 		number(cx, terrain.irrigation_bonus, 0x105, y);
 		y += 0x16;
-		label_colon(cx, labels::mining_bonus);
+		label_colon(cx, labels::MINING_BONUS);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_plus_number, terrain.mining_bonus as u32);
+		format(cx, STR_PLUS_NUMBER, terrain.mining_bonus as u32);
 		let at = bonus_top(cx, y);
 		page.draw_sprite(cx, shield, 0x137, at);
 		number(cx, terrain.mining_bonus, 0x137, y);
 		y += 0x16;
-		label_colon(cx, labels::road_bonus);
+		label_colon(cx, labels::ROAD_BONUS);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_plus_number, terrain.road_bonus as u32);
+		format(cx, STR_PLUS_NUMBER, terrain.road_bonus as u32);
 		let at = bonus_top(cx, y);
 		page.draw_sprite(cx, commerce, 0x169, at);
 		number(cx, terrain.road_bonus, 0x169, y);
@@ -300,7 +300,7 @@ impl Entry {
 	pub fn terrain_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let e = entry(cx, place);
 		let path = if e.large_picture.is_empty() {
-			str_concepts_large.get().to_vec()
+			STR_CONCEPTS_LARGE.get().to_vec()
 		} else {
 			e.large_picture.view().to_vec()
 		};
@@ -319,7 +319,7 @@ impl Entry {
 		picture.init(cx, 0x80, 0x80, 0, 1, 0, 0);
 		let e = entry(cx, place);
 		let path = if e.small_picture.is_empty() {
-			str_concepts_small.get().to_vec()
+			STR_CONCEPTS_SMALL.get().to_vec()
 		} else {
 			e.small_picture.view().to_vec()
 		};

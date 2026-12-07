@@ -5,7 +5,7 @@ use civ3_base::FixedString;
 use civ3_base::crt::qsort::qsort;
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::Text;
-use civ3_base::literals::source::{str_civilopedia_description_box, str_civilopedia_file};
+use civ3_base::literals::source::{STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_CIVILOPEDIA_FILE};
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
@@ -29,7 +29,7 @@ use crate::image_strings;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-const civilopedia_bars: [&[u8]; 17] = [
+const CIVILOPEDIA_BARS: [&[u8]; 17] = [
 	b"art\\Civilopedia\\bar-red.pcx",
 	b"art\\Civilopedia\\bar-orange.pcx",
 	b"art\\Civilopedia\\bar-orange.pcx",
@@ -48,34 +48,34 @@ const civilopedia_bars: [&[u8]; 17] = [
 	b"art\\Civilopedia\\bar-red.pcx",
 	b"art\\Civilopedia\\bar-red.pcx",
 ];
-const str_civilopedia_advances: &[u8] = b"art\\civilopedia\\advances.pcx";
-const str_civilopedia_arrows: &[u8] = b"art\\civilopedia\\civilo_Up_Next_Back_ARROWS.pcx";
-const str_civilopedia_fwdback_arrows: &[u8] = b"art\\civilopedia\\fwdbackarrows.pcx";
-const str_game_concepts_keys: &[u8] = b"GAME_CONCEPTS_KEYS";
-const str_the: &[u8] = b"THE ";
+const STR_CIVILOPEDIA_ADVANCES: &[u8] = b"art\\civilopedia\\advances.pcx";
+const STR_CIVILOPEDIA_ARROWS: &[u8] = b"art\\civilopedia\\civilo_Up_Next_Back_ARROWS.pcx";
+const STR_CIVILOPEDIA_FWDBACK_ARROWS: &[u8] = b"art\\civilopedia\\fwdbackarrows.pcx";
+const STR_GAME_CONCEPTS_KEYS: &[u8] = b"GAME_CONCEPTS_KEYS";
+const STR_THE: &[u8] = b"THE ";
 
 /// The backgrounds of the form's eight looks (civilopedia_backgrounds, a
 /// table of the image that no code writes).
-const civilopedia_backgrounds: [Text; 8] = [
-	image_strings::str_civilopedia_backgrounds_0,
-	image_strings::str_civilopedia_backgrounds_1,
-	image_strings::str_civilopedia_backgrounds_2,
-	image_strings::str_civilopedia_backgrounds_3,
-	image_strings::str_civilopedia_backgrounds_4,
-	image_strings::str_civilopedia_backgrounds_5,
-	image_strings::str_civilopedia_backgrounds_6,
-	image_strings::str_civilopedia_backgrounds_7,
+const CIVILOPEDIA_BACKGROUNDS: [Text; 8] = [
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_0,
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_1,
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_2,
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_3,
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_4,
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_5,
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_6,
+	image_strings::STR_CIVILOPEDIA_BACKGROUNDS_7,
 ];
 /// The pages' cover-ups (civilopedia_cover_pictures).
-const civilopedia_cover_pictures: [Text; 8] = [
-	image_strings::str_civilopedia_cover_pictures_0,
-	image_strings::str_civilopedia_cover_pictures_1,
-	image_strings::str_civilopedia_cover_pictures_2,
-	image_strings::str_civilopedia_cover_pictures_3,
-	image_strings::str_civilopedia_cover_pictures_4,
-	image_strings::str_civilopedia_cover_pictures_5,
-	image_strings::str_civilopedia_cover_pictures_6,
-	image_strings::str_civilopedia_cover_pictures_7,
+const CIVILOPEDIA_COVER_PICTURES: [Text; 8] = [
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_0,
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_1,
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_2,
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_3,
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_4,
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_5,
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_6,
+	image_strings::STR_CIVILOPEDIA_COVER_PICTURES_7,
 ];
 
 fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Civilopedia {
@@ -124,7 +124,7 @@ fn drop_article(name: &mut Vec<u8>) {
 	for b in name.iter_mut().take_while(|b| **b != 0) {
 		b.make_ascii_uppercase();
 	}
-	let the = str_the;
+	let the = STR_THE;
 	if name.starts_with(the) {
 		name.drain(..the.len());
 	}
@@ -319,7 +319,7 @@ impl Civilopedia {
 		pedia.page_sound = 1;
 		// Its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's styles 1,
 		// 2 and 4.
-		const fonts: [(i32, i32); 7] = [
+		const FONTS: [(i32, i32); 7] = [
 			(0x18, 0),
 			(0x12, 0),
 			(0xe, 0),
@@ -328,7 +328,7 @@ impl Civilopedia {
 			(0xc, 2),
 			(0xc, 4),
 		];
-		for (k, (size, style)) in fonts.into_iter().enumerate() {
+		for (k, (size, style)) in FONTS.into_iter().enumerate() {
 			let font = font_get(cx, size, style);
 			form_mut(cx, id).fonts[k] = font;
 		}
@@ -369,12 +369,12 @@ impl Civilopedia {
 		// The pages' cover-ups, the game's own, and the backgrounds of its
 		// eight looks [guess: A to G by the kind shown].
 		for k in 0..8 {
-			read(cx, &mut surface, civilopedia_cover_pictures[k].get());
+			read(cx, &mut surface, CIVILOPEDIA_COVER_PICTURES[k].get());
 			let cover = cx.ui.civilopedia_covers[k];
 			whole(cx, &mut surface, cover);
 		}
 		for k in 0..8 {
-			read(cx, &mut surface, civilopedia_backgrounds[k].get());
+			read(cx, &mut surface, CIVILOPEDIA_BACKGROUNDS[k].get());
 			// Capture the full 677-px background directly rather than
 			// through copy_surface (which rounds odd widths down to even), so
 			// the 677-px window does not leave a 1-px magenta strip along its
@@ -405,13 +405,13 @@ impl Civilopedia {
 		);
 		// The bars of the 17 sections, each its colour's picture.
 		for k in 0..17 {
-			read(cx, &mut surface, civilopedia_bars[k]);
+			read(cx, &mut surface, CIVILOPEDIA_BARS[k]);
 			let bar = form(cx, id).bars[k].0;
 			whole(cx, &mut surface, bar);
 		}
 		// The arrows forward and back, three each (normal, lit and pressed
 		// [guess]).
-		read(cx, &mut surface, str_civilopedia_fwdback_arrows);
+		read(cx, &mut surface, STR_CIVILOPEDIA_FWDBACK_ARROWS);
 		let (mut x, mut k) = (0x35, 0);
 		while x < 0x95 {
 			let (backward, forward) = {
@@ -423,7 +423,7 @@ impl Civilopedia {
 			x += 0x20;
 			k += 1;
 		}
-		read(cx, &mut surface, str_civilopedia_description_box);
+		read(cx, &mut surface, STR_CIVILOPEDIA_DESCRIPTION_BOX);
 		let (mut x, mut k) = (1, 0);
 		while x < 0x136 {
 			let more = form(cx, id).more_pictures[k].0;
@@ -432,14 +432,14 @@ impl Civilopedia {
 			k += 1;
 		}
 		// The advances' eight boxes, two in a row.
-		read(cx, &mut surface, str_civilopedia_advances);
+		read(cx, &mut surface, STR_CIVILOPEDIA_ADVANCES);
 		for k in 0..8 {
 			let sprite = form(cx, id).advance_boxes[k as usize].0;
 			let x = if k & 1 != 0 { 0x87 } else { 1 };
 			cut(cx, &mut surface, sprite, x, k / 2 * 0xcb + 1, 0x85, 0xca);
 		}
 		// The up, next and back arrows.
-		read(cx, &mut surface, str_civilopedia_arrows);
+		read(cx, &mut surface, STR_CIVILOPEDIA_ARROWS);
 		let (mut x, mut up, mut k) = (0x11, 1, 0);
 		while x < 0x71 {
 			let (back, next, up_arrow) = {
@@ -576,7 +576,7 @@ impl Civilopedia {
 		// The game concepts' keys (GAME_CONCEPTS_KEYS), up to an empty line or
 		// one of '#', a list of the heap's copies.
 		let mut keys: Vec<Vec<u8>> = Vec::new();
-		if !reader.open(cx.es, Some(&texts_at), Some(str_game_concepts_keys)) {
+		if !reader.open(cx.es, Some(&texts_at), Some(STR_GAME_CONCEPTS_KEYS)) {
 			loop {
 				let line = read_line(reader);
 				let first = line.first().copied().unwrap_or(0);
@@ -588,7 +588,7 @@ impl Civilopedia {
 		}
 		// Each kind's table of its records' entries, -1 for none.
 		let pedia = form_mut(cx, id);
-		pedia.links[CivilopediaEntry::concept_kind as usize] = None;
+		pedia.links[CivilopediaEntry::CONCEPT_KIND as usize] = None;
 		let s = &cx.gs.scenario;
 		let goods = s.resource_count;
 		let governments = s.government_count;
@@ -615,27 +615,27 @@ impl Civilopedia {
 			pedia,
 			goods,
 			[
-				CivilopediaEntry::bonus_resource,
-				CivilopediaEntry::luxury_resource,
-				CivilopediaEntry::strategic_resource,
+				CivilopediaEntry::BONUS_RESOURCE,
+				CivilopediaEntry::LUXURY_RESOURCE,
+				CivilopediaEntry::STRATEGIC_RESOURCE,
 			],
 		);
-		table(pedia, CivilopediaEntry::government, governments, false);
+		table(pedia, CivilopediaEntry::GOVERNMENT, governments, false);
 		shared_tables(
 			pedia,
 			buildings,
 			[
-				CivilopediaEntry::improvement,
-				CivilopediaEntry::great_wonder,
-				CivilopediaEntry::small_wonder,
+				CivilopediaEntry::IMPROVEMENT,
+				CivilopediaEntry::GREAT_WONDER,
+				CivilopediaEntry::SMALL_WONDER,
 			],
 		);
-		table(pedia, CivilopediaEntry::tech, techs, false);
-		table(pedia, CivilopediaEntry::worker_job, jobs + 1, true);
-		table(pedia, CivilopediaEntry::terrain, terrains + 3, true);
-		table(pedia, CivilopediaEntry::unit, unit_types, false);
-		table(pedia, CivilopediaEntry::section, 17, true);
-		table(pedia, CivilopediaEntry::civilization, civs, false);
+		table(pedia, CivilopediaEntry::TECH, techs, false);
+		table(pedia, CivilopediaEntry::WORKER_JOB, jobs + 1, true);
+		table(pedia, CivilopediaEntry::TERRAIN, terrains + 3, true);
+		table(pedia, CivilopediaEntry::UNIT, unit_types, false);
+		table(pedia, CivilopediaEntry::SECTION, 17, true);
+		table(pedia, CivilopediaEntry::CIVILIZATION, civs, false);
 		// The entries: the sections, the concepts, and the records', but
 		// the unit types that are another's and the barbarians. The
 		// original's count is right for a scenario of 14 terrains, and it
@@ -665,41 +665,41 @@ impl Civilopedia {
 		};
 		// A section's head: its name's label, its number (Civilopedia's
 		// sections), the kinds of entries it lists and its own kind.
-		const sections: [(u32, i32, u32, i32); 17] = [
-			(labels::civilopedia_main, 0, 0x2000, 0xf),
-			(labels::game_concepts, 0xb, 1, 0xd),
-			(labels::governments, 6, 0x10, 0xd),
-			(labels::city_improvements, 5, 0x20, 0xd),
-			(labels::civilization_advances, 2, 0x40, 0xd),
-			(labels::resources, 0xa, 0x4000, 0xd),
-			(labels::worker_actions, 8, 0x80, 0xd),
-			(labels::terrain, 9, 0x100, 0xd),
-			(labels::units_section, 7, 0x200, 0xd),
-			(labels::great_wonders, 3, 0x400, 0xd),
-			(labels::small_wonders, 4, 0x800, 0xd),
-			(labels::tribes, 1, 0x1000, 0xd),
-			(labels::civilopedia_index, 0xc, 0x1fff, 0xd),
-			(labels::bonus_resources, 0xd, 2, 0xe),
-			(labels::luxury_resources, 0xe, 4, 0xe),
-			(labels::strategic_resources, 0xf, 8, 0xe),
-			(labels::resource_index, 0x10, 0xe, 0xe),
+		const SECTIONS: [(u32, i32, u32, i32); 17] = [
+			(labels::CIVILOPEDIA_MAIN, 0, 0x2000, 0xf),
+			(labels::GAME_CONCEPTS, 0xb, 1, 0xd),
+			(labels::GOVERNMENTS, 6, 0x10, 0xd),
+			(labels::CITY_IMPROVEMENTS, 5, 0x20, 0xd),
+			(labels::CIVILIZATION_ADVANCES, 2, 0x40, 0xd),
+			(labels::RESOURCES, 0xa, 0x4000, 0xd),
+			(labels::WORKER_ACTIONS, 8, 0x80, 0xd),
+			(labels::TERRAIN, 9, 0x100, 0xd),
+			(labels::UNITS_SECTION, 7, 0x200, 0xd),
+			(labels::GREAT_WONDERS, 3, 0x400, 0xd),
+			(labels::SMALL_WONDERS, 4, 0x800, 0xd),
+			(labels::TRIBES, 1, 0x1000, 0xd),
+			(labels::CIVILOPEDIA_INDEX, 0xc, 0x1fff, 0xd),
+			(labels::BONUS_RESOURCES, 0xd, 2, 0xe),
+			(labels::LUXURY_RESOURCES, 0xe, 4, 0xe),
+			(labels::STRATEGIC_RESOURCES, 0xf, 8, 0xe),
+			(labels::RESOURCE_INDEX, 0x10, 0xe, 0xe),
 		];
-		for (name, number, kinds, kind) in sections {
+		for (name, number, kinds, kind) in SECTIONS {
 			let name = label(cx, name).unwrap_or_default();
 			let e = CivilopediaSection::new(cx, number, kinds, &name, kind);
 			add(cx, &mut entries, e);
 		}
 		// The entries the original makes inline: the invalid one of a key.
 		let invalid = |cx: &UiCx<'_>, key: &[u8]| {
-			let name = label(cx, labels::invalid).unwrap_or_default();
+			let name = label(cx, labels::INVALID).unwrap_or_default();
 			CivilopediaEntry::invalid_entry(&name, key)
 		};
 		// The concepts, each its first line from Text\Civilopedia.txt where
 		// the scenario's file has not its section; the keys freed.
 		for key in keys {
 			let mut failed = reader.open(cx.es, Some(&texts_at), Some(&key));
-			if failed && !same_ignoring_case(&texts_at, str_civilopedia_file) {
-				failed = reader.open(cx.es, Some(str_civilopedia_file), Some(&key));
+			if failed && !same_ignoring_case(&texts_at, STR_CIVILOPEDIA_FILE) {
+				failed = reader.open(cx.es, Some(STR_CIVILOPEDIA_FILE), Some(&key));
 			}
 			let line = if failed {
 				Vec::new()
@@ -732,8 +732,8 @@ impl Civilopedia {
 			let (name, key) = (t.name.view().to_vec(), t.civilopedia.view().to_vec());
 			record(cx, &mut entries, name.clone(), &key, &|_| {
 				Entry::CivilopediaTech(CivilopediaRecordEntry::new(
-					civ3_base::vtable!(civilopedia_tech_vtable),
-					CivilopediaEntry::tech,
+					civ3_base::vtable!(CIVILOPEDIA_TECH_VTABLE),
+					CivilopediaEntry::TECH,
 					i,
 					&name,
 					&key,
@@ -762,8 +762,8 @@ impl Civilopedia {
 			let (name, key) = (t.name.view().to_vec(), t.civilopedia_entry.view().to_vec());
 			record(cx, &mut entries, name.clone(), &key, &|_| {
 				Entry::CivilopediaUnit(CivilopediaRecordEntry::new(
-					civ3_base::vtable!(civilopedia_unit_vtable),
-					CivilopediaEntry::unit,
+					civ3_base::vtable!(CIVILOPEDIA_UNIT_VTABLE),
+					CivilopediaEntry::UNIT,
 					i,
 					&name,
 					&key,
@@ -801,8 +801,8 @@ impl Civilopedia {
 			let (name, key) = (g.name.view().to_vec(), g.civilopedia.view().to_vec());
 			record(cx, &mut entries, name.clone(), &key, &|_| {
 				Entry::CivilopediaGovernment(CivilopediaRecordEntry::new(
-					civ3_base::vtable!(civilopedia_government_vtable),
-					CivilopediaEntry::government,
+					civ3_base::vtable!(CIVILOPEDIA_GOVERNMENT_VTABLE),
+					CivilopediaEntry::GOVERNMENT,
 					i,
 					&name,
 					&key,
@@ -835,10 +835,10 @@ impl Civilopedia {
 			let e = pedia.entry_mut(i).entry_mut();
 			e.place = i;
 			let (kind, record) = (e.kind, e.record);
-			if kind != CivilopediaEntry::concept_kind && kind != CivilopediaEntry::invalid {
+			if kind != CivilopediaEntry::CONCEPT_KIND && kind != CivilopediaEntry::INVALID {
 				// A record past its kind's table, which the original writes
 				// past it, has none.
-				let table = kind.min(CivilopediaEntry::section) as usize;
+				let table = kind.min(CivilopediaEntry::SECTION) as usize;
 				if let Some(slot) = pedia.links[table]
 					.as_mut()
 					.and_then(|places| places.get_mut(record as u32 as usize))
@@ -858,9 +858,9 @@ impl Civilopedia {
 				}
 				to.chars[0x3f] = 0;
 			};
-			if kind == CivilopediaEntry::great_wonder
-				|| kind == CivilopediaEntry::improvement
-				|| kind == CivilopediaEntry::small_wonder
+			if kind == CivilopediaEntry::GREAT_WONDER
+				|| kind == CivilopediaEntry::IMPROVEMENT
+				|| kind == CivilopediaEntry::SMALL_WONDER
 			{
 				let e = form_mut(cx, id).entry_mut(i).entry_mut();
 				icon(&mut e.large_picture, None);
@@ -890,8 +890,8 @@ impl Civilopedia {
 			let other = scenario::unit_type(cx.gs, i).base_type;
 			if other != -1 {
 				let pedia = form_mut(cx, id);
-				let shared = pedia.link(CivilopediaEntry::unit, other);
-				if let Some(slot) = pedia.links[CivilopediaEntry::unit as usize]
+				let shared = pedia.link(CivilopediaEntry::UNIT, other);
+				if let Some(slot) = pedia.links[CivilopediaEntry::UNIT as usize]
 					.as_mut()
 					.and_then(|places| places.get_mut(i as usize))
 				{

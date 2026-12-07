@@ -59,16 +59,16 @@ pub struct CampaignEntry {
 }
 
 impl CampaignEntry {
-	pub const size: u32 = 0x348;
+	pub const SIZE: u32 = 0x348;
 	/// The score of an entry not won yet.
-	pub const no_score: i32 = -1;
+	pub const NO_SCORE: i32 = -1;
 }
 
 /// An entry's three blocks: its version, its fields from its name to its
 /// race, and its two names.
-pub const campaign_entry_version: SavedRange = saved!(CampaignEntry, "version", "version");
-pub const campaign_entry_fields: SavedRange = saved!(CampaignEntry, "name", "race");
-pub const campaign_entry_names: SavedRange =
+pub const CAMPAIGN_ENTRY_VERSION: SavedRange = saved!(CampaignEntry, "version", "version");
+pub const CAMPAIGN_ENTRY_FIELDS: SavedRange = saved!(CampaignEntry, "name", "race");
+pub const CAMPAIGN_ENTRY_NAMES: SavedRange =
 	saved!(CampaignEntry, "civilization_name", "difficulty_name");
 
 /// The record's std::vector<CampaignEntry>: its allocator, an empty class's
@@ -92,7 +92,7 @@ pub struct CampaignEntries {
 
 impl CampaignEntries {
 	/// The entries a record keeps at least.
-	pub const least: u32 = 10;
+	pub const LEAST: u32 = 10;
 }
 
 /// The record, 0x34 bytes: a DataIO of two blocks, "CMRC" each, +0x1c and
@@ -124,8 +124,8 @@ impl CampaignRecord {
 }
 
 /// The record's two blocks, of a dword each.
-pub const campaign_record_first: SavedRange = saved!(CampaignRecord, "unknown_1c", "unknown_1c");
-pub const campaign_record_count: SavedRange = saved!(CampaignRecord, "count", "count");
+pub const CAMPAIGN_RECORD_FIRST: SavedRange = saved!(CampaignRecord, "unknown_1c", "unknown_1c");
+pub const CAMPAIGN_RECORD_COUNT: SavedRange = saved!(CampaignRecord, "count", "count");
 
 /// The game's campaign record as a record (its CMRC records' DataIO), at
 /// its place in the game's state.
@@ -175,13 +175,13 @@ mod tests {
 		]);
 		assert_eq!(
 			(
-				campaign_entry_fields.file_first,
-				campaign_entry_fields.size()
+				CAMPAIGN_ENTRY_FIELDS.file_first,
+				CAMPAIGN_ENTRY_FIELDS.size()
 			),
 			(0x20, 0x120)
 		);
 		assert_eq!(
-			(campaign_entry_names.file_first, campaign_entry_names.size()),
+			(CAMPAIGN_ENTRY_NAMES.file_first, CAMPAIGN_ENTRY_NAMES.size()),
 			(0x140, 0x208)
 		);
 		crate::engine::check_layout::<CampaignRecord>(

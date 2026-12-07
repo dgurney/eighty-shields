@@ -60,7 +60,7 @@ pub struct MpGame {
 }
 
 impl MpGame {
-	pub const size: u32 = 0x12c;
+	pub const SIZE: u32 = 0x12c;
 
 	/// Its constructor (0x00483f40), which resets it.
 	pub fn new() -> Self {
@@ -85,7 +85,7 @@ impl MpGame {
 	/// Its bytes as the original lays it out, which the network layer
 	/// carries as a session's description.
 	pub fn to_bytes(&self) -> Vec<u8> {
-		let mut bytes = vec![0u8; Self::size as usize];
+		let mut bytes = vec![0u8; Self::SIZE as usize];
 		bytes[..0x104].copy_from_slice(self.name.data());
 		let mut at = 0x104;
 		for value in [
@@ -110,7 +110,7 @@ impl MpGame {
 	/// answer whole (0x00481f33); an answer shorter than a game is taken
 	/// with zeros after it.
 	pub fn from_bytes(bytes: &[u8]) -> Self {
-		let mut whole = [0u8; Self::size as usize];
+		let mut whole = [0u8; Self::SIZE as usize];
 		let n = bytes.len().min(whole.len());
 		whole[..n].copy_from_slice(&bytes[..n]);
 		let word = |at: usize| i32::from_le_bytes(whole[at..at + 4].try_into().unwrap());
@@ -203,7 +203,7 @@ pub struct MpLobby {
 	/// 0x1417e4, the game selected, an index of `games`, or -1
 	pub selected: i32,
 	/// 0x1417e8, the spot under the pointer (`MpLobby`'s spots), a game's
-	/// (its index plus `game_spot`), or -1
+	/// (its index plus `GAME_SPOT`), or -1
 	pub hovered: i32,
 	/// 0x1417ec, the ring's first line
 	pub chat_first: i32,
@@ -250,43 +250,43 @@ pub struct MpLobby {
 }
 
 impl MpLobby {
-	pub const size: u32 = 0x142084;
+	pub const SIZE: u32 = 0x142084;
 
-	pub const games_max: u32 = 0x800;
+	pub const GAMES_MAX: u32 = 0x800;
 	/// The rows of games shown at once, and the place of the list: rows of
 	/// 0x18 pixels from y 0x84.
-	pub const rows: i32 = 0x12;
-	pub const row_height: i32 = 0x18;
-	pub const rows_top: i32 = 0x84;
+	pub const ROWS: i32 = 0x12;
+	pub const ROW_HEIGHT: i32 = 0x18;
+	pub const ROWS_TOP: i32 = 0x84;
 
 	// MpLobby::Spot: the buttons and labels by their place in `spots`.
-	pub const host: i32 = 0;
-	pub const join: i32 = 1;
-	pub const refresh: i32 = 2;
-	pub const location_button: i32 = 3;
+	pub const HOST: i32 = 0;
+	pub const JOIN: i32 = 1;
+	pub const REFRESH: i32 = 2;
+	pub const LOCATION_BUTTON: i32 = 3;
 	/// Drawn, and takes the pointer without a change.
-	pub const location_label: i32 = 4;
-	pub const filters: i32 = 5;
+	pub const LOCATION_LABEL: i32 = 4;
+	pub const FILTERS: i32 = 5;
 	/// The six columns' headings, 6 to 11.
-	pub const sort_name: i32 = 6;
-	pub const nick_spot: i32 = 12;
-	pub const password_spot: i32 = 13;
+	pub const SORT_NAME: i32 = 6;
+	pub const NICK_SPOT: i32 = 12;
+	pub const PASSWORD_SPOT: i32 = 13;
 	/// A game's spot: its index plus this.
-	pub const game_spot: i32 = 0xe;
+	pub const GAME_SPOT: i32 = 0xe;
 
 	// MpLobby::Column
-	pub const by_name: i32 = 0;
-	pub const by_turns: i32 = 1;
-	pub const by_rules: i32 = 2;
-	pub const by_state: i32 = 3;
-	pub const by_players: i32 = 4;
-	pub const by_ping: i32 = 5;
+	pub const BY_NAME: i32 = 0;
+	pub const BY_TURNS: i32 = 1;
+	pub const BY_RULES: i32 = 2;
+	pub const BY_STATE: i32 = 3;
+	pub const BY_PLAYERS: i32 = 4;
+	pub const BY_PING: i32 = 5;
 
-	pub const chat_ring: u32 = 256;
+	pub const CHAT_RING: u32 = 256;
 	/// The list's refresh, in ms.
-	pub const refresh_ms: u32 = 5000;
+	pub const REFRESH_MS: u32 = 5000;
 	/// Its vtable's slot of a scroll bar's move (`MpLobby::on_scroll`).
-	pub const scroll_slot: u32 = 0xe8;
+	pub const SCROLL_SLOT: u32 = 0xe8;
 }
 
 fn held_sprite(es: &mut EngineState) -> Held<Sprite> {
@@ -398,7 +398,7 @@ mod tests {
 		game.version_minor = 22;
 		game.version_letter = b' ';
 		let bytes = game.to_bytes();
-		assert_eq!(bytes.len(), MpGame::size as usize);
+		assert_eq!(bytes.len(), MpGame::SIZE as usize);
 		assert_eq!(&bytes[0x110..0x114], &3i32.to_le_bytes());
 		assert_eq!(MpGame::from_bytes(&bytes), game);
 	}

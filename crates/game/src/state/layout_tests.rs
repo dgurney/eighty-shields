@@ -605,7 +605,7 @@ mod headers {
 			],
 		);
 		check::<crate::net::mp_player::Record>(
-			crate::net::mp_player::size,
+			crate::net::mp_player::SIZE,
 			&[
 				("name", 0x004),
 				("title", 0x414),
@@ -623,10 +623,10 @@ mod headers {
 		assert_eq!(
 			civ3_base::original_offset!(crate::net::mp_player::Record, "player")
 				- civ3_base::original_offset!(crate::net::mp_player::Record, "name"),
-			crate::net::mp_player::player_at
+			crate::net::mp_player::PLAYER_AT
 		);
 		check::<crate::net::message::MessageHead>(
-			crate::net::message::head_size,
+			crate::net::message::HEAD_SIZE,
 			&[
 				("kind", 0x04),
 				("to", 0x0c),
@@ -691,13 +691,13 @@ mod headers {
 				("un_votes", 0x21a8),
 				("un_voted", 0x2228),
 				("un_candidates", 0x2248),
-				("animation_queues", crate::animation_queue::Queues::at),
-				("meetings", crate::net::mp_object::MpObject::meetings_at),
+				("animation_queues", crate::animation_queue::Queues::AT),
+				("meetings", crate::net::mp_object::MpObject::MEETINGS_AT),
 				(
 					"pending_deal",
-					crate::net::mp_object::MpObject::pending_deal_at,
+					crate::net::mp_object::MpObject::PENDING_DEAL_AT,
 				),
-				("city_flags", crate::net::mp_object::MpObject::city_flags_at),
+				("city_flags", crate::net::mp_object::MpObject::CITY_FLAGS_AT),
 			],
 		);
 	}
@@ -709,15 +709,15 @@ mod headers {
 	// Saved byte range (file offset and size) for each record block.
 	#[test]
 	fn saved_ranges() {
-		assert_eq!(range(crate::game::date_block), (0x1c, 0x54));
-		assert_eq!(range(crate::city::city_buildings_block), (0x20, 4));
-		assert_eq!(range(crate::city::city_population_block), (0x1c, 8));
-		assert_eq!(range(crate::city::bitmap_block), (0x1c, 0x28));
-		assert_eq!(range(crate::city::citizen_block), (0x20, 0x12c));
-		assert_eq!(range(crate::player::culture_block), (0x1c, 0x10));
-		assert_eq!(range(crate::player::espionage_block), (0x1c, 0x20));
-		assert_eq!(range(crate::palace::palace_block), (0x1c, 0x94));
-		assert_eq!(range(crate::tutorial::tutorial_block), (0x1c, 0x5c));
+		assert_eq!(range(crate::game::DATE_BLOCK), (0x1c, 0x54));
+		assert_eq!(range(crate::city::CITY_BUILDINGS_BLOCK), (0x20, 4));
+		assert_eq!(range(crate::city::CITY_POPULATION_BLOCK), (0x1c, 8));
+		assert_eq!(range(crate::city::BITMAP_BLOCK), (0x1c, 0x28));
+		assert_eq!(range(crate::city::CITIZEN_BLOCK), (0x20, 0x12c));
+		assert_eq!(range(crate::player::CULTURE_BLOCK), (0x1c, 0x10));
+		assert_eq!(range(crate::player::ESPIONAGE_BLOCK), (0x1c, 0x20));
+		assert_eq!(range(crate::palace::PALACE_BLOCK), (0x1c, 0x94));
+		assert_eq!(range(crate::tutorial::TUTORIAL_BLOCK), (0x1c, 0x5c));
 	}
 }
 
@@ -735,7 +735,7 @@ mod blocks {
 			owner_turn: -1,
 			..Default::default()
 		};
-		let range = crate::city::citizen_block;
+		let range = crate::city::CITIZEN_BLOCK;
 		let mut payload = vec![0xee; range.size() as usize];
 		write_block(&citizen, &range, &mut payload);
 		assert_eq!(&payload[..5], &[1, 2, b't', b'i', b'p']);

@@ -33,40 +33,40 @@ use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::pcx::SurfaceClass;
 
 mod source_literals {
-	pub const str_campaign_background: &[u8] = b"art\\Advisors\\CampRecBG.pcx";
-	pub const str_campaign_buttons: &[u8] = b"art\\interface\\campRec.pcx";
+	pub const STR_CAMPAIGN_BACKGROUND: &[u8] = b"art\\Advisors\\CampRecBG.pcx";
+	pub const STR_CAMPAIGN_BUTTONS: &[u8] = b"art\\interface\\campRec.pcx";
 }
 use source_literals::*;
 
 /// The labels of #CAMPAIGN_RECORD (campaign_labels, lines of 0x104): the
 /// title, the table's heads (the scenario, the score, the civilization and
 /// the difficulty) and an unplayed campaign's score.
-const label_size: u32 = 0x104;
-const title_label: usize = 0;
-const scenario_label: usize = 3;
-const score_label: usize = 6;
-const civilization_label: usize = 4;
-const difficulty_label: usize = 5;
-const unplayed_label: usize = 7;
+const LABEL_SIZE: u32 = 0x104;
+const TITLE_LABEL: usize = 0;
+const SCENARIO_LABEL: usize = 3;
+const SCORE_LABEL: usize = 6;
+const CIVILIZATION_LABEL: usize = 4;
+const DIFFICULTY_LABEL: usize = 5;
+const UNPLAYED_LABEL: usize = 7;
 
 /// The table's columns past its left (the background's, + 0xc4), and its
 /// rows' step.
-const score_column: i32 = 0xd8;
-const civilization_column: i32 = 0x14a;
-const difficulty_column: i32 = 0x1fe;
-const row_step: i32 = 0x18;
+const SCORE_COLUMN: i32 = 0xd8;
+const CIVILIZATION_COLUMN: i32 = 0x14a;
+const DIFFICULTY_COLUMN: i32 = 0x1fe;
+const ROW_STEP: i32 = 0x18;
 /// The screen's buttons' ids (campaign_screen_init's): Exit, the Hall of
 /// Fame, Next.
-const exit_id: i32 = 2;
-const hall_of_fame_id: i32 = 3;
-const next_id: i32 = 4;
+const EXIT_ID: i32 = 2;
+const HALL_OF_FAME_ID: i32 = 3;
+const NEXT_ID: i32 = 4;
 /// The Next button's size, and its sprites' in campRec.pcx, one below the
 /// other.
-const next_width: i32 = 0x56;
-const next_height: i32 = 0x18;
+const NEXT_WIDTH: i32 = 0x56;
+const NEXT_HEIGHT: i32 = 0x18;
 /// The keys that close it: Escape (with the sound of a cancel) and Return.
-const key_escape: i32 = 0x1b;
-const key_return: i32 = 0xd;
+const KEY_ESCAPE: i32 = 0x1b;
+const KEY_RETURN: i32 = 0xd;
 
 fn label(cx: &UiCx<'_>, k: usize) -> Vec<u8> {
 	cx.gs.campaign_labels[k].view().to_vec()
@@ -165,9 +165,9 @@ fn screen_height(cx: &UiCx<'_>) -> i32 {
 impl CampaignScreen {
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(campaign_screen_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CAMPAIGN_SCREEN_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(campaign_screen_part_vtable),
+			vtable: civ3_base::vtable!(CAMPAIGN_SCREEN_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -227,7 +227,7 @@ impl CampaignScreen {
 		CampaignRecord::read_file(&mut cx.rules());
 		let (width, height) = (screen_width(cx), screen_height(cx));
 		surface.init(cx, width as u32, height as u32, 0, 1, 0, 0);
-		let path = Art::resolve(cx, str_campaign_background);
+		let path = Art::resolve(cx, STR_CAMPAIGN_BACKGROUND);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
 		// The background's sprite of the whole picture, by its image's size
 		// (the surface's +4, an object of jgl's, whose vtable gives it).
@@ -261,7 +261,7 @@ impl CampaignScreen {
 				cx,
 				hall,
 				None,
-				hall_of_fame_id,
+				HALL_OF_FAME_ID,
 				left + 0x3c0,
 				top + 0x2da,
 				w,
@@ -272,7 +272,7 @@ impl CampaignScreen {
 			images(cx, hall, sprites);
 			let tip = label(cx, 1);
 			Button::set_tooltip(cx, hall, Some(&tip));
-			let path = Art::resolve(cx, str_campaign_buttons);
+			let path = Art::resolve(cx, STR_CAMPAIGN_BUTTONS);
 			surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 			let next_images = screen(cx, id).next_images.map(|sprite| sprite.0);
 			for (k, &sprite) in next_images.iter().enumerate() {
@@ -281,9 +281,9 @@ impl CampaignScreen {
 					sprite,
 					&surface,
 					0,
-					k as i32 * next_height,
-					next_width,
-					next_height,
+					k as i32 * NEXT_HEIGHT,
+					NEXT_WIDTH,
+					NEXT_HEIGHT,
 					1,
 					1,
 				);
@@ -294,11 +294,11 @@ impl CampaignScreen {
 				cx,
 				next,
 				Some(&text),
-				next_id,
+				NEXT_ID,
 				left + 200,
 				top + 10,
-				next_width,
-				next_height,
+				NEXT_WIDTH,
+				NEXT_HEIGHT,
 				Some(id),
 				0,
 			);
@@ -314,7 +314,7 @@ impl CampaignScreen {
 			cx,
 			exit,
 			None,
-			exit_id,
+			EXIT_ID,
 			left + 0x3de,
 			top + 0x2da,
 			w,
@@ -362,7 +362,7 @@ impl CampaignScreen {
 		let font = font_get(cx, 0x18, 0);
 		set_font(cx, id, font);
 		table_text_style(cx, id, 0x80000000);
-		let title = label(cx, title_label);
+		let title = label(cx, TITLE_LABEL);
 		to_temp(cx, &title);
 		let mut rect = UiRect {
 			left: 0xf7,
@@ -370,7 +370,7 @@ impl CampaignScreen {
 			right: 0x309,
 			bottom: 0x34,
 		};
-		text_spread(cx.es.temp_str.data_mut(), label_size, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), LABEL_SIZE, 0x20, 2);
 		let text = temp(cx);
 		Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
 		CampaignScreen::draw_table(cx, id);
@@ -397,10 +397,10 @@ impl CampaignScreen {
 		let left = (screen_width(cx) - CampaignScreen::width(cx, id)) / 2 + 0xc4;
 		let top = (screen_height(cx) - CampaignScreen::height(cx, id)) / 2 + 0x64;
 		for (k, x) in [
-			(scenario_label, left),
-			(score_label, left + score_column),
-			(civilization_label, left + civilization_column),
-			(difficulty_label, left + difficulty_column),
+			(SCENARIO_LABEL, left),
+			(SCORE_LABEL, left + SCORE_COLUMN),
+			(CIVILIZATION_LABEL, left + CIVILIZATION_COLUMN),
+			(DIFFICULTY_LABEL, left + DIFFICULTY_COLUMN),
 		] {
 			let text = label(cx, k);
 			draw_text(cx, id, heads, &text, x, top + 0x19);
@@ -430,7 +430,7 @@ impl CampaignScreen {
 				draw_text(cx, id, rows, &name, left, y);
 				write_decimal(&mut digits, records::score(score, difficulty));
 				cx.es.temp_str.data_mut()[0] = 0;
-				draw_text(cx, id, rows, cstr::view(&digits), left + score_column, y);
+				draw_text(cx, id, rows, cstr::view(&digits), left + SCORE_COLUMN, y);
 				// A civilization or a difficulty past the scenario's
 				// records, of an edited CampaignRecord.hof, keeps its name
 				// empty, where the original reads a record past the table.
@@ -446,7 +446,7 @@ impl CampaignScreen {
 						.assign(cstr::view(&noun));
 				}
 				let civilization = cx.gs.campaign_record.entry(k).civilization_name_text();
-				draw_text(cx, id, rows, &civilization, left + civilization_column, y);
+				draw_text(cx, id, rows, &civilization, left + CIVILIZATION_COLUMN, y);
 				if cx.gs.campaign_record.entry(k).difficulty_name.is_empty()
 					&& in_table(&cx.gs.scenario.difficulties, difficulty)
 				{
@@ -456,7 +456,7 @@ impl CampaignScreen {
 						.assign(&name);
 				}
 				let difficulty_text = cx.gs.campaign_record.entry(k).difficulty_name_text();
-				draw_text(cx, id, rows, &difficulty_text, left + difficulty_column, y);
+				draw_text(cx, id, rows, &difficulty_text, left + DIFFICULTY_COLUMN, y);
 			} else {
 				let entry_name = cx.gs.campaign_record.entry(k).name_text();
 				if !next_shown && CampaignScreen::find_next(cx, id, &entry_name) {
@@ -464,7 +464,7 @@ impl CampaignScreen {
 					Window::r#move(
 						cx,
 						next,
-						(left + difficulty_column) as u32,
+						(left + DIFFICULTY_COLUMN) as u32,
 						(y - 0xb) as u32,
 					);
 					dispatch::open(cx, next, 0);
@@ -472,11 +472,11 @@ impl CampaignScreen {
 				}
 				draw_text(cx, id, rows, &entry_name, left, y);
 				table_text_style(cx, id, 0x80004210);
-				let unplayed = label(cx, unplayed_label);
-				draw_text(cx, id, rows, &unplayed, left + score_column, y);
+				let unplayed = label(cx, UNPLAYED_LABEL);
+				draw_text(cx, id, rows, &unplayed, left + SCORE_COLUMN, y);
 			}
 			k += 1;
-			y += row_step;
+			y += ROW_STEP;
 		}
 	}
 
@@ -500,15 +500,15 @@ impl CampaignScreen {
 	/// the screen; the Hall of Fame's shows it then, and Next's makes the
 	/// show's result 1.
 	pub fn button(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
-		if button != exit_id && button != hall_of_fame_id && button != next_id {
+		if button != EXIT_ID && button != HALL_OF_FAME_ID && button != NEXT_ID {
 			return;
 		}
 		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 0);
 		dispatch::close(cx, id);
-		if button == hall_of_fame_id {
+		if button == HALL_OF_FAME_ID {
 			let hall = cx.ui.hall_of_fame.id;
 			HallOfFame::show(cx, hall);
-		} else if button == next_id {
+		} else if button == NEXT_ID {
 			screen_mut(cx, id).result = 1;
 		}
 	}
@@ -517,7 +517,7 @@ impl CampaignScreen {
 	/// list_box_chosen calls, on the box's parent): Exit's button. The
 	/// screen has no list box, so nothing calls it.
 	pub fn list_chosen(cx: &mut UiCx<'_>, id: WindowId, _row: i32) -> u32 {
-		dispatch::invoke_button(cx, id, exit_id);
+		dispatch::invoke_button(cx, id, EXIT_ID);
 		0
 	}
 }
@@ -525,9 +525,9 @@ impl CampaignScreen {
 /// A key (its vtable's slot 0x8c, also the Hall of Fame's, whose code is
 /// the same): Escape and Return close the screen, each with its sound. 1.
 pub fn screen_key_down(cx: &mut UiCx<'_>, id: WindowId, _character: i32, key: i32) -> u32 {
-	if key == key_escape {
+	if key == KEY_ESCAPE {
 		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 1);
-	} else if key == key_return {
+	} else if key == KEY_RETURN {
 		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 0);
 	} else {
 		return 1;

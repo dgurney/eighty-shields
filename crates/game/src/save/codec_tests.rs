@@ -15,20 +15,20 @@ use civ3_core::hash::{FNV_BASIS, fnv1a64};
 use civ3_engine::state::EngineState;
 
 use crate::city::{
-	BitmapAt, City, CityBuildingsOf, bitmap_block, citizen_block, city_buildings_block,
+	BITMAP_BLOCK, BitmapAt, CITIZEN_BLOCK, CITY_BUILDINGS_BLOCK, City, CityBuildingsOf,
 };
 use crate::engine::dataio::{self, BlockOwner, DataIO, DataIOBase};
 use crate::game::{Date, DateAt, Game};
-use crate::map::{Continent, continent_block};
+use crate::map::{CONTINENT_BLOCK, Continent};
 use crate::net::mp_object::{MpObject, TheMpObject};
-use crate::palace::{Palace, PalaceAt, palace_block};
-use crate::player::{CultureOf, EspionageOf, Player, culture_block, espionage_block};
+use crate::palace::{PALACE_BLOCK, Palace, PalaceAt};
+use crate::player::{CULTURE_BLOCK, CultureOf, ESPIONAGE_BLOCK, EspionageOf, Player};
 use crate::replay::Replay;
 use crate::save::TempFile;
 use crate::score::History;
 use crate::state::{Cx, GameState};
-use crate::tile::{MapBuilding, airbase_block, map_building_block};
-use crate::tutorial::{TheTutorial, tutorial_block};
+use crate::tile::{AIRBASE_BLOCK, MAP_BUILDING_BLOCK, MapBuilding};
+use crate::tutorial::{TUTORIAL_BLOCK, TheTutorial};
 
 use crate::testing::headless::Headless;
 use crate::testing::{files, guest};
@@ -158,7 +158,7 @@ fn exploded(e: &Expected) -> Vec<u8> {
 // The bytes the game saves without having set them, by FOURCC and record
 // size (golden's save.rs): the game writes zeros where the original writes
 // what its memory held.
-const unset: &[(&[u8; 4], usize, (usize, usize))] =
+const UNSET: &[(&[u8; 4], usize, (usize, usize))] =
 	&[(b"AIBS", 0x14, (0x11, 0x13)), (b"RPLE", 0x0a, (0x07, 0x09))];
 
 /// `written` and `original`, records at the same places, equal but in the
@@ -168,7 +168,7 @@ fn assert_same_record(what: &str, original: &[u8], written: &[u8]) {
 	let tag: [u8; 4] = original[..4].try_into().unwrap();
 	let size = load::<u32>(original, 4) as usize;
 	for (k, (a, b)) in original.iter().zip(written).enumerate() {
-		let masked = unset
+		let masked = UNSET
 			.iter()
 			.any(|(t, s, (lo, hi))| **t == tag && *s == size && k >= 8 + lo && k <= 8 + hi);
 		assert!(a == b || masked, "{what}: byte {k:#x} {a:#04x} / {b:#04x}");
@@ -287,11 +287,11 @@ fn game_record(e: &Expected, data: &[u8]) {
 	let (mut es, mut gs) = state();
 	gs.save_major = load(data, 6);
 	gs.save_minor = load(data, 0xa);
-	gs.game.io = base(vtable!(game_vtable), b"GAME");
-	for date in [DateAt::game, DateAt::plague_start, DateAt::plague_checked] {
+	gs.game.io = base(vtable!(GAME_VTABLE), b"GAME");
+	for date in [DateAt::Game, DateAt::PlagueStart, DateAt::PlagueChecked] {
 		*date.date(&mut gs) = Date::new(&gs, BlockOwner::Frame, 0);
 	}
-	gs.game.plague.io = base(vtable!(plague_vtable), b"PLGI");
+	gs.game.plague.io = base(vtable!(PLAGUE_VTABLE), b"PLGI");
 	let record = &data[e.game..e.console];
 	let header = 8 + 0x350;
 	let continents: i32 = load(
@@ -376,7 +376,7 @@ fn game_record(e: &Expected, data: &[u8]) {
 fn history_record(e: &Expected, data: &[u8]) {
 	let (_es, mut gs) = state();
 	gs.game.flags = load(data, e.game + 8 + 8);
-	gs.history.io = base(vtable!(history_vtable), b"HIST");
+	gs.history.io = base(vtable!(HISTORY_VTABLE), b"HIST");
 	let record = &data[e.history..e.tutorial];
 	assert_eq!(
 		History::read(&mut gs, record) as usize,
@@ -396,7 +396,7 @@ fn history_record(e: &Expected, data: &[u8]) {
 }
 
 /// The replay's empty first turn, which its read adds to those it reads.
-const empty_rplt: [u8; 17] = [
+const EMPTY_RPLT: [u8; 17] = [
 	b'R', b'P', b'L', b'T', 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
 ];
 
@@ -412,13 +412,13 @@ fn replay_record(e: &Expected, data: &[u8]) {
 		"{}: RPLS read",
 		e.name
 	);
-	let mut out = vec![0u8; record.len() + empty_rplt.len()];
+	let mut out = vec![0u8; record.len() + EMPTY_RPLT.len()];
 	assert_eq!(Replay::write(&mut gs, &mut out) as usize, out.len());
 	assert_eq!(Replay::record_size(&mut gs) as usize, out.len());
 	assert_eq!(&out[..4], &record[..4]);
 	assert_eq!(load::<i32>(&out, 4), load::<i32>(record, 4) + 1);
-	assert_eq!(&out[8..8 + empty_rplt.len()], &empty_rplt[..]);
-	let rest = &out[8 + empty_rplt.len()..];
+	assert_eq!(&out[8..8 + EMPTY_RPLT.len()], &EMPTY_RPLT[..]);
+	let rest = &out[8 + EMPTY_RPLT.len()..];
 	// The turns' records, each entry's compared apart for its unset bytes.
 	let mut at = 8;
 	for _ in 0..load::<i32>(record, 4) {
@@ -454,48 +454,48 @@ fn base_records(e: &Expected, data: &[u8]) {
 		ui: &mut Headless::default(),
 	};
 	let mut at = e.palaces;
-	for i in 0..Palace::count {
-		let place = globals::palaces + i * Palace::LAYOUT.size;
+	for i in 0..Palace::COUNT {
+		let place = globals::PALACES + i * Palace::LAYOUT.size;
 		let palace = &mut cx.gs.palaces[i as usize];
-		palace.io = base(vtable!(palace_vtable), b"PALV");
+		palace.io = base(vtable!(PALACE_VTABLE), b"PALV");
 		palace
 			.io
-			.set_block_of(BlockOwner::Global(place), &palace_block);
+			.set_block_of(BlockOwner::Global(place), &PALACE_BLOCK);
 		at += round_trip(&mut cx, &mut PalaceAt(i as i32), &data[at..], "PALV");
 	}
 	assert_eq!(at, e.history);
-	cx.gs.tutorial.io = base(vtable!(tutorial_vtable), b"TUTR");
+	cx.gs.tutorial.io = base(vtable!(TUTORIAL_VTABLE), b"TUTR");
 	cx.gs
 		.tutorial
 		.io
-		.set_block_of(BlockOwner::Global(globals::tutorial), &tutorial_block);
+		.set_block_of(BlockOwner::Global(globals::TUTORIAL), &TUTORIAL_BLOCK);
 	assert_eq!(
 		e.tutorial + round_trip(&mut cx, &mut TheTutorial, &data[e.tutorial..], "TUTR"),
 		e.foreign
 	);
 
 	let classes = [
-		(vtable!(colony_vtable), e.colonies, e.counts[2], e.folder),
+		(vtable!(COLONY_VTABLE), e.colonies, e.counts[2], e.folder),
 		(
-			vtable!(airfield_vtable),
+			vtable!(AIRFIELD_VTABLE),
 			e.buildings_at[0],
 			e.counts[3],
 			e.buildings_at[1],
 		),
 		(
-			vtable!(victory_location_vtable),
+			vtable!(VICTORY_LOCATION_VTABLE),
 			e.buildings_at[1],
 			e.counts[4],
 			e.buildings_at[2],
 		),
 		(
-			vtable!(radar_tower_vtable),
+			vtable!(RADAR_TOWER_VTABLE),
 			e.buildings_at[2],
 			e.counts[5],
 			e.buildings_at[3],
 		),
 		(
-			vtable!(outpost_vtable),
+			vtable!(OUTPOST_VTABLE),
 			e.buildings_at[3],
 			e.counts[6],
 			e.buildings_at[4],
@@ -505,10 +505,10 @@ fn base_records(e: &Expected, data: &[u8]) {
 		for _ in 0..count {
 			let tag: [u8; 4] = data[at..at + 4].try_into().unwrap();
 			let mut building = cx.gs.map_buildings.insert(MapBuilding::default());
-			let block = if class == vtable!(airfield_vtable) {
-				airbase_block
+			let block = if class == vtable!(AIRFIELD_VTABLE) {
+				AIRBASE_BLOCK
 			} else {
-				map_building_block
+				MAP_BUILDING_BLOCK
 			};
 			let b = &mut cx.gs.map_buildings[building];
 			b.io = base(class, &tag);
@@ -520,13 +520,13 @@ fn base_records(e: &Expected, data: &[u8]) {
 
 	// The network object's record: its read is the base's, which its slot
 	// hands the record's bytes.
-	const mp_object_block: SavedRange = saved!(MpObject, "step", "progress_to");
+	const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
 	let tag: [u8; 4] = data[e.peer..e.peer + 4].try_into().unwrap();
-	cx.gs.mp_object.io = base(vtable!(mp_object_vtable), &tag);
+	cx.gs.mp_object.io = base(vtable!(MP_OBJECT_VTABLE), &tag);
 	cx.gs
 		.mp_object
 		.io
-		.set_block_of(BlockOwner::Global(globals::mp_object), &mp_object_block);
+		.set_block_of(BlockOwner::Global(globals::MP_OBJECT), &MP_OBJECT_BLOCK);
 	let record = &data[e.peer..e.buildings_at[0]];
 	assert_eq!(
 		dataio::read(&mut TheMpObject, &mut cx, record) as usize,
@@ -544,28 +544,28 @@ fn base_records(e: &Expected, data: &[u8]) {
 	// game's objects have, and any stale header in bytes the game saves
 	// unset, whose bytes the round trip keeps as they are.
 	let nested = e.console..e.colonies;
-	let player = BlockOwner::Global(globals::players);
-	cx.gs.players[0].culture.io = base(vtable!(culture_vtable), b"CULT");
+	let player = BlockOwner::Global(globals::PLAYERS);
+	cx.gs.players[0].culture.io = base(vtable!(CULTURE_VTABLE), b"CULT");
 	cx.gs.players[0].culture.io.set_block_in(
 		player,
 		original_offset!(Player, "culture"),
-		&culture_block,
+		&CULTURE_BLOCK,
 	);
-	let found = records_of(data, nested.clone(), b"CULT", culture_block.size());
-	assert!(found.len() >= Player::count as usize, "{}: CULT", e.name);
+	let found = records_of(data, nested.clone(), b"CULT", CULTURE_BLOCK.size());
+	assert!(found.len() >= Player::COUNT as usize, "{}: CULT", e.name);
 	for at in found {
 		round_trip(&mut cx, &mut CultureOf(0), &data[at..], "CULT");
 	}
 	let espionage = &mut cx.gs.players[0].diplomat_espionage;
-	espionage.io = base(vtable!(espionage_vtable_1), b"ESPN");
+	espionage.io = base(vtable!(ESPIONAGE_VTABLE_1), b"ESPN");
 	espionage.io.set_block_in(
 		player,
 		original_offset!(Player, "diplomat_espionage"),
-		&espionage_block,
+		&ESPIONAGE_BLOCK,
 	);
-	let found = records_of(data, nested.clone(), b"ESPN", espionage_block.size());
+	let found = records_of(data, nested.clone(), b"ESPN", ESPIONAGE_BLOCK.size());
 	assert!(
-		found.len() >= 2 * Player::count as usize,
+		found.len() >= 2 * Player::COUNT as usize,
 		"{}: ESPN",
 		e.name
 	);
@@ -582,34 +582,34 @@ fn base_records(e: &Expected, data: &[u8]) {
 	let founded = Date::new(cx.gs, BlockOwner::Frame, 0);
 	let c = &mut cx.gs.cities[city];
 	c.founded = founded;
-	c.improvements.io = base(vtable!(bitmap_vtable), b"BITM");
+	c.improvements.io = base(vtable!(BITMAP_VTABLE), b"BITM");
 	c.improvements.io.set_block_in(
 		BlockOwner::object(city),
 		original_offset!(City, "improvements"),
-		&bitmap_block,
+		&BITMAP_BLOCK,
 	);
-	c.buildings.io = base(vtable!(city_buildings_vtable), b"BINF");
+	c.buildings.io = base(vtable!(CITY_BUILDINGS_VTABLE), b"BINF");
 	c.buildings.io.set_block_in(
 		BlockOwner::object(city),
 		original_offset!(City, "buildings"),
-		&city_buildings_block,
+		&CITY_BUILDINGS_BLOCK,
 	);
-	let found = records_of(data, nested.clone(), b"BITM", bitmap_block.size());
+	let found = records_of(data, nested.clone(), b"BITM", BITMAP_BLOCK.size());
 	assert!(found.len() >= e.counts[1] as usize, "{}: BITM", e.name);
 	for at in found {
 		round_trip(
 			&mut cx,
-			&mut BitmapAt::improvements(city),
+			&mut BitmapAt::Improvements(city),
 			&data[at..],
 			"BITM",
 		);
 	}
-	let found = records_of(data, nested.clone(), b"BINF", city_buildings_block.size());
+	let found = records_of(data, nested.clone(), b"BINF", CITY_BUILDINGS_BLOCK.size());
 	assert!(found.len() >= e.counts[1] as usize, "{}: BINF", e.name);
 	for at in found {
 		// The count's record, which the city's own write follows with its
 		// entries.
-		let n = 8 + city_buildings_block.size() as usize;
+		let n = 8 + CITY_BUILDINGS_BLOCK.size() as usize;
 		let mut record = CityBuildingsOf(city);
 		assert_eq!(dataio::read(&mut record, &mut cx, &data[at..]) as usize, n);
 		let mut out = vec![0u8; n];
@@ -620,23 +620,23 @@ fn base_records(e: &Expected, data: &[u8]) {
 		data,
 		nested.clone(),
 		b"DATE",
-		crate::game::date_block.size(),
+		crate::game::DATE_BLOCK.size(),
 	) {
-		let mut record = DateAt::founded(city);
+		let mut record = DateAt::Founded(city);
 		round_trip(&mut cx, &mut record, &data[at..], "DATE");
 	}
 	let citizen = cx.gs.citizens.insert(Default::default());
 	let z = &mut cx.gs.citizens[citizen];
-	z.io = base(vtable!(citizen_vtable), b"CTZN");
-	z.io.set_block_of(BlockOwner::object(citizen), &citizen_block);
-	for at in records_of(data, nested.clone(), b"CTZN", citizen_block.size()) {
+	z.io = base(vtable!(CITIZEN_VTABLE), b"CTZN");
+	z.io.set_block_of(BlockOwner::object(citizen), &CITIZEN_BLOCK);
+	for at in records_of(data, nested.clone(), b"CTZN", CITIZEN_BLOCK.size()) {
 		round_trip(&mut cx, &mut citizen.clone(), &data[at..], "CTZN");
 	}
 	let mut continent = cx.gs.continents.insert(Continent::default());
 	let l = &mut cx.gs.continents[continent];
-	l.io = base(vtable!(continent_vtable), b"CONT");
-	l.io.set_block_of(BlockOwner::object(continent), &continent_block);
-	for at in records_of(data, nested, b"CONT", continent_block.size()) {
+	l.io = base(vtable!(CONTINENT_VTABLE), b"CONT");
+	l.io.set_block_of(BlockOwner::object(continent), &CONTINENT_BLOCK);
+	for at in records_of(data, nested, b"CONT", CONTINENT_BLOCK.size()) {
 		round_trip(&mut cx, &mut continent, &data[at..], "CONT");
 	}
 }
@@ -656,14 +656,14 @@ fn records_read_and_write_back() {
 // The corrupt saves' checks run in a child process of the test binary with
 // no display, where DataIO's error boxes fail at once rather than wait for
 // a click.
-const corrupt_child: &str = "CIV3_GAME_CORRUPT_CHILD";
+const CORRUPT_CHILD: &str = "CIV3_GAME_CORRUPT_CHILD";
 
 /// Runs the test `name` (its path in the crate) in a child process without
 /// a display, which gives its status and what it wrote to stderr.
 fn in_child(name: &str) -> (bool, String) {
 	let output = std::process::Command::new(std::env::current_exe().unwrap())
 		.args(["--exact", name, "--nocapture", "--test-threads=1"])
-		.env(corrupt_child, name)
+		.env(CORRUPT_CHILD, name)
 		.env_remove("DISPLAY")
 		.env_remove("WAYLAND_DISPLAY")
 		.env("SDL_VIDEO_DRIVER", "offscreen")
@@ -676,7 +676,7 @@ fn in_child(name: &str) -> (bool, String) {
 }
 
 fn is_child(name: &str) -> bool {
-	std::env::var(corrupt_child).as_deref() == Ok(name)
+	std::env::var(CORRUPT_CHILD).as_deref() == Ok(name)
 }
 
 /// The records of a save that these checks read, as a load reads them, from
@@ -689,12 +689,12 @@ fn is_child(name: &str) -> bool {
 fn read_everything(e: &Expected, data: &[u8]) {
 	let (mut es, mut gs) = state();
 	let _ = super::save::read_header(&mut gs, data);
-	gs.game.io = base(vtable!(game_vtable), b"GAME");
-	for date in [DateAt::game, DateAt::plague_start, DateAt::plague_checked] {
+	gs.game.io = base(vtable!(GAME_VTABLE), b"GAME");
+	for date in [DateAt::Game, DateAt::PlagueStart, DateAt::PlagueChecked] {
 		*date.date(&mut gs) = Date::new(&gs, BlockOwner::Frame, 0);
 	}
-	gs.game.plague.io = base(vtable!(plague_vtable), b"PLGI");
-	gs.history.io = base(vtable!(history_vtable), b"HIST");
+	gs.game.plague.io = base(vtable!(PLAGUE_VTABLE), b"PLGI");
+	gs.history.io = base(vtable!(HISTORY_VTABLE), b"HIST");
 	Replay::construct(&mut gs);
 	let rest = dataio::rest;
 	let mut ui = Headless::default();
@@ -705,13 +705,13 @@ fn read_everything(e: &Expected, data: &[u8]) {
 	};
 	Game::read(&mut cx, rest(data, e.game as u32));
 	let mut at = e.palaces as u32;
-	for i in 0..Palace::count {
-		let place = globals::palaces + i * Palace::LAYOUT.size;
+	for i in 0..Palace::COUNT {
+		let place = globals::PALACES + i * Palace::LAYOUT.size;
 		let palace = &mut cx.gs.palaces[i as usize];
-		palace.io = base(vtable!(palace_vtable), b"PALV");
+		palace.io = base(vtable!(PALACE_VTABLE), b"PALV");
 		palace
 			.io
-			.set_block_of(BlockOwner::Global(place), &palace_block);
+			.set_block_of(BlockOwner::Global(place), &PALACE_BLOCK);
 		let n = DataIO::read(&mut PalaceAt(i as i32), &mut cx, rest(data, at));
 		if n == 0 {
 			break;
@@ -719,42 +719,42 @@ fn read_everything(e: &Expected, data: &[u8]) {
 		at = at.wrapping_add(n);
 	}
 	History::read(cx.gs, rest(data, e.history as u32));
-	cx.gs.tutorial.io = base(vtable!(tutorial_vtable), b"TUTR");
+	cx.gs.tutorial.io = base(vtable!(TUTORIAL_VTABLE), b"TUTR");
 	cx.gs
 		.tutorial
 		.io
-		.set_block_of(BlockOwner::Global(globals::tutorial), &tutorial_block);
+		.set_block_of(BlockOwner::Global(globals::TUTORIAL), &TUTORIAL_BLOCK);
 	DataIO::read(&mut TheTutorial, &mut cx, rest(data, e.tutorial as u32));
 	Replay::read(cx.gs, rest(data, e.replay as u32));
-	const mp_object_block: SavedRange = saved!(MpObject, "step", "progress_to");
-	cx.gs.mp_object.io = base(vtable!(mp_object_vtable), b"PEER");
+	const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
+	cx.gs.mp_object.io = base(vtable!(MP_OBJECT_VTABLE), b"PEER");
 	cx.gs
 		.mp_object
 		.io
-		.set_block_of(BlockOwner::Global(globals::mp_object), &mp_object_block);
+		.set_block_of(BlockOwner::Global(globals::MP_OBJECT), &MP_OBJECT_BLOCK);
 	dataio::read(&mut TheMpObject, &mut cx, rest(data, e.peer as u32));
 	let lists = [
-		(vtable!(colony_vtable), b"CLNY", e.colonies, e.counts[2]),
+		(vtable!(COLONY_VTABLE), b"CLNY", e.colonies, e.counts[2]),
 		(
-			vtable!(airfield_vtable),
+			vtable!(AIRFIELD_VTABLE),
 			b"AIBS",
 			e.buildings_at[0],
 			e.counts[3],
 		),
 		(
-			vtable!(victory_location_vtable),
+			vtable!(VICTORY_LOCATION_VTABLE),
 			b"VLOC",
 			e.buildings_at[1],
 			e.counts[4],
 		),
 		(
-			vtable!(radar_tower_vtable),
+			vtable!(RADAR_TOWER_VTABLE),
 			b"RADT",
 			e.buildings_at[2],
 			e.counts[5],
 		),
 		(
-			vtable!(outpost_vtable),
+			vtable!(OUTPOST_VTABLE),
 			b"OUTP",
 			e.buildings_at[3],
 			e.counts[6],
@@ -764,10 +764,10 @@ fn read_everything(e: &Expected, data: &[u8]) {
 		let mut at = at as u32;
 		for _ in 0..count {
 			let mut building = cx.gs.map_buildings.insert(MapBuilding::default());
-			let block = if class == vtable!(airfield_vtable) {
-				airbase_block
+			let block = if class == vtable!(AIRFIELD_VTABLE) {
+				AIRBASE_BLOCK
 			} else {
-				map_building_block
+				MAP_BUILDING_BLOCK
 			};
 			let b = &mut cx.gs.map_buildings[building];
 			b.io = base(class, tag);

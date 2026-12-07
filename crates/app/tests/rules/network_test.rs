@@ -15,13 +15,13 @@ fn test_network_phases(h: &mut Harness, query: fn(&GameState) -> bool) {
 	// (0x00499f89, 0x0049aa15/0x0049aa3d, 0x0049ac44/0x0049ac9f,
 	// 0x004999d1/0x00499c3a). The queries read only this field.
 	for (name, value) in [
-		("none", LayerState::layer_none),
-		("started", LayerState::layer_started),
-		("hosting", LayerState::layer_hosting),
-		("joining", LayerState::layer_joining),
-		("host", LayerState::layer_host),
-		("joined", LayerState::layer_joined),
-		("closing", LayerState::layer_closing),
+		("none", LayerState::LayerNone),
+		("started", LayerState::LayerStarted),
+		("hosting", LayerState::LayerHosting),
+		("joining", LayerState::LayerJoining),
+		("host", LayerState::LayerHost),
+		("joined", LayerState::LayerJoined),
+		("closing", LayerState::LayerClosing),
 	] {
 		h.gs.multiplayer_state = value;
 		let answer = query(&h.gs);

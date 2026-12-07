@@ -24,13 +24,13 @@ use civ3_io::file::{self, View};
 use crate::arena::Arena;
 use crate::audio_helpers::debug_trace;
 use crate::flc::ByteAt;
-use crate::source_literals::str_txt;
+use crate::source_literals::STR_TXT;
 use crate::state::EngineState;
 use crate::text::text_index_find;
 
 mod source_literals {
-	pub const str_hash: &[u8] = b"#";
-	pub const str_rt: &[u8] = b"rt";
+	pub const STR_HASH: &[u8] = b"#";
+	pub const STR_RT: &[u8] = b"rt";
 }
 
 /// The text reader, 0x21c bytes: a text file open on a stream, read a line
@@ -61,7 +61,7 @@ pub struct TextReader {
 
 impl TextReader {
 	/// What fgets is asked for: a line of up to 0x1fe bytes and its NUL.
-	pub const line_max: u32 = 0x1ff;
+	pub const LINE_MAX: u32 = 0x1ff;
 }
 
 /// One of the text files' key indexes (`EngineState::text_indexes`, four of
@@ -82,8 +82,8 @@ pub struct TextIndex {
 }
 
 impl TextIndex {
-	pub const size: u32 = 0x124;
-	pub const count_of: u32 = 4;
+	pub const SIZE: u32 = 0x124;
+	pub const COUNT_OF: u32 = 4;
 }
 
 /// The string pool, an arena that keeps copies of strings, 0x1c bytes; the
@@ -130,21 +130,21 @@ impl fmt::Debug for MappedView {
 }
 
 /// INVALID_HANDLE_VALUE: no file is open.
-const invalid_handle: u32 = 0xffff_ffff;
+const INVALID_HANDLE: u32 = 0xffff_ffff;
 
 impl MappedFile {
 	/// open(path, sequential): non-zero for a file read from start to end,
 	/// FILE_FLAG_SEQUENTIAL_SCAN, rather than FILE_FLAG_RANDOM_ACCESS, a hint
 	/// that the platform has no use for.
-	pub const sequential: u32 = 1;
-	pub const size: u32 = 0x14;
+	pub const SEQUENTIAL: u32 = 1;
+	pub const SIZE: u32 = 0x14;
 
 	/// The constructor: no view, no handle.
 	pub fn new() -> Self {
 		Self {
-			vtable: Self::class_vtable,
+			vtable: Self::CLASS_VTABLE,
 			view: None,
-			handle: invalid_handle,
+			handle: INVALID_HANDLE,
 			file_size: 0,
 		}
 	}
@@ -230,11 +230,11 @@ impl MappedFile {
 		if let Some(MappedView(view)) = self.view.take() {
 			let _ = file::unmap_view(view);
 		}
-		if self.handle == invalid_handle {
+		if self.handle == INVALID_HANDLE {
 			return;
 		}
 		file::close(self.handle as file::Handle);
-		self.handle = invalid_handle;
+		self.handle = INVALID_HANDLE;
 	}
 }
 
@@ -242,7 +242,7 @@ impl TextReader {
 	/// The reader's constructor: no file, its name empty.
 	pub fn new() -> Self {
 		Self {
-			vtable: Self::class_vtable,
+			vtable: Self::CLASS_VTABLE,
 			..Self::default()
 		}
 	}
@@ -261,7 +261,7 @@ impl TextReader {
 			line[0] = 0;
 			return None;
 		}
-		if !fgets(line, TextReader::line_max as i32, stream) {
+		if !fgets(line, TextReader::LINE_MAX as i32, stream) {
 			line[0] = 0;
 			return Some(&line[..0]);
 		}
@@ -300,13 +300,13 @@ impl TextReader {
 			if let Some(name) = name.filter(|_| other_name) {
 				self.name.assign(name);
 				if !self.name.view().contains(&b'.') {
-					self.name.append(str_txt);
+					self.name.append(STR_TXT);
 				}
 				self.close();
 			}
 			let own_name = self.name;
 			self.stream =
-				search_path_fopen(es, own_name.view(), source_literals::str_rt).map(Box::new);
+				search_path_fopen(es, own_name.view(), source_literals::STR_RT).map(Box::new);
 			if self.stream.is_none() {
 				return true;
 			}
@@ -322,7 +322,7 @@ impl TextReader {
 			return false;
 		};
 
-		key_buffer.assign(source_literals::str_hash);
+		key_buffer.assign(source_literals::STR_HASH);
 		key_buffer.append(key);
 		let own_name = self.name;
 		let offset = text_index_find(es, own_name.view(), key);
@@ -344,7 +344,7 @@ impl TextReader {
 				may_rewind = false;
 				rewind(stream);
 			}
-			if !fgets(line, TextReader::line_max as i32, stream) && !at_eof(stream) {
+			if !fgets(line, TextReader::LINE_MAX as i32, stream) && !at_eof(stream) {
 				self.close();
 				return true;
 			}
@@ -630,7 +630,7 @@ mod tests {
 
 		let mut file = MappedFile::new();
 		let first = file
-			.open(&mut es.search_paths, b"t2.txt", MappedFile::sequential)
+			.open(&mut es.search_paths, b"t2.txt", MappedFile::SEQUENTIAL)
 			.map(|v| v[0]);
 		writeln!(
 			o,

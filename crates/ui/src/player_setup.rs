@@ -45,7 +45,7 @@ pub struct PlayerSetupPicker {
 }
 
 impl PlayerSetupPicker {
-	pub const size: u32 = 0x34d8;
+	pub const SIZE: u32 = 0x34d8;
 }
 
 /// `civ3::PlayerSetup` (vtables player_setup_vtable, 0x0066e2f0, and its
@@ -146,7 +146,7 @@ pub struct PlayerSetup {
 }
 
 impl PlayerSetup {
-	pub const size: u32 = 0x6ca34;
+	pub const SIZE: u32 = 0x6ca34;
 }
 
 impl WindowClass for PlayerSetup {

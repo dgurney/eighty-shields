@@ -84,7 +84,7 @@ pub struct PictureList {
 
 impl ArenaObjectKind for NameItem {
 	/// name_item_vtable, 0x006653d4
-	const CLASS: Vtable = civ3_base::vtable!(name_item_vtable);
+	const CLASS: Vtable = civ3_base::vtable!(NAME_ITEM_VTABLE);
 	/// The name list's add's item (0x00401130).
 	const SIZE: u32 = 0x18;
 	fn objects(es: &mut EngineState) -> &mut civ3_base::Arena<Self> {
@@ -106,7 +106,7 @@ impl ListItem for NameItem {
 
 impl ArenaObjectKind for PictureItem {
 	/// picture_item_vtable, 0x0066542c
-	const CLASS: Vtable = civ3_base::vtable!(picture_item_vtable);
+	const CLASS: Vtable = civ3_base::vtable!(PICTURE_ITEM_VTABLE);
 	/// The picture list's add's item (0x00401bf0).
 	const SIZE: u32 = 0x20;
 	fn objects(es: &mut EngineState) -> &mut civ3_base::Arena<Self> {

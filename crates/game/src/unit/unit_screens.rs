@@ -2,7 +2,7 @@
 //! icon in the Civilopedia's icons.
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::str_pedia_icons;
+use civ3_base::literals::source::STR_PEDIA_ICONS;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::text::text_fields::text_read_number;
@@ -11,26 +11,26 @@ use crate::biq::unit_type::UnitType;
 use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::net::multiplayer::is_multiplayer;
 use crate::scenario::Scenario;
-use crate::source_literals::{str_pedia_separator, str_unit_icon_scientific};
+use crate::source_literals::{STR_PEDIA_SEPARATOR, STR_UNIT_ICON_SCIENTIFIC};
 use crate::state::{Cx, find_unit, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	pub const str_already_moved: &[u8] = b"ALREADYMOVED";
-	pub const str_confirm_cancel_terraform: &[u8] = b"CONFIRMCANCELTERRAFORM";
-	pub const str_unit_icon: &[u8] = b"UNITICON_";
+	pub const STR_ALREADY_MOVED: &[u8] = b"ALREADYMOVED";
+	pub const STR_CONFIRM_CANCEL_TERRAFORM: &[u8] = b"CONFIRMCANCELTERRAFORM";
+	pub const STR_UNIT_ICON: &[u8] = b"UNITICON_";
 }
 use source_literals::*;
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 /// The flag of unit_icon_index's third argument that asks for a scientific
 /// leader's icon.
-const scientific_icon: u32 = 2;
+const SCIENTIFIC_ICON: u32 = 2;
 
 /// Whether it is in an army: its container's ability 0x12.
 fn in_army(cx: &Cx<'_>, unit: UnitRef) -> bool {
 	find_unit(cx.gs, cx.gs.units[unit].container)
-		.is_some_and(|army| Unit::has_ability(cx.gs, army, UnitType::army as i32))
+		.is_some_and(|army| Unit::has_ability(cx.gs, army, UnitType::ARMY as i32))
 }
 
 /// It leaves its group and its orders, a ship fortified or on sentry updates
@@ -41,8 +41,8 @@ fn wake_up(cx: &mut Cx<'_>, unit: UnitRef) {
 		Unit::leave_group(cx, unit);
 	}
 	let u = &cx.gs.units[unit];
-	let ship = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::sea;
-	let watching = ship && (u.state == Unit::fortified || u.state == Unit::sentry);
+	let ship = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::SEA;
+	let watching = ship && (u.state == Unit::FORTIFIED || u.state == Unit::SENTRY);
 	Unit::clear_orders(cx, unit);
 	if watching {
 		Unit::update_sight(cx, unit, false, false, true);
@@ -55,7 +55,7 @@ fn wake_up(cx: &mut Cx<'_>, unit: UnitRef) {
 			.wrapping_add((u.x as u32 & 0xFFFF) >> 1)
 			& 0xFFFF) as i32;
 		let here = map.tile(cx.gs, index);
-		let sea = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::sea;
+		let sea = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::SEA;
 		if cx.gs.tiles[here].is_water() == u8::from(sea) {
 			Unit::disembark(cx, unit, -1, -1);
 		}
@@ -70,7 +70,7 @@ fn has_moves(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 	if left <= 0 {
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
-		cx.ui.map_message(cx.gs, cx.es, x, y, str_already_moved, 0);
+		cx.ui.map_message(cx.gs, cx.es, x, y, STR_ALREADY_MOVED, 0);
 		return false;
 	}
 	true
@@ -93,14 +93,14 @@ impl Unit {
 		}
 		let job = cx.gs.units[unit].job;
 		if job != -1 {
-			let mut popup = Popup::new(cx, PopupKind::own);
+			let mut popup = Popup::new(cx, PopupKind::Own);
 			let order = scenario::record(&cx.gs.scenario.worker_jobs, job).order;
-			text_param_string(cx.es, 0, order.view(), none as i32, none as i32);
+			text_param_string(cx.es, 0, order.view(), NONE as i32, NONE as i32);
 			let turns = Unit::job_turns_left(cx, unit, job);
 			text_param_int(cx.es, 0, turns);
-			popup.text(cx, str_confirm_cancel_terraform, none as i32, None, 0);
+			popup.text(cx, STR_CONFIRM_CANCEL_TERRAFORM, NONE as i32, None, 0);
 			let choice = popup.show(cx) as u32;
-			popup.end(cx, PopupEnd::destroy);
+			popup.end(cx, PopupEnd::Destroy);
 			popup.release(cx);
 			if choice != 0 {
 				return;
@@ -147,15 +147,15 @@ impl Unit {
 /// without the era, else the type's own icon.
 pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 {
 	let mut name = FixedString::<260>::new();
-	let file = Scenario::resolve(cx, str_pedia_icons, true).to_vec();
+	let file = Scenario::resolve(cx, STR_PEDIA_ICONS, true).to_vec();
 	let t = scenario::unit_type(cx.gs, r#type);
 	let entry = t.civilopedia_entry;
 	let icon = t.icon;
 	let start = |name: &mut FixedString<260>| {
-		name.assign(str_unit_icon);
+		name.assign(STR_UNIT_ICON);
 		name.append(entry.view());
-		if flags & scientific_icon != 0 {
-			name.append(str_unit_icon_scientific);
+		if flags & SCIENTIFIC_ICON != 0 {
+			name.append(STR_UNIT_ICON_SCIENTIFIC);
 		}
 	};
 	// Its entry's number: the line after the entry's.
@@ -164,7 +164,7 @@ pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 
 		text_read_number(cx.es) as i32
 	};
 	start(&mut name);
-	name.append(str_pedia_separator);
+	name.append(STR_PEDIA_SEPARATOR);
 	let era = crate::state::player(cx.gs, player as u32).era;
 	name.append(
 		scenario::record(&cx.gs.scenario.eras, era)

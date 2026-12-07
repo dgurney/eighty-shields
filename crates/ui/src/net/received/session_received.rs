@@ -3,10 +3,10 @@
 //! player's upgrade of all its units of a type.
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_game::net::message::{guaranteed, to_all};
+use civ3_game::net::message::{GUARANTEED, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::player::Player;
 use civ3_game::player::player_names::leader_title;
@@ -26,12 +26,12 @@ use crate::net::session_messages::{
 use crate::popup::Popup;
 use crate::state::UiCx;
 
-const str_mp_diplo_busy: &[u8] = b"MP_DIPLO_BUSY";
-const str_mp_diplocontact: &[u8] = b"MP_DIPLOCONTACT";
-const str_mp_diploreject_busy: &[u8] = b"MP_DIPLOREJECT_BUSY";
-const str_mp_diploreject_twenty_turns: &[u8] = b"MP_DIPLOREJECT_TWENTY_TURNS";
+const STR_MP_DIPLO_BUSY: &[u8] = b"MP_DIPLO_BUSY";
+const STR_MP_DIPLOCONTACT: &[u8] = b"MP_DIPLOCONTACT";
+const STR_MP_DIPLOREJECT_BUSY: &[u8] = b"MP_DIPLOREJECT_BUSY";
+const STR_MP_DIPLOREJECT_TWENTY_TURNS: &[u8] = b"MP_DIPLOREJECT_TWENTY_TURNS";
 
-const none: i32 = -1;
+const NONE: i32 = -1;
 
 /// Whether the diplomacy screen is open (the global diplomacy_form_is_open).
 pub(crate) fn diplomacy_open(cx: &UiCx<'_>) -> bool {
@@ -49,9 +49,9 @@ pub(crate) fn audience_params(cx: &mut UiCx<'_>, other: i32) {
 	let government = cx.gs.players[screen as usize].government;
 	let gender = Player::leader_gender(cx.gs, screen);
 	let title = leader_title(&mut cx.rules(), government, gender).to_vec();
-	text_param_string(cx.es, 0, &title, none, none);
+	text_param_string(cx.es, 0, &title, NONE, NONE);
 	let name = Player::civ_formal_name(&mut cx.rules(), other);
-	text_param_string(cx.es, 1, &name, none, none);
+	text_param_string(cx.es, 1, &name, NONE, NONE);
 }
 
 /// The diplomacy screen opened with `civ` for an audience.
@@ -63,13 +63,13 @@ fn open_audience(cx: &mut UiCx<'_>, civ: i32) {
 
 /// The pause's labels: the pause of a resynchronisation, a player's resume,
 /// the pauses left and a player's pause.
-const label_resynch_pause: u32 = 0x60;
-const label_resumed: u32 = 0x74;
-const label_pauses_remain: u32 = 0x78;
-const label_paused: u32 = 0x7c;
+const LABEL_RESYNCH_PAUSE: u32 = 0x60;
+const LABEL_RESUMED: u32 = 0x74;
+const LABEL_PAUSES_REMAIN: u32 = 0x78;
+const LABEL_PAUSED: u32 = 0x7c;
 
 /// The upgrade's command (unit_can_perform_command's).
-const upgrade_command: u32 = 0x1000_0100;
+const UPGRADE_COMMAND: u32 = 0x1000_0100;
 
 /// A label's text, empty where the labels have none.
 fn label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
@@ -86,7 +86,7 @@ fn set_script_text(
 	flags: u32,
 ) {
 	let script = cx.ui.script_path.view().to_vec();
-	crate::dispatch::set_script_text(cx, popup, &script, key, none, None, flags, None);
+	crate::dispatch::set_script_text(cx, popup, &script, key, NONE, None, flags, None);
 }
 
 /// (0x00477740, mp_audience_received) An audience asked of this machine's
@@ -106,32 +106,32 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 	}
 	let unavailable = |cx: &mut UiCx<'_>| {
 		if diplomacy_open(cx) {
-			return AudienceAnswer::in_diplomacy as i32;
+			return AudienceAnswer::InDiplomacy as i32;
 		}
 		if !crate::net::mp_screens::screens_free(cx, true, true) {
-			return AudienceAnswer::busy as i32;
+			return AudienceAnswer::Busy as i32;
 		}
-		AudienceAnswer::met as i32
+		AudienceAnswer::Met as i32
 	};
 	let mut answer = unavailable(cx);
-	if answer == AudienceAnswer::met as i32 {
+	if answer == AudienceAnswer::Met as i32 {
 		if cx.gs.mp_object.audience_wait[asker] != 0 {
-			answer = AudienceAnswer::refused as i32;
+			answer = AudienceAnswer::Refused as i32;
 		} else {
 			// The question's popup, made in the frame, ends before the
 			// answer is checked again.
 			answer = crate::main::main_screen::frame_popup(cx, |cx, popup| {
 				audience_params(cx, message.asker);
-				set_script_text(cx, popup, str_mp_diplocontact, 0);
+				set_script_text(cx, popup, STR_MP_DIPLOCONTACT, 0);
 				let mut chosen = Popup::show(cx, popup, 0, None);
 				if chosen < 0 {
-					chosen = AudienceAnswer::refused as i32;
-				} else if chosen == AudienceAnswer::twenty_turns as i32 {
+					chosen = AudienceAnswer::Refused as i32;
+				} else if chosen == AudienceAnswer::TwentyTurns as i32 {
 					cx.gs.mp_object.audience_wait[asker] = 0x14;
 				}
 				chosen
 			});
-			if answer == AudienceAnswer::met as i32 {
+			if answer == AudienceAnswer::Met as i32 {
 				answer = unavailable(cx);
 			}
 		}
@@ -141,17 +141,17 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 	make(
 		cx,
 		&mut reply.head,
-		AudienceReplyMessage::kind,
+		AudienceReplyMessage::KIND,
 		AudienceReplyMessage::size(),
 		0,
-		to_all,
+		TO_ALL,
 	);
 	reply.asker = message.asker;
 	reply.asked = message.asked;
 	reply.answer = answer;
 	let body = reply.body();
-	message_send(cx, record, &mut reply.head, &body, guaranteed);
-	if answer != AudienceAnswer::met as i32 {
+	message_send(cx, record, &mut reply.head, &body, GUARANTEED);
+	if answer != AudienceAnswer::Met as i32 {
 		return;
 	}
 	let id = cx.gs.players[asker].id;
@@ -173,7 +173,7 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 	if cx.gs.players[asked].id == 0 || cx.gs.players[asker].id == 0 {
 		return;
 	}
-	if message.answer == AudienceAnswer::met as i32 {
+	if message.answer == AudienceAnswer::Met as i32 {
 		if !diplomacy_open(cx) && crate::net::mp_screens::screens_free(cx, true, false) {
 			open_audience(cx, message.asked);
 			return;
@@ -184,7 +184,7 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 		// The record whose slot is the asked player (0x00477aef), or 9 past
 		// them.
 		let mut record = 1;
-		while record <= civ3_game::net::mp_player::machines as i32 {
+		while record <= civ3_game::net::mp_player::MACHINES as i32 {
 			if cx.ui.net.slot_of(record) == message.asked && cx.ui.net.id_of(record) != 0 {
 				break;
 			}
@@ -194,24 +194,24 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 		make(
 			cx,
 			&mut end.head,
-			EndAudienceMessage::kind,
+			EndAudienceMessage::KIND,
 			EndAudienceMessage::size(),
 			0,
-			to_all,
+			TO_ALL,
 		);
 		end.player = record;
 		let slot = crate::net::mp_queries::slot_of_player(cx, record);
 		let body = end.body();
-		message_send(cx, slot, &mut end.head, &body, guaranteed);
+		message_send(cx, slot, &mut end.head, &body, GUARANTEED);
 		return;
 	}
 	audience_params(cx, message.asked);
 	let form = crate::popup::popup::get_popup_form(cx);
 	let key = match message.answer {
-		1 => Some(crate::net::source_literals::str_mp_diploreject),
-		2 => Some(str_mp_diploreject_twenty_turns),
-		3 => Some(str_mp_diploreject_busy),
-		4 => Some(str_mp_diplo_busy),
+		1 => Some(crate::net::source_literals::STR_MP_DIPLOREJECT),
+		2 => Some(STR_MP_DIPLOREJECT_TWENTY_TURNS),
+		3 => Some(STR_MP_DIPLOREJECT_BUSY),
+		4 => Some(STR_MP_DIPLO_BUSY),
 		_ => None,
 	};
 	if let Some(key) = key {
@@ -253,37 +253,37 @@ pub fn pause_received(cx: &mut UiCx<'_>, message: &PauseMessage) {
 		mp.paused = u8::from(mp.paused == 0);
 	};
 	let Some(player) = player else {
-		let text = label(cx, label_resynch_pause);
+		let text = label(cx, LABEL_RESYNCH_PAUSE);
 		cx.es.temp_str.append(&text);
 		log(cx);
 		return;
 	};
 	let name = Player::leader_name(&mut cx.rules(), player as i32);
 	cx.es.temp_str.append(&name);
-	cx.es.temp_str.append(str_space.get());
+	cx.es.temp_str.append(STR_SPACE.get());
 	if paused {
-		let text = label(cx, label_resumed);
+		let text = label(cx, LABEL_RESUMED);
 		cx.es.temp_str.append(&text);
 		log(cx);
 		return;
 	}
-	let text = label(cx, label_paused);
+	let text = label(cx, LABEL_PAUSED);
 	cx.es.temp_str.append(&text);
 	// The players in the game whom persons play: their pauses are counted
 	// only where there are two or more (0x00474f20's count too).
 	let game = &cx.gs.game;
-	let persons = (0..Player::count as usize)
+	let persons = (0..Player::COUNT as usize)
 		.filter(|&p| {
 			let b = bit(cx.gs.players[p].id);
 			game.player_bits & b != 0 && game.human_players & b != 0
 		})
 		.count();
 	if persons > 1 {
-		cx.es.temp_str.append(str_space.get());
+		cx.es.temp_str.append(STR_SPACE.get());
 		let digits = sprintf(b"%d", &[Arg::Int(message.pauses_left as u32)]);
 		cx.es.temp_str.append(&digits);
-		cx.es.temp_str.append(str_space.get());
-		let text = label(cx, label_pauses_remain);
+		cx.es.temp_str.append(STR_SPACE.get());
+		let text = label(cx, LABEL_PAUSES_REMAIN);
 		cx.es.temp_str.append(&text);
 	}
 	log(cx);
@@ -308,7 +308,7 @@ pub fn player_upgrade_all(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 		if cx.gs.units[u].owner != self_id || cx.gs.units[u].r#type != r#type {
 			continue;
 		}
-		if !Unit::can_perform_command(&mut cx.rules(), u, upgrade_command) {
+		if !Unit::can_perform_command(&mut cx.rules(), u, UPGRADE_COMMAND) {
 			continue;
 		}
 		let main = cx.ui.main_screen.id;

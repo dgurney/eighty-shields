@@ -27,7 +27,7 @@ use crate::advisors_form::AdvisorsForm;
 use crate::main_screen::MainScreen;
 use crate::state::{InterfaceState, UiCx};
 
-const saves: [&str; 5] = [
+const SAVES: [&str; 5] = [
 	"benchmark_civ3complete.SAV",
 	"rome_conquest.SAV",
 	"iroquois_culture.SAV",
@@ -328,12 +328,12 @@ fn advisor_calculations() {
 	let mut out = String::new();
 	// Each save in a session of its own: the headless interface takes in no
 	// unit that a load forgets, as the next load's would.
-	for save in saves {
+	for save in SAVES {
 		let mut s = Session::start();
 		let mut ui = Box::new(InterfaceState::new(&mut s.es));
 		std::fs::copy(repo.join("saves").join(save), folder.join("test.SAV")).unwrap();
 		let r = s.load(b"Saves\\RuleTest\\test.SAV");
-		assert_eq!(r, load::loaded, "{save} loads");
+		assert_eq!(r, load::LOADED, "{save} loads");
 		let me = s.ui.screen_player();
 		let main_screen = ui.main_screen.id;
 		ui.windows.part_mut::<MainScreen>(main_screen).screen_player = me;

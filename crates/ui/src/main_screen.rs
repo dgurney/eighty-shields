@@ -73,9 +73,9 @@ pub struct MapMessage {
 }
 
 impl MapMessage {
-	pub const size: u32 = 0x170;
+	pub const SIZE: u32 = 0x170;
 	/// The offset of its timer in it.
-	pub const timer_offset: u32 = 0x38;
+	pub const TIMER_OFFSET: u32 = 0x38;
 }
 
 /// The selected unit, in an object of its own (current_unit_holder_vtable,
@@ -125,8 +125,8 @@ pub struct CommandButton {
 /// the foreign one opened unless the summary was closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoticeAction {
-	summary_open_culture_advisor,
-	summary_open_foreign_advisor,
+	SummaryOpenCultureAdvisor,
+	SummaryOpenForeignAdvisor,
 }
 civ3_base::pointer_layout!(NoticeAction);
 
@@ -134,17 +134,17 @@ impl NoticeAction {
 	pub const fn address(self) -> u32 {
 		use civ3_base::symbols::functions;
 		match self {
-			NoticeAction::summary_open_culture_advisor => functions::summary_open_culture_advisor,
-			NoticeAction::summary_open_foreign_advisor => functions::summary_open_foreign_advisor,
+			NoticeAction::SummaryOpenCultureAdvisor => functions::SUMMARY_OPEN_CULTURE_ADVISOR,
+			NoticeAction::SummaryOpenForeignAdvisor => functions::SUMMARY_OPEN_FOREIGN_ADVISOR,
 		}
 	}
 
 	pub fn call(self, cx: &mut UiCx<'_>, closed: i32) {
 		match self {
-			NoticeAction::summary_open_culture_advisor => {
+			NoticeAction::SummaryOpenCultureAdvisor => {
 				crate::main::travelers_report::summary_open_culture_advisor(cx, closed)
 			}
-			NoticeAction::summary_open_foreign_advisor => {
+			NoticeAction::SummaryOpenForeignAdvisor => {
 				crate::main::travelers_report::summary_open_foreign_advisor(cx, closed)
 			}
 		}
@@ -386,32 +386,32 @@ impl MainGui {
 	// The command buttons' pictures: three rows (normal, under the mouse,
 	// pressed [C3X's]) of all 59 commands', from the orders' first; and the
 	// buttons' alpha.
-	pub const command_row: u32 = 59;
-	pub const command_images: u32 = 60;
-	pub const alpha_image: u32 = 0;
+	pub const COMMAND_ROW: u32 = 59;
+	pub const COMMAND_IMAGES: u32 = 60;
+	pub const ALPHA_IMAGE: u32 = 0;
 	// The other pictures that MainGui::load_art cuts, by their first index:
 	// the menu buttons' third column, the console's buttons, the x_cycle
 	// buttons (eight parts, each of the four pictures), the next turn's
 	// states and their alpha, the menu buttons' alpha and their first two
 	// columns, the boxes, the global warming's states and the player list's
 	// pieces.
-	pub const menu_third_images: u32 = 1;
-	pub const console_images: u32 = 4;
-	pub const cycle_images: u32 = 7;
-	pub const next_turn_images: u32 = 39;
-	pub const next_turn_alpha_images: u32 = 42;
-	pub const menu_alpha_images: u32 = 45;
-	pub const menu_first_images: u32 = 48;
-	pub const menu_second_images: u32 = 51;
-	pub const box_images: u32 = 54;
-	pub const global_warming_images: u32 = 237;
-	pub const player_list_images: u32 = 240;
+	pub const MENU_THIRD_IMAGES: u32 = 1;
+	pub const CONSOLE_IMAGES: u32 = 4;
+	pub const CYCLE_IMAGES: u32 = 7;
+	pub const NEXT_TURN_IMAGES: u32 = 39;
+	pub const NEXT_TURN_ALPHA_IMAGES: u32 = 42;
+	pub const MENU_ALPHA_IMAGES: u32 = 45;
+	pub const MENU_FIRST_IMAGES: u32 = 48;
+	pub const MENU_SECOND_IMAGES: u32 = 51;
+	pub const BOX_IMAGES: u32 = 54;
+	pub const GLOBAL_WARMING_IMAGES: u32 = 237;
+	pub const PLAYER_LIST_IMAGES: u32 = 240;
 	/// The buttons' indexes that MainGui::button_press takes past the
 	/// command buttons' (C3X's Main_GUI_Buttons), from the map's.
-	pub const first_button: i32 = 0x2a;
+	pub const FIRST_BUTTON: i32 = 0x2a;
 	/// The offsets of its two timers in it.
-	pub const timer_offset: u32 = 0x16c80;
-	pub const second_timer_offset: u32 = 0x16cb0;
+	pub const TIMER_OFFSET: u32 = 0x16c80;
+	pub const SECOND_TIMER_OFFSET: u32 = 0x16cb0;
 
 	/// A sprite of `images`, by its index.
 	pub fn image(&self, k: u32) -> SpriteRef {
@@ -621,14 +621,14 @@ pub struct MainScreen {
 
 impl MainScreen {
 	/// The mode that a selection leaves as it is.
-	pub const mode_7f00: i32 = 0x7f00;
+	pub const MODE_7F00: i32 = 0x7f00;
 	/// The offsets of its timers in it: a click's wait, a hold's and the
 	/// turn's.
-	pub const click_timer_offset: u32 = 0x4d88;
-	pub const hold_timer_offset: u32 = 0x4e24;
-	pub const turn_timer_offset: u32 = 0x2e164;
+	pub const CLICK_TIMER_OFFSET: u32 = 0x4d88;
+	pub const HOLD_TIMER_OFFSET: u32 = 0x4e24;
+	pub const TURN_TIMER_OFFSET: u32 = 0x2e164;
 	/// The offset of its first map message in it.
-	pub const map_messages_offset: u32 = 0x590;
+	pub const MAP_MESSAGES_OFFSET: u32 = 0x590;
 }
 
 impl WindowClass for CommandButton {
@@ -666,7 +666,7 @@ pub struct MenuUnitItem {
 }
 
 impl MenuUnitItem {
-	pub const size: u32 = 0xc;
+	pub const SIZE: u32 = 0xc;
 }
 
 /// `civ3::MenuUnitItems` (the global menu_unit_items), the menu's list of
@@ -927,19 +927,19 @@ mod tests {
 		let gui = cx.ui.main_gui();
 		let s = cx.ui.windows.part::<MainScreen>(screen);
 		let message = |k: u32| {
-			MainScreen::map_messages_offset + k * MapMessage::size + MapMessage::timer_offset
+			MainScreen::MAP_MESSAGES_OFFSET + k * MapMessage::SIZE + MapMessage::TIMER_OFFSET
 		};
 		let mut expected: Vec<(WindowId, u32, *const EngineTimer)> = vec![
-			(screen, MainScreen::click_timer_offset, &s.click_timer),
-			(screen, MainScreen::hold_timer_offset, &s.hold_timer),
-			(screen, MainScreen::turn_timer_offset, &s.turn_timer),
+			(screen, MainScreen::CLICK_TIMER_OFFSET, &s.click_timer),
+			(screen, MainScreen::HOLD_TIMER_OFFSET, &s.hold_timer),
+			(screen, MainScreen::TURN_TIMER_OFFSET, &s.turn_timer),
 			(screen, message(0), &s.map_messages[0].timer),
 			(screen, message(17), &s.map_messages[17].timer),
 			(screen, message(49), &s.map_messages[49].timer),
 		];
 		let g = cx.ui.windows.part::<MainGui>(gui);
-		expected.push((gui, MainGui::timer_offset, &g.timer));
-		expected.push((gui, MainGui::second_timer_offset, &g.second_timer));
+		expected.push((gui, MainGui::TIMER_OFFSET, &g.timer));
+		expected.push((gui, MainGui::SECOND_TIMER_OFFSET, &g.second_timer));
 		for (window, offset, timer) in expected {
 			let found = TimerAt::Window(window, offset)
 				.timer_mut(cx)

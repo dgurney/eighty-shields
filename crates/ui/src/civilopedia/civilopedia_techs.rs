@@ -3,7 +3,7 @@
 //! draws too.
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::literals::source::{str_ellipsis, str_pedia_icons, str_pedia_icons_missing_entry};
+use civ3_base::literals::source::{STR_ELLIPSIS, STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::snippets::text_param_string;
@@ -29,11 +29,11 @@ use crate::popup::error_message::error_message;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-const str_large: &[u8] = b"_LARGE";
-const str_name_link: &[u8] = b"$LINK<%s=%d>";
+const STR_LARGE: &[u8] = b"_LARGE";
+const STR_NAME_LINK: &[u8] = b"$LINK<%s=%d>";
 
 /// The tops of one to four advances' boxes, by how many they are.
-const advance_tops: [[i32; 4]; 5] = [
+const ADVANCE_TOPS: [[i32; 4]; 5] = [
 	[0; 4],
 	[0x1c8, 0, 0, 0],
 	[0x1ae, 0x1e2, 0, 0],
@@ -45,15 +45,15 @@ const advance_tops: [[i32; 4]; 5] = [
 /// none for the others'.
 fn row_label(kind: i32) -> u32 {
 	match kind {
-		CivilopediaEntry::bonus_resource
-		| CivilopediaEntry::luxury_resource
-		| CivilopediaEntry::strategic_resource => labels::resources,
-		CivilopediaEntry::government => labels::govts,
-		CivilopediaEntry::improvement => labels::city_imps,
-		CivilopediaEntry::worker_job => labels::actions,
-		CivilopediaEntry::unit => labels::units_section,
-		CivilopediaEntry::great_wonder => labels::gr_wonders,
-		CivilopediaEntry::small_wonder => labels::sm_wonders,
+		CivilopediaEntry::BONUS_RESOURCE
+		| CivilopediaEntry::LUXURY_RESOURCE
+		| CivilopediaEntry::STRATEGIC_RESOURCE => labels::RESOURCES,
+		CivilopediaEntry::GOVERNMENT => labels::GOVTS,
+		CivilopediaEntry::IMPROVEMENT => labels::CITY_IMPS,
+		CivilopediaEntry::WORKER_JOB => labels::ACTIONS,
+		CivilopediaEntry::UNIT => labels::UNITS_SECTION,
+		CivilopediaEntry::GREAT_WONDER => labels::GR_WONDERS,
+		CivilopediaEntry::SMALL_WONDER => labels::SM_WONDERS,
 		_ => 0,
 	}
 }
@@ -105,23 +105,23 @@ impl Entry {
 		while required < 4 && tech.prerequisites[required] != -1 {
 			required += 1;
 		}
-		let heading = page.font(cx, page::heading_font);
-		let requires = label(cx, labels::requires_heading);
+		let heading = page.font(cx, page::HEADING_FONT);
+		let requires = label(cx, labels::REQUIRES_HEADING);
 		page.text_in(cx, heading, requires.as_deref(), 0x33, 0xf3);
 		if required != 0 {
 			let box_ = the_civilopedia(cx).advance_boxes[(4 - required) * 2].0;
 			page.draw_sprite(cx, box_, 0x6e, 0x108);
 			for k in 0..required {
-				let at = the_civilopedia(cx).link(CivilopediaEntry::tech, tech.prerequisites[k]);
+				let at = the_civilopedia(cx).link(CivilopediaEntry::TECH, tech.prerequisites[k]);
 				if at != -1 {
-					page.link_at(cx, at, 0x7d, advance_tops[required][k] - 0x66, 3);
+					page.link_at(cx, at, 0x7d, ADVANCE_TOPS[required][k] - 0x66, 3);
 				}
 			}
 		}
 
 		// The techs it allows, the first run of them in its list: in the box
 		// of as many, or more than four as their names, each a link.
-		if let Some(text) = label(cx, labels::allows_heading) {
+		if let Some(text) = label(cx, labels::ALLOWS_HEADING) {
 			Surface::draw_text_right_with_font(
 				cx,
 				page.surface(),
@@ -133,11 +133,11 @@ impl Entry {
 			);
 		}
 		let mut techs = 0;
-		while kind_of(techs).is_some_and(|kind| kind != CivilopediaEntry::tech) {
+		while kind_of(techs).is_some_and(|kind| kind != CivilopediaEntry::TECH) {
 			techs += 1;
 		}
 		let mut count = 0;
-		while kind_of(techs + count) == Some(CivilopediaEntry::tech) {
+		while kind_of(techs + count) == Some(CivilopediaEntry::TECH) {
 			count += 1;
 		}
 		if count > 4 {
@@ -147,7 +147,7 @@ impl Entry {
 				cx.es.temp_str.chars[0] = 0;
 				let name = entry(cx, linked).name.view().to_vec();
 				let text = sprintf(
-					str_name_link,
+					STR_NAME_LINK,
 					&[Arg::Text(Some(&name)), Arg::Int(linked as u32)],
 				);
 				cx.es.temp_str.assign(&text);
@@ -160,19 +160,19 @@ impl Entry {
 			page.draw_sprite(cx, box_, 0x11a, 0x108);
 			for k in 0..count {
 				let linked = allowed[techs + k].0;
-				page.link_at(cx, linked, 0x16e, advance_tops[count][k] - 0x66, 4);
+				page.link_at(cx, linked, 0x16e, ADVANCE_TOPS[count][k] - 0x66, 4);
 			}
 		}
 		CivilopediaEntry::tech_draw_link(cx, place, 0xf5, 0x162, 5);
 
 		// The rest of what it allows: a row per run of a kind, three rows of
 		// four at a time, which the two scroll bars move.
-		let allows = label(cx, labels::allows_heading);
+		let allows = label(cx, labels::ALLOWS_HEADING);
 		page.text_in(cx, heading, allows.as_deref(), 0x33, 0x20e);
 		let mut only_techs = true;
 		let (mut rows, mut widest, mut run, mut last) = (0, 0, 0, -1);
 		for &(_, kind) in &allowed {
-			if kind == CivilopediaEntry::tech {
+			if kind == CivilopediaEntry::TECH {
 				continue;
 			}
 			only_techs = false;
@@ -202,7 +202,7 @@ impl Entry {
 		}
 		// A run longer than the columns shown goes on as the next row.
 		let mut n = 0;
-		while kind_of(n) == Some(CivilopediaEntry::tech) {
+		while kind_of(n) == Some(CivilopediaEntry::TECH) {
 			n += 1;
 		}
 		let mut y = 0x227;
@@ -262,7 +262,7 @@ impl Entry {
 			if required == -1 {
 				return;
 			}
-			allow_by(cx, place, CivilopediaEntry::tech, required);
+			allow_by(cx, place, CivilopediaEntry::TECH, required);
 		}
 	}
 
@@ -320,7 +320,7 @@ impl CivilopediaEntry {
 		let page = Page::new(cx);
 		let name = entry(cx, place).name.view().to_vec();
 		let set_font = |cx: &mut UiCx<'_>| {
-			let font = page.font(cx, page::heading_font);
+			let font = page.font(cx, page::HEADING_FONT);
 			let es = &*cx.es;
 			cx.ui
 				.windows
@@ -334,7 +334,7 @@ impl CivilopediaEntry {
 			loop {
 				cx.es.temp_str.assign(&name);
 				cx.es.temp_str.chars[keep] = 0;
-				cx.es.temp_str.append(str_ellipsis);
+				cx.es.temp_str.append(STR_ELLIPSIS);
 				let text = temp(cx);
 				if page.text_width(cx, &text) <= 0x82 || keep == 0 {
 					return text;
@@ -350,19 +350,19 @@ impl CivilopediaEntry {
 					.expect("a surface has its default font");
 				let top = (0x21
 					- cx.es.fonts[default].baseline_height
-					- page.baseline(cx, page::heading_font))
+					- page.baseline(cx, page::HEADING_FONT))
 					/ 2;
-				let heading = page.font(cx, page::heading_font);
+				let heading = page.font(cx, page::HEADING_FONT);
 				page.text_in(cx, heading, Some(&name), x + 0x25, top + y);
 				let cost = scenario::tech(cx.gs, record_at(cx, place)).cost;
-				page.format_number(cx, labels::cost, (cost as u32).wrapping_mul(10) as i32);
+				page.format_number(cx, labels::COST, (cost as u32).wrapping_mul(10) as i32);
 				let text = temp(cx);
-				let at = y + page.baseline(cx, page::heading_font) + top + 3;
+				let at = y + page.baseline(cx, page::HEADING_FONT) + top + 3;
 				page.text(cx, Some(&text), x + 0x25, at);
 			}
 			2 => {
-				let heading = page.font(cx, page::heading_font);
-				let at = (0x24 - page.baseline(cx, page::heading_font)) / 2 + y;
+				let heading = page.font(cx, page::HEADING_FONT);
+				let at = (0x24 - page.baseline(cx, page::HEADING_FONT)) / 2 + y;
 				page.text_in(cx, heading, Some(&name), x + 0x25, at);
 			}
 			3 => {
@@ -406,10 +406,10 @@ pub fn tech_picture(cx: &mut UiCx<'_>, tree: WindowId, tech: i32, sprite: Option
 	let mut surface = Surface::new(cx);
 	let key = scenario::tech(cx.gs, tech).civilopedia.view().to_vec();
 	cx.es.temp_str.assign(&key);
-	cx.es.temp_str.append(str_large);
+	cx.es.temp_str.append(STR_LARGE);
 	let resolve =
 		|cx: &mut UiCx<'_>, name: &[u8]| Scenario::resolve(&mut cx.rules(), name, true).to_vec();
-	let icons = resolve(cx, str_pedia_icons);
+	let icons = resolve(cx, STR_PEDIA_ICONS);
 	let section = temp(cx);
 	if !text_open(cx.es, Some(&icons), Some(&section)) {
 		let line = text_read_line(cx.es)
@@ -423,12 +423,12 @@ pub fn tech_picture(cx: &mut UiCx<'_>, tree: WindowId, tech: i32, sprite: Option
 		cx.es.sprites[sprite] = lent;
 		surface.release_surface(cx.es);
 	} else {
-		const none: u32 = 0xffffffff;
-		let icons = resolve(cx, str_pedia_icons);
-		text_param_string(cx.es, 0, &icons, none as i32, none as i32);
+		const NONE: u32 = 0xffffffff;
+		let icons = resolve(cx, STR_PEDIA_ICONS);
+		text_param_string(cx.es, 0, &icons, NONE as i32, NONE as i32);
 		let section = temp(cx);
-		text_param_string(cx.es, 1, &section, none as i32, none as i32);
-		error_message(cx, str_pedia_icons_missing_entry, 1);
+		text_param_string(cx.es, 1, &section, NONE as i32, NONE as i32);
+		error_message(cx, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
 	}
 	surface.destruct(cx);
 }

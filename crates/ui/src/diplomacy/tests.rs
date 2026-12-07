@@ -30,11 +30,11 @@ use crate::state::{InterfaceState, UiCx};
 
 /// The lists' lengths, as the start-up and the scenario's tables make them.
 fn list_count(cx: &UiCx<'_>, k: i32) -> usize {
-	const counts: [usize; 11] = [3, 32, 32, 2, 32, 0, 0, 2, 0, 0x200, 0x2000];
+	const COUNTS: [usize; 11] = [3, 32, 32, 2, 32, 0, 0, 2, 0, 0x200, 0x2000];
 	match k {
 		5 | 6 => cx.gs.scenario.resource_count as usize,
 		8 => cx.gs.scenario.tech_count as usize,
-		_ => counts[k as usize],
+		_ => COUNTS[k as usize],
 	}
 }
 
@@ -71,13 +71,13 @@ fn make_list(
 fn setup(cx: &mut UiCx<'_>, id: WindowId) {
 	let categories = make_list(cx, 11, "cat", false);
 	form_mut(cx, id).categories = categories;
-	const prefixes: [&str; 11] = [
+	const PREFIXES: [&str; 11] = [
 		"treaty", "ally", "embargo", "map", "contact", "", "", "gold", "", "", "",
 	];
 	for k in 0..11 {
 		let generated = matches!(k, 5 | 6 | 8 | 9 | 10);
 		let count = list_count(cx, k);
-		let list = make_list(cx, count, prefixes[k as usize], generated);
+		let list = make_list(cx, count, PREFIXES[k as usize], generated);
 		form_mut(cx, id).items[k as usize] = list;
 	}
 	DiplomacyForm::reset_form(cx, id);
@@ -263,7 +263,7 @@ fn with_save<T>(
 	let mut session = civ3_game::testing::load::Session::start();
 	assert_eq!(
 		session.load(b"Saves\\RuleTest\\test.SAV"),
-		civ3_game::save::load::loaded,
+		civ3_game::save::load::LOADED,
 		"{file}"
 	);
 	let (mut gs, mut es) = (session.gs, session.es);

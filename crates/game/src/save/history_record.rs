@@ -15,14 +15,14 @@ use crate::score::{History, HistoryTurn, HistoryTurnRef};
 use crate::state::GameState;
 
 // Game::flags: a game of victory points, whose turns have them.
-const point_games: u32 = 0x26000;
+const POINT_GAMES: u32 = 0x26000;
 // The record's header (its FOURCC, its count of turns and its players), and
 // each turn's (its turn, year and count).
-const history_header: u32 = 0xc;
-const turn_header: u32 = 0xc;
+const HISTORY_HEADER: u32 = 0xc;
+const TURN_HEADER: u32 = 0xc;
 
 fn point_game(gs: &GameState) -> bool {
-	gs.game.flags & point_games != 0
+	gs.game.flags & POINT_GAMES != 0
 }
 
 /// A turn's arrays' bytes, its count of dwords as the original shifts it.
@@ -40,7 +40,7 @@ fn arrays_mut(t: &mut HistoryTurn) -> [&mut Option<Vec<i32>>; 4] {
 
 fn new_turn() -> HistoryTurn {
 	HistoryTurn {
-		vtable: vtable!(history_turn_vtable),
+		vtable: vtable!(HISTORY_TURN_VTABLE),
 		next: None,
 		players: None,
 		power: None,
@@ -82,12 +82,12 @@ fn read_array(count: i32, array: &mut Option<Vec<i32>>, bytes: &[u8], at: &mut u
 /// counted without the original's wrap.
 fn whole_turn(bytes: &[u8], at: u32, points: bool) -> bool {
 	let at = u64::from(at);
-	let Some(header) = bytes.get(at as usize..(at + u64::from(turn_header)) as usize) else {
+	let Some(header) = bytes.get(at as usize..(at + u64::from(TURN_HEADER)) as usize) else {
 		return false;
 	};
 	let count = u64::from(load::<i32>(header, 8) as u32);
 	let arrays = if points { 5 } else { 4 };
-	at + u64::from(turn_header) + arrays * 4 * count <= bytes.len() as u64
+	at + u64::from(TURN_HEADER) + arrays * 4 * count <= bytes.len() as u64
 }
 
 impl History {
@@ -97,14 +97,14 @@ impl History {
 		store(bytes, 0, h.io.fourcc);
 		store(bytes, 4, h.turn_count);
 		store(bytes, 8, h.players);
-		let mut at = history_header;
+		let mut at = HISTORY_HEADER;
 		let points = point_game(gs);
 		for _ in 0..h.turn_count {
 			let turn = &h.turns[t.expect("a history shorter than its count of turns")];
 			store(bytes, at as usize, turn.turn);
 			store(bytes, at as usize + 4, turn.year);
 			store(bytes, at as usize + 8, turn.count);
-			at += turn_header;
+			at += TURN_HEADER;
 			for array in arrays(turn) {
 				write_array(turn, array, bytes, &mut at);
 			}
@@ -124,12 +124,12 @@ impl History {
 		// A record that the bytes the reader has cut short, where the
 		// original reads on past the file's view, is read as far as they
 		// hold whole turns, its count of turns then theirs, and fails (0).
-		if bytes.len() < history_header as usize {
+		if bytes.len() < HISTORY_HEADER as usize {
 			return 0;
 		}
 		h.turn_count = load(bytes, 4);
 		h.players = load(bytes, 8);
-		let mut at = history_header;
+		let mut at = HISTORY_HEADER;
 		for made in 0..h.turn_count {
 			if !whole_turn(bytes, at, points) {
 				h.turn_count = made;
@@ -150,7 +150,7 @@ impl History {
 			turn.turn = load(bytes, at as usize);
 			turn.year = load(bytes, at as usize + 4);
 			turn.count = load(bytes, at as usize + 8);
-			at += turn_header;
+			at += TURN_HEADER;
 			let count = turn.count;
 			for array in arrays_mut(turn) {
 				read_array(count, array, bytes, &mut at);
@@ -165,13 +165,13 @@ impl History {
 	/// The turns of the list, whatever the count of turns says.
 	pub fn record_size(gs: &mut GameState) -> u32 {
 		let h = &gs.history;
-		let mut n = history_header;
+		let mut n = HISTORY_HEADER;
 		let points = h.first.is_some() && point_game(gs);
 		let mut t = h.first;
 		while let Some(turn) = t {
 			let turn = &h.turns[turn];
 			let count = turn.count as u32;
-			n = n.wrapping_add(turn_header + (count << 4));
+			n = n.wrapping_add(TURN_HEADER + (count << 4));
 			if points {
 				n = n.wrapping_add(count.wrapping_mul(4));
 			}

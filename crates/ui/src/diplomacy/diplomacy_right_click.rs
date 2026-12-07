@@ -78,7 +78,7 @@ impl DiplomacyForm {
 				form(cx, id).first_theirs
 			};
 			let mut row = first + rows(cx, (y as u32).wrapping_sub(0xe4) as i32);
-			for k in 0..DiplomacyForm::category_count {
+			for k in 0..DiplomacyForm::CATEGORY_COUNT {
 				let f = form(cx, id);
 				let is_open = if ours {
 					f.our_open[k as usize]
@@ -90,11 +90,11 @@ impl DiplomacyForm {
 				}
 				if row == 0 {
 					if k < 3 {
-						open(cx, ui_literals::str_gcon_agreements);
-					} else if k == DiplomacyForm::strategic_resources {
-						open(cx, ui_literals::str_gcon_resources_strategic);
-					} else if k == DiplomacyForm::luxuries {
-						open(cx, ui_literals::str_gcon_resources_luxury);
+						open(cx, ui_literals::STR_GCON_AGREEMENTS);
+					} else if k == DiplomacyForm::STRATEGIC_RESOURCES {
+						open(cx, ui_literals::STR_GCON_RESOURCES_STRATEGIC);
+					} else if k == DiplomacyForm::LUXURIES {
+						open(cx, ui_literals::STR_GCON_RESOURCES_LUXURY);
 					}
 					return;
 				}
@@ -132,14 +132,14 @@ impl DiplomacyForm {
 					return;
 				};
 				if k < 3 {
-					open(cx, ui_literals::str_gcon_agreements);
-				} else if k == DiplomacyForm::strategic_resources
-					|| k == DiplomacyForm::luxuries
-					|| k == DiplomacyForm::technologies
+					open(cx, ui_literals::STR_GCON_AGREEMENTS);
+				} else if k == DiplomacyForm::STRATEGIC_RESOURCES
+					|| k == DiplomacyForm::LUXURIES
+					|| k == DiplomacyForm::TECHNOLOGIES
 				{
-					let kind = if k == DiplomacyForm::strategic_resources {
+					let kind = if k == DiplomacyForm::STRATEGIC_RESOURCES {
 						3
-					} else if k == DiplomacyForm::luxuries {
+					} else if k == DiplomacyForm::LUXURIES {
 						2
 					} else {
 						6
@@ -158,7 +158,7 @@ impl DiplomacyForm {
 		if region_map_at(&form(cx, id).boxes, x, y, &mut id_at, &mut detail) == -1 {
 			return;
 		}
-		if id_at != DiplomacyForm::table_box as u32 || !trading(cx) {
+		if id_at != DiplomacyForm::TABLE_BOX as u32 || !trading(cx) {
 			return;
 		}
 		let in_rows = (0x1cc..=0x21c).contains(&y);
@@ -190,7 +190,7 @@ impl DiplomacyForm {
 			return;
 		};
 		let item = list.nodes[offer].item;
-		if item[0] != DiplomacyForm::gold {
+		if item[0] != DiplomacyForm::GOLD {
 			return;
 		}
 		cx.es.temp_str.chars[0] = 0;
@@ -203,7 +203,7 @@ impl DiplomacyForm {
 			cx,
 			popup,
 			&script,
-			ui_literals::str_askgold,
+			ui_literals::STR_ASKGOLD,
 			6,
 			Some(&amount),
 			0x44,
@@ -244,7 +244,7 @@ impl DiplomacyForm {
 						cx,
 						popup,
 						&script,
-						literals::str_notenoughgold,
+						literals::STR_NOTENOUGHGOLD,
 						-1,
 						None,
 						flags,
@@ -264,7 +264,7 @@ impl DiplomacyForm {
 			// No amount: the offer is taken off the table, deleted.
 			let sub = offers(cx, id, side).nodes[offer].item[1];
 			let f = form_mut(cx, id);
-			if let Some(gold) = f.item_mut(DiplomacyForm::gold, sub) {
+			if let Some(gold) = f.item_mut(DiplomacyForm::GOLD, sub) {
 				gold.offered &= !(if theirs { 1 } else { 2 });
 			}
 			let counts = if theirs {
@@ -272,7 +272,7 @@ impl DiplomacyForm {
 			} else {
 				&mut f.our_counts
 			};
-			counts[DiplomacyForm::gold as usize] += 1;
+			counts[DiplomacyForm::GOLD as usize] += 1;
 			offers_mut(cx, id, side).remove(offer);
 		}
 		form_mut(cx, id).their_proposal = 0;

@@ -36,7 +36,7 @@ pub(crate) use rule_test;
 
 impl Front for HeadlessFront {
 	type Ui = Headless;
-	const app: bool = false;
+	const APP: bool = false;
 
 	fn registry() -> Vec<&'static TestEntry> {
 		[

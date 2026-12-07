@@ -81,7 +81,7 @@ pub struct ScrollBar {
 }
 
 impl ScrollBar {
-	pub const size: u32 = 0x13c0;
+	pub const SIZE: u32 = 0x13c0;
 }
 
 impl WindowClass for ScrollBar {

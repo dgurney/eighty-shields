@@ -41,16 +41,16 @@ impl Default for NoiseMap {
 }
 
 impl NoiseMap {
-	pub const columns: i32 = 128;
-	pub const rows: i32 = 64;
+	pub const COLUMNS: i32 = 128;
+	pub const ROWS: i32 = 64;
 
 	// NoiseMap::Flags
-	pub const wraps_x: u32 = 1 << 0;
-	pub const wraps_y: u32 = 1 << 1;
+	pub const WRAPS_X: u32 = 1 << 0;
+	pub const WRAPS_Y: u32 = 1 << 1;
 	/// at() scales its output to 0..99 instead of 0..255.
-	pub const percent: u32 = 1 << 2;
+	pub const PERCENT: u32 = 1 << 2;
 	/// The top and bottom rows zero (water poles).
-	pub const low_poles: u32 = 1 << 3;
+	pub const LOW_POLES: u32 = 1 << 3;
 	/// carve() also cuts a second seam at x = 64.
-	pub const two_seams: u32 = 1 << 4;
+	pub const TWO_SEAMS: u32 = 1 << 4;
 }

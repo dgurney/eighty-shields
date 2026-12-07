@@ -6,7 +6,7 @@
 //! line, Escape the last item, Up and Down move the line, a click the item
 //! under the mouse) until a pick sets main_menu_choice.
 
-use civ3_base::literals::source::str_mouseoverleft;
+use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::TextReader;
@@ -26,13 +26,13 @@ use crate::screens::screen_fit::screen_fit_at_menu;
 use crate::state::{InterfaceState, UiCx};
 use crate::windows::Part;
 
-const items: i32 = 11;
-const spacing: i32 = 0x2a;
-const none: u32 = 0xffffffff;
+const ITEMS: i32 = 11;
+const SPACING: i32 = 0x2a;
+const NONE: u32 = 0xffffffff;
 /// The sound a pick plays.
-const pick_sound: u32 = 0x1e;
+const PICK_SOUND: u32 = 0x1e;
 /// The sound of a click that highlights an item.
-const highlight_sound: u32 = 0x1b;
+const HIGHLIGHT_SOUND: u32 = 0x1b;
 
 /// The items' column: its left and the first item's top, on a screen of
 /// any size centred as on the title's 1024 by 768.
@@ -56,7 +56,7 @@ fn shown(gs: &GameState, k: i32) -> bool {
 
 /// Item `k`'s label, none where the labels have none.
 fn item_text(gs: &GameState, es: &EngineState, k: i32) -> Option<Vec<u8>> {
-	civ3_game::state::labels::get(gs, es, labels::main_menu_items + k as u32 * 4)
+	civ3_game::state::labels::get(gs, es, labels::MAIN_MENU_ITEMS + k as u32 * 4)
 		.map(<[u8]>::to_vec)
 }
 
@@ -81,13 +81,13 @@ pub fn shown_items(gs: &GameState, es: &EngineState, ui: &InterfaceState) -> Vec
 		.get(ui.main_screen.id)
 		.and_then(|object| MainScreen::of(&object.class))
 		.map_or(-1, |screen| screen.main_menu_line);
-	(0..items)
+	(0..ITEMS)
 		.filter(|&k| shown(gs, k))
 		.filter_map(|k| {
 			Some(ShownItem {
 				label: item_text(gs, es, k)?,
 				x: at.left + 0x20,
-				y: at.top + k * spacing + button / 2,
+				y: at.top + k * SPACING + button / 2,
 				highlighted: k == line,
 			})
 		})
@@ -103,7 +103,7 @@ fn screen_surface(cx: &UiCx<'_>) -> SurfaceAt {
 fn under_mouse(cx: &UiCx<'_>, at: Place, k: i32, width: i32) -> bool {
 	let screen = cx.ui.windows.part::<MainScreen>(cx.ui.main_screen.id);
 	let (x, y) = (screen.mouse_x, screen.mouse_y);
-	let top = (at.top as u32).wrapping_add((k as u32).wrapping_mul(spacing as u32)) as i32;
+	let top = (at.top as u32).wrapping_add((k as u32).wrapping_mul(SPACING as u32)) as i32;
 	let button = cx.es.sprites[cx.ui.title_button_sprites[0]].height;
 	x >= at.left
 		&& x < (width as u32)
@@ -118,7 +118,7 @@ fn under_mouse(cx: &UiCx<'_>, at: Place, k: i32, width: i32) -> bool {
 
 /// The item under the mouse, or -1 for none: the first of the items shown.
 fn item_under_mouse(cx: &mut UiCx<'_>, at: Place) -> i32 {
-	for k in 0..items {
+	for k in 0..ITEMS {
 		if !shown(cx.gs, k) {
 			continue;
 		}
@@ -161,7 +161,7 @@ pub fn main_menu_click(cx: &mut UiCx<'_>, _x: i32, _y: i32) {
 		return;
 	}
 	cx.ui.windows.part_mut::<MainScreen>(screen).main_menu_line = item;
-	sound(cx, highlight_sound);
+	sound(cx, HIGHLIGHT_SOUND);
 	main_menu_draw(cx);
 }
 
@@ -186,7 +186,7 @@ pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 		let now = item_under_mouse(cx, at);
 		if now != hovered {
 			if feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverleft.get());
+				feedback_play(STR_MOUSEOVERLEFT.get());
 			}
 			main_menu_draw(cx);
 			hovered = now;
@@ -201,7 +201,7 @@ pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 /// The items' text style and font set on the main screen's surface, as the
 /// menu's choice starts with them.
 pub fn main_menu_style(cx: &mut UiCx<'_>) {
-	style(cx, 0x80007fff, none, 2, 2);
+	style(cx, 0x80007fff, NONE, 2, 2);
 	let f = font(cx, 0x12, 0);
 	let es: &civ3_engine::state::EngineState = cx.es;
 	cx.ui
@@ -220,7 +220,7 @@ pub fn main_menu_pick(cx: &mut UiCx<'_>, item: i32) -> u32 {
 		let at = place(cx.gs);
 		let mut hit = -1;
 		let mut k = 0;
-		while k < items && hit == -1 {
+		while k < ITEMS && hit == -1 {
 			if shown(cx.gs, k) {
 				let text = item_text(cx.gs, cx.es, k);
 				let surface = screen_surface(cx);
@@ -233,11 +233,11 @@ pub fn main_menu_pick(cx: &mut UiCx<'_>, item: i32) -> u32 {
 			k += 1;
 		}
 		if hit == -1 {
-			return none;
+			return NONE;
 		}
 	}
 	main_menu_draw(cx);
-	sound(cx, pick_sound)
+	sound(cx, PICK_SOUND)
 }
 
 /// The title drawn again with the menu: the title's background, the
@@ -264,12 +264,12 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 		((height - title_height) / 2) as u32,
 		None,
 	);
-	style(cx, 0x80007fff, none, 2, 2);
+	style(cx, 0x80007fff, NONE, 2, 2);
 
 	// "<version> - <remark>", or the version alone, plus the remaster
 	// suffix outside deterministic mode.
 	draw_version_line(cx, surface);
-	style(cx, 0x80007fff, none, 2, 2);
+	style(cx, 0x80007fff, NONE, 2, 2);
 
 	// The original (0x0054f01c) takes a quarter of the screen's width,
 	// which on its only title screen, 1024 wide, is a quarter of the
@@ -279,10 +279,10 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 	let x = (cx.gs.scenario.screen_width - 0x400) / 2 + 0x400 / 4;
 	let mut y = (cx.gs.scenario.screen_height - title_height) / 2 + 0x2c3;
 	for line in [
-		labels::copyright_1,
-		labels::copyright_2,
-		labels::copyright_3,
-		labels::copyright_4,
+		labels::COPYRIGHT_1,
+		labels::COPYRIGHT_2,
+		labels::COPYRIGHT_3,
+		labels::COPYRIGHT_4,
 	] {
 		let f = font(cx, 0xa, 0);
 		let text = civ3_game::state::labels::get(cx.gs, cx.es, line)
@@ -290,7 +290,7 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 			.to_vec();
 		y = Surface::draw_text_lines(cx, surface, f, &text, x, y, 0x400) as i32;
 	}
-	style(cx, 0x80000000, none, 2, 2);
+	style(cx, 0x80000000, NONE, 2, 2);
 
 	// The items: lit (the button's second state) under the mouse, marked
 	// (its third) on the highlighted line.
@@ -299,13 +299,13 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 		.windows
 		.part::<MainScreen>(cx.ui.main_screen.id)
 		.main_menu_line;
-	for k in 0..items {
+	for k in 0..ITEMS {
 		if !shown(cx.gs, k) {
 			continue;
 		}
 		let text = item_text(cx.gs, cx.es, k);
 		let w = Surface::text_width(cx, surface, text.as_deref()) as i32;
-		let top = (at.top as u32).wrapping_add((k as u32).wrapping_mul(spacing as u32)) as i32;
+		let top = (at.top as u32).wrapping_add((k as u32).wrapping_mul(SPACING as u32)) as i32;
 		let state = if under_mouse(cx, at, k, w) {
 			1
 		} else if line == k {

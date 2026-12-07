@@ -250,13 +250,13 @@ impl Animation {
 	// The kinds of animation, by C3X's AnimationType, of those the code
 	// plays.
 	/// C3X's AT_DEFAULT
-	pub const idle: i32 = 1;
+	pub const IDLE: i32 = 1;
 	/// AT_ATTACK1
-	pub const attack: i32 = 3;
+	pub const ATTACK: i32 = 3;
 	/// AT_DEATH
-	pub const death: i32 = 6;
+	pub const DEATH: i32 = 6;
 	/// AT_FORTIFY
-	pub const fortify: i32 = 7;
+	pub const FORTIFY: i32 = 7;
 
 	/// Its art: the unit type's.
 	pub fn art(&self) -> Option<UnitTypeArtRef> {

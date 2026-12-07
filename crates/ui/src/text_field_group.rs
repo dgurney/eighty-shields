@@ -36,7 +36,7 @@ pub struct TextFieldGroupState {
 }
 
 impl TextFieldGroupState {
-	pub const count: u32 = 10;
+	pub const COUNT: u32 = 10;
 
 	/// The state of the window `id`, which holds one: a text field group's,
 	/// or the popups' choices'.

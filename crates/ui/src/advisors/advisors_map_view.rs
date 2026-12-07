@@ -100,7 +100,7 @@ impl MapView {
 /// RGB555, the top bit set. The original asks jgl's IsRGB565 (slot 0xb4)
 /// for each pixel's, and for the edge's white and black, which answers 0
 /// (jgl's surface format).
-const terrain_colors: [u32; 14] = [
+const TERRAIN_COLORS: [u32; 14] = [
 	0x80007bd7, 0x80006aaa, 0x80004646, 0x80006fbd, 0x800030c2, 0x80001986, 0x80006739, 0x800025e6,
 	0x80000d60, 0x800031eb, 0x80003401, 0x80001295, 0x80000e11, 0x8000012b,
 ];
@@ -176,7 +176,7 @@ pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i
 					let t = map.tile(cx.gs, index as i32);
 					let terrain = cx.gs.tiles[t].terrain_type() as u32;
 					if terrain < 14 {
-						terrain_colors[terrain as usize]
+						TERRAIN_COLORS[terrain as usize]
 					} else {
 						color_from_rgb(0, 0, 0)
 					}

@@ -61,7 +61,7 @@ impl Default for AdvisorWords {
 }
 
 impl AdvisorWords {
-	pub const size: u32 = 0x720;
+	pub const SIZE: u32 = 0x720;
 
 	/// The text a word is said into, by its place in the advisors' words.
 	pub fn text(&self, at: WordAt) -> &FixedString<0x100> {

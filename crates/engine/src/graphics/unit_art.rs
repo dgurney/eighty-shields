@@ -21,29 +21,29 @@ use crate::list_template::{ListNode, ListNodeRef};
 use crate::state::EngineState;
 use crate::unit_art::{ArtPaths, UnitArt};
 
-const float_0_001: f32 = f32::from_bits(0x3a83_126f);
-const str_amb: &[u8] = b"amb";
-const str_animation_not_found: &[u8] = b" Animation File not Found\n";
-const str_ini_animations: &[u8] = b"Animations";
-const str_ini_fast_speed: &[u8] = b"Fast Speed";
-const str_ini_normal_speed: &[u8] = b"Normal Speed";
-const str_ini_palette: &[u8] = b"PALETTE";
-const str_ini_palette_section: &[u8] = b"Palette";
-const str_ini_show_attack_once: &[u8] = b"ShowAttackAnimOnce";
-const str_ini_show_drop: &[u8] = b"ShowDrop";
-const str_ini_show_launch: &[u8] = b"ShowLaunch";
-const str_ini_sound_effects: &[u8] = b"Sound Effects";
-const str_ini_speed: &[u8] = b"Speed";
-const str_ini_timing: &[u8] = b"Timing";
-const str_ini_version: &[u8] = b"VERSION";
-const str_ini_version_section: &[u8] = b"Version";
+const FLOAT_0_001: f32 = f32::from_bits(0x3a83_126f);
+const STR_AMB: &[u8] = b"amb";
+const STR_ANIMATION_NOT_FOUND: &[u8] = b" Animation File not Found\n";
+const STR_INI_ANIMATIONS: &[u8] = b"Animations";
+const STR_INI_FAST_SPEED: &[u8] = b"Fast Speed";
+const STR_INI_NORMAL_SPEED: &[u8] = b"Normal Speed";
+const STR_INI_PALETTE: &[u8] = b"PALETTE";
+const STR_INI_PALETTE_SECTION: &[u8] = b"Palette";
+const STR_INI_SHOW_ATTACK_ONCE: &[u8] = b"ShowAttackAnimOnce";
+const STR_INI_SHOW_DROP: &[u8] = b"ShowDrop";
+const STR_INI_SHOW_LAUNCH: &[u8] = b"ShowLaunch";
+const STR_INI_SOUND_EFFECTS: &[u8] = b"Sound Effects";
+const STR_INI_SPEED: &[u8] = b"Speed";
+const STR_INI_TIMING: &[u8] = b"Timing";
+const STR_INI_VERSION: &[u8] = b"VERSION";
+const STR_INI_VERSION_SECTION: &[u8] = b"Version";
 
 impl AnimationInfo {
 	/// The animations' info's constructor (0x00405c10) of `art`: its
 	/// base's, its vtable, no path or palette, its 0xc -1 and the rest 0.
 	pub fn construct(art: &mut UnitTypeArt) {
-		art.vtable = civ3_base::vtable!(animation_info_base_vtable);
-		art.vtable = civ3_base::vtable!(animation_info_vtable);
+		art.vtable = civ3_base::vtable!(ANIMATION_INFO_BASE_VTABLE);
+		art.vtable = civ3_base::vtable!(ANIMATION_INFO_VTABLE);
 		art.width = 0;
 		art.height = 0;
 		art.trimmed_width = 0;
@@ -63,15 +63,15 @@ impl UnitTypeArt {
 	pub fn new() -> Self {
 		let mut art = Self::default();
 		AnimationInfo::construct(&mut art);
-		let flcs = civ3_base::vtable!(unit_art_flcs_vtable);
+		let flcs = civ3_base::vtable!(UNIT_ART_FLCS_VTABLE);
 		art.flcs = list(flcs);
 		art.flcs2 = list(flcs);
 		art.loaded = list(flcs);
 		art.loaded2 = list(flcs);
-		art.sounds = list(civ3_base::vtable!(unit_art_sounds_vtable));
-		art.frame_lengths = list(civ3_base::vtable!(unit_art_lengths_vtable));
-		art.frame_counts = list(civ3_base::vtable!(unit_art_counts_vtable));
-		art.vtable = civ3_base::vtable!(unit_type_art_vtable);
+		art.sounds = list(civ3_base::vtable!(UNIT_ART_SOUNDS_VTABLE));
+		art.frame_lengths = list(civ3_base::vtable!(UNIT_ART_LENGTHS_VTABLE));
+		art.frame_counts = list(civ3_base::vtable!(UNIT_ART_COUNTS_VTABLE));
+		art.vtable = civ3_base::vtable!(UNIT_TYPE_ART_VTABLE);
 		for k in 0..19 {
 			art.sound_paths[k] = None;
 		}
@@ -104,7 +104,7 @@ impl UnitTypeArt {
 	/// (0x00404506) for an INI without VERSION; this reads it as the empty
 	/// list it is.
 	pub fn destruct(es: &mut EngineState, art: UnitTypeArtRef) {
-		es.unit_type_arts[art].vtable = civ3_base::vtable!(unit_type_art_vtable);
+		es.unit_type_arts[art].vtable = civ3_base::vtable!(UNIT_TYPE_ART_VTABLE);
 		let mut k = 0;
 		while k < es.unit_type_arts[art].loaded.count {
 			let a = &es.unit_type_arts[art];
@@ -187,7 +187,7 @@ impl UnitTypeArt {
 			a.flcs.push_dword(None);
 			a.flcs2.push_dword(None);
 			civ3_core::process::debug_output(civ3_base::text::until_nul(path));
-			civ3_core::process::debug_output(str_animation_not_found);
+			civ3_core::process::debug_output(STR_ANIMATION_NOT_FOUND);
 			return 0x16;
 		}
 		let frames = Flc::header_of(es, flc).frames_per_direction;
@@ -265,7 +265,7 @@ impl UnitTypeArt {
 		};
 		let mut file = IniFile::new(&resolved);
 		es.unit_type_arts[art].path = Some(resolved.clone());
-		let none = civ3_base::literals::source::str_none;
+		let none = civ3_base::literals::source::STR_NONE;
 		let text =
 			|es: &mut EngineState, file: &mut IniFile, value: &mut FixedString<100>, key: &[u8]| {
 				file.read_string(es, key, value.data_mut(), none);
@@ -275,16 +275,16 @@ impl UnitTypeArt {
 			file.read_int(es, key, &mut out, fallback);
 			out
 		};
-		file.set_section(str_ini_speed);
-		let n = number(es, &mut file, str_ini_normal_speed, 100);
+		file.set_section(STR_INI_SPEED);
+		let n = number(es, &mut file, STR_INI_NORMAL_SPEED, 100);
 		es.unit_type_arts[art].normal_speed = n;
-		let n = number(es, &mut file, str_ini_fast_speed, 150);
+		let n = number(es, &mut file, STR_INI_FAST_SPEED, 150);
 		es.unit_type_arts[art].fast_speed = n;
-		file.set_section(str_ini_version_section);
-		let n = number(es, &mut file, str_ini_version, 0);
+		file.set_section(STR_INI_VERSION_SECTION);
+		let n = number(es, &mut file, STR_INI_VERSION, 0);
 		es.unit_type_arts[art].version = n;
-		file.set_section(str_ini_palette_section);
-		text(es, &mut file, &mut value, str_ini_palette);
+		file.set_section(STR_INI_PALETTE_SECTION);
+		text(es, &mut file, &mut value, STR_INI_PALETTE);
 		if value.is_empty() {
 			es.unit_type_arts[art].palette_path.assign(value.view());
 		} else {
@@ -293,14 +293,14 @@ impl UnitTypeArt {
 			let found = resolve(paths, es, folder.view());
 			es.unit_type_arts[art].palette_path.assign(&found);
 		}
-		file.set_section(str_ini_animations);
-		let n = number(es, &mut file, str_ini_show_launch, 1);
+		file.set_section(STR_INI_ANIMATIONS);
+		let n = number(es, &mut file, STR_INI_SHOW_LAUNCH, 1);
 		es.unit_type_arts[art].show_launch = n;
-		let n = number(es, &mut file, str_ini_show_drop, 1);
+		let n = number(es, &mut file, STR_INI_SHOW_DROP, 1);
 		es.unit_type_arts[art].show_drop = n;
-		let n = number(es, &mut file, str_ini_show_attack_once, 0);
+		let n = number(es, &mut file, STR_INI_SHOW_ATTACK_ONCE, 0);
 		es.unit_type_arts[art].show_attack_once = n;
-		let mut names: UnitArtNames = list(civ3_base::vtable!(unit_art_names_vtable));
+		let mut names: UnitArtNames = list(civ3_base::vtable!(UNIT_ART_NAMES_VTABLE));
 		let kind_name = |es: &EngineState, k: usize| es.animation_kind_names[k].get();
 		for k in 0..19 {
 			text(es, &mut file, &mut value, kind_name(es, k));
@@ -344,7 +344,7 @@ impl UnitTypeArt {
 				*name = None;
 			}
 		}
-		file.set_section(str_ini_timing);
+		file.set_section(STR_INI_TIMING);
 		for k in 0..19 {
 			file.read_float(es, kind_name(es, k), &mut seconds, 0x3f00_0000);
 			let a = &es.unit_type_arts[art];
@@ -371,7 +371,7 @@ impl UnitTypeArt {
 				.frame_lengths
 				.push_dword(seconds_of(ms));
 		}
-		file.set_section(str_ini_sound_effects);
+		file.set_section(STR_INI_SOUND_EFFECTS);
 		for k in 0..19 {
 			text(es, &mut file, &mut value, kind_name(es, k));
 			in_folder(&mut folder, &value);
@@ -379,7 +379,7 @@ impl UnitTypeArt {
 				es.unit_type_arts[art].sounds.push_dword(None);
 				continue;
 			}
-			if value.view().windows(str_amb.len()).any(|w| w == str_amb) {
+			if value.view().windows(STR_AMB.len()).any(|w| w == STR_AMB) {
 				let sound_path = resolve(paths, es, folder.view());
 				let a = &mut es.unit_type_arts[art];
 				if a.sound_paths[k].is_some() {
@@ -410,7 +410,7 @@ impl UnitTypeArt {
 /// The seconds of a frame of `ms` milliseconds: by 0.001, in doubles,
 /// stored as a float.
 fn seconds_of(ms: u32) -> F32 {
-	F32::new((f64::from(ms) * f64::from(float_0_001)) as f32)
+	F32::new((f64::from(ms) * f64::from(FLOAT_0_001)) as f32)
 }
 
 /// The art's loaded second FLC `k`, none where its list has none: nothing
@@ -541,7 +541,7 @@ impl UnitArt {
 		let released = make_head(es);
 		let loaded = make_head(es);
 		Self {
-			vtable: civ3_base::vtable!(unit_art_vtable),
+			vtable: civ3_base::vtable!(UNIT_ART_VTABLE),
 			released_allocator: 0,
 			released: Some(released),
 			released_count: 0,
@@ -655,11 +655,11 @@ mod tests {
 	#[test]
 	fn constructed() {
 		let art = UnitTypeArt::new();
-		assert_eq!(art.vtable, civ3_base::vtable!(unit_type_art_vtable));
+		assert_eq!(art.vtable, civ3_base::vtable!(UNIT_TYPE_ART_VTABLE));
 		assert_eq!((art.unknown_0c, art.show_launch, art.show_drop), (-1, 1, 1));
 		assert_eq!(
 			art.sounds.vtable,
-			civ3_base::vtable!(unit_art_sounds_vtable)
+			civ3_base::vtable!(UNIT_ART_SOUNDS_VTABLE)
 		);
 		let mut es = Box::new(EngineState::new());
 		es.unit_art = UnitArt::new(&mut es);
@@ -672,7 +672,7 @@ mod tests {
 		erase_all(&mut es, head, &mut size);
 		assert_eq!(size, 0);
 		assert_eq!(es.unit_art_nodes[head].next, Some(head));
-		assert_eq!(float_0_001.to_bits(), 0.001f32.to_bits());
+		assert_eq!(FLOAT_0_001.to_bits(), 0.001f32.to_bits());
 	}
 
 	#[test]

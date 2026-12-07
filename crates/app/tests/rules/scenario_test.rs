@@ -45,7 +45,7 @@ fn test_ranking_scroll(h: &mut Harness) {
 	let bar = h.ui.windows.part::<VictoryStatus>(screen).scroll_bar.id;
 	{
 		let b = h.ui.windows.part::<ScrollBar>(bar);
-		let fits = b.minimum == 0 && b.maximum == listed - VictoryStatus::ranking_rows;
+		let fits = b.minimum == 0 && b.maximum == listed - VictoryStatus::RANKING_ROWS;
 		h.require(
 			fits,
 			"The scroll range fits the rows beyond the first screen",
@@ -178,7 +178,7 @@ fn test_civilopedia_terrain_defence(h: &mut Harness) {
 		rules.set(
 			h,
 			|gs| {
-				&mut gs.scenario.terrains.as_mut().unwrap()[Terrain::grassland as usize]
+				&mut gs.scenario.terrains.as_mut().unwrap()[Terrain::GRASSLAND as usize]
 					.defence_bonus
 			},
 			defence,

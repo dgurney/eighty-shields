@@ -2,7 +2,7 @@
 
 use crate::city::city_culture::opinion;
 use crate::city::{Citizen, CitizenRef, City, CityRef, nation_of};
-use civ3_base::literals::source::float_1;
+use civ3_base::literals::source::FLOAT_1;
 
 use crate::state::{Cx, GameState, player, scenario};
 
@@ -22,7 +22,7 @@ pub(crate) fn count_if(gs: &GameState, city: CityRef, counts: impl Fn(&Citizen) 
 	n
 }
 
-const percent: i32 = 100;
+const PERCENT: i32 = 100;
 
 fn culture_total(gs: &GameState, p: i32) -> i32 {
 	player(gs, p as u32).culture.total
@@ -85,7 +85,7 @@ impl Citizen {
 				let modifier =
 					scenario::record(&own_gov.relations, player(gs, p as u32).government)
 						.resistance_modifier;
-				resists = draw(gs, percent) < modifier + chance;
+				resists = draw(gs, PERCENT) < modifier + chance;
 			}
 		}
 		Citizen::set_resisting(cx, citizen, resists);
@@ -119,7 +119,7 @@ impl Citizen {
 			return false;
 		}
 		let gov = player(gs, owner as u32).government;
-		if draw(gs, percent) >= scenario::government(gs, gov).assimilation {
+		if draw(gs, PERCENT) >= scenario::government(gs, gov).assimilation {
 			return false;
 		}
 		let turn = gs.game.turn;
@@ -194,7 +194,7 @@ impl City {
 		let nationals = count_if(gs, city, |z| z.race == race);
 		let all = count_if(gs, city, |_| true);
 		if all <= 0 {
-			return f64::from(float_1);
+			return f64::from(FLOAT_1);
 		}
 		f64::from(nationals) / f64::from(all)
 	}

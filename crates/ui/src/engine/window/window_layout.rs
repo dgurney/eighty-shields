@@ -51,7 +51,7 @@ impl Window {
 		let mut frame = true;
 		if client != 0 {
 			let window = cx.ui.windows.window_mut(id);
-			if window.style & Window::child == 0 {
+			if window.style & Window::CHILD == 0 {
 				window.area_right = (window.area_left as u32 + width as u32) as i32;
 				window.area_bottom = (window.area_top as u32 + height as u32) as i32;
 				frame = false;

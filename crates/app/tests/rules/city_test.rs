@@ -14,7 +14,7 @@ use civ3_ui::main_screen::MainScreen;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
-const seed: u32 = 0x1357_9bdf;
+const SEED: u32 = 0x1357_9bdf;
 
 fn named(gs: &GameState, c: CityRef, name: &str) -> bool {
 	gs.cities[c].name.view() == name.as_bytes()
@@ -59,20 +59,20 @@ fn test_starvation(h: &mut Harness) {
 				continue;
 			};
 			city_toggle_tile(&mut h.ui_cx(), city, i32::from(tile));
-			let surplus = h.gs.cities[city].yields[City::food_surplus as usize];
+			let surplus = h.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 			if surplus < 0 && stored + surplus <= 0 {
 				break;
 			}
 		}
-		let surplus = h.gs.cities[city].yields[City::food_surplus as usize];
+		let surplus = h.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 		let loses_citizen = stored + surplus < 0;
 		h.require(
 			surplus < 0 && stored + surplus <= 0,
 			"Working fewer tiles depletes the stored food",
 		);
 		let size = h.gs.cities[city].population.size;
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		// Growth adds this turn's surplus before testing for starvation
 		// (city_grow, 0x004b2030).
 		City::grow(&mut h.cx(), city);
@@ -137,16 +137,16 @@ fn test_colony_orders(h: &mut Harness) {
 		let worker = worker.unwrap();
 		// The main screen sets a colony route to another tile (0x004e3100).
 		let main = h.ui.main_screen.id;
-		MainScreen::unit_target(&mut h.ui_cx(), main, worker, to_x, to_y, Unit::colony);
+		MainScreen::unit_target(&mut h.ui_cx(), main, worker, to_x, to_y, Unit::COLONY);
 		h.require(
-			h.gs.units[worker].state == Unit::colony,
+			h.gs.units[worker].state == Unit::COLONY,
 			"The second worker has the colony route order",
 		);
 		if blocked {
 			Unit::build_colony(&mut h.cx(), builder);
 		}
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
 		Unit::colony_turn(&mut h.cx(), worker);
 		let w = &h.gs.units[worker];
 		let r = Record::new()

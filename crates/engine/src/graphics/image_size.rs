@@ -7,16 +7,16 @@ use crate::files::MappedFile;
 use crate::pcx::PcxHeader;
 use crate::state::EngineState;
 
-const str_pcf: &[u8] = b".pcf";
-const str_pcg: &[u8] = b".pcg";
+const STR_PCF: &[u8] = b".pcf";
+const STR_PCG: &[u8] = b".pcg";
 
 /// The language's extension for a name without one: German (1) and French
 /// (2) art have their own; the others PCX's.
 fn extension(es: &EngineState) -> &'static [u8] {
 	match es.language {
-		1 => str_pcf,
-		2 => str_pcg,
-		_ => civ3_base::literals::source::str_pcx,
+		1 => STR_PCF,
+		2 => STR_PCG,
+		_ => civ3_base::literals::source::STR_PCX,
 	}
 }
 
@@ -41,18 +41,18 @@ pub fn pcx_image_size(es: &mut EngineState, path: &[u8], width: &mut u32, height
 		let Some(view) = file.open(
 			&mut es.search_paths,
 			until_nul(&name),
-			MappedFile::sequential,
+			MappedFile::SEQUENTIAL,
 		) else {
 			break 'size 6;
 		};
-		let magic = crate::source_literals::pcx_magic;
+		let magic = crate::source_literals::PCX_MAGIC;
 		let data = if view.get(..magic.len()) == Some(magic) {
 			view.get(magic.len() + 1..).unwrap_or_default()
 		} else {
 			&view[..]
 		};
 		let header = PcxHeader::read(data);
-		if header.manufacturer != PcxHeader::zsoft || header.encoding != PcxHeader::rle {
+		if header.manufacturer != PcxHeader::ZSOFT || header.encoding != PcxHeader::RLE {
 			break 'size 3;
 		}
 		*width = u32::from(header.xmax) - u32::from(header.xmin) + 1;

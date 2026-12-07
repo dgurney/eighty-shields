@@ -74,20 +74,20 @@ fn test_legacy_terrains(h: &mut Harness) {
 		("ptw", &br"C:\Civ3\civ3PTW\civ3X.bix"[..]),
 	];
 	let indices = [
-		Terrain::desert,
-		Terrain::flood_plain,
-		Terrain::jungle,
-		Terrain::marsh,
-		Terrain::volcano,
-		Terrain::coast,
-		Terrain::ocean,
+		Terrain::DESERT,
+		Terrain::FLOOD_PLAIN,
+		Terrain::JUNGLE,
+		Terrain::MARSH,
+		Terrain::VOLCANO,
+		Terrain::COAST,
+		Terrain::OCEAN,
 	];
 	for (name, path) in files {
 		let r = Scenario::reload(&mut h.cx(), path, &mask);
 		h.require(r == 0, "The original rules file can be read");
 		let s = &h.gs.scenario;
 		h.require(
-			s.terrain_count == Terrain::count as i32 && s.old_format != 0,
+			s.terrain_count == Terrain::COUNT as i32 && s.old_format != 0,
 			"Twelve legacy records expand to fourteen",
 		);
 		for index in indices {
@@ -140,11 +140,11 @@ fn test_legacy_unit_actions(h: &mut Harness) {
 		);
 		let t = scenario::unit_type(&h.gs, index);
 		let rec = Record::new()
-			.hex("orders", t.actions[UnitType::orders as usize])
-			.hex("special", t.actions[UnitType::special_actions as usize])
-			.hex("worker", t.actions[UnitType::worker_actions as usize])
-			.hex("air", t.actions[UnitType::air_missions as usize])
-			.hex("mixed", t.actions[UnitType::actions_mix as usize])
+			.hex("orders", t.actions[UnitType::ORDERS as usize])
+			.hex("special", t.actions[UnitType::SPECIAL_ACTIONS as usize])
+			.hex("worker", t.actions[UnitType::WORKER_ACTIONS as usize])
+			.hex("air", t.actions[UnitType::AIR_MISSIONS as usize])
+			.hex("mixed", t.actions[UnitType::ACTIONS_MIX as usize])
 			.hex("old_orders", t.old_orders)
 			.hex("old_air", t.old_air_missions);
 		h.check(name, rec);
@@ -160,7 +160,7 @@ fn test_weekly_calendar(h: &mut Harness) {
 	rules.set(
 		h,
 		|gs| &mut gs.scenario.game_setup.base_time_unit,
-		Date::weeks,
+		Date::WEEKS,
 	);
 	rules.set(h, |gs| &mut gs.scenario.game_setup.start_year, 1939);
 	rules.set(h, |gs| &mut gs.scenario.game_setup.start_week, 52);
@@ -208,12 +208,12 @@ fn test_failed_load(h: &mut Harness) {
 		(
 			"missing_file",
 			&br"Saves\RuleTest\rule-test-missing.SAV"[..],
-			load::cannot_open,
+			load::CANNOT_OPEN,
 		),
 		(
 			"wrong_magic",
 			&br"Saves\RuleTest\rule-test-bad-magic.SAV"[..],
-			load::bad_magic,
+			load::BAD_MAGIC,
 		),
 	] {
 		h.load_save("saves/rome_multiplayer.SAV");
@@ -222,7 +222,7 @@ fn test_failed_load(h: &mut Harness) {
 			h.gs.scenario.loaded != 0 && tiles > 0,
 			"Rome begins with its loaded scenario and map",
 		);
-		if outcome == load::bad_magic {
+		if outcome == load::BAD_MAGIC {
 			// A non-save selected with a.SAV extension reaches the original
 			// magic check at 0x005921b9.
 			let contents = b"This file has a save extension and contains no game data.\n";
@@ -327,13 +327,13 @@ fn test_random_draw(h: &mut Harness) {
 	// The GOOD reader (0x005e3860) accepts a four-byte disappearance
 	// probability. Resource upkeep passes the whole field when nonzero
 	// (0x004f4e31), but the draw masks it to one word (0x0060bab9).
-	const limit: u32 = 0x10001;
+	const LIMIT: u32 = 0x10001;
 	// WinMain starts the game generator from an unrestricted tick count
 	// (0x0056c1f2). This state advances to one with nonzero draw bits.
 	h.set_game_rng(0x55f4_a683);
-	let upkeep = h.gs.game.random.draw(limit);
+	let upkeep = h.gs.game.random.draw(LIMIT);
 	let rec = Record::new()
-		.add("limit", limit)
+		.add("limit", LIMIT)
 		.add("draw", upkeep)
 		.hex("rng", h.game_rng());
 	h.check("resource_upkeep_low_word", rec);
@@ -383,12 +383,12 @@ fn test_map_coordinates(h: &mut Harness) {
 	// The WMAP reader (0x005d9580) accepts independent east-west and
 	// north-south wrap flags. Rule searches wrap a coordinate one
 	// tile beyond either end before checking bounds (0x00442480).
-	let flags_without_wrap = h.gs.scenario.map.wrap_flags & !(Map::wraps_x | Map::wraps_y);
+	let flags_without_wrap = h.gs.scenario.map.wrap_flags & !(Map::WRAPS_X | Map::WRAPS_Y);
 	let wrap = RuleEdits::new(h);
 	wrap.set(
 		h,
 		|gs| &mut gs.scenario.map.wrap_flags,
-		flags_without_wrap | Map::wraps_x,
+		flags_without_wrap | Map::WRAPS_X,
 	);
 	let map = &h.gs.scenario.map;
 	let rec = Record::new()
@@ -396,7 +396,7 @@ fn test_map_coordinates(h: &mut Harness) {
 		.add("east", map.wrap_x(width))
 		.add("south_stays", map.wrap_y(height));
 	h.check_in("map_wrap_x", "0x00426c00", "east_west_seam", rec);
-	h.gs.scenario.map.wrap_flags = flags_without_wrap | Map::wraps_y;
+	h.gs.scenario.map.wrap_flags = flags_without_wrap | Map::WRAPS_Y;
 	let map = &h.gs.scenario.map;
 	let rec = Record::new()
 		.add("north", map.wrap_y(-2))
@@ -429,8 +429,8 @@ fn test_legacy_date_wrong_record(h: &mut Harness) {
 fn test_plant_forest_clears_landmark(h: &mut Harness) {
 	h.load_save("saves/rome_borders_buildings.SAV");
 	let romans = h.gs.players[1].id;
-	const plant_forest_command: u32 = 0x2000_0200;
-	let job = WorkerJob::plant_forest;
+	const PLANT_FOREST_COMMAND: u32 = 0x2000_0200;
+	let job = WorkerJob::PLANT_FOREST;
 	let mut worker = None;
 	for id in 0..=h.gs.unit_list.last {
 		let Some(unit) = find_unit(&h.gs, id) else {
@@ -443,8 +443,8 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 		}
 		let (x, y) = (u.x, u.y);
 		let ground = &gs.tiles[tile_at(gs, x, y)];
-		if ground.terrain_type() == Tile::grassland
-			&& Unit::can_perform_command(&mut h.cx(), unit, plant_forest_command)
+		if ground.terrain_type() == Tile::GRASSLAND
+			&& Unit::can_perform_command(&mut h.cx(), unit, PLANT_FOREST_COMMAND)
 			&& Player::can_do_worker_job(&mut h.cx(), romans, job, x, y, false)
 		{
 			worker = Some(unit);
@@ -459,12 +459,12 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 	let (wx, wy) = (h.gs.units[worker].x, h.gs.units[worker].y);
 	let tile = tile_at(&h.gs, wx, wy);
 	h.require(
-		h.gs.tiles[tile].terrain_type() == Tile::grassland && h.gs.tiles[tile].is_landmark() == 0,
+		h.gs.tiles[tile].terrain_type() == Tile::GRASSLAND && h.gs.tiles[tile].is_landmark() == 0,
 		"The Worker starts on ordinary grassland",
 	);
 	// The current TILE record reads the feature word at 0x005ea1f0,
 	// so a scenario can mark this same grassland as landmark terrain.
-	h.gs.tiles[tile].flags[Tile::features] |= 1 << 29;
+	h.gs.tiles[tile].flags[Tile::FEATURES] |= 1 << 29;
 	h.require(
 		h.gs.tiles[tile].is_landmark() != 0,
 		"The scenario's tile is landmark grassland",
@@ -473,17 +473,17 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 	h.set_crt_rng(0x1357_9bdf);
 	// The Plant Forest command sets the job state. The state's turn
 	// dispatch at 0x004677e0 calls unit_work_simple_job (0x00461470).
-	Unit::set_state(&mut h.cx(), worker, Unit::first_job + job);
+	Unit::set_state(&mut h.cx(), worker, Unit::FIRST_JOB + job);
 	let mut worked = 0;
-	while h.gs.units[worker].state != Unit::no_orders && worked < 12 {
+	while h.gs.units[worker].state != Unit::NO_ORDERS && worked < 12 {
 		Unit::start_turn(&mut h.cx(), worker);
 		Unit::carry_out_orders(&mut h.cx(), worker);
 		worked += 1;
 	}
 	// The finished job clears the landmark at the original 0x00461907.
 	h.require(
-		h.gs.units[worker].state == Unit::no_orders
-			&& h.gs.tiles[tile].terrain_type() == Tile::forest,
+		h.gs.units[worker].state == Unit::NO_ORDERS
+			&& h.gs.tiles[tile].terrain_type() == Tile::FOREST,
 		"The legal worker order finishes and creates a forest",
 	);
 	h.require(
@@ -493,8 +493,8 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 	let (w, t) = (&h.gs.units[worker], &h.gs.tiles[tile]);
 	let rec = Record::new()
 		.add("turns", worked)
-		.add("job_complete", w.job == -1 && w.state == Unit::no_orders)
-		.add("forest", t.terrain_type() == Tile::forest)
+		.add("job_complete", w.job == -1 && w.state == Unit::NO_ORDERS)
+		.add("forest", t.terrain_type() == Tile::FOREST)
 		.add("landmark", t.is_landmark() != 0)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());

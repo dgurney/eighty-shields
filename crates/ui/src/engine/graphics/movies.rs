@@ -16,12 +16,12 @@ pub struct MoviePlayer {
 }
 
 impl MoviePlayer {
-	pub const class_vtable: Vtable = civ3_base::vtable!(movie_player_vtable);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(MOVIE_PLAYER_VTABLE);
 
 	/// The constructor: no playback, no window.
 	pub fn new() -> Self {
 		Self {
-			vtable: MoviePlayer::class_vtable,
+			vtable: MoviePlayer::CLASS_VTABLE,
 			window: 0,
 			playback: None,
 		}

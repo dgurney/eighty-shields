@@ -2,13 +2,13 @@
 //! destructors. Its nodes are the list's own (`UnitIdList::nodes`), made
 //! where the original's operator new makes them.
 
-use crate::list_classes::{NodeStore, unit_id_node_vtable};
+use crate::list_classes::{NodeStore, UNIT_ID_NODE_VTABLE};
 use crate::unit_id_list::{UnitIdList, UnitIdNode, UnitIdNodeRef};
 
 /// A node of `id`, linked to none, in the list's nodes.
 fn node(list: &mut UnitIdList, id: i32) -> UnitIdNodeRef {
 	list.nodes.insert(UnitIdNode {
-		vtable: unit_id_node_vtable,
+		vtable: UNIT_ID_NODE_VTABLE,
 		id,
 		next: None,
 		prev: None,

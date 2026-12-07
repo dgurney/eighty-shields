@@ -27,7 +27,7 @@ pub struct ContextMenuColors {
 
 impl ContextMenuColors {
 	/// Its initial value in the image.
-	pub const initial: Self = Self {
+	pub const INITIAL: Self = Self {
 		background: 247,
 		chosen_text: 255,
 		disabled_text: 7,
@@ -62,7 +62,7 @@ pub struct ContextMenuMarkedColors {
 
 impl ContextMenuMarkedColors {
 	/// Its initial value in the image.
-	pub const initial: Self = Self {
+	pub const INITIAL: Self = Self {
 		text: 249,
 		shadow: 248,
 	};
@@ -103,12 +103,12 @@ pub struct MenuItem {
 impl MenuItem {
 	// MenuItem::Flag
 	/// shown (counted by 0x0061a220 and 0x0061a280)
-	pub const used: u32 = 0x1;
+	pub const USED: u32 = 0x1;
 	/// disabled, or a submenu (set by 0x0061a2e0)
-	pub const submenu: u32 = 0x2;
-	pub const separator: u32 = 0x4;
-	pub const checked: u32 = 0x8;
-	pub const has_icon: u32 = 0x10;
+	pub const SUBMENU: u32 = 0x2;
+	pub const SEPARATOR: u32 = 0x4;
+	pub const CHECKED: u32 = 0x8;
+	pub const HAS_ICON: u32 = 0x10;
 }
 
 /// An item as its constructor (0x00619be0) and clear (0x00619bf0) leave
@@ -152,14 +152,14 @@ pub struct ContextMenuDrawHooks {
 /// original function: the right-click menu's "More" item, which pages it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContextMenuHook {
-	context_menu_more,
+	ContextMenuMore,
 }
 civ3_base::pointer_layout!(ContextMenuHook);
 
 impl ContextMenuHook {
 	pub const fn address(self) -> u32 {
 		match self {
-			ContextMenuHook::context_menu_more => civ3_base::symbols::functions::context_menu_more,
+			ContextMenuHook::ContextMenuMore => civ3_base::symbols::functions::CONTEXT_MENU_MORE,
 		}
 	}
 }
@@ -178,7 +178,7 @@ civ3_base::pointer_layout!(ContextMenuOwner);
 pub struct ContextMenu {
 	#[hash(skip)]
 	pub form: Form,
-	/// 0x0574, `from_right`
+	/// 0x0574, `FROM_RIGHT`
 	pub style: u32,
 	/// 0x0578, 0x100 of them
 	#[hash(skip)]
@@ -222,18 +222,18 @@ pub struct ContextMenu {
 }
 
 impl ContextMenu {
-	pub const size: u32 = 0x21b4;
-	pub const capacity: i32 = 0x100;
-	pub const from_right: u32 = 0x2;
+	pub const SIZE: u32 = 0x21b4;
+	pub const CAPACITY: i32 = 0x100;
+	pub const FROM_RIGHT: u32 = 0x2;
 
 	// ContextMenu::Error
-	pub const ok: i32 = 0;
-	pub const full: i32 = 1;
-	pub const bad_argument: i32 = 3;
-	pub const out_of_memory: i32 = 4;
-	pub const no_item: i32 = 0xb;
-	pub const slot_taken: i32 = 0xc;
-	pub const out_of_range: i32 = 0x1b;
+	pub const OK: i32 = 0;
+	pub const FULL: i32 = 1;
+	pub const BAD_ARGUMENT: i32 = 3;
+	pub const OUT_OF_MEMORY: i32 = 4;
+	pub const NO_ITEM: i32 = 0xb;
+	pub const SLOT_TAKEN: i32 = 0xc;
+	pub const OUT_OF_RANGE: i32 = 0x1b;
 }
 
 impl WindowClass for ContextMenu {
@@ -242,7 +242,7 @@ impl WindowClass for ContextMenu {
 		Self {
 			form: Form::zeroed(windows, es),
 			// The zero-filled items, which the constructor clears.
-			items: (0..ContextMenu::capacity)
+			items: (0..ContextMenu::CAPACITY)
 				.map(|_| MenuItem {
 					id: 0,
 					..MenuItem::default()

@@ -15,11 +15,11 @@ use crate::random::Random;
 use crate::save::TempFile;
 use crate::state::{Cx, GameState};
 
-const str_civ3xinf_dat: &[u8] = b"Civ3XInf.dat";
-const str_fixed_1st_try: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 1st try!\n";
-const str_fixed_2nd_try: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 2nd try!\n";
-const str_fixed_3rd_try: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 3rd try!\n";
-const str_jaimo_zip: &[u8] = b"Extras\\Jaimo.zip";
+const STR_CIV3XINF_DAT: &[u8] = b"Civ3XInf.dat";
+const STR_FIXED_1ST_TRY: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 1st try!\n";
+const STR_FIXED_2ND_TRY: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 2nd try!\n";
+const STR_FIXED_3RD_TRY: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 3rd try!\n";
+const STR_JAIMO_ZIP: &[u8] = b"Extras\\Jaimo.zip";
 
 /// A draw of `limit`, as the callers compare it: its low word.
 fn draw(rng: &mut Random, limit: u32) -> u16 {
@@ -42,7 +42,7 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 	let wraps = map.wrap_flags;
 	let mut nx = x + dx;
 	let mut ny = y + dy;
-	if wraps & Map::wraps_x != 0 {
+	if wraps & Map::WRAPS_X != 0 {
 		let width = map.width;
 		if nx < 0 {
 			nx += width;
@@ -50,7 +50,7 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 			nx -= width;
 		}
 	}
-	if wraps & Map::wraps_y != 0 {
+	if wraps & Map::WRAPS_Y != 0 {
 		let height = map.height;
 		if ny < 0 {
 			ny += height;
@@ -83,8 +83,8 @@ fn offset_of(n: i32, dx_at: &mut i32, dy_at: &mut i32) -> Place {
 
 /// The four tiles that share an edge with a tile, (dx, dy), as the table at
 /// 0x0067055c has them.
-const edge_dx: [i32; 4] = [1, 1, -1, -1];
-const edge_dy: [i32; 4] = [-1, 1, 1, -1];
+const EDGE_DX: [i32; 4] = [1, 1, -1, -1];
+const EDGE_DY: [i32; 4] = [-1, 1, 1, -1];
 
 fn at_xy(gs: &GameState, x: i32, y: i32) -> TileRef {
 	gs.scenario.map.tile_xy(x, y)
@@ -117,11 +117,11 @@ fn set_terrain(cx: &mut Cx<'_>, t: TileRef, terrain: i32, x: i32, y: i32) {
 }
 
 fn set_feature(cx: &mut Cx<'_>, t: TileRef, bits: u32) {
-	Tile::set_flags(cx, t, Tile::features as i32, bits, -1, -1);
+	Tile::set_flags(cx, t, Tile::FEATURES as i32, bits, -1, -1);
 }
 
 fn hilly(terrain: i32) -> bool {
-	terrain == Tile::hills || terrain == Tile::mountains || terrain == Tile::volcano
+	terrain == Tile::HILLS || terrain == Tile::MOUNTAINS || terrain == Tile::VOLCANO
 }
 
 // The features' bits that these steps set and read: the bonus shield of a
@@ -130,10 +130,10 @@ fn hilly(terrain: i32) -> bool {
 // as it is, changing its neighbour instead (change_tile_terrain marks a
 // changed tile's neighbours with it around its call of slot 0x80, and
 // Map_impl_generate clears it after its own).
-const bonus_shield: u32 = 1 << 16;
-const snowcap: u32 = 1 << 20;
-const pine: u32 = 1 << 21;
-const kept: u32 = 1 << 22;
+const BONUS_SHIELD: u32 = 1 << 16;
+const SNOWCAP: u32 = 1 << 20;
+const PINE: u32 = 1 << 21;
+const KEPT: u32 = 1 << 22;
 
 /// The tiles' indices at `order`, words, shuffled: each in turn swapped with
 /// one at or after it, drawn from `rng`.
@@ -169,12 +169,12 @@ fn unpack_jaimo_through(temp: &mut TempFile) {
 	if civ3_core::timer::local_time().year + 1900 < 2003 {
 		return;
 	}
-	if civ3_io::file::attributes(str_jaimo_zip).is_ok() {
+	if civ3_io::file::attributes(STR_JAIMO_ZIP).is_ok() {
 		return;
 	}
 	temp.name.data_mut()[0] = 0;
-	let file = temp.decompress_file(str_civ3xinf_dat, None);
-	let _ = civ3_io::file::rename(civ3_base::text::until_nul(file), str_jaimo_zip);
+	let file = temp.decompress_file(STR_CIV3XINF_DAT, None);
+	let _ = civ3_io::file::rename(civ3_base::text::until_nul(file), STR_JAIMO_ZIP);
 }
 
 impl Map {
@@ -203,7 +203,7 @@ impl Map {
 		}
 		for i in 0..count {
 			let index = order[i as usize];
-			if base_of(cx.gs, at_index(cx.gs, index)) != Tile::grassland {
+			if base_of(cx.gs, at_index(cx.gs, index)) != Tile::GRASSLAND {
 				continue;
 			}
 			if cx.gs.tiles[at_index(cx.gs, index)].get_resource() != -1 {
@@ -212,7 +212,7 @@ impl Map {
 			if draw(&mut rng, 3) != 0 {
 				continue;
 			}
-			set_feature(cx, at_index(cx.gs, index), bonus_shield);
+			set_feature(cx, at_index(cx.gs, index), BONUS_SHIELD);
 		}
 	}
 
@@ -240,14 +240,14 @@ impl Map {
 		let mut rng = Random::default();
 		let mut dx_at = 0;
 		let mut dy_at = 0;
-		const function: &str = "map_choose_terrain_art";
+		const FUNCTION: &str = "map_choose_terrain_art";
 		let mut found_again = false;
 		let mut i = 0u32;
 		while (i as u16) < cx.gs.scenario.map.tile_count {
 			let index = i & 0xffff;
 			i += 1;
 			let seed = cx.gs.scenario.map.seed as u32;
-			let p = cx.gs.scenario.map.tile_coords(index as i32, function);
+			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
 			rng.state = seed
 				.wrapping_add(index.wrapping_mul(101))
 				.wrapping_add(0x1d9d3);
@@ -262,29 +262,29 @@ impl Map {
 			// terrains, as the original's frame has them: a base terrain of 14
 			// or 15 counts in the first two tiles' terrains.
 			let mut frame = [0i32; 18];
-			const counts: usize = 0;
-			const terrains: usize = 14;
+			const COUNTS: usize = 0;
+			const TERRAINS: usize = 14;
 			let mut kinds = 0;
 			for attempt in 0..2 {
 				for k in 0..4 {
 					let map = &cx.gs.scenario.map;
 					let q = corner(map, k);
-					frame[terrains + k as usize] = if on_map(map, q) {
+					frame[TERRAINS + k as usize] = if on_map(map, q) {
 						base_of(cx.gs, at_xy(cx.gs, q.x, q.y))
 					} else {
-						Tile::coast
+						Tile::COAST
 					};
 				}
 				for k in 0..14 {
-					frame[counts + k] = 0;
+					frame[COUNTS + k] = 0;
 				}
 				for k in 0..4 {
-					let at = frame[terrains + k] as usize;
+					let at = frame[TERRAINS + k] as usize;
 					frame[at] += 1;
 				}
 				kinds = 0;
 				for k in 0..14 {
-					kinds += i32::from(frame[counts + k] != 0);
+					kinds += i32::from(frame[COUNTS + k] != 0);
 				}
 				if kinds < 4 {
 					break;
@@ -313,11 +313,11 @@ impl Map {
 					true
 				};
 				let first = wrapped(&cx.gs.scenario.map, x16, y16, if odd { 1 } else { -1 }, -1);
-				if take(cx, first, true, Some(str_fixed_1st_try)) {
+				if take(cx, first, true, Some(STR_FIXED_1ST_TRY)) {
 					continue;
 				}
 				let second = wrapped(&cx.gs.scenario.map, x16, y16, if odd { -1 } else { 1 }, -1);
-				if take(cx, second, true, Some(str_fixed_2nd_try)) {
+				if take(cx, second, true, Some(STR_FIXED_2ND_TRY)) {
 					continue;
 				}
 				let above = wrapped(&cx.gs.scenario.map, x16, y16, 0, -2);
@@ -330,22 +330,22 @@ impl Map {
 					&& is_water(cx.gs, at_xy(cx.gs, below.x, below.y))
 				{
 					let t = at_xy(cx.gs, below.x, below.y);
-					set_terrain(cx, t, Tile::coast, below.x, below.y);
+					set_terrain(cx, t, Tile::COAST, below.x, below.y);
 				}
-				civ3_core::process::debug_output(str_fixed_3rd_try);
+				civ3_core::process::debug_output(STR_FIXED_3RD_TRY);
 			}
 
 			// The set (-1 for none) and the picture.
 			let mut set: i32 = -1;
 			let mut picture: u32 = 0;
-			let count = |terrain: i32| frame[counts + terrain as usize];
+			let count = |terrain: i32| frame[COUNTS + terrain as usize];
 			// The picture of the four tiles' terrains: per tile, 0 for `zero`,
 			// 1 for `one`, else 2.
 			let digits = |zero: i32, one: i32| {
 				let mut v = 0u32;
 				let mut weight = 1u32;
 				for k in 0..4 {
-					let terrain = frame[terrains + k];
+					let terrain = frame[TERRAINS + k];
 					if terrain != zero {
 						v += if terrain == one { weight } else { 2 * weight };
 					}
@@ -353,7 +353,7 @@ impl Map {
 				}
 				v
 			};
-			let water = count(Tile::coast) + count(Tile::sea) + count(Tile::ocean);
+			let water = count(Tile::COAST) + count(Tile::SEA) + count(Tile::OCEAN);
 			let pick = |rng: &mut Random, limit: u32| i32::from(draw(rng, limit));
 			if kinds >= 4 {
 				set = 6;
@@ -364,10 +364,10 @@ impl Map {
 				set = 6;
 				let mut weight = 1u32;
 				for k in 0..4 {
-					let terrain = frame[terrains + k];
-					picture += if terrain == Tile::sea {
+					let terrain = frame[TERRAINS + k];
+					picture += if terrain == Tile::SEA {
 						weight
-					} else if terrain == Tile::ocean {
+					} else if terrain == Tile::OCEAN {
 						2 * weight
 					} else {
 						0
@@ -383,23 +383,23 @@ impl Map {
 				}
 			} else {
 				let mut by_digits = true;
-				if count(Tile::tundra) != 0 {
+				if count(Tile::TUNDRA) != 0 {
 					set = 0;
 				} else if kinds == 3 {
 					set = if water <= 0 {
 						4
-					} else if count(Tile::grassland) == 0 {
+					} else if count(Tile::GRASSLAND) == 0 {
 						3
-					} else if count(Tile::desert) != 0 {
+					} else if count(Tile::DESERT) != 0 {
 						2
 					} else {
 						1
 					};
 				} else if kinds == 2 {
-					if count(Tile::grassland) != 0 {
-						if count(Tile::desert) != 0 {
+					if count(Tile::GRASSLAND) != 0 {
+						if count(Tile::DESERT) != 0 {
 							set = pick(&mut rng, 2) * 2 + 2;
-						} else if count(Tile::plains) != 0 {
+						} else if count(Tile::PLAINS) != 0 {
 							set = pick(&mut rng, 2) * 3 + 1;
 						} else {
 							// Grassland and one other: of the four tiles,
@@ -418,7 +418,7 @@ impl Map {
 								if !on_map(map, q) {
 									continue;
 								}
-								if frame[terrains + k] >= Tile::coast {
+								if frame[TERRAINS + k] >= Tile::COAST {
 									rough[k] = 2;
 									continue;
 								}
@@ -434,10 +434,10 @@ impl Map {
 										continue;
 									}
 									let t = terrain_of(cx.gs, at_xy(cx.gs, r.x, r.y));
-									if t == Tile::coast {
+									if t == Tile::COAST {
 										continue;
 									}
-									if base_of(cx.gs, at_xy(cx.gs, r.x, r.y)) != Tile::grassland
+									if base_of(cx.gs, at_xy(cx.gs, r.x, r.y)) != Tile::GRASSLAND
 										|| hilly(t)
 									{
 										plain = 0;
@@ -465,16 +465,16 @@ impl Map {
 								set = drawn;
 							}
 						}
-					} else if count(Tile::desert) != 0 {
-						set = if count(Tile::plains) != 0 {
+					} else if count(Tile::DESERT) != 0 {
+						set = if count(Tile::PLAINS) != 0 {
 							pick(&mut rng, 2) + 3
 						} else {
 							pick(&mut rng, 2) + 2
 						};
-					} else if count(Tile::plains) != 0 {
+					} else if count(Tile::PLAINS) != 0 {
 						set = pick(&mut rng, 2) * 2 + 1;
 					}
-				} else if count(Tile::grassland) != 0 {
+				} else if count(Tile::GRASSLAND) != 0 {
 					set = 5;
 					let mut v = 0i32;
 					let mut weight = 1i32;
@@ -484,9 +484,9 @@ impl Map {
 					}
 					picture = v as u32;
 					by_digits = false;
-				} else if count(Tile::desert) != 0 {
+				} else if count(Tile::DESERT) != 0 {
 					set = pick(&mut rng, 3) + 2;
-				} else if count(Tile::plains) != 0 {
+				} else if count(Tile::PLAINS) != 0 {
 					set = pick(&mut rng, 3) + 1;
 					if set >= 2 {
 						set += 1;
@@ -494,10 +494,10 @@ impl Map {
 				}
 				if by_digits && set < 5 {
 					picture = match set {
-						0 => digits(Tile::tundra, Tile::grassland),
-						1 => digits(Tile::plains, Tile::grassland),
-						3 => digits(Tile::desert, Tile::plains),
-						_ => digits(Tile::desert, Tile::grassland),
+						0 => digits(Tile::TUNDRA, Tile::GRASSLAND),
+						1 => digits(Tile::PLAINS, Tile::GRASSLAND),
+						3 => digits(Tile::DESERT, Tile::PLAINS),
+						_ => digits(Tile::DESERT, Tile::GRASSLAND),
 					};
 				}
 			}
@@ -517,21 +517,21 @@ impl Map {
 	pub fn fix_tundra_and_coasts(cx: &mut Cx<'_>) {
 		let mut dx_at = 0;
 		let mut dy_at = 0;
-		const function: &str = "map_fix_tundra_and_coasts";
+		const FUNCTION: &str = "map_fix_tundra_and_coasts";
 		let mut i = 0u32;
 		while (i as i32) < i32::from(cx.gs.scenario.map.tile_count) {
 			let index = i;
 			i += 1;
 			let tile = |gs: &GameState| at_index(gs, index);
-			let marked = |gs: &GameState| gs.tiles[tile(gs)].get_features() & kept != 0;
-			let tundra = base_of(cx.gs, tile(cx.gs)) == Tile::tundra;
+			let marked = |gs: &GameState| gs.tiles[tile(gs)].get_features() & KEPT != 0;
+			let tundra = base_of(cx.gs, tile(cx.gs)) == Tile::TUNDRA;
 			if !tundra
-				&& base_of(cx.gs, tile(cx.gs)) != Tile::ocean
-				&& base_of(cx.gs, tile(cx.gs)) != Tile::sea
+				&& base_of(cx.gs, tile(cx.gs)) != Tile::OCEAN
+				&& base_of(cx.gs, tile(cx.gs)) != Tile::SEA
 			{
 				continue;
 			}
-			let p = cx.gs.scenario.map.tile_coords(index as i32, function);
+			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
 			let x16 = (p.x as u32 & 0xffff) as i32;
 			let y16 = (p.y as u32 & 0xffff) as i32;
 			for n in 1..9 {
@@ -545,29 +545,29 @@ impl Map {
 					continue;
 				}
 				if tundra {
-					if base_of(cx.gs, t) == Tile::tundra || base_of(cx.gs, t) == Tile::grassland {
+					if base_of(cx.gs, t) == Tile::TUNDRA || base_of(cx.gs, t) == Tile::GRASSLAND {
 						continue;
 					}
 					if marked(cx.gs) {
-						let forest = terrain_of(cx.gs, t) == Tile::forest;
-						set_terrain(cx, t, Tile::grassland, q.x, q.y);
+						let forest = terrain_of(cx.gs, t) == Tile::FOREST;
+						set_terrain(cx, t, Tile::GRASSLAND, q.x, q.y);
 						if forest {
-							set_terrain(cx, t, Tile::forest, q.x, q.y);
+							set_terrain(cx, t, Tile::FOREST, q.x, q.y);
 						}
 						continue;
 					}
-					let forest = terrain_of(cx.gs, tile(cx.gs)) == Tile::forest;
-					set_terrain(cx, tile(cx.gs), Tile::grassland, x16, y16);
+					let forest = terrain_of(cx.gs, tile(cx.gs)) == Tile::FOREST;
+					set_terrain(cx, tile(cx.gs), Tile::GRASSLAND, x16, y16);
 					if forest {
-						set_terrain(cx, tile(cx.gs), Tile::forest, x16, y16);
+						set_terrain(cx, tile(cx.gs), Tile::FOREST, x16, y16);
 					}
 					break;
 				}
 				if marked(cx.gs) {
-					set_terrain(cx, t, Tile::coast, q.x, q.y);
+					set_terrain(cx, t, Tile::COAST, q.x, q.y);
 					continue;
 				}
-				set_terrain(cx, tile(cx.gs), Tile::coast, x16, y16);
+				set_terrain(cx, tile(cx.gs), Tile::COAST, x16, y16);
 				break;
 			}
 		}
@@ -634,7 +634,7 @@ impl Map {
 				for _ in 0..4 {
 					d %= 4;
 					let map = &gs.scenario.map;
-					let to = wrapped(map, at.x, at.y, edge_dx[d as usize], edge_dy[d as usize]);
+					let to = wrapped(map, at.x, at.y, EDGE_DX[d as usize], EDGE_DY[d as usize]);
 					if !on_map(map, to) || !same_land(gs, at, to) || kind_at(gs, to) != kind {
 						d = d.wrapping_add(1);
 						continue;
@@ -687,7 +687,7 @@ impl Map {
 						continue;
 					}
 					for q in 0..4 {
-						let e = wrapped(&gs.scenario.map, p.x, p.y, edge_dx[q], edge_dy[q]);
+						let e = wrapped(&gs.scenario.map, p.x, p.y, EDGE_DX[q], EDGE_DY[q]);
 						if !on_map(&gs.scenario.map, e) {
 							continue;
 						}
@@ -701,20 +701,20 @@ impl Map {
 						}
 					}
 					let a = around;
-					const none: u16 = 0xffff;
-					let to = if a[0] != none && (a[0] == a[1] || a[0] == a[2] || a[0] == a[3]) {
+					const NONE: u16 = 0xffff;
+					let to = if a[0] != NONE && (a[0] == a[1] || a[0] == a[2] || a[0] == a[3]) {
 						a[0]
-					} else if a[1] != none && (a[1] == a[2] || a[1] == a[3]) {
+					} else if a[1] != NONE && (a[1] == a[2] || a[1] == a[3]) {
 						a[1]
-					} else if a[2] != none && a[2] == a[3] {
+					} else if a[2] != NONE && a[2] == a[3] {
 						a[2]
-					} else if a[3] != none {
+					} else if a[3] != NONE {
 						a[3]
-					} else if a[2] != none {
+					} else if a[2] != NONE {
 						a[2]
-					} else if a[1] != none {
+					} else if a[1] != NONE {
 						a[1]
-					} else if a[0] != none {
+					} else if a[0] != NONE {
 						a[0]
 					} else {
 						continue;
@@ -764,7 +764,7 @@ impl Map {
 		let mut rng = Random::default();
 		let mut dx_at = 0;
 		let mut dy_at = 0;
-		const function: &str = "map_make_climate";
+		const FUNCTION: &str = "map_make_climate";
 		let w = cx.gs.scenario.map.world;
 
 		// The bands, by the final temperature and climate: a value outside 0
@@ -802,10 +802,10 @@ impl Map {
 			visited[(i & 0xffff) as usize] = 0;
 			i += 1;
 		}
-		let flags = if cx.gs.scenario.map.wrap_flags & Map::wraps_y != 0 {
-			NoiseMap::wraps_x | NoiseMap::wraps_y
+		let flags = if cx.gs.scenario.map.wrap_flags & Map::WRAPS_Y != 0 {
+			NoiseMap::WRAPS_X | NoiseMap::WRAPS_Y
 		} else {
-			NoiseMap::wraps_x | NoiseMap::low_poles
+			NoiseMap::WRAPS_X | NoiseMap::LOW_POLES
 		};
 		let (width, height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
 		noise.fill(
@@ -823,7 +823,7 @@ impl Map {
 			let index = u32::from(order[(i & 0xffff) as usize]);
 			i += 1;
 			let map = &cx.gs.scenario.map;
-			let p = map.tile_coords(index as i32, function);
+			let p = map.tile_coords(index as i32, FUNCTION);
 			let x16 = (p.x as u32 & 0xffff) as i32;
 			let y16 = (p.y as u32 & 0xffff) as i32;
 			let height = map.height;
@@ -833,7 +833,7 @@ impl Map {
 			} else {
 				from_middle
 			};
-			let latitude = checked_div(from_middle * 180, height, function);
+			let latitude = checked_div(from_middle * 180, height, FUNCTION);
 			let v = (noise.at(x16, y16) & 0xff) - 0x80;
 			let mut chill = latitude + v * 30 / 256;
 			if is_water(cx.gs, at_xy(cx.gs, p.x, p.y)) {
@@ -860,35 +860,35 @@ impl Map {
 
 			let tile = at_index(cx.gs, index);
 			if chill > cold {
-				set_feature(cx, tile, pine);
+				set_feature(cx, tile, PINE);
 			} else if chill > middle && draw(&mut rng, 100) < 0x32 {
-				set_feature(cx, tile, pine);
+				set_feature(cx, tile, PINE);
 			}
 			if visited[index as usize] != 0 {
 				continue;
 			}
 
-			let mut terrain = Tile::grassland;
+			let mut terrain = Tile::GRASSLAND;
 			if chill > plains_low && chill < plains_high {
-				terrain = Tile::plains;
+				terrain = Tile::PLAINS;
 			}
 			if chill > desert_low && chill < desert_high {
-				terrain = Tile::desert;
+				terrain = Tile::DESERT;
 			}
 			if chill < jungle {
-				terrain = Tile::jungle;
+				terrain = Tile::JUNGLE;
 			} else if chill > cold && latitude > tundra {
-				terrain = Tile::tundra;
+				terrain = Tile::TUNDRA;
 			}
-			if chill < marsh && (terrain == Tile::grassland || terrain == Tile::jungle) {
-				let base = if terrain == Tile::grassland {
+			if chill < marsh && (terrain == Tile::GRASSLAND || terrain == Tile::JUNGLE) {
+				let base = if terrain == Tile::GRASSLAND {
 					grass_marsh
 				} else {
 					jungle_marsh
 				};
 				let share = i32::from(near) * marsh_near + base;
 				if i32::from(draw(&mut rng, 100)) < share {
-					terrain = Tile::marsh;
+					terrain = Tile::MARSH;
 				}
 			}
 			Map::spread_terrain(cx, x16, y16, terrain, &mut visited);
@@ -908,35 +908,35 @@ impl Map {
 		while (i as u16) < cx.gs.scenario.map.tile_count {
 			let index = i & 0xffff;
 			i += 1;
-			if base_of(cx.gs, at_index(cx.gs, index)) == Tile::desert {
+			if base_of(cx.gs, at_index(cx.gs, index)) == Tile::DESERT {
 				continue;
 			}
 			let terrain = terrain_of(cx.gs, at_index(cx.gs, index));
-			if terrain == Tile::jungle || hilly(terrain) || terrain == Tile::marsh {
+			if terrain == Tile::JUNGLE || hilly(terrain) || terrain == Tile::MARSH {
 				continue;
 			}
-			let p = cx.gs.scenario.map.tile_coords(index as i32, function);
+			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
 			if is_water(cx.gs, at_xy(cx.gs, p.x, p.y)) {
 				continue;
 			}
 			let mut v = noise.at((p.x as u32 & 0xffff) as i32, (p.y as u32 & 0xffff) as i32) & 0xff;
-			if terrain == Tile::plains {
+			if terrain == Tile::PLAINS {
 				v -= 10;
 			}
 			if v < forest_low || v > forest_high {
 				continue;
 			}
-			set_terrain(cx, at_index(cx.gs, index), Tile::forest, -1, -1);
+			set_terrain(cx, at_index(cx.gs, index), Tile::FOREST, -1, -1);
 		}
 
 		let mut i = 0u32;
 		while (i as u16) < cx.gs.scenario.map.tile_count {
 			let index = i & 0xffff;
 			i += 1;
-			if terrain_of(cx.gs, at_index(cx.gs, index)) != Tile::mountains {
+			if terrain_of(cx.gs, at_index(cx.gs, index)) != Tile::MOUNTAINS {
 				continue;
 			}
-			let p = cx.gs.scenario.map.tile_coords(index as i32, function);
+			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
 			let x16 = (p.x as u32 & 0xffff) as i32;
 			let y16 = (p.y as u32 & 0xffff) as i32;
 			let mut chance = 0x32u8;
@@ -953,7 +953,7 @@ impl Map {
 				if ring == 9 || ring == 0x19 {
 					chance >>= 1;
 				}
-				if base_of(cx.gs, at_xy(cx.gs, q.x, q.y)) != Tile::tundra {
+				if base_of(cx.gs, at_xy(cx.gs, q.x, q.y)) != Tile::TUNDRA {
 					if ring >= 0x19 {
 						continue;
 					}
@@ -962,7 +962,7 @@ impl Map {
 					}
 				}
 				if draw(&mut rng, 100) < u16::from(chance) {
-					set_feature(cx, at_index(cx.gs, index), snowcap);
+					set_feature(cx, at_index(cx.gs, index), SNOWCAP);
 					break;
 				}
 			}
@@ -982,7 +982,7 @@ impl Map {
 			map.width,
 			map.height,
 			2,
-			NoiseMap::wraps_x,
+			NoiseMap::WRAPS_X,
 			map.seed.wrapping_add(0x9a2112),
 			None,
 		);
@@ -1025,7 +1025,7 @@ impl Map {
 			i += 1;
 			let map = &cx.gs.scenario.map;
 			let p = map.tile_coords(index as i32, "map_make_hills");
-			if terrain_of(cx.gs, at_xy(cx.gs, p.x, p.y)) != Tile::grassland {
+			if terrain_of(cx.gs, at_xy(cx.gs, p.x, p.y)) != Tile::GRASSLAND {
 				continue;
 			}
 			let v = noise.at((p.x as u32 & 0xffff) as i32, (p.y as u32 & 0xffff) as i32) as u8;
@@ -1034,12 +1034,12 @@ impl Map {
 			}
 			let terrain = if v >= mountains {
 				if draw(&mut rng, 100) < u16::from(chance) {
-					Tile::mountains
+					Tile::MOUNTAINS
 				} else {
-					Tile::volcano
+					Tile::VOLCANO
 				}
 			} else if v >= hills || (v <= high && v >= low) {
-				Tile::hills
+				Tile::HILLS
 			} else {
 				continue;
 			};
@@ -1061,7 +1061,7 @@ impl Map {
 		let mut rng = Random::default();
 		let mut dx_at = 0;
 		let mut dy_at = 0;
-		const function: &str = "map_make_regions";
+		const FUNCTION: &str = "map_make_regions";
 
 		let mut order = vec![0u16; (u32::from(gs.scenario.map.tile_count) & 0xffff) as usize];
 		{
@@ -1112,7 +1112,7 @@ impl Map {
 				return false;
 			}
 			let map = &gs.scenario.map;
-			let p = map.tile_coords(index as i32, function);
+			let p = map.tile_coords(index as i32, FUNCTION);
 			let x = (p.x as u32 & 0xffff) as i32;
 			let y = (p.y as u32 & 0xffff) as i32;
 			let ways: u16 = if edges { 4 } else { 8 };
@@ -1121,7 +1121,7 @@ impl Map {
 			while (k as u16) < ways {
 				d = if edges { d % 4 } else { d % 8 };
 				let q = if edges {
-					wrapped(map, x, y, edge_dx[d as usize], edge_dy[d as usize])
+					wrapped(map, x, y, EDGE_DX[d as usize], EDGE_DY[d as usize])
 				} else {
 					let o = offset_of(i32::from(d) + 1, &mut dx_at, &mut dy_at);
 					wrapped(map, x, y, o.x, o.y)
@@ -1167,7 +1167,7 @@ impl Map {
 				.expect("the generation's regions");
 			if regions[land as usize] < 0xffff {
 				let index = at(i);
-				let p = gs.scenario.map.tile_coords(index as i32, function);
+				let p = gs.scenario.map.tile_coords(index as i32, FUNCTION);
 				let region = regions[landmass_at(gs, index & 0xffff) as i16 as usize];
 				Map::grow_region(
 					gs,
@@ -1217,7 +1217,7 @@ impl Map {
 		if stops(cx.gs, x, y) {
 			return;
 		}
-		if terrain != Tile::grassland {
+		if terrain != Tile::GRASSLAND {
 			set_terrain(cx, at_xy(cx.gs, x, y), terrain, -1, -1);
 		}
 		for n in 1..9 {

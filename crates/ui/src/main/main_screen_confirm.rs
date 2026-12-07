@@ -23,17 +23,17 @@ use crate::main::main_screen::frame_popup;
 use crate::main_screen::MainScreen;
 use crate::popup::Popup;
 use crate::popup::popup::get_popup_form;
-use crate::source_literals::str_bad_city_name;
+use crate::source_literals::STR_BAD_CITY_NAME;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_disband: &[u8] = b"DISBAND";
-	pub const str_disband_noncom: &[u8] = b"DISBAND_NONCOM";
-	pub const str_sacrifice: &[u8] = b"SACRIFICE";
-	pub const str_upgrade: &[u8] = b"UPGRADE";
+	pub const STR_DISBAND: &[u8] = b"DISBAND";
+	pub const STR_DISBAND_NONCOM: &[u8] = b"DISBAND_NONCOM";
+	pub const STR_SACRIFICE: &[u8] = b"SACRIFICE";
+	pub const STR_UPGRADE: &[u8] = b"UPGRADE";
 }
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 
 /// A unit's name, or its type's where it has none.
 pub(crate) fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
@@ -48,7 +48,7 @@ pub(crate) fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
 /// The popup's text from the game's script, through its vtable's slot.
 pub(crate) fn set_text(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8]) {
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(cx, popup, &script, key, none as i32, None, 0, None);
+	dispatch::set_script_text(cx, popup, &script, key, NONE as i32, None, 0, None);
 }
 
 impl MainScreen {
@@ -56,8 +56,8 @@ impl MainScreen {
 	/// facing 3 where the unit holds its art; on it played, or in a network
 	/// game queued for the other players; then the unit fortified.
 	pub fn fortify(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
-		const fortify_kind: i32 = 7;
-		const facing: i32 = 3;
+		const FORTIFY_KIND: i32 = 7;
+		const FACING: i32 = 3;
 		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let shown = cx
 			.ui
@@ -68,14 +68,14 @@ impl MainScreen {
 		let a = &mut cx.gs.units[u].animation;
 		if !shown {
 			if a.holds_art != 0 {
-				a.direction = facing;
-				a.queued_kind = fortify_kind;
+				a.direction = FACING;
+				a.queued_kind = FORTIFY_KIND;
 			}
 		} else if a.holds_art != 0 {
-			a.direction = facing;
+			a.direction = FACING;
 			if !is_multiplayer(cx.gs) {
 				cx.gs.units[u].unknown_1dc = 1;
-				Animator::play_unit(cx, u, fortify_kind, 0);
+				Animator::play_unit(cx, u, FORTIFY_KIND, 0);
 				cx.gs.units[u].unknown_1dc = 0;
 			} else {
 				// Other players see it via the multiplayer animation queue.
@@ -83,7 +83,7 @@ impl MainScreen {
 				civ3_game::unit::animation_queue::queue_animation(
 					cx.gs,
 					unit_id,
-					fortify_kind,
+					FORTIFY_KIND,
 					-1,
 					milliseconds(),
 					!0,
@@ -93,7 +93,7 @@ impl MainScreen {
 				);
 			}
 		}
-		Unit::set_state(&mut cx.rules(), u, Unit::fortified);
+		Unit::set_state(&mut cx.rules(), u, Unit::FORTIFIED);
 	}
 
 	/// The screen player's confirmation of a disband, on a popup on the
@@ -106,20 +106,20 @@ impl MainScreen {
 		}
 		frame_popup(cx, |cx, popup| {
 			let name = name_of(cx.gs, u);
-			text_param_string(cx.es, 0, &name, none as i32, none as i32);
+			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			let has = |gs: &GameState, ability: i32| Unit::has_ability(gs, u, ability);
 			let bombard = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_strength > 0;
 			let key = if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0
 			{
-				source_literals::str_disband
+				source_literals::STR_DISBAND
 			} else if bombard && !has(cx.gs, 3) {
-				source_literals::str_disband
+				source_literals::STR_DISBAND
 			} else if has(cx.gs, 0x10) {
-				source_literals::str_disband
+				source_literals::STR_DISBAND
 			} else if bombard && has(cx.gs, 3) {
-				source_literals::str_disband
+				source_literals::STR_DISBAND
 			} else {
-				source_literals::str_disband_noncom
+				source_literals::STR_DISBAND_NONCOM
 			};
 			set_text(cx, popup, key);
 			u8::from(Popup::show(cx, popup, 0, None) as u32 == 0)
@@ -135,10 +135,10 @@ impl MainScreen {
 		frame_popup(cx, |cx, popup| {
 			play_sound_effect(&mut cx.rules(), 0x31);
 			let name = name_of(cx.gs, u);
-			text_param_string(cx.es, 0, &name, none as i32, none as i32);
+			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			let culture = Unit::sacrifice_culture(cx.gs, u);
 			text_param_int(cx.es, 1, culture);
-			set_text(cx, popup, source_literals::str_sacrifice);
+			set_text(cx, popup, source_literals::STR_SACRIFICE);
 			let chosen = Popup::show(cx, popup, 0, None) as u32 == 0;
 			play_sound_effect(&mut cx.rules(), if chosen { 0x33 } else { 0x32 });
 			u8::from(chosen)
@@ -153,13 +153,13 @@ impl MainScreen {
 				.name
 				.view()
 				.to_vec();
-			text_param_string(cx.es, 0, &name, none as i32, none as i32);
+			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			let to = Unit::upgrade_type(cx.gs, u);
 			let to_name = scenario::unit_type(cx.gs, to).name.view().to_vec();
-			text_param_string(cx.es, 1, &to_name, none as i32, none as i32);
+			text_param_string(cx.es, 1, &to_name, NONE as i32, NONE as i32);
 			let cost = Unit::upgrade_cost(cx.gs, u);
 			text_param_int(cx.es, 0, cost);
-			set_text(cx, popup, source_literals::str_upgrade);
+			set_text(cx, popup, source_literals::STR_UPGRADE);
 			u8::from(Popup::show(cx, popup, 0, None) as u32 != 1)
 		})
 	}
@@ -201,7 +201,7 @@ impl MainScreen {
 							cx,
 							form,
 							&script,
-							literals::str_newcity,
+							literals::STR_NEWCITY,
 							0x17,
 							Some(offered.view()),
 							0x44,
@@ -226,7 +226,7 @@ impl MainScreen {
 					if ok {
 						return false;
 					}
-					set_text(cx, popup, str_bad_city_name);
+					set_text(cx, popup, STR_BAD_CITY_NAME);
 					Popup::show(cx, popup, 0, None);
 				}
 			});
@@ -240,15 +240,15 @@ impl MainScreen {
 		cx.es.temp_str.data_mut()[0] = 0;
 		civ3_game::dates::date_append_text(&mut cx.rules());
 		let city_name = cx.gs.cities[city].name.view().to_vec();
-		text_param_string(cx.es, 0, &city_name, none as i32, none as i32);
+		text_param_string(cx.es, 0, &city_name, NONE as i32, NONE as i32);
 		let date = cx.es.temp_str.view().to_vec();
-		text_param_string(cx.es, 1, &date, none as i32, none as i32);
+		text_param_string(cx.es, 1, &date, NONE as i32, NONE as i32);
 		let main = cx.ui.main_screen.id;
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),
 			i32::from(cx.gs.cities[city].y),
 		);
-		MainScreen::map_message(cx, main, x, y, literals::str_settlement_founded, 1);
+		MainScreen::map_message(cx, main, x, y, literals::STR_SETTLEMENT_FOUNDED, 1);
 		City::zoom_to(&mut cx.rules(), city, 0);
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),

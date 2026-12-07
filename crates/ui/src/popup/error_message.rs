@@ -13,7 +13,7 @@ use crate::state::UiCx;
 
 /// The label of the fatal error's last line ("^[The game will now
 /// exit.]"), by its offset in the labels' table.
-const label_fatal: u32 = 0xb9c;
+const LABEL_FATAL: u32 = 0xb9c;
 
 /// The force feedback's, the sound's and the engine's shutdowns, and the
 /// instance's mutex released where it is held: 1 where it was.
@@ -42,7 +42,7 @@ pub fn error_message(cx: &mut UiCx<'_>, key: &[u8], code: i32) -> u32 {
 		let record = &cx.ui.net.mp_player_record_base[slot as u32 as usize];
 		let (word, name) = (record.id, record.name);
 		let net = &mut cx.ui.net;
-		for k in 0..mp_setup::slots as usize {
+		for k in 0..mp_setup::SLOTS as usize {
 			if net.mp_slot_words[0][k] != 0 {
 				continue;
 			}
@@ -55,7 +55,7 @@ pub fn error_message(cx: &mut UiCx<'_>, key: &[u8], code: i32) -> u32 {
 	let script = cx.ui.script_path.view().to_vec();
 	crate::dispatch::set_script_text(cx, popup, &script, key, -1, None, 0, None);
 	cx.es.temp_str.assign(b"");
-	let label = civ3_game::state::labels::get(cx.gs, cx.es, label_fatal)
+	let label = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_FATAL)
 		.map(<[u8]>::to_vec)
 		.unwrap_or_default();
 	cx.es.temp_str.assign(&label);

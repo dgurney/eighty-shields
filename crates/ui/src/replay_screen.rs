@@ -98,33 +98,33 @@ pub struct ReplayScreen {
 }
 
 impl ReplayScreen {
-	pub const size: u32 = 0x5d00;
+	pub const SIZE: u32 = 0x5d00;
 
 	// ReplayScreen::Place: the buttons, by their rectangles' order and as
 	// hovered and tipped count them (from 1): back one turn, stop, play,
 	// forward one turn, the map view's place (no button) and rewind.
-	pub const none: i32 = -1;
-	pub const back: i32 = 1;
-	pub const stop: i32 = 2;
-	pub const play: i32 = 3;
-	pub const forward: i32 = 4;
-	pub const rewind: i32 = 5;
+	pub const NONE: i32 = -1;
+	pub const BACK: i32 = 1;
+	pub const STOP: i32 = 2;
+	pub const PLAY: i32 = 3;
+	pub const FORWARD: i32 = 4;
+	pub const REWIND: i32 = 5;
 
 	// The rectangles' indices.
-	pub const back_rect: u32 = 0;
-	pub const stop_rect: u32 = 1;
-	pub const play_rect: u32 = 2;
-	pub const forward_rect: u32 = 3;
-	pub const map_rect: u32 = 4;
-	pub const rewind_rect: u32 = 5;
+	pub const BACK_RECT: u32 = 0;
+	pub const STOP_RECT: u32 = 1;
+	pub const PLAY_RECT: u32 = 2;
+	pub const FORWARD_RECT: u32 = 3;
+	pub const MAP_RECT: u32 = 4;
+	pub const REWIND_RECT: u32 = 5;
 
 	// A button's pictures (buttons' first of its three): back's, stop's,
 	// play's, forward's and rewind's.
-	pub const back_pictures: u32 = 0;
-	pub const stop_pictures: u32 = 3;
-	pub const play_pictures: u32 = 6;
-	pub const forward_pictures: u32 = 9;
-	pub const rewind_pictures: u32 = 12;
+	pub const BACK_PICTURES: u32 = 0;
+	pub const STOP_PICTURES: u32 = 3;
+	pub const PLAY_PICTURES: u32 = 6;
+	pub const FORWARD_PICTURES: u32 = 9;
+	pub const REWIND_PICTURES: u32 = 12;
 
 	/// Its sprites held by value, in their order in it.
 	pub fn sprites(&self) -> impl Iterator<Item = Held<Sprite>> + '_ {

@@ -46,9 +46,9 @@ fn ring_index(start: i32, i: i32) -> usize {
 /// The deal's offers, 0x264 items of three dwords that end at one of a
 /// negative kind, each put in front of the list's nodes, as the original's
 /// inlined prepend does.
-const deal_offers: usize = 0x264;
+const DEAL_OFFERS: usize = 0x264;
 fn fill_list(list: &mut TripleList, items: &[i32]) {
-	for k in 0..deal_offers {
+	for k in 0..DEAL_OFFERS {
 		let (kind, sub, amount) = (items[3 * k], items[3 * k + 1], items[3 * k + 2]);
 		if kind < 0 {
 			break;
@@ -211,7 +211,7 @@ pub fn receive_accept_deal(cx: &mut UiCx<'_>, message: &AcceptDealMessage) {
 			cx.gs.mp_object.they_have_not_accepted = 1;
 			cx.es.temp_str.chars[0] = 0;
 			let text =
-				civ3_game::state::labels::get(cx.gs, cx.es, civ3_game::labels::trade_completed)
+				civ3_game::state::labels::get(cx.gs, cx.es, civ3_game::labels::TRADE_COMPLETED)
 					.unwrap_or_default()
 					.to_vec();
 			cx.es.temp_str.append(&text);
@@ -235,7 +235,7 @@ pub fn receive_offer(cx: &mut UiCx<'_>, message: &OfferMessage) {
 	}
 	let id = form(cx);
 	match message.change {
-		offer_change::put => DiplomacyForm::receive_put(
+		offer_change::PUT => DiplomacyForm::receive_put(
 			cx,
 			id,
 			message.player,
@@ -243,7 +243,7 @@ pub fn receive_offer(cx: &mut UiCx<'_>, message: &OfferMessage) {
 			message.sub,
 			message.amount,
 		),
-		offer_change::clear => DiplomacyForm::receive_clear(cx, id, message.player),
+		offer_change::CLEAR => DiplomacyForm::receive_clear(cx, id, message.player),
 		_ => DiplomacyForm::receive_withdraw(
 			cx,
 			id,

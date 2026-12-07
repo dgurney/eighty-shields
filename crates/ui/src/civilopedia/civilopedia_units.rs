@@ -47,25 +47,25 @@ impl Entry {
 			return;
 		}
 		let t: UnitType = scenario::unit_type(cx.gs, record).clone();
-		let heading = page.font(cx, page::heading_font);
-		let plain = page.font(cx, page::text_font);
-		let requires = label(cx, labels::requires_heading);
+		let heading = page.font(cx, page::HEADING_FONT);
+		let plain = page.font(cx, page::TEXT_FONT);
+		let requires = label(cx, labels::REQUIRES_HEADING);
 		page.text_in(cx, heading, requires.as_deref(), 0x33, 0x20a);
-		let mut y = page.baseline(cx, page::heading_font) + 0x21c;
-		let advances = label(cx, labels::advances);
+		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x21c;
+		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, y - 1);
 		let mut requires_nothing = true;
 		let tech = t.required_tech;
 		let link = |cx: &UiCx<'_>, kind: i32, index: i32| the_civilopedia(cx).link(kind, index);
-		if tech != -1 && link(cx, CivilopediaEntry::tech, tech) != -1 {
+		if tech != -1 && link(cx, CivilopediaEntry::TECH, tech) != -1 {
 			requires_nothing = false;
-			let at = link(cx, CivilopediaEntry::tech, tech);
+			let at = link(cx, CivilopediaEntry::TECH, tech);
 			page.draw_link(cx, at, 0xf2, y, 0);
-			let at = link(cx, CivilopediaEntry::tech, tech);
+			let at = link(cx, CivilopediaEntry::TECH, tech);
 			page.add_link(cx, at, 0xf2, y);
 		}
 		y += 0x4e;
-		let resources = label(cx, labels::resources);
+		let resources = label(cx, labels::RESOURCES);
 		page.text_in(cx, plain, resources.as_deref(), 0x35, y - 1);
 		// Its resources, up to the first that is none; each one's kind is
 		// asked again once it is known to have an entry.
@@ -85,21 +85,21 @@ impl Entry {
 		// Its figures in two columns: attack, defence and movement (an air
 		// unit's range), then those it has of the rest, which start higher
 		// for more than three lines.
-		let stats = label(cx, labels::stats);
+		let stats = label(cx, labels::STATS);
 		page.text_in(cx, heading, stats.as_deref(), 0x33, 0x1ab);
-		y = page.baseline(cx, page::heading_font) + 0x1b7;
+		y = page.baseline(cx, page::HEADING_FONT) + 0x1b7;
 		let wrapped = |cx: &mut UiCx<'_>, x: i32, y: i32| {
 			let text = temp(cx);
 			page.wrapped(cx, &text, x, y, 0x96)
 		};
-		page.format_number(cx, labels::attack, t.attack);
+		page.format_number(cx, labels::ATTACK, t.attack);
 		y = wrapped(cx, 0x33, y);
-		page.format_number(cx, labels::defense, t.defence);
+		page.format_number(cx, labels::DEFENSE, t.defence);
 		y = wrapped(cx, 0x33, y);
-		if t.unit_class == UnitType::air {
-			page.format_number(cx, labels::operational_range, t.operational_range);
+		if t.unit_class == UnitType::AIR {
+			page.format_number(cx, labels::OPERATIONAL_RANGE, t.operational_range);
 		} else {
-			page.format_number(cx, labels::movement, t.movement);
+			page.format_number(cx, labels::MOVEMENT, t.movement);
 		}
 		wrapped(cx, 0x33, y);
 		let lines = i32::from(t.population_cost != 0) * 1
@@ -112,18 +112,18 @@ impl Entry {
 			y = wrapped(cx, 0xd5, y);
 		};
 		if t.population_cost != 0 {
-			figure(cx, labels::population_cost, t.population_cost);
+			figure(cx, labels::POPULATION_COST, t.population_cost);
 		}
 		if t.bombard_strength != 0 {
-			figure(cx, labels::bombard, t.bombard_strength);
-			figure(cx, labels::bombard_range, t.bombard_range);
-			figure(cx, labels::rate_of_fire, t.rate_of_fire);
+			figure(cx, labels::BOMBARD, t.bombard_strength);
+			figure(cx, labels::BOMBARD_RANGE, t.bombard_range);
+			figure(cx, labels::RATE_OF_FIRE, t.rate_of_fire);
 		}
 		if t.air_defence > 0 {
-			figure(cx, labels::anti_air_defense, t.air_defence);
+			figure(cx, labels::ANTI_AIR_DEFENSE, t.air_defence);
 		}
 		if t.capacity != 0 {
-			figure(cx, labels::transport_capacity, t.capacity);
+			figure(cx, labels::TRANSPORT_CAPACITY, t.capacity);
 		}
 		// What it upgrades to: the first up its chain that the screen's
 		// player's civilization may build, or the barbarians', where it may
@@ -148,11 +148,11 @@ impl Entry {
 			}
 			upgrade = scenario::unit_type(cx.gs, upgrade).upgrade_to;
 		}
-		let upgrades = upgrade != -1 && link(cx, CivilopediaEntry::unit, upgrade) != -1;
+		let upgrades = upgrade != -1 && link(cx, CivilopediaEntry::UNIT, upgrade) != -1;
 		let mut upgrade_width = 0;
 		if upgrades {
-			let at = link(cx, CivilopediaEntry::unit, upgrade);
-			page.format_link(cx, labels::upgrades_to, at);
+			let at = link(cx, CivilopediaEntry::UNIT, upgrade);
+			page.format_link(cx, labels::UPGRADES_TO, at);
 			let text = temp(cx);
 			upgrade_width = page.text_width(cx, &text) + 0x28;
 		}
@@ -160,7 +160,7 @@ impl Entry {
 		// after the cost.
 		page.format_number(
 			cx,
-			labels::cost,
+			labels::COST,
 			((t.shield_cost as u32).wrapping_mul(10) as i32) / 10,
 		);
 		let shield = page::shield_icon(cx);
@@ -171,8 +171,8 @@ impl Entry {
 		let text = temp(cx);
 		page.wrapped(cx, &text, x, 0x17b, 0x1a3);
 		if upgrades {
-			let at = link(cx, CivilopediaEntry::unit, upgrade);
-			page.format_link(cx, labels::upgrades_to, at);
+			let at = link(cx, CivilopediaEntry::UNIT, upgrade);
+			page.format_link(cx, labels::UPGRADES_TO, at);
 			let text = temp(cx);
 			page.text(cx, Some(&text), cost_width + x + 0x28, 0x17b);
 		}
@@ -184,7 +184,7 @@ impl Entry {
 
 	pub fn unit_link_entry(cx: &mut UiCx<'_>, place: i32) {
 		let t = scenario::unit_type(cx.gs, record_at(cx, place)).clone();
-		allow_by(cx, place, CivilopediaEntry::tech, t.required_tech);
+		allow_by(cx, place, CivilopediaEntry::TECH, t.required_tech);
 		// Its resources, up to the first that is none; each one's kind is
 		// asked again once it is known to have an entry.
 		for needed in t.required_resources {
@@ -216,7 +216,7 @@ impl Entry {
 	}
 
 	pub fn unit_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, window: WindowId) {
-		small_ground(cx, window, x, y, page::blue);
+		small_ground(cx, window, x, y, page::BLUE);
 		let e = entry(cx, place);
 		if e.small_picture.is_empty() {
 			if let Some(icon) = unit_icon(cx, place) {

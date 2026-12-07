@@ -25,7 +25,7 @@ use crate::text_field::TextField;
 use crate::text_field_group::{TextFieldGroup, TextFieldGroupState};
 
 /// A field's length where the group's caller gives none.
-const default_limit: u32 = 10;
+const DEFAULT_LIMIT: u32 = 10;
 
 /// The surface's styles and fonts from the list part's.
 fn style(cx: &mut UiCx<'_>, surface: WindowId, part: WindowId) {
@@ -179,10 +179,10 @@ impl TextFieldGroupState {
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		let default = cx.ui.text_field_group_default_84;
 		let state = TextFieldGroupState::of_mut(&mut cx.ui.windows, id);
-		for k in 0..TextFieldGroupState::count as usize {
+		for k in 0..TextFieldGroupState::COUNT as usize {
 			state.fields[k] = None;
 			state.labels[k] = None;
-			state.limits[k] = default_limit;
+			state.limits[k] = DEFAULT_LIMIT;
 		}
 		state.unknown_84 = default;
 	}
@@ -195,12 +195,12 @@ impl TextFieldGroupState {
 	/// Its fields deleted and their lengths the default, its labels freed,
 	/// and its list part reset.
 	pub fn reset_fields(cx: &mut UiCx<'_>, id: WindowId) {
-		for k in 0..TextFieldGroupState::count as usize {
+		for k in 0..TextFieldGroupState::COUNT as usize {
 			if let Some(field) = TextFieldGroupState::of(&cx.ui.windows, id).fields[k] {
 				dispatch::delete_instance(cx, field, 1);
 				let state = TextFieldGroupState::of_mut(&mut cx.ui.windows, id);
 				state.fields[k] = None;
-				state.limits[k] = default_limit;
+				state.limits[k] = DEFAULT_LIMIT;
 			}
 			let state = TextFieldGroupState::of_mut(&mut cx.ui.windows, id);
 			if state.labels[k].is_some() {
@@ -226,7 +226,7 @@ impl TextFieldGroupState {
 		limit: u32,
 	) -> u32 {
 		let n = cx.ui.windows.part::<ListBoxBase>(id).rows.list.count as u32;
-		if n >= TextFieldGroupState::count {
+		if n >= TextFieldGroupState::COUNT {
 			return 1;
 		}
 		let state = TextFieldGroupState::of_mut(&mut cx.ui.windows, id);
@@ -252,7 +252,7 @@ impl TextFieldGroupState {
 	/// the window's width (the part's own width where its look keeps it,
 	/// else its columns' at least) and its height (likewise). 0.
 	pub fn layout(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		const function: &str = "TextFieldGroup::layout";
+		const FUNCTION: &str = "TextFieldGroup::layout";
 		if cx.ui.windows.part::<ListBoxBase>(id).rows.list.count == 0 {
 			return 7;
 		}
@@ -298,7 +298,7 @@ impl TextFieldGroupState {
 		part.row_height = line_height + part.gap;
 		if part.flags & 2 != 0 && part.width != 0 {
 			part.window_width = part.width;
-			part.columns = checked_div(part.width, part.column_width, function);
+			part.columns = checked_div(part.width, part.column_width, FUNCTION);
 		} else {
 			let cells = part.column_width * part.column_count;
 			part.window_width = if part.width > cells {
@@ -306,12 +306,12 @@ impl TextFieldGroupState {
 			} else {
 				cells
 			};
-			part.column_width = checked_div(part.window_width, part.column_count, function);
+			part.column_width = checked_div(part.window_width, part.column_count, FUNCTION);
 			part.columns = part.column_count;
 		}
 		if part.flags & 1 != 0 && part.height != 0 {
 			part.window_height = part.height;
-			part.column_rows = checked_div(part.height, part.row_height, function);
+			part.column_rows = checked_div(part.height, part.row_height, FUNCTION);
 			return 0;
 		}
 		part.window_height = part.row_height * part.column_rows + part.gap;
@@ -341,13 +341,13 @@ impl TextFieldGroup {
 
 /// The group's vtables: its form's, its surface's and its list part's.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(text_field_group_form_vtable);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(TEXT_FIELD_GROUP_FORM_VTABLE);
 	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(text_field_group_surface_vtable),
+		vtable: civ3_base::vtable!(TEXT_FIELD_GROUP_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
 	cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-		civ3_base::vtable!(text_field_group_part_vtable);
+		civ3_base::vtable!(TEXT_FIELD_GROUP_PART_VTABLE);
 }
 
 /// The group made in `parent` at (x, y) (0x0061f610): laid out, its window
@@ -407,7 +407,7 @@ pub fn text_field_group_make(
 		let (left, right) = (left0 + across, right0 + across);
 		let (mut top, mut bottom) = (top0, bottom0);
 		for _ in 0..part.column_rows {
-			if k < TextFieldGroupState::count {
+			if k < TextFieldGroupState::COUNT {
 				let error = make_field(cx, id, k as usize, left, top, right, bottom, &part);
 				if error != 0 {
 					return error;
@@ -495,7 +495,7 @@ fn make_field(
 		return error;
 	}
 	if part.flags & 0x1000 != 0 {
-		cx.ui.windows.part_mut::<TextField>(field).flags |= TextField::masked;
+		cx.ui.windows.part_mut::<TextField>(field).flags |= TextField::MASKED;
 	}
 	let (color, shadow, dx, dy, fonts) = (
 		part.text_color as u32,

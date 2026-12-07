@@ -103,25 +103,25 @@ pub struct WorldSetup {
 }
 
 impl WorldSetup {
-	pub const size: u32 = 0x3e34;
+	pub const SIZE: u32 = 0x3e34;
 
 	// The hit map's spots: the world sizes (5 random), the barbarians'
 	// activities, the landmass and water's nine and random, then the
 	// climates', the temperatures' and the ages' three, the climate's
 	// random after its three, which makes all three random.
-	pub const spot_barbarians: i32 = 6;
-	pub const spot_landmass: i32 = 12;
-	pub const spot_landmass_random: i32 = 21;
-	pub const spot_climate: i32 = 22;
-	pub const spot_temperature: i32 = 26;
-	pub const spot_age: i32 = 30;
-	pub const spot_end: i32 = 34;
+	pub const SPOT_BARBARIANS: i32 = 6;
+	pub const SPOT_LANDMASS: i32 = 12;
+	pub const SPOT_LANDMASS_RANDOM: i32 = 21;
+	pub const SPOT_CLIMATE: i32 = 22;
+	pub const SPOT_TEMPERATURE: i32 = 26;
+	pub const SPOT_AGE: i32 = 30;
+	pub const SPOT_END: i32 = 34;
 	/// The choice that is random.
-	pub const random_choice: i32 = 3;
+	pub const RANDOM_CHOICE: i32 = 3;
 	// A button's sprites in its array, by its state (WorldSetup::ButtonState).
-	pub const plain: u32 = 0;
-	pub const under_mouse: u32 = 1;
-	pub const chosen: u32 = 2;
+	pub const PLAIN: u32 = 0;
+	pub const UNDER_MOUSE: u32 = 1;
+	pub const CHOSEN: u32 = 2;
 
 	/// Its sprites held by value, in their order in it.
 	pub fn sprites(&self) -> impl Iterator<Item = Held<Sprite>> + '_ {

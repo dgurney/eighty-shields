@@ -201,7 +201,7 @@ pub(crate) fn description_box_sprites(
 	read_art(
 		cx,
 		surface,
-		civ3_base::literals::source::str_civilopedia_description_box,
+		civ3_base::literals::source::STR_CIVILOPEDIA_DESCRIPTION_BOX,
 		1,
 	);
 	for (k, sprite) in sprites.into_iter().enumerate() {
@@ -243,7 +243,7 @@ pub(crate) fn human_leader(cx: &UiCx<'_>) -> bool {
 /// Whether the setup's game is a hotseat or an e-mail game.
 pub(crate) fn offline(cx: &UiCx<'_>) -> bool {
 	let kind = cx.ui.net.mp_setup.game_type;
-	kind == crate::net::mp_setup::hotseat || kind == crate::net::mp_setup::email
+	kind == crate::net::mp_setup::HOTSEAT || kind == crate::net::mp_setup::EMAIL
 }
 
 /// This machine's record (1 to 8), as mp_local_player_slot finds it,

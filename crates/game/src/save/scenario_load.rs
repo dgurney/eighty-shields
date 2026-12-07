@@ -4,8 +4,8 @@
 //! after it, and the "BIC " record's size. The section masks that the load
 //! sequence and the BIQ file's write take are the functions' own arrays.
 
-use civ3_base::literals::image_strings::ansi_empty;
-use civ3_base::literals::source::{str_civ3f_bix, str_conquests_biq};
+use civ3_base::literals::image_strings::ANSI_EMPTY;
+use civ3_base::literals::source::{STR_CIV3F_BIX, STR_CONQUESTS_BIQ};
 use civ3_base::symbols::globals;
 
 use crate::audio_policy::interface_sound_load;
@@ -15,22 +15,22 @@ use crate::biq::records::record_at;
 use crate::engine::dataio::BlockOwner;
 use crate::engine::text::text_fields::labels_load;
 use crate::prefs;
-use crate::scenario::{Scenario, scenario_block};
+use crate::scenario::{SCENARIO_BLOCK, Scenario};
 use crate::scenario_load::RulesHeader;
-use crate::source_literals::str_latest_scenario;
+use crate::source_literals::STR_LATEST_SCENARIO;
 use crate::state::{Cx, GameState};
 
 mod source_literals {
-	pub const str_fdt_prefs: &[u8] = b"FDTPrefs";
+	pub const STR_FDT_PREFS: &[u8] = b"FDTPrefs";
 }
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 // The cursor while the scenario loads (IDC_WAIT).
-const idc_wait: u32 = 32514;
+const IDC_WAIT: u32 = 32514;
 // The steps of the load's progress bar, which the art's read advances.
-const load_steps: u32 = 0xd;
+const LOAD_STEPS: u32 = 0xd;
 // The masks' words (the load sequence's and the BIQ file's write's).
-const mask_words: usize = 5;
+const MASK_WORDS: usize = 5;
 
 /// The scenario's sections emptied, in the original's order, each by its
 /// resize to 0.
@@ -66,9 +66,9 @@ fn rules_current(s: &Scenario) -> bool {
 
 /// The BIQ file's write's mask of the sections to write: all but the second
 /// word's (the map's), and none of the first where the rules are current.
-fn write_mask(s: &Scenario, mask: &mut [u32; mask_words]) {
+fn write_mask(s: &Scenario, mask: &mut [u32; MASK_WORDS]) {
 	for word in mask.iter_mut() {
-		*word = none;
+		*word = NONE;
 	}
 	mask[1] = 0;
 	if rules_current(s) {
@@ -76,7 +76,7 @@ fn write_mask(s: &Scenario, mask: &mut [u32; mask_words]) {
 	}
 }
 
-fn write_biq(cx: &mut Cx<'_>, mask: &mut [u32; mask_words]) {
+fn write_biq(cx: &mut Cx<'_>, mask: &mut [u32; MASK_WORDS]) {
 	let path = cx.es.bic_out_tmp_name.get();
 	Scenario::write_file(cx.gs, path, mask);
 }
@@ -98,10 +98,10 @@ fn empty_players(s: &mut Scenario) {
 /// are (`current`): the BIQ file written where the folder is the same, else
 /// the art read again (0x0059a760) keeping what it can; where they were
 /// not, the art read anew.
-fn after_load(cx: &mut Cx<'_>, current: bool, mask: &mut [u32; mask_words]) {
+fn after_load(cx: &mut Cx<'_>, current: bool, mask: &mut [u32; MASK_WORDS]) {
 	if current && cx.gs.scenario.path_changed == 0 {
 		if cx.ui.busy() {
-			progress(cx, load_steps);
+			progress(cx, LOAD_STEPS);
 		}
 		write_mask(&cx.gs.scenario, mask);
 		write_biq(cx, mask);
@@ -115,7 +115,7 @@ impl Scenario {
 	/// file's name, with its header, and the BIQ data's bytes.
 	pub fn record_size(cx: &mut Cx<'_>) -> u32 {
 		let s = &mut cx.gs.scenario;
-		s.io.set_block_of(BlockOwner::Global(globals::scenario), &scenario_block);
+		s.io.set_block_of(BlockOwner::Global(globals::SCENARIO), &SCENARIO_BLOCK);
 		s.io.block_record_size().wrapping_add(s.biq_size)
 	}
 
@@ -133,7 +133,7 @@ impl Scenario {
 	pub fn set_up(cx: &mut Cx<'_>) {
 		let s = &mut cx.gs.scenario;
 		s.old_format = 0;
-		s.set_folder(ansi_empty.get());
+		s.set_folder(ANSI_EMPTY.get());
 		s.biq_size = 0;
 		empty_rules_sections(s);
 		Scenario::renew_flavors(cx);
@@ -152,8 +152,8 @@ impl Scenario {
 		version.unknown_8 = 0;
 		version.major = 12;
 		version.minor = 8;
-		version.description.assign_padded(ansi_empty.get());
-		version.title.assign_padded(ansi_empty.get());
+		version.description.assign_padded(ANSI_EMPTY.get());
+		version.title.assign_padded(ANSI_EMPTY.get());
 		for loaded in s.sections_loaded.iter_mut() {
 			*loaded = 0;
 		}
@@ -174,12 +174,12 @@ impl Scenario {
 	/// the wait cursor and the progress bar's thirteen steps, after the BIQ
 	/// file is written; `keep`, the Civilopedia's read's last argument.
 	pub fn load_art(cx: &mut Cx<'_>, keep: bool) {
-		let mut mask = [0u32; mask_words];
+		let mut mask = [0u32; MASK_WORDS];
 		let old_cursor = civ3_window::input::cursor();
-		civ3_window::input::set_cursor(idc_wait);
+		civ3_window::input::set_cursor(IDC_WAIT);
 		let shown = !cx.ui.busy();
 		if shown {
-			cx.ui.progress_begin(cx.gs, cx.es, load_steps);
+			cx.ui.progress_begin(cx.gs, cx.es, LOAD_STEPS);
 		}
 		write_mask(&cx.gs.scenario, &mut mask);
 		write_biq(cx, &mut mask);
@@ -204,9 +204,9 @@ impl Scenario {
 	/// file: the scenario's rules file where it names one, else its rules
 	/// kind's (scenario_rules_file_name, 0x0059b650, with its argument set).
 	pub fn load_default(cx: &mut Cx<'_>, with_third: bool) -> i32 {
-		let mut mask = [0u32; mask_words];
+		let mut mask = [0u32; MASK_WORDS];
 		let s = &mut cx.gs.scenario;
-		s.set_folder(ansi_empty.get());
+		s.set_folder(ANSI_EMPTY.get());
 		empty_players(s);
 		// The original's loop skips the first word.
 		for loaded in s.sections_loaded[1..].iter_mut() {
@@ -216,17 +216,17 @@ impl Scenario {
 		let mut r = 0;
 		if !rules_current(s) || s.rules_file[0] != 0 {
 			s.default_rules_kind = s.rules_kind;
-			mask = [0; mask_words];
-			mask[0] = none;
+			mask = [0; MASK_WORDS];
+			mask[0] = NONE;
 			if with_third {
 				mask[2] = 1;
 			}
 			let file = if s.rules_file[0] != 0 {
 				s.rules_file.view().to_vec()
 			} else if s.rules_kind == 2 {
-				str_civ3f_bix.to_vec()
+				STR_CIV3F_BIX.to_vec()
 			} else {
-				str_conquests_biq.to_vec()
+				STR_CONQUESTS_BIQ.to_vec()
 			};
 			r = Scenario::load_sequence(cx, &file, &mask);
 			let s = &mut cx.gs.scenario;
@@ -249,7 +249,7 @@ impl Scenario {
 		mask: &[u32; 5],
 		screen_arg: u32,
 	) -> i32 {
-		let mut write = [0u32; mask_words];
+		let mut write = [0u32; MASK_WORDS];
 		cx.ui.scenario_screen_open(cx.gs, cx.es, screen_arg as i32);
 		let mut r = 1;
 		let mut file: Vec<u8> = path
@@ -259,7 +259,7 @@ impl Scenario {
 		if !chosen {
 			file = civ3_base::text::cstr::view(&cx.ui.scenario_screen_run(cx.gs, cx.es)).to_vec();
 			if !file.is_empty() {
-				prefs::write_string(cx.gs, str_latest_scenario, &file);
+				prefs::write_string(cx.gs, STR_LATEST_SCENARIO, &file);
 				chosen = !file.is_empty();
 			}
 		}
@@ -302,9 +302,9 @@ impl Scenario {
 				}
 			}
 		}
-		const player_owner: i32 = 3;
+		const PLAYER_OWNER: i32 = 3;
 		let swap = |owner_type: i32, owner: &mut i32| {
-			if owner_type != player_owner {
+			if owner_type != PLAYER_OWNER {
 				return;
 			}
 			if *owner == a {
@@ -343,7 +343,7 @@ impl Scenario {
 	/// BIQ file written; then the map's count of civilizations kept to it, 1
 	/// to 31 (0x00599ef0, a new game's).
 	pub fn set_up_leaders(cx: &mut Cx<'_>) {
-		let mut mask = [0u32; mask_words];
+		let mut mask = [0u32; MASK_WORDS];
 		let s = &mut cx.gs.scenario;
 		let mut civs = s.game_setup.playable_civ_count;
 		if civs == 0 {
@@ -384,9 +384,9 @@ impl RulesHeader {
 			return self.file.view();
 		}
 		if self.kind == 2 {
-			str_civ3f_bix
+			STR_CIV3F_BIX
 		} else {
-			str_conquests_biq
+			STR_CONQUESTS_BIQ
 		}
 	}
 }
@@ -395,7 +395,7 @@ impl RulesHeader {
 /// (0x0059b630).
 pub fn set_all_sections(mask: &mut [u32; 5]) {
 	for word in mask.iter_mut() {
-		*word = none;
+		*word = NONE;
 	}
 }
 
@@ -412,7 +412,7 @@ pub fn set_script_path(cx: &mut Cx<'_>) {
 /// The dates' calendar from the preferences' FDTPrefs (0x005dee10): 0 but
 /// for its four numbers 3152, 7594, 3 and 9461, which give 1 to 4.
 pub fn read_calendar(cx: &mut Cx<'_>) {
-	let v = prefs::read_int(cx, source_literals::str_fdt_prefs, 0, 0);
+	let v = prefs::read_int(cx, source_literals::STR_FDT_PREFS, 0, 0);
 	let calendar = match v {
 		0xc50 => 1,
 		0x1daa => 2,

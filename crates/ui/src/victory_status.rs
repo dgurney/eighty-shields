@@ -36,7 +36,7 @@ pub struct VictoryStatusPicker {
 }
 
 impl VictoryStatusPicker {
-	pub const size: u32 = 0x34c4;
+	pub const SIZE: u32 = 0x34c4;
 }
 
 /// `civ3::VictoryStatus` (vtable victory_status_vtable, 0x0066d380; its
@@ -104,23 +104,23 @@ pub struct VictoryStatus {
 }
 
 impl VictoryStatus {
-	pub const size: u32 = 0x8a18;
+	pub const SIZE: u32 = 0x8a18;
 
 	// The pages, the picker's ids of its choices (VictoryStatus::Page): the
 	// victory conditions, then the histograph of the history's arrays
 	// (HistoryTurn's unknown_28, scores, cultures and victory_points).
-	pub const status: i32 = 0;
-	pub const power: i32 = 1;
-	pub const score: i32 = 2;
-	pub const culture: i32 = 3;
-	pub const victory_points: i32 = 4;
+	pub const STATUS: i32 = 0;
+	pub const POWER: i32 = 1;
+	pub const SCORE: i32 = 2;
+	pub const CULTURE: i32 = 3;
+	pub const VICTORY_POINTS: i32 = 4;
 	// The graph's axes (VictoryStatus::Axis).
-	pub const turns: i32 = 0;
-	pub const years: i32 = 1;
-	pub const close_id: i32 = 0x1f;
+	pub const TURNS: i32 = 0;
+	pub const YEARS: i32 = 1;
+	pub const CLOSE_ID: i32 = 0x1f;
 	/// The rows of the ranking shown at once, past which the scroll bar is
 	/// made.
-	pub const ranking_rows: i32 = 16;
+	pub const RANKING_ROWS: i32 = 16;
 }
 
 impl WindowClass for VictoryStatus {

@@ -1,9 +1,9 @@
 //! Victory condition evaluation and United Nations elections.
 
 use civ3_base::literals::source::{
-	str_caret, str_diplo_victory_vote, str_diplo_victory_vote_option,
-	str_diplo_victory_vote_results, str_game_over_man, str_no_diplo_victory, str_period_spaces,
-	str_space,
+	STR_CARET, STR_DIPLO_VICTORY_VOTE, STR_DIPLO_VICTORY_VOTE_OPTION,
+	STR_DIPLO_VICTORY_VOTE_RESULTS, STR_GAME_OVER_MAN, STR_NO_DIPLO_VICTORY, STR_PERIOD_SPACES,
+	STR_SPACE,
 };
 use civ3_base::x86::ftol;
 use civ3_core::timer::milliseconds;
@@ -22,29 +22,29 @@ use crate::state::{Cx, GameState, find_city, scenario};
 use crate::victory_end::end;
 
 mod source_literals {
-	pub const str_retire_warning: &[u8] = b"RETIREWARNING";
+	pub const STR_RETIRE_WARNING: &[u8] = b"RETIREWARNING";
 }
-use source_literals::str_retire_warning;
+use source_literals::STR_RETIRE_WARNING;
 
-const none: u32 = 0xFFFF_FFFF;
-const player_count: i32 = Player::count as i32;
+const NONE: u32 = 0xFFFF_FFFF;
+const PLAYER_COUNT: i32 = Player::COUNT as i32;
 
-const allows_domination: u32 = 0x1;
-const allows_space_race: u32 = 0x2;
-const allows_diplomatic: u32 = 0x4;
-const allows_conquest: u32 = 0x8;
-const allows_culture: u32 = 0x10;
-const allows_wonders: u32 = 0x10000;
-const point_games: u32 = 0x26000;
-const alliance_count: usize = 5;
-const lake: i32 = 0xb;
-const city_culture_to_win: usize = 1;
-const domination_land: usize = 3;
-const domination_population: usize = 4;
-const united_nations_flag: u32 = 0x2000;
-const election_turns: i32 = 10;
-const warning_turns: i32 = 20;
-const pending_un_vote: u32 = 0x200;
+const ALLOWS_DOMINATION: u32 = 0x1;
+const ALLOWS_SPACE_RACE: u32 = 0x2;
+const ALLOWS_DIPLOMATIC: u32 = 0x4;
+const ALLOWS_CONQUEST: u32 = 0x8;
+const ALLOWS_CULTURE: u32 = 0x10;
+const ALLOWS_WONDERS: u32 = 0x10000;
+const POINT_GAMES: u32 = 0x26000;
+const ALLIANCE_COUNT: usize = 5;
+const LAKE: i32 = 0xb;
+const CITY_CULTURE_TO_WIN: usize = 1;
+const DOMINATION_LAND: usize = 3;
+const DOMINATION_POPULATION: usize = 4;
+const UNITED_NATIONS_FLAG: u32 = 0x2000;
+const ELECTION_TURNS: i32 = 10;
+const WARNING_TURNS: i32 = 20;
+const PENDING_UN_VOTE: u32 = 0x200;
 
 fn percent_of(percent: i32, total: i32) -> i32 {
 	((percent as u32).wrapping_mul(total as u32) as i32) / 100
@@ -70,8 +70,8 @@ fn in_game(gs: &GameState, p: i32) -> bool {
 
 #[derive(Default)]
 struct AllianceSums {
-	sum: [i32; alliance_count],
-	winner: [i32; alliance_count],
+	sum: [i32; ALLIANCE_COUNT],
+	winner: [i32; ALLIANCE_COUNT],
 }
 
 impl AllianceSums {
@@ -89,7 +89,7 @@ fn add_score(sum: i32, gs: &GameState, p: i32) -> i32 {
 }
 
 fn set_text(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8], flags: u32) {
-	popup.text(cx, key, none as i32, None, flags);
+	popup.text(cx, key, NONE as i32, None, flags);
 }
 
 /// A label's text, empty where the labels' table does not hold it
@@ -103,41 +103,41 @@ fn label(cx: &Cx<'_>, offset: u32) -> Vec<u8> {
 /// GAMEOVERMAN on a popup of its own, ended by its destructor after the
 /// answer: whether the player leaves the game.
 fn ask_game_over(cx: &mut Cx<'_>) -> bool {
-	let mut popup = Popup::new(cx, PopupKind::own);
-	set_text(cx, &mut popup, str_game_over_man, 0);
+	let mut popup = Popup::new(cx, PopupKind::Own);
+	set_text(cx, &mut popup, STR_GAME_OVER_MAN, 0);
 	let over = popup.show(cx) == 0;
 	if over {
 		cx.gs.back_to_menu = 1;
 		cx.gs.quit_game = 1;
 	}
-	popup.end(cx, PopupEnd::destruct);
+	popup.end(cx, PopupEnd::Destruct);
 	popup.release(cx);
 	over
 }
 
 fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
-	set_text(cx, popup, str_diplo_victory_vote_results, 0);
-	for p in 1..player_count {
+	set_text(cx, popup, STR_DIPLO_VICTORY_VOTE_RESULTS, 0);
+	for p in 1..PLAYER_COUNT {
 		if !in_game(cx.gs, p) {
 			continue;
 		}
 		cx.es.temp_str[0] = 0;
-		cx.es.temp_append(str_caret);
+		cx.es.temp_append(STR_CARET);
 		let name = Player::leader_name(cx, p);
 		cx.es.temp_append(&name);
-		cx.es.temp_append(str_space.get());
+		cx.es.temp_append(STR_SPACE.get());
 		let choice = votes[p as usize];
 		if choice == 0 {
-			let abstains = label(cx, labels::abstains);
+			let abstains = label(cx, labels::ABSTAINS);
 			cx.es.temp_append(&abstains);
 		} else {
-			let votes_for = label(cx, labels::votes_for);
+			let votes_for = label(cx, labels::VOTES_FOR);
 			cx.es.temp_append(&votes_for);
-			cx.es.temp_append(str_space.get());
+			cx.es.temp_append(STR_SPACE.get());
 			let name = Player::leader_name(cx, choice);
 			cx.es.temp_append(&name);
 		}
-		cx.es.temp_append(str_period_spaces);
+		cx.es.temp_append(STR_PERIOD_SPACES);
 		let text = cx.es.temp_str.view().to_vec();
 		popup.add_text(cx, &text, false);
 	}
@@ -145,18 +145,18 @@ fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
 }
 
 fn count_votes(gs: &mut GameState, candidates: &[u8], votes: &[i32]) {
-	for p in 1..player_count {
+	for p in 1..PLAYER_COUNT {
 		if !in_game(gs, p) || candidates[p as usize] == 0 {
 			continue;
 		}
 		let mut n = 0;
-		for q in 1..player_count {
+		for q in 1..PLAYER_COUNT {
 			if in_game(gs, q) && votes[q as usize] == p {
 				n += 1;
 			}
 		}
 		if n > majority(gs.game.player_bits) {
-			gs.game.end_kind = Game::end_diplomatic;
+			gs.game.end_kind = Game::END_DIPLOMATIC;
 			gs.game.winner = p;
 			return;
 		}
@@ -165,18 +165,18 @@ fn count_votes(gs: &mut GameState, candidates: &[u8], votes: &[i32]) {
 
 fn tell_no_winner(cx: &mut Cx<'_>, popup: &mut Popup) {
 	let flags = if is_multiplayer(cx.gs) {
-		Popup::not_now
+		Popup::NOT_NOW
 	} else {
 		0
 	};
-	set_text(cx, popup, str_no_diplo_victory, flags);
+	set_text(cx, popup, STR_NO_DIPLO_VICTORY, flags);
 	popup.show(cx);
 }
 
 fn add_ballot(cx: &mut Cx<'_>, popup: &mut Popup, candidates: &[u8]) {
-	let abstain = label(cx, labels::abstain);
+	let abstain = label(cx, labels::ABSTAIN);
 	popup.add_choice(cx, &abstain, 0);
-	for q in 1..player_count {
+	for q in 1..PLAYER_COUNT {
 		if in_game(cx.gs, q) && candidates[q as usize] != 0 {
 			let name = Player::leader_name(cx, q);
 			popup.add_choice(cx, &name, q);
@@ -210,7 +210,7 @@ struct Check {
 
 impl Check {
 	fn open(gs: &GameState) -> bool {
-		gs.game.end_kind == Game::end_none
+		gs.game.end_kind == Game::END_NONE
 	}
 	fn end(gs: &mut GameState, kind: i32, winner: i32) {
 		gs.game.end_kind = kind;
@@ -221,7 +221,7 @@ impl Check {
 		let limit = cx.gs.game.victory_point_limit;
 		if self.alliances {
 			let mut s = AllianceSums::default();
-			for p in 1..player_count {
+			for p in 1..PLAYER_COUNT {
 				if !in_game(cx.gs, p) {
 					continue;
 				}
@@ -232,19 +232,19 @@ impl Check {
 				s.sum[a] += cx.gs.players[p as usize].victory_points[0];
 				s.add(cx.ui.screen_player(), a, p);
 			}
-			for a in 1..alliance_count {
+			for a in 1..ALLIANCE_COUNT {
 				if s.sum[a] >= limit {
-					Check::end(cx.gs, Game::end_victory_points, s.winner[a]);
+					Check::end(cx.gs, Game::END_VICTORY_POINTS, s.winner[a]);
 					break;
 				}
 			}
 		}
-		for p in 0..player_count {
+		for p in 0..PLAYER_COUNT {
 			if allied(cx.gs, self.alliances, p) {
 				continue;
 			}
 			if cx.gs.players[p as usize].victory_points[0] >= limit {
-				Check::end(cx.gs, Game::end_victory_points, p);
+				Check::end(cx.gs, Game::END_VICTORY_POINTS, p);
 				return;
 			}
 		}
@@ -253,9 +253,9 @@ impl Check {
 	fn conquest(&self, cx: &mut Cx<'_>) {
 		let bits = cx.gs.game.player_bits;
 		if bits.count_ones() == 2 {
-			for p in 1..player_count {
+			for p in 1..PLAYER_COUNT {
 				if in_game(cx.gs, p) {
-					Check::end(cx.gs, Game::end_conquest, p);
+					Check::end(cx.gs, Game::END_CONQUEST, p);
 					return;
 				}
 			}
@@ -266,7 +266,7 @@ impl Check {
 		}
 		let mut only = -1;
 		let mut last = 0;
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if !in_game(cx.gs, p) {
 				continue;
 			}
@@ -286,7 +286,7 @@ impl Check {
 		}
 		let screen = cx.ui.screen_player();
 		let winner = if in_game(cx.gs, screen) { screen } else { last };
-		Check::end(cx.gs, Game::end_conquest, winner);
+		Check::end(cx.gs, Game::END_CONQUEST, winner);
 	}
 
 	fn space_race(&self, gs: &mut GameState) {
@@ -294,7 +294,7 @@ impl Check {
 		if parts <= 0 {
 			return;
 		}
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if !in_game(gs, p) {
 				continue;
 			}
@@ -316,7 +316,7 @@ impl Check {
 				j += 1;
 			}
 			if j == parts {
-				Check::end(gs, Game::end_space_race, p);
+				Check::end(gs, Game::END_SPACE_RACE, p);
 				return;
 			}
 		}
@@ -325,7 +325,7 @@ impl Check {
 	fn wonders(&self, cx: &mut Cx<'_>) {
 		let mut all: u8 = 1;
 		for b in 0..cx.gs.scenario.building_count {
-			if scenario::building(cx.gs, b).characteristics & Building::wonder != 0 {
+			if scenario::building(cx.gs, b).characteristics & Building::WONDER != 0 {
 				all &= cx.gs.game.wonder_built(b);
 			}
 		}
@@ -334,10 +334,10 @@ impl Check {
 		}
 		let mut winner = 0;
 		let mut best: f32 = 0.0;
-		let points = |gs: &GameState| gs.game.flags & point_games != 0;
+		let points = |gs: &GameState| gs.game.flags & POINT_GAMES != 0;
 		if self.alliances {
 			let mut s = AllianceSums::default();
-			for p in 1..player_count {
+			for p in 1..PLAYER_COUNT {
 				if !in_game(cx.gs, p) {
 					continue;
 				}
@@ -352,14 +352,14 @@ impl Check {
 				};
 				s.add(cx.ui.screen_player(), a, p);
 			}
-			for a in 1..alliance_count {
+			for a in 1..ALLIANCE_COUNT {
 				if f64::from(s.sum[a]) > f64::from(best) {
 					best = f64::from(s.sum[a]) as f32;
 					winner = s.winner[a];
 				}
 			}
 		}
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if allied(cx.gs, self.alliances, p) || !in_game(cx.gs, p) {
 				continue;
 			}
@@ -378,22 +378,22 @@ impl Check {
 			}
 			winner = p;
 		}
-		Check::end(cx.gs, Game::end_wonders, winner);
+		Check::end(cx.gs, Game::END_WONDERS, winner);
 	}
 
 	fn domination(&self, cx: &mut Cx<'_>) {
 		let land_limit =
-			|gs: &GameState| percent_of(gs.game.unknown_340[domination_land], self.total_land);
+			|gs: &GameState| percent_of(gs.game.unknown_340[DOMINATION_LAND], self.total_land);
 		let people_limit = |gs: &GameState| {
 			percent_of(
-				gs.game.unknown_340[domination_population],
+				gs.game.unknown_340[DOMINATION_POPULATION],
 				self.total_people,
 			)
 		};
 		if self.alliances {
 			let mut lands = AllianceSums::default();
 			let mut peoples = AllianceSums::default();
-			for p in 1..player_count {
+			for p in 1..PLAYER_COUNT {
 				if !in_game(cx.gs, p) {
 					continue;
 				}
@@ -405,7 +405,7 @@ impl Check {
 				peoples.sum[a] += self.counts.people(p);
 				lands.add(cx.ui.screen_player(), a, p);
 			}
-			for a in 1..alliance_count {
+			for a in 1..ALLIANCE_COUNT {
 				if lands.sum[a] <= land_limit(cx.gs) || peoples.sum[a] <= people_limit(cx.gs) {
 					continue;
 				}
@@ -414,35 +414,35 @@ impl Check {
 				if alliance_of_race(cx.gs, race) == a as i32 {
 					lands.winner[a] = cx.ui.screen_player();
 				}
-				Check::end(cx.gs, Game::end_domination, lands.winner[a]);
+				Check::end(cx.gs, Game::END_DOMINATION, lands.winner[a]);
 				break;
 			}
 		}
 		if !Check::open(cx.gs) {
 			return;
 		}
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if allied(cx.gs, self.alliances, p) || !in_game(cx.gs, p) {
 				continue;
 			}
 			if self.counts.land(p) > land_limit(cx.gs)
 				&& self.counts.people(p) > people_limit(cx.gs)
 			{
-				Check::end(cx.gs, Game::end_domination, p);
+				Check::end(cx.gs, Game::END_DOMINATION, p);
 				return;
 			}
 		}
 	}
 
 	fn culture(&self, cx: &mut Cx<'_>) {
-		let needed = cx.gs.game.unknown_340[city_culture_to_win];
+		let needed = cx.gs.game.unknown_340[CITY_CULTURE_TO_WIN];
 		let mut id = 0;
 		while id <= cx.gs.city_list.last {
 			if let Some(city) = find_city(cx.gs, id) {
 				let c = &cx.gs.cities[city];
 				let owner = c.owner;
 				if c.culture[usize::from(owner)] >= needed {
-					Check::end(cx.gs, Game::end_culture, i32::from(owner));
+					Check::end(cx.gs, Game::END_CULTURE, i32::from(owner));
 					break;
 				}
 			}
@@ -454,7 +454,7 @@ impl Check {
 		let to_win = |gs: &mut GameState| Game::culture_to_win(gs);
 		if self.alliances {
 			let mut s = AllianceSums::default();
-			for p in 1..player_count {
+			for p in 1..PLAYER_COUNT {
 				if !in_game(cx.gs, p) {
 					continue;
 				}
@@ -465,24 +465,24 @@ impl Check {
 				s.sum[a] += cx.gs.players[p as usize].culture.total;
 				s.add(cx.ui.screen_player(), a, p);
 			}
-			for a in 1..alliance_count {
+			for a in 1..ALLIANCE_COUNT {
 				let mine = s.sum[a];
 				if mine < to_win(cx.gs) {
 					continue;
 				}
 				let mut twice = true;
-				for b in 1..alliance_count {
+				for b in 1..ALLIANCE_COUNT {
 					if b != a && s.sum[b] > mine / 2 {
 						twice = false;
 					}
 				}
 				if twice {
-					Check::end(cx.gs, Game::end_culture, s.winner[a]);
+					Check::end(cx.gs, Game::END_CULTURE, s.winner[a]);
 					break;
 				}
 			}
 		}
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if !in_game(cx.gs, p) || allied(cx.gs, self.alliances, p) {
 				continue;
 			}
@@ -491,29 +491,29 @@ impl Check {
 				continue;
 			}
 			let mut twice = true;
-			for q in 1..player_count {
+			for q in 1..PLAYER_COUNT {
 				if in_game(cx.gs, q) && q != p && cx.gs.players[q as usize].culture.total > mine / 2
 				{
 					twice = false;
 				}
 			}
 			if twice {
-				Check::end(cx.gs, Game::end_culture, p);
+				Check::end(cx.gs, Game::END_CULTURE, p);
 				return;
 			}
 		}
 	}
 
 	fn united_nations(&self, cx: &mut Cx<'_>) {
-		let mut candidates = [0u8; Player::count as usize];
-		let mut votes = [0i32; Player::count as usize];
+		let mut candidates = [0u8; Player::COUNT as usize];
+		let mut votes = [0i32; Player::COUNT as usize];
 		let mut owner = -1;
 		let mut count = 0;
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if !in_game(cx.gs, p) {
 				continue;
 			}
-			if Player::count_wonders_with_flag(cx.gs, p, united_nations_flag, None) != 0 {
+			if Player::count_wonders_with_flag(cx.gs, p, UNITED_NATIONS_FLAG, None) != 0 {
 				owner = p;
 			} else if self.counts.land(p) <= self.total_land / 4
 				&& self.counts.people(p) <= self.total_people / 4
@@ -537,10 +537,10 @@ impl Check {
 			cx.gs.game.un_countdown -= 1;
 			return;
 		}
-		cx.gs.game.un_countdown = election_turns;
+		cx.gs.game.un_countdown = ELECTION_TURNS;
 		// The owner's question and the vote are built in one frame slot of
 		// the original's, the vote over what the question left.
-		let mut popup = Popup::new(cx, PopupKind::own_slot);
+		let mut popup = Popup::new(cx, PopupKind::OwnSlot);
 		self.election(cx, &mut popup, owner, count, &mut candidates, &mut votes);
 		popup.release(cx);
 	}
@@ -551,25 +551,25 @@ impl Check {
 		popup: &mut Popup,
 		owner: i32,
 		count: i32,
-		candidates: &mut [u8; Player::count as usize],
-		votes: &mut [i32; Player::count as usize],
+		candidates: &mut [u8; Player::COUNT as usize],
+		votes: &mut [i32; Player::COUNT as usize],
 	) {
 		let mut accepted;
 		if player_is_human(cx.gs, cx.gs.players[owner as usize].id) {
 			if owner == cx.ui.screen_player() {
 				if is_multiplayer(cx.gs) {
 					let deferred_owner = &mut cx.gs.mp_object;
-					deferred_owner.deferred_popup = pending_un_vote;
+					deferred_owner.deferred_popup = PENDING_UN_VOTE;
 					for k in 1..5 {
-						deferred_owner.deferred_args[k - 1] = none as i32;
+						deferred_owner.deferred_args[k - 1] = NONE as i32;
 					}
 					cx.gs.mp_object.unknown_213f = 1;
 					accepted = false;
 				} else {
 					popup.open(cx);
-					set_text(cx, popup, str_diplo_victory_vote_option, 0);
+					set_text(cx, popup, STR_DIPLO_VICTORY_VOTE_OPTION, 0);
 					accepted = popup.show(cx) == 0;
-					popup.end(cx, PopupEnd::destroy);
+					popup.end(cx, PopupEnd::Destroy);
 				}
 			} else {
 				accepted = !is_multiplayer(cx.gs) && cx.gs.game.is_offline_mp == 0;
@@ -600,7 +600,7 @@ impl Check {
 		if count == 1 {
 			let mut most = 0;
 			let mut other = -1;
-			for p in 1..player_count {
+			for p in 1..PLAYER_COUNT {
 				if in_game(cx.gs, p) && candidates[p as usize] == 0 && self.counts.people(p) > most
 				{
 					most = self.counts.people(p);
@@ -612,7 +612,7 @@ impl Check {
 				cx.gs.game.un_candidates[other as usize] = 1;
 			}
 		}
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if !in_game(cx.gs, p) {
 				continue;
 			}
@@ -621,7 +621,7 @@ impl Check {
 				continue;
 			}
 			cx.ui.popup_player_list(6);
-			set_text(cx, popup, str_diplo_victory_vote, 0);
+			set_text(cx, popup, STR_DIPLO_VICTORY_VOTE, 0);
 			add_ballot(cx, popup, candidates);
 			let choice = popup.show(cx);
 			votes[p as usize] = choice;
@@ -635,12 +635,12 @@ impl Check {
 		if Check::open(cx.gs) {
 			tell_no_winner(cx, popup);
 		}
-		popup.end(cx, PopupEnd::destruct);
+		popup.end(cx, PopupEnd::Destruct);
 	}
 
 	fn warn_of_turn_limit(&self, cx: &mut Cx<'_>, form: &mut Popup) {
 		let limit = cx.gs.game.turn_limit;
-		if cx.gs.turn_limit_warned != 0 || cx.gs.game.turn != limit - warning_turns {
+		if cx.gs.turn_limit_warned != 0 || cx.gs.game.turn != limit - WARNING_TURNS {
 			return;
 		}
 		cx.es.temp_str[0] = 0;
@@ -650,13 +650,13 @@ impl Check {
 		date_format(cx, out.data_mut(), &mut date);
 		*cx.es.temp_str = out;
 		let text = cx.es.temp_str.view().to_vec();
-		text_param_string(cx.es, 0, &text, none as i32, none as i32);
+		text_param_string(cx.es, 0, &text, NONE as i32, NONE as i32);
 		let flags = if is_multiplayer(cx.gs) {
-			Popup::not_now
+			Popup::NOT_NOW
 		} else {
 			0
 		};
-		set_text(cx, form, str_retire_warning, flags);
+		set_text(cx, form, STR_RETIRE_WARNING, flags);
 		form.show(cx);
 		cx.gs.turn_limit_warned = 1;
 	}
@@ -693,8 +693,8 @@ impl Check {
 		let mut tied: u32 = 0;
 		if self.alliances {
 			let mut s = AllianceSums::default();
-			let points = gs.game.flags & point_games != 0;
-			for p in 1..player_count {
+			let points = gs.game.flags & POINT_GAMES != 0;
+			for p in 1..PLAYER_COUNT {
 				if !in_game(gs, p) {
 					continue;
 				}
@@ -709,7 +709,7 @@ impl Check {
 				};
 				s.add(cx.ui.screen_player(), a, p);
 			}
-			for a in 1..alliance_count {
+			for a in 1..ALLIANCE_COUNT {
 				if points {
 					if s.sum[a] > most {
 						most = s.sum[a];
@@ -723,7 +723,7 @@ impl Check {
 				}
 			}
 		}
-		for p in 1..player_count {
+		for p in 1..PLAYER_COUNT {
 			if allied(gs, self.alliances, p) || !in_game(gs, p) {
 				continue;
 			}
@@ -741,7 +741,7 @@ impl Check {
 				tied = 1 << p as u32;
 			}
 		}
-		gs.game.end_kind = Game::end_score;
+		gs.game.end_kind = Game::END_SCORE;
 		if most <= 0 {
 			gs.game.winner = by_score;
 		} else if tied & tied.wrapping_sub(1) == 0 {
@@ -749,7 +749,7 @@ impl Check {
 		} else {
 			let mut winner = 0;
 			let mut best_tied = 0.0f64;
-			for p in 1..player_count {
+			for p in 1..PLAYER_COUNT {
 				if !in_game(gs, p) || tied & (1 << p as u32) == 0 {
 					continue;
 				}
@@ -772,7 +772,7 @@ pub fn check(cx: &mut Cx<'_>, from_network: bool) -> bool {
 	if is_multiplayer(cx.gs) && cx.gs.mp_object.unknown_213f != 0 && !from_network {
 		return false;
 	}
-	let mut form = Popup::new(cx, PopupKind::shared);
+	let mut form = Popup::new(cx, PopupKind::Shared);
 	let ended = check_with(cx, &mut form, network_game);
 	form.release(cx);
 	ended
@@ -782,7 +782,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 	if cx.gs.quit_game != 0 {
 		return true;
 	}
-	if cx.gs.game.end_kind != Game::end_none {
+	if cx.gs.game.end_kind != Game::END_NONE {
 		return false;
 	}
 	let mut counts = Counts {
@@ -794,7 +794,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 	let map = &gs.scenario.map;
 	for i in 0..i32::from(map.tile_count) {
 		let t = &gs.tiles[map.tile(gs, i)];
-		if t.is_water() != 0 && t.terrain_type() != lake {
+		if t.is_water() != 0 && t.terrain_type() != LAKE {
 			continue;
 		}
 		counts.counts[0x40 + usize::from(t.get_territory())] += 1;
@@ -821,25 +821,25 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 	};
 
 	let flags = |gs: &GameState| gs.game.flags;
-	if flags(cx.gs) & point_games != 0 && Check::open(cx.gs) {
+	if flags(cx.gs) & POINT_GAMES != 0 && Check::open(cx.gs) {
 		k.victory_points(cx);
 	}
-	if flags(cx.gs) & allows_conquest != 0 && Check::open(cx.gs) {
+	if flags(cx.gs) & ALLOWS_CONQUEST != 0 && Check::open(cx.gs) {
 		k.conquest(cx);
 	}
-	if flags(cx.gs) & allows_space_race != 0 && Check::open(cx.gs) {
+	if flags(cx.gs) & ALLOWS_SPACE_RACE != 0 && Check::open(cx.gs) {
 		k.space_race(cx.gs);
 	}
-	if flags(cx.gs) & allows_wonders != 0 && Check::open(cx.gs) {
+	if flags(cx.gs) & ALLOWS_WONDERS != 0 && Check::open(cx.gs) {
 		k.wonders(cx);
 	}
-	if flags(cx.gs) & allows_domination != 0 && Check::open(cx.gs) {
+	if flags(cx.gs) & ALLOWS_DOMINATION != 0 && Check::open(cx.gs) {
 		k.domination(cx);
 	}
-	if flags(cx.gs) & allows_culture != 0 && Check::open(cx.gs) {
+	if flags(cx.gs) & ALLOWS_CULTURE != 0 && Check::open(cx.gs) {
 		k.culture(cx);
 	}
-	if flags(cx.gs) & allows_diplomatic != 0
+	if flags(cx.gs) & ALLOWS_DIPLOMATIC != 0
 		&& !(is_multiplayer(cx.gs) && cx.gs.mp_object.unknown_213f != 0)
 		&& Check::open(cx.gs)
 	{
@@ -856,7 +856,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 	}
 
 	let kind = cx.gs.game.end_kind;
-	if kind == Game::end_space_race
+	if kind == Game::END_SPACE_RACE
 		&& cx.gs.game.winner == cx.ui.screen_player()
 		&& !is_multiplayer(cx.gs)
 	{
@@ -878,7 +878,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 }
 
 pub fn hotseat_vote(cx: &mut Cx<'_>, player: i32) {
-	let mut popup = Popup::new(cx, PopupKind::own);
+	let mut popup = Popup::new(cx, PopupKind::Own);
 	hotseat_ballot(cx, &mut popup, player);
 	popup.release(cx);
 }
@@ -890,16 +890,16 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		|| g.is_offline_mp == 0
 		|| g.un_voted[player as usize] != 0
 	{
-		popup.end(cx, PopupEnd::destroy);
+		popup.end(cx, PopupEnd::Destroy);
 		return;
 	}
 	let screen = cx.ui.screen_player();
-	for q in 1..player_count {
+	for q in 1..PLAYER_COUNT {
 		if !in_game(cx.gs, q) || q != screen {
 			continue;
 		}
 		cx.ui.popup_player_list(6);
-		set_text(cx, popup, str_diplo_victory_vote, 0);
+		set_text(cx, popup, STR_DIPLO_VICTORY_VOTE, 0);
 		let candidates = cx.gs.game.un_candidates;
 		add_ballot(cx, popup, &candidates);
 		let before = cx.gs.game.un_votes[q as usize];
@@ -914,7 +914,7 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	let mut votes = cx.gs.game.un_votes;
 	let mut voted = 0;
 	let mut people = 0;
-	for k in 0..Player::count as usize {
+	for k in 0..Player::COUNT as usize {
 		if cx.gs.game.un_voted[k] != 0 {
 			voted += 1;
 		}
@@ -924,7 +924,7 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		}
 	}
 	if voted >= people {
-		for q in 1..player_count {
+		for q in 1..PLAYER_COUNT {
 			let id = cx.gs.players[q as usize].id;
 			if player_in_game(cx.gs, id) && !player_is_human(cx.gs, id) {
 				Player::vote(cx.gs, q, &mut candidates, &mut votes);
@@ -932,23 +932,23 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		}
 		show_results(cx, popup, &votes);
 		count_votes(cx.gs, &candidates, &votes);
-		if cx.gs.game.end_kind == Game::end_none {
+		if cx.gs.game.end_kind == Game::END_NONE {
 			tell_no_winner(cx, popup);
 		}
-		if cx.gs.game.end_kind != Game::end_none {
+		if cx.gs.game.end_kind != Game::END_NONE {
 			let (kind, winner) = (cx.gs.game.end_kind, cx.gs.game.winner);
 			end(cx, kind, winner);
 			ask_game_over(cx);
 		}
 	}
-	popup.end(cx, PopupEnd::destruct);
+	popup.end(cx, PopupEnd::Destruct);
 }
 
 impl Player {
 	pub fn accepts_election(gs: &mut GameState, player: i32) -> bool {
 		let id = gs.players[player as usize].id;
 		let mut friends = 1;
-		for q in 1..player_count {
+		for q in 1..PLAYER_COUNT {
 			if !in_game(gs, q) || q == id {
 				continue;
 			}
@@ -963,7 +963,7 @@ impl Player {
 		let id = gs.players[player as usize].id;
 		let mut lowest = 0;
 		let mut choice = 0;
-		for q in 1..player_count {
+		for q in 1..PLAYER_COUNT {
 			if !in_game(gs, q) || candidates[q as usize] == 0 {
 				continue;
 			}

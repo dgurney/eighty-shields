@@ -17,17 +17,17 @@ use crate::text_field::TextField;
 use crate::text_field_group::TextFieldGroupState;
 
 /// The system's I-beam cursor.
-const ibeam: i32 = 0x7f01;
+const IBEAM: i32 = 0x7f01;
 /// Its caret's blink: every 500 ms, at a resolution of 5.
-const blink_interval: u32 = 500;
-const blink_resolution: u32 = 5;
+const BLINK_INTERVAL: u32 = 500;
+const BLINK_RESOLUTION: u32 = 5;
 /// The window's style for a field in a parent of flag 0x1000, and for the
 /// others.
-const parent_flag: u32 = 0x1000;
-const style_in_flagged: u32 = 0x2020;
-const plain_style: u32 = 0x102020;
+const PARENT_FLAG: u32 = 0x1000;
+const STYLE_IN_FLAGGED: u32 = 0x2020;
+const PLAIN_STYLE: u32 = 0x102020;
 /// Its making's error without a parent.
-const no_parent: u32 = 3;
+const NO_PARENT: u32 = 3;
 
 impl TextField {
 	/// The field's limit set to `limit` characters: a new buffer of the
@@ -103,7 +103,7 @@ impl TextFieldGroupState {
 	/// The limit of every field of the group.
 	pub fn set_limits(cx: &mut UiCx<'_>, id: WindowId, limit: u32) -> u32 {
 		let state = TextFieldGroupState::of_mut(&mut cx.ui.windows, id);
-		for k in 0..TextFieldGroupState::count as usize {
+		for k in 0..TextFieldGroupState::COUNT as usize {
 			state.limits[k] = limit;
 		}
 		limit
@@ -178,8 +178,8 @@ impl TextField {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(edit_field_vtable),
-			civ3_base::vtable!(edit_field_surface_vtable),
+			civ3_base::vtable!(EDIT_FIELD_VTABLE),
+			civ3_base::vtable!(EDIT_FIELD_SURFACE_VTABLE),
 		);
 		let f = cx.ui.windows.part_mut::<TextField>(id);
 		f.text = None;
@@ -194,7 +194,7 @@ impl TextField {
 		f.text = None;
 		f.length = 0;
 		defaults(cx, id);
-		reset_timer(cx, TimerAt::Window(id, TextField::blink_timer_at));
+		reset_timer(cx, TimerAt::Window(id, TextField::BLINK_TIMER_AT));
 		Form::reset_form(cx, id)
 	}
 
@@ -216,13 +216,13 @@ impl TextField {
 	) -> u32 {
 		TextField::clear_field(cx, id);
 		let Some(parent_id) = parent else {
-			return no_parent;
+			return NO_PARENT;
 		};
 		TextField::set_limit(cx, id, 10);
-		let window_style = if cx.ui.windows.window(parent_id).flags & parent_flag != 0 {
-			style_in_flagged
+		let window_style = if cx.ui.windows.window(parent_id).flags & PARENT_FLAG != 0 {
+			STYLE_IN_FLAGGED
 		} else {
-			plain_style
+			PLAIN_STYLE
 		};
 		let mut width = width;
 		if width > 1 && width & 1 != 0 {
@@ -252,28 +252,28 @@ impl TextField {
 			styles.shadow_dx as u32,
 			styles.shadow_dy as u32,
 		);
-		Window::set_cursor(cx, id, ibeam);
+		Window::set_cursor(cx, id, IBEAM);
 		let f = cx.ui.windows.part_mut::<TextField>(id);
 		f.selection = 0;
 		f.caret = f.text_len() as i32;
 		dispatch::refresh(cx, id);
-		reset_timer(cx, TimerAt::Window(id, TextField::blink_timer_at));
+		reset_timer(cx, TimerAt::Window(id, TextField::BLINK_TIMER_AT));
 		cx.ui
 			.windows
 			.part_mut::<TextField>(id)
 			.blink_timer
 			.configure_callback_fields(
-				Some(TimerCallback::text_field_blink),
+				Some(TimerCallback::TextFieldBlink),
 				Word::Window(id),
-				blink_interval,
-				blink_resolution,
+				BLINK_INTERVAL,
+				BLINK_RESOLUTION,
 			);
 		dispatch::refresh(cx, id);
 		let f = cx.ui.windows.part_mut::<TextField>(id);
 		if tab_out != 0 {
-			f.flags |= TextField::tab_out;
+			f.flags |= TextField::TAB_OUT;
 		} else {
-			f.flags &= !TextField::tab_out;
+			f.flags &= !TextField::TAB_OUT;
 		}
 		0
 	}
@@ -283,7 +283,7 @@ impl TextField {
 	/// redrawn.
 	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, has_focus: u32) {
 		if has_focus != 0 {
-			let tick = TimerAt::Window(id, TextField::blink_timer_at).tick_object(cx);
+			let tick = TimerAt::Window(id, TextField::BLINK_TIMER_AT).tick_object(cx);
 			cx.ui
 				.windows
 				.part_mut::<TextField>(id)
@@ -313,7 +313,7 @@ impl TextField {
 			return 0;
 		};
 		let mut from = id;
-		if cx.ui.windows.part::<TextField>(id).flags & TextField::tab_out != 0 {
+		if cx.ui.windows.part::<TextField>(id).flags & TextField::TAB_OUT != 0 {
 			let controls = &mut cx.ui.windows.window_mut(parent).controls;
 			if controls.index == controls.count - 1 {
 				if controls.count - 1 >= 0 {
@@ -333,12 +333,12 @@ impl TextField {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(edit_field_vtable),
-			civ3_base::vtable!(edit_field_surface_vtable),
+			civ3_base::vtable!(EDIT_FIELD_VTABLE),
+			civ3_base::vtable!(EDIT_FIELD_SURFACE_VTABLE),
 		);
 		TextField::clear_field(cx, id);
 		// Its timer's destructor: a reset.
-		reset_timer(cx, TimerAt::Window(id, TextField::blink_timer_at));
+		reset_timer(cx, TimerAt::Window(id, TextField::BLINK_TIMER_AT));
 		let bar = cx.ui.windows.part::<TextField>(id).scroll_bar.id;
 		ScrollBar::destruct(cx, bar);
 		Form::destruct(cx, id);

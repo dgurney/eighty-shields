@@ -111,7 +111,7 @@ fn buildings_on(
 /// civilization other than the owner.
 pub(crate) fn owner_seen_by(gs: &GameState, id: i32, u: UnitRef) -> i32 {
 	let owner = gs.units[u].owner;
-	if Unit::has_ability(gs, u, UnitType::hidden_nationality as i32)
+	if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
 		&& id != -1
 		&& id != 0
 		&& id != owner
@@ -143,15 +143,15 @@ impl Player {
 		if o.id == 0 || other == id {
 			return;
 		}
-		o.relations[id as usize][Player::aggression as usize] += n;
-		o.relations[id as usize][Player::aggression_now as usize] += n;
+		o.relations[id as usize][Player::AGGRESSION as usize] += n;
+		o.relations[id as usize][Player::AGGRESSION_NOW as usize] += n;
 	}
 
 	/// n units of a type lost: its count of each of the first twenty
 	/// strategies that the type has, less n and not below 0.
 	pub fn unit_type_lost(gs: &mut GameState, player: i32, r#type: i32, n: i32) {
-		const strategies: u32 = 20;
-		for k in 0..strategies {
+		const STRATEGIES: u32 = 20;
+		for k in 0..STRATEGIES {
 			let t = scenario::unit_type(gs, r#type as u32 as i32);
 			if t.ai_strategies & 1u32 << k == 0 {
 				continue;
@@ -195,12 +195,12 @@ impl Player {
 			if !allowed(p, bldg) || bldg.wonder_flags & flags == 0 {
 				continue;
 			}
-			let at = if bldg.characteristics & Building::wonder != 0 {
+			let at = if bldg.characteristics & Building::WONDER != 0 {
 				if obsolete(gs, p, bldg) {
 					continue;
 				}
 				great_wonder_city(gs, b)
-			} else if bldg.characteristics & Building::small_wonder != 0 {
+			} else if bldg.characteristics & Building::SMALL_WONDER != 0 {
 				small_wonder_city(gs, p, b)
 			} else {
 				continue;
@@ -227,9 +227,9 @@ impl Player {
 			if !allowed(p, bldg) || bldg.small_wonder_flags & flags == 0 {
 				continue;
 			}
-			let at = if bldg.characteristics & Building::small_wonder != 0 {
+			let at = if bldg.characteristics & Building::SMALL_WONDER != 0 {
 				small_wonder_city(gs, p, b)
-			} else if bldg.characteristics & Building::wonder != 0 {
+			} else if bldg.characteristics & Building::WONDER != 0 {
 				great_wonder_city(gs, b)
 			} else {
 				continue;
@@ -248,7 +248,7 @@ impl Player {
 		let p = &gs.players[player as usize];
 		for b in 0..gs.scenario.building_count {
 			let bldg = scenario::building(gs, b);
-			if bldg.characteristics & Building::wonder == 0
+			if bldg.characteristics & Building::WONDER == 0
 				|| bldg.doubles_happiness_of != building
 				|| !allowed(p, bldg)
 				|| obsolete(gs, p, bldg)
@@ -290,9 +290,9 @@ impl Player {
 			if let Some(city) = find_city(gs, i)
 				&& i32::from(gs.cities[city].owner) == id
 			{
-				total -= City::citizens_in_mood(gs, city, Citizen::resisting);
-				total -= City::citizens_in_mood(gs, city, Citizen::unhappy);
-				total += City::citizens_in_mood(gs, city, Citizen::happy);
+				total -= City::citizens_in_mood(gs, city, Citizen::RESISTING);
+				total -= City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
+				total += City::citizens_in_mood(gs, city, Citizen::HAPPY);
 			}
 			i += 1;
 		}
@@ -353,7 +353,7 @@ impl Player {
 	pub fn rivals_on_landmass(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
 		let in_game = gs.game.player_bits;
 		let mut n = 0;
-		for q in 1..Player::count {
+		for q in 1..Player::COUNT {
 			let other = &gs.players[q as usize];
 			if in_game & 1u32 << (other.id as u32 & 31) == 0 {
 				continue;
@@ -414,7 +414,7 @@ impl Player {
 		if p.at_war[owner_seen_by(gs, p.id, u) as usize] != 0 {
 			return true;
 		}
-		p.contact[owner_seen_by(gs, p.id, u) as usize] & Player::war_plotted != 0
+		p.contact[owner_seen_by(gs, p.id, u) as usize] & Player::WAR_PLOTTED != 0
 	}
 }
 
@@ -438,6 +438,6 @@ pub fn viewer_has_tech(gs: &GameState, viewer: i32, tech: i32) -> bool {
 	if viewer != -1 {
 		return Player::has_tech(gs, viewer as u32 as i32, tech);
 	}
-	const sound_properties_5: u32 = 0;
-	has_tech_for_mask(gs, tech, || 1u32 << (sound_properties_5 & 31))
+	const SOUND_PROPERTIES_5: u32 = 0;
+	has_tech_for_mask(gs, tech, || 1u32 << (SOUND_PROPERTIES_5 & 31))
 }

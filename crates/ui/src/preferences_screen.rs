@@ -40,7 +40,7 @@ pub struct AudioPicker {
 }
 
 impl AudioPicker {
-	pub const size: u32 = 0x34d8;
+	pub const SIZE: u32 = 0x34d8;
 
 	/// The picker's class's fields.
 	pub fn of<'a>(cx: &'a UiCx<'_>, picker: PickerRef) -> &'a AudioPicker {
@@ -124,17 +124,17 @@ pub struct AudioPreferences {
 }
 
 impl AudioPreferences {
-	pub const size: u32 = 0x15cb0;
+	pub const SIZE: u32 = 0x15cb0;
 	/// The boxes of all of the sound, of the music and of the effects.
-	pub const all_box: usize = 30;
-	pub const music_box: usize = 31;
-	pub const effects_box: usize = 32;
+	pub const ALL_BOX: usize = 30;
+	pub const MUSIC_BOX: usize = 31;
+	pub const EFFECTS_BOX: usize = 32;
 
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(preferences_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PREFERENCES_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(preferences_surface_vtable),
+			vtable: civ3_base::vtable!(PREFERENCES_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -198,12 +198,12 @@ impl AudioPicker {
 	/// Its constructor: its picker's, then its vtable.
 	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
 		crate::picker::Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(preferences_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(PREFERENCES_PICKER_VTABLE);
 	}
 
 	/// Its destructor: its vtable, then its picker's.
 	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(preferences_picker_vtable);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(PREFERENCES_PICKER_VTABLE);
 		crate::picker::Picker::destruct(cx, picker);
 	}
 }

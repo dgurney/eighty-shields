@@ -21,7 +21,7 @@
 //! its buffer; it also writes a NUL below the buffer, into the rectangle of
 //! the units' art, which it writes whole before it passes it on.
 
-use civ3_base::literals::source::{str_no_sound, str_voice_quality};
+use civ3_base::literals::source::{STR_NO_SOUND, STR_VOICE_QUALITY};
 use civ3_base::text::cstr;
 use civ3_engine::game::win_main::unit_art;
 use civ3_engine::regions::UiRect;
@@ -30,32 +30,32 @@ use civ3_game::game_statics::command_line;
 use civ3_game::interface::Interface;
 use civ3_game::prefs;
 use civ3_game::scenario::Scenario;
-use civ3_game::source_literals::str_newline;
+use civ3_game::source_literals::STR_NEWLINE;
 use civ3_game::win_main::{flavors, pref};
 use civ3_jgl::graphsy::Graphsy;
 use civ3_ui::engine::engine_start::{engine_shutdown, engine_start};
 use civ3_ui::net::state::NetworkState;
 use civ3_ui::state::UiCx;
 
-const str_instance_mutex: &str = "smciv3PTW21030";
-const str_jgl_dll: &[u8] = b"jgl.dll";
-const str_keep_res: &[u8] = b"KeepRes";
-const str_no_ai_patrol: &[u8] = b"NoAIPatrol";
-const str_no_force_feedback: &[u8] = b"NoForceFeedback";
-const str_quick_start: &[u8] = b"QuickStart";
-const str_refresh: &[u8] = b"Refresh";
-const str_video_mode: &[u8] = b"Video Mode";
-const str_window_title: &[u8] = b"Sid Meier's Civilization III: Complete";
-const str_yumbo: &[u8] = b"Yumbo";
+const STR_INSTANCE_MUTEX: &str = "smciv3PTW21030";
+const STR_JGL_DLL: &[u8] = b"jgl.dll";
+const STR_KEEP_RES: &[u8] = b"KeepRes";
+const STR_NO_AI_PATROL: &[u8] = b"NoAIPatrol";
+const STR_NO_FORCE_FEEDBACK: &[u8] = b"NoForceFeedback";
+const STR_QUICK_START: &[u8] = b"QuickStart";
+const STR_REFRESH: &[u8] = b"Refresh";
+const STR_VIDEO_MODE: &[u8] = b"Video Mode";
+const STR_WINDOW_TITLE: &[u8] = b"Sid Meier's Civilization III: Complete";
+const STR_YUMBO: &[u8] = b"Yumbo";
 
 /// The start's flags (jgl's window, the interface, the palettes, the
 /// engine's state, the fonts, the file dialog's labels, the cursor's
 /// metrics and the timers) and the window's icon.
-const start_flags: u32 = 0x9a87;
-const icon: u32 = 0x8b;
+const START_FLAGS: u32 = 0x9a87;
+const ICON: u32 = 0x8b;
 
 /// The bits of the screen's colours.
-const depth_bits: i32 = 16;
+const DEPTH_BITS: i32 = 16;
 
 /// atoi's: white space, a sign and decimal digits, wrapping.
 fn decimal(s: &[u8]) -> i32 {
@@ -180,7 +180,7 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 	} else {
 		Default::default()
 	};
-	if !civ3_core::instance_lock::acquire(str_instance_mutex, &overlay) {
+	if !civ3_core::instance_lock::acquire(STR_INSTANCE_MUTEX, &overlay) {
 		return 0;
 	}
 	cx.es.instance_mutex = 1;
@@ -193,19 +193,19 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 	cx.gs.game.random.state = civ3_core::timer::milliseconds();
 	cx.es.rand.srand(civ3_core::timer::milliseconds());
 	cx.ui.add_list_defaults_flags(4);
-	let mode = pref(&mut cx.rules(), str_video_mode, 0);
-	let keep_res = pref(&mut cx.rules(), str_keep_res, 0);
-	let quick_start = pref(&mut cx.rules(), str_quick_start, 0);
-	let no_sound = pref(&mut cx.rules(), str_no_sound, 0);
-	let refresh = pref(&mut cx.rules(), str_refresh, 0);
+	let mode = pref(&mut cx.rules(), STR_VIDEO_MODE, 0);
+	let keep_res = pref(&mut cx.rules(), STR_KEEP_RES, 0);
+	let quick_start = pref(&mut cx.rules(), STR_QUICK_START, 0);
+	let no_sound = pref(&mut cx.rules(), STR_NO_SOUND, 0);
+	let refresh = pref(&mut cx.rules(), STR_REFRESH, 0);
 	// Yumbo's number, a debugging switch [guess].
-	cx.es.yumbo = u8::from(pref(&mut cx.rules(), str_yumbo, 0) == 0x38b);
-	let no_force_feedback = pref(&mut cx.rules(), str_no_force_feedback, 0);
-	cx.gs.game.ai_patrol = u8::from(pref(&mut cx.rules(), str_no_ai_patrol, 1) == 0);
+	cx.es.yumbo = u8::from(pref(&mut cx.rules(), STR_YUMBO, 0) == 0x38b);
+	let no_force_feedback = pref(&mut cx.rules(), STR_NO_FORCE_FEEDBACK, 0);
+	cx.gs.game.ai_patrol = u8::from(pref(&mut cx.rules(), STR_NO_AI_PATROL, 1) == 0);
 	flavors::read_prefs(&mut cx.rules());
 	civ3_engine::debug_trace::debug_trace();
-	let voice_quality = pref(&mut cx.rules(), str_voice_quality, 0);
-	prefs::write_int(&mut cx.rules(), str_voice_quality, voice_quality as u32, 0);
+	let voice_quality = pref(&mut cx.rules(), STR_VOICE_QUALITY, 0);
+	prefs::write_int(&mut cx.rules(), STR_VOICE_QUALITY, voice_quality as u32, 0);
 	let mut size = (1024, 768);
 	if keep_res != 0 {
 		if mode != 0 {
@@ -219,8 +219,8 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 			);
 		}
 	}
-	civ3_core::process::debug_output(str_newline);
-	let failed = engine_start(cx, Some(str_jgl_dll), str_window_title, start_flags, icon);
+	civ3_core::process::debug_output(STR_NEWLINE);
+	let failed = engine_start(cx, Some(STR_JGL_DLL), STR_WINDOW_TITLE, START_FLAGS, ICON);
 	let (w, h) = size;
 	if failed == 0 {
 		let graphics = cx
@@ -228,19 +228,19 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 			.window_graphics()
 			.expect("the engine's start made the graphics object");
 		let mode_failed = if keep_res != 0 && mode != 0 {
-			Graphsy::keep_mode(cx, graphics, w, h, depth_bits, 1)
+			Graphsy::keep_mode(cx, graphics, w, h, DEPTH_BITS, 1)
 		} else if refresh != 0 {
 			Graphsy::set_mode_refresh(
 				cx,
 				graphics,
 				w as u32,
 				h as u32,
-				depth_bits as u32,
+				DEPTH_BITS as u32,
 				0,
 				refresh as u32,
 			)
 		} else {
-			Graphsy::set_mode(cx, graphics, w, h, depth_bits)
+			Graphsy::set_mode(cx, graphics, w, h, DEPTH_BITS)
 		};
 		if mode_failed == 0 {
 			cx.es.text_palette = Some(cx.es.static_palette);

@@ -15,18 +15,18 @@ use civ3_game::state::PopupChoicesHook;
 use crate::engine::window_state::SystemHook;
 use crate::state::UiCx;
 
-const credits_music_filename: &[u8] = b"sounds\\Credit Music mix.mp3";
-civ3_base::string!(str_menu_music_filename_text = b"Sounds\\menu\\menu1.mp3");
+const CREDITS_MUSIC_FILENAME: &[u8] = b"sounds\\Credit Music mix.mp3";
+civ3_base::string!(STR_MENU_MUSIC_FILENAME_TEXT = b"Sounds\\menu\\menu1.mp3");
 
-/// The menu's music (`menu_music_filename`, 0x0072b1ac): an original
+/// The menu's music (`MENU_MUSIC_FILENAME`, 0x0072b1ac): an original
 /// writable global that only its initial value fills.
-const menu_music_filename: Text = str_menu_music_filename_text;
+const MENU_MUSIC_FILENAME: Text = STR_MENU_MUSIC_FILENAME_TEXT;
 
 /// The popups' choices' sounds as the set-up gives them
-/// (`sound_event_defaults`, 0x0072b200, 0x118 bytes): none but the three
+/// (`SOUND_EVENT_DEFAULTS`, 0x0072b200, 0x118 bytes): none but the three
 /// words at 0x104, -1, 0x7f and 0x32. An original writable global that only
 /// its initial value fills.
-const sound_event_defaults: [u8; 0x118] = {
+const SOUND_EVENT_DEFAULTS: [u8; 0x118] = {
 	let mut table = [0u8; 0x118];
 	table[0x104] = 0xff;
 	table[0x105] = 0xff;
@@ -38,7 +38,7 @@ const sound_event_defaults: [u8; 0x118] = {
 };
 
 /// The window hooks' event whose sound the set-up keeps.
-const kept_event_hook: usize = 14;
+const KEPT_EVENT_HOOK: usize = 14;
 
 /// The sound set up: the popups' hook of their choices' sounds and the
 /// sounds' defaults, the window system's hooks (`SystemHook`: the debug
@@ -49,20 +49,20 @@ const kept_event_hook: usize = 14;
 /// effects and channel 0 (the music) without their music, and the window
 /// hooks' sounds cleared but event 14's. 0.
 pub fn sound_set_up(cx: &mut UiCx<'_>, system: &mut u16) -> u32 {
-	cx.gs.popup_choices_hook = Some(PopupChoicesHook::unit_sound_event);
-	cx.gs.popup_choices_shown.0 = sound_event_defaults;
+	cx.gs.popup_choices_hook = Some(PopupChoicesHook::UnitSoundEvent);
+	cx.gs.popup_choices_shown.0 = SOUND_EVENT_DEFAULTS;
 	let ui = &mut cx.ui.ui_defaults;
-	ui.after_key = Some(SystemHook::debug_trace);
-	ui.ok_click = Some(SystemHook::ok_click_sound_play);
-	ui.button_hover = Some(SystemHook::button_hover_sound_play);
+	ui.after_key = Some(SystemHook::DebugTrace);
+	ui.ok_click = Some(SystemHook::OkClickSoundPlay);
+	ui.button_hover = Some(SystemHook::ButtonHoverSoundPlay);
 	main_menu_music(&mut cx.rules());
 	interface_sound_load(&mut cx.rules(), system);
 	let wave = SoundDevicePlace::Wave;
-	let menu = Scenario::resolve(&mut cx.rules(), menu_music_filename.get(), true).to_vec();
+	let menu = Scenario::resolve(&mut cx.rules(), MENU_MUSIC_FILENAME.get(), true).to_vec();
 	let menu_music = cx.gs.menu_music;
 	SoundProxy::wave_open(cx.es, menu_music, Some(&menu), 0x506);
 	SoundDevice::mixer_add(cx.es, wave, 0, Some(menu_music));
-	let credits = Scenario::resolve(&mut cx.rules(), credits_music_filename, true).to_vec();
+	let credits = Scenario::resolve(&mut cx.rules(), CREDITS_MUSIC_FILENAME, true).to_vec();
 	let credits_music = cx.gs.credits_music;
 	SoundProxy::wave_open(cx.es, credits_music, Some(&credits), 0x506);
 	SoundDevice::mixer_add(cx.es, wave, 0, Some(credits_music));
@@ -79,7 +79,7 @@ pub fn sound_set_up(cx: &mut UiCx<'_>, system: &mut u16) -> u32 {
 	hooks.opened_hook = None;
 	hooks.hook4 = 0;
 	for (k, hook) in hooks.event_hooks.iter_mut().enumerate() {
-		if k != kept_event_hook {
+		if k != KEPT_EVENT_HOOK {
 			*hook = None;
 		}
 	}

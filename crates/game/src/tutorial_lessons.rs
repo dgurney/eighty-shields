@@ -17,47 +17,47 @@ use crate::tutorial::Tutorial;
 use crate::unit::UnitRef;
 
 /// The lessons' keys (tutorial_keys), by lesson, which nothing changes.
-const tutorial_keys: [Text; 22] = [
-	str_tutorial_keys_0,
-	str_tutorial_keys_1,
-	str_tutorial_keys_2,
-	str_tutorial_keys_3,
-	str_tutorial_keys_4,
-	str_tutorial_keys_5,
-	str_tutorial_keys_6,
-	str_tutorial_keys_7,
-	str_tutorial_keys_8,
-	str_tutorial_keys_9,
-	str_tutorial_keys_10,
-	str_tutorial_keys_11,
-	str_tutorial_keys_12,
-	str_tutorial_keys_13,
-	str_tutorial_keys_14,
-	str_tutorial_keys_15,
-	str_tutorial_keys_16,
-	str_tutorial_keys_17,
-	str_tutorial_keys_18,
-	str_tutorial_keys_19,
-	str_tutorial_keys_20,
-	str_tutorial_keys_21,
+const TUTORIAL_KEYS: [Text; 22] = [
+	STR_TUTORIAL_KEYS_0,
+	STR_TUTORIAL_KEYS_1,
+	STR_TUTORIAL_KEYS_2,
+	STR_TUTORIAL_KEYS_3,
+	STR_TUTORIAL_KEYS_4,
+	STR_TUTORIAL_KEYS_5,
+	STR_TUTORIAL_KEYS_6,
+	STR_TUTORIAL_KEYS_7,
+	STR_TUTORIAL_KEYS_8,
+	STR_TUTORIAL_KEYS_9,
+	STR_TUTORIAL_KEYS_10,
+	STR_TUTORIAL_KEYS_11,
+	STR_TUTORIAL_KEYS_12,
+	STR_TUTORIAL_KEYS_13,
+	STR_TUTORIAL_KEYS_14,
+	STR_TUTORIAL_KEYS_15,
+	STR_TUTORIAL_KEYS_16,
+	STR_TUTORIAL_KEYS_17,
+	STR_TUTORIAL_KEYS_18,
+	STR_TUTORIAL_KEYS_19,
+	STR_TUTORIAL_KEYS_20,
+	STR_TUTORIAL_KEYS_21,
 ];
 
-const none: u32 = 0xffff_ffff;
+const NONE: u32 = 0xffff_ffff;
 
 // The popup's flag that the lessons set as they show.
-const lesson_flag: u32 = 0x4000;
+const LESSON_FLAG: u32 = 0x4000;
 
 // The worker jobs the lessons ask a player can do on the unit's tile.
-const job_mine: u32 = 0;
-const job_irrigate: u32 = 1;
-const job_road: u32 = 3;
+const JOB_MINE: u32 = 0;
+const JOB_IRRIGATE: u32 = 1;
+const JOB_ROAD: u32 = 3;
 
 // A lesson past the 22, which none of a site's counts calls for.
-const no_lesson: i32 = 22;
+const NO_LESSON: i32 = 22;
 
 /// A lesson's key (tutorial_keys).
 fn key(lesson: i32) -> &'static [u8] {
-	tutorial_keys[lesson as usize].get()
+	TUTORIAL_KEYS[lesson as usize].get()
 }
 
 /// The tutorial's text file resolved in the scenario's folders.
@@ -73,12 +73,12 @@ fn show(cx: &mut Cx<'_>, lesson: i32, flag: bool) {
 	if cx.gs.tutorial.on == 0 {
 		return;
 	}
-	let mut popup = Popup::new(cx, PopupKind::tutorial_lesson);
+	let mut popup = Popup::new(cx, PopupKind::TutorialLesson);
 	let path = script(cx);
 	let lesson_key = key(lesson);
 	popup.text_from(cx, &path, lesson_key, -1, None, 0);
 	if flag {
-		popup.add_flags(cx, lesson_flag);
+		popup.add_flags(cx, LESSON_FLAG);
 	}
 	popup.show(cx);
 	popup.release(cx);
@@ -113,8 +113,8 @@ fn nearest_city(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
 		y,
 		owner,
 		i32::from(landmass),
-		none as i32,
-		none as i32,
+		NONE as i32,
+		NONE as i32,
 		None,
 	)
 }
@@ -129,7 +129,7 @@ fn can_do(cx: &mut Cx<'_>, u: UnitRef, job: u32) -> bool {
 /// has not loaded is the original's null, which leaves the parameter.
 fn param(cx: &mut Cx<'_>, index: u32, text: Option<&[u8]>) {
 	if let Some(text) = text {
-		text_param_string(cx.es, index, text, none as i32, none as i32);
+		text_param_string(cx.es, index, text, NONE as i32, NONE as i32);
 	}
 }
 
@@ -167,8 +167,8 @@ fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> i32 {
 	let unit = &gs.units[u];
 	for k in 0..9 {
 		neighbor_offset(k, &mut dx, &mut dy);
-		let x = wrap(unit.x + dx, map.width, Map::wraps_x);
-		let y = wrap(unit.y + dy, map.height, Map::wraps_y);
+		let x = wrap(unit.x + dx, map.width, Map::WRAPS_X);
+		let y = wrap(unit.y + dy, map.height, Map::WRAPS_Y);
 		if x < 0 || x >= map.width || y < 0 || y >= map.height {
 			continue;
 		}
@@ -207,7 +207,7 @@ impl Tutorial {
 		if cx.gs.tutorial.on == 0 {
 			return;
 		}
-		let mut popup = Popup::new(cx, PopupKind::tutorial_lesson);
+		let mut popup = Popup::new(cx, PopupKind::TutorialLesson);
 		let path = script(cx);
 		popup.text_from(cx, &path, lesson_key, -1, None, 0);
 		if flags & 1 != 0 {
@@ -233,7 +233,7 @@ impl Tutorial {
 		let Some(u) = cx.ui.selected_unit() else {
 			return;
 		};
-		let mut own_popup = Popup::new(cx, PopupKind::tutorial_lesson);
+		let mut own_popup = Popup::new(cx, PopupKind::TutorialLesson);
 		Tutorial::selected_unit_lessons(cx, &mut own_popup, u);
 		own_popup.release(cx);
 	}
@@ -245,8 +245,8 @@ impl Tutorial {
 		let first = |cx: &mut Cx<'_>, own_popup: &mut Popup, lesson: i32| {
 			if cx.gs.tutorial.on != 0 {
 				let path = script(cx);
-				own_popup.text_from(cx, &path, key(lesson), none as i32, None, 0);
-				own_popup.add_flags(cx, lesson_flag);
+				own_popup.text_from(cx, &path, key(lesson), NONE as i32, None, 0);
+				own_popup.add_flags(cx, LESSON_FLAG);
 				own_popup.show(cx);
 			}
 			cx.gs.tutorial.given[lesson as usize] += 1;
@@ -254,22 +254,22 @@ impl Tutorial {
 		let given = |cx: &Cx<'_>, lesson: i32| cx.gs.tutorial.given[lesson as usize];
 		let r#type = cx.gs.units[u].r#type;
 		if r#type == 0 {
-			if given(cx, Tutorial::first_message) == 0 {
-				return first(cx, own_popup, Tutorial::first_message);
+			if given(cx, Tutorial::FIRST_MESSAGE) == 0 {
+				return first(cx, own_popup, Tutorial::FIRST_MESSAGE);
 			}
 			Tutorial::city_site_lesson(cx, u);
 			return;
 		}
 		if r#type != 1 {
 			let attack = scenario::unit_type(cx.gs, r#type).attack;
-			if attack != 0 && given(cx, Tutorial::first_military_unit) == 0 {
-				return first(cx, own_popup, Tutorial::first_military_unit);
+			if attack != 0 && given(cx, Tutorial::FIRST_MILITARY_UNIT) == 0 {
+				return first(cx, own_popup, Tutorial::FIRST_MILITARY_UNIT);
 			}
 			Tutorial::one_city_lesson(cx, u);
 			return;
 		}
-		if given(cx, Tutorial::first_move) == 0 {
-			return first(cx, own_popup, Tutorial::first_move);
+		if given(cx, Tutorial::FIRST_MOVE) == 0 {
+			return first(cx, own_popup, Tutorial::FIRST_MOVE);
 		}
 		if Tutorial::irrigate_lesson(cx, u) {
 			return;
@@ -280,7 +280,7 @@ impl Tutorial {
 		if Tutorial::road_lesson(cx, u) {
 			return;
 		}
-		if given(cx, Tutorial::strategic_resource) == 0 {
+		if given(cx, Tutorial::STRATEGIC_RESOURCE) == 0 {
 			let r = Tutorial::strategic_resource_near(cx.gs, u);
 			if r != -1 {
 				let name = scenario::resource(cx.gs, r).name.view().to_vec();
@@ -289,8 +289,8 @@ impl Tutorial {
 				if needing != -1 {
 					let name = scenario::unit_type(cx.gs, needing).name.view().to_vec();
 					param(cx, 1, Some(&name));
-					Tutorial::show_lesson(cx, key(Tutorial::strategic_resource), lesson_flag);
-					cx.gs.tutorial.given[Tutorial::strategic_resource as usize] += 1;
+					Tutorial::show_lesson(cx, key(Tutorial::STRATEGIC_RESOURCE), LESSON_FLAG);
+					cx.gs.tutorial.given[Tutorial::STRATEGIC_RESOURCE as usize] += 1;
 					return;
 				}
 			}
@@ -298,15 +298,15 @@ impl Tutorial {
 		if Tutorial::luxury_lesson(cx, u) {
 			return;
 		}
-		if given(cx, Tutorial::connect_cities) != 0 {
+		if given(cx, Tutorial::CONNECT_CITIES) != 0 {
 			return;
 		}
 		let owner = cx.gs.units[u].owner;
 		if cx.gs.players[owner as usize].city_count < 2 {
 			return;
 		}
-		Tutorial::show_lesson(cx, key(Tutorial::connect_cities), lesson_flag);
-		cx.gs.tutorial.given[Tutorial::connect_cities as usize] += 1;
+		Tutorial::show_lesson(cx, key(Tutorial::CONNECT_CITIES), LESSON_FLAG);
+		cx.gs.tutorial.given[Tutorial::CONNECT_CITIES as usize] += 1;
 	}
 
 	/// (0x005b1050) Of a settler, while fewer than two of the good city
@@ -318,7 +318,7 @@ impl Tutorial {
 		let mut other = [0i32; 1];
 		let mut site = [0i32; 11];
 		let mut given = 0;
-		for k in Tutorial::good_city_site..Tutorial::good_city_site + 5 {
+		for k in Tutorial::GOOD_CITY_SITE..Tutorial::GOOD_CITY_SITE + 5 {
 			given += cx.gs.tutorial.given[k as usize];
 		}
 		if given >= 2 {
@@ -327,10 +327,10 @@ impl Tutorial {
 		let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		Game::city_site_value(cx.gs, x, y, owner, false, Some(&mut site));
 		let lesson = cx.gs.tutorial.city_site_kind(&mut site, &mut other);
-		if lesson >= no_lesson {
+		if lesson >= NO_LESSON {
 			return false;
 		}
-		if lesson == Tutorial::good_city_site + 3 {
+		if lesson == Tutorial::GOOD_CITY_SITE + 3 {
 			let text = lake_text(cx.gs, u);
 			param(cx, 0, text.as_deref());
 		}
@@ -343,10 +343,10 @@ impl Tutorial {
 	/// unit's x is written over its argument slot, as the original keeps it
 	/// there.
 	pub fn irrigate_lesson(cx: &mut Cx<'_>, u: UnitRef) -> bool {
-		if cx.gs.tutorial.given[Tutorial::irrigate as usize] != 0 {
+		if cx.gs.tutorial.given[Tutorial::IRRIGATE as usize] != 0 {
 			return false;
 		}
-		if !can_do(cx, u, job_irrigate) {
+		if !can_do(cx, u, JOB_IRRIGATE) {
 			return false;
 		}
 		let Some(city) = nearest_city(cx.gs, u) else {
@@ -356,8 +356,8 @@ impl Tutorial {
 		param(cx, 0, Some(&name));
 		let text = lake_text(cx.gs, u);
 		param(cx, 1, text.as_deref());
-		show(cx, Tutorial::irrigate, true);
-		cx.gs.tutorial.given[Tutorial::irrigate as usize] += 1;
+		show(cx, Tutorial::IRRIGATE, true);
+		cx.gs.tutorial.given[Tutorial::IRRIGATE as usize] += 1;
 		true
 	}
 
@@ -365,16 +365,16 @@ impl Tutorial {
 	/// hills, the first time: with the terrain's text (its 2790 and 278c) and
 	/// the nearest city's name.
 	pub fn mine_lesson(cx: &mut Cx<'_>, u: UnitRef) -> bool {
-		if cx.gs.tutorial.given[Tutorial::mine as usize] != 0 {
+		if cx.gs.tutorial.given[Tutorial::MINE as usize] != 0 {
 			return false;
 		}
-		if !can_do(cx, u, job_mine) {
+		if !can_do(cx, u, JOB_MINE) {
 			return false;
 		}
 		let terrain = |gs: &GameState| gs.tiles[tile_of(gs, u)].terrain_type();
-		let text = if terrain(cx.gs) == Tile::mountains {
+		let text = if terrain(cx.gs) == Tile::MOUNTAINS {
 			cx.gs.tutorial.texts[3].clone()
-		} else if terrain(cx.gs) == Tile::hills {
+		} else if terrain(cx.gs) == Tile::HILLS {
 			cx.gs.tutorial.texts[2].clone()
 		} else {
 			return false;
@@ -385,8 +385,8 @@ impl Tutorial {
 		};
 		let name = city_name(cx.gs, city);
 		param(cx, 1, Some(&name));
-		show(cx, Tutorial::mine, true);
-		cx.gs.tutorial.given[Tutorial::mine as usize] += 1;
+		show(cx, Tutorial::MINE, true);
+		cx.gs.tutorial.given[Tutorial::MINE as usize] += 1;
 		true
 	}
 
@@ -397,10 +397,10 @@ impl Tutorial {
 		if city_at(cx.gs, x, y).is_some() {
 			return false;
 		}
-		if cx.gs.tutorial.given[Tutorial::road as usize] != 0 {
+		if cx.gs.tutorial.given[Tutorial::ROAD as usize] != 0 {
 			return false;
 		}
-		if !can_do(cx, u, job_road) {
+		if !can_do(cx, u, JOB_ROAD) {
 			return false;
 		}
 		if cx.gs.tiles[tile_of(cx.gs, u)].has_city() {
@@ -411,15 +411,15 @@ impl Tutorial {
 		};
 		let name = city_name(cx.gs, city);
 		param(cx, 0, Some(&name));
-		show(cx, Tutorial::road, true);
-		cx.gs.tutorial.given[Tutorial::road as usize] += 1;
+		show(cx, Tutorial::ROAD, true);
+		cx.gs.tutorial.given[Tutorial::ROAD as usize] += 1;
 		true
 	}
 
 	/// (0x005b15f0) Of a worker near a strategic luxury (luxury_near), the
 	/// first time: with its name and the nearest city's.
 	pub fn luxury_lesson(cx: &mut Cx<'_>, u: UnitRef) -> bool {
-		if cx.gs.tutorial.given[Tutorial::strategic_luxury as usize] != 0 {
+		if cx.gs.tutorial.given[Tutorial::STRATEGIC_LUXURY as usize] != 0 {
 			return false;
 		}
 		let r = Tutorial::luxury_near(cx.gs, u);
@@ -433,8 +433,8 @@ impl Tutorial {
 		};
 		let name = city_name(cx.gs, city);
 		param(cx, 1, Some(&name));
-		show(cx, Tutorial::strategic_luxury, true);
-		cx.gs.tutorial.given[Tutorial::strategic_luxury as usize] += 1;
+		show(cx, Tutorial::STRATEGIC_LUXURY, true);
+		cx.gs.tutorial.given[Tutorial::STRATEGIC_LUXURY as usize] += 1;
 		true
 	}
 
@@ -442,7 +442,7 @@ impl Tutorial {
 	/// citizens, the first time: with the city's name; the only lesson that
 	/// leaves the popup's flags.
 	pub fn one_city_lesson(cx: &mut Cx<'_>, u: UnitRef) -> bool {
-		if cx.gs.tutorial.given[Tutorial::one_city as usize] != 0 {
+		if cx.gs.tutorial.given[Tutorial::ONE_CITY as usize] != 0 {
 			return false;
 		}
 		let owner = cx.gs.units[u].owner;
@@ -458,8 +458,8 @@ impl Tutorial {
 		}
 		let name = city_name(cx.gs, city);
 		param(cx, 0, Some(&name));
-		show(cx, Tutorial::one_city, false);
-		cx.gs.tutorial.given[Tutorial::one_city as usize] += 1;
+		show(cx, Tutorial::ONE_CITY, false);
+		cx.gs.tutorial.given[Tutorial::ONE_CITY as usize] += 1;
 		true
 	}
 
@@ -496,7 +496,7 @@ impl Tutorial {
 			sum += at(k);
 		}
 		if sum == 0 || sum < 3 {
-			return no_lesson;
+			return NO_LESSON;
 		}
 		if at(5) > 3 {
 			best = 5;
@@ -505,7 +505,7 @@ impl Tutorial {
 			let given: i32 = self.given.iter().sum();
 			if given > 1 {
 				other[0] = 4;
-				return no_lesson;
+				return NO_LESSON;
 			}
 		}
 		let mut most = 0u32;
@@ -524,10 +524,10 @@ impl Tutorial {
 				if at(5) != 0 {
 					1
 				} else {
-					no_lesson
+					NO_LESSON
 				}
 			}
-			_ => no_lesson,
+			_ => NO_LESSON,
 		}
 	}
 

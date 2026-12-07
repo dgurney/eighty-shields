@@ -2,7 +2,7 @@
 //! presses, releases, clicks and hover, its timers' events (the tooltip's
 //! delay and a held press's repeats) and the button's paint.
 
-use civ3_base::literals::source::str_ellipsis;
+use civ3_base::literals::source::STR_ELLIPSIS;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::SpriteRef;
@@ -31,8 +31,8 @@ use crate::state::UiCx;
 /// The control's offsets of its two timers in the window, by which the
 /// event sink finds them (`TimerAt::Window`).
 impl Control {
-	pub const hover_timer_at: u32 = 0x57c;
-	pub const repeat_timer_at: u32 = 0x5b4;
+	pub const HOVER_TIMER_AT: u32 = 0x57c;
+	pub const REPEAT_TIMER_AT: u32 = 0x5b4;
 }
 
 /// The window the pointer is over: the hovered one, or the other.
@@ -60,11 +60,11 @@ fn tell_hook(cx: &mut UiCx<'_>, id: WindowId, kind: usize) {
 		SoundProxy::play(cx.es, hook);
 	}
 }
-const hook_hover: usize = 14;
-const hook_repeat: usize = 24;
-const hook_release: usize = 25;
-const hook_press: usize = 26;
-const hook_click: usize = 27;
+const HOOK_HOVER: usize = 14;
+const HOOK_REPEAT: usize = 24;
+const HOOK_RELEASE: usize = 25;
+const HOOK_PRESS: usize = 26;
+const HOOK_CLICK: usize = 27;
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
 	dispatch::refresh(cx, id);
@@ -85,7 +85,7 @@ fn own_area(cx: &mut UiCx<'_>, id: WindowId) -> UiRect {
 /// The hover ended: its tooltip's timer stopped and the tip hidden, the
 /// parent told and the control redrawn.
 fn leave(cx: &mut UiCx<'_>, id: WindowId) {
-	stop_timer(cx, id, Control::hover_timer_at);
+	stop_timer(cx, id, Control::HOVER_TIMER_AT);
 	if cx.ui.windows.part::<Control>(id).tooltip.is_some() {
 		tooltip_hide(cx);
 	}
@@ -114,7 +114,7 @@ fn stop_timer(cx: &mut UiCx<'_>, id: WindowId, at: u32) {
 	cx.engine(|calls, ui| {
 		let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
 		let control = ui.windows.part_mut::<Control>(id);
-		let timer = if at == Control::hover_timer_at {
+		let timer = if at == Control::HOVER_TIMER_AT {
 			&mut control.hover_timer
 		} else {
 			&mut control.repeat_timer
@@ -126,12 +126,12 @@ fn stop_timer(cx: &mut UiCx<'_>, id: WindowId, at: u32) {
 /// The repeat timer set to `event` after `delay`, on the window's messages
 /// or periodic.
 fn start_repeat(cx: &mut UiCx<'_>, id: WindowId, event: u32, delay: i32, window: bool) {
-	let at = TimerAt::Window(id, Control::repeat_timer_at);
+	let at = TimerAt::Window(id, Control::REPEAT_TIMER_AT);
 	let tick = at.tick_object(cx);
 	reset_timer(cx, at);
 	let timer = &mut cx.ui.windows.part_mut::<Control>(id).repeat_timer;
 	timer.configure_method_fields(
-		Some(TimerMethod::button_timer),
+		Some(TimerMethod::ButtonTimer),
 		Word::Integer(event),
 		Word::Window(id),
 		delay as u32,
@@ -182,8 +182,8 @@ impl Control {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(control_vtable),
-			civ3_base::vtable!(control_part_vtable),
+			civ3_base::vtable!(CONTROL_VTABLE),
+			civ3_base::vtable!(CONTROL_PART_VTABLE),
 		);
 		let defaults = cx.ui.control_defaults;
 		let control = cx.ui.windows.part_mut::<Control>(id);
@@ -212,15 +212,15 @@ impl Control {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(control_vtable),
-			civ3_base::vtable!(control_part_vtable),
+			civ3_base::vtable!(CONTROL_VTABLE),
+			civ3_base::vtable!(CONTROL_PART_VTABLE),
 		);
 		Control::reset(cx, id);
-		for at in [Control::repeat_timer_at, Control::hover_timer_at] {
+		for at in [Control::REPEAT_TIMER_AT, Control::HOVER_TIMER_AT] {
 			cx.engine(|calls, ui| {
 				let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
 				let control = ui.windows.part_mut::<Control>(id);
-				let timer = if at == Control::hover_timer_at {
+				let timer = if at == Control::HOVER_TIMER_AT {
 					&mut control.hover_timer
 				} else {
 					&mut control.repeat_timer
@@ -345,7 +345,7 @@ impl Control {
 		tooltip_hide(cx);
 		if cx.ui.windows.part::<Control>(id).pressed == 0 {
 			cx.ui.windows.part_mut::<Control>(id).pressed = 1;
-			tell_hook(cx, id, hook_press);
+			tell_hook(cx, id, HOOK_PRESS);
 			let parent = input_parent(cx, id);
 			let number = cx.ui.windows.part::<Control>(id).id;
 			dispatch::button_pressed(cx, parent, number);
@@ -360,7 +360,7 @@ impl Control {
 		cx.ui.windows.part_mut::<Control>(id).pressed_at = civ3_core::timer::milliseconds();
 		cx.ui.ui_defaults.handling = parent_of(cx, id);
 		if cx.ui.windows.part::<Control>(id).quiet == 0 {
-			tell_hook(cx, id, hook_repeat);
+			tell_hook(cx, id, HOOK_REPEAT);
 			let parent = input_parent(cx, id);
 			let number = cx.ui.windows.part::<Control>(id).id;
 			let again = dispatch::button_repeated(cx, parent, number);
@@ -380,7 +380,7 @@ impl Control {
 		if parent_of(cx, id).is_none() {
 			return;
 		}
-		stop_timer(cx, id, Control::repeat_timer_at);
+		stop_timer(cx, id, Control::REPEAT_TIMER_AT);
 		let control = cx.ui.windows.part::<Control>(id);
 		let held = civ3_core::timer::milliseconds() - control.pressed_at;
 		if held < control.min_press {
@@ -390,7 +390,7 @@ impl Control {
 			return;
 		}
 		cx.ui.windows.part_mut::<Control>(id).pressed = 0;
-		tell_hook(cx, id, hook_release);
+		tell_hook(cx, id, HOOK_RELEASE);
 		let parent = input_parent(cx, id);
 		let number = cx.ui.windows.part::<Control>(id).id;
 		dispatch::button_released(cx, parent, number);
@@ -417,9 +417,9 @@ impl Control {
 		let inside = rect_contains(x, y, &rect);
 		let pressed = cx.ui.windows.part::<Control>(id).pressed;
 		if !inside && pressed == 1 {
-			stop_timer(cx, id, Control::repeat_timer_at);
+			stop_timer(cx, id, Control::REPEAT_TIMER_AT);
 			cx.ui.windows.part_mut::<Control>(id).pressed = 0;
-			tell_hook(cx, id, hook_release);
+			tell_hook(cx, id, HOOK_RELEASE);
 			let parent = input_parent(cx, id);
 			let number = cx.ui.windows.part::<Control>(id).id;
 			dispatch::button_released(cx, parent, number);
@@ -440,7 +440,7 @@ impl Control {
 			start_repeat(cx, id, 1, delay, false);
 		}
 		cx.ui.windows.part_mut::<Control>(id).pressed = 1;
-		tell_hook(cx, id, hook_press);
+		tell_hook(cx, id, HOOK_PRESS);
 		let parent = input_parent(cx, id);
 		let number = cx.ui.windows.part::<Control>(id).id;
 		dispatch::button_pressed(cx, parent, number);
@@ -471,7 +471,7 @@ impl Control {
 			if let Some(hook) = hook {
 				hook.call(cx);
 			}
-			tell_hook(cx, id, hook_click);
+			tell_hook(cx, id, HOOK_CLICK);
 			// The original checks the button's radio group here, but
 			// nothing ever assigns one.
 			let parent = input_parent(cx, id);
@@ -611,7 +611,7 @@ impl Button {
 			hook.call(cx);
 		}
 		cx.ui.windows.part_mut::<Control>(id).hovered = 1;
-		tell_hook(cx, id, hook_hover);
+		tell_hook(cx, id, HOOK_HOVER);
 		let sound = cx.ui.windows.part::<Button>(id).sound;
 		if feedback_on(cx.es) != 0 {
 			feedback_play(sound.map_or(&[][..], |sound| sound.get()));
@@ -623,12 +623,12 @@ impl Button {
 		if cx.ui.windows.part::<Control>(id).tooltip.is_some() {
 			let delay = cx.ui.windows.part::<Button>(id).unknown_630;
 			if delay != 0 {
-				let at = TimerAt::Window(id, Control::hover_timer_at);
+				let at = TimerAt::Window(id, Control::HOVER_TIMER_AT);
 				let tick = at.tick_object(cx);
 				reset_timer(cx, at);
 				let timer = &mut cx.ui.windows.part_mut::<Control>(id).hover_timer;
 				timer.configure_method_fields(
-					Some(TimerMethod::button_timer),
+					Some(TimerMethod::ButtonTimer),
 					Word::Integer(0),
 					Word::Window(id),
 					delay as u32,
@@ -661,7 +661,7 @@ impl Button {
 	/// (the press again).
 	pub fn timer_event(cx: &mut UiCx<'_>, id: WindowId, event: u32) -> u32 {
 		if event == 0 {
-			stop_timer(cx, id, Control::hover_timer_at);
+			stop_timer(cx, id, Control::HOVER_TIMER_AT);
 			if Window::shown(cx, id) == 0 {
 				return 0;
 			}
@@ -703,15 +703,15 @@ impl Button {
 /// The nine pieces of a button's frame, by their index in its
 /// `piece_sprites`.
 mod piece {
-	pub const left: usize = 0;
-	pub const right: usize = 1;
-	pub const top: usize = 2;
-	pub const bottom: usize = 3;
-	pub const top_left: usize = 4;
-	pub const top_right: usize = 5;
-	pub const bottom_left: usize = 6;
-	pub const bottom_right: usize = 7;
-	pub const centre: usize = 8;
+	pub const LEFT: usize = 0;
+	pub const RIGHT: usize = 1;
+	pub const TOP: usize = 2;
+	pub const BOTTOM: usize = 3;
+	pub const TOP_LEFT: usize = 4;
+	pub const TOP_RIGHT: usize = 5;
+	pub const BOTTOM_LEFT: usize = 6;
+	pub const BOTTOM_RIGHT: usize = 7;
+	pub const CENTRE: usize = 8;
 }
 
 /// A sprite drawn at (x, y) of the surface at `at`.
@@ -798,73 +798,73 @@ fn draw_pieces(cx: &mut UiCx<'_>, d: &Draw, st: u32) {
 	let s = |cx: &UiCx<'_>, part: usize| d.sprite(cx, part, st);
 	let w_of = |cx: &UiCx<'_>, sprite: Option<SpriteRef>| size_of(cx, sprite.expect("a piece")).0;
 	let h_of = |cx: &UiCx<'_>, sprite: Option<SpriteRef>| size_of(cx, sprite.expect("a piece")).1;
-	let top_left_sprite = s(cx, top_left).expect("the button's top left piece");
+	let top_left_sprite = s(cx, TOP_LEFT).expect("the button's top left piece");
 	d.draw(cx, top_left_sprite, 0, 0);
 	let mut pieces = 1;
-	if let Some(sprite) = s(cx, top_right) {
+	if let Some(sprite) = s(cx, TOP_RIGHT) {
 		pieces = 2;
 		let x = d.width(cx) - size_of(cx, sprite).0;
 		d.draw(cx, sprite, x, 0);
 	}
-	if let Some(sprite) = s(cx, bottom_left) {
+	if let Some(sprite) = s(cx, BOTTOM_LEFT) {
 		pieces += 1;
 		let y = d.height(cx) - size_of(cx, sprite).1;
 		d.draw(cx, sprite, 0, y);
 	}
-	if let Some(sprite) = s(cx, bottom_right) {
+	if let Some(sprite) = s(cx, BOTTOM_RIGHT) {
 		pieces += 1;
 		let h = d.height(cx);
 		let w = d.width(cx);
 		let (sw, sh) = size_of(cx, sprite);
 		d.draw(cx, sprite, w - sw, h - sh);
 	}
-	if let (Some(sprite), Some(_), Some(_)) = (s(cx, left), s(cx, top_left), s(cx, bottom_left)) {
+	if let (Some(sprite), Some(_), Some(_)) = (s(cx, LEFT), s(cx, TOP_LEFT), s(cx, BOTTOM_LEFT)) {
 		pieces += 1;
 		let h = d.height(cx);
-		let y = h_of(cx, s(cx, top_left));
+		let y = h_of(cx, s(cx, TOP_LEFT));
 		let w = w_of(cx, Some(sprite));
-		let height = h - h_of(cx, s(cx, bottom_left)) - h_of(cx, s(cx, top_left));
+		let height = h - h_of(cx, s(cx, BOTTOM_LEFT)) - h_of(cx, s(cx, TOP_LEFT));
 		d.tile(cx, sprite, 0, y, w, height);
 	}
-	if let (Some(sprite), Some(_), Some(_)) = (s(cx, right), s(cx, top_right), s(cx, bottom_right))
+	if let (Some(sprite), Some(_), Some(_)) = (s(cx, RIGHT), s(cx, TOP_RIGHT), s(cx, BOTTOM_RIGHT))
 	{
 		pieces += 1;
 		let h = d.height(cx);
 		let w = d.width(cx);
 		let sw = w_of(cx, Some(sprite));
-		let y = h_of(cx, s(cx, top_right));
-		let height = h - h_of(cx, s(cx, bottom_right)) - h_of(cx, s(cx, top_right));
+		let y = h_of(cx, s(cx, TOP_RIGHT));
+		let height = h - h_of(cx, s(cx, BOTTOM_RIGHT)) - h_of(cx, s(cx, TOP_RIGHT));
 		d.tile(cx, sprite, w - sw, y, sw, height);
 	}
-	if let (Some(sprite), Some(_), Some(_)) = (s(cx, top), s(cx, top_left), s(cx, top_right)) {
+	if let (Some(sprite), Some(_), Some(_)) = (s(cx, TOP), s(cx, TOP_LEFT), s(cx, TOP_RIGHT)) {
 		pieces += 1;
 		let w = d.width(cx);
-		let x = w_of(cx, s(cx, top_left));
-		let width = w - w_of(cx, s(cx, top_right)) - w_of(cx, s(cx, top_left));
+		let x = w_of(cx, s(cx, TOP_LEFT));
+		let width = w - w_of(cx, s(cx, TOP_RIGHT)) - w_of(cx, s(cx, TOP_LEFT));
 		let sh = h_of(cx, Some(sprite));
 		d.tile(cx, sprite, x, 0, width, sh);
 	}
 	if let (Some(sprite), Some(_), Some(_)) =
-		(s(cx, bottom), s(cx, bottom_left), s(cx, bottom_right))
+		(s(cx, BOTTOM), s(cx, BOTTOM_LEFT), s(cx, BOTTOM_RIGHT))
 	{
 		pieces += 1;
 		let w = d.width(cx);
 		let h = d.height(cx);
-		let x = w_of(cx, s(cx, bottom_left));
+		let x = w_of(cx, s(cx, BOTTOM_LEFT));
 		let sh = h_of(cx, Some(sprite));
-		let width = w - w_of(cx, s(cx, bottom_left)) - w_of(cx, s(cx, bottom_right));
+		let width = w - w_of(cx, s(cx, BOTTOM_LEFT)) - w_of(cx, s(cx, BOTTOM_RIGHT));
 		d.tile(cx, sprite, x, h - sh, width, sh);
 	}
-	if let Some(sprite) = s(cx, centre)
+	if let Some(sprite) = s(cx, CENTRE)
 		&& pieces == 8
 	{
 		let h = d.height(cx);
 		let w = d.width(cx);
 		// The original uses the right edge's width for the centre's x.
-		let x = w_of(cx, s(cx, right));
-		let y = h_of(cx, s(cx, top));
-		let width = w - w_of(cx, s(cx, left)) - w_of(cx, s(cx, right));
-		let height = h - h_of(cx, s(cx, bottom)) - h_of(cx, s(cx, top));
+		let x = w_of(cx, s(cx, RIGHT));
+		let y = h_of(cx, s(cx, TOP));
+		let width = w - w_of(cx, s(cx, LEFT)) - w_of(cx, s(cx, RIGHT));
+		let height = h - h_of(cx, s(cx, BOTTOM)) - h_of(cx, s(cx, TOP));
 		d.tile(cx, sprite, x, y, width, height);
 	}
 }
@@ -988,7 +988,7 @@ impl Button {
 				Some(&rect),
 				Some(fill),
 			);
-		} else if d.sprite(cx, piece::top_left, s).is_some() {
+		} else if d.sprite(cx, piece::TOP_LEFT, s).is_some() {
 			draw_pieces(cx, &d, s);
 		} else {
 			let mut drawn = 0;
@@ -1090,7 +1090,7 @@ impl Button {
 		// The text cut with "..." where it does not fit.
 		d.rect.left += 3;
 		d.rect.right -= 3;
-		let ellipsis = str_ellipsis;
+		let ellipsis = STR_ELLIPSIS;
 		let dots = <Surface as SurfaceTextMarkup>::text_width(cx, at, Some(ellipsis)) as i32;
 		d.rect.right -= dots;
 		let clip = d.rect;

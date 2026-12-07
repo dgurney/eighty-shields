@@ -8,7 +8,7 @@ use civ3_base::{fourcc, vtable};
 use crate::engine::dataio::{BlockOwner, DataIOBase};
 use crate::object_lifetimes::destruct_dataio;
 use crate::state::{Cx, GameState};
-use crate::tutorial::{Tutorial, tutorial_block};
+use crate::tutorial::{TUTORIAL_BLOCK, Tutorial};
 
 impl Tutorial {
 	/// The TUTR record's part of the tutorial's constructor
@@ -19,13 +19,13 @@ impl Tutorial {
 	pub fn construct(gs: &mut GameState) {
 		let t = &mut gs.tutorial;
 		t.io = DataIOBase::new();
-		t.io.vtable = vtable!(tutorial_vtable);
+		t.io.vtable = vtable!(TUTORIAL_VTABLE);
 		t.on = 0;
 		t.city_lessons_given = 0;
 		t.given = [0; 22];
 		t.texts = Default::default();
 		t.io.fourcc = fourcc(b"TUTR");
-		t.io.set_block_of(BlockOwner::Global(globals::tutorial), &tutorial_block);
+		t.io.set_block_of(BlockOwner::Global(globals::TUTORIAL), &TUTORIAL_BLOCK);
 	}
 
 	/// (0x005b08d0) Its texts freed where it is on, then the lessons' popup's
@@ -69,7 +69,7 @@ mod tests {
 			let mut es = Box::new(EngineState::new());
 			let mut gs = GameState::new(&mut es);
 			let mut ui = Headless::default();
-			gs.tutorial.io.vtable = vtable!(tutorial_vtable);
+			gs.tutorial.io.vtable = vtable!(TUTORIAL_VTABLE);
 			gs.tutorial.on = on;
 			gs.tutorial.given[3] = 2;
 			gs.tutorial.texts = std::array::from_fn(|k| Some(vec![k as u8; 4]));
@@ -83,7 +83,7 @@ mod tests {
 			assert_eq!(t.on, 0);
 			assert_eq!(t.texts.iter().all(Option::is_none), on != 0);
 			assert_eq!(t.given[3], 2);
-			assert_eq!(t.io.vtable, vtable!(dataio_vtable));
+			assert_eq!(t.io.vtable, vtable!(DATAIO_VTABLE));
 		}
 	}
 }

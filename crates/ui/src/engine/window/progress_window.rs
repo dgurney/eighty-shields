@@ -1,7 +1,7 @@
 //! The progress form that map generation shows, with a label and a bar.
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::literals::image_strings::ansi_empty;
+use civ3_base::literals::image_strings::ANSI_EMPTY;
 use civ3_base::x86::ftol;
 use civ3_base::{F64, FixedString};
 use civ3_engine::drawing::DrawingFontRef;
@@ -20,7 +20,7 @@ use crate::engine::window::window_helpers::{
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_percent_format: &[u8] = b"%d%%";
+	pub const STR_PERCENT_FORMAT: &[u8] = b"%d%%";
 }
 
 fn width_at(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -35,13 +35,13 @@ impl ProgressWindow {
 	/// The constructor: its form, no frame, no progress, an empty area.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		Form::construct(cx, id);
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(progress_window_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PROGRESS_WINDOW_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(progress_window_surface_vtable);
+			.vtable = civ3_base::vtable!(PROGRESS_WINDOW_SURFACE_VTABLE);
 		cx.ui.windows.part_mut::<ProgressWindow>(id).frame = None;
 		ProgressWindow::reset_progress(cx, id);
 		cx.ui.windows.part_mut::<ProgressWindow>(id).area = UiRect::default();
@@ -49,13 +49,13 @@ impl ProgressWindow {
 
 	/// The destructor: its class's, then its form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(progress_window_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PROGRESS_WINDOW_VTABLE);
 		cx.ui
 			.windows
 			.part_mut::<Form>(id)
 			.surface
 			.surface_vtable
-			.vtable = civ3_base::vtable!(progress_window_surface_vtable);
+			.vtable = civ3_base::vtable!(PROGRESS_WINDOW_SURFACE_VTABLE);
 		Form::destruct(cx, id);
 	}
 
@@ -78,7 +78,7 @@ impl ProgressWindow {
 	/// No steps done of none, and the default label.
 	pub fn reset_progress(cx: &mut UiCx<'_>, id: WindowId) {
 		let window = cx.ui.windows.part_mut::<ProgressWindow>(id);
-		window.label.assign(ansi_empty.get());
+		window.label.assign(ANSI_EMPTY.get());
 		window.scale = F64::new(0.0);
 		window.steps_done = 0;
 		window.bar_colour = 0;
@@ -171,7 +171,7 @@ impl ProgressWindow {
 			// The x86 trap: a zero divisor, or the one overflowing
 			// quotient, ends the game.
 			let text = sprintf(
-				source_literals::str_percent_format,
+				source_literals::STR_PERCENT_FORMAT,
 				&[Arg::Int((share / steps) as u32)],
 			);
 			percent.assign(&text);

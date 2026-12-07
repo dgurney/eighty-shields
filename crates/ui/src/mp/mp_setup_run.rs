@@ -1,7 +1,7 @@
 //! The setup screen's reset and run from the main menu, its set-up, art
 //! and pickers' choices.
 
-use civ3_base::literals::source::{str_civilopedia_description_box, str_ellipsis, str_none};
+use civ3_base::literals::source::{STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_ELLIPSIS, STR_NONE};
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::net::mp_player;
@@ -24,13 +24,13 @@ use crate::picker::{Picker, PickerRef};
 use crate::popup::popup_reset::close_popups;
 use crate::popup::{GamePopup, Popup};
 use crate::scroll_bar::ScrollBar;
-use crate::source_literals::{str_lobby_buttons, str_mp_connect_failed};
+use crate::source_literals::{STR_LOBBY_BUTTONS, STR_MP_CONNECT_FAILED};
 use crate::state::UiCx;
 use crate::text_field::TextField;
 use crate::windows::Held;
 
-const str_espionage_parts2: &[u8] = b"art\\Espionage\\x_espionage parts2.pcx";
-const str_mp_setup_background: &[u8] = b"art\\Multiplayer\\x_setup background.pcx";
+const STR_ESPIONAGE_PARTS2: &[u8] = b"art\\Espionage\\x_espionage parts2.pcx";
+const STR_MP_SETUP_BACKGROUND: &[u8] = b"art\\Multiplayer\\x_setup background.pcx";
 
 /// A choice added to a picker of the screen.
 fn add(cx: &mut UiCx<'_>, picker: PickerRef, text: &[u8], id: i32) {
@@ -46,7 +46,7 @@ fn place_own_row(cx: &mut UiCx<'_>, id: WindowId) {
 	} else {
 		let local = layer_local_id(cx);
 		let mut slot = 0;
-		for k in 1..=mp_player::machines as i32 {
+		for k in 1..=mp_player::MACHINES as i32 {
 			if slot != 0 {
 				break;
 			}
@@ -65,9 +65,9 @@ fn place_own_row(cx: &mut UiCx<'_>, id: WindowId) {
 	let row = local_slot(cx);
 	session(cx, id).own_row = UiRect {
 		left: 0x3c9,
-		top: 0x56 + MpSession::row_height * row,
+		top: 0x56 + MpSession::ROW_HEIGHT * row,
 		right: 0x3e1,
-		bottom: 0x56 + MpSession::row_height * row + 0x17,
+		bottom: 0x56 + MpSession::ROW_HEIGHT * row + 0x17,
 	};
 }
 
@@ -85,7 +85,7 @@ fn make_ready_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 			None,
 			k,
 			0x3a7,
-			0x9c + MpSession::row_height * (k - 1),
+			0x9c + MpSession::ROW_HEIGHT * (k - 1),
 			0x18,
 			0x17,
 			Some(id),
@@ -102,7 +102,7 @@ impl MpSession {
 	/// into a surface where the original's frame has it.
 	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Surface::new(cx);
-		read_art(cx, &mut surface, str_mp_setup_background, 2);
+		read_art(cx, &mut surface, STR_MP_SETUP_BACKGROUND, 2);
 		let (mut width, mut height) = (0, 0);
 		if let Some(jgl) = surface.jgl_surface {
 			height = cx.es.jgl_state.surfaces[jgl].get_height() as i32;
@@ -122,7 +122,7 @@ impl MpSession {
 		};
 		cut(cx, &surface, background, 0, 0, width, height);
 		surface.release_surface(cx.es);
-		read_art(cx, &mut surface, str_lobby_buttons, 2);
+		read_art(cx, &mut surface, STR_LOBBY_BUTTONS, 2);
 		let cut_at = |cx: &mut UiCx<'_>, sprite: Held<_>, x: i32, y: i32| {
 			cut(cx, &surface, sprite, x, y, 0x18, 0x17);
 		};
@@ -134,10 +134,10 @@ impl MpSession {
 		cut_at(cx, sprites_25898[2], 0x19, 0xd4);
 		cut_at(cx, sprites_2591c[0], 0, 0xbc);
 		surface.release_surface(cx.es);
-		read_art(cx, &mut surface, str_espionage_parts2, 2);
+		read_art(cx, &mut surface, STR_ESPIONAGE_PARTS2, 2);
 		cut(cx, &surface, sprites_2591c[2], 0, 0, 0x18, 0x17);
 		cut(cx, &surface, sprites_2591c[1], 0, 0x19, 0x18, 0x17);
-		read_art(cx, &mut surface, str_civilopedia_description_box, 1);
+		read_art(cx, &mut surface, STR_CIVILOPEDIA_DESCRIPTION_BOX, 1);
 		for (k, sprite) in limits.into_iter().enumerate() {
 			copy_cut(cx, &mut surface, sprite, 1 + 0x67 * k as i32, 1, 0x66, 0x11);
 		}
@@ -184,14 +184,14 @@ impl MpSession {
 				cx,
 				slot,
 				0x2ae,
-				0x78 + MpSession::row_height * k,
+				0x78 + MpSession::ROW_HEIGHT * k,
 				0xea,
 				0x12c,
 				Some(id),
 				0,
 			);
 			picker_field_font(cx, slot, 0xe);
-			MpSetupSlot::set_id(&mut cx.ui.windows, slot, MpSetupSlot::first_civ + k);
+			MpSetupSlot::set_id(&mut cx.ui.windows, slot, MpSetupSlot::FIRST_CIV + k);
 			// The rows' cursor on random's (the civilizations' count),
 			// inlined.
 			let count = cx.gs.scenario.civilization_count;
@@ -222,7 +222,7 @@ impl MpSession {
 			if choice != 2 {
 				add_label(
 					cx,
-					MpSetupSlot::game_type,
+					MpSetupSlot::GAME_TYPE,
 					0x1e8 + 4 * choice as u32,
 					choice,
 				);
@@ -231,7 +231,7 @@ impl MpSession {
 		for choice in 0..4 {
 			add_label(
 				cx,
-				MpSetupSlot::game_mode,
+				MpSetupSlot::GAME_MODE,
 				0x198 + 4 * choice as u32,
 				choice,
 			);
@@ -239,13 +239,13 @@ impl MpSession {
 		for choice in 0..3 {
 			add_label(
 				cx,
-				MpSetupSlot::turn_timer,
+				MpSetupSlot::TURN_TIMER,
 				0xc4 + 4 * choice as u32,
 				choice,
 			);
 		}
 		if cx.ui.net.mp_setup.game_type != 2 {
-			add_label(cx, MpSetupSlot::turn_timer, 0x1e0, 3);
+			add_label(cx, MpSetupSlot::TURN_TIMER, 0x1e0, 3);
 		}
 		// The world's sizes, by their records' names, and random (0x884)
 		// last.
@@ -259,7 +259,7 @@ impl MpSession {
 					.to_vec()
 			};
 			let text = set_screen_text(cx, id, &name);
-			let slot = setting(cx, MpSetupSlot::world_size);
+			let slot = setting(cx, MpSetupSlot::WORLD_SIZE);
 			add(cx, slot, &text, k);
 		}
 		for k in -1..=4i32 {
@@ -268,27 +268,27 @@ impl MpSession {
 			} else {
 				0x81c_u32.wrapping_add(4u32.wrapping_mul(k as u32))
 			};
-			add_label(cx, MpSetupSlot::barbarians, offset, k + 1);
+			add_label(cx, MpSetupSlot::BARBARIANS, offset, k + 1);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x844 - 4 * k as u32 };
-			add_label(cx, MpSetupSlot::land_mass, offset, k);
+			add_label(cx, MpSetupSlot::LAND_MASS, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x830 + 4 * k as u32 };
-			add_label(cx, MpSetupSlot::water, offset, k);
+			add_label(cx, MpSetupSlot::WATER, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x84c + 4 * k as u32 };
-			add_label(cx, MpSetupSlot::climate, offset, k);
+			add_label(cx, MpSetupSlot::CLIMATE, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x864 - 4 * k as u32 };
-			add_label(cx, MpSetupSlot::temperature, offset, k);
+			add_label(cx, MpSetupSlot::TEMPERATURE, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x86c + 4 * k as u32 };
-			add_label(cx, MpSetupSlot::age, offset, k);
+			add_label(cx, MpSetupSlot::AGE, offset, k);
 		}
 		// The scenario's difficulties, by their records' names.
 		let mut k = 0;
@@ -298,7 +298,7 @@ impl MpSession {
 				.view()
 				.to_vec();
 			let text = set_screen_text(cx, id, &name);
-			let slot = setting(cx, MpSetupSlot::difficulty);
+			let slot = setting(cx, MpSetupSlot::DIFFICULTY);
 			add(cx, slot, &text, k);
 			k += 1;
 		}
@@ -310,8 +310,8 @@ impl MpSession {
 			Picker::reset(cx, slot);
 		}
 		MpSession::fill_players(cx, id, 0);
-		const chosen: [i32; 11] = [0, 0, 1, 2, 1, 1, 1, 1, 1, 1, 2];
-		for (k, choice) in chosen.into_iter().enumerate() {
+		const CHOSEN: [i32; 11] = [0, 0, 1, 2, 1, 1, 1, 1, 1, 1, 2];
+		for (k, choice) in CHOSEN.into_iter().enumerate() {
 			let slot = setting(cx, k as i32);
 			Picker::select(cx, slot, choice);
 		}
@@ -323,7 +323,7 @@ impl MpSession {
 	pub fn fill_players(cx: &mut UiCx<'_>, id: WindowId, unused: i32) {
 		// Whether the name fits the field with the ellipsis after it.
 		let fits = |cx: &mut UiCx<'_>| {
-			let room = 0xfb - text_width(cx, id, str_ellipsis);
+			let room = 0xfb - text_width(cx, id, STR_ELLIPSIS);
 			let text = session(cx, id).text;
 			text_width(cx, id, text.view()) <= room
 		};
@@ -332,9 +332,9 @@ impl MpSession {
 			let slot = session(cx, id).players[k as usize].picker;
 			clear_choices(cx, slot);
 			for (offset, choice) in [
-				(0x18c, mp_player::open),
-				(0x190, mp_player::closed),
-				(0x1e4, mp_player::ai),
+				(0x18c, mp_player::OPEN),
+				(0x190, mp_player::CLOSED),
+				(0x1e4, mp_player::AI),
 			] {
 				let text = label(cx, offset);
 				let text = set_screen_text(cx, id, &text);
@@ -357,27 +357,27 @@ impl MpSession {
 								}
 							}
 						}
-						session(cx, id).text.append(str_ellipsis);
+						session(cx, id).text.append(STR_ELLIPSIS);
 					}
 				} else {
 					let text = label(cx, 0xa8);
 					session(cx, id).text.assign(&text);
 				}
 				let text = session(cx, id).text.view().to_vec();
-				add(cx, slot, &text, mp_player::person);
+				add(cx, slot, &text, mp_player::PERSON);
 			}
 			Picker::create(
 				cx,
 				slot,
 				0x194,
-				0x78 + MpSession::row_height * k,
+				0x78 + MpSession::ROW_HEIGHT * k,
 				0x111,
 				0x82,
 				Some(id),
 				0,
 			);
 			picker_field_font(cx, slot, 0xe);
-			MpSetupSlot::set_id(&mut cx.ui.windows, slot, MpSetupSlot::first_player + k);
+			MpSetupSlot::set_id(&mut cx.ui.windows, slot, MpSetupSlot::FIRST_PLAYER + k);
 			Picker::reset(cx, slot);
 			let kind = cx.ui.net.record(k as u32 + 1).kind;
 			Picker::select(cx, slot, kind);
@@ -408,14 +408,14 @@ impl MpSession {
 		s.unknown_6210f = 0;
 		s.leaving = 0;
 		s.setup_load_path.data_mut()[0] = 0;
-		const rects: [[i32; 4]; 5] = [
+		const RECTS: [[i32; 4]; 5] = [
 			[0x17d, 0x18f, 0x28f, 0x1a6],
 			[0x29f, 0x18f, 0x38b, 0x1a6],
 			[0x168, 0x1be, 0x3ec, 0x24e],
 			[0x12, 0x25c, 0x3ec, 0x2c6],
 			[0x2a, 0x74, 0x13d, 0x90],
 		];
-		for (k, [left, top, right, bottom]) in rects.into_iter().enumerate() {
+		for (k, [left, top, right, bottom]) in RECTS.into_iter().enumerate() {
 			s.unknown_rects[k] = UiRect {
 				left,
 				top,
@@ -426,7 +426,7 @@ impl MpSession {
 		s.own_row = UiRect::default();
 		for k in 0..=8 {
 			if k != 8 {
-				let top = 0x78 + MpSession::row_height * k as i32;
+				let top = 0x78 + MpSession::ROW_HEIGHT * k as i32;
 				s.number_spots[k] = UiRect {
 					left: 0x172,
 					top,
@@ -450,7 +450,7 @@ impl MpSession {
 		// colours that the original picks after asking jgl (IsRGB565).
 		let field = session(cx, id).chat_field.id;
 		TextField::create(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
-		TextField::set_text(cx, field, Some(&mut str_none.to_vec()));
+		TextField::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
 		TextField::set_limit(cx, field, 0x104);
 		let f = cx.ui.windows.part_mut::<TextField>(field);
 		f.background = 0x80007fdb_u32 as i32;
@@ -477,12 +477,12 @@ impl MpSession {
 		let scroll = session(cx, id).rules_scroll;
 		ScrollBar::set_position(cx, rules_bar, scroll);
 		dispatch::open(cx, rules_bar, 0);
-		for k in 1..=mp_player::machines {
+		for k in 1..=mp_player::MACHINES {
 			session(cx, id).owes_files[k as usize] = 0;
 			cx.ui.net.record_mut(k).player = k as i32;
 		}
 		let s = session(cx, id);
-		for k in 0..MpSession::messages_count as usize {
+		for k in 0..MpSession::MESSAGES_COUNT as usize {
 			s.messages[k].data_mut()[0] = 0;
 			s.message_colors[k] = 0;
 			s.message_lines[k] = -1;
@@ -560,7 +560,7 @@ impl MpSession {
 			let forget = |cx: &mut UiCx<'_>| {
 				let net = &mut cx.ui.net;
 				net.mp_join_name.data_mut()[0] = 0;
-				net.mp_join_connect.append(str_none);
+				net.mp_join_connect.append(STR_NONE);
 				net.mp_join_direct = 0;
 				net.mp_join_pending = 0;
 				session(cx, id).session_joining = 0;
@@ -577,7 +577,7 @@ impl MpSession {
 					cx,
 					popup,
 					&script,
-					str_mp_connect_failed,
+					STR_MP_CONNECT_FAILED,
 					-1,
 					None,
 					0,
@@ -693,7 +693,7 @@ impl MpSession {
 		// slot too [what: why the third].
 		let mode = cx.ui.net.mp_setup.game_rules;
 		if (1..=3).contains(&mode) {
-			let slot = session(cx, id).settings[MpSetupSlot::game_mode as usize].picker;
+			let slot = session(cx, id).settings[MpSetupSlot::GAME_MODE as usize].picker;
 			Picker::select(cx, slot, mode);
 			// The original calls slot 0x08 of the pickers' vtables as a
 			// window's close: their choice's notice.
@@ -734,7 +734,7 @@ impl MpSession {
 		}
 		let net = &mut cx.ui.net;
 		net.mp_join_name.data_mut()[0] = 0;
-		net.mp_join_connect.append(str_none);
+		net.mp_join_connect.append(STR_NONE);
 		net.mp_join_direct = 0;
 		net.mp_join_pending = 0;
 		let result = session(cx, id).result;

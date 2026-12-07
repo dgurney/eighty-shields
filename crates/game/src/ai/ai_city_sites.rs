@@ -17,63 +17,63 @@ use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 mod site_literals {
-	civ3_base::string!(pub ansi_empty = b"");
+	civ3_base::string!(pub ANSI_EMPTY = b"");
 }
 
 // The tiles around a site: the 48 within three tiles, of which the 21 of a
 // city's area, the 9 of the site and its neighbours; a city in the 25
 // within two tiles rules it out.
-const ring_3: i32 = 49;
-const area: i32 = 21;
-const ring_1: i32 = 9;
-const ring_2: i32 = 25;
-const ring_45: i32 = 45;
+const RING_3: i32 = 49;
+const AREA: i32 = 21;
+const RING_1: i32 = 9;
+const RING_2: i32 = 25;
+const RING_45: i32 = 45;
 // The most foreign tiles (in the area but the first ring) and tiles of
 // cities' areas (the features' bit) a site may have.
-const most_foreign: i32 = 4;
-const most_in_areas: i32 = 10;
-const feature_city_area: u32 = 1 << 17;
+const MOST_FOREIGN: i32 = 4;
+const MOST_IN_AREAS: i32 = 10;
+const FEATURE_CITY_AREA: u32 = 1 << 17;
 // What the site's own features, its sea and its fresh water add.
-const site_chokepoint: i32 = 4;
-const site_sea: i32 = 8;
-const site_fresh_water: i32 = 4;
+const SITE_CHOKEPOINT: i32 = 4;
+const SITE_SEA: i32 = 8;
+const SITE_FRESH_WATER: i32 = 4;
 // The value every site starts from, and the distance from the nearest city
 // it likes (find_nearest_city's, nearest_city_distance).
-const site_base: i32 = 1_000_000;
-const best_distance: i32 = 5;
+const SITE_BASE: i32 = 1_000_000;
+const BEST_DISTANCE: i32 = 5;
 // A sea of more than 20 tiles is no lake.
-const lake_most: i32 = 20;
+const LAKE_MOST: i32 = 20;
 // The fresh water's reach of the fussy value: a river within 45 tiles, a
 // lake within 77 [guess: map_river_within's and map_lake_within's counts].
-const river_reach: i32 = 0x2d;
-const lake_reach: i32 = 0x4d;
+const RIVER_REACH: i32 = 0x2d;
+const LAKE_REACH: i32 = 0x4d;
 // The details' dwords (City_site_details [guess]).
-const detail_count: usize = 11;
+const DETAIL_COUNT: usize = 11;
 // The units whose target counts as a claim on a site: naval transports
 // with a settler aboard, and settlers; the count's filter.
-const strategy_naval_transport: u32 = 1 << 10;
-const strategy_settle: u32 = 1 << 13;
-const filter_carries: u32 = 0xb;
-const filter_carries_a: i32 = 0xd;
+const STRATEGY_NAVAL_TRANSPORT: u32 = 1 << 10;
+const STRATEGY_SETTLE: u32 = 1 << 13;
+const FILTER_CARRIES: u32 = 0xb;
+const FILTER_CARRIES_A: i32 = 0xd;
 // The nearest a claimed target may be.
-const claim_distance: i32 = 5;
+const CLAIM_DISTANCE: i32 = 5;
 // The path search's flags of the settlers (trade_net::set_unit_path): to
 // measure a site, to set off for it, to measure a transport and to set off
 // for it.
-const path_measure: u32 = 0x601;
-const path_go: u32 = 0x701;
-const path_transport: u32 = 0x21;
-const path_go_transport: u32 = 0x121;
+const PATH_MEASURE: u32 = 0x601;
+const PATH_GO: u32 = 0x701;
+const PATH_TRANSPORT: u32 = 0x21;
+const PATH_GO_TRANSPORT: u32 = 0x121;
 // The enemy scan's flags: the settler's and the escort's.
-const scan_settler: i32 = 0x51;
-const scan_escort: i32 = 0x31;
+const SCAN_SETTLER: i32 = 0x51;
+const SCAN_ESCORT: i32 = 0x31;
 // The unit's states: fortified, and the escort's two waits [guess].
-const state_fortify: i32 = 1;
-const state_wait_escort: i32 = 0x1c;
-const state_wait: i32 = 0x1d;
+const STATE_FORTIFY: i32 = 1;
+const STATE_WAIT_ESCORT: i32 = 0x1c;
+const STATE_WAIT: i32 = 0x1d;
 // The game's flag of a player that its cities may be founded far apart
 // [guess: player+0x40 bit 2].
-const player_flag_expands: u32 = 4;
+const PLAYER_FLAG_EXPANDS: u32 = 4;
 
 fn in_map(map: &Map, x: i32, y: i32) -> bool {
 	x >= 0 && x < map.width && y >= 0 && y < map.height
@@ -127,29 +127,29 @@ impl Game {
 			(map.wrap_x(dx + x), map.wrap_y(dy + y))
 		};
 		let (mut foreign, mut in_areas) = (0, 0);
-		for i in 0..ring_3 {
+		for i in 0..RING_3 {
 			let (tx, ty) = around(gs, i);
 			if !in_map(&gs.scenario.map, tx, ty) {
 				continue;
 			}
 			let t = &gs.tiles[tile(gs, tx, ty)];
-			if t.has_city() && i < ring_2 {
+			if t.has_city() && i < RING_2 {
 				return 0;
 			}
-			if i >= area {
+			if i >= AREA {
 				continue;
 			}
-			if i >= ring_1 {
+			if i >= RING_1 {
 				let owner = u32::from(t.get_territory());
 				if owner != 0 && owner != player as u32 {
 					foreign += 1;
 				}
 			}
-			if t.get_features() & feature_city_area != 0 {
+			if t.get_features() & FEATURE_CITY_AREA != 0 {
 				in_areas += 1;
 			}
 		}
-		if foreign >= most_foreign || in_areas >= most_in_areas {
+		if foreign >= MOST_FOREIGN || in_areas >= MOST_IN_AREAS {
 			return 0;
 		}
 
@@ -165,15 +165,15 @@ impl Game {
 			mut occupied,
 		) = (0, 0, 0, 0, 0, 0, 0);
 		if gs.tiles[tile(gs, x, y)].is_chokepoint() != 0 && !fussy {
-			chokepoint = site_chokepoint;
+			chokepoint = SITE_CHOKEPOINT;
 		}
 		if Map::sea_direction(gs, x, y, -1, None, None) && !fussy {
-			sea = site_sea;
+			sea = SITE_SEA;
 		}
 		if Map::has_fresh_water(gs, x, y) != 0 {
-			fresh_water = site_fresh_water;
+			fresh_water = SITE_FRESH_WATER;
 		}
-		for i in 0..area {
+		for i in 0..AREA {
 			let (tx, ty) = around(gs, i);
 			if !in_map(&gs.scenario.map, tx, ty) {
 				continue;
@@ -185,7 +185,7 @@ impl Game {
 				}
 			}
 			let t = tile(gs, tx, ty);
-			if gs.tiles[t].get_features() & feature_city_area != 0 {
+			if gs.tiles[t].get_features() & FEATURE_CITY_AREA != 0 {
 				taken += 1;
 				continue;
 			}
@@ -206,7 +206,7 @@ impl Game {
 							wanted = true;
 						}
 					}
-					resources += if i < ring_1 {
+					resources += if i < RING_1 {
 						if wanted { 8 } else { 4 }
 					} else if wanted {
 						4
@@ -245,10 +245,10 @@ impl Game {
 				shields += scenario::resource(gs, resource).shields;
 			}
 			shields += r.mining_bonus;
-			if water && landmass_tiles(gs, gs.tiles[t].get_landmass()) > lake_most {
+			if water && landmass_tiles(gs, gs.tiles[t].get_landmass()) > LAKE_MOST {
 				shields += 1;
 			}
-			if gs.tiles[t].terrain_type() == Tile::grassland && gs.tiles[t].has_feature_16() != 0 {
+			if gs.tiles[t].terrain_type() == Tile::GRASSLAND && gs.tiles[t].has_feature_16() != 0 {
 				shields += 1;
 			}
 			commerce = r.commerce;
@@ -268,7 +268,7 @@ impl Game {
 				barren += 1;
 			}
 		}
-		let mut v = site_base;
+		let mut v = SITE_BASE;
 		v += some / 3;
 		v += (food_shields - taken) * 2;
 		v += rich / 2;
@@ -279,7 +279,7 @@ impl Game {
 			if player != -1 && u32::from(gs.cities[nearest].owner) != player as u32 {
 				v -= 4;
 			}
-			let off = gs.nearest_city_distance - best_distance;
+			let off = gs.nearest_city_distance - BEST_DISTANCE;
 			v += (if off < 0 { -off } else { off }) * -8;
 		}
 		if fussy {
@@ -287,8 +287,8 @@ impl Game {
 				return 0;
 			}
 			let map = &gs.scenario.map;
-			let wraps_x = map.wrap_flags & Map::wraps_x != 0;
-			let wraps_y = map.wrap_flags & Map::wraps_y != 0;
+			let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
+			let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
 			let mut near = |gs: &GameState, n: i32| {
 				let map = &gs.scenario.map;
 				neighbor_offset(n, &mut dx, &mut dy);
@@ -298,16 +298,16 @@ impl Game {
 				)
 			};
 			let mut land = 0;
-			for i in 1..ring_1 {
+			for i in 1..RING_1 {
 				let (tx, ty) = near(gs, i);
 				if in_map(&gs.scenario.map, tx, ty) && gs.tiles[tile(gs, tx, ty)].is_water() == 0 {
 					land += 1;
 				}
 			}
-			let mut f = v / (ring_1 - land);
+			let mut f = v / (RING_1 - land);
 			let mut luxury = false;
 			let mut i = 0;
-			while i < ring_45 && !luxury {
+			while i < RING_45 && !luxury {
 				let (tx, ty) = near(gs, i);
 				i += 1;
 				if !in_map(&gs.scenario.map, tx, ty) {
@@ -322,24 +322,24 @@ impl Game {
 				f /= 16;
 			}
 			let mut jungle_tiles = 0;
-			for i in 1..area {
+			for i in 1..AREA {
 				let (tx, ty) = near(gs, i);
 				if in_map(&gs.scenario.map, tx, ty)
-					&& gs.tiles[tile(gs, tx, ty)].terrain_type() == Tile::jungle
+					&& gs.tiles[tile(gs, tx, ty)].terrain_type() == Tile::JUNGLE
 				{
 					jungle_tiles += 1;
 				}
 			}
 			v = f / ((jungle_tiles * 32) / 20 + 1);
 			let (mut good_tiles, mut strong) = (0, 0);
-			for i in 1..ring_1 {
+			for i in 1..RING_1 {
 				let (tx, ty) = near(gs, i);
 				if !in_map(&gs.scenario.map, tx, ty) {
 					continue;
 				}
 				let t = &gs.tiles[tile(gs, tx, ty)];
 				let mut yield_ = scenario::terrain(gs, t.terrain_type()).food;
-				if t.is_water() != 0 && landmass_tiles(gs, t.get_landmass()) <= lake_most {
+				if t.is_water() != 0 && landmass_tiles(gs, t.get_landmass()) <= LAKE_MOST {
 					yield_ += 1;
 				}
 				let resource = t.get_resource();
@@ -353,7 +353,7 @@ impl Game {
 				}
 				good_tiles += 1;
 				if t.base_shields(gs) > 0
-					|| (t.terrain_type() == Tile::grassland && t.has_feature_16() != 0)
+					|| (t.terrain_type() == Tile::GRASSLAND && t.has_feature_16() != 0)
 					|| (free_resource && scenario::resource(gs, resource).shields > 0)
 				{
 					strong += 1;
@@ -369,8 +369,8 @@ impl Game {
 				v /= 128;
 			}
 			if Map::has_fresh_water(gs, x, y) == 0 {
-				if Map::river_within(gs, x, y, river_reach)
-					|| Map::lake_within(gs, x, y, lake_reach) != 0
+				if Map::river_within(gs, x, y, RIVER_REACH)
+					|| Map::lake_within(gs, x, y, LAKE_REACH) != 0
 				{
 					v /= 256;
 				} else {
@@ -378,18 +378,18 @@ impl Game {
 				}
 			}
 			let terrain = gs.tiles[tile(gs, x, y)].terrain_type();
-			if terrain == Tile::jungle {
+			if terrain == Tile::JUNGLE {
 				v /= 1024;
 			}
-			if terrain == Tile::desert {
+			if terrain == Tile::DESERT {
 				v /= 2048;
 			}
-			if terrain == Tile::tundra {
+			if terrain == Tile::TUNDRA {
 				v /= 4096;
 			}
 		}
 		if let Some(details) = details {
-			let values: [i32; detail_count] = [
+			let values: [i32; DETAIL_COUNT] = [
 				food,
 				shields,
 				commerce,
@@ -402,7 +402,7 @@ impl Game {
 				some,
 				barren,
 			];
-			details[..detail_count].copy_from_slice(&values);
+			details[..DETAIL_COUNT].copy_from_slice(&values);
 		}
 		if v < 1 { 1 } else { v }
 	}
@@ -452,10 +452,10 @@ impl Unit {
 			let (ox, oy, id, tx, ty) = (o.x, o.y, o.id, o.target_x, o.target_y);
 			let strategies = scenario::unit_type(gs, o.r#type).ai_strategies;
 			let mut claims = false;
-			if strategies & strategy_naval_transport != 0 {
-				claims = count_units_at(gs, ox, oy, filter_carries, filter_carries_a, id, -1) > 0;
+			if strategies & STRATEGY_NAVAL_TRANSPORT != 0 {
+				claims = count_units_at(gs, ox, oy, FILTER_CARRIES, FILTER_CARRIES_A, id, -1) > 0;
 			}
-			if !claims && strategies & strategy_settle == 0 {
+			if !claims && strategies & STRATEGY_SETTLE == 0 {
 				continue;
 			}
 			let map = &gs.scenario.map;
@@ -463,18 +463,18 @@ impl Unit {
 				continue;
 			}
 			let mut ddx = wrapping_abs(x - tx);
-			if map.wrap_flags & Map::wraps_x != 0 && map.width / 2 < ddx {
+			if map.wrap_flags & Map::WRAPS_X != 0 && map.width / 2 < ddx {
 				ddx = map.width - ddx;
 			}
 			ddx = wrapping_abs(ddx);
 			let mut ddy = wrapping_abs(y - ty);
-			if map.wrap_flags & Map::wraps_y != 0 && map.height / 2 < ddy {
+			if map.wrap_flags & Map::WRAPS_Y != 0 && map.height / 2 < ddy {
 				ddy = map.height - ddy;
 			}
 			ddy = wrapping_abs(ddy);
 			let longer = if ddx > ddy { ddx } else { ddy };
 			let shorter = if ddy < ddx { ddy } else { ddx };
-			if longer - ((ddy + ddx) / 2 - shorter + 1) / 2 < claim_distance {
+			if longer - ((ddy + ddx) / 2 - shorter + 1) / 2 < CLAIM_DISTANCE {
 				return false;
 			}
 		}
@@ -513,7 +513,7 @@ impl Unit {
 		};
 		let found = |cx: &mut Cx<'_>| {
 			none(cx.gs);
-			Unit::found_city(cx, u, site_literals::ansi_empty.get(), -1);
+			Unit::found_city(cx, u, site_literals::ANSI_EMPTY.get(), -1);
 		};
 		let escortee_none = |cx: &mut Cx<'_>| Unit::set_escortee(cx, u, -1);
 		let path = |cx: &mut Cx<'_>, tx: i32, ty: i32, flags: u32, len: Option<&mut i32>| {
@@ -545,7 +545,7 @@ impl Unit {
 			}
 			none(cx.gs);
 			escortee_none(cx);
-			Unit::set_state(cx, u, state_fortify);
+			Unit::set_state(cx, u, STATE_FORTIFY);
 		};
 		let cities = player(cx.gs, owner as u32).city_count;
 		if cities == 0 && Map::city_site_blocked(cx.gs, ux, uy, owner, true) == 0 {
@@ -554,7 +554,7 @@ impl Unit {
 		}
 		let optimal = Player::optimal_city_count(cx.gs, owner);
 		if player(cx.gs, owner as u32).city_count >= optimal * 2
-			|| player(cx.gs, owner as u32).flags & player_flag_expands == 0
+			|| player(cx.gs, owner as u32).flags & PLAYER_FLAG_EXPANDS == 0
 		{
 			let (x, y) = at(cx.gs);
 			if let Some(city) = city_at(cx.gs, x, y) {
@@ -568,7 +568,7 @@ impl Unit {
 				return;
 			}
 			escortee_none(cx);
-			Unit::set_state(cx, u, state_wait);
+			Unit::set_state(cx, u, STATE_WAIT);
 			if Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0 {
 				none(cx.gs);
 				return;
@@ -606,7 +606,7 @@ impl Unit {
 				continue;
 			}
 			if ux != tx || uy != ty {
-				if path(cx, tx, ty, path_measure, Some(&mut length)) <= 0 {
+				if path(cx, tx, ty, PATH_MEASURE, Some(&mut length)) <= 0 {
 					continue;
 				}
 				let mut moves = length;
@@ -632,22 +632,22 @@ impl Unit {
 		let here = |gs: &GameState, x: i32, y: i32| at(gs) == (x, y);
 		if in_map(&cx.gs.scenario.map, best_x, best_y)
 			&& here(cx.gs, best_x, best_y)
-			&& !enemy_near(cx.gs, false, false, scan_settler)
+			&& !enemy_near(cx.gs, false, false, SCAN_SETTLER)
 		{
 			found(cx);
 			return;
 		}
 
-		if enemy_near(cx.gs, true, true, scan_settler) {
+		if enemy_near(cx.gs, true, true, SCAN_SETTLER) {
 			Unit::escorts_with_it(cx.gs, u, &mut hold, &mut proceed);
 			if proceed == 0 {
-				if hold == 0 && enemy_near(cx.gs, true, true, scan_escort) {
-					wait(cx, state_wait_escort);
+				if hold == 0 && enemy_near(cx.gs, true, true, SCAN_ESCORT) {
+					wait(cx, STATE_WAIT_ESCORT);
 					return;
 				}
 				none(cx.gs);
 				escortee_none(cx);
-				Unit::set_state(cx, u, state_fortify);
+				Unit::set_state(cx, u, STATE_FORTIFY);
 				return;
 			}
 		}
@@ -657,7 +657,7 @@ impl Unit {
 			return;
 		}
 		if next < 0 {
-			wait(cx, state_wait);
+			wait(cx, STATE_WAIT);
 			return;
 		}
 		if Unit::ai_wait_for_escorts(cx, u) {
@@ -670,12 +670,12 @@ impl Unit {
 			}
 			cx.gs.units[u].target_y = best_y;
 			cx.gs.units[u].target_x = best_x;
-			let d = path(cx, best_x, best_y, path_go, None);
+			let d = path(cx, best_x, best_y, PATH_GO, None);
 			if d != 0 {
 				if d > 0 {
 					step(cx, d);
 				} else {
-					wait(cx, state_wait);
+					wait(cx, STATE_WAIT);
 				}
 				return;
 			}
@@ -712,7 +712,7 @@ impl Unit {
 				continue;
 			};
 			let (tx, ty) = at_unit(cx.gs, t);
-			if path(cx, tx, ty, path_transport, Some(&mut length)) > 0 && length < nearest {
+			if path(cx, tx, ty, PATH_TRANSPORT, Some(&mut length)) > 0 && length < nearest {
 				nearest = length;
 				ship = Some(t);
 			}
@@ -720,12 +720,12 @@ impl Unit {
 		if let Some(ship) = ship {
 			none(cx.gs);
 			let (tx, ty) = at_unit(cx.gs, ship);
-			let d = path(cx, tx, ty, path_go_transport, None);
+			let d = path(cx, tx, ty, PATH_GO_TRANSPORT, None);
 			if d != 0 {
 				if d > 0 {
 					step(cx, d);
 				} else {
-					wait(cx, state_wait);
+					wait(cx, STATE_WAIT);
 				}
 				return;
 			}
@@ -752,7 +752,7 @@ impl Unit {
 				continue;
 			}
 			let v = site(cx.gs, tx, ty);
-			if v <= 0 || path(cx, tx, ty, path_measure, Some(&mut length)) <= 0 {
+			if v <= 0 || path(cx, tx, ty, PATH_MEASURE, Some(&mut length)) <= 0 {
 				continue;
 			}
 			let moves = length;
@@ -766,13 +766,13 @@ impl Unit {
 		if in_map(&cx.gs.scenario.map, best_x, best_y) {
 			cx.gs.units[u].target_x = best_x;
 			cx.gs.units[u].target_y = best_y;
-			let d = path(cx, best_x, best_y, path_go, None);
+			let d = path(cx, best_x, best_y, PATH_GO, None);
 			if d > 0 {
 				step(cx, d);
 				return;
 			}
 		}
-		wait(cx, state_wait);
+		wait(cx, STATE_WAIT);
 	}
 }
 

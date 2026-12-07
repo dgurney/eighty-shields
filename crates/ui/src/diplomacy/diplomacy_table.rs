@@ -20,13 +20,13 @@ use crate::main::main_screen::label_at;
 use crate::state::UiCx;
 use civ3_base::literals::source as literals;
 
-const name: &str = "diplomacy_form_draw_table";
+const NAME: &str = "diplomacy_form_draw_table";
 
 /// The rows the table shows of each list: 0x50 pixels of the surface's
 /// lines.
 fn table_rows(cx: &mut UiCx<'_>, surface: SurfaceAt) -> i32 {
 	let height = line_height(cx, surface);
-	checked_div(0x50, height, name)
+	checked_div(0x50, height, NAME)
 }
 
 fn draw_centered_label(
@@ -47,7 +47,7 @@ fn draw_centered_label(
 fn draw_head(cx: &mut UiCx<'_>, surface: SurfaceAt, ours: bool, who: &[u8], verb: u32) {
 	style_blue(cx, surface);
 	set_text(cx, who);
-	temp_append(cx, literals::str_space.get());
+	temp_append(cx, literals::STR_SPACE.get());
 	let verb = label_at(cx, verb);
 	temp_append(cx, &verb);
 	if ours {
@@ -70,13 +70,13 @@ fn draw_view_tabs(cx: &mut UiCx<'_>, id: WindowId, in_force: bool) {
 	} else {
 		style_blue(cx, surface);
 	}
-	draw_centered_label(cx, surface, labels::new_deal, 0x1cf, 0x2da, 0x61);
+	draw_centered_label(cx, surface, labels::NEW_DEAL, 0x1cf, 0x2da, 0x61);
 	if in_force {
 		style_blue(cx, surface);
 	} else {
 		style_black(cx, surface);
 	}
-	draw_centered_label(cx, surface, labels::active, 0x230, 0x2da, 0x61);
+	draw_centered_label(cx, surface, labels::ACTIVE, 0x230, 0x2da, 0x61);
 }
 
 /// With a person: the two buttons' words, and whether each side has
@@ -103,9 +103,9 @@ fn draw_acceptance(cx: &mut UiCx<'_>, id: WindowId) {
 		cx,
 		surface,
 		if accept {
-			labels::accept
+			labels::ACCEPT
 		} else {
-			labels::do_not_accept
+			labels::DO_NOT_ACCEPT
 		},
 		0x220,
 		0x294,
@@ -117,9 +117,9 @@ fn draw_acceptance(cx: &mut UiCx<'_>, id: WindowId) {
 		cx,
 		surface,
 		if send {
-			labels::send
+			labels::SEND
 		} else {
-			labels::exit_talk
+			labels::EXIT_TALK
 		},
 		0x27a,
 		0x294,
@@ -127,17 +127,17 @@ fn draw_acceptance(cx: &mut UiCx<'_>, id: WindowId) {
 	);
 	if not_accepted(cx, true, screen, other) {
 		style_red(cx, surface);
-		draw_centered_label(cx, surface, labels::we_not_accepted, 0x140, 0x26c, 0xc2);
+		draw_centered_label(cx, surface, labels::WE_NOT_ACCEPTED, 0x140, 0x26c, 0xc2);
 	} else {
 		style_blue(cx, surface);
-		draw_centered_label(cx, surface, labels::we_accepted, 0x140, 0x26c, 0xc2);
+		draw_centered_label(cx, surface, labels::WE_ACCEPTED, 0x140, 0x26c, 0xc2);
 	}
 	if not_accepted(cx, false, other, screen) {
 		style_red(cx, surface);
-		draw_centered_label(cx, surface, labels::they_not_accepted, 0x140, 0x248, 0xc2);
+		draw_centered_label(cx, surface, labels::THEY_NOT_ACCEPTED, 0x140, 0x248, 0xc2);
 	} else {
 		style_blue(cx, surface);
-		draw_centered_label(cx, surface, labels::they_accepted, 0x140, 0x248, 0xc2);
+		draw_centered_label(cx, surface, labels::THEY_ACCEPTED, 0x140, 0x248, 0xc2);
 	}
 }
 
@@ -235,16 +235,16 @@ fn draw_duration(cx: &mut UiCx<'_>, id: WindowId, theirs_last: bool, ours_last: 
 		return;
 	}
 	style_red(cx, surface);
-	let mut text = labels::lasts_twenty_turns;
+	let mut text = labels::LASTS_TWENTY_TURNS;
 	if theirs_last && ours_last {
 		// The treaties' list holds peace where the start-up read its names.
 		let peace = form(cx, id)
-			.item(DiplomacyForm::treaties, 0)
+			.item(DiplomacyForm::TREATIES, 0)
 			.is_some_and(|peace| peace.offered != 0);
 		text = if peace {
-			labels::lasts_until_war
+			labels::LASTS_UNTIL_WAR
 		} else {
-			labels::lasts_or_canceled
+			labels::LASTS_OR_CANCELED
 		};
 	}
 	draw_centered_label(cx, surface, text, 0x13c, 0x232, 0x192);
@@ -257,50 +257,50 @@ fn draw_offer_heads(cx: &mut UiCx<'_>, id: WindowId) {
 	let surface = surface_of(id);
 	let has = |cx: &UiCx<'_>, ours: bool| offers(cx, id, ours).count != 0;
 	let other = form(cx, id).other;
-	let we = |cx: &UiCx<'_>| label_at(cx, labels::we);
+	let we = |cx: &UiCx<'_>| label_at(cx, labels::WE);
 	let leader = |cx: &mut UiCx<'_>| Player::leader_name(&mut cx.rules(), other);
 	if form(cx, id).outcome == 3 {
 		let they = |cx: &mut UiCx<'_>| {
 			if with_person(cx, id) {
 				Player::civ_formal_name(&mut cx.rules(), other)
 			} else {
-				label_at(cx, labels::they)
+				label_at(cx, labels::THEY)
 			}
 		};
 		if has(cx, false) {
 			let who = they(cx);
-			draw_head(cx, surface, false, &who, labels::gave);
+			draw_head(cx, surface, false, &who, labels::GAVE);
 		}
 		if has(cx, true) {
 			let who = we(cx);
-			draw_head(cx, surface, true, &who, labels::gave);
+			draw_head(cx, surface, true, &who, labels::GAVE);
 		}
 	} else if with_person(cx, id) {
 		if has(cx, false) {
 			let who = leader(cx);
-			draw_head(cx, surface, false, &who, labels::offers);
+			draw_head(cx, surface, false, &who, labels::OFFERS);
 		}
 		if has(cx, true) {
 			let who = we(cx);
-			draw_head(cx, surface, true, &who, labels::offer);
+			draw_head(cx, surface, true, &who, labels::OFFER);
 		}
 	} else if form(cx, id).their_proposal != 0 {
 		if has(cx, false) {
 			let who = leader(cx);
-			draw_head(cx, surface, false, &who, labels::offers);
+			draw_head(cx, surface, false, &who, labels::OFFERS);
 		}
 		if has(cx, true) {
 			let who = leader(cx);
-			draw_head(cx, surface, true, &who, labels::wants);
+			draw_head(cx, surface, true, &who, labels::WANTS);
 		}
 	} else {
 		if has(cx, false) {
 			let who = we(cx);
-			draw_head(cx, surface, false, &who, labels::want);
+			draw_head(cx, surface, false, &who, labels::WANT);
 		}
 		if has(cx, true) {
 			let who = we(cx);
-			draw_head(cx, surface, true, &who, labels::offer);
+			draw_head(cx, surface, true, &who, labels::OFFER);
 		}
 	}
 }
@@ -310,14 +310,14 @@ fn draw_offer_heads(cx: &mut UiCx<'_>, id: WindowId) {
 /// jgl's IsRGB565 (slot 0xb4) seven times, which answers 0
 /// (`civ3_jgl::graphsy::is_rgb565`).
 fn binding_grey(cx: &UiCx<'_>, end_turn: i32) -> u32 {
-	const level: u32 = (0x8000_294a_u32 >> 2) & 0xf8;
+	const LEVEL: u32 = (0x8000_294a_u32 >> 2) & 0xf8;
 	let turn = cx.gs.game.turn;
 	let faded = ((turn as u32)
 		.wrapping_sub(end_turn as u32)
 		.wrapping_add(0x14)
-		.wrapping_mul(level) as i32)
+		.wrapping_mul(LEVEL) as i32)
 		/ 0x14;
-	let grey = level.wrapping_sub(faded as u32) & 0xff;
+	let grey = LEVEL.wrapping_sub(faded as u32) & 0xff;
 	pixel(grey, grey, grey)
 }
 
@@ -390,15 +390,15 @@ fn draw_deals(cx: &mut UiCx<'_>, id: WindowId) {
 					temp_clear(cx);
 					let turn = cx.gs.game.turn;
 					if end_turn > turn {
-						temp_append(cx, literals::str_open_paren.get());
+						temp_append(cx, literals::STR_OPEN_PAREN.get());
 						let mut digits = Vec::new();
 						append_number(
 							&mut digits,
 							(end_turn as u32).wrapping_sub(turn as u32) as i32,
 						);
 						temp_append(cx, &digits);
-						temp_append(cx, literals::str_close_paren.get());
-						temp_append(cx, literals::str_space.get());
+						temp_append(cx, literals::STR_CLOSE_PAREN.get());
+						temp_append(cx, literals::STR_SPACE.get());
 					}
 					let mut text = Vec::new();
 					DiplomacyForm::deal_item_text(cx, id, &mut text, kind, sub, amount);
@@ -460,7 +460,7 @@ impl DiplomacyForm {
 			if form(cx, id).mode == 2 {
 				if offers(cx, id, false).count != 0 || offers(cx, id, true).count != 0 {
 					style_black(cx, surface);
-					draw_centered_label(cx, surface, labels::clear_table, 0x16e, 0x2da, 0x61);
+					draw_centered_label(cx, surface, labels::CLEAR_TABLE, 0x16e, 0x2da, 0x61);
 				}
 				draw_view_tabs(cx, id, false);
 			}
@@ -476,11 +476,11 @@ impl DiplomacyForm {
 			let (screen, other) = (cx.ui.screen_player(), form(cx, id).other);
 			if has_deals(cx, other, screen) {
 				let leader = Player::leader_name(&mut cx.rules(), other);
-				draw_head(cx, surface, false, &leader, labels::gives);
+				draw_head(cx, surface, false, &leader, labels::GIVES);
 			}
 			if has_deals(cx, screen, other) {
-				let we = label_at(cx, labels::we);
-				draw_head(cx, surface, true, &we, labels::give);
+				let we = label_at(cx, labels::WE);
+				draw_head(cx, surface, true, &we, labels::GIVE);
 			}
 		}
 	}

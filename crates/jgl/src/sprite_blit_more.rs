@@ -6,23 +6,23 @@
 //! (only a surface's draw, slot 0x84, has a sprite of a surface's).
 
 use crate::blit::{
-	self, Reads, Scale, Source, lend, load16_within, past_sprite, store16, store16_within,
+	self, PAST_SPRITE, Reads, Scale, Source, lend, load16_within, store16, store16_within,
 };
 use crate::palette::{
 	Global, PaletteHolder, PaletteRef, global_jgl_palette, global_palette, rgb555,
 };
 use crate::rect::Rect;
 use crate::sprite::{self, Sprite, SpriteRef};
-use crate::sprite_draw::{bad_bits, no_palette, no_pixels, ok};
+use crate::sprite_draw::{BAD_BITS, NO_PALETTE, NO_PIXELS, OK};
 use crate::state::JglState;
 use crate::surface::{self, PixelAt, SurfaceRef};
 
-const bad_format: u32 = 1;
-const past_end: u32 = 0x1b;
+const BAD_FORMAT: u32 = 1;
+const PAST_END: u32 = 0x1b;
 
 /// The key colour of 16-bit surfaces, RGB555 magenta, which the blended
 /// draws read as where `onto` shows `under`.
-const magenta: u16 = 0x7c1f;
+const MAGENTA: u16 = 0x7c1f;
 
 /// The sprite's palette, or the global holder's, which the originals take
 /// without asking whether there is a holder. Its table of 16-bit pixels is
@@ -92,7 +92,7 @@ fn blend(
 	let Some(there) = load16_within(pixels, to) else {
 		return;
 	};
-	let pixel = if there == magenta {
+	let pixel = if there == MAGENTA {
 		u32::from(
 			reads
 				.word(pixels, under)
@@ -135,12 +135,12 @@ fn walk_8_to_8<P: FnMut(u8, &mut [u8], u32)>(
 	pixel: impl FnOnce(&Scale) -> P,
 ) -> u32 {
 	let Some(onto) = surface else {
-		return no_pixels;
+		return NO_PIXELS;
 	};
 	if sprite::live(jgl, sprite).pixels.is_none()
 		|| surface::live(jgl, onto).lock_pixels().is_none()
 	{
-		return no_pixels;
+		return NO_PIXELS;
 	}
 	let scale = Scale::new(jgl);
 	let ratios = blit::Ratios::new(&scale);
@@ -230,14 +230,14 @@ impl Sprite {
 		let global = global_palette(global);
 		let under = under.expect("an alpha draw's surface under it is given");
 		if surface::live(jgl, under).format().bits != 16 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		if sprite::live(jgl, sprite).bit_depth() != 8 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		let alpha = alpha.expect("an alpha draw's alpha sprite is given");
 		if sprite::live(jgl, alpha).bit_depth() != 8 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		let s = sprite::live(jgl, sprite);
 		let own = s.palette;
@@ -268,14 +268,14 @@ impl Sprite {
 	) -> u32 {
 		let Some(palette) = palette_of(jgl, sprite, global) else {
 			surface::live(jgl, under).unlock(1);
-			return no_palette;
+			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
 		let to_pitch = surface::live(jgl, under).get_pitch();
 		let table = rgb555(jgl, palette);
 		let Some(r) = clipped(jgl, sprite, under, x, y) else {
 			surface::live(jgl, under).unlock(1);
-			return ok;
+			return OK;
 		};
 		let (left, top) = (r.left as u32, r.top as u32);
 		let offset = (top - (y as u32)) * from_pitch - (x as u32) + left;
@@ -306,7 +306,7 @@ impl Sprite {
 							alpha_of
 								.get(through as usize)
 								.copied()
-								.unwrap_or(past_sprite),
+								.unwrap_or(PAST_SPRITE),
 						)
 					} else {
 						0xff
@@ -339,7 +339,7 @@ impl Sprite {
 			}
 		});
 		surface::live(jgl, under).unlock(2);
-		ok
+		OK
 	}
 
 	/// Sprite slot 0x58: the sprite blended onto a 16-bit surface through
@@ -365,14 +365,14 @@ impl Sprite {
 		let area = height * s.get_width();
 		let last = area - s.get_width() * (y as u32) - (x as u32);
 		if s.format().bits != 16 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		if sprite::live(jgl, sprite).bit_depth() != 8 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		let mask = mask.expect("a masked draw's mask is given");
 		if sprite::live(jgl, mask).bit_depth() != 8 {
-			return bad_bits;
+			return BAD_BITS;
 		}
 		let skip =
 			surface::live(jgl, surface).get_width() - (sprite::live(jgl, sprite).width as u32);
@@ -404,7 +404,7 @@ impl Sprite {
 			for _ in 0..sprite_height.max(0) {
 				for _ in 0..sprite_width.max(0) {
 					if (at as i32) > (last as i32) {
-						return past_end;
+						return PAST_END;
 					}
 					let i = pixels_of[index];
 					if i != 0xff {
@@ -412,7 +412,7 @@ impl Sprite {
 						entry_rgb = Some([e.red, e.green, e.blue]);
 						let (red, green, blue) =
 							(u32::from(e.red), u32::from(e.green), u32::from(e.blue));
-						let m = u32::from(mask_of.get(index).copied().unwrap_or(past_sprite));
+						let m = u32::from(mask_of.get(index).copied().unwrap_or(PAST_SPRITE));
 						// The pixel's place, where the surface has one: the
 						// original writes through the pixel's address
 						// whatever it is, null where (x, y) is past the
@@ -452,7 +452,7 @@ impl Sprite {
 				}
 				at += skip;
 			}
-			ok
+			OK
 		};
 		let result = if to.is_some() {
 			blit::lend_one(dc, |pixels| draw(Some(pixels)))
@@ -505,7 +505,7 @@ impl Sprite {
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		if scale_x != scale_y {
-			return bad_format;
+			return BAD_FORMAT;
 		}
 		let global = global_palette(global);
 		let s = sprite::live(jgl, sprite);
@@ -534,31 +534,31 @@ impl Sprite {
 		global: Global,
 	) -> u32 {
 		let Some(onto) = onto else {
-			return no_pixels;
+			return NO_PIXELS;
 		};
 		surface::live(jgl, onto).bits16();
 		let Some(under) = under else {
-			return no_pixels;
+			return NO_PIXELS;
 		};
 		if sprite::live(jgl, sprite).pixels.is_none()
 			|| surface::live(jgl, under).lock_pixels().is_none()
 		{
-			return no_pixels;
+			return NO_PIXELS;
 		}
 		let Some(palette) = palette_of(jgl, sprite, global) else {
 			surface::live(jgl, under).unlock(1);
-			return no_palette;
+			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
 		let to_pitch = surface::live(jgl, under).get_pitch();
 		let table = rgb555(jgl, palette);
 		if !Scale::new(jgl).unscaled() {
 			surface::live(jgl, under).unlock(2);
-			return ok;
+			return OK;
 		}
 		let Some(r) = clipped(jgl, sprite, under, x, y) else {
 			surface::live(jgl, under).unlock(1);
-			return ok;
+			return OK;
 		};
 		let (left, top) = (r.left as u32, r.top as u32);
 		let mut from = (top - (y as u32)) * from_pitch - (x as u32) + left;
@@ -610,7 +610,7 @@ impl Sprite {
 			}
 		});
 		surface::live(jgl, under).unlock(2);
-		ok
+		OK
 	}
 
 	/// The blended draw scaled by the sprites' scale over `unit` (graphsy
@@ -634,7 +634,7 @@ impl Sprite {
 		global: Global,
 	) -> u32 {
 		let Some(onto) = onto else {
-			return no_pixels;
+			return NO_PIXELS;
 		};
 		let onto_pixels = surface::live(jgl, onto).bits16();
 		let mut s = Scale::new(jgl);
@@ -649,11 +649,11 @@ impl Sprite {
 		let under = under.expect("a blended draw's surface under it is given");
 		if !blit::clip(surface::live(jgl, under), &mut r) {
 			surface::live(jgl, under).unlock(1);
-			return ok;
+			return OK;
 		}
 		let Some(palette) = palette_of(jgl, sprite, global) else {
 			surface::live(jgl, under).unlock(1);
-			return no_palette;
+			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
 		let to_pitch = surface::live(jgl, under).get_pitch();
@@ -673,7 +673,7 @@ impl Sprite {
 		let step = blit::step_of(unit, scale, "a sprite's blended blit");
 		let table = rgb555(jgl, palette);
 		if scale < 0 {
-			return ok;
+			return OK;
 		}
 		// The next row of the sprite: the step's whole part less one rows
 		// on, from the end of what a row of the surface took, two pixels a
@@ -690,7 +690,7 @@ impl Sprite {
 				let mut counter = count;
 				loop {
 					let index =
-						u32::from(indices.get(from as usize).copied().unwrap_or(past_sprite));
+						u32::from(indices.get(from as usize).copied().unwrap_or(PAST_SPRITE));
 					if index < 0xff {
 						blend(index, &table, shades, pixels, reads, from_under, to);
 					}
@@ -711,6 +711,6 @@ impl Sprite {
 				}
 			}
 		});
-		ok
+		OK
 	}
 }

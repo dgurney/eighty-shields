@@ -16,18 +16,18 @@ use crate::civilopedia_page::{
 };
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::map::map_renderer::with_resource_sprite;
-use crate::source_literals::str_plus_number;
+use crate::source_literals::STR_PLUS_NUMBER;
 use crate::state::UiCx;
 
 /// The section's label that heads the entries of a kind in the list of
 /// what a resource allows, for the kinds that have one.
 fn allowed_heading(kind: i32) -> u32 {
 	match kind {
-		CivilopediaEntry::improvement => labels::city_improvements,
-		CivilopediaEntry::worker_job => labels::worker_actions,
-		CivilopediaEntry::unit => labels::units_section,
-		CivilopediaEntry::great_wonder => labels::great_wonders,
-		CivilopediaEntry::small_wonder => labels::small_wonders,
+		CivilopediaEntry::IMPROVEMENT => labels::CITY_IMPROVEMENTS,
+		CivilopediaEntry::WORKER_JOB => labels::WORKER_ACTIONS,
+		CivilopediaEntry::UNIT => labels::UNITS_SECTION,
+		CivilopediaEntry::GREAT_WONDER => labels::GREAT_WONDERS,
+		CivilopediaEntry::SMALL_WONDER => labels::SMALL_WONDERS,
 		_ => 0,
 	}
 }
@@ -55,7 +55,7 @@ impl CivilopediaRecordEntry {
 	/// key its, cut to 0x3f bytes.
 	pub fn good(cx: &mut UiCx<'_>, index: i32) -> Entry {
 		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(civilopedia_good_vtable),
+			vtable: civ3_base::vtable!(CIVILOPEDIA_GOOD_VTABLE),
 			..CivilopediaEntry::default()
 		};
 		e.allowed = None;
@@ -96,14 +96,14 @@ impl Entry {
 			return;
 		}
 		let r = resource(cx, record).clone();
-		let heading = page.font(cx, page::heading_font);
-		let requires = label(cx, labels::requires_heading);
+		let heading = page.font(cx, page::HEADING_FONT);
+		let requires = label(cx, labels::REQUIRES_HEADING);
 		page.text_in(cx, heading, requires.as_deref(), 0x33, 0x1b8);
-		let tech_y = page.baseline(cx, page::heading_font) + 0x1c9;
-		let advances = label(cx, labels::advances);
+		let tech_y = page.baseline(cx, page::HEADING_FONT) + 0x1c9;
+		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, tech_y);
 		let tech = r.required_tech;
-		let link = |cx: &UiCx<'_>| the_civilopedia(cx).link(CivilopediaEntry::tech, tech);
+		let link = |cx: &UiCx<'_>| the_civilopedia(cx).link(CivilopediaEntry::TECH, tech);
 		if tech != -1 && link(cx) != -1 {
 			let at = link(cx);
 			page.draw_link(cx, at, 0xf2, tech_y, 0);
@@ -111,16 +111,16 @@ impl Entry {
 			page.add_link(cx, at, 0xf2, tech_y);
 		}
 		page.blue_links(cx);
-		let tile_bonus = label(cx, labels::tile_bonus);
+		let tile_bonus = label(cx, labels::TILE_BONUS);
 		page.text_in(cx, heading, tile_bonus.as_deref(), 0x33, 0x160);
 		// The tile's bonus of each yield, right of its icon; a bonus but 1 a
 		// little further left.
 		let bonus = |cx: &mut UiCx<'_>, amount: i32, icon: SpriteRef, x: i32| {
 			cx.es.temp_str.chars[0] = 0;
-			let text = sprintf(str_plus_number, &[Arg::Int(amount as u32)]);
+			let text = sprintf(STR_PLUS_NUMBER, &[Arg::Int(amount as u32)]);
 			cx.es.temp_str.assign(&text);
 			let height = cx.es.sprites[icon].height;
-			let at = page.baseline(cx, page::text_font) / 2 - height / 2 + 0x179;
+			let at = page.baseline(cx, page::TEXT_FONT) / 2 - height / 2 + 0x179;
 			page.draw_sprite(cx, icon, x, at);
 			let text = temp(cx);
 			let x = x - if amount != 1 { 3 } else { 1 };
@@ -140,7 +140,7 @@ impl Entry {
 		let commerce = page::commerce_icon(cx);
 		bonus(cx, r.commerce, commerce, 0x12d);
 		page.text_paragraphs(cx, place, false, 0x36);
-		let allows = label(cx, labels::allows_heading);
+		let allows = label(cx, labels::ALLOWS_HEADING);
 		page.text_in(cx, heading, allows.as_deref(), 0x33, 0x229);
 		let allowed_count = entry(cx, place).allowed_count;
 		if allowed_count == 0 {
@@ -150,7 +150,7 @@ impl Entry {
 		// What it allows, a paragraph per kind: "{<kind>:} " and a link per
 		// entry. The buildings that are parts of the spaceship are one link
 		// to the spaceship's concept, where the first of them stands.
-		let mut y = page.baseline(cx, page::heading_font) + 0x237;
+		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x237;
 		let mut group = -1;
 		let mut spaceship = false;
 		let mut allowed: Vec<i32> = Vec::new();
@@ -180,12 +180,12 @@ impl Entry {
 				group = kind;
 			}
 			let last = i >= allowed_count - 1;
-			if kind == CivilopediaEntry::improvement
+			if kind == CivilopediaEntry::IMPROVEMENT
 				&& scenario::building(cx.gs, linked_record).spaceship_part != -1
 			{
 				if !spaceship {
 					cx.es.temp_str.append(b"$LINK<");
-					let text = label(cx, labels::spaceship_components).unwrap_or_default();
+					let text = label(cx, labels::SPACESHIP_COMPONENTS).unwrap_or_default();
 					cx.es.temp_str.append(&text);
 					cx.es.temp_str.append(b"=");
 					cx.es.temp_str.append(b"GCON_Spaceship");
@@ -220,7 +220,7 @@ impl Entry {
 
 	pub fn good_link_entry(cx: &mut UiCx<'_>, place: i32) {
 		let tech = resource(cx, record_at(cx, place)).required_tech;
-		allow_by(cx, place, CivilopediaEntry::tech, tech);
+		allow_by(cx, place, CivilopediaEntry::TECH, tech);
 	}
 
 	pub fn good_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {

@@ -53,7 +53,7 @@ pub struct FileBrowser {
 	pub file: FixedString<0x104>,
 	/// 0x548, up to 4
 	pub extension_count: i32,
-	/// 0x54c, `extension_size` bytes each (with the leading '.')
+	/// 0x54c, `EXTENSION_SIZE` bytes each (with the leading '.')
 	pub extensions: FixedString<0x14>,
 	pub pad1: [u8; 0x565 - 0x560],
 	/// 0x565, the initial or remembered directory
@@ -85,24 +85,24 @@ pub struct FileBrowser {
 }
 
 impl FileBrowser {
-	pub const size: u32 = 0x34bc;
-	pub const extension_size: u32 = 5;
+	pub const SIZE: u32 = 0x34bc;
+	pub const EXTENSION_SIZE: u32 = 5;
 
 	// FileBrowser::Flag
 	/// Load the icons from jackal.pcx.
-	pub const own_icons: u32 = 0x1;
+	pub const OWN_ICONS: u32 = 0x1;
 	/// Hide the folders.
-	pub const files_only: u32 = 0x4;
+	pub const FILES_ONLY: u32 = 0x4;
 
 	// FileBrowser::State
-	pub const saving: i32 = 100;
-	pub const loading: i32 = 200;
-	pub const cancelled: i32 = 300;
+	pub const SAVING: i32 = 100;
+	pub const LOADING: i32 = 200;
+	pub const CANCELLED: i32 = 300;
 
 	// FileBrowser::Control
-	pub const ok: i32 = -1;
-	pub const cancel: i32 = -2;
-	pub const up: i32 = 3;
+	pub const OK: i32 = -1;
+	pub const CANCEL: i32 = -2;
+	pub const UP: i32 = 3;
 
 	/// The browser zero-filled, as its holder's storage is before its
 	/// constructor: its buttons, text field and list box made first.
@@ -143,7 +143,7 @@ impl FileBrowser {
 
 	/// The `k`th extension, up to its NUL.
 	pub fn extension(&self, k: i32) -> &[u8] {
-		let at = (Self::extension_size as i32 * k) as usize;
+		let at = (Self::EXTENSION_SIZE as i32 * k) as usize;
 		civ3_base::text::until_nul(&self.extensions.data()[at..])
 	}
 }

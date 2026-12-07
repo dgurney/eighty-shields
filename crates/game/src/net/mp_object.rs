@@ -10,7 +10,7 @@ use civ3_base::{Fields, fourcc, saved, vtable};
 use crate::animation_queue::Queues;
 use crate::engine::dataio::{self, DataIOBase};
 use crate::game_statics::{Destroyer, at_exit};
-use crate::list_classes::unit_ids_vtable;
+use crate::list_classes::UNIT_IDS_VTABLE;
 use crate::net::meetings::{MpMeetings, MpPendingDeal};
 use crate::net::net_queue::NetQueue;
 use crate::object_lifetimes::{destruct_dataio, global_place, set_block_at};
@@ -234,26 +234,26 @@ impl MpObject {
 	/// start of an AI's turn leaves for this machine's person (`mp_meetings`,
 	/// `mp_pending_deal`) and the bytes by city of a capture on the host
 	/// (`mp_city_flags`).
-	pub const meetings_at: u32 = 0x7a26c;
-	pub const pending_deal_at: u32 = 0x7a3a0;
-	pub const city_flags_at: u32 = 0x7bdd4;
+	pub const MEETINGS_AT: u32 = 0x7a26c;
+	pub const PENDING_DEAL_AT: u32 = 0x7a3a0;
+	pub const CITY_FLAGS_AT: u32 = 0x7bdd4;
 
 	/// Whether the game's first steps have run since its reset, after which
 	/// every kind of message goes out; before them only the session's kinds
 	/// do (net::sent_before_start). Every sender tests `steps_since_reset >
 	/// 2` (mp_send_hurry's at 0x004722c7).
-	pub const start_steps: i32 = 2;
+	pub const START_STEPS: i32 = 2;
 	/// The kinds of deferred_popup that keep an AI's pending deal from
 	/// opening the diplomacy screen (0x0046eb3a) [what: which popup].
-	pub const deferred_400: u32 = 0x400;
+	pub const DEFERRED_400: u32 = 0x400;
 
 	pub fn started(&self) -> bool {
-		self.steps_since_reset > Self::start_steps
+		self.steps_since_reset > Self::START_STEPS
 	}
 }
 
 /// Its record's block, the steps' fields (0x20 to 0x37).
-pub const mp_object_block: SavedRange = saved!(MpObject, "step", "progress_to");
+pub const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
 
 /// A list's nodes deleted by their vtable's slot 0 (the scalar deleting
 /// destructor, with 1), each one's next read first, and the list emptied,
@@ -293,10 +293,10 @@ impl MpObject {
 			queue: NetQueue::new(),
 			..MpObject::default()
 		};
-		m.attacks.vtable = unit_ids_vtable;
+		m.attacks.vtable = UNIT_IDS_VTABLE;
 		m.pending_deal.our_offers = TripleList::new();
 		m.pending_deal.their_offers = TripleList::new();
-		m.io.vtable = vtable!(mp_object_vtable);
+		m.io.vtable = vtable!(MP_OBJECT_VTABLE);
 
 		let attacks = &mut m.attacks;
 		attacks.first = None;
@@ -319,8 +319,8 @@ impl MpObject {
 		m.io.fourcc = fourcc(b"PEER");
 		set_block_at(
 			&mut m.io,
-			global_place(civ3_base::symbols::globals::mp_object),
-			&mp_object_block,
+			global_place(civ3_base::symbols::globals::MP_OBJECT),
+			&MP_OBJECT_BLOCK,
 		);
 		m.battle_tiles = None;
 		m
@@ -355,9 +355,9 @@ impl MpObject {
 	/// this reads as the record they are.
 	pub fn read_file(cx: &mut Cx<'_>, bytes: &[u8]) -> i32 {
 		// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
-		const unkept_type: i32 = 2;
+		const UNKEPT_TYPE: i32 = 2;
 		let result = dataio::read(&mut TheMpObject, cx, bytes) as i32;
-		if cx.gs.mp_object.game_type == unkept_type {
+		if cx.gs.mp_object.game_type == UNKEPT_TYPE {
 			cx.gs.mp_object.game_type = 0;
 		}
 		result
@@ -368,7 +368,7 @@ impl MpObject {
 /// end (mp_object_end) given atexit; returns atexit's result.
 pub fn init(gs: &mut GameState) -> i32 {
 	*gs.mp_object = MpObject::new();
-	at_exit(gs, Destroyer::mp_object_end) as i32
+	at_exit(gs, Destroyer::MpObjectEnd) as i32
 }
 
 /// (0x004680f0, mp_object_end) The static object's destructor.
@@ -391,7 +391,7 @@ pub struct MpAbandons {
 }
 
 impl MpAbandons {
-	pub const count: u32 = 0x200;
+	pub const COUNT: u32 = 0x200;
 }
 
 impl Default for MpAbandons {

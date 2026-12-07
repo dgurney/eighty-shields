@@ -101,7 +101,7 @@ impl ObjectList {
 	/// process is out of memory.
 	pub fn add(jgl: &mut JglState, object: ObjectRef, flag: u8) -> ObjectNodeRef {
 		let added = jgl.object_nodes.insert(ObjectNode {
-			vtable: civ3_base::jgl_vtable!(object_node_vtable),
+			vtable: civ3_base::jgl_vtable!(OBJECT_NODE_VTABLE),
 			object: Some(object),
 			flag,
 			..ObjectNode::default()
@@ -148,7 +148,7 @@ impl Object {
 	/// The base constructor (0x10001310): the base's vtable, and the object
 	/// added to the list.
 	pub fn construct(jgl: &mut JglState, object: ObjectRef) {
-		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(object_vtable);
+		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(OBJECT_VTABLE);
 		ObjectList::add(jgl, object, 0);
 	}
 
@@ -158,7 +158,7 @@ impl Object {
 	/// cursor's node to be taken out in its place; and with a single node
 	/// in the ring, that node goes whichever object it holds.
 	pub fn destruct(jgl: &mut JglState, object: ObjectRef) {
-		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(object_vtable);
+		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(OBJECT_VTABLE);
 		let Some(head) = jgl.object_list.head else {
 			return;
 		};

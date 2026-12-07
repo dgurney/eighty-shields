@@ -7,7 +7,7 @@
 //! copy of what the window it shows for gives it, where the original keeps
 //! a pointer to that window's string.
 
-use civ3_base::literals::source::str_space;
+use civ3_base::literals::source::STR_SPACE;
 use civ3_engine::drawing::{DrawingFont, DrawingFontRef};
 use civ3_engine::graphics::drawing::{as_holder, jgl_and_global};
 use civ3_engine::regions::{UiRect, WindowId};
@@ -225,7 +225,7 @@ impl Window {
 		loop {
 			let end = line_end(line);
 			let bytes = &line[..end.unwrap_or(line.len())];
-			let space = DrawingFont::text_width(cx.es, tip_font, str_space.get()) as i32;
+			let space = DrawingFont::text_width(cx.es, tip_font, STR_SPACE.get()) as i32;
 			let w = DrawingFont::text_width(cx.es, tip_font, bytes) as i32;
 			width = width.max((w as u32 + 2 * space as u32) as i32);
 			lines += 1;

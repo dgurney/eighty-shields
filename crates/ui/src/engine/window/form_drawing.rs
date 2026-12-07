@@ -20,11 +20,11 @@ fn lock_screen(cx: &mut UiCx<'_>) {
 	}
 }
 
-const titled: u32 = 0x10;
-const untitled: u32 = 0x400000;
+const TITLED: u32 = 0x10;
+const UNTITLED: u32 = 0x400000;
 
 fn frame_top(w: &Window) -> i32 {
-	if w.flags & titled != 0 && w.flags & untitled == 0 {
+	if w.flags & TITLED != 0 && w.flags & UNTITLED == 0 {
 		w.frame_width
 	} else {
 		w.frame_top
@@ -41,17 +41,17 @@ fn frame_bottom(w: &Window) -> i32 {
 
 /// The form's frame sprites (`Form::frame_sprites`) by their index.
 mod sprite {
-	pub const title_left: usize = 0;
-	pub const bottom_left: usize = 1;
-	pub const title_right: usize = 2;
-	pub const bottom_right: usize = 3;
-	pub const left_edge: usize = 4;
-	pub const right_edge: usize = 5;
-	pub const bottom_edge: usize = 6;
-	pub const title_edge: usize = 7;
-	pub const top_left: usize = 8;
-	pub const top_right: usize = 9;
-	pub const top_edge: usize = 10;
+	pub const TITLE_LEFT: usize = 0;
+	pub const BOTTOM_LEFT: usize = 1;
+	pub const TITLE_RIGHT: usize = 2;
+	pub const BOTTOM_RIGHT: usize = 3;
+	pub const LEFT_EDGE: usize = 4;
+	pub const RIGHT_EDGE: usize = 5;
+	pub const BOTTOM_EDGE: usize = 6;
+	pub const TITLE_EDGE: usize = 7;
+	pub const TOP_LEFT: usize = 8;
+	pub const TOP_RIGHT: usize = 9;
+	pub const TOP_EDGE: usize = 10;
 }
 
 /// A sprite drawn at (x, y) of the frame surface.
@@ -244,28 +244,28 @@ impl Form {
 	/// to slot 0x11c; any other draws the window's frame
 	/// (`Window::draw_frame_surfaces`).
 	pub fn draw_frame_parts(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> u32 {
-		if cx.ui.windows.window(id).style & Window::child == 0 {
+		if cx.ui.windows.window(id).style & Window::CHILD == 0 {
 			return 0;
 		}
 		lock_screen(cx);
 		let (w, form) = (cx.ui.windows.window(id), cx.ui.windows.part::<Form>(id));
-		let title = w.flags & titled != 0 && w.flags & untitled == 0;
+		let title = w.flags & TITLED != 0 && w.flags & UNTITLED == 0;
 		let top = frame_top(w);
 		let sprites = form.frame_sprites;
 		let edge = sprites[if title {
-			sprite::title_edge
+			sprite::TITLE_EDGE
 		} else {
-			sprite::top_edge
+			sprite::TOP_EDGE
 		}];
 		let left = sprites[if title {
-			sprite::title_left
+			sprite::TITLE_LEFT
 		} else {
-			sprite::top_left
+			sprite::TOP_LEFT
 		}];
 		let right = sprites[if title {
-			sprite::title_right
+			sprite::TITLE_RIGHT
 		} else {
-			sprite::top_right
+			sprite::TOP_RIGHT
 		}];
 		let bottom = frame_bottom(w);
 		if w.flags & 0x10000000 == 0 {
@@ -301,7 +301,7 @@ impl Form {
 			}
 			let w = cx.ui.windows.window(id);
 			if let Some(text) = w.title.clone()
-				&& w.flags & titled != 0
+				&& w.flags & TITLED != 0
 			{
 				if let Some(hook) = cx.ui.windows.part::<Form>(id).background_hook {
 					hook.call(cx, id, &text, SurfaceAt::Engine(f));
@@ -314,19 +314,19 @@ impl Form {
 			&& part(which, 2)
 		{
 			clear(cx, f);
-			if let Some(bl) = sprites[sprite::bottom_left] {
+			if let Some(bl) = sprites[sprite::BOTTOM_LEFT] {
 				let y = (height(cx, f) as u32 - sh(cx, bl) as u32) as i32;
 				draw(cx, bl, f, 0, y);
 			}
-			if let Some(br) = sprites[sprite::bottom_right] {
+			if let Some(br) = sprites[sprite::BOTTOM_RIGHT] {
 				let h = height(cx, f);
 				let x = (width(cx, f) as u32 - sw(cx, br) as u32) as i32;
 				draw(cx, br, f, x, (h as u32 - sh(cx, br) as u32) as i32);
 			}
 			if let (Some(be), Some(bl), Some(br)) = (
-				sprites[sprite::bottom_edge],
-				sprites[sprite::bottom_left],
-				sprites[sprite::bottom_right],
+				sprites[sprite::BOTTOM_EDGE],
+				sprites[sprite::BOTTOM_LEFT],
+				sprites[sprite::BOTTOM_RIGHT],
 			) {
 				let x = sw(cx, bl);
 				let h = height(cx, f);
@@ -344,14 +344,14 @@ impl Form {
 			if let Some(left) = left {
 				draw(cx, left, f, 0, (0u32 - top as u32) as i32);
 			}
-			if let Some(bl) = sprites[sprite::bottom_left] {
+			if let Some(bl) = sprites[sprite::BOTTOM_LEFT] {
 				let y = (height(cx, f) as u32 - sh(cx, bl) as u32 + bottom as u32) as i32;
 				draw(cx, bl, f, 0, y);
 			}
 			if let (Some(le), Some(left), Some(bl)) = (
-				sprites[sprite::left_edge],
+				sprites[sprite::LEFT_EDGE],
 				left,
-				sprites[sprite::bottom_left],
+				sprites[sprite::BOTTOM_LEFT],
 			) {
 				let y = (sh(cx, left) as u32 - top as u32) as i32;
 				let h = height(cx, f);
@@ -371,16 +371,16 @@ impl Form {
 				let x = (width(cx, f) as u32 - sw(cx, right) as u32) as i32;
 				draw(cx, right, f, x, (0u32 - top as u32) as i32);
 			}
-			if let Some(br) = sprites[sprite::bottom_right] {
+			if let Some(br) = sprites[sprite::BOTTOM_RIGHT] {
 				let x = (width(cx, f) as u32 - sw(cx, br) as u32) as i32;
 				let h = height(cx, f);
 				let y = (h as u32 - sh(cx, br) as u32 + bottom as u32) as i32;
 				draw(cx, br, f, x, y);
 			}
 			if let (Some(re), Some(right), Some(br)) = (
-				sprites[sprite::right_edge],
+				sprites[sprite::RIGHT_EDGE],
 				right,
-				sprites[sprite::bottom_right],
+				sprites[sprite::BOTTOM_RIGHT],
 			) {
 				let x = (width(cx, f) as u32 - sw(cx, re) as u32) as i32;
 				let y = (sh(cx, right) as u32 - top as u32) as i32;

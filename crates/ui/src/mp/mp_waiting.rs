@@ -30,8 +30,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(mp_waiting_vtable),
-		civ3_base::vtable!(mp_waiting_surface_vtable),
+		civ3_base::vtable!(MP_WAITING_VTABLE),
+		civ3_base::vtable!(MP_WAITING_SURFACE_VTABLE),
 	);
 }
 
@@ -88,23 +88,23 @@ impl MpWaiting {
 		draw_popup_frame(cx, id);
 		let player = waiting(cx, id).player;
 		if player == -1 {
-			line.assign(&label(cx, labels::waiting_for_players));
+			line.assign(&label(cx, labels::WAITING_FOR_PLAYERS));
 		} else {
 			// The label's text is the format, as the original's sprintf
 			// takes it.
-			let format = label(cx, labels::waiting_on_player);
+			let format = label(cx, labels::WAITING_ON_PLAYER);
 			let name = cx.ui.net.record(player as u32).name.view().to_vec();
 			let text = sprintf(&format, &[Arg::Int(player as u32), Arg::Text(Some(&name))]);
 			line.assign_truncated(&text);
 		}
 		// Cut to its width, a character at a time, with "..." after it.
-		let ellipsis = civ3_base::literals::source::str_ellipsis;
-		if text_width(cx, id, line.view()) > MpWaiting::line_width {
-			let mut room = MpWaiting::line_width - text_width(cx, id, ellipsis);
+		let ellipsis = civ3_base::literals::source::STR_ELLIPSIS;
+		if text_width(cx, id, line.view()) > MpWaiting::LINE_WIDTH {
+			let mut room = MpWaiting::LINE_WIDTH - text_width(cx, id, ellipsis);
 			while text_width(cx, id, line.view()) > room {
 				let last = line.size() - 1;
 				line.data_mut()[last] = 0;
-				room = MpWaiting::line_width - text_width(cx, id, ellipsis);
+				room = MpWaiting::LINE_WIDTH - text_width(cx, id, ellipsis);
 			}
 			line.append(ellipsis);
 		}
@@ -114,18 +114,18 @@ impl MpWaiting {
 			Some(line.view()),
 			0xa,
 			0xa,
-			MpWaiting::line_width,
+			MpWaiting::LINE_WIDTH,
 		);
 		// The seconds left, which may be fewer than none: the time runs out
 		// at the poll whose seconds reach it.
 		let seconds = waiting(cx, id).seconds;
-		write_decimal(cx.es.temp_str.data_mut(), MpWaiting::timeout - seconds);
-		temp_append(cx, civ3_base::literals::source::str_space.get());
-		let word = label(cx, labels::seconds);
+		write_decimal(cx.es.temp_str.data_mut(), MpWaiting::TIMEOUT - seconds);
+		temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
+		let word = label(cx, labels::SECONDS);
 		temp_append(cx, &word);
 		let y = Surface::baseline_height(cx, surface) as i32 + 0xe;
 		let text = temp(cx);
-		Surface::draw_wrapped_at(cx, surface, Some(&text), 0xa, y, MpWaiting::line_width);
+		Surface::draw_wrapped_at(cx, surface, Some(&text), 0xa, y, MpWaiting::LINE_WIDTH);
 	}
 
 	/// A key (slot 0x8c), which it ignores. 1.
@@ -157,10 +157,10 @@ impl MpWaiting {
 			let w = waiting(cx, id);
 			(w.seconds, w.player, w.drop_button.id)
 		};
-		if seconds == MpWaiting::offer && player != -1 && Window::shown(cx, button) == 0 {
+		if seconds == MpWaiting::OFFER && player != -1 && Window::shown(cx, button) == 0 {
 			dispatch::open(cx, button, 0);
 		}
-		if waiting(cx, id).seconds == MpWaiting::timeout {
+		if waiting(cx, id).seconds == MpWaiting::TIMEOUT {
 			drop_player(cx, id);
 			end(cx, id);
 		}
@@ -188,7 +188,7 @@ impl MpWaiting {
 pub fn mp_waiting_static_initialize(cx: &mut UiCx<'_>) -> i32 {
 	let id = cx.ui.mp_wait_dialog.id;
 	MpWaiting::construct(cx, id);
-	at_exit(cx, ExitDestroyer::mp_waiting_static_destroy) as i32
+	at_exit(cx, ExitDestroyer::MpWaitingStaticDestroy) as i32
 }
 
 pub fn mp_waiting_static_destroy(cx: &mut UiCx<'_>) {

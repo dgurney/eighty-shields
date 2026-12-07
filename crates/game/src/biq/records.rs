@@ -10,12 +10,12 @@
 use civ3_base::layout::OriginalLayout;
 
 /// The most bytes the original's heap gives (_heap_alloc's limit).
-const most_bytes: u64 = 0xffff_ffe0;
+const MOST_BYTES: u64 = 0xffff_ffe0;
 
 /// Whether operator new gives a block of `count` items of `V` and `extra`
 /// bytes more.
 fn allocates<V: OriginalLayout>(count: u32, extra: u32) -> bool {
-	u64::from(count) * u64::from(V::LAYOUT.size) + u64::from(extra) <= most_bytes
+	u64::from(count) * u64::from(V::LAYOUT.size) + u64::from(extra) <= MOST_BYTES
 }
 
 /// operator new's block of `count` items of `T`, each `value`, as the

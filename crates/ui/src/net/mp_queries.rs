@@ -24,8 +24,8 @@ pub fn current_unit(cx: &UiCx<'_>) -> Option<UnitRef> {
 /// animation queued and may found a city.
 pub fn queue_build_city(cx: &mut UiCx<'_>) {
 	// The animation's kind, a city's founding [guess], and the command.
-	const build_city_animation: i32 = 0xc;
-	const build_city_command: u32 = 0x2000_0002;
+	const BUILD_CITY_ANIMATION: i32 = 0xc;
+	const BUILD_CITY_COMMAND: u32 = 0x2000_0002;
 	if !crate::net::mp_screens::may_act(cx)
 		|| cx.gs.mp_object.paused != 0
 		|| cx.gs.mp_object.steps_since_reset <= 3
@@ -40,7 +40,7 @@ pub fn queue_build_city(cx: &mut UiCx<'_>) {
 	if mp::animation_queued(cx.gs, cx.gs.units[unit].id) {
 		return;
 	}
-	if !Unit::can_perform_command(&mut cx.rules(), unit, build_city_command) {
+	if !Unit::can_perform_command(&mut cx.rules(), unit, BUILD_CITY_COMMAND) {
 		return;
 	}
 	let now = civ3_core::timer::milliseconds();
@@ -48,7 +48,7 @@ pub fn queue_build_city(cx: &mut UiCx<'_>) {
 	mp::queue_entry(
 		cx.gs,
 		id,
-		build_city_animation,
+		BUILD_CITY_ANIMATION,
 		-1,
 		0,
 		0,
@@ -123,7 +123,7 @@ pub fn forget_city(cx: &mut UiCx<'_>, city: i32) {
 	// before each test.
 	if queue.current().is_some() {
 		loop {
-			queue.next_of_kind(MessageKind::city);
+			queue.next_of_kind(MessageKind::City);
 			let Some(message) = queue.current() else {
 				break;
 			};
@@ -132,7 +132,7 @@ pub fn forget_city(cx: &mut UiCx<'_>, city: i32) {
 				save_load(message, 0x30),
 				save_load(message, 0x28),
 			);
-			if kind != MessageKind::city as u32 || at != city {
+			if kind != MessageKind::City as u32 || at != city {
 				continue;
 			}
 			// The interval as the global's (0x0046f82f), the same object,
@@ -144,7 +144,7 @@ pub fn forget_city(cx: &mut UiCx<'_>, city: i32) {
 		}
 	}
 	let abandons = &mut cx.ui.net.mp_abandons;
-	for k in 0..civ3_game::net::mp_object::MpAbandons::count as usize {
+	for k in 0..civ3_game::net::mp_object::MpAbandons::COUNT as usize {
 		if abandons.city[k] != city {
 			continue;
 		}

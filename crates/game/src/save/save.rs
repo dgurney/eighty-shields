@@ -43,8 +43,8 @@ use crate::engine::dataio::{BlockOwner, DataIO};
 use crate::engine::graphics::unit_art::units_set_animations;
 use crate::game::{Date, Game};
 use crate::image_strings::{
-	str_autosave_folder_text, str_autosave_prefix_text, str_temp_name_prefix_text,
-	str_temp_name_suffix_text,
+	STR_AUTOSAVE_FOLDER_TEXT, STR_AUTOSAVE_PREFIX_TEXT, STR_TEMP_NAME_PREFIX_TEXT,
+	STR_TEMP_NAME_SUFFIX_TEXT,
 };
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
@@ -63,33 +63,33 @@ use crate::state::{Cx, GameState};
 use crate::tutorial::TheTutorial;
 
 mod source_literals {
-	pub const str_all_files: &[u8] = b"*.*";
-	pub const str_max_autosaves: &[u8] = b"Max Autosaves";
-	pub const str_savefailed: &[u8] = b"SAVEFAILED";
-	pub const str_temp_format: &[u8] = b"%s%d%s";
+	pub const STR_ALL_FILES: &[u8] = b"*.*";
+	pub const STR_MAX_AUTOSAVES: &[u8] = b"Max Autosaves";
+	pub const STR_SAVEFAILED: &[u8] = b"SAVEFAILED";
+	pub const STR_TEMP_FORMAT: &[u8] = b"%s%d%s";
 }
 
-const guid_size: usize = 16;
+const GUID_SIZE: usize = 16;
 // The cursor while a game is written or read (IDC_WAIT).
-const idc_wait: u32 = 32514;
+const IDC_WAIT: u32 = 32514;
 // The magic, its NUL and the 0x1a after it; the header's bytes, which the
 // records follow.
-const magic: &[u8; 4] = b"CIV3";
-const magic_bytes: usize = 6;
-const header_size: u32 = 0x1e;
+const MAGIC: &[u8; 4] = b"CIV3";
+const MAGIC_BYTES: usize = 6;
+const HEADER_SIZE: u32 = 0x1e;
 
 fn load_i32(bytes: &[u8], at: usize) -> i32 {
 	load(bytes, at)
 }
 
 fn matches_magic(bytes: &[u8]) -> bool {
-	bytes.len() > magic.len() && bytes[..magic.len()] == magic[..] && bytes[magic.len()] == 0
+	bytes.len() > MAGIC.len() && bytes[..MAGIC.len()] == MAGIC[..] && bytes[MAGIC.len()] == 0
 }
 
 /// The cursor's while a save or a load works, which it gives back.
 fn wait_cursor() -> u32 {
 	let old = civ3_window::input::cursor();
-	civ3_window::input::set_cursor(idc_wait);
+	civ3_window::input::set_cursor(IDC_WAIT);
 	old
 }
 
@@ -125,22 +125,22 @@ impl dcl::Io for FileStreams<'_> {
 
 // What compress gives where a file cannot be opened or the work buffer
 // allocated.
-const cannot_compress: u32 = 6;
+const CANNOT_COMPRESS: u32 = 6;
 
 /// The temporary file made, the first of save0.tmp to save4.tmp that fopen
 /// can open for writing, its name kept in `temp`; the stream, or none,
 /// which leaves `temp` as it is. Each name is sprintf's.
 fn make_temp(temp: &mut TempFile) -> Option<CrtFile> {
-	for i in 0..TempFile::names {
+	for i in 0..TempFile::NAME_COUNT {
 		let name = sprintf(
-			source_literals::str_temp_format,
+			source_literals::STR_TEMP_FORMAT,
 			&[
-				Arg::from(str_temp_name_prefix_text),
+				Arg::from(STR_TEMP_NAME_PREFIX_TEXT),
 				Arg::from(i),
-				Arg::from(str_temp_name_suffix_text),
+				Arg::from(STR_TEMP_NAME_SUFFIX_TEXT),
 			],
 		);
-		if let Some(out) = fopen(&name, source::str_wb) {
+		if let Some(out) = fopen(&name, source::STR_WB) {
 			temp.name.assign(&name);
 			return Some(out);
 		}
@@ -152,7 +152,7 @@ fn make_temp(temp: &mut TempFile) -> Option<CrtFile> {
 /// the temporary file. Both closed again (as far as they opened) unless both
 /// are open.
 fn open_streams(temp: &mut TempFile, path: &[u8]) -> Option<(CrtFile, CrtFile)> {
-	let r#in = fopen(path, source::str_rb.get());
+	let r#in = fopen(path, source::STR_RB.get());
 	let out = make_temp(temp);
 	match (r#in, out) {
 		(Some(r#in), Some(out)) => Some((r#in, out)),
@@ -197,7 +197,7 @@ impl TempFile {
 	/// they are.
 	pub fn compress_file(&mut self, path: &[u8], out: Option<&[u8]>) -> u32 {
 		let Some((mut r#in, mut written)) = open_streams(self, path) else {
-			return cannot_compress;
+			return CANNOT_COMPRESS;
 		};
 		let mut work = Box::new(ImplodeWork::new());
 		let mut streams = FileStreams {
@@ -276,25 +276,25 @@ fn record_size(record: &mut dyn DataIO, cx: &mut Cx<'_>) -> u32 {
 
 /// What save_size adds to the records' bytes [guess: room for a record that
 /// grows as it is written].
-const slack: u32 = 0x100;
+const SLACK: u32 = 0x100;
 
 /// The bytes a saved game of the game's state takes at most: the header's,
 /// each object's records' (DataIO's record_size) and 0x100.
 pub fn save_size(cx: &mut Cx<'_>) -> u32 {
-	let mut n = header_size;
+	let mut n = HEADER_SIZE;
 	n = n.wrapping_add(Scenario::record_size(cx));
 	n = n.wrapping_add(Game::record_size(cx.gs));
 	let mut console = cx.ui.console_record();
 	n = n.wrapping_add(record_size(console.as_mut(), cx));
-	for i in 0..Player::count {
+	for i in 0..Player::COUNT {
 		n = n.wrapping_add(Player::record_size(cx, i as i32));
 	}
 	n = n.wrapping_add(DataIO::record_size(&mut TheMap, cx));
 	n = n.wrapping_add(list_records(cx, |gs| &gs.unit_list.0));
 	n = n.wrapping_add(list_records(cx, |gs| &gs.city_list.0));
 	n = n.wrapping_add(list_records(cx, |gs| &gs.colony_list.0));
-	n = n.wrapping_add(slack);
-	for i in 0..crate::palace::Palace::count {
+	n = n.wrapping_add(SLACK);
+	for i in 0..crate::palace::Palace::COUNT {
 		n = n.wrapping_add(record_size(&mut PalaceAt(i as i32), cx));
 	}
 	n = n.wrapping_add(History::record_size(cx.gs) as i32 as u32);
@@ -336,23 +336,23 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 		now - last - 1
 	};
 	cx.gs.game.ticks_at_save = civ3_core::timer::milliseconds();
-	cx.gs.save_major = SaveHeader::current_major;
-	cx.gs.save_minor = SaveHeader::current_minor;
+	cx.gs.save_major = SaveHeader::CURRENT_MAJOR;
+	cx.gs.save_minor = SaveHeader::CURRENT_MINOR;
 	let size = save_size(cx);
 	let mut written = 0;
-	if let Some(view) = mapped.create(name.view(), size, MappedFile::sequential) {
-		cstr::copy(&mut view[..5], magic);
-		view[5] = SaveHeader::end_of_text_mark;
-		store(view, 6, SaveHeader::current_major);
-		store(view, 0xa, SaveHeader::current_minor);
+	if let Some(view) = mapped.create(name.view(), size, MappedFile::SEQUENTIAL) {
+		cstr::copy(&mut view[..5], MAGIC);
+		view[5] = SaveHeader::END_OF_TEXT_MARK;
+		store(view, 6, SaveHeader::CURRENT_MAJOR);
+		store(view, 0xa, SaveHeader::CURRENT_MINOR);
 		let id = match guid {
 			Some(guid) => *guid,
 			None => civ3_core::process::make_guid(),
 		};
-		view[0xe..0xe + guid_size].copy_from_slice(&id);
-		let records = serialize_game_data(cx, &mut view[header_size as usize..], true);
+		view[0xe..0xe + GUID_SIZE].copy_from_slice(&id);
+		let records = serialize_game_data(cx, &mut view[HEADER_SIZE as usize..], true);
 		written = if records != 0 {
-			header_size + records
+			HEADER_SIZE + records
 		} else {
 			0
 		};
@@ -368,7 +368,7 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 }
 
 // The menu's music, which a load fades out over two seconds.
-const fade_ms: u32 = 2000;
+const FADE_MS: u32 = 2000;
 
 /// The header from the view: the format and the GUID into their globals,
 /// and where the records start; or why the game refuses it. A header that
@@ -376,29 +376,29 @@ const fade_ms: u32 = 2000;
 /// view, is refused.
 pub(crate) fn read_header(gs: &mut GameState, view: &[u8]) -> Result<usize, i32> {
 	if !matches_magic(view) {
-		return Err(load::bad_magic);
+		return Err(load::BAD_MAGIC);
 	}
-	let field = |at: usize, n: usize| view.get(at..at + n).ok_or(load::refused);
-	let mut at = magic_bytes;
+	let field = |at: usize, n: usize| view.get(at..at + n).ok_or(load::REFUSED);
+	let mut at = MAGIC_BYTES;
 	let major: i32 = load(field(at, 4)?, 0);
 	at += 4;
-	if major < SaveHeader::oldest_major {
-		return Err(load::refused);
+	if major < SaveHeader::OLDEST_MAJOR {
+		return Err(load::REFUSED);
 	}
 	gs.save_major = major;
 	let mut minor = 0;
-	if major >= SaveHeader::first_major_with_minor {
+	if major >= SaveHeader::FIRST_MAJOR_WITH_MINOR {
 		minor = load(field(at, 4)?, 0);
 		at += 4;
 		if minor == 1 {
-			return Err(load::refused);
+			return Err(load::REFUSED);
 		}
 	}
 	gs.save_minor = minor;
-	let guid: [u8; 16] = if minor >= SaveHeader::first_minor_with_guid {
+	let guid: [u8; 16] = if minor >= SaveHeader::FIRST_MINOR_WITH_GUID {
 		let mut guid = [0u8; 16];
-		guid.copy_from_slice(field(at, guid_size)?);
-		at += guid_size;
+		guid.copy_from_slice(field(at, GUID_SIZE)?);
+		at += GUID_SIZE;
 		guid
 	} else {
 		civ3_core::process::make_guid()
@@ -414,24 +414,24 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 	let old_cursor = wait_cursor();
 	let mut temp = TempFile::new();
 	let file = temp.decompress_file(path, None).to_vec();
-	let mut r = load::cannot_open;
-	if let Some(view) = mapped.open(&mut cx.es.search_paths, &file, MappedFile::sequential) {
+	let mut r = load::CANNOT_OPEN;
+	if let Some(view) = mapped.open(&mut cx.es.search_paths, &file, MappedFile::SEQUENTIAL) {
 		let music = cx.gs.menu_music;
 		if SoundProxy::wave_is_playing(cx.es, music) != 0 {
-			SoundProxy::fade_out(cx.es, music, fade_ms);
+			SoundProxy::fade_out(cx.es, music, FADE_MS);
 		}
 		map_music_stop(cx);
 		match read_header(cx.gs, view) {
 			Err(refusal) => r = refusal,
 			Ok(records) => {
-				r = load::loaded;
+				r = load::LOADED;
 				cx.ui.select_unit(cx.gs, cx.es, None, 0);
 				cx.ui.set_turn_waiting(false);
 				cx.ui.set_loading(true);
 				cx.ui.set_start_rates_pending(0);
 				cx.ui.progress(cx.gs, cx.es, 1, b"");
 				if serialize_game_data(cx, &mut view[records..], false) == 0 {
-					r = load::bad_records;
+					r = load::BAD_RECORDS;
 				} else {
 					cx.gs.game.ticks_at_save = civ3_core::timer::milliseconds();
 					cx.ui.redraw_map();
@@ -464,9 +464,9 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 /// as they were: the buffer.
 fn read_header_bytes<'a>(
 	stream: &mut CrtFile,
-	buffer: &'a mut [u8; guid_size],
+	buffer: &'a mut [u8; GUID_SIZE],
 	size: usize,
-) -> &'a [u8; guid_size] {
+) -> &'a [u8; GUID_SIZE] {
 	fread(&mut buffer[..size], size as u32, 1, stream);
 	buffer
 }
@@ -480,16 +480,16 @@ pub fn save_present_with_guid(path: &[u8], guid: &[u8; 16]) -> bool {
 	temp.name[0] = 0;
 	let file = temp.decompress_file(path, None).to_vec();
 	let mut present = false;
-	if let Some(mut stream) = fopen(&file, source::str_rb.get()) {
-		let mut buffer = [0u8; guid_size];
-		present = matches_magic(read_header_bytes(&mut stream, &mut buffer, magic_bytes - 1))
-			&& read_header_bytes(&mut stream, &mut buffer, 1)[0] == SaveHeader::end_of_text_mark
+	if let Some(mut stream) = fopen(&file, source::STR_RB.get()) {
+		let mut buffer = [0u8; GUID_SIZE];
+		present = matches_magic(read_header_bytes(&mut stream, &mut buffer, MAGIC_BYTES - 1))
+			&& read_header_bytes(&mut stream, &mut buffer, 1)[0] == SaveHeader::END_OF_TEXT_MARK
 			&& load_i32(read_header_bytes(&mut stream, &mut buffer, 4), 0)
-				>= SaveHeader::first_major_with_minor
+				>= SaveHeader::FIRST_MAJOR_WITH_MINOR
 			&& load_i32(read_header_bytes(&mut stream, &mut buffer, 4), 0)
-				>= SaveHeader::first_minor_with_guid;
+				>= SaveHeader::FIRST_MINOR_WITH_GUID;
 		if present {
-			let saved = read_header_bytes(&mut stream, &mut buffer, guid_size);
+			let saved = read_header_bytes(&mut stream, &mut buffer, GUID_SIZE);
 			present = saved == guid;
 		}
 		fclose(stream);
@@ -498,8 +498,8 @@ pub fn save_present_with_guid(path: &[u8], guid: &[u8; 16]) -> bool {
 }
 
 // The Save dialog's path and its copy without the extension.
-const path_size: u32 = 0x100;
-const none: u32 = 0xffff_ffff;
+const PATH_SIZE: u32 = 0x100;
+const NONE: u32 = 0xffff_ffff;
 
 /// The Save dialog's game, during the player's turn or a play-by-email game,
 /// written compressed, its path without the extension kept as "Latest Save"; a
@@ -508,34 +508,34 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	if !cx.ui.turn_waiting() && cx.gs.game.is_pbem == 0 {
 		return;
 	}
-	let mut chosen = FixedString::<{ path_size as usize }>::new();
+	let mut chosen = FixedString::<{ PATH_SIZE as usize }>::new();
 	if cx
 		.ui
-		.save_file_dialog(cx.gs, cx.es, chosen.data_mut(), path_size)
+		.save_file_dialog(cx.gs, cx.es, chosen.data_mut(), PATH_SIZE)
 		!= 0
 	{
 		return;
 	}
-	let mut popup = Popup::new(cx, PopupKind::shared);
+	let mut popup = Popup::new(cx, PopupKind::Shared);
 	let name = chosen.view().to_vec();
 	let stem = match name.iter().position(|&b| b == b'.') {
 		Some(dot) => &name[..dot],
 		None => &name[..],
 	};
-	let mut latest = FixedString::<{ path_size as usize }>::new();
+	let mut latest = FixedString::<{ PATH_SIZE as usize }>::new();
 	latest.assign(stem);
-	prefs::write_string(cx.gs, source::str_latest_save, latest.view());
+	prefs::write_string(cx.gs, source::STR_LATEST_SAVE, latest.view());
 	if save_game(cx, &name, true, None) != 0 {
 		popup.release(cx);
 		return;
 	}
-	civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &name, none as i32, none as i32);
+	civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 	let flags = if is_multiplayer(cx.gs) {
-		Popup::not_now
+		Popup::NOT_NOW
 	} else {
 		0
 	};
-	popup.text(cx, source_literals::str_savefailed, -1, None, flags);
+	popup.text(cx, source_literals::STR_SAVEFAILED, -1, None, flags);
 	popup.show(cx);
 	cx.ui.flush_paint_messages(cx.gs, cx.es);
 	popup.release(cx);
@@ -543,32 +543,32 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 
 // ------------------------------------------------------------ the autosaves
 
-const default_autosaves: i32 = 5;
+const DEFAULT_AUTOSAVES: i32 = 5;
 
 /// saves\auto\Conquests <label> into the temporary string, for a date to
 /// follow. A label that the labels' table does not hold reads as empty,
 /// where the original copies from null.
 fn autosave_prefix(cx: &mut Cx<'_>) {
-	let label = crate::state::labels::get(cx.gs, cx.es, labels::autosave)
+	let label = crate::state::labels::get(cx.gs, cx.es, labels::AUTOSAVE)
 		.unwrap_or_default()
 		.to_vec();
-	let mut text = str_autosave_folder_text.to_vec();
-	text.extend_from_slice(str_autosave_prefix_text);
+	let mut text = STR_AUTOSAVE_FOLDER_TEXT.to_vec();
+	text.extend_from_slice(STR_AUTOSAVE_PREFIX_TEXT);
 	text.extend_from_slice(&label);
-	text.extend_from_slice(source::str_space.get());
+	text.extend_from_slice(source::STR_SPACE.get());
 	cx.es.temp_str.assign(&text);
 }
 
 /// The extension after the date that the temporary string holds.
 fn add_extension(cx: &mut Cx<'_>) {
 	let mut text = cx.es.temp_str.view().to_vec();
-	text.extend_from_slice(source::str_dot.get());
+	text.extend_from_slice(source::STR_DOT.get());
 	text.extend_from_slice(cx.gs.save_extension.get());
 	cx.es.temp_str.assign(&text);
 }
 
 fn autosaving(gs: &GameState) -> bool {
-	gs.game.preferences & Game::autosaves != 0
+	gs.game.preferences & Game::AUTOSAVES != 0
 }
 
 /// With the game's autosave preference: the game written uncompressed to
@@ -579,7 +579,7 @@ pub fn autosave(cx: &mut Cx<'_>) {
 	if !autosaving(cx.gs) {
 		return;
 	}
-	let kept = prefs::read_int(cx, source_literals::str_max_autosaves, default_autosaves, 0);
+	let kept = prefs::read_int(cx, source_literals::STR_MAX_AUTOSAVES, DEFAULT_AUTOSAVES, 0);
 	// The turn whose autosave goes, as the original's subtraction wraps.
 	let turn = cx.gs.game.turn as u32;
 	let oldest = turn.wrapping_sub(kept as u32) as i32;
@@ -608,9 +608,9 @@ pub fn remove_autosaves(cx: &mut Cx<'_>) {
 	if !autosaving(cx.gs) {
 		return;
 	}
-	let folder = str_autosave_folder_text;
+	let folder = STR_AUTOSAVE_FOLDER_TEXT;
 	let mut pattern = folder.to_vec();
-	pattern.extend_from_slice(source_literals::str_all_files);
+	pattern.extend_from_slice(source_literals::STR_ALL_FILES);
 	let Ok(entries) = civ3_io::file::find(&pattern) else {
 		return;
 	};

@@ -3,7 +3,7 @@
 //! a transport, which one, and whether what it carries can go ashore.
 
 use civ3_base::crt::strings::write_decimal;
-use civ3_base::literals::source::{str_close_paren, str_open_paren, str_space};
+use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_OPEN_PAREN, STR_SPACE};
 use civ3_base::text::until_nul;
 
 use crate::biq::unit_type::UnitType;
@@ -19,16 +19,16 @@ use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::unit::{TileHolders, Unit, UnitRef};
 
 mod source_literals {
-	pub const str_select_transport: &[u8] = b"SELECT_TRANSPORT";
+	pub const STR_SELECT_TRANSPORT: &[u8] = b"SELECT_TRANSPORT";
 }
 
-const no_type: i32 = -1;
+const NO_TYPE: i32 = -1;
 /// The status bit of a unit that has attacked this turn.
-const has_attacked: u32 = 4;
+const HAS_ATTACKED: u32 = 4;
 /// The small wonder flag that lets an army carry one more unit.
-const carries_one_more: u32 = 4;
+const CARRIES_ONE_MORE: u32 = 4;
 /// The moves left are clamped to this.
-const most_moves: i32 = 9999;
+const MOST_MOVES: i32 = 9999;
 
 fn terrain_type(gs: &GameState, x: i32, y: i32) -> i32 {
 	gs.tiles[gs.scenario.map.tile_at(gs, x, y)].terrain_type()
@@ -47,7 +47,7 @@ fn type_or_army_has(gs: &GameState, u: UnitRef, of_army: i32, ability: u32) -> b
 	if type_has(gs, gs.units[u].r#type, ability) {
 		return true;
 	}
-	of_army != no_type && type_has(gs, of_army, ability)
+	of_army != NO_TYPE && type_has(gs, of_army, ability)
 }
 
 fn ability_of(gs: &GameState, u: UnitRef, ability: u32) -> bool {
@@ -58,7 +58,7 @@ fn ability_of(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 /// 9999) gives them.
 fn inlined_moves_left(gs: &GameState, u: UnitRef, used: i32) -> i32 {
 	let v = (Unit::max_move_points(gs, u) as u32).wrapping_sub(used as u32) as i32;
-	v.clamp(0, most_moves)
+	v.clamp(0, MOST_MOVES)
 }
 
 /// The room left on a transport: its capacity less what it carries, asked in
@@ -75,10 +75,10 @@ impl Unit {
 	pub fn capacity(gs: &GameState, unit: UnitRef) -> i32 {
 		let u = &gs.units[unit];
 		let of_type = scenario::unit_type(gs, u.r#type).capacity;
-		if !ability_of(gs, unit, UnitType::army) {
+		if !ability_of(gs, unit, UnitType::ARMY) {
 			return of_type;
 		}
-		if Player::count_wonders_with_small_flag(gs, u.owner, carries_one_more, None) <= 0 {
+		if Player::count_wonders_with_small_flag(gs, u.owner, CARRIES_ONE_MORE, None) <= 0 {
 			return of_type;
 		}
 		scenario::unit_type(gs, u.r#type).capacity + 1
@@ -149,8 +149,8 @@ impl Unit {
 		neighbor_offset(n, &mut dx, &mut dy);
 		let map = &gs.scenario.map;
 		let wraps = map.wrap_flags & 0xff;
-		let y = wrap_coord(dy + uy, map.height, wraps & Map::wraps_y != 0);
-		let x = wrap_coord(dx + ux, map.width, wraps & Map::wraps_x != 0);
+		let y = wrap_coord(dy + uy, map.height, wraps & Map::WRAPS_Y != 0);
+		let x = wrap_coord(dx + ux, map.width, wraps & Map::WRAPS_X != 0);
 		Unit::holders_at(gs, unit, out, x, y)
 	}
 
@@ -162,23 +162,23 @@ impl Unit {
 			return true;
 		}
 		let of_army = Unit::army_type(gs, unit);
-		type_or_army_has(gs, unit, of_army, UnitType::wheeled) && t.impassable_by_wheeled != 0
+		type_or_army_has(gs, unit, of_army, UnitType::WHEELED) && t.impassable_by_wheeled != 0
 	}
 
 	/// Whether it can attack from a transport onto the land: an amphibious unit
 	/// with an attack, that has not attacked yet, has blitz, or `again` allows it.
 	/// The original asks army_type again for blitz.
 	pub fn can_attack_ashore(gs: &GameState, unit: UnitRef, again: bool) -> bool {
-		if !type_or_army_has(gs, unit, Unit::army_type(gs, unit), UnitType::amphibious) {
+		if !type_or_army_has(gs, unit, Unit::army_type(gs, unit), UnitType::AMPHIBIOUS) {
 			return false;
 		}
 		if Unit::attack_strength(gs, unit) <= 0 {
 			return false;
 		}
-		if gs.units[unit].status & has_attacked == 0 {
+		if gs.units[unit].status & HAS_ATTACKED == 0 {
 			return true;
 		}
-		if type_or_army_has(gs, unit, Unit::army_type(gs, unit), UnitType::blitz) {
+		if type_or_army_has(gs, unit, Unit::army_type(gs, unit), UnitType::BLITZ) {
 			return true;
 		}
 		again
@@ -207,11 +207,11 @@ impl Unit {
 			return 0;
 		}
 		let cls = scenario::unit_type(gs, gs.units[unit].r#type).unit_class;
-		if cls == UnitType::air {
+		if cls == UnitType::AIR {
 			return 0;
 		}
 		let map = &gs.scenario.map;
-		if cls == UnitType::sea {
+		if cls == UnitType::SEA {
 			if is_water(gs, x, y) && is_water(gs, to_x, to_y) {
 				let n = map.neighbor_index(x, y, to_x, to_y, 9);
 				if n == 2 || n == 4 || n == 6 || n == 8 {
@@ -237,7 +237,7 @@ impl Unit {
 			}
 			let t = scenario::terrain(gs, terrain_type(gs, to_x, to_y));
 			if t.impassable == 0
-				&& (!ability_of(gs, unit, UnitType::wheeled) || t.impassable_by_wheeled == 0)
+				&& (!ability_of(gs, unit, UnitType::WHEELED) || t.impassable_by_wheeled == 0)
 			{
 				return 0;
 			}
@@ -252,7 +252,7 @@ impl Unit {
 		let t = scenario::terrain(gs, terrain_type(gs, to_x, to_y));
 		if t.impassable == 0 {
 			let of_army = Unit::army_type(gs, unit);
-			if !type_or_army_has(gs, unit, of_army, UnitType::wheeled)
+			if !type_or_army_has(gs, unit, of_army, UnitType::WHEELED)
 				|| t.impassable_by_wheeled == 0
 			{
 				return 0;
@@ -296,20 +296,20 @@ impl Unit {
 		}
 		let has = |ability: u32| ability_of(gs, unit, ability);
 		let attack = || Unit::attack_strength(gs, unit);
-		let attacked = || u.status & has_attacked != 0 && !has(UnitType::blitz);
+		let attacked = || u.status & HAS_ATTACKED != 0 && !has(UnitType::BLITZ);
 		// Whether its type or its army's has hidden nationality.
 		let hidden = || {
 			type_or_army_has(
 				gs,
 				unit,
 				Unit::army_type(gs, unit),
-				UnitType::hidden_nationality,
+				UnitType::HIDDEN_NATIONALITY,
 			)
 		};
 		let peaceful = |other: i32| {
 			other > 0 && other != owner && !player(gs, owner as u32).is_at_war_with(other as u32)
 		};
-		let land = scenario::unit_type(gs, u.r#type).unit_class == UnitType::land;
+		let land = scenario::unit_type(gs, u.r#type).unit_class == UnitType::LAND;
 		let holder = found.owner;
 		if holder != -1 && holder != owner {
 			if attack() == 0 {
@@ -319,10 +319,10 @@ impl Unit {
 				return 4;
 			}
 			if water {
-				if !has(UnitType::amphibious) || attack() <= 0 {
+				if !has(UnitType::AMPHIBIOUS) || attack() <= 0 {
 					return 5;
 				}
-				if u.status & has_attacked != 0 && !has(UnitType::blitz) && !amphibious {
+				if u.status & HAS_ATTACKED != 0 && !has(UnitType::BLITZ) && !amphibious {
 					return 5;
 				}
 			}
@@ -331,7 +331,7 @@ impl Unit {
 				return 8;
 			}
 			if !attacked() && city && hidden() {
-				has(UnitType::hidden_nationality);
+				has(UnitType::HIDDEN_NATIONALITY);
 				if peaceful(holder) {
 					return 0x0a;
 				}
@@ -344,10 +344,10 @@ impl Unit {
 			}
 			let (mut walk, mut done) = (false, false);
 			if land && water {
-				if has(UnitType::amphibious) && attack() > 0 {
-					if u.status & has_attacked == 0 {
+				if has(UnitType::AMPHIBIOUS) && attack() > 0 {
+					if u.status & HAS_ATTACKED == 0 {
 						done = true;
-					} else if !has(UnitType::blitz) {
+					} else if !has(UnitType::BLITZ) {
 						walk = true;
 					}
 				} else {
@@ -386,7 +386,7 @@ impl Unit {
 			gs,
 			unit,
 			Unit::army_type(gs, unit),
-			UnitType::hidden_nationality,
+			UnitType::HIDDEN_NATIONALITY,
 		) {
 			return 0;
 		}
@@ -414,8 +414,8 @@ impl Unit {
 		}
 		let has = |ability: u32| ability_of(gs, unit, ability);
 		let attack = || Unit::attack_strength(gs, unit);
-		let attacked = u.status & has_attacked != 0;
-		let land = scenario::unit_type(gs, u.r#type).unit_class == UnitType::land;
+		let attacked = u.status & HAS_ATTACKED != 0;
+		let land = scenario::unit_type(gs, u.r#type).unit_class == UnitType::LAND;
 		if h.owner != -1 && h.owner != owner {
 			if attack() == 0 {
 				return 3;
@@ -424,14 +424,14 @@ impl Unit {
 				return 4;
 			}
 			if water {
-				if !has(UnitType::amphibious) || attack() <= 0 {
+				if !has(UnitType::AMPHIBIOUS) || attack() <= 0 {
 					return 5;
 				}
-				if attacked && !has(UnitType::blitz) {
+				if attacked && !has(UnitType::BLITZ) {
 					return 5;
 				}
 			}
-			if attacked && !has(UnitType::blitz) {
+			if attacked && !has(UnitType::BLITZ) {
 				return 8;
 			}
 		}
@@ -441,10 +441,10 @@ impl Unit {
 			}
 			let (mut walk, mut landing) = (false, false);
 			if land && water {
-				if has(UnitType::amphibious) && attack() > 0 {
+				if has(UnitType::AMPHIBIOUS) && attack() > 0 {
 					if !attacked {
 						landing = true;
-					} else if !has(UnitType::blitz) {
+					} else if !has(UnitType::BLITZ) {
 						walk = true;
 					}
 				} else {
@@ -467,7 +467,7 @@ impl Unit {
 			}
 			if !landing
 				&& attacked
-				&& !type_or_army_has(gs, unit, Unit::army_type(gs, unit), UnitType::blitz)
+				&& !type_or_army_has(gs, unit, Unit::army_type(gs, unit), UnitType::BLITZ)
 			{
 				return 8;
 			}
@@ -485,7 +485,7 @@ impl Unit {
 			gs,
 			unit,
 			Unit::army_type(gs, unit),
-			UnitType::hidden_nationality,
+			UnitType::HIDDEN_NATIONALITY,
 		) {
 			return 0;
 		}
@@ -519,13 +519,13 @@ impl Unit {
 		let pu = &gs.units[p];
 		let pt = scenario::unit_type(gs, pu.r#type);
 		let mut carries = pt.capacity;
-		if has(p, UnitType::army)
-			&& Player::count_wonders_with_small_flag(gs, pu.owner, carries_one_more, None) > 0
+		if has(p, UnitType::ARMY)
+			&& Player::count_wonders_with_small_flag(gs, pu.owner, CARRIES_ONE_MORE, None) > 0
 		{
 			carries = (carries as u32).wrapping_add(1) as i32;
 		}
 		if carries != 0 {
-			if !has(p, UnitType::army) || has(t, UnitType::army) {
+			if !has(p, UnitType::ARMY) || has(t, UnitType::ARMY) {
 				return false;
 			}
 			let mut left = room(gs, t);
@@ -556,18 +556,18 @@ impl Unit {
 		let type_or_army =
 			|u: UnitRef, ability: u32| type_or_army_has(gs, u, Unit::army_type(gs, u), ability);
 		let tt = scenario::unit_type(gs, gs.units[t].r#type);
-		let carried_class = if type_or_army(t, UnitType::carries_only_aircraft) {
-			UnitType::air
+		let carried_class = if type_or_army(t, UnitType::CARRIES_ONLY_AIRCRAFT) {
+			UnitType::AIR
 		} else {
-			UnitType::land
+			UnitType::LAND
 		};
 		if p_class != carried_class {
 			return false;
 		}
-		if has(t, UnitType::army) && pt.unit_class != tt.unit_class {
+		if has(t, UnitType::ARMY) && pt.unit_class != tt.unit_class {
 			return false;
 		}
-		if has(t, UnitType::army) {
+		if has(t, UnitType::ARMY) {
 			if Unit::attack_strength(gs, p) <= 0 {
 				return false;
 			}
@@ -575,17 +575,17 @@ impl Unit {
 				return false;
 			}
 		}
-		if type_or_army(t, UnitType::carries_only_foot_units)
-			&& (pt.unit_class != UnitType::land || !has(p, UnitType::foot_unit))
+		if type_or_army(t, UnitType::CARRIES_ONLY_FOOT_UNITS)
+			&& (pt.unit_class != UnitType::LAND || !has(p, UnitType::FOOT_UNIT))
 		{
 			return false;
 		}
-		if type_or_army(t, UnitType::carries_only_tactical_missiles)
-			&& !type_or_army(p, UnitType::tactical_missile)
+		if type_or_army(t, UnitType::CARRIES_ONLY_TACTICAL_MISSILES)
+			&& !type_or_army(p, UnitType::TACTICAL_MISSILE)
 		{
 			return false;
 		}
-		if has(p, UnitType::tactical_missile) && !has(t, UnitType::carries_only_tactical_missiles) {
+		if has(p, UnitType::TACTICAL_MISSILE) && !has(t, UnitType::CARRIES_ONLY_TACTICAL_MISSILES) {
 			return false;
 		}
 		true
@@ -600,7 +600,7 @@ impl Unit {
 		y: i32,
 		ask: bool,
 	) -> Option<UnitRef> {
-		let mut popup = Popup::new(cx, PopupKind::unit_selection);
+		let mut popup = Popup::new(cx, PopupKind::UnitSelection);
 		let chosen = choose_transport(cx, &mut popup, unit, x, y, ask);
 		popup.release(cx);
 		chosen
@@ -616,7 +616,7 @@ impl Unit {
 				gs,
 				unit,
 				Unit::army_type(gs, unit),
-				UnitType::carries_only_aircraft,
+				UnitType::CARRIES_ONLY_AIRCRAFT,
 			)
 			&& !gs.tiles[map.tile_at(gs, x, y)].has_city()
 		{
@@ -658,7 +658,7 @@ fn goes_ashore(gs: &GameState, v: UnitRef, x: i32, y: i32) -> bool {
 	if t.impassable != 0 {
 		return false;
 	}
-	if ability_of(gs, v, UnitType::wheeled) && t.impassable_by_wheeled != 0 {
+	if ability_of(gs, v, UnitType::WHEELED) && t.impassable_by_wheeled != 0 {
 		return false;
 	}
 	if inlined_moves_left(gs, v, vu.moves_used) <= 0 {
@@ -668,13 +668,13 @@ fn goes_ashore(gs: &GameState, v: UnitRef, x: i32, y: i32) -> bool {
 	if holder == -1 || holder == vu.owner {
 		return true;
 	}
-	if !ability_of(gs, v, UnitType::amphibious) {
+	if !ability_of(gs, v, UnitType::AMPHIBIOUS) {
 		return false;
 	}
 	if Unit::attack_strength(gs, v) <= 0 {
 		return false;
 	}
-	vu.status & has_attacked == 0 || ability_of(gs, v, UnitType::blitz)
+	vu.status & HAS_ATTACKED == 0 || ability_of(gs, v, UnitType::BLITZ)
 }
 
 /// select_transport's walk of the tile's units, with its popup: a choice for
@@ -693,10 +693,10 @@ fn choose_transport(
 	if ask && at_screen(cx) {
 		popup.text(
 			cx,
-			source_literals::str_select_transport,
+			source_literals::STR_SELECT_TRANSPORT,
 			0xFFFF_FFFFu32 as i32,
 			None,
-			Popup::cancel,
+			Popup::CANCEL,
 		);
 	}
 	if !cx.gs.scenario.map.in_bounds(x, y) {
@@ -757,19 +757,19 @@ fn transport_choice(cx: &mut Cx<'_>, popup: &mut Popup, v: UnitRef) {
 	} else {
 		vt.name.view()
 	});
-	es.temp_str.append(str_space.get());
-	es.temp_str.append(str_open_paren.get());
-	let label = crate::state::labels::get(gs, es, labels::space_available)
+	es.temp_str.append(STR_SPACE.get());
+	es.temp_str.append(STR_OPEN_PAREN.get());
+	let label = crate::state::labels::get(gs, es, labels::SPACE_AVAILABLE)
 		.expect("the labels are loaded while a game runs")
 		.to_vec();
 	es.temp_str.append(&label);
-	es.temp_str.append(str_space.get());
+	es.temp_str.append(STR_SPACE.get());
 	let mut left = room(gs, v);
 	left = if left >= 0 { room(gs, v) } else { 0 };
 	let mut number = [0u8; 12];
 	write_decimal(&mut number, left);
 	es.temp_str.append(until_nul(&number));
-	es.temp_str.append(str_close_paren.get());
+	es.temp_str.append(STR_CLOSE_PAREN.get());
 	let text = es.temp_str.view().to_vec();
 	let id = vu.id;
 	popup.add_choice(cx, &text, id);

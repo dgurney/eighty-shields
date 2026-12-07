@@ -15,58 +15,58 @@ use crate::state::{Cx, GameState, find_unit, map, scenario};
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
-const str_makepeace: &[u8] = b"MAKEPEACE";
-const str_militaryallianceourwar: &[u8] = b"MILITARYALLIANCEOURWAR";
-const str_militaryalliancewaronus: &[u8] = b"MILITARYALLIANCEWARONUS";
-const str_mutualprotectionourwar: &[u8] = b"MUTUALPROTECTIONOURWAR";
-const str_mutualprotectionwaronus: &[u8] = b"MUTUALPROTECTIONWARONUS";
-const str_summary_declare_war: &[u8] = b"SUMMARY_DECLARE_WAR";
-const str_summary_they_declare_war_on_us: &[u8] = b"SUMMARY_THEY_DECLARE_WAR_ON_US";
+const STR_MAKEPEACE: &[u8] = b"MAKEPEACE";
+const STR_MILITARYALLIANCEOURWAR: &[u8] = b"MILITARYALLIANCEOURWAR";
+const STR_MILITARYALLIANCEWARONUS: &[u8] = b"MILITARYALLIANCEWARONUS";
+const STR_MUTUALPROTECTIONOURWAR: &[u8] = b"MUTUALPROTECTIONOURWAR";
+const STR_MUTUALPROTECTIONWARONUS: &[u8] = b"MUTUALPROTECTIONWARONUS";
+const STR_SUMMARY_DECLARE_WAR: &[u8] = b"SUMMARY_DECLARE_WAR";
+const STR_SUMMARY_THEY_DECLARE_WAR_ON_US: &[u8] = b"SUMMARY_THEY_DECLARE_WAR_ON_US";
 
-const none: u32 = 0xFFFF_FFFF;
+const NONE: u32 = 0xFFFF_FFFF;
 // The contact's bits: the AI's wish to meet [guess: a person], and those a
 // war clears (all but contact and the military map).
-const contact_ai: u32 = 2;
-const contact_war_clears: u32 = 0x3e;
+const CONTACT_AI: u32 = 2;
+const CONTACT_WAR_CLEARS: u32 = 0x3e;
 // The treaties' bits: a mutual protection pact, a right of passage, and
 // the bit tested with the pact that no code sets.
-const treaty_pact: u32 = 1;
-const treaty_passage: u32 = 2;
-const treaty_4: u32 = 4;
+const TREATY_PACT: u32 = 1;
+const TREATY_PASSAGE: u32 = 2;
+const TREATY_4: u32 = 4;
 // The network's kinds of a diplomatic change (mp_send_diplomacy): contact,
 // the AI's contact bit and war.
-const mp_contact: i32 = 1;
-const mp_contact_ai: i32 = 2;
-const mp_war: i32 = 0x3e;
+const MP_CONTACT: i32 = 1;
+const MP_CONTACT_AI: i32 = 2;
+const MP_WAR: i32 = 0x3e;
 // The threat of a player's units in another's territory (unknown_db0) from
 // which, without a right of passage, a war counts their incursion.
-const threat_large: i32 = 0x200;
+const THREAT_LARGE: i32 = 0x200;
 // The wait an AI sets after meeting a person (unknown_b30).
-const contact_wait: i32 = 0x20;
+const CONTACT_WAIT: i32 = 0x20;
 // The war's reasons that a third player's alliance or pact brings: the
 // ally's id plus 0x22, or plus 2.
-const reason_alliance: i32 = 0x22;
-const reason_pact: i32 = 2;
+const REASON_ALLIANCE: i32 = 0x22;
+const REASON_PACT: i32 = 2;
 // The war weariness an unprovoked war adds to the aggressor by its mood
 // toward the victim (0, 1), and takes off the victim.
-const weariness_mood_0: i32 = 60;
-const weariness_mood_1: i32 = 30;
-const weariness_victim: i32 = 30;
+const WEARINESS_MOOD_0: i32 = 60;
+const WEARINESS_MOOD_1: i32 = 30;
+const WEARINESS_VICTIM: i32 = 30;
 // The grudge the AI starts a peace with (unknown_bb0).
-const peace_grudge: i32 = 8;
+const PEACE_GRUDGE: i32 = 8;
 // The relation fields these change that Player::Relation leaves unnamed,
 // but 0 and 3, which they reach only in another player's (players_relations'
 // columns 0 and 3, every war declared on it and those while its units were
 // in the other's territory): the alliances' and pacts' deals a peace broke,
 // and one whose 0 makes a war weigh on the war weariness [guess:
 // provocations].
-const relation_peace_broken: u32 = 2;
-const relation_provoked: u32 = 4;
+const RELATION_PEACE_BROKEN: u32 = 2;
+const RELATION_PROVOKED: u32 = 4;
 // A deal's item kinds the peace breaks: a treaty (of sub-kind 1, a mutual
 // protection pact) and an alliance.
-const item_treaty: i32 = 0;
-const item_alliance: i32 = 1;
-const item_pact: i32 = 1;
+const ITEM_TREATY: i32 = 0;
+const ITEM_ALLIANCE: i32 = 1;
+const ITEM_PACT: i32 = 1;
 
 fn at(i: i32) -> usize {
 	i as usize
@@ -92,7 +92,7 @@ fn territory_of(gs: &GameState, u: UnitRef) -> i32 {
 /// check).
 fn seen_owner(gs: &GameState, u: UnitRef, viewer: i32, check_barbarians: bool) -> i32 {
 	let owner = gs.units[u].owner;
-	if Unit::has_ability(gs, u, UnitType::hidden_nationality as i32)
+	if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
 		&& viewer != -1
 		&& (!check_barbarians || viewer != 0)
 		&& viewer != owner
@@ -123,12 +123,12 @@ fn noun(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
 }
 
 fn summary(cx: &mut Cx<'_>, text: &[u8]) {
-	cx.ui.notice(cx.gs, cx.es, text, NoticeAction::none);
+	cx.ui.notice(cx.gs, cx.es, text, NoticeAction::None);
 }
 
 fn recompute_trade(cx: &mut Cx<'_>, a: i32, b: i32) {
-	TradeNet::recompute_player_connections(cx, a, true, false, none as i32);
-	TradeNet::recompute_player_connections(cx, b, true, false, none as i32);
+	TradeNet::recompute_player_connections(cx, a, true, false, NONE as i32);
+	TradeNet::recompute_player_connections(cx, b, true, false, NONE as i32);
 	TradeNet::recompute_resources(cx, false);
 }
 
@@ -140,14 +140,14 @@ fn military(gs: &mut GameState, u: UnitRef) -> bool {
 		return true;
 	}
 	let bombard = scenario::unit_type(gs, gs.units[u].r#type).bombard_strength;
-	if bombard > 0 && !Unit::has_ability(gs, u, UnitType::cruise_missile as i32) {
+	if bombard > 0 && !Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32) {
 		return true;
 	}
-	if Unit::has_ability(gs, u, UnitType::nuclear as i32) {
+	if Unit::has_ability(gs, u, UnitType::NUCLEAR as i32) {
 		return true;
 	}
 	scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0
-		&& Unit::has_ability(gs, u, UnitType::cruise_missile as i32)
+		&& Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32)
 }
 
 /// A military unit of `enemy`'s in k's territory that k sees, whose deal of
@@ -170,16 +170,16 @@ fn break_pact(cx: &mut Cx<'_>, k: i32, enemy: i32, holder: i32, owner: i32, towa
 		{
 			continue;
 		}
-		if Player::deal_holds(cx.gs, holder, k, item_treaty, item_pact) {
-			*relation(cx.gs, relation_peace_broken, owner, toward) += 1;
+		if Player::deal_holds(cx.gs, holder, k, ITEM_TREATY, ITEM_PACT) {
+			*relation(cx.gs, RELATION_PEACE_BROKEN, owner, toward) += 1;
 		}
-		Player::cancel_pact(cx, holder, k, item_treaty, item_pact, true);
+		Player::cancel_pact(cx, holder, k, ITEM_TREATY, ITEM_PACT, true);
 		return;
 	}
 }
 
 fn pact(treaty: u32) -> bool {
-	treaty & treaty_4 != 0 || treaty & treaty_pact != 0
+	treaty & TREATY_4 != 0 || treaty & TREATY_PACT != 0
 }
 
 impl Player {
@@ -230,7 +230,7 @@ impl Player {
 				let x = map.wrap_x(gs.units[u].x + dx);
 				let mut y = gs.units[u].y + dy;
 				let height = map.height;
-				if map.wrap_flags & Map::wraps_y != 0 {
+				if map.wrap_flags & Map::WRAPS_Y != 0 {
 					if y < 0 {
 						y += height;
 					} else if y >= height {
@@ -260,7 +260,7 @@ impl Player {
 		if pid == cx.ui.screen_player() {
 			map_music_next_track(cx);
 		}
-		if q <= 0 || q == pid || cx.gs.players[at(player)].contact[at(q)] & Player::has_contact != 0
+		if q <= 0 || q == pid || cx.gs.players[at(player)].contact[at(q)] & Player::HAS_CONTACT != 0
 		{
 			return;
 		}
@@ -270,32 +270,32 @@ impl Player {
 				&& (player_is_human(gs, pid) || player_is_human(gs, gs.players[at(q)].id))
 		};
 		if networked(cx.gs) {
-			cx.ui.send_diplomacy(cx.gs, cx.es, pid, q, mp_contact, 0);
-			cx.ui.send_diplomacy(cx.gs, cx.es, q, pid, mp_contact, 0);
+			cx.ui.send_diplomacy(cx.gs, cx.es, pid, q, MP_CONTACT, 0);
+			cx.ui.send_diplomacy(cx.gs, cx.es, q, pid, MP_CONTACT, 0);
 		} else {
-			cx.gs.players[at(player)].contact[at(q)] |= Player::has_contact;
-			cx.gs.players[at(q)].contact[at(pid)] |= Player::has_contact;
+			cx.gs.players[at(player)].contact[at(q)] |= Player::HAS_CONTACT;
+			cx.gs.players[at(q)].contact[at(pid)] |= Player::HAS_CONTACT;
 		}
 		if !player_is_human(cx.gs, pid) {
 			if networked(cx.gs) {
-				cx.ui.send_diplomacy(cx.gs, cx.es, pid, q, mp_contact_ai, 0);
+				cx.ui.send_diplomacy(cx.gs, cx.es, pid, q, MP_CONTACT_AI, 0);
 			} else {
-				cx.gs.players[at(player)].contact[at(q)] |= contact_ai;
+				cx.gs.players[at(player)].contact[at(q)] |= CONTACT_AI;
 			}
 		}
 		if !player_is_human(cx.gs, cx.gs.players[at(q)].id) {
 			if networked(cx.gs) {
-				cx.ui.send_diplomacy(cx.gs, cx.es, q, pid, mp_contact_ai, 0);
+				cx.ui.send_diplomacy(cx.gs, cx.es, q, pid, MP_CONTACT_AI, 0);
 			} else {
-				cx.gs.players[at(q)].contact[at(pid)] |= contact_ai;
+				cx.gs.players[at(q)].contact[at(pid)] |= CONTACT_AI;
 			}
 		}
 		let ours = player_is_human(cx.gs, pid);
 		let theirs = player_is_human(cx.gs, cx.gs.players[at(q)].id);
 		if !ours && theirs {
-			cx.gs.players[at(player)].unknown_b30[at(q)] = contact_wait;
+			cx.gs.players[at(player)].unknown_b30[at(q)] = CONTACT_WAIT;
 		} else if ours && !theirs {
-			cx.gs.players[at(q)].unknown_b30[at(pid)] = contact_wait;
+			cx.gs.players[at(q)].unknown_b30[at(pid)] = CONTACT_WAIT;
 		}
 	}
 
@@ -307,8 +307,8 @@ impl Player {
 			return;
 		}
 		Player::make_contact(cx, player, q, false);
-		if cx.gs.players[at(player)].treaties[at(q)] & treaty_passage != 0
-			|| cx.gs.players[at(q)].unknown_db0[at(pid)] >= threat_large
+		if cx.gs.players[at(player)].treaties[at(q)] & TREATY_PASSAGE != 0
+			|| cx.gs.players[at(q)].unknown_db0[at(pid)] >= THREAT_LARGE
 		{
 			let mut i = 0;
 			while i <= cx.gs.unit_list.last {
@@ -333,25 +333,25 @@ impl Player {
 		if is_multiplayer(cx.gs)
 			&& (player_is_human(cx.gs, pid) || player_is_human(cx.gs, cx.gs.players[at(q)].id))
 		{
-			cx.ui.send_diplomacy(cx.gs, cx.es, q, pid, mp_war, 1);
-			cx.ui.send_diplomacy(cx.gs, cx.es, pid, q, mp_war, 1);
+			cx.ui.send_diplomacy(cx.gs, cx.es, q, pid, MP_WAR, 1);
+			cx.ui.send_diplomacy(cx.gs, cx.es, pid, q, MP_WAR, 1);
 		} else {
-			cx.gs.players[at(q)].contact[at(pid)] &= !contact_war_clears;
-			cx.gs.players[at(player)].contact[at(q)] &= !contact_war_clears;
+			cx.gs.players[at(q)].contact[at(pid)] &= !CONTACT_WAR_CLEARS;
+			cx.gs.players[at(player)].contact[at(q)] &= !CONTACT_WAR_CLEARS;
 		}
 		cx.gs.players[at(q)].unknown_db0[at(pid)] = 0;
 		cx.gs.players[at(player)].unknown_db0[at(q)] = 0;
 		if reason == 0
-			&& cx.gs.players[at(player)].relations[at(q)][relation_provoked as usize] == 0
+			&& cx.gs.players[at(player)].relations[at(q)][RELATION_PROVOKED as usize] == 0
 		{
 			let mood = Player::mood_toward(cx.gs, player, q, 0);
 			let weariness = &mut cx.gs.players[at(player)].unknown_cb0[at(q)];
 			if mood == 0 {
-				*weariness += weariness_mood_0;
+				*weariness += WEARINESS_MOOD_0;
 			} else if mood == 1 {
-				*weariness += weariness_mood_1;
+				*weariness += WEARINESS_MOOD_1;
 			}
-			cx.gs.players[at(q)].unknown_cb0[at(pid)] -= weariness_victim;
+			cx.gs.players[at(q)].unknown_cb0[at(pid)] -= WEARINESS_VICTIM;
 		}
 		if !player_is_human(cx.gs, cx.gs.players[at(q)].id) {
 			// The other's relation_score, inlined: 8 times the mean of the
@@ -376,54 +376,54 @@ impl Player {
 				text_param(cx, 0, &name);
 				let name = noun(cx, q);
 				text_param(cx, 1, &name);
-				summary(cx, str_summary_declare_war);
+				summary(cx, STR_SUMMARY_DECLARE_WAR);
 			}
 		} else if reason == 0 || reason == 1 {
 			if q == screen {
 				let name = noun(cx, player);
 				text_param(cx, 0, &name);
-				summary(cx, str_summary_they_declare_war_on_us);
+				summary(cx, STR_SUMMARY_THEY_DECLARE_WAR_ON_US);
 			}
-		} else if (reason_pact..reason_alliance).contains(&reason) {
-			let ally = reason - reason_pact;
+		} else if (REASON_PACT..REASON_ALLIANCE).contains(&reason) {
+			let ally = reason - REASON_PACT;
 			if pid == screen {
 				let name = formal_name(cx, q);
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, ally);
 				text_param(cx, 1, &name);
-				summary(cx, str_mutualprotectionourwar);
+				summary(cx, STR_MUTUALPROTECTIONOURWAR);
 			} else if q == screen {
 				let name = noun(cx, ally);
 				text_param(cx, 0, &name);
 				let name = noun(cx, player);
 				text_param(cx, 1, &name);
-				summary(cx, str_mutualprotectionwaronus);
+				summary(cx, STR_MUTUALPROTECTIONWARONUS);
 			}
-		} else if reason >= reason_alliance {
-			let ally = reason - reason_alliance;
+		} else if reason >= REASON_ALLIANCE {
+			let ally = reason - REASON_ALLIANCE;
 			if pid == screen {
 				let name = formal_name(cx, ally);
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, q);
 				text_param(cx, 1, &name);
-				summary(cx, str_militaryallianceourwar);
+				summary(cx, STR_MILITARYALLIANCEOURWAR);
 			} else if q == screen {
 				let name = noun(cx, ally);
 				text_param(cx, 0, &name);
 				let name = noun(cx, player);
 				text_param(cx, 1, &name);
-				summary(cx, str_militaryalliancewaronus);
+				summary(cx, STR_MILITARYALLIANCEWARONUS);
 			}
 		}
 
-		for k in 1..Player::count as i32 {
+		for k in 1..Player::COUNT as i32 {
 			if k == pid || k == q || !in_game_id(cx.gs, cx.gs.players[at(k)].id) {
 				continue;
 			}
 			if cx.gs.players[at(player)].alliances[at(q)] & bit(k) != 0 {
-				Player::declare_war(cx, k, q, pid + reason_alliance);
+				Player::declare_war(cx, k, q, pid + REASON_ALLIANCE);
 			} else if cx.gs.players[at(q)].alliances[at(pid)] & bit(k) != 0 {
-				Player::declare_war(cx, k, pid, q + reason_alliance);
+				Player::declare_war(cx, k, pid, q + REASON_ALLIANCE);
 			}
 		}
 		Player::recompute_landmasses(cx.gs, q, true);
@@ -488,9 +488,9 @@ impl Player {
 			let theirs = relation(cx.gs, 13, q, pid);
 			*theirs /= 2;
 			let p = &mut cx.gs.players[at(player)];
-			p.relations[at(q)][Player::aggression as usize] /= 2;
+			p.relations[at(q)][Player::AGGRESSION as usize] /= 2;
 			*relation(cx.gs, 14, q, pid) = 0;
-			cx.gs.players[at(player)].relations[at(q)][Player::aggression_now as usize] = 0;
+			cx.gs.players[at(player)].relations[at(q)][Player::AGGRESSION_NOW as usize] = 0;
 		}
 		cx.gs.players[at(q)].at_war[at(pid)] = 0;
 		cx.gs.players[at(player)].at_war[at(q)] = 0;
@@ -504,7 +504,7 @@ impl Player {
 		}
 		let humans = cx.gs.game.human_players;
 		if humans & bit(cx.gs.players[at(q)].id) == 0 {
-			cx.gs.players[at(q)].unknown_bb0[at(pid)] = peace_grudge;
+			cx.gs.players[at(q)].unknown_bb0[at(pid)] = PEACE_GRUDGE;
 		}
 		if humans & bit(pid) == 0 {
 			let p = &mut cx.gs.players[at(player)];
@@ -520,23 +520,23 @@ impl Player {
 			text_param(cx, 0, &name);
 			let name = formal_name(cx, q);
 			text_param(cx, 1, &name);
-			summary(cx, str_makepeace);
+			summary(cx, STR_MAKEPEACE);
 		}
 
-		for k in 1..Player::count as i32 {
+		for k in 1..Player::COUNT as i32 {
 			if k == pid || k == q || !in_game_id(cx.gs, cx.gs.players[at(k)].id) {
 				continue;
 			}
 			if cx.gs.players[at(player)].alliances[at(q)] & bit(k) != 0 {
-				if Player::deal_holds(cx.gs, player, k, item_alliance, q) {
+				if Player::deal_holds(cx.gs, player, k, ITEM_ALLIANCE, q) {
 					*relation(cx.gs, 2, k, pid) += 1;
 				}
-				Player::cancel_pact(cx, player, k, item_alliance, q, true);
+				Player::cancel_pact(cx, player, k, ITEM_ALLIANCE, q, true);
 			} else if cx.gs.players[at(q)].alliances[at(pid)] & bit(k) != 0 {
-				if Player::deal_holds(cx.gs, q, k, item_alliance, pid) {
-					cx.gs.players[at(k)].relations[at(q)][relation_peace_broken as usize] += 1;
+				if Player::deal_holds(cx.gs, q, k, ITEM_ALLIANCE, pid) {
+					cx.gs.players[at(k)].relations[at(q)][RELATION_PEACE_BROKEN as usize] += 1;
 				}
-				Player::cancel_pact(cx, q, k, item_alliance, pid, true);
+				Player::cancel_pact(cx, q, k, ITEM_ALLIANCE, pid, true);
 			}
 			if pact(cx.gs.players[at(player)].treaties[at(k)])
 				&& cx.gs.players[at(k)].at_war[at(q)] != 0

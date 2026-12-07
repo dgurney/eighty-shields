@@ -8,7 +8,7 @@
 //! starting rates keep within the whole as the domestic advisor's sliders
 //! do: one raised past it lowers the other.
 
-use civ3_base::literals::source::{str_mouseoverleft, str_windows_file_box};
+use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_WINDOWS_FILE_BOX};
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::SpriteRef;
@@ -35,51 +35,51 @@ use crate::popup::popup::{form_height, form_width};
 use crate::state::UiCx;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
-const client_w: i32 = 420;
-const pad_x: i32 = 24;
-const pad_top: i32 = 16;
-const pad_bottom: i32 = 12;
-const row_gap: i32 = 12;
-const note_gap: i32 = 4;
-const buttons_gap: i32 = 20;
-const label_x: i32 = pad_x + 24;
-const picker_x: i32 = 196;
-const picker_w: i32 = 200;
-const ok_x: i32 = 350;
-const cancel_x: i32 = 380;
+const CLIENT_W: i32 = 420;
+const PAD_X: i32 = 24;
+const PAD_TOP: i32 = 16;
+const PAD_BOTTOM: i32 = 12;
+const ROW_GAP: i32 = 12;
+const NOTE_GAP: i32 = 4;
+const BUTTONS_GAP: i32 = 20;
+const LABEL_X: i32 = PAD_X + 24;
+const PICKER_X: i32 = 196;
+const PICKER_W: i32 = 200;
+const OK_X: i32 = 350;
+const CANCEL_X: i32 = 380;
 
-const cmd_ok: i32 = 0;
-const cmd_cancel: i32 = -1;
+const CMD_OK: i32 = 0;
+const CMD_CANCEL: i32 = -1;
 
-const color_ink: u32 = 0x8000_0000;
-const color_muted: u32 = 0x8000_294a;
-const no_shadow: u32 = 0xffff_ffff;
+const COLOR_INK: u32 = 0x8000_0000;
+const COLOR_MUTED: u32 = 0x8000_294a;
+const NO_SHADOW: u32 = 0xffff_ffff;
 
-const key_return: u32 = 0x0d;
-const key_escape: u32 = 0x1b;
+const KEY_RETURN: u32 = 0x0d;
+const KEY_ESCAPE: u32 = 0x1b;
 
-const sound_accept: u32 = 0;
-const sound_cancel: u32 = 1;
-const sound_checkbox: u32 = 0x0d;
-const sound_popup_open: u32 = 0x18;
-const sound_pick: u32 = 0x1b;
+const SOUND_ACCEPT: u32 = 0;
+const SOUND_CANCEL: u32 = 1;
+const SOUND_CHECKBOX: u32 = 0x0d;
+const SOUND_POPUP_OPEN: u32 = 0x18;
+const SOUND_PICK: u32 = 0x1b;
 
 // The boxes: Fullscreen, Skip Intro Movie and the native load and save
 // dialog.
-const fullscreen_box: usize = 0;
-const skip_intro_box: usize = 1;
-const file_dialog_box: usize = 2;
-const box_count: usize = 3;
+const FULLSCREEN_BOX: usize = 0;
+const SKIP_INTRO_BOX: usize = 1;
+const FILE_DIALOG_BOX: usize = 2;
+const BOX_COUNT: usize = 3;
 
-const box_labels: [&[u8]; box_count] = [
+const BOX_LABELS: [&[u8]; BOX_COUNT] = [
 	b"Fullscreen (Alt+Enter)",
 	b"Skip Intro Movie",
 	b"Native Load/Save Dialog",
 ];
 
 // The starting rates' choices: 0% to 100%, a choice per tenth.
-const rate_choices: i32 = 11;
-const rates_whole: i32 = rate_choices - 1;
+const RATE_CHOICES: i32 = 11;
+const RATES_WHOLE: i32 = RATE_CHOICES - 1;
 
 /// What a picker of the popup sets.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,8 +129,8 @@ pub struct RemasterSettingsDialog {
 	pub ok_button: Embedded<Button>,
 	pub cancel_button: Embedded<Button>,
 	pub scale_options: Vec<ScaleOption>,
-	pub checked: [bool; box_count],
-	pub shown: [bool; box_count],
+	pub checked: [bool; BOX_COUNT],
+	pub shown: [bool; BOX_COUNT],
 	pub file_dialog_was: bool,
 	pub scale_fixed: bool,
 	pub game_display: bool,
@@ -139,7 +139,7 @@ pub struct RemasterSettingsDialog {
 	pub scale_choice: i32,
 	pub hovered_box: i32,
 	pub accepted: bool,
-	pub box_rows: [Row; box_count],
+	pub box_rows: [Row; BOX_COUNT],
 	pub science_row: Row,
 	pub luxury_row: Row,
 	pub rates_note_y: i32,
@@ -193,16 +193,16 @@ fn pickers(cx: &UiCx<'_>, id: WindowId) -> [PickerRef; 3] {
 }
 
 fn box_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
-	if x < pad_x - 2 || x > client_w - pad_x {
+	if x < PAD_X - 2 || x > CLIENT_W - PAD_X {
 		return -1;
 	}
 	let d = dialog(cx, id);
-	for i in 0..box_count {
+	for i in 0..BOX_COUNT {
 		if !d.shown[i] {
 			continue;
 		}
 		let r = d.box_rows[i];
-		if y >= r.y - row_gap / 2 && y < r.y + r.h + row_gap / 2 {
+		if y >= r.y - ROW_GAP / 2 && y < r.y + r.h + ROW_GAP / 2 {
 			return i as i32;
 		}
 	}
@@ -212,7 +212,7 @@ fn box_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 fn open_picker(cx: &UiCx<'_>, id: WindowId) -> Option<PickerRef> {
 	pickers(cx, id)
 		.into_iter()
-		.find(|&picker| cx.ui.windows.pickers[picker].picker.flags & Picker::open != 0)
+		.find(|&picker| cx.ui.windows.pickers[picker].picker.flags & Picker::OPEN != 0)
 }
 
 fn picker_open(cx: &UiCx<'_>, id: WindowId) -> bool {
@@ -239,42 +239,42 @@ impl RemasterSettingsDialog {
 		let note_line = cx.es.fonts[font(cx, 12)].line_height;
 		let ok_h = cx.es.sprites[cx.ui.ok_button_sprites[0]].height;
 		let scale_drop_h = scale_drop_height(cx, id);
-		let rates_drop_h = drop_height(cx, rate_choices);
+		let rates_drop_h = drop_height(cx, RATE_CHOICES);
 		let d = dialog_mut(cx, id);
-		let mut y = pad_top;
+		let mut y = PAD_TOP;
 		let mut next = |h: i32| {
 			let row = Row { y, h };
-			y += h + row_gap;
+			y += h + ROW_GAP;
 			row
 		};
 		d.science_row = next(picker_h);
 		d.luxury_row = next(picker_h);
-		d.rates_note_y = d.luxury_row.y + d.luxury_row.h + note_gap;
-		y = d.rates_note_y + note_line + row_gap;
+		d.rates_note_y = d.luxury_row.y + d.luxury_row.h + NOTE_GAP;
+		y = d.rates_note_y + note_line + ROW_GAP;
 		let mut next = |h: i32| {
 			let row = Row { y, h };
-			y += h + row_gap;
+			y += h + ROW_GAP;
 			row
 		};
-		if d.shown[fullscreen_box] {
-			d.box_rows[fullscreen_box] = next(box_h);
+		if d.shown[FULLSCREEN_BOX] {
+			d.box_rows[FULLSCREEN_BOX] = next(box_h);
 		}
 		d.scale_row = next(picker_h);
 		if d.scale_fixed {
-			d.scale_note_y = d.scale_row.y + d.scale_row.h + note_gap;
-			y = d.scale_note_y + note_line + row_gap;
+			d.scale_note_y = d.scale_row.y + d.scale_row.h + NOTE_GAP;
+			y = d.scale_note_y + note_line + ROW_GAP;
 		}
 		let mut next = |h: i32| {
 			let row = Row { y, h };
-			y += h + row_gap;
+			y += h + ROW_GAP;
 			row
 		};
-		d.box_rows[skip_intro_box] = next(box_h);
-		if d.shown[file_dialog_box] {
-			d.box_rows[file_dialog_box] = next(box_h);
+		d.box_rows[SKIP_INTRO_BOX] = next(box_h);
+		if d.shown[FILE_DIALOG_BOX] {
+			d.box_rows[FILE_DIALOG_BOX] = next(box_h);
 		}
-		d.button_y = y - row_gap + buttons_gap;
-		d.client_h = d.button_y + ok_h + pad_bottom;
+		d.button_y = y - ROW_GAP + BUTTONS_GAP;
+		d.client_h = d.button_y + ok_h + PAD_BOTTOM;
 		// The pickers' lists drop inside the popup, which clips them: the
 		// popup grows to hold the lowest, its buttons kept at the bottom.
 		let list_bottom = [
@@ -283,7 +283,7 @@ impl RemasterSettingsDialog {
 			(d.scale_row, scale_drop_h),
 		]
 		.into_iter()
-		.map(|(row, drop_h)| row.centred(picker_h) + drop_h + pad_bottom)
+		.map(|(row, drop_h)| row.centred(picker_h) + drop_h + PAD_BOTTOM)
 		.fold(0, i32::max);
 		if d.client_h < list_bottom {
 			d.button_y += list_bottom - d.client_h;
@@ -293,15 +293,15 @@ impl RemasterSettingsDialog {
 
 	fn init_options(cx: &mut UiCx<'_>, id: WindowId) {
 		let cfg = civ3_io::config::current();
-		let file_dialog_was = civ3_game::prefs::peek_int(cx.gs, str_windows_file_box, 0) != 0;
+		let file_dialog_was = civ3_game::prefs::peek_int(cx.gs, STR_WINDOWS_FILE_BOX, 0) != 0;
 		let d = dialog_mut(cx, id);
-		d.shown[fullscreen_box] = !civ3_window::display::fullscreen_only();
-		d.shown[skip_intro_box] = true;
-		d.shown[file_dialog_box] = civ3_window::dialog::has_file_box();
-		d.checked[fullscreen_box] = civ3_window::display::fullscreen();
-		d.checked[skip_intro_box] = cfg.skip_intro;
+		d.shown[FULLSCREEN_BOX] = !civ3_window::display::fullscreen_only();
+		d.shown[SKIP_INTRO_BOX] = true;
+		d.shown[FILE_DIALOG_BOX] = civ3_window::dialog::has_file_box();
+		d.checked[FULLSCREEN_BOX] = civ3_window::display::fullscreen();
+		d.checked[SKIP_INTRO_BOX] = cfg.skip_intro;
 		d.file_dialog_was = file_dialog_was;
-		d.checked[file_dialog_box] = d.file_dialog_was;
+		d.checked[FILE_DIALOG_BOX] = d.file_dialog_was;
 		d.science_choice = cfg.start_science / 10;
 		d.luxury_choice = cfg.start_luxury / 10;
 		d.game_display = civ3_io::config::game_chooses_display();
@@ -371,14 +371,14 @@ impl RemasterSettingsDialog {
 		let f = font_get(cx, 14, 0);
 		cx.ui.windows.pickers[picker].picker.list_font = f;
 		let y = row.centred(picker_field_height(cx));
-		Picker::create(cx, picker, picker_x, y, picker_w, drop_h, Some(id), 0);
+		Picker::create(cx, picker, PICKER_X, y, PICKER_W, drop_h, Some(id), 0);
 		list_part_set_fonts(cx, drop, f, None, None);
 		let field = cx.ui.windows.pickers[picker].picker.field.id;
 		let es = &*cx.es;
 		let surface = &mut cx.ui.windows.part_mut::<Form>(field).surface;
 		surface.set_style0(
-			if enabled { color_ink } else { color_muted },
-			no_shadow,
+			if enabled { COLOR_INK } else { COLOR_MUTED },
+			NO_SHADOW,
 			2,
 			2,
 		);
@@ -388,7 +388,7 @@ impl RemasterSettingsDialog {
 	}
 
 	fn setup_pickers(cx: &mut UiCx<'_>, id: WindowId) {
-		let rates: Vec<Vec<u8>> = (0..rate_choices).map(rate_label).collect();
+		let rates: Vec<Vec<u8>> = (0..RATE_CHOICES).map(rate_label).collect();
 		let (science_row, luxury_row, scale_row, fixed) = {
 			let d = dialog(cx, id);
 			(d.science_row, d.luxury_row, d.scale_row, d.scale_fixed)
@@ -421,8 +421,8 @@ impl RemasterSettingsDialog {
 			)
 		};
 		*chosen = tenths;
-		if *other + tenths > rates_whole {
-			*other = rates_whole - tenths;
+		if *other + tenths > RATES_WHOLE {
+			*other = RATES_WHOLE - tenths;
 			let other = *other;
 			Picker::select(cx, other_picker, other);
 		}
@@ -468,16 +468,16 @@ impl RemasterSettingsDialog {
 		if w.frame_top == 0 {
 			style &= !1;
 		}
-		const title: &[u8] = b"Remaster Settings";
+		const TITLE: &[u8] = b"Remaster Settings";
 		let client_h = dialog(cx, id).client_h;
 		if Form::create(
 			cx,
 			id,
 			0,
 			0,
-			client_w,
+			CLIENT_W,
 			client_h,
-			Some(title),
+			Some(TITLE),
 			style,
 			None,
 			None,
@@ -486,7 +486,7 @@ impl RemasterSettingsDialog {
 		{
 			return;
 		}
-		Window::set_title(cx, id, Some(title));
+		Window::set_title(cx, id, Some(TITLE));
 		let fw = form_width(cx, id);
 		let fh = form_height(cx, id);
 		let sx = (cx.gs.scenario.screen_width - fw) / 2;
@@ -496,19 +496,19 @@ impl RemasterSettingsDialog {
 		RemasterSettingsDialog::setup_pickers(cx, id);
 		let (ok, cancel) = (dialog(cx, id).ok_button.id, dialog(cx, id).cancel_button.id);
 		let ok_sprites = cx.ui.ok_button_sprites;
-		RemasterSettingsDialog::setup_icon_button(cx, id, ok, ok_sprites, cmd_ok, ok_x, b"OK");
+		RemasterSettingsDialog::setup_icon_button(cx, id, ok, ok_sprites, CMD_OK, OK_X, b"OK");
 		let close_sprites = cx.ui.close_button_sprites;
 		RemasterSettingsDialog::setup_icon_button(
 			cx,
 			id,
 			cancel,
 			close_sprites,
-			cmd_cancel,
-			cancel_x,
+			CMD_CANCEL,
+			CANCEL_X,
 			b"Cancel",
 		);
 
-		play_sound_effect(&mut cx.rules(), sound_popup_open);
+		play_sound_effect(&mut cx.rules(), SOUND_POPUP_OPEN);
 		window_open(cx, id, 0);
 		let chosen = {
 			let d = dialog(cx, id);
@@ -535,26 +535,26 @@ impl RemasterSettingsDialog {
 		}
 		// A hidden Fullscreen keeps what civ3remaster.ini has.
 		let next = RemasterSettings {
-			fullscreen: if d.shown[fullscreen_box] {
-				d.checked[fullscreen_box]
+			fullscreen: if d.shown[FULLSCREEN_BOX] {
+				d.checked[FULLSCREEN_BOX]
 			} else {
 				civ3_io::config::current().fullscreen
 			},
 			scale: d.scale_options[d.scale_choice as usize].value,
-			skip_intro: d.checked[skip_intro_box],
+			skip_intro: d.checked[SKIP_INTRO_BOX],
 			start_science: d.science_choice * 10,
 			start_luxury: d.luxury_choice * 10,
 		};
 		let (shown, checked, was) = (d.shown, d.checked, d.file_dialog_was);
 		civ3_io::config::save_remaster(next);
-		if shown[file_dialog_box] && checked[file_dialog_box] != was {
+		if shown[FILE_DIALOG_BOX] && checked[FILE_DIALOG_BOX] != was {
 			civ3_game::prefs::put_int(
 				cx.gs,
-				str_windows_file_box,
-				i32::from(checked[file_dialog_box]),
+				STR_WINDOWS_FILE_BOX,
+				i32::from(checked[FILE_DIALOG_BOX]),
 			);
 		}
-		if shown[fullscreen_box] && next.fullscreen != civ3_window::display::fullscreen() {
+		if shown[FULLSCREEN_BOX] && next.fullscreen != civ3_window::display::fullscreen() {
 			civ3_window::display::set_fullscreen(next.fullscreen);
 		}
 		civ3_window::display::apply_settings();
@@ -577,7 +577,7 @@ impl RemasterSettingsDialog {
 				let s = &cx.es.jgl_state.surfaces[jgl];
 				(s.get_width(), s.get_height())
 			}
-			None => (client_w as u32, dialog(cx, id).client_h as u32),
+			None => (CLIENT_W as u32, dialog(cx, id).client_h as u32),
 		};
 		let background = cx.ui.popup_background_surface;
 		cx.with_surfaces(at, SurfaceAt::Engine(background), |calls, to, from| {
@@ -589,11 +589,11 @@ impl RemasterSettingsDialog {
 			|cx: &mut UiCx<'_>, f: DrawingFontRef, col: u32, text: &[u8], x: i32, y: i32| {
 				let es: &EngineState = cx.es;
 				let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-				surface.set_style0(col, no_shadow, 2, 2);
+				surface.set_style0(col, NO_SHADOW, 2, 2);
 				surface.set_font(es, Some(f), None, None, None);
 				Surface::draw_text(cx, at, text, x as u32, y as u32, text.len() as i32);
 			};
-		for i in 0..box_count {
+		for i in 0..BOX_COUNT {
 			let d = dialog(cx, id);
 			if !d.shown[i] {
 				continue;
@@ -612,12 +612,12 @@ impl RemasterSettingsDialog {
 				cx,
 				sprite,
 				at,
-				pad_x as u32,
+				PAD_X as u32,
 				row.centred(box_h) as u32,
 				None,
 			);
 			let y = row.text_y(cx, body);
-			draw_text(cx, body, color_ink, box_labels[i], label_x, y);
+			draw_text(cx, body, COLOR_INK, BOX_LABELS[i], LABEL_X, y);
 		}
 		let d = dialog(cx, id);
 		let (science_row, luxury_row, rates_note_y) = (d.science_row, d.luxury_row, d.rates_note_y);
@@ -626,14 +626,14 @@ impl RemasterSettingsDialog {
 			(luxury_row, b"Starting Luxuries"),
 		] {
 			let y = row.text_y(cx, body);
-			draw_text(cx, body, color_ink, label, pad_x, y);
+			draw_text(cx, body, COLOR_INK, label, PAD_X, y);
 		}
 		draw_text(
 			cx,
 			note,
-			color_muted,
+			COLOR_MUTED,
 			b"Taxes take the rest; the starting government's limit applies.",
-			pad_x,
+			PAD_X,
 			rates_note_y,
 		);
 		let d = dialog(cx, id);
@@ -643,9 +643,9 @@ impl RemasterSettingsDialog {
 		draw_text(
 			cx,
 			body,
-			if fixed { color_muted } else { color_ink },
+			if fixed { COLOR_MUTED } else { COLOR_INK },
 			b"UI Scale",
-			pad_x,
+			PAD_X,
 			y,
 		);
 		if fixed {
@@ -654,7 +654,7 @@ impl RemasterSettingsDialog {
 			} else {
 				b"Fixed by GameWidth / GameHeight."
 			};
-			draw_text(cx, note, color_muted, reason, pad_x, note_y);
+			draw_text(cx, note, COLOR_MUTED, reason, PAD_X, note_y);
 		}
 	}
 
@@ -671,7 +671,7 @@ impl RemasterSettingsDialog {
 		}
 		dialog_mut(cx, id).hovered_box = b;
 		if b != -1 && feedback_on(cx.es) != 0 {
-			feedback_play(str_mouseoverleft.get());
+			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
 		dispatch::refresh(cx, id);
 	}
@@ -697,7 +697,7 @@ impl RemasterSettingsDialog {
 		if b != -1 {
 			let d = dialog_mut(cx, id);
 			d.checked[b as usize] = !d.checked[b as usize];
-			play_sound_effect(&mut cx.rules(), sound_checkbox);
+			play_sound_effect(&mut cx.rules(), SOUND_CHECKBOX);
 			dispatch::refresh(cx, id);
 		}
 		0
@@ -706,14 +706,14 @@ impl RemasterSettingsDialog {
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4: OK or Cancel, the
 	/// choices accepted or not, its sound, and the popup closed. 0.
 	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
-		if button != cmd_ok && button != cmd_cancel {
+		if button != CMD_OK && button != CMD_CANCEL {
 			return 0;
 		}
-		let accepted = button == cmd_ok;
+		let accepted = button == CMD_OK;
 		dialog_mut(cx, id).accepted = accepted;
 		play_sound_effect(
 			&mut cx.rules(),
-			if accepted { sound_accept } else { sound_cancel },
+			if accepted { SOUND_ACCEPT } else { SOUND_CANCEL },
 		);
 		close_picker(cx, id);
 		dispatch::close(cx, id);
@@ -723,17 +723,17 @@ impl RemasterSettingsDialog {
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: Escape closes
 	/// a picker's open list, else cancels; Return accepts. 1.
 	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
-		if key as u32 == key_escape {
+		if key as u32 == KEY_ESCAPE {
 			if picker_open(cx, id) {
 				close_picker(cx, id);
 				dispatch::refresh(cx, id);
 				return 1;
 			}
-			RemasterSettingsDialog::invoke_button(cx, id, cmd_cancel);
+			RemasterSettingsDialog::invoke_button(cx, id, CMD_CANCEL);
 			return 1;
 		}
-		if key as u32 == key_return {
-			RemasterSettingsDialog::invoke_button(cx, id, cmd_ok);
+		if key as u32 == KEY_RETURN {
+			RemasterSettingsDialog::invoke_button(cx, id, CMD_OK);
 			return 1;
 		}
 		1
@@ -755,8 +755,8 @@ impl RemasterSettingsDialog {
 		Button::construct(cx, cancel);
 		let d = dialog_mut(cx, id);
 		d.scale_options = Vec::new();
-		d.checked = [false; box_count];
-		d.shown = [false; box_count];
+		d.checked = [false; BOX_COUNT];
+		d.shown = [false; BOX_COUNT];
 		d.file_dialog_was = false;
 		d.scale_fixed = false;
 		d.game_display = false;
@@ -765,7 +765,7 @@ impl RemasterSettingsDialog {
 		d.scale_choice = 0;
 		d.hovered_box = -1;
 		d.accepted = false;
-		d.box_rows = [Row::default(); box_count];
+		d.box_rows = [Row::default(); BOX_COUNT];
 		d.science_row = Row::default();
 		d.luxury_row = Row::default();
 		d.rates_note_y = 0;
@@ -809,8 +809,8 @@ impl WindowClass for RemasterSettingsDialog {
 			ok_button,
 			cancel_button,
 			scale_options: Vec::new(),
-			checked: [false; box_count],
-			shown: [false; box_count],
+			checked: [false; BOX_COUNT],
+			shown: [false; BOX_COUNT],
 			file_dialog_was: false,
 			scale_fixed: false,
 			game_display: false,
@@ -819,7 +819,7 @@ impl WindowClass for RemasterSettingsDialog {
 			scale_choice: 0,
 			hovered_box: 0,
 			accepted: false,
-			box_rows: [Row::default(); box_count],
+			box_rows: [Row::default(); BOX_COUNT],
 			science_row: Row::default(),
 			luxury_row: Row::default(),
 			rates_note_y: 0,
@@ -867,7 +867,7 @@ impl RemasterPicker {
 				}
 			}
 		}
-		play_sound_effect(&mut cx.rules(), sound_pick);
+		play_sound_effect(&mut cx.rules(), SOUND_PICK);
 		let owner = own
 			.owner
 			.expect("a remaster settings picker knows its dialog");

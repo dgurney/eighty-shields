@@ -12,13 +12,13 @@ pub struct EspionageChoice {
 }
 
 pub mod mission {
-	pub const establish_embassy: i32 = 0;
-	pub const investigate_city: i32 = 1;
-	pub const steal_tech: i32 = 2;
-	pub const steal_world_map: i32 = 3;
-	pub const plant_spy: i32 = 4;
-	pub const steal_plans: i32 = 5;
-	pub const propaganda: i32 = 6;
-	pub const sabotage_production: i32 = 7;
-	pub const expose_spy: i32 = 8;
+	pub const ESTABLISH_EMBASSY: i32 = 0;
+	pub const INVESTIGATE_CITY: i32 = 1;
+	pub const STEAL_TECH: i32 = 2;
+	pub const STEAL_WORLD_MAP: i32 = 3;
+	pub const PLANT_SPY: i32 = 4;
+	pub const STEAL_PLANS: i32 = 5;
+	pub const PROPAGANDA: i32 = 6;
+	pub const SABOTAGE_PRODUCTION: i32 = 7;
+	pub const EXPOSE_SPY: i32 = 8;
 }

@@ -9,8 +9,8 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::streams::{fclose, fopen};
 use civ3_base::crt::strings::{read_unsigned_decimal, same_ignoring_case};
 use civ3_base::literals::source::{
-	str_civilopedia_description_box, str_mouseoverleft, str_no_sound, str_rb, str_version_txt,
-	str_zero, version_letter, version_major, version_minor,
+	STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_MOUSEOVERLEFT, STR_NO_SOUND, STR_RB, STR_VERSION_TXT,
+	STR_ZERO, VERSION_LETTER, VERSION_MAJOR, VERSION_MINOR,
 };
 use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
@@ -63,64 +63,64 @@ use crate::player_setup::PlayerSetup;
 use crate::popup::Popup;
 use crate::popup::popup_reset::close_popups;
 use crate::screens::main_menu::main_menu_choose;
-use crate::source_literals::{str_dash, str_location};
+use crate::source_literals::{STR_DASH, STR_LOCATION};
 use crate::state::UiCx;
 use crate::text_field::TextField;
 use crate::windows::Held;
 
 mod source_literals {
-	pub const mp_guid: [u8; 16] = [
+	pub const MP_GUID: [u8; 16] = [
 		0xf0, 0x88, 0x61, 0x88, 0x9c, 0xf8, 0xc2, 0x46, 0x95, 0xf4, 0x98, 0x34, 0xaf, 0xc4, 0xb8,
 		0xc6,
 	];
-	pub const str_check_boxes: &[u8] = b"art\\3checkboxes-USE.pcx";
-	pub const str_choose_default: &[u8] = b"CHOOSEDEFAULT";
-	pub const str_combo_buttons: &[u8] = b"art\\interface\\x_comboButtons.pcx";
-	pub const str_combo_topbar: &[u8] = b"art\\interface\\x_comboTopbar.pcx";
-	pub const str_grand_choice: &[u8] = b"GrandChoice";
-	pub const str_main_volume: &[u8] = b"Main Volume";
-	pub const str_mp_bad_version: &[u8] = b"MP_BAD_VERSION";
-	pub const str_mp_choose_gametype: &[u8] = b"MP_CHOOSE_GAMETYPE";
-	pub const str_mp_game_cancelled: &[u8] = b"MP_GAME_CANCELLED";
-	pub const str_mp_game_full: &[u8] = b"MP_GAME_FULL";
-	pub const str_mp_got_kicked: &[u8] = b"MP_GOT_KICKED";
-	pub const str_mp_quick: &[u8] = b"Mpquick";
-	pub const str_music_volume: &[u8] = b"Music Volume";
-	pub const str_ok_close_states: &[u8] = b"Art\\X-o_ALLstates-sprite.pcx";
-	pub const str_player_setup_background: &[u8] = b"art\\playersetup\\playerSetup.pcx";
-	pub const str_player_setup_custom_leader: &[u8] = b"art\\playersetup\\customleadbutton.pcx";
-	pub const str_player_setup_leader: &[u8] = b"art\\playersetup\\wholeader.pcx";
-	pub const str_popup_background: &[u8] = b"art\\PopUpAndMenuBackground.pcx";
-	pub const str_remark: &[u8] = b"REMARK";
-	pub const str_sfx_volume: &[u8] = b"SFX Volume";
-	pub const str_title_alpha: &[u8] = b"art\\x_title buttons alpha.PCX";
-	pub const str_title_background: &[u8] = b"Art\\civ3complete_TITLE_bkgrnd.pcx";
-	pub const str_title_buttons: &[u8] = b"art\\civ3complete_TITLE_buttons.pcx";
-	pub const str_version_number: &[u8] = b"%d.%02d%c";
-	pub const str_widest_letter: &[u8] = b"W";
-	pub const str_world_setup_age: &[u8] = b"art\\worldsetup\\age.pcx";
-	pub const str_world_setup_background: &[u8] = b"art\\worldsetup\\background.pcx";
-	pub const str_world_setup_climate: &[u8] = b"art\\worldsetup\\climate.pcx";
-	pub const str_world_setup_landmass_large: &[u8] = b"art\\worldsetup\\landmassWaterlarge.pcx";
-	pub const str_world_setup_landmass_lit: &[u8] =
+	pub const STR_CHECK_BOXES: &[u8] = b"art\\3checkboxes-USE.pcx";
+	pub const STR_CHOOSE_DEFAULT: &[u8] = b"CHOOSEDEFAULT";
+	pub const STR_COMBO_BUTTONS: &[u8] = b"art\\interface\\x_comboButtons.pcx";
+	pub const STR_COMBO_TOPBAR: &[u8] = b"art\\interface\\x_comboTopbar.pcx";
+	pub const STR_GRAND_CHOICE: &[u8] = b"GrandChoice";
+	pub const STR_MAIN_VOLUME: &[u8] = b"Main Volume";
+	pub const STR_MP_BAD_VERSION: &[u8] = b"MP_BAD_VERSION";
+	pub const STR_MP_CHOOSE_GAMETYPE: &[u8] = b"MP_CHOOSE_GAMETYPE";
+	pub const STR_MP_GAME_CANCELLED: &[u8] = b"MP_GAME_CANCELLED";
+	pub const STR_MP_GAME_FULL: &[u8] = b"MP_GAME_FULL";
+	pub const STR_MP_GOT_KICKED: &[u8] = b"MP_GOT_KICKED";
+	pub const STR_MP_QUICK: &[u8] = b"Mpquick";
+	pub const STR_MUSIC_VOLUME: &[u8] = b"Music Volume";
+	pub const STR_OK_CLOSE_STATES: &[u8] = b"Art\\X-o_ALLstates-sprite.pcx";
+	pub const STR_PLAYER_SETUP_BACKGROUND: &[u8] = b"art\\playersetup\\playerSetup.pcx";
+	pub const STR_PLAYER_SETUP_CUSTOM_LEADER: &[u8] = b"art\\playersetup\\customleadbutton.pcx";
+	pub const STR_PLAYER_SETUP_LEADER: &[u8] = b"art\\playersetup\\wholeader.pcx";
+	pub const STR_POPUP_BACKGROUND: &[u8] = b"art\\PopUpAndMenuBackground.pcx";
+	pub const STR_REMARK: &[u8] = b"REMARK";
+	pub const STR_SFX_VOLUME: &[u8] = b"SFX Volume";
+	pub const STR_TITLE_ALPHA: &[u8] = b"art\\x_title buttons alpha.PCX";
+	pub const STR_TITLE_BACKGROUND: &[u8] = b"Art\\civ3complete_TITLE_bkgrnd.pcx";
+	pub const STR_TITLE_BUTTONS: &[u8] = b"art\\civ3complete_TITLE_buttons.pcx";
+	pub const STR_VERSION_NUMBER: &[u8] = b"%d.%02d%c";
+	pub const STR_WIDEST_LETTER: &[u8] = b"W";
+	pub const STR_WORLD_SETUP_AGE: &[u8] = b"art\\worldsetup\\age.pcx";
+	pub const STR_WORLD_SETUP_BACKGROUND: &[u8] = b"art\\worldsetup\\background.pcx";
+	pub const STR_WORLD_SETUP_CLIMATE: &[u8] = b"art\\worldsetup\\climate.pcx";
+	pub const STR_WORLD_SETUP_LANDMASS_LARGE: &[u8] = b"art\\worldsetup\\landmassWaterlarge.pcx";
+	pub const STR_WORLD_SETUP_LANDMASS_LIT: &[u8] =
 		b"art\\worldsetup\\landmassWatersmallrollovers.pcx";
-	pub const str_world_setup_landmass_pressed: &[u8] =
+	pub const STR_WORLD_SETUP_LANDMASS_PRESSED: &[u8] =
 		b"art\\worldsetup\\landmassWatersmalldepress.pcx";
-	pub const str_world_setup_landmass_small: &[u8] = b"art\\worldsetup\\landmassWatersmall.pcx";
-	pub const str_world_setup_lit: &[u8] = b"art\\worldsetup\\climtempagerollovers.pcx";
-	pub const str_world_setup_pressed: &[u8] = b"art\\worldsetup\\climtempagedepress.pcx";
-	pub const str_world_setup_temperature: &[u8] = b"art\\worldsetup\\temperature.pcx";
+	pub const STR_WORLD_SETUP_LANDMASS_SMALL: &[u8] = b"art\\worldsetup\\landmassWatersmall.pcx";
+	pub const STR_WORLD_SETUP_LIT: &[u8] = b"art\\worldsetup\\climtempagerollovers.pcx";
+	pub const STR_WORLD_SETUP_PRESSED: &[u8] = b"art\\worldsetup\\climtempagedepress.pcx";
+	pub const STR_WORLD_SETUP_TEMPERATURE: &[u8] = b"art\\worldsetup\\temperature.pcx";
 }
 use source_literals::*;
 
 /// The sounds of a world size's or the barbarians' choice and of the
 /// others', and of the screen's acceptance and cancelling.
-const sound_size: u32 = 0x1b;
-const sound_world: u32 = 0x1c;
-const sound_accept: u32 = 0;
-const sound_cancel: u32 = 1;
-const key_return: i32 = 0xd;
-const key_escape: i32 = 0x1b;
+const SOUND_SIZE: u32 = 0x1b;
+const SOUND_WORLD: u32 = 0x1c;
+const SOUND_ACCEPT: u32 = 0;
+const SOUND_CANCEL: u32 = 1;
+const KEY_RETURN: i32 = 0xd;
+const KEY_ESCAPE: i32 = 0x1b;
 
 fn label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 	civ3_game::state::labels::get(cx.gs, cx.es, offset)
@@ -241,7 +241,7 @@ impl WorldSetup {
 		};
 		// The background, whole, and the window made its size in the
 		// middle of the screen (none where that fails).
-		read(cx, surface, str_world_setup_background);
+		read(cx, surface, STR_WORLD_SETUP_BACKGROUND);
 		let (w, h) = image_size(cx, surface);
 		let background = WorldSetup::world_setup(cx, id).background;
 		cut(cx, surface, background, 0, 0, w, h);
@@ -259,7 +259,7 @@ impl WorldSetup {
 		}
 		// The landmass and water's nine large pictures (three by three),
 		// and their small buttons' plain, lit and pressed nine.
-		read(cx, surface, str_world_setup_landmass_large);
+		read(cx, surface, STR_WORLD_SETUP_LANDMASS_LARGE);
 		let pictures = WorldSetup::world_setup(cx, id).landmass_pictures;
 		for k in 0..9 {
 			cut(
@@ -274,9 +274,9 @@ impl WorldSetup {
 		}
 		let buttons = WorldSetup::world_setup(cx, id).landmass_buttons;
 		for (name, at) in [
-			(str_world_setup_landmass_small, 0),
-			(str_world_setup_landmass_lit, 18),
-			(str_world_setup_landmass_pressed, 9),
+			(STR_WORLD_SETUP_LANDMASS_SMALL, 0),
+			(STR_WORLD_SETUP_LANDMASS_LIT, 18),
+			(STR_WORLD_SETUP_LANDMASS_PRESSED, 9),
 		] {
 			read(cx, surface, name);
 			for k in 0..9 {
@@ -296,18 +296,18 @@ impl WorldSetup {
 		let w = WorldSetup::world_setup(cx, id);
 		let landscapes = [
 			(
-				str_world_setup_climate,
+				STR_WORLD_SETUP_CLIMATE,
 				w.climate_pictures,
 				w.climate_buttons,
 				1,
 			),
 			(
-				str_world_setup_temperature,
+				STR_WORLD_SETUP_TEMPERATURE,
 				w.temperature_pictures,
 				w.temperature_buttons,
 				0x7c,
 			),
-			(str_world_setup_age, w.age_pictures, w.age_buttons, 0x119),
+			(STR_WORLD_SETUP_AGE, w.age_pictures, w.age_buttons, 0x119),
 		];
 		for (path, pictures, buttons, _) in &landscapes {
 			read(cx, surface, path);
@@ -332,7 +332,7 @@ impl WorldSetup {
 				);
 			}
 		}
-		for (name, state) in [(str_world_setup_lit, 6), (str_world_setup_pressed, 3)] {
+		for (name, state) in [(STR_WORLD_SETUP_LIT, 6), (STR_WORLD_SETUP_PRESSED, 3)] {
 			read(cx, surface, name);
 			for (_, _, buttons, button_y) in &landscapes {
 				for k in 0..3 {
@@ -395,7 +395,7 @@ impl WorldSetup {
 		// Its OK (Continue) and back buttons, their tooltips copied into
 		// the screen first.
 		let (ok, back) = (w.ok_button.id, w.back_button.id);
-		let tip = label(cx, civ3_game::labels::continue_label);
+		let tip = label(cx, civ3_game::labels::CONTINUE_LABEL);
 		let w = WorldSetup::world_setup_mut(cx, id);
 		w.ok_tip.data_mut()[0] = 0;
 		w.ok_tip.assign(cstr::view(&tip));
@@ -403,7 +403,7 @@ impl WorldSetup {
 		let sprites = cx.ui.ok_button_sprites;
 		setup_button(cx, id, ok, 0, 0x3c0, sprites, &tip);
 		dispatch::close(cx, ok);
-		let tip = label(cx, civ3_game::labels::back);
+		let tip = label(cx, civ3_game::labels::BACK);
 		let w = WorldSetup::world_setup_mut(cx, id);
 		w.back_tip.data_mut()[0] = 0;
 		w.back_tip.assign(cstr::view(&tip));
@@ -418,8 +418,8 @@ impl WorldSetup {
 		let font = WorldSetup::world_setup(cx, id)
 			.heading_font
 			.expect("the font table has the headings' font");
-		let w = DrawingFont::text_width(cx.es, font, str_widest_letter) as i32;
-		let enter = label(cx, civ3_game::labels::enter_seed);
+		let w = DrawingFont::text_width(cx.es, font, STR_WIDEST_LETTER) as i32;
+		let enter = label(cx, civ3_game::labels::ENTER_SEED);
 		let x = DrawingFont::text_width(cx.es, font, &enter) as i32;
 		TextField::create(
 			cx,
@@ -431,11 +431,11 @@ impl WorldSetup {
 			Some(id),
 			0,
 		);
-		let mut text = str_zero.get().to_vec();
+		let mut text = STR_ZERO.get().to_vec();
 		if new_game != 0 {
 			let settings = &cx.gs.new_game;
 			text = settings.seed_name.view().to_vec();
-			if settings.seed != 0 && text == str_zero.get() {
+			if settings.seed != 0 && text == STR_ZERO.get() {
 				digits.assign((settings.seed as u32).to_string().as_bytes());
 				text = digits.view().to_vec();
 			}
@@ -559,7 +559,7 @@ impl WorldSetup {
 			return;
 		}
 		if hovered != -1 && feedback_on(cx.es) != 0 {
-			feedback_play(str_mouseoverleft.get());
+			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
 		dispatch::refresh(cx, id);
 	}
@@ -575,62 +575,62 @@ impl WorldSetup {
 		let sound = |cx: &mut UiCx<'_>, s: u32| {
 			play_sound_effect(&mut cx.rules(), s);
 		};
-		if spot < S::spot_barbarians {
+		if spot < S::SPOT_BARBARIANS {
 			WorldSetup::world_setup_mut(cx, id).world_size = spot;
-			sound(cx, sound_size);
-		} else if spot < S::spot_landmass {
-			WorldSetup::world_setup_mut(cx, id).barbarian_activity = spot - S::spot_barbarians;
-			sound(cx, sound_size);
-		} else if spot < S::spot_climate {
-			sound(cx, sound_world);
+			sound(cx, SOUND_SIZE);
+		} else if spot < S::SPOT_LANDMASS {
+			WorldSetup::world_setup_mut(cx, id).barbarian_activity = spot - S::SPOT_BARBARIANS;
+			sound(cx, SOUND_SIZE);
+		} else if spot < S::SPOT_CLIMATE {
+			sound(cx, SOUND_WORLD);
 			let w = WorldSetup::world_setup_mut(cx, id);
-			if w.hovered == S::spot_landmass_random {
-				w.landmass = S::random_choice;
-				w.ocean_coverage = S::random_choice;
+			if w.hovered == S::SPOT_LANDMASS_RANDOM {
+				w.landmass = S::RANDOM_CHOICE;
+				w.ocean_coverage = S::RANDOM_CHOICE;
 			} else {
 				// The nine by water across and landmass down, the
 				// landmass's rows from the largest.
-				let n = w.hovered - S::spot_landmass;
+				let n = w.hovered - S::SPOT_LANDMASS;
 				w.ocean_coverage = n % 3;
 				w.landmass = n / 3;
-				if n / 3 != S::random_choice {
+				if n / 3 != S::RANDOM_CHOICE {
 					w.landmass = 2 - n / 3;
 				}
 			}
-		} else if spot < S::spot_temperature {
-			let chosen = spot - S::spot_climate;
+		} else if spot < S::SPOT_TEMPERATURE {
+			let chosen = spot - S::SPOT_CLIMATE;
 			let w = WorldSetup::world_setup_mut(cx, id);
-			if chosen == S::random_choice {
-				if w.aridity != S::random_choice {
-					w.temperature = S::random_choice;
-					w.age = S::random_choice;
+			if chosen == S::RANDOM_CHOICE {
+				if w.aridity != S::RANDOM_CHOICE {
+					w.temperature = S::RANDOM_CHOICE;
+					w.age = S::RANDOM_CHOICE;
 				}
-			} else if w.aridity == S::random_choice {
+			} else if w.aridity == S::RANDOM_CHOICE {
 				w.temperature = 1;
 				w.age = 1;
 			}
 			w.aridity = chosen;
-			sound(cx, sound_world);
-		} else if spot < S::spot_age {
+			sound(cx, SOUND_WORLD);
+		} else if spot < S::SPOT_AGE {
 			let w = WorldSetup::world_setup_mut(cx, id);
-			if w.temperature == S::random_choice {
+			if w.temperature == S::RANDOM_CHOICE {
 				w.aridity = 1;
 				w.age = 1;
 			}
-			w.temperature = spot - S::spot_temperature;
-			sound(cx, sound_world);
+			w.temperature = spot - S::SPOT_TEMPERATURE;
+			sound(cx, SOUND_WORLD);
 			let w = WorldSetup::world_setup_mut(cx, id);
-			if w.temperature != S::random_choice {
+			if w.temperature != S::RANDOM_CHOICE {
 				w.temperature = 2 - w.temperature;
 			}
-		} else if spot < S::spot_end {
+		} else if spot < S::SPOT_END {
 			let w = WorldSetup::world_setup_mut(cx, id);
-			if w.age == S::random_choice {
+			if w.age == S::RANDOM_CHOICE {
 				w.aridity = 1;
 				w.temperature = 1;
 			}
-			w.age = spot - S::spot_age;
-			sound(cx, sound_world);
+			w.age = spot - S::SPOT_AGE;
+			sound(cx, SOUND_WORLD);
 		} else {
 			WorldSetup::world_setup_mut(cx, id).hovered = -1;
 		}
@@ -640,10 +640,10 @@ impl WorldSetup {
 	/// A key (its vtable's 0x8c): Return accepts (0) and Escape cancels
 	/// (-1), each with its sound, closing the screen. 1.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, _character: i32, key: i32) -> u32 {
-		if key == key_return {
-			WorldSetup::finish(cx, id, 0, sound_accept);
-		} else if key == key_escape {
-			WorldSetup::finish(cx, id, -1, sound_cancel);
+		if key == KEY_RETURN {
+			WorldSetup::finish(cx, id, 0, SOUND_ACCEPT);
+		} else if key == KEY_ESCAPE {
+			WorldSetup::finish(cx, id, -1, SOUND_CANCEL);
 		}
 		1
 	}
@@ -652,9 +652,9 @@ impl WorldSetup {
 	/// cancels, as the keys do.
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button == -1 {
-			WorldSetup::finish(cx, id, -1, sound_cancel);
+			WorldSetup::finish(cx, id, -1, SOUND_CANCEL);
 		} else if button == 0 {
-			WorldSetup::finish(cx, id, 0, sound_accept);
+			WorldSetup::finish(cx, id, 0, SOUND_ACCEPT);
 		}
 	}
 }
@@ -709,7 +709,7 @@ impl PlayerSetup {
 		};
 		// The background, by whose size the window is put in the middle of
 		// the screen (nothing more where that fails).
-		read(cx, surface, str_player_setup_background);
+		read(cx, surface, STR_PLAYER_SETUP_BACKGROUND);
 		let background = PlayerSetup::player_setup(cx, id).background.0;
 		whole(cx, surface, background);
 		let (bw, bh) = sprite_size(cx, background);
@@ -726,10 +726,10 @@ impl PlayerSetup {
 		}
 		// The leader's frame, the description box's three parts and the
 		// custom leader's button's three.
-		read(cx, surface, str_player_setup_leader);
+		read(cx, surface, STR_PLAYER_SETUP_LEADER);
 		let frame = PlayerSetup::player_setup(cx, id).leader_frame.0;
 		whole(cx, surface, frame);
-		read(cx, surface, str_civilopedia_description_box);
+		read(cx, surface, STR_CIVILOPEDIA_DESCRIPTION_BOX);
 		let boxes = PlayerSetup::player_setup(cx, id).description_box;
 		for k in 0..3 {
 			cut(
@@ -742,7 +742,7 @@ impl PlayerSetup {
 				0x11,
 			);
 		}
-		read(cx, surface, str_player_setup_custom_leader);
+		read(cx, surface, STR_PLAYER_SETUP_CUSTOM_LEADER);
 		let buttons = PlayerSetup::player_setup(cx, id).custom_leader_buttons;
 		for k in 0..3 {
 			cut(
@@ -856,10 +856,10 @@ impl PlayerSetup {
 			0x3c0,
 			sprites,
 			true,
-			civ3_game::labels::continue_label,
+			civ3_game::labels::CONTINUE_LABEL,
 		);
 		let sprites = cx.ui.close_button_sprites;
-		button(cx, back, -1, 0x3de, sprites, false, civ3_game::labels::back);
+		button(cx, back, -1, 0x3de, sprites, false, civ3_game::labels::BACK);
 		// Its two text buttons on the description box's parts, centred at
 		// 0x202: Description and Game Limits (label 0x8c).
 		let text_button =
@@ -895,7 +895,7 @@ impl PlayerSetup {
 				dispatch::refresh(cx, control);
 				dispatch::close(cx, control);
 			};
-		text_button(cx, description, 1, 0x181, civ3_game::labels::description);
+		text_button(cx, description, 1, 0x181, civ3_game::labels::DESCRIPTION);
 		text_button(cx, limits, 2, 0x1a9, 0x8c);
 		// The scenario's civilizations made anew.
 		let p = PlayerSetup::player_setup_mut(cx, id);
@@ -999,7 +999,7 @@ fn changed(cx: &mut UiCx<'_>, name: &[u8], loaded: Loaded) -> Option<Vec<u8>> {
 }
 
 fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
-	cx.ui.popup_background_hook = Some(BackgroundHook::popup_paint_background);
+	cx.ui.popup_background_hook = Some(BackgroundHook::PopupPaintBackground);
 	let read = |cx: &mut UiCx<'_>, into: &mut Surface, path: &[u8]| {
 		into.read_pcx(cx, path, None, 0, 0x100, 2)
 	};
@@ -1015,7 +1015,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 	};
 	// The popups' and menus' background, a surface of its own that the
 	// popups take (a failed read ends it all).
-	if let Some(path) = changed(cx, str_popup_background, Loaded::PopupBackground) {
+	if let Some(path) = changed(cx, STR_POPUP_BACKGROUND, Loaded::PopupBackground) {
 		let background = cx.ui.popup_background_surface;
 		let mut lent = std::mem::take(&mut cx.es.surfaces[background]);
 		let failed = read(cx, &mut lent, &path);
@@ -1026,7 +1026,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		cx.ui.popup_13dc[0] = Some(SurfaceAt::Engine(background));
 	}
 	// The title's background, whole.
-	if let Some(path) = changed(cx, str_title_background, Loaded::TitleBackground) {
+	if let Some(path) = changed(cx, STR_TITLE_BACKGROUND, Loaded::TitleBackground) {
 		read(cx, surface, &path);
 		let (w, h) = image_size(cx, surface);
 		let title = cx.ui.title_background_sprite;
@@ -1034,7 +1034,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		surface.release_surface(cx.es);
 	}
 	// Its three buttons, side by side, and their alpha.
-	if let Some(path) = changed(cx, str_title_buttons, Loaded::TitleButtons) {
+	if let Some(path) = changed(cx, STR_TITLE_BUTTONS, Loaded::TitleButtons) {
 		read(cx, surface, &path);
 		for k in 0..3 {
 			let (w, _) = image_size(cx, surface);
@@ -1043,7 +1043,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		}
 		surface.release_surface(cx.es);
 	}
-	if let Some(path) = changed(cx, str_title_alpha, Loaded::TitleAlpha) {
+	if let Some(path) = changed(cx, STR_TITLE_ALPHA, Loaded::TitleAlpha) {
 		read(cx, surface, &path);
 		let alpha = cx.ui.title_button_sprites[3];
 		cut(cx, surface, alpha, 0, 0, 0x26, 0x26, 0);
@@ -1069,7 +1069,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 	metrics.before_title_height[1] = 0xa;
 	// The OK and close buttons' three states each, which the popups' table
 	// of their images takes.
-	if let Some(path) = changed(cx, str_ok_close_states, Loaded::OkCloseStates) {
+	if let Some(path) = changed(cx, STR_OK_CLOSE_STATES, Loaded::OkCloseStates) {
 		if read(cx, surface, &path) == 0 {
 			let (ok, close) = (cx.ui.ok_button_sprites, cx.ui.close_button_sprites);
 			let mut k = 0;
@@ -1088,7 +1088,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		surface.release_surface(cx.es);
 	}
 	// The check boxes' three states.
-	if let Some(path) = changed(cx, str_check_boxes, Loaded::CheckBoxes) {
+	if let Some(path) = changed(cx, STR_CHECK_BOXES, Loaded::CheckBoxes) {
 		read(cx, surface, &path);
 		let boxes = cx.ui.check_box_sprites;
 		for k in 0..3 {
@@ -1129,7 +1129,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 	if !combo(
 		cx,
 		surface,
-		str_combo_topbar,
+		STR_COMBO_TOPBAR,
 		Loaded::ComboTopbar,
 		|k, h| [1 + 0x55 * k, 0, 0x54, h],
 		combo_set_topbar,
@@ -1139,7 +1139,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 	combo(
 		cx,
 		surface,
-		str_combo_buttons,
+		STR_COMBO_BUTTONS,
 		Loaded::ComboButtons,
 		|k, _| [1 + 0x14 * k, 1, 0x13, 0x14],
 		combo_set_buttons,
@@ -1206,7 +1206,7 @@ impl CampaignScreen {
 	/// file (campaign_path, at its 0x1aa8) opens for reading.
 	pub fn chosen(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		let path = cx.ui.windows.part::<CampaignScreen>(id).next_path;
-		let Some(file) = fopen(path.view(), str_rb.get()) else {
+		let Some(file) = fopen(path.view(), STR_RB.get()) else {
 			return false;
 		};
 		fclose(file);
@@ -1237,14 +1237,14 @@ pub fn draw_version_line(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 /// Formats version_line as "<version>[ - <remark>][ (remaster <commit>)]"
 /// and returns its length.
 pub fn format_version_line(cx: &mut UiCx<'_>) -> i32 {
-	const cap: usize = 0x100;
-	let mut line = [0u8; cap];
+	const CAP: usize = 0x100;
+	let mut line = [0u8; CAP];
 	let mut len = 0usize;
-	let append = |line: &mut [u8; cap], len: &mut usize, text: &[u8]| {
-		if *len >= cap - 1 || text.is_empty() {
+	let append = |line: &mut [u8; CAP], len: &mut usize, text: &[u8]| {
+		if *len >= CAP - 1 || text.is_empty() {
 			return;
 		}
-		let n = text.len().min(cap - 1 - *len);
+		let n = text.len().min(CAP - 1 - *len);
 		line[*len..*len + n].copy_from_slice(&text[..n]);
 		*len += n;
 		line[*len] = 0;
@@ -1252,7 +1252,7 @@ pub fn format_version_line(cx: &mut UiCx<'_>) -> i32 {
 	let version = cx.ui.version_text.view().to_vec();
 	append(&mut line, &mut len, &version);
 	if !cx.ui.version_remark.is_empty() {
-		append(&mut line, &mut len, str_dash);
+		append(&mut line, &mut len, STR_DASH);
 		let remark = cx.ui.version_remark.view().to_vec();
 		append(&mut line, &mut len, &remark);
 	}
@@ -1272,15 +1272,15 @@ pub fn format_version_line(cx: &mut UiCx<'_>) -> i32 {
 /// effects' volumes, each its setting's share of the main one's (of 127).
 fn volumes(cx: &mut UiCx<'_>) {
 	let main =
-		f64::from(prefs::read_int(&mut cx.rules(), str_main_volume, 0x7f, 0)) * (1.0 / 127.0);
-	let music = prefs::read_int(&mut cx.rules(), str_music_volume, 0x7f, 0);
+		f64::from(prefs::read_int(&mut cx.rules(), STR_MAIN_VOLUME, 0x7f, 0)) * (1.0 / 127.0);
+	let music = prefs::read_int(&mut cx.rules(), STR_MUSIC_VOLUME, 0x7f, 0);
 	SoundDevice::mixer_set_volume(
 		cx.es,
 		SoundDevicePlace::Wave,
 		0,
 		ftol(f64::from(music) * main) as u32,
 	);
-	let effects = prefs::read_int(&mut cx.rules(), str_sfx_volume, 0x7f, 0);
+	let effects = prefs::read_int(&mut cx.rules(), STR_SFX_VOLUME, 0x7f, 0);
 	SoundDevice::mixer_set_volume(
 		cx.es,
 		SoundDevicePlace::Wave,
@@ -1331,7 +1331,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 	let prefs_int = |cx: &mut UiCx<'_>, key: &[u8], fallback: i32| {
 		prefs::read_int(&mut cx.rules(), key, fallback, 0)
 	};
-	let grand = prefs_int(cx, str_grand_choice, 0) == 0xd5b;
+	let grand = prefs_int(cx, STR_GRAND_CHOICE, 0) == 0xd5b;
 	let form = crate::popup::popup::get_popup_form(cx);
 	let screen = cx.ui.main_screen.id;
 	Form::clear(cx, screen, 0x80000000);
@@ -1342,16 +1342,16 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 	ui_styles_init(cx);
 	// The version ("%d.%02d%c") and the remark of Text\version.txt.
 	let version = sprintf(
-		str_version_number,
+		STR_VERSION_NUMBER,
 		&[
-			Arg::from(*version_major.get()),
-			Arg::from(version_minor),
-			Arg::from(i32::from(*version_letter.get() as i8)),
+			Arg::from(*VERSION_MAJOR.get()),
+			Arg::from(VERSION_MINOR),
+			Arg::from(i32::from(*VERSION_LETTER.get() as i8)),
 		],
 	);
 	cx.ui.version_text.assign(&version);
-	let version_file = Art::resolve(cx, str_version_txt);
-	if !text_open(cx.es, Some(&version_file), Some(str_remark)) && text_read_line(cx.es).is_some() {
+	let version_file = Art::resolve(cx, STR_VERSION_TXT);
+	if !text_open(cx.es, Some(&version_file), Some(STR_REMARK)) && text_read_line(cx.es).is_some() {
 		let field = text_read_field(cx.es)
 			.map(<[u8]>::to_vec)
 			.unwrap_or_default();
@@ -1392,10 +1392,10 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 		let x = (screen_w - title_w) / 2;
 		let mut y = (screen_h - title_h) / 2 + 0x2c3;
 		for line in [
-			civ3_game::labels::copyright_1,
-			civ3_game::labels::copyright_2,
-			civ3_game::labels::copyright_3,
-			civ3_game::labels::copyright_4,
+			civ3_game::labels::COPYRIGHT_1,
+			civ3_game::labels::COPYRIGHT_2,
+			civ3_game::labels::COPYRIGHT_3,
+			civ3_game::labels::COPYRIGHT_4,
 		] {
 			let font = cx.ui.font_table.get(0xa, 0);
 			let text = label(cx, line);
@@ -1462,10 +1462,10 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 		// version) in the game's popup.
 		let message = |cx: &mut UiCx<'_>, r: i32| {
 			let texts = [
-				str_mp_got_kicked,
-				str_mp_game_cancelled,
-				str_mp_game_full,
-				str_mp_bad_version,
+				STR_MP_GOT_KICKED,
+				STR_MP_GAME_CANCELLED,
+				STR_MP_GAME_FULL,
+				STR_MP_BAD_VERSION,
 			];
 			let script = cx.ui.script_path.view().to_vec();
 			Popup::form_set_text(
@@ -1492,7 +1492,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					});
 					crate::popup::GamePopup::construct(cx, popup);
 					let script = cx.ui.script_path.view().to_vec();
-					Popup::set_text_key(cx, popup, &script, str_choose_default, -1, None, 0);
+					Popup::set_text_key(cx, popup, &script, STR_CHOOSE_DEFAULT, -1, None, 0);
 					let r = Popup::show(cx, popup, 0, None) as u32;
 					cx.gs.scenario.rules_kind = if r != 0 { 2 } else { 1 };
 					crate::popup::GamePopup::destruct(cx, popup);
@@ -1555,7 +1555,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 				cx.ui.mp_hotseat_chosen = 0;
 				cx.ui.mp_email_chosen = 0;
 				cx.ui.net.mp_setup.game_rules = 0;
-				if cx.ui.sound_opened == 0 && prefs_int(cx, str_no_sound, 0) != 0 {
+				if cx.ui.sound_opened == 0 && prefs_int(cx, STR_NO_SOUND, 0) != 0 {
 					let graphics = cx
 						.es
 						.window_graphics()
@@ -1574,7 +1574,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 				cx.ui.net.mp_players_state.reset();
 				crate::net::mp_object::reset(cx);
 				load_default(cx, false);
-				cx.gs.scenario.map.civ_count = mp_setup::slots as i32;
+				cx.gs.scenario.map.civ_count = mp_setup::SLOTS as i32;
 				clear_slots(&mut cx.ui.net);
 				// The original initializes the session's critical section
 				// here and deletes it as the network game's choice ends; the
@@ -1588,7 +1588,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						cx,
 						form,
 						&script,
-						str_mp_choose_gametype,
+						STR_MP_CHOOSE_GAMETYPE,
 						-1,
 						None,
 						0x40,
@@ -1608,16 +1608,16 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					};
 					if r == 2 {
 						cx.ui.mp_hotseat_chosen = 1;
-						cx.ui.net.mp_setup.game_type = mp_setup::hotseat;
+						cx.ui.net.mp_setup.game_type = mp_setup::HOTSEAT;
 					} else if r == 3 {
 						cx.ui.mp_email_chosen = 1;
-						cx.ui.net.mp_setup.game_type = mp_setup::email;
+						cx.ui.net.mp_setup.game_type = mp_setup::EMAIL;
 					}
 					if location != -1 {
-						prefs::write_int(&mut cx.rules(), str_location, location as u32, 0);
+						prefs::write_int(&mut cx.rules(), STR_LOCATION, location as u32, 0);
 					}
 				}
-				host_begin(cx, Some(&mp_guid), 0);
+				host_begin(cx, Some(&MP_GUID), 0);
 				let mut bl = true;
 				if cx.ui.net.mp_join_pending != 0 {
 					// A game being joined [guess]: its address, and the
@@ -1643,7 +1643,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						clear_player_records(cx);
 					} else if r == 1 {
 						bl = false;
-						let quick = prefs_int(cx, str_mp_quick, 0);
+						let quick = prefs_int(cx, STR_MP_QUICK, 0);
 						mp_setup_screen(cx, 0, quick);
 					} else if (2..=5).contains(&r) {
 						mp_end(cx);
@@ -1702,7 +1702,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						break 'network;
 					}
 				} else if bl {
-					let quick = prefs_int(cx, str_mp_quick, 0);
+					let quick = prefs_int(cx, STR_MP_QUICK, 0);
 					mp_setup_screen(cx, 0, quick);
 					again = false;
 					break 'network;

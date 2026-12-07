@@ -13,12 +13,12 @@ use crate::engine::window::window_statics::screen_surface_ended;
 use crate::state::UiCx;
 
 /// A root of flag 0x2000000 stays at the back.
-const stays_back: u32 = 0x2000000;
+const STAYS_BACK: u32 = 0x2000000;
 /// A child of flag 0x20 is drawn after its siblings, over them, and takes
 /// its parent's clip as its own; one of 0x8000 is clipped by its parent's
 /// outer rectangle rather than its client area.
-const over_siblings: u32 = 0x20;
-const clipped_by_frame: u32 = 0x8000;
+const OVER_SIBLINGS: u32 = 0x20;
+const CLIPPED_BY_FRAME: u32 = 0x8000;
 
 fn root(cx: &UiCx<'_>, i: i32) -> Option<WindowId> {
 	cx.ui.window_roots[i as usize]
@@ -74,7 +74,7 @@ pub fn window_register_root(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 		return;
 	};
 	let count = cx.ui.window_root_count;
-	if cx.ui.windows.window(window).flags & stays_back != 0 {
+	if cx.ui.windows.window(window).flags & STAYS_BACK != 0 {
 		cx.ui.window_roots[count as usize] = Some(window);
 	} else {
 		to_front(cx, count, window);
@@ -108,7 +108,7 @@ pub fn window_raise_root(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	let Some(window) = window else {
 		return;
 	};
-	if cx.ui.windows.window(window).flags & stays_back != 0 {
+	if cx.ui.windows.window(window).flags & STAYS_BACK != 0 {
 		return;
 	}
 	for i in 0..cx.ui.window_root_count {
@@ -130,7 +130,7 @@ impl Window {
 		let count = cx.ui.windows.window(id).descendant_count;
 		for i in 0..count {
 			let child = descendant(cx.ui.windows.window(id), i);
-			if cx.ui.windows.window(child).flags & over_siblings == 0
+			if cx.ui.windows.window(child).flags & OVER_SIBLINGS == 0
 				&& Window::is_shown(cx, child) != 0
 			{
 				Window::append_drawing_order(cx, child);
@@ -143,7 +143,7 @@ impl Window {
 				continue;
 			}
 			let child = descendant(window, i);
-			if cx.ui.windows.window(child).flags & over_siblings != 0
+			if cx.ui.windows.window(child).flags & OVER_SIBLINGS != 0
 				&& Window::is_shown(cx, child) != 0
 			{
 				Window::append_drawing_order(cx, child);
@@ -167,7 +167,7 @@ pub fn windows_refresh_clips(cx: &mut UiCx<'_>) {
 	let mut screen = screen_bounds(cx).unwrap_or_default();
 	for i in 0..cx.ui.window_root_count {
 		let window = root(cx, i).expect("a root below the count is set");
-		if cx.ui.windows.window(window).style & Window::open_style != 0 {
+		if cx.ui.windows.window(window).style & Window::OPEN_STYLE != 0 {
 			Window::update_clip(cx, window, &mut screen);
 		}
 	}
@@ -179,7 +179,7 @@ pub fn windows_update(cx: &mut UiCx<'_>) {
 	cx.ui.window_drawing_count = 0;
 	for i in 0..cx.ui.window_root_count {
 		let window = root(cx, i).expect("a root below the count is set");
-		if cx.ui.windows.window(window).style & Window::open_style != 0 {
+		if cx.ui.windows.window(window).style & Window::OPEN_STYLE != 0 {
 			Window::append_drawing_order(cx, window);
 		}
 	}
@@ -211,7 +211,7 @@ impl Window {
 			if Window::shown(cx, child) == 0 {
 				continue;
 			}
-			if cx.ui.windows.window(child).flags & clipped_by_frame != 0 {
+			if cx.ui.windows.window(child).flags & CLIPPED_BY_FRAME != 0 {
 				Window::update_clip(cx, child, &mut outer);
 			} else {
 				Window::update_clip(cx, child, &mut inner);
@@ -220,7 +220,7 @@ impl Window {
 		if Window::shown(cx, id) == 0 {
 			return;
 		}
-		if cx.ui.windows.window(id).flags & over_siblings != 0 {
+		if cx.ui.windows.window(id).flags & OVER_SIBLINGS != 0 {
 			cx.ui.windows.window_mut(id).clip_area = *enclosing;
 			return;
 		}
@@ -234,7 +234,7 @@ impl Window {
 	/// its client area's, then its clip made again.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) -> u32 {
 		let window = cx.ui.windows.window_mut(id);
-		if window.style & Window::child != 0 {
+		if window.style & Window::CHILD != 0 {
 			let dx = x as i32 - window.left;
 			let dy = y as i32 - window.top;
 			window.left += dx;
@@ -258,7 +258,7 @@ impl Window {
 	/// coordinates where it has one.
 	pub fn center(cx: &mut UiCx<'_>, id: WindowId) {
 		let window = cx.ui.windows.window(id);
-		let framed = window.style & Window::child != 0;
+		let framed = window.style & Window::CHILD != 0;
 		let (left, right, top, bottom) = if framed {
 			(window.left, window.right, window.top, window.bottom)
 		} else {

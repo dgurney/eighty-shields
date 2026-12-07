@@ -10,18 +10,18 @@ use crate::mp_setup_screen::MpSession;
 use crate::net::mp_setup;
 use crate::state::UiCx;
 
-const slots: u32 = mp_setup::slots;
+const SLOTS: u32 = mp_setup::SLOTS;
 /// The game's records that a game's departure is looked for in: from 1, as
 /// many as the 0x63c-byte steps from record 1's id that stay below
 /// 0x0091bd88 (0x00495b93), 31.
-const game_records: i32 = 31;
+const GAME_RECORDS: i32 = 31;
 /// The label after a departed player's name in the log, "has left the
 /// game." [guess: its text], the labels' 0x70.
-const label_left_offset: u32 = 0x70;
+const LABEL_LEFT_OFFSET: u32 = 0x70;
 /// The steps whose replies the network object keeps
 /// (`MpObject::go_replied`).
-const reply_steps: u32 = 100;
-const reply_players: u32 = 9;
+const REPLY_STEPS: u32 = 100;
+const REPLY_PLAYERS: u32 = 9;
 
 fn slot_id(cx: &UiCx<'_>, k: u32) -> u32 {
 	cx.ui.net.mp_slot_words[0][k as usize]
@@ -30,7 +30,7 @@ fn slot_id(cx: &UiCx<'_>, k: u32) -> u32 {
 /// The first slot whose id is `id` emptied: its name, its id and its word
 /// (0x00495e9c, 0x00495ec2).
 fn clear_first(cx: &mut UiCx<'_>, id: u32) {
-	for k in 0..slots as usize {
+	for k in 0..SLOTS as usize {
 		let net = &mut cx.ui.net;
 		if net.mp_slot_words[0][k] != id {
 			continue;
@@ -95,11 +95,11 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 		return false;
 	}
 	let name = cx.ui.net.record(r as u32).name;
-	let label = civ3_game::state::labels::get(cx.gs, cx.es, label_left_offset).map(<[u8]>::to_vec);
+	let label = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_LEFT_OFFSET).map(<[u8]>::to_vec);
 	let temp = &mut cx.es.temp_str;
 	temp.data_mut()[0] = 0;
 	temp.append(name.view());
-	temp.append(literals::str_space.get());
+	temp.append(literals::STR_SPACE.get());
 	temp.append(label.as_deref().unwrap_or_default());
 	let line = temp.view().to_vec();
 	let gui = cx.ui.main_gui();
@@ -112,8 +112,8 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 	// after.
 	let p = crate::net::mp_queries::slot_of_player(cx, r) as u32;
 	let mp = &mut cx.gs.mp_object;
-	for step in 0..reply_steps {
-		clear_reply(mp, (step * reply_players).wrapping_add(p) as usize);
+	for step in 0..REPLY_STEPS {
+		clear_reply(mp, (step * REPLY_PLAYERS).wrapping_add(p) as usize);
 	}
 	if let Some(dropped) = mp.dropped.get_mut(p as usize) {
 		*dropped = 0;
@@ -131,7 +131,7 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 /// player emptied; then the slot emptied. Where no slot's player is found,
 /// every slot emptied. Whether one was handled.
 pub fn departures_handle(cx: &mut UiCx<'_>) -> u8 {
-	for k in 0..slots {
+	for k in 0..SLOTS {
 		let id = slot_id(cx, k);
 		if id == 0 {
 			continue;
@@ -139,7 +139,7 @@ pub fn departures_handle(cx: &mut UiCx<'_>) -> u8 {
 		if cx.gs.mp_object.running == 0 {
 			// The setup's: the record with the id, or record 1 where it has
 			// none (the host's, whose machine left first).
-			for r in 1..=civ3_game::net::mp_player::machines as i32 {
+			for r in 1..=civ3_game::net::mp_player::MACHINES as i32 {
 				if cx.ui.net.id_of(r) != id && !(r == 1 && cx.ui.net.id_of(1) == 0) {
 					continue;
 				}
@@ -152,7 +152,7 @@ pub fn departures_handle(cx: &mut UiCx<'_>) -> u8 {
 			continue;
 		}
 		let name = cx.ui.net.mp_slot_names[k as usize];
-		for r in 1..=game_records {
+		for r in 1..=GAME_RECORDS {
 			let record = cx.ui.net.record(r as u32);
 			if record.name.view() != name.view() && record.id != id {
 				continue;
@@ -165,7 +165,7 @@ pub fn departures_handle(cx: &mut UiCx<'_>) -> u8 {
 		}
 	}
 	// No slot's player was found: every slot emptied.
-	for k in 0..slots {
+	for k in 0..SLOTS {
 		let id = slot_id(cx, k);
 		if id != 0 {
 			clear_first(cx, id);

@@ -224,22 +224,22 @@ impl Visit for TurnIn<'_> {
 
 impl Replay {
 	// The kinds of entry, as the adders' callers give them (Replay::Kind).
-	pub const city_founded_0: u8 = 0;
-	pub const city_founded: u8 = 1;
-	pub const city_razed: u8 = 2;
-	pub const city_razed_own: u8 = 3;
-	pub const city_taken: u8 = 4;
-	pub const wonder: u8 = 5;
-	pub const territory: u8 = 6;
-	pub const king: u8 = 7;
-	pub const princess_captured: u8 = 8;
-	pub const princess_picked_up: u8 = 9;
-	pub const princess_rescued: u8 = 10;
-	pub const location_taken: u8 = 0xb;
-	pub const location_lost: u8 = 0xc;
-	pub const leader: u8 = 0xd;
-	pub const golden_age: u8 = 0xe;
-	pub const scenario_placed: u8 = 0xf;
+	pub const CITY_FOUNDED_0: u8 = 0;
+	pub const CITY_FOUNDED: u8 = 1;
+	pub const CITY_RAZED: u8 = 2;
+	pub const CITY_RAZED_OWN: u8 = 3;
+	pub const CITY_TAKEN: u8 = 4;
+	pub const WONDER: u8 = 5;
+	pub const TERRITORY: u8 = 6;
+	pub const KING: u8 = 7;
+	pub const PRINCESS_CAPTURED: u8 = 8;
+	pub const PRINCESS_PICKED_UP: u8 = 9;
+	pub const PRINCESS_RESCUED: u8 = 10;
+	pub const LOCATION_TAKEN: u8 = 0xb;
+	pub const LOCATION_LOST: u8 = 0xc;
+	pub const LEADER: u8 = 0xd;
+	pub const GOLDEN_AGE: u8 = 0xe;
+	pub const SCENARIO_PLACED: u8 = 0xf;
 
 	/// The walk of the log: its fields, without the byte
 	/// its constructor copies from its frame and without the cursor, then

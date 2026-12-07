@@ -11,7 +11,7 @@ use crate::biq::records::resize_records;
 use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
 
-const str_tech_name: &[u8] = b"Tech Name";
+const STR_TECH_NAME: &[u8] = b"Tech Name";
 
 #[derive(Fields, Clone, Default, PartialEq)]
 pub struct Tech {
@@ -42,12 +42,12 @@ pub struct Tech {
 }
 
 impl Tech {
-	pub const tag: u32 = fourcc(b"TECH");
+	pub const TAG: u32 = fourcc(b"TECH");
 
 	/// A format of 0 kept the flavours in bits 10 to 16; the reader moves
 	/// them to 0 to 6 and sets this one.
-	pub const current_format: i32 = 1;
-	pub const old_flavours: u32 = 0x1fc00;
+	pub const CURRENT_FORMAT: i32 = 1;
+	pub const OLD_FLAVOURS: u32 = 0x1fc00;
 
 	/// The constructor, which the resize runs for each record of a new
 	/// array: the name "Tech Name", no key, no era and no prerequisites. The
@@ -55,7 +55,7 @@ impl Tech {
 	pub fn new() -> Self {
 		let mut t = Self::default();
 		t.unread = 0;
-		t.name.assign_padded(str_tech_name);
+		t.name.assign_padded(STR_TECH_NAME);
 		t.civilopedia.assign_padded(b"");
 		t.cost = 0;
 		t.era = -1;
@@ -87,7 +87,7 @@ impl Tech {
 		}
 		if self.format == 0 {
 			let old = self.flavours;
-			if old & Self::old_flavours != 0 {
+			if old & Self::OLD_FLAVOURS != 0 {
 				self.flavours = 0;
 				for bit in 10..=16u32 {
 					if old & 1 << bit != 0 {
@@ -95,7 +95,7 @@ impl Tech {
 					}
 				}
 			}
-			self.format = Self::current_format;
+			self.format = Self::CURRENT_FORMAT;
 		}
 		self.unread = r.left();
 		r.finish() as i32

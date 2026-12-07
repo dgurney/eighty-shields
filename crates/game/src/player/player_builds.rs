@@ -14,21 +14,21 @@ use crate::state::{GameState, find_city, scenario};
 
 // A person's cost factor, which `full` asks for an AI too; the game's flag
 // of accelerated production, which halves it.
-const person_factor: i32 = 10;
-const accelerated: u32 = 0x200;
+const PERSON_FACTOR: i32 = 10;
+const ACCELERATED: u32 = 0x200;
 // The game's flags of the space race and of the wonder flag 0x2000's
 // buildings [guess: victory conditions].
-const space_race: u32 = 0x2;
-const flag_2000_allowed: u32 = 0x4;
+const SPACE_RACE: u32 = 0x2;
+const FLAG_2000_ALLOWED: u32 = 0x4;
 // A Building's flag of the improvements a city doesn't build (wealth), the
 // small wonder flags that need the player's flags 1 and 0x100 and half the
 // optimal cities; the wonder flag that the space race needs.
-const not_built: u32 = 0x80000;
-const needs_flag_1: u32 = 0x400;
-const needs_flag_100: u32 = 0x800;
-const needs_cities: u32 = 0x20;
-const wonder_flag_2000: u32 = 0x2000;
-const spaceship_wonder: u32 = 0x10;
+const NOT_BUILT: u32 = 0x80000;
+const NEEDS_FLAG_1: u32 = 0x400;
+const NEEDS_FLAG_100: u32 = 0x800;
+const NEEDS_CITIES: u32 = 0x20;
+const WONDER_FLAG_2000: u32 = 0x2000;
+const SPACESHIP_WONDER: u32 = 0x10;
 /// A trait whose characteristic halves an improvement's cost.
 struct Halving {
 	r#trait: u32,
@@ -36,7 +36,7 @@ struct Halving {
 }
 // The traits whose characteristics halve an improvement's cost, in the
 // order the original asks them.
-const halvings: [Halving; 5] = [
+const HALVINGS: [Halving; 5] = [
 	Halving {
 		r#trait: 0,
 		characteristic: 0x2,
@@ -60,14 +60,14 @@ const halvings: [Halving; 5] = [
 ];
 // The scaling of the palace's cost by the cities against the optimal
 // number: 6 times the cities over it, from 3 to 10.
-const scale_per_city: i32 = 6;
-const scale_least: i32 = 3;
-const scale_most: i32 = 10;
+const SCALE_PER_CITY: i32 = 6;
+const SCALE_LEAST: i32 = 3;
+const SCALE_MOST: i32 = 10;
 // The wonder flag that a nuclear weapon's type needs built [guess: the
 // Manhattan Project's].
-const wonder_flag_100: u32 = 0x100;
+const WONDER_FLAG_100: u32 = 0x100;
 // A city's order of an improvement.
-const order_improvement: i32 = City::improvement;
+const ORDER_IMPROVEMENT: i32 = City::IMPROVEMENT;
 
 fn optimal_cities(gs: &GameState) -> i32 {
 	let size = gs.scenario.map.world.world_size;
@@ -111,7 +111,7 @@ fn queued(gs: &GameState, city: CityRef, b: i32) -> bool {
 	let mut i = 0;
 	while i < c.queue_count {
 		if let Some(order) = c.queue.get(i as usize)
-			&& order.r#type == order_improvement
+			&& order.r#type == ORDER_IMPROVEMENT
 			&& order.id == b
 		{
 			return true;
@@ -151,11 +151,11 @@ fn auto_has(p: &Player, key: i32) -> bool {
 fn factor(gs: &GameState, p: &Player, full: bool) -> i32 {
 	let game = &gs.game;
 	let mut f = if game.human_players & bit(p.id) != 0 || full {
-		person_factor
+		PERSON_FACTOR
 	} else {
 		scenario::difficulty(gs, game.difficulty).cost_factor
 	};
-	if game.flags & accelerated != 0 {
+	if game.flags & ACCELERATED != 0 {
 		f /= 2;
 	}
 	if f < 1 { 1 } else { f }
@@ -173,13 +173,13 @@ impl Player {
 	/// nor a spaceship part. Its `this` is unread.
 	pub fn improvement_is_plain(gs: &mut GameState, player: i32, b: i32) -> bool {
 		let r = scenario::building(gs, b);
-		if r.flags & Building::center_of_empire != 0 {
+		if r.flags & Building::CENTER_OF_EMPIRE != 0 {
 			return false;
 		}
-		if r.characteristics & (Building::wonder | Building::small_wonder) != 0 {
+		if r.characteristics & (Building::WONDER | Building::SMALL_WONDER) != 0 {
 			return false;
 		}
-		r.flags & not_built == 0 && r.spaceship_part == -1
+		r.flags & NOT_BUILT == 0 && r.spaceship_part == -1
 	}
 
 	/// Its cost by the factor, halved where one of the civilization's traits
@@ -188,10 +188,10 @@ impl Player {
 	pub fn improvement_cost(gs: &mut GameState, player: i32, b: i32, full: bool) -> i32 {
 		let p = &gs.players[player as usize];
 		let mut cost = factor(gs, p, full) * scenario::building(gs, b).cost;
-		if scenario::building(gs, b).characteristics & (Building::wonder | Building::small_wonder)
+		if scenario::building(gs, b).characteristics & (Building::WONDER | Building::SMALL_WONDER)
 			== 0
 		{
-			for h in &halvings {
+			for h in &HALVINGS {
 				if scenario::civilization(gs, p.race).has_trait(h.r#trait as i32) as u8 != 0
 					&& scenario::building(gs, b).characteristics & h.characteristic
 						== h.characteristic
@@ -201,13 +201,13 @@ impl Player {
 				}
 			}
 		}
-		if scenario::building(gs, b).flags & Building::center_of_empire != 0 {
+		if scenario::building(gs, b).flags & Building::CENTER_OF_EMPIRE != 0 {
 			let optimal = optimal_cities(gs);
-			let n = p.city_count * scale_per_city;
+			let n = p.city_count * SCALE_PER_CITY;
 			if optimal == 0 || (n == i32::MIN && optimal == -1) {
 				divide_error("Player::improvement_cost");
 			}
-			let scale = (n / optimal).clamp(scale_least, scale_most);
+			let scale = (n / optimal).clamp(SCALE_LEAST, SCALE_MOST);
 			cost = scale * cost;
 		}
 		if cost < 1 { 1 } else { cost }
@@ -258,16 +258,16 @@ impl Player {
 		let game = &gs.game;
 		if strict {
 			let r = scenario::building(gs, b);
-			let one_of_a_kind = r.flags & Building::center_of_empire != 0
-				|| r.characteristics & (Building::wonder | Building::small_wonder) != 0
-				|| (r.flags & not_built == 0 && r.spaceship_part != -1);
-			if one_of_a_kind && r.flags & not_built == 0 {
+			let one_of_a_kind = r.flags & Building::CENTER_OF_EMPIRE != 0
+				|| r.characteristics & (Building::WONDER | Building::SMALL_WONDER) != 0
+				|| (r.flags & NOT_BUILT == 0 && r.spaceship_part != -1);
+			if one_of_a_kind && r.flags & NOT_BUILT == 0 {
 				let mut r#type = 0;
 				let mut id = 0;
 				let mut building_it = false;
 				each_city(gs, p.id, |city| {
 					gs.cities[city].get_order(Some(&mut r#type), Some(&mut id));
-					building_it = (r#type == order_improvement && id == b) || queued(gs, city, b);
+					building_it = (r#type == ORDER_IMPROVEMENT && id == b) || queued(gs, city, b);
 					!building_it
 				});
 				if building_it {
@@ -283,13 +283,13 @@ impl Player {
 					}
 					each_city(gs, p.id, |city| {
 						let c = &gs.cities[city];
-						if c.order.r#type == order_improvement && c.order.id == j {
+						if c.order.r#type == ORDER_IMPROVEMENT && c.order.id == j {
 							count += 1;
 						}
 						let mut i = 0;
 						while i < c.queue_count {
 							if let Some(order) = c.queue.get(i as usize)
-								&& order.r#type == order_improvement
+								&& order.r#type == ORDER_IMPROVEMENT
 								&& order.id == j
 							{
 								count += 1;
@@ -306,46 +306,46 @@ impl Player {
 		}
 		let part = scenario::building(gs, b).spaceship_part;
 		if part != -1 {
-			if game.flags & space_race == 0 {
+			if game.flags & SPACE_RACE == 0 {
 				return false;
 			}
-			if Player::count_wonders_with_small_flag(gs, player, spaceship_wonder, None) == 0 {
+			if Player::count_wonders_with_small_flag(gs, player, SPACESHIP_WONDER, None) == 0 {
 				return false;
 			}
 			if i32::from(array_at(&p.spaceship_parts, part).unwrap_or(0)) == rules_part(gs, part) {
 				return false;
 			}
 		}
-		if scenario::building(gs, b).characteristics & Building::wonder != 0 && wonder_built(gs, b)
+		if scenario::building(gs, b).characteristics & Building::WONDER != 0 && wonder_built(gs, b)
 		{
 			return false;
 		}
 		let r = scenario::building(gs, b);
-		let flag_2000 = r.wonder_flags & wonder_flag_2000 != 0;
-		if flag_2000 && game.flags & flag_2000_allowed == 0 {
+		let flag_2000 = r.wonder_flags & WONDER_FLAG_2000 != 0;
+		if flag_2000 && game.flags & FLAG_2000_ALLOWED == 0 {
 			return false;
 		}
-		if r.characteristics & Building::small_wonder != 0
+		if r.characteristics & Building::SMALL_WONDER != 0
 			&& array_at(&p.small_wonder_cities, b).unwrap_or(-1) != -1
 		{
 			return false;
 		}
 		let small = r.small_wonder_flags;
-		if small & needs_flag_1 != 0 && p.flags & 0x1 == 0 {
+		if small & NEEDS_FLAG_1 != 0 && p.flags & 0x1 == 0 {
 			return false;
 		}
-		if small & needs_flag_100 != 0 && p.flags & 0x100 == 0 {
+		if small & NEEDS_FLAG_100 != 0 && p.flags & 0x100 == 0 {
 			return false;
 		}
 		if i32::from(p.army_count) < r.armies_required {
 			return false;
 		}
-		if small & needs_cities != 0 && p.city_count < optimal_cities(gs) / 2 {
+		if small & NEEDS_CITIES != 0 && p.city_count < optimal_cities(gs) / 2 {
 			return false;
 		}
 		if p.mobilized == 1
 			&& r.characteristics & 0x2 == 0
-			&& r.flags & not_built == 0
+			&& r.flags & NOT_BUILT == 0
 			&& !flag_2000
 			&& r.spaceship_part == -1
 		{
@@ -371,7 +371,7 @@ impl Player {
 		if gs.game.human_players & bit(p.id) != 0 && t.base_type != -1 {
 			return false;
 		}
-		if !allow_kings && t.has_ability(UnitType::king as i32) {
+		if !allow_kings && t.has_ability(UnitType::KING as i32) {
 			return false;
 		}
 		if t.available_to & bit(p.race) == 0 {
@@ -383,25 +383,25 @@ impl Player {
 		if r#type == gs.scenario.rules.battle_created_unit {
 			return false;
 		}
-		if t.has_ability(UnitType::army as i32)
+		if t.has_ability(UnitType::ARMY as i32)
 			&& (i32::from(p.army_count) + 1) * gs.scenario.rules.cities_per_army > p.city_count
 		{
 			return false;
 		}
-		if !t.has_ability(UnitType::nuclear as i32) {
+		if !t.has_ability(UnitType::NUCLEAR as i32) {
 			return true;
 		}
 		let mut found = false;
 		for j in 0..gs.scenario.building_count {
 			let r = scenario::building(gs, j);
-			if r.wonder_flags & wonder_flag_100 == 0 {
+			if r.wonder_flags & WONDER_FLAG_100 == 0 {
 				continue;
 			}
-			if r.characteristics & Building::wonder != 0 {
+			if r.characteristics & Building::WONDER != 0 {
 				if wonder_built(gs, j) {
 					return true;
 				}
-			} else if r.characteristics & Building::small_wonder != 0 {
+			} else if r.characteristics & Building::SMALL_WONDER != 0 {
 				each_city(gs, p.id, |city| {
 					if !City::has_improvement(gs, city, j, true) {
 						return true;

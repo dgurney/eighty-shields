@@ -35,8 +35,8 @@ use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_art_demographics: &[u8] = b"art\\advisors\\demographics.pcx";
-	pub const str_demo_win: &[u8] = b"DEMO_WIN";
+	pub const STR_ART_DEMOGRAPHICS: &[u8] = b"art\\advisors\\demographics.pcx";
+	pub const STR_DEMO_WIN: &[u8] = b"DEMO_WIN";
 }
 use source_literals::*;
 
@@ -45,10 +45,10 @@ type PerPlayerF = [f32; 32];
 type PerPlayerI = [i32; 32];
 
 /// "Exit"
-const label_exit: u32 = 0x6f0;
+const LABEL_EXIT: u32 = 0x6f0;
 
 /// A building's part in literacy and life expectancy.
-const a_third: f64 = f64::from_bits(0x3fd5_5555_5555_5555);
+const A_THIRD: f64 = f64::from_bits(0x3fd5_5555_5555_5555);
 
 /// Each city of the game, in the list's order.
 fn each_city(gs: &mut GameState, mut f: impl FnMut(&mut GameState, CityRef)) {
@@ -119,8 +119,8 @@ impl Demographics {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(demographics_vtable),
-			civ3_base::vtable!(demographics_part_vtable),
+			civ3_base::vtable!(DEMOGRAPHICS_VTABLE),
+			civ3_base::vtable!(DEMOGRAPHICS_PART_VTABLE),
 		);
 		let exit = screen(cx, id).exit.id;
 		Button::construct(cx, exit);
@@ -131,8 +131,8 @@ impl Demographics {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(demographics_vtable),
-			civ3_base::vtable!(demographics_part_vtable),
+			civ3_base::vtable!(DEMOGRAPHICS_VTABLE),
+			civ3_base::vtable!(DEMOGRAPHICS_PART_VTABLE),
 		);
 		let exit = screen(cx, id).exit.id;
 		Button::destruct(cx, exit);
@@ -194,7 +194,7 @@ impl Demographics {
 		each_city(gs, |gs, city| {
 			let owner = owner(gs, city);
 			let v = &mut goods[owner];
-			*v = (f64::from(gs.cities[city].yields[City::shields_net as usize]) + f64::from(*v))
+			*v = (f64::from(gs.cities[city].yields[City::SHIELDS_NET as usize]) + f64::from(*v))
 				as f32;
 		});
 		let own = goods[mine as usize];
@@ -233,7 +233,7 @@ impl Demographics {
 					} else if characteristics & 8 != 0 {
 						0.5
 					} else {
-						a_third
+						A_THIRD
 					};
 					literate[owner] = (f64::from(size) * part + f64::from(literate[owner])) as f32;
 				}
@@ -308,16 +308,16 @@ impl Demographics {
 				}
 				let rec = scenario::building(gs, b);
 				if rec.flags & 0x200 != 0 {
-					add(&mut helped[owner], a_third);
+					add(&mut helped[owner], A_THIRD);
 				}
 				if rec.wonder_flags & 0x200 != 0 {
 					add(&mut helped[owner], 1.0);
 				}
 				if rec.flags & 0x800 != 0 {
-					add(&mut helped[owner], a_third);
+					add(&mut helped[owner], A_THIRD);
 				}
 				if rec.flags & 0x1000 != 0 {
-					add(&mut helped[owner], a_third);
+					add(&mut helped[owner], A_THIRD);
 				}
 			}
 		});
@@ -342,7 +342,7 @@ impl Demographics {
 		each_city(gs, |gs, city| {
 			let owner = owner(gs, city);
 			cities[owner] += 1;
-			let half = f64::from(gs.cities[city].yields[City::food_surplus as usize]) * 0.5;
+			let half = f64::from(gs.cities[city].yields[City::FOOD_SURPLUS as usize]) * 0.5;
 			let v = &mut children[owner];
 			*v = (f64::from(*v) + if half > 1.0 { half } else { 1.0 }) as f32;
 		});
@@ -396,9 +396,9 @@ impl Demographics {
 		let mut output: PerPlayerI = [0; 32];
 		each_city(gs, |gs, city| {
 			let yields = &gs.cities[city].yields;
-			output[owner(gs, city)] += yields[City::commerce_net as usize]
-				+ yields[City::shields_net as usize]
-				+ yields[City::food_surplus as usize];
+			output[owner(gs, city)] += yields[City::COMMERCE_NET as usize]
+				+ yields[City::SHIELDS_NET as usize]
+				+ yields[City::FOOD_SURPLUS as usize];
 		});
 		let own = output[mine as usize];
 		*rank = rank_where(gs, mine, |p| output[p] > own);
@@ -447,17 +447,17 @@ impl Demographics {
 			let text = cx.es.temp_str.view().to_vec();
 			Surface::draw_text_centered_at(cx, surface, &text, x, y, text.len() as i32);
 		};
-		const names_x: u32 = 0x26c;
-		const values_x: u32 = 0x31e;
-		const ranks_x: u32 = 0x39a;
+		const NAMES_X: u32 = 0x26c;
+		const VALUES_X: u32 = 0x31e;
+		const RANKS_X: u32 = 0x39a;
 
 		D::reckon(cx, id);
 		plain_font(cx);
 		cx.es.temp_str.data_mut()[0] = 0;
-		let text = label(cx, D::rank);
+		let text = label(cx, D::RANK);
 		cx.es.temp_str.append(&text);
 		style(cx, id, 0x80007c00);
-		draw_temp(cx, ranks_x, 0x6e);
+		draw_temp(cx, RANKS_X, 0x6e);
 		plain_font(cx);
 
 		// What each row's value has before it and after it.
@@ -473,37 +473,37 @@ impl Demographics {
 				unit,
 			}
 		}
-		const rows: [Row; D::statistic_count as usize] = [
-			row(false, false, D::percent),
+		const ROWS: [Row; D::STATISTIC_COUNT as usize] = [
+			row(false, false, D::PERCENT),
 			row(false, false, 0),
-			row(true, false, D::million),
-			row(false, false, D::megatons),
-			row(false, false, D::square_miles),
-			row(false, false, D::percent),
-			row(false, false, D::percent),
-			row(false, false, D::tons),
-			row(false, false, D::years),
-			row(false, false, D::children),
-			row(false, false, D::years),
-			row(true, true, D::per_capita),
+			row(true, false, D::MILLION),
+			row(false, false, D::MEGATONS),
+			row(false, false, D::SQUARE_MILES),
+			row(false, false, D::PERCENT),
+			row(false, false, D::PERCENT),
+			row(false, false, D::TONS),
+			row(false, false, D::YEARS),
+			row(false, false, D::CHILDREN),
+			row(false, false, D::YEARS),
+			row(true, true, D::PER_CAPITA),
 			row(false, false, 0),
 		];
-		for k in 0..D::statistic_count {
+		for k in 0..D::STATISTIC_COUNT {
 			let y = 0x98 + k * 0x2a;
 			// The first in rank stands out.
 			let rank = screen(cx, id).ranks[k as usize];
 			style(cx, id, if rank == 1 { 0x800001d7 } else { 0x80000000 });
 			cx.es.temp_str.data_mut()[0] = 0;
-			let text = label(cx, D::statistics + k);
+			let text = label(cx, D::STATISTICS + k);
 			cx.es.temp_str.append(&text);
-			draw_temp(cx, names_x, y);
+			draw_temp(cx, NAMES_X, y);
 			if rank == -1 {
 				continue;
 			}
 			cx.es.temp_str.data_mut()[0] = 0;
-			let row = &rows[k as usize];
+			let row = &ROWS[k as usize];
 			if row.dollars {
-				let text = label(cx, D::dollars);
+				let text = label(cx, D::DOLLARS);
 				cx.es.temp_str.append(&text);
 			}
 			if row.space_after_dollars {
@@ -516,10 +516,10 @@ impl Demographics {
 				let text = label(cx, row.unit);
 				cx.es.temp_str.append(&text);
 			}
-			draw_temp(cx, values_x, y);
+			draw_temp(cx, VALUES_X, y);
 			cx.es.temp_str.data_mut()[0] = 0;
 			cx.es.temp_str.assign(rank.to_string().as_bytes());
-			draw_temp(cx, ranks_x, y);
+			draw_temp(cx, RANKS_X, y);
 		}
 	}
 
@@ -536,11 +536,11 @@ impl Demographics {
 			let text = cx.es.temp_str.view().to_vec();
 			Surface::draw_text(cx, surface, &text, x, 0x23, text.len() as i32);
 		};
-		let text = screen(cx, id).labels[D::top_cities as usize]
+		let text = screen(cx, id).labels[D::TOP_CITIES as usize]
 			.view()
 			.to_vec();
 		heading(cx, text, 0x7a);
-		let text = screen(cx, id).labels[D::title as usize].view().to_vec();
+		let text = screen(cx, id).labels[D::TITLE as usize].view().to_vec();
 		heading(cx, text, 0x240);
 		let exit = screen(cx, id).exit.id;
 		Button::create_button(cx, exit, None, 0, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
@@ -549,7 +549,7 @@ impl Demographics {
 			cx.ui.windows.part_mut::<Button>(exit).images[k] = Some(sprites[k]);
 		}
 		cx.es.temp_str.data_mut()[0] = 0;
-		let text = civ3_game::state::labels::get(cx.gs, cx.es, label_exit)
+		let text = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_EXIT)
 			.unwrap_or_default()
 			.to_vec();
 		cx.es.temp_str.assign(&text);
@@ -644,7 +644,7 @@ impl Demographics {
 			fill_rect(cx, &rect, colour, 0x19);
 			font(cx, 0x10);
 			// The size in the colour of the food it has over.
-			let surplus = cx.gs.cities[city].yields[City::food_surplus as usize];
+			let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 			let color = if surplus > 0 {
 				0x80007fff
 			} else if surplus == 0 {
@@ -803,7 +803,7 @@ impl Demographics {
 		};
 		let labels_file = cx.es.labels_file.get();
 		let path = resolve(cx, labels_file);
-		if !reader.open(cx.es, Some(&path), Some(str_demo_win)) {
+		if !reader.open(cx.es, Some(&path), Some(STR_DEMO_WIN)) {
 			for k in 0..25 {
 				let line = line_or_empty(reader.read_line());
 				civ3_io::cp1252::copy_bounded(screen_mut(cx, id).labels[k].data_mut(), &line);
@@ -815,7 +815,7 @@ impl Demographics {
 		shown.background = Some(background);
 		shown.key_after = 0;
 		sound(cx, 0x15);
-		let art = resolve(cx, str_art_demographics);
+		let art = resolve(cx, STR_ART_DEMOGRAPHICS);
 		surface.read_pcx(cx, &art, None, 0, 0x100, 1);
 		let mut sprite = std::mem::take(&mut cx.es.sprites[background]);
 		sprite.copy_surface(cx.es, Some(surface), 0, 0, 0x400, 0x300, 1, 1);

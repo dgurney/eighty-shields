@@ -6,18 +6,18 @@
 //! arrays' ends. The game keeps each array to its 0x2000 entries: a move or
 //! a write past the last entry is dropped, and the search stops there.
 
-use crate::animation_queue::{Queues, queue_entries};
+use crate::animation_queue::{QUEUE_ENTRIES, Queues};
 use crate::state::GameState;
 
 /// The entry at `i` of an array, where the array has it.
-fn put<T>(field: &mut [T; queue_entries], i: u32, value: T) {
+fn put<T>(field: &mut [T; QUEUE_ENTRIES], i: u32, value: T) {
 	if let Some(slot) = field.get_mut(i as usize) {
 		*slot = value;
 	}
 }
 
 /// The entry before `i` moved up to `i`, in the original's field order.
-fn move_up<T: Copy>(field: &mut [T; queue_entries], i: u32) {
+fn move_up<T: Copy>(field: &mut [T; QUEUE_ENTRIES], i: u32) {
 	let value = field[(i - 1) as usize];
 	put(field, i, value);
 }
@@ -88,7 +88,7 @@ pub fn queue_entry(
 ) {
 	let q = &mut gs.mp_object.animation_queues;
 	let mut count = 0u32;
-	for i in 0..queue_entries as u32 {
+	for i in 0..QUEUE_ENTRIES as u32 {
 		if q.time[i as usize] != 0 {
 			count = i + 1;
 		}
@@ -131,7 +131,7 @@ pub fn queue_move(
 ) {
 	let q = &mut gs.mp_object.animation_queues;
 	let mut count = 0u32;
-	for i in 0..queue_entries as u32 {
+	for i in 0..QUEUE_ENTRIES as u32 {
 		if q.move_time[i as usize] != 0 {
 			count = i + 1;
 		}
@@ -143,7 +143,7 @@ pub fn queue_move(
 			// The next free entry from the one after, or the end of the
 			// arrays.
 			let mut empty = i + 1;
-			while (empty as usize) < queue_entries && q.move_time[empty as usize] != 0 {
+			while (empty as usize) < QUEUE_ENTRIES && q.move_time[empty as usize] != 0 {
 				empty += 1;
 			}
 			let mut j = empty;
@@ -186,7 +186,7 @@ pub fn animation_queued(gs: &GameState, unit: i32) -> bool {
 /// changed byte, which it leaves.
 pub fn forget_unit(gs: &mut GameState, unit: i32) {
 	let q = &mut gs.mp_object.animation_queues;
-	for i in 0..queue_entries {
+	for i in 0..QUEUE_ENTRIES {
 		if q.unit[i] == unit {
 			q.unit[i] = -1;
 			q.kind[i] = 0;
@@ -217,7 +217,7 @@ pub fn forget_unit(gs: &mut GameState, unit: i32) {
 pub fn reset_queues(gs: &mut GameState) {
 	let q = &mut gs.mp_object.animation_queues;
 	q.moves_changed = 0;
-	for i in 0..queue_entries {
+	for i in 0..QUEUE_ENTRIES {
 		q.unit[i] = -1;
 		q.kind[i] = 0;
 		q.player[i] = -1;
@@ -369,7 +369,7 @@ mod tests {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		reset_queues(&mut gs);
-		for k in 0..queue_entries as u32 {
+		for k in 0..QUEUE_ENTRIES as u32 {
 			gs.mp_object.animation_queues.time[k as usize] = 10 + k;
 			gs.mp_object.animation_queues.move_time[k as usize] = 10 + k;
 		}

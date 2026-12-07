@@ -21,11 +21,11 @@ use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_changemobilization: &[u8] = b"CHANGEMOBILIZATION";
-	pub const str_reallyquit: &[u8] = b"REALLYQUIT";
+	pub const STR_CHANGEMOBILIZATION: &[u8] = b"CHANGEMOBILIZATION";
+	pub const STR_REALLYQUIT: &[u8] = b"REALLYQUIT";
 }
 
-const none: i32 = -1;
+const NONE: i32 = -1;
 
 fn next_index(i: i32, last: i32, back: bool) -> i32 {
 	if !back {
@@ -171,7 +171,7 @@ impl MainScreen {
 	/// stopped and the map's music stopped.
 	pub fn cancel(cx: &mut UiCx<'_>, id: WindowId) {
 		frame_popup(cx, |cx, popup| {
-			set_text(cx, popup, source_literals::str_reallyquit, none);
+			set_text(cx, popup, source_literals::STR_REALLYQUIT, NONE);
 			if Popup::show(cx, popup, 0, None) as u32 != 0 {
 				close_popups(cx, false);
 				cx.gs.quit_game = 1;
@@ -206,7 +206,7 @@ impl MainScreen {
 			set_text(
 				cx,
 				popup,
-				source_literals::str_changemobilization,
+				source_literals::STR_CHANGEMOBILIZATION,
 				mobilized,
 			);
 			let chosen = Popup::show(cx, popup, 0, None);

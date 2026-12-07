@@ -24,11 +24,11 @@ fn moves_left(cx: &UiCx<'_>, u: UnitRef) -> i32 {
 /// Script message keys for units::step failure codes 3..8.
 fn step_message(result: i32) -> Option<&'static [u8]> {
 	match result {
-		3 => Some(literals::str_combatconquer),
-		4 => Some(literals::str_landconquer),
-		5 | 6 => Some(literals::str_notamphib),
-		7 => Some(literals::str_noncombatant),
-		8 => Some(literals::str_blitzlimit),
+		3 => Some(literals::STR_COMBATCONQUER),
+		4 => Some(literals::STR_LANDCONQUER),
+		5 | 6 => Some(literals::STR_NOTAMPHIB),
+		7 => Some(literals::STR_NONCOMBATANT),
+		8 => Some(literals::STR_BLITZLIMIT),
 		_ => None,
 	}
 }
@@ -291,10 +291,10 @@ impl MainScreen {
 			}
 		};
 		let s = cx.ui.windows.part::<MainScreen>(id);
-		let left = wrap(wraps & Map::wraps_x != 0, s.screen_tile_left, width);
-		let right = wrap(wraps & Map::wraps_x != 0, s.screen_tile_right, width);
-		let top = wrap(wraps & Map::wraps_y != 0, s.screen_tile_top, height);
-		let bottom = wrap(wraps & Map::wraps_y != 0, s.screen_tile_bottom, height);
+		let left = wrap(wraps & Map::WRAPS_X != 0, s.screen_tile_left, width);
+		let right = wrap(wraps & Map::WRAPS_X != 0, s.screen_tile_right, width);
+		let top = wrap(wraps & Map::WRAPS_Y != 0, s.screen_tile_top, height);
+		let bottom = wrap(wraps & Map::WRAPS_Y != 0, s.screen_tile_bottom, height);
 		// Mark map for redraw if tile falls within the visible (possibly
 		// wrapped) viewport.
 		let within = |v: i32, first: i32, last: i32| {

@@ -71,7 +71,7 @@ pub fn add<Item: ListItem>(
 	id: u32,
 	fill_item: impl FnOnce(&mut EngineState, Handle<Item>) -> u32,
 ) -> u32 {
-	const out_of_memory: u32 = 4;
+	const OUT_OF_MEMORY: u32 = 4;
 	let arena = |list: &ArenaList<Item>| {
 		if list.arena.is_some() {
 			list.arena
@@ -85,7 +85,7 @@ pub fn add<Item: ListItem>(
 	let node = if empty {
 		list.first = made;
 		let Some(node) = made else {
-			return out_of_memory;
+			return OUT_OF_MEMORY;
 		};
 		let n = &mut Item::nodes(es)[node];
 		n.id = id as i32;
@@ -98,7 +98,7 @@ pub fn add<Item: ListItem>(
 		let last = nodes[first].prev.expect("a list's nodes are in a circle");
 		nodes[last].next = made;
 		let Some(node) = made else {
-			return out_of_memory;
+			return OUT_OF_MEMORY;
 		};
 		nodes[node].prev = Some(last);
 		nodes[node].next = Some(first);
@@ -110,7 +110,7 @@ pub fn add<Item: ListItem>(
 	let item = make::<Item>(es, arena(list));
 	Item::nodes(es)[node].item = item;
 	let Some(item) = item else {
-		return out_of_memory;
+		return OUT_OF_MEMORY;
 	};
 	fill_item(es, item);
 	if empty {

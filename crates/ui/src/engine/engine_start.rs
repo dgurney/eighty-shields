@@ -32,19 +32,19 @@ use crate::state::UiCx;
 /// table, the string pool) are never started, though the shutdown releases
 /// them.
 mod flag {
-	pub const interface: u32 = 0x1;
-	pub const palettes: u32 = 0x2;
-	pub const engine_state: u32 = 0x4;
-	pub const fonts: u32 = 0x80;
-	pub const file_labels: u32 = 0x200;
-	pub const cursor_metrics: u32 = 0x800;
-	pub const timers: u32 = 0x1000;
-	pub const jgl_window: u32 = 0x8000;
+	pub const INTERFACE: u32 = 0x1;
+	pub const PALETTES: u32 = 0x2;
+	pub const ENGINE_STATE: u32 = 0x4;
+	pub const FONTS: u32 = 0x80;
+	pub const FILE_LABELS: u32 = 0x200;
+	pub const CURSOR_METRICS: u32 = 0x800;
+	pub const TIMERS: u32 = 0x1000;
+	pub const JGL_WINDOW: u32 = 0x8000;
 }
 
 /// The system cursor's width and height (GetSystemMetrics(13) and (14)),
 /// as the host gives them.
-const cursor_size: u32 = 32;
+const CURSOR_SIZE: u32 = 32;
 
 /// The engine started with jgl from `path` and the window of `title`: 0,
 /// or the failing step's code (0x19 without jgl).
@@ -59,7 +59,7 @@ pub fn engine_start(
 	let Some(jgl) = engine_load_jgl(cx.es, path) else {
 		return 0x19;
 	};
-	if flags & flag::jgl_window != 0 {
+	if flags & flag::JGL_WINDOW != 0 {
 		let screen: EngineSurfaceId = cx.ui.window_screen_surface.cast();
 		let result = Graphsy::initialize(cx, jgl, cstr::view(title), Some(screen), resource);
 		if result != 0 {
@@ -67,26 +67,26 @@ pub fn engine_start(
 			return result;
 		}
 	}
-	if flags & flag::interface != 0 {
+	if flags & flag::INTERFACE != 0 {
 		let result = engine_ui_init(cx, |cx| &mut cx.ui.modal_windows);
 		if result != 0 {
 			return result;
 		}
 	}
-	if flags & flag::palettes != 0 {
+	if flags & flag::PALETTES != 0 {
 		palette_manager_init(cx.es);
 		let primary = cx.es.palette_primary;
 		cx.es.default_palette = Some(primary);
 		Palette::make_palette(cx.es, primary);
 		Palette::present(cx.es, primary);
 	}
-	if flags & flag::engine_state != 0 {
+	if flags & flag::ENGINE_STATE != 0 {
 		let result = civ3_engine::audio_helpers::engine_zero();
 		if result != 0 {
 			return result;
 		}
 	}
-	if flags & flag::fonts != 0 {
+	if flags & flag::FONTS != 0 {
 		let global = cx.es.font_global;
 		let result = fonts_initialize(cx.es, Some(global));
 		if result != 0 {
@@ -95,19 +95,19 @@ pub fn engine_start(
 		crate::controls::button_input::button_set_default_fonts(cx, Some(global), None, None);
 		cx.ui.window_resource_defaults.title_font = cx.es.default_font;
 	}
-	if flags & flag::file_labels != 0 {
+	if flags & flag::FILE_LABELS != 0 {
 		let result = file_window_title_load(cx.es);
 		if result != 0 {
 			return result;
 		}
 	}
-	if flags & flag::cursor_metrics != 0 {
+	if flags & flag::CURSOR_METRICS != 0 {
 		let result = engine_cursor_metrics(cx);
 		if result != 0 {
 			return result;
 		}
 	}
-	if flags & flag::timers != 0 {
+	if flags & flag::TIMERS != 0 {
 		return timer_system_init(cx.es);
 	}
 	0
@@ -138,8 +138,8 @@ pub fn engine_shutdown(cx: &mut UiCx<'_>) -> u32 {
 /// (0x006340d0) The system cursor's width and height, kept for the
 /// engine's cursor. 0.
 pub fn engine_cursor_metrics(cx: &mut UiCx<'_>) -> u32 {
-	cx.ui.engine_cursor_width = cursor_size;
-	cx.ui.engine_cursor_height = cursor_size;
+	cx.ui.engine_cursor_width = CURSOR_SIZE;
+	cx.ui.engine_cursor_height = CURSOR_SIZE;
 	0
 }
 
@@ -169,12 +169,12 @@ pub fn engine_cursor_sprite_destroy(cx: &mut UiCx<'_>) {
 	}
 	cx.ui.engine_cursor_sprite_guard = guard | 1;
 	let sprite = cx.ui.engine_cursor_sprite;
-	cx.es.sprites[sprite].vtable = civ3_base::vtable!(sprite_vtable);
+	cx.es.sprites[sprite].vtable = civ3_base::vtable!(SPRITE_VTABLE);
 	engine_cursor_sprite_release(cx);
 }
 
 pub fn engine_cursor_sprite_at_exit(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::engine_cursor_sprite_destroy)
+	at_exit(cx, ExitDestroyer::EngineCursorSpriteDestroy)
 }
 
 /// The C runtime's initializer of the sprite (its __xc entry at

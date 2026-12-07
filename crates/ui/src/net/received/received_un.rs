@@ -2,14 +2,14 @@
 //! (`net::received`): the ballot and the votes.
 
 use civ3_base::literals::source::{
-	str_caret, str_diplo_victory_vote, str_diplo_victory_vote_results, str_game_over_man,
-	str_no_diplo_victory, str_period_spaces, str_space,
+	STR_CARET, STR_DIPLO_VICTORY_VOTE, STR_DIPLO_VICTORY_VOTE_RESULTS, STR_GAME_OVER_MAN,
+	STR_NO_DIPLO_VICTORY, STR_PERIOD_SPACES, STR_SPACE,
 };
 use civ3_base::x86::bit;
 use civ3_engine::regions::WindowId;
 use civ3_game::game::Game;
 use civ3_game::labels;
-use civ3_game::net::message::{MessageKind, guaranteed, to_all};
+use civ3_game::net::message::{GUARANTEED, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::player::Player;
 
@@ -23,8 +23,8 @@ use crate::popup::{Popup, PopupChoices};
 use crate::state::UiCx;
 
 /// The players of the election: all but the barbarians.
-const first_player: usize = 1;
-const players: usize = 32;
+const FIRST_PLAYER: usize = 1;
+const PLAYERS: usize = 32;
 
 fn in_game(cx: &UiCx<'_>, p: usize) -> bool {
 	cx.gs.game.player_bits & bit(cx.gs.players[p].id) != 0
@@ -64,12 +64,12 @@ pub fn receive_un_election(cx: &mut UiCx<'_>, message: &UnElectionMessage) {
 		// The ballot, which the original's text sets through the popup
 		// class's vtable (0x00479062) rather than the popup's, which holds
 		// it.
-		set_text(cx, popup, str_diplo_victory_vote, 0);
+		set_text(cx, popup, STR_DIPLO_VICTORY_VOTE, 0);
 		let choices = cx.ui.windows.part::<Popup>(popup).choices_id();
-		let abstain = label(cx, labels::abstain);
+		let abstain = label(cx, labels::ABSTAIN);
 		PopupChoices::add_choice(cx, choices, Some(&abstain), 0);
 		cx.gs.mp_object.un_candidates[0] = 0;
-		for p in first_player..players {
+		for p in FIRST_PLAYER..PLAYERS {
 			let candidate = message.candidates[p];
 			cx.gs.mp_object.un_candidates[p] = candidate;
 			if in_game(cx, p) && message.candidates[p] != 0 {
@@ -83,7 +83,7 @@ pub fn receive_un_election(cx: &mut UiCx<'_>, message: &UnElectionMessage) {
 		make(
 			cx,
 			&mut vote.head,
-			MessageKind::un_vote,
+			MessageKind::UnVote,
 			UnVoteMessage::size(),
 			0,
 			0,
@@ -92,7 +92,7 @@ pub fn receive_un_election(cx: &mut UiCx<'_>, message: &UnElectionMessage) {
 		vote.choice = choice;
 		if cx.gs.mp_object.started() || kind_sent_before_start(vote.head.kind) {
 			let body = vote.body();
-			message_send(cx, to_all, &mut vote.head, &body, guaranteed);
+			message_send(cx, TO_ALL, &mut vote.head, &body, GUARANTEED);
 		}
 	});
 }
@@ -106,7 +106,7 @@ pub fn receive_un_vote(cx: &mut UiCx<'_>, message: &UnVoteMessage) {
 	let Some(voter) = player_at(message.voter) else {
 		return;
 	};
-	if message.choice >= players as i32 {
+	if message.choice >= PLAYERS as i32 {
 		return;
 	}
 	frame_popup(cx, |cx, popup| {
@@ -117,16 +117,16 @@ pub fn receive_un_vote(cx: &mut UiCx<'_>, message: &UnVoteMessage) {
 fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) {
 	cx.gs.mp_object.un_votes[voter] = choice;
 	cx.gs.mp_object.un_voted[voter] = 1;
-	let voted = (0..players)
+	let voted = (0..PLAYERS)
 		.filter(|&p| cx.gs.mp_object.un_voted[p] != 0)
 		.count();
-	let people = (first_player..players)
+	let people = (FIRST_PLAYER..PLAYERS)
 		.filter(|&p| in_game(cx, p) && human(cx, p))
 		.count();
 	if voted < people {
 		return;
 	}
-	for p in first_player..players {
+	for p in FIRST_PLAYER..PLAYERS {
 		if in_game(cx, p) && !human(cx, p) {
 			let mut candidates = cx.gs.mp_object.un_candidates;
 			let mut votes = cx.gs.mp_object.un_votes;
@@ -135,45 +135,45 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 			cx.gs.mp_object.un_votes = votes;
 		}
 	}
-	set_text(cx, popup, str_diplo_victory_vote_results, 0);
-	for p in first_player..players {
+	set_text(cx, popup, STR_DIPLO_VICTORY_VOTE_RESULTS, 0);
+	for p in FIRST_PLAYER..PLAYERS {
 		if !in_game(cx, p) {
 			continue;
 		}
 		cx.es.temp_str.chars[0] = 0;
-		cx.es.temp_append(str_caret);
+		cx.es.temp_append(STR_CARET);
 		let name = Player::leader_name(&mut cx.rules(), p as i32);
 		cx.es.temp_append(&name);
-		cx.es.temp_append(str_space.get());
+		cx.es.temp_append(STR_SPACE.get());
 		let vote = cx.gs.mp_object.un_votes[p];
 		if vote > 0 {
-			let text = label(cx, labels::votes_for);
+			let text = label(cx, labels::VOTES_FOR);
 			cx.es.temp_append(&text);
-			cx.es.temp_append(str_space.get());
+			cx.es.temp_append(STR_SPACE.get());
 			let name = match player_at(vote) {
 				Some(v) => Player::leader_name(&mut cx.rules(), v as i32),
 				None => Vec::new(),
 			};
 			cx.es.temp_append(&name);
 		} else {
-			let text = label(cx, labels::abstains);
+			let text = label(cx, labels::ABSTAINS);
 			cx.es.temp_append(&text);
 		}
-		cx.es.temp_append(str_period_spaces);
+		cx.es.temp_append(STR_PERIOD_SPACES);
 		let text = cx.es.temp_str.view().to_vec();
 		Popup::add_text(cx, popup, Some(&text), false);
 	}
 	show(cx, popup);
-	for p in first_player..players {
+	for p in FIRST_PLAYER..PLAYERS {
 		if !in_game(cx, p) || cx.gs.mp_object.un_candidates[p] == 0 {
 			continue;
 		}
-		let n = (first_player..players)
+		let n = (FIRST_PLAYER..PLAYERS)
 			.filter(|&q| in_game(cx, q) && cx.gs.mp_object.un_votes[q] == p as i32)
 			.count() as i32;
 		let bits = civ3_game::city::city_queries::count_bits(cx.gs.game.player_bits) as i32;
 		if n > (bits - 1) / 2 {
-			cx.gs.game.end_kind = Game::end_diplomatic;
+			cx.gs.game.end_kind = Game::END_DIPLOMATIC;
 			cx.gs.game.winner = p as i32;
 			break;
 		}
@@ -181,11 +181,11 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 	if cx.gs.game.end_kind == -1 {
 		let form = crate::popup::popup::get_popup_form(cx);
 		let flags = if is_multiplayer(cx.gs) {
-			Popup::not_now
+			Popup::NOT_NOW
 		} else {
 			0
 		};
-		set_text(cx, form, str_no_diplo_victory, flags);
+		set_text(cx, form, STR_NO_DIPLO_VICTORY, flags);
 		show(cx, form);
 	} else {
 		let (kind, winner) = (cx.gs.game.end_kind, cx.gs.game.winner);
@@ -195,7 +195,7 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 			cx.gs.quit_game = 1;
 		} else {
 			frame_popup(cx, |cx, over| {
-				set_text(cx, over, str_game_over_man, 0);
+				set_text(cx, over, STR_GAME_OVER_MAN, 0);
 				if show(cx, over) == 0 {
 					cx.gs.back_to_menu = 1;
 					cx.gs.quit_game = 1;

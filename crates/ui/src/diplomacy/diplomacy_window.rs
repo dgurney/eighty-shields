@@ -10,7 +10,7 @@ use civ3_engine::regions::WindowId;
 use civ3_game::audio_policy::play_sound_effect;
 use civ3_game::interface::Network;
 use civ3_game::labels;
-use civ3_game::net::message::{MessageHead, MessageKind, head_size, to_all};
+use civ3_game::net::message::{HEAD_SIZE, MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::player::Player;
 use civ3_game::scenario::Scenario;
@@ -36,30 +36,30 @@ use civ3_base::literals::source as literals;
 /// only its initial value fills), by the player's era and war or peace,
 /// then by the other's culture group: the original's table names the
 /// eleventh and the sixteenth tune twice.
-const diplomacy_music_names: [Text; 20] = [
-	str_diplomacy_music_names_0,
-	str_diplomacy_music_names_1,
-	str_diplomacy_music_names_2,
-	str_diplomacy_music_names_3,
-	str_diplomacy_music_names_4,
-	str_diplomacy_music_names_5,
-	str_diplomacy_music_names_6,
-	str_diplomacy_music_names_7,
-	str_diplomacy_music_names_8,
-	str_diplomacy_music_names_9,
-	str_diplomacy_music_names_10,
-	str_diplomacy_music_names_11,
-	str_diplomacy_music_names_11,
-	str_diplomacy_music_names_13,
-	str_diplomacy_music_names_14,
-	str_diplomacy_music_names_15,
-	str_diplomacy_music_names_16,
-	str_diplomacy_music_names_16,
-	str_diplomacy_music_names_18,
-	str_diplomacy_music_names_19,
+const DIPLOMACY_MUSIC_NAMES: [Text; 20] = [
+	STR_DIPLOMACY_MUSIC_NAMES_0,
+	STR_DIPLOMACY_MUSIC_NAMES_1,
+	STR_DIPLOMACY_MUSIC_NAMES_2,
+	STR_DIPLOMACY_MUSIC_NAMES_3,
+	STR_DIPLOMACY_MUSIC_NAMES_4,
+	STR_DIPLOMACY_MUSIC_NAMES_5,
+	STR_DIPLOMACY_MUSIC_NAMES_6,
+	STR_DIPLOMACY_MUSIC_NAMES_7,
+	STR_DIPLOMACY_MUSIC_NAMES_8,
+	STR_DIPLOMACY_MUSIC_NAMES_9,
+	STR_DIPLOMACY_MUSIC_NAMES_10,
+	STR_DIPLOMACY_MUSIC_NAMES_11,
+	STR_DIPLOMACY_MUSIC_NAMES_11,
+	STR_DIPLOMACY_MUSIC_NAMES_13,
+	STR_DIPLOMACY_MUSIC_NAMES_14,
+	STR_DIPLOMACY_MUSIC_NAMES_15,
+	STR_DIPLOMACY_MUSIC_NAMES_16,
+	STR_DIPLOMACY_MUSIC_NAMES_16,
+	STR_DIPLOMACY_MUSIC_NAMES_18,
+	STR_DIPLOMACY_MUSIC_NAMES_19,
 ];
 
-const str_pick_whom: &[u8] = b"PICKWHOM";
+const STR_PICK_WHOM: &[u8] = b"PICKWHOM";
 
 /// Whether player `p` is in the game.
 fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
@@ -157,7 +157,7 @@ impl DiplomacyForm {
 			// A culture group past the five that the table has is none of
 			// its tunes.
 			let name = 5u32.wrapping_mul(theme).wrapping_add(group as u32);
-			let path = diplomacy_music_names
+			let path = DIPLOMACY_MUSIC_NAMES
 				.get(name as usize)
 				.map(|name| Scenario::resolve(&mut cx.rules(), name.get(), true).to_vec());
 			SoundProxy::wave_open(cx.es, tune, path.as_deref(), 0x102);
@@ -228,10 +228,10 @@ impl DiplomacyForm {
 			// it.
 			let screen = cx.ui.screen_player();
 			if cx.gs.players[screen as usize].treaties[other as usize] & 4 != 0 {
-				ask(cx, ui_literals::str_cant_confirm_war);
+				ask(cx, ui_literals::STR_CANT_CONFIRM_WAR);
 				return false;
 			}
-			ask(cx, ui_literals::str_confirm_war) != 1
+			ask(cx, ui_literals::STR_CONFIRM_WAR) != 1
 		})
 	}
 
@@ -244,7 +244,7 @@ impl DiplomacyForm {
 		frame_popup(cx, |cx, popup| {
 			cx.ui.popup_player_list = 6;
 			let script = cx.ui.script_path.view().to_vec();
-			Popup::form_set_text(cx, popup, &script, str_pick_whom, -1, None, 0x40, None);
+			Popup::form_set_text(cx, popup, &script, STR_PICK_WHOM, -1, None, 0x40, None);
 			let mut any = false;
 			// Each other player in the game whom it has met: the
 			// civilization's formal name, then at war or at peace with it.
@@ -255,25 +255,25 @@ impl DiplomacyForm {
 				if !in_game(cx, p) {
 					continue;
 				}
-				if cx.gs.players[me as usize].contact[p as usize] & Player::has_contact == 0 {
+				if cx.gs.players[me as usize].contact[p as usize] & Player::HAS_CONTACT == 0 {
 					continue;
 				}
 				cx.es.temp_str.chars[0] = 0;
 				let name = Player::civ_formal_name(&mut cx.rules(), p);
 				cx.es.temp_str.append(&name);
 				let war = cx.gs.players[me as usize].at_war[p as usize] != 0;
-				cx.es.temp_str.append(literals::str_space.get());
-				cx.es.temp_str.append(literals::str_open_paren.get());
+				cx.es.temp_str.append(literals::STR_SPACE.get());
+				cx.es.temp_str.append(literals::STR_OPEN_PAREN.get());
 				let label = label_at(
 					cx,
 					if war {
-						labels::at_war
+						labels::AT_WAR
 					} else {
-						labels::at_peace
+						labels::AT_PEACE
 					},
 				);
 				cx.es.temp_str.append(&label);
-				cx.es.temp_str.append(literals::str_close_paren.get());
+				cx.es.temp_str.append(literals::STR_CLOSE_PAREN.get());
 				let text = cx.es.temp_str.view().to_vec();
 				let choices = cx.ui.windows.part::<Popup>(popup).choices_id();
 				PopupChoices::add_choice(cx, choices, Some(&text), p);
@@ -297,23 +297,23 @@ impl DiplomacyForm {
 		// byte past its 0x104, the message's text up to five bytes past its
 		// end. Both have room for that here; the message sent is its 0x134
 		// bytes.
-		const size: usize = 0x134;
+		const SIZE: usize = 0x134;
 		let chat = form(cx, id).chat.id;
 		let typed = cx.ui.windows.part::<TextField>(chat).text_bytes().to_vec();
-		if typed == literals::str_none {
+		if typed == literals::STR_NONE {
 			return;
 		}
 		let mut copy = civ3_base::FixedString::<0x105>::new();
 		copy.assign(&typed);
-		TextField::set_text(cx, chat, Some(&mut literals::str_none.to_vec()));
+		TextField::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
 		// The message (ChatMessage): its head, and past it the player and
 		// the text, made once and made again for the second send.
 		let mut head = MessageHead::default();
-		let mut body = [0u8; size - head_size as usize + 5];
+		let mut body = [0u8; SIZE - HEAD_SIZE as usize + 5];
 		// To the player's own slot, then to the other's.
 		for own in [true, false] {
 			let me = cx.ui.screen_player();
-			crate::net::message::make(cx, &mut head, MessageKind::chat, size as u32, 0, to_all);
+			crate::net::message::make(cx, &mut head, MessageKind::Chat, SIZE as u32, 0, TO_ALL);
 			cstr::copy(&mut body[4..], copy.view());
 			body[0..4].copy_from_slice(&me.to_le_bytes());
 			let player = if own {
@@ -322,7 +322,7 @@ impl DiplomacyForm {
 				form(cx, id).other
 			};
 			let slot = crate::net::mp_queries::slot_of_player(cx, player);
-			let sent = size - head_size as usize;
+			let sent = SIZE - HEAD_SIZE as usize;
 			crate::net::layer_state::message_send(cx, slot, &mut head, &body[..sent], 8);
 		}
 	}
@@ -456,7 +456,7 @@ impl DiplomacyForm {
 		f.leader_time = 0;
 		f.advice_stays = 0;
 		f.can_say = [0; 7];
-		for k in 0..DiplomacyForm::category_count as usize {
+		for k in 0..DiplomacyForm::CATEGORY_COUNT as usize {
 			f.expanded[k] = 0;
 			f.our_open[k] = 0;
 			f.their_open[k] = 0;
@@ -487,15 +487,15 @@ impl DiplomacyForm {
 				item.offered = 0;
 			}
 		};
-		items(&mut f.categories, DiplomacyForm::category_count, 1);
-		const counts: [i32; 11] = [3, 32, 32, 2, 32, 0, 0, 2, 0, 0x200, 0x2000];
-		for k in 0..DiplomacyForm::category_count {
-			let count = if k == DiplomacyForm::strategic_resources || k == DiplomacyForm::luxuries {
+		items(&mut f.categories, DiplomacyForm::CATEGORY_COUNT, 1);
+		const COUNTS: [i32; 11] = [3, 32, 32, 2, 32, 0, 0, 2, 0, 0x200, 0x2000];
+		for k in 0..DiplomacyForm::CATEGORY_COUNT {
+			let count = if k == DiplomacyForm::STRATEGIC_RESOURCES || k == DiplomacyForm::LUXURIES {
 				resources
-			} else if k == DiplomacyForm::technologies {
+			} else if k == DiplomacyForm::TECHNOLOGIES {
 				techs
 			} else {
-				counts[k as usize]
+				COUNTS[k as usize]
 			};
 			items(&mut f.items[k as usize], count, 0);
 		}
@@ -623,14 +623,14 @@ pub fn diplomacy_form_idle(cx: &mut UiCx<'_>) -> u32 {
 }
 
 /// The modal loop's poll of the diplomacy screen's run.
-pub(crate) const idle: ModalPoll = ModalPoll::diplomacy_form_idle;
+pub(crate) const IDLE: ModalPoll = ModalPoll::DiplomacyFormIdle;
 
 /// The voice chat's transmission aimed at the session's player `id`
 /// (0x0049bd20): DVERR_NOTINITIALIZED, as voice is never up in the
 /// remaster.
 pub fn voice_transmit_to(id: u32) -> u32 {
 	let _ = id;
-	hr::voice_not_initialized
+	hr::VOICE_NOT_INITIALIZED
 }
 
 impl MessageNode {
@@ -660,7 +660,7 @@ pub fn message_list_delete(list: &mut MessageList, flags: u32) {
 /// argument and its lines, of the screen's node class.
 pub fn message_list_append(list: &mut MessageList, message: i32, arg: i32, lines: i32) {
 	let node = list.nodes.insert(MessageNode {
-		vtable: MessageNode::class_vtable,
+		vtable: MessageNode::CLASS_VTABLE,
 		item: [message, arg, lines],
 		next: None,
 		prev: None,

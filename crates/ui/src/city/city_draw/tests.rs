@@ -20,7 +20,7 @@ use crate::engine::form::SurfaceAt;
 use crate::state::UiCx;
 
 /// The saves, and how many of each one's first cities to draw.
-const saves: [(&str, i32); 6] = [
+const SAVES: [(&str, i32); 6] = [
 	("iroquois_wonders.SAV", 4),
 	("celts_space_race.SAV", 4),
 	("pacific_kamikaze.SAV", 3),
@@ -30,7 +30,7 @@ const saves: [(&str, i32); 6] = [
 ];
 
 /// The child's environment variable that names its save.
-const child_save: &str = "CIV3R_CITY_DRAW_CHILD_SAVE";
+const CHILD_SAVE: &str = "CIV3R_CITY_DRAW_CHILD_SAVE";
 
 /// The city of the city list's slot `slot` drawn on `at`: its line of
 /// results.
@@ -96,17 +96,17 @@ fn the_citys_parts_draw_as_the_cpp_port() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
-	if let Ok(name) = std::env::var(child_save) {
-		let (save, count) = saves.into_iter().find(|(save, _)| *save == name).unwrap();
+	if let Ok(name) = std::env::var(CHILD_SAVE) {
+		let (save, count) = SAVES.into_iter().find(|(save, _)| *save == name).unwrap();
 		for line in draw_save(Path::new(&install), save, count) {
 			report(&line);
 		}
 		return;
 	}
-	let names: Vec<&str> = saves.iter().map(|(save, _)| *save).collect();
+	let names: Vec<&str> = SAVES.iter().map(|(save, _)| *save).collect();
 	let lines = children(
 		"city::city_draw::tests::the_citys_parts_draw_as_the_cpp_port",
-		child_save,
+		CHILD_SAVE,
 		&names,
 	);
 	let actual = lines.join("\n");

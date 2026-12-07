@@ -5,7 +5,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::literals::source::str_two_texts;
+use civ3_base::literals::source::STR_TWO_TEXTS;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::pcx::{Surface, SurfaceClass};
@@ -38,39 +38,39 @@ use crate::main::main_gui::clear_colour;
 use crate::map::map_renderer::with_resource_sprite;
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{
-	str_four_texts, str_gcon_trade, str_mouseoverdoubleclick, str_mouseoverright,
+	STR_FOUR_TEXTS, STR_GCON_TRADE, STR_MOUSEOVERDOUBLECLICK, STR_MOUSEOVERRIGHT,
 };
 use crate::state::UiCx;
 
 mod source_literals {
-	pub const str_good_and_civ: &[u8] = b"%s %s (%s)";
-	pub const str_three_texts: &[u8] = b"%s %s %s";
-	pub const str_two_texts_exclaimed: &[u8] = b"%s %s!";
+	pub const STR_GOOD_AND_CIV: &[u8] = b"%s %s (%s)";
+	pub const STR_THREE_TEXTS: &[u8] = b"%s %s %s";
+	pub const STR_TWO_TEXTS_EXCLAIMED: &[u8] = b"%s %s!";
 }
 use source_literals::*;
 
 /// The labels of #TRADE_ADVISOR, by their lines.
 #[derive(Clone, Copy)]
 enum TradeLabel {
-	heading = 0,
-	line_list = 1,
-	received = 2,
-	spare = 3,
-	unused = 4,
-	connected = 5,
-	unconnected = 8,
-	trading = 11,
-	no_route_heading = 12,
-	no_partners = 13,
-	same_landmass = 14,
-	different_landmass = 15,
-	no_route_tip = 16,
-	location_separator = 17,
-	received_city_tip = 18,
-	resource_and_civ_tip = 19,
-	war_tip = 20,
-	our_embargo_tip = 21,
-	their_embargo_tip = 22,
+	Heading = 0,
+	LineList = 1,
+	Received = 2,
+	Spare = 3,
+	Unused = 4,
+	Connected = 5,
+	Unconnected = 8,
+	Trading = 11,
+	NoRouteHeading = 12,
+	NoPartners = 13,
+	SameLandmass = 14,
+	DifferentLandmass = 15,
+	NoRouteTip = 16,
+	LocationSeparator = 17,
+	ReceivedCityTip = 18,
+	ResourceAndCivTip = 19,
+	WarTip = 20,
+	OurEmbargoTip = 21,
+	TheirEmbargoTip = 22,
 }
 
 fn trade<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a TradeAdvisor {
@@ -386,7 +386,7 @@ fn city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 /// The pointer's sound over an item.
 fn pointer_sound(cx: &UiCx<'_>) {
 	if feedback_on(cx.es) != 0 {
-		feedback_play(str_mouseoverright.get());
+		feedback_play(STR_MOUSEOVERRIGHT.get());
 	}
 }
 
@@ -619,7 +619,7 @@ impl TradeAdvisor {
 		set_font(cx, id, font);
 		set_style(cx, id, 0x80000000);
 		clear_temp(cx);
-		let heading = label(cx, id, TradeLabel::heading);
+		let heading = label(cx, id, TradeLabel::Heading);
 		append(cx, heading.view());
 		let mut rect = UiRect {
 			left: 0xf7,
@@ -643,7 +643,7 @@ impl TradeAdvisor {
 		let name = Player::civ_formal_name(&mut cx.rules(), me);
 		append(cx, &name);
 		append(cx, b" - ");
-		let list = label(cx, id, TradeLabel::line_list);
+		let list = label(cx, id, TradeLabel::LineList);
 		append(cx, list.view());
 		let b = trade(cx, id).received_box;
 		draw_temp(cx, id, b.left + 0xf, b.top - 0xf);
@@ -660,7 +660,7 @@ impl TradeAdvisor {
 		set_font(cx, id, font);
 		set_style(cx, id, 0x80000de5);
 		clear_temp(cx);
-		let heading = label(cx, id, TradeLabel::connected);
+		let heading = label(cx, id, TradeLabel::Connected);
 		append(cx, heading.view());
 		draw_temp(cx, id, 0x60, 0x151);
 		clear_temp(cx);
@@ -698,7 +698,7 @@ impl TradeAdvisor {
 		clear_temp(cx);
 		red_text(cx, id);
 		append(cx, b" ");
-		let heading = label(cx, id, TradeLabel::unconnected);
+		let heading = label(cx, id, TradeLabel::Unconnected);
 		append(cx, heading.view());
 		draw_temp(cx, id, 0x123, 0x151);
 		text_width(cx, id, &temp(cx));
@@ -746,14 +746,14 @@ impl TradeAdvisor {
 			draw_temp(cx, id, b.left + 10, b.top + 0x11);
 		};
 		if partners == 0 && routes == 0 && none == 0 {
-			label_at(cx, TradeLabel::no_partners, 0);
+			label_at(cx, TradeLabel::NoPartners, 0);
 			clear_temp(cx);
 		}
 		let mut n = 0usize;
 		if partners > 0 || routes > 0 {
 			if skip == 0 {
 				red_text(cx, id);
-				label_at(cx, TradeLabel::trading, 0);
+				label_at(cx, TradeLabel::Trading, 0);
 				n = 1;
 				set_style(cx, id, 0x80000000);
 			} else {
@@ -797,7 +797,7 @@ impl TradeAdvisor {
 		pass(cx, Pass::Routed, &mut n, &mut skip);
 		if n < 8 && none > 0 {
 			red_text(cx, id);
-			label_at(cx, TradeLabel::no_route_heading, n);
+			label_at(cx, TradeLabel::NoRouteHeading, n);
 			n += 1;
 			set_style(cx, id, 0x80000000);
 		}
@@ -897,10 +897,10 @@ impl TradeAdvisor {
 					}
 					if trade(cx, id).hover[1] != row {
 						show_tip(cx, id, 1, row, x, y, |cx| {
-							let tip = label(cx, id, TradeLabel::received_city_tip);
+							let tip = label(cx, id, TradeLabel::ReceivedCityTip);
 							let name = cx.gs.cities[city].name;
 							sprintf(
-								str_two_texts,
+								STR_TWO_TEXTS,
 								&[Arg::Text(Some(tip.view())), Arg::Text(Some(name.view()))],
 							)
 						});
@@ -961,11 +961,11 @@ impl TradeAdvisor {
 							}
 							if trade(cx, id).hover[2] != row {
 								show_tip(cx, id, 2, row, x, y, |cx| {
-									let tip = label(cx, id, TradeLabel::resource_and_civ_tip);
+									let tip = label(cx, id, TradeLabel::ResourceAndCivTip);
 									let good = scenario::resource(cx.gs, g).name;
 									let name = Player::civ_formal_name(&mut cx.rules(), q);
 									sprintf(
-										str_good_and_civ,
+										STR_GOOD_AND_CIV,
 										&[
 											Arg::Text(Some(tip.view())),
 											Arg::Text(Some(good.view())),
@@ -1037,10 +1037,10 @@ impl TradeAdvisor {
 							if trade(cx, id).hover[3] != row {
 								show_tip(cx, id, 3, row, x, y, |cx| {
 									let good = scenario::resource(cx.gs, g).name;
-									let separator = label(cx, id, TradeLabel::location_separator);
+									let separator = label(cx, id, TradeLabel::LocationSeparator);
 									let name = Player::civ_formal_name(&mut cx.rules(), q);
 									sprintf(
-										str_three_texts,
+										STR_THREE_TEXTS,
 										&[
 											Arg::Text(Some(good.view())),
 											Arg::Text(Some(separator.view())),
@@ -1094,24 +1094,24 @@ impl TradeAdvisor {
 			if pressed {
 				tooltip_hide(cx);
 				let civilopedia = cx.ui.civilopedia.id;
-				Civilopedia::open_entry(cx, civilopedia, str_gcon_trade, 1);
+				Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, 1);
 				return true;
 			}
 			let text = {
-				let tip = label(cx, id, TradeLabel::no_route_tip);
+				let tip = label(cx, id, TradeLabel::NoRouteTip);
 				let landmass = label(
 					cx,
 					id,
 					if shared {
-						TradeLabel::same_landmass
+						TradeLabel::SameLandmass
 					} else {
-						TradeLabel::different_landmass
+						TradeLabel::DifferentLandmass
 					},
 				);
-				let separator = label(cx, id, TradeLabel::location_separator);
+				let separator = label(cx, id, TradeLabel::LocationSeparator);
 				let name = cx.gs.cities[city].name;
 				sprintf(
-					str_four_texts,
+					STR_FOUR_TEXTS,
 					&[
 						Arg::Text(Some(tip.view())),
 						Arg::Text(Some(landmass.view())),
@@ -1145,7 +1145,7 @@ impl TradeAdvisor {
 		if over != trade(cx, id).hover[0] {
 			trade_mut(cx, id).hover[0] = over;
 			if over != -1 && feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverdoubleclick);
+				feedback_play(STR_MOUSEOVERDOUBLECLICK);
 			}
 		}
 		if k != -1 && over > 0 && !routed(cx, over) {
@@ -1159,28 +1159,28 @@ impl TradeAdvisor {
 				trade_mut(cx, id).cursor_set = 0;
 			};
 			let text = if player(cx.gs, me as u32).at_war[over as usize] != 0 {
-				let tip = label(cx, id, TradeLabel::war_tip);
+				let tip = label(cx, id, TradeLabel::WarTip);
 				let noun = Player::civ_noun(&mut cx.rules(), over);
 				let text = sprintf(
-					str_two_texts_exclaimed,
+					STR_TWO_TEXTS_EXCLAIMED,
 					&[Arg::Text(Some(tip.view())), Arg::Text(Some(&noun))],
 				);
 				arrow(cx);
 				text
 			} else if player(cx.gs, me as u32).embargoes[over as usize] != 0 {
-				let tip = label(cx, id, TradeLabel::our_embargo_tip);
+				let tip = label(cx, id, TradeLabel::OurEmbargoTip);
 				let noun = Player::civ_noun(&mut cx.rules(), over);
 				let text = sprintf(
-					str_two_texts,
+					STR_TWO_TEXTS,
 					&[Arg::Text(Some(tip.view())), Arg::Text(Some(&noun))],
 				);
 				arrow(cx);
 				text
 			} else if player(cx.gs, over as u32).embargoes[me as usize] != 0 {
 				let noun = Player::civ_noun(&mut cx.rules(), over);
-				let tip = label(cx, id, TradeLabel::their_embargo_tip);
+				let tip = label(cx, id, TradeLabel::TheirEmbargoTip);
 				let text = sprintf(
-					str_two_texts,
+					STR_TWO_TEXTS,
 					&[Arg::Text(Some(&noun)), Arg::Text(Some(tip.view()))],
 				);
 				arrow(cx);
@@ -1190,23 +1190,23 @@ impl TradeAdvisor {
 				if pressed {
 					tooltip_hide(cx);
 					let civilopedia = cx.ui.civilopedia.id;
-					Civilopedia::open_entry(cx, civilopedia, str_gcon_trade, 1);
+					Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, 1);
 					return true;
 				}
-				let tip = label(cx, id, TradeLabel::no_route_tip);
+				let tip = label(cx, id, TradeLabel::NoRouteTip);
 				let landmass = label(
 					cx,
 					id,
 					if shared {
-						TradeLabel::same_landmass
+						TradeLabel::SameLandmass
 					} else {
-						TradeLabel::different_landmass
+						TradeLabel::DifferentLandmass
 					},
 				);
-				let separator = label(cx, id, TradeLabel::location_separator);
+				let separator = label(cx, id, TradeLabel::LocationSeparator);
 				let name = cx.gs.cities[theirs].name;
 				let text = sprintf(
-					str_four_texts,
+					STR_FOUR_TEXTS,
 					&[
 						Arg::Text(Some(tip.view())),
 						Arg::Text(Some(landmass.view())),
@@ -1250,11 +1250,11 @@ impl TradeAdvisor {
 					open_resource(cx, g);
 					return true;
 				}
-				let tip = label(cx, id, TradeLabel::resource_and_civ_tip);
+				let tip = label(cx, id, TradeLabel::ResourceAndCivTip);
 				let good = scenario::resource(cx.gs, g).name;
 				let name = Player::civ_formal_name(&mut cx.rules(), other);
 				let text = sprintf(
-					str_good_and_civ,
+					STR_GOOD_AND_CIV,
 					&[
 						Arg::Text(Some(tip.view())),
 						Arg::Text(Some(good.view())),
@@ -1286,7 +1286,7 @@ impl TradeAdvisor {
 		let me = me(cx);
 		let b = trade(cx, id).received_box;
 		let left = b.left;
-		let heading = label(cx, id, TradeLabel::received);
+		let heading = label(cx, id, TradeLabel::Received);
 		append(cx, heading.view());
 		draw_temp(cx, id, left + 0xf, b.top + 0x1d);
 		clear_temp(cx);
@@ -1331,7 +1331,7 @@ impl TradeAdvisor {
 			cx,
 			id,
 			b,
-			TradeLabel::spare,
+			TradeLabel::Spare,
 			0x19,
 			Player::count_resource_spare,
 		);
@@ -1344,7 +1344,7 @@ impl TradeAdvisor {
 			cx,
 			id,
 			b,
-			TradeLabel::unused,
+			TradeLabel::Unused,
 			0x14,
 			Player::count_resource_offers,
 		);
@@ -1542,9 +1542,9 @@ impl TradeAdvisor {
 
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(trade_advisor_vtable);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(TRADE_ADVISOR_VTABLE);
 		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(trade_advisor_part_vtable),
+			vtable: civ3_base::vtable!(TRADE_ADVISOR_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -1667,7 +1667,7 @@ impl TradeAdvisor {
 			if game.human_players & bit == 0 || j == me || game.player_bits & bit == 0 {
 				return false;
 			}
-			if player(cx.gs, me as u32).contact[j as usize] & Player::has_contact == 0 {
+			if player(cx.gs, me as u32).contact[j as usize] & Player::HAS_CONTACT == 0 {
 				return false;
 			}
 			!Player::trade_route_to(cx.gs, me, j, true)

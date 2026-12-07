@@ -15,19 +15,19 @@
 
 use crate::state::GameState;
 
-const fourccs: [&[u8; 4]; 27] = [
+const FOURCCS: [&[u8; 4]; 27] = [
 	b"BIC ", b"GAME", b"CNSL", b"WRLD", b"LEAD", b"UNIT", b"CITY", b"CLNY", b"AIBS", b"VLOC",
 	b"RADT", b"OUTP", b"DATE", b"PLGI", b"TILE", b"CONT", b"CTZN", b"CTPG", b"BINF", b"BITM",
 	b"POPD", b"IDLS", b"RPLE", b"RPLT", b"ESPN", b"CULT", b"PALV",
 ];
-const max_size: usize = 0x20_0000;
+const MAX_SIZE: usize = 0x20_0000;
 
 /// A record's FOURCC, its size and inclusive ranges of its data.
 type Ranges = (&'static [u8; 4], usize, &'static [(usize, usize)]);
 
 /// The bytes of a record's data that come from memory the game never set
 /// (save.rs's UNSET).
-const unset: &[Ranges] = &[
+const UNSET: &[Ranges] = &[
 	(b"AIBS", 0x14, &[(0x11, 0x13)]),
 	(b"CITY", 0x10, &[(0x09, 0x0b)]),
 	(
@@ -67,12 +67,12 @@ const unset: &[Ranges] = &[
 /// A count the game saves that holds what the heap held until the game
 /// first sets it (save.rs's NEVER_SET): a new city's teleports, which a set
 /// one keeps at 0 or 1.
-const never_set: &[(&[u8; 4], usize, usize, &[u32])] = &[(b"CITY", 0x08, 0x00, &[0, 1])];
+const NEVER_SET: &[(&[u8; 4], usize, usize, &[u32])] = &[(b"CITY", 0x08, 0x00, &[0, 1])];
 
 /// The fields a load and a save recompute (roundtrip.rs's ROUNDTRIP_RANGES):
 /// the play time, the CNSL viewport and scroll, and the cities' fields of
 /// the trade network's rebuild and the map's redraw.
-const rewritten: &[Ranges] = &[
+const REWRITTEN: &[Ranges] = &[
 	(b"GAME", 0x350, &[(0x254, 0x257)]),
 	(b"CNSL", 0xe4, &[(0xb4, 0xc3), (0xdc, 0xe3)]),
 	(b"CITY", 0x88, &[(0x7c, 0x7f)]),
@@ -80,21 +80,21 @@ const rewritten: &[Ranges] = &[
 	(b"CITY", 0x24, &[(0x00, 0x23)]),
 ];
 
-const magic: &[u8] = b"CIV3\0\x1a";
+const MAGIC: &[u8] = b"CIV3\0\x1a";
 /// The header's GUID, which save_game makes anew.
-const header_guid: (usize, usize) = (0x0e, 0x1d);
-const game_nonce: usize = 0x00;
-const game_nonce_bound: u32 = 1024;
-const game_flags: usize = 0x08;
-const keep_random_state: u32 = 1 << 8;
-const game_random: usize = 0x40;
-const game_player_bits: usize = 0x4c;
-const tile_unit: usize = 0x08;
-const unit_x: usize = 0x04;
-const unit_y: usize = 0x08;
-const unit_selected: usize = 0x3c;
-const citizen_mood: usize = 0x108;
-const citizen_worker_type: usize = 0x11c;
+const HEADER_GUID: (usize, usize) = (0x0e, 0x1d);
+const GAME_NONCE: usize = 0x00;
+const GAME_NONCE_BOUND: u32 = 1024;
+const GAME_FLAGS: usize = 0x08;
+const KEEP_RANDOM_STATE: u32 = 1 << 8;
+const GAME_RANDOM: usize = 0x40;
+const GAME_PLAYER_BITS: usize = 0x4c;
+const TILE_UNIT: usize = 0x08;
+const UNIT_X: usize = 0x04;
+const UNIT_Y: usize = 0x08;
+const UNIT_SELECTED: usize = 0x3c;
+const CITIZEN_MOOD: usize = 0x108;
+const CITIZEN_WORKER_TYPE: usize = 0x11c;
 
 /// The scenario's counts that the comparison reads, as the golden
 /// comparison takes them from the save's rules.
@@ -157,15 +157,15 @@ fn records(a: &[u8]) -> Vec<Record> {
 			continue;
 		}
 		let tag: [u8; 4] = a[p..p + 4].try_into().unwrap();
-		if !fourccs.contains(&&tag) {
+		if !FOURCCS.contains(&&tag) {
 			continue;
 		}
 		let size = u32_at(a, p + 4) as usize;
 		let k = unset_so_far.partition_point(|r| *r <= (p, usize::MAX));
 		let in_unset = k > 0 && unset_so_far[k - 1].1 >= p;
-		if size > 0 && size < max_size && p + 8 + size <= a.len() && !in_unset {
+		if size > 0 && size < MAX_SIZE && p + 8 + size <= a.len() && !in_unset {
 			out.push(Record { at: p, tag, size });
-			for (lo, hi) in ranges_of(unset, &tag, size) {
+			for (lo, hi) in ranges_of(UNSET, &tag, size) {
 				let range = (p + 8 + lo, p + 8 + hi);
 				let k = unset_so_far.partition_point(|r| *r <= range);
 				unset_so_far.insert(k, range);
@@ -200,8 +200,8 @@ fn clear_tile_units(data: &mut [u8], recs: &[Record]) {
 		.filter(|r| r.tag == *b"UNIT" && r.size == 0x1d8)
 		.enumerate()
 	{
-		let x = u32_at(data, r.at + 8 + unit_x);
-		let y = u32_at(data, r.at + 8 + unit_y);
+		let x = u32_at(data, r.at + 8 + UNIT_X);
+		let y = u32_at(data, r.at + 8 + UNIT_Y);
 		let index = half_width.wrapping_mul(y).wrapping_add((x & 0xffff) / 2) & 0xffff;
 		if let Some(head) = expected.get_mut(index as usize) {
 			*head = slot as i32;
@@ -215,7 +215,7 @@ fn clear_tile_units(data: &mut [u8], recs: &[Record]) {
 		if at + tile_size > data.len() || &data[at..at + 4] != b"TILE" {
 			return;
 		}
-		let off = at + 8 + tile_unit;
+		let off = at + 8 + TILE_UNIT;
 		if u32_at(data, off) as i32 == head {
 			data[off..off + 4].fill(0);
 		}
@@ -226,17 +226,17 @@ fn clear_tile_units(data: &mut [u8], recs: &[Record]) {
 /// block) of the players in the game zeroed, as roundtrip.rs's
 /// clear_lead_resource_arrays does.
 fn clear_lead_resources(data: &mut [u8], recs: &[Record], counts: &Counts, player_bits: u32) {
-	const lead_size: usize = 0x159c;
-	const landmass_count: usize = 0x19c - 0x1c;
-	const arrays_allocated: usize = 0x11b4 - 0x1c;
+	const LEAD_SIZE: usize = 0x159c;
+	const LANDMASS_COUNT: usize = 0x19c - 0x1c;
+	const ARRAYS_ALLOCATED: usize = 0x11b4 - 0x1c;
 	for r in recs {
-		if r.tag != *b"LEAD" || r.size != lead_size {
+		if r.tag != *b"LEAD" || r.size != LEAD_SIZE {
 			continue;
 		}
 		let at = r.at + 8;
 		let id = u32_at(data, at) as i32;
-		let landmasses = u32_at(data, at + landmass_count) as i32;
-		let allocated = data[at + arrays_allocated];
+		let landmasses = u32_at(data, at + LANDMASS_COUNT) as i32;
+		let allocated = data[at + ARRAYS_ALLOCATED];
 		if landmasses < 0 {
 			continue;
 		}
@@ -296,16 +296,16 @@ fn clear_lead_resources(data: &mut [u8], recs: &[Record], counts: &Counts, playe
 /// The file's bytes as the comparison sees them.
 pub fn compared(file: &[u8], counts: &Counts) -> Vec<u8> {
 	let mut data = file.to_vec();
-	if !data.starts_with(magic) {
+	if !data.starts_with(MAGIC) {
 		return data;
 	}
 	let recs = records(&data);
 	clear_tile_units(&mut data, &recs);
 	for r in &recs {
-		for (lo, hi) in ranges_of(unset, &r.tag, r.size) {
+		for (lo, hi) in ranges_of(UNSET, &r.tag, r.size) {
 			zero(&mut data, r.at + 8 + lo, r.at + 8 + hi);
 		}
-		for (tag, size, at, set) in never_set {
+		for (tag, size, at, set) in NEVER_SET {
 			if r.tag == **tag && r.size == *size {
 				let k = r.at + 8 + at;
 				if !set.contains(&u32_at(&data, k)) {
@@ -314,42 +314,42 @@ pub fn compared(file: &[u8], counts: &Counts) -> Vec<u8> {
 			}
 		}
 	}
-	if data.len() > header_guid.1 {
-		zero(&mut data, header_guid.0, header_guid.1);
+	if data.len() > HEADER_GUID.1 {
+		zero(&mut data, HEADER_GUID.0, HEADER_GUID.1);
 	}
 	let player_bits = recs
 		.iter()
 		.find(|r| r.tag == *b"GAME" && r.size == 0x350)
-		.map_or(0, |r| u32_at(&data, r.at + 8 + game_player_bits));
+		.map_or(0, |r| u32_at(&data, r.at + 8 + GAME_PLAYER_BITS));
 	let selected = recs
 		.iter()
-		.filter(|r| r.tag == *b"UNIT" && r.size == 0x1d8 && data[r.at + 8 + unit_selected] == 1)
+		.filter(|r| r.tag == *b"UNIT" && r.size == 0x1d8 && data[r.at + 8 + UNIT_SELECTED] == 1)
 		.count();
 	for r in &recs {
-		for (lo, hi) in ranges_of(rewritten, &r.tag, r.size) {
+		for (lo, hi) in ranges_of(REWRITTEN, &r.tag, r.size) {
 			zero(&mut data, r.at + 8 + lo, r.at + 8 + hi);
 		}
 		let at = r.at + 8;
 		match (&r.tag, r.size) {
 			(b"GAME", 0x350) => {
-				if u32_at(&data, at + game_nonce) < game_nonce_bound {
-					data[at + game_nonce..at + game_nonce + 4].fill(0);
+				if u32_at(&data, at + GAME_NONCE) < GAME_NONCE_BOUND {
+					data[at + GAME_NONCE..at + GAME_NONCE + 4].fill(0);
 				}
-				if u32_at(&data, at + game_flags) & keep_random_state == 0 {
-					data[at + game_random..at + game_random + 4].fill(0);
+				if u32_at(&data, at + GAME_FLAGS) & KEEP_RANDOM_STATE == 0 {
+					data[at + GAME_RANDOM..at + GAME_RANDOM + 4].fill(0);
 				}
 			}
 			(b"UNIT", 0x1d8) => {
-				if data[at + unit_selected] <= 1 && selected <= 1 {
-					data[at + unit_selected] = 0;
+				if data[at + UNIT_SELECTED] <= 1 && selected <= 1 {
+					data[at + UNIT_SELECTED] = 0;
 				}
 			}
 			(b"CTZN", 0x12c) => {
 				if data[at] == 0
-					&& u32_at(&data, at + citizen_worker_type) == counts.default_citizen
-					&& u32_at(&data, at + citizen_mood) <= 2
+					&& u32_at(&data, at + CITIZEN_WORKER_TYPE) == counts.default_citizen
+					&& u32_at(&data, at + CITIZEN_MOOD) <= 2
 				{
-					data[at + citizen_mood..at + citizen_mood + 4].fill(0);
+					data[at + CITIZEN_MOOD..at + CITIZEN_MOOD + 4].fill(0);
 				}
 			}
 			_ => {}

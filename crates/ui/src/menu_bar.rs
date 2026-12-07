@@ -42,8 +42,8 @@ pub struct MenuBar {
 }
 
 impl MenuBar {
-	pub const holds_menu: u8 = 0x1;
-	pub const stays_open: u8 = 0x4;
+	pub const HOLDS_MENU: u8 = 0x1;
+	pub const STAYS_OPEN: u8 = 0x4;
 }
 
 /// A menu bar: its handle in the interface's arena of them.
