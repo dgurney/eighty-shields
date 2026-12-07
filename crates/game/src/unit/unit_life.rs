@@ -28,12 +28,12 @@ use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef};
 use crate::unit_state::flak_slots;
 
-civ3_base::literal!(sacrifice_culture_rate: i32 = 20);
+const sacrifice_culture_rate: i32 = 20;
 
-civ3_base::string!(str_disband_shields = b"DISBANDSHIELDS");
-civ3_base::string!(str_jungle_disease = b"UNITJUNGLEDISEASE");
-civ3_base::string!(str_sacrifice_report = b"SACRIFICE_REPORT");
-civ3_base::string!(str_ship_sunk = b"SHIPSUNK");
+const str_disband_shields: &[u8] = b"DISBANDSHIELDS";
+const str_jungle_disease: &[u8] = b"UNITJUNGLEDISEASE";
+const str_sacrifice_report: &[u8] = b"SACRIFICE_REPORT";
+const str_ship_sunk: &[u8] = b"SHIPSUNK";
 
 const none: u32 = 0xFFFF_FFFF;
 const land: i32 = 0;
@@ -269,7 +269,7 @@ impl Unit {
 					text_param(cx, &name);
 					text_param_int(cx.es, 0, shields);
 					cx.ui
-						.map_message(cx.gs, cx.es, x, y, str_disband_shields.get(), 0);
+						.map_message(cx.gs, cx.es, x, y, str_disband_shields, 0);
 					cx.ui.redraw_map();
 				}
 			}
@@ -305,15 +305,14 @@ impl Unit {
 			gs.units[u].y,
 		);
 		let cost = Player::unit_cost(gs, owner, r#type, false);
-		let mut culture =
-			(cost as u32).wrapping_mul(*sacrifice_culture_rate.get() as u32) as i32 / 10;
+		let mut culture = (cost as u32).wrapping_mul(sacrifice_culture_rate as u32) as i32 / 10;
 		let Some(city) = city_at(gs, x, y) else {
 			return culture;
 		};
 		let government = player(gs, u32::from(gs.cities[city].owner)).government;
 		if scenario::government(gs, government).xenophobic != 0 {
 			let share = City::nationals_share(gs, city);
-			if share < f64::from(*float_0_51.get()) {
+			if share < f64::from(float_0_51) {
 				return 0;
 			}
 		}
@@ -394,7 +393,7 @@ impl Unit {
 			let city_name = cx.gs.cities[city].name.view().to_vec();
 			text_param_string(cx.es, 2, &city_name, none as i32, none as i32);
 			cx.ui
-				.map_message(cx.gs, cx.es, x, y, str_sacrifice_report.get(), 1);
+				.map_message(cx.gs, cx.es, x, y, str_sacrifice_report, 1);
 		}
 		true
 	}
@@ -448,12 +447,8 @@ impl Unit {
 		if city_at(cx.gs, x, y).is_some() {
 			Player::set_science_age(cx, owner, true);
 			if cx.gs.units[u].id == cx.ui.screen_player() {
-				cx.ui.notice(
-					cx.gs,
-					cx.es,
-					str_summary_golden_age.get(),
-					NoticeAction::none,
-				);
+				cx.ui
+					.notice(cx.gs, cx.es, str_summary_golden_age, NoticeAction::none);
 			}
 		}
 		Unit::despawn(cx, u, 0, true, false, false, false, false, false);
@@ -679,7 +674,7 @@ impl Unit {
 					},
 				) == 0
 				{
-					lost(cx, str_ship_sunk.get(), true);
+					lost(cx, str_ship_sunk, true);
 					return;
 				}
 			}
@@ -688,7 +683,7 @@ impl Unit {
 				&& terrain(cx.gs) == jungle
 				&& draw(cx.gs, jungle_loss) == 0
 			{
-				lost(cx, str_jungle_disease.get(), false);
+				lost(cx, str_jungle_disease, false);
 				return;
 			}
 		}

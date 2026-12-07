@@ -15,11 +15,11 @@ use crate::random::Random;
 use crate::save::TempFile;
 use crate::state::{Cx, GameState};
 
-civ3_base::string!(str_civ3xinf_dat = b"Civ3XInf.dat");
-civ3_base::string!(str_fixed_1st_try = b"* * * * * * * * * * * * * * * * Fixed on 1st try!\n");
-civ3_base::string!(str_fixed_2nd_try = b"* * * * * * * * * * * * * * * * Fixed on 2nd try!\n");
-civ3_base::string!(str_fixed_3rd_try = b"* * * * * * * * * * * * * * * * Fixed on 3rd try!\n");
-civ3_base::string!(str_jaimo_zip = b"Extras\\Jaimo.zip");
+const str_civ3xinf_dat: &[u8] = b"Civ3XInf.dat";
+const str_fixed_1st_try: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 1st try!\n";
+const str_fixed_2nd_try: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 2nd try!\n";
+const str_fixed_3rd_try: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 3rd try!\n";
+const str_jaimo_zip: &[u8] = b"Extras\\Jaimo.zip";
 
 /// A draw of `limit`, as the callers compare it: its low word.
 fn draw(rng: &mut Random, limit: u32) -> u16 {
@@ -169,12 +169,12 @@ fn unpack_jaimo_through(temp: &mut TempFile) {
 	if civ3_core::timer::local_time().year + 1900 < 2003 {
 		return;
 	}
-	if civ3_io::file::attributes(str_jaimo_zip.get()).is_ok() {
+	if civ3_io::file::attributes(str_jaimo_zip).is_ok() {
 		return;
 	}
 	temp.name.data_mut()[0] = 0;
-	let file = temp.decompress_file(str_civ3xinf_dat.get(), None);
-	let _ = civ3_io::file::rename(civ3_base::text::until_nul(file), str_jaimo_zip.get());
+	let file = temp.decompress_file(str_civ3xinf_dat, None);
+	let _ = civ3_io::file::rename(civ3_base::text::until_nul(file), str_jaimo_zip);
 }
 
 impl Map {
@@ -313,11 +313,11 @@ impl Map {
 					true
 				};
 				let first = wrapped(&cx.gs.scenario.map, x16, y16, if odd { 1 } else { -1 }, -1);
-				if take(cx, first, true, Some(str_fixed_1st_try.get())) {
+				if take(cx, first, true, Some(str_fixed_1st_try)) {
 					continue;
 				}
 				let second = wrapped(&cx.gs.scenario.map, x16, y16, if odd { -1 } else { 1 }, -1);
-				if take(cx, second, true, Some(str_fixed_2nd_try.get())) {
+				if take(cx, second, true, Some(str_fixed_2nd_try)) {
 					continue;
 				}
 				let above = wrapped(&cx.gs.scenario.map, x16, y16, 0, -2);
@@ -332,7 +332,7 @@ impl Map {
 					let t = at_xy(cx.gs, below.x, below.y);
 					set_terrain(cx, t, Tile::coast, below.x, below.y);
 				}
-				civ3_core::process::debug_output(str_fixed_3rd_try.get());
+				civ3_core::process::debug_output(str_fixed_3rd_try);
 			}
 
 			// The set (-1 for none) and the picture.

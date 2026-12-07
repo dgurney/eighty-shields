@@ -9,12 +9,12 @@
 //! saved games (`civ3_game::save::save::TempFile`), which open them on the
 //! platform's file system by the guest's paths.
 
+use civ3_base::FixedString;
 use civ3_base::crt::streams::{CrtFile, fclose, file_length, fopen, fread, fwrite};
 use civ3_base::literals::Text;
 use civ3_base::literals::source::{
 	str_civ3f_bix, str_colon_space, str_conquests_biq, str_rb, str_wb,
 };
-use civ3_base::{FixedString, string};
 use civ3_engine::regions::WindowId;
 use civ3_game::game::Game;
 use civ3_game::labels;
@@ -33,7 +33,7 @@ use crate::net::setup::setup_records::{at_slot, local_slot};
 use crate::net::setup_messages::{RulesFileMessage, ScenarioFileMessage};
 use crate::state::UiCx;
 
-string!(str_mp_save_tmp = b"MPSave.tmp");
+const str_mp_save_tmp: &[u8] = b"MPSave.tmp";
 
 // The temporary files' names: the pointers to them that the originals read
 // at each use, which no code writes.
@@ -67,7 +67,7 @@ fn compress_to(temp: &mut TempFile, path: &[u8], name: &[u8]) -> Option<CrtFile>
 /// `data` written to the file `name`, which is opened anew; whether it could
 /// be.
 fn write_file(name: &[u8], data: &[u8]) -> bool {
-	let Some(mut stream) = fopen(name, str_wb.get()) else {
+	let Some(mut stream) = fopen(name, str_wb) else {
 		return false;
 	};
 	fwrite(data, 1, data.len() as u32, &mut stream);
@@ -156,9 +156,9 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	let mut temp = TempFile::new();
 	// civ3F.bix for a scenario of the Fantasy rules, else conquests.biq.
 	let rules = if cx.gs.scenario.rules_kind == 2 {
-		str_civ3f_bix.get()
+		str_civ3f_bix
 	} else {
-		str_conquests_biq.get()
+		str_conquests_biq
 	};
 	let Some(mut stream) = compress_to(&mut temp, rules, rules_temp()) else {
 		return;
@@ -252,7 +252,7 @@ impl MpSession {
 		// "Scenario: <its file>", cut to the line: a file name of over about
 		// 0xf8 characters runs the original's on over its frame.
 		line.assign_truncated(&label(cx, labels::scenario));
-		line.append_truncated(str_colon_space.get());
+		line.append_truncated(str_colon_space);
 		line.append_truncated(cx.gs.scenario.file.view());
 		MpSession::add_line(cx, id, &line.view().to_vec(), 0);
 		let s = session_mut(cx, id);
@@ -269,7 +269,7 @@ impl MpSession {
 	pub fn receive_save_file(cx: &mut UiCx<'_>, id: WindowId, data: &[u8]) {
 		let had_no_setup = !Game::has_setup_kind(cx.gs, 2);
 		let preferences = cx.gs.game.preferences;
-		let name = str_mp_save_tmp.get();
+		let name = str_mp_save_tmp;
 		let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 		write_file(name, data);
 		MpSession::close_setup_pickers(cx, id);

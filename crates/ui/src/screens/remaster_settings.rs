@@ -294,7 +294,7 @@ impl RemasterSettingsDialog {
 
 	fn init_options(cx: &mut UiCx<'_>, id: WindowId) {
 		let cfg = civ3_io::config::current();
-		let file_dialog_was = civ3_game::prefs::peek_int(cx.gs, str_windows_file_box.get(), 0) != 0;
+		let file_dialog_was = civ3_game::prefs::peek_int(cx.gs, str_windows_file_box, 0) != 0;
 		let d = dialog_mut(cx, id);
 		d.shown[fullscreen_box] = !civ3_window::display::fullscreen_only();
 		d.shown[skip_intro_box] = true;
@@ -551,7 +551,7 @@ impl RemasterSettingsDialog {
 		if shown[file_dialog_box] && checked[file_dialog_box] != was {
 			civ3_game::prefs::put_int(
 				cx.gs,
-				str_windows_file_box.get(),
+				str_windows_file_box,
 				i32::from(checked[file_dialog_box]),
 			);
 		}

@@ -18,7 +18,7 @@ use crate::civilopedia_page::{
 use crate::interface_art::ImprovementArt;
 use crate::state::UiCx;
 
-civ3_base::string!(str_label_per_number = b"%s %s: %d");
+const str_label_per_number: &[u8] = b"%s %s: %d";
 
 /// A building's kind, as its entry's.
 fn building_kind(b: &Building) -> i32 {
@@ -160,7 +160,7 @@ impl Entry {
 			let per_turn = label(cx, labels::per_turn);
 			let culture = label(cx, labels::culture);
 			let text = sprintf(
-				str_label_per_number.get(),
+				str_label_per_number,
 				&[
 					Arg::Text(culture.as_deref()),
 					Arg::Text(per_turn.as_deref()),

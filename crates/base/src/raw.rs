@@ -56,7 +56,7 @@ pub fn store<T: Raw>(bytes: &mut [u8], at: usize, value: T) {
 /// The file writers copy whole dwords before trailing bytes. Within one
 /// buffer, where the destination overlaps a later source dword, each dword
 /// sees the write before it; otherwise the copy is a memmove.
-pub fn copy_dwords_forward(buffer: &mut [u8], dst: usize, src: usize, count: u32) {
+fn copy_dwords_forward(buffer: &mut [u8], dst: usize, src: usize, count: u32) {
 	let bytes = count as usize * 4;
 	if bytes == 0 {
 		return;

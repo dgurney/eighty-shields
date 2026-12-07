@@ -1,7 +1,6 @@
 //! A city's growth each turn, the food it stores, its starvation, and the
 //! citizens it gains.
 
-use civ3_base::string;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
@@ -11,7 +10,7 @@ use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::state::{Cx, GameState, map, player, scenario};
 
-string!(str_starve = b"STARVE");
+const str_starve: &[u8] = b"STARVE";
 
 const none: u32 = 0xFFFF_FFFF;
 // The largest city, and the area's tiles (neighbor_offset's 0 to 20).
@@ -79,7 +78,7 @@ impl City {
 				let name = cx.gs.cities[city].name.view().to_vec();
 				text_param_string(cx.es, 0, &name, none as i32, none as i32);
 				cx.ui
-					.map_message(cx.gs, cx.es, x as i32, y as i32, str_starve.get(), 1);
+					.map_message(cx.gs, cx.es, x as i32, y as i32, str_starve, 1);
 			}
 			City::remove_population(cx, city, 1, -1, true);
 			if cx.gs.cities[city].population.size == 0 {

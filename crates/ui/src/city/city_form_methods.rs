@@ -61,12 +61,12 @@ use crate::popup::Popup;
 use crate::source_literals::str_mouseoverright;
 use crate::state::UiCx;
 
-civ3_base::string!(str_art_city_buildings_large = b"art\\city screen\\buildings-large.pcx");
-civ3_base::string!(str_art_city_buildings_small = b"art\\city screen\\buildings-small.pcx");
-civ3_base::string!(str_unhappiness_share = b"^%d%% %s");
-civ3_base::string!(str_unsigned = b"%lu");
+const str_art_city_buildings_large: &[u8] = b"art\\city screen\\buildings-large.pcx";
+const str_art_city_buildings_small: &[u8] = b"art\\city screen\\buildings-small.pcx";
+const str_unhappiness_share: &[u8] = b"^%d%% %s";
+const str_unsigned: &[u8] = b"%lu";
 
-civ3_base::literal!(citizen_head_width: i32 = 49);
+const citizen_head_width: i32 = 49;
 
 // What the city screen's files share: the screen, its city, the person on
 // the screen, the controls' test and the sprites' draws.
@@ -768,7 +768,7 @@ impl CityForm {
 				CityForm::citizen_place(cx, id, citizen);
 				tip_rect.left = x;
 				tip_rect.top = form(cx, id).citizens_box[1];
-				tip_rect.right = x + *citizen_head_width.get();
+				tip_rect.right = x + citizen_head_width;
 				tip_rect.bottom = tip_rect.top + 0x19;
 				// An unhappy citizen's popup of the causes of the city's
 				// unhappiness, by their shares.
@@ -795,7 +795,7 @@ impl CityForm {
 						// Cut to the line's buffer, past which a long
 						// cause's name runs in the original.
 						let text = sprintf(
-							str_unhappiness_share.get(),
+							str_unhappiness_share,
 							&[Arg::from(shares[k as usize]), Arg::from(&name[..])],
 						);
 						line.assign_truncated(&text);
@@ -975,7 +975,7 @@ impl CityForm {
 		}
 		let heads = form(cx, id).citizens_box;
 		let room = heads[2] - heads[0];
-		let w = *citizen_head_width.get();
+		let w = citizen_head_width;
 		let count = cx.gs.cities[city].population.size + 4;
 		let mut step = w;
 		if count > 1 && w * count > room {
@@ -1207,7 +1207,7 @@ impl CityForm {
 			let made = sprites(cx, count);
 			form_mut(cx, id).improvement_icons_small = Some(made);
 		}
-		read(cx, &mut surface, str_art_city_buildings_small.get());
+		read(cx, &mut surface, str_art_city_buildings_small);
 		for b in 0..cx.gs.scenario.building_count {
 			let row = improvement_art(cx, b).number;
 			let col = column(cx, b);
@@ -1225,7 +1225,7 @@ impl CityForm {
 		let made = sprites(cx, cx.gs.scenario.building_count);
 		form_mut(cx, id).improvement_icons_large = Some(made);
 		if cx.gs.scenario.building_count != 0 {
-			read(cx, &mut surface, str_art_city_buildings_large.get());
+			read(cx, &mut surface, str_art_city_buildings_large);
 		}
 		for b in 0..cx.gs.scenario.building_count {
 			let row = improvement_art(cx, b).number;
@@ -1604,7 +1604,7 @@ impl CityForm {
 			civ3_base::x86::divide_error("CityForm::draw_header");
 		}
 		let people = (size * (size + 1) / 2 * 10000) as u32 + (food / cost_factor) as u32;
-		population_digits.assign(&sprintf(str_unsigned.get(), &[Arg::from(people)]));
+		population_digits.assign(&sprintf(str_unsigned, &[Arg::from(people)]));
 		let mut digits = population_digits.view().to_vec();
 		let (mut k, mut n) = (digits.len(), 0);
 		while k > 0 {
@@ -1725,7 +1725,7 @@ impl CityForm {
 			cx.ui.luxury_list[k as usize] = entry;
 		}
 		luxury_list_sort(&mut cx.ui.luxury_list);
-		let faces = civ3_base::literals::source::marketplace_luxury_faces.get();
+		let faces = &civ3_base::literals::source::marketplace_luxury_faces;
 		let mut luxuries: u32 = 0;
 		let owner = cx.gs.cities[city].owner;
 		for g in 0..goods {

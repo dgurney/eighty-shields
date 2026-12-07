@@ -33,8 +33,8 @@ use crate::list_box::ListBoxBase;
 use crate::picker::{Picker, PickerClass, PickerRef};
 use crate::state::UiCx;
 
-civ3_base::string!(str_governor_background = b"art\\City Screen\\governorBack.pcx");
-civ3_base::string!(str_governor_win = b"GOVERNOR_WIN");
+const str_governor_background: &[u8] = b"art\\City Screen\\governorBack.pcx";
+const str_governor_win: &[u8] = b"GOVERNOR_WIN";
 
 /// The frame of the popups (Art\popupborders.pcx's pieces) drawn around a
 /// surface's jgl surface, whose slot 0xd4 gives its rectangle; none without
@@ -345,8 +345,7 @@ impl Governor {
 		let mut reader = TextReader::new();
 		governor_mut(cx, id).open_picker = -1;
 		// The background, read and let go at once: nothing draws it.
-		let background =
-			Scenario::resolve(&mut cx.rules(), str_governor_background.get(), true).to_vec();
+		let background = Scenario::resolve(&mut cx.rules(), str_governor_background, true).to_vec();
 		surface.read_pcx(cx, &background, None, 0, 0x100, 2);
 		surface.release_surface(cx.es);
 		Form::create(cx, id, 0xac, 0x53, 0x2a5, 0x26c, None, 0, None, None, None);
@@ -360,7 +359,7 @@ impl Governor {
 		reader.init(0x104);
 		let labels_file = cx.es.labels_file.get();
 		let labels = Scenario::resolve(&mut cx.rules(), labels_file, true).to_vec();
-		if !reader.open(cx.es, Some(&labels), Some(str_governor_win.get())) {
+		if !reader.open(cx.es, Some(&labels), Some(str_governor_win)) {
 			for line in 0..Governor::text_count as usize {
 				let text = cstr::view(reader.read_line().unwrap_or_default()).to_vec();
 				governor_mut(cx, id).texts[line].assign_capped(&text, 0x104);
@@ -468,13 +467,7 @@ impl Governor {
 		let check = governor(cx, id).defaults_box.id;
 		CheckBoxState::reset_control(cx, check);
 		list_part_set_bounds(cx, check, 0x1e, 0x23a, 0x10, 0x10, 0);
-		CheckBoxState::set_text(
-			cx,
-			check,
-			Some(civ3_base::literals::source::str_none.get()),
-			0,
-			0,
-		);
+		CheckBoxState::set_text(cx, check, Some(civ3_base::literals::source::str_none), 0, 0);
 		dispatch::attach_to(cx, check, Some(id), 0x1e, 0x23a, 0x1000120);
 		dispatch::open(cx, check, 0);
 		dispatch::refresh(cx, check);

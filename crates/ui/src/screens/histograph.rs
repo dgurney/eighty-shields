@@ -33,9 +33,9 @@ use crate::victory_status_text::{
 };
 
 mod source_literals {
-	civ3_base::string!(pub str_braced_number = b"{%d}");
-	civ3_base::string!(pub str_ranking_ellipsis = b"...:");
-	civ3_base::string!(pub str_score_tenths = b"%5.1f");
+	pub const str_braced_number: &[u8] = b"{%d}";
+	pub const str_ranking_ellipsis: &[u8] = b"...:";
+	pub const str_score_tenths: &[u8] = b"%5.1f";
 }
 use source_literals::*;
 
@@ -155,7 +155,7 @@ fn sort_ranks(ranks: &mut [HistographRank; 32], count: i32) {
 fn ranked_name(cx: &mut UiCx<'_>, at: SurfaceAt, name: &[u8]) {
 	temp_clear(cx);
 	cx.es.temp_str.append(civ3_base::text::cstr::view(name));
-	cx.es.temp_append(str_colon_short.get());
+	cx.es.temp_append(str_colon_short);
 	let wide = |cx: &mut UiCx<'_>| {
 		let text = temp(cx);
 		Surface::text_width(cx, at, Some(&text)) as i32 > name_width
@@ -167,7 +167,7 @@ fn ranked_name(cx: &mut UiCx<'_>, at: SurfaceAt, name: &[u8]) {
 		let size = cx.es.temp_str.size();
 		civ3_base::text::cstr::copy(
 			&mut cx.es.temp_str.data_mut()[size - back..],
-			str_ranking_ellipsis.get(),
+			str_ranking_ellipsis,
 		);
 	};
 	put(cx, 1);
@@ -612,13 +612,13 @@ impl VictoryStatus {
 			temp_clear(cx);
 			let average = own(cx, &|pl| pl.score_parts[index].get());
 			if real_scores(cx, id) {
-				format_int(cx, str_braced_number.get(), factor * real * times);
+				format_int(cx, str_braced_number, factor * real * times);
 			} else {
 				let mut v = f64::from(factor) * f64::from(average);
 				if times == 2 {
 					v += v;
 				}
-				format_double(cx, str_score_tenths.get(), v);
+				format_double(cx, str_score_tenths, v);
 			}
 			fitted(cx, s, x, y1, 0x96)
 		};
@@ -703,7 +703,7 @@ impl VictoryStatus {
 			);
 			temp_clear(cx);
 			let value = ftol((f64::from(ranks[(scroll + k) as usize].value.get()) + 0.5).floor());
-			format_int(cx, str_number.get(), value);
+			format_int(cx, str_number, value);
 			rank_y = wrapped_right(cx, s, x + 0x82, rank_y, 0x1e);
 			k += 1;
 		}
@@ -802,7 +802,7 @@ impl VictoryStatus {
 				text.len() as i32,
 			);
 			temp_clear(cx);
-			format_int(cx, str_number.get(), ftol(f64::from(r.value.get())));
+			format_int(cx, str_number, ftol(f64::from(r.value.get())));
 			rank_y = wrapped_right(cx, s, x + 0x82, rank_y, 0x1e);
 		}
 

@@ -41,7 +41,7 @@ impl MainScreen {
 	/// The map's scroll speed written to the preferences.
 	pub fn save_scroll_speed(cx: &mut UiCx<'_>, id: WindowId) {
 		let speed = cx.ui.windows.part::<MainScreen>(id).scroll_speed;
-		prefs::write_int(&mut cx.rules(), str_scroll_speed.get(), speed as u32, 0);
+		prefs::write_int(&mut cx.rules(), str_scroll_speed, speed as u32, 0);
 	}
 }
 

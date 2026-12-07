@@ -23,7 +23,7 @@ use crate::map::map_renderer::with_explosion_palette;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_plus = b"+");
+	pub const str_plus: &[u8] = b"+";
 }
 
 /// The path's colour: red, RGB555's. The original asks jgl's IsRGB565
@@ -269,7 +269,7 @@ impl MainScreen {
 		write_decimal(digits.data_mut(), turns);
 		cx.es.temp_str.append(digits.view());
 		if screen(cx, id).mode == like_go_to {
-			cx.es.temp_str.append(source_literals::str_plus.get());
+			cx.es.temp_str.append(source_literals::str_plus);
 		}
 		let zoomed = cx.gs.scenario.map.zoomed(cx.gs);
 		let (width, height) = if zoomed { (0x40, 0x20) } else { (0x80, 0x40) };

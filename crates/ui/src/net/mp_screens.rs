@@ -368,7 +368,7 @@ impl MainScreen {
 			cx,
 			popup,
 			&script,
-			literals::str_newcity.get(),
+			literals::str_newcity,
 			0x17,
 			Some(name.view()),
 			0x44,

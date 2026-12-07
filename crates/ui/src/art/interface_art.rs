@@ -35,45 +35,48 @@ pub mod source_literals {
 		out
 	}
 
-	civ3_base::literal!(pub interface_box_files: [[u8; 260]; 6] = [
+	pub const interface_box_files: [[u8; 260]; 6] = [
 		padded(b"art\\interface\\box right color.pcx"),
 		padded(b"art\\interface\\box right alpha.pcx"),
 		padded(b"art\\interface\\box left color.pcx"),
 		padded(b"art\\interface\\box left alpha.pcx"),
 		padded(b"art\\interface\\box trans color.pcx"),
 		padded(b"art\\interface\\box trans alpha.pcx"),
-	]);
-	civ3_base::string!(pub str_art_global_warming = b"art\\interface\\GlobalWarming.pcx");
-	civ3_base::string!(pub str_button_alpha = b"art\\interface\\ButtonAlpha.pcx");
-	civ3_base::string!(pub str_city_destroyed = b"art\\Cities\\destroy.pcx");
-	civ3_base::string!(pub str_console_buttons = b"art\\interface\\consoleButtons.pcx");
-	civ3_base::string!(pub str_cycle_alpha = b"art\\interface\\x_cycle button alpha.pcx");
-	civ3_base::string!(pub str_cycle_normal = b"art\\interface\\x_cycle button normal.pcx");
-	civ3_base::string!(pub str_cycle_rollover = b"art\\interface\\x_cycle button rollover.pcx");
-	civ3_base::string!(pub str_cycle_select = b"art\\interface\\x_cycle button select.pcx");
-	civ3_base::string!(pub str_domestic_icons_aux = b"art\\Advisors\\domestic_icons_aux.pcx");
-	civ3_base::string!(pub str_explosion_palette = b"Art\\ExplosionPalette.pcx");
-	civ3_base::string!(pub str_foreign_tabs = b"art\\Advisors\\foreignTAB.pcx");
-	civ3_base::string!(pub str_game_end = b"art\\interface\\gameEnd.pcx");
-	civ3_base::string!(pub str_highlighted_buttons = b"art\\interface\\HighlightedButtons.pcx");
-	civ3_base::string!(pub str_interface_labels = b"INTERFACE_LABELS");
-	civ3_base::string!(pub str_menu_buttons = b"art\\interface\\menuButtons.pcx");
-	civ3_base::string!(pub str_menu_buttons_alpha = b"art\\interface\\menuButtonsAlpha.pcx");
-	civ3_base::string!(pub str_more_civs_button = b"art\\Advisors\\MoreCivs_but.pcx");
-	civ3_base::string!(pub str_movement_leds = b"art\\interface\\MovementLED.pcx");
-	civ3_base::string!(pub str_next_turn_alpha = b"art\\interface\\nextturn states alpha.pcx");
-	civ3_base::string!(pub str_next_turn_color = b"art\\interface\\nextturn states color.pcx");
-	civ3_base::string!(pub str_norm_buttons = b"art\\interface\\NormButtons.pcx");
-	civ3_base::string!(pub str_planes = b"art\\units\\planes.pcx");
-	civ3_base::string!(pub str_player_list_arrow_alpha = b"art\\multiplayer\\x_playerlist arrow_alpha.pcx");
-	civ3_base::string!(pub str_player_list_arrows_rollover = b"art\\multiplayer\\x_playerlist arrows rollover.pcx");
-	civ3_base::string!(pub str_player_list_arrows_select = b"art\\multiplayer\\x_playerlist arrows select.pcx");
-	civ3_base::string!(pub str_player_list_bar = b"art\\multiplayer\\x_playerlist bar.pcx");
-	civ3_base::string!(pub str_player_list_parts = b"art\\multiplayer\\x_playerlist parts.pcx");
-	civ3_base::string!(pub str_rollover_buttons = b"art\\interface\\RollOverButtons.pcx");
-	civ3_base::string!(pub str_small_planes = b"art\\units\\s_planes.pcx");
-	civ3_base::string!(pub str_unit_actions = b"UNIT_ACTIONS");
-	civ3_base::string!(pub str_units_32 = b"Art\\units\\units_32.PCX");
+	];
+	pub const str_art_global_warming: &[u8] = b"art\\interface\\GlobalWarming.pcx";
+	pub const str_button_alpha: &[u8] = b"art\\interface\\ButtonAlpha.pcx";
+	pub const str_city_destroyed: &[u8] = b"art\\Cities\\destroy.pcx";
+	pub const str_console_buttons: &[u8] = b"art\\interface\\consoleButtons.pcx";
+	pub const str_cycle_alpha: &[u8] = b"art\\interface\\x_cycle button alpha.pcx";
+	pub const str_cycle_normal: &[u8] = b"art\\interface\\x_cycle button normal.pcx";
+	pub const str_cycle_rollover: &[u8] = b"art\\interface\\x_cycle button rollover.pcx";
+	pub const str_cycle_select: &[u8] = b"art\\interface\\x_cycle button select.pcx";
+	pub const str_domestic_icons_aux: &[u8] = b"art\\Advisors\\domestic_icons_aux.pcx";
+	pub const str_explosion_palette: &[u8] = b"Art\\ExplosionPalette.pcx";
+	pub const str_foreign_tabs: &[u8] = b"art\\Advisors\\foreignTAB.pcx";
+	pub const str_game_end: &[u8] = b"art\\interface\\gameEnd.pcx";
+	pub const str_highlighted_buttons: &[u8] = b"art\\interface\\HighlightedButtons.pcx";
+	pub const str_interface_labels: &[u8] = b"INTERFACE_LABELS";
+	pub const str_menu_buttons: &[u8] = b"art\\interface\\menuButtons.pcx";
+	pub const str_menu_buttons_alpha: &[u8] = b"art\\interface\\menuButtonsAlpha.pcx";
+	pub const str_more_civs_button: &[u8] = b"art\\Advisors\\MoreCivs_but.pcx";
+	pub const str_movement_leds: &[u8] = b"art\\interface\\MovementLED.pcx";
+	pub const str_next_turn_alpha: &[u8] = b"art\\interface\\nextturn states alpha.pcx";
+	pub const str_next_turn_color: &[u8] = b"art\\interface\\nextturn states color.pcx";
+	pub const str_norm_buttons: &[u8] = b"art\\interface\\NormButtons.pcx";
+	pub const str_planes: &[u8] = b"art\\units\\planes.pcx";
+	pub const str_player_list_arrow_alpha: &[u8] =
+		b"art\\multiplayer\\x_playerlist arrow_alpha.pcx";
+	pub const str_player_list_arrows_rollover: &[u8] =
+		b"art\\multiplayer\\x_playerlist arrows rollover.pcx";
+	pub const str_player_list_arrows_select: &[u8] =
+		b"art\\multiplayer\\x_playerlist arrows select.pcx";
+	pub const str_player_list_bar: &[u8] = b"art\\multiplayer\\x_playerlist bar.pcx";
+	pub const str_player_list_parts: &[u8] = b"art\\multiplayer\\x_playerlist parts.pcx";
+	pub const str_rollover_buttons: &[u8] = b"art\\interface\\RollOverButtons.pcx";
+	pub const str_small_planes: &[u8] = b"art\\units\\s_planes.pcx";
+	pub const str_unit_actions: &[u8] = b"UNIT_ACTIONS";
+	pub const str_units_32: &[u8] = b"Art\\units\\units_32.PCX";
 	civ3_base::string!(pub str_city_icons_file_text = b"art\\Cities\\city icons.pcx");
 	civ3_base::string!(pub str_main_gui_labels = b"text\\labels.txt");
 }
@@ -102,7 +105,7 @@ pub fn font_table_static_destroy(cx: &mut UiCx<'_>) {
 pub fn startup_load_art(cx: &mut UiCx<'_>) {
 	crate::screens::front_end::title_load_art(cx);
 	cx.gs.scenario.explosion_palette = None;
-	let path = Art::resolve(cx, source_literals::str_explosion_palette.get());
+	let path = Art::resolve(cx, source_literals::str_explosion_palette);
 	let mut tables = cx.gs.scenario.explosion_palette.take();
 	shade_tables_make(cx, &mut tables, &path);
 	cx.gs.scenario.explosion_palette = tables;
@@ -169,7 +172,7 @@ fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 			}
 		}
 	}
-	let path = Art::resolve(cx, source_literals::str_city_destroyed.get());
+	let path = Art::resolve(cx, source_literals::str_city_destroyed);
 	if Art::changed(&path, &mut cx.ui.loaded_city_destroyed) {
 		art.read(cx, &path);
 		let (h, w) = (art.height(cx), art.width(cx) / 3);
@@ -192,7 +195,7 @@ pub fn units_load_art(cx: &mut UiCx<'_>) {
 fn units_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	units_free_icons(cx);
 	if cx.gs.scenario.unit_type_count != 0 {
-		let path = Art::resolve(cx, source_literals::str_units_32.get());
+		let path = Art::resolve(cx, source_literals::str_units_32);
 		art.read(cx, &path);
 		art.transparent(cx);
 		let (across, down) = (art.width(cx) / 0x21, art.height(cx) / 0x21);
@@ -218,8 +221,8 @@ fn units_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 		art.release(cx);
 	}
 	for (name, small) in [
-		(source_literals::str_planes.get(), false),
-		(source_literals::str_small_planes.get(), true),
+		(source_literals::str_planes, false),
+		(source_literals::str_small_planes, true),
 	] {
 		let path = Art::resolve(cx, name);
 		art.read(cx, &path);
@@ -256,7 +259,7 @@ pub fn domestic_load_aux_icon(cx: &mut UiCx<'_>) {
 }
 
 fn domestic_load_aux_icon_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	let path = Art::resolve(cx, source_literals::str_domestic_icons_aux.get());
+	let path = Art::resolve(cx, source_literals::str_domestic_icons_aux);
 	if !Art::changed(&path, &mut cx.ui.loaded_domestic_aux_icon) {
 		return;
 	}
@@ -275,7 +278,7 @@ pub fn foreign_advisor_load_art(cx: &mut UiCx<'_>) {
 }
 
 fn foreign_advisor_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	let path = Art::resolve(cx, source_literals::str_foreign_tabs.get());
+	let path = Art::resolve(cx, source_literals::str_foreign_tabs);
 	if Art::changed(&path, &mut cx.ui.loaded_foreign_tabs) {
 		art.read(cx, &path);
 		art.transparent(cx);
@@ -289,7 +292,7 @@ fn foreign_advisor_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 		art.cut(cx, deals, 0x1c0, 0, 0xe0, 0xed, 1);
 		art.release(cx);
 	}
-	let path = Art::resolve(cx, source_literals::str_more_civs_button.get());
+	let path = Art::resolve(cx, source_literals::str_more_civs_button);
 	if Art::changed(&path, &mut cx.ui.loaded_more_civs_button) {
 		art.read(cx, &path);
 		for k in 0..3 {
@@ -331,7 +334,7 @@ pub fn movement_leds_load(cx: &mut UiCx<'_>) {
 }
 
 fn movement_leds_load_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	let path = Art::resolve(cx, source_literals::str_movement_leds.get());
+	let path = Art::resolve(cx, source_literals::str_movement_leds);
 	if !Art::changed(&path, &mut cx.ui.loaded_movement_leds) {
 		return;
 	}
@@ -372,7 +375,7 @@ pub fn improvement_art_load(cx: &mut UiCx<'_>, file: Option<&[u8]>) {
 
 fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mut TextReader) {
 	reader.init(0x400);
-	let name = file.unwrap_or(str_pedia_icons.get()).to_vec();
+	let name = file.unwrap_or(str_pedia_icons).to_vec();
 	improvement_art_free(cx);
 	let count = cx.gs.scenario.building_count;
 	if count != 0 {
@@ -389,10 +392,10 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 		let entry = cx.es.temp_str.view().to_vec();
 		let path = Scenario::resolve(&mut cx.rules(), &name, true).to_vec();
 		if reader.open(cx.es, Some(&path), Some(&entry)) {
-			let list = Scenario::resolve(&mut cx.rules(), str_pedia_icons.get(), true).to_vec();
+			let list = Scenario::resolve(&mut cx.rules(), str_pedia_icons, true).to_vec();
 			text_param_string(cx.es, 0, &list, -1, -1);
 			text_param_string(cx.es, 1, &entry, -1, -1);
-			error_message(cx, str_pedia_icons_missing_entry.get(), 1);
+			error_message(cx, str_pedia_icons_missing_entry, 1);
 			ImprovementArt::init(cx, k, ImprovementArt::single, k);
 			k += 1;
 			continue;
@@ -446,7 +449,7 @@ fn init(cx: &mut UiCx<'_>, reader: &mut TextReader, kind: i32, k: i32, at: Vec<u
 /// A name kept: none ("") for a line that starts with '#' or is empty.
 fn keep(at: &[u8]) -> Vec<u8> {
 	match at.first() {
-		None | Some(b'#') | Some(0) => str_none.get().to_vec(),
+		None | Some(b'#') | Some(0) => str_none.to_vec(),
 		Some(_) => cstr::view(at).to_vec(),
 	}
 }
@@ -516,7 +519,7 @@ impl ImprovementArt {
 				let race = cx.gs.players[player as u32 as usize].race;
 				at_least_0(scenario::civilization(cx.gs, race).culture_group)
 			}
-			_ => return str_none.get().to_vec(),
+			_ => return str_none.to_vec(),
 		};
 		let r = record(cx, k);
 		let table = if large { &r.large } else { &r.small };
@@ -524,7 +527,7 @@ impl ImprovementArt {
 			.as_ref()
 			.and_then(|t| t.get(index as usize))
 			.and_then(|name| name.clone())
-			.unwrap_or_else(|| str_none.get().to_vec())
+			.unwrap_or_else(|| str_none.to_vec())
 	}
 
 	/// (0x0054bde0) Record `k`'s icon for `player`: the picture its path
@@ -571,7 +574,7 @@ impl MainGui {
 			if !reader.open(
 				cx.es,
 				Some(&labels),
-				Some(source_literals::str_interface_labels.get()),
+				Some(source_literals::str_interface_labels),
 			) {
 				for k in 0..26 {
 					let line = line_or_empty(reader.read_line());
@@ -581,7 +584,7 @@ impl MainGui {
 			if !reader.open(
 				cx.es,
 				Some(&labels),
-				Some(source_literals::str_unit_actions.get()),
+				Some(source_literals::str_unit_actions),
 			) {
 				for k in 0..59 {
 					let line = line_or_empty(reader.read_line());
@@ -611,7 +614,7 @@ impl MainGui {
 			art.read(cx, &path);
 			true
 		};
-		if load(cx, art, source_literals::str_menu_buttons.get(), |g| {
+		if load(cx, art, source_literals::str_menu_buttons, |g| {
 			&mut g.loaded_menu_buttons[0]
 		}) {
 			for row in 0..3u32 {
@@ -625,12 +628,9 @@ impl MainGui {
 			}
 			art.release(cx);
 		}
-		if load(
-			cx,
-			art,
-			source_literals::str_menu_buttons_alpha.get(),
-			|g| &mut g.loaded_menu_buttons[1],
-		) {
+		if load(cx, art, source_literals::str_menu_buttons_alpha, |g| {
+			&mut g.loaded_menu_buttons[1]
+		}) {
 			let s = image(cx, MainGui::menu_alpha_images);
 			art.cut(cx, s, 1, 1, 0x24, 0x1e, 0);
 			let s = image(cx, MainGui::menu_alpha_images + 1);
@@ -639,7 +639,7 @@ impl MainGui {
 			art.cut(cx, s, 0x4a, 1, 0x22, 0x1e, 0);
 			art.release(cx);
 		}
-		let boxes = *source_literals::interface_box_files.get();
+		let boxes = source_literals::interface_box_files;
 		for k in 0..6u32 {
 			let path = Art::resolve(cx, cstr::view(&boxes[k as usize]));
 			if !Art::changed(&path, &mut gui_of(cx, id).loaded_boxes[k as usize]) {
@@ -653,12 +653,12 @@ impl MainGui {
 		}
 		for (name, which, first) in [
 			(
-				source_literals::str_next_turn_color.get(),
+				source_literals::str_next_turn_color,
 				0usize,
 				MainGui::next_turn_images,
 			),
 			(
-				source_literals::str_next_turn_alpha.get(),
+				source_literals::str_next_turn_alpha,
 				1,
 				MainGui::next_turn_alpha_images,
 			),
@@ -677,17 +677,17 @@ impl MainGui {
 		}
 		for (name, which, first) in [
 			(
-				source_literals::str_norm_buttons.get(),
+				source_literals::str_norm_buttons,
 				0usize,
 				MainGui::command_images,
 			),
 			(
-				source_literals::str_rollover_buttons.get(),
+				source_literals::str_rollover_buttons,
 				2,
 				MainGui::command_images + MainGui::command_row,
 			),
 			(
-				source_literals::str_highlighted_buttons.get(),
+				source_literals::str_highlighted_buttons,
 				3,
 				MainGui::command_images + 2 * MainGui::command_row,
 			),
@@ -704,7 +704,7 @@ impl MainGui {
 			}
 			art.release(cx);
 		}
-		if load(cx, art, source_literals::str_button_alpha.get(), |g| {
+		if load(cx, art, source_literals::str_button_alpha, |g| {
 			&mut g.loaded_buttons[1]
 		}) {
 			let (w, h) = (art.width(cx) / 8, art.height(cx) / 10);
@@ -712,33 +712,30 @@ impl MainGui {
 			art.cut(cx, s, 0, 0, w, h, 0);
 			art.release(cx);
 		}
-		if load(
-			cx,
-			art,
-			source_literals::str_art_global_warming.get(),
-			|g| &mut g.loaded_global_warming,
-		) {
+		if load(cx, art, source_literals::str_art_global_warming, |g| {
+			&mut g.loaded_global_warming
+		}) {
 			for k in 0..3u32 {
 				let s = image(cx, MainGui::global_warming_images + k);
 				art.cut(cx, s, 1 + k as i32 * 0x25, 1, 0x24, 0x24, 1);
 			}
 			art.release(cx);
 		}
-		let path = Art::resolve(cx, source_literals::str_game_end.get());
+		let path = Art::resolve(cx, source_literals::str_game_end);
 		art.read(cx, &path);
 		let s = gui_of(cx, id).game_end_image.0;
 		art.cut(cx, s, 0, 0, 0xff, 0x2e, 1);
-		let path = Art::resolve(cx, source_literals::str_console_buttons.get());
+		let path = Art::resolve(cx, source_literals::str_console_buttons);
 		art.read(cx, &path);
 		for k in 0..3u32 {
 			let s = image(cx, MainGui::console_images + k);
 			art.cut(cx, s, 1 + k as i32 * 0x10, 1, 0xf, 0xf, 1);
 		}
 		let cycle_files = [
-			source_literals::str_cycle_normal.get(),
-			source_literals::str_cycle_rollover.get(),
-			source_literals::str_cycle_select.get(),
-			source_literals::str_cycle_alpha.get(),
+			source_literals::str_cycle_normal,
+			source_literals::str_cycle_rollover,
+			source_literals::str_cycle_select,
+			source_literals::str_cycle_alpha,
 		];
 		for k in 0..4u32 {
 			let path = Art::resolve(cx, cycle_files[k as usize]);
@@ -761,7 +758,7 @@ impl MainGui {
 			art.release(cx);
 		}
 		let list = |cx: &mut UiCx<'_>, k: u32| image(cx, MainGui::player_list_images + k);
-		if load(cx, art, source_literals::str_player_list_parts.get(), |g| {
+		if load(cx, art, source_literals::str_player_list_parts, |g| {
 			&mut g.loaded_player_list_parts
 		}) {
 			let s = list(cx, 0);
@@ -778,7 +775,7 @@ impl MainGui {
 			art.cut(cx, s, 0x2b, 0x32, 0x28, 0x1e, 1);
 			art.release(cx);
 		}
-		if load(cx, art, source_literals::str_player_list_bar.get(), |g| {
+		if load(cx, art, source_literals::str_player_list_bar, |g| {
 			&mut g.loaded_player_list_bar
 		}) {
 			let s = list(cx, 11);
@@ -787,26 +784,14 @@ impl MainGui {
 		}
 		for (name, which, left, right, flag) in [
 			(
-				source_literals::str_player_list_arrow_alpha.get(),
+				source_literals::str_player_list_arrow_alpha,
 				0usize,
 				10u32,
 				9u32,
 				0u32,
 			),
-			(
-				source_literals::str_player_list_arrows_rollover.get(),
-				1,
-				7,
-				4,
-				1,
-			),
-			(
-				source_literals::str_player_list_arrows_select.get(),
-				2,
-				8,
-				5,
-				1,
-			),
+			(source_literals::str_player_list_arrows_rollover, 1, 7, 4, 1),
+			(source_literals::str_player_list_arrows_select, 2, 8, 5, 1),
 		] {
 			let path = Art::resolve(cx, name);
 			if !Art::changed(&path, &mut gui_of(cx, id).loaded_player_list_arrows[which]) {

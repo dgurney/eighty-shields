@@ -23,7 +23,7 @@ use crate::source_literals::{str_gcon_embassies, str_gcon_espionage};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_whichicon = b"WHICHICON");
+	pub const str_whichicon: &[u8] = b"WHICHICON";
 }
 
 const no_orders: i32 = 0;
@@ -263,9 +263,9 @@ impl MainScreen {
 		let pedia = cx.ui.civilopedia.id;
 		if button == right_button {
 			if icon == embassy_icon {
-				Civilopedia::open_entry(cx, pedia, str_gcon_embassies.get(), 1);
+				Civilopedia::open_entry(cx, pedia, str_gcon_embassies, 1);
 			} else if icon == spy_icon {
-				Civilopedia::open_entry(cx, pedia, str_gcon_espionage.get(), 1);
+				Civilopedia::open_entry(cx, pedia, str_gcon_espionage, 1);
 			}
 		} else if button == left_button && icon != -1 && icon != capital_icon {
 			let espionage = cx.ui.espionage_screen.id;
@@ -298,7 +298,7 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 				cx,
 				popup,
 				&script,
-				source_literals::str_whichicon.get(),
+				source_literals::str_whichicon,
 				-1,
 				None,
 				0,

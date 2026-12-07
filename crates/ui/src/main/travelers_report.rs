@@ -14,8 +14,8 @@ use crate::main_screen::{MainGui, MainScreen, NoticeAction};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_summary_travelers_report = b"SUMMARY_TRAVELERS_REPORT");
-	civ3_base::string!(pub str_verbose_travelers_report = b"VERBOSE_TRAVELERS_REPORT");
+	pub const str_summary_travelers_report: &[u8] = b"SUMMARY_TRAVELERS_REPORT";
+	pub const str_verbose_travelers_report: &[u8] = b"VERBOSE_TRAVELERS_REPORT";
 }
 
 const none: u32 = 0xffff_ffff;
@@ -82,7 +82,7 @@ impl MainScreen {
 			cx,
 			notice_window,
 			&script,
-			source_literals::str_verbose_travelers_report.get(),
+			source_literals::str_verbose_travelers_report,
 			-1,
 			None,
 			0,
@@ -91,7 +91,7 @@ impl MainScreen {
 		MainGui::show_notice(
 			cx,
 			gui,
-			source_literals::str_summary_travelers_report.get(),
+			source_literals::str_summary_travelers_report,
 			Some(NoticeAction::summary_open_culture_advisor),
 		);
 	}

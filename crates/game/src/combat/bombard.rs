@@ -24,11 +24,11 @@ use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef, find_unit};
 
 mod source_literals {
-	civ3_base::string!(pub str_pop_destroyed = b"POPDESTROYED");
-	civ3_base::string!(pub str_their_unit_bomb_succeeded = b"THEIRUNITBOMBSUCEEDED");
-	civ3_base::string!(pub str_their_unit_bombard_succeeded = b"THEIRUNITBOMBARDSUCEEDED");
-	civ3_base::string!(pub str_unit_bomb_succeeded = b"UNITBOMBSUCEEDED");
-	civ3_base::string!(pub str_unit_bombard_succeeded = b"UNITBOMBARDSUCEEDED");
+	pub const str_pop_destroyed: &[u8] = b"POPDESTROYED";
+	pub const str_their_unit_bomb_succeeded: &[u8] = b"THEIRUNITBOMBSUCEEDED";
+	pub const str_their_unit_bombard_succeeded: &[u8] = b"THEIRUNITBOMBARDSUCEEDED";
+	pub const str_unit_bomb_succeeded: &[u8] = b"UNITBOMBSUCEEDED";
+	pub const str_unit_bombard_succeeded: &[u8] = b"UNITBOMBARDSUCEEDED";
 }
 
 use source_literals::*;
@@ -123,10 +123,10 @@ fn mark_seen(cx: &mut Cx<'_>, t: TileRef) {
 fn failed_key(gs: &GameState, u: UnitRef, own: bool) -> &'static [u8] {
 	let air = scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::air;
 	match (own, air) {
-		(true, true) => str_bomb_failed.get(),
-		(true, false) => str_bombard_failed.get(),
-		(false, true) => str_their_bomb_failed.get(),
-		(false, false) => str_their_bombard_failed.get(),
+		(true, true) => str_bomb_failed,
+		(true, false) => str_bombard_failed,
+		(false, true) => str_their_bomb_failed,
+		(false, false) => str_their_bombard_failed,
 	}
 }
 
@@ -233,7 +233,7 @@ impl Fighter {
 					{
 						let name = cx.gs.cities[city].name.view().to_vec();
 						text_param(cx, 0, &name);
-						message(cx, cx_, cy, str_pop_destroyed.get());
+						message(cx, cx_, cy, str_pop_destroyed);
 					}
 					if on_screen(cx, cx_, cy) {
 						let t = tile_at(cx.gs, cx_, cy);
@@ -357,7 +357,7 @@ impl Fighter {
 							let record = scenario::building(cx.gs, building).name.view().to_vec();
 							text_param(cx, 1, &record);
 							let (city_x, city_y) = city_place(cx.gs, city);
-							message(cx, city_x, city_y, str_facility_destroyed.get());
+							message(cx, city_x, city_y, str_facility_destroyed);
 						}
 						return;
 					}
@@ -473,10 +473,10 @@ impl Fighter {
 					scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == UnitType::air;
 				let own = owner == screen;
 				let key = match (own, air) {
-					(true, true) => str_unit_bomb_succeeded.get(),
-					(true, false) => str_unit_bombard_succeeded.get(),
-					(false, true) => str_their_unit_bomb_succeeded.get(),
-					(false, false) => str_their_unit_bombard_succeeded.get(),
+					(true, true) => str_unit_bomb_succeeded,
+					(true, false) => str_unit_bombard_succeeded,
+					(false, true) => str_their_unit_bomb_succeeded,
+					(false, false) => str_their_unit_bombard_succeeded,
 				};
 				message(cx, x, y, key);
 			}

@@ -26,8 +26,8 @@ use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
-civ3_base::string!(str_mouseoverbuilding = b"mouseoverbuilding");
-civ3_base::string!(str_mouseoverwonder = b"mouseoverwonder");
+const str_mouseoverbuilding: &[u8] = b"mouseoverbuilding";
+const str_mouseoverwonder: &[u8] = b"mouseoverwonder";
 
 /// The arrow, the cursor the view goes back to off a building.
 const arrow_cursor: i32 = 0x7f00;
@@ -357,7 +357,7 @@ impl AerialView {
 			(height - 0x300) / 2,
 			0x400,
 			0x300,
-			Some(str_none.get()),
+			Some(str_none),
 			0x4020,
 			Some(main_screen),
 			None,
@@ -502,7 +502,7 @@ impl AerialView {
 		Button::create_button(
 			cx,
 			close,
-			Some(str_none.get()),
+			Some(str_none),
 			2,
 			left,
 			top,
@@ -578,9 +578,9 @@ impl AerialView {
 				let wonder = is_wonder(cx.gs, now);
 				if feedback_on(cx.es) != 0 {
 					feedback_play(if wonder {
-						str_mouseoverwonder.get()
+						str_mouseoverwonder
 					} else {
-						str_mouseoverbuilding.get()
+						str_mouseoverbuilding
 					});
 				}
 			}
@@ -598,14 +598,14 @@ impl AerialView {
 			return;
 		}
 		if b < 0 || b >= cx.gs.scenario.building_count {
-			feedback_stop(str_mouseoverbuilding.get());
+			feedback_stop(str_mouseoverbuilding);
 			return;
 		}
 		if feedback_on(cx.es) != 0 {
 			feedback_stop(if is_wonder(cx.gs, b) {
-				str_mouseoverwonder.get()
+				str_mouseoverwonder
 			} else {
-				str_mouseoverbuilding.get()
+				str_mouseoverbuilding
 			});
 		}
 		open_page(cx, b);
@@ -626,9 +626,9 @@ impl AerialView {
 		let kind = scenario::building(cx.gs, b).characteristics;
 		let wonder = (on && kind & Building::wonder != 0) || kind & Building::small_wonder != 0;
 		feedback_stop(if wonder {
-			str_mouseoverwonder.get()
+			str_mouseoverwonder
 		} else {
-			str_mouseoverbuilding.get()
+			str_mouseoverbuilding
 		});
 		open_page(cx, b);
 	}

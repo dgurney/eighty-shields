@@ -53,7 +53,7 @@ const most_moves: i32 = 9999;
 // them; the order it explores the neighbours in, diagonal steps first; each
 // direction's opposite (neighbor_offset's numbering, 0 for none); and how
 // many steps of the unit's path it walks back at most.
-civ3_base::literal!(path_explore_order: [i32; 9] = [0, 1, 3, 5, 7, 2, 4, 6, 8]);
+const path_explore_order: [i32; 9] = [0, 1, 3, 5, 7, 2, 4, 6, 8];
 const opposite: [i32; 9] = [0, 5, 6, 7, 8, 1, 2, 3, 4];
 /// Ring-1 offsets of neighbor_offset(1..8), clockwise from NE.
 const dir_dx: [i8; 9] = [0, 1, 2, 1, 0, -1, -2, -1, 0];
@@ -2047,7 +2047,7 @@ impl TradeNet {
 					.map(|(_, memo)| memo.at(here, cx_, cy));
 
 				for n in 1..9 {
-					let direction = path_explore_order.get()[n];
+					let direction = path_explore_order[n];
 					if memo_mode == MemoMode::check {
 						neighbor_offset(direction, &mut dx, &mut dy);
 						let (tdx, tdy) = (

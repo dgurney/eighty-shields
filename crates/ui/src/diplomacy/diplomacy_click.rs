@@ -36,7 +36,7 @@ use crate::popup::Popup;
 use crate::source_literals::{str_askgold, str_cant_confirm_war, str_confirm_war};
 use crate::state::UiCx;
 
-civ3_base::string!(str_confirm_renegotiate_peace = b"CONFIRMRENEGOTIATEPEACE");
+const str_confirm_renegotiate_peace: &[u8] = b"CONFIRMRENEGOTIATEPEACE";
 
 /// The other party's words that the player's choices bring (the messages
 /// below 0x35, by their sections of Text\diplomacy.txt).
@@ -378,9 +378,9 @@ impl Click {
 	/// that it cannot be; else whether to go to war.
 	fn ask_war(&self, cx: &mut UiCx<'_>, on: WindowId, forbidden: bool) -> War {
 		let key = if forbidden {
-			str_cant_confirm_war.get()
+			str_cant_confirm_war
 		} else {
-			str_confirm_war.get()
+			str_confirm_war
 		};
 		let script = cx.ui.script_path.view().to_vec();
 		Popup::form_set_text(cx, on, &script, key, -1, None, 0, None);
@@ -1045,16 +1045,7 @@ impl Click {
 			cx.es.temp_str.append(digits.view());
 			let script = cx.ui.script_path.view().to_vec();
 			let text = cx.es.temp_str.view().to_vec();
-			dispatch::set_script_text(
-				cx,
-				popup,
-				&script,
-				str_askgold.get(),
-				6,
-				Some(&text),
-				0x44,
-				None,
-			);
+			dispatch::set_script_text(cx, popup, &script, str_askgold, 6, Some(&text), 0x44, None);
 			Popup::prepare(cx, popup);
 			// In the middle of the 1024 by 768 screen.
 			let (width, height) = {
@@ -1079,7 +1070,7 @@ impl Click {
 							cx,
 							popup,
 							&script,
-							str_notenoughgold.get(),
+							str_notenoughgold,
 							-1,
 							None,
 							flags,
@@ -1405,7 +1396,7 @@ impl Click {
 				cx,
 				deals_popup,
 				&script,
-				str_confirm_renegotiate_peace.get(),
+				str_confirm_renegotiate_peace,
 				-1,
 				None,
 				0,

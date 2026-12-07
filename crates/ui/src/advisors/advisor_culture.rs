@@ -42,9 +42,9 @@ use crate::state::UiCx;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 
 mod source_literals {
-	civ3_base::string!(pub str_gcon_culture = b"GCON_Culture");
+	pub const str_gcon_culture: &[u8] = b"GCON_Culture";
 	civ3_base::string!(pub str_mouseoverright = b"mouseoverright");
-	civ3_base::string!(pub str_mouseoverleftright = b"mouseoverleft/right");
+	pub const str_mouseoverleftright: &[u8] = b"mouseoverleft/right";
 }
 use source_literals::*;
 
@@ -993,7 +993,7 @@ impl CultureAdvisor {
 		let (x, y) = (a0 as i32, a1 as i32);
 		let pedia = cx.ui.civilopedia.id;
 		if over_culture_help(x, y) {
-			Civilopedia::open_entry(cx, pedia, str_gcon_culture.get(), 1);
+			Civilopedia::open_entry(cx, pedia, str_gcon_culture, 1);
 			return;
 		}
 		let region = region_id_at(cx, id, x, y);
@@ -1096,7 +1096,7 @@ impl CultureAdvisor {
 			}
 			advisor_mut(cx, id).sounded_row = row as i32;
 			if slot(cx, id, row as i32) != -1 {
-				sound_if_on(cx, str_mouseoverleftright.get());
+				sound_if_on(cx, str_mouseoverleftright);
 				sound(cx, 0xf);
 			}
 			refresh(cx, id);

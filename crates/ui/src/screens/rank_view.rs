@@ -231,7 +231,7 @@ fn draw_title(cx: &mut UiCx<'_>, id: WindowId, title_at: u32, y: i32) {
 	let screen = cx.ui.screen_player();
 	let name = Player::leader_name(&mut cx.rules(), screen);
 	let text = sprintf(
-		str_two_texts.get(),
+		str_two_texts,
 		&[Arg::Text(Some(&name)), Arg::Text(title.as_deref())],
 	);
 	cx.es.temp_str.assign(&text);

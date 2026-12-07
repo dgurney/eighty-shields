@@ -1,7 +1,7 @@
 //! The unit's constructors and its UNIT record's write, read and size.
 
 use civ3_base::layout::SavedRange;
-use civ3_base::{record_code, saved, string, vtable};
+use civ3_base::{record_code, saved, vtable};
 use civ3_engine::animation::Animation;
 use civ3_engine::state::EngineState;
 
@@ -14,8 +14,8 @@ use crate::object_lifetimes::{
 use crate::state::{Cx, GameState, find_unit};
 use crate::unit::{TileUnitSlot, TileUnits, Unit, UnitEscorters, UnitRef};
 
-string!(str_idls = b"idls");
-string!(str_unit = b"unit");
+const str_idls: &[u8] = b"idls";
+const str_unit: &[u8] = b"unit";
 
 // The save formats of the UNIT record's layouts: from 0x18 the record of
 // today, before it shorter ones, and before 0x12 one of the first fields
@@ -67,7 +67,7 @@ impl UnitEscorters {
 			..UnitEscorters::default()
 		};
 		e.io.vtable = vtable!(unit_escorters_vtable);
-		e.io.fourcc = record_code(str_idls.get(), true);
+		e.io.fourcc = record_code(str_idls, true);
 		e.reset();
 		e.unknown_1c = 1;
 		e
@@ -101,7 +101,7 @@ impl Unit {
 		u.attack_target_x = 0;
 		u.attack_target_y = 0;
 		u.unknown_244 = 0;
-		u.io.fourcc = record_code(str_unit.get(), true);
+		u.io.fourcc = record_code(str_unit, true);
 		// The block of the records of the save formats 0x13 to 0x17, which
 		// write and read set again.
 		set_block_at(&mut u.io, place_of(unit), &record_to_unknown_1ed);

@@ -321,7 +321,7 @@ fn digest_lines(lines: &[String]) -> u64 {
 }
 
 #[test]
-fn the_civilopedia_matches_the_cpp() {
+fn civilopedia_and_diplomacy_checks() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -378,7 +378,7 @@ fn the_civilopedia_matches_the_cpp() {
 
 	let id = cx.ui.civilopedia.id;
 	Civilopedia::construct(cx, id);
-	Civilopedia::read(cx, id, str_civilopedia_file.get(), str_pedia_icons.get(), 0);
+	Civilopedia::read(cx, id, str_civilopedia_file, str_pedia_icons, 0);
 	let entry_lines = entries(cx, id);
 	let main = cx.ui.main_screen.id;
 	cx.ui

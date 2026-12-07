@@ -19,7 +19,7 @@ use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::unit::{TileHolders, Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::string!(pub str_select_transport = b"SELECT_TRANSPORT");
+	pub const str_select_transport: &[u8] = b"SELECT_TRANSPORT";
 }
 
 const no_type: i32 = -1;
@@ -693,7 +693,7 @@ fn choose_transport(
 	if ask && at_screen(cx) {
 		popup.text(
 			cx,
-			source_literals::str_select_transport.get(),
+			source_literals::str_select_transport,
 			0xFFFF_FFFFu32 as i32,
 			None,
 			Popup::cancel,

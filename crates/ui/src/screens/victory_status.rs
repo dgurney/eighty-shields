@@ -34,8 +34,8 @@ use crate::victory_status_text::{label, label_text, point_games, shown};
 use crate::windows::Held;
 
 mod source_literals {
-	civ3_base::string!(pub str_histograph_top5 = b"art\\histograph-top5_final.pcx");
-	civ3_base::string!(pub str_histograph_win5 = b"art\\histograph-win5_final.pcx");
+	pub const str_histograph_top5: &[u8] = b"art\\histograph-top5_final.pcx";
+	pub const str_histograph_win5: &[u8] = b"art\\histograph-win5_final.pcx";
 }
 
 // The sounds of its keys and pickers (play_sound_effect's).
@@ -417,15 +417,10 @@ impl VictoryStatus {
 		load(
 			cx,
 			surface,
-			source_literals::str_histograph_top5.get(),
+			source_literals::str_histograph_top5,
 			histograph,
 		);
-		load(
-			cx,
-			surface,
-			source_literals::str_histograph_win5.get(),
-			status,
-		);
+		load(cx, surface, source_literals::str_histograph_win5, status);
 		let art = &cx.es.sprites[histograph.0];
 		let (art_width, art_height) = (art.width, art.height);
 		let left = (cx.gs.scenario.screen_width - art_width) / 2;

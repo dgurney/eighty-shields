@@ -25,10 +25,10 @@ use crate::engine::form::{Form, Window};
 use crate::state::UiCx;
 use crate::wonder_splash::WonderSplash;
 
-civ3_base::string!(str_won_splash = b"WON_SPLASH_");
-civ3_base::string!(str_wonder_background = b"art\\wonder splash\\wonderBackground.pcx");
-civ3_base::string!(str_wonders_eye = b"art\\interface\\wondersEye.pcx");
-civ3_base::string!(str_wondersplash = b"WONDERSPLASH");
+const str_won_splash: &[u8] = b"WON_SPLASH_";
+const str_wonder_background: &[u8] = b"art\\wonder splash\\wonderBackground.pcx";
+const str_wonders_eye: &[u8] = b"art\\interface\\wondersEye.pcx";
+const str_wondersplash: &[u8] = b"WONDERSPLASH";
 
 const none: u32 = 0xFFFFFFFF;
 // The window's style, the eye's three frames on wondersEye.pcx (0x42 by
@@ -120,7 +120,7 @@ impl WonderSplash {
 		s.fade = civ3_base::F32::new(0.0);
 		s.faded = 0;
 		s.city_cursor_set = 0;
-		let path = resolve(cx, str_wonder_background.get());
+		let path = resolve(cx, str_wonder_background);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
 		let background = new_sprite(cx);
 		splash_mut(cx, id).background = Some(background);
@@ -128,14 +128,14 @@ impl WonderSplash {
 		reader.init(0x820);
 		// The icon's key: WON_SPLASH_ and the wonder's civilopedia entry.
 		line.data_mut()[0] = 0;
-		line.append(str_won_splash.get());
+		line.append(str_won_splash);
 		let key = scenario::building(cx.gs, building)
 			.civilopedia
 			.view()
 			.to_vec();
 		line.append(&key);
 		splash_mut(cx, id).picture = None;
-		let icons = resolve(cx, civ3_base::literals::source::str_pedia_icons.get());
+		let icons = resolve(cx, civ3_base::literals::source::str_pedia_icons);
 		let key = line.view().to_vec();
 		if !reader.open(cx.es, Some(&icons), Some(&key)) {
 			line.data_mut()[0] = 0;
@@ -148,12 +148,12 @@ impl WonderSplash {
 				whole(cx, &mut surface, picture);
 			}
 		} else {
-			let icons = resolve(cx, civ3_base::literals::source::str_pedia_icons.get());
+			let icons = resolve(cx, civ3_base::literals::source::str_pedia_icons);
 			text_param_string(cx.es, 0, &icons, none as i32, none as i32);
 			text_param_string(cx.es, 1, line.view(), none as i32, none as i32);
 			crate::popup::error_message::error_message(
 				cx,
-				civ3_base::literals::source::str_pedia_icons_missing_entry.get(),
+				civ3_base::literals::source::str_pedia_icons_missing_entry,
 				1,
 			);
 		}
@@ -171,7 +171,7 @@ impl WonderSplash {
 		text_param_link(cx.es, 0, &name, link as i32);
 		let script_file = cx.es.script_file.get();
 		let script = resolve(cx, script_file);
-		if !reader.open(cx.es, Some(&script), Some(str_wondersplash.get())) {
+		if !reader.open(cx.es, Some(&script), Some(str_wondersplash)) {
 			line.data_mut()[0] = 0;
 			let text = reader.read_line().unwrap_or_default().to_vec();
 			civ3_io::cp1252::copy_bounded(line.data_mut(), &text);
@@ -184,7 +184,7 @@ impl WonderSplash {
 		let s = splash_mut(cx, id);
 		s.text.data_mut()[0] = 0;
 		s.text.append(&text);
-		let path = resolve(cx, str_wonders_eye.get());
+		let path = resolve(cx, str_wonders_eye);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 		let eye = splash(cx, id).eye;
 		for (k, sprite) in eye.iter().enumerate() {

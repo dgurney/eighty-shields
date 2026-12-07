@@ -24,7 +24,7 @@ use crate::victory_status::VictoryStatus;
 use crate::victory_status_text::*;
 
 mod source_literals {
-	civ3_base::string!(pub str_city_of_civ = b"%s(%s)");
+	pub const str_city_of_civ: &[u8] = b"%s(%s)";
 }
 
 /// The colour of the text, black, with no shadow (Surface::set_style0's).
@@ -204,7 +204,7 @@ fn label_plain(cx: &mut UiCx<'_>, id: WindowId, offset: u32, x: i32, y: i32) {
 
 /// A number, sprintf's "%d", at the right.
 fn number(cx: &mut UiCx<'_>, id: WindowId, v: i32, x: i32, y: i32) {
-	let text = sprintf(str_number.get(), &[Arg::Int(v as u32)]);
+	let text = sprintf(str_number, &[Arg::Int(v as u32)]);
 	right(cx, id, &text, x, y);
 }
 
@@ -229,7 +229,7 @@ fn rival_columns(cx: &mut UiCx<'_>, id: WindowId, values: &[i32], best: i32, y: 
 /// The percentage of `part` in `whole` (a float of the count): the
 /// quotient times 100.0f, truncated.
 fn percent(part: i32, whole: f32) -> i32 {
-	let v = (f64::from(part) / f64::from(whole)) * f64::from(*float_100.get());
+	let v = (f64::from(part) / f64::from(whole)) * f64::from(float_100);
 	ftol(v)
 }
 
@@ -532,7 +532,7 @@ impl VictoryStatus {
 			let (name, owner) = (c.name.view().to_vec(), i32::from(c.owner));
 			let civ = Player::civ_formal_name(&mut cx.rules(), owner);
 			let text = sprintf(
-				source_literals::str_city_of_civ.get(),
+				source_literals::str_city_of_civ,
 				&[Arg::Text(Some(&name)), Arg::Text(Some(&civ))],
 			);
 			// The original's buffer is 0x100 bytes, which a city's name and a

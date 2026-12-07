@@ -4,7 +4,6 @@
 
 use civ3_base::FixedString;
 use civ3_base::literals::source::str_space;
-use civ3_base::text::TextRead;
 use civ3_base::x86::divide_error;
 use civ3_engine::animation::AnimationObject;
 use civ3_engine::unit_art::UnitArt;
@@ -32,18 +31,10 @@ const idc_wait: u32 = 32514;
 /// A barbarian's tribe where it is spawned with none.
 const barbarian_tribe: i32 = 0x4b;
 
-/// A name of a scenario's list as the original reads it, a C string from
-/// its entry: on into the entries after it where it fills its field without
-/// a NUL, up to the list's end, and none for an entry past the list.
-pub fn list_text<'a, const N: usize>(names: impl Iterator<Item = &'a FixedString<N>>) -> Vec<u8> {
-	let mut text = TextRead::new();
-	for name in names {
-		text.from_text(name);
-		if text.done() {
-			break;
-		}
-	}
-	text.take()
+pub fn list_text<'a, const N: usize>(
+	mut names: impl Iterator<Item = &'a FixedString<N>>,
+) -> Vec<u8> {
+	names.next().map_or_else(Vec::new, |n| n.view().to_vec())
 }
 
 impl Unit {

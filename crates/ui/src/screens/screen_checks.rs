@@ -1,5 +1,5 @@
 //! Checks front-end and end-screen rendering and state against
-//! `cpp_checks_front.txt` and `cpp_checks_saves.txt`.
+//! `screen_checks_front.txt` and `screen_checks_saves.txt`.
 //!
 //! Front-end checks: fonts, control art, labels, title art sprite sizes,
 //! version string, main menu highlights and hover states (with and without the
@@ -527,7 +527,7 @@ fn child(name: &str) {
 }
 
 #[test]
-fn the_front_end_matches_the_cpp() {
+fn front_end_checks() {
 	if std::env::var_os("CIV3_DIR").is_none() {
 		return;
 	}
@@ -535,14 +535,14 @@ fn the_front_end_matches_the_cpp() {
 		return child(&name.to_string_lossy());
 	}
 	run_in_child(
-		"screens::cpp_checks::the_front_end_matches_the_cpp",
+		"screens::screen_checks::front_end_checks",
 		"front",
-		include_str!("cpp_checks_front.txt"),
+		include_str!("screen_checks_front.txt"),
 	);
 }
 
 #[test]
-fn the_end_screens_match_the_cpp_on_saves() {
+fn end_screen_checks() {
 	if std::env::var_os("CIV3_DIR").is_none() {
 		return;
 	}
@@ -550,8 +550,8 @@ fn the_end_screens_match_the_cpp_on_saves() {
 		return child(&name.to_string_lossy());
 	}
 	run_in_child(
-		"screens::cpp_checks::the_end_screens_match_the_cpp_on_saves",
+		"screens::screen_checks::end_screen_checks",
 		"saves",
-		include_str!("cpp_checks_saves.txt"),
+		include_str!("screen_checks_saves.txt"),
 	);
 }

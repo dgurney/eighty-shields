@@ -225,7 +225,7 @@ impl FileBrowser {
 		// A drive's folder ends with its '\' again.
 		let folder = folder.map(|mut folder| {
 			if folder.get(1) == Some(&b':') {
-				folder.extend_from_slice(str_backslash.get());
+				folder.extend_from_slice(str_backslash);
 			}
 			folder
 		});
@@ -375,7 +375,7 @@ fn open_with(
 pub fn file_browser_load_icons(cx: &mut UiCx<'_>) -> i32 {
 	// The scratch surface jackal.pcx is read into.
 	let mut surface = Surface::new(cx);
-	let error = surface.read_pcx(cx, str_jackal_pcx.get(), None, 10, 0xec, 0);
+	let error = surface.read_pcx(cx, str_jackal_pcx, None, 10, 0xec, 0);
 	let mut result = 0;
 	if error != 0 {
 		for icon in Icon::all {

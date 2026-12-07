@@ -28,7 +28,7 @@ use crate::state::{Cx, GameState, MapPlace};
 use crate::turn_loop::game_loop;
 
 mod source_literals {
-	civ3_base::string!(pub str_wrld = b"wrld");
+	pub const str_wrld: &[u8] = b"wrld";
 }
 
 impl Fighter {
@@ -229,7 +229,7 @@ impl Map {
 		map.vtable = vtable!(map_vtable);
 		map.unknown_210 = 0;
 		map.continents = None;
-		map.world_record.fourcc = record_code(source_literals::str_wrld.get(), true);
+		map.world_record.fourcc = record_code(source_literals::str_wrld, true);
 	}
 }
 

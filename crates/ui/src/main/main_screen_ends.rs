@@ -32,7 +32,7 @@ const gog_hold_method_word: u32 = 0x004ee6b0;
 const gog_main_screen_word: u32 = 0x009f8700;
 
 mod source_literals {
-	civ3_base::string!(pub str_cnsl = b"CNSL");
+	pub const str_cnsl: &[u8] = b"CNSL";
 }
 
 /// The timer `f` names destroyed (its reset), the ticks its stop flushes
@@ -332,7 +332,7 @@ impl MainScreen {
 		// at 0x4e9c). DataIO transfers these at file widths, the timer's
 		// included.
 		let io = &mut s.cnsl.io;
-		io.fourcc = record_code(source_literals::str_cnsl.get(), true);
+		io.fourcc = record_code(source_literals::str_cnsl, true);
 		let at = |offset| {
 			Some(BlockBound {
 				owner: BlockOwner::Global(globals::main_screen),

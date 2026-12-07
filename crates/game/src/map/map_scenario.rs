@@ -26,11 +26,11 @@ use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_city, player, player_mut, scenario};
 use crate::trade_net::TradeNet;
 
-civ3_base::string!(str_place_victory_point = b"\tPlace victory point location...\n");
-civ3_base::string!(str_placing_cities = b"Placing cities...\n");
-civ3_base::string!(str_placing_colonies = b"Placing colonies...\n");
-civ3_base::string!(str_placing_units = b"Placing units...\n");
-civ3_base::string!(str_setting_up_tile_objects = b"Setting up tile objects...\n");
+const str_place_victory_point: &[u8] = b"\tPlace victory point location...\n";
+const str_placing_cities: &[u8] = b"Placing cities...\n";
+const str_placing_colonies: &[u8] = b"Placing colonies...\n";
+const str_placing_units: &[u8] = b"Placing units...\n";
+const str_setting_up_tile_objects: &[u8] = b"Setting up tile objects...\n";
 
 // The records' owner_type: the barbarians', a civilization's, a player's,
 // and for start locations anyone's.
@@ -372,17 +372,17 @@ impl Map {
 		Map::place_scenario_camps(cx);
 		log_step(cx);
 		if cx.gs.scenario.colony_count != 0 {
-			debug(str_placing_colonies.get());
+			debug(str_placing_colonies);
 			Map::place_scenario_colonies(cx);
 		}
 		log_step(cx);
 		if cx.gs.scenario.city_count != 0 {
-			debug(str_placing_cities.get());
+			debug(str_placing_cities);
 			Map::place_scenario_cities(cx);
 		}
 		log_step(cx);
 		if cx.gs.scenario.unit_count != 0 {
-			debug(str_placing_units.get());
+			debug(str_placing_units);
 			Map::place_scenario_units(cx);
 		}
 		log_step(cx);
@@ -392,7 +392,7 @@ impl Map {
 		s.resize_units(0);
 		s.resize_colonies(0);
 		log_step(cx);
-		debug(crate::source_literals::str_building_trade_network.get());
+		debug(crate::source_literals::str_building_trade_network);
 		// The players but the barbarians.
 		for k in 1..player_count_max {
 			if live(cx.gs, k) {
@@ -425,7 +425,7 @@ impl Map {
 	/// the tile's id is cleared and a new victory location made on the game's
 	/// map.
 	pub fn place_scenario_camps(cx: &mut Cx<'_>) {
-		debug(str_setting_up_tile_objects.get());
+		debug(str_setting_up_tile_objects);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
 			if cx.gs.tiles[t].has_camp(0) != 0 {
@@ -464,7 +464,7 @@ impl Map {
 			}
 			cx.gs.tiles[t].set_victory_location(-1);
 			Map::add_victory_location(cx.gs, x, y, -1);
-			debug(str_place_victory_point.get());
+			debug(str_place_victory_point);
 		}
 	}
 

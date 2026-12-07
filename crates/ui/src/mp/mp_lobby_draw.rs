@@ -25,7 +25,7 @@ use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{str_comma, str_mouseoverdoubleclick};
 use crate::state::UiCx;
 
-civ3_base::string!(str_players_of = b"%d / %d");
+const str_players_of: &[u8] = b"%d / %d";
 
 // RGB555's colours (jgl's IsRGB565 is always false).
 const black: u32 = 0x80000000;
@@ -44,7 +44,7 @@ fn fit_with_dots(cx: &mut UiCx<'_>, id: WindowId, most: i32) {
 	if text_width(cx, id, &text) <= most {
 		return;
 	}
-	let ellipsis = str_ellipsis.get();
+	let ellipsis = str_ellipsis;
 	let mut room = most - text_width(cx, id, ellipsis);
 	while {
 		let text = temp(cx);
@@ -193,7 +193,7 @@ impl MpLobby {
 		}
 		set_style(cx, id, black);
 		set_temp(cx, 0x130);
-		temp_append(cx, str_colon_space.get());
+		temp_append(cx, str_colon_space);
 		let ping = lobby(cx, id).ping_filter;
 		let shown = label(
 			cx,
@@ -230,7 +230,7 @@ impl MpLobby {
 				l.rules_filters,
 			)
 		};
-		let comma_space = str_comma_space.get();
+		let comma_space = str_comma_space;
 		let comma = str_comma.get();
 		add(cx, players & 1 != 0, comma_space, 0xf4);
 		add(cx, players & 2 != 0, comma_space, 0xf8);
@@ -397,7 +397,7 @@ impl MpLobby {
 				let last = cx.es.temp_str.size() - 1;
 				cx.es.temp_str.data_mut()[last] = 0;
 			}
-			temp_append(cx, str_ellipsis.get());
+			temp_append(cx, str_ellipsis);
 		}
 		let draw = |cx: &mut UiCx<'_>, x: i32| temp_at(cx, id, x, y + 0x84);
 		draw(cx, 0xec);
@@ -416,7 +416,7 @@ impl MpLobby {
 		set_temp(cx, 0x14c + 4 * clamp(g.state, 4));
 		draw(cx, 0x2d0);
 		let players = sprintf(
-			str_players_of.get(),
+			str_players_of,
 			&[Arg::Int(g.players as u32), Arg::Int(g.most_players as u32)],
 		);
 		cx.es.temp_str.assign(&players);
@@ -431,10 +431,7 @@ impl MpLobby {
 		};
 		let sprite = lobby(cx, id).small_boxes[small];
 		draw_sprite(cx, sprite.0, id, 0x391, (y + 0x82) as u32);
-		let number = sprintf(
-			crate::source_literals::str_number.get(),
-			&[Arg::Int(ping as u32)],
-		);
+		let number = sprintf(crate::source_literals::str_number, &[Arg::Int(ping as u32)]);
 		cx.es.temp_str.assign(&number);
 		set_style(cx, id, black);
 		let text = temp(cx);
@@ -505,7 +502,7 @@ impl MpLobby {
 			if k == selected {
 				if lobby(cx, id).hovered != spot {
 					lobby(cx, id).hovered = spot;
-					sound = str_mouseoverdoubleclick.get();
+					sound = str_mouseoverdoubleclick;
 					tip(cx, k as usize);
 					let l = lobby(cx, id);
 					l.tip_shown = l.hovered;

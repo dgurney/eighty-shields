@@ -1471,8 +1471,8 @@ impl Interface for InterfaceState {
 		Civilopedia::read(
 			cx,
 			civilopedia,
-			civ3_base::literals::source::str_civilopedia_file.get(),
-			civ3_base::literals::source::str_pedia_icons.get(),
+			civ3_base::literals::source::str_civilopedia_file,
+			civ3_base::literals::source::str_pedia_icons,
 			u8::from(keep),
 		);
 		step(cx);

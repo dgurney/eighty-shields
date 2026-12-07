@@ -1,6 +1,5 @@
 //! Contact, war declarations, deal cancellation, and peace treaties.
 
-use civ3_base::string;
 use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -16,13 +15,13 @@ use crate::state::{Cx, GameState, find_unit, map, scenario};
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
-string!(str_makepeace = b"MAKEPEACE");
-string!(str_militaryallianceourwar = b"MILITARYALLIANCEOURWAR");
-string!(str_militaryalliancewaronus = b"MILITARYALLIANCEWARONUS");
-string!(str_mutualprotectionourwar = b"MUTUALPROTECTIONOURWAR");
-string!(str_mutualprotectionwaronus = b"MUTUALPROTECTIONWARONUS");
-string!(str_summary_declare_war = b"SUMMARY_DECLARE_WAR");
-string!(str_summary_they_declare_war_on_us = b"SUMMARY_THEY_DECLARE_WAR_ON_US");
+const str_makepeace: &[u8] = b"MAKEPEACE";
+const str_militaryallianceourwar: &[u8] = b"MILITARYALLIANCEOURWAR";
+const str_militaryalliancewaronus: &[u8] = b"MILITARYALLIANCEWARONUS";
+const str_mutualprotectionourwar: &[u8] = b"MUTUALPROTECTIONOURWAR";
+const str_mutualprotectionwaronus: &[u8] = b"MUTUALPROTECTIONWARONUS";
+const str_summary_declare_war: &[u8] = b"SUMMARY_DECLARE_WAR";
+const str_summary_they_declare_war_on_us: &[u8] = b"SUMMARY_THEY_DECLARE_WAR_ON_US";
 
 const none: u32 = 0xFFFF_FFFF;
 // The contact's bits: the AI's wish to meet [guess: a person], and those a
@@ -377,13 +376,13 @@ impl Player {
 				text_param(cx, 0, &name);
 				let name = noun(cx, q);
 				text_param(cx, 1, &name);
-				summary(cx, str_summary_declare_war.get());
+				summary(cx, str_summary_declare_war);
 			}
 		} else if reason == 0 || reason == 1 {
 			if q == screen {
 				let name = noun(cx, player);
 				text_param(cx, 0, &name);
-				summary(cx, str_summary_they_declare_war_on_us.get());
+				summary(cx, str_summary_they_declare_war_on_us);
 			}
 		} else if (reason_pact..reason_alliance).contains(&reason) {
 			let ally = reason - reason_pact;
@@ -392,13 +391,13 @@ impl Player {
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, ally);
 				text_param(cx, 1, &name);
-				summary(cx, str_mutualprotectionourwar.get());
+				summary(cx, str_mutualprotectionourwar);
 			} else if q == screen {
 				let name = noun(cx, ally);
 				text_param(cx, 0, &name);
 				let name = noun(cx, player);
 				text_param(cx, 1, &name);
-				summary(cx, str_mutualprotectionwaronus.get());
+				summary(cx, str_mutualprotectionwaronus);
 			}
 		} else if reason >= reason_alliance {
 			let ally = reason - reason_alliance;
@@ -407,13 +406,13 @@ impl Player {
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, q);
 				text_param(cx, 1, &name);
-				summary(cx, str_militaryallianceourwar.get());
+				summary(cx, str_militaryallianceourwar);
 			} else if q == screen {
 				let name = noun(cx, ally);
 				text_param(cx, 0, &name);
 				let name = noun(cx, player);
 				text_param(cx, 1, &name);
-				summary(cx, str_militaryalliancewaronus.get());
+				summary(cx, str_militaryalliancewaronus);
 			}
 		}
 
@@ -521,7 +520,7 @@ impl Player {
 			text_param(cx, 0, &name);
 			let name = formal_name(cx, q);
 			text_param(cx, 1, &name);
-			summary(cx, str_makepeace.get());
+			summary(cx, str_makepeace);
 		}
 
 		for k in 1..Player::count as i32 {

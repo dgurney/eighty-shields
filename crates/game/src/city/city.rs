@@ -2,7 +2,7 @@
 
 use civ3_base::layout::SavedRange;
 use civ3_base::raw::store;
-use civ3_base::{record_code, saved, string, vtable};
+use civ3_base::{record_code, saved, vtable};
 use civ3_engine::animation::Animation;
 use civ3_engine::state::EngineState;
 
@@ -26,11 +26,11 @@ use crate::object_lifetimes::{
 use crate::source_literals::str_ctzn;
 use crate::state::{Cx, GameState};
 
-string!(str_binf = b"BInf");
-string!(str_bitm = b"bitm");
-string!(str_city = b"CITY");
-string!(str_ctpg = b"CTPG");
-string!(str_popd = b"PopD");
+const str_binf: &[u8] = b"BInf";
+const str_bitm: &[u8] = b"bitm";
+const str_city: &[u8] = b"CITY";
+const str_ctpg: &[u8] = b"CTPG";
+const str_popd: &[u8] = b"PopD";
 
 const animation_unread: u32 = 5;
 const list_capacity: u32 = 100;
@@ -191,7 +191,7 @@ impl City {
 		c.io.vtable = vtable!(city_base_vtable);
 		c.item_vtable = city_base_item_vtable;
 
-		c.io.fourcc = record_code(str_city.get(), true);
+		c.io.fourcc = record_code(str_city, true);
 		c.queue_row = 0;
 		c.extra_shields = 0;
 		c.record_version = City::current_record_version;
@@ -558,7 +558,7 @@ impl CityBuildings {
 		b.io.vtable = vtable!(city_buildings_vtable);
 		b.entries = None;
 		b.resize(n as i32);
-		b.io.fourcc = record_code(str_binf.get(), true);
+		b.io.fourcc = record_code(str_binf, true);
 		set_block_at(&mut b.io, place, &city_buildings_block);
 		b
 	}
@@ -641,7 +641,7 @@ impl CityPopulation {
 		p.io.vtable = vtable!(city_population_vtable);
 		p.specialists = 0;
 		p.size = 0;
-		p.io.fourcc = record_code(str_popd.get(), true);
+		p.io.fourcc = record_code(str_popd, true);
 		p
 	}
 
@@ -684,7 +684,7 @@ impl Bitmap {
 			..Bitmap::default()
 		};
 		b.io.vtable = vtable!(bitmap_vtable);
-		b.io.fourcc = record_code(str_bitm.get(), true);
+		b.io.fourcc = record_code(str_bitm, true);
 		set_block_at(&mut b.io, place, &bitmap_block);
 		b.init(bit_count, true);
 		b
@@ -715,7 +715,7 @@ fn ctpg_reset(gs: &GameState, p: &mut CityCtpg, d: &mut Date) {
 fn ctpg_init(gs: &GameState, p: &mut CityCtpg) {
 	let frame = frame_place();
 	let mut date = Date::new(gs, frame.owner, frame.offset);
-	p.io.fourcc = record_code(str_ctpg.get(), true);
+	p.io.fourcc = record_code(str_ctpg, true);
 	ctpg_reset(gs, p, &mut date);
 }
 
@@ -794,7 +794,7 @@ impl Citizen {
 		c.race = 0;
 		c.owner_race = -1;
 		c.owner_turn = -1;
-		c.io.fourcc = record_code(str_ctzn.get(), true);
+		c.io.fourcc = record_code(str_ctzn, true);
 		set_block_at(&mut c.io, place_of(citizen), &citizen_block);
 		c
 	}

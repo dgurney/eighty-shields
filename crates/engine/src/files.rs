@@ -29,8 +29,8 @@ use crate::state::EngineState;
 use crate::text::text_index_find;
 
 mod source_literals {
-	civ3_base::string!(pub str_hash = b"#");
-	civ3_base::string!(pub str_rt = b"rt");
+	pub const str_hash: &[u8] = b"#";
+	pub const str_rt: &[u8] = b"rt";
 }
 
 /// The text reader, 0x21c bytes: a text file open on a stream, read a line
@@ -300,13 +300,13 @@ impl TextReader {
 			if let Some(name) = name.filter(|_| other_name) {
 				self.name.assign(name);
 				if !self.name.view().contains(&b'.') {
-					self.name.append(str_txt.get());
+					self.name.append(str_txt);
 				}
 				self.close();
 			}
 			let own_name = self.name;
 			self.stream =
-				search_path_fopen(es, own_name.view(), source_literals::str_rt.get()).map(Box::new);
+				search_path_fopen(es, own_name.view(), source_literals::str_rt).map(Box::new);
 			if self.stream.is_none() {
 				return true;
 			}
@@ -322,7 +322,7 @@ impl TextReader {
 			return false;
 		};
 
-		key_buffer.assign(source_literals::str_hash.get());
+		key_buffer.assign(source_literals::str_hash);
 		key_buffer.append(key);
 		let own_name = self.name;
 		let offset = text_index_find(es, own_name.view(), key);

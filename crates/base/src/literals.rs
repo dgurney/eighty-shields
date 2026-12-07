@@ -122,89 +122,163 @@ macro_rules! jgl_literal {
 pub mod source {
 	crate::literal!(pub diagonal_dx: [i32; 4] = [1, 1, -1, -1]);
 	crate::literal!(pub diagonal_dy: [i32; 4] = [-1, 1, 1, -1]);
-	crate::literal!(pub float_1: f32 = 1.0);
-	crate::literal!(pub float_100: f32 = 100.0);
-	crate::literal!(pub float_half: f32 = 0.5);
-	crate::literal!(pub marketplace_luxury_faces: [i32; 12] = [0, 1, 2, 4, 6, 9, 12, 16, 20, 24, 28, 32]);
-	crate::string!(pub str_adding_remark_group = b"Adding remark group #%d - \"%s\"");
-	crate::string!(pub str_air_flak_intercepted = b"AIRFLAKINTERCEPTED");
-	crate::string!(pub str_air_sam_intercepted = b"AIRSAMINTERCEPTED");
-	crate::string!(pub str_backslash = b"\\");
-	crate::string!(pub str_blitzlimit = b"BLITZLIMIT");
-	crate::string!(pub str_caret = b"^");
-	crate::string!(pub str_change_government = b"CHANGE_GOVERNMENT");
-	crate::string!(pub str_city_net_update = b"begin city net update...\n");
-	crate::string!(pub str_civ3f_bix = b"civ3F.bix");
-	crate::string!(pub str_civilopedia_description_box = b"art\\civilopedia\\descbox.pcx");
-	crate::string!(pub str_civilopedia_file = b"text\\Civilopedia.txt");
+	#[allow(non_upper_case_globals)]
+	pub const float_1: f32 = 1.0;
+	#[allow(non_upper_case_globals)]
+	pub const float_100: f32 = 100.0;
+	#[allow(non_upper_case_globals)]
+	pub const float_half: f32 = 0.5;
+	#[allow(non_upper_case_globals)]
+	pub const marketplace_luxury_faces: [i32; 12] = [0, 1, 2, 4, 6, 9, 12, 16, 20, 24, 28, 32];
+	#[allow(non_upper_case_globals)]
+	pub const str_adding_remark_group: &[u8] = b"Adding remark group #%d - \"%s\"";
+	#[allow(non_upper_case_globals)]
+	pub const str_air_flak_intercepted: &[u8] = b"AIRFLAKINTERCEPTED";
+	#[allow(non_upper_case_globals)]
+	pub const str_air_sam_intercepted: &[u8] = b"AIRSAMINTERCEPTED";
+	#[allow(non_upper_case_globals)]
+	pub const str_backslash: &[u8] = b"\\";
+	#[allow(non_upper_case_globals)]
+	pub const str_blitzlimit: &[u8] = b"BLITZLIMIT";
+	#[allow(non_upper_case_globals)]
+	pub const str_caret: &[u8] = b"^";
+	#[allow(non_upper_case_globals)]
+	pub const str_change_government: &[u8] = b"CHANGE_GOVERNMENT";
+	#[allow(non_upper_case_globals)]
+	pub const str_city_net_update: &[u8] = b"begin city net update...\n";
+	#[allow(non_upper_case_globals)]
+	pub const str_civ3f_bix: &[u8] = b"civ3F.bix";
+	#[allow(non_upper_case_globals)]
+	pub const str_civilopedia_description_box: &[u8] = b"art\\civilopedia\\descbox.pcx";
+	#[allow(non_upper_case_globals)]
+	pub const str_civilopedia_file: &[u8] = b"text\\Civilopedia.txt";
 	crate::string!(pub str_close_paren = b")");
-	crate::string!(pub str_colon_space = b": ");
-	crate::string!(pub str_combatconquer = b"COMBATCONQUER");
-	crate::string!(pub str_comma_space = b", ");
-	crate::string!(pub str_confirm_diplomacy = b"CONFIRMDIPLOMACY");
-	crate::string!(pub str_conquests_biq = b"conquests.biq");
-	crate::string!(pub str_dash_dash = b"--");
-	crate::string!(pub str_diplo_victory_vote = b"DIPLOVICTORYVOTE");
-	crate::string!(pub str_diplo_victory_vote_option = b"DIPLOVICTORYVOTEOPTION");
-	crate::string!(pub str_diplo_victory_vote_results = b"DIPLOVICTORYVOTERESULTS");
+	#[allow(non_upper_case_globals)]
+	pub const str_colon_space: &[u8] = b": ";
+	#[allow(non_upper_case_globals)]
+	pub const str_combatconquer: &[u8] = b"COMBATCONQUER";
+	#[allow(non_upper_case_globals)]
+	pub const str_comma_space: &[u8] = b", ";
+	#[allow(non_upper_case_globals)]
+	pub const str_confirm_diplomacy: &[u8] = b"CONFIRMDIPLOMACY";
+	#[allow(non_upper_case_globals)]
+	pub const str_conquests_biq: &[u8] = b"conquests.biq";
+	#[allow(non_upper_case_globals)]
+	pub const str_dash_dash: &[u8] = b"--";
+	#[allow(non_upper_case_globals)]
+	pub const str_diplo_victory_vote: &[u8] = b"DIPLOVICTORYVOTE";
+	#[allow(non_upper_case_globals)]
+	pub const str_diplo_victory_vote_option: &[u8] = b"DIPLOVICTORYVOTEOPTION";
+	#[allow(non_upper_case_globals)]
+	pub const str_diplo_victory_vote_results: &[u8] = b"DIPLOVICTORYVOTERESULTS";
 	crate::string!(pub str_dot = b".");
-	crate::string!(pub str_ellipsis = b"...");
-	crate::string!(pub str_fourcc_mismatch = b"Fourcc mismatch in readData\n");
-	crate::string!(pub str_game_over_man = b"GAMEOVERMAN");
-	crate::string!(pub str_gcon_treasury = b"GCON_Treasury");
-	crate::string!(pub str_grid_on = b"GridOn");
-	crate::string!(pub str_jackal_pcx = b"jackal.pcx");
-	crate::string!(pub str_labels_txt = b"Text\\labels.txt");
-	crate::string!(pub str_landconquer = b"LANDCONQUER");
-	crate::string!(pub str_latest_save = b"Latest Save");
-	crate::string!(pub str_link_close = b">");
-	crate::string!(pub str_link_equals = b"=");
-	crate::string!(pub str_link_open = b"$LINK<");
-	crate::string!(pub str_maintshort = b"MAINTSHORT");
-	crate::string!(pub str_map_zoom = b"MapZoom");
-	crate::string!(pub str_meltdown = b"MELTDOWN");
+	#[allow(non_upper_case_globals)]
+	pub const str_ellipsis: &[u8] = b"...";
+	#[allow(non_upper_case_globals)]
+	pub const str_fourcc_mismatch: &[u8] = b"Fourcc mismatch in readData\n";
+	#[allow(non_upper_case_globals)]
+	pub const str_game_over_man: &[u8] = b"GAMEOVERMAN";
+	#[allow(non_upper_case_globals)]
+	pub const str_gcon_treasury: &[u8] = b"GCON_Treasury";
+	#[allow(non_upper_case_globals)]
+	pub const str_grid_on: &[u8] = b"GridOn";
+	#[allow(non_upper_case_globals)]
+	pub const str_jackal_pcx: &[u8] = b"jackal.pcx";
+	#[allow(non_upper_case_globals)]
+	pub const str_labels_txt: &[u8] = b"Text\\labels.txt";
+	#[allow(non_upper_case_globals)]
+	pub const str_landconquer: &[u8] = b"LANDCONQUER";
+	#[allow(non_upper_case_globals)]
+	pub const str_latest_save: &[u8] = b"Latest Save";
+	#[allow(non_upper_case_globals)]
+	pub const str_link_close: &[u8] = b">";
+	#[allow(non_upper_case_globals)]
+	pub const str_link_equals: &[u8] = b"=";
+	#[allow(non_upper_case_globals)]
+	pub const str_link_open: &[u8] = b"$LINK<";
+	#[allow(non_upper_case_globals)]
+	pub const str_maintshort: &[u8] = b"MAINTSHORT";
+	#[allow(non_upper_case_globals)]
+	pub const str_map_zoom: &[u8] = b"MapZoom";
+	#[allow(non_upper_case_globals)]
+	pub const str_meltdown: &[u8] = b"MELTDOWN";
 	crate::string!(pub str_mouseoverleft = b"mouseoverleft");
-	crate::string!(pub str_mp_enter_password = b"MP_ENTER_PASSWORD");
-	crate::string!(pub str_mp_invalid_password = b"MP_INVALID_PASSWORD");
-	crate::string!(pub str_mp_retrieve_password = b"MP_RETRIEVE_PASSWORD");
-	crate::string!(pub str_new_government_available = b"NEW_GOVERNMENT_AVAILABLE");
-	crate::string!(pub str_newcity = b"NEWCITY");
-	crate::string!(pub str_no_diplo_victory = b"NODIPLOVICTORY");
-	crate::string!(pub str_no_gold_to_upgrade_all = b"NO_GOLD_TO_UPGRADE_ALL");
-	crate::string!(pub str_no_sound = b"NoSound");
-	crate::string!(pub str_no_units_to_upgrade_all = b"NO_UNITS_TO_UPGRADE_ALL");
-	crate::string!(pub str_noncombatant = b"NONCOMBATANT");
-	crate::string!(pub str_none = b"");
-	crate::string!(pub str_notamphib = b"NOTAMPHIB");
-	crate::string!(pub str_notenoughgold = b"NOTENOUGHGOLD");
+	#[allow(non_upper_case_globals)]
+	pub const str_mp_enter_password: &[u8] = b"MP_ENTER_PASSWORD";
+	#[allow(non_upper_case_globals)]
+	pub const str_mp_invalid_password: &[u8] = b"MP_INVALID_PASSWORD";
+	#[allow(non_upper_case_globals)]
+	pub const str_mp_retrieve_password: &[u8] = b"MP_RETRIEVE_PASSWORD";
+	#[allow(non_upper_case_globals)]
+	pub const str_new_government_available: &[u8] = b"NEW_GOVERNMENT_AVAILABLE";
+	#[allow(non_upper_case_globals)]
+	pub const str_newcity: &[u8] = b"NEWCITY";
+	#[allow(non_upper_case_globals)]
+	pub const str_no_diplo_victory: &[u8] = b"NODIPLOVICTORY";
+	#[allow(non_upper_case_globals)]
+	pub const str_no_gold_to_upgrade_all: &[u8] = b"NO_GOLD_TO_UPGRADE_ALL";
+	#[allow(non_upper_case_globals)]
+	pub const str_no_sound: &[u8] = b"NoSound";
+	#[allow(non_upper_case_globals)]
+	pub const str_no_units_to_upgrade_all: &[u8] = b"NO_UNITS_TO_UPGRADE_ALL";
+	#[allow(non_upper_case_globals)]
+	pub const str_noncombatant: &[u8] = b"NONCOMBATANT";
+	#[allow(non_upper_case_globals)]
+	pub const str_none: &[u8] = b"";
+	#[allow(non_upper_case_globals)]
+	pub const str_notamphib: &[u8] = b"NOTAMPHIB";
+	#[allow(non_upper_case_globals)]
+	pub const str_notenoughgold: &[u8] = b"NOTENOUGHGOLD";
 	crate::string!(pub str_open_paren = b"(");
-	crate::string!(pub str_pcx = b".pcx");
-	crate::string!(pub str_pedia_icons = b"text\\PediaIcons.txt");
-	crate::string!(pub str_pedia_icons_missing_entry = b"PEDIAICONS_MISSING_ENTRY");
-	crate::string!(pub str_period_spaces = b".  ");
-	crate::string!(pub str_population_limit = b"POPULATION_LIMIT");
+	#[allow(non_upper_case_globals)]
+	pub const str_pcx: &[u8] = b".pcx";
+	#[allow(non_upper_case_globals)]
+	pub const str_pedia_icons: &[u8] = b"text\\PediaIcons.txt";
+	#[allow(non_upper_case_globals)]
+	pub const str_pedia_icons_missing_entry: &[u8] = b"PEDIAICONS_MISSING_ENTRY";
+	#[allow(non_upper_case_globals)]
+	pub const str_period_spaces: &[u8] = b".  ";
+	#[allow(non_upper_case_globals)]
+	pub const str_population_limit: &[u8] = b"POPULATION_LIMIT";
 	crate::string!(pub str_rb = b"rb");
-	crate::string!(pub str_scroll_speed = b"ScrollSpeed");
-	crate::string!(pub str_settlement_founded = b"SETTLEMENT_FOUNDED");
+	#[allow(non_upper_case_globals)]
+	pub const str_scroll_speed: &[u8] = b"ScrollSpeed";
+	#[allow(non_upper_case_globals)]
+	pub const str_settlement_founded: &[u8] = b"SETTLEMENT_FOUNDED";
 	crate::string!(pub str_slash = b"/");
 	crate::string!(pub str_space = b" ");
-	crate::string!(pub str_start_loc_error = b"START_LOC_ERROR");
-	crate::string!(pub str_two_texts = b"%s %s");
-	crate::string!(pub str_unit_promotion_elite = b"UNITPROMOTIONELITE");
-	crate::string!(pub str_unit_promotion_regular = b"UNITPROMOTIONREG");
-	crate::string!(pub str_unit_promotion_veteran = b"UNITPROMOTIONVET");
-	crate::string!(pub str_upgrade_all = b"UPGRADE_ALL");
-	crate::string!(pub str_version_txt = b"text\\version.txt");
-	crate::string!(pub str_voice_quality = b"Voice Quality");
-	crate::string!(pub str_wb = b"wb");
-	crate::string!(pub str_we_convert_city = b"WE_CONVERT_CITY");
-	crate::string!(pub str_we_convert_city_with_wonder = b"WE_CONVERT_CITY_WITH_WONDER");
-	crate::string!(pub str_windows_file_box = b"WindowsFileBox");
-	crate::string!(pub str_wonderchange = b"WONDERCHANGE");
-	crate::string!(pub str_writing = b"WRITING");
+	#[allow(non_upper_case_globals)]
+	pub const str_start_loc_error: &[u8] = b"START_LOC_ERROR";
+	#[allow(non_upper_case_globals)]
+	pub const str_two_texts: &[u8] = b"%s %s";
+	#[allow(non_upper_case_globals)]
+	pub const str_unit_promotion_elite: &[u8] = b"UNITPROMOTIONELITE";
+	#[allow(non_upper_case_globals)]
+	pub const str_unit_promotion_regular: &[u8] = b"UNITPROMOTIONREG";
+	#[allow(non_upper_case_globals)]
+	pub const str_unit_promotion_veteran: &[u8] = b"UNITPROMOTIONVET";
+	#[allow(non_upper_case_globals)]
+	pub const str_upgrade_all: &[u8] = b"UPGRADE_ALL";
+	#[allow(non_upper_case_globals)]
+	pub const str_version_txt: &[u8] = b"text\\version.txt";
+	#[allow(non_upper_case_globals)]
+	pub const str_voice_quality: &[u8] = b"Voice Quality";
+	#[allow(non_upper_case_globals)]
+	pub const str_wb: &[u8] = b"wb";
+	#[allow(non_upper_case_globals)]
+	pub const str_we_convert_city: &[u8] = b"WE_CONVERT_CITY";
+	#[allow(non_upper_case_globals)]
+	pub const str_we_convert_city_with_wonder: &[u8] = b"WE_CONVERT_CITY_WITH_WONDER";
+	#[allow(non_upper_case_globals)]
+	pub const str_windows_file_box: &[u8] = b"WindowsFileBox";
+	#[allow(non_upper_case_globals)]
+	pub const str_wonderchange: &[u8] = b"WONDERCHANGE";
+	#[allow(non_upper_case_globals)]
+	pub const str_writing: &[u8] = b"WRITING";
 	crate::string!(pub str_zero = b"0");
 	crate::literal!(pub version_major: i32 = 1);
-	crate::literal!(pub version_minor: i32 = 22);
+	#[allow(non_upper_case_globals)]
+	pub const version_minor: i32 = 22;
 	crate::literal!(pub version_letter: u8 = 32);
 }
 

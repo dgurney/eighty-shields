@@ -9,9 +9,9 @@
 //! original's: a block that is too small is replaced by one of twice the
 //! vector's size, or what it needs if that is more.
 
+use civ3_base::Fields;
 use civ3_base::diagnostics::{DiagnosticSite, uncaught_throw_at};
 use civ3_base::hash::{Hasher, Visit};
-use civ3_base::{Fields, string};
 
 /// MSVC 6's `std::vector<int>` (`crate::biq::unit_type`'s IntVector, 0x10
 /// bytes).
@@ -205,14 +205,10 @@ pub fn int_vector_at(v: &mut IntVector, i: u32) -> &mut i32 {
 // original's call of _CxxThrowException (0x0064aa07): the vectors'
 // (0x00576da0), the lava's (0x004f73b0) and the military advisor's unit
 // rows' (0x005772a0), whose copies of it differ only in their unwind tables.
-string!(str_invalid_vector_subscript = b"invalid vector<T> subscript");
+const str_invalid_vector_subscript: &[u8] = b"invalid vector<T> subscript";
 
 fn throw_out_of_range(thrown: DiagnosticSite) -> ! {
-	uncaught_throw_at(
-		thrown,
-		"std::out_of_range",
-		str_invalid_vector_subscript.get(),
-	)
+	uncaught_throw_at(thrown, "std::out_of_range", str_invalid_vector_subscript)
 }
 
 pub fn vector_out_of_range() -> ! {

@@ -11,7 +11,6 @@
 //! whose sum is the gold, split anew at each change by timeGetTime: the
 //! original calls it at each split, and so does this.
 
-use civ3_base::string;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 
 use crate::audio_policy::play_sound_effect;
@@ -28,9 +27,9 @@ use crate::player::Player;
 use crate::player::player_queries::{array_at, array_at_mut};
 use crate::state::{Cx, GameState, find_city, game, map, scenario};
 
-string!(str_palace_view_upgrade = b"PALACE_VIEW_UPGRADE");
-string!(str_summary_end_golden_age = b"SUMMARY_END_GOLDEN_AGE");
-string!(str_summary_low_treasury = b"SUMMARY_LOW_TREASURY");
+const str_palace_view_upgrade: &[u8] = b"PALACE_VIEW_UPGRADE";
+const str_summary_end_golden_age: &[u8] = b"SUMMARY_END_GOLDEN_AGE";
+const str_summary_low_treasury: &[u8] = b"SUMMARY_LOW_TREASURY";
 
 const none: u32 = 0xFFFF_FFFF;
 // The popup's flags of the palace's upgrade [guess: no cancel].
@@ -214,7 +213,7 @@ fn palace_popup(cx: &mut Cx<'_>, palace: i32) {
 	play_sound_effect(cx, sound_palace);
 	cx.gs.palaces[palace as usize].upgrade();
 	let mut popup = Popup::new(cx, PopupKind::own);
-	popup.base_text(cx, str_palace_view_upgrade.get(), popup_flags_palace);
+	popup.base_text(cx, str_palace_view_upgrade, popup_flags_palace);
 	if popup.show(cx) as u32 == 0 {
 		cx.ui.palace_view(cx.gs, cx.es, palace);
 	}
@@ -280,12 +279,8 @@ impl Player {
 				i += 1;
 			}
 			if id_of(cx.gs, player) == cx.ui.screen_player() {
-				cx.ui.notice(
-					cx.gs,
-					cx.es,
-					str_summary_end_golden_age.get(),
-					NoticeAction::none,
-				);
+				cx.ui
+					.notice(cx.gs, cx.es, str_summary_end_golden_age, NoticeAction::none);
 			}
 		}
 		if game::player_is_human(cx.gs, id_of(cx.gs, player)) {
@@ -415,12 +410,8 @@ impl Player {
 			palace_popup(cx, palace);
 		}
 		if id_of(cx.gs, player) == cx.ui.screen_player() && treasury_falls(cx.gs, player) {
-			cx.ui.notice(
-				cx.gs,
-				cx.es,
-				str_summary_low_treasury.get(),
-				NoticeAction::none,
-			);
+			cx.ui
+				.notice(cx.gs, cx.es, str_summary_low_treasury, NoticeAction::none);
 		}
 	}
 }

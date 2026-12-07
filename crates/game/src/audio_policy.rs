@@ -7,7 +7,6 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::streams::{at_eof, fgets, fopen};
-use civ3_base::string;
 use civ3_base::x86::ftol;
 use civ3_engine::audio::{
 	Sound, SoundDevice, SoundDevicePlace, SoundPlaylist, SoundPlaylistProxy, SoundProxy, SoundRef,
@@ -23,11 +22,11 @@ use crate::prefs;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 
-string!(str_music_list = b"text\\music.txt");
-string!(str_read = b"r");
-string!(str_main_volume = b"Main Volume");
-string!(str_music_volume = b"Music Volume");
-string!(str_sfx_volume = b"SFX Volume");
+const str_music_list: &[u8] = b"text\\music.txt";
+const str_read: &[u8] = b"r";
+const str_main_volume: &[u8] = b"Main Volume";
+const str_music_volume: &[u8] = b"Music Volume";
+const str_sfx_volume: &[u8] = b"SFX Volume";
 
 const wave: SoundDevicePlace = SoundDevicePlace::Wave;
 
@@ -241,11 +240,11 @@ pub fn map_music_custom(cx: &mut Cx<'_>, cd: bool, prefix: &[u8]) -> u32 {
 	let mut path = FixedString::<{ b"sounds\\build\\".len() + 0x104 }>::new();
 	line.data_mut()[0] = 0;
 	path.data_mut()[0] = 0;
-	let file = resolve_sound(cx, str_music_list.get(), false);
+	let file = resolve_sound(cx, str_music_list, false);
 	if civ3_io::file::attributes(civ3_base::text::until_nul(&file)).is_err() {
 		return 0;
 	}
-	if let Some(mut stream) = fopen(&file, str_read.get()) {
+	if let Some(mut stream) = fopen(&file, str_read) {
 		while !at_eof(&stream) {
 			if !fgets(line.data_mut(), 0x104, &mut stream) {
 				continue;
@@ -377,12 +376,12 @@ pub fn play_sound_effect(cx: &mut Cx<'_>, effect: u32) -> u32 {
 }
 
 pub fn main_menu_music(cx: &mut Cx<'_>) -> u32 {
-	let main = prefs::read_int(cx, str_main_volume.get(), 127, 0);
+	let main = prefs::read_int(cx, str_main_volume, 127, 0);
 	let fraction = f64::from(main) * (1.0 / 127.0);
-	let music = prefs::read_int(cx, str_music_volume.get(), 127, 0);
+	let music = prefs::read_int(cx, str_music_volume, 127, 0);
 	let music_volume = ftol(f64::from(music) * fraction) as u32;
 	SoundDevice::mixer_set_volume(cx.es, wave, 0, music_volume);
-	let effects = prefs::read_int(cx, str_sfx_volume.get(), 127, 0);
+	let effects = prefs::read_int(cx, str_sfx_volume, 127, 0);
 	let sound_volume = ftol(f64::from(effects) * fraction) as u32;
 	SoundDevice::mixer_set_volume(cx.es, wave, 1, sound_volume)
 }

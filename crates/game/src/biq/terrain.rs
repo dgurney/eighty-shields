@@ -5,7 +5,7 @@
 use civ3_base::crt::CrtFile;
 use civ3_base::crt::streams::fread;
 use civ3_base::hash::{Hasher, Visit};
-use civ3_base::{Fields, FixedString, fourcc, original_offset, string};
+use civ3_base::{Fields, FixedString, fourcc, original_offset};
 use civ3_core::process::debug_output;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
@@ -17,13 +17,13 @@ use crate::game::clamp_int;
 use crate::scenario::Scenario;
 use crate::state::Cx;
 
-string!(str_bic_error_terr = b"BIC_ERROR_TERR");
-string!(str_marsh = b"Marsh");
-string!(str_terr_v11_10 = b"[Scenario::loadTERR()]: Setting up data added in v11.10\n");
-string!(str_terr_v11_12 = b"[Scenario::loadTERR()]: Setting up data added in v11.12\n");
-string!(str_terr_v3_09 = b"[Scenario::loadTERR()]: Setting up data added in v3.09\n");
-string!(str_terr_v3_13 = b"[Scenario::loadTERR()]: Setting up data added in v3.13\n");
-string!(str_volcano = b"Volcano");
+const str_bic_error_terr: &[u8] = b"BIC_ERROR_TERR";
+const str_marsh: &[u8] = b"Marsh";
+const str_terr_v11_10: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v11.10\n";
+const str_terr_v11_12: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v11.12\n";
+const str_terr_v3_09: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v3.09\n";
+const str_terr_v3_13: &[u8] = b"[Scenario::loadTERR()]: Setting up data added in v3.13\n";
+const str_volcano: &[u8] = b"Volcano";
 
 /// The bytes of a terrain's name.
 const name_size: usize = 32;
@@ -526,7 +526,7 @@ impl Scenario {
 			if count != Terrain::count as i32 {
 				text_param_int(cx.es, 0, Terrain::count as i32);
 				text_param_string(cx.es, 0, cx.gs.scenario.load_path.view(), -1, -1);
-				cx.ui.error(cx.gs, cx.es, str_bic_error_terr.get(), 1);
+				cx.ui.error(cx.gs, cx.es, str_bic_error_terr, 1);
 			}
 			cx.gs.scenario.terrains_resize(Terrain::count as i32);
 			for i in 0..count {
@@ -578,10 +578,10 @@ impl Scenario {
 			terrains[terrain(Terrain::marsh)].movement_cost = 2;
 			terrains[terrain(Terrain::volcano)]
 				.name
-				.assign_padded(str_volcano.get());
+				.assign_padded(str_volcano);
 			terrains[terrain(Terrain::marsh)]
 				.name
-				.assign_padded(str_marsh.get());
+				.assign_padded(str_marsh);
 		}
 		if version.below(12.02) {
 			for i in 0..Terrain::count {
@@ -589,7 +589,7 @@ impl Scenario {
 			}
 		}
 		if version.below(3.09) {
-			debug_output(str_terr_v3_09.get());
+			debug_output(str_terr_v3_09);
 			for i in [
 				Terrain::mountains,
 				Terrain::coast,
@@ -600,18 +600,18 @@ impl Scenario {
 			}
 		}
 		if version.below(3.13) {
-			debug_output(str_terr_v3_13.get());
+			debug_output(str_terr_v3_13);
 			for i in [Terrain::coast, Terrain::sea, Terrain::ocean] {
 				terrains[terrain(i)].allow_colonies = 0;
 			}
 		}
 		if version.below(11.10) {
-			debug_output(str_terr_v11_10.get());
+			debug_output(str_terr_v11_10);
 			terrains[terrain(Terrain::mountains)].impassable_by_wheeled = 1;
 			terrains[terrain(Terrain::jungle)].impassable_by_wheeled = 1;
 		}
 		if version.below(11.12) {
-			debug_output(str_terr_v11_12.get());
+			debug_output(str_terr_v11_12);
 			for i in [Terrain::coast, Terrain::sea, Terrain::ocean] {
 				let t = &mut terrains[terrain(i)];
 				t.allow_airfields = 0;

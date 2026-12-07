@@ -417,7 +417,7 @@ impl Player {
 				let mut winner = killer;
 				if killer == 0 {
 					winner = -1;
-					let mut best = f64::from(*float_minus_1.get());
+					let mut best = f64::from(float_minus_1);
 					let mut k = Player::count as i32 - 1;
 					while k >= 1 {
 						let at = k;

@@ -15,25 +15,31 @@
 
 use super::strings::is_decimal_digit;
 
-crate::literal!(
-	/// The parser's classes of the characters from ' ' to 'x' (low
-	/// nibbles), and its next states by state and class (high nibbles).
-	pub __lookuptable: [u8; 0x59] = [
-		0x06, 0x00, 0x00, 0x06, 0x00, 0x01, 0x00, 0x00, 0x10, 0x00, 0x03, 0x06, 0x00, 0x06, 0x02, 0x10,
-		0x04, 0x45, 0x45, 0x45, 0x05, 0x05, 0x05, 0x05, 0x05, 0x35, 0x30, 0x00, 0x50, 0x00, 0x00, 0x00,
-		0x00, 0x20, 0x28, 0x38, 0x50, 0x58, 0x07, 0x08, 0x00, 0x37, 0x30, 0x30, 0x57, 0x50, 0x07, 0x00,
-		0x00, 0x20, 0x20, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x60, 0x68, 0x60, 0x60, 0x60, 0x60, 0x00,
-		0x00, 0x70, 0x70, 0x78, 0x78, 0x78, 0x78, 0x08, 0x07, 0x08, 0x00, 0x00, 0x07, 0x00, 0x08, 0x08,
-		0x08, 0x00, 0x00, 0x08, 0x00, 0x08, 0x00, 0x07, 0x08,
-	]
-);
-crate::string!(pub str_null = b"(null)");
-crate::literal!(pub str_wnull: [u16; 7] = [0x28, 0x6e, 0x75, 0x6c, 0x6c, 0x29, 0]);
-crate::string!(pub str_e000 = b"e+000");
-crate::string!(pub str_qnan = b"1#QNAN");
-crate::string!(pub str_inf = b"1#INF");
-crate::string!(pub str_ind = b"1#IND");
-crate::string!(pub str_snan = b"1#SNAN");
+/// The parser's classes of the characters from ' ' to 'x' (low
+/// nibbles), and its next states by state and class (high nibbles).
+#[allow(non_upper_case_globals)]
+pub const __lookuptable: [u8; 0x59] = [
+	0x06, 0x00, 0x00, 0x06, 0x00, 0x01, 0x00, 0x00, 0x10, 0x00, 0x03, 0x06, 0x00, 0x06, 0x02, 0x10,
+	0x04, 0x45, 0x45, 0x45, 0x05, 0x05, 0x05, 0x05, 0x05, 0x35, 0x30, 0x00, 0x50, 0x00, 0x00, 0x00,
+	0x00, 0x20, 0x28, 0x38, 0x50, 0x58, 0x07, 0x08, 0x00, 0x37, 0x30, 0x30, 0x57, 0x50, 0x07, 0x00,
+	0x00, 0x20, 0x20, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x60, 0x68, 0x60, 0x60, 0x60, 0x60, 0x00,
+	0x00, 0x70, 0x70, 0x78, 0x78, 0x78, 0x78, 0x08, 0x07, 0x08, 0x00, 0x00, 0x07, 0x00, 0x08, 0x08,
+	0x08, 0x00, 0x00, 0x08, 0x00, 0x08, 0x00, 0x07, 0x08,
+];
+#[allow(non_upper_case_globals)]
+pub const str_null: &[u8] = b"(null)";
+#[allow(non_upper_case_globals)]
+pub const str_wnull: [u16; 7] = [0x28, 0x6e, 0x75, 0x6c, 0x6c, 0x29, 0];
+#[allow(non_upper_case_globals)]
+pub const str_e000: &[u8] = b"e+000";
+#[allow(non_upper_case_globals)]
+pub const str_qnan: &[u8] = b"1#QNAN";
+#[allow(non_upper_case_globals)]
+pub const str_inf: &[u8] = b"1#INF";
+#[allow(non_upper_case_globals)]
+pub const str_ind: &[u8] = b"1#IND";
+#[allow(non_upper_case_globals)]
+pub const str_snan: &[u8] = b"1#SNAN";
 
 /// An argument of a format, as the caller passes it.
 #[derive(Clone, Copy, Debug)]
@@ -213,7 +219,7 @@ fn sx8(v: u8) -> u32 {
 /// which ends the format): the bytes written, or u32::MAX where a write
 /// failed.
 fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) -> u32 {
-	let lookup = __lookuptable.get();
+	let lookup = &__lookuptable;
 	let mut out = Out { put, charsout: 0 };
 	let mut conversion: Vec<u8> = Vec::new();
 	let mut text: Vec<u8> = Vec::new();
@@ -341,11 +347,7 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 				let pointed = args.pointer();
 				if flags & (FL_LONG | FL_WIDECHAR) != 0 {
 					text = pointed.unwrap_or_else(|| {
-						str_wnull
-							.get()
-							.iter()
-							.flat_map(|u| u.to_le_bytes())
-							.collect()
+						str_wnull.iter().flat_map(|u| u.to_le_bytes()).collect()
 					});
 					bufferiswide = true;
 					let mut n = 0;
@@ -355,7 +357,7 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 					}
 					textlen = n as u32;
 				} else {
-					text = pointed.unwrap_or_else(|| str_null.get().to_vec());
+					text = pointed.unwrap_or_else(|| str_null.to_vec());
 					let mut n = 0;
 					while max != 0 && byte(&text, n) != 0 {
 						max -= 1;
@@ -563,17 +565,17 @@ fn fltout(bits: u64) -> Decimal {
 		let text = if (high == 0x8000_0000 && low == 0) || high & 0x4000_0000 != 0 {
 			if !negative || high != 0xc000_0000 {
 				if high == 0x8000_0000 && low == 0 {
-					str_inf.get()
+					str_inf
 				} else {
-					str_qnan.get()
+					str_qnan
 				}
 			} else if low != 0 {
-				str_qnan.get()
+				str_qnan
 			} else {
-				str_ind.get()
+				str_ind
 			}
 		} else {
-			str_snan.get()
+			str_snan
 		};
 		return Decimal {
 			negative,

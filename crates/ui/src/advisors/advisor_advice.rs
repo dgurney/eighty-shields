@@ -19,34 +19,36 @@ use crate::advisors::{AdvisorWords, WordAt};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_culturaladvicearts = b"CULTURALADVICEARTS");
-	civ3_base::string!(pub str_culturaladviceimprovement = b"CULTURALADVICEIMPROVEMENT");
-	civ3_base::string!(pub str_culturaladviceopinion = b"CULTURALADVICEOPINION");
-	civ3_base::string!(pub str_culturaladvicewonder = b"CULTURALADVICEWONDER");
-	civ3_base::string!(pub str_domesticadviceanarchy = b"DOMESTICADVICEANARCHY");
-	civ3_base::string!(pub str_domesticadvicecitysize = b"DOMESTICADVICECITYSIZE");
-	civ3_base::string!(pub str_domesticadvicehappiness = b"DOMESTICADVICEHAPPINESS");
-	civ3_base::string!(pub str_domesticadvicerank = b"DOMESTICADVICERANK");
-	civ3_base::string!(pub str_militaryadvicebarbarians = b"MILITARYADVICEBARBARIANS");
-	civ3_base::string!(pub str_militaryadvicemole = b"MILITARYADVICEMOLE");
+	pub const str_culturaladvicearts: &[u8] = b"CULTURALADVICEARTS";
+	pub const str_culturaladviceimprovement: &[u8] = b"CULTURALADVICEIMPROVEMENT";
+	pub const str_culturaladviceopinion: &[u8] = b"CULTURALADVICEOPINION";
+	pub const str_culturaladvicewonder: &[u8] = b"CULTURALADVICEWONDER";
+	pub const str_domesticadviceanarchy: &[u8] = b"DOMESTICADVICEANARCHY";
+	pub const str_domesticadvicecitysize: &[u8] = b"DOMESTICADVICECITYSIZE";
+	pub const str_domesticadvicehappiness: &[u8] = b"DOMESTICADVICEHAPPINESS";
+	pub const str_domesticadvicerank: &[u8] = b"DOMESTICADVICERANK";
+	pub const str_militaryadvicebarbarians: &[u8] = b"MILITARYADVICEBARBARIANS";
+	pub const str_militaryadvicemole: &[u8] = b"MILITARYADVICEMOLE";
 	civ3_base::string!(pub str_militaryadvicerank_average = b"MILITARYADVICERANK_AVERAGE");
 	civ3_base::string!(pub str_militaryadvicerank_strong = b"MILITARYADVICERANK_STRONG");
 	civ3_base::string!(pub str_militaryadvicerank_weak = b"MILITARYADVICERANK_WEAK");
-	civ3_base::string!(pub str_militaryadvicesupport_notenoughunits = b"MILITARYADVICESUPPORT_NOTENOUGHUNITS");
-	civ3_base::string!(pub str_militaryadvicesupport_notenoughunits_bestunit = b"MILITARYADVICESUPPORT_NOTENOUGHUNITS_BESTUNIT");
-	civ3_base::string!(pub str_militaryadvicesupport_too_costly = b"MILITARYADVICESUPPORT_TOO_COSTLY");
+	pub const str_militaryadvicesupport_notenoughunits: &[u8] =
+		b"MILITARYADVICESUPPORT_NOTENOUGHUNITS";
+	pub const str_militaryadvicesupport_notenoughunits_bestunit: &[u8] =
+		b"MILITARYADVICESUPPORT_NOTENOUGHUNITS_BESTUNIT";
+	pub const str_militaryadvicesupport_too_costly: &[u8] = b"MILITARYADVICESUPPORT_TOO_COSTLY";
 	civ3_base::string!(pub str_scienceadvicerank_average = b"SCIENCEADVICERANK_AVERAGE");
 	civ3_base::string!(pub str_scienceadvicerank_average_funding = b"SCIENCEADVICERANK_AVERAGE_FUNDING");
 	civ3_base::string!(pub str_scienceadvicerank_strong = b"SCIENCEADVICERANK_STRONG");
 	civ3_base::string!(pub str_scienceadvicerank_strong_funding = b"SCIENCEADVICERANK_STRONG_FUNDING");
 	civ3_base::string!(pub str_scienceadvicerank_weak = b"SCIENCEADVICERANK_WEAK");
 	civ3_base::string!(pub str_scienceadvicerank_weak_funding = b"SCIENCEADVICERANK_WEAK_FUNDING");
-	civ3_base::string!(pub str_scienceadvicetechrecommend = b"SCIENCEADVICETECHRECOMMEND");
-	civ3_base::string!(pub str_tradeadviceacquiremore = b"TRADEADVICEACQUIREMORE");
-	civ3_base::string!(pub str_tradeadviceembargo = b"TRADEADVICEEMBARGO");
-	civ3_base::string!(pub str_tradeadvicemore = b"TRADEADVICEMORE");
-	civ3_base::string!(pub str_tradeadviceroute = b"TRADEADVICEROUTE");
-	civ3_base::string!(pub str_tradeadvicewehavenothing = b"TRADEADVICEWEHAVENOTHING");
+	pub const str_scienceadvicetechrecommend: &[u8] = b"SCIENCEADVICETECHRECOMMEND";
+	pub const str_tradeadviceacquiremore: &[u8] = b"TRADEADVICEACQUIREMORE";
+	pub const str_tradeadviceembargo: &[u8] = b"TRADEADVICEEMBARGO";
+	pub const str_tradeadvicemore: &[u8] = b"TRADEADVICEMORE";
+	pub const str_tradeadviceroute: &[u8] = b"TRADEADVICEROUTE";
+	pub const str_tradeadvicewehavenothing: &[u8] = b"TRADEADVICEWEHAVENOTHING";
 }
 use source_literals::*;
 
@@ -103,20 +105,20 @@ impl AdvisorWords {
 				if DomesticAdvisor::city_advice(cx, domestic) {
 					return false;
 				}
-				say(cx, str_domesticadvicerank.get(), text);
+				say(cx, str_domesticadvicerank, text);
 				true
 			}
 			1 => {
 				let city = DomesticAdvisor::city_advice(cx, domestic);
 				if city {
-					say(cx, str_domesticadvicecitysize.get(), text);
+					say(cx, str_domesticadvicecitysize, text);
 				}
 				city
 			}
 			2 => {
 				let city = DomesticAdvisor::happiness_advice(cx, domestic);
 				if city {
-					advisor_say_skipping(cx, str_domesticadvicehappiness.get(), text);
+					advisor_say_skipping(cx, str_domesticadvicehappiness, text);
 				}
 				city
 			}
@@ -126,7 +128,7 @@ impl AdvisorWords {
 					return false;
 				}
 				text_param_int(cx.es, 0, turns);
-				say(cx, str_domesticadviceanarchy.get(), text);
+				say(cx, str_domesticadviceanarchy, text);
 				true
 			}
 			_ => false,
@@ -151,22 +153,22 @@ impl AdvisorWords {
 		match cx.ui.advisor_words.said[1] {
 			1 => {
 				let found = TradeAdvisor::more_advice(cx, trade);
-				word(cx, found, str_tradeadvicemore.get())
+				word(cx, found, str_tradeadvicemore)
 			}
 			2 => {
 				let found = TradeAdvisor::route_advice(cx, trade);
-				word(cx, found, str_tradeadviceroute.get())
+				word(cx, found, str_tradeadviceroute)
 			}
 			3 => {
 				let found = TradeAdvisor::embargo_advice(cx, trade);
-				word(cx, found, str_tradeadviceembargo.get())
+				word(cx, found, str_tradeadviceembargo)
 			}
 			4 => {
 				let found = TradeAdvisor::has_nothing(cx, trade);
-				word(cx, found, str_tradeadvicewehavenothing.get())
+				word(cx, found, str_tradeadvicewehavenothing)
 			}
 			5 => {
-				advisor_say_skipping(cx, str_tradeadviceacquiremore.get(), text);
+				advisor_say_skipping(cx, str_tradeadviceacquiremore, text);
 				true
 			}
 			_ => false,
@@ -189,18 +191,18 @@ impl AdvisorWords {
 		match cx.ui.advisor_words.said[4] {
 			2 => {
 				let found = CultureAdvisor::improvement_advice(cx, culture);
-				word(cx, found, str_culturaladviceimprovement.get())
+				word(cx, found, str_culturaladviceimprovement)
 			}
 			3 => {
 				let found = CultureAdvisor::opinion_advice(cx, culture);
-				word(cx, found, str_culturaladviceopinion.get())
+				word(cx, found, str_culturaladviceopinion)
 			}
 			4 => {
 				let found = CultureAdvisor::wonder_advice(cx, culture);
-				word(cx, found, str_culturaladvicewonder.get())
+				word(cx, found, str_culturaladvicewonder)
 			}
 			5 => {
-				say(cx, str_culturaladvicearts.get(), text);
+				say(cx, str_culturaladvicearts, text);
 				true
 			}
 			_ => false,
@@ -269,7 +271,7 @@ impl AdvisorWords {
 				}
 				let name = scenario::tech(cx.gs, tech).name.view().to_vec();
 				param_text(cx, 0, &name);
-				say(cx, str_scienceadvicetechrecommend.get(), text);
+				say(cx, str_scienceadvicetechrecommend, text);
 				true
 			}
 			_ => false,
@@ -342,16 +344,16 @@ impl AdvisorWords {
 				if Player::compute_income(cx.gs, me) <= cities {
 					let government = cx.gs.players[me as usize].government;
 					if Player::units_maintenance(cx.gs, me, government) > 0 {
-						return skipping(cx, str_militaryadvicesupport_too_costly.get());
+						return skipping(cx, str_militaryadvicesupport_too_costly);
 					}
 				}
 				let best = Player::best_unit(cx.gs, me);
 				if best == -1 {
-					return skipping(cx, str_militaryadvicesupport_notenoughunits.get());
+					return skipping(cx, str_militaryadvicesupport_notenoughunits);
 				}
 				let name = scenario::unit_type(cx.gs, best).name.view().to_vec();
 				param_text(cx, 0, &name);
-				skipping(cx, str_militaryadvicesupport_notenoughunits_bestunit.get())
+				skipping(cx, str_militaryadvicesupport_notenoughunits_bestunit)
 			}
 			2 => {
 				// The tribe, which the city's search writes 4 below the entry
@@ -371,7 +373,7 @@ impl AdvisorWords {
 				param_text(cx, 0, &tribe);
 				let name = cx.gs.cities[city].name.view().to_vec();
 				param_text(cx, 1, &name);
-				skipping(cx, str_militaryadvicebarbarians.get())
+				skipping(cx, str_militaryadvicebarbarians)
 			}
 			3 => {
 				if Espionage::can_run_mission(cx.gs, me, 1) == 0 {
@@ -401,7 +403,7 @@ impl AdvisorWords {
 				}
 				advisor_say_script(
 					cx,
-					str_militaryadvicemole.get(),
+					str_militaryadvicemole,
 					text,
 					&mut result_storage,
 					&mut result_value,

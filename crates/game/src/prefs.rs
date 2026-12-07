@@ -20,7 +20,7 @@ use crate::map::WorldCharacteristics;
 use crate::state::{Cx, GameState};
 
 mod source_literals {
-	civ3_base::string!(pub prefs_format_key = b"Prefs Format");
+	pub const prefs_format_key: &[u8] = b"Prefs Format";
 }
 use source_literals::prefs_format_key;
 
@@ -35,7 +35,7 @@ fn section() -> &'static [u8] {
 	prefs_section.get()
 }
 fn format_key() -> &'static [u8] {
-	prefs_format_key.get()
+	prefs_format_key
 }
 
 /// strcpy's into the value buffer (`prefs_value`, in the global reader's

@@ -117,7 +117,7 @@ impl Entry {
 		// little further left.
 		let bonus = |cx: &mut UiCx<'_>, amount: i32, icon: SpriteRef, x: i32| {
 			cx.es.temp_str.chars[0] = 0;
-			let text = sprintf(str_plus_number.get(), &[Arg::Int(amount as u32)]);
+			let text = sprintf(str_plus_number, &[Arg::Int(amount as u32)]);
 			cx.es.temp_str.assign(&text);
 			let height = cx.es.sprites[icon].height;
 			let at = page.baseline(cx, page::text_font) / 2 - height / 2 + 0x179;

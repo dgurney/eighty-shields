@@ -24,8 +24,8 @@ use crate::scenario::Scenario;
 use crate::state::Cx;
 
 mod source_literals {
-	civ3_base::string!(pub str_language = b"Language");
-	civ3_base::string!(pub str_language_key = b"LANGUAGE");
+	pub const str_language: &[u8] = b"Language";
+	pub const str_language_key: &[u8] = b"LANGUAGE";
 	civ3_base::string!(pub str_saves = b"Saves");
 	civ3_base::string!(pub str_saves_auto = b"Saves\\Auto");
 	civ3_base::string!(pub str_scenarios_folder = b"Scenarios");
@@ -48,12 +48,12 @@ pub fn startup_init(cx: &mut Cx<'_>) -> bool {
 		let _ = civ3_io::file::make_directory(folder.get());
 	}
 	cx.gs.no_game_running = 1;
-	let version = Scenario::resolve(cx, str_version_txt.get(), true).to_vec();
-	text_open(cx.es, Some(&version), Some(str_language_key.get()));
+	let version = Scenario::resolve(cx, str_version_txt, true).to_vec();
+	text_open(cx.es, Some(&version), Some(str_language_key));
 	text_read_line(cx.es);
 	let language = text_read_number(cx.es);
 	text_close(cx.es);
-	let language = prefs::read_int(cx, str_language.get(), language as i32, 0);
+	let language = prefs::read_int(cx, str_language, language as i32, 0);
 	language_set(cx.es, language as u32);
 	if labels_load(cx) {
 		return true;

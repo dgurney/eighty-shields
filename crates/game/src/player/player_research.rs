@@ -5,8 +5,7 @@
 use civ3_base::FixedString;
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::literals::source::{str_close_paren, str_dash_dash, str_open_paren, str_space};
-use civ3_base::string;
-use civ3_base::text::{TextRead, cstr};
+use civ3_base::text::cstr;
 use civ3_base::x86::{bit, checked_div, ftol};
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::snippets::{text_param_link, text_param_string};
@@ -25,10 +24,10 @@ use crate::player::{CustomText, Player};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_city, player, scenario};
 
-string!(str_tech_acquired_one_source = b"TECH_ACQUIRED_ONE_SOURCE");
-string!(str_tech_acquired_two_sources = b"TECH_ACQUIRED_TWO_SOURCES");
-string!(str_tech_advanced = b"TECH_ADVANCED");
-string!(str_tech_first = b"TECH_FIRST");
+const str_tech_acquired_one_source: &[u8] = b"TECH_ACQUIRED_ONE_SOURCE";
+const str_tech_acquired_two_sources: &[u8] = b"TECH_ACQUIRED_TWO_SOURCES";
+const str_tech_advanced: &[u8] = b"TECH_ADVANCED";
+const str_tech_first: &[u8] = b"TECH_FIRST";
 
 // The commerce of a city's science (net_commerce's kind).
 const science_kind: i32 = 1;
@@ -98,7 +97,7 @@ fn science(gs: &mut GameState, player: i32, ask_age: bool) -> i32 {
 		p.age_flags & 1 != 0 && gs.game.turn <= p.science_age_end
 	};
 	if age {
-		sum = ftol(f64::from(sum) * f64::from(*float_1_25.get()));
+		sum = ftol(f64::from(sum) * f64::from(float_1_25));
 	}
 	sum
 }
@@ -370,7 +369,7 @@ impl Player {
 			}
 		};
 		if turns == never {
-			cstr::append(text, str_dash_dash.get());
+			cstr::append(text, str_dash_dash);
 		} else {
 			let end = cstr::len(text);
 			write_decimal(&mut text[end..], turns);
@@ -606,7 +605,7 @@ impl Player {
 					cx.es.temp_append(str_open_paren.get());
 					let turns = Player::turns_to_research(cx.gs, player, t, true);
 					if turns == never {
-						cx.es.temp_append(str_dash_dash.get());
+						cx.es.temp_append(str_dash_dash);
 					} else {
 						write_decimal(turns_text.data_mut(), turns);
 						cx.es.temp_append(turns_text.view());
@@ -645,19 +644,11 @@ impl Player {
 					let name = scenario::tech(cx.gs, reached).name.view().to_vec();
 					let reached_link = link(cx, reached);
 					text_param_link(cx.es, 0, &name, reached_link);
-					popup_text(cx, popup, str_tech_advanced.get());
+					popup_text(cx, popup, str_tech_advanced);
 					show_picture(cx, popup, reached);
 				} else if cx.gs.players[pl].tech_acquired_pending != 0 {
-					// The sources as the original reads them, C strings: a first
-					// source a noun of 32 or more filled, without a NUL, reads on
-					// into the second, and either ends at pad0 (0xed), which
-					// nothing writes.
 					let p = &cx.gs.players[pl];
-					let mut first = TextRead::new();
-					first
-						.from_text(&p.tech_acquired_first_source)
-						.from_text(&p.tech_acquired_second_source);
-					let first = first.take();
+					let first = p.tech_acquired_first_source.view().to_vec();
 					let second = p.tech_acquired_second_source.view().to_vec();
 					let has_second = p.tech_acquired_second_source.data()[0] != 0;
 					let gift = p.acquired_tech;
@@ -667,11 +658,11 @@ impl Player {
 						text_param(cx.es, 3, &second);
 						let name = scenario::tech(cx.gs, gift).name.view().to_vec();
 						text_param(cx.es, 4, &name);
-						popup.text(cx, str_tech_acquired_two_sources.get(), -1, None, 0);
+						popup.text(cx, str_tech_acquired_two_sources, -1, None, 0);
 					} else {
 						let name = scenario::tech(cx.gs, gift).name.view().to_vec();
 						text_param(cx.es, 3, &name);
-						popup.text(cx, str_tech_acquired_one_source.get(), -1, None, 0);
+						popup.text(cx, str_tech_acquired_one_source, -1, None, 0);
 					}
 					let acquired = cx.gs.players[pl].acquired_tech;
 					show_picture(cx, popup, acquired);
@@ -681,7 +672,7 @@ impl Player {
 					p.tech_acquired_second_source.data_mut()[0] = 0;
 					p.acquired_tech = -1;
 				} else {
-					popup_text(cx, popup, str_tech_first.get());
+					popup_text(cx, popup, str_tech_first);
 				}
 				// The choice, until it is one: a network game's at once; the
 				// first choice, else the Science Advisor, where the goal set
@@ -732,48 +723,13 @@ impl Player {
 	/// The writers (0x00562380, 0x00502d90, 0x005a9390) strcpy a
 	/// civilization noun, of up to 39 characters from custom_noun or
 	/// Civilization::noun (both char[40]), into a TECH_ACQUIRED source (the
-	/// second, or the first) of 32. A longer noun runs on, its NUL included,
-	/// into the second source, past pad0, into acquired_tech and the low
-	/// byte of era: from the second source, a noun of 39 characters ends on
-	/// era's low byte and clears it. Both sources and those fields are
-	/// saved, so the spill is written here into each in turn.
 	pub fn copy_tech_source(&mut self, second: bool, noun: &[u8]) {
-		let p = self;
-		let text = cstr::view(noun);
-		let mut bytes = text.iter().copied().chain(std::iter::once(0));
-		let mut fill = |field: &mut [u8]| {
-			for k in field.iter_mut() {
-				match bytes.next() {
-					Some(b) => *k = b,
-					None => return false,
-				}
-			}
-			true
+		let dst = if second {
+			&mut self.tech_acquired_second_source
+		} else {
+			&mut self.tech_acquired_first_source
 		};
-		if !second && !fill(p.tech_acquired_first_source.data_mut()) {
-			return;
-		}
-		if !fill(p.tech_acquired_second_source.data_mut()) {
-			return;
-		}
-		// pad0 (0xed, 3 bytes) comes next; nothing reads it, so its bytes
-		// are passed over.
-		let mut pad0 = [0u8; 3];
-		if !fill(&mut pad0) {
-			return;
-		}
-		let mut acquired = p.acquired_tech.to_le_bytes();
-		let more = fill(&mut acquired);
-		p.acquired_tech = i32::from_le_bytes(acquired);
-		if !more {
-			return;
-		}
-		let mut era = p.era.to_le_bytes();
-		let more = fill(&mut era);
-		p.era = i32::from_le_bytes(era);
-		if more && bytes.next().is_some() {
-			civ3_core::log::fatal(format_args!("a civilization noun past Player::era"));
-		}
+		dst.assign_truncated(noun);
 	}
 }
 

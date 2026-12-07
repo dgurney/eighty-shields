@@ -4,9 +4,9 @@
 //! methods in the original, here functions of the context that reach it in
 //! the game's state (`cx.gs.mp_object`).
 
+use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::x86::bit;
-use civ3_base::{FixedString, string};
 use civ3_game::biq::unit_type::UnitType;
 use civ3_game::city::CityRef;
 use civ3_game::game::{Game, clamp_int};
@@ -27,7 +27,7 @@ use crate::net::session_messages::{
 };
 use crate::state::UiCx;
 
-string!(str_faction_upkeep = b"Faction Upkeep -- m_iTurnSlice == %d, GetTurnSlicesBetweenFactionUpkeep() == %d, Turn for upkeep == %d\n");
+const str_faction_upkeep: &[u8] = b"Faction Upkeep -- m_iTurnSlice == %d, GetTurnSlicesBetweenFactionUpkeep() == %d, Turn for upkeep == %d\n";
 
 // ---------------------------------------------------------------- the messages made and sent
 
@@ -1348,11 +1348,11 @@ pub fn send_battle(cx: &mut UiCx<'_>, unit: Option<UnitRef>, direction: i32) {
 	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
 	use civ3_base::literals::source::*;
 	let why = match Unit::can_move_to_adjacent_tile(&mut cx.rules(), unit, direction, false) {
-		3 => Some(str_combatconquer.get()),
-		4 => Some(str_landconquer.get()),
-		5 | 6 => Some(str_notamphib.get()),
-		7 => Some(str_noncombatant.get()),
-		8 => Some(str_blitzlimit.get()),
+		3 => Some(str_combatconquer),
+		4 => Some(str_landconquer),
+		5 | 6 => Some(str_notamphib),
+		7 => Some(str_noncombatant),
+		8 => Some(str_blitzlimit),
 		_ => None,
 	};
 	if let Some(why) = why {
@@ -1510,7 +1510,7 @@ pub fn send_step(cx: &mut UiCx<'_>, time: i32) {
 	let interval = due_after(cx);
 	let step = cx.gs.mp_object.step;
 	let line = sprintf(
-		str_faction_upkeep.get(),
+		str_faction_upkeep,
 		&[
 			Arg::Int(step as u32),
 			Arg::Int(interval as u32),
@@ -1777,7 +1777,7 @@ pub fn send_audience(cx: &mut UiCx<'_>, asker: i32, asked: i32) {
 		cx,
 		popup,
 		&script,
-		crate::net::source_literals::str_mp_diploreject.get(),
+		crate::net::source_literals::str_mp_diploreject,
 		-1,
 		None,
 		0x4000,

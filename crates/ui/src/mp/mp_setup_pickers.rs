@@ -26,7 +26,7 @@ use crate::source_literals::{str_customgender, str_customnames, str_mp_no_load_w
 use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
 
-civ3_base::string!(str_mp_tournament = b"Scenarios\\MPTournament.biq");
+const str_mp_tournament: &[u8] = b"Scenarios\\MPTournament.biq";
 
 /// Its pickers closed: the settings', then each slot's players' and
 /// civilizations'.
@@ -91,7 +91,7 @@ impl MpSession {
 				cx,
 				form,
 				&script,
-				str_customnames.get(),
+				str_customnames,
 				-1,
 				None,
 				Popup::cancel | 0x4,
@@ -141,7 +141,7 @@ impl MpSession {
 			}
 			if cx.ui.windows.part::<Popup>(form).unknown_1fd8 != 0 {
 				// [guess] The script's reset button: the names cleared.
-				let none = str_none.get();
+				let none = str_none;
 				let record = cx.ui.net.record_mut(r);
 				record.adjective.assign(none);
 				record.formal_name.assign(none);
@@ -191,7 +191,7 @@ impl MpSession {
 						cx,
 						form,
 						&script,
-						str_customgender.get(),
+						str_customgender,
 						-1,
 						None,
 						0,
@@ -210,7 +210,7 @@ impl MpSession {
 			// Asked again until the name is not empty and no other
 			// machine's player has it: a name taken gets "_1" added, and
 			// asks again.
-			if cx.ui.net.record(r).name.view() != str_none.get() {
+			if cx.ui.net.record(r).name.view() != str_none {
 				named = true;
 			}
 			if !named {
@@ -276,7 +276,7 @@ impl MpSession {
 		// original's on past.
 		let mut line = FixedString::<260>::new();
 		line.assign_truncated(&label);
-		line.append_truncated(str_colon_space.get());
+		line.append_truncated(str_colon_space);
 		let file = cx.gs.scenario.file;
 		line.append_truncated(file.view());
 		MpSession::add_line(cx, id, line.view(), 0);
@@ -723,7 +723,7 @@ impl MpSetupSlot {
 				cx,
 				popup,
 				&script,
-				str_mp_no_load_while_loading.get(),
+				str_mp_no_load_while_loading,
 				-1,
 				None,
 				0,
@@ -778,9 +778,9 @@ impl MpSetupSlot {
 			// A scenario, or the tournament's.
 			crate::net::mp_object::reset(cx);
 			let file = if choice == 1 {
-				str_none.get()
+				str_none
 			} else {
-				str_mp_tournament.get()
+				str_mp_tournament
 			};
 			let loaded = MpSession::load_scenario(cx, screen, file);
 			if choice == 1 && loaded == 0 {

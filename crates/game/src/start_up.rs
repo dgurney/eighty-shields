@@ -75,9 +75,9 @@ impl Scenario {
 			return true;
 		}
 		prefs::read_setup(cx, 0);
-		cx.gs.scenario.map_zoomed = u8::from(prefs::read_int(cx, str_map_zoom.get(), 0, 0) != 0);
+		cx.gs.scenario.map_zoomed = u8::from(prefs::read_int(cx, str_map_zoom, 0, 0) != 0);
 		if !cx.ui.is_key_down(cx.gs, cx.es, vk_shift)
-			&& prefs::read_int(cx, str_no_sound.get(), 0, 0) == 0
+			&& prefs::read_int(cx, str_no_sound, 0, 0) == 0
 		{
 			// The sound system's kind is written through its address, which
 			// the call is lent as a copy and gives back.

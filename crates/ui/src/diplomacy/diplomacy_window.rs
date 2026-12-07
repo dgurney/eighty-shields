@@ -59,7 +59,7 @@ const diplomacy_music_names: [Text; 20] = [
 	str_diplomacy_music_names_19,
 ];
 
-civ3_base::string!(str_pick_whom = b"PICKWHOM");
+const str_pick_whom: &[u8] = b"PICKWHOM";
 
 /// Whether player `p` is in the game.
 fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
@@ -228,10 +228,10 @@ impl DiplomacyForm {
 			// it.
 			let screen = cx.ui.screen_player();
 			if cx.gs.players[screen as usize].treaties[other as usize] & 4 != 0 {
-				ask(cx, ui_literals::str_cant_confirm_war.get());
+				ask(cx, ui_literals::str_cant_confirm_war);
 				return false;
 			}
-			ask(cx, ui_literals::str_confirm_war.get()) != 1
+			ask(cx, ui_literals::str_confirm_war) != 1
 		})
 	}
 
@@ -244,16 +244,7 @@ impl DiplomacyForm {
 		frame_popup(cx, |cx, popup| {
 			cx.ui.popup_player_list = 6;
 			let script = cx.ui.script_path.view().to_vec();
-			Popup::form_set_text(
-				cx,
-				popup,
-				&script,
-				str_pick_whom.get(),
-				-1,
-				None,
-				0x40,
-				None,
-			);
+			Popup::form_set_text(cx, popup, &script, str_pick_whom, -1, None, 0x40, None);
 			let mut any = false;
 			// Each other player in the game whom it has met: the
 			// civilization's formal name, then at war or at peace with it.
@@ -309,12 +300,12 @@ impl DiplomacyForm {
 		const size: usize = 0x134;
 		let chat = form(cx, id).chat.id;
 		let typed = cx.ui.windows.part::<TextField>(chat).text_bytes().to_vec();
-		if typed == literals::str_none.get() {
+		if typed == literals::str_none {
 			return;
 		}
 		let mut copy = civ3_base::FixedString::<0x105>::new();
 		copy.assign(&typed);
-		TextField::set_text(cx, chat, Some(&mut literals::str_none.get().to_vec()));
+		TextField::set_text(cx, chat, Some(&mut literals::str_none.to_vec()));
 		// The message (ChatMessage): its head, and past it the player and
 		// the text, made once and made again for the second send.
 		let mut head = MessageHead::default();

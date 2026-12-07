@@ -44,22 +44,22 @@ use civ3_base::literals::source::{
 };
 
 mod source_literals {
-	civ3_base::string!(pub str_gcon_spaceship = b"GCON_Spaceship");
-	civ3_base::string!(pub str_ship_background = b"art\\Spaceship\\SHIPbackground.pcx");
-	civ3_base::string!(pub str_ship_big_brother = b"art\\spaceship\\bigbrother.pcx");
-	civ3_base::string!(pub str_ship_launch_button = b"art\\Spaceship\\launchbutton.pcx");
-	civ3_base::string!(pub str_ship_progress_bar = b"art\\Spaceship\\progressbar.pcx");
-	civ3_base::string!(pub str_spacebuzzer = b"spacebuzzer");
-	civ3_base::string!(pub str_spacelaunch = b"spacelaunch");
-	civ3_base::string!(pub str_spaceship_city_turns = b"%s (%d(%d) %s)");
-	civ3_base::string!(pub str_spaceship_needs = b"%s $LINK<%s=%d>.");
-	civ3_base::string!(pub str_spaceship_parts_head = b"^%s -- %s(%s)/%s");
-	civ3_base::string!(pub str_spaceship_parts_line = b"^%s -- %d(%d)/%d");
-	civ3_base::string!(pub str_spaceship_parts_unknown = b"%s %s.");
-	civ3_base::string!(pub str_spaceship_queued = b"%s (%s %d)");
-	civ3_base::string!(pub str_spaceship_turns = b"%s (%d %s)");
-	civ3_base::string!(pub str_spaceship_unbuilt = b">%s");
-	civ3_base::string!(pub str_ssview_switch_prod = b"SSVIEW_SWITCH_PROD");
+	pub const str_gcon_spaceship: &[u8] = b"GCON_Spaceship";
+	pub const str_ship_background: &[u8] = b"art\\Spaceship\\SHIPbackground.pcx";
+	pub const str_ship_big_brother: &[u8] = b"art\\spaceship\\bigbrother.pcx";
+	pub const str_ship_launch_button: &[u8] = b"art\\Spaceship\\launchbutton.pcx";
+	pub const str_ship_progress_bar: &[u8] = b"art\\Spaceship\\progressbar.pcx";
+	pub const str_spacebuzzer: &[u8] = b"spacebuzzer";
+	pub const str_spacelaunch: &[u8] = b"spacelaunch";
+	pub const str_spaceship_city_turns: &[u8] = b"%s (%d(%d) %s)";
+	pub const str_spaceship_needs: &[u8] = b"%s $LINK<%s=%d>.";
+	pub const str_spaceship_parts_head: &[u8] = b"^%s -- %s(%s)/%s";
+	pub const str_spaceship_parts_line: &[u8] = b"^%s -- %d(%d)/%d";
+	pub const str_spaceship_parts_unknown: &[u8] = b"%s %s.";
+	pub const str_spaceship_queued: &[u8] = b"%s (%s %d)";
+	pub const str_spaceship_turns: &[u8] = b"%s (%d %s)";
+	pub const str_spaceship_unbuilt: &[u8] = b">%s";
+	pub const str_ssview_switch_prod: &[u8] = b"SSVIEW_SWITCH_PROD";
 	civ3_base::string!(pub str_spaceship_part_files_0 = b"art\\Spaceship\\fuelcells_bottom.pcx");
 	civ3_base::string!(pub str_spaceship_part_files_1 = b"art\\Spaceship\\thrusters_bottom.pcx");
 	civ3_base::string!(pub str_spaceship_part_files_2 = b"art\\Spaceship\\cap_bottom.pcx");
@@ -209,15 +209,15 @@ fn draw_left(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], x: i32, y: i32) {
 /// "$LINK<name" onto the game's temporary string, emptied first.
 fn append_link(cx: &mut UiCx<'_>, name: &[u8]) {
 	cx.es.temp_str[0] = 0;
-	cx.es.temp_str.append(str_link_open.get());
+	cx.es.temp_str.append(str_link_open);
 	cx.es.temp_str.append(cstr::view(name));
 }
 
 /// "=entry>" after it.
 fn append_link_end(cx: &mut UiCx<'_>, entry: i32) {
-	cx.es.temp_str.append(str_link_equals.get());
+	cx.es.temp_str.append(str_link_equals);
 	cx.es.temp_str.append(entry.to_string().as_bytes());
-	cx.es.temp_str.append(str_link_close.get());
+	cx.es.temp_str.append(str_link_close);
 }
 
 fn temp(cx: &UiCx<'_>) -> Vec<u8> {
@@ -571,7 +571,7 @@ impl Spaceship {
 				let needs = label_or_none(cx, 0x6e8);
 				format_temp(
 					cx,
-					str_spaceship_needs.get(),
+					str_spaceship_needs,
 					&[
 						Arg::Text(needs.as_deref()),
 						Arg::Text(Some(&record_name)),
@@ -618,11 +618,7 @@ impl Spaceship {
 			cx.es.temp_str[0] = 0;
 			if !some && ship(cx, id).city[k] == -1 {
 				let unbuilt = label_or_none(cx, 0x6f8);
-				format_temp(
-					cx,
-					str_spaceship_unbuilt.get(),
-					&[Arg::Text(unbuilt.as_deref())],
-				);
+				format_temp(cx, str_spaceship_unbuilt, &[Arg::Text(unbuilt.as_deref())]);
 				let text = temp(cx);
 				draw_left(cx, id, &text, x + 0x9b, y);
 				fill(cx, x + 1, y + 3, 0x8c, 6, 0x800018c8);
@@ -644,7 +640,7 @@ impl Spaceship {
 							let in_queue = label_or_none(cx, 0x70c);
 							format_temp(
 								cx,
-								str_spaceship_queued.get(),
+								str_spaceship_queued,
 								&[
 									Arg::Text(Some(&city_name)),
 									Arg::Text(in_queue.as_deref()),
@@ -656,7 +652,7 @@ impl Spaceship {
 							let count = City::turns_to_build(cx.gs, city, 1, b, true) as u32;
 							format_temp(
 								cx,
-								str_spaceship_turns.get(),
+								str_spaceship_turns,
 								&[
 									Arg::Text(Some(&city_name)),
 									Arg::Int(count),
@@ -726,10 +722,10 @@ impl Spaceship {
 			if now == old {
 				return;
 			}
-			play_if_sounds(cx, str_mouseoverleftright.get());
+			play_if_sounds(cx, str_mouseoverleftright);
 		} else if now != -1 && now < info_spot {
 			if now != old {
-				play_if_sounds(cx, str_mouseoverleftright.get());
+				play_if_sounds(cx, str_mouseoverleftright);
 			}
 			Window::set_cursor(cx, id, link_cursor);
 		} else {
@@ -848,7 +844,7 @@ impl Spaceship {
 			let name = cx.gs.cities[at].name.view().to_vec();
 			format_temp(
 				cx,
-				str_spaceship_city_turns.get(),
+				str_spaceship_city_turns,
 				&[
 					Arg::Text(Some(&name)),
 					Arg::Int(fast),
@@ -922,7 +918,7 @@ impl Spaceship {
 			cx,
 			popup,
 			&script,
-			str_ssview_switch_prod.get(),
+			str_ssview_switch_prod,
 			-1,
 			None,
 			0x40,
@@ -1153,15 +1149,15 @@ impl Spaceship {
 			}
 			cut(cx, surface, which, 0, 0, width as i32, height as i32);
 		};
-		read(cx, surface, str_ship_background.get());
+		read(cx, surface, str_ship_background);
 		whole(cx, surface, &|s| &mut s.background);
 		for (k, file) in spaceship_part_files.iter().enumerate() {
 			read(cx, surface, file.get());
 			whole(cx, surface, &|s| &mut s.parts[k]);
 		}
-		read(cx, surface, str_ship_progress_bar.get());
+		read(cx, surface, str_ship_progress_bar);
 		whole(cx, surface, &|s| &mut s.bar);
-		read(cx, surface, str_ship_launch_button.get());
+		read(cx, surface, str_ship_launch_button);
 		for k in 0..3 {
 			cut(
 				cx,
@@ -1184,7 +1180,7 @@ impl Spaceship {
 				0x43,
 			);
 		}
-		read(cx, surface, str_ship_big_brother.get());
+		read(cx, surface, str_ship_big_brother);
 		cut(cx, surface, &|s| &mut s.info_sprites[0], 1, 1, 0x20, 0x20);
 		cut(
 			cx,
@@ -1363,7 +1359,7 @@ impl Spaceship {
 		let spot = spot_at(cx, id, x, y);
 		let civilopedia = cx.ui.civilopedia.id;
 		if spot == info_spot {
-			Civilopedia::open_entry(cx, civilopedia, str_gcon_spaceship.get(), 1);
+			Civilopedia::open_entry(cx, civilopedia, str_gcon_spaceship, 1);
 			return;
 		}
 		if spot >= cx.gs.scenario.building_count {
@@ -1388,11 +1384,11 @@ impl Spaceship {
 			close_spot => ship_mut(cx, id).closing = 1,
 			launch_spot => {
 				if ship(cx, id).built & all_parts == all_parts {
-					play_if_sounds(cx, str_spacelaunch.get());
+					play_if_sounds(cx, str_spacelaunch);
 					sound(cx, 0x23);
 					ship_mut(cx, id).closing = 1;
 				} else {
-					play_if_sounds(cx, str_spacebuzzer.get());
+					play_if_sounds(cx, str_spacebuzzer);
 					sound(cx, 0x25);
 				}
 			}
@@ -1418,7 +1414,7 @@ impl Spaceship {
 			);
 			format_temp(
 				cx,
-				str_spaceship_parts_head.get(),
+				str_spaceship_parts_head,
 				&[
 					Arg::Text(h.as_deref()),
 					Arg::Text(g.as_deref()),
@@ -1476,7 +1472,7 @@ impl Spaceship {
 				let name = Player::civ_formal_name(&mut cx.rules(), p);
 				format_temp(
 					cx,
-					str_spaceship_parts_line.get(),
+					str_spaceship_parts_line,
 					&[
 						Arg::Text(Some(&name)),
 						Arg::Int(has as u32),
@@ -1490,7 +1486,7 @@ impl Spaceship {
 				let unknown = label_or_none(cx, 0x714);
 				format_temp(
 					cx,
-					str_spaceship_parts_unknown.get(),
+					str_spaceship_parts_unknown,
 					&[Arg::Text(unknown.as_deref()), Arg::Text(Some(&noun))],
 				);
 			}

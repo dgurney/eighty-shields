@@ -26,14 +26,14 @@ use crate::popup::{GamePopup, Popup, PopupChoices};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_directive_advisor = b"advisor ");
-	civ3_base::string!(pub str_directive_civ = b"civ ");
-	civ3_base::string!(pub str_directive_power = b"power ");
-	civ3_base::string!(pub str_directive_mood = b"mood ");
-	civ3_base::string!(pub str_directive_random = b"random ");
-	civ3_base::string!(pub str_directive_popup_center = b"popup_center");
-	civ3_base::string!(pub str_directive_map_center = b"map_center ");
-	civ3_base::string!(pub str_directive_timer = b"timer ");
+	pub const str_directive_advisor: &[u8] = b"advisor ";
+	pub const str_directive_civ: &[u8] = b"civ ";
+	pub const str_directive_power: &[u8] = b"power ";
+	pub const str_directive_mood: &[u8] = b"mood ";
+	pub const str_directive_random: &[u8] = b"random ";
+	pub const str_directive_popup_center: &[u8] = b"popup_center";
+	pub const str_directive_map_center: &[u8] = b"map_center ";
+	pub const str_directive_timer: &[u8] = b"timer ";
 }
 
 const hand_cursor: i32 = 0x7f89;
@@ -66,14 +66,14 @@ const directive_count: i32 = 8;
 /// directive_texts (directive_names): the directives' texts.
 fn directive_names() -> [&'static [u8]; directive_count as usize] {
 	[
-		source_literals::str_directive_advisor.get(),
-		source_literals::str_directive_civ.get(),
-		source_literals::str_directive_power.get(),
-		source_literals::str_directive_mood.get(),
-		source_literals::str_directive_random.get(),
-		source_literals::str_directive_popup_center.get(),
-		source_literals::str_directive_map_center.get(),
-		source_literals::str_directive_timer.get(),
+		source_literals::str_directive_advisor,
+		source_literals::str_directive_civ,
+		source_literals::str_directive_power,
+		source_literals::str_directive_mood,
+		source_literals::str_directive_random,
+		source_literals::str_directive_popup_center,
+		source_literals::str_directive_map_center,
+		source_literals::str_directive_timer,
 	]
 }
 

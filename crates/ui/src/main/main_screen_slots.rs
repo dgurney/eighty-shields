@@ -254,7 +254,7 @@ impl MainScreen {
 		cx.gs.scenario.map_zoomed = zoomed;
 		civ3_game::prefs::write_int(
 			&mut cx.rules(),
-			literals::str_map_zoom.get(),
+			literals::str_map_zoom,
 			u32::from(zoomed != 0),
 			0,
 		);

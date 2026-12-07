@@ -4,7 +4,6 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::str_space;
-use civ3_base::string;
 use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_game::net::message::{guaranteed, to_all};
@@ -27,10 +26,10 @@ use crate::net::session_messages::{
 use crate::popup::Popup;
 use crate::state::UiCx;
 
-string!(str_mp_diplo_busy = b"MP_DIPLO_BUSY");
-string!(str_mp_diplocontact = b"MP_DIPLOCONTACT");
-string!(str_mp_diploreject_busy = b"MP_DIPLOREJECT_BUSY");
-string!(str_mp_diploreject_twenty_turns = b"MP_DIPLOREJECT_TWENTY_TURNS");
+const str_mp_diplo_busy: &[u8] = b"MP_DIPLO_BUSY";
+const str_mp_diplocontact: &[u8] = b"MP_DIPLOCONTACT";
+const str_mp_diploreject_busy: &[u8] = b"MP_DIPLOREJECT_BUSY";
+const str_mp_diploreject_twenty_turns: &[u8] = b"MP_DIPLOREJECT_TWENTY_TURNS";
 
 const none: i32 = -1;
 
@@ -123,7 +122,7 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 			// answer is checked again.
 			answer = crate::main::main_screen::frame_popup(cx, |cx, popup| {
 				audience_params(cx, message.asker);
-				set_script_text(cx, popup, str_mp_diplocontact.get(), 0);
+				set_script_text(cx, popup, str_mp_diplocontact, 0);
 				let mut chosen = Popup::show(cx, popup, 0, None);
 				if chosen < 0 {
 					chosen = AudienceAnswer::refused as i32;
@@ -209,10 +208,10 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 	audience_params(cx, message.asked);
 	let form = crate::popup::popup::get_popup_form(cx);
 	let key = match message.answer {
-		1 => Some(crate::net::source_literals::str_mp_diploreject.get()),
-		2 => Some(str_mp_diploreject_twenty_turns.get()),
-		3 => Some(str_mp_diploreject_busy.get()),
-		4 => Some(str_mp_diplo_busy.get()),
+		1 => Some(crate::net::source_literals::str_mp_diploreject),
+		2 => Some(str_mp_diploreject_twenty_turns),
+		3 => Some(str_mp_diploreject_busy),
+		4 => Some(str_mp_diplo_busy),
 		_ => None,
 	};
 	if let Some(key) = key {

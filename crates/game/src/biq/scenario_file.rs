@@ -29,9 +29,9 @@ use civ3_base::crt::CrtFile;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::streams::{fclose, fopen, fread, fseek, ftell};
 use civ3_base::crt::strings::same_ignoring_case;
+use civ3_base::fourcc;
 use civ3_base::literals::source::{str_civ3f_bix, str_conquests_biq, str_rb};
-use civ3_base::text::{TextRead, until_nul};
-use civ3_base::{FixedString, fourcc};
+use civ3_base::text::until_nul;
 use civ3_core::process::debug_output;
 use civ3_window::input;
 
@@ -66,16 +66,15 @@ use crate::save::TempFile;
 use crate::scenario::{BiqVersion, Scenario};
 use crate::state::{Cx, GameState};
 
-civ3_base::string!(str_bic_error_eras = b"BIC_ERROR_ERAS");
-civ3_base::string!(str_bic_error_expr = b"BIC_ERROR_EXPR");
-civ3_base::string!(str_cult_4_00 = b"[Scenario::loadCULT()]: Setting up data removed in v4.00\n");
-civ3_base::string!(str_game_12_08 = b"[Scenario::loadGAME()]: Setting up data added in v12.08\n");
-civ3_base::string!(str_load_scenario_error = b"LOAD_SCENARIO_ERROR");
-civ3_base::string!(
-	str_load_scenario_error_no_default_rules = b"LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES"
-);
-civ3_base::string!(str_load_scenario_error_version = b"LOAD_SCENARIO_ERROR_VERSION");
-civ3_base::string!(str_version_format = b"%d.%02d");
+const str_bic_error_eras: &[u8] = b"BIC_ERROR_ERAS";
+const str_bic_error_expr: &[u8] = b"BIC_ERROR_EXPR";
+const str_cult_4_00: &[u8] = b"[Scenario::loadCULT()]: Setting up data removed in v4.00\n";
+const str_game_12_08: &[u8] = b"[Scenario::loadGAME()]: Setting up data added in v12.08\n";
+const str_load_scenario_error: &[u8] = b"LOAD_SCENARIO_ERROR";
+
+const str_load_scenario_error_no_default_rules: &[u8] = b"LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES";
+const str_load_scenario_error_version: &[u8] = b"LOAD_SCENARIO_ERROR_VERSION";
+const str_version_format: &[u8] = b"%d.%02d";
 
 const seek_set: i32 = 0;
 const seek_cur: i32 = 1;
@@ -264,7 +263,7 @@ impl Loader<'_> {
 				let version = Version::of(s);
 				s.game_setup.read(f, version.bits());
 				if version.below(game_rules_below) {
-					debug_output(str_game_12_08.get());
+					debug_output(str_game_12_08);
 					s.game_setup.rules |= GameSetup::added_in_12_08;
 				}
 				Self::done(cx.gs, 2, 1);
@@ -381,7 +380,7 @@ impl Loader<'_> {
 				}
 				let count = header(f);
 				if count != expected_count {
-					count_error(cx, expected_count as i32, str_bic_error_expr.get());
+					count_error(cx, expected_count as i32, str_bic_error_expr);
 				}
 				let s = &mut *cx.gs.scenario;
 				s.resize_experience(count as i32);
@@ -398,7 +397,7 @@ impl Loader<'_> {
 				}
 				let count = header(f);
 				if count != expected_count {
-					count_error(cx, expected_count as i32, str_bic_error_eras.get());
+					count_error(cx, expected_count as i32, str_bic_error_eras);
 				}
 				let s = &mut *cx.gs.scenario;
 				s.resize_eras(count as i32);
@@ -416,7 +415,7 @@ impl Loader<'_> {
 				read_dword(f);
 				let s = &mut *cx.gs.scenario;
 				if Version::of(s).unrounded_below(cultures_padded_below) {
-					debug_output(str_cult_4_00.get());
+					debug_output(str_cult_4_00);
 					fseek(f, cultures_padding, seek_cur);
 				}
 				let count = read_dword(f);
@@ -526,16 +525,9 @@ impl Scenario {
 			}
 		}
 
-		let mut copies = LoadText::new();
-		copies.put_below(LoadText::path_at, path, LoadText::size - LoadText::path_at);
-		copies.bytes[LoadText::temporary_at] = 0;
-		let mut temp = copies.temporary();
-		let file = temp.decompress_file(path, None).to_vec();
-		copies.set_temporary(&temp);
-		// The frame's temporary file is the copies' bytes, whose destructor
-		// runs once, at the end, with the name they then hold: a full
-		// description's copy runs on over it.
-		std::mem::forget(temp);
+		let path = until_nul(path).to_vec();
+		let mut temp = TempFile::new();
+		let file = temp.decompress_file(&path, None).to_vec();
 		let mut r = Scenario::load_file(cx, &file, mask);
 		cx.gs.scenario.loaded = u8::from(r == 0);
 		if r == 0 {
@@ -544,32 +536,12 @@ impl Scenario {
 					r = no_default_rules;
 					let network = is_multiplayer(cx.gs);
 					let flags = if network { Popup::not_now } else { 0 };
-					set_text(cx, str_load_scenario_error_no_default_rules.get(), flags);
+					set_text(cx, str_load_scenario_error_no_default_rules, flags);
 					cx.gs.scenario.loaded = 0;
 				} else {
-					// The game's scenario's title and description, as the
-					// original copies them: the scenario it loads. Its
-					// strlen of a text without its NUL goes on into the
-					// fields after it, the description into the title and
-					// the title into old_format, after which the padding ends
-					// it: the scenario is a static object whose storage
-					// starts zeroed, and nothing writes its padding.
 					let s = &cx.gs.scenario;
-					let mut title = TextRead::new();
-					title.from_text(&s.version.title).from_value(s.old_format);
-					let title = title.take();
-					let mut description = TextRead::new();
-					description
-						.from_text(&s.version.description)
-						.from_text(&s.version.title)
-						.from_value(s.old_format);
-					let description = description.take();
-					copies.put_below(LoadText::title_at, &title, LoadText::size);
-					copies.put_below(
-						LoadText::description_at,
-						&description,
-						LoadText::size - LoadText::description_at,
-					);
+					let title = s.version.title.view().to_vec();
+					let description = s.version.description.view().to_vec();
 					if default_rules_loaded(&cx.gs.scenario) && cx.gs.scenario.rules_file[0] == 0 {
 						r = 0;
 					} else {
@@ -584,19 +556,15 @@ impl Scenario {
 					let s = &mut *cx.gs.scenario;
 					s.unknown_331 = 0;
 					let version = &mut s.version;
-					version
-						.title
-						.assign_padded(&copies.text(LoadText::title_at));
-					version
-						.description
-						.assign_padded(&copies.text(LoadText::description_at));
+					version.title.assign_padded(&title);
+					version.description.assign_padded(&description);
 				}
 			} else {
 				// The sum that conquests.mb holds. The original opens it by
 				// the file's global conquests_mb_name, which holds the
 				// literal's address and which nothing writes.
 				let mut expected = 0u32;
-				if let Some(mut mb) = fopen(str_conquests_mb_name_text.get(), str_rb.get()) {
+				if let Some(mut mb) = fopen(str_conquests_mb_name_text, str_rb.get()) {
 					let mut bytes = expected.to_le_bytes();
 					fread(&mut bytes, 4, 1, &mut mb);
 					expected = u32::from_le_bytes(bytes);
@@ -631,37 +599,34 @@ impl Scenario {
 		cx.gs.scenario.rules_file[0] = 0;
 		input::set_cursor(old_cursor);
 		if r < 0 || (r > 1 && r != bad_version) {
-			set_text(cx, str_load_scenario_error.get(), 0);
+			set_text(cx, str_load_scenario_error, 0);
 		} else if r == bad_version {
 			let mut popup = Popup::new(cx, PopupKind::shared);
 			let version = &cx.gs.scenario.version;
 			let text = sprintf(
-				str_version_format.get(),
+				str_version_format,
 				&[Arg::Int(version.major), Arg::Int(version.minor)],
 			);
 			let scratch = &mut *cx.es.temp_str;
 			scratch[0] = 0;
 			scratch.assign(&text);
-			popup.text(cx, str_load_scenario_error_version.get(), -1, None, 0);
+			popup.text(cx, str_load_scenario_error_version, -1, None, 0);
 			popup.show(cx);
 			popup.release(cx);
-		} else if copies.text(LoadText::path_at) != cx.es.bic_in_tmp_name.get() {
+		} else if path != cx.es.bic_in_tmp_name.get() {
 			// The scenario's name: the file's, without its folder and extension.
-			let copied_path = copies.text(LoadText::path_at);
-			let slash = copied_path.iter().rposition(|&b| b == b'\\');
-			let dot = copied_path.iter().rposition(|&b| b == b'.');
+			let slash = path.iter().rposition(|&b| b == b'\\');
+			let dot = path.iter().rposition(|&b| b == b'.');
 			let base = slash.map_or(0, |at| at + 1);
 			if let Some(dot) = dot.filter(|&dot| dot > base) {
 				cx.gs
 					.scenario
 					.game_setup
 					.scenario_name
-					.assign_truncated(&copied_path[base..dot]);
+					.assign_truncated(&path[base..dot]);
 			}
 		}
-		// The temporary file's destructor, the last of the frame's, deletes
-		// it.
-		drop(copies.temporary());
+		drop(temp);
 		r
 	}
 
@@ -753,56 +718,6 @@ const mask_words: usize = 5;
 const idc_wait: u32 = 32514;
 const none: u32 = 0xffff_ffff;
 
-/// The load sequence's copies of the title, the path, the scenario's name
-/// and the description, one after another in its frame (0x0059ad0d copies
-/// through the NUL), and below them the temporary file, whose name a
-/// description of its buffer's length or more reaches, and which its
-/// destructor later uses; a full title similarly reaches the path's copy,
-/// which the scenario's name is taken from.
-struct LoadText {
-	bytes: Vec<u8>,
-}
-
-impl LoadText {
-	const title_at: usize = 0;
-	const path_at: usize = Self::title_at + 0x40;
-	const description_at: usize = Self::path_at + 2 * max_path;
-	const temporary_at: usize = Self::description_at + 0x280;
-	const size: usize = Self::temporary_at + 0x400;
-
-	fn new() -> Self {
-		Self {
-			bytes: vec![0; Self::size],
-		}
-	}
-
-	/// The original's strcpy, which can run past its buffer into the next
-	/// one: the text cut to `size - 1` bytes, and a NUL.
-	fn put_below(&mut self, at: usize, text: &[u8], size: usize) {
-		let text = until_nul(text);
-		let n = text.len().min(size - 1);
-		self.bytes[at..at + n].copy_from_slice(&text[..n]);
-		self.bytes[at + n] = 0;
-	}
-
-	/// The text at `at`, to its NUL, across the buffers after it.
-	fn text(&self, at: usize) -> Vec<u8> {
-		until_nul(&self.bytes[at..]).to_vec()
-	}
-
-	/// The temporary file of the frame's bytes.
-	fn temporary(&self) -> TempFile {
-		let mut name = FixedString::new();
-		name.chars
-			.copy_from_slice(&self.bytes[Self::temporary_at..]);
-		TempFile { name }
-	}
-
-	fn set_temporary(&mut self, temp: &TempFile) {
-		self.bytes[Self::temporary_at..].copy_from_slice(&temp.name.chars);
-	}
-}
-
 /// The file the default rules are taken from: the scenario's rules_file, or
 /// that of its rules_kind (scenario_rules_file_name, 0x0059b650, with its
 /// argument set).
@@ -811,9 +726,9 @@ fn default_rules(s: &Scenario) -> Vec<u8> {
 		return s.rules_file.view().to_vec();
 	}
 	if s.rules_kind == 2 {
-		str_civ3f_bix.get().to_vec()
+		str_civ3f_bix.to_vec()
 	} else {
-		str_conquests_biq.get().to_vec()
+		str_conquests_biq.to_vec()
 	}
 }
 

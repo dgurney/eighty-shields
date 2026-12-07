@@ -27,7 +27,7 @@ const builds_digest: u64 = 0xaef1_9a6a_5453_c9e6;
 const economy_digest: u64 = 0x14bd_ac5a_ce98_83a9;
 const research_digest: u64 = 0xd099_51a8_f984_b8ce;
 const choices_digest: u64 = 0x8a0a_7ef6_a55f_c7d7;
-const texts_digest: u64 = 0x442c_cb8f_23e0_4538;
+const texts_digest: u64 = 0x9e46_76c3_ff04_8cd9;
 const turn_digest: u64 = 0x2867_7e96_6f09_03a0;
 const lcg_end: u32 = 0x9ad1_de31;
 
@@ -834,7 +834,7 @@ fn turn(gs: &mut GameState) -> u64 {
 }
 
 #[test]
-fn the_player_rules_give_the_cpp_ports_results() {
+fn player_rules_match_digests() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();

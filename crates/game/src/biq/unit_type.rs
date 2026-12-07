@@ -4,7 +4,7 @@
 
 use civ3_base::crt::CrtFile;
 use civ3_base::crt::streams::fread;
-use civ3_base::{F32, Fields, FixedString, fourcc, string};
+use civ3_base::{F32, Fields, FixedString, fourcc};
 use civ3_core::process::debug_output;
 use civ3_engine::game::folded_methods::method_noop_2;
 use civ3_engine::timer::Word;
@@ -17,16 +17,15 @@ use crate::game::clamp_int;
 use crate::int_vector;
 use crate::scenario::Scenario;
 
-string!(str_new_proto = b"New Proto");
-string!(
-	str_prto_translating =
-		b"[Scenario::loadPRTO()]: Translating Civ3 unit actions to Civ3X unit actions\n"
-);
-string!(str_prto_v11_00 = b"[Scenario::loadPRTO()]: Setting up data added in v11.00\n");
-string!(str_prto_v11_01 = b"[Scenario::loadPRTO()]: Setting up data added in v11.01\n");
-string!(str_prto_v11_03 = b"[Scenario::loadPRTO()]: Setting up data added in v11.03\n");
-string!(str_prto_v11_05 = b"[Scenario::loadPRTO()]: Setting up data added in v11.05\n");
-string!(str_prto_v2_11 = b"[Scenario::loadPRTO()]: Setting up data added in v2.11\n");
+const str_new_proto: &[u8] = b"New Proto";
+
+const str_prto_translating: &[u8] =
+	b"[Scenario::loadPRTO()]: Translating Civ3 unit actions to Civ3X unit actions\n";
+const str_prto_v11_00: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.00\n";
+const str_prto_v11_01: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.01\n";
+const str_prto_v11_03: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.03\n";
+const str_prto_v11_05: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v11.05\n";
+const str_prto_v2_11: &[u8] = b"[Scenario::loadPRTO()]: Setting up data added in v2.11\n";
 
 /// The worker actions whose units have a worker strength when the file
 /// gives none: those of terraforming.
@@ -301,7 +300,7 @@ impl UnitType {
 	pub fn reset(&mut self) {
 		self.unread = 0;
 		self.zone_of_control = 0;
-		self.name.assign_padded(str_new_proto.get());
+		self.name.assign_padded(str_new_proto);
 		self.civilopedia_entry.assign_padded(b"");
 		self.bombard_strength = clamp_int(0, 0, 1000);
 		self.bombard_range = clamp_int(0, 0, 362);
@@ -534,13 +533,13 @@ impl Scenario {
 			None => &mut [],
 		};
 		if version.below(10.0) {
-			debug_output(str_prto_translating.get());
+			debug_output(str_prto_translating);
 			for t in types.iter_mut() {
 				t.upgrade_actions();
 			}
 		}
 		if version.below(2.11) {
-			debug_output(str_prto_v2_11.get());
+			debug_output(str_prto_v2_11);
 			for t in types.iter_mut() {
 				let a = &mut t.actions;
 				let special = a[UnitType::special_actions as usize];
@@ -568,7 +567,7 @@ impl Scenario {
 		}
 		let immobile = |t: &UnitType| t.has_ability(UnitType::immobile as i32);
 		if version.below(11.0) {
-			debug_output(str_prto_v11_00.get());
+			debug_output(str_prto_v11_00);
 			for t in types.iter_mut() {
 				let orders = UnitType::orders as usize;
 				let worker_actions = UnitType::worker_actions as usize;
@@ -601,7 +600,7 @@ impl Scenario {
 			}
 		}
 		if version.below(11.01) {
-			debug_output(str_prto_v11_01.get());
+			debug_output(str_prto_v11_01);
 			for t in types.iter_mut() {
 				if !immobile(t) {
 					t.actions[UnitType::orders as usize] |= 0x20;
@@ -609,13 +608,13 @@ impl Scenario {
 			}
 		}
 		if version.below(11.03) {
-			debug_output(str_prto_v11_03.get());
+			debug_output(str_prto_v11_03);
 			for t in types.iter_mut() {
 				t.actions[UnitType::actions_mix as usize] |= 0x10000;
 			}
 		}
 		if version.below(11.05) {
-			debug_output(str_prto_v11_05.get());
+			debug_output(str_prto_v11_05);
 			for t in types.iter_mut() {
 				if t.bombard_strength > 0 {
 					t.bombard_effects = 1;

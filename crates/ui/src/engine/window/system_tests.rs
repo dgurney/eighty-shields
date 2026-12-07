@@ -1,6 +1,6 @@
 //! Checks the window system on live interface state: geometry, roots, drawing
 //! order, children, control lists, hit tests, and file dialog against
-//! `system_tests_cpp.txt`, plus input routing, modal stack, and timer ticks.
+//! `system_tests_expected.txt`, plus input routing, modal stack, and timer ticks.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -177,7 +177,7 @@ fn print_controls(cx: &UiCx<'_>, names: &Names, id: WindowId, what: &str, out: &
 }
 
 #[test]
-fn the_window_system_matches_the_cpp() {
+fn window_system_matches_expected() {
 	let (mut gs, mut es, mut ui) = states();
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 	let names = &mut Names::default();
@@ -395,7 +395,7 @@ fn the_window_system_matches_the_cpp() {
 	)
 	.unwrap();
 
-	let expected = include_str!("system_tests_cpp.txt");
+	let expected = include_str!("system_tests_expected.txt");
 	for (line, (ours, theirs)) in out.lines().zip(expected.lines()).enumerate() {
 		assert_eq!(ours, theirs, "line {}", line + 1);
 	}

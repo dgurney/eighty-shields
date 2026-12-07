@@ -587,7 +587,7 @@ impl Headless {
 	/// held, and the best defender of each living army among them (or the
 	/// army's defender forgotten where the list has none holding its art).
 	fn step_animations(&mut self, gs: &mut GameState, es: &mut EngineState, seconds: f32) {
-		let half = civ3_base::literals::source::float_half.get();
+		let half = &civ3_base::literals::source::float_half;
 		let step = if !(f64::from(seconds) > f64::from(*half)) {
 			F32::new(seconds)
 		} else {

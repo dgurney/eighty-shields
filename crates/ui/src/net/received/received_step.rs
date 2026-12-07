@@ -347,7 +347,7 @@ pub fn world_turn(cx: &mut UiCx<'_>) {
 		let book = cx.ui.history_book.id;
 		crate::history_book::HistoryBook::turn(cx, book, era);
 	}
-	civ3_core::process::debug_output(str_city_net_update.get());
+	civ3_core::process::debug_output(str_city_net_update);
 	TradeNet::recompute_city_connections(&mut cx.rules(), 1);
 	Game::power_ranking(cx.gs);
 	Game::update_averages(cx.gs);

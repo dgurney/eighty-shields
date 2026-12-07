@@ -637,9 +637,9 @@ impl Walk {
 						5 | 9 => {
 							if cx.gs.units[u].owner == screen_player(cx) {
 								let key = if action == 5 {
-									literals::str_air_sam_intercepted.get()
+									literals::str_air_sam_intercepted
 								} else {
-									literals::str_air_flak_intercepted.get()
+									literals::str_air_flak_intercepted
 								};
 								let screen = cx.ui.main_screen.id;
 								MainScreen::map_message(cx, screen, by, facing, key, 0);

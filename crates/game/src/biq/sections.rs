@@ -31,20 +31,20 @@ use crate::labels;
 use crate::scenario::Scenario;
 use crate::state::Cx;
 
-civ3_base::string!(str_bic_error_espn = b"BIC_ERROR_ESPN");
-civ3_base::string!(str_bic_error_tfrm = b"BIC_ERROR_TFRM");
-civ3_base::string!(str_bic_error_wsiz = b"BIC_ERROR_WSIZ");
-civ3_base::string!(str_diff_2_06 = b"[Scenario::loadDIFF()]: Setting up data added in v2.06\n");
-civ3_base::string!(str_diff_2_07 = b"[Scenario::loadDIFF()]: Setting up data added in v2.07\n");
-civ3_base::string!(str_diff_3_06 = b"[Scenario::loadDIFF()]: Setting up data added in v3.06\n");
-civ3_base::string!(str_espn_2_10 = b"[Scenario::loadESPN()]: Setting up data added in v2.10\n");
-civ3_base::string!(str_rule_12_05 = b"[Scenario::loadRULE()]: Setting up data added in v.12.05\n");
-civ3_base::string!(str_rule_2_09 = b"[Scenario::loadRULE()]: Setting up data added in v2.09\n");
-civ3_base::string!(str_tfrm_11_15 = b"[Scenario::loadTFRM()]: Setting up data added in v11.15\n");
-civ3_base::string!(str_tfrm_airfield = b"TFRM_Airfield");
-civ3_base::string!(str_tfrm_outpost = b"TFRM_Outpost");
-civ3_base::string!(str_tfrm_radar_tower = b"TFRM_Radar_Tower");
-civ3_base::string!(str_unit_11_07 = b"[Scenario::loadUNIT()]: Setting up data added in v11.07\n");
+const str_bic_error_espn: &[u8] = b"BIC_ERROR_ESPN";
+const str_bic_error_tfrm: &[u8] = b"BIC_ERROR_TFRM";
+const str_bic_error_wsiz: &[u8] = b"BIC_ERROR_WSIZ";
+const str_diff_2_06: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v2.06\n";
+const str_diff_2_07: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v2.07\n";
+const str_diff_3_06: &[u8] = b"[Scenario::loadDIFF()]: Setting up data added in v3.06\n";
+const str_espn_2_10: &[u8] = b"[Scenario::loadESPN()]: Setting up data added in v2.10\n";
+const str_rule_12_05: &[u8] = b"[Scenario::loadRULE()]: Setting up data added in v.12.05\n";
+const str_rule_2_09: &[u8] = b"[Scenario::loadRULE()]: Setting up data added in v2.09\n";
+const str_tfrm_11_15: &[u8] = b"[Scenario::loadTFRM()]: Setting up data added in v11.15\n";
+const str_tfrm_airfield: &[u8] = b"TFRM_Airfield";
+const str_tfrm_outpost: &[u8] = b"TFRM_Outpost";
+const str_tfrm_radar_tower: &[u8] = b"TFRM_Radar_Tower";
+const str_unit_11_07: &[u8] = b"[Scenario::loadUNIT()]: Setting up data added in v11.07\n";
 
 /// The section's tag and count, `fread(&x, 4, 1, f)` each into a local of
 /// 0, which a file that ends first leaves. Returns the count.
@@ -169,7 +169,7 @@ impl Scenario {
 			}
 		};
 		if version.unrounded_below(2.06) {
-			debug_output(str_diff_2_06.get());
+			debug_output(str_diff_2_06);
 			for k in &clamped_2_06 {
 				let value = clamp_int(k.value, 0, 100);
 				set(k.record, &|r| *(k.field)(r) = value);
@@ -189,14 +189,14 @@ impl Scenario {
 			}
 		}
 		if version.below(2.07) {
-			debug_output(str_diff_2_07.get());
+			debug_output(str_diff_2_07);
 			const optimal: [i32; 6] = [100, 94, 88, 81, 75, 69];
 			for k in 0..6 {
 				set(old_levels[k], &|r| r.optimal_cities_percent = optimal[k]);
 			}
 		}
 		if version.below(3.06) {
-			debug_output(str_diff_3_06.get());
+			debug_output(str_diff_3_06);
 			for k in 0..6 {
 				set(old_levels[k], &|r| r.ai_trade_rate = 110 + 10 * k as i32);
 			}
@@ -208,7 +208,7 @@ impl Scenario {
 	pub fn read_espionage(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
 		if count != Espionage::expected_count as u32 {
-			count_error(cx, Espionage::expected_count, str_bic_error_espn.get());
+			count_error(cx, Espionage::expected_count, str_bic_error_espn);
 		}
 		let s = &mut *cx.gs.scenario;
 		s.resize_espionage(count as i32);
@@ -218,7 +218,7 @@ impl Scenario {
 			});
 		}
 		if Version::of(s).unrounded_below(2.10) {
-			debug_output(str_espn_2_10.get());
+			debug_output(str_espn_2_10);
 			const costs: [i32; 9] = [20, 10, 10, 1, 60, 10, 100, 10, 80];
 			for (k, &cost) in costs.iter().enumerate() {
 				if let Some(r) = record_at(&mut s.espionage, k) {
@@ -238,7 +238,7 @@ impl Scenario {
 		let version = Version::of(self);
 		let r = &mut self.rules;
 		if version.unrounded_below(2.09) {
-			debug_output(str_rule_2_09.get());
+			debug_output(str_rule_2_09);
 			r.future_tech_cost = 400;
 			r.min_research_turns = 4;
 			r.max_research_turns = 40;
@@ -246,7 +246,7 @@ impl Scenario {
 			r.border_factor = 10;
 		}
 		if version.below(12.05) {
-			debug_output(str_rule_12_05.get());
+			debug_output(str_rule_12_05);
 			r.upgrade_cost = 4;
 		}
 	}
@@ -258,7 +258,7 @@ impl Scenario {
 	pub fn read_worker_jobs(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
 		if count as i32 > WorkerJob::count {
-			count_error(cx, WorkerJob::count, str_bic_error_tfrm.get());
+			count_error(cx, WorkerJob::count, str_bic_error_tfrm);
 		} else {
 			cx.gs.scenario.resize_worker_jobs(WorkerJob::count);
 		}
@@ -269,11 +269,11 @@ impl Scenario {
 			});
 		}
 		if Version::of(s).unrounded_below(11.15) {
-			debug_output(str_tfrm_11_15.get());
+			debug_output(str_tfrm_11_15);
 			if count == WorkerJob::count_before_11_15 as u32 {
-				add_job(cx, WorkerJob::airfield, str_tfrm_airfield.get(), 58);
-				add_job(cx, WorkerJob::radar_tower, str_tfrm_radar_tower.get(), 64);
-				add_job(cx, WorkerJob::outpost, str_tfrm_outpost.get(), 1);
+				add_job(cx, WorkerJob::airfield, str_tfrm_airfield, 58);
+				add_job(cx, WorkerJob::radar_tower, str_tfrm_radar_tower, 64);
+				add_job(cx, WorkerJob::outpost, str_tfrm_outpost, 1);
 			}
 		}
 	}
@@ -316,7 +316,7 @@ impl Scenario {
 			});
 		}
 		if Version::of(self).unrounded_below(11.07) {
-			debug_output(str_unit_11_07.get());
+			debug_output(str_unit_11_07);
 			for i in 0..self.unit_count {
 				if let Some(u) = record_at(&mut self.units, i as u32 as usize) {
 					let name = u.name;
@@ -331,7 +331,7 @@ impl Scenario {
 	pub fn read_world_sizes(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
 		if count != WorldSize::expected_count as u32 {
-			count_error(cx, WorldSize::expected_count, str_bic_error_wsiz.get());
+			count_error(cx, WorldSize::expected_count, str_bic_error_wsiz);
 		}
 		let s = &mut *cx.gs.scenario;
 		s.resize_world_sizes(count as i32);

@@ -22,7 +22,7 @@ use crate::tile::MapBuilding;
 use crate::trade_net::{PathFlag, TradeNet};
 use crate::unit::{Unit, find_unit};
 
-civ3_base::literal!(claim_radii: [i32; 7] = [0, 4, 10, 20, 36, 52, 82]);
+const claim_radii: [i32; 7] = [0, 4, 10, 20, 36, 52, 82];
 
 /// The terrain the pass leaves alone, and whose tiles only the cities' work
 /// areas claim.
@@ -103,7 +103,7 @@ const safe_sea_tech: u32 = 0x4000;
 const safe_coast_wonder: u32 = 1;
 
 fn radius(level: i32) -> i32 {
-	claim_radii.get()[level as usize]
+	claim_radii[level as usize]
 }
 
 // The tile's index as tile_at's, of 16-bit x, and its place from an index:

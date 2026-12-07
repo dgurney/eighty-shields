@@ -106,7 +106,7 @@ impl MainScreen {
 			};
 			let label = label_at(cx, colony_label);
 			owner_text.append(&label);
-			owner_text.append(literals::str_comma_space.get());
+			owner_text.append(literals::str_comma_space);
 			let building = &cx.gs.map_buildings[colony];
 			let owner = i32::from(building.owner());
 			let (colony_x, colony_y) = (i32::from(building.x()), i32::from(building.y()));

@@ -17,9 +17,9 @@ use crate::popup::GamePopup;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_race_movie = b"Art\\Movies\\race.bik");
-	civ3_base::string!(pub str_really_retire = b"REALLYRETIRE");
-	civ3_base::string!(pub str_victory_movie_file = b"Art\\Movies\\victory_movie.bik");
+	pub const str_race_movie: &[u8] = b"Art\\Movies\\race.bik";
+	pub const str_really_retire: &[u8] = b"REALLYRETIRE";
+	pub const str_victory_movie_file: &[u8] = b"Art\\Movies\\victory_movie.bik";
 }
 
 impl MainScreen {
@@ -37,7 +37,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				source_literals::str_really_retire.get(),
+				source_literals::str_really_retire,
 				-1,
 				None,
 				0,
@@ -64,9 +64,9 @@ impl MainScreen {
 		player.window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
 		civ3_game::install::min_install();
 		let movie = if race != 0 {
-			source_literals::str_race_movie.get()
+			source_literals::str_race_movie
 		} else {
-			source_literals::str_victory_movie_file.get()
+			source_literals::str_victory_movie_file
 		};
 		let file = Scenario::resolve(&mut cx.rules(), movie, false).to_vec();
 		path.assign(&file);

@@ -189,7 +189,7 @@ fn play_list_effect(cx: &UiCx<'_>, id: WindowId, hover: &ListHover) {
 	};
 	if tradeable {
 		play(if hover.has_entry {
-			ui_literals::str_mouseoverleftright.get()
+			ui_literals::str_mouseoverleftright
 		} else {
 			literals::str_mouseoverleft.get()
 		});

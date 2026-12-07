@@ -7,10 +7,10 @@ use crate::state::{Cx, GameState, player};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::string!(pub str_air_intercept_failure = b"AIRINTERCEPTFAILURE");
-	civ3_base::string!(pub str_air_intercept_success = b"AIRINTERCEPTSUCCESS");
-	civ3_base::string!(pub str_air_intercepted = b"AIRINTERCEPTED");
-	civ3_base::string!(pub str_air_interceptor_destroyed = b"AIRINTERCEPTORDESTROYED");
+	pub const str_air_intercept_failure: &[u8] = b"AIRINTERCEPTFAILURE";
+	pub const str_air_intercept_success: &[u8] = b"AIRINTERCEPTSUCCESS";
+	pub const str_air_intercepted: &[u8] = b"AIRINTERCEPTED";
+	pub const str_air_interceptor_destroyed: &[u8] = b"AIRINTERCEPTORDESTROYED";
 }
 
 use source_literals::*;
@@ -160,16 +160,16 @@ impl Fighter {
 		let mut shown = interceptor;
 		if cx.gs.units[interceptor].owner == screen {
 			message = Some(if won {
-				str_air_intercept_success.get()
+				str_air_intercept_success
 			} else {
-				str_air_intercept_failure.get()
+				str_air_intercept_failure
 			});
 		} else if cx.gs.units[bomber].owner == screen {
 			shown = bomber;
 			message = Some(if won {
-				str_air_intercepted.get()
+				str_air_intercepted
 			} else {
-				str_air_interceptor_destroyed.get()
+				str_air_interceptor_destroyed
 			});
 		}
 		if let Some(message) = message {

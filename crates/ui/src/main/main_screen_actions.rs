@@ -24,11 +24,11 @@ fn moves_left(cx: &UiCx<'_>, u: UnitRef) -> i32 {
 /// Script message keys for units::step failure codes 3..8.
 fn step_message(result: i32) -> Option<&'static [u8]> {
 	match result {
-		3 => Some(literals::str_combatconquer.get()),
-		4 => Some(literals::str_landconquer.get()),
-		5 | 6 => Some(literals::str_notamphib.get()),
-		7 => Some(literals::str_noncombatant.get()),
-		8 => Some(literals::str_blitzlimit.get()),
+		3 => Some(literals::str_combatconquer),
+		4 => Some(literals::str_landconquer),
+		5 | 6 => Some(literals::str_notamphib),
+		7 => Some(literals::str_noncombatant),
+		8 => Some(literals::str_blitzlimit),
 		_ => None,
 	}
 }

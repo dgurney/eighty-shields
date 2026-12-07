@@ -227,7 +227,7 @@ impl DiplomacyForm {
 					text.assign_truncated(&room);
 				};
 				if count > 2 && shown != count - 1 {
-					append(&mut text, literals::str_comma_space.get());
+					append(&mut text, literals::str_comma_space);
 				}
 				if count > 1 && shown == count - 2 {
 					if count == 2 {
@@ -341,7 +341,7 @@ impl DiplomacyForm {
 		}
 		if is_multiplayer(cx.gs) && is_person(cx, other) {
 			let chat = form(cx, id).chat.id;
-			TextField::set_text(cx, chat, Some(&mut literals::str_none.get().to_vec()));
+			TextField::set_text(cx, chat, Some(&mut literals::str_none.to_vec()));
 		}
 		if form(cx, id).mode != 2 {
 			let f = form_mut(cx, id);
@@ -1277,9 +1277,9 @@ impl DiplomacyForm {
 					let bound = cx.gs.players[me(cx) as usize].has_treaty(civ, 4) != 0;
 					let script = cx.ui.script_path.view().to_vec();
 					let key = if bound {
-						ui_literals::str_cant_confirm_war.get()
+						ui_literals::str_cant_confirm_war
 					} else {
-						ui_literals::str_confirm_war.get()
+						ui_literals::str_confirm_war
 					};
 					Popup::form_set_text(cx, war_popup, &script, key, none, None, 0, None);
 					let answer = Popup::show(cx, war_popup, 0, None);
@@ -1349,7 +1349,7 @@ impl DiplomacyForm {
 						cx,
 						audience_popup,
 						&script,
-						literals::str_confirm_diplomacy.get(),
+						literals::str_confirm_diplomacy,
 						-1,
 						None,
 						0,
@@ -1394,7 +1394,7 @@ impl DiplomacyForm {
 					cx,
 					popup_form,
 					&script,
-					ui_literals::str_no_diplomacy.get(),
+					ui_literals::str_no_diplomacy,
 					none,
 					None,
 					flags,
@@ -1430,7 +1430,7 @@ impl DiplomacyForm {
 			dispatch::close(cx, chat);
 		}
 		if is_multiplayer(cx.gs) && is_person(cx, other(cx)) {
-			TextField::set_text(cx, chat, Some(&mut literals::str_none.get().to_vec()));
+			TextField::set_text(cx, chat, Some(&mut literals::str_none.to_vec()));
 		}
 		if is_multiplayer(cx.gs) {
 			crate::net::mp_screens::pump(cx);

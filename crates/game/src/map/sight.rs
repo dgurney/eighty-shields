@@ -21,9 +21,9 @@ const searched: i32 = 81;
 const first_ring_end: i32 = 9;
 const around: i32 = 25;
 
-civ3_base::literal!(ring2_between: [i32; 32] = [
-	8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4, 5, 0, 5, 5, 6, 6, 7, 0, 7, 7, 8, 8, 0, 2, 0, 4, 0, 6, 0
-]);
+const ring2_between: [i32; 32] = [
+	8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4, 5, 0, 5, 5, 6, 6, 7, 0, 7, 7, 8, 8, 0, 2, 0, 4, 0, 6, 0,
+];
 
 fn id_of(gs: &GameState, player: i32) -> i32 {
 	gs.players[player as usize].id
@@ -120,7 +120,7 @@ fn terrain(gs: &GameState, p: Place) -> i32 {
 
 /// Pairs ordered by second-ring tile indices (9 to 24).
 fn between(n: i32, k: u32) -> i32 {
-	ring2_between.get()[((n as u32).wrapping_sub(9) * 2 + k) as usize]
+	ring2_between[((n as u32).wrapping_sub(9) * 2 + k) as usize]
 }
 
 impl Player {
@@ -290,8 +290,8 @@ fn refresh_sees(gs: &GameState, centre: Place, target: Place, n: i32) -> bool {
 	let map = &gs.scenario.map;
 	let beyond = |a: Place, d: i32| {
 		step(map, a, d) == target
-			|| step(map, a, direction_previous.get()[d as usize]) == target
-			|| step(map, a, direction_next.get()[d as usize]) == target
+			|| step(map, a, direction_previous[d as usize]) == target
+			|| step(map, a, direction_next[d as usize]) == target
 	};
 	if n < first_ring_end {
 		return true;

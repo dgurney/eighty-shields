@@ -18,11 +18,11 @@ use crate::image_strings::*;
 use crate::state::{Cx, GameState, labels};
 
 mod source_literals {
-	civ3_base::string!(pub str_date = b"DATE");
-	civ3_base::string!(pub str_date_long_count = b"%d.%d.%d.%d.%d");
-	civ3_base::string!(pub str_date_number_name = b"%d %s");
+	pub const str_date: &[u8] = b"DATE";
+	pub const str_date_long_count: &[u8] = b"%d.%d.%d.%d.%d";
+	pub const str_date_number_name: &[u8] = b"%d %s";
 	// The Mayan calendar's year.
-	civ3_base::literal!(pub days_per_year: f32 = 365.25);
+	pub const days_per_year: f32 = 365.25;
 }
 
 /// The haab months' and the tzolkin days' names, from 1 (the original's
@@ -109,7 +109,7 @@ const tzolkin_day_count: i32 = 20;
 /// days (365.25), with `days` added, cut by ftol.
 fn days_of(year: i32, days: i32, day: i32) -> i32 {
 	ftol(
-		f64::from(year) * f64::from(*source_literals::days_per_year.get())
+		f64::from(year) * f64::from(source_literals::days_per_year)
 			+ f64::from(days)
 			+ f64::from(day),
 	)
@@ -118,14 +118,13 @@ fn days_of(year: i32, days: i32, day: i32) -> i32 {
 /// The long count of the year and of `days` more (date_long_count_text,
 /// which only the date's format reads, so its text is returned).
 fn long_count(year: i32, days: i32) -> FixedString<0x108> {
-	let total =
-		f64::from(days) + f64::from(year) * f64::from(*source_literals::days_per_year.get());
+	let total = f64::from(days) + f64::from(year) * f64::from(source_literals::days_per_year);
 	let d = (ftol(total) as u32).wrapping_add(long_count_start as u32) as i32;
 	let r1 = d % baktun;
 	let r2 = r1 % katun;
 	let r3 = r2 % tun;
 	formatted(
-		source_literals::str_date_long_count.get(),
+		source_literals::str_date_long_count,
 		&[
 			Arg::from(d / baktun),
 			Arg::from(r1 / katun),
@@ -227,7 +226,7 @@ impl Date {
 		}
 		let fourcc: u32 = load(record, 0);
 		if self.io.fourcc != fourcc {
-			civ3_core::process::debug_output(source::str_fourcc_mismatch.get());
+			civ3_core::process::debug_output(source::str_fourcc_mismatch);
 			self.io.fail(0, Error::out_of_sync as u32);
 			return 0;
 		}
@@ -245,7 +244,7 @@ impl Date {
 	/// original repeats on live dates.
 	pub fn reset_to_start(&mut self, gs: &GameState, owner: BlockOwner, at: u32) {
 		let setup = &gs.scenario.game_setup;
-		self.io.fourcc = record_code(source_literals::str_date.get(), true);
+		self.io.fourcc = record_code(source_literals::str_date, true);
 		self.io.set_block_in(owner, at, &date_block);
 		self.text[0] = 0;
 		self.unit = setup.base_time_unit;
@@ -334,7 +333,7 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
 		let tzolkin = date_tzolkin(0, month, year);
 		let haab = date_haab(0, month, year);
 		let both: FixedString<0x108> = formatted(
-			source::str_two_texts.get(),
+			source::str_two_texts,
 			&[Arg::from(haab.view()), Arg::from(tzolkin.view())],
 		);
 		copy_text(mayan_text, both.view());
@@ -416,7 +415,7 @@ pub fn date_haab(day: i32, month: i32, year: i32) -> FixedString<0x104> {
 		% haab_year;
 	let m = clamp_int(r / 20 + 1, 1, 19);
 	formatted(
-		source_literals::str_date_number_name.get(),
+		source_literals::str_date_number_name,
 		&[
 			Arg::from(r % 20),
 			Arg::Text(haab_months[m as usize].map(|t| t.get())),
@@ -446,7 +445,7 @@ pub fn date_tzolkin(day: i32, month: i32, year: i32) -> FixedString<0x108> {
 		20,
 	);
 	formatted(
-		source_literals::str_date_number_name.get(),
+		source_literals::str_date_number_name,
 		&[
 			Arg::from(number),
 			Arg::Text(tzolkin_days[name as usize].map(|t| t.get())),

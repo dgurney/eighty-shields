@@ -16,8 +16,8 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_increase_max_parents = b"Increase #define MAX_PARENTS");
-	civ3_base::string!(pub str_too_many_parents = b"Too many parents");
+	pub const str_increase_max_parents: &[u8] = b"Increase #define MAX_PARENTS";
+	pub const str_too_many_parents: &[u8] = b"Too many parents";
 }
 
 const not_a_form: u32 = 3;
@@ -176,8 +176,8 @@ impl Window {
 				if cx.ui.window_root_count == max_roots {
 					Window::reset_window(cx, id);
 					dialog::message(
-						source_literals::str_too_many_parents.get(),
-						source_literals::str_increase_max_parents.get(),
+						source_literals::str_too_many_parents,
+						source_literals::str_increase_max_parents,
 						Buttons::Ok,
 						Icon::Information,
 					);

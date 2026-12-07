@@ -1,7 +1,6 @@
 //! City and player culture accumulation and border expansion.
 
 use civ3_base::literals::source::{float_100, float_half};
-use civ3_base::string;
 use civ3_base::x86::ftol;
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -16,9 +15,9 @@ use crate::player::{Culture, Player};
 use crate::source_literals::float_0_51;
 use crate::state::{Cx, GameState, player, scenario};
 
-string!(str_culture_border = b"CULTUREBORDER");
-string!(str_culture_border_over = b"CULTUREBORDEROVER");
-string!(str_culture_border_verbose = b"CULTUREBORDERVERBOSE");
+const str_culture_border: &[u8] = b"CULTUREBORDER";
+const str_culture_border_over: &[u8] = b"CULTUREBORDEROVER";
+const str_culture_border_verbose: &[u8] = b"CULTUREBORDERVERBOSE";
 
 const catastrophic: i32 = 4;
 
@@ -74,7 +73,7 @@ impl City {
 			let citizens = City::citizen_count(gs, city);
 			if citizens > 0 {
 				let share = f64::from(natives) / f64::from(citizens);
-				if share < f64::from(*float_0_51.get()) {
+				if share < f64::from(float_0_51) {
 					return;
 				}
 			}
@@ -158,14 +157,8 @@ fn cultural_level(
 		if level > old {
 			let flags = player(cx.gs, screen as u32).flags;
 			if flags & borders_told != 0 || is_multiplayer(cx.gs) {
-				cx.ui.map_message(
-					cx.gs,
-					cx.es,
-					x as i32,
-					y as i32,
-					str_culture_border.get(),
-					1,
-				);
+				cx.ui
+					.map_message(cx.gs, cx.es, x as i32, y as i32, str_culture_border, 1);
 			} else {
 				let government = player(cx.gs, owner as u32).government;
 				let gender = Player::leader_gender(cx.gs, owner);
@@ -178,19 +171,13 @@ fn cultural_level(
 				} else {
 					0
 				};
-				popup.text(cx, str_culture_border_verbose.get(), -1, None, networked);
+				popup.text(cx, str_culture_border_verbose, -1, None, networked);
 				popup.show(cx);
 				cx.gs.players[screen as usize].flags |= borders_told;
 			}
 		} else {
-			cx.ui.map_message(
-				cx.gs,
-				cx.es,
-				x as i32,
-				y as i32,
-				str_culture_border_over.get(),
-				1,
-			);
+			cx.ui
+				.map_message(cx.gs, cx.es, x as i32, y as i32, str_culture_border_over, 1);
 		}
 	}
 	let reach = if level > old { level } else { old };
@@ -251,8 +238,7 @@ impl Culture {
 /// argument not read): the record whose ratio_percent the ratio in a
 /// hundred reaches, the highest of them, else the lowest record.
 pub fn opinion(gs: &mut GameState, unused: u32, mine: i32, theirs: i32) -> i32 {
-	let pct = f64::from(mine) * f64::from(*float_100.get()) / f64::from(theirs)
-		+ f64::from(*float_half.get());
+	let pct = f64::from(mine) * f64::from(float_100) / f64::from(theirs) + f64::from(float_half);
 	let ratio = ftol(pct);
 	let s = &gs.scenario;
 	let mut best = -1;

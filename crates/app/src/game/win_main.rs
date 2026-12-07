@@ -37,16 +37,16 @@ use civ3_ui::engine::engine_start::{engine_shutdown, engine_start};
 use civ3_ui::net::state::NetworkState;
 use civ3_ui::state::UiCx;
 
-civ3_base::string!(str_instance_mutex = b"smciv3PTW21030");
-civ3_base::string!(str_jgl_dll = b"jgl.dll");
-civ3_base::string!(str_keep_res = b"KeepRes");
-civ3_base::string!(str_no_ai_patrol = b"NoAIPatrol");
-civ3_base::string!(str_no_force_feedback = b"NoForceFeedback");
-civ3_base::string!(str_quick_start = b"QuickStart");
-civ3_base::string!(str_refresh = b"Refresh");
-civ3_base::string!(str_video_mode = b"Video Mode");
-civ3_base::string!(str_window_title = b"Sid Meier's Civilization III: Complete");
-civ3_base::string!(str_yumbo = b"Yumbo");
+const str_instance_mutex: &[u8] = b"smciv3PTW21030";
+const str_jgl_dll: &[u8] = b"jgl.dll";
+const str_keep_res: &[u8] = b"KeepRes";
+const str_no_ai_patrol: &[u8] = b"NoAIPatrol";
+const str_no_force_feedback: &[u8] = b"NoForceFeedback";
+const str_quick_start: &[u8] = b"QuickStart";
+const str_refresh: &[u8] = b"Refresh";
+const str_video_mode: &[u8] = b"Video Mode";
+const str_window_title: &[u8] = b"Sid Meier's Civilization III: Complete";
+const str_yumbo: &[u8] = b"Yumbo";
 
 /// The start's flags (jgl's window, the interface, the palettes, the
 /// engine's state, the fonts, the file dialog's labels, the cursor's
@@ -181,7 +181,7 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 		Default::default()
 	};
 	let overlay = civ3_io::host_bytes(overlay.as_os_str());
-	if !civ3_core::instance_lock::acquire(str_instance_mutex.get(), &overlay) {
+	if !civ3_core::instance_lock::acquire(str_instance_mutex, &overlay) {
 		return 0;
 	}
 	cx.es.instance_mutex = 1;
@@ -194,24 +194,19 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 	cx.gs.game.random.state = civ3_core::timer::milliseconds();
 	cx.es.rand.srand(civ3_core::timer::milliseconds());
 	cx.ui.add_list_defaults_flags(4);
-	let mode = pref(&mut cx.rules(), str_video_mode.get(), 0);
-	let keep_res = pref(&mut cx.rules(), str_keep_res.get(), 0);
-	let quick_start = pref(&mut cx.rules(), str_quick_start.get(), 0);
-	let no_sound = pref(&mut cx.rules(), str_no_sound.get(), 0);
-	let refresh = pref(&mut cx.rules(), str_refresh.get(), 0);
+	let mode = pref(&mut cx.rules(), str_video_mode, 0);
+	let keep_res = pref(&mut cx.rules(), str_keep_res, 0);
+	let quick_start = pref(&mut cx.rules(), str_quick_start, 0);
+	let no_sound = pref(&mut cx.rules(), str_no_sound, 0);
+	let refresh = pref(&mut cx.rules(), str_refresh, 0);
 	// Yumbo's number, a debugging switch [guess].
-	cx.es.yumbo = u8::from(pref(&mut cx.rules(), str_yumbo.get(), 0) == 0x38b);
-	let no_force_feedback = pref(&mut cx.rules(), str_no_force_feedback.get(), 0);
-	cx.gs.game.ai_patrol = u8::from(pref(&mut cx.rules(), str_no_ai_patrol.get(), 1) == 0);
+	cx.es.yumbo = u8::from(pref(&mut cx.rules(), str_yumbo, 0) == 0x38b);
+	let no_force_feedback = pref(&mut cx.rules(), str_no_force_feedback, 0);
+	cx.gs.game.ai_patrol = u8::from(pref(&mut cx.rules(), str_no_ai_patrol, 1) == 0);
 	flavors::read_prefs(&mut cx.rules());
 	civ3_engine::debug_trace::debug_trace();
-	let voice_quality = pref(&mut cx.rules(), str_voice_quality.get(), 0);
-	prefs::write_int(
-		&mut cx.rules(),
-		str_voice_quality.get(),
-		voice_quality as u32,
-		0,
-	);
+	let voice_quality = pref(&mut cx.rules(), str_voice_quality, 0);
+	prefs::write_int(&mut cx.rules(), str_voice_quality, voice_quality as u32, 0);
 	let mut size = (1024, 768);
 	if keep_res != 0 {
 		if mode != 0 {
@@ -225,14 +220,8 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 			);
 		}
 	}
-	civ3_core::process::debug_output(str_newline.get());
-	let failed = engine_start(
-		cx,
-		Some(str_jgl_dll.get()),
-		str_window_title.get(),
-		start_flags,
-		icon,
-	);
+	civ3_core::process::debug_output(str_newline);
+	let failed = engine_start(cx, Some(str_jgl_dll), str_window_title, start_flags, icon);
 	let (w, h) = size;
 	if failed == 0 {
 		let graphics = cx

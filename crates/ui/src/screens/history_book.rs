@@ -25,13 +25,13 @@ use crate::popup::Popup;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_book_title = b"BOOK_TITLE");
-	civ3_base::string!(pub str_great_books_path = b"Text\\Great Books.txt");
-	civ3_base::string!(pub str_great_books_script = b"text\\Great Books.txt");
-	civ3_base::string!(pub str_great_history_book = b"GREAT_HISTORY_BOOK");
-	civ3_base::string!(pub str_historian = b"HISTORIAN");
-	civ3_base::string!(pub str_history_book_art = b"art\\interface\\menuPedia.pcx");
-	civ3_base::string!(pub str_history_rank = b"HISTORY_RANK");
+	pub const str_book_title: &[u8] = b"BOOK_TITLE";
+	pub const str_great_books_path: &[u8] = b"Text\\Great Books.txt";
+	pub const str_great_books_script: &[u8] = b"text\\Great Books.txt";
+	pub const str_great_history_book: &[u8] = b"GREAT_HISTORY_BOOK";
+	pub const str_historian: &[u8] = b"HISTORIAN";
+	pub const str_history_book_art: &[u8] = b"art\\interface\\menuPedia.pcx";
+	pub const str_history_rank: &[u8] = b"HISTORY_RANK";
 }
 use source_literals::*;
 
@@ -174,16 +174,16 @@ impl HistoryBook {
 		let mut reader = TextReader::new();
 		reader.init(line_size);
 		let result = 'load: {
-			let text = Art::resolve(cx, str_great_books_path.get());
+			let text = Art::resolve(cx, str_great_books_path);
 			if !same_ignoring_case(cstr::view(&text), book(cx, id).text_path.view()) {
 				book_mut(cx, id).text_path.assign(cstr::view(&text));
-				if reader.open(cx.es, Some(&text), Some(str_historian.get())) {
+				if reader.open(cx.es, Some(&text), Some(str_historian)) {
 					break 'load 3;
 				}
 				for k in 0..HistoryBook::historian_count as usize {
 					take_line(&mut reader, &mut book_mut(cx, id).historians[k].text);
 				}
-				if reader.open(cx.es, Some(&text), Some(str_book_title.get())) {
+				if reader.open(cx.es, Some(&text), Some(str_book_title)) {
 					free_texts(cx, id, Texts::Historians);
 					free_texts(cx, id, Texts::Titles);
 					break 'load 3;
@@ -191,7 +191,7 @@ impl HistoryBook {
 				for k in 0..HistoryBook::title_count as usize {
 					take_line(&mut reader, &mut book_mut(cx, id).titles[k].text);
 				}
-				if reader.open(cx.es, Some(&text), Some(str_history_rank.get())) {
+				if reader.open(cx.es, Some(&text), Some(str_history_rank)) {
 					free_texts(cx, id, Texts::Historians);
 					free_texts(cx, id, Texts::Titles);
 					break 'load 3;
@@ -201,7 +201,7 @@ impl HistoryBook {
 				}
 				reader.close();
 			}
-			let art = Art::resolve(cx, str_history_book_art.get());
+			let art = Art::resolve(cx, str_history_book_art);
 			if !same_ignoring_case(cstr::view(&art), book(cx, id).picture_path.view()) {
 				book_mut(cx, id).picture_path.assign(cstr::view(&art));
 				surface.read_pcx(cx, &art, None, 0, 0x100, 2);
@@ -294,17 +294,8 @@ impl HistoryBook {
 			}
 			shown += 1;
 		}
-		let script = Art::resolve(cx, str_great_books_script.get());
-		Popup::form_set_text(
-			cx,
-			id,
-			&script,
-			str_great_history_book.get(),
-			-1,
-			None,
-			0,
-			None,
-		);
+		let script = Art::resolve(cx, str_great_books_script);
+		Popup::form_set_text(cx, id, &script, str_great_history_book, -1, None, 0, None);
 		// The script's lines of the ranks past those shown dropped: its
 		// text's ten lines after the title and the book's are the eight
 		// ranks', from the line of the first one not shown. Where the text

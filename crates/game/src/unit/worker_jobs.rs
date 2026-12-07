@@ -30,8 +30,8 @@ use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::string!(pub str_harvest_forest = b"HARVEST_FOREST");
-	civ3_base::string!(pub str_mimimi = b"MIMIMI");
+	pub const str_harvest_forest: &[u8] = b"HARVEST_FOREST";
+	pub const str_mimimi: &[u8] = b"MIMIMI";
 }
 use source_literals::*;
 
@@ -139,7 +139,7 @@ impl Unit {
 		let mut rate = f64::from(government.worker_rate) as f32;
 		let civ = scenario::civilization(gs, p.race);
 		if civ.has_trait(fast_workers) as u8 != 0 {
-			rate = (f64::from(rate) * f64::from(*float_1_5.get())) as f32;
+			rate = (f64::from(rate) * f64::from(float_1_5)) as f32;
 		}
 		let doubled = Player::knows_tech_with_flags(gs, owner, double_work);
 		let mut work = f64::from(rate);
@@ -147,7 +147,7 @@ impl Unit {
 			work += work;
 		}
 		if p.race != u.race {
-			work *= f64::from(*float_half.get());
+			work *= f64::from(float_half);
 		}
 		let r#type = scenario::unit_type(gs, u.r#type);
 		let v = ftol(work * f64::from(r#type.worker_strength.get()));
@@ -373,8 +373,7 @@ impl Unit {
 					let name = cx.gs.cities[city].name.view().to_vec();
 					text_param(cx.es, &name);
 					text_param_int(cx.es, 0, cx.gs.scenario.rules.forest_shields);
-					cx.ui
-						.map_message(cx.gs, cx.es, x, y, str_harvest_forest.get(), 1);
+					cx.ui.map_message(cx.gs, cx.es, x, y, str_harvest_forest, 1);
 				}
 			}
 			Tile::set_flags(cx, t, features, harvested_bit, -1, -1);
@@ -603,7 +602,7 @@ fn can_do_job(
 	// The screen player confirms the improvements the job replaces, each
 	// job's that adds one of them, or a building by a colony.
 	let confirmed = |cx: &mut Cx<'_>, form: &mut Popup| {
-		form.text(cx, str_mimimi.get(), none as i32, None, 0);
+		form.text(cx, str_mimimi, none as i32, None, 0);
 		form.show(cx) as u32 != 0
 	};
 	let removes = map_job(cx.gs, job).removes;

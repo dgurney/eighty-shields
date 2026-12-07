@@ -21,8 +21,8 @@ use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_animation_missing = b" animation doesn't exist\n");
-	civ3_base::string!(pub str_draw_init_failed = b"Call to drawInit (...) FAILED!!!\n");
+	pub const str_animation_missing: &[u8] = b" animation doesn't exist\n";
+	pub const str_draw_init_failed: &[u8] = b"Call to drawInit (...) FAILED!!!\n";
 }
 
 /// The animation at its place, taken out for a step.
@@ -239,7 +239,7 @@ fn step_move(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 			partial = !(duration <= f64::from(a.move_y.get()));
 		}
 		if partial {
-			let inv = f64::from(*civ3_base::literals::source::float_1.get()) / duration;
+			let inv = f64::from(civ3_base::literals::source::float_1) / duration;
 			let ix = ftol((inv * f64::from(a.move_x.get())) * f64::from(dx));
 			let iy = ftol((inv * f64::from(a.move_y.get())) * f64::from(dy));
 			if ix != 0 {
@@ -477,7 +477,7 @@ impl AnimationStep for Animation {
 			}
 			let name = cx.es.animation_kind_names[a.kind as u32 as usize].get();
 			civ3_core::process::debug_output(name);
-			civ3_core::process::debug_output(source_literals::str_animation_missing.get());
+			civ3_core::process::debug_output(source_literals::str_animation_missing);
 			a.kind = if art_has(cx, a, a.queued_kind) {
 				a.queued_kind
 			} else {
@@ -509,7 +509,7 @@ impl AnimationStep for Animation {
 			if a.player.attach(cx.es, flc, 0) != 0 {
 				let idle = cx.es.unit_type_arts[art].flcs.items()[1];
 				a.player.attach(cx.es, idle, 0);
-				civ3_core::process::debug_output(source_literals::str_draw_init_failed.get());
+				civ3_core::process::debug_output(source_literals::str_draw_init_failed);
 			}
 			let mirrored = cx.es.unit_art_mirror[direction.wrapping_sub(1) as usize];
 			a.player.decode(cx.es, mirrored, frame, None)

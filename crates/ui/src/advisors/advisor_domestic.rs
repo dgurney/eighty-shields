@@ -52,15 +52,15 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_gcon_governments = b"GCON_Governments");
-	civ3_base::string!(pub str_gcon_mobilization = b"GCON_Mobilization");
-	civ3_base::string!(pub str_gcon_commerce = b"GCON_Commerce");
-	civ3_base::string!(pub str_gcon_food = b"GCON_Food");
-	civ3_base::string!(pub str_gcon_happy_faces = b"GCON_Happy_Faces");
-	civ3_base::string!(pub str_gcon_maintenance = b"GCON_Maintenance");
-	civ3_base::string!(pub str_gcon_research = b"GCON_Research");
-	civ3_base::string!(pub str_gcon_shields = b"GCON_Shields");
-	civ3_base::string!(pub str_mouseoverleftright = b"mouseoverleft/right");
+	pub const str_gcon_governments: &[u8] = b"GCON_Governments";
+	pub const str_gcon_mobilization: &[u8] = b"GCON_Mobilization";
+	pub const str_gcon_commerce: &[u8] = b"GCON_Commerce";
+	pub const str_gcon_food: &[u8] = b"GCON_Food";
+	pub const str_gcon_happy_faces: &[u8] = b"GCON_Happy_Faces";
+	pub const str_gcon_maintenance: &[u8] = b"GCON_Maintenance";
+	pub const str_gcon_research: &[u8] = b"GCON_Research";
+	pub const str_gcon_shields: &[u8] = b"GCON_Shields";
+	pub const str_mouseoverleftright: &[u8] = b"mouseoverleft/right";
 	civ3_base::string!(pub str_mouseoverright = b"mouseoverright");
 	civ3_base::string!(pub str_mousescroll = b"mousescroll");
 }
@@ -675,7 +675,7 @@ impl DomesticAdvisor {
 			set_city_cursor(cx, id);
 			if advisor(cx, id).hovered_column != hovered {
 				let name = if hovered < 8 && advisor(cx, id).city_ids[0] != -1 {
-					str_mouseoverleftright.get()
+					str_mouseoverleftright
 				} else {
 					str_mouseoverright.get()
 				};
@@ -816,7 +816,7 @@ impl DomesticAdvisor {
 				advisor_mut(cx, id).hovered_row = row;
 				if advisor(cx, id).sounded_row != row {
 					say_again(cx, id);
-					sound_if_on(cx, str_mouseoverleftright.get());
+					sound_if_on(cx, str_mouseoverleftright);
 					hover_refresh(cx, id);
 				}
 			} else {
@@ -953,25 +953,25 @@ impl DomesticAdvisor {
 		};
 		if y > 0xf5 && y < 0x122 {
 			if x > 0xea && x < 0x117 {
-				open(cx, str_gcon_food.get());
+				open(cx, str_gcon_food);
 			}
 			if x > 0x114 && x < 0x141 {
-				open(cx, str_gcon_shields.get());
+				open(cx, str_gcon_shields);
 			}
 			if x > 0x145 && x < 0x172 {
-				open(cx, str_gcon_commerce.get());
+				open(cx, str_gcon_commerce);
 			}
 			if x > 0x18f && x < 0x1b5 {
-				open(cx, str_gcon_maintenance.get());
+				open(cx, str_gcon_maintenance);
 			}
 			if x > 0x1b9 && x < 0x1df {
-				open(cx, str_gcon_happy_faces.get());
+				open(cx, str_gcon_happy_faces);
 			}
 			if x > 0x1e5 && x < 0x20b {
-				open(cx, str_gcon_research.get());
+				open(cx, str_gcon_research);
 			}
 			if x > 0x210 && x < 0x236 {
-				open(cx, str_gcon_treasury.get());
+				open(cx, str_gcon_treasury);
 			}
 			return;
 		}
@@ -980,10 +980,10 @@ impl DomesticAdvisor {
 			(a.government_box, a.mobilize_box)
 		};
 		if over_left_of(&government_box, x, y) {
-			return open(cx, str_gcon_governments.get());
+			return open(cx, str_gcon_governments);
 		}
 		if over_left_of(&mobilize_box, x, y) {
-			open(cx, str_gcon_mobilization.get());
+			open(cx, str_gcon_mobilization);
 		}
 	}
 
@@ -1124,7 +1124,7 @@ impl DomesticAdvisor {
 		cx.ui.windows.part_mut::<AdvisorsForm>(form).mood = 2;
 		let title = ruler_title(cx);
 		param_text(cx, 2, &title);
-		param_text(cx, 4, str_none.get());
+		param_text(cx, 4, str_none);
 		// The city's size level: 0 or 1 within the second's most, else 2.
 		let size = cx.gs.cities[city].population.size;
 		let most = cx.gs.scenario.rules.city_level_max_size;

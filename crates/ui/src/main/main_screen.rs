@@ -47,20 +47,20 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	civ3_base::string!(pub str_abandonbase = b"ABANDONBASE");
-	civ3_base::string!(pub str_bracket_paren = b"] [(");
-	civ3_base::string!(pub str_civ_destroyed = b"CIV_DESTROYED");
-	civ3_base::string!(pub str_civ_destroyed_by_civ = b"CIV_DESTROYED_BY_CIV");
-	civ3_base::string!(pub str_civ_destroyed_by_player = b"CIV_DESTROYED_BY_PLAYER");
-	civ3_base::string!(pub str_civ_destroyed_by_player_no_modal = b"CIV_DESTROYED_BY_PLAYER_NO_MODAL");
-	civ3_base::string!(pub str_clean_map_prefs = b"CLEAN_MAP_PREFS");
-	civ3_base::string!(pub str_close_brace = b"}");
-	civ3_base::string!(pub str_goto_city = b"GOTO_CITY");
-	civ3_base::string!(pub str_open_brace = b"{");
-	civ3_base::string!(pub str_open_bracket = b"[");
-	civ3_base::string!(pub str_paren_bracket = b")]");
-	civ3_base::string!(pub str_summary_prefix = b"SUMMARY_");
-	civ3_base::string!(pub str_verbose_prefix = b"VERBOSE_");
+	pub const str_abandonbase: &[u8] = b"ABANDONBASE";
+	pub const str_bracket_paren: &[u8] = b"] [(";
+	pub const str_civ_destroyed: &[u8] = b"CIV_DESTROYED";
+	pub const str_civ_destroyed_by_civ: &[u8] = b"CIV_DESTROYED_BY_CIV";
+	pub const str_civ_destroyed_by_player: &[u8] = b"CIV_DESTROYED_BY_PLAYER";
+	pub const str_civ_destroyed_by_player_no_modal: &[u8] = b"CIV_DESTROYED_BY_PLAYER_NO_MODAL";
+	pub const str_clean_map_prefs: &[u8] = b"CLEAN_MAP_PREFS";
+	pub const str_close_brace: &[u8] = b"}";
+	pub const str_goto_city: &[u8] = b"GOTO_CITY";
+	pub const str_open_brace: &[u8] = b"{";
+	pub const str_open_bracket: &[u8] = b"[";
+	pub const str_paren_bracket: &[u8] = b")]";
+	pub const str_summary_prefix: &[u8] = b"SUMMARY_";
+	pub const str_verbose_prefix: &[u8] = b"VERBOSE_";
 }
 
 /// The debug bit that MainScreen::end_human_turn holds while the person's
@@ -610,7 +610,7 @@ impl MainScreen {
 			text_param_string(cx.es, 0, &name, none as i32, none as i32);
 			let type_name = type_name(cx, r#type);
 			text_param_string(cx.es, 1, &type_name, none as i32, none as i32);
-			set_script_text(cx, popup, source_literals::str_abandonbase.get(), none, 0);
+			set_script_text(cx, popup, source_literals::str_abandonbase, none, 0);
 			Popup::show(cx, popup, 0, None)
 		})
 	}
@@ -926,7 +926,7 @@ impl MainScreen {
 					form_set_text(
 						cx,
 						form,
-						source_literals::str_civ_destroyed_by_player_no_modal.get(),
+						source_literals::str_civ_destroyed_by_player_no_modal,
 						none as i32,
 						None,
 						0x4000,
@@ -936,7 +936,7 @@ impl MainScreen {
 					set_script_text(
 						cx,
 						popup,
-						source_literals::str_civ_destroyed_by_player.get(),
+						source_literals::str_civ_destroyed_by_player,
 						none,
 						0,
 					);
@@ -950,11 +950,11 @@ impl MainScreen {
 			let met = killer > 0
 				&& cx.gs.players[s as usize].contact[killer as usize] & Player::has_contact != 0;
 			key.assign(if met {
-				source_literals::str_civ_destroyed_by_civ.get()
+				source_literals::str_civ_destroyed_by_civ
 			} else {
-				source_literals::str_civ_destroyed.get()
+				source_literals::str_civ_destroyed
 			});
-			text.assign(source_literals::str_verbose_prefix.get());
+			text.assign(source_literals::str_verbose_prefix);
 			text.append(key.view());
 			let notice_window = cx
 				.ui
@@ -964,7 +964,7 @@ impl MainScreen {
 				.id;
 			let script = cx.ui.script_path.view().to_vec();
 			dispatch::set_script_text(cx, notice_window, &script, text.view(), -1, None, 0, None);
-			text.assign(source_literals::str_summary_prefix.get());
+			text.assign(source_literals::str_summary_prefix);
 			text.append(key.view());
 			let gui = screen(cx, id).main_gui.id;
 			MainGui::show_notice(
@@ -991,7 +991,7 @@ impl MainScreen {
 			form_set_text(
 				cx,
 				popup,
-				source_literals::str_clean_map_prefs.get(),
+				source_literals::str_clean_map_prefs,
 				-1,
 				None,
 				0x41,
@@ -1119,19 +1119,19 @@ impl MainScreen {
 					let others = owner != screen_player;
 					let capital = cx.gs.cities[city].id == cx.gs.players[owner as usize].capital;
 					if others {
-						text.extend_from_slice(source_literals::str_open_bracket.get());
+						text.extend_from_slice(source_literals::str_open_bracket);
 					}
 					if capital {
-						text.extend_from_slice(source_literals::str_open_brace.get());
+						text.extend_from_slice(source_literals::str_open_brace);
 					}
 					text.extend_from_slice(cx.gs.cities[city].name.view());
 					if capital {
-						text.extend_from_slice(source_literals::str_close_brace.get());
+						text.extend_from_slice(source_literals::str_close_brace);
 					}
 					if others {
-						text.extend_from_slice(source_literals::str_bracket_paren.get());
+						text.extend_from_slice(source_literals::str_bracket_paren);
 						text.extend_from_slice(&Player::civ_formal_name(&mut cx.rules(), owner));
-						text.extend_from_slice(source_literals::str_paren_bracket.get());
+						text.extend_from_slice(source_literals::str_paren_bracket);
 					}
 					cx.es.temp_str.assign(&text);
 					let text = cx.es.temp_str.view().to_vec();
@@ -1213,14 +1213,7 @@ impl MainScreen {
 			}
 		}
 		frame_popup(cx, |cx, popup| {
-			form_set_text(
-				cx,
-				popup,
-				source_literals::str_goto_city.get(),
-				-1,
-				None,
-				0x40,
-			);
+			form_set_text(cx, popup, source_literals::str_goto_city, -1, None, 0x40);
 			let screen_player = screen(cx, id).screen_player;
 			let mut empty = true;
 			for city_id in 0..=cx.gs.city_list.last {
@@ -1356,8 +1349,7 @@ fn load_and_zoom(cx: &mut UiCx<'_>, id: WindowId) {
 	if cx.gs.start_pending != 0 {
 		civ3_game::turn_loop::game_prepare_start(&mut cx.rules());
 	}
-	let zoom =
-		civ3_game::prefs::read_int(&mut cx.rules(), literals::str_map_zoom.get(), 0, 0) as u32;
+	let zoom = civ3_game::prefs::read_int(&mut cx.rules(), literals::str_map_zoom, 0, 0) as u32;
 	cx.gs.scenario.map_zoomed = u8::from(zoom != 0);
 	screen_mut(cx, id).animator.map_redraw = 1;
 }
@@ -1824,7 +1816,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			cx.gs.scenario.map_zoomed = zoomed;
 			civ3_game::prefs::write_int(
 				&mut cx.rules(),
-				literals::str_map_zoom.get(),
+				literals::str_map_zoom,
 				u32::from(zoomed != 0),
 				0,
 			);
@@ -1950,7 +1942,7 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		let race = p.race;
 		scenario::civilization(cx.gs, race).get_name(cx.es).to_vec()
 	};
-	if cx.gs.players[player as usize].password.view() != literals::str_none.get() {
+	if cx.gs.players[player as usize].password.view() != literals::str_none {
 		let n = name(cx);
 		text_param_string(cx.es, 1, &n, -1, -1);
 		let script = cx.ui.script_path.view().to_vec();
@@ -1958,9 +1950,9 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 			cx,
 			popup,
 			&script,
-			literals::str_mp_retrieve_password.get(),
+			literals::str_mp_retrieve_password,
 			0xe4,
-			Some(literals::str_none.get()),
+			Some(literals::str_none),
 			0x44,
 			None,
 		);
@@ -1969,7 +1961,7 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		}
 		let entered = cx.es.entered_text[0].view().to_vec();
 		if entered != cx.gs.players[me].password.view() && entered != cx.gs.game.password.view() {
-			set_script_text(cx, popup, literals::str_mp_invalid_password.get(), !0, 0);
+			set_script_text(cx, popup, literals::str_mp_invalid_password, !0, 0);
 			Popup::show(cx, popup, 0, None);
 			return;
 		}
@@ -1981,15 +1973,15 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		cx,
 		popup,
 		&script,
-		literals::str_mp_enter_password.get(),
+		literals::str_mp_enter_password,
 		0xe4,
-		Some(literals::str_none.get()),
+		Some(literals::str_none),
 		0x44,
 		None,
 	);
 	let cancelled = Popup::show(cx, popup, 0, None) as u32 != 0;
 	if cancelled {
-		cx.gs.players[me].password.assign(literals::str_none.get());
+		cx.gs.players[me].password.assign(literals::str_none);
 	} else {
 		let entered = cx.es.entered_text[0].view().to_vec();
 		cx.gs.players[me].password.assign(&entered);

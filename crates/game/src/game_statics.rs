@@ -11,7 +11,7 @@
 use civ3_base::crt::format::{Arg, Arguments, vsnprintf};
 use civ3_base::literals::Text;
 use civ3_base::text::{cstr, until_nul};
-use civ3_base::{literal, record_code, string, vtable};
+use civ3_base::{record_code, vtable};
 use civ3_engine::drawing::LineRenderer;
 use civ3_engine::flc::Palette;
 use civ3_engine::state::EngineState;
@@ -40,12 +40,12 @@ use crate::state::{Cx, GameState};
 use crate::trade_net::TradeNet;
 use crate::unit::TileUnits;
 
-literal!(guid_null: [u8; 16] = [0; 16]);
-string!(str_game_fourcc = b"GAME");
-string!(str_hist = b"HIST");
-string!(str_palv = b"PalV");
-string!(str_plgi = b"PLGI");
-string!(str_remark_group_not_found = b"Remark Group \"%s\" *** NOT FOUND ***\n");
+const guid_null: [u8; 16] = [0; 16];
+const str_game_fourcc: &[u8] = b"GAME";
+const str_hist: &[u8] = b"HIST";
+const str_palv: &[u8] = b"PalV";
+const str_plgi: &[u8] = b"PLGI";
+const str_remark_group_not_found: &[u8] = b"Remark Group \"%s\" *** NOT FOUND ***\n";
 
 /// A destructor that a static constructor of the game's gives atexit, by
 /// its function.
@@ -241,7 +241,7 @@ impl Plague {
 			..Plague::default()
 		};
 		p.io.vtable = vtable!(plague_vtable);
-		p.io.fourcc = record_code(str_plgi.get(), true);
+		p.io.fourcc = record_code(str_plgi, true);
 		plague_reset(&mut p, gs);
 		p
 	}
@@ -273,7 +273,7 @@ impl Game {
 		};
 		g.io.vtable = vtable!(game_base_vtable);
 		g.random.state = 0;
-		g.io.fourcc = record_code(str_game_fourcc.get(), true);
+		g.io.fourcc = record_code(str_game_fourcc, true);
 		g.ai_patrol = 1;
 		g.per_continent = None;
 		g.per_tech_1 = None;
@@ -351,7 +351,7 @@ impl Palace {
 		};
 		p.io.vtable = vtable!(palace_vtable);
 		p.levels_to_build = 0;
-		p.io.fourcc = record_code(str_palv.get(), true);
+		p.io.fourcc = record_code(str_palv, true);
 		set_block_at(&mut p.io, place, &palace_block);
 		p
 	}
@@ -391,7 +391,7 @@ impl History {
 		h.last = None;
 		h.turn_count = 0;
 		h.players = 0;
-		h.io.fourcc = record_code(str_hist.get(), true);
+		h.io.fourcc = record_code(str_hist, true);
 		h
 	}
 
@@ -527,7 +527,7 @@ pub fn print_group(
 	if index == count {
 		output_remark(
 			gs,
-			str_remark_group_not_found.get(),
+			str_remark_group_not_found,
 			&[Arg::Text(Some(group.get()))],
 		);
 		index = 0;
@@ -556,10 +556,7 @@ pub fn print_group(
 	);
 	// A truncated format returns -1, which puts the newline over the space.
 	let newline = end.wrapping_add(2).wrapping_add(written) as usize;
-	cstr::copy(
-		&mut line[newline..],
-		crate::source_literals::str_newline.get(),
-	);
+	cstr::copy(&mut line[newline..], crate::source_literals::str_newline);
 	let output = gs.remark_output;
 	output.call(until_nul(&line), level);
 	1
@@ -577,7 +574,7 @@ pub fn remark_groups_initialize(gs: &mut GameState) -> u32 {
 	let result = crate::state::game::print_main_remark(
 		gs,
 		1,
-		Some(civ3_base::literals::source::str_adding_remark_group.get()),
+		Some(civ3_base::literals::source::str_adding_remark_group),
 		&[Arg::Int(0), Arg::Text(Some(main))],
 	);
 	gs.remark_return_address = 0;
@@ -588,7 +585,7 @@ pub fn remark_groups_initialize(gs: &mut GameState) -> u32 {
 
 /// The saved game's GUID starts as GUID_NULL.
 pub fn save_guid_initialize(gs: &mut GameState) {
-	gs.save_guid = *guid_null.get();
+	gs.save_guid = guid_null;
 }
 
 // The game's lists by id, empty, each with its destructor.

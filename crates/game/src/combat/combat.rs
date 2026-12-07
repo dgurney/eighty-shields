@@ -193,7 +193,7 @@ fn set_attacker(gs: &mut GameState, a: UnitRef, direction: i32) {
 	let (x, y) = (gs.units[a].x, gs.units[a].y);
 	let f = &mut gs.scenario.fighter;
 	f.attack_direction = direction;
-	f.defence_direction = path_opposite.get()[direction as u32 as usize];
+	f.defence_direction = path_opposite[direction as u32 as usize];
 	f.attacker_x = x;
 	f.attacker_y = y;
 }

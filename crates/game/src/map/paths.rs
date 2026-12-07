@@ -23,15 +23,15 @@ use civ3_io::vfs::INSTALL;
 use crate::scenario::Scenario;
 use crate::state::Cx;
 
-civ3_base::string!(str_installation_error_civ3 = b"INSTALLATION_ERROR_CIV3");
-civ3_base::string!(str_loadnotfound = b"LOADNOTFOUND");
+const str_installation_error_civ3: &[u8] = b"INSTALLATION_ERROR_CIV3";
+const str_loadnotfound: &[u8] = b"LOADNOTFOUND";
 
 /// The game's buffers of paths: MAX_PATH bytes.
 const max_path: usize = 0x104;
 
 /// The error box's keys.
-const error_installation: &[u8] = str_installation_error_civ3.get();
-const error_not_found: &[u8] = str_loadnotfound.get();
+const error_installation: &[u8] = str_installation_error_civ3;
+const error_not_found: &[u8] = str_loadnotfound;
 const scenarios: &[u8] = b"Scenarios\\";
 /// Play the World's folder under the install root.
 const ptw_subfolder: &[u8] = b"\\civ3PTW";

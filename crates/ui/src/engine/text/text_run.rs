@@ -22,7 +22,7 @@ use crate::picker::Picker;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_links_limit = b"Maximum hypertext links exceeded!");
+	pub const str_links_limit: &[u8] = b"Maximum hypertext links exceeded!";
 }
 
 /// Tabs move the pen to the next multiple of this many pixels.
@@ -366,8 +366,8 @@ impl SurfaceTextRun for Surface {
 						next = 3;
 						if s.link_count as i32 > 0x28 {
 							civ3_window::dialog::message(
-								source_literals::str_links_limit.get(),
-								civ3_engine::source_literals::str_warning.get(),
+								source_literals::str_links_limit,
+								civ3_engine::source_literals::str_warning,
 								Buttons::Ok,
 								Icon::Information,
 							);

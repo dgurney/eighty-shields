@@ -21,7 +21,7 @@ use crate::source_literals::str_latest_scenario;
 use crate::state::{Cx, GameState};
 
 mod source_literals {
-	civ3_base::string!(pub str_fdt_prefs = b"FDTPrefs");
+	pub const str_fdt_prefs: &[u8] = b"FDTPrefs";
 }
 
 const none: u32 = 0xffff_ffff;
@@ -224,9 +224,9 @@ impl Scenario {
 			let file = if s.rules_file[0] != 0 {
 				s.rules_file.view().to_vec()
 			} else if s.rules_kind == 2 {
-				str_civ3f_bix.get().to_vec()
+				str_civ3f_bix.to_vec()
 			} else {
-				str_conquests_biq.get().to_vec()
+				str_conquests_biq.to_vec()
 			};
 			r = Scenario::load_sequence(cx, &file, &mask);
 			let s = &mut cx.gs.scenario;
@@ -259,7 +259,7 @@ impl Scenario {
 		if !chosen {
 			file = civ3_base::text::cstr::view(&cx.ui.scenario_screen_run(cx.gs, cx.es)).to_vec();
 			if !file.is_empty() {
-				prefs::write_string(cx.gs, str_latest_scenario.get(), &file);
+				prefs::write_string(cx.gs, str_latest_scenario, &file);
 				chosen = !file.is_empty();
 			}
 		}
@@ -384,9 +384,9 @@ impl RulesHeader {
 			return self.file.view();
 		}
 		if self.kind == 2 {
-			str_civ3f_bix.get()
+			str_civ3f_bix
 		} else {
-			str_conquests_biq.get()
+			str_conquests_biq
 		}
 	}
 }
@@ -412,7 +412,7 @@ pub fn set_script_path(cx: &mut Cx<'_>) {
 /// The dates' calendar from the preferences' FDTPrefs (0x005dee10): 0 but
 /// for its four numbers 3152, 7594, 3 and 9461, which give 1 to 4.
 pub fn read_calendar(cx: &mut Cx<'_>) {
-	let v = prefs::read_int(cx, source_literals::str_fdt_prefs.get(), 0, 0);
+	let v = prefs::read_int(cx, source_literals::str_fdt_prefs, 0, 0);
 	let calendar = match v {
 		0xc50 => 1,
 		0x1daa => 2,

@@ -439,7 +439,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		}
 		cx.gs.new_game.seed = 0;
 	}
-	if prefs::read_int(cx, str_grid_on.get(), 0, 0) != 0 {
+	if prefs::read_int(cx, str_grid_on, 0, 0) != 0 {
 		cx.ui.show_grid(cx.gs, cx.es);
 	}
 	let steps = (count

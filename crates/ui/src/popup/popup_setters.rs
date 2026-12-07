@@ -17,8 +17,8 @@ use crate::radio_list::RadioListState;
 use crate::state::UiCx;
 
 pub mod source_literals {
-	civ3_base::string!(pub str_ok = b"OK");
-	civ3_base::string!(pub str_cancel = b"Cancel");
+	pub const str_ok: &[u8] = b"OK";
+	pub const str_cancel: &[u8] = b"Cancel";
 }
 
 /// The popup's part of the window `id`.
@@ -421,8 +421,8 @@ pub fn popup_defaults_init(cx: &mut UiCx<'_>) -> u32 {
 	let font = cx.es.default_font;
 	cx.ui.popup_fonts[0] = font;
 	cx.ui.popup_button_fonts[0] = font;
-	popup_set_cancel_text(cx, Some(source_literals::str_cancel.get()));
-	popup_set_ok_text(cx, Some(source_literals::str_ok.get()));
+	popup_set_cancel_text(cx, Some(source_literals::str_cancel));
+	popup_set_ok_text(cx, Some(source_literals::str_ok));
 	0
 }
 

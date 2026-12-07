@@ -22,7 +22,7 @@ use crate::state::{Cx, GameState, find_city, scenario};
 use crate::victory_end::end;
 
 mod source_literals {
-	civ3_base::string!(pub str_retire_warning = b"RETIREWARNING");
+	pub const str_retire_warning: &[u8] = b"RETIREWARNING";
 }
 use source_literals::str_retire_warning;
 
@@ -104,7 +104,7 @@ fn label(cx: &Cx<'_>, offset: u32) -> Vec<u8> {
 /// answer: whether the player leaves the game.
 fn ask_game_over(cx: &mut Cx<'_>) -> bool {
 	let mut popup = Popup::new(cx, PopupKind::own);
-	set_text(cx, &mut popup, str_game_over_man.get(), 0);
+	set_text(cx, &mut popup, str_game_over_man, 0);
 	let over = popup.show(cx) == 0;
 	if over {
 		cx.gs.back_to_menu = 1;
@@ -116,13 +116,13 @@ fn ask_game_over(cx: &mut Cx<'_>) -> bool {
 }
 
 fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
-	set_text(cx, popup, str_diplo_victory_vote_results.get(), 0);
+	set_text(cx, popup, str_diplo_victory_vote_results, 0);
 	for p in 1..player_count {
 		if !in_game(cx.gs, p) {
 			continue;
 		}
 		cx.es.temp_str[0] = 0;
-		cx.es.temp_append(str_caret.get());
+		cx.es.temp_append(str_caret);
 		let name = Player::leader_name(cx, p);
 		cx.es.temp_append(&name);
 		cx.es.temp_append(str_space.get());
@@ -137,7 +137,7 @@ fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
 			let name = Player::leader_name(cx, choice);
 			cx.es.temp_append(&name);
 		}
-		cx.es.temp_append(str_period_spaces.get());
+		cx.es.temp_append(str_period_spaces);
 		let text = cx.es.temp_str.view().to_vec();
 		popup.add_text(cx, &text, false);
 	}
@@ -169,7 +169,7 @@ fn tell_no_winner(cx: &mut Cx<'_>, popup: &mut Popup) {
 	} else {
 		0
 	};
-	set_text(cx, popup, str_no_diplo_victory.get(), flags);
+	set_text(cx, popup, str_no_diplo_victory, flags);
 	popup.show(cx);
 }
 
@@ -567,7 +567,7 @@ impl Check {
 					accepted = false;
 				} else {
 					popup.open(cx);
-					set_text(cx, popup, str_diplo_victory_vote_option.get(), 0);
+					set_text(cx, popup, str_diplo_victory_vote_option, 0);
 					accepted = popup.show(cx) == 0;
 					popup.end(cx, PopupEnd::destroy);
 				}
@@ -621,7 +621,7 @@ impl Check {
 				continue;
 			}
 			cx.ui.popup_player_list(6);
-			set_text(cx, popup, str_diplo_victory_vote.get(), 0);
+			set_text(cx, popup, str_diplo_victory_vote, 0);
 			add_ballot(cx, popup, candidates);
 			let choice = popup.show(cx);
 			votes[p as usize] = choice;
@@ -656,7 +656,7 @@ impl Check {
 		} else {
 			0
 		};
-		set_text(cx, form, str_retire_warning.get(), flags);
+		set_text(cx, form, str_retire_warning, flags);
 		form.show(cx);
 		cx.gs.turn_limit_warned = 1;
 	}
@@ -899,7 +899,7 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 			continue;
 		}
 		cx.ui.popup_player_list(6);
-		set_text(cx, popup, str_diplo_victory_vote.get(), 0);
+		set_text(cx, popup, str_diplo_victory_vote, 0);
 		let candidates = cx.gs.game.un_candidates;
 		add_ballot(cx, popup, &candidates);
 		let before = cx.gs.game.un_votes[q as usize];

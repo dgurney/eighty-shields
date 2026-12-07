@@ -13,7 +13,7 @@ use crate::biq::records::resize_records;
 use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
 
-civ3_base::string!(str_good_name = b"Good Name");
+const str_good_name: &[u8] = b"Good Name";
 
 #[derive(Fields, Clone, Default, PartialEq)]
 pub struct Resource {
@@ -53,7 +53,7 @@ impl Resource {
 	pub fn new() -> Self {
 		let mut r = Self::default();
 		r.unread = 0;
-		r.name.assign_padded(str_good_name.get());
+		r.name.assign_padded(str_good_name);
 		r.civilopedia_entry.assign_padded(b"");
 		r.r#type = 0;
 		r.appearance_ratio = 0;

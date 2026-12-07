@@ -8,7 +8,6 @@
 
 use civ3_base::crt::strings::{same_ignoring_case, starts_ignoring_case};
 use civ3_base::literals::source::str_space;
-use civ3_base::string;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 
 use crate::biq::building::Building;
@@ -28,13 +27,13 @@ use crate::tile::MapBuilding;
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
-string!(str_istanbul = b"Istanbul");
-string!(str_mingapulco = b"Mingapulco");
-string!(str_neo = b"Neo-");
-string!(str_not_constantinople = b"Not Constantinople");
-string!(str_tenochtitlan = b"Tenochtitlan");
-string!(str_tokyo = b"Tokyo");
-string!(str_toomanycities = b"TOOMANYCITIES");
+const str_istanbul: &[u8] = b"Istanbul";
+const str_mingapulco: &[u8] = b"Mingapulco";
+const str_neo: &[u8] = b"Neo-";
+const str_not_constantinople: &[u8] = b"Not Constantinople";
+const str_tenochtitlan: &[u8] = b"Tenochtitlan";
+const str_tokyo: &[u8] = b"Tokyo";
+const str_toomanycities: &[u8] = b"TOOMANYCITIES";
 
 const none: u32 = 0xFFFF_FFFF;
 // The cities a game holds at most (C3X's ADDR_CITY_LIM_CMP_IN_CREATE_CITY).
@@ -194,7 +193,7 @@ fn found_city(
 		} else {
 			0
 		};
-		popup.text(cx, str_toomanycities.get(), -1, None, network);
+		popup.text(cx, str_toomanycities, -1, None, network);
 		popup.show(cx);
 		return None;
 	};
@@ -378,8 +377,8 @@ impl Player {
 				// name, but for a name that starts with it.
 				if round & 1 != 0 {
 					cx.es.temp_str.data_mut()[0] = 0;
-					if cx.es.language == 0 && same_ignoring_case(&listed, str_tokyo.get()) {
-						cx.es.temp_str.append(str_neo.get());
+					if cx.es.language == 0 && same_ignoring_case(&listed, str_tokyo) {
+						cx.es.temp_str.append(str_neo);
 					} else {
 						let first = label(cx);
 						if !starts_ignoring_case(&first, &listed, first.len() as u32) {
@@ -391,12 +390,12 @@ impl Player {
 				cx.es.temp_str.append(&listed);
 				if round == 1 {
 					if cx.es.language == 0 {
-						if same_ignoring_case(&listed, str_istanbul.get()) {
+						if same_ignoring_case(&listed, str_istanbul) {
 							cx.es.temp_str.data_mut()[0] = 0;
-							cx.es.temp_str.append(str_not_constantinople.get());
-						} else if same_ignoring_case(&listed, str_tenochtitlan.get()) {
+							cx.es.temp_str.append(str_not_constantinople);
+						} else if same_ignoring_case(&listed, str_tenochtitlan) {
 							cx.es.temp_str.data_mut()[0] = 0;
-							cx.es.temp_str.append(str_mingapulco.get());
+							cx.es.temp_str.append(str_mingapulco);
 						}
 					}
 				} else if round > 1 {

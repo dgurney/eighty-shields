@@ -29,8 +29,8 @@ use crate::state::UiCx;
 use crate::text_field::TextField;
 use crate::windows::Held;
 
-civ3_base::string!(str_espionage_parts2 = b"art\\Espionage\\x_espionage parts2.pcx");
-civ3_base::string!(str_mp_setup_background = b"art\\Multiplayer\\x_setup background.pcx");
+const str_espionage_parts2: &[u8] = b"art\\Espionage\\x_espionage parts2.pcx";
+const str_mp_setup_background: &[u8] = b"art\\Multiplayer\\x_setup background.pcx";
 
 /// A choice added to a picker of the screen.
 fn add(cx: &mut UiCx<'_>, picker: PickerRef, text: &[u8], id: i32) {
@@ -102,7 +102,7 @@ impl MpSession {
 	/// into a surface where the original's frame has it.
 	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Surface::new(cx);
-		read_art(cx, &mut surface, str_mp_setup_background.get(), 2);
+		read_art(cx, &mut surface, str_mp_setup_background, 2);
 		let (mut width, mut height) = (0, 0);
 		if let Some(jgl) = surface.jgl_surface {
 			height = cx.es.jgl_state.surfaces[jgl].get_height() as i32;
@@ -122,7 +122,7 @@ impl MpSession {
 		};
 		cut(cx, &surface, background, 0, 0, width, height);
 		surface.release_surface(cx.es);
-		read_art(cx, &mut surface, str_lobby_buttons.get(), 2);
+		read_art(cx, &mut surface, str_lobby_buttons, 2);
 		let cut_at = |cx: &mut UiCx<'_>, sprite: Held<_>, x: i32, y: i32| {
 			cut(cx, &surface, sprite, x, y, 0x18, 0x17);
 		};
@@ -134,10 +134,10 @@ impl MpSession {
 		cut_at(cx, sprites_25898[2], 0x19, 0xd4);
 		cut_at(cx, sprites_2591c[0], 0, 0xbc);
 		surface.release_surface(cx.es);
-		read_art(cx, &mut surface, str_espionage_parts2.get(), 2);
+		read_art(cx, &mut surface, str_espionage_parts2, 2);
 		cut(cx, &surface, sprites_2591c[2], 0, 0, 0x18, 0x17);
 		cut(cx, &surface, sprites_2591c[1], 0, 0x19, 0x18, 0x17);
-		read_art(cx, &mut surface, str_civilopedia_description_box.get(), 1);
+		read_art(cx, &mut surface, str_civilopedia_description_box, 1);
 		for (k, sprite) in limits.into_iter().enumerate() {
 			copy_cut(cx, &mut surface, sprite, 1 + 0x67 * k as i32, 1, 0x66, 0x11);
 		}
@@ -323,7 +323,7 @@ impl MpSession {
 	pub fn fill_players(cx: &mut UiCx<'_>, id: WindowId, unused: i32) {
 		// Whether the name fits the field with the ellipsis after it.
 		let fits = |cx: &mut UiCx<'_>| {
-			let room = 0xfb - text_width(cx, id, str_ellipsis.get());
+			let room = 0xfb - text_width(cx, id, str_ellipsis);
 			let text = session(cx, id).text;
 			text_width(cx, id, text.view()) <= room
 		};
@@ -357,7 +357,7 @@ impl MpSession {
 								}
 							}
 						}
-						session(cx, id).text.append(str_ellipsis.get());
+						session(cx, id).text.append(str_ellipsis);
 					}
 				} else {
 					let text = label(cx, 0xa8);
@@ -450,7 +450,7 @@ impl MpSession {
 		// colours that the original picks after asking jgl (IsRGB565).
 		let field = session(cx, id).chat_field.id;
 		TextField::create(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
-		TextField::set_text(cx, field, Some(&mut str_none.get().to_vec()));
+		TextField::set_text(cx, field, Some(&mut str_none.to_vec()));
 		TextField::set_limit(cx, field, 0x104);
 		let f = cx.ui.windows.part_mut::<TextField>(field);
 		f.background = 0x80007fdb_u32 as i32;
@@ -560,7 +560,7 @@ impl MpSession {
 			let forget = |cx: &mut UiCx<'_>| {
 				let net = &mut cx.ui.net;
 				net.mp_join_name.data_mut()[0] = 0;
-				net.mp_join_connect.append(str_none.get());
+				net.mp_join_connect.append(str_none);
 				net.mp_join_direct = 0;
 				net.mp_join_pending = 0;
 				session(cx, id).session_joining = 0;
@@ -577,7 +577,7 @@ impl MpSession {
 					cx,
 					popup,
 					&script,
-					str_mp_connect_failed.get(),
+					str_mp_connect_failed,
 					-1,
 					None,
 					0,
@@ -734,7 +734,7 @@ impl MpSession {
 		}
 		let net = &mut cx.ui.net;
 		net.mp_join_name.data_mut()[0] = 0;
-		net.mp_join_connect.append(str_none.get());
+		net.mp_join_connect.append(str_none);
 		net.mp_join_direct = 0;
 		net.mp_join_pending = 0;
 		let result = session(cx, id).result;

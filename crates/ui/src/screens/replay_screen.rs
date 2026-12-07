@@ -36,9 +36,9 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	civ3_base::string!(pub str_replay_background = b"art\\Replay\\replay_background.pcx");
-	civ3_base::string!(pub str_replay_nav = b"art\\Replay\\replay_nav.pcx");
-	civ3_base::string!(pub str_replay_progressbar = b"art\\Replay\\replay_progressbar.pcx");
+	pub const str_replay_background: &[u8] = b"art\\Replay\\replay_background.pcx";
+	pub const str_replay_nav: &[u8] = b"art\\Replay\\replay_nav.pcx";
+	pub const str_replay_progressbar: &[u8] = b"art\\Replay\\replay_progressbar.pcx";
 }
 use source_literals::*;
 
@@ -204,13 +204,13 @@ impl B {
 		let cut = |cx: &mut UiCx<'_>, surface: &Surface, sprite, x, y, w, h| {
 			cut_from(cx, sprite, surface, x, y, w, h, 1, 1);
 		};
-		read(cx, &mut surface, str_replay_background.get());
+		read(cx, &mut surface, str_replay_background);
 		let background = screen(cx, id).background.0;
 		cut(cx, &surface, background, 0, 0, 0x400, 0x300);
 		surface.release_surface(cx.es);
 		// The buttons' pictures: each button's column of the file, its
 		// states a row each, 0x1e apart.
-		read(cx, &mut surface, str_replay_nav.get());
+		read(cx, &mut surface, str_replay_nav);
 		let buttons = screen(cx, id).buttons.map(|b| b.0);
 		let mut y = 1;
 		let mut row = 0;
@@ -264,7 +264,7 @@ impl B {
 			row += 1;
 		}
 		// The progress bar's, the whole of its file.
-		read(cx, &mut surface, str_replay_progressbar.get());
+		read(cx, &mut surface, str_replay_progressbar);
 		let (mut width, mut height) = (0, 0);
 		if let Some(image) = surface.jgl_surface {
 			height = cx.es.jgl_state.surfaces[image].get_height() as i32;
@@ -344,7 +344,7 @@ impl B {
 		let b = screen(cx, id).locate.id;
 		CheckBoxState::reset_control(cx, b);
 		list_part_set_bounds(cx, b, 0x217, 0x1b6, 0x10, 0x10, 0);
-		CheckBoxState::set_text(cx, b, Some(str_none.get()), 0, 1);
+		CheckBoxState::set_text(cx, b, Some(str_none), 0, 1);
 		dispatch::attach_to(cx, b, Some(id), 0x217, 0x1b6, 0x1000120);
 		dispatch::open(cx, b, 0);
 		CheckBoxState::set_checked(cx, b, 1);

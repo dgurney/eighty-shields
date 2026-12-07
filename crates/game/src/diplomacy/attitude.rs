@@ -1,7 +1,6 @@
 //! AI attitude, mood, race affinity, demand responses, and war-target
 //! selection.
 
-use civ3_base::literal;
 use civ3_base::literals::source::{float_1, float_half};
 use civ3_base::x86::{divide_error, ftol};
 
@@ -12,9 +11,9 @@ use crate::player::Player;
 use crate::state::game::{player_in_game, player_is_human};
 use crate::state::{GameState, find_unit, scenario};
 
-literal!(flavor_cubic: f32 = f32::from_bits(0x3706_37bd));
-literal!(flavor_linear: f32 = f32::from_bits(0x3ca3_d70a));
-literal!(flavor_square: f32 = f32::from_bits(0x39d1_b717));
+const flavor_cubic: f32 = f32::from_bits(0x3706_37bd);
+const flavor_linear: f32 = f32::from_bits(0x3ca3_d70a);
+const flavor_square: f32 = f32::from_bits(0x39d1_b717);
 
 // The relations' fields (Player::Relation) that these read by name.
 const r_deals_broken: u32 = Player::deals_broken;
@@ -474,21 +473,21 @@ impl Player {
 pub fn by_affinity(gs: &mut GameState, affinity: i32, value: i32, toward: bool) -> i32 {
 	let f = f64::from(value) as f32;
 	let portion = f64::from(gs.flavor_relation_portion.get());
-	let unscaled = (f64::from(*float_1.get()) - portion) * f64::from(f);
+	let unscaled = (f64::from(float_1) - portion) * f64::from(f);
 	// High affinities weigh more where `toward` and the value's sign agree.
 	let high = toward == (value > 0);
 	let way = gs.flavor_relation_type;
 	let mut scaled;
 	if (linear..=cubic).contains(&way) {
 		let mut power = affinity;
-		let mut factor = *flavor_linear.get();
+		let mut factor = flavor_linear;
 		if way >= square {
 			power *= affinity;
-			factor = *flavor_square.get();
+			factor = flavor_square;
 		}
 		if way == cubic {
 			power *= affinity;
-			factor = *flavor_cubic.get();
+			factor = flavor_cubic;
 		}
 		let t = (if high { power } else { affinity_whole - power }) * value;
 		scaled = f64::from(t) * f64::from(factor);
@@ -508,7 +507,7 @@ pub fn by_affinity(gs: &mut GameState, affinity: i32, value: i32, toward: bool) 
 			if k == 2 {
 				scaled += scaled;
 			} else if k == 0 {
-				scaled *= f64::from(*float_half.get());
+				scaled *= f64::from(float_half);
 			}
 		}
 	}

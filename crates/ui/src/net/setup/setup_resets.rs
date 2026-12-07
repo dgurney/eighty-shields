@@ -62,7 +62,7 @@ pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
 		s.difficulty = 2;
 	}
 	s.version_major = *version_major.get();
-	s.version_minor = *version_minor.get();
+	s.version_minor = version_minor;
 	s.version_letter = *version_letter.get();
 	s.time_limit = 0;
 	s.victory_points = 50000;
@@ -72,7 +72,7 @@ pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
 	s.victory = [1, 20000, 100000, 0x42, 0x42, 10, 10, 5, 100, 0x19, 1000];
 	s.gold_for_capture = 0;
 	s.aggression = 2;
-	s.rules_file.assign(str_conquests_biq.get());
+	s.rules_file.assign(str_conquests_biq);
 	if fresh {
 		s.machine_count = 0;
 		s.session_address.chars[0] = 0;

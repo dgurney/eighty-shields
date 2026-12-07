@@ -93,9 +93,9 @@ fn button_text(cx: &mut UiCx<'_>, id: WindowId, ok: bool) {
 		cx.ui.popup_cancel_label.clone()
 	};
 	let builtin = if ok {
-		source_literals::str_ok.get()
+		source_literals::str_ok
 	} else {
-		source_literals::str_cancel.get()
+		source_literals::str_cancel
 	};
 	let p = popup(cx, id);
 	let text = if ok {

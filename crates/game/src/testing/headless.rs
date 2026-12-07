@@ -75,7 +75,7 @@ mod screen;
 pub use screen::Animator;
 
 mod source_literals {
-	civ3_base::string!(pub str_explosion_palette = b"Art\\ExplosionPalette.pcx");
+	pub const str_explosion_palette: &[u8] = b"Art\\ExplosionPalette.pcx";
 }
 
 pub struct Headless {
@@ -1426,7 +1426,7 @@ impl Interface for Headless {
 		gs.scenario.explosion_palette = None;
 		let path = {
 			let mut cx = Cx { gs, es, ui: self };
-			Scenario::resolve(&mut cx, source_literals::str_explosion_palette.get(), true).to_vec()
+			Scenario::resolve(&mut cx, source_literals::str_explosion_palette, true).to_vec()
 		};
 		let mut tables = None;
 		shade_tables_make(&mut Statics(es), &mut tables, &path);

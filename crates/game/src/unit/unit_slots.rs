@@ -17,10 +17,10 @@ use crate::state::{Cx, GameState, find_unit, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::literal!(pub double_1_1: f64 = f64::from_bits(0x3ff1_9999_9999_999a));
-	civ3_base::literal!(pub double_1_2: f64 = f64::from_bits(0x3ff3_3333_3333_3333));
-	civ3_base::literal!(pub double_1_25: f64 = f64::from_bits(0x3ff4_0000_0000_0000));
-	civ3_base::literal!(pub double_1_5: f64 = f64::from_bits(0x3ff8_0000_0000_0000));
+	pub const double_1_1: f64 = f64::from_bits(0x3ff1_9999_9999_999a);
+	pub const double_1_2: f64 = f64::from_bits(0x3ff3_3333_3333_3333);
+	pub const double_1_25: f64 = f64::from_bits(0x3ff4_0000_0000_0000);
+	pub const double_1_5: f64 = f64::from_bits(0x3ff8_0000_0000_0000);
 }
 
 /// The special actions of a telepad and of a teleport (C3X's telepad
@@ -135,16 +135,16 @@ impl Unit {
 			v = ftol(f64::from(base) * factor + f64::from(v));
 		};
 		if actions & 0x1002_0000 != 0 {
-			add(t.attack, *source_literals::double_1_2.get());
+			add(t.attack, source_literals::double_1_2);
 		}
 		if actions & 0x1004_0000 != 0 {
-			add(t.attack, *source_literals::double_1_5.get());
+			add(t.attack, source_literals::double_1_5);
 		}
 		if actions & 0x1001_0000 != 0 {
-			add(t.attack, *source_literals::double_1_25.get());
+			add(t.attack, source_literals::double_1_25);
 		}
 		if actions & teleports != 0 {
-			add(defence, *source_literals::double_1_1.get());
+			add(defence, source_literals::double_1_1);
 		}
 		if actions & telepad != 0 {
 			v += 3;

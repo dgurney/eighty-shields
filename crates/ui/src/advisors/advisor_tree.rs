@@ -66,18 +66,19 @@ mod source_literals {
 		out
 	}
 
-	civ3_base::literal!(pub str_art_non_required: [u8; 260] = padded(b"art\\Advisors\\non_required.pcx"));
-	civ3_base::literal!(pub str_art_non_required_shadow: [u8; 260] = padded(b"art\\Advisors\\non_required_shadow.pcx"));
-	civ3_base::literal!(pub str_art_science_nav: [u8; 260] = padded(b"art\\tech chooser\\scienceNAV.pcx"));
-	civ3_base::literal!(pub str_art_tech_boxes: [u8; 260] = padded(b"art\\Advisors\\techboxes.pcx"));
-	civ3_base::string!(pub str_tech_already_learned = b"TECH_ALREADY_LEARNED");
-	civ3_base::string!(pub str_tech_already_learned_stealing = b"TECH_ALREADY_LEARNED_STEALING");
-	civ3_base::string!(pub str_tech_button_labels = b"TECH_BUTTON_LABELS");
-	civ3_base::string!(pub str_tech_debug_player = b"%d:<%s> ");
-	civ3_base::string!(pub str_tech_has_not_learned = b"TECH_HAS_NOT_LEARNED");
-	civ3_base::string!(pub str_tech_must_select_for_research = b"TECH_MUST_SELECT_FOR_RESEARCH");
-	civ3_base::string!(pub str_tech_must_select_for_stealing = b"TECH_MUST_SELECT_FOR_STEALING");
-	civ3_base::string!(pub str_tech_theft_confirmation = b"TECH_THEFT_CONFIRMATION");
+	pub const str_art_non_required: [u8; 260] = padded(b"art\\Advisors\\non_required.pcx");
+	pub const str_art_non_required_shadow: [u8; 260] =
+		padded(b"art\\Advisors\\non_required_shadow.pcx");
+	pub const str_art_science_nav: [u8; 260] = padded(b"art\\tech chooser\\scienceNAV.pcx");
+	pub const str_art_tech_boxes: [u8; 260] = padded(b"art\\Advisors\\techboxes.pcx");
+	pub const str_tech_already_learned: &[u8] = b"TECH_ALREADY_LEARNED";
+	pub const str_tech_already_learned_stealing: &[u8] = b"TECH_ALREADY_LEARNED_STEALING";
+	pub const str_tech_button_labels: &[u8] = b"TECH_BUTTON_LABELS";
+	pub const str_tech_debug_player: &[u8] = b"%d:<%s> ";
+	pub const str_tech_has_not_learned: &[u8] = b"TECH_HAS_NOT_LEARNED";
+	pub const str_tech_must_select_for_research: &[u8] = b"TECH_MUST_SELECT_FOR_RESEARCH";
+	pub const str_tech_must_select_for_stealing: &[u8] = b"TECH_MUST_SELECT_FOR_STEALING";
+	pub const str_tech_theft_confirmation: &[u8] = b"TECH_THEFT_CONFIRMATION";
 }
 use source_literals::*;
 
@@ -308,7 +309,7 @@ impl TechTree {
 		};
 		let nav = tree(cx, id).nav_sprites.map(|sprite| sprite.0);
 		let boxes = tree(cx, id).boxes.map(|sprite| sprite.0);
-		if let Some(path) = changed_path(cx, id, cstr::view(str_art_science_nav.get()), 0) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_science_nav), 0) {
 			read(cx, &mut surface, &path);
 			for k in 0..3 {
 				cut(cx, &surface, nav[k], 1, 1 + k as u32 * 0x22, 0x80, 0x21, 1);
@@ -317,7 +318,7 @@ impl TechTree {
 			cut(cx, &surface, nav[4], 0x2e, 0x67, 0x2c, 9, 1);
 			surface.release_surface(cx.es);
 		}
-		if let Some(path) = changed_path(cx, id, cstr::view(str_art_tech_boxes.get()), 1) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_tech_boxes), 1) {
 			read(cx, &mut surface, &path);
 			// Four eras, of four kinds of box, each in four states.
 			for era in 0..4u32 {
@@ -332,12 +333,12 @@ impl TechTree {
 			}
 			surface.release_surface(cx.es);
 		}
-		if let Some(path) = changed_path(cx, id, cstr::view(str_art_non_required.get()), 2) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_non_required), 2) {
 			read(cx, &mut surface, &path);
 			cut(cx, &surface, nav[5], 1, 1, 0x1a, 0x1a, 0);
 			surface.release_surface(cx.es);
 		}
-		if let Some(path) = changed_path(cx, id, cstr::view(str_art_non_required_shadow.get()), 3) {
+		if let Some(path) = changed_path(cx, id, cstr::view(&str_art_non_required_shadow), 3) {
 			read(cx, &mut surface, &path);
 			let (w, h) = match surface.jgl_surface {
 				Some(jgl) => {
@@ -395,7 +396,7 @@ impl TechTree {
 		if tree(cx, id).icons.is_some() {
 			// Each tech's icon, from the file its PediaIcons entry names.
 			for k in 0..cx.gs.scenario.tech_count {
-				let list = Art::resolve(cx, str_pedia_icons.get());
+				let list = Art::resolve(cx, str_pedia_icons);
 				let entry = scenario::tech(cx.gs, k).civilopedia;
 				if !text_open(cx.es, Some(&list), Some(entry.view())) {
 					let line = line_or_empty(text_read_line(cx.es));
@@ -404,12 +405,12 @@ impl TechTree {
 					let icon = tech_icon(cx, id, k);
 					cut_from(cx, icon, &surface, 0, 0, 0x20, 0x20, 1, 1);
 				} else {
-					let file = Art::resolve(cx, str_pedia_icons.get());
+					let file = Art::resolve(cx, str_pedia_icons);
 					text_param_string(cx.es, 0, &file, -1, -1);
 					text_param_string(cx.es, 1, entry.view(), -1, -1);
 					crate::popup::error_message::error_message(
 						cx,
-						str_pedia_icons_missing_entry.get(),
+						str_pedia_icons_missing_entry,
 						1,
 					);
 				}
@@ -426,7 +427,7 @@ impl TechTree {
 		let mut reader = TextReader::new();
 		if let Some(path) = changed_path(cx, id, tech_labels_file.get(), 4) {
 			reader.init(0x104);
-			reader.open(cx.es, Some(&path), Some(str_tech_button_labels.get()));
+			reader.open(cx.es, Some(&path), Some(str_tech_button_labels));
 			for k in 0..4 {
 				let line = line_or_empty(reader.read_line());
 				let label = &mut tree_mut(cx, id).labels[k];
@@ -511,7 +512,7 @@ impl TechTree {
 				let era = player(cx.gs, me as u32).era as u32;
 				let researcher = Scenario::researcher_name(&mut cx.rules(), era).to_vec();
 				text_param_string(cx.es, 1, &researcher, -1, -1);
-				str_tech_must_select_for_research.get()
+				str_tech_must_select_for_research
 			} else {
 				leader_title_param(cx, 0, thief);
 				// The spy's target city (`advisor_city`), or empty if gone.
@@ -522,7 +523,7 @@ impl TechTree {
 					.map(|city| city.name)
 					.unwrap_or_default();
 				text_param_string(cx.es, 1, name.view(), -1, -1);
-				str_tech_must_select_for_stealing.get()
+				str_tech_must_select_for_stealing
 			};
 			let script = cx.ui.script_path;
 			Popup::form_set_text(cx, popup, script.view(), key, -1, None, flags, None);
@@ -679,7 +680,7 @@ impl TechTree {
 					let race = player(cx.gs, p as u32).race;
 					let noun = scenario::civilization(cx.gs, race).get_noun(cx.es).to_vec();
 					let entry = sprintf(
-						str_tech_debug_player.get(),
+						str_tech_debug_player,
 						&[Arg::Int(p as u32), Arg::Text(Some(&noun))],
 					);
 					text.append_truncated(&entry);
@@ -835,7 +836,7 @@ impl TechTree {
 			if has(cx) {
 				let me = shown(cx, id);
 				leader_title_param(cx, 0, me);
-				refuse(cx, str_tech_already_learned.get(), true);
+				refuse(cx, str_tech_already_learned, true);
 				return;
 			}
 			if tree(cx, id).era as i32 > player(cx.gs, shown(cx, id) as u32).era {
@@ -863,7 +864,7 @@ impl TechTree {
 			let known = has(cx);
 			leader_title_param(cx, 0, thief_at as i32);
 			if known {
-				refuse(cx, str_tech_already_learned_stealing.get(), false);
+				refuse(cx, str_tech_already_learned_stealing, false);
 				return;
 			}
 			let victim = shown(cx, id);
@@ -871,7 +872,7 @@ impl TechTree {
 			text_param_string(cx.es, 1, &title, -1, -1);
 			let name = Player::leader_name(&mut cx.rules(), victim);
 			text_param_string(cx.es, 2, &name, -1, -1);
-			refuse(cx, str_tech_has_not_learned.get(), false);
+			refuse(cx, str_tech_has_not_learned, false);
 			return;
 		}
 		// The theft's confirmation, a popup of the frame.
@@ -887,7 +888,7 @@ impl TechTree {
 			cx,
 			ask,
 			script.view(),
-			str_tech_theft_confirmation.get(),
+			str_tech_theft_confirmation,
 			-1,
 			None,
 			0x40,
@@ -1043,7 +1044,7 @@ impl TechTree {
 				TechTree::describe(cx, id, hit);
 				play_sound_effect(&mut cx.rules(), 0xf);
 				if feedback_on(cx.es) != 0 {
-					feedback_play(str_mouseoverleftright.get());
+					feedback_play(str_mouseoverleftright);
 				}
 				mark(cx, hit, 1);
 			}

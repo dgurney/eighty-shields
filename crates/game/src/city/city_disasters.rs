@@ -3,7 +3,6 @@
 //! player's popup of it; and the meltdown of a nuclear plant in disorder.
 
 use civ3_base::literals::source::str_meltdown;
-use civ3_base::string;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
@@ -18,9 +17,9 @@ use crate::player::player_names::leader_title;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, player, scenario};
 
-string!(str_summary_disease = b"SUMMARY_DISEASE");
-string!(str_verbose_disease_terrain = b"VERBOSE_DISEASE_TERRAIN");
-string!(str_verbose_disease_unknown = b"VERBOSE_DISEASE_UNKNOWN");
+const str_summary_disease: &[u8] = b"SUMMARY_DISEASE";
+const str_verbose_disease_terrain: &[u8] = b"VERBOSE_DISEASE_TERRAIN";
+const str_verbose_disease_unknown: &[u8] = b"VERBOSE_DISEASE_UNKNOWN";
 
 const none: u32 = 0xFFFF_FFFF;
 // The players' flag that the screen's player has seen the disease's popup,
@@ -92,7 +91,7 @@ impl City {
 			let c = &cx.gs.cities[city];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
 			cx.ui
-				.map_message(cx.gs, cx.es, x, y, str_summary_disease.get(), 1);
+				.map_message(cx.gs, cx.es, x, y, str_summary_disease, 1);
 		};
 		let told =
 			|cx: &Cx<'_>| player(cx.gs, cx.ui.screen_player() as u32).flags & disease_told != 0;
@@ -234,14 +233,14 @@ impl City {
 			text(cx, 3, &name);
 		};
 		let key = match cx.gs.cities[city].disease_kind {
-			0 => Some(str_verbose_disease_unknown.get()),
+			0 => Some(str_verbose_disease_unknown),
 			1 => {
 				terrain_text(cx, jungle);
-				Some(str_verbose_disease_terrain.get())
+				Some(str_verbose_disease_terrain)
 			}
 			2 => {
 				terrain_text(cx, if terrain == -1 { flood_plain } else { terrain });
-				Some(str_verbose_disease_terrain.get())
+				Some(str_verbose_disease_terrain)
 			}
 			3 => {
 				if terrain != -1 {
@@ -251,7 +250,7 @@ impl City {
 					let label = label.to_vec();
 					text(cx, 3, &label);
 				}
-				Some(str_verbose_disease_terrain.get())
+				Some(str_verbose_disease_terrain)
 			}
 			_ => None,
 		};
@@ -335,7 +334,7 @@ impl City {
 		let mut popup = Popup::new(cx, PopupKind::own);
 		let name = city_name(cx.gs, city);
 		text(cx, 0, &name);
-		popup.text(cx, str_meltdown.get(), -1, None, 0);
+		popup.text(cx, str_meltdown, -1, None, 0);
 		if popup.show(cx) as u32 == 1 {
 			cx.gs.zoom_to_city = 1;
 		}

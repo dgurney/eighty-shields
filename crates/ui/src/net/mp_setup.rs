@@ -117,40 +117,6 @@ impl MpSetup {
 	pub const size: u32 = 0x390;
 }
 
-/// A member that `spill_text` lays a text over: a field's bytes, or padding
-/// that nothing reads, which it passes over without writing.
-pub enum Spill<'a> {
-	Bytes(&'a mut [u8]),
-	Skip(usize),
-}
-
-/// strcpy of `text` into the first of `fields` that runs past it: its bytes
-/// and NUL laid over the fields in order, the members that follow the
-/// first in its layout. A text past the last field ends the game.
-pub fn spill_text(text: &[u8], fields: &mut [Spill<'_>]) {
-	let mut at = 0usize;
-	for field in fields.iter_mut() {
-		match field {
-			Spill::Skip(bytes) => at = (at + *bytes).min(text.len() + 1),
-			Spill::Bytes(to) => {
-				for byte in to.iter_mut() {
-					if at > text.len() {
-						break;
-					}
-					*byte = text.get(at).copied().unwrap_or(0);
-					at += 1;
-				}
-			}
-		}
-	}
-	if at <= text.len() {
-		civ3_core::log::fatal(format_args!(
-			"{} bytes of text past the fields after it",
-			text.len() + 1 - at
-		));
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -186,20 +152,5 @@ mod tests {
 				"{path}"
 			);
 		}
-	}
-
-	#[test]
-	fn a_text_spills_into_the_fields_after_it() {
-		let (mut a, mut b) = ([0xffu8; 4], [0xffu8; 4]);
-		spill_text(b"abcdef", &mut [Spill::Bytes(&mut a), Spill::Bytes(&mut b)]);
-		assert_eq!(&a, b"abcd");
-		assert_eq!(&b, b"ef\0\xff");
-		let (mut a, mut b) = ([0xffu8; 2], [0xffu8; 4]);
-		spill_text(
-			b"abcd",
-			&mut [Spill::Bytes(&mut a), Spill::Skip(1), Spill::Bytes(&mut b)],
-		);
-		assert_eq!(&a, b"ab");
-		assert_eq!(&b, b"d\0\xff\xff");
 	}
 }

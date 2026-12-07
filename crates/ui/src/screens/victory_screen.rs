@@ -37,36 +37,32 @@ use crate::state::UiCx;
 use crate::windows::Held;
 
 mod source_literals {
-	civ3_base::string!(pub str_angry_ = b"ANGRY_");
-	civ3_base::string!(pub str_happy_ = b"HAPPY_");
-	civ3_base::string!(pub str_hurtn_ = b"HURTN_");
-	civ3_base::string!(pub str_ilove_ = b"ILOVE_");
-	civ3_base::string!(pub str_lhurt_ = b"LHURT_");
-	civ3_base::string!(pub str_lkiss_ = b"LKISS_");
-	civ3_base::string!(pub str_loved_ = b"LOVED_");
-	civ3_base::string!(pub str_shapp_ = b"SHAPP_");
-	civ3_base::string!(pub str_skiss_ = b"SKISS_");
-	civ3_base::string!(pub str_textbubble_bot = b"Art\\VictoryScreen\\textbubble_bot.pcx");
-	civ3_base::string!(pub str_textbubble_mid = b"Art\\VictoryScreen\\textbubble_mid.pcx");
-	civ3_base::string!(pub str_textbubble_top = b"Art\\VictoryScreen\\textbubble_top.pcx");
-	civ3_base::literal!(pub victory_screen_leader_x: [i32; 80] = [
-		409, 281, 449, 614, 218, 371, 528, 681, 409, 281, 449, 614,
-		218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681,
-		409, 281, 449, 614, 218, 371, 528, 681, 409, 281, 449, 614,
-		218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681,
-		409, 450, 222, 678, 128, 765, 222, 678, 409, 450, 222, 678,
-		128, 765, 222, 678, 409, 450, 222, 678, 128, 765, 222, 678,
-		409, 281, 449, 614, 218, 371, 528, 681
-	]);
-	civ3_base::literal!(pub victory_screen_leader_y: [i32; 80] = [
-		67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367, 367,
-		541, 541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541,
-		67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367, 367,
-		541, 541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541,
-		302, 57, 141, 141, 355, 355, 562, 562, 302, 57, 141, 141,
-		355, 355, 562, 562, 302, 57, 141, 141, 355, 355, 562, 562,
-		67, 367, 367, 367, 541, 541, 541, 541
-	]);
+	pub const str_angry_: &[u8] = b"ANGRY_";
+	pub const str_happy_: &[u8] = b"HAPPY_";
+	pub const str_hurtn_: &[u8] = b"HURTN_";
+	pub const str_ilove_: &[u8] = b"ILOVE_";
+	pub const str_lhurt_: &[u8] = b"LHURT_";
+	pub const str_lkiss_: &[u8] = b"LKISS_";
+	pub const str_loved_: &[u8] = b"LOVED_";
+	pub const str_shapp_: &[u8] = b"SHAPP_";
+	pub const str_skiss_: &[u8] = b"SKISS_";
+	pub const str_textbubble_bot: &[u8] = b"Art\\VictoryScreen\\textbubble_bot.pcx";
+	pub const str_textbubble_mid: &[u8] = b"Art\\VictoryScreen\\textbubble_mid.pcx";
+	pub const str_textbubble_top: &[u8] = b"Art\\VictoryScreen\\textbubble_top.pcx";
+	pub const victory_screen_leader_x: [i32; 80] = [
+		409, 281, 449, 614, 218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681, 409, 281,
+		449, 614, 218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681, 409, 281, 449, 614,
+		218, 371, 528, 681, 409, 281, 449, 614, 218, 371, 528, 681, 409, 450, 222, 678, 128, 765,
+		222, 678, 409, 450, 222, 678, 128, 765, 222, 678, 409, 450, 222, 678, 128, 765, 222, 678,
+		409, 281, 449, 614, 218, 371, 528, 681,
+	];
+	pub const victory_screen_leader_y: [i32; 80] = [
+		67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367,
+		367, 541, 541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541, 67, 367, 367, 367, 541,
+		541, 541, 541, 67, 367, 367, 367, 541, 541, 541, 541, 302, 57, 141, 141, 355, 355, 562,
+		562, 302, 57, 141, 141, 355, 355, 562, 562, 302, 57, 141, 141, 355, 355, 562, 562, 67, 367,
+		367, 367, 541, 541, 541, 541,
+	];
 }
 use source_literals::*;
 
@@ -124,26 +120,26 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut VictoryScreen {
 fn mood_key(kind: i32, shown_player: bool, alive: bool, allied: bool) -> &'static [u8] {
 	if shown_player {
 		if allied {
-			return str_happy_.get();
+			return str_happy_;
 		}
 		return match kind {
-			VictoryScreen::culture | VictoryScreen::diplomatic => str_lkiss_.get(),
-			VictoryScreen::retirement | VictoryScreen::defeat => str_lhurt_.get(),
-			_ => str_happy_.get(),
+			VictoryScreen::culture | VictoryScreen::diplomatic => str_lkiss_,
+			VictoryScreen::retirement | VictoryScreen::defeat => str_lhurt_,
+			_ => str_happy_,
 		};
 	}
 	if !alive {
-		return str_hurtn_.get();
+		return str_hurtn_;
 	}
 	if allied {
-		return str_skiss_.get();
+		return str_skiss_;
 	}
 	match kind {
-		VictoryScreen::conquest => str_hurtn_.get(),
-		VictoryScreen::culture => str_ilove_.get(),
-		VictoryScreen::diplomatic => str_skiss_.get(),
-		VictoryScreen::retirement | VictoryScreen::defeat => str_shapp_.get(),
-		_ => str_angry_.get(),
+		VictoryScreen::conquest => str_hurtn_,
+		VictoryScreen::culture => str_ilove_,
+		VictoryScreen::diplomatic => str_skiss_,
+		VictoryScreen::retirement | VictoryScreen::defeat => str_shapp_,
+		_ => str_angry_,
 	}
 }
 
@@ -160,11 +156,11 @@ fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
 }
 
 fn leader_x(kind: i32, slot: u32) -> i32 {
-	victory_screen_leader_x.get()[(slot + kind as u32 * VictoryScreen::leader_slots) as usize]
+	victory_screen_leader_x[(slot + kind as u32 * VictoryScreen::leader_slots) as usize]
 }
 
 fn leader_y(kind: i32, slot: u32) -> i32 {
-	victory_screen_leader_y.get()[(slot + kind as u32 * VictoryScreen::leader_slots) as usize]
+	victory_screen_leader_y[(slot + kind as u32 * VictoryScreen::leader_slots) as usize]
 }
 
 fn draw_at(cx: &mut UiCx<'_>, id: WindowId, sprite: Held<Sprite>, x: i32, y: i32) {
@@ -537,12 +533,12 @@ impl VictoryScreen {
 		// its error, which ends the game. A line past the file's end is
 		// empty, where the original resolves the null line and faults.
 		let entry_of = |cx: &mut UiCx<'_>, reader: &mut TextReader| -> Option<Vec<u8>> {
-			let icons = resolve(cx, str_pedia_icons.get());
+			let icons = resolve(cx, str_pedia_icons);
 			let key = cx.es.temp_str.view().to_vec();
 			if !reader.open(cx.es, Some(&icons), Some(&key)) {
 				return Some(line_or_empty(reader.read_line()));
 			}
-			let icons = resolve(cx, str_pedia_icons.get());
+			let icons = resolve(cx, str_pedia_icons);
 			text_param_string(
 				cx.es,
 				0,
@@ -557,7 +553,7 @@ impl VictoryScreen {
 				default_text_parameter,
 				default_text_parameter,
 			);
-			error_message(cx, str_pedia_icons_missing_entry.get(), 1);
+			error_message(cx, str_pedia_icons_missing_entry, 1);
 			None
 		};
 		let s = screen(cx, id);
@@ -574,9 +570,9 @@ impl VictoryScreen {
 			victory_screen_pictures[kind as usize].get(),
 			picture,
 		);
-		load(cx, surface, str_textbubble_top.get(), top);
-		load(cx, surface, str_textbubble_bot.get(), bottom);
-		load(cx, surface, str_textbubble_mid.get(), middle);
+		load(cx, surface, str_textbubble_top, top);
+		load(cx, surface, str_textbubble_bot, bottom);
+		load(cx, surface, str_textbubble_mid, middle);
 		let s = screen_mut(cx, id);
 		s.leaders = [-1; 8];
 		s.leader_count = 0;
@@ -634,7 +630,7 @@ impl VictoryScreen {
 		if screen(cx, id).kind == VictoryScreen::culture {
 			// The winner's civilization's icon, keyed, over the leaders.
 			cx.es.temp_str.data_mut()[0] = 0;
-			cx.es.temp_str.append(str_loved_.get());
+			cx.es.temp_str.append(str_loved_);
 			let winner = screen(cx, id).winner;
 			let race = cx.gs.players[winner as usize].race;
 			let civilopedia = civilopedia_of(cx, race);

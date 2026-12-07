@@ -35,7 +35,7 @@ impl Holders for FontHolders<'_> {
 }
 
 mod source_literals {
-	civ3_base::string!(pub font_default_name = b"Times New Roman");
+	pub const font_default_name: &[u8] = b"Times New Roman";
 }
 
 impl DrawingFont {
@@ -364,7 +364,7 @@ pub fn fonts_initialize(es: &mut EngineState, font: Option<DrawingFontRef>) -> u
 	}
 	es.default_font = Some(font);
 	if es.fonts[font].jgl_font.is_none() {
-		return DrawingFont::create(es, font, source_literals::font_default_name.get(), 12, 0);
+		return DrawingFont::create(es, font, source_literals::font_default_name, 12, 0);
 	}
 	0
 }

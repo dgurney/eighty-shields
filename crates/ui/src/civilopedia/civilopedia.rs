@@ -29,7 +29,7 @@ use crate::image_strings;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-civ3_base::literal!(civilopedia_bars: [&[u8]; 17] = [
+const civilopedia_bars: [&[u8]; 17] = [
 	b"art\\Civilopedia\\bar-red.pcx",
 	b"art\\Civilopedia\\bar-orange.pcx",
 	b"art\\Civilopedia\\bar-orange.pcx",
@@ -47,12 +47,12 @@ civ3_base::literal!(civilopedia_bars: [&[u8]; 17] = [
 	b"art\\Civilopedia\\bar-orange.pcx",
 	b"art\\Civilopedia\\bar-red.pcx",
 	b"art\\Civilopedia\\bar-red.pcx",
-]);
-civ3_base::string!(str_civilopedia_advances = b"art\\civilopedia\\advances.pcx");
-civ3_base::string!(str_civilopedia_arrows = b"art\\civilopedia\\civilo_Up_Next_Back_ARROWS.pcx");
-civ3_base::string!(str_civilopedia_fwdback_arrows = b"art\\civilopedia\\fwdbackarrows.pcx");
-civ3_base::string!(str_game_concepts_keys = b"GAME_CONCEPTS_KEYS");
-civ3_base::string!(str_the = b"THE ");
+];
+const str_civilopedia_advances: &[u8] = b"art\\civilopedia\\advances.pcx";
+const str_civilopedia_arrows: &[u8] = b"art\\civilopedia\\civilo_Up_Next_Back_ARROWS.pcx";
+const str_civilopedia_fwdback_arrows: &[u8] = b"art\\civilopedia\\fwdbackarrows.pcx";
+const str_game_concepts_keys: &[u8] = b"GAME_CONCEPTS_KEYS";
+const str_the: &[u8] = b"THE ";
 
 /// The backgrounds of the form's eight looks (civilopedia_backgrounds, a
 /// table of the image that no code writes).
@@ -124,7 +124,7 @@ fn drop_article(name: &mut Vec<u8>) {
 	for b in name.iter_mut().take_while(|b| **b != 0) {
 		b.make_ascii_uppercase();
 	}
-	let the = str_the.get();
+	let the = str_the;
 	if name.starts_with(the) {
 		name.drain(..the.len());
 	}
@@ -405,13 +405,13 @@ impl Civilopedia {
 		);
 		// The bars of the 17 sections, each its colour's picture.
 		for k in 0..17 {
-			read(cx, &mut surface, civilopedia_bars.get()[k]);
+			read(cx, &mut surface, civilopedia_bars[k]);
 			let bar = form(cx, id).bars[k].0;
 			whole(cx, &mut surface, bar);
 		}
 		// The arrows forward and back, three each (normal, lit and pressed
 		// [guess]).
-		read(cx, &mut surface, str_civilopedia_fwdback_arrows.get());
+		read(cx, &mut surface, str_civilopedia_fwdback_arrows);
 		let (mut x, mut k) = (0x35, 0);
 		while x < 0x95 {
 			let (backward, forward) = {
@@ -423,7 +423,7 @@ impl Civilopedia {
 			x += 0x20;
 			k += 1;
 		}
-		read(cx, &mut surface, str_civilopedia_description_box.get());
+		read(cx, &mut surface, str_civilopedia_description_box);
 		let (mut x, mut k) = (1, 0);
 		while x < 0x136 {
 			let more = form(cx, id).more_pictures[k].0;
@@ -432,14 +432,14 @@ impl Civilopedia {
 			k += 1;
 		}
 		// The advances' eight boxes, two in a row.
-		read(cx, &mut surface, str_civilopedia_advances.get());
+		read(cx, &mut surface, str_civilopedia_advances);
 		for k in 0..8 {
 			let sprite = form(cx, id).advance_boxes[k as usize].0;
 			let x = if k & 1 != 0 { 0x87 } else { 1 };
 			cut(cx, &mut surface, sprite, x, k / 2 * 0xcb + 1, 0x85, 0xca);
 		}
 		// The up, next and back arrows.
-		read(cx, &mut surface, str_civilopedia_arrows.get());
+		read(cx, &mut surface, str_civilopedia_arrows);
 		let (mut x, mut up, mut k) = (0x11, 1, 0);
 		while x < 0x71 {
 			let (back, next, up_arrow) = {
@@ -576,7 +576,7 @@ impl Civilopedia {
 		// The game concepts' keys (GAME_CONCEPTS_KEYS), up to an empty line or
 		// one of '#', a list of the heap's copies.
 		let mut keys: Vec<Vec<u8>> = Vec::new();
-		if !reader.open(cx.es, Some(&texts_at), Some(str_game_concepts_keys.get())) {
+		if !reader.open(cx.es, Some(&texts_at), Some(str_game_concepts_keys)) {
 			loop {
 				let line = read_line(reader);
 				let first = line.first().copied().unwrap_or(0);
@@ -698,8 +698,8 @@ impl Civilopedia {
 		// the scenario's file has not its section; the keys freed.
 		for key in keys {
 			let mut failed = reader.open(cx.es, Some(&texts_at), Some(&key));
-			if failed && !same_ignoring_case(&texts_at, str_civilopedia_file.get()) {
-				failed = reader.open(cx.es, Some(str_civilopedia_file.get()), Some(&key));
+			if failed && !same_ignoring_case(&texts_at, str_civilopedia_file) {
+				failed = reader.open(cx.es, Some(str_civilopedia_file), Some(&key));
 			}
 			let line = if failed {
 				Vec::new()

@@ -1,6 +1,4 @@
 pub mod campaign_screen;
-#[cfg(test)]
-mod cpp_checks;
 pub mod credits;
 pub mod end_screens;
 pub mod era_splash;
@@ -25,6 +23,8 @@ pub mod replay_screen_draw;
 mod save_tests;
 pub mod scenario_list;
 pub mod scenario_screen;
+#[cfg(test)]
+mod screen_checks;
 pub mod screen_classes;
 pub mod screen_fit;
 pub mod screen_statics;

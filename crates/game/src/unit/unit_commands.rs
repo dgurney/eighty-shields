@@ -30,9 +30,9 @@ use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_city, find_unit, player, scenario};
 use crate::unit::{Unit, UnitRef, units};
 
-civ3_base::string!(str_select_assassin = b"SELECT_ASSASSIN");
-civ3_base::string!(str_select_telepad = b"SELECT_TELEPAD");
-civ3_base::string!(str_they_took_flag = b"THEY_TOOK_FLAG");
+const str_select_assassin: &[u8] = b"SELECT_ASSASSIN";
+const str_select_telepad: &[u8] = b"SELECT_TELEPAD";
+const str_they_took_flag: &[u8] = b"THEY_TOOK_FLAG";
 
 const no_type: i32 = -1;
 const M32: u32 = 0xFFFF_FFFF;
@@ -706,7 +706,7 @@ impl Unit {
 				} else {
 					0
 				};
-				form.text(cx, str_they_took_flag.get(), M32 as i32, None, flag);
+				form.text(cx, str_they_took_flag, M32 as i32, None, flag);
 				form.show(cx);
 				form.release(cx);
 			}
@@ -921,13 +921,7 @@ impl Unit {
 		let owner = cx.gs.units[u].owner;
 		let at_screen = |cx: &Cx<'_>| cx.ui.screen_player() == owner;
 		if ask && at_screen(cx) {
-			popup.text(
-				cx,
-				str_select_telepad.get(),
-				M32 as i32,
-				None,
-				Popup::cancel,
-			);
+			popup.text(cx, str_select_telepad, M32 as i32, None, Popup::cancel);
 		}
 		if let Some(city) = city_at(cx.gs, x, y)
 			&& City::can_teleport(cx.gs, city, u)
@@ -1144,7 +1138,7 @@ impl Unit {
 		}
 		let popup = !is_multiplayer(cx.gs) && ask && cx.ui.screen_player() == cx.gs.units[u].owner;
 		if popup {
-			chooser.text(cx, str_select_assassin.get(), M32 as i32, None, 0);
+			chooser.text(cx, str_select_assassin, M32 as i32, None, 0);
 		}
 		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return done(cx, chooser, false);

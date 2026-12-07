@@ -17,7 +17,7 @@
 //! bytes, head first, which the node owns until the poll takes it.
 
 use civ3_base::raw::store;
-use civ3_base::{Fields, Handle, fourcc, string, vtable};
+use civ3_base::{Fields, Handle, fourcc, vtable};
 
 use crate::engine::dataio::DataIOBase;
 use crate::list_classes::NodeStore;
@@ -66,7 +66,7 @@ impl NetQueue {
 	pub const count_size: u32 = 4;
 }
 
-string!(str_net_queue_bad_count = b"FNetQueue::readData  bad itotalnodes count...\n");
+const str_net_queue_bad_count: &[u8] = b"FNetQueue::readData  bad itotalnodes count...\n";
 
 /// What net_queue_add leaves in eax on each of its paths: the new message
 /// (`message`), the new node where the queue was empty, the old first node
@@ -427,7 +427,7 @@ impl NetQueue {
 			self.head = Some(node);
 			self.cursor = Some(node);
 			let Some(message) = message_at(at, size) else {
-				civ3_core::process::debug_output(str_net_queue_bad_count.get());
+				civ3_core::process::debug_output(str_net_queue_bad_count);
 				return at;
 			};
 			at += size;
@@ -441,7 +441,7 @@ impl NetQueue {
 			self.nodes[cursor].next = Some(node);
 			self.cursor = Some(node);
 			let Some(message) = message_at(at, size) else {
-				civ3_core::process::debug_output(str_net_queue_bad_count.get());
+				civ3_core::process::debug_output(str_net_queue_bad_count);
 				return at;
 			};
 			self.nodes[node].message = Some(message);

@@ -37,15 +37,15 @@ use crate::screens::scenario_list::{
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::literal!(pub rule_bits: [i32; 12] = [
-		64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 131072, 262144
-	]);
-	civ3_base::string!(pub str_by = b" X ");
-	civ3_base::string!(pub str_file_icons = b"Art\\file.pcx");
-	civ3_base::string!(pub str_scenario_background = b"Art\\Scenario Mgmt\\x_Scenario Mgmt Back.pcx");
-	civ3_base::string!(pub str_scenario_pane = b"Art\\Scenario Mgmt\\SCENARIO POP UP.PCX");
-	civ3_base::string!(pub str_scenario_window_labels = b"SCENARIO_WINDOW_LABELS");
-	civ3_base::literal!(pub victory_condition_bits: [i32; 6] = [1, 2, 4, 8, 16, 65536]);
+	pub const rule_bits: [i32; 12] = [
+		64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 131072, 262144,
+	];
+	pub const str_by: &[u8] = b" X ";
+	pub const str_file_icons: &[u8] = b"Art\\file.pcx";
+	pub const str_scenario_background: &[u8] = b"Art\\Scenario Mgmt\\x_Scenario Mgmt Back.pcx";
+	pub const str_scenario_pane: &[u8] = b"Art\\Scenario Mgmt\\SCENARIO POP UP.PCX";
+	pub const str_scenario_window_labels: &[u8] = b"SCENARIO_WINDOW_LABELS";
+	pub const victory_condition_bits: [i32; 6] = [1, 2, 4, 8, 16, 65536];
 }
 
 /// A label's line, from 0x958: its tooltips (0, 1), the prompts without and
@@ -166,7 +166,7 @@ impl ScenarioScreen {
 		if !reader.open(
 			cx.es,
 			Some(&file),
-			Some(source_literals::str_scenario_window_labels.get()),
+			Some(source_literals::str_scenario_window_labels),
 		) {
 			for k in 0..11 {
 				let label = &mut cx.ui.windows.part_mut::<ScenarioScreen>(id).labels[k];
@@ -196,16 +196,12 @@ impl ScenarioScreen {
 			let path = resolve(cx, name);
 			surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 		};
-		read(
-			cx,
-			&mut surface,
-			source_literals::str_scenario_background.get(),
-		);
+		read(cx, &mut surface, source_literals::str_scenario_background);
 		let (w, h) = jgl_size(cx, &surface);
 		let background = cx.ui.scenario_background;
 		cut(cx, background, &surface, 0, 0, w, h);
 		surface.release_surface(cx.es);
-		read(cx, &mut surface, source_literals::str_scenario_pane.get());
+		read(cx, &mut surface, source_literals::str_scenario_pane);
 		let ui = &*cx.ui;
 		let pane = [
 			(ui.scenario_pane_top_left, 0xfb, 1),
@@ -226,7 +222,7 @@ impl ScenarioScreen {
 			surface.copy_area(calls.es(), Some(m), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
 		});
 		surface.release_surface(cx.es);
-		read(cx, &mut surface, source_literals::str_file_icons.get());
+		read(cx, &mut surface, source_literals::str_file_icons);
 		let (bic, bix, file) = (
 			cx.ui.scenario_icon_bic,
 			cx.ui.scenario_icon_bix,
@@ -393,7 +389,7 @@ impl ScenarioScreen {
 			rules(
 				cx,
 				at,
-				source_literals::victory_condition_bits.get(),
+				&source_literals::victory_condition_bits,
 				0x89c,
 				0x8b4,
 				0x1eb,
@@ -405,14 +401,7 @@ impl ScenarioScreen {
 			draw_at(cx, at, &text, 0x2e7, 0x15d);
 		} else {
 			font(cx, at, 0xe, 0, black);
-			rules(
-				cx,
-				at,
-				source_literals::rule_bits.get(),
-				0x8b4,
-				0x8e4,
-				0x2dc,
-			);
+			rules(cx, at, &source_literals::rule_bits, 0x8b4, 0x8e4, 0x2dc);
 		}
 		let (previewed, preview) = {
 			let s = cx.ui.windows.part::<ScenarioScreen>(id);
@@ -450,7 +439,7 @@ impl ScenarioScreen {
 		let mut t = label(cx, id, 5);
 		t.extend_from_slice(civ3_base::literals::source::str_space.get());
 		t.extend_from_slice(&itoa(cx.gs.scenario.map.width));
-		t.extend_from_slice(source_literals::str_by.get());
+		t.extend_from_slice(source_literals::str_by);
 		t.extend_from_slice(&itoa(cx.gs.scenario.map.height));
 		cx.es.temp_str.assign(&t);
 		let t = cx.es.temp_str.view().to_vec();

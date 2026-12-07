@@ -3,7 +3,6 @@
 //! log's lines, the files, and the countdown.
 
 use civ3_base::literals::source::{version_major, version_minor};
-use civ3_base::string;
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::leader::Leader;
 use civ3_game::game::{Game, clamp_int};
@@ -30,8 +29,8 @@ use crate::net::transfers::file_bytes;
 use crate::popup::Popup;
 use crate::state::UiCx;
 
-string!(str_close_window_received = b"Close Window Received\n");
-string!(str_load_tournament_error = b"LOAD_TOURNAMENT_ERROR");
+const str_close_window_received: &[u8] = b"Close Window Received\n";
+const str_load_tournament_error: &[u8] = b"LOAD_TOURNAMENT_ERROR";
 
 fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
 	cx.ui.windows.part::<MpSession>(id)
@@ -182,7 +181,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 						cx,
 						popup,
 						&script,
-						str_load_tournament_error.get(),
+						str_load_tournament_error,
 						-1,
 						None,
 						0,
@@ -223,7 +222,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 	cx.ui.net.mp_setup = input.clone();
 	MpSession::make_speed_picker(cx, id);
 	session_mut(cx, id).redraw = 1;
-	if input.version_major == *version_major.get() && input.version_minor == *version_minor.get() {
+	if input.version_major == *version_major.get() && input.version_minor == version_minor {
 		return;
 	}
 	// Another version: this machine leaves.
@@ -244,7 +243,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 /// The countdown started by the host, on a machine that is shown and does
 /// not host.
 fn countdown(cx: &mut UiCx<'_>, id: WindowId) {
-	civ3_core::process::debug_output(str_close_window_received.get());
+	civ3_core::process::debug_output(str_close_window_received);
 	close_popup(cx);
 	if crate::engine::form::Window::shown(cx, id) == 0 || local_slot(cx) == 1 {
 		return;

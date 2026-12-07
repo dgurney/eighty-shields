@@ -139,8 +139,8 @@ pub fn civilopedia_entry_read_text(
 	skip_first: bool,
 ) -> (Option<Vec<Vec<u8>>>, Option<i32>) {
 	let mut failed = reader.open(cx.es, Some(path), Some(key));
-	if failed && !same_ignoring_case(path, str_civilopedia_file.get()) {
-		failed = reader.open(cx.es, Some(str_civilopedia_file.get()), Some(key));
+	if failed && !same_ignoring_case(path, str_civilopedia_file) {
+		failed = reader.open(cx.es, Some(str_civilopedia_file), Some(key));
 	}
 	if failed {
 		return (None, None);

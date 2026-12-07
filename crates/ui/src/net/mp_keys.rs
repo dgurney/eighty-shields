@@ -5,7 +5,6 @@
 //! keys (the chat, the pause, the save and the run of the orders).
 
 use civ3_base::literals::source as literals;
-use civ3_base::string;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::regions::WindowId;
 use civ3_game::net::message::{MessageKind, to_host};
@@ -29,7 +28,7 @@ use crate::popup::{GamePopup, Popup};
 use crate::screen_statics::RightClickMenu;
 use crate::state::UiCx;
 
-string!(str_mp_dialog = b"MP_DIALOG");
+const str_mp_dialog: &[u8] = b"MP_DIALOG";
 
 /// The keys' bits of Shift and Ctrl, which mp_key_down's callers or in.
 const shift_bit: u32 = 0x10000;
@@ -737,7 +736,7 @@ pub fn chat(cx: &mut UiCx<'_>) {
 		cx,
 		popup,
 		&script,
-		str_mp_dialog.get(),
+		str_mp_dialog,
 		line_limit,
 		None,
 		0x44,
@@ -828,7 +827,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			cx,
 			form,
 			&script,
-			literals::str_no_units_to_upgrade_all.get(),
+			literals::str_no_units_to_upgrade_all,
 			-1,
 			None,
 			not_now,
@@ -844,7 +843,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			cx,
 			form,
 			&script,
-			literals::str_no_gold_to_upgrade_all.get(),
+			literals::str_no_gold_to_upgrade_all,
 			-1,
 			None,
 			not_now,
@@ -861,7 +860,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			cx,
 			popup,
 			&script,
-			literals::str_upgrade_all.get(),
+			literals::str_upgrade_all,
 			-1,
 			None,
 			0,

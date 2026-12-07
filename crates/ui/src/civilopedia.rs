@@ -10,6 +10,8 @@
 
 pub mod civilopedia;
 pub mod civilopedia_buildings;
+#[cfg(test)]
+mod civilopedia_checks;
 pub mod civilopedia_classes;
 pub mod civilopedia_entry;
 pub mod civilopedia_form;
@@ -21,8 +23,6 @@ pub mod civilopedia_terrains;
 pub mod civilopedia_units;
 pub mod civilopedia_worker_jobs;
 pub mod entry_classes;
-#[cfg(test)]
-mod tests_cpp;
 
 use civ3_base::{Fields, FixedString, Handle, Vtable};
 use civ3_engine::drawing::DrawingFontRef;

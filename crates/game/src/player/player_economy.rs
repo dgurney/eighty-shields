@@ -5,7 +5,6 @@
 //! The treasury is two fields whose sum is the gold, split anew at each
 //! change by timeGetTime, which the original calls at each split.
 
-use civ3_base::string;
 use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -17,7 +16,7 @@ use crate::player::Player;
 use crate::state::{Cx, GameState, find_city, game, player, scenario};
 use crate::unit::Unit;
 
-string!(str_nosupport = b"NOSUPPORT");
+const str_nosupport: &[u8] = b"NOSUPPORT";
 
 const none: u32 = 0xFFFF_FFFF;
 // The splits of the treasury: of a positive treasury, by its own size, of
@@ -481,7 +480,7 @@ fn pay_unit_maintenance(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 				} else {
 					0
 				};
-				popup.text(cx, str_nosupport.get(), -1, None, flag);
+				popup.text(cx, str_nosupport, -1, None, flag);
 				popup.show(cx);
 			}
 			if is_multiplayer(cx.gs) {

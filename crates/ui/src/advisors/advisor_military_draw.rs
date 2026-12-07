@@ -84,7 +84,7 @@ fn text_of_player(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
 	let name = Player::civ_formal_name(&mut cx.rules(), p);
 	text_add(cx, &name);
 	text_add(cx, str_space.get());
-	text_add(cx, str_hyphen.get());
+	text_add(cx, str_hyphen);
 	text_add(cx, str_space.get());
 	let government = player(cx.gs, p as u32).government;
 	let name = scenario::government(cx.gs, government).name.view().to_vec();

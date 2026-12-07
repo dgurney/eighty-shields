@@ -33,8 +33,8 @@ use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::pcx::SurfaceClass;
 
 mod source_literals {
-	civ3_base::string!(pub str_campaign_background = b"art\\Advisors\\CampRecBG.pcx");
-	civ3_base::string!(pub str_campaign_buttons = b"art\\interface\\campRec.pcx");
+	pub const str_campaign_background: &[u8] = b"art\\Advisors\\CampRecBG.pcx";
+	pub const str_campaign_buttons: &[u8] = b"art\\interface\\campRec.pcx";
 }
 use source_literals::*;
 
@@ -227,7 +227,7 @@ impl CampaignScreen {
 		CampaignRecord::read_file(&mut cx.rules());
 		let (width, height) = (screen_width(cx), screen_height(cx));
 		surface.init(cx, width as u32, height as u32, 0, 1, 0, 0);
-		let path = Art::resolve(cx, str_campaign_background.get());
+		let path = Art::resolve(cx, str_campaign_background);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
 		// The background's sprite of the whole picture, by its image's size
 		// (the surface's +4, an object of jgl's, whose vtable gives it).
@@ -272,7 +272,7 @@ impl CampaignScreen {
 			images(cx, hall, sprites);
 			let tip = label(cx, 1);
 			Button::set_tooltip(cx, hall, Some(&tip));
-			let path = Art::resolve(cx, str_campaign_buttons.get());
+			let path = Art::resolve(cx, str_campaign_buttons);
 			surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 			let next_images = screen(cx, id).next_images.map(|sprite| sprite.0);
 			for (k, &sprite) in next_images.iter().enumerate() {

@@ -38,8 +38,8 @@ use crate::radio_list::{RadioList, RadioListChoice, RadioListState};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_era_splash_prefix = b"ERA_SPLASH_");
-	civ3_base::string!(pub str_tech_new_era = b"TECH_NEW_ERA");
+	pub const str_era_splash_prefix: &[u8] = b"ERA_SPLASH_";
+	pub const str_tech_new_era: &[u8] = b"TECH_NEW_ERA";
 }
 use source_literals::*;
 
@@ -226,14 +226,14 @@ impl EraSplash {
 
 		let key_of = |cx: &UiCx<'_>, name: &mut FixedString<0x104>, k: i32| {
 			name.data_mut()[0] = 0;
-			name.assign(str_era_splash_prefix.get());
+			name.assign(str_era_splash_prefix);
 			let entry = civ3_game::state::scenario::record(&cx.gs.scenario.eras, k)
 				.civilopedia_entry
 				.view()
 				.to_vec();
 			name.append(&entry);
 		};
-		let icons = |cx: &mut UiCx<'_>| Art::resolve(cx, str_pedia_icons.get());
+		let icons = |cx: &mut UiCx<'_>| Art::resolve(cx, str_pedia_icons);
 		let read_name = |name: &mut FixedString<0x104>, reader: &mut TextReader| {
 			name.data_mut()[0] = 0;
 			let line = line_or_empty(reader.read_line());
@@ -248,7 +248,7 @@ impl EraSplash {
 			let icons_path = icons(cx);
 			text_param_string(cx.es, 0, &icons_path, -1, -1);
 			text_param_string(cx.es, 1, name.view(), -1, -1);
-			error_message(cx, str_pedia_icons_missing_entry.get(), 1);
+			error_message(cx, str_pedia_icons_missing_entry, 1);
 		} else {
 			read_name(&mut name, &mut reader);
 			first_path.assign_capped(name.data(), 0x104);
@@ -292,7 +292,7 @@ impl EraSplash {
 		let era_name = Scenario::researcher_name(&mut cx.rules(), own_era as u32).to_vec();
 		text_param_string(cx.es, 1, &era_name, -1, -1);
 		cx.es.temp_str.data_mut()[0] = 0;
-		cx.es.temp_str.assign(str_tech_new_era.get());
+		cx.es.temp_str.assign(str_tech_new_era);
 		let r = cx.es.rand.rand() as i32 % 2;
 		write_decimal(number.data_mut(), (r & 0xffff) + 1);
 		cx.es.temp_str.append(number.view());

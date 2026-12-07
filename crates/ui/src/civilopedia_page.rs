@@ -27,9 +27,9 @@ use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::state::UiCx;
 
-civ3_base::string!(pub str_label_number = b"%s: %d");
-civ3_base::string!(pub str_label_link = b"%s: $LINK<%s=%d>");
-civ3_base::string!(pub str_links_limit = b"Maximum hypertext links exceeded!");
+pub const str_label_number: &[u8] = b"%s: %d";
+pub const str_label_link: &[u8] = b"%s: $LINK<%s=%d>";
+pub const str_links_limit: &[u8] = b"Maximum hypertext links exceeded!";
 
 pub const black: u32 = 0x80000000;
 pub const blue: u32 = 0x8000001f;
@@ -312,7 +312,7 @@ impl Page {
 		cx.es.temp_str.chars[0] = 0;
 		let name = label(cx, label_offset);
 		let text = sprintf(
-			str_label_number.get(),
+			str_label_number,
 			&[Arg::Text(name.as_deref()), Arg::Int(v as u32)],
 		);
 		cx.es.temp_str.assign(&text);
@@ -323,7 +323,7 @@ impl Page {
 		let name = label(cx, label_offset);
 		let entry_name = entry(cx, place).name.view().to_vec();
 		let text = sprintf(
-			str_label_link.get(),
+			str_label_link,
 			&[
 				Arg::Text(name.as_deref()),
 				Arg::Text(Some(&entry_name)),
@@ -355,8 +355,8 @@ impl Page {
 		let count = self.own_surface(cx).link_count;
 		if count as i32 > 0x28 {
 			civ3_window::dialog::message(
-				str_links_limit.get(),
-				civ3_engine::source_literals::str_warning.get(),
+				str_links_limit,
+				civ3_engine::source_literals::str_warning,
 				civ3_window::dialog::Buttons::Ok,
 				civ3_window::dialog::Icon::Information,
 			);

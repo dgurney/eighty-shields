@@ -50,20 +50,18 @@ use crate::state::{EngineCalls, InterfaceState, UiCx};
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	civ3_base::literal!(pub interface_box_layout: [i32; 49] = [
-		-5, 0, 294, 276, 2, 2, 0, 5, 0, 281, 131, 0,
-		2, 0, 0, -50, 440, 64, 1, 2, 0, -25, 0, 64,
-		440, 2, 1, 0, 0, 100, 300, 300, 0, 0, 0, 0,
-		12, 470, 224, 2, 0, 0, 0, 0, 284, 121, 0, 0,
-		1111490560
-	]);
-	civ3_base::string!(pub str_captive = b"!!!");
-	civ3_base::string!(pub str_dashes = b" -- ");
-	civ3_base::string!(pub str_dot_space = b". ");
-	civ3_base::string!(pub str_ellipsis_close_paren = b"...)");
-	civ3_base::string!(pub str_ellipsis_colon = b"...: ");
-	civ3_base::string!(pub str_menu_main = b"MENU_Main");
-	civ3_base::string!(pub str_space_open_paren = b" (");
+	pub const interface_box_layout: [i32; 49] = [
+		-5, 0, 294, 276, 2, 2, 0, 5, 0, 281, 131, 0, 2, 0, 0, -50, 440, 64, 1, 2, 0, -25, 0, 64,
+		440, 2, 1, 0, 0, 100, 300, 300, 0, 0, 0, 0, 12, 470, 224, 2, 0, 0, 0, 0, 284, 121, 0, 0,
+		1111490560,
+	];
+	pub const str_captive: &[u8] = b"!!!";
+	pub const str_dashes: &[u8] = b" -- ";
+	pub const str_dot_space: &[u8] = b". ";
+	pub const str_ellipsis_close_paren: &[u8] = b"...)";
+	pub const str_ellipsis_colon: &[u8] = b"...: ";
+	pub const str_menu_main: &[u8] = b"MENU_Main";
+	pub const str_space_open_paren: &[u8] = b" (";
 }
 
 /// The commands that a network game's button issues as it does outside
@@ -264,7 +262,7 @@ fn clear_panel(cx: &mut UiCx<'_>, id: WindowId) {
 	let mut rect = as_rect(&panel_box(cx, id));
 	Form::fill_area(cx, id, &mut rect, colour);
 	let mode = gui(cx, id).units_control as u32;
-	let layout = source_literals::interface_box_layout.get();
+	let layout = &source_literals::interface_box_layout;
 	if gui(cx, id).open != 0 || layout[(7 * (1 + mode) + 6) as usize] as u8 != 0 {
 		MainGui::set_up_command_buttons(cx, id);
 	}
@@ -378,7 +376,7 @@ impl MainGui {
 			}
 			8 => {
 				let civilopedia = cx.ui.civilopedia.id;
-				Civilopedia::open_entry(cx, civilopedia, source_literals::str_menu_main.get(), 1);
+				Civilopedia::open_entry(cx, civilopedia, source_literals::str_menu_main, 1);
 			}
 			9 => {
 				// The advisors, modal; a key they ended with is posted to the
@@ -1205,10 +1203,10 @@ impl MainGui {
 		let name = |cx: &mut UiCx<'_>, k: i32, player: i32, name_end: i32| {
 			temp_clear(cx);
 			temp_number(cx, k);
-			temp_append(cx, source_literals::str_dot_space.get());
+			temp_append(cx, source_literals::str_dot_space);
 			let leader = Player::leader_name(&mut cx.rules(), player);
 			temp_append(cx, &leader);
-			temp_append(cx, source_literals::str_space_open_paren.get());
+			temp_append(cx, source_literals::str_space_open_paren);
 			let noun = Player::civ_noun(&mut cx.rules(), player);
 			temp_append(cx, &noun);
 			temp_append(cx, literals::str_close_paren.get());
@@ -1216,7 +1214,7 @@ impl MainGui {
 			if temp_width(cx, surface) <= room {
 				return;
 			}
-			let cut = source_literals::str_ellipsis_close_paren.get();
+			let cut = source_literals::str_ellipsis_close_paren;
 			// The cut's place, `back` bytes before the text's end. The
 			// score's width leaves a room of more than 0x7d pixels, which
 			// "...)" alone never fills, so the cut stops before the text's
@@ -1442,14 +1440,14 @@ impl MainGui {
 			if hours != 0 || minutes != 0 {
 				if hours != 0 {
 					temp_number(cx, hours);
-					temp_append(cx, crate::source_literals::str_colon_short.get());
+					temp_append(cx, crate::source_literals::str_colon_short);
 				}
 				if minutes < 10 && hours > 0 {
 					temp_number(cx, 0);
 				}
 				temp_number(cx, minutes);
 			}
-			temp_append(cx, crate::source_literals::str_colon_short.get());
+			temp_append(cx, crate::source_literals::str_colon_short);
 			if seconds < 10 {
 				temp_number(cx, 0);
 			}
@@ -1598,7 +1596,7 @@ impl MainGui {
 						temp_append(cx, crate::source_literals::str_star.get());
 					}
 					if cx.gs.units[unit].captive_race != -1 {
-						temp_append(cx, source_literals::str_captive.get());
+						temp_append(cx, source_literals::str_captive);
 					}
 					right_in(cx, y - 1 + height);
 				}
@@ -1712,7 +1710,7 @@ impl MainGui {
 				let formal = Player::civ_formal_name(&mut cx.rules(), me);
 				temp_append(cx, &formal);
 				temp_append(cx, literals::str_space.get());
-				temp_append(cx, crate::source_literals::str_hyphen.get());
+				temp_append(cx, crate::source_literals::str_hyphen);
 				temp_append(cx, literals::str_space.get());
 				let p = &cx.gs.players[me as usize];
 				let (government, tax, science, luxury) =
@@ -1766,7 +1764,7 @@ impl MainGui {
 				let research = cx.gs.players[me as usize].research;
 				if research != -1 {
 					if golden || mobilized {
-						temp_append(cx, source_literals::str_dashes.get());
+						temp_append(cx, source_literals::str_dashes);
 					}
 					let mut text = cx.es.temp_str.chars;
 					Player::research_name(&mut cx.rules(), me, &mut text);
@@ -1788,7 +1786,7 @@ impl MainGui {
 							break;
 						}
 					}
-					temp_append(cx, literals::str_ellipsis.get());
+					temp_append(cx, literals::str_ellipsis);
 				}
 				centred(cx, y + h * 6 + 0x20);
 			}
@@ -1998,7 +1996,7 @@ impl MainGui {
 	/// table, the image's, has none.
 	pub fn place_boxes(cx: &mut UiCx<'_>, id: WindowId) {
 		let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		let layout = source_literals::interface_box_layout.get();
+		let layout = &source_literals::interface_box_layout;
 		let (mut x, mut y) = (0, 0);
 		let place = |anchor: i32, screen: i32, size: i32, at: &mut i32| match anchor {
 			0 => *at = 0,
@@ -2232,7 +2230,7 @@ impl MainGui {
 						Form::fill_area(cx, turn_window, &mut as_rect(&bounds), turn_clear);
 					}
 					let g = gui_mut(cx, id);
-					g.messages[k as usize].assign(literals::str_none.get());
+					g.messages[k as usize].assign(literals::str_none);
 					g.message_time[k as usize] = 0;
 					g.message_from[k as usize] = -1;
 					k = if k == 0xb { 0 } else { k + 1 };
@@ -2254,14 +2252,14 @@ impl MainGui {
 						// each time.
 						loop {
 							let ellipsis =
-								text_width(cx, surface, source_literals::str_ellipsis_colon.get());
+								text_width(cx, surface, source_literals::str_ellipsis_colon);
 							if temp_width(cx, surface) <= 0x5a - ellipsis {
 								break;
 							}
 							let end = cx.es.temp_str.size() - 1;
 							cx.es.temp_str.chars[end] = 0;
 						}
-						temp_append(cx, source_literals::str_ellipsis_colon.get());
+						temp_append(cx, source_literals::str_ellipsis_colon);
 					}
 					let text = temp(cx);
 					Surface::draw_wrapped_at(cx, surface, Some(&text), x, y, 0x5a);
@@ -2422,7 +2420,7 @@ impl MainGui {
 		for k in 0..12 {
 			g.message_time[k] = 0;
 			g.message_from[k] = -1;
-			g.messages[k].assign(literals::str_none.get());
+			g.messages[k].assign(literals::str_none);
 			g.message_x[k] = -1;
 			g.message_y[k] = -1;
 		}

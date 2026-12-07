@@ -15,14 +15,14 @@ use crate::popup::popup::get_popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_goody_barbarians = b"GOODY_BARBARIANS");
-	civ3_base::string!(pub str_goody_city = b"GOODY_CITY");
-	civ3_base::string!(pub str_goody_maps = b"GOODY_MAPS");
-	civ3_base::string!(pub str_goody_mercenaries = b"GOODY_MERCENARIES");
-	civ3_base::string!(pub str_goody_money = b"GOODY_MONEY");
-	civ3_base::string!(pub str_goody_nothing = b"GOODY_NOTHING");
-	civ3_base::string!(pub str_goody_settlers = b"GOODY_SETTLERS");
-	civ3_base::string!(pub str_goody_tech = b"GOODY_TECH");
+	pub const str_goody_barbarians: &[u8] = b"GOODY_BARBARIANS";
+	pub const str_goody_city: &[u8] = b"GOODY_CITY";
+	pub const str_goody_maps: &[u8] = b"GOODY_MAPS";
+	pub const str_goody_mercenaries: &[u8] = b"GOODY_MERCENARIES";
+	pub const str_goody_money: &[u8] = b"GOODY_MONEY";
+	pub const str_goody_nothing: &[u8] = b"GOODY_NOTHING";
+	pub const str_goody_settlers: &[u8] = b"GOODY_SETTLERS";
+	pub const str_goody_tech: &[u8] = b"GOODY_TECH";
 }
 
 const none: i32 = -1;
@@ -96,19 +96,19 @@ impl MainScreen {
 			gold => {
 				text_param_int(cx.es, 0, count as i32);
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_money.get());
+				tell(cx, source_literals::str_goody_money);
 			}
 			maps => {
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_maps.get());
+				tell(cx, source_literals::str_goody_maps);
 			}
 			city => {
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_city.get());
+				tell(cx, source_literals::str_goody_city);
 			}
 			nothing => {
 				tribe_name(cx);
-				tell(cx, source_literals::str_goody_nothing.get());
+				tell(cx, source_literals::str_goody_nothing);
 			}
 			settlers => {
 				tribe_name(cx);
@@ -116,12 +116,12 @@ impl MainScreen {
 				let government = cx.gs.players[player as usize].government;
 				let name = scenario::government(cx.gs, government).name.view().to_vec();
 				param(cx, 2, &name);
-				tell(cx, source_literals::str_goody_settlers.get());
+				tell(cx, source_literals::str_goody_settlers);
 			}
 			mercenaries => {
 				tribe_name(cx);
 				param(cx, 1, text);
-				tell(cx, source_literals::str_goody_mercenaries.get());
+				tell(cx, source_literals::str_goody_mercenaries);
 			}
 			tech => {
 				tribe_name(cx);
@@ -139,7 +139,7 @@ impl MainScreen {
 					cx,
 					form,
 					&script,
-					source_literals::str_goody_tech.get(),
+					source_literals::str_goody_tech,
 					none,
 					None,
 					flags,
@@ -154,7 +154,7 @@ impl MainScreen {
 			_ => {
 				tribe_name(cx);
 				param(cx, 1, text);
-				tell(cx, source_literals::str_goody_barbarians.get());
+				tell(cx, source_literals::str_goody_barbarians);
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 //! Checks buttons, a context menu, a text field, and a check box created,
 //! exercised, painted, and freed on live interface state (after engine start,
-//! fonts, and control art loading) against `system_tests_cpp.txt`, verifying
+//! fonts, and control art loading) against `system_tests_expected.txt`, verifying
 //! control state and surface pixel digests. Requires `CIV3_DIR` and is skipped
 //! without it.
 
@@ -207,7 +207,7 @@ fn menu_poll(cx: &mut UiCx<'_>) -> u32 {
 }
 
 #[test]
-fn the_controls_match_the_cpp() {
+fn controls_match_expected() {
 	let Some(root) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -527,7 +527,7 @@ fn the_controls_match_the_cpp() {
 	TextField::delete_instance(cx, e, 1);
 
 	let out = OUT.lock().unwrap().clone();
-	let expected = include_str!("system_tests_cpp.txt");
+	let expected = include_str!("system_tests_expected.txt");
 	for (k, (got, want)) in out.lines().zip(expected.lines()).enumerate() {
 		assert_eq!(got, want, "line {}", k + 1);
 	}

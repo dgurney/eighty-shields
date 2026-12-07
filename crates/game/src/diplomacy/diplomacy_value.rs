@@ -919,7 +919,7 @@ impl Player {
 		}
 		let mut v = 0;
 		if luxuries > 0 {
-			let faces = |k: i32| marketplace_luxury_faces.get()[k as usize];
+			let faces = |k: i32| marketplace_luxury_faces[k as usize];
 			v = (faces(luxuries) - faces(luxuries - 1) - 1) * markets
 				+ gs.players[at(p)].city_count;
 			if v > 0 {

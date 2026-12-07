@@ -5,7 +5,6 @@
 //! tiles' index as tile_at's; neighbor_offset's offsets are locals whose
 //! addresses it passes, which stay locals here.
 
-use civ3_base::string;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
@@ -15,7 +14,7 @@ use crate::map::map::neighbor_offset;
 use crate::player::Player;
 use crate::state::{Cx, GameState, scenario};
 
-string!(str_pollution = b"POLLUTION");
+const str_pollution: &[u8] = b"POLLUTION";
 
 // The tiles of a city's area besides its own, from which the pollution's
 // tile is taken, the chance in a hundred of pollution, and the message's
@@ -135,14 +134,8 @@ impl City {
 			}
 			let (cx_, cy_, name) = (i32::from(c.x), i32::from(c.y), c.name.view().to_vec());
 			text_param_string(cx.es, 0, &name, -1, -1);
-			cx.ui.map_message(
-				cx.gs,
-				cx.es,
-				cx_,
-				cy_,
-				str_pollution.get(),
-				message_pause as i32,
-			);
+			cx.ui
+				.map_message(cx.gs, cx.es, cx_, cy_, str_pollution, message_pause as i32);
 			return;
 		}
 	}

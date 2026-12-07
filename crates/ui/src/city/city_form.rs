@@ -61,31 +61,31 @@ use crate::state::UiCx;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 
 pub mod source_literals {
-	civ3_base::string!(pub str_art_city_bottom_alpha = b"art\\City Screen\\BottomFadeBarAlpha.pcx");
-	civ3_base::string!(pub str_art_city_bottom_bar = b"art\\City Screen\\BottomFadeBar.pcx");
-	civ3_base::string!(pub str_art_city_buttons = b"art\\City Screen\\cityMgmtButtons.pcx");
-	civ3_base::string!(pub str_art_city_draft = b"art\\City Screen\\DraftButton.pcx");
-	civ3_base::string!(pub str_art_city_govern = b"Art\\city screen\\govern.pcx");
-	civ3_base::string!(pub str_art_city_hurry = b"art\\City Screen\\HurryButton.pcx");
-	civ3_base::string!(pub str_art_city_icons = b"art\\City Screen\\CityIcons.pcx");
-	civ3_base::string!(pub str_art_city_icons42 = b"art\\City Screen\\CityIcons42x42.pcx");
-	civ3_base::string!(pub str_art_city_luxuries = b"art\\city screen\\luxuryicons_small.pcx");
-	civ3_base::string!(pub str_art_city_pophead = b"art\\City Screen\\PopheadHilite.pcx");
-	civ3_base::string!(pub str_art_city_prod = b"art\\City Screen\\ProdButton.pcx");
-	civ3_base::string!(pub str_art_city_queue_bar = b"art\\City Screen\\ProductionQueueBar.pcx");
-	civ3_base::string!(pub str_art_city_queue_box = b"art\\City Screen\\ProductionQueueBox.pcx");
-	civ3_base::string!(pub str_art_city_queuebase = b"art\\City Screen\\queuebase.pcx");
-	civ3_base::string!(pub str_art_city_top_alpha = b"art\\City Screen\\TopFadeBarAlpha.pcx");
-	civ3_base::string!(pub str_art_city_top_bar = b"art\\City Screen\\TopFadeBar.pcx");
-	civ3_base::string!(pub str_art_city_xandview = b"art\\City Screen\\xandview.pcx");
-	civ3_base::string!(pub str_cs_city_name = b"CS_CITY_NAME");
-	civ3_base::string!(pub str_cs_culture_panel = b"CS_CULTURE_PANEL");
-	civ3_base::string!(pub str_cs_garrison = b"CS_GARRISON");
-	civ3_base::string!(pub str_cs_mouseover = b"CS_MOUSEOVER");
-	civ3_base::string!(pub str_cs_queue = b"CS_QUEUE");
-	civ3_base::string!(pub str_cs_section_labels = b"CS_SECTION_LABELS");
-	civ3_base::string!(pub str_culture_count = b"%s: %d/%d");
-	civ3_base::string!(pub str_editorbldg = b"EDITORBLDG");
+	pub const str_art_city_bottom_alpha: &[u8] = b"art\\City Screen\\BottomFadeBarAlpha.pcx";
+	pub const str_art_city_bottom_bar: &[u8] = b"art\\City Screen\\BottomFadeBar.pcx";
+	pub const str_art_city_buttons: &[u8] = b"art\\City Screen\\cityMgmtButtons.pcx";
+	pub const str_art_city_draft: &[u8] = b"art\\City Screen\\DraftButton.pcx";
+	pub const str_art_city_govern: &[u8] = b"Art\\city screen\\govern.pcx";
+	pub const str_art_city_hurry: &[u8] = b"art\\City Screen\\HurryButton.pcx";
+	pub const str_art_city_icons: &[u8] = b"art\\City Screen\\CityIcons.pcx";
+	pub const str_art_city_icons42: &[u8] = b"art\\City Screen\\CityIcons42x42.pcx";
+	pub const str_art_city_luxuries: &[u8] = b"art\\city screen\\luxuryicons_small.pcx";
+	pub const str_art_city_pophead: &[u8] = b"art\\City Screen\\PopheadHilite.pcx";
+	pub const str_art_city_prod: &[u8] = b"art\\City Screen\\ProdButton.pcx";
+	pub const str_art_city_queue_bar: &[u8] = b"art\\City Screen\\ProductionQueueBar.pcx";
+	pub const str_art_city_queue_box: &[u8] = b"art\\City Screen\\ProductionQueueBox.pcx";
+	pub const str_art_city_queuebase: &[u8] = b"art\\City Screen\\queuebase.pcx";
+	pub const str_art_city_top_alpha: &[u8] = b"art\\City Screen\\TopFadeBarAlpha.pcx";
+	pub const str_art_city_top_bar: &[u8] = b"art\\City Screen\\TopFadeBar.pcx";
+	pub const str_art_city_xandview: &[u8] = b"art\\City Screen\\xandview.pcx";
+	pub const str_cs_city_name: &[u8] = b"CS_CITY_NAME";
+	pub const str_cs_culture_panel: &[u8] = b"CS_CULTURE_PANEL";
+	pub const str_cs_garrison: &[u8] = b"CS_GARRISON";
+	pub const str_cs_mouseover: &[u8] = b"CS_MOUSEOVER";
+	pub const str_cs_queue: &[u8] = b"CS_QUEUE";
+	pub const str_cs_section_labels: &[u8] = b"CS_SECTION_LABELS";
+	pub const str_culture_count: &[u8] = b"%s: %d/%d";
+	pub const str_editorbldg: &[u8] = b"EDITORBLDG";
 }
 
 use source_literals::*;
@@ -794,16 +794,7 @@ impl CityForm {
 				}
 				let popup = get_popup_form(cx);
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(
-					cx,
-					popup,
-					&script,
-					str_editorbldg.get(),
-					-1,
-					None,
-					0x40,
-					None,
-				);
+				dispatch::set_script_text(cx, popup, &script, str_editorbldg, -1, None, 0x40, None);
 				let mut listed = 0;
 				let count = cx.gs.scenario.building_count;
 				for b in 0..count {
@@ -1004,7 +995,7 @@ impl CityForm {
 					form_mut(cx, id).hover_region = r;
 					let unhappy = cx.gs.citizens[citizen].mood > Citizen::content;
 					let name = if controls(cx) && unhappy {
-						str_mouseoverleftright.get()
+						str_mouseoverleftright
 					} else {
 						str_mouseoverright.get()
 					};
@@ -1264,16 +1255,11 @@ impl CityForm {
 		let held = |pictures: [crate::windows::Held<Sprite>; 3]| pictures.map(|p| p.0);
 
 		let background = form(cx, id).background.0;
-		if art.read(
-			cx,
-			id,
-			str_art_city_background.get(),
-			CityForm::background_path,
-		) {
+		if art.read(cx, id, str_art_city_background, CityForm::background_path) {
 			art.whole(cx, background);
 		}
 		let (left, top) = corner(cx, id);
-		if art.read(cx, id, str_art_city_icons.get(), CityForm::icons_path) {
+		if art.read(cx, id, str_art_city_icons, CityForm::icons_path) {
 			// 25 icons in a row, the picture's width split among them.
 			let w = (art.width(cx) - 1) / 25;
 			let h = art.height(cx);
@@ -1284,7 +1270,7 @@ impl CityForm {
 				x += w;
 			}
 		}
-		if art.read(cx, id, str_art_city_buttons.get(), CityForm::buttons_path) {
+		if art.read(cx, id, str_art_city_buttons, CityForm::buttons_path) {
 			// The previous button's three pictures then the next's, in two
 			// columns of three; they run on into the next button's array, as
 			// the original's pointer does.
@@ -1325,7 +1311,7 @@ impl CityForm {
 			tooltip(cx, next, labels::next_city);
 			set_630(cx, next);
 		}
-		if art.read(cx, id, str_art_city_xandview.get(), CityForm::xandview_path) {
+		if art.read(cx, id, str_art_city_xandview, CityForm::xandview_path) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0xd8 {
 				let sprite = form(cx, id).city_view_pictures[k].0;
@@ -1375,7 +1361,7 @@ impl CityForm {
 				b[3] + top + dy,
 			]
 		};
-		if art.read(cx, id, str_art_city_hurry.get(), CityForm::hurry_path) {
+		if art.read(cx, id, str_art_city_hurry, CityForm::hurry_path) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0x54 {
 				let sprite = form(cx, id).hurry_pictures[k].0;
@@ -1393,12 +1379,7 @@ impl CityForm {
 			tooltip(cx, hurry, labels::hurry_production);
 			set_630(cx, hurry);
 		}
-		if art.read(
-			cx,
-			id,
-			str_art_city_xandview.get(),
-			CityForm::resources_path,
-		) {
+		if art.read(cx, id, str_art_city_xandview, CityForm::resources_path) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0xd8 {
 				let sprite = form(cx, id).resources_pictures[k].0;
@@ -1417,7 +1398,7 @@ impl CityForm {
 			tooltip(cx, resources, labels::strategic_resources);
 			set_630(cx, resources);
 		}
-		if art.read(cx, id, str_art_city_govern.get(), CityForm::govern_path) {
+		if art.read(cx, id, str_art_city_govern, CityForm::govern_path) {
 			let (mut k, mut x) = (0, 1);
 			while x < 0x58 {
 				let sprite = form(cx, id).governor_pictures[k].0;
@@ -1435,7 +1416,7 @@ impl CityForm {
 			tooltip(cx, governor, labels::contact_governor);
 			set_630(cx, governor);
 		}
-		if art.read(cx, id, str_art_city_draft.get(), CityForm::draft_path) {
+		if art.read(cx, id, str_art_city_draft, CityForm::draft_path) {
 			let (mut k, mut x) = (0, 1);
 			while x < 0x3d {
 				let sprite = form(cx, id).draft_pictures[k].0;
@@ -1453,7 +1434,7 @@ impl CityForm {
 			tooltip(cx, draft, labels::draft_citizen);
 			set_630(cx, draft);
 		}
-		if art.read(cx, id, str_art_city_icons42.get(), CityForm::icons42_path) {
+		if art.read(cx, id, str_art_city_icons42, CityForm::icons42_path) {
 			let (mut k, mut x) = (0, 1);
 			while x < 0xad {
 				let sprite = form(cx, id).large_icons[k].0;
@@ -1465,37 +1446,33 @@ impl CityForm {
 		let f = form(cx, id);
 		let bars: [(&[u8], usize, SpriteRef); 7] = [
 			(
-				str_art_city_queuebase.get(),
+				str_art_city_queuebase,
 				CityForm::queuebase_path,
 				f.queue_base.0,
 			),
 			(
-				str_art_city_queue_box.get(),
+				str_art_city_queue_box,
 				CityForm::queue_box_path,
 				f.queue_box.0,
 			),
 			(
-				str_art_city_queue_bar.get(),
+				str_art_city_queue_bar,
 				CityForm::queue_bar_path,
 				f.queue_bar.0,
 			),
 			(
-				str_art_city_bottom_bar.get(),
+				str_art_city_bottom_bar,
 				CityForm::bottom_bar_path,
 				f.bottom_bar.0,
 			),
 			(
-				str_art_city_bottom_alpha.get(),
+				str_art_city_bottom_alpha,
 				CityForm::bottom_alpha_path,
 				f.bottom_alpha.0,
 			),
+			(str_art_city_top_bar, CityForm::top_bar_path, f.top_bar.0),
 			(
-				str_art_city_top_bar.get(),
-				CityForm::top_bar_path,
-				f.top_bar.0,
-			),
-			(
-				str_art_city_top_alpha.get(),
+				str_art_city_top_alpha,
 				CityForm::top_alpha_path,
 				f.top_alpha.0,
 			),
@@ -1505,7 +1482,7 @@ impl CityForm {
 				art.whole(cx, sprite);
 			}
 		}
-		if art.read(cx, id, str_art_city_prod.get(), CityForm::prod_path) {
+		if art.read(cx, id, str_art_city_prod, CityForm::prod_path) {
 			let (mut k, mut x) = (0, 0);
 			while x < 0x159 {
 				let sprite = form(cx, id).production_pictures[k].0;
@@ -1535,11 +1512,11 @@ impl CityForm {
 			tooltip(cx, production, labels::production);
 			set_630(cx, production);
 		}
-		if art.read(cx, id, str_art_city_pophead.get(), CityForm::pophead_path) {
+		if art.read(cx, id, str_art_city_pophead, CityForm::pophead_path) {
 			let head = form(cx, id).citizens_head.0;
 			art.whole(cx, head);
 		}
-		if art.read(cx, id, str_art_city_luxuries.get(), CityForm::luxuries_path) {
+		if art.read(cx, id, str_art_city_luxuries, CityForm::luxuries_path) {
 			// Cells of 22 pixels, at most 8 across, in an array of the heap,
 			// the old one deleted.
 			let mut cols = art.width(cx) / 0x16;
@@ -1571,7 +1548,7 @@ impl CityForm {
 		art.surface.release_surface(cx.es);
 		// The texts, where Text\labels.txt resolves anew: each section's lines
 		// copied into blocks of the heap.
-		let file = Scenario::resolve(&mut cx.rules(), str_labels_txt.get(), true).to_vec();
+		let file = Scenario::resolve(&mut cx.rules(), str_labels_txt, true).to_vec();
 		if !same_ignoring_case(
 			cstr::view(&file),
 			form(cx, id).paths[CityForm::labels_path].view(),
@@ -1603,11 +1580,11 @@ impl CityForm {
 		};
 		type Texts = fn(&mut CityForm) -> &mut [Option<Vec<u8>>];
 		let sections: [(&[u8], Texts); 5] = [
-			(str_cs_section_labels.get(), |f| &mut f.section_labels),
-			(str_cs_city_name.get(), |f| &mut f.city_name_texts),
-			(str_cs_culture_panel.get(), |f| &mut f.culture_texts),
-			(str_cs_queue.get(), |f| &mut f.queue_texts),
-			(str_cs_garrison.get(), |f| &mut f.garrison_texts),
+			(str_cs_section_labels, |f| &mut f.section_labels),
+			(str_cs_city_name, |f| &mut f.city_name_texts),
+			(str_cs_culture_panel, |f| &mut f.culture_texts),
+			(str_cs_queue, |f| &mut f.queue_texts),
+			(str_cs_garrison, |f| &mut f.garrison_texts),
 		];
 		for (section, at) in sections {
 			if reader.open(cx.es, Some(file), Some(section)) {
@@ -1619,7 +1596,7 @@ impl CityForm {
 				at(form_mut(cx, id))[k] = Some(text);
 			}
 		}
-		if reader.open(cx.es, Some(file), Some(str_cs_mouseover.get())) {
+		if reader.open(cx.es, Some(file), Some(str_cs_mouseover)) {
 			return;
 		}
 		// The regions of the mouse's tips: the food's two boxes, the halves
@@ -1866,7 +1843,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	{
 		let name = form(cx, id).culture_texts[1].clone();
 		let text = sprintf(
-			str_culture_count.get(),
+			str_culture_count,
 			&[
 				Arg::Text(name.as_deref()),
 				Arg::Int(culture as u32),

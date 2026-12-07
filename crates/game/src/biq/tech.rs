@@ -11,7 +11,7 @@ use crate::biq::records::resize_records;
 use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
 
-civ3_base::string!(str_tech_name = b"Tech Name");
+const str_tech_name: &[u8] = b"Tech Name";
 
 #[derive(Fields, Clone, Default, PartialEq)]
 pub struct Tech {
@@ -55,7 +55,7 @@ impl Tech {
 	pub fn new() -> Self {
 		let mut t = Self::default();
 		t.unread = 0;
-		t.name.assign_padded(str_tech_name.get());
+		t.name.assign_padded(str_tech_name);
 		t.civilopedia.assign_padded(b"");
 		t.cost = 0;
 		t.era = -1;

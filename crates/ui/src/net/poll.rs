@@ -7,7 +7,6 @@
 
 use civ3_base::FixedString;
 use civ3_base::literals::source as literals;
-use civ3_base::string;
 use civ3_engine::regions::UiRect;
 use civ3_game::interface::Interface;
 use civ3_game::net::meetings::MeetingKind;
@@ -35,10 +34,10 @@ use crate::net::session_messages::{
 use crate::popup::Popup;
 use crate::state::UiCx;
 
-string!(str_go_received = b"Go received by host.\n");
-string!(str_mp_client_resynch = b"MP_CLIENT_RESYNCH");
-string!(str_mp_resynch = b"MP_RESYNCH");
-string!(str_mp_turn_begin = b"MP_TURN_BEGIN");
+const str_go_received: &[u8] = b"Go received by host.\n";
+const str_mp_client_resynch: &[u8] = b"MP_CLIENT_RESYNCH";
+const str_mp_resynch: &[u8] = b"MP_RESYNCH";
+const str_mp_turn_begin: &[u8] = b"MP_TURN_BEGIN";
 
 /// The players' side of the network game's steps
 /// (`globals::mp_players_state`, the 0x2c bytes before the network object):
@@ -444,16 +443,7 @@ fn turn_begin_received(cx: &mut UiCx<'_>) {
 	let form = crate::popup::popup::get_popup_form(cx);
 	let flags = cx.gs.game.preferences >> 15 & 0x4000;
 	let script = cx.ui.script_path.view().to_vec();
-	Popup::form_set_text(
-		cx,
-		form,
-		&script,
-		str_mp_turn_begin.get(),
-		-1,
-		None,
-		flags,
-		None,
-	);
+	Popup::form_set_text(cx, form, &script, str_mp_turn_begin, -1, None, flags, None);
 	Popup::show(cx, form, 0, None);
 }
 
@@ -721,7 +711,7 @@ pub fn wait_dialog_build(cx: &mut UiCx<'_>) {
 	let mut surface = civ3_engine::pcx::Surface::new(cx);
 	let path = Scenario::resolve(
 		&mut cx.rules(),
-		literals::str_civilopedia_description_box.get(),
+		literals::str_civilopedia_description_box,
 		true,
 	)
 	.to_vec();
@@ -1128,15 +1118,15 @@ pub fn check_draws(cx: &mut UiCx<'_>, step: i32, draw: i32, player: i32) {
 			if folder.len() < 0x104 {
 				path.assign(&folder);
 			}
-			path.append(literals::str_backslash.get());
-			path.append(crate::net::source_literals::str_resynch_save.get());
+			path.append(literals::str_backslash);
+			path.append(crate::net::source_literals::str_resynch_save);
 			crate::net::mp_screens::pump(cx);
 			civ3_game::save::save::save_game(&mut cx.rules(), path.view(), true, None);
 			cx.gs.mp_object.resynching = 0;
 			cx.ui.set_turn_waiting(true);
 			cx.gs.mp_object.game_end_running = 1;
 			crate::main::main_screen::frame_popup(cx, |cx, popup| {
-				crate::net::popup_text::set_base_script_text(cx, popup, str_mp_resynch.get(), 0);
+				crate::net::popup_text::set_base_script_text(cx, popup, str_mp_resynch, 0);
 				Popup::show(cx, popup, 0, None);
 			});
 			cx.gs.quit_game = 1;
@@ -1144,12 +1134,7 @@ pub fn check_draws(cx: &mut UiCx<'_>, step: i32, draw: i32, player: i32) {
 		} else {
 			cx.gs.mp_object.game_end_running = 1;
 			crate::main::main_screen::frame_popup(cx, |cx, popup| {
-				crate::net::popup_text::set_base_script_text(
-					cx,
-					popup,
-					str_mp_client_resynch.get(),
-					0,
-				);
+				crate::net::popup_text::set_base_script_text(cx, popup, str_mp_client_resynch, 0);
 				Popup::show(cx, popup, 0, None);
 			});
 			cx.gs.quit_game = 1;
@@ -1240,7 +1225,7 @@ pub fn host_poll(cx: &mut UiCx<'_>) {
 /// machine's has come, the host's own go reply, the step started and its
 /// interval weighed; then the animator's moves played.
 pub fn host_go(cx: &mut UiCx<'_>) {
-	civ3_core::process::debug_output(str_go_received.get());
+	civ3_core::process::debug_output(str_go_received);
 	cx.ui.net.mp_players_state.gos += 1;
 	if cx.ui.net.mp_players_state.gos == machine_count(cx) {
 		let (step, player) = (cx.gs.mp_object.step, screen_player(cx));

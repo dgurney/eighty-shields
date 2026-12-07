@@ -16,7 +16,7 @@
 #                            platform/, with demangled Rust names
 #   <out>/coverage.lcov      the same functions with their first lines
 #   <out>/addresses.txt      reached/unreached functions matched to original
-#                            addresses and tools/tests/unreached.txt
+#                            addresses
 #
 # The profiles are read with llvm-profdata and llvm-cov of the LLVM that the
 # build's rustc uses (the same major version): rustup's llvm-tools component
@@ -161,23 +161,6 @@ for line in lcov_path.read_text(encoding="utf-8", errors="replace").splitlines()
     elif line == "end_of_record":
         cur = None
 
-# The inventory of unreached functions (tools/tests/unreached.txt): an
-# address, a name and its files, then its disposition on the next line.
-inventory = {}
-unreached_path = repo / "tools/tests/unreached.txt"
-if unreached_path.is_file():
-    last_addr = None
-    for line in unreached_path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("0x"):
-            parts = line.split(None, 2)
-            if len(parts) >= 2:
-                last_addr = parts[0].lower()
-                inventory[last_addr] = [parts[1], parts[2] if len(parts) > 2 else "", ""]
-        elif line.startswith("\t") and last_addr in inventory:
-            inventory[last_addr][2] = line.strip().split(":", 1)[0].split()[0]
-
 # Original addresses in the comments just above a function's definition (its
 # documentation, then its attributes), in the game's crates and the platform's
 # code outside their tests and test helpers. An address on several functions
@@ -224,37 +207,25 @@ for root_name in ("crates", "platform"):
                     code_addrs.setdefault(a, []).append((name, rel, number))
             pending = []
 
-all_addrs = sorted(set(code_addrs) | set(inventory))
-lines_out = ["# address\tname\treached\tdisposition\tlocation"]
-addr_reached = addr_total = inv_reached = inv_unreached = 0
+all_addrs = sorted(code_addrs)
+lines_out = ["# address\tname\treached\tlocation"]
+addr_reached = addr_total = 0
 for a in all_addrs:
-    if a in code_addrs:
-        places = code_addrs[a]
-        name, rel, number = next((p for p in places if (p[1], p[2]) in reached_at), places[0])
-        hit = reached_at.get((rel, number))
-        loc = f"{rel}:{number}"
-    else:
-        name, loc, _ = inventory[a]
-        hit = None
-    disp = inventory[a][2] if a in inventory else ""
+    places = code_addrs[a]
+    name, rel, number = next((p for p in places if (p[1], p[2]) in reached_at), places[0])
+    hit = reached_at.get((rel, number))
+    loc = f"{rel}:{number}"
     status = "yes" if hit is True else ("no" if hit is False else "folded/unknown")
     if hit is not None:
         addr_total += 1
         addr_reached += hit
-    if a in inventory:
-        if hit is True:
-            inv_reached += 1
-        else:
-            inv_unreached += 1
-    lines_out.append(f"{a}\t{name}\t{status}\t{disp}\t{loc}")
+    lines_out.append(f"{a}\t{name}\t{status}\t{loc}")
 
 addr_out.write_text("\n".join(lines_out) + "\n", encoding="utf-8")
 for top in ("crates", "platform"):
     functions = [hit for (rel, _), hit in reached_at.items() if rel.startswith(top + "/")]
     print(f"{top + '/':10} functions: {sum(functions)}/{len(functions)} reached")
 print(f"original-address functions matched: {addr_reached}/{addr_total} reached ({len(all_addrs)} total identities)")
-if inventory:
-    print(f"unreached.txt inventory: {inv_reached} reached in this run, {inv_unreached} not reached")
 PY
 echo
 echo "Summary (see $out/report.txt, $out/functions.txt, $out/addresses.txt):"

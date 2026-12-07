@@ -17,7 +17,7 @@ use crate::engine::text::text_run::SurfaceTextRun;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_dropdown_limit = b"Maximum drop down spots exceeded!");
+	pub const str_dropdown_limit: &[u8] = b"Maximum drop down spots exceeded!";
 }
 
 /// The styles and tag that the flows leave cleared as they end.
@@ -648,8 +648,8 @@ impl SurfaceTextFlow for Surface {
 		};
 		if count as i32 > 20 {
 			return civ3_window::dialog::message(
-				source_literals::str_dropdown_limit.get(),
-				civ3_engine::source_literals::str_warning.get(),
+				source_literals::str_dropdown_limit,
+				civ3_engine::source_literals::str_warning,
 				Buttons::Ok,
 				Icon::Information,
 			) as u32;

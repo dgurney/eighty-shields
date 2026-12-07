@@ -110,7 +110,7 @@ impl Unit {
 				let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 				cx.ui.redraw_explored_tile(cx.gs, cx.es, ux, uy);
 				cx.ui
-					.map_message(cx.gs, cx.es, ux, uy, str_noalliance_aggression.get(), 0);
+					.map_message(cx.gs, cx.es, ux, uy, str_noalliance_aggression, 0);
 			}
 			return false;
 		}

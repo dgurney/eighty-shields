@@ -23,8 +23,8 @@ use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::source_literals::{str_concepts_large, str_concepts_small, str_number, str_plus_number};
 use crate::state::UiCx;
 
-civ3_base::string!(str_label_colon = b"%s:");
-civ3_base::string!(str_label_percent = b"%s: +%d%%");
+const str_label_colon: &[u8] = b"%s:";
+const str_label_percent: &[u8] = b"%s: +%d%%";
 
 // The terrains made up, by how far their index is past the scenario's.
 const river: i32 = 0;
@@ -192,7 +192,7 @@ impl Entry {
 		let label_colon = |cx: &mut UiCx<'_>, offset: u32| {
 			cx.es.temp_str.chars[0] = 0;
 			let name = label(cx, offset);
-			let text = sprintf(str_label_colon.get(), &[Arg::Text(name.as_deref())]);
+			let text = sprintf(str_label_colon, &[Arg::Text(name.as_deref())]);
 			cx.es.temp_str.assign(&text);
 		};
 		// A number right of its icon, a digit's width nearer for a 1.
@@ -214,7 +214,7 @@ impl Entry {
 		cx.es.temp_str.chars[0] = 0;
 		let defensive = label(cx, labels::defensive_bonus);
 		let text = sprintf(
-			str_label_percent.get(),
+			str_label_percent,
 			&[
 				Arg::Text(defensive.as_deref()),
 				Arg::Int(terrain.defence_bonus as u32),
@@ -240,20 +240,20 @@ impl Entry {
 		label_colon(cx, labels::base_tile_yield);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_number.get(), terrain.food as u32);
+		format(cx, str_number, terrain.food as u32);
 		let at = icon_top(cx, food, y);
 		page.draw_sprite(cx, food, 0x105, at);
 		number(cx, terrain.food, 0x105, y);
-		format(cx, str_number.get(), terrain.shields as u32);
+		format(cx, str_number, terrain.shields as u32);
 		let at = icon_top(cx, shield, y);
 		page.draw_sprite(cx, shield, 0x137, at);
 		number(cx, terrain.shields, 0x137, y);
 		// The river's commerce is what it adds.
 		let is_river = entry(cx, place).record as u32 == cx.gs.scenario.terrain_count as u32;
 		let commerce_format = if is_river {
-			str_plus_number.get()
+			str_plus_number
 		} else {
-			str_number.get()
+			str_number
 		};
 		format(cx, commerce_format, terrain.commerce as u32);
 		let at = icon_top(cx, commerce, y);
@@ -269,7 +269,7 @@ impl Entry {
 		label_colon(cx, labels::irrigation_bonus);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_plus_number.get(), terrain.irrigation_bonus as u32);
+		format(cx, str_plus_number, terrain.irrigation_bonus as u32);
 		let at = bonus_top(cx, y) - 1;
 		page.draw_sprite(cx, food, 0x105, at);
 		number(cx, terrain.irrigation_bonus, 0x105, y);
@@ -277,7 +277,7 @@ impl Entry {
 		label_colon(cx, labels::mining_bonus);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_plus_number.get(), terrain.mining_bonus as u32);
+		format(cx, str_plus_number, terrain.mining_bonus as u32);
 		let at = bonus_top(cx, y);
 		page.draw_sprite(cx, shield, 0x137, at);
 		number(cx, terrain.mining_bonus, 0x137, y);
@@ -285,7 +285,7 @@ impl Entry {
 		label_colon(cx, labels::road_bonus);
 		let text = temp(cx);
 		page.text_right(cx, &text, 0xe7, y);
-		format(cx, str_plus_number.get(), terrain.road_bonus as u32);
+		format(cx, str_plus_number, terrain.road_bonus as u32);
 		let at = bonus_top(cx, y);
 		page.draw_sprite(cx, commerce, 0x169, at);
 		number(cx, terrain.road_bonus, 0x169, y);

@@ -31,7 +31,7 @@ use crate::state::{Cx, GameState, find_city, find_unit, player, scenario};
 use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef};
 
-civ3_base::literal!(hut_odds: [i32; 63] = [
+const hut_odds: [i32; 63] = [
 	2, 2, 2, 1, 1, 1, 0, 0, 0, //
 	9, 8, 7, 5, 4, 3, 1, 0, 0, //
 	12, 11, 9, 7, 6, 4, 2, 1, 0, //
@@ -39,21 +39,21 @@ civ3_base::literal!(hut_odds: [i32; 63] = [
 	17, 16, 13, 11, 10, 6, 4, 2, 1, //
 	19, 18, 15, 13, 12, 7, 5, 3, 2, //
 	3, 7, 7, 7, 7, 7, 7, 7, 7,
-]);
+];
 
-civ3_base::string!(str_bomb_succeeded = b"BOMBSUCCEEDED");
-civ3_base::string!(str_bombard_succeeded = b"BOMBARDSUCCEEDED");
-civ3_base::string!(str_capture_barbarian = b"CAPTURE_BARBARIAN");
-civ3_base::string!(str_have_arty_destroyed = b"HAVEARTYDESTROYED");
-civ3_base::string!(str_have_destroyed = b"HAVEDESTROYED");
-civ3_base::string!(str_their_bomb_succeeded = b"THEIRBOMBSUCCEEDED");
-civ3_base::string!(str_their_bombard_succeeded = b"THEIRBOMBARDSUCCEEDED");
-civ3_base::string!(str_their_unit_captured = b"THEIRUNITCAPTURED");
-civ3_base::string!(str_their_units_captured = b"THEIRUNITSCAPTURED");
-civ3_base::string!(str_unit_captured = b"UNITCAPTURED");
-civ3_base::string!(str_unit_destroyed = b"UNITDESTROYED");
-civ3_base::string!(str_units_captured = b"UNITSCAPTURED");
-civ3_base::string!(str_units_destroyed = b"UNITSDESTROYED");
+const str_bomb_succeeded: &[u8] = b"BOMBSUCCEEDED";
+const str_bombard_succeeded: &[u8] = b"BOMBARDSUCCEEDED";
+const str_capture_barbarian: &[u8] = b"CAPTURE_BARBARIAN";
+const str_have_arty_destroyed: &[u8] = b"HAVEARTYDESTROYED";
+const str_have_destroyed: &[u8] = b"HAVEDESTROYED";
+const str_their_bomb_succeeded: &[u8] = b"THEIRBOMBSUCCEEDED";
+const str_their_bombard_succeeded: &[u8] = b"THEIRBOMBARDSUCCEEDED";
+const str_their_unit_captured: &[u8] = b"THEIRUNITCAPTURED";
+const str_their_units_captured: &[u8] = b"THEIRUNITSCAPTURED";
+const str_unit_captured: &[u8] = b"UNITCAPTURED";
+const str_unit_destroyed: &[u8] = b"UNITDESTROYED";
+const str_units_captured: &[u8] = b"UNITSCAPTURED";
+const str_units_destroyed: &[u8] = b"UNITSDESTROYED";
 
 const none: u32 = 0xFFFF_FFFF;
 /// The hut's outcomes (player_hut_kind's kinds): gold, a map of the land
@@ -240,7 +240,7 @@ impl Player {
 		if level < 0 || level >= levels as i32 {
 			return outcome::nothing;
 		}
-		let odds = |table: u32| hut_odds.get()[(table * levels + level as u32) as usize];
+		let odds = |table: u32| hut_odds[(table * levels + level as u32) as usize];
 		if gs.game.flags & no_hut_cities == 0 && r < odds(0) {
 			return outcome::city;
 		}
@@ -710,7 +710,7 @@ impl Player {
 				.unwrap_or_default();
 			text_param(cx, 0, &name);
 			cx.ui
-				.map_message(cx.gs, cx.es, x, y, str_capture_barbarian.get(), 0);
+				.map_message(cx.gs, cx.es, x, y, str_capture_barbarian, 0);
 			play_sound_effect(cx, sound_gold);
 		}
 		let t = tile_at(cx.gs, x, y);
@@ -889,18 +889,18 @@ impl Unit {
 				map_message(
 					cx,
 					if own {
-						str_bomb_failed.get()
+						str_bomb_failed
 					} else {
-						str_their_bomb_failed.get()
+						str_their_bomb_failed
 					},
 				);
 			} else {
 				map_message(
 					cx,
 					if own {
-						str_bombard_failed.get()
+						str_bombard_failed
 					} else {
-						str_their_bombard_failed.get()
+						str_their_bombard_failed
 					},
 				);
 			}
@@ -946,18 +946,18 @@ impl Unit {
 				map_message(
 					cx,
 					if own {
-						str_bomb_succeeded.get()
+						str_bomb_succeeded
 					} else {
-						str_their_bomb_succeeded.get()
+						str_their_bomb_succeeded
 					},
 				);
 			} else {
 				map_message(
 					cx,
 					if own {
-						str_bombard_succeeded.get()
+						str_bombard_succeeded
 					} else {
-						str_their_bombard_succeeded.get()
+						str_their_bombard_succeeded
 					},
 				);
 			}
@@ -984,9 +984,9 @@ impl Unit {
 				map_message(
 					cx,
 					if bombard {
-						str_have_arty_destroyed.get()
+						str_have_arty_destroyed
 					} else {
-						str_have_destroyed.get()
+						str_have_destroyed
 					},
 				);
 			}
@@ -1428,28 +1428,28 @@ impl Unit {
 			if captured != -1 {
 				if several_captured {
 					let hidden = !screen_sees(cx, x, y);
-					message(cx, str_units_captured.get(), hidden);
+					message(cx, str_units_captured, hidden);
 				} else {
 					name_param(cx, captured);
 					let hidden = !screen_sees(cx, x, y);
-					message(cx, str_unit_captured.get(), hidden);
+					message(cx, str_unit_captured, hidden);
 				}
 			} else if destroyed != -1 {
 				if several_destroyed {
 					let hidden = !screen_sees(cx, x, y);
-					message(cx, str_units_destroyed.get(), hidden);
+					message(cx, str_units_destroyed, hidden);
 				} else {
 					name_param(cx, destroyed);
 					let hidden = !screen_sees(cx, x, y);
-					message(cx, str_unit_destroyed.get(), hidden);
+					message(cx, str_unit_destroyed, hidden);
 				}
 			}
 		} else if u_owner == screen && captured != -1 {
 			if several_captured {
-				message(cx, str_their_units_captured.get(), false);
+				message(cx, str_their_units_captured, false);
 			} else {
 				name_param(cx, captured);
-				message(cx, str_their_unit_captured.get(), false);
+				message(cx, str_their_unit_captured, false);
 			}
 		}
 		nothing_captured

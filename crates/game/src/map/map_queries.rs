@@ -110,12 +110,12 @@ fn any_within(gs: &GameState, x: i32, y: i32, count: i32, test: impl Fn(TileRef)
 
 // The slope that parts a direction from its diagonals (0.41421, about tan
 // 22.5 degrees).
-civ3_base::literal!(direction_octant: f64 = 0.41421);
+const direction_octant: f64 = 0.41421;
 
 /// The direction of (dx, dy2 / 2) where both are positive: east-ish (2), its
 /// diagonal (3) or south-ish (4) for dx and dy2 = 2 dy.
 fn octant_of(dx: i32, dy2: i32, steep: i32, flat: i32, diagonal: i32) -> i32 {
-	let octant = *direction_octant.get();
+	let octant = direction_octant;
 	if f64::from(dy2) * octant > f64::from(dx) {
 		return steep;
 	}

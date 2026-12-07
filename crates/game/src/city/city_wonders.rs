@@ -3,7 +3,6 @@
 //! next, and a player's golden age once its great wonders cover every
 //! trait of its civilization.
 
-use civ3_base::string;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
 use crate::biq::building::Building;
@@ -12,7 +11,7 @@ use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::player::Player;
 use crate::state::{Cx, GameState, find_city, scenario};
 
-string!(str_confirmswitch = b"CONFIRMSWITCH");
+const str_confirmswitch: &[u8] = b"CONFIRMSWITCH";
 
 const none: u32 = 0xFFFF_FFFF;
 // The civilization's traits (its vtable's slot 0 asks of each) and the
@@ -50,7 +49,7 @@ fn ask(
 	text_param_string(cx.es, 0, name, none as i32, none as i32);
 	let lost = (toward(cx.gs, city, t, i) as u32).wrapping_sub(cost(cx.gs) as u32) as i32;
 	text_param_int(cx.es, 0, lost);
-	popup.text(cx, str_confirmswitch.get(), -1, None, 0);
+	popup.text(cx, str_confirmswitch, -1, None, 0);
 	let yes = popup.show(cx) as u32 == 0;
 	popup.end(cx, end);
 	popup.release(cx);

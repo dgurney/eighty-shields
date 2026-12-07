@@ -23,7 +23,7 @@ use crate::engine::form::{Form, Window};
 use crate::list_box::{ListBox, ListBoxBase, ListBoxSelect, ListRowDraw, TaggedListBox};
 use crate::state::UiCx;
 
-civ3_base::literal!(civilopedia_section_keys: [&[u8]; 17] = [
+const civilopedia_section_keys: [&[u8]; 17] = [
 	b"MENU_Main",
 	b"MENU_Races",
 	b"MENU_Technologies",
@@ -41,7 +41,7 @@ civ3_base::literal!(civilopedia_section_keys: [&[u8]; 17] = [
 	b"GSMU_Luxury",
 	b"GSMU_Strategic",
 	b"GSMU_Index",
-]);
+];
 civ3_base::string!(str_civilopedia_bonus_large = b"art\\Civilopedia\\Icons\\bonuslarge.pcx");
 civ3_base::string!(str_civilopedia_bonus_small = b"art\\Civilopedia\\Icons\\bonussmall.pcx");
 civ3_base::string!(str_civilopedia_cityimps_large = b"art\\Civilopedia\\Icons\\cityimpslarge.pcx");
@@ -185,7 +185,7 @@ impl CivilopediaSection {
 		section.entry.name.chars[0x3f] = 0;
 		CivilopediaEntry::copy_text(
 			&mut section.entry.key,
-			civilopedia_section_keys.get()[number as u32 as usize],
+			civilopedia_section_keys[number as u32 as usize],
 		);
 		section.entry.key.chars[0x3f] = 0;
 		Entry::CivilopediaSection(Box::new(section))

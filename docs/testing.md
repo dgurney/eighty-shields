@@ -172,8 +172,7 @@ another worktree's `target`; any other build is played as it is.
 - **Coverage:** `tools/tests/coverage.sh [--mp] [--sessions=...] <target dir> <out>`
   builds the game with `-Cinstrument-coverage` in a target directory of its
   own and plays the sessions on it (requires matching `llvm-tools`; optional
-  `rustfilt`). Matches functions against original hex addresses and
-  `tools/tests/unreached.txt`.
+  `rustfilt`). Matches functions against original hex addresses.
 - **Benchmarks:** `tools/tests/bench.sh <build> [session ...]` runs sessions
   serially (default 5 runs) and prints median wall/CPU times. Use
   `CIV3R_SCAN_MEMO=on` to benchmark without deterministic memo cross-checking.

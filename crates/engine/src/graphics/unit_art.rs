@@ -21,22 +21,22 @@ use crate::list_template::{ListNode, ListNodeRef};
 use crate::state::EngineState;
 use crate::unit_art::{ArtPaths, UnitArt};
 
-civ3_base::literal!(float_0_001: f32 = f32::from_bits(0x3a83_126f));
-civ3_base::string!(str_amb = b"amb");
-civ3_base::string!(str_animation_not_found = b" Animation File not Found\n");
-civ3_base::string!(str_ini_animations = b"Animations");
-civ3_base::string!(str_ini_fast_speed = b"Fast Speed");
-civ3_base::string!(str_ini_normal_speed = b"Normal Speed");
-civ3_base::string!(str_ini_palette = b"PALETTE");
-civ3_base::string!(str_ini_palette_section = b"Palette");
-civ3_base::string!(str_ini_show_attack_once = b"ShowAttackAnimOnce");
-civ3_base::string!(str_ini_show_drop = b"ShowDrop");
-civ3_base::string!(str_ini_show_launch = b"ShowLaunch");
-civ3_base::string!(str_ini_sound_effects = b"Sound Effects");
-civ3_base::string!(str_ini_speed = b"Speed");
-civ3_base::string!(str_ini_timing = b"Timing");
-civ3_base::string!(str_ini_version = b"VERSION");
-civ3_base::string!(str_ini_version_section = b"Version");
+const float_0_001: f32 = f32::from_bits(0x3a83_126f);
+const str_amb: &[u8] = b"amb";
+const str_animation_not_found: &[u8] = b" Animation File not Found\n";
+const str_ini_animations: &[u8] = b"Animations";
+const str_ini_fast_speed: &[u8] = b"Fast Speed";
+const str_ini_normal_speed: &[u8] = b"Normal Speed";
+const str_ini_palette: &[u8] = b"PALETTE";
+const str_ini_palette_section: &[u8] = b"Palette";
+const str_ini_show_attack_once: &[u8] = b"ShowAttackAnimOnce";
+const str_ini_show_drop: &[u8] = b"ShowDrop";
+const str_ini_show_launch: &[u8] = b"ShowLaunch";
+const str_ini_sound_effects: &[u8] = b"Sound Effects";
+const str_ini_speed: &[u8] = b"Speed";
+const str_ini_timing: &[u8] = b"Timing";
+const str_ini_version: &[u8] = b"VERSION";
+const str_ini_version_section: &[u8] = b"Version";
 
 impl AnimationInfo {
 	/// The animations' info's constructor (0x00405c10) of `art`: its
@@ -187,7 +187,7 @@ impl UnitTypeArt {
 			a.flcs.push_dword(None);
 			a.flcs2.push_dword(None);
 			civ3_core::process::debug_output(civ3_base::text::until_nul(path));
-			civ3_core::process::debug_output(str_animation_not_found.get());
+			civ3_core::process::debug_output(str_animation_not_found);
 			return 0x16;
 		}
 		let frames = Flc::header_of(es, flc).frames_per_direction;
@@ -265,7 +265,7 @@ impl UnitTypeArt {
 		};
 		let mut file = IniFile::new(&resolved);
 		es.unit_type_arts[art].path = Some(resolved.clone());
-		let none = civ3_base::literals::source::str_none.get();
+		let none = civ3_base::literals::source::str_none;
 		let text =
 			|es: &mut EngineState, file: &mut IniFile, value: &mut FixedString<100>, key: &[u8]| {
 				file.read_string(es, key, value.data_mut(), none);
@@ -275,16 +275,16 @@ impl UnitTypeArt {
 			file.read_int(es, key, &mut out, fallback);
 			out
 		};
-		file.set_section(str_ini_speed.get());
-		let n = number(es, &mut file, str_ini_normal_speed.get(), 100);
+		file.set_section(str_ini_speed);
+		let n = number(es, &mut file, str_ini_normal_speed, 100);
 		es.unit_type_arts[art].normal_speed = n;
-		let n = number(es, &mut file, str_ini_fast_speed.get(), 150);
+		let n = number(es, &mut file, str_ini_fast_speed, 150);
 		es.unit_type_arts[art].fast_speed = n;
-		file.set_section(str_ini_version_section.get());
-		let n = number(es, &mut file, str_ini_version.get(), 0);
+		file.set_section(str_ini_version_section);
+		let n = number(es, &mut file, str_ini_version, 0);
 		es.unit_type_arts[art].version = n;
-		file.set_section(str_ini_palette_section.get());
-		text(es, &mut file, &mut value, str_ini_palette.get());
+		file.set_section(str_ini_palette_section);
+		text(es, &mut file, &mut value, str_ini_palette);
 		if value.is_empty() {
 			es.unit_type_arts[art].palette_path.assign(value.view());
 		} else {
@@ -293,12 +293,12 @@ impl UnitTypeArt {
 			let found = resolve(paths, es, folder.view());
 			es.unit_type_arts[art].palette_path.assign(&found);
 		}
-		file.set_section(str_ini_animations.get());
-		let n = number(es, &mut file, str_ini_show_launch.get(), 1);
+		file.set_section(str_ini_animations);
+		let n = number(es, &mut file, str_ini_show_launch, 1);
 		es.unit_type_arts[art].show_launch = n;
-		let n = number(es, &mut file, str_ini_show_drop.get(), 1);
+		let n = number(es, &mut file, str_ini_show_drop, 1);
 		es.unit_type_arts[art].show_drop = n;
-		let n = number(es, &mut file, str_ini_show_attack_once.get(), 0);
+		let n = number(es, &mut file, str_ini_show_attack_once, 0);
 		es.unit_type_arts[art].show_attack_once = n;
 		let mut names: UnitArtNames = list(civ3_base::vtable!(unit_art_names_vtable));
 		let kind_name = |es: &EngineState, k: usize| es.animation_kind_names[k].get();
@@ -344,7 +344,7 @@ impl UnitTypeArt {
 				*name = None;
 			}
 		}
-		file.set_section(str_ini_timing.get());
+		file.set_section(str_ini_timing);
 		for k in 0..19 {
 			file.read_float(es, kind_name(es, k), &mut seconds, 0x3f00_0000);
 			let a = &es.unit_type_arts[art];
@@ -371,7 +371,7 @@ impl UnitTypeArt {
 				.frame_lengths
 				.push_dword(seconds_of(ms));
 		}
-		file.set_section(str_ini_sound_effects.get());
+		file.set_section(str_ini_sound_effects);
 		for k in 0..19 {
 			text(es, &mut file, &mut value, kind_name(es, k));
 			in_folder(&mut folder, &value);
@@ -379,11 +379,7 @@ impl UnitTypeArt {
 				es.unit_type_arts[art].sounds.push_dword(None);
 				continue;
 			}
-			if value
-				.view()
-				.windows(str_amb.get().len())
-				.any(|w| w == str_amb.get())
-			{
+			if value.view().windows(str_amb.len()).any(|w| w == str_amb) {
 				let sound_path = resolve(paths, es, folder.view());
 				let a = &mut es.unit_type_arts[art];
 				if a.sound_paths[k].is_some() {
@@ -414,7 +410,7 @@ impl UnitTypeArt {
 /// The seconds of a frame of `ms` milliseconds: by 0.001, in doubles,
 /// stored as a float.
 fn seconds_of(ms: u32) -> F32 {
-	F32::new((f64::from(ms) * f64::from(*float_0_001.get())) as f32)
+	F32::new((f64::from(ms) * f64::from(float_0_001)) as f32)
 }
 
 /// The art's loaded second FLC `k`, none where its list has none: nothing
@@ -676,7 +672,7 @@ mod tests {
 		erase_all(&mut es, head, &mut size);
 		assert_eq!(size, 0);
 		assert_eq!(es.unit_art_nodes[head].next, Some(head));
-		assert_eq!(float_0_001.get().to_bits(), 0.001f32.to_bits());
+		assert_eq!(float_0_001.to_bits(), 0.001f32.to_bits());
 	}
 
 	#[test]

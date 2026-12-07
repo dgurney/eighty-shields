@@ -19,16 +19,6 @@ pub fn ftol(v: f64) -> i32 {
 	r as i64 as i32
 }
 
-/// Where the original returns to a non-code address, end the game.
-pub fn trap_at_return(reason: &str) -> ! {
-	fatal(format_args!("{reason}"))
-}
-
-/// Where the original faults at `location`.
-pub fn trap_at_address(location: u32, reason: &str) -> ! {
-	fatal(format_args!("{reason} at {location:#x}"))
-}
-
 /// x86's divide error in `function`.
 pub fn divide_error(function: &str) -> ! {
 	fatal(format_args!("divide error in {function}"))
@@ -124,9 +114,5 @@ mod tests {
 
 	fatal_test!(alldiv_by_zero_is_fatal, "divide error in __alldiv", {
 		alldiv(1, std::hint::black_box(0));
-	});
-
-	fatal_test!(trap_names_its_address, "bad jump at 0x401000", {
-		trap_at_address(0x401000, "bad jump");
 	});
 }

@@ -40,21 +40,21 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_preferences_background = b"art\\interface\\x_pref background.pcx");
-	civ3_base::literal!(pub preference_flags: [u32; 33] = [
+	pub const str_preferences_background: &[u8] = b"art\\interface\\x_pref background.pcx";
+	pub const preference_flags: [u32; 33] = [
 		0x2, 0x100000, 0x1, 0x80000, 0xfffffffe, 0x4000000, 0x40000, 0x1000, 0x2000000, 0x10000,
 		0x200000, 0x400000, 0x8000000, 0x10000000, 0x20000000, 0x40000000, 0x100, 0x200, 0x800000,
 		0x1000000, 0x2000, 0x800, 0x400, 0x10, 0x20, 0x40, 0x80, 0x4000, 0x8000, 0x20000, 0xc, 0x8,
 		0x4,
-	]);
-	civ3_base::literal!(pub preference_box_x: [i32; 33] = [
+	];
+	pub const preference_box_x: [i32; 33] = [
 		103, 103, 103, 103, 103, 103, 400, 400, 400, 400, 400, 400, 658, 658, 658, 658, 103, 103,
 		103, 103, 103, 103, 400, 400, 400, 400, 400, 658, 658, 658, 103, 103, 103,
-	]);
-	civ3_base::literal!(pub preference_box_y: [i32; 33] = [
+	];
+	pub const preference_box_y: [i32; 33] = [
 		143, 165, 187, 209, 231, 253, 143, 165, 187, 209, 231, 253, 143, 165, 187, 253, 346, 368,
 		390, 412, 434, 456, 346, 368, 390, 412, 434, 346, 368, 390, 555, 585, 615,
-	]);
+	];
 }
 use source_literals::*;
 
@@ -368,7 +368,7 @@ impl AudioPreferences {
 		play_sound_effect(&mut cx.rules(), u32::from(accepted == 0));
 		if accepted != 0 {
 			for i in 0..33 {
-				let flag = preference_flags.get()[i];
+				let flag = preference_flags[i];
 				if (flag as i32) > 0 && flag & flag.wrapping_sub(1) == 0 {
 					let on = checked(cx, id, i);
 					if on {
@@ -468,8 +468,7 @@ impl AudioPreferences {
 		let mut surface = Surface::new(cx);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		surface.init(cx, sw as u32, sh as u32, 0, 1, 0, 0);
-		let file =
-			Scenario::resolve(&mut cx.rules(), str_preferences_background.get(), true).to_vec();
+		let file = Scenario::resolve(&mut cx.rules(), str_preferences_background, true).to_vec();
 		surface.read_pcx(cx, &file, None, 0, 0x100, 1);
 		let height = match surface.jgl_surface {
 			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height(),
@@ -515,12 +514,12 @@ impl AudioPreferences {
 			};
 			for i in 0..33 {
 				let b = check_box(cx, id, i);
-				let bx = x + preference_box_x.get()[i];
-				let by = y + preference_box_y.get()[i];
+				let bx = x + preference_box_x[i];
+				let by = y + preference_box_y[i];
 				CheckBoxState::reset_control(cx, b);
 				list_part_set_bounds(cx, b, bx - 2, by - 3, image_w, image_h, 0);
-				let bit = preference_flags.get()[i];
-				CheckBoxState::set_text(cx, b, Some(str_none.get()), bit as i32, 1);
+				let bit = preference_flags[i];
+				CheckBoxState::set_text(cx, b, Some(str_none), bit as i32, 1);
 				dispatch::attach_to(cx, b, Some(id), bx - 1, by - 3, 0x1000120);
 				dispatch::open(cx, b, 0);
 				let on = if bit == 0xffff_fffe {
@@ -803,8 +802,8 @@ impl AudioPreferences {
 				cx,
 				id,
 				0xb00 + i as u32 * 4,
-				x + preference_box_x.get()[i] + 20,
-				y + preference_box_y.get()[i],
+				x + preference_box_x[i] + 20,
+				y + preference_box_y[i],
 				false,
 			);
 			let b = check_box(cx, id, i);

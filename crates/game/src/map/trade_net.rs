@@ -16,9 +16,9 @@ use crate::player::Player;
 use crate::state::{Cx, GameState, scenario};
 use crate::trade_net::{Connections, PathFlag, PathStep, TradeNet};
 
-civ3_base::string!(str_have_luxury = b"HAVE_LUXURY");
-civ3_base::string!(str_have_resource = b"HAVE_RESOURCE");
-civ3_base::string!(str_have_resource_no_unit = b"HAVE_RESOURCE_NO_UNIT");
+const str_have_luxury: &[u8] = b"HAVE_LUXURY";
+const str_have_resource: &[u8] = b"HAVE_RESOURCE";
+const str_have_resource_no_unit: &[u8] = b"HAVE_RESOURCE_NO_UNIT";
 
 /// The game's map's tile at a city's place, by map_tile.
 fn tile_of(gs: &GameState, city: CityRef) -> TileRef {
@@ -625,7 +625,7 @@ impl TradeNet {
 				text_param(cx, 0, &name);
 				let name = city_name(cx.gs, luxury_city);
 				text_param(cx, 1, &name);
-				show(cx, &mut popup, str_have_luxury.get());
+				show(cx, &mut popup, str_have_luxury);
 				popup.release(cx);
 			}
 		}
@@ -653,12 +653,12 @@ impl TradeNet {
 				}
 				let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
 				text_param(cx, 2, &name);
-				show(cx, &mut popup, str_have_resource.get());
+				show(cx, &mut popup, str_have_resource);
 				popup.release(cx);
 				return;
 			}
 		}
-		show(cx, &mut popup, str_have_resource_no_unit.get());
+		show(cx, &mut popup, str_have_resource_no_unit);
 		popup.release(cx);
 	}
 

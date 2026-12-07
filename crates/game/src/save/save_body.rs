@@ -55,8 +55,8 @@ use crate::tutorial::{TheTutorial, Tutorial};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::string!(pub str_fixing_corrupt_save = b"[::game_data()]: Fixing corrupt saved game...\n");
-	civ3_base::string!(pub str_variables = b"VARIABLES");
+	pub const str_fixing_corrupt_save: &[u8] = b"[::game_data()]: Fixing corrupt saved game...\n";
+	pub const str_variables: &[u8] = b"VARIABLES";
 }
 
 // What the network object's dword at 0x20 loses at a load, down to 0
@@ -215,7 +215,7 @@ fn fix_unit_count(gs: &mut GameState, player: u32) {
 	if p.unit_count >= 0 {
 		return;
 	}
-	civ3_core::process::debug_output(source_literals::str_fixing_corrupt_save.get());
+	civ3_core::process::debug_output(source_literals::str_fixing_corrupt_save);
 	let n = p.unit_count;
 	p.unit_count = 0;
 	gs.game.unit_count += if n < 0 {
@@ -574,7 +574,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 /// it): each player's automatic improvements and trade connections computed
 /// again, the barbarians' (player 0) not, then the network's resources.
 pub fn rebuild_trade_network(cx: &mut Cx<'_>) {
-	civ3_core::process::debug_output(str_building_trade_network.get());
+	civ3_core::process::debug_output(str_building_trade_network);
 	let in_game = |gs: &GameState, p: u32| {
 		let id = gs.players[p as usize].id;
 		gs.game.player_bits & (1u32 << ((id as u32) & 31)) != 0
@@ -619,11 +619,7 @@ impl Tutorial {
 		reader.init(0x104);
 		let name = cx.gs.tutorial_file.get();
 		let path = Scenario::resolve(cx, name, true).to_vec();
-		if reader.open(
-			cx.es,
-			Some(&path),
-			Some(source_literals::str_variables.get()),
-		) {
+		if reader.open(cx.es, Some(&path), Some(source_literals::str_variables)) {
 			reader.destruct();
 			return 1;
 		}

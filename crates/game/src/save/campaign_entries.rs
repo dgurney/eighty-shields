@@ -13,7 +13,6 @@
 //! the vector's block is the heap's, and nothing hashes the record.
 
 use civ3_base::layout::{load_range, save_range};
-use civ3_base::text::TextRead;
 use civ3_base::{record_code, vtable};
 
 use crate::engine::dataio::{BlockOwner, DataIOBase, rest};
@@ -135,7 +134,7 @@ impl CampaignEntry {
 			..CampaignEntry::default()
 		};
 		e.io.vtable = vtable!(campaign_entry_vtable);
-		e.io.fourcc = record_code(str_gmrc.get(), true);
+		e.io.fourcc = record_code(str_gmrc, true);
 		e.clear();
 		e
 	}
@@ -222,35 +221,16 @@ impl CampaignEntry {
 		fourcc
 	}
 
-	/// Each text field read as a C string across the entry's members to its
-	/// end, up to the first zero byte (stopping at the entry's end where no
-	/// NUL follows).
 	pub fn name_text(&self) -> Vec<u8> {
-		let mut r = TextRead::new();
-		r.from_text(&self.name)
-			.from_value(self.campaign)
-			.from_value(self.score)
-			.from_value(self.unknown_12c)
-			.from_value(self.civilization)
-			.from_value(self.difficulty)
-			.from_value(self.victory)
-			.from_value(self.race)
-			.from_text(&self.civilization_name)
-			.from_text(&self.difficulty_name);
-		r.take()
+		self.name.view().to_vec()
 	}
 
 	pub fn civilization_name_text(&self) -> Vec<u8> {
-		let mut r = TextRead::new();
-		r.from_text(&self.civilization_name)
-			.from_text(&self.difficulty_name);
-		r.take()
+		self.civilization_name.view().to_vec()
 	}
 
 	pub fn difficulty_name_text(&self) -> Vec<u8> {
-		let mut r = TextRead::new();
-		r.from_text(&self.difficulty_name);
-		r.take()
+		self.difficulty_name.view().to_vec()
 	}
 }
 

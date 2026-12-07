@@ -1,7 +1,6 @@
 //! A city's civil disorder and its celebration each turn, and the
 //! tutorial's lesson of disorder.
 
-use civ3_base::string;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::unit_art::UnitArt;
 
@@ -15,11 +14,11 @@ use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, player, scenario};
 use crate::tutorial::Tutorial;
 
-string!(str_civil_disorder = b"CIVIL_DISORDER");
-string!(str_civil_disorder_intensifies = b"CIVIL_DISORDER_INTENSIFIES");
-string!(str_civil_disorder_over = b"CIVIL_DISORDER_OVER");
-string!(str_we_love_king = b"WELOVEKING");
-string!(str_we_love_king_over = b"WELOVEKINGOVER");
+const str_civil_disorder: &[u8] = b"CIVIL_DISORDER";
+const str_civil_disorder_intensifies: &[u8] = b"CIVIL_DISORDER_INTENSIFIES";
+const str_civil_disorder_over: &[u8] = b"CIVIL_DISORDER_OVER";
+const str_we_love_king: &[u8] = b"WELOVEKING";
+const str_we_love_king_over: &[u8] = b"WELOVEKINGOVER";
 
 const none: u32 = 0xFFFF_FFFF;
 // The city's animations of disorder and of its celebration (fireworks),
@@ -156,7 +155,7 @@ impl City {
 						let building = scenario::building(cx.gs, b).name.view().to_vec();
 						text(cx, 1, &building);
 						play_city_sound(cx, 0);
-						message(cx, str_civil_disorder_intensifies.get());
+						message(cx, str_civil_disorder_intensifies);
 						return;
 					}
 				}
@@ -166,7 +165,7 @@ impl City {
 				let name = city_name(cx.gs, city);
 				text(cx, 0, &name);
 				riot_sound(cx);
-				message(cx, str_civil_disorder.get());
+				message(cx, str_civil_disorder);
 				return;
 			}
 			cx.gs.cities[city].status &= !City::civil_disorder;
@@ -176,7 +175,7 @@ impl City {
 			if screens {
 				let name = city_name(cx.gs, city);
 				text(cx, 0, &name);
-				message(cx, str_civil_disorder_over.get());
+				message(cx, str_civil_disorder_over);
 			}
 			redraw(cx);
 			return;
@@ -196,7 +195,7 @@ impl City {
 			if cx.gs.game.preferences & disorder_reports != 0 {
 				cx.ui.disorder_report(cx.gs, cx.es, city, true);
 			} else {
-				message(cx, str_civil_disorder.get());
+				message(cx, str_civil_disorder);
 			}
 		}
 		redraw(cx);
@@ -255,7 +254,7 @@ impl City {
 				City::animation_setup(cx, city, celebration_animation, true, 5);
 			}
 			cx.gs.cities[city].status |= City::celebrating;
-			if tell(cx, str_we_love_king.get()) {
+			if tell(cx, str_we_love_king) {
 				play_sound_effect(cx, celebration_sound);
 			}
 			return;
@@ -267,6 +266,6 @@ impl City {
 			release(cx, city);
 		}
 		cx.gs.cities[city].status &= !City::celebrating;
-		tell(cx, str_we_love_king_over.get());
+		tell(cx, str_we_love_king_over);
 	}
 }

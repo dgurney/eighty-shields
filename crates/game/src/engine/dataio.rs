@@ -30,7 +30,7 @@ use crate::state::{Cx, GameState};
 use crate::tutorial::{Tutorial, tutorial_block};
 
 mod source_literals {
-	civ3_base::string!(pub str_dataio_error = b"DataIO Error");
+	pub const str_dataio_error: &[u8] = b"DataIO Error";
 	civ3_base::string!(pub str_out_of_sync = b"DataIO operation Out of sync: %s");
 	civ3_base::string!(pub str_past_end = b"DataIO operation past End of File: %s");
 	civ3_base::string!(pub str_system_error = b"DataIO operation System Error: %s");
@@ -248,7 +248,7 @@ impl DataIOBase {
 			}
 			return Some(size as u32);
 		}
-		civ3_core::process::debug_output(civ3_base::literals::source::str_fourcc_mismatch.get());
+		civ3_core::process::debug_output(civ3_base::literals::source::str_fourcc_mismatch);
 		self.fail(0, Error::out_of_sync as u32);
 		None
 	}
@@ -307,7 +307,7 @@ impl DataIOBase {
 		self.last_error = error as i32;
 		civ3_window::dialog::message(
 			&text,
-			source_literals::str_dataio_error.get(),
+			source_literals::str_dataio_error,
 			civ3_window::dialog::Buttons::Ok,
 			civ3_window::dialog::Icon::Information,
 		) as u32

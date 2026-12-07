@@ -39,7 +39,7 @@ use civ3_base::literals::source::{
 };
 
 mod source_literals {
-	civ3_base::string!(pub str_gcon_leaders = b"GCON_Leaders");
+	pub const str_gcon_leaders: &[u8] = b"GCON_Leaders";
 }
 use source_literals::str_gcon_leaders;
 
@@ -324,7 +324,7 @@ impl MilitaryAdvisor {
 						return;
 					}
 					set_area(cx, 1);
-					feedback(cx, str_mouseoverleftright.get());
+					feedback(cx, str_mouseoverleftright);
 					return;
 				}
 				7 => {
@@ -377,7 +377,7 @@ impl MilitaryAdvisor {
 			};
 			if unit.is_some() || city.is_some() {
 				let name = if who == screen_player(cx) {
-					str_mouseoverleftright.get()
+					str_mouseoverleftright
 				} else {
 					str_mouseoverright.get()
 				};
@@ -428,7 +428,7 @@ impl MilitaryAdvisor {
 				let text = label(cx, id, 2);
 				text_add(cx, &text);
 				text_add(cx, str_space.get());
-				text_add(cx, str_colon_short.get());
+				text_add(cx, str_colon_short);
 				text_add(cx, str_space.get());
 				let name = Player::civ_formal_name(&mut cx.rules(), p);
 				text_add(cx, &name);
@@ -602,7 +602,7 @@ impl MilitaryAdvisor {
 				8 => {
 					let civilopedia = cx.ui.civilopedia.id;
 					if Unit::has_ability(cx.gs, unit, 0x13) {
-						Civilopedia::open_entry(cx, civilopedia, str_gcon_leaders.get(), 1);
+						Civilopedia::open_entry(cx, civilopedia, str_gcon_leaders, 1);
 					} else {
 						let r#type = cx.gs.units[unit].r#type;
 						let link = Civilopedia::linked_entry(cx.ui, civilopedia, r#type, 9);
@@ -633,7 +633,7 @@ impl MilitaryAdvisor {
 				let link = Civilopedia::linked_entry(cx.ui, civilopedia, government, 4);
 				Civilopedia::show_entry(cx, civilopedia, link, 1);
 			} else if region == 7 && unit_at.is_none() {
-				Civilopedia::open_entry(cx, civilopedia, str_gcon_leaders.get(), 1);
+				Civilopedia::open_entry(cx, civilopedia, str_gcon_leaders, 1);
 			}
 		}
 		if unit_at.is_some() {

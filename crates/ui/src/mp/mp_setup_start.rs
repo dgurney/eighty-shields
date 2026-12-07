@@ -27,7 +27,7 @@ use crate::mp_setup_screen::MpSession;
 use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
-civ3_base::string!(str_waiting_for_session = b"WAITINGFORSESSION");
+const str_waiting_for_session: &[u8] = b"WAITINGFORSESSION";
 
 /// A map index's tile: its row, and its column of the row's half-width,
 /// shifted by the row's parity, as the map's x of a diamond.
@@ -387,7 +387,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 
 		cx,
 		popup,
 		&script,
-		str_waiting_for_session.get(),
+		str_waiting_for_session,
 		-1,
 		None,
 		0,
@@ -505,7 +505,7 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 	cx.gs.game.is_offline_mp = 0;
 	cx.gs.game.is_pbem = 0;
 	civ3_game::save::save::remove_autosaves(&mut cx.rules());
-	civ3_game::prefs::write_string(cx.gs, str_latest_save.get(), str_none.get());
+	civ3_game::prefs::write_string(cx.gs, str_latest_save, str_none);
 	for p in 0..Player::count as i32 {
 		Player::start(&mut cx.rules(), p, -1);
 	}
@@ -525,13 +525,13 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 		}
 		if start(cx, k) < 0 {
 			if r.kind == mp_player::remote {
-				crate::popup::error_message::error_message(cx, str_start_loc_error.get(), 1);
+				crate::popup::error_message::error_message(cx, str_start_loc_error, 1);
 			}
 			continue;
 		}
 		let p = &mut cx.gs.players[k as usize];
 		let take = |p: &mut Player, from: &[u8], into: CustomText| {
-			if civ3_base::text::cstr::view(from) == str_none.get() {
+			if civ3_base::text::cstr::view(from) == str_none {
 				return false;
 			}
 			p.copy_custom_text(into, civ3_base::text::cstr::view(from));

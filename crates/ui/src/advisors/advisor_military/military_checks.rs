@@ -1,5 +1,5 @@
 //! Checks military advisor and spaceship screen outputs on committed saves
-//! against `cpp_checks.txt`. Each save loads in a child process
+//! against `military_checks.txt`. Each save loads in a child process
 //! (`saved_games`) with RNG seeds fixed to 1, the screens constructed as at
 //! start-up, and the scenario art and Civilopedia entries loaded.
 //!
@@ -46,7 +46,7 @@ const saves: [&str; 4] = [
 const child_save: &str = "CIV3R_MILITARY_ADVISOR_CHILD_SAVE";
 
 #[test]
-fn military_advisor_and_spaceship_as_the_cpp() {
+fn military_advisor_and_spaceship_checks() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -57,12 +57,12 @@ fn military_advisor_and_spaceship_as_the_cpp() {
 		return;
 	}
 	let lines = children(
-		"advisors::advisor_military::cpp_checks::military_advisor_and_spaceship_as_the_cpp",
+		"advisors::advisor_military::military_checks::military_advisor_and_spaceship_checks",
 		child_save,
 		&saves,
 	);
 	let actual = lines.join("\n");
-	let expected: Vec<&str> = include_str!("cpp_checks.txt")
+	let expected: Vec<&str> = include_str!("military_checks.txt")
 		.lines()
 		.filter(|l| !l.starts_with('#') && !l.is_empty())
 		.collect();
@@ -167,8 +167,8 @@ fn run_save(install: &Path, save: &str) -> Vec<String> {
 	Civilopedia::read(
 		&mut cx,
 		civilopedia,
-		civ3_base::literals::source::str_civilopedia_file.get(),
-		civ3_base::literals::source::str_pedia_icons.get(),
+		civ3_base::literals::source::str_civilopedia_file,
+		civ3_base::literals::source::str_pedia_icons,
 		0,
 	);
 	// The spaceship screen's two colours, which their static constructors

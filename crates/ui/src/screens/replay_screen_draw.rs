@@ -34,7 +34,7 @@ use crate::state::UiCx;
 use crate::victory_status::VictoryStatus;
 
 mod source_literals {
-	civ3_base::string!(pub str_replay_win = b"REPLAY_WIN");
+	pub const str_replay_win: &[u8] = b"REPLAY_WIN";
 }
 use source_literals::*;
 
@@ -309,16 +309,7 @@ impl B {
 				// it to the entry's tile on the view, for a second.
 				let popup = screen(cx, id).popup_form.expect("the replay's popup form");
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(
-					cx,
-					popup,
-					&script,
-					str_replay_win.get(),
-					-1,
-					None,
-					0,
-					None,
-				);
+				dispatch::set_script_text(cx, popup, &script, str_replay_win, -1, None, 0, None);
 				let flags = Popup::flags(cx, popup);
 				Popup::set_flags(cx, popup, flags | popup_flags);
 				let (ex, ey) = {

@@ -6,10 +6,10 @@
 use crate::prefs;
 use crate::state::Cx;
 
-civ3_base::literal!(float_0_01: f32 = f32::from_bits(0x3c23_d70a));
-civ3_base::string!(str_flavor_relation_portion = b"FlavorRelationPortion");
-civ3_base::string!(str_flavor_relation_type = b"FlavorRelationType");
-civ3_base::string!(str_flavor_tech_base_portion = b"FlavorTechBasePortion");
+const float_0_01: f32 = f32::from_bits(0x3c23_d70a);
+const str_flavor_relation_portion: &[u8] = b"FlavorRelationPortion";
+const str_flavor_relation_type: &[u8] = b"FlavorRelationType";
+const str_flavor_tech_base_portion: &[u8] = b"FlavorTechBasePortion";
 
 /// The preference `key`'s number, `value` where the file has none.
 pub fn pref(cx: &mut Cx<'_>, key: &[u8], value: i32) -> i32 {
@@ -30,17 +30,16 @@ pub mod flavors {
 	/// it is outside), and FlavorRelationPortion and FlavorTechBasePortion,
 	/// percentages (90 and 30 by default) kept as fractions (0x004406e0).
 	pub fn read_prefs(cx: &mut Cx<'_>) {
-		let mut r#type = pref(cx, str_flavor_relation_type.get(), 4);
+		let mut r#type = pref(cx, str_flavor_relation_type, 4);
 		if r#type > 4 || r#type < 0 {
 			r#type = 4;
 		}
 		cx.gs.flavor_relation_type = r#type;
 		// Percentages, as floats: each times the float 0.01 as a double.
-		let portion =
-			|percent: i32| F32::new((f64::from(percent) * f64::from(*float_0_01.get())) as f32);
-		let relation = pref(cx, str_flavor_relation_portion.get(), 90);
+		let portion = |percent: i32| F32::new((f64::from(percent) * f64::from(float_0_01)) as f32);
+		let relation = pref(cx, str_flavor_relation_portion, 90);
 		cx.gs.flavor_relation_portion = portion(relation);
-		let tech = pref(cx, str_flavor_tech_base_portion.get(), 30);
+		let tech = pref(cx, str_flavor_tech_base_portion, 30);
 		cx.gs.flavor_tech_base_portion = portion(tech);
 	}
 }

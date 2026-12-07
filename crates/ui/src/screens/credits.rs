@@ -28,14 +28,14 @@ use crate::engine::window::window_helpers::reset_clip;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_credits_art_dir = b"art\\credits\\");
-	civ3_base::string!(pub str_credits_background = b"art\\Credits\\credits_BACKGROUND.pcx");
-	civ3_base::string!(pub str_credits_bink = b"art\\Credits\\bink64.pcx");
-	civ3_base::string!(pub str_credits_complete_back = b"art\\Credits\\Complete_Credit_Back.pcx");
-	civ3_base::string!(pub str_credits_file = b"Text\\complete_credits.txt");
-	civ3_base::string!(pub str_credits_mss = b"art\\Credits\\mss64.pcx");
-	civ3_base::string!(pub str_credits_section = b"CREDITS");
-	civ3_base::string!(pub str_credits_xcredit = b"XCREDIT");
+	pub const str_credits_art_dir: &[u8] = b"art\\credits\\";
+	pub const str_credits_background: &[u8] = b"art\\Credits\\credits_BACKGROUND.pcx";
+	pub const str_credits_bink: &[u8] = b"art\\Credits\\bink64.pcx";
+	pub const str_credits_complete_back: &[u8] = b"art\\Credits\\Complete_Credit_Back.pcx";
+	pub const str_credits_file: &[u8] = b"Text\\complete_credits.txt";
+	pub const str_credits_mss: &[u8] = b"art\\Credits\\mss64.pcx";
+	pub const str_credits_section: &[u8] = b"CREDITS";
+	pub const str_credits_xcredit: &[u8] = b"XCREDIT";
 }
 use source_literals::*;
 
@@ -329,22 +329,22 @@ impl Credits {
 		c.entries = None;
 		Credits::free(cx, id);
 
-		read_pcx(cx, &mut surf, str_credits_complete_back.get());
+		read_pcx(cx, &mut surf, str_credits_complete_back);
 		let back = credits(cx, id).sprite_1498.0;
 		copy_from(cx, back, &mut surf, 0, 0, screen_w, screen_h, 1, 1);
 
-		read_pcx(cx, &mut surf, str_credits_background.get());
+		read_pcx(cx, &mut surf, str_credits_background);
 		if credits(cx, id).sprites[0].is_none() {
 			let sprite = cx.es.sprites.insert(Sprite::new());
 			credits_mut(cx, id).sprites[0] = Some(sprite);
 			copy_from(cx, sprite, &mut surf, 0, 0, screen_w, screen_h, 1, 1);
 		}
 
-		load_logo(cx, &mut surf, bink_logo, str_credits_bink.get());
-		load_logo(cx, &mut surf, mss_logo, str_credits_mss.get());
+		load_logo(cx, &mut surf, bink_logo, str_credits_bink);
+		load_logo(cx, &mut surf, mss_logo, str_credits_mss);
 
-		let xcredit_path = Art::resolve(cx, str_credits_file.get());
-		if !text_open(cx.es, Some(&xcredit_path), Some(str_credits_xcredit.get())) {
+		let xcredit_path = Art::resolve(cx, str_credits_file);
+		if !text_open(cx.es, Some(&xcredit_path), Some(str_credits_xcredit)) {
 			let mut tail: Option<EntryAt> = None;
 			loop {
 				// A section that runs to the file's end ends there, where
@@ -372,7 +372,7 @@ impl Credits {
 				let art_name = &rest[second_sep + 1..];
 
 				cx.es.temp_str.data_mut()[0] = 0;
-				cx.es.temp_str.assign(str_credits_art_dir.get());
+				cx.es.temp_str.assign(str_credits_art_dir);
 				cx.es.temp_str.append(art_name);
 				let name = cx.es.temp_str.view().to_vec();
 				read_pcx(cx, &mut surf, &name);
@@ -401,8 +401,8 @@ impl Credits {
 
 		surf.release_surface(cx.es);
 
-		let credits_path = Art::resolve(cx, str_credits_file.get());
-		if !text_open(cx.es, Some(&credits_path), Some(str_credits_section.get())) {
+		let credits_path = Art::resolve(cx, str_credits_file);
+		if !text_open(cx.es, Some(&credits_path), Some(str_credits_section)) {
 			credits_mut(cx, id).max_line_width = 0;
 			loop {
 				// The section's end without its '#' ends it at the file's

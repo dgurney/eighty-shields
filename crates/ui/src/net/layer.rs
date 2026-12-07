@@ -39,10 +39,10 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use civ3_base::Fields;
 use civ3_base::FixedString;
 use civ3_base::crt::format::Arg;
 use civ3_base::literals::source as literals;
-use civ3_base::{Fields, literal, string};
 use civ3_game::net::message::{MessageHead, head_size};
 use civ3_game::net::multiplayer::LayerState;
 use civ3_net::{Address, Answer, Description, Event, Listener, Player, PlayerInfo, Reason, Status};
@@ -213,18 +213,18 @@ const fn widen<const N: usize>(text: &[u8; N]) -> [u16; N] {
 	wide
 }
 
-literal!(str_mp_default_session: [u16; 19] = widen(b"Mission Impossible\0"));
-string!(str_mp_description = b"%S - %d/%d flags:%X");
-string!(str_mp_join_data = b"Firaxis");
-string!(str_mp_join_refusal = b"You are so uncool, get outa here");
-string!(str_mp_join_welcome = b"You are a hipster, come on in");
-string!(str_mp_port = b"Port = %d");
-string!(str_mp_receive_bytes = b"RecvBytes = %u");
-string!(str_mp_receive_calls = b"RecvCalls = %u");
-string!(str_mp_send_bytes = b"SendBytes = %u");
-string!(str_mp_send_calls = b"SendCalls = %u");
-string!(str_mp_sent = b"[%4d] %4d.%03d NetMsg[%d] to %d, size %d");
-string!(str_mp_time_alive = b"TimeAlive = %u");
+const str_mp_default_session: [u16; 19] = widen(b"Mission Impossible\0");
+const str_mp_description: &[u8] = b"%S - %d/%d flags:%X";
+const str_mp_join_data: &[u8] = b"Firaxis";
+const str_mp_join_refusal: &[u8] = b"You are so uncool, get outa here";
+const str_mp_join_welcome: &[u8] = b"You are a hipster, come on in";
+const str_mp_port: &[u8] = b"Port = %d";
+const str_mp_receive_bytes: &[u8] = b"RecvBytes = %u";
+const str_mp_receive_calls: &[u8] = b"RecvCalls = %u";
+const str_mp_send_bytes: &[u8] = b"SendBytes = %u";
+const str_mp_send_calls: &[u8] = b"SendCalls = %u";
+const str_mp_sent: &[u8] = b"[%4d] %4d.%03d NetMsg[%d] to %d, size %d";
+const str_mp_time_alive: &[u8] = b"TimeAlive = %u";
 
 /// Host-only network session state (not an original global; ignored by state
 /// walks and saves).
@@ -329,7 +329,7 @@ pub(crate) fn text(at: &[u8]) -> Vec<u8> {
 
 /// The game's connect data: "Firaxis" with its NUL, eight bytes.
 fn join_data() -> Vec<u8> {
-	let mut data = str_mp_join_data.get().to_vec();
+	let mut data = str_mp_join_data.to_vec();
 	data.push(0);
 	data
 }
@@ -360,7 +360,7 @@ fn description_read(cx: &mut UiCx<'_>) {
 		remark(
 			cx,
 			1,
-			str_mp_description.get(),
+			str_mp_description,
 			&[
 				Arg::Wide(Some(&name)),
 				Arg::Int(d.players),
@@ -381,7 +381,7 @@ fn voice_start(cx: &mut UiCx<'_>) -> u32 {
 	cx.ui.net.voice_ready = 0;
 	cx.ui.net.voice_player_count = 0;
 	let quality =
-		civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::str_voice_quality.get(), 0);
+		civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::str_voice_quality, 0);
 	if quality == 0 || quality as u32 > 7 {
 		return hr::voice_not_initialized;
 	}
@@ -438,7 +438,7 @@ fn set_host_address(cx: &mut UiCx<'_>, host: &[u8], port: u32) {
 		host: text(host),
 		port: port as u16,
 	});
-	remark(cx, 2, str_mp_port.get(), &[Arg::Int(port)]);
+	remark(cx, 2, str_mp_port, &[Arg::Int(port)]);
 }
 
 fn port_of(attempt: i32) -> u32 {
@@ -495,9 +495,9 @@ impl Listener for UiCx<'_> {
 		Answer {
 			accept: game,
 			reply: copy_text(if game {
-				str_mp_join_welcome.get()
+				str_mp_join_welcome
 			} else {
-				str_mp_join_refusal.get()
+				str_mp_join_refusal
 			}),
 		}
 	}
@@ -667,7 +667,7 @@ pub fn host_begin(cx: &mut UiCx<'_>, guid: Option<&[u8; 16]>, _unused: u32) {
 	}
 	s.description.max_players = 8;
 	// The default name is DirectPlay's wide string of ASCII.
-	let default_name = str_mp_default_session.get();
+	let default_name = &str_mp_default_session;
 	s.description.name = default_name[..default_name.len() - 1]
 		.iter()
 		.map(|&c| c as u8)
@@ -675,7 +675,7 @@ pub fn host_begin(cx: &mut UiCx<'_>, guid: Option<&[u8; 16]>, _unused: u32) {
 	set_state(cx, LayerState::layer_started);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
-	civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::str_voice_quality.get(), 0);
+	civ3_game::prefs::read_and_write_int(&mut cx.rules(), literals::str_voice_quality, 0);
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.
@@ -702,16 +702,11 @@ pub fn close(cx: &mut UiCx<'_>) -> u32 {
 	let alive = civ3_core::timer::milliseconds().wrapping_sub(net.mp_layer_started);
 	let (received, received_bytes) = (net.mp_messages_received, net.mp_bytes_received);
 	let (sent, sent_bytes) = (net.mp_messages_sent, net.mp_bytes_sent);
-	remark(cx, 1, str_mp_time_alive.get(), &[Arg::Int(alive)]);
-	remark(cx, 1, str_mp_receive_calls.get(), &[Arg::Int(received)]);
-	remark(
-		cx,
-		1,
-		str_mp_receive_bytes.get(),
-		&[Arg::Int(received_bytes)],
-	);
-	remark(cx, 1, str_mp_send_calls.get(), &[Arg::Int(sent)]);
-	remark(cx, 1, str_mp_send_bytes.get(), &[Arg::Int(sent_bytes)]);
+	remark(cx, 1, str_mp_time_alive, &[Arg::Int(alive)]);
+	remark(cx, 1, str_mp_receive_calls, &[Arg::Int(received)]);
+	remark(cx, 1, str_mp_receive_bytes, &[Arg::Int(received_bytes)]);
+	remark(cx, 1, str_mp_send_calls, &[Arg::Int(sent)]);
+	remark(cx, 1, str_mp_send_bytes, &[Arg::Int(sent_bytes)]);
 	set_state(cx, LayerState::layer_closing);
 	// The voice's stop (0x0049c580), which has nothing to stop. The peer's
 	// Close: the session left, every player's departure handled before it
@@ -826,7 +821,7 @@ pub fn connect_ip(cx: &mut UiCx<'_>, name: &[u8], ip: u32, wait: u8, attempt: i3
 		host,
 		port: port as u16,
 	});
-	remark(cx, 2, str_mp_port.get(), &[Arg::Int(port)]);
+	remark(cx, 2, str_mp_port, &[Arg::Int(port)]);
 	join(cx, name, wait)
 }
 
@@ -887,7 +882,7 @@ pub fn send(cx: &mut UiCx<'_>, head: &mut MessageHead, body: &[u8]) {
 		remark(
 			cx,
 			3,
-			str_mp_sent.get(),
+			str_mp_sent,
 			&[
 				Arg::Int(head.sequence),
 				Arg::Int(at / 1000),

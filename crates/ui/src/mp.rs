@@ -201,7 +201,7 @@ pub(crate) fn description_box_sprites(
 	read_art(
 		cx,
 		surface,
-		civ3_base::literals::source::str_civilopedia_description_box.get(),
+		civ3_base::literals::source::str_civilopedia_description_box,
 		1,
 	);
 	for (k, sprite) in sprites.into_iter().enumerate() {

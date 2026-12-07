@@ -15,7 +15,7 @@ use civ3_base::crt::scan;
 use civ3_base::crt::streams::{at_eof, fopen};
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::literals::source::{str_mouseoverleft, str_space};
-use civ3_base::text::{TextRead, cstr};
+use civ3_base::text::cstr;
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::TextReader;
@@ -43,10 +43,10 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_hall_of_fame_background = b"art\\Advisors\\hall_o_fame_background.pcx");
-	civ3_base::string!(pub str_hall_of_fame_win = b"HALL_OF_FAME_WIN");
-	civ3_base::string!(pub str_high_scores = b"HighScores.cv3");
-	civ3_base::string!(pub str_read = b"r");
+	pub const str_hall_of_fame_background: &[u8] = b"art\\Advisors\\hall_o_fame_background.pcx";
+	pub const str_hall_of_fame_win: &[u8] = b"HALL_OF_FAME_WIN";
+	pub const str_high_scores: &[u8] = b"HighScores.cv3";
+	pub const str_read: &[u8] = b"r";
 }
 use source_literals::*;
 
@@ -425,18 +425,8 @@ impl HighScore {
 		}
 	}
 
-	/// The name read as a C string across the five numbers that follow it,
-	/// up to the first zero byte (stopping at `won` rather than reading into
-	/// `next`).
 	pub fn name_text(&self) -> Vec<u8> {
-		let mut r = TextRead::new();
-		r.from_text(&self.name)
-			.from_value(self.race)
-			.from_value(self.score)
-			.from_value(self.difficulty)
-			.from_value(self.victory)
-			.from_value(self.won);
-		r.take()
+		self.name.view().to_vec()
 	}
 
 	/// The scalar deleting destructor of a high score (its vtable's slot
@@ -608,7 +598,7 @@ impl HallOfFame {
 	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		let mut surface = Surface::new(cx);
 		let mut reader = TextReader::new();
-		let art = Art::resolve(cx, str_hall_of_fame_background.get());
+		let art = Art::resolve(cx, str_hall_of_fame_background);
 		surface.read_pcx(cx, &art, None, 0, 0x100, 2);
 		let background = hall(cx, id).background.0;
 		cut_from(cx, background, &surface, 0, 0, width, height, 1, 1);
@@ -641,7 +631,7 @@ impl HallOfFame {
 		reader.init(HallOfFame::label_size);
 		let labels_file = cx.es.labels_file.get();
 		let labels = Art::resolve(cx, labels_file);
-		if !reader.open(cx.es, Some(&labels), Some(str_hall_of_fame_win.get())) {
+		if !reader.open(cx.es, Some(&labels), Some(str_hall_of_fame_win)) {
 			for k in 0..HallOfFame::label_count as usize {
 				let line = line_or_empty(reader.read_line());
 				civ3_io::cp1252::copy_bounded(hall_mut(cx, id).labels[k].data_mut(), &line);
@@ -1152,7 +1142,7 @@ impl HallOfFame {
 		// Both lists emptied, each node deleted through its vtable.
 		empty_list(cx, id, ListAt::Scores);
 		empty_list(cx, id, ListAt::Shown);
-		let Some(mut f) = fopen(str_high_scores.get(), str_read.get()) else {
+		let Some(mut f) = fopen(str_high_scores, str_read) else {
 			return;
 		};
 		if at_eof(&f) {

@@ -22,7 +22,7 @@ use crate::mp::{
 };
 use crate::state::UiCx;
 
-civ3_base::string!(str_gamespy_connect_failed = b"***Error: Connect Failed\n");
+const str_gamespy_connect_failed: &[u8] = b"***Error: Connect Failed\n";
 
 fn connecting<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GamespyConnecting {
 	cx.ui.windows.part_mut::<GamespyConnecting>(id)
@@ -255,7 +255,7 @@ pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, peer: u32, success: i32, par
 	let id = cx.ui.gamespy_connecting.id;
 	connecting(cx, id).success = success;
 	if success == 0 {
-		civ3_core::process::debug_output(str_gamespy_connect_failed.get());
+		civ3_core::process::debug_output(str_gamespy_connect_failed);
 	}
 	let connecting_peer = cx.ui.gamespy_peer;
 	if connecting_peer != 0 {

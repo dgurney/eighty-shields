@@ -27,9 +27,9 @@ use crate::unit::{Unit, UnitRef};
 
 use super::player_ai::landmass_count;
 
-civ3_base::literal!(float_1_commerce: f32 = 1.0);
-civ3_base::literal!(float_4_irrigation: f32 = 4.0);
-civ3_base::literal!(float_4_mining: f32 = 4.0);
+const float_1_commerce: f32 = 1.0;
+const float_4_irrigation: f32 = 4.0;
+const float_4_mining: f32 = 4.0;
 
 // The TFRM jobs (biq::WorkerJob) and the unit's state for a job.
 const job_mine: i32 = WorkerJob::mine;
@@ -219,21 +219,11 @@ impl City {
 				ftol(weight + f64::from(base))
 			};
 			let food = Map::food_yield_at(cx.gs, x, y, kind, owner, irrigate as i32, Some(city));
-			v = weighted(
-				food,
-				*float_4_irrigation.get(),
-				*game_literals::float_1_4.get(),
-				v,
-			);
+			v = weighted(food, float_4_irrigation, game_literals::float_1_4, v);
 			let shields = Map::shield_yield_at(cx.gs, x, y, kind, owner, mine as i32, Some(city));
-			v = weighted(
-				shields,
-				*float_4_mining.get(),
-				*game_literals::float_1_1.get(),
-				v,
-			);
+			v = weighted(shields, float_4_mining, game_literals::float_1_1, v);
 			let commerce = Map::commerce_yield_at(cx.gs, x, y, kind, owner, 1, Some(city));
-			v = weighted(commerce, *float_1_commerce.get(), 1.0, v);
+			v = weighted(commerce, float_1_commerce, 1.0, v);
 			let (cx0, cy0) = city_xy(cx.gs, city);
 			if irrigate
 				&& !Map::near_fresh_water(cx.gs, cx0, cy0, true)
@@ -440,10 +430,8 @@ impl City {
 	) -> bool {
 		let _ = kind;
 		let t = tile_at(cx.gs, x, y);
-		let mut irrigation = ftol(
-			f64::from(cx.gs.tiles[t].irrigation_bonus(cx.gs))
-				* f64::from(*float_4_irrigation.get()),
-		);
+		let mut irrigation =
+			ftol(f64::from(cx.gs.tiles[t].irrigation_bonus(cx.gs)) * f64::from(float_4_irrigation));
 		let mut food_extra = irrigation;
 		let owner = cx.gs.cities[city].owner;
 		if cx.gs.tiles[t].has_irrigation(0) == 0
@@ -453,8 +441,7 @@ impl City {
 			irrigation = 0;
 		}
 		let gs = &mut *cx.gs;
-		let mining =
-			ftol(f64::from(gs.tiles[t].mining_bonus(gs)) * f64::from(*float_4_mining.get()));
+		let mining = ftol(f64::from(gs.tiles[t].mining_bonus(gs)) * f64::from(float_4_mining));
 		if irrigation <= 0 {
 			return false;
 		}

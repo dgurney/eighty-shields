@@ -22,7 +22,7 @@ use crate::source_literals::{str_gcon_embassies, str_gcon_espionage};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_consoledrag = b"consoledrag");
+	pub const str_consoledrag: &[u8] = b"consoledrag";
 }
 
 /// The go-to's command of a dragged unit, and the command whose unit
@@ -197,7 +197,7 @@ fn drag_to(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	s.drag[2] = x;
 	s.drag[3] = y;
 	if civ3_engine::feedback::feedback_on(cx.es) != 0 {
-		civ3_engine::feedback::feedback_play(source_literals::str_consoledrag.get());
+		civ3_engine::feedback::feedback_play(source_literals::str_consoledrag);
 	}
 }
 
@@ -467,9 +467,9 @@ impl MainScreen {
 		if part == no_box {
 			MainScreen::right_click_tile(cx, id, tx, ty, sx, sy);
 		} else if part == box_embassies {
-			Civilopedia::open_entry(cx, pedia, str_gcon_embassies.get(), 1);
+			Civilopedia::open_entry(cx, pedia, str_gcon_embassies, 1);
 		} else if part == box_espionage {
-			Civilopedia::open_entry(cx, pedia, str_gcon_espionage.get(), 1);
+			Civilopedia::open_entry(cx, pedia, str_gcon_espionage, 1);
 		}
 	}
 

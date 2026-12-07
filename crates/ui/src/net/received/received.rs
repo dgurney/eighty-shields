@@ -9,7 +9,6 @@
 //! case does nothing.
 
 use civ3_base::FixedString;
-use civ3_base::string;
 use civ3_game::city::City;
 use civ3_game::fighter::Fighter;
 use civ3_game::net::message::MessageKind;
@@ -33,7 +32,7 @@ use crate::net::received::{
 };
 use crate::state::UiCx;
 
-string!(str_saves_folder = b"\\Saves\\");
+const str_saves_folder: &[u8] = b"\\Saves\\";
 
 /// The bytes of a city name message's name that its handler copies, as
 /// lstrcpynA takes them (its count, 0x0046fa9e).
@@ -82,7 +81,7 @@ fn save_path(path: &mut FixedString<save_path_room>, name: &[u8]) {
 	if folder.len() < 0x104 {
 		path.assign(&folder);
 	}
-	path.append(str_saves_folder.get());
+	path.append(str_saves_folder);
 	path.append(name);
 }
 

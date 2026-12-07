@@ -28,18 +28,18 @@ use crate::tile::MapBuilding;
 use crate::unit::Unit;
 
 mod source_literals {
-	civ3_base::string!(pub str_global_warming = b"GLOBALWARMING");
-	civ3_base::string!(pub str_global_warming_forest_jungle = b"GLOBALWARMING_FOREST_JUNGLE");
-	civ3_base::string!(pub str_good_appeared = b"GOODAPPEARED");
-	civ3_base::string!(pub str_good_disappeared = b"GOODDISAPPEARED");
-	civ3_base::string!(pub str_plague_kill = b"PLAGUE_KILL");
-	civ3_base::string!(pub str_resource_upkeep = b"performing resource upkeep...\n");
-	civ3_base::string!(pub str_summary_plague = b"SUMMARY_PLAGUE");
-	civ3_base::string!(pub str_verbose_plague = b"VERBOSE_PLAGUE");
-	civ3_base::string!(pub str_vlc_active = b"VLC_ACTIVE");
-	civ3_base::string!(pub str_vlc_erupts = b"VLC_ERUPTS");
-	civ3_base::string!(pub str_vlc_kills_city = b"VLC_KILLS_CITY");
-	civ3_base::string!(pub str_vlc_kills_unit = b"VLC_KILLS_UNIT");
+	pub const str_global_warming: &[u8] = b"GLOBALWARMING";
+	pub const str_global_warming_forest_jungle: &[u8] = b"GLOBALWARMING_FOREST_JUNGLE";
+	pub const str_good_appeared: &[u8] = b"GOODAPPEARED";
+	pub const str_good_disappeared: &[u8] = b"GOODDISAPPEARED";
+	pub const str_plague_kill: &[u8] = b"PLAGUE_KILL";
+	pub const str_resource_upkeep: &[u8] = b"performing resource upkeep...\n";
+	pub const str_summary_plague: &[u8] = b"SUMMARY_PLAGUE";
+	pub const str_verbose_plague: &[u8] = b"VERBOSE_PLAGUE";
+	pub const str_vlc_active: &[u8] = b"VLC_ACTIVE";
+	pub const str_vlc_erupts: &[u8] = b"VLC_ERUPTS";
+	pub const str_vlc_kills_city: &[u8] = b"VLC_KILLS_CITY";
+	pub const str_vlc_kills_unit: &[u8] = b"VLC_KILLS_UNIT";
 }
 use source_literals::*;
 
@@ -220,7 +220,7 @@ impl City {
 								text_param(cx, 0, &name);
 								let plague = cx.gs.scenario.game_setup.plague_name.view().to_vec();
 								text_param(cx, 1, &plague);
-								map_message(cx, x, y, str_plague_kill.get());
+								map_message(cx, x, y, str_plague_kill);
 							}
 							Unit::despawn(cx, u, 0, false, false, false, false, false, false);
 							cx.gs.cities[city].ctpg.losses += 1;
@@ -241,7 +241,7 @@ impl City {
 						i32::from(cx.gs.cities[city].x),
 						i32::from(cx.gs.cities[city].y),
 					);
-					map_message(cx, cx_x, cx_y, str_summary_plague.get());
+					map_message(cx, cx_x, cx_y, str_summary_plague);
 				}
 			}
 		}
@@ -317,7 +317,7 @@ impl City {
 				i32::from(cx.gs.cities[city].x),
 				i32::from(cx.gs.cities[city].y),
 			);
-			map_message(cx, x, y, str_summary_plague.get());
+			map_message(cx, x, y, str_summary_plague);
 			return;
 		}
 		if is_multiplayer(cx.gs) {
@@ -332,7 +332,7 @@ impl City {
 		text_param(cx, 1, &title);
 		text_param(cx, 2, &plague_name);
 		cx.es.temp_str[0] = 0;
-		cx.es.temp_str.assign(str_verbose_plague.get());
+		cx.es.temp_str.assign(str_verbose_plague);
 		let mut popup = Popup::new(cx, PopupKind::own);
 		let key = cx.es.temp_str.view().to_vec();
 		popup.text(cx, &key, -1, None, 0);
@@ -417,7 +417,7 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 	if checked_rem(cx.gs.game.turn, upkeep_turns, "world_resource_upkeep") != 0 {
 		return;
 	}
-	civ3_core::process::debug_output(str_resource_upkeep.get());
+	civ3_core::process::debug_output(str_resource_upkeep);
 	let mut t = 0;
 	while t < i32::from(cx.gs.scenario.map.tile_count) {
 		let at = t;
@@ -529,7 +529,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 		if cx.gs.tiles[t].explored & bit(id) != 0 {
 			let name = cx.gs.cities[city].name.view().to_vec();
 			text_param(cx, 0, &name);
-			map_message(cx, x, y, str_vlc_kills_city.get());
+			map_message(cx, x, y, str_vlc_kills_city);
 		}
 		let owner = i32::from(cx.gs.cities[city].owner);
 		City::raze(cx, city, owner, false);
@@ -549,7 +549,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	while id != -1 {
 		if let Some(u) = cx.gs.unit_list.object(id) {
 			if !told && cx.gs.units[u].owner == cx.ui.screen_player() {
-				map_message(cx, x, y, str_vlc_kills_unit.get());
+				map_message(cx, x, y, str_vlc_kills_unit);
 				told = true;
 			}
 			Unit::despawn(cx, u, 0, false, false, false, false, false, true);
@@ -644,7 +644,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 						effect_unread,
 					);
 					if seen(cx, x, y) {
-						map_message(cx, x, y, str_vlc_active.get());
+						map_message(cx, x, y, str_vlc_active);
 					}
 				} else if stage < erupting {
 					if cx.gs.tiles[tile].effect.is_none() {
@@ -669,7 +669,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 						flow.x = -1;
 					}
 					if seen(cx, x, y) {
-						map_message(cx, x, y, str_vlc_erupts.get());
+						map_message(cx, x, y, str_vlc_erupts);
 					}
 					cx.gs.tiles[tile].set_unknown_34(0);
 					Tile::start_effect(
@@ -788,9 +788,9 @@ pub fn climate(cx: &mut Cx<'_>) {
 		if to < told_as_change {
 			let to_name = name(cx, to);
 			text_param(cx, 1, &to_name);
-			map_message(cx, x, y, str_global_warming.get());
+			map_message(cx, x, y, str_global_warming);
 		} else {
-			map_message(cx, x, y, str_global_warming_forest_jungle.get());
+			map_message(cx, x, y, str_global_warming_forest_jungle);
 		}
 	}
 }
@@ -830,7 +830,7 @@ impl Map {
 			let name = scenario::resource(cx.gs, g).name.view().to_vec();
 			text_param_string(cx.es, 0, &name, none as i32, none as i32);
 			cx.ui
-				.map_message(cx.gs, cx.es, x, y, str_good_disappeared.get(), 1);
+				.map_message(cx.gs, cx.es, x, y, str_good_disappeared, 1);
 		}
 		if scenario::resource(cx.gs, g).r#type == good_strategic {
 			for (i, place) in order.iter_mut().enumerate() {
@@ -862,7 +862,7 @@ impl Map {
 				let name = scenario::resource(cx.gs, g).name.view().to_vec();
 				text_param_string(cx.es, 0, &name, none as i32, none as i32);
 				cx.ui
-					.map_message(cx.gs, cx.es, tx, ty, str_good_appeared.get(), 1);
+					.map_message(cx.gs, cx.es, tx, ty, str_good_appeared, 1);
 			};
 			let put = |gs: &mut GameState, tx: i32, ty: i32| {
 				let t = gs.scenario.map.tile_xy(tx, ty);

@@ -30,7 +30,7 @@ pub mod source_literals {
 		out
 	}
 
-	civ3_base::literal!(pub advisor_background_files: [[u8; 260]; 10] = [
+	pub const advisor_background_files: [[u8; 260]; 10] = [
 		padded(b"art\\Advisors\\domestic.pcx"),
 		padded(b"art\\Advisors\\trade.pcx"),
 		padded(b"art\\Advisors\\military.pcx"),
@@ -41,24 +41,24 @@ pub mod source_literals {
 		padded(b"art\\Advisors\\science_industrial_new.pcx"),
 		padded(b"art\\Advisors\\science_modern.pcx"),
 		padded(b"art\\Advisors\\dialogbox.pcx"),
-	]);
-	civ3_base::literal!(pub advisor_picture_files: [[u8; 260]; 6] = [
+	];
+	pub const advisor_picture_files: [[u8; 260]; 6] = [
 		padded(b"art\\SmallHeads\\popupDomestic.pcx"),
 		padded(b"art\\SmallHeads\\popupTrade.pcx"),
 		padded(b"art\\SmallHeads\\popupMilitary.pcx"),
 		padded(b"art\\SmallHeads\\popupForeign.pcx"),
 		padded(b"art\\SmallHeads\\popupCulture.pcx"),
 		padded(b"art\\SmallHeads\\popupScience.pcx"),
-	]);
-	civ3_base::string!(pub str_advisor_exit = b"art\\Advisors\\advisor_EXIT.pcx");
-	civ3_base::string!(pub str_advisor_moods = b"ADVISOR_MOODS");
-	civ3_base::string!(pub str_advisor_science_industrial = b"art\\Advisors\\science_industrial.pcx");
-	civ3_base::string!(pub str_advisor_tab = b"art\\smallheads\\advisor_tab.pcx");
-	civ3_base::string!(pub str_advisors_section = b"ADVISORS");
-	civ3_base::string!(pub str_citizen_descriptions = b"CITIZEN_DESCRIPTIONS");
-	civ3_base::string!(pub str_citizen_unhappy_reasons = b"CITIZEN_UNHAPPY_REASONS");
-	civ3_base::string!(pub str_foreign_mystery = b"art\\Advisors\\foreignMYSTERY.pcx");
-	civ3_base::string!(pub str_unit_palettes = b"Art\\Units\\Palettes\\ntp");
+	];
+	pub const str_advisor_exit: &[u8] = b"art\\Advisors\\advisor_EXIT.pcx";
+	pub const str_advisor_moods: &[u8] = b"ADVISOR_MOODS";
+	pub const str_advisor_science_industrial: &[u8] = b"art\\Advisors\\science_industrial.pcx";
+	pub const str_advisor_tab: &[u8] = b"art\\smallheads\\advisor_tab.pcx";
+	pub const str_advisors_section: &[u8] = b"ADVISORS";
+	pub const str_citizen_descriptions: &[u8] = b"CITIZEN_DESCRIPTIONS";
+	pub const str_citizen_unhappy_reasons: &[u8] = b"CITIZEN_UNHAPPY_REASONS";
+	pub const str_foreign_mystery: &[u8] = b"art\\Advisors\\foreignMYSTERY.pcx";
+	pub const str_unit_palettes: &[u8] = b"Art\\Units\\Palettes\\ntp";
 	civ3_base::string!(pub str_citizen_heads_file_text = b"art\\smallHeads\\popHeads.pcx");
 }
 
@@ -106,12 +106,12 @@ pub fn unit_art_load_palettes(cx: &mut UiCx<'_>) -> i32 {
 	let mut surface = Surface::new(cx);
 	let mut result = 0;
 	for k in 0..cx.es.unit_art.palettes.len() {
-		let mut path = source_literals::str_unit_palettes.get().to_vec();
+		let mut path = source_literals::str_unit_palettes.to_vec();
 		if k < 10 {
 			path.extend_from_slice(str_zero.get());
 		}
 		path.extend_from_slice(k.to_string().as_bytes());
-		path.extend_from_slice(str_pcx.get());
+		path.extend_from_slice(str_pcx);
 		cx.es.temp_str.assign(&path);
 		if let Some(old) = cx.es.unit_art.palettes[k].take() {
 			Palette::destruct(cx.es, old);
@@ -204,7 +204,7 @@ impl CitizenArts {
 		reader.open(
 			cx.es,
 			Some(&file),
-			Some(source_literals::str_citizen_descriptions.get()),
+			Some(source_literals::str_citizen_descriptions),
 		);
 		for k in 0..cx.ui.citizen_art.description_templates.len() {
 			let line = line_or_empty(reader.read_line());
@@ -214,7 +214,7 @@ impl CitizenArts {
 		reader.open(
 			cx.es,
 			Some(&file),
-			Some(source_literals::str_citizen_unhappy_reasons.get()),
+			Some(source_literals::str_citizen_unhappy_reasons),
 		);
 		for k in 0..cx.ui.citizen_art.unhappiness_reasons.len() {
 			let line = line_or_empty(reader.read_line());
@@ -239,10 +239,10 @@ impl MainScreen {
 		let count = cx.gs.scenario.civilization_count;
 		for i in 0..count {
 			let mut to = 12 * i as u32;
-			let icons = resolve(cx, str_pedia_icons.get());
+			let icons = resolve(cx, str_pedia_icons);
 			let key = scenario::civilization(cx.gs, i).civilopedia.view().to_vec();
 			if text_open(cx.es, Some(&icons), Some(&key)) {
-				let mystery = resolve(cx, source_literals::str_foreign_mystery.get());
+				let mystery = resolve(cx, source_literals::str_foreign_mystery);
 				surface.read_pcx(cx, &mystery, None, 0, 0x100, Surface::own_palette_mode);
 				for _ in 0..12 {
 					let sprite = cx.ui.leader_pictures[to as usize];
@@ -294,7 +294,7 @@ impl AdvisorsForm {
 			cx,
 			reader,
 			&file,
-			source_literals::str_advisors_section.get(),
+			source_literals::str_advisors_section,
 			&mut tabs,
 		);
 		cx.ui.windows.part_mut::<AdvisorsForm>(id).tab_names = tabs;
@@ -303,7 +303,7 @@ impl AdvisorsForm {
 			cx,
 			reader,
 			&file,
-			source_literals::str_advisor_moods.get(),
+			source_literals::str_advisor_moods,
 			&mut moods,
 		);
 		cx.ui.windows.part_mut::<AdvisorsForm>(id).mood_names = moods;
@@ -346,7 +346,7 @@ impl AdvisorsForm {
 			}
 			surface.read_pcx(cx, name, None, 0, 0x100, mode) == 0
 		};
-		let backgrounds = *source_literals::advisor_background_files.get();
+		let backgrounds = source_literals::advisor_background_files;
 		for k in 0..10usize {
 			let file = resolve(cx, cstr::view(&backgrounds[k]));
 			if read(cx, &mut surface, &file, Kept::Background(k), 1, &file) {
@@ -357,14 +357,14 @@ impl AdvisorsForm {
 		if cx.gs.save_minor < 10 {
 			// The original reads by the literal's name rather than the
 			// resolved path.
-			let name = source_literals::str_advisor_science_industrial.get();
+			let name = source_literals::str_advisor_science_industrial;
 			let file = resolve(cx, name);
 			if read(cx, &mut surface, &file, Kept::Background(7), 1, name) {
 				let sprite = form(cx, id).background_sprites[7].0;
 				copy_whole(cx, sprite, &mut surface);
 			}
 		}
-		let tabs = resolve(cx, source_literals::str_advisor_tab.get());
+		let tabs = resolve(cx, source_literals::str_advisor_tab);
 		if read(cx, &mut surface, &tabs, Kept::Tabs, 2, &tabs) {
 			for row in 0..6usize {
 				for column in 0..3usize {
@@ -374,7 +374,7 @@ impl AdvisorsForm {
 				}
 			}
 		}
-		let pictures = *source_literals::advisor_picture_files.get();
+		let pictures = source_literals::advisor_picture_files;
 		for k in 0..6usize {
 			let file = resolve(cx, cstr::view(&pictures[k]));
 			if !read(cx, &mut surface, &file, Kept::Picture(k), 2, &file) {
@@ -393,7 +393,7 @@ impl AdvisorsForm {
 				y += 0x96;
 			}
 		}
-		let exit = resolve(cx, source_literals::str_advisor_exit.get());
+		let exit = resolve(cx, source_literals::str_advisor_exit);
 		if read(cx, &mut surface, &exit, Kept::Close, 2, &exit) {
 			for k in 0..3usize {
 				let sprite = form(cx, id).close_pictures[k].0;

@@ -19,7 +19,7 @@ use crate::picker::{Picker, PickerClass, PickerRef};
 use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
-civ3_base::string!(str_improvement_complete = b"IMPROVEMENT_COMPLETE");
+const str_improvement_complete: &[u8] = b"IMPROVEMENT_COMPLETE";
 
 const none: u32 = 0xFFFFFFFF;
 
@@ -123,7 +123,7 @@ pub fn production_done_popup(
 		cx,
 		popup,
 		&script,
-		str_improvement_complete.get(),
+		str_improvement_complete,
 		-1,
 		None,
 		0,

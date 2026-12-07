@@ -16,9 +16,9 @@ use crate::tile::MapBuilding;
 use crate::unit::{Unit, UnitRef, find_unit};
 
 mod source_literals {
-	civ3_base::string!(pub str_our_nuke_failed = b"OURNUKEFAILED");
-	civ3_base::string!(pub str_their_nuke_failed_by_others = b"THEIRNUKEFAILEDBYOTHERS");
-	civ3_base::string!(pub str_their_nuke_failed_by_us = b"THEIRNUKEFAILEDBYUS");
+	pub const str_our_nuke_failed: &[u8] = b"OURNUKEFAILED";
+	pub const str_their_nuke_failed_by_others: &[u8] = b"THEIRNUKEFAILEDBYOTHERS";
+	pub const str_their_nuke_failed_by_us: &[u8] = b"THEIRNUKEFAILEDBYUS";
 }
 
 use source_literals::*;
@@ -238,7 +238,7 @@ impl Unit {
 		let key;
 		let screen = cx.ui.screen_player();
 		if cx.gs.units[u].owner == screen {
-			key = str_our_nuke_failed.get();
+			key = str_our_nuke_failed;
 		} else {
 			if victims[screen as usize] == 0 {
 				popup.release(cx);
@@ -253,9 +253,9 @@ impl Unit {
 				text_param_string(cx.es, 1, &protector, -1, -1);
 			}
 			key = if defended {
-				str_their_nuke_failed_by_us.get()
+				str_their_nuke_failed_by_us
 			} else {
-				str_their_nuke_failed_by_others.get()
+				str_their_nuke_failed_by_others
 			};
 		}
 		let flags = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };

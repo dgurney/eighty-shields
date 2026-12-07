@@ -5,8 +5,6 @@
 //! the text that follows.
 
 use civ3_base::FixedString;
-use civ3_base::raw::Raw;
-use civ3_base::text::TextRead;
 use civ3_engine::flc::drawing_palette;
 use civ3_engine::state::EngineState;
 use civ3_engine::text::text_helpers::text_change_case;
@@ -54,47 +52,6 @@ fn scheme_pixel(es: &mut EngineState, scheme: i32, entry: u32) -> u32 {
 	(((r >> 3 | 0xffe0_0000) << 5 | g >> 3) << 5) | b >> 3
 }
 
-/// The bytes of a text and its NUL run over a custom leader's fields in
-/// turn, as strcpy writes them: each field takes its size of them, or what
-/// is left.
-struct Spill<'a> {
-	text: &'a [u8],
-	at: usize,
-}
-
-impl Spill<'_> {
-	fn total(&self) -> usize {
-		self.text.len() + 1
-	}
-
-	/// The next bytes into a field of `size` bytes, or past it where `to`
-	/// is none (padding nothing reads).
-	fn field(&mut self, to: Option<&mut [u8]>, size: usize) {
-		if self.at >= self.total() {
-			return;
-		}
-		let n = size.min(self.total() - self.at);
-		if let Some(to) = to {
-			if self.at < self.text.len() {
-				let k = n.min(self.text.len() - self.at);
-				to[..k].copy_from_slice(&self.text[self.at..self.at + k]);
-			}
-			if self.at + n == self.total() {
-				to[n - 1] = 0;
-			}
-		}
-		self.at += n;
-	}
-
-	/// The next bytes into a number's bytes.
-	fn value<T: Raw>(&mut self, v: &mut T) {
-		let mut bytes = [0u8; 8];
-		v.store_le(&mut bytes[..T::SIZE]);
-		self.field(Some(&mut bytes[..T::SIZE]), T::SIZE);
-		*v = T::load_le(&bytes[..T::SIZE]);
-	}
-}
-
 /// A label's text by its index, as the text buffer's check_ptr gives it,
 /// empty where it gives none.
 fn label(gs: &GameState, es: &EngineState, index: u32) -> Vec<u8> {
@@ -112,31 +69,14 @@ fn pronoun(cx: &mut Cx<'_>, key: u32, out: &mut [u8], size: i32) {
 	text_change_case(out, 0);
 }
 
-/// A custom leader's text as the original reads it, a C string from its
-/// field: one that copy_custom_text ran past its field, without a NUL in it,
-/// reads on through the fields after it as far as pad1 (0x11b6), which
-/// nothing writes.
 pub(crate) fn custom_text(p: &Player, field: CustomText) -> Vec<u8> {
-	let mut r = TextRead::new();
-	let first = field as usize;
-	if first == 0 {
-		r.from_text(&p.custom_leader_name);
+	match field {
+		CustomText::leader_name => p.custom_leader_name.view().to_vec(),
+		CustomText::leader_title => p.custom_leader_title.view().to_vec(),
+		CustomText::formal_name => p.custom_formal_name.view().to_vec(),
+		CustomText::noun => p.custom_noun.view().to_vec(),
+		CustomText::adjective => p.custom_adjective.view().to_vec(),
 	}
-	if first <= 1 {
-		r.from_text(&p.custom_leader_title);
-	}
-	if first <= 2 {
-		r.from_text(&p.custom_formal_name);
-	}
-	if first <= 3 {
-		r.from_text(&p.custom_noun);
-	}
-	r.from_text(&p.custom_adjective)
-		.from_value(p.custom_gender)
-		.from_value(p.custom_198)
-		.from_value(p.arrays_allocated)
-		.from_value(p.destroyed_by);
-	r.take()
 }
 
 impl Player {
@@ -158,54 +98,13 @@ impl Player {
 		race_of(cx.gs, player).get_noun(cx.es).to_vec()
 	}
 
-	/// The hotseat setup copies its records' texts (0x104 bytes each) with
-	/// strcpy into the custom leader's fields of 0x18 to 0x28 bytes. A
-	/// longer text runs on, its NUL included, into the fields after it in
-	/// the player, as far as hotseat_accepted: 0x104 bytes from
-	/// custom_leader_name end at 0x1200, before password. Those fields are
-	/// saved, so the spill is written into each in turn. Only a crafted
-	/// network record, which the setup takes whole from another machine,
-	/// runs a text past hotseat_accepted: the original's goes on into the
-	/// password and after, and the rewrite's stops there.
 	pub fn copy_custom_text(&mut self, field: CustomText, text: &[u8]) {
-		let p = self;
-		let mut s = Spill {
-			text: civ3_base::text::until_nul(text),
-			at: 0,
-		};
-		let first = field as usize;
-		// The fields from custom_leader_name to hotseat_accepted, in the
-		// player's order; pad1 (0x11b6, 2 bytes) after destroyed_by, which
-		// nothing reads, is passed over.
-		for k in first..16 {
-			match k {
-				0 => s.field(Some(p.custom_leader_name.data_mut()), 0x20),
-				1 => s.field(Some(p.custom_leader_title.data_mut()), 0x18),
-				2 => s.field(Some(p.custom_formal_name.data_mut()), 0x28),
-				3 => s.field(Some(p.custom_noun.data_mut()), 0x28),
-				4 => s.field(Some(p.custom_adjective.data_mut()), 0x28),
-				5 => s.value(&mut p.custom_gender),
-				6 => s.value(&mut p.custom_198),
-				7 => s.value(&mut p.arrays_allocated),
-				8 => s.value(&mut p.destroyed_by),
-				9 => s.field(None, 2),
-				10 => {
-					for part in &mut p.score_parts {
-						let mut bits = part.stored();
-						s.value(&mut bits);
-						*part = civ3_base::F32::from_stored(bits);
-					}
-				}
-				11 => s.value(&mut p.airbase_count),
-				12 => {
-					for v in &mut p.victory_points {
-						s.value(v);
-					}
-				}
-				13 => s.value(&mut p.radar_tower_count),
-				14 => s.value(&mut p.outpost_count),
-				_ => s.field(Some(&mut p.hotseat_accepted), 32),
-			}
+		match field {
+			CustomText::leader_name => self.custom_leader_name.assign_truncated(text),
+			CustomText::leader_title => self.custom_leader_title.assign_truncated(text),
+			CustomText::formal_name => self.custom_formal_name.assign_truncated(text),
+			CustomText::noun => self.custom_noun.assign_truncated(text),
+			CustomText::adjective => self.custom_adjective.assign_truncated(text),
 		}
 	}
 

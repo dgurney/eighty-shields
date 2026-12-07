@@ -13,7 +13,6 @@ use civ3_base::literals::source::{
 	str_link_close, str_link_equals, str_link_open, str_we_convert_city,
 	str_we_convert_city_with_wonder,
 };
-use civ3_base::string;
 use civ3_base::x86::{bit, checked_div};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::unit_art::UnitArt;
@@ -37,24 +36,24 @@ use crate::state::game::player_is_human;
 use crate::state::{Cx, GameState, find_city, find_unit, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
-string!(str_barbarian_capture_city_gold = b"BARBARIAN_CAPTURE_CITY_GOLD");
-string!(str_barbarian_capture_city_population = b"BARBARIAN_CAPTURE_CITY_POPULATION");
-string!(str_barbarian_capture_city_production = b"BARBARIAN_CAPTURE_CITY_PRODUCTION");
-string!(str_barbarian_destroy_walls = b"BARBARIAN_DESTROY_WALLS");
-string!(str_city_lost_with_wonder = b"CITY_LOST_WITH_WONDER");
-string!(str_city_razed_with_wonder = b"CITY_RAZED_WITH_WONDER");
-string!(str_destroyedspaceship = b"DESTROYEDSPACESHIP");
-string!(str_lostspaceship = b"LOSTSPACESHIP");
-string!(str_resisters = b"RESISTERS");
-string!(str_seize_city_with_wonder = b"SEIZE_CITY_WITH_WONDER");
-string!(str_they_capture_city_gold = b"THEY_CAPTURE_CITY_GOLD");
-string!(str_they_convert_city = b"THEY_CONVERT_CITY");
-string!(str_they_convert_city_with_wonder = b"THEY_CONVERT_CITY_WITH_WONDER");
-string!(str_they_destroy_city_gold = b"THEY_DESTROY_CITY_GOLD");
-string!(str_they_raze_city_gold = b"THEY_RAZE_CITY_GOLD");
-string!(str_they_refused_to_convert_city = b"THEY_REFUSED_TO_CONVERT_CITY");
-string!(str_we_capture_city_gold = b"WE_CAPTURE_CITY_GOLD");
-string!(str_we_destroy_city_gold = b"WE_DESTROY_CITY_GOLD");
+const str_barbarian_capture_city_gold: &[u8] = b"BARBARIAN_CAPTURE_CITY_GOLD";
+const str_barbarian_capture_city_population: &[u8] = b"BARBARIAN_CAPTURE_CITY_POPULATION";
+const str_barbarian_capture_city_production: &[u8] = b"BARBARIAN_CAPTURE_CITY_PRODUCTION";
+const str_barbarian_destroy_walls: &[u8] = b"BARBARIAN_DESTROY_WALLS";
+const str_city_lost_with_wonder: &[u8] = b"CITY_LOST_WITH_WONDER";
+const str_city_razed_with_wonder: &[u8] = b"CITY_RAZED_WITH_WONDER";
+const str_destroyedspaceship: &[u8] = b"DESTROYEDSPACESHIP";
+const str_lostspaceship: &[u8] = b"LOSTSPACESHIP";
+const str_resisters: &[u8] = b"RESISTERS";
+const str_seize_city_with_wonder: &[u8] = b"SEIZE_CITY_WITH_WONDER";
+const str_they_capture_city_gold: &[u8] = b"THEY_CAPTURE_CITY_GOLD";
+const str_they_convert_city: &[u8] = b"THEY_CONVERT_CITY";
+const str_they_convert_city_with_wonder: &[u8] = b"THEY_CONVERT_CITY_WITH_WONDER";
+const str_they_destroy_city_gold: &[u8] = b"THEY_DESTROY_CITY_GOLD";
+const str_they_raze_city_gold: &[u8] = b"THEY_RAZE_CITY_GOLD";
+const str_they_refused_to_convert_city: &[u8] = b"THEY_REFUSED_TO_CONVERT_CITY";
+const str_we_capture_city_gold: &[u8] = b"WE_CAPTURE_CITY_GOLD";
+const str_we_destroy_city_gold: &[u8] = b"WE_DESTROY_CITY_GOLD";
 
 const none: u32 = 0xFFFF_FFFF;
 // The barbarians' raid: the shields up to which it takes a citizen or gold
@@ -219,11 +218,11 @@ fn wonders_param(cx: &mut Cx<'_>, city: CityRef) -> bool {
 		let bldg = scenario::building(cx.gs, at);
 		let t = &mut cx.es.temp_str;
 		t.data_mut()[0] = 0;
-		t.append(str_link_open.get());
+		t.append(str_link_open);
 		t.append(bldg.name.view());
-		t.append(str_link_equals.get());
+		t.append(str_link_equals);
 		t.append(bldg.civilopedia.view());
-		t.append(str_link_close.get());
+		t.append(str_link_close);
 		any = true;
 	}
 	if any {
@@ -304,8 +303,7 @@ impl Citizen {
 		text_param(cx, 0, &name);
 		let c = &cx.gs.cities[city];
 		let (x, y) = (i32::from(c.x), i32::from(c.y));
-		cx.ui
-			.map_message(cx.gs, cx.es, x, y, str_resistanceends.get(), 1);
+		cx.ui.map_message(cx.gs, cx.es, x, y, str_resistanceends, 1);
 	}
 }
 
@@ -354,7 +352,7 @@ impl City {
 			text_param(cx, 0, &title);
 			let name = city_name(cx.gs, city);
 			text_param(cx, 1, &name);
-			popup_text(cx, &mut popup, str_resisters.get());
+			popup_text(cx, &mut popup, str_resisters);
 			popup.show(cx);
 		}
 		popup.release(cx);
@@ -933,11 +931,11 @@ fn lose_spaceship(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, taker: i32) {
 	if cx.gs.players[player as usize].id == screen {
 		let noun = noun(cx, taker);
 		text_param(cx, 0, &noun);
-		popup_text(cx, popup, str_lostspaceship.get());
+		popup_text(cx, popup, str_lostspaceship);
 	} else if taker == screen {
 		let adjective = adjective(cx.gs, player);
 		text_param(cx, 0, &adjective);
-		popup_text(cx, popup, str_destroyedspaceship.get());
+		popup_text(cx, popup, str_destroyedspaceship);
 	} else {
 		return;
 	}
@@ -991,7 +989,7 @@ fn capture_city(
 				let building = scenario::building(cx.gs, b).name.view().to_vec();
 				text_param(cx, 3, &building);
 				play_city_sound(cx, raid_sound);
-				popup_text(cx, popup, str_barbarian_destroy_walls.get());
+				popup_text(cx, popup, str_barbarian_destroy_walls);
 				popup.show(cx);
 			}
 		} else if cx.gs.cities[city].shields > raid_shields
@@ -1007,7 +1005,7 @@ fn capture_city(
 				text_param(cx, 0, &name);
 				let tribe = tribe_name(cx.gs, u);
 				text_param(cx, 1, &tribe);
-				popup_text(cx, popup, str_barbarian_capture_city_population.get());
+				popup_text(cx, popup, str_barbarian_capture_city_population);
 				play_city_sound(cx, raid_sound);
 				popup.show(cx);
 			}
@@ -1032,7 +1030,7 @@ fn capture_city(
 				let tribe = tribe_name(cx.gs, u);
 				text_param(cx, 1, &tribe);
 				int_param(cx, 0, taken);
-				popup_text(cx, popup, str_barbarian_capture_city_gold.get());
+				popup_text(cx, popup, str_barbarian_capture_city_gold);
 				play_city_sound(cx, raid_sound);
 				popup.show(cx);
 			}
@@ -1059,7 +1057,7 @@ fn capture_city(
 					let name = scenario::unit_type(cx.gs, id).name.view().to_vec();
 					text_param(cx, 2, &name);
 				}
-				popup_text(cx, popup, str_barbarian_capture_city_production.get());
+				popup_text(cx, popup, str_barbarian_capture_city_production);
 				play_city_sound(cx, raid_sound);
 				popup.show(cx);
 			}
@@ -1109,9 +1107,9 @@ fn capture_city(
 			let name = city_name(cx.gs, city);
 			text_param(cx, 1, &name);
 			let key = if wonders {
-				str_we_convert_city_with_wonder.get()
+				str_we_convert_city_with_wonder
 			} else {
-				str_we_convert_city.get()
+				str_we_convert_city
 			};
 			popup_text(cx, popup, key);
 			if popup.show(cx) == 1 {
@@ -1131,7 +1129,7 @@ fn capture_city(
 				text_param(cx, 2, &adjective);
 				let noun = noun(cx, player);
 				text_param(cx, 3, &noun);
-				popup_text(cx, popup, str_they_refused_to_convert_city.get());
+				popup_text(cx, popup, str_they_refused_to_convert_city);
 				popup.show(cx);
 			}
 			*relation(cx.gs, loser, p_id, refused) += 1;
@@ -1148,9 +1146,9 @@ fn capture_city(
 			let noun = noun(cx, player);
 			text_param(cx, 2, &noun);
 			let key = if wonders {
-				str_they_convert_city_with_wonder.get()
+				str_they_convert_city_with_wonder
 			} else {
-				str_they_convert_city.get()
+				str_they_convert_city
 			};
 			popup_text(cx, popup, key);
 			popup.show(cx);
@@ -1223,7 +1221,7 @@ fn capture_city(
 					let name = city_name(cx.gs, city);
 					text_param(cx, 1, &name);
 					int_param(cx, 0, bonus + taken);
-					popup_text(cx, popup, str_we_destroy_city_gold.get());
+					popup_text(cx, popup, str_we_destroy_city_gold);
 					popup.show(cx);
 				} else if owner == screen(cx) {
 					let title = ruler_title(cx, loser);
@@ -1233,7 +1231,7 @@ fn capture_city(
 					let noun = noun(cx, player);
 					text_param(cx, 2, &noun);
 					int_param(cx, 0, taken);
-					popup_text(cx, popup, str_they_destroy_city_gold.get());
+					popup_text(cx, popup, str_they_destroy_city_gold);
 					popup.show(cx);
 				}
 				City::raze(cx, city, p_id, false);
@@ -1259,9 +1257,9 @@ fn capture_city(
 		text_param(cx, 1, &name);
 		int_param(cx, 0, bonus + taken);
 		let key = if wonders {
-			str_seize_city_with_wonder.get()
+			str_seize_city_with_wonder
 		} else {
-			str_we_capture_city_gold.get()
+			str_we_capture_city_gold
 		};
 		popup_text(cx, popup, key);
 		if popup.show(cx) != 1 {
@@ -1281,9 +1279,9 @@ fn capture_city(
 			text_param(cx, 2, &noun);
 			int_param(cx, 0, taken);
 			let key = if wonders {
-				str_city_razed_with_wonder.get()
+				str_city_razed_with_wonder
 			} else {
-				str_they_raze_city_gold.get()
+				str_they_raze_city_gold
 			};
 			popup_text(cx, popup, key);
 			popup.show(cx);
@@ -1301,9 +1299,9 @@ fn capture_city(
 		text_param(cx, 2, &noun);
 		int_param(cx, 0, taken);
 		let key = if wonders {
-			str_city_lost_with_wonder.get()
+			str_city_lost_with_wonder
 		} else {
-			str_they_capture_city_gold.get()
+			str_they_capture_city_gold
 		};
 		popup_text(cx, popup, key);
 		popup.show(cx);

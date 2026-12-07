@@ -1,5 +1,5 @@
 //! Checks advisor screen calculations on committed saves against
-//! `cpp_checks.txt`: demographics statistics, ranks, and best cities; domestic
+//! `advisor_checks.txt`: demographics statistics, ranks, and best cities; domestic
 //! and cultural advisor lists and sorts; city culture points; player incomes,
 //! costs, known small-wonder flags, and culture comparisons; advisor advice
 //! parameters under two RNG seeds; and the default foreign advisor FAXX record.
@@ -303,7 +303,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 }
 
 #[test]
-fn the_advisors_reckon_as_the_cpp() {
+fn advisor_calculations() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -340,7 +340,7 @@ fn the_advisors_reckon_as_the_cpp() {
 		let cx = &mut UiCx::new(&mut s.gs, &mut s.es, &mut ui);
 		dump(cx, save, &mut out);
 	}
-	let expected = include_str!("cpp_checks.txt");
+	let expected = include_str!("advisor_checks.txt");
 	for (k, (actual, expected)) in out.lines().zip(expected.lines()).enumerate() {
 		assert_eq!(actual, expected, "line {}", k + 1);
 	}

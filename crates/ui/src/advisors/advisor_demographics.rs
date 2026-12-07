@@ -35,8 +35,8 @@ use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_art_demographics = b"art\\advisors\\demographics.pcx");
-	civ3_base::string!(pub str_demo_win = b"DEMO_WIN");
+	pub const str_art_demographics: &[u8] = b"art\\advisors\\demographics.pcx";
+	pub const str_demo_win: &[u8] = b"DEMO_WIN";
 }
 use source_literals::*;
 
@@ -803,7 +803,7 @@ impl Demographics {
 		};
 		let labels_file = cx.es.labels_file.get();
 		let path = resolve(cx, labels_file);
-		if !reader.open(cx.es, Some(&path), Some(str_demo_win.get())) {
+		if !reader.open(cx.es, Some(&path), Some(str_demo_win)) {
 			for k in 0..25 {
 				let line = line_or_empty(reader.read_line());
 				civ3_io::cp1252::copy_bounded(screen_mut(cx, id).labels[k].data_mut(), &line);
@@ -815,7 +815,7 @@ impl Demographics {
 		shown.background = Some(background);
 		shown.key_after = 0;
 		sound(cx, 0x15);
-		let art = resolve(cx, str_art_demographics.get());
+		let art = resolve(cx, str_art_demographics);
 		surface.read_pcx(cx, &art, None, 0, 0x100, 1);
 		let mut sprite = std::mem::take(&mut cx.es.sprites[background]);
 		sprite.copy_surface(cx.es, Some(surface), 0, 0, 0x400, 0x300, 1, 1);

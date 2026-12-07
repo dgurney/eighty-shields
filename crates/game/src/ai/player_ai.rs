@@ -13,8 +13,8 @@ use crate::state::game::{player_in_game, player_is_human};
 use crate::state::{Cx, GameState, find_city, scenario};
 use civ3_base::literals::source as base_literals;
 
-civ3_base::literal!(float_0_0001: f32 = f32::from_bits(0x38d1_b717));
-civ3_base::literal!(float_1_5_b: f32 = f32::from_bits(0x3fc0_0000));
+const float_0_0001: f32 = f32::from_bits(0x38d1_b717);
+const float_1_5_b: f32 = f32::from_bits(0x3fc0_0000);
 
 // The government's kinds of war weariness: none, and high.
 const weariness_none: i32 = 0;
@@ -576,18 +576,18 @@ impl Player {
 		let theirs = scenario::civilization(gs, gs.players[p].race).flavours;
 		let a = affinity(gs, tech_flavours, theirs);
 		let factor = if a >= affinity_whole {
-			f64::from(*game_literals::float_1_5.get())
+			f64::from(game_literals::float_1_5)
 		} else if tech_flavours == 0 {
-			f64::from(*base_literals::float_1.get())
+			f64::from(base_literals::float_1)
 		} else {
-			f64::from(a * a) * f64::from(*float_0_0001.get())
+			f64::from(a * a) * f64::from(float_0_0001)
 		};
 		result = ftol((f64::from(gs.flavor_tech_base_portion.get()) + factor) * f64::from(result));
 		if a >= affinity_high {
 			no_era = false;
 		}
 		if result > 0 && scenario::tech(gs, tech).flags & tech_flag_untradeable != 0 {
-			result = ftol(f64::from(result) * f64::from(*float_1_5_b.get()));
+			result = ftol(f64::from(result) * f64::from(float_1_5_b));
 		}
 		if no_era {
 			result = (result * 2) / 3;

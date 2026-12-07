@@ -46,22 +46,22 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_fa_best_unit = b"FA_BEST_UNIT");
-	civ3_base::string!(pub str_fa_cultural = b"FA_CULTURAL");
-	civ3_base::string!(pub str_fa_export_good = b"FA_EXPORT_GOOD");
-	civ3_base::string!(pub str_fa_happiness_1 = b"FA_HAPPINESS_1");
-	civ3_base::string!(pub str_fa_happiness_2 = b"FA_HAPPINESS_2");
-	civ3_base::string!(pub str_fa_import_good = b"FA_IMPORT_GOOD");
-	civ3_base::string!(pub str_fa_no_can_trade = b"FA_NO_CAN_TRADE");
-	civ3_base::string!(pub str_fa_no_knowledge = b"FA_NO_KNOWLEDGE");
-	civ3_base::string!(pub str_fa_no_surplus = b"FA_NO_SURPLUS");
-	civ3_base::string!(pub str_fa_we_no_surplus = b"FA_WE_NO_SURPLUS");
-	civ3_base::string!(pub str_faxx = b"FAXX");
-	civ3_base::string!(pub str_more_civs = b"MORE_CIVS_FA_1");
-	civ3_base::string!(pub str_mouseoverleftright = b"mouseoverleft/right");
-	civ3_base::string!(pub str_no_diplomacy = b"NODIPLOMACY");
-	civ3_base::string!(pub str_gcon_agreements = b"GCON_Agreements");
-	civ3_base::string!(pub str_gcon_trade = b"GCON_Trade");
+	pub const str_fa_best_unit: &[u8] = b"FA_BEST_UNIT";
+	pub const str_fa_cultural: &[u8] = b"FA_CULTURAL";
+	pub const str_fa_export_good: &[u8] = b"FA_EXPORT_GOOD";
+	pub const str_fa_happiness_1: &[u8] = b"FA_HAPPINESS_1";
+	pub const str_fa_happiness_2: &[u8] = b"FA_HAPPINESS_2";
+	pub const str_fa_import_good: &[u8] = b"FA_IMPORT_GOOD";
+	pub const str_fa_no_can_trade: &[u8] = b"FA_NO_CAN_TRADE";
+	pub const str_fa_no_knowledge: &[u8] = b"FA_NO_KNOWLEDGE";
+	pub const str_fa_no_surplus: &[u8] = b"FA_NO_SURPLUS";
+	pub const str_fa_we_no_surplus: &[u8] = b"FA_WE_NO_SURPLUS";
+	pub const str_faxx: &[u8] = b"FAXX";
+	pub const str_more_civs: &[u8] = b"MORE_CIVS_FA_1";
+	pub const str_mouseoverleftright: &[u8] = b"mouseoverleft/right";
+	pub const str_no_diplomacy: &[u8] = b"NODIPLOMACY";
+	pub const str_gcon_agreements: &[u8] = b"GCON_Agreements";
+	pub const str_gcon_trade: &[u8] = b"GCON_Trade";
 }
 
 use civ3_base::literals::source::{str_close_paren, str_open_paren, str_space};
@@ -1084,7 +1084,7 @@ impl ForeignAdvisor {
 				over_tab = true;
 				if screen(cx, id).sounded == 0 {
 					if feedback_on(cx.es) != 0 {
-						feedback_play(str_mouseoverleftright.get());
+						feedback_play(str_mouseoverleftright);
 					}
 					screen_mut(cx, id).sounded = 1;
 				}
@@ -1434,7 +1434,7 @@ impl ForeignAdvisor {
 					cx,
 					form,
 					&script,
-					str_no_diplomacy.get(),
+					str_no_diplomacy,
 					-1,
 					None,
 					flag,
@@ -1572,22 +1572,12 @@ impl ForeignAdvisor {
 				advisor_key(cx, key);
 			};
 			if mood == 0 || mood == 1 {
-				mood_word(
-					cx,
-					0x1c + usize::from(mood != 0),
-					0,
-					str_fa_happiness_1.get(),
-				);
+				mood_word(cx, 0x1c + usize::from(mood != 0), 0, str_fa_happiness_1);
 			}
 			if mood == 2 {
-				mood_word(cx, 0x1e, 0, str_fa_happiness_1.get());
+				mood_word(cx, 0x1e, 0, str_fa_happiness_1);
 			} else if mood == 3 || mood == 4 {
-				mood_word(
-					cx,
-					0x1f + usize::from(mood != 3),
-					2,
-					str_fa_happiness_2.get(),
-				);
+				mood_word(cx, 0x1f + usize::from(mood != 3), 2, str_fa_happiness_2);
 			}
 			opened(cx);
 			window_refresh(cx, id);
@@ -1634,13 +1624,13 @@ impl ForeignAdvisor {
 			if best == -1 {
 				let text = adjective(cx);
 				param(cx, 0, &text);
-				return say(cx, str_fa_no_knowledge.get());
+				return say(cx, str_fa_no_knowledge);
 			}
 			let text = noun(cx);
 			param(cx, 0, &text);
 			let name = scenario::unit_type(cx.gs, best).name.view().to_vec();
 			param(cx, 1, &name);
-			return say(cx, str_fa_best_unit.get());
+			return say(cx, str_fa_best_unit);
 		}
 		if relations && kind == 2 {
 			let text = adjective(cx);
@@ -1651,7 +1641,7 @@ impl ForeignAdvisor {
 			);
 			let compare = culture_compare_text(cx, mine_total, their_total);
 			param(cx, 1, &compare);
-			return say(cx, str_fa_cultural.get());
+			return say(cx, str_fa_cultural);
 		}
 		if relations || (kind != 1 && kind != 2) {
 			return true;
@@ -1661,7 +1651,7 @@ impl ForeignAdvisor {
 		if !Player::trade_route_to(cx.gs, mine, other, true) {
 			let text = adjective(cx);
 			param(cx, 0, &text);
-			return say(cx, str_fa_no_can_trade.get());
+			return say(cx, str_fa_no_can_trade);
 		}
 		let sp = screen_player(cx);
 		let seller = if kind == 1 { other } else { mine };
@@ -1677,9 +1667,9 @@ impl ForeignAdvisor {
 			return say(
 				cx,
 				if kind == 1 {
-					str_fa_import_good.get()
+					str_fa_import_good
 				} else {
-					str_fa_export_good.get()
+					str_fa_export_good
 				},
 			);
 		}
@@ -1688,9 +1678,9 @@ impl ForeignAdvisor {
 		say(
 			cx,
 			if kind == 1 {
-				str_fa_no_surplus.get()
+				str_fa_no_surplus
 			} else {
-				str_fa_we_no_surplus.get()
+				str_fa_we_no_surplus
 			},
 		)
 	}
@@ -1779,7 +1769,7 @@ impl ForeignAdvisor {
 			screen.record.mode_1_boxes[k] = u8::from(k < 2);
 		}
 		screen.record.mode = 0;
-		screen.record.io.fourcc = civ3_base::record_code(str_faxx.get(), true);
+		screen.record.io.fourcc = civ3_base::record_code(str_faxx, true);
 		screen.record.io.set_block_of(
 			BlockOwner::Global(civ3_base::symbols::globals::faxx),
 			&foreign_block,
@@ -2243,16 +2233,7 @@ fn on_button_with(cx: &mut UiCx<'_>, id: WindowId, button: i32, menu: WindowId) 
 				let popup = cx.ui.windows.make::<GamePopup>(cx.es).id;
 				GamePopup::construct(cx, popup);
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(
-					cx,
-					popup,
-					&script,
-					str_more_civs.get(),
-					-1,
-					None,
-					0,
-					None,
-				);
+				dispatch::set_script_text(cx, popup, &script, str_more_civs, -1, None, 0, None);
 				Popup::show(cx, popup, 0, None);
 				GamePopup::destruct(cx, popup);
 				cx.ui.windows.free(cx.es, popup);
@@ -2267,11 +2248,11 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 	let row = (0x122..0x136).contains(&y);
 	let pedia = cx.ui.civilopedia.id;
 	if row && (0x2df..0x327).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, str_gcon_agreements.get(), 1);
+		Civilopedia::open_entry(cx, pedia, str_gcon_agreements, 1);
 	} else if row && (0x32b..0x373).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, str_gcon_trade.get(), 1);
+		Civilopedia::open_entry(cx, pedia, str_gcon_trade, 1);
 	} else if row && (0x377..0x3bf).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, str_gcon_agreements.get(), 1);
+		Civilopedia::open_entry(cx, pedia, str_gcon_agreements, 1);
 	} else {
 		for k in 0..8 {
 			if !in_box(&screen(cx, id).leader_boxes[k], x, y) {

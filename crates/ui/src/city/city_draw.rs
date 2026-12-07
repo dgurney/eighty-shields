@@ -26,7 +26,7 @@ use crate::map::unit_strength::unit_draw_health_bar;
 use crate::state::{EngineCalls, InterfaceState, UiCx};
 
 pub mod source_literals {
-	civ3_base::literal!(pub citizen_head_width: i32 = 49);
+	pub const citizen_head_width: i32 = 49;
 }
 
 use source_literals::citizen_head_width;
@@ -121,7 +121,7 @@ pub fn city_draw_citizens(
 ) {
 	// The colours of a head's palette, where the original's frame has them.
 	let mut colours = [0u8; 0x300];
-	let head = *citizen_head_width.get();
+	let head = citizen_head_width;
 	let size = cx.gs.cities[city].population.size;
 	let step = squeezed(size + 4, head, rect.right - rect.left);
 	let owner = u32::from(cx.gs.cities[city].owner);
@@ -221,7 +221,7 @@ pub fn city_citizen_at(cx: &mut UiCx<'_>, city: CityRef, x: i32, y: i32, rect: &
 	}
 	let gs: &GameState = cx.gs;
 	let heads = gs.cities[city].population.size + 4;
-	let step = squeezed(heads, *citizen_head_width.get(), rect.right - rect.left);
+	let step = squeezed(heads, citizen_head_width, rect.right - rect.left);
 	let mut column = (x - rect.left) / step;
 	if column >= heads || column < 0 {
 		return -1;

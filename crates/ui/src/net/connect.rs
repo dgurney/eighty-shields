@@ -4,16 +4,15 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::streams::{fclose, fopen, put_text};
-use civ3_base::string;
 use civ3_engine::regions::WindowId;
 
 use crate::mp_joining::MpJoining;
 use crate::mp_setup_screen::MpSession;
 use crate::state::UiCx;
 
-string!(str_ip_logfile = b"IPLogfile.txt");
-string!(str_a_plus = b"a+");
-string!(str_ip_log_format = b"IP is %s, name is %s\n");
+const str_ip_logfile: &[u8] = b"IPLogfile.txt";
+const str_a_plus: &[u8] = b"a+";
+const str_ip_log_format: &[u8] = b"IP is %s, name is %s\n";
 
 impl MpJoining {
 	/// (0x0047aea0, mp_connect_direct) The session at `address` joined as
@@ -35,9 +34,9 @@ impl MpJoining {
 		joining.connect = connect;
 		joining.attempts += 1;
 		MpJoining::setup(cx, id);
-		if let Some(mut log) = fopen(str_ip_logfile.get(), str_a_plus.get()) {
+		if let Some(mut log) = fopen(str_ip_logfile, str_a_plus) {
 			let line = sprintf(
-				str_ip_log_format.get(),
+				str_ip_log_format,
 				&[Arg::Text(Some(address)), Arg::Text(Some(name))],
 			);
 			put_text(&mut log, &line);

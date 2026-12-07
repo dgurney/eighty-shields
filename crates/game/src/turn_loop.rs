@@ -49,9 +49,9 @@ use crate::unit::Unit;
 use crate::victory;
 
 mod source_literals {
-	civ3_base::string!(pub str_movement_phase = b"MOVEMENT_PHASE");
-	civ3_base::string!(pub str_mp_enter_admin_password = b"MP_ENTER_ADMIN_PASSWORD");
-	civ3_base::string!(pub str_mp_pbem_question = b"MP_PBEM_QUESTION");
+	pub const str_movement_phase: &[u8] = b"MOVEMENT_PHASE";
+	pub const str_mp_enter_admin_password: &[u8] = b"MP_ENTER_ADMIN_PASSWORD";
+	pub const str_mp_pbem_question: &[u8] = b"MP_PBEM_QUESTION";
 }
 use source_literals::*;
 
@@ -247,7 +247,7 @@ pub fn interturn(cx: &mut Cx<'_>) {
 		let era = cx.gs.players[screen as usize].era;
 		cx.ui.history_book(cx.gs, cx.es, era);
 	}
-	civ3_core::process::debug_output(str_city_net_update.get());
+	civ3_core::process::debug_output(str_city_net_update);
 	TradeNet::recompute_city_connections(cx, 1);
 	Game::power_ranking(cx.gs);
 	Game::update_averages(cx.gs);
@@ -437,7 +437,7 @@ fn password_field(cx: &mut Cx<'_>, popup: &mut Popup) {
 		popup.add_text(cx, &text, false);
 	}
 	let field = label(cx, password_field_label).unwrap_or_default();
-	popup.add_field(cx, &field, str_none.get(), password_size);
+	popup.add_field(cx, &field, str_none, password_size);
 }
 
 /// A copy of a list of offers that lives in the game's state, for the
@@ -473,7 +473,7 @@ fn enter_password(cx: &mut Cx<'_>, popup: &mut Popup) {
 	name_param(cx, 1, screen);
 	popup.text(
 		cx,
-		str_mp_enter_password.get(),
+		str_mp_enter_password,
 		none as i32,
 		None,
 		popup_flags_password,
@@ -483,7 +483,7 @@ fn enter_password(cx: &mut Cx<'_>, popup: &mut Popup) {
 	let password = if r == 0 {
 		popup.entered(cx)
 	} else {
-		str_none.get().to_vec()
+		str_none.to_vec()
 	};
 	let screen = cx.ui.screen_player();
 	cx.gs.players[screen as usize]
@@ -504,7 +504,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	cx.ui.hide_main(cx.gs, cx.es);
 	cx.ui.end_messages();
 	let screen = cx.ui.screen_player();
-	let none_set = cx.gs.players[screen as usize].password.view() == str_none.get();
+	let none_set = cx.gs.players[screen as usize].password.view() == str_none;
 	if cx.gs.game.turn == 0 && none_set {
 		enter_password(cx, popup);
 	} else if !none_set {
@@ -513,9 +513,9 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 			name_param(cx, 1, screen);
 			popup.text(
 				cx,
-				str_mp_retrieve_password.get(),
+				str_mp_retrieve_password,
 				password_size,
-				Some(str_none.get()),
+				Some(str_none),
 				popup_flags_password,
 			);
 			if popup.show(cx) != 0 {
@@ -532,7 +532,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 				enter_password(cx, popup);
 				break;
 			}
-			popup.text(cx, str_mp_invalid_password.get(), -1, None, 0);
+			popup.text(cx, str_mp_invalid_password, -1, None, 0);
 			popup.show(cx);
 		}
 	}
@@ -545,7 +545,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	let leader = cx.gs.players[q as usize].custom_leader_name;
 	text_param_string(cx.es, 0, leader.view(), none as i32, none as i32);
 	text_param_int(cx.es, 0, q);
-	phase.text(cx, str_movement_phase.get(), -1, None, 0);
+	phase.text(cx, str_movement_phase, -1, None, 0);
 	phase.show(cx);
 	// The map at its capital, else at its first unit.
 	let capital = cx.gs.players[q as usize].capital;
@@ -712,7 +712,7 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		}
 		cx.gs.game.unknown_158 = next;
 		name_param(cx, 0, next);
-		popup.text(cx, str_mp_pbem_question.get(), -1, None, 0);
+		popup.text(cx, str_mp_pbem_question, -1, None, 0);
 		let r = popup.show(cx);
 		if r == 0 {
 			if wrapped {
@@ -826,7 +826,7 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					cx.ui.hide_main(cx.gs, cx.es);
 					popup.text(
 						cx,
-						str_mp_enter_admin_password.get(),
+						str_mp_enter_admin_password,
 						-1,
 						None,
 						popup_flags_password,
@@ -834,7 +834,7 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					password_field(cx, popup);
 					let cancelled = popup.show(cx) as u32 != 0;
 					let password = if cancelled {
-						str_none.get().to_vec()
+						str_none.to_vec()
 					} else {
 						popup.entered(cx)
 					};

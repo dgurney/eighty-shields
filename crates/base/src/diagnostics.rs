@@ -14,10 +14,8 @@ pub enum DiagnosticSite {
 	vector_subscript_throw = 0x0057_6da0,
 	lava_subscript_throw = 0x004f_73b0,
 	unit_row_subscript_throw = 0x0057_72a0,
-	string_length_throw = 0x0049_9803,
 	flavor_version_throw = 0x0052_cd79,
 	flavors_version_throw = 0x0052_d31d,
-	network_remark = 0x0049_9900,
 }
 
 impl DiagnosticSite {
@@ -35,11 +33,6 @@ pub fn uncaught_throw_at(site: DiagnosticSite, kind: &str, what: &[u8]) -> ! {
 		site.address(),
 		what.escape_ascii()
 	))
-}
-
-/// Where the original faults at a reported site.
-pub fn trap_at(site: DiagnosticSite, reason: &str) -> ! {
-	crate::x86::trap_at_address(site.address(), reason)
 }
 
 /// A pure virtual call: `table`'s slot at byte `slot`, whose original
@@ -89,8 +82,4 @@ mod tests {
 			vtable_purecall_trap("dataio_vtable", 0x10, "_purecall");
 		}
 	);
-
-	fatal_test!(sites_trap_at_their_address, "lava at 0x4f73b0", {
-		trap_at(DiagnosticSite::lava_subscript_throw, "lava");
-	});
 }

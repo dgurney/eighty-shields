@@ -17,9 +17,9 @@ use crate::state::{Cx, GameState, player, player_mut, scenario};
 use crate::unit::{Unit, UnitRef, find_unit};
 
 mod source_literals {
-	civ3_base::string!(pub str_new_military_leader = b"NEWMILLEADER");
-	civ3_base::string!(pub str_normal_enslave = b"NORM_ENSLAVE");
-	civ3_base::string!(pub str_prince_enslave = b"PRINCE_ENSLAVE");
+	pub const str_new_military_leader: &[u8] = b"NEWMILLEADER";
+	pub const str_normal_enslave: &[u8] = b"NORM_ENSLAVE";
+	pub const str_prince_enslave: &[u8] = b"PRINCE_ENSLAVE";
 }
 
 use source_literals::*;
@@ -134,9 +134,9 @@ impl Unit {
 					cx.gs.units[u].experience += 1;
 					if cx.gs.units[u].owner == cx.ui.screen_player() {
 						let key = match cx.gs.units[u].experience {
-							1 => str_unit_promotion_regular.get(),
-							2 => str_unit_promotion_veteran.get(),
-							_ => str_unit_promotion_elite.get(),
+							1 => str_unit_promotion_regular,
+							2 => str_unit_promotion_veteran,
+							_ => str_unit_promotion_elite,
 						};
 						cx.es.temp_str.assign(key);
 						let name = name_of(cx.gs, u);
@@ -191,7 +191,7 @@ impl Unit {
 							} else {
 								(cx.gs.units[u].x, cx.gs.units[u].y)
 							};
-							message(cx, x, y, str_new_military_leader.get(), false);
+							message(cx, x, y, str_new_military_leader, false);
 							if !is_multiplayer(cx.gs) {
 								cx.ui.name_unit(cx.gs, cx.es, u, true);
 							}
@@ -246,7 +246,7 @@ impl Unit {
 							text(cx, 0, &own_type);
 							let flag_name = type_name(cx.gs, cx.gs.units[flag].r#type);
 							text(cx, 1, &flag_name);
-							message(cx, ux, uy, str_prince_enslave.get(), true);
+							message(cx, ux, uy, str_prince_enslave, true);
 							play_sound_effect(cx, 0x35);
 						}
 					}
@@ -265,7 +265,7 @@ impl Unit {
 					text(cx, 0, &own_type);
 					let enslaved_name = type_name(cx.gs, enslaved_type);
 					text(cx, 1, &enslaved_name);
-					message(cx, ux, uy, str_normal_enslave.get(), true);
+					message(cx, ux, uy, str_normal_enslave, true);
 					let sea = scenario::unit_type(cx.gs, cx.gs.units[loser].r#type).unit_class
 						== UnitType::sea;
 					play_sound_effect(cx, if sea { 0x35 } else { 0x34 });

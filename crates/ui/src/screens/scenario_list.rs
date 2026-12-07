@@ -34,7 +34,7 @@ use crate::screens::screen_statics::ScreenStatic;
 use crate::state::{InterfaceState, UiCx};
 
 mod source_literals {
-	civ3_base::string!(pub str_scenarios = b"Scenarios\\");
+	pub const str_scenarios: &[u8] = b"Scenarios\\";
 }
 
 /// The three lists, in the order the originals go through them: the
@@ -95,9 +95,9 @@ pub(crate) fn search_next(nodes: &Arena<NameNode>, list: &mut NameList) {
 /// Scenarios folders (0x00593f20's).
 pub(crate) fn folder(scenarios: i32) -> Vec<u8> {
 	if scenarios != 0 {
-		source_literals::str_scenarios.get().to_vec()
+		source_literals::str_scenarios.to_vec()
 	} else {
-		cstr::view(str_conquests_folder.get()).to_vec()
+		cstr::view(&str_conquests_folder).to_vec()
 	}
 }
 
@@ -112,9 +112,9 @@ enum Extension {
 
 fn extension(e: Extension) -> &'static [u8] {
 	match e {
-		Extension::bic => str_scenario_extensions_0.get(),
-		Extension::bix => str_scenario_extensions_1.get(),
-		Extension::biq => str_scenario_extensions_2.get(),
+		Extension::bic => str_scenario_extensions_0,
+		Extension::bix => str_scenario_extensions_1,
+		Extension::biq => str_scenario_extensions_2,
 	}
 }
 
@@ -222,7 +222,7 @@ impl ScenarioScreen {
 	/// folder's game; then each list sorted by name, without case.
 	pub fn fill_list(cx: &mut UiCx<'_>, id: WindowId) {
 		let scenarios = cx.ui.windows.part::<ScenarioScreen>(id).scenarios;
-		let any = str_any_extension.get();
+		let any = str_any_extension;
 		let mut next = 0;
 		// Each folder's root asked for before the folder is listed.
 		let mut search = |cx: &mut UiCx<'_>, tag: u32, e: Extension, list: ScenarioList| {
@@ -272,7 +272,7 @@ impl ScenarioScreen {
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).path.data_mut()[..0x104].fill(0);
 		let scenarios = cx.ui.windows.part::<ScenarioScreen>(id).scenarios;
 		let mut pattern = folder(scenarios);
-		pattern.extend_from_slice(str_any_extension.get());
+		pattern.extend_from_slice(str_any_extension);
 		pattern.extend_from_slice(extension(Extension::biq));
 		let mut next = 0;
 		list_files(cx, Into::conquests, &pattern, tag_conquests, &mut next);
@@ -357,8 +357,8 @@ impl ScenarioScreen {
 		// lstrcpynA's: at most 0x103 bytes of it.
 		let mut latest = civ3_game::prefs::read_string(
 			&mut cx.rules(),
-			str_latest_scenario.get(),
-			civ3_base::literals::source::str_none.get(),
+			str_latest_scenario,
+			civ3_base::literals::source::str_none,
 			0,
 		);
 		latest = cstr::view(&latest).to_vec();

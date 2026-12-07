@@ -16,10 +16,10 @@ use crate::state::Cx;
 use crate::state::game::{player_in_game, player_is_human};
 
 mod source_literals {
-	civ3_base::string!(pub str_end_game_loss = b"END_GAME_LOSS");
-	civ3_base::string!(pub str_end_game_win = b"END_GAME_WIN");
-	civ3_base::string!(pub str_time_taken_suffix = b"_TT");
-	civ3_base::string!(pub str_turn_limit_suffix = b"2");
+	pub const str_end_game_loss: &[u8] = b"END_GAME_LOSS";
+	pub const str_end_game_win: &[u8] = b"END_GAME_WIN";
+	pub const str_time_taken_suffix: &[u8] = b"_TT";
+	pub const str_turn_limit_suffix: &[u8] = b"2";
 }
 use source_literals::*;
 
@@ -52,7 +52,7 @@ fn time_taken(cx: &mut Cx<'_>) {
 	if is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0 || cx.gs.save_minor < 5 {
 		return;
 	}
-	cx.es.temp_append(str_time_taken_suffix.get());
+	cx.es.temp_append(str_time_taken_suffix);
 	let now = milliseconds();
 	let game = &mut cx.gs.game;
 	let last = game.ticks_at_save;
@@ -85,9 +85,9 @@ fn show_end_popup(cx: &mut Cx<'_>, date: &mut Date, form: &mut Popup, kind: i32,
 	let known = (kind as u32) < victory_label.len() as u32;
 	cx.es.temp_str[0] = 0;
 	if won {
-		cx.es.temp_append(str_end_game_win.get());
+		cx.es.temp_append(str_end_game_win);
 		if kind == Game::end_score {
-			cx.es.temp_append(str_turn_limit_suffix.get());
+			cx.es.temp_append(str_turn_limit_suffix);
 		}
 		let k = if known {
 			victory_label[kind as usize]
@@ -98,7 +98,7 @@ fn show_end_popup(cx: &mut Cx<'_>, date: &mut Date, form: &mut Popup, kind: i32,
 		let name = Player::leader_name(cx, winner);
 		text_param_string(cx.es, 1, &name, none as i32, none as i32);
 	} else {
-		cx.es.temp_append(str_end_game_loss.get());
+		cx.es.temp_append(str_end_game_loss);
 		let k = if known {
 			defeat_label[kind as usize]
 		} else {
@@ -190,7 +190,7 @@ pub fn retire(cx: &mut Cx<'_>) {
 		}
 	}
 	let mut winner = -1;
-	let mut best = f64::from(*float_minus_1.get());
+	let mut best = f64::from(float_minus_1);
 	let mut k = player_count - 1;
 	while k >= 1 {
 		let at = k;

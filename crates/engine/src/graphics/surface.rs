@@ -288,7 +288,7 @@ impl Surface {
 			let length = source.len() as u32;
 			name.assign(source);
 			if !has_extension(name.data(), length) {
-				name.append(civ3_base::literals::source::str_pcx.get());
+				name.append(civ3_base::literals::source::str_pcx);
 			}
 			let Some(view) = mapped.open(&mut es.search_paths, name.view(), MappedFile::sequential)
 			else {

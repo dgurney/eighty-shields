@@ -169,9 +169,10 @@ of crashing or corrupting memory:
   palettes, fonts, or animations are skipped; unwritable `HighScores.cv3`,
   `CampaignRecord.hof`, or temporary save files log and continue.
 - **Fixed-size text and path buffers:** Paths, formatted tips, chat lines, map
-  messages, snippet expansions, Hall of Fame / Civilopedia sort buffers, and
-  long INI/text lines use dynamically sized buffers or truncate cleanly with a
-  NUL terminator instead of overflowing stack frames or adjacent struct fields.
+  messages, snippet expansions, Hall of Fame / Civilopedia sort buffers,
+  custom leader/tech-source strings, and long INI/text lines use dynamically
+  sized buffers or truncate/stop at field bounds instead of overflowing or
+  reading across stack frames or adjacent struct fields.
 - **Out-of-range array indices:** Indices past alliances, culture groups,
   landmass arrays, production queues, spaceship parts, advisor/UI list rows,
   or Civilopedia/City View/Palace tables read as zero/empty and drop writes.

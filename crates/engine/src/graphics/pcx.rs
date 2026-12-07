@@ -14,8 +14,8 @@ use crate::graphics::flc::fill_bytes;
 use crate::pcx::{Clip, PcxHeader, Surface, SurfaceOwner, with_surface_pixels};
 use crate::state::EngineState;
 
-civ3_base::string!(pcx_magic16 = b"monkey sweats on a tuesday");
-civ3_base::string!(pcx_magic8 = b"monkey sweats on a tuesday");
+const pcx_magic16: &[u8] = b"monkey sweats on a tuesday";
+const pcx_magic8: &[u8] = b"monkey sweats on a tuesday";
 
 /// The header's checks, which both decoders make alike: a file of 8-bit
 /// RLE PCX, and of version 4 or later (which has the palette) if a palette
@@ -128,7 +128,7 @@ impl Surface {
 		first: u32,
 		count: u32,
 	) -> u32 {
-		let past = past_prefix(crate::source_literals::pcx_magic.get(), data);
+		let past = past_prefix(crate::source_literals::pcx_magic, data);
 		let size = size - past as u32;
 		let data = data.get(past..).unwrap_or_default();
 		// A file too short for its bits per pixel has none.
@@ -178,7 +178,7 @@ impl Surface {
 			.jgl_palette
 			.map(|colours: JglPaletteRef| *es.jgl_state.palettes[colours].rgb555_table());
 		let data = data
-			.get(past_prefix(pcx_magic16.get(), data)..)
+			.get(past_prefix(pcx_magic16, data)..)
 			.unwrap_or_default();
 		let h = PcxHeader::read(data);
 		if !readable(&h, to.is_some()) {
@@ -243,7 +243,7 @@ impl Surface {
 		first: u32,
 		count: u32,
 	) -> u32 {
-		let past = past_prefix(pcx_magic8.get(), data);
+		let past = past_prefix(pcx_magic8, data);
 		let size = size - past as u32;
 		let data = data.get(past..).unwrap_or_default();
 		let h = PcxHeader::read(data);
@@ -536,7 +536,7 @@ mod tests {
 
 	#[test]
 	fn prefixes() {
-		let magic = crate::source_literals::pcx_magic.get();
+		let magic = crate::source_literals::pcx_magic;
 		let mut file = magic.to_vec();
 		file.push(0);
 		file.push(0x0a);

@@ -2,7 +2,7 @@
 //! constructors.
 
 use civ3_base::layout::SavedRange;
-use civ3_base::{record_code, string, vtable};
+use civ3_base::{record_code, vtable};
 
 use crate::id_list::LandmassList;
 use crate::list_classes::{
@@ -15,10 +15,10 @@ use crate::source_literals::str_vloc;
 use crate::state::{Cx, GameState};
 use crate::tile::{MapBuilding, MapBuildingRef, airbase_block, map_building_block};
 
-string!(str_aibs = b"aibs");
-string!(str_clny = b"Clny");
-string!(str_outp = b"outp");
-string!(str_radt = b"radt");
+const str_aibs: &[u8] = b"aibs";
+const str_clny: &[u8] = b"Clny";
+const str_outp: &[u8] = b"outp";
+const str_radt: &[u8] = b"radt";
 
 impl LandmassList {
 	/// The map's landmasses' list ended, each landmass deleted (its slot 0
@@ -51,32 +51,32 @@ fn construct_on(
 }
 
 fn colony_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_clny.get()), &map_building_block, building);
+	construct_on(b, text4(str_clny), &map_building_block, building);
 	b.io.vtable = vtable!(colony_vtable);
 	b.item_vtable = colony_item_vtable;
 }
 
 fn airfield_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_aibs.get()), &airbase_block, building);
+	construct_on(b, text4(str_aibs), &airbase_block, building);
 	b.io.vtable = vtable!(airfield_vtable);
 	b.item_vtable = airfield_item_vtable;
 	b.airlifted = 0;
 }
 
 fn outpost_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_outp.get()), &map_building_block, building);
+	construct_on(b, text4(str_outp), &map_building_block, building);
 	b.io.vtable = vtable!(outpost_vtable);
 	b.item_vtable = outpost_item_vtable;
 }
 
 fn radar_tower_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_radt.get()), &map_building_block, building);
+	construct_on(b, text4(str_radt), &map_building_block, building);
 	b.io.vtable = vtable!(radar_tower_vtable);
 	b.item_vtable = radar_tower_item_vtable;
 }
 
 fn victory_location_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(str_vloc.get()), &map_building_block, building);
+	construct_on(b, text4(str_vloc), &map_building_block, building);
 	b.io.vtable = vtable!(victory_location_vtable);
 	b.item_vtable = victory_location_item_vtable;
 	b.owner_word = -1;

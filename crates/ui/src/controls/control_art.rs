@@ -17,19 +17,19 @@ use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::window_helpers::{reset_clip, surface_bounds};
 use crate::state::{InterfaceState, UiCx};
 
-civ3_base::string!(str_air_and_harbour = b"art\\cities\\airAndHarb.pcx");
-civ3_base::string!(str_barracks_icon = b"art\\cities\\barracks.pcx");
-civ3_base::string!(str_buttons_final = b"art\\buttonsFINAL.pcx");
-civ3_base::string!(str_cursor_ini = b"Art\\Animations\\Cursor\\Cursor.ini");
-civ3_base::string!(str_cursor_pcx = b"Art\\CURSOR.PCX");
-civ3_base::string!(str_exit_box_background = b"art\\exitBox-background.pcx");
-civ3_base::string!(str_exit_box_states = b"art\\exitBox-backgroundStates.pcx");
-civ3_base::string!(str_exit_x = b"art\\city view\\city interface\\ExitX.pcx");
-civ3_base::string!(str_old_interface = b"Art\\oldinterface.pcx");
-civ3_base::string!(str_popup_borders = b"Art\\popupborders.pcx");
-civ3_base::string!(str_progress_bar = b"art\\ProgressBar.pcx");
-civ3_base::string!(str_pulldown_arrows = b"Art\\pulldownArrows.pcx");
-civ3_base::string!(str_scroll = b"Art\\Scroll.PCX");
+const str_air_and_harbour: &[u8] = b"art\\cities\\airAndHarb.pcx";
+const str_barracks_icon: &[u8] = b"art\\cities\\barracks.pcx";
+const str_buttons_final: &[u8] = b"art\\buttonsFINAL.pcx";
+const str_cursor_ini: &[u8] = b"Art\\Animations\\Cursor\\Cursor.ini";
+const str_cursor_pcx: &[u8] = b"Art\\CURSOR.PCX";
+const str_exit_box_background: &[u8] = b"art\\exitBox-background.pcx";
+const str_exit_box_states: &[u8] = b"art\\exitBox-backgroundStates.pcx";
+const str_exit_x: &[u8] = b"art\\city view\\city interface\\ExitX.pcx";
+const str_old_interface: &[u8] = b"Art\\oldinterface.pcx";
+const str_popup_borders: &[u8] = b"Art\\popupborders.pcx";
+const str_progress_bar: &[u8] = b"art\\ProgressBar.pcx";
+const str_pulldown_arrows: &[u8] = b"Art\\pulldownArrows.pcx";
+const str_scroll: &[u8] = b"Art\\Scroll.PCX";
 
 /// The count of the cursors.
 pub const cursors: usize = 23;
@@ -100,7 +100,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 	// eight pieces, its centre made its background surface (none where its
 	// first pixel is 0xff, the transparent colour) with the pieces'
 	// palette, and their table.
-	let path = Art::resolve(cx, str_old_interface.get());
+	let path = Art::resolve(cx, str_old_interface);
 	if Art::changed(&path, &mut cx.ui.loaded_old_interface) {
 		art.read(cx, &path);
 		let ui = &cx.ui;
@@ -179,7 +179,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_popup_borders.get(),
+		str_popup_borders,
 		|ui| &mut ui.loaded_popup_borders,
 		|cx, art| {
 			let ui = &cx.ui;
@@ -209,7 +209,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_progress_bar.get(),
+		str_progress_bar,
 		|ui| &mut ui.loaded_progress_bar,
 		|cx, art| {
 			let ui = &cx.ui;
@@ -246,7 +246,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_air_and_harbour.get(),
+		str_air_and_harbour,
 		|ui| &mut ui.loaded_air_and_harbour,
 		|cx, art| {
 			let (airport, harbour) = (cx.ui.airport_icon, cx.ui.harbour_icon);
@@ -257,7 +257,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_barracks_icon.get(),
+		str_barracks_icon,
 		|ui| &mut ui.loaded_barracks_icon,
 		|cx, art| {
 			let barracks = cx.ui.barracks_icon;
@@ -268,7 +268,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_exit_x.get(),
+		str_exit_x,
 		|ui| &mut ui.loaded_exit_x,
 		|cx, art| {
 			let sprites = cx.ui.exit_x_sprites;
@@ -284,7 +284,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_pulldown_arrows.get(),
+		str_pulldown_arrows,
 		|ui| &mut ui.loaded_pulldown_arrows,
 		|cx, art| {
 			let arrows = cx.ui.menu_scroll_arrows;
@@ -298,7 +298,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_scroll.get(),
+		str_scroll,
 		|ui| &mut ui.loaded_scroll,
 		|cx, art| {
 			let arrows = |cx: &mut UiCx<'_>,
@@ -362,7 +362,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_buttons_final.get(),
+		str_buttons_final,
 		|ui| &mut ui.loaded_buttons_final,
 		|cx, art| {
 			let sprites = cx.ui.round_button_sprites;
@@ -385,7 +385,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_exit_box_background.get(),
+		str_exit_box_background,
 		|ui| &mut ui.loaded_exit_box_background,
 		|cx, art| {
 			let h = art.height(cx);
@@ -397,7 +397,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_exit_box_states.get(),
+		str_exit_box_states,
 		|ui| &mut ui.loaded_exit_box_states,
 		|cx, art| {
 			let sprites = cx.ui.advisor_close_sprites;
@@ -418,7 +418,7 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 	load(
 		cx,
 		&mut art,
-		str_cursor_pcx.get(),
+		str_cursor_pcx,
 		|ui| &mut ui.loaded_cursor_pcx,
 		|cx, art| {
 			let marked = |cx: &mut UiCx<'_>, art: &mut Art, x: i32, y: i32| {
@@ -460,15 +460,7 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 /// main screen's animator) loaded from the cursor's INI, with its sounds.
 pub fn animator_load_cursor(cx: &mut UiCx<'_>) {
 	crate::map::animator::with_marker(cx, |cx, marker| {
-		UnitArt::load_animation(
-			&mut cx.rules(),
-			str_cursor_ini.get(),
-			marker,
-			0,
-			!0,
-			1,
-			true,
-		);
+		UnitArt::load_animation(&mut cx.rules(), str_cursor_ini, marker, 0, !0, 1, true);
 	});
 }
 

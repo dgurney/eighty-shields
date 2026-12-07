@@ -90,11 +90,11 @@ impl DiplomacyForm {
 				}
 				if row == 0 {
 					if k < 3 {
-						open(cx, ui_literals::str_gcon_agreements.get());
+						open(cx, ui_literals::str_gcon_agreements);
 					} else if k == DiplomacyForm::strategic_resources {
-						open(cx, ui_literals::str_gcon_resources_strategic.get());
+						open(cx, ui_literals::str_gcon_resources_strategic);
 					} else if k == DiplomacyForm::luxuries {
-						open(cx, ui_literals::str_gcon_resources_luxury.get());
+						open(cx, ui_literals::str_gcon_resources_luxury);
 					}
 					return;
 				}
@@ -132,7 +132,7 @@ impl DiplomacyForm {
 					return;
 				};
 				if k < 3 {
-					open(cx, ui_literals::str_gcon_agreements.get());
+					open(cx, ui_literals::str_gcon_agreements);
 				} else if k == DiplomacyForm::strategic_resources
 					|| k == DiplomacyForm::luxuries
 					|| k == DiplomacyForm::technologies
@@ -203,7 +203,7 @@ impl DiplomacyForm {
 			cx,
 			popup,
 			&script,
-			ui_literals::str_askgold.get(),
+			ui_literals::str_askgold,
 			6,
 			Some(&amount),
 			0x44,
@@ -244,7 +244,7 @@ impl DiplomacyForm {
 						cx,
 						popup,
 						&script,
-						literals::str_notenoughgold.get(),
+						literals::str_notenoughgold,
 						-1,
 						None,
 						flags,

@@ -36,9 +36,9 @@ use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::unit::{Unit, UnitRef};
 use crate::unit_state::flak_slots;
 
-civ3_base::string!(str_airdrop_failed = b"AIRDROPFAILED");
-civ3_base::string!(str_disembark = b"DISEMBARK");
-civ3_base::string!(str_made_airdrop = b"MADEAIRDROP");
+const str_airdrop_failed: &[u8] = b"AIRDROPFAILED";
+const str_disembark: &[u8] = b"DISEMBARK";
+const str_made_airdrop: &[u8] = b"MADEAIRDROP";
 
 const none: u32 = 0xFFFF_FFFF;
 /// The unit's status bits: has attacked (or struck), and has an air recon
@@ -262,7 +262,7 @@ impl Unit {
 		}
 
 		// The screen player chooses: none, all, or one by its label.
-		form.text(cx, str_disembark.get(), none as i32, None, 0);
+		form.text(cx, str_disembark, none as i32, None, 0);
 		let mut found = false;
 		let (tx, ty, t_id) = (cx.gs.units[t].x, cx.gs.units[t].y, cx.gs.units[t].id);
 		let mut id = first_unit_at(cx.gs, tx, ty, &mut next);
@@ -392,7 +392,7 @@ impl Unit {
 		let message = |cx: &mut Cx<'_>, key: &[u8]| cx.ui.map_message(cx.gs, cx.es, x, y, key, 1);
 		let fail = |cx: &mut Cx<'_>| {
 			if cx.gs.units[u].owner == cx.ui.screen_player() {
-				message(cx, str_airdrop_failed.get());
+				message(cx, str_airdrop_failed);
 			}
 			if is_multiplayer(cx.gs) {
 				let id = cx.gs.units[u].id;
@@ -414,7 +414,7 @@ impl Unit {
 		if owner != cx.ui.screen_player() && (screen_sees(cx, x, y) || shows_all(cx.gs)) {
 			let adjective = Player::civ_adjective(cx.gs, owner);
 			text_param_string(cx.es, 0, &adjective, none as i32, none as i32);
-			message(cx, str_made_airdrop.get());
+			message(cx, str_made_airdrop);
 		}
 		Unit::r#move(cx, u, x, y);
 		cx.gs.units[u].moves_used = Unit::max_move_points(cx.gs, u);
@@ -633,7 +633,7 @@ impl Unit {
 				if roll < Unit::defence_strength(cx.gs, u) {
 					return true;
 				}
-				return shot_down(cx, action_sam, str_air_sam_intercepted.get());
+				return shot_down(cx, action_sam, str_air_sam_intercepted);
 			}
 		}
 
@@ -685,7 +685,7 @@ impl Unit {
 			let odds = Unit::defence_strength(cx.gs, u) * experience * 5;
 			let defence = scenario::unit_type(cx.gs, cx.gs.units[gun].r#type).air_defence;
 			if draw(cx.gs, (defence + odds) as u32) >= odds {
-				return shot_down(cx, action_flak, str_air_flak_intercepted.get());
+				return shot_down(cx, action_flak, str_air_flak_intercepted);
 			}
 		}
 

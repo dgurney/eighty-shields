@@ -23,9 +23,9 @@ use crate::popup::popup::get_popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_enemy_unit_doubleclick = b"ENEMY_UNIT_DOUBLECLICK");
-	civ3_base::string!(pub str_rename_unit = b"RENAME_UNIT");
-	civ3_base::string!(pub str_unit_produced_leader = b"UNIT_PRODUCED_LEADER");
+	pub const str_enemy_unit_doubleclick: &[u8] = b"ENEMY_UNIT_DOUBLECLICK";
+	pub const str_rename_unit: &[u8] = b"RENAME_UNIT";
+	pub const str_unit_produced_leader: &[u8] = b"UNIT_PRODUCED_LEADER";
 }
 
 const none: u32 = 0xffff_ffff;
@@ -144,7 +144,7 @@ impl MainScreen {
 				set_script_text(
 					cx,
 					popup,
-					source_literals::str_enemy_unit_doubleclick.get(),
+					source_literals::str_enemy_unit_doubleclick,
 					none as i32,
 					None,
 					0,
@@ -175,10 +175,10 @@ impl MainScreen {
 			offered.assign_n(&name, 0x38);
 			offered.data_mut()[0x38] = 0;
 			// A great leader's name (`leader`), or a rename of the unit.
-			let mut key = source_literals::str_unit_produced_leader.get();
+			let mut key = source_literals::str_unit_produced_leader;
 			if leader == 0 {
 				text_param_string(cx.es, 0, offered.view(), none as i32, none as i32);
-				key = source_literals::str_rename_unit.get();
+				key = source_literals::str_rename_unit;
 			}
 			set_script_text(cx, popup, key, 0x38, Some(offered.view()), 0x44);
 			if Popup::show(cx, popup, 0, None) as u32 == 0 {
@@ -241,7 +241,7 @@ impl MainScreen {
 			let built = scenario::unit_type(cx.gs, order).name.view().to_vec();
 			text_param_string(cx.es, 3, &built, none as i32, none as i32);
 		}
-		set_script_text(cx, popup, literals::str_population_limit.get(), -1, None, 0);
+		set_script_text(cx, popup, literals::str_population_limit, -1, None, 0);
 		match Popup::show(cx, popup, 0, None) as u32 {
 			0 => City::set_production(&mut cx.rules(), city, City::improvement, building, 1),
 			1 => {

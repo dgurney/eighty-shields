@@ -17,7 +17,7 @@
 
 use civ3_base::layout::{self, SavedRange};
 use civ3_base::raw::Raw;
-use civ3_base::{Handle, record_code, string, vtable};
+use civ3_base::{Handle, record_code, vtable};
 
 use crate::city::{
 	Citizen, CitizenRef, City, CityBuildings, CityPopulation, CityRef, city_population_block,
@@ -38,7 +38,7 @@ use crate::player::{
 use crate::state::{Cx, GameState};
 use crate::unit::{TileUnits, Unit, UnitRef};
 
-string!(str_espn = b"Espn");
+const str_espn: &[u8] = b"Espn";
 
 // ------------------------------------------------------------------ places
 
@@ -515,7 +515,7 @@ impl Espionage {
 		e.io.vtable = vtable!(espionage_base_vtable);
 		e.owner = -1;
 		e.kind = kind;
-		e.io.fourcc = record_code(str_espn.get(), true);
+		e.io.fourcc = record_code(str_espn, true);
 		set_block_at(&mut e.io, place, &espionage_block);
 		e
 	}

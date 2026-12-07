@@ -19,9 +19,9 @@ use crate::replay::{
 use crate::state::GameState;
 
 mod source_literals {
-	civ3_base::string!(pub str_rple = b"RPLE");
-	civ3_base::string!(pub str_rpls = b"RPLS");
-	civ3_base::string!(pub str_rplt = b"RPLT");
+	pub const str_rple: &[u8] = b"RPLE";
+	pub const str_rpls: &[u8] = b"RPLS";
+	pub const str_rplt: &[u8] = b"RPLT";
 }
 
 fn make_fourcc(text: &[u8]) -> u32 {
@@ -248,7 +248,7 @@ impl ReplayEntry {
 	pub fn new() -> Self {
 		let mut io = DataIOBase::new();
 		io.vtable = vtable!(replay_entry_vtable);
-		io.fourcc = make_fourcc(source_literals::str_rple.get());
+		io.fourcc = make_fourcc(source_literals::str_rple);
 		ReplayEntry {
 			io,
 			x: 0,
@@ -338,7 +338,7 @@ impl ReplayTurn {
 	pub fn new(entry_nodes: &mut Arena<ListNode<ReplayEntry>>) -> Self {
 		let mut io = DataIOBase::new();
 		io.vtable = vtable!(replay_turn_vtable);
-		io.fourcc = make_fourcc(source_literals::str_rplt.get());
+		io.fourcc = make_fourcc(source_literals::str_rplt);
 		let entries = new_head(entry_nodes);
 		ReplayTurn {
 			io,
@@ -446,7 +446,7 @@ impl Replay {
 		let head = gs.replay.turns.expect("the head just made");
 		push_back(&mut gs.replay_turn_nodes, head, first);
 		gs.replay.turn_count += 1;
-		gs.replay.io.fourcc = make_fourcc(source_literals::str_rpls.get());
+		gs.replay.io.fourcc = make_fourcc(source_literals::str_rpls);
 	}
 
 	/// The log emptied by the clear first, which adds a first turn again,

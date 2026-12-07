@@ -29,8 +29,8 @@ use crate::popup::error_message::error_message;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-civ3_base::string!(str_large = b"_LARGE");
-civ3_base::string!(str_name_link = b"$LINK<%s=%d>");
+const str_large: &[u8] = b"_LARGE";
+const str_name_link: &[u8] = b"$LINK<%s=%d>";
 
 /// The tops of one to four advances' boxes, by how many they are.
 const advance_tops: [[i32; 4]; 5] = [
@@ -147,7 +147,7 @@ impl Entry {
 				cx.es.temp_str.chars[0] = 0;
 				let name = entry(cx, linked).name.view().to_vec();
 				let text = sprintf(
-					str_name_link.get(),
+					str_name_link,
 					&[Arg::Text(Some(&name)), Arg::Int(linked as u32)],
 				);
 				cx.es.temp_str.assign(&text);
@@ -334,7 +334,7 @@ impl CivilopediaEntry {
 			loop {
 				cx.es.temp_str.assign(&name);
 				cx.es.temp_str.chars[keep] = 0;
-				cx.es.temp_str.append(str_ellipsis.get());
+				cx.es.temp_str.append(str_ellipsis);
 				let text = temp(cx);
 				if page.text_width(cx, &text) <= 0x82 || keep == 0 {
 					return text;
@@ -406,10 +406,10 @@ pub fn tech_picture(cx: &mut UiCx<'_>, tree: WindowId, tech: i32, sprite: Option
 	let mut surface = Surface::new(cx);
 	let key = scenario::tech(cx.gs, tech).civilopedia.view().to_vec();
 	cx.es.temp_str.assign(&key);
-	cx.es.temp_str.append(str_large.get());
+	cx.es.temp_str.append(str_large);
 	let resolve =
 		|cx: &mut UiCx<'_>, name: &[u8]| Scenario::resolve(&mut cx.rules(), name, true).to_vec();
-	let icons = resolve(cx, str_pedia_icons.get());
+	let icons = resolve(cx, str_pedia_icons);
 	let section = temp(cx);
 	if !text_open(cx.es, Some(&icons), Some(&section)) {
 		let line = text_read_line(cx.es)
@@ -424,11 +424,11 @@ pub fn tech_picture(cx: &mut UiCx<'_>, tree: WindowId, tech: i32, sprite: Option
 		surface.release_surface(cx.es);
 	} else {
 		const none: u32 = 0xffffffff;
-		let icons = resolve(cx, str_pedia_icons.get());
+		let icons = resolve(cx, str_pedia_icons);
 		text_param_string(cx.es, 0, &icons, none as i32, none as i32);
 		let section = temp(cx);
 		text_param_string(cx.es, 1, &section, none as i32, none as i32);
-		error_message(cx, str_pedia_icons_missing_entry.get(), 1);
+		error_message(cx, str_pedia_icons_missing_entry, 1);
 	}
 	surface.destruct(cx);
 }

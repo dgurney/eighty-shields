@@ -29,7 +29,7 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 use crate::text_field::TextField;
 
-civ3_base::string!(str_file_window_icons = b"art\\file.pcx");
+const str_file_window_icons: &[u8] = b"art\\file.pcx";
 
 /// The window's browser's windows: its list box, its text field, its OK
 /// and its Cancel.
@@ -83,7 +83,7 @@ impl FileWindow {
 			(height as u32).wrapping_sub(0x25a) as i32,
 			0x156,
 			0x192,
-			Some(str_none.get()),
+			Some(str_none),
 			0,
 			Some(main_screen),
 			None,
@@ -118,12 +118,9 @@ impl FileWindow {
 		let (list, field, ok_button, cancel_button) = parts(cx, id);
 		let list_frame = surface_bounds(cx, SurfaceAt::Form(list));
 		Surface::draw_sprite_frame(cx, SurfaceAt::Form(list), list_frame.as_ref(), Some(frame));
-		let file = civ3_game::scenario::Scenario::resolve(
-			&mut cx.rules(),
-			str_file_window_icons.get(),
-			true,
-		)
-		.to_vec();
+		let file =
+			civ3_game::scenario::Scenario::resolve(&mut cx.rules(), str_file_window_icons, true)
+				.to_vec();
 		surface.read_pcx(cx, &file, None, 0, 0x100, 2);
 		let icons = [
 			(cx.ui.file_browser_up_icon, 1),

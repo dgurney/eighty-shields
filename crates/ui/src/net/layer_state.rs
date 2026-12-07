@@ -7,7 +7,6 @@
 
 use civ3_base::crt::format::Arg;
 use civ3_base::literals::{Text, source as literals};
-use civ3_base::string;
 use civ3_game::game_statics::{command_line, print_group, remark_parse_command_line};
 use civ3_game::net::message::{MessageHead, to_all, to_host, to_self};
 use civ3_game::net::multiplayer::{LayerState, is_multiplayer, is_multiplayer_host};
@@ -21,10 +20,10 @@ use crate::net::layer::{self, HostEntry, PlayerId, forget, host_kept_intervals, 
 use crate::net::mp_setup;
 use crate::state::UiCx;
 
-string!(str_mp_enum_host = b"NetGetEnumHost[%d] @ %p");
-string!(str_mp_queue_size = b"MessageQ.size() = %d");
-string!(str_mp_received = b"NetMsg[%d] from %d(%.4s), size %d");
-string!(str_remark_too_many_groups = b"Remark Group List *** FULL ***");
+const str_mp_enum_host: &[u8] = b"NetGetEnumHost[%d] @ %p";
+const str_mp_queue_size: &[u8] = b"MessageQ.size() = %d";
+const str_mp_received: &[u8] = b"NetMsg[%d] from %d(%.4s), size %d";
+const str_remark_too_many_groups: &[u8] = b"Remark Group List *** FULL ***";
 
 /// The setup's slots: a name of 0x104 bytes each, and two words each, the
 /// id and the word after it (`mp_slot_words`).
@@ -79,7 +78,7 @@ pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
 			return 0;
 		}
 	} else if count >= 0x20 {
-		print_main_remark(gs, 0, Some(str_remark_too_many_groups.get()), &[]);
+		print_main_remark(gs, 0, Some(str_remark_too_many_groups), &[]);
 	} else {
 		gs.remark_group_names[count as usize] = Some(name);
 		gs.remark_group_count = count + 1;
@@ -89,7 +88,7 @@ pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
 	print_main_remark(
 		gs,
 		1,
-		Some(literals::str_adding_remark_group.get()),
+		Some(literals::str_adding_remark_group),
 		&[Arg::Int(k), Arg::Text(Some(name.get()))],
 	);
 	0
@@ -195,7 +194,7 @@ pub fn message_next(cx: &mut UiCx<'_>, peek: u8) -> Option<Vec<u8>> {
 	}
 	if size as i32 > cx.ui.net.mp_received_most as i32 {
 		cx.ui.net.mp_received_most = size;
-		remark(cx, 1, str_mp_queue_size.get(), &[Arg::Int(size)]);
+		remark(cx, 1, str_mp_queue_size, &[Arg::Int(size)]);
 	}
 	let m = if peek == 0 {
 		received_drop_front(cx)?
@@ -210,7 +209,7 @@ pub fn message_next(cx: &mut UiCx<'_>, peek: u8) -> Option<Vec<u8>> {
 	remark(
 		cx,
 		3,
-		str_mp_received.get(),
+		str_mp_received,
 		&[
 			Arg::Int(save_load(&m, 0x04)),
 			Arg::Int(save_load(&m, 0x10)),
@@ -253,7 +252,7 @@ pub fn host_at(cx: &mut UiCx<'_>, index: i32) -> Option<usize> {
 	remark(
 		cx,
 		1,
-		str_mp_enum_host.get(),
+		str_mp_enum_host,
 		&[Arg::Int(index as u32), Arg::Int(shown)],
 	);
 	at

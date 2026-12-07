@@ -37,10 +37,10 @@ use crate::state::UiCx;
 use crate::wonder_splash::WonderSplash;
 
 mod source_literals {
-	civ3_base::string!(pub str_art_wonders_background = b"art\\Advisors\\wonders_background.pcx");
-	civ3_base::string!(pub str_art_wonders_box = b"art\\Advisors\\WondersBox.pcx");
-	civ3_base::string!(pub str_art_wonders_box_overlay = b"art\\Advisors\\WondersBoxOverlay.pcx");
-	civ3_base::string!(pub str_wonder_win = b"WONDER_WIN");
+	pub const str_art_wonders_background: &[u8] = b"art\\Advisors\\wonders_background.pcx";
+	pub const str_art_wonders_box: &[u8] = b"art\\Advisors\\WondersBox.pcx";
+	pub const str_art_wonders_box_overlay: &[u8] = b"art\\Advisors\\WondersBoxOverlay.pcx";
+	pub const str_wonder_win: &[u8] = b"WONDER_WIN";
 }
 use source_literals::*;
 
@@ -588,7 +588,7 @@ impl WondersScreen {
 		art(
 			cx,
 			&mut surface_storage,
-			str_art_wonders_background.get(),
+			str_art_wonders_background,
 			background,
 			0x400,
 			0x300,
@@ -596,7 +596,7 @@ impl WondersScreen {
 		art(
 			cx,
 			&mut surface_storage,
-			str_art_wonders_box.get(),
+			str_art_wonders_box,
 			row_back,
 			0x172,
 			200,
@@ -604,7 +604,7 @@ impl WondersScreen {
 		art(
 			cx,
 			&mut surface_storage,
-			str_art_wonders_box_overlay.get(),
+			str_art_wonders_box_overlay,
 			row_front,
 			0x172,
 			200,
@@ -632,7 +632,7 @@ impl WondersScreen {
 		reader.init(0x104);
 		let file = cx.es.labels_file.get();
 		let labels_path = Art::resolve(cx, file);
-		if !reader.open(cx.es, Some(&labels_path), Some(str_wonder_win.get())) {
+		if !reader.open(cx.es, Some(&labels_path), Some(str_wonder_win)) {
 			for k in 0..5 {
 				let line = line_or_empty(reader.read_line());
 				civ3_io::cp1252::copy_bounded(screen_mut(cx, id).labels[k].data_mut(), &line);

@@ -20,7 +20,7 @@ use crate::engine::window::window_helpers::{
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_percent_format = b"%d%%");
+	pub const str_percent_format: &[u8] = b"%d%%";
 }
 
 fn width_at(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -171,7 +171,7 @@ impl ProgressWindow {
 			// The x86 trap: a zero divisor, or the one overflowing
 			// quotient, ends the game.
 			let text = sprintf(
-				source_literals::str_percent_format.get(),
+				source_literals::str_percent_format,
 				&[Arg::Int((share / steps) as u32)],
 			);
 			percent.assign(&text);

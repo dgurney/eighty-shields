@@ -4,7 +4,7 @@
 
 use civ3_base::crt::CrtFile;
 use civ3_base::hash::{Hasher, Visit};
-use civ3_base::{Fields, FixedString, Vtable, fourcc, string, vtable};
+use civ3_base::{Fields, FixedString, Vtable, fourcc, vtable};
 
 use crate::biq::reader::RecordReader;
 use crate::biq::records::new_block;
@@ -12,8 +12,8 @@ use crate::biq::version::Version;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 
-string!(str_black_death = b"Black Death");
-string!(str_unknown = b"Unknown");
+const str_black_death: &[u8] = b"Black Death";
+const str_unknown: &[u8] = b"Unknown";
 
 /// The GAME object's timescale, as reset sets it: the turns of each of its
 /// seven parts, and the years (base time units) of each turn in them.
@@ -273,13 +273,13 @@ impl GameSetup {
 		self.plague_variation = 0;
 		self.plague_duration = 0;
 		self.plague_strength = 0;
-		self.plague_name.assign_n(str_black_death.get(), 0x103);
+		self.plague_name.assign_n(str_black_death, 0x103);
 		self.plague_grace_period = 1;
 		self.plague_max_occurrences = 1;
 		self.unknown_1b90 = -1;
 		self.unknown_1b94 = 0;
 		// An inlined strcpy: the string and its NUL, and nothing after them.
-		self.scenario_name.assign(str_unknown.get());
+		self.scenario_name.assign(str_unknown);
 		self.retain_culture = 0;
 		self.eruption_period = 5000;
 		self.mp_base_time = 24;

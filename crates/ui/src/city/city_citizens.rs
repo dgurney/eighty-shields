@@ -22,7 +22,7 @@ use crate::popup::popup::get_popup_form;
 use crate::popup::{GamePopup, Popup, PopupChoices};
 use crate::state::UiCx;
 
-civ3_base::string!(str_cancel_governor_citizens = b"CANCELGOVCITIZENS");
+const str_cancel_governor_citizens: &[u8] = b"CANCELGOVCITIZENS";
 
 fn default_citizen(gs: &GameState) -> i32 {
 	gs.scenario.default_citizen
@@ -136,7 +136,7 @@ fn ask_governor(cx: &mut UiCx<'_>) -> i32 {
 		cx,
 		popup,
 		&script,
-		str_cancel_governor_citizens.get(),
+		str_cancel_governor_citizens,
 		-1,
 		None,
 		0,

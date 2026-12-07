@@ -548,14 +548,14 @@ impl MainScreen {
 		let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 		if count == 0 {
 			text_param_string(cx.es, 0, &name, -1, -1);
-			tell(cx, literals::str_no_units_to_upgrade_all.get());
+			tell(cx, literals::str_no_units_to_upgrade_all);
 			return;
 		}
 		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		let owner = &cx.gs.players[screen_player as usize];
 		if cost as i32 > (owner.gold_rest as u32).wrapping_add(owner.gold_key as u32) as i32 {
 			text_param_int(cx.es, 0, cost as i32);
-			tell(cx, literals::str_no_gold_to_upgrade_all.get());
+			tell(cx, literals::str_no_gold_to_upgrade_all);
 			return;
 		}
 		frame_popup(cx, |cx, popup| {
@@ -567,7 +567,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				literals::str_upgrade_all.get(),
+				literals::str_upgrade_all,
 				-1,
 				None,
 				0,

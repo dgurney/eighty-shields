@@ -212,4 +212,4 @@ pub fn military_draw_text_in(
 }
 
 #[cfg(test)]
-mod cpp_checks;
+mod military_checks;

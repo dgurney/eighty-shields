@@ -35,10 +35,10 @@ use crate::popup::Popup;
 use crate::state::UiCx;
 use crate::text_field::TextField;
 
-civ3_base::string!(str_dot_dot = b"..");
-civ3_base::string!(str_filewin_illegalchar = b"FILEWIN_ILLEGALCHAR");
-civ3_base::string!(str_filewin_load = b"FILEWIN_LOAD");
-civ3_base::string!(str_filewin_saveexists = b"FILEWIN_SAVEEXISTS");
+const str_dot_dot: &[u8] = b"..";
+const str_filewin_illegalchar: &[u8] = b"FILEWIN_ILLEGALCHAR";
+const str_filewin_load: &[u8] = b"FILEWIN_LOAD";
+const str_filewin_saveexists: &[u8] = b"FILEWIN_SAVEEXISTS";
 
 /// The list box's window's flags where the browser's settings give none.
 const default_list_flags: u32 = 0x80060;
@@ -285,7 +285,7 @@ impl FileBrowser {
 				FileBrowser::accept(cx, window);
 			}
 			FileBrowser::up => {
-				move_to(str_dot_dot.get());
+				move_to(str_dot_dot);
 				FileBrowser::list_folder(cx, window, Some(str_dot.get()));
 			}
 			_ => {}
@@ -352,9 +352,9 @@ fn list_folder_into(
 	};
 	if browser(cx, window).flags & FileBrowser::files_only == 0 {
 		if above {
-			ListBox::add(cx, list, Some(str_dot_dot.get()), 2, 0);
+			ListBox::add(cx, list, Some(str_dot_dot), 2, 0);
 			let field = browser(cx, window).field.id;
-			let mut dots = str_dot_dot.get().to_vec();
+			let mut dots = str_dot_dot.to_vec();
 			TextField::set_text(cx, field, Some(&mut dots));
 		}
 		add_rows(cx, folders);
@@ -431,7 +431,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 			.unwrap_or_default();
 	}
 	if name.is_empty() {
-		say(cx, str_filewin_illegalchar.get(), text_flags);
+		say(cx, str_filewin_illegalchar, text_flags);
 		return;
 	}
 	if name == b".." {
@@ -514,19 +514,19 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 				dispatch::end_modal(cx, form);
 			} else {
 				text_param_string(cx.es, 0, &checked, -1, -1);
-				say(cx, str_filewin_load.get(), text_flags);
+				say(cx, str_filewin_load, text_flags);
 			}
 		} else if state == FileBrowser::saving {
 			let alone = names.text(Names::name);
 			if exists {
 				text_param_string(cx.es, 0, &checked, -1, -1);
-				if say(cx, str_filewin_saveexists.get(), ask_flags) == 0 {
+				if say(cx, str_filewin_saveexists, ask_flags) == 0 {
 					dispatch::end_modal(cx, form);
 				}
 			} else if !alone.iter().any(|c| illegal_characters.contains(c)) {
 				dispatch::end_modal(cx, form);
 			} else {
-				say(cx, str_filewin_illegalchar.get(), illegal_flags);
+				say(cx, str_filewin_illegalchar, illegal_flags);
 			}
 		}
 	};
@@ -543,7 +543,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		1 => choose(cx),
 		2 => {
 			if browser(cx, window).flags & FileBrowser::files_only == 0 {
-				FileBrowser::list_folder(cx, window, Some(str_dot_dot.get()));
+				FileBrowser::list_folder(cx, window, Some(str_dot_dot));
 			}
 		}
 		_ => {}

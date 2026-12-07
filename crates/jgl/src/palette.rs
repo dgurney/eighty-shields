@@ -134,38 +134,35 @@ const fn quad(blue: u8, green: u8, red: u8) -> Rgbquad {
 	}
 }
 
-civ3_base::jgl_literal!(
-	/// The Windows system palette's first ten colours, which with the last
-	/// ten bracket the default palette (palette slot 0x04, 0x1003d090) and,
-	/// in the original, graphsy's global palette (0x1003d220).
-	pub system_colours_first: [Rgbquad; 10] = [
-		quad(0x00, 0x00, 0x00),
-		quad(0x00, 0x00, 0x80),
-		quad(0x00, 0x80, 0x00),
-		quad(0x00, 0x80, 0x80),
-		quad(0x80, 0x00, 0x00),
-		quad(0x80, 0x00, 0x80),
-		quad(0x80, 0x80, 0x00),
-		quad(0xc0, 0xc0, 0xc0),
-		quad(0xc0, 0xdc, 0xc0),
-		quad(0xf0, 0xca, 0xa6),
-	]
-);
-civ3_base::jgl_literal!(
-	/// The system palette's last ten colours.
-	pub system_colours_last: [Rgbquad; 10] = [
-		quad(0xf0, 0xfb, 0xff),
-		quad(0xa4, 0xa0, 0xa0),
-		quad(0x80, 0x80, 0x80),
-		quad(0x00, 0x00, 0xff),
-		quad(0x00, 0xff, 0x00),
-		quad(0x00, 0xff, 0xff),
-		quad(0xff, 0x00, 0x00),
-		quad(0xff, 0x00, 0xff),
-		quad(0xff, 0xff, 0x00),
-		quad(0xff, 0xff, 0xff),
-	]
-);
+/// The Windows system palette's first ten colours, which with the last
+/// ten bracket the default palette (palette slot 0x04, 0x1003d090) and,
+/// in the original, graphsy's global palette (0x1003d220).
+pub const system_colours_first: [Rgbquad; 10] = [
+	quad(0x00, 0x00, 0x00),
+	quad(0x00, 0x00, 0x80),
+	quad(0x00, 0x80, 0x00),
+	quad(0x00, 0x80, 0x80),
+	quad(0x80, 0x00, 0x00),
+	quad(0x80, 0x00, 0x80),
+	quad(0x80, 0x80, 0x00),
+	quad(0xc0, 0xc0, 0xc0),
+	quad(0xc0, 0xdc, 0xc0),
+	quad(0xf0, 0xca, 0xa6),
+];
+
+/// The system palette's last ten colours.
+pub const system_colours_last: [Rgbquad; 10] = [
+	quad(0xf0, 0xfb, 0xff),
+	quad(0xa4, 0xa0, 0xa0),
+	quad(0x80, 0x80, 0x80),
+	quad(0x00, 0x00, 0xff),
+	quad(0x00, 0xff, 0x00),
+	quad(0x00, 0xff, 0xff),
+	quad(0xff, 0x00, 0x00),
+	quad(0xff, 0x00, 0xff),
+	quad(0xff, 0xff, 0x00),
+	quad(0xff, 0xff, 0xff),
+];
 
 // An entry's flags: the system palette's colours are not collapsed, nor the
 // rest, which can also be animated; the two pairs of explicit entries name
@@ -199,10 +196,8 @@ pub fn update_tables(palette: &mut Palette) -> u32 {
 	0
 }
 
-civ3_base::jgl_literal!(
-	/// 1/32768, the scale of the draws' fractions.
-	random_scale: f64 = 1.0 / 32768.0
-);
+/// 1/32768, the scale of the draws' fractions.
+const random_scale: f64 = 1.0 / 32768.0;
 
 /// The C runtime's rand() as jgl.dll has it on a seed of its own
 /// (0x10001580): the seed stepped, and its bits 16 to 30 as a fraction, on
@@ -211,7 +206,7 @@ civ3_base::jgl_literal!(
 pub fn random_below(seed: &mut u32, n: u32) -> u32 {
 	let s = *seed * 0x41c6_4e6d + 0x3039;
 	*seed = s;
-	let scale = *random_scale.get();
+	let scale = random_scale;
 	let v = (f64::from(((s >> 16) & 0x7fff) as i32) * scale) * f64::from((n & 0xffff) as i32);
 	civ3_base::x86::ftol(v) as u32
 }
@@ -332,8 +327,8 @@ impl Palette {
 	pub fn do_reset(&mut self) -> u32 {
 		self.invalidate();
 		for k in 0..10 {
-			let first = system_colours_first.get()[k];
-			let last = system_colours_last.get()[k];
+			let first = system_colours_first[k];
+			let last = system_colours_last[k];
 			set(
 				&mut self.entries[k],
 				first.red,

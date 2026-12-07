@@ -19,7 +19,7 @@ use crate::source_literals::str_txt;
 use crate::state::EngineState;
 
 mod source_literals {
-	civ3_base::string!(pub str_nil = b"-Nil-");
+	pub const str_nil: &[u8] = b"-Nil-";
 }
 
 // ------------------------------------------------------------ the reader
@@ -228,7 +228,7 @@ impl TextIndex {
 	pub fn lookup(&self, filename: &[u8], key: &[u8]) -> i32 {
 		let mut name = cstr::view(filename).to_vec();
 		if !name.contains(&b'.') {
-			name.extend_from_slice(str_txt.get());
+			name.extend_from_slice(str_txt);
 		}
 		if !same_ignoring_case(&name, self.name.view()) {
 			return -1;
@@ -336,7 +336,7 @@ impl StringPool {
 		if self.arena.resize(size) != 0 {
 			return true;
 		}
-		self.add(source_literals::str_nil.get());
+		self.add(source_literals::str_nil);
 		self.filled = 1;
 		false
 	}

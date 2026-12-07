@@ -558,7 +558,7 @@ mod tests {
 	}
 
 	#[test]
-	fn the_snippets_match_the_cpp() {
+	fn snippets_match_expected() {
 		let (mut gs, mut es, mut ui) = states();
 		let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 		let lists = set_up(cx);
@@ -651,7 +651,7 @@ mod tests {
 		)
 		.unwrap();
 
-		let expected = include_str!("snippets_cpp.txt");
+		let expected = include_str!("snippets_expected.txt");
 		for (k, (got, want)) in out.lines().zip(expected.lines()).enumerate() {
 			assert_eq!(got, want, "line {}", k + 1);
 		}

@@ -30,12 +30,12 @@ use crate::source_literals::{
 use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
 
-civ3_base::string!(str_limit_time = b"LIMIT_TIME");
-civ3_base::string!(str_mp_change_session_name = b"MP_CHANGE_SESSION_NAME");
-civ3_base::string!(str_mp_end_game_limits = b"MP_END_GAME_LIMITS");
-civ3_base::string!(str_mp_end_game_limits_server = b"MP_END_GAME_LIMITS_SERVER");
-civ3_base::string!(str_mp_no_kick_while_joining = b"MP_NO_KICK_WHILE_JOINING");
-civ3_base::string!(str_mp_no_kick_while_loading = b"MP_NO_KICK_WHILE_LOADING");
+const str_limit_time: &[u8] = b"LIMIT_TIME";
+const str_mp_change_session_name: &[u8] = b"MP_CHANGE_SESSION_NAME";
+const str_mp_end_game_limits: &[u8] = b"MP_END_GAME_LIMITS";
+const str_mp_end_game_limits_server: &[u8] = b"MP_END_GAME_LIMITS_SERVER";
+const str_mp_no_kick_while_joining: &[u8] = b"MP_NO_KICK_WHILE_JOINING";
+const str_mp_no_kick_while_loading: &[u8] = b"MP_NO_KICK_WHILE_LOADING";
 
 /// The hover's sound, where the interface's sounds are on.
 fn button_hover_sound(cx: &UiCx<'_>) {
@@ -208,7 +208,7 @@ impl MpSession {
 		};
 		let global = cx.ui.mp_session.id;
 		for k in 0..18 {
-			let rule = mp_setup_rules.get()[k as usize] as u32;
+			let rule = mp_setup_rules[k as usize] as u32;
 			let row = k % 9 - scroll;
 			let mut editable = (victory_default != 0 && rule & 0x1001f != 0)
 				|| (rules_default != 0 && rule & 0x6ffe0 != 0)
@@ -481,7 +481,7 @@ impl MpSession {
 					cx,
 					popup,
 					&script,
-					str_mp_change_session_name.get(),
+					str_mp_change_session_name,
 					0x16,
 					Some(address.view()),
 					0x44,
@@ -628,7 +628,7 @@ impl MpSession {
 					cx,
 					popup,
 					&script,
-					str_mp_no_load_while_loading.get(),
+					str_mp_no_load_while_loading,
 					-1,
 					None,
 					0,
@@ -844,9 +844,9 @@ impl MpSession {
 			let popup = get_popup_form(cx);
 			let script = cx.ui.script_path.view().to_vec();
 			let key = if player_joined {
-				str_mp_no_kick_while_loading.get()
+				str_mp_no_kick_while_loading
 			} else {
-				str_mp_no_kick_while_joining.get()
+				str_mp_no_kick_while_joining
 			};
 			dispatch::set_script_text(cx, popup, &script, key, -1, None, 0, None);
 			Popup::show(cx, popup, 0, None);
@@ -900,73 +900,73 @@ fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 	let form = get_popup_form(cx);
 	let limits: [Limit; 12] = [
 		Limit {
-			key: str_limit_elim.get(),
+			key: str_limit_elim,
 			label: 0xca0,
 			least: 1,
 			most: 10,
 		},
 		Limit {
-			key: str_limit_city.get(),
+			key: str_limit_city,
 			label: 0xca4,
 			least: 2000,
 			most: 50000,
 		},
 		Limit {
-			key: str_limit_civ.get(),
+			key: str_limit_civ,
 			label: 0xca8,
 			least: 5000,
 			most: 500000,
 		},
 		Limit {
-			key: str_limit_domt.get(),
+			key: str_limit_domt,
 			label: 0xcac,
 			least: 15,
 			most: 100,
 		},
 		Limit {
-			key: str_limit_domp.get(),
+			key: str_limit_domp,
 			label: 0xcb0,
 			least: 15,
 			most: 100,
 		},
 		Limit {
-			key: str_limit_wonder.get(),
+			key: str_limit_wonder,
 			label: 0xcb4,
 			least: 0,
 			most: 100,
 		},
 		Limit {
-			key: str_limit_kills.get(),
+			key: str_limit_kills,
 			label: 0xcb8,
 			least: 0,
 			most: 100,
 		},
 		Limit {
-			key: str_limit_advance.get(),
+			key: str_limit_advance,
 			label: 0xcbc,
 			least: 0,
 			most: 100,
 		},
 		Limit {
-			key: str_limit_conquest.get(),
+			key: str_limit_conquest,
 			label: 0xcc0,
 			least: 0,
 			most: 1000,
 		},
 		Limit {
-			key: str_limit_vploc.get(),
+			key: str_limit_vploc,
 			label: 0xcc4,
 			least: 0,
 			most: 100,
 		},
 		Limit {
-			key: str_limit_vpcap.get(),
+			key: str_limit_vpcap,
 			label: 0xcc8,
 			least: 0,
 			most: 10000,
 		},
 		Limit {
-			key: str_limit_goldcap.get(),
+			key: str_limit_goldcap,
 			label: 0xccc,
 			least: 0,
 			most: 10000,
@@ -1050,9 +1050,9 @@ fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 		let own = is_multiplayer_host(cx.gs)
 			&& ((victory_default != 0 && rules_default != 0) || game.game_kind == 3);
 		let key = if own {
-			str_mp_end_game_limits_server.get()
+			str_mp_end_game_limits_server
 		} else {
-			str_mp_end_game_limits.get()
+			str_mp_end_game_limits
 		};
 		Popup::form_set_text(cx, form, &script, key, -1, None, Popup::cancel, None);
 		let preset = if own { 0 } else { -1 };
@@ -1068,17 +1068,17 @@ fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 		match picked {
 			0 => {
 				let value = cx.ui.net.mp_setup.turn_limit;
-				let value = ask(cx, str_limit_turn.get(), false, 0x758, value, 1000);
+				let value = ask(cx, str_limit_turn, false, 0x758, value, 1000);
 				cx.ui.net.mp_setup.turn_limit = value;
 			}
 			1 => {
 				let value = cx.ui.net.mp_setup.time_limit;
-				let value = ask(cx, str_limit_time.get(), false, 0x90, value, i32::MAX);
+				let value = ask(cx, str_limit_time, false, 0x90, value, i32::MAX);
 				cx.ui.net.mp_setup.time_limit = value;
 			}
 			2 => {
 				let value = cx.ui.net.mp_setup.victory_points;
-				let value = ask(cx, str_limit_vp.get(), true, 0x74c, value, i32::MAX);
+				let value = ask(cx, str_limit_vp, true, 0x74c, value, i32::MAX);
 				cx.ui.net.mp_setup.victory_points = value;
 			}
 			3..=14 => {

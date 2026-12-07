@@ -22,9 +22,9 @@ use crate::popup::popup::get_popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_already_revolting = b"ALREADYREVOLTING");
-	civ3_base::string!(pub str_confirm_revolution = b"CONFIRMREVOLUTION");
-	civ3_base::string!(pub str_revolution_not_available = b"REVOLUTIONNOTAVAILABLE");
+	pub const str_already_revolting: &[u8] = b"ALREADYREVOLTING";
+	pub const str_confirm_revolution: &[u8] = b"CONFIRMREVOLUTION";
+	pub const str_revolution_not_available: &[u8] = b"REVOLUTIONNOTAVAILABLE";
 }
 
 const none: u32 = 0xffff_ffff;
@@ -111,7 +111,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				literals::str_new_government_available.get(),
+				literals::str_new_government_available,
 				-1,
 				None,
 				0,
@@ -155,7 +155,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				source_literals::str_already_revolting.get(),
+				source_literals::str_already_revolting,
 				none as i32,
 				None,
 				flag,
@@ -179,7 +179,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				source_literals::str_revolution_not_available.get(),
+				source_literals::str_revolution_not_available,
 				-1,
 				None,
 				flag,
@@ -192,7 +192,7 @@ impl MainScreen {
 			crate::net::popup_text::set_base_script_text(
 				cx,
 				local,
-				source_literals::str_confirm_revolution.get(),
+				source_literals::str_confirm_revolution,
 				0,
 			);
 			if Popup::show(cx, local, 0, None) as u32 == 0 {

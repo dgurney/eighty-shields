@@ -65,7 +65,7 @@ after 23 set=17 opp=17 got=17 used=3 status=7f
 leader 0 name=Mil02 next=0,0
 leader 1 name=Mil00 next=1,0
 leader 2 name=Mil01 next=2,0
-leader 3 name=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXMil11 next=1,1
+leader 3 name=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX next=1,1
 leader 4 name=Mil02 next=0,0
 leader 5 name=Mil00 next=1,0
 leader 6 name=Mil32 next=3,1
@@ -75,7 +75,7 @@ leader 9 name=Sci00 next=2,1
 leader 10 name=Mil02 next=0,1
 leader 11 name=Mil33 next=0,1
 leader 12 name=Mil30 next=1,1
-leader 13 name=SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSci21 next=2,1
+leader 13 name=SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS next=2,1
 leader 14 name=Mil31 next=2,1
 leader 15 name=Mil00 next=1,1
 leader 16 name=Mil11 next=2,1

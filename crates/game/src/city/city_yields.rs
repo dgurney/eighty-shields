@@ -374,7 +374,7 @@ impl City {
 		}
 		let mut faces = luxuries;
 		if City::count_improvements_with_flag(gs, city, Building::increases_luxury_trade) > 0 {
-			faces = marketplace_luxury_faces.get()[luxuries as usize];
+			faces = marketplace_luxury_faces[luxuries as usize];
 		}
 		let c = &mut gs.cities[city];
 		let propaganda = c.propaganda_unhappy;
@@ -456,7 +456,7 @@ impl City {
 			return;
 		}
 		let total = f64::from(sum);
-		let hundred = f64::from(*float_100.get());
+		let hundred = f64::from(float_100);
 		for cause in causes.iter_mut() {
 			*cause = ftol(f64::from(*cause) / total * hundred) as u8;
 		}

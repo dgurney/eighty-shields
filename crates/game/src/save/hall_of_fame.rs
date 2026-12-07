@@ -34,22 +34,22 @@ use crate::source_literals::{
 use crate::state::{Cx, GameState};
 
 mod source_literals {
-	civ3_base::literal!(pub float_0_6: f32 = f32::from_bits(0x3f19_999a));
-	civ3_base::literal!(pub float_0_8: f32 = f32::from_bits(0x3f4c_cccd));
-	civ3_base::literal!(pub float_1_2: f32 = f32::from_bits(0x3f99_999a));
-	civ3_base::literal!(pub float_1_6: f32 = f32::from_bits(0x3fcc_cccd));
-	civ3_base::literal!(pub float_1_8: f32 = f32::from_bits(0x3fe6_6666));
-	civ3_base::string!(pub str_append = b"a");
-	civ3_base::string!(pub str_campaign_record = b"CAMPAIGN_RECORD");
-	civ3_base::string!(pub str_cmrc = b"CMRC");
-	civ3_base::string!(pub str_high_score_format = b"%s %d %d %d %d %d\n");
-	civ3_base::string!(pub str_high_scores = b"HighScores.cv3");
+	pub const float_0_6: f32 = f32::from_bits(0x3f19_999a);
+	pub const float_0_8: f32 = f32::from_bits(0x3f4c_cccd);
+	pub const float_1_2: f32 = f32::from_bits(0x3f99_999a);
+	pub const float_1_6: f32 = f32::from_bits(0x3fcc_cccd);
+	pub const float_1_8: f32 = f32::from_bits(0x3fe6_6666);
+	pub const str_append: &[u8] = b"a";
+	pub const str_campaign_record: &[u8] = b"CAMPAIGN_RECORD";
+	pub const str_cmrc: &[u8] = b"CMRC";
+	pub const str_high_score_format: &[u8] = b"%s %d %d %d %d %d\n";
+	pub const str_high_scores: &[u8] = b"HighScores.cv3";
 }
 
 /// The record's file, campaign_record_file's string (a pointer slot of the
 /// original's that nothing writes).
 fn record_file() -> &'static [u8] {
-	str_campaign_record_file_text.get()
+	str_campaign_record_file_text
 }
 
 /// The vector made `target` entries long: copies of `fill` added at its
@@ -74,7 +74,7 @@ fn record_size_of(entries: &CampaignEntries) -> i32 {
 /// times it, truncated.
 fn file_size(record: &mut CampaignRecord) -> u32 {
 	let size = record.record_size() as i32;
-	ftol(f64::from(size) * f64::from(*float_1_1.get())) as u32
+	ftol(f64::from(size) * f64::from(float_1_1)) as u32
 }
 
 /// The record read from its file through `mapped`, or the file made where
@@ -117,19 +117,19 @@ const campaigns: u32 = 9;
 /// times it for the first and any other, truncated.
 fn weighed(score: i32, difficulty: i32) -> i32 {
 	let factors = [
-		*source_literals::float_0_8.get(),
+		source_literals::float_0_8,
 		1.0f32,
-		*source_literals::float_1_2.get(),
-		*float_1_4.get(),
-		*source_literals::float_1_6.get(),
-		*source_literals::float_1_8.get(),
+		source_literals::float_1_2,
+		float_1_4,
+		source_literals::float_1_6,
+		source_literals::float_1_8,
 	];
 	let mut v = f64::from(score);
 	let k = (difficulty as u32).wrapping_sub(1);
 	if k == 6 {
 		v += v;
 	} else if k > 6 {
-		v *= f64::from(*source_literals::float_0_6.get());
+		v *= f64::from(source_literals::float_0_6);
 	} else if k != 1 {
 		v *= f64::from(factors[k as usize]);
 	}
@@ -205,7 +205,7 @@ impl CampaignRecord {
 		record.entries = CampaignEntries::new();
 		{
 			let mut fill = CampaignEntry::new();
-			fill.set_fourcc(str_gmrc.get());
+			fill.set_fourcc(str_gmrc);
 			record.entries.resize(CampaignEntries::least, &fill);
 		}
 		let mut mapped = MappedFile::new();
@@ -216,7 +216,7 @@ impl CampaignRecord {
 			let missing = reader.open(
 				cx.es,
 				Some(&path),
-				Some(source_literals::str_campaign_record.get()),
+				Some(source_literals::str_campaign_record),
 			);
 			if !missing {
 				// lstrcpynA's: at most 0x103 bytes and a NUL. A line past the
@@ -237,7 +237,7 @@ impl CampaignRecord {
 			cx.gs.campaign_labels_loaded = 1;
 		}
 		let record = &mut cx.gs.campaign_record;
-		record.io.fourcc = record_code(source_literals::str_cmrc.get(), true);
+		record.io.fourcc = record_code(source_literals::str_cmrc, true);
 		let last = record.entries.first.len();
 		record.entries.erase(0, last);
 		resize(record, CampaignEntries::least as i32, &CampaignEntry::new());
@@ -259,9 +259,9 @@ impl CampaignRecord {
 	/// campaign's, not won yet, and the file written after each. Whether it
 	/// added any. The pattern is built in the game's temporary string.
 	pub fn create(cx: &mut Cx<'_>) -> bool {
-		let mut pattern = cstr::view(str_conquests_folder.get()).to_vec();
-		pattern.extend_from_slice(str_any_extension.get());
-		pattern.extend_from_slice(str_scenario_extensions_2.get());
+		let mut pattern = cstr::view(&str_conquests_folder).to_vec();
+		pattern.extend_from_slice(str_any_extension);
+		pattern.extend_from_slice(str_scenario_extensions_2);
 		cx.es.temp_str.assign(&pattern);
 		let Ok(found) = civ3_io::file::find(cx.es.temp_str.view()) else {
 			return false;
@@ -340,7 +340,7 @@ impl CampaignRecord {
 		race: i32,
 	) -> bool {
 		let mut won = CampaignEntry::new();
-		won.set_fourcc(str_gmrc.get());
+		won.set_fourcc(str_gmrc);
 		won.campaign = campaign;
 		won.name.assign(name);
 		won.civilization = civilization;
@@ -439,8 +439,8 @@ pub fn score(score: i32, difficulty: i32) -> i32 {
 /// null stream.
 pub fn scores_write(cx: &mut Cx<'_>, victory: i32, won: i32) {
 	let f = fopen(
-		source_literals::str_high_scores.get(),
-		source_literals::str_append.get(),
+		source_literals::str_high_scores,
+		source_literals::str_append,
 	);
 	let id = cx.ui.screen_player();
 	let mut name = Player::leader_name(cx, id);
@@ -458,7 +458,7 @@ pub fn scores_write(cx: &mut Cx<'_>, victory: i32, won: i32) {
 		ftol(f64::from(p.score.get()))
 	};
 	let line = sprintf(
-		source_literals::str_high_score_format.get(),
+		source_literals::str_high_score_format,
 		&[
 			Arg::from(buffer.view()),
 			Arg::from(p.race),

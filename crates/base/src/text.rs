@@ -165,51 +165,6 @@ impl<const N: usize> fmt::Debug for FixedString<N> {
 	}
 }
 
-/// A C string read on past a field without a NUL: the field's bytes, then
-/// each named member after it in the original's layout, up to the first zero
-/// byte.
-#[derive(Clone, Debug, Default)]
-pub struct TextRead {
-	text: Vec<u8>,
-	done: bool,
-}
-
-impl TextRead {
-	pub fn new() -> Self {
-		Self::default()
-	}
-	pub fn from_text<const N: usize>(&mut self, field: &FixedString<N>) -> &mut Self {
-		self.from_bytes(&field.chars)
-	}
-	/// A number's bytes as the read reaches them, up to the first zero byte.
-	pub fn from_value<T: crate::raw::Raw>(&mut self, field: T) -> &mut Self {
-		let mut bytes = [0; 8];
-		field.store_le(&mut bytes[..T::SIZE]);
-		self.from_bytes(&bytes[..T::SIZE])
-	}
-	/// Bytes of memory as the read reaches them.
-	pub fn from_bytes(&mut self, at: &[u8]) -> &mut Self {
-		if self.done {
-			return self;
-		}
-		let text = until_nul(at);
-		self.text.extend_from_slice(text);
-		if text.len() < at.len() {
-			self.done = true;
-		}
-		self
-	}
-	pub fn done(&self) -> bool {
-		self.done
-	}
-	pub fn text(&self) -> &[u8] {
-		&self.text
-	}
-	pub fn take(self) -> Vec<u8> {
-		self.text
-	}
-}
-
 /// C strings in buffers of a size the callee is not told, as the original
 /// passes them. A Rust slice knows its size, so a copy past the buffer ends
 /// the game here instead of writing past it.
@@ -446,50 +401,6 @@ mod tests {
 		assert_eq!(wide.chars, w, "a copy onto a later part of its source");
 	}
 
-	#[test]
-	fn reads_run_on_past_fields_without_a_nul() {
-		let mut head = FixedString::<4>::new();
-		let mut tail = FixedString::<4>::new();
-		// "ABC\0" in little-endian.
-		let number = 0x0043_4241i32;
-		head.assign(b"hi");
-		tail.assign(b"end");
-		let mut read = TextRead::new();
-		read.from_text(&head).from_value(number).from_text(&tail);
-		assert!(
-			read.done() && read.text() == b"hi",
-			"a read stops at the NUL inside the first field"
-		);
-
-		head.assign_n(b"wxyz", 4);
-		let mut read = TextRead::new();
-		read.from_text(&head).from_value(number).from_text(&tail);
-		assert!(
-			read.done() && read.text() == b"wxyzABC",
-			"a read runs on into a following number until its zero byte"
-		);
-
-		// "1234".
-		let full_number = 0x3433_3231i32;
-		tail.assign(b"pq");
-		let mut read = TextRead::new();
-		read.from_text(&head)
-			.from_value(full_number)
-			.from_text(&tail);
-		assert!(
-			read.done() && read.text() == b"wxyz1234pq",
-			"a read runs on past a number without a zero byte into the next text"
-		);
-
-		tail.assign_n(b"PQRS", 4);
-		let mut read = TextRead::new();
-		read.from_text(&head)
-			.from_value(full_number)
-			.from_text(&tail);
-		assert!(!read.done(), "a read stops at the last field named");
-		assert_eq!(read.take(), b"wxyz1234PQRS");
-	}
-
 	fatal_test!(
 		assign_past_the_field_is_fatal,
 		"5 bytes of text for a field of 4",
@@ -525,20 +436,6 @@ mod tests {
 			cstr::copy(&mut buffer, b"ab");
 		}
 	);
-
-	#[test]
-	fn reads_run_on_to_a_nul() {
-		let mut read = TextRead::new();
-		read.from_text(&FixedString::<2> { chars: *b"ab" })
-			.from_value(0x0063_6463u32)
-			.from_bytes(b"zz");
-		assert!(read.done());
-		assert_eq!(read.text(), b"abcdc");
-		let mut read = TextRead::new();
-		read.from_bytes(b"xy").from_value(0x41i8);
-		assert!(!read.done());
-		assert_eq!(read.take(), b"xyA");
-	}
 
 	#[test]
 	fn c_strings_in_buffers() {

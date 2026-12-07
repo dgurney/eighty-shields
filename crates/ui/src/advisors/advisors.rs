@@ -50,53 +50,53 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_art_advisor_cityview_icon = b"art\\Advisors\\advisor_cityviewICON.pcx");
-	civ3_base::string!(pub str_art_arrowdot = b"Art\\advisors\\arrowdot.pcx");
-	civ3_base::string!(pub str_art_cultureometer = b"Art\\Advisors\\cultureometer.pcx");
-	civ3_base::string!(pub str_art_domestic_button = b"art\\Advisors\\domesticBUTTON.pcx");
-	civ3_base::string!(pub str_art_domestic_plusminus = b"art\\Advisors\\domestic_plusminus.pcx");
-	civ3_base::string!(pub str_art_leader_highlight = b"art\\Advisors\\leader_highlight.pcx");
-	civ3_base::string!(pub str_art_military_nav = b"Art\\advisors\\militaryNAV.pcx");
-	civ3_base::string!(pub str_culture_advisor = b"CULTURE_ADVISOR");
-	civ3_base::string!(pub str_culture_advisor_buttons = b"CULTURE_ADVISOR_BUTTONS");
-	civ3_base::string!(pub str_dipl_act_of_aggression = b"DIPLOADVICEACTOFAGGRESSION");
-	civ3_base::string!(pub str_dipl_best_unit = b"DIPLOADVICEBESTUNIT");
-	civ3_base::string!(pub str_dipl_cultural = b"DIPLOADVICECULTURAL");
-	civ3_base::string!(pub str_dipl_fear = b"DIPLOADVICEFEAR");
-	civ3_base::string!(pub str_dipl_foreign_betrayal = b"DIPLOADVICEFOREIGN_BETRAYAL");
-	civ3_base::string!(pub str_dipl_foreign_have_not_met = b"DIPLOADVICEFOREIGN_HAVE_NOT_MET");
-	civ3_base::string!(pub str_dipl_foreign_liar = b"DIPLOADVICEFOREIGN_LIAR");
-	civ3_base::string!(pub str_dipl_military_equal = b"DIPLOADVICEMILITARY_EQUALWITHUS");
-	civ3_base::string!(pub str_dipl_military_less = b"DIPLOADVICEMILITARY_LESSTHANUS");
-	civ3_base::string!(pub str_dipl_military_more = b"DIPLOADVICEMILITARY_MORETHANUS");
-	civ3_base::string!(pub str_dipl_science_equal = b"DIPLOADVICESCIENCE_EQUALWITHUS");
-	civ3_base::string!(pub str_dipl_science_less = b"DIPLOADVICESCIENCE_LESSTHANUS");
-	civ3_base::string!(pub str_dipl_science_more = b"DIPLOADVICESCIENCE_MORETHANUS");
-	civ3_base::string!(pub str_dipl_their_cultural = b"DIPLOADVICETHEIRCULTURAL");
-	civ3_base::string!(pub str_dipl_their_science_equal = b"DIPLOADVICETHEIRSCIENCE_EQUALWITHUS");
-	civ3_base::string!(pub str_dipl_their_science_less = b"DIPLOADVICETHEIRSCIENCE_LESSTHANUS");
-	civ3_base::string!(pub str_dipl_their_science_more = b"DIPLOADVICETHEIRSCIENCE_MORETHANUS");
-	civ3_base::string!(pub str_dipl_trade_has_route = b"DIPLOADVICE_TRADE_HAS_ROUTE");
-	civ3_base::string!(pub str_dipl_trade_has_route_surplus = b"DIPLOADVICE_TRADE_HAS_ROUTE_SURPLUS");
-	civ3_base::string!(pub str_dipl_trade_has_route_them = b"DIPLOADVICE_TRADE_HAS_ROUTE_THEM");
-	civ3_base::string!(pub str_domestic_advisor = b"DOMESTIC_ADVISOR");
-	civ3_base::string!(pub str_foreign_advice_rank = b"FOREIGNADVICERANK");
-	civ3_base::string!(pub str_foreign_advisor = b"FOREIGN_ADVISOR");
-	civ3_base::string!(pub str_foreign_advisor_buttons = b"FOREIGN_ADVISOR_BUTTONS");
-	civ3_base::string!(pub str_military_advisor = b"MILITARY_ADVISOR");
-	civ3_base::string!(pub str_military_advisor_buttons = b"MILITARY_ADVISOR_BUTTONS");
-	civ3_base::string!(pub str_quip_advisorangry = b"ADVISORANGRY");
-	civ3_base::string!(pub str_quip_advisorranddef = b"ADVISORRANDDEF");
-	civ3_base::string!(pub str_quip_carrot = b"CARROT");
-	civ3_base::string!(pub str_quip_disordernews = b"DISORDERNEWS");
-	civ3_base::string!(pub str_quip_goodevil = b"GOODEVIL");
-	civ3_base::string!(pub str_quip_militarynuke = b"MILITARYNUKE");
-	civ3_base::string!(pub str_quip_mysterious = b"MYSTERIOUS");
-	civ3_base::string!(pub str_quip_timesleep = b"TIMESLEEP");
-	civ3_base::string!(pub str_soren_advisor = b"SOREN_ADVISOR");
-	civ3_base::string!(pub str_soren_advisor_buttons = b"SOREN_ADVISOR_BUTTONS");
-	civ3_base::string!(pub str_trade_advisor = b"TRADE_ADVISOR");
-	civ3_base::string!(pub str_trade_advisor_buttons = b"TRADE_ADVISOR_BUTTONS");
+	pub const str_art_advisor_cityview_icon: &[u8] = b"art\\Advisors\\advisor_cityviewICON.pcx";
+	pub const str_art_arrowdot: &[u8] = b"Art\\advisors\\arrowdot.pcx";
+	pub const str_art_cultureometer: &[u8] = b"Art\\Advisors\\cultureometer.pcx";
+	pub const str_art_domestic_button: &[u8] = b"art\\Advisors\\domesticBUTTON.pcx";
+	pub const str_art_domestic_plusminus: &[u8] = b"art\\Advisors\\domestic_plusminus.pcx";
+	pub const str_art_leader_highlight: &[u8] = b"art\\Advisors\\leader_highlight.pcx";
+	pub const str_art_military_nav: &[u8] = b"Art\\advisors\\militaryNAV.pcx";
+	pub const str_culture_advisor: &[u8] = b"CULTURE_ADVISOR";
+	pub const str_culture_advisor_buttons: &[u8] = b"CULTURE_ADVISOR_BUTTONS";
+	pub const str_dipl_act_of_aggression: &[u8] = b"DIPLOADVICEACTOFAGGRESSION";
+	pub const str_dipl_best_unit: &[u8] = b"DIPLOADVICEBESTUNIT";
+	pub const str_dipl_cultural: &[u8] = b"DIPLOADVICECULTURAL";
+	pub const str_dipl_fear: &[u8] = b"DIPLOADVICEFEAR";
+	pub const str_dipl_foreign_betrayal: &[u8] = b"DIPLOADVICEFOREIGN_BETRAYAL";
+	pub const str_dipl_foreign_have_not_met: &[u8] = b"DIPLOADVICEFOREIGN_HAVE_NOT_MET";
+	pub const str_dipl_foreign_liar: &[u8] = b"DIPLOADVICEFOREIGN_LIAR";
+	pub const str_dipl_military_equal: &[u8] = b"DIPLOADVICEMILITARY_EQUALWITHUS";
+	pub const str_dipl_military_less: &[u8] = b"DIPLOADVICEMILITARY_LESSTHANUS";
+	pub const str_dipl_military_more: &[u8] = b"DIPLOADVICEMILITARY_MORETHANUS";
+	pub const str_dipl_science_equal: &[u8] = b"DIPLOADVICESCIENCE_EQUALWITHUS";
+	pub const str_dipl_science_less: &[u8] = b"DIPLOADVICESCIENCE_LESSTHANUS";
+	pub const str_dipl_science_more: &[u8] = b"DIPLOADVICESCIENCE_MORETHANUS";
+	pub const str_dipl_their_cultural: &[u8] = b"DIPLOADVICETHEIRCULTURAL";
+	pub const str_dipl_their_science_equal: &[u8] = b"DIPLOADVICETHEIRSCIENCE_EQUALWITHUS";
+	pub const str_dipl_their_science_less: &[u8] = b"DIPLOADVICETHEIRSCIENCE_LESSTHANUS";
+	pub const str_dipl_their_science_more: &[u8] = b"DIPLOADVICETHEIRSCIENCE_MORETHANUS";
+	pub const str_dipl_trade_has_route: &[u8] = b"DIPLOADVICE_TRADE_HAS_ROUTE";
+	pub const str_dipl_trade_has_route_surplus: &[u8] = b"DIPLOADVICE_TRADE_HAS_ROUTE_SURPLUS";
+	pub const str_dipl_trade_has_route_them: &[u8] = b"DIPLOADVICE_TRADE_HAS_ROUTE_THEM";
+	pub const str_domestic_advisor: &[u8] = b"DOMESTIC_ADVISOR";
+	pub const str_foreign_advice_rank: &[u8] = b"FOREIGNADVICERANK";
+	pub const str_foreign_advisor: &[u8] = b"FOREIGN_ADVISOR";
+	pub const str_foreign_advisor_buttons: &[u8] = b"FOREIGN_ADVISOR_BUTTONS";
+	pub const str_military_advisor: &[u8] = b"MILITARY_ADVISOR";
+	pub const str_military_advisor_buttons: &[u8] = b"MILITARY_ADVISOR_BUTTONS";
+	pub const str_quip_advisorangry: &[u8] = b"ADVISORANGRY";
+	pub const str_quip_advisorranddef: &[u8] = b"ADVISORRANDDEF";
+	pub const str_quip_carrot: &[u8] = b"CARROT";
+	pub const str_quip_disordernews: &[u8] = b"DISORDERNEWS";
+	pub const str_quip_goodevil: &[u8] = b"GOODEVIL";
+	pub const str_quip_militarynuke: &[u8] = b"MILITARYNUKE";
+	pub const str_quip_mysterious: &[u8] = b"MYSTERIOUS";
+	pub const str_quip_timesleep: &[u8] = b"TIMESLEEP";
+	pub const str_soren_advisor: &[u8] = b"SOREN_ADVISOR";
+	pub const str_soren_advisor_buttons: &[u8] = b"SOREN_ADVISOR_BUTTONS";
+	pub const str_trade_advisor: &[u8] = b"TRADE_ADVISOR";
+	pub const str_trade_advisor_buttons: &[u8] = b"TRADE_ADVISOR_BUTTONS";
 }
 use source_literals::*;
 
@@ -301,7 +301,7 @@ impl AdvisorWords {
 			// A player not met, one who broke its word, or one who betrayed.
 			0 => {
 				if !met(cx, other) {
-					return skipping(cx, str_dipl_foreign_have_not_met.get());
+					return skipping(cx, str_dipl_foreign_have_not_met);
 				}
 				if player(cx.gs, me as u32).relations[other as usize][1] > 0 {
 					let name = Player::leader_name(&mut cx.rules(), other);
@@ -310,7 +310,7 @@ impl AdvisorWords {
 					let mut pronoun = [0u8; 0xa];
 					Player::leader_possessive(&mut cx.rules(), other, &mut pronoun, 0xa);
 					param(cx, 1, cstr::view(&pronoun));
-					skipping(cx, str_dipl_foreign_liar.get())
+					skipping(cx, str_dipl_foreign_liar)
 				} else {
 					let betrayed = Player::third_of_relation_1(cx.gs, other, me);
 					if betrayed == -1 {
@@ -320,7 +320,7 @@ impl AdvisorWords {
 					param(cx, 0, &name);
 					let noun = Player::civ_noun(&mut cx.rules(), betrayed);
 					param(cx, 1, &noun);
-					skipping(cx, str_dipl_foreign_betrayal.get())
+					skipping(cx, str_dipl_foreign_betrayal)
 				}
 			}
 			// A trade of the two: what one has to spare that the other lacks,
@@ -370,7 +370,7 @@ impl AdvisorWords {
 						param(cx, 0, &noun);
 						param(cx, 1, good.view());
 						text_param_int(cx.es, 0, n);
-						return skipping(cx, str_dipl_trade_has_route_surplus.get());
+						return skipping(cx, str_dipl_trade_has_route_surplus);
 					}
 					let noun = Player::civ_noun(&mut cx.rules(), other);
 					param(cx, 0, &noun);
@@ -378,9 +378,9 @@ impl AdvisorWords {
 					return skipping(
 						cx,
 						if way == 1 {
-							str_dipl_trade_has_route_them.get()
+							str_dipl_trade_has_route_them
 						} else {
-							str_dipl_trade_has_route.get()
+							str_dipl_trade_has_route
 						},
 					);
 				}
@@ -396,9 +396,9 @@ impl AdvisorWords {
 					(4, 3),
 					(2, 3),
 					[
-						str_dipl_military_more.get(),
-						str_dipl_military_less.get(),
-						str_dipl_military_equal.get(),
+						str_dipl_military_more,
+						str_dipl_military_less,
+						str_dipl_military_equal,
 					],
 				);
 				let adjective = adjective(cx, other);
@@ -411,16 +411,16 @@ impl AdvisorWords {
 				let theirs = player(cx.gs, other as u32).tech_count;
 				let names = if kind == 3 {
 					[
-						str_dipl_science_more.get(),
-						str_dipl_science_less.get(),
-						str_dipl_science_equal.get(),
+						str_dipl_science_more,
+						str_dipl_science_less,
+						str_dipl_science_equal,
 					]
 				} else {
 					// The other's science.
 					[
-						str_dipl_their_science_less.get(),
-						str_dipl_their_science_more.get(),
-						str_dipl_their_science_equal.get(),
+						str_dipl_their_science_less,
+						str_dipl_their_science_more,
+						str_dipl_their_science_equal,
 					]
 				};
 				let name = compared(mine, theirs, (5, 4), (3, 4), names);
@@ -439,7 +439,7 @@ impl AdvisorWords {
 				param(cx, 1, &adjective);
 				advisor_say_script(
 					cx,
-					str_dipl_cultural.get(),
+					str_dipl_cultural,
 					text,
 					&mut line_at,
 					&mut other_at,
@@ -460,9 +460,9 @@ impl AdvisorWords {
 				let unit = scenario::unit_type(cx.gs, best).name;
 				param(cx, 1, unit.view());
 				let name = if kind == 5 {
-					str_dipl_best_unit.get()
+					str_dipl_best_unit
 				} else {
-					str_dipl_fear.get()
+					str_dipl_fear
 				};
 				advisor_say_script(cx, name, text, &mut line_at, &mut other_at, &mut value_at);
 				true
@@ -480,7 +480,7 @@ impl AdvisorWords {
 				param(cx, 0, &adjective);
 				advisor_say_script(
 					cx,
-					str_dipl_act_of_aggression.get(),
+					str_dipl_act_of_aggression,
 					text,
 					&mut line_at,
 					&mut other_at,
@@ -500,7 +500,7 @@ impl AdvisorWords {
 				param(cx, 1, &adjective);
 				advisor_say_script(
 					cx,
-					str_dipl_their_cultural.get(),
+					str_dipl_their_cultural,
 					text,
 					&mut line_at,
 					&mut other_at,
@@ -549,14 +549,14 @@ impl AdvisorWords {
 				1 => {
 					let hour = local_time().hour;
 					if hour >= 0x17 || hour <= 6 {
-						advisor_say_skipping(cx, str_quip_timesleep.get(), word);
+						advisor_say_skipping(cx, str_quip_timesleep, word);
 						said = true;
 					}
 				}
 				// The cultural advisor's mystery.
 				2 => {
 					if advisor == 4 {
-						advisor_say_skipping(cx, str_quip_mysterious.get(), WordAt::Word(4));
+						advisor_say_skipping(cx, str_quip_mysterious, WordAt::Word(4));
 						said = true;
 					}
 				}
@@ -578,7 +578,7 @@ impl AdvisorWords {
 							let theirs =
 								scenario::civilization(cx.gs, race).get_name(cx.es).to_vec();
 							param(cx, 1, &theirs);
-							advisor_say_skipping(cx, str_quip_goodevil.get(), WordAt::Word(3));
+							advisor_say_skipping(cx, str_quip_goodevil, WordAt::Word(3));
 							said = true;
 						}
 					}
@@ -621,7 +621,7 @@ impl AdvisorWords {
 						if said {
 							advisor_say_script(
 								cx,
-								str_quip_militarynuke.get(),
+								str_quip_militarynuke,
 								word,
 								&mut line_at,
 								&mut other,
@@ -648,7 +648,7 @@ impl AdvisorWords {
 							param(cx, 0, name.view());
 							advisor_say_script(
 								cx,
-								str_quip_disordernews.get(),
+								str_quip_disordernews,
 								WordAt::Word(0),
 								&mut line_at,
 								&mut other,
@@ -663,7 +663,7 @@ impl AdvisorWords {
 					if advisor == 5 {
 						advisor_say_script(
 							cx,
-							str_quip_carrot.get(),
+							str_quip_carrot,
 							WordAt::Word(5),
 							&mut line_at,
 							&mut other,
@@ -677,7 +677,7 @@ impl AdvisorWords {
 					if advisor == 1 {
 						advisor_say_script(
 							cx,
-							str_quip_advisorangry.get(),
+							str_quip_advisorangry,
 							WordAt::Word(1),
 							&mut line_at,
 							&mut other,
@@ -694,7 +694,7 @@ impl AdvisorWords {
 					param(cx, 0, &title);
 					advisor_say_script(
 						cx,
-						str_quip_advisorranddef.get(),
+						str_quip_advisorranddef,
 						word,
 						&mut line_at,
 						&mut other,
@@ -767,7 +767,7 @@ impl AdvisorWords {
 					done = true;
 					if !ForeignAdvisor::advice_text(cx, foreign, -1, 0) {
 						let script = script(cx);
-						if !text_open(cx.es, Some(&script), Some(str_foreign_advice_rank.get())) {
+						if !text_open(cx.es, Some(&script), Some(str_foreign_advice_rank)) {
 							text_read_line(cx.es);
 							loop {
 								skip_hash(cx);
@@ -956,15 +956,10 @@ impl TradeAdvisor {
 		let mut reader = TextReader::new();
 		reader.init(0x104);
 		let mut labels = cx.ui.windows.part::<TradeAdvisor>(id).labels;
-		read_section(cx, &mut reader, str_trade_advisor.get(), &mut labels);
+		read_section(cx, &mut reader, str_trade_advisor, &mut labels);
 		cx.ui.windows.part_mut::<TradeAdvisor>(id).labels = labels;
 		let mut buttons = cx.ui.windows.part::<TradeAdvisor>(id).button_text;
-		read_section(
-			cx,
-			&mut reader,
-			str_trade_advisor_buttons.get(),
-			&mut buttons,
-		);
+		read_section(cx, &mut reader, str_trade_advisor_buttons, &mut buttons);
 		cx.ui.windows.part_mut::<TradeAdvisor>(id).button_text = buttons;
 		announce(cx, id, 0x15);
 		dispatch::kind(cx, id);
@@ -987,15 +982,10 @@ impl ScienceAdvisor {
 		let mut reader = TextReader::new();
 		reader.init(0x104);
 		let mut texts = cx.ui.windows.part::<ScienceAdvisor>(id).player_texts;
-		read_section(cx, &mut reader, str_soren_advisor.get(), &mut texts);
+		read_section(cx, &mut reader, str_soren_advisor, &mut texts);
 		cx.ui.windows.part_mut::<ScienceAdvisor>(id).player_texts = texts;
 		let mut arrows = cx.ui.windows.part::<ScienceAdvisor>(id).arrow_texts;
-		read_section(
-			cx,
-			&mut reader,
-			str_soren_advisor_buttons.get(),
-			&mut arrows,
-		);
+		read_section(cx, &mut reader, str_soren_advisor_buttons, &mut arrows);
 		cx.ui.windows.part_mut::<ScienceAdvisor>(id).arrow_texts = arrows;
 		reader.close();
 		announce(cx, id, 0x15);
@@ -1067,19 +1057,14 @@ impl CultureAdvisor {
 		if cx.ui.windows.part::<CultureAdvisor>(id).keeps_art == 0 {
 			reader.init(0x104);
 			let mut labels = cx.ui.windows.part::<CultureAdvisor>(id).labels;
-			read_section(cx, &mut reader, str_culture_advisor.get(), &mut labels);
+			read_section(cx, &mut reader, str_culture_advisor, &mut labels);
 			cx.ui.windows.part_mut::<CultureAdvisor>(id).labels = labels;
 			let mut buttons = cx.ui.windows.part::<CultureAdvisor>(id).button_text;
-			read_section(
-				cx,
-				&mut reader,
-				str_culture_advisor_buttons.get(),
-				&mut buttons,
-			);
+			read_section(cx, &mut reader, str_culture_advisor_buttons, &mut buttons);
 			cx.ui.windows.part_mut::<CultureAdvisor>(id).button_text = buttons;
 			let icons = new_sprites(cx);
 			cx.ui.windows.part_mut::<CultureAdvisor>(id).view_icons = Some(icons.clone());
-			read_picture(cx, &mut surface, str_art_advisor_cityview_icon.get(), 2);
+			read_picture(cx, &mut surface, str_art_advisor_cityview_icon, 2);
 			let (mut k, mut x) = (0, 1);
 			while x < 0x70 {
 				cut_from(cx, icons[k], &surface, x, 1, 0x24, 0x1a, 1, 1);
@@ -1088,11 +1073,11 @@ impl CultureAdvisor {
 			}
 			let arrow = new_sprite(cx);
 			cx.ui.windows.part_mut::<CultureAdvisor>(id).arrow = Some(arrow);
-			read_picture(cx, &mut surface, str_art_arrowdot.get(), 1);
+			read_picture(cx, &mut surface, str_art_arrowdot, 1);
 			copy_from(cx, arrow, &mut surface, 0, 0, 0x32, 0xd, 1, 1);
 			let meter = new_sprite(cx);
 			cx.ui.windows.part_mut::<CultureAdvisor>(id).meter = Some(meter);
-			read_picture(cx, &mut surface, str_art_cultureometer.get(), 1);
+			read_picture(cx, &mut surface, str_art_cultureometer, 1);
 			copy_from(cx, meter, &mut surface, 1, 1, 0x49, 0xd, 1, 1);
 			surface.release_surface(cx.es);
 		}
@@ -1140,14 +1125,14 @@ impl DomesticAdvisor {
 		if cx.ui.windows.part::<DomesticAdvisor>(id).keeps_art == 0 {
 			reader.init(0x104);
 			let mut labels = cx.ui.windows.part::<DomesticAdvisor>(id).labels;
-			read_section(cx, &mut reader, str_domestic_advisor.get(), &mut labels);
+			read_section(cx, &mut reader, str_domestic_advisor, &mut labels);
 			cx.ui.windows.part_mut::<DomesticAdvisor>(id).labels = labels;
 			reader.close();
 			let plus = new_sprites(cx);
 			cx.ui.windows.part_mut::<DomesticAdvisor>(id).plus_art = Some(plus.clone());
 			let minus = new_sprites(cx);
 			cx.ui.windows.part_mut::<DomesticAdvisor>(id).minus_art = Some(minus.clone());
-			read_picture(cx, &mut surface, str_art_domestic_plusminus.get(), 2);
+			read_picture(cx, &mut surface, str_art_domestic_plusminus, 2);
 			let (mut k, mut x) = (0, 1);
 			while x < 0x25 {
 				cut_from(cx, plus[k], &surface, x, 2, 0xc, 6, 1, 1);
@@ -1160,7 +1145,7 @@ impl DomesticAdvisor {
 			while y < 0x4e {
 				let icon = new_sprite(cx);
 				cx.ui.windows.part_mut::<DomesticAdvisor>(id).button_art[k] = Some(icon);
-				read_picture(cx, &mut surface, str_art_domestic_button.get(), 2);
+				read_picture(cx, &mut surface, str_art_domestic_button, 2);
 				cut_from(cx, icon, &surface, 0, y, 0x92, 0x1a, 1, 1);
 				surface.release_surface(cx.es);
 				k += 1;
@@ -1198,22 +1183,17 @@ impl MilitaryAdvisor {
 		let mut surface = Surface::new(cx);
 		let mut reader = TextReader::new();
 		// The navigation's three arrows.
-		read_picture(cx, &mut surface, str_art_military_nav.get(), 2);
+		read_picture(cx, &mut surface, str_art_military_nav, 2);
 		for k in 0..3 {
 			let sprite = cx.ui.windows.part::<MilitaryAdvisor>(id).navigation[k].0;
 			cut_from(cx, sprite, &surface, 0xc * k as i32, 0xc, 0xc, 0x15, 1, 1);
 		}
 		reader.init(0x104);
 		let mut labels = cx.ui.windows.part::<MilitaryAdvisor>(id).section_labels;
-		read_section(cx, &mut reader, str_military_advisor.get(), &mut labels);
+		read_section(cx, &mut reader, str_military_advisor, &mut labels);
 		cx.ui.windows.part_mut::<MilitaryAdvisor>(id).section_labels = labels;
 		let mut buttons = cx.ui.windows.part::<MilitaryAdvisor>(id).button_text;
-		read_section(
-			cx,
-			&mut reader,
-			str_military_advisor_buttons.get(),
-			&mut buttons,
-		);
+		read_section(cx, &mut reader, str_military_advisor_buttons, &mut buttons);
 		cx.ui.windows.part_mut::<MilitaryAdvisor>(id).button_text = buttons;
 		let map = cx
 			.ui
@@ -1296,15 +1276,10 @@ impl ForeignAdvisor {
 		if cx.ui.windows.part::<ForeignAdvisor>(id).in_diplomacy == 0 {
 			reader.init(0x104);
 			let mut labels = cx.ui.windows.part::<ForeignAdvisor>(id).labels;
-			read_section(
-				cx,
-				&mut reader,
-				str_foreign_advisor.get(),
-				&mut labels[..0x2c],
-			);
+			read_section(cx, &mut reader, str_foreign_advisor, &mut labels[..0x2c]);
 			let file = cx.es.labels_file.get();
 			let path = resolve(cx, file);
-			if !reader.open(cx.es, Some(&path), Some(str_foreign_advisor_buttons.get())) {
+			if !reader.open(cx.es, Some(&path), Some(str_foreign_advisor_buttons)) {
 				copy_art_line(&mut labels[44], &line_or_empty(reader.read_line()));
 				copy_art_line(&mut labels[45], &line_or_empty(reader.read_line()));
 			}
@@ -1318,7 +1293,7 @@ impl ForeignAdvisor {
 				} else {
 					screen.highlight = Some(highlight);
 				}
-				read_picture(cx, &mut surface, str_art_leader_highlight.get(), 1);
+				read_picture(cx, &mut surface, str_art_leader_highlight, 1);
 				copy_from(cx, highlight, &mut surface, x, 1, 0x7e, 0x7e, 1, 1);
 			}
 			surface.release_surface(cx.es);
@@ -1459,7 +1434,7 @@ impl ForeignAdvisor {
 				);
 				CheckBoxState::reset_control(cx, check_box);
 				list_part_set_bounds(cx, check_box, 0x2e9, y, 0x1c, 0x23, 0);
-				CheckBoxState::set_text(cx, check_box, Some(str_none.get()), 0, 1);
+				CheckBoxState::set_text(cx, check_box, Some(str_none), 0, 1);
 				dispatch::attach_to(cx, check_box, Some(id), 0x2e9, y, 0x1000120);
 				show_button(cx, check_box, shown);
 				CheckBoxState::set_checked(cx, check_box, u32::from(checked));

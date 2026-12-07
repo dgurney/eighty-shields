@@ -2,7 +2,6 @@
 //! seconds, the setup's messages it hands to their handler, and the
 //! countdown to the game's start.
 
-use civ3_base::string;
 use civ3_engine::graphics::drawing_helpers::rect_set;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
@@ -22,7 +21,7 @@ use crate::net::setup::setup_records::local_slot;
 use crate::net::setup_messages::SaveQueryMessage;
 use crate::state::UiCx;
 
-string!(str_receiving_setup_message = b"Receiving setup message.\n");
+const str_receiving_setup_message: &[u8] = b"Receiving setup message.\n";
 
 fn now() -> u32 {
 	civ3_core::timer::milliseconds()
@@ -243,7 +242,7 @@ impl MpSession {
 			crate::net::layer_state::message_next(cx, 0);
 			MpSession::handle(cx, id, &m);
 			crate::net::layer::give_back(cx, &m);
-			civ3_core::process::debug_output(str_receiving_setup_message.get());
+			civ3_core::process::debug_output(str_receiving_setup_message);
 		}
 		if session(cx, id).counting_down != 0 {
 			count_down(cx, id);

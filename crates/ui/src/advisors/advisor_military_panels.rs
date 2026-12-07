@@ -183,7 +183,7 @@ impl MilitaryAdvisor {
 				}
 				cx.es
 					.temp_str
-					.append(civ3_base::literals::source::str_ellipsis.get());
+					.append(civ3_base::literals::source::str_ellipsis);
 			}
 			let x = ((panel.count - page) * 62 + panel.left) as u32;
 			let text = temp(cx);

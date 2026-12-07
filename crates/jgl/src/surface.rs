@@ -241,10 +241,8 @@ const not_held: u32 = 7;
 const missing: u32 = 0x10;
 const bad_bits: u32 = 0x17;
 
-civ3_base::jgl_string!(
-	/// What create shows where it makes no DIB section, and its caption.
-	str_draw_buffer_failed = b"Unable to allocate draw-buffer; terminating program."
-);
+/// What create shows where it makes no DIB section, and its caption.
+const str_draw_buffer_failed: &[u8] = b"Unable to allocate draw-buffer; terminating program.";
 civ3_base::jgl_string!(str_fatal_error = b"FATAL ERROR");
 
 /// A colours_serial that no palette's serial number is.
@@ -469,7 +467,7 @@ impl Surface {
 			// The original formats the system's message into its frame's
 			// 0x400 bytes, which nothing shows; then the program ends.
 			civ3_window::dialog::message(
-				str_draw_buffer_failed.get(),
+				str_draw_buffer_failed,
 				str_fatal_error.get(),
 				civ3_window::dialog::Buttons::Ok,
 				civ3_window::dialog::Icon::Warning,

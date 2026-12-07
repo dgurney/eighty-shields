@@ -23,7 +23,7 @@ use crate::engine::window::message_pump::flush_paint_messages;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_loadgame = b"LOADGAME");
+	pub const str_loadgame: &[u8] = b"LOADGAME";
 }
 
 const none: u32 = 0xffff_ffff;
@@ -63,13 +63,8 @@ fn extension(cx: &UiCx<'_>) -> Vec<u8> {
 /// to save or load, so it shows the file window whatever WindowsFileBox
 /// says.
 fn windows_file_box(cx: &mut UiCx<'_>) -> bool {
-	let windows = prefs::read_int(&mut cx.rules(), str_windows_file_box.get(), 0, 0);
-	prefs::write_int(
-		&mut cx.rules(),
-		str_windows_file_box.get(),
-		windows as u32,
-		0,
-	);
+	let windows = prefs::read_int(&mut cx.rules(), str_windows_file_box, 0, 0);
+	prefs::write_int(&mut cx.rules(), str_windows_file_box, windows as u32, 0);
 	windows != 0 && civ3_window::dialog::has_file_box()
 }
 
@@ -234,7 +229,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 		fallback.extend_from_slice(&ext);
 		let mut filter = b"*.".to_vec();
 		filter.extend_from_slice(&ext);
-		let latest = prefs::read_string(&mut cx.rules(), str_latest_save.get(), &fallback, 0);
+		let latest = prefs::read_string(&mut cx.rules(), str_latest_save, &fallback, 0);
 		put_at_most(&mut chosen, &latest, path_size);
 		if chosen.is_empty() {
 			chosen.assign(&fallback);
@@ -268,7 +263,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 		// autosave's.
 		let latest = &name[..name.iter().position(|&b| b == b'.').unwrap_or(name.len())];
 		if !latest.windows(5).any(|w| w == b"auto\\") {
-			prefs::write_string(cx.gs, str_latest_save.get(), latest);
+			prefs::write_string(cx.gs, str_latest_save, latest);
 		}
 		folder_before = cx.gs.saved_search_folder.view().to_vec();
 		if is_multiplayer(cx.gs) && cx.gs.mp_object.running == 0 {
@@ -329,7 +324,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 		views_steps(cx);
 		loaded_texts(cx);
 		if !is_multiplayer(cx.gs) {
-			popup_text(cx, &mut popup, source_literals::str_loadgame.get());
+			popup_text(cx, &mut popup, source_literals::str_loadgame);
 			cx.ui.end_busy(cx.gs, cx.es);
 			flush_paint_messages(cx);
 			popup.show(&mut cx.rules());

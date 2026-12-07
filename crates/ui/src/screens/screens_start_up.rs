@@ -106,7 +106,7 @@ impl MainScreen {
 	pub fn init(cx: &mut UiCx<'_>, id: WindowId) {
 		let speed = civ3_game::prefs::read_int(
 			&mut cx.rules(),
-			civ3_base::literals::source::str_scroll_speed.get(),
+			civ3_base::literals::source::str_scroll_speed,
 			1,
 			0,
 		);
@@ -378,7 +378,7 @@ impl CityForm {
 		f.art_era = -1;
 		let (w, h) = (the_screen_width(cx), the_screen_height(cx));
 		surface.init(cx, w as u32, h as u32, 0, 1, 0, 0);
-		let path = Scenario::resolve(&mut cx.rules(), str_art_city_background.get(), true).to_vec();
+		let path = Scenario::resolve(&mut cx.rules(), str_art_city_background, true).to_vec();
 		// The background read anew where its path differs from the one
 		// kept, whose copy is the original's inlined strcpy.
 		let kept = cx.ui.windows.part::<CityForm>(id).paths[1];
@@ -537,7 +537,7 @@ impl DiplomacyForm {
 		});
 		let chat = cx.ui.windows.part::<DiplomacyForm>(id).chat.id;
 		TextField::create(cx, chat, 0x130, 0x188, 0x1a8, 0x18, Some(id), 0);
-		let mut none = civ3_base::literals::source::str_none.get().to_vec();
+		let mut none = civ3_base::literals::source::str_none.to_vec();
 		TextField::set_text(cx, chat, Some(&mut none));
 		TextField::set_limit(cx, chat, 0x104);
 		cx.ui.windows.part_mut::<TextField>(chat).background = 0x80007fdb_u32 as i32;

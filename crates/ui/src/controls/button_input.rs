@@ -1090,7 +1090,7 @@ impl Button {
 		// The text cut with "..." where it does not fit.
 		d.rect.left += 3;
 		d.rect.right -= 3;
-		let ellipsis = str_ellipsis.get();
+		let ellipsis = str_ellipsis;
 		let dots = <Surface as SurfaceTextMarkup>::text_width(cx, at, Some(ellipsis)) as i32;
 		d.rect.right -= dots;
 		let clip = d.rect;

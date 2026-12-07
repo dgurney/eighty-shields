@@ -16,10 +16,10 @@ use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_gmenu_main = b"GMENU_MAIN");
-	civ3_base::string!(pub str_gmenu_map = b"GMENU_MAP");
-	civ3_base::string!(pub str_main_font_size = b"MainFontSize");
-	civ3_base::string!(pub str_mp_no_load = b"MP_NO_LOAD");
+	pub const str_gmenu_main: &[u8] = b"GMENU_MAIN";
+	pub const str_gmenu_map: &[u8] = b"GMENU_MAP";
+	pub const str_main_font_size: &[u8] = b"MainFontSize";
+	pub const str_mp_no_load: &[u8] = b"MP_NO_LOAD";
 }
 
 // Screen IDs (0 = Map* menu, 7 = Main menu); bit 7 suppresses action on
@@ -41,7 +41,7 @@ fn choose(cx: &mut UiCx<'_>, popup: WindowId, item: i32) -> u32 {
 fn set_list_fonts(cx: &mut UiCx<'_>, menu: WindowId) {
 	let size = civ3_game::prefs::read_int(
 		&mut cx.rules(),
-		source_literals::str_main_font_size.get(),
+		source_literals::str_main_font_size,
 		0x10,
 		0,
 	);
@@ -164,7 +164,7 @@ impl GameMenu {
 		if let Some(title) = title {
 			text_param_string(cx.es, 0, &title, -1, -1);
 		}
-		set_script_text(cx, id, source_literals::str_gmenu_map.get(), 0x40);
+		set_script_text(cx, id, source_literals::str_gmenu_map, 0x40);
 		set_list_fonts(cx, id);
 		let item = Popup::show(cx, id, 0, None) as u32;
 		if cx.ui.windows.part::<GameMenu>(id).flags & 1 != 0 {
@@ -223,7 +223,7 @@ impl GameMenu {
 		let menu = cx.ui.windows.part_mut::<GameMenu>(id);
 		menu.screen = main_menu;
 		menu.flags = 0;
-		set_script_text(cx, id, source_literals::str_gmenu_main.get(), 0x40);
+		set_script_text(cx, id, source_literals::str_gmenu_main, 0x40);
 		set_list_fonts(cx, id);
 		let item = Popup::show(cx, id, 0, None) as u32;
 		if cx.ui.windows.part::<GameMenu>(id).flags & escape_flag != 0 {
@@ -235,7 +235,7 @@ impl GameMenu {
 			1 => {
 				if is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0 {
 					let no_load = crate::popup::popup::get_popup_form(cx);
-					set_script_text(cx, no_load, source_literals::str_mp_no_load.get(), 0x4000);
+					set_script_text(cx, no_load, source_literals::str_mp_no_load, 0x4000);
 					return Popup::show(cx, no_load, 0, None) as u32;
 				}
 				MainScreen::load_game(cx, screen);

@@ -13,7 +13,7 @@ use crate::dispatch;
 use crate::engine::form::Form;
 use crate::state::UiCx;
 
-civ3_base::string!(str_menu_gap = b"  ");
+const str_menu_gap: &[u8] = b"  ";
 
 /// `size` scaled by `by` over `over`, the product unsigned as the
 /// original's.
@@ -39,7 +39,7 @@ fn text_width(cx: &mut UiCx<'_>, text: &[u8]) -> i32 {
 }
 
 fn gap_width(cx: &mut UiCx<'_>) -> i32 {
-	text_width(cx, str_menu_gap.get())
+	text_width(cx, str_menu_gap)
 }
 
 /// Its drawing hooks from the menus'.

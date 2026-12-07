@@ -144,7 +144,7 @@ impl City {
 					let c = &cx.gs.cities[city];
 					let (x, y) = (i32::from(c.x), i32::from(c.y));
 					cx.ui
-						.map_message(cx.gs, cx.es, x, y, str_facility_destroyed.get(), 0);
+						.map_message(cx.gs, cx.es, x, y, str_facility_destroyed, 0);
 				}
 				return true;
 			}
@@ -181,13 +181,13 @@ impl City {
 			text(cx, 0, &building);
 			let name = city_name(cx.gs, city);
 			text(cx, 1, &name);
-			popup.text(cx, str_maintshort.get(), -1, None, 0);
+			popup.text(cx, str_maintshort, -1, None, 0);
 			let c = &cx.gs.cities[city];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
 			cx.ui.show_tile(cx.gs, cx.es, x, y);
 			if popup.show(cx) == 1 {
 				cx.ui
-					.open_civilopedia(cx.gs, cx.es, str_gcon_treasury.get(), true);
+					.open_civilopedia(cx.gs, cx.es, str_gcon_treasury, true);
 			}
 			popup.end(cx, PopupEnd::destroy);
 			popup.release(cx);
@@ -571,8 +571,7 @@ impl City {
 					text(cx, 0, &name);
 					let c = &cx.gs.cities[city];
 					let (x, y) = (i32::from(c.x), i32::from(c.y));
-					cx.ui
-						.map_message(cx.gs, cx.es, x, y, str_resistanceends.get(), 1);
+					cx.ui.map_message(cx.gs, cx.es, x, y, str_resistanceends, 1);
 				}
 			}
 			// A city of another level keeps the food a building that doubles

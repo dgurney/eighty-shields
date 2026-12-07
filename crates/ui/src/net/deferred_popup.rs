@@ -169,7 +169,7 @@ impl Shower {
 	}
 
 	fn show_espionage(&self, cx: &mut UiCx<'_>) {
-		self.form_text(cx, literals::str_writing.get(), 0);
+		self.form_text(cx, literals::str_writing, 0);
 		if self.show(cx) == 0 {
 			let screen = cx.ui.espionage_screen.id;
 			EspionageState::open_on(cx, screen, -1);
@@ -177,7 +177,7 @@ impl Shower {
 	}
 
 	fn show_change_government(&self, cx: &mut UiCx<'_>) {
-		self.form_text(cx, literals::str_change_government.get(), 0x40);
+		self.form_text(cx, literals::str_change_government, 0x40);
 		let mut offered = 0;
 		for g in 0..cx.gs.scenario.government_count {
 			if g == cx.gs.scenario.transition_government {
@@ -208,7 +208,7 @@ impl Shower {
 	fn show_meltdown(&self, cx: &mut UiCx<'_>, city: CityRef) {
 		let name = cx.gs.cities[city].name.view().to_vec();
 		Shower::param(cx, 0, &name);
-		self.text(cx, literals::str_meltdown.get(), 0);
+		self.text(cx, literals::str_meltdown, 0);
 		if self.show(cx) == 1 {
 			City::zoom_to(&mut cx.rules(), city, 0);
 		}
@@ -234,7 +234,7 @@ impl Shower {
 			let link = Civilopedia::linked_entry(cx.ui, pedia, was, link_unit_type);
 			Shower::link(cx, 1, &was_name, link);
 		}
-		self.text(cx, literals::str_wonderchange.get(), 0);
+		self.text(cx, literals::str_wonderchange, 0);
 		if self.show(cx) == 0 {
 			City::zoom_to(&mut cx.rules(), city, 0);
 		}
@@ -249,10 +249,10 @@ impl Shower {
 		Shower::param(cx, 0, &building_name);
 		let name = cx.gs.cities[city].name.view().to_vec();
 		Shower::param(cx, 1, &name);
-		self.text(cx, literals::str_maintshort.get(), 0);
+		self.text(cx, literals::str_maintshort, 0);
 		if self.show(cx) == 1 {
 			let pedia = cx.ui.civilopedia.id;
-			Civilopedia::open_entry(cx, pedia, literals::str_gcon_treasury.get(), 1);
+			Civilopedia::open_entry(cx, pedia, literals::str_gcon_treasury, 1);
 		}
 	}
 
@@ -272,7 +272,7 @@ impl Shower {
 			let pedia = cx.ui.civilopedia.id;
 			let link = Civilopedia::linked_entry(cx.ui, pedia, g, link_government);
 			Shower::link(cx, 0, &name, link);
-			self.text(cx, literals::str_new_government_available.get(), 0);
+			self.text(cx, literals::str_new_government_available, 0);
 			// The popup's picture: the tech's icon, kept unless it has one
 			// of its own.
 			let icon = crate::main::main_screen_revolution::tech_icon(cx, tech);
@@ -357,7 +357,7 @@ impl Shower {
 			let order_name = Shower::unit_type_name(cx, order_id);
 			Shower::param(cx, 3, &order_name);
 		}
-		self.text(cx, literals::str_population_limit.get(), 0);
+		self.text(cx, literals::str_population_limit, 0);
 		match self.show(cx) {
 			0 => {
 				if City::confirm_production_switch(&mut cx.rules(), city, order_building, building)
@@ -393,7 +393,7 @@ impl Shower {
 		crate::net::popup_text::set_base_script_text(
 			cx,
 			self.popup,
-			literals::str_diplo_victory_vote_option.get(),
+			literals::str_diplo_victory_vote_option,
 			0,
 		);
 		if self.show(cx) == 0 {
@@ -410,7 +410,7 @@ impl Shower {
 		let formal = Player::civ_formal_name(&mut cx.rules(), me);
 		Shower::param(cx, 1, &formal);
 		text_param_int(cx.es, 0, me);
-		self.text(cx, literals::str_confirm_diplomacy.get(), 0);
+		self.text(cx, literals::str_confirm_diplomacy, 0);
 		if self.show(cx) == 0 {
 			crate::net::poll::open_pending_diplomacy(cx);
 		}
@@ -426,9 +426,9 @@ impl Shower {
 		self.text(
 			cx,
 			if wonder {
-				literals::str_we_convert_city_with_wonder.get()
+				literals::str_we_convert_city_with_wonder
 			} else {
-				literals::str_we_convert_city.get()
+				literals::str_we_convert_city
 			},
 			0,
 		);

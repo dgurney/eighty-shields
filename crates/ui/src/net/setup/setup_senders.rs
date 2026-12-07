@@ -5,7 +5,6 @@
 use civ3_base::literals::source::{
 	str_none, str_space, version_letter, version_major, version_minor,
 };
-use civ3_base::string;
 use civ3_base::text::cstr;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
@@ -27,7 +26,7 @@ use crate::picker::Picker;
 use crate::state::UiCx;
 use crate::text_field::TextField;
 
-string!(str_chat_prompt = b":>  ");
+const str_chat_prompt: &[u8] = b":>  ";
 
 fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
 	cx.ui.windows.part::<MpSession>(id)
@@ -96,7 +95,7 @@ impl MpSession {
 		make_message(cx, &mut message);
 		let s = &mut cx.ui.net.mp_setup;
 		s.version_major = *version_major.get();
-		s.version_minor = *version_minor.get();
+		s.version_minor = version_minor;
 		s.version_letter = *version_letter.get();
 		crate::mp::mp_lobby::mp_session_describe(cx);
 		message.setup = cx.ui.net.mp_setup.clone();
@@ -227,7 +226,7 @@ impl MpSession {
 		r.player = slot as i32;
 		r.civ = civilizations;
 		r.unknown_628 = 2;
-		r.unknown_51c.assign(str_none.get());
+		r.unknown_51c.assign(str_none);
 		r.ready = 0;
 		r.kind = mp_player::remote;
 		// strcpy: a name of 0x104 bytes, the most the layer carries (the
@@ -321,10 +320,10 @@ impl MpSession {
 			.filter(|&k| k < mp_player::count)
 			.map(|k| cx.ui.net.record(k).name.view().to_vec())
 			.unwrap_or_default();
-		line.extend_from_slice(str_chat_prompt.get());
+		line.extend_from_slice(str_chat_prompt);
 		let room = 0x103usize.wrapping_sub(line.len());
 		line.extend_from_slice(&chat[..room.min(chat.len())]);
-		let mut none = str_none.get().to_vec();
+		let mut none = str_none.to_vec();
 		TextField::set_text(cx, field, Some(&mut none));
 		// The chat's colour, RGB555's (the original asks jgl's IsRGB565 for
 		// each, which answers 0).

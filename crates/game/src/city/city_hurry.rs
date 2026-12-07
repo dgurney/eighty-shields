@@ -2,7 +2,6 @@
 //! itself, and the rush of its order, which asks the player first and pays
 //! in citizens or gold as the government's hurrying says.
 
-use civ3_base::string;
 use civ3_base::x86::checked_div;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
@@ -14,15 +13,15 @@ use crate::player::Player;
 use crate::player::player_economy::split_treasury;
 use crate::state::{Cx, GameState, player, scenario};
 
-string!(str_hurry_cannot = b"HURRY_CANNOT");
-string!(str_hurry_civil_disorder = b"HURRY_CIVIL_DISORDER");
-string!(str_hurry_gold = b"HURRY_GOLD");
-string!(str_hurry_not_enough_gold = b"HURRY_NOT_ENOUGH_GOLD");
-string!(str_hurry_not_enough_people = b"HURRY_NOT_ENOUGH_PEOPLE");
-string!(str_hurry_not_necessary = b"HURRY_NOT_NECESSARY");
-string!(str_hurry_people = b"HURRY_PEOPLE");
-string!(str_hurry_resistance = b"HURRY_RESISTANCE");
-string!(str_hurry_unavailable = b"HURRY_UNAVAILABLE");
+const str_hurry_cannot: &[u8] = b"HURRY_CANNOT";
+const str_hurry_civil_disorder: &[u8] = b"HURRY_CIVIL_DISORDER";
+const str_hurry_gold: &[u8] = b"HURRY_GOLD";
+const str_hurry_not_enough_gold: &[u8] = b"HURRY_NOT_ENOUGH_GOLD";
+const str_hurry_not_enough_people: &[u8] = b"HURRY_NOT_ENOUGH_PEOPLE";
+const str_hurry_not_necessary: &[u8] = b"HURRY_NOT_NECESSARY";
+const str_hurry_people: &[u8] = b"HURRY_PEOPLE";
+const str_hurry_resistance: &[u8] = b"HURRY_RESISTANCE";
+const str_hurry_unavailable: &[u8] = b"HURRY_UNAVAILABLE";
 
 const none: u32 = 0xFFFF_FFFF;
 // The tech flag that allows the draft [what: not known], and the flag of a
@@ -297,13 +296,7 @@ impl City {
 				} else {
 					0
 				};
-				form.text(
-					cx,
-					str_hurry_not_enough_people.get(),
-					none as i32,
-					None,
-					flags,
-				);
+				form.text(cx, str_hurry_not_enough_people, none as i32, None, flags);
 				form.show(cx);
 				form.release(cx);
 				return;
@@ -369,13 +362,13 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 	};
 	if cx.gs.cities[city].status & City::civil_disorder == City::civil_disorder {
 		if on_screen(cx, city) {
-			tell(cx, form, str_hurry_civil_disorder.get());
+			tell(cx, form, str_hurry_civil_disorder);
 		}
 		return false;
 	}
 	if resisting(cx.gs, city) > 0 {
 		if on_screen(cx, city) {
-			tell(cx, form, str_hurry_resistance.get());
+			tell(cx, form, str_hurry_resistance);
 		}
 		return false;
 	}
@@ -388,7 +381,7 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 		}
 		cx.gs.cities[city].get_order(Some(&mut shown_type), Some(&mut shown_id));
 		name_order(cx, shown_type, shown_id);
-		tell(cx, form, str_hurry_cannot.get());
+		tell(cx, form, str_hurry_cannot);
 		return false;
 	}
 	// Asks the screen's player to pay `price`: true unless declined.
@@ -406,7 +399,7 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 	match government(cx.gs, city).hurrying {
 		Government::no_hurrying => {
 			if on_screen(cx, city) {
-				tell(cx, form, str_hurry_unavailable.get());
+				tell(cx, form, str_hurry_unavailable);
 			}
 			false
 		}
@@ -423,7 +416,7 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 			}
 			if n == 0 {
 				if on_screen(cx, city) {
-					tell(cx, form, str_hurry_not_necessary.get());
+					tell(cx, form, str_hurry_not_necessary);
 				}
 				return false;
 			}
@@ -432,13 +425,13 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 					return false;
 				}
 				text_param_int(cx.es, 0, n);
-				tell(cx, form, str_hurry_not_enough_people.get());
+				tell(cx, form, str_hurry_not_enough_people);
 				return false;
 			}
 			if !on_screen(cx, city) {
 				return true;
 			}
-			ask(cx, str_hurry_people.get(), n, PopupEnd::destroy)
+			ask(cx, str_hurry_people, n, PopupEnd::destroy)
 		}
 		Government::paid => {
 			let toward = shields(cx.gs);
@@ -453,7 +446,7 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 			}
 			if gold == 0 {
 				if on_screen(cx, city) {
-					tell(cx, form, str_hurry_not_necessary.get());
+					tell(cx, form, str_hurry_not_necessary);
 				}
 				return false;
 			}
@@ -465,14 +458,14 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 				}
 				text_param_int(cx.es, 0, gold);
 				let f = flags(cx.gs);
-				form.text(cx, str_hurry_not_enough_gold.get(), -1, None, f);
+				form.text(cx, str_hurry_not_enough_gold, -1, None, f);
 				form.show(cx);
 				return false;
 			}
 			if !on_screen(cx, city) {
 				return true;
 			}
-			ask(cx, str_hurry_gold.get(), gold, PopupEnd::destruct)
+			ask(cx, str_hurry_gold, gold, PopupEnd::destruct)
 		}
 		_ => false,
 	}

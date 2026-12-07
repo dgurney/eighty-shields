@@ -23,10 +23,10 @@ use civ3_base::literals::source as base_literals;
 
 use super::player_ai::{game_entry, landmass_count};
 
-civ3_base::literal!(float_0_3_b: f32 = f32::from_bits(0x3e99_999a));
-civ3_base::literal!(float_16: f32 = 16.0);
-civ3_base::literal!(float_1_b: f32 = 1.0);
-civ3_base::literal!(float_4_b: f32 = 4.0);
+const float_0_3_b: f32 = f32::from_bits(0x3e99_999a);
+const float_16: f32 = 16.0;
+const float_1_b: f32 = 1.0;
+const float_4_b: f32 = 4.0;
 
 // The AI strategies (PRTO ai_strategies, a bit each) that the choice counts
 // units and wants by.
@@ -1929,10 +1929,8 @@ impl Choice {
 			}
 		}
 		if acts(0x1000_4000) {
-			let ratio =
-				f64::from(self.armies_2) / (f64::from(self.armies_1) * f64::from(*float_16.get()));
-			let scale =
-				ratio + f64::from(*float_1_b.get()) * f64::from(*base_literals::float_half.get());
+			let ratio = f64::from(self.armies_2) / (f64::from(self.armies_1) * f64::from(float_16));
+			let scale = ratio + f64::from(float_1_b) * f64::from(base_literals::float_half);
 			v = ftol(scale * f64::from(v));
 		}
 		if self.owner(gs).golden_age_end == -1
@@ -1988,7 +1986,7 @@ impl Choice {
 				self.slot_68_a
 			};
 			if asked != 0 && City::counts_unit(gs, city, None, t) != 0 {
-				v = ftol(f64::from(v) * f64::from(*float_4_b.get()));
+				v = ftol(f64::from(v) * f64::from(float_4_b));
 			}
 		}
 		v
@@ -2086,7 +2084,7 @@ impl City {
 		if markets <= 0 && !marketplace {
 			return luxuries;
 		}
-		base_literals::marketplace_luxury_faces.get()[luxuries as usize]
+		base_literals::marketplace_luxury_faces[luxuries as usize]
 	}
 
 	/// The defenders the city lacks (slot 0x5c's want less those on its tile
@@ -2158,10 +2156,10 @@ impl City {
 			gold = 1;
 		}
 		let ratio = f64::from(cost) / f64::from(gold);
-		if ratio >= f64::from(*base_literals::float_1.get()) {
+		if ratio >= f64::from(base_literals::float_1) {
 			return cost * 10 + v;
 		}
-		if ratio < f64::from(*float_0_3_b.get()) {
+		if ratio < f64::from(float_0_3_b) {
 			cost + v
 		} else {
 			cost * 5 + v

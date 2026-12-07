@@ -19,7 +19,7 @@ use crate::files::{TextReader, string_trim};
 use crate::state::EngineState;
 
 mod source_literals {
-	civ3_base::string!(pub str_cini_error = b"CINIError");
+	pub const str_cini_error: &[u8] = b"CINIError";
 }
 
 #[derive(Fields, Debug)]
@@ -242,7 +242,7 @@ impl IniFile {
 			return 1;
 		}
 		if value.error {
-			cstr::copy(output, source_literals::str_cini_error.get());
+			cstr::copy(output, source_literals::str_cini_error);
 		}
 		cstr::copy(output, fallback);
 		0
@@ -339,7 +339,7 @@ fn read_value(
 		es,
 		section.view(),
 		key,
-		source_literals::str_cini_error.get(),
+		source_literals::str_cini_error,
 		buffer.data_mut(),
 		0x200,
 		path.view(),
@@ -350,7 +350,7 @@ fn read_value(
 			error: false,
 		};
 	}
-	let error = buffer.view() == source_literals::str_cini_error.get();
+	let error = buffer.view() == source_literals::str_cini_error;
 	Value {
 		read: !error,
 		error,

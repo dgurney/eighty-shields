@@ -1,7 +1,6 @@
 //! A city's turn: the parts of its upkeep that do_upkeep takes in turn, and
 //! the experience of the units it makes.
 
-use civ3_base::string;
 use civ3_base::x86::divide_error;
 use civ3_engine::animation::Animation;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
@@ -17,9 +16,9 @@ use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::state::{Cx, GameState, player, scenario};
 
-string!(str_bldg_prods_unit = b"BLDG_PRODS_UNIT");
-string!(str_resistancequelled = b"RESISTANCEQUELLED");
-string!(str_summary_new_small_wonder = b"SUMMARY_NEW_SMALL_WONDER");
+const str_bldg_prods_unit: &[u8] = b"BLDG_PRODS_UNIT";
+const str_resistancequelled: &[u8] = b"RESISTANCEQUELLED";
+const str_summary_new_small_wonder: &[u8] = b"SUMMARY_NEW_SMALL_WONDER";
 
 // The units that quell resistance (count_units_at's filter 4), and the
 // pause of the map's messages.
@@ -122,7 +121,7 @@ impl City {
 			cx.es,
 			x,
 			y,
-			str_resistancequelled.get(),
+			str_resistancequelled,
 			message_pause as i32,
 		);
 	}
@@ -216,7 +215,7 @@ impl City {
 				cx.es,
 				x,
 				y,
-				str_bldg_prods_unit.get(),
+				str_bldg_prods_unit,
 				message_pause as i32,
 			);
 		}
@@ -341,7 +340,7 @@ impl City {
 			cx.ui.notice(
 				cx.gs,
 				cx.es,
-				str_summary_new_small_wonder.get(),
+				str_summary_new_small_wonder,
 				NoticeAction::none,
 			);
 		}

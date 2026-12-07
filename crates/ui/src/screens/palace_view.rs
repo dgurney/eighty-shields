@@ -25,10 +25,10 @@ use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_palace_instructions = b"PALACE_INSTRUCTIONS");
-	civ3_base::string!(pub str_palace_view_txt = b"text\\PalaceView.txt");
-	civ3_base::string!(pub str_pv_sprite_xlocs = b"PV_SPRITE_XLOCS");
-	civ3_base::string!(pub str_pv_sprite_ylocs = b"PV_SPRITE_YLOCS");
+	pub const str_palace_instructions: &[u8] = b"PALACE_INSTRUCTIONS";
+	pub const str_palace_view_txt: &[u8] = b"text\\PalaceView.txt";
+	pub const str_pv_sprite_xlocs: &[u8] = b"PV_SPRITE_XLOCS";
+	pub const str_pv_sprite_ylocs: &[u8] = b"PV_SPRITE_YLOCS";
 }
 use source_literals::*;
 
@@ -278,7 +278,7 @@ fn resolve(cx: &mut UiCx<'_>, name: &[u8]) -> Vec<u8> {
 
 /// A section of Text\PalaceView.txt opened: whether it was.
 fn open(cx: &mut UiCx<'_>, key: &[u8]) -> bool {
-	let path = resolve(cx, str_palace_view_txt.get());
+	let path = resolve(cx, str_palace_view_txt);
 	!text_open(cx.es, Some(&path), Some(key))
 }
 
@@ -447,7 +447,7 @@ impl PalaceView {
 		}
 		let most = view(cx, id).most_parts.max(0) as usize;
 		view_mut(cx, id).places = Some(vec![PalacePlace::default(); most]);
-		if !open(cx, str_pv_sprite_xlocs.get()) {
+		if !open(cx, str_pv_sprite_xlocs) {
 			return failed;
 		}
 		for i in 0..most {
@@ -458,7 +458,7 @@ impl PalaceView {
 				return failed;
 			}
 		}
-		if !open(cx, str_pv_sprite_ylocs.get()) {
+		if !open(cx, str_pv_sprite_ylocs) {
 			return failed;
 		}
 		for i in 0..most {
@@ -623,12 +623,7 @@ impl PalaceView {
 		// Its local that the original passes on: the game popup of the
 		// instructions.
 		frame_popup(cx, |cx, popup| {
-			crate::net::popup_text::set_base_script_text(
-				cx,
-				popup,
-				str_palace_instructions.get(),
-				0,
-			);
+			crate::net::popup_text::set_base_script_text(cx, popup, str_palace_instructions, 0);
 			crate::popup::Popup::show(cx, popup, 0, None);
 		});
 		let again = cx.ui.screen_player();

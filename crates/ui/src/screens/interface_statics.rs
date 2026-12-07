@@ -143,7 +143,7 @@ pub fn preferences_destroy(cx: &mut UiCx<'_>) -> u32 {
 pub fn mp_join_initialize(cx: &mut UiCx<'_>) {
 	let net = &mut cx.ui.net;
 	net.mp_join_name.data_mut()[0] = 0;
-	net.mp_join_connect.append(str_none.get());
+	net.mp_join_connect.append(str_none);
 	net.mp_join_direct = 0;
 	net.mp_join_pending = 0;
 }

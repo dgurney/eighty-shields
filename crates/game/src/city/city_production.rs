@@ -11,7 +11,6 @@
 //! handlers only unwinding runs.
 
 use civ3_base::literals::source::str_wonderchange;
-use civ3_base::string;
 use civ3_engine::graphics::snippets::{text_param_link, text_param_string};
 
 use crate::audio_policy::map_music_next_track;
@@ -29,10 +28,10 @@ use crate::state::{Cx, GameState, find_city, map, player, scenario};
 use crate::trade_net::TradeNet;
 use crate::unit::Unit;
 
-string!(str_cityproduce = b"CITYPRODUCE");
-string!(str_mp_wonder_completion = b"MP_WONDER_COMPLETION");
-string!(str_their_spaceship_part = b"SUMMARY_THEIR_SPACESHIP_PART");
-string!(str_wonderproduce = b"WONDERPRODUCE");
+const str_cityproduce: &[u8] = b"CITYPRODUCE";
+const str_mp_wonder_completion: &[u8] = b"MP_WONDER_COMPLETION";
+const str_their_spaceship_part: &[u8] = b"SUMMARY_THEIR_SPACESHIP_PART";
+const str_wonderproduce: &[u8] = b"WONDERPRODUCE";
 
 const none: u32 = 0xFFFF_FFFF;
 // The tiles of a city's area, neighbor_offset's first 21.
@@ -155,8 +154,7 @@ fn city_produce_message(cx: &mut Cx<'_>, city: CityRef, name: &[u8]) {
 	text_param(cx, 1, name);
 	let c = &cx.gs.cities[city];
 	let (x, y) = (i32::from(c.x), i32::from(c.y));
-	cx.ui
-		.map_message(cx.gs, cx.es, x, y, str_cityproduce.get(), 1);
+	cx.ui.map_message(cx.gs, cx.es, x, y, str_cityproduce, 1);
 }
 
 /// A building's text with its Civilopedia link.
@@ -634,7 +632,7 @@ impl City {
 				text_param_link(cx.es, 1, &name, link as i32);
 			}
 			let mut popup = Popup::new(cx, PopupKind::own);
-			popup.text(cx, str_wonderchange.get(), -1, None, 0);
+			popup.text(cx, str_wonderchange, -1, None, 0);
 			if popup.show(cx) as u32 == 0 {
 				cx.gs.zoom_to_city = 1;
 			}
@@ -705,7 +703,7 @@ impl City {
 			} else {
 				0
 			};
-			popup.text(cx, str_wonderproduce.get(), -1, None, network);
+			popup.text(cx, str_wonderproduce, -1, None, network);
 			popup.show(cx);
 			popup.release(cx);
 		} else if scenario::building(cx.gs, b).spaceship_part != -1
@@ -715,12 +713,8 @@ impl City {
 			text_param(cx, 0, &noun);
 			let name = building_name(cx.gs, b);
 			text_param(cx, 1, &name);
-			cx.ui.notice(
-				cx.gs,
-				cx.es,
-				str_their_spaceship_part.get(),
-				NoticeAction::none,
-			);
+			cx.ui
+				.notice(cx.gs, cx.es, str_their_spaceship_part, NoticeAction::none);
 		}
 	}
 
@@ -864,7 +858,7 @@ impl City {
 					text_param(cx, 1, &own);
 					popup.text(
 						cx,
-						str_mp_wonder_completion.get(),
+						str_mp_wonder_completion,
 						none as i32,
 						None,
 						Popup::not_now,

@@ -2,7 +2,7 @@
 
 use civ3_base::layout::SavedRange;
 use civ3_base::raw::{Raw, load, store};
-use civ3_base::{F32, record_code, saved, string, vtable};
+use civ3_base::{F32, record_code, saved, vtable};
 
 use crate::engine::dataio::{BlockBound, DataIO, DataIOBase, copy_saved};
 use crate::list_classes::{player_hash_vtable, ring_vtable};
@@ -16,8 +16,8 @@ use crate::player::{
 };
 use crate::state::{Cx, GameState};
 
-string!(str_cult = b"Cult");
-string!(str_lead = b"lead");
+const str_cult: &[u8] = b"Cult";
+const str_lead: &[u8] = b"lead";
 
 const list_count: usize = 32;
 
@@ -186,7 +186,7 @@ impl Culture {
 		c.total = 0;
 		c.per_turn = 0;
 		c.owner = -1;
-		c.io.fourcc = record_code(str_cult.get(), true);
+		c.io.fourcc = record_code(str_cult, true);
 		set_block_at(&mut c.io, place, &culture_block);
 		c
 	}
@@ -253,7 +253,7 @@ impl Player {
 		p.tech_acquired_first_source.data_mut()[0] = 0;
 		p.tech_acquired_second_source.data_mut()[0] = 0;
 		p.acquired_tech = -1;
-		p.io.fourcc = record_code(str_lead.get(), true);
+		p.io.fourcc = record_code(str_lead, true);
 		let ring = &mut p.research_goals;
 		ring.start = 0;
 		ring.count = 0;

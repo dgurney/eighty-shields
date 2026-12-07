@@ -44,12 +44,12 @@ use crate::source_literals::str_bad_city_name;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_confirm_abandon_city = b"CONFIRM_ABANDON_CITY");
-	civ3_base::string!(pub str_debug_unit = b"EDITORUNIT");
-	civ3_base::string!(pub str_editor_who = b"EDITORWHO");
-	civ3_base::string!(pub str_mp_abandon_city_timer = b"MP_ABANDON_CITY_TIMER");
-	civ3_base::string!(pub str_rename_city = b"RENAME_CITY");
-	civ3_base::string!(pub str_tile_info_pcx = b"art\\TileInfo.pcx");
+	pub const str_confirm_abandon_city: &[u8] = b"CONFIRM_ABANDON_CITY";
+	pub const str_debug_unit: &[u8] = b"EDITORUNIT";
+	pub const str_editor_who: &[u8] = b"EDITORWHO";
+	pub const str_mp_abandon_city_timer: &[u8] = b"MP_ABANDON_CITY_TIMER";
+	pub const str_rename_city: &[u8] = b"RENAME_CITY";
+	pub const str_tile_info_pcx: &[u8] = b"art\\TileInfo.pcx";
 }
 
 const none: u32 = 0xffff_ffff;
@@ -154,7 +154,7 @@ impl MainScreen {
 					cx,
 					popup,
 					&script,
-					source_literals::str_debug_unit.get(),
+					source_literals::str_debug_unit,
 					-1,
 					None,
 					Popup::cancel,
@@ -854,7 +854,7 @@ impl MainScreen {
 				cx,
 				popup,
 				&script,
-				source_literals::str_editor_who.get(),
+				source_literals::str_editor_who,
 				-1,
 				None,
 				0x40,
@@ -892,7 +892,7 @@ fn rename_city(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) 
 			set_script_text(
 				cx,
 				popup,
-				source_literals::str_rename_city.get(),
+				source_literals::str_rename_city,
 				0x17,
 				Some(&name),
 				0x44,
@@ -923,7 +923,7 @@ fn rename_city(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) 
 			} else {
 				0
 			};
-			set_script_text(cx, popup, str_bad_city_name.get(), none as i32, None, flags);
+			set_script_text(cx, popup, str_bad_city_name, none as i32, None, flags);
 			Popup::show(cx, popup, 0, None);
 		}
 		let entered = cx.es.entered_text[0].view().to_vec();
@@ -946,7 +946,7 @@ fn abandon(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 		set_script_text(
 			cx,
 			popup,
-			source_literals::str_confirm_abandon_city.get(),
+			source_literals::str_confirm_abandon_city,
 			none as i32,
 			None,
 			Popup::cancel,
@@ -978,7 +978,7 @@ fn abandon(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 			set_script_text(
 				cx,
 				form,
-				source_literals::str_mp_abandon_city_timer.get(),
+				source_literals::str_mp_abandon_city_timer,
 				none as i32,
 				None,
 				flags,
@@ -1018,7 +1018,7 @@ fn open_tile_info_on(
 	let button = cx.ui.windows.part::<TileInfo>(id).close_button.id;
 	let path = civ3_game::scenario::Scenario::resolve(
 		&mut cx.rules(),
-		source_literals::str_tile_info_pcx.get(),
+		source_literals::str_tile_info_pcx,
 		true,
 	)
 	.to_vec();
@@ -1060,7 +1060,7 @@ fn open_tile_info_on(
 		top,
 		0x100,
 		0xad,
-		Some(literals::str_none.get()),
+		Some(literals::str_none),
 		0x20,
 		Some(main),
 		None,
@@ -1166,7 +1166,7 @@ fn open_tile_info_on(
 		cx.es.temp_str.data_mut()[0] = 0;
 		cx.es.temp_str.append(literals::str_open_paren.get());
 		append_number(cx, x);
-		cx.es.temp_str.append(literals::str_comma_space.get());
+		cx.es.temp_str.append(literals::str_comma_space);
 		append_number(cx, y);
 		cx.es.temp_str.append(literals::str_close_paren.get());
 		let w = if cx.gs.scenario.map.zoomed(cx.gs) {

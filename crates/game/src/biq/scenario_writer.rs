@@ -264,7 +264,7 @@ impl Scenario {
 			mask[2] &= !2u32;
 		}
 		let wanted = |word: usize, bits: u32| mask[word] & bits != 0;
-		let Some(mut file) = fopen(path, str_wb.get()) else {
+		let Some(mut file) = fopen(path, str_wb) else {
 			return cannot_open;
 		};
 		let f = &mut file;

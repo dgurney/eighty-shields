@@ -7,7 +7,6 @@
 //! missing item as matching nothing and stop ending items at the list's
 //! end, where the original reads through null.
 
-use civ3_base::string;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -21,12 +20,12 @@ use crate::state::game::player_in_game;
 use crate::state::{Cx, GameState, find_city, find_unit, scenario};
 use crate::unit::Unit;
 
-string!(str_lostgood = b"LOSTGOOD");
-string!(str_militaryalliance = b"MILITARYALLIANCE");
-string!(str_militaryallianceagainstus = b"MILITARYALLIANCEAGAINSTUS");
-string!(str_mutualprotectionpact = b"MUTUALPROTECTIONPACT");
-string!(str_tradeembargo = b"TRADEEMBARGO");
-string!(str_tradeembargoends = b"TRADEEMBARGOENDS");
+const str_lostgood: &[u8] = b"LOSTGOOD";
+const str_militaryalliance: &[u8] = b"MILITARYALLIANCE";
+const str_militaryallianceagainstus: &[u8] = b"MILITARYALLIANCEAGAINSTUS";
+const str_mutualprotectionpact: &[u8] = b"MUTUALPROTECTIONPACT";
+const str_tradeembargo: &[u8] = b"TRADEEMBARGO";
+const str_tradeembargoends: &[u8] = b"TRADEEMBARGOENDS";
 
 const none: u32 = 0xFFFF_FFFF;
 // The kinds of a deal's items.
@@ -488,7 +487,7 @@ impl Player {
 		if other == cx.ui.screen_player() && !cx.ui.in_diplomacy() {
 			let name = scenario::resource(cx.gs, good).name;
 			text_param(cx, 0, name.view());
-			show_popup(cx, &mut popup, str_lostgood.get());
+			show_popup(cx, &mut popup, str_lostgood);
 		}
 		trades_of_mut(cx.gs, id)[trade_at(good, other) as i32 as usize] = 0;
 		trades_of_mut(cx.gs, other)[trade_at(good, id) as i32 as usize] = 0;
@@ -910,12 +909,8 @@ fn apply_item(
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, other);
 				text_param(cx, 1, &name);
-				cx.ui.notice(
-					cx.gs,
-					cx.es,
-					str_mutualprotectionpact.get(),
-					NoticeAction::none,
-				);
+				cx.ui
+					.notice(cx.gs, cx.es, str_mutualprotectionpact, NoticeAction::none);
 			} else if sub == passage {
 				cx.gs.players[at(player)].treaties[at(other)] |= treaty_passage;
 				let humans = cx.gs.game.human_players;
@@ -941,11 +936,11 @@ fn apply_item(
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, other);
 				text_param(cx, 1, &name);
-				let mut key = str_militaryallianceagainstus.get();
+				let mut key = str_militaryallianceagainstus;
 				if sub != s {
 					let name = formal_name(cx, sub);
 					text_param(cx, 2, &name);
-					key = str_militaryalliance.get();
+					key = str_militaryalliance;
 				}
 				cx.ui.notice(cx.gs, cx.es, key, NoticeAction::none);
 			}
@@ -971,7 +966,7 @@ fn apply_item(
 			text_param(cx, 0, &name);
 			let name = formal_name(cx, other);
 			text_param(cx, 1, &name);
-			show_popup(cx, popup, str_tradeembargo.get());
+			show_popup(cx, popup, str_tradeembargo);
 		}
 		item_map => {
 			if sub == 0 || sub == 1 {
@@ -1091,7 +1086,7 @@ fn end_item(
 			text_param(cx, 0, &name);
 			let name = formal_name(cx, other);
 			text_param(cx, 1, &name);
-			show_popup(cx, popup, str_tradeembargoends.get());
+			show_popup(cx, popup, str_tradeembargoends);
 		}
 		item_resource | item_luxury => {
 			Player::erase_export(cx, other, id, sub);

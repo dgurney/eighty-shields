@@ -12,7 +12,6 @@ use civ3_game::state::GameState;
 
 use crate::mp_setup_screen::MpSession;
 use crate::net::mp_session::{host_left, kicked};
-use crate::net::mp_setup::{Spill, spill_text};
 use crate::picker::Picker;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
@@ -301,39 +300,7 @@ impl MpSession {
 		let wrap = |v: i32| v % 0x100;
 		let s = session_mut(cx, id);
 		let at = s.last_message as u32;
-		// strcpy: a line past the field's 0x103 characters (a name's line of a
-		// name of 0x104 bytes) runs on into the ring's next line, and from the
-		// last over its padding (pad_72525, 0x72525, 3 bytes, which nothing
-		// reads) into message_colors.
-		let line = civ3_base::text::cstr::view(text);
-		if at + 1 < MpSession::messages_count {
-			let (first, rest) = s.messages.split_at_mut(at as usize + 1);
-			spill_text(
-				line,
-				&mut [
-					Spill::Bytes(&mut first[at as usize].chars),
-					Spill::Bytes(&mut rest[0].chars),
-				],
-			);
-		} else {
-			let mut colors = [0u8; 0x400];
-			for (k, colour) in s.message_colors.iter().enumerate() {
-				colors[4 * k..4 * k + 4].copy_from_slice(&colour.to_le_bytes());
-			}
-			let last = &mut s.messages[at as usize].chars;
-			spill_text(
-				line,
-				&mut [
-					Spill::Bytes(last),
-					Spill::Skip(s.pad_72525.len()),
-					Spill::Bytes(&mut colors),
-				],
-			);
-			for (k, colour) in s.message_colors.iter_mut().enumerate() {
-				*colour =
-					i32::from_le_bytes(colors[4 * k..4 * k + 4].try_into().expect("four bytes"));
-			}
-		}
+		s.messages[at as usize].assign_truncated(text);
 		s.message_colors[at as usize] = colour as i32;
 		s.message_lines[at as usize] = -1;
 		let count = s.messages_scroll + 1;

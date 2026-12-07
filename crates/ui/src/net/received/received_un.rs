@@ -64,7 +64,7 @@ pub fn receive_un_election(cx: &mut UiCx<'_>, message: &UnElectionMessage) {
 		// The ballot, which the original's text sets through the popup
 		// class's vtable (0x00479062) rather than the popup's, which holds
 		// it.
-		set_text(cx, popup, str_diplo_victory_vote.get(), 0);
+		set_text(cx, popup, str_diplo_victory_vote, 0);
 		let choices = cx.ui.windows.part::<Popup>(popup).choices_id();
 		let abstain = label(cx, labels::abstain);
 		PopupChoices::add_choice(cx, choices, Some(&abstain), 0);
@@ -135,13 +135,13 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 			cx.gs.mp_object.un_votes = votes;
 		}
 	}
-	set_text(cx, popup, str_diplo_victory_vote_results.get(), 0);
+	set_text(cx, popup, str_diplo_victory_vote_results, 0);
 	for p in first_player..players {
 		if !in_game(cx, p) {
 			continue;
 		}
 		cx.es.temp_str.chars[0] = 0;
-		cx.es.temp_append(str_caret.get());
+		cx.es.temp_append(str_caret);
 		let name = Player::leader_name(&mut cx.rules(), p as i32);
 		cx.es.temp_append(&name);
 		cx.es.temp_append(str_space.get());
@@ -159,7 +159,7 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 			let text = label(cx, labels::abstains);
 			cx.es.temp_append(&text);
 		}
-		cx.es.temp_append(str_period_spaces.get());
+		cx.es.temp_append(str_period_spaces);
 		let text = cx.es.temp_str.view().to_vec();
 		Popup::add_text(cx, popup, Some(&text), false);
 	}
@@ -185,7 +185,7 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 		} else {
 			0
 		};
-		set_text(cx, form, str_no_diplo_victory.get(), flags);
+		set_text(cx, form, str_no_diplo_victory, flags);
 		show(cx, form);
 	} else {
 		let (kind, winner) = (cx.gs.game.end_kind, cx.gs.game.winner);
@@ -195,7 +195,7 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 			cx.gs.quit_game = 1;
 		} else {
 			frame_popup(cx, |cx, over| {
-				set_text(cx, over, str_game_over_man.get(), 0);
+				set_text(cx, over, str_game_over_man, 0);
 				if show(cx, over) == 0 {
 					cx.gs.back_to_menu = 1;
 					cx.gs.quit_game = 1;

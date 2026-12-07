@@ -4,7 +4,6 @@
 //! and scientific ages with the cities' and units' upkeep of a turn.
 
 use civ3_base::literals::source::str_change_government;
-use civ3_base::string;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -20,9 +19,9 @@ use crate::source_literals::str_summary_golden_age;
 use crate::state::{Cx, GameState, find_city, game, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
-string!(str_revolution = b"REVOLUTION");
-string!(str_summary_end_science_age = b"SUMMARY_END_SCIENCE_AGE");
-string!(str_summary_science_age = b"SUMMARY_SCIENCE_AGE");
+const str_revolution: &[u8] = b"REVOLUTION";
+const str_summary_end_science_age: &[u8] = b"SUMMARY_END_SCIENCE_AGE";
+const str_summary_science_age: &[u8] = b"SUMMARY_SCIENCE_AGE";
 
 const none: u32 = 0xFFFF_FFFF;
 // The civilizations' trait whose revolutions are of the least anarchy
@@ -308,7 +307,7 @@ impl Player {
 			City::recompute_yields_and_happiness(cx.gs, city)
 		});
 		if id_of(cx.gs, player) == cx.ui.screen_player() {
-			summary(cx, str_summary_golden_age.get());
+			summary(cx, str_summary_golden_age);
 		}
 		let capital = find_city(cx.gs, cx.gs.players[player as usize].capital);
 		if let Some(capital) = capital {
@@ -331,7 +330,7 @@ impl Player {
 		p.age_flags |= 1;
 		p.science_age_end = turn + science_age_turns;
 		if p.id == cx.ui.screen_player() {
-			summary(cx, str_summary_science_age.get());
+			summary(cx, str_summary_science_age);
 		}
 	}
 
@@ -349,7 +348,7 @@ impl Player {
 		let age = p.age_flags & 1 != 0;
 		if !age || turn > p.science_age_end {
 			if age && p.id == cx.ui.screen_player() {
-				summary(cx, str_summary_end_science_age.get());
+				summary(cx, str_summary_end_science_age);
 			}
 			let p = &mut cx.gs.players[player as usize];
 			p.age_flags &= !1;
@@ -422,13 +421,7 @@ fn choose_government(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		}
 		return;
 	}
-	popup.text(
-		cx,
-		str_change_government.get(),
-		-1,
-		None,
-		popup_flags_government,
-	);
+	popup.text(cx, str_change_government, -1, None, popup_flags_government);
 	let mut choices = 0;
 	let mut g = 0;
 	while g < cx.gs.scenario.government_count {
@@ -481,6 +474,6 @@ fn start_revolution(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	let name = scenario::government(cx.gs, old).name.view().to_vec();
 	text_param_string(cx.es, 0, &name, none as i32, none as i32);
 	let flag = popup_flag(cx.gs);
-	popup.text(cx, str_revolution.get(), -1, None, flag);
+	popup.text(cx, str_revolution, -1, None, flag);
 	popup.show(cx);
 }

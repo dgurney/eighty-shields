@@ -27,8 +27,8 @@ use crate::source_literals::{player_setup_rule_bits, str_four_texts};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_percent_s = b"%s");
-	civ3_base::string!(pub str_question_mark = b"?");
+	pub const str_percent_s: &[u8] = b"%s";
+	pub const str_question_mark: &[u8] = b"?";
 }
 use source_literals::*;
 
@@ -118,7 +118,7 @@ fn text_y(cx: &UiCx<'_>, id: WindowId, y: i32) -> i32 {
 
 /// The text buffer (temp_str) made `text`, through "%s".
 fn format(cx: &mut UiCx<'_>, text: Option<&[u8]>) {
-	let out = sprintf(str_percent_s.get(), &[Arg::Text(text)]);
+	let out = sprintf(str_percent_s, &[Arg::Text(text)]);
 	cx.es.temp_str.assign(&out);
 }
 
@@ -310,7 +310,7 @@ impl PlayerSetup {
 			};
 			let of = label(cx, 0x398);
 			let out = sprintf(
-				str_four_texts.get(),
+				str_four_texts,
 				&[
 					Arg::Text(Some(&title)),
 					Arg::Text(Some(&name)),
@@ -327,7 +327,7 @@ impl PlayerSetup {
 					continue;
 				}
 				if any {
-					append(cx, str_comma_space.get());
+					append(cx, str_comma_space);
 				} else {
 					append(cx, str_space.get());
 					append(cx, str_open_paren.get());
@@ -343,7 +343,7 @@ impl PlayerSetup {
 				if own(field) {
 					cstr::view(field).to_vec()
 				} else {
-					str_question_mark.get().to_vec()
+					str_question_mark.to_vec()
 				}
 			};
 			let noun = or_unknown(custom.noun.data());
@@ -351,7 +351,7 @@ impl PlayerSetup {
 			let title = or_unknown(custom.leader_title.data());
 			let of = label(cx, 0x398);
 			let out = sprintf(
-				str_four_texts.get(),
+				str_four_texts,
 				&[
 					Arg::Text(Some(&title)),
 					Arg::Text(Some(&name)),
@@ -561,7 +561,7 @@ impl PlayerSetup {
 			Surface::draw_text_at(cx, SurfaceAt::Form(id), font, &text, 0x64, 0x1db, length);
 		}
 		let first = civilization_count(cx) + difficulty_count(cx) + 2;
-		let rule = |k: i32| player_setup_rule_bits.get()[k as usize] as u32;
+		let rule = |k: i32| player_setup_rule_bits[k as usize] as u32;
 		// Two columns of nine, then all of them across both, above them.
 		for k in 0..=all {
 			let mut x = 0x4b;

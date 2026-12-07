@@ -14,77 +14,117 @@ use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
 pub mod source_literals {
-	civ3_base::string!(pub str_city_view_imp_ages1 = b"art\\city view\\Buildings\\IMP-Ages1.pcx");
-	civ3_base::string!(pub str_city_view_imp_ages1_sh = b"art\\city view\\Buildings\\IMP-Ages1_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_ages2_up = b"art\\city view\\Buildings\\IMP-Ages2-UP.pcx");
-	civ3_base::string!(pub str_city_view_imp_ages2_up_sh = b"art\\city view\\Buildings\\IMP-Ages2-UP_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_ages4 = b"art\\city view\\Buildings\\IMP-Ages4.pcx");
-	civ3_base::string!(pub str_city_view_imp_ages4_sh = b"art\\city view\\Buildings\\IMP-Ages4_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_aqueduct_anc_sh = b"art\\city view\\Buildings\\IMP-Aqueduct-ANC_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_aqueduct_mod_sh = b"art\\city view\\Buildings\\IMP-Aqueduct-MOD_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_cultures1 = b"art\\city view\\Buildings\\IMP-Cultures1.pcx");
-	civ3_base::string!(pub str_city_view_imp_cultures1_sh = b"art\\city view\\Buildings\\IMP-Cultures1_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_offshore = b"art\\city view\\Buildings\\IMP-Offshore.pcx");
-	civ3_base::string!(pub str_city_view_imp_offshore_sh = b"art\\city view\\Buildings\\IMP-Offshore_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_palace_cave = b"art\\city view\\Buildings\\Imp-Palace-CAVE.pcx");
-	civ3_base::string!(pub str_city_view_imp_palace_cave_sh = b"art\\city view\\Buildings\\Imp-Palace-CAVE_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_planthydro_sh = b"art\\city view\\Buildings\\IMP-PlantHydro_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_plantnuke_sh = b"art\\city view\\Buildings\\IMP-PlantNuke_Sh.pcx");
-	civ3_base::string!(pub str_city_view_imp_plantsolar_sh = b"art\\city view\\Buildings\\IMP-PlantSolar_Sh.pcx");
-	civ3_base::string!(pub str_city_view_roads_anc = b"Art\\City View\\Miscellaneous\\ROADS-ANC.pcx");
-	civ3_base::string!(pub str_city_view_roads_ind = b"Art\\City View\\Miscellaneous\\ROADS-IND.pcx");
-	civ3_base::string!(pub str_city_view_roads_mod = b"Art\\City View\\Miscellaneous\\ROADS-MOD.pcx");
-	civ3_base::string!(pub str_city_view_roads_ren = b"Art\\City View\\Miscellaneous\\ROADS-REN.pcx");
-	civ3_base::string!(pub str_city_view_ruins = b"art\\city view\\Miscellaneous\\Ruins.pcx");
-	civ3_base::string!(pub str_city_view_ruins_sh = b"art\\city view\\Miscellaneous\\Ruins_sh.pcx");
-	civ3_base::string!(pub str_city_view_swon_ages2_down = b"art\\city view\\Buildings\\SWON-Ages2-DOWN.pcx");
-	civ3_base::string!(pub str_city_view_swon_ages2_down_sh = b"art\\city view\\Buildings\\SWON-Ages2-DOWN_Sh.pcx");
-	civ3_base::string!(pub str_city_view_swon_ages2_up = b"art\\city view\\Buildings\\SWON-Ages2-UP.pcx");
-	civ3_base::string!(pub str_city_view_swon_ages2_up_sh = b"art\\city view\\Buildings\\SWON-Ages2-UP_Sh.pcx");
-	civ3_base::string!(pub str_city_view_swon_cultures4 = b"art\\city view\\Buildings\\SWON-Cultures4.pcx");
-	civ3_base::string!(pub str_city_view_swon_cultures4_sh = b"art\\city view\\Buildings\\SWON-Cultures4_Sh.pcx");
-	civ3_base::string!(pub str_city_view_swon_monuments1 = b"art\\city view\\Buildings\\SWON-Monuments1.pcx");
-	civ3_base::string!(pub str_city_view_swon_monuments1_sh = b"art\\city view\\Buildings\\SWON-Monuments1_Sh.pcx");
-	civ3_base::string!(pub str_city_view_swon_pentagon_sh = b"art\\city view\\Buildings\\SWON-Pentagon_Sh.pcx");
-	civ3_base::string!(pub str_city_view_swon_sdi = b"art\\city view\\Buildings\\SWON-SDI.pcx");
-	civ3_base::string!(pub str_city_view_swon_sdi_sh = b"art\\city view\\Buildings\\SWON-SDI_Sh.pcx");
-	civ3_base::string!(pub str_city_view_wall0_fort_sh = b"art\\city view\\City Walls\\Wall0-Fort_Sh.pcx");
-	civ3_base::string!(pub str_city_view_wall0_nofort_sh = b"art\\city view\\City Walls\\Wall0-NOFort_Sh.pcx");
-	civ3_base::string!(pub str_city_view_wall0_noharb_sh = b"art\\city view\\City Walls\\Wall0-NOHarb_Sh.pcx");
-	civ3_base::string!(pub str_city_view_wall0sml_sh = b"art\\city view\\City Walls\\Wall0SML_Sh.pcx");
-	civ3_base::string!(pub str_city_view_wall0smlold_sh = b"art\\city view\\City Walls\\Wall0SMLold_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_ages3 = b"art\\city view\\Buildings\\WON-Ages3.pcx");
-	civ3_base::string!(pub str_city_view_won_ages3_sh = b"art\\city view\\Buildings\\WON-Ages3_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_ages4 = b"art\\city view\\Buildings\\WON-Ages4.pcx");
-	civ3_base::string!(pub str_city_view_won_ages4_sh = b"art\\city view\\Buildings\\WON-Ages4_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_apollo_sh = b"art\\city view\\Buildings\\WON-Apollo_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_colossus_sh = b"art\\city view\\Buildings\\WON-Colossus_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures1 = b"art\\city view\\Buildings\\WON-Cultures1.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures1_sh = b"art\\city view\\Buildings\\WON-Cultures1_sh.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures2_down = b"art\\city view\\Buildings\\WON-Cultures2-DOWN.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures2_down_sh = b"art\\city view\\Buildings\\WON-Cultures2-DOWN_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures2_up = b"art\\city view\\Buildings\\WON-Cultures2-UP.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures2_up_sh = b"art\\city view\\Buildings\\WON-Cultures2-UP_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures4 = b"art\\city view\\Buildings\\WON-Cultures4.pcx");
-	civ3_base::string!(pub str_city_view_won_cultures4_sh = b"art\\city view\\Buildings\\WON-Cultures4_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_dam_sh = b"art\\city view\\Buildings\\WON-Dam_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_gardens_sh = b"art\\city view\\Buildings\\WON-Gardens_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_lhalex = b"art\\city view\\Buildings\\WON-LHAlex.pcx");
-	civ3_base::string!(pub str_city_view_won_lhalex_sh = b"art\\city view\\Buildings\\WON-LHAlex_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_monuments1 = b"art\\city view\\Buildings\\WON-Monuments1.pcx");
-	civ3_base::string!(pub str_city_view_won_monuments1_sh = b"art\\city view\\Buildings\\WON-Monuments1_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_oracle_sh = b"art\\city view\\Buildings\\WON-Oracle_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_pyramid_sh = b"art\\city view\\Buildings\\WON-Pyramid_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_solarsys_sh = b"art\\city view\\Buildings\\WON-SolarSys_Sh.pcx");
-	civ3_base::string!(pub str_city_view_won_tradingco_sh = b"art\\city view\\Buildings\\WON-TradingCo_Sh.pcx");
-	civ3_base::string!(pub str_city_view_x_civildefence = b"art\\city view\\Buildings\\x_civildefence.pcx");
-	civ3_base::string!(pub str_city_view_x_civildefence_shadow = b"art\\city view\\Buildings\\x_civildefence_shadow.pcx");
-	civ3_base::string!(pub str_city_view_x_commdock = b"art\\city view\\Buildings\\x_commdock.pcx");
-	civ3_base::string!(pub str_city_view_x_commdock_shadow = b"art\\city view\\Buildings\\x_commdock_shadow.pcx");
-	civ3_base::string!(pub str_city_view_x_internet = b"art\\city view\\Buildings\\x_internet.pcx");
-	civ3_base::string!(pub str_city_view_x_internet_shadow = b"art\\city view\\Buildings\\x_internet_shadow.pcx");
-	civ3_base::string!(pub str_city_view_x_stockexchange = b"art\\city view\\Buildings\\x_stockexchange.pcx");
-	civ3_base::string!(pub str_city_view_x_stockexchange_shadow = b"art\\city view\\Buildings\\x_stockexchange_shadow.pcx");
+	pub const str_city_view_imp_ages1: &[u8] = b"art\\city view\\Buildings\\IMP-Ages1.pcx";
+	pub const str_city_view_imp_ages1_sh: &[u8] = b"art\\city view\\Buildings\\IMP-Ages1_Sh.pcx";
+	pub const str_city_view_imp_ages2_up: &[u8] = b"art\\city view\\Buildings\\IMP-Ages2-UP.pcx";
+	pub const str_city_view_imp_ages2_up_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-Ages2-UP_Sh.pcx";
+	pub const str_city_view_imp_ages4: &[u8] = b"art\\city view\\Buildings\\IMP-Ages4.pcx";
+	pub const str_city_view_imp_ages4_sh: &[u8] = b"art\\city view\\Buildings\\IMP-Ages4_Sh.pcx";
+	pub const str_city_view_imp_aqueduct_anc_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-Aqueduct-ANC_Sh.pcx";
+	pub const str_city_view_imp_aqueduct_mod_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-Aqueduct-MOD_Sh.pcx";
+	pub const str_city_view_imp_cultures1: &[u8] = b"art\\city view\\Buildings\\IMP-Cultures1.pcx";
+	pub const str_city_view_imp_cultures1_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-Cultures1_Sh.pcx";
+	pub const str_city_view_imp_offshore: &[u8] = b"art\\city view\\Buildings\\IMP-Offshore.pcx";
+	pub const str_city_view_imp_offshore_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-Offshore_Sh.pcx";
+	pub const str_city_view_imp_palace_cave: &[u8] =
+		b"art\\city view\\Buildings\\Imp-Palace-CAVE.pcx";
+	pub const str_city_view_imp_palace_cave_sh: &[u8] =
+		b"art\\city view\\Buildings\\Imp-Palace-CAVE_Sh.pcx";
+	pub const str_city_view_imp_planthydro_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-PlantHydro_Sh.pcx";
+	pub const str_city_view_imp_plantnuke_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-PlantNuke_Sh.pcx";
+	pub const str_city_view_imp_plantsolar_sh: &[u8] =
+		b"art\\city view\\Buildings\\IMP-PlantSolar_Sh.pcx";
+	pub const str_city_view_roads_anc: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-ANC.pcx";
+	pub const str_city_view_roads_ind: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-IND.pcx";
+	pub const str_city_view_roads_mod: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-MOD.pcx";
+	pub const str_city_view_roads_ren: &[u8] = b"Art\\City View\\Miscellaneous\\ROADS-REN.pcx";
+	pub const str_city_view_ruins: &[u8] = b"art\\city view\\Miscellaneous\\Ruins.pcx";
+	pub const str_city_view_ruins_sh: &[u8] = b"art\\city view\\Miscellaneous\\Ruins_sh.pcx";
+	pub const str_city_view_swon_ages2_down: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Ages2-DOWN.pcx";
+	pub const str_city_view_swon_ages2_down_sh: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Ages2-DOWN_Sh.pcx";
+	pub const str_city_view_swon_ages2_up: &[u8] = b"art\\city view\\Buildings\\SWON-Ages2-UP.pcx";
+	pub const str_city_view_swon_ages2_up_sh: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Ages2-UP_Sh.pcx";
+	pub const str_city_view_swon_cultures4: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Cultures4.pcx";
+	pub const str_city_view_swon_cultures4_sh: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Cultures4_Sh.pcx";
+	pub const str_city_view_swon_monuments1: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Monuments1.pcx";
+	pub const str_city_view_swon_monuments1_sh: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Monuments1_Sh.pcx";
+	pub const str_city_view_swon_pentagon_sh: &[u8] =
+		b"art\\city view\\Buildings\\SWON-Pentagon_Sh.pcx";
+	pub const str_city_view_swon_sdi: &[u8] = b"art\\city view\\Buildings\\SWON-SDI.pcx";
+	pub const str_city_view_swon_sdi_sh: &[u8] = b"art\\city view\\Buildings\\SWON-SDI_Sh.pcx";
+	pub const str_city_view_wall0_fort_sh: &[u8] = b"art\\city view\\City Walls\\Wall0-Fort_Sh.pcx";
+	pub const str_city_view_wall0_nofort_sh: &[u8] =
+		b"art\\city view\\City Walls\\Wall0-NOFort_Sh.pcx";
+	pub const str_city_view_wall0_noharb_sh: &[u8] =
+		b"art\\city view\\City Walls\\Wall0-NOHarb_Sh.pcx";
+	pub const str_city_view_wall0sml_sh: &[u8] = b"art\\city view\\City Walls\\Wall0SML_Sh.pcx";
+	pub const str_city_view_wall0smlold_sh: &[u8] =
+		b"art\\city view\\City Walls\\Wall0SMLold_Sh.pcx";
+	pub const str_city_view_won_ages3: &[u8] = b"art\\city view\\Buildings\\WON-Ages3.pcx";
+	pub const str_city_view_won_ages3_sh: &[u8] = b"art\\city view\\Buildings\\WON-Ages3_Sh.pcx";
+	pub const str_city_view_won_ages4: &[u8] = b"art\\city view\\Buildings\\WON-Ages4.pcx";
+	pub const str_city_view_won_ages4_sh: &[u8] = b"art\\city view\\Buildings\\WON-Ages4_Sh.pcx";
+	pub const str_city_view_won_apollo_sh: &[u8] = b"art\\city view\\Buildings\\WON-Apollo_Sh.pcx";
+	pub const str_city_view_won_colossus_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Colossus_Sh.pcx";
+	pub const str_city_view_won_cultures1: &[u8] = b"art\\city view\\Buildings\\WON-Cultures1.pcx";
+	pub const str_city_view_won_cultures1_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Cultures1_sh.pcx";
+	pub const str_city_view_won_cultures2_down: &[u8] =
+		b"art\\city view\\Buildings\\WON-Cultures2-DOWN.pcx";
+	pub const str_city_view_won_cultures2_down_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Cultures2-DOWN_Sh.pcx";
+	pub const str_city_view_won_cultures2_up: &[u8] =
+		b"art\\city view\\Buildings\\WON-Cultures2-UP.pcx";
+	pub const str_city_view_won_cultures2_up_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Cultures2-UP_Sh.pcx";
+	pub const str_city_view_won_cultures4: &[u8] = b"art\\city view\\Buildings\\WON-Cultures4.pcx";
+	pub const str_city_view_won_cultures4_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Cultures4_Sh.pcx";
+	pub const str_city_view_won_dam_sh: &[u8] = b"art\\city view\\Buildings\\WON-Dam_Sh.pcx";
+	pub const str_city_view_won_gardens_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Gardens_Sh.pcx";
+	pub const str_city_view_won_lhalex: &[u8] = b"art\\city view\\Buildings\\WON-LHAlex.pcx";
+	pub const str_city_view_won_lhalex_sh: &[u8] = b"art\\city view\\Buildings\\WON-LHAlex_Sh.pcx";
+	pub const str_city_view_won_monuments1: &[u8] =
+		b"art\\city view\\Buildings\\WON-Monuments1.pcx";
+	pub const str_city_view_won_monuments1_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Monuments1_Sh.pcx";
+	pub const str_city_view_won_oracle_sh: &[u8] = b"art\\city view\\Buildings\\WON-Oracle_Sh.pcx";
+	pub const str_city_view_won_pyramid_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-Pyramid_Sh.pcx";
+	pub const str_city_view_won_solarsys_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-SolarSys_Sh.pcx";
+	pub const str_city_view_won_tradingco_sh: &[u8] =
+		b"art\\city view\\Buildings\\WON-TradingCo_Sh.pcx";
+	pub const str_city_view_x_civildefence: &[u8] =
+		b"art\\city view\\Buildings\\x_civildefence.pcx";
+	pub const str_city_view_x_civildefence_shadow: &[u8] =
+		b"art\\city view\\Buildings\\x_civildefence_shadow.pcx";
+	pub const str_city_view_x_commdock: &[u8] = b"art\\city view\\Buildings\\x_commdock.pcx";
+	pub const str_city_view_x_commdock_shadow: &[u8] =
+		b"art\\city view\\Buildings\\x_commdock_shadow.pcx";
+	pub const str_city_view_x_internet: &[u8] = b"art\\city view\\Buildings\\x_internet.pcx";
+	pub const str_city_view_x_internet_shadow: &[u8] =
+		b"art\\city view\\Buildings\\x_internet_shadow.pcx";
+	pub const str_city_view_x_stockexchange: &[u8] =
+		b"art\\city view\\Buildings\\x_stockexchange.pcx";
+	pub const str_city_view_x_stockexchange_shadow: &[u8] =
+		b"art\\city view\\Buildings\\x_stockexchange_shadow.pcx";
 }
 
 use source_literals::*;
@@ -571,13 +611,13 @@ impl AerialView {
 		// its row of the terrain.
 		let mut y = 1;
 		if view(cx, id).city.is_none() {
-			l.read(cx, str_city_view_roads_anc.get(), true);
+			l.read(cx, str_city_view_roads_anc, true);
 		} else {
 			let sheets = [
-				str_city_view_roads_anc.get(),
-				str_city_view_roads_ren.get(),
-				str_city_view_roads_ind.get(),
-				str_city_view_roads_mod.get(),
+				str_city_view_roads_anc,
+				str_city_view_roads_ren,
+				str_city_view_roads_ind,
+				str_city_view_roads_mod,
 			];
 			let era = owner_era(cx.gs, view(cx, id));
 			if (0..4).contains(&era) {
@@ -678,8 +718,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4a,
-			str_city_view_x_internet.get(),
-			str_city_view_x_internet_shadow.get(),
+			str_city_view_x_internet,
+			str_city_view_x_internet_shadow,
 			0x4b,
 			0x6c,
 			-1,
@@ -688,8 +728,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4d,
-			str_city_view_x_commdock.get(),
-			str_city_view_x_commdock_shadow.get(),
+			str_city_view_x_commdock,
+			str_city_view_x_commdock_shadow,
 			0x99,
 			0x7c,
 			-1,
@@ -698,8 +738,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4c,
-			str_city_view_x_stockexchange.get(),
-			str_city_view_x_stockexchange_shadow.get(),
+			str_city_view_x_stockexchange,
+			str_city_view_x_stockexchange_shadow,
 			0x4b,
 			0x6c,
 			0x4c,
@@ -708,8 +748,8 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x4b,
-			str_city_view_x_civildefence.get(),
-			str_city_view_x_civildefence_shadow.get(),
+			str_city_view_x_civildefence,
+			str_city_view_x_civildefence_shadow,
 			0x99,
 			0x7c,
 			-1,
@@ -736,8 +776,8 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_ages1.get(),
-				str_city_view_imp_ages1_sh.get(),
+				str_city_view_imp_ages1,
+				str_city_view_imp_ages1_sh,
 				&cells,
 				Cut::first_copied,
 			);
@@ -752,8 +792,8 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_swon_monuments1.get(),
-				str_city_view_swon_monuments1_sh.get(),
+				str_city_view_swon_monuments1,
+				str_city_view_swon_monuments1_sh,
 				&small,
 				Cut::first_copied,
 			);
@@ -769,10 +809,10 @@ impl AerialView {
 				.into_iter()
 				.any(|art| has_art(cx.gs, view(cx, id), art));
 			if has_any {
-				if l.read(cx, str_city_view_won_monuments1.get(), false) {
+				if l.read(cx, str_city_view_won_monuments1, false) {
 					cut_cells(cx, &mut l, &great, Into::pictures, Cut::first_copied);
 				}
-				if l.read(cx, str_city_view_won_monuments1_sh.get(), false) {
+				if l.read(cx, str_city_view_won_monuments1_sh, false) {
 					cut_cells(cx, &mut l, &great, Into::shadows, Cut::first_copied);
 				}
 			}
@@ -784,8 +824,8 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_ages2_up.get(),
-				str_city_view_imp_ages2_up_sh.get(),
+				str_city_view_imp_ages2_up,
+				str_city_view_imp_ages2_up_sh,
 				&up,
 				Cut::first_copied,
 			);
@@ -796,8 +836,8 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_swon_ages2_down.get(),
-				str_city_view_swon_ages2_down_sh.get(),
+				str_city_view_swon_ages2_down,
+				str_city_view_swon_ages2_down_sh,
 				&down,
 				Cut::first_copied,
 			);
@@ -808,8 +848,8 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_swon_ages2_up.get(),
-				str_city_view_swon_ages2_up_sh.get(),
+				str_city_view_swon_ages2_up,
+				str_city_view_swon_ages2_up_sh,
 				&small_up,
 				Cut::each_copied,
 			);
@@ -818,11 +858,11 @@ impl AerialView {
 		{
 			let b = view(cx, id).building_of(cx.gs, 0x22);
 			if claim(cx, id, b, 0x22) {
-				if l.read_forwarded(cx, str_city_view_won_ages3.get()) {
+				if l.read_forwarded(cx, str_city_view_won_ages3) {
 					let sprite = view(cx, id).building_sprites[b as usize];
 					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
-				if l.read_forwarded(cx, str_city_view_won_ages3_sh.get()) {
+				if l.read_forwarded(cx, str_city_view_won_ages3_sh) {
 					let sprite = view(cx, id).building_shadows[b as usize];
 					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
@@ -835,8 +875,8 @@ impl AerialView {
 			forwarded_sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_ages4.get(),
-				str_city_view_imp_ages4_sh.get(),
+				str_city_view_imp_ages4,
+				str_city_view_imp_ages4_sh,
 				&improvements,
 			);
 			let wonders = [
@@ -846,8 +886,8 @@ impl AerialView {
 			forwarded_sheet(
 				cx,
 				&mut l,
-				str_city_view_won_ages4.get(),
-				str_city_view_won_ages4_sh.get(),
+				str_city_view_won_ages4,
+				str_city_view_won_ages4_sh,
 				&wonders,
 			);
 		}
@@ -878,10 +918,10 @@ impl AerialView {
 					}
 				}
 			};
-			if l.read_forwarded(cx, str_city_view_ruins.get()) {
+			if l.read_forwarded(cx, str_city_view_ruins) {
 				cut_plots(cx, &mut l, false);
 			}
-			if l.read_forwarded(cx, str_city_view_ruins_sh.get()) {
+			if l.read_forwarded(cx, str_city_view_ruins_sh) {
 				cut_plots(cx, &mut l, true);
 			}
 		}
@@ -941,25 +981,25 @@ impl AerialView {
 			cx,
 			&mut l,
 			0x1a,
-			str_city_view_imp_offshore.get(),
-			str_city_view_imp_offshore_sh.get(),
+			str_city_view_imp_offshore,
+			str_city_view_imp_offshore_sh,
 		);
 		whole_single(
 			cx,
 			&mut l,
 			0x21,
-			str_city_view_won_lhalex.get(),
-			str_city_view_won_lhalex_sh.get(),
+			str_city_view_won_lhalex,
+			str_city_view_won_lhalex_sh,
 		);
 		whole_single(
 			cx,
 			&mut l,
 			0x3d,
-			str_city_view_swon_sdi.get(),
-			str_city_view_swon_sdi_sh.get(),
+			str_city_view_swon_sdi,
+			str_city_view_swon_sdi_sh,
 		);
-		whole_piece(cx, &mut l, str_city_view_wall0smlold_sh.get(), 0);
-		whole_piece(cx, &mut l, str_city_view_wall0sml_sh.get(), 1);
+		whole_piece(cx, &mut l, str_city_view_wall0smlold_sh, 0);
+		whole_piece(cx, &mut l, str_city_view_wall0sml_sh, 1);
 		// The walls' shadow without the coastal fortress, where the city lacks
 		// its art, into the walls' shadow (building 7's), made where it is
 		// none.
@@ -968,15 +1008,13 @@ impl AerialView {
 			let sprite = view(cx, id).building_shadows[7];
 			l.copy_whole(cx, sprite);
 		};
-		if l.read(cx, str_city_view_wall0_nofort_sh.get(), false)
-			&& !has_art(cx.gs, view(cx, id), 0x17)
-		{
+		if l.read(cx, str_city_view_wall0_nofort_sh, false) && !has_art(cx.gs, view(cx, id), 0x17) {
 			walls_shadow(cx, &mut l);
 		}
-		whole_piece(cx, &mut l, str_city_view_wall0_noharb_sh.get(), 4);
+		whole_piece(cx, &mut l, str_city_view_wall0_noharb_sh, 4);
 		// With it, where the city has its art (claimed).
 		let fortress = view(cx, id).building_of(cx.gs, 0x17);
-		if claim(cx, id, fortress, 0x17) && l.read(cx, str_city_view_wall0_fort_sh.get(), false) {
+		if claim(cx, id, fortress, 0x17) && l.read(cx, str_city_view_wall0_fort_sh, false) {
 			walls_shadow(cx, &mut l);
 		}
 		l.finish(cx);
@@ -1179,7 +1217,7 @@ impl AerialView {
 				&mut l,
 				8,
 				b"IMP-Aqueduct-ANC-",
-				Some(str_city_view_imp_aqueduct_anc_sh.get()),
+				Some(str_city_view_imp_aqueduct_anc_sh),
 				true,
 			);
 		} else {
@@ -1188,7 +1226,7 @@ impl AerialView {
 				&mut l,
 				8,
 				b"IMP-Aqueduct-MOD-",
-				Some(str_city_view_imp_aqueduct_mod_sh.get()),
+				Some(str_city_view_imp_aqueduct_mod_sh),
 				true,
 			);
 		}
@@ -1197,7 +1235,7 @@ impl AerialView {
 			&mut l,
 			0x18,
 			b"IMP-PlantSolar-",
-			Some(str_city_view_imp_plantsolar_sh.get()),
+			Some(str_city_view_imp_plantsolar_sh),
 			false,
 		);
 		wonder(
@@ -1205,7 +1243,7 @@ impl AerialView {
 			&mut l,
 			0x11,
 			b"IMP-PlantHydro-",
-			Some(str_city_view_imp_planthydro_sh.get()),
+			Some(str_city_view_imp_planthydro_sh),
 			false,
 		);
 		wonder(
@@ -1213,7 +1251,7 @@ impl AerialView {
 			&mut l,
 			0x12,
 			b"IMP-PlantNuke-",
-			Some(str_city_view_imp_plantnuke_sh.get()),
+			Some(str_city_view_imp_plantnuke_sh),
 			false,
 		);
 		// The airport, by the screen player's era (not the city's owner's).
@@ -1246,23 +1284,15 @@ impl AerialView {
 			}
 		}
 		let wonders: [(i32, &[u8], &[u8]); 9] = [
-			(
-				0x3a,
-				b"SWON-Pentagon-",
-				str_city_view_swon_pentagon_sh.get(),
-			),
-			(0x3c, b"WON-Apollo-", str_city_view_won_apollo_sh.get()),
-			(0x2f, b"WON-Dam-", str_city_view_won_dam_sh.get()),
-			(0x23, b"WON-Oracle-", str_city_view_won_oracle_sh.get()),
-			(0x1e, b"WON-Pyramid-", str_city_view_won_pyramid_sh.get()),
-			(0x1f, b"WON-Gardens-", str_city_view_won_gardens_sh.get()),
-			(0x20, b"WON-Colossus-", str_city_view_won_colossus_sh.get()),
-			(
-				0x2d,
-				b"WON-TradingCo-",
-				str_city_view_won_tradingco_sh.get(),
-			),
-			(0x28, b"WON-SolarSys-", str_city_view_won_solarsys_sh.get()),
+			(0x3a, b"SWON-Pentagon-", str_city_view_swon_pentagon_sh),
+			(0x3c, b"WON-Apollo-", str_city_view_won_apollo_sh),
+			(0x2f, b"WON-Dam-", str_city_view_won_dam_sh),
+			(0x23, b"WON-Oracle-", str_city_view_won_oracle_sh),
+			(0x1e, b"WON-Pyramid-", str_city_view_won_pyramid_sh),
+			(0x1f, b"WON-Gardens-", str_city_view_won_gardens_sh),
+			(0x20, b"WON-Colossus-", str_city_view_won_colossus_sh),
+			(0x2d, b"WON-TradingCo-", str_city_view_won_tradingco_sh),
+			(0x28, b"WON-SolarSys-", str_city_view_won_solarsys_sh),
 		];
 		for (art, name, shadow) in wonders {
 			wonder(cx, &mut l, art, name, Some(shadow), false);
@@ -1311,18 +1341,18 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_imp_cultures1.get(),
-				str_city_view_imp_cultures1_sh.get(),
+				str_city_view_imp_cultures1,
+				str_city_view_imp_cultures1_sh,
 				&cells,
 				Cut::first_copied,
 			);
 			let b = view(cx, id).building_of(cx.gs, 0x27);
 			if claim(cx, id, b, 0x27) {
-				if l.read(cx, str_city_view_won_cultures1.get(), false) {
+				if l.read(cx, str_city_view_won_cultures1, false) {
 					let sprite = view(cx, id).building_sprites[b as usize];
 					l.copy(cx, sprite, x, 1, 0x4b, 0x6c);
 				}
-				if l.read(cx, str_city_view_won_cultures1_sh.get(), false) {
+				if l.read(cx, str_city_view_won_cultures1_sh, false) {
 					let sprite = view(cx, id).building_shadows[b as usize];
 					l.copy(cx, sprite, x, 1, 0x4b, 0x6c);
 				}
@@ -1353,16 +1383,16 @@ impl AerialView {
 				cx,
 				&mut l,
 				0x26,
-				str_city_view_won_cultures2_up.get(),
-				str_city_view_won_cultures2_up_sh.get(),
+				str_city_view_won_cultures2_up,
+				str_city_view_won_cultures2_up_sh,
 				0x6c,
 			);
 			one(
 				cx,
 				&mut l,
 				0x31,
-				str_city_view_won_cultures2_down.get(),
-				str_city_view_won_cultures2_down_sh.get(),
+				str_city_view_won_cultures2_down,
+				str_city_view_won_cultures2_down_sh,
 				0x7c,
 			);
 		}
@@ -1376,12 +1406,12 @@ impl AerialView {
 			if owner_palace_stage(cx, id) < 1 {
 				let v = view(cx, id);
 				if v.building_sprites[0].is_some() && v.building_sprites[0x4e].is_some() {
-					if l.read(cx, str_city_view_imp_palace_cave.get(), false) {
+					if l.read(cx, str_city_view_imp_palace_cave, false) {
 						let (first, second) = palace(cx, Into::pictures);
 						l.copy(cx, first, 1, 1, 0x96, 0x6c);
 						l.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
 					}
-					if l.read(cx, str_city_view_imp_palace_cave_sh.get(), false) {
+					if l.read(cx, str_city_view_imp_palace_cave_sh, false) {
 						let (first, second) = palace(cx, Into::shadows);
 						l.copy(cx, first, 1, 1, 0x96, 0x6c);
 						l.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
@@ -1415,11 +1445,11 @@ impl AerialView {
 			let x = culture * 0x9a + 1;
 			let b = view(cx, id).building_of(cx.gs, 0x38);
 			if claim(cx, id, b, 0x38) {
-				if l.read(cx, str_city_view_swon_cultures4.get(), false) {
+				if l.read(cx, str_city_view_swon_cultures4, false) {
 					let sprite = view(cx, id).building_sprites[b as usize];
 					l.copy(cx, sprite, x, 1, 0x96, 0x7c);
 				}
-				if l.read(cx, str_city_view_swon_cultures4_sh.get(), false) {
+				if l.read(cx, str_city_view_swon_cultures4_sh, false) {
 					let sprite = view(cx, id).building_shadows[b as usize];
 					l.copy(cx, sprite, x, 1, 0x96, 0x7c);
 				}
@@ -1431,8 +1461,8 @@ impl AerialView {
 			sheet(
 				cx,
 				&mut l,
-				str_city_view_won_cultures4.get(),
-				str_city_view_won_cultures4_sh.get(),
+				str_city_view_won_cultures4,
+				str_city_view_won_cultures4_sh,
 				&cells,
 				Cut::first_copied,
 			);

@@ -441,7 +441,7 @@ fn modal_open(cx: &UiCx<'_>) -> bool {
 fn blink_tick(cx: &mut UiCx<'_>, frequency: i64, gui: WindowId) {
 	let since = cx.ui.input_tick_now - cx.ui.input_blink_since;
 	let elapsed = since as f64 / frequency as f64;
-	let half = f64::from(*float_half.get());
+	let half = f64::from(float_half);
 	// fcom sets C0 for < or unordered (NaN), so !(sw & 0x0100) is >=.
 	if elapsed >= half {
 		dispatch::refresh(cx, gui);

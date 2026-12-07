@@ -200,7 +200,7 @@ fn aged_commerce(
 	if kind != 1 || !science_age || !Player::in_science_age(gs, owner) {
 		return v;
 	}
-	ftol(f64::from(v) * f64::from(*float_1_25.get()))
+	ftol(f64::from(v) * f64::from(float_1_25))
 }
 
 impl Bitmap {
@@ -354,7 +354,7 @@ impl City {
 		if kind != 1 || !science_age || !Player::in_science_age(gs, owner) {
 			return sum;
 		}
-		ftol(f64::from(sum) * f64::from(*float_1_25.get()))
+		ftol(f64::from(sum) * f64::from(float_1_25))
 	}
 
 	/// Whether it works or controls the n-th tile around it (neighbor_offset's

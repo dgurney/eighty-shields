@@ -214,7 +214,7 @@ impl Fighter {
 						best = hit;
 						best_city = None;
 						best_unit = Some(v);
-						facing = path_opposite.get()[n as usize];
+						facing = path_opposite[n as usize];
 					}
 				}
 				id = s.after(cx.gs);

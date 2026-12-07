@@ -17,7 +17,7 @@ use crate::map::{Continent, ContinentRef, Map, continent_block};
 use crate::object_lifetimes::{construct_dataio, frame_place, place_of, set_block_at};
 use crate::state::GameState;
 
-civ3_base::string!(str_cont = b"CONT");
+const str_cont: &[u8] = b"CONT";
 
 const first_capacity: i32 = 100;
 const delete_array: u32 = 3;
@@ -145,7 +145,7 @@ impl Continent {
 		continent.item_vtable = continent_item_vtable;
 		continent.is_land = 1;
 		continent.tile_count = 0;
-		continent.io.fourcc = record_code(str_cont.get(), true);
+		continent.io.fourcc = record_code(str_cont, true);
 		set_block_at(&mut continent.io, place, &continent_block);
 		continent
 	}

@@ -21,8 +21,8 @@ use crate::popup::{GamePopup, Popup};
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_changemobilization = b"CHANGEMOBILIZATION");
-	civ3_base::string!(pub str_reallyquit = b"REALLYQUIT");
+	pub const str_changemobilization: &[u8] = b"CHANGEMOBILIZATION";
+	pub const str_reallyquit: &[u8] = b"REALLYQUIT";
 }
 
 const none: i32 = -1;
@@ -171,7 +171,7 @@ impl MainScreen {
 	/// stopped and the map's music stopped.
 	pub fn cancel(cx: &mut UiCx<'_>, id: WindowId) {
 		frame_popup(cx, |cx, popup| {
-			set_text(cx, popup, source_literals::str_reallyquit.get(), none);
+			set_text(cx, popup, source_literals::str_reallyquit, none);
 			if Popup::show(cx, popup, 0, None) as u32 != 0 {
 				close_popups(cx, false);
 				cx.gs.quit_game = 1;
@@ -206,7 +206,7 @@ impl MainScreen {
 			set_text(
 				cx,
 				popup,
-				source_literals::str_changemobilization.get(),
+				source_literals::str_changemobilization,
 				mobilized,
 			);
 			let chosen = Popup::show(cx, popup, 0, None);

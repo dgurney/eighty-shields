@@ -15,13 +15,11 @@ use crate::game::clamp_int;
 use crate::scenario::Scenario;
 use crate::state::GameState;
 
-civ3_base::string!(
-	str_buildings_added_2_08 = b"[Scenario::loadBLDG()]: Setting up data added in v2.08\n"
-);
-civ3_base::string!(
-	str_buildings_removed_11_18 = b"[Scenario::loadBLDG()]: Setting up data removed in v11.18\n"
-);
-civ3_base::string!(str_new_building = b"New Building");
+const str_buildings_added_2_08: &[u8] = b"[Scenario::loadBLDG()]: Setting up data added in v2.08\n";
+
+const str_buildings_removed_11_18: &[u8] =
+	b"[Scenario::loadBLDG()]: Setting up data removed in v11.18\n";
+const str_new_building: &[u8] = b"New Building";
 
 /// The editor's limits of the fields that the init gives with clamp_int
 /// (the value, the least, the most), in the order of their calls: cost to
@@ -246,7 +244,7 @@ impl Building {
 	pub fn new() -> Self {
 		let mut b = Self::default();
 		b.unread = 0;
-		b.name.assign_padded(str_new_building.get());
+		b.name.assign_padded(str_new_building);
 		b.civilopedia.assign_padded(b"");
 		b.required_resources[0] = -1;
 		b.required_resources[1] = -1;
@@ -451,7 +449,7 @@ impl Scenario {
 		}
 		let version = Version::of(self);
 		if version.unrounded_below(added_in) {
-			civ3_core::process::debug_output(str_buildings_added_2_08.get());
+			civ3_core::process::debug_output(str_buildings_added_2_08);
 			for b in self.buildings_read() {
 				if b.small_wonder_flags & 1 != 0 {
 					b.small_wonder_flags |= Building::requires_victorious_army;
@@ -465,7 +463,7 @@ impl Scenario {
 			}
 		}
 		if version.below(removed_in) {
-			civ3_core::process::debug_output(str_buildings_removed_11_18.get());
+			civ3_core::process::debug_output(str_buildings_removed_11_18);
 			for b in self.buildings_read() {
 				b.flags &= !Building::takes_special_bombard;
 			}

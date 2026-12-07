@@ -387,9 +387,9 @@ pub fn receive_unit_experience(cx: &mut UiCx<'_>, message: &UnitExperienceMessag
 	// The promotion's key in temp_str, emptied and the key appended: none
 	// for a level other than the three.
 	let key = match cx.gs.units[u].experience {
-		1 => Some(literals::str_unit_promotion_regular.get()),
-		2 => Some(literals::str_unit_promotion_veteran.get()),
-		3 => Some(literals::str_unit_promotion_elite.get()),
+		1 => Some(literals::str_unit_promotion_regular),
+		2 => Some(literals::str_unit_promotion_veteran),
+		3 => Some(literals::str_unit_promotion_elite),
 		_ => None,
 	};
 	let temp = &mut cx.es.temp_str;
@@ -440,7 +440,7 @@ impl MainScreen {
 			i32::from(cx.gs.cities[city].y),
 		);
 		let screen = cx.ui.main_screen.id;
-		MainScreen::map_message(cx, screen, x, y, literals::str_settlement_founded.get(), 1);
+		MainScreen::map_message(cx, screen, x, y, literals::str_settlement_founded, 1);
 		if zoom {
 			City::zoom_to(&mut cx.rules(), city, 0);
 		}

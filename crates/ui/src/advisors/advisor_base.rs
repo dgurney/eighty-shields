@@ -342,4 +342,4 @@ pub fn screen_no_advisor(cx: &mut UiCx<'_>, window: WindowId) -> i32 {
 }
 
 #[cfg(test)]
-mod cpp_checks;
+mod advisor_checks;

@@ -34,8 +34,8 @@ use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
 
 mod source_literals {
-	civ3_base::string!(pub str_end_game_limits = b"END_GAME_LIMITS");
-	civ3_base::string!(pub str_end_game_limits_scenario = b"END_GAME_LIMITS_SCENARIO");
+	pub const str_end_game_limits: &[u8] = b"END_GAME_LIMITS";
+	pub const str_end_game_limits_scenario: &[u8] = b"END_GAME_LIMITS_SCENARIO";
 }
 use source_literals::*;
 
@@ -219,7 +219,7 @@ impl PlayerSetup {
 			// A rule's check box, its bit toggled.
 			sound(cx, sound_rule);
 			let k = setup(cx, id).hovered - difficulty_count(cx) - civilization_count(cx) - 2;
-			let rule = player_setup_rule_bits.get()[k as usize] as u32;
+			let rule = player_setup_rule_bits[k as usize] as u32;
 			let s = setup_mut(cx, id);
 			s.rules = if s.rules & rule != 0 {
 				s.rules & !rule
@@ -313,7 +313,7 @@ impl PlayerSetup {
 				cx,
 				popup,
 				&script,
-				str_customnames.get(),
+				str_customnames,
 				-1,
 				None,
 				Popup::cancel | 0x4,
@@ -434,16 +434,7 @@ impl PlayerSetup {
 		}
 		let name = setup(cx, id).custom_leader.leader_name.view().to_vec();
 		text_param_string(cx.es, 0, &name, -1, -1);
-		dispatch::set_script_text(
-			cx,
-			popup,
-			&script,
-			str_customgender.get(),
-			-1,
-			None,
-			0,
-			None,
-		);
+		dispatch::set_script_text(cx, popup, &script, str_customgender, -1, None, 0, None);
 		let choices = Popup::choices(cx, popup);
 		let female = label(cx, 0x41c);
 		PopupChoices::add_choice(cx, choices, female.as_deref(), 0);
@@ -496,85 +487,85 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut choice = i32::from(cx.gs.scenario.game_setup.use_time_limit != 0);
 		let table = [
 			Limit {
-				key: str_limit_turn.get(),
+				key: str_limit_turn,
 				label: 0x758,
 				least: 1,
 				most: 1000,
 			},
 			Limit {
-				key: str_limit_vp.get(),
+				key: str_limit_vp,
 				label: 0x74c,
 				least: 1000,
 				most: 1000000,
 			},
 			Limit {
-				key: str_limit_elim.get(),
+				key: str_limit_elim,
 				label: 0xca0,
 				least: 1,
 				most: 10,
 			},
 			Limit {
-				key: str_limit_city.get(),
+				key: str_limit_city,
 				label: 0xca4,
 				least: 2000,
 				most: 50000,
 			},
 			Limit {
-				key: str_limit_civ.get(),
+				key: str_limit_civ,
 				label: 0xca8,
 				least: 5000,
 				most: 500000,
 			},
 			Limit {
-				key: str_limit_domt.get(),
+				key: str_limit_domt,
 				label: 0xcac,
 				least: 15,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_domp.get(),
+				key: str_limit_domp,
 				label: 0xcb0,
 				least: 15,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_wonder.get(),
+				key: str_limit_wonder,
 				label: 0xcb4,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_kills.get(),
+				key: str_limit_kills,
 				label: 0xcb8,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_advance.get(),
+				key: str_limit_advance,
 				label: 0xcbc,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_conquest.get(),
+				key: str_limit_conquest,
 				label: 0xcc0,
 				least: 0,
 				most: 1000,
 			},
 			Limit {
-				key: str_limit_vploc.get(),
+				key: str_limit_vploc,
 				label: 0xcc4,
 				least: 0,
 				most: 100,
 			},
 			Limit {
-				key: str_limit_vpcap.get(),
+				key: str_limit_vpcap,
 				label: 0xcc8,
 				least: 0,
 				most: 10000,
 			},
 			Limit {
-				key: str_limit_goldcap.get(),
+				key: str_limit_goldcap,
 				label: 0xccc,
 				least: 0,
 				most: 10000,
@@ -591,9 +582,9 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 				text_param_int(cx.es, k as u32, v);
 			}
 			let key = if defaults(cx) {
-				str_end_game_limits.get()
+				str_end_game_limits
 			} else {
-				str_end_game_limits_scenario.get()
+				str_end_game_limits_scenario
 			};
 			dispatch::set_script_text(cx, form, &script, key, -1, None, Popup::cancel, None);
 			cx.ui.windows.part_mut::<Popup>(form).preset = choice;

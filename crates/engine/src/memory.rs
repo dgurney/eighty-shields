@@ -15,13 +15,13 @@ use crate::graphics::snippets::append_newline;
 use crate::state::EngineState;
 
 mod source_literals {
-	civ3_base::string!(pub str_aborting = b"Aborting");
-	civ3_base::string!(pub str_base_size = b"Base size: ");
-	civ3_base::string!(pub str_free_size = b"Free size: ");
-	civ3_base::string!(pub str_heap_notice = b"Heap Notice!!");
-	civ3_base::string!(pub str_heap_shortage = b"Aborting due to a heap shortage!");
-	civ3_base::string!(pub str_out_of_heap = b"out of heap space in new function");
-	civ3_base::string!(pub str_requested_size = b"Requested size: ");
+	pub const str_aborting: &[u8] = b"Aborting";
+	pub const str_base_size: &[u8] = b"Base size: ";
+	pub const str_free_size: &[u8] = b"Free size: ";
+	pub const str_heap_notice: &[u8] = b"Heap Notice!!";
+	pub const str_heap_shortage: &[u8] = b"Aborting due to a heap shortage!";
+	pub const str_out_of_heap: &[u8] = b"out of heap space in new function";
+	pub const str_requested_size: &[u8] = b"Requested size: ";
 }
 
 /// exit's code when the heap runs out.
@@ -37,8 +37,8 @@ fn abort_with(message: &[u8], caption: &[u8]) -> ! {
 /// of heap space in new function".
 fn new_failed() -> ! {
 	abort_with(
-		source_literals::str_out_of_heap.get(),
-		source_literals::str_aborting.get(),
+		source_literals::str_out_of_heap,
+		source_literals::str_aborting,
 	)
 }
 
@@ -65,31 +65,31 @@ fn heap_shortage(arena: &Arena, size: u32) -> ! {
 	const label_bytes: u32 = 12;
 	const requested_bytes: u32 = 17;
 	let mut text = [0u8; 0x1000];
-	let shortage = source_literals::str_heap_shortage.get();
+	let shortage = source_literals::str_heap_shortage;
 	text[..shortage.len()].copy_from_slice(shortage);
 	text[shortage.len()..shortage_bytes].fill(0);
 	append_newline(&mut text);
 	append_number(
 		&mut text,
-		source_literals::str_base_size.get(),
+		source_literals::str_base_size,
 		label_bytes,
 		arena.size as u32,
 	);
 	append_newline(&mut text);
 	append_number(
 		&mut text,
-		source_literals::str_free_size.get(),
+		source_literals::str_free_size,
 		label_bytes,
 		arena.free as u32,
 	);
 	append_newline(&mut text);
 	append_number(
 		&mut text,
-		source_literals::str_requested_size.get(),
+		source_literals::str_requested_size,
 		requested_bytes,
 		size,
 	);
-	abort_with(cstr::view(&text), source_literals::str_heap_notice.get())
+	abort_with(cstr::view(&text), source_literals::str_heap_notice)
 }
 
 impl Arena {

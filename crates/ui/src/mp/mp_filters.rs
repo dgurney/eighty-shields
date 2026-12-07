@@ -27,7 +27,7 @@ use crate::source_literals::{
 };
 use crate::state::UiCx;
 
-civ3_base::string!(str_filters_background = b"art\\Multiplayer\\x_filters background.pcx");
+const str_filters_background: &[u8] = b"art\\Multiplayer\\x_filters background.pcx";
 
 /// A box's label (its offset in labels.txt) and its rectangle's index in
 /// `boxes`, which the set-up stores out of order (0x0047b8ba).
@@ -216,7 +216,7 @@ impl MpFilters {
 	/// game's, into a surface of the frame.
 	pub fn load_background(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Surface::new(cx);
-		read_art(cx, &mut surface, str_filters_background.get(), 2);
+		read_art(cx, &mut surface, str_filters_background, 2);
 		let background = filters(cx, id).background;
 		whole(cx, &surface, background);
 		surface.release_surface(cx.es);
@@ -374,11 +374,11 @@ impl MpFilters {
 		let states = bits(f, MpFilters::states_first, 3);
 		let ping = f.ping;
 		let mut rules_cx = cx.rules();
-		civ3_game::prefs::write_int(&mut rules_cx, str_type_filters.get(), types, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_player_filters.get(), players, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_rules_filters.get(), rules, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_state_filters.get(), states, 1);
-		civ3_game::prefs::write_int(&mut rules_cx, str_ping_filters.get(), ping as u32, 0);
+		civ3_game::prefs::write_int(&mut rules_cx, str_type_filters, types, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, str_player_filters, players, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, str_rules_filters, rules, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, str_state_filters, states, 1);
+		civ3_game::prefs::write_int(&mut rules_cx, str_ping_filters, ping as u32, 0);
 		let l = lobby(cx);
 		l.player_filters = players;
 		l.type_filters = types;

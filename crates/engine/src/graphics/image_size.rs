@@ -7,16 +7,16 @@ use crate::files::MappedFile;
 use crate::pcx::PcxHeader;
 use crate::state::EngineState;
 
-civ3_base::string!(str_pcf = b".pcf");
-civ3_base::string!(str_pcg = b".pcg");
+const str_pcf: &[u8] = b".pcf";
+const str_pcg: &[u8] = b".pcg";
 
 /// The language's extension for a name without one: German (1) and French
 /// (2) art have their own; the others PCX's.
 fn extension(es: &EngineState) -> &'static [u8] {
 	match es.language {
-		1 => str_pcf.get(),
-		2 => str_pcg.get(),
-		_ => civ3_base::literals::source::str_pcx.get(),
+		1 => str_pcf,
+		2 => str_pcg,
+		_ => civ3_base::literals::source::str_pcx,
 	}
 }
 
@@ -45,7 +45,7 @@ pub fn pcx_image_size(es: &mut EngineState, path: &[u8], width: &mut u32, height
 		) else {
 			break 'size 6;
 		};
-		let magic = crate::source_literals::pcx_magic.get();
+		let magic = crate::source_literals::pcx_magic;
 		let data = if view.get(..magic.len()) == Some(magic) {
 			view.get(magic.len() + 1..).unwrap_or_default()
 		} else {

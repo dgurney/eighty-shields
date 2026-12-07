@@ -266,7 +266,7 @@ impl MainScreen {
 		};
 		let number = |to: &mut FixedString<256>, v: i32| {
 			if v == never {
-				to.append(str_dash_dash.get());
+				to.append(str_dash_dash);
 			} else {
 				let mut digits = [0u8; 12];
 				write_decimal(&mut digits, v);
@@ -333,7 +333,7 @@ impl MainScreen {
 			let mut width;
 			if own {
 				name_line.append(str_space.get());
-				name_line.append(str_colon.get());
+				name_line.append(str_colon);
 				let surplus = cx.gs.cities[city].yields[City::food_surplus as usize];
 				if surplus <= 0 {
 					growth = never;
@@ -379,7 +379,7 @@ impl MainScreen {
 					};
 					order_line.append(&name);
 					order_line.append(str_space.get());
-					order_line.append(str_colon.get());
+					order_line.append(str_colon);
 					let turns = City::order_turns(cx.gs, city, &mut order, true);
 					number(&mut order_line, turns);
 				}

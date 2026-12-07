@@ -63,10 +63,10 @@ use crate::state::{Cx, GameState};
 use crate::tutorial::TheTutorial;
 
 mod source_literals {
-	civ3_base::string!(pub str_all_files = b"*.*");
-	civ3_base::string!(pub str_max_autosaves = b"Max Autosaves");
-	civ3_base::string!(pub str_savefailed = b"SAVEFAILED");
-	civ3_base::string!(pub str_temp_format = b"%s%d%s");
+	pub const str_all_files: &[u8] = b"*.*";
+	pub const str_max_autosaves: &[u8] = b"Max Autosaves";
+	pub const str_savefailed: &[u8] = b"SAVEFAILED";
+	pub const str_temp_format: &[u8] = b"%s%d%s";
 }
 
 const guid_size: usize = 16;
@@ -133,14 +133,14 @@ const cannot_compress: u32 = 6;
 fn make_temp(temp: &mut TempFile) -> Option<CrtFile> {
 	for i in 0..TempFile::names {
 		let name = sprintf(
-			source_literals::str_temp_format.get(),
+			source_literals::str_temp_format,
 			&[
-				Arg::from(str_temp_name_prefix_text.get()),
+				Arg::from(str_temp_name_prefix_text),
 				Arg::from(i),
-				Arg::from(str_temp_name_suffix_text.get()),
+				Arg::from(str_temp_name_suffix_text),
 			],
 		);
-		if let Some(out) = fopen(&name, source::str_wb.get()) {
+		if let Some(out) = fopen(&name, source::str_wb) {
 			temp.name.assign(&name);
 			return Some(out);
 		}
@@ -524,7 +524,7 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	};
 	let mut latest = FixedString::<{ path_size as usize }>::new();
 	latest.assign(stem);
-	prefs::write_string(cx.gs, source::str_latest_save.get(), latest.view());
+	prefs::write_string(cx.gs, source::str_latest_save, latest.view());
 	if save_game(cx, &name, true, None) != 0 {
 		popup.release(cx);
 		return;
@@ -535,7 +535,7 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	} else {
 		0
 	};
-	popup.text(cx, source_literals::str_savefailed.get(), -1, None, flags);
+	popup.text(cx, source_literals::str_savefailed, -1, None, flags);
 	popup.show(cx);
 	cx.ui.flush_paint_messages(cx.gs, cx.es);
 	popup.release(cx);
@@ -552,8 +552,8 @@ fn autosave_prefix(cx: &mut Cx<'_>) {
 	let label = crate::state::labels::get(cx.gs, cx.es, labels::autosave)
 		.unwrap_or_default()
 		.to_vec();
-	let mut text = str_autosave_folder_text.get().to_vec();
-	text.extend_from_slice(str_autosave_prefix_text.get());
+	let mut text = str_autosave_folder_text.to_vec();
+	text.extend_from_slice(str_autosave_prefix_text);
 	text.extend_from_slice(&label);
 	text.extend_from_slice(source::str_space.get());
 	cx.es.temp_str.assign(&text);
@@ -579,12 +579,7 @@ pub fn autosave(cx: &mut Cx<'_>) {
 	if !autosaving(cx.gs) {
 		return;
 	}
-	let kept = prefs::read_int(
-		cx,
-		source_literals::str_max_autosaves.get(),
-		default_autosaves,
-		0,
-	);
+	let kept = prefs::read_int(cx, source_literals::str_max_autosaves, default_autosaves, 0);
 	// The turn whose autosave goes, as the original's subtraction wraps.
 	let turn = cx.gs.game.turn as u32;
 	let oldest = turn.wrapping_sub(kept as u32) as i32;
@@ -613,9 +608,9 @@ pub fn remove_autosaves(cx: &mut Cx<'_>) {
 	if !autosaving(cx.gs) {
 		return;
 	}
-	let folder = str_autosave_folder_text.get();
+	let folder = str_autosave_folder_text;
 	let mut pattern = folder.to_vec();
-	pattern.extend_from_slice(source_literals::str_all_files.get());
+	pattern.extend_from_slice(source_literals::str_all_files);
 	let Ok(entries) = civ3_io::file::find(&pattern) else {
 		return;
 	};

@@ -167,7 +167,7 @@ impl City {
 			}
 			let owner = usize::from(gs.cities[city].owner);
 			if gs.players[owner].capital_loss_turns_toward(k) != 0 {
-				claim = ftol(f64::from(claim) * f64::from(*float_1_4.get()));
+				claim = ftol(f64::from(claim) * f64::from(float_1_4));
 			}
 			if gs.game.random.draw(limit as u32) & 0xffff >= claim {
 				continue;

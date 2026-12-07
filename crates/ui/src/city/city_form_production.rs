@@ -48,9 +48,9 @@ use crate::popup::Popup;
 use crate::source_literals::str_colon;
 use crate::state::UiCx;
 
-civ3_base::string!(str_bar = b"|");
+const str_bar: &[u8] = b"|";
 
-civ3_base::literal!(turns_never: i32 = 9999);
+const turns_never: i32 = 9999;
 
 /// A number's digits after temp_str's text.
 fn append_decimal(cx: &mut UiCx<'_>, value: i32) {
@@ -236,7 +236,7 @@ impl CityForm {
 					cx.es.temp_str.data_mut()[0] = 0;
 					let name = scenario::resource(cx.gs, g).name.view().to_vec();
 					cx.es.temp_append(&name);
-					cx.es.temp_append(str_colon.get());
+					cx.es.temp_append(str_colon);
 					let owner = cx.gs.cities[city].owner;
 					let spare = cx.gs.players[owner as usize]
 						.spare_resources
@@ -548,7 +548,7 @@ impl CityForm {
 			cx.es.temp_str.data_mut()[0] = 0;
 			append_decimal(cx, k + 2);
 			cx.es
-				.temp_append(civ3_base::literals::source::str_period_spaces.get());
+				.temp_append(civ3_base::literals::source::str_period_spaces);
 			let queue_count = cx.gs.cities[city].queue_count;
 			if k < queue_count {
 				let order = cx.gs.cities[city].queue[k as usize];
@@ -791,8 +791,8 @@ impl CityForm {
 			City::improvement
 		};
 		let turns = City::turns_to_build(cx.gs, city, kind, order, use_stored != 0);
-		if turns < *turns_never.get() {
-			cx.es.temp_append(str_bar.get());
+		if turns < turns_never {
+			cx.es.temp_append(str_bar);
 			append_decimal(cx, turns);
 			cx.es.temp_append(space);
 			let label = if turns == 1 {

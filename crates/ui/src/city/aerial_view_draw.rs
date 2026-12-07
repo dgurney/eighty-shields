@@ -17,7 +17,7 @@ use crate::aerial_view_parts::{corner_x, corner_y, lot, lot_layer, shape_of_art,
 use crate::engine::form::Form;
 use crate::state::{InterfaceState, UiCx};
 
-civ3_base::string!(str_building_failed_to_draw = b"building failed to draw\n");
+const str_building_failed_to_draw: &[u8] = b"building failed to draw\n";
 
 /// aerial_view_art_keys (0x00680840): the Civilopedia keys of the original
 /// game's buildings, each padded to a dword, which nothing writes.
@@ -1024,7 +1024,7 @@ impl AerialView {
 			draw_shadow(cx, id, shadow, x, y);
 		}
 		if sprite.is_none() {
-			civ3_core::process::debug_output(str_building_failed_to_draw.get());
+			civ3_core::process::debug_output(str_building_failed_to_draw);
 			return;
 		}
 		draw(cx, id, sprite, x, y);

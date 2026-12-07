@@ -21,7 +21,7 @@ use crate::diplomacy_text::{
 use crate::state::UiCx;
 
 civ3_base::string!(str_dipl_trade_land = b"DIPLOADVICETRADE_LAND");
-civ3_base::string!(str_dipl_trade_our_embargo = b"DIPLOADVICETRADE_OUREMBARGO");
+const str_dipl_trade_our_embargo: &[u8] = b"DIPLOADVICETRADE_OUREMBARGO";
 civ3_base::string!(str_dipl_trade_their_embargo = b"DIPLOADVICETRADE_THEIREMBARGO");
 civ3_base::string!(str_dipl_trade_water = b"DIPLOADVICETRADE_WATER");
 
@@ -339,7 +339,7 @@ impl DiplomacyForm {
 		}
 		if cx.gs.players[mine as usize].embargoes[other as usize] != 0 {
 			let into = begin(cx);
-			advisor_say_skipping(cx, str_dipl_trade_our_embargo.get(), into);
+			advisor_say_skipping(cx, str_dipl_trade_our_embargo, into);
 			return;
 		}
 		let mut section = str_dipl_trade_their_embargo;

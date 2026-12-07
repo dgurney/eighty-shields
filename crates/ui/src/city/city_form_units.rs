@@ -41,12 +41,12 @@ use crate::source_literals::{
 };
 use crate::state::UiCx;
 
-civ3_base::string!(str_gcon_corruption = b"GCON_Corruption");
-civ3_base::string!(str_gcon_hurry_production = b"GCON_Hurry_Production");
-civ3_base::string!(str_gcon_moods = b"GCON_Moods");
-civ3_base::string!(str_gcon_pollution = b"GCON_Pollution");
-civ3_base::string!(str_improvement_scrap = b"IMPROVEMENT_SCRAP");
-civ3_base::string!(str_s_colon_s = b"%s: %s");
+const str_gcon_corruption: &[u8] = b"GCON_Corruption";
+const str_gcon_hurry_production: &[u8] = b"GCON_Hurry_Production";
+const str_gcon_moods: &[u8] = b"GCON_Moods";
+const str_gcon_pollution: &[u8] = b"GCON_Pollution";
+const str_improvement_scrap: &[u8] = b"IMPROVEMENT_SCRAP";
+const str_s_colon_s: &[u8] = b"%s: %s";
 
 /// The player's city, or another's for anyone outside a network game with
 /// the debug bits' 4, which a network game clears.
@@ -253,26 +253,26 @@ impl CityForm {
 		match region {
 			3 => {
 				if cx.gs.cities[city].yields[1] != 0 {
-					return open_pedia(cx, str_gcon_corruption.get());
+					return open_pedia(cx, str_gcon_corruption);
 				}
 			}
 			7 => {
 				if cx.gs.cities[city].yields[2] != 0 {
-					return open_pedia(cx, str_gcon_corruption.get());
+					return open_pedia(cx, str_gcon_corruption);
 				}
 			}
-			8 => return open_pedia(cx, str_gcon_food.get()),
-			9 => return open_pedia(cx, str_gcon_shields.get()),
-			10 => return open_pedia(cx, civ3_base::literals::source::str_gcon_treasury.get()),
-			11 => return open_pedia(cx, str_gcon_research.get()),
-			12 => return open_pedia(cx, str_gcon_happy_faces.get()),
+			8 => return open_pedia(cx, str_gcon_food),
+			9 => return open_pedia(cx, str_gcon_shields),
+			10 => return open_pedia(cx, civ3_base::literals::source::str_gcon_treasury),
+			11 => return open_pedia(cx, str_gcon_research),
+			12 => return open_pedia(cx, str_gcon_happy_faces),
 			_ => {}
 		}
 		let mut citizens = rect(form(cx, id).citizens_box);
 		if contains(&citizens, x, y) {
 			let index = city_citizen_at(cx, city, x, y, &mut citizens);
 			let _ = cx.gs.cities[city].citizens.object(index);
-			return open_pedia(cx, str_gcon_moods.get());
+			return open_pedia(cx, str_gcon_moods);
 		}
 		if contains(&rect(form(cx, id).units_box), x, y) {
 			let row = CityForm::unit_row_at(cx, id, x, y);
@@ -283,7 +283,7 @@ impl CityForm {
 			}
 		}
 		if contains(&rect(form(cx, id).culture_box), x, y) {
-			open_pedia(cx, str_gcon_culture.get());
+			open_pedia(cx, str_gcon_culture);
 		}
 		let inside = |l: i32, t: i32, r: i32, b: i32| {
 			contains(
@@ -298,7 +298,7 @@ impl CityForm {
 			)
 		};
 		if inside(left, top, left + 0x12e, top + 0x57) {
-			return open_pedia(cx, str_gcon_resources_strategic.get());
+			return open_pedia(cx, str_gcon_resources_strategic);
 		}
 		if inside(
 			left + 0x9c,
@@ -307,25 +307,25 @@ impl CityForm {
 			top + 0x1fe + 0xcc,
 		) {
 			if x > left + 0xd6 && x < left + 0x10e {
-				return open_pedia(cx, str_gcon_happy_faces.get());
+				return open_pedia(cx, str_gcon_happy_faces);
 			}
-			return open_pedia(cx, str_gcon_resources_luxury.get());
+			return open_pedia(cx, str_gcon_resources_luxury);
 		}
 		let (commerce, units) = (form(cx, id).commerce_box, form(cx, id).units_box);
 		if inside(commerce[0], commerce[1], left + 0x300, units[1]) {
-			return open_pedia(cx, str_gcon_commerce.get());
+			return open_pedia(cx, str_gcon_commerce);
 		}
 		if inside(left + 0x11a, top + 0x1fe, left + 0x38e, top + 0x22c) {
-			return open_pedia(cx, str_gcon_shields.get());
+			return open_pedia(cx, str_gcon_shields);
 		}
 		if inside(left + 0x11a, top + 0x22e, left + 0x383, top + 0x25c) {
-			return open_pedia(cx, str_gcon_food.get());
+			return open_pedia(cx, str_gcon_food);
 		}
 		if inside(left + 0x9b, top + 0x2cb, left + 0x118, top + 0x2ff) {
-			return open_pedia(cx, str_gcon_pollution.get());
+			return open_pedia(cx, str_gcon_pollution);
 		}
 		if contains(&rect(form(cx, id).hurry_box), x, y) {
-			open_pedia(cx, str_gcon_hurry_production.get());
+			open_pedia(cx, str_gcon_hurry_production);
 		}
 	}
 
@@ -526,7 +526,7 @@ impl CityForm {
 		let pedia_choice = |cx: &mut UiCx<'_>, item: i32, name: Option<Vec<u8>>| {
 			let civilopedia = labels_text(cx, labels::civilopedia);
 			let text = sprintf(
-				str_s_colon_s.get(),
+				str_s_colon_s,
 				&[
 					Arg::Text(civilopedia.as_deref()),
 					Arg::Text(name.as_deref()),
@@ -552,7 +552,7 @@ impl CityForm {
 		let civilopedia = labels_text(cx, labels::civilopedia);
 		let name = scenario::building(cx.gs, b as i32).name.view().to_vec();
 		let text = sprintf(
-			str_s_colon_s.get(),
+			str_s_colon_s,
 			&[Arg::Text(civilopedia.as_deref()), Arg::from(&name[..])],
 		);
 		cx.es.temp_str.assign_truncated(&text);
@@ -560,15 +560,15 @@ impl CityForm {
 		add(cx, improvement_entry, Some(text));
 		let record = scenario::building(cx.gs, b as i32).clone();
 		if record.happy_all_cities > 0 || record.happy > 0 {
-			let name = entry_name(cx, str_gcon_happy_faces.get());
+			let name = entry_name(cx, str_gcon_happy_faces);
 			pedia_choice(cx, happy_faces_entry, name);
 		}
 		if record.maintenance > 0 {
-			let name = entry_name(cx, str_gcon_maintenance.get());
+			let name = entry_name(cx, str_gcon_maintenance);
 			pedia_choice(cx, maintenance_entry, name);
 		}
 		if record.culture > 0 {
-			let name = entry_name(cx, str_gcon_culture.get());
+			let name = entry_name(cx, str_gcon_culture);
 			pedia_choice(cx, culture_entry, name);
 		}
 		Window::from_pointer(cx, id, &mut pointer_x, &mut pointer_y);
@@ -593,7 +593,7 @@ impl CityForm {
 					cx,
 					popup,
 					&script,
-					str_improvement_scrap.get(),
+					str_improvement_scrap,
 					-1,
 					None,
 					0,
@@ -617,9 +617,9 @@ impl CityForm {
 				let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32);
 				Civilopedia::show_entry(cx, pedia, link, 1);
 			}
-			happy_faces_entry => open_pedia(cx, str_gcon_happy_faces.get()),
-			culture_entry => open_pedia(cx, str_gcon_culture.get()),
-			maintenance_entry => open_pedia(cx, str_gcon_maintenance.get()),
+			happy_faces_entry => open_pedia(cx, str_gcon_happy_faces),
+			culture_entry => open_pedia(cx, str_gcon_culture),
+			maintenance_entry => open_pedia(cx, str_gcon_maintenance),
 			_ => {}
 		}
 	}

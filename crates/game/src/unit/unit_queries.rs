@@ -13,7 +13,7 @@ use crate::state::{GameState, find_unit, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::literal!(pub float_one_sixth: f32 = f32::from_bits(0x3e2a_aaab));
+	pub const float_one_sixth: f32 = f32::from_bits(0x3e2a_aaab);
 }
 
 const no_type: i32 = -1;
@@ -496,7 +496,7 @@ impl Unit {
 		if count == 0 {
 			return 0;
 		}
-		ftol(f64::from(sum) * f64::from(*source_literals::float_one_sixth.get()))
+		ftol(f64::from(sum) * f64::from(source_literals::float_one_sixth))
 	}
 
 	/// The defence bonus of a fortified land unit (the rules'

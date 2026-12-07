@@ -43,9 +43,9 @@ use crate::source_literals::{
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_good_and_civ = b"%s %s (%s)");
-	civ3_base::string!(pub str_three_texts = b"%s %s %s");
-	civ3_base::string!(pub str_two_texts_exclaimed = b"%s %s!");
+	pub const str_good_and_civ: &[u8] = b"%s %s (%s)";
+	pub const str_three_texts: &[u8] = b"%s %s %s";
+	pub const str_two_texts_exclaimed: &[u8] = b"%s %s!";
 }
 use source_literals::*;
 
@@ -900,7 +900,7 @@ impl TradeAdvisor {
 							let tip = label(cx, id, TradeLabel::received_city_tip);
 							let name = cx.gs.cities[city].name;
 							sprintf(
-								str_two_texts.get(),
+								str_two_texts,
 								&[Arg::Text(Some(tip.view())), Arg::Text(Some(name.view()))],
 							)
 						});
@@ -965,7 +965,7 @@ impl TradeAdvisor {
 									let good = scenario::resource(cx.gs, g).name;
 									let name = Player::civ_formal_name(&mut cx.rules(), q);
 									sprintf(
-										str_good_and_civ.get(),
+										str_good_and_civ,
 										&[
 											Arg::Text(Some(tip.view())),
 											Arg::Text(Some(good.view())),
@@ -1040,7 +1040,7 @@ impl TradeAdvisor {
 									let separator = label(cx, id, TradeLabel::location_separator);
 									let name = Player::civ_formal_name(&mut cx.rules(), q);
 									sprintf(
-										str_three_texts.get(),
+										str_three_texts,
 										&[
 											Arg::Text(Some(good.view())),
 											Arg::Text(Some(separator.view())),
@@ -1094,7 +1094,7 @@ impl TradeAdvisor {
 			if pressed {
 				tooltip_hide(cx);
 				let civilopedia = cx.ui.civilopedia.id;
-				Civilopedia::open_entry(cx, civilopedia, str_gcon_trade.get(), 1);
+				Civilopedia::open_entry(cx, civilopedia, str_gcon_trade, 1);
 				return true;
 			}
 			let text = {
@@ -1111,7 +1111,7 @@ impl TradeAdvisor {
 				let separator = label(cx, id, TradeLabel::location_separator);
 				let name = cx.gs.cities[city].name;
 				sprintf(
-					str_four_texts.get(),
+					str_four_texts,
 					&[
 						Arg::Text(Some(tip.view())),
 						Arg::Text(Some(landmass.view())),
@@ -1145,7 +1145,7 @@ impl TradeAdvisor {
 		if over != trade(cx, id).hover[0] {
 			trade_mut(cx, id).hover[0] = over;
 			if over != -1 && feedback_on(cx.es) != 0 {
-				feedback_play(str_mouseoverdoubleclick.get());
+				feedback_play(str_mouseoverdoubleclick);
 			}
 		}
 		if k != -1 && over > 0 && !routed(cx, over) {
@@ -1162,7 +1162,7 @@ impl TradeAdvisor {
 				let tip = label(cx, id, TradeLabel::war_tip);
 				let noun = Player::civ_noun(&mut cx.rules(), over);
 				let text = sprintf(
-					str_two_texts_exclaimed.get(),
+					str_two_texts_exclaimed,
 					&[Arg::Text(Some(tip.view())), Arg::Text(Some(&noun))],
 				);
 				arrow(cx);
@@ -1171,7 +1171,7 @@ impl TradeAdvisor {
 				let tip = label(cx, id, TradeLabel::our_embargo_tip);
 				let noun = Player::civ_noun(&mut cx.rules(), over);
 				let text = sprintf(
-					str_two_texts.get(),
+					str_two_texts,
 					&[Arg::Text(Some(tip.view())), Arg::Text(Some(&noun))],
 				);
 				arrow(cx);
@@ -1180,7 +1180,7 @@ impl TradeAdvisor {
 				let noun = Player::civ_noun(&mut cx.rules(), over);
 				let tip = label(cx, id, TradeLabel::their_embargo_tip);
 				let text = sprintf(
-					str_two_texts.get(),
+					str_two_texts,
 					&[Arg::Text(Some(&noun)), Arg::Text(Some(tip.view()))],
 				);
 				arrow(cx);
@@ -1190,7 +1190,7 @@ impl TradeAdvisor {
 				if pressed {
 					tooltip_hide(cx);
 					let civilopedia = cx.ui.civilopedia.id;
-					Civilopedia::open_entry(cx, civilopedia, str_gcon_trade.get(), 1);
+					Civilopedia::open_entry(cx, civilopedia, str_gcon_trade, 1);
 					return true;
 				}
 				let tip = label(cx, id, TradeLabel::no_route_tip);
@@ -1206,7 +1206,7 @@ impl TradeAdvisor {
 				let separator = label(cx, id, TradeLabel::location_separator);
 				let name = cx.gs.cities[theirs].name;
 				let text = sprintf(
-					str_four_texts.get(),
+					str_four_texts,
 					&[
 						Arg::Text(Some(tip.view())),
 						Arg::Text(Some(landmass.view())),
@@ -1254,7 +1254,7 @@ impl TradeAdvisor {
 				let good = scenario::resource(cx.gs, g).name;
 				let name = Player::civ_formal_name(&mut cx.rules(), other);
 				let text = sprintf(
-					str_good_and_civ.get(),
+					str_good_and_civ,
 					&[
 						Arg::Text(Some(tip.view())),
 						Arg::Text(Some(good.view())),

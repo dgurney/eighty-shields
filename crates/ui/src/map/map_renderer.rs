@@ -2463,7 +2463,7 @@ pub fn toggle_grid(cx: &mut UiCx<'_>) {
 	let on = u32::from(r.grid != 0);
 	civ3_game::prefs::write_int(
 		&mut cx.rules(),
-		civ3_base::literals::source::str_grid_on.get(),
+		civ3_base::literals::source::str_grid_on,
 		on,
 		0,
 	);

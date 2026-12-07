@@ -9,8 +9,8 @@ use crate::state::EngineState;
 use crate::timer::Statics;
 
 mod source_literals {
-	civ3_base::string!(pub str_filewin = b"FILEWIN");
-	civ3_base::string!(pub str_jackal = b"jackal");
+	pub const str_filewin: &[u8] = b"FILEWIN";
+	pub const str_jackal: &[u8] = b"jackal";
 }
 
 /// The scratch surface that the deferred sprites' drawing loads their PCX
@@ -89,8 +89,8 @@ pub fn file_window_title_load(es: &mut EngineState) -> u32 {
 	file_window_title_free(es);
 	if text_open(
 		es,
-		Some(source_literals::str_jackal.get()),
-		Some(source_literals::str_filewin.get()),
+		Some(source_literals::str_jackal),
+		Some(source_literals::str_filewin),
 	) {
 		return 6;
 	}

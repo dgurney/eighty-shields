@@ -265,9 +265,8 @@ impl Unit {
 			}
 			let i = (d as u32) * 4;
 			d = match k {
-				0 => direction_next.get()[(i / 4) as usize],
-				1 => direction_previous.get()
-					[direction_previous.get()[(i / 4) as usize] as u32 as usize],
+				0 => direction_next[(i / 4) as usize],
+				1 => direction_previous[direction_previous[(i / 4) as usize] as u32 as usize],
 				_ => d,
 			};
 			k += 1;

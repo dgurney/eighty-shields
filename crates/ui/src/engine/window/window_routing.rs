@@ -16,7 +16,7 @@ use crate::map::regions::region_map_hide_tip;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_mdebug = b"mdebug");
+	pub const str_mdebug: &[u8] = b"mdebug";
 }
 
 /// A window of flag 0x200 takes no double clicks.
@@ -106,7 +106,7 @@ impl Window {
 	pub fn character(cx: &mut UiCx<'_>, id: WindowId, ch: u8) {
 		let cursor = cx.ui.typed_keys_cursor as usize;
 		cx.ui.typed_keys[cursor] = ch;
-		if key_sequence_differs(cx, source_literals::str_mdebug.get(), 6) == 0 {
+		if key_sequence_differs(cx, source_literals::str_mdebug, 6) == 0 {
 			let debug = cx.ui.debug_window.id;
 			if Window::shown(cx, debug) != 0 {
 				crate::controls::window::window_close(cx, debug);

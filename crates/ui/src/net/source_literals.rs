@@ -1,5 +1,5 @@
 //! Civ3Conquests.exe's literals that several of the network game's files
 //! read.
 
-civ3_base::string!(pub str_mp_diploreject = b"MP_DIPLOREJECT");
-civ3_base::string!(pub str_resynch_save = b"Saves\\resynch.sav");
+pub const str_mp_diploreject: &[u8] = b"MP_DIPLOREJECT";
+pub const str_resynch_save: &[u8] = b"Saves\\resynch.sav";

@@ -26,10 +26,10 @@ use crate::popup::popup_setters::{
 };
 use crate::state::UiCx;
 
-civ3_base::string!(str_font_error = b"FONT_ERROR");
-civ3_base::string!(str_lsans_fot = b"LSANS.fot");
-civ3_base::string!(str_lsans_ttf = b"LSANS.TTF");
-civ3_base::string!(str_lucida_sans = b"Lucida Sans");
+const str_font_error: &[u8] = b"FONT_ERROR";
+const str_lsans_fot: &[u8] = b"LSANS.fot";
+const str_lsans_ttf: &[u8] = b"LSANS.TTF";
+const str_lucida_sans: &[u8] = b"Lucida Sans";
 
 /// The language (text\version.txt's, or the preferences') whose Cancel
 /// keeps its case; OK is always in upper case.
@@ -115,21 +115,21 @@ pub fn fonts_init(cx: &mut UiCx<'_>) {
 	control_set_default_fonts(cx, main, None, None);
 	popup_set_heading_fonts(cx, main, None, None);
 	popup_set_default_fonts(cx, main, None, None, None);
-	let _ = civ3_io::file::remove(str_lsans_fot.get());
+	let _ = civ3_io::file::remove(str_lsans_fot);
 	const smallest: i32 = 6;
 	const largest: i32 = 42;
 	const flags: i32 = 1;
 	let error = cx.ui.font_table.create(
 		cx.es,
-		Some(str_lsans_ttf.get()),
-		str_lucida_sans.get(),
+		Some(str_lsans_ttf),
+		str_lucida_sans,
 		smallest,
 		largest,
 		flags,
 	);
 	if error != 0 {
 		text_param_int(cx.es, 0, error as i32);
-		error_message(cx, str_font_error.get(), error as i32);
+		error_message(cx, str_font_error, error as i32);
 	}
 	cx.es.default_font = font(cx, 16, 0);
 	for (slot, size, style) in sixteen {

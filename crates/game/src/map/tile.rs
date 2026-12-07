@@ -3,7 +3,7 @@
 
 use civ3_base::layout::SavedRange;
 use civ3_base::x86::divide_error;
-use civ3_base::{literal, record_code, saved, vtable};
+use civ3_base::{record_code, saved, vtable};
 use civ3_engine::animation::Animation;
 
 use crate::engine::graphics::animation::UnitArtEffects;
@@ -20,7 +20,7 @@ use crate::source_literals::str_tile;
 use crate::state::{Cx, GameState};
 use crate::tile_effect::TileEffect;
 
-literal!(volcano_shake: [i32; 16] = [0, 0, -11, 11, -15, 16, 6, -12, 6, 11, 0, 2, 16, 22, 11, 8]);
+const volcano_shake: [i32; 16] = [0, 0, -11, 11, -15, 16, 6, -12, 6, 11, 0, 2, 16, 22, 11, 8];
 
 const river_features: u32 = 0x0f00_0000;
 const nowhere: u32 = 0xFFFF_FFFF;
@@ -102,7 +102,7 @@ impl Tile {
 		t.io.vtable = vtable!(tile_dataio_vtable);
 		t.vtable = vtable!(tile_vtable);
 		t.effect = None;
-		t.io.fourcc = record_code(str_tile.get(), true);
+		t.io.fourcc = record_code(str_tile, true);
 	}
 
 	/// The base's fields, the version and the terrain, its calls through the
@@ -242,7 +242,7 @@ impl Tile {
 		}
 		// The shake is the renderer's four corner bits (0 to 15), which only
 		// its volcano's draw writes and the reset clears; no record holds it.
-		let shake = volcano_shake.get()[self.shake as usize];
+		let shake = volcano_shake[self.shake as usize];
 		*x = (*x as u32).wrapping_add(shake as u32) as i32;
 	}
 }

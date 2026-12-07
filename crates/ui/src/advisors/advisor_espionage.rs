@@ -30,14 +30,14 @@ use crate::state::UiCx;
 use crate::windows::Held;
 
 mod source_literals {
-	civ3_base::string!(pub str_art_espionage_background = b"art\\espionage\\x_espionagebkg.pcx");
-	civ3_base::string!(pub str_art_espionage_parts = b"art\\espionage\\x_espionage parts.pcx");
-	civ3_base::string!(pub str_art_espionage_parts2 = b"art\\espionage\\x_espionage parts2.pcx");
-	civ3_base::string!(pub str_espionage_cost = b" (%d %s)");
-	civ3_base::string!(pub str_gcon_espionage_missions = b"GCON_Espionage_Missions");
+	pub const str_art_espionage_background: &[u8] = b"art\\espionage\\x_espionagebkg.pcx";
+	pub const str_art_espionage_parts: &[u8] = b"art\\espionage\\x_espionage parts.pcx";
+	pub const str_art_espionage_parts2: &[u8] = b"art\\espionage\\x_espionage parts2.pcx";
+	pub const str_espionage_cost: &[u8] = b" (%d %s)";
+	pub const str_gcon_espionage_missions: &[u8] = b"GCON_Espionage_Missions";
 	civ3_base::string!(pub str_mouseoverright = b"mouseoverright");
 	civ3_base::string!(pub str_space = b" ");
-	civ3_base::string!(pub str_hyphen = b"-");
+	pub const str_hyphen: &[u8] = b"-";
 }
 use source_literals::*;
 
@@ -336,14 +336,14 @@ impl EspionageState {
 			s.button_sprites,
 			s.intelligence_icons,
 		);
-		read_art(cx, surface, str_art_espionage_background.get());
+		read_art(cx, surface, str_art_espionage_background);
 		let (mut w, mut h) = (0, 0);
 		if let Some(jgl) = surface.jgl_surface {
 			h = cx.es.jgl_state.surfaces[jgl].get_height();
 			w = cx.es.jgl_state.surfaces[jgl].get_width();
 		}
 		copy(cx, surface, background, 0, 0, w, h);
-		read_art(cx, surface, str_art_espionage_parts.get());
+		read_art(cx, surface, str_art_espionage_parts);
 		copy(cx, surface, rows[0], 2, 0, 0x141, 0x30);
 		copy(cx, surface, rows[2], 2, 0x38, 0x141, 0x30);
 		copy(cx, surface, rows[1], 2, 0x150, 0x141, 0x30);
@@ -362,7 +362,7 @@ impl EspionageState {
 		copy(cx, surface, buttons[3], 0x123, 0x11b, 0x18, 0x18);
 		copy(cx, surface, icons[0], 1, 0x79, 0x18, 0x18);
 		copy(cx, surface, icons[1], 1, 0x9e, 0x18, 0x18);
-		read_art(cx, surface, str_art_espionage_parts2.get());
+		read_art(cx, surface, str_art_espionage_parts2);
 		copy(cx, surface, buttons[1], 0, 0, 0x18, 0x18);
 		copy(cx, surface, buttons[2], 0, 0x19, 0x18, 0x18);
 		surface.release_surface(cx.es);
@@ -627,7 +627,7 @@ impl EspionageState {
 		let name = Player::civ_formal_name(&mut cx.rules(), mine);
 		cx.es.temp_str.append(&name);
 		cx.es.temp_str.append(str_space.get());
-		cx.es.temp_str.append(str_hyphen.get());
+		cx.es.temp_str.append(str_hyphen);
 		cx.es.temp_str.append(str_space.get());
 		let words = label(cx, 0xbb4);
 		cx.es.temp_str.append(&words);
@@ -893,7 +893,7 @@ impl EspionageState {
 				cx.es.temp_str.data_mut()[0] = 0;
 				let gold_word = label_or_none(cx, 0x360);
 				let formatted = sprintf(
-					str_espionage_cost.get(),
+					str_espionage_cost,
 					&[Arg::Int(cost as u32), Arg::Text(gold_word.as_deref())],
 				);
 				cx.es.temp_str.assign(&formatted);
@@ -1065,7 +1065,7 @@ impl EspionageState {
 		hover_at(cx, id, x, y);
 		let pedia = cx.ui.civilopedia.id;
 		if over_missions(x, y, x0, y0) {
-			let entry = Civilopedia::find_key(cx, pedia, str_gcon_espionage_missions.get());
+			let entry = Civilopedia::find_key(cx, pedia, str_gcon_espionage_missions);
 			Civilopedia::show_entry(cx, pedia, entry, 1);
 		}
 		let hover = screen(cx, id).hover;

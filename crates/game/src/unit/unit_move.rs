@@ -39,15 +39,15 @@ use crate::unit::unit_spawn::list_text;
 use crate::unit::{TileHolders, Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::string!(pub str_assassin_target = b"*** ASSASSIN TARGET ** : chosen during combat\n");
-	civ3_base::string!(pub str_barbarian_attack = b"BARBARIAN_ATTACK");
-	civ3_base::string!(pub str_colony_barbs = b"COLONY_BARBS");
-	civ3_base::string!(pub str_colony_civ = b"COLONY_CIV");
-	civ3_base::string!(pub str_declare_war = b"DECLARE_WAR");
-	civ3_base::string!(pub str_they_capture_flag = b"THEY_CAPTURE_FLAG");
-	civ3_base::string!(pub str_they_returned_flag = b"THEY_RETURNED_FLAG");
-	civ3_base::string!(pub str_we_capture_flag = b"WE_CAPTURE_FLAG");
-	civ3_base::string!(pub str_we_returned_flag = b"WE_RETURNED_FLAG");
+	pub const str_assassin_target: &[u8] = b"*** ASSASSIN TARGET ** : chosen during combat\n";
+	pub const str_barbarian_attack: &[u8] = b"BARBARIAN_ATTACK";
+	pub const str_colony_barbs: &[u8] = b"COLONY_BARBS";
+	pub const str_colony_civ: &[u8] = b"COLONY_CIV";
+	pub const str_declare_war: &[u8] = b"DECLARE_WAR";
+	pub const str_they_capture_flag: &[u8] = b"THEY_CAPTURE_FLAG";
+	pub const str_they_returned_flag: &[u8] = b"THEY_RETURNED_FLAG";
+	pub const str_we_capture_flag: &[u8] = b"WE_CAPTURE_FLAG";
+	pub const str_we_returned_flag: &[u8] = b"WE_RETURNED_FLAG";
 }
 use source_literals::*;
 
@@ -612,7 +612,7 @@ impl Unit {
 				let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 				cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
 				cx.ui
-					.map_message(cx.gs, cx.es, x, y, str_noalliance_aggression.get(), 0);
+					.map_message(cx.gs, cx.es, x, y, str_noalliance_aggression, 0);
 			}
 			return false;
 		}
@@ -633,7 +633,7 @@ impl Unit {
 		let gender = Player::leader_gender(cx.gs, owner) as u32;
 		let title = leader_title(cx, government, gender as i32).to_vec();
 		text_param(cx.es, 1, &title);
-		popup.text(cx, str_declare_war.get(), -1, None, 0);
+		popup.text(cx, str_declare_war, -1, None, 0);
 		if popup.show(cx) as u32 != 0 {
 			popup.end(cx, PopupEnd::destruct);
 			popup.release(cx);
@@ -764,7 +764,7 @@ impl Unit {
 				text_param(cx.es, 0, &name);
 				let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 				cx.ui
-					.map_message(cx.gs, cx.es, ux, uy, str_barbarian_attack.get(), 0);
+					.map_message(cx.gs, cx.es, ux, uy, str_barbarian_attack, 0);
 				let screen = cx.ui.screen_player();
 				cx.gs.players[screen as u32 as usize].unknown_50[tribe as u32 as usize] = 1;
 			}
@@ -794,7 +794,7 @@ impl Unit {
 		}
 		Unit::choose_stealth_target(cx, unit, player, x, y, true, &mut target);
 		if target.is_some() {
-			civ3_core::process::debug_output(str_assassin_target.get());
+			civ3_core::process::debug_output(str_assassin_target);
 		}
 		if Fighter::fight(cx, unit, direction, target) {
 			return Unit::after_win(cx, unit, x, y, player);
@@ -1428,7 +1428,7 @@ fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
 		if crate::state::player(cx.gs, owner as u32).id == 0 {
 			let name = tribe_name(cx.gs, cx.gs.units[unit].barbarian_tribe);
 			text_param(cx.es, 1, &name);
-			key = str_colony_barbs.get();
+			key = str_colony_barbs;
 		} else {
 			let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			let landmass = tile(cx.gs, ux, uy).get_landmass();
@@ -1456,7 +1456,7 @@ fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
 			}
 			let noun = Player::civ_noun(cx, owner);
 			text_param(cx.es, 1, &noun);
-			key = str_colony_civ.get();
+			key = str_colony_civ;
 		}
 		let flags = popup_flags(cx.gs);
 		form.text(cx, key, none as i32, None, flags);
@@ -1491,12 +1491,12 @@ fn flag_to_capital(cx: &mut Cx<'_>, unit: UnitRef) {
 			let name = Player::leader_name(cx, flag);
 			text_param(cx.es, 0, &name);
 		}
-		show_shared(cx, form, str_we_capture_flag.get());
+		show_shared(cx, form, str_we_capture_flag);
 	} else if flag == cx.ui.screen_player() && cx.gs.scenario.game_setup.capture_any_flag == 0 {
 		let form = Popup::new(cx, PopupKind::shared);
 		let name = Player::leader_name(cx, owner);
 		text_param(cx.es, 0, &name);
-		show_shared(cx, form, str_they_capture_flag.get());
+		show_shared(cx, form, str_they_capture_flag);
 	}
 	flag_home(cx, unit);
 }
@@ -1525,13 +1525,13 @@ fn flag_to_victory_location(cx: &mut Cx<'_>, unit: UnitRef) {
 		if owner == cx.ui.screen_player() {
 			let form = Popup::new(cx, PopupKind::shared);
 			text_param(cx.es, 0, type_name(cx.gs, captive));
-			show_shared(cx, form, str_we_returned_flag.get());
+			show_shared(cx, form, str_we_returned_flag);
 		} else if flag_player(cx.gs, unit) == cx.ui.screen_player() {
 			let form = Popup::new(cx, PopupKind::shared);
 			let name = Player::leader_name(cx, owner);
 			text_param(cx.es, 0, &name);
 			text_param(cx.es, 1, type_name(cx.gs, captive));
-			show_shared(cx, form, str_they_returned_flag.get());
+			show_shared(cx, form, str_they_returned_flag);
 		}
 		flag_home(cx, unit);
 		break;

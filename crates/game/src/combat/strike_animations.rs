@@ -19,8 +19,8 @@ use crate::tile_effect::TileEffect;
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::string!(pub str_sam_animation = b"Art\\Animations\\SAM\\SAM.ini");
-	civ3_base::string!(pub str_sdi_animation = b"Art\\Animations\\SDI\\SDI.ini");
+	pub const str_sam_animation: &[u8] = b"Art\\Animations\\SAM\\SAM.ini";
+	pub const str_sdi_animation: &[u8] = b"Art\\Animations\\SDI\\SDI.ini";
 }
 
 use source_literals::*;
@@ -389,7 +389,7 @@ impl Unit {
 		} else {
 			UnitArt::load_animation(
 				cx,
-				str_sdi_animation.get(),
+				str_sdi_animation,
 				AnimationAt::engine(effect),
 				0,
 				!0,
@@ -929,7 +929,7 @@ impl Unit {
 		let from_y = map.wrap_y(y - 2 * offset_b);
 		UnitArt::load_animation(
 			cx,
-			str_sam_animation.get(),
+			str_sam_animation,
 			AnimationAt::engine(effect),
 			0,
 			!0,

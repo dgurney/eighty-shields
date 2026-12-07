@@ -43,7 +43,7 @@ impl UnitArtSteps for UnitArt {
 		animations: &[AnimationAt],
 	) {
 		let seconds = f64::from(f32::from_bits(seconds_bits));
-		let half = f64::from(*float_half.get());
+		let half = f64::from(float_half);
 		// fcom sets C0|C3 for <= or unordered (NaN), keeping the incoming
 		// bits.
 		let art = &mut cx.es.unit_art;

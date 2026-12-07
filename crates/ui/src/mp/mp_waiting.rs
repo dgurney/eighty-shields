@@ -98,7 +98,7 @@ impl MpWaiting {
 			line.assign_truncated(&text);
 		}
 		// Cut to its width, a character at a time, with "..." after it.
-		let ellipsis = civ3_base::literals::source::str_ellipsis.get();
+		let ellipsis = civ3_base::literals::source::str_ellipsis;
 		if text_width(cx, id, line.view()) > MpWaiting::line_width {
 			let mut room = MpWaiting::line_width - text_width(cx, id, ellipsis);
 			while text_width(cx, id, line.view()) > room {

@@ -27,10 +27,10 @@ use crate::source_literals::str_bad_city_name;
 use crate::state::UiCx;
 
 mod source_literals {
-	civ3_base::string!(pub str_disband = b"DISBAND");
-	civ3_base::string!(pub str_disband_noncom = b"DISBAND_NONCOM");
-	civ3_base::string!(pub str_sacrifice = b"SACRIFICE");
-	civ3_base::string!(pub str_upgrade = b"UPGRADE");
+	pub const str_disband: &[u8] = b"DISBAND";
+	pub const str_disband_noncom: &[u8] = b"DISBAND_NONCOM";
+	pub const str_sacrifice: &[u8] = b"SACRIFICE";
+	pub const str_upgrade: &[u8] = b"UPGRADE";
 }
 
 const none: u32 = 0xffff_ffff;
@@ -111,15 +111,15 @@ impl MainScreen {
 			let bombard = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_strength > 0;
 			let key = if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0
 			{
-				source_literals::str_disband.get()
+				source_literals::str_disband
 			} else if bombard && !has(cx.gs, 3) {
-				source_literals::str_disband.get()
+				source_literals::str_disband
 			} else if has(cx.gs, 0x10) {
-				source_literals::str_disband.get()
+				source_literals::str_disband
 			} else if bombard && has(cx.gs, 3) {
-				source_literals::str_disband.get()
+				source_literals::str_disband
 			} else {
-				source_literals::str_disband_noncom.get()
+				source_literals::str_disband_noncom
 			};
 			set_text(cx, popup, key);
 			u8::from(Popup::show(cx, popup, 0, None) as u32 == 0)
@@ -138,7 +138,7 @@ impl MainScreen {
 			text_param_string(cx.es, 0, &name, none as i32, none as i32);
 			let culture = Unit::sacrifice_culture(cx.gs, u);
 			text_param_int(cx.es, 1, culture);
-			set_text(cx, popup, source_literals::str_sacrifice.get());
+			set_text(cx, popup, source_literals::str_sacrifice);
 			let chosen = Popup::show(cx, popup, 0, None) as u32 == 0;
 			play_sound_effect(&mut cx.rules(), if chosen { 0x33 } else { 0x32 });
 			u8::from(chosen)
@@ -159,7 +159,7 @@ impl MainScreen {
 			text_param_string(cx.es, 1, &to_name, none as i32, none as i32);
 			let cost = Unit::upgrade_cost(cx.gs, u);
 			text_param_int(cx.es, 0, cost);
-			set_text(cx, popup, source_literals::str_upgrade.get());
+			set_text(cx, popup, source_literals::str_upgrade);
 			u8::from(Popup::show(cx, popup, 0, None) as u32 != 1)
 		})
 	}
@@ -201,7 +201,7 @@ impl MainScreen {
 							cx,
 							form,
 							&script,
-							literals::str_newcity.get(),
+							literals::str_newcity,
 							0x17,
 							Some(offered.view()),
 							0x44,
@@ -226,7 +226,7 @@ impl MainScreen {
 					if ok {
 						return false;
 					}
-					set_text(cx, popup, str_bad_city_name.get());
+					set_text(cx, popup, str_bad_city_name);
 					Popup::show(cx, popup, 0, None);
 				}
 			});
@@ -248,7 +248,7 @@ impl MainScreen {
 			i32::from(cx.gs.cities[city].x),
 			i32::from(cx.gs.cities[city].y),
 		);
-		MainScreen::map_message(cx, main, x, y, literals::str_settlement_founded.get(), 1);
+		MainScreen::map_message(cx, main, x, y, literals::str_settlement_founded, 1);
 		City::zoom_to(&mut cx.rules(), city, 0);
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),

@@ -27,7 +27,7 @@ use civ3_base::literals::source as literals;
 civ3_base::string!(str_advice_deal_accept = b"DIPLOADVICETRADE_DEAL_ACCEPT");
 civ3_base::string!(str_advice_deal_neutral_reject = b"DIPLOADVICETRADE_DEAL_NEUTRALREJECT");
 civ3_base::string!(str_advice_deal_strong_reject = b"DIPLOADVICETRADE_DEAL_STRONGREJECT");
-civ3_base::string!(str_advice_deal_total_reject = b"DIPLOADVICETRADE_DEAL_TOTALREJECT");
+const str_advice_deal_total_reject: &[u8] = b"DIPLOADVICETRADE_DEAL_TOTALREJECT";
 civ3_base::string!(str_advice_deal_weak_reject = b"DIPLOADVICETRADE_DEAL_WEAKREJECT");
 
 /// The AI's answer to the offers on the table (Player::consider_trade's
@@ -81,8 +81,7 @@ impl DiplomacyForm {
 		let me = cx.ui.screen_player();
 		let other = form(cx, id).other;
 		let script =
-			Scenario::resolve(&mut cx.rules(), ui_literals::str_diplomacy_file.get(), true)
-				.to_vec();
+			Scenario::resolve(&mut cx.rules(), ui_literals::str_diplomacy_file, true).to_vec();
 		if text_open(cx.es, Some(&script), Some(section.view())) {
 			return;
 		}
@@ -307,7 +306,7 @@ impl DiplomacyForm {
 					&mut value_at,
 				);
 			}
-			None => advisor_say_skipping(cx, str_advice_deal_total_reject.get(), into),
+			None => advisor_say_skipping(cx, str_advice_deal_total_reject, into),
 		}
 		let f = form_mut(cx, id);
 		f.advice_stays = 1;

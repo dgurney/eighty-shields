@@ -3,7 +3,6 @@
 //! techs, and the barbarians' uprising at an era's second player.
 
 use civ3_base::literals::source::str_writing;
-use civ3_base::string;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::snippets::{text_param_link, text_param_string};
@@ -31,12 +30,12 @@ use crate::trade_net::TradeNet;
 use crate::unit::UnitRef;
 use civ3_engine::unit_art::UnitArt;
 
-string!(str_achieved = b"ACHIEVED_");
-string!(str_newscileader = b"NEWSCILEADER");
-string!(str_summary_barbarian_explosion_city = b"SUMMARY_BARBARIAN_EXPLOSION_CITY");
-string!(str_summary_reveal_map = b"SUMMARY_REVEAL_MAP");
-string!(str_summary_wonder_obsolete = b"SUMMARY_WONDER_OBSOLETE");
-string!(str_tech_free = b"TECH_FREE");
+const str_achieved: &[u8] = b"ACHIEVED_";
+const str_newscileader: &[u8] = b"NEWSCILEADER";
+const str_summary_barbarian_explosion_city: &[u8] = b"SUMMARY_BARBARIAN_EXPLOSION_CITY";
+const str_summary_reveal_map: &[u8] = b"SUMMARY_REVEAL_MAP";
+const str_summary_wonder_obsolete: &[u8] = b"SUMMARY_WONDER_OBSOLETE";
+const str_tech_free: &[u8] = b"TECH_FREE";
 
 const none: u32 = 0xFFFF_FFFF;
 // TECH flags: the contact's offer of the diplomats' screen (WRITING), two
@@ -489,7 +488,7 @@ impl Player {
 		};
 		let name = cx.gs.cities[city].name.view().to_vec();
 		text_param(cx.es, 0, &name);
-		summary(cx, str_summary_barbarian_explosion_city.get());
+		summary(cx, str_summary_barbarian_explosion_city);
 	}
 }
 
@@ -558,7 +557,7 @@ fn unlock_technology(
 		} else {
 			0
 		};
-		popup.text(cx, str_tech_free.get(), none as i32, None, flag);
+		popup.text(cx, str_tech_free, none as i32, None, flag);
 		cx.ui.tech_picture(cx.gs, cx.es, t, picture);
 		popup.sprite_picture(cx, picture, t);
 		popup.show(cx);
@@ -646,8 +645,7 @@ fn unlock_technology(
 						let name = unit_name(cx.gs, u);
 						text_param(cx.es, 0, &name);
 						let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-						cx.ui
-							.map_message(cx.gs, cx.es, ux, uy, str_newscileader.get(), 0);
+						cx.ui.map_message(cx.gs, cx.es, ux, uy, str_newscileader, 0);
 					}
 					let unit = &cx.gs.units[u];
 					let (owner, ux, uy) = (unit.owner as u8, unit.x as i16, unit.y as i16);
@@ -723,7 +721,7 @@ fn unlock_technology(
 			text_param(cx.es, 0, &tech_name);
 			let name = scenario::building(cx.gs, building).name.view().to_vec();
 			text_param(cx.es, 1, &name);
-			summary(cx, str_summary_wonder_obsolete.get());
+			summary(cx, str_summary_wonder_obsolete);
 		}
 		if scenario::tech(cx.gs, t).flags & tech_writing != 0 {
 			let screen = cx.ui.screen_player();
@@ -735,7 +733,7 @@ fn unlock_technology(
 						deferred_owner.deferred_args[k - 1] = none as i32;
 					}
 				} else {
-					popup.text(cx, str_writing.get(), -1, None, 0);
+					popup.text(cx, str_writing, -1, None, 0);
 					if popup.show(cx) == 0 {
 						cx.ui.open_espionage(cx.gs, cx.es, none as i32);
 					}
@@ -748,12 +746,12 @@ fn unlock_technology(
 		if told(cx) {
 			let name = scenario::tech(cx.gs, t).name.view().to_vec();
 			text_param(cx.es, 0, &name);
-			summary(cx, str_summary_reveal_map.get());
+			summary(cx, str_summary_reveal_map);
 		}
 	}
 	if !is_multiplayer(cx.gs) && !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 && told(cx) {
 		cx.es.temp_str.data_mut()[0] = 0;
-		cx.es.temp_append(str_achieved.get());
+		cx.es.temp_append(str_achieved);
 		let entry = scenario::tech(cx.gs, t).civilopedia.view().to_vec();
 		cx.es.temp_append(&entry);
 		let text = cx.es.temp_str.view().to_vec();

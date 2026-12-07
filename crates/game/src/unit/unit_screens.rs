@@ -16,9 +16,9 @@ use crate::state::{Cx, find_unit, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
-	civ3_base::string!(pub str_already_moved = b"ALREADYMOVED");
-	civ3_base::string!(pub str_confirm_cancel_terraform = b"CONFIRMCANCELTERRAFORM");
-	civ3_base::string!(pub str_unit_icon = b"UNITICON_");
+	pub const str_already_moved: &[u8] = b"ALREADYMOVED";
+	pub const str_confirm_cancel_terraform: &[u8] = b"CONFIRMCANCELTERRAFORM";
+	pub const str_unit_icon: &[u8] = b"UNITICON_";
 }
 use source_literals::*;
 
@@ -70,8 +70,7 @@ fn has_moves(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 	if left <= 0 {
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
-		cx.ui
-			.map_message(cx.gs, cx.es, x, y, str_already_moved.get(), 0);
+		cx.ui.map_message(cx.gs, cx.es, x, y, str_already_moved, 0);
 		return false;
 	}
 	true
@@ -99,7 +98,7 @@ impl Unit {
 			text_param_string(cx.es, 0, order.view(), none as i32, none as i32);
 			let turns = Unit::job_turns_left(cx, unit, job);
 			text_param_int(cx.es, 0, turns);
-			popup.text(cx, str_confirm_cancel_terraform.get(), none as i32, None, 0);
+			popup.text(cx, str_confirm_cancel_terraform, none as i32, None, 0);
 			let choice = popup.show(cx) as u32;
 			popup.end(cx, PopupEnd::destroy);
 			popup.release(cx);
@@ -148,15 +147,15 @@ impl Unit {
 /// without the era, else the type's own icon.
 pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 {
 	let mut name = FixedString::<260>::new();
-	let file = Scenario::resolve(cx, str_pedia_icons.get(), true).to_vec();
+	let file = Scenario::resolve(cx, str_pedia_icons, true).to_vec();
 	let t = scenario::unit_type(cx.gs, r#type);
 	let entry = t.civilopedia_entry;
 	let icon = t.icon;
 	let start = |name: &mut FixedString<260>| {
-		name.assign(str_unit_icon.get());
+		name.assign(str_unit_icon);
 		name.append(entry.view());
 		if flags & scientific_icon != 0 {
-			name.append(str_unit_icon_scientific.get());
+			name.append(str_unit_icon_scientific);
 		}
 	};
 	// Its entry's number: the line after the entry's.
@@ -165,7 +164,7 @@ pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 
 		text_read_number(cx.es) as i32
 	};
 	start(&mut name);
-	name.append(str_pedia_separator.get());
+	name.append(str_pedia_separator);
 	let era = crate::state::player(cx.gs, player as u32).era;
 	name.append(
 		scenario::record(&cx.gs.scenario.eras, era)

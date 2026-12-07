@@ -22,7 +22,8 @@ use crate::state::{Cx, GameState, find_unit, player, player_mut, scenario};
 use crate::unit::Unit;
 
 mod source_literals {
-	civ3_base::string!(pub str_tech_traded = b"Tech traded!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+	pub const str_tech_traded: &[u8] =
+		b"Tech traded!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n";
 }
 
 // The contact's bit of units of the other's that it has seen come into its
@@ -1251,7 +1252,7 @@ impl Player {
 				if tech == -1 {
 					return;
 				}
-				civ3_core::process::debug_output(source_literals::str_tech_traded.get());
+				civ3_core::process::debug_output(source_literals::str_tech_traded);
 				if is_multiplayer(cx.gs) {
 					traded = false;
 					if is_multiplayer_host(cx.gs) {

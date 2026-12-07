@@ -194,7 +194,7 @@ impl City {
 		let nationals = count_if(gs, city, |z| z.race == race);
 		let all = count_if(gs, city, |_| true);
 		if all <= 0 {
-			return f64::from(*float_1.get());
+			return f64::from(float_1);
 		}
 		f64::from(nationals) / f64::from(all)
 	}

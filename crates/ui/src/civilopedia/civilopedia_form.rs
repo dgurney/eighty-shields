@@ -22,7 +22,7 @@ use crate::popup::GamePopup;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-civ3_base::literal!(civilopedia_kind_backgrounds: [i32; 17] = [0, 4, 4, 4, 6, 7, 1, 5, 3, 2, 7, 7, 0, 0, 0, 0, 0]);
+const civilopedia_kind_backgrounds: [i32; 17] = [0, 4, 4, 4, 6, 7, 1, 5, 3, 2, 7, 7, 0, 0, 0, 0, 0];
 
 // The labels the form draws.
 /// "CIVILOPEDIA"
@@ -194,7 +194,7 @@ impl Civilopedia {
 		if pedia.current != -1 {
 			let e = pedia.entry(pedia.current).entry();
 			if e.shown_more == 0 {
-				look = civilopedia_kind_backgrounds.get()[e.kind as u32 as usize];
+				look = civilopedia_kind_backgrounds[e.kind as u32 as usize];
 			}
 		}
 		let background = pedia.backgrounds[look as u32 as usize].0;

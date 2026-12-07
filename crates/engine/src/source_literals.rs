@@ -1,5 +1,5 @@
 //! Civ3Conquests.exe literals used by multiple source files.
 
-civ3_base::string!(pub pcx_magic = b"monkey sweats on a tuesday");
-civ3_base::string!(pub str_txt = b".txt");
-civ3_base::string!(pub str_warning = b"WARNING!");
+pub const pcx_magic: &[u8] = b"monkey sweats on a tuesday";
+pub const str_txt: &[u8] = b".txt";
+pub const str_warning: &[u8] = b"WARNING!";

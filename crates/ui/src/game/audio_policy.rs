@@ -15,7 +15,7 @@ use civ3_game::state::PopupChoicesHook;
 use crate::engine::window_state::SystemHook;
 use crate::state::UiCx;
 
-civ3_base::string!(credits_music_filename = b"sounds\\Credit Music mix.mp3");
+const credits_music_filename: &[u8] = b"sounds\\Credit Music mix.mp3";
 civ3_base::string!(str_menu_music_filename_text = b"Sounds\\menu\\menu1.mp3");
 
 /// The menu's music (`menu_music_filename`, 0x0072b1ac): an original
@@ -62,7 +62,7 @@ pub fn sound_set_up(cx: &mut UiCx<'_>, system: &mut u16) -> u32 {
 	let menu_music = cx.gs.menu_music;
 	SoundProxy::wave_open(cx.es, menu_music, Some(&menu), 0x506);
 	SoundDevice::mixer_add(cx.es, wave, 0, Some(menu_music));
-	let credits = Scenario::resolve(&mut cx.rules(), credits_music_filename.get(), true).to_vec();
+	let credits = Scenario::resolve(&mut cx.rules(), credits_music_filename, true).to_vec();
 	let credits_music = cx.gs.credits_music;
 	SoundProxy::wave_open(cx.es, credits_music, Some(&credits), 0x506);
 	SoundDevice::mixer_add(cx.es, wave, 0, Some(credits_music));

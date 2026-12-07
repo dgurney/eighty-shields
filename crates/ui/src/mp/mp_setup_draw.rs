@@ -115,7 +115,7 @@ fn fill(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32, colour:
 /// wider.
 fn fit(cx: &mut UiCx<'_>, id: WindowId, room: i32) {
 	let fits = |cx: &mut UiCx<'_>| {
-		let left = room - text_width(cx, id, str_ellipsis.get());
+		let left = room - text_width(cx, id, str_ellipsis);
 		let t = text(cx, id);
 		text_width(cx, id, &t) <= left
 	};
@@ -132,7 +132,7 @@ fn fit(cx: &mut UiCx<'_>, id: WindowId, room: i32) {
 			}
 		}
 	}
-	append(cx, id, str_ellipsis.get());
+	append(cx, id, str_ellipsis);
 }
 
 /// Whether this machine's record is found, by the screen player where the
@@ -402,7 +402,7 @@ impl MpSession {
 		};
 		let global = cx.ui.mp_session.id;
 		for k in 0..18 {
-			let rule = mp_setup_rules.get()[k as usize] as u32;
+			let rule = mp_setup_rules[k as usize] as u32;
 			let row = k % 9 - session(cx, id).rules_scroll;
 			let mut editable = if victory_default != 0 {
 				rules_default != 0 || rule & 0x1001f != 0

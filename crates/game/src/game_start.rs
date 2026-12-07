@@ -14,7 +14,6 @@ use civ3_base::literals::source::{
 	str_comma_space, str_ellipsis, str_link_close, str_link_equals, str_link_open, str_space,
 	str_start_loc_error,
 };
-use civ3_base::string;
 use civ3_base::text::until_nul;
 use civ3_base::x86::{bit, divide_error};
 use civ3_engine::graphics::snippets::text_param_string;
@@ -38,12 +37,12 @@ use crate::save::save::remove_autosaves;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, scenario};
 
-string!(str_dawn_of_man = b"DAWN_OF_MAN");
-string!(str_dawn_of_man_bare = b"DAWN_OF_MAN_BARE");
-string!(str_dawn_of_man_no_bonus = b"DAWN_OF_MAN_NO_BONUS");
-string!(str_dawn_of_man_no_techs = b"DAWN_OF_MAN_NO_TECHS");
-string!(str_dawn_of_scenario = b"DAWN_OF_SCENARIO");
-string!(str_gcon_strengths = b"GCON_Strengths");
+const str_dawn_of_man: &[u8] = b"DAWN_OF_MAN";
+const str_dawn_of_man_bare: &[u8] = b"DAWN_OF_MAN_BARE";
+const str_dawn_of_man_no_bonus: &[u8] = b"DAWN_OF_MAN_NO_BONUS";
+const str_dawn_of_man_no_techs: &[u8] = b"DAWN_OF_MAN_NO_TECHS";
+const str_dawn_of_scenario: &[u8] = b"DAWN_OF_SCENARIO";
+const str_gcon_strengths: &[u8] = b"GCON_Strengths";
 
 // The save format a new game is written in (0x00593f00).
 const current_save_major: i32 = 0x18;
@@ -165,7 +164,7 @@ fn log_player(cx: &mut Cx<'_>, i: i32) {
 	let number = i.to_string();
 	cx.es.temp_str.append(str_space.get());
 	cx.es.temp_str.append(number.as_bytes());
-	cx.es.temp_str.append(str_ellipsis.get());
+	cx.es.temp_str.append(str_ellipsis);
 	let text = cx.es.temp_str.view().to_vec();
 	log_progress(cx, 1, &text);
 }
@@ -175,7 +174,7 @@ fn start(cx: &mut Cx<'_>, i: i32, civ: i32) {
 }
 
 fn error(cx: &mut Cx<'_>) {
-	cx.ui.error(cx.gs, cx.es, str_start_loc_error.get(), 1);
+	cx.ui.error(cx.gs, cx.es, str_start_loc_error, 1);
 }
 
 /// A civilization by a draw of the C runtime's rand: the offset of the
@@ -834,7 +833,7 @@ fn separate(cx: &mut Cx<'_>, left: i32) {
 		cx.es.temp_append(&and);
 		cx.es.temp_append(str_space.get());
 	} else if left != 0 {
-		cx.es.temp_append(str_comma_space.get());
+		cx.es.temp_append(str_comma_space);
 	}
 }
 
@@ -899,12 +898,12 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		if !has_trait(cx.gs, r#trait) {
 			continue;
 		}
-		cx.es.temp_append(str_link_open.get());
+		cx.es.temp_append(str_link_open);
 		any_trait = true;
 		Flavors::append_trait_name(cx, r#trait);
-		cx.es.temp_append(str_link_equals.get());
-		cx.es.temp_append(str_gcon_strengths.get());
-		cx.es.temp_append(str_link_close.get());
+		cx.es.temp_append(str_link_equals);
+		cx.es.temp_append(str_gcon_strengths);
+		cx.es.temp_append(str_link_close);
 		traits -= 1;
 		separate(cx, traits);
 	}
@@ -975,14 +974,14 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		if tech == -1 {
 			continue;
 		}
-		cx.es.temp_append(str_link_open.get());
+		cx.es.temp_append(str_link_open);
 		any_tech = true;
 		let name = scenario::tech(cx.gs, tech).name.view().to_vec();
 		cx.es.temp_append(&name);
-		cx.es.temp_append(str_link_equals.get());
+		cx.es.temp_append(str_link_equals);
 		write_decimal(&mut digits, cx.ui.civilopedia_link(tech, 6));
 		cx.es.temp_append(until_nul(&digits));
-		cx.es.temp_append(str_link_close.get());
+		cx.es.temp_append(str_link_close);
 		listed -= 1;
 		separate(cx, listed);
 	}
@@ -999,17 +998,17 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 			.get_noun(cx.es)
 			.to_vec();
 		param(cx, param_researcher, &noun);
-		str_dawn_of_scenario.get()
+		str_dawn_of_scenario
 	} else if !any_tech {
 		if any_trait {
-			str_dawn_of_man_no_techs.get()
+			str_dawn_of_man_no_techs
 		} else {
-			str_dawn_of_man_bare.get()
+			str_dawn_of_man_bare
 		}
 	} else if any_trait {
-		str_dawn_of_man.get()
+		str_dawn_of_man
 	} else {
-		str_dawn_of_man_no_bonus.get()
+		str_dawn_of_man_no_bonus
 	};
 	let flags = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
 	popup.text(cx, key, none as i32, None, flags);
