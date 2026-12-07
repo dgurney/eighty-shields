@@ -2,8 +2,8 @@
 
 ## Goal
 
-Run Civilization III Complete (Conquests 1.22, GOG release) natively on Linux,
-macOS, Windows, iPadOS, and iOS with a modern platform layer (arbitrary
+Run Civilization III Complete (Conquests 1.22) natively on Linux, macOS,
+Windows, iPadOS, and iOS with a modern platform layer (arbitrary
 resolutions, live resizing, HiDPI scaling, Vulkan/Metal presentation, ENet
 multiplayer, and a software audio engine).
 

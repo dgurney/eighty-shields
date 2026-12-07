@@ -1,7 +1,7 @@
 # Civilization III remaster
 
 A native Rust remaster of **Sid Meier's Civilization III Complete**
-(Conquests 1.22, GOG's release) for Linux, macOS, Windows, iPadOS, and iOS,
+(Conquests 1.22) for Linux, macOS, Windows, iPadOS, and iOS,
 with a modern platform layer: any resolution, live window resizing, HiDPI
 scaling, Vulkan/Metal presentation, uncapped or vsynced frame rates,
 cross-platform LAN/Direct IP multiplayer, and a new audio engine.
@@ -28,8 +28,8 @@ install.
 
 ## Game files
 
-Playing requires GOG's Conquests 1.22 release (`docs/re/install.md`). Point
-`CIV3_DIR` at an existing install, or extract GOG's offline installer with
+Playing requires an install of Conquests 1.22. Point `CIV3_DIR` at it, or
+extract GOG's offline installer with
 [innoextract](https://constexpr.org/innoextract/) 1.9+:
 
 ```sh
