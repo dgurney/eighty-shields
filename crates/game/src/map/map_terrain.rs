@@ -6,7 +6,6 @@
 //! Each step seeds a random generator of its own from the map's seed (and a
 //! tile's index or a region's) and draws from it in the original's order.
 
-use civ3_base::crt::fileops::access;
 use civ3_base::x86::checked_div;
 
 use crate::map::map::neighbor_offset;
@@ -170,7 +169,7 @@ fn unpack_jaimo_through(temp: &mut TempFile) {
 	if civ3_core::timer::local_time().year + 1900 < 2003 {
 		return;
 	}
-	if access(str_jaimo_zip.get(), 4) != -1 {
+	if civ3_io::file::attributes(str_jaimo_zip.get()).is_ok() {
 		return;
 	}
 	temp.name.data_mut()[0] = 0;

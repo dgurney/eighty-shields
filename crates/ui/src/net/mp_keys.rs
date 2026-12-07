@@ -4,7 +4,6 @@
 //! issued, the turn's end sent to the host, and the network game's own
 //! keys (the chat, the pause, the save and the run of the orders).
 
-use civ3_base::crt::strings::{to_lower, to_upper};
 use civ3_base::literals::source as literals;
 use civ3_base::string;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
@@ -160,13 +159,17 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 	}
 	let ctrl = key as u32 & ctrl_bit != 0;
 	let shift = key as u32 & shift_bit != 0;
-	let mut character = to_upper(if (b'A' as i32..=b'Z' as i32).contains(&vk) {
+	let mut character = if (b'A' as i32..=b'Z' as i32).contains(&vk) {
 		vk
 	} else {
 		ch
-	} as u32) as i32;
-	if !shift {
-		character = to_lower(character as u32) as i32;
+	};
+	if let Ok(b) = u8::try_from(character) {
+		character = i32::from(if shift {
+			b.to_ascii_uppercase()
+		} else {
+			b.to_ascii_lowercase()
+		});
 	}
 	let menu = cx.ui.right_click_menu.id;
 	if shift_down(cx) && cx.ui.windows.part::<RightClickMenu>(menu).scroll.split != 0 {

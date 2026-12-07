@@ -140,10 +140,12 @@ fn make(
 	s.height = height as i32;
 	s.bits = bits;
 	s.bytes = bytes as i32;
-	let Some(mut pixels) = crate::crt::malloc(bytes) else {
+	let mut pixels = Vec::new();
+	if pixels.try_reserve_exact(bytes as usize).is_err() {
 		s.pixels = None;
 		return out_of_memory;
-	};
+	}
+	pixels.resize(bytes as usize, 0);
 	if let Some(from) = from {
 		// As much as the caller's pixels hold: the original copies on past
 		// them.
@@ -253,21 +255,17 @@ impl Sprite {
 	pub fn release_pixels(jgl: &mut JglState, sprite: SpriteRef) -> u32 {
 		let s = live(jgl, sprite);
 		let mut freed = 0;
-		if let Some(pixels) = s.pixels.take() {
+		if s.pixels.take().is_some() {
 			freed = (s.height as u32) * (s.width as u32);
-			crate::crt::free(Some(pixels));
 		}
-		let mut result = 0;
-		if let Some(runs) = s.runs.take() {
-			result = crate::crt::free(Some(runs));
-		}
+		s.runs = None;
 		s.pitch = 0;
 		s.width = 0;
 		s.height = 0;
 		s.flags = 0;
 		s.bytes = 0;
 		jgl.sprite_pixels -= freed;
-		result
+		0
 	}
 
 	/// Slot 0x0c's body (0x10009eb0): `from`'s metadata and pixels copied
@@ -283,7 +281,7 @@ impl Sprite {
 			.get(from.expect("a sprite copied from is given"))
 			.expect("a sprite copied from is live");
 		let bytes = from.bytes as u32;
-		let mut pixels = crate::crt::malloc(bytes).expect("a copied sprite's pixels are allocated");
+		let mut pixels = vec![0u8; bytes as usize];
 		if bytes != 0 {
 			let Some(SpritePixels::Heap(source)) = &from.pixels else {
 				panic!("a sprite copied from has its own pixels");
@@ -347,7 +345,7 @@ impl Sprite {
 	) -> Option<SpriteRef> {
 		Self::destruct(jgl, sprite, holder);
 		if flags & 1 != 0 {
-			crate::crt::operator_delete(jgl.sprites.remove(sprite));
+			jgl.sprites.remove(sprite);
 		}
 		Some(sprite)
 	}

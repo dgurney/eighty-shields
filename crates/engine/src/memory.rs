@@ -5,9 +5,9 @@
 //! realloc and free, and in the arena's allocation the message it shows
 //! before it ends the process.
 
-use civ3_base::crt::host::exit;
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::text::cstr;
+use civ3_core::lifetime::exit;
 use civ3_window::dialog::{self, Buttons, Icon};
 
 use crate::arena::{Arena, ArenaAt, ArenaRef, Block};

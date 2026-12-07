@@ -12,7 +12,6 @@
 //! A browser is a field of the file window that holds it, so its functions
 //! take that window.
 
-use civ3_base::crt::fileops::access;
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::source::str_dot;
 use civ3_base::{FixedString, text::cstr};
@@ -448,7 +447,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 	if kind != 2 {
 		let dot = last_dot(&checked);
 		let mut folder = false;
-		if access(&checked, 0) == 0
+		if civ3_io::file::attributes(civ3_base::text::until_nul(&checked)).is_ok()
 			&& let Some(entry) = find(&checked)
 			&& entry.directory
 		{

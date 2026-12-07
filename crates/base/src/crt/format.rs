@@ -1,10 +1,10 @@
 //! MSVC 6's printf engine (_output, 0x0064f8f6), for every format the game
 //! writes: its `__lookuptable` state machine, its flags and sizes (`h`,
-//! `l`, `w`, `I64`), `%s %S %c %C %Z %d %i %u %o %x %X %p %n %e %E %f %g
-//! %G`, and its floating-point text (_cfltcvt 0x0064e1da, _fltout2
-//! 0x00654561, _fptostr 0x006544ea): the exact decimal digits rounded half
-//! up at 17 significant digits, then to the conversion's, three-digit
-//! exponents, an unsigned zero and `1#INF`, `1#QNAN`, `1#IND`, `1#SNAN`.
+//! `l`, `w`, `I64`), `%s %S %c %C %d %i %u %o %x %X %p %e %E %f %g %G`,
+//! and its floating-point text (_cfltcvt 0x0064e1da, _fltout2 0x00654561,
+//! _fptostr 0x006544ea): the exact decimal digits rounded half up at 17
+//! significant digits, then to the conversion's, three-digit exponents, an
+//! unsigned zero and `1#INF`, `1#QNAN`, `1#IND`, `1#SNAN`.
 //!
 //! The arguments are a list of `Arg`, which the engine takes 32-bit word by
 //! word as the original's varargs: a double is two words (low half first),
@@ -13,10 +13,7 @@
 //! read as a number reads 0, since pointers have no original 32-bit
 //! address here.
 
-use std::cell::Cell;
-
-use super::streams::{CrtFile, put_byte};
-use super::strings::{_ctype, is_decimal_digit, lower_ascii};
+use super::strings::is_decimal_digit;
 
 crate::literal!(
 	/// The parser's classes of the characters from ' ' to 'x' (low
@@ -38,15 +35,6 @@ crate::string!(pub str_inf = b"1#INF");
 crate::string!(pub str_ind = b"1#IND");
 crate::string!(pub str_snan = b"1#SNAN");
 
-/// An ANSI_STRING or UNICODE_STRING for `%Z`: its length in bytes, its
-/// capacity, and its buffer.
-#[derive(Clone, Copy, Debug)]
-pub struct Counted<'a> {
-	pub length: u16,
-	pub maximum: u16,
-	pub buffer: Option<&'a [u8]>,
-}
-
 /// An argument of a format, as the caller passes it.
 #[derive(Clone, Copy, Debug)]
 pub enum Arg<'a> {
@@ -58,10 +46,6 @@ pub enum Arg<'a> {
 	Text(Option<&'a [u8]>),
 	/// A `wchar_t*` (None for null).
 	Wide(Option<&'a [u16]>),
-	/// An ANSI_STRING* or UNICODE_STRING*.
-	Counted(Option<&'a Counted<'a>>),
-	/// An `int*` or `short*`, which `%n` writes the count to.
-	Count(&'a Cell<u32>),
 }
 
 impl From<i32> for Arg<'_> {
@@ -100,7 +84,6 @@ pub struct Arguments<'a> {
 	args: &'a [Arg<'a>],
 	next: usize,
 	high: Option<u32>,
-	line: Option<&'a [u8]>,
 }
 
 impl<'a> Arguments<'a> {
@@ -109,19 +92,6 @@ impl<'a> Arguments<'a> {
 			args,
 			next: 0,
 			high: None,
-			line: None,
-		}
-	}
-
-	/// The words of a line that is its own format: Direct IP's
-	/// fprintf(stream, line) passes no arguments, and the words after its
-	/// format argument are the line's own bytes, its NUL included.
-	pub fn from_line(line: &'a [u8]) -> Self {
-		Self {
-			args: &[],
-			next: 0,
-			high: None,
-			line: Some(line),
 		}
 	}
 
@@ -148,65 +118,26 @@ impl<'a> Arguments<'a> {
 		}
 	}
 
-	fn line_word(&mut self) -> Option<u32> {
-		let line = self.line.filter(|line| !line.is_empty())?;
-		let n = line.len().min(4);
-		let mut bytes = [0; 4];
-		bytes[..n].copy_from_slice(&line[..n]);
-		self.line = Some(&line[n..]);
-		Some(u32::from_le_bytes(bytes))
-	}
-
-	pub fn integer(&mut self) -> u32 {
-		if let Some(word) = self.line_word() {
-			return word;
-		}
+	fn integer(&mut self) -> u32 {
 		match self.word() {
 			Arg::Int(v) => v,
 			_ => 0,
 		}
 	}
 
-	pub fn wide_integer(&mut self) -> u64 {
+	fn wide_integer(&mut self) -> u64 {
 		let low = self.integer();
 		u64::from(low) | u64::from(self.integer()) << 32
 	}
 
 	// The memory a pointer argument points to, as bytes.
 	fn pointer(&mut self) -> Option<Vec<u8>> {
-		if self.line_word().is_some() {
-			return None;
-		}
 		match self.word() {
 			Arg::Text(text) => text.map(<[u8]>::to_vec),
 			Arg::Wide(text) => {
 				text.map(|units| units.iter().flat_map(|u| u.to_le_bytes()).collect())
 			}
-			Arg::Counted(counted) => counted.map(|c| {
-				let mut bytes = c.length.to_le_bytes().to_vec();
-				bytes.extend_from_slice(&c.maximum.to_le_bytes());
-				bytes.extend_from_slice(&[0; 4]);
-				bytes
-			}),
-			Arg::Count(count) => Some(count.get().to_le_bytes().to_vec()),
 			Arg::Int(_) | Arg::Double(_) => None,
-		}
-	}
-
-	fn counted(&mut self) -> Option<Counted<'a>> {
-		if self.line_word().is_some() {
-			return None;
-		}
-		match self.word() {
-			Arg::Counted(counted) => counted.copied(),
-			_ => None,
-		}
-	}
-
-	fn destination(&mut self) -> Option<&'a Cell<u32>> {
-		match self.word() {
-			Arg::Count(count) => Some(count),
-			_ => None,
 		}
 	}
 
@@ -278,14 +209,10 @@ fn sx8(v: u8) -> u32 {
 	v as i8 as i32 as u32
 }
 
-fn sx16(v: u16) -> u32 {
-	v as i16 as i32 as u32
-}
-
 /// The format's text, a byte at a time to `put` (false where it fails,
 /// which ends the format): the bytes written, or u32::MAX where a write
-/// failed or `%n` had no destination.
-pub fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) -> u32 {
+/// failed.
+fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) -> u32 {
 	let lookup = __lookuptable.get();
 	let mut out = Out { put, charsout: 0 };
 	let mut conversion: Vec<u8> = Vec::new();
@@ -395,13 +322,6 @@ pub fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bo
 
 		if normal {
 			bufferiswide = false;
-			if _ctype.get()[1 + ch as usize] & 0x8000 != 0 {
-				// A lead byte: it and the next character are written as
-				// they are.
-				out.write_char(ch);
-				ch = byte(format, at);
-				at += 1;
-			}
 			out.write_char(ch);
 			continue;
 		}
@@ -465,30 +385,6 @@ pub fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bo
 				}
 				text = conversion.clone();
 			}
-			b'Z' => {
-				// A counted string (ANSI_STRING or UNICODE_STRING: lengths,
-				// then the buffer).
-				match args.counted() {
-					Some(Counted {
-						length,
-						buffer: Some(buffer),
-						..
-					}) => {
-						text = buffer.to_vec();
-						if flags & FL_WIDECHAR != 0 {
-							textlen = sx16(length) >> 1;
-							bufferiswide = true;
-						} else {
-							bufferiswide = false;
-							textlen = sx16(length);
-						}
-					}
-					_ => {
-						text = str_null.get().to_vec();
-						textlen = text.len() as u32;
-					}
-				}
-			}
 			b'E' | b'G' | b'e' | b'f' | b'g' => {
 				if ch == b'E' || ch == b'G' {
 					capexp = true;
@@ -515,20 +411,6 @@ pub fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bo
 					text.remove(0);
 					textlen -= 1;
 				}
-			}
-			b'n' => {
-				// The characters written so far, to the int (or with h the
-				// short) the argument points to; nothing is written.
-				let Some(count) = args.destination() else {
-					return u32::MAX;
-				};
-				if flags & FL_SHORT != 0 {
-					count.set(count.get() & 0xffff_0000 | out.charsout & 0xffff);
-				} else {
-					count.set(out.charsout);
-				}
-				no_output = true;
-				continue;
 			}
 			b'p' | b'X' | b'x' | b'o' | b'd' | b'i' | b'u' => {
 				let mut radix = 10u32;
@@ -854,7 +736,7 @@ fn float_text(bits: u64, ch: u8, ndec: i32, caps: bool) -> Vec<u8> {
 /// after it, where the text has none ('#' with no digits after the point).
 fn force_point(s: &mut Vec<u8>) {
 	let mut k = 0;
-	if lower_ascii(byte(s, 0)) != b'e' {
+	if byte(s, 0).to_ascii_lowercase() != b'e' {
 		k += 1;
 		while k < s.len() && is_decimal_digit(i32::from(s[k])) {
 			k += 1;
@@ -884,8 +766,7 @@ fn crop_zeros(s: &mut Vec<u8>) {
 	s.drain(last + 1..stop);
 }
 
-/// sprintf with the MSVC 6 runtime's text: the bytes it writes (no NUL),
-/// as many as it wrote before a `%n` without a destination.
+/// sprintf with the MSVC 6 runtime's text: the bytes it writes (no NUL).
 pub fn sprintf(format: &[u8], args: &[Arg<'_>]) -> Vec<u8> {
 	let mut out = Vec::new();
 	format_into(&mut out, format, &mut Arguments::new(args));
@@ -893,7 +774,7 @@ pub fn sprintf(format: &[u8], args: &[Arg<'_>]) -> Vec<u8> {
 }
 
 /// The format's bytes appended to `out`: their count, or u32::MAX.
-pub fn format_into(out: &mut Vec<u8>, format: &[u8], args: &mut Arguments<'_>) -> u32 {
+fn format_into(out: &mut Vec<u8>, format: &[u8], args: &mut Arguments<'_>) -> u32 {
 	render(format, args, |ch| {
 		out.push(ch);
 		true
@@ -919,22 +800,6 @@ pub fn vsnprintf(buffer: &mut [u8], count: u32, format: &[u8], args: &mut Argume
 		buffer[at] = 0;
 	}
 	written
-}
-
-/// fprintf (0x0064b0dc).
-pub fn fprintf(file: &mut CrtFile, format: &[u8], args: &[Arg<'_>]) -> u32 {
-	render(format, &mut Arguments::new(args), |ch| put_byte(file, ch))
-}
-
-/// Direct IP's fprintf(stream, line): the line is the format, and the
-/// conversions read their words from the line's own bytes.
-pub fn print_line_format(file: &mut CrtFile, line: &[u8]) -> u32 {
-	let line = crate::text::until_nul(line);
-	let mut words = line.to_vec();
-	words.push(0);
-	render(line, &mut Arguments::from_line(&words), |ch| {
-		put_byte(file, ch)
-	})
 }
 
 #[cfg(test)]

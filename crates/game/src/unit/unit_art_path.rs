@@ -7,7 +7,6 @@
 //! _SCI) and for a unit of another people than its owner's (_SLAVE_<era>,
 //! _SLAVE).
 
-use civ3_base::crt::fileops::access;
 use civ3_base::literals::Text;
 use civ3_base::literals::source::{str_backslash, str_pedia_icons, str_pedia_icons_missing_entry};
 use civ3_base::text::cstr;
@@ -81,7 +80,9 @@ fn holiday_for(cx: &mut Cx<'_>, t: i32, out: &mut [u8]) -> Option<&'static [u8]>
 	let folder = holiday_today()?;
 	ini_path(out, folder);
 	let path = Scenario::resolve(cx, cstr::view(out), false).to_vec();
-	(access(&path, 4) != -1).then_some(folder)
+	civ3_io::file::attributes(civ3_base::text::until_nul(&path))
+		.is_ok()
+		.then_some(folder)
 }
 
 /// The icons' file's line after the key in `out`, or none where the key's

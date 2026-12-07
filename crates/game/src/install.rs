@@ -13,7 +13,6 @@
 //! The start-up's folders go through the C runtime's _mkdir, which is the
 //! platform's (`civ3_base::crt`).
 
-use civ3_base::crt::fileops::mkdir;
 use civ3_base::literals::source::str_version_txt;
 use civ3_engine::engine_statics::language_set;
 use civ3_engine::files::{text_open, text_read_line};
@@ -46,7 +45,7 @@ pub fn min_install() -> bool {
 /// the labels cannot be read.
 pub fn startup_init(cx: &mut Cx<'_>) -> bool {
 	for folder in [str_saves, str_saves_auto, str_scenarios_folder] {
-		mkdir(folder.get());
+		let _ = civ3_io::file::make_directory(folder.get());
 	}
 	cx.gs.no_game_running = 1;
 	let version = Scenario::resolve(cx, str_version_txt.get(), true).to_vec();

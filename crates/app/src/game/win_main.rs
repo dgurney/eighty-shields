@@ -21,15 +21,12 @@
 //! its buffer; it also writes a NUL below the buffer, into the rectangle of
 //! the units' art, which it writes whole before it passes it on.
 
-use civ3_base::crt::fileops::chmod;
-use civ3_base::literals::Text;
-use civ3_base::literals::source::{str_conquests_biq, str_no_sound, str_voice_quality};
+use civ3_base::literals::source::{str_no_sound, str_voice_quality};
 use civ3_base::text::cstr;
 use civ3_engine::game::win_main::unit_art;
 use civ3_engine::regions::UiRect;
 use civ3_game::game_start::save_version_reset;
 use civ3_game::game_statics::command_line;
-use civ3_game::image_strings::str_conquests_mb_name_text;
 use civ3_game::interface::Interface;
 use civ3_game::prefs;
 use civ3_game::scenario::Scenario;
@@ -50,11 +47,6 @@ civ3_base::string!(str_refresh = b"Refresh");
 civ3_base::string!(str_video_mode = b"Video Mode");
 civ3_base::string!(str_window_title = b"Sid Meier's Civilization III: Complete");
 civ3_base::string!(str_yumbo = b"Yumbo");
-
-/// The path of the scenario's text of messages that WinMain makes writable
-/// (`image_strings::conquests_mb_path`): an original writable global that
-/// only its initial value fills.
-pub const conquests_mb_path: Text = str_conquests_mb_name_text;
 
 /// The start's flags (jgl's window, the interface, the palettes, the
 /// engine's state, the fonts, the file dialog's labels, the cursor's
@@ -193,8 +185,6 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 		return 0;
 	}
 	cx.es.instance_mutex = 1;
-	chmod(str_conquests_biq.get(), 0x100);
-	chmod(conquests_mb_path.get(), 0x100);
 	// The original calls Intel's sample CPU-info library here (0x0062ce00,
 	// filling 0x00b42998) and ignores its result. The only reader of what
 	// it finds is the FLC palette loader's choice of copy, which gives the

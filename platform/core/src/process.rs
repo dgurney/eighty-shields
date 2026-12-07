@@ -137,19 +137,6 @@ pub fn debug_output(text: &[u8]) {
 	}
 }
 
-// The end of the process at a fatal error of the C runtime's (_amsg_exit,
-// 0x0064caf8): its number and its message, which the original shows before
-// it exits with 255.
-pub fn runtime_error(number: u32, text: &[u8]) -> ! {
-	if crate::log::enabled(Level::Error) {
-		let mut message = format!("C runtime error {number}: ").into_bytes();
-		message.extend_from_slice(text.split(|&byte| byte == 0).next().unwrap());
-		message.truncate(4_095);
-		crate::log::bytes(Level::Error, &message);
-	}
-	exit(255)
-}
-
 #[allow(unsafe_code)]
 mod os {
 	// _exit: the end without the C runtime's exit handlers, which belong to

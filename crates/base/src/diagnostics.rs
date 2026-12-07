@@ -18,8 +18,6 @@ pub enum DiagnosticSite {
 	flavor_version_throw = 0x0052_cd79,
 	flavors_version_throw = 0x0052_d31d,
 	network_remark = 0x0049_9900,
-	jgl_debug_heap_retry = 0x1004_e2f5,
-	jgl_debug_heap_wrapped_fill = 0x1004_e4be,
 }
 
 impl DiagnosticSite {

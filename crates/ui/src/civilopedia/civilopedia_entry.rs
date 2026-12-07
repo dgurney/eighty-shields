@@ -3,7 +3,7 @@
 //! under), and the classes of the concepts and civilizations and of the
 //! invalid entry.
 
-use civ3_base::crt::strings::{same_ignoring_case, to_upper};
+use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::source::str_civilopedia_file;
 use civ3_engine::files::TextReader;
 use civ3_engine::pcx::Surface;
@@ -187,9 +187,9 @@ pub fn civilopedia_entry_read_text(
 /// The letter a name is listed under: its first in upper case, past a
 /// leading "THE " (in any case).
 pub fn civilopedia_first_letter(name: &[u8]) -> i8 {
-	let upper = |i: usize| to_upper(u32::from(byte(name, i)));
+	let upper = |i: usize| byte(name, i).to_ascii_uppercase();
 	let mut at = 0;
-	while at < 4 && upper(at) == u32::from(b"THE "[at]) {
+	while at < 4 && upper(at) == b"THE "[at] {
 		at += 1;
 	}
 	upper(if at == 4 { 4 } else { 0 }) as i8

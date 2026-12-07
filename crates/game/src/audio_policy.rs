@@ -6,7 +6,6 @@
 //! of the original's that nothing writes, are constants here.
 
 use civ3_base::FixedString;
-use civ3_base::crt::fileops::access;
 use civ3_base::crt::streams::{at_eof, fgets, fopen};
 use civ3_base::string;
 use civ3_base::x86::ftol;
@@ -243,7 +242,7 @@ pub fn map_music_custom(cx: &mut Cx<'_>, cd: bool, prefix: &[u8]) -> u32 {
 	line.data_mut()[0] = 0;
 	path.data_mut()[0] = 0;
 	let file = resolve_sound(cx, str_music_list.get(), false);
-	if access(&file, 4) == -1 {
+	if civ3_io::file::attributes(civ3_base::text::until_nul(&file)).is_err() {
 		return 0;
 	}
 	if let Some(mut stream) = fopen(&file, str_read.get()) {

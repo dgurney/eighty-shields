@@ -10,7 +10,6 @@
 )]
 
 pub mod blit;
-pub mod crt;
 pub mod font;
 pub mod graphsy;
 pub mod graphsy_pump;

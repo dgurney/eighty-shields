@@ -4,7 +4,7 @@
 //! choices' kind, its sounds, its picture and its buttons' texts.
 
 use civ3_base::FixedString;
-use civ3_base::crt::strings::{is_digit, read_decimal};
+use civ3_base::crt::strings::read_decimal;
 use civ3_base::text::cstr;
 use civ3_engine::files::{string_trim, text_open, text_read_line};
 use civ3_engine::graphics::image_size::pcx_image_size;
@@ -261,8 +261,7 @@ impl Popup {
 				extra => popup(cx, id).unknown_1f84 = number(&argument) as u32,
 				wave => {
 					let (hidden, at) = sound(cx, &argument);
-					// The C runtime's isdigit of the (signed) character.
-					if is_digit(at.first().copied().unwrap_or(0) as i8) {
+					if at.first().is_some_and(u8::is_ascii_digit) {
 						record(cx, id, hidden).number = number(&at);
 					} else {
 						let to = record(cx, id, hidden);

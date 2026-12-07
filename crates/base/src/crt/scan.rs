@@ -23,7 +23,8 @@ impl<'a> Text<'a> {
 		Self { text, at: 0 }
 	}
 	/// The bytes not yet read.
-	pub fn rest(&self) -> &'a [u8] {
+	#[cfg(test)]
+	pub(crate) fn rest(&self) -> &'a [u8] {
 		&self.text[self.at..]
 	}
 }
@@ -46,7 +47,7 @@ impl Source for Text<'_> {
 }
 
 /// _whiteout (0x006510b4): the first byte that is not whitespace.
-pub fn skip_space(s: &mut impl Source) -> i32 {
+fn skip_space(s: &mut impl Source) -> i32 {
 	loop {
 		let ch = s.get();
 		if !is_space(ch) {

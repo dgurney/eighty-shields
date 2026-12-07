@@ -181,7 +181,7 @@ impl Window {
 						Buttons::Ok,
 						Icon::Information,
 					);
-					civ3_base::crt::host::exit(4);
+					civ3_core::lifetime::exit(4);
 				}
 				window_register_root(cx, Some(id));
 			}

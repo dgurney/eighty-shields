@@ -3,7 +3,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::qsort::qsort;
-use civ3_base::crt::strings::{same_ignoring_case, upper_case};
+use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::Text;
 use civ3_base::literals::source::{str_civilopedia_description_box, str_civilopedia_file};
 use civ3_engine::files::TextReader;
@@ -121,7 +121,9 @@ fn sorting_name(from: &[u8]) -> Vec<u8> {
 }
 
 fn drop_article(name: &mut Vec<u8>) {
-	upper_case(name);
+	for b in name.iter_mut().take_while(|b| **b != 0) {
+		b.make_ascii_uppercase();
+	}
 	let the = str_the.get();
 	if name.starts_with(the) {
 		name.drain(..the.len());
@@ -144,8 +146,8 @@ pub fn civilopedia_compare(x: &Entry, y: &Entry) -> i32 {
 	let mut second = FixedString::<0x48>::new();
 	first.assign(x.key.view());
 	second.assign(y.key.view());
-	upper_case(&mut second.chars);
-	upper_case(&mut first.chars);
+	second.chars.make_ascii_uppercase();
+	first.chars.make_ascii_uppercase();
 	compare_text(first.view(), second.view())
 }
 

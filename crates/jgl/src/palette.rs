@@ -300,7 +300,7 @@ impl Palette {
 	) -> Option<PaletteRef> {
 		Self::destruct(jgl, palette, holder);
 		if flags & 1 != 0 {
-			crate::crt::operator_delete(jgl.palettes.remove(palette));
+			jgl.palettes.remove(palette);
 		}
 		Some(palette)
 	}

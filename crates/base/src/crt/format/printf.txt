@@ -1628,35 +1628,6 @@
 %03c	-	i:41	3	00A	aaaa5555
 %03c	-	i:0	3	00\x00	aaaa5555
 %03c	-	i:1ff41	3	00A	aaaa5555
-%Z	-	z:5,8,68656c6c6f	5	hello	aaaa5555
-%Z	-	z:4,8,6100e90041010000	4	a\x00\xe9\x00	aaaa5555
-%Z	-	z:-	6	(null)	aaaa5555
-%Z	-	z:6,6,616263646566	6	abcdef	aaaa5555
-%wZ	-	z:5,8,68656c6c6f	0		aaaa5555
-%wZ	-	z:4,8,6100e90041010000	2	a\xe9	aaaa5555
-%wZ	-	z:-	6	(null)	aaaa5555
-%wZ	-	z:6,6,616263646566	0		aaaa5555
-%10Z|	-	z:5,8,68656c6c6f	11	     hello|	aaaa5555
-%10Z|	-	z:4,8,6100e90041010000	11	      a\x00\xe9\x00|	aaaa5555
-%10Z|	-	z:-	11	    (null)|	aaaa5555
-%10Z|	-	z:6,6,616263646566	11	    abcdef|	aaaa5555
-%-10wZ|	-	z:5,8,68656c6c6f	9	        |	aaaa5555
-%-10wZ|	-	z:4,8,6100e90041010000	11	a\xe9        |	aaaa5555
-%-10wZ|	-	z:-	11	(null)    |	aaaa5555
-%-10wZ|	-	z:6,6,616263646566	8	       |	aaaa5555
-%.2Z	-	z:5,8,68656c6c6f	5	hello	aaaa5555
-%.2Z	-	z:4,8,6100e90041010000	4	a\x00\xe9\x00	aaaa5555
-%.2Z	-	z:-	6	(null)	aaaa5555
-%.2Z	-	z:6,6,616263646566	6	abcdef	aaaa5555
-%hZ	-	z:5,8,68656c6c6f	5	hello	aaaa5555
-%hZ	-	z:4,8,6100e90041010000	4	a\x00\xe9\x00	aaaa5555
-%hZ	-	z:-	6	(null)	aaaa5555
-%hZ	-	z:6,6,616263646566	6	abcdef	aaaa5555
-abc%n|%d	-	n: i:7	5	abc|7	00000003
-%5d%n|%d	-	i:1 n: i:7	7	    1|7	00000005
-x%hn|%d	-	n: i:7	3	x|7	aaaa0001
-%n	-	n: i:7	0		00000000
-%n	-	i:5	4294967295		aaaa5555
 100%%	-		4	100%	aaaa5555
 %%d %d	-	i:3	4	%d 3	aaaa5555
 %y %d	-	i:1 i:2	3	y 1	aaaa5555

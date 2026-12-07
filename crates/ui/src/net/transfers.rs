@@ -9,7 +9,6 @@
 //! saved games (`civ3_game::save::save::TempFile`), which open them on the
 //! platform's file system by the guest's paths.
 
-use civ3_base::crt::fileops::remove;
 use civ3_base::crt::streams::{CrtFile, fclose, file_length, fopen, fread, fwrite};
 use civ3_base::literals::Text;
 use civ3_base::literals::source::{
@@ -59,7 +58,7 @@ fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
 /// The file at `name` compressed from `path` (decompressed first, as a
 /// saved game is) through a temporary file, and opened for reading.
 fn compress_to(temp: &mut TempFile, path: &[u8], name: &[u8]) -> Option<CrtFile> {
-	remove(name);
+	let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 	let file = temp.decompress_file(path, Some(name)).to_vec();
 	temp.compress_file(&file, Some(name));
 	fopen(name, str_rb.get())
@@ -140,7 +139,7 @@ impl MpSession {
 			message_send(cx, to, &mut head, &data, guaranteed);
 			fclose(stream);
 		}
-		remove(save_temp());
+		let _ = civ3_io::file::remove(save_temp());
 		let local = local_slot(cx);
 		if let Some(ready) = at_slot(&mut session_mut(cx, id).ready, local) {
 			*ready = 1;
@@ -210,7 +209,7 @@ impl MpSession {
 		if let Some(ready) = at_slot(&mut session_mut(cx, id).ready, local) {
 			*ready = 1;
 		}
-		remove(scenario_temp());
+		let _ = civ3_io::file::remove(scenario_temp());
 	}
 
 	/// (0x00493730, mp_receive_rules_file) The host's rules written to
@@ -242,7 +241,7 @@ impl MpSession {
 	pub fn receive_scenario_file(cx: &mut UiCx<'_>, id: WindowId, data: &[u8], path: &[u8]) {
 		// The log's line, where the original's frame has it.
 		let mut line = FixedString::<0x104>::new();
-		remove(scenario_temp());
+		let _ = civ3_io::file::remove(scenario_temp());
 		if !write_file(scenario_temp(), data) {
 			return;
 		}
@@ -271,7 +270,7 @@ impl MpSession {
 		let had_no_setup = !Game::has_setup_kind(cx.gs, 2);
 		let preferences = cx.gs.game.preferences;
 		let name = str_mp_save_tmp.get();
-		remove(name);
+		let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 		write_file(name, data);
 		MpSession::close_setup_pickers(cx, id);
 		let mut path = name.to_vec();
@@ -286,7 +285,7 @@ impl MpSession {
 		let s = session_mut(cx, id);
 		s.sends_scenario = 0;
 		s.from_save = 1;
-		remove(name);
+		let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 	}
 }
 

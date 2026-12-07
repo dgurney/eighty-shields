@@ -3,7 +3,7 @@
 //! interface's), the buildings' art records, and the font table's static.
 
 use civ3_base::FixedString;
-use civ3_base::crt::strings::{is_digit, read_decimal};
+use civ3_base::crt::strings::read_decimal;
 use civ3_base::literals::source::{str_none, str_pedia_icons, str_pedia_icons_missing_entry};
 use civ3_base::text::cstr;
 use civ3_engine::drawing::DrawingFontTable;
@@ -435,7 +435,7 @@ fn record<'a>(cx: &'a mut UiCx<'_>, k: i32) -> &'a mut ImprovementArt {
 /// starts with a digit (the next line then the first picture's), else the
 /// building's index.
 fn init(cx: &mut UiCx<'_>, reader: &mut TextReader, kind: i32, k: i32, at: Vec<u8>) -> Vec<u8> {
-	if is_digit(cstr::view(&at).first().copied().unwrap_or(0) as i8) {
+	if cstr::view(&at).first().is_some_and(u8::is_ascii_digit) {
 		ImprovementArt::init(cx, k, kind, read_decimal(&at));
 		return line_or_empty(reader.read_line());
 	}

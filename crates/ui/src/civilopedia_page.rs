@@ -456,7 +456,7 @@ impl Page {
 		};
 		for line in lines.iter().take(e.line_count.max(0) as usize) {
 			for &ch in line {
-				if civ3_base::crt::strings::is_print(ch as i8) && !b"^{}[]".contains(&ch) {
+				if ch >= b' ' && ch != 0x7f && !b"^{}[]".contains(&ch) {
 					return false;
 				}
 			}

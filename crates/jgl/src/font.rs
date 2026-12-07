@@ -146,7 +146,7 @@ impl Font {
 	) -> Option<FontRef> {
 		Self::destruct(jgl, font, holder);
 		if flags & 1 != 0 {
-			crate::crt::operator_delete(jgl.fonts.remove(font));
+			jgl.fonts.remove(font);
 		}
 		Some(font)
 	}

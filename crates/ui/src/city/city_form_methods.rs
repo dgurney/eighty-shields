@@ -11,7 +11,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::crt::strings::{upper_case, write_decimal};
+use civ3_base::crt::strings::write_decimal;
 use civ3_base::text::cstr;
 use civ3_engine::animation::Animation;
 use civ3_engine::feedback::{feedback_on, feedback_play};
@@ -1540,7 +1540,17 @@ impl CityForm {
 				text.len() as i32,
 			);
 		};
-		let upper_temp = |cx: &mut UiCx<'_>| upper_case(cx.es.temp_str.data_mut());
+		let upper_temp = |cx: &mut UiCx<'_>| {
+			for b in cx
+				.es
+				.temp_str
+				.data_mut()
+				.iter_mut()
+				.take_while(|b| **b != 0)
+			{
+				b.make_ascii_uppercase();
+			}
+		};
 		// The city's name, across the screen.
 		set_font(cx, 0x18);
 		style(cx, 0x80000000);

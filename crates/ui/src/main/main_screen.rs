@@ -5,7 +5,6 @@
 //! change).
 
 use civ3_base::FixedString;
-use civ3_base::crt::strings::{to_lower, to_upper};
 use civ3_base::literals::source as literals;
 use civ3_base::x86::wrapping_abs;
 use civ3_core::timer::milliseconds;
@@ -666,13 +665,19 @@ impl MainScreen {
 		let ctrl = key & 0x20000 != 0;
 		let shift = key & 0x10000 != 0;
 		key &= !0x30000;
-		ch = to_upper(if (b'A' as i32..=b'Z' as i32).contains(&key) {
+		ch = if (b'A' as i32..=b'Z' as i32).contains(&key) {
 			key
 		} else {
 			ch
-		} as u32) as i32;
+		};
+		if let Ok(b) = u8::try_from(ch) {
+			ch = i32::from(if shift {
+				b.to_ascii_uppercase()
+			} else {
+				b.to_ascii_lowercase()
+			});
+		}
 		if !shift {
-			ch = to_lower(ch as u32) as i32;
 			let menu = cx.ui.right_click_menu.id;
 			ContextMenu::reset_menu(cx, menu);
 		}

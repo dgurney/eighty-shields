@@ -9,8 +9,6 @@
 //! before the platform's own (`run_exit_destroyers`).
 
 use civ3_base::crt::format::{Arg, Arguments, vsnprintf};
-use civ3_base::crt::string::strncpy;
-use civ3_base::crt::strings::to_upper;
 use civ3_base::literals::Text;
 use civ3_base::text::{cstr, until_nul};
 use civ3_base::{literal, record_code, string, vtable};
@@ -483,12 +481,12 @@ pub fn remark_parse_command_line(gs: &mut GameState, line: &[u8]) {
 			let name_at = |k: usize| name.get(k).copied().unwrap_or(0);
 			let (mut s, mut t) = (p, 0usize);
 			loop {
-				let ch = at(s) as i8;
+				let ch = at(s);
 				if ch == 0 {
 					break;
 				}
-				let other = name_at(t) as i8;
-				if to_upper(i32::from(ch) as u32) != to_upper(i32::from(other) as u32) {
+				let other = name_at(t);
+				if ch.to_ascii_uppercase() != other.to_ascii_uppercase() {
 					break;
 				}
 				s += 1;
@@ -542,7 +540,10 @@ pub fn print_group(
 	let Some(format) = format else {
 		return 1;
 	};
-	strncpy(&mut line, group.get(), 0x40);
+	let prefix = until_nul(group.get());
+	let prefix_len = prefix.len().min(0x40);
+	line[..prefix_len].copy_from_slice(&prefix[..prefix_len]);
+	line[prefix_len..0x40].fill(0);
 	let end = cstr::len(&line) as u32;
 	line[end as usize] = b':';
 	line[end as usize + 1] = b' ';

@@ -190,3 +190,9 @@ of crashing or corrupting memory:
 - **JGL software drawing bounds:** Masked/shaded/blended sprite draws, palette
   lookups, and clipped dotted lines clamp to surface, sprite, and table bounds
   instead of reading or writing adjacent memory.
+- **Direct IP log and character-class checks:** `IPLogfile.txt` writes the
+  formatted line literally instead of passing it as `fprintf`'s format string
+  (avoiding a format-string crash on `%` in a player name or IP). Script/art
+  digit checks and Civilopedia blank-page checks test ASCII digits and
+  printable bytes directly instead of indexing signed bytes before MSVC's
+  `_ctype` table.

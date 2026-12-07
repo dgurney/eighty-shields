@@ -8,7 +8,6 @@
 //! differ between machines) decide nothing and later cases see the
 //! overlay as it was.
 
-use civ3_base::crt::fileops::{access, mkdir, remove};
 use civ3_base::crt::streams::{fclose, fopen, fread, fseek, ftell, fwrite};
 use civ3_base::raw::store;
 use civ3_base::text::cstr;
@@ -78,11 +77,11 @@ fn write_file(path: &[u8], bytes: &[u8]) -> bool {
 }
 
 fn exists(path: &[u8]) -> bool {
-	access(path, 0) == 0
+	civ3_io::file::attributes(civ3_base::text::until_nul(path)).is_ok()
 }
 
 fn remove_file(path: &[u8]) {
-	remove(path);
+	let _ = civ3_io::file::remove(civ3_base::text::until_nul(path));
 }
 
 /// A file put back as it was at the case's start, or removed where it was
@@ -1380,7 +1379,7 @@ fn test_scenario_lists(h: &mut Harness) {
 		write_file(ptw, b"BICQ") && write_file(civ3, b"BICQ"),
 		"The scenario files can be written",
 	);
-	mkdir(br"Scenarios\Rule Folder.biq");
+	let _ = civ3_io::file::make_directory(br"Scenarios\Rule Folder.biq");
 	let (sw, sh) = (h.gs.scenario.screen_width, h.gs.scenario.screen_height);
 	{
 		let screen = scenario_screen(h, 1);

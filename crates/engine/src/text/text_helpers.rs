@@ -1,7 +1,6 @@
 //! The game's small helpers of texts (0x005cda00 to 0x005cdcd0), which the
 //! game's screens and messages call.
 
-use civ3_base::crt::strings::to_upper;
 use civ3_base::text::cstr;
 use civ3_io::cp1252;
 
@@ -10,10 +9,7 @@ use civ3_io::cp1252;
 /// The original returns s.
 pub fn text_change_case(text: &mut [u8], how: i32) {
 	match how {
-		1 => {
-			let first = text[0] as i8;
-			text[0] = to_upper(i32::from(first) as u32) as u8;
-		}
+		1 => text[0].make_ascii_uppercase(),
 		2 => cp1252::uppercase(text),
 		_ => {}
 	}

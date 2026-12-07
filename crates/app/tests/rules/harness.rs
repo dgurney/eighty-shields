@@ -232,7 +232,7 @@ pub fn check_jgl_exit() {
 		let _files = civ3_game::testing::files(&install, Some(overlay.path()));
 		civ3_core::log::set_level(civ3_core::log::Level::Warn);
 		let _states = Interfaced::start(overlay.path());
-		civ3_jgl::crt::exit(4);
+		civ3_core::lifetime::terminate(4);
 	}
 	let output = rules::child_command("jgl_exit_status")
 		.env(jgl_exit_var, "1")

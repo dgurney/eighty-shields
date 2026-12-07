@@ -7,7 +7,7 @@
 use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::streams::{fclose, fopen};
-use civ3_base::crt::strings::{read_unsigned_decimal, same_ignoring_case, write_unsigned_decimal};
+use civ3_base::crt::strings::{read_unsigned_decimal, same_ignoring_case};
 use civ3_base::literals::source::{
 	str_civilopedia_description_box, str_mouseoverleft, str_no_sound, str_rb, str_version_txt,
 	str_zero, version_letter, version_major, version_minor,
@@ -442,7 +442,7 @@ impl WorldSetup {
 			let settings = &cx.gs.new_game;
 			text = settings.seed_name.view().to_vec();
 			if settings.seed != 0 && text == str_zero.get() {
-				write_unsigned_decimal(digits.data_mut(), settings.seed as u32);
+				digits.assign((settings.seed as u32).to_string().as_bytes());
 				text = digits.view().to_vec();
 			}
 		}

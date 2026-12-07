@@ -419,7 +419,7 @@ impl Scenario {
 		if wanted(2, 2) {
 			s.write_leaders(f);
 		}
-		fflush(Some(f));
+		fflush(f);
 		s.biq_size = ftell(f) as u32;
 		fclose(file);
 		0

@@ -232,7 +232,7 @@ impl ObjectNode {
 			.expect("a node deleted is live")
 			.destruct();
 		if flags & 1 != 0 {
-			crate::crt::operator_delete(jgl.object_nodes.remove(node));
+			jgl.object_nodes.remove(node);
 		}
 		Some(node)
 	}

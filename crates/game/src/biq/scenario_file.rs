@@ -28,7 +28,6 @@
 use civ3_base::crt::CrtFile;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::streams::{fclose, fopen, fread, fseek, ftell};
-use civ3_base::crt::string::strncpy_within;
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::source::{str_civ3f_bix, str_conquests_biq, str_rb};
 use civ3_base::text::{TextRead, until_nul};
@@ -647,38 +646,17 @@ impl Scenario {
 			popup.show(cx);
 			popup.release(cx);
 		} else if copies.text(LoadText::path_at) != cx.es.bic_in_tmp_name.get() {
-			// The scenario's name: the file's, without its folder and
-			// extension, through the name's buffer, with the C runtime's
-			// strncpy, as the path's copy can go on into it.
+			// The scenario's name: the file's, without its folder and extension.
 			let copied_path = copies.text(LoadText::path_at);
 			let slash = copied_path.iter().rposition(|&b| b == b'\\');
 			let dot = copied_path.iter().rposition(|&b| b == b'.');
 			let base = slash.map_or(0, |at| at + 1);
 			if let Some(dot) = dot.filter(|&dot| dot > base) {
-				let name_at = LoadText::name_at;
-				copies.bytes[name_at..name_at + max_path].fill(0);
-				// A name of 0x104 bytes or more runs on over the buffers
-				// after the name's, and past the frame's copies, where the
-				// original's strncpy goes on; here it stops at their end.
-				// strncpy's dword steps take the copies' start as a dword's,
-				// which only such a name, whose copy overlaps the path's,
-				// shows.
-				let n = (dot - base).min(LoadText::size - name_at);
-				strncpy_within(
-					&mut copies.bytes,
-					0,
-					name_at,
-					LoadText::path_at + base,
-					n as u32,
-				);
-				let name = copies.text(name_at);
-				// A name longer than the field the original strcpys on into
-				// GAME's fields after it; here the name is cut to the field.
 				cx.gs
 					.scenario
 					.game_setup
 					.scenario_name
-					.assign_truncated(&name);
+					.assign_truncated(&copied_path[base..dot]);
 			}
 		}
 		// The temporary file's destructor, the last of the frame's, deletes
@@ -788,8 +766,7 @@ struct LoadText {
 impl LoadText {
 	const title_at: usize = 0;
 	const path_at: usize = Self::title_at + 0x40;
-	const name_at: usize = Self::path_at + max_path;
-	const description_at: usize = Self::name_at + max_path;
+	const description_at: usize = Self::path_at + 2 * max_path;
 	const temporary_at: usize = Self::description_at + 0x280;
 	const size: usize = Self::temporary_at + 0x400;
 

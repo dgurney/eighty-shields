@@ -15,7 +15,7 @@
 
 use civ3_core::log::fatal;
 use civ3_io::file::{Disposition, READING, WRITING};
-use civ3_io::stream::{Stream, flush_all};
+use civ3_io::stream::Stream;
 
 /// A stream opened through the runtime.
 pub struct CrtFile {
@@ -140,23 +140,13 @@ pub fn fgets(buffer: &mut [u8], n: i32, file: &mut CrtFile) -> bool {
 	true
 }
 
-/// fflush: 0, or EOF where the flush failed. No stream flushes every
-/// stream open for writing, and gives EOF where one failed.
-pub fn fflush(file: Option<&mut CrtFile>) -> i32 {
-	let flushed = match file {
-		Some(file) => file.stream.flush(),
-		None => flush_all(),
-	};
-	if flushed { 0 } else { -1 }
-}
-
-/// A formatted write's byte: false where the stream fails.
-pub fn put_byte(file: &mut CrtFile, byte: u8) -> bool {
-	file.stream.put(byte)
+/// fflush: 0, or EOF where the flush failed.
+pub fn fflush(file: &mut CrtFile) -> i32 {
+	if file.stream.flush() { 0 } else { -1 }
 }
 
 pub fn put_text(file: &mut CrtFile, text: &[u8]) -> bool {
-	text.iter().all(|&byte| put_byte(file, byte))
+	text.iter().all(|&byte| file.stream.put(byte))
 }
 
 /// feof.
@@ -186,7 +176,7 @@ impl super::scan::Source for CrtFile {
 /// whatever install it has, so the tests need not set up the process's VFS,
 /// which tests running on other threads share.
 #[cfg(test)]
-pub(crate) fn test_folder() -> (tempfile::TempDir, Vec<u8>) {
+fn test_folder() -> (tempfile::TempDir, Vec<u8>) {
 	let dir = tempfile::tempdir().unwrap();
 	let guest = civ3_io::vfs::guest_path(dir.path()).unwrap();
 	(dir, guest)
@@ -228,8 +218,7 @@ mod tests {
 		assert!(at_eof(&f));
 		assert!(!fgets(&mut line, 0x104, &mut f));
 		assert_eq!(file_length(&f), 17);
-		assert_eq!(fflush(Some(&mut f)), 0);
-		assert_eq!(fflush(None), 0);
+		assert_eq!(fflush(&mut f), 0);
 		fseek(&mut f, 0, 0);
 		let mut n = 0;
 		assert!(!scan::decimal(&mut f, &mut n).converted);

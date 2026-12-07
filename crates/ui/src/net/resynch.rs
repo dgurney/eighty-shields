@@ -2,7 +2,6 @@
 //! reset for it, and its load, which keeps this machine's rules, screen
 //! player and preferences.
 
-use civ3_base::crt::fileops::remove;
 use civ3_base::crt::streams::{fclose, fopen, fwrite};
 use civ3_base::literals::source::str_wb;
 use civ3_base::string;
@@ -139,7 +138,7 @@ pub fn apply_resynch(cx: &mut UiCx<'_>, message: &[u8]) {
 	scenario_write_temp(cx, Some(str_temp_rules_resynch.get()));
 	let preferences = cx.gs.game.preferences;
 	let save = str_resynch_save.get();
-	remove(save);
+	let _ = civ3_io::file::remove(save);
 	let size = read_head(message)
 		.size
 		.wrapping_sub(civ3_game::net::message::head_size);
@@ -154,7 +153,7 @@ pub fn apply_resynch(cx: &mut UiCx<'_>, message: &[u8]) {
 	path.push(0);
 	crate::game::save::save_dialogs::load_game_dialog(cx, Some(&mut path));
 	cx.gs.mp_object.resynching = 0;
-	remove(save);
+	let _ = civ3_io::file::remove(save);
 	let screen_state = cx.ui.windows.part_mut::<MainScreen>(main);
 	screen_state.turn_waiting = 1;
 	screen_state.screen_player = screen;

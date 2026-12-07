@@ -63,5 +63,5 @@ pub fn error_message(cx: &mut UiCx<'_>, key: &[u8], code: i32) -> u32 {
 	Popup::add_text(cx, popup, Some(&text), false);
 	Popup::show(cx, popup, 0, None);
 	game_shutdown(cx);
-	civ3_base::crt::host::exit(code as u32)
+	civ3_core::lifetime::exit(code as u32)
 }

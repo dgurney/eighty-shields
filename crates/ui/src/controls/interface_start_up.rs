@@ -8,7 +8,6 @@
 //! original jgl.dll makes the font file again from LSANS.TTF when the font
 //! table is made; the platform loads LSANS.TTF itself and writes none.
 
-use civ3_base::crt::fileops::{chmod, remove};
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::graphics::drawing_helpers::font_set_default;
 use civ3_engine::snippets::text_param_int;
@@ -116,9 +115,7 @@ pub fn fonts_init(cx: &mut UiCx<'_>) {
 	control_set_default_fonts(cx, main, None, None);
 	popup_set_heading_fonts(cx, main, None, None);
 	popup_set_default_fonts(cx, main, None, None, None);
-	// Writable, which the platform needs not for the remove.
-	chmod(str_lsans_fot.get(), 0x180);
-	remove(str_lsans_fot.get());
+	let _ = civ3_io::file::remove(str_lsans_fot.get());
 	const smallest: i32 = 6;
 	const largest: i32 = 42;
 	const flags: i32 = 1;

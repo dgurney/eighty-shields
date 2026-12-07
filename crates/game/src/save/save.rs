@@ -27,13 +27,13 @@
 //! save_game and remove take.
 
 use civ3_base::FixedString;
-use civ3_base::crt::fileops::{FindData, Searches, access, remove, rename};
 use civ3_base::crt::streams::{CrtFile, fclose, fopen, fread, fwrite};
 use civ3_base::crt::{Arg, sprintf};
 use civ3_base::dcl::{self, ExplodeWork, ImplodeWork};
 use civ3_base::literals::source;
 use civ3_base::raw::{load, store};
 use civ3_base::text::cstr;
+use civ3_base::text::until_nul;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::files::MappedFile;
 
@@ -170,8 +170,9 @@ fn open_streams(temp: &mut TempFile, path: &[u8]) -> Option<(CrtFile, CrtFile)> 
 
 /// The temporary file in the place of `target`.
 fn replace(temp: &TempFile, target: &[u8]) {
-	remove(target);
-	rename(temp.name.view(), target);
+	let target = until_nul(target);
+	let _ = civ3_io::file::remove(target);
+	let _ = civ3_io::file::rename(temp.name.view(), target);
 }
 
 impl TempFile {
@@ -184,8 +185,8 @@ impl TempFile {
 
 	/// The file deleted, if it has a name and is there.
 	pub fn delete_file(&mut self) {
-		if self.name[0] != 0 && access(self.name.view(), 0) == 0 {
-			remove(self.name.view());
+		if self.name[0] != 0 && civ3_io::file::attributes(self.name.view()).is_ok() {
+			let _ = civ3_io::file::remove(self.name.view());
 		}
 	}
 
@@ -595,7 +596,7 @@ pub fn autosave(cx: &mut Cx<'_>) {
 		date_format(cx, out.data_mut(), &mut date);
 		*cx.es.temp_str = out;
 		add_extension(cx);
-		remove(cx.es.temp_str.view());
+		let _ = civ3_io::file::remove(cx.es.temp_str.view());
 	}
 	autosave_prefix(cx);
 	let mut out = *cx.es.temp_str;
@@ -607,8 +608,7 @@ pub fn autosave(cx: &mut Cx<'_>) {
 }
 
 /// With the game's autosave preference: every file in saves\auto\ removed (a
-/// new game's start). The search's table is this function's own: no other
-/// search is under way while it runs.
+/// new game's start).
 pub fn remove_autosaves(cx: &mut Cx<'_>) {
 	if !autosaving(cx.gs) {
 		return;
@@ -616,20 +616,13 @@ pub fn remove_autosaves(cx: &mut Cx<'_>) {
 	let folder = str_autosave_folder_text.get();
 	let mut pattern = folder.to_vec();
 	pattern.extend_from_slice(source_literals::str_all_files.get());
-	let mut searches = Searches::new();
-	let mut data = FindData::default();
-	let search = searches.findfirst(&pattern, &mut data);
-	if search == -1 {
+	let Ok(entries) = civ3_io::file::find(&pattern) else {
 		return;
-	}
-	loop {
+	};
+	for entry in entries {
 		let mut path = folder.to_vec();
-		path.extend_from_slice(data.name.view());
+		path.extend_from_slice(&entry.name);
 		cx.es.temp_str.assign(&path);
-		remove(cx.es.temp_str.view());
-		if searches.findnext(search, &mut data) != 0 {
-			break;
-		}
+		let _ = civ3_io::file::remove(cx.es.temp_str.view());
 	}
-	searches.findclose(search);
 }

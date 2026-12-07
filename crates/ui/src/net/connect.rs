@@ -2,8 +2,8 @@
 //! until it ends, and the join tried again where it failed and nobody
 //! cancelled it.
 
-use civ3_base::crt::format::{Arg, print_line_format, sprintf};
-use civ3_base::crt::streams::{fclose, fopen};
+use civ3_base::crt::format::{Arg, sprintf};
+use civ3_base::crt::streams::{fclose, fopen, put_text};
 use civ3_base::string;
 use civ3_engine::regions::WindowId;
 
@@ -36,15 +36,11 @@ impl MpJoining {
 		joining.attempts += 1;
 		MpJoining::setup(cx, id);
 		if let Some(mut log) = fopen(str_ip_logfile.get(), str_a_plus.get()) {
-			// The line is fprintf's format, as the original passes it, with
-			// no arguments: a '%' of the name or the address converts what
-			// follows the format's slot, the line's own bytes, with MSVC 6's
-			// conversions.
 			let line = sprintf(
 				str_ip_log_format.get(),
 				&[Arg::Text(Some(address)), Arg::Text(Some(name))],
 			);
-			print_line_format(&mut log, &line);
+			put_text(&mut log, &line);
 			fclose(log);
 		}
 		crate::controls::window::window_open(cx, id, 0);

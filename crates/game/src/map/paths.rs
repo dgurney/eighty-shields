@@ -13,7 +13,6 @@
 //! stands for it.
 
 use civ3_base::FixedString;
-use civ3_base::crt::fileops::access;
 use civ3_base::crt::streams::{fclose, fopen, fread};
 use civ3_base::crt::strings::starts_ignoring_case;
 use civ3_base::literals::source::str_rb;
@@ -64,7 +63,7 @@ fn put_found(scenario: &mut Scenario, s: &[u8]) -> bool {
 
 /// _access's test for reading, its calls `depth` bytes below c.esp.
 fn exists(path: &[u8]) -> bool {
-	access(path, 4) != -1
+	civ3_io::file::attributes(until_nul(path)).is_ok()
 }
 
 /// RegQueryValueExA's of Install_Path into the buffer: nothing written where

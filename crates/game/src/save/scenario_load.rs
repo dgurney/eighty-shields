@@ -4,7 +4,6 @@
 //! after it, and the "BIC " record's size. The section masks that the load
 //! sequence and the BIQ file's write take are the functions' own arrays.
 
-use civ3_base::crt::string::strncpy;
 use civ3_base::literals::image_strings::ansi_empty;
 use civ3_base::literals::source::{str_civ3f_bix, str_conquests_biq};
 use civ3_base::symbols::globals;
@@ -153,14 +152,8 @@ impl Scenario {
 		version.unknown_8 = 0;
 		version.major = 12;
 		version.minor = 8;
-		let description = version.description.data_mut();
-		let last = description.len() - 1;
-		strncpy(description, ansi_empty.get(), last as u32);
-		description[last] = 0;
-		let title = version.title.data_mut();
-		let last = title.len() - 1;
-		strncpy(title, ansi_empty.get(), last as u32);
-		title[last] = 0;
+		version.description.assign_padded(ansi_empty.get());
+		version.title.assign_padded(ansi_empty.get());
 		for loaded in s.sections_loaded.iter_mut() {
 			*loaded = 0;
 		}

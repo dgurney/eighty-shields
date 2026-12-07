@@ -412,7 +412,7 @@ impl Surface {
 	) -> Option<SurfaceRef> {
 		Self::destruct(jgl, surface, holder);
 		if flags & 1 != 0 {
-			crate::crt::operator_delete(jgl.surfaces.remove(surface));
+			jgl.surfaces.remove(surface);
 		}
 		Some(surface)
 	}
@@ -474,7 +474,7 @@ impl Surface {
 				civ3_window::dialog::Buttons::Ok,
 				civ3_window::dialog::Icon::Warning,
 			);
-			crate::crt::exit(4);
+			civ3_core::lifetime::terminate(4);
 		}
 		// The pitch in pixels, of rows of whole dwords but for 24 and 32
 		// bits, whose rows the original rounds otherwise.

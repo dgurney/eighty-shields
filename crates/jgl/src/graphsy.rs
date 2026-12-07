@@ -399,7 +399,7 @@ impl Graphsy {
 	) -> Option<GraphsyRef> {
 		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(graphsy_base_vtable);
 		if flags & 1 != 0 {
-			crate::crt::operator_delete(jgl.graphsy_objects.remove(graphsy));
+			jgl.graphsy_objects.remove(graphsy);
 		}
 		Some(graphsy)
 	}

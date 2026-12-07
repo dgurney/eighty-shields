@@ -5,7 +5,6 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::crt::string::strncpy;
 use civ3_base::literals::Text;
 use civ3_base::literals::source::{str_pedia_icons, str_pedia_icons_missing_entry};
 use civ3_base::text::cstr;
@@ -431,8 +430,7 @@ impl TechTree {
 			for k in 0..4 {
 				let line = line_or_empty(reader.read_line());
 				let label = &mut tree_mut(cx, id).labels[k];
-				strncpy(label.data_mut(), &line, 0x103);
-				label.data_mut()[0x103] = 0;
+				label.assign_padded(&line);
 			}
 			reader.close();
 		}
