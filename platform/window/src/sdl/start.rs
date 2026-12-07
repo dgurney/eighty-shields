@@ -36,7 +36,7 @@ pub fn base_path() -> Result<PathBuf, String> {
 // Where the user's files for `app` of `org` go (made where it is not), or
 // SDL's error.
 pub fn pref_path(org: &str, app: &str) -> Result<PathBuf, String> {
-	let (org, app) = (c_string(org.as_bytes()), c_string(app.as_bytes()));
+	let (org, app) = (c_string(org), c_string(app));
 	// SAFETY: SDL reads the names during the call and returns a string the
 	// caller frees.
 	unsafe {
@@ -58,11 +58,7 @@ pub fn documents() -> Result<PathBuf, String> {
 // window's gestures tell left and right clicks apart before the game sees
 // buttons.
 pub fn init_video(name: &str, version: &str, identifier: &str) -> Result<(), String> {
-	let (name, version, identifier) = (
-		c_string(name.as_bytes()),
-		c_string(version.as_bytes()),
-		c_string(identifier.as_bytes()),
-	);
+	let (name, version, identifier) = (c_string(name), c_string(version), c_string(identifier));
 	default_video_driver();
 	// SAFETY: SDL copies the strings during each call.
 	unsafe {

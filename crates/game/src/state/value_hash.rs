@@ -252,9 +252,9 @@ pub fn value_hash(gs: &GameState, es: &EngineState, dump: Option<&mut dyn Write>
 
 /// The first line where two dumps differ, counted from 1, with each dump's
 /// line (empty past its end), or none where they are the same.
-pub fn first_difference<'a>(a: &'a [u8], b: &'a [u8]) -> Option<(usize, &'a [u8], &'a [u8])> {
-	let mut lines_a = a.split(|&c| c == b'\n');
-	let mut lines_b = b.split(|&c| c == b'\n');
+pub fn first_difference<'a>(a: &'a str, b: &'a str) -> Option<(usize, &'a str, &'a str)> {
+	let mut lines_a = a.split('\n');
+	let mut lines_b = b.split('\n');
 	let mut line = 1;
 	loop {
 		match (lines_a.next(), lines_b.next()) {

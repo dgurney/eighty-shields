@@ -3,7 +3,7 @@
 //! before continuing a multi-event operation after a callback.
 use civ3_core::{clock::now_us, guid::instance_guid};
 
-use crate::discovery::{game_port, lan_path};
+use crate::discovery::game_port;
 use crate::transport::{Role, Transport};
 use crate::wire::{MAX_MEMBERS, MAX_MESSAGE, MAX_PACKET, Packet};
 use crate::{
@@ -74,7 +74,7 @@ impl State {
 			let _ = std::fs::remove_file(p);
 		}
 		if on
-			&& let Some(dir) = lan_path(&options.lan_dir)
+			&& let Some(dir) = options.lan_dir.as_deref()
 			&& let Some(port) = self
 				.worker
 				.as_ref()

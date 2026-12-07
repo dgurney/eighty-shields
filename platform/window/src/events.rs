@@ -6,7 +6,7 @@ use civ3_core::{
 	clock,
 	log::{Level, log},
 };
-use civ3_io::{cp1252, host_bytes, vfs};
+use civ3_io::{cp1252, vfs};
 use sdl3_sys::{events::*, keycode::*, mouse::*, scancode::SDL_Scancode};
 
 use crate::game::Game;
@@ -364,7 +364,7 @@ fn save_screenshot() {
 		.find(|guest| !vfs::to_host(guest).unwrap().exists())
 		.unwrap();
 	let host = vfs::to_host_write(&guest, false).unwrap();
-	if display::save_screen(&host_bytes(host.as_os_str())) {
+	if display::save_screen(&host) {
 		vfs::written(&guest);
 	}
 }

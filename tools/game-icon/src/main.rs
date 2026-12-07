@@ -42,8 +42,11 @@ fn game_icon(game: &Path) -> Result<Vec<u8>, String> {
 	let mut icons = Vec::new();
 	for entry in std::fs::read_dir(game).map_err(|error| failed(game, error))? {
 		let path = entry.map_err(|error| failed(game, error))?.path();
-		let name = path.file_name().unwrap_or_default().as_encoded_bytes();
-		if name.starts_with(b"goggame-") && name.ends_with(b".ico") {
+		if path
+			.file_name()
+			.and_then(|name| name.to_str())
+			.is_some_and(|name| name.starts_with("goggame-") && name.ends_with(".ico"))
+		{
 			icons.push(path);
 		}
 	}

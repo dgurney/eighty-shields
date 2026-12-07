@@ -435,7 +435,7 @@ fn join(cx: &mut UiCx<'_>, name: &[u8], wait: u8) -> u32 {
 /// `port` (0x0049a5d0).
 fn set_host_address(cx: &mut UiCx<'_>, host: &[u8], port: u32) {
 	cx.ui.net.session.host_address = Some(Address {
-		host: text(host),
+		host: String::from_utf8_lossy(civ3_base::text::until_nul(host)).into_owned(),
 		port: port as u16,
 	});
 	remark(cx, 2, str_mp_port, &[Arg::Int(port)]);
@@ -807,14 +807,12 @@ pub fn connect(cx: &mut UiCx<'_>, name: &[u8], address: &[u8], wait: u8, attempt
 /// byte the first number.
 pub fn connect_ip(cx: &mut UiCx<'_>, name: &[u8], ip: u32, wait: u8, attempt: i32) -> u32 {
 	// "%d.%d.%d.%d" of its bytes, from the first (0x0049af9d).
-	let host = civ3_base::crt::format::sprintf(
-		b"%d.%d.%d.%d",
-		&[
-			Arg::Int(ip & 0xff),
-			Arg::Int(ip >> 8 & 0xff),
-			Arg::Int(ip >> 16 & 0xff),
-			Arg::Int(ip >> 24),
-		],
+	let host = format!(
+		"{}.{}.{}.{}",
+		ip & 0xff,
+		ip >> 8 & 0xff,
+		ip >> 16 & 0xff,
+		ip >> 24
 	);
 	let port = port_of(attempt);
 	cx.ui.net.session.host_address = Some(Address {

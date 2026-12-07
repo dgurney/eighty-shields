@@ -57,24 +57,27 @@ pub fn read(root: &Path, rel: &str) -> Option<Vec<u8>> {
 
 /// Whether `text` matches the glob `pattern`, whose * and ? stay within a
 /// name.
-fn glob(pattern: &[u8], text: &[u8]) -> bool {
-	let Some((&first, rest)) = pattern.split_first() else {
+fn glob(pattern: &str, text: &str) -> bool {
+	let mut pattern_chars = pattern.chars();
+	let Some(first) = pattern_chars.next() else {
 		return text.is_empty();
 	};
-	if first == b'*' {
-		for k in 0..=text.len() {
+	let rest = pattern_chars.as_str();
+	if first == '*' {
+		for (k, ch) in text.char_indices() {
 			if glob(rest, &text[k..]) {
 				return true;
 			}
-			if k < text.len() && text[k] == b'/' {
+			if ch == '/' {
 				return false;
 			}
 		}
-		return false;
+		return glob(rest, "");
 	}
-	match text.split_first() {
-		Some((&t, text_rest)) => {
-			(if first == b'?' { t != b'/' } else { first == t }) && glob(rest, text_rest)
+	let mut text_chars = text.chars();
+	match text_chars.next() {
+		Some(t) => {
+			(if first == '?' { t != '/' } else { first == t }) && glob(rest, text_chars.as_str())
 		}
 		None => false,
 	}
@@ -90,10 +93,9 @@ struct Ignore {
 /// they have a '/' before their end, with * and ?. Other forms, which the
 /// walk would get wrong, are an error.
 fn ignores(root: &Path) -> Result<Vec<Ignore>, String> {
-	let text = fs::read(root.join(".gitignore")).unwrap_or_default();
+	let text = fs::read_to_string(root.join(".gitignore")).unwrap_or_default();
 	let mut out = Vec::new();
-	for line in String::from_utf8_lossy(&text).split('\n') {
-		let line = line.strip_suffix('\r').unwrap_or(line);
+	for line in text.lines() {
 		if line.is_empty() || line.starts_with('#') {
 			continue;
 		}
@@ -120,13 +122,9 @@ fn ignores(root: &Path) -> Result<Vec<Ignore>, String> {
 
 fn ignored(ignores: &[Ignore], rel: &str, dir: bool) -> bool {
 	let name = rel.rsplit('/').next().unwrap();
-	ignores.iter().any(|ig| {
-		(dir || !ig.dirs)
-			&& glob(
-				ig.pattern.as_bytes(),
-				if ig.anchored { rel } else { name }.as_bytes(),
-			)
-	})
+	ignores
+		.iter()
+		.any(|ig| (dir || !ig.dirs) && glob(&ig.pattern, if ig.anchored { rel } else { name }))
 }
 
 fn walk(root: &Path, dir: &str, ignores: &[Ignore], out: &mut Vec<String>) -> Result<(), String> {
@@ -162,12 +160,12 @@ mod tests {
 
 	#[test]
 	fn globs_stay_within_a_name() {
-		assert!(glob(b"build*", b"build-clang"));
-		assert!(glob(b"*.sav", b"x.sav"));
-		assert!(!glob(b"*.sav", b"dir/x.sav"));
-		assert!(glob(b"a?c", b"abc"));
-		assert!(!glob(b"a?c", b"a/c"));
-		assert!(glob(b"tools/tester/target", b"tools/tester/target"));
-		assert!(!glob(b"tools/*/target", b"tools/a/b/target"));
+		assert!(glob("build*", "build-clang"));
+		assert!(glob("*.sav", "x.sav"));
+		assert!(!glob("*.sav", "dir/x.sav"));
+		assert!(glob("a?c", "abc"));
+		assert!(!glob("a?c", "a/c"));
+		assert!(glob("tools/tester/target", "tools/tester/target"));
+		assert!(!glob("tools/*/target", "tools/a/b/target"));
 	}
 }

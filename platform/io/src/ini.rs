@@ -17,7 +17,7 @@ struct Ini {
 
 static INI: LazyLock<Mutex<Ini>> = LazyLock::new(|| Mutex::new(Ini::default()));
 
-pub(crate) fn trim(mut bytes: &[u8]) -> &[u8] {
+fn trim(mut bytes: &[u8]) -> &[u8] {
 	while matches!(bytes.first(), Some(b' ' | b'\t' | b'\r' | b'\n')) {
 		bytes = &bytes[1..];
 	}
@@ -41,7 +41,7 @@ fn read_lines(vfs: &mut Vfs, file: &[u8]) -> Vec<Vec<u8>> {
 		.collect()
 }
 
-pub(crate) fn section_of(line: &[u8]) -> Option<&[u8]> {
+fn section_of(line: &[u8]) -> Option<&[u8]> {
 	let name = trim(line).strip_prefix(b"[")?;
 	Some(name.split(|&b| b == b']').next().unwrap())
 }

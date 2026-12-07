@@ -2,6 +2,7 @@
 //! builds differ, and the session's options from the environment.
 
 use std::env;
+use std::path::PathBuf;
 
 use civ3_core::log::{Level, log};
 
@@ -12,7 +13,7 @@ use crate::{BuildIdentity, Options, Status};
 const UNCOMPARED_ADVICE: &str = "\nTo play anyway, both players set AllowUncomparedBuilds=1 in the [Network] section of civ3remaster.ini. If the builds differ, the game can go out of step between the two machines.";
 
 // Whether the key names a source tree, so that two builds can be compared.
-pub fn comparable(key: &[u8]) -> bool {
+pub fn comparable(key: &str) -> bool {
 	comparable_key(key)
 }
 
@@ -22,12 +23,10 @@ pub fn comparable(key: &[u8]) -> bool {
 // unless both players allow it. CIV3R_NET_BUILD_KEY, a test aid, puts another
 // inputs key in its place.
 pub fn identity() -> BuildIdentity {
-	let key = env::var_os("CIV3R_NET_BUILD_KEY")
+	let key = env::var("CIV3R_NET_BUILD_KEY")
+		.ok()
 		.filter(|key| !key.is_empty())
-		.map_or_else(
-			|| civ3_core::version::stamp().inputs_key.as_bytes().to_vec(),
-			|key| key.as_encoded_bytes().to_vec(),
-		);
+		.unwrap_or_else(|| civ3_core::version::stamp().inputs_key.to_owned());
 	BuildIdentity {
 		protocol: PROTOCOL,
 		key,
@@ -58,8 +57,7 @@ pub fn identity_differences(
 		if theirs && ours {
 			out += &format!(
 				"{whose} build was made from other source code (inputs key {}; this one's is {}).\n",
-				String::from_utf8_lossy(&other.key),
-				String::from_utf8_lossy(&mine.key)
+				other.key, mine.key
 			);
 		} else {
 			out += &format!(
@@ -147,7 +145,7 @@ pub fn options_from_environment(allow_uncompared: bool) -> Options {
 		options.base = port as u16;
 	}
 	if let Some(dir) = env::var_os("CIV3R_NET_LAN").filter(|dir| !dir.is_empty()) {
-		options.lan_dir = dir.as_encoded_bytes().to_vec();
+		options.lan_dir = Some(PathBuf::from(dir));
 	}
 	if let Some(ms) = number("CIV3R_NET_TIMEOUT_MS") {
 		options.timeout_ms = ms as u32;
@@ -163,12 +161,12 @@ mod tests {
 	fn differences_name_what_differs() {
 		let mine = BuildIdentity {
 			protocol: 4,
-			key: b"abcd".to_vec(),
+			key: String::from("abcd"),
 		};
 		assert_eq!(identity_differences(&mine, &mine, true), "");
 		let other = BuildIdentity {
 			protocol: 3,
-			key: b"unknown".to_vec(),
+			key: String::from("unknown"),
 		};
 		assert_eq!(
 			identity_differences(&mine, &other, true),

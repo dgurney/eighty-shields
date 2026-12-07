@@ -346,16 +346,12 @@ pub fn open(game: &mut dyn Game, title: &[u8]) -> Opened {
 		frame,
 		..Window::default()
 	};
+	let title = civ3_io::cp1252::to_utf8(title);
 	log(
 		Level::Info,
-		format_args!(
-			"window '{}', {}x{}",
-			String::from_utf8_lossy(title),
-			size.width,
-			size.height
-		),
+		format_args!("window '{title}', {}x{}", size.width, size.height),
 	);
-	display::set_title(title);
+	display::set_title(&title);
 	if !clock::watching() {
 		events::sync_lock_keys();
 	}

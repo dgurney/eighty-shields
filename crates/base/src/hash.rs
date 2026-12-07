@@ -32,6 +32,7 @@
 
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::io::Write;
 
 use crate::arena::Handle;
@@ -234,7 +235,7 @@ pub struct Hasher<'a> {
 	elsewhere: u64,
 	mixed: u64,
 	dump: Option<&'a mut dyn Write>,
-	path: Vec<u8>,
+	path: String,
 	objects: HashMap<ObjectKey, Object>,
 	context: HashMap<TypeId, Box<dyn Any>>,
 }
@@ -252,7 +253,7 @@ impl<'a> Hasher<'a> {
 			elsewhere: 0,
 			mixed: 0,
 			dump: None,
-			path: Vec::new(),
+			path: String::new(),
 			objects: HashMap::new(),
 			context: HashMap::new(),
 		}
@@ -313,9 +314,9 @@ impl<'a> Hasher<'a> {
 		let size = self.path.len();
 		if self.dump.is_some() {
 			if !self.path.is_empty() {
-				self.path.push(b'.');
+				self.path.push('.');
 			}
-			self.path.extend_from_slice(name.as_bytes());
+			self.path.push_str(name);
 		}
 		let result = f(self);
 		self.path.truncate(size);
@@ -364,7 +365,7 @@ impl<'a> Hasher<'a> {
 	pub fn array<V: Visit>(&mut self, name: &str, items: Option<&[V]>, count: i64) {
 		self.named(name, |h| {
 			if count == 0 {
-				return h.marker(items.is_some(), b"empty buffer", b"empty buffer (null)");
+				return h.marker(items.is_some(), "empty buffer", "empty buffer (null)");
 			}
 			match items {
 				Some(items) if count > 0 && count as u64 <= items.len() as u64 => {
@@ -374,8 +375,8 @@ impl<'a> Hasher<'a> {
 				}
 				_ => h.marker(
 					items.is_some(),
-					b"unreadable buffer",
-					b"unreadable buffer (null)",
+					"unreadable buffer",
+					"unreadable buffer (null)",
 				),
 			}
 		});
@@ -389,7 +390,7 @@ impl<'a> Hasher<'a> {
 	/// An owned C string (None for a null pointer), to its first NUL.
 	pub fn string(&mut self, name: &str, text: Option<&[u8]>) {
 		self.named(name, |h| match text {
-			None => h.marker(false, b"", b"null string"),
+			None => h.marker(false, "", "null string"),
 			Some(text) => h.text_leaf(until_nul(text)),
 		});
 	}
@@ -398,15 +399,14 @@ impl<'a> Hasher<'a> {
 	pub fn item<V: Visit>(&mut self, index: i64, item: Option<&V>) {
 		match item {
 			Some(item) => self.at(index, item),
-			None => self.indexed(index, |h| h.marker(false, b"unreadable item", b"null item")),
+			None => self.indexed(index, |h| h.marker(false, "unreadable item", "null item")),
 		}
 	}
 
 	/// A line of the dump that adds nothing to the hash.
 	pub fn note(&mut self, text: &str) {
 		if let Some(dump) = self.dump.as_mut() {
-			let _ = dump.write_all(&self.path);
-			let _ = writeln!(dump, " = {text}");
+			let _ = writeln!(dump, "{} = {text}", self.path);
 		}
 	}
 
@@ -441,12 +441,12 @@ impl<'a> Hasher<'a> {
 
 	/// A pointer field hashed only by whether it is set.
 	pub fn presence(&mut self, name: &str, present: bool) {
-		self.named(name, |h| h.marker(present, b"present", b"absent"));
+		self.named(name, |h| h.marker(present, "present", "absent"));
 	}
 
 	/// An element of an array of pointers hashed only by whether it is set.
 	pub fn presence_at(&mut self, index: i64, present: bool) {
-		self.indexed(index, |h| h.marker(present, b"present", b"absent"));
+		self.indexed(index, |h| h.marker(present, "present", "absent"));
 	}
 
 	/// A pointer that counts only where it is exactly a registered object
@@ -456,33 +456,33 @@ impl<'a> Hasher<'a> {
 	pub fn exact_object(&mut self, name: &str, key: Option<ObjectKey>, kind: &str, missing: &str) {
 		self.named(name, |h| match key {
 			Some(key) if h.is_object(key, kind) => h.pointer(Target::Object { key, offset: 0 }),
-			_ => h.marker(key.is_some(), missing.as_bytes(), b"null"),
+			_ => h.marker(key.is_some(), missing, "null"),
 		});
 	}
 
 	/// A marker: something present that the hash does not see (`set_text`,
 	/// counted in `elsewhere`) or nothing (`empty_text`).
-	pub fn marker(&mut self, set: bool, set_text: &[u8], empty_text: &[u8]) {
+	pub fn marker(&mut self, set: bool, set_text: &str, empty_text: &str) {
 		if set {
 			self.elsewhere += 1;
 		}
 		self.leaf(b'p', if set { 3 } else { 0 }, |text| {
-			text.extend_from_slice(if set { set_text } else { empty_text })
+			text.push_str(if set { set_text } else { empty_text })
 		});
 	}
 
 	/// A pointer's target, at the current path.
 	pub fn pointer(&mut self, target: Target) {
 		match target {
-			Target::Null => self.leaf(b'p', 0, |text| text.extend_from_slice(b"null")),
+			Target::Null => self.leaf(b'p', 0, |text| text.push_str("null")),
 			Target::Symbol(symbol) => {
 				self.mix(&symbol.to_le_bytes());
 				let jgl = symbol >= 0x1000_0000;
 				self.leaf(b'p', 1, |text| {
-					text.extend_from_slice(if jgl {
-						b"jgl.dll+"
+					text.push_str(if jgl {
+						"jgl.dll+"
 					} else {
-						b"Civ3Conquests.exe+"
+						"Civ3Conquests.exe+"
 					});
 					hex(
 						text,
@@ -492,7 +492,7 @@ impl<'a> Hasher<'a> {
 			}
 			Target::Object { key, offset } => {
 				let Some(object) = self.objects.get(&key) else {
-					return self.marker(true, b"unresolved reference", b"null");
+					return self.marker(true, "unresolved reference", "null");
 				};
 				let (kind, outer, index) = (object.kind, object.outer, object.index);
 				self.mix(kind.as_bytes());
@@ -500,7 +500,7 @@ impl<'a> Hasher<'a> {
 				self.mix(&index.to_le_bytes());
 				self.mix(&offset.to_le_bytes());
 				self.leaf(b'p', 2, |text| {
-					text.extend_from_slice(kind.as_bytes());
+					text.push_str(kind);
 					if outer >= 0 {
 						let _ = write!(text, "[{outer}]");
 					}
@@ -508,7 +508,7 @@ impl<'a> Hasher<'a> {
 					hex(text, u64::from(offset));
 				});
 			}
-			Target::Unresolved => self.marker(true, b"unresolved reference", b"null"),
+			Target::Unresolved => self.marker(true, "unresolved reference", "null"),
 		}
 	}
 
@@ -553,23 +553,23 @@ impl<'a> Hasher<'a> {
 
 	// A kind and size tag after each value, so that fields cannot run into
 	// each other.
-	fn leaf(&mut self, kind: u8, size: u64, text: impl FnOnce(&mut Vec<u8>)) {
+	fn leaf(&mut self, kind: u8, size: u64, text: impl FnOnce(&mut String)) {
 		let s = (size as u32).to_le_bytes();
 		self.mix(&[kind, s[0], s[1], s[2], s[3]]);
 		if let Some(dump) = self.dump.as_mut() {
 			let mut line = self.path.clone();
-			line.extend_from_slice(b" = ");
+			line.push_str(" = ");
 			text(&mut line);
-			line.push(b'\n');
-			let _ = dump.write_all(&line);
+			line.push('\n');
+			let _ = dump.write_all(line.as_bytes());
 		}
 	}
 }
 
 // C's %#llx: "0" for 0, else 0x and lowercase hex digits.
-fn hex(text: &mut Vec<u8>, value: u64) {
+fn hex(text: &mut String, value: u64) {
 	if value == 0 {
-		text.push(b'0');
+		text.push('0');
 	} else {
 		let _ = write!(text, "{value:#x}");
 	}
@@ -577,16 +577,16 @@ fn hex(text: &mut Vec<u8>, value: u64) {
 
 /// Text in the dump: in quotes, with control bytes, bytes from 0x7f, the
 /// quote and the backslash as `\xNN`.
-fn quoted(out: &mut Vec<u8>, s: &[u8]) {
-	out.push(b'"');
+fn quoted(out: &mut String, s: &[u8]) {
+	out.push('"');
 	for &ch in s {
 		if !(0x20..0x7f).contains(&ch) || ch == b'"' || ch == b'\\' {
 			let _ = write!(out, "\\x{ch:02x}");
 		} else {
-			out.push(ch);
+			out.push(char::from(ch));
 		}
 	}
-	out.push(b'"');
+	out.push('"');
 }
 
 /// glibc's `%.17g`: the value correctly rounded to 17 significant digits,
@@ -594,16 +594,16 @@ fn quoted(out: &mut Vec<u8>, s: &[u8]) {
 /// exponent notation (at least two exponent digits) otherwise, with
 /// trailing zeros and a trailing point dropped; "nan" and "inf" with the
 /// sign bit's sign.
-pub fn g17(out: &mut Vec<u8>, value: f64) {
+pub fn g17(out: &mut String, value: f64) {
 	if value.is_sign_negative() {
-		out.push(b'-');
+		out.push('-');
 	}
 	if value.is_nan() {
-		out.extend_from_slice(b"nan");
+		out.push_str("nan");
 		return;
 	}
 	if value.is_infinite() {
-		out.extend_from_slice(b"inf");
+		out.push_str("inf");
 		return;
 	}
 	// Rust's exact formatting rounds the exact binary value half to even,
@@ -611,24 +611,24 @@ pub fn g17(out: &mut Vec<u8>, value: f64) {
 	let text = format!("{:.16e}", value.abs());
 	let (mantissa, exponent) = text.split_once('e').unwrap();
 	let exponent: i32 = exponent.parse().unwrap();
-	let digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).collect();
-	let mut body = Vec::new();
+	let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+	let mut body = String::new();
 	if (-4..17).contains(&exponent) {
 		if exponent < 0 {
-			body.extend_from_slice(b"0.");
-			body.extend(std::iter::repeat_n(b'0', (-exponent - 1) as usize));
-			body.extend_from_slice(&digits);
+			body.push_str("0.");
+			body.extend(std::iter::repeat_n('0', (-exponent - 1) as usize));
+			body.push_str(&digits);
 		} else {
 			let point = exponent as usize + 1;
-			body.extend_from_slice(&digits[..point]);
-			body.push(b'.');
-			body.extend_from_slice(&digits[point..]);
+			body.push_str(&digits[..point]);
+			body.push('.');
+			body.push_str(&digits[point..]);
 		}
 		trim_fraction(&mut body);
 	} else {
-		body.push(digits[0]);
-		body.push(b'.');
-		body.extend_from_slice(&digits[1..]);
+		body.push_str(&digits[..1]);
+		body.push('.');
+		body.push_str(&digits[1..]);
 		trim_fraction(&mut body);
 		let _ = write!(
 			body,
@@ -637,15 +637,15 @@ pub fn g17(out: &mut Vec<u8>, value: f64) {
 			exponent.abs()
 		);
 	}
-	out.extend_from_slice(&body);
+	out.push_str(&body);
 }
 
-fn trim_fraction(body: &mut Vec<u8>) {
-	if body.contains(&b'.') {
-		while body.last() == Some(&b'0') {
+fn trim_fraction(body: &mut String) {
+	if body.contains('.') {
+		while body.ends_with('0') {
 			body.pop();
 		}
-		if body.last() == Some(&b'.') {
+		if body.ends_with('.') {
 			body.pop();
 		}
 	}

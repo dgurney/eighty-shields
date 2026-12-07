@@ -26,12 +26,10 @@ impl DiagnosticSite {
 
 /// The original executable catches no exception it throws: a throw ends
 /// the game with the exception's type and what it says.
-pub fn uncaught_throw_at(site: DiagnosticSite, kind: &str, what: &[u8]) -> ! {
-	let what = crate::text::until_nul(what);
+pub fn uncaught_throw_at(site: DiagnosticSite, kind: &str, what: &str) -> ! {
 	fatal(format_args!(
-		"Uncaught C++ exception at {:08x}: {kind} ({})",
+		"Uncaught C++ exception at {:08x}: {kind} ({what})",
 		site.address(),
-		what.escape_ascii()
 	))
 }
 
@@ -70,7 +68,7 @@ mod tests {
 			uncaught_throw_at(
 				DiagnosticSite::flavor_version_throw,
 				"class std::runtime_error",
-				b"bad version\0x",
+				"bad version",
 			);
 		}
 	);

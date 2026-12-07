@@ -21,14 +21,3 @@ mod wait;
 #[cfg(not(test))]
 pub use engine::{charged, discard_steps, init, load_script};
 pub use sites::WaitSite;
-
-#[cfg(not(test))]
-fn path_from_bytes(bytes: &[u8]) -> &std::path::Path {
-	#[cfg(unix)]
-	{
-		use std::os::unix::ffi::OsStrExt;
-		std::path::Path::new(std::ffi::OsStr::from_bytes(bytes))
-	}
-	#[cfg(not(unix))]
-	std::path::Path::new(std::str::from_utf8(bytes).unwrap_or_default())
-}

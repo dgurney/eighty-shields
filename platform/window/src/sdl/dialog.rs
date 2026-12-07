@@ -1,4 +1,5 @@
 use std::ffi::CStr;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::mpsc::{self, Sender};
 
@@ -16,25 +17,32 @@ unsafe extern "C" fn chosen(
 ) {
 	// SAFETY: the dialog owns one sender, returned by its one completion
 	// callback, and SDL keeps the null-terminated list alive until it returns.
-	let sender = unsafe { Box::from_raw(userdata.cast::<Sender<Option<Vec<u8>>>>()) };
+	let sender = unsafe { Box::from_raw(userdata.cast::<Sender<Option<PathBuf>>>()) };
 	let path = if files.is_null() {
 		log(Level::Warn, format_args!("file dialog: {}", error()));
 		None
 	} else {
 		let first = unsafe { *files };
-		(!first.is_null()).then(|| unsafe { CStr::from_ptr(first) }.to_bytes().to_vec())
+		(!first.is_null()).then(|| {
+			PathBuf::from(
+				unsafe { CStr::from_ptr(first) }
+					.to_string_lossy()
+					.into_owned(),
+			)
+		})
 	};
 	let _ = sender.send(path);
 }
 
-pub fn choose_file(save: bool, filters: &[(String, String)], location: &[u8]) -> Option<Vec<u8>> {
-	let names: Vec<_> = filters
-		.iter()
-		.map(|(name, _)| c_string(name.as_bytes()))
-		.collect();
+pub fn choose_file(
+	save: bool,
+	filters: &[(String, String)],
+	location: Option<&Path>,
+) -> Option<PathBuf> {
+	let names: Vec<_> = filters.iter().map(|(name, _)| c_string(name)).collect();
 	let patterns: Vec<_> = filters
 		.iter()
-		.map(|(_, pattern)| c_string(pattern.as_bytes()))
+		.map(|(_, pattern)| c_string(pattern))
 		.collect();
 	let filters: Vec<_> = names
 		.iter()
@@ -45,8 +53,8 @@ pub fn choose_file(save: bool, filters: &[(String, String)], location: &[u8]) ->
 			..SDL_DialogFileFilter::default()
 		})
 		.collect();
-	let location = c_string(location);
-	let (sender, receiver) = mpsc::channel::<Option<Vec<u8>>>();
+	let location = location.map(|path| c_string(&path.to_string_lossy()));
+	let (sender, receiver) = mpsc::channel::<Option<PathBuf>>();
 	let context = Box::into_raw(Box::new(sender)).cast();
 	// SAFETY: all strings and filters outlive the asynchronous call.
 	unsafe {
@@ -58,11 +66,10 @@ pub fn choose_file(save: bool, filters: &[(String, String)], location: &[u8]) ->
 			ptr::null_mut()
 		};
 		SDL_free(windows.cast());
-		let start = if location.as_bytes().is_empty() {
-			ptr::null()
-		} else {
-			location.as_ptr()
-		};
+		let start = location
+			.as_ref()
+			.filter(|path| !path.as_bytes().is_empty())
+			.map_or(ptr::null(), |path| path.as_ptr());
 		let items = if filters.is_empty() {
 			ptr::null()
 		} else {
@@ -90,7 +97,7 @@ pub fn choose_file(save: bool, filters: &[(String, String)], location: &[u8]) ->
 // A warning in a box of the host's own, over no window.
 pub fn warn(title: &str, text: &str) {
 	default_video_driver();
-	let (title, text) = (c_string(title.as_bytes()), c_string(text.as_bytes()));
+	let (title, text) = (c_string(title), c_string(text));
 	// SAFETY: SDL reads the NUL-terminated strings during the call.
 	unsafe {
 		SDL_ShowSimpleMessageBox(
@@ -102,22 +109,10 @@ pub fn warn(title: &str, text: &str) {
 	}
 }
 
-pub fn warn_file(text: &CStr) {
-	default_video_driver();
-	unsafe {
-		SDL_ShowSimpleMessageBox(
-			SDL_MESSAGEBOX_WARNING,
-			c"Civilization III".as_ptr(),
-			text.as_ptr(),
-			ptr::null_mut(),
-		)
-	};
-}
-
 pub fn message_box(
 	parent: Option<Window>,
-	text: &[u8],
-	caption: &[u8],
+	text: &str,
+	caption: &str,
 	multiple: bool,
 	icon: u8,
 ) -> u32 {

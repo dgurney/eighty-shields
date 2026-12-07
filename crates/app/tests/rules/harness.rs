@@ -198,7 +198,7 @@ impl Front for Interfaced {
 /// the steps that the scripted input's engine runs once the next modal loop
 /// waits for input.
 pub fn queue_steps(steps: &str) {
-	civ3_autotest::load_script(format!("wait idle; {steps}").as_bytes(), b"rule case input");
+	civ3_autotest::load_script(&format!("wait idle; {steps}"), "rule case input");
 }
 
 pub fn run_group(group: &str) {

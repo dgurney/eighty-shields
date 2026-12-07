@@ -125,15 +125,17 @@ pub fn raise_open_file_limit() {
 // A debug text of the game's, which the original sent to an attached
 // debugger (OutputDebugStringA) and the log takes instead.
 pub fn debug_output(text: &[u8]) {
+	let text = text.split(|&byte| byte == 0).next().unwrap_or_default();
 	let end = text
 		.iter()
 		.rposition(|b| !matches!(b, b'\r' | b'\n'))
 		.map_or(0, |i| i + 1);
 	if end != 0 && crate::log::enabled(Level::Info) {
-		let mut message = b"game: ".to_vec();
-		message.extend_from_slice(&text[..end]);
-		message.truncate(4_095);
-		crate::log::bytes(Level::Info, &message);
+		let text = &text[..end.min(4_089)];
+		log(
+			Level::Info,
+			format_args!("game: {}", String::from_utf8_lossy(text)),
+		);
 	}
 }
 

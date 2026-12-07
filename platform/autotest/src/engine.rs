@@ -7,7 +7,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::env;
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 #[cfg(any(unix, feature = "mcp"))]
 use std::time::Duration;
@@ -19,7 +20,6 @@ use civ3_core::log::{Level, enabled, log};
 use civ3_core::process::{self, exit};
 use civ3_core::profile::{self, Phase};
 
-use crate::path_from_bytes;
 use crate::screen::Frame;
 use crate::screen::Screen;
 use crate::script::Key;
@@ -80,7 +80,14 @@ static CONTROL: Mutex<Controller> = Mutex::new(Controller {
 	log: None,
 });
 
-pub(crate) fn resolve_key(name: &[u8]) -> Option<Key> {
+enum Output {
+	None,
+	Text(String),
+	#[cfg(feature = "mcp")]
+	Png(Vec<u8>),
+}
+
+pub(crate) fn resolve_key(name: &str) -> Option<Key> {
 	automation::key_from_name(name).map(|(code, modifier)| Key { code, modifier })
 }
 
@@ -95,18 +102,18 @@ pub(crate) fn with_screen<T>(read: impl FnOnce(Screen<'_>) -> T) -> T {
 	})
 }
 
-fn startup_error(message: &[u8]) -> ! {
-	let _ = io::stderr().write_all(&[message, b"\n"].concat());
+fn startup_error(message: &str) -> ! {
+	eprintln!("{message}");
 	std::process::exit(1)
 }
 
 // Queues ';'-separated steps after those already queued, as CIV3R_SCRIPT's
 // are; exits with an error naming `where_` if one is malformed. The rule
 // runner's cases queue the input a modal loop they start waits for.
-pub fn load_script(text: &[u8], where_: &[u8]) {
+pub fn load_script(text: &str, where_: &str) {
 	let steps = match script::parse(text, where_, resolve_key) {
 		Ok(steps) => steps,
-		Err(errors) => startup_error(&errors.join(&b'\n')),
+		Err(errors) => startup_error(&errors.join("\n")),
 	};
 	let count = ENGINE.with_borrow_mut(|engine| {
 		engine.steps.extend(steps);
@@ -145,43 +152,41 @@ pub fn init() {
 		process::at_exit(profile::write);
 	}
 	if let Some(script) = env::var_os("CIV3R_SCRIPT") {
-		let text = script.as_encoded_bytes();
-		if let Some(path) = text.strip_prefix(b"@") {
-			let file = fs::read(path_from_bytes(path)).unwrap_or_else(|_| {
-				startup_error(&[b"CIV3R_SCRIPT: cannot read ".as_slice(), path].concat())
-			});
+		let text = script
+			.to_str()
+			.unwrap_or_else(|| startup_error("CIV3R_SCRIPT must be valid UTF-8"));
+		if let Some(path) = text.strip_prefix('@') {
+			let file = fs::read_to_string(path)
+				.unwrap_or_else(|_| startup_error(&format!("CIV3R_SCRIPT: cannot read {path}")));
 			load_script(
 				&script::file_steps(&file),
-				&[b"CIV3R_SCRIPT file ".as_slice(), path].concat(),
+				&format!("CIV3R_SCRIPT file {path}"),
 			);
 		} else {
-			load_script(text, b"CIV3R_SCRIPT");
+			load_script(text, "CIV3R_SCRIPT");
 		}
 	}
 	if let Some(path) = env::var_os("CIV3R_CONTROL") {
 		#[cfg(unix)]
 		{
 			let control = crate::control::Control::bind(path.as_ref())
-				.unwrap_or_else(|err| startup_error(err.as_bytes()));
+				.unwrap_or_else(|err| startup_error(&err));
 			CONTROL.lock().unwrap().socket = Some(control);
 		}
 		#[cfg(not(unix))]
 		{
 			let _ = path;
-			startup_error(b"CIV3R_CONTROL: not supported on Windows; use CIV3R_SCRIPT");
+			startup_error("CIV3R_CONTROL: not supported on Windows; use CIV3R_SCRIPT");
 		}
 	}
 	#[cfg(feature = "mcp")]
 	start_mcp();
 	if let Some(path) = env::var_os("CIV3R_CONTROL_LOG") {
 		let file = File::create(&path).unwrap_or_else(|_| {
-			startup_error(
-				&[
-					b"CIV3R_CONTROL_LOG: cannot write ".as_slice(),
-					path.as_encoded_bytes(),
-				]
-				.concat(),
-			)
+			startup_error(&format!(
+				"CIV3R_CONTROL_LOG: cannot write {}",
+				Path::new(&path).display()
+			))
 		});
 		CONTROL.lock().unwrap().log = Some(file);
 	}
@@ -204,7 +209,7 @@ fn start_mcp() {
 				.to_str()
 				.and_then(|text| text.parse::<u16>().ok())
 				.filter(|&port| port != 0)
-				.unwrap_or_else(|| startup_error(b"CIV3R_MCP: give a port from 1 to 65535"));
+				.unwrap_or_else(|| startup_error("CIV3R_MCP: give a port from 1 to 65535"));
 			(port, true)
 		}
 		None if deterministic() => return,
@@ -215,7 +220,7 @@ fn start_mcp() {
 	}
 	match civ3_mcp::start(port) {
 		Ok(server) => CONTROL.lock().unwrap().mcp = Some(server),
-		Err(error) if asked => startup_error(format!("CIV3R_MCP: {error}").as_bytes()),
+		Err(error) if asked => startup_error(&format!("CIV3R_MCP: {error}")),
 		Err(error) => log(
 			Level::Warn,
 			format_args!("MCP: {error} (the settings' [MCP] Port); going on without it"),
@@ -259,7 +264,7 @@ fn controlled() -> bool {
 }
 
 #[cfg(unix)]
-fn answer(text: &[u8]) {
+fn answer(text: &str) {
 	if let Some(control) = &mut CONTROL.lock().unwrap().socket {
 		control.answer(text);
 	}
@@ -387,20 +392,18 @@ fn queue_call(call: civ3_mcp::Call) {
 		let step = match task {
 			Task::Line(line) => match script::control_step(&line, origin, resolve_key) {
 				Some(Ok(step)) => step,
-				Some(Err(error)) => {
-					return call.answer(Err(String::from_utf8_lossy(&error).into_owned()));
-				}
+				Some(Err(error)) => return call.answer(Err(error)),
 				None => continue,
 			},
 			Task::Capture => Step {
 				at: None,
-				line: b"mcp screenshot".to_vec(),
+				line: String::from("mcp screenshot"),
 				command: Command::Capture,
 				origin,
 			},
 			Task::Query(query) => Step {
 				at: None,
-				line: format!("mcp {query:?}").into_bytes(),
+				line: format!("mcp {query:?}"),
 				command: Command::Query(query),
 				origin,
 			},
@@ -426,17 +429,18 @@ fn queue_call(call: civ3_mcp::Call) {
 // A call's step done: the call answered once its last step is done, or at
 // once where the step failed, its other steps dropped.
 #[cfg(feature = "mcp")]
-fn call_step_done(id: u64, command: &Command, outcome: Result<Vec<u8>, Vec<u8>>) {
+fn call_step_done(id: u64, outcome: Result<Output, String>) {
 	let done = ENGINE.with_borrow_mut(|engine| {
 		let pending = engine.calls.get_mut(&id)?;
 		match outcome {
 			Ok(result) => {
-				if !result.is_empty() {
-					pending.parts.push(if *command == Command::Capture {
-						civ3_mcp::Part::Png(result)
-					} else {
-						civ3_mcp::Part::Text(String::from_utf8_lossy(&result).into_owned())
-					});
+				match result {
+					Output::None => {}
+					Output::Text(text) if !text.is_empty() => {
+						pending.parts.push(civ3_mcp::Part::Text(text));
+					}
+					Output::Text(_) => {}
+					Output::Png(bytes) => pending.parts.push(civ3_mcp::Part::Png(bytes)),
 				}
 				pending.left -= 1;
 				if pending.left != 0 {
@@ -448,10 +452,7 @@ fn call_step_done(id: u64, command: &Command, outcome: Result<Vec<u8>, Vec<u8>>)
 			Err(error) => {
 				engine.steps.retain(|step| step.origin != Origin::Mcp(id));
 				let pending = engine.calls.remove(&id)?;
-				Some((
-					pending.call,
-					Err(String::from_utf8_lossy(&error).into_owned()),
-				))
+				Some((pending.call, Err(error)))
 			}
 		}
 	});
@@ -460,19 +461,14 @@ fn call_step_done(id: u64, command: &Command, outcome: Result<Vec<u8>, Vec<u8>>)
 	}
 }
 
-fn log_step(line: &[u8], start_us: u64) {
+fn log_step(line: &str, start_us: u64) {
 	if let Some(file) = &mut CONTROL.lock().unwrap().log {
-		let newline = if cfg!(windows) {
-			b"\r\n".as_slice()
-		} else {
-			b"\n"
-		};
-		let _ =
-			file.write_all(&[format!("{} ", start_us / 1000).as_bytes(), line, newline].concat());
+		let newline = if cfg!(windows) { "\r\n" } else { "\n" };
+		let _ = write!(file, "{} {line}{newline}", start_us / 1000);
 	}
 }
 
-fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Vec<u8>, Vec<u8>>) {
+fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Output, String>) {
 	let interval = if matches!(step.command, Command::Wait(_)) {
 		Phase::Wait
 	} else {
@@ -483,7 +479,7 @@ fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Ve
 		&& deterministic()
 		&& let Err(error) = civ3_net::flush(NET_TIMEOUT)
 	{
-		outcome = Err([b"net: ".as_slice(), error.as_bytes()].concat());
+		outcome = Err(format!("net: {error}"));
 	}
 	if outcome.is_ok() && step.command.recorded() {
 		log_step(&step.line, start_us);
@@ -498,14 +494,7 @@ fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Ve
 		};
 		#[cfg(not(feature = "mcp"))]
 		let level = Level::Error;
-		log(
-			level,
-			format_args!(
-				"autotest: {}: {}",
-				String::from_utf8_lossy(&step.line),
-				String::from_utf8_lossy(error)
-			),
-		);
+		log(level, format_args!("autotest: {}: {error}", step.line));
 	}
 	match step.origin {
 		Origin::Script => {
@@ -515,12 +504,15 @@ fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Ve
 		}
 		#[cfg(unix)]
 		Origin::Control => match outcome {
-			Ok(result) if result.is_empty() => answer(b"ok"),
-			Ok(result) => answer(&[b"ok ".as_slice(), &result].concat()),
-			Err(error) => answer(&[b"error: ".as_slice(), &error].concat()),
+			Ok(Output::None) => answer("ok"),
+			Ok(Output::Text(result)) if result.is_empty() => answer("ok"),
+			Ok(Output::Text(result)) => answer(&format!("ok {result}")),
+			#[cfg(feature = "mcp")]
+			Ok(Output::Png(_)) => unreachable!(),
+			Err(error) => answer(&format!("error: {error}")),
 		},
 		#[cfg(feature = "mcp")]
-		Origin::Mcp(id) => call_step_done(id, &step.command, outcome),
+		Origin::Mcp(id) => call_step_done(id, outcome),
 	}
 }
 
@@ -585,8 +577,8 @@ fn inject(game: &mut dyn Game, input: &Input) {
 		}
 		Input::Type(ref text) => {
 			let held = HELD_MODIFIERS.get();
-			let shift = resolve_key(b"shift").unwrap().modifier;
-			for &ch in text {
+			let shift = resolve_key("shift").unwrap().modifier;
+			for ch in text.bytes() {
 				let modifiers = if ch.is_ascii_uppercase() {
 					held | shift
 				} else {
@@ -602,8 +594,7 @@ fn inject(game: &mut dyn Game, input: &Input) {
 	ENGINE.with_borrow_mut(|engine| engine.idle.input_queued(now));
 }
 
-fn save_frame(frame: &Frame, path: &[u8]) -> bool {
-	let path = path_from_bytes(path);
+fn save_frame(frame: &Frame, path: &Path) -> bool {
 	match frame.save_png(path) {
 		Ok(()) => {
 			log(
@@ -622,23 +613,17 @@ fn save_frame(frame: &Frame, path: &[u8]) -> bool {
 	}
 }
 
-fn hash(game: &mut dyn Game) -> Vec<u8> {
+fn hash(game: &mut dyn Game) -> String {
 	let id = ENGINE.with_borrow_mut(|engine| {
 		let id = engine.dump_id;
 		engine.dump_id += 1;
 		id
 	});
-	let dir = env::var_os("CIV3R_VALUE_DUMP");
-	let path = dir.as_ref().map(|dir| {
-		[
-			dir.as_encoded_bytes(),
-			format!("/{id}_values.txt").as_bytes(),
-		]
-		.concat()
-	});
+	let path =
+		env::var_os("CIV3R_VALUE_DUMP").map(|dir| Path::new(&dir).join(format!("{id}_values.txt")));
 	let value = {
 		let _measured = profile::Span::new(Phase::ValueHash);
-		game.value_hash(path.as_deref().map(path_from_bytes))
+		game.value_hash(path.as_deref())
 	};
 	let mut result = String::new();
 	if let Some(value) = value {
@@ -662,54 +647,50 @@ fn hash(game: &mut dyn Game) -> Vec<u8> {
 	);
 	use std::fmt::Write as _;
 	write!(result, "{screen:016x}").unwrap();
-	result.into_bytes()
+	result
 }
 
-fn run(game: &mut dyn Game, command: &Command) -> Result<Vec<u8>, Vec<u8>> {
+fn run(game: &mut dyn Game, command: &Command) -> Result<Output, String> {
 	match command {
 		Command::Input(input) => inject(game, input),
 		Command::Shot(path) => {
 			let frame = with_screen(|screen| screen.snapshot());
-			if !save_frame(&frame, path) {
-				return Err([b"cannot save ".as_slice(), path].concat());
+			if !save_frame(&frame, Path::new(path)) {
+				return Err(format!("cannot save {path}"));
 			}
 			ENGINE.with_borrow_mut(|engine| engine.last_shot = frame);
-			return Ok(path.clone());
+			return Ok(Output::Text(path.clone()));
 		}
 		Command::PresentedShot(path, w, h) => {
-			if !automation::presented_shot(path, *w, *h) {
-				return Err([b"cannot save ".as_slice(), path].concat());
+			if !automation::presented_shot(Path::new(path), *w, *h) {
+				return Err(format!("cannot save {path}"));
 			}
-			return Ok(path.clone());
+			return Ok(Output::Text(path.clone()));
 		}
-		Command::Hash => return Ok(hash(game)),
-		Command::State => return Ok(state_report().into_bytes()),
+		Command::Hash => return Ok(Output::Text(hash(game))),
+		Command::State => return Ok(Output::Text(state_report())),
 		#[cfg(feature = "mcp")]
 		Command::Capture => {
 			return with_screen(|screen| screen.snapshot())
 				.png()
-				.map_err(|error| format!("cannot take a screenshot: {error}").into_bytes());
+				.map(Output::Png)
+				.map_err(|error| format!("cannot take a screenshot: {error}"));
 		}
 		#[cfg(feature = "mcp")]
-		Command::Query(query) => {
-			return game
-				.query(query)
-				.map(String::into_bytes)
-				.map_err(String::into_bytes);
-		}
+		Command::Query(query) => return game.query(query).map(Output::Text),
 		Command::Dialog(path) => {
-			automation::answer_dialog((path != b"cancel").then(|| path.clone()))
+			automation::answer_dialog((path != "cancel").then(|| PathBuf::from(path)))
 		}
 		Command::NetWait(players, timeout) => {
 			if let Err(error) = civ3_net::wait_players(*players, *timeout) {
-				return Err([b"net: ".as_slice(), error.as_bytes()].concat());
+				return Err(format!("net: {error}"));
 			}
 		}
 		// The peers must hear the departure before the controller's reply.
 		Command::Quit => civ3_net::leave_silently(),
 		Command::Wait(_) | Command::Cancel => unreachable!(),
 	}
-	Ok(Vec::new())
+	Ok(Output::None)
 }
 
 fn start(game: &mut dyn Game, step: Step) {
@@ -718,15 +699,11 @@ fn start(game: &mut dyn Game, step: Step) {
 		civ3_net::take();
 	}
 	let now = now_us();
-	trace(format_args!("step {}", String::from_utf8_lossy(&step.line)));
+	trace(format_args!("step {}", step.line));
 	if enabled(Level::Info) {
 		log(
 			Level::Info,
-			format_args!(
-				"autotest: {} ({})",
-				String::from_utf8_lossy(&step.line),
-				state_report()
-			),
+			format_args!("autotest: {} ({})", step.line, state_report()),
 		);
 	}
 	if let Command::Wait(kind) = step.command {
@@ -784,9 +761,9 @@ fn wait_over() -> bool {
 			return false;
 		}
 		Outcome::Done => Ok(if matches!(active.wait.kind, Wait::Time(_)) {
-			Vec::new()
+			Output::None
 		} else {
-			state_report().into_bytes()
+			Output::Text(state_report())
 		}),
 		Outcome::Cancelled(ms) | Outcome::TimedOut(ms) => {
 			let what = if matches!(outcome, Outcome::Cancelled(_)) {
@@ -794,8 +771,8 @@ fn wait_over() -> bool {
 			} else {
 				"timed out"
 			};
-			log_step(format!("wait {ms}").as_bytes(), active.wait.start_us);
-			Err(format!("{what} after {ms} ms ({})", state_report()).into_bytes())
+			log_step(&format!("wait {ms}"), active.wait.start_us);
+			Err(format!("{what} after {ms} ms ({})", state_report()))
 		}
 	};
 	finish(
@@ -839,7 +816,7 @@ pub(crate) fn tick(game: &mut dyn Game) {
 			let completed = ENGINE.with_borrow(|engine| engine.completed);
 			if let Some(suffix) = crate::prefix::fork_prefix(completed) {
 				ENGINE.with_borrow_mut(|engine| engine.steps.clear());
-				load_script(&suffix, b"prefix suffix");
+				load_script(&suffix, "prefix suffix");
 			}
 		}
 		#[cfg(not(target_os = "linux"))]

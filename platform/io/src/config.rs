@@ -5,15 +5,14 @@
 //! between runs.
 
 use std::ffi::OsString;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Write};
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, RwLock};
 
 use civ3_core::log::{Level, log};
 
-use crate::ini::{self, section_of, trim};
-use crate::path::{host_bytes, host_path};
+use crate::ini;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Backend {
@@ -67,7 +66,7 @@ pub struct Config {
 	pub keep_aspect: bool,
 	pub integer_scale: bool,
 	pub backend: Backend,
-	pub gpu_driver: Vec<u8>,
+	pub gpu_driver: String,
 	pub present_mode: PresentMode,
 	pub frames_in_flight: i32,
 	pub allow_uncompared_builds: bool,
@@ -91,7 +90,7 @@ impl Default for Config {
 			keep_aspect: true,
 			integer_scale: false,
 			backend: Backend::Auto,
-			gpu_driver: Vec::new(),
+			gpu_driver: String::new(),
 			present_mode: PresentMode::Auto,
 			frames_in_flight: 3,
 			allow_uncompared_builds: false,
@@ -103,7 +102,7 @@ impl Default for Config {
 	}
 }
 
-fn settings_text(c: &Config) -> Vec<u8> {
+fn settings_text(c: &Config) -> String {
 	let Config {
 		skip_intro,
 		start_science,
@@ -141,7 +140,7 @@ fn settings_text(c: &Config) -> Vec<u8> {
 		.find(|(_, value)| value == present_mode)
 		.unwrap()
 		.0;
-	let mut text = format!(
+	format!(
 		"; Civilization III remaster settings. These change only the platform layer
 ; (display, input, network) and the rates a new game starts with; the game's
 ; rules are untouched. The game rewrites this file to keep the window's size,
@@ -186,13 +185,7 @@ KeepAspect={keep_aspect}
 ; auto (SDL_GPU, falling back to SDL_Renderer), gpu, renderer
 Backend={backend}
 ; SDL_GPU driver: vulkan, metal, direct3d12 (empty = the platform default).
-GpuDriver="
-	)
-	.into_bytes();
-	text.extend_from_slice(gpu_driver);
-	text.extend_from_slice(
-		format!(
-			"
+GpuDriver={gpu_driver}
 ; auto: mailbox where available (tear-free, does not hold frames back), else
 ; FIFO. vsync (FIFO) can stall the game when the desktop shows frames more
 ; slowly than the refresh rate. immediate can tear.
@@ -225,10 +218,7 @@ Port={mcp_port}
 Width={window_width}
 Height={window_height}
 "
-		)
-		.as_bytes(),
-	);
-	text
+	)
 }
 
 #[derive(Debug, Default)]
@@ -239,38 +229,36 @@ struct Parsed {
 	rates_reset: bool,
 }
 
-fn boolean(out: &mut bool, value: &[u8]) -> Result<(), String> {
+fn boolean(out: &mut bool, value: &str) -> Result<(), String> {
 	*out = match value {
-		b"1" | b"true" | b"yes" | b"on" => true,
-		b"0" | b"false" | b"no" | b"off" => false,
+		"1" | "true" | "yes" | "on" => true,
+		"0" | "false" | "no" | "off" => false,
 		_ => return Err("must be 0 or 1".into()),
 	};
 	Ok(())
 }
 
-fn integer(out: &mut i32, value: &[u8], low: i32, high: i32) -> Result<(), String> {
-	let parsed = std::str::from_utf8(value)
-		.ok()
-		.filter(|v| !v.starts_with('+'))
-		.and_then(|v| v.parse().ok());
+fn integer(out: &mut i32, value: &str, low: i32, high: i32) -> Result<(), String> {
+	let parsed = (!value.starts_with('+'))
+		.then(|| value.parse().ok())
+		.flatten();
 	*out = parsed
 		.filter(|x| (low..=high).contains(x))
 		.ok_or_else(|| format!("must be a whole number from {low} to {high}"))?;
 	Ok(())
 }
 
-fn port(out: &mut u16, value: &[u8]) -> Result<(), String> {
+fn port(out: &mut u16, value: &str) -> Result<(), String> {
 	let mut port = 0;
 	integer(&mut port, value, 0, i32::from(u16::MAX))?;
 	*out = port as u16;
 	Ok(())
 }
 
-fn scale(out: &mut f64, value: &[u8]) -> Result<(), String> {
-	let parsed = std::str::from_utf8(value)
+fn scale(out: &mut f64, value: &str) -> Result<(), String> {
+	*out = value
+		.parse::<f64>()
 		.ok()
-		.and_then(|v| v.parse::<f64>().ok());
-	*out = parsed
 		.filter(|x| (0.0..=8.0).contains(x))
 		.ok_or("must be a number from 0 to 8")?;
 	Ok(())
@@ -278,7 +266,7 @@ fn scale(out: &mut f64, value: &[u8]) -> Result<(), String> {
 
 // A starting rate taken where `value` is one: whether it is. Invalid rates
 // are no error, but reset both.
-fn start_rate(out: &mut i32, value: &[u8]) -> bool {
+fn start_rate(out: &mut i32, value: &str) -> bool {
 	let mut rate = 0;
 	let valid = integer(&mut rate, value, 0, 100).is_ok() && rate % 10 == 0;
 	if valid {
@@ -287,10 +275,10 @@ fn start_rate(out: &mut i32, value: &[u8]) -> bool {
 	valid
 }
 
-fn choice<T: Copy>(out: &mut T, value: &[u8], choices: &[(&str, T)]) -> Result<(), String> {
+fn choice<T: Copy>(out: &mut T, value: &str, choices: &[(&str, T)]) -> Result<(), String> {
 	let (_, matched) = choices
 		.iter()
-		.find(|(name, _)| name.as_bytes() == value)
+		.find(|(name, _)| *name == value)
 		.ok_or_else(|| {
 			let names = choices
 				.iter()
@@ -304,93 +292,94 @@ fn choice<T: Copy>(out: &mut T, value: &[u8], choices: &[(&str, T)]) -> Result<(
 }
 
 fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
-	let Ok(file) = File::open(path) else {
+	let Ok(bytes) = fs::read(path) else {
 		return Parsed::default();
 	};
+	let text = String::from_utf8_lossy(&bytes);
 	let mut parsed = Parsed {
 		found: true,
 		..Parsed::default()
 	};
-	let mut section = Vec::new();
+	let mut section = String::new();
 	let mut invalid_rates = false;
-	for (index, line) in BufReader::new(file)
-		.split(b'\n')
-		.map_while(Result::ok)
-		.enumerate()
-	{
-		let line = trim(&line);
-		let problem = if line.is_empty() || matches!(line[0], b';' | b'#') {
+	for (index, line) in text.lines().enumerate() {
+		let line = line.trim_matches([' ', '\t', '\r', '\n']);
+		let problem = if line.is_empty() || line.starts_with([';', '#']) {
 			None
-		} else if let Some(name) = section_of(line) {
+		} else if let Some(name) = line.strip_prefix('[') {
+			let name = name.split(']').next().unwrap();
 			section = name.to_ascii_lowercase();
 			(!matches!(
-				section.as_slice(),
-				b"general"
-					| b"newgame"
-					| b"display"
-					| b"presentation"
-					| b"network"
-					| b"debug"
-					| b"mcp"
-					| b"window"
+				section.as_str(),
+				"general"
+					| "newgame"
+					| "display"
+					| "presentation"
+					| "network"
+					| "debug"
+					| "mcp"
+					| "window"
 			))
-			.then(|| format!("unknown section [{}]", String::from_utf8_lossy(&section)))
-		} else if let Some(equal) = line.iter().position(|&b| b == b'=') {
-			let key = trim(&line[..equal]).to_ascii_lowercase();
-			let value = trim(&line[equal + 1..]).to_ascii_lowercase();
-			let status = match (section.as_slice(), key.as_slice()) {
-				(b"general", b"skipintro") => boolean(&mut config.skip_intro, &value),
-				(b"newgame", b"science") => {
+			.then(|| format!("unknown section [{section}]"))
+		} else if let Some((key, value)) = line.split_once('=') {
+			let key = key
+				.trim_matches([' ', '\t', '\r', '\n'])
+				.to_ascii_lowercase();
+			let value = value
+				.trim_matches([' ', '\t', '\r', '\n'])
+				.to_ascii_lowercase();
+			let status = match (section.as_str(), key.as_str()) {
+				("general", "skipintro") => boolean(&mut config.skip_intro, &value),
+				("newgame", "science") => {
 					invalid_rates |= !start_rate(&mut config.start_science, &value);
 					Ok(())
 				}
-				(b"newgame", b"luxuries") => {
+				("newgame", "luxuries") => {
 					invalid_rates |= !start_rate(&mut config.start_luxury, &value);
 					Ok(())
 				}
-				(b"display", b"fullscreen") => boolean(&mut config.fullscreen, &value),
-				(b"display", b"gamewidth") => integer(&mut config.game_width, &value, 0, 8192),
-				(b"display", b"gameheight") => integer(&mut config.game_height, &value, 0, 8192),
-				(b"display", b"scale") => scale(&mut config.scale, &value),
-				(b"display", b"highdpi") => boolean(&mut config.high_dpi, &value),
-				(b"display", b"keepaspect") => boolean(&mut config.keep_aspect, &value),
-				(b"display", b"integerscale") => boolean(&mut config.integer_scale, &value),
-				(b"presentation", b"gpudriver") => {
+				("display", "fullscreen") => boolean(&mut config.fullscreen, &value),
+				("display", "gamewidth") => integer(&mut config.game_width, &value, 0, 8192),
+				("display", "gameheight") => integer(&mut config.game_height, &value, 0, 8192),
+				("display", "scale") => scale(&mut config.scale, &value),
+				("display", "highdpi") => boolean(&mut config.high_dpi, &value),
+				("display", "keepaspect") => boolean(&mut config.keep_aspect, &value),
+				("display", "integerscale") => boolean(&mut config.integer_scale, &value),
+				("presentation", "gpudriver") => {
 					config.gpu_driver = value;
 					Ok(())
 				}
-				(b"presentation", b"framesinflight") => {
+				("presentation", "framesinflight") => {
 					integer(&mut config.frames_in_flight, &value, 1, 3)
 				}
-				(b"presentation", b"backend") => choice(&mut config.backend, &value, &BACKENDS),
-				(b"presentation", b"presentmode") => {
+				("presentation", "backend") => choice(&mut config.backend, &value, &BACKENDS),
+				("presentation", "presentmode") => {
 					choice(&mut config.present_mode, &value, &PRESENT_MODES)
 				}
-				(b"network", b"allowuncomparedbuilds") => {
+				("network", "allowuncomparedbuilds") => {
 					boolean(&mut config.allow_uncompared_builds, &value)
 				}
-				(b"debug", b"updaterate") => integer(&mut config.update_rate, &value, 60, 120),
-				(b"mcp", b"port") => port(&mut config.mcp_port, &value),
-				(b"window", b"width") => integer(&mut config.window_width, &value, 0, 16384),
-				(b"window", b"height") => integer(&mut config.window_height, &value, 0, 16384),
+				("debug", "updaterate") => integer(&mut config.update_rate, &value, 60, 120),
+				("mcp", "port") => port(&mut config.mcp_port, &value),
+				("window", "width") => integer(&mut config.window_width, &value, 0, 16384),
+				("window", "height") => integer(&mut config.window_height, &value, 0, 16384),
 				_ => {
-					let section = match section.as_slice() {
-						b"general" => Some("General"),
-						b"newgame" => Some("NewGame"),
-						b"display" => Some("Display"),
-						b"presentation" => Some("Presentation"),
-						b"network" => Some("Network"),
-						b"debug" => Some("Debug"),
-						b"mcp" => Some("MCP"),
-						b"window" => Some("Window"),
+					let section = match section.as_str() {
+						"general" => Some("General"),
+						"newgame" => Some("NewGame"),
+						"display" => Some("Display"),
+						"presentation" => Some("Presentation"),
+						"network" => Some("Network"),
+						"debug" => Some("Debug"),
+						"mcp" => Some("MCP"),
+						"window" => Some("Window"),
 						_ => None,
 					};
 					if let Some(section) = section {
 						parsed.errors.push(format!(
-							"{}:{}: unknown setting {} in [{section}]",
+							"{}:{}: unknown setting {key} in [{section}]",
 							path.display(),
 							index + 1,
-							String::from_utf8_lossy(&key)
 						));
 					}
 					Ok(())
@@ -399,9 +388,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			if section.is_empty() {
 				Some(String::from("setting outside a section"))
 			} else {
-				status
-					.err()
-					.map(|error| format!("{} {error}", String::from_utf8_lossy(&key)))
+				status.err().map(|error| format!("{key} {error}"))
 			}
 		} else {
 			Some(String::from("expected key=value"))
@@ -432,7 +419,7 @@ fn write_settings(path: &Path, config: &Config) -> io::Result<()> {
 			Err(error) => return Err(error),
 		}
 	};
-	let result = file.write_all(&settings_text(config));
+	let result = file.write_all(settings_text(config).as_bytes());
 	drop(file);
 	let result = result.and_then(|()| fs::rename(&tmp, path));
 	if result.is_err() {
@@ -637,20 +624,10 @@ fn save_window_size(width: i32, height: i32) -> bool {
 
 // Rewrites the settings' path when a prefix replay moves the overlay that
 // holds it.
-pub fn move_path(from: &[u8], to: &[u8]) {
+pub fn move_path(from: &Path, to: &Path) {
 	let mut path = SETTINGS_PATH.lock().unwrap();
-	let prefix = if from.ends_with(b"/") {
-		from.to_vec()
-	} else {
-		[from, b"/"].concat()
-	};
-	if let Some(relative) = host_bytes(path.as_os_str()).strip_prefix(prefix.as_slice()) {
-		let separator = if to.ends_with(b"/") {
-			b"".as_slice()
-		} else {
-			b"/"
-		};
-		*path = host_path(&[to, separator, relative].concat());
+	if let Ok(relative) = path.strip_prefix(from) {
+		*path = to.join(relative);
 	}
 }
 
@@ -662,7 +639,7 @@ mod tests {
 	fn keeps_settings_round_trippable() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, b"[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[newgame]\nScience=30\nLuxuries=70\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
+		fs::write(&path, "[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[newgame]\nScience=30\nLuxuries=70\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
 		assert!(parsed.found);
@@ -687,7 +664,7 @@ mod tests {
 	fn diagnostics_use_original_line_numbers_and_validation() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, b"# note\r\nx=1\n[Other]\nsetting=4\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n[MCP]\nPort=65536\n").unwrap();
+		fs::write(&path, "# note\r\nx=1\n[Other]\nsetting=4\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n[MCP]\nPort=65536\n").unwrap();
 		let parsed = parse_settings(&path, &mut Config::default());
 		let expected = [
 			"2: setting outside a section",
@@ -735,7 +712,7 @@ mod tests {
 			);
 			assert!(config.skip_intro);
 		}
-		fs::write(&path, b"[NewGame]\nScience=0\nLuxuries=100\n").unwrap();
+		fs::write(&path, "[NewGame]\nScience=0\nLuxuries=100\n").unwrap();
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
 		assert!(!parsed.rates_reset);

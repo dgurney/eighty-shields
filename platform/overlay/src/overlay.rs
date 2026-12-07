@@ -121,13 +121,8 @@ pub(crate) fn render_warning(error: &str) {
 // The log's lines, at their seconds since start, for the log window.
 fn install_log_sink(enabled: bool) {
 	log::set_sink(enabled.then(|| {
-		Box::new(|level: Level, seconds: f64, text: &[u8]| {
-			let text = text.split(|&byte| byte == 0).next().unwrap_or_default();
-			push_log(
-				level as u8,
-				seconds,
-				String::from_utf8_lossy(text).into_owned(),
-			);
+		Box::new(|level: Level, seconds: f64, text: &str| {
+			push_log(level as u8, seconds, text.to_owned());
 		}) as log::Sink
 	}));
 }

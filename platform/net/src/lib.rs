@@ -35,14 +35,14 @@ pub use types::{
 fn test_options() -> Options {
 	Options {
 		base: 0,
-		name: vec![],
-		lan_dir: vec![],
+		name: String::new(),
+		lan_dir: None,
 		timeout_ms: 0,
 		gated: true,
 		allow: false,
 		build: BuildIdentity {
 			protocol: wire::PROTOCOL,
-			key: b"abcd".to_vec(),
+			key: String::from("abcd"),
 		},
 	}
 }
@@ -98,10 +98,7 @@ impl Options {
 		if self.name.is_empty() {
 			log(level, format_args!("net: {message}"));
 		} else {
-			log(
-				level,
-				format_args!("net: ({}) {message}", String::from_utf8_lossy(&self.name)),
-			);
+			log(level, format_args!("net: ({}) {message}", self.name));
 		}
 	}
 }

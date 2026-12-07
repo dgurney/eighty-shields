@@ -205,12 +205,12 @@ fn the_walk_hashes_and_dumps_as_the_cpp_hasher() {
 fn g17_as_glibc() {
 	for line in include_str!("g17.txt").lines() {
 		let (bits, text) = line[2..].split_once(' ').unwrap();
-		let mut out = Vec::new();
+		let mut out = String::new();
 		g17(
 			&mut out,
 			f64::from_bits(u64::from_str_radix(bits, 16).unwrap()),
 		);
-		assert_eq!(String::from_utf8(out).unwrap(), text, "{bits}");
+		assert_eq!(out, text, "{bits}");
 	}
 }
 

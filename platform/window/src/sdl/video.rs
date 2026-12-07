@@ -136,7 +136,7 @@ impl Window {
 		unsafe { SDL_SetWindowMouseGrab(self.raw(), on) };
 	}
 
-	pub fn set_title(self, title: &[u8]) {
+	pub fn set_title(self, title: &str) {
 		let title = c_string(title);
 		unsafe { SDL_SetWindowTitle(self.raw(), title.as_ptr()) };
 	}

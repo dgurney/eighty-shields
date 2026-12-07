@@ -4,14 +4,13 @@
 //! anywhere the game can name, and blocks until the player has chosen.
 
 use std::collections::VecDeque;
-use std::ffi::CStr;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crate::{display, sdl};
 use civ3_core::log::{Level, log};
 use civ3_core::rounds;
-use civ3_io::{cp1252, host_bytes, host_path, vfs};
+use civ3_io::{cp1252, vfs};
 
 // One of a file dialog's filters, as Windows' have them: a description, and
 // its patterns ("*.SAV", or several with ';' between them), code page 1252.
@@ -67,13 +66,13 @@ pub enum Response {
 	Ignore = 5,
 }
 
-static ANSWERS: Mutex<VecDeque<Option<Vec<u8>>>> = Mutex::new(VecDeque::new());
+static ANSWERS: Mutex<VecDeque<Option<PathBuf>>> = Mutex::new(VecDeque::new());
 
 // For scripted sessions: what the next dialog answers in the place of the
-// player, a host path (UTF-8), or none to cancel. Answers are taken in the
-// order given; without one, the host's dialog is shown, or, without a
-// display to show it on, the dialog is cancelled.
-pub fn answer(path: Option<Vec<u8>>) {
+// player, a host path, or none to cancel. Answers are taken in the order
+// given; without one, the host's dialog is shown, or, without a display to
+// show it on, the dialog is cancelled.
+pub fn answer(path: Option<PathBuf>) {
 	ANSWERS.lock().unwrap().push_back(path);
 }
 
@@ -119,7 +118,7 @@ fn sdl_pattern(patterns: &[u8]) -> String {
 	}
 }
 
-fn show(save: bool, filters: &[Filter], file: &[u8], folder: &[u8]) -> Option<Vec<u8>> {
+fn show(save: bool, filters: &[Filter], file: &[u8], folder: &[u8]) -> Option<PathBuf> {
 	if sdl::unseen_video() {
 		log(
 			Level::Info,
@@ -137,11 +136,7 @@ fn show(save: bool, filters: &[Filter], file: &[u8], folder: &[u8]) -> Option<Ve
 		})
 		.collect::<Vec<_>>();
 	let location = start(file, folder);
-	let location = location
-		.as_ref()
-		.map(|path| host_bytes(path.as_os_str()))
-		.unwrap_or_default();
-	sdl::choose_file(save, &filters, &location)
+	sdl::choose_file(save, &filters, location.as_deref())
 }
 
 // The guest path of the file the player chose, or none where they
@@ -159,50 +154,48 @@ pub fn choose(request: &Request) -> Option<Vec<u8>> {
 	let save = *kind == Kind::Save;
 	rounds::effect("dialog::choose");
 	let location = start(file, folder);
-	let location = location
-		.as_ref()
-		.map(|path| host_bytes(path.as_os_str()))
-		.unwrap_or_default();
 	log(
 		Level::Info,
 		format_args!(
 			"file dialog: {}, starting at {}",
 			if save { "save" } else { "open" },
-			String::from_utf8_lossy(&location)
+			location
+				.as_ref()
+				.map_or_else(String::new, |path| path.display().to_string())
 		),
 	);
 	loop {
 		let answer = ANSWERS.lock().unwrap().pop_front();
 		let scripted = answer.is_some();
-		let host = match answer {
+		let mut path = match answer {
 			Some(answer) => answer,
 			None => show(save, filters, file, folder),
 		}?;
-		let mut path = host_path(&host);
 		if save && !extension.is_empty() && path.extension().is_none() {
 			let mut filename = path.into_os_string();
 			filename.push(".");
 			filename.push(cp1252::to_utf8(extension));
 			path = filename.into();
 		}
-		let refused: &CStr = match vfs::guest_path(&path) {
-			None => c"This file's name or folder cannot be used: the game takes names of the Western European (Windows-1252) characters only, of up to 259 bytes.",
-			Some(_) if !save && !path.is_file() => c"The file is not there.",
+		let refused = match vfs::guest_path(&path) {
+			None => {
+				"This file's name or folder cannot be used: the game takes names of the Western European (Windows-1252) characters only, of up to 259 bytes."
+			}
+			Some(_) if !save && !path.is_file() => "The file is not there.",
 			Some(guest) => {
-				log(Level::Info, format_args!("file dialog: {}", String::from_utf8_lossy(&guest)));
+				log(
+					Level::Info,
+					format_args!("file dialog: {}", cp1252::to_utf8(&guest)),
+				);
 				return Some(guest);
 			}
 		};
 		log(
 			Level::Warn,
-			format_args!(
-				"file dialog: {} refused: {}",
-				path.display(),
-				refused.to_string_lossy()
-			),
+			format_args!("file dialog: {} refused: {refused}", path.display()),
 		);
 		if !scripted {
-			sdl::warn_file(refused);
+			sdl::warn("Civilization III", refused);
 		}
 	}
 }
@@ -210,18 +203,16 @@ pub fn choose(request: &Request) -> Option<Vec<u8>> {
 // Shows the message and waits for a button; Escape chooses the default.
 pub fn message(text: &[u8], caption: &[u8], buttons: Buttons, icon: Icon) -> Response {
 	rounds::effect("dialog::message");
+	let text = cp1252::to_utf8(text);
+	let caption = cp1252::to_utf8(caption);
 	log(
 		Level::Warn,
-		format_args!(
-			"message box \"{}\": {}",
-			String::from_utf8_lossy(caption),
-			String::from_utf8_lossy(text)
-		),
+		format_args!("message box \"{caption}\": {text}"),
 	);
 	match sdl::message_box(
 		display::window(),
-		text,
-		caption,
+		&text,
+		&caption,
 		buttons == Buttons::AbortRetryIgnore,
 		icon as u8,
 	) {

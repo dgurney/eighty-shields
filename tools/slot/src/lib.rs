@@ -15,7 +15,6 @@ use std::ffi::OsString;
 use std::io;
 use std::num::NonZeroUsize;
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
-use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::str::FromStr;
@@ -49,7 +48,7 @@ impl FromStr for Request {
 		if text == "all" {
 			return Ok(Self::All);
 		}
-		number(text.as_bytes(), i32::MAX as u64)
+		number(text, i32::MAX as u64)
 			.and_then(|count| NonZeroUsize::new(count as usize))
 			.map(Self::Slots)
 			.ok_or(())
@@ -75,7 +74,10 @@ impl Slots {
 			return Ok(Some(Self { fds: Vec::new() }));
 		}
 		let floor = match nonempty_var("CIV3R_SLOT_MEM_FLOOR_MB") {
-			Some(value) => number(value.as_bytes(), u64::MAX).ok_or(Errno::INVAL)?,
+			Some(value) => value
+				.to_str()
+				.and_then(|value| number(value, u64::MAX))
+				.ok_or(Errno::INVAL)?,
 			None => (total / 10).max(2048),
 		};
 		let (wanted, first) = match request {
@@ -219,7 +221,9 @@ fn capacity(total_mib: u64) -> io::Result<usize> {
 fn configured_size() -> Option<io::Result<usize>> {
 	let value = nonempty_var("CIV3R_SLOTS").or_else(|| nonempty_var("CIV3R_JOBS"))?;
 	Some(
-		number(value.as_bytes(), i32::MAX as u64)
+		value
+			.to_str()
+			.and_then(|value| number(value, i32::MAX as u64))
 			.map(|size| size as usize)
 			.ok_or(Errno::INVAL.into()),
 	)
@@ -230,15 +234,11 @@ fn nonempty_var(key: &str) -> Option<OsString> {
 }
 
 // Decimal digits alone, no sign or space.
-fn number(text: &[u8], max: u64) -> Option<u64> {
-	if text.is_empty() || !text.iter().all(u8::is_ascii_digit) {
+fn number(text: &str, max: u64) -> Option<u64> {
+	if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
 		return None;
 	}
-	str::from_utf8(text)
-		.ok()?
-		.parse()
-		.ok()
-		.filter(|&value| value <= max)
+	text.parse().ok().filter(|&value| value <= max)
 }
 
 #[cfg(target_vendor = "apple")]

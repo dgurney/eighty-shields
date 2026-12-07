@@ -123,7 +123,7 @@ impl Flavor {
 		// The original throws its argument's slot, which it has made the
 		// int.
 		if self.version != Flavors::current_version {
-			uncaught_throw_at(DiagnosticSite::flavor_version_throw, "int", b"1");
+			uncaught_throw_at(DiagnosticSite::flavor_version_throw, "int", "1");
 		}
 		fread(&mut self.name.chars, name_size as u32, 1, file);
 		get(file, &mut self.relation_count);
@@ -319,7 +319,7 @@ impl Flavors {
 		};
 		get(file, &mut f.version);
 		if f.version != Self::current_version {
-			uncaught_throw_at(DiagnosticSite::flavors_version_throw, "int", b"0");
+			uncaught_throw_at(DiagnosticSite::flavors_version_throw, "int", "0");
 		}
 		get(file, &mut f.count);
 		{

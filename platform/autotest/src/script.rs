@@ -56,7 +56,7 @@ pub(crate) enum Input {
 	Resize(u32, u32),
 	Key(Key, Vec<Key>),
 	KeyHold(Key, bool),
-	Type(Vec<u8>),
+	Type(String),
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -71,13 +71,13 @@ pub(crate) enum Command {
 	#[cfg(feature = "mcp")]
 	#[cfg_attr(test, allow(dead_code))]
 	Query(civ3_window::Query),
-	Shot(Vec<u8>),
-	PresentedShot(Vec<u8>, i32, i32),
+	Shot(String),
+	PresentedShot(String, i32, i32),
 	Wait(Wait),
 	Hash,
 	State,
 	NetWait(u32, u64),
-	Dialog(Vec<u8>),
+	Dialog(String),
 	Quit,
 	Cancel,
 }
@@ -111,79 +111,70 @@ pub(crate) enum Origin {
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) struct Step {
 	pub at: Option<u64>,
-	pub line: Vec<u8>,
+	pub line: String,
 	pub command: Command,
 	pub origin: Origin,
 }
 
-// Words split on the six ASCII whitespace characters. Paths and command
-// arguments keep their bytes as given, which on Unix need not be UTF-8.
-fn words(line: &[u8]) -> impl Iterator<Item = &[u8]> {
-	line.split(|&b| matches!(b, b' ' | b'\t'..=b'\r'))
+// Words split on the six ASCII whitespace characters.
+fn words(line: &str) -> impl Iterator<Item = &str> {
+	line.split(|c: char| matches!(c, ' ' | '\t'..='\r'))
 		.filter(|word| !word.is_empty())
 }
 
-fn number<T: std::str::FromStr>(word: &[u8]) -> Option<T> {
-	if word.starts_with(b"+") {
+fn number<T: std::str::FromStr>(word: &str) -> Option<T> {
+	if word.starts_with('+') {
 		return None;
 	}
-	std::str::from_utf8(word).ok()?.parse().ok()
+	word.parse().ok()
 }
 
-fn position(x: &[u8], y: &[u8]) -> Option<(i32, i32)> {
+fn position(x: &str, y: &str) -> Option<(i32, i32)> {
 	Some((number(x)?, number(y)?))
 }
 
-fn dimensions(w: &[u8], h: &[u8]) -> Option<(i32, i32)> {
+fn dimensions(w: &str, h: &str) -> Option<(i32, i32)> {
 	let (w, h) = position(w, h)?;
 	(w > 0 && h > 0).then_some((w, h))
 }
 
-fn button(word: &[u8]) -> Option<Button> {
+fn button(word: &str) -> Option<Button> {
 	match word {
-		b"left" => Some(Button::Left),
-		b"middle" => Some(Button::Middle),
-		b"right" => Some(Button::Right),
+		"left" => Some(Button::Left),
+		"middle" => Some(Button::Middle),
+		"right" => Some(Button::Right),
 		_ => None,
 	}
 }
 
-fn keys(
-	mut name: &[u8],
-	resolve: impl Fn(&[u8]) -> Option<Key>,
-) -> Result<(Key, Vec<Key>), Vec<u8>> {
+fn keys(mut name: &str, resolve: impl Fn(&str) -> Option<Key>) -> Result<(Key, Vec<Key>), String> {
 	let mut modifiers = Vec::new();
-	while let Some(plus) = name
-		.iter()
-		.position(|&b| b == b'+')
-		.filter(|&p| p + 1 < name.len())
-	{
-		let modifier = &name[..plus];
-		if !matches!(modifier, b"shift" | b"ctrl" | b"alt") {
-			return Err([b"key: unknown modifier ".as_slice(), modifier].concat());
+	while let Some((modifier, rest)) = name.split_once('+').filter(|(_, rest)| !rest.is_empty()) {
+		if !matches!(modifier, "shift" | "ctrl" | "alt") {
+			return Err(format!("key: unknown modifier {modifier}"));
 		}
 		modifiers.push(resolve(modifier).expect("SDL's left modifier keys"));
-		name = &name[plus + 1..];
+		name = rest;
 	}
-	let key = resolve(name).ok_or_else(|| [b"key: unknown key name ".as_slice(), name].concat())?;
+	let key = resolve(name).ok_or_else(|| format!("key: unknown key name {name}"))?;
 	Ok((key, modifiers))
 }
 
-fn wait(args: &[&[u8]]) -> Option<Wait> {
+fn wait(args: &[&str]) -> Option<Wait> {
 	match args {
-		[b"idle"] => Some(Wait::Idle(IDLE_TIMEOUT)),
-		[b"idle", timeout] => Some(Wait::Idle(number(timeout)?)),
-		[b"change"] => Some(Wait::Change(SCREEN_TIMEOUT)),
-		[b"change", timeout] => Some(Wait::Change(number(timeout)?)),
-		[b"stable"] => Some(Wait::Stable {
+		["idle"] => Some(Wait::Idle(IDLE_TIMEOUT)),
+		["idle", timeout] => Some(Wait::Idle(number(timeout)?)),
+		["change"] => Some(Wait::Change(SCREEN_TIMEOUT)),
+		["change", timeout] => Some(Wait::Change(number(timeout)?)),
+		["stable"] => Some(Wait::Stable {
 			ms: STABLE_MS,
 			timeout: SCREEN_TIMEOUT,
 		}),
-		[b"stable", ms] => Some(Wait::Stable {
+		["stable", ms] => Some(Wait::Stable {
 			ms: number(ms)?,
 			timeout: SCREEN_TIMEOUT,
 		}),
-		[b"stable", ms, timeout] => Some(Wait::Stable {
+		["stable", ms, timeout] => Some(Wait::Stable {
 			ms: number(ms)?,
 			timeout: number(timeout)?,
 		}),
@@ -193,222 +184,212 @@ fn wait(args: &[&[u8]]) -> Option<Wait> {
 }
 
 fn command(
-	cmd: &[u8],
-	args: &[&[u8]],
-	resolve: impl Fn(&[u8]) -> Option<Key>,
-) -> Result<Command, Vec<u8>> {
+	cmd: &str,
+	args: &[&str],
+	resolve: impl Fn(&str) -> Option<Key>,
+) -> Result<Command, String> {
 	use Command::{Cancel, Dialog, Hash, NetWait, PresentedShot, Quit, Shot, State};
 	let input = match cmd {
-		b"shot" => {
+		"shot" => {
 			return match args {
-				[path] => Ok(Shot(path.to_vec())),
-				_ => Err(b"usage: shot <file.png>".to_vec()),
+				[path] => Ok(Shot((*path).to_owned())),
+				_ => Err(String::from("usage: shot <file.png>")),
 			};
 		}
-		b"pshot" => {
+		"pshot" => {
 			return match args {
-				[path] => Ok(PresentedShot(path.to_vec(), 0, 0)),
+				[path] => Ok(PresentedShot((*path).to_owned(), 0, 0)),
 				[path, w, h] => dimensions(w, h)
-					.map(|(w, h)| PresentedShot(path.to_vec(), w, h))
-					.ok_or_else(|| b"pshot: width and height must be positive integers".to_vec()),
-				_ => Err(b"usage: pshot <file.png> [width height]".to_vec()),
+					.map(|(w, h)| PresentedShot((*path).to_owned(), w, h))
+					.ok_or_else(|| {
+						String::from("pshot: width and height must be positive integers")
+					}),
+				_ => Err(String::from("usage: pshot <file.png> [width height]")),
 			};
 		}
-		b"resize" => match args {
+		"resize" => match args {
 			[w, h] => dimensions(w, h).map(|(w, h)| Input::Resize(w as u32, h as u32)),
 			_ => None,
 		}
-		.ok_or(b"usage: resize <width> <height> (positive integers)".as_slice())?,
-		b"mouse" => match args {
-			[phase @ (b"down" | b"up"), x, y, rest @ ..] => position(x, y).and_then(|(x, y)| {
+		.ok_or("usage: resize <width> <height> (positive integers)")?,
+		"mouse" => match args {
+			[phase @ ("down" | "up"), x, y, rest @ ..] => position(x, y).and_then(|(x, y)| {
 				let button = match rest {
 					[] => Button::Left,
 					[b] => button(b)?,
 					_ => return None,
 				};
-				Some(Input::Mouse(x, y, button, *phase == b"down"))
+				Some(Input::Mouse(x, y, button, *phase == "down"))
 			}),
 			_ => None,
 		}
-		.ok_or(b"usage: mouse down|up <x> <y> [left|right|middle]".as_slice())?,
-		b"wheel" => match args {
+		.ok_or("usage: mouse down|up <x> <y> [left|right|middle]")?,
+		"wheel" => match args {
 			[n] => number(n)
 				.filter(|n| (-273..=273).contains(n))
 				.map(Input::Wheel),
 			_ => None,
 		}
-		.ok_or(b"usage: wheel <notches in -273..273>".as_slice())?,
-		b"focus" => match args {
-			[b"lost"] => Input::Focus(false),
-			[b"gained"] => Input::Focus(true),
-			_ => return Err(b"usage: focus lost|gained".to_vec()),
+		.ok_or("usage: wheel <notches in -273..273>")?,
+		"focus" => match args {
+			["lost"] => Input::Focus(false),
+			["gained"] => Input::Focus(true),
+			_ => return Err(String::from("usage: focus lost|gained")),
 		},
-		b"move" => match args {
+		"move" => match args {
 			[x, y] => position(x, y).map(|(x, y)| Input::Move(x, y)),
 			_ => None,
 		}
-		.ok_or(b"usage: move <x> <y>".as_slice())?,
-		b"click" => {
+		.ok_or("usage: move <x> <y>")?,
+		"click" => {
 			let (x, y) = match args {
 				[x, y] | [x, y, _] => position(x, y),
 				_ => None,
 			}
-			.ok_or(b"usage: click <x> <y> [left|right|middle]".as_slice())?;
+			.ok_or("usage: click <x> <y> [left|right|middle]")?;
 			let button = if let [_, _, b] = args {
-				button(b).ok_or(b"click: the button must be left, right or middle".as_slice())?
+				button(b).ok_or("click: the button must be left, right or middle")?
 			} else {
 				Button::Left
 			};
 			Input::Click(x, y, button)
 		}
-		b"touch" => match args {
+		"touch" => match args {
 			[phase, id, x, y] => position(x, y).zip(number(id)).and_then(|((x, y), id)| {
 				let phase = match *phase {
-					b"down" => Touch::Down,
-					b"move" => Touch::Move,
-					b"up" => Touch::Up,
+					"down" => Touch::Down,
+					"move" => Touch::Move,
+					"up" => Touch::Up,
 					_ => return None,
 				};
 				Some(Input::Touch(phase, id, x, y))
 			}),
 			_ => None,
 		}
-		.ok_or(b"usage: touch down|move|up <finger> <x> <y>".as_slice())?,
-		b"key" | b"keydown" | b"keyup" => {
+		.ok_or("usage: touch down|move|up <finger> <x> <y>")?,
+		"key" | "keydown" | "keyup" => {
 			if args.is_empty() {
-				return Err(b"usage: key [shift+|ctrl+|alt+]<SDL key name>".to_vec());
+				return Err(String::from("usage: key [shift+|ctrl+|alt+]<SDL key name>"));
 			}
 			// Some of SDL's names have a space ("Keypad 8").
-			let (key, mods) = keys(&args.join(&b' '), resolve)?;
-			if cmd == b"key" {
+			let (key, mods) = keys(&args.join(" "), resolve)?;
+			if cmd == "key" {
 				Input::Key(key, mods)
 			} else if mods.is_empty() {
-				Input::KeyHold(key, cmd == b"keydown")
+				Input::KeyHold(key, cmd == "keydown")
 			} else {
-				return Err(b"keydown/keyup: give one key without modifiers".to_vec());
+				return Err(String::from(
+					"keydown/keyup: give one key without modifiers",
+				));
 			}
 		}
-		b"type" => match args {
-			[text] if text.iter().all(u8::is_ascii_alphanumeric) => Input::Type(text.to_vec()),
-			[_] => return Err(b"type: only letters and digits can be typed".to_vec()),
-			_ => return Err(b"usage: type <text>".to_vec()),
+		"type" => match args {
+			[text] if text.bytes().all(|b| b.is_ascii_alphanumeric()) => {
+				Input::Type((*text).to_owned())
+			}
+			[_] => return Err(String::from("type: only letters and digits can be typed")),
+			_ => return Err(String::from("usage: type <text>")),
 		},
-		b"wait" => {
+		"wait" => {
 			return wait(args).map(Command::Wait).ok_or_else(|| {
-				b"usage: wait <ms> | idle [timeout] | change [timeout] | stable [ms [timeout]]"
-					.to_vec()
+				String::from(
+					"usage: wait <ms> | idle [timeout] | change [timeout] | stable [ms [timeout]]",
+				)
 			});
 		}
-		b"net" => {
+		"net" => {
 			return match args {
-				[b"wait", players] => {
-					number::<u64>(players).map(|n| NetWait(n as u32, NET_TIMEOUT))
-				}
-				[b"wait", players, ms] => number::<u64>(players)
+				["wait", players] => number::<u64>(players).map(|n| NetWait(n as u32, NET_TIMEOUT)),
+				["wait", players, ms] => number::<u64>(players)
 					.zip(number(ms))
 					.map(|(n, ms)| NetWait(n as u32, ms)),
 				_ => None,
 			}
-			.ok_or_else(|| b"usage: net wait <players> [timeout]".to_vec());
+			.ok_or_else(|| String::from("usage: net wait <players> [timeout]"));
 		}
-		b"dialog" => {
+		"dialog" => {
 			return if args.is_empty() {
-				Err(b"usage: dialog <host path> | cancel".to_vec())
+				Err(String::from("usage: dialog <host path> | cancel"))
 			} else {
-				Ok(Dialog(args.join(&b' ')))
+				Ok(Dialog(args.join(" ")))
 			};
 		}
-		b"hash" | b"state" | b"close" | b"quit" | b"cancel" => {
+		"hash" | "state" | "close" | "quit" | "cancel" => {
 			if !args.is_empty() {
-				return Err([cmd, b" takes no arguments"].concat());
+				return Err(format!("{cmd} takes no arguments"));
 			}
 			return Ok(match cmd {
-				b"hash" => Hash,
-				b"state" => State,
-				b"quit" => Quit,
-				b"cancel" => Cancel,
+				"hash" => Hash,
+				"state" => State,
+				"quit" => Quit,
+				"cancel" => Cancel,
 				_ => Command::Input(Input::Close),
 			});
 		}
-		_ => return Err([b"unknown command ".as_slice(), cmd].concat()),
+		_ => return Err(format!("unknown command {cmd}")),
 	};
 	Ok(Command::Input(input))
 }
 
 fn step(
-	words: &[&[u8]],
+	words: &[&str],
 	origin: Origin,
-	resolve: impl Fn(&[u8]) -> Option<Key>,
-) -> Result<Step, Vec<u8>> {
-	let syntax = b"expected \"[<ms>] <command> [args]\"";
-	let (at, words) = if words[0][0].is_ascii_digit() {
-		(
-			Some(number(words[0]).ok_or(syntax.as_slice())?),
-			&words[1..],
-		)
+	resolve: impl Fn(&str) -> Option<Key>,
+) -> Result<Step, String> {
+	let syntax = "expected \"[<ms>] <command> [args]\"";
+	let (at, words) = if words[0].as_bytes()[0].is_ascii_digit() {
+		(Some(number(words[0]).ok_or(syntax)?), &words[1..])
 	} else {
 		(None, words)
 	};
-	let (cmd, args) = words.split_first().ok_or(syntax.as_slice())?;
+	let (cmd, args) = words.split_first().ok_or(syntax)?;
 	let command = command(cmd, args, resolve)?;
 	Ok(Step {
 		at,
-		line: words.join(&b' '),
+		line: words.join(" "),
 		command,
 		origin,
 	})
 }
 
-pub(crate) fn file_steps(contents: &[u8]) -> Vec<u8> {
+pub(crate) fn file_steps(contents: &str) -> String {
 	contents
-		.split(|&b| b == b'\n')
-		.filter(|line| !line.starts_with(b"#"))
+		.split('\n')
+		.filter(|line| !line.starts_with('#'))
 		.collect::<Vec<_>>()
-		.join(&b';')
+		.join(";")
 }
 
 pub(crate) fn parse(
-	text: &[u8],
-	where_: &[u8],
-	resolve: impl Fn(&[u8]) -> Option<Key>,
-) -> Result<VecDeque<Step>, Vec<Vec<u8>>> {
+	text: &str,
+	where_: &str,
+	resolve: impl Fn(&str) -> Option<Key>,
+) -> Result<VecDeque<Step>, Vec<String>> {
 	let mut last_at = 0;
 	let mut steps = VecDeque::new();
 	let mut errors = Vec::new();
-	for (i, item) in text.split(|&b| b == b';').enumerate() {
+	for (i, item) in text.split(';').enumerate() {
 		let words: Vec<_> = words(item).collect();
 		if words.is_empty() {
 			continue;
 		}
 		let parsed = step(&words, Origin::Script, &resolve).and_then(|step| {
 			if step.at.is_some_and(|at| at < last_at) {
-				Err(b"steps must be in time order".to_vec())
+				Err(String::from("steps must be in time order"))
 			} else {
 				Ok(step)
 			}
 		});
 		match parsed {
-			Ok(step) if step.command == Command::Cancel => errors.push(
-				[
-					where_,
-					format!(" step {}: cancel is for CIV3R_CONTROL only", i + 1).as_bytes(),
-				]
-				.concat(),
-			),
+			Ok(step) if step.command == Command::Cancel => errors.push(format!(
+				"{where_} step {}: cancel is for CIV3R_CONTROL only",
+				i + 1
+			)),
 			Ok(step) => {
 				last_at = step.at.unwrap_or(last_at);
 				steps.push_back(step);
 			}
-			Err(err) => errors.push(
-				[
-					where_,
-					format!(" step {} (\"", i + 1).as_bytes(),
-					item,
-					b"\"): ",
-					&err,
-				]
-				.concat(),
-			),
+			Err(err) => errors.push(format!("{where_} step {} (\"{item}\"): {err}", i + 1)),
 		}
 	}
 	if errors.is_empty() {
@@ -422,12 +403,12 @@ pub(crate) fn parse(
 // `origin` says so), none for a comment or an empty line.
 #[cfg(any(unix, feature = "mcp", test))]
 pub(crate) fn control_step(
-	line: &[u8],
+	line: &str,
 	origin: Origin,
-	resolve: impl Fn(&[u8]) -> Option<Key>,
-) -> Option<Result<Step, Vec<u8>>> {
+	resolve: impl Fn(&str) -> Option<Key>,
+) -> Option<Result<Step, String>> {
 	let words: Vec<_> = words(line).collect();
-	if words.first()?.starts_with(b"#") {
+	if words.first()?.starts_with('#') {
 		return None;
 	}
 	Some(step(&words, origin, resolve))
@@ -437,14 +418,14 @@ pub(crate) fn control_step(
 mod tests {
 	use super::*;
 
-	fn resolve(name: &[u8]) -> Option<Key> {
+	fn resolve(name: &str) -> Option<Key> {
 		let (code, modifier) = match name {
-			b"shift" => (1, 1),
-			b"ctrl" => (2, 2),
-			b"alt" => (3, 4),
-			b"RETURN" => (13, 0),
-			b"+" => (43, 0),
-			b"Keypad 8" => (56, 0),
+			"shift" => (1, 1),
+			"ctrl" => (2, 2),
+			"alt" => (3, 4),
+			"RETURN" => (13, 0),
+			"+" => (43, 0),
+			"Keypad 8" => (56, 0),
 			_ => return None,
 		};
 		Some(Key { code, modifier })
@@ -454,108 +435,108 @@ mod tests {
 	fn complete_grammar() {
 		use Command::*;
 		let key = |name| resolve(name).unwrap();
-		let cases: &[(&[u8], Command)] = &[
-			(b"shot /tmp/a.png", Shot(b"/tmp/a.png".to_vec())),
-			(b"pshot a.png", PresentedShot(b"a.png".to_vec(), 0, 0)),
+		let cases: &[(&str, Command)] = &[
+			("shot /tmp/a.png", Shot(String::from("/tmp/a.png"))),
+			("pshot a.png", PresentedShot(String::from("a.png"), 0, 0)),
 			(
-				b"pshot a.png 1024 768",
-				PresentedShot(b"a.png".to_vec(), 1024, 768),
+				"pshot a.png 1024 768",
+				PresentedShot(String::from("a.png"), 1024, 768),
 			),
-			(b"move -2 400", Input(super::Input::Move(-2, 400))),
+			("move -2 400", Input(super::Input::Move(-2, 400))),
 			(
-				b"click 300 400",
+				"click 300 400",
 				Input(super::Input::Click(300, 400, Button::Left)),
 			),
 			(
-				b"click 300 400 right",
+				"click 300 400 right",
 				Input(super::Input::Click(300, 400, Button::Right)),
 			),
 			(
-				b"mouse down 30 40 middle",
+				"mouse down 30 40 middle",
 				Input(super::Input::Mouse(30, 40, Button::Middle, true)),
 			),
 			(
-				b"mouse up 30 40 left",
+				"mouse up 30 40 left",
 				Input(super::Input::Mouse(30, 40, Button::Left, false)),
 			),
-			(b"wheel -273", Input(super::Input::Wheel(-273))),
+			("wheel -273", Input(super::Input::Wheel(-273))),
 			(
-				b"touch down 18446744073709551615 30 40",
+				"touch down 18446744073709551615 30 40",
 				Input(super::Input::Touch(Touch::Down, u64::MAX, 30, 40)),
 			),
 			(
-				b"touch move 1 31 41",
+				"touch move 1 31 41",
 				Input(super::Input::Touch(Touch::Move, 1, 31, 41)),
 			),
 			(
-				b"touch up 1 31 41",
+				"touch up 1 31 41",
 				Input(super::Input::Touch(Touch::Up, 1, 31, 41)),
 			),
-			(b"focus lost", Input(super::Input::Focus(false))),
-			(b"focus gained", Input(super::Input::Focus(true))),
-			(b"close", Input(super::Input::Close)),
-			(b"resize 1024 800", Input(super::Input::Resize(1024, 800))),
+			("focus lost", Input(super::Input::Focus(false))),
+			("focus gained", Input(super::Input::Focus(true))),
+			("close", Input(super::Input::Close)),
+			("resize 1024 800", Input(super::Input::Resize(1024, 800))),
 			(
-				b"key shift+ctrl+alt+RETURN",
+				"key shift+ctrl+alt+RETURN",
 				Input(super::Input::Key(
-					key(b"RETURN"),
-					vec![key(b"shift"), key(b"ctrl"), key(b"alt")],
+					key("RETURN"),
+					vec![key("shift"), key("ctrl"), key("alt")],
 				)),
 			),
 			(
-				b"key shift++",
-				Input(super::Input::Key(key(b"+"), vec![key(b"shift")])),
+				"key shift++",
+				Input(super::Input::Key(key("+"), vec![key("shift")])),
 			),
 			(
-				b"key ctrl+Keypad 8",
-				Input(super::Input::Key(key(b"Keypad 8"), vec![key(b"ctrl")])),
+				"key ctrl+Keypad 8",
+				Input(super::Input::Key(key("Keypad 8"), vec![key("ctrl")])),
 			),
 			(
-				b"keydown shift",
-				Input(super::Input::KeyHold(key(b"shift"), true)),
+				"keydown shift",
+				Input(super::Input::KeyHold(key("shift"), true)),
 			),
 			(
-				b"keyup shift",
-				Input(super::Input::KeyHold(key(b"shift"), false)),
+				"keyup shift",
+				Input(super::Input::KeyHold(key("shift"), false)),
 			),
-			(b"type aB1", Input(super::Input::Type(b"aB1".to_vec()))),
-			(b"hash", Hash),
-			(b"wait 500", Wait(super::Wait::Time(500))),
-			(b"wait idle", Wait(super::Wait::Idle(600_000))),
-			(b"wait idle 42", Wait(super::Wait::Idle(42))),
-			(b"wait change", Wait(super::Wait::Change(60_000))),
-			(b"wait change 42", Wait(super::Wait::Change(42))),
+			("type aB1", Input(super::Input::Type(String::from("aB1")))),
+			("hash", Hash),
+			("wait 500", Wait(super::Wait::Time(500))),
+			("wait idle", Wait(super::Wait::Idle(600_000))),
+			("wait idle 42", Wait(super::Wait::Idle(42))),
+			("wait change", Wait(super::Wait::Change(60_000))),
+			("wait change 42", Wait(super::Wait::Change(42))),
 			(
-				b"wait stable",
+				"wait stable",
 				Wait(super::Wait::Stable {
 					ms: 500,
 					timeout: 60_000,
 				}),
 			),
 			(
-				b"wait stable 42",
+				"wait stable 42",
 				Wait(super::Wait::Stable {
 					ms: 42,
 					timeout: 60_000,
 				}),
 			),
 			(
-				b"wait stable 42 100",
+				"wait stable 42 100",
 				Wait(super::Wait::Stable {
 					ms: 42,
 					timeout: 100,
 				}),
 			),
-			(b"state", State),
-			(b"net wait 3", NetWait(3, 60_000)),
-			(b"net wait 3 999", NetWait(3, 999)),
+			("state", State),
+			("net wait 3", NetWait(3, 60_000)),
+			("net wait 3 999", NetWait(3, 999)),
 			(
-				b"dialog /tmp/PBEM\t Save.SAV",
-				Dialog(b"/tmp/PBEM Save.SAV".to_vec()),
+				"dialog /tmp/PBEM\t Save.SAV",
+				Dialog(String::from("/tmp/PBEM Save.SAV")),
 			),
-			(b"dialog cancel", Dialog(b"cancel".to_vec())),
-			(b"quit", Quit),
-			(b"cancel", Cancel),
+			("dialog cancel", Dialog(String::from("cancel"))),
+			("quit", Quit),
+			("cancel", Cancel),
 		];
 		for (text, expected) in cases {
 			assert_eq!(
@@ -564,64 +545,60 @@ mod tests {
 					.unwrap()
 					.command,
 				expected,
-				"{:?}",
-				String::from_utf8_lossy(text)
+				"{text:?}",
 			);
 		}
 	}
 
 	#[test]
 	fn malformed_steps_report_their_usage() {
-		let cases: &[(&[u8], &[u8])] = &[
-			(b"0x10 state", b"expected \"[<ms>] <command> [args]\""),
-			(b"99", b"expected \"[<ms>] <command> [args]\""),
-			(b"shot", b"usage: shot <file.png>"),
-			(b"pshot a.png 3", b"usage: pshot <file.png> [width height]"),
+		let cases: &[(&str, &str)] = &[
+			("0x10 state", "expected \"[<ms>] <command> [args]\""),
+			("99", "expected \"[<ms>] <command> [args]\""),
+			("shot", "usage: shot <file.png>"),
+			("pshot a.png 3", "usage: pshot <file.png> [width height]"),
 			(
-				b"pshot a.png 3 0",
-				b"pshot: width and height must be positive integers",
+				"pshot a.png 3 0",
+				"pshot: width and height must be positive integers",
 			),
 			(
-				b"resize -1 4",
-				b"usage: resize <width> <height> (positive integers)",
+				"resize -1 4",
+				"usage: resize <width> <height> (positive integers)",
 			),
 			(
-				b"mouse drag 4 5",
-				b"usage: mouse down|up <x> <y> [left|right|middle]",
+				"mouse drag 4 5",
+				"usage: mouse down|up <x> <y> [left|right|middle]",
 			),
-			(b"wheel -274", b"usage: wheel <notches in -273..273>"),
-			(b"focus away", b"usage: focus lost|gained"),
-			(b"move +1 2", b"usage: move <x> <y>"),
+			("wheel -274", "usage: wheel <notches in -273..273>"),
+			("focus away", "usage: focus lost|gained"),
+			("move +1 2", "usage: move <x> <y>"),
+			("click 4 5 6 7", "usage: click <x> <y> [left|right|middle]"),
 			(
-				b"click 4 5 6 7",
-				b"usage: click <x> <y> [left|right|middle]",
-			),
-			(
-				b"click 4 5 rear",
-				b"click: the button must be left, right or middle",
+				"click 4 5 rear",
+				"click: the button must be left, right or middle",
 			),
 			(
-				b"touch up -1 4 5",
-				b"usage: touch down|move|up <finger> <x> <y>",
+				"touch up -1 4 5",
+				"usage: touch down|move|up <finger> <x> <y>",
 			),
 			(
-				b"keydown shift+RETURN",
-				b"keydown/keyup: give one key without modifiers",
+				"keydown shift+RETURN",
+				"keydown/keyup: give one key without modifiers",
 			),
-			(b"key", b"usage: key [shift+|ctrl+|alt+]<SDL key name>"),
-			(b"key super+RETURN", b"key: unknown modifier super"),
-			(b"key missing", b"key: unknown key name missing"),
-			(b"key Keypad  9", b"key: unknown key name Keypad 9"),
-			(b"type a b", b"usage: type <text>"),
-			(b"type abc!", b"type: only letters and digits can be typed"),
+			("key", "usage: key [shift+|ctrl+|alt+]<SDL key name>"),
+			("key super+RETURN", "key: unknown modifier super"),
+			("key missing", "key: unknown key name missing"),
+			("key Keypad  9", "key: unknown key name Keypad 9"),
+			("type a b", "usage: type <text>"),
+			("type abc!", "type: only letters and digits can be typed"),
 			(
-				b"wait 5 -1",
-				b"usage: wait <ms> | idle [timeout] | change [timeout] | stable [ms [timeout]]",
+				"wait 5 -1",
+				"usage: wait <ms> | idle [timeout] | change [timeout] | stable [ms [timeout]]",
 			),
-			(b"net wait two", b"usage: net wait <players> [timeout]"),
-			(b"dialog", b"usage: dialog <host path> | cancel"),
-			(b"hash this", b"hash takes no arguments"),
-			(b"unknown", b"unknown command unknown"),
+			("net wait two", "usage: net wait <players> [timeout]"),
+			("dialog", "usage: dialog <host path> | cancel"),
+			("hash this", "hash takes no arguments"),
+			("unknown", "unknown command unknown"),
 		];
 		for (text, expected) in cases {
 			assert_eq!(
@@ -631,27 +608,26 @@ mod tests {
 				*expected
 			);
 		}
-		assert!(control_step(b"  # ignored", Origin::Control, resolve).is_none());
-		assert!(control_step(b" \t\r", Origin::Control, resolve).is_none());
+		assert!(control_step("  # ignored", Origin::Control, resolve).is_none());
+		assert!(control_step(" \t\r", Origin::Control, resolve).is_none());
 	}
 
 	#[test]
 	fn timed_file_and_inline_steps() {
-		let text = file_steps(b"# session\n12 state;\n\n  \tshot   /tmp/\xff.png\n12 quit\n");
-		let steps = parse(&text, b"fixture", resolve).unwrap();
+		let text = file_steps("# session\n12 state;\n\n  \tshot   /tmp/café.png\n12 quit\n");
+		let steps = parse(&text, "fixture", resolve).unwrap();
 		assert_eq!(steps.len(), 3);
 		assert_eq!(steps[0].at, Some(12));
 		assert_eq!(steps[1].at, None);
-		assert_eq!(steps[1].line, b"shot /tmp/\xff.png");
+		assert_eq!(steps[1].line, "shot /tmp/café.png");
 		assert_eq!(steps[2].at, Some(12));
-		let errors =
-			parse(b"12 state; ; 11 quit;cancel;5wheel -3", b"fixture", resolve).unwrap_err();
+		let errors = parse("12 state; ; 11 quit;cancel;5wheel -3", "fixture", resolve).unwrap_err();
 		assert_eq!(
 			errors,
 			[
-				b"fixture step 3 (\" 11 quit\"): steps must be in time order".to_vec(),
-				b"fixture step 4: cancel is for CIV3R_CONTROL only".to_vec(),
-				b"fixture step 5 (\"5wheel -3\"): expected \"[<ms>] <command> [args]\"".to_vec(),
+				"fixture step 3 (\" 11 quit\"): steps must be in time order",
+				"fixture step 4: cancel is for CIV3R_CONTROL only",
+				"fixture step 5 (\"5wheel -3\"): expected \"[<ms>] <command> [args]\"",
 			]
 		);
 	}

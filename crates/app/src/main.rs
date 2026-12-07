@@ -44,7 +44,9 @@ fn set_log_level_from_env() -> Result<(), Failure> {
 	let Some(value) = env::var_os("CIV3R_LOG") else {
 		return Ok(());
 	};
-	let level = Level::from_name(value.as_encoded_bytes())
+	let level = value
+		.to_str()
+		.and_then(Level::from_name)
 		.ok_or_else(|| usage_error("CIV3R_LOG must be one of trace, debug, info, warn, error"))?;
 	log::set_level(level);
 	Ok(())
@@ -186,16 +188,17 @@ fn hide_from_env(overlay: bool) -> Result<(), Failure> {
 	if !overlay {
 		return Err(usage_error("CIV3R_OVERLAY_HIDE needs CIV3R_OVERLAY"));
 	}
-	for folder in hide.as_encoded_bytes().split(|&byte| byte == b',') {
+	let hide = hide.to_string_lossy();
+	for folder in hide.split(',') {
 		if folder.is_empty() {
 			continue;
 		}
 		let mut guest = vfs::INSTALL.to_vec();
 		guest.push(b'\\');
 		guest.extend(
-			folder
-				.iter()
-				.map(|&byte| if byte == b'/' { b'\\' } else { byte }),
+			civ3_io::cp1252::from_utf8(folder.as_bytes())
+				.into_iter()
+				.map(|byte| if byte == b'/' { b'\\' } else { byte }),
 		);
 		vfs::hide(&guest);
 	}

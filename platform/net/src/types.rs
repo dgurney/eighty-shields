@@ -1,6 +1,8 @@
 //! A session's values as the game and the wire see them. Names, passwords
 //! and data are the game's own bytes, carried unchanged.
 
+use std::path::PathBuf;
+
 // A player's id in its session: never 0, which addresses everyone.
 pub type Player = u32;
 pub const EVERYONE: Player = 0;
@@ -76,7 +78,7 @@ pub struct PlayerInfo {
 // Where a session is: a host name or address and a port, 0 for the default.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Address {
-	pub host: Vec<u8>,
+	pub host: String,
 	pub port: u16,
 }
 
@@ -85,7 +87,7 @@ pub struct Address {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BuildIdentity {
 	pub protocol: u32,
-	pub key: Vec<u8>,
+	pub key: String,
 }
 
 // How a session runs on this machine.
@@ -94,10 +96,10 @@ pub struct Options {
 	// The first of the ports searched (DirectPlay's 2302). CIV3R_NET_PORT.
 	pub base: u16,
 	// An optional tag for the log.
-	pub name: Vec<u8>,
+	pub name: String,
 	// Deterministic LAN discovery's directory (files named by the hosts'
 	// ports at 127.0.0.1). CIV3R_NET_LAN.
-	pub lan_dir: Vec<u8>,
+	pub lan_dir: Option<PathBuf>,
 	// The links' timeout in ms (0: ENet's default). CIV3R_NET_TIMEOUT_MS.
 	pub timeout_ms: u32,
 	// What arrives waits until take() (deterministic mode).

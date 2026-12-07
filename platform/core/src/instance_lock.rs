@@ -4,24 +4,23 @@
 //! side.
 
 use std::io;
+use std::path::Path;
 use std::sync::Mutex;
 
 use crate::log::{Level, fatal, log};
 
-fn lock_key(name: &[u8], overlay: &[u8]) -> String {
+fn lock_key(name: &str, overlay: &Path) -> String {
 	let mut key = String::from("civ3remaster-");
 	#[cfg(unix)]
 	{
 		use std::fmt::Write;
 		write!(key, "{}-", rustix::process::getuid().as_raw()).unwrap();
 	}
-	key.extend(name.iter().map(|&byte| {
-		if byte.is_ascii_alphanumeric() {
-			char::from(byte)
-		} else {
-			'_'
-		}
-	}));
+	key.extend(
+		name.chars()
+			.map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' }),
+	);
+	let overlay = overlay.as_os_str().as_encoded_bytes();
 	if !overlay.is_empty() {
 		use std::fmt::Write;
 		let hash = crate::hash::fnv1a64(overlay, crate::hash::FNV_BASIS);
@@ -166,7 +165,7 @@ mod os {
 
 struct Held {
 	#[cfg(unix)]
-	name: Vec<u8>,
+	name: String,
 	lock: os::Lock,
 }
 
@@ -182,7 +181,7 @@ static STATE: Mutex<State> = Mutex::new(State {
 
 // The lock named `name`, of the overlay at the host path `overlay` (empty
 // for none), taken: false where another copy of the game holds it.
-pub fn acquire(name: &[u8], overlay: &[u8]) -> bool {
+pub fn acquire(name: &str, overlay: &Path) -> bool {
 	use std::sync::Once;
 	static HOOK: Once = Once::new();
 	// Exit hooks may take STATE, so register before locking it.
@@ -199,7 +198,7 @@ pub fn acquire(name: &[u8], overlay: &[u8]) -> bool {
 		Ok(lock) => {
 			state.held = Some(Held {
 				#[cfg(unix)]
-				name: name.to_vec(),
+				name: name.to_owned(),
 				lock,
 			});
 			true
@@ -207,10 +206,7 @@ pub fn acquire(name: &[u8], overlay: &[u8]) -> bool {
 		Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
 			log(
 				Level::Warn,
-				format_args!(
-					"another running copy of the game holds '{}' ({target})",
-					String::from_utf8_lossy(name)
-				),
+				format_args!("another running copy of the game holds '{name}' ({target})"),
 			);
 			false
 		}
@@ -255,7 +251,7 @@ pub fn descriptor() -> i32 {
 // The lock taken again in the overlay at `overlay`, without releasing the
 // parent's.
 #[cfg(unix)]
-pub fn move_to_overlay(overlay: &[u8]) {
+pub fn move_to_overlay(overlay: &Path) {
 	let mut state = STATE.lock().unwrap();
 	let Some(Held { name, lock }) = state.held.take() else {
 		return;
@@ -279,8 +275,8 @@ mod tests {
 	#[test]
 	fn contends_by_name_and_can_reacquire_after_release() {
 		let name = format!("core-test-{}", std::process::id());
-		let key = lock_key(name.as_bytes(), b"first-overlay");
-		let separate = lock_key(name.as_bytes(), b"second-overlay");
+		let key = lock_key(&name, Path::new("first-overlay"));
+		let separate = lock_key(&name, Path::new("second-overlay"));
 		let first = os::acquire(&key).1.unwrap();
 		assert_eq!(
 			os::acquire(&key).1.err().unwrap().kind(),

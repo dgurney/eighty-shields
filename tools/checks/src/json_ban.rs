@@ -39,72 +39,51 @@ fn allowed_json(rel: &str) -> bool {
 /// The JSON crate of the MCP server's library, and the crates that may
 /// depend on it: rmcp, its macros, and the schemars that writes its tools'
 /// schemas.
-const MCP_JSON_CRATE: &[u8] = b"serde_json";
-const MCP_JSON_USERS: [&[u8]; 3] = [b"rmcp", b"rmcp-macros", b"schemars"];
+const MCP_JSON_CRATE: &str = "serde_json";
+const MCP_JSON_USERS: [&str; 3] = ["rmcp", "rmcp-macros", "schemars"];
 
-fn is_word(b: u8) -> bool {
-	b.is_ascii_alphanumeric() || b == b'_'
+fn is_word(c: char) -> bool {
+	c.is_ascii_alphanumeric() || c == '_'
 }
 
-fn is_space(b: u8) -> bool {
-	matches!(b, b' ' | b'\t' | b'\n' | b'\x0b' | b'\x0c' | b'\r')
+fn is_space(c: char) -> bool {
+	matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r')
 }
 
-fn is_name(b: u8) -> bool {
-	is_word(b) || b == b'.'
+fn is_name(c: char) -> bool {
+	is_word(c) || c == '.'
 }
 
-fn contains(hay: &[u8], needle: &[u8]) -> bool {
-	find(hay, needle, 0).is_some()
+/// The end of the run of characters from `at` that `class` takes.
+fn run(line: &str, at: usize, class: fn(char) -> bool) -> usize {
+	let rest = &line[at.min(line.len())..];
+	at + rest
+		.char_indices()
+		.find(|&(_, c)| !class(c))
+		.map_or(rest.len(), |(i, _)| i)
 }
 
-fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
-	(from..=hay.len().saturating_sub(needle.len())).find(|&i| hay[i..].starts_with(needle))
-}
-
-/// Each place in `line` where `needle` starts.
-fn places<'a>(line: &'a [u8], needle: &'a [u8]) -> impl Iterator<Item = usize> + 'a {
-	let mut from = 0;
-	std::iter::from_fn(move || {
-		let at = find(line, needle, from)?;
-		from = at + 1;
-		Some(at)
-	})
-}
-
-/// The end of the run of bytes from `at` that `class` takes.
-fn run(line: &[u8], at: usize, class: fn(u8) -> bool) -> usize {
-	at + line[at.min(line.len())..]
-		.iter()
-		.take_while(|&&b| class(b))
-		.count()
-}
-
-fn spaces(line: &[u8], at: usize) -> usize {
+fn spaces(line: &str, at: usize) -> usize {
 	run(line, at, is_space)
 }
 
-/// Whether a word starts at `at`: no word byte before it.
-fn word_starts(line: &[u8], at: usize) -> bool {
-	at == 0 || !is_word(line[at - 1])
+/// Whether a word starts at `at`: no word character before it.
+fn word_starts(line: &str, at: usize) -> bool {
+	line[..at].chars().next_back().is_none_or(|c| !is_word(c))
 }
 
-/// Whether a word ends at `at`: no word byte there.
-fn word_ends(line: &[u8], at: usize) -> bool {
-	line.get(at).is_none_or(|&b| !is_word(b))
+/// Whether a word ends at `at`: no word character there.
+fn word_ends(line: &str, at: usize) -> bool {
+	line[at..].chars().next().is_none_or(|c| !is_word(c))
 }
 
-/// The words of `line`: its maximal runs of word bytes, with where each
+/// The words of `line`: its maximal runs of word characters, with where each
 /// ends.
-fn words(line: &[u8]) -> impl Iterator<Item = (&[u8], usize)> {
+fn words(line: &str) -> impl Iterator<Item = (&str, usize)> {
 	let mut at = 0;
 	std::iter::from_fn(move || {
-		while at < line.len() && !is_word(line[at]) {
-			at += 1;
-		}
-		if at == line.len() {
-			return None;
-		}
+		let offset = line[at..].find(is_word)?;
+		at += offset;
 		let end = run(line, at, is_word);
 		let word = &line[at..end];
 		at = end;
@@ -113,8 +92,8 @@ fn words(line: &[u8]) -> impl Iterator<Item = (&[u8], usize)> {
 }
 
 /// A line's code: what comes before a comment that starts with `marker`.
-fn code_of<'a>(line: &'a [u8], marker: &[u8]) -> &'a [u8] {
-	match find(line, marker, 0) {
+fn code_of<'a>(line: &'a str, marker: &str) -> &'a str {
+	match line.find(marker) {
 		Some(at) => &line[..at],
 		None => line,
 	}
@@ -124,9 +103,14 @@ fn code_of<'a>(line: &'a [u8], marker: &[u8]) -> &'a [u8] {
 /// orjson, ujson, json5, ...): by import, from-import, __import__ or
 /// importlib, where the statement starts the line or follows white space, a
 /// semicolon, a quote or a parenthesis.
-fn python_import(line: &[u8]) -> bool {
-	let starts = |at: usize| at == 0 || is_space(line[at - 1]) || b";'\"(".contains(&line[at - 1]);
-	let import = places(line, b"import").any(|at| {
+fn python_import(line: &str) -> bool {
+	let starts = |at: usize| {
+		line[..at]
+			.chars()
+			.next_back()
+			.is_none_or(|c| is_space(c) || matches!(c, ';' | '\'' | '"' | '('))
+	};
+	let import = line.match_indices("import").any(|(at, _)| {
 		if !starts(at) {
 			return false;
 		}
@@ -140,16 +124,16 @@ fn python_import(line: &[u8]) -> bool {
 		loop {
 			let end = run(line, i, is_name);
 			let name = &line[i..end];
-			if contains(name, b"json") {
+			if name.contains("json") {
 				return true;
 			}
 			if name.is_empty() {
 				return false;
 			}
 			let mut next = spaces(line, end);
-			if line.get(next) != Some(&b',') {
+			if !line[next..].starts_with(',') {
 				// Its alias.
-				if next == end || !line[next..].starts_with(b"as") {
+				if next == end || !line[next..].starts_with("as") {
 					return false;
 				}
 				let alias = spaces(line, next + 2);
@@ -161,7 +145,7 @@ fn python_import(line: &[u8]) -> bool {
 					return false;
 				}
 				next = spaces(line, alias_end);
-				if line.get(next) != Some(&b',') {
+				if !line[next..].starts_with(',') {
 					return false;
 				}
 			}
@@ -169,7 +153,7 @@ fn python_import(line: &[u8]) -> bool {
 		}
 	});
 	let from = || {
-		places(line, b"from").any(|at| {
+		line.match_indices("from").any(|(at, _)| {
 			if !starts(at) {
 				return false;
 			}
@@ -180,45 +164,43 @@ fn python_import(line: &[u8]) -> bool {
 			// A module whose last part has json in its name, then its import.
 			let end = run(line, i, is_name);
 			let name = &line[i..end];
-			let last = name.rsplit(|&b| b == b'.').next().unwrap();
+			let last = name.rsplit('.').next().unwrap();
 			let after = spaces(line, end);
-			contains(last, b"json")
+			last.contains("json")
 				&& after > end
-				&& line[after..].starts_with(b"import")
+				&& line[after..].starts_with("import")
 				&& word_ends(line, after + 6)
 		})
 	};
 	let call = || {
-		[b"__import__".as_slice(), b"import_module"]
-			.iter()
-			.any(|function| {
-				places(line, function).any(|at| {
-					if !word_starts(line, at) {
-						return false;
-					}
-					let i = at + function.len();
-					if line.get(i) != Some(&b'(') {
-						return false;
-					}
-					let i = spaces(line, i + 1);
-					if !matches!(line.get(i), Some(b'\'' | b'"')) {
-						return false;
-					}
-					contains(&line[i + 1..run(line, i + 1, is_name)], b"json")
-				})
+		["__import__", "import_module"].iter().any(|function| {
+			line.match_indices(function).any(|(at, _)| {
+				if !word_starts(line, at) {
+					return false;
+				}
+				let i = at + function.len();
+				if !line[i..].starts_with('(') {
+					return false;
+				}
+				let i = spaces(line, i + 1);
+				if !line[i..].starts_with(['\'', '"']) {
+					return false;
+				}
+				line[i + 1..run(line, i + 1, is_name)].contains("json")
 			})
+		})
 	};
 	import || from() || call()
 }
 
 /// A locked crate's name: a package's `name = "..."` line.
-fn locked_name(line: &[u8]) -> Option<&[u8]> {
+fn locked_name(line: &str) -> Option<&str> {
 	let i = spaces(line, 0);
-	if !line[i..].starts_with(b"name") {
+	if !line[i..].starts_with("name") {
 		return None;
 	}
 	let i = spaces(line, i + 4);
-	if line.get(i) != Some(&b'=') {
+	if !line[i..].starts_with('=') {
 		return None;
 	}
 	quoted_word(line, spaces(line, i + 1))
@@ -226,38 +208,33 @@ fn locked_name(line: &[u8]) -> Option<&[u8]> {
 
 /// A package's dependency in a lock: a line of its list, the crate's name
 /// quoted, with its version where the lock holds two.
-fn locked_dependency(line: &[u8]) -> Option<&[u8]> {
+fn locked_dependency(line: &str) -> Option<&str> {
 	let word = quoted_word(line, spaces(line, 0))?;
-	let end = word.iter().position(|&b| b == b' ').unwrap_or(word.len());
-	Some(&word[..end])
+	Some(word.split(' ').next().unwrap())
 }
 
 /// The text between the quote at `at` and the next.
-fn quoted_word(line: &[u8], at: usize) -> Option<&[u8]> {
-	if line.get(at) != Some(&b'"') {
-		return None;
-	}
-	let text = &line[at + 1..];
-	Some(&text[..text.iter().position(|&b| b == b'"')?])
+fn quoted_word(line: &str, at: usize) -> Option<&str> {
+	let text = line[at..].strip_prefix('"')?;
+	Some(&text[..text.find('"')?])
 }
 
 /// A lock's JSON crates: every one but the MCP server's, and that one
 /// where a crate other than its users depends on it.
-fn lock_findings(rel: &str, lower: &[u8], out: &mut Vec<String>) {
-	let mut package: &[u8] = b"";
-	for (n, line) in lower.split(|&b| b == b'\n').enumerate() {
+fn lock_findings(rel: &str, lower: &str, out: &mut Vec<String>) {
+	let mut package = "";
+	for (n, line) in lower.split('\n').enumerate() {
 		let at = format!("{rel}:{}: ", n + 1);
 		if let Some(name) = locked_name(line) {
 			package = name;
-			if contains(name, b"json") && name != MCP_JSON_CRATE {
+			if name.contains("json") && name != MCP_JSON_CRATE {
 				out.push(format!("{at}a JSON crate locked"));
 			}
 		} else if locked_dependency(line) == Some(MCP_JSON_CRATE)
 			&& !MCP_JSON_USERS.contains(&package)
 		{
 			out.push(format!(
-				"{at}the MCP server's JSON crate locked for {}",
-				String::from_utf8_lossy(package)
+				"{at}the MCP server's JSON crate locked for {package}"
 			));
 		}
 	}
@@ -265,61 +242,61 @@ fn lock_findings(rel: &str, lower: &[u8], out: &mut Vec<String>) {
 
 /// Whether `line` at `at` has a quote of `quotes` and json before the next
 /// quote of `ends`.
-fn quoted(line: &[u8], at: usize, quotes: &[u8], ends: &[u8]) -> bool {
-	if !line.get(at).is_some_and(|b| quotes.contains(b)) {
+fn quoted(line: &str, at: usize, quotes: &[char], ends: &[char]) -> bool {
+	let Some(rest) = line.get(at..) else {
+		return false;
+	};
+	if !rest.starts_with(quotes) {
 		return false;
 	}
-	let text = &line[at + 1..];
-	let end = text
-		.iter()
-		.position(|b| ends.contains(b))
-		.unwrap_or(text.len());
-	contains(&text[..end], b"json")
+	let text = &rest[1..];
+	let end = text.find(ends).unwrap_or(text.len());
+	text[..end].contains("json")
 }
 
 /// A JSON crate's path in Rust, or its extern crate.
-fn rust_json(code: &[u8]) -> bool {
-	words(code).any(|(word, end)| contains(word, b"json") && code[end..].starts_with(b"::"))
-		|| places(code, b"extern").any(|at| {
+fn rust_json(code: &str) -> bool {
+	words(code).any(|(word, end)| word.contains("json") && code[end..].starts_with("::"))
+		|| code.match_indices("extern").any(|(at, _)| {
 			if !word_starts(code, at) {
 				return false;
 			}
 			let i = spaces(code, at + 6);
-			if i == at + 6 || !code[i..].starts_with(b"crate") {
+			if i == at + 6 || !code[i..].starts_with("crate") {
 				return false;
 			}
 			let name = spaces(code, i + 5);
-			name > i + 5 && contains(&code[name..run(code, name, is_word)], b"json")
+			name > i + 5 && code[name..run(code, name, is_word)].contains("json")
 		})
 }
 
 /// A C or C++ include or import of a header with json in its path.
-fn cpp_include(line: &[u8]) -> bool {
+fn cpp_include(line: &str) -> bool {
 	let i = spaces(line, 0);
-	if line.get(i) != Some(&b'#') {
+	if !line[i..].starts_with('#') {
 		return false;
 	}
 	let i = spaces(line, i + 1);
-	let directive = [b"include".as_slice(), b"import"]
+	let directive = ["include", "import"]
 		.into_iter()
 		.find(|d| line[i..].starts_with(d));
 	let Some(directive) = directive else {
 		return false;
 	};
 	let i = spaces(line, i + directive.len());
-	quoted(line, i, b"<\"", b">\"")
+	quoted(line, i, &['<', '"'], &['>', '"'])
 }
 
 /// A JSON library's name, as a word.
-fn cpp_library(code: &[u8]) -> bool {
-	const LIBRARIES: [&[u8]; 7] = [
-		b"nlohmann",
-		b"rapidjson",
-		b"simdjson",
-		b"cjson",
-		b"yyjson",
-		b"jsoncpp",
-		b"picojson",
+fn cpp_library(code: &str) -> bool {
+	const LIBRARIES: [&str; 7] = [
+		"nlohmann",
+		"rapidjson",
+		"simdjson",
+		"cjson",
+		"yyjson",
+		"jsoncpp",
+		"picojson",
 	];
 	words(code).any(|(word, _)| LIBRARIES.contains(&word))
 }
@@ -339,9 +316,9 @@ pub fn findings(rel: &str, text: &[u8]) -> Vec<String> {
 	if rel == SELF || ext == "md" || text.contains(&0) {
 		return out;
 	}
-	let lower = text.to_ascii_lowercase();
+	let lower = String::from_utf8_lossy(text).to_ascii_lowercase();
 	// Every rule needs json or a library's name; most files have neither.
-	if !contains(&lower, b"json") && !contains(&lower, b"nlohmann") {
+	if !lower.contains("json") && !lower.contains("nlohmann") {
 		return out;
 	}
 	let cargo_toml = name == "Cargo.toml";
@@ -350,18 +327,18 @@ pub fn findings(rel: &str, text: &[u8]) -> Vec<String> {
 	}
 	let rust = ext == "rs";
 	let cpp = matches!(ext.as_str(), "c" | "cc" | "cpp" | "h" | "hpp" | "m" | "mm");
-	for (n, line) in lower.split(|&b| b == b'\n').enumerate() {
+	for (n, line) in lower.split('\n').enumerate() {
 		let at = format!("{rel}:{}: ", n + 1);
 		if python_import(line) {
 			out.push(format!("{at}a JSON module imported"));
 		}
-		if cargo_toml && contains(code_of(line, b"#"), b"json") {
+		if cargo_toml && code_of(line, "#").contains("json") {
 			out.push(format!("{at}JSON in a Cargo manifest"));
 		}
-		if rust && rust_json(code_of(line, b"//")) {
+		if rust && rust_json(code_of(line, "//")) {
 			out.push(format!("{at}a JSON crate used"));
 		}
-		if cpp && (cpp_include(line) || cpp_library(code_of(line, b"//"))) {
+		if cpp && (cpp_include(line) || cpp_library(code_of(line, "//"))) {
 			out.push(format!("{at}a JSON library in C or C++"));
 		}
 	}
@@ -536,10 +513,7 @@ mod tests {
 			"__import__( \"json\")",
 			"importlib.import_module(\"x.orjson\")",
 		] {
-			assert!(
-				python_import(line.to_ascii_lowercase().as_bytes()),
-				"{line}"
-			);
+			assert!(python_import(&line.to_ascii_lowercase()), "{line}");
 		}
 		for line in [
 			"reimport json",
@@ -549,10 +523,7 @@ mod tests {
 			"my__import__('json')",
 			"import_module(x, 'json')",
 		] {
-			assert!(
-				!python_import(line.to_ascii_lowercase().as_bytes()),
-				"{line}"
-			);
+			assert!(!python_import(&line.to_ascii_lowercase()), "{line}");
 		}
 	}
 }

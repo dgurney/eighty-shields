@@ -7,6 +7,7 @@
 use std::cell::RefCell;
 use std::fs::File;
 use std::io::BufWriter;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use civ3_core::{
@@ -706,7 +707,7 @@ pub fn window() -> Option<Window> {
 	DISPLAY.lock().borrow().window
 }
 
-pub fn set_title(title: &[u8]) {
+pub fn set_title(title: &str) {
 	if let Some(window) = window() {
 		window.set_title(title);
 	}
@@ -741,7 +742,7 @@ pub fn set_cursor_clip(clip: bool) {
 	}
 }
 
-pub fn save_presented(path: &[u8], width: i32, height: i32) -> bool {
+pub fn save_presented(path: &Path, width: i32, height: i32) -> bool {
 	let lock = DISPLAY.lock();
 	let state = lock.borrow();
 	if !state.ready || !state.presenting {
@@ -770,7 +771,7 @@ pub fn save_presented(path: &[u8], width: i32, height: i32) -> bool {
 		}
 	}
 	let result = pixels.ok_or_else(sdl::error).and_then(|pixels| {
-		let file = File::create(civ3_io::host_path(path)).map_err(|error| error.to_string())?;
+		let file = File::create(path).map_err(|error| error.to_string())?;
 		let mut encoder = png::Encoder::new(BufWriter::new(file), width as u32, height as u32);
 		encoder.set_color(png::ColorType::Rgb);
 		encoder.set_depth(png::BitDepth::Eight);
@@ -780,15 +781,17 @@ pub fn save_presented(path: &[u8], width: i32, height: i32) -> bool {
 			.map_err(|error| error.to_string())?;
 		writer.finish().map_err(|error| error.to_string())
 	});
-	let path = String::from_utf8_lossy(path);
 	match result {
 		Ok(()) => log(
 			Level::Info,
-			format_args!("presented image ({width}x{height}) saved to {path}"),
+			format_args!(
+				"presented image ({width}x{height}) saved to {}",
+				path.display()
+			),
 		),
 		Err(ref error) => log(
 			Level::Warn,
-			format_args!("saving the presented image to {path}: {error}"),
+			format_args!("saving the presented image to {}: {error}", path.display()),
 		),
 	}
 	result.is_ok()
@@ -796,7 +799,7 @@ pub fn save_presented(path: &[u8], width: i32, height: i32) -> bool {
 
 // Saves the game's screen, at its own resolution, as a PNG at the host path
 // `path`.
-pub fn save_screen(path: &[u8]) -> bool {
+pub fn save_screen(path: &Path) -> bool {
 	let (width, height, rgb) = read_screen(|width, height, pixels| {
 		let rgb: Vec<u8> = pixels
 			.iter()
@@ -807,7 +810,7 @@ pub fn save_screen(path: &[u8]) -> bool {
 			.collect();
 		(width, height, rgb)
 	});
-	let result = File::create(civ3_io::host_path(path))
+	let result = File::create(path)
 		.map_err(|error| error.to_string())
 		.and_then(|file| {
 			let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
@@ -819,10 +822,15 @@ pub fn save_screen(path: &[u8]) -> bool {
 				.map_err(|error| error.to_string())?;
 			writer.finish().map_err(|error| error.to_string())
 		});
-	let path = String::from_utf8_lossy(path);
 	match result {
-		Ok(()) => log(Level::Info, format_args!("screenshot saved to {path}")),
-		Err(ref error) => log(Level::Warn, format_args!("screenshot {path}: {error}")),
+		Ok(()) => log(
+			Level::Info,
+			format_args!("screenshot saved to {}", path.display()),
+		),
+		Err(ref error) => log(
+			Level::Warn,
+			format_args!("screenshot {}: {error}", path.display()),
+		),
 	}
 	result.is_ok()
 }

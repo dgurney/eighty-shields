@@ -1,5 +1,4 @@
 use std::ffi::OsStr;
-use std::path::PathBuf;
 
 pub fn absolute(path: &[u8], from: &[u8]) -> Vec<u8> {
 	let path: Vec<_> = path
@@ -46,7 +45,7 @@ pub fn absolute(path: &[u8], from: &[u8]) -> Vec<u8> {
 	out
 }
 
-pub fn host_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
+pub(crate) fn host_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
 	#[cfg(unix)]
 	{
 		use std::os::unix::ffi::OsStrExt;
@@ -58,18 +57,6 @@ pub fn host_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
 			std::borrow::Cow::Borrowed(s) => s.as_bytes().into(),
 			std::borrow::Cow::Owned(s) => s.into_bytes().into(),
 		}
-	}
-}
-
-pub fn host_path(bytes: &[u8]) -> PathBuf {
-	#[cfg(unix)]
-	{
-		use std::os::unix::ffi::OsStrExt;
-		OsStr::from_bytes(bytes).into()
-	}
-	#[cfg(windows)]
-	{
-		String::from_utf8_lossy(bytes).as_ref().into()
 	}
 }
 

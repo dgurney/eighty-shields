@@ -63,13 +63,8 @@ fn intro(name: &[u8]) -> bool {
 
 // The movie's file on the host: a guest path, or CIV3R_BINK_REPLACE's host
 // path in its place.
-fn resolve_path(name: &[u8], host: bool) -> Result<PathBuf, &'static str> {
-	let path = if host {
-		Some(civ3_io::host_path(name))
-	} else {
-		civ3_io::vfs::to_host(name)
-	};
-	let path = path.ok_or("bad path")?;
+fn resolve_guest(name: &[u8]) -> Result<PathBuf, &'static str> {
+	let path = civ3_io::vfs::to_host(name).ok_or("bad path")?;
 	if !path.is_file() {
 		return Err("file not found");
 	}
@@ -91,10 +86,18 @@ pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> Option<Mov
 					replacement.to_string_lossy()
 				),
 			);
-			let bytes = replacement.as_encoded_bytes();
-			resolve_path(bytes, bytes.starts_with(b"/"))
+			let candidate = PathBuf::from(&replacement);
+			if candidate.is_absolute() {
+				if candidate.is_file() {
+					Ok(candidate)
+				} else {
+					Err("file not found")
+				}
+			} else {
+				resolve_guest(replacement.as_encoded_bytes())
+			}
 		} else {
-			resolve_path(guest, false)
+			resolve_guest(guest)
 		};
 	let result = path
 		.map_err(String::from)

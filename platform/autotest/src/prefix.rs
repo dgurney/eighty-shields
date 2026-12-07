@@ -13,8 +13,6 @@ use civ3_core::{clock, instance_lock, log, process};
 use civ3_io::{config, file, vfs};
 use civ3_slot::{Request, Slots};
 
-use crate::path_from_bytes;
-
 fn guest_descriptors() -> Vec<RawFd> {
 	file::descriptors()
 }
@@ -31,8 +29,8 @@ fn overlay_path() -> PathBuf {
 // and the instance lock in it.
 fn move_overlay(from: &Path, to: &Path) {
 	vfs::move_overlay(to.to_path_buf());
-	config::move_path(from.as_os_str().as_bytes(), to.as_os_str().as_bytes());
-	instance_lock::move_to_overlay(overlay_path().as_os_str().as_bytes());
+	config::move_path(from, to);
+	instance_lock::move_to_overlay(&overlay_path());
 }
 
 struct Branch {
@@ -49,28 +47,25 @@ struct Plan {
 impl Plan {
 	fn load() -> Option<Self> {
 		let name = env::var_os("CIV3R_PREFIX_PLAN").filter(|p| !p.is_empty())?;
-		let bytes = fs::read(name).unwrap_or_else(|_| decline("cannot read plan"));
-		let mut lines = bytes
-			.strip_suffix(b"\n")
-			.unwrap_or(&bytes)
-			.split(|&b| b == b'\n');
+		let text = fs::read_to_string(name).unwrap_or_else(|_| decline("cannot read plan"));
+		let mut lines = text.strip_suffix('\n').unwrap_or(&text).split('\n');
 		let cut = lines.next().unwrap_or_else(|| decline("cannot read plan"));
-		let cut = str::from_utf8(cut)
-			.ok()
-			.and_then(|n| n.trim_ascii().parse().ok())
-			.unwrap_or_else(|| decline("malformed cut"));
+		let cut = cut
+			.trim_ascii()
+			.parse()
+			.unwrap_or_else(|_| decline("malformed cut"));
 		let mut branches = Vec::new();
 		for line in lines {
-			let mut fields = line.splitn(3, |&b| b == b'\t').map(path_from_bytes);
+			let mut fields = line.splitn(3, '\t').map(PathBuf::from);
 			let (Some(overlay), Some(script), Some(log)) =
 				(fields.next(), fields.next(), fields.next())
 			else {
 				decline("malformed branch");
 			};
 			branches.push(Branch {
-				overlay: overlay.into(),
-				script: script.into(),
-				log: log.into(),
+				overlay,
+				script,
+				log,
 			});
 		}
 		if cut == 0 || branches.is_empty() {
@@ -402,7 +397,7 @@ impl Scheduler {
 	}
 }
 
-pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
+pub(crate) fn fork_prefix(completed: usize) -> Option<String> {
 	let plan = PLAN.with_borrow_mut(|plan| {
 		if plan.as_ref().is_some_and(|p| completed == p.cut) {
 			plan.take()
@@ -467,7 +462,7 @@ pub(crate) fn fork_prefix(completed: usize) -> Option<Vec<u8>> {
 			// host worker can start or read the environment.
 			unsafe { env::set_var("CIV3R_OVERLAY", &branch.overlay) };
 			return Some(
-				fs::read(&branch.script)
+				fs::read_to_string(&branch.script)
 					.unwrap_or_else(|error| fatal("cannot read suffix script", error)),
 			);
 		}

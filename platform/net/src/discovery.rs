@@ -5,7 +5,6 @@ use rusty_enet::{MTU_MAX, PacketReceived, Socket};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs};
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 pub const PORTS: u16 = 16;
@@ -21,7 +20,7 @@ impl Address {
 		let name = if self.host.is_empty() {
 			"127.0.0.1"
 		} else {
-			std::str::from_utf8(&self.host).ok()?
+			&self.host
 		};
 		(name, self.port)
 			.to_socket_addrs()
@@ -32,24 +31,9 @@ impl Address {
 impl From<SocketAddr> for Address {
 	fn from(a: SocketAddr) -> Self {
 		Self {
-			host: a.ip().to_string().into_bytes(),
+			host: a.ip().to_string(),
 			port: a.port(),
 		}
-	}
-}
-
-pub fn lan_path(bytes: &[u8]) -> Option<&Path> {
-	if bytes.is_empty() {
-		return None;
-	}
-	#[cfg(unix)]
-	{
-		use std::os::unix::ffi::OsStrExt;
-		Some(Path::new(std::ffi::OsStr::from_bytes(bytes)))
-	}
-	#[cfg(windows)]
-	{
-		Some(Path::new(std::str::from_utf8(bytes).ok()?))
 	}
 }
 
@@ -189,7 +173,7 @@ impl Discovery {
 				self.send(sock, a, bytes, nonce, 0, opt.gated);
 			}
 		} else if opt.gated {
-			let Some(entries) = lan_path(&opt.lan_dir).and_then(|p| p.read_dir().ok()) else {
+			let Some(entries) = opt.lan_dir.as_deref().and_then(|p| p.read_dir().ok()) else {
 				return;
 			};
 			let ports: BTreeSet<u16> = entries

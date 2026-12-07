@@ -37,7 +37,7 @@ use civ3_ui::engine::engine_start::{engine_shutdown, engine_start};
 use civ3_ui::net::state::NetworkState;
 use civ3_ui::state::UiCx;
 
-const str_instance_mutex: &[u8] = b"smciv3PTW21030";
+const str_instance_mutex: &str = "smciv3PTW21030";
 const str_jgl_dll: &[u8] = b"jgl.dll";
 const str_keep_res: &[u8] = b"KeepRes";
 const str_no_ai_patrol: &[u8] = b"NoAIPatrol";
@@ -180,7 +180,6 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 	} else {
 		Default::default()
 	};
-	let overlay = civ3_io::host_bytes(overlay.as_os_str());
 	if !civ3_core::instance_lock::acquire(str_instance_mutex, &overlay) {
 		return 0;
 	}

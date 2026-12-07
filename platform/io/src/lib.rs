@@ -9,7 +9,6 @@ pub mod cp1252;
 pub mod file;
 pub mod ini;
 mod path;
-pub use path::{host_bytes, host_path};
 pub mod stream;
 pub mod vfs;
 

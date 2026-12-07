@@ -82,30 +82,21 @@ fn ident_byte(b: u8) -> bool {
 	b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
 }
 
-/// The length of the UTF-8 character that starts with `b`.
-fn char_len(b: u8) -> usize {
-	match b {
-		0xf0.. => 4,
-		0xe0.. => 3,
-		0xc0.. => 2,
-		_ => 1,
-	}
-}
-
 /// The tokens of Rust source: identifiers, punctuation and plain string
 /// literals (which a `#[path]` names its file with), each with its line;
 /// comments left out, and the contents of other literals unread.
-fn lex(text: &[u8]) -> Vec<Token> {
+fn lex(text: &str) -> Vec<Token> {
+	let bytes = text.as_bytes();
 	let mut out = Vec::new();
 	let mut line = 1;
 	let mut i = 0;
-	let at = |i: usize| text.get(i).copied().unwrap_or(0);
+	let at = |i: usize| bytes.get(i).copied().unwrap_or(0);
 	// Skips to the end of a quoted literal from its opening quote at `i`,
 	// with escapes unless raw: the index after its closing quote.
 	let quoted = |mut i: usize, raw_hashes: Option<usize>, line: &mut usize| {
 		i += 1;
-		while i < text.len() {
-			match text[i] {
+		while i < bytes.len() {
+			match bytes[i] {
 				b'\n' => *line += 1,
 				b'\\' if raw_hashes.is_none() => {
 					if at(i + 1) == b'\n' {
@@ -115,7 +106,7 @@ fn lex(text: &[u8]) -> Vec<Token> {
 				}
 				b'"' => {
 					let hashes = raw_hashes.unwrap_or(0);
-					if text[i + 1..]
+					if bytes[i + 1..]
 						.iter()
 						.take(hashes)
 						.filter(|&&b| b == b'#')
@@ -131,8 +122,8 @@ fn lex(text: &[u8]) -> Vec<Token> {
 		}
 		i
 	};
-	while i < text.len() {
-		let b = text[i];
+	while i < bytes.len() {
+		let b = bytes[i];
 		let start_line = line;
 		match b {
 			b'\n' => {
@@ -141,25 +132,25 @@ fn lex(text: &[u8]) -> Vec<Token> {
 			}
 			_ if b.is_ascii_whitespace() => i += 1,
 			b'/' if at(i + 1) == b'/' => {
-				while i < text.len() && text[i] != b'\n' {
+				while i < bytes.len() && bytes[i] != b'\n' {
 					i += 1;
 				}
 			}
 			b'/' if at(i + 1) == b'*' => {
 				// Block comments nest.
 				let mut depth = 0;
-				while i < text.len() {
-					if text[i] == b'/' && at(i + 1) == b'*' {
+				while i < bytes.len() {
+					if bytes[i] == b'/' && at(i + 1) == b'*' {
 						depth += 1;
 						i += 2;
-					} else if text[i] == b'*' && at(i + 1) == b'/' {
+					} else if bytes[i] == b'*' && at(i + 1) == b'/' {
 						depth -= 1;
 						i += 2;
 						if depth == 0 {
 							break;
 						}
 					} else {
-						if text[i] == b'\n' {
+						if bytes[i] == b'\n' {
 							line += 1;
 						}
 						i += 1;
@@ -170,9 +161,7 @@ fn lex(text: &[u8]) -> Vec<Token> {
 				let start = i + 1;
 				i = quoted(i, None, &mut line);
 				out.push(Token {
-					kind: Kind::Str(
-						String::from_utf8_lossy(&text[start..(i - 1).max(start)]).into_owned(),
-					),
+					kind: Kind::Str(text[start..(i - 1).max(start)].to_owned()),
 					line: start_line,
 				});
 			}
@@ -182,17 +171,18 @@ fn lex(text: &[u8]) -> Vec<Token> {
 				if next == b'\\' {
 					// Past the escaped character, which may be a quote.
 					i += 3;
-					while i < text.len() && text[i] != b'\'' {
+					while i < bytes.len() && bytes[i] != b'\'' {
 						i += 1;
 					}
 					i += 1;
 				} else {
-					let after = i + 1 + char_len(next);
+					let next_len = text[i + 1..].chars().next().map_or(1, char::len_utf8);
+					let after = i + 1 + next_len;
 					if at(after) == b'\'' {
 						i = after + 1;
 					} else {
 						i += 1;
-						while i < text.len() && ident_byte(text[i]) {
+						while i < bytes.len() && ident_byte(bytes[i]) {
 							i += 1;
 						}
 					}
@@ -203,8 +193,8 @@ fn lex(text: &[u8]) -> Vec<Token> {
 				});
 			}
 			_ if b.is_ascii_digit() => {
-				while i < text.len()
-					&& (ident_byte(text[i]) || (text[i] == b'.' && at(i + 1).is_ascii_digit()))
+				while i < bytes.len()
+					&& (ident_byte(bytes[i]) || (bytes[i] == b'.' && at(i + 1).is_ascii_digit()))
 				{
 					i += 1;
 				}
@@ -215,13 +205,13 @@ fn lex(text: &[u8]) -> Vec<Token> {
 			}
 			_ if ident_byte(b) => {
 				let start = i;
-				while i < text.len() && ident_byte(text[i]) {
+				while i < bytes.len() && ident_byte(bytes[i]) {
 					i += 1;
 				}
 				let word = &text[start..i];
 				// Raw and byte strings, byte characters, and raw identifiers.
-				let prefix = matches!(word, b"r" | b"b" | b"br" | b"c" | b"cr");
-				let raw = word.ends_with(b"r");
+				let prefix = matches!(word, "r" | "b" | "br" | "c" | "cr");
+				let raw = word.ends_with('r');
 				if prefix && at(i) == b'"' {
 					i = quoted(i, raw.then_some(0), &mut line);
 					out.push(Token {
@@ -231,7 +221,7 @@ fn lex(text: &[u8]) -> Vec<Token> {
 					continue;
 				}
 				if prefix && raw && at(i) == b'#' {
-					let hashes = text[i..].iter().take_while(|&&b| b == b'#').count();
+					let hashes = bytes[i..].iter().take_while(|&&b| b == b'#').count();
 					if at(i + hashes) == b'"' {
 						i = quoted(i + hashes, Some(hashes), &mut line);
 						out.push(Token {
@@ -240,22 +230,20 @@ fn lex(text: &[u8]) -> Vec<Token> {
 						});
 						continue;
 					}
-					if word == b"r" && hashes == 1 {
+					if word == "r" && hashes == 1 {
 						let name_start = i + 1;
 						i = name_start;
-						while i < text.len() && ident_byte(text[i]) {
+						while i < bytes.len() && ident_byte(bytes[i]) {
 							i += 1;
 						}
 						out.push(Token {
-							kind: Kind::Ident(
-								String::from_utf8_lossy(&text[name_start..i]).into_owned(),
-							),
+							kind: Kind::Ident(text[name_start..i].to_owned()),
 							line: start_line,
 						});
 						continue;
 					}
 				}
-				if word == b"b" && at(i) == b'\'' {
+				if word == "b" && at(i) == b'\'' {
 					// A byte character: the quote's arm reads it.
 					out.push(Token {
 						kind: Kind::Other,
@@ -264,7 +252,7 @@ fn lex(text: &[u8]) -> Vec<Token> {
 					continue;
 				}
 				out.push(Token {
-					kind: Kind::Ident(String::from_utf8_lossy(word).into_owned()),
+					kind: Kind::Ident(word.to_owned()),
 					line: start_line,
 				});
 			}
@@ -386,7 +374,7 @@ impl Scan<'_> {
 		if !self.visited.insert(file.to_owned()) {
 			return;
 		}
-		let Ok(text) = fs::read(file) else {
+		let Ok(text) = fs::read_to_string(file) else {
 			let rel = self.rel(file);
 			self.findings.push(format!("{rel}: cannot read it"));
 			return;

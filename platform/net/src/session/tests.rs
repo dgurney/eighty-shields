@@ -23,7 +23,7 @@ const OTHER: &str = "0123456789abcdef0123456789abcdef01234567";
 fn mine() -> BuildIdentity {
 	BuildIdentity {
 		protocol: PROTOCOL,
-		key: MINE.as_bytes().to_vec(),
+		key: MINE.to_owned(),
 	}
 }
 
@@ -263,7 +263,7 @@ impl Machine {
 
 	fn at(&self) -> Address {
 		Address {
-			host: b"127.0.0.1".to_vec(),
+			host: String::from("127.0.0.1"),
 			port: self.session.port(),
 		}
 	}
@@ -336,8 +336,8 @@ impl Net {
 	) -> Machine {
 		let session = new_session(Options {
 			base: self.port(port),
-			name: name.as_bytes().to_vec(),
-			lan_dir: self.lan.as_os_str().as_encoded_bytes().to_vec(),
+			name: name.to_owned(),
+			lan_dir: Some(self.lan.clone()),
 			timeout_ms: 500,
 			gated,
 			allow,
@@ -448,7 +448,7 @@ fn hosting_alone(net: &Net) {
 	assert_eq!(a.find(&[0; 16], None, b""), Status::Pending);
 	a.session.stop_finding();
 	let nowhere = Address {
-		host: b"127.0.0.1".to_vec(),
+		host: String::from("127.0.0.1"),
 		port: 1,
 	};
 	assert_eq!(a.join(nowhere, me.clone(), b"", false), Status::InSession);
@@ -515,7 +515,7 @@ fn join_fails(net: &Net) {
 	let mut j = net.machine("nobody's", 47140);
 	let me = named("Joiner");
 	let nowhere = Address {
-		host: b"127.0.0.1".to_vec(),
+		host: String::from("127.0.0.1"),
 		port: net.port(47139),
 	};
 	// Nothing listens there: the link is lost at its timeout, and the
@@ -785,7 +785,7 @@ fn refusals(net: &Net) {
 	// why.
 	let other = BuildIdentity {
 		protocol: PROTOCOL,
-		key: OTHER.as_bytes().to_vec(),
+		key: OTHER.to_owned(),
 	};
 	let mut e = net.machine_with("other build", 47300, other.clone(), true, false);
 	let mut f = net.machine("host 2", 47320);
@@ -822,7 +822,7 @@ fn refusals(net: &Net) {
 fn uncompared(net: &Net) {
 	let unknown = BuildIdentity {
 		protocol: PROTOCOL,
-		key: b"unknown".to_vec(),
+		key: String::from("unknown"),
 	};
 	assert!(!comparable(&unknown.key) && comparable(&mine().key));
 	{
@@ -906,7 +906,7 @@ fn outbound_limits(net: &Net) {
 fn other_protocol(net: &Net) {
 	let old = BuildIdentity {
 		protocol: PROTOCOL - 1,
-		key: MINE.as_bytes().to_vec(),
+		key: MINE.to_owned(),
 	};
 	let mut host = net.machine("host", 47960);
 	let mut guest = net.machine_with("guest", 47980, old.clone(), true, false);

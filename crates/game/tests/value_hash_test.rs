@@ -85,13 +85,11 @@ fn compare(expected: &str, f: impl FnOnce(&mut Hasher<'_>)) {
 		.trim_end_matches('\n')
 		.rsplit_once('\n')
 		.expect("a dump and its hash");
-	let mut dump = dump.as_bytes().to_vec();
-	dump.push(b'\n');
+	let mut dump = format!("{dump}\n");
 	// The dumps' NaNs are x86's text of the stored bits; ARM64 prints a
 	// float's value in arithmetic, whose NaN has the other sign.
 	if cfg!(target_arch = "aarch64") {
-		dump = String::from_utf8(dump)
-			.unwrap()
+		dump = dump
 			.lines()
 			.map(|line| match line.strip_suffix(" = -nan") {
 				Some(path) => format!("{path} = nan\n"),
@@ -100,15 +98,11 @@ fn compare(expected: &str, f: impl FnOnce(&mut Hasher<'_>)) {
 					None => format!("{line}\n"),
 				},
 			})
-			.collect::<String>()
-			.into_bytes();
+			.collect();
 	}
+	let out = String::from_utf8(out).unwrap();
 	if let Some((line, c, rust)) = first_difference(&dump, &out) {
-		panic!(
-			"line {line}:\n  expected: {}\n  got:      {}",
-			String::from_utf8_lossy(c),
-			String::from_utf8_lossy(rust)
-		);
+		panic!("line {line}:\n  expected: {c}\n  got:      {rust}");
 	}
 	assert_eq!(format!("# {hash:016x} {elsewhere}"), last);
 }

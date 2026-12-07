@@ -531,15 +531,15 @@ pub fn scan_memo_mode() -> MemoMode {
 		let Some(v) = std::env::var_os("CIV3R_SCAN_MEMO") else {
 			return usual;
 		};
-		match v.as_encoded_bytes() {
-			b"off" => {
+		match v.to_str() {
+			Some("off") => {
 				log(
 					Level::Info,
 					format_args!("CIV3R_SCAN_MEMO=off: the path search's memos are off"),
 				);
 				MemoMode::off
 			}
-			b"check" => {
+			Some("check") => {
 				log(
 					Level::Info,
 					format_args!(
@@ -548,7 +548,7 @@ pub fn scan_memo_mode() -> MemoMode {
 				);
 				MemoMode::check
 			}
-			b"on" => {
+			Some("on") => {
 				log(
 					Level::Info,
 					format_args!("CIV3R_SCAN_MEMO=on: the path search's memos are trusted"),

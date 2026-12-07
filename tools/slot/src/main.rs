@@ -5,7 +5,6 @@
 
 #[cfg(unix)]
 fn main() {
-	use std::os::unix::ffi::OsStrExt;
 	use std::os::unix::process::CommandExt;
 	use std::process::{Command, exit};
 
@@ -22,12 +21,10 @@ fn main() {
 	let mut request = Request::ONE;
 	if let Some(value) = args
 		.first()
-		.and_then(|arg| arg.as_bytes().strip_prefix(b"--slots="))
+		.and_then(|arg| arg.to_str())
+		.and_then(|arg| arg.strip_prefix("--slots="))
 	{
-		request = str::from_utf8(value)
-			.ok()
-			.and_then(|value| value.parse().ok())
-			.unwrap_or_else(|| usage());
+		request = value.parse().unwrap_or_else(|_| usage());
 		args = &args[1..];
 	}
 	if request == Request::ONE && args.first().is_some_and(|arg| arg == "--first") {

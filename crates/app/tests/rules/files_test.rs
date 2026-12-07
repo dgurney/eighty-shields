@@ -858,7 +858,7 @@ fn test_high_scores(h: &mut Harness) {
 /// game's folder (C:\Civ3) whatever the overlay's own folder is.
 fn answer_dialog(guest: &[u8]) {
 	let host = civ3_io::vfs::to_host(guest);
-	civ3_window::dialog::answer(host.map(|p| p.to_string_lossy().into_owned().into_bytes()));
+	civ3_window::dialog::answer(host);
 }
 
 fn test_file_dialogs(h: &mut Harness) {

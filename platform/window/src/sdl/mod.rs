@@ -7,7 +7,7 @@ mod renderer;
 pub mod start;
 mod video;
 
-pub use dialog::{choose_file, message_box, warn, warn_file};
+pub use dialog::{choose_file, message_box, warn};
 pub use gpu::Gpu;
 pub use renderer::Renderer;
 pub use video::{Desktop, Window, is_main_thread};
@@ -35,8 +35,8 @@ use sdl3_sys::{
 
 use crate::gesture;
 
-pub fn c_string(text: &[u8]) -> CString {
-	let text = text.split(|&byte| byte == 0).next().unwrap();
+pub fn c_string(text: &str) -> CString {
+	let text = text.split('\0').next().unwrap();
 	CString::new(text).unwrap()
 }
 
@@ -294,7 +294,7 @@ pub fn cursor_visible(visible: bool) {
 }
 
 pub fn clipboard_set(text: &str) -> bool {
-	let text = c_string(text.as_bytes());
+	let text = c_string(text);
 	unsafe { SDL_SetClipboardText(text.as_ptr()) }
 }
 

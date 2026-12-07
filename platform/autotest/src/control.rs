@@ -54,7 +54,7 @@ impl Control {
 		self.input.clear();
 	}
 
-	fn read_lines(&mut self) -> Vec<Vec<u8>> {
+	fn read_lines(&mut self) -> Vec<String> {
 		if self.client.is_none() {
 			let Ok((client, _)) = self.listener.accept() else {
 				return Vec::new();
@@ -93,25 +93,25 @@ impl Control {
 		let lines = std::mem::replace(&mut self.input, remaining);
 		lines[..end]
 			.split(|&b| b == b'\n')
-			.map(<[u8]>::to_vec)
+			.map(|line| String::from_utf8_lossy(line).into_owned())
 			.collect()
 	}
 
 	pub fn read_steps(
 		&mut self,
-		resolve: impl Fn(&[u8]) -> Option<Key>,
+		resolve: impl Fn(&str) -> Option<Key>,
 		mut cancel: impl FnMut() -> bool,
 	) -> Vec<Step> {
 		let mut steps = Vec::new();
 		for line in self.read_lines() {
 			match script::control_step(&line, Origin::Control, &resolve) {
 				None => (),
-				Some(Err(err)) => self.answer(&[b"error: ".as_slice(), &err].concat()),
+				Some(Err(err)) => self.answer(&format!("error: {err}")),
 				Some(Ok(step)) if step.command == Command::Cancel => {
 					self.answer(if cancel() {
-						b"ok"
+						"ok"
 					} else {
-						b"ok nothing to cancel"
+						"ok nothing to cancel"
 					});
 				}
 				Some(Ok(step)) => steps.push(step),
@@ -123,7 +123,7 @@ impl Control {
 		steps
 	}
 
-	pub fn answer(&mut self, text: &[u8]) {
+	pub fn answer(&mut self, text: &str) {
 		let Some(client) = &self.client else {
 			return;
 		};
@@ -133,8 +133,8 @@ impl Control {
 		let flags = SendFlags::NOSIGNAL;
 		#[cfg(target_vendor = "apple")]
 		let flags = SendFlags::empty();
-		let line = [text, b"\n"].concat();
-		let mut unwritten = line.as_slice();
+		let line = format!("{text}\n");
+		let mut unwritten = line.as_bytes();
 		while !unwritten.is_empty() {
 			match send(client, unwritten, flags) {
 				Ok(n) if n != 0 => unwritten = &unwritten[n..],
@@ -198,7 +198,7 @@ mod tests {
 		client.write_all(b"state\n").unwrap();
 		assert_eq!(server.read_steps(|_| None, || false).len(), 1);
 		drop(client);
-		server.answer(b"ok");
+		server.answer("ok");
 		assert!(server.client.is_none());
 
 		let mut client = UnixStream::connect(&path).unwrap();
@@ -238,7 +238,7 @@ mod tests {
 		assert_eq!(steps.len(), 1);
 		assert_eq!(steps[0].origin, Origin::Control);
 		assert_eq!(steps[0].command, Command::State);
-		server.answer(b"ok t=0 busy 0ms, cursor arrow");
+		server.answer("ok t=0 busy 0ms, cursor arrow");
 		let mut line = String::new();
 		client.read_line(&mut line).unwrap();
 		assert_eq!(line, "ok t=0 busy 0ms, cursor arrow\n");

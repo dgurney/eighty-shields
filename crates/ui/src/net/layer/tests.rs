@@ -219,7 +219,7 @@ fn hosts_found_by_their_instance() {
 		let found = |reply: Vec<u8>| civ3_net::Event::HostFound {
 			description: description.clone(),
 			host: civ3_net::Address {
-				host: b"10.0.0.2".to_vec(),
+				host: String::from("10.0.0.2"),
 				port: 2302,
 			},
 			round_trip_ms: 12,

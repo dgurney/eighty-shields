@@ -8,7 +8,6 @@
 //! starting rates keep within the whole as the domestic advisor's sliders
 //! do: one raised past it lowers the other.
 
-use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::{str_mouseoverleft, str_windows_file_box};
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::feedback::{feedback_on, feedback_play};
@@ -328,7 +327,7 @@ impl RemasterSettingsDialog {
 			}
 		}
 		if d.scale_choice < 0 {
-			let label = sprintf(b"%gx", &[Arg::Double(cfg.scale)]);
+			let label = format!("{}x", cfg.scale).into_bytes();
 			d.scale_choice = d.scale_options.len() as i32;
 			d.scale_options.push(ScaleOption {
 				value: cfg.scale,

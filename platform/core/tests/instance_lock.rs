@@ -15,17 +15,13 @@ use std::process::Command;
 
 use civ3_core::instance_lock;
 
-const NAME: &[u8] = b"testlock";
+const NAME: &str = "testlock";
 /// What a child of the test binary does: "main" or "try".
 const ROLE: &str = "CIV3_INSTANCE_LOCK_ROLE";
 const ROOT: &str = "CIV3_INSTANCE_LOCK_ROOT";
 const OVERLAY: &str = "CIV3_INSTANCE_LOCK_OVERLAY";
 /// Where a "try" child writes whether it took the lock.
 const RESULT: &str = "CIV3_INSTANCE_LOCK_RESULT";
-
-fn bytes(path: &Path) -> &[u8] {
-	path.as_os_str().as_encoded_bytes()
-}
 
 fn child(role: &str) -> Command {
 	let mut command = Command::new(env::current_exe().unwrap());
@@ -70,7 +66,7 @@ fn instance_lock() {
 	match env::var(ROLE).as_deref() {
 		Ok("try") => {
 			let overlay = PathBuf::from(env::var_os(OVERLAY).unwrap());
-			let got = instance_lock::acquire(NAME, bytes(&overlay));
+			let got = instance_lock::acquire(NAME, &overlay);
 			if got {
 				instance_lock::release();
 			}
@@ -98,9 +94,9 @@ fn instance_lock() {
 #[cfg(windows)]
 fn contend(root: &Path) {
 	let overlay = std::fs::canonicalize(root.join("overlay_a")).unwrap();
-	assert!(instance_lock::acquire(NAME, bytes(&overlay)));
+	assert!(instance_lock::acquire(NAME, &overlay));
 	instance_lock::release();
-	assert!(instance_lock::acquire(NAME, bytes(&overlay)));
+	assert!(instance_lock::acquire(NAME, &overlay));
 	instance_lock::release();
 }
 
@@ -143,7 +139,7 @@ fn contend(root: &Path) {
 
 	// Holding the lock blocks a second process on the same overlay, not on
 	// another.
-	assert!(instance_lock::acquire(NAME, bytes(&a)));
+	assert!(instance_lock::acquire(NAME, &a));
 	assert!(instance_lock::descriptor() >= 0);
 	assert!(!child_can_acquire(root, &a));
 	assert!(child_can_acquire(root, &b));
@@ -151,7 +147,7 @@ fn contend(root: &Path) {
 	// Moving the lock in a forked child keeps the parent's lock held and
 	// locks the new overlay.
 	let moved = fork(|| {
-		instance_lock::move_to_overlay(bytes(&b));
+		instance_lock::move_to_overlay(&b);
 		let a_blocked = !child_can_acquire(root, &a);
 		let b_blocked = !child_can_acquire(root, &b);
 		instance_lock::release();
@@ -175,7 +171,7 @@ fn contend(root: &Path) {
 	assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
 	let [read_end, write_end] = ends;
 	let holder = fork(|| {
-		let held = [b'0' + u8::from(instance_lock::acquire(NAME, bytes(&a)))];
+		let held = [b'0' + u8::from(instance_lock::acquire(NAME, &a))];
 		// SAFETY: writes one byte to the pipe's end, then waits to be killed.
 		unsafe {
 			libc::write(write_end, held.as_ptr().cast(), 1);
@@ -192,14 +188,14 @@ fn contend(root: &Path) {
 		libc::close(read_end);
 	}
 	assert_eq!(held, *b"1", "the holder took the lock");
-	assert!(!instance_lock::acquire(NAME, bytes(&a)));
+	assert!(!instance_lock::acquire(NAME, &a));
 	// SAFETY: kills the holder this process forked.
 	assert_eq!(unsafe { libc::kill(holder, libc::SIGKILL) }, 0);
 	let status = wait(holder);
 	assert!(libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGKILL);
 	#[cfg(target_os = "linux")]
 	assert!(is_empty(&runtime));
-	assert!(instance_lock::acquire(NAME, bytes(&a)));
+	assert!(instance_lock::acquire(NAME, &a));
 	instance_lock::release();
 	assert!(is_empty(&runtime));
 }

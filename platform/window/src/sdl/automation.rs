@@ -55,11 +55,11 @@ pub fn focus(gained: bool) {
 	events::focus(gained, false);
 }
 
-pub fn key_from_name(name: &[u8]) -> Option<(u32, u16)> {
+pub fn key_from_name(name: &str) -> Option<(u32, u16)> {
 	let key = match name {
-		b"shift" => SDLK_LSHIFT,
-		b"ctrl" => SDLK_LCTRL,
-		b"alt" => SDLK_LALT,
+		"shift" => SDLK_LSHIFT,
+		"ctrl" => SDLK_LCTRL,
+		"alt" => SDLK_LALT,
 		_ => {
 			let name = super::c_string(name);
 			// SDL reads the NUL-terminated name during this call.

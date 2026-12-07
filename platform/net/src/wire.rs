@@ -25,8 +25,8 @@ impl Description {
 			&& self.application_reserved.len() <= MAX_BLOB
 	}
 }
-pub fn comparable_key(key: &[u8]) -> bool {
-	!key.is_empty() && key.iter().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+pub fn comparable_key(key: &str) -> bool {
+	!key.is_empty() && key.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 #[derive(Default)]
@@ -47,7 +47,7 @@ impl Writer {
 		self.bytes(&i.data);
 	}
 	fn addr(&mut self, a: &Address) {
-		self.bytes(&a.host);
+		self.bytes(a.host.as_bytes());
 		self.0.extend(a.port.to_le_bytes());
 	}
 	fn member(&mut self, m: &Member) {
@@ -57,7 +57,7 @@ impl Writer {
 	}
 	fn build(&mut self, b: &BuildIdentity) {
 		self.word(b.protocol);
-		self.bytes(&b.key);
+		self.bytes(b.key.as_bytes());
 	}
 	fn desc(&mut self, d: &Description) {
 		self.byte(d.migrate_host.into());
@@ -114,7 +114,7 @@ impl Reader<'_> {
 	}
 	fn addr(&mut self) -> Option<Address> {
 		Some(Address {
-			host: self.bytes(MAX_SHORT)?,
+			host: String::from_utf8(self.bytes(MAX_SHORT)?).ok()?,
 			port: u16::from_le_bytes(self.array()?),
 		})
 	}
@@ -141,7 +141,7 @@ impl Reader<'_> {
 	fn build(&mut self) -> Option<BuildIdentity> {
 		Some(BuildIdentity {
 			protocol: self.word()?,
-			key: self.bytes(MAX_SHORT)?,
+			key: String::from_utf8(self.bytes(MAX_SHORT)?).ok()?,
 		})
 	}
 }

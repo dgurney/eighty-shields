@@ -9,7 +9,7 @@ use civ3_window::Query;
 /// What a call has the session do, in order.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Task {
-	Line(Vec<u8>),
+	Line(String),
 	Capture,
 	Query(Query),
 }
@@ -95,10 +95,7 @@ pub(crate) fn tasks(request: &Request) -> Result<Vec<Task>, String> {
 		Wait::Change(ms) => text.push(format!("wait change {ms}")),
 		Wait::Stable(ms) => text.push(format!("wait stable 500 {ms}")),
 	}
-	let mut tasks: Vec<_> = text
-		.into_iter()
-		.map(|line| Task::Line(line.into_bytes()))
-		.collect();
+	let mut tasks: Vec<_> = text.into_iter().map(Task::Line).collect();
 	if screenshot {
 		tasks.push(Task::Capture);
 	}
@@ -110,12 +107,12 @@ mod tests {
 	use super::*;
 	use crate::script::{Command, Key, Origin, control_step};
 
-	fn resolve(name: &[u8]) -> Option<Key> {
+	fn resolve(name: &str) -> Option<Key> {
 		let code = match name {
-			b"shift" => 1,
-			b"ctrl" => 2,
-			b"alt" => 3,
-			b"Return" | b"Space" | b"Keypad 8" => 4,
+			"shift" => 1,
+			"ctrl" => 2,
+			"alt" => 3,
+			"Return" | "Space" | "Keypad 8" => 4,
 			_ => return None,
 		};
 		Some(Key { code, modifier: 0 })
@@ -133,7 +130,7 @@ mod tests {
 		tasks
 			.iter()
 			.map(|task| match task {
-				Task::Line(line) => String::from_utf8(line.clone()).unwrap(),
+				Task::Line(line) => line.clone(),
 				Task::Capture => String::from("<capture>"),
 				Task::Query(query) => format!("<{query:?}>"),
 			})
@@ -202,7 +199,7 @@ mod tests {
 			if let Task::Line(line) = task {
 				let step = control_step(line, Origin::Mcp(7), resolve)
 					.unwrap()
-					.unwrap_or_else(|e| panic!("{}", String::from_utf8_lossy(&e)));
+					.unwrap_or_else(|e| panic!("{e}"));
 				assert_eq!(step.origin, Origin::Mcp(7));
 				assert!(step.command.recorded());
 				assert!(!matches!(step.command, Command::Capture));

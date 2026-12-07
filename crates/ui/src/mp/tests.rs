@@ -62,9 +62,9 @@ fn with_save<T>(
 }
 
 /// Appends one output line followed by a newline.
-fn line(out: &mut Vec<u8>, text: String) {
-	out.extend_from_slice(text.as_bytes());
-	out.push(b'\n');
+fn line(out: &mut String, text: String) {
+	out.push_str(&text);
+	out.push('\n');
 }
 
 /// The 48 games that the filter tests, and those of the sort's list.
@@ -81,7 +81,7 @@ fn game(g: i32) -> MpGame {
 	game
 }
 
-fn filters(cx: &mut UiCx<'_>, out: &mut Vec<u8>) {
+fn filters(cx: &mut UiCx<'_>, out: &mut String) {
 	let id = cx.ui.mp_lobby.id;
 	for c in 0..256i32 {
 		let l = cx.ui.windows.part_mut::<MpLobby>(id);
@@ -99,7 +99,7 @@ fn filters(cx: &mut UiCx<'_>, out: &mut Vec<u8>) {
 	}
 }
 
-fn sort(cx: &mut UiCx<'_>, out: &mut Vec<u8>) {
+fn sort(cx: &mut UiCx<'_>, out: &mut String) {
 	let id = cx.ui.mp_lobby.id;
 	for column in 0..6 {
 		for ascending in 0..2 {
@@ -163,7 +163,7 @@ fn in_drawn_half() {
 
 fn shot(
 	cx: &mut UiCx<'_>,
-	out: &mut Vec<u8>,
+	out: &mut String,
 	name: &str,
 	id: WindowId,
 	draw: impl FnOnce(&mut UiCx<'_>),
@@ -179,7 +179,7 @@ fn record<'a>(cx: &'a mut UiCx<'_>, k: u32) -> &'a mut Record {
 	cx.ui.net.record_mut(k)
 }
 
-fn draws(cx: &mut UiCx<'_>, out: &mut Vec<u8>, conquests: &std::path::Path) {
+fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	civ3_engine::startup::engine_load_jgl(cx.es, Some(b"jgl.dll")).expect("the graphics object");
 	Graphsy::initialize_fonts(&mut cx.es.jgl_state);
 	let ids = [
@@ -497,7 +497,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut Vec<u8>, conquests: &std::path::Path) {
 	std::mem::swap(&mut cx.ui.font_table, &mut ahem);
 }
 
-fn records(cx: &mut UiCx<'_>, out: &mut Vec<u8>, tag: &str) {
+fn records(cx: &mut UiCx<'_>, out: &mut String, tag: &str) {
 	let mut text = tag.to_string();
 	for k in 0..=mp_player::machines {
 		let r = record(cx, k);
@@ -516,7 +516,7 @@ fn records(cx: &mut UiCx<'_>, out: &mut Vec<u8>, tag: &str) {
 /// The setup screen's hit of its rules, its hovers, its wheel, its checks
 /// that pass, the world's size fitted, the records put in order, a slot's
 /// leader and the session's description.
-fn logic(cx: &mut UiCx<'_>, out: &mut Vec<u8>, s: WindowId) {
+fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 	let scenario = &cx.gs.scenario;
 	line(
 		out,
@@ -686,7 +686,7 @@ fn as_the_cpp_port() {
 		crate::mp::mp_waiting::mp_waiting_static_initialize(cx);
 		crate::mp::gamespy_connecting::gamespy_connecting_static_initialize(cx);
 		crate::mp::mp_setup_session::mp_session_static_initialize(cx);
-		let mut out = Vec::new();
+		let mut out = String::new();
 		filters(cx, &mut out);
 		sort(cx, &mut out);
 		draws(cx, &mut out, conquests);
@@ -695,8 +695,8 @@ fn as_the_cpp_port() {
 	if let Some(path) = std::env::var_os("CIV3R_MP_TEXT") {
 		std::fs::write(path, &out).unwrap();
 	}
-	let lines = out.iter().filter(|&&b| b == b'\n').count();
-	let got = (lines, fnv1a64(&out, FNV_BASIS));
+	let lines = out.lines().count();
+	let got = (lines, fnv1a64(out.as_bytes(), FNV_BASIS));
 	assert_eq!(
 		got,
 		(922, 0xc895_d003_f89f_2fb2),

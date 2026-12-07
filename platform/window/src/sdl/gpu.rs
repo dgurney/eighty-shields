@@ -45,7 +45,7 @@ pub struct Gpu {
 }
 
 impl Gpu {
-	pub fn new(window: Window, config: &Config, driver: &[u8]) -> Option<Self> {
+	pub fn new(window: Window, config: &Config, driver: &str) -> Option<Self> {
 		let props = Properties::new();
 		props.boolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
 		props.boolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
@@ -55,8 +55,8 @@ impl Gpu {
 			SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN,
 			std::env::var_os("CIV3R_GPU_DEBUG").is_some(),
 		);
-		let driver = c_string(driver);
-		if !driver.as_bytes().is_empty() {
+		if !driver.is_empty() {
+			let driver = c_string(driver);
 			props.string(SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, &driver);
 		} else if cfg!(target_vendor = "apple") {
 			// MoltenVK can report a 4294967295-pixel offscreen swapchain.

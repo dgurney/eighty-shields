@@ -143,39 +143,35 @@ fn messages() -> Vec<Vec<u8>> {
 /// treasury is split into a key and a rest by the clock's reading
 /// (`split_treasury`), which the two ports' loads leave apart, so each
 /// player's pair is one line of its total instead.
-fn dump(cx: &mut UiCx<'_>) -> Vec<Vec<u8>> {
+fn dump(cx: &mut UiCx<'_>) -> Vec<String> {
 	let mut bytes = Vec::new();
 	civ3_game::state::value_hash::value_hash(cx.gs, cx.es, Some(&mut bytes));
-	normalized(&bytes)
+	normalized(&String::from_utf8(bytes).unwrap())
 }
 
-pub(super) fn normalized(bytes: &[u8]) -> Vec<Vec<u8>> {
+pub(super) fn normalized(text: &str) -> Vec<String> {
 	let mut lines = Vec::new();
-	let mut totals: BTreeMap<Vec<u8>, i64> = BTreeMap::new();
-	for line in bytes.split(|&c| c == b'\n').filter(|line| !line.is_empty()) {
-		let text = String::from_utf8_lossy(line);
+	let mut totals: BTreeMap<String, i64> = BTreeMap::new();
+	for line in text.lines().filter(|line| !line.is_empty()) {
 		let half = [".gold_key = ", ".gold_rest = "]
 			.iter()
-			.find_map(|field| text.split_once(field));
+			.find_map(|field| line.split_once(field));
 		match half {
 			Some((owner, value)) if owner.starts_with("players[") => {
-				*totals.entry(owner.as_bytes().to_vec()).or_default() +=
-					value.parse::<i64>().unwrap();
+				*totals.entry(owner.to_owned()).or_default() += value.parse::<i64>().unwrap();
 			}
-			_ => lines.push(line.to_vec()),
+			_ => lines.push(line.to_owned()),
 		}
 	}
 	for (owner, total) in totals {
-		let mut line = owner;
-		line.extend_from_slice(format!(".gold_total = {total}").as_bytes());
-		lines.push(line);
+		lines.push(format!("{owner}.gold_total = {total}"));
 	}
 	lines
 }
 
 /// The lines of `from` that `to` lacks, as a multiset, sorted.
-fn lines_not_in(from: &[Vec<u8>], to: &[Vec<u8>]) -> Vec<Vec<u8>> {
-	let mut left: BTreeMap<&[u8], i32> = BTreeMap::new();
+fn lines_not_in(from: &[String], to: &[String]) -> Vec<String> {
+	let mut left: BTreeMap<&str, i32> = BTreeMap::new();
 	for line in to {
 		*left.entry(line).or_default() += 1;
 	}
@@ -192,10 +188,10 @@ fn lines_not_in(from: &[Vec<u8>], to: &[Vec<u8>]) -> Vec<Vec<u8>> {
 	out
 }
 
-fn digest(lines: &[Vec<u8>]) -> u64 {
-	lines
-		.iter()
-		.fold(FNV_BASIS, |h, line| fnv1a64(line, fnv1a64(b"\n", h)))
+fn digest(lines: &[String]) -> u64 {
+	lines.iter().fold(FNV_BASIS, |h, line| {
+		fnv1a64(line.as_bytes(), fnv1a64(b"\n", h))
+	})
 }
 
 /// A child's run of the messages on its save.
@@ -213,10 +209,10 @@ fn run_child(install: &std::path::Path) {
 	let added = lines_not_in(&after, &before);
 	if std::env::var_os("CIV3R_RECEIVED_LINES").is_some() {
 		for line in &removed {
-			report(&format!("- {}", String::from_utf8_lossy(line)));
+			report(&format!("- {line}"));
 		}
 		for line in &added {
-			report(&format!("+ {}", String::from_utf8_lossy(line)));
+			report(&format!("+ {line}"));
 		}
 	}
 	report(&format!(
