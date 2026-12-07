@@ -53,7 +53,7 @@ fn start() {
 		&case,
 		command,
 		0,
-		r"(?s)Civ3 Remaster build [0-9a-z]+, inputs key [0-9a-z]+\n.*starting game at WinMain\n.*autotest: quit",
+		r"(?s)Civ3 Remaster build [0-9a-z]+, inputs key [0-9a-z]+\n.*starting game\n.*autotest: quit",
 	);
 }
 

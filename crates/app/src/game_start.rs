@@ -459,10 +459,7 @@ pub fn start_game(mut process: GameProcess) -> ! {
 	let mut exits = ExitOrder::default();
 	let mut cx = process.cx();
 	initialize_game_objects(&mut cx, &mut exits);
-	civ3_core::log::log(
-		civ3_core::log::Level::Info,
-		format_args!("starting game at WinMain"),
-	);
+	civ3_core::log::log(civ3_core::log::Level::Info, format_args!("starting game"));
 	let result = win_main(&mut cx) as u32;
 	exits.run(&mut cx);
 	civ3_core::lifetime::exit(result)

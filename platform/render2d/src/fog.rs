@@ -29,12 +29,20 @@ fn decode(input: impl Read, dimensions: (u16, u16)) -> io::Result<Vec<u8>> {
 pub fn fog_indices() -> &'static [u8] {
 	static INDICES: OnceLock<Vec<u8>> = OnceLock::new();
 	INDICES.get_or_init(|| {
-		let input = vfs::to_install(PATH.as_bytes())
-			.and_then(|path| std::fs::File::open(path).ok())
-			.unwrap_or_else(|| fatal(format_args!("cannot open base terrain art {PATH}")));
+		// The install's own path, not the guest one, so the message names a
+		// file the player can find.
+		let path = vfs::to_install(PATH.as_bytes())
+			.unwrap_or_else(|| fatal(format_args!("no install path for {PATH}")));
+		let input = std::fs::File::open(&path).unwrap_or_else(|error| {
+			fatal(format_args!(
+				"cannot open base terrain art {}: {error}",
+				path.display()
+			))
+		});
 		decode(io::BufReader::new(input), (WIDTH, HEIGHT)).unwrap_or_else(|error| {
 			fatal(format_args!(
-				"cannot decode base terrain art {PATH}: {error}"
+				"cannot decode base terrain art {}: {error}",
+				path.display()
 			))
 		})
 	})

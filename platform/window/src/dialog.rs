@@ -213,7 +213,7 @@ pub fn message(text: &[u8], caption: &[u8], buttons: Buttons, icon: Icon) -> Res
 	log(
 		Level::Warn,
 		format_args!(
-			"MessageBox \"{}\": {}",
+			"message box \"{}\": {}",
 			String::from_utf8_lossy(caption),
 			String::from_utf8_lossy(text)
 		),

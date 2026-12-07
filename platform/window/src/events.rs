@@ -614,7 +614,7 @@ pub fn clipboard_set(text: &[u8]) -> bool {
 	}
 	log(
 		Level::Warn,
-		format_args!("SetClipboardData: {}", sdl::error()),
+		format_args!("cannot copy to the clipboard: {}", sdl::error()),
 	);
 	false
 }

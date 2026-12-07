@@ -122,14 +122,15 @@ pub fn raise_open_file_limit() {
 	}
 }
 
-// A text for the debugger (OutputDebugStringA), which the log takes.
+// A debug text of the game's, which the original sent to an attached
+// debugger (OutputDebugStringA) and the log takes instead.
 pub fn debug_output(text: &[u8]) {
 	let end = text
 		.iter()
 		.rposition(|b| !matches!(b, b'\r' | b'\n'))
 		.map_or(0, |i| i + 1);
 	if end != 0 && crate::log::enabled(Level::Info) {
-		let mut message = b"OutputDebugStringA: ".to_vec();
+		let mut message = b"game: ".to_vec();
 		message.extend_from_slice(&text[..end]);
 		message.truncate(4_095);
 		crate::log::bytes(Level::Info, &message);
