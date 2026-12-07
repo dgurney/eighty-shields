@@ -21,6 +21,12 @@ ui_screens choice_grid_key 0x00615890 down_down_up | result=4 pictures=5 selecte
 ui_screens choice_grid_key 0x00615890 up_at_first | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
 ui_screens choice_grid_key 0x00615890 sideways_in_one_column | result=2 pictures=5 selected=2 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
 ui_screens choice_grid_key 0x00615890 down_past_last | result=0 pictures=5 selected=4 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+# The domestic advisor's sliders without a city depart from the original,
+# whose click and drag move rates then (tax=0 science=4 luxury=6, then
+# tax=2 science=2 luxury=6).
+ui_screens domestic_advisor_left_up 0x0051f7b0 track_without_a_city | tax=5 science=5 luxury=0
+ui_screens domestic_advisor_left_up 0x0051f7b0 drag_without_a_city | tax=5 science=5 luxury=0
+ui_screens domestic_advisor_left_up 0x0051f7b0 track_with_a_city | tax=0 science=4 luxury=6
 ui_screens culture_advisor_select_city 0x004fb2f0 domestic_row_2 | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=2 selected_city=17 first_city=0 clicked_city=17
 ui_screens culture_advisor_right_up 0x004fb860 city_row_to_domestic | page=0 domestic_shown=true culture_shown=false culture_listed=59 selected_row=2 selected_city=17 first_city=0
 ui_screens culture_advisor_select_city 0x004fb2f0 domestic_row_5 | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=0 clicked_city=243

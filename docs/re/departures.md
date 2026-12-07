@@ -39,6 +39,11 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   ends it. The original ends the mode after one unit.
 - **Unused Win32 window messages:** Handlers for messages the host never sends
   are omitted.
+- **Domestic advisor sliders without a city:** Before the first city is
+  founded the advisor draws no sliders, yet the original still moved a rate
+  when the sliders' track was clicked or dragged, with nothing to show it.
+  Like the sliders' arrows, which the original already disables then, the
+  tracks now do nothing until the player has a city.
 - **Starting rates (`civ3remaster.ini` `[NewGame]`):** In a new single-player
   or network game (not a loaded one), this machine's player starts its first
   turn with the science and luxury rates set in Remaster Settings, moved as

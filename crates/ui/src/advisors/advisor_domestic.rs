@@ -504,7 +504,8 @@ impl DomesticAdvisor {
 
 	/// A left release: the word box's, the government's and
 	/// mobilization's buttons, a row's city (its screen) or a citizen's
-	/// kind, the sliders' tracks, else the headers.
+	/// kind, the sliders' tracks (once the player has a city), else the
+	/// headers.
 	pub fn left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		Advisor::word_box_click(cx, id, x, y);
 		clear_dragging(cx, id);
@@ -561,11 +562,14 @@ impl DomesticAdvisor {
 				}
 			}
 		}
+		// Without a city the sliders are not drawn, so the original's tracks
+		// moved a rate unseen; its sliders' arrows already refuse then.
+		let has_city = advisor(cx, id).city_count > 0;
 		let science_track = advisor(cx, id).science_track;
 		if in_box(&science_track, x, y) {
 			let now = cx.gs.players[screen_owner(cx) as usize].science_rate;
 			let rate = rate_at(x, 16);
-			if now != rate {
+			if now != rate && has_city {
 				DomesticAdvisor::set_science(cx, id, rate - now);
 			}
 			return;
@@ -574,7 +578,7 @@ impl DomesticAdvisor {
 		if in_box(&luxury_track, x, y) {
 			let now = cx.gs.players[screen_owner(cx) as usize].luxury_rate;
 			let rate = rate_at(x, 16);
-			if now != rate {
+			if now != rate && has_city {
 				DomesticAdvisor::set_luxury(cx, id, rate - now);
 			}
 			return;
@@ -785,7 +789,8 @@ impl DomesticAdvisor {
 					p.luxury_rate
 				};
 				let rate = rate_at(x, 17);
-				if now != rate {
+				// Not without a city, as a click on the track.
+				if now != rate && advisor(cx, id).city_count > 0 {
 					if science {
 						DomesticAdvisor::set_science(cx, id, rate - now);
 					} else {

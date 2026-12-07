@@ -6,7 +6,8 @@
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::city::{City, CityRef};
 use civ3_game::player::Player;
-use civ3_game::state::{find_city, scenario};
+use civ3_game::state::{find_city, find_unit, scenario};
+use civ3_game::unit::Unit;
 use civ3_ui::advisor_culture::CultureAdvisor;
 use civ3_ui::advisor_domestic::DomesticAdvisor;
 use civ3_ui::advisor_espionage::EspionageState;
@@ -1377,7 +1378,73 @@ fn test_spaceship_screen(h: &mut Harness) {
 	Spaceship::close_screen(&mut h.ui_cx(), screen);
 }
 
+/// The domestic advisor's sliders before the screen player's first city
+/// (its left release, 0x0051f7b0, and its drag): a click on luxury's track
+/// at 60% moves nothing, nor does a drag from science's handle, whose box
+/// stays where sliders were last drawn (an earlier game's, which these
+/// stand for) and along its track to 20%, as the sliders' arrows refuse
+/// then too. Once the capital stands, the same click moves luxury.
+fn test_domestic_sliders(h: &mut Harness) {
+	load(h, "saves/persia_before_first_city.SAV");
+	let me = screen_player(h);
+	h.require(
+		h.gs.players[me as usize].city_count == 0,
+		"Persia has no city yet",
+	);
+	open_advisors(h, 0);
+	let domestic = h.ui.domestic_advisor.id;
+	let rates = |h: &Harness| {
+		let p = &h.gs.players[me as usize];
+		Record::new()
+			.add("tax", p.tax_rate)
+			.add("science", p.science_rate)
+			.add("luxury", p.luxury_rate)
+	};
+	// The middle of a rate's place on a track, of `pixels` a tenth.
+	let at = |rate: i32, pixels: i32| 0x23b + rate * pixels + pixels / 2;
+	let (science_track, luxury_track) = {
+		let d = h.ui.windows.part::<DomesticAdvisor>(domestic);
+		(d.science_track, d.luxury_track)
+	};
+	let click = |h: &mut Harness| {
+		DomesticAdvisor::left_up(&mut h.ui_cx(), domestic, at(6, 16), mid_y(&luxury_track));
+	};
+	click(h);
+	h.check("track_without_a_city", rates(h));
+
+	DomesticAdvisor::draw_sliders(&mut h.ui_cx(), domestic);
+	let handle = h.ui.windows.part::<DomesticAdvisor>(domestic).science_box;
+	let cx = &mut h.ui_cx();
+	DomesticAdvisor::press(cx, domestic, mid_x(&handle), mid_y(&handle));
+	let dragging = h.ui.windows.part::<DomesticAdvisor>(domestic).dragging[0];
+	h.require(dragging != 0, "the press takes science's handle");
+	let (x, y) = (at(2, 17), mid_y(&science_track));
+	DomesticAdvisor::mouse_move(&mut h.ui_cx(), domestic, x as u32, y as u32);
+	DomesticAdvisor::release_drag(&mut h.ui_cx(), domestic, x, y);
+	h.check("drag_without_a_city", rates(h));
+
+	let settler = (0..=h.gs.unit_list.last)
+		.filter_map(|id| find_unit(&h.gs, id))
+		.find(|&u| {
+			let unit = &h.gs.units[u];
+			i32::from(unit.owner) == me
+				&& scenario::unit_type(&h.gs, unit.r#type).name.view() == b"Settler"
+		})
+		.expect("Persia's settler");
+	let capital = Unit::found_city(&mut h.cx(), settler, b"", -1);
+	h.require(capital.is_some(), "the settler founds the capital");
+	DomesticAdvisor::list_cities(&mut h.ui_cx(), domestic);
+	click(h);
+	h.check("track_with_a_city", rates(h));
+}
+
 pub const TESTS: &[TestEntry] = &[
+	rule_test!(
+		"ui_screens",
+		"domestic_advisor_left_up",
+		"0x0051f7b0",
+		test_domestic_sliders
+	),
 	rule_test!(
 		"ui_screens",
 		"culture_advisor_select_city",
