@@ -177,6 +177,4 @@ when it closes.
 ## Prior art
 
 - [C3X](https://github.com/maxpetul/C3X), [OpenCiv3](https://github.com/C7-Game/OpenCiv3),
-  and the CivFanatics community documented the game's internals and file formats.
-- [sp00nznet/civ3](https://github.com/sp00nznet/civ3) is an independent static
-  recompilation of the same executable on a different toolkit.
+  and the CivFanatics community documented the game's internals and file formats, and were extremely useful references.
