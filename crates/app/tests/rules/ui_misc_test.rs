@@ -7,6 +7,8 @@ use civ3_base::x86::ftol;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::pcx::SurfaceOwner;
 use civ3_game::city::City;
+use civ3_game::id_list::deferred_deletions_flush;
+use civ3_game::map::map::city_at;
 use civ3_game::state::{find_city, find_unit, map, scenario};
 use civ3_game::unit::Unit;
 use civ3_ui::animator_state::Animator;
@@ -50,6 +52,39 @@ fn tile_point(h: &mut Harness, x: i32, y: i32) -> (i32, i32) {
 
 fn screen(h: &Harness) -> &MainScreen {
 	h.ui.windows.part::<MainScreen>(h.ui.main_screen.id)
+}
+
+/// A double click whose earlier press chose a unit since disbanded and
+/// freed: the unit is passed over rather than read.
+fn test_double_click_removed_unit(h: &mut Harness) {
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	let main = h.ui.main_screen.id;
+	let me = screen(h).screen_player;
+	let (unit, x, y) =
+		h.gs.units
+			.iter()
+			.find(|(_, u)| u.owner != me && city_at(&h.gs, u.x, u.y).is_none())
+			.map(|(handle, u)| (handle, u.x, u.y))
+			.expect("the save has another player's unit outside a city");
+	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 0, 1, 1);
+	let (sx, sy) = tile_point(h, x, y);
+	h.ui.keys_off = 0;
+	{
+		let s = h.ui.windows.part_mut::<MainScreen>(main);
+		s.clicked_unit = Some(unit);
+		s.clicked_city = None;
+		s.clicked_box_part = -1;
+	}
+	// A unit's slot is freed when the turn loop flushes the deferred
+	// deletions, so the clicked unit goes stale once a turn passes.
+	Unit::disband(&mut h.cx(), unit);
+	deferred_deletions_flush(&mut h.cx());
+	MainScreen::double_click(&mut h.ui_cx(), main, sx, sy);
+	let s = screen(h);
+	let r = Record::new()
+		.add("unit_alive", h.gs.units.contains(unit))
+		.add("double_clicked", s.double_clicked);
+	h.check_in("main_screen_double_click", "0x004eada0", "removed_unit", r);
 }
 
 fn test_debug_mode(h: &mut Harness) {
@@ -612,6 +647,12 @@ pub const TESTS: &[TestEntry] = &[
 		test_replay_picker
 	),
 	rule_test!("ui_misc", "tile_info_click", "0x005ab2a0", test_tile_info),
+	rule_test!(
+		"ui_misc",
+		"main_screen_double_click",
+		"0x004eada0",
+		test_double_click_removed_unit
+	),
 	rule_test!(
 		"ui_misc",
 		"scroll_bar_arrow_repeat",

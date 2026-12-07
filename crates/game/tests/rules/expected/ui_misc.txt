@@ -3,6 +3,7 @@
 ui_misc main_screen_confirm_population_unit 0x004da120 delay | settler=0 cost=2 city_kept=true size=1 shields=30 zoom=0 settlers_made=0 rng=0x00001234 crt_rng=0x00001234
 ui_misc main_screen_confirm_population_unit 0x004da120 zoom | settler=0 cost=2 city_kept=true size=1 shields=30 zoom=1 settlers_made=0 rng=0x00001234 crt_rng=0x00001234
 ui_misc main_screen_confirm_population_unit 0x004da120 abandon | settler=0 cost=2 city_kept=false size=-1 shields=-1 zoom=0 settlers_made=1 rng=0x4dcbc85d crt_rng=0x3b983827
+ui_misc main_screen_double_click 0x004eada0 removed_unit | unit_alive=false double_clicked=1
 ui_misc main_screen_debug_start 0x004e3210 single_player | debug_bits=0x0000000c score=0 name=DEBUG noun=DEBUG
 ui_misc main_screen_debug_key 0x004e3680 escape | mode=0 type=0 player=0 experience=0
 ui_misc main_screen_choose_player 0x004e3370 next_player | mode=12 type=0 player=2 experience=1

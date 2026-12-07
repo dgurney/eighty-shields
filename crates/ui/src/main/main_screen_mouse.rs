@@ -548,7 +548,13 @@ impl MainScreen {
 				EspionageState::open_on(cx, espionage, 0xffff_ffffu32 as i32);
 			}
 		} else {
-			if let Some(city) = screen(cx, id).clicked_city {
+			// The unit and city a press on the map chose stay until the next
+			// such press, which may come turns later, after the game has freed
+			// them.
+			if let Some(city) = screen(cx, id)
+				.clicked_city
+				.filter(|&c| cx.gs.cities.contains(c))
+			{
 				let mut open = false;
 				if i32::from(cx.gs.cities[city].owner) == player
 					|| Game::has_debug_bit(cx.gs, reveal_all)
@@ -571,7 +577,9 @@ impl MainScreen {
 					City::zoom_to(&mut cx.rules(), city, 0);
 				}
 			}
-			if let Some(u) = screen(cx, id).clicked_unit
+			if let Some(u) = screen(cx, id)
+				.clicked_unit
+				.filter(|&u| cx.gs.units.contains(u))
 				&& cx.gs.units[u].owner != player
 			{
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
