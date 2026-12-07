@@ -64,7 +64,8 @@ X11's extensions' headers among them. Cargo builds the game, the audio engine wi
 Symphonia, the Bink movie decoder, the ENet transport, the debug overlay
 with egui, and the MCP server for agents ([docs/mcp.md](docs/mcp.md)). The
 release build that players get has fat LTO, one codegen unit, and neither the
-debug overlay nor the MCP server (`./run.sh --release` builds and runs it):
+debug overlay nor the MCP server (`./run.sh --release` builds and runs it with
+thin LTO instead, which builds much faster, in `target/release-thin/`):
 
 ```sh
 cargo build --profile release-lto --no-default-features --locked -p civ3-main   # target/release-lto/Civ3Remaster
@@ -136,6 +137,7 @@ landscape fullscreen:
 
 ```sh
 ./deploy-ios.sh [--release]    # build and install on the connected device
+./deploy-ios.sh --thin         # same, release build with thin LTO
 ./run.sh [--release] --ios     # build, install, and launch with console output
 ./run.sh [--release] --ios-sim # same in a simulator (IOS_DEVICE selects a device)
 ```

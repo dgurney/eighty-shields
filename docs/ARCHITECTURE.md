@@ -100,8 +100,10 @@ civ3-main` makes `target/release/Civ3Remaster`.
   host with `--features sdl3-from-source`.
 - Profiles: `dev`, `release` (line tables), and `release-lto` (fat LTO, one
   codegen unit), the players' build with `--no-default-features`, which leaves
-  out the debug overlay and the MCP server. Every profile disables `overflow-checks` so integer
-  arithmetic wraps identically in debug and release.
+  out the debug overlay and the MCP server; `release-thin` (thin LTO) builds
+  the same for `./run.sh --release` in about a third of the time. Every
+  profile disables `overflow-checks` so integer arithmetic wraps identically
+  in debug and release.
 - `.cargo/config.toml` denies warnings (`build.warnings`) and sets the iOS
   deployment target (17.0). Coverage builds (`tools/tests/coverage.sh`) add
   `-Cinstrument-coverage` and `--cfg civ3_coverage`.

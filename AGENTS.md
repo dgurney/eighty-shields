@@ -53,8 +53,8 @@ CIV3_DIR=$PWD/game_gog ./target/release/Civ3Remaster
 ```
 
 - `./run.sh [args]` builds and runs against `game_gog` (`--release` builds the
-  players' `release-lto` build, without the debug overlay, in
-  `target/release-lto/`).
+  players' build, without the debug overlay, with thin LTO in
+  `target/release-thin/`; players get fat LTO from `release-lto`).
 - macOS (Apple silicon): Homebrew deps in `README.md`; `CIV3R_CONTROL` socket
   paths max 103 bytes, so use a relative path.
 - Windows: `cargo build --release --locked -p civ3-main` with CMake on the

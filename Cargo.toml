@@ -64,5 +64,12 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 
+# The players' build for playing locally (`./run.sh --release`): thin LTO
+# over release's codegen units builds in about a third of fat LTO's time and
+# plays within a few percent of its speed.
+[profile.release-thin]
+inherits = "release"
+lto = "thin"
+
 [profile.bench]
 overflow-checks = false
