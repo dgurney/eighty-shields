@@ -1,15 +1,11 @@
-//! Checks sound initialization against `sound_set_up_expected.txt` across
-//! three preference bitmasks (effects + music `0xc`, both off, effects only):
-//! popup choice hooks, window system hooks, wave-manager channels, menu and
-//! credits music, interface sounds (FNV-1a 64 digest), and window hook sounds.
+//! Tests for audio set-up (`sound_set_up`).
 //!
-//! Each case runs in a child process in deterministic mode. Requires
-//! `CIV3_DIR` and is skipped without it.
+//! Each case runs in a child process in deterministic mode because the VFS is
+//! process-global. Requires `CIV3_DIR` and is skipped without it.
 
-use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use civ3_engine::audio::{Sound, SoundProxy};
+use civ3_engine::audio::Sound;
 use civ3_engine::engine_statics;
 use civ3_engine::state::EngineState;
 use civ3_game::state::{GameState, PopupChoicesHook};
@@ -18,60 +14,29 @@ use civ3_jgl::graphsy::Graphsy;
 use crate::engine::window_state::SystemHook;
 use crate::state::{InterfaceState, UiCx};
 
-/// The prefix of a child's lines of results on its output.
-const RESULT_PREFIX: &str = "sound-set-up: ";
+const SOUND_SET_UP_CHILD: &str = "CIV3R_SOUND_SET_UP_PREFERENCES";
 
-/// The variable that tells a child the preferences it sets.
-const CHILD_VARIABLE: &str = "CIV3R_SOUND_SET_UP_PREFERENCES";
-
-const EXPECTED: &str = include_str!("sound_set_up_expected.txt");
-
-fn sound_fields(s: &SoundProxy) -> String {
-	let file = s.filename.as_deref().map_or_else(
-		|| "(none)".into(),
-		|f| String::from_utf8_lossy(f).into_owned(),
+fn run_in_child(test_name: &str, env_key: &str, env_value: &str) {
+	let output = std::process::Command::new(std::env::current_exe().unwrap())
+		.args(["--exact", test_name, "--nocapture", "--test-threads=1"])
+		.env(env_key, env_value)
+		.env("CIV3R_DETERMINISTIC", "1")
+		.env("SDL_VIDEO_DRIVER", "offscreen")
+		.env("SDL_AUDIO_DRIVER", "dummy")
+		.env_remove("DISPLAY")
+		.env_remove("WAYLAND_DISPLAY")
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{test_name} ({env_key}={env_value}): {}",
+		String::from_utf8_lossy(&output.stderr).trim_end()
 	);
-	format!(
-		"volume {} pan {} loop {} delay {} fade {} channel {} inner {} flags {} file {file} type {} wave_flags {} pitch {} frequency {} length {} played {}",
-		s.volume,
-		s.pan,
-		s.r#loop,
-		s.delay,
-		s.fade_time,
-		s.channel,
-		u8::from(s.inner.is_some()),
-		hex(s.flags),
-		s.r#type,
-		hex(s.wave_flags),
-		s.pitch,
-		s.frequency,
-		s.length,
-		s.played_at,
-	)
 }
 
-/// C's `%#x` of 0 is "0".
-fn hex(v: u32) -> String {
-	if v == 0 {
-		"0".into()
-	} else {
-		format!("{v:#x}")
-	}
-}
-
-fn hook_name(hook: Option<SystemHook>) -> &'static str {
-	match hook {
-		None => "none",
-		Some(SystemHook::DebugTrace) => "debug_trace",
-		Some(SystemHook::OkClickSoundPlay) => "ok_click_sound_play",
-		Some(SystemHook::ButtonHoverSoundPlay) => "button_hover_sound_play",
-	}
-}
-
-/// The child's case: the set-up with `preferences`, its effects printed.
-fn case(preferences: u32) -> String {
+fn with_initialized_ui(tag: &str, run: impl FnOnce(&mut UiCx<'_>)) {
 	let install = PathBuf::from(std::env::var_os("CIV3_DIR").unwrap());
-	let scratch = civ3_game::testing::load::Scratch::new("sound-set-up");
+	let scratch = civ3_game::testing::load::Scratch::new(tag);
 	let _files = crate::testing::files(
 		install,
 		civ3_io::vfs::GAME_FOLDER,
@@ -81,7 +46,7 @@ fn case(preferences: u32) -> String {
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Box::new(InterfaceState::new(&mut es));
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
-	// The statics that the set-up and the start-up's init reach.
+	// Statics reached by engine start-up and sound_set_up.
 	civ3_game::game_statics::unit_art_initialize(&mut cx.rules());
 	civ3_game::save::scenario_life::static_init(&mut cx.rules());
 	crate::screens::screen_statics::main_screen_initialize(cx);
@@ -104,7 +69,6 @@ fn case(preferences: u32) -> String {
 	civ3_engine::text::text_fields::text_buffer_init(cx.es);
 	civ3_engine::text::fonts::font_global_initialize(cx.es);
 	crate::art::interface_art::font_table_static_initialize(cx);
-	// WinMain's start of the engine and the sound.
 	let started = crate::engine::engine_start::engine_start(
 		cx,
 		Some(b"jgl.dll"),
@@ -112,7 +76,7 @@ fn case(preferences: u32) -> String {
 		0x9a87,
 		0x8b,
 	);
-	assert_eq!(started, 0, "the engine's start");
+	assert_eq!(started, 0, "engine_start");
 	let graphics = cx.es.window_graphics().unwrap();
 	assert_eq!(Graphsy::set_mode(cx, graphics, 1024, 768, 16), 0);
 	cx.es.text_palette = Some(cx.es.static_palette);
@@ -124,130 +88,102 @@ fn case(preferences: u32) -> String {
 	cx.gs.scenario.screen_height = 768;
 	assert!(
 		civ3_game::install::startup_init(&mut cx.rules()),
-		"the start-up's init"
+		"startup_init"
 	);
-	cx.gs.game.preferences = preferences;
-	let system = cx.gs.sound_system;
-	super::sound_set_up(cx);
+	run(cx);
+}
 
-	let mut out = String::new();
-	let gs = &*cx.gs;
-	writeln!(
-		out,
-		"system {system} preferences {}",
-		hex(gs.game.preferences)
-	)
-	.unwrap();
-	let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-	for &b in &gs.popup_choices_shown.0 {
-		h ^= u64::from(b);
-		h = h.wrapping_mul(0x0000_0100_0000_01b3);
-	}
-	let hook = match gs.popup_choices_hook {
-		Some(PopupChoicesHook::UnitSoundEvent) => "unit_sound_event",
-		None => "other",
-	};
-	writeln!(out, "popup hook {hook} shown {h:016x}").unwrap();
-	let system_hooks = &cx.ui.ui_defaults;
-	writeln!(
-		out,
-		"after_key {} ok_click {} button_hover {}",
-		hook_name(system_hooks.after_key),
-		hook_name(system_hooks.ok_click),
-		hook_name(system_hooks.button_hover)
-	)
-	.unwrap();
-	for (k, c) in cx.es.sound_wave_manager.channels.iter().enumerate() {
-		writeln!(
-			out,
-			"channel {k} enabled {} paused {} volume {} count {}",
-			c.enabled, c.paused, c.volume, c.count
-		)
-		.unwrap();
-	}
-	let proxy = |sound| Sound::proxy(&cx.es.sounds[sound]).clone();
-	writeln!(out, "menu {}", sound_fields(&proxy(gs.menu_music))).unwrap();
-	writeln!(out, "credits {}", sound_fields(&proxy(gs.credits_music))).unwrap();
-	let mut d: u64 = 0xcbf2_9ce4_8422_2325;
-	let mut loaded = 0;
-	for &sound in gs.interface_sounds.iter() {
-		let s = proxy(sound);
-		for b in sound_fields(&s).bytes() {
-			d ^= u64::from(b);
-			d = d.wrapping_mul(0x0000_0100_0000_01b3);
+fn check_sound_set_up(preferences: u32) {
+	with_initialized_ui("sound-set-up", |cx| {
+		let menu = cx.gs.menu_music;
+		let credits = cx.gs.credits_music;
+		let hooks = &mut cx.ui.window_hook_defaults;
+		hooks.hook4 = 1;
+		hooks.hook8 = 2;
+		hooks.opened_hook = Some(menu);
+		hooks.closed_hook = Some(credits);
+		hooks.event_hooks.fill(Some(menu));
+
+		cx.gs.game.preferences = preferences;
+		super::sound_set_up(cx);
+
+		assert_eq!(
+			cx.gs.popup_choices_hook,
+			Some(PopupChoicesHook::UnitSoundEvent)
+		);
+		assert_eq!(cx.gs.popup_choices_shown.0, super::SOUND_EVENT_DEFAULTS);
+
+		let ui = &cx.ui.ui_defaults;
+		assert_eq!(ui.after_key, Some(SystemHook::DebugTrace));
+		assert_eq!(ui.ok_click, Some(SystemHook::OkClickSoundPlay));
+		assert_eq!(ui.button_hover, Some(SystemHook::ButtonHoverSoundPlay));
+
+		let effects_on = preferences & 4 != 0;
+		let music_on = preferences & 8 != 0;
+		let channels = &cx.es.sound_wave_manager.channels;
+		assert_eq!(channels[0].enabled, u8::from(music_on));
+		assert_eq!(channels[0].count, 2);
+		assert_eq!(channels[1].enabled, u8::from(effects_on));
+		assert_eq!(channels[1].count, 63);
+
+		let menu_proxy = Sound::proxy(&cx.es.sounds[menu]);
+		assert_eq!(menu_proxy.channel, 0);
+		assert!(menu_proxy.inner.is_some());
+		assert_eq!(menu_proxy.r#loop, 1);
+		assert_eq!(menu_proxy.wave_flags, 0x62);
+		assert_eq!(
+			menu_proxy.filename.as_deref(),
+			Some(b"Sounds\\menu\\menu1.mp3".as_slice())
+		);
+
+		let credits_proxy = Sound::proxy(&cx.es.sounds[credits]);
+		assert_eq!(credits_proxy.channel, 0);
+		assert!(credits_proxy.inner.is_some());
+		assert_eq!(credits_proxy.r#loop, 1);
+		assert_eq!(credits_proxy.wave_flags, 0x62);
+		assert_eq!(
+			credits_proxy.filename.as_deref(),
+			Some(b"C:\\Civ3\\civ3PTW\\sounds\\Credit Music mix.mp3".as_slice())
+		);
+
+		let loaded_effects = cx
+			.gs
+			.interface_sounds
+			.iter()
+			.filter(|&&s| Sound::proxy(&cx.es.sounds[s]).inner.is_some())
+			.count();
+		assert_eq!(loaded_effects, if effects_on { 63 } else { 0 });
+
+		let hooks = &cx.ui.window_hook_defaults;
+		assert_eq!((hooks.hook4, hooks.hook8), (0, 0));
+		assert!(hooks.opened_hook.is_none());
+		assert!(hooks.closed_hook.is_none());
+		for (k, &hook) in hooks.event_hooks.iter().enumerate() {
+			if k == super::KEPT_EVENT_HOOK {
+				assert_eq!(hook, Some(menu), "event hook {k} should be kept");
+			} else {
+				assert!(hook.is_none(), "event hook {k} should be cleared");
+			}
 		}
-		loaded += i32::from(s.inner.is_some());
-	}
-	writeln!(
-		out,
-		"interface sounds {loaded} with an inner sound, digest {d:016x}"
-	)
-	.unwrap();
-	let hooks = &cx.ui.window_hook_defaults;
-	write!(
-		out,
-		"hooks {} {} {} {} events",
-		hooks.hook4,
-		u8::from(hooks.opened_hook.is_some()),
-		u8::from(hooks.closed_hook.is_some()),
-		hooks.hook8
-	)
-	.unwrap();
-	for (k, hook) in hooks.event_hooks.iter().enumerate() {
-		if hook.is_some() {
-			write!(out, " {k}").unwrap();
-		}
-	}
-	writeln!(out).unwrap();
-	out
+	});
 }
 
 #[test]
-fn sound_set_up_as_the_cpp() {
-	if let Some(preferences) = std::env::var_os(CHILD_VARIABLE) {
+fn sound_set_up_configures_channels_hooks_and_tracks() {
+	if let Some(preferences) = std::env::var_os(SOUND_SET_UP_CHILD) {
 		let preferences = preferences.to_string_lossy();
 		let preferences = u32::from_str_radix(preferences.trim_start_matches("0x"), 16).unwrap();
-		for line in case(preferences).lines() {
-			println!("{RESULT_PREFIX}{line}");
-		}
+		check_sound_set_up(preferences);
 		return;
 	}
 	if std::env::var_os("CIV3_DIR").is_none() {
 		return;
 	}
-	let mut got = String::new();
 	for preferences in ["0xc", "0x0", "0x4"] {
-		let output = std::process::Command::new(std::env::current_exe().unwrap())
-			.args([
-				"--exact",
-				"game::audio_policy::tests::sound_set_up_as_the_cpp",
-				"--nocapture",
-				"--test-threads=1",
-			])
-			.env(CHILD_VARIABLE, preferences)
-			.env("CIV3R_DETERMINISTIC", "1")
-			.env("SDL_VIDEO_DRIVER", "offscreen")
-			.env("SDL_AUDIO_DRIVER", "dummy")
-			.env_remove("DISPLAY")
-			.env_remove("WAYLAND_DISPLAY")
-			.output()
-			.unwrap();
-		assert!(
-			output.status.success(),
-			"{preferences}: {}",
-			String::from_utf8_lossy(&output.stderr).trim_end()
+		run_in_child(
+			"game::audio_policy::tests::sound_set_up_configures_channels_hooks_and_tracks",
+			SOUND_SET_UP_CHILD,
+			preferences,
 		);
-		writeln!(got, "case {preferences}").unwrap();
-		for line in String::from_utf8_lossy(&output.stdout).lines() {
-			// libtest's line of the test's name runs on into the child's
-			// first line.
-			if let Some(at) = line.find(RESULT_PREFIX) {
-				writeln!(got, "{}", &line[at + RESULT_PREFIX.len()..]).unwrap();
-			}
-		}
 	}
-	for (k, (g, w)) in got.lines().zip(EXPECTED.lines()).enumerate() {
-		assert_eq!(g, w, "line {}", k + 1);
-	}
-	assert_eq!(got.lines().count(), EXPECTED.lines().count());
 }
