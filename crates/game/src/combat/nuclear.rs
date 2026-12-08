@@ -275,12 +275,10 @@ impl Unit {
 		}
 		cx.gs.game.nuclear_events += 1;
 		if let Some(city) = city_at(cx.gs, x, y) {
-			let mut b = 0;
-			while b < cx.gs.scenario.building_count {
+			for b in 0..cx.gs.scenario.building_count {
 				if City::has_unprotected_improvement(cx.gs, city, b) && draw(cx.gs, 2) == 0 {
 					City::add_or_remove_improvement(cx, city, b, 0, 0);
 				}
-				b += 1;
 			}
 		}
 		for (nx, ny) in blast_area(cx.gs, x, y) {

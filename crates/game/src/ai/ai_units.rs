@@ -254,8 +254,7 @@ fn seek(
 /// The map buildings of a list, with their places.
 fn building_goals(gs: &GameState, list: &IdList<MapBuildingRef>) -> Vec<(Goal, i32, i32)> {
 	let mut goals = Vec::new();
-	let mut i = 0;
-	while i <= list.last {
+	for i in 0..=list.last {
 		if let Some(b) = list.object(i) {
 			let place = &gs.map_buildings[b];
 			goals.push((
@@ -264,7 +263,6 @@ fn building_goals(gs: &GameState, list: &IdList<MapBuildingRef>) -> Vec<(Goal, i
 				i32::from(place.y()),
 			));
 		}
-		i += 1;
 	}
 	goals
 }

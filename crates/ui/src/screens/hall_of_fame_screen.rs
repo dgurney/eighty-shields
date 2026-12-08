@@ -810,8 +810,7 @@ impl HallOfFame {
 		let first = hall(cx, id).shown.first;
 		hall_mut(cx, id).shown.cursor = first;
 		let mut y = FIRST_ROW;
-		let mut rank = 1;
-		while rank < rows + 1 {
+		for rank in 1..rows + 1 {
 			let node = hall(cx, id)
 				.shown
 				.cursor
@@ -823,7 +822,6 @@ impl HallOfFame {
 			if is_civilization(cx, s.race) {
 				HallOfFame::draw_row(cx, id, &s, rank, y, rows_font);
 			}
-			rank += 1;
 			y += ROW_STEP;
 			let next = cx.ui.high_scores[node].next;
 			hall_mut(cx, id).shown.cursor = next;

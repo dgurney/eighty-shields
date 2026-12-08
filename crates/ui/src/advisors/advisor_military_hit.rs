@@ -68,8 +68,7 @@ fn inside(rect: &UiRect, x: i32, y: i32) -> bool {
 fn nth_city(cx: &UiCx<'_>, p: i32, n: i32) -> Option<CityRef> {
 	let mut k = 0;
 	let last = cx.gs.city_list.last;
-	let mut city_id = 0;
-	while city_id <= last {
+	for city_id in 0..=last {
 		if let Some(at) = cx.gs.city_list.object(city_id)
 			&& u32::from(cx.gs.cities[at].owner) == p as u32
 		{
@@ -78,7 +77,6 @@ fn nth_city(cx: &UiCx<'_>, p: i32, n: i32) -> Option<CityRef> {
 			}
 			k += 1;
 		}
-		city_id += 1;
 	}
 	None
 }
@@ -279,10 +277,8 @@ impl MilitaryAdvisor {
 		// reads through the null: no city here.
 		let mut at: Option<CityRef> = None;
 		let last = cx.gs.city_list.last;
-		let mut city_id = 0;
-		while city_id <= last {
+		for city_id in 0..=last {
 			at = cx.gs.city_list.object(city_id);
-			city_id += 1;
 			let Some(city) = at else {
 				continue;
 			};

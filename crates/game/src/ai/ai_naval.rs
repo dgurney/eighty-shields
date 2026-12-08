@@ -788,10 +788,8 @@ impl Unit {
 				path_only(cx, u, best.x, best.y, 0x101)
 			};
 			if cx.gs.scenario.map.tile_count != 0 {
-				let mut i = 0;
-				while i < i32::from(cx.gs.scenario.map.tile_count) {
+				for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 					let (x, y) = tile_xy(cx.gs, i);
-					i += 1;
 					if land_of(cx.gs, x, y) != sea
 						|| cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, x, y)].is_chokepoint() == 0
 						|| !own_territory(cx.gs, x, y)
@@ -944,10 +942,8 @@ impl Unit {
 			if bombards(cx.gs) {
 				best = Best::new(9999);
 				if cx.gs.scenario.map.tile_count != 0 {
-					let mut i = 0;
-					while i < i32::from(cx.gs.scenario.map.tile_count) {
+					for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 						let (x, y) = tile_xy(cx.gs, i);
-						i += 1;
 						if land_of(cx.gs, x, y) != sea
 							|| cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, x, y)].terrain_type()
 								!= 0xb
@@ -1000,10 +996,8 @@ impl Unit {
 			if cx.gs.scenario.map.tile_count == 0 {
 				return -1;
 			}
-			let mut i = 0;
-			while i < i32::from(cx.gs.scenario.map.tile_count) {
+			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let (x, y) = tile_xy(cx.gs, i);
-				i += 1;
 				if land_of(cx.gs, x, y) != sea {
 					continue;
 				}
@@ -1179,12 +1173,10 @@ impl NavalTransport {
 		cx: &mut Cx<'_>,
 		mut visit: impl FnMut(&mut Self, &mut Cx<'_>, i32, i32),
 	) {
-		let mut i = 0;
-		while i < i32::from(cx.gs.scenario.map.tile_count) {
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let half = cx.gs.scenario.map.width >> 1;
 			let y = checked_div(i & 0xFFFF, half, Self::FUNCTION);
 			let x = (y & 1) + (i & 0xFFFF) % half * 2;
-			i += 1;
 			self.scanned = true;
 			self.last_x = x & 0xFFFF;
 			self.last_y = y;

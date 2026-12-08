@@ -352,8 +352,7 @@ fn draw_deals(cx: &mut UiCx<'_>, id: WindowId) {
 		                  count: i32,
 		                  our_side: bool,
 		                  y: &mut u32| {
-			let mut k = 0;
-			while k < count {
+			for k in 0..count {
 				let Some(at) = *item else {
 					break;
 				};
@@ -407,7 +406,6 @@ fn draw_deals(cx: &mut UiCx<'_>, id: WindowId) {
 					}
 					*y = y.wrapping_add(line_height(cx, surface) as u32);
 				}
-				k += 1;
 				*item = next(list, at);
 			}
 		};

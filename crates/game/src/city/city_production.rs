@@ -188,14 +188,12 @@ fn recompute_food(gs: &mut GameState, city: CityRef, inline_count: bool) {
 		let size = c.population.size;
 		let resisting = if inline_count {
 			let mut n = 0;
-			let mut i = 0;
-			while i <= c.citizens.last {
+			for i in 0..=c.citizens.last {
 				if let Some(z) = c.citizens.object(i)
 					&& gs.citizens[z].status != 0
 				{
 					n += 1;
 				}
-				i += 1;
 			}
 			n
 		} else {
@@ -258,14 +256,12 @@ fn sum_tiles(gs: &mut GameState, city: CityRef, own_by_call: bool) {
 fn construction(gs: &GameState, city: CityRef) -> i32 {
 	let mut sum = 0;
 	let c = &gs.cities[city];
-	let mut i = 0;
-	while i <= c.citizens.last {
+	for i in 0..=c.citizens.last {
 		if let Some(z) = c.citizens.object(i)
 			&& gs.citizens[z].status == 0
 		{
 			sum += citizen_kind(gs, z).map_or(0, |kind| kind.construction);
 		}
-		i += 1;
 	}
 	sum
 }
@@ -809,8 +805,7 @@ impl City {
 				*at = id;
 			}
 			if scenario::building(gs, b).flags & Building::REPLACES_OTHER_BUILDINGS != 0 {
-				let mut other = 0;
-				while other < cx.gs.scenario.building_count {
+				for other in 0..cx.gs.scenario.building_count {
 					let gs = &*cx.gs;
 					let o = scenario::building(gs, other);
 					let replaced = o.flags & Building::REPLACES_OTHER_BUILDINGS != 0
@@ -841,7 +836,6 @@ impl City {
 						}
 						City::add_or_remove_improvement(cx, city, other, 0, 0);
 					}
-					other += 1;
 				}
 			}
 			let kinds = scenario::building(cx.gs, b).characteristics;
@@ -968,8 +962,7 @@ impl City {
 		recompute_food(gs, city, true);
 		if scenario::building(gs, b).culture > 0 {
 			gs.cities[city].culture_income = 0;
-			let mut other = 0;
-			while other < gs.scenario.building_count {
+			for other in 0..gs.scenario.building_count {
 				if City::has_improvement(gs, city, other, true) {
 					let tech = scenario::building(gs, other).obsolete_by;
 					let skip = tech >= 0
@@ -983,7 +976,6 @@ impl City {
 						gs.cities[city].culture_income = if sum <= 0 { 0 } else { sum };
 					}
 				}
-				other += 1;
 			}
 		}
 	}

@@ -172,8 +172,7 @@ impl Player {
 	pub fn best_government(gs: &mut GameState, player: i32) -> i32 {
 		let mut best = -1;
 		let mut value = i32::MIN;
-		let mut gov = 0;
-		while gov < gs.scenario.government_count {
+		for gov in 0..gs.scenario.government_count {
 			if gov != gs.scenario.transition_government
 				&& Player::has_tech(gs, player, scenario::government(gs, gov).required_tech)
 			{
@@ -183,7 +182,6 @@ impl Player {
 					best = gov;
 				}
 			}
-			gov += 1;
 		}
 		best
 	}
@@ -607,8 +605,7 @@ impl Player {
 		if count <= 0 {
 			return count;
 		}
-		let mut t = 0;
-		while t < gs.scenario.tech_count {
+		for t in 0..gs.scenario.tech_count {
 			// The original tests all of eax, which the real function leaves
 			// 0 or 1.
 			if Player::can_research(gs, player, t) {
@@ -618,7 +615,6 @@ impl Player {
 					choice = t;
 				}
 			}
-			t += 1;
 		}
 		if choice != -1 {
 			choice

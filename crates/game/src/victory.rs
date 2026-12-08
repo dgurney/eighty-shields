@@ -800,8 +800,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 		counts.counts[0x40 + usize::from(t.territory())] += 1;
 		total_land += 1;
 	}
-	let mut id = 0;
-	while id <= gs.city_list.last {
+	for id in 0..=gs.city_list.last {
 		if let Some(city) = find_city(gs, id) {
 			let c = &gs.cities[city];
 			let citizens = c.population.size;
@@ -809,7 +808,6 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 			counts.counts[owner] += citizens;
 			total_people += citizens;
 		}
-		id += 1;
 	}
 	let alliances =
 		gs.scenario.game_setup.has_alliances() && gs.scenario.game_setup.alliance_victory_type != 0;

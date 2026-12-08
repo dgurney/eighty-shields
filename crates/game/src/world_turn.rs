@@ -410,10 +410,8 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 		return;
 	}
 	civ3_core::process::debug_output(STR_RESOURCE_UPKEEP);
-	let mut t = 0;
-	while t < i32::from(cx.gs.scenario.map.tile_count) {
+	for t in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let at = t;
-		t += 1;
 		let (x, y) = place_of(&cx.gs.scenario.map, at, "world_resource_upkeep");
 		let tile = map::tile_at(cx.gs, x, y);
 		let g = cx.gs.tiles[tile].resource();
@@ -601,10 +599,8 @@ pub fn climate(cx: &mut Cx<'_>) {
 				let id = screen_id(cx);
 				cx.gs.tiles[map::tile_at(cx.gs, x, y)].explored & bit(id) != 0
 			};
-			let mut t = 0;
-			while t < i32::from(cx.gs.scenario.map.tile_count) {
+			for t in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let at = t;
-				t += 1;
 				let (x, y) = place_of(&cx.gs.scenario.map, at, "world_climate");
 				let x = (x as u32 & 0xFFFF) as i32;
 				let y = (y as u32 & 0xFFFF) as i32;

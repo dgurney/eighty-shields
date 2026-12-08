@@ -509,10 +509,8 @@ impl Choice {
 			self.capacity_some += if capacity(gs) > 1 { 1 } else { capacity(gs) };
 		}
 
-		let mut i = 0;
-		while i <= gs.city_list.last {
+		for i in 0..=gs.city_list.last {
 			let found = find_city(gs, i);
-			i += 1;
 			let Some(o) = found else {
 				continue;
 			};
@@ -2006,8 +2004,7 @@ impl City {
 		let gs = &mut *cx.gs;
 		out.r#type = City::NOTHING;
 		let mut best = i32::MIN;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::can_build_improvement(gs, city, b, 1)
 				&& let Some(v) = choice.improvement_value(gs, b)
 				&& v >= best
@@ -2016,10 +2013,8 @@ impl City {
 				out.r#type = City::IMPROVEMENT;
 				out.id = b;
 			}
-			b += 1;
 		}
-		let mut t = 0;
-		while t < gs.scenario.unit_type_count {
+		for t in 0..gs.scenario.unit_type_count {
 			if City::can_build_unit(gs, city, t, true, 1, 0) {
 				let v = choice.unit_value(gs, t);
 				if v >= best {
@@ -2028,7 +2023,6 @@ impl City {
 					out.id = t;
 				}
 			}
-			t += 1;
 		}
 	}
 
@@ -2040,8 +2034,7 @@ impl City {
 		out.r#type = City::NOTHING;
 		let mut cheapest = 99999;
 		for s in [1, 0] {
-			let mut t = 0;
-			while t < gs.scenario.unit_type_count {
+			for t in 0..gs.scenario.unit_type_count {
 				if City::can_build_unit(gs, city, t, true, 1, 0) && strategy(gs, t, s) {
 					let owner = i32::from(gs.cities[city].owner);
 					let cost = Player::unit_cost(gs, owner, t, false);
@@ -2051,7 +2044,6 @@ impl City {
 						out.id = t;
 					}
 				}
-				t += 1;
 			}
 		}
 	}
@@ -2327,8 +2319,7 @@ impl City {
 		let mut r#type = 0;
 		let mut id = 0;
 		let p = i32::from(gs.cities[city].owner);
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::can_build_improvement(gs, city, b, 1) {
 				let r = scenario::building(gs, b);
 				let capital = gs.cities[city].id == gs.players[p as usize].capital;
@@ -2344,10 +2335,8 @@ impl City {
 					}
 				}
 			}
-			b += 1;
 		}
-		let mut t = 0;
-		while t < gs.scenario.unit_type_count {
+		for t in 0..gs.scenario.unit_type_count {
 			if City::can_build_unit(gs, city, t, true, 0, 0) {
 				let cost = Player::unit_cost(gs, p, t, false);
 				if best <= cost {
@@ -2356,7 +2345,6 @@ impl City {
 					id = t;
 				}
 			}
-			t += 1;
 		}
 		City::set_production(cx, city, r#type, id, 0);
 	}
