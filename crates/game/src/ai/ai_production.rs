@@ -355,8 +355,8 @@ impl Choice {
 		self.optimal_twice = Player::optimal_city_count(gs, owner) * 2;
 		self.site = Player::landmass_has_site(gs, owner, land);
 		Player::capital_landmass(gs, owner);
-		let mut tribe = 0;
-		self.message_city = Player::city_for_message(gs, owner, land, &mut tribe) == Some(city);
+		self.message_city =
+			Player::city_for_message(gs, owner, land).is_some_and(|(found, _)| found == city);
 		self.enemy_near = enemy_near(gs, owner, city_x, city_y);
 		for t in 0..gs.scenario.unit_type_count {
 			if City::can_build_unit(gs, city, t, true, 0, 0) && strategy(gs, t, 8) {

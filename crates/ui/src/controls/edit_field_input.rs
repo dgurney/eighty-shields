@@ -568,8 +568,7 @@ impl TextField {
 				let mut lines = Vec::new();
 				TextField::wrap(cx, id, &mut lines, &mut count);
 				let caret = field(cx, id).caret;
-				let (mut x_at, mut y_at) = (0, 0);
-				TextField::caret_point(cx, id, &lines, count, caret, &mut x_at, &mut y_at);
+				let (x_at, y_at) = TextField::caret_point(cx, id, &lines, count, caret);
 				let line_height = ef::line_height(cx, id);
 				let y = y_at
 					+ if key & 0xffff == 0x26 {

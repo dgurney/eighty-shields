@@ -109,20 +109,14 @@ fn advisor_chosen(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 	list_box_selected_id(cx, list) as u32 == 0
 }
 
-/// A picture read into the surface and copied into a new sprite, put at
-/// `at`; whether it was read.
-fn picture(
-	cx: &mut UiCx<'_>,
-	surface: &mut Surface,
-	name: &[u8],
-	at: &mut Option<SpriteRef>,
-) -> bool {
+/// A picture read into the surface and copied into a new sprite: the
+/// sprite, none where it could not be read.
+fn picture(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]) -> Option<SpriteRef> {
 	let path = Art::resolve(cx, name);
 	if surface.read_pcx(cx, &path, None, 0, 0x100, 1) != 0 {
-		return false;
+		return None;
 	}
 	let sprite = cx.es.sprites.insert(Sprite::new());
-	*at = Some(sprite);
 	let (w, h) = match surface.jgl_surface {
 		Some(jgl) => {
 			let image = &cx.es.jgl_state.surfaces[jgl];
@@ -133,7 +127,7 @@ fn picture(
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 	lent.copy_surface(cx.es, Some(surface), 0, 0, w, h, 1, 1);
 	cx.es.sprites[sprite] = lent;
-	true
+	Some(sprite)
 }
 
 impl EraSplash {
@@ -252,17 +246,15 @@ impl EraSplash {
 		} else {
 			read_name(&mut name, &mut reader);
 			first_path.assign_capped(name.data(), 0x104);
-			let mut at = None;
-			picture(cx, &mut surface, &name.view().to_vec(), &mut at);
-			splash_mut(cx, id).picture = at;
+			splash_mut(cx, id).picture = picture(cx, &mut surface, &name.view().to_vec());
 			let mut next = false;
 			if era < cx.gs.scenario.era_count {
 				key_of(cx, &mut name, era);
 				let icons_path = icons(cx);
 				if !reader.open(cx.es, Some(&icons_path), Some(name.view())) {
 					read_name(&mut name, &mut reader);
-					let mut at = None;
-					next = picture(cx, &mut surface, &name.view().to_vec(), &mut at);
+					let at = picture(cx, &mut surface, &name.view().to_vec());
+					next = at.is_some();
 					if at.is_some() {
 						splash_mut(cx, id).next_picture = at;
 					}
@@ -273,10 +265,8 @@ impl EraSplash {
 				// unavailable.
 				name.data_mut()[0] = 0;
 				name.assign_capped(first_path.data(), 0x104);
-				let mut at = None;
-				picture(cx, &mut surface, &name.view().to_vec(), &mut at);
-				if at.is_some() {
-					splash_mut(cx, id).next_picture = at;
+				if let Some(at) = picture(cx, &mut surface, &name.view().to_vec()) {
+					splash_mut(cx, id).next_picture = Some(at);
 				}
 			}
 		}

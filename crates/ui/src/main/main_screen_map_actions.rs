@@ -356,10 +356,7 @@ impl MainScreen {
 					}
 				}
 				22 => {
-					// The telepad found into the slot of `mode`, where the
-					// originals have it.
-					let mut pad = None;
-					if Unit::find_telepad(&mut cx.rules(), cur, x, y, true, &mut pad) {
+					if let Some(pad) = Unit::find_telepad(&mut cx.rules(), cur, x, y, true) {
 						if mp(cx) {
 							crate::net::senders::send_teleport(cx, cur, pad, x, y);
 						} else {

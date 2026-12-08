@@ -112,16 +112,13 @@ fn hold_location(gs: &mut GameState, place: MapBuildingRef) {
 
 impl Game {
 	/// The players' running averages of their score's parts and of their
-	/// score, and the victory locations' holders where they count. The parts
-	/// go to four locals of the frame, whose addresses the score takes.
+	/// score, and the victory locations' holders where they count.
 	pub fn update_averages(gs: &mut GameState) {
-		let mut parts = [0i32; 4];
 		let mut i = 1;
 		while i <= gs.game.last_player {
 			let player = i;
 			i += 1;
-			let [happy, content, territory, future] = &mut parts;
-			let score = turn_score(gs, player, happy, content, territory, future);
+			let (score, parts) = turn_score(gs, player);
 			let turn = gs.game.turn;
 			let p = &mut gs.players[player as usize];
 			if turn == 0 {
@@ -342,20 +339,10 @@ impl History {
 
 /// A player's score of a turn: its cities' citizens, less the unhappy and
 /// resisting and more the happy; its land and lakes; and its future techs;
-/// all by one more than the difficulty. Its parts into the four: the happy
+/// all by one more than the difficulty; with its four parts: the happy
 /// citizens, the content, the territory and the future techs.
-pub fn turn_score(
-	gs: &mut GameState,
-	player: i32,
-	happy: &mut i32,
-	content: &mut i32,
-	territory: &mut i32,
-	future_techs: &mut i32,
-) -> i32 {
-	*happy = 0;
-	*content = 0;
-	*territory = 0;
-	*future_techs = 0;
+pub fn turn_score(gs: &mut GameState, player: i32) -> (i32, [i32; 4]) {
+	let (mut happy, mut content, mut territory) = (0, 0, 0);
 	let mut score = 0;
 	let mut id = 0;
 	while id <= gs.city_list.last {
@@ -367,8 +354,8 @@ pub fn turn_score(
 			let unhappy = City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
 			let glad = City::citizens_in_mood(gs, city, Citizen::HAPPY);
 			score = score + citizens - resisting - unhappy + glad;
-			*happy += glad;
-			*content += citizens - resisting - unhappy - glad;
+			happy += glad;
+			content += citizens - resisting - unhappy - glad;
 		}
 		id += 1;
 	}
@@ -381,10 +368,10 @@ pub fn turn_score(
 			continue;
 		}
 		score += 1;
-		*territory += 1;
+		territory += 1;
 	}
 	let future = gs.players[player as usize].future_techs;
 	score += future;
-	*future_techs = future;
-	((gs.game.difficulty as u32).wrapping_add(1)).wrapping_mul(score as u32) as i32
+	let score = ((gs.game.difficulty as u32).wrapping_add(1)).wrapping_mul(score as u32) as i32;
+	(score, [happy, content, territory, future])
 }

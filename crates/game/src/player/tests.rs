@@ -616,10 +616,9 @@ fn choices(gs: &mut GameState) -> u64 {
 			}
 		}
 		for l in -1..L {
-			let mut tribe = 7;
-			let city = Player::city_for_message(gs, p, l, &mut tribe);
-			h = mix(h, city.map_or(-2, |c| gs.cities[c].id));
-			h = mix(h, tribe);
+			let found = Player::city_for_message(gs, p, l);
+			h = mix(h, found.map_or(-2, |(c, _)| gs.cities[c].id));
+			h = mix(h, found.map_or(-1, |(_, tribe)| tribe));
 		}
 		for i in 0..=gs.unit_list.last {
 			if let Some(u) = find_unit(gs, i) {
@@ -634,9 +633,8 @@ fn choices(gs: &mut GameState) -> u64 {
 		h = mix(h, civ.in_play(gs) as i32);
 		let adjective = Player::civ_adjective(gs, p);
 		h = mix_text(h, &adjective);
-		let mut parts = [0i32; 4];
-		let [a, b, c, d] = &mut parts;
-		h = mix(h, turn_score(gs, p, a, b, c, d));
+		let (score, parts) = turn_score(gs, p);
+		h = mix(h, score);
 		for v in parts {
 			h = mix(h, v);
 		}

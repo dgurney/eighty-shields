@@ -389,10 +389,10 @@ impl MainScreen {
 			MainScreen::perform_action(cx, id, m, tx, ty);
 			return;
 		}
-		let mut clicked_city = screen(cx, id).clicked_city;
-		let part = MainScreen::city_box_at(cx, id, sx, sy, &mut clicked_city);
+		let hit = MainScreen::city_box_at(cx, id, sx, sy);
+		let part = hit.map_or(NO_BOX, |(part, _)| part);
 		let s = screen_mut(cx, id);
-		s.clicked_city = clicked_city;
+		s.clicked_city = hit.map(|(_, city)| city);
 		s.clicked_box_part = part;
 		let (x, y) = (tx, ty);
 		if part == NO_BOX {
@@ -453,8 +453,7 @@ impl MainScreen {
 			}
 			return;
 		}
-		let mut city = None;
-		let part = MainScreen::city_box_at(cx, id, sx, sy, &mut city);
+		let part = MainScreen::city_box_at(cx, id, sx, sy).map_or(NO_BOX, |(part, _)| part);
 		let pedia = cx.ui.civilopedia.id;
 		if part == NO_BOX {
 			MainScreen::right_click_tile(cx, id, tx, ty, sx, sy);
@@ -595,28 +594,23 @@ impl MainScreen {
 	/// of the tile across and its y three below to three above it (its
 	/// first three by map_wrap_y, the rest wrapped where the map wraps
 	/// vertically), the box's icon under the point where its box was drawn;
-	/// the first icon found, else -1 and no city (none for a point on no
-	/// tile).
+	/// the first icon found and its city, none for a point on no tile.
 	pub fn city_box_at(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		sx: i32,
 		sy: i32,
-		city: &mut Option<CityRef>,
-	) -> i32 {
+	) -> Option<(i32, CityRef)> {
 		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
 		if !on_map {
-			*city = None;
-			return -1;
+			return None;
 		}
 		let gs = &*cx.gs;
 		let map = &gs.scenario.map;
 		let x = tx;
 		let mut found = -1;
 		for i in 0..=gs.city_list.last {
-			let at = gs.city_list.object(i);
-			*city = at;
-			let Some(at) = at else {
+			let Some(at) = gs.city_list.object(i) else {
 				continue;
 			};
 			let (city_x, city_y) = (i32::from(gs.cities[at].x), i32::from(gs.cities[at].y));
@@ -651,10 +645,9 @@ impl MainScreen {
 				found = crate::city::city_draw::hud_icon_at(gs, at, sx, sy);
 			}
 			if found != -1 {
-				return found;
+				return Some((found, at));
 			}
 		}
-		*city = None;
-		-1
+		None
 	}
 }

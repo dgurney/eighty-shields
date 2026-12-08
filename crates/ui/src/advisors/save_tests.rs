@@ -296,8 +296,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected) {
 		join(&[t3, b" ", t0, b" ", m1]),
 	];
 	for line in &lines {
-		let (mut a, mut m) = (-7, -7);
-		AdvisorsForm::evaluate(cx, advisors, line, &mut a, &mut m);
+		let (a, m) = AdvisorsForm::evaluate(cx, advisors, line);
 		f.mix(a);
 		f.mix(m);
 	}
