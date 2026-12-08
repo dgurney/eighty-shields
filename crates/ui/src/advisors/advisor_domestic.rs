@@ -521,7 +521,7 @@ impl DomesticAdvisor {
 				// list holds; a call without one, where the original would pass
 				// null, is left out.
 				if let Some(citizen) = citizen_at(cx, city, index) {
-					city_cycle_specialist_type(cx, city, x, y, citizen, Some(id));
+					city_cycle_specialist_type(cx, city, citizen, Some(id));
 				}
 			}
 		}
@@ -877,13 +877,13 @@ impl DomesticAdvisor {
 	}
 
 	/// The left button let go: no slider dragged.
-	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId) {
 		clear_dragging(cx, id);
 		stop_if_on(cx);
 	}
 
 	/// Its scroll bar moved: the list's top.
-	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, which: i32, position: i32) {
+	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, position: i32) {
 		advisor_mut(cx, id).first_city = position as i16;
 		refresh(cx, id);
 	}
@@ -989,7 +989,7 @@ impl DomesticAdvisor {
 	}
 
 	/// The wheel: the list's top a row up or down within the bar's range.
-	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) {
+	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32) {
 		tooltip_hide(cx);
 		let bar = advisor(cx, id).scroll_bar.id;
 		let position = cx.ui.windows.part::<ScrollBar>(bar).position;
@@ -1169,7 +1169,7 @@ impl DomesticAdvisor {
 		temp_clear(cx);
 		let title = label(cx, id, 23);
 		temp_append_at(cx, &title);
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let width = background_width(cx);
 		let back = SurfaceAt::Form(advisors(cx));
 		cx.with_surfaces(back, surface, |calls, back, onto| {

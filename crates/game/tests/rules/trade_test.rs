@@ -284,7 +284,7 @@ fn test_hotseat_trade_table(h: &mut Harness) {
 		h.require(made, "The active capital exists");
 	}
 	h.require(
-		Player::can_sign_passage(&h.gs, me, other, 0),
+		Player::can_sign_passage(&h.gs, me, other),
 		"Right of passage is available at the table",
 	);
 
@@ -616,7 +616,7 @@ fn test_sabotage_production(h: &mut Harness) {
 			"The planted spy can sabotage production",
 		);
 		// The normal AI mission selects the city itself (0x0044a800).
-		let target = Player::ai_sabotage_target(&mut h.gs, actor, victim);
+		let target = Player::ai_sabotage_target(&mut h.gs, victim);
 		let city = find_city(&h.gs, target);
 		h.require(
 			city.is_some_and(|c| h.gs.cities[c].shields > 1),

@@ -139,7 +139,7 @@ fn add_passage(gs: &mut GameState, p: i32, q: i32, theirs: &mut TripleList, ours
 	if Player::third_of_relation_3(gs, q, pid) != -1 {
 		return;
 	}
-	if !Player::can_sign_passage(gs, p, q, 0) {
+	if !Player::can_sign_passage(gs, p, q) {
 		return;
 	}
 	prepend(ours, ITEM_TREATY, PASSAGE, 0);
@@ -175,7 +175,7 @@ impl Player {
 		let wanted = adjusted(gs, p, q, value, flag, one);
 		let mut need = wanted;
 		let mut gold = 0;
-		Player::ai_add_gold(gs, p, q, &mut gold, &mut have, &mut need, true, true);
+		Player::ai_add_gold(gs, q, &mut gold, &mut have, &mut need, true, true);
 		if have < wanted {
 			return false;
 		}

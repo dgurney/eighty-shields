@@ -54,7 +54,7 @@ impl PathFinder {
 
 	/// It holds nothing to release; the game's one is a member of its state,
 	/// which the deletion of flag 1 leaves to its owner.
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {}
+	pub fn scalar_deleting_destructor(&mut self) {}
 }
 
 impl TradeNet {
@@ -112,7 +112,7 @@ impl TradeNet {
 
 	/// Its destructor; the game's one is a member of its state, which the
 	/// deletion of flag 1 leaves to its owner.
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self) {
 		self.destroy();
 	}
 

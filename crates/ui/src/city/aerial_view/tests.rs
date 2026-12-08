@@ -47,7 +47,7 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<String
 	AerialView::load_terrain(cx, id);
 	let hit_map = cx.ui.windows.part::<AerialView>(id).hit_map.0;
 	cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
-		s.init(calls, 0x400, 0x300, 8, 1, 0, 0)
+		s.init(calls, 0x400, 0x300, 8, 1, 0)
 	});
 	let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 	cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
@@ -61,7 +61,7 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<String
 	// The form's surface, of the screen's size and bits, in the window's
 	// making's place.
 	cx.with_surface(SurfaceAt::Form(id), |calls, s| {
-		s.init(calls, 0x400, 0x300, 16, 1, 0, 0)
+		s.init(calls, 0x400, 0x300, 16, 1, 0)
 	});
 	// AerialView::paint, but for its close button.
 	AerialView::choose_layout(cx, id);

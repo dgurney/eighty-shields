@@ -1,8 +1,6 @@
 //! The engine below the rules: surfaces, sprites, PCX, FLC, palettes, lines, unit art,
 //! animation data, text buffers and parameters, fonts, audio, files, INI, timers and arenas.
 #![forbid(unsafe_code)]
-// Functions keep the original's parameters, read or not.
-#![allow(unused_variables)]
 #![allow(clippy::module_inception)]
 
 pub mod animation;

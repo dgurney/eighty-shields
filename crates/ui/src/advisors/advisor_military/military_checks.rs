@@ -75,7 +75,7 @@ fn screen<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MilitaryAdvisor {
 
 /// The surface at `at` made `w` by `h` of 16 bits.
 fn make_surface(cx: &mut UiCx<'_>, at: SurfaceAt, w: u32, h: u32) {
-	cx.with_surface(at, |calls, s| s.init(calls, w, h, 16, 1, 0, 0));
+	cx.with_surface(at, |calls, s| s.init(calls, w, h, 16, 1, 0));
 }
 
 fn fill(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32, w: u32, h: u32, colour: u32) {

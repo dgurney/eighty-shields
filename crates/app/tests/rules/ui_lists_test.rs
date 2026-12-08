@@ -143,7 +143,7 @@ fn test_gamespy_connecting(h: &mut Harness) {
 		("letter_a", i32::from(b'a')),
 	] {
 		show(h);
-		let result = GamespyConnecting::on_key(&mut h.ui_cx(), window, 0, key);
+		let result = GamespyConnecting::on_key(&mut h.ui_cx(), window, key);
 		let r = record(h).add("result", result);
 		h.check(name, r);
 		dispatch::close(&mut h.ui_cx(), window);

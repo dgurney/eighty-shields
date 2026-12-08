@@ -447,7 +447,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				}
 			} else if let Some(city) = capital(cx) {
 				let (x, y) = (cx.gs.cities[city].x, cx.gs.cities[city].y);
-				MainScreen::center_on(cx, screen, i32::from(x), i32::from(y), 0, 0, 0);
+				MainScreen::center_on(cx, screen, i32::from(x), i32::from(y), 0, 0);
 			}
 		}
 		b'I' => {
@@ -550,7 +550,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				civilopedia(cx);
 			} else if let Some(u) = cur {
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-				MainScreen::center_on(cx, screen, x, y, 0, 0, 0);
+				MainScreen::center_on(cx, screen, x, y, 0, 0);
 			}
 		}
 		b'd' => {
@@ -645,7 +645,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'q' => {
 			if ctrl {
-				MainScreen::retire(cx, screen);
+				MainScreen::retire(cx);
 			}
 		}
 		b'r' => {

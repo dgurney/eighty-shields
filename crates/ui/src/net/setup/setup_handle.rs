@@ -138,7 +138,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 		if let Some(record) = u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT) {
 			cx.ui.net.record_mut(record).kind = mp_player::REMOTE;
 		}
-		MpSession::send_player(cx, id, local, 0);
+		MpSession::send_player(cx, local);
 		session_mut(cx, id).ready[1] = 1;
 		for k in 1..=mp_player::MACHINES {
 			let r = cx.ui.net.record_mut(k);
@@ -227,14 +227,14 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 	}
 	// Another version: this machine leaves.
 	let local = crate::net::layer_state::local_player_slot(cx);
-	let (player, name) = match u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT) {
+	let (player, _name) = match u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT) {
 		Some(k) => (
 			cx.ui.net.record(k).id,
 			cx.ui.net.record(k).name.view().to_vec(),
 		),
 		None => (0, Vec::new()),
 	};
-	MpSession::player_left(cx, id, &name, player);
+	MpSession::player_left(cx, id, player);
 	session_mut(cx, id).result = BAD_VERSION;
 	crate::dispatch::close(cx, id);
 	crate::dispatch::end_modal(cx, id);
@@ -328,7 +328,7 @@ fn answer_save(cx: &mut UiCx<'_>, id: WindowId, m: &SaveReplyMessage) {
 	}
 	for k in 1..=mp_player::MACHINES {
 		if k as i32 == local_slot(cx) || cx.ui.net.record(k).kind != mp_player::REMOTE {
-			MpSession::send_player(cx, id, k as i32, 0);
+			MpSession::send_player(cx, k as i32);
 		}
 	}
 }
@@ -414,7 +414,7 @@ impl MpSession {
 					{
 						cx.ui.net.record_mut(record).ready = 0;
 					}
-					MpSession::send_player(cx, id, local, 0);
+					MpSession::send_player(cx, local);
 				}
 				let data = file_bytes(message, ScenarioFileMessage::DATA_AT, m.size).to_vec();
 				MpSession::receive_scenario_file(cx, id, &data, text_at(message, 0x30));

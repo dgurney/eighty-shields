@@ -334,7 +334,7 @@ fn draw_save(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> Vec<[u64; 7]> {
 	Graphsy::initialize_fonts(&mut cx.es.jgl_state);
 	setup(cx, id);
 	cx.with_surface(surface_of(id), |calls, s| {
-		s.init(calls, 1024, 768, 0x10, 1, 0, 0)
+		s.init(calls, 1024, 768, 0x10, 1, 0)
 	});
 	// The fonts: Ahem of 14 points in every style, in a table of their own
 	// that the interface's takes the place of while the screen draws.

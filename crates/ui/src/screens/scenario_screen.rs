@@ -218,7 +218,7 @@ impl ScenarioScreen {
 		}
 		let middle = cx.ui.scenario_pane_middle;
 		cx.with_surface(SurfaceAt::Engine(middle), |calls, m| {
-			m.init(calls, 0x3d, 0x2c, 0, 1, 0, 0);
+			m.init(calls, 0x3d, 0x2c, 0, 1, 0);
 			surface.copy_area(calls.es(), Some(m), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
 		});
 		surface.release_surface(cx.es);
@@ -316,7 +316,7 @@ impl ScenarioScreen {
 			w += 1;
 		}
 		cx.with_surface(SurfaceAt::Engine(preview.0), |calls, s| {
-			s.init(calls, w as u32, h as u32, 0x10, 1, 0, 0)
+			s.init(calls, w as u32, h as u32, 0x10, 1, 0)
 		});
 		minimap_draw(cx, SurfaceAt::Engine(preview.0), w, h);
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).previewed = 2;
@@ -332,7 +332,7 @@ impl ScenarioScreen {
 		font(cx, at, 0x18, 0, BLACK);
 		let title = label(cx, id, 10);
 		cx.es.temp_str.assign(&title);
-		text_spread(cx.es.temp_str.data_mut(), 0x1000, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let title = cx.es.temp_str.view().to_vec();
 		centered(cx, at, &title, 0xd3, 0x1c, 0x22e);
 		ScenarioScreen::draw_description(cx, id);

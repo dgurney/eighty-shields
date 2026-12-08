@@ -225,8 +225,7 @@ fn the_city_rules_give_the_cpp_ports_results() {
 		gs.scenario.lowest_culture_ratio_index = lowest;
 		for mine in values {
 			for theirs in values {
-				let unused = gs.unknown_00a2a7e8;
-				opinions = mix(opinions, opinion(&mut gs, unused, mine, theirs));
+				opinions = mix(opinions, opinion(&mut gs, mine, theirs));
 			}
 		}
 	}

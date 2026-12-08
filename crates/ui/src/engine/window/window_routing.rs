@@ -136,7 +136,7 @@ impl Window {
 			return;
 		}
 		if alternate != 0 {
-			dispatch::alternate_mouse_move(cx, id, x, y);
+			dispatch::alternate_mouse_move(cx, id);
 			notify(cx, id, 15);
 			return;
 		}
@@ -152,7 +152,7 @@ impl Window {
 			&mut rect,
 		);
 		let handled = if hit >= 0 {
-			let handled = dispatch::region_mouse_move(cx, id, detail_id, detail, &mut rect) != 0;
+			let handled = dispatch::region_mouse_move(cx, id) != 0;
 			let tick_object = TimerAt::Regions(id).tick_object(cx);
 			region_map_hover(
 				cx,

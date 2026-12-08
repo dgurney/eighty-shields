@@ -211,7 +211,7 @@ impl Player {
 impl Civilization {
 	/// A colour scheme's colour, as a pixel of the screen's format. The
 	/// record's `this` is unread: the colours are the scheme's.
-	pub fn civ_color(&self, gs: &GameState, es: &mut EngineState, scheme: i32) -> u32 {
+	pub fn civ_color(&self, es: &mut EngineState, scheme: i32) -> u32 {
 		scheme_pixel(es, scheme, 0x42)
 	}
 

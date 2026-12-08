@@ -420,7 +420,7 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 	// The form's surface, of the screen's size and bits, in the window's
 	// making's place.
 	cx.with_surface(SurfaceAt::Form(form), |calls, s| {
-		s.init(calls, 0x400, 0x300, 16, 1, 0, 0)
+		s.init(calls, 0x400, 0x300, 16, 1, 0)
 	});
 	(0..count)
 		.filter_map(|slot| draw(&mut cx, save, slot))

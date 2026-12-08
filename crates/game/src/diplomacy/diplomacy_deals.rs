@@ -560,7 +560,7 @@ impl Player {
 		};
 		let lasts = |list: &TripleList, node: TripleNodeRef| {
 			let [kind, sub, _] = list.nodes[node].item;
-			item_lasts(kind, sub, 0)
+			item_lasts(kind, sub)
 		};
 		let mut header = if nodes_from(a, a.head).any(|node| lasts(a, node)) {
 			record_header(cx.gs)

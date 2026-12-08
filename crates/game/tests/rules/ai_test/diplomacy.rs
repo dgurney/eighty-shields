@@ -177,7 +177,7 @@ pub fn test_passage_offer(h: &mut Harness) {
 		let knows = h.gs.players[1].contact[rival as usize] & Player::HAS_CONTACT != 0
 			&& h.gs.players[rival as usize].at_war[1] == 0
 			&& Player::would_meet_with(&mut h.gs, rival, 1)
-			&& Player::can_sign_passage(&h.gs, rival, 1, 0);
+			&& Player::can_sign_passage(&h.gs, rival, 1);
 		h.require(knows, "The known rival can discuss passage");
 		let (mut ours, mut theirs) = (offer(), offer());
 		h.set_game_rng(SEED);
@@ -492,7 +492,7 @@ pub fn test_trade_markup(h: &mut Harness) {
 
 pub fn test_trade_gold_balance(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	let (rival, partner) = (2, 1);
+	let (_rival, partner) = (2, 1);
 	let partner_id = h.gs.players[partner as usize].id;
 	let ok = gold(&h.gs, partner) >= 40 && Player::compute_income(&mut h.gs, partner) >= 3;
 	h.require(ok, "The partner can offer enough gold in cash or per turn");
@@ -508,7 +508,6 @@ pub fn test_trade_gold_balance(h: &mut Harness) {
 		h.set_game_rng(SEED);
 		Player::ai_add_gold(
 			&mut h.gs,
-			rival,
 			partner_id,
 			&mut offered,
 			&mut have,

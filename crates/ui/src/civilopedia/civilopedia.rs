@@ -883,7 +883,7 @@ impl Civilopedia {
 			cx.gs.scenario.screen_height as u32,
 		);
 		cx.with_surface(crate::engine::form::SurfaceAt::Engine(hit), |calls, s| {
-			s.init(calls, width, height, 8, 1, 0, 0);
+			s.init(calls, width, height, 8, 1, 0);
 		});
 		cx.with_surface(crate::engine::form::SurfaceAt::Engine(hit), |calls, s| {
 			s.fill(calls.es(), 0, 0, width, height, 0xff);
@@ -911,14 +911,7 @@ impl Civilopedia {
 
 	/// `entry(entry)->draw_icon(x, y, form)`: the entry's small picture drawn
 	/// on a form, in a box of 0x24 a side.
-	pub fn draw_entry_icon(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		entry: i32,
-		x: i32,
-		y: i32,
-		form: WindowId,
-	) {
+	pub fn draw_entry_icon(cx: &mut UiCx<'_>, entry: i32, x: i32, y: i32, form: WindowId) {
 		Entry::draw_icon(cx, entry, x, y, form);
 	}
 }

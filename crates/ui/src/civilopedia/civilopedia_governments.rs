@@ -101,7 +101,7 @@ impl Entry {
 		};
 		let mut surface = Surface::new(cx);
 		let mut sprite = Sprite::new();
-		surface.init(cx, 0x80, 0x80, 0, 1, 0, 0);
+		surface.init(cx, 0x80, 0x80, 0, 1, 0);
 		let large = entry(cx, place).large_picture;
 		let tech = required_tech(cx, place);
 		if !large.is_empty() {
@@ -110,8 +110,7 @@ impl Entry {
 		} else if tech != -1 {
 			// Its tech's picture.
 			let other = cx.es.sprites.insert(Sprite::new());
-			let tree = cx.ui.tech_tree.id;
-			tech_picture(cx, tree, tech, Some(other));
+			tech_picture(cx, tech, Some(other));
 			let mut lent = std::mem::take(&mut cx.es.sprites[other]);
 			draw(cx, &mut lent);
 			lent.release(cx.es);
@@ -121,7 +120,7 @@ impl Entry {
 			// The concepts'.
 			let mut other_surface = Surface::new(cx);
 			let mut other_sprite = Sprite::new();
-			other_surface.init(cx, 0x80, 0x80, 0, 1, 0, 0);
+			other_surface.init(cx, 0x80, 0x80, 0, 1, 0);
 			cut_whole(
 				cx,
 				&mut other_surface,
@@ -148,7 +147,7 @@ impl Entry {
 		small_ground(cx, window, x, y, 0x80005dd7);
 		let mut surface = Surface::new(cx);
 		let mut sprite = Sprite::new();
-		surface.init(cx, 0x80, 0x80, 0, 1, 0, 0);
+		surface.init(cx, 0x80, 0x80, 0, 1, 0);
 		let small = entry(cx, place).small_picture;
 		let tech = required_tech(cx, place);
 		if !small.is_empty() {

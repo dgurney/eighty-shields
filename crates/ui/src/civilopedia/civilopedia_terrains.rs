@@ -302,7 +302,7 @@ impl Entry {
 		// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4),
 		// which answers 0 (SurfaceFormat in jgl's surface).
 		Form::fill_rect(cx, form, x as u32, y as u32, 0x24, 0x24, 0x800003e0);
-		picture.init(cx, 0x80, 0x80, 0, 1, 0, 0);
+		picture.init(cx, 0x80, 0x80, 0, 1, 0);
 		let e = entry(cx, place);
 		let path = if e.small_picture.is_empty() {
 			STR_CONCEPTS_SMALL.get().to_vec()

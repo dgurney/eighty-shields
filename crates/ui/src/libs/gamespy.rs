@@ -24,10 +24,10 @@ impl ConnectCallback {
 
 	/// The callback called with the peer, whether it connected, and the
 	/// connect's parameter.
-	pub fn call(self, cx: &mut UiCx<'_>, peer: u32, success: i32, param: u32) {
+	pub fn call(self, cx: &mut UiCx<'_>, success: i32) {
 		match self {
 			ConnectCallback::GamespyConnectingAnswer => {
-				crate::mp::gamespy_connecting::gamespy_connecting_answer(cx, peer, success, param)
+				crate::mp::gamespy_connecting::gamespy_connecting_answer(cx, success)
 			}
 		}
 	}
@@ -93,7 +93,7 @@ pub fn peer_think(cx: &mut UiCx<'_>, peer: u32) -> u32 {
 		&& pending.peer == peer
 	{
 		cx.ui.net.gamespy_pending = PendingConnect::default();
-		callback.call(cx, pending.peer, 0, pending.param);
+		callback.call(cx, 0);
 	}
 	0
 }

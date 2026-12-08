@@ -34,7 +34,7 @@ fn gold_makeweights_match_the_cpp_build() {
 					q.gold_key = treasury / 3;
 					q.gold_rest = treasury - treasury / 3;
 					let (mut g, mut h, mut n) = (-1, have, need);
-					Player::ai_add_gold(&mut gs, 1, 2, &mut g, &mut h, &mut n, round != 0, false);
+					Player::ai_add_gold(&mut gs, 2, &mut g, &mut h, &mut n, round != 0, false);
 					put(
 						&mut s,
 						format_args!("g{treasury} {have} {need} {round} {g} {h} {n}\n"),

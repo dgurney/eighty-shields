@@ -285,7 +285,7 @@ impl UnitArtRules for UnitArt {
 		let owner = cx.gs.units[unit].owner;
 		let era = cx.gs.players[owner as u32 as usize].era;
 		let mut path = *cx.es.temp_str;
-		let found = Scenario::animation_path(cx, unit, era, path.data_mut(), owner);
+		let found = Scenario::animation_path(cx, unit, era, path.data_mut());
 		*cx.es.temp_str = path;
 		if !found {
 			return;
@@ -589,7 +589,7 @@ mod tests {
 		for t in 0..entries.len() as i32 {
 			for era in 0..2 {
 				let mut path = [0u8; 0x1000];
-				Scenario::type_art_path(&mut cx, t, era, &mut path, 0);
+				Scenario::type_art_path(&mut cx, t, era, &mut path);
 				paths.push(cstr::view(&path).to_vec());
 			}
 		}

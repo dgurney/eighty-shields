@@ -55,19 +55,19 @@ impl<T> DwordList<T> {
 impl AnimationList {
 	/// Its vtable's slot: the scalar deleting destructor, the destructor
 	/// (the list's place is its owner's).
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
 
 impl UnitArtPalettes {
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
 
 impl UnitArtSheets {
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
@@ -130,7 +130,7 @@ impl Animation {
 
 	/// The scalar deleting destructor's destruction (the animation's place
 	/// is its holder's).
-	pub fn scalar_deleting_destructor(&mut self, es: &mut EngineState, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self, es: &mut EngineState) {
 		self.destruct(es);
 	}
 }
@@ -159,7 +159,7 @@ impl AnimationBase {
 		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
 	}
 
-	pub fn scalar_deleting_destructor(animation: &mut Animation, flags: u32) {
+	pub fn scalar_deleting_destructor(animation: &mut Animation) {
 		AnimationBase::destruct(animation);
 	}
 }
@@ -183,7 +183,7 @@ impl AnimationSummary {
 	}
 
 	/// Its deleting destructor, its destructor inlined: the vtable.
-	pub fn scalar_deleting_destructor(animation: &mut Animation, flags: u32) {
+	pub fn scalar_deleting_destructor(animation: &mut Animation) {
 		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
 	}
 }
@@ -222,7 +222,7 @@ impl AnimationInfo {
 impl FlcPlayer {
 	/// Its vtable's slot 1: the scalar deleting destructor (the player's
 	/// place is its owner's).
-	pub fn delete_with(&mut self, es: &mut EngineState, flags: u32) {
+	pub fn delete_with(&mut self, es: &mut EngineState) {
 		self.destruct(es);
 	}
 

@@ -60,7 +60,7 @@ fn append(cx: &mut UiCx<'_>, id: WindowId, t: &[u8]) {
 
 /// The screen's text spread out (text_spread's), as the headings are.
 fn spread(cx: &mut UiCx<'_>, id: WindowId) {
-	text_spread(session(cx, id).text.data_mut(), 0x104, 0x20, 2);
+	text_spread(session(cx, id).text.data_mut(), 0x20, 2);
 }
 
 fn text_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {

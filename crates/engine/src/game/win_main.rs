@@ -9,7 +9,7 @@ pub mod unit_art {
 	use civ3_base::F32;
 
 	use crate::animation::{UnitArtPalettes, UnitArtSheets};
-	use crate::regions::UiRect;
+
 	use crate::state::EngineState;
 
 	/// The colours of one table of dimmed RGB555 values, one per colour.
@@ -21,9 +21,8 @@ pub mod unit_art {
 
 	/// The units' art (globals::unit_art, 0x00405f90) cleared, its 0x88 set
 	/// to the float 0.033 [guess: a frame's time, a 30th of a second], and
-	/// its tables, lists and dimmed colours made. The rectangle of the
-	/// screen that WinMain passes is not read. 0.
-	pub fn set_up(es: &mut EngineState, screen: &UiRect) -> u32 {
+	/// its tables, lists and dimmed colours made. 0.
+	pub fn set_up(es: &mut EngineState) -> u32 {
 		es.unit_art.default_step = F32::from_stored(0x3d07_2b02);
 		for palette in es.unit_art.palettes.iter_mut() {
 			*palette = None;
@@ -147,7 +146,7 @@ pub mod unit_art {
 		#[test]
 		fn the_tables_lists_and_shades() {
 			let mut es = Box::new(EngineState::new());
-			assert_eq!(set_up(&mut es, &UiRect::default()), 0);
+			assert_eq!(set_up(&mut es), 0);
 			assert_eq!(es.unit_art.default_step.stored(), 0x3d07_2b02);
 			assert_eq!(es.unit_art_mirror, [4, 3, 2, 1, 0, 7, 6, 5]);
 			// A move (2) plays its own animation in every direction; a
@@ -168,7 +167,7 @@ pub mod unit_art {
 			assert_eq!(shade[0x7fff], 0x3def);
 			assert_eq!(shade[3 * 0x8000 + 0x7fff], 0x6f7b);
 			// A second set-up keeps the lists it made and adds six sheets.
-			set_up(&mut es, &UiRect::default());
+			set_up(&mut es);
 			assert_eq!(es.unit_art_sheets.as_ref().unwrap().count, 12);
 		}
 	}

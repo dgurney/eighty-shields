@@ -95,7 +95,6 @@ fn group_adds_as_the_cpp() {
 	use std::fmt::Write as _;
 
 	fn show(cx: &mut UiCx<'_>, id: WindowId, what: &str, result: u32, o: &mut String) {
-		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		let state = TextFieldGroupState::of(&cx.ui.windows, id);
 		let unknown_84 = state.unknown_84;
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;

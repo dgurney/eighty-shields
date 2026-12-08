@@ -745,7 +745,7 @@ impl HallOfFame {
 			right: 0x309,
 			bottom: 0x34,
 		};
-		text_spread(cx.es.temp_str.data_mut(), HallOfFame::LABEL_SIZE, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let text = temp(cx);
 		Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
 		let check = cx.ui.check_box_sprites[if hall(cx, id).all_checked != 0 { 2 } else { 0 }];
@@ -849,7 +849,7 @@ impl HallOfFame {
 		gl.set_opacity(0x80);
 		gl.set_line_width(6);
 		let civ = scenario::civilization(cx.gs, s.race);
-		let colour = civ.civ_color(cx.gs, cx.es, civ.unique_colour);
+		let colour = civ.civ_color(cx.es, civ.unique_colour);
 		let gl = &mut cx.es.opengl_renderer;
 		gl.set_color(colour);
 		for below in [-6, 0, 6, 0xc] {

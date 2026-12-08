@@ -95,7 +95,7 @@ fn best_upgrade(gs: &GameState, player: i32, r#type: i32) -> i32 {
 	let mut best = r#type;
 	let mut next = scenario::unit_type(gs, r#type).upgrade_to;
 	while next != -1 {
-		if Player::can_build_unit(gs, player, next, 0, false) {
+		if Player::can_build_unit(gs, player, next, false) {
 			best = next;
 		}
 		next = scenario::unit_type(gs, next).upgrade_to;

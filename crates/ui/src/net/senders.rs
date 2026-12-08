@@ -1438,7 +1438,7 @@ fn send_unit_message<M: UnitPlace>(cx: &mut UiCx<'_>, unit: UnitRef, time: u32) 
 	let due = due_after(cx);
 	message.head().due_step = (cx.gs.mp_object.step as u32).wrapping_add(due as u32);
 	message.head().time = (id as u32).wrapping_add(time);
-	if cx.gs.mp_object.moves_held(id) {
+	if cx.gs.mp_object.moves_held() {
 		return;
 	}
 	let owner = cx.gs.units[unit].owner;
@@ -1601,8 +1601,7 @@ pub fn send_unit_command(cx: &mut UiCx<'_>, unit: i32, command: u32) {
 		return;
 	}
 	if command == UPGRADE_COMMAND {
-		let main = main_screen(cx);
-		if MainScreen::confirm_upgrade(cx, main, u) == 0 {
+		if MainScreen::confirm_upgrade(cx, u) == 0 {
 			return;
 		}
 	}

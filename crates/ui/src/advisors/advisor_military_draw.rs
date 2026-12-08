@@ -227,7 +227,7 @@ impl MilitaryAdvisor {
 			right: 0x309,
 			bottom: 0x2f,
 		};
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let back = SurfaceAt::Form(advisors(cx));
 		let width = surface_width(cx, back);
 		cx.with_surfaces(back, surface, |calls, back, onto| {
@@ -471,7 +471,7 @@ impl MilitaryAdvisor {
 			);
 		}
 		if redraw {
-			Form::redraw_rect(cx, id, Some(&mut rect), 0);
+			Form::redraw_rect(cx, id, Some(&mut rect));
 		}
 	}
 

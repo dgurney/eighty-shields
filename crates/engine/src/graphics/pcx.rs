@@ -137,7 +137,7 @@ impl Surface {
 		}
 		let sixteen = self.surface_vtable.owner_window.is_some() && screen_depth(owner.es()) != 8;
 		if sixteen {
-			self.decode_pcx16(owner, data, size, palette, first, count)
+			self.decode_pcx16(owner, data, palette, first)
 		} else {
 			self.decode_pcx8(owner, data, size, palette, first, count)
 		}
@@ -161,10 +161,8 @@ impl Surface {
 		&mut self,
 		owner: &mut dyn SurfaceOwner,
 		data: &[u8],
-		unused_1: u32,
 		to: Option<PaletteRef>,
 		first: u32,
-		unused_4: u32,
 	) -> u32 {
 		let mut palette = Palette::new();
 		let es = owner.es();
@@ -221,7 +219,7 @@ impl Surface {
 		});
 		es.jgl_state.surfaces[graphics].unlock(1);
 		if let Some(to) = to {
-			es.palettes[to].assign(None);
+			es.palettes[to].assign();
 		}
 		let graphics_object = es.jgl;
 		crate::graphics::drawing::release(&mut es.jgl_state, graphics_object, &mut palette);

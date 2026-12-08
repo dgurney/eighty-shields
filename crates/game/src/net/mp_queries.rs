@@ -52,10 +52,10 @@ impl MpObject {
 		civ3_core::timer::milliseconds().wrapping_sub(self.step_began)
 	}
 
-	/// (0x0046f7d0, mp_moves_held) Whether the unit with id `unit` has its moves
-	/// held back: never, the original's answer whatever it is asked (its `xor
+	/// (0x0046f7d0, mp_moves_held) Whether a unit has its moves held back:
+	/// never, the original's answer whatever it is asked (its `xor
 	/// al, al`), which the senders of a unit's moves test.
-	pub fn moves_held(&mut self, unit: i32) -> bool {
+	pub fn moves_held(&mut self) -> bool {
 		false
 	}
 

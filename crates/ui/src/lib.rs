@@ -1,8 +1,6 @@
 //! The interface: the window system, controls, screens, advisors, the map view,
 //! the animator, popups, and the network game.
 #![forbid(unsafe_code)]
-// Functions keep the original's parameters, read or not.
-#![allow(unused_variables)]
 // `main` is the main screen's module, not a binary's root.
 #![allow(special_module_name)]
 #![allow(clippy::module_inception)]

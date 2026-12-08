@@ -1,8 +1,6 @@
 //! The rules: `GameState`, the game's classes, BIQ, the saves and their records,
 //! the multiplayer object's data, and the value hash's walk of the game.
 #![forbid(unsafe_code)]
-// Game functions keep the original binary's parameters, read or not.
-#![allow(unused_variables)]
 #![allow(clippy::module_inception)]
 // Game functions keep the original binary's parameter lists.
 #![allow(clippy::too_many_arguments)]

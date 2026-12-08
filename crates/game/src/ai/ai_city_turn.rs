@@ -185,7 +185,7 @@ impl City {
 			let (mut ask_count, mut ask_a, mut ask_b) = (0, 0, 0);
 			if City::flag_needs(cx.gs, city, &mut ask_count, &mut ask_a, &mut ask_b) != 0
 				&& turns(cx.gs, &mut order) > 1
-				&& City::counts_unit(cx.gs, city, None, order.id) != 0
+				&& City::counts_unit(cx.gs, None, order.id) != 0
 			{
 				City::hurry(cx, city, 2);
 			}

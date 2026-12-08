@@ -217,7 +217,7 @@ impl CityForm {
 		let Some(citizen) = cx.gs.cities[city].citizens.object(index) else {
 			return;
 		};
-		city_cycle_specialist_type(cx, city, x, y, citizen, Some(id));
+		city_cycle_specialist_type(cx, city, citizen, Some(id));
 		CityForm::citizen_tip(cx, id, x, y, true, true);
 	}
 
@@ -481,8 +481,7 @@ impl CityForm {
 						}
 						UPGRADE => {
 							if is_multiplayer(cx.gs) {
-								let main = cx.ui.main_screen.id;
-								if MainScreen::confirm_upgrade(cx, main, unit) != 0 {
+								if MainScreen::confirm_upgrade(cx, unit) != 0 {
 									let uid = cx.gs.units[unit].id;
 									crate::net::senders::send_unit_command(
 										cx,

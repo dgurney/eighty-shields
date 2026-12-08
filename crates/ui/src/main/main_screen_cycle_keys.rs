@@ -99,7 +99,7 @@ impl MainScreen {
 					&& (filter == 0 || (filter == 1 && c.status & 1 != 0))
 				{
 					let (x, y) = (i32::from(c.x), i32::from(c.y));
-					MainScreen::center_on(cx, id, x, y, 0, 0, 0);
+					MainScreen::center_on(cx, id, x, y, 0, 0);
 					cx.ui.zoom_city = i;
 					cx.ui.windows.part_mut::<MainScreen>(id).animator.map_redraw = 1;
 					return;

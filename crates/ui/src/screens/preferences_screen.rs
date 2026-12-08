@@ -467,7 +467,7 @@ impl AudioPreferences {
 	pub fn run_prefs(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Surface::new(cx);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		surface.init(cx, sw as u32, sh as u32, 0, 1, 0, 0);
+		surface.init(cx, sw as u32, sh as u32, 0, 1, 0);
 		let file = Scenario::resolve(&mut cx.rules(), STR_PREFERENCES_BACKGROUND, true).to_vec();
 		surface.read_pcx(cx, &file, None, 0, 0x100, 1);
 		let height = match surface.jgl_surface {
@@ -689,7 +689,7 @@ impl AudioPreferences {
 
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70: the button as it
 	/// rests, where the mouse left it lit or pressed.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
+	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId) {
 		let button = cx.ui.remaster_button;
 		if !button.hovered && !button.pressed {
 			return;
@@ -731,7 +731,7 @@ impl AudioPreferences {
 
 	/// A key (slot 0x8c): Return accepts and Escape cancels, closing it.
 	/// 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, key: u32) -> u32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		if key == 13 || key == 27 {
 			prefs_mut(cx, id).accepted = u8::from(key == 13);
 			dispatch::close(cx, id);

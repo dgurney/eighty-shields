@@ -163,7 +163,7 @@ fn the_map_is_drawn_as_the_cpp_port_draws_it() {
 	shade_tables_make(cx, &mut tables, &path);
 	cx.gs.scenario.explosion_palette = tables;
 	let mut surface = std::mem::take(&mut cx.gs.scenario.map.renderer.surface);
-	surface.init(cx, 1024, 768, 0x10, 1, 0, 0);
+	surface.init(cx, 1024, 768, 0x10, 1, 0);
 	let renderer = &mut cx.gs.scenario.map.renderer;
 	renderer.surface = surface;
 	renderer.area_left = 0;
@@ -315,7 +315,7 @@ fn saved_maps_are_drawn_as_the_cpp_port_draws_them() {
 		crate::map::map_renderer::construct(cx.es, &mut cx.gs.scenario.map.renderer);
 		load_palettes(cx);
 		let mut surface = std::mem::take(&mut cx.gs.scenario.map.renderer.surface);
-		surface.init(cx, 1024, 768, 0x10, 1, 0, 0);
+		surface.init(cx, 1024, 768, 0x10, 1, 0);
 		let renderer = &mut cx.gs.scenario.map.renderer;
 		renderer.surface = surface;
 		renderer.area_left = 0;
@@ -422,7 +422,7 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 	if cx.ui.windows.part::<Form>(id).surface.jgl_surface.is_none() {
 		cx.engine(|calls, ui| {
 			let surface = &mut ui.windows.part_mut::<Form>(id).surface;
-			surface.init(calls, 1024, 768, 0x10, 1, 0, 0)
+			surface.init(calls, 1024, 768, 0x10, 1, 0)
 		});
 	}
 	cx.with_surface(screen, |calls, s| s.clear(calls.es(), 0x8000_0000));

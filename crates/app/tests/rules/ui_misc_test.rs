@@ -62,7 +62,7 @@ fn test_double_click_removed_unit(h: &mut Harness) {
 			.find(|(_, u)| u.owner != me && city_at(&h.gs, u.x, u.y).is_none())
 			.map(|(handle, u)| (handle, u.x, u.y))
 			.expect("the save has another player's unit outside a city");
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 0, 1, 1);
+	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let (sx, sy) = tile_point(h, x, y);
 	h.ui.keys_off = 0;
 	{
@@ -273,7 +273,7 @@ fn test_population_unit(h: &mut Harness) {
 /// turn; the game is a hotseat one with player 2 played by a person too.
 fn test_skip_first_turn(h: &mut Harness) {
 	h.load_save("saves/pacific_kamikaze.SAV");
-	let main = h.ui.main_screen.id;
+	let _main = h.ui.main_screen.id;
 	let skip =
 		h.gs.scenario
 			.leaders
@@ -308,7 +308,7 @@ fn test_skip_first_turn(h: &mut Harness) {
 	};
 	let mut sits = Record::new();
 	for p in 1..=3 {
-		let out = MainScreen::player_sits_out(&mut h.ui_cx(), main, p) != 0;
+		let out = MainScreen::player_sits_out(&mut h.ui_cx(), p) != 0;
 		sits = sits.add(&format!("sits_out{p}"), out);
 	}
 	h.check_in(
@@ -319,7 +319,7 @@ fn test_skip_first_turn(h: &mut Harness) {
 	);
 	let r = record(h, 2);
 	h.check("player_2_before", r);
-	MainScreen::skip_units(&mut h.ui_cx(), main, 2);
+	MainScreen::skip_units(&mut h.ui_cx(), 2);
 	let r = record(h, 2);
 	h.check("player_2_skipped", r);
 	let r = record(h, 1);
@@ -386,7 +386,7 @@ fn test_craters(h: &mut Harness) {
 			1u8,
 		);
 	}
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 0, 1, 1);
+	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let (sx, sy) = tile_point(h, x, y);
 	let surface = SurfaceAt::Form(main);
 	// The tile's pollution layer (0x8000 of MapRenderer::draw_tile's
@@ -464,7 +464,7 @@ fn test_map_message_frame(h: &mut Harness) {
 		i32::from(h.gs.cities[capital].x),
 		i32::from(h.gs.cities[capital].y),
 	);
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 0, 1, 1);
+	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let city_name = h.gs.cities[capital].name.view().to_vec();
 	text_param_string(&mut h.es, 0, &city_name, -1, -1);
 	let run = |h: &mut Harness, name: &str, waiting: u8| {
@@ -532,7 +532,7 @@ fn test_tile_info(h: &mut Harness) {
 		"A tile east of the capital has no city and no unit",
 	);
 	let (x, y) = found.unwrap();
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 0, 1, 1);
+	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let (sx, sy) = tile_point(h, x, y);
 	let run = |h: &mut Harness, name: &str, button: &str| {
 		// The box's place as open_tile_info gives it: half a tile left of

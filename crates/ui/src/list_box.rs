@@ -275,24 +275,18 @@ impl ListRowDraw {
 				)
 			}
 			ListRowDraw::CityFormDrawImprovementIcons => {
-				city_form::city_form_draw_improvement_icons(cx, form, id, row, left, top, height)
+				city_form::city_form_draw_improvement_icons(cx, form, id, left, top)
 			}
 			ListRowDraw::CityFormDrawProductionRow => {
 				city_form_production::city_form_draw_production_row(
 					cx, form, id, row, left, top, height,
 				)
 			}
-			ListRowDraw::FileBrowserRowIcon => file_browser_setup::file_browser_row_icon(
-				cx,
-				Some(form),
-				id,
-				row,
-				left,
-				top,
-				height,
-			),
+			ListRowDraw::FileBrowserRowIcon => {
+				file_browser_setup::file_browser_row_icon(cx, Some(form), id, left, top, height)
+			}
 			ListRowDraw::FileWindowRowIcon => {
-				file_browser_setup::file_window_row_icon(cx, Some(form), id, row, left, top, height)
+				file_browser_setup::file_window_row_icon(cx, Some(form), id, left, top, height)
 			}
 			ListRowDraw::ScenarioRowDraw => {
 				scenario_screen::scenario_row_draw(cx, form, id, row, left, top, height)
@@ -322,7 +316,7 @@ impl ListRowText {
 	) -> u32 {
 		match self {
 			ListRowText::CityFormDrawImprovementText => {
-				city_form_methods::city_form_draw_improvement_text(cx, form, id, row, rect, text)
+				city_form_methods::city_form_draw_improvement_text(cx, form, id, rect, text)
 			}
 			ListRowText::CityFormDrawProductionText => {
 				city_form_production::city_form_draw_production_text(cx, form, id, row, rect, text)

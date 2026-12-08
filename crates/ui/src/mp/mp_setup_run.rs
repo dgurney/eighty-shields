@@ -309,7 +309,7 @@ impl MpSession {
 			MpSetupSlot::set_id(&mut cx.ui.windows, slot, k);
 			Picker::reset(cx, slot);
 		}
-		MpSession::fill_players(cx, id, 0);
+		MpSession::fill_players(cx, id);
 		const CHOSEN: [i32; 11] = [0, 0, 1, 2, 1, 1, 1, 1, 1, 1, 2];
 		for (k, choice) in CHOSEN.into_iter().enumerate() {
 			let slot = setting(cx, k as i32);
@@ -320,7 +320,7 @@ impl MpSession {
 	/// The players' slots' pickers' choices (0x0048b340, whose argument
 	/// nothing reads): open, closed, the AI, and in a hotseat or e-mail game
 	/// the record's leader or "Add Human Player".
-	pub fn fill_players(cx: &mut UiCx<'_>, id: WindowId, unused: i32) {
+	pub fn fill_players(cx: &mut UiCx<'_>, id: WindowId) {
 		// Whether the name fits the field with the ellipsis after it.
 		let fits = |cx: &mut UiCx<'_>| {
 			let room = 0xfb - text_width(cx, id, STR_ELLIPSIS);

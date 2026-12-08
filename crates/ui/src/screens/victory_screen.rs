@@ -507,7 +507,7 @@ impl VictoryScreen {
 		}
 		screen_mut(cx, id).hovered = -1;
 		reader.init(0x400);
-		surface.init(cx, sw as u32, sh as u32, 0, 1, 0, 0);
+		surface.init(cx, sw as u32, sh as u32, 0, 1, 0);
 		let resolve = |cx: &mut UiCx<'_>, name: &[u8]| {
 			Scenario::resolve(&mut cx.rules(), name, true).to_vec()
 		};

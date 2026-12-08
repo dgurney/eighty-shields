@@ -719,7 +719,7 @@ impl MpLobby {
 
 	/// A key (slot 0x8c): RETURN sends the chat's line, ESC leaves the
 	/// lobby (GameSpy's peer shut down where it is connected). 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, unused: i32, key: i32) -> i32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> i32 {
 		if key == 0xd {
 			MpLobby::send_chat(cx, id);
 		} else if key == 0x1b {
@@ -794,7 +794,7 @@ impl MpLobby {
 			return;
 		}
 		if spot(MpLobby::NICK_SPOT) {
-			MpLobby::change_nick(cx, id, 0, 0);
+			MpLobby::change_nick(cx, id, 0);
 			dispatch::refresh(cx, id);
 			return;
 		}
@@ -866,8 +866,7 @@ impl MpLobby {
 		cx.es.entered_text[0].data_mut()[0] = 0;
 		cx.ui.mp_lobby_host_pending = 1;
 		if lobby(cx, id).location == 0 {
-			let screen = cx.ui.mp_session.id;
-			MpSession::clear_player_records(cx, screen);
+			MpSession::clear_player_records(cx);
 			layer::host_session(cx, player.view(), session.view());
 			lobby(cx, id).result = 2;
 		} else {
@@ -1063,7 +1062,7 @@ impl MpLobby {
 	/// which the dropped SDK never reports): kept, spaces made '_', and in
 	/// conquests.ini's Net Name. The nick asked for is copied into the
 	/// frame, where the original has it.
-	pub fn change_nick(cx: &mut UiCx<'_>, id: WindowId, kind: i32, unused: i32) {
+	pub fn change_nick(cx: &mut UiCx<'_>, id: WindowId, kind: i32) {
 		let mut nick = FixedString::<0x104>::new();
 		let popup = get_popup_form(cx);
 		let key = match kind {

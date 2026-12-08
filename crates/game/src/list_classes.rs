@@ -9,7 +9,6 @@ use civ3_base::hash::{Hasher, Visit};
 use civ3_base::layout::{Layout, OriginalLayout, SaveBytes, Shape, not_saved};
 use civ3_base::{Arena, Vtable, vtable};
 
-use crate::city::CityRef;
 use crate::engine::dataio::DataIO;
 use crate::map::{Continent, ContinentRef};
 use crate::player::PlayerHash;
@@ -84,7 +83,7 @@ pub const PLAYER_HASH_VTABLE: Vtable = vtable!(PLAYER_HASH_VTABLE);
 
 /// CityBase's slot 0 (`city_base_item_vtable`), which is never called on a
 /// live city because the base vtable is only installed during construction.
-pub fn city_base_delete_with(city: CityRef, flags: u32) -> ! {
+pub fn city_base_delete_with() -> ! {
 	vtable_dropped_trap("city_base_item_vtable", 0x0, "city_base_item_delete")
 }
 
@@ -99,7 +98,7 @@ pub fn player_hash_base_grow_buckets() -> ! {
 pub fn player_hash_base_is_too_full() -> ! {
 	vtable_purecall_trap("player_hash_base_vtable", 0x10, "_purecall")
 }
-pub fn player_hash_base_bucket_for(key: i32) -> ! {
+pub fn player_hash_base_bucket_for() -> ! {
 	vtable_purecall_trap("player_hash_base_vtable", 0x18, "_purecall")
 }
 

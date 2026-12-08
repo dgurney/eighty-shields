@@ -185,7 +185,7 @@ impl MainScreen {
 						continue;
 					}
 					2 => {
-						let who = MainScreen::choose_player(cx, id, player_at, 0);
+						let who = MainScreen::choose_player(cx, player_at, 0);
 						if who >= 0 {
 							player_at = who;
 						}
@@ -302,7 +302,7 @@ impl MainScreen {
 					if mp(cx) {
 						crate::net::senders::send_unit_target(cx, unit_id, x, y, kind);
 					} else {
-						MainScreen::unit_target(cx, id, cur, x, y, kind);
+						MainScreen::unit_target(cx, cur, x, y, kind);
 					}
 				}
 				6 => {
@@ -336,7 +336,7 @@ impl MainScreen {
 					if mp(cx) {
 						crate::net::senders::send_bombard(cx, unit_id, x, y, 1);
 					} else {
-						MainScreen::unit_action(cx, id, Some(cur), x, y, 0x1f);
+						MainScreen::unit_action(cx, Some(cur), x, y, 0x1f);
 					}
 				}
 				16 | 17 => {
@@ -344,7 +344,7 @@ impl MainScreen {
 						crate::net::senders::send_air_action(cx, unit_id, x, y, mode - 10);
 					} else {
 						let kind = if mode == 16 { 0x20 } else { 0x21 };
-						MainScreen::unit_action(cx, id, Some(cur), x, y, kind);
+						MainScreen::unit_action(cx, Some(cur), x, y, kind);
 					}
 				}
 				18 | 19 => {
@@ -845,7 +845,7 @@ impl MainScreen {
 	/// Its Player button's popup (0x004e3370): the nouns of the players in
 	/// the game from `first` on, `chosen` the default where it is one; the
 	/// player picked, or -1.
-	pub fn choose_player(cx: &mut UiCx<'_>, id: WindowId, chosen: i32, first: i32) -> i32 {
+	pub fn choose_player(cx: &mut UiCx<'_>, chosen: i32, first: i32) -> i32 {
 		frame_popup(cx, |cx, popup| {
 			cx.ui.popup_player_list = 6;
 			let script = cx.ui.script_path.view().to_vec();

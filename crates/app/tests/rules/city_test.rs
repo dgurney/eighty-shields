@@ -124,8 +124,8 @@ fn test_colony_orders(h: &mut Harness) {
 		);
 		let worker = worker.unwrap();
 		// The main screen sets a colony route to another tile (0x004e3100).
-		let main = h.ui.main_screen.id;
-		MainScreen::unit_target(&mut h.ui_cx(), main, worker, to_x, to_y, Unit::COLONY);
+		let _main = h.ui.main_screen.id;
+		MainScreen::unit_target(&mut h.ui_cx(), worker, to_x, to_y, Unit::COLONY);
 		h.require(
 			h.gs.units[worker].state == Unit::COLONY,
 			"The second worker has the colony route order",

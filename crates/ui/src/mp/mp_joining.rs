@@ -150,8 +150,7 @@ impl MpJoining {
 	/// players' records cleared, the network layer's join started, and the
 	/// popup set up and run. Whether it connected.
 	pub fn run_listed(cx: &mut UiCx<'_>, id: WindowId, player: &[u8], game: i32) -> u8 {
-		let session = cx.ui.mp_session.id;
-		MpSession::clear_player_records(cx, session);
+		MpSession::clear_player_records(cx);
 		let connect = layer::join_found_host(cx, player, game, 0) as i32;
 		joining(cx, id).connect = connect;
 		MpJoining::setup(cx, id);
@@ -165,8 +164,7 @@ impl MpJoining {
 	/// called off and tried again (through the global, 0x0047b018), a
 	/// cancelled one called off (0x0047af62). Whether it connected.
 	pub fn run_address(cx: &mut UiCx<'_>, id: WindowId, player: &[u8], ip: u32) -> u8 {
-		let session = cx.ui.mp_session.id;
-		MpSession::clear_player_records(cx, session);
+		MpSession::clear_player_records(cx);
 		let attempts = joining(cx, id).attempts;
 		let connect = layer::connect_ip(cx, player, ip, 0, attempts) as i32;
 		let j = joining(cx, id);
@@ -212,7 +210,7 @@ impl MpJoining {
 	}
 
 	/// A key (slot 0x8c): ESC cancels. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, unused: i32, key: i32) -> i32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> i32 {
 		if key == 0x1b {
 			let j = joining(cx, id);
 			j.connected = 0;

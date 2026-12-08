@@ -289,7 +289,6 @@ pub fn screen_fit_on_map(cx: &mut UiCx<'_>) {
 		screen,
 		middle_x - size.width as i32 / 2,
 		middle_y - size.height as i32 / 2,
-		0,
 		1,
 	);
 	request_redraw(cx.ui);

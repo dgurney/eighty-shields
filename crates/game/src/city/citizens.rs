@@ -65,9 +65,8 @@ impl Citizen {
 				&& player(gs, p as u32).city_count > 0
 				&& player(gs, owner as u32).at_war[p as usize] != 0
 			{
-				let unused = gs.unknown_00a2a7e8;
 				let (mine, theirs) = (culture_total(gs, owner), culture_total(gs, p));
-				let level = opinion(gs, unused, mine, theirs);
+				let level = opinion(gs, mine, theirs);
 				let record = scenario::record(&gs.scenario.cultures, level);
 				let chance = if first {
 					record.initial_resistance_chance

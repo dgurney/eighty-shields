@@ -335,7 +335,7 @@ fn world(cx: &mut UiCx<'_>) {
 	w.choice_font = choice;
 	let hit = w.hit_map;
 	cx.with_surface(SurfaceAt::Engine(hit.0), |calls, s| {
-		s.init(calls, 0x400, 0x300, 8, 1, 0, 0)
+		s.init(calls, 0x400, 0x300, 8, 1, 0)
 	});
 	let choices: [[i32; 8]; 4] = [
 		[2, 3, 1, 1, 0, 2, 1, WorldSetup::SPOT_LANDMASS + 4],

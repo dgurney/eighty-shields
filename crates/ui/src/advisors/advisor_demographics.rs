@@ -525,7 +525,7 @@ impl Demographics {
 		let heading = |cx: &mut UiCx<'_>, text: Vec<u8>, x: u32| {
 			cx.es.temp_str.data_mut()[0] = 0;
 			cx.es.temp_str.assign(&text);
-			text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+			text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 			let text = cx.es.temp_str.view().to_vec();
 			Surface::draw_text(cx, surface, &text, x, 0x23, text.len() as i32);
 		};
@@ -601,7 +601,7 @@ impl Demographics {
 			let Some(city) = cx.gs.city_list.object(city_id) else {
 				continue;
 			};
-			crate::city::city_draw::draw_framed(cx, city, surface, 0x89, y - 0x23, 0, 1, 1, 1);
+			crate::city::city_draw::draw_framed(cx, city, surface, 0x89, y - 0x23, 1, 1, 1);
 			cx.es.temp_str.data_mut()[0] = 0;
 			font(cx, 0xa);
 			let name = cx.gs.cities[city].name.view().to_vec();
@@ -668,7 +668,6 @@ impl Demographics {
 				let entry = Civilopedia::linked_entry(cx.ui, pedia, b, 0xa);
 				Civilopedia::draw_entry_icon(
 					cx,
-					pedia,
 					entry,
 					wonders % 8 * 0x21 + 0xe6,
 					y - 0xbc + wonders / 8 * 0x21 + 0x64,

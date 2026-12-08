@@ -124,7 +124,7 @@ impl Fighter {
 
 	/// The attacker and the defender facing each other, and the defender
 	/// fortifying where it may (0x004a4ee0).
-	pub fn animate_face(cx: &mut Cx<'_>, attacker: UnitRef, defender: UnitRef, direction: i32) {
+	pub fn animate_face(cx: &mut Cx<'_>, attacker: UnitRef, defender: UnitRef) {
 		let (attack_direction, defence_direction) = {
 			let f = &cx.gs.scenario.fighter;
 			(f.attack_direction, f.defence_direction)
@@ -204,8 +204,7 @@ impl Fighter {
 			&& Unit::has_ability(cx.gs, defender, UnitType::RANGED_ATTACK_ANIMATIONS as i32)
 			&& cx.gs.scenario.fighter.attacker_may_retreat == 0
 		{
-			let attack_direction = cx.gs.scenario.fighter.attack_direction;
-			Fighter::animate_face(cx, attacker, defender, attack_direction);
+			Fighter::animate_face(cx, attacker, defender);
 			cx.gs.scenario.fighter.unknown_0b = 0;
 		} else {
 			let f = &cx.gs.scenario.fighter;

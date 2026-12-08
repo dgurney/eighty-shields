@@ -95,7 +95,7 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 				&& cx.ui.net.record(k as u32).id != 0
 				&& session(cx, id).joined[k] == 0)
 		{
-			MpSession::send_player(cx, id, k as i32, 0);
+			MpSession::send_player(cx, k as i32);
 			session_mut(cx, id).owes_record[k] = 0;
 		}
 		if session(cx, id).owes_scenario[k] != 0 {
@@ -104,7 +104,7 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 		}
 	}
 	if session(cx, id).hosting != 0 {
-		MpSession::send_game_setup(cx, id, 0);
+		MpSession::send_game_setup(cx);
 		session_mut(cx, id).hosting = 0;
 	}
 	for k in 0..mp_player::RECORDS as usize {

@@ -30,7 +30,6 @@ const STR_CITY: &[u8] = b"CITY";
 const STR_CTPG: &[u8] = b"CTPG";
 const STR_POPD: &[u8] = b"PopD";
 
-const ANIMATION_UNREAD: u32 = 5;
 const LIST_CAPACITY: u32 = 100;
 /// The slots of a citizens' list that its growth can give: it doubles from
 /// citizen_list_capacity (8), and the bytes of 2^29 slots of 8 bytes wrap
@@ -314,7 +313,7 @@ impl City {
 		}
 		let animation = cx.gs.cities[city].animation_id;
 		if animation != 0 {
-			City::animation_setup(cx, city, animation, true, ANIMATION_UNREAD);
+			City::animation_setup(cx, city, animation, true);
 		}
 		for range in &HEAD_BLOCKS[1..] {
 			let n = read_city_record(cx.gs, city, range, save_tail(bytes, read));

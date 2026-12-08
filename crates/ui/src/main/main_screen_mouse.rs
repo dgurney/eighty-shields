@@ -144,7 +144,7 @@ fn select_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let s = screen_mut(cx, id);
 	s.clicked_box_part = NO_BOX;
 	s.clicked_city = None;
-	MainScreen::center_on(cx, id, x, y, 1, 0, 0);
+	MainScreen::center_on(cx, id, x, y, 0, 0);
 	let mut unit_id = -1;
 	if cx.gs.scenario.map.in_bounds(x, y) {
 		let tile = tile_at_index(cx.gs, x, y);
@@ -655,7 +655,7 @@ impl MainScreen {
 			// The original pushes the city again for the slot hud_icon_at
 			// does not read.
 			if found == -1 && gs.cities[at].hud_drawn != 0 {
-				found = crate::city::city_draw::hud_icon_at(gs, at, sx, sy, 0);
+				found = crate::city::city_draw::hud_icon_at(gs, at, sx, sy);
 			}
 			if found != -1 {
 				return found;

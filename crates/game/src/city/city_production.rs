@@ -829,7 +829,7 @@ impl City {
 						let pl = &mut gs.players[p];
 						let total = gold + pl.gold_rest + pl.gold_key;
 						pl.set_treasury(total);
-						if City::can_take_outside_shields(gs, city, 0) {
+						if City::can_take_outside_shields(gs, city) {
 							let s = City::improvement_shields(gs, city, other);
 							if s > 0 {
 								let v = gs.cities[city].shields + s;

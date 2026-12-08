@@ -41,11 +41,11 @@ impl Window {
 		id: WindowId,
 		mut width: i32,
 		mut height: i32,
-		mut client: u32,
+		client: u32,
 		_bits: u32,
 	) -> u32 {
 		if !dispatch::has_drawing_surface(cx, id) {
-			dispatch::adjust_resize(cx, id, &mut width, &mut height, &mut client);
+			dispatch::adjust_resize(cx, id);
 		}
 		let frame = if client == 0 {
 			true
@@ -114,10 +114,10 @@ impl Form {
 		id: WindowId,
 		mut width: i32,
 		mut height: i32,
-		mut client: u32,
+		client: u32,
 		bits: u32,
 	) -> u32 {
-		dispatch::adjust_resize(cx, id, &mut width, &mut height, &mut client);
+		dispatch::adjust_resize(cx, id);
 		if client != 0 {
 			width = width.max(1);
 			height = height.max(1);
@@ -132,7 +132,7 @@ impl Form {
 		let depth = cx.ui.windows.window(id).flags >> 28 & 8;
 		let result = cx.engine(|calls, ui| {
 			let surface = &mut ui.windows.part_mut::<Form>(id).surface;
-			surface.init(calls, width as u32, height as u32, bits, 0, depth, 0)
+			surface.init(calls, width as u32, height as u32, bits, 0, depth)
 		});
 		cx.es.surface_creating = 0;
 		if result != 0 {

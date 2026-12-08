@@ -296,11 +296,11 @@ impl Animator {
 			let (tile_x, tile_y) = (a.tile_x, a.tile_y);
 			let t = civ3_game::state::map::tile_at(cx.gs, tile_x, tile_y);
 			Animation::decode_frame(cx, at, 0, -1);
-			let (mut at_x, mut at_y) = Animator::place(cx, tile_x, tile_y, x_wrap, y_wrap);
+			let (mut at_x, at_y) = Animator::place(cx, tile_x, tile_y, x_wrap, y_wrap);
 			// On a volcano (0x005da570, inlined), moved with its eruption.
 			let tile = &cx.gs.tiles[t];
 			if tile.terrain_type() as u32 == Tile::VOLCANO as u32 {
-				tile.volcano_offset(cx.gs, &mut at_x, &mut at_y);
+				tile.volcano_offset(cx.gs, &mut at_x);
 			}
 			let drawn = Animator::draw_animation(cx, at, at_x, at_y);
 			let a = animation(cx, at);
@@ -336,10 +336,10 @@ impl Animator {
 			if shaking != 0 {
 				screen_shake(cx);
 			}
-			Form::present_window(cx, id, 0);
+			Form::present_window(cx, id);
 			animator_mut(cx.ui).present_all = 0;
 		} else {
-			Form::present_window(cx, map_form, 0);
+			Form::present_window(cx, map_form);
 		}
 		let frames = &mut cx.ui.animator_frames;
 		*frames = if *frames == 7 { 0 } else { *frames + 1 };
@@ -585,10 +585,10 @@ impl Animator {
 				((map.width >> 1) as u32 * tile_y as u32 + u32::from(tile_x as u16 >> 1)) & 0xffff;
 			let tile = map.tile(gs, index as i32);
 			Animation::decode_frame(cx, at, 0, -1);
-			let (mut at_x, mut at_y) = Animator::place(cx, tile_x, tile_y, x_wrap, y_wrap);
+			let (mut at_x, at_y) = Animator::place(cx, tile_x, tile_y, x_wrap, y_wrap);
 			let t = &cx.gs.tiles[tile];
 			if t.is_volcano() {
-				t.volcano_offset(cx.gs, &mut at_x, &mut at_y);
+				t.volcano_offset(cx.gs, &mut at_x);
 			}
 			let drawn = Animator::draw_animation(cx, at, at_x, at_y);
 			let a = animation(cx, at);

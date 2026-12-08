@@ -241,12 +241,7 @@ pub fn region_map_hover<C>(
 
 /// The map's scalar deleting destructor (table_construct's): its
 /// destructor (the map's place is its owner's).
-pub fn table_delete(
-	map: &mut RegionMap,
-	graphics: Option<GraphsyRef>,
-	sink: &mut dyn TimerSink,
-	flags: u8,
-) {
+pub fn table_delete(map: &mut RegionMap, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) {
 	map.destruct(graphics, sink);
 }
 

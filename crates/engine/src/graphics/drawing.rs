@@ -111,7 +111,7 @@ impl Palette {
 	}
 
 	/// Assignment, empty in the original, between two live palettes too.
-	pub fn assign(&mut self, unused: Option<PaletteRef>) {}
+	pub fn assign(&mut self) {}
 
 	/// Its jgl palette destroyed, and its effects' objects and buffers.
 	pub fn release(es: &mut EngineState, palette: PaletteRef) {

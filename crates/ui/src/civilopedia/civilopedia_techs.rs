@@ -255,9 +255,8 @@ impl Entry {
 		// The picture's sprite, where the original's frame has it, an entry
 		// of the engine's sprites while it is drawn.
 		let picture = cx.es.sprites.insert(Sprite::new());
-		let tree = cx.ui.tech_tree.id;
 		let record = entry(cx, place).record;
-		tech_picture(cx, tree, record, Some(picture));
+		tech_picture(cx, record, Some(picture));
 		let target = form_surface(cx);
 		let mut lent = std::mem::take(&mut cx.es.sprites[picture]);
 		draw_held(cx, &mut lent, target, (x + 1) as u32, (y + 1) as u32, None);
@@ -384,10 +383,10 @@ impl CivilopediaEntry {
 /// tech_picture(tech, sprite): the tech's large picture in `sprite`, 128 by
 /// 128, from the PediaIcons entry of its Civilopedia key and _LARGE, which
 /// the key's temp_str holds; a missing entry is the fatal
-/// PEDIAICONS_MISSING_ENTRY. Its `this` (the tech tree) is unread. A read
+/// PEDIAICONS_MISSING_ENTRY. A read
 /// past the file's end is an empty line, where the original resolves the
 /// null line.
-pub fn tech_picture(cx: &mut UiCx<'_>, tree: WindowId, tech: i32, sprite: Option<SpriteRef>) {
+pub fn tech_picture(cx: &mut UiCx<'_>, tech: i32, sprite: Option<SpriteRef>) {
 	let mut surface = Surface::new(cx);
 	let key = scenario::tech(cx.gs, tech).civilopedia.view().to_vec();
 	cx.es.temp_str.assign(&key);

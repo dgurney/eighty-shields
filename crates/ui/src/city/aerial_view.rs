@@ -97,7 +97,7 @@ pub fn delete_sprite(cx: &mut UiCx<'_>, sprite: Option<SpriteRef>) {
 		return;
 	};
 	if let Some(mut s) = cx.es.sprites.remove(sprite) {
-		s.vector_deleting_destructor(cx.es, 1);
+		s.vector_deleting_destructor(cx.es);
 	}
 }
 
@@ -331,7 +331,7 @@ impl AerialView {
 		AerialView::load_terrain(cx, id);
 		let hit_map = view(cx, id).hit_map.0;
 		cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
-			s.init(calls, 0x400, 0x300, 8, 1, 0, 0)
+			s.init(calls, 0x400, 0x300, 8, 1, 0)
 		});
 		let width = cx.gs.scenario.screen_width;
 		let height = cx.gs.scenario.screen_height;

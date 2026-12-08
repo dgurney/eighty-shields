@@ -119,15 +119,7 @@ pub fn receive_unit_target(cx: &mut UiCx<'_>, message: &UnitTargetMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u {
 		move_to(cx, u, message.x, message.y);
-		let main = main_screen(cx);
-		MainScreen::unit_target(
-			cx,
-			main,
-			u,
-			message.target_x,
-			message.target_y,
-			message.mode,
-		);
+		MainScreen::unit_target(cx, u, message.target_x, message.target_y, message.mode);
 		Unit::take_turn(&mut cx.rules(), u);
 		if sends_units(cx) {
 			send_unit(cx, u);
@@ -291,7 +283,7 @@ pub fn receive_unit_wake(cx: &mut UiCx<'_>, message: &UnitWakeMessage) {
 	}
 	let main = main_screen(cx);
 	let owner = cx.gs.units[u].owner;
-	if MainScreen::player_sits_out(cx, main, owner) != 0 {
+	if MainScreen::player_sits_out(cx, owner) != 0 {
 		MainScreen::select_unit(cx, main, None, 0);
 		return;
 	}
@@ -315,15 +307,7 @@ pub fn receive_unit_order(cx: &mut UiCx<'_>, message: &BombardTileMessage) {
 		if cx.gs.units[u].status & 4 == 0 {
 			Unit::bombard(&mut cx.rules(), u, message.target_x, message.target_y);
 			if message.by_command != 0 {
-				let main = main_screen(cx);
-				MainScreen::unit_action(
-					cx,
-					main,
-					Some(u),
-					message.target_x,
-					message.target_y,
-					0x1f,
-				);
+				MainScreen::unit_action(cx, Some(u), message.target_x, message.target_y, 0x1f);
 				send_unit(cx, u);
 			} else {
 				send_moved(cx, u);

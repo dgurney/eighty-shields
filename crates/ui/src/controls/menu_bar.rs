@@ -25,7 +25,7 @@ const MENU_SOUND_HOOK: usize = (0x8c - 0x14) / 4;
 
 impl MenuBarChosen {
 	/// The callback called with the chosen id.
-	pub fn call(self, cx: &mut UiCx<'_>, id: i32) -> u32 {
+	pub fn call(self) -> u32 {
 		match self {}
 	}
 }
@@ -58,7 +58,7 @@ impl MenuBar {
 
 	/// Its menus closed, the window too unless it stays open, and the id
 	/// given to its callback, with the parent's sound where it has one.
-	pub fn choose(cx: &mut UiCx<'_>, bar: MenuBarRef, id: i32) -> u32 {
+	pub fn choose(cx: &mut UiCx<'_>, bar: MenuBarRef) -> u32 {
 		let window = cx.ui.menu_bars[bar].form.id;
 		MenuBar::close(cx, bar);
 		if cx.ui.menu_bars[bar].flags & MenuBar::STAYS_OPEN == 0 {
@@ -67,7 +67,7 @@ impl MenuBar {
 		let Some(callback) = cx.ui.menu_bars[bar].chosen else {
 			return 0;
 		};
-		let result = callback.call(cx, id);
+		let result = callback.call();
 		let Some(parent) = cx.ui.windows.window(window).parent else {
 			return result;
 		};

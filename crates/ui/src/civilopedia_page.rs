@@ -537,7 +537,7 @@ pub fn draw_file_sized(
 ) {
 	let mut surface = Surface::new(cx);
 	let mut sprite = Sprite::new();
-	surface.init(cx, side, side, 0, 1, 0, 0);
+	surface.init(cx, side, side, 0, 1, 0);
 	cut_whole(cx, &mut surface, &mut sprite, name);
 	draw_held(cx, &mut sprite, target, x as u32, y as u32, None);
 	surface.release_surface(cx.es);

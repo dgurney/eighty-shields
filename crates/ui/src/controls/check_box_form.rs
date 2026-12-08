@@ -124,7 +124,7 @@ pub fn check_box_paint(cx: &mut UiCx<'_>, id: WindowId) -> Word {
 		return Word::Integer(0);
 	};
 	cx.ui.ui_defaults.handling = Some(parent);
-	if dispatch::draw_control_background(cx, parent, Some(id)) == 0 {
+	if dispatch::draw_control_background(cx, parent) == 0 {
 		let surface = SurfaceAt::Form(id);
 		let height = surface_height(cx, surface);
 		let width = surface_width(cx, surface);

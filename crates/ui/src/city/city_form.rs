@@ -193,7 +193,7 @@ fn load_animation_of(cx: &mut UiCx<'_>, id: WindowId, r#type: i32) {
 	let owner = i32::from(cx.gs.cities[city].owner);
 	let era = player(cx.gs, owner as u32).era;
 	let mut path = *cx.es.temp_str;
-	Scenario::type_art_path(&mut cx.rules(), r#type, era, path.data_mut(), owner);
+	Scenario::type_art_path(&mut cx.rules(), r#type, era, path.data_mut());
 	*cx.es.temp_str = path;
 	let animation = form(cx, id).unit_animation.0;
 	let owner = i32::from(cx.gs.cities[shown_city(cx, id)].owner);
@@ -445,14 +445,8 @@ impl CityForm {
 
 	/// The production's two lines (0x0041b4c0) into `out`: what the city
 	/// builds, its name (asking its owner the cost of it first), and the
-	/// turns it takes, with the screen's texts around the count. The callers
-	/// pass the line's size, 0x100, which it does not read.
-	pub fn print_production(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		out: &mut CityProductionText,
-		size: u32,
-	) {
+	/// turns it takes, with the screen's texts around the count.
+	pub fn print_production(cx: &mut UiCx<'_>, id: WindowId, out: &mut CityProductionText) {
 		// The turns' digits.
 		let mut digits = FixedString::<0x4c>::new();
 		cx.es.temp_str[0] = 0;
@@ -553,7 +547,7 @@ impl CityForm {
 			i32::from(cx.gs.cities[city].x),
 			i32::from(cx.gs.cities[city].y),
 		);
-		MainScreen::center_on(cx, main, x, y + 2, 0, 1, 0);
+		MainScreen::center_on(cx, main, x, y + 2, 1, 0);
 		dispatch::open(cx, id, 0);
 		let draft = form(cx, id).draft_button.id;
 		if City::can_draft(cx.gs, city, None) && controls_city(cx, city) {
@@ -612,7 +606,7 @@ impl CityForm {
 	/// the player's choice. It returns 1. The original folds the character's
 	/// case, or the key's for a letter, and then reads neither: the keys are
 	/// told apart by `key` alone.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
 		let mut key = a1 as u32;
 		tooltip_hide(cx);
 		let shift = (key >> 16) & 1 != 0;
@@ -1215,8 +1209,7 @@ impl CityForm {
 		};
 		let mut line_copy = FixedString::<0x104>::new();
 		let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		art.surface
-			.init(cx, width as u32, height as u32, 0, 1, 0, 0);
+		art.surface.init(cx, width as u32, height as u32, 0, 1, 0);
 		// A button made in its box, its three pictures, and the label's
 		// tooltip (copied to temp_str first).
 		let button = |cx: &mut UiCx<'_>,
@@ -2258,7 +2251,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	};
 	let production_button = form(cx, id).production_button.id;
 	CityForm::draw_production_art(cx, r#type, order, Some(production_button));
-	CityForm::print_production(cx, id, &mut production, 0x100);
+	CityForm::print_production(cx, id, &mut production);
 	{
 		let b = form(cx, id).shields_stock_box;
 		let (y, x) = (b[1] - 9, b[0]);
@@ -2336,10 +2329,8 @@ pub fn city_form_draw_improvement_icons(
 	cx: &mut UiCx<'_>,
 	list: WindowId,
 	building: i32,
-	row: i32,
 	x: i32,
 	y: i32,
-	height: i32,
 ) {
 	let screen = cx.ui.city_form.id;
 	CityForm::load_improvement_art(cx, screen);

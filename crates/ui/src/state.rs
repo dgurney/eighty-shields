@@ -261,12 +261,12 @@ impl SurfaceOwner for EngineCalls<'_> {
 
 	fn resize(
 		&mut self,
-		window: WindowId,
-		surface: &mut Surface,
-		width: i32,
-		height: i32,
-		client: u32,
-		bits: u32,
+		_window: WindowId,
+		_surface: &mut Surface,
+		_width: i32,
+		_height: i32,
+		_client: u32,
+		_bits: u32,
 	) -> u32 {
 		unreachable!("a window's own surface is made again only through the context")
 	}

@@ -196,7 +196,7 @@ pub fn unit_wait(cx: &mut UiCx<'_>) {
 	let before = current_unit(cx);
 	let screen = cx.ui.main_screen.id;
 	let me = cx.ui.screen_player();
-	if MainScreen::player_sits_out(cx, screen, me) != 0 || !may_act(cx) {
+	if MainScreen::player_sits_out(cx, me) != 0 || !may_act(cx) {
 		select(cx, None);
 		return;
 	}

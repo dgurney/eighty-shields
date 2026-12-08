@@ -20,15 +20,7 @@ fn clip(cx: &mut UiCx<'_>, id: WindowId) -> UiRect {
 impl Window {
 	/// The form's rectangle (x, y, width, height) drawn again with what is
 	/// over it, invalidated and presented; a hidden form does nothing.
-	pub fn redraw(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: i32,
-		y: i32,
-		width: i32,
-		height: i32,
-		unused: u32,
-	) {
+	pub fn redraw(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, width: i32, height: i32) {
 		if Window::shown(cx, id) == 0 {
 			return;
 		}
@@ -64,17 +56,12 @@ impl Window {
 
 impl Form {
 	/// The form's rectangle, or all of its surface's clip, drawn again.
-	pub fn redraw_rect(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		rect: Option<&mut UiRect>,
-		unused: u32,
-	) -> u32 {
+	pub fn redraw_rect(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>) -> u32 {
 		let r = match rect {
 			Some(rect) => *rect,
 			None => clip(cx, id),
 		};
-		Window::redraw(cx, id, r.left, r.top, r.right - r.left, r.bottom - r.top, 0);
+		Window::redraw(cx, id, r.left, r.top, r.right - r.left, r.bottom - r.top);
 		0
 	}
 
@@ -102,7 +89,7 @@ impl Form {
 
 	/// The whole form drawn again: its clip's width (of the second read) and
 	/// height (of the first).
-	pub fn present_window(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32) {
+	pub fn present_window(cx: &mut UiCx<'_>, id: WindowId) {
 		let first = clip(cx, id);
 		let second = clip(cx, id);
 		Window::redraw(
@@ -112,7 +99,6 @@ impl Form {
 			0,
 			second.right - second.left,
 			first.bottom - first.top,
-			0,
 		);
 	}
 }

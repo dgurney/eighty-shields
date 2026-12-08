@@ -64,7 +64,7 @@ impl Surface {
 		bits: u32,
 		flags: u32,
 	) -> u32 {
-		self.init(owner, width, height, bits, flags, 0, 0)
+		self.init(owner, width, height, bits, flags, 0)
 	}
 
 	/// Slot 2 (`release`, which graphsy's Shutdown calls on the screen):

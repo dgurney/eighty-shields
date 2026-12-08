@@ -8,7 +8,7 @@ use crate::state::EngineState;
 
 impl Sprite {
 	/// sprite_vtable's slot 1: the vector deleting destructor.
-	pub fn delete_with(&mut self, es: &mut EngineState, flags: u32) {
-		self.vector_deleting_destructor(es, flags);
+	pub fn delete_with(&mut self, es: &mut EngineState) {
+		self.vector_deleting_destructor(es);
 	}
 }

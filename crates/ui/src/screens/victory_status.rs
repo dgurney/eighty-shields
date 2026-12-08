@@ -404,7 +404,7 @@ impl VictoryStatus {
 		}
 		let load = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8], into: Held<Sprite>| {
 			let (w, h) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-			surface.init(cx, w as u32, h as u32, 0, 1, 0, 0);
+			surface.init(cx, w as u32, h as u32, 0, 1, 0);
 			let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
 			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
 			let (w, h) = jgl_size(cx, surface);

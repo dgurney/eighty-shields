@@ -144,7 +144,7 @@ impl MainScreen {
 
 	/// The screen player's confirmation of an upgrade, its type, the type
 	/// it becomes and the cost: 0 where its second choice was taken.
-	pub fn confirm_upgrade(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> u8 {
+	pub fn confirm_upgrade(cx: &mut UiCx<'_>, u: UnitRef) -> u8 {
 		frame_popup(cx, |cx, popup| {
 			let name = scenario::unit_type(cx.gs, cx.gs.units[u].r#type)
 				.name

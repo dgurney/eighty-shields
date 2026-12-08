@@ -384,7 +384,7 @@ impl CivilopediaSection {
 		let record = entry(cx, place).record;
 		let mut surface = Surface::new(cx);
 		let mut sprite = Sprite::new();
-		surface.init(cx, 0x80, 0x80, 0, 1, 0, 0);
+		surface.init(cx, 0x80, 0x80, 0, 1, 0);
 		cut_whole(cx, &mut surface, &mut sprite, large_icon(record));
 		let target = form_surface(cx);
 		draw_held(

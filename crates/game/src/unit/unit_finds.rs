@@ -749,7 +749,7 @@ impl Player {
 						.expect("a player's counts of unit types")[t as usize];
 					if n > 0 {
 						have += i32::from(n);
-					} else if Player::can_build_unit(gs, k as i32, t, 1, false) {
+					} else if Player::can_build_unit(gs, k as i32, t, false) {
 						have += 1;
 					}
 				}
@@ -1241,7 +1241,7 @@ impl Unit {
 					}
 					break 'outcome;
 				}
-				if !Player::can_build_unit(cx.gs, u_owner, v_type, 1, false) {
+				if !Player::can_build_unit(cx.gs, u_owner, v_type, false) {
 					break 'outcome;
 				}
 				if type_or_army_has(cx.gs, v, UnitType::NUCLEAR)

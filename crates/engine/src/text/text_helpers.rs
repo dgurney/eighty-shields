@@ -18,10 +18,10 @@ pub fn text_change_case(text: &mut [u8], how: i32) {
 /// text_spread inserts `gap` fill characters between adjacent letters. Its
 /// callers display the string starting at text[0]. The original's backward
 /// loop also wrote before the buffer after the first letter. The original
-/// returns `text`, and takes the buffer's size (`unused`) without heeding
-/// it: a spread text that does not fit its buffer is cut to it, its last
+/// returns `text`, and takes the buffer's size without heeding it: a
+/// spread text that does not fit its buffer is cut to it, its last
 /// byte NUL, where the original's writes run past it.
-pub fn text_spread(text: &mut [u8], unused: u32, fill: u8, gap: u32) {
+pub fn text_spread(text: &mut [u8], fill: u8, gap: u32) {
 	let n = cstr::len(text);
 	if n < 2 {
 		return;
@@ -124,10 +124,10 @@ mod tests {
 	fn helpers_as_the_cpp() {
 		let mut text = [0u8; 64];
 		text[..3].copy_from_slice(b"civ");
-		text_spread(&mut text, 0, b'-', 2);
+		text_spread(&mut text, b'-', 2);
 		assert_eq!(cstr::view(&text), b"c--i--v");
 		let mut one = *b"a\0";
-		text_spread(&mut one, 0, b'-', 2);
+		text_spread(&mut one, b'-', 2);
 		assert_eq!(&one, b"a\0");
 		let mut cased = *b"\xe9t\xe9 abc\0";
 		text_change_case(&mut cased, 1);
@@ -174,10 +174,10 @@ mod tests {
 	#[test]
 	fn a_spread_is_cut_to_its_buffer() {
 		let mut text = *b"abcdef\0\0";
-		text_spread(&mut text, 8, b'-', 2);
+		text_spread(&mut text, b'-', 2);
 		assert_eq!(&text, b"a--b--c\0");
 		let mut fits = *b"abc\0\0\0\0\0";
-		text_spread(&mut fits, 8, b'-', 2);
+		text_spread(&mut fits, b'-', 2);
 		assert_eq!(&fits, b"a--b--c\0");
 	}
 }

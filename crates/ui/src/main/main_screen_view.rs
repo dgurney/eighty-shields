@@ -165,7 +165,7 @@ impl MainScreen {
 		let hidden = screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6) == 0;
 		if hidden {
 			screen_mut(cx, id).blink = 0;
-			MainScreen::center_on(cx, id, x, y, 0, 0, 0);
+			MainScreen::center_on(cx, id, x, y, 0, 0);
 			game_prepare_screens(cx);
 		}
 		hidden
@@ -174,15 +174,7 @@ impl MainScreen {
 	/// The map centred on (x, y), but under a network game's city screen
 	/// unless `always`. A tile off the diagonal grid is taken for the one
 	/// beside it.
-	pub fn center_on(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: i32,
-		y: i32,
-		unread: i32,
-		force: i32,
-		always: u8,
-	) {
+	pub fn center_on(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, force: i32, always: u8) {
 		let city_form = cx.ui.city_form.id;
 		if Window::shown(cx, city_form) != 0 && is_multiplayer(cx.gs) && always == 0 {
 			return;
@@ -196,7 +188,6 @@ impl MainScreen {
 			id,
 			px - (right - left) / 2,
 			py - (bottom - top) / 2,
-			unread,
 			force as u8,
 		);
 	}
@@ -205,7 +196,7 @@ impl MainScreen {
 	/// (0x004df700, which stores them at 0x004df721 and 0x004df727), kept on
 	/// it but under the city screen; the tiles shown set and the map redrawn
 	/// where it moved, or with `force`. Its third argument is not read.
-	pub fn scroll_to(cx: &mut UiCx<'_>, id: WindowId, px: i32, py: i32, unused: i32, force: u8) {
+	pub fn scroll_to(cx: &mut UiCx<'_>, id: WindowId, px: i32, py: i32, force: u8) {
 		let tw = tile_width(cx.gs);
 		let th = tile_height(cx.gs);
 		let city_open = {
@@ -274,7 +265,7 @@ impl MainScreen {
 	}
 
 	/// The turn skipped of each of `player`'s units.
-	pub fn skip_units(cx: &mut UiCx<'_>, id: WindowId, player: i32) {
+	pub fn skip_units(cx: &mut UiCx<'_>, player: i32) {
 		for unit_id in 0..=cx.gs.unit_list.last {
 			if let Some(u) = find_unit(cx.gs, unit_id)
 				&& cx.gs.units[u].owner == player
@@ -286,7 +277,7 @@ impl MainScreen {
 
 	/// Whether a person plays `player` and its scenario's leader still
 	/// sits out this turn (biq::Leader::skip_first_turn).
-	pub fn player_sits_out(cx: &mut UiCx<'_>, id: WindowId, player: i32) -> u8 {
+	pub fn player_sits_out(cx: &mut UiCx<'_>, player: i32) -> u8 {
 		let race = cx.gs.players[player as usize].id;
 		if cx.gs.game.human_players & (1u32 << (race as u32 & 31)) == 0 {
 			return 0;
@@ -361,7 +352,7 @@ impl MainScreen {
 		}
 		let s = screen(cx, id);
 		if x != s.scroll_x || y != s.scroll_y {
-			MainScreen::scroll_to(cx, id, x, y, 1, 0);
+			MainScreen::scroll_to(cx, id, x, y, 0);
 		}
 	}
 

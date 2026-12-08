@@ -54,14 +54,7 @@ impl Form {
 		let debug = cx.ui.window_debug_outline;
 		if debug != 0 {
 			cx.with_surface(surface, |calls, s| {
-				s.outline(
-					calls.es(),
-					a.left as u32,
-					a.top as u32,
-					a.right as u32 - 1,
-					a.bottom as u32 - 1,
-					debug,
-				);
+				s.outline(calls.es(), debug);
 			});
 		}
 		0
@@ -85,11 +78,7 @@ impl Form {
 		if debug == 0 {
 			return 0;
 		}
-		let h = surface_height(cx, surface);
-		let w = surface_width(cx, surface);
-		cx.with_surface(surface, |calls, s| {
-			s.outline(calls.es(), 0, 0, w - 1, h - 1, debug)
-		})
+		cx.with_surface(surface, |calls, s| s.outline(calls.es(), debug))
 	}
 
 	/// The form made at `rect` (`Form::create`'s other arguments): 0x10

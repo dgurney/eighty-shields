@@ -150,7 +150,7 @@ impl Player {
 
 	/// Whether it may sign a right of passage with q: either knows a tech of
 	/// its flag, an embassy, none yet. The third argument is not read.
-	pub fn can_sign_passage(gs: &GameState, player: i32, q: i32, unread: i32) -> bool {
+	pub fn can_sign_passage(gs: &GameState, player: i32, q: i32) -> bool {
 		let p = &gs.players[at(player)];
 		either_knows(gs, player, q, TECH_PASSAGE)
 			&& p.embassy[at(q)] != 0
@@ -304,7 +304,7 @@ fn count_players(counts: impl Fn(i32) -> bool) -> i32 {
 /// Whether a deal's item lasts over turns: the kinds 0, 1, 2, 5 and 6, and
 /// gold (7) of sub-kind 0, a sum a turn (stdcall). The third argument is
 /// not read.
-pub fn item_lasts(kind: i32, sub_kind: i32, unread: i32) -> bool {
+pub fn item_lasts(kind: i32, sub_kind: i32) -> bool {
 	match kind {
 		0 | 1 | 2 | 5 | 6 => true,
 		7 => sub_kind == 0,

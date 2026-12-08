@@ -258,7 +258,7 @@ impl Player {
 		// The path goes into the game's temporary string, kept apart while the
 		// path's search has the context.
 		let mut path = cx.es.temp_str.clone();
-		Scenario::animation_path(cx, u, era, &mut path.chars, owner);
+		Scenario::animation_path(cx, u, era, &mut path.chars);
 		cx.es.temp_str = path;
 		let path = cx.es.temp_str.view().to_vec();
 		let unit_owner = cx.gs.units[u].owner;

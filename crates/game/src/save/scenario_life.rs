@@ -109,7 +109,7 @@ impl Scenario {
 	pub fn destroy_base(cx: &mut Cx<'_>) {
 		Scenario::set_up(cx);
 		remove_temp_files(cx.es);
-		cx.gs.scenario.rules.delete_with(0);
+		cx.gs.scenario.rules.delete_with();
 		cx.gs.scenario.game_setup.set_playable_civ_count(0);
 		cx.gs.scenario.io.vtable = vtable!(DATAIO_VTABLE);
 	}
@@ -136,7 +136,7 @@ impl Scenario {
 	/// member's, then the BIQ data's. The game's scenario is never freed.
 	pub fn delete_this(cx: &mut Cx<'_>, flags: u32) {
 		let _ = flags;
-		Map::scalar_deleting_destructor(cx, 0);
+		Map::scalar_deleting_destructor(cx);
 		Scenario::destroy_base(cx);
 	}
 

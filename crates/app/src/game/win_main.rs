@@ -226,13 +226,13 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 				civ3_engine::feedback::feedback_initialize(cx.es, instance, window);
 			}
 			Graphsy::start(cx);
-			let screen = UiRect {
+			let _screen = UiRect {
 				left: 0,
 				top: 0,
 				right: w,
 				bottom: h,
 			};
-			unit_art::set_up(cx.es, &screen);
+			unit_art::set_up(cx.es);
 			save_version_reset(cx.gs);
 			Scenario::run(&mut cx.rules(), w, h, quick_start);
 			civ3_engine::feedback::feedback_shutdown();

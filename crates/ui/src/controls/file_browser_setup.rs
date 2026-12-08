@@ -261,7 +261,7 @@ impl FileBrowser {
 	}
 
 	/// OK (0x0062ac80): the file accepted.
-	pub fn ok_pressed(cx: &mut UiCx<'_>, window: WindowId, unused: u32) {
+	pub fn ok_pressed(cx: &mut UiCx<'_>, window: WindowId) {
 		FileBrowser::accept(cx, window);
 	}
 
@@ -277,7 +277,6 @@ impl FileBrowser {
 	pub fn open(
 		cx: &mut UiCx<'_>,
 		window: WindowId,
-		unused: u32,
 		parent: Option<WindowId>,
 		settings: Option<&FileBrowserSettings>,
 		flags: u32,
@@ -458,7 +457,7 @@ pub fn file_browser_up_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
 	destroy_icon(cx, Icon::Up)
 }
 
-/// row_icon(form, kind, _, x, y, height) (0x0062ac90): the list box's row
+/// row_icon(form, kind, x, y, height) (0x0062ac90): the list box's row
 /// callback, while a list box draws a row: the icon of a folder (0), a file
 /// (1) or the folder above (2) into the form's surface, a quarter of the
 /// folder icon's width into the row and centred in the row's height by its
@@ -467,7 +466,6 @@ pub fn file_browser_row_icon(
 	cx: &mut UiCx<'_>,
 	form: Option<WindowId>,
 	kind: i32,
-	row: i32,
 	x: i32,
 	y: i32,
 	height: i32,
@@ -501,13 +499,12 @@ pub fn file_window_row_icon(
 	cx: &mut UiCx<'_>,
 	form: Option<WindowId>,
 	kind: i32,
-	row: i32,
 	x: i32,
 	y: i32,
 	height: i32,
 ) {
 	if cx.ui.list_box_drawing.is_some() && cx.ui.file_window_open.is_some() {
-		file_browser_row_icon(cx, form, kind, row, x, y, height);
+		file_browser_row_icon(cx, form, kind, x, y, height);
 	}
 }
 

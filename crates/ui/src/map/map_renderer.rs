@@ -1832,7 +1832,7 @@ pub fn draw_city_image(
 	}
 	let (h, w) = (tile_height(cx.gs) / 2, tile_width(cx.gs) / 2);
 	let scale = scale(cx.gs) as i32;
-	draw_framed(cx, city, surface, px + w, py + h, 0, 1, 1, scale);
+	draw_framed(cx, city, surface, px + w, py + h, 1, 1, scale);
 }
 
 /// Slots 26, 31 and 32: the colony, fortress and barricade of the
@@ -2281,15 +2281,8 @@ pub fn draw_landmark_terrain(
 /// the yields' layer (0x005f5f80): desert's, flood plains', grassland's,
 /// with its shield, plains' and tundra's, where the map shows them
 /// (Game::yields_shown); with the shield's slot drawing desert's where it
-/// does not. `landmark` is whether the tile is one, which they do not read.
-pub fn yields_desert(
-	cx: &mut UiCx<'_>,
-	picture: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-	landmark: i32,
-) {
+/// does not.
+pub fn yields_desert(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
 	if yields_shown(cx.gs) {
 		draw(cx, S::DesertYields, picture, surface, px, py);
 	}
@@ -2307,14 +2300,7 @@ pub fn draw_yields_flood_plain(
 	}
 }
 
-pub fn yields_grassland(
-	cx: &mut UiCx<'_>,
-	picture: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-	landmark: i32,
-) {
+pub fn yields_grassland(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
 	if yields_shown(cx.gs) {
 		draw(cx, S::GrasslandYields, picture, surface, px, py);
 	}
@@ -2326,7 +2312,6 @@ pub fn yields_shield_grassland(
 	surface: SurfaceAt,
 	px: i32,
 	py: i32,
-	landmark: i32,
 ) {
 	let sprites = if yields_shown(cx.gs) {
 		S::ShieldGrasslandYields
@@ -2336,14 +2321,7 @@ pub fn yields_shield_grassland(
 	draw(cx, sprites, picture, surface, px, py);
 }
 
-pub fn yields_plains(
-	cx: &mut UiCx<'_>,
-	picture: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-	landmark: i32,
-) {
+pub fn yields_plains(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, px: i32, py: i32) {
 	if yields_shown(cx.gs) {
 		draw(cx, S::PlainsYields, picture, surface, px, py);
 	}
@@ -2934,16 +2912,15 @@ pub fn draw_yields(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i3
 	let t = tile_xy(gs, x, y);
 	// One of three pictures of the terrain's, by a generator of its own; with
 	// whether the tile is a landmark, but tundra's and flood plains'.
-	let landmark = t.is_landmark() as i32;
 	let (terrain, shield) = (t.terrain_type(), t.has_feature_16() != 0);
 	let picture = rng.draw(3) & 0xffff;
 	match terrain {
-		Tile::DESERT => yields_desert(cx, picture, surface, px, py, landmark),
-		Tile::PLAINS => yields_plains(cx, picture, surface, px, py, landmark),
+		Tile::DESERT => yields_desert(cx, picture, surface, px, py),
+		Tile::PLAINS => yields_plains(cx, picture, surface, px, py),
 		Tile::GRASSLAND if shield => {
-			yields_shield_grassland(cx, picture, surface, px, py, landmark);
+			yields_shield_grassland(cx, picture, surface, px, py);
 		}
-		Tile::GRASSLAND => yields_grassland(cx, picture, surface, px, py, landmark),
+		Tile::GRASSLAND => yields_grassland(cx, picture, surface, px, py),
 		Tile::TUNDRA => draw_yields_tundra(cx, picture, surface, px, py),
 		Tile::FLOOD_PLAIN => draw_yields_flood_plain(cx, picture, surface, px, py),
 		_ => {}

@@ -389,15 +389,15 @@ impl Unit {
 				if let Some(v) = find_unit(cx.gs, id)
 					&& goes_first(cx.gs, v, unit)
 				{
-					if Unit::step_toward(cx, v, direction, fast, 0, false) != 0 {
+					if Unit::step_toward(cx, v, direction, fast, false) != 0 {
 						return 1;
 					}
-					return Unit::step_toward(cx, unit, direction, fast, 0, false);
+					return Unit::step_toward(cx, unit, direction, fast, false);
 				}
 				id = cx.gs.units[unit].next_escorter(&mut cursor, false);
 			}
 		}
-		Unit::step_toward(cx, unit, direction, fast, 0, false)
+		Unit::step_toward(cx, unit, direction, fast, false)
 	}
 
 	/// The city's teleport is asked of the unit, not of the escorter.
@@ -993,7 +993,6 @@ impl Unit {
 		unit: UnitRef,
 		direction: i32,
 		fast: bool,
-		unused: u32,
 		no_ask: bool,
 	) -> i32 {
 		let (mut dx, mut dy) = (0, 0);
@@ -1312,7 +1311,7 @@ impl Unit {
 			let worn = cx.gs.units[telepad].damage + 1;
 			cx.gs.units[telepad].damage = worn.max(0);
 		} else if let Some(to_city) = to_city {
-			City::count_teleport(cx.gs, to_city, Some(unit));
+			City::count_teleport(cx.gs, to_city);
 		}
 		0
 	}

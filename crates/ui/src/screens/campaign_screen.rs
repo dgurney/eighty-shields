@@ -41,7 +41,6 @@ use source_literals::*;
 /// The labels of #CAMPAIGN_RECORD (campaign_labels, lines of 0x104): the
 /// title, the table's heads (the scenario, the score, the civilization and
 /// the difficulty) and an unplayed campaign's score.
-const LABEL_SIZE: u32 = 0x104;
 const TITLE_LABEL: usize = 0;
 const SCENARIO_LABEL: usize = 3;
 const SCORE_LABEL: usize = 6;
@@ -226,7 +225,7 @@ impl CampaignScreen {
 		screen_mut(cx, id).show_next = show_next;
 		CampaignRecord::read_file(&mut cx.rules());
 		let (width, height) = (screen_width(cx), screen_height(cx));
-		surface.init(cx, width as u32, height as u32, 0, 1, 0, 0);
+		surface.init(cx, width as u32, height as u32, 0, 1, 0);
 		let path = Art::resolve(cx, STR_CAMPAIGN_BACKGROUND);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
 		// The background's sprite of the whole picture, by its image's size
@@ -370,7 +369,7 @@ impl CampaignScreen {
 			right: 0x309,
 			bottom: 0x34,
 		};
-		text_spread(cx.es.temp_str.data_mut(), LABEL_SIZE, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let text = temp(cx);
 		Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
 		CampaignScreen::draw_table(cx, id);

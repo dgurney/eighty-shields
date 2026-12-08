@@ -20,16 +20,16 @@ use crate::state::EngineState;
 pub struct FontHolders<'a>(pub &'a mut civ3_base::Arena<DrawingFont>);
 
 impl Holders for FontHolders<'_> {
-	fn engine_surface(&mut self, id: EngineSurfaceId) -> Option<&mut dyn EngineSurface> {
+	fn engine_surface(&mut self, _id: EngineSurfaceId) -> Option<&mut dyn EngineSurface> {
 		None
 	}
-	fn palette_holder(&mut self, id: PaletteHolderId) -> Option<&mut dyn PaletteHolder> {
+	fn palette_holder(&mut self, _id: PaletteHolderId) -> Option<&mut dyn PaletteHolder> {
 		None
 	}
 	fn font_holder(&mut self, id: FontHolderId) -> Option<&mut Option<FontRef>> {
 		self.0.get_mut(id.cast()).map(|font| &mut font.jgl_font)
 	}
-	fn sprite_holder(&mut self, id: SpriteHolderId) -> Option<&mut Option<SpriteRef>> {
+	fn sprite_holder(&mut self, _id: SpriteHolderId) -> Option<&mut Option<SpriteRef>> {
 		None
 	}
 }
@@ -263,7 +263,7 @@ impl DrawingFontTable {
 
 	/// Its deleting destructor (slot 0): its fonts released (the table's
 	/// place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self, es: &mut EngineState, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self, es: &mut EngineState) {
 		self.destruct(es);
 	}
 

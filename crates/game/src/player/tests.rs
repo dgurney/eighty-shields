@@ -529,7 +529,7 @@ fn builds(gs: &mut GameState) -> u64 {
 			h = mix(h, Player::food_cost_factor(gs, p, full));
 		}
 		for b in 0..B {
-			h = mix(h, i32::from(Player::improvement_is_plain(gs, p, b)));
+			h = mix(h, i32::from(Player::improvement_is_plain(gs, b)));
 			h = mix(h, Player::improvement_cost(gs, p, b, false));
 			h = mix(h, Player::improvement_cost(gs, p, b, true));
 			h = mix(h, i32::from(Player::can_build_improvement(gs, p, b, false)));
@@ -537,9 +537,9 @@ fn builds(gs: &mut GameState) -> u64 {
 		}
 		for t in 0..U {
 			h = mix(h, Player::unit_cost(gs, p, t, p & 1 != 0));
-			h = mix(h, Player::may_build_unit_type(gs, p, t, 0));
-			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, 0, false)));
-			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, 0, true)));
+			h = mix(h, Player::may_build_unit_type(gs, p, t));
+			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, false)));
+			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, true)));
 		}
 	}
 	h
@@ -611,7 +611,7 @@ fn choices(gs: &mut GameState) -> u64 {
 			}
 		}
 		for o in 0..NP {
-			h = mix(h, Player::ai_sabotage_target(gs, p, o));
+			h = mix(h, Player::ai_sabotage_target(gs, o));
 			if o != p {
 				h = mix(h, Player::ai_propaganda_target(gs, p, o));
 			}

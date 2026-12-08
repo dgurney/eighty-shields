@@ -636,7 +636,7 @@ impl TechTree {
 				*ch -= 0x20;
 			}
 		}
-		text_spread(text.data_mut(), 0x104, 0x20, 2);
+		text_spread(text.data_mut(), 0x20, 2);
 		let mut heading = UiRect {
 			left: 0xf7,
 			top: 0x15,
@@ -1186,7 +1186,7 @@ impl TechTree {
 					if scenario::unit_type(cx.gs, u).base_type != -1 {
 						continue;
 					}
-					if Player::may_build_unit_type(cx.gs, shown_player as i32, u, 0) != 0
+					if Player::may_build_unit_type(cx.gs, shown_player as i32, u) != 0
 						&& scenario::unit_type(cx.gs, u).required_tech == t
 					{
 						n += 1;
@@ -1343,7 +1343,7 @@ impl TechTree {
 				continue;
 			}
 			let shown_player = shown(cx, id);
-			if Player::may_build_unit_type(cx.gs, shown_player, u, 0) as u8 == 0 {
+			if Player::may_build_unit_type(cx.gs, shown_player, u) as u8 == 0 {
 				continue;
 			}
 			let unit_type = scenario::unit_type(cx.gs, u);

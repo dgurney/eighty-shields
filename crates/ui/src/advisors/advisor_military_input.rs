@@ -66,7 +66,7 @@ fn close_advisors(cx: &mut UiCx<'_>) {
 fn center_on(cx: &mut UiCx<'_>, unit: UnitRef) {
 	let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 	let main = cx.ui.main_screen.id;
-	MainScreen::center_on(cx, main, x, y, 0, 0, 0);
+	MainScreen::center_on(cx, main, x, y, 0, 0);
 }
 
 fn hide_list_bars(cx: &mut UiCx<'_>, id: WindowId) {

@@ -336,7 +336,7 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 		}
 	}
 	let screen = cx.ui.main_screen.id;
-	Form::present_window(cx, screen, 0);
+	Form::present_window(cx, screen);
 	unused.destruct(cx);
 	// What the reader's release returns as its destructor ends it.
 	reader.destruct();

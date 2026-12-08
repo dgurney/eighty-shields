@@ -623,7 +623,7 @@ impl ScrollBar {
 	}
 
 	/// The pointer has left it.
-	pub fn leave(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn leave(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.part_mut::<ScrollBar>(id).pointer_entered = 0;
 	}
 
@@ -659,7 +659,7 @@ impl ScrollBar {
 	}
 
 	/// The release: refreshed, the sound stopped and the input let go.
-	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
+	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId) {
 		refresh(cx, id);
 		if feedback_on(cx.es) != 0 {
 			feedback_stop(STR_MOUSESCROLL.value);
@@ -674,7 +674,7 @@ impl ScrollBar {
 	}
 
 	/// The end of a drag or a repeat: the parent told of the value.
-	pub fn drop(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
+	pub fn drop(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.scroll_bar_keyed = 0;
 		cx.ui.ui_defaults.handling = parent_of(cx, id);
 		tell(cx, id, false);
@@ -685,7 +685,7 @@ impl ScrollBar {
 	/// A key (unused, key): Home and End to the ends, and up and down Page
 	/// Up and Page Down by a page; 1 if it moved, 0 for another key or an
 	/// end already.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: u32) -> u32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		const PAGE_UP: u32 = 0x21;
 		const PAGE_DOWN: u32 = 0x22;
 		const END: u32 = 0x23;

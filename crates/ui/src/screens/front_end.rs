@@ -171,7 +171,7 @@ fn prefs_text(cx: &UiCx<'_>) -> Vec<u8> {
 fn make_hit_map(cx: &mut UiCx<'_>, hit_map: civ3_engine::pcx::SurfaceRef) {
 	let (w, h) = screen_size(cx);
 	cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
-		s.init(calls, w as u32, h as u32, 8, 1, 0, 0);
+		s.init(calls, w as u32, h as u32, 8, 1, 0);
 		s.fill(SurfaceOwner::es(calls), 0, 0, w as u32, h as u32, 0xff);
 	});
 }
@@ -225,7 +225,7 @@ impl WorldSetup {
 	fn load_art_on(cx: &mut UiCx<'_>, id: WindowId, new_game: u8, surface: &mut Surface) {
 		let mut digits = FixedString::<12>::new();
 		let (screen_w, screen_h) = screen_size(cx);
-		surface.init(cx, screen_w as u32, screen_h as u32, 0, 1, 0, 0);
+		surface.init(cx, screen_w as u32, screen_h as u32, 0, 1, 0);
 		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
 			let path = Art::resolve(cx, name);
 			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
@@ -689,7 +689,7 @@ impl PlayerSetup {
 
 	fn load_art_on(cx: &mut UiCx<'_>, id: WindowId, new_game: u8, surface: &mut Surface) {
 		let (screen_w, screen_h) = screen_size(cx);
-		surface.init(cx, screen_w as u32, screen_h as u32, 0, 1, 0, 0);
+		surface.init(cx, screen_w as u32, screen_h as u32, 0, 1, 0);
 		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
 			let path = Art::resolve(cx, name);
 			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
@@ -815,7 +815,7 @@ impl PlayerSetup {
 		cx.gs.game.flags |= 0x3ffff;
 		let leader_surface = PlayerSetup::player_setup(cx, id).leader_surface.0;
 		cx.with_surface(SurfaceAt::Engine(leader_surface), |calls, s| {
-			s.init(calls, 0xc8, 0xf0, 0, 1, 0, 0)
+			s.init(calls, 0xc8, 0xf0, 0, 1, 0)
 		});
 		PlayerSetup::list_civs(cx, id, new_game);
 		// Its Continue and Back buttons, their tooltips through temp_str.
@@ -1457,7 +1457,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 			Network::host_end(cx.ui, cx.gs, cx.es);
 		};
 		let session = cx.ui.mp_session.id;
-		let clear_player_records = |cx: &mut UiCx<'_>| MpSession::clear_player_records(cx, session);
+		let clear_player_records = |cx: &mut UiCx<'_>| MpSession::clear_player_records(cx);
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		let message = |cx: &mut UiCx<'_>, r: i32| {
@@ -1562,8 +1562,8 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						.expect("the title has the graphics object");
 					let device = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
 					sound_open_device(cx.es, device, 2);
-					let mut system = cx.gs.sound_system;
-					crate::game::audio_policy::sound_set_up(cx, &mut system);
+					let system = cx.gs.sound_system;
+					crate::game::audio_policy::sound_set_up(cx);
 					cx.gs.sound_system = system;
 					cx.ui.sound_opened = 1;
 				}
@@ -1643,8 +1643,8 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						clear_player_records(cx);
 					} else if r == 1 {
 						bl = false;
-						let quick = prefs_int(cx, STR_MP_QUICK, 0);
-						mp_setup_screen(cx, 0, quick);
+						prefs_int(cx, STR_MP_QUICK, 0);
+						mp_setup_screen(cx);
 					} else if (2..=5).contains(&r) {
 						mp_end(cx);
 						clear_player_records(cx);
@@ -1702,8 +1702,8 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						break 'network;
 					}
 				} else if bl {
-					let quick = prefs_int(cx, STR_MP_QUICK, 0);
-					mp_setup_screen(cx, 0, quick);
+					prefs_int(cx, STR_MP_QUICK, 0);
+					mp_setup_screen(cx);
 					again = false;
 					break 'network;
 				}

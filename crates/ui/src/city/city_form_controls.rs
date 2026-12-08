@@ -236,7 +236,7 @@ impl CityProductionButton {
 			return;
 		};
 		Button::paint(cx, id);
-		CityForm::print_production(cx, screen, &mut lines, 0x100);
+		CityForm::print_production(cx, screen, &mut lines);
 		let (r#type, order) = {
 			let o = &cx.gs.cities[city].order;
 			(o.r#type, o.id)

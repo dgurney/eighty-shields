@@ -141,7 +141,7 @@ impl Player {
 		let mut best_type = -1;
 		for t in 0..gs.scenario.unit_type_count {
 			if scenario::unit_type(gs, t).unit_class != UnitType::LAND
-				|| !Player::can_build_unit(gs, player, t, 0, false)
+				|| !Player::can_build_unit(gs, player, t, false)
 			{
 				continue;
 			}
@@ -252,7 +252,7 @@ impl Player {
 	/// The target's city with the most stored shields toward its order, 16
 	/// times for a spaceship part and 4 times for a wonder; -1 for none
 	/// above none.
-	pub fn ai_sabotage_target(gs: &GameState, player: i32, target: i32) -> i32 {
+	pub fn ai_sabotage_target(gs: &GameState, target: i32) -> i32 {
 		let mut best = 0;
 		let mut found: Option<CityRef> = None;
 		for i in 0..=gs.city_list.last {

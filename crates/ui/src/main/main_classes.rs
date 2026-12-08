@@ -328,14 +328,21 @@ impl MapRendererSlots for MapRenderer {
 	) {
 		map_renderer::mountains_picture(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
 	}
-	fn draw_yields_desert(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: u32) {
-		map_renderer::yields_desert(cx, a0, a1, a2, a3, a4 as i32);
+	fn draw_yields_desert(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, _a4: u32) {
+		map_renderer::yields_desert(cx, a0, a1, a2, a3);
 	}
-	fn draw_yields_plains(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: u32) {
-		map_renderer::yields_plains(cx, a0, a1, a2, a3, a4 as i32);
+	fn draw_yields_plains(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, _a4: u32) {
+		map_renderer::yields_plains(cx, a0, a1, a2, a3);
 	}
-	fn draw_yields_grassland(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: u32) {
-		map_renderer::yields_grassland(cx, a0, a1, a2, a3, a4 as i32);
+	fn draw_yields_grassland(
+		cx: &mut UiCx<'_>,
+		a0: i32,
+		a1: SurfaceAt,
+		a2: i32,
+		a3: i32,
+		_a4: u32,
+	) {
+		map_renderer::yields_grassland(cx, a0, a1, a2, a3);
 	}
 	fn draw_yields_shield_grassland(
 		cx: &mut UiCx<'_>,
@@ -343,8 +350,8 @@ impl MapRendererSlots for MapRenderer {
 		a1: SurfaceAt,
 		a2: i32,
 		a3: i32,
-		a4: u32,
+		_a4: u32,
 	) {
-		map_renderer::yields_shield_grassland(cx, a0, a1, a2, a3, a4 as i32);
+		map_renderer::yields_shield_grassland(cx, a0, a1, a2, a3);
 	}
 }

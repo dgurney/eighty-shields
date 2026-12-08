@@ -310,7 +310,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	});
 	step(cx, "send_player", &|cx| {
 		let session = cx.ui.windows.make::<MpSession>(cx.es).id;
-		MpSession::send_player(cx, session, 1, 0);
+		MpSession::send_player(cx, 1);
 		cx.ui.windows.free(cx.es, session);
 	});
 	step(cx, "send_rules_file", &|cx| {

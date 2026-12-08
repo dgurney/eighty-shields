@@ -80,7 +80,7 @@ fn file_size(record: &mut CampaignRecord) -> u32 {
 /// The record read from its file through `mapped`, or the file made where
 /// it cannot be opened.
 fn read_or_create(cx: &mut Cx<'_>, mapped: &mut MappedFile) {
-	match mapped.open(&mut cx.es.search_paths, record_file(), 1) {
+	match mapped.open(&mut cx.es.search_paths, record_file()) {
 		None => {
 			CampaignRecord::create(cx);
 		}
@@ -97,7 +97,7 @@ fn read_or_create(cx: &mut Cx<'_>, mapped: &mut MappedFile) {
 fn write_file(gs: &mut GameState) {
 	let mut mapped = MappedFile::new();
 	let size = file_size(&mut gs.campaign_record);
-	if let Some(view) = mapped.create(record_file(), size, 1) {
+	if let Some(view) = mapped.create(record_file(), size) {
 		gs.campaign_record.write(view);
 	}
 	mapped.close();
@@ -244,7 +244,7 @@ impl CampaignRecord {
 		record.unknown_1c = 0;
 		record.count = 0;
 		if mapped
-			.open(&mut cx.es.search_paths, record_file(), 1)
+			.open(&mut cx.es.search_paths, record_file())
 			.is_some()
 		{
 			mapped.close();

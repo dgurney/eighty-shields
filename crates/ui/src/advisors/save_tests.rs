@@ -233,7 +233,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected) {
 	let minimap = cx.es.surfaces.insert(Surface::default());
 	cx.engine(|calls, _| {
 		let mut s = Surface::new(calls);
-		s.init(calls, 97, 61, 16, 1, 0, 0);
+		s.init(calls, 97, 61, 16, 1, 0);
 		civ3_engine::pcx::SurfaceOwner::es(calls).surfaces[minimap] = s;
 	});
 	minimap_draw(cx, SurfaceAt::Engine(minimap), 97, 61);
@@ -312,7 +312,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected) {
 	// the scenario's load reads it, on its surface of the screen's size.
 	AdvisorsForm::construct(cx, advisors);
 	cx.with_surface(SurfaceAt::Form(advisors), |calls, s| {
-		assert_eq!(s.init(calls, 0x400, 0x300, 16, 1, 0, 0), 0);
+		assert_eq!(s.init(calls, 0x400, 0x300, 16, 1, 0), 0);
 	});
 	AdvisorsForm::load(cx, advisors);
 	cx.ui.windows.part_mut::<TechTree>(tree).era = 2;

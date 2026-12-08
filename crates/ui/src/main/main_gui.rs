@@ -336,7 +336,7 @@ impl MainGui {
 				let mut rect = as_rect(&gui(cx, id).navigator_rect);
 				MapView::toggle_navigator(cx, id);
 				MapView::draw(cx, id, SurfaceAt::Form(id), &mut rect, 1);
-				Form::redraw_rect(cx, id, Some(&mut rect), 0);
+				Form::redraw_rect(cx, id, Some(&mut rect));
 				let g = gui(cx, id);
 				let first = g.navigator.shown == Some(g.navigator.territory.0);
 				let b = g.map_button.id;
@@ -786,7 +786,7 @@ impl MainGui {
 					end_turn(cx, false);
 				} else {
 					let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
-					MainScreen::center_on(cx, screen, ux, uy, 0, 0, 0);
+					MainScreen::center_on(cx, screen, ux, uy, 0, 0);
 				}
 				return;
 			}
@@ -2905,7 +2905,7 @@ impl MainGui {
 	/// over its x argument, which its `ret` pops: nothing reads that slot
 	/// after (its one caller, Window::dispatch_right_up's pointer_event, is
 	/// hand-written), so the rewrite stops here.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId) {
 		gui_mut(cx, id).unknown_587 = 0;
 		quiet(cx, id);
 	}

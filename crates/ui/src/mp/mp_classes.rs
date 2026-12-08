@@ -43,8 +43,8 @@ impl GamespyConnecting {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		GamespyConnecting::on_key(cx, id, a0 as i32, a1) as u32
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+		GamespyConnecting::on_key(cx, id, a1) as u32
 	}
 }
 
@@ -53,23 +53,23 @@ impl GamespyConnecting {
 // bar's tracking are the dropped room's.
 impl GamespyStaging {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn is_running_modal() -> u32 {
 		vtable_dropped_trap("gamespy_staging_vtable", 0x118, "gamespy_staging")
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
+	pub fn input_wheel() -> u32 {
 		vtable_dropped_trap("gamespy_staging_vtable", 0x64, "gamespy_staging")
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	pub fn invoke_button() -> u32 {
 		vtable_dropped_trap("gamespy_staging_vtable", 0xd4, "gamespy_staging")
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn mouse_move() {
 		vtable_dropped_trap("gamespy_staging_vtable", 0x6c, "gamespy_staging")
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	pub fn left_button_up() -> u32 {
 		vtable_dropped_trap("gamespy_staging_vtable", 0x74, "gamespy_staging")
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
@@ -77,15 +77,15 @@ impl GamespyStaging {
 		window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
 	}
 	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	pub fn scroll_moved() -> u32 {
 		vtable_dropped_trap("gamespy_staging_vtable", 0xe8, "gamespy_staging")
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+	pub fn key_down() -> u32 {
 		vtable_dropped_trap("gamespy_staging_vtable", 0x8c, "gamespy_staging")
 	}
 	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn paint() {
 		vtable_dropped_trap("gamespy_staging_vtable", 0x58, "gamespy_staging")
 	}
 }
@@ -94,8 +94,8 @@ impl GamespyStaging {
 // 0x00666cc8
 impl MpFilters {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		MpFilters::poll(cx, id) as u32
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+		MpFilters::poll(cx) as u32
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
 	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
@@ -112,8 +112,8 @@ impl MpFilters {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		MpFilters::on_key(cx, id, a0 as i32, a1) as u32
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+		MpFilters::on_key(cx, id, a1) as u32
 	}
 }
 
@@ -130,8 +130,8 @@ impl MpJoining {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		MpJoining::on_key(cx, id, a0 as i32, a1) as u32
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+		MpJoining::on_key(cx, id, a1) as u32
 	}
 }
 
@@ -175,8 +175,8 @@ impl MpLobby {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		MpLobby::on_key(cx, id, a0 as i32, a1) as u32
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+		MpLobby::on_key(cx, id, a1) as u32
 	}
 }
 
@@ -193,8 +193,8 @@ impl MpSession {
 		0
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
-		MpSession::mouse_leave(cx, id, a0, a1);
+	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId) {
+		MpSession::mouse_leave(cx, id);
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
 	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
@@ -220,8 +220,8 @@ impl MpSession {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		MpSession::on_key(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+		MpSession::on_key(cx, id, a1)
 	}
 	/// `void right_up(uint32_t, uint32_t)`.
 	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
@@ -242,7 +242,7 @@ impl MpWaiting {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		MpWaiting::on_key(cx, id, a0 as i32, a1) as u32
+	pub fn key_down() -> u32 {
+		MpWaiting::on_key() as u32
 	}
 }

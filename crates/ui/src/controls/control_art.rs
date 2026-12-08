@@ -59,7 +59,7 @@ fn cut(cx: &mut UiCx<'_>, art: &mut Art, sprite: SpriteRef, x: i32, y: i32, w: i
 fn centre(cx: &mut UiCx<'_>, art: &mut Art, into: SurfaceRef, x: i32, y: i32, w: i32, h: i32) {
 	cx.engine(|calls, _| {
 		calls.with_surface(into, |calls, s| {
-			s.init(calls, w as u32, h as u32, 0, 1, 0, 0);
+			s.init(calls, w as u32, h as u32, 0, 1, 0);
 		});
 	});
 	let target = std::mem::take(&mut cx.es.surfaces[into]);
@@ -128,7 +128,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 			let background = cx.ui.control_style_backgrounds[k];
 			cx.engine(|calls, _| {
 				calls.with_surface(background, |calls, s| {
-					s.init(calls, 0x20, 0x20, 8, 1, 0, 0);
+					s.init(calls, 0x20, 0x20, 8, 1, 0);
 				});
 			});
 			// The style's background's picture, a frame's.

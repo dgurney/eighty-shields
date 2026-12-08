@@ -3,7 +3,6 @@
 
 use civ3_base::literals::source as literals;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::regions::WindowId;
 use civ3_game::biq::unit_type::UnitType;
 use civ3_game::city::{City, CityRef};
 use civ3_game::fighter::Fighter;
@@ -128,7 +127,7 @@ pub fn receive_battle(cx: &mut UiCx<'_>, message: &BattleMessage) {
 	if Unit::can_move_to_adjacent_tile(&mut cx.rules(), u, direction, false) != 0 && !war {
 		return;
 	}
-	Unit::step_toward(&mut cx.rules(), u, direction, false, 0, false);
+	Unit::step_toward(&mut cx.rules(), u, direction, false, false);
 	if no_moves_left(cx, u) && cx.ui.net.mp_setup.game_type == 2 {
 		crate::net::senders::send_unit_moved(cx, u, 0);
 	}
@@ -193,7 +192,7 @@ pub fn receive_capture(cx: &mut UiCx<'_>, message: &CaptureMessage) {
 		}
 	}
 	if !captured {
-		Unit::step_toward(&mut cx.rules(), u, direction, false, 0, false);
+		Unit::step_toward(&mut cx.rules(), u, direction, false, false);
 		// The moves left cut to whole moves (thirds), each read of them
 		// asking the unit's most anew.
 		let left = |cx: &UiCx<'_>| {
@@ -251,8 +250,7 @@ pub fn receive_found_city(cx: &mut UiCx<'_>, message: &FoundCityMessage) {
 	);
 	civ3_game::trade_net::TradeNet::road_changed(&mut cx.rules(), x, y);
 	if i32::from(cx.gs.cities[city].owner) == cx.ui.screen_player() {
-		let screen = cx.ui.main_screen.id;
-		MainScreen::city_founded(cx, screen, city, false);
+		MainScreen::city_founded(cx, city, false);
 	}
 	if cx.ui.net.mp_setup.game_type == 2 {
 		let id = cx.gs.cities[city].id;
@@ -280,7 +278,6 @@ pub fn receive_air_action(cx: &mut UiCx<'_>, message: &AirActionMessage) {
 	if let Some(u) = u {
 		move_to(cx, u, message.from_x, message.from_y);
 		let (x, y) = (message.x, message.y);
-		let screen = cx.ui.main_screen.id;
 		match message.action {
 			AIRDROP => Unit::airdrop(&mut cx.rules(), u, x, y),
 			BOMBARD => Unit::bombard(&mut cx.rules(), u, x, y),
@@ -288,8 +285,8 @@ pub fn receive_air_action(cx: &mut UiCx<'_>, message: &AirActionMessage) {
 			RECON => Unit::air_recon(&mut cx.rules(), u, x, y),
 			REBASE => Unit::rebase(&mut cx.rules(), u, x, y),
 			PRECISION_STRIKE => Unit::precision_strike(&mut cx.rules(), u, x, y),
-			UNIT_ACTION_20 => MainScreen::unit_action(cx, screen, Some(u), x, y, 0x20),
-			UNIT_ACTION_21 => MainScreen::unit_action(cx, screen, Some(u), x, y, 0x21),
+			UNIT_ACTION_20 => MainScreen::unit_action(cx, Some(u), x, y, 0x20),
+			UNIT_ACTION_21 => MainScreen::unit_action(cx, Some(u), x, y, 0x21),
 			_ => {}
 		}
 	}
@@ -366,8 +363,6 @@ pub fn receive_intercepted(cx: &mut UiCx<'_>, message: &InterceptedMessage) {
 		&mut cx.rules(),
 		interceptor,
 		bomber,
-		message.x,
-		message.y,
 		message.interceptor_won != 0,
 	);
 }
@@ -428,7 +423,7 @@ pub fn receive_unit_experience(cx: &mut UiCx<'_>, message: &UnitExperienceMessag
 impl MainScreen {
 	/// (MainScreen::city_founded) The founding of the city told on the
 	/// map with the date, the City View zoomed to where `zoom`.
-	pub fn city_founded(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, zoom: bool) {
+	pub fn city_founded(cx: &mut UiCx<'_>, city: CityRef, zoom: bool) {
 		cx.es.temp_str.data_mut()[0] = 0;
 		civ3_game::dates::date_append_text(&mut cx.rules());
 		let name = cx.gs.cities[city].name.view().to_vec();
