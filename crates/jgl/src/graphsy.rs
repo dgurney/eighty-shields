@@ -274,13 +274,13 @@ pub fn clear_copy_data(jgl: &mut JglState) {
 /// The vtable stubs that are actually called: 0x1003be40, the surface's
 /// slots 0x88, 0x90, 0xa0 and 0xa4, which take four arguments and return
 /// 0x18.
-pub fn unimplemented_4(_a0: u32, _a1: u32, _a2: u32, _a3: u32) -> u32 {
+pub fn unimplemented_4() -> u32 {
 	0x18
 }
 
 /// 0x1003be50, the sprite's slot 0x24 and the surface's 0x30, which take
 /// one argument and leave eax as the caller had it.
-pub fn ignored_1(_a0: u32) {}
+pub fn ignored_1() {}
 
 /// Slot 0xb4, IsRGB565 (0x1003bf10), and slot 0x48, and the slots of the
 /// surface's and the library's base vtables that hold it: 0, as jgl.dll's
@@ -402,7 +402,6 @@ impl Graphsy {
 		graphsy: GraphsyRef,
 		title: &[u8],
 		screen: Option<EngineSurfaceId>,
-		_icon: u32,
 	) -> u32 {
 		{
 			let g = live(sink.jgl(), graphsy);
@@ -685,11 +684,7 @@ impl Graphsy {
 
 	/// Slot 0x7c's body (0x1003bff0): a new surface of `holder`; its second
 	/// argument nothing reads.
-	pub fn new_surface(
-		jgl: &mut JglState,
-		holder: Option<EngineSurfaceId>,
-		_flags: u32,
-	) -> Option<SurfaceRef> {
+	pub fn new_surface(jgl: &mut JglState, holder: Option<EngineSurfaceId>) -> Option<SurfaceRef> {
 		let surface = jgl.surfaces.insert(Surface::default());
 		Surface::construct(jgl, surface, holder);
 		Some(surface)
@@ -697,11 +692,7 @@ impl Graphsy {
 
 	/// Slot 0x80's body (0x1003c060): a new sprite of `holder`; its second
 	/// argument nothing reads.
-	pub fn new_sprite(
-		jgl: &mut JglState,
-		holder: Option<SpriteHolderId>,
-		_flags: u32,
-	) -> Option<SpriteRef> {
+	pub fn new_sprite(jgl: &mut JglState, holder: Option<SpriteHolderId>) -> Option<SpriteRef> {
 		let sprite = jgl.sprites.insert(Sprite::default());
 		Sprite::construct(jgl, sprite, holder);
 		Some(sprite)

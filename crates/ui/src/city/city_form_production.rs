@@ -273,15 +273,7 @@ impl CityForm {
 /// The production list's row's picture (0x0041c680, ListBox::row_draw,
 /// cdecl): the unit's icon in its owner's colours or the improvement's, at
 /// (x, y) on `form`.
-pub fn city_form_draw_production_row(
-	cx: &mut UiCx<'_>,
-	on: WindowId,
-	id: i32,
-	_row: i32,
-	x: i32,
-	y: i32,
-	_height: i32,
-) {
+pub fn city_form_draw_production_row(cx: &mut UiCx<'_>, on: WindowId, id: i32, x: i32, y: i32) {
 	// The palette's 0x40 colours that the unit's icon takes from its
 	// owner's colours, a local whose address the original passes on.
 	let mut colours = [0u8; 0x300];
@@ -319,8 +311,6 @@ pub fn city_form_draw_production_row(
 pub fn city_form_draw_production_text(
 	cx: &mut UiCx<'_>,
 	on: WindowId,
-	_id: i32,
-	_row: i32,
 	b: &mut UiRect,
 	text: Option<&[u8]>,
 ) -> u32 {

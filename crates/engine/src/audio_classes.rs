@@ -81,7 +81,7 @@ impl SoundStream {
 impl SoundWaveManager {
 	/// The wave device's DirectSound object, which the platform has none
 	/// of.
-	pub fn direct_sound(_es: &mut EngineState) -> u32 {
+	pub fn direct_sound() -> u32 {
 		0
 	}
 }

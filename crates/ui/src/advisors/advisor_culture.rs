@@ -4,7 +4,6 @@
 
 use civ3_base::crt::strings::compare_ignoring_case;
 use civ3_base::x86::ftol;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::regions::{RegionMap, UiRect, WindowId};
@@ -44,7 +43,6 @@ use civ3_engine::pcx::{Surface, SurfaceOwner};
 mod source_literals {
 	pub const STR_GCON_CULTURE: &[u8] = b"GCON_Culture";
 	civ3_base::string!(pub STR_MOUSEOVERRIGHT = b"mouseoverright");
-	pub const STR_MOUSEOVERLEFTRIGHT: &[u8] = b"mouseoverleft/right";
 }
 use source_literals::*;
 
@@ -105,12 +103,6 @@ fn set_city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 		);
 		Window::set_cursor_image(cx, id, Some(image), hot_x, hot_y);
 		advisor_mut(cx, id).cursor_set = 1;
-	}
-}
-
-fn sound_if_on(cx: &UiCx<'_>, name: &[u8]) {
-	if feedback_on(cx.es) != 0 {
-		feedback_play(name);
 	}
 }
 
@@ -986,12 +978,10 @@ impl CultureAdvisor {
 	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let (x, y) = (x as i32, y as i32);
 		let before = advisor(cx, id).advisor.mouse_away;
-		Advisor::word_box_move(cx, id, x, y);
+		Advisor::word_box_move(cx, x, y);
 		let hovered = if over_culture_help(x, y) {
 			set_city_cursor(cx, id);
-			if before != 8 {
-				sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
-			}
+			if before != 8 {}
 			8
 		} else {
 			let region = region_id_at(cx, id, x, y);
@@ -1001,9 +991,7 @@ impl CultureAdvisor {
 				&& advisor(cx, id).shown_buildings[(region - ROWS as i32) as usize] != -1
 			{
 				set_city_cursor(cx, id);
-				if region != advisor(cx, id).advisor.mouse_away {
-					sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
-				}
+				if region != advisor(cx, id).advisor.mouse_away {}
 			} else if advisor(cx, id).cursor_set != 0 {
 				Window::set_cursor(cx, id, 0x7f00);
 				advisor_mut(cx, id).cursor_set = 0;
@@ -1025,7 +1013,6 @@ impl CultureAdvisor {
 			}
 			advisor_mut(cx, id).sounded_row = row;
 			if slot(cx, id, row) != -1 {
-				sound_if_on(cx, STR_MOUSEOVERLEFTRIGHT);
 				sound(cx, 0xf);
 			}
 			refresh(cx, id);
@@ -1285,7 +1272,7 @@ impl CultureAdvisor {
 	}
 
 	/// `int32_t kind()`: the cultural advisor, 4.
-	pub fn kind(_cx: &mut UiCx<'_>, _id: WindowId) -> i32 {
+	pub fn kind() -> i32 {
 		4
 	}
 

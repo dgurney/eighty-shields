@@ -345,7 +345,6 @@ impl Surface {
 				x2 as i32,
 				y2 as i32,
 				colour as i32,
-				1,
 				as_holder(&mut global),
 			);
 		}

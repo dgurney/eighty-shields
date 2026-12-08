@@ -348,7 +348,6 @@ impl Run {
 					x1 as i32,
 					y1 as i32,
 					colour as i32,
-					1,
 					global,
 				);
 				r(result) + &self.surface_state(a[1])
@@ -440,12 +439,12 @@ impl Run {
 					+ &objects[1..]
 			}
 			"copy_effect" => {
-				let onto = Some(self.surfaces[a[2]]);
+				let _onto = Some(self.surfaces[a[2]]);
 				let s = self.surface(a[1]);
-				let result = s.copy_keyed(onto, 1, 2, 3)
-					+ s.copy_blended(None, 1, 2, 3)
-					+ s.copy_shaded(None, 0, 0, 0)
-					+ s.copy_filtered(None, 0, 0, 0);
+				let result = s.copy_keyed(1, 2, 3)
+					+ s.copy_blended(1, 2, 3)
+					+ s.copy_shaded(0, 0, 0)
+					+ s.copy_filtered(0, 0, 0);
 				r(result)
 			}
 			"sprite" => {

@@ -10,11 +10,10 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::Text;
-use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_TWO_TEXTS};
+use civ3_base::literals::source::STR_TWO_TEXTS;
 use civ3_base::x86::{divide_error, ftol};
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::{Flc, SpriteRef};
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
@@ -775,9 +774,6 @@ impl RankView {
 		if !in_close_box(cx, x, y) {
 			rank_mut(cx, id).hovered = -1;
 			return;
-		}
-		if rank(cx, id).hovered != RankView::CLOSE_BOX && feedback_on(cx.es) != 0 {
-			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
 		rank_mut(cx, id).hovered = RankView::CLOSE_BOX;
 	}

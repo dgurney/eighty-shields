@@ -143,21 +143,12 @@ impl GamespyConnecting {
 	/// `nick`: the popup set up, the peer's connect started
 	/// (gamespy_connecting_answer its callback), and the popup opened and
 	/// run unless the callback came already. Whether it connected.
-	pub fn run_screen(cx: &mut UiCx<'_>, id: WindowId, nick: &[u8]) -> u8 {
+	pub fn run_screen(cx: &mut UiCx<'_>, id: WindowId, _nick: &[u8]) -> u8 {
 		GamespyConnecting::setup(cx, id);
 		// The dropped SDK's connect never calls the nick's error callback
 		// (0x0053a580), so none is passed.
 		let peer = cx.ui.gamespy_peer;
-		gamespy::peer_connect(
-			cx,
-			peer,
-			nick,
-			0,
-			0,
-			Some(ConnectCallback::GamespyConnectingAnswer),
-			0,
-			0,
-		);
+		gamespy::peer_connect(cx, peer, Some(ConnectCallback::GamespyConnectingAnswer), 0);
 		if connecting(cx, id).answered == 0 {
 			window_open(cx, id, 0);
 			dispatch::run(cx, id, 0, None, None);
@@ -220,7 +211,7 @@ impl GamespyConnecting {
 			dispatch::refresh(cx, id);
 		}
 		let peer = cx.ui.gamespy_peer;
-		if peer != 0 && gamespy::peer_is_connected(cx, peer) != 0 {
+		if peer != 0 && gamespy::peer_is_connected() != 0 {
 			connecting(cx, id).connected = 1;
 			end(cx, id);
 		} else if connecting(cx, id).seconds >= GamespyConnecting::TIMEOUT {
@@ -258,7 +249,7 @@ pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, success: i32) {
 	}
 	let connecting_peer = cx.ui.gamespy_peer;
 	if connecting_peer != 0 {
-		gamespy::peer_is_connected(cx, connecting_peer);
+		gamespy::peer_is_connected();
 	}
 	let c = connecting(cx, id);
 	c.answered = 1;

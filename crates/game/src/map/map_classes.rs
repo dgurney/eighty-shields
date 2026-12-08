@@ -6,23 +6,17 @@
 use civ3_base::diagnostics::vtable_purecall_trap;
 
 use crate::map::{Map, Tile};
-use crate::state::GameState;
 
 impl Map {
 	/// The base's slot of the landmasses' clear, which the base never fills
 	/// in: a pure virtual call.
-	pub fn base_clear_continents(_gs: &mut GameState) {
+	pub fn base_clear_continents() {
 		vtable_purecall_trap("map_base_vtable", 0x1c, "_purecall")
 	}
 
 	/// The record of a tag's index, its index in its section to `out`, or for
 	/// -1 the section's count.
-	pub fn base_scenario_record(
-		_gs: &GameState,
-		_tag: u32,
-		_index: i32,
-		_out: Option<&mut Option<i32>>,
-	) -> u32 {
+	pub fn base_scenario_record() -> u32 {
 		vtable_purecall_trap("map_base_vtable", 0x8c, "_purecall")
 	}
 }

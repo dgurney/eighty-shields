@@ -54,7 +54,7 @@ impl AdvisorWords {
 	/// vtable: the destructor. The words are the interface state's member,
 	/// which nothing deletes, so the block's freeing of bit 0 has nothing
 	/// to free.
-	pub fn delete_with(cx: &mut UiCx<'_>, _free: bool) {
+	pub fn delete_with(cx: &mut UiCx<'_>) {
 		advisor_words_destroy(cx);
 	}
 }
@@ -103,7 +103,7 @@ impl CitizenArt {
 	/// Its scalar deleting destructor: the destructor. The art is the
 	/// interface state's member, which nothing deletes, so the block's
 	/// freeing of bit 0 has nothing to free.
-	pub fn delete_with(cx: &mut UiCx<'_>, _free: bool) {
+	pub fn delete_with(cx: &mut UiCx<'_>) {
 		CitizenArt::destruct(cx);
 	}
 }

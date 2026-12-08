@@ -281,7 +281,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	});
 	step(cx, "send_unit_moved", &|cx| send_unit_moved(cx, unit, 7));
 	step(cx, "send_unit", &|cx| send_unit(cx, unit, 7));
-	step(cx, "send_city", &|cx| send_city(cx, city_id, 0));
+	step(cx, "send_city", &|cx| send_city(cx, city_id));
 	step(cx, "send_step", &|cx| send_step(cx, 5));
 	step(cx, "send_deal", &|cx| {
 		let theirs: Vec<[i32; 3]> = (0..0x264)

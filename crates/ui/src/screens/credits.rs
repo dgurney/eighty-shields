@@ -720,7 +720,7 @@ impl Credits {
 
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c (0x004f8970):
 	/// Escape and Return end it. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		const ESCAPE: i32 = 0x1b;
 		const ENTER: i32 = 0xd;
 		if key == ESCAPE || key == ENTER {

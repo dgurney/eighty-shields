@@ -6,7 +6,6 @@
 use civ3_base::FixedString;
 use civ3_base::x86::bit;
 use civ3_engine::drawing::{DrawingFont, DrawingFontRef};
-use civ3_engine::feedback::{feedback_on, feedback_play, feedback_stop};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
@@ -65,7 +64,7 @@ mod source_literals {
 	civ3_base::string!(pub STR_MOUSESCROLL = b"mousescroll");
 }
 
-use civ3_base::literals::source::{STR_GCON_TREASURY, STR_MOUSEOVERLEFT, STR_NONE};
+use civ3_base::literals::source::{STR_GCON_TREASURY, STR_NONE};
 use source_literals::*;
 
 /// The window's slots: its rows.
@@ -148,18 +147,6 @@ fn citizen_at(cx: &UiCx<'_>, city: CityRef, index: i32) -> Option<CitizenRef> {
 		return None;
 	}
 	slots.get(index as u32 as usize).and_then(|slot| slot.item)
-}
-
-fn sound_if_on(cx: &UiCx<'_>, name: &[u8]) {
-	if feedback_on(cx.es) != 0 {
-		feedback_play(name);
-	}
-}
-
-fn stop_if_on(cx: &UiCx<'_>) {
-	if feedback_on(cx.es) != 0 {
-		feedback_stop(STR_MOUSESCROLL.get());
-	}
 }
 
 /// A column's header chosen: it sorts by it, or its order turns over if
@@ -439,7 +426,7 @@ impl DomesticAdvisor {
 
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: the arrows (and
 	/// the keypad's 8 and 2) move the list's top a row; 1 for them, else 0.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		let top = i32::from(advisor(cx, id).first_city);
 		if key == 0x26 || key == 0x68 {
 			if top > 0 {
@@ -611,7 +598,7 @@ impl DomesticAdvisor {
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
 	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let (x, y) = (x as i32, y as i32);
-		Advisor::word_box_move(cx, id, x, y);
+		Advisor::word_box_move(cx, x, y);
 		let mut hovered = DomesticAdvisor::column_tip(cx, id, x, y);
 		let (government_box, mobilize_box) = {
 			let a = advisor(cx, id);
@@ -626,31 +613,16 @@ impl DomesticAdvisor {
 		if over {
 			set_city_cursor(cx, id);
 			if advisor(cx, id).hovered_column != hovered {
-				let name = if hovered < 8 && advisor(cx, id).city_ids[0] != -1 {
+				let _name = if hovered < 8 && advisor(cx, id).city_ids[0] != -1 {
 					STR_MOUSEOVERLEFTRIGHT
 				} else {
 					STR_MOUSEOVERRIGHT.get()
 				};
-				sound_if_on(cx, name);
 			}
 		} else {
 			if advisor(cx, id).cursor_set != 0 {
 				Window::set_cursor(cx, id, 0x7f00);
 				advisor_mut(cx, id).cursor_set = 0;
-			}
-			if feedback_on(cx.es) != 0 {
-				let (science_track, luxury_track) = {
-					let a = advisor(cx, id);
-					(a.science_track, a.luxury_track)
-				};
-				if in_box(&science_track, x, y) {
-					hovered = 0xb;
-				} else if in_box(&luxury_track, x, y) {
-					hovered = 0xc;
-				}
-				if hovered != 8 && advisor(cx, id).hovered_column != hovered {
-					feedback_play(STR_MOUSEOVERLEFT.get());
-				}
 			}
 		}
 		advisor_mut(cx, id).hovered_column = hovered;
@@ -659,9 +631,7 @@ impl DomesticAdvisor {
 			if advisor(cx, id).hovered_panel == which {
 				return;
 			}
-			if which != 0 {
-				sound_if_on(cx, STR_MOUSEOVERLEFT.get());
-			}
+			if which != 0 {}
 			let advisor = advisor_mut(cx, id);
 			advisor.panel_highlighted = [u8::from(first), u8::from(second)];
 			refresh(cx, id);
@@ -711,12 +681,6 @@ impl DomesticAdvisor {
 				Window::show_tip(cx, id, Some(&tip), Some(&rect));
 			}
 			advisor_mut(cx, id).tip_citizen = index;
-			if feedback_on(cx.es) != 0 {
-				let citizen = citizen_at(cx, city, index);
-				if City::can_draft(cx.gs, city, citizen) {
-					feedback_play(STR_MOUSEOVERRIGHT.get());
-				}
-			}
 		}
 		// A slider dragged.
 		let owner = screen_player(cx);
@@ -748,7 +712,6 @@ impl DomesticAdvisor {
 				}
 			} else {
 				advisor_mut(cx, id).dragging[k] = 0;
-				stop_if_on(cx);
 			}
 		}
 		if !over {
@@ -764,7 +727,6 @@ impl DomesticAdvisor {
 				advisor_mut(cx, id).hovered_row = row;
 				if advisor(cx, id).sounded_row != row {
 					say_again(cx, id);
-					sound_if_on(cx, STR_MOUSEOVERLEFTRIGHT);
 					hover_refresh(cx, id);
 				}
 			} else {
@@ -782,24 +744,6 @@ impl DomesticAdvisor {
 			}
 		}
 		// The sound of the production's column.
-		if feedback_on(cx.es) != 0 {
-			let found = if x > 0x32a && x < 0x39d {
-				(0..ROWS as i32).find(|&row| {
-					let top = advisor(cx, id).order_boxes[row as usize].top;
-					city_at(cx, row_id(cx, id, row)).is_some() && top < y && top + 0x23 > y
-				})
-			} else {
-				None
-			};
-			match found {
-				None => advisor_mut(cx, id).hovered_order = -1,
-				Some(row) if advisor(cx, id).hovered_order != row => {
-					sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
-					advisor_mut(cx, id).hovered_order = row;
-				}
-				Some(_) => {}
-			}
-		}
 		let form = advisors(cx);
 		let tab = AdvisorsForm::hover_tabs(cx, form, x, y);
 		if !tab && !over {
@@ -867,19 +811,16 @@ impl DomesticAdvisor {
 		let science_box = advisor(cx, id).science_box;
 		if in_box(&science_box, x, y) {
 			advisor_mut(cx, id).dragging[0] = 1;
-			sound_if_on(cx, STR_MOUSESCROLL.get());
 		}
 		let luxury_box = advisor(cx, id).luxury_box;
 		if in_box(&luxury_box, x, y) {
 			advisor_mut(cx, id).dragging[1] = 1;
-			sound_if_on(cx, STR_MOUSESCROLL.get());
 		}
 	}
 
 	/// The left button let go: no slider dragged.
 	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId) {
 		clear_dragging(cx, id);
-		stop_if_on(cx);
 	}
 
 	/// Its scroll bar moved: the list's top.

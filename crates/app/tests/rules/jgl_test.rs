@@ -120,9 +120,9 @@ fn test_indexed_surface(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let src = test_surface(&mut h.es);
 	let dst = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, src, WIDTH, HEIGHT, 8, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, src, WIDTH, HEIGHT, 8) == 0;
 	h.require(ok, "Graphsy created the source DIB");
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, dst, WIDTH, HEIGHT, 8, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, dst, WIDTH, HEIGHT, 8) == 0;
 	h.require(ok, "Graphsy created the destination DIB");
 	let snapshot = |h: &mut Harness, function: &str, address: &str, name: &str| {
 		let r = Record::new().add("pixels", pixels(&h.es, dst));
@@ -135,7 +135,7 @@ fn test_indexed_surface(h: &mut Harness) {
 	};
 	let line = |h: &mut Harness, x0: i32, y0: i32, x1: i32, y1: i32, colour: i32| {
 		with_jgl(&mut h.es, |jgl, global| {
-			JglSurface::line(jgl, dst, x0, y0, x1, y1, colour, 1, global)
+			JglSurface::line(jgl, dst, x0, y0, x1, y1, colour, global)
 		})
 	};
 	let set_clip = |h: &mut Harness, clip: Option<Rect>| {
@@ -205,7 +205,7 @@ fn test_indexed_surface(h: &mut Harness) {
 
 	// The exe's copy-keyed slot 0x88 points to the four-argument stub
 	// (0x1003be40), which leaves the destination alone.
-	let copied = h.es.jgl_state.surfaces[src].copy_keyed(Some(dst), 0, 0, 5);
+	let copied = h.es.jgl_state.surfaces[src].copy_keyed(0, 0, 5);
 	let r = Record::new()
 		.add("status", copied)
 		.add("pixels", pixels(&h.es, dst));
@@ -267,7 +267,7 @@ fn test_sprite_copy_and_blit(h: &mut Harness) {
 	h.check_in("sprite_object_copy", "0x10009eb0", "replace_image", r);
 
 	let surface = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, WIDTH, HEIGHT, 8, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, WIDTH, HEIGHT, 8) == 0;
 	h.require(ok, "Graphsy created the indexed target DIB");
 	// The direct blit keeps index 0xfe and leaves 0xff transparent
 	// (0x10036210). A negative left edge also clips a column of each row.
@@ -329,7 +329,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	) == 0;
 	h.require(ok, "The mask has a coefficient per sprite pixel");
 	let surface = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, 8, 3, 16, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, 8, 3, 16) == 0;
 	h.require(ok, "Graphsy created the RGB555 target");
 	let first = h.es.jgl_state.surfaces[surface].pitch() as usize + 1;
 	let row = |h: &Harness, status: u32| {
@@ -432,7 +432,7 @@ fn test_rgb555_sprite(h: &mut Harness) {
 	h.check("rgb555_copied_prefix", r);
 
 	let surface = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, 2, 1, 16, 0) == 0;
+	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, 2, 1, 16) == 0;
 	h.require(ok, "Graphsy created the RGB555 target DIB");
 	with_jgl(&mut h.es, |jgl, global| {
 		JglSurface::fill(jgl, surface, None, 0, global)

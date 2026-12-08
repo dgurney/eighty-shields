@@ -6,7 +6,6 @@
 use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::STR_TWO_TEXTS;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::{RegionMap, UiRect, WindowId};
@@ -37,9 +36,7 @@ use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::main::main_gui::clear_colour;
 use crate::map::map_renderer::with_resource_sprite;
 use crate::scroll_bar::ScrollBar;
-use crate::source_literals::{
-	STR_FOUR_TEXTS, STR_GCON_TRADE, STR_MOUSEOVERDOUBLECLICK, STR_MOUSEOVERRIGHT,
-};
+use crate::source_literals::{STR_FOUR_TEXTS, STR_GCON_TRADE};
 use crate::state::UiCx;
 
 mod source_literals {
@@ -381,13 +378,6 @@ fn city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 	);
 	Window::set_cursor_image(cx, id, Some(sprite), x, y);
 	trade_mut(cx, id).cursor_set = 1;
-}
-
-/// The pointer's sound over an item.
-fn pointer_sound(cx: &UiCx<'_>) {
-	if feedback_on(cx.es) != 0 {
-		feedback_play(STR_MOUSEOVERRIGHT.get());
-	}
 }
 
 /// A deal list's items, each the three dwords of its node, in order.
@@ -905,7 +895,6 @@ impl TradeAdvisor {
 							)
 						});
 						city_cursor(cx, id);
-						pointer_sound(cx);
 					}
 					return true;
 				}
@@ -973,7 +962,6 @@ impl TradeAdvisor {
 										],
 									)
 								});
-								pointer_sound(cx);
 							}
 							city_cursor(cx, id);
 							return true;
@@ -1048,7 +1036,6 @@ impl TradeAdvisor {
 										],
 									)
 								});
-								pointer_sound(cx);
 							}
 							city_cursor(cx, id);
 							return true;
@@ -1122,7 +1109,6 @@ impl TradeAdvisor {
 			};
 			if trade(cx, id).hover[4] != top {
 				show_tip(cx, id, 4, top, x, y, |_| text);
-				pointer_sound(cx);
 			}
 			city_cursor(cx, id);
 			return true;
@@ -1144,9 +1130,6 @@ impl TradeAdvisor {
 		let over = if k == -1 { -1 } else { civ(cx, k) };
 		if over != trade(cx, id).hover[0] {
 			trade_mut(cx, id).hover[0] = over;
-			if over != -1 && feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERDOUBLECLICK);
-			}
 		}
 		if k != -1 && over > 0 && !routed(cx, over) {
 			// Why there is no route: a war, an embargo either way, or the two
@@ -1424,7 +1407,7 @@ impl TradeAdvisor {
 	/// rows forgotten where none says anything), the tabs lit; the tip hidden
 	/// and the arrow back where neither.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_move(cx, id, x, y);
+		Advisor::word_box_move(cx, x, y);
 		let said = explain(cx, id, x, y, 0);
 		if !said {
 			trade_mut(cx, id).hover = [-1; 7];

@@ -221,7 +221,7 @@ impl Citizen {
 
 impl CityBuildings {
 	/// Slot 0: the destructor; a city's buildings are freed with the city.
-	pub fn delete_this(&mut self, _free: bool) {
+	pub fn delete_this(&mut self) {
 		self.destruct();
 	}
 
@@ -242,7 +242,7 @@ fn population_place(city: CityRef) -> BlockBound {
 
 impl CityPopulation {
 	/// Slot 0: the DataIO's destructor; it is freed with its city.
-	pub fn delete_this(&mut self, _free: bool) {
+	pub fn delete_this(&mut self) {
 		destruct_dataio(&mut self.io);
 	}
 
@@ -366,7 +366,7 @@ pub fn game_destroy(gs: &mut GameState) {
 
 /// The line renderer's destructor on its global: its class's own, which
 /// writes nothing.
-pub fn opengl_renderer_destroy(_cx: &mut Cx<'_>) {}
+pub fn opengl_renderer_destroy() {}
 
 // ----------------------------------------------------------------- the game
 
@@ -392,11 +392,11 @@ impl Game {
 
 	/// The base's slot 0: the destructor; the game is a global, freed with
 	/// the process.
-	pub fn delete_this_base(&mut self, _free: bool) {
+	pub fn delete_this_base(&mut self) {
 		self.destruct_base();
 	}
 
-	pub fn delete_this(&mut self, _free: bool) {
+	pub fn delete_this(&mut self) {
 		self.destruct_base();
 	}
 }
@@ -454,7 +454,7 @@ impl TripleNode {
 
 impl Culture {
 	/// Slot 0: the DataIO's destructor; it is freed with its player.
-	pub fn delete_this(&mut self, _free: bool) {
+	pub fn delete_this(&mut self) {
 		destruct_dataio(&mut self.io);
 	}
 }
@@ -478,7 +478,7 @@ impl Espionage {
 
 	/// Slot 0, which its two kinds' vtables share: the DataIO's destructor;
 	/// it is freed with its player.
-	pub fn delete_this(&mut self, _free: bool) {
+	pub fn delete_this(&mut self) {
 		destruct_dataio(&mut self.io);
 	}
 
@@ -547,11 +547,11 @@ impl Player {
 
 	/// The base's slot 0: the destructor; a player is freed with the
 	/// players' array.
-	pub fn delete_this_base(&mut self, _free: bool) {
+	pub fn delete_this_base(&mut self) {
 		self.destruct_base();
 	}
 
-	pub fn delete_this(&mut self, _free: bool) {
+	pub fn delete_this(&mut self) {
 		self.destruct_base();
 	}
 

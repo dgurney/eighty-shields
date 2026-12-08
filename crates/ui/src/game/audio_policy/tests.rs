@@ -117,8 +117,8 @@ fn case(preferences: u32) -> String {
 	assert_eq!(Graphsy::set_mode(cx, graphics, 1024, 768, 16), 0);
 	cx.es.text_palette = Some(cx.es.static_palette);
 	cx.es.color_key = 0x8000_7c1f;
-	let window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
-	civ3_engine::audio::sound_open_device(cx.es, window, 2);
+	let _window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
+	civ3_engine::audio::sound_open_device(cx.es, 2);
 	Graphsy::start(cx);
 	cx.gs.scenario.screen_width = 1024;
 	cx.gs.scenario.screen_height = 768;

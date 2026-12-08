@@ -550,7 +550,7 @@ fn test_planting_spies(h: &mut Harness) {
 				h.gs.players[victim as usize].relations[actor_id as usize][SPIES_CAUGHT];
 			h.set_game_rng(state);
 			h.set_crt_rng(state);
-			let started = Espionage::start_planting(&mut h.cx(), actor, 1, victim_id, None);
+			let started = Espionage::start_planting(&mut h.cx(), actor, 1, victim_id);
 			let chance = h.gs.players[actor as usize].espionage_record(1).chance;
 			let rec = Record::new()
 				.add("actor", actor_id as u32)
@@ -609,7 +609,7 @@ fn test_sabotage_production(h: &mut Harness) {
 				"Greece can plant a spy in the rival's capital",
 			);
 			h.set_game_rng(0);
-			Espionage::start_planting(&mut h.cx(), actor, 1, victim, None);
+			Espionage::start_planting(&mut h.cx(), actor, 1, victim);
 		}
 		h.require(
 			Espionage::can_run(&h.gs, actor, 1, m, victim),
@@ -682,7 +682,7 @@ fn test_propaganda_outcomes(h: &mut Harness) {
 				"Greece can plant a spy in the rival's capital",
 			);
 			h.set_game_rng(0);
-			Espionage::start_planting(&mut h.cx(), GREECE, 1, RIVAL, None);
+			Espionage::start_planting(&mut h.cx(), GREECE, 1, RIVAL);
 		}
 		h.require(
 			Espionage::can_run(&h.gs, GREECE, 1, m, RIVAL),

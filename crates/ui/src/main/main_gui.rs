@@ -2932,10 +2932,6 @@ impl MainGui {
 			quiet(cx, id);
 			MainGui::click_map(cx, id, x, y);
 		}
-		let sound = || {
-			civ3_engine::feedback::feedback_play(literals::STR_MOUSEOVERLEFT.get());
-		};
-		let sounds = |cx: &UiCx<'_>| civ3_engine::feedback::feedback_on(cx.es) != 0;
 		{
 			let g = gui(cx, id);
 			let (left, top) = (
@@ -2945,9 +2941,6 @@ impl MainGui {
 			let on = x >= left && x <= left + 0x2f && y <= top + 0x1c && y >= top;
 			gui_mut(cx, id).end_turn_hover = i32::from(on);
 			if gui(cx, id).end_turn_hovered != gui(cx, id).end_turn_hover {
-				if on && sounds(cx) {
-					sound();
-				}
 				if gui(cx, id).open != 0 {
 					let (picture, alpha) = (
 						gui(cx, id).image(if on { 40 } else { 39 }),
@@ -2962,42 +2955,12 @@ impl MainGui {
 		}
 		if within(&gui(cx, id).players_toggle, x, y) {
 			if gui(cx, id).toggle_hovered == 0 {
-				if sounds(cx) {
-					sound();
-				}
 				gui_mut(cx, id).toggle_hovered = 1;
 				dispatch::refresh(cx, id);
 			}
 		} else if gui(cx, id).toggle_hovered != 0 {
 			gui_mut(cx, id).toggle_hovered = 0;
 			dispatch::refresh(cx, id);
-		}
-		if sounds(cx) {
-			if gui(cx, id).players_expanded == 0 {
-				if within(&gui(cx, id).players_marks[0], x, y) {
-					if gui(cx, id).mark_hovered == 0 {
-						gui_mut(cx, id).mark_hovered = 1;
-						sound();
-					}
-				} else {
-					gui_mut(cx, id).mark_hovered = 0;
-				}
-			} else {
-				let mut k = 0;
-				while k < 8 {
-					let player_id = cx.gs.players[(k + 1) as usize].id as u32;
-					if cx.gs.game.player_bits & (1u32 << (player_id & 0x1f)) != 0
-						&& within(&gui(cx, id).players_marks[k as usize], x, y)
-					{
-						break;
-					}
-					k += 1;
-				}
-				if k < 8 && gui(cx, id).mark_hovered == 0 {
-					sound();
-				}
-				gui_mut(cx, id).mark_hovered = u8::from(k < 8);
-			}
 		}
 		drop_hand_cursor(cx, id);
 	}

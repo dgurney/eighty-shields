@@ -826,7 +826,7 @@ impl PickerField {
 	/// Its slot 0xd4 (0x00621db0), its button's press: the button's state at
 	/// 0x614 cleared and drawn (slot 0x124), then its choices closed where
 	/// they are open, else opened (the picker's slot 0). 0 without a picker.
-	pub fn toggle(cx: &mut UiCx<'_>, id: WindowId, _state: u32) -> u32 {
+	pub fn toggle(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let Some(picker) = cx.ui.windows.part::<PickerField>(id).picker else {
 			return 0;
 		};
@@ -1107,6 +1107,6 @@ mod tests {
 		// A field without a picker answers 0 to its press and button.
 		cx.ui.windows.part_mut::<PickerField>(field).picker = None;
 		assert_eq!(PickerField::press(&mut cx, field, 5, 5), 0);
-		assert_eq!(PickerField::toggle(&mut cx, field, 0), 0);
+		assert_eq!(PickerField::toggle(&mut cx, field), 0);
 	}
 }

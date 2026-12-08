@@ -1604,7 +1604,7 @@ fn test_start_embassy(h: &mut Harness) {
 	h.set_game_rng(0x2468_ace0);
 	h.set_crt_rng(0x2468_ace0);
 	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
-	let started = Espionage::start_embassy(&mut h.cx(), me, 0, me, None);
+	let started = Espionage::start_embassy(&mut h.cx(), me, 0, me);
 	let embassies: String = h.gs.players[me as usize].contact[1..]
 		.iter()
 		.map(|contact| format!("{contact},"))

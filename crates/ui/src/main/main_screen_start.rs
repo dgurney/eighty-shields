@@ -65,13 +65,13 @@ impl MainScreen {
 		pump_messages_idle(cx);
 		Form::clear(cx, id, 0x8000_0000);
 		if cx.es.jgl_state.graphsy_objects[graphics].switch_mode(0x280, 0x1e0) == 0 {
-			let device = SoundWaveManager::direct_sound(cx.es);
+			let device = SoundWaveManager::direct_sound();
 			movie.play(cx, path.view(), 0, 0x3c, device);
 			cx.es.jgl_state.graphsy_objects[graphics].restore_mode();
 		} else {
 			let height = cx.gs.scenario.screen_height;
 			let width = cx.gs.scenario.screen_width;
-			let device = SoundWaveManager::direct_sound(cx.es);
+			let device = SoundWaveManager::direct_sound();
 			movie.play(
 				cx,
 				path.view(),

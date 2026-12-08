@@ -25,7 +25,6 @@ use civ3_base::crt::strings::read_decimal;
 use civ3_base::literals::source::{STR_NO_SOUND, STR_VOICE_QUALITY};
 use civ3_base::text::cstr;
 use civ3_engine::game::win_main::unit_art;
-use civ3_engine::regions::UiRect;
 use civ3_game::game_start::save_version_reset;
 use civ3_game::game_statics::command_line;
 use civ3_game::interface::Interface;
@@ -168,7 +167,9 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 	let refresh = pref(&mut cx.rules(), STR_REFRESH, 0);
 	// Yumbo's number, a debugging switch [guess].
 	cx.es.yumbo = u8::from(pref(&mut cx.rules(), STR_YUMBO, 0) == 0x38b);
-	let no_force_feedback = pref(&mut cx.rules(), STR_NO_FORCE_FEEDBACK, 0);
+	// Read in the original's order of reads, though the remaster has no
+	// force feedback.
+	pref(&mut cx.rules(), STR_NO_FORCE_FEEDBACK, 0);
 	cx.gs.game.ai_patrol = u8::from(pref(&mut cx.rules(), STR_NO_AI_PATROL, 1) == 0);
 	flavors::read_prefs(&mut cx.rules());
 	civ3_engine::debug_trace::debug_trace();
@@ -216,26 +217,12 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 			// (civ3_jgl::graphsy::is_rgb565).
 			cx.es.color_key = 0x8000_7c1f;
 			if no_sound == 0 {
-				let window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
-				civ3_engine::audio::sound_open_device(cx.es, window, 2);
-			}
-			if no_force_feedback == 0 {
-				let objects = &cx.es.jgl_state.graphsy_objects;
-				let window = objects[graphics].window_handle();
-				let instance = objects[graphics].instance_handle();
-				civ3_engine::feedback::feedback_initialize(cx.es, instance, window);
+				civ3_engine::audio::sound_open_device(cx.es, 2);
 			}
 			Graphsy::start(cx);
-			let _screen = UiRect {
-				left: 0,
-				top: 0,
-				right: w,
-				bottom: h,
-			};
 			unit_art::set_up(cx.es);
 			save_version_reset(cx.gs);
 			Scenario::run(&mut cx.rules(), w, h, quick_start);
-			civ3_engine::feedback::feedback_shutdown();
 			civ3_engine::audio::sound_shutdown(cx.es);
 			engine_shutdown(cx);
 		}

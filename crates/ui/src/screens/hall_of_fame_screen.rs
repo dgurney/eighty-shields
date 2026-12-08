@@ -14,10 +14,9 @@ use civ3_base::crt::qsort::qsort;
 use civ3_base::crt::scan;
 use civ3_base::crt::streams::{at_eof, fopen};
 use civ3_base::crt::strings::write_decimal;
-use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_SPACE};
+use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
 use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
@@ -456,7 +455,7 @@ impl HighScoreList {
 	/// Its scalar deleting destructor. The lists are the Hall of Fame's
 	/// members, which nothing deletes, so the block's freeing of bit 0 has
 	/// nothing to free.
-	pub fn delete_with(cx: &mut UiCx<'_>, id: WindowId, at: ListAt, _free: bool) {
+	pub fn delete_with(cx: &mut UiCx<'_>, id: WindowId, at: ListAt) {
 		HighScoreList::destruct(cx, id, at);
 	}
 
@@ -1013,12 +1012,11 @@ impl HallOfFame {
 	}
 
 	/// Its button (slot 0xd4): any closes it.
-	pub fn command(cx: &mut UiCx<'_>, id: WindowId, _button: i32) {
+	pub fn command(cx: &mut UiCx<'_>, id: WindowId) {
 		close(cx, id);
 	}
 
-	/// The mouse (slot 0x6c): what it is over, refreshed with the
-	/// feedback's sound where that is new.
+	/// The mouse (slot 0x6c): what it is over, refreshed where that is new.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let mut over = false;
 		// The mouse over `what`: whether that is new.
@@ -1032,22 +1030,16 @@ impl HallOfFame {
 			h.last_hovered = what;
 			true
 		};
-		let feedback = |cx: &mut UiCx<'_>| {
-			if feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERLEFT.get());
-			}
-			refresh(cx, id);
-		};
 		for k in 0..32 {
 			if hall(cx, id).civilizations[k as usize].contains(x, y) && hover(cx, k, &mut over) {
-				feedback(cx);
+				refresh(cx, id);
 			}
 			let head = HallOfFame::head(k);
 			if head > HallOfFame::head(5)
 				&& hall(cx, id).heads[k as usize].contains(x, y)
 				&& hover(cx, head, &mut over)
 			{
-				feedback(cx);
+				refresh(cx, id);
 			}
 		}
 		if !over {

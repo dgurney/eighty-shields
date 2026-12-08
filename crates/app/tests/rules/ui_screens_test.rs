@@ -381,7 +381,7 @@ fn test_trade_advisor(h: &mut Harness) {
 	);
 	// The close button tells its parent (0x0060b893), which tells the form.
 	let close = h.ui.windows.part::<TradeAdvisor>(trade).close.id;
-	Control::click(&mut h.ui_cx(), close, 0, 0);
+	Control::click(&mut h.ui_cx(), close);
 	let r = Record::new()
 		.add("form_shown", shown(&mut h.ui_cx(), advisors))
 		.add("page_shown", shown(&mut h.ui_cx(), trade));
@@ -609,7 +609,7 @@ fn test_military_advisor(h: &mut Harness) {
 			.part::<MilitaryAdvisor>(military)
 			.close_button
 			.id;
-	Control::click(&mut h.ui_cx(), close, 0, 0);
+	Control::click(&mut h.ui_cx(), close);
 	let r = Record::new().add("form_shown", shown(&mut h.ui_cx(), advisors));
 	h.check_in("military_advisor_scrolled", "0x0056f970", "close_button", r);
 }
@@ -1072,7 +1072,7 @@ fn test_button_drag(h: &mut Harness) {
 	let pressed_before = h.ui.ui_defaults.left_pressed;
 	h.ui.ui_defaults.hovered_window = Some(control);
 	h.ui.ui_defaults.left_pressed = 1;
-	Control::press(&mut h.ui_cx(), control, 0, 0);
+	Control::press(&mut h.ui_cx(), control);
 	let record = |h: &mut Harness| {
 		let form_shown = shown(&mut h.ui_cx(), advisors);
 		let c = h.ui.windows.part::<Control>(control);

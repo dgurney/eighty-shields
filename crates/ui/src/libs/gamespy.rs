@@ -46,23 +46,13 @@ pub struct PendingConnect {
 const PEER_HANDLE: u32 = 1;
 
 /// (peerInitialize) The peer, no connect pending.
-pub fn peer_initialize(cx: &mut UiCx<'_>, _callbacks: &[u32]) -> u32 {
+pub fn peer_initialize(cx: &mut UiCx<'_>) -> u32 {
 	cx.ui.net.gamespy_pending = PendingConnect::default();
 	PEER_HANDLE
 }
 
 /// (peerSetTitle) 1: the title taken.
-pub fn peer_set_title(
-	_cx: &mut UiCx<'_>,
-	_peer: u32,
-	_title: &[u8],
-	_key: &[u8],
-	_room_title: &[u8],
-	_room_key: &[u8],
-	_max_updates: u32,
-	_b: &[u32],
-	_a: &[u32],
-) -> u32 {
+pub fn peer_set_title() -> u32 {
 	1
 }
 
@@ -70,12 +60,8 @@ pub fn peer_set_title(
 pub fn peer_connect(
 	cx: &mut UiCx<'_>,
 	peer: u32,
-	_nick: &[u8],
-	_profile_id: u32,
-	_nick_error: u32,
 	callback: Option<ConnectCallback>,
 	param: u32,
-	_blocking: u32,
 ) -> u32 {
 	cx.ui.net.gamespy_pending = PendingConnect {
 		peer,
@@ -99,12 +85,12 @@ pub fn peer_think(cx: &mut UiCx<'_>, peer: u32) -> u32 {
 }
 
 /// (peerIsConnected) Never.
-pub fn peer_is_connected(_cx: &mut UiCx<'_>, _peer: u32) -> u32 {
+pub fn peer_is_connected() -> u32 {
 	0
 }
 
 /// (peerShutdown) No connect pending; 0.
-pub fn peer_shutdown(cx: &mut UiCx<'_>, _peer: u32) -> u32 {
+pub fn peer_shutdown(cx: &mut UiCx<'_>) -> u32 {
 	cx.ui.net.gamespy_pending = PendingConnect::default();
 	0
 }

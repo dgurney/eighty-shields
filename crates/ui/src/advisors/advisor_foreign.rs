@@ -5,7 +5,6 @@
 
 use civ3_base::text::cstr;
 use civ3_core::timer;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
@@ -58,7 +57,6 @@ mod source_literals {
 	pub const STR_FA_WE_NO_SURPLUS: &[u8] = b"FA_WE_NO_SURPLUS";
 	pub const STR_FAXX: &[u8] = b"FAXX";
 	pub const STR_MORE_CIVS: &[u8] = b"MORE_CIVS_FA_1";
-	pub const STR_MOUSEOVERLEFTRIGHT: &[u8] = b"mouseoverleft/right";
 	pub const STR_NO_DIPLOMACY: &[u8] = b"NODIPLOMACY";
 	pub const STR_GCON_AGREEMENTS: &[u8] = b"GCON_Agreements";
 	pub const STR_GCON_TRADE: &[u8] = b"GCON_Trade";
@@ -1067,7 +1065,7 @@ impl ForeignAdvisor {
 	/// leaders, a leader's words on coming onto one, the buttons and tabs
 	/// lit.
 	pub fn on_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_move(cx, id, x, y);
+		Advisor::word_box_move(cx, x, y);
 		let mut over_tab = false;
 		let mut over_leader = false;
 		let cursors = cx.gs.game.preferences & 0x80000 != 0;
@@ -1077,9 +1075,6 @@ impl ForeignAdvisor {
 				set_city_cursor(cx, id);
 				over_tab = true;
 				if screen(cx, id).sounded == 0 {
-					if feedback_on(cx.es) != 0 {
-						feedback_play(STR_MOUSEOVERLEFTRIGHT);
-					}
 					screen_mut(cx, id).sounded = 1;
 				}
 			}

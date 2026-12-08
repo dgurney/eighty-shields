@@ -194,7 +194,6 @@ impl Surface {
 		x1: i32,
 		y1: i32,
 		colour: i32,
-		_unused: u32,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		let global = global_palette(global);

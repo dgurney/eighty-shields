@@ -143,7 +143,7 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 		Destroyer::TileUnitsDestroy => object_lifetimes::tile_units_destroy(cx.gs),
 		Destroyer::PlayersDestroy => object_lifetimes::players_destroy(cx.gs),
 		Destroyer::GameDestroy => object_lifetimes::game_destroy(cx.gs),
-		Destroyer::OpenglRendererDestroy => object_lifetimes::opengl_renderer_destroy(cx),
+		Destroyer::OpenglRendererDestroy => object_lifetimes::opengl_renderer_destroy(),
 		Destroyer::HistoryDestroy => history_destroy(cx.gs),
 		Destroyer::StaticPaletteDestroy => static_palette_destroy(cx),
 		Destroyer::PalacesDestroy => palaces_destroy(cx.gs),

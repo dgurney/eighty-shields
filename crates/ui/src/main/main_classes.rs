@@ -24,7 +24,7 @@ use crate::state::UiCx;
 // MainGui: main_gui_vtable, 0x0066b570, main_gui_part_vtable, 0x0066b558
 impl MainGui {
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) {
+	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId) {
 		MainGui::drop_hand_cursor(cx, id);
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
@@ -47,7 +47,7 @@ impl MainGui {
 		0
 	}
 	/// `uint32_t left_released(int32_t, int32_t)`.
-	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		MainGui::on_left_released(cx, id);
 		0
 	}
@@ -56,7 +56,7 @@ impl MainGui {
 // MainScreen: main_screen_vtable, 0x0066b3d8, main_screen_part_vtable, 0x0066b3c4
 impl MainScreen {
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, _a1: i32, _a2: i32) -> u32 {
+	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		MainScreen::wheel(cx, id, a0);
 		0
 	}
@@ -98,8 +98,8 @@ impl MainScreen {
 		MainScreen::on_right_up(cx, id, a0 as i32, a1 as i32);
 	}
 	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down(_cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		engine_noop_2(civ3_engine::timer::Word::Window(id), a0, a1);
+	pub fn right_down(id: WindowId, _a0: u32, _a1: u32) {
+		engine_noop_2(civ3_engine::timer::Word::Window(id));
 	}
 }
 
@@ -134,7 +134,7 @@ impl TutorialPopup {
 // TileInfo: tile_info_vtable, 0x0066f5c8, tile_info_part_vtable, 0x0066f5b4
 impl TileInfo {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.

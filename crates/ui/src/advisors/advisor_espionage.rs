@@ -2,7 +2,6 @@
 //! control under the pointer by a pixel of a surface of its own.
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::pcx::{Surface, SurfaceOwner, SurfaceRef};
 use civ3_engine::regions::{UiRect, WindowId};
@@ -998,9 +997,6 @@ impl EspionageState {
 				);
 				Window::set_cursor_image(cx, id, Some(image), hot_x, hot_y);
 				screen_mut(cx, id).cursor_set = 1;
-			}
-			if feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERRIGHT.get());
 			}
 		} else if !(0..=0x20).contains(&now) && screen(cx, id).cursor_set != 0 {
 			Window::set_cursor(cx, id, 0x7f00);

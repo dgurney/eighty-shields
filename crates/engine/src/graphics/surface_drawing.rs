@@ -48,10 +48,10 @@ impl Surface {
 		let Some(graphics) = self.jgl_surface else {
 			return 7;
 		};
-		let Some(onto) = onto else {
+		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_keyed(onto.jgl_surface, x, y, key)
+		es.jgl_state.surfaces[graphics].copy_keyed(x, y, key)
 	}
 
 	pub fn copy_blended(
@@ -65,10 +65,10 @@ impl Surface {
 		let Some(graphics) = self.jgl_surface else {
 			return 7;
 		};
-		let Some(onto) = onto else {
+		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_blended(onto.jgl_surface, x, y, alpha)
+		es.jgl_state.surfaces[graphics].copy_blended(x, y, alpha)
 	}
 
 	pub fn copy_filtered(
@@ -82,10 +82,10 @@ impl Surface {
 		let Some(graphics) = self.jgl_surface else {
 			return 7;
 		};
-		let Some(onto) = onto else {
+		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_filtered(onto.jgl_surface, x, y, filter)
+		es.jgl_state.surfaces[graphics].copy_filtered(x, y, filter)
 	}
 
 	pub fn copy_shaded(
@@ -99,10 +99,10 @@ impl Surface {
 		let Some(graphics) = self.jgl_surface else {
 			return 7;
 		};
-		let Some(onto) = onto else {
+		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_shaded(onto.jgl_surface, x, y, shade)
+		es.jgl_state.surfaces[graphics].copy_shaded(x, y, shade)
 	}
 
 	/// Its area at (x, y), `w` by `h`, onto `onto` at (to_x, to_y).

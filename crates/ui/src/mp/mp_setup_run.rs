@@ -724,7 +724,7 @@ impl MpSession {
 		cx.ui.net.mp_setup.ai_patrol = u32::from(cx.gs.game.ai_patrol);
 		let peer = cx.ui.gamespy_peer;
 		if peer != 0 {
-			gamespy::peer_shutdown(cx, peer);
+			gamespy::peer_shutdown(cx);
 			let lobby = cx.ui.mp_lobby.id;
 			cx.ui
 				.windows

@@ -526,9 +526,7 @@ impl Espionage {
 		choice: Option<EspionageChoice>,
 	) -> bool {
 		match mission {
-			mission::ESTABLISH_EMBASSY => {
-				Espionage::start_embassy(cx, player, slot, target, choice)
-			}
+			mission::ESTABLISH_EMBASSY => Espionage::start_embassy(cx, player, slot, target),
 			mission::INVESTIGATE_CITY => {
 				Espionage::start_investigation(cx, player, slot, target, choice)
 			}
@@ -536,7 +534,7 @@ impl Espionage {
 			mission::STEAL_WORLD_MAP => {
 				Espionage::start_map_theft(cx, player, slot, target, choice)
 			}
-			mission::PLANT_SPY => Espionage::start_planting(cx, player, slot, target, choice),
+			mission::PLANT_SPY => Espionage::start_planting(cx, player, slot, target),
 			mission::STEAL_PLANS => Espionage::start_plans_theft(cx, player, slot, target, choice),
 			mission::PROPAGANDA => Espionage::start_propaganda(cx, player, slot, target, choice),
 			mission::SABOTAGE_PRODUCTION => {
@@ -548,13 +546,7 @@ impl Espionage {
 	}
 
 	/// Against a player at peace without an embassy.
-	pub fn start_embassy(
-		cx: &mut Cx<'_>,
-		player: i32,
-		slot: i32,
-		target: i32,
-		_choice: Option<EspionageChoice>,
-	) -> bool {
+	pub fn start_embassy(cx: &mut Cx<'_>, player: i32, slot: i32, target: i32) -> bool {
 		let owner = record_of(cx.gs, player, slot).owner;
 		start_on_player(
 			cx,
@@ -648,13 +640,7 @@ impl Espionage {
 	}
 
 	/// Against a player it has no spy in.
-	pub fn start_planting(
-		cx: &mut Cx<'_>,
-		player: i32,
-		slot: i32,
-		target: i32,
-		_choice: Option<EspionageChoice>,
-	) -> bool {
+	pub fn start_planting(cx: &mut Cx<'_>, player: i32, slot: i32, target: i32) -> bool {
 		let owner = record_of(cx.gs, player, slot).owner;
 		start_on_player(
 			cx,

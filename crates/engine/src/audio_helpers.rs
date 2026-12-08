@@ -7,13 +7,12 @@ use crate::audio::{
 	SoundStream, SoundWave,
 };
 use crate::state::EngineState;
-use crate::timer::Word;
 
-pub fn engine_noop_argument(_unused: Word) -> u32 {
+pub fn engine_noop_argument() -> u32 {
 	0
 }
 
-pub fn engine_zero_argument(_unused: u32) -> u32 {
+pub fn engine_zero_argument() -> u32 {
 	0
 }
 

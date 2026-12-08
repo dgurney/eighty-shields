@@ -42,7 +42,6 @@ impl Window {
 		mut width: i32,
 		mut height: i32,
 		client: u32,
-		_bits: u32,
 	) -> u32 {
 		if !dispatch::has_drawing_surface(cx, id) {
 			dispatch::adjust_resize(cx, id);
@@ -138,7 +137,7 @@ impl Form {
 		if result != 0 {
 			return result;
 		}
-		Window::resize(cx, id, width, height, 1, 0)
+		Window::resize(cx, id, width, height, 1)
 	}
 }
 

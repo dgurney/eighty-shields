@@ -1,9 +1,8 @@
 //! The replay screen (`crate::replay_screen`): its deleting destructors,
 //! its showing and set-up, and its slots of input and time.
 
-use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_NONE};
+use civ3_base::literals::source::STR_NONE;
 use civ3_base::text::cstr;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::graphics::drawing_helpers::rect_set;
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
@@ -455,9 +454,6 @@ impl B {
 				return;
 			}
 			screen_mut(cx, id).tipped = t.button;
-			if feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERLEFT.get());
-			}
 			redraw(cx);
 			let mut tip = UiRect {
 				left: x,

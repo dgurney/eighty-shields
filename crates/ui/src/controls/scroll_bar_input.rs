@@ -17,7 +17,6 @@
 use civ3_base::x86::{checked_div, divide_error};
 use civ3_core::timer;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::feedback::{feedback_on, feedback_play, feedback_stop};
 use civ3_engine::pcx::{SurfaceClass, SurfaceOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_jgl::graphsy::Graphsy;
@@ -534,9 +533,6 @@ impl ScrollBar {
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		if cx.ui.windows.part::<ScrollBar>(id).pointer_entered == 0 {
 			cx.ui.windows.part_mut::<ScrollBar>(id).pointer_entered = 1;
-			if feedback_on(cx.es) != 0 {
-				feedback_play(civ3_base::literals::source::STR_MOUSEOVERLEFT.value);
-			}
 		}
 		let state = &cx.ui.ui_defaults;
 		let holder = state.hovered_window.or(state.secondary_hovered_window);
@@ -648,9 +644,6 @@ impl ScrollBar {
 		} else {
 			cx.ui.windows.part_mut::<ScrollBar>(id).repeat_direction = 0;
 		}
-		if feedback_on(cx.es) != 0 {
-			feedback_play(STR_MOUSESCROLL.value);
-		}
 		let state = &mut cx.ui.ui_defaults;
 		if state.input_holder.is_none() {
 			state.input_holder = Some(id);
@@ -661,9 +654,6 @@ impl ScrollBar {
 	/// The release: refreshed, the sound stopped and the input let go.
 	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId) {
 		refresh(cx, id);
-		if feedback_on(cx.es) != 0 {
-			feedback_stop(STR_MOUSESCROLL.value);
-		}
 		if cx.ui.ui_defaults.input_holder == Some(id) {
 			cx.ui.ui_defaults.input_holder = None;
 			dispatch::released(cx, id);

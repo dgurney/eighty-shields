@@ -53,7 +53,7 @@ pub fn engine_start(
 	path: Option<&[u8]>,
 	title: &[u8],
 	flags: u32,
-	resource: u32,
+	_resource: u32,
 ) -> u32 {
 	cx.ui.engine_start_flags = flags;
 	let Some(jgl) = engine_load_jgl(cx.es, path) else {
@@ -61,7 +61,7 @@ pub fn engine_start(
 	};
 	if flags & flag::JGL_WINDOW != 0 {
 		let screen: EngineSurfaceId = cx.ui.window_screen_surface.cast();
-		let result = Graphsy::initialize(cx, jgl, cstr::view(title), Some(screen), resource);
+		let result = Graphsy::initialize(cx, jgl, cstr::view(title), Some(screen));
 		if result != 0 {
 			engine_shutdown(cx);
 			return result;

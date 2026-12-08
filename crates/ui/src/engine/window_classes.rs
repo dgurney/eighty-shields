@@ -7,10 +7,9 @@
 use civ3_base::diagnostics::vtable_dropped_trap;
 use civ3_engine::game::folded_methods::{method_noop_2, method_one_2};
 use civ3_engine::regions::WindowId;
-use civ3_engine::timer::Word;
 
 use crate::advisors::advisor_base::{screen_no_advisor, slot_answers_no};
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::Form;
 use crate::engine::window::{DebugWindow, ProgressWindow};
 use crate::screen_statics::UnusedForm;
 use crate::state::UiCx;
@@ -18,16 +17,16 @@ use crate::state::UiCx;
 impl Form {
 	/// `uint32_t follow_number_link(uint32_t, int32_t)`, slot 0x160: 1, the
 	/// click going on.
-	pub fn follow_number_link(_cx: &mut UiCx<'_>, _id: WindowId, a0: u32, a1: i32) -> u32 {
-		method_one_2(Word::Integer(a0), Word::Integer(a1 as u32))
+	pub fn follow_number_link(_a0: u32, _a1: i32) -> u32 {
+		method_one_2()
 	}
 	/// `uint32_t follow_name_link(uint32_t, const char*)`, slot 0x164: 1,
 	/// the click going on.
-	pub fn follow_name_link(_cx: &mut UiCx<'_>, _id: WindowId, a0: u32, _a1: &[u8]) -> u32 {
-		method_one_2(Word::Integer(a0), Word::Integer(0))
+	pub fn follow_name_link(_a0: u32) -> u32 {
+		method_one_2()
 	}
 	/// `bool has_drawing_surface()`.
-	pub fn has_drawing_surface(_cx: &mut UiCx<'_>, _id: WindowId) -> bool {
+	pub fn has_drawing_surface() -> bool {
 		true
 	}
 	/// `void draw_frame_surfaces(int32_t)`: its frame drawn from its
@@ -46,15 +45,15 @@ impl Form {
 		0
 	}
 	/// `void draw_caption(const char*, Surface*)`: nothing.
-	pub fn draw_caption(_cx: &mut UiCx<'_>, _id: WindowId, _a0: &[u8], _a1: SurfaceAt) {
-		method_noop_2(Word::Integer(0), Word::Integer(0));
+	pub fn draw_caption() {
+		method_noop_2();
 	}
 }
 
 impl DebugWindow {
 	/// `void paint()`, slot 0x58: unimplemented trap, as the window is never
 	/// shown.
-	pub fn paint(_cx: &mut UiCx<'_>, _id: WindowId) {
+	pub fn paint() {
 		vtable_dropped_trap("debug_window_vtable", 0x58, "unused_debug_window")
 	}
 }
@@ -76,27 +75,27 @@ impl ProgressWindow {
 // never shown, so those slots trap.
 impl UnusedForm {
 	/// `uint32_t attach_window(Window*)`.
-	pub fn attach_window(_a0: Option<WindowId>) -> u32 {
+	pub fn attach_window() -> u32 {
 		screen_no_advisor() as u32
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(_cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal() -> u32 {
 		vtable_dropped_trap("unused_form_vtable", 0x118, "Advisor::poll_words")
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
-	pub fn menu_to_screen(_cx: &mut UiCx<'_>, _id: WindowId, _a0: &mut i32, _a1: &mut i32) {
+	pub fn menu_to_screen() {
 		civ3_engine::audio_helpers::biq_record_destruct();
 	}
 	/// `void advisor_screen_made()`, slot 0x184.
-	pub fn advisor_screen_made(_cx: &mut UiCx<'_>, _id: WindowId) {
+	pub fn advisor_screen_made() {
 		vtable_dropped_trap("unused_form_vtable", 0x184, "Advisor::advisor_screen_made")
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(_cx: &mut UiCx<'_>, _id: WindowId, _a0: u32, _a1: u32) {
+	pub fn mouse_move() {
 		vtable_dropped_trap("unused_form_vtable", 0x6c, "Advisor::word_box_move")
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(_cx: &mut UiCx<'_>, _id: WindowId, _a0: i32, _a1: i32) -> u32 {
+	pub fn left_button_up() -> u32 {
 		vtable_dropped_trap("unused_form_vtable", 0x74, "Advisor::word_box_click")
 	}
 	/// `void reset()`, slot 0x170.

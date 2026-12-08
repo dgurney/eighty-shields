@@ -515,7 +515,7 @@ impl CampaignScreen {
 	/// A child list box's row chosen (its vtable's slot 0x10c, which only
 	/// list_box_chosen calls, on the box's parent): Exit's button. The
 	/// screen has no list box, so nothing calls it.
-	pub fn list_chosen(cx: &mut UiCx<'_>, id: WindowId, _row: i32) -> u32 {
+	pub fn list_chosen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		dispatch::invoke_button(cx, id, EXIT_ID);
 		0
 	}
@@ -523,7 +523,7 @@ impl CampaignScreen {
 
 /// A key (its vtable's slot 0x8c, also the Hall of Fame's, whose code is
 /// the same): Escape and Return close the screen, each with its sound. 1.
-pub fn screen_key_down(cx: &mut UiCx<'_>, id: WindowId, _character: i32, key: i32) -> u32 {
+pub fn screen_key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 	if key == KEY_ESCAPE {
 		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 1);
 	} else if key == KEY_RETURN {

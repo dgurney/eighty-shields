@@ -1111,12 +1111,12 @@ fn open_tile_info_on(
 		cx.gs.scenario.map_zoomed = was_zoomed;
 		draw_background(cx);
 		let owner = screen_player(cx);
-		let terrain = cx.gs.tiles[map_tile(cx)].terrain_type();
-		let food = Map::food_yield_at(cx.gs, x, y, terrain, owner, 0, None);
+		let _terrain = cx.gs.tiles[map_tile(cx)].terrain_type();
+		let food = Map::food_yield_at(cx.gs, x, y, owner, 0, None);
 		let terrain = cx.gs.tiles[map_tile(cx)].terrain_type();
 		let shields = Map::shield_yield_at(cx.gs, x, y, terrain, owner, 0, None);
-		let terrain = cx.gs.tiles[map_tile(cx)].terrain_type();
-		let commerce = Map::commerce_yield_at(cx.gs, x, y, terrain, owner, 0, None);
+		let _terrain = cx.gs.tiles[map_tile(cx)].terrain_type();
+		let commerce = Map::commerce_yield_at(cx.gs, x, y, owner, 0, None);
 		style(cx);
 		cx.es.temp_str.data_mut()[0] = 0;
 		append_label(cx, civ3_game::labels::FOOD);

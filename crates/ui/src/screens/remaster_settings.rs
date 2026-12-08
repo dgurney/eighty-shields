@@ -8,9 +8,8 @@
 //! starting rates keep within the whole as the domestic advisor's sliders
 //! do: one raised past it lowers the other.
 
-use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_WINDOWS_FILE_BOX};
+use civ3_base::literals::source::STR_WINDOWS_FILE_BOX;
 use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::WindowId;
@@ -668,9 +667,6 @@ impl RemasterSettingsDialog {
 			return;
 		}
 		dialog_mut(cx, id).hovered_box = b;
-		if b != -1 && feedback_on(cx.es) != 0 {
-			feedback_play(STR_MOUSEOVERLEFT.get());
-		}
 		dispatch::refresh(cx, id);
 	}
 

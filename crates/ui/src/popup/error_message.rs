@@ -3,7 +3,6 @@
 //! (0x0056c540), which WinMain's end does inline.
 
 use civ3_engine::audio::sound_shutdown;
-use civ3_engine::feedback::feedback_shutdown;
 use civ3_game::net::multiplayer::is_multiplayer;
 
 use crate::engine::engine_start::engine_shutdown;
@@ -15,10 +14,9 @@ use crate::state::UiCx;
 /// exit.]"), by its offset in the labels' table.
 const LABEL_FATAL: u32 = 0xb9c;
 
-/// The force feedback's, the sound's and the engine's shutdowns, and the
-/// instance's mutex released where it is held: 1 where it was.
+/// The sound's and the engine's shutdowns, and the instance's mutex
+/// released where it is held: 1 where it was.
 pub fn game_shutdown(cx: &mut UiCx<'_>) -> u32 {
-	feedback_shutdown();
 	sound_shutdown(cx.es);
 	engine_shutdown(cx);
 	if cx.es.instance_mutex != 0 {

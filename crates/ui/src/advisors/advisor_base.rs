@@ -4,7 +4,6 @@
 
 use civ3_base::Vtable;
 use civ3_core::timer;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::WindowId;
 use civ3_game::audio_policy::play_sound_effect;
@@ -130,26 +129,12 @@ impl Advisor {
 		window_refresh(cx, form);
 	}
 
-	/// A move: the advisors' tabs lit, and where feedback is on, its sound
-	/// as the mouse comes onto the word box.
-	pub fn word_box_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	/// A move: the advisors' tabs lit. The original's sound as the mouse
+	/// comes onto the word box is force feedback's, which the remaster has
+	/// none of.
+	pub fn word_box_move(cx: &mut UiCx<'_>, x: i32, y: i32) {
 		let form = advisors(cx);
 		AdvisorsForm::hover_tabs(cx, form, x, y);
-		if feedback_on(cx.es) == 0 || dispatch::kind(cx, id) == 6 {
-			return;
-		}
-		let advisor = cx.ui.windows.part_mut::<Advisor>(id);
-		if !on_word_box(x, y) {
-			if advisor.mouse_away == 0 {
-				advisor.mouse_away = -1;
-			}
-			return;
-		}
-		if advisor.mouse_away == 0 {
-			return;
-		}
-		advisor.mouse_away = 0;
-		feedback_play(source_literals::STR_MOUSEOVERLEFT.get());
 	}
 
 	/// `void paint()`, slot 0x58: the word box, the advisor's word in its

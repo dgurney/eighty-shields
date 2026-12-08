@@ -84,8 +84,8 @@ impl DataIO for CityBuildingsOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.cities[self.0].buildings.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
-		cx.gs.cities[self.0].buildings.delete_this(free)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
+		cx.gs.cities[self.0].buildings.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		CityBuildings::write(cx, self.0, bytes)
@@ -103,8 +103,8 @@ impl DataIO for CityPopulationOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.cities[self.0].population.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
-		cx.gs.cities[self.0].population.delete_this(free)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
+		cx.gs.cities[self.0].population.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		CityPopulation::write(cx.gs, self.0, bytes)
@@ -198,11 +198,11 @@ impl DataIO for TheGame {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.game.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
 		if self.dataio_class(cx) == vtable!(GAME_VTABLE) {
-			cx.gs.game.delete_this(free)
+			cx.gs.game.delete_this()
 		} else {
-			cx.gs.game.delete_this_base(free)
+			cx.gs.game.delete_this_base()
 		}
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
@@ -313,11 +313,11 @@ impl DataIO for PlayerAt {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.players[self.0 as usize].io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
 		if self.dataio_class(cx) == vtable!(PLAYER_VTABLE) {
-			cx.gs.players[self.0 as usize].delete_this(free)
+			cx.gs.players[self.0 as usize].delete_this()
 		} else {
-			cx.gs.players[self.0 as usize].delete_this_base(free)
+			cx.gs.players[self.0 as usize].delete_this_base()
 		}
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
@@ -337,8 +337,8 @@ impl DataIO for CultureOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.players[self.0 as usize].culture.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
-		cx.gs.players[self.0 as usize].culture.delete_this(free)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
+		cx.gs.players[self.0 as usize].culture.delete_this()
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
 		self.io(cx).block_record_size()
@@ -354,10 +354,10 @@ impl DataIO for EspionageOf {
 			.espionage_record(self.slot)
 			.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
 		cx.gs.players[self.player as usize]
 			.espionage_record(self.slot)
-			.delete_this(free)
+			.delete_this()
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
 		self.io(cx).block_record_size()
@@ -407,8 +407,8 @@ impl DataIO for UnitEscortersOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.units[self.0].escorters.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
-		cx.gs.units[self.0].escorters.delete_this(free)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
+		cx.gs.units[self.0].escorters.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		UnitEscorters::write(cx.gs, self.0, bytes)

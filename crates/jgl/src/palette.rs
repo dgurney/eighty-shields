@@ -282,7 +282,7 @@ impl Palette {
 	/// to these, where there is one (graphsy's, 0x1003d220): 1,
 	/// AnimatePalette's success, or 0 for none. Windows palettes change no
 	/// pixel of the game's 16-bit display.
-	pub fn do_animate(jgl: &mut JglState, _palette: PaletteRef) -> u32 {
+	pub fn do_animate(jgl: &mut JglState) -> u32 {
 		jgl.global_palette_made
 	}
 

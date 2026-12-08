@@ -119,7 +119,7 @@ impl Form {
 	/// area's size from its corner. The rectangle it is given is unused.
 	/// The original would draw into the surface at ui_defaults+0x14 instead
 	/// where one is set, which nothing sets.
-	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId, _rect: Option<&mut UiRect>) {
+	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId) {
 		lock_screen(cx);
 		let r = cx.ui.windows.window(id).clip_area;
 		let screen = SurfaceAt::Engine(cx.ui.window_screen_surface);

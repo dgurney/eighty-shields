@@ -55,16 +55,9 @@ impl Surface {
 		width: u32,
 		height: u32,
 		bits: u32,
-		flags: u32,
+		_flags: u32,
 	) -> u32 {
-		Self::do_create(
-			jgl,
-			surface,
-			width as i32,
-			height as i32,
-			bits as i32,
-			flags,
-		)
+		Self::do_create(jgl, surface, width as i32, height as i32, bits as i32)
 	}
 
 	pub fn pixel16(&mut self, x: i32, y: i32) -> Option<PixelAt> {
@@ -122,20 +115,20 @@ impl Surface {
 		Self::draw(jgl, surface, onto, x as i32, y as i32, global)
 	}
 
-	pub fn copy_keyed(&mut self, _onto: Option<SurfaceRef>, x: u32, y: u32, key: u32) -> u32 {
-		graphsy::unimplemented_4(0, x, y, key)
+	pub fn copy_keyed(&mut self, _x: u32, _y: u32, _key: u32) -> u32 {
+		graphsy::unimplemented_4()
 	}
 
-	pub fn copy_blended(&mut self, _onto: Option<SurfaceRef>, x: u32, y: u32, alpha: u32) -> u32 {
-		graphsy::unimplemented_4(0, x, y, alpha)
+	pub fn copy_blended(&mut self, _x: u32, _y: u32, _alpha: u32) -> u32 {
+		graphsy::unimplemented_4()
 	}
 
-	pub fn copy_shaded(&mut self, _onto: Option<SurfaceRef>, x: u32, y: u32, shade: u32) -> u32 {
-		graphsy::unimplemented_4(0, x, y, shade)
+	pub fn copy_shaded(&mut self, _x: u32, _y: u32, _shade: u32) -> u32 {
+		graphsy::unimplemented_4()
 	}
 
-	pub fn copy_filtered(&mut self, _onto: Option<SurfaceRef>, x: u32, y: u32, filter: u32) -> u32 {
-		graphsy::unimplemented_4(0, x, y, filter)
+	pub fn copy_filtered(&mut self, _x: u32, _y: u32, _filter: u32) -> u32 {
+		graphsy::unimplemented_4()
 	}
 
 	/// `font` is what the holder's font pointer (`Font**`) holds.
@@ -222,8 +215,8 @@ impl Sprite {
 	}
 
 	/// After its pixels were used, which does nothing: 0.
-	pub fn written(&mut self, flag: u32) -> u32 {
-		graphsy::ignored_1(flag);
+	pub fn written(&mut self, _flag: u32) -> u32 {
+		graphsy::ignored_1();
 		0
 	}
 
@@ -427,8 +420,8 @@ impl Palette {
 		self.do_reset();
 	}
 
-	pub fn animate(jgl: &mut JglState, palette: PaletteRef) {
-		Self::do_animate(jgl, palette);
+	pub fn animate(jgl: &mut JglState, _palette: PaletteRef) {
+		Self::do_animate(jgl);
 	}
 
 	pub fn get_entries(&self, out: &mut [u8], first: u32, count: u32) -> u32 {
@@ -453,23 +446,23 @@ impl Font {
 /// graphsy's shared methods: the font's while it is constructed or
 /// destroyed.
 impl FontBase {
-	pub fn delete_font(_font: &mut Font, _free: bool) -> ! {
+	pub fn delete_font() -> ! {
 		vtable_dropped_trap("jgl::font_base_vtable", 0x0, "interface_vtables")
 	}
 
-	pub fn load_font(_font: &mut Font, _path: &[u8], _face: &[u8], size: u32, style: u32) -> u32 {
-		graphsy::unimplemented_4(0, 0, size, style)
+	pub fn load_font(_size: u32, _style: u32) -> u32 {
+		graphsy::unimplemented_4()
 	}
 
-	pub fn make_font(_font: &mut Font, _face: &[u8], _size: u32, _style: u32) -> ! {
+	pub fn make_font() -> ! {
 		vtable_dropped_trap("jgl::font_base_vtable", 0x8, "interface_vtables")
 	}
 
-	pub fn release_font(_font: &mut Font) -> ! {
+	pub fn release_font() -> ! {
 		vtable_dropped_trap("jgl::font_base_vtable", 0xc, "interface_vtables")
 	}
 
-	pub fn text_width(_font: &mut Font, _text: &[u8], _length: u32) -> ! {
+	pub fn text_width() -> ! {
 		vtable_dropped_trap("jgl::font_base_vtable", 0x10, "interface_vtables")
 	}
 }
@@ -537,17 +530,17 @@ impl Graphsy {
 	pub fn make_surface(
 		jgl: &mut JglState,
 		holder: Option<EngineSurfaceId>,
-		flags: u32,
+		_flags: u32,
 	) -> Option<SurfaceRef> {
-		Self::new_surface(jgl, holder, flags)
+		Self::new_surface(jgl, holder)
 	}
 
 	pub fn make_sprite(
 		jgl: &mut JglState,
 		holder: Option<SpriteHolderId>,
-		flags: u32,
+		_flags: u32,
 	) -> Option<SpriteRef> {
-		Self::new_sprite(jgl, holder, flags)
+		Self::new_sprite(jgl, holder)
 	}
 
 	pub fn destroy_font(jgl: &mut JglState, holders: &mut dyn Holders, font: Option<FontRef>) {

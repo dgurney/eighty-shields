@@ -254,7 +254,7 @@ pub fn receive_found_city(cx: &mut UiCx<'_>, message: &FoundCityMessage) {
 	}
 	if cx.ui.net.mp_setup.game_type == 2 {
 		let id = cx.gs.cities[city].id;
-		crate::net::senders::send_city(cx, id, 0);
+		crate::net::senders::send_city(cx, id);
 	}
 }
 

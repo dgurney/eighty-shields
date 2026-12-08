@@ -3,8 +3,6 @@
 //! and destructor.
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::STR_MOUSEOVERLEFT;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::Sprite;
 use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::{UiRect, WindowId};
@@ -316,9 +314,6 @@ impl AdvisorsForm {
 		Window::invalidate(cx, id, &mut rect);
 		let stored = form(cx, id).tip;
 		Window::show_tip(cx, id, Some(stored.view()), Some(&rect));
-		if feedback_on(cx.es) != 0 {
-			feedback_play(STR_MOUSEOVERLEFT.get());
-		}
 		form_mut(cx, id).hovered = tab;
 		true
 	}

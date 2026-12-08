@@ -2,12 +2,11 @@
 //! freeing, its opening, its city's site and plan, and its methods.
 
 use civ3_base::literals::source::STR_NONE;
-use civ3_engine::feedback::{feedback_on, feedback_play, feedback_stop};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::audio_policy::play_sound_effect;
-use civ3_game::biq::building::{Building, civilopedia_kind};
+use civ3_game::biq::building::civilopedia_kind;
 use civ3_game::city::{City, CityRef};
 use civ3_game::map::Tile;
 use civ3_game::map::map::neighbor_offset;
@@ -26,9 +25,6 @@ use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
-const STR_MOUSEOVERBUILDING: &[u8] = b"mouseoverbuilding";
-const STR_MOUSEOVERWONDER: &[u8] = b"mouseoverwonder";
-
 /// The arrow, the cursor the view goes back to off a building.
 const ARROW_CURSOR: i32 = 0x7f00;
 /// The keys that close it.
@@ -41,11 +37,6 @@ fn view<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AerialView {
 
 fn view_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AerialView {
 	cx.ui.windows.part_mut::<AerialView>(id)
-}
-
-fn is_wonder(gs: &GameState, b: i32) -> bool {
-	let kind = scenario::building(gs, b).characteristics;
-	kind & Building::WONDER != 0 || kind & Building::SMALL_WONDER != 0
 }
 
 /// The hit map's pixel under (x, y), a building's index or 255 off them,
@@ -522,12 +513,6 @@ impl AerialView {
 		if view(cx, id).hovered == -1 {
 			tooltip_hide(cx);
 			arrow_back(cx, id);
-			// The original stops the building's sound here where the sounds
-			// are on and the building is one of the scenario's, which -1 never
-			// is: it only asks whether they are on.
-			if view(cx, id).hovered != view(cx, id).last_hovered {
-				feedback_on(cx.es);
-			}
 			view_mut(cx, id).last_hovered = -1;
 			arrow_back(cx, id);
 		}
@@ -562,17 +547,6 @@ impl AerialView {
 				Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
 				view_mut(cx, id).cursor_set = 1;
 			}
-			if feedback_on(cx.es) != 0 {
-				// (The original asks twice whether the sounds are on.)
-				let wonder = is_wonder(cx.gs, now);
-				if feedback_on(cx.es) != 0 {
-					feedback_play(if wonder {
-						STR_MOUSEOVERWONDER
-					} else {
-						STR_MOUSEOVERBUILDING
-					});
-				}
-			}
 		}
 		let v = view_mut(cx, id);
 		v.last_hovered = v.hovered;
@@ -587,15 +561,7 @@ impl AerialView {
 			return;
 		}
 		if !(0..cx.gs.scenario.building_count).contains(&b) {
-			feedback_stop(STR_MOUSEOVERBUILDING);
 			return;
-		}
-		if feedback_on(cx.es) != 0 {
-			feedback_stop(if is_wonder(cx.gs, b) {
-				STR_MOUSEOVERWONDER
-			} else {
-				STR_MOUSEOVERBUILDING
-			});
 		}
 		open_page(cx, b);
 	}
@@ -609,16 +575,6 @@ impl AerialView {
 		if b == 0xff || !(0..cx.gs.scenario.building_count).contains(&b) {
 			return;
 		}
-		// A wonder's sound only where the sounds are on, as the left
-		// button's.
-		let on = feedback_on(cx.es) != 0;
-		let kind = scenario::building(cx.gs, b).characteristics;
-		let wonder = (on && kind & Building::WONDER != 0) || kind & Building::SMALL_WONDER != 0;
-		feedback_stop(if wonder {
-			STR_MOUSEOVERWONDER
-		} else {
-			STR_MOUSEOVERBUILDING
-		});
 		open_page(cx, b);
 	}
 
@@ -636,7 +592,7 @@ impl AerialView {
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c (0x00415750): Escape and Return
 	/// close it, as its button does but without the sound; another key
 	/// draws it again. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key != KEY_ESCAPE && key != KEY_RETURN {
 			dispatch::refresh(cx, id);
 			return 1;

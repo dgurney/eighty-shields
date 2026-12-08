@@ -58,7 +58,6 @@ use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{STR_ART_CITY_BACKGROUND, STR_MOUSEOVERLEFTRIGHT, STR_MOUSEOVERRIGHT};
 use crate::state::UiCx;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 
 pub mod source_literals {
 	pub const STR_ART_CITY_BOTTOM_ALPHA: &[u8] = b"art\\City Screen\\BottomFadeBarAlpha.pcx";
@@ -872,9 +871,6 @@ impl CityForm {
 				return;
 			}
 			form_mut(cx, id).hover_region = region;
-			if feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERRIGHT.get());
-			}
 		};
 		let region = {
 			let mut detail = 0;
@@ -964,11 +960,6 @@ impl CityForm {
 			}
 			cx.gs.game.debug_bits & 4 == 4
 		};
-		let sound = |cx: &UiCx<'_>, name: &[u8]| {
-			if feedback_on(cx.es) != 0 {
-				feedback_play(name);
-			}
-		};
 		// A citizen under the mouse: highlighted, with its tip and the tile
 		// it works.
 		let mut b = rect(form(cx, id).citizens_box);
@@ -988,12 +979,11 @@ impl CityForm {
 				if form(cx, id).hover_region != r {
 					form_mut(cx, id).hover_region = r;
 					let unhappy = cx.gs.citizens[citizen].mood > Citizen::CONTENT;
-					let name = if controls(cx) && unhappy {
+					let _name = if controls(cx) && unhappy {
 						STR_MOUSEOVERLEFTRIGHT
 					} else {
 						STR_MOUSEOVERRIGHT.get()
 					};
-					sound(cx, name);
 				}
 				CityForm::citizen_tip(cx, id, x, y, false, false);
 				let worked = cx.gs.citizens[citizen].tile;
@@ -1101,9 +1091,7 @@ impl CityForm {
 						.to_vec()
 				};
 				Window::show_tip(cx, id, Some(&name), Some(&tip));
-				if controls(cx) {
-					sound(cx, STR_MOUSEOVERRIGHT.get());
-				}
+				if controls(cx) {}
 				form_mut(cx, id).hover_region = -1;
 			}
 			form_mut(cx, id).hover_unit_row = row;

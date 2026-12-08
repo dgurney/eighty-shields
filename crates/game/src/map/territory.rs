@@ -54,15 +54,7 @@ struct Place {
 	y: i32,
 }
 
-fn neighbor(
-	map: &Map,
-	dx: &mut i32,
-	dy: &mut i32,
-	n: i32,
-	x: i32,
-	y: i32,
-	_y_first: bool,
-) -> Place {
+fn neighbor(map: &Map, dx: &mut i32, dy: &mut i32, n: i32, x: i32, y: i32) -> Place {
 	neighbor_offset(n, dx, dy);
 	let wraps = map.wrap_flags;
 	Place {
@@ -414,7 +406,7 @@ impl Map {
 		if best.is_none() {
 			let mut dy_storage = 0;
 			for n in 0..AROUND {
-				let p = neighbor(map, &mut y_slot_storage, &mut dy_storage, n, x, y, false);
+				let p = neighbor(map, &mut y_slot_storage, &mut dy_storage, n, x, y);
 				if !on_map(map, p) {
 					continue;
 				}
@@ -443,7 +435,7 @@ impl Map {
 		let mut dx_storage = 0;
 		let mut previewed = false;
 		if index > 0 {
-			let p = neighbor(map, &mut dx_storage, &mut dy_storage, index, x, y, true);
+			let p = neighbor(map, &mut dx_storage, &mut dy_storage, index, x, y);
 			let claimant = Map::claimant_at(gs, p.x, p.y);
 			previewed = claimant == 0 || claimant == owner;
 		}
@@ -456,7 +448,7 @@ impl Map {
 		}
 		// A neighbour's territory, or none (false) off the map or marked.
 		let mut side = |n: i32, v: &mut i32| {
-			let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y, false);
+			let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y);
 			if !on_map(map, p) {
 				return false;
 			}
@@ -507,14 +499,14 @@ impl Map {
 		if old > 0 {
 			for n in 0..AROUND {
 				let map = &cx.gs.scenario.map;
-				let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y, false);
+				let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y);
 				if !on_map(map, p) {
 					continue;
 				}
 				let mut kept = false;
 				let mut m = 0;
 				while m < AROUND && !kept {
-					let q = neighbor(map, &mut dx_storage, &mut dy_storage, m, p.x, p.y, false);
+					let q = neighbor(map, &mut dx_storage, &mut dy_storage, m, p.x, p.y);
 					kept = on_map(map, q) && tile_xy(cx.gs, q.x, q.y).territory() == old;
 					m += 1;
 				}
@@ -528,7 +520,7 @@ impl Map {
 		}
 		for n in 0..AROUND {
 			let map = &cx.gs.scenario.map;
-			let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y, false);
+			let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y);
 			if on_map(map, p) {
 				Player::see_by_territory(cx, player, p.x, p.y);
 			}
@@ -633,7 +625,7 @@ impl Map {
 			let mut best_n = 0;
 			let (mut ndx, mut ndy) = (0, 0);
 			for n in 0..CLAIM_TILES {
-				let p = neighbor(map, &mut ndx, &mut ndy, n, x, y, false);
+				let p = neighbor(map, &mut ndx, &mut ndy, n, x, y);
 				if !on_map(map, p) || (ocean_tile && n >= AREA_TILES) {
 					continue;
 				}

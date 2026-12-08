@@ -4,7 +4,6 @@
 
 use civ3_base::literals::source::STR_ELLIPSIS;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::{UiRect, WindowId};
@@ -333,7 +332,7 @@ impl Control {
 	/// pressed, tells its parent and starts its repeat; a press of a pressed
 	/// control (its repeat's) tells its parent of the repeat, which may ask
 	/// for another.
-	pub fn press(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
+	pub fn press(cx: &mut UiCx<'_>, id: WindowId) {
 		if cx.ui.ui_defaults.input_holder.is_none() {
 			cx.ui.ui_defaults.input_holder = Some(id);
 			cx.ui.ui_defaults.secondary_input_holder = None;
@@ -370,7 +369,7 @@ impl Control {
 	/// The left button's release (slot 0x7c): the input let go; a pressed
 	/// control's repeat stopped, the press held for its shortest time, then
 	/// it unpressed and its parent told.
-	pub fn button_up(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
+	pub fn button_up(cx: &mut UiCx<'_>, id: WindowId) {
 		release_input(cx, id);
 		if parent_of(cx, id).is_none() {
 			return;
@@ -440,7 +439,7 @@ impl Control {
 	}
 
 	/// `void right_up(uint32_t, uint32_t)`: the tooltip shown at once.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
+	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId) {
 		if cx.ui.windows.part::<Control>(id).tooltip.is_some() {
 			Button::timer_event(cx, id, 0);
 		}
@@ -450,7 +449,7 @@ impl Control {
 	/// handling the event and (unless the control is quiet) the OK or
 	/// Cancel hook run for ids -1 and -2, the click's sound played and the
 	/// parent's slot 0xd4 called with the id; a pressed control unpressed.
-	pub fn click(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
+	pub fn click(cx: &mut UiCx<'_>, id: WindowId) {
 		release_input(cx, id);
 		cx.ui.ui_defaults.handling = parent_of(cx, id);
 		if cx.ui.windows.part::<Control>(id).quiet == 0 {
@@ -477,7 +476,7 @@ impl Control {
 	}
 
 	/// `void set_focus(uint32_t)`, slot 0xf0: redrawn.
-	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, _state: u32) {
+	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId) {
 		dispatch::refresh(cx, id);
 	}
 
@@ -539,7 +538,7 @@ pub fn control_static_init(cx: &mut UiCx<'_>) {
 }
 
 /// A control's slot that takes no notice: 0.
-pub fn control_ignore(_self: Word, _key: u32, _flags: u32) -> u32 {
+pub fn control_ignore(_self: Word) -> u32 {
 	0
 }
 
@@ -589,10 +588,7 @@ impl Button {
 		}
 		cx.ui.windows.part_mut::<Control>(id).hovered = 1;
 		tell_hook(cx, id, HOOK_HOVER);
-		let sound = cx.ui.windows.part::<Button>(id).sound;
-		if feedback_on(cx.es) != 0 {
-			feedback_play(sound.map_or(&[][..], |sound| sound.get()));
-		}
+		let _sound = cx.ui.windows.part::<Button>(id).sound;
 		if let Some(parent) = parent_of(cx, id) {
 			dispatch::button_hovered(cx, parent);
 		}

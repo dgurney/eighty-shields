@@ -404,7 +404,6 @@ impl Surface {
 		width: i32,
 		height: i32,
 		bits: i32,
-		_flags: u32,
 	) -> u32 {
 		if width < 0 || height < 0 {
 			return BAD_ARGUMENT;

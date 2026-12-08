@@ -437,7 +437,7 @@ impl Unit {
 				.animation
 				.info
 				.expect("a unit on the map holds its art");
-			UnitTypeArt::stop_sound(cx.es, art, 2, &mut cx.gs.units[u].animation);
+			UnitTypeArt::stop_sound(cx.es, art, 2);
 			let to_y = approach_y(cx.gs, from_y, y);
 			{
 				let a = &mut cx.gs.units[u].animation;

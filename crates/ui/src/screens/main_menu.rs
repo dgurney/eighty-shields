@@ -6,9 +6,7 @@
 //! line, Escape the last item, Up and Down move the line, a click the item
 //! under the mouse) until a pick sets main_menu_choice.
 
-use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::TextReader;
 use civ3_engine::pcx::Surface;
 use civ3_engine::state::EngineState;
@@ -149,7 +147,7 @@ fn sound(cx: &mut UiCx<'_>, effect: u32) -> u32 {
 /// A click while the menu is shown, wherever the mouse is: the item under
 /// the mouse picked where it is the highlighted one, else highlighted, with
 /// its sound, and the menu drawn again.
-pub fn main_menu_click(cx: &mut UiCx<'_>, _x: i32, _y: i32) {
+pub fn main_menu_click(cx: &mut UiCx<'_>) {
 	let at = place(cx.gs);
 	let item = item_under_mouse(cx, at);
 	if item == -1 {
@@ -185,9 +183,6 @@ pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 		let at = place(cx.gs);
 		let now = item_under_mouse(cx, at);
 		if now != hovered {
-			if feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERLEFT.get());
-			}
 			main_menu_draw(cx);
 			hovered = now;
 		}

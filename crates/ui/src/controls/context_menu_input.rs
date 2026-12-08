@@ -2,8 +2,6 @@
 //! over its rows, its presses and releases, and its keys (the arrows,
 //! Enter, Escape and the items' mnemonic letters).
 
-use civ3_base::literals::source::STR_MOUSEOVERLEFT;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::ui::map::regions::rect_contains;
@@ -60,9 +58,6 @@ fn change_chosen(cx: &mut UiCx<'_>, id: WindowId, old: i32, chosen: i32) {
 	ContextMenu::draw_item(cx, id, old, 1);
 	if old == chosen {
 		return;
-	}
-	if chosen != -1 && feedback_on(cx.es) != 0 {
-		feedback_play(STR_MOUSEOVERLEFT.get());
 	}
 	ContextMenu::draw_item(cx, id, chosen, 1);
 }

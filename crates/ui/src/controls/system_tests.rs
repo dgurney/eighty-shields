@@ -279,14 +279,14 @@ fn controls_match_expected() {
 		control(cx, b),
 		digest(cx, b)
 	));
-	Control::press(cx, b, 0, 0);
+	Control::press(cx, b);
 	Button::paint(cx, b);
 	say(format!(
 		"button pressed: {} {}",
 		control(cx, b),
 		digest(cx, b)
 	));
-	Control::button_up(cx, b, 0, 0);
+	Control::button_up(cx, b);
 	Button::input_leave(cx, b, -1, -1);
 	Button::paint(cx, b);
 	say(format!(
@@ -317,8 +317,8 @@ fn controls_match_expected() {
 		control(cx, t)
 	));
 	for k in 0..2 {
-		Control::press(cx, t, 0, 0);
-		Control::button_up(cx, t, 0, 0);
+		Control::press(cx, t);
+		Control::button_up(cx, t);
 		Button::paint(cx, t);
 		say(format!("toggle {k}: {} {}", control(cx, t), digest(cx, t)));
 	}

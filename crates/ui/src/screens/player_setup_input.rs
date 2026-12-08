@@ -3,10 +3,9 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::strings::{read_decimal, write_decimal};
-use civ3_base::literals::source::{STR_MOUSEOVERLEFT, STR_ZERO};
+use civ3_base::literals::source::STR_ZERO;
 use civ3_base::text::cstr;
 use civ3_base::x86::bit;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::pcx::SurfaceOwner;
 use civ3_engine::regions::WindowId;
@@ -141,9 +140,6 @@ impl PlayerSetup {
 		}
 		if s.hovered == before {
 			return;
-		}
-		if setup(cx, id).hovered != -1 && feedback_on(cx.es) != 0 {
-			feedback_play(STR_MOUSEOVERLEFT.get());
 		}
 		refresh(cx, id);
 	}

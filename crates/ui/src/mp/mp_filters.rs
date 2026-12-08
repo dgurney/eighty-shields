@@ -472,11 +472,6 @@ impl MpFilters {
 			return;
 		}
 		filters(cx, id).hovered = at;
-		if at != -1 && civ3_engine::feedback::feedback_on(cx.es) != 0 {
-			civ3_engine::feedback::feedback_play(
-				civ3_base::literals::source::STR_MOUSEOVERLEFT.get(),
-			);
-		}
 		dispatch::refresh(cx, id);
 	}
 

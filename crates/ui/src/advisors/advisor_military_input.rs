@@ -1,7 +1,6 @@
 //! The military advisor's input, its menus and its making.
 
 use civ3_base::x86::divide_error;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::ui::map::regions::{region_map_add, region_map_at};
 use civ3_game::city::{City, CityRef};
@@ -34,9 +33,7 @@ use crate::main_screen::MainScreen;
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{STR_COLON_SHORT, STR_MOUSEOVERLEFTRIGHT, STR_MOUSEOVERRIGHT};
 use crate::state::UiCx;
-use civ3_base::literals::source::{
-	STR_CLOSE_PAREN, STR_DOT, STR_MOUSEOVERLEFT, STR_OPEN_PAREN, STR_SLASH, STR_SPACE,
-};
+use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_DOT, STR_OPEN_PAREN, STR_SLASH, STR_SPACE};
 
 mod source_literals {
 	pub const STR_GCON_LEADERS: &[u8] = b"GCON_Leaders";
@@ -100,13 +97,6 @@ fn wheel_value(position: &mut i32, limit: i32, delta: i32) -> bool {
 
 fn reset_row_scrolls(cx: &mut UiCx<'_>, id: WindowId) {
 	screen_mut(cx, id).row_columns = [[0; 6]; 4];
-}
-
-/// A sound of the interface, where its sounds are on.
-fn feedback(cx: &mut UiCx<'_>, name: &[u8]) {
-	if feedback_on(cx.es) != 0 {
-		feedback_play(name);
-	}
 }
 
 /// The region of the screen's map of regions at (x, y): its id, or none.
@@ -273,7 +263,7 @@ impl MilitaryAdvisor {
 				refresh(cx);
 			}
 		};
-		Advisor::word_box_move(cx, id, x, y);
+		Advisor::word_box_move(cx, x, y);
 		screen_mut(cx, id).pointed_tab = -1;
 		// The original leaves the unit and the city at 0 before its calls.
 		unit_at = None;
@@ -313,9 +303,7 @@ impl MilitaryAdvisor {
 					}
 					screen_mut(cx, id).chooser_highlighted = 1;
 					refresh(cx);
-					if screen(cx, id).chooser_pointed_at != 0 {
-						feedback(cx, STR_MOUSEOVERLEFT.get());
-					}
+					if screen(cx, id).chooser_pointed_at != 0 {}
 					return;
 				}
 				6 => {
@@ -324,7 +312,6 @@ impl MilitaryAdvisor {
 						return;
 					}
 					set_area(cx, 1);
-					feedback(cx, STR_MOUSEOVERLEFTRIGHT);
 					return;
 				}
 				7 => {
@@ -333,7 +320,6 @@ impl MilitaryAdvisor {
 						return;
 					}
 					set_area(cx, 2);
-					feedback(cx, STR_MOUSEOVERLEFT.get());
 					return;
 				}
 				_ => {}
@@ -346,18 +332,14 @@ impl MilitaryAdvisor {
 		if pointed != lit {
 			screen_mut(cx, id).highlighted_tab = pointed;
 			refresh(cx);
-			if pointed != -1 {
-				feedback(cx, STR_MOUSEOVERLEFT.get());
-			}
+			if pointed != -1 {}
 		}
 		let over = screen(cx, id).chooser_highlighted != 0;
 		screen_mut(cx, id).chooser_pointed_at = 0;
 		if over {
 			screen_mut(cx, id).chooser_highlighted = 0;
 			refresh(cx);
-			if screen(cx, id).chooser_pointed_at != 0 {
-				feedback(cx, STR_MOUSEOVERLEFT.get());
-			}
+			if screen(cx, id).chooser_pointed_at != 0 {}
 		}
 		if region != 6 && region != 7 && screen(cx, id).map_cursor != 0 {
 			Window::set_cursor(cx, id, 0x7f00);
@@ -376,12 +358,11 @@ impl MilitaryAdvisor {
 				(None, None) => -1,
 			};
 			if unit.is_some() || city.is_some() {
-				let name = if who == screen_player(cx) {
+				let _name = if who == screen_player(cx) {
 					STR_MOUSEOVERLEFTRIGHT
 				} else {
 					STR_MOUSEOVERRIGHT.get()
 				};
-				feedback(cx, name);
 				set_area(cx, -1);
 			}
 			let s = screen_mut(cx, id);

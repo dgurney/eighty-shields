@@ -129,9 +129,6 @@ pub struct EngineState {
 	pub direct_draw_surface: Option<DirectDrawSurface>,
 	pub direct_draw_clipper: Option<DirectDrawClipper>,
 	pub file_window_title: Option<Vec<u8>>,
-	// `crate::feedback`'s.
-	pub feedback_project: u32,
-	pub feedback_device: u32,
 	// `crate::files`'s.
 	pub search_paths: Box<[u8; 0x400]>,
 	// `crate::graphics::engine_check_box_sprites`'s.
@@ -291,8 +288,6 @@ impl EngineState {
 			direct_draw_surface: None,
 			direct_draw_clipper: None,
 			file_window_title: None,
-			feedback_project: 0,
-			feedback_device: 0,
 			search_paths: Box::new([0; 0x400]),
 			engine_check_box_sprite_destructed: 0,
 			sound_first: None,

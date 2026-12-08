@@ -409,7 +409,7 @@ fn blink_tick(cx: &mut UiCx<'_>, frequency: i64, gui: WindowId) {
 /// released], the animations run and, as the turn waits with no modal
 /// window, the map scrolled at its edges. Its word is not read; what it
 /// returns nothing reads.
-pub fn input_tick(cx: &mut UiCx<'_>, _word: Word) -> u32 {
+pub fn input_tick(cx: &mut UiCx<'_>) -> u32 {
 	if cx.gs.no_game_running != 0 || cx.gs.quit_game != 0 {
 		return 0;
 	}

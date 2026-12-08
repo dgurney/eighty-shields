@@ -263,11 +263,11 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	state(cx, "next2");
 	Civilopedia::button(cx, id, Civilopedia::BACK_ID);
 	state(cx, "back");
-	Civilopedia::key_down(cx, id, 0, 0x25);
+	Civilopedia::key_down(cx, id, 0x25);
 	state(cx, "left");
-	Civilopedia::key_down(cx, id, 0, 0x25);
+	Civilopedia::key_down(cx, id, 0x25);
 	state(cx, "left2");
-	Civilopedia::key_down(cx, id, 0, 0x27);
+	Civilopedia::key_down(cx, id, 0x27);
 	state(cx, "right");
 	Civilopedia::button(cx, id, Civilopedia::FORWARD_ID);
 	state(cx, "forward");
@@ -281,11 +281,11 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	state(cx, "hover_past_z");
 	Civilopedia::mouse_move(cx, id, 10, 10);
 	state(cx, "hover_off");
-	Civilopedia::follow_name_link(cx, id, 0, b"PRTO_Warrior");
+	Civilopedia::follow_name_link(cx, id, b"PRTO_Warrior");
 	state(cx, "warrior");
-	Civilopedia::follow_number_link(cx, id, 0, pottery);
+	Civilopedia::follow_number_link(cx, id, pottery);
 	state(cx, "number");
-	Civilopedia::follow_name_link(cx, id, 0, b"NO_SUCH_KEY");
+	Civilopedia::follow_name_link(cx, id, b"NO_SUCH_KEY");
 	state(cx, "missing");
 	// The tech that allows the most, the first of them.
 	let pedia = cx.ui.windows.part::<Civilopedia>(id);

@@ -57,7 +57,7 @@ pub fn draw_tile_yields(
 	};
 	let food = {
 		let city = worker(cx);
-		Map::food_yield_at(cx.gs, x, y, terrain(cx), player, 0, city)
+		Map::food_yield_at(cx.gs, x, y, player, 0, city)
 	};
 	let shields = {
 		let city = worker(cx);
@@ -65,7 +65,7 @@ pub fn draw_tile_yields(
 	};
 	let commerce = {
 		let city = worker(cx);
-		Map::commerce_yield_at(cx.gs, x, y, terrain(cx), player, 0, city)
+		Map::commerce_yield_at(cx.gs, x, y, player, 0, city)
 	};
 	let total = food + shields + commerce;
 	let (food_sprite, shield_sprite, commerce_sprite) = (
