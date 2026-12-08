@@ -7,16 +7,97 @@
 //! sounds cleared.
 
 use civ3_base::literals::Text;
-use civ3_engine::audio::{SoundDevice, SoundDevicePlace, SoundProxy};
+use civ3_engine::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy, SoundWave};
 use civ3_game::audio_policy::{interface_sound_load, main_menu_music};
 use civ3_game::scenario::Scenario;
 use civ3_game::state::PopupChoicesHook;
+use civ3_io::config::MenuMusic;
 
 use crate::engine::window_state::SystemHook;
 use crate::state::UiCx;
 
 const CREDITS_MUSIC_FILENAME: &[u8] = b"sounds\\Credit Music mix.mp3";
 civ3_base::string!(STR_MENU_MUSIC_FILENAME_TEXT = b"Sounds\\menu\\menu1.mp3");
+
+/// The menu music tracks Civ3 Complete may ship with: each setting, its
+/// guest path under the install root, and its label in Remaster Settings.
+const MENU_MUSIC_TRACKS: [(MenuMusic, &[u8], &[u8]); 3] = [
+	(
+		MenuMusic::Conquests,
+		b"C:\\Civ3\\Conquests\\Sounds\\Menu\\Menu1.mp3",
+		b"Conquests",
+	),
+	(
+		MenuMusic::Ptw,
+		b"C:\\Civ3\\civ3PTW\\Sounds\\Menu\\Menu1.mp3",
+		b"Play the World",
+	),
+	(
+		MenuMusic::Civ3,
+		b"C:\\Civ3\\Sounds\\Menu\\Menu1.mp3",
+		b"Civilization III",
+	),
+];
+
+fn menu_music_exists(path: &[u8]) -> bool {
+	civ3_io::file::attributes(path).is_ok_and(|attr| !attr.directory)
+}
+
+fn menu_music_path(choice: MenuMusic) -> Option<&'static [u8]> {
+	MENU_MUSIC_TRACKS
+		.into_iter()
+		.find(|&(music, _, _)| music == choice)
+		.map(|(_, path, _)| path)
+		.filter(|path| menu_music_exists(path))
+}
+
+/// The menu music tracks whose MP3 files exist in the current install,
+/// paired with their Remaster Settings labels.
+pub fn available_menu_music() -> Vec<(MenuMusic, &'static [u8])> {
+	MENU_MUSIC_TRACKS
+		.into_iter()
+		.filter(|&(_, path, _)| menu_music_exists(path))
+		.map(|(music, _, label)| (music, label))
+		.collect()
+}
+
+/// Reopens `menu_music` with the track selected in civ3remaster.ini,
+/// restarting playback immediately when on the main menu with music on.
+pub fn reload_menu_music(cx: &mut UiCx<'_>) {
+	if cx.es.sound_initialized == 0 {
+		return;
+	}
+	let menu_music = cx.gs.menu_music;
+	if Sound::proxy(&cx.es.sounds[menu_music]).channel >= 16 {
+		return;
+	}
+	let choice = civ3_io::config::current().menu_music;
+	let Some(path) = menu_music_path(choice).or_else(|| {
+		MENU_MUSIC_TRACKS
+			.into_iter()
+			.map(|(_, path, _)| path)
+			.find(|path| menu_music_exists(path))
+	}) else {
+		return;
+	};
+	let loaded = Sound::proxy(&cx.es.sounds[menu_music])
+		.filename
+		.as_deref()
+		.and_then(civ3_io::vfs::to_host);
+	if loaded.is_some() && loaded == civ3_io::vfs::to_host(path) {
+		return;
+	}
+	let should_play = SoundProxy::wave_is_playing(cx.es, menu_music) != 0
+		|| (cx.ui.main_menu_shown != 0 && cx.gs.game.preferences & 8 != 0);
+	SoundProxy::stop(cx.es, menu_music);
+	Sound::destruct(cx.es, menu_music);
+	cx.es.sounds[menu_music] = Sound::Proxy(SoundWave::new());
+	SoundProxy::wave_open(cx.es, menu_music, Some(path), 0x506);
+	SoundDevice::mixer_add(cx.es, SoundDevicePlace::Wave, 0, Some(menu_music));
+	if should_play {
+		SoundProxy::wave_play(cx.es, menu_music);
+	}
+}
 
 /// The menu's music (`MENU_MUSIC_FILENAME`, 0x0072b1ac): an original
 /// writable global that only its initial value fills.
@@ -58,7 +139,15 @@ pub fn sound_set_up(cx: &mut UiCx<'_>) {
 	main_menu_music(&mut cx.rules());
 	interface_sound_load(&mut cx.rules());
 	let wave = SoundDevicePlace::Wave;
-	let menu = Scenario::resolve(&mut cx.rules(), MENU_MUSIC_FILENAME.get(), true).to_vec();
+	let menu = match civ3_io::config::current().menu_music {
+		MenuMusic::Conquests => {
+			Scenario::resolve(&mut cx.rules(), MENU_MUSIC_FILENAME.get(), true).to_vec()
+		}
+		choice => match menu_music_path(choice) {
+			Some(path) => path.to_vec(),
+			None => Scenario::resolve(&mut cx.rules(), MENU_MUSIC_FILENAME.get(), true).to_vec(),
+		},
+	};
 	let menu_music = cx.gs.menu_music;
 	SoundProxy::wave_open(cx.es, menu_music, Some(&menu), 0x506);
 	SoundDevice::mixer_add(cx.es, wave, 0, Some(menu_music));

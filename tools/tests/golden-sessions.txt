@@ -2041,12 +2041,12 @@ session victory_status_ranking_scroll 3 autosaves=0 save=saves/middle_ages_histo
 # (Starting Science 70%, Starting Luxuries 20%) and accept, confirming the
 # popup leaves game state and RNG untouched, the loaded game's rates too.
 remastersettings = $load;hash;key ctrl+p;wait idle;click 140 738;wait idle
-remastersettings += ;click 600 308;wait idle;click 580 447;wait idle;click 600 344;wait idle;click 580 398;wait idle
-remastersettings += ;click 360 394;wait idle;click 685 426;wait idle;click 580 498;wait idle
-remastersettings += ;click 360 458;wait idle;click 360 486;wait idle;key ESCAPE;wait idle
+remastersettings += ;click 600 289;wait idle;click 580 428;wait idle;click 600 325;wait idle;click 580 379;wait idle
+remastersettings += ;click 360 375;wait idle;click 685 407;wait idle;click 580 479;wait idle
+remastersettings += ;click 360 439;wait idle;click 360 467;wait idle;click 600 500;wait idle;click 580 544;wait idle;key ESCAPE;wait idle
 remastersettings += ;click 140 738;wait idle
-remastersettings += ;click 600 308;wait idle;click 580 447;wait idle;click 600 344;wait idle;click 580 398;wait idle
-remastersettings += ;click 360 394;wait idle;click 685 426;wait idle;click 580 498;wait idle
-remastersettings += ;click 360 458;wait idle;click 360 486;wait idle;click 663 535;wait idle
+remastersettings += ;click 600 289;wait idle;click 580 428;wait idle;click 600 325;wait idle;click 580 379;wait idle
+remastersettings += ;click 360 375;wait idle;click 685 407;wait idle;click 580 479;wait idle
+remastersettings += ;click 360 439;wait idle;click 360 467;wait idle;click 600 500;wait idle;click 580 544;wait idle;click 663 554;wait idle
 remastersettings += ;click 968 740;wait idle;hash;quit
 session remastersettings 2 autosaves=0 save=saves/rome_unit_actions.SAV script=$remastersettings

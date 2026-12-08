@@ -4,7 +4,7 @@
 
 use std::fs;
 
-use civ3_io::config::{self, PresentMode, RemasterSettings};
+use civ3_io::config::{self, MenuMusic, PresentMode, RemasterSettings};
 
 #[test]
 fn settings_written_read_and_kept() {
@@ -16,6 +16,7 @@ fn settings_written_read_and_kept() {
 	assert!(config::load_settings(path.clone()));
 	assert!(path.exists());
 	assert!(contents().contains("\nSkipIntro=0\n"));
+	assert!(contents().contains("\nMenuMusic=conquests\n"));
 
 	// A file with some values changed and custom comments.
 	fs::write(
@@ -61,6 +62,7 @@ fn settings_written_read_and_kept() {
 		fullscreen: true,
 		scale: 2.0,
 		skip_intro: false,
+		menu_music: MenuMusic::Civ3,
 		start_science: 70,
 		start_luxury: 30,
 	}));
@@ -68,6 +70,7 @@ fn settings_written_read_and_kept() {
 	assert!(c.fullscreen);
 	assert_eq!(c.scale, 2.0);
 	assert!(!c.skip_intro);
+	assert_eq!(c.menu_music, MenuMusic::Civ3);
 	assert_eq!((c.start_science, c.start_luxury), (70, 30));
 	let updated = contents();
 	for line in [
@@ -76,6 +79,7 @@ fn settings_written_read_and_kept() {
 		"\nFullscreen=1\n",
 		"\nScale=2\n",
 		"\nSkipIntro=0\n",
+		"\nMenuMusic=civ3\n",
 		"\nScience=70\nLuxuries=30\n",
 		"\nUpdateRate=110\n",
 	] {

@@ -192,8 +192,8 @@ settle = a: key b;wait idle;key RETURN;wait idle;$(both 4 300)b: key b;wait idle
 # Remaster Settings (Preferences, then its button): the rows at y `science`
 # and `luxury` of Starting Science's and Starting Luxuries' lists, OK, and
 # the Preferences screen closed.
-def rates g science luxury = $g: wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle;click 600 308;wait idle;click 580 $science;wait idle;click 600 344;wait idle;click 580 $luxury;wait idle;click 663 535;wait idle;click 968 740;wait idle;
-session start_rates games=2 hashes=a:2 b:2 script=$(rates a 447 398)$(rates b 379 466)$lobby$hostnew;$joinlist;$tiny$ready$(both 6 300)ab: hash
+def rates g science luxury = $g: wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle;click 600 289;wait idle;click 580 $science;wait idle;click 600 325;wait idle;click 580 $luxury;wait idle;click 663 554;wait idle;click 968 740;wait idle;
+session start_rates games=2 hashes=a:2 b:2 script=$(rates a 428 379)$(rates b 360 447)$lobby$hostnew;$joinlist;$tiny$ready$(both 6 300)ab: hash
 session newgame games=2 hashes=a:2 b:2 script=$lobby$hostnew;$joinlist;$tiny b: click 486 739;wait idle;type hi;key RETURN;wait idle;$(both 4 300)$ready$settle$(ends a)$(both 4 300)$(ends b)$(both 10 300)ab: hash
 # Game Mode, Scenario; the scenario list's No Civ Traits.biq, OK.
 session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 300)a: click 170 517;wait idle;click 972 744;wait idle;$(both 6 300)$tiny$ready

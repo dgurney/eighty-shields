@@ -126,15 +126,17 @@ and defaults game resolution to `window_pixels / desktop_scale`.
 
 ## Settings (`civ3remaster.ini`)
 
-`Science`, `Luxuries`, `Fullscreen`, `Scale`, `SkipIntro`, and `conquests.ini`'s
-`WindowsFileBox` can also be changed in-game via **Remaster Settings** on the
-Preferences screen (on iOS, Fullscreen and file dialogs are omitted), where a
-starting rate raised past 100% with the other lowers the other, as on the
-domestic advisor.
+`Science`, `Luxuries`, `Fullscreen`, `Scale`, `SkipIntro`, `MenuMusic`, and
+`conquests.ini`'s `WindowsFileBox` can also be changed in-game via **Remaster
+Settings** on the Preferences screen (on iOS, Fullscreen and file dialogs are
+omitted; Menu Music only lists tracks present in the install and is omitted when
+fewer than two exist), where a starting rate raised past 100% with the other
+lowers the other, as on the domestic advisor.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `[General] SkipIntro` | `0` | Skip the intro movie |
+| `[General] MenuMusic` | `conquests` | Main menu music (`conquests`, `ptw`, or `civ3`) |
 | `[NewGame] Science`, `Luxuries` | `50`, `0` | Starting rates of this machine's player in a new single-player or network game, not hotseat or play by email (`0`–`100` in steps of `10`, together at most `100`; taxes take the rest; the starting government's limit holds each, science and then luxury taking what taxes cannot) |
 | `[Display] Fullscreen` | `0` | Borderless fullscreen (`Alt+Enter` toggles) |
 | `HighDPI` | `1` | Present at native pixel density |

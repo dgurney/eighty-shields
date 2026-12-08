@@ -26,9 +26,15 @@ fn read(path: &Path) -> Option<String> {
 	}
 }
 
-/// Plays `script` with civ3remaster.ini holding `initial`, giving that file
-/// and the game's conquests.ini (empty where the game wrote none) after.
-fn play(case: &Case, initial: &str, script: &str) -> (String, String) {
+/// Plays `script` with civ3remaster.ini holding `initial` and optional
+/// hidden install folders (`CIV3R_OVERLAY_HIDE`), giving that file and the
+/// game's conquests.ini (empty where the game wrote none) after.
+fn play_with_hidden(
+	case: &Case,
+	initial: &str,
+	hide: Option<&str>,
+	script: &str,
+) -> (String, String) {
 	let overlay = case.scratch().join("overlay");
 	std::fs::create_dir(&overlay).unwrap();
 	let settings = case.scratch().join("civ3remaster.ini");
@@ -38,10 +44,17 @@ fn play(case: &Case, initial: &str, script: &str) -> (String, String) {
 		.env("CIV3R_OVERLAY", &overlay)
 		.env("CIV3R_SETTINGS", &settings)
 		.env("CIV3R_SCRIPT", format!("{script};quit"));
+	if let Some(hide) = hide {
+		command.env("CIV3R_OVERLAY_HIDE", hide);
+	}
 	case.run_ok("remaster_settings", command);
 	let saved = read(&settings).unwrap_or_else(|| panic!("{} is gone", settings.display()));
 	let prefs = read(&overlay.join("Conquests/conquests.ini")).unwrap_or_default();
 	(saved, prefs)
+}
+
+fn play(case: &Case, initial: &str, script: &str) -> (String, String) {
+	play_with_hidden(case, initial, None, script)
 }
 
 /// Every setting changed, then OK: Starting Science 70%, then Starting
@@ -52,13 +65,14 @@ fn save() {
 		return;
 	};
 	let script = format!(
-		"{OPEN};click 600 308;wait idle;click 580 447;wait idle;click 600 344;wait idle;click 580 466;wait idle;click 360 394;wait idle;click 685 426;wait idle;click 580 498;wait idle;click 360 458;wait idle;click 360 486;wait idle;click 663 535;wait idle"
+		"{OPEN};click 600 289;wait idle;click 580 428;wait idle;click 600 325;wait idle;click 580 447;wait idle;click 360 375;wait idle;click 685 407;wait idle;click 580 479;wait idle;click 360 439;wait idle;click 360 467;wait idle;click 600 500;wait idle;click 580 544;wait idle;click 663 554;wait idle"
 	);
 	let (saved, prefs) = play(&case, "[Debug]\nUpdateRate=90\n", &script);
 	expect_in(&prefs, "WindowsFileBox=1");
 	for line in [
 		"[General]\n",
 		"\nSkipIntro=1\n",
+		"\nMenuMusic=ptw\n",
 		"\nScience=40\nLuxuries=60\n",
 		"\nFullscreen=1\n",
 		"\nScale=1.5\n",
@@ -76,7 +90,7 @@ fn rates_kept_whole() {
 		return;
 	};
 	let script =
-		format!("{OPEN};click 600 308;wait idle;click 580 481;wait idle;click 663 535;wait idle");
+		format!("{OPEN};click 600 289;wait idle;click 580 462;wait idle;click 663 554;wait idle");
 	let (saved, _) = play(&case, "[NewGame]\nScience=30\nLuxuries=40\n", &script);
 	expect_in(&saved, "\nScience=90\nLuxuries=10\n");
 }
@@ -87,9 +101,9 @@ fn cancel() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	let initial = "[General]\nSkipIntro=0\n[Display]\nFullscreen=0\nScale=1\n";
+	let initial = "[General]\nSkipIntro=0\nMenuMusic=conquests\n[Display]\nFullscreen=0\nScale=1\n";
 	let script = format!(
-		"{OPEN};click 600 308;wait idle;click 580 447;wait idle;click 360 394;wait idle;click 360 458;wait idle;click 360 486;wait idle;key ESCAPE;wait idle"
+		"{OPEN};click 600 289;wait idle;click 580 428;wait idle;click 360 375;wait idle;click 360 439;wait idle;click 360 467;wait idle;click 600 500;wait idle;click 580 544;wait idle;key ESCAPE;wait idle"
 	);
 	let (saved, prefs) = play(&case, initial, &script);
 	assert!(
@@ -111,7 +125,7 @@ fn fixed_scale() {
 	// The disabled Scale picker clicked, and where its list would open below
 	// the last row, then SkipIntro toggled and OK.
 	let script = format!(
-		"{OPEN};click 600 423;wait idle;click 580 525;wait idle;click 360 473;wait idle;click 663 539;wait idle"
+		"{OPEN};click 600 398;wait idle;click 580 535;wait idle;click 360 448;wait idle;click 663 563;wait idle"
 	);
 	let (saved, _) = play(
 		&case,
@@ -125,4 +139,40 @@ fn fixed_scale() {
 	] {
 		expect_in(&saved, line);
 	}
+}
+
+/// When Play the World's menu music is absent, the dropdown omits it so the
+/// second choice is Civilization III.
+#[test]
+fn menu_music_omits_missing_track() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let script =
+		format!("{OPEN};click 600 507;wait idle;click 580 551;wait idle;click 663 548;wait idle");
+	let (saved, _) = play_with_hidden(
+		&case,
+		"[General]\nSkipIntro=0\nMenuMusic=conquests\n",
+		Some("civ3PTW/Sounds/Menu"),
+		&script,
+	);
+	expect_in(&saved, "\nMenuMusic=civ3\n");
+}
+
+/// When only one menu music track exists, the Menu Music picker is omitted
+/// and civ3remaster.ini's existing value is left alone.
+#[test]
+fn menu_music_hidden_when_only_one_track() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let script = format!("{OPEN};click 360 458;wait idle;click 663 535;wait idle");
+	let (saved, _) = play_with_hidden(
+		&case,
+		"[General]\nSkipIntro=0\nMenuMusic=ptw\n",
+		Some("civ3PTW/Sounds/Menu,Sounds/Menu"),
+		&script,
+	);
+	expect_in(&saved, "\nSkipIntro=1\n");
+	expect_in(&saved, "\nMenuMusic=ptw\n");
 }

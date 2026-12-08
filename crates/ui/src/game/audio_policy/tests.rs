@@ -1,7 +1,8 @@
-//! Tests for audio set-up (`sound_set_up`).
+//! Tests for audio set-up (`sound_set_up`) and menu music selection /
+//! reloading (`available_menu_music`, `reload_menu_music`).
 //!
-//! Each case runs in a child process in deterministic mode because the VFS is
-//! process-global. Requires `CIV3_DIR` and is skipped without it.
+//! Each case runs in a child process in deterministic mode because the VFS and
+//! settings are process-global. Requires `CIV3_DIR` and is skipped without it.
 
 use std::path::PathBuf;
 
@@ -9,12 +10,14 @@ use civ3_engine::audio::Sound;
 use civ3_engine::engine_statics;
 use civ3_engine::state::EngineState;
 use civ3_game::state::{GameState, PopupChoicesHook};
+use civ3_io::config::{self, MenuMusic, RemasterSettings};
 use civ3_jgl::graphsy::Graphsy;
 
 use crate::engine::window_state::SystemHook;
 use crate::state::{InterfaceState, UiCx};
 
 const SOUND_SET_UP_CHILD: &str = "CIV3R_SOUND_SET_UP_PREFERENCES";
+const MENU_MUSIC_CHILD: &str = "CIV3R_MENU_MUSIC_CHILD";
 
 fn run_in_child(test_name: &str, env_key: &str, env_value: &str) {
 	let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -34,9 +37,14 @@ fn run_in_child(test_name: &str, env_key: &str, env_value: &str) {
 	);
 }
 
-fn with_initialized_ui(tag: &str, run: impl FnOnce(&mut UiCx<'_>)) {
+fn with_initialized_ui(tag: &str, settings_text: Option<&str>, run: impl FnOnce(&mut UiCx<'_>)) {
 	let install = PathBuf::from(std::env::var_os("CIV3_DIR").unwrap());
 	let scratch = civ3_game::testing::load::Scratch::new(tag);
+	if let Some(text) = settings_text {
+		let settings = scratch.path().join("civ3remaster.ini");
+		std::fs::write(&settings, text).unwrap();
+		assert!(config::load_settings(settings));
+	}
 	let _files = crate::testing::files(
 		install,
 		civ3_io::vfs::GAME_FOLDER,
@@ -94,7 +102,7 @@ fn with_initialized_ui(tag: &str, run: impl FnOnce(&mut UiCx<'_>)) {
 }
 
 fn check_sound_set_up(preferences: u32) {
-	with_initialized_ui("sound-set-up", |cx| {
+	with_initialized_ui("sound-set-up", None, |cx| {
 		let menu = cx.gs.menu_music;
 		let credits = cx.gs.credits_music;
 		let hooks = &mut cx.ui.window_hook_defaults;
@@ -186,4 +194,79 @@ fn sound_set_up_configures_channels_hooks_and_tracks() {
 			preferences,
 		);
 	}
+}
+
+fn check_menu_music() {
+	with_initialized_ui("menu-music", Some("[General]\nMenuMusic=ptw\n"), |cx| {
+		let available: Vec<MenuMusic> = super::available_menu_music()
+			.into_iter()
+			.map(|(music, _)| music)
+			.collect();
+		assert_eq!(
+			available,
+			vec![MenuMusic::Conquests, MenuMusic::Ptw, MenuMusic::Civ3]
+		);
+
+		cx.gs.game.preferences = 0xc;
+		super::sound_set_up(cx);
+
+		let menu_file = |cx: &UiCx<'_>| {
+			Sound::proxy(&cx.es.sounds[cx.gs.menu_music])
+				.filename
+				.clone()
+		};
+		assert_eq!(
+			menu_file(cx).as_deref(),
+			Some(b"C:\\Civ3\\civ3PTW\\Sounds\\Menu\\Menu1.mp3".as_slice())
+		);
+
+		let save_music = |menu_music| {
+			assert!(config::save_remaster(RemasterSettings {
+				fullscreen: false,
+				scale: 0.0,
+				skip_intro: false,
+				menu_music,
+				start_science: 50,
+				start_luxury: 0,
+			}));
+		};
+		save_music(MenuMusic::Civ3);
+		super::reload_menu_music(cx);
+		assert_eq!(
+			menu_file(cx).as_deref(),
+			Some(b"C:\\Civ3\\Sounds\\Menu\\Menu1.mp3".as_slice())
+		);
+		assert_eq!(Sound::proxy(&cx.es.sounds[cx.gs.menu_music]).channel, 0);
+
+		// Hide PTW's menu music: available_menu_music omits it, and selecting it
+		// falls back to Conquests.
+		civ3_io::vfs::hide(b"C:\\Civ3\\civ3PTW\\Sounds\\Menu");
+		let available: Vec<MenuMusic> = super::available_menu_music()
+			.into_iter()
+			.map(|(music, _)| music)
+			.collect();
+		assert_eq!(available, vec![MenuMusic::Conquests, MenuMusic::Civ3]);
+		save_music(MenuMusic::Ptw);
+		super::reload_menu_music(cx);
+		assert_eq!(
+			menu_file(cx).as_deref(),
+			Some(b"C:\\Civ3\\Conquests\\Sounds\\Menu\\Menu1.mp3".as_slice())
+		);
+	});
+}
+
+#[test]
+fn menu_music_selection_and_reload() {
+	if std::env::var_os(MENU_MUSIC_CHILD).is_some() {
+		check_menu_music();
+		return;
+	}
+	if std::env::var_os("CIV3_DIR").is_none() {
+		return;
+	}
+	run_in_child(
+		"game::audio_policy::tests::menu_music_selection_and_reload",
+		MENU_MUSIC_CHILD,
+		"1",
+	);
 }
