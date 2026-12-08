@@ -162,12 +162,11 @@ impl Fighter {
 	/// The attacker advanced halfway toward the defender's tile
 	/// (0x004a4be0).
 	pub fn animate_advance(cx: &mut Cx<'_>, attacker: UnitRef, defender: UnitRef) {
-		let (mut dx, mut dy) = (0, 0);
 		let (attack_direction, ax, ay) = {
 			let f = &cx.gs.scenario.fighter;
 			(f.attack_direction, f.attacker_x, f.attacker_y)
 		};
-		neighbor_offset(attack_direction, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(attack_direction);
 		let x = (pixel_x(ax) + pixel_x(ax + dx)) / 2;
 		let y = (pixel_y(ay) + pixel_y(ay + dy)) / 2;
 		{

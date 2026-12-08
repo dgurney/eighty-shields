@@ -413,11 +413,10 @@ impl Unit {
 		}
 		let map = &gs.scenario.map;
 		let (ux, uy) = (u.x, u.y);
-		let (mut dx, mut dy) = (0, 0);
 		let mut next = unused as i32;
 		let mut s = Stack { next: &mut next };
 		for n in 1..SIGHT_TILES {
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let (mut x, mut y) = (ux + dx, uy + dy);
 			let (w, h) = (map.width, map.height);
 			if map.wrap_flags & Map::WRAPS_X != 0 {

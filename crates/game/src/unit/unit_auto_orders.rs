@@ -491,8 +491,6 @@ impl Unit {
 	/// job there or the way to it.
 	pub fn auto_city_tiles(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut dx = 0;
-		let mut dy = 0;
 		let Some(city) = find_city(cx.gs, cx.gs.units[u].ai_city) else {
 			return give_orders(cx, u, NO_ORDERS);
 		};
@@ -505,7 +503,7 @@ impl Unit {
 		if slot == 0 {
 			return give_orders(cx, u, NO_ORDERS);
 		}
-		neighbor_offset(slot, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(slot);
 		let map = &cx.gs.scenario.map;
 		let x = map.wrap_x(i32::from(cx.gs.cities[city].x) + dx);
 		let y = map.wrap_y(i32::from(cx.gs.cities[city].y) + dy);
@@ -535,8 +533,6 @@ impl Unit {
 	/// toward the nearest tile where it heals, near it and then anywhere.
 	pub fn go_heal(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut dx = 0;
-		let mut dy = 0;
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let heals = |gs: &GameState, x: i32, y: i32| Unit::can_heal_at(gs, u, x, y);
 		if heals(cx.gs, ux, uy) && tile_of(cx.gs, ux, uy).has_city() {
@@ -624,7 +620,7 @@ impl Unit {
 		};
 		let mut near = Vec::new();
 		for k in 1..0x51 {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			let x = wrap_coord(ux + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0) & 0xFFFF;
 			let y = wrap_coord(uy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0) & 0xFFFF;
@@ -724,8 +720,6 @@ impl Unit {
 	/// pillages once there.
 	pub fn raid(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut dx = 0;
-		let mut dy = 0;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		let landmass = landmass_of(cx.gs, ux, uy);
 		let step = i32::from(Unit::pop_next_move(cx, u) as i8);
@@ -754,7 +748,7 @@ impl Unit {
 			Unit::is_enemy_of_player(gs, u, p, u32::from(by_contact))
 		};
 		for k in 1..0x51 {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			let map = &cx.gs.scenario.map;
 			let x = map.wrap_x(ux + dx) & 0xFFFF;
@@ -926,7 +920,7 @@ impl Unit {
 			|gs: &GameState, x: i32, y: i32| tile_of(gs, x, y).explored & bit(owner_id) != 0;
 		let around =
 			|gs: &GameState, k: i32, from_x: i32, from_y: i32, dx: &mut i32, dy: &mut i32| {
-				neighbor_offset(k, dx, dy);
+				(*dx, *dy) = neighbor_offset(k);
 				let map = &gs.scenario.map;
 				(map.wrap_x(from_x + *dx), map.wrap_y(from_y + *dy))
 			};
@@ -1105,7 +1099,7 @@ impl Unit {
 			}
 			let mut frontier = false;
 			for j in 1..0x19 {
-				neighbor_offset(j, &mut dx, &mut dy);
+				(dx, dy) = neighbor_offset(j);
 				let map = &cx.gs.scenario.map;
 				let nx = wrap_coord(x + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
 				let ny = wrap_coord(y + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);

@@ -120,8 +120,7 @@ impl MainScreen {
 				draw_step(cx, id, px1, py1, px2, py2);
 				return cost;
 			}
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(step, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(step);
 			let map = &cx.gs.scenario.map;
 			let (nx, ny) = (map.wrap_x(x + dx), map.wrap_y(y + dy));
 			let s = screen(cx, id);

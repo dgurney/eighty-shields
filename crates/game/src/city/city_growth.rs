@@ -126,8 +126,7 @@ impl City {
 			add_citizen(gs, city);
 			City::add_or_remove_tile_yield(gs, city, 0, true);
 			for n in 1..AREA_TILES {
-				let (mut dx, mut dy) = (0, 0);
-				neighbor_offset(n, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(n);
 				let m = &gs.scenario.map;
 				let tx = m.wrap_x(x + dx);
 				let ty = m.wrap_y(y + dy);

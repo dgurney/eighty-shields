@@ -215,8 +215,7 @@ fn reveal_around(
 	wrap: impl Fn(&Map, i32, i32) -> (i32, i32),
 ) {
 	for n in 0..REVEALED {
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		let map = &cx.gs.scenario.map;
 		let (nx, ny) = wrap(map, x + dx, y + dy);
 		if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {

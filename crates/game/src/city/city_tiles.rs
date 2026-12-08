@@ -23,8 +23,7 @@ fn default_citizen(gs: &GameState) -> i32 {
 /// The n-th tile around the city, by neighbor_offset, wrapped by the map's
 /// wrap_x and wrap_y.
 fn around(gs: &GameState, n: i32, city: CityRef) -> (i32, i32) {
-	let (mut dx, mut dy) = (0, 0);
-	neighbor_offset(n, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(n);
 	let m = &gs.scenario.map;
 	let c = &gs.cities[city];
 	(m.wrap_x(i32::from(c.x) + dx), m.wrap_y(i32::from(c.y) + dy))

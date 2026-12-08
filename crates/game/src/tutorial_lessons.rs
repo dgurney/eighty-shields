@@ -131,7 +131,6 @@ fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
 /// a tech its owner knows. A resource past the GOOD records (an edited
 /// save's tile) is none of them, where the original reads past the records.
 fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> Option<i32> {
-	let (mut dx, mut dy) = (0i32, 0i32);
 	let map = &gs.scenario.map;
 	let wrap = |v: i32, size: i32, flag: u32| {
 		if map.wrap_flags & flag == 0 {
@@ -147,7 +146,7 @@ fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> Option<i32> {
 	};
 	let unit = &gs.units[u];
 	for k in 0..9 {
-		neighbor_offset(k, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(k);
 		let x = wrap(unit.x + dx, map.width, Map::WRAPS_X);
 		let y = wrap(unit.y + dy, map.height, Map::WRAPS_Y);
 		if !map.in_bounds(x, y) {

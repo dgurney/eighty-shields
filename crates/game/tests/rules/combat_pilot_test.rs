@@ -136,7 +136,6 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let gs = &*h.gs;
 	let map = &gs.scenario.map;
 	let (mut rx1, mut ry1, mut rx2, mut ry2, mut sx, mut sy) = (-1, -1, -1, -1, -1, -1);
-	let (mut dx, mut dy) = (0, 0);
 	let mut y = 0;
 	while y < map.height && rx1 < 0 {
 		let mut x = y & 1;
@@ -149,7 +148,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 			let terrain_only = river_defence_bonus(gs, -1, -1, x, y);
 			let (mut across_x, mut across_y, mut same_x, mut same_y) = (-1, -1, -1, -1);
 			for dir in 1..=8 {
-				neighbor_offset(dir, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(dir);
 				let (nx, ny) = (x + dx, y + dy);
 				if !map.in_bounds(nx, ny) {
 					continue;
@@ -422,7 +421,6 @@ fn test_radar_odds(h: &mut Harness) {
 		.unwrap_or(-1);
 	h.require(warrior >= 0, "Scenario has Warriors");
 	let map = &gs.scenario.map;
-	let (mut dx, mut dy) = (0, 0);
 	for y in 0..map.height {
 		for x in ((y & 1)..map.width).step_by(2) {
 			let gs = &*h.gs;
@@ -435,7 +433,7 @@ fn test_radar_odds(h: &mut Harness) {
 				continue;
 			}
 			for d in 1..=8 {
-				neighbor_offset(d, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(d);
 				let (nx, ny) = (x + dx, y + dy);
 				let gs = &*h.gs;
 				if !gs.scenario.map.in_bounds(nx, ny) {

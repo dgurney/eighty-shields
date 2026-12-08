@@ -310,7 +310,7 @@ impl Choice {
 	/// neighbor_offset's n-th tile around the city, wrapped, where it is on
 	/// the map.
 	fn around(&mut self, gs: &GameState, n: i32) -> Option<(i32, i32)> {
-		neighbor_offset(n, &mut self.dx, &mut self.dy);
+		(self.dx, self.dy) = neighbor_offset(n);
 		let (cx, cy) = city_xy(gs, self.city);
 		let map = &gs.scenario.map;
 		let x = map.wrap_x(cx + self.dx);
@@ -841,7 +841,7 @@ impl Choice {
 			let owner = gs.cities[city].owner as usize;
 			let ships = i32::from(gs.players[owner].units_in_production[12]);
 			if ships <= self.owner_cities(gs) / 8 && !self.enemy_near {
-				neighbor_offset(self.worker_tile, &mut self.dx, &mut self.dy);
+				(self.dx, self.dy) = neighbor_offset(self.worker_tile);
 				let far = i32::from(!City::reaches_capital(gs, city) && self.mine(gs) > 1);
 				let (city_x, city_y) = city_xy(gs, city);
 				let m = &gs.scenario.map;
@@ -2238,8 +2238,6 @@ impl City {
 	/// by the game's rules (flags 0x400, 0x800, 0x1000, 0x2000, 0x24000) with
 	/// units of filters 0x12 and 0x13 there.
 	pub fn defenders_wanted(gs: &mut GameState, city: CityRef) -> i32 {
-		let mut dx = 0;
-		let mut dy = 0;
 		let size = gs.cities[city].population.size;
 		let max_size = gs.scenario.rules.city_level_max_size;
 		let level = if size > max_size[1] {
@@ -2272,7 +2270,7 @@ impl City {
 			let mut foreign = 0;
 			let map = &gs.scenario.map;
 			for k in 1..21 {
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let x = map.wrap_x(city_x + dx);
 				let y = map.wrap_y(city_y + dy);
 				if x < 0 || x >= map.width || y < 0 || y >= map.height {

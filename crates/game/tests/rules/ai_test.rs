@@ -71,8 +71,7 @@ pub fn unit_named(gs: &GameState, u: UnitRef, name: &str) -> bool {
 }
 
 pub fn neighbor(gs: &GameState, x: i32, y: i32, n: i32) -> (i32, i32) {
-	let (mut dx, mut dy) = (0, 0);
-	civ3_game::map::map::neighbor_offset(n, &mut dx, &mut dy);
+	let (dx, dy) = civ3_game::map::map::neighbor_offset(n);
 	(
 		gs.scenario.map.wrap_x(x + dx),
 		gs.scenario.map.wrap_y(y + dy),

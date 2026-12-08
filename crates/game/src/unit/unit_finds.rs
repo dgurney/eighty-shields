@@ -278,8 +278,6 @@ impl Player {
 		u: Option<UnitRef>,
 	) {
 		let p = player_;
-		let mut dx = 0;
-		let mut dy = 0;
 		let message = |cx: &mut Cx<'_>, id: i32, tribe: i32, outcome: i32, value: HutValue<'_>| {
 			cx.ui
 				.hut_message(cx.gs, cx.es, id, x, y, tribe, outcome, value, 0);
@@ -332,7 +330,7 @@ impl Player {
 				}
 				outcome::MAP_AROUND => {
 					for k in 1..MAP_TILES {
-						neighbor_offset(k, &mut dx, &mut dy);
+						let (dx, dy) = neighbor_offset(k);
 						let map = &cx.gs.scenario.map;
 						let nx = map.wrap_x(dx + x);
 						let ny = map.wrap_y(dy + y);
@@ -551,7 +549,7 @@ impl Player {
 					let (mut spawned, mut left, mut r#type) = (0, BARBARIAN_UNITS, 0);
 					for k in 1..9 {
 						let direction = (cx.gs.game.turn + k) % 8 + 1;
-						neighbor_offset(direction, &mut dx, &mut dy);
+						let (dx, dy) = neighbor_offset(direction);
 						let map = &cx.gs.scenario.map;
 						let nx = map.wrap_x(x + dx);
 						let ny = map.wrap_y(y + dy);

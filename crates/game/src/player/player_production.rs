@@ -159,8 +159,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		{
 			continue;
 		}
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(direction, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(direction);
 		let nx = cx.gs.scenario.map.wrap_x(camp_x + dx);
 		let ny = cx.gs.scenario.map.wrap_y(camp_y + dy);
 		let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].landmass();

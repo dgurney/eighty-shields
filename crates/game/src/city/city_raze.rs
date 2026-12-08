@@ -64,7 +64,7 @@ fn less_one(v: i32) -> i32 {
 /// through the map's wrap_x and wrap_y.
 fn around(gs: &GameState, dx: &mut i32, dy: &mut i32, n: i32, x: i32, y: i32) -> (i32, i32) {
 	let m = &gs.scenario.map;
-	neighbor_offset(n, dx, dy);
+	(*dx, *dy) = neighbor_offset(n);
 	(m.wrap_x(x + *dx), m.wrap_y(y + *dy))
 }
 
@@ -450,7 +450,7 @@ impl City {
 		// The map redrawn where the screen player has explored a tile of its
 		// area, and always in a player's end.
 		for k in 0..AREA_TILES {
-			neighbor_offset(k, &mut dx, &mut dy);
+			(dx, dy) = neighbor_offset(k);
 			let m = &cx.gs.scenario.map;
 			let c = &cx.gs.cities[city];
 			let ax = wrap_coord(

@@ -91,8 +91,7 @@ impl MainScreen {
 			// Draw border edges along tile boundaries (the original's unused
 			// bounds tracking omitted).
 			for k in 0..SITE_TILES {
-				let (mut dx, mut dy) = (0, 0);
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let map = &cx.gs.scenario.map;
 				let (sx, sy) = (map.wrap_x(dx + x), map.wrap_y(dy + y));
 				if !map.in_bounds(sx, sy) {
@@ -151,8 +150,7 @@ fn site_sides(cx: &UiCx<'_>, x: i32, y: i32, owner: i32) -> [[u8; 4]; 21] {
 	};
 	let map = &cx.gs.scenario.map;
 	for (k, tile_sides) in (0..SITE_TILES).zip(&mut sides) {
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(k, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(k);
 		let (nx, ny) = (map.wrap_x(dx + x), map.wrap_y(dy + y));
 		if !map.in_bounds(nx, ny) || !would_be(k, nx, ny, Map::claimant_at(cx.gs, nx, ny), dx, dy) {
 			continue;
@@ -165,8 +163,7 @@ fn site_sides(cx: &UiCx<'_>, x: i32, y: i32, owner: i32) -> [[u8; 4]; 21] {
 			}
 			let claimant = Map::claimant_at(cx.gs, mx, my);
 			let n = map.neighbor_index(x, y, mx, my, 0x31);
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			if !would_be(n, mx, my, claimant, dx, dy) {
 				*side = 1;
 			}

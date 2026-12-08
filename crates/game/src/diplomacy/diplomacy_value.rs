@@ -572,8 +572,7 @@ impl Player {
 			let mut near = false;
 			let mut seen = false;
 			for k in 1..PEACE_TILES {
-				let (mut dx, mut dy) = (0, 0);
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let map = &gs.scenario.map;
 				let x = wrap_coord(cx_ + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
 				let y = wrap_coord(cy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
@@ -922,8 +921,7 @@ impl Player {
 		let mut v = (own * again + size * size) * 10;
 		let (cx_, cy) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 		for k in 0..CITY_TILES {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(cx_ + dx);
 			let y = wrap_coord(cy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);

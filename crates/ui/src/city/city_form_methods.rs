@@ -835,7 +835,6 @@ impl CityForm {
 		y: i32,
 		n: i32,
 	) -> bool {
-		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
 		let (cx_, cy_) = {
 			let c = &cx.gs.cities[city];
@@ -845,7 +844,7 @@ impl CityForm {
 		let (mut sx, mut sy) = MainScreen::tile_to_point(cx, main, cx_, cy_);
 		sx += tile_width(cx) / 2;
 		sy += tile_height(cx) / 2;
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		let px = tile_width(cx) / 2 * dx + sx;
 		let py = tile_height(cx) / 2 * dy + sy;
 		let t = civ3_game::state::map::tile_at(cx.gs, x, y);

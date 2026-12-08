@@ -135,7 +135,7 @@ fn wrap_x_once(map: &Map, x: i32) -> i32 {
 /// The offset of the n-th tile around one (neighbor_offset), through the
 /// dwords at dx and dy, which it writes.
 fn offset_of(n: i32, dx: &mut i32, dy: &mut i32) -> Place {
-	neighbor_offset(n, dx, dy);
+	(*dx, *dy) = neighbor_offset(n);
 	Place { x: *dx, y: *dy }
 }
 

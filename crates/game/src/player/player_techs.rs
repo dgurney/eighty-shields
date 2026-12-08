@@ -463,8 +463,7 @@ impl Player {
 			{
 				continue;
 			}
-			let (mut dy, mut dx) = (0, 0);
-			neighbor_offset(direction, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(direction);
 			let m = &cx.gs.scenario.map;
 			let nx = wrap_coord(camp_x + dx, m.width, m.wrap_flags & Map::WRAPS_X != 0);
 			let ny = wrap_coord(camp_y + dy, m.height, m.wrap_flags & Map::WRAPS_Y != 0);

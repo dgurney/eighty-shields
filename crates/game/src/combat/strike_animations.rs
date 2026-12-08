@@ -75,9 +75,8 @@ fn finish_motion(cx: &mut Cx<'_>, u: UnitRef) {
 }
 /// The tiles around (x, y) seen by the unit's owner's units.
 fn reveal(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
-	let (mut dx, mut dy) = (0, 0);
 	for i in 0..9 {
-		neighbor_offset(i, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(i);
 		let map = &cx.gs.scenario.map;
 		let nx = map.wrap_x(x + dx);
 		let ny = map.wrap_y(y + dy);
@@ -198,7 +197,7 @@ fn seen_by_another(gs: &GameState, u: UnitRef, x: i32, y: i32, dx: &mut i32, dy:
 	let owner = gs.units[u].owner;
 	let mut next = 0;
 	for k in 0..0x31 {
-		neighbor_offset(k, dx, dy);
+		(*dx, *dy) = neighbor_offset(k);
 		let mx = map.wrap_x(x + *dx);
 		let my = map.wrap_y(y + *dy);
 		if !on_map(gs, mx, my) || !map.in_bounds(mx, my) {
@@ -234,8 +233,7 @@ fn seen_by_another(gs: &GameState, u: UnitRef, x: i32, y: i32, dx: &mut i32, dy:
 /// The next tile of a flight from (x, y) toward `direction`, by the
 /// original's inlined wraps; the step's offsets asked anew each time.
 fn step_from(gs: &GameState, x: i32, y: i32, direction: i32) -> (i32, i32) {
-	let (mut step_dx, mut step_dy) = (0, 0);
-	neighbor_offset(direction, &mut step_dx, &mut step_dy);
+	let (step_dx, step_dy) = neighbor_offset(direction);
 	let map = &gs.scenario.map;
 	(map.wrap_x(x + step_dx), map.wrap_y(y + step_dy))
 }
@@ -245,9 +243,8 @@ impl Unit {
 	/// of its owner's sees the tiles any more (0x005c7e90).
 	pub fn update_strike_sight(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 		let u = unit;
-		let (mut dx, mut dy) = (0, 0);
 		for i in 0..9 {
-			neighbor_offset(i, &mut dx, &mut dy);
+			let (mut dx, mut dy) = neighbor_offset(i);
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
 			let nx = map.wrap_x(x + dx);
@@ -303,14 +300,13 @@ impl Unit {
 
 	pub fn animate_cruise_missile(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 		let u = unit;
-		let (mut dx, mut dy) = (0, 0);
 		if preferences(cx.gs, u) & 0x400 == 0 {
 			strike_unseen(cx, u, x, y);
 			return;
 		}
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
-		neighbor_offset(dir, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(dir);
 		let (step_x, step_y) = (dx, dy);
 		let map = &cx.gs.scenario.map;
 		let mut from_x = map.wrap_x(x - 2 * step_x);
@@ -473,8 +469,7 @@ impl Unit {
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
 		let offset = |n: i32| {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			(dx, dy)
 		};
 		let (dx, dy) = offset(dir);
@@ -581,8 +576,7 @@ impl Unit {
 		follow: bool,
 	) {
 		let u = unit;
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(direction_, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(direction_);
 		let map = &cx.gs.scenario.map;
 		let mut to_x = map.wrap_x(dx + x);
 		let mut to_y = map.wrap_y(dy + y);
@@ -683,8 +677,7 @@ impl Unit {
 		}
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
-		let (mut offset_b, mut offset_a) = (0, 0);
-		neighbor_offset(dir, &mut offset_b, &mut offset_a);
+		let (offset_b, offset_a) = neighbor_offset(dir);
 		let map = &cx.gs.scenario.map;
 		let from_x = map.wrap_x(x - 2 * offset_b);
 		let from_y = map.wrap_y(y - 2 * offset_a);
@@ -733,8 +726,6 @@ impl Unit {
 		let (x3, y3) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
 		cx.gs.units[u].x = x3;
 		cx.gs.units[u].y = y3;
-		let (mut step_dx, mut step_dy) = (0, 0);
-		neighbor_offset(dir, &mut step_dx, &mut step_dy);
 		let f = follow(cx.gs);
 		Unit::animate_move(cx, u, x3, y3, dir, f, 0);
 		cx.gs.units[u].unknown_24e = 0;
@@ -920,8 +911,7 @@ impl Unit {
 		}
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
-		let (mut offset_a, mut offset_b) = (0, 0);
-		neighbor_offset(dir, &mut offset_a, &mut offset_b);
+		let (offset_a, offset_b) = neighbor_offset(dir);
 		let map = &cx.gs.scenario.map;
 		let from_x = map.wrap_x(x - 2 * offset_a);
 		let from_y = map.wrap_y(y - 2 * offset_b);
@@ -1029,13 +1019,11 @@ impl Unit {
 			x: i32,
 			y: i32,
 		}
-		let (mut start_dx, mut start_dy) = (0, 0);
-		let (mut step_dx, mut step_dy) = (0, 0);
 		let mut mine = Flight::default();
 		let mut theirs = Flight::default();
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		mine.direction = direction(cx.gs, x - ux, y - uy);
-		neighbor_offset(mine.direction, &mut start_dx, &mut start_dy);
+		let (start_dx, start_dy) = neighbor_offset(mine.direction);
 		let map = &cx.gs.scenario.map;
 		mine.x = map.wrap_x(x - 2 * start_dx);
 		mine.y = map.wrap_y(y - 2 * start_dy);
@@ -1044,7 +1032,7 @@ impl Unit {
 		} else {
 			mine.direction - 2
 		};
-		neighbor_offset(theirs.direction, &mut step_dx, &mut step_dy);
+		let (step_dx, step_dy) = neighbor_offset(theirs.direction);
 		theirs.x = map.wrap_x(x - 2 * step_dx);
 		theirs.y = map.wrap_y(y - 2 * step_dy);
 		cx.ui.show_tile(cx.gs, cx.es, x, y);
@@ -1159,7 +1147,6 @@ impl Unit {
 			let (nx, ny) = step_from(cx.gs, ahead.x, ahead.y, ahead.direction);
 			cx.gs.units[winner].x = nx;
 			cx.gs.units[winner].y = ny;
-			neighbor_offset(ahead.direction, &mut step_dx, &mut step_dy);
 			let follow = u8::from(cx.gs.units[winner].animation.holds_art != 0);
 			Unit::animate_move(cx, winner, nx, ny, ahead.direction, follow, 0);
 		}

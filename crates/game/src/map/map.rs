@@ -112,7 +112,7 @@ impl Map {
 /// first ring through the corners, the last of the eight being the north
 /// one; in the others along the four sides only, and then the corners,
 /// north, east, south and west. A negative n gives (n, n).
-pub fn neighbor_offset_of(n: i32) -> (i32, i32) {
+pub fn neighbor_offset(n: i32) -> (i32, i32) {
 	if n == 0 {
 		return (0, 0);
 	}
@@ -164,15 +164,10 @@ pub fn neighbor_offset_of(n: i32) -> (i32, i32) {
 	}
 }
 
-/// neighbor_offset_of's offset of the n-th tile, into `dx` and `dy`.
-pub fn neighbor_offset(n: i32, dx: &mut i32, dy: &mut i32) {
-	(*dx, *dy) = neighbor_offset_of(n);
-}
-
 /// The first n below `count` whose neighbor_offset is (dx, dy), or -1.
 pub fn neighbor_index_of_offset(dx: i32, dy: i32, count: i32) -> i32 {
 	(0..count)
-		.find(|&n| neighbor_offset_of(n) == (dx, dy))
+		.find(|&n| neighbor_offset(n) == (dx, dy))
 		.unwrap_or(-1)
 }
 
@@ -206,7 +201,7 @@ pub fn neighbor_direction(n: i32) -> i32 {
 	if n < 9 {
 		return n;
 	}
-	let (dx, dy) = neighbor_offset_of(n);
+	let (dx, dy) = neighbor_offset(n);
 	direction_of_offset(dx, dy)
 }
 
@@ -320,7 +315,7 @@ mod tests {
 	use super::*;
 
 	fn offsets(count: i32) -> Vec<(i32, i32)> {
-		(0..count).map(neighbor_offset_of).collect()
+		(0..count).map(neighbor_offset).collect()
 	}
 
 	#[test]
@@ -367,13 +362,13 @@ mod tests {
 		for (n, &(dx, dy)) in all.iter().enumerate() {
 			assert_eq!(all.iter().position(|&o| o == (dx, dy)), Some(n));
 		}
-		assert_eq!(neighbor_offset_of(-5), (-5, -5));
+		assert_eq!(neighbor_offset(-5), (-5, -5));
 	}
 
 	#[test]
 	fn offsets_and_directions() {
 		for n in 0..49 {
-			let (dx, dy) = neighbor_offset_of(n);
+			let (dx, dy) = neighbor_offset(n);
 			assert_eq!(neighbor_index_of_offset(dx, dy, 49), n);
 		}
 		assert_eq!(neighbor_index_of_offset(0, -4, 9), -1);

@@ -70,8 +70,7 @@ fn defenders_here(gs: &mut GameState, city: CityRef) -> i32 {
 fn around(gs: &GameState, city: CityRef, k: i32) -> (i32, i32) {
 	let map = &gs.scenario.map;
 	let (cx_, cy_) = place(gs, city);
-	let (mut dx, mut dy) = (0, 0);
-	neighbor_offset(k, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(k);
 	(map.wrap_x(cx_ + dx), map.wrap_y(cy_ + dy))
 }
 
@@ -445,12 +444,11 @@ impl City {
 			}
 		}
 		let short_of_ships = away && captors > carried && {
-			let (mut dx, mut dy) = (0, 0);
 			for k in 0..TILES_AROUND {
 				if carried >= captors {
 					break;
 				}
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let map = &gs.scenario.map;
 				let x = map.wrap_x(cx_ + dx);
 				let y = crate::map::wrap_coord(

@@ -10,7 +10,7 @@
 
 use civ3_window::input;
 
-use crate::map::map::neighbor_offset_of;
+use crate::map::map::neighbor_offset;
 use crate::map::{Map, Tile, TileCoords, TileRef, WorldCharacteristics};
 use crate::net::multiplayer::is_multiplayer;
 use crate::state::{Cx, GameState};
@@ -278,7 +278,7 @@ impl Map {
 			for n in 1..9 {
 				let gs = &*cx.gs;
 				let map = &gs.scenario.map;
-				let (dx, dy) = neighbor_offset_of(n);
+				let (dx, dy) = neighbor_offset(n);
 				let start = wrapped(map, x, y, dx, dy);
 				if !map.in_bounds(start.x, start.y) {
 					continue;
@@ -313,7 +313,7 @@ impl Map {
 						}
 					} else {
 						for m in 1..9 {
-							let (ox, oy) = neighbor_offset_of(m);
+							let (ox, oy) = neighbor_offset(m);
 							let e = wrapped(map, qx, qy, ox, oy);
 							walk.take(gs, e.x, e.y, false);
 						}

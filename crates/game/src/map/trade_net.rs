@@ -717,9 +717,7 @@ struct Offset {
 }
 
 fn offset_of(d: i32) -> Offset {
-	let mut dy_storage = 0;
-	let mut dx_storage = 0;
-	crate::map::map::neighbor_offset(d, &mut dx_storage, &mut dy_storage);
+	let (dx_storage, dy_storage) = crate::map::map::neighbor_offset(d);
 	Offset {
 		dx: dx_storage,
 		dy: dy_storage,

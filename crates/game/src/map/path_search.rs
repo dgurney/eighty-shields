@@ -1014,8 +1014,7 @@ fn can_pass_step(
 			let n = map.neighbor_index(x, y, to_x, to_y, 9);
 			if n == 2 || n == 4 || n == 6 || n == 8 {
 				let mut corner_water = |k: i32| {
-					let (mut dx, mut dy) = (0, 0);
-					neighbor_offset(k % 8 + 1, &mut dx, &mut dy);
+					let (dx, dy) = neighbor_offset(k % 8 + 1);
 					let cx = map.wrap_x(x + dx);
 					let cy = map.wrap_y(y + dy);
 					if !map.in_bounds(cx, cy) {
@@ -1864,8 +1863,6 @@ impl TradeNet {
 		flags: u32,
 		mut length: Option<&mut i32>,
 	) -> i32 {
-		let mut dx = 0;
-		let mut dy = 0;
 		let half = (cx.gs.trade_net.map_width / 2) as u32;
 		let index =
 			|px: i32, py: i32| half.wrapping_mul(py as u32).wrapping_add((px / 2) as u32) as i32;
@@ -2046,7 +2043,7 @@ impl TradeNet {
 				for n in 1..9 {
 					let direction = PATH_EXPLORE_ORDER[n];
 					if memo_mode == MemoMode::Check {
-						neighbor_offset(direction, &mut dx, &mut dy);
+						let (dx, dy) = neighbor_offset(direction);
 						let (tdx, tdy) = (
 							i32::from(DIR_DX[direction as usize]),
 							i32::from(DIR_DY[direction as usize]),
@@ -2388,7 +2385,7 @@ impl TradeNet {
 		let mut n = 1;
 		loop {
 			let d = back(&steps_of(&cx.gs.trade_net, kept)[index(px, py) as usize]);
-			neighbor_offset(d, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(d);
 			let map = &cx.gs.scenario.map;
 			px = wrap_coord(px + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
 			py = wrap_coord(py + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);

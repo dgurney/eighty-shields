@@ -534,8 +534,7 @@ fn army_queries_as_the_cpp_game_answers_them() {
 		}
 		let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 		for k in 0..25 {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			if Unit::can_see_tile(gs, u, ux + dx, uy + dy) {
 				see |= 1 << k;
 			}
@@ -546,8 +545,7 @@ fn army_queries_as_the_cpp_game_answers_them() {
 			}
 		}
 		for k in 0..9 {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			if Unit::can_disembark_anything(gs, u, ux + dx, uy + dy) {
 				ashore |= 1 << k;
 			}

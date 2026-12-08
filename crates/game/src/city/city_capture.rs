@@ -573,8 +573,7 @@ impl Player {
 						let mut direction = 0;
 						Map::sea_direction(cx.gs, x, y, owner, Some(&mut direction), None);
 						if direction != 0 {
-							let (mut dx, mut dy) = (0, 0);
-							neighbor_offset(direction, &mut dx, &mut dy);
+							let (dx, dy) = neighbor_offset(direction);
 							let m = &cx.gs.scenario.map;
 							let nx = m.wrap_x(x + dx);
 							let ny = m.wrap_y(y + dy);
@@ -739,7 +738,6 @@ impl Player {
 	/// most citizens, units and citizens of its race, and cities of its
 	/// among the 288 tiles around, with the palace; none without a city.
 	pub fn choose_capital(cx: &mut Cx<'_>, player: i32, lost: Option<CityRef>) {
-		let (mut dx, mut dy) = (0, 0);
 		let mut best = None;
 		let mut most = 0;
 		let gs = &mut *cx.gs;
@@ -758,7 +756,7 @@ impl Player {
 			score += count_units_at(gs, x0, y0, CAPITAL_UNITS, -1, 0, -1);
 			score += City::count_citizens_of_race(gs, city, race) * 2;
 			for k in 1..CAPITAL_TILES {
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let m = &gs.scenario.map;
 				let mut x = x0 + dx;
 				if m.wrap_flags & Map::WRAPS_X != 0 {

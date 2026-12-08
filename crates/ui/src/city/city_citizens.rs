@@ -150,8 +150,7 @@ const GOVERNS_CITIZENS: u32 = 1;
 /// work the tile.
 pub fn city_toggle_tile(cx: &mut UiCx<'_>, city: CityRef, index: i32) {
 	// The tile's offset.
-	let (mut dx, mut dy) = (0, 0);
-	neighbor_offset(index, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(index);
 	let m = &cx.gs.scenario.map;
 	let x = m.wrap_x(i32::from(cx.gs.cities[city].x) + dx);
 	let y = m.wrap_y(i32::from(cx.gs.cities[city].y) + dy);

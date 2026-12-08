@@ -84,8 +84,7 @@ fn neighbor_dir(gs: &GameState, from_x: i32, from_y: i32, to_x: i32, to_y: i32) 
 
 /// The neighbour of (x, y) in direction `d`, wrapped.
 fn neighbor(gs: &GameState, x: i32, y: i32, d: i32) -> (i32, i32) {
-	let (mut dx, mut dy) = (0, 0);
-	neighbor_offset(d, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(d);
 	(
 		gs.scenario.map.wrap_x(x + dx),
 		gs.scenario.map.wrap_y(y + dy),

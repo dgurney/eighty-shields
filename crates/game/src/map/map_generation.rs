@@ -9,7 +9,7 @@ use civ3_base::F64;
 use civ3_base::x86::ftol;
 
 use crate::map::Tile;
-use crate::map::map::neighbor_offset_of;
+use crate::map::map::neighbor_offset;
 use crate::map::{Continent, Map, TileCoords, TileRef, WorldCharacteristics};
 use crate::map_generation::NoiseMap;
 use crate::object_lifetimes::frame_place;
@@ -68,7 +68,7 @@ fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Option<Place> {
 /// The place of the n-th tile around (x, y) (neighbor_offset), wrapped,
 /// where it is on the map.
 fn neighbor_n(map: &Map, x: i32, y: i32, n: i32) -> Option<Place> {
-	let (dx, dy) = neighbor_offset_of(n);
+	let (dx, dy) = neighbor_offset(n);
 	neighbor(map, x, y, dx, dy)
 }
 

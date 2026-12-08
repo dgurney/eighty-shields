@@ -114,8 +114,7 @@ impl City {
 		let gs = &*cx.gs;
 		let m = &gs.scenario.map;
 		for n in 0..AREA_TILES {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let c = &gs.cities[city];
 			let x = m.wrap_x((i32::from(c.x) as u32).wrapping_add(dx as u32) as i32);
 			let y = m.wrap_y((i32::from(c.y) as u32).wrapping_add(dy as u32) as i32);
@@ -290,8 +289,7 @@ impl City {
 			City::remove_population(cx, city, size / 2, -1, true);
 		}
 		for n in 1..9 {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let gs = &*cx.gs;
 			let m = &gs.scenario.map;
 			let c = &gs.cities[city];

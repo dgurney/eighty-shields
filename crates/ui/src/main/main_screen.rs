@@ -1174,8 +1174,7 @@ impl MainScreen {
 			|cx: &UiCx<'_>, x: i32, y: i32| i32::from(cx.gs.tiles[tile(cx, x, y)].landmass());
 		let water = |cx: &UiCx<'_>, x: i32, y: i32| cx.gs.tiles[tile(cx, x, y)].is_water();
 		let neighbor = |cx: &UiCx<'_>, k: i32, x: i32, y: i32| {
-			let (mut offset_x, mut offset_y) = (0, 0);
-			civ3_game::map::map::neighbor_offset(k, &mut offset_x, &mut offset_y);
+			let (offset_x, offset_y) = civ3_game::map::map::neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			(map.wrap_x(x + offset_x), map.wrap_y(y + offset_y))
 		};

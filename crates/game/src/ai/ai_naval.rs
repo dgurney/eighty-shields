@@ -215,7 +215,7 @@ impl Unit {
 			let side = range * 2 + 1;
 			let tiles = side * side;
 			for n in 1..tiles {
-				neighbor_offset(n, &mut dx, &mut dy);
+				(dx, dy) = neighbor_offset(n);
 				let map = &cx.gs.scenario.map;
 				let nx = map.wrap_x(x + dx);
 				let ny = map.wrap_y(y + dy);
@@ -336,7 +336,6 @@ impl Unit {
 		let u = unit;
 		let sea = Unit::adjacent_sea(cx.gs, u);
 		let mut length: i32 = 0;
-		let (mut dy, mut dx) = (0, 0);
 		let mut next_slot: i32 = 0;
 		let mut range = 0x16a;
 		let (ux, uy) = place(cx.gs, u);
@@ -371,9 +370,8 @@ impl Unit {
 				return wait(cx);
 			}
 			let mut best = Best::new(0);
-			let (mut dy, mut dx) = (0, 0);
 			for n in 1..9 {
-				neighbor_offset(n, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(n);
 				let (ux, uy) = place(cx.gs, u);
 				let map = &cx.gs.scenario.map;
 				let x = map.wrap_x(dx + ux);
@@ -506,7 +504,7 @@ impl Unit {
 					let side = range * 2 + 1;
 					let tiles = side * side;
 					for n in 1..tiles {
-						neighbor_offset(n, &mut dx, &mut dy);
+						let (dx, dy) = neighbor_offset(n);
 						let map = &cx.gs.scenario.map;
 						let x = map.wrap_x(kx + dx);
 						let y = map.wrap_y(ky + dy);
@@ -590,8 +588,7 @@ impl Unit {
 		// bits as the code keeps it, if it is on the map.
 		let around = |gs: &GameState, n: i32, x: i32, y: i32| {
 			let map = &gs.scenario.map;
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let nx = map.wrap_x(x + dx) & 0xFFFF;
 			let ny = map.wrap_y(dy + y) & 0xFFFF;
 			(nx < map.width && ny < map.height).then_some((nx, ny))
@@ -1201,8 +1198,7 @@ impl NavalTransport {
 
 	/// The tile of the sea next to a coast in its direction.
 	fn offshore(gs: &GameState, d: i32, x: i32, y: i32) -> (i32, i32) {
-		let (mut ndx, mut ndy) = (0, 0);
-		neighbor_offset(d, &mut ndx, &mut ndy);
+		let (ndx, ndy) = neighbor_offset(d);
 		let map = &gs.scenario.map;
 		(map.wrap_x(ndx + x), map.wrap_y(ndy + y))
 	}
@@ -1577,10 +1573,9 @@ impl NavalTransport {
 						self.fortify(cx);
 						return -2;
 					}
-					let (mut dx, mut dy) = (0, 0);
 					let mut walk_next: i32 = 0;
 					for n in 0..0xa9 {
-						neighbor_offset(n, &mut dx, &mut dy);
+						let (dx, dy) = neighbor_offset(n);
 						let (ux, uy) = self.place(cx.gs);
 						let map = &cx.gs.scenario.map;
 						let x = map.wrap_x(dx + ux);

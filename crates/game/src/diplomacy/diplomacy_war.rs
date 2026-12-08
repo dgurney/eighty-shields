@@ -210,8 +210,7 @@ impl Player {
 				return false;
 			}
 			(0..9).any(|k| {
-				let (mut dx, mut dy) = (0, 0);
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let map = &gs.scenario.map;
 				let x = map.wrap_x(gs.units[u].x + dx);
 				let mut y = gs.units[u].y + dy;

@@ -201,9 +201,7 @@ fn set_attacker(gs: &mut GameState, a: UnitRef, direction: i32) {
 /// The defender's place, the neighbour of the attacker in the battle's
 /// direction.
 fn set_defender_place(gs: &mut GameState, a: UnitRef, direction: i32) {
-	let mut dy_storage = 0;
-	let mut direction_slot_storage = direction;
-	neighbor_offset(direction, &mut direction_slot_storage, &mut dy_storage);
+	let (direction_slot_storage, dy_storage) = neighbor_offset(direction);
 	let (dx, dy) = (direction_slot_storage, dy_storage);
 	let (ax, ay) = (gs.units[a].x, gs.units[a].y);
 	let x = gs.scenario.map.wrap_x(dx + ax);

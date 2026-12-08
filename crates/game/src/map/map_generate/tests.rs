@@ -20,7 +20,7 @@ use crate::biq::tests::{exploded, without_flavors};
 use crate::id_list::LandmassList;
 use crate::map::map::{
 	direction_of_offset, minimap_place, minimap_tile, neighbor_direction, neighbor_index_of_offset,
-	neighbor_offset_of,
+	neighbor_offset,
 };
 use crate::map::map_queries::{direction, river_defence_bonus};
 use crate::map::{Map, Tile, WorldCharacteristics};
@@ -65,7 +65,7 @@ fn dump_to(name: &str, text: &str) {
 fn coordinate_helpers_match_the_cpp_build() {
 	let mut s = String::new();
 	for n in -3..500 {
-		let (dx, dy) = neighbor_offset_of(n);
+		let (dx, dy) = neighbor_offset(n);
 		put(
 			&mut s,
 			format_args!("o{n} {dx} {dy} {}\n", neighbor_direction(n)),

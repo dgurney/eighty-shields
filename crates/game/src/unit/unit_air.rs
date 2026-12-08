@@ -469,14 +469,12 @@ impl Unit {
 	/// owner; its dx is y's argument slot and its dy a local.
 	pub fn air_recon(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 		let u = unit;
-		let mut dx = y;
-		let mut dy = 0;
 		let unit_ = &mut cx.gs.units[u];
 		unit_.status |= RECON_OUT;
 		unit_.recon_x = x;
 		unit_.recon_y = y;
 		for k in 0..RECON_TILES {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			let nx = wrap_coord(dx + x, map.width, map.wrap_flags & Map::WRAPS_X != 0);
 			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
@@ -493,11 +491,9 @@ impl Unit {
 	pub fn clear_air_recon(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let mut next = 0;
-		let mut dx = 0;
-		let mut dy = 0;
 		cx.gs.units[u].status &= !RECON_OUT;
 		for k in 0..RECON_TILES {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			let nx = map.wrap_x(cx.gs.units[u].recon_x + dx);
 			let ny = map.wrap_y(cx.gs.units[u].recon_y + dy);

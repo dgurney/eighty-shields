@@ -70,7 +70,6 @@ impl Unit {
 	/// point more for each neighbour no enemy is on. The original tests the
 	/// place itself, not the neighbour, against the map's bounds.
 	pub fn ai_site_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
-		let (mut dx, mut dy) = (x, 0);
 		let land = scenario::unit_type(gs, gs.units[unit].r#type).unit_class == UnitType::LAND;
 		if !Unit::ai_can_drop_at(gs, unit, x, y, land) {
 			return 0;
@@ -99,7 +98,7 @@ impl Unit {
 			return value;
 		}
 		for k in 1..9 {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let nx = wrap_coord(dx + x, width, wraps & Map::WRAPS_X != 0);
 			let ny = wrap_coord(dy + y, height, wraps & Map::WRAPS_Y != 0);
 			if combat_occupier_at(gs, nx, ny, owner, true) == -1 {
@@ -148,7 +147,6 @@ impl Unit {
 	/// its own there; then two for each of the 24 tiles around in another's
 	/// territory and four more for an enemy's.
 	pub fn ai_tile_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
-		let (mut dx, mut dy) = (0, 0);
 		let mut value = Unit::ai_site_value(gs, unit, x, y);
 		let owner = gs.units[unit].owner;
 		let here = i32::from(gs.tiles[map::tile_at(gs, x, y)].territory());
@@ -175,7 +173,7 @@ impl Unit {
 			}
 		}
 		for k in 1..25 {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let nx = map.wrap_x(dx + x);
 			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
 			if !map.in_bounds(nx, ny) {
