@@ -6,10 +6,9 @@
 use crate::graphics::palette_list::release_sprite;
 use crate::state::EngineState;
 
-pub fn engine_radio_sprites_shutdown(es: &mut EngineState) -> u32 {
+pub fn engine_radio_sprites_shutdown(es: &mut EngineState) {
 	let sprites = es.engine_check_box_sprites;
 	release_sprite(es, sprites[0]);
 	release_sprite(es, sprites[2]);
 	release_sprite(es, sprites[1]);
-	0
 }

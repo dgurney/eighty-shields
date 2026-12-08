@@ -93,25 +93,25 @@ fn mark_next(cx: &mut UiCx<'_>, id: WindowId, n: i32, on: u32) {
 /// hovered, and selected where the box's look asks; the old and new
 /// hovered rows drawn, with the box's sound; over the selected row the
 /// hover goes.
-pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
 	if b.part.rows.list.count == 0 {
-		return 0;
+		return;
 	}
 	let old = b.part.hovered_row;
 	b.mouse_x = x;
 	b.mouse_y = y;
 	let Some(k) = row_at(cx, form, x, y) else {
-		return 0;
+		return;
 	};
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
 	let row = b.top + k;
 	if row >= b.part.rows.list.count {
-		return 0;
+		return;
 	}
 	if row == b.part.selected {
 		if b.part.hovered_row == -1 {
-			return 0;
+			return;
 		}
 		b.part.hovered_row = -1;
 		draw_row(cx, form, old);
@@ -122,7 +122,7 @@ pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 		}
 		let hovered = cx.ui.windows.part::<ListBoxBase>(form).hovered_row;
 		if hovered == old {
-			return 0;
+			return;
 		}
 		if old != -1 {
 			draw_row(cx, form, old);
@@ -131,7 +131,6 @@ pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 		draw_row(cx, form, hovered);
 	}
 	Form::blit(cx, form);
-	0
 }
 
 /// A press of the mouse at (`x`, `y`) (0x00616b30): the row under it
@@ -139,24 +138,24 @@ pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 /// changes the marks: without Ctrl they are all cleared first; with Shift
 /// those from the selected row to it are set, else its own is turned over.
 /// The parent's slot 0xd4 gets -1 where the part's look asks.
-pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	dispatch_to_parent(cx, form);
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
 	if b.part.rows.list.count == 0 {
-		return 0;
+		return;
 	}
 	b.mouse_x = x;
 	b.mouse_y = y;
 	let Some(k) = row_at(cx, form, x, y) else {
-		return 0;
+		return;
 	};
 	let b = cx.ui.windows.part::<ListBox>(form);
 	if k >= b.shown {
-		return 0;
+		return;
 	}
 	let row = b.top + k;
 	if row >= b.part.rows.list.count {
-		return 0;
+		return;
 	}
 	if b.unknown_0c != 0 && row != b.part.selected {
 		if !is_key_down(cx, key::CONTROL) {
@@ -190,7 +189,6 @@ pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 	{
 		dispatch::invoke_button(cx, parent, -1);
 	}
-	0
 }
 
 /// The paint (0x006182b0): the rows that fit counted from the top (a box
@@ -198,9 +196,9 @@ pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 /// frame's sprites, the parent's surface copied under a box with the window
 /// flag 0x80000, or its colour), the frame's lines, then the rows shown of
 /// each column.
-pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
+pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) {
 	let Some(parent) = cx.ui.windows.window(form).parent else {
-		return 0;
+		return;
 	};
 	cx.ui.ui_defaults.handling = Some(parent);
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
@@ -231,7 +229,7 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
 	let (count, light, dark) = (p.unknown_b8, p.frame_colors[0], p.frame_colors[1]);
 	draw_frame_lines(cx, form, &mut rect, count, light, dark);
 	if cx.ui.windows.part::<ListBoxBase>(form).rows.list.count == 0 {
-		return 0;
+		return;
 	}
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
 	let top = b.top;
@@ -259,7 +257,6 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
 			}
 		}
 	}
-	0
 }
 
 /// The keys (0x00616fc0): the arrows and the keypad's move the selection

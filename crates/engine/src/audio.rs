@@ -573,7 +573,10 @@ impl Sound {
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x14),
 			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::unload(es, sound),
 			SoundClass::Stream => SoundStream::unload(es, sound),
-			SoundClass::Amb => SoundAmb::unload(es, sound),
+			SoundClass::Amb => {
+				SoundAmb::unload(es, sound);
+				0
+			}
 			SoundClass::Base => unreachable!("a sound base has no unload"),
 			SoundClass::Proxy => SoundProxy::unload(es, sound),
 		}
@@ -687,7 +690,7 @@ impl Sound {
 	}
 
 	/// Slot 0x7c.
-	pub fn link_loaded_sound(es: &mut EngineState, sound: SoundRef) -> u32 {
+	pub fn link_loaded_sound(es: &mut EngineState, sound: SoundRef) {
 		match class(es, sound) {
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x7c),
 			SoundClass::Base => unreachable!("a sound base has no link_loaded_sound"),
@@ -696,7 +699,7 @@ impl Sound {
 	}
 
 	/// Slot 0x80.
-	pub fn unlink_loaded_sound(es: &mut EngineState, sound: SoundRef) -> u32 {
+	pub fn unlink_loaded_sound(es: &mut EngineState, sound: SoundRef) {
 		match class(es, sound) {
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x80),
 			SoundClass::Base => {
@@ -737,7 +740,7 @@ impl Sound {
 		sound: SoundRef,
 		filename: Option<&[u8]>,
 		flags: u32,
-	) -> u32 {
+	) {
 		match class(es, sound) {
 			SoundClass::Wave | SoundClass::PlaylistProxy => {
 				SoundWave::prepare_open(es, sound, filename, flags)
@@ -755,7 +758,7 @@ impl Sound {
 	}
 
 	/// The stream's: the frame an AMB set's animation shows.
-	pub fn set_external_position(es: &mut EngineState, sound: SoundRef, position: u32) -> u32 {
+	pub fn set_external_position(es: &mut EngineState, sound: SoundRef, position: u32) {
 		match class(es, sound) {
 			SoundClass::Stream | SoundClass::Amb => {
 				SoundStream::set_external_position(es, sound, position)
@@ -973,13 +976,12 @@ fn initialize_device(es: &mut EngineState, place: SoundDevicePlace, kind: Device
 	result
 }
 
-fn shutdown_device(es: &mut EngineState, place: SoundDevicePlace) -> u32 {
+fn shutdown_device(es: &mut EngineState, place: SoundDevicePlace) {
 	let kind = device_mut(es, place).device.0;
 	if kind != Device::None {
 		civ3_audio::shutdown_device(kind);
 		device_delete(es, place);
 	}
-	0
 }
 
 impl SoundWaveManager {
@@ -1108,12 +1110,11 @@ impl SoundProxy {
 		library_call(es, sound, call)
 	}
 
-	pub fn unlink_loaded_sound(es: &mut EngineState, sound: SoundRef) -> u32 {
+	pub fn unlink_loaded_sound(es: &mut EngineState, sound: SoundRef) {
 		unlink(es, sound, false);
-		0
 	}
 
-	pub fn link_loaded_sound(es: &mut EngineState, sound: SoundRef) -> u32 {
+	pub fn link_loaded_sound(es: &mut EngineState, sound: SoundRef) {
 		let p = proxy(es, sound);
 		if p.next.is_none() && p.previous.is_none() {
 			let last = es.sound_last;
@@ -1127,7 +1128,6 @@ impl SoundProxy {
 			p.next = None;
 			p.flags |= 2;
 		}
-		0
 	}
 
 	pub fn is_playing(es: &mut EngineState, sound: SoundRef) -> u32 {
@@ -1160,11 +1160,10 @@ impl SoundProxy {
 		forward(es, sound, 0, |s, v| s.set_pan(v, pan as u32))
 	}
 
-	pub fn set_pitch(es: &mut EngineState, sound: SoundRef, requested_pitch: u32) -> u32 {
+	pub fn set_pitch(es: &mut EngineState, sound: SoundRef, requested_pitch: u32) {
 		let pitch = (requested_pitch as i32).clamp(-1200, 1200);
 		proxy_mut(es, sound).pitch = pitch;
 		forward(es, sound, 0, |s, v| s.set_pitch(v, pitch as u32));
-		0
 	}
 
 	pub fn set_frequency(es: &mut EngineState, sound: SoundRef, frequency: u32) -> u32 {
@@ -1172,12 +1171,11 @@ impl SoundProxy {
 		forward(es, sound, 0x14, |s, v| s.set_frequency(v, frequency))
 	}
 
-	pub fn set_stream_position(es: &mut EngineState, sound: SoundRef, position: u32) -> u32 {
+	pub fn set_stream_position(es: &mut EngineState, sound: SoundRef, position: u32) {
 		if let Some(inner) = proxy(es, sound).inner {
 			proxy_mut(es, inner).pitch = position as i32;
 		}
 		proxy_mut(es, sound).pitch = position as i32;
-		0
 	}
 
 	pub fn stream_set_volume(es: &mut EngineState, sound: SoundRef, requested_volume: u32) -> u32 {
@@ -1385,9 +1383,9 @@ impl SoundWave {
 		sound: SoundRef,
 		filename: Option<&[u8]>,
 		flags: u32,
-	) -> u32 {
+	) {
 		if flags & 4 != 0 && flags & 0x90 != 0 {
-			return 0;
+			return;
 		}
 		if let Some(filename) = filename {
 			proxy_mut(es, sound).filename = Some(duplicate(filename));
@@ -1424,7 +1422,6 @@ impl SoundWave {
 		if flags & 0x400 != 0 {
 			p.wave_flags |= 0x40;
 		}
-		0
 	}
 }
 
@@ -1574,12 +1571,11 @@ impl SoundPlaylist {
 	}
 
 	/// Its tracks cleared, the music stopped first.
-	pub fn clear(es: &mut EngineState, playlist: SoundRef) -> u32 {
+	pub fn clear(es: &mut EngineState, playlist: SoundRef) {
 		Sound::stop(es, playlist);
 		if let Sound::Playlist(object) = &mut es.sounds[playlist] {
 			object.tracks.fill(None);
 		}
-		0
 	}
 
 	/// A track of `filename` added in the first empty slot: 0, or 0x2b
@@ -1976,8 +1972,8 @@ mod tests {
 		.unwrap();
 		show(&mut o, "wave volume", &es, wave);
 		let pan = SoundProxy::set_pan(&mut es, wave, 200);
-		let pitch = SoundProxy::set_pitch(&mut es, wave, -5000i32 as u32);
-		writeln!(o, "set pan: {pan} pitch {pitch}").unwrap();
+		SoundProxy::set_pitch(&mut es, wave, -5000i32 as u32);
+		writeln!(o, "set pan: {pan}").unwrap();
 		let play = Sound::play(&mut es, wave);
 		let playing = Sound::is_playing(&mut es, wave);
 		let looping = Sound::is_looping(&mut es, wave);
@@ -2034,7 +2030,7 @@ mod tests {
 		)
 		.unwrap();
 		show(&mut o, "music volume", &es, music);
-		writeln!(o, "clear: {}", SoundPlaylist::clear(&mut es, music)).unwrap();
+		SoundPlaylist::clear(&mut es, music);
 		writeln!(
 			o,
 			"remove: {}",
@@ -2088,7 +2084,7 @@ mod tests {
 	added: channel 1 enabled 1 paused 0 volume 127 count 1\n\
 	set volume: 0\n\
 	wave volume: flags 0x7 wave_flags 0 type 1 volume 127 pan 0 pitch 0 channel 1 length 100 loop 0 inner 1 prev 0 next 0 fade 1000\n\
-	set pan: 0 pitch 0\n\
+	set pan: 0\n\
 	play: 0 playing 0 looping 0 loaded 4294967295\n\
 	fade out: 21\n\
 	pause: 0 paused 1\n\
@@ -2106,7 +2102,6 @@ mod tests {
 	queue: 0 busy 0\n\
 	music volume: 0\n\
 	music volume: flags 0 wave_flags 0 type 8 volume 127 pan 0 pitch 0 channel 0 length 0 loop 0 inner 0 prev 0 next 0 fade 1000\n\
-	clear: 0\n\
 	remove: 0\n\
 	delete music: 0\n\
 	deleted: channel 1 enabled 1 paused 0 volume 64 count 0\n\

@@ -143,7 +143,7 @@ impl Window {
 	/// out of its parent's children or of the roots; then its fields back to
 	/// a new window's, its title freed, its caption buttons deleted and its
 	/// frame's surfaces, and its hooks reset.
-	pub fn reset_window(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn reset_window(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.engine(|calls, ui| {
 			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
 			region_map_clear(&mut ui.windows.window_mut(id).regions, graphics, calls);
@@ -243,7 +243,6 @@ impl Window {
 			}
 		}
 		Window::reset_hooks(cx, id);
-		0
 	}
 
 	/// The destructor: its class's, the reset, then its list of controls',

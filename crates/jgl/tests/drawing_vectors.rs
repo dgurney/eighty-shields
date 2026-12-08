@@ -62,7 +62,7 @@ struct Global {
 }
 
 impl PaletteHolder for Global {
-	fn make_palette(&mut self, _jgl: &mut JglState) -> u32 {
+	fn make_palette(&mut self, _jgl: &mut JglState) {
 		unreachable!("the differential palettes are made through graphsy")
 	}
 	fn jgl_palette(&mut self) -> &mut Option<PaletteRef> {
@@ -251,12 +251,14 @@ impl Run {
 				let mut t = vec![0; 3 * num(a[3]) as usize];
 				noise8(&mut t, num(a[4]), 0, 0);
 				let p = self.jgl.palettes.get_mut(self.palettes[a[1]]).unwrap();
-				r(p.set_entries(&t, num(a[2]), num(a[3])))
+				p.set_entries(&t, num(a[2]), num(a[3]));
+				String::new()
 			}
 			"palette_get" => {
 				let mut t = vec![0; 3 * num(a[3]) as usize];
 				let p = self.jgl.palettes.get(self.palettes[a[1]]).unwrap();
-				r(p.get_entries(&mut t, num(a[2]), num(a[3]))) + &format!(" {:016x}", hash(&t))
+				p.get_entries(&mut t, num(a[2]), num(a[3]));
+				format!(" {:016x}", hash(&t))
 			}
 			"palette_entry" => {
 				let [red, green, blue] =
@@ -332,15 +334,15 @@ impl Run {
 				};
 				let s = self.surfaces[a[1]];
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
-				let result = Surface::fill(&mut self.jgl, s, area.as_ref(), colour as i32, global);
-				r(result) + &self.surface_state(a[1])
+				Surface::fill(&mut self.jgl, s, area.as_ref(), colour as i32, global);
+				self.surface_state(a[1])
 			}
 			"line" => {
 				let s = self.surfaces[a[1]];
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				let (x0, y0, x1, y1, colour) =
 					(num(a[2]), num(a[3]), num(a[4]), num(a[5]), num(a[6]));
-				let result = Surface::line(
+				Surface::line(
 					&mut self.jgl,
 					s,
 					x0 as i32,
@@ -350,7 +352,7 @@ impl Run {
 					colour as i32,
 					global,
 				);
-				r(result) + &self.surface_state(a[1])
+				self.surface_state(a[1])
 			}
 			"tint" | "tint_all" => {
 				let (area, colour, percent) = if a[0] == "tint" {
@@ -489,10 +491,8 @@ impl Run {
 				self.sprite_state(a[1]) + &format!(" pixels={}", self.jgl.sprite_pixels)
 			}
 			"sprite_release" => {
-				let result = Sprite::release_pixels(&mut self.jgl, self.sprites[a[1]]);
-				r(result)
-					+ &self.sprite_state(a[1])
-					+ &format!(" pixels={}", self.jgl.sprite_pixels)
+				Sprite::release_pixels(&mut self.jgl, self.sprites[a[1]]);
+				self.sprite_state(a[1]) + &format!(" pixels={}", self.jgl.sprite_pixels)
 			}
 			"scale" => {
 				let result =
@@ -642,12 +642,14 @@ impl Run {
 					+ &self.surface_state(a[2])
 					+ &self.surface_state(a[3])
 			}
-			"measuring" => r(if a[1] == "1" {
-				Graphsy::initialize_fonts(&mut self.jgl)
-			} else {
-				Graphsy::shutdown_fonts(&mut self.jgl);
-				0
-			}),
+			"measuring" => {
+				if a[1] == "1" {
+					Graphsy::initialize_fonts(&mut self.jgl);
+				} else {
+					Graphsy::shutdown_fonts(&mut self.jgl);
+				}
+				String::new()
+			}
 			"font" => {
 				let holder = self.holders.0.len();
 				self.holders.0.push(FontHolder::default());

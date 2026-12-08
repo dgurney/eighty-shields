@@ -193,8 +193,14 @@ impl PopupChoices {
 		prepare(
 			cx,
 			id,
-			&|cx, id| list_part_set_arena(cx, id, arena),
-			&|cx, id| choice_grid_set_arena(cx, id, arena),
+			&|cx, id| {
+				list_part_set_arena(cx, id, arena);
+				0
+			},
+			&|cx, id| {
+				choice_grid_set_arena(cx, id, arena);
+				0
+			},
 		)
 	}
 }

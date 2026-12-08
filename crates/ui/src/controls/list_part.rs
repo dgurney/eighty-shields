@@ -55,15 +55,15 @@ fn reset_rows(cx: &mut UiCx<'_>, id: WindowId, arena: Option<ArenaRef>) {
 	rows.list.index = 0;
 }
 
-/// The arena of `bytes` (0 for none, the heap), resized: whether it failed,
-/// and the arena the rows are then made in.
-fn resize(cx: &mut UiCx<'_>, id: WindowId, bytes: i32) -> (bool, Option<ArenaRef>) {
+/// The arena of `bytes` (0 for none, the heap), resized: the arena the rows
+/// are then made in.
+fn resize(cx: &mut UiCx<'_>, id: WindowId, bytes: i32) -> Option<ArenaRef> {
 	if bytes == 0 {
-		return (false, None);
+		return None;
 	}
 	let arena = arena_of(cx, id);
-	let failed = cx.es.arenas[arena].resize(bytes as u32) != 0;
-	(failed, Some(arena))
+	cx.es.arenas[arena].resize(bytes as u32);
+	Some(arena)
 }
 
 /// The defaults that the constructor and the reset set.
@@ -140,7 +140,7 @@ pub fn list_part_reset(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// The rows made ready for adding to: emptied, in the arena of the size set
-/// (the heap for 0). 1 if none is set, 4 if the arena cannot have it.
+/// (the heap for 0). 1 if none is set.
 pub fn list_part_prepare(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	if part.allocation_bytes < 0 {
@@ -148,16 +148,12 @@ pub fn list_part_prepare(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	}
 	part.rows.clear_inline(cx.es);
 	let bytes = part.allocation_bytes;
-	let (failed, arena) = resize(cx, id, bytes);
-	if failed {
-		return 4;
-	}
+	let arena = resize(cx, id, bytes);
 	reset_rows(cx, id, arena);
 	0
 }
 
-/// The bounds in the parent and the rows' arena's size, after a reset: 0, or
-/// 4 if the arena cannot have them.
+/// The bounds in the parent and the rows' arena's size, after a reset.
 pub fn list_part_set_bounds(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
@@ -175,10 +171,7 @@ pub fn list_part_set_bounds(
 	part.height = height;
 	part.flags |= 3;
 	part.allocation_bytes = bytes;
-	let (failed, arena) = resize(cx, id, bytes);
-	if failed {
-		return 4;
-	}
+	let arena = resize(cx, id, bytes);
 	reset_rows(cx, id, arena);
 	0
 }
@@ -208,26 +201,21 @@ pub fn list_part_set_bounds_rect(
 pub fn list_part_set_allocation(cx: &mut UiCx<'_>, id: WindowId, bytes: i32) -> u32 {
 	list_part_reset(cx, id);
 	cx.ui.windows.part_mut::<ListBoxBase>(id).allocation_bytes = bytes;
-	let (failed, arena) = resize(cx, id, bytes);
-	if failed {
-		return 4;
-	}
+	let arena = resize(cx, id, bytes);
 	reset_rows(cx, id, arena);
 	0
 }
 
 /// The rows made in an arena of the owner's, after a reset.
-pub fn list_part_set_arena(cx: &mut UiCx<'_>, id: WindowId, arena: Option<ArenaRef>) -> u32 {
+pub fn list_part_set_arena(cx: &mut UiCx<'_>, id: WindowId, arena: Option<ArenaRef>) {
 	list_part_reset(cx, id);
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	part.allocation_bytes = -1;
 	part.external_arena = arena;
 	reset_rows(cx, id, arena);
-	0
 }
 
-/// A row of `text` and `row_id` added, one line high: the name list's add's
-/// result, or 3 for no text.
+/// A row of `text` and `row_id` added, one line high: 0, or 3 for no text.
 pub fn choice_list_add(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, row_id: i32) -> u32 {
 	let Some(text) = text else {
 		return 3;
@@ -236,7 +224,8 @@ pub fn choice_list_add(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, row
 	rows.name = Some(text.to_vec());
 	rows.unknown_20 = civ3_engine::timer::Word::Integer(0);
 	rows.tag = 1;
-	rows.add(cx.es, row_id)
+	rows.add(cx.es, row_id);
+	0
 }
 
 /// The scroll bars' width (0x00cad4e0), the system's horizontal scroll

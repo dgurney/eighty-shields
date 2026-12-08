@@ -84,7 +84,8 @@ impl CheckBoxState {
 		rows.name = Some(civ3_base::text::cstr::view(text).to_vec());
 		rows.unknown_20 = Word::Integer(0);
 		rows.tag = 0;
-		if rows.add(cx.es, row_id) != 0 { 4 } else { 0 }
+		rows.add(cx.es, row_id);
+		0
 	}
 
 	/// (0x0061e1a0) The row of `row_id` checked where it was not, and not

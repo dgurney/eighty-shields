@@ -113,7 +113,7 @@ fn governor_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Governor {
 /// by row, closed (Picker::close_field) or refreshed (Picker::refresh_field):
 /// in the order the original goes through them, row by row for each of the
 /// two columns.
-fn each_field(cx: &mut UiCx<'_>, id: WindowId, f: fn(&mut UiCx<'_>, PickerRef) -> u32) {
+fn each_field(cx: &mut UiCx<'_>, id: WindowId, f: fn(&mut UiCx<'_>, PickerRef)) {
 	for column in 0..2 {
 		for row in 0..Governor::PRODUCTION_ROWS {
 			if row < Governor::GENERAL_ROWS {
@@ -721,7 +721,9 @@ impl Governor {
 	/// The pickers of the tab shown (0x0053de60): every one's field closed,
 	/// then those of the tab reset to their settings.
 	pub fn show_pickers(cx: &mut UiCx<'_>, id: WindowId) {
-		each_field(cx, id, Picker::close_field);
+		each_field(cx, id, |cx, picker| {
+			Picker::close_field(cx, picker);
+		});
 		for column in 0..2 {
 			for row in 0..Governor::PRODUCTION_ROWS {
 				let general = governor(cx, id).tab == 0;

@@ -1538,32 +1538,24 @@ impl Interface for Headless {
 	fn show_grid(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		unasked("show_grid")
 	}
-	fn pump_messages(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
+	fn pump_messages(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
-		0
 	}
-	fn pump_messages_idle(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
+	fn pump_messages_idle(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
-		0
 	}
-	fn pump_keyboard(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
+	fn pump_keyboard(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
-		0
 	}
-	fn pump_mouse(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
+	fn pump_mouse(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
-		0
 	}
-	fn pump_mouse_step(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
+	fn pump_mouse_step(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
-		0
 	}
-	fn flush_paint_messages(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
-		0
-	}
-	fn game_prepare_screens(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
+	fn flush_paint_messages(&mut self, _gs: &mut GameState, _es: &mut EngineState) {}
+	fn game_prepare_screens(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
-		0
 	}
 	fn process_text_snippet(
 		&mut self,
@@ -1583,12 +1575,7 @@ impl Interface for Headless {
 	) -> i32 {
 		unasked("save_file_dialog")
 	}
-	fn sound_set_up(
-		&mut self,
-		_gs: &mut GameState,
-		_es: &mut EngineState,
-		_system: &mut u16,
-	) -> u32 {
+	fn sound_set_up(&mut self, _gs: &mut GameState, _es: &mut EngineState, _system: &mut u16) {
 		unasked("sound_set_up")
 	}
 	fn is_key_down(&mut self, _gs: &mut GameState, _es: &mut EngineState, _key: u32) -> bool {

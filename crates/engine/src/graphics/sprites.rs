@@ -171,11 +171,10 @@ impl Sprite {
 	}
 
 	/// `path` kept to be read at the first draw, `w` by `h`: 0.
-	pub fn defer_file(&mut self, es: &mut EngineState, path: &[u8], w: u32, h: u32) -> u32 {
+	pub fn defer_file(&mut self, es: &mut EngineState, path: &[u8], w: u32, h: u32) {
 		self.release(es);
 		self.path = Some(civ3_base::text::until_nul(path).to_vec());
 		dimensions(self, w, h);
-		0
 	}
 
 	/// The rectangle of an 8-bit `source` at (x, y), `w` by `h` (an odd
@@ -635,7 +634,7 @@ impl Sprite {
 
 	/// A jgl sprite of the screen's bits, `w` by `h`: 0. The original keeps
 	/// the size where jgl's create fails, the reverse of create8's test.
-	pub fn create_screen(&mut self, es: &mut EngineState, w: u32, h: u32) -> u32 {
+	pub fn create_screen(&mut self, es: &mut EngineState, w: u32, h: u32) {
 		self.release(es);
 		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), 1);
 		let graphics = self.jgl_sprite.expect("graphsy makes the sprite");
@@ -646,7 +645,6 @@ impl Sprite {
 		if result != 0 {
 			dimensions(self, w, h);
 		}
-		0
 	}
 
 	/// Its jgl sprite drawn onto `dest` at (x, y) plus its origin, scaled by

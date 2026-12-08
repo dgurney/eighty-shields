@@ -381,7 +381,7 @@ impl Flc {
 
 	/// The frame cleared: the sprite's width times height of pixels, which
 	/// asks for the height first.
-	pub fn black(es: &mut EngineState, player: &mut FlcPlayer, target: Option<u32>) -> u32 {
+	pub fn black(es: &mut EngineState, player: &mut FlcPlayer, target: Option<u32>) {
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
@@ -389,7 +389,6 @@ impl Flc {
 		let n = (height * es.jgl_state.sprites[sprite].width()) as usize;
 		with_sprite_pixels(&mut es.jgl_state, sprite, |pixels| pixels[..n].fill(0));
 		es.jgl_state.sprites[sprite].written(1);
-		0
 	}
 
 	/// index(directions, frames): the tables of the frames, of the counts'
@@ -589,17 +588,17 @@ impl Flc {
 	/// sprite, or the player's own; a frame's chunks one after the other.
 	/// While the player has a cache and is at the first frame of its
 	/// direction, each of the frame's chunks copies the cached sprite
-	/// instead, unless there is a target. The handler's result, or 0.
+	/// instead, unless there is a target.
 	pub fn chunk(
 		es: &mut EngineState,
 		flc: FlcRef,
 		chunk: ByteAt,
 		player: &mut FlcPlayer,
 		target: Option<u32>,
-	) -> u32 {
+	) {
 		let Some(header) = FlcChunk::read(data(&es.flcs, &es.mapped_files, flc), chunk.0) else {
 			// Past the data of a corrupt file: nothing to decode.
-			return 0;
+			return;
 		};
 		match header.r#type {
 			FlcChunk::COLOR_256 | FlcChunk::COLOR_64 => return Flc::color(es, flc, chunk),
@@ -609,7 +608,7 @@ impl Flc {
 			FlcChunk::FLI_COPY => return Flc::fli_copy(es, flc, chunk, player, target),
 			FlcChunk::FRAME => {}
 			// FLI's byte-oriented delta among them, which the decoder ignores.
-			_ => return 0,
+			_ => return,
 		}
 		let mut sub = chunk.0 + FlcChunk::FRAME_HEADER;
 		for _ in 0..i32::from(header.count) {
@@ -627,7 +626,6 @@ impl Flc {
 			}
 			sub += size_at(data(&es.flcs, &es.mapped_files, flc), sub);
 		}
-		0
 	}
 
 	/// color(chunk): a palette chunk loaded into the FLC's palette, if it has
@@ -636,9 +634,9 @@ impl Flc {
 	/// has none. The original copies the entries 16 bytes at a time with
 	/// movdqu where the CPU-info library at start-up found SSE2, and by
 	/// dwords and bytes otherwise: the same bytes.
-	pub fn color(es: &mut EngineState, flc: FlcRef, chunk: ByteAt) -> u32 {
+	pub fn color(es: &mut EngineState, flc: FlcRef, chunk: ByteAt) {
 		let Some(palette) = es.flcs[flc].palette else {
-			return 0;
+			return;
 		};
 		let mut entries = [0u8; Palette::ENTRIES as usize * 3];
 		if let Some(colours) = es.palettes[palette].jgl_palette {
@@ -652,7 +650,6 @@ impl Flc {
 			.jgl_palette
 			.expect("the palette has its jgl palette");
 		es.jgl_state.palettes[colours].set_entries(&entries, 0, Palette::ENTRIES);
-		0
 	}
 
 	/// delta_flc(chunk, player, target): `delta_flc_pixels`, the lines the
@@ -663,7 +660,7 @@ impl Flc {
 		chunk: ByteAt,
 		player: &mut FlcPlayer,
 		target: Option<u32>,
-	) -> u32 {
+	) {
 		let width = u32::from(Flc::header_of(es, flc).width);
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
@@ -674,7 +671,6 @@ impl Flc {
 		})
 		.expect("a decoded sprite has its pixels");
 		es.jgl_state.sprites[sprite].written(1);
-		0
 	}
 
 	/// byte_run(chunk, player, target): `byte_run_pixels`, of the header's
@@ -685,7 +681,7 @@ impl Flc {
 		chunk: ByteAt,
 		player: &mut FlcPlayer,
 		target: Option<u32>,
-	) -> u32 {
+	) {
 		let header = Flc::header_of(es, flc);
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
@@ -702,7 +698,6 @@ impl Flc {
 		})
 		.expect("a decoded sprite has its pixels");
 		es.jgl_state.sprites[sprite].written(1);
-		0
 	}
 
 	/// fli_copy(chunk, player, target): the chunk's bytes copied over the
@@ -714,7 +709,7 @@ impl Flc {
 		chunk: ByteAt,
 		player: &mut FlcPlayer,
 		target: Option<u32>,
-	) -> u32 {
+	) {
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
@@ -729,7 +724,6 @@ impl Flc {
 		})
 		.expect("a decoded sprite has its pixels");
 		es.jgl_state.sprites[sprite].written(1);
-		0
 	}
 
 	/// load(flags): the open file's bytes as the FLC's data, the file's view

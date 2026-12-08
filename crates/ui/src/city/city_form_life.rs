@@ -322,10 +322,10 @@ impl CityForm {
 
 /// The global's static constructor, entry 0x0068000c of the C runtime's
 /// table of initialisers, and the destructor it gives atexit.
-pub fn city_form_static_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn city_form_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.city_form.id;
 	CityForm::construct(cx, id);
-	at_exit(cx, ExitDestroyer::CityFormStaticDestroy)
+	at_exit(cx, ExitDestroyer::CityFormStaticDestroy);
 }
 
 pub fn city_form_static_destroy(cx: &mut UiCx<'_>) {
@@ -528,8 +528,8 @@ pub fn tagged_list_box_slot_1c(
 	Control::parent_slot_24(cx, base, bar)
 }
 
-pub fn tagged_list_box_slot_58(cx: &mut UiCx<'_>, base: WindowId) -> u32 {
-	list_box_paint(cx, base)
+pub fn tagged_list_box_slot_58(cx: &mut UiCx<'_>, base: WindowId) {
+	list_box_paint(cx, base);
 }
 
 pub fn tagged_list_box_slot_64(
@@ -538,34 +538,28 @@ pub fn tagged_list_box_slot_64(
 	delta: i32,
 	keys: u32,
 	position: u32,
-) -> u32 {
+) {
 	list_box_wheel(cx, base, delta, keys, position);
-	0
 }
 
-pub fn tagged_list_box_slot_6c(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) -> u32 {
+pub fn tagged_list_box_slot_6c(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) {
 	list_box_mouse_move(cx, base, x as i32, y as i32);
-	0
 }
 
-pub fn tagged_list_box_slot_70(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) -> u32 {
+pub fn tagged_list_box_slot_70(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) {
 	list_box_forget_hover(cx, base, x, y);
-	0
 }
 
-pub fn tagged_list_box_slot_74(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) -> u32 {
+pub fn tagged_list_box_slot_74(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) {
 	list_box_parent_slot_74(cx, base, x, y);
-	0
 }
 
-pub fn tagged_list_box_slot_78(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) -> u32 {
+pub fn tagged_list_box_slot_78(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) {
 	list_box_mouse_down(cx, base, x as i32, y as i32);
-	0
 }
 
-pub fn tagged_list_box_slot_98(cx: &mut UiCx<'_>, base: WindowId, row: u32, value: u32) -> u32 {
+pub fn tagged_list_box_slot_98(cx: &mut UiCx<'_>, base: WindowId, row: u32, value: u32) {
 	list_box_chosen(cx, base, row, value);
-	0
 }
 
 pub fn tagged_list_box_slot_9c(cx: &mut UiCx<'_>, base: WindowId, first: u32, second: u32) -> u32 {
@@ -576,19 +570,11 @@ pub fn tagged_list_box_slot_e4(cx: &mut UiCx<'_>, base: WindowId, first: u32, se
 	list_box_form_slot_e8(cx, base, first, second)
 }
 
-pub fn tagged_list_box_slot_e8(
-	cx: &mut UiCx<'_>,
-	base: WindowId,
-	direction: i32,
-	count: i32,
-) -> u32 {
+pub fn tagged_list_box_slot_e8(cx: &mut UiCx<'_>, base: WindowId, direction: i32, count: i32) {
 	list_box_scroll(cx, base, direction, count);
-	0
 }
 
-pub fn tagged_list_box_slot_f0(_: &mut UiCx<'_>, _: WindowId, _focused: u32) -> u32 {
-	0
-}
+pub fn tagged_list_box_slot_f0(_: &mut UiCx<'_>, _: WindowId, _focused: u32) {}
 
 pub fn tagged_list_box_part_attach(
 	cx: &mut UiCx<'_>,
@@ -601,8 +587,8 @@ pub fn tagged_list_box_part_attach(
 	list_box_attach(cx, base, parent, x, y, flags) as u32
 }
 
-pub fn tagged_list_box_part_paint(cx: &mut UiCx<'_>, base: WindowId) -> u32 {
-	list_box_paint(cx, base)
+pub fn tagged_list_box_part_paint(cx: &mut UiCx<'_>, base: WindowId) {
+	list_box_paint(cx, base);
 }
 
 /// A key down in a list (its form's slot 0x90): the arrows and the
@@ -625,13 +611,10 @@ pub fn tagged_list_box_key_down(cx: &mut UiCx<'_>, base: WindowId, key: u32) -> 
 /// The improvements list's slots of its own: its 0x74 the vector's no-op
 /// (0x004c1e80, which pops two), its 0x80 the improvement's popup
 /// (`improvements_list_click`), its 0x84 the list box's notice of a press.
-pub fn improvements_list_slot_74(_: &mut UiCx<'_>, _: WindowId, _x: u32, _y: u32) -> u32 {
-	0
-}
+pub fn improvements_list_slot_74(_: &mut UiCx<'_>, _: WindowId, _x: u32, _y: u32) {}
 
-pub fn improvements_list_slot_80(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) -> u32 {
+pub fn improvements_list_slot_80(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) {
 	improvements_list_click(cx, base, x, y);
-	0
 }
 
 pub fn improvements_list_slot_84(cx: &mut UiCx<'_>, base: WindowId, x: u32, y: u32) -> u32 {

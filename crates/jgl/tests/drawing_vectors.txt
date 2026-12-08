@@ -12,13 +12,13 @@ palette_entry P 9 => 9,0,0
 palette_entry P 246 => 245,0,0
 palette_entry P 247 => 246,0,0
 palette_entry P 100 => 100,100,100
-palette_get P 0 256 => r=0 230ec28f73672c29
-palette_set P 0 256 0x1234 => r=0
+palette_get P 0 256 => 230ec28f73672c29
+palette_set P 0 256 0x1234 =>
 palette_tables P => 409f081b239ed5c4 05245889b259fa25 310ea1594c96a1fe
-palette_get P 10 20 => r=0 760c3b69ccd4ad9f
+palette_get P 10 20 => 760c3b69ccd4ad9f
 palette_entry P 37 => 208,68,112
 palette Q =>
-palette_set Q 16 200 0x777 => r=0
+palette_set Q 16 200 0x777 =>
 palette_tables Q => a4ee4212413ce155 fd5d68fca0f68c16 15fc69bb033b3757
 global P =>
 # Surfaces of odd and even widths, of 8 and 16 bits.
@@ -44,81 +44,81 @@ noise E 0x55 1 0x7c1f => E=0,0,0,0,0,37,23,cf208326a891e793
 noise F 0x66 4 0x7c1f => F=0,0,0,0,0,50,30,d06ae4d262843135
 # Fills: a rectangle, none (the whole surface or its clip), colours that are
 # palette indices and pixels.
-fill A 2 3 30 20 5 => r=0 A=0,0,0,0,0,37,23,a608e1151749518d
-fill A -5 -5 4 4 -1 => r=0 A=0,0,0,0,0,37,23,90f071de7a5dbb28
-fill A 10 10 10 20 7 => r=0 A=0,0,0,0,0,37,23,90f071de7a5dbb28
-fill A 30 18 50 40 -32000 => r=0 A=0,0,0,0,0,37,23,ba2688f53d8bd402
-fill_all B 9 => r=0 B=0,0,0,0,0,64,40,dbd58ae0cb6c2325
+fill A 2 3 30 20 5 => A=0,0,0,0,0,37,23,a608e1151749518d
+fill A -5 -5 4 4 -1 => A=0,0,0,0,0,37,23,90f071de7a5dbb28
+fill A 10 10 10 20 7 => A=0,0,0,0,0,37,23,90f071de7a5dbb28
+fill A 30 18 50 40 -32000 => A=0,0,0,0,0,37,23,ba2688f53d8bd402
+fill_all B 9 => B=0,0,0,0,0,64,40,dbd58ae0cb6c2325
 clip B 5 5 40 30 => r=0 B=0,0,1,5,5,40,30,dbd58ae0cb6c2325
-fill_all B 12 => r=0 B=0,0,1,5,5,40,30,21d89c8be2a68510
-fill_all B -21000 => r=0 B=0,0,1,5,5,40,30,0bff62a7021a7de6
+fill_all B 12 => B=0,0,1,5,5,40,30,21d89c8be2a68510
+fill_all B -21000 => B=0,0,1,5,5,40,30,0bff62a7021a7de6
 reset_clip B => r=0 B=0,0,0,0,0,64,40,0bff62a7021a7de6
-fill_all A -3 => r=0 A=0,0,0,0,0,37,23,636b9271640543f9
-fill_all E 0x1f => r=0 E=0,0,0,0,0,37,23,703ab041249780ad
-fill C 1 1 36 22 77 => r=0 C=0,0,0,0,0,37,23,32b44a619079d241
-fill C 35 20 50 30 0x1a5 => r=0 C=0,0,0,0,0,37,23,639b807760c57cef
-fill_all C 3 => r=0 C=0,0,0,0,0,37,23,a9281b7d4281935d
+fill_all A -3 => A=0,0,0,0,0,37,23,636b9271640543f9
+fill_all E 0x1f => E=0,0,0,0,0,37,23,703ab041249780ad
+fill C 1 1 36 22 77 => C=0,0,0,0,0,37,23,32b44a619079d241
+fill C 35 20 50 30 0x1a5 => C=0,0,0,0,0,37,23,639b807760c57cef
+fill_all C 3 => C=0,0,0,0,0,37,23,a9281b7d4281935d
 clip C 3 2 20 21 => r=0 C=0,0,1,3,2,20,21,a9281b7d4281935d
-fill_all C 9 => r=0 C=0,0,1,3,2,20,21,ffd997224d97215f
+fill_all C 9 => C=0,0,1,3,2,20,21,ffd997224d97215f
 reset_clip C => r=0 C=0,0,0,0,0,37,23,ffd997224d97215f
-fill D 0 0 40 30 200 => r=0 D=0,0,0,0,0,40,30,4bb55007d525f1e5
-fill D 7 3 9 28 1 => r=0 D=0,0,0,0,0,40,30,1af46aeaffcef013
-fill Z 0 0 5 5 1 => r=0 Z=0,0,0,0,0,0,0,0000000000000000
-fill_all Z 1 => r=0 Z=0,0,0,0,0,0,0,0000000000000000
+fill D 0 0 40 30 200 => D=0,0,0,0,0,40,30,4bb55007d525f1e5
+fill D 7 3 9 28 1 => D=0,0,0,0,0,40,30,1af46aeaffcef013
+fill Z 0 0 5 5 1 => Z=0,0,0,0,0,0,0,0000000000000000
+fill_all Z 1 => Z=0,0,0,0,0,0,0,0000000000000000
 noise A 0x12 3 0x7c1f => A=0,0,0,0,0,37,23,396669273f6a3bc8
 noise C 0x34 2 0xfe => C=0,0,0,0,0,37,23,624c7ef3b19d601d
 noise E 0x56 3 0x7c1f => E=0,0,0,0,0,37,23,b5821d28b8c5fd46
 clip A 50 50 60 60 => r=1 A=0,0,0,0,0,0,0,396669273f6a3bc8
 clip A -10 -10 100 100 => r=0 A=0,0,0,0,0,37,23,396669273f6a3bc8
 # Lines of every direction and size, clipped and not.
-line A 0 0 36 22 3 => r=0 A=1,0,0,0,0,37,23,8a63ebb719cb007b
-line A 36 0 0 22 4 => r=0 A=2,0,0,0,0,37,23,0782d92df3534268
-line A 5 20 30 2 6 => r=0 A=3,0,0,0,0,37,23,9cacb52eae074e79
-line A 10 2 12 21 8 => r=0 A=4,0,0,0,0,37,23,929800305f41b177
-line A 12 21 10 2 9 => r=0 A=5,0,0,0,0,37,23,c9ae2af8804d6013
-line A 3 15 3 4 10 => r=0 A=5,0,0,0,0,37,23,5bc648d561056da9
-line A 2 7 33 7 11 => r=0 A=5,0,0,0,0,37,23,8e4a98777e606a53
-line A 33 9 2 9 12 => r=0 A=5,0,0,0,0,37,23,0a0b39b9785f7788
-line A 5 5 5 5 13 => r=0 A=5,0,0,0,0,37,23,0a0b39b9785f7788
-line A 6 6 7 6 13 => r=0 A=5,0,0,0,0,37,23,a71b1016a2455ff1
-line A 8 8 8 9 13 => r=0 A=5,0,0,0,0,37,23,e4041f1b58f00a07
-line A -10 -5 50 30 14 => r=0 A=6,0,0,0,0,37,23,6050ae97d7e0b960
-line A -10 40 50 -20 15 => r=0 A=7,0,0,0,0,37,23,a6d12f668202c023
-line A 50 50 60 60 1 => r=0 A=7,0,0,0,0,37,23,a6d12f668202c023
-line A -50 -50 -40 -40 1 => r=0 A=7,0,0,0,0,37,23,a6d12f668202c023
-line A 4 1 9 1 -1 => r=0 A=7,0,0,0,0,37,23,2da4535c9fef911e
-line A 0 22 36 21 -2 => r=0 A=8,0,0,0,0,37,23,20755e5da13e9e62
-line A 1 22 2 0 -300 => r=0 A=9,0,0,0,0,37,23,dd55705f95eff186
+line A 0 0 36 22 3 => A=1,0,0,0,0,37,23,8a63ebb719cb007b
+line A 36 0 0 22 4 => A=2,0,0,0,0,37,23,0782d92df3534268
+line A 5 20 30 2 6 => A=3,0,0,0,0,37,23,9cacb52eae074e79
+line A 10 2 12 21 8 => A=4,0,0,0,0,37,23,929800305f41b177
+line A 12 21 10 2 9 => A=5,0,0,0,0,37,23,c9ae2af8804d6013
+line A 3 15 3 4 10 => A=5,0,0,0,0,37,23,5bc648d561056da9
+line A 2 7 33 7 11 => A=5,0,0,0,0,37,23,8e4a98777e606a53
+line A 33 9 2 9 12 => A=5,0,0,0,0,37,23,0a0b39b9785f7788
+line A 5 5 5 5 13 => A=5,0,0,0,0,37,23,0a0b39b9785f7788
+line A 6 6 7 6 13 => A=5,0,0,0,0,37,23,a71b1016a2455ff1
+line A 8 8 8 9 13 => A=5,0,0,0,0,37,23,e4041f1b58f00a07
+line A -10 -5 50 30 14 => A=6,0,0,0,0,37,23,6050ae97d7e0b960
+line A -10 40 50 -20 15 => A=7,0,0,0,0,37,23,a6d12f668202c023
+line A 50 50 60 60 1 => A=7,0,0,0,0,37,23,a6d12f668202c023
+line A -50 -50 -40 -40 1 => A=7,0,0,0,0,37,23,a6d12f668202c023
+line A 4 1 9 1 -1 => A=7,0,0,0,0,37,23,2da4535c9fef911e
+line A 0 22 36 21 -2 => A=8,0,0,0,0,37,23,20755e5da13e9e62
+line A 1 22 2 0 -300 => A=9,0,0,0,0,37,23,dd55705f95eff186
 clip A 4 3 30 18 => r=0 A=9,0,1,4,3,30,18,dd55705f95eff186
-line A 0 0 36 22 16 => r=0 A=10,0,1,4,3,30,18,830a5c89253658ad
-line A 0 22 36 0 17 => r=0 A=11,0,1,4,3,30,18,e12552cc6d7f2e48
-line A 2 10 34 10 18 => r=0 A=11,0,1,4,3,30,18,fa6f5b4aa1479f9f
-line A 20 0 20 22 19 => r=0 A=11,0,1,4,3,30,18,ed1e4b8e5ea5fc0b
-line A 3 2 33 20 20 => r=0 A=12,0,1,4,3,30,18,c9997c8f354b1fbf
-line A 10 1 14 21 21 => r=0 A=13,0,1,4,3,30,18,f8d05ffbc381a31b
-line A 14 21 10 1 22 => r=0 A=14,0,1,4,3,30,18,97c92ea3ca71a963
-line A 14 1 10 21 23 => r=0 A=15,0,1,4,3,30,18,0fa6d727b41fbb19
-line A 30 17 4 3 24 => r=0 A=16,0,1,4,3,30,18,f1772499e85d05d9
-line A 4 17 30 3 25 => r=0 A=17,0,1,4,3,30,18,02061c6c576f356f
+line A 0 0 36 22 16 => A=10,0,1,4,3,30,18,830a5c89253658ad
+line A 0 22 36 0 17 => A=11,0,1,4,3,30,18,e12552cc6d7f2e48
+line A 2 10 34 10 18 => A=11,0,1,4,3,30,18,fa6f5b4aa1479f9f
+line A 20 0 20 22 19 => A=11,0,1,4,3,30,18,ed1e4b8e5ea5fc0b
+line A 3 2 33 20 20 => A=12,0,1,4,3,30,18,c9997c8f354b1fbf
+line A 10 1 14 21 21 => A=13,0,1,4,3,30,18,f8d05ffbc381a31b
+line A 14 21 10 1 22 => A=14,0,1,4,3,30,18,97c92ea3ca71a963
+line A 14 1 10 21 23 => A=15,0,1,4,3,30,18,0fa6d727b41fbb19
+line A 30 17 4 3 24 => A=16,0,1,4,3,30,18,f1772499e85d05d9
+line A 4 17 30 3 25 => A=17,0,1,4,3,30,18,02061c6c576f356f
 reset_clip A => r=0 A=17,0,0,0,0,37,23,02061c6c576f356f
-line C 0 0 36 22 3 => r=0 C=1,0,0,0,0,37,23,0eb4375bf72c2474
-line C 36 0 0 22 4 => r=0 C=2,0,0,0,0,37,23,c61e740eb21deb56
-line C 5 20 30 2 6 => r=0 C=3,0,0,0,0,37,23,f7ebc1cbb2d2b403
-line C 10 2 12 21 8 => r=0 C=4,0,0,0,0,37,23,655de0f8f7b149d0
-line C 12 21 10 2 9 => r=0 C=5,0,0,0,0,37,23,10133033a8845fa8
-line C 3 15 3 4 10 => r=0 C=5,0,0,0,0,37,23,e16acfaf87e9575b
-line C 2 7 33 7 11 => r=0 C=5,0,0,0,0,37,23,bcee1061dae39301
-line C 33 9 2 9 12 => r=0 C=5,0,0,0,0,37,23,ce0315f92a5d1b46
-line C 5 5 5 5 13 => r=0 C=5,0,0,0,0,37,23,ce0315f92a5d1b46
-line C -10 -5 50 30 14 => r=0 C=6,0,0,0,0,37,23,2880c2dfcf7b519c
-line C -10 40 50 -20 0x1ff => r=0 C=7,0,0,0,0,37,23,54b54108e3325e02
+line C 0 0 36 22 3 => C=1,0,0,0,0,37,23,0eb4375bf72c2474
+line C 36 0 0 22 4 => C=2,0,0,0,0,37,23,c61e740eb21deb56
+line C 5 20 30 2 6 => C=3,0,0,0,0,37,23,f7ebc1cbb2d2b403
+line C 10 2 12 21 8 => C=4,0,0,0,0,37,23,655de0f8f7b149d0
+line C 12 21 10 2 9 => C=5,0,0,0,0,37,23,10133033a8845fa8
+line C 3 15 3 4 10 => C=5,0,0,0,0,37,23,e16acfaf87e9575b
+line C 2 7 33 7 11 => C=5,0,0,0,0,37,23,bcee1061dae39301
+line C 33 9 2 9 12 => C=5,0,0,0,0,37,23,ce0315f92a5d1b46
+line C 5 5 5 5 13 => C=5,0,0,0,0,37,23,ce0315f92a5d1b46
+line C -10 -5 50 30 14 => C=6,0,0,0,0,37,23,2880c2dfcf7b519c
+line C -10 40 50 -20 0x1ff => C=7,0,0,0,0,37,23,54b54108e3325e02
 clip C 4 3 30 18 => r=0 C=7,0,1,4,3,30,18,54b54108e3325e02
-line C 0 0 36 22 16 => r=0 C=8,0,1,4,3,30,18,d4e9ca00a8295edc
-line C 0 22 36 0 17 => r=0 C=9,0,1,4,3,30,18,93b8e5b2930ad14f
-line C 2 10 34 10 18 => r=0 C=9,0,1,4,3,30,18,db758de23e6f1b23
-line C 20 0 20 22 19 => r=0 C=9,0,1,4,3,30,18,877c07df3bdcb7f0
-line C 10 1 14 21 21 => r=0 C=10,0,1,4,3,30,18,68b8bda38723682d
-line C 14 1 10 21 23 => r=0 C=11,0,1,4,3,30,18,55e5b42b28cde2a3
+line C 0 0 36 22 16 => C=8,0,1,4,3,30,18,d4e9ca00a8295edc
+line C 0 22 36 0 17 => C=9,0,1,4,3,30,18,93b8e5b2930ad14f
+line C 2 10 34 10 18 => C=9,0,1,4,3,30,18,db758de23e6f1b23
+line C 20 0 20 22 19 => C=9,0,1,4,3,30,18,877c07df3bdcb7f0
+line C 10 1 14 21 21 => C=10,0,1,4,3,30,18,68b8bda38723682d
+line C 14 1 10 21 23 => C=11,0,1,4,3,30,18,55e5b42b28cde2a3
 reset_clip C => r=0 C=11,0,0,0,0,37,23,55e5b42b28cde2a3
 # Tints, shades, replaced colours and remaps.
 tint A 3 3 20 15 5 37 => r=0 A=17,0,0,0,0,37,23,6c1c5783dc2b0d7e
@@ -161,8 +161,8 @@ reset_clip D => r=0 D=0,0,0,0,0,40,30,f6616a781fcfeead
 remap A 0 0 37 23 0x95 => r=0 A=24,0,0,0,0,37,23,e6a2ef12dc6a5092
 # Draws behind: an 8-bit surface onto 8 or 16 bits where they have the key.
 noise A 0x14 3 0x7c1f => A=24,0,0,0,0,37,23,b3d3839212b6e20c
-fill A 5 5 20 15 0x10 => r=0 A=24,0,0,0,0,37,23,ceb63499cfe62e9d
-fill A 25 2 35 20 0x20 => r=0 A=24,0,0,0,0,37,23,436de77619a0f67a
+fill A 5 5 20 15 0x10 => A=24,0,0,0,0,37,23,ceb63499cfe62e9d
+fill A 25 2 35 20 0x20 => A=24,0,0,0,0,37,23,436de77619a0f67a
 behind C A 0 0 0 0 37 23 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,ee8e8896f3ad1a7c
 behind C A 3 2 20 4 30 30 0x20 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,a0100d9ec9a43f4d
 behind C A -4 -3 2 2 20 20 0x10 => r=0 C=11,0,0,0,0,37,23,6f0bedddaf7908bf A=24,0,0,0,0,37,23,654bc08aa75ddd9a
@@ -210,8 +210,8 @@ sprite KC 8 2 2 0x10b 0 0 0xff - => r=0 KC=255,2,2,2,8,4,ebf5745acfc4884e pixels
 sprite_copy KC K8 => KC=255,13,9,13,8,117,f43b7c0b322b8916 pixels=524
 sprite_copy KC KC => KC=255,0,0,0,8,0,cbf29ce484222325 pixels=407
 sprite_copy KC K16 => KC=-2147478988,13,9,13,16,234,c83b209d549b970d pixels=407
-sprite_release KC => r=0 KC=-2147478988,0,0,0,16,0,0000000000000000 pixels=290
-sprite_release KC => r=0 KC=-2147478988,0,0,0,16,0,0000000000000000 pixels=290
+sprite_release KC => KC=-2147478988,0,0,0,16,0,0000000000000000 pixels=290
+sprite_release KC => KC=-2147478988,0,0,0,16,0,0000000000000000 pixels=290
 sprite_palette KC Q => KC=-2147478988,0,0,0,16,0,0000000000000000
 objects => 17,KC
 noise A 0x15 3 0x7c1f => A=24,0,0,0,0,37,23,2633de39d26da10e
@@ -371,7 +371,7 @@ sblend K8 A A 4 4 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 A=40,0,0,0,0,37
 sblend K8 E A 60 60 - => r=0 K8=255,13,9,13,8,117,f43b7c0b322b8916 E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=41,0,0,0,0,37,23,86d7f80abba47358
 sblend KQ E A 0 0 - => r=0 KQ=255,13,9,13,8,117,e9e92730b41c18ef E=6,0,0,0,0,37,23,a5fc5e6b88936c6a A=43,0,0,0,0,37,23,233a943973744e08
 # Fonts and text.
-measuring 1 => r=0
+measuring 1 =>
 font F1 ahem.ttf Ahem 16 0 => r=0 16,13,0,13,3
 width F1 XpX => r=48
 font F2 tinos.ttf Tinos 13 0 => r=0 16,10,2,12,3
@@ -400,11 +400,11 @@ clip A 3 3 20 20 => r=0 A=43,0,1,3,3,20,20,de0361aac1ed7d2f
 select A F4 => A=43,0,1,3,3,20,20,de0361aac1ed7d2f
 text A 0 18 XpX => A=43,0,1,3,3,20,20,de0361aac1ed7d2f
 reset_clip A => r=0 A=43,0,0,0,0,37,23,de0361aac1ed7d2f
-measuring 0 => r=0
+measuring 0 =>
 width F1 XpX => r=0
-measuring 0 => r=0
-measuring 1 => r=0
-measuring 1 => r=0
+measuring 0 =>
+measuring 1 =>
+measuring 1 =>
 width F2 Tinos => r=50
 # Deletions, and graphsy's Release of every object left.
 objects => 26,F4

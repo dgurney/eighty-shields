@@ -372,7 +372,7 @@ pub enum ModalPoll {
 	PlayerSetupAnimate,
 	/// A test's own poll.
 	#[cfg(test)]
-	Test(fn(&mut UiCx<'_>) -> u32),
+	Test(fn(&mut UiCx<'_>)),
 }
 civ3_base::pointer_layout!(ModalPoll);
 
@@ -394,7 +394,10 @@ impl ModalPoll {
 			}
 			ModalPoll::PlayerSetupAnimate => crate::screens::player_setup::player_setup_animate(cx),
 			#[cfg(test)]
-			ModalPoll::Test(poll) => poll(cx),
+			ModalPoll::Test(poll) => {
+				poll(cx);
+				0
+			}
 		}
 	}
 }

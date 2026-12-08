@@ -301,9 +301,9 @@ impl ContextMenu {
 			return 1;
 		}
 		dispatch::close(cx, id);
-		let result = game_prepare_screens(cx);
+		game_prepare_screens(cx);
 		cx.ui.windows.part_mut::<ContextMenu>(id).chosen = -1;
-		result
+		0
 	}
 
 	/// `uint32_t left_released(int32_t, int32_t)`: a release over an item

@@ -300,7 +300,7 @@ impl WorldSetup {
 	/// the climate's and the temperature's buttons but their first state's
 	/// three released three times each and the other states' not at all;
 	/// its form reset.
-	pub fn release_art(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn release_art(cx: &mut UiCx<'_>, id: WindowId) {
 		let release = |cx: &mut UiCx<'_>, sprite: Held<Sprite>| {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
 			lent.release(cx.es);
@@ -338,7 +338,7 @@ impl WorldSetup {
 			}
 		}
 		release(cx, s.background);
-		Form::reset_form(cx, id)
+		Form::reset_form(cx, id);
 	}
 
 	/// `void paint()`, slot 0x58 (0x005dda80): its background and title, its choices

@@ -176,9 +176,9 @@ pub trait EventSink: Game {
 	/// screen's.
 	fn release_surface(&mut self, surface: EngineSurfaceId) -> u32;
 
-	fn size(&mut self, width: u32, height: u32) -> u32;
+	fn size(&mut self, width: u32, height: u32);
 	/// the area to paint
-	fn paint(&mut self, area: &mut Rect) -> u32;
+	fn paint(&mut self, area: &mut Rect);
 	/// (x, y): the part of the window frame at the screen point.
 	fn hit_test(&mut self, x: i32, y: i32) -> u32;
 	fn key(&mut self, key: u32, down: u32) -> u32;
@@ -295,7 +295,7 @@ pub fn set_global_palette(
 	first: Option<&mut dyn PaletteHolder>,
 	second_id: Option<PaletteHolderId>,
 	second: Option<&mut dyn PaletteHolder>,
-) -> u32 {
+) {
 	release_global_palette(jgl);
 	jgl.global_palette_made = 1;
 	first
@@ -306,7 +306,6 @@ pub fn set_global_palette(
 		.make_palette(jgl);
 	jgl.global_palette_second_holder = second_id;
 	jgl.global_palette_holder = first_id;
-	0
 }
 
 /// The global palette deleted (0x1003d350), where there is one.
@@ -391,7 +390,7 @@ impl Graphsy {
 		graphsy: GraphsyRef,
 		title: &[u8],
 		screen: Option<EngineSurfaceId>,
-	) -> u32 {
+	) {
 		{
 			let g = live(sink.jgl(), graphsy);
 			g.instance = EXE_IMAGE_BASE;
@@ -413,7 +412,6 @@ impl Graphsy {
 			bits,
 			1,
 		);
-		0
 	}
 
 	/// Slot 0x08, Shutdown (0x1003b390): the desktop's mode back, the window
@@ -709,7 +707,7 @@ impl Graphsy {
 		rect: Option<&Rect>,
 		screen: &mut dyn EngineSurface,
 		global: Option<&mut dyn PaletteHolder>,
-	) -> u32 {
+	) {
 		let surface = screen
 			.jgl_surface()
 			.expect("the screen has its jgl surface");
@@ -741,7 +739,6 @@ impl Graphsy {
 			);
 		}
 		surface::live(jgl, surface).release_dc(1);
-		0
 	}
 
 	/// Slot 0xa8's body (0x1003bee0): the screen's width.
@@ -764,10 +761,9 @@ impl Graphsy {
 	/// made afresh: 0. The original's is a memory DC that fonts are
 	/// measured in, 2 where none can be made; the platform measures fonts
 	/// without one.
-	pub fn initialize_fonts(jgl: &mut JglState) -> u32 {
+	pub fn initialize_fonts(jgl: &mut JglState) {
 		close_measuring_context(jgl);
 		jgl.fonts_measuring = 1;
-		0
 	}
 
 	/// Slot 0xc0 (0x1003c150): graphsy's global palette made of `first`'s
@@ -779,8 +775,8 @@ impl Graphsy {
 		first: Option<&mut dyn PaletteHolder>,
 		second_id: Option<PaletteHolderId>,
 		second: Option<&mut dyn PaletteHolder>,
-	) -> u32 {
-		set_global_palette(jgl, first_id, first, second_id, second)
+	) {
+		set_global_palette(jgl, first_id, first, second_id, second);
 	}
 
 	/// Slot 0xc4 (0x1003c170): graphsy's global palette deleted.

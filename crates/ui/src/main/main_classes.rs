@@ -139,7 +139,8 @@ impl TileInfo {
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
 	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		TileInfo::command(cx, id, a0)
+		TileInfo::command(cx, id, a0);
+		0
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
 	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {

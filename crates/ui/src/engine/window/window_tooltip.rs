@@ -254,14 +254,13 @@ impl Window {
 
 /// The tooltip shown taken away: the windows under it drawn again and its
 /// rectangle presented.
-pub fn tooltip_hide(cx: &mut UiCx<'_>) -> u32 {
+pub fn tooltip_hide(cx: &mut UiCx<'_>) {
 	if cx.ui.window_tooltip_text.is_none() {
-		return 0;
+		return;
 	}
 	cx.ui.tooltip_owner = None;
 	cx.ui.window_tooltip_text = None;
 	let mut box_ = cx.ui.window_pending_rectangle;
 	windows_redraw(cx, Some(&mut box_));
 	window_present_rectangle(cx, Some(&box_));
-	0
 }

@@ -29,7 +29,7 @@ impl Arena {
 	/// Its buffer made `size` bytes, from the heap (zero-filled, as the
 	/// host's heap gives them): 0. The original's 1 where malloc fails has
 	/// no counterpart, as a Rust allocation that fails ends the process.
-	pub fn resize(&mut self, size: u32) -> u32 {
+	pub fn resize(&mut self, size: u32) {
 		if self.buffer.is_some() {
 			self.reset();
 		}
@@ -37,7 +37,6 @@ impl Arena {
 		self.free = size as i32;
 		self.size = size as i32;
 		self.next = Some(ArenaAt(0));
-		0
 	}
 }
 
@@ -49,7 +48,7 @@ mod tests {
 	fn resize_and_reset() {
 		let mut arena = Arena::new();
 		assert_eq!(arena.vtable, civ3_base::vtable!(ARENA_VTABLE));
-		assert_eq!(arena.resize(0x20), 0);
+		arena.resize(0x20);
 		assert_eq!(
 			(arena.size, arena.free, arena.next),
 			(0x20, 0x20, Some(ArenaAt(0)))

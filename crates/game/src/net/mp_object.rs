@@ -359,9 +359,9 @@ impl MpObject {
 
 /// (0x004680d0, mp_object_init) The static object's construction, with its
 /// end (mp_object_end) given atexit; returns atexit's result.
-pub fn init(gs: &mut GameState) -> i32 {
+pub fn init(gs: &mut GameState) {
 	*gs.mp_object = MpObject::new();
-	at_exit(gs, Destroyer::MpObjectEnd) as i32
+	at_exit(gs, Destroyer::MpObjectEnd);
 }
 
 /// (0x004680f0, mp_object_end) The static object's destructor.

@@ -24,7 +24,7 @@ pub struct PaletteEntry {
 pub trait PaletteHolder {
 	/// Its vtable's slot 0 (`civ3::Palette::make_palette`): its jgl palette
 	/// made, through graphsy's slot 0x78.
-	fn make_palette(&mut self, jgl: &mut JglState) -> u32;
+	fn make_palette(&mut self, jgl: &mut JglState);
 	/// Its +4 (`civ3::Palette::jgl_palette`): its jgl palette, or none.
 	fn jgl_palette(&mut self) -> &mut Option<PaletteRef>;
 }
@@ -294,13 +294,12 @@ impl Palette {
 
 	/// Slot 0x10: `count` entries from `first` copied out as RGB triples, as
 	/// many as `out` holds (those past the 256 black).
-	pub fn do_get_entries(&self, out: &mut [u8], first: u32, count: i32) -> u32 {
+	pub fn do_get_entries(&self, out: &mut [u8], first: u32, count: i32) {
 		let triples = out.chunks_exact_mut(3).take(count.max(0) as usize);
 		for (k, triple) in (0u32..).zip(triples) {
 			let e = entry(&self.entries, first + k);
 			triple.copy_from_slice(&[e.red, e.green, e.blue]);
 		}
-		0
 	}
 
 	/// Slot 0x04: the default palette, as a Windows palette that the
@@ -338,7 +337,7 @@ impl Palette {
 
 	/// Slot 0x14: `count` entries from `first` set from RGB triples, as many
 	/// as `input` holds (none past the 256), and a new serial number.
-	pub fn do_set_entries(&mut self, input: &[u8], first: u32, count: i32) -> u32 {
+	pub fn do_set_entries(&mut self, input: &[u8], first: u32, count: i32) {
 		let triples = input.chunks_exact(3).take(count.max(0) as usize);
 		for (k, triple) in (0u32..).zip(triples) {
 			if let Some(e) = self.entries.get_mut((first + k) as i32 as usize) {
@@ -348,7 +347,6 @@ impl Palette {
 			}
 		}
 		self.renew();
-		0
 	}
 
 	/// Slot 0x20: an entry's red, green and blue.

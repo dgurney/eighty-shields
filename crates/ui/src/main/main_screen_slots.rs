@@ -273,11 +273,10 @@ impl MainScreen {
 
 /// The turn's timer's callback, its word the screen (0x004ee790): the
 /// ambient sound played and its next set. What it returns nothing reads.
-pub fn main_screen_timer_tick(cx: &mut UiCx<'_>, screen: Word) -> u32 {
+pub fn main_screen_timer_tick(cx: &mut UiCx<'_>, screen: Word) {
 	if let Word::Window(s) = screen {
 		MainScreen::play_ambient_sound(cx, s);
 	}
-	0
 }
 
 /// The destructor at exit of a game popup that nothing shows.

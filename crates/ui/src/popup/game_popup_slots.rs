@@ -120,7 +120,7 @@ impl GamePopup {
 
 	/// A link of the popup's text to the Civilopedia's entry of `key`: the
 	/// head put away and the entry shown with no popup running.
-	pub fn open_civilopedia(cx: &mut UiCx<'_>, id: WindowId, key: &[u8]) -> u32 {
+	pub fn open_civilopedia(cx: &mut UiCx<'_>, id: WindowId, key: &[u8]) {
 		if game(cx, id).with_advisor != 0 {
 			hide_head(cx, id);
 		}
@@ -128,11 +128,10 @@ impl GamePopup {
 		let civilopedia = cx.ui.civilopedia.id;
 		Civilopedia::open_entry(cx, civilopedia, key, 1);
 		cx.ui.popup_running = Some(id);
-		0
 	}
 
 	/// The same of the entry `entry`.
-	pub fn show_civilopedia_entry(cx: &mut UiCx<'_>, id: WindowId, entry: i32) -> u32 {
+	pub fn show_civilopedia_entry(cx: &mut UiCx<'_>, id: WindowId, entry: i32) {
 		if game(cx, id).with_advisor != 0 {
 			hide_head(cx, id);
 		}
@@ -140,7 +139,6 @@ impl GamePopup {
 		let civilopedia = cx.ui.civilopedia.id;
 		Civilopedia::show_entry(cx, civilopedia, entry, 1);
 		cx.ui.popup_running = Some(id);
-		0
 	}
 
 	/// An answer: Cancel's sound for -2, OK's for -1, the popup's answer,
@@ -513,16 +511,16 @@ impl NoticePopup {
 	/// it has one.
 	pub fn close_notice_head(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let graphics = cx.es.window_graphics();
-		let result = cx.engine(|calls, ui| {
+		cx.engine(|calls, ui| {
 			ui.windows
 				.part_mut::<NoticePopup>(id)
 				.timer
-				.stop(graphics, calls)
+				.stop(graphics, calls);
 		});
 		if game(cx, id).with_advisor != 0 {
 			let head = game(cx, id).head.id;
 			return crate::dispatch::close(cx, head);
 		}
-		result
+		0
 	}
 }

@@ -41,9 +41,9 @@ pub fn unread_spaceship_ready_colors_initialize(cx: &mut UiCx<'_>) {
 
 /// What the advisors say, whose constructor is inlined: its vtable, and
 /// its destructor, which only puts the class's vtable back, given atexit.
-pub fn advisor_words_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn advisor_words_initialize(cx: &mut UiCx<'_>) {
 	cx.ui.advisor_words.vtable = civ3_base::vtable!(ADVISOR_WORDS_VTABLE);
-	at_exit(cx, ExitDestroyer::AdvisorWordsDestroy)
+	at_exit(cx, ExitDestroyer::AdvisorWordsDestroy);
 }
 pub fn advisor_words_destroy(cx: &mut UiCx<'_>) {
 	cx.ui.advisor_words.vtable = civ3_base::vtable!(ADVISOR_WORDS_VTABLE);
@@ -61,11 +61,11 @@ impl AdvisorWords {
 
 /// The cursor's sprites, each element constructed in order and destroyed
 /// from the last, as the C runtime's iterators do.
-pub fn cursor_sprites_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn cursor_sprites_initialize(cx: &mut UiCx<'_>) {
 	for sprite in cx.ui.cursor_sprites {
 		cx.es.sprites[sprite] = Sprite::new();
 	}
-	at_exit(cx, ExitDestroyer::CursorSpritesDestroy)
+	at_exit(cx, ExitDestroyer::CursorSpritesDestroy);
 }
 pub fn cursor_sprites_destroy(cx: &mut UiCx<'_>) {
 	for sprite in cx.ui.cursor_sprites.into_iter().rev() {
@@ -108,34 +108,32 @@ impl CitizenArt {
 	}
 }
 
-pub fn citizen_art_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn citizen_art_destroy(cx: &mut UiCx<'_>) {
 	CitizenArt::destruct(cx);
-	0
 }
-pub fn citizen_art_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn citizen_art_initialize(cx: &mut UiCx<'_>) {
 	CitizenArt::construct(cx);
-	at_exit(cx, ExitDestroyer::CitizenArtDestroy)
+	at_exit(cx, ExitDestroyer::CitizenArtDestroy);
 }
 
-pub fn victory_status_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn victory_status_initialize(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.victory_status.id;
 	VictoryStatus::construct(cx, screen);
-	at_exit(cx, ExitDestroyer::VictoryStatusDestroy)
+	at_exit(cx, ExitDestroyer::VictoryStatusDestroy);
 }
 pub fn victory_status_destroy(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.victory_status.id;
 	VictoryStatus::destruct(cx, screen);
 }
 
-pub fn preferences_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn preferences_initialize(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.preferences_screen.id;
 	AudioPreferences::construct(cx, screen);
-	at_exit(cx, ExitDestroyer::PreferencesDestroy)
+	at_exit(cx, ExitDestroyer::PreferencesDestroy);
 }
-pub fn preferences_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn preferences_destroy(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.preferences_screen.id;
 	AudioPreferences::destruct(cx, screen);
-	0
 }
 
 /// A network game's join: no name, nothing to connect to (the empty string

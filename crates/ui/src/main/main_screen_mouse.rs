@@ -213,32 +213,31 @@ fn end_mode(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The main screen's hold timer's method (0x004ee6b0, the screen, a packed
 /// tile): the drag starts where the mouse is still on the held tile.
-pub fn main_screen_hold_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) -> u32 {
+pub fn main_screen_hold_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) {
 	let Word::Window(id) = screen_word else {
-		return 0;
+		return;
 	};
 	let packed = match packed {
 		Word::Integer(packed) => packed,
 		Word::Window(_) | Word::Object(_) => 0,
 	};
 	if screen(cx, id).left_held == 0 {
-		return 0;
+		return;
 	}
 	let (x, y) = unpack(cx.gs, packed);
 	let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
 	let (tx, ty, _) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
 	if tx != x || ty != y || !drag_from_on_map(cx, id) {
-		return 0;
+		return;
 	}
 	drag_to(cx, id, x, y);
-	0
 }
 
 /// The main screen's click timer's method (0x004ee590, the screen, a
 /// packed tile): no double click came, so the tile of the click selected.
-pub fn main_screen_click_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) -> u32 {
+pub fn main_screen_click_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) {
 	let Word::Window(id) = screen_word else {
-		return 0;
+		return;
 	};
 	let packed = match packed {
 		Word::Integer(packed) => packed,
@@ -246,7 +245,6 @@ pub fn main_screen_click_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Wor
 	};
 	let (x, y) = unpack(cx.gs, packed);
 	select_tile(cx, id, x, y);
-	0
 }
 
 /// Whether `player` has explored the tile (x, y), by its index

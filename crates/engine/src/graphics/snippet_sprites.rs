@@ -22,9 +22,9 @@ fn destroy(es: &mut EngineState, index: usize, bit: u8) {
 	release_sprite(es, es.text_sprites[index]);
 }
 
-pub fn text_sprite_first_initialize(es: &mut EngineState) -> u32 {
+pub fn text_sprite_first_initialize(es: &mut EngineState) {
 	construct(es, 0);
-	text_sprite_first_register(es)
+	text_sprite_first_register(es);
 }
 
 /// The first text sprite constructed in its place.
@@ -32,17 +32,17 @@ pub fn text_sprite_first_construct(es: &mut EngineState) -> SpriteRef {
 	construct(es, 0)
 }
 
-pub fn text_sprite_first_register(es: &mut EngineState) -> u32 {
-	es.on_exit(text_sprite_first_destroy)
+pub fn text_sprite_first_register(es: &mut EngineState) {
+	es.on_exit(text_sprite_first_destroy);
 }
 
 pub fn text_sprite_first_destroy(es: &mut EngineState) {
 	destroy(es, 0, 1);
 }
 
-pub fn text_sprite_third_initialize(es: &mut EngineState) -> u32 {
+pub fn text_sprite_third_initialize(es: &mut EngineState) {
 	construct(es, 2);
-	text_sprite_third_register(es)
+	text_sprite_third_register(es);
 }
 
 /// The third text sprite constructed in its place.
@@ -50,17 +50,17 @@ pub fn text_sprite_third_construct(es: &mut EngineState) -> SpriteRef {
 	construct(es, 2)
 }
 
-pub fn text_sprite_third_register(es: &mut EngineState) -> u32 {
-	es.on_exit(text_sprite_third_destroy)
+pub fn text_sprite_third_register(es: &mut EngineState) {
+	es.on_exit(text_sprite_third_destroy);
 }
 
 pub fn text_sprite_third_destroy(es: &mut EngineState) {
 	destroy(es, 2, 2);
 }
 
-pub fn text_sprite_second_initialize(es: &mut EngineState) -> u32 {
+pub fn text_sprite_second_initialize(es: &mut EngineState) {
 	construct(es, 1);
-	text_sprite_second_register(es)
+	text_sprite_second_register(es);
 }
 
 /// The second text sprite constructed in its place.
@@ -68,8 +68,8 @@ pub fn text_sprite_second_construct(es: &mut EngineState) -> SpriteRef {
 	construct(es, 1)
 }
 
-pub fn text_sprite_second_register(es: &mut EngineState) -> u32 {
-	es.on_exit(text_sprite_second_destroy)
+pub fn text_sprite_second_register(es: &mut EngineState) {
+	es.on_exit(text_sprite_second_destroy);
 }
 
 pub fn text_sprite_second_destroy(es: &mut EngineState) {

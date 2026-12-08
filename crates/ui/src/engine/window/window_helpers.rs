@@ -130,10 +130,10 @@ impl Window {
 		image: Option<SpriteRef>,
 		x: i32,
 		y: i32,
-	) -> u32 {
+	) {
 		let window = cx.ui.windows.window_mut(id);
 		if window.cursor_image == image {
-			return 0;
+			return;
 		}
 		if image.is_some() {
 			window.cursor_image = image;
@@ -141,7 +141,6 @@ impl Window {
 			window.cursor_x = x;
 		}
 		update_cursor(cx);
-		0
 	}
 
 	/// One of the system's cursors (the arrow's 0x7f00 on), in place of a
@@ -202,10 +201,9 @@ impl Form {
 }
 
 /// The tooltip's rectangle presented again while one is shown.
-pub fn window_present_pending(cx: &mut UiCx<'_>) -> u32 {
+pub fn window_present_pending(cx: &mut UiCx<'_>) {
 	if cx.ui.window_tooltip_text.is_some() {
 		let pending = cx.ui.window_pending_rectangle;
 		window_present_rectangle(cx, Some(&pending));
 	}
-	0
 }

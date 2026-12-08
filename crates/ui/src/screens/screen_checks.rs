@@ -220,10 +220,10 @@ fn front(out: &mut String) {
 		screen.main_menu_line = line;
 		screen.mouse_x = mouse.0;
 		screen.mouse_y = mouse.1;
-		let r = crate::screens::main_menu::main_menu_draw(cx);
+		crate::screens::main_menu::main_menu_draw(cx);
 		writeln!(
 			out,
-			"menu seed {seed} line {line} mouse {} {}: {r} {}",
+			"menu seed {seed} line {line} mouse {} {}: {}",
 			mouse.0,
 			mouse.1,
 			form_digest(cx, main)

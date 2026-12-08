@@ -97,7 +97,7 @@ impl ProgressWindow {
 		parent: Option<WindowId>,
 		steps: i32,
 		font: Option<DrawingFontRef>,
-	) -> u32 {
+	) {
 		ProgressWindow::reset_progress(cx, id);
 		Form::set_rect(cx, id, rect, None, 0x20, parent, None, None);
 		let bounds = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
@@ -113,12 +113,10 @@ impl ProgressWindow {
 			.part_mut::<Form>(id)
 			.surface
 			.set_font(es, font, None, None, None);
-		0
 	}
 
-	pub fn draw_progress_frame(cx: &mut UiCx<'_>, id: WindowId, part: i32) -> u32 {
+	pub fn draw_progress_frame(cx: &mut UiCx<'_>, id: WindowId, part: i32) {
 		Window::draw_frame_surfaces(cx, id, part);
-		0
 	}
 
 	/// Steps done, and the label replaced where one is given (at most 0x7f
@@ -145,7 +143,7 @@ impl ProgressWindow {
 
 	/// The label drawn twice with different clips and colours: over the bar
 	/// in the text's colour, and past it in the bar's.
-	pub fn paint_progress(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn paint_progress(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		if let Some(art) = cx.ui.windows.part::<ProgressWindow>(id).frame {
 			let rect = surface_bounds(cx, surface);
@@ -202,6 +200,5 @@ impl ProgressWindow {
 		let (width, height) = (width_at(cx, id), height_at(cx, id));
 		label(cx, width, height);
 		reset_clip(cx, surface);
-		0
 	}
 }

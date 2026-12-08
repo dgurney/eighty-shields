@@ -451,9 +451,9 @@ pub fn choice_grid_prepare(cx: &mut UiCx<'_>, id: WindowId, bytes: i32) -> u32 {
 }
 
 /// The grid reset and its list part's rows made in `arena`.
-pub fn choice_grid_set_arena(cx: &mut UiCx<'_>, id: WindowId, arena: Option<ArenaRef>) -> u32 {
+pub fn choice_grid_set_arena(cx: &mut UiCx<'_>, id: WindowId, arena: Option<ArenaRef>) {
 	ChoiceGridState::reset_control(cx, id);
-	list_part_set_arena(cx, id, arena)
+	list_part_set_arena(cx, id, arena);
 }
 
 /// A picture of `picture_id` added with its caption: 3 without a picture,
@@ -472,9 +472,7 @@ pub fn popup_picture_set(
 	list.picture = picture;
 	list.text = None;
 	list.kind = 0;
-	if list.add(cx.es, picture_id as u32) != 0 {
-		return 4;
-	}
+	list.add(cx.es, picture_id as u32);
 	let Some(caption) = caption else {
 		return 0;
 	};
@@ -482,11 +480,8 @@ pub fn popup_picture_set(
 	rows.name = Some(civ3_base::text::cstr::view(caption).to_vec());
 	rows.unknown_20 = Word::Integer(0);
 	rows.tag = 0;
-	if rows.add(cx.es, picture_id) != 0 {
-		4
-	} else {
-		0
-	}
+	rows.add(cx.es, picture_id);
+	0
 }
 
 /// The grid made in `parent` at (x, y): laid out, its window made, a hit

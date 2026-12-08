@@ -1022,15 +1022,13 @@ pub fn flak_units_clear(gs: &mut GameState) {
 }
 
 /// The flak's units' exit destructor: cleared.
-pub fn flak_units_destroy(gs: &mut GameState) -> u32 {
+pub fn flak_units_destroy(gs: &mut GameState) {
 	flak_units_clear(gs);
-	0
 }
 
 /// The stealth targets' vector's exit destructor: its block freed.
-pub fn stealth_target_candidates_destroy(gs: &mut GameState) -> u32 {
+pub fn stealth_target_candidates_destroy(gs: &mut GameState) {
 	gs.stealth_target_candidates = Vec::new();
-	0
 }
 
 #[cfg(test)]

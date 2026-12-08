@@ -35,13 +35,7 @@ impl Window {
 	/// inside it, and the frame is drawn (slot 0x134). Then the clip, the
 	/// drawing owner's resize (slot 0x0c) where it is another window, the
 	/// fit, jgl's invalidation and the paint (slot 0x58).
-	pub fn resize(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		mut width: i32,
-		mut height: i32,
-		client: u32,
-	) -> u32 {
+	pub fn resize(cx: &mut UiCx<'_>, id: WindowId, mut width: i32, mut height: i32, client: u32) {
 		if !dispatch::has_drawing_surface(cx, id) {
 			dispatch::adjust_resize(cx, id);
 		}
@@ -94,7 +88,6 @@ impl Window {
 			Graphsy::invalidate_window(None);
 		}
 		dispatch::paint(cx, id);
-		0
 	}
 }
 
@@ -135,7 +128,8 @@ impl Form {
 		if result != 0 {
 			return result;
 		}
-		Window::resize(cx, id, width, height, 1)
+		Window::resize(cx, id, width, height, 1);
+		0
 	}
 }
 

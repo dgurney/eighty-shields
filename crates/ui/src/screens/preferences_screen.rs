@@ -245,7 +245,7 @@ impl AudioPreferences {
 	/// disabled, unpaused and set to their volume) or paused, their box
 	/// checked as it is, and with `update_all` the box of all of the sound
 	/// with it, under the wait cursor. 0.
-	pub fn enable_effects(cx: &mut UiCx<'_>, id: WindowId, enabled: u32, update_all: bool) -> u32 {
+	pub fn enable_effects(cx: &mut UiCx<'_>, id: WindowId, enabled: u32, update_all: bool) {
 		if update_all {
 			Window::set_cursor(cx, id, 0x7f02);
 		}
@@ -271,7 +271,6 @@ impl AudioPreferences {
 			refresh_check(cx, id, AudioPreferences::ALL_BOX);
 			Window::set_cursor(cx, id, 0x7f00);
 		}
-		0
 	}
 
 	/// The music turned on (its mixer enabled and set to its volume, and
@@ -279,7 +278,7 @@ impl AudioPreferences {
 	/// there is none) or its mixer disabled, its box checked as it is, and
 	/// with `update_all` the box of all of the sound with it, under the
 	/// wait cursor. 0.
-	pub fn enable_music(cx: &mut UiCx<'_>, id: WindowId, enabled: u32, update_all: bool) -> u32 {
+	pub fn enable_music(cx: &mut UiCx<'_>, id: WindowId, enabled: u32, update_all: bool) {
 		if update_all {
 			Window::set_cursor(cx, id, 0x7f02);
 		}
@@ -315,7 +314,6 @@ impl AudioPreferences {
 			refresh_check(cx, id, AudioPreferences::ALL_BOX);
 			Window::set_cursor(cx, id, 0x7f00);
 		}
-		0
 	}
 
 	/// Its idle (slot 0x118): the network polled; while shown, the box of
@@ -356,11 +354,11 @@ impl AudioPreferences {
 	/// and the volumes kept and the setup written; else the speed and the
 	/// volumes put back as they were, and the sound's and the music's
 	/// state. Then what it made let go of, and the form reset: its result.
-	pub fn close_prefs(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn close_prefs(cx: &mut UiCx<'_>, id: WindowId) {
 		let shown = Window::shown(cx, id) != 0;
 		window_close(cx, id);
 		if !shown {
-			return 0;
+			return;
 		}
 		let accepted = prefs(cx, id).accepted;
 		play_sound_effect(&mut cx.rules(), u32::from(accepted == 0));
@@ -456,7 +454,7 @@ impl AudioPreferences {
 		ScrollBar::reset_bar(cx, main);
 		ScrollBar::reset_bar(cx, effects);
 		ScrollBar::reset_bar(cx, music);
-		Form::reset_form(cx, id)
+		Form::reset_form(cx, id);
 	}
 
 	/// The preferences screen made from the game's flags and volumes and
@@ -662,12 +660,11 @@ impl AudioPreferences {
 
 	/// A button (slot 0xd4): OK (0) or Cancel (-1), the screen accepted or
 	/// not and closed. 0.
-	pub fn command(cx: &mut UiCx<'_>, id: WindowId, command: i32) -> u32 {
+	pub fn command(cx: &mut UiCx<'_>, id: WindowId, command: i32) {
 		if command == 0 || command == -1 {
 			prefs_mut(cx, id).accepted = u8::from(command == 0);
 			dispatch::close(cx, id);
 		}
-		0
 	}
 
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: the Remaster
@@ -698,21 +695,20 @@ impl AudioPreferences {
 
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: the
 	/// button pressed under the mouse. 0.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		if !in_rect(&remaster_button_rect(cx, id), x, y) {
-			return 0;
+			return;
 		}
 		cx.ui.remaster_button = RemasterButtonState {
 			hovered: true,
 			pressed: true,
 		};
 		show_remaster_button(cx, id);
-		0
 	}
 
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74: a press of
 	/// the button let go of, over it, opens the remaster's settings. 0.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let was_pressed = cx.ui.remaster_button.pressed;
 		cx.ui.remaster_button.pressed = false;
 		let over = in_rect(&remaster_button_rect(cx, id), x, y);
@@ -724,7 +720,6 @@ impl AudioPreferences {
 				crate::screens::remaster_settings::remaster_settings_show(cx);
 			}
 		}
-		0
 	}
 
 	/// A key (slot 0x8c): Return accepts and Escape cancels, closing it.
@@ -856,7 +851,7 @@ pub fn preferences_speed_open(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
 /// The animation speed picker's choice (its slot 8): the speed kept where
 /// one is chosen and the screen redrawn, the choice's sound, and the
 /// picker reset. 0.
-pub fn preferences_speed_picked(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
+pub fn preferences_speed_picked(cx: &mut UiCx<'_>, picker: PickerRef) {
 	let owner = AudioPicker::of(cx, picker)
 		.owner
 		.expect("the speed picker knows its screen");
@@ -867,5 +862,4 @@ pub fn preferences_speed_picked(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
 	}
 	play_sound_effect(&mut cx.rules(), 0x1b);
 	Picker::reset(cx, picker);
-	0
 }

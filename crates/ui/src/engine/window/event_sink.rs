@@ -185,21 +185,23 @@ impl TimerAt {
 }
 
 /// A timer's callback of one argument dispatched to its function.
-fn call_timer_callback(cx: &mut UiCx<'_>, callback: TimerCallback, argument: Word) -> u32 {
+fn call_timer_callback(cx: &mut UiCx<'_>, callback: TimerCallback, argument: Word) {
 	match callback {
 		TimerCallback::TextFieldBlink => {
-			crate::controls::edit_field::text_field_blink(cx, argument)
+			crate::controls::edit_field::text_field_blink(cx, argument);
 		}
 		TimerCallback::MapMessageFirstSecond => {
-			crate::main::map_messages::map_message_first_second(cx, argument)
+			crate::main::map_messages::map_message_first_second(cx, argument);
 		}
 		TimerCallback::MapMessageTimeRestart => {
-			crate::main::map_messages::map_message_time_restart(cx, argument)
+			crate::main::map_messages::map_message_time_restart(cx, argument);
 		}
 		TimerCallback::MainScreenTimerTick => {
-			crate::main::main_screen_slots::main_screen_timer_tick(cx, argument)
+			crate::main::main_screen_slots::main_screen_timer_tick(cx, argument);
 		}
-		TimerCallback::InputTick => crate::main::main_screen_view::input_tick(cx),
+		TimerCallback::InputTick => {
+			crate::main::main_screen_view::input_tick(cx);
+		}
 	}
 }
 
@@ -208,12 +210,17 @@ fn call_timer_method(cx: &mut UiCx<'_>, method: TimerMethod, first: Word, second
 	match method {
 		TimerMethod::ButtonTimer => crate::controls::button_input::button_timer(cx, first, second),
 		TimerMethod::MainScreenHoldTimer => {
-			crate::main::main_screen_mouse::main_screen_hold_timer(cx, first, second)
+			crate::main::main_screen_mouse::main_screen_hold_timer(cx, first, second);
+			0
 		}
 		TimerMethod::MainScreenClickTimer => {
-			crate::main::main_screen_mouse::main_screen_click_timer(cx, first, second)
+			crate::main::main_screen_mouse::main_screen_click_timer(cx, first, second);
+			0
 		}
-		TimerMethod::RegionMapTimer => crate::map::regions::region_map_timer(cx, first, second),
+		TimerMethod::RegionMapTimer => {
+			crate::map::regions::region_map_timer(cx, first, second);
+			0
+		}
 	}
 }
 
@@ -319,13 +326,13 @@ impl EventSink for UiCx<'_> {
 	}
 
 	/// (`civ3_engine::engine_classes`) `set_size`.
-	fn size(&mut self, width: u32, height: u32) -> u32 {
-		set_size(self, width as i32, height as i32)
+	fn size(&mut self, width: u32, height: u32) {
+		set_size(self, width as i32, height as i32);
 	}
 
 	/// (`civ3_engine::engine_classes`) `paint_rect`.
-	fn paint(&mut self, area: &mut Rect) -> u32 {
-		paint_rect(self, area)
+	fn paint(&mut self, area: &mut Rect) {
+		paint_rect(self, area);
 	}
 
 	fn hit_test(&mut self, x: i32, y: i32) -> u32 {
@@ -383,8 +390,8 @@ impl EventSink for UiCx<'_> {
 
 impl TimerSink for UiCx<'_> {
 	/// The ticks already posted handled through the context.
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32 {
-		timer_flush_messages(graphics, self)
+	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+		timer_flush_messages(graphics, self);
 	}
 }
 
@@ -667,10 +674,9 @@ impl Window {
 }
 
 /// paint(rect): the windows redrawn in `rect` and it presented.
-pub fn paint_rect(cx: &mut UiCx<'_>, rect: &mut Rect) -> u32 {
+pub fn paint_rect(cx: &mut UiCx<'_>, rect: &mut Rect) {
 	windows_redraw(cx, Some(rect));
 	window_present_rectangle(cx, Some(rect));
-	0
 }
 
 /// hit_test(x, y): where on the game's own window frame the screen point
@@ -829,11 +835,10 @@ pub fn right_up(cx: &mut UiCx<'_>, mut x: i32, mut y: i32) -> u32 {
 }
 
 /// size(cx, cy): the screen object's resize, where there is one.
-pub fn set_size(cx: &mut UiCx<'_>, width: i32, height: i32) -> u32 {
+pub fn set_size(cx: &mut UiCx<'_>, width: i32, height: i32) {
 	if let Some(screen) = cx.ui.window_host {
 		dispatch::resize(cx, screen, width, height, 0, 0);
 	}
-	0
 }
 
 /// key(vk, down): the key with the modifiers held to the window that takes
@@ -907,7 +912,8 @@ pub fn on_timer(cx: &mut UiCx<'_>, tick_object: usize) -> u32 {
 	if flags & 1 != 0 {
 		if flags & 2 != 0 {
 			let graphics = cx.es.window_graphics();
-			return stop_timer(cx, at, graphics);
+			stop_timer(cx, at, graphics);
+			return 0;
 		}
 		timer.flags = flags | 2;
 	}
@@ -970,14 +976,13 @@ pub fn set_timer(
 }
 
 /// The timer at `at` stopped, the ticks its stop flushes handled after it.
-fn stop_timer(cx: &mut UiCx<'_>, at: TimerAt, graphics: Option<GraphsyRef>) -> u32 {
+fn stop_timer(cx: &mut UiCx<'_>, at: TimerAt, graphics: Option<GraphsyRef>) {
 	let mut held = HeldFlushes::default();
 	let timer = at.timer_mut(cx).expect("the timer just found");
-	let result = timer.stop(graphics, &mut held);
+	timer.stop(graphics, &mut held);
 	for graphics in held.0 {
 		timer_flush_messages(graphics, cx);
 	}
-	result
 }
 
 /// The flushes of a timer's stop, held back until the stop is done.
@@ -985,8 +990,7 @@ fn stop_timer(cx: &mut UiCx<'_>, at: TimerAt, graphics: Option<GraphsyRef>) -> u
 struct HeldFlushes(Vec<Option<GraphsyRef>>);
 
 impl TimerSink for HeldFlushes {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32 {
+	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
 		self.0.push(graphics);
-		0
 	}
 }

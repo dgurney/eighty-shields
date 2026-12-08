@@ -104,7 +104,7 @@ fn frame_sound(cx: &mut UiCx<'_>, a: &Animation, frame: i32) {
 /// or plays once; a kind held at its last frame stays there; and the new
 /// kind's sound starts (where its art has the kind, else the idle one
 /// plays), but for a fidget of a unit that is not the current one. 0.
-fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 {
+fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) {
 	let count = frame_count(cx, a, a.kind);
 	if a.frame < count {
 		let k = a.kind;
@@ -115,10 +115,10 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 			|| kind == 6;
 		if !cut {
 			if k != 1 && k != 8 {
-				return 0;
+				return;
 			}
 			if kind == 1 {
-				return 0;
+				return;
 			}
 		}
 	}
@@ -128,7 +128,7 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 		a.idle_countdown = F32::new((f64::from(r % 1000) * f64::from(0.1f32) + 90.0) as f32);
 		let last = a.last_direction as u32;
 		play(cx, a, 8, last);
-		return 0;
+		return;
 	}
 	a.restarted = u8::from(kind != 1 && kind == old);
 	if ((a.restarted != 0 && once(cx, a, old)) || kind != old)
@@ -148,7 +148,7 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 		}
 		if a.holds_last_frame != 0 && a.frame >= frame_count(cx, a, a.kind) {
 			a.frame = frame_count(cx, a, a.kind) - 1;
-			return 0;
+			return;
 		}
 	}
 	a.playing_direction = direction as i32;
@@ -185,7 +185,6 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 	}
 	a.frame = 0;
 	a.frame_time = F32::new(0.0);
-	0
 }
 
 /// The step of a move (0x00402990): the queued kind started (or, where
@@ -195,7 +194,7 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 /// at its art's pace, else it moves by the share of the distance its
 /// seconds cover. Then its frames play for the seconds left, each one's
 /// sound, and its kind starts again at its last frame. 0.
-fn step_move(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
+fn step_move(cx: &mut UiCx<'_>, a: &mut Animation) {
 	let queued = a.queued_kind;
 	if a.kind != queued && queued != 0 {
 		let direction = a.playing_direction as u32;
@@ -293,7 +292,6 @@ fn step_move(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 	let ft = (f64::from(a.frame_time.get()) + f64::from(a.pending.get())) as f32;
 	a.pending = F32::new(0.0);
 	a.frame_time = F32::new(ft);
-	0
 }
 
 /// The step of a kind played in place (0x00402c80): its frame's seconds
@@ -301,7 +299,7 @@ fn step_move(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 /// that comes next: the queued one, or at its end the idle one or the next
 /// of the kinds' table (unit_art_actions, where the art has it; a fortify
 /// and a capture's 0xc go back to idle). 0.
-fn step_still(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
+fn step_still(cx: &mut UiCx<'_>, a: &mut Animation) {
 	let fl = frame_length_of(cx, a, a.kind) as f32;
 	let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
 	a.frame_length = F32::new(fl);
@@ -327,24 +325,24 @@ fn step_still(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 		if a.queued_kind != 0 {
 			let queued = a.queued_kind;
 			play(cx, a, queued, last_direction);
-			return 0;
+			return;
 		}
 		if a.frame >= frame_count(cx, a, a.kind) {
 			play(cx, a, 0, last_direction);
 		}
-		return 0;
+		return;
 	}
 	if a.queued_kind != 0 {
 		let queued = a.queued_kind;
 		play(cx, a, queued, last_direction);
-		return 0;
+		return;
 	}
 	if a.frame < frame_count(cx, a, a.kind) {
-		return 0;
+		return;
 	}
 	if a.last_kind == 7 || a.last_kind == 0xc {
 		play(cx, a, 0, last_direction);
-		return 0;
+		return;
 	}
 	let (next, next_direction) = (a.next_kind, a.next_direction as u32);
 	if art_has(cx, a, next) {
@@ -353,7 +351,6 @@ fn step_still(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 		let last = a.last_kind;
 		play(cx, a, last, next_direction);
 	}
-	0
 }
 
 /// The step of a turn (0x00403330): its frame's seconds played, the next
@@ -385,11 +382,11 @@ fn step_turn(cx: &mut UiCx<'_>, a: &mut Animation) {
 /// where it goes, else a kind in place (held at its last frame for a
 /// fortify, a death and a capture's 0xc); a move's end stops it, starting
 /// its queued kind (where it does not animate on). 0.
-fn run(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
+fn run(cx: &mut UiCx<'_>, a: &mut Animation) {
 	// test ah, 0x44; jp: true for != 0.0 (a NaN included).
 	let left = |a: &Animation| f64::from(a.pending.get()) != 0.0;
 	if !left(a) {
-		return 0;
+		return;
 	}
 	loop {
 		let (kind, direction) = (a.kind, a.playing_direction);
@@ -412,7 +409,7 @@ fn run(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 					play(cx, a, queued, playing);
 				}
 				a.moving = 0;
-				return 0;
+				return;
 			}
 			note(cx, a);
 			if kind == 7 || kind == 6 || kind == 0xc {
@@ -427,14 +424,13 @@ fn run(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 			break;
 		}
 	}
-	0
 }
 
 /// The interface's steps of the engine's animation, as associated
 /// functions of its type that take its place.
 pub trait AnimationStep {
 	/// Animation::play(kind, direction) (0x004026a0).
-	fn play(cx: &mut UiCx<'_>, at: AnimationAt, kind: i32, direction: u32) -> u32;
+	fn play(cx: &mut UiCx<'_>, at: AnimationAt, kind: i32, direction: u32);
 	/// Its update (its vtable's slot 4) by `seconds_bits`, a float's bits:
 	/// where its art has its kind, its idle wait shortened and its seconds
 	/// run; else the kind's name and "animation doesn't exist" told the
@@ -460,8 +456,8 @@ pub trait AnimationStep {
 }
 
 impl AnimationStep for Animation {
-	fn play(cx: &mut UiCx<'_>, at: AnimationAt, kind: i32, direction: u32) -> u32 {
-		with(cx, at, |cx, a| play(cx, a, kind, direction))
+	fn play(cx: &mut UiCx<'_>, at: AnimationAt, kind: i32, direction: u32) {
+		with(cx, at, |cx, a| play(cx, a, kind, direction));
 	}
 
 	fn update(cx: &mut UiCx<'_>, at: AnimationAt, seconds_bits: u32) -> u32 {

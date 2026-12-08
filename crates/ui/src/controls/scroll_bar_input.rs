@@ -166,7 +166,7 @@ impl ScrollBar {
 
 	/// The reset: the defaults, its arrows' resets (their slot 0x170) and
 	/// the form's.
-	pub fn reset_bar(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn reset_bar(cx: &mut UiCx<'_>, id: WindowId) {
 		set_defaults(cx, id);
 		let (first, last) = {
 			let bar = cx.ui.windows.part::<ScrollBar>(id);
@@ -174,7 +174,7 @@ impl ScrollBar {
 		};
 		dispatch::reset(cx, first);
 		dispatch::reset(cx, last);
-		Form::reset_form(cx, id)
+		Form::reset_form(cx, id);
 	}
 
 	/// The destructor: its vtables, its reset, its two arrows' destructors,
@@ -354,7 +354,7 @@ impl ScrollBar {
 	/// The thumb's rectangle, also kept as the bar's: at its position along
 	/// the track, or during a drag (`drag` the pointer's place), centred on
 	/// the pointer within the track, the drag then over.
-	pub fn thumb_rect(cx: &mut UiCx<'_>, id: WindowId, rect: &mut UiRect) -> u32 {
+	pub fn thumb_rect(cx: &mut UiCx<'_>, id: WindowId, rect: &mut UiRect) {
 		let bar = cx.ui.windows.part::<ScrollBar>(id);
 		let (thumb, border, bare, drag) =
 			(bar.thumb, bar.border, bar.background & 2 != 0, bar.drag);
@@ -428,7 +428,6 @@ impl ScrollBar {
 			cx.ui.windows.part_mut::<ScrollBar>(id).drag = -1;
 		}
 		cx.ui.windows.part_mut::<ScrollBar>(id).thumb = *rect;
-		0
 	}
 
 	/// `void paint()`, slot 0x58: its arrows refreshed, its frame (inset by

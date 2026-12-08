@@ -185,10 +185,10 @@ impl MpWaiting {
 /// The static constructor of the global (0x0047d7d0), in the C runtime's
 /// table of initialisers: the constructor, and atexit given the static
 /// destructor (0x0047d7f0), whose result it returns.
-pub fn mp_waiting_static_initialize(cx: &mut UiCx<'_>) -> i32 {
+pub fn mp_waiting_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.mp_wait_dialog.id;
 	MpWaiting::construct(cx, id);
-	at_exit(cx, ExitDestroyer::MpWaitingStaticDestroy) as i32
+	at_exit(cx, ExitDestroyer::MpWaitingStaticDestroy);
 }
 
 pub fn mp_waiting_static_destroy(cx: &mut UiCx<'_>) {

@@ -197,7 +197,7 @@ impl UnitArtRules for UnitArt {
 				es.unit_type_arts[held].release_countdown = 0;
 			}
 			es.unit_type_arts[held].users += 1;
-			Some(held)
+			held
 		} else {
 			let made = cx.es.unit_type_arts.insert(UnitTypeArt::new());
 			cx.es.unit_type_arts[made].reset();
@@ -205,23 +205,19 @@ impl UnitArtRules for UnitArt {
 				gs: &mut *cx.gs,
 				ui: &mut *cx.ui,
 			};
-			if UnitTypeArt::read_ini(cx.es, &mut paths, made, path, flags) == 0 {
-				let es = &mut *cx.es;
-				let mut size = es.unit_art.loaded_count;
-				push_back(es, loaded, &mut size, made);
-				es.unit_art.loaded_count = size;
-				es.unit_type_arts[made].users += 1;
-				Some(made)
-			} else {
-				UnitTypeArt::delete_with(cx.es, made, true);
-				None
-			}
+			UnitTypeArt::read_ini(cx.es, &mut paths, made, path, flags);
+			let es = &mut *cx.es;
+			let mut size = es.unit_art.loaded_count;
+			push_back(es, loaded, &mut size, made);
+			es.unit_art.loaded_count = size;
+			es.unit_type_arts[made].users += 1;
+			made
 		};
 		let race = race_of(cx.gs, player);
 		with_animation(cx.gs, cx.es, animation, |a, es| {
 			a.base_unknown_34 = flags as i32;
 			a.set_race(race);
-			a.set_info(es, art);
+			a.set_info(es, Some(art));
 			a.holds_art = 1;
 			if sounds {
 				a.load_sounds(es);

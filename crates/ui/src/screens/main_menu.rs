@@ -241,7 +241,7 @@ pub fn main_menu_pick(cx: &mut UiCx<'_>, item: i32) -> u32 {
 /// highlighted line marked; then the screen presented. A text reader and a
 /// surface that it makes and destroys again, unused, stay at the
 /// original's places.
-pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
+pub fn main_menu_draw(cx: &mut UiCx<'_>) {
 	let mut reader = TextReader::new();
 	reader.init(0x104);
 	let mut unused = Surface::new(cx);
@@ -335,5 +335,4 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 	unused.destruct(cx);
 	// What the reader's release returns as its destructor ends it.
 	reader.destruct();
-	0
 }

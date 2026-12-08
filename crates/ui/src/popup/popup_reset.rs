@@ -201,8 +201,7 @@ impl Popup {
 	/// The start of a popup's filling (Popup::clear_choices): the reset,
 	/// then its flags (Popup's), the kind of its choices from flags 1, 2
 	/// and 4, and its lists' and choices' arena of `bytes` (none, the heap,
-	/// for 0, or with the flag 0x40000): 0, or 4 if the arena cannot have
-	/// them. Every caller passes 0 bytes. Without the flag 0x100000 it is
+	/// for 0, or with the flag 0x40000). Every caller passes 0 bytes. Without the flag 0x100000 it is
 	/// not shown in its owner.
 	pub fn clear_choices(cx: &mut UiCx<'_>, id: WindowId, flags: u32, bytes: i32) -> u32 {
 		Popup::reset_popup(cx, id);
@@ -221,8 +220,8 @@ impl Popup {
 		};
 		cx.ui.windows.part_mut::<PopupChoices>(choices).kind = kind;
 		let arena = popup(cx, id).choices_arena.0;
-		if bytes != 0 && cx.es.arenas[arena].resize(bytes as u32) != 0 {
-			return 4;
+		if bytes != 0 {
+			cx.es.arenas[arena].resize(bytes as u32);
 		}
 		if bytes != 0 && flags & 0x40000 == 0 {
 			for texts in [true, false] {

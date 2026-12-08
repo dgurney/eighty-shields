@@ -80,9 +80,9 @@ impl DebugWindow {
 	}
 }
 
-pub fn debug_window_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn debug_window_initialize(cx: &mut UiCx<'_>) {
 	debug_window_construct_static(cx);
-	debug_window_register(cx)
+	debug_window_register(cx);
 }
 
 pub fn debug_window_construct_static(cx: &mut UiCx<'_>) {
@@ -90,8 +90,8 @@ pub fn debug_window_construct_static(cx: &mut UiCx<'_>) {
 	DebugWindow::construct(cx, id);
 }
 
-pub fn debug_window_register(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::DebugWindowDestroy)
+pub fn debug_window_register(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::DebugWindowDestroy);
 }
 
 pub fn debug_window_destroy(cx: &mut UiCx<'_>) {

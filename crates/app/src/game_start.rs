@@ -71,9 +71,8 @@ pub struct ExitOrder(pub Vec<Registered>);
 struct HeldFlushes(Vec<Option<GraphsyRef>>);
 
 impl TimerSink for HeldFlushes {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32 {
+	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
 		self.0.push(graphics);
-		0
 	}
 }
 

@@ -26,12 +26,11 @@ pub fn engine_release_jgl(
 	jgl: &mut Option<GraphsyRef>,
 	jgl_state: &mut JglState,
 	holders: &mut dyn Holders,
-) -> u32 {
+) {
 	if jgl.is_some() {
 		Graphsy::release(jgl_state, holders);
 	}
 	*jgl = None;
-	0
 }
 
 /// WinMain (0x0056c30b) requests the linked JGL implementation by name:
@@ -47,11 +46,10 @@ pub fn engine_load_jgl(es: &mut EngineState, path: Option<&[u8]>) -> Option<Grap
 
 /// The graphics object (`graphics`, the engine state's) shut down, which
 /// releases the screen surface (the interface's) through `sink`. 0.
-pub fn engine_ui_shutdown(graphics: Option<GraphsyRef>, sink: &mut dyn EventSink) -> u32 {
+pub fn engine_ui_shutdown(graphics: Option<GraphsyRef>, sink: &mut dyn EventSink) {
 	if let Some(graphics) = graphics {
 		Graphsy::shutdown(sink, graphics);
 	}
-	0
 }
 
 /// The current root for engine input (Window::show, 0x00607260): the modal
@@ -63,13 +61,12 @@ pub fn engine_ui_shutdown(graphics: Option<GraphsyRef>, sink: &mut dyn EventSink
 pub fn engine_ui_init<O: SurfaceOwner>(
 	owner: &mut O,
 	modal_windows: impl FnOnce(&mut O) -> &mut [Option<WindowId>; 4],
-) -> u32 {
+) {
 	let mut temporary = Surface::new(owner);
 	for window in modal_windows(owner).iter_mut() {
 		*window = None;
 	}
 	temporary.destruct(owner);
-	0
 }
 
 /// The engine's holders of jgl's objects as graphsy's release finds them
@@ -98,7 +95,7 @@ impl<'a> EngineHolders<'a> {
 }
 
 impl civ3_jgl::palette::PaletteHolder for EngineHolders<'_> {
-	fn make_palette(&mut self, _jgl: &mut JglState) -> u32 {
+	fn make_palette(&mut self, _jgl: &mut JglState) {
 		unreachable!("graphsy's release makes no palette")
 	}
 	fn jgl_palette(&mut self) -> &mut Option<civ3_jgl::palette::PaletteRef> {

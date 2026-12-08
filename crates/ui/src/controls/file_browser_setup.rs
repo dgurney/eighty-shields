@@ -92,14 +92,13 @@ fn release_icon(cx: &mut UiCx<'_>, icon: Icon) {
 }
 
 /// The icon's exit destructor: its sprite released once.
-fn destroy_icon(cx: &mut UiCx<'_>, icon: Icon) -> u32 {
+fn destroy_icon(cx: &mut UiCx<'_>, icon: Icon) {
 	let old = cx.ui.file_browser_icons_destructed;
 	if old & icon.bit() != 0 {
-		return 0;
+		return;
 	}
 	cx.ui.file_browser_icons_destructed = old | icon.bit();
 	release_icon(cx, icon);
-	0
 }
 
 /// What the constructor and the close leave of its strings: no file, no
@@ -380,11 +379,8 @@ pub fn file_browser_load_icons(cx: &mut UiCx<'_>) -> i32 {
 		for icon in Icon::ALL {
 			let sprite = icon.sprite(cx);
 			let mut s = std::mem::take(&mut cx.es.sprites[sprite]);
-			result = s.create_screen(cx.es, 16, 16);
+			s.create_screen(cx.es, 16, 16);
 			cx.es.sprites[sprite] = s;
-			if result != 0 {
-				break;
-			}
 		}
 	} else {
 		let mut x = 1;
@@ -406,55 +402,55 @@ pub fn file_browser_load_icons(cx: &mut UiCx<'_>) -> i32 {
 // The icons' static constructors, the exit destructors they register and
 // those destructors, which release each icon once.
 
-pub fn file_browser_folder_icon_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn file_browser_folder_icon_initialize(cx: &mut UiCx<'_>) {
 	file_browser_folder_icon_construct(cx);
-	file_browser_folder_icon_register(cx)
+	file_browser_folder_icon_register(cx);
 }
 
 pub fn file_browser_folder_icon_construct(cx: &mut UiCx<'_>) -> SpriteRef {
 	construct_icon(cx, Icon::Folder)
 }
 
-pub fn file_browser_folder_icon_register(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::FileBrowserFolderIconDestroy)
+pub fn file_browser_folder_icon_register(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::FileBrowserFolderIconDestroy);
 }
 
-pub fn file_browser_folder_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
-	destroy_icon(cx, Icon::Folder)
+pub fn file_browser_folder_icon_destroy(cx: &mut UiCx<'_>) {
+	destroy_icon(cx, Icon::Folder);
 }
 
-pub fn file_browser_file_icon_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn file_browser_file_icon_initialize(cx: &mut UiCx<'_>) {
 	file_browser_file_icon_construct(cx);
-	file_browser_file_icon_register(cx)
+	file_browser_file_icon_register(cx);
 }
 
 pub fn file_browser_file_icon_construct(cx: &mut UiCx<'_>) -> SpriteRef {
 	construct_icon(cx, Icon::File)
 }
 
-pub fn file_browser_file_icon_register(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::FileBrowserFileIconDestroy)
+pub fn file_browser_file_icon_register(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::FileBrowserFileIconDestroy);
 }
 
-pub fn file_browser_file_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
-	destroy_icon(cx, Icon::File)
+pub fn file_browser_file_icon_destroy(cx: &mut UiCx<'_>) {
+	destroy_icon(cx, Icon::File);
 }
 
-pub fn file_browser_up_icon_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn file_browser_up_icon_initialize(cx: &mut UiCx<'_>) {
 	file_browser_up_icon_construct(cx);
-	file_browser_up_icon_register(cx)
+	file_browser_up_icon_register(cx);
 }
 
 pub fn file_browser_up_icon_construct(cx: &mut UiCx<'_>) -> SpriteRef {
 	construct_icon(cx, Icon::Up)
 }
 
-pub fn file_browser_up_icon_register(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::FileBrowserUpIconDestroy)
+pub fn file_browser_up_icon_register(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::FileBrowserUpIconDestroy);
 }
 
-pub fn file_browser_up_icon_destroy(cx: &mut UiCx<'_>) -> u32 {
-	destroy_icon(cx, Icon::Up)
+pub fn file_browser_up_icon_destroy(cx: &mut UiCx<'_>) {
+	destroy_icon(cx, Icon::Up);
 }
 
 /// row_icon(form, kind, x, y, height) (0x0062ac90): the list box's row

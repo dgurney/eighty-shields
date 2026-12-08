@@ -31,11 +31,10 @@ impl PaletteList {
 
 	/// The list's add, which `Flc::open` and the PCX reader inline: a node
 	/// of `id` and an item, which `fill_item` fills.
-	pub fn add(es: &mut EngineState, id: u32) -> u32 {
+	pub fn add(es: &mut EngineState, id: u32) {
 		let mut list = std::mem::take(&mut es.palette_list.list);
-		let r = list_template::add(es, &mut list, id, PaletteList::fill_item);
+		list_template::add(es, &mut list, id, PaletteList::fill_item);
 		es.palette_list.list = list;
-		r
 	}
 
 	/// Its clear, through its slot 4 (`free_item`).
@@ -87,7 +86,7 @@ pub fn palette_manager_shutdown(es: &mut EngineState) {
 
 /// The palettes' start: their exit, then graphsy's global palette made of
 /// the primary and secondary palettes.
-pub fn palette_manager_init(es: &mut EngineState) -> u32 {
+pub fn palette_manager_init(es: &mut EngineState) {
 	palette_manager_shutdown(es);
 	let (primary, secondary) = (es.palette_primary, es.palette_secondary);
 	let (first, second) = es
@@ -108,7 +107,7 @@ pub fn palette_manager_init(es: &mut EngineState) -> u32 {
 		Some(&mut first as &mut dyn PaletteHolder),
 		Some(secondary.cast()),
 		Some(&mut second as &mut dyn PaletteHolder),
-	)
+	);
 }
 
 /// The static palette at `palette` constructed in its place.
@@ -117,9 +116,9 @@ fn construct_palette(es: &mut EngineState, palette: PaletteRef) -> PaletteRef {
 	palette
 }
 
-pub fn palette_primary_initialize(es: &mut EngineState) -> u32 {
+pub fn palette_primary_initialize(es: &mut EngineState) {
 	palette_primary_construct(es);
-	palette_primary_register(es)
+	palette_primary_register(es);
 }
 
 /// The primary palette (`EngineState::palette_primary`) constructed in its
@@ -128,17 +127,17 @@ pub fn palette_primary_construct(es: &mut EngineState) -> PaletteRef {
 	construct_palette(es, es.palette_primary)
 }
 
-pub fn palette_primary_register(es: &mut EngineState) -> u32 {
-	es.on_exit(palette_primary_destruct)
+pub fn palette_primary_register(es: &mut EngineState) {
+	es.on_exit(palette_primary_destruct);
 }
 
 pub fn palette_primary_destruct(es: &mut EngineState) {
 	Palette::destruct(es, es.palette_primary);
 }
 
-pub fn palette_secondary_initialize(es: &mut EngineState) -> u32 {
+pub fn palette_secondary_initialize(es: &mut EngineState) {
 	palette_secondary_construct(es);
-	palette_secondary_register(es)
+	palette_secondary_register(es);
 }
 
 /// The secondary palette (`EngineState::palette_secondary`) constructed in
@@ -147,17 +146,17 @@ pub fn palette_secondary_construct(es: &mut EngineState) -> PaletteRef {
 	construct_palette(es, es.palette_secondary)
 }
 
-pub fn palette_secondary_register(es: &mut EngineState) -> u32 {
-	es.on_exit(palette_secondary_destruct)
+pub fn palette_secondary_register(es: &mut EngineState) {
+	es.on_exit(palette_secondary_destruct);
 }
 
 pub fn palette_secondary_destruct(es: &mut EngineState) {
 	Palette::destruct(es, es.palette_secondary);
 }
 
-pub fn palette_list_global_initialize(es: &mut EngineState) -> u32 {
+pub fn palette_list_global_initialize(es: &mut EngineState) {
 	palette_list_global_construct(es);
-	palette_list_global_register(es)
+	palette_list_global_register(es);
 }
 
 /// The engine's palette list constructed in its place.
@@ -165,8 +164,8 @@ pub fn palette_list_global_construct(es: &mut EngineState) {
 	es.palette_list = PaletteList::new(es);
 }
 
-pub fn palette_list_global_register(es: &mut EngineState) -> u32 {
-	es.on_exit(palette_list_global_destruct)
+pub fn palette_list_global_register(es: &mut EngineState) {
+	es.on_exit(palette_list_global_destruct);
 }
 
 /// The list's exit destructor, which runs once.
@@ -177,9 +176,9 @@ pub fn palette_list_global_destruct(es: &mut EngineState) {
 	}
 }
 
-pub fn sprite_global_initialize(es: &mut EngineState) -> u32 {
+pub fn sprite_global_initialize(es: &mut EngineState) {
 	sprite_global_construct(es);
-	sprite_global_register(es)
+	sprite_global_register(es);
 }
 
 /// The static sprite (`EngineState::sprite_global`) constructed in its
@@ -189,8 +188,8 @@ pub fn sprite_global_construct(es: &mut EngineState) -> SpriteRef {
 	es.sprite_global
 }
 
-pub fn sprite_global_register(es: &mut EngineState) -> u32 {
-	es.on_exit(sprite_global_destruct)
+pub fn sprite_global_register(es: &mut EngineState) {
+	es.on_exit(sprite_global_destruct);
 }
 
 /// The static sprite's exit destructor, which runs once.

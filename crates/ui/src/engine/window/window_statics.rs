@@ -144,9 +144,8 @@ impl ExitDestroyer {
 }
 
 /// atexit(destroy) of an interface static: its 0.
-pub fn at_exit(cx: &mut UiCx<'_>, destroy: ExitDestroyer) -> u32 {
+pub fn at_exit(cx: &mut UiCx<'_>, destroy: ExitDestroyer) {
 	cx.ui.exit_destroyers.push(destroy);
-	0
 }
 
 /// The interface statics' exit destructors run, the last registered first.
@@ -166,9 +165,8 @@ fn destroy(cx: &mut UiCx<'_>, flag: u8, surface: SurfaceAt) {
 }
 
 /// The window's event sink constructed: its class.
-pub fn engine_init_hook(cx: &mut UiCx<'_>) -> u32 {
+pub fn engine_init_hook(cx: &mut UiCx<'_>) {
 	cx.ui.window_jgl_hook = civ3_base::vtable!(WINDOW_JGL_HOOK_VTABLE);
-	0
 }
 
 /// The pending surface (the software cursor's background) constructed.
@@ -189,22 +187,22 @@ pub fn engine_construct_surface_b(cx: &mut UiCx<'_>) {
 	});
 }
 
-pub fn engine_register_surface_a(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::EngineDestructSurfaceA)
+pub fn engine_register_surface_a(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::EngineDestructSurfaceA);
 }
 
-pub fn engine_register_surface_b(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::EngineDestructSurfaceB)
+pub fn engine_register_surface_b(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::EngineDestructSurfaceB);
 }
 
-pub fn engine_init_surface_a(cx: &mut UiCx<'_>) -> u32 {
+pub fn engine_init_surface_a(cx: &mut UiCx<'_>) {
 	engine_construct_surface_a(cx);
-	engine_register_surface_a(cx)
+	engine_register_surface_a(cx);
 }
 
-pub fn engine_init_surface_b(cx: &mut UiCx<'_>) -> u32 {
+pub fn engine_init_surface_b(cx: &mut UiCx<'_>) {
 	engine_construct_surface_b(cx);
-	engine_register_surface_b(cx)
+	engine_register_surface_b(cx);
 }
 
 pub fn engine_destruct_surface_a(cx: &mut UiCx<'_>) {

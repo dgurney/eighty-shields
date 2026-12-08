@@ -12,10 +12,10 @@ pub fn sound_wave_static_destroy(es: &mut EngineState) {
 	SoundWaveManager::destruct(es);
 }
 
-pub fn sound_wave_static_initialize(es: &mut EngineState) -> u32 {
+pub fn sound_wave_static_initialize(es: &mut EngineState) {
 	es.sound_wave_manager = SoundWaveManager::new();
 	es.sound_wave_manager_live = true;
-	es.on_exit(sound_wave_static_destroy)
+	es.on_exit(sound_wave_static_destroy);
 }
 
 /// Whether the wave manager is not (or no longer) constructed. The exit
@@ -30,16 +30,16 @@ pub fn sound_midi_static_destroy(es: &mut EngineState) {
 	SoundDevice::destruct(es, SoundDevicePlace::Midi);
 }
 
-pub fn sound_midi_static_initialize(es: &mut EngineState) -> u32 {
+pub fn sound_midi_static_initialize(es: &mut EngineState) {
 	es.sound_midi_manager = SoundMidiManager::new();
-	es.on_exit(sound_midi_static_destroy)
+	es.on_exit(sound_midi_static_destroy);
 }
 
 pub fn sound_input_static_destroy(es: &mut EngineState) {
 	SoundDevice::destruct(es, SoundDevicePlace::Input);
 }
 
-pub fn sound_input_static_initialize(es: &mut EngineState) -> u32 {
+pub fn sound_input_static_initialize(es: &mut EngineState) {
 	es.sound_input_manager = SoundInputManager::new();
-	es.on_exit(sound_input_static_destroy)
+	es.on_exit(sound_input_static_destroy);
 }

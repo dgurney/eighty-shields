@@ -472,9 +472,8 @@ fn draw_direct(cx: &mut UiCx<'_>, sprite: SpriteRef, at: SurfaceAt, x: u32, y: u
 /// The era splash's radio list's answer, its choice's id: the choice taken
 /// and the global splash's form reset. What it returns nothing reads but
 /// the list's answer.
-pub fn era_splash_answer(cx: &mut UiCx<'_>, choice: i32) -> u32 {
+pub fn era_splash_answer(cx: &mut UiCx<'_>, choice: i32) {
 	take(cx, choice == 0);
 	let g = cx.ui.era_splash.id;
 	Form::reset_form(cx, g);
-	0
 }

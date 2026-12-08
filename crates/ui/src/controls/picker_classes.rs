@@ -109,10 +109,9 @@ pub fn open_choices(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
 
 /// Slot 4: the help of choice `id`, which only the Civilopedia's picker
 /// gives.
-pub fn show_choice_help(cx: &mut UiCx<'_>, picker: PickerRef, id: i32) -> u32 {
-	match kind_of(cx, picker) {
-		Kind::CivilopediaPicker => picker_show_civilopedia(cx, id),
-		_ => 0,
+pub fn show_choice_help(cx: &mut UiCx<'_>, picker: PickerRef, id: i32) {
+	if kind_of(cx, picker) == Kind::CivilopediaPicker {
+		picker_show_civilopedia(cx, id);
 	}
 }
 

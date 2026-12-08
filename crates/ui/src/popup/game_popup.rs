@@ -163,7 +163,6 @@ impl GamePopup {
 }
 
 /// A slot of the popups that answers 0.
-pub fn popup_slot_1ac(unused_self: u32, unused_arg_0: u32) -> u32 {
+pub fn popup_slot_1ac(unused_self: u32, unused_arg_0: u32) {
 	let _ = (unused_self, unused_arg_0);
-	0
 }

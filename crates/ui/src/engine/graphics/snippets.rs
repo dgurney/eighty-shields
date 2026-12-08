@@ -717,7 +717,7 @@ mod tests {
 			(d.unit, d.month, d.week, d.year) = (unit, month, week, year);
 			let mut out = [0u8; 0x100];
 			out[0] = b'<';
-			let r = date_format(
+			date_format(
 				&mut Cx {
 					gs: &mut gs,
 					es: &mut es,
@@ -730,7 +730,6 @@ mod tests {
 				.map(|k| u8::from_str_radix(&head[2 * k..2 * k + 2], 16).unwrap())
 				.collect();
 			want.extend((want.len()..0x40).map(fill));
-			assert_eq!(r, 0);
 			assert_eq!(until_nul(&out), [&b"<"[..], appended].concat());
 			assert_eq!(d.text.data()[..], want[..], "{}", escaped(text));
 		}

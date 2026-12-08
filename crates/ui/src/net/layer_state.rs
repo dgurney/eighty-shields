@@ -65,7 +65,7 @@ pub fn remark(cx: &mut UiCx<'_>, level: u32, format: &[u8], args: &[Arg<'_>]) {
 /// (0x0058aad0, remark_group_add) The debug remarks' group `name` added
 /// where it is not one already, by its address, then the command line's /R
 /// switches read again; 0.
-pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
+pub fn remark_group_add(gs: &mut GameState, name: Text) {
 	let count = gs.remark_group_count;
 	let mut k = 0u32;
 	while k < count
@@ -75,7 +75,7 @@ pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
 	}
 	if k < count {
 		if k > 0 {
-			return 0;
+			return;
 		}
 	} else if count >= 0x20 {
 		print_main_remark(gs, 0, Some(STR_REMARK_TOO_MANY_GROUPS), &[]);
@@ -91,7 +91,6 @@ pub fn remark_group_add(gs: &mut GameState, name: Text) -> u32 {
 		Some(literals::STR_ADDING_REMARK_GROUP),
 		&[Arg::Int(k), Arg::Text(Some(name.get()))],
 	);
-	0
 }
 
 // ---------------------------------------------------------------- the setup's slots and the records
@@ -223,12 +222,12 @@ pub fn message_next(cx: &mut UiCx<'_>, peek: u8) -> Option<Vec<u8>> {
 /// The static initialiser (0x0049b030): the deque made empty with an
 /// allocator from its `push ecx` (0x0049b031), an empty class's byte that
 /// nothing reads, which the rewrite makes 0; its destructor registered.
-pub fn received_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn received_initialize(cx: &mut UiCx<'_>) {
 	let q = &mut cx.ui.net.mp_received;
 	q.allocator = 0;
 	q.messages.clear();
 	q.size = 0;
-	at_exit(cx, ExitDestroyer::ReceivedDestroy)
+	at_exit(cx, ExitDestroyer::ReceivedDestroy);
 }
 
 /// The deque's destructor (0x0049b060): every element dropped as the take
@@ -310,12 +309,12 @@ pub fn set_search_reply(cx: &mut UiCx<'_>, reply: Option<Vec<u8>>) {
 /// own before and after it, its allocator a byte of the initialiser's frame
 /// that nothing set (0x0049b441), which the rewrite makes 0; its destructor
 /// registered.
-pub fn hosts_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn hosts_initialize(cx: &mut UiCx<'_>) {
 	let hosts = &mut cx.ui.net.mp_hosts;
 	hosts.allocator = 0;
 	hosts.entries.clear();
 	hosts.size = 0;
-	at_exit(cx, ExitDestroyer::HostsDestroy)
+	at_exit(cx, ExitDestroyer::HostsDestroy);
 }
 
 /// The list's destructor (0x0049b480): its nodes freed, not their entries,
@@ -347,13 +346,12 @@ pub fn layer_initialize(cx: &mut UiCx<'_>) {
 	net.mp_layer_started = now;
 }
 
-/// The layer's group of debug remarks, NetWork (0x00499810), added; its
-/// result lands where the layer's remark keeps its return address.
-pub fn layer_log_initialize(cx: &mut UiCx<'_>) -> u32 {
+/// The layer's group of debug remarks, NetWork (0x00499810), added; the
+/// add's result, 0, lands where the layer's remark keeps its return address.
+pub fn layer_log_initialize(cx: &mut UiCx<'_>) {
 	let group = cx.ui.net.mp_remark_group;
-	let r = remark_group_add(cx.gs, group);
-	cx.ui.net.mp_remark_return_address = r;
-	r
+	remark_group_add(cx.gs, group);
+	cx.ui.net.mp_remark_return_address = 0;
 }
 
 // ---------------------------------------------------------------- voice

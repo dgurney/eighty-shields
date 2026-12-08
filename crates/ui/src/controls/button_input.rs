@@ -495,13 +495,12 @@ impl Control {
 
 	/// `uint32_t close()`, slot 0x8: unpressed but in a group, then the
 	/// window closed.
-	pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
 		let control = cx.ui.windows.part_mut::<Control>(id);
 		if control.group == 0 {
 			control.pressed = 0;
 		}
 		window_close(cx, id);
-		0
 	}
 }
 
@@ -538,9 +537,7 @@ pub fn control_static_init(cx: &mut UiCx<'_>) {
 }
 
 /// A control's slot that takes no notice: 0.
-pub fn control_ignore(_self: Word) -> u32 {
-	0
-}
+pub fn control_ignore(_self: Word) {}
 
 /// A button's timer's method (the event, the button).
 pub fn button_timer(cx: &mut UiCx<'_>, event: Word, receiver: Word) -> u32 {

@@ -290,11 +290,9 @@ impl Popup {
 					};
 					let picture = popup(cx, id).picture_sprite.0;
 					let mut lent = std::mem::take(&mut cx.es.sprites[picture]);
-					let failed = lent.defer_file(cx.es, &argument, width, height);
+					lent.defer_file(cx.es, &argument, width, height);
 					cx.es.sprites[picture] = lent;
-					if failed == 0 {
-						popup(cx, id).unknown_13d8 = Some(picture);
-					}
+					popup(cx, id).unknown_13d8 = Some(picture);
 				}
 				COMMENT => {}
 				OK_TEXT => {

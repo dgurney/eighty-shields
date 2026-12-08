@@ -1571,32 +1571,32 @@ impl Interface for InterfaceState {
 		}
 	}
 
-	fn pump_messages(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
-		crate::engine::window::message_pump::pump_messages(&mut UiCx::new(gs, es, self))
+	fn pump_messages(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::pump_messages(&mut UiCx::new(gs, es, self));
 	}
 
-	fn pump_messages_idle(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
-		crate::engine::window::message_pump::pump_messages_idle(&mut UiCx::new(gs, es, self))
+	fn pump_messages_idle(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::pump_messages_idle(&mut UiCx::new(gs, es, self));
 	}
 
-	fn pump_keyboard(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
-		crate::engine::window::message_pump::pump_keyboard(&mut UiCx::new(gs, es, self))
+	fn pump_keyboard(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::pump_keyboard(&mut UiCx::new(gs, es, self));
 	}
 
-	fn pump_mouse(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
-		crate::engine::window::message_pump::pump_mouse(&mut UiCx::new(gs, es, self))
+	fn pump_mouse(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::pump_mouse(&mut UiCx::new(gs, es, self));
 	}
 
-	fn pump_mouse_step(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
-		crate::engine::window::message_pump::pump_mouse_step(&mut UiCx::new(gs, es, self))
+	fn pump_mouse_step(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::pump_mouse_step(&mut UiCx::new(gs, es, self));
 	}
 
-	fn flush_paint_messages(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
-		crate::engine::window::message_pump::flush_paint_messages(&mut UiCx::new(gs, es, self))
+	fn flush_paint_messages(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::flush_paint_messages(&mut UiCx::new(gs, es, self));
 	}
 
-	fn game_prepare_screens(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32 {
-		crate::engine::window::message_pump::game_prepare_screens(&mut UiCx::new(gs, es, self))
+	fn game_prepare_screens(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::game_prepare_screens(&mut UiCx::new(gs, es, self));
 	}
 
 	fn process_text_snippet(
@@ -1626,8 +1626,8 @@ impl Interface for InterfaceState {
 		))
 	}
 
-	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, _system: &mut u16) -> u32 {
-		crate::game::audio_policy::sound_set_up(&mut UiCx::new(gs, es, self))
+	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, _system: &mut u16) {
+		crate::game::audio_policy::sound_set_up(&mut UiCx::new(gs, es, self));
 	}
 
 	/// The host's events taken in through the interface's context, the

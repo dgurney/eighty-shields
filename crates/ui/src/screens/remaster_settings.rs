@@ -681,11 +681,11 @@ impl RemasterSettingsDialog {
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: a
 	/// picker's open list closed, or the box under the mouse checked or not.
 	/// 0.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		if picker_open(cx, id) {
 			close_picker(cx, id);
 			dispatch::refresh(cx, id);
-			return 0;
+			return;
 		}
 		let b = box_at(cx, id, x, y);
 		if b != -1 {
@@ -694,14 +694,13 @@ impl RemasterSettingsDialog {
 			play_sound_effect(&mut cx.rules(), SOUND_CHECKBOX);
 			dispatch::refresh(cx, id);
 		}
-		0
 	}
 
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4: OK or Cancel, the
 	/// choices accepted or not, its sound, and the popup closed. 0.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button != CMD_OK && button != CMD_CANCEL {
-			return 0;
+			return;
 		}
 		let accepted = button == CMD_OK;
 		dialog_mut(cx, id).accepted = accepted;
@@ -711,7 +710,6 @@ impl RemasterSettingsDialog {
 		);
 		close_picker(cx, id);
 		dispatch::close(cx, id);
-		0
 	}
 
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: Escape closes

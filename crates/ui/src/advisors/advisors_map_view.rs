@@ -47,7 +47,7 @@ impl MapView {
 		target: SurfaceAt,
 		tile: usize,
 		colour: i32,
-	) -> u32 {
+	) {
 		let (source, points, place) = {
 			let v = MapView::of(cx.ui, view);
 			let record = &v.tiles.as_ref().expect("a laid out view's records")[tile];
@@ -92,7 +92,6 @@ impl MapView {
 			let blue = (((blue_colour * 3 + blue_src) >> 2) & 0xff) >> 3;
 			write16(cx.es, to_image, to, (((r | g) << 5) | blue) as u16);
 		}
-		0
 	}
 }
 
@@ -112,7 +111,7 @@ const TERRAIN_COLORS: [u32; 14] = [
 /// else white) blended by the point's remainders, a channel at a time,
 /// clamped to a byte. The pixels go one after another from the image's
 /// first; a point off the map writes none. 0.
-pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i32) -> u32 {
+pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i32) {
 	let d = (width as u32).wrapping_mul(height as u32).wrapping_mul(2);
 	let image = surface.get(cx).jgl_surface;
 	let mut pixel = image.map(|jgl| {
@@ -206,5 +205,4 @@ pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i
 			pixel = Some(at + 2);
 		}
 	}
-	0
 }

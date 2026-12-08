@@ -68,7 +68,7 @@ pub fn add<Item: ListItem>(
 	list: &mut ArenaList<Item>,
 	id: u32,
 	fill_item: impl FnOnce(&mut EngineState, Handle<Item>),
-) -> u32 {
+) {
 	let arena = list.arena.or(list.base_arena);
 	let node = make::<ArenaListNode<Item>>(es, arena);
 	let nodes = Item::nodes(es);
@@ -91,5 +91,4 @@ pub fn add<Item: ListItem>(
 	fill_item(es, item);
 	list.index = list.count;
 	list.count += 1;
-	0
 }

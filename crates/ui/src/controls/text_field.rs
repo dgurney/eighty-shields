@@ -238,9 +238,7 @@ impl TextFieldGroupState {
 		list.name = name.map(|name| cstr::view(name).to_vec());
 		list.unknown_20 = Word::Integer(0);
 		list.tag = 0;
-		if list.add(cx.es, n as i32) != 0 {
-			return 4;
-		}
+		list.add(cx.es, n as i32);
 		TextFieldGroupState::of_mut(&mut cx.ui.windows, id).limits[n as usize] = limit;
 		0
 	}

@@ -80,7 +80,7 @@ pub fn region_map_hide_tip(cx: &mut UiCx<'_>, map: WindowId) {
 
 /// (0x0060f390) The hover timer's method (index, map): the tooltip shown,
 /// where the table's window is still there.
-pub fn region_map_timer(cx: &mut UiCx<'_>, index: Word, map: Word) -> u32 {
+pub fn region_map_timer(cx: &mut UiCx<'_>, index: Word, map: Word) {
 	if let Word::Window(map) = map
 		&& cx.ui.windows.contains(map)
 	{
@@ -89,5 +89,4 @@ pub fn region_map_timer(cx: &mut UiCx<'_>, index: Word, map: Word) -> u32 {
 		};
 		region_map_show_tip(cx, map, index as i32);
 	}
-	0
 }

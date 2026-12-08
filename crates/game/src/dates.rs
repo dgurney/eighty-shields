@@ -271,7 +271,7 @@ impl Date {
 /// original makes for any FDT but none). A label that the labels' table does not hold (check_ptr's
 /// null) leaves the text parameter, or the date's text, as it was, as the
 /// calls given null return 3.
-pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
+pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) {
 	let label = |cx: &Cx<'_>, offset: u32| labels::get(cx.gs, cx.es, offset).map(<[u8]>::to_vec);
 	let year = if d.year == 0 { 1 } else { d.year };
 	civ3_engine::graphics::snippets::text_param_int(cx.es, 0, year.wrapping_abs());
@@ -320,7 +320,6 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
 		cstr::append(out, d.text.view());
 	}
 	// The original's string copy leaves eax 0.
-	0
 }
 
 /// The game's date appended to the engine's temporary string.

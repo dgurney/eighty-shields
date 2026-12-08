@@ -345,10 +345,7 @@ pub fn fonts_initialize(es: &mut EngineState, font: Option<DrawingFontRef>) -> u
 		return 3;
 	};
 	fonts_shutdown(es);
-	let result = Graphsy::initialize_fonts(&mut es.jgl_state);
-	if result != 0 {
-		return result;
-	}
+	Graphsy::initialize_fonts(&mut es.jgl_state);
 	es.default_font = Some(font);
 	if es.fonts[font].jgl_font.is_none() {
 		return DrawingFont::create(es, font, source_literals::FONT_DEFAULT_NAME, 12, 0);
@@ -363,9 +360,9 @@ pub fn fonts_shutdown(es: &mut EngineState) {
 	es.default_font = None;
 }
 
-pub fn font_global_initialize(es: &mut EngineState) -> u32 {
+pub fn font_global_initialize(es: &mut EngineState) {
 	font_global_construct(es);
-	font_global_register(es)
+	font_global_register(es);
 }
 
 /// The global font (`EngineState::font_global`) constructed in its place.
@@ -375,8 +372,8 @@ pub fn font_global_construct(es: &mut EngineState) -> DrawingFontRef {
 	font
 }
 
-pub fn font_global_register(es: &mut EngineState) -> u32 {
-	es.on_exit(font_global_destruct)
+pub fn font_global_register(es: &mut EngineState) {
+	es.on_exit(font_global_destruct);
 }
 
 pub fn font_global_destruct(es: &mut EngineState) {

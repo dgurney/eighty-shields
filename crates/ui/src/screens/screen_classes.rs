@@ -177,7 +177,8 @@ impl ForeignAdvisor {
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
 	pub fn key_down(id: WindowId, _a0: u32, _a1: i32) -> u32 {
-		control_ignore(Word::Window(id))
+		control_ignore(Word::Window(id));
+		0
 	}
 	/// `void paint()`, slot 0x58.
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
@@ -340,7 +341,8 @@ impl AudioPreferences {
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
 	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		AudioPreferences::command(cx, id, a0)
+		AudioPreferences::command(cx, id, a0);
+		0
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
 	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
@@ -352,7 +354,8 @@ impl AudioPreferences {
 	}
 	/// `uint32_t close()`, slot 0x8.
 	pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		AudioPreferences::close_prefs(cx, id)
+		AudioPreferences::close_prefs(cx, id);
+		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
 	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
@@ -376,7 +379,8 @@ impl CampaignScreen {
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id))
+		engine_noop_2(Word::Window(id));
+		0
 	}
 	/// `void list_row_chosen(int32_t)`.
 	pub fn list_row_chosen(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) {
@@ -399,11 +403,13 @@ impl Credits {
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id))
+		engine_noop_2(Word::Window(id));
+		0
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
 	pub fn left_button_down(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id))
+		engine_noop_2(Word::Window(id));
+		0
 	}
 	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
 	pub fn right_down(id: WindowId, _a0: u32, _a1: u32) {
@@ -448,11 +454,13 @@ impl HallOfFame {
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
 	pub fn scroll_tracked(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id))
+		engine_noop_2(Word::Window(id));
+		0
 	}
 	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
 	pub fn scroll_moved(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id))
+		engine_noop_2(Word::Window(id));
+		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
 	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
@@ -612,7 +620,8 @@ impl VictoryStatus {
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id))
+		engine_noop_2(Word::Window(id));
+		0
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
 	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {

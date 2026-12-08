@@ -53,7 +53,8 @@ impl MenuBar {
 		cx.ui.menu_bar_open = -1;
 		let form = cx.ui.menu_bars[bar].form.id;
 		dispatch::refresh(cx, form);
-		game_prepare_screens(cx)
+		game_prepare_screens(cx);
+		0
 	}
 
 	/// Its menus closed, the window too unless it stays open, and the id

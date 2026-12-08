@@ -409,12 +409,12 @@ fn blink_tick(cx: &mut UiCx<'_>, frequency: i64, gui: WindowId) {
 /// released], the animations run and, as the turn waits with no modal
 /// window, the map scrolled at its edges. Its word is not read; what it
 /// returns nothing reads.
-pub fn input_tick(cx: &mut UiCx<'_>) -> u32 {
+pub fn input_tick(cx: &mut UiCx<'_>) {
 	if cx.gs.no_game_running != 0 || cx.gs.quit_game != 0 {
-		return 0;
+		return;
 	}
 	if is_multiplayer(cx.gs) {
-		return 0;
+		return;
 	}
 	let frequency = civ3_core::timer::frequency();
 	cx.ui.input_tick_now = civ3_core::timer::counter();
@@ -432,7 +432,6 @@ pub fn input_tick(cx: &mut UiCx<'_>) -> u32 {
 	if waiting(cx) {
 		MainScreen::edge_scroll(cx, screen);
 	}
-	0
 }
 
 /// The input timer stopped.

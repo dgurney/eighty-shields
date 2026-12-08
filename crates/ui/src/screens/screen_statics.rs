@@ -278,8 +278,8 @@ impl ScreenStatic {
 }
 
 /// atexit(destroy) of a screen's static: its 0.
-fn at_exit_screen(cx: &mut UiCx<'_>, destroy: ScreenStatic) -> u32 {
-	at_exit(cx, ExitDestroyer::Screen(destroy))
+fn at_exit_screen(cx: &mut UiCx<'_>, destroy: ScreenStatic) {
+	at_exit(cx, ExitDestroyer::Screen(destroy));
 }
 
 /// Guarded against re-entry when a later atexit callback triggers exit
@@ -321,12 +321,11 @@ fn guard<'a>(cx: &'a mut UiCx<'_>, which: Guard) -> &'a mut u8 {
 	}
 }
 
-fn destroy_guarded_sprite(cx: &mut UiCx<'_>, which: Guard, bit: u8, sprite: SpriteRef) -> u32 {
+fn destroy_guarded_sprite(cx: &mut UiCx<'_>, which: Guard, bit: u8, sprite: SpriteRef) {
 	if !first_time(guard(cx, which), bit) {
-		return 0;
+		return;
 	}
 	sprite_destruct(cx, sprite);
-	0
 }
 
 /// The scenario screen's lists, by the field of the interface's state each
@@ -358,10 +357,10 @@ fn destroy_guarded_list(cx: &mut UiCx<'_>, which: Guard, bit: u8, list: Scenario
 	cx.es.object_arena.map_or(0, |arena| arena.index())
 }
 
-pub fn civilopedia_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn civilopedia_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.civilopedia.id;
 	Civilopedia::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::CivilopediaDestroy)
+	at_exit_screen(cx, ScreenStatic::CivilopediaDestroy);
 }
 
 pub fn civilopedia_destroy(cx: &mut UiCx<'_>) {
@@ -371,25 +370,24 @@ pub fn civilopedia_destroy(cx: &mut UiCx<'_>) {
 
 /// The Civilopedia's covers, each element constructed in order (the C
 /// runtime's construct_array).
-pub fn civilopedia_covers_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn civilopedia_covers_initialize(cx: &mut UiCx<'_>) {
 	for sprite in cx.ui.civilopedia_covers {
 		sprite_construct(cx, sprite);
 	}
-	at_exit_screen(cx, ScreenStatic::CivilopediaCoversDestroy)
+	at_exit_screen(cx, ScreenStatic::CivilopediaCoversDestroy);
 }
 
 /// And destroyed from the last (destroy_array).
-pub fn civilopedia_covers_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn civilopedia_covers_destroy(cx: &mut UiCx<'_>) {
 	for sprite in cx.ui.civilopedia_covers.into_iter().rev() {
 		sprite_destruct(cx, sprite);
 	}
-	0
 }
 
-pub fn advisors_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn advisors_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.advisors.id;
 	AdvisorsForm::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::AdvisorsDestroy)
+	at_exit_screen(cx, ScreenStatic::AdvisorsDestroy);
 }
 
 pub fn advisors_destroy(cx: &mut UiCx<'_>) {
@@ -397,303 +395,281 @@ pub fn advisors_destroy(cx: &mut UiCx<'_>) {
 	AdvisorsForm::destruct(cx, id);
 }
 
-pub fn campaign_screen_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn campaign_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.campaign_screen.id;
 	CampaignScreen::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::CampaignScreenDestroy)
+	at_exit_screen(cx, ScreenStatic::CampaignScreenDestroy);
 }
 
-pub fn main_screen_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn main_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.main_screen.id;
 	MainScreen::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::MainScreenDestroy)
+	at_exit_screen(cx, ScreenStatic::MainScreenDestroy);
 }
 
-pub fn menu_unit_items_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn menu_unit_items_initialize(cx: &mut UiCx<'_>) {
 	cx.ui.menu_unit_items.construct();
-	at_exit_screen(cx, ScreenStatic::MenuUnitItemsDestroy)
+	at_exit_screen(cx, ScreenStatic::MenuUnitItemsDestroy);
 }
 
-pub fn credits_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn credits_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.credits.id;
 	Credits::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::CreditsDestroy)
+	at_exit_screen(cx, ScreenStatic::CreditsDestroy);
 }
 
-pub fn culture_advisor_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn culture_advisor_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.culture_advisor.id;
 	CultureAdvisor::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::CultureAdvisorDestroy)
+	at_exit_screen(cx, ScreenStatic::CultureAdvisorDestroy);
 }
 
-pub fn demographics_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn demographics_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.demographics.id;
 	Demographics::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::DemographicsDestroy)
+	at_exit_screen(cx, ScreenStatic::DemographicsDestroy);
 }
 
-pub fn domestic_advisor_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn domestic_advisor_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.domestic_advisor.id;
 	DomesticAdvisor::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::DomesticAdvisorDestroy)
+	at_exit_screen(cx, ScreenStatic::DomesticAdvisorDestroy);
 }
 
-pub fn era_splash_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn era_splash_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.era_splash.id;
 	EraSplash::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::EraSplashDestroy)
+	at_exit_screen(cx, ScreenStatic::EraSplashDestroy);
 }
 
-pub fn espionage_screen_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn espionage_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.espionage_screen.id;
 	EspionageState::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::EspionageScreenDestroy)
+	at_exit_screen(cx, ScreenStatic::EspionageScreenDestroy);
 }
 
-pub fn unused_form_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn unused_form_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.unused_form.id;
 	UnusedForm::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::UnusedFormDestroy)
+	at_exit_screen(cx, ScreenStatic::UnusedFormDestroy);
 }
 
-pub fn foreign_advisor_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn foreign_advisor_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.foreign_advisor.id;
 	ForeignAdvisor::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::ForeignAdvisorDestroy)
+	at_exit_screen(cx, ScreenStatic::ForeignAdvisorDestroy);
 }
 
-pub fn game_menu_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn game_menu_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.game_menu.id;
 	GameMenu::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::GameMenuDestroy)
+	at_exit_screen(cx, ScreenStatic::GameMenuDestroy);
 }
 
-pub fn military_advisor_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn military_advisor_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.military_advisor.id;
 	MilitaryAdvisor::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::MilitaryAdvisorDestroy)
+	at_exit_screen(cx, ScreenStatic::MilitaryAdvisorDestroy);
 }
 
-pub fn palace_view_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn palace_view_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.palace_view.id;
 	PalaceView::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::PalaceViewDestroy)
+	at_exit_screen(cx, ScreenStatic::PalaceViewDestroy);
 }
 
-pub fn replay_screen_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn replay_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.replay_screen.id;
 	ReplayScreen::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::ReplayScreenDestroy)
+	at_exit_screen(cx, ScreenStatic::ReplayScreenDestroy);
 }
 
-pub fn science_advisor_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn science_advisor_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.science_advisor.id;
 	ScienceAdvisor::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::ScienceAdvisorDestroy)
+	at_exit_screen(cx, ScreenStatic::ScienceAdvisorDestroy);
 }
 
-pub fn spaceship_screen_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn spaceship_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.spaceship_screen.id;
 	Spaceship::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::SpaceshipScreenDestroy)
+	at_exit_screen(cx, ScreenStatic::SpaceshipScreenDestroy);
 }
 
-pub fn tile_info_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn tile_info_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.tile_info.id;
 	TileInfo::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::TileInfoDestroy)
+	at_exit_screen(cx, ScreenStatic::TileInfoDestroy);
 }
 
-pub fn trade_advisor_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn trade_advisor_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.trade_advisor.id;
 	TradeAdvisor::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::TradeAdvisorDestroy)
+	at_exit_screen(cx, ScreenStatic::TradeAdvisorDestroy);
 }
 
-pub fn tutorial_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn tutorial_initialize(cx: &mut UiCx<'_>) {
 	tutorial_construct(cx);
-	at_exit_screen(cx, ScreenStatic::TutorialDestroy)
+	at_exit_screen(cx, ScreenStatic::TutorialDestroy);
 }
 
-pub fn wonder_movie_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn wonder_movie_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.wonder_movie.id;
 	WonderSplash::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::WonderMovieDestroy)
+	at_exit_screen(cx, ScreenStatic::WonderMovieDestroy);
 }
 
-pub fn wonders_screen_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn wonders_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.wonders_screen.id;
 	WondersScreen::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::WondersScreenDestroy)
+	at_exit_screen(cx, ScreenStatic::WondersScreenDestroy);
 }
 
-pub fn campaign_screen_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn campaign_screen_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.campaign_screen.id;
 	CampaignScreen::destruct(cx, id);
-	0
 }
 
-pub fn credits_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn credits_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.credits.id;
 	Credits::destruct(cx, id);
-	0
 }
 
-pub fn espionage_screen_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn espionage_screen_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.espionage_screen.id;
 	EspionageState::destruct(cx, id);
-	0
 }
 
-pub fn game_menu_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn game_menu_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.game_menu.id;
 	GameMenu::destruct(cx, id);
-	0
 }
 
-pub fn replay_screen_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn replay_screen_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.replay_screen.id;
 	ReplayScreen::destruct(cx, id);
-	0
 }
 
-pub fn popup_form_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn popup_form_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.popup_form.id;
 	GamePopup::destruct(cx, id);
-	0
 }
 
-pub fn notice_popup_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn notice_popup_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.notice_popup.id;
 	NoticePopup::destruct(cx, id);
-	0
 }
 
-pub fn culture_advisor_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn culture_advisor_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.culture_advisor.id;
 	CultureAdvisor::destruct(cx, id);
-	0
 }
 
-pub fn demographics_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn demographics_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.demographics.id;
 	Demographics::destruct(cx, id);
-	0
 }
 
-pub fn domestic_advisor_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn domestic_advisor_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.domestic_advisor.id;
 	DomesticAdvisor::destruct(cx, id);
-	0
 }
 
-pub fn era_splash_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn era_splash_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.era_splash.id;
 	EraSplash::destruct(cx, id);
-	0
 }
 
-pub fn unused_form_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn unused_form_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.unused_form.id;
 	UnusedForm::destruct(cx, id);
-	0
 }
 
-pub fn foreign_advisor_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn foreign_advisor_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.foreign_advisor.id;
 	ForeignAdvisor::destruct(cx, id);
-	0
 }
 
-pub fn military_advisor_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn military_advisor_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.military_advisor.id;
 	MilitaryAdvisor::destruct(cx, id);
-	0
 }
 
-pub fn science_advisor_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn science_advisor_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.science_advisor.id;
 	ScienceAdvisor::destruct(cx, id);
-	0
 }
 
-pub fn spaceship_screen_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn spaceship_screen_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.spaceship_screen.id;
 	Spaceship::destruct(cx, id);
-	0
 }
 
-pub fn tech_tree_static_destruct(cx: &mut UiCx<'_>) -> u32 {
+pub fn tech_tree_static_destruct(cx: &mut UiCx<'_>) {
 	let id = cx.ui.tech_tree.id;
 	TechTree::destruct(cx, id);
-	0
 }
 
-pub fn tile_info_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn tile_info_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.tile_info.id;
 	TileInfo::destruct(cx, id);
-	0
 }
 
-pub fn trade_advisor_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn trade_advisor_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.trade_advisor.id;
 	TradeAdvisor::destruct(cx, id);
-	0
 }
 
 /// The tutorial's destructor (0x005b08d0): the TUTR record's, which ends
 /// with the lessons' popup's.
-pub fn tutorial_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn tutorial_destroy(cx: &mut UiCx<'_>) {
 	Tutorial::destruct(&mut cx.rules());
-	0
 }
 
-pub fn wonder_movie_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn wonder_movie_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.wonder_movie.id;
 	WonderSplash::destruct(cx, id);
-	0
 }
 
-pub fn wonders_screen_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn wonders_screen_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.wonders_screen.id;
 	WondersScreen::destruct(cx, id);
-	0
 }
 
-pub fn popup_form_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn popup_form_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.popup_form.id;
 	GamePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::PopupFormDestroy)
+	at_exit_screen(cx, ScreenStatic::PopupFormDestroy);
 }
 
-pub fn unused_game_popup_a_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn unused_game_popup_a_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.unused_game_popup_a.id;
 	GamePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::UnusedGamePopupADestroy)
+	at_exit_screen(cx, ScreenStatic::UnusedGamePopupADestroy);
 }
 
-pub fn unused_game_popup_b_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn unused_game_popup_b_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.unused_game_popup_b.id;
 	GamePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::UnusedGamePopupBDestroy)
+	at_exit_screen(cx, ScreenStatic::UnusedGamePopupBDestroy);
 }
 
-pub fn stealth_target_popup_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn stealth_target_popup_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.stealth_target_popup.id;
 	GamePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::StealthTargetPopupDestroy)
+	at_exit_screen(cx, ScreenStatic::StealthTargetPopupDestroy);
 }
 
-pub fn telepad_popup_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn telepad_popup_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.telepad_popup.id;
 	GamePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::TelepadPopupDestroy)
+	at_exit_screen(cx, ScreenStatic::TelepadPopupDestroy);
 }
 
-pub fn unit_selection_popup_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn unit_selection_popup_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.popup.id;
 	GamePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::UnitSelectionPopupDestroy)
+	at_exit_screen(cx, ScreenStatic::UnitSelectionPopupDestroy);
 }
 
 pub fn stealth_target_popup_destroy(cx: &mut UiCx<'_>) {
@@ -713,221 +689,215 @@ pub fn unit_selection_popup_destroy(cx: &mut UiCx<'_>) {
 
 /// unused_popup_sprite_<k>_initialize, of the 22 sprites, the 21st's
 /// first.
-pub fn unused_popup_sprite_initialize(cx: &mut UiCx<'_>, k: usize) -> u32 {
+pub fn unused_popup_sprite_initialize(cx: &mut UiCx<'_>, k: usize) {
 	let sprite = cx.ui.unused_popup_sprites[k];
 	sprite_construct(cx, sprite);
-	at_exit_screen(cx, ScreenStatic::UnusedPopupSpriteDestroy(k as u8))
+	at_exit_screen(cx, ScreenStatic::UnusedPopupSpriteDestroy(k as u8));
 }
 
 /// unused_popup_sprite_<k>_destroy.
-pub fn unused_popup_sprite_destroy(cx: &mut UiCx<'_>, k: usize) -> u32 {
+pub fn unused_popup_sprite_destroy(cx: &mut UiCx<'_>, k: usize) {
 	let sprite = cx.ui.unused_popup_sprites[k];
 	sprite_destruct(cx, sprite);
-	0
 }
 
-pub fn scenario_pane_middle_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_middle_initialize(cx: &mut UiCx<'_>) {
 	let surface = cx.ui.scenario_pane_middle;
 	let made = Surface::new(cx);
 	cx.es.surfaces[surface] = made;
-	at_exit_screen(cx, ScreenStatic::ScenarioPaneMiddleDestroy)
+	at_exit_screen(cx, ScreenStatic::ScenarioPaneMiddleDestroy);
 }
 
-pub fn scenario_pane_middle_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_middle_destroy(cx: &mut UiCx<'_>) {
 	if !first_time(&mut cx.ui.scenario_statics_destroyed, 0x01) {
-		return 0;
+		return;
 	}
 	let surface = cx.ui.scenario_pane_middle;
 	let mut lent = std::mem::take(&mut cx.es.surfaces[surface]);
 	lent.destruct(cx);
 	cx.es.surfaces[surface] = lent;
-	0
 }
 
 /// The scenario screen's sprites, each constructed in its place, its
 /// guarded destructor registered.
-fn scenario_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef, destroy: ScreenStatic) -> u32 {
+fn scenario_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef, destroy: ScreenStatic) {
 	sprite_construct(cx, sprite);
-	at_exit_screen(cx, destroy)
+	at_exit_screen(cx, destroy);
 }
 
-pub fn scenario_background_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_background_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_background;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioBackgroundDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioBackgroundDestroy);
 }
-pub fn scenario_background_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_background_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_background;
-	destroy_guarded_sprite(cx, Guard::Statics, 0x02, s)
+	destroy_guarded_sprite(cx, Guard::Statics, 0x02, s);
 }
-pub fn scenario_pane_bottom_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_bottom_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_bottom;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneBottomDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneBottomDestroy);
 }
-pub fn scenario_pane_bottom_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_bottom_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_bottom;
-	destroy_guarded_sprite(cx, Guard::Statics, 0x04, s)
+	destroy_guarded_sprite(cx, Guard::Statics, 0x04, s);
 }
-pub fn scenario_pane_bottom_left_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_bottom_left_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_bottom_left;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneBottomLeftDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneBottomLeftDestroy);
 }
-pub fn scenario_pane_bottom_left_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_bottom_left_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_bottom_left;
-	destroy_guarded_sprite(cx, Guard::Statics, 0x08, s)
+	destroy_guarded_sprite(cx, Guard::Statics, 0x08, s);
 }
-pub fn scenario_pane_bottom_right_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_bottom_right_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_bottom_right;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneBottomRightDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneBottomRightDestroy);
 }
-pub fn scenario_pane_bottom_right_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_bottom_right_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_bottom_right;
-	destroy_guarded_sprite(cx, Guard::Statics, 0x10, s)
+	destroy_guarded_sprite(cx, Guard::Statics, 0x10, s);
 }
-pub fn scenario_pane_left_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_left_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_left;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneLeftDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneLeftDestroy);
 }
-pub fn scenario_pane_left_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_left_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_left;
-	destroy_guarded_sprite(cx, Guard::Statics, 0x20, s)
+	destroy_guarded_sprite(cx, Guard::Statics, 0x20, s);
 }
-pub fn scenario_pane_right_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_right_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_right;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneRightDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneRightDestroy);
 }
-pub fn scenario_pane_right_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_right_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_right;
-	destroy_guarded_sprite(cx, Guard::Statics, 0x40, s)
+	destroy_guarded_sprite(cx, Guard::Statics, 0x40, s);
 }
-pub fn scenario_pane_top_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_top_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_top;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneTopDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneTopDestroy);
 }
-pub fn scenario_pane_top_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_top_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_top;
-	destroy_guarded_sprite(cx, Guard::Statics, 0x80, s)
+	destroy_guarded_sprite(cx, Guard::Statics, 0x80, s);
 }
-pub fn scenario_pane_top_left_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_top_left_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_top_left;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneTopLeftDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneTopLeftDestroy);
 }
-pub fn scenario_pane_top_left_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_top_left_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_top_left;
-	destroy_guarded_sprite(cx, Guard::Statics2, 0x01, s)
+	destroy_guarded_sprite(cx, Guard::Statics2, 0x01, s);
 }
-pub fn scenario_pane_top_right_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_top_right_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_top_right;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneTopRightDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioPaneTopRightDestroy);
 }
-pub fn scenario_pane_top_right_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_pane_top_right_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_pane_top_right;
-	destroy_guarded_sprite(cx, Guard::Statics2, 0x02, s)
+	destroy_guarded_sprite(cx, Guard::Statics2, 0x02, s);
 }
-pub fn scenario_icon_bic_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_icon_bic_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_icon_bic;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioIconBicDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioIconBicDestroy);
 }
-pub fn scenario_icon_bic_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_icon_bic_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_icon_bic;
-	destroy_guarded_sprite(cx, Guard::Statics2, 0x04, s)
+	destroy_guarded_sprite(cx, Guard::Statics2, 0x04, s);
 }
-pub fn scenario_icon_bix_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_icon_bix_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_icon_bix;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioIconBixDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioIconBixDestroy);
 }
-pub fn scenario_icon_bix_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_icon_bix_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_icon_bix;
-	destroy_guarded_sprite(cx, Guard::Statics2, 0x08, s)
+	destroy_guarded_sprite(cx, Guard::Statics2, 0x08, s);
 }
-pub fn scenario_icon_file_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_icon_file_initialize(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_icon_file;
-	scenario_sprite(cx, s, ScreenStatic::ScenarioIconFileDestroy)
+	scenario_sprite(cx, s, ScreenStatic::ScenarioIconFileDestroy);
 }
-pub fn scenario_icon_file_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn scenario_icon_file_destroy(cx: &mut UiCx<'_>) {
 	let s = cx.ui.scenario_icon_file;
-	destroy_guarded_sprite(cx, Guard::Statics2, 0x10, s)
+	destroy_guarded_sprite(cx, Guard::Statics2, 0x10, s);
 }
 
 /// A list of scenario files constructed in its place (a complete name
 /// list, whose virtual base takes the arena of the object being made).
-fn scenario_list(cx: &mut UiCx<'_>, list: ScenarioFiles, destroy: ScreenStatic) -> u32 {
+fn scenario_list(cx: &mut UiCx<'_>, list: ScenarioFiles, destroy: ScreenStatic) {
 	let mut made = std::mem::take(files(cx, list));
 	name_list_construct(cx.es, &mut made);
 	*files(cx, list) = made;
-	at_exit_screen(cx, destroy)
+	at_exit_screen(cx, destroy);
 }
 
-pub fn scenario_list_bic_initialize(cx: &mut UiCx<'_>) -> u32 {
-	scenario_list(cx, ScenarioFiles::Bic, ScreenStatic::ScenarioListBicDestroy)
+pub fn scenario_list_bic_initialize(cx: &mut UiCx<'_>) {
+	scenario_list(cx, ScenarioFiles::Bic, ScreenStatic::ScenarioListBicDestroy);
 }
 pub fn scenario_list_bic_destroy(cx: &mut UiCx<'_>) -> u32 {
 	destroy_guarded_list(cx, Guard::Statics2, 0x20, ScenarioFiles::Bic)
 }
-pub fn scenario_list_bix_initialize(cx: &mut UiCx<'_>) -> u32 {
-	scenario_list(cx, ScenarioFiles::Bix, ScreenStatic::ScenarioListBixDestroy)
+pub fn scenario_list_bix_initialize(cx: &mut UiCx<'_>) {
+	scenario_list(cx, ScenarioFiles::Bix, ScreenStatic::ScenarioListBixDestroy);
 }
 pub fn scenario_list_bix_destroy(cx: &mut UiCx<'_>) -> u32 {
 	destroy_guarded_list(cx, Guard::Lists, 0x01, ScenarioFiles::Bix)
 }
-pub fn scenario_list_biq_initialize(cx: &mut UiCx<'_>) -> u32 {
-	scenario_list(cx, ScenarioFiles::Biq, ScreenStatic::ScenarioListBiqDestroy)
+pub fn scenario_list_biq_initialize(cx: &mut UiCx<'_>) {
+	scenario_list(cx, ScenarioFiles::Biq, ScreenStatic::ScenarioListBiqDestroy);
 }
 pub fn scenario_list_biq_destroy(cx: &mut UiCx<'_>) -> u32 {
 	destroy_guarded_list(cx, Guard::Lists, 0x02, ScenarioFiles::Biq)
 }
 
-pub fn right_click_menu_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn right_click_menu_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.right_click_menu.id;
 	RightClickMenu::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::RightClickMenuDestroy)
+	at_exit_screen(cx, ScreenStatic::RightClickMenuDestroy);
 }
 
-pub fn right_click_menu_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn right_click_menu_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.right_click_menu.id;
 	RightClickMenu::destruct(cx, id);
-	0
 }
 
-pub fn notice_popup_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn notice_popup_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.notice_popup.id;
 	NoticePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::NoticePopupDestroy)
+	at_exit_screen(cx, ScreenStatic::NoticePopupDestroy);
 }
 
-pub fn history_book_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn history_book_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.history_book.id;
 	HistoryBook::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::HistoryBookDestroy)
+	at_exit_screen(cx, ScreenStatic::HistoryBookDestroy);
 }
 
-pub fn history_book_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn history_book_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.history_book.id;
 	HistoryBook::destruct(cx, id);
-	0
 }
 
-pub fn hall_of_fame_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn hall_of_fame_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.hall_of_fame.id;
 	HallOfFame::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::HallOfFameDestroy)
+	at_exit_screen(cx, ScreenStatic::HallOfFameDestroy);
 }
 
-pub fn hall_of_fame_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn hall_of_fame_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.hall_of_fame.id;
 	HallOfFame::destruct(cx, id);
-	0
 }
 
-pub fn diplomacy_form_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn diplomacy_form_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.diplomacy_form.id;
 	DiplomacyForm::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::DiplomacyFormDestroy)
+	at_exit_screen(cx, ScreenStatic::DiplomacyFormDestroy);
 }
 
-pub fn diplomacy_form_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn diplomacy_form_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.diplomacy_form.id;
 	DiplomacyForm::destruct(cx, id);
-	0
 }
 
 impl Credits {
@@ -1277,11 +1247,10 @@ impl TileInfo {
 	}
 
 	/// Its command: 0xa closes it.
-	pub fn command(cx: &mut UiCx<'_>, id: WindowId, command: i32) -> u32 {
+	pub fn command(cx: &mut UiCx<'_>, id: WindowId, command: i32) {
 		if command == 0xa {
 			Form::reset_form(cx, id);
 		}
-		0
 	}
 
 	/// Enter and Escape close it.

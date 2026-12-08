@@ -40,19 +40,17 @@ impl SoundAmb {
 		Sound::load(es, sound, filename)
 	}
 
-	pub fn unload(es: &mut EngineState, sound: SoundRef) -> u32 {
+	pub fn unload(es: &mut EngineState, sound: SoundRef) {
 		SoundProxy::unload(es, sound);
-		0
 	}
 }
 
 impl SoundStream {
 	/// The frame its AMB set's animation shows, given to its inner sound.
-	pub fn set_external_position(es: &mut EngineState, sound: SoundRef, position: u32) -> u32 {
+	pub fn set_external_position(es: &mut EngineState, sound: SoundRef, position: u32) {
 		if let Some(inner) = es.sounds[sound].proxy().inner {
 			SoundProxy::library_call(es, inner, |s, v| s.set_frame(v, position));
 		}
-		0
 	}
 }
 

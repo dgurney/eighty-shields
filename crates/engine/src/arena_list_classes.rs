@@ -77,8 +77,8 @@ mod tests {
 		assert_eq!(es.name_items[heap].arena, None);
 
 		let mut list = ArenaList::<NameItem>::default();
-		assert_eq!(add(&mut es, &mut list, 7, |_, _| {}), 0);
-		assert_eq!(add(&mut es, &mut list, 8, |_, _| {}), 0);
+		add(&mut es, &mut list, 7, |_, _| {});
+		add(&mut es, &mut list, 8, |_, _| {});
 		assert_eq!((list.count, list.index), (2, 1));
 		let first = list.first.unwrap();
 		assert_eq!(
