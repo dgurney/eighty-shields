@@ -205,8 +205,7 @@ impl CitizenArts {
 impl MainScreen {
 	/// The leaders' pictures: 12 a civilization (3 moods by 4 eras), the
 	/// foreign advisor's mystery where its PediaIcons entry is missing.
-	pub fn load_leaders(cx: &mut UiCx<'_>, id: WindowId) {
-		let _ = id;
+	pub fn load_leaders(cx: &mut UiCx<'_>) {
 		let mut surface = Surface::new(cx);
 		let count = cx.gs.scenario.civilization_count;
 		for i in 0..count {

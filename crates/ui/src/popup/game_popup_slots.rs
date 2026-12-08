@@ -120,8 +120,7 @@ impl GamePopup {
 
 	/// A link of the popup's text to the Civilopedia's entry of `key`: the
 	/// head put away and the entry shown with no popup running.
-	pub fn open_civilopedia(cx: &mut UiCx<'_>, id: WindowId, category: i32, key: &[u8]) -> u32 {
-		let _ = category;
+	pub fn open_civilopedia(cx: &mut UiCx<'_>, id: WindowId, key: &[u8]) -> u32 {
 		if game(cx, id).with_advisor != 0 {
 			hide_head(cx, id);
 		}
@@ -133,13 +132,7 @@ impl GamePopup {
 	}
 
 	/// The same of the entry `entry`.
-	pub fn show_civilopedia_entry(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		category: i32,
-		entry: i32,
-	) -> u32 {
-		let _ = category;
+	pub fn show_civilopedia_entry(cx: &mut UiCx<'_>, id: WindowId, entry: i32) -> u32 {
 		if game(cx, id).with_advisor != 0 {
 			hide_head(cx, id);
 		}
@@ -269,7 +262,7 @@ impl GamePopup {
 				crate::mp_lobby::MpLobby::poll(cx, lobby);
 			}
 		}
-		Popup::none_shown(cx, id)
+		Popup::none_shown(cx)
 	}
 
 	/// The head's window closed (its slot 8), where it has one.
@@ -346,7 +339,7 @@ impl GamePopup {
 				return 1;
 			}
 			MAP_CENTER => {
-				GamePopup::center_on_city(cx, id, &text);
+				GamePopup::center_on_city(cx, &text);
 				return 1;
 			}
 			_ => return 1,
@@ -438,8 +431,7 @@ impl GamePopup {
 /// Popup::reset_popup's Window::reset_window has cleared the child bit and
 /// freed the frame surfaces, and Form::create's Form::reset_form overwrites
 /// the hook before the child bit is set again.
-pub fn game_popup_draw_title(cx: &mut UiCx<'_>, form: WindowId, text: &[u8], surface: SurfaceAt) {
-	let _ = form;
+pub fn game_popup_draw_title(cx: &mut UiCx<'_>, text: &[u8], surface: SurfaceAt) {
 	let jgl = surface.get(cx).jgl_surface;
 	let height = match jgl {
 		Some(jgl) => cx.es.jgl_state.surfaces[jgl].height() as i32,

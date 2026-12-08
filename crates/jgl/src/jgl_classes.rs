@@ -216,7 +216,6 @@ impl Sprite {
 
 	/// After its pixels were used, which does nothing: 0.
 	pub fn written(&mut self, _flag: u32) -> u32 {
-		graphsy::ignored_1();
 		0
 	}
 
@@ -598,7 +597,7 @@ impl Graphsy {
 	}
 
 	pub fn is_rgb565(&self) -> u32 {
-		graphsy::is_rgb565()
+		0
 	}
 
 	pub fn shutdown_fonts(jgl: &mut JglState) {
@@ -642,11 +641,11 @@ impl GraphsyBase {
 	}
 
 	pub fn window_handle() -> u32 {
-		graphsy::is_rgb565()
+		0
 	}
 
 	pub fn instance_handle() -> u32 {
-		graphsy::is_rgb565()
+		0
 	}
 
 	pub fn place_window() -> ! {

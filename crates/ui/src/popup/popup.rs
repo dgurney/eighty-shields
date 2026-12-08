@@ -348,7 +348,6 @@ impl Popup {
 			p.text_margins[k] = margins[if k < 2 { k } else { 5 - k }];
 		}
 		p.text_flags = text_flags;
-		let _ = p;
 		let mut picture_sprite = std::mem::take(&mut cx.es.sprites[picture]);
 		picture_sprite.release(cx.es);
 		cx.es.sprites[picture] = picture_sprite;

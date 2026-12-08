@@ -2,7 +2,6 @@
 //! scratch surface, the screen's pixel format, the never-made DirectDraw
 //! objects' release and the file window's title.
 
-use crate::audio_helpers::debug_trace;
 use crate::files::{text_open, text_read_line};
 use crate::pcx::Surface;
 use crate::state::EngineState;
@@ -70,7 +69,6 @@ pub fn direct_draw_shutdown(es: &mut EngineState) {
 		match draw {}
 	}
 	es.direct_draw_surface = None;
-	debug_trace();
 }
 
 pub fn direct_draw_release_clipper(es: &mut EngineState) {

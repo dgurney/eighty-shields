@@ -172,9 +172,8 @@ impl MapView {
 	/// surface, as often as the original's loops count, and the square
 	/// copied to the drawn surface where the territory shows. The colour is
 	/// not read.
-	pub fn mark_razed_city(cx: &mut UiCx<'_>, view: MapViewHolder, tx: i32, ty: i32, colour: u32) {
+	pub fn mark_razed_city(cx: &mut UiCx<'_>, view: MapViewHolder, tx: i32, ty: i32) {
 		let (mut tx, mut ty) = (tx, ty);
-		let _ = colour;
 		let v = MapView::of(cx.ui, view);
 		let tile_pixels = v.tile_pixels;
 		let r = (tile_pixels >> 2).clamp(1, 4);

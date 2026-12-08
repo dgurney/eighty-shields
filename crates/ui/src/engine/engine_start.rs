@@ -5,7 +5,6 @@
 //! would load, lives with them.
 
 use civ3_base::text::cstr;
-use civ3_engine::debug_trace::debug_trace;
 use civ3_engine::engine_statics::{
 	direct_draw_shutdown, file_window_title_free, file_window_title_load,
 };
@@ -34,7 +33,6 @@ use crate::state::UiCx;
 mod flag {
 	pub const INTERFACE: u32 = 0x1;
 	pub const PALETTES: u32 = 0x2;
-	pub const ENGINE_STATE: u32 = 0x4;
 	pub const FONTS: u32 = 0x80;
 	pub const FILE_LABELS: u32 = 0x200;
 	pub const CURSOR_METRICS: u32 = 0x800;
@@ -80,12 +78,6 @@ pub fn engine_start(
 		Palette::make_palette(cx.es, primary);
 		Palette::present(cx.es, primary);
 	}
-	if flags & flag::ENGINE_STATE != 0 {
-		let result = civ3_engine::audio_helpers::engine_zero();
-		if result != 0 {
-			return result;
-		}
-	}
 	if flags & flag::FONTS != 0 {
 		let global = cx.es.font_global;
 		let result = fonts_initialize(cx.es, Some(global));
@@ -114,15 +106,12 @@ pub fn engine_start(
 pub fn engine_shutdown(cx: &mut UiCx<'_>) -> u32 {
 	direct_draw_shutdown(cx.es);
 	timer_system_shutdown(cx.es);
-	debug_trace();
-	debug_trace();
 	engine_radio_sprites_shutdown(cx.es);
 	text_sprites_release(cx.es);
 	fonts_shutdown(cx.es);
 	engine_cursor_sprite_release(cx);
 	file_window_title_free(cx.es);
 	crate::popup::popup_setters::popup_defaults_release(cx);
-	debug_trace();
 	let graphics = cx.es.window_graphics();
 	engine_ui_shutdown(graphics, cx);
 	palette_manager_shutdown(cx.es);

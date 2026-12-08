@@ -22,7 +22,6 @@ use civ3_base::{Fields, FixedString, Handle, Vtable};
 use civ3_io::file::{self, View};
 
 use crate::arena::Arena;
-use crate::audio_helpers::debug_trace;
 use crate::flc::ByteAt;
 use crate::source_literals::STR_TXT;
 use crate::state::EngineState;
@@ -324,7 +323,6 @@ impl TextReader {
 			.as_deref_mut()
 			.expect("the reader's file is open");
 		if offset >= 0 {
-			debug_trace();
 			fseek(stream, offset, 0);
 			may_rewind = true;
 		}

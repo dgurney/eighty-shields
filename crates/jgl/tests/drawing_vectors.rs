@@ -595,11 +595,7 @@ impl Run {
 					num(a[5]),
 					p,
 				);
-				let [red, green, blue] = self.jgl.entry_rgb;
-				r(result)
-					+ &self.sprite_state(a[1])
-					+ &self.surface_state(a[3])
-					+ &format!(" rgb={red},{green},{blue}")
+				r(result) + &self.sprite_state(a[1]) + &self.surface_state(a[3])
 			}
 			"sblend" => {
 				let (k, under, onto) =

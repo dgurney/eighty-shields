@@ -299,14 +299,6 @@ impl Flc {
 		}
 	}
 
-	/// delta_fli(chunk, player, target): FLI's byte-oriented delta, which
-	/// the decoder ignores. The linker folded it with other classes' methods
-	/// that return 0 and take three arguments, so it is in their vtables
-	/// too.
-	pub fn delta_fli() -> u32 {
-		0
-	}
-
 	/// The file, its data and tables, and the objects the FLC owns deleted,
 	/// and its fields cleared; the palette it loads is only forgotten. The
 	/// callers discard what the original leaves in EAX.
@@ -612,11 +604,11 @@ impl Flc {
 		match header.r#type {
 			FlcChunk::COLOR_256 | FlcChunk::COLOR_64 => return Flc::color(es, flc, chunk),
 			FlcChunk::DELTA_FLC => return Flc::delta_flc(es, flc, chunk, player, target),
-			FlcChunk::DELTA_FLI => return Flc::delta_fli(),
 			FlcChunk::BLACK => return Flc::black(es, player, target),
 			FlcChunk::BYTE_RUN => return Flc::byte_run(es, flc, chunk, player, target),
 			FlcChunk::FLI_COPY => return Flc::fli_copy(es, flc, chunk, player, target),
 			FlcChunk::FRAME => {}
+			// FLI's byte-oriented delta among them, which the decoder ignores.
 			_ => return 0,
 		}
 		let mut sub = chunk.0 + FlcChunk::FRAME_HEADER;

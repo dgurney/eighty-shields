@@ -547,7 +547,7 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 			let chosen = list_box_selected_id(cx, id);
 			match callback {
 				RadioListChoice::PopupAnswerChoice => {
-					crate::popup::popup_setters::popup_answer_choice(cx, chosen);
+					crate::popup::popup_setters::popup_answer_choice(cx);
 				}
 				RadioListChoice::EraSplashAnswer => {
 					crate::screens::era_splash::era_splash_answer(cx, chosen);

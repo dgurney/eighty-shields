@@ -1217,15 +1217,13 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 /// it, and a GUID made for it.
 pub fn save_game(cx: &mut UiCx<'_>) {
 	let mut path = FixedString::<0x104>::new();
-	// The original's frame (0x00473040): the GUID at its bottom, the
-	// message above it and the dialog's path above that, which the calls
-	// keep.
-	const PATH_ROOM: u32 = 0xfe;
+	// The original's frame (0x00473040): the GUID at its bottom and the
+	// message above it, which the calls keep.
 	const HEAD_TIME: u32 = 0x4c80;
 	if !is_multiplayer_host(cx.gs) {
 		return;
 	}
-	if crate::game::save::save_dialogs::save_file_dialog(cx, &mut path.chars, PATH_ROOM) != 0 {
+	if crate::game::save::save_dialogs::save_file_dialog(cx, &mut path.chars) != 0 {
 		return;
 	}
 	// strrchr's '\\': the name moved to the path's start, its bytes past

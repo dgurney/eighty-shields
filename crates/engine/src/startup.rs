@@ -7,7 +7,6 @@ use civ3_jgl::graphsy::{EventSink, Graphsy, GraphsyRef, open_graphics};
 use civ3_jgl::object::Holders;
 use civ3_jgl::state::JglState;
 
-use crate::audio_helpers::debug_trace;
 pub use crate::engine_statics::{
 	direct_draw_release_clipper, direct_draw_shutdown, file_window_title_free,
 	file_window_title_load, language_set, screen_depth, screen_pixel_format,
@@ -69,7 +68,6 @@ pub fn engine_ui_init<O: SurfaceOwner>(
 	for window in modal_windows(owner).iter_mut() {
 		*window = None;
 	}
-	debug_trace();
 	temporary.destruct(owner);
 	0
 }

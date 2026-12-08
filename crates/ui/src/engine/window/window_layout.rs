@@ -1,6 +1,5 @@
 //! A form's resize and its caption buttons' places.
 
-use civ3_engine::debug_trace::debug_trace;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_jgl::graphsy::Graphsy;
 
@@ -81,7 +80,6 @@ impl Window {
 			window.area_bottom = area.bottom;
 		}
 		dispatch::draw_frame(cx, id);
-		debug_trace();
 		let clip = cx.ui.windows.window(id).clip_area;
 		Window::update_clip(cx, id, clip);
 		if let Some(root) = cx.ui.windows.window(id).routing_root

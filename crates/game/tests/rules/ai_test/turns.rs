@@ -1108,7 +1108,7 @@ pub fn test_unit_searches(h: &mut Harness) {
 					continue;
 				}
 				let pillage = Unit::ai_pillage_value(&mut h.gs, u, x, y);
-				let bombard = Unit::ai_bombard_value(&mut h.cx(), u, x, y, 0);
+				let bombard = Unit::ai_bombard_value(&mut h.cx(), u, x, y);
 				let strike = Unit::ai_strike_value(&mut h.gs, u, x, y);
 				let airdrop = Unit::ai_airdrop_value(&mut h.gs, u, x, y);
 				write!(values, "{pillage}/{bombard}/{strike}/{airdrop};").unwrap();

@@ -710,8 +710,7 @@ impl PalaceView {
 
 	/// (0x0057c7c0, its slot 0x8c) A key: Return and Escape close it, as
 	/// do F1 to F8, F10 and F11, which it keeps to post on as it closes; 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> u32 {
-		let _ = character;
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		let kept = (KEY_F1..=KEY_F8).contains(&key) || key == KEY_F10 || key == KEY_F11;
 		if key == KEY_RETURN || key == KEY_ESCAPE || kept {
 			PalaceView::unload(cx, id);

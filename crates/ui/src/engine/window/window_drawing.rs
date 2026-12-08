@@ -69,7 +69,6 @@ impl Window {
 	/// width by what is between), each in the default palette and cleared to
 	/// the colour key, then drawn (slot 0x138 with -1).
 	pub fn draw_frame(cx: &mut UiCx<'_>, id: WindowId) {
-		civ3_engine::debug_trace::debug_trace();
 		let w = cx.ui.windows.window(id);
 		if w.style & Window::CHILD == 0 {
 			return;

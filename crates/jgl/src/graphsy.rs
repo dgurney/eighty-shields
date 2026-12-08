@@ -278,17 +278,6 @@ pub fn unimplemented_4() -> u32 {
 	0x18
 }
 
-/// 0x1003be50, the sprite's slot 0x24 and the surface's 0x30, which take
-/// one argument and leave eax as the caller had it.
-pub fn ignored_1() {}
-
-/// Slot 0xb4, IsRGB565 (0x1003bf10), and slot 0x48, and the slots of the
-/// surface's and the library's base vtables that hold it: 0, as jgl.dll's
-/// 16-bit surfaces are RGB555 (0x1000198c).
-pub fn is_rgb565() -> u32 {
-	0
-}
-
 /// Slot 0xbc (0x1003c140), and slot 0xb8 first (0x1003c680): the measuring
 /// context closed, where there is one.
 pub fn close_measuring_context(jgl: &mut JglState) {

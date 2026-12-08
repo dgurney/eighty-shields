@@ -12,42 +12,6 @@ use crate::pcx::{Surface, SurfaceOwner};
 use crate::state::EngineState;
 
 // The empty bodies leave eax as they find it.
-pub fn method_noop_1() {}
-
-pub fn method_noop_2() {}
-
-pub fn method_noop_3() {}
-
-pub fn method_zero_1() -> u32 {
-	0
-}
-
-pub fn method_zero_2() -> u32 {
-	0
-}
-
-pub fn method_zero_3() -> u32 {
-	0
-}
-
-pub fn method_zero_4() -> u32 {
-	0
-}
-
-pub fn method_one() -> u32 {
-	1
-}
-
-/// The same body again, which the linker kept apart (the timer slots,
-/// 0x118, of the credits' and two other screens' vtables).
-pub fn method_one_second() -> u32 {
-	1
-}
-
-pub fn method_one_2() -> u32 {
-	1
-}
-
 /// The art's palette (its +8).
 pub fn method_dword_at_8(art: &UnitTypeArt) -> Option<PaletteRef> {
 	art.palette

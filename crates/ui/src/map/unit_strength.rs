@@ -12,40 +12,14 @@ use crate::main_screen::MainScreen;
 use crate::map::map_renderer::with_engine_sprite;
 use crate::state::UiCx;
 
-/// jgl's IsRGB565, which picks each colour's form: 1 for RGB565, else
-/// RGB555. The top bit makes it a colour, not a palette index.
+/// The colours are RGB555's: the original asks jgl's IsRGB565, which
+/// answers 0 (jgl's surface format). The top bit makes each a colour, not a
+/// palette index.
 const BLACK: u32 = 0x8000_0000;
-
-#[derive(Clone, Copy)]
-struct Colour {
-	rgb565: u32,
-	rgb555: u32,
-}
-
-const GREEN: Colour = Colour {
-	rgb565: 0x8000_07e0,
-	rgb555: 0x8000_03e0,
-};
-const YELLOW: Colour = Colour {
-	rgb565: 0x8000_ffe0,
-	rgb555: 0x8000_7fe0,
-};
-const RED: Colour = Colour {
-	rgb565: 0x8000_f800,
-	rgb555: 0x8000_7c00,
-};
-const WHITE: Colour = Colour {
-	rgb565: 0x8000_ffff,
-	rgb555: 0x8000_7fff,
-};
-
-fn colour(k: Colour) -> u32 {
-	if civ3_jgl::graphsy::is_rgb565() == 1 {
-		k.rgb565
-	} else {
-		k.rgb555
-	}
-}
+const GREEN: u32 = 0x8000_03e0;
+const YELLOW: u32 = 0x8000_7fe0;
+const RED: u32 = 0x8000_7c00;
+const WHITE: u32 = 0x8000_7fff;
 
 /// The type the original shifts its marks left for, by its Civilopedia
 /// entry, outside the scenario setup kind 2.
@@ -144,13 +118,13 @@ pub fn unit_draw_health_bar(
 		let mut step = bar;
 		let damage = cx.gs.units[u].damage;
 		let fill = if most - damage <= 1 {
-			colour(RED)
+			RED
 		} else if 3 * damage < most || damage == 0 {
-			colour(GREEN)
+			GREEN
 		} else if 3 * damage < 2 * most {
-			colour(YELLOW)
+			YELLOW
 		} else {
-			colour(RED)
+			RED
 		};
 		for _ in 0..hp_left.min(0x14) {
 			step.top = step.bottom - per + 1;
@@ -176,7 +150,7 @@ pub fn unit_draw_health_bar(
 			0
 		};
 		if bonus > 0 {
-			let frame = colour(WHITE);
+			let frame = WHITE;
 			cx.with_surface(surface, |calls, s| {
 				s.draw_frame_at(
 					calls.es(),
@@ -251,7 +225,7 @@ pub fn unit_draw_health_bar(
 				ly as u32,
 				(x + 8) as u32,
 				ly as u32,
-				colour(WHITE),
+				WHITE,
 			);
 		});
 	}

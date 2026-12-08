@@ -237,15 +237,15 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected) {
 	assert_eq!(got, e.minimap, "{file}: minimap {got:#018x}");
 	cx.with_surface(SurfaceAt::Engine(minimap), |calls, s| s.destruct(calls));
 
-	let trade = cx.ui.trade_advisor.id;
+	let _trade = cx.ui.trade_advisor.id;
 	let mut f = Fnv::new();
-	f.mix(TradeAdvisor::count_routed(cx, trade));
-	f.mix(TradeAdvisor::count_no_route(cx, trade));
+	f.mix(TradeAdvisor::count_routed(cx));
+	f.mix(TradeAdvisor::count_no_route(cx));
 	let goods = cx.gs.scenario.resource_count;
 	for a in 0..8 {
 		for b in 0..8 {
 			for g in 0..goods {
-				f.mix(TradeAdvisor::net_resource_amount(cx, trade, g, a, b) as i32);
+				f.mix(TradeAdvisor::net_resource_amount(cx, g, a, b) as i32);
 			}
 		}
 	}
@@ -257,13 +257,13 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected) {
 		cx.es.rand.srand(seed);
 		cx.es.entered_text[0].data_mut()[0] = 0;
 		cx.es.entered_text[1].data_mut()[0] = 0;
-		f.mix(i32::from(TradeAdvisor::more_advice(cx, trade)));
+		f.mix(i32::from(TradeAdvisor::more_advice(cx)));
 		params(cx, &mut f);
-		f.mix(i32::from(TradeAdvisor::route_advice(cx, trade)));
+		f.mix(i32::from(TradeAdvisor::route_advice(cx)));
 		params(cx, &mut f);
-		f.mix(i32::from(TradeAdvisor::embargo_advice(cx, trade)));
+		f.mix(i32::from(TradeAdvisor::embargo_advice(cx)));
 		params(cx, &mut f);
-		f.mix(i32::from(TradeAdvisor::has_nothing(cx, trade)));
+		f.mix(i32::from(TradeAdvisor::has_nothing(cx)));
 		f.mix(cx.es.rand.state() as i32);
 	}
 	assert_eq!(f.0, e.trade, "{file}: trade {:#018x}", f.0);

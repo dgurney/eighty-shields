@@ -138,7 +138,7 @@ impl AdvisorWords {
 	/// TRADEADVICEACQUIREMORE, its lines skipped as script_line_skip says.
 	/// Whether a word was said.
 	pub fn trade_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
-		let trade = cx.ui.trade_advisor.id;
+		let _trade = cx.ui.trade_advisor.id;
 		let word = |cx: &mut UiCx<'_>, found: bool, name: &[u8]| {
 			if found {
 				say(cx, name, text);
@@ -147,19 +147,19 @@ impl AdvisorWords {
 		};
 		match cx.ui.advisor_words.said[1] {
 			1 => {
-				let found = TradeAdvisor::more_advice(cx, trade);
+				let found = TradeAdvisor::more_advice(cx);
 				word(cx, found, STR_TRADEADVICEMORE)
 			}
 			2 => {
-				let found = TradeAdvisor::route_advice(cx, trade);
+				let found = TradeAdvisor::route_advice(cx);
 				word(cx, found, STR_TRADEADVICEROUTE)
 			}
 			3 => {
-				let found = TradeAdvisor::embargo_advice(cx, trade);
+				let found = TradeAdvisor::embargo_advice(cx);
 				word(cx, found, STR_TRADEADVICEEMBARGO)
 			}
 			4 => {
-				let found = TradeAdvisor::has_nothing(cx, trade);
+				let found = TradeAdvisor::has_nothing(cx);
 				word(cx, found, STR_TRADEADVICEWEHAVENOTHING)
 			}
 			5 => {

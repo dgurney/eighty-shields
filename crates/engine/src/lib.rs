@@ -12,8 +12,6 @@ pub mod audio;
 pub mod audio_boot;
 pub mod audio_classes;
 pub mod audio_helpers;
-pub mod biq_record_destruct;
-pub mod debug_trace;
 pub mod drawing;
 pub mod engine_classes;
 pub mod engine_statics;

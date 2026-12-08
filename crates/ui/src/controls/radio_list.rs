@@ -194,9 +194,7 @@ pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	};
 	let chosen = list_box_selected_id(cx, id);
 	match callback {
-		RadioListChoice::PopupAnswerChoice => {
-			crate::popup::popup_setters::popup_answer_choice(cx, chosen)
-		}
+		RadioListChoice::PopupAnswerChoice => crate::popup::popup_setters::popup_answer_choice(cx),
 		RadioListChoice::EraSplashAnswer => {
 			crate::screens::era_splash::era_splash_answer(cx, chosen)
 		}

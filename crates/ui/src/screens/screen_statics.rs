@@ -1285,8 +1285,7 @@ impl TileInfo {
 	}
 
 	/// Enter and Escape close it.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: u32) -> u32 {
-		let _ = character;
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		if key == 0xd || key == 0x1b {
 			dispatch::invoke_button(cx, id, 0xa);
 		}

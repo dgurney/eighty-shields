@@ -109,8 +109,7 @@ fn put_at_most(to: &mut FixedString<PATH_SIZE>, from: &[u8], n: usize) {
 /// <civilization>, <date>.SAV. 0 with the file's path in `out`, or 1 where
 /// the player cancels. The second argument, the buffer's size, nothing
 /// reads.
-pub fn save_file_dialog(cx: &mut UiCx<'_>, out: &mut [u8], unread: u32) -> i32 {
-	let _ = unread;
+pub fn save_file_dialog(cx: &mut UiCx<'_>, out: &mut [u8]) -> i32 {
 	let mut dialog = FileDialog::new();
 	cx.ui.file_window_open(cx.gs, cx.es);
 	if window_can_show(cx) {

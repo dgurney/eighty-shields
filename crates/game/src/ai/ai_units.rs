@@ -1456,9 +1456,8 @@ impl Unit {
 	/// the city's size, improvements and place as the landmass's city near
 	/// its holders, and a million behind walls that stop it; the larger of
 	/// that and the foreign city's 10. `unread` is not read.
-	pub fn ai_bombard_value(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, unread: u32) -> i32 {
+	pub fn ai_bombard_value(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> i32 {
 		let u = unit;
-		let _ = unread;
 		let mut value = 0;
 		let land = i32::from(landmass_at(cx.gs, x, y));
 		let bombard = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_strength as f32;
@@ -2169,9 +2168,8 @@ impl Unit {
 	/// changes of terrain (bits 6 to 8 and 10, state 0x14), each through the
 	/// search of its work. Whether it took one. The searches share their
 	/// city, none at first; the argument is unread.
-	pub fn ai_work(cx: &mut Cx<'_>, unit: UnitRef, unread: u32) -> bool {
+	pub fn ai_work(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		let u = unit;
-		let _ = unread;
 		let mut shared = None;
 		let actions = |gs: &GameState| scenario::unit_type(gs, gs.units[u].r#type).actions[2];
 		if actions(cx.gs) & (1 << 4) != 0 && Unit::ai_work_order(cx, u, 1, &mut shared) {
@@ -2214,7 +2212,7 @@ impl Unit {
 		if cx.gs.units[u].damage > 0 && take_order_at(cx, u, 0x1b) {
 			return;
 		}
-		if Unit::ai_work(cx, u, 3) {
+		if Unit::ai_work(cx, u) {
 			return;
 		}
 		if !take_order_at(cx, u, 0x1d) {
@@ -2379,7 +2377,7 @@ impl Unit {
 				if !inside(cx.gs, x, y) {
 					continue;
 				}
-				let value = Unit::ai_bombard_value(cx, u, x, y, 1);
+				let value = Unit::ai_bombard_value(cx, u, x, y);
 				if value > best {
 					best = value;
 					tx = x;
@@ -2465,7 +2463,7 @@ impl Unit {
 			Unit::step(cx, u, direction, false);
 			return;
 		}
-		if Unit::ai_work(cx, u, 2) {
+		if Unit::ai_work(cx, u) {
 			return;
 		}
 		if !take_order_at(cx, u, 0x1d) {
@@ -2626,7 +2624,7 @@ impl Unit {
 					if x >= cx.gs.scenario.map.width || y >= cx.gs.scenario.map.height {
 						continue;
 					}
-					let value = Unit::ai_bombard_value(cx, u, x, y, 1);
+					let value = Unit::ai_bombard_value(cx, u, x, y);
 					if value > best {
 						best = value;
 						bx = x;
@@ -3253,7 +3251,7 @@ impl Unit {
 					}
 				}
 			}
-			if Unit::ai_work(cx, u, 1) {
+			if Unit::ai_work(cx, u) {
 				return HAD_TURN;
 			}
 			let p = &cx.gs.players[owner as usize];
@@ -3305,7 +3303,7 @@ impl Unit {
 					return d;
 				}
 			}
-			if Unit::ai_work(cx, u, 1) {
+			if Unit::ai_work(cx, u) {
 				return HAD_TURN;
 			}
 			0
@@ -3749,7 +3747,7 @@ impl Unit {
 			if escort(cx, 0xd) {
 				return HAD_TURN;
 			}
-			if Unit::ai_work(cx, u, 0) {
+			if Unit::ai_work(cx, u) {
 				return HAD_TURN;
 			}
 			let p = &cx.gs.players[owner as usize];
@@ -3845,7 +3843,7 @@ impl Unit {
 			return;
 		}
 		let left = Unit::max_move_points(cx.gs, u) - cx.gs.units[u].moves_used;
-		if left >= 0 && (left > 9999 || left > 0) && Unit::ai_work(cx, u, 0) {
+		if left >= 0 && (left > 9999 || left > 0) && Unit::ai_work(cx, u) {
 			return;
 		}
 		wait(cx, u);

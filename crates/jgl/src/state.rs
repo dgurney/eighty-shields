@@ -54,9 +54,6 @@ pub struct JglState {
 	// `crate::sprite`'s.
 	/// sprite_pixels (0x10070d98)
 	pub sprite_pixels: u32,
-	// `crate::palette`'s.
-	/// entry_rgb (0x10070f40): the triple palette slot 0x20 returns.
-	pub entry_rgb: [u8; 3],
 
 	/// The objects jgl allocates and points to.
 	pub graphsy_objects: Arena<Graphsy>,
@@ -83,7 +80,6 @@ impl Default for JglState {
 			copy_data_callback: None,
 			object_list: ObjectList::default(),
 			sprite_pixels: 0,
-			entry_rgb: [0; 3],
 			graphsy_objects: Arena::new(),
 			surfaces: Arena::new(),
 			sprites: Arena::new(),

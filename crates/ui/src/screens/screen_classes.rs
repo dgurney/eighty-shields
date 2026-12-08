@@ -2,8 +2,6 @@
 //! function its slot forwards to. Their identities (`class_vtable`,
 //! `surface_class`) are the fields their constructors write.
 
-use civ3_engine::audio_helpers::engine_method_zero;
-use civ3_engine::game::folded_methods::{method_one, method_one_second};
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::Word;
 
@@ -14,7 +12,7 @@ use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
 use crate::advisor_science::ScienceAdvisor;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisors::advisor_base::{screen_no_advisor, slot_answers_yes};
+use crate::advisors::advisor_base::screen_no_advisor;
 use crate::advisors::advisor_espionage::window_scroll_notice;
 use crate::advisors::advisor_foreign::{foreign_advisor_kind, window_scroll_tracked};
 use crate::controls::button_input::control_ignore;
@@ -87,7 +85,7 @@ impl CultureAdvisor {
 impl DomesticAdvisor {
 	/// `uint32_t attach_window(Window*)`.
 	pub fn attach_window() -> u32 {
-		engine_method_zero()
+		0
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
 	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -128,9 +126,7 @@ impl DomesticAdvisor {
 		0
 	}
 	/// `void reset()`, slot 0x170.
-	pub fn reset() {
-		engine_method_zero();
-	}
+	pub fn reset() {}
 	/// `uint32_t left_released(int32_t, int32_t)`.
 	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		DomesticAdvisor::release_drag(cx, id);
@@ -138,7 +134,7 @@ impl DomesticAdvisor {
 	}
 	/// `int32_t kind()`.
 	pub fn kind() -> i32 {
-		engine_method_zero() as i32
+		0 as i32
 	}
 }
 
@@ -253,7 +249,7 @@ impl MilitaryAdvisor {
 	}
 	/// `uint8_t may_close()`.
 	pub fn may_close() -> u8 {
-		u8::from(slot_answers_yes())
+		u8::from(true)
 	}
 }
 
@@ -285,7 +281,7 @@ impl ScienceAdvisor {
 impl TradeAdvisor {
 	/// `uint32_t attach_window(Window*)`.
 	pub fn attach_window() -> u32 {
-		method_one()
+		1
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
 	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
@@ -322,20 +318,18 @@ impl TradeAdvisor {
 		0
 	}
 	/// `void reset()`, slot 0x170.
-	pub fn reset() {
-		method_one();
-	}
+	pub fn reset() {}
 	/// `void right_up(uint32_t, uint32_t)`.
 	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		TradeAdvisor::right_click(cx, id, a0 as i32, a1 as i32)
 	}
 	/// `int32_t kind()`.
 	pub fn kind() -> i32 {
-		method_one() as i32
+		1 as i32
 	}
 	/// `uint8_t may_close()`.
 	pub fn may_close() -> u8 {
-		u8::from(slot_answers_yes())
+		u8::from(true)
 	}
 }
 
@@ -373,7 +367,7 @@ impl AudioPreferences {
 impl CampaignScreen {
 	/// `uint32_t is_running_modal()`, slot 0x118.
 	pub fn is_running_modal() -> u32 {
-		method_one_second()
+		1
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
 	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
@@ -397,7 +391,7 @@ impl CampaignScreen {
 impl Credits {
 	/// `uint32_t is_running_modal()`, slot 0x118.
 	pub fn is_running_modal() -> u32 {
-		method_one_second()
+		1
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
 	pub fn mouse_move(id: WindowId, _a0: u32, _a1: u32) {
@@ -486,8 +480,8 @@ impl PalaceView {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		PalaceView::on_key(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		PalaceView::on_key(cx, id, a1)
 	}
 	/// `void right_up(uint32_t, uint32_t)`.
 	pub fn right_up(id: WindowId, _a0: u32, _a1: u32) {
@@ -511,8 +505,8 @@ impl PlayerSetup {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		PlayerSetup::on_key(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		PlayerSetup::on_key(cx, id, a1)
 	}
 	/// `void right_up(uint32_t, uint32_t)`.
 	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
@@ -531,8 +525,8 @@ impl RankView {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		RankView::on_key(cx, id, a0, a1 as u32)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		RankView::on_key(cx, id, a1 as u32)
 	}
 }
 
@@ -556,15 +550,15 @@ impl ReplayScreen {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		ReplayScreen::on_key(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		ReplayScreen::on_key(cx, id, a1)
 	}
 }
 
 impl ScenarioScreen {
 	/// `uint32_t is_running_modal()`, slot 0x118.
 	pub fn is_running_modal() -> u32 {
-		method_one_second()
+		1
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
 	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
@@ -625,8 +619,8 @@ impl VictoryStatus {
 		window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
 	}
 	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		VictoryStatus::scroll_dragged(cx, id, a0, a1);
+	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, a1: i32) -> u32 {
+		VictoryStatus::scroll_dragged(cx, id, a1);
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.

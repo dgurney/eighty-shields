@@ -2,15 +2,12 @@
 //! dispatch them through the event sink, the interface's context.
 //! `timer_flush_messages` is the engine's.
 
-use civ3_engine::debug_trace::debug_trace;
 use civ3_jgl::graphsy::Graphsy;
 
 use crate::state::UiCx;
 
 fn trace(count: u32) {
-	for _ in 0..count {
-		debug_trace();
-	}
+	for _ in 0..count {}
 }
 
 /// `step` run with the pump mask set to `mask` until it finds nothing.
@@ -79,14 +76,14 @@ pub fn pump_mouse(cx: &mut UiCx<'_>) -> u32 {
 pub fn game_prepare_screens(cx: &mut UiCx<'_>) -> u32 {
 	pump_discard_keys(cx);
 	pump_discard_mouse(cx);
-	debug_trace()
+	0
 }
 
 pub fn pump_discard_keys(cx: &mut UiCx<'_>) -> u32 {
 	if cx.es.window_graphics().is_some() {
 		Graphsy::do_discard_keys(cx);
 	}
-	debug_trace()
+	0
 }
 
 pub fn pump_discard_mouse(cx: &mut UiCx<'_>) -> u32 {
@@ -95,5 +92,5 @@ pub fn pump_discard_mouse(cx: &mut UiCx<'_>) -> u32 {
 	}
 	cx.ui.ui_defaults.hovered_window = None;
 	cx.ui.ui_defaults.secondary_hovered_window = None;
-	debug_trace()
+	0
 }

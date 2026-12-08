@@ -539,14 +539,12 @@ impl TradeAdvisor {
 
 	/// (0x005ad4c0) The civilizations listed that trade no resource with
 	/// the player, with a route to them.
-	pub fn count_routed(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		let _ = id;
+	pub fn count_routed(cx: &mut UiCx<'_>) -> i32 {
 		count_untraded(cx, true)
 	}
 
 	/// (0x005ad5b0) Those without.
-	pub fn count_no_route(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		let _ = id;
+	pub fn count_no_route(cx: &mut UiCx<'_>) -> i32 {
 		count_untraded(cx, false)
 	}
 
@@ -554,8 +552,8 @@ impl TradeAdvisor {
 	/// their boxes.
 	pub fn arrange(cx: &mut UiCx<'_>, id: WindowId) {
 		let partners = count_trades(cx);
-		let routes = TradeAdvisor::count_routed(cx, id);
-		let none = TradeAdvisor::count_no_route(cx, id);
+		let routes = TradeAdvisor::count_routed(cx);
+		let none = TradeAdvisor::count_no_route(cx);
 		let lines = (if routes > 0 { 1 } else { routes }) + partners + none + routes;
 		let (civs, cities, connected) = {
 			let t = trade(cx, id);
@@ -727,8 +725,8 @@ impl TradeAdvisor {
 		small_font(cx, id, 0xc);
 		clear_temp(cx);
 		let partners = count_trades(cx);
-		let routes = TradeAdvisor::count_routed(cx, id);
-		let none = TradeAdvisor::count_no_route(cx, id);
+		let routes = TradeAdvisor::count_routed(cx);
+		let none = TradeAdvisor::count_no_route(cx);
 		let label_at = |cx: &mut UiCx<'_>, text: TradeLabel, n: usize| {
 			let b = trade(cx, id).civ_boxes[n];
 			let line = label(cx, id, text);
@@ -1501,8 +1499,8 @@ impl TradeAdvisor {
 			if trade(cx, id).offset_civs + d < 0 {
 				return;
 			}
-			let routes = |cx: &mut UiCx<'_>| TradeAdvisor::count_routed(cx, id);
-			let none = |cx: &mut UiCx<'_>| TradeAdvisor::count_no_route(cx, id);
+			let routes = |cx: &mut UiCx<'_>| TradeAdvisor::count_routed(cx);
+			let none = |cx: &mut UiCx<'_>| TradeAdvisor::count_no_route(cx);
 			let a = if routes(cx) < 1 { routes(cx) } else { 1 };
 			let b = if none(cx) < 1 { none(cx) } else { 1 };
 			let partners = count_trades(cx);
@@ -1606,8 +1604,7 @@ impl TradeAdvisor {
 	/// TRADEADVICEMORE's good (0x005af690): one the screen player has
 	/// (players::imports_resource) and none of to spare. Whether there is
 	/// one.
-	pub fn more_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let _ = id;
+	pub fn more_advice(cx: &mut UiCx<'_>) -> bool {
 		let goods = goods(cx);
 		let wanted = |cx: &mut UiCx<'_>, g: i32| {
 			let me = me(cx);
@@ -1641,8 +1638,7 @@ impl TradeAdvisor {
 	/// in the game and in contact, that the screen player has no trade route
 	/// to. The pick walks the players from 1, the count from 0, as the
 	/// original's two loops do. Whether there is one.
-	pub fn route_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let _ = id;
+	pub fn route_advice(cx: &mut UiCx<'_>) -> bool {
 		let candidate = |cx: &mut UiCx<'_>, j: i32| {
 			let bit = 1u32 << (player(cx.gs, j as u32).id as u32 & 31);
 			let me = me(cx);
@@ -1684,8 +1680,7 @@ impl TradeAdvisor {
 	/// it may sign an embargo with that one against
 	/// (players::can_sign_embargo, its noun the first), both played by
 	/// people and in the game. Whether there is such a pair.
-	pub fn embargo_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let _ = id;
+	pub fn embargo_advice(cx: &mut UiCx<'_>) -> bool {
 		let me = me(cx);
 		let enemy = |cx: &UiCx<'_>, i: i32| {
 			i != me && human_in_game(cx, i) && player(cx.gs, me as u32).at_war[i as usize] != 0
@@ -1733,8 +1728,7 @@ impl TradeAdvisor {
 
 	/// TRADEADVICEWEHAVENOTHING's condition (0x005afb80): the screen player
 	/// has none of the goods.
-	pub fn has_nothing(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let _ = id;
+	pub fn has_nothing(cx: &mut UiCx<'_>) -> bool {
 		let mut none = true;
 		for g in 0..goods(cx) {
 			let me = me(cx);
@@ -1747,14 +1741,7 @@ impl TradeAdvisor {
 
 	/// The copies of a good `from` has to spare for `to` (0x005afcd0): its
 	/// spare count, where it has the good and may export it to the other.
-	pub fn net_resource_amount(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		good: i32,
-		from: i32,
-		to: i32,
-	) -> u32 {
-		let _ = id;
+	pub fn net_resource_amount(cx: &mut UiCx<'_>, good: i32, from: i32, to: i32) -> u32 {
 		if !Player::imports_resource(cx.gs, from, good) {
 			return 0;
 		}

@@ -213,7 +213,6 @@ impl MainScreen {
 						Unit::release_escorters(&mut cx.rules(), previous_unit);
 						let listed = listed_unit(cx, unit_id).expect("the stack's unit");
 						Unit::set_escortee(&mut cx.rules(), listed, previous);
-						civ3_engine::audio_helpers::debug_trace();
 					} else {
 						MainScreen::move_unit(cx, screen, Some(v), direction, true);
 					}

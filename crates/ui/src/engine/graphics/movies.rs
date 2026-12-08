@@ -38,8 +38,7 @@ impl MoviePlayer {
 	/// and the mouse pumped while each frame waits, until it ends or a key
 	/// or a click swallows it: 0; 7 without a window, 1 where it cannot
 	/// play. `sound` nothing reads.
-	pub fn play(&mut self, cx: &mut UiCx<'_>, path: &[u8], x: i32, y: i32, sound: u32) -> u32 {
-		let _ = sound;
+	pub fn play(&mut self, cx: &mut UiCx<'_>, path: &[u8], x: i32, y: i32) -> u32 {
 		if self.window == 0 {
 			return 7;
 		}

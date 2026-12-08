@@ -4,7 +4,6 @@
 //! hide it.
 
 use civ3_base::FixedString;
-use civ3_engine::audio::SoundWaveManager;
 use civ3_engine::regions::WindowId;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::scenario::Scenario;
@@ -65,20 +64,14 @@ impl MainScreen {
 		pump_messages_idle(cx);
 		Form::clear(cx, id, 0x8000_0000);
 		if cx.es.jgl_state.graphsy_objects[graphics].switch_mode(0x280, 0x1e0) == 0 {
-			let device = SoundWaveManager::direct_sound();
-			movie.play(cx, path.view(), 0, 0x3c, device);
+			let _device = 0;
+			movie.play(cx, path.view(), 0, 0x3c);
 			cx.es.jgl_state.graphsy_objects[graphics].restore_mode();
 		} else {
 			let height = cx.gs.scenario.screen_height;
 			let width = cx.gs.scenario.screen_width;
-			let device = SoundWaveManager::direct_sound();
-			movie.play(
-				cx,
-				path.view(),
-				(width - 0x280) / 2,
-				(height - 0x168) / 2,
-				device,
-			);
+			let _device = 0;
+			movie.play(cx, path.view(), (width - 0x280) / 2, (height - 0x168) / 2);
 		}
 		Form::clear(cx, id, 0x8000_0000);
 		cx.es.key_swallowed = 0;
