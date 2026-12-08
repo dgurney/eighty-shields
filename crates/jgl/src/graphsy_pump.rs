@@ -118,26 +118,23 @@ impl Graphsy {
 	}
 
 	/// Slot 0x148 (0x1003d7f0): the keys' events discarded.
-	pub fn do_discard_keys(sink: &mut dyn EventSink) -> u32 {
+	pub fn do_discard_keys(sink: &mut dyn EventSink) {
 		let _site = WaitSite::enter(0x1003_d7f0 /* graphsy_discard_keys */);
 		discard(sink, Filter::KEY); // 0x100..0x108
-		0
 	}
 
 	/// Slot 0x14c (0x1003d820): the mouse's events discarded.
-	pub fn do_discard_mouse(sink: &mut dyn EventSink) -> u32 {
+	pub fn do_discard_mouse(sink: &mut dyn EventSink) {
 		let _site = WaitSite::enter(0x1003_d820 /* graphsy_discard_mouse */);
 		discard(sink, Filter::MOUSE); // 0x200..0x20a
-		0
 	}
 
 	/// Slot 0x150 (0x1003d8a0): every engine timer's tick handled: 0.
-	pub fn pump_timers(sink: &mut dyn EventSink) -> u32 {
+	pub fn pump_timers(sink: &mut dyn EventSink) {
 		let _site = WaitSite::enter(0x1003_d8a0 /* graphsy_pump_timers */);
 		// 0x401..0x401
 		while let Some(m) = civ3_window::peek(sink, Filter::TIMER_TICK, true) {
 			handle(sink, &m);
 		}
-		0
 	}
 }

@@ -615,7 +615,8 @@ impl ListBox {
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
 	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_mouse_down(cx, id, a0, a1)
+		list_box_mouse_down(cx, id, a0, a1);
+		0
 	}
 	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
 	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
@@ -707,7 +708,8 @@ impl DropList {
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
 	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_mouse_down(cx, id, a0, a1)
+		list_box_mouse_down(cx, id, a0, a1);
+		0
 	}
 	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
 	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
@@ -997,7 +999,8 @@ impl PopupChoices {
 	}
 	/// `uint32_t present()`, slot 0x128.
 	pub fn present(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		crate::game::folded_methods::form_slot_present(cx, id)
+		crate::game::folded_methods::form_slot_present(cx, id);
+		0
 	}
 	/// `uint32_t refresh()`, slot 0x124.
 	pub fn refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -1163,7 +1166,8 @@ impl TaggedListBox {
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
 	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		city_form_life::tagged_list_box_slot_64(cx, id, a0, a1 as u32, a2 as u32)
+		city_form_life::tagged_list_box_slot_64(cx, id, a0, a1 as u32, a2 as u32);
+		0
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
 	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
@@ -1179,15 +1183,18 @@ impl TaggedListBox {
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_slot_74(cx, id, a0 as u32, a1 as u32)
+		city_form_life::tagged_list_box_slot_74(cx, id, a0 as u32, a1 as u32);
+		0
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
 	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_slot_78(cx, id, a0 as u32, a1 as u32)
+		city_form_life::tagged_list_box_slot_78(cx, id, a0 as u32, a1 as u32);
+		0
 	}
 	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
 	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_slot_98(cx, id, a0 as u32, a1 as u32)
+		city_form_life::tagged_list_box_slot_98(cx, id, a0 as u32, a1 as u32);
+		0
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
 	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
@@ -1195,7 +1202,8 @@ impl TaggedListBox {
 	}
 	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
 	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_slot_e8(cx, id, a0, a1)
+		city_form_life::tagged_list_box_slot_e8(cx, id, a0, a1);
+		0
 	}
 	/// `void paint()`, slot 0x58.
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
@@ -1343,7 +1351,8 @@ impl Popup {
 	pub fn begin_contents() {}
 	/// `uint32_t read_directive(char*)`.
 	pub fn read_directive() -> u32 {
-		crate::popup::game_popup::popup_slot_1ac(0, 0)
+		crate::popup::game_popup::popup_slot_1ac(0, 0);
+		0
 	}
 	/// `int32_t set_script_text(const char*, const char*, int32_t, const char*, uint32_t, Window*)`.
 	pub fn set_script_text(
@@ -1380,11 +1389,13 @@ impl GamePopup {
 	}
 	/// `uint32_t follow_number_link(uint32_t, int32_t)`, slot 0x160.
 	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
-		crate::popup::GamePopup::show_civilopedia_entry(cx, id, a1)
+		crate::popup::GamePopup::show_civilopedia_entry(cx, id, a1);
+		0
 	}
 	/// `uint32_t follow_name_link(uint32_t, const char*)`, slot 0x164.
 	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: &[u8]) -> u32 {
-		crate::popup::GamePopup::open_civilopedia(cx, id, a1)
+		crate::popup::GamePopup::open_civilopedia(cx, id, a1);
+		0
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
@@ -1500,7 +1511,8 @@ impl RadioList {
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
 	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		radio_list_mouse_down(cx, id, a0, a1)
+		radio_list_mouse_down(cx, id, a0, a1);
+		0
 	}
 	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
 	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {

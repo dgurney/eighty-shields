@@ -19,9 +19,9 @@ pub struct HeldPalette<'a> {
 }
 
 impl PaletteHolder for HeldPalette<'_> {
-	fn make_palette(&mut self, jgl: &mut JglState) -> u32 {
+	fn make_palette(&mut self, jgl: &mut JglState) {
 		let graphics = jgl.graphsy;
-		make(jgl, graphics, self.palette, self.fields)
+		make(jgl, graphics, self.palette, self.fields);
 	}
 
 	fn jgl_palette(&mut self) -> &mut Option<JglPaletteRef> {
@@ -78,17 +78,11 @@ pub(crate) fn release(jgl: &mut JglState, graphics: Option<GraphsyRef>, p: &mut 
 }
 
 /// make_palette's body, of the palette `p` at `palette`.
-fn make(
-	jgl: &mut JglState,
-	graphics: Option<GraphsyRef>,
-	palette: PaletteRef,
-	p: &mut Palette,
-) -> u32 {
+fn make(jgl: &mut JglState, graphics: Option<GraphsyRef>, palette: PaletteRef, p: &mut Palette) {
 	release(jgl, graphics, p);
 	p.jgl_palette = Graphsy::make_palette(jgl, Some(palette.cast()));
 	let made = p.jgl_palette.expect("graphsy makes the palette");
 	jgl.palettes[made].reset();
-	0
 }
 
 impl Palette {
@@ -121,22 +115,21 @@ impl Palette {
 
 	/// Its vtable's slot 0 (`PaletteHolder::make_palette`): released, then
 	/// its jgl palette made through graphsy's slot 0x78 and reset.
-	pub fn make_palette(es: &mut EngineState, palette: PaletteRef) -> u32 {
+	pub fn make_palette(es: &mut EngineState, palette: PaletteRef) {
 		let graphics = es.jgl;
 		make(
 			&mut es.jgl_state,
 			graphics,
 			palette,
 			&mut es.palettes[palette],
-		)
+		);
 	}
 
 	/// Its jgl palette's animation, where it has one.
-	pub fn present(es: &mut EngineState, palette: PaletteRef) -> u32 {
+	pub fn present(es: &mut EngineState, palette: PaletteRef) {
 		if let Some(colours) = es.palettes[palette].jgl_palette {
 			JglPalette::animate(&mut es.jgl_state, colours);
 		}
-		0
 	}
 
 	/// `count` of `info`'s colours from `first` loaded into the palette's
@@ -149,7 +142,7 @@ impl Palette {
 		info: &BitmapInfo,
 		first: u32,
 		count: u32,
-	) -> u32 {
+	) {
 		if es.palettes[palette].jgl_palette.is_none() {
 			Palette::make_palette(es, palette);
 		}
@@ -165,7 +158,7 @@ impl Palette {
 		let colours = es.palettes[palette]
 			.jgl_palette
 			.expect("the palette has its jgl palette");
-		es.jgl_state.palettes[colours].set_entries(&entries, first, count)
+		es.jgl_state.palettes[colours].set_entries(&entries, first, count);
 	}
 }
 
@@ -276,7 +269,8 @@ impl Surface {
 			return 7;
 		};
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSurface::fill(jgl, graphics, rect, colour as i32, as_holder(&mut global))
+		JglSurface::fill(jgl, graphics, rect, colour as i32, as_holder(&mut global));
+		0
 	}
 
 	pub fn fill(

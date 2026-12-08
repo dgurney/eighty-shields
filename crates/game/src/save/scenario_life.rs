@@ -319,9 +319,8 @@ pub fn construct_job(job: &mut MapJob, index: i32) {
 /// The scenario's static constructor, before WinMain: the scenario built,
 /// and its destructor for the game's exit, which the caller runs (the
 /// lifetime's exit handlers take no state).
-pub fn static_init(cx: &mut Cx<'_>) -> i32 {
+pub fn static_init(cx: &mut Cx<'_>) {
 	Scenario::construct(cx);
-	0
 }
 
 /// Its destructor, which only the game's own exit reaches.

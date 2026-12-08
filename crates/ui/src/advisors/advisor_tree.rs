@@ -1819,8 +1819,8 @@ pub fn player_ring_of(player: i32) -> PlayerRing {
 }
 
 /// The static tree's constructor, and its exit destructor registered.
-pub fn tech_tree_static_init(cx: &mut UiCx<'_>) -> u32 {
+pub fn tech_tree_static_init(cx: &mut UiCx<'_>) {
 	let tree = cx.ui.tech_tree.id;
 	TechTree::construct(cx, tree);
-	at_exit(cx, ExitDestroyer::TechTreeStaticDestruct)
+	at_exit(cx, ExitDestroyer::TechTreeStaticDestruct);
 }

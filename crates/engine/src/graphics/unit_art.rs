@@ -86,14 +86,13 @@ impl UnitTypeArt {
 
 	/// Its reset before its INI is read (0x004046c0): no users, no countdown
 	/// and the INI's flags as unread. 0.
-	pub fn reset(&mut self) -> u32 {
+	pub fn reset(&mut self) {
 		self.unknown_1f4 = [0; 6];
 		self.users = 0;
 		self.release_countdown = 0;
 		self.show_attack_once = 0;
 		self.show_launch = 1;
 		self.show_drop = 1;
-		0
 	}
 
 	/// Its destructor (0x004044b0): the FLCs it loaded deleted (their
@@ -203,7 +202,7 @@ impl UnitTypeArt {
 	/// The art's extent (0x00405830): the largest trimmed width and height
 	/// and width and height of its kinds' FLCs' frames, kept where they are
 	/// larger. 0.
-	pub fn finish(es: &mut EngineState, art: UnitTypeArtRef) -> u32 {
+	pub fn finish(es: &mut EngineState, art: UnitTypeArtRef) {
 		for k in 0..19 {
 			let Some(flc) = es.unit_type_arts[art].flcs.items()[k] else {
 				continue;
@@ -221,7 +220,6 @@ impl UnitTypeArt {
 			a.width = a.width.max(w);
 			a.height = a.height.max(h);
 		}
-		0
 	}
 
 	/// read_ini(path, flags) (0x00404ab0, its vtable's slot 8): the art of a
@@ -243,7 +241,7 @@ impl UnitTypeArt {
 		art: UnitTypeArtRef,
 		path: &[u8],
 		flags: u32,
-	) -> u32 {
+	) {
 		let mut folder = FixedString::<0x400>::new();
 		let mut value = FixedString::<100>::new();
 		let resolved = resolve(paths, es, path);
@@ -402,7 +400,6 @@ impl UnitTypeArt {
 		// The names' list's destructor, then the INI file's.
 		names.destruct();
 		file.destruct();
-		0
 	}
 }
 
@@ -613,7 +610,7 @@ pub fn unit_art_destroy(es: &mut EngineState) {
 /// The palettes' and the sheets' lists released (0x004039b0): each palette
 /// ended and freed, each sheet deleted (its slot 0), then each list deleted
 /// (its slot 0) and none. 0.
-pub fn unit_art_release_lists(es: &mut EngineState) -> u32 {
+pub fn unit_art_release_lists(es: &mut EngineState) {
 	if let Some(mut palettes) = es.unit_art_palettes.take() {
 		for k in 0..palettes.count as usize {
 			if let Some(palette) = palettes.items()[k] {
@@ -630,15 +627,13 @@ pub fn unit_art_release_lists(es: &mut EngineState) -> u32 {
 		}
 		sheets.delete_with();
 	}
-	0
 }
 
 /// The dimmed colour tables' block freed (0x00404330). 0. The original
 /// leaves its pointer, which nothing reads after the exit that frees it;
 /// this clears it.
-pub fn unit_art_free_shades(es: &mut EngineState) -> u32 {
+pub fn unit_art_free_shades(es: &mut EngineState) {
 	es.resource_shade = None;
-	0
 }
 
 #[cfg(test)]

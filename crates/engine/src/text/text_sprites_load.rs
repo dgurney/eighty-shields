@@ -30,12 +30,11 @@ pub fn text_sprites_load(owner: &mut dyn SurfaceOwner) -> u32 {
 	0
 }
 
-pub fn text_sprites_release(es: &mut EngineState) -> u32 {
+pub fn text_sprites_release(es: &mut EngineState) {
 	for k in [1, 2, 0] {
 		let sprite = es.text_sprites[k];
 		let mut taken = std::mem::take(&mut es.sprites[sprite]);
 		taken.release(es);
 		es.sprites[sprite] = taken;
 	}
-	0
 }

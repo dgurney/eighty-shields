@@ -13,7 +13,7 @@ use crate::controls::check_box_form::{
 use crate::controls::choice_grid_input::{
 	choice_grid_key, choice_grid_paint, choice_grid_press_7c, choice_grid_press_9c,
 	choice_grid_press_78, choice_grid_press_80, choice_grid_press_84, choice_grid_press_88,
-	choice_grid_press_98, choice_grid_refresh, choice_grid_select_at, engine_noop_2,
+	choice_grid_press_98, choice_grid_refresh, choice_grid_select_at,
 };
 use crate::controls::choice_lists_draw::{
 	radio_list_key_down, radio_list_mouse_down, radio_list_mouse_move, radio_list_paint,
@@ -57,7 +57,10 @@ pub fn popup_choices_parent_slot_24(
 pub fn popup_choices_paint(cx: &mut UiCx<'_>, entry: WindowId) -> Word {
 	match kind(cx, entry) {
 		Choices::CHECK_KIND => check_box_paint(cx, entry),
-		Choices::LIST_KIND => Word::Integer(list_box_paint(cx, entry)),
+		Choices::LIST_KIND => {
+			list_box_paint(cx, entry);
+			Word::Integer(0)
+		}
 		Choices::TEXT_KIND => {
 			text_field_group_paint(cx, entry);
 			Word::Integer(0)
@@ -89,8 +92,11 @@ pub fn popup_choices_scroll(cx: &mut UiCx<'_>, entry: WindowId, how: i32, value:
 pub fn popup_choices_mouse_move(cx: &mut UiCx<'_>, entry: WindowId, x: i32, y: i32) -> Word {
 	match kind(cx, entry) {
 		Choices::CHECK_KIND => check_box_mouse_move(cx, entry, x, y),
-		Choices::LIST_KIND => Word::Integer(list_box_mouse_move(cx, entry, x, y)),
-		Choices::GRID_KIND => Word::Integer(engine_noop_2(Word::Window(entry))),
+		Choices::LIST_KIND => {
+			list_box_mouse_move(cx, entry, x, y);
+			Word::Integer(0)
+		}
+		Choices::GRID_KIND => Word::Integer(0),
 		Choices::RADIO_KIND => Word::Integer(radio_list_mouse_move(cx, entry, x, y)),
 		kind => Word::Integer(kind.wrapping_sub(1)),
 	}
@@ -103,7 +109,7 @@ pub fn popup_choices_forget_hover(cx: &mut UiCx<'_>, entry: WindowId, x: i32, y:
 			list_box_forget_hover(cx, entry, x as u32, y as u32);
 			0
 		}
-		Choices::GRID_KIND => engine_noop_2(Word::Window(entry)),
+		Choices::GRID_KIND => 0,
 		Choices::RADIO_KIND => radio_list_forget_hover(cx, entry),
 		kind => kind.wrapping_sub(1),
 	}
@@ -123,9 +129,15 @@ pub fn popup_choices_parent_slot_74(cx: &mut UiCx<'_>, entry: WindowId, x: i32, 
 pub fn popup_choices_mouse_down(cx: &mut UiCx<'_>, entry: WindowId, x: i32, y: i32) -> u32 {
 	match kind(cx, entry) {
 		Choices::CHECK_KIND => check_box_press(cx, entry, x, y),
-		Choices::LIST_KIND => list_box_mouse_down(cx, entry, x, y),
+		Choices::LIST_KIND => {
+			list_box_mouse_down(cx, entry, x, y);
+			0
+		}
 		Choices::GRID_KIND => choice_grid_press_78(cx, entry, x, y),
-		Choices::RADIO_KIND => radio_list_mouse_down(cx, entry, x, y),
+		Choices::RADIO_KIND => {
+			radio_list_mouse_down(cx, entry, x, y);
+			0
+		}
 		kind => kind.wrapping_sub(1),
 	}
 }

@@ -559,10 +559,10 @@ pub fn mp_filters_ping_chosen(cx: &mut UiCx<'_>) -> i32 {
 /// The static constructor of the global (0x0047b5a0), in the C runtime's
 /// table of initialisers: the constructor, and atexit given the static
 /// destructor (0x0047b770), whose result it returns.
-pub fn mp_filters_static_initialize(cx: &mut UiCx<'_>) -> i32 {
+pub fn mp_filters_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.mp_filters.id;
 	MpFilters::construct(cx, id);
-	at_exit(cx, ExitDestroyer::MpFiltersStaticDestroy) as i32
+	at_exit(cx, ExitDestroyer::MpFiltersStaticDestroy);
 }
 
 pub fn mp_filters_static_destroy(cx: &mut UiCx<'_>) {

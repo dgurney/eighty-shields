@@ -254,10 +254,10 @@ pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, success: i32) {
 
 /// The global's static constructor (0x0053a130): the constructor, and
 /// atexit given its destructor (0x0053a150), whose result it returns.
-pub fn gamespy_connecting_static_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn gamespy_connecting_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.gamespy_connecting.id;
 	GamespyConnecting::construct(cx, id);
-	at_exit(cx, ExitDestroyer::GamespyConnectingStaticDestroy)
+	at_exit(cx, ExitDestroyer::GamespyConnectingStaticDestroy);
 }
 
 pub fn gamespy_connecting_static_destroy(cx: &mut UiCx<'_>) {

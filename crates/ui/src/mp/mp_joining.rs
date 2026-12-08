@@ -274,10 +274,10 @@ impl MpJoining {
 /// The static constructor of the global (0x0047aae0), in the C runtime's
 /// table of initialisers: the constructor, and atexit given the static
 /// destructor (0x0047ab00), whose result it returns.
-pub fn mp_joining_static_initialize(cx: &mut UiCx<'_>) -> i32 {
+pub fn mp_joining_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.mp_connecting.id;
 	MpJoining::construct(cx, id);
-	at_exit(cx, ExitDestroyer::MpJoiningStaticDestroy) as i32
+	at_exit(cx, ExitDestroyer::MpJoiningStaticDestroy);
 }
 
 pub fn mp_joining_static_destroy(cx: &mut UiCx<'_>) {

@@ -386,12 +386,12 @@ impl Palette {
 		Self::do_animate(jgl);
 	}
 
-	pub fn get_entries(&self, out: &mut [u8], first: u32, count: u32) -> u32 {
-		self.do_get_entries(out, first, count as i32)
+	pub fn get_entries(&self, out: &mut [u8], first: u32, count: u32) {
+		self.do_get_entries(out, first, count as i32);
 	}
 
-	pub fn set_entries(&mut self, input: &[u8], first: u32, count: u32) -> u32 {
-		self.do_set_entries(input, first, count as i32)
+	pub fn set_entries(&mut self, input: &[u8], first: u32, count: u32) {
+		self.do_set_entries(input, first, count as i32);
 	}
 }
 

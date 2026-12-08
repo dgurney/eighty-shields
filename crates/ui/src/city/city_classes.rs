@@ -90,7 +90,8 @@ impl Governor {
 impl ImprovementsList {
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		improvements_list_slot_74(cx, id, x as u32, y as u32)
+		improvements_list_slot_74(cx, id, x as u32, y as u32);
+		0
 	}
 	/// `void right_up(uint32_t, uint32_t)`.
 	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {

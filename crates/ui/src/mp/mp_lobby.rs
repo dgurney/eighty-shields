@@ -1225,10 +1225,10 @@ impl MpLobby {
 /// The static constructor of the global, in the C runtime's table of
 /// initialisers: the constructor, and atexit given the static destructor,
 /// whose result it returns.
-pub fn mp_lobby_static_initialize(cx: &mut UiCx<'_>) -> i32 {
+pub fn mp_lobby_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.mp_lobby.id;
 	MpLobby::construct(cx, id);
-	at_exit(cx, ExitDestroyer::MpLobbyStaticDestroy) as i32
+	at_exit(cx, ExitDestroyer::MpLobbyStaticDestroy);
 }
 
 pub fn mp_lobby_static_destroy(cx: &mut UiCx<'_>) {

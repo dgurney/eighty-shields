@@ -48,7 +48,7 @@ const KEPT_EVENT_HOOK: usize = 14;
 /// channel 1 (the effects) turned off without the preferences' sound
 /// effects and channel 0 (the music) without their music, and the window
 /// hooks' sounds cleared but event 14's. 0.
-pub fn sound_set_up(cx: &mut UiCx<'_>) -> u32 {
+pub fn sound_set_up(cx: &mut UiCx<'_>) {
 	cx.gs.popup_choices_hook = Some(PopupChoicesHook::UnitSoundEvent);
 	cx.gs.popup_choices_shown.0 = SOUND_EVENT_DEFAULTS;
 	let ui = &mut cx.ui.ui_defaults;
@@ -83,7 +83,6 @@ pub fn sound_set_up(cx: &mut UiCx<'_>) -> u32 {
 			*hook = None;
 		}
 	}
-	0
 }
 
 #[cfg(test)]

@@ -81,10 +81,10 @@ impl RadioListState {
 	}
 
 	/// Its fields, its list part and its form reset.
-	pub fn reset_list(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn reset_list(cx: &mut UiCx<'_>, id: WindowId) {
 		reset_fields(cx, id);
 		list_part_reset(cx, id);
-		Form::reset_form(cx, id)
+		Form::reset_form(cx, id);
 	}
 }
 
@@ -196,7 +196,8 @@ pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match callback {
 		RadioListChoice::PopupAnswerChoice => crate::popup::popup_setters::popup_answer_choice(cx),
 		RadioListChoice::EraSplashAnswer => {
-			crate::screens::era_splash::era_splash_answer(cx, chosen)
+			crate::screens::era_splash::era_splash_answer(cx, chosen);
+			0
 		}
 	}
 }

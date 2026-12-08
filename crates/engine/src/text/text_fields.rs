@@ -31,17 +31,16 @@ impl TextReader {
 	/// ends the process. Each holds what fgets reads of a line (0x1ff
 	/// bytes) where `size` is smaller: an INI file's reader has buffers of
 	/// 0x104, which the original's fgets runs past on a longer line.
-	pub fn init(&mut self, size: u32) -> u32 {
+	pub fn init(&mut self, size: u32) {
 		self.release();
 		let size = size.max(TextReader::LINE_MAX + 1) as usize;
 		self.line = Some(vec![0; size]);
 		self.field = Some(vec![0; size]);
-		0
 	}
 
 	/// The reader's release of its file and buffers, which its destructors
 	/// call.
-	pub fn release(&mut self) -> u32 {
+	pub fn release(&mut self) {
 		self.close();
 		if self.line.is_some() {
 			self.line = None;
@@ -49,7 +48,6 @@ impl TextReader {
 		if self.field.is_some() {
 			self.field = None;
 		}
-		0
 	}
 
 	/// The destructor: `release`.
@@ -151,9 +149,9 @@ pub fn text_read_bits(es: &mut EngineState) -> u32 {
 
 /// The global reader's static constructor, with buffers of 0x200 bytes,
 /// and its destructor at exit.
-pub fn text_reader_global_init(es: &mut EngineState) -> i32 {
+pub fn text_reader_global_init(es: &mut EngineState) {
 	text_reader_global_construct(es);
-	text_reader_global_register(es)
+	text_reader_global_register(es);
 }
 
 /// The global reader constructed in its place, with buffers of 0x200 bytes.
@@ -161,8 +159,8 @@ pub fn text_reader_global_construct(es: &mut EngineState) {
 	es.text_reader = TextReader::with_size(0x200);
 }
 
-pub fn text_reader_global_register(es: &mut EngineState) -> i32 {
-	es.on_exit(text_reader_global_destruct) as i32
+pub fn text_reader_global_register(es: &mut EngineState) {
+	es.on_exit(text_reader_global_destruct);
 }
 
 pub fn text_reader_global_destruct(es: &mut EngineState) {
@@ -267,9 +265,9 @@ pub fn text_index_find(es: &mut EngineState, name: &[u8], key: &[u8]) -> i32 {
 }
 
 /// The indexes' static constructor and their destructor at exit.
-pub fn text_indexes_init(es: &mut EngineState) -> i32 {
+pub fn text_indexes_init(es: &mut EngineState) {
 	text_indexes_construct(es);
-	text_indexes_register(es)
+	text_indexes_register(es);
 }
 
 /// The four text indexes constructed in their places: the constructor
@@ -280,8 +278,8 @@ pub fn text_indexes_construct(es: &mut EngineState) -> u32 {
 	TextIndex::COUNT_OF
 }
 
-pub fn text_indexes_register(es: &mut EngineState) -> i32 {
-	es.on_exit(text_indexes_destruct) as i32
+pub fn text_indexes_register(es: &mut EngineState) {
+	es.on_exit(text_indexes_destruct);
 }
 
 /// The indexes destroyed, the last first.
@@ -303,24 +301,20 @@ impl StringPool {
 	}
 
 	/// Its buffer freed, not filled.
-	pub fn clear(&mut self) -> u32 {
+	pub fn clear(&mut self) {
 		self.arena.reset();
 		self.filled = 0;
-		0
 	}
 
 	/// 0x0060f5f0 reserves "-Nil-" at the start of each newly reset pool: a
-	/// buffer of `size` bytes, filled; false.
-	pub fn reset(&mut self, size: u32) -> bool {
+	/// buffer of `size` bytes, filled.
+	pub fn reset(&mut self, size: u32) {
 		if self.filled != 0 {
 			self.clear();
 		}
-		if self.arena.resize(size) != 0 {
-			return true;
-		}
+		self.arena.resize(size);
 		self.add(source_literals::STR_NIL);
 		self.filled = 1;
-		false
 	}
 
 	/// A copy of `text` in its buffer: where it is. None where the arena
@@ -363,9 +357,9 @@ impl StringPool {
 }
 
 /// The text buffer's static constructor and its destructor at exit.
-pub fn text_buffer_init(es: &mut EngineState) -> i32 {
+pub fn text_buffer_init(es: &mut EngineState) {
 	text_buffer_construct(es);
-	text_buffer_register(es)
+	text_buffer_register(es);
 }
 
 /// The text buffer (`EngineState::text_buffer`) constructed in its place.
@@ -374,8 +368,8 @@ pub fn text_buffer_construct(es: &mut EngineState) {
 	es.text_buffer_live = true;
 }
 
-pub fn text_buffer_register(es: &mut EngineState) -> i32 {
-	es.on_exit(text_buffer_destruct) as i32
+pub fn text_buffer_register(es: &mut EngineState) {
+	es.on_exit(text_buffer_destruct);
 }
 
 pub fn text_buffer_destruct(es: &mut EngineState) {
@@ -426,10 +420,10 @@ mod tests {
 		text_buffer_construct(&mut es);
 		let mut o = String::new();
 		let pool = &mut es.text_buffer;
-		let reset = pool.reset(0x10);
+		pool.reset(0x10);
 		writeln!(
 			o,
-			"reset: {reset} filled {} size {} free {}",
+			"reset: filled {} size {} free {}",
 			pool.filled, pool.arena.size, pool.arena.free
 		)
 		.unwrap();
@@ -494,7 +488,7 @@ mod tests {
 		}
 		assert_eq!(
 			o,
-			"reset: false filled 1 size 16 free 10\nadd a: 6 size 16 free 4 text -Nil-|hello\n\
+			"reset: filled 1 size 16 free 10\nadd a: 6 size 16 free 4 text -Nil-|hello\n\
 			check: Some(ArenaAt(6)) Some(ArenaAt(0)) None\ngrown: size 1040 free 992\nfilled: true\n\
 			cleared: 0 0 0\nkeyword xs 320: 0 at 2 [320]\nkeyword caption  WARNING  : 5 at 7 [WARNING]\n\
 			keyword ys: 1 at 2 []\nkeyword textual x: 10 at 4 [ual x]\nkeyword nothing: -1 at 0 [nothing]\n\
@@ -516,7 +510,7 @@ mod tests {
 		let mut es = EngineState::new();
 		text_reader_global_construct(&mut es);
 		text_buffer_construct(&mut es);
-		assert!(!es.text_buffer.reset(0xc320));
+		es.text_buffer.reset(0xc320);
 		assert!(!crate::files::text_open(
 			&mut es,
 			Some(b"Text\\labels.txt"),

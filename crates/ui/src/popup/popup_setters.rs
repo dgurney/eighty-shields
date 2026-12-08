@@ -44,9 +44,8 @@ fn set_copy(cell: &mut Option<Vec<u8>>, text: Option<&[u8]>) -> u32 {
 }
 
 /// A tooltip's copy (of operator new): a null text clears the old one.
-fn set_new_copy(cell: &mut Option<Vec<u8>>, text: Option<&[u8]>) -> u32 {
+fn set_new_copy(cell: &mut Option<Vec<u8>>, text: Option<&[u8]>) {
 	*cell = text.map(|t| cstr::view(t).to_vec());
-	0
 }
 
 /// A row size, half as much again on a screen 1024 or more wide for a
@@ -72,19 +71,18 @@ impl Popup {
 	pub fn set_cancel_button_text(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
 		set_copy(&mut popup(cx, id).cancel_text, text)
 	}
-	pub fn set_ok_tooltip(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
-		set_new_copy(&mut popup(cx, id).ok_tooltip, text)
+	pub fn set_ok_tooltip(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) {
+		set_new_copy(&mut popup(cx, id).ok_tooltip, text);
 	}
-	pub fn set_cancel_tooltip(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
-		set_new_copy(&mut popup(cx, id).cancel_tooltip, text)
+	pub fn set_cancel_tooltip(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) {
+		set_new_copy(&mut popup(cx, id).cancel_tooltip, text);
 	}
 	pub fn set_title(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
 		set_copy(&mut popup(cx, id).title, text)
 	}
 
 	/// (0x0061119f's) A #BUTTON's label, which popup_show makes a button of
-	/// and places with OK and Cancel: 3 for none, 1 where the list does not
-	/// take it, else 0.
+	/// and places with OK and Cancel: 3 for none, else 0.
 	pub fn add_script_button(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
 		let Some(text) = text else {
 			return 3;
@@ -93,11 +91,8 @@ impl Popup {
 		list.name = Some(cstr::view(text).to_vec());
 		list.unknown_20 = civ3_engine::timer::Word::Integer(0);
 		list.tag = 0;
-		let added = list.add(cx.es, 0);
+		list.add(cx.es, 0);
 		popup(cx, id).script_button_labels = list;
-		if added != 0 {
-			return 1;
-		}
 		popup(cx, id).script_button_count += 1;
 		0
 	}
@@ -129,10 +124,9 @@ impl Popup {
 	}
 
 	/// The check box choices' selection.
-	pub fn set_checked(cx: &mut UiCx<'_>, id: WindowId, checked: u32) -> u32 {
+	pub fn set_checked(cx: &mut UiCx<'_>, id: WindowId, checked: u32) {
 		let choices = popup(cx, id).choices_id();
 		CheckBoxState::set_checked(cx, choices, checked);
-		0
 	}
 
 	pub fn is_checked(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -412,13 +406,12 @@ fn set_label(cell: &mut Option<Vec<u8>>, text: Option<&[u8]>) -> u32 {
 
 /// (popup_defaults_init) The popups' defaults as the start-up gives them:
 /// the engine's font, then "Cancel" and "OK".
-pub fn popup_defaults_init(cx: &mut UiCx<'_>) -> u32 {
+pub fn popup_defaults_init(cx: &mut UiCx<'_>) {
 	let font = cx.es.default_font;
 	cx.ui.popup_fonts[0] = font;
 	cx.ui.popup_button_fonts[0] = font;
 	popup_set_cancel_text(cx, Some(source_literals::STR_CANCEL));
 	popup_set_ok_text(cx, Some(source_literals::STR_OK));
-	0
 }
 
 /// The popups' fonts and labels let go, at the engine's end.

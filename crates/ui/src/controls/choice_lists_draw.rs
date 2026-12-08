@@ -182,7 +182,7 @@ fn widest_row(cx: &mut UiCx<'_>, l: Choices, mut each: impl FnMut(&mut UiCx<'_>,
 
 /// The part's columns and rows from the widest row: its window's size,
 /// kept where its look fixes it.
-fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) -> u32 {
+fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) {
 	const FUNCTION: &str = "measure_size";
 	let p = l.part_mut(cx);
 	p.column_width = p.gap + p.text_indent + widest;
@@ -204,10 +204,9 @@ fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) -> u32 {
 	if p.flags & ListBoxBase::FIXED_HEIGHT != 0 && p.height != 0 {
 		p.window_height = p.height;
 		p.column_rows = checked_div(p.height, p.row_height, FUNCTION);
-		return 0;
+		return;
 	}
 	p.window_height = (p.row_height + p.gap) * p.column_rows;
-	0
 }
 
 /// A row's place in the control: its corner and its height.
@@ -404,7 +403,8 @@ impl RadioListState {
 			let item = cursor_item(cx, l).expect("a row measured has its item");
 			cx.es.name_items[item].unknown_8 = (checked_div(w, width, FUNCTION) + 1) as u32;
 		});
-		measure_size(cx, l, widest)
+		measure_size(cx, l, widest);
+		0
 	}
 
 	/// (0x0061ccf0) Row `row` drawn, chosen or not: in the list part's
@@ -461,7 +461,8 @@ impl CheckBoxState {
 		let count = l.part(cx).rows.list.count;
 		l.part_mut(cx).column_rows = count;
 		let widest = widest_row(cx, l, |_, _| {});
-		measure_size(cx, l, widest)
+		measure_size(cx, l, widest);
+		0
 	}
 
 	/// (0x0061e6e0) Row `row` drawn, checked or not: its picture (hovered,
@@ -534,11 +535,11 @@ pub fn radio_list_paint(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 /// (0x0061d440) A press: on the chosen row its choice told (its callback
 /// with its id, and its parent where its look asks); on another row that
 /// row chosen, drawn so, the hover forgotten and the list shown.
-pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let l = Choices::Radio(id);
 	dispatch_to_parent(cx, l);
 	if !radio_row_at(cx, l, y) {
-		return 0;
+		return;
 	}
 	let row = radio_row_under(cx, l, x);
 	let selected = l.part(cx).selected;
@@ -555,7 +556,7 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 			}
 		}
 		radio_tell_parent(cx, l);
-		return 0;
+		return;
 	}
 	RadioListState::draw_radio_row(cx, id, selected, false);
 	l.part_mut(cx).selected = row;
@@ -565,7 +566,6 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 	p.unknown_f8 = -1;
 	Form::blit(cx, id);
 	radio_tell_parent(cx, l);
-	0
 }
 
 /// (0x0061d660) A key: the arrows (and the keypad's) move the chosen row,

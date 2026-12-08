@@ -252,7 +252,7 @@ impl Sprite {
 	/// Slot 0x08: its pixels and its rows' runs freed, and the counts taken
 	/// back. What the original leaves in eax: the runs' pointer, 0, or what
 	/// freeing them returned.
-	pub fn release_pixels(jgl: &mut JglState, sprite: SpriteRef) -> u32 {
+	pub fn release_pixels(jgl: &mut JglState, sprite: SpriteRef) {
 		let s = live(jgl, sprite);
 		let freed = if s.pixels.take().is_some() {
 			(s.height as u32) * (s.width as u32)
@@ -266,7 +266,6 @@ impl Sprite {
 		s.flags = 0;
 		s.bytes = 0;
 		jgl.sprite_pixels -= freed;
-		0
 	}
 
 	/// Slot 0x0c's body (0x10009eb0): `from`'s metadata and pixels copied

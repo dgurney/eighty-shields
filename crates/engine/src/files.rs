@@ -492,13 +492,12 @@ pub fn string_strip_newline(text: &mut [u8]) {
 
 /// 0x00601d80 walks backwards over trailing spaces (isspace's: space, tab,
 /// LF, VT, FF and CR): 0.
-pub fn string_trim_end(text: &mut [u8]) -> u32 {
+pub fn string_trim_end(text: &mut [u8]) {
 	let mut end = cstr::len(text);
 	while end != 0 && is_space(i32::from(text[end - 1])) {
 		end -= 1;
 		text[end] = 0;
 	}
-	0
 }
 
 /// The leading white space taken off, the rest copied to the start: how

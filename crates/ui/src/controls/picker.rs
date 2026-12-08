@@ -213,9 +213,9 @@ impl Picker {
 	}
 
 	/// Its field's cursor refreshed; the refresh's result.
-	pub fn refresh_field(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
+	pub fn refresh_field(cx: &mut UiCx<'_>, picker: PickerRef) {
 		let field = base(cx, picker).field.id;
-		Form::reset_form(cx, field)
+		Form::reset_form(cx, field);
 	}
 
 	/// Its field's width, its jgl surface's (slot 0xd8), or 0 without one.
@@ -283,7 +283,7 @@ impl Picker {
 	/// field's sprites, then its current choice's name in the field (at
 	/// (4, 4) where centred, else in the field's area less the button's
 	/// width), and the field blitted.
-	pub fn draw(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
+	pub fn draw(cx: &mut UiCx<'_>, picker: PickerRef) {
 		let text = Picker::selected_text(cx, picker);
 		let chosen = Picker::chosen_id(cx, picker);
 		base_mut(cx, picker).chosen = chosen;
@@ -321,7 +321,6 @@ impl Picker {
 			}
 		}
 		Form::blit(cx, field);
-		0
 	}
 
 	/// Its reset (0x00621010): drawn, its field opened, and its button
@@ -435,7 +434,7 @@ impl Picker {
 	/// field, on the screen, its right edge at the field's, or its drop
 	/// list's form there, its list part's size, colours, border and font,
 	/// and the picker drawn. 0.
-	pub fn place(cx: &mut UiCx<'_>, picker: PickerRef, width: u32, height: u32) -> u32 {
+	pub fn place(cx: &mut UiCx<'_>, picker: PickerRef, width: u32, height: u32) {
 		let (field, popup, drop, window, flags, below, origin_x, list_font) = {
 			let p = base(cx, picker);
 			(
@@ -465,7 +464,7 @@ impl Picker {
 			let width = if own != 0 { own } else { part.width };
 			Popup::set_position(cx, popup, right - width, y);
 			Picker::draw(cx, picker);
-			return 0;
+			return;
 		}
 		Window::r#move(cx, drop, left as u32, (bottom + below) as u32);
 		dispatch::resize(cx, drop, width as i32, (height - below as u32) as i32, 0, 0);
@@ -497,7 +496,6 @@ impl Picker {
 		}
 		ListBox::refresh_list(cx, drop);
 		Picker::draw(cx, picker);
-		0
 	}
 
 	/// Its open (slot 0 of its vtable, 0x00621550): with its popup, its
@@ -549,18 +547,17 @@ impl Picker {
 
 	/// The choice of `id` (0x00621610), -1 none: the cursor of its list put
 	/// on it where its field is shown, and the picker drawn.
-	pub fn select(cx: &mut UiCx<'_>, picker: PickerRef, id: i32) -> u32 {
+	pub fn select(cx: &mut UiCx<'_>, picker: PickerRef, id: i32) {
 		if id == -1 {
-			return 0;
+			return;
 		}
 		base_mut(cx, picker).chosen = id;
 		let field = base(cx, picker).field.id;
-		let shown = Window::shown(cx, field);
-		if shown == 0 {
-			return shown;
+		if Window::shown(cx, field) == 0 {
+			return;
 		}
 		seek(cx, picker, id);
-		Picker::draw(cx, picker)
+		Picker::draw(cx, picker);
 	}
 
 	/// A choice added (0x00621c50): to its popup's choices, which are first
@@ -593,8 +590,7 @@ impl Picker {
 	/// and sprites, its button's sprites (the defaults', or a 25 by 25
 	/// button without), its button made at the field's right end and
 	/// closed, its choices placed, and its drop list's colours and border. 7
-	/// where it has no field sprite at all, the field's window's error, or
-	/// the place's result.
+	/// where it has no field sprite at all, the field's window's error, or 0.
 	#[allow(clippy::too_many_arguments)]
 	pub fn create(
 		cx: &mut UiCx<'_>,
@@ -700,7 +696,7 @@ impl Picker {
 		p.button_width = button_width;
 		p.list_height = height as i32;
 		p.window = parent;
-		let result = Picker::place(cx, picker, button_width as u32, height);
+		Picker::place(cx, picker, button_width as u32, height);
 		if base(cx, picker).flags & Picker::WITH_POPUP != 0 {
 			let popup = base(cx, picker).popup.id;
 			let choices = Popup::choices(cx, popup);
@@ -716,7 +712,7 @@ impl Picker {
 		let list = cx.ui.windows.part_mut::<ListBox>(drop);
 		list.row_color = 0x80007eed;
 		list.look |= 1;
-		result
+		0
 	}
 }
 
@@ -851,11 +847,11 @@ impl PickerField {
 			return dispatch::invoke_button(cx, id, 1);
 		}
 		let area = cx.ui.windows.part::<PickerField>(id).text_area;
-		if !rect_contains(x, y, &area) {
-			return 0;
+		if rect_contains(x, y, &area) {
+			let chosen = base(cx, picker).chosen;
+			picker_classes::show_choice_help(cx, picker, chosen);
 		}
-		let chosen = base(cx, picker).chosen;
-		picker_classes::show_choice_help(cx, picker, chosen)
+		0
 	}
 
 	/// Its pointer's move (slot 0x68, 0x00621e60): where the picker draws
@@ -963,10 +959,9 @@ pub fn picker_popup_delete(cx: &mut UiCx<'_>, popup: WindowId, free: bool) {
 
 /// The picker base's default slots after its destructor: a choice opens
 /// its entry's page of the Civilopedia.
-pub fn picker_show_civilopedia(cx: &mut UiCx<'_>, id: i32) -> u32 {
+pub fn picker_show_civilopedia(cx: &mut UiCx<'_>, id: i32) {
 	let civilopedia = cx.ui.civilopedia.id;
 	Civilopedia::show_entry(cx, civilopedia, id, 1);
-	0
 }
 
 /// And a hover plays the click.

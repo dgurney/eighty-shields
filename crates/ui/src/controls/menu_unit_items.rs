@@ -220,9 +220,8 @@ pub fn menu_units_before(gs: &GameState, first: UnitRef, second: UnitRef) -> u8 
 }
 
 /// The list's atexit destroyer: its destructor.
-pub fn menu_unit_items_destroy(cx: &mut UiCx<'_>) -> u32 {
+pub fn menu_unit_items_destroy(cx: &mut UiCx<'_>) {
 	cx.ui.menu_unit_items.destruct();
-	0
 }
 
 impl MenuUnitItems {

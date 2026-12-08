@@ -71,7 +71,7 @@ impl Form {
 impl Form {
 	/// The form's reset: its window's, its surface released, its frame
 	/// cleared and its background surface deleted.
-	pub fn reset_form(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn reset_form(cx: &mut UiCx<'_>, id: WindowId) {
 		Window::reset_window(cx, id);
 		cx.ui
 			.windows
@@ -83,7 +83,6 @@ impl Form {
 			delete_engine_surface(cx, background);
 			cx.ui.windows.part_mut::<Form>(id).background_surface = None;
 		}
-		0
 	}
 
 	/// The frame's minimum size from its corner sprites: the wider of the

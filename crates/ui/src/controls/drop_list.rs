@@ -33,7 +33,7 @@ pub fn delete_drop_list(cx: &mut UiCx<'_>, form: WindowId, free: bool) {
 
 /// The pointer's move: the list focused in its parent, then the list
 /// box's move.
-pub fn drop_list_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+pub fn drop_list_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	let parent = cx
 		.ui
 		.windows
@@ -41,7 +41,7 @@ pub fn drop_list_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -
 		.parent
 		.expect("a drop list is in its picker's parent");
 	dispatch::focus(cx, parent, Some(form));
-	list_box_mouse_move(cx, form, x, y)
+	list_box_mouse_move(cx, form, x, y);
 }
 
 /// The choice: the list closed, then the list box's choice.
@@ -54,8 +54,8 @@ pub fn drop_list_slot_64(cx: &mut UiCx<'_>, form: WindowId, delta: i32, x: i32, 
 	list_box_wheel(cx, form, delta, x as u32, y as u32);
 }
 
-pub fn drop_list_slot_78(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	list_box_mouse_down(cx, form, x, y)
+pub fn drop_list_slot_78(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
+	list_box_mouse_down(cx, form, x, y);
 }
 
 pub fn drop_list_slot_84(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {

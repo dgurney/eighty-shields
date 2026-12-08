@@ -13,11 +13,10 @@ pub fn text_first_digit(text: &[u8]) -> Option<usize> {
 }
 
 /// A newline appended to `text`'s string: 0.
-pub fn append_newline(text: &mut [u8]) -> u32 {
+pub fn append_newline(text: &mut [u8]) {
 	let end = until_nul(text).len();
 	text[end] = b'\n';
 	text[end + 1] = 0;
-	0
 }
 
 /// `$NUM<index>`'s value.
@@ -123,7 +122,7 @@ mod tests {
 		assert_eq!(text_first_digit(b"ab3c"), Some(2));
 		assert_eq!(text_first_digit(b"ab\x003"), None);
 		let mut text = *b"ab\0xx";
-		assert_eq!(append_newline(&mut text), 0);
+		append_newline(&mut text);
 		assert_eq!(&text, b"ab\n\0x");
 	}
 

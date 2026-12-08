@@ -248,9 +248,8 @@ impl<'a> EngineCalls<'a> {
 }
 
 impl TimerSink for EngineCalls<'_> {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32 {
+	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
 		self.flushes.push(graphics);
-		0
 	}
 }
 

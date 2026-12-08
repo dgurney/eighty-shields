@@ -7,9 +7,8 @@ use crate::engine::form::Form;
 use crate::state::UiCx;
 
 /// A form's slot 0x128, present: the whole form drawn again, 0.
-pub fn form_slot_present(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
+pub fn form_slot_present(cx: &mut UiCx<'_>, form: WindowId) {
 	Form::present_window(cx, form);
-	0
 }
 
 /// A screen's poll that has nothing of its own: the network's messages

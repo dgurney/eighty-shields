@@ -515,9 +515,8 @@ impl CampaignScreen {
 	/// A child list box's row chosen (its vtable's slot 0x10c, which only
 	/// list_box_chosen calls, on the box's parent): Exit's button. The
 	/// screen has no list box, so nothing calls it.
-	pub fn list_chosen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn list_chosen(cx: &mut UiCx<'_>, id: WindowId) {
 		dispatch::invoke_button(cx, id, EXIT_ID);
-		0
 	}
 }
 

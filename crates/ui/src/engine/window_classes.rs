@@ -37,7 +37,8 @@ impl Form {
 	/// `uint32_t present()`, slot 0x128 (`game::form_slot_present`): the
 	/// whole form drawn again, 0.
 	pub fn present(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		crate::game::folded_methods::form_slot_present(cx, id)
+		crate::game::folded_methods::form_slot_present(cx, id);
+		0
 	}
 	/// `uint32_t refresh()`, slot 0x124: `window_refresh`, 0.
 	pub fn refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {

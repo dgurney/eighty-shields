@@ -112,16 +112,15 @@ impl TextFieldGroupState {
 	/// The label of the group's field `index`: a copy of `text`, or (`text`
 	/// none) the old one emptied. 0; the original's 4 where the copy's
 	/// block is not had never happens.
-	pub fn set_label(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, index: u32) -> u32 {
+	pub fn set_label(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, index: u32) {
 		let slot = &mut TextFieldGroupState::of_mut(&mut cx.ui.windows, id).labels[index as usize];
 		let Some(text) = text else {
 			if let Some(label) = slot {
 				label.clear();
 			}
-			return 0;
+			return;
 		};
 		*slot = Some(civ3_base::text::cstr::view(text).to_vec());
-		0
 	}
 }
 
@@ -189,13 +188,13 @@ impl TextField {
 
 	/// Its text freed and its state the constructor's again (0x006237f0),
 	/// its timer reset and the form reset.
-	pub fn clear_field(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn clear_field(cx: &mut UiCx<'_>, id: WindowId) {
 		let f = cx.ui.windows.part_mut::<TextField>(id);
 		f.text = None;
 		f.length = 0;
 		defaults(cx, id);
 		reset_timer(cx, TimerAt::Window(id, TextField::BLINK_TIMER_AT));
-		Form::reset_form(cx, id)
+		Form::reset_form(cx, id);
 	}
 
 	/// Its making (0x006238b0) at (x, y) of `width` by `height` in
@@ -308,9 +307,9 @@ impl TextField {
 	/// the parent's last control, whose parent's list starts again at its
 	/// first and which moves the focus from the parent; nothing without a
 	/// parent.
-	pub fn focus_next(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn focus_next(cx: &mut UiCx<'_>, id: WindowId) {
 		let Some(parent) = cx.ui.windows.window(id).parent else {
-			return 0;
+			return;
 		};
 		let mut from = id;
 		if cx.ui.windows.part::<TextField>(id).flags & TextField::TAB_OUT != 0 {
@@ -324,7 +323,6 @@ impl TextField {
 			}
 		}
 		Window::advance_focus(cx, from);
-		0
 	}
 
 	/// The destructor (0x00483df0): its clear, then its timer's, its scroll

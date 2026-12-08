@@ -338,10 +338,10 @@ pub fn mp_sort_player_records(cx: &mut UiCx<'_>) {
 
 /// The static constructor of the global mp_session (in the C runtime's
 /// table of initialisers), and its destructor registered.
-pub fn mp_session_static_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn mp_session_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.mp_session.id;
 	MpSession::construct(cx, id);
-	at_exit(cx, ExitDestroyer::MpSessionStaticDestroy)
+	at_exit(cx, ExitDestroyer::MpSessionStaticDestroy);
 }
 
 /// That destructor, which exit calls.
@@ -352,19 +352,19 @@ pub fn mp_session_static_destroy(cx: &mut UiCx<'_>) {
 
 /// A static object of no constructor and an empty destructor after the
 /// screen's [what: which global], whose destructor it registers.
-pub fn mp_empty_static_initialize(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::MpEmptyStaticDestroy)
+pub fn mp_empty_static_initialize(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::MpEmptyStaticDestroy);
 }
 
 pub fn mp_empty_static_destroy() {}
 
 /// The players' records' static constructor: the 33 records constructed,
 /// and their destructor registered.
-pub fn mp_player_records_static_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn mp_player_records_static_initialize(cx: &mut UiCx<'_>) {
 	for record in cx.ui.net.mp_player_record_base.iter_mut() {
 		*record = Record::new();
 	}
-	at_exit(cx, ExitDestroyer::MpPlayerRecordsStaticDestroy)
+	at_exit(cx, ExitDestroyer::MpPlayerRecordsStaticDestroy);
 }
 
 /// The records' destructor, an empty one that the linker folded with the

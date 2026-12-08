@@ -195,9 +195,9 @@ fn remark_groups_are_added_once() {
 	with_cx(|cx| {
 		let count = cx.gs.remark_group_count;
 		let group = cx.ui.net.mp_remark_group;
-		assert_eq!(remark_group_add(cx.gs, group), 0);
+		remark_group_add(cx.gs, group);
 		assert_eq!(cx.gs.remark_group_count, count + 1);
-		assert_eq!(remark_group_add(cx.gs, group), 0);
+		remark_group_add(cx.gs, group);
 		assert_eq!(cx.gs.remark_group_count, count + 1);
 		assert_eq!(
 			cx.gs.remark_group_names[count as usize].map(|n| n.address),

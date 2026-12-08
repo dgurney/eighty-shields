@@ -169,9 +169,8 @@ impl Surface {
 		rect: Option<&Rect>,
 		colour: i32,
 		global: Option<&mut dyn PaletteHolder>,
-	) -> u32 {
+	) {
 		fill(jgl, surface, rect.copied(), colour, global_palette(global));
-		0
 	}
 
 	/// Slot 0x64: a line from (x0, y0) to (x1, y1), both ends drawn, by the
@@ -185,14 +184,13 @@ impl Surface {
 		y1: i32,
 		colour: i32,
 		global: Option<&mut dyn PaletteHolder>,
-	) -> u32 {
+	) {
 		let global = global_palette(global);
 		match live(jgl, surface).format().bits {
 			8 => line_8(jgl, surface, x0, y0, x1, y1, colour),
 			16 => line_16(jgl, surface, x0, y0, x1, y1, colour, global),
 			_ => {}
 		}
-		0
 	}
 
 	/// Slot 0x48: the 16-bit pixels of `rect`, or of the bounds where it is

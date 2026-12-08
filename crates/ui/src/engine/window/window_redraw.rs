@@ -56,13 +56,12 @@ impl Window {
 
 impl Form {
 	/// The form's rectangle, or all of its surface's clip, drawn again.
-	pub fn redraw_rect(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>) -> u32 {
+	pub fn redraw_rect(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>) {
 		let r = match rect {
 			Some(rect) => *rect,
 			None => clip(cx, id),
 		};
 		Window::redraw(cx, id, r.left, r.top, r.right - r.left, r.bottom - r.top);
-		0
 	}
 
 	/// A shown form's surface clip, moved to the screen, presented by jgl

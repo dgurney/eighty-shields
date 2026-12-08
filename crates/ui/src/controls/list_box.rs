@@ -222,7 +222,8 @@ impl ListBox {
 		let row_lines = if single & 0xff != 0 { 1 } else { lines };
 		b.part
 			.rows
-			.add_named(cx.es, text, row_id, 0, row_lines as u32)
+			.add_named(cx.es, text, row_id, 0, row_lines as u32);
+		0
 	}
 
 	/// The row whose text is `text` but for its case (0x006188c0), or -1

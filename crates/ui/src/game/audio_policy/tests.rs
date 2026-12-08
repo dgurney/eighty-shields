@@ -128,13 +128,13 @@ fn case(preferences: u32) -> String {
 	);
 	cx.gs.game.preferences = preferences;
 	let system = cx.gs.sound_system;
-	let result = super::sound_set_up(cx);
+	super::sound_set_up(cx);
 
 	let mut out = String::new();
 	let gs = &*cx.gs;
 	writeln!(
 		out,
-		"result {result} system {system} preferences {}",
+		"system {system} preferences {}",
 		hex(gs.game.preferences)
 	)
 	.unwrap();

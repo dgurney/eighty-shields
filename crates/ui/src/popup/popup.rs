@@ -238,7 +238,7 @@ impl Popup {
 
 	/// A line of the popup's text, its alignment from a leading "^" (alone
 	/// 3, before another byte 1, "^^" 2), first (`first`) or last in its
-	/// list: 1 if the list took it, 0 if not, 3 for no text.
+	/// list: 0, or 3 for no text.
 	pub fn add_text(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, first: bool) -> i32 {
 		let Some(text) = text else {
 			return 3;
@@ -262,16 +262,16 @@ impl Popup {
 		}
 		let t = &text[skip..];
 		let mut texts = std::mem::take(&mut popup(cx, id).texts);
-		let added = if first {
-			texts.add_first(cx.es, t, 0, align, 0)
+		if first {
+			texts.add_first(cx.es, t, 0, align, 0);
 		} else {
 			texts.name = Some(t.to_vec());
 			texts.unknown_20 = Word::Integer(align);
 			texts.tag = 0;
-			texts.add(cx.es, 0)
-		};
+			texts.add(cx.es, 0);
+		}
 		popup(cx, id).texts = texts;
-		i32::from(added != 0)
+		0
 	}
 
 	/// The popup's constructor: its form, its choices' arena, its buttons,

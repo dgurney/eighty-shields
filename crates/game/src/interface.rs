@@ -876,19 +876,19 @@ pub trait Interface: Network + Any {
 	// ------------------------------- the window system's pumps and dialogs
 
 	/// civ3::engine::pump_messages: every pending message dispatched.
-	fn pump_messages(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
+	fn pump_messages(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::pump_messages_idle (0x00626860).
-	fn pump_messages_idle(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
+	fn pump_messages_idle(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::pump_keyboard.
-	fn pump_keyboard(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
+	fn pump_keyboard(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::pump_mouse.
-	fn pump_mouse(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
+	fn pump_mouse(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::pump_mouse_step.
-	fn pump_mouse_step(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
+	fn pump_mouse_step(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::flush_paint_messages.
-	fn flush_paint_messages(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
+	fn flush_paint_messages(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::game_prepare_screens.
-	fn game_prepare_screens(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
+	fn game_prepare_screens(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::process_text_snippet (0x0061bca0): a text's snippets
 	/// expanded into `output`, its drop-downs given the choices of their
 	/// pickers or context menus.
@@ -911,7 +911,7 @@ pub trait Interface: Network + Any {
 	) -> i32;
 	/// civ3::game::sound_set_up: the window system's sound hooks installed,
 	/// with the sound system's kind into `system`.
-	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, system: &mut u16) -> u32;
+	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, system: &mut u16);
 	/// civ3_window::input::is_key_down: whether a key (a Win32 virtual key) is
 	/// held now, the host's events taken in first, which the window system
 	/// dispatches (a unit's step asks it of Shift).

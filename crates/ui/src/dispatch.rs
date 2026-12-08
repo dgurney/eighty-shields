@@ -2052,7 +2052,10 @@ pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		| ClassId::MpWaitingPopup
 		| ClassId::NoticePopup
 		| ClassId::TutorialPopup => GamePopup::invoke_button(cx, id, a0),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::invoke_button(cx, id, a0),
+		ClassId::RemasterSettingsDialog => {
+			RemasterSettingsDialog::invoke_button(cx, id, a0);
+			0
+		}
 		ClassId::ReplayScreen => ReplayScreen::invoke_button(cx, id, a0),
 		ClassId::ScenarioScreen => ScenarioScreen::invoke_button(cx, id, a0),
 		ClassId::ScrollBar => ScrollBar::invoke_button(cx, id, a0),
@@ -3097,7 +3100,10 @@ pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 
 		ClassId::TradeAdvisor => TradeAdvisor::left_button_up(cx, id, a0, a1),
 		ClassId::AdvisorsForm => AdvisorsForm::left_button_up(cx, id, a0, a1),
 		ClassId::AerialView => AerialView::left_button_up(cx, id, a0, a1),
-		ClassId::AudioPreferences => AudioPreferences::left_button_up(cx, id, a0, a1),
+		ClassId::AudioPreferences => {
+			AudioPreferences::left_button_up(cx, id, a0, a1);
+			0
+		}
 		ClassId::CampaignScreen => CampaignScreen::left_button_up(id, a0, a1),
 		ClassId::ChoiceGrid => ChoiceGrid::left_button_up(cx, id, a0, a1),
 		ClassId::CityForm => CityForm::left_button_up(cx, id, a0, a1),
@@ -3191,7 +3197,10 @@ pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u3
 		| ClassId::WorldSetup => Window::left_button_down(),
 		ClassId::DomesticAdvisor => DomesticAdvisor::left_button_down(cx, id, a0, a1),
 		ClassId::AerialView => AerialView::left_button_down(),
-		ClassId::AudioPreferences => AudioPreferences::left_button_down(cx, id, a0, a1),
+		ClassId::AudioPreferences => {
+			AudioPreferences::left_button_down(cx, id, a0, a1);
+			0
+		}
 		ClassId::CheckBox => CheckBox::left_button_down(cx, id, a0, a1),
 		ClassId::ChoiceGrid => ChoiceGrid::left_button_down(cx, id, a0, a1),
 		ClassId::ContextMenu | ClassId::RightClickMenu => {
@@ -3221,7 +3230,10 @@ pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u3
 		| ClassId::PickerPopup => Popup::left_button_down(cx, id, a0, a1),
 		ClassId::RadioList => RadioList::left_button_down(cx, id, a0, a1),
 		ClassId::RankView => RankView::left_button_down(cx, id, a0, a1),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::left_button_down(cx, id, a0, a1),
+		ClassId::RemasterSettingsDialog => {
+			RemasterSettingsDialog::left_button_down(cx, id, a0, a1);
+			0
+		}
 		ClassId::ScrollBar => ScrollBar::left_button_down(cx, id, a0, a1),
 		ClassId::Spaceship => Spaceship::left_button_down(cx, id, a0, a1),
 		ClassId::TextField => TextField::left_button_down(cx, id, a0, a1),
@@ -4550,7 +4562,10 @@ pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		ClassId::Control
 		| ClassId::Button
 		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::close(cx, id),
+		| ClassId::CommandButton => {
+			Control::close(cx, id);
+			0
+		}
 		ClassId::EspionageState => EspionageState::close(cx, id),
 		ClassId::FileWindow => FileWindow::close(cx, id),
 		ClassId::PopupChoices => PopupChoices::close(cx, id),
@@ -5469,7 +5484,10 @@ pub fn reset(cx: &mut UiCx<'_>, id: WindowId) {
 /// `uint32_t resize(int32_t, int32_t, uint32_t, uint32_t)` (slot 0xc).
 pub fn resize(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32, a3: u32) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::resize(cx, id, a0, a1, a2),
+		ClassId::Window => {
+			Window::resize(cx, id, a0, a1, a2);
+			0
+		}
 		ClassId::Form
 		| ClassId::Advisor
 		| ClassId::CultureAdvisor

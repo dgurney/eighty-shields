@@ -52,23 +52,17 @@ pub fn peer_initialize(cx: &mut UiCx<'_>) -> u32 {
 }
 
 /// (peerConnect) The connect kept for the next think, which fails it; 0.
-pub fn peer_connect(
-	cx: &mut UiCx<'_>,
-	peer: u32,
-	callback: Option<ConnectCallback>,
-	param: u32,
-) -> u32 {
+pub fn peer_connect(cx: &mut UiCx<'_>, peer: u32, callback: Option<ConnectCallback>, param: u32) {
 	cx.ui.net.gamespy_pending = PendingConnect {
 		peer,
 		callback,
 		param,
 	};
-	0
 }
 
 /// (peerThink) The pending connect of the peer answered as failed, taken
 /// out first; 0.
-pub fn peer_think(cx: &mut UiCx<'_>, peer: u32) -> u32 {
+pub fn peer_think(cx: &mut UiCx<'_>, peer: u32) {
 	let pending = cx.ui.net.gamespy_pending;
 	if let Some(callback) = pending.callback
 		&& pending.peer == peer
@@ -76,11 +70,9 @@ pub fn peer_think(cx: &mut UiCx<'_>, peer: u32) -> u32 {
 		cx.ui.net.gamespy_pending = PendingConnect::default();
 		callback.call(cx, 0);
 	}
-	0
 }
 
 /// (peerShutdown) No connect pending; 0.
-pub fn peer_shutdown(cx: &mut UiCx<'_>) -> u32 {
+pub fn peer_shutdown(cx: &mut UiCx<'_>) {
 	cx.ui.net.gamespy_pending = PendingConnect::default();
-	0
 }

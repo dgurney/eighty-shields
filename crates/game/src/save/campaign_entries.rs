@@ -194,7 +194,7 @@ impl CampaignEntry {
 	}
 
 	/// Cleared: its names empty, its fields 0, its version 1.
-	pub fn clear(&mut self) -> u32 {
+	pub fn clear(&mut self) {
 		self.name.data_mut().fill(0);
 		self.civilization_name.data_mut().fill(0);
 		self.difficulty_name.data_mut().fill(0);
@@ -206,7 +206,6 @@ impl CampaignEntry {
 		self.victory = 0;
 		self.race = 0;
 		self.version = 1;
-		0
 	}
 
 	/// Its copy assignment.
@@ -344,11 +343,10 @@ impl CampaignEntries {
 
 impl CampaignRecord {
 	/// The record cleared: its entries reset, its dwords 0.
-	pub fn clear(&mut self) -> u32 {
+	pub fn clear(&mut self) {
 		self.entries.reset();
 		self.unknown_1c = 0;
 		self.count = 0;
-		0
 	}
 
 	/// Its two dwords' blocks' records, then its entries' in use, through

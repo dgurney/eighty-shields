@@ -92,13 +92,12 @@ fn test_file_icon_fallback(h: &mut Harness) {
 	// passes the screen format's zero to JGL (0x005f8c1d).
 	let es = &mut *h.es;
 	let mut icon = Sprite::new();
-	let status = icon.create_screen(es, 16, 16);
+	icon.create_screen(es, 16, 16);
 	let drawable = drawing_sprite(&icon);
 	let format = *screen_pixel_format(es);
 	let r = drawable.map(|d| {
 		let d = &es.jgl_state.sprites[d];
 		Record::new()
-			.add("status", status)
 			.add("outer_width", icon.width)
 			.add("outer_height", icon.height)
 			.add("width", d.width())
@@ -656,7 +655,9 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	es.flcs[flc].data = Some(FlcData::Copy(line.clone()));
 	// The original animation dispatcher (0x00601690) calls the
 	// FLI delta entry at 0x00601705 for this line packet.
-	let delta = drawable.map(|_| Flc::chunk(es, flc, ByteAt(0), &mut player, None));
+	if drawable.is_some() {
+		Flc::chunk(es, flc, ByteAt(0), &mut player, None);
+	}
 	let fli = drawable.map(|_| indices(es));
 
 	// A black chunk has only its header. The original BLACK handler
@@ -664,20 +665,18 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	line[..4].copy_from_slice(&FlcChunk::DATA.to_le_bytes());
 	line[4..6].copy_from_slice(&FlcChunk::BLACK.to_le_bytes());
 	es.flcs[flc].data = Some(FlcData::Copy(line));
-	let black = drawable.map(|_| Flc::chunk(es, flc, ByteAt(0), &mut player, None));
+	if drawable.is_some() {
+		Flc::chunk(es, flc, ByteAt(0), &mut player, None);
+	}
 	let cleared = drawable.map(|_| indices(es));
 	es.flcs[flc].player = player;
 	Flc::destruct(es, flc);
 	es.flcs.remove(flc);
 	h.require(made == 0, "The animation has an indexed sprite");
 	h.require(drawable.is_some(), "The four-pixel rows are contiguous");
-	let r = Record::new()
-		.add("status", delta.unwrap())
-		.add("pixels", fli.unwrap());
+	let r = Record::new().add("pixels", fli.unwrap());
 	h.check("fli_delta_keeps_frame", r);
-	let r = Record::new()
-		.add("status", black.unwrap())
-		.add("pixels", cleared.unwrap());
+	let r = Record::new().add("pixels", cleared.unwrap());
 	h.check_in("flc_black", "0x00601b10", "black_chunk_clears_frame", r);
 }
 

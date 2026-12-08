@@ -1,5 +1,5 @@
 case 0xc
-result 0 system 0 preferences 0xc
+system 0 preferences 0xc
 popup hook unit_sound_event shown bfb036685310ec4c
 after_key debug_trace ok_click ok_click_sound_play button_hover button_hover_sound_play
 channel 0 enabled 1 paused 0 volume 127 count 2
@@ -23,7 +23,7 @@ credits volume 127 pan 0 loop 1 delay 0 fade 1000 channel 0 inner 1 flags 0x6 fi
 interface sounds 63 with an inner sound, digest 5a074e52ca974c59
 hooks 0 0 0 0 events
 case 0x0
-result 0 system 0 preferences 0
+system 0 preferences 0
 popup hook unit_sound_event shown bfb036685310ec4c
 after_key debug_trace ok_click ok_click_sound_play button_hover button_hover_sound_play
 channel 0 enabled 0 paused 0 volume 127 count 2
@@ -47,7 +47,7 @@ credits volume 127 pan 0 loop 1 delay 0 fade 1000 channel 0 inner 1 flags 0x6 fi
 interface sounds 0 with an inner sound, digest 6fa94d64fca3c013
 hooks 0 0 0 0 events
 case 0x4
-result 0 system 0 preferences 0x4
+system 0 preferences 0x4
 popup hook unit_sound_event shown bfb036685310ec4c
 after_key debug_trace ok_click ok_click_sound_play button_hover button_hover_sound_play
 channel 0 enabled 0 paused 0 volume 127 count 2

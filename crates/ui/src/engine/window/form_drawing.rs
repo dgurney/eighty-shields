@@ -221,9 +221,9 @@ impl Form {
 	/// with its title through the background hook and slot 0x168, each given
 	/// to slot 0x11c; any other draws the window's frame
 	/// (`Window::draw_frame_surfaces`).
-	pub fn draw_frame_parts(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> u32 {
+	pub fn draw_frame_parts(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 		if cx.ui.windows.window(id).style & Window::CHILD == 0 {
-			return 0;
+			return;
 		}
 		lock_screen(cx);
 		let (w, form) = (cx.ui.windows.window(id), cx.ui.windows.part::<Form>(id));
@@ -248,7 +248,7 @@ impl Form {
 		let bottom = frame_bottom(w);
 		if w.flags & 0x10000000 == 0 {
 			Window::draw_frame_surfaces(cx, id, which);
-			return 0;
+			return;
 		}
 		let sw = |cx: &UiCx<'_>, art: SpriteRef| cx.es.sprites[art].width;
 		let sh = |cx: &UiCx<'_>, art: SpriteRef| cx.es.sprites[art].height;
@@ -371,6 +371,5 @@ impl Form {
 			}
 			dispatch::present_frame_part(cx, id);
 		}
-		0
 	}
 }

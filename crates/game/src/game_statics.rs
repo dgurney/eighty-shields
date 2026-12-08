@@ -92,9 +92,8 @@ pub enum Destroyer {
 }
 
 /// atexit(destroy): its 0.
-pub fn at_exit(gs: &mut GameState, destroy: Destroyer) -> u32 {
+pub fn at_exit(gs: &mut GameState, destroy: Destroyer) {
 	gs.exit_destroyers.push(destroy);
-	0
 }
 
 /// The exit's walk of the game's destroyers, last given first. The input
@@ -183,7 +182,7 @@ pub enum RemarkOutput {
 }
 
 impl RemarkOutput {
-	pub fn call(self, text: &[u8]) -> u32 {
+	pub fn call(self, text: &[u8]) {
 		match self {
 			RemarkOutput::RemarkOutputDebugString => remark_output_debug_string(text),
 		}
@@ -431,17 +430,16 @@ pub fn command_line() -> Vec<u8> {
 }
 
 /// The remarks' output (0x0072d6b8's function): the text to the debugger.
-pub fn remark_output_debug_string(text: &[u8]) -> u32 {
+pub fn remark_output_debug_string(text: &[u8]) {
 	civ3_core::process::debug_output(text);
-	0
 }
 
 /// The bad-group notice (0x0058a820): the original's formatting and the same
 /// callback as the group's lines.
-fn output_remark(gs: &GameState, format: &[u8], args: &[Arg<'_>]) -> u32 {
+fn output_remark(gs: &GameState, format: &[u8], args: &[Arg<'_>]) {
 	let mut buffer = [0u8; 0x400];
 	vsnprintf(&mut buffer, 0x3fc, format, &mut Arguments::new(args));
-	gs.remark_output.call(until_nul(&buffer))
+	gs.remark_output.call(until_nul(&buffer));
 }
 
 /// /R<0-3> changes all groups, /R<0-3>:<group> changes the matching groups
@@ -589,44 +587,44 @@ pub fn save_guid_initialize(gs: &mut GameState) {
 }
 
 // The game's lists by id, empty, each with its destructor.
-pub fn city_list_initialize(gs: &mut GameState) -> u32 {
+pub fn city_list_initialize(gs: &mut GameState) {
 	gs.city_list = CityIdList::new();
-	at_exit(gs, Destroyer::CityListDestroy)
+	at_exit(gs, Destroyer::CityListDestroy);
 }
 
-pub fn colony_list_initialize(gs: &mut GameState) -> u32 {
+pub fn colony_list_initialize(gs: &mut GameState) {
 	gs.colony_list = ColonyIdList::new();
-	at_exit(gs, Destroyer::ColonyListDestroy)
+	at_exit(gs, Destroyer::ColonyListDestroy);
 }
 
-pub fn airbase_list_initialize(gs: &mut GameState) -> u32 {
+pub fn airbase_list_initialize(gs: &mut GameState) {
 	gs.airbase_list = AirbaseIdList::new();
-	at_exit(gs, Destroyer::AirbaseListDestroy)
+	at_exit(gs, Destroyer::AirbaseListDestroy);
 }
 
-pub fn radar_tower_list_initialize(gs: &mut GameState) -> u32 {
+pub fn radar_tower_list_initialize(gs: &mut GameState) {
 	gs.radar_tower_list = RadarTowerIdList::new();
-	at_exit(gs, Destroyer::RadarTowerListDestroy)
+	at_exit(gs, Destroyer::RadarTowerListDestroy);
 }
 
-pub fn outpost_list_initialize(gs: &mut GameState) -> u32 {
+pub fn outpost_list_initialize(gs: &mut GameState) {
 	gs.outpost_list = OutpostIdList::new();
-	at_exit(gs, Destroyer::OutpostListDestroy)
+	at_exit(gs, Destroyer::OutpostListDestroy);
 }
 
-pub fn victory_location_list_initialize(gs: &mut GameState) -> u32 {
+pub fn victory_location_list_initialize(gs: &mut GameState) {
 	gs.victory_location_list = VictoryLocationIdList::new();
-	at_exit(gs, Destroyer::VictoryLocationListDestroy)
+	at_exit(gs, Destroyer::VictoryLocationListDestroy);
 }
 
-pub fn unit_list_initialize(gs: &mut GameState) -> u32 {
+pub fn unit_list_initialize(gs: &mut GameState) {
 	gs.unit_list = UnitList::new();
-	at_exit(gs, Destroyer::UnitListDestroy)
+	at_exit(gs, Destroyer::UnitListDestroy);
 }
 
-pub fn deferred_deletions_initialize(gs: &mut GameState) -> u32 {
+pub fn deferred_deletions_initialize(gs: &mut GameState) {
 	gs.deferred_deletions = DeferredDeletions::new();
-	at_exit(gs, Destroyer::DeferredDeletionsDestroy)
+	at_exit(gs, Destroyer::DeferredDeletionsDestroy);
 }
 
 /// The deferred deletions' destructor at the exit, guarded by a bit of its
@@ -641,54 +639,54 @@ pub fn deferred_deletions_destroy(gs: &mut GameState) {
 }
 
 /// The tiles' chains of units: a list by id too.
-pub fn tile_units_initialize(gs: &mut GameState) -> u32 {
+pub fn tile_units_initialize(gs: &mut GameState) {
 	gs.tile_units = TileUnits::new();
-	at_exit(gs, Destroyer::TileUnitsDestroy)
+	at_exit(gs, Destroyer::TileUnitsDestroy);
 }
 
 /// A global whose destructor is empty, which atexit is given all the same.
-pub fn trivial_static_initialize(gs: &mut GameState) -> u32 {
-	at_exit(gs, Destroyer::TrivialStaticDestroy)
+pub fn trivial_static_initialize(gs: &mut GameState) {
+	at_exit(gs, Destroyer::TrivialStaticDestroy);
 }
 
 pub fn trivial_static_destroy() {}
 
 // The path finder's and the trade network's constructors, inlined, and
 // their destructors.
-pub fn path_finder_initialize(gs: &mut GameState) -> u32 {
+pub fn path_finder_initialize(gs: &mut GameState) {
 	gs.path_finder = PathFinder::new();
-	at_exit(gs, Destroyer::PathFinderDestroy)
+	at_exit(gs, Destroyer::PathFinderDestroy);
 }
 
 /// The path finder's destructor, which holds nothing to release.
 pub fn path_finder_destroy() {}
 
-pub fn trade_net_initialize(gs: &mut GameState) -> u32 {
+pub fn trade_net_initialize(gs: &mut GameState) {
 	gs.trade_net = TradeNet::new();
-	at_exit(gs, Destroyer::TradeNetDestroy)
+	at_exit(gs, Destroyer::TradeNetDestroy);
 }
 
 /// The stealth attack's candidates (unit_choose_stealth_target), an empty
 /// vector.
-pub fn stealth_target_candidates_initialize(gs: &mut GameState) -> u32 {
+pub fn stealth_target_candidates_initialize(gs: &mut GameState) {
 	gs.stealth_target_candidates = Vec::new();
-	at_exit(gs, Destroyer::StealthTargetCandidatesDestroy)
+	at_exit(gs, Destroyer::StealthTargetCandidatesDestroy);
 }
 
 // The arrays of objects, each element constructed in order, as the C
 // runtime's array iterator does.
-pub fn players_initialize(gs: &mut GameState) -> u32 {
+pub fn players_initialize(gs: &mut GameState) {
 	for i in 0..Player::COUNT as i32 {
 		gs.players[i as usize] = Player::new(i);
 	}
-	at_exit(gs, Destroyer::PlayersDestroy)
+	at_exit(gs, Destroyer::PlayersDestroy);
 }
 
-pub fn palaces_initialize(gs: &mut GameState) -> u32 {
+pub fn palaces_initialize(gs: &mut GameState) {
 	for i in 0..Palace::COUNT as i32 {
 		gs.palaces[i as usize] = Palace::new(i);
 	}
-	at_exit(gs, Destroyer::PalacesDestroy)
+	at_exit(gs, Destroyer::PalacesDestroy);
 }
 
 /// That destructor, which exit calls: each palace's (its DataIO's), from the
@@ -700,67 +698,67 @@ pub fn palaces_destroy(gs: &mut GameState) {
 }
 
 // The objects constructed by their classes' constructors.
-pub fn unit_art_initialize(cx: &mut Cx<'_>) -> u32 {
+pub fn unit_art_initialize(cx: &mut Cx<'_>) {
 	cx.es.unit_art = UnitArt::new(cx.es);
-	at_exit(cx.gs, Destroyer::UnitArtDestroy)
+	at_exit(cx.gs, Destroyer::UnitArtDestroy);
 }
 
-pub fn input_timer_initialize(gs: &mut GameState) -> u32 {
+pub fn input_timer_initialize(gs: &mut GameState) {
 	gs.input_timer = EngineTimer::new();
-	at_exit(gs, Destroyer::InputTimerDestroy)
+	at_exit(gs, Destroyer::InputTimerDestroy);
 }
 
-pub fn lava_initialize(gs: &mut GameState) -> u32 {
+pub fn lava_initialize(gs: &mut GameState) {
 	gs.lava = Vec::new();
-	at_exit(gs, Destroyer::LavaDestroy)
+	at_exit(gs, Destroyer::LavaDestroy);
 }
 
-pub fn game_initialize(gs: &mut GameState) -> u32 {
+pub fn game_initialize(gs: &mut GameState) {
 	gs.game = Game::new(gs);
-	at_exit(gs, Destroyer::GameDestroy)
+	at_exit(gs, Destroyer::GameDestroy);
 }
 
-pub fn opengl_renderer_initialize(cx: &mut Cx<'_>) -> u32 {
+pub fn opengl_renderer_initialize(cx: &mut Cx<'_>) {
 	cx.es.opengl_renderer = LineRenderer::new();
-	at_exit(cx.gs, Destroyer::OpenglRendererDestroy)
+	at_exit(cx.gs, Destroyer::OpenglRendererDestroy);
 }
 
-pub fn history_initialize(gs: &mut GameState) -> u32 {
+pub fn history_initialize(gs: &mut GameState) {
 	gs.history = History::new();
-	at_exit(gs, Destroyer::HistoryDestroy)
+	at_exit(gs, Destroyer::HistoryDestroy);
 }
 
-pub fn static_palette_initialize(cx: &mut Cx<'_>) -> u32 {
+pub fn static_palette_initialize(cx: &mut Cx<'_>) {
 	let palette = cx.es.static_palette;
 	cx.es.palettes[palette] = Palette::new();
-	at_exit(cx.gs, Destroyer::StaticPaletteDestroy)
+	at_exit(cx.gs, Destroyer::StaticPaletteDestroy);
 }
 
-pub fn replay_city_tiles_initialize(gs: &mut GameState) -> u32 {
+pub fn replay_city_tiles_initialize(gs: &mut GameState) {
 	gs.replay_city_tiles = Vec::new();
-	at_exit(gs, Destroyer::ReplayCityTilesDestroy)
+	at_exit(gs, Destroyer::ReplayCityTilesDestroy);
 }
 
-pub fn flak_units_initialize(gs: &mut GameState) -> u32 {
+pub fn flak_units_initialize(gs: &mut GameState) {
 	crate::unit::unit_life::flak_units_clear(gs);
-	at_exit(gs, Destroyer::FlakUnitsDestroy)
+	at_exit(gs, Destroyer::FlakUnitsDestroy);
 }
 
 /// The dummy tile constructed in its place in the tiles' arena.
-pub fn dummy_tile_initialize(gs: &mut GameState) -> u32 {
+pub fn dummy_tile_initialize(gs: &mut GameState) {
 	let tile = gs.dummy_tile;
 	Tile::construct(gs, tile);
-	at_exit(gs, Destroyer::DummyTileDestroy)
+	at_exit(gs, Destroyer::DummyTileDestroy);
 }
 
-pub fn campaign_record_initialize(cx: &mut Cx<'_>) -> u32 {
+pub fn campaign_record_initialize(cx: &mut Cx<'_>) {
 	CampaignRecord::construct(cx);
-	at_exit(cx.gs, Destroyer::CampaignRecordDestroy)
+	at_exit(cx.gs, Destroyer::CampaignRecordDestroy);
 }
 
-pub fn replay_initialize(gs: &mut GameState) -> u32 {
+pub fn replay_initialize(gs: &mut GameState) {
 	Replay::construct(gs);
-	at_exit(gs, Destroyer::ReplayDestroy)
+	at_exit(gs, Destroyer::ReplayDestroy);
 }
 
 // Their destroyers, each its class's destructor on its global.
@@ -771,9 +769,8 @@ pub fn input_timer_destroy(gs: &mut GameState, es: &mut EngineState, sink: &mut 
 }
 
 /// The vector's storage freed. 0.
-pub fn lava_destroy(gs: &mut GameState) -> u32 {
+pub fn lava_destroy(gs: &mut GameState) {
 	gs.lava = Vec::new();
-	0
 }
 
 /// The record's destructor: its entries', then its DataIO's.
@@ -792,9 +789,8 @@ pub fn static_palette_destroy(cx: &mut Cx<'_>) {
 }
 
 /// The vector's storage freed. 0.
-pub fn replay_city_tiles_destroy(gs: &mut GameState) -> u32 {
+pub fn replay_city_tiles_destroy(gs: &mut GameState) {
 	gs.replay_city_tiles = Vec::new();
-	0
 }
 
 pub fn replay_destroy(gs: &mut GameState) {

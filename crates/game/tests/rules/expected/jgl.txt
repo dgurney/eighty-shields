@@ -1,7 +1,7 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
-jgl flc_delta_fli 0x005f9870 fli_delta_keeps_frame | status=0 pixels=0102030405060708
-jgl flc_black 0x00601b10 black_chunk_clears_frame | status=0 pixels=0000000000000000
+jgl flc_delta_fli 0x005f9870 fli_delta_keeps_frame | pixels=0102030405060708
+jgl flc_black 0x00601b10 black_chunk_clears_frame | pixels=0000000000000000
 jgl font_object_create 0x1003c270 default_font | line=19 baseline=13 internal=2 ascent=15 descent=3
 jgl jgl_surface_fill_all_8 0x10006440 whole_surface | pixels=02020202020202/02020202020202/02020202020202/02020202020202/02020202020202
 jgl jgl_surface_fill_all_8 0x10006440 clipped_fill | pixels=02020202020202/02040404040402/02040404040402/02040404040402/02020202020202
@@ -26,7 +26,7 @@ jgl sprite_blit_keyed_8_to_16 0x1000d120 solid_colour | status=0 grey=16912 fe=4
 jgl sprite_blit_translucent_555_8 0x10015f90 half_opacity | status=0 grey=10770 fe=2841 ff=4660 dark=6542
 jgl sprite_blit_masked 0x10009b20 mask_rounding | status=0 grey=7399 fe=0 ff=0 dark=7399
 jgl screen_pixel_format 0x0062f2d0 icon_format | format=0
-jgl sprite_create_screen 0x005f8be0 blank_file_icon | status=0 outer_width=16 outer_height=16 width=0 height=0 pitch=0
+jgl sprite_create_screen 0x005f8be0 blank_file_icon | outer_width=16 outer_height=16 width=0 height=0 pitch=0
 jgl sprite_object_copy 0x10009eb0 replace_image | returned_self=true distinct_pixels=true width=4 height=2 pitch=4 bytes=8 first=1 last=8
 jgl sprite_blit_direct_8_to_8 0x10036210 preserve_fe | status=0 pixels=03030303030303/0301fe03040303/030503fe080303/03030303030303/03030303030303
 jgl sprite_blit_direct_8_to_8 0x10036210 clip_left | status=0 pixels=03030303030303/fe030403030303/03fe0803030303/03030303030303/03030303030303

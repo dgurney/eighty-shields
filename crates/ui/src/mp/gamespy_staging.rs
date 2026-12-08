@@ -141,10 +141,10 @@ impl GamespyStaging {
 
 /// The static constructor (0x00496720) of the global: the constructor, and
 /// atexit given its destructor (0x00496b70), whose result it returns.
-pub fn gamespy_staging_static_initialize(cx: &mut UiCx<'_>) -> i32 {
+pub fn gamespy_staging_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.gamespy_staging.id;
 	GamespyStaging::construct(cx, id);
-	at_exit(cx, ExitDestroyer::GamespyStagingStaticDestroy) as i32
+	at_exit(cx, ExitDestroyer::GamespyStagingStaticDestroy);
 }
 
 pub fn gamespy_staging_static_destroy(cx: &mut UiCx<'_>) {

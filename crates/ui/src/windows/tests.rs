@@ -160,7 +160,7 @@ fn note(what: String) {
 
 /// The outer window's poll: a nested modal loop on the inner window, whose
 /// poll writes the outer window's data, read again once it returns.
-fn outer_poll(cx: &mut UiCx<'_>) -> u32 {
+fn outer_poll(cx: &mut UiCx<'_>) {
 	let outer = cx.ui.ui_defaults.modal_window.unwrap();
 	let inner = INNER.lock().unwrap().unwrap();
 	note(format!(
@@ -174,10 +174,9 @@ fn outer_poll(cx: &mut UiCx<'_>) -> u32 {
 		cx.ui.windows.window(outer).unknown_268
 	));
 	assert_eq!(cx.ui.ui_defaults.modal_window, Some(outer));
-	0
 }
 
-fn inner_poll(cx: &mut UiCx<'_>) -> u32 {
+fn inner_poll(cx: &mut UiCx<'_>) {
 	note(format!(
 		"inner poll, depth {}",
 		cx.ui.ui_defaults.modal_count
@@ -185,7 +184,6 @@ fn inner_poll(cx: &mut UiCx<'_>) -> u32 {
 	// The window below on the stack, whose loop is on the stack too.
 	let outer = cx.ui.modal_windows[0].unwrap();
 	cx.ui.windows.window_mut(outer).unknown_268 = 42;
-	0
 }
 
 #[test]

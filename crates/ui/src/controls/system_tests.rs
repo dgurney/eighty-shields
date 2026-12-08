@@ -186,7 +186,7 @@ fn menu(cx: &UiCx<'_>, id: WindowId) -> String {
 
 /// The menu's poll: its geometry and pixels as it runs, Down twice, then
 /// its mnemonic X, which ends it.
-fn menu_poll(cx: &mut UiCx<'_>) -> u32 {
+fn menu_poll(cx: &mut UiCx<'_>) {
 	let id = MENU.lock().unwrap().unwrap();
 	say(format!("menu running: {}", window(cx, id)));
 	say(format!("menu shown: {}", digest(cx, id)));
@@ -203,7 +203,6 @@ fn menu_poll(cx: &mut UiCx<'_>) -> u32 {
 		"x {r}: chosen {}",
 		cx.ui.windows.part::<ContextMenu>(id).chosen
 	));
-	0
 }
 
 #[test]
@@ -324,9 +323,9 @@ fn controls_match_expected() {
 	}
 
 	// The push button closed and freed.
-	let r = Control::close(cx, b);
+	Control::close(cx, b);
 	say(format!(
-		"button closed {r}: {} parent controls {}",
+		"button closed: {} parent controls {}",
 		window(cx, b),
 		cx.ui.windows.window(parent).controls.count
 	));

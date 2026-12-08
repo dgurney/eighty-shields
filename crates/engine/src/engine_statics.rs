@@ -15,9 +15,9 @@ mod source_literals {
 /// The scratch surface that the deferred sprites' drawing loads their PCX
 /// into (0x00caa848): its static constructor, the exit callback it
 /// registers and that callback, which destroys it once.
-pub fn sprite_temporary_initialize(es: &mut EngineState) -> u32 {
+pub fn sprite_temporary_initialize(es: &mut EngineState) {
 	sprite_temporary_construct(es);
-	sprite_temporary_register(es)
+	sprite_temporary_register(es);
 }
 
 /// The scratch surface (`EngineState::sprite_temporary_surface`)
@@ -27,8 +27,8 @@ pub fn sprite_temporary_construct(es: &mut EngineState) {
 	*es.sprite_temporary_surface = surface;
 }
 
-pub fn sprite_temporary_register(es: &mut EngineState) -> u32 {
-	es.on_exit(sprite_temporary_destroy)
+pub fn sprite_temporary_register(es: &mut EngineState) {
+	es.on_exit(sprite_temporary_destroy);
 }
 
 pub fn sprite_temporary_destroy(es: &mut EngineState) {

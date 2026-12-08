@@ -182,6 +182,4 @@ pub fn choice_grid_refresh(cx: &mut UiCx<'_>, grid: WindowId) -> u32 {
 }
 
 /// A slot that takes no notice of its two words: 0.
-pub fn engine_noop_2(_self: Word) -> u32 {
-	0
-}
+pub fn engine_noop_2(_self: Word) {}

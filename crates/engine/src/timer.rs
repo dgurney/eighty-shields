@@ -226,10 +226,9 @@ impl EngineTimer {
 		first_argument: Word,
 		interval: u32,
 		resolution: u32,
-	) -> u32 {
+	) {
 		self.reset(graphics, sink);
 		self.configure_callback_fields(callback, first_argument, interval, resolution);
-		0
 	}
 
 	/// What `configure_callback` does after its reset.
@@ -259,7 +258,7 @@ impl EngineTimer {
 		second_argument: Word,
 		interval: u32,
 		resolution: u32,
-	) -> u32 {
+	) {
 		self.reset(graphics, sink);
 		self.configure_method_fields(
 			method,
@@ -268,7 +267,6 @@ impl EngineTimer {
 			interval,
 			resolution,
 		);
-		0
 	}
 
 	/// What `configure_method` does after its reset.
@@ -374,7 +372,7 @@ impl EngineTimer {
 	/// Stopped: its platform timer cancelled (a queued one only where the
 	/// graphics object, `graphics`, is there), and unless it runs once, the
 	/// ticks already posted handled (`timer_flush_messages`) through `sink`.
-	pub fn stop(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) -> u32 {
+	pub fn stop(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) {
 		let (flags, id) = (self.flags, self.id);
 		if id != 0 {
 			if self.interval < 50 {
@@ -387,15 +385,13 @@ impl EngineTimer {
 		if flags & 1 == 0 {
 			sink.flush_timer_messages(graphics);
 		}
-		0
 	}
 
 	/// The timer stopped and cleared (0x006207b0), which its destructor and
 	/// its set-ups run first.
-	pub fn reset(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) -> u32 {
+	pub fn reset(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) {
 		self.stop(graphics, sink);
 		self.clear();
-		0
 	}
 
 	/// What `reset` does after its stop: the timer cleared.
@@ -457,23 +453,20 @@ fn post_tick(posted: &Posted, tick_object: usize) {
 /// A queued tick of `timer`, whose identity is `tick_object` (the queued
 /// timer's callback's user): its tick posted to the window, once until it
 /// is handled.
-pub fn timer_message_tick(timer: &mut EngineTimer, tick_object: usize) -> u32 {
+pub fn timer_message_tick(timer: &mut EngineTimer, tick_object: usize) {
 	post_tick(&timer.posted, tick_object);
-	0
 }
 
 /// A threaded tick of `timer`: its tick posted (the original's direct
 /// callback, which would answer in its place, is never set).
-pub fn timer_callback_tick(timer: Option<&ThreadedTick>) -> u32 {
+pub fn timer_callback_tick(timer: Option<&ThreadedTick>) {
 	if let Some(timer) = timer {
 		post_tick(&timer.posted, timer.tick_object);
 	}
-	0
 }
 
-pub fn timer_system_init(es: &mut EngineState) -> u32 {
+pub fn timer_system_init(es: &mut EngineState) {
 	es.timer_system_users += 1;
-	0
 }
 
 pub fn timer_system_shutdown(es: &mut EngineState) -> u32 {
@@ -495,7 +488,7 @@ pub fn timer_system_shutdown(es: &mut EngineState) -> u32 {
 /// does (its event sink's `reset_timer` and `set_timer`).
 pub trait TimerSink {
 	/// `timer_flush_messages` with the graphics object `graphics`.
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32;
+	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>);
 }
 
 /// The event sink of the static objects' constructors and exit destructors
@@ -515,8 +508,8 @@ impl civ3_window::Game for NoSink {
 }
 
 impl TimerSink for NoSink {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32 {
-		timer_flush_messages(graphics, self)
+	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+		timer_flush_messages(graphics, self);
 	}
 }
 
@@ -526,8 +519,8 @@ impl TimerSink for NoSink {
 pub struct Statics<'a>(pub &'a mut EngineState);
 
 impl TimerSink for Statics<'_> {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32 {
-		timer_flush_messages(graphics, &mut NoSink)
+	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+		timer_flush_messages(graphics, &mut NoSink);
 	}
 }
 
@@ -565,12 +558,8 @@ impl EventSink for NoSink {
 	fn release_surface(&mut self, _surface: civ3_jgl::surface::EngineSurfaceId) -> u32 {
 		unreachable!("no graphics object releases a surface through the static objects' sink")
 	}
-	fn size(&mut self, _width: u32, _height: u32) -> u32 {
-		0
-	}
-	fn paint(&mut self, _area: &mut civ3_jgl::rect::Rect) -> u32 {
-		0
-	}
+	fn size(&mut self, _width: u32, _height: u32) {}
+	fn paint(&mut self, _area: &mut civ3_jgl::rect::Rect) {}
 	fn hit_test(&mut self, _x: i32, _y: i32) -> u32 {
 		0
 	}

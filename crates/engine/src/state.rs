@@ -351,9 +351,8 @@ impl EngineState {
 	}
 
 	/// `destructor` registered for the game's exit: 0, as atexit answers.
-	pub fn on_exit(&mut self, destructor: fn(&mut EngineState)) -> u32 {
+	pub fn on_exit(&mut self, destructor: fn(&mut EngineState)) {
 		self.exit_destructors.push(destructor);
-		0
 	}
 
 	/// The registered destructors run, the last registered first.

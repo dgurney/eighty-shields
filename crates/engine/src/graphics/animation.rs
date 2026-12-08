@@ -29,13 +29,12 @@ impl Animation {
 
 	/// Its art `info` (0x00403000), its first player attached to the art's
 	/// idle FLC (kind 1). 0.
-	pub fn set_info(&mut self, es: &mut EngineState, info: Option<UnitTypeArtRef>) -> u32 {
+	pub fn set_info(&mut self, es: &mut EngineState, info: Option<UnitTypeArtRef>) {
 		self.unknown_e0 = 0;
 		self.info = info;
 		let art = info.expect("an animation's art is given");
 		let idle = es.unit_type_arts[art].flcs.items()[Animation::IDLE as usize];
 		self.player.attach(es, idle, 0);
-		0
 	}
 
 	/// Its owner's race (0x00403030).

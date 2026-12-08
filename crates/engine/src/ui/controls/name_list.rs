@@ -224,11 +224,11 @@ impl NameList {
 		id: i32,
 		unknown_20: u32,
 		tag: u32,
-	) -> i32 {
+	) {
 		self.name = Some(name.to_vec());
 		self.unknown_20 = Word::Integer(unknown_20);
 		self.tag = tag;
-		self.add(es, id) as i32
+		self.add(es, id);
 	}
 
 	/// The list sorted by name, a selection sort that swaps nodes' places
@@ -267,12 +267,12 @@ impl NameList {
 		}
 	}
 
-	pub fn add(&mut self, es: &mut EngineState, id: i32) -> u32 {
+	pub fn add(&mut self, es: &mut EngineState, id: i32) {
 		let (arena, unknown_20, tag) = (self.list.arena, self.unknown_20, self.tag);
 		let name = self.name.clone();
 		list_template::add(es, &mut self.list, id as u32, |es, item| {
 			fill_name(es, item, arena, name.as_deref(), unknown_20, tag)
-		})
+		});
 	}
 
 	/// 0x0061b850: an item of `text`, `id`, `metadata` and `tag` added, and
@@ -284,14 +284,11 @@ impl NameList {
 		id: i32,
 		metadata: u32,
 		tag: u32,
-	) -> u32 {
+	) {
 		self.name = Some(text.to_vec());
 		self.unknown_20 = Word::Integer(metadata);
 		self.tag = tag;
-		let result = self.add(es, id);
-		if result != 0 {
-			return result;
-		}
+		self.add(es, id);
 		let count = self.list.count;
 		for i in (1..count).rev() {
 			if seek_index(self, &es.name_nodes, i) {
@@ -302,7 +299,6 @@ impl NameList {
 				}
 			}
 		}
-		0
 	}
 
 	/// The free of an item's name where the list has no arena.
@@ -312,12 +308,12 @@ impl NameList {
 }
 
 impl PictureList {
-	pub fn add(&mut self, es: &mut EngineState, id: u32) -> u32 {
+	pub fn add(&mut self, es: &mut EngineState, id: u32) {
 		let (arena, picture, kind) = (self.list.arena, self.picture, self.kind);
 		let text = self.text.clone();
 		list_template::add(es, &mut self.list, id, |es, item| {
 			fill_picture(es, item, arena, picture, text.as_deref(), kind)
-		})
+		});
 	}
 }
 
@@ -351,8 +347,7 @@ mod tests {
 		let mut list = NameList::default();
 		let names: [&[u8]; 6] = [b"delta", b"Alpha", b"charlie", b"bravo", b"Echo", b"alpha"];
 		for (k, name) in names.iter().enumerate() {
-			let added = list.add_named(&mut es, name, 10 + k as i32, k as u32 * 3, 100 + k as u32);
-			writeln!(o, "add {added}").unwrap();
+			list.add_named(&mut es, name, 10 + k as i32, k as u32 * 3, 100 + k as u32);
 		}
 		print(&es, &mut list, &mut o);
 		for at in [-1, -6] {
@@ -399,19 +394,9 @@ mod tests {
 		list.seek(&es, -1);
 		list.remove_cursor(&mut es);
 		print(&es, &mut list, &mut o);
-		writeln!(
-			o,
-			"add_first {}",
-			list.add_first(&mut es, b"first", 99, 7, 8)
-		)
-		.unwrap();
+		list.add_first(&mut es, b"first", 99, 7, 8);
 		print(&es, &mut list, &mut o);
-		writeln!(
-			o,
-			"add_first {}",
-			list.add_first(&mut es, b"again", 98, 7, 8)
-		)
-		.unwrap();
+		list.add_first(&mut es, b"again", 98, 7, 8);
 		print(&es, &mut list, &mut o);
 		list.seek(&es, 0);
 		for _ in 0..6 {
@@ -426,16 +411,15 @@ mod tests {
 		print(&es, &mut list, &mut o);
 		assert_eq!(
 			o,
-			"add 0\nadd 0\nadd 0\nadd 0\nadd 0\nadd 0\n\
-			list count 6 index 5: 10=delta 11=Alpha 12=charlie 13=bravo 14=Echo 15=alpha\n\
+			"list count 6 index 5: 10=delta 11=Alpha 12=charlie 13=bravo 14=Echo 15=alpha\n\
 			seek -1: 1 5 15\nseek -6: 1 0 10\nseek -7: 0 0\nseek 6: 0 0\n\
 			next: 5 alpha 15 105\nnext: 0 delta\n\
 			list count 6 index 4: 11=Alpha 15=alpha 13=bravo 12=charlie 10=delta 14=Echo\n\
 			list count 6 index 4: 11=Alpha 14=Echo 15=alpha 13=bravo 12=charlie 10=delta\n\
 			list count 5 index 2: 11=Alpha 14=Echo 13=bravo 12=charlie 10=delta\n\
 			list count 4 index 3: 11=Alpha 14=Echo 13=bravo 12=charlie\n\
-			add_first 0\nlist count 5 index 2: 99=first 11=Alpha 14=Echo 13=bravo 12=charlie\n\
-			add_first 0\nlist count 6 index 2: 98=again 99=first 11=Alpha 14=Echo 13=bravo 12=charlie\n\
+			list count 5 index 2: 99=first 11=Alpha 14=Echo 13=bravo 12=charlie\n\
+			list count 6 index 2: 98=again 99=first 11=Alpha 14=Echo 13=bravo 12=charlie\n\
 			list count 0 index -1:\nempty next: true id 0\nlist count 1 index 0: 1=solo\n\
 			list count 0 index 0:\n"
 		);

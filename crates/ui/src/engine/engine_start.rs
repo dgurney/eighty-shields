@@ -59,17 +59,10 @@ pub fn engine_start(
 	};
 	if flags & flag::JGL_WINDOW != 0 {
 		let screen: EngineSurfaceId = cx.ui.window_screen_surface.cast();
-		let result = Graphsy::initialize(cx, jgl, cstr::view(title), Some(screen));
-		if result != 0 {
-			engine_shutdown(cx);
-			return result;
-		}
+		Graphsy::initialize(cx, jgl, cstr::view(title), Some(screen));
 	}
 	if flags & flag::INTERFACE != 0 {
-		let result = engine_ui_init(cx, |cx| &mut cx.ui.modal_windows);
-		if result != 0 {
-			return result;
-		}
+		engine_ui_init(cx, |cx| &mut cx.ui.modal_windows);
 	}
 	if flags & flag::PALETTES != 0 {
 		palette_manager_init(cx.es);
@@ -97,13 +90,13 @@ pub fn engine_start(
 		engine_cursor_metrics(cx);
 	}
 	if flags & flag::TIMERS != 0 {
-		return timer_system_init(cx.es);
+		timer_system_init(cx.es);
 	}
 	0
 }
 
 /// Every subsystem released, started or not, jgl last.
-pub fn engine_shutdown(cx: &mut UiCx<'_>) -> u32 {
+pub fn engine_shutdown(cx: &mut UiCx<'_>) {
 	direct_draw_shutdown(cx.es);
 	timer_system_shutdown(cx.es);
 	engine_radio_sprites_shutdown(cx.es);
@@ -118,7 +111,7 @@ pub fn engine_shutdown(cx: &mut UiCx<'_>) -> u32 {
 	cx.es.text_buffer.clear();
 	let es = &mut *cx.es;
 	let mut holders = EngineHolders::new(&mut es.fonts, &mut es.palettes);
-	engine_release_jgl(&mut es.jgl, &mut es.jgl_state, &mut holders)
+	engine_release_jgl(&mut es.jgl, &mut es.jgl_state, &mut holders);
 }
 
 /// (0x006340d0) The system cursor's width and height, kept for the
@@ -157,13 +150,13 @@ pub fn engine_cursor_sprite_destroy(cx: &mut UiCx<'_>) {
 	engine_cursor_sprite_release(cx);
 }
 
-pub fn engine_cursor_sprite_at_exit(cx: &mut UiCx<'_>) -> u32 {
-	at_exit(cx, ExitDestroyer::EngineCursorSpriteDestroy)
+pub fn engine_cursor_sprite_at_exit(cx: &mut UiCx<'_>) {
+	at_exit(cx, ExitDestroyer::EngineCursorSpriteDestroy);
 }
 
 /// The C runtime's initializer of the sprite (its __xc entry at
 /// 0x006803c0).
-pub fn engine_cursor_sprite_init(cx: &mut UiCx<'_>) -> u32 {
+pub fn engine_cursor_sprite_init(cx: &mut UiCx<'_>) {
 	engine_cursor_sprite_construct(cx);
-	engine_cursor_sprite_at_exit(cx)
+	engine_cursor_sprite_at_exit(cx);
 }
