@@ -902,7 +902,7 @@ impl PlayerSetup {
 		let leader = cx.gs.scenario.first_human_player;
 		if cx.gs.scenario.leader_count > 0 && leader > -1 {
 			PlayerSetup::make_civ_list(cx, id);
-			let lead = records::record(&cx.gs.scenario.leaders, leader).clone();
+			let lead = records::record(cx.gs.scenario.leaders.as_deref(), leader).clone();
 			if lead.custom_civ_data != 0 {
 				let custom = &mut PlayerSetup::player_setup_mut(cx, id).custom_leader;
 				custom.leader_name.assign_truncated(lead.name.view());

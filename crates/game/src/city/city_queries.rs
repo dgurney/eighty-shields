@@ -429,23 +429,21 @@ impl City {
 		-1
 	}
 
-	/// Whether it can build a unit type: its owner can (with `passed_on` and
-	/// `allow_kings`, the caller's dwords, which it passes on), with
-	/// `exclude_upgradable` not one whose upgrade it can build (but a type
-	/// that starts a golden age before its owner has had one), a sea unit on a
-	/// sea of more than 20 tiles, with its resources, and an army with a
-	/// wonder that builds them without a leader. The recursion over the
-	/// upgrades passes `exclude_upgradable` as 0.
+	/// Whether it can build a unit type: its owner can (with `allow_kings`),
+	/// with `exclude_upgradable` not one whose upgrade it can build (but a
+	/// type that starts a golden age before its owner has had one), a sea
+	/// unit on a sea of more than 20 tiles, with its resources, and an army
+	/// with a wonder that builds them without a leader. The recursion over
+	/// the upgrades passes `exclude_upgradable` as false.
 	pub fn can_build_unit(
 		gs: &mut GameState,
 		city: CityRef,
 		r#type: i32,
 		exclude_upgradable: bool,
-		passed_on: i32,
-		allow_kings: u32,
+		allow_kings: bool,
 	) -> bool {
 		let owner = owner_of(gs, city);
-		if !Player::can_build_unit(gs, owner, r#type, allow_kings != 0) {
+		if !Player::can_build_unit(gs, owner, r#type, allow_kings) {
 			return false;
 		}
 		if exclude_upgradable
@@ -454,7 +452,7 @@ impl City {
 		{
 			let mut up = scenario::unit_type(gs, r#type).upgrade_to;
 			while up != -1 {
-				if City::can_build_unit(gs, city, up, false, passed_on, allow_kings) {
+				if City::can_build_unit(gs, city, up, false, allow_kings) {
 					return false;
 				}
 				up = scenario::unit_type(gs, up).upgrade_to;
@@ -754,7 +752,7 @@ impl City {
 	/// them.
 	pub fn upgrade_type(gs: &mut GameState, city: CityRef, r#type: i32) -> i32 {
 		let mut to = scenario::unit_type(gs, r#type).upgrade_to;
-		while to != -1 && !City::can_build_unit(gs, city, to, true, 0, 1) {
+		while to != -1 && !City::can_build_unit(gs, city, to, true, true) {
 			to = scenario::unit_type(gs, to).upgrade_to;
 		}
 		if to == -1 {

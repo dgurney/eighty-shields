@@ -936,7 +936,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 	});
 	let free_tech = |gs: &GameState, k: i32| -> i32 {
 		match own {
-			Some(index) => *scenario::record(&own_record(gs, index).start_techs, k),
+			Some(index) => *scenario::record(own_record(gs, index).start_techs.as_deref(), k),
 			None => race(gs, civ_index).free_tech(k),
 		}
 	};
@@ -1021,7 +1021,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		date.set_turn(cx.gs, turn);
 		if date.unit != 0 || date.year == 0 || date.year != FIRST_YEAR {
 			let era = cx.gs.players[at(sp)].era;
-			let name = scenario::record(&cx.gs.scenario.eras, era)
+			let name = scenario::record(cx.gs.scenario.eras.as_deref(), era)
 				.name
 				.view()
 				.to_vec();

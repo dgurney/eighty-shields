@@ -307,7 +307,7 @@ impl City {
 		while City::idle_workers(gs, city) > 0 {
 			let (mut most, mut chosen) = (0, None);
 			for k in 0..gs.scenario.citizen_count {
-				let z = scenario::record(&gs.scenario.citizens, k);
+				let z = scenario::record(gs.scenario.citizens.as_deref(), k);
 				let (required_tech, research, tax, luxury) =
 					(z.required_tech, z.research, z.tax, z.luxury);
 				if !Player::has_tech(gs, own, required_tech) {

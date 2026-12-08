@@ -9,9 +9,9 @@ use crate::advisor_military::{UnitRow, UnitRows};
 /// A list's rows made anew: a blank one per unit type, none listed.
 pub fn unit_rows_reset(gs: &GameState, rows: &mut UnitRows) {
 	rows.row_count = 0;
-	rows.player = -1;
+	rows.player = None;
 	rows.rows = vec![UnitRow::default(); gs.scenario.unit_type_count as u32 as usize];
-	rows.listed = 0;
+	rows.listed = false;
 }
 
 /// Its row `i`, after the range error for one past its rows (the vector's

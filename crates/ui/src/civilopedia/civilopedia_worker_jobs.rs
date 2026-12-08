@@ -28,7 +28,9 @@ fn resource_place(cx: &UiCx<'_>, r: i32) -> Option<i32> {
 fn job_of(cx: &UiCx<'_>, place: i32) -> WorkerJob {
 	match the_civilopedia(cx).entry(place).record_at() {
 		RecordAt::WorkerJob(own) => (**own).clone(),
-		RecordAt::Scenario(i) => scenario::record(&cx.gs.scenario.worker_jobs, *i).clone(),
+		RecordAt::Scenario(i) => {
+			scenario::record(cx.gs.scenario.worker_jobs.as_deref(), *i).clone()
+		}
 		_ => WorkerJob::new(),
 	}
 }
@@ -51,7 +53,7 @@ impl CivilopediaMadeEntry {
 			let own = RecordAt::WorkerJob(Box::new(WorkerJob::new()));
 			(name, b"TFRM_Build_Colony".to_vec(), own)
 		} else {
-			let job = scenario::record(&cx.gs.scenario.worker_jobs, index);
+			let job = scenario::record(cx.gs.scenario.worker_jobs.as_deref(), index);
 			let (name, key) = (
 				job.name.view().to_vec(),
 				job.civilopedia_entry.view().to_vec(),

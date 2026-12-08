@@ -57,7 +57,7 @@ const OPTIMAL_CITIES_TRAIT: i32 = 1;
 /// The world size's optimal number of cities.
 fn optimal_cities(gs: &GameState) -> i32 {
 	let size = gs.scenario.map.world.world_size;
-	scenario::record(&gs.scenario.world_sizes, size).optimal_cities
+	scenario::record(gs.scenario.world_sizes.as_deref(), size).optimal_cities
 }
 
 /// Whether the owner knows the tech that makes a building obsolete, which

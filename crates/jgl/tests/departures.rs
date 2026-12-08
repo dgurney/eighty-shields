@@ -242,7 +242,7 @@ fn lookups_past_a_table_leave_the_pixel() {
 				right: 4,
 				bottom: 4
 			}),
-			Some(from),
+			from,
 			50,
 			&table
 		),
@@ -262,7 +262,7 @@ fn lookups_past_a_table_leave_the_pixel() {
 				right: 4,
 				bottom: 4
 			}),
-			Some(from),
+			from,
 			100,
 			&two
 		),

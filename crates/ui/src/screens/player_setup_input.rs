@@ -101,7 +101,7 @@ fn show_civilization(cx: &mut UiCx<'_>, civ: i32) {
 	} else {
 		Civilopedia::linked_entry(cx.ui, pedia, 1, PEDIA_CIVILIZATIONS)
 	};
-	Civilopedia::show_entry(cx, pedia, link, 1);
+	Civilopedia::show_entry(cx, pedia, link, true);
 }
 
 /// The custom leader's names and gender cleared, its unknown_b4 set (as

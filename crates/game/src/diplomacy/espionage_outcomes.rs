@@ -654,7 +654,8 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	}
 	let spy_government = cx.gs.players[at(e.owner)].government;
 	let relations = &scenario::government(cx.gs, spy_government).relations;
-	base += scenario::record(relations, cx.gs.players[at(owner)].government).bribery_modifier;
+	base += scenario::record(relations.as_deref(), cx.gs.players[at(owner)].government)
+		.bribery_modifier;
 	let mut won = 0;
 	let spy_race = cx.gs.players[at(e.owner)].race;
 	for at_slot in 0..=cx.gs.cities[city].citizens.last {

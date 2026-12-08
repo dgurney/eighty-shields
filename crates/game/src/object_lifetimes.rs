@@ -364,10 +364,6 @@ pub fn game_destroy(gs: &mut GameState) {
 	gs.game.destruct_base();
 }
 
-/// The line renderer's destructor on its global: its class's own, which
-/// writes nothing.
-pub fn opengl_renderer_destroy() {}
-
 // ----------------------------------------------------------------- the game
 
 impl Game {
@@ -433,12 +429,9 @@ impl PlayerHash {
 		self.bucket_count > 64 && (self.count << 4) < self.bucket_count
 	}
 
-	/// Too full for more than half its buckets' count of keys; the dword's
-	/// upper bits are the doubled count's.
-	pub fn too_full(&self) -> u32 {
-		let twice = 2u32.wrapping_mul(self.count as u32);
-		let full = (twice as i32) > self.bucket_count;
-		(twice & !0xff) | u32::from(full)
+	/// Too full for more than half its buckets' count of keys.
+	pub fn too_full(&self) -> bool {
+		self.count.wrapping_mul(2) > self.bucket_count
 	}
 }
 

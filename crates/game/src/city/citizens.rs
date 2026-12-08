@@ -67,16 +67,18 @@ impl Citizen {
 			{
 				let (mine, theirs) = (culture_total(gs, owner), culture_total(gs, p));
 				let level = opinion(gs, mine, theirs);
-				let record = scenario::record(&gs.scenario.cultures, level);
+				let record = scenario::record(gs.scenario.cultures.as_deref(), level);
 				let chance = if first {
 					record.initial_resistance_chance
 				} else {
 					record.continued_resistance_chance
 				};
 				let own_gov = scenario::government(gs, player(gs, owner as u32).government);
-				let modifier =
-					scenario::record(&own_gov.relations, player(gs, p as u32).government)
-						.resistance_modifier;
+				let modifier = scenario::record(
+					own_gov.relations.as_deref(),
+					player(gs, p as u32).government,
+				)
+				.resistance_modifier;
 				resists = draw(gs, PERCENT) < modifier + chance;
 			}
 		}

@@ -261,7 +261,7 @@ pub(crate) fn set_vtables(cx: &mut UiCx<'_>, id: WindowId, own: Vtable, surface:
 
 /// The scenario's leader `k` (a LEAD record).
 pub(crate) fn leader<'a>(cx: &'a UiCx<'_>, k: i32) -> &'a civ3_game::biq::leader::Leader {
-	civ3_game::state::scenario::record(&cx.gs.scenario.leaders, k)
+	civ3_game::state::scenario::record(cx.gs.scenario.leaders.as_deref(), k)
 }
 
 /// The setup screen's data.

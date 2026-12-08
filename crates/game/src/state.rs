@@ -619,7 +619,7 @@ pub mod scenario {
 
 	/// Record `i` of a table. A table the scenario has not loaded is null
 	/// in the original, whose read faults; here it ends the game.
-	pub fn record<T>(table: &Option<Vec<T>>, i: i32) -> &T {
+	pub fn record<T>(table: Option<&[T]>, i: i32) -> &T {
 		match table {
 			Some(records) => &records[i as u32 as usize],
 			None => civ3_core::log::fatal(format_args!("a scenario table read before its load")),
@@ -627,28 +627,28 @@ pub mod scenario {
 	}
 
 	pub fn building(gs: &GameState, i: i32) -> &biq::building::Building {
-		record(&gs.scenario.buildings, i)
+		record(gs.scenario.buildings.as_deref(), i)
 	}
 	pub fn civilization(gs: &GameState, i: i32) -> &biq::civilization::Civilization {
-		record(&gs.scenario.civilizations, i)
+		record(gs.scenario.civilizations.as_deref(), i)
 	}
 	pub fn difficulty(gs: &GameState, i: i32) -> &biq::difficulty::Difficulty {
-		record(&gs.scenario.difficulties, i)
+		record(gs.scenario.difficulties.as_deref(), i)
 	}
 	pub fn government(gs: &GameState, i: i32) -> &biq::government::Government {
-		record(&gs.scenario.governments, i)
+		record(gs.scenario.governments.as_deref(), i)
 	}
 	pub fn resource(gs: &GameState, i: i32) -> &biq::resource::Resource {
-		record(&gs.scenario.resources, i)
+		record(gs.scenario.resources.as_deref(), i)
 	}
 	pub fn tech(gs: &GameState, i: i32) -> &biq::tech::Tech {
-		record(&gs.scenario.techs, i)
+		record(gs.scenario.techs.as_deref(), i)
 	}
 	pub fn terrain(gs: &GameState, i: i32) -> &biq::terrain::Terrain {
-		record(&gs.scenario.terrains, i)
+		record(gs.scenario.terrains.as_deref(), i)
 	}
 	pub fn unit_type(gs: &GameState, i: i32) -> &biq::unit_type::UnitType {
-		record(&gs.scenario.unit_types, i)
+		record(gs.scenario.unit_types.as_deref(), i)
 	}
 }
 

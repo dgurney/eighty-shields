@@ -242,7 +242,7 @@ impl Game {
 			}
 		}
 		for i in 0..s.citizen_count {
-			let z = scenario::record(&s.citizens, i);
+			let z = scenario::record(s.citizens.as_deref(), i);
 			if z.required_tech != tech {
 				continue;
 			}

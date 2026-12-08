@@ -73,7 +73,7 @@ fn screen_id(cx: &Cx<'_>) -> i32 {
 	player(cx.gs, cx.ui.screen_player() as u32).id
 }
 fn job_of(gs: &GameState, j: i32) -> &WorkerJob {
-	scenario::record(&gs.scenario.worker_jobs, j)
+	scenario::record(gs.scenario.worker_jobs.as_deref(), j)
 }
 fn map_job(gs: &GameState, j: i32) -> &MapJob {
 	&gs.scenario.map.jobs[j as u32 as usize]

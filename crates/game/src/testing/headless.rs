@@ -996,11 +996,10 @@ impl Interface for Headless {
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
-		_civ_out: &mut i32,
 		_civs: &mut [i32],
 		_leader: &mut CustomLeader,
 		_new_game: bool,
-	) -> i32 {
+	) -> (i32, bool) {
 		unasked("player_setup_run")
 	}
 	fn player_setup_close(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
@@ -1401,8 +1400,10 @@ impl Interface for Headless {
 		{
 			return;
 		}
-		let leader =
-			crate::state::scenario::record(&gs.scenario.leaders, if id > 0 { id - 1 } else { id });
+		let leader = crate::state::scenario::record(
+			gs.scenario.leaders.as_deref(),
+			if id > 0 { id - 1 } else { id },
+		);
 		if leader.skip_first_turn <= gs.game.turn {
 			return;
 		}

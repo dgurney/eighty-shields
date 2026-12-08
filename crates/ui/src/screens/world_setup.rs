@@ -389,7 +389,7 @@ impl WorldSetup {
 				if k == 5 {
 					label(cx, 0x478)
 				} else {
-					let name = scenario::record(&cx.gs.scenario.world_sizes, k).name;
+					let name = scenario::record(cx.gs.scenario.world_sizes.as_deref(), k).name;
 					Some(cstr::view(name.data()).to_vec())
 				}
 			},

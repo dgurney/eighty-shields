@@ -237,7 +237,7 @@ impl City {
 	/// tech.
 	pub fn best_specialist(gs: &GameState, city: CityRef, k: i32) -> i32 {
 		let yield_of = |gs: &GameState, kind: i32| {
-			let citizen = scenario::record(&gs.scenario.citizens, kind);
+			let citizen = scenario::record(gs.scenario.citizens.as_deref(), kind);
 			match k {
 				0 => citizen.luxury,
 				1 => citizen.research,
@@ -251,7 +251,7 @@ impl City {
 		let owner = i32::from(gs.cities[city].owner);
 		for kind in 0..gs.scenario.citizen_count {
 			if kind != first {
-				let tech = scenario::record(&gs.scenario.citizens, kind).required_tech;
+				let tech = scenario::record(gs.scenario.citizens.as_deref(), kind).required_tech;
 				if Player::has_tech(gs, owner, tech) && yield_of(gs, kind) > most {
 					most = yield_of(gs, kind);
 					best = kind;

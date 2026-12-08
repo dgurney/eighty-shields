@@ -110,7 +110,7 @@ impl Entry {
 		} else if tech != -1 {
 			// Its tech's picture.
 			let other = cx.es.sprites.insert(Sprite::new());
-			tech_picture(cx, tech, Some(other));
+			tech_picture(cx, tech, other);
 			let mut lent = std::mem::take(&mut cx.es.sprites[other]);
 			draw(cx, &mut lent);
 			lent.release(cx.es);

@@ -57,7 +57,7 @@ fn controls(cx: &mut UiCx<'_>, city: CityRef) -> bool {
 fn open_pedia(cx: &mut UiCx<'_>, key: &[u8]) {
 	tooltip_hide(cx);
 	let pedia = cx.ui.civilopedia.id;
-	Civilopedia::open_entry(cx, pedia, key, 1);
+	Civilopedia::open_entry(cx, pedia, key, true);
 }
 
 /// The network message of `kind` and `size`, made in the original's frame
@@ -529,7 +529,7 @@ impl CityForm {
 		let entry_name = |cx: &mut UiCx<'_>, key: &[u8]| {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let entry = Civilopedia::find_key(cx, pedia, key) as u32 as i32;
-			Civilopedia::entry_get_name(cx, pedia, entry)
+			Civilopedia::entry_name(cx, pedia, entry)
 		};
 		ContextMenu::create_menu(cx, menu, None);
 		let b = building as u32;
@@ -605,7 +605,7 @@ impl CityForm {
 				tooltip_hide(cx);
 				let kind = civilopedia_kind(cx.gs, b);
 				let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32);
-				Civilopedia::show_entry(cx, pedia, link, 1);
+				Civilopedia::show_entry(cx, pedia, link, true);
 			}
 			HAPPY_FACES_ENTRY => open_pedia(cx, STR_GCON_HAPPY_FACES),
 			CULTURE_ENTRY => open_pedia(cx, STR_GCON_CULTURE),
@@ -651,7 +651,7 @@ impl CityProductionButton {
 				.civilopedia
 				.view()
 				.to_vec();
-			Civilopedia::open_entry(cx, pedia, &key, 1);
+			Civilopedia::open_entry(cx, pedia, &key, true);
 			return;
 		}
 		if order.r#type == City::UNIT {
@@ -659,7 +659,7 @@ impl CityProductionButton {
 				.civilopedia_entry
 				.view()
 				.to_vec();
-			Civilopedia::open_entry(cx, pedia, &key, 1);
+			Civilopedia::open_entry(cx, pedia, &key, true);
 		}
 	}
 }

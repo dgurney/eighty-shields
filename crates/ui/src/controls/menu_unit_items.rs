@@ -418,7 +418,7 @@ impl MenuUnitItem {
 		append_literal(cx, source::STR_SPACE);
 		if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0 {
 			let experience = cx.gs.units[u].experience;
-			let name = scenario::record(&cx.gs.scenario.experience, experience)
+			let name = scenario::record(cx.gs.scenario.experience.as_deref(), experience)
 				.name
 				.view()
 				.to_vec();

@@ -32,19 +32,20 @@ pub fn text_labels_free(gs: &mut GameState) {
 /// (0x005506a0) The scenario's labels file loaded, unless it is the one
 /// loaded last: its resolved path cached and the text buffer reset before
 /// it opens #LABELS, then a pointer table allocated for the file's pooled
-/// lines. True where the file does not open (text_open's failure). The
-/// original's true where the heap has no room for the table has no
-/// counterpart, as a Rust allocation that fails ends the process.
+/// lines: whether they are loaded, false where the file does not open
+/// (text_open's failure). The original's failure where the heap has no room
+/// for the table has no counterpart, as a Rust allocation that fails ends
+/// the process.
 pub fn labels_load(cx: &mut Cx<'_>) -> bool {
 	let path = Scenario::resolve(cx, STR_LABELS_TXT, true).to_vec();
 	if same_ignoring_case(&path, cx.gs.loaded_labels_path.view()) {
-		return false;
+		return true;
 	}
 	cx.gs.loaded_labels_path.assign(&path);
 	cx.es.text_buffer.reset(TEXT_BUFFER_SIZE);
 	text_labels_free(cx.gs);
 	if text_open(cx.es, Some(&path), Some(source_literals::STR_LABELS)) {
-		return true;
+		return false;
 	}
 	cx.gs.text_label_count = LABEL_COUNT;
 	let mut labels = vec![None; LABEL_COUNT as usize];
@@ -53,5 +54,5 @@ pub fn labels_load(cx: &mut Cx<'_>) -> bool {
 	}
 	cx.gs.text_labels = Some(labels);
 	text_close(cx.es);
-	false
+	true
 }

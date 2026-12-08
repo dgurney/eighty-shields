@@ -162,7 +162,7 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 		if m.is_order(City::UNIT, t) {
 			return;
 		}
-		if !City::can_build_unit(cx.gs, m.city, t, true, 0, 0) {
+		if !City::can_build_unit(cx.gs, m.city, t, true, false) {
 			return;
 		}
 		m.unit(cx, t);
@@ -223,7 +223,7 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRe
 		if r#type == City::UNIT && t == id {
 			return;
 		}
-		if !City::can_build_unit(cx.gs, city, t, true, 0, 0) {
+		if !City::can_build_unit(cx.gs, city, t, true, false) {
 			return;
 		}
 		unit(cx, t, false);

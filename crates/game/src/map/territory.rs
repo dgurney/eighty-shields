@@ -566,8 +566,8 @@ impl Map {
 				}
 			}
 			if let Some(airfield) = cx.gs.airbase_list.object(building(cx.gs)) {
-				let tech =
-					scenario::record(&cx.gs.scenario.worker_jobs, AIRFIELD_JOB).required_tech;
+				let tech = scenario::record(cx.gs.scenario.worker_jobs.as_deref(), AIRFIELD_JOB)
+					.required_tech;
 				if Player::has_tech(cx.gs, player, tech) {
 					MapBuilding::transfer_airbase(cx, airfield, player);
 				} else {

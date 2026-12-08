@@ -335,7 +335,7 @@ fn open_resource(cx: &mut UiCx<'_>, good: i32) {
 	let section = resource_pedia_section(cx, good);
 	let civilopedia = cx.ui.civilopedia.id;
 	let link = Civilopedia::linked_entry(cx.ui, civilopedia, good, section) as u32;
-	Civilopedia::show_entry(cx, civilopedia, link as i32, 1);
+	Civilopedia::show_entry(cx, civilopedia, link as i32, true);
 }
 
 /// The tip of the item under the pointer at (x, y), its rectangle
@@ -1079,7 +1079,7 @@ impl TradeAdvisor {
 			if pressed {
 				tooltip_hide(cx);
 				let civilopedia = cx.ui.civilopedia.id;
-				Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, 1);
+				Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, true);
 				return true;
 			}
 			let text = {
@@ -1171,7 +1171,7 @@ impl TradeAdvisor {
 				if pressed {
 					tooltip_hide(cx);
 					let civilopedia = cx.ui.civilopedia.id;
-					Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, 1);
+					Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, true);
 					return true;
 				}
 				let tip = label(cx, id, TradeLabel::NoRouteTip);

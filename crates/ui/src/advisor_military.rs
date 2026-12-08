@@ -23,7 +23,7 @@ pub struct UnitRow {
 	pub units: Vec<i32>,
 	pub count: i32,
 	pub r#type: i32,
-	pub listed: u8,
+	pub listed: bool,
 }
 
 impl Default for UnitRow {
@@ -32,7 +32,7 @@ impl Default for UnitRow {
 			units: Vec::new(),
 			count: 0,
 			r#type: -1,
-			listed: 0,
+			listed: false,
 		}
 	}
 }
@@ -43,10 +43,9 @@ impl Default for UnitRow {
 #[derive(Clone, Debug, Default)]
 pub struct UnitRows {
 	pub rows: Vec<UnitRow>,
-	pub listed: u8,
+	pub listed: bool,
 	pub row_count: i32,
-	/// -1 for none
-	pub player: i32,
+	pub player: Option<i32>,
 }
 
 impl OriginalLayout for UnitRows {

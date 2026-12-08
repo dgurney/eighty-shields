@@ -145,7 +145,7 @@ impl Scenario {
 	pub fn run(cx: &mut Cx<'_>, width: i32, height: i32, quick_start: i32) {
 		cx.gs.scenario.screen_height = height;
 		cx.gs.scenario.screen_width = width;
-		if !Scenario::start_up(cx) {
+		if Scenario::start_up(cx) {
 			game_loop(cx, quick_start);
 		}
 		cx.ui.free_scenario_art(cx.gs, cx.es);

@@ -16,7 +16,6 @@ use crate::advisors::advisor_base::screen_no_advisor;
 use crate::advisors::advisor_espionage::window_scroll_notice;
 use crate::advisors::advisor_foreign::{foreign_advisor_kind, window_scroll_tracked};
 use crate::controls::button_input::control_ignore;
-use crate::controls::choice_grid_input::engine_noop_2;
 use crate::credits::Credits;
 use crate::end_screens::{RankView, VictoryScreen};
 use crate::era_splash::EraSplash;
@@ -378,8 +377,7 @@ impl CampaignScreen {
 		0
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id));
+	pub fn left_button_up() -> u32 {
 		0
 	}
 	/// `void list_row_chosen(int32_t)`.
@@ -398,23 +396,17 @@ impl Credits {
 		1
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(id: WindowId, _a0: u32, _a1: u32) {
-		engine_noop_2(Word::Window(id));
-	}
+	pub fn mouse_move() {}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id));
+	pub fn left_button_up() -> u32 {
 		0
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id));
+	pub fn left_button_down() -> u32 {
 		0
 	}
 	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down(id: WindowId, _a0: u32, _a1: u32) {
-		engine_noop_2(Word::Window(id));
-	}
+	pub fn right_down() {}
 }
 
 impl EraSplash {
@@ -453,13 +445,11 @@ impl HallOfFame {
 		0
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id));
+	pub fn scroll_tracked() -> u32 {
 		0
 	}
 	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id));
+	pub fn scroll_moved() -> u32 {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
@@ -492,9 +482,7 @@ impl PalaceView {
 		PalaceView::on_key(cx, id, a1)
 	}
 	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(id: WindowId, _a0: u32, _a1: u32) {
-		engine_noop_2(Word::Window(id));
-	}
+	pub fn right_up() {}
 }
 
 impl PlayerSetup {
@@ -619,8 +607,7 @@ impl VictoryStatus {
 		VictoryStatus::raw_key(cx, id, a0 as i32)
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id));
+	pub fn left_button_up() -> u32 {
 		0
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.

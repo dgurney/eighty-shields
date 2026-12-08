@@ -362,7 +362,8 @@ impl AdvisorWords {
 				// The ESPN record of the spy's planting (4): whether the spy's
 				// kind performs it.
 				let kind = cx.gs.players[me as usize].spy_espionage.kind;
-				if scenario::record(&cx.gs.scenario.espionage, 4).performed_by & kind == 0 {
+				if scenario::record(cx.gs.scenario.espionage.as_deref(), 4).performed_by & kind == 0
+				{
 					return false;
 				}
 				let mine = &cx.gs.players[me as usize];

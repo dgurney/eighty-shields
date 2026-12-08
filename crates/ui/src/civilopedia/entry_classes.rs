@@ -15,7 +15,7 @@
 
 use civ3_engine::regions::WindowId;
 
-use crate::civilopedia::{CivilopediaMadeEntry, Entry};
+use crate::civilopedia::Entry;
 use crate::civilopedia_page::free_entry;
 use crate::civilopedia_section::CivilopediaSection;
 use crate::state::UiCx;
@@ -23,8 +23,8 @@ use crate::state::UiCx;
 impl Entry {
 	/// Slot 0, the scalar deleting destructor: the class's destructor, then
 	/// the entry freed. The concepts', the invalid entry's (0x004ce060,
-	/// 0x004d6d70), the records' and the worker jobs' free its texts and
-	/// links (and a worker job's own record).
+	/// 0x004d6d70), the records', the terrains' and the worker jobs' free its
+	/// texts and links (and a terrain's or a worker job's own record).
 	pub fn destroy(cx: &mut UiCx<'_>, entry: Entry) {
 		match entry {
 			Entry::CivilopediaConcept(mut e) | Entry::CivilopediaInvalid(mut e) => {
@@ -35,8 +35,9 @@ impl Entry {
 			| Entry::CivilopediaTech(mut r)
 			| Entry::CivilopediaGood(mut r)
 			| Entry::CivilopediaBuilding(mut r) => free_entry(&mut r.entry),
-			Entry::CivilopediaTerrain(mut m) => CivilopediaMadeEntry::terrain_destruct(&mut m),
-			Entry::CivilopediaWorkerJob(mut m) => free_entry(&mut m.entry),
+			Entry::CivilopediaTerrain(mut m) | Entry::CivilopediaWorkerJob(mut m) => {
+				free_entry(&mut m.entry);
+			}
 			Entry::CivilopediaSection(section) => CivilopediaSection::destroy(cx, section),
 		}
 	}

@@ -223,7 +223,7 @@ impl Player {
 			checked_div((share - knowers) * raw, share, "Player::tech_cost")
 		};
 		let size = gs.scenario.map.world.world_size;
-		let rate = scenario::record(&gs.scenario.world_sizes, size).tech_rate;
+		let rate = scenario::record(gs.scenario.world_sizes.as_deref(), size).tech_rate;
 		let factor = scenario::difficulty(gs, gs.game.difficulty)
 			.cost_factor
 			.min(MOST_FACTOR);

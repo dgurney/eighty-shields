@@ -138,7 +138,7 @@ fn end_turn(cx: &mut UiCx<'_>, enter: bool) {
 fn civilopedia(cx: &mut UiCx<'_>) {
 	let pedia = cx.ui.civilopedia.id;
 	let entry = Civilopedia::linked_entry(cx.ui, pedia, 0, 0xd);
-	Civilopedia::show_entry(cx, pedia, entry, 1);
+	Civilopedia::show_entry(cx, pedia, entry, true);
 }
 
 /// The screen player's capital.

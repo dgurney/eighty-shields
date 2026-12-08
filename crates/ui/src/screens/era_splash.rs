@@ -221,7 +221,7 @@ impl EraSplash {
 		let key_of = |cx: &UiCx<'_>, name: &mut FixedString<0x104>, k: i32| {
 			name.data_mut()[0] = 0;
 			name.assign(STR_ERA_SPLASH_PREFIX);
-			let entry = civ3_game::state::scenario::record(&cx.gs.scenario.eras, k)
+			let entry = civ3_game::state::scenario::record(cx.gs.scenario.eras.as_deref(), k)
 				.civilopedia_entry
 				.view()
 				.to_vec();

@@ -148,7 +148,7 @@ impl Font {
 	/// where the fonts' measuring context is not open (graphsy slot 0xb8),
 	/// as the original's GetTextExtentPoint32A of no context fails.
 	pub fn do_text_width(jgl: &mut JglState, font: FontRef, text: &[u8], length: u32) -> i32 {
-		if jgl.fonts_measuring == 0 {
+		if !jgl.fonts_measuring {
 			return 0;
 		}
 		// No more than `text` holds: the original reads on past a length
@@ -197,7 +197,7 @@ impl Font {
 		style: u32,
 		mut holder: Option<&mut FontHolder>,
 	) -> u32 {
-		let measuring = jgl.fonts_measuring != 0;
+		let measuring = jgl.fonts_measuring;
 		let f = live(jgl, font);
 		if f.flags & font_flag::INSTALLED == 0 {
 			f.release_font();

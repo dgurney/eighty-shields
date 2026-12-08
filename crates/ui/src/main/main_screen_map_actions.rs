@@ -197,7 +197,7 @@ impl MainScreen {
 						let chosen_level = cx.ui.debug_unit_experience;
 						for k in 0..4 {
 							cx.es.temp_str.data_mut()[0] = 0;
-							let name = scenario::record(&cx.gs.scenario.experience, k)
+							let name = scenario::record(cx.gs.scenario.experience.as_deref(), k)
 								.name
 								.view()
 								.to_vec();
@@ -820,7 +820,7 @@ impl MainScreen {
 						let pedia = cx.ui.civilopedia.id;
 						let link =
 							Civilopedia::linked_entry(cx.ui, pedia, item_id - 0x13, 9) as u32;
-						Civilopedia::show_entry(cx, pedia, link as i32, 1);
+						Civilopedia::show_entry(cx, pedia, link as i32, true);
 					} else if let Some(v) = cx.gs.unit_list.object(item_id - type_count - 0x13) {
 						if cx.gs.units[v].owner != player {
 							MainScreen::other_unit(cx, id, v, true);

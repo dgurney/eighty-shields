@@ -125,7 +125,7 @@ impl Scenario {
 			};
 			key(output);
 			cstr::append(output, STR_PEDIA_SEPARATOR);
-			let era_entry = scenario::record(&cx.gs.scenario.eras, era).civilopedia_entry;
+			let era_entry = scenario::record(cx.gs.scenario.eras.as_deref(), era).civilopedia_entry;
 			cstr::append(output, era_entry.view());
 			if open(cx, &file, output) {
 				found = true;
@@ -160,7 +160,7 @@ impl Scenario {
 		let mut found = false;
 		if folder.is_none() {
 			let entry = scenario::unit_type(cx.gs, r#type).civilopedia_entry;
-			let era_entry = scenario::record(&cx.gs.scenario.eras, era).civilopedia_entry;
+			let era_entry = scenario::record(cx.gs.scenario.eras.as_deref(), era).civilopedia_entry;
 			let icons = |cx: &mut Cx<'_>| Scenario::resolve(cx, STR_PEDIA_ICONS, true).to_vec();
 			let key = |out: &mut [u8], suffix: Option<&[u8]>| {
 				cstr::copy(out, STR_ANIM_NAME);

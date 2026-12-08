@@ -768,7 +768,7 @@ impl MpSession {
 			let t = if size == 5 {
 				label(cx, 0x884)
 			} else {
-				civ3_game::state::scenario::record(&cx.gs.scenario.world_sizes, size)
+				civ3_game::state::scenario::record(cx.gs.scenario.world_sizes.as_deref(), size)
 					.name
 					.view()
 					.to_vec()

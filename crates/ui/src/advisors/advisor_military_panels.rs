@@ -1,6 +1,7 @@
 //! The military advisor's captured and lost panels and its scroll bars'
 //! positions.
 
+use civ3_base::text::cstr;
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::WindowId;
 use civ3_game::player::Player;
@@ -8,10 +9,8 @@ use civ3_game::state::{player, scenario};
 use civ3_game::unit::UnitRef;
 
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_military_text::{
-	get_font, give_owner_palette, set_font, style_black, temp, text_add, text_clear, text_length,
-	unit_icon,
-};
+use crate::advisor_military_text::{give_owner_palette, unit_icon};
+use crate::advisor_text::{self, set_font, style_black, temp, temp_append, temp_clear};
 use crate::advisors::advisor_military::{screen, screen_mut};
 use crate::controls::button_input::draw_sprite;
 use crate::dispatch;
@@ -77,36 +76,36 @@ impl MilitaryAdvisor {
 	/// lost, and the shown player's.
 	pub fn draw_panel_headings(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		let font = get_font(cx, 0xa);
+		let font = advisor_text::font(cx, 0xa);
 		let centered = |cx: &mut UiCx<'_>, x: u32, w: u32| {
 			let text = temp(cx);
-			let length = text_length(&text) as i32;
+			let length = cstr::len(&text) as u32 as i32;
 			Surface::draw_text_centered_in(cx, surface, font, &text, x, 0x294, w, length);
 		};
 		style_black(cx, surface);
-		text_clear(cx);
+		temp_clear(cx);
 		let label = screen(cx, id).capture_text(0).view().to_vec();
-		text_add(cx, &label);
+		temp_append(cx, &label);
 		centered(cx, 0x86, 0xb8);
-		text_clear(cx);
+		temp_clear(cx);
 		let label = screen(cx, id).capture_text(1).view().to_vec();
-		text_add(cx, &label);
+		temp_append(cx, &label);
 		centered(cx, 0x13e, 0xa8);
 		let shown = screen(cx, id).shown_player;
 		if shown < 1 {
 			return;
 		}
 		let heading = |cx: &mut UiCx<'_>, label: usize| {
-			text_clear(cx);
+			temp_clear(cx);
 			let first = screen(cx, id).capture_text(2).view().to_vec();
-			text_add(cx, &first);
-			text_add(cx, civ3_base::literals::source::STR_SPACE.get());
+			temp_append(cx, &first);
+			temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
 			let shown = screen(cx, id).shown_player;
 			let noun = Player::civ_noun(&mut cx.rules(), shown);
-			text_add(cx, &noun);
-			text_add(cx, civ3_base::literals::source::STR_SPACE.get());
+			temp_append(cx, &noun);
+			temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
 			let last = screen(cx, id).capture_text(label).view().to_vec();
-			text_add(cx, &last);
+			temp_append(cx, &last);
 		};
 		heading(cx, 3);
 		centered(cx, 0x24c, 0xb8);
@@ -119,7 +118,7 @@ impl MilitaryAdvisor {
 	/// more than fit.
 	pub fn draw_taken_units(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		let font = get_font(cx, 0xa);
+		let font = advisor_text::font(cx, 0xa);
 		set_font(cx, surface, font);
 		// A panel's three rows or two, and whether more than fit (with the
 		// count); its palette is the original frame's.
@@ -155,7 +154,7 @@ impl MilitaryAdvisor {
 				panel.count += 1;
 				return;
 			}
-			text_clear(cx);
+			temp_clear(cx);
 			let said = if adjective {
 				// A race that no player of the game plays has no adjective.
 				let owner = race_owner(cx, u);
@@ -168,14 +167,14 @@ impl MilitaryAdvisor {
 				let owner = cx.gs.units[u].owner;
 				Player::civ_noun(&mut cx.rules(), owner)
 			};
-			text_add(cx, &said);
+			temp_append(cx, &said);
 			let width = |cx: &mut UiCx<'_>| {
 				let text = temp(cx);
 				Surface::text_width(cx, surface, Some(&text)) as i32
 			};
 			if width(cx) > 0x3a {
 				loop {
-					let length = text_length(cx.es.temp_str.view()) as usize;
+					let length = cx.es.temp_str.size();
 					cx.es.temp_str[length - 1] = 0;
 					if width(cx) <= 0x3a {
 						break;
@@ -187,7 +186,7 @@ impl MilitaryAdvisor {
 			}
 			let x = ((panel.count - page) * 62 + panel.left) as u32;
 			let text = temp(cx);
-			let length = text_length(&text) as i32;
+			let length = cstr::len(&text) as u32 as i32;
 			Surface::draw_text_at(cx, surface, font, &text, x, 0x2ce, length);
 			let scheme_of = race_owner(cx, u);
 			let (r#type, owner) = (cx.gs.units[u].r#type, cx.gs.units[u].owner);

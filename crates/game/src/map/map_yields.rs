@@ -98,7 +98,7 @@ fn government_of(gs: &GameState, player: i32) -> &Government {
 /// The railroad's tech, which an irrigated or mined tile with a railroad
 /// needs for its yield more.
 fn railroad_tech(gs: &GameState) -> i32 {
-	scenario::record(&gs.scenario.worker_jobs, WorkerJob::RAILROAD).required_tech
+	scenario::record(gs.scenario.worker_jobs.as_deref(), WorkerJob::RAILROAD).required_tech
 }
 
 /// A sea tile's landmass, of the game's map's tile there, is a large sea.

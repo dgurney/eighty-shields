@@ -367,6 +367,6 @@ impl CityList {
 			return;
 		};
 		let pedia = cx.ui.civilopedia.id;
-		Civilopedia::open_entry(cx, pedia, key.view(), 1);
+		Civilopedia::open_entry(cx, pedia, key.view(), true);
 	}
 }

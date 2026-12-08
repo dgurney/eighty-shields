@@ -181,7 +181,7 @@ impl Civilopedia {
 	/// The record (0x004cbbf0) of the entry a link names, -1 for a link
 	/// below 0 or past the count. A link of the count, which the original
 	/// takes and reads the pointer after the last of, has none here.
-	pub fn link_record(cx: &mut UiCx<'_>, id: WindowId, link: i32) -> i32 {
+	pub fn link_record(cx: &UiCx<'_>, id: WindowId, link: i32) -> i32 {
 		let pedia = form(cx, id);
 		if !(0..pedia.count).contains(&link) {
 			return -1;
@@ -190,7 +190,7 @@ impl Civilopedia {
 	}
 
 	/// The kind (0x004cbbc0) of the entry a link names, likewise.
-	pub fn link_kind(cx: &mut UiCx<'_>, id: WindowId, link: i32) -> i32 {
+	pub fn link_kind(cx: &UiCx<'_>, id: WindowId, link: i32) -> i32 {
 		let pedia = form(cx, id);
 		if !(0..pedia.count).contains(&link) {
 			return -1;
@@ -213,7 +213,7 @@ impl Civilopedia {
 	/// The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
 	/// C3X's Civilopedia_open), or at none (-1) where no entry has it:
 	/// show_entry with `remember`.
-	pub fn open_entry(cx: &mut UiCx<'_>, id: WindowId, key: &[u8], remember: u8) {
+	pub fn open_entry(cx: &mut UiCx<'_>, id: WindowId, key: &[u8], remember: bool) {
 		let found = form(cx, id).place_of_key(key).unwrap_or(-1);
 		Civilopedia::show_entry(cx, id, found, remember);
 	}
@@ -226,7 +226,7 @@ impl Civilopedia {
 	/// and opens (Civilopedia::show); one shown, where `remember`, drops
 	/// the history after its step and adds one for a new entry; then it
 	/// turns the page (sound 0x1a, unless a button sounded) and redraws.
-	pub fn show_entry(cx: &mut UiCx<'_>, id: WindowId, index: i32, remember: u8) {
+	pub fn show_entry(cx: &mut UiCx<'_>, id: WindowId, index: i32, remember: bool) {
 		let shown = |cx: &mut UiCx<'_>| Window::shown(cx, id) != 0;
 		if shown(cx) && form(cx, id).current != -1 {
 			let current = form(cx, id).current;
@@ -258,7 +258,7 @@ impl Civilopedia {
 			Civilopedia::show(cx, id);
 			return;
 		}
-		if remember != 0 {
+		if remember {
 			let pedia = form_mut(cx, id);
 			let step = pedia.step.expect("the history's step");
 			while let Some(next) = pedia.steps[step].next {
@@ -502,7 +502,7 @@ impl Civilopedia {
 	/// entry ("INVALID") where its key is empty. Sorted, each kind's table of
 	/// them filled, their icons' two lines read (#ICON_<key>), and each added
 	/// to the lists of what its record needs, which are then sorted.
-	pub fn read(cx: &mut UiCx<'_>, id: WindowId, texts: &[u8], icons: &[u8], keep: u8) {
+	pub fn read(cx: &mut UiCx<'_>, id: WindowId, texts: &[u8], icons: &[u8], keep: bool) {
 		// The text reader, where the original's frame has it; it ends at
 		// each return.
 		let mut reader = TextReader::new();
@@ -515,7 +515,7 @@ impl Civilopedia {
 		id: WindowId,
 		texts: &[u8],
 		icons: &[u8],
-		keep: u8,
+		keep: bool,
 		reader: &mut TextReader,
 	) {
 		let resolve = |cx: &mut UiCx<'_>, name: &[u8]| {
@@ -530,7 +530,7 @@ impl Civilopedia {
 		texts_path.assign(&resolve(cx, texts));
 		// The same files read before are kept, where `keep`.
 		let pedia = form(cx, id);
-		if keep != 0
+		if keep
 			&& same_ignoring_case(pedia.texts.view(), texts_path.view())
 			&& same_ignoring_case(pedia.icons.view(), icons_path.view())
 		{
@@ -741,7 +741,7 @@ impl Civilopedia {
 			});
 		}
 		for i in 0..jobs {
-			let j = scenario::record(&cx.gs.scenario.worker_jobs, i);
+			let j = scenario::record(cx.gs.scenario.worker_jobs.as_deref(), i);
 			let (name, key) = (j.name.view().to_vec(), j.civilopedia_entry.view().to_vec());
 			record(cx, &mut entries, name, &key, &|cx| {
 				crate::civilopedia::CivilopediaMadeEntry::worker_job(cx, i, false)
@@ -758,12 +758,12 @@ impl Civilopedia {
 				let name = ground.name().to_vec();
 				invalid(cx, &name)
 			} else {
-				crate::civilopedia::CivilopediaMadeEntry::terrain(cx, i, 0)
+				crate::civilopedia::CivilopediaMadeEntry::terrain(cx, i, false)
 			};
 			add(cx, &mut entries, e);
 		}
 		for i in terrains.max(0)..0x11 {
-			let e = crate::civilopedia::CivilopediaMadeEntry::terrain(cx, i, 1);
+			let e = crate::civilopedia::CivilopediaMadeEntry::terrain(cx, i, true);
 			add(cx, &mut entries, e);
 		}
 		for i in 0..governments {
@@ -896,17 +896,11 @@ impl Civilopedia {
 impl Civilopedia {
 	/// `entry(index)->name()`: the entry's name; none for a place that
 	/// is no entry, past which the original reads.
-	pub fn entry_get_name(cx: &UiCx<'_>, id: WindowId, index: i32) -> Option<Vec<u8>> {
+	pub fn entry_name(cx: &UiCx<'_>, id: WindowId, index: i32) -> Option<Vec<u8>> {
 		let pedia = form(cx, id);
 		(0..pedia.count)
 			.contains(&index)
 			.then(|| pedia.entry(index).entry().name.view().to_vec())
-	}
-
-	/// `entry(index)->name`: the entry's name, empty for a place that is no
-	/// entry, as `entry_get_name`.
-	pub fn entry_name(cx: &UiCx<'_>, id: WindowId, index: i32) -> Vec<u8> {
-		Civilopedia::entry_get_name(cx, id, index).unwrap_or_default()
 	}
 
 	/// `entry(entry)->draw_icon(x, y, form)`: the entry's small picture drawn

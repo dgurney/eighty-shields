@@ -456,9 +456,9 @@ impl MainScreen {
 		if part == NO_BOX {
 			MainScreen::right_click_tile(cx, id, tx, ty, sx, sy);
 		} else if part == BOX_EMBASSIES {
-			Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, 1);
+			Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, true);
 		} else if part == BOX_ESPIONAGE {
-			Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, 1);
+			Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, true);
 		}
 	}
 

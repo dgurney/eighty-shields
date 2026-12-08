@@ -83,7 +83,11 @@ fn fill(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32, w: u32, h: u32, colour
 }
 
 fn rows_digest(rows: &UnitRows) -> u64 {
-	let mut words = vec![i32::from(rows.listed), rows.row_count, rows.player];
+	let mut words = vec![
+		i32::from(rows.listed),
+		rows.row_count,
+		rows.player.unwrap_or(-1),
+	];
 	for row in &rows.rows {
 		words.extend([
 			row.r#type,
@@ -169,7 +173,7 @@ fn run_save(install: &Path, save: &str) -> Vec<String> {
 		civilopedia,
 		civ3_base::literals::source::STR_CIVILOPEDIA_FILE,
 		civ3_base::literals::source::STR_PEDIA_ICONS,
-		0,
+		false,
 	);
 	// The spaceship screen's two colours, which their static constructors
 	// set in the game's start-up.

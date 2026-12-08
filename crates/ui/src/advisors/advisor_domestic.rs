@@ -25,7 +25,7 @@ use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_domestic::DomesticAdvisor;
 use crate::advisor_text::{
 	city_at, draw_temp_at, draw_temp_centered, fit_by_surface, fit_cutting, fit_temp_cutting, font,
-	set_font, style, style_black, temp, temp_append, temp_append_at, temp_append_int, temp_clear,
+	set_font, style, style_black, temp, temp_append, temp_append_int, temp_clear,
 };
 use crate::advisors::AdvisorWords;
 use crate::advisors::advisor_base::{advisors, screen_player, set_class, sound};
@@ -175,7 +175,7 @@ fn press_button(cx: &mut UiCx<'_>, id: WindowId, r#box: UiRect, text: Option<Vec
 	}
 	temp_clear(cx);
 	if let Some(text) = text {
-		temp_append_at(cx, &text);
+		temp_append(cx, &text);
 	}
 	let f = font(cx, 0xc);
 	draw_temp_at(cx, SurfaceAt::Form(id), f, left + 7, top + 8);
@@ -832,7 +832,7 @@ impl DomesticAdvisor {
 		let open = |cx: &mut UiCx<'_>, page: &[u8]| {
 			tooltip_hide(cx);
 			let pedia = cx.ui.civilopedia.id;
-			Civilopedia::open_entry(cx, pedia, page, 1);
+			Civilopedia::open_entry(cx, pedia, page, true);
 		};
 		if y > 0xf5 && y < 0x122 {
 			if x > 0xea && x < 0x117 {
@@ -1106,7 +1106,7 @@ impl DomesticAdvisor {
 		style_black(cx, surface);
 		temp_clear(cx);
 		let title = label(cx, id, 23);
-		temp_append_at(cx, &title);
+		temp_append(cx, &title);
 		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let width = background_width(cx);
 		let back = SurfaceAt::Form(advisors(cx));
@@ -1235,7 +1235,7 @@ impl DomesticAdvisor {
 		for (text, x) in [(19, 0x74), (18, 0x2b8), (15, 0x37a)] {
 			temp_clear(cx);
 			let heading = label(cx, id, text);
-			temp_append_at(cx, &heading);
+			temp_append(cx, &heading);
 			draw_temp_at(cx, surface, f, x, 0x102);
 		}
 		let screen = screen_player(cx);
@@ -1258,7 +1258,7 @@ impl DomesticAdvisor {
 			let y = row_box.top + 0xf;
 			temp_clear(cx);
 			let name = cx.gs.cities[city].name.view().to_vec();
-			temp_append_at(cx, &name);
+			temp_append(cx, &name);
 			if cx.es.temp_str.size() > 0xa {
 				cx.es.temp_str.data_mut()[0xa] = 0;
 				temp_append(cx, b"...");
@@ -1386,10 +1386,10 @@ impl DomesticAdvisor {
 			temp_clear(cx);
 			if kind == City::IMPROVEMENT {
 				let name = scenario::building(cx.gs, which).name.view().to_vec();
-				temp_append_at(cx, &name);
+				temp_append(cx, &name);
 			} else if kind == City::UNIT {
 				let name = scenario::unit_type(cx.gs, which).name.view().to_vec();
-				temp_append_at(cx, &name);
+				temp_append(cx, &name);
 			}
 			let governor = cx.gs.cities[city].governor;
 			let build_font = font_get(cx, 0xa, if governor & 0x10 != 0 { 2 } else { 0 });
@@ -1443,10 +1443,10 @@ impl DomesticAdvisor {
 		let gold_line =
 			|cx: &mut UiCx<'_>, text: u32, f: Option<DrawingFontRef>, y: i32, value: i32| {
 				let line = label(cx, id, text);
-				temp_append_at(cx, &line);
+				temp_append(cx, &line);
 				temp_append(cx, b" ");
 				let gold = label(cx, id, 25);
-				temp_append_at(cx, &gold);
+				temp_append(cx, &gold);
 				temp_append_int(cx, value);
 				let shown = temp(cx);
 				Surface::draw_text_right_with_font(
@@ -1482,7 +1482,7 @@ impl DomesticAdvisor {
 		style(cx, surface, 0x80000de5);
 		temp_clear(cx);
 		let total_label = label(cx, id, 0);
-		temp_append_at(cx, &total_label);
+		temp_append(cx, &total_label);
 		temp_append(cx, b" ");
 		let total = Player::total_income(cx.gs, player);
 		temp_append_int(cx, total);
@@ -1494,10 +1494,10 @@ impl DomesticAdvisor {
 			|cx: &mut UiCx<'_>, f: Option<DrawingFontRef>, at_y: i32, value: i32, text: u32| {
 				temp_clear(cx);
 				let gold = label(cx, id, 26);
-				temp_append_at(cx, &gold);
+				temp_append(cx, &gold);
 				temp_append_int(cx, value);
 				let line = label(cx, id, text);
-				temp_append_at(cx, &line);
+				temp_append(cx, &line);
 				draw_temp_at(cx, surface, f, 0x181, at_y);
 			};
 		let science = Player::cities_science(cx.gs, player);
@@ -1526,7 +1526,7 @@ impl DomesticAdvisor {
 		let expenses = font(cx, 0xe);
 		temp_clear(cx);
 		let costs_label = label(cx, id, 5);
-		temp_append_at(cx, &costs_label);
+		temp_append(cx, &costs_label);
 		temp_append(cx, b" ");
 		let costs = player_total_costs(cx.gs, player);
 		temp_append_int(cx, costs);
@@ -1557,21 +1557,21 @@ impl DomesticAdvisor {
 		temp_clear(cx);
 		let net = font(cx, 0xe);
 		let line = label(cx, id, 38);
-		temp_append_at(cx, &line);
+		temp_append(cx, &line);
 		temp_append(cx, b" ");
 		if income >= 0 {
 			let (gain, gold) = (label(cx, id, 39), label(cx, id, 25));
-			temp_append_at(cx, &gain);
-			temp_append_at(cx, &gold);
+			temp_append(cx, &gain);
+			temp_append(cx, &gold);
 		} else {
 			let loss = label(cx, id, 40);
-			temp_append_at(cx, &loss);
+			temp_append(cx, &loss);
 		}
 		temp_append_int(cx, income);
 		draw_temp_at(cx, surface, net, 0xfa, 0xc6);
 		temp_clear(cx);
 		let treasury_label = label(cx, id, 27);
-		temp_append_at(cx, &treasury_label);
+		temp_append(cx, &treasury_label);
 		temp_append(cx, b" ");
 		let treasury = {
 			let p = &cx.gs.players[screen_player(cx) as usize];
@@ -1580,7 +1580,7 @@ impl DomesticAdvisor {
 		temp_append_int(cx, treasury);
 		temp_append(cx, b" ");
 		let gold_label = label(cx, id, 28);
-		temp_append_at(cx, &gold_label);
+		temp_append(cx, &gold_label);
 		draw_temp_centered(cx, surface, net, 0x4b, 0xc6, 0xa3);
 		// What the player researches, and in how many turns.
 		style(cx, surface, 0x80004891);
@@ -1596,12 +1596,12 @@ impl DomesticAdvisor {
 		*cx.es.temp_str.data_mut() = buffer;
 		temp_append(cx, b" ");
 		let before = label(cx, id, 21);
-		temp_append_at(cx, &before);
+		temp_append(cx, &before);
 		let mut buffer = *cx.es.temp_str.data();
 		Player::research_turns_text(&mut cx.rules(), player, &mut buffer, research, true);
 		*cx.es.temp_str.data_mut() = buffer;
 		let after = label(cx, id, 22);
-		temp_append_at(cx, &after);
+		temp_append(cx, &after);
 		set_font(cx, surface, science);
 		fit_by_surface(cx, surface, 0xda);
 		draw_temp_at(cx, surface, science, 0x236, 0xa9);
@@ -1819,7 +1819,7 @@ impl DomesticAdvisor {
 		let exit = civ3_game::state::labels::get(cx.gs, cx.es, EXIT_WORD)
 			.unwrap_or_default()
 			.to_vec();
-		temp_append_at(cx, &exit);
+		temp_append(cx, &exit);
 		let tip = temp(cx);
 		Button::set_tooltip(cx, close, Some(&tip));
 		dispatch::close(cx, close);
@@ -1834,7 +1834,7 @@ impl DomesticAdvisor {
 		surface.get(cx).set_style0(0x80000000, !0u32, 2, 2);
 		let label_at = |cx: &mut UiCx<'_>, text: &[u8], r#box: UiRect| {
 			temp_clear(cx);
-			temp_append_at(cx, text);
+			temp_append(cx, text);
 			let f = font(cx, 0xc);
 			draw_temp_at(cx, surface, f, r#box.left - 0x5a, r#box.top + 0xb);
 			temp_clear(cx);
@@ -1866,7 +1866,7 @@ impl DomesticAdvisor {
 		let me = screen_player(cx);
 		let government = cx.gs.players[me as usize].government;
 		let name = scenario::government(cx.gs, government).name.view().to_vec();
-		temp_append_at(cx, &name);
+		temp_append(cx, &name);
 		text(cx, government_box);
 		temp_clear(cx);
 		// The mobilization, with a tech of its flag 0x20: its label, its
@@ -1881,7 +1881,7 @@ impl DomesticAdvisor {
 				_ => None,
 			};
 			if let Some(state) = state {
-				temp_append_at(cx, &state);
+				temp_append(cx, &state);
 			}
 			text(cx, mobilize_box);
 		}

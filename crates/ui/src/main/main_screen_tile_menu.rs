@@ -262,9 +262,9 @@ impl MainScreen {
 		let pedia = cx.ui.civilopedia.id;
 		if button == RIGHT_BUTTON {
 			if icon == EMBASSY_ICON {
-				Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, 1);
+				Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, true);
 			} else if icon == SPY_ICON {
-				Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, 1);
+				Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, true);
 			}
 		} else if button == LEFT_BUTTON && icon != -1 && icon != CAPITAL_ICON {
 			let espionage = cx.ui.espionage_screen.id;

@@ -125,7 +125,7 @@ impl City {
 			}
 			let found = match r#type {
 				City::IMPROVEMENT => City::can_build_improvement(cx.gs, city, id, 1),
-				City::UNIT => City::can_build_unit(cx.gs, city, id, true, 1, 0),
+				City::UNIT => City::can_build_unit(cx.gs, city, id, true, false),
 				_ => false,
 			};
 			if found {

@@ -194,7 +194,7 @@ impl City {
 			{
 				let mut u = scenario::unit_type(cx.gs, id).upgrade_to;
 				while u != -1 {
-					if City::can_build_unit(cx.gs, city, u, true, 0, 0) {
+					if City::can_build_unit(cx.gs, city, u, true, false) {
 						City::set_production(cx, city, City::UNIT, u, 0);
 						break;
 					}

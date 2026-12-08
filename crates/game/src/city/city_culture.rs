@@ -225,7 +225,7 @@ pub fn opinion(gs: &GameState, mine: i32, theirs: i32) -> i32 {
 	let pct = f64::from(mine) * f64::from(FLOAT_100) / f64::from(theirs) + f64::from(FLOAT_HALF);
 	let ratio = ftol(pct);
 	let s = &gs.scenario;
-	let ratio_of = |i: i32| scenario::record(&s.cultures, i).ratio_percent;
+	let ratio_of = |i: i32| scenario::record(s.cultures.as_deref(), i).ratio_percent;
 	let mut best = None;
 	for i in 0..s.culture_count {
 		let r = ratio_of(i);

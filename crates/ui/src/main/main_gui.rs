@@ -376,7 +376,7 @@ impl MainGui {
 			}
 			8 => {
 				let civilopedia = cx.ui.civilopedia.id;
-				Civilopedia::open_entry(cx, civilopedia, source_literals::STR_MENU_MAIN, 1);
+				Civilopedia::open_entry(cx, civilopedia, source_literals::STR_MENU_MAIN, true);
 			}
 			9 => {
 				// The advisors, modal; a key they ended with is posted to the
@@ -1587,7 +1587,7 @@ impl MainGui {
 					temp_clear(cx);
 					lines = 1;
 					let experience = cx.gs.units[unit].experience;
-					let name = scenario::record(&cx.gs.scenario.experience, experience)
+					let name = scenario::record(cx.gs.scenario.experience.as_deref(), experience)
 						.name
 						.view()
 						.to_vec();

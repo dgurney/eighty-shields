@@ -15,8 +15,8 @@ use civ3_game::state::scenario;
 use crate::art_loader::draw_held;
 use crate::civilopedia::{CivilopediaEntry, CivilopediaMadeEntry, Entry, RecordAt};
 use crate::civilopedia_page::{
-	self as page, Page, cut_whole, draw_file, entry, form_surface, free_allowed, free_texts, label,
-	temp, the_civilopedia, the_civilopedia_mut, window_surface,
+	self as page, Page, cut_whole, draw_file, entry, form_surface, label, temp, the_civilopedia,
+	the_civilopedia_mut, window_surface,
 };
 use crate::engine::form::Form;
 use crate::engine::text::text_flow::SurfaceTextFlow;
@@ -69,7 +69,7 @@ impl CivilopediaMadeEntry {
 	/// clamped as a record's are. One further past has a record as
 	/// constructed and no name, which the original leaves unset on the heap
 	/// (here empty).
-	pub fn terrain(cx: &mut UiCx<'_>, index: i32, made: u8) -> Entry {
+	pub fn terrain(cx: &mut UiCx<'_>, index: i32, made: bool) -> Entry {
 		let mut entry = CivilopediaEntry {
 			vtable: civ3_base::vtable!(CIVILOPEDIA_TERRAIN_VTABLE),
 			kind: CivilopediaEntry::TERRAIN,
@@ -78,7 +78,7 @@ impl CivilopediaMadeEntry {
 			line_count: -1,
 			..CivilopediaEntry::default()
 		};
-		let record_at = if made == 0 {
+		let record_at = if !made {
 			let t = scenario::terrain(cx.gs, index);
 			let (name, key) = (t.name().to_vec(), t.civilopedia_entry.view().to_vec());
 			set_name_and_key(&mut entry, &name, &key);
@@ -125,21 +125,10 @@ impl CivilopediaMadeEntry {
 		};
 		Entry::CivilopediaTerrain(CivilopediaMadeEntry {
 			entry,
-			made,
+			made: u8::from(made),
 			record_at,
 			..CivilopediaMadeEntry::default()
 		})
-	}
-
-	/// Its destructor: its texts freed, its own record ended and freed, then
-	/// its links.
-	pub fn terrain_destruct(m: &mut CivilopediaMadeEntry) {
-		free_texts(&mut m.entry);
-		if m.made != 0 {
-			// Its own record's destructor, and the record freed.
-			m.record_at = RecordAt::None;
-		}
-		free_allowed(&mut m.entry);
 	}
 }
 

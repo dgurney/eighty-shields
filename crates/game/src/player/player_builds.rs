@@ -71,7 +71,7 @@ const ORDER_IMPROVEMENT: i32 = City::IMPROVEMENT;
 
 fn optimal_cities(gs: &GameState) -> i32 {
 	let size = gs.scenario.map.world.world_size;
-	scenario::record(&gs.scenario.world_sizes, size).optimal_cities
+	scenario::record(gs.scenario.world_sizes.as_deref(), size).optimal_cities
 }
 
 /// Whether it knows a tech of a record's: none, yes; the tech count, never.

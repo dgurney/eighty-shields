@@ -682,7 +682,7 @@ impl Worker {
 		Player::has_tech(
 			gs,
 			self.owner,
-			scenario::record(&gs.scenario.worker_jobs, job).required_tech,
+			scenario::record(gs.scenario.worker_jobs.as_deref(), job).required_tech,
 		)
 	}
 	fn job_resources(self, gs: &mut GameState, job: i32, x: i32, y: i32) -> bool {

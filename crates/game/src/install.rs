@@ -35,8 +35,8 @@ use source_literals::*;
 /// The start-up's folders, language, labels and fonts: the folders Saves,
 /// Saves\Auto and Scenarios made, the language from text\version.txt and the
 /// preferences' Language, the text labels with the popups' OK and Cancel, the
-/// explosions' palette, and the interface's start-up (its fonts). true where
-/// the labels cannot be read.
+/// explosions' palette, and the interface's start-up (its fonts): false
+/// where the labels cannot be read.
 pub fn startup_init(cx: &mut Cx<'_>) -> bool {
 	for folder in [STR_SAVES, STR_SAVES_AUTO, STR_SCENARIOS_FOLDER] {
 		let _ = civ3_io::file::make_directory(folder.get());
@@ -49,9 +49,9 @@ pub fn startup_init(cx: &mut Cx<'_>) -> bool {
 	text_close(cx.es);
 	let language = prefs::read_int(cx, STR_LANGUAGE, language as i32, 0);
 	language_set(cx.es, language as u32);
-	if labels_load(cx) {
-		return true;
+	if !labels_load(cx) {
+		return false;
 	}
 	cx.ui.start_fonts(cx.gs, cx.es);
-	false
+	true
 }

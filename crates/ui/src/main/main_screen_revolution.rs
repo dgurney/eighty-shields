@@ -131,7 +131,7 @@ impl MainScreen {
 				break answer;
 			}
 			let entry = scenario::government(cx.gs, g).civilopedia.view().to_vec();
-			Civilopedia::open_entry(cx, pedia, &entry, 1);
+			Civilopedia::open_entry(cx, pedia, &entry, true);
 		};
 		if answer == 1 {
 			let player = who(cx);

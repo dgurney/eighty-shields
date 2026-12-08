@@ -20,7 +20,7 @@ use crate::advisor_base::Advisor;
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_text::{
 	city_at, draw_temp_at, draw_temp_centered, fit_by_font, fit_by_surface, font, font_text_width,
-	set_font, style, style_black, temp, temp_append, temp_append_at, temp_append_int, temp_clear,
+	set_font, style, style_black, temp, temp_append, temp_append_int, temp_clear,
 };
 use crate::advisors::advisor_base::{advisors, screen_player, set_class, sound};
 use crate::advisors_form::AdvisorsForm;
@@ -372,7 +372,7 @@ impl CultureAdvisor {
 		cx.ui.windows.part_mut::<Button>(close).images = sprites.map(Some);
 		temp_clear(cx);
 		let exit = game_label(cx, civ3_game::labels::EXIT_WORD);
-		temp_append_at(cx, &exit);
+		temp_append(cx, &exit);
 		let tip = temp(cx);
 		Button::set_tooltip(cx, close, Some(&tip));
 		dispatch::close(cx, close);
@@ -486,7 +486,7 @@ impl CultureAdvisor {
 		let label_at = |cx: &mut UiCx<'_>, index: usize, f, x, y| {
 			temp_clear(cx);
 			let text = label(cx, id, index);
-			temp_append_at(cx, &text);
+			temp_append(cx, &text);
 			draw_temp_at(cx, surface, f, x, y);
 		};
 		let title = font(cx, 0xe);
@@ -496,7 +496,7 @@ impl CultureAdvisor {
 		temp_clear(cx);
 		let f = font(cx, 0xc);
 		let text = label(cx, id, 0);
-		temp_append_at(cx, &text);
+		temp_append(cx, &text);
 		draw_temp_at(cx, surface, f, 0xed, 0x107);
 		label_at(cx, 7, f, 0x12d, 0x107);
 		style(cx, surface, 0x800014d2);
@@ -516,7 +516,7 @@ impl CultureAdvisor {
 		// it.
 		temp_clear(cx);
 		let text = label(cx, id, 25);
-		temp_append_at(cx, &text);
+		temp_append(cx, &text);
 		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let back = SurfaceAt::Form(advisors(cx));
 		let width = surface_width(cx, back);
@@ -535,7 +535,7 @@ impl CultureAdvisor {
 		// The date.
 		temp_clear(cx);
 		let text = label(cx, id, 27);
-		temp_append_at(cx, &text);
+		temp_append(cx, &text);
 		temp_append(cx, b" ");
 		civ3_game::dates::date_append_text(&mut cx.rules());
 		let f = font(cx, 0x10);
@@ -567,7 +567,7 @@ impl CultureAdvisor {
 			};
 			temp_clear(cx);
 			let name = cx.gs.cities[city].name.view().to_vec();
-			temp_append_at(cx, &name);
+			temp_append(cx, &name);
 			fit_by_font(cx, f, 0x64);
 			let (x, y) = (place.left + 0xa, place.top);
 			draw_temp_at(cx, surface, f, x, y + 7);
@@ -636,7 +636,7 @@ impl CultureAdvisor {
 		temp_clear(cx);
 		style_black(cx, surface);
 		let text = label(cx, id, 2);
-		temp_append_at(cx, &text);
+		temp_append(cx, &text);
 		centered(cx, 0x1be);
 		let player = screen_player(cx);
 		let points = culture_city_points(cx.gs, player, city);
@@ -647,7 +647,7 @@ impl CultureAdvisor {
 		temp_clear(cx);
 		style_black(cx, surface);
 		let text = label(cx, id, 4);
-		temp_append_at(cx, &text);
+		temp_append(cx, &text);
 		centered(cx, 0x21d);
 		temp_clear(cx);
 		style(cx, surface, 0x80007984);
@@ -662,7 +662,7 @@ impl CultureAdvisor {
 		style(cx, surface, 0x80000de5);
 		temp_clear(cx);
 		let text = label(cx, id, 22);
-		temp_append_at(cx, &text);
+		temp_append(cx, &text);
 		draw_temp_centered(cx, surface, f, 0x1ed, 0x74, 0xb0);
 		temp_clear(cx);
 		let total = font(cx, 0xe);
@@ -688,7 +688,7 @@ impl CultureAdvisor {
 		style_black(cx, surface);
 		set_font(cx, surface, title);
 		let name = cx.gs.cities[city].name.view().to_vec();
-		temp_append_at(cx, &name);
+		temp_append(cx, &name);
 		fit_by_surface(cx, surface, 0x69);
 		// The rectangle of the city's name, which the text's drawing gets a
 		// pointer to.
@@ -740,32 +740,32 @@ impl CultureAdvisor {
 				let mut y = top + 5;
 				temp_clear(cx);
 				let name = scenario::building(cx.gs, b).name.view().to_vec();
-				temp_append_at(cx, &name);
+				temp_append(cx, &name);
 				temp_append(cx, b" ");
 				let text = label(cx, id, 11);
-				temp_append_at(cx, &text);
+				temp_append(cx, &text);
 				temp_append(cx, b" ");
 				let name = cx.gs.cities[city].name.view().to_vec();
-				temp_append_at(cx, &name);
+				temp_append(cx, &name);
 				fit_by_font(cx, f, 0x8f);
 				draw_temp_at(cx, surface, f, x, y);
 				temp_clear(cx);
 				y += 0xf;
 				style_black(cx, surface);
 				let text = label(cx, id, 12);
-				temp_append_at(cx, &text);
+				temp_append(cx, &text);
 				temp_append(cx, b" ");
 				// Its year, BC where it is below 0.
 				let year = building_entry(cx.gs, city, b).year;
 				temp_append_int(cx, year.wrapping_abs());
 				temp_append(cx, b" ");
 				let era = game_label(cx, if year < 0 { 0x4a8 } else { 0x4ac });
-				temp_append_at(cx, &era);
+				temp_append(cx, &era);
 				draw_temp_at(cx, surface, f, x, y);
 				temp_clear(cx);
 				y += 0xf;
 				let text = label(cx, id, 26);
-				temp_append_at(cx, &text);
+				temp_append(cx, &text);
 				draw_temp_at(cx, surface, f, x, y);
 				let text = temp(cx);
 				x += font_text_width(cx, f, &text);
@@ -912,7 +912,7 @@ impl CultureAdvisor {
 		let (x, y) = (x as i32, y as i32);
 		let pedia = cx.ui.civilopedia.id;
 		if over_culture_help(x, y) {
-			Civilopedia::open_entry(cx, pedia, STR_GCON_CULTURE, 1);
+			Civilopedia::open_entry(cx, pedia, STR_GCON_CULTURE, true);
 			return;
 		}
 		let Some(region) = region_id_at(cx, id, x, y) else {
@@ -945,7 +945,7 @@ impl CultureAdvisor {
 		}
 		let kind = civilopedia_kind(cx.gs, building as u32);
 		let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32);
-		Civilopedia::show_entry(cx, pedia, link, 1);
+		Civilopedia::show_entry(cx, pedia, link, true);
 	}
 
 	/// `uint8_t may_close()`: where it keeps no art, its pictures deleted.
@@ -1322,7 +1322,7 @@ pub fn culture_compare_text(cx: &mut UiCx<'_>, mine: i32, theirs: i32) -> Vec<u8
 	}
 	// The call at 0x004f8dfe keeps the receiver and two saved registers.
 	let k = civ3_game::city::city_culture::opinion(cx.gs, mine, theirs);
-	scenario::record(&cx.gs.scenario.cultures, k)
+	scenario::record(cx.gs.scenario.cultures.as_deref(), k)
 		.name
 		.view()
 		.to_vec()

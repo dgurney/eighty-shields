@@ -371,6 +371,6 @@ impl WonderSplash {
 		let kind = civilopedia_kind(cx.gs, building);
 		let pedia = cx.ui.civilopedia.id;
 		let link = Civilopedia::linked_entry(cx.ui, pedia, building as i32, kind as i32) as u32;
-		Civilopedia::show_entry(cx, pedia, link as i32, 1);
+		Civilopedia::show_entry(cx, pedia, link as i32, true);
 	}
 }

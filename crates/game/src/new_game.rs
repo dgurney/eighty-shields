@@ -77,9 +77,6 @@ fn empty<H: ListItem>(gs: &mut GameState, list: fn(&mut GameState) -> &mut IdLis
 const MODE_NEW: i32 = 0;
 const MODE_AUTOMATIC: i32 = 2;
 const MODE_SCENARIO: i32 = 3;
-// What the screen gives where the players' choices were made (else -1,
-// cancelled).
-const SCREEN_DONE: i32 = 1;
 // A world size's limits: the map's width and height, even, from 16 to 362,
 // its distance between civilizations from 1, and its civilizations from 1
 // to 31.
@@ -210,8 +207,10 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 	}
 	if generated {
 		let gs = &mut *cx.gs;
-		let world_size =
-			scenario::record(&gs.scenario.world_sizes, gs.scenario.map.world.world_size);
+		let world_size = scenario::record(
+			gs.scenario.world_sizes.as_deref(),
+			gs.scenario.map.world.world_size,
+		);
 		let (width, height, civ_distance, size_civs) = (
 			world_size.width,
 			world_size.height,
@@ -301,16 +300,10 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		}
 		screen_civ
 	} else {
-		let mut chosen_civilization = 0;
 		cx.ui.player_setup_open(cx.gs, cx.es);
-		let cancelled = cx.ui.player_setup_run(
-			cx.gs,
-			cx.es,
-			&mut chosen_civilization,
-			&mut civs,
-			&mut leader,
-			mode == MODE_NEW,
-		) != SCREEN_DONE;
+		let (chosen_civilization, done) =
+			cx.ui
+				.player_setup_run(cx.gs, cx.es, &mut civs, &mut leader, mode == MODE_NEW);
 		for k in 0..cx.gs.scenario.map.civ_count {
 			let v = civs[k as usize];
 			if v != 0 && v != -1 {
@@ -323,7 +316,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			chosen_civilization
 		};
 		cx.ui.player_setup_close(cx.gs, cx.es);
-		if cancelled {
+		if !done {
 			return 1;
 		}
 		screen_civ

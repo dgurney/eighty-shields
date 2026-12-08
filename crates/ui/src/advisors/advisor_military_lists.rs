@@ -1,5 +1,6 @@
 //! The military advisor's lists by type, their bars, and its draw.
 
+use civ3_base::text::cstr;
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::WindowId;
@@ -14,8 +15,10 @@ use civ3_game::unit::unit_screens::icon_index;
 use crate::advisor_base::Advisor;
 use crate::advisor_military::{MilitaryAdvisor, UnitRows};
 use crate::advisor_military_text::{
-	debug_bit, draw_text_at, fit_text, get_font, give_owner_palette, set_font, set_style,
-	style_black, style_gold, style_red, temp, text_add, text_add_number, text_clear, text_length,
+	debug_bit, fit_text, give_owner_palette, style_gold, style_red,
+};
+use crate::advisor_text::{
+	self, draw_temp_at, set_font, style_black, temp, temp_append, temp_append_int, temp_clear,
 };
 use crate::advisors::AdvisorWords;
 use crate::advisors::advisor_base::{advisors, screen_player, sound};
@@ -366,12 +369,12 @@ impl MilitaryAdvisor {
 	pub fn list_by_type(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
 		let mine_at_entry = p == screen_player(cx);
 		let page = screen(cx, id).first_type_row[usize::from(!mine_at_entry)];
-		let made = |rows: &UnitRows| rows.player == p && rows.listed != 0 && rows.row_count >= 1;
+		let made = |rows: &UnitRows| rows.player == Some(p) && rows.listed && rows.row_count >= 1;
 		let mut total = 0;
 		let mut rows = take_rows(cx, id, mine_at_entry);
 		if !made(&rows) {
 			unit_rows_reset(cx.gs, &mut rows);
-			rows.player = p;
+			rows.player = Some(p);
 			let watched = |cx: &UiCx<'_>| {
 				let shown = shown_player(cx, id);
 				p == shown && shown != screen_player(cx)
@@ -477,13 +480,13 @@ impl MilitaryAdvisor {
 					row.units[next as usize] = this_id;
 				}
 				unit_rows_at(&mut rows, i as u32).r#type = t;
-				unit_rows_at(&mut rows, i as u32).listed = 1;
+				unit_rows_at(&mut rows, i as u32).listed = true;
 				if i >= rows.row_count {
 					rows.row_count = total;
 				}
 				t += 1;
 			}
-			rows.listed = 1;
+			rows.listed = true;
 		}
 		let drawn = made(&rows);
 		let row_count = rows.row_count;
@@ -531,28 +534,28 @@ impl MilitaryAdvisor {
 		} else {
 			screen(cx, id).shown_city_names[k]
 		};
-		text_clear(cx);
+		temp_clear(cx);
 		style_black(cx, surface);
-		let font = get_font(cx, 0xc);
+		let font = advisor_text::font(cx, 0xc);
 		set_font(cx, surface, font);
 		let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
-		text_add(cx, &name);
+		temp_append(cx, &name);
 		fit_text(cx, surface);
-		draw_text_at(
+		draw_temp_at(
 			cx,
 			surface,
 			font,
-			(name_rect.left + 0xa) as u32,
-			((name_rect.bottom - name_rect.top) / 2 + name_rect.top - 3) as u32,
+			name_rect.left + 0xa,
+			(name_rect.bottom - name_rect.top) / 2 + name_rect.top - 3,
 		);
-		text_clear(cx);
+		temp_clear(cx);
 		let mut more = scroll > 0;
 		let rest = if p == screen_player(cx) {
 			screen(cx, id).our_unit_rows[k]
 		} else {
 			screen(cx, id).shown_unit_rows[k]
 		};
-		get_font(cx, 9);
+		advisor_text::font(cx, 9);
 		style_gold(cx, surface);
 		let me = screen_player(cx);
 		let icon_index = icon_index(&mut cx.rules(), r#type, me, 0) as u32;
@@ -592,7 +595,7 @@ impl MilitaryAdvisor {
 					give_owner_palette(cx, p, Some(icon), &mut palette);
 					draw_sprite(cx, icon, surface, left, y);
 				}
-				text_clear(cx);
+				temp_clear(cx);
 				x += 0x20;
 			}
 			count += 1;
@@ -603,14 +606,14 @@ impl MilitaryAdvisor {
 		} else {
 			screen(cx, id).shown_city_names[k]
 		};
-		text_clear(cx);
+		temp_clear(cx);
 		style_black(cx, surface);
-		let font = get_font(cx, 0xc);
+		let font = advisor_text::font(cx, 0xc);
 		let before = label(cx, id, 18);
-		text_add(cx, &before);
-		text_add_number(cx, count);
+		temp_append(cx, &before);
+		temp_append_int(cx, count);
 		let after = label(cx, id, 20);
-		text_add(cx, &after);
+		temp_append(cx, &after);
 		let text = temp(cx);
 		Surface::draw_text_right_with_font(
 			cx,
@@ -619,9 +622,9 @@ impl MilitaryAdvisor {
 			&text,
 			(name_again.left + 5) as u32,
 			((name_again.bottom - name_again.top) / 2 + name_again.top - 3) as u32,
-			text_length(&text) as i32,
+			cstr::len(&text) as u32 as i32,
 		);
-		text_clear(cx);
+		temp_clear(cx);
 	}
 
 	/// The screen drawn (0x005736d0): its background, its map with the
@@ -669,9 +672,9 @@ impl MilitaryAdvisor {
 			)
 		});
 		let say_hidden = |cx: &mut UiCx<'_>| {
-			text_clear(cx);
+			temp_clear(cx);
 			let text = label(cx, id, 11);
-			text_add(cx, &text);
+			temp_append(cx, &text);
 			let text = temp(cx);
 			AdvisorWords::say_snippet(cx, 2, &text);
 		};
@@ -680,8 +683,8 @@ impl MilitaryAdvisor {
 		};
 		let refused = |cx: &mut UiCx<'_>| {
 			MilitaryAdvisor::draw_map(cx, id, false, -1, -1);
-			get_font(cx, 0x14);
-			set_style(cx, surface, color_from_rgb(0xed, 0x1c, 0x24));
+			advisor_text::font(cx, 0x14);
+			advisor_text::style(cx, surface, color_from_rgb(0xed, 0x1c, 0x24));
 			say_hidden(cx);
 		};
 		let unit = live_unit(cx, screen(cx, id).hovered_unit);
@@ -735,7 +738,7 @@ impl MilitaryAdvisor {
 					let shown = shown_player(cx, id);
 					MilitaryAdvisor::draw_cities(cx, id, shown);
 				} else {
-					get_font(cx, 0x14);
+					advisor_text::font(cx, 0x14);
 					style_red(cx, surface);
 					say_hidden(cx);
 				}

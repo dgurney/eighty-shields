@@ -961,7 +961,7 @@ pub fn picker_popup_delete(cx: &mut UiCx<'_>, popup: WindowId, free: bool) {
 /// its entry's page of the Civilopedia.
 pub fn picker_show_civilopedia(cx: &mut UiCx<'_>, id: i32) {
 	let civilopedia = cx.ui.civilopedia.id;
-	Civilopedia::show_entry(cx, civilopedia, id, 1);
+	Civilopedia::show_entry(cx, civilopedia, id, true);
 }
 
 /// And a hover plays the click.

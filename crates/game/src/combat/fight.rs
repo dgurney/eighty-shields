@@ -129,7 +129,7 @@ fn text(cx: &Cx<'_>, label: u32) -> Vec<u8> {
 
 /// The retreat bonus of a unit's experience level.
 fn retreat_bonus(gs: &GameState, u: UnitRef) -> i32 {
-	scenario::record(&gs.scenario.experience, gs.units[u].experience).retreat_bonus
+	scenario::record(gs.scenario.experience.as_deref(), gs.units[u].experience).retreat_bonus
 }
 
 /// A unit's own name, or its type's.

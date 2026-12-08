@@ -117,7 +117,7 @@ fn generate_map(cx: &mut UiCx<'_>) {
 	let world_size = clamp_int(s.world_size, 0, 4);
 	cx.gs.scenario.map.world.world_size = world_size;
 	let (width, height, distance) = {
-		let size = scenario::record(&cx.gs.scenario.world_sizes, world_size);
+		let size = scenario::record(cx.gs.scenario.world_sizes.as_deref(), world_size);
 		(size.width, size.height, size.civ_distance)
 	};
 	let map = &mut cx.gs.scenario.map;

@@ -359,7 +359,7 @@ impl Choice {
 			Player::city_for_message(gs, owner, land).is_some_and(|(found, _)| found == city);
 		self.enemy_near = enemy_near(gs, owner, city_x, city_y);
 		for t in 0..gs.scenario.unit_type_count {
-			if City::can_build_unit(gs, city, t, true, 0, 0) && strategy(gs, t, 8) {
+			if City::can_build_unit(gs, city, t, true, false) && strategy(gs, t, 8) {
 				self.builds_strategy_8 = true;
 				break;
 			}
@@ -594,7 +594,7 @@ impl Choice {
 		}
 
 		for t in 0..gs.scenario.unit_type_count {
-			if !City::can_build_unit(gs, city, t, true, 1, 0) {
+			if !City::can_build_unit(gs, city, t, true, false) {
 				continue;
 			}
 			let r = scenario::unit_type(gs, t);
@@ -2015,7 +2015,7 @@ impl City {
 			}
 		}
 		for t in 0..gs.scenario.unit_type_count {
-			if City::can_build_unit(gs, city, t, true, 1, 0) {
+			if City::can_build_unit(gs, city, t, true, false) {
 				let v = choice.unit_value(gs, t);
 				if v >= best {
 					best = v;
@@ -2035,7 +2035,7 @@ impl City {
 		let mut cheapest = 99999;
 		for s in [1, 0] {
 			for t in 0..gs.scenario.unit_type_count {
-				if City::can_build_unit(gs, city, t, true, 1, 0) && strategy(gs, t, s) {
+				if City::can_build_unit(gs, city, t, true, false) && strategy(gs, t, s) {
 					let owner = i32::from(gs.cities[city].owner);
 					let cost = Player::unit_cost(gs, owner, t, false);
 					if cost < cheapest {
@@ -2182,7 +2182,7 @@ impl City {
 		let (x, y) = city_xy(cx.gs, city);
 		let defenders = count_units_at(cx.gs, x, y, 6, -1, 0, -1);
 		let keep = |gs: &mut GameState, chosen: &mut CityOrder| {
-			if unit == -1 || !City::can_build_unit(gs, city, unit, true, 0, 0) {
+			if unit == -1 || !City::can_build_unit(gs, city, unit, true, false) {
 				return false;
 			}
 			chosen.r#type = City::UNIT;
@@ -2334,7 +2334,7 @@ impl City {
 			}
 		}
 		for t in 0..gs.scenario.unit_type_count {
-			if City::can_build_unit(gs, city, t, true, 0, 0) {
+			if City::can_build_unit(gs, city, t, true, false) {
 				let cost = Player::unit_cost(gs, p, t, false);
 				if best <= cost {
 					best = cost;
@@ -2352,7 +2352,7 @@ impl City {
 		let count = gs.scenario.unit_type_count;
 		let mut most = 0;
 		for t in 0..count {
-			if City::can_build_unit(gs, city, t, true, 0, 0)
+			if City::can_build_unit(gs, city, t, true, false)
 				&& strategy(gs, t, 0)
 				&& scenario::unit_type(gs, t).attack > most
 			{
@@ -2362,7 +2362,7 @@ impl City {
 		let mut cheapest = i32::MAX;
 		let mut best = -1;
 		for t in 0..count {
-			if !City::can_build_unit(gs, city, t, true, 0, 0)
+			if !City::can_build_unit(gs, city, t, true, false)
 				|| !strategy(gs, t, 0)
 				|| scenario::unit_type(gs, t).attack != most
 			{
@@ -2387,7 +2387,7 @@ impl City {
 			if drafted && !scenario::unit_type(gs, t).has_ability(UnitType::DRAFTABLE as i32) {
 				return false;
 			}
-			if !City::can_build_unit(gs, city, t, true, 0, 0) {
+			if !City::can_build_unit(gs, city, t, true, false) {
 				return false;
 			}
 			let owner = gs.cities[city].owner as usize;
@@ -2426,7 +2426,7 @@ impl City {
 		};
 		let mut most = 0;
 		for t in 0..count {
-			if City::can_build_unit(gs, city, t, true, 0, 0)
+			if City::can_build_unit(gs, city, t, true, false)
 				&& strategy(gs, t, 8)
 				&& most < power(gs, t)
 			{
@@ -2436,7 +2436,7 @@ impl City {
 		let mut cheapest = i32::MAX;
 		let mut best = -1;
 		for t in 0..count {
-			if !City::can_build_unit(gs, city, t, true, 0, 0)
+			if !City::can_build_unit(gs, city, t, true, false)
 				|| !strategy(gs, t, 8)
 				|| power(gs, t) != most
 			{

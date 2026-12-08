@@ -228,14 +228,13 @@ impl Surface {
 		jgl: &mut JglState,
 		surface: SurfaceRef,
 		rect: Option<&Rect>,
-		from: Option<SurfaceRef>,
+		from: SurfaceRef,
 		level: i32,
 		table: &[u16],
 	) -> u32 {
 		if live(jgl, surface).format().bits != 16 {
 			return BAD_BITS;
 		}
-		let from = from.expect("a shade's other surface is given");
 		if live(jgl, from).format().bits != 16 {
 			return BAD_BITS;
 		}

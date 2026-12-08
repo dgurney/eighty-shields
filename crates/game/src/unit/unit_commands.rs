@@ -134,7 +134,7 @@ fn airbase_at(gs: &GameState, x: i32, y: i32) -> Option<crate::tile::MapBuilding
 /// needs at (x, y); and whether the unit's owner can do the job where the
 /// unit stands.
 fn job_tech(gs: &GameState, p: i32, j: i32) -> bool {
-	let tech = scenario::record(&gs.scenario.worker_jobs, j).required_tech;
+	let tech = scenario::record(gs.scenario.worker_jobs.as_deref(), j).required_tech;
 	Player::has_tech(gs, p, tech)
 }
 fn job_resources(gs: &mut GameState, p: i32, j: i32, x: i32, y: i32) -> bool {
