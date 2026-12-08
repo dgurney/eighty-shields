@@ -19,7 +19,7 @@ use crate::main::main_screen::frame_popup;
 use crate::main::main_screen_start::tile_seen;
 use crate::main_screen::MainScreen;
 use crate::popup::Popup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -58,7 +58,7 @@ impl MainScreen {
 	/// war weariness where the war's and the aggression's unhappy are at
 	/// least half the city's unhappy citizens.
 	pub fn disorder_report(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, deferred: bool) {
-		let form = get_popup_form(cx);
+		let form = popup_form(cx);
 		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		if cx.gs.cities[city].status & 1 == 0
 			|| screen_player != i32::from(cx.gs.cities[city].owner)
@@ -212,7 +212,7 @@ impl MainScreen {
 			mp.deferred_args[3] = -1;
 			return;
 		}
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		if !City::can_build_improvement(cx.gs, city, building, 1) {
 			return;
 		}

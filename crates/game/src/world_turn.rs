@@ -416,7 +416,7 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 		t += 1;
 		let (x, y) = place_of(&cx.gs.scenario.map, at, "world_resource_upkeep");
 		let tile = map::tile_at(cx.gs, x, y);
-		let g = cx.gs.tiles[tile].get_resource();
+		let g = cx.gs.tiles[tile].resource();
 		if g == -1 {
 			continue;
 		}
@@ -435,7 +435,7 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 				continue;
 			}
 		} else {
-			owner = i32::from(cx.gs.tiles[tile].get_territory());
+			owner = i32::from(cx.gs.tiles[tile].territory());
 			if owner == 0 {
 				continue;
 			}
@@ -480,12 +480,12 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	}
 	let t = tile(cx);
 	let tracks = Tile::ROAD | Tile::RAILROAD | Tile::MINE | Tile::IRRIGATION;
-	if cx.gs.tiles[t].get_overlays(0) & tracks != 0 {
+	if cx.gs.tiles[t].overlays(0) & tracks != 0 {
 		clear(cx, tracks);
 	}
 	let t = tile(cx);
 	if cx.gs.tiles[t].has_airfield(0) != 0 {
-		let id = cx.gs.tiles[t].get_building();
+		let id = cx.gs.tiles[t].building();
 		if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 			MapBuilding::remove_airbase(cx, b, true);
 		}
@@ -536,7 +536,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	}
 	// The units on it, by tile_units_get, then the walk inlined.
 	let t = tile(cx);
-	let first = cx.gs.tiles[t].get_unit();
+	let first = cx.gs.tiles[t].unit();
 	let mut id = cx.gs.tile_units.get(first, &mut next);
 	while id != -1 {
 		if let Some(u) = cx.gs.unit_list.object(id) {
@@ -612,7 +612,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 				if cx.gs.tiles[tile].terrain_type() != VOLCANO {
 					continue;
 				}
-				let stage = cx.gs.tiles[tile].get_unknown_34();
+				let stage = cx.gs.tiles[tile].unknown_34();
 				if stage <= 0 || stage > ERUPTING {
 					let period = cx.gs.scenario.game_setup.eruption_period as u32;
 					let r = draw(cx.gs, period);
@@ -747,8 +747,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 		}
 		// Below the text's parameters' two -1s, which the original pushes
 		// first.
-		let name =
-			|cx: &Cx<'_>, terrain: i32| scenario::terrain(cx.gs, terrain).get_name().to_vec();
+		let name = |cx: &Cx<'_>, terrain: i32| scenario::terrain(cx.gs, terrain).name().to_vec();
 		let from_name = name(cx, from);
 		text_param(cx, 0, &from_name);
 		if to < TOLD_AS_CHANGE {
@@ -775,7 +774,7 @@ impl Map {
 		let slots = i32::from(cx.gs.scenario.map.tile_count);
 		let mut order = vec![0i32; slots as usize];
 		let here = |gs: &GameState| gs.scenario.map.tile_xy(x, y);
-		let g = cx.gs.tiles[here(cx.gs)].get_resource();
+		let g = cx.gs.tiles[here(cx.gs)].resource();
 		if g == -1 {
 			return;
 		}
@@ -787,7 +786,7 @@ impl Map {
 		};
 		count(cx.gs, -1);
 		if cx.gs.tiles[here(cx.gs)].has_colony() {
-			let id = cx.gs.tiles[here(cx.gs)].get_building();
+			let id = cx.gs.tiles[here(cx.gs)].building();
 			if let Some(colony) = cx.gs.colony_list.object(i32::from(id)) {
 				MapBuilding::remove_colony(cx, colony, true);
 			}
@@ -842,7 +841,7 @@ impl Map {
 					k += 1;
 					let (tx, ty) = place_of(&cx.gs.scenario.map, at, "map_resource_runs_out");
 					let on = cx.gs.scenario.map.tile_xy(tx, ty);
-					if i32::from(cx.gs.tiles[on].get_territory()) != drawn {
+					if i32::from(cx.gs.tiles[on].territory()) != drawn {
 						continue;
 					}
 					if pass == 0
@@ -873,7 +872,7 @@ impl Map {
 				put(cx.gs, tx, ty);
 				found = true;
 				let on = cx.gs.scenario.map.tile_xy(tx, ty);
-				let owner = i32::from(cx.gs.tiles[on].get_territory());
+				let owner = i32::from(cx.gs.tiles[on].territory());
 				tell_found(cx, owner, sx, sy);
 			}
 		}
@@ -951,7 +950,7 @@ impl Player {
 				continue;
 			}
 			let t = map::tile_at(cx.gs, x, y);
-			let landmass = i32::from(cx.gs.tiles[t].get_landmass());
+			let landmass = i32::from(cx.gs.tiles[t].landmass());
 			let Some(city) = nearest_city(
 				cx.gs,
 				x,

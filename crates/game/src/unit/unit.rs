@@ -205,13 +205,13 @@ impl Unit {
 		u
 	}
 
-	/// The unit put first on the tile's chain (the tile's get_unit, then `unit`):
+	/// The unit put first on the tile's chain (the tile's unit, then `unit`):
 	/// in a free slot, or a new one after the last, the list grown where it is
 	/// full; a list without slots leaves the tile with none (-1). A move's
 	/// arrival and the save's reader inline it.
 	pub fn enter(gs: &mut GameState, unit: UnitRef, t: TileRef) {
 		let id = gs.units[unit].id;
-		let first = gs.tiles[t].get_unit();
+		let first = gs.tiles[t].unit();
 		let list = &mut gs.tile_units;
 		let Some(slots) = list.slots.as_mut() else {
 			gs.tiles[t].unit = -1;

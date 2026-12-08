@@ -174,7 +174,7 @@ impl Civilopedia {
 		let surface = SurfaceAt::Form(id);
 		cx.with_surface(surface, |calls, s| s.reset_links(calls));
 		let clear = match cx.ui.windows.part::<Form>(id).surface.jgl_surface {
-			Some(graphics) => cx.es.jgl_state.surfaces[graphics].get_clear_colour(),
+			Some(graphics) => cx.es.jgl_state.surfaces[graphics].clear_colour(),
 			None => 0xff,
 		};
 		Form::clear(cx, id, clear);
@@ -515,7 +515,7 @@ impl Civilopedia {
 		let (x, y) = (a0 as i32, a1 as i32);
 		let hit = form(cx, id).hit_surface.0;
 		let pixel = cx.with_surface(SurfaceAt::Engine(hit), |calls, s| {
-			s.get_pixel(calls.es(), x as u32, y as u32)
+			s.pixel(calls.es(), x as u32, y as u32)
 		});
 		let sound = |cx: &UiCx<'_>| {
 			if feedback_on(cx.es) != 0 {

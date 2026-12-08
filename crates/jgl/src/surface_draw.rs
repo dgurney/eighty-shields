@@ -72,7 +72,7 @@ impl Surface {
 	/// or height or there are no pixels. Neither is tested against 0, and a
 	/// size other than 8, 16, 24 or 32 bits gives none with the lock taken.
 	pub fn pixel(&mut self, x: i32, y: i32) -> Option<PixelAt> {
-		if x >= self.get_width() as i32 || y >= self.get_height() as i32 {
+		if x >= self.width() as i32 || y >= self.height() as i32 {
 			return None;
 		}
 		let pixels = self.lock_pixels()?;
@@ -167,7 +167,7 @@ impl Surface {
 	}
 
 	/// Slot 0xc0: the colour that clears it.
-	pub fn get_clear_colour(&self) -> u32 {
+	pub fn clear_colour(&self) -> u32 {
 		self.clear_colour
 	}
 
@@ -317,9 +317,9 @@ impl Surface {
 		let s = live(jgl, surface);
 		let bits = s.pixel_format.bits;
 		let pixels = s.lock_pixels().map(|_| SpritePixels::Surface(surface));
-		let (pitch, width, height) = (s.pitch, s.get_width() as i32, s.get_height() as i32);
+		let (pitch, width, height) = (s.pitch, s.width() as i32, s.height() as i32);
 		let (own, key) = (s.palette, s.clear_colour as i32);
-		let palette = s.get_palette();
+		let palette = s.palette();
 		{
 			let t = jgl
 				.sprites
@@ -381,7 +381,7 @@ pub fn fill_16(
 	};
 	let width = r.right - r.left;
 	let rows = (r.bottom as u32) - (r.top as u32);
-	let pitch = s.get_pitch();
+	let pitch = s.pitch();
 	lend_one(s.dc, |pixels| {
 		for _ in 0..rows {
 			fill_row_16(pixels, to, pixel, width);
@@ -449,7 +449,7 @@ pub fn fill_8(
 	};
 	let rows = (r.bottom as u32) - (r.top as u32);
 	let width = (r.right as u32) - (r.left as u32);
-	let skip = s.get_pitch() - width;
+	let skip = s.pitch() - width;
 	let quad = (colour as u32 & 0xff) * 0x0101_0101;
 	// The intersection is not empty, so neither count is 0.
 	lend_one(s.dc, |pixels| {
@@ -516,13 +516,13 @@ fn bresenham(
 		right,
 		bottom,
 	} = *s.clip_rect();
-	let pitch = s.get_pitch();
+	let pitch = s.pitch();
 	let dx = x1 - x0;
 	let dy = y1 - y0;
 	let (mut x, mut y) = (x0, y0);
 	// The first pixel's address, by the pitch and then slot 0x18 or 0x20.
 	let first = |s: &mut Surface, x: i32, y: i32| {
-		let row = s.get_pitch();
+		let row = s.pitch();
 		let pixels = if size == 1 { s.bits8() } else { s.bits16() };
 		pixels.expect("a locked surface has pixels").0 + size * (row * (y as u32) + (x as u32))
 	};
@@ -807,7 +807,7 @@ pub fn vline_16(
 	let Some(PixelAt(mut to)) = s.pixel16(x, y0) else {
 		return;
 	};
-	let step = 2 * s.get_pitch();
+	let step = 2 * s.pitch();
 	lend_one(s.dc, |pixels| {
 		for _ in y0..=y1 {
 			store16(pixels, to, pixel);
@@ -864,7 +864,7 @@ pub fn vline_8(s: &mut Surface, x: i32, mut y0: i32, mut y1: i32, colour: i32) {
 	let Some(PixelAt(mut to)) = s.pixel8(x, y0) else {
 		return;
 	};
-	let step = s.get_pitch();
+	let step = s.pitch();
 	let pixel = colour as u8;
 	lend_one(s.dc, |pixels| {
 		for _ in y0..=y1 {
@@ -947,7 +947,7 @@ pub fn tint_16(
 	};
 	let rows = (r.bottom as u32) - (r.top as u32);
 	let width = r.right - r.left;
-	let pitch = s.get_pitch();
+	let pitch = s.pitch();
 	let tint = Tint::new(colour as u32 & 0xffff, percent);
 	lend_one(s.dc, |pixels| {
 		for _ in 0..rows {
@@ -983,7 +983,7 @@ pub fn shade_16(
 	let width = (r.right as u32) - (r.left as u32);
 	let rows = (r.bottom as u32) - (r.top as u32);
 	// Both surfaces' rows skip what this one's pitch leaves.
-	let skip = 2 * (s.get_pitch() - width);
+	let skip = 2 * (s.pitch() - width);
 	let dc = s.dc;
 	// `from`'s first pixel, which is none where the rectangle is past its
 	// size: the original walks a null pointer then, and reads through it
@@ -1098,7 +1098,7 @@ pub fn remap_8(s: &mut Surface, rect: Rect, table: &[u8; 256]) -> u32 {
 	}
 	let width = (r.right as u32) - (r.left as u32);
 	let rows = (r.bottom as u32) - (r.top as u32);
-	let skip = s.get_pitch() - width;
+	let skip = s.pitch() - width;
 	let Some(PixelAt(mut at)) = s.pixel(r.left, r.top) else {
 		return NOT_LOCKED;
 	};

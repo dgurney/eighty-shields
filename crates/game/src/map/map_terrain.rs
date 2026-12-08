@@ -95,7 +95,7 @@ fn at_index(gs: &GameState, index: u32) -> TileRef {
 }
 
 fn landmass_of(gs: &GameState, t: TileRef) -> u16 {
-	gs.tiles[t].get_landmass() as u16
+	gs.tiles[t].landmass() as u16
 }
 
 fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
@@ -203,7 +203,7 @@ impl Map {
 			if base_of(cx.gs, at_index(cx.gs, index)) != Tile::GRASSLAND {
 				continue;
 			}
-			if cx.gs.tiles[at_index(cx.gs, index)].get_resource() != -1 {
+			if cx.gs.tiles[at_index(cx.gs, index)].resource() != -1 {
 				continue;
 			}
 			if draw(&mut rng, 3) != 0 {
@@ -520,7 +520,7 @@ impl Map {
 			let index = i;
 			i += 1;
 			let tile = |gs: &GameState| at_index(gs, index);
-			let marked = |gs: &GameState| gs.tiles[tile(gs)].get_features() & KEPT != 0;
+			let marked = |gs: &GameState| gs.tiles[tile(gs)].features() & KEPT != 0;
 			let tundra = base_of(cx.gs, tile(cx.gs)) == Tile::TUNDRA;
 			if !tundra
 				&& base_of(cx.gs, tile(cx.gs)) != Tile::OCEAN

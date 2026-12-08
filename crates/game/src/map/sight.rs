@@ -40,7 +40,7 @@ fn redraw(cx: &mut Cx<'_>, x: i32, y: i32) {
 fn remember(gs: &mut GameState, player: i32, x: i32, y: i32) {
 	let id = id_of(gs, player);
 	let t = map::tile_at(gs, x, y);
-	let overlays = gs.tiles[t].get_overlays(0) as u8;
+	let overlays = gs.tiles[t].overlays(0) as u8;
 	gs.tiles[t].seen_overlays[(id as u32 & 0xff) as usize] = overlays;
 }
 

@@ -417,7 +417,7 @@ impl City {
 		}
 		let (cx_, cy_) = place(gs, city);
 		let (mut carried, mut captors, mut counted) = (0, 0, 0);
-		let land = gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].get_landmass();
+		let land = gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].landmass();
 		let away = Player::capital_landmass(gs, owner) != i32::from(land);
 		let counts = |gs: &mut GameState, u: UnitRef| City::counts_unit(gs, Some(u), -1) != 0;
 		let mut next = 0;
@@ -647,7 +647,7 @@ impl City {
 	/// its owner's territory where its slot instruct_worker finds no job.
 	pub fn tiles_without_jobs(cx: &mut Cx<'_>, city: CityRef, exact: u32) -> i32 {
 		let (cx_, cy_) = place(cx.gs, city);
-		let land = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, cx_, cy_)].get_landmass();
+		let land = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, cx_, cy_)].landmass();
 		let mut count = 0;
 		for k in 1..AREA_TILES {
 			let (x, y) = around(cx.gs, city, k);
@@ -656,10 +656,10 @@ impl City {
 				continue;
 			}
 			let tile = map.tile_at(cx.gs, x, y);
-			if cx.gs.tiles[tile].get_landmass() != land {
+			if cx.gs.tiles[tile].landmass() != land {
 				continue;
 			}
-			let territory = cx.gs.tiles[tile].get_territory();
+			let territory = cx.gs.tiles[tile].territory();
 			if territory != cx.gs.cities[city].owner {
 				continue;
 			}

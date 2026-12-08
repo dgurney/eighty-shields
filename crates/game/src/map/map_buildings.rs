@@ -338,7 +338,7 @@ impl Map {
 		if gs.tiles[tile_at(gs, x, y)].has_radar(0) == 0 {
 			return;
 		}
-		let id = gs.tiles[tile_at(gs, x, y)].get_building();
+		let id = gs.tiles[tile_at(gs, x, y)].building();
 		if let Some(b) = gs.radar_tower_list.object(i32::from(id)) {
 			MapBuilding::remove_radar_tower(cx, b);
 		}
@@ -349,7 +349,7 @@ impl Map {
 		if gs.tiles[tile_at(gs, x, y)].has_outpost(0) == 0 {
 			return;
 		}
-		let id = gs.tiles[tile_at(gs, x, y)].get_building();
+		let id = gs.tiles[tile_at(gs, x, y)].building();
 		if let Some(b) = gs.outpost_list.object(i32::from(id)) {
 			MapBuilding::remove_outpost(cx, b);
 		}

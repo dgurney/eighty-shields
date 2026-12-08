@@ -17,7 +17,7 @@ use crate::engine::form::{SurfaceAt, Window};
 use crate::engine::window::message_pump::cursor_update;
 use crate::main::main_gui::sprite_onto;
 use crate::main_screen::MainScreen;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
@@ -81,13 +81,13 @@ fn job_order(cx: &mut UiCx<'_>, u: UnitRef, command: u32, job: i32, state: i32) 
 /// AI's strategy bit 12 [guess: a worker], whose tiles the automatic
 /// orders work (state 0x14, its irrigation; 0x19, all its jobs).
 fn nearest_own_city(cx: &mut UiCx<'_>, u: UnitRef) -> Option<CityRef> {
-	get_popup_form(cx);
+	popup_form(cx);
 	let unit = &cx.gs.units[u];
 	if (scenario::unit_type(cx.gs, unit.r#type).ai_strategies >> 12) & 1 == 0 {
 		return None;
 	}
 	let (x, y, owner) = (unit.x, unit.y, unit.owner);
-	let landmass = i32::from(cx.gs.tiles[map::tile_at(cx.gs, x, y)].get_landmass());
+	let landmass = i32::from(cx.gs.tiles[map::tile_at(cx.gs, x, y)].landmass());
 	nearest_city(cx.gs, x, y, owner, landmass, -1, -1, None)
 }
 

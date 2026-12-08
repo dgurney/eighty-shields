@@ -113,8 +113,8 @@ pub(crate) fn draw_background(cx: &mut UiCx<'_>, id: WindowId) {
 		&& let Some(parent) = parent
 	{
 		let jgl = jgl_surface_of(cx, surface);
-		let height = jgl.map_or(0, |j| cx.es.jgl_state.surfaces[j].get_height());
-		let width = jgl.map_or(0, |j| cx.es.jgl_state.surfaces[j].get_width());
+		let height = jgl.map_or(0, |j| cx.es.jgl_state.surfaces[j].height());
+		let width = jgl.map_or(0, |j| cx.es.jgl_state.surfaces[j].width());
 		cx.with_surfaces(SurfaceAt::Form(parent), surface, |calls, parent, s| {
 			parent.copy_area(calls.es(), Some(s), x as u32, y as u32, 0, 0, width, height)
 		});

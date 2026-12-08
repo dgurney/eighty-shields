@@ -635,8 +635,8 @@ const MAX_TILES: u32 = 0x10000;
 /// Proof that nothing remembered changes during the search:
 /// - The memo remembers only what movement_cost (0x0057f360),
 /// can_pass_between (with transport == false), and set_unit_path
-/// (0x00580540) read of one tile: is_water, terrain_type, get_territory,
-/// get_rivers, has_city, has_road(0), has_railroad(0), has_barricade(0),
+/// (0x00580540) read of one tile: is_water, terrain_type, territory,
+/// rivers, has_city, has_road(0), has_railroad(0), has_barricade(0),
 /// has_camp(player), has_road_for(player), irrigation_bonus, movement_cost,
 /// defence_bonus, city_owner_at, building_owner_at,
 /// building_defence_bonus_at, holder_at, combat_occupier_at,
@@ -729,13 +729,13 @@ impl PathTileMemo {
 	}
 	fn tile_territory(&mut self, gs: &GameState, e: usize, t: TileRef) -> i32 {
 		if self.learn(e, K_TERRITORY) {
-			self.entries[e].territory = gs.tiles[t].get_territory();
+			self.entries[e].territory = gs.tiles[t].territory();
 		}
 		i32::from(self.entries[e].territory)
 	}
 	fn tile_rivers(&mut self, gs: &GameState, e: usize, t: TileRef) -> u8 {
 		if self.learn(e, K_RIVERS) {
-			self.entries[e].rivers = gs.tiles[t].get_rivers();
+			self.entries[e].rivers = gs.tiles[t].rivers();
 		}
 		self.entries[e].rivers
 	}
@@ -1376,7 +1376,7 @@ fn check_step_total(
 	total: u32,
 	held: i32,
 ) {
-	let full_held = i32::from(gs.tiles[t].get_territory());
+	let full_held = i32::from(gs.tiles[t].territory());
 	let full_ground = if full_held == player {
 		1
 	} else if full_held == 0 || has_passage(gs, player, full_held) {
@@ -1400,7 +1400,7 @@ fn check_step_total(
 		let mut river = 0;
 		if there == to {
 			let bit = if direction != 8 { direction } else { 0 };
-			if (1u32 << bit) & u32::from(gs.tiles[here_tile].get_rivers()) & 0xff != 0 {
+			if (1u32 << bit) & u32::from(gs.tiles[here_tile].rivers()) & 0xff != 0 {
 				river = gs.scenario.rules.river_defence_bonus;
 			}
 		}
@@ -1583,9 +1583,9 @@ impl TradeNet {
 						if rate < most {
 							most = rate;
 						}
-						let held = i32::from(gs.tiles[there].get_territory());
+						let held = i32::from(gs.tiles[there].territory());
 						if gs.tiles[there].has_barricade(0) != 0
-							&& i32::from(gs.tiles[there].get_territory()) != player
+							&& i32::from(gs.tiles[there].territory()) != player
 							&& !has_passage(gs, player, held)
 							&& inlined_moves_left(gs, u) * rate > most
 						{
@@ -1694,8 +1694,8 @@ impl TradeNet {
 		}
 
 		let gs = &mut *cx.gs;
-		let held_here = i32::from(gs.tiles[here].get_territory());
-		let held_there = i32::from(gs.tiles[there].get_territory());
+		let held_here = i32::from(gs.tiles[here].territory());
+		let held_there = i32::from(gs.tiles[there].territory());
 		// Another player's territory that the player has no right of passage
 		// into.
 		let foreign = |gs: &GameState, o: i32| o > 0 && o != player && !has_passage(gs, player, o);
@@ -1760,7 +1760,7 @@ impl TradeNet {
 			if !connected {
 				return false;
 			}
-			if (1u32 << direction) & u32::from(gs.tiles[here].get_rivers()) & 0xff != 0
+			if (1u32 << direction) & u32::from(gs.tiles[here].rivers()) & 0xff != 0
 				&& !knows(gs, player, BRIDGES)
 			{
 				return false;
@@ -2167,7 +2167,7 @@ impl TradeNet {
 					let mut memo = memo;
 					let held = match (memo.as_deref_mut(), to_entry) {
 						(Some(memo), Some(te)) => memo.tile_territory(cx.gs, te, t),
-						_ => i32::from(cx.gs.tiles[t].get_territory()),
+						_ => i32::from(cx.gs.tiles[t].territory()),
 					};
 					// Its own territory first, then no one's and its partners',
 					// then the others'.
@@ -2209,7 +2209,7 @@ impl TradeNet {
 							let bit = if direction != 8 { direction } else { 0 };
 							let rivers_here = match (memo.as_deref_mut(), from_entry) {
 								(Some(memo), Some(fe)) => memo.tile_rivers(cx.gs, fe, here_tile),
-								_ => cx.gs.tiles[here_tile].get_rivers(),
+								_ => cx.gs.tiles[here_tile].rivers(),
 							};
 							if (1u32 << bit) & u32::from(rivers_here) & 0xff != 0 {
 								river = cx.gs.scenario.rules.river_defence_bonus;

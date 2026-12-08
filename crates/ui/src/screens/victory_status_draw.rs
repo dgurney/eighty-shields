@@ -314,7 +314,7 @@ impl VictoryStatus {
 			if tile.is_water() != 0 && tile.terrain_type() != LAKE {
 				continue;
 			}
-			let owner = usize::from(tile.get_territory());
+			let owner = usize::from(tile.territory());
 			if let Some(k) = entry(owner) {
 				land[k] += 1;
 			}

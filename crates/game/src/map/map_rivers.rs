@@ -95,7 +95,7 @@ fn has_river(gs: &GameState, t: TileRef) -> bool {
 }
 
 fn rivers_of(gs: &GameState, t: TileRef) -> u8 {
-	gs.tiles[t].get_rivers()
+	gs.tiles[t].rivers()
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
@@ -254,7 +254,7 @@ impl Map {
 						.scenario
 						.map
 						.tile_coords(order[i as usize] as i32, "map_make_lakes");
-					if i32::from(gs.tiles[tile_xy_of(gs, p)].get_landmass()) != landmass {
+					if i32::from(gs.tiles[tile_xy_of(gs, p)].landmass()) != landmass {
 						continue;
 					}
 					if rivers_of(gs, tile_xy_of(gs, p)) != 0 {
@@ -280,7 +280,7 @@ impl Map {
 			let mut watered = false;
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let p = cx.gs.scenario.map.tile_coords(i, "map_make_lakes");
-				if i32::from(cx.gs.tiles[tile_xy_of(cx.gs, p)].get_landmass()) != k {
+				if i32::from(cx.gs.tiles[tile_xy_of(cx.gs, p)].landmass()) != k {
 					continue;
 				}
 				if Map::has_fresh_water(
@@ -402,8 +402,7 @@ impl Map {
 			let slot = order[(i & 0xffff) as usize];
 			i += 1;
 			let map = &cx.gs.scenario.map;
-			let landmass =
-				|gs: &GameState| gs.tiles[tile_by_index(gs, u32::from(slot))].get_landmass();
+			let landmass = |gs: &GameState| gs.tiles[tile_by_index(gs, u32::from(slot))].landmass();
 			if share(i32::from(landmass(cx.gs)) as u32) == 0 {
 				continue;
 			}
@@ -435,8 +434,7 @@ impl Map {
 				if !low_words_on_map(map, q) {
 					continue;
 				}
-				if cx.gs.tiles[tile_xy_of(cx.gs, q)].get_landmass() as u16 != landmass(cx.gs) as u16
-				{
+				if cx.gs.tiles[tile_xy_of(cx.gs, q)].landmass() as u16 != landmass(cx.gs) as u16 {
 					continue;
 				}
 				score += 8;

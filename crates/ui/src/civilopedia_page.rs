@@ -509,7 +509,7 @@ pub fn cut_whole(cx: &mut UiCx<'_>, surface: &mut Surface, sprite: &mut Sprite, 
 	let (width, height) = match surface.jgl_surface {
 		Some(graphics) => {
 			let jgl = &cx.es.jgl_state.surfaces[graphics];
-			(jgl.get_width(), jgl.get_height())
+			(jgl.width(), jgl.height())
 		}
 		None => (0, 0),
 	};

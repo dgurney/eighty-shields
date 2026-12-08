@@ -105,9 +105,9 @@ impl MpSession {
 		read_art(cx, &mut surface, STR_MP_SETUP_BACKGROUND, 2);
 		let (mut width, mut height) = (0, 0);
 		if let Some(jgl) = surface.jgl_surface {
-			height = cx.es.jgl_state.surfaces[jgl].get_height() as i32;
+			height = cx.es.jgl_state.surfaces[jgl].height() as i32;
 			if let Some(jgl) = surface.jgl_surface {
-				width = cx.es.jgl_state.surfaces[jgl].get_width() as i32;
+				width = cx.es.jgl_state.surfaces[jgl].width() as i32;
 			}
 		}
 		let (background, ready, sprites_25898, sprites_2591c, limits) = {
@@ -168,7 +168,7 @@ impl MpSession {
 			while civ < cx.gs.scenario.civilization_count {
 				let noun = {
 					let record = civ3_game::state::scenario::civilization(cx.gs, civ).clone();
-					record.get_noun(cx.es).to_vec()
+					record.noun(cx.es).to_vec()
 				};
 				let s = session(cx, id);
 				s.text.data_mut()[0] = 0;

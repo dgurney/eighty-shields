@@ -1,7 +1,7 @@
 //! The popup, the form that every message, question and list of choices of
 //! the game shows, with its text, its choices and its OK and Cancel
 //! buttons, which it lays out and runs as a modal window. The game's own
-//! popup (`get_popup_form`) and those that the game's code makes for a
+//! popup (`popup_form`) and those that the game's code makes for a
 //! frame are the same class.
 
 pub mod error_message;

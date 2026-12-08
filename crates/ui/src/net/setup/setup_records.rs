@@ -255,7 +255,7 @@ impl MpSession {
 			s.joined[k] = 0;
 			s.joined_at[k] = !0;
 		}
-		crate::popup::popup::get_popup_form(cx);
+		crate::popup::popup::popup_form(cx);
 		if slot < 1 {
 			return;
 		}

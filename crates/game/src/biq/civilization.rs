@@ -211,8 +211,8 @@ impl Civilization {
 	// which the base class has: a record read into the base class (the
 	// section reader's local one) has no more.
 
-	/// get_free_tech: the free tech at `i`, unchecked.
-	pub fn get_free_tech(&self, i: i32) -> i32 {
+	/// free_tech: the free tech at `i`, unchecked.
+	pub fn free_tech(&self, i: i32) -> i32 {
 		self.free_techs[i as u32 as usize]
 	}
 
@@ -223,7 +223,7 @@ impl Civilization {
 	/// The scenario's class's name getters set the text's gender and
 	/// plurality for the name they give: the leader's, singular, for the
 	/// leader's name and title.
-	pub fn get_leader_name_text(&self, es: &mut EngineState) -> &[u8] {
+	pub fn leader_name_text(&self, es: &mut EngineState) -> &[u8] {
 		grammar(es, self.leader_gender, 0);
 		self.leader_name.view()
 	}
@@ -232,7 +232,7 @@ impl Civilization {
 		self.leader_title.view()
 	}
 
-	pub fn get_leader_title_text(&self, es: &mut EngineState) -> &[u8] {
+	pub fn leader_title_text(&self, es: &mut EngineState) -> &[u8] {
 		grammar(es, self.leader_gender, 0);
 		self.leader_title.view()
 	}
@@ -242,7 +242,7 @@ impl Civilization {
 	}
 
 	/// The civilization's gender and plurality for its name and noun.
-	pub fn get_name(&self, es: &mut EngineState) -> &[u8] {
+	pub fn name(&self, es: &mut EngineState) -> &[u8] {
 		grammar(es, self.gender, self.plurality);
 		self.name.view()
 	}
@@ -251,7 +251,7 @@ impl Civilization {
 		self.noun.view()
 	}
 
-	pub fn get_noun(&self, es: &mut EngineState) -> &[u8] {
+	pub fn noun(&self, es: &mut EngineState) -> &[u8] {
 		grammar(es, self.gender, self.plurality);
 		self.noun.view()
 	}
@@ -373,24 +373,24 @@ impl Civilization {
 		// The texts from src's getters, but for the civilopedia's key, which
 		// is copied directly.
 		self.leader_name.assign_padded(if derived {
-			src.get_leader_name_text(es)
+			src.leader_name_text(es)
 		} else {
 			src.base_get_leader_name_text()
 		});
 		self.leader_title.assign_padded(if derived {
-			src.get_leader_title_text(es)
+			src.leader_title_text(es)
 		} else {
 			src.base_get_leader_title_text()
 		});
 		self.civilopedia.assign_padded(src.civilopedia.view());
-		self.adjective.assign_padded(src.get_adjective());
+		self.adjective.assign_padded(src.adjective());
 		self.name.assign_padded(if derived {
-			src.get_name(es)
+			src.name(es)
 		} else {
 			src.base_get_name()
 		});
 		self.noun.assign_padded(if derived {
-			src.get_noun(es)
+			src.noun(es)
 		} else {
 			src.base_get_noun()
 		});
@@ -694,7 +694,7 @@ mod tests {
 		let mut es = Box::new(EngineState::new());
 		c.name.assign_padded(b"Babylon");
 		(c.gender, c.plurality) = (1, 1);
-		assert_eq!(c.get_name(&mut es), b"Babylon");
+		assert_eq!(c.name(&mut es), b"Babylon");
 		assert_eq!(
 			(es.text_param_default_gender, es.text_param_default_plural),
 			(1, 1)

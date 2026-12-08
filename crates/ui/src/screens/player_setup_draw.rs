@@ -255,7 +255,7 @@ impl PlayerSetup {
 			let name = if civ == count {
 				label(cx, 0x884)
 			} else {
-				Some(scenario::civilization(cx.gs, civ).get_name(cx.es).to_vec())
+				Some(scenario::civilization(cx.gs, civ).name(cx.es).to_vec())
 			};
 			let ty = text_y(cx, id, y);
 			Surface::draw_wrapped_right(
@@ -292,20 +292,20 @@ impl PlayerSetup {
 			let noun = if own(custom.noun.data()) {
 				custom.noun.view().to_vec()
 			} else {
-				scenario::civilization(cx.gs, civ).get_noun(cx.es).to_vec()
+				scenario::civilization(cx.gs, civ).noun(cx.es).to_vec()
 			};
 			let name = if own(custom.leader_name.data()) {
 				custom.leader_name.view().to_vec()
 			} else {
 				scenario::civilization(cx.gs, civ)
-					.get_leader_name_text(cx.es)
+					.leader_name_text(cx.es)
 					.to_vec()
 			};
 			let title = if own(custom.leader_title.data()) {
 				custom.leader_title.view().to_vec()
 			} else {
 				scenario::civilization(cx.gs, civ)
-					.get_leader_title_text(cx.es)
+					.leader_title_text(cx.es)
 					.to_vec()
 			};
 			let of = label(cx, 0x398);

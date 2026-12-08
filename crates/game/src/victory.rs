@@ -797,7 +797,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 		if t.is_water() != 0 && t.terrain_type() != LAKE {
 			continue;
 		}
-		counts.counts[0x40 + usize::from(t.get_territory())] += 1;
+		counts.counts[0x40 + usize::from(t.territory())] += 1;
 		total_land += 1;
 	}
 	let mut id = 0;

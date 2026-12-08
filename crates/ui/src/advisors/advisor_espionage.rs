@@ -177,7 +177,7 @@ fn state_of(hovered: bool, on: bool) -> usize {
 fn hover_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let hit = screen(cx, id).hit_surface.0;
 	let pixel = cx.with_surface(SurfaceAt::Engine(hit), |calls, s| {
-		s.get_pixel(SurfaceOwner::es(calls), x as u32, y as u32)
+		s.pixel(SurfaceOwner::es(calls), x as u32, y as u32)
 	});
 	screen_mut(cx, id).hover = if pixel == 0xff { -1 } else { pixel as i32 };
 }
@@ -321,7 +321,7 @@ impl EspionageState {
 		read_art(cx, surface, STR_ART_ESPIONAGE_BACKGROUND);
 		let (w, h) = surface.jgl_surface.map_or((0, 0), |jgl| {
 			let art = &cx.es.jgl_state.surfaces[jgl];
-			(art.get_width(), art.get_height())
+			(art.width(), art.height())
 		});
 		copy(cx, surface, background, 0, 0, w as i32, h as i32);
 		read_art(cx, surface, STR_ART_ESPIONAGE_PARTS);

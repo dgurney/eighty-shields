@@ -24,16 +24,16 @@ fn half_of(v: i32) -> i32 {
 
 // The tiles' methods that the checks ask, through the tile's vtable.
 fn landmass_of(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].get_landmass())
+	i32::from(gs.tiles[t].landmass())
 }
 
 fn resource_of(gs: &GameState, t: TileRef) -> i32 {
-	gs.tiles[t].get_resource()
+	gs.tiles[t].resource()
 }
 
 /// tile_has_units: a unit's id on it.
 fn has_units(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].get_unit() != -1
+	gs.tiles[t].unit() != -1
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
@@ -563,7 +563,7 @@ impl Map {
 			if !neighbor(map, x, y, d.x, d.y, &mut q) {
 				continue;
 			}
-			if n < territory_reach && gs.tiles[tile_at_xy(gs, q.x, q.y)].get_territory() != 0 {
+			if n < territory_reach && gs.tiles[tile_at_xy(gs, q.x, q.y)].territory() != 0 {
 				return false;
 			}
 			if gs.tiles[tile_at_xy(gs, q.x, q.y)].has_camp(0) != 0 {

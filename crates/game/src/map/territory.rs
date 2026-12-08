@@ -43,7 +43,7 @@ fn culture_total(gs: &GameState, player: u32) -> i32 {
 
 /// Asked from `depth` below the entry esp, below the caller's kept locals.
 fn features_of(t: &Tile) -> u32 {
-	t.get_features()
+	t.features()
 }
 
 /// The tile `n` around (x, y) by neighbor_offset, whose offsets go to dx and
@@ -114,7 +114,7 @@ fn tile_there(gs: &GameState, x: i32, y: i32) -> TileRef {
 	gs.scenario.map.tile_at(gs, x, y)
 }
 fn landmass_there(gs: &GameState, x: i32, y: i32) -> i16 {
-	gs.tiles[tile_there(gs, x, y)].get_landmass()
+	gs.tiles[tile_there(gs, x, y)].landmass()
 }
 fn terrain_there(gs: &GameState, x: i32, y: i32) -> i32 {
 	gs.tiles[tile_there(gs, x, y)].terrain_type()
@@ -126,7 +126,7 @@ fn tile_total(map: &Map) -> i32 {
 	i32::from(map.tile_count)
 }
 fn territory_there(gs: &GameState, x: i32, y: i32) -> u8 {
-	gs.tiles[tile_there(gs, x, y)].get_territory()
+	gs.tiles[tile_there(gs, x, y)].territory()
 }
 
 fn in_game(gs: &GameState, p: i32) -> bool {
@@ -451,7 +451,7 @@ impl Map {
 		if t.terrain_type() == OCEAN {
 			return 0;
 		}
-		if t.get_territory() != 0 && features_of(t) & UNCLAIMED == 0 {
+		if t.territory() != 0 && features_of(t) & UNCLAIMED == 0 {
 			return 0;
 		}
 		// A neighbour's territory, or none (false) off the map or marked.
@@ -467,7 +467,7 @@ impl Map {
 			*v = if previewed && index == n {
 				owner
 			} else {
-				i32::from(there.get_territory())
+				i32::from(there.territory())
 			};
 			true
 		};
@@ -497,7 +497,7 @@ impl Map {
 	pub fn give_tile(cx: &mut Cx<'_>, x: i32, y: i32, player: i32) {
 		let mut dy_storage = 0;
 		let mut dx_storage = 0;
-		let old = tile_xy(cx.gs, x, y).get_territory();
+		let old = tile_xy(cx.gs, x, y).territory();
 		if u32::from(old) == player as u32 {
 			return;
 		}
@@ -515,7 +515,7 @@ impl Map {
 				let mut m = 0;
 				while m < AROUND && !kept {
 					let q = neighbor(map, &mut dx_storage, &mut dy_storage, m, p.x, p.y, false);
-					kept = on_map(map, q) && tile_xy(cx.gs, q.x, q.y).get_territory() == old;
+					kept = on_map(map, q) && tile_xy(cx.gs, q.x, q.y).territory() == old;
 					m += 1;
 				}
 				if !kept {
@@ -533,7 +533,7 @@ impl Map {
 				Player::see_by_territory(cx, player, p.x, p.y);
 			}
 		}
-		let building = |gs: &GameState| i32::from(tile_xy(gs, x, y).get_building());
+		let building = |gs: &GameState| i32::from(tile_xy(gs, x, y).building());
 		if tile_xy(cx.gs, x, y).has_colony()
 			&& let Some(colony) = cx.gs.colony_list.object(building(cx.gs))
 		{
@@ -587,7 +587,7 @@ impl Map {
 			&& other_owner(cx.gs) != player
 			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_radar(0) != 0
 		{
-			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].get_building());
+			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].building());
 			if let Some(tower) = cx.gs.radar_tower_list.object(id) {
 				MapBuilding::remove_radar_tower(cx, tower);
 			}
@@ -596,7 +596,7 @@ impl Map {
 			&& other_owner(cx.gs) != player
 			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_outpost(0) != 0
 		{
-			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].get_building());
+			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].building());
 			if let Some(outpost) = cx.gs.outpost_list.object(id) {
 				MapBuilding::remove_outpost(cx, outpost);
 			}

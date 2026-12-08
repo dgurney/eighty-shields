@@ -354,7 +354,7 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 			};
 			k += 1;
 		}
-		deals = mix(deals, player.lists[q as usize].get_count());
+		deals = mix(deals, player.lists[q as usize].count());
 		player.toggle_hotseat_accepted(q);
 		deals = mix(deals, i32::from(player.is_hotseat_accepted(q)));
 		let list = &mut player.lists[q as usize];
@@ -362,7 +362,7 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 			let next = list.remove(head);
 			deals = mix(deals, next.map_or(-1, |n| list.nodes[n].item[2]));
 		}
-		deals = mix(deals, list.get_count());
+		deals = mix(deals, list.count());
 	}
 	assert_eq!(deals, DEALS_DIGEST, "the deals' lists");
 

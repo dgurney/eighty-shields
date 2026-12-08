@@ -39,7 +39,7 @@ pub(crate) fn label(cx: &UiCx<'_>, id: WindowId, k: usize) -> Vec<u8> {
 /// The form's surface's colour of a clear, 0xff without its jgl surface.
 pub(crate) fn clear_colour(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match jgl_surface_of(cx, SurfaceAt::Form(id)) {
-		Some(own) => cx.es.jgl_state.surfaces[own].get_clear_colour(),
+		Some(own) => cx.es.jgl_state.surfaces[own].clear_colour(),
 		None => 0xff,
 	}
 }

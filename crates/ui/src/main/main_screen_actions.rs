@@ -134,8 +134,8 @@ impl MainScreen {
 		// landmass.
 		let there = map::tile_at(cx.gs, x, y);
 		let here = map::tile_at(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y);
-		let landmass = i32::from(cx.gs.tiles[here].get_landmass());
-		if i32::from(cx.gs.tiles[there].get_landmass()) != landmass {
+		let landmass = i32::from(cx.gs.tiles[here].landmass());
+		if i32::from(cx.gs.tiles[there].landmass()) != landmass {
 			return;
 		}
 		if !(0x11..=0x13).contains(&mode) {

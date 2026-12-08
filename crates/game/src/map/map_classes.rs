@@ -30,13 +30,13 @@ impl Map {
 impl Tile {
 	/// The slot is a function the animation info's palette shares
 	/// (method_dword_at_8).
-	pub fn get_resource(&self) -> i32 {
+	pub fn resource(&self) -> i32 {
 		self.resource
 	}
 
 	/// The slot is DataIO's size getter, folded with it
 	/// (DataIO::block_size).
-	pub fn get_unit(&self) -> i32 {
+	pub fn unit(&self) -> i32 {
 		self.unit
 	}
 }

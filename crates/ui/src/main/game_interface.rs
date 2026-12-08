@@ -127,7 +127,7 @@ impl InterfaceState {
 			Screen::Advisors => self.advisors.id,
 			Screen::Aerial => self.aerial_view.id,
 			Screen::Spaceship => self.spaceship_screen.id,
-			// get_popup_form's, which gives the game's popup form.
+			// popup_form's, which gives the game's popup form.
 			Screen::Popup => self.popup_form.id,
 			Screen::BusyCursor => self.windows.part::<MainGui>(self.main_gui()).progress.id,
 		}
@@ -224,7 +224,7 @@ impl Interface for InterfaceState {
 		let entry = match kind {
 			PopupKind::Shared => PopupFormEntry {
 				own: None,
-				popup: Some(crate::popup::popup::get_popup_form(cx)),
+				popup: Some(crate::popup::popup::popup_form(cx)),
 			},
 			PopupKind::Own | PopupKind::OwnSlot => {
 				let storage = cx.ui.windows.make::<GamePopup>(cx.es).id;
@@ -1361,7 +1361,7 @@ impl Interface for InterfaceState {
 		MainGui::close_gui(cx, gui, 1);
 		let turn_window = cx.ui.turn_window();
 		let state = match jgl_surface_of(cx, crate::engine::form::SurfaceAt::Form(turn_window)) {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+			Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 			None => 0xff,
 		};
 		Form::clear(cx, turn_window, state);

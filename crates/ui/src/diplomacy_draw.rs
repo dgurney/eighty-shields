@@ -3,5 +3,5 @@
 //! `diplomacy_mouse`).
 
 /// The civilization record's slot that gives its name
-/// (biq::Civilization::get_name).
+/// (biq::Civilization::name).
 pub const CIVILIZATION_GET_NAME_SLOT: u32 = 0xc;

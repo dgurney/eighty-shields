@@ -740,7 +740,7 @@ pub fn draw_terrain(
 	let map = &gs.scenario.map;
 	let below = wrap_y(gs, y + 1);
 	if (0..map.width).contains(&x) && (0..map.height).contains(&below) {
-		let art = tile_xy(gs, x, below).get_art() as u32;
+		let art = tile_xy(gs, x, below).art() as u32;
 		let landmark = tile_xy(gs, x, y).is_landmark() != 0;
 		terrain_images(
 			cx,
@@ -973,7 +973,7 @@ pub fn draw_rivers(
 		if second_barricade {
 			b |= t.has_barricade(0) != 0;
 		}
-		b |= t.get_unknown_24() != 0;
+		b |= t.unknown_24() != 0;
 		b
 	};
 	let city_or_colony = |tx: i32, ty: i32| {
@@ -984,10 +984,10 @@ pub fn draw_rivers(
 		let t = at(tx, ty).terrain_type();
 		t == Tile::MOUNTAINS || t == Tile::VOLCANO
 	};
-	let river_bits = |tx: i32, ty: i32| at(tx, ty).get_rivers();
+	let river_bits = |tx: i32, ty: i32| at(tx, ty).rivers();
 	let flood = |tx: i32, ty: i32| at(tx, ty).terrain_type() == Tile::FLOOD_PLAIN;
 	let coastal = |tx: i32, ty: i32| at(tx, ty).base_terrain() == Tile::COAST;
-	let feature = |tx: i32, ty: i32, bit: u32| (at(tx, ty).get_features() >> bit) & 1 != 0;
+	let feature = |tx: i32, ty: i32, bit: u32| (at(tx, ty).features() >> bit) & 1 != 0;
 	let map = &gs.scenario.map;
 	// North (x, y - 1).
 	let (tx, ty) = (wrap_x(gs, x), wrap_y(gs, y - 1));
@@ -1581,7 +1581,7 @@ pub fn load_images(cx: &mut UiCx<'_>) {
 		let size = |es: &EngineState, surface: &Surface| match surface.jgl_surface {
 			Some(jgl) => {
 				let s = &es.jgl_state.surfaces[jgl];
-				(s.get_width() as i32, s.get_height() as i32)
+				(s.width() as i32, s.height() as i32)
 			}
 			None => (0, 0),
 		};
@@ -2083,7 +2083,7 @@ pub fn mine(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32, py: i32) {
 fn building_owner(cx: &UiCx<'_>, radar: bool, player: i32, x: i32, y: i32) -> i32 {
 	let gs = &*cx.gs;
 	let t = tile_of(gs, x, y);
-	let id = i32::from(gs.tiles[t].get_building());
+	let id = i32::from(gs.tiles[t].building());
 	let list = if radar {
 		&*gs.radar_tower_list
 	} else {
@@ -2690,7 +2690,7 @@ pub fn draw_resources(
 	py: i32,
 ) {
 	let tile = cx.gs.scenario.map.tile_xy(x, y);
-	let resource = cx.gs.tiles[tile].get_resource();
+	let resource = cx.gs.tiles[tile].resource();
 	if resource == -1 {
 		return;
 	}
@@ -2785,7 +2785,7 @@ pub fn draw_buildings(
 	let mut rng = seeded(cx.gs, x, y, 0x20c7d, 4);
 	let tile = |cx: &UiCx<'_>| tile_xy(cx.gs, x, y).clone();
 	let p = player as u32;
-	if tile(cx).get_unknown_24() != 0 {
+	if tile(cx).unknown_24() != 0 {
 		let picture = rng.draw(3) & 0xffff;
 		draw_ruins(cx, picture, surface, px, py);
 	}
@@ -2927,7 +2927,7 @@ pub fn draw_yields(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i3
 
 pub fn draw_territory(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i32, py: i32) {
 	let gs = &*cx.gs;
-	let owner_of = |tx: i32, ty: i32| u32::from(tile_xy(gs, tx, ty).get_territory());
+	let owner_of = |tx: i32, ty: i32| u32::from(tile_xy(gs, tx, ty).territory());
 	let terrain = |tx: i32, ty: i32| tile_xy(gs, tx, ty).terrain_type();
 	let owner = owner_of(x, y);
 	// Hills, volcanoes and mountains, each asked anew in that order.
@@ -2947,7 +2947,7 @@ pub fn draw_territory(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px:
 		if !gs.scenario.map.in_bounds(nx, ny) {
 			continue;
 		}
-		let owner_of = |tx: i32, ty: i32| u32::from(tile_xy(gs, tx, ty).get_territory());
+		let owner_of = |tx: i32, ty: i32| u32::from(tile_xy(gs, tx, ty).territory());
 		if owner_of(nx, ny) == owner {
 			continue;
 		}

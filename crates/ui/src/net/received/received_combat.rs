@@ -26,7 +26,7 @@ use crate::state::UiCx;
 
 /// Whether a battle of the network game holds the unit (unit_opponent).
 fn in_battle(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	Unit::get_opponent(cx.gs, u).is_some()
+	Unit::opponent(cx.gs, u).is_some()
 }
 
 /// Whether a battle is fought at (x, y) (mp_check_current_combat).

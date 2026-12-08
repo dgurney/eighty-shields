@@ -61,9 +61,9 @@ fn new_sprite(cx: &mut UiCx<'_>) -> SpriteRef {
 fn whole(cx: &mut UiCx<'_>, surface: &mut Surface, sprite: SpriteRef) {
 	let (mut width, mut height) = (0, 0);
 	if let Some(jgl) = surface.jgl_surface {
-		height = cx.es.jgl_state.surfaces[jgl].get_height();
+		height = cx.es.jgl_state.surfaces[jgl].height();
 		if let Some(jgl) = surface.jgl_surface {
-			width = cx.es.jgl_state.surfaces[jgl].get_width();
+			width = cx.es.jgl_state.surfaces[jgl].width();
 		}
 	}
 	let mut s = std::mem::take(&mut cx.es.sprites[sprite]);

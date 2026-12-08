@@ -217,7 +217,7 @@ pub fn city_at(gs: &GameState, x: i32, y: i32) -> Option<CityRef> {
 		return None;
 	}
 	let t = gs.scenario.map.tile_at(gs, x, y);
-	let id = gs.tiles[t].get_city() as i16;
+	let id = gs.tiles[t].city() as i16;
 	find_city(gs, i32::from(id))
 }
 
@@ -315,7 +315,7 @@ pub fn first_unit_at(gs: &GameState, x: i32, y: i32, next: &mut i32) -> i32 {
 		return -1;
 	}
 	let t = gs.scenario.map.tile_at(gs, x, y);
-	let unit = gs.tiles[t].get_unit();
+	let unit = gs.tiles[t].unit();
 	gs.tile_units.get(unit, next)
 }
 

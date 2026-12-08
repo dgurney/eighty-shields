@@ -330,7 +330,7 @@ pub fn check_current_combat(cx: &mut UiCx<'_>, x: i32, y: i32) -> bool {
 			shown_here = true;
 			continue;
 		}
-		if let Some(opponent) = Unit::get_opponent(cx.gs, u)
+		if let Some(opponent) = Unit::opponent(cx.gs, u)
 			&& cx.gs.units[opponent].x == x
 			&& cx.gs.units[opponent].y == y
 		{
@@ -352,7 +352,7 @@ impl MainScreen {
 		// The proposed name, a local of the original's frame (0x004da07e)
 		// that the name's maker and the popup's field are given.
 		let mut name = FixedString::<0x104>::new();
-		let popup = crate::popup::popup::get_popup_form(cx);
+		let popup = crate::popup::popup::popup_form(cx);
 		let me = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		Player::name_next_city(&mut cx.rules(), me, name.data_mut(), None);
 		if is_multiplayer(cx.gs) {

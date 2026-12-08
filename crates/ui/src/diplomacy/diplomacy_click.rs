@@ -1408,7 +1408,7 @@ impl Click {
 		};
 		let line = self.line_height(cx);
 		let shown = checked_div(0x50, line, FUNCTION);
-		let below = self.offers(cx, side).get_count() - shown;
+		let below = self.offers(cx, side).count() - shown;
 		if now < below {
 			let f = self.form_mut(cx);
 			match side {

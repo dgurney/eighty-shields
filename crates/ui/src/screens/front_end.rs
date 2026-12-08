@@ -138,7 +138,7 @@ fn image_size(cx: &UiCx<'_>, surface: &Surface) -> (i32, i32) {
 	match surface.jgl_surface {
 		Some(jgl) => {
 			let image = &cx.es.jgl_state.surfaces[jgl];
-			(image.get_width() as i32, image.get_height() as i32)
+			(image.width() as i32, image.height() as i32)
 		}
 		None => (0, 0),
 	}
@@ -533,7 +533,7 @@ impl WorldSetup {
 	fn spot_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		let hit_map = WorldSetup::world_setup(cx, id).hit_map.0;
 		let mut lent = std::mem::take(&mut cx.es.surfaces[hit_map]);
-		let spot = lent.get_pixel(cx.es, x as u32, y as u32);
+		let spot = lent.pixel(cx.es, x as u32, y as u32);
 		cx.es.surfaces[hit_map] = lent;
 		spot
 	}
@@ -1332,7 +1332,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 		prefs::read_int(&mut cx.rules(), key, fallback, 0)
 	};
 	let grand = prefs_int(cx, STR_GRAND_CHOICE, 0) == 0xd5b;
-	let form = crate::popup::popup::get_popup_form(cx);
+	let form = crate::popup::popup::popup_form(cx);
 	let screen = cx.ui.main_screen.id;
 	Form::clear(cx, screen, 0x80000000);
 	prefs::read_setup(&mut cx.rules(), 0);

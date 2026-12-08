@@ -110,7 +110,7 @@ impl Unit {
 		let owner = cx.gs.units[u].owner;
 		for (nx, ny) in blast_area(cx.gs, x, y) {
 			let t = tile_at(cx.gs, nx, ny);
-			let territory = u32::from(cx.gs.tiles[t].get_territory());
+			let territory = u32::from(cx.gs.tiles[t].territory());
 			if territory != 0 && territory != owner as u32 {
 				cx.gs.nuke_victims[territory as i32 as usize] = 1;
 			}
@@ -293,7 +293,7 @@ impl Unit {
 			}
 			let t = tile_at(cx.gs, nx, ny);
 			if cx.gs.tiles[t].has_colony() {
-				let building = i32::from(cx.gs.tiles[t].get_building());
+				let building = i32::from(cx.gs.tiles[t].building());
 				if let Some(colony) = cx.gs.colony_list.object(building) {
 					MapBuilding::remove_colony(cx, colony, true);
 				}
@@ -311,7 +311,7 @@ impl Unit {
 					}
 					id += 1;
 				}
-				let building = i32::from(cx.gs.tiles[t].get_building());
+				let building = i32::from(cx.gs.tiles[t].building());
 				if let Some(base) = cx.gs.airbase_list.object(building) {
 					MapBuilding::remove_airbase(cx, base, true);
 				}
@@ -324,7 +324,7 @@ impl Unit {
 			}
 			if cx.gs.tiles[t].has_camp(0) != 0 {
 				crate::map::Tile::clear_flags(cx, t, 0, 0x80, -1, -1);
-				let tribe = cx.gs.tiles[t].get_barbarian_tribe() as i16;
+				let tribe = cx.gs.tiles[t].barbarian_tribe() as i16;
 				release_tribe(cx.gs, tribe);
 				cx.gs.tiles[t].set_barbarian_tribe(-1);
 			}

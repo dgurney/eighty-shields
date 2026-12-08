@@ -604,8 +604,8 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 					let map = &cx.gs.scenario.map;
 					let here = map.tile(cx.gs, start(cx, i));
 					let there = map.tile(cx.gs, start(cx, m));
-					let theirs = cx.gs.tiles[there].get_landmass();
-					if cx.gs.tiles[here].get_landmass() == theirs {
+					let theirs = cx.gs.tiles[there].landmass();
+					if cx.gs.tiles[here].landmass() == theirs {
 						return true;
 					}
 				}

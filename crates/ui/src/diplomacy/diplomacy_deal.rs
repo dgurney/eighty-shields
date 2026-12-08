@@ -342,8 +342,8 @@ pub fn player_capitals_share_landmass(cx: &UiCx<'_>, p: i32, q: i32) -> bool {
 	};
 	let here = tile(mine);
 	let there = tile(theirs);
-	let theirs_landmass = cx.gs.tiles[there].get_landmass();
-	cx.gs.tiles[here].get_landmass() == theirs_landmass
+	let theirs_landmass = cx.gs.tiles[there].landmass();
+	cx.gs.tiles[here].landmass() == theirs_landmass
 }
 
 /// A network game's message of peace between two players' alliances

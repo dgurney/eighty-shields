@@ -138,7 +138,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 			let corner = cx.es.sprites[p(piece::TOP_LEFT)]
 				.jgl_sprite
 				.expect("a frame's corner cut from a picture");
-			let palette = cx.es.jgl_state.sprites[corner].get_palette();
+			let palette = cx.es.jgl_state.sprites[corner].palette();
 			let jgl = cx.es.surfaces[background]
 				.jgl_surface
 				.expect("a background made");
@@ -150,7 +150,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 			frame.vertical = [Some(p(piece::LEFT)), Some(p(piece::RIGHT))];
 			let corner_pixel = {
 				let mut surface = std::mem::take(&mut cx.es.surfaces[background]);
-				let pixel = surface.get_pixel(cx.es, 0, 0);
+				let pixel = surface.pixel(cx.es, 0, 0);
 				cx.es.surfaces[background] = surface;
 				pixel
 			};
@@ -413,7 +413,7 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 		|ui| &mut ui.loaded_cursor_pcx,
 		|cx, art| {
 			let marked = |cx: &mut UiCx<'_>, art: &mut Art, x: i32, y: i32| {
-				art.surface().get_pixel(cx.es, x as u32, y as u32) == 0xfb
+				art.surface().pixel(cx.es, x as u32, y as u32) == 0xfb
 			};
 			for k in 0..CURSORS {
 				let x = 1 + 0x21 * k as i32;

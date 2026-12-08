@@ -134,7 +134,7 @@ fn in_play(gs: &GameState, civ: i32) -> bool {
 
 fn landmass_at(gs: &GameState, location: i32) -> i16 {
 	let map = &gs.scenario.map;
-	gs.tiles[map.tile(gs, location)].get_landmass()
+	gs.tiles[map.tile(gs, location)].landmass()
 }
 
 /// The progress dialog's step with the text of a label (cleared, then the
@@ -937,7 +937,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 	let free_tech = |gs: &GameState, k: i32| -> i32 {
 		match own {
 			Some(index) => *scenario::record(&own_record(gs, index).start_techs, k),
-			None => race(gs, civ_index).get_free_tech(k),
+			None => race(gs, civ_index).free_tech(k),
 		}
 	};
 	let mut listed = 0;
@@ -992,10 +992,10 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 
 	let scenario_intro = cx.gs.scenario.game_setup.unknown_1a72 != 0;
 	let key = if scenario_intro {
-		let adjective = race(cx.gs, civ_index).get_adjective().to_vec();
+		let adjective = race(cx.gs, civ_index).adjective().to_vec();
 		param(cx, PARAM_ADJECTIVE, &adjective);
 		let noun = scenario::civilization(cx.gs, civ_index)
-			.get_noun(cx.es)
+			.noun(cx.es)
 			.to_vec();
 		param(cx, PARAM_RESEARCHER, &noun);
 		STR_DAWN_OF_SCENARIO

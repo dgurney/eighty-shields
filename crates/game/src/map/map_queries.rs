@@ -71,7 +71,7 @@ fn neighbor(map: &Map, x: i32, y: i32, d: Place, out: &mut Place) -> bool {
 }
 
 fn landmass_of(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].get_landmass())
+	i32::from(gs.tiles[t].landmass())
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
@@ -142,7 +142,7 @@ impl Map {
 	/// terrain's TERR record are looked up through the map's lookup.
 	pub fn colony_block(gs: &GameState, tile: TileRef, colonies: bool) -> i32 {
 		let t = &gs.tiles[tile];
-		let resource = t.get_resource();
+		let resource = t.resource();
 		let mut good_at = None;
 		Map::scenario_record(gs, Resource::TAG, resource, Some(&mut good_at));
 		let tradable = good_at.is_some_and(|good| scenario::resource(gs, good).is_tradable());
@@ -223,7 +223,7 @@ impl Map {
 		if !scenario::resource(gs, t.resource).is_tradable() {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
-		if gs.tiles[tile_xy(gs, x, y)].get_territory() != 0 {
+		if gs.tiles[tile_xy(gs, x, y)].territory() != 0 {
 			return colony_block::COLONY_TERRITORY;
 		}
 		site
@@ -358,8 +358,7 @@ impl Map {
 			}
 			let index =
 				((game_map.width >> 1) as u32 * q.y as u32 + ((q.x as u32 & 0xffff) >> 1)) & 0xffff;
-			if u32::from(gs.tiles[game_map.tile(gs, index as i32)].get_territory()) == player as u32
-			{
+			if u32::from(gs.tiles[game_map.tile(gs, index as i32)].territory()) == player as u32 {
 				return true;
 			}
 		}
@@ -508,7 +507,7 @@ fn walk_units(
 	mut visit: impl FnMut(&mut GameState, UnitRef) -> bool,
 ) {
 	let t = game_tile(gs, x, y);
-	let first = gs.tiles[t].get_unit();
+	let first = gs.tiles[t].unit();
 	let mut id = gs.tile_units.get(first, next_at);
 	while id != -1 {
 		if let Some(u) = find_unit(gs, id)
@@ -591,7 +590,7 @@ pub fn tile_defended(gs: &mut GameState, x: i32, y: i32, weak_land: bool, weak_s
 	// Of more than 1 hit point left (the original's test above 9999 too
 	// changes nothing).
 	let strong = |gs: &GameState, u: UnitRef| Unit::max_hit_points(gs, u) - gs.units[u].damage > 1;
-	let mut id = first(gs, gs.tiles[t].get_unit(), &mut next);
+	let mut id = first(gs, gs.tiles[t].unit(), &mut next);
 	while id != -1 {
 		let unit = find_unit(gs, id);
 		let after = next;
@@ -635,7 +634,7 @@ pub fn river_defence_bonus(gs: &GameState, from_x: i32, from_y: i32, x: i32, y: 
 	if side == 8 {
 		side = 0;
 	}
-	let rivers = gs.tiles[game_tile(gs, x, y)].get_rivers();
+	let rivers = gs.tiles[game_tile(gs, x, y)].rivers();
 	// The original's shl takes the count modulo 32, and its test the low
 	// byte.
 	if (1u32 << (side as u32 & 31)) as u8 & rivers == 0 {

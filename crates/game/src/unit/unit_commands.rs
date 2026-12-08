@@ -126,7 +126,7 @@ fn improvements_with_flag(gs: &GameState, city: CityRef, flag: u32) -> i32 {
 /// The airbase of a tile with an airfield, by the tile's building id, as the
 /// original looks it up in the airbases' list; none for none.
 fn airbase_at(gs: &GameState, x: i32, y: i32) -> Option<crate::tile::MapBuildingRef> {
-	let id = gs.tiles[tile_at(gs, x, y)].get_building();
+	let id = gs.tiles[tile_at(gs, x, y)].building();
 	gs.airbase_list.object(i32::from(id))
 }
 
@@ -149,7 +149,7 @@ fn can_do_job(cx: &mut Cx<'_>, u: UnitRef, j: i32) -> bool {
 /// The city nearest a unit on its landmass, of its owner (find_nearest_city).
 fn nearest_city(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
 	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
-	let landmass = gs.tiles[tile_at(gs, x, y)].get_landmass();
+	let landmass = gs.tiles[tile_at(gs, x, y)].landmass();
 	crate::map::map_queries::nearest_city(
 		gs,
 		x,
@@ -287,7 +287,7 @@ impl Unit {
 					if here.has_city() || here.has_colony() {
 						return false;
 					}
-					here.get_overlays(0) & 0x1000_001f != 0
+					here.overlays(0) & 0x1000_001f != 0
 				}
 				0x1000_0010 => {
 					// Bombard: from land, or a ship, or a tactical missile.

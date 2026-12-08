@@ -518,7 +518,7 @@ impl VictoryScreen {
 			match surface.jgl_surface {
 				Some(jgl) => {
 					let s = &cx.es.jgl_state.surfaces[jgl];
-					(s.get_width(), s.get_height())
+					(s.width(), s.height())
 				}
 				None => (0, 0),
 			}

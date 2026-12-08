@@ -30,7 +30,7 @@ pub fn test_city_sites(h: &mut Harness) {
 			if tile.is_water() != 0 {
 				continue;
 			}
-			let o = i32::from(tile.get_territory());
+			let o = i32::from(tile.territory());
 			let has_city = tile.has_city();
 			let name = if !own_city && o == 1 && has_city {
 				own_city = true;
@@ -250,7 +250,7 @@ pub fn test_island_without_site(h: &mut Harness) {
 	h.require(city.is_some(), "Saved island city is present");
 	let city = city.unwrap();
 	let (cx, cy) = city_xy(&h.gs, city);
-	let landmass = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].get_landmass());
+	let landmass = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].landmass());
 	let o = owner(&h.gs, city);
 	h.set_game_rng(SEED);
 	let available = Player::landmass_has_site(&mut h.gs, o, landmass);
@@ -272,7 +272,7 @@ pub fn test_chokepoint_score(h: &mut Harness) {
 		for x in (CX - X_RADIUS + (y & 1)..=CX + X_RADIUS).step_by(2) {
 			let tile = tile_at(&h.gs, x, y);
 			let clear = h.gs.tiles[tile].is_water() != 0
-				&& h.gs.tiles[tile].get_resource() == -1
+				&& h.gs.tiles[tile].resource() == -1
 				&& count_units_at(&mut h.gs, x, y, 0, -1, -1, -1) == 0;
 			h.require(clear, "The saved water around the custom island is clear");
 		}
@@ -458,7 +458,7 @@ pub fn test_settler_claims(h: &mut Harness) {
 	h.require(settler.is_some(), "America has a settler near Washington");
 	let settler = settler.unwrap();
 	let (sx, sy) = xy(&h.gs, settler);
-	let home = i32::from(h.gs.tiles[tile_at(&h.gs, sx, sy)].get_landmass());
+	let home = i32::from(h.gs.tiles[tile_at(&h.gs, sx, sy)].landmass());
 	h.set_game_rng(SEED);
 	let home_available = Player::landmass_has_site(&mut h.gs, america, home);
 	let r = Record::new()
@@ -479,7 +479,7 @@ pub fn test_settler_claims(h: &mut Harness) {
 			return None;
 		}
 		let tile = &gs.tiles[tile_at(gs, x, y)];
-		if i32::from(tile.get_landmass()) != home || tile.unit != -1 {
+		if i32::from(tile.landmass()) != home || tile.unit != -1 {
 			return None;
 		}
 		let open = site_value(gs, x, y, america_id) > 0 && Unit::site_unclaimed(gs, settler, x, y);
@@ -591,7 +591,7 @@ pub fn test_wrapped_site_claim(h: &mut Harness) {
 		}
 		Map::find_landmasses(&mut h.gs);
 		if wraps {
-			let landmass = |x| h.gs.tiles[tile_at(&h.gs, x, y)].get_landmass();
+			let landmass = |x| h.gs.tiles[tile_at(&h.gs, x, y)].landmass();
 			h.require(
 				landmass(west) == landmass(east),
 				"The west and east sites share land when wrapped",
@@ -670,7 +670,7 @@ pub fn test_site_occupancy(h: &mut Harness) {
 			);
 			let tile = &h.gs.tiles[tile_at(&h.gs, tx, ty)];
 			let free = tile.is_water() == 0
-				&& tile.get_territory() == 0
+				&& tile.territory() == 0
 				&& tile.unit == -1
 				&& tile.city_area == -1;
 			free.then_some((tx, ty))

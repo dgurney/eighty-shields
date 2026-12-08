@@ -169,7 +169,7 @@ fn add_civilization(cx: &mut UiCx<'_>, id: WindowId, civ: i32) {
 		}
 	}
 	let name = civ3_game::state::scenario::civilization(cx.gs, civ)
-		.get_name(cx.es)
+		.name(cx.es)
 		.to_vec();
 	append(cx, id, &name);
 }

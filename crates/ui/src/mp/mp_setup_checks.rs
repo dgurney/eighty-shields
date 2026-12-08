@@ -9,7 +9,7 @@ use crate::mp::{human_leader, offline, session};
 use crate::mp_setup_screen::MpSession;
 use crate::net::layer_state::layer_local_id;
 use crate::popup::Popup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
 const STR_MP_HOTSEAT_PLAYER_IN_NORMAL_GAME: &[u8] = b"MP_HOTSEAT_PLAYER_IN_NORMAL_GAME";
@@ -30,7 +30,7 @@ fn refuse_on(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8]) {
 
 /// The same on the game's popup form.
 fn refuse(cx: &mut UiCx<'_>, key: &[u8]) {
-	let popup = get_popup_form(cx);
+	let popup = popup_form(cx);
 	refuse_on(cx, popup, key);
 }
 
@@ -152,7 +152,7 @@ impl MpSession {
 	/// (MP_HOTSEAT_PLAYER_IN_NORMAL_GAME), and no other machine in a hotseat
 	/// or e-mail game (MP_OTHER_PLAYERS_CONNECTED).
 	pub fn check_people(cx: &mut UiCx<'_>) -> u8 {
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		if !offline(cx) {
 			for k in 1..=8 {
 				if kind(cx, k) == mp_player::PERSON {

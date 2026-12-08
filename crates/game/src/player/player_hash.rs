@@ -140,7 +140,7 @@ impl Player {
 			let map = &gs.scenario.map;
 			let c = &gs.cities[city];
 			let tile = map.tile(gs, map.tile_index(i32::from(c.x), i32::from(c.y)));
-			let landmass = i32::from(gs.tiles[tile].get_landmass());
+			let landmass = i32::from(gs.tiles[tile].landmass());
 			let key = (landmass + 1) * gs.scenario.building_count + continent;
 			insert(&mut gs.players[p].hash, key, 0);
 		}

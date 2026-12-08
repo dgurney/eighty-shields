@@ -36,7 +36,7 @@ use crate::main::main_screen::{frame_popup, label_at, label_or_none};
 use crate::main::main_screen_start::tile_seen;
 use crate::main::main_screen_tile_menu::city_espionage_menu;
 use crate::main_screen::{MainScreen, MenuUnitItem};
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::popup_reset::close_popups;
 use crate::popup::{GamePopup, Popup, PopupChoices};
 use crate::screen_statics::{RightClickMenu, TileInfo};
@@ -956,7 +956,7 @@ fn abandon(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 		let city_id = cx.gs.cities[city].id;
 		if is_multiplayer(cx.gs) {
 			// The other players are told, with the city's size's level.
-			let form = get_popup_form(cx);
+			let form = popup_form(cx);
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			let size = cx.gs.cities[city].population.size;
 			let max_size = |k: usize| cx.gs.scenario.rules.city_level_max_size[k];
@@ -1138,14 +1138,14 @@ fn open_tile_info_on(
 		let landmark = cx.gs.tiles[t].is_landmark() as u8 != 0;
 		let terrain = scenario::terrain(cx.gs, cx.gs.tiles[t].terrain_type());
 		let name = if landmark {
-			terrain.get_landmark_name().to_vec()
+			terrain.landmark_name().to_vec()
 		} else {
-			terrain.get_name().to_vec()
+			terrain.name().to_vec()
 		};
 		cx.es.temp_str.append(&name);
 		draw(cx, 0x1e, 0x6e);
 		let resource = if Game::has_debug_bit(cx.gs, 8) {
-			cx.gs.tiles[t].get_resource()
+			cx.gs.tiles[t].resource()
 		} else {
 			cx.gs.tiles[t].resource_visible_to(cx.gs, player)
 		};

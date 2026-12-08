@@ -207,7 +207,7 @@ impl City {
 		self.governor = settings;
 	}
 
-	pub fn get_governor(&self) -> u32 {
+	pub fn governor(&self) -> u32 {
 		self.governor
 	}
 
@@ -215,7 +215,7 @@ impl City {
 		self.build_never = settings;
 	}
 
-	pub fn get_build_never(&self) -> u32 {
+	pub fn build_never(&self) -> u32 {
 		self.build_never
 	}
 
@@ -223,7 +223,7 @@ impl City {
 		self.build_often = settings;
 	}
 
-	pub fn get_build_often(&self) -> u32 {
+	pub fn build_often(&self) -> u32 {
 		self.build_often
 	}
 }

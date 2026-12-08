@@ -164,7 +164,7 @@ fn landmass_of(cx: &UiCx<'_>, city: CityRef) -> i16 {
 		.wrapping_add(u32::from(c.x as u16) >> 1))
 		& 0xffff;
 	let tile = map.tile(cx.gs, index as i32);
-	cx.gs.tiles[tile].get_landmass()
+	cx.gs.tiles[tile].landmass()
 }
 
 /// One of the person's cities' settings changed by `change`: every city of

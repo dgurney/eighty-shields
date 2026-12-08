@@ -536,7 +536,7 @@ impl Unit {
 		if holder != -1 && holder != owner {
 			return false;
 		}
-		let territory = i32::from(t.get_territory());
+		let territory = i32::from(t.territory());
 		if territory == 0 || territory == owner {
 			return true;
 		}
@@ -596,7 +596,7 @@ impl Unit {
 			healed(gs, hp / 4);
 			return;
 		}
-		let territory = i32::from(gs.tiles[tile_at(gs, x, y)].get_territory());
+		let territory = i32::from(gs.tiles[tile_at(gs, x, y)].territory());
 		if territory != 0 && territory != owner && treaty(gs, owner, territory) & 2 == 0 {
 			healed(gs, if bonus { hp / 3 } else { hp / 4 });
 		} else {
@@ -802,7 +802,7 @@ impl Unit {
 			MpObject::forget_unit(cx.gs, id);
 		}
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		let landmass = cx.gs.tiles[tile_at(cx.gs, ux, uy)].get_landmass();
+		let landmass = cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass();
 		let (id, owner, r#type) = (
 			cx.gs.units[u].id,
 			cx.gs.units[u].owner,

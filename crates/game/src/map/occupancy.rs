@@ -233,7 +233,7 @@ pub fn occupier_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) 
 	let list = &gs.tile_units;
 	let mut next = 0;
 	let t = map.tile_at(gs, x, y);
-	let mut slot = step(list, gs.tiles[t].get_unit(), &mut next);
+	let mut slot = step(list, gs.tiles[t].unit(), &mut next);
 	while slot != -1 {
 		if let Some(u) = find_unit(&gs.unit_list, slot)
 			&& (!by_sight || player == -1 || visible_to(gs, u, player))
@@ -275,7 +275,7 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 		let mut found = NONE;
 		let t = gs.scenario.map.tile_at(gs, x, y);
 		let mut next = 0;
-		let mut slot = step(list, gs.tiles[t].get_unit(), &mut next);
+		let mut slot = step(list, gs.tiles[t].unit(), &mut next);
 		while slot != -1 {
 			if let Some(u) = find_unit(&gs.unit_list, slot)
 				&& seen(u)

@@ -84,7 +84,7 @@ pub(crate) fn set_civ_of(cx: &mut UiCx<'_>, id: WindowId, k: i32, civ: i32) {
 
 /// A civilization's name, as the scenario's record gives it.
 pub(crate) fn civ_name(cx: &mut UiCx<'_>, civ: i32) -> Vec<u8> {
-	scenario::civilization(cx.gs, civ).get_name(cx.es).to_vec()
+	scenario::civilization(cx.gs, civ).name(cx.es).to_vec()
 }
 
 /// A label's text, as the text buffer checks it.

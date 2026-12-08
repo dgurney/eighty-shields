@@ -103,16 +103,13 @@ fn railroad_tech(gs: &GameState) -> i32 {
 
 /// A sea tile's landmass, of the game's map's tile there, is a large sea.
 fn large_sea(gs: &GameState, x: i32, y: i32) -> bool {
-	let landmass = gs.tiles[game_tile(gs, x, y)].get_landmass();
+	let landmass = gs.tiles[game_tile(gs, x, y)].landmass();
 	gs.continents[gs.scenario.map.continent(i32::from(landmass))].tile_count > LAKE_TILES
 }
 
 /// The city on the tile at (x, y), by the city list.
 fn city_there(gs: &GameState, x: i32, y: i32) -> Option<CityRef> {
-	find_city(
-		&gs.city_list,
-		i32::from(tile_xy(gs, x, y).get_city() as i16),
-	)
+	find_city(&gs.city_list, i32::from(tile_xy(gs, x, y).city() as i16))
 }
 
 /// The city's level by its size: 0 a town, 1 a city, 2 a metropolis.
@@ -218,7 +215,7 @@ impl Map {
 			if r#trait(gs, owner, AGRICULTURAL) {
 				food += 1;
 			}
-			tile_xy(gs, x, y).get_city();
+			tile_xy(gs, x, y).city();
 		}
 		if government_of(gs, player).tile_penalty != 0 {
 			// An agricultural civilization's city with fresh water keeps its

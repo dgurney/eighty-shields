@@ -172,7 +172,7 @@ impl Animator {
 			(x_wrap, y_wrap)
 		};
 		let state = jgl_surface_of(cx, map_canvas)
-			.map_or(0xff, |jgl| cx.es.jgl_state.surfaces[jgl].get_clear_colour());
+			.map_or(0xff, |jgl| cx.es.jgl_state.surfaces[jgl].clear_colour());
 		let flush = |cx: &mut UiCx<'_>| {
 			cx.ui.windows.part_mut::<MainGui>(gui).navigator.laid_out |= 1;
 			window_refresh(cx, gui);
@@ -704,7 +704,7 @@ impl Animator {
 				let mut cursor = 0;
 				let mut id = if gs.scenario.map.in_bounds(ux, uy) {
 					let tile = civ3_game::state::map::tile_at(gs, ux, uy);
-					let first = gs.tiles[tile].get_unit();
+					let first = gs.tiles[tile].unit();
 					gs.tile_units.get(first, &mut cursor)
 				} else {
 					-1

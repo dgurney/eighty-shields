@@ -69,10 +69,10 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 		return 3;
 	}
 	// The surface stays locked on these returns, as the original leaves it.
-	if x + width > es.jgl_state.surfaces[graphics].get_width() as i32 {
+	if x + width > es.jgl_state.surfaces[graphics].width() as i32 {
 		return 3;
 	}
-	if y + height > es.jgl_state.surfaces[graphics].get_height() as i32 {
+	if y + height > es.jgl_state.surfaces[graphics].height() as i32 {
 		return 3;
 	}
 	sprite.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), a.flags);
@@ -94,7 +94,7 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 	};
 	let scan = Scan {
 		a,
-		pitch: es.jgl_state.surfaces[graphics].get_pitch(),
+		pitch: es.jgl_state.surfaces[graphics].pitch(),
 	};
 	let pitch = scan.pitch;
 	// The rows at the top that are all transparent.
@@ -198,7 +198,7 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 			row += pitch;
 		}
 	});
-	let palette = es.jgl_state.surfaces[graphics].get_palette();
+	let palette = es.jgl_state.surfaces[graphics].palette();
 	let loaded = JglSprite::create(
 		&mut es.jgl_state,
 		made,

@@ -51,7 +51,7 @@ use crate::map_view::MapView;
 use crate::palace_view::PalaceView;
 use crate::picker::Picker;
 use crate::popup::GamePopup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::radio_list::RadioList;
 use crate::replay_screen::ReplayScreen;
 use crate::screen_statics::{RightClickMenu, TileInfo, UnusedForm};
@@ -992,7 +992,7 @@ impl ReplayScreen {
 		Button::construct(cx, exit);
 		CheckBox::construct(cx, locate);
 		MapView::construct(cx, id);
-		let popup_form = get_popup_form(cx);
+		let popup_form = popup_form(cx);
 		let r = cx.ui.windows.part_mut::<ReplayScreen>(id);
 		r.popup_form = Some(popup_form);
 		r.popup_open = 0;

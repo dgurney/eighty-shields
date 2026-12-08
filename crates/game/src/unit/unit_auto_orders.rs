@@ -83,7 +83,7 @@ fn tile_of(gs: &GameState, x: i32, y: i32) -> &Tile {
 	&gs.tiles[tile_there_unchecked(gs, x, y)]
 }
 fn landmass_of(gs: &GameState, x: i32, y: i32) -> i32 {
-	i32::from(tile_of(gs, x, y).get_landmass())
+	i32::from(tile_of(gs, x, y).landmass())
 }
 
 fn can_do_job(cx: &mut Cx<'_>, u: UnitRef, job: i32, x: i32, y: i32) -> bool {
@@ -195,8 +195,7 @@ fn connected_city(t: &Tile, p: i32) -> i16 {
 fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i32) {
 	let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 	let landmass = landmass_of(cx.gs, ux, uy);
-	let owned =
-		|gs: &GameState, x: i32, y: i32| i32::from(tile_of(gs, x, y).get_territory()) == owner;
+	let owned = |gs: &GameState, x: i32, y: i32| i32::from(tile_of(gs, x, y).territory()) == owner;
 	if kind(tile_of(cx.gs, ux, uy)) && owned(cx.gs, ux, uy) {
 		cx.gs.units[u].goto_x = -1;
 		cx.gs.units[u].goto_y = -1;
@@ -259,7 +258,7 @@ impl Unit {
 	pub fn auto_irrigate(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
-		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].get_landmass());
+		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass());
 		let city = find_city(cx.gs, cx.gs.units[u].ai_city);
 		let Some(city) = city.filter(|&city| City::requires_improvement_to_grow(cx.gs, city) == -1)
 		else {
@@ -279,7 +278,7 @@ impl Unit {
 			let (mut best, mut target) = (MOST_POINTS, None);
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].get_landmass()) != landmass {
+				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].landmass()) != landmass {
 					continue;
 				}
 				if !can_do_job(cx, u, IRRIGATION_JOB, x, y) {
@@ -326,7 +325,7 @@ impl Unit {
 	pub fn auto_trade_routes(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
-		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].get_landmass());
+		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass());
 		let (gx, gy) = (cx.gs.units[u].goto_x, cx.gs.units[u].goto_y);
 		if cx.gs.scenario.map.in_bounds(gx, gy) {
 			if can_do_job(cx, u, ROAD_JOB, ux, uy) || cx.gs.units[u].job == ROAD_JOB {
@@ -363,10 +362,10 @@ impl Unit {
 			let (mut best, mut target) = (MOST_POINTS, None);
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].get_landmass()) != landmass {
+				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].landmass()) != landmass {
 					continue;
 				}
-				if i32::from(tile_of(cx.gs, x, y).get_territory()) != owner {
+				if i32::from(tile_of(cx.gs, x, y).territory()) != owner {
 					continue;
 				}
 				if connected(cx.gs, x, y) {
@@ -443,7 +442,7 @@ impl Unit {
 		let mut step = i32::from(Unit::pop_next_move(cx, u) as i8);
 		let (gx, gy) = (cx.gs.units[u].goto_x, cx.gs.units[u].goto_y);
 		if step == 0 && cx.gs.scenario.map.in_bounds(gx, gy) {
-			let home = i32::from(tile_of(cx.gs, gx, gy).get_territory()) == owner;
+			let home = i32::from(tile_of(cx.gs, gx, gy).territory()) == owner;
 			step = path_to(cx, u, gx, gy, if home { HOME_FLAGS } else { ABROAD_FLAGS });
 		}
 		if step == 0 {
@@ -790,7 +789,7 @@ impl Unit {
 			if landmass_of(cx.gs, x, y) != landmass {
 				continue;
 			}
-			let mut holder = i32::from(tile_of(cx.gs, x, y).get_territory());
+			let mut holder = i32::from(tile_of(cx.gs, x, y).territory());
 			if holder == 0 {
 				if !tile_of(cx.gs, x, y).has_colony() {
 					continue;
@@ -1032,7 +1031,7 @@ impl Unit {
 			{
 				return false;
 			}
-			let territory = i32::from(tile_of(gs, x, y).get_territory());
+			let territory = i32::from(tile_of(gs, x, y).territory());
 			territory <= 0 || territory == owner
 		};
 		{

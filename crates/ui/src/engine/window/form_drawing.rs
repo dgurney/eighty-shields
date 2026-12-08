@@ -72,7 +72,7 @@ fn tile(cx: &mut UiCx<'_>, surface: SurfaceRef, sprite: SpriteRef, x: i32, y: i3
 fn clear(cx: &mut UiCx<'_>, surface: SurfaceRef) {
 	let at = SurfaceAt::Engine(surface);
 	let colour = match jgl_surface_of(cx, at) {
-		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+		Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 		None => 0xff,
 	};
 	cx.with_surface(at, |calls, s| s.clear(calls.es(), colour));

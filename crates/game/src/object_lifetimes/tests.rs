@@ -322,13 +322,13 @@ fn objects_as_the_cpp_game_makes_them() {
 	writeln!(
 		out,
 		"overlays={:08x} {:08x} {:08x}",
-		tile.get_overlays(0),
-		tile.get_overlays(3),
-		tile.get_overlays(4)
+		tile.overlays(0),
+		tile.overlays(3),
+		tile.overlays(4)
 	)
 	.unwrap();
 	cx.gs.tiles[t].visible[1] = 1 << 3;
-	writeln!(out, "overlays_seen={:08x}", cx.gs.tiles[t].get_overlays(3)).unwrap();
+	writeln!(out, "overlays_seen={:08x}", cx.gs.tiles[t].overlays(3)).unwrap();
 	for old_format in [false, true] {
 		for old in [0xE1F5_BF12u32, 0x0000_B000, 0x0000_A000, 0x0000_9000] {
 			let tile = &mut cx.gs.tiles[t];
@@ -812,7 +812,7 @@ fn overruns_take_the_sensible_reading() {
 	let t = gs.tiles.insert(Tile::default());
 	Tile::construct(gs, t);
 	gs.tiles[t].seen_overlays[8] = 0x77;
-	assert_eq!(gs.tiles[t].get_overlays(40), 0x77);
+	assert_eq!(gs.tiles[t].overlays(40), 0x77);
 	// A resource past the scenario's (which has none): none.
 	gs.tiles[t].resource = 3;
 	assert_eq!(gs.tiles[t].resource_visible_to(gs, 1), -1);

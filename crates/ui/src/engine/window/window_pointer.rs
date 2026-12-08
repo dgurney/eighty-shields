@@ -49,7 +49,7 @@ fn key(cx: &UiCx<'_>) -> u32 {
 
 fn pixel(cx: &mut UiCx<'_>, surface: SurfaceAt, x: i32, y: i32) -> u32 {
 	cx.with_surface(surface, |calls, s| {
-		s.get_pixel(
+		s.pixel(
 			civ3_engine::pcx::SurfaceOwner::es(calls),
 			x as u32,
 			y as u32,

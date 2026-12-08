@@ -80,7 +80,7 @@ pub struct Entry {
 	// As a neighbour: whether its enemy is one the scan takes.
 	pub verdict_generation: u32,
 	pub verdict_place: u32,
-	/// Its landmass, as get_landmass gives it.
+	/// Its landmass, as landmass gives it.
 	pub landmass_generation: u32,
 	pub landmass: i16,
 	pub verdict: u8,

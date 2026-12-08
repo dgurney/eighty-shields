@@ -69,7 +69,7 @@ impl Run<'_> {
 		let graphics = self.surface().jgl_surface.unwrap();
 		let j = &mut self.cx.es.jgl_state.surfaces[graphics];
 		let at = j.bits8().unwrap().0 as usize;
-		let n = (j.get_pitch() * j.get_height() * 2) as usize;
+		let n = (j.pitch() * j.height() * 2) as usize;
 		j.unlock(1);
 		with_surface_pixels(&mut self.cx.es.jgl_state, graphics, |p| {
 			let bytes = &p[at..at + n];

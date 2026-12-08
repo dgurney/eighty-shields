@@ -319,7 +319,7 @@ fn landmass_of(cx: &UiCx<'_>, city: CityRef) -> i16 {
 		.wrapping_add(tx >> 1)
 		& 0xffff;
 	let t = map.tile(cx.gs, index as i32);
-	cx.gs.tiles[t].get_landmass()
+	cx.gs.tiles[t].landmass()
 }
 
 /// Whether a city is on the landmass of the screen player's capital. A
@@ -845,7 +845,7 @@ impl TradeAdvisor {
 				let owner = if tile.has_colony() {
 					tile.building_owner(cx.gs) as u32
 				} else {
-					u32::from(tile.get_territory()) & 0xff
+					u32::from(tile.territory()) & 0xff
 				};
 				if owner == 0 || owner != me as u32 || tile.connected_city[owner as usize] == -1 {
 					continue;

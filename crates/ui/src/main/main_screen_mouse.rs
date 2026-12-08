@@ -150,7 +150,7 @@ fn select_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let tile = tile_at_index(cx.gs, x, y);
 		// The list's second argument, none, pushed before the tile is
 		// asked.
-		let first = cx.gs.tiles[tile].get_unit();
+		let first = cx.gs.tiles[tile].unit();
 		let mut next = 0;
 		unit_id = cx.gs.tile_units.get(first, &mut next);
 	}

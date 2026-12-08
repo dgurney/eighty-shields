@@ -283,7 +283,7 @@ pub fn take_occupied_cities(cx: &mut UiCx<'_>) {
 			.wrapping_add(u32::from((x as u16) >> 1))
 			& 0xffff;
 		let tile = map.tile(cx.gs, index as i32);
-		let first = cx.gs.tiles[tile].get_unit();
+		let first = cx.gs.tiles[tile].unit();
 		let mut id = cx.gs.tile_units.get(first, &mut next);
 		if id == -1 {
 			continue;

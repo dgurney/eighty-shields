@@ -210,7 +210,7 @@ fn flag_home(cx: &mut Cx<'_>, u: UnitRef) {
 /// the tile's `unit`), its slot freed; a unit not in the list empties it.
 fn leave_tile(gs: &mut GameState, u: UnitRef, t: TileRef) {
 	let id = gs.units[u].id;
-	let first = gs.tiles[t].get_unit();
+	let first = gs.tiles[t].unit();
 	let list = &mut gs.tile_units;
 	let last = list.last;
 	let Some(slots) = list.slots.as_mut() else {
@@ -740,7 +740,7 @@ impl Unit {
 		player: i32,
 		direction: i32,
 	) -> i32 {
-		let territory = tile(cx.gs, x, y).get_territory();
+		let territory = tile(cx.gs, x, y).territory();
 		Unit::may_declare_war(cx, unit, player, i32::from(territory) == player);
 		let screen = cx.ui.screen_player();
 		if cx.gs.units[unit].owner == 0 && player == screen {
@@ -915,7 +915,7 @@ impl Unit {
 			let unit_owner = cx.gs.units[unit].owner;
 			if owner != unit_owner {
 				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN);
-				let id = cx.gs.tiles[at].get_building();
+				let id = cx.gs.tiles[at].building();
 				if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
 					let job = scenario::record(&cx.gs.scenario.worker_jobs, AIRFIELD_JOB);
 					if Player::has_tech(cx.gs, unit_owner, job.required_tech) {
@@ -1060,7 +1060,7 @@ impl Unit {
 			if allied(cx.gs, unit, holder) {
 				return 10;
 			}
-			let territory = cx.gs.tiles[to].get_territory();
+			let territory = cx.gs.tiles[to].territory();
 			Unit::may_declare_war(cx, unit, holder, i32::from(territory) == holder);
 		}
 		if walk {
@@ -1231,7 +1231,7 @@ impl Unit {
 		if occupier != -1 && occupier != owner {
 			cx.gs.units[unit].status |= HAS_ATTACKED;
 		} else if holder != -1 && holder != owner {
-			let territory = tile(cx.gs, x, y).get_territory();
+			let territory = tile(cx.gs, x, y).territory();
 			Unit::may_declare_war(cx, unit, holder, i32::from(territory) == holder);
 		}
 		if !from_water {
@@ -1370,7 +1370,7 @@ fn animate_arrival(cx: &mut Cx<'_>, unit: UnitRef, nx: i32, ny: i32, free: bool)
 /// or of the civilization and the nearest city of the colony's owner on its
 /// landmass, or the label of no city), and the colony gone.
 fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
-	let id = cx.gs.tiles[to].get_building();
+	let id = cx.gs.tiles[to].building();
 	let Some(colony) = cx.gs.colony_list.object(i32::from(id)) else {
 		return;
 	};
@@ -1383,7 +1383,7 @@ fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
 	if u32::from(colony_owner) == cx.ui.screen_player() as u32 {
 		let mut form = Popup::new(cx, PopupKind::Shared);
 		// A colony on a tile without a resource names none.
-		let resource = cx.gs.tiles[to].get_resource();
+		let resource = cx.gs.tiles[to].resource();
 		let resources = cx.gs.scenario.resources.as_deref().unwrap_or_default();
 		let name = resources
 			.get(resource as u32 as usize)
@@ -1395,7 +1395,7 @@ fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
 			STR_COLONY_BARBS
 		} else {
 			let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
-			let landmass = tile(cx.gs, ux, uy).get_landmass();
+			let landmass = tile(cx.gs, ux, uy).landmass();
 			let near = nearest_city(
 				cx.gs,
 				ux,

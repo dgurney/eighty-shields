@@ -311,7 +311,7 @@ fn surface_digest(cx: &mut UiCx<'_>, id: WindowId) -> u64 {
 		.get(cx)
 		.jgl_surface
 		.expect("the screen's surface");
-	let pitch = 2 * cx.es.jgl_state.surfaces[jgl].get_pitch() as usize;
+	let pitch = 2 * cx.es.jgl_state.surfaces[jgl].pitch() as usize;
 	with_surface_pixels(&mut cx.es.jgl_state, jgl, |pixels| {
 		let mut hash = FNV_BASIS;
 		for y in 0..768 {

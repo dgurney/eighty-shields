@@ -198,7 +198,7 @@ fn draw_tinted(cx: &mut UiCx<'_>, sprite: SpriteRef, at: SurfaceAt, x: u32, y: u
 fn pixel_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let surface = view(cx, id).surface.0;
 	cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {
-		s.get_pixel(calls.es(), x as u32, y as u32)
+		s.pixel(calls.es(), x as u32, y as u32)
 	}) as i32
 }
 
@@ -298,9 +298,9 @@ fn read_picture(
 	}
 	let (mut w, mut h) = (0, 0);
 	if let Some(jgl) = pictures.jgl_surface {
-		h = cx.es.jgl_state.surfaces[jgl].get_height();
+		h = cx.es.jgl_state.surfaces[jgl].height();
 		if let Some(again) = pictures.jgl_surface {
-			w = cx.es.jgl_state.surfaces[again].get_width();
+			w = cx.es.jgl_state.surfaces[again].width();
 		}
 	}
 	copy_from(cx, sprite, pictures, 0, 0, w as i32, h as i32, 1, 1);

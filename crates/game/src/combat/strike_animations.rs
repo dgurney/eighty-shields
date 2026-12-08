@@ -205,7 +205,7 @@ fn seen_by_another(gs: &GameState, u: UnitRef, x: i32, y: i32, dx: &mut i32, dy:
 			continue;
 		}
 		let t = map.tile(gs, tile_index(gs, mx, my));
-		let mut id = list.get(gs.tiles[t].get_unit(), &mut next);
+		let mut id = list.get(gs.tiles[t].unit(), &mut next);
 		while id != -1 {
 			if let Some(other) = gs.unit_list.object(id)
 				&& gs.units[other].owner == owner

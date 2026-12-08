@@ -66,7 +66,7 @@ const NO_CLEAR_COLOR: u32 = 0xff;
 /// The turn window's surface cleared to its colour key.
 fn turn_window_clear(cx: &mut UiCx<'_>, child: WindowId) {
 	let colour = match cx.ui.windows.part::<Form>(child).surface.jgl_surface {
-		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+		Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 		None => NO_CLEAR_COLOR,
 	};
 	Form::clear(cx, child, colour);
@@ -91,7 +91,7 @@ fn jgl_size(cx: &UiCx<'_>, surface: &Surface) -> (u32, u32) {
 	match surface.jgl_surface {
 		Some(jgl) => {
 			let s = &cx.es.jgl_state.surfaces[jgl];
-			(s.get_width(), s.get_height())
+			(s.width(), s.height())
 		}
 		None => (0, 0),
 	}

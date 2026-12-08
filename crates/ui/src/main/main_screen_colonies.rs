@@ -86,7 +86,7 @@ impl MainScreen {
 					None,
 				)
 			});
-			let building = i32::from(cx.gs.tiles[tile(cx, i)].get_building());
+			let building = i32::from(cx.gs.tiles[tile(cx, i)].building());
 			let Some(colony) = cx.gs.colony_list.object(building) else {
 				continue;
 			};
@@ -106,7 +106,7 @@ impl MainScreen {
 				.wrapping_mul(u32::from(colony_y as u16))
 				.wrapping_add(u32::from(colony_x as u16) >> 1)
 				& 0xffff;
-			let resource = cx.gs.tiles[tile(cx, index as i32)].get_resource();
+			let resource = cx.gs.tiles[tile(cx, index as i32)].resource();
 			let good = (resource > -1).then_some(resource);
 			let mut good_text = FixedString::<0x100>::new();
 			if let Some(good) = good {

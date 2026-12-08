@@ -440,7 +440,7 @@ fn latency_received(cx: &mut UiCx<'_>, m: &LatencyMessage) {
 /// The turn's begin (kind 0x13): MP_TURN_BEGIN shown.
 fn turn_begin_received(cx: &mut UiCx<'_>) {
 	cx.gs.mp_object.turn_begun = 1;
-	let form = crate::popup::popup::get_popup_form(cx);
+	let form = crate::popup::popup::popup_form(cx);
 	let flags = cx.gs.game.preferences >> 15 & 0x4000;
 	let script = cx.ui.script_path.view().to_vec();
 	Popup::form_set_text(cx, form, &script, STR_MP_TURN_BEGIN, -1, None, flags, None);

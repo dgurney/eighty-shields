@@ -127,7 +127,7 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			let Some(u) = find_unit(cx.gs, message.unit) else {
 				return;
 			};
-			if Unit::get_opponent(cx.gs, u).is_some() {
+			if Unit::opponent(cx.gs, u).is_some() {
 				return;
 			}
 			Unit::start_turn(&mut cx.rules(), u);

@@ -173,7 +173,7 @@ impl Player {
 				let u = &gs.units[u];
 				u.owner == id
 					&& scenario::unit_type(gs, u.r#type).ai_strategies & bit(strategy) != 0
-					&& i32::from(gs.tiles[map::tile_at(gs, u.x, u.y)].get_landmass()) == landmass
+					&& i32::from(gs.tiles[map::tile_at(gs, u.x, u.y)].landmass()) == landmass
 			})
 			.count() as i32
 	}
@@ -219,13 +219,13 @@ impl Player {
 			let y = checked_div(i as i32, half, "Player::city_for_message");
 			let x = (y & 1) + (i as i32 % half) * 2;
 			let at = |gs: &GameState| map::tile_at(gs, x, y);
-			if landmass != -1 && i32::from(gs.tiles[at(gs)].get_landmass()) != landmass {
+			if landmass != -1 && i32::from(gs.tiles[at(gs)].landmass()) != landmass {
 				continue;
 			}
 			if gs.tiles[at(gs)].has_camp(0) == 0 {
 				continue;
 			}
-			let on = i32::from(gs.tiles[at(gs)].get_landmass());
+			let on = i32::from(gs.tiles[at(gs)].landmass());
 			let city = nearest_city(
 				gs,
 				x & 0xFFFF,
@@ -242,7 +242,7 @@ impl Player {
 			{
 				continue;
 			}
-			*tribe = i32::from(gs.tiles[at(gs)].get_barbarian_tribe() as i16);
+			*tribe = i32::from(gs.tiles[at(gs)].barbarian_tribe() as i16);
 			best = gs.nearest_city_distance;
 			found = city;
 		}

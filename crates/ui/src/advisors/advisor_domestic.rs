@@ -259,7 +259,7 @@ fn domestic_icon(cx: &UiCx<'_>, k: usize) -> SpriteRef {
 /// The window surface's colour of a clear, 0xff without its jgl surface.
 fn clear_colour(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match jgl_surface_of(cx, SurfaceAt::Form(id)) {
-		Some(own) => cx.es.jgl_state.surfaces[own].get_clear_colour(),
+		Some(own) => cx.es.jgl_state.surfaces[own].clear_colour(),
 		None => 0xff,
 	}
 }

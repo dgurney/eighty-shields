@@ -230,7 +230,7 @@ fn fix_unit_count(gs: &mut GameState, player: u32) {
 /// moved to the current numbering in an older save.
 fn place_unit(cx: &mut Cx<'_>, u: UnitRef, selected: &mut Option<UnitRef>) {
 	// The tile's index as map_tile_at computes it; the original asks
-	// map_tile for it twice, once for get_unit and once for the field.
+	// map_tile for it twice, once for unit and once for the field.
 	let map = &cx.gs.scenario.map;
 	let half_width = (map.width >> 1) as u32;
 	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);

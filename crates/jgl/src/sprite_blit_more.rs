@@ -145,7 +145,7 @@ fn walk_8_to_8<P: FnMut(u8, &mut [u8], u32)>(
 	let scale = Scale::new(jgl);
 	let ratios = blit::Ratios::new(&scale);
 	let from_pitch = sprite::live(jgl, sprite).pitch as u32;
-	let to_pitch = surface::live(jgl, onto).get_pitch();
+	let to_pitch = surface::live(jgl, onto).pitch();
 	let pixel = pixel(&scale);
 	let JglState {
 		sprites, surfaces, ..
@@ -272,7 +272,7 @@ impl Sprite {
 			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
-		let to_pitch = surface::live(jgl, under).get_pitch();
+		let to_pitch = surface::live(jgl, under).pitch();
 		let table = rgb555(jgl, palette);
 		let Some(r) = clipped(jgl, sprite, under, x, y) else {
 			surface::live(jgl, under).unlock(1);
@@ -362,9 +362,9 @@ impl Sprite {
 	) -> u32 {
 		let surface = surface.expect("a masked draw's surface is given");
 		let s = surface::live(jgl, surface);
-		let height = s.get_height();
-		let area = height * s.get_width();
-		let last = area - s.get_width() * (y as u32) - (x as u32);
+		let height = s.height();
+		let area = height * s.width();
+		let last = area - s.width() * (y as u32) - (x as u32);
 		if s.format().bits != 16 {
 			return BAD_BITS;
 		}
@@ -375,8 +375,7 @@ impl Sprite {
 		if sprite::live(jgl, mask).bit_depth() != 8 {
 			return BAD_BITS;
 		}
-		let skip =
-			surface::live(jgl, surface).get_width() - (sprite::live(jgl, sprite).width as u32);
+		let skip = surface::live(jgl, surface).width() - (sprite::live(jgl, sprite).width as u32);
 		let to = surface::live(jgl, surface).pixel(x, y);
 		let dc = surface::live(jgl, surface).dc;
 		let s = sprite::live(jgl, sprite);
@@ -551,7 +550,7 @@ impl Sprite {
 			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
-		let to_pitch = surface::live(jgl, under).get_pitch();
+		let to_pitch = surface::live(jgl, under).pitch();
 		let table = rgb555(jgl, palette);
 		if !Scale::new(jgl).unscaled() {
 			surface::live(jgl, under).unlock(2);
@@ -567,7 +566,7 @@ impl Sprite {
 			.bits16()
 			.expect("a blended draw's surface under it has pixels");
 		let mut from_under = at + 2 * (to_pitch * top + left);
-		let onto_pitch = surface::live(jgl, onto).get_pitch();
+		let onto_pitch = surface::live(jgl, onto).pitch();
 		let PixelAt(at) = surface::live(jgl, onto)
 			.bits16()
 			.expect("a blended draw's surface has pixels");
@@ -657,7 +656,7 @@ impl Sprite {
 			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
-		let to_pitch = surface::live(jgl, under).get_pitch();
+		let to_pitch = surface::live(jgl, under).pitch();
 		let (to_left, to_top) = (r.left as u32, r.top as u32);
 		let offset = 2 * (to_pitch * to_top + to_left);
 		let mut from = 0u32;

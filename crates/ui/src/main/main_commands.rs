@@ -225,7 +225,7 @@ impl MainScreen {
 					}
 					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 					let tile = &cx.gs.tiles[map::tile_at(cx.gs, x, y)];
-					if !tile.has_city() && tile.get_overlays(0) & 0x1000001f != 0 {
+					if !tile.has_city() && tile.overlays(0) & 0x1000001f != 0 {
 						Unit::attack_tile(&mut cx.rules(), u, x, y, false);
 					}
 					1
@@ -338,7 +338,7 @@ impl MainScreen {
 						&& civ3_game::map::Map::city_site_blocked(cx.gs, x, y, owner, true) == 0
 						&& (is_multiplayer(cx.gs) || {
 							let territory =
-								i32::from(cx.gs.tiles[map::tile_at(cx.gs, x, y)].get_territory());
+								i32::from(cx.gs.tiles[map::tile_at(cx.gs, x, y)].territory());
 							Unit::confirm_war(&mut cx.rules(), u, territory, true)
 						}) {
 						if mine_screen(cx) {
@@ -503,7 +503,7 @@ impl MainScreen {
 	/// on the stack, whose first choice upgrades each, the selected one
 	/// selected again outside a network game.
 	pub fn upgrade_all_units(cx: &mut UiCx<'_>, id: WindowId, r#type: i32) {
-		let form = crate::popup::popup::get_popup_form(cx);
+		let form = crate::popup::popup::popup_form(cx);
 		// Each of the screen player's units of the type that can upgrade, as
 		// the walk of the list reaches it: an upgrade spends the treasury
 		// and makes and ends units, which the walk's later tests see.

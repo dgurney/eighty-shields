@@ -365,7 +365,7 @@ impl ContextMenu {
 
 	/// The chosen item's index (0x0061b200), or -1 for none or a disabled
 	/// one.
-	pub fn get_chosen(cx: &UiCx<'_>, id: WindowId) -> i32 {
+	pub fn chosen(cx: &UiCx<'_>, id: WindowId) -> i32 {
 		let menu = cx.ui.windows.part::<ContextMenu>(id);
 		let k = menu.chosen;
 		if k == -1 || menu.items[k as usize].flags & MenuItem::SUBMENU != 0 {

@@ -45,7 +45,7 @@ use source_literals::STR_GCON_LEADERS;
 
 /// A menu's chosen item's value, or -1 for no item.
 fn chosen_value(cx: &mut UiCx<'_>, menu: WindowId) -> i32 {
-	let i = ContextMenu::get_chosen(cx, menu);
+	let i = ContextMenu::chosen(cx, menu);
 	if (0..0x100).contains(&i) {
 		cx.ui.windows.part::<ContextMenu>(menu).items[i as usize].id
 	} else {

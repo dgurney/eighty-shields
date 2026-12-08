@@ -70,13 +70,13 @@ impl Art {
 	pub fn width(&self, cx: &UiCx<'_>) -> i32 {
 		self.surface
 			.jgl_surface
-			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_width() as i32)
+			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].width() as i32)
 	}
 
 	pub fn height(&self, cx: &UiCx<'_>) -> i32 {
 		self.surface
 			.jgl_surface
-			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_height() as i32)
+			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].height() as i32)
 	}
 
 	/// `sprite` cut from the rectangle at (x, y), `w` by `h`, trimmed where

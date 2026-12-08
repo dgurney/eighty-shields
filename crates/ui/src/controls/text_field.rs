@@ -131,7 +131,7 @@ impl TextField {
 	/// The field's own buffer (its text up to its first NUL), lent, or none
 	/// for a field without one: the original returns the buffer, which its
 	/// caller trims in place.
-	pub fn get_text<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> Option<&'a mut Vec<u8>> {
+	pub fn text_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> Option<&'a mut Vec<u8>> {
 		cx.ui.windows.part_mut::<TextField>(id).text.as_mut()
 	}
 }

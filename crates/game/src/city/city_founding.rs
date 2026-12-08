@@ -159,7 +159,7 @@ fn found_city(
 		}
 	}
 	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-	let territory = cx.gs.tiles[map::tile_at(cx.gs, ux, uy)].get_territory();
+	let territory = cx.gs.tiles[map::tile_at(cx.gs, ux, uy)].territory();
 	Unit::may_declare_war(cx, u, i32::from(territory), true);
 	let unit = &cx.gs.units[u];
 	let (owner, ux, uy, race) = (unit.owner, unit.x, unit.y, unit.race);
@@ -224,7 +224,7 @@ impl Player {
 		if gs.tiles[here].has_city() {
 			return None;
 		}
-		let landmass = i32::from(gs.tiles[map::tile_at(gs, x, y)].get_landmass());
+		let landmass = i32::from(gs.tiles[map::tile_at(gs, x, y)].landmass());
 
 		// At an id the original inlines the city's constructor, which makes
 		// the city only where the id is free.
@@ -645,14 +645,14 @@ impl City {
 		// The colony, airbase, radar tower or outpost that was there goes.
 		let t = map::tile_at(cx.gs, x, y);
 		if cx.gs.tiles[t].has_colony() {
-			let at = cx.gs.tiles[t].get_building();
+			let at = cx.gs.tiles[t].building();
 			if let Some(colony) = cx.gs.colony_list.object(i32::from(at)) {
 				MapBuilding::remove_colony(cx, colony, true);
 			}
 		}
 		let t = map::tile_at(cx.gs, x, y);
 		if cx.gs.tiles[t].has_airfield(0) != 0 {
-			let at = cx.gs.tiles[t].get_building();
+			let at = cx.gs.tiles[t].building();
 			if let Some(airbase) = cx.gs.airbase_list.object(i32::from(at)) {
 				MapBuilding::remove_airbase(cx, airbase, true);
 			}

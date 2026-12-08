@@ -313,9 +313,7 @@ fn order_text(cx: &mut UiCx<'_>, column: Column, s: &HighScore) -> Vec<u8> {
 		Column::Civilization => {
 			let records = cx.gs.scenario.civilizations.as_ref().map_or(0, Vec::len);
 			if (s.race as u32 as usize) < records {
-				scenario::civilization(cx.gs, s.race)
-					.get_name(cx.es)
-					.to_vec()
+				scenario::civilization(cx.gs, s.race).name(cx.es).to_vec()
 			} else {
 				Vec::new()
 			}
@@ -656,9 +654,7 @@ impl HallOfFame {
 		let part = SurfaceAt::Form(id);
 		for k in 0..civilization_count(cx) - 1 {
 			let left = civilization_x(k);
-			let name = scenario::civilization(cx.gs, k + 1)
-				.get_noun(cx.es)
-				.to_vec();
+			let name = scenario::civilization(cx.gs, k + 1).noun(cx.es).to_vec();
 			let right = Surface::text_width(cx, part, Some(&name)) as i32 + left;
 			// The boxes past the 32 of an edited scenario's records, which
 			// the original writes over the fields after them, are kept
@@ -790,9 +786,7 @@ impl HallOfFame {
 			};
 			style(cx, id, color);
 			cx.es.temp_str.data_mut()[0] = 0;
-			let noun = scenario::civilization(cx.gs, k + 1)
-				.get_noun(cx.es)
-				.to_vec();
+			let noun = scenario::civilization(cx.gs, k + 1).noun(cx.es).to_vec();
 			cx.es.temp_append(&noun);
 			draw_temp(cx, id, civilization_x(k), civilization_y(k));
 		}
@@ -873,9 +867,7 @@ impl HallOfFame {
 			NAME_WIDTH,
 		);
 		cx.es.temp_str.data_mut()[0] = 0;
-		let noun = scenario::civilization(cx.gs, s.race)
-			.get_noun(cx.es)
-			.to_vec();
+		let noun = scenario::civilization(cx.gs, s.race).noun(cx.es).to_vec();
 		cx.es.temp_append(&noun);
 		draw_temp_with(cx, id, rows_font, HEAD_X[2], text_y);
 		// A difficulty past the scenario's records, of an edited

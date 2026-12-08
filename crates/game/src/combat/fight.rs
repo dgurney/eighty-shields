@@ -149,7 +149,7 @@ fn nearest(gs: &mut GameState, u: UnitRef, near: &mut bool) -> Option<CityRef> {
 	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
 	let index = (((map.width >> 1) as u32 * y as u32 + ((x as u32 & 0xFFFF) >> 1)) & 0xFFFF) as i32;
 	let t = map.tile(gs, index);
-	let landmass = gs.tiles[t].get_landmass();
+	let landmass = gs.tiles[t].landmass();
 	let city = nearest_city(gs, x, y, owner, i32::from(landmass), -1, -1, None);
 	*near = city.is_some() && gs.nearest_city_steps < NEAR_CITY;
 	city

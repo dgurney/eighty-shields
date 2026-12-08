@@ -14,7 +14,7 @@ use crate::diplomacy_text::{
 	form, form_mut, is_person, line_height, offers, offers_mut, surface_of,
 };
 use crate::popup::Popup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 use crate::{dispatch, source_literals as ui_literals};
 use civ3_base::literals::source as literals;
@@ -37,7 +37,7 @@ impl DiplomacyForm {
 	/// The right click, but for its paint, which every return of the
 	/// original's ends with.
 	fn right_click_body(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		let pedia = cx.ui.civilopedia.id;
 		let other = form(cx, id).other;
 		let person = is_person(cx, other);

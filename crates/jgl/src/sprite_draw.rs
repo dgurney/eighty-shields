@@ -158,8 +158,8 @@ impl Sprite {
 			// The key's index into the palette's pixel: the surface's
 			// palette, which the original asks for again, or the global
 			// one.
-			let palette = match surface::live(jgl, onto).get_palette() {
-				Some(_) => surface::live(jgl, onto).get_palette(),
+			let palette = match surface::live(jgl, onto).palette() {
+				Some(_) => surface::live(jgl, onto).palette(),
 				None => global.flatten(),
 			};
 			if let Some(palette) = palette {
@@ -174,7 +174,7 @@ impl Sprite {
 			let s = sprite::live(jgl, sprite);
 			(s.key as u16, s.pitch as u32, s.width, s.height)
 		};
-		let to_pitch = surface::live(jgl, onto).get_pitch();
+		let to_pitch = surface::live(jgl, onto).pitch();
 		let unit = civ3_base::x86::wrapping_abs(jgl.sprite_scale_unit);
 		if civ3_base::x86::wrapping_abs(jgl.sprite_scale_x) != unit
 			|| civ3_base::x86::wrapping_abs(jgl.sprite_scale_y) != unit
@@ -353,7 +353,7 @@ pub(crate) fn draw_8_to_16_with(
 	let scale = Scale::new(jgl);
 	let ratios = blit::Ratios::new(&scale);
 	let from_pitch = sprite::live(jgl, sprite).pitch as u32;
-	let to_pitch = surface::live(jgl, onto).get_pitch();
+	let to_pitch = surface::live(jgl, onto).pitch();
 	// The table of the surface's format, which is RGB555 (SurfaceFormat).
 	let table = rgb555(jgl, palette);
 	let JglState {

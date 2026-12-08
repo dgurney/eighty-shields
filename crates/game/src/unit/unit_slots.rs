@@ -61,7 +61,7 @@ impl Unit {
 		if t.is_water() == 0 {
 			return -1;
 		}
-		i32::from(t.get_landmass())
+		i32::from(t.landmass())
 	}
 
 	/// A telepad's site for its AI where its type is a telepad (the closer, the
@@ -151,7 +151,7 @@ impl Unit {
 		let (mut dx, mut dy) = (0, 0);
 		let mut value = Unit::ai_site_value(gs, unit, x, y);
 		let owner = gs.units[unit].owner;
-		let here = i32::from(gs.tiles[map::tile_at(gs, x, y)].get_territory());
+		let here = i32::from(gs.tiles[map::tile_at(gs, x, y)].territory());
 		if here != owner && !player(gs, owner as u32).is_at_war_with(here as u32) {
 			return 0;
 		}
@@ -181,7 +181,7 @@ impl Unit {
 			if !map.in_bounds(nx, ny) {
 				continue;
 			}
-			let territory = i32::from(gs.tiles[map::tile_at(gs, nx, ny)].get_territory());
+			let territory = i32::from(gs.tiles[map::tile_at(gs, nx, ny)].territory());
 			if territory != owner {
 				value += 2;
 			}

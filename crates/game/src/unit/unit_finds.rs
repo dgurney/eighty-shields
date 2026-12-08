@@ -285,7 +285,7 @@ impl Player {
 				.hut_message(cx.gs, cx.es, id, x, y, tribe, outcome, value, 0);
 		};
 		let id_of = |gs: &GameState| player(gs, p as u32).id;
-		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].get_landmass());
+		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].landmass());
 		// For its distances to the nearest city, which the city's outcome
 		// reads.
 		nearest_city(
@@ -304,7 +304,7 @@ impl Player {
 		loop {
 			match kind {
 				outcome::GOLD => {
-					if cx.gs.tiles[tile_at(cx.gs, x, y)].get_resource() != -1 {
+					if cx.gs.tiles[tile_at(cx.gs, x, y)].resource() != -1 {
 						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
@@ -340,7 +340,7 @@ impl Player {
 							continue;
 						}
 						let t = &cx.gs.tiles[tile_at(cx.gs, nx, ny)];
-						if i32::from(t.get_landmass()) != landmass && t.terrain_type() != COAST {
+						if i32::from(t.landmass()) != landmass && t.terrain_type() != COAST {
 							continue;
 						}
 						if draw(cx.gs, MAP_DRAW) != 0 {
@@ -636,7 +636,7 @@ impl Player {
 		let gold = q.gold_key + q.gold_rest + CAMP_GOLD;
 		q.set_treasury(gold);
 		if cx.ui.screen_player() == player(cx.gs, p as u32).id {
-			let tribe = cx.gs.tiles[tile_at(cx.gs, x, y)].get_barbarian_tribe() as i16;
+			let tribe = cx.gs.tiles[tile_at(cx.gs, x, y)].barbarian_tribe() as i16;
 			let name = scenario::civilization(cx.gs, 0)
 				.city_names
 				.as_ref()
@@ -650,7 +650,7 @@ impl Player {
 		}
 		let t = tile_at(cx.gs, x, y);
 		Tile::clear_flags(cx, t, 0, CAMP_BIT, -1, -1);
-		let tribe = cx.gs.tiles[tile_at(cx.gs, x, y)].get_barbarian_tribe() as i16;
+		let tribe = cx.gs.tiles[tile_at(cx.gs, x, y)].barbarian_tribe() as i16;
 		if let Some(in_use) = cx
 			.gs
 			.game
@@ -786,7 +786,7 @@ impl Unit {
 		}
 		// The buildings alone (airfield, radar tower, outpost) leave nothing to
 		// pillage.
-		t.get_overlays(0) & PILLAGEABLE != 0
+		t.overlays(0) & PILLAGEABLE != 0
 	}
 
 	/// Its pillage of (x, y), or with `bombard` its bombard where the roll
@@ -834,7 +834,7 @@ impl Unit {
 		let owner = cx.gs.units[u].owner;
 		Player::count_aggression(cx.gs, owner, player_, AGGRESSION_PILLAGE);
 		let t: TileRef = tile_at(cx.gs, x, y);
-		let overlays = |gs: &GameState| gs.tiles[t].get_overlays(0);
+		let overlays = |gs: &GameState| gs.tiles[t].overlays(0);
 		if cx.gs.tiles[t].has_barricade(0) != 0 {
 			// A barricade falls back to a fortress; the rest stays.
 			let kept = overlays(cx.gs);
@@ -846,7 +846,7 @@ impl Unit {
 			Tile::clear_flags(cx, t, 0, LAND_IMPROVEMENTS, x, y);
 		} else {
 			if cx.gs.tiles[t].has_airfield(0) != 0 {
-				let id = cx.gs.tiles[t].get_building();
+				let id = cx.gs.tiles[t].building();
 				if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
 					crate::tile::MapBuilding::remove_airbase(cx, base, true);
 				}
@@ -941,7 +941,7 @@ impl Unit {
 		if cx.gs.tiles[t].has_city() || cx.gs.tiles[t].has_colony() {
 			return;
 		}
-		let territory = i32::from(cx.gs.tiles[t].get_territory());
+		let territory = i32::from(cx.gs.tiles[t].territory());
 		let owner = cx.gs.units[u].owner;
 		if territory > 0 {
 			if !is_multiplayer(cx.gs) && !Unit::confirm_war(cx, u, territory, true) {
@@ -1006,7 +1006,7 @@ impl Unit {
 				cx.gs.units[u].moves_used += cx.gs.scenario.rules.road_movement_rate;
 			}
 		}
-		if cx.gs.tiles[t].get_overlays(0) & PILLAGED == 0 {
+		if cx.gs.tiles[t].overlays(0) & PILLAGED == 0 {
 			Unit::bombard_animation(cx, u, x, y, false);
 			return;
 		}

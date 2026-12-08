@@ -424,7 +424,7 @@ impl GamePopup {
 			// The head uses the main interface's transparent colour.
 			let gui = cx.ui.windows.part::<MainScreen>(screen).main_gui.id;
 			let clear = match cx.ui.windows.part::<Form>(gui).surface.jgl_surface {
-				Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+				Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 				None => 0xff,
 			};
 			Form::clear(cx, head, clear);
@@ -446,7 +446,7 @@ pub fn game_popup_draw_title(cx: &mut UiCx<'_>, form: WindowId, text: &[u8], sur
 	let _ = form;
 	let jgl = surface.get(cx).jgl_surface;
 	let height = match jgl {
-		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height() as i32,
+		Some(jgl) => cx.es.jgl_state.surfaces[jgl].height() as i32,
 		None => 0,
 	};
 	let text = cstr::view(text);

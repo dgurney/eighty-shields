@@ -144,7 +144,7 @@ fn shade(cx: &mut UiCx<'_>, shaded: Held<civ3_engine::pcx::Surface>) {
 	let (w, h) = match jgl {
 		Some(jgl) => {
 			let s = &cx.es.jgl_state.surfaces[jgl];
-			(s.get_width() as i32, s.get_height() as i32)
+			(s.width() as i32, s.height() as i32)
 		}
 		None => (0, 0),
 	};
@@ -321,7 +321,7 @@ impl MapView {
 					continue;
 				}
 				let tile = map.tile_at(cx.gs, tx, r);
-				let owner = cx.gs.tiles[tile].get_territory();
+				let owner = cx.gs.tiles[tile].territory();
 				let t = record(cx, tx, r);
 				let (territory, shaded) = {
 					let v = MapView::of(cx.ui, view);
@@ -561,7 +561,7 @@ impl MapView {
 					continue;
 				}
 				let tile = cx.gs.scenario.map.tile_at(cx.gs, x, y);
-				let owner = cx.gs.tiles[tile].get_territory();
+				let owner = cx.gs.tiles[tile].territory();
 				if owner == 0 || owner >= 0x20 {
 					continue;
 				}
@@ -788,7 +788,7 @@ impl MapView {
 		let (w, h) = match drawn_jgl {
 			Some(jgl) => {
 				let s = &cx.es.jgl_state.surfaces[jgl];
-				(s.get_width(), s.get_height())
+				(s.width(), s.height())
 			}
 			None => (0, 0),
 		};
@@ -835,7 +835,7 @@ fn mark(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, r: i32, replay: 
 	let (surface_width, surface_height) = match jgl {
 		Some(jgl) => {
 			let s = &cx.es.jgl_state.surfaces[jgl];
-			(s.get_width() as i32, s.get_height() as i32)
+			(s.width() as i32, s.height() as i32)
 		}
 		None => (0, 0),
 	};

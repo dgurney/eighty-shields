@@ -208,7 +208,7 @@ pub fn unit_draw_health_bar(
 	let map = &cx.gs.scenario.map;
 	let mut id = if map.in_bounds(ux, uy) {
 		let t = map.tile(cx.gs, map.tile_index(ux, uy));
-		let first = cx.gs.tiles[t].get_unit();
+		let first = cx.gs.tiles[t].unit();
 		cx.gs.tile_units.get(first, &mut next)
 	} else {
 		-1

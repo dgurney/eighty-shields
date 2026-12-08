@@ -363,7 +363,7 @@ fn controls_match_expected() {
 	let chosen = ContextMenu::run_at(cx, m, 50, 60, Some(ModalPoll::Test(menu_poll)));
 	say(format!(
 		"menu ran {chosen} get_chosen {}: {} {}",
-		ContextMenu::get_chosen(cx, m),
+		ContextMenu::chosen(cx, m),
 		window(cx, m),
 		menu(cx, m)
 	));

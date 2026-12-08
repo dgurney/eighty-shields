@@ -119,7 +119,7 @@ fn strike(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
 	{
 		let gs = &*cx.gs;
 		let (kx, ky) = city_place(gs, city);
-		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, kx, ky)].get_landmass());
+		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, kx, ky)].landmass());
 		let home = landmass_entry(
 			player(gs, gs.units[u].owner as u32).unknown_1608.as_deref(),
 			land,
@@ -223,7 +223,7 @@ impl Unit {
 	pub fn ai_holds_near_city(gs: &mut GameState, unit: UnitRef, city: CityRef) -> bool {
 		let (mut dy, mut dx) = (0, 0);
 		let (kx, ky) = city_place(gs, city);
-		let land = gs.tiles[gs.scenario.map.tile_at(gs, kx, ky)].get_landmass();
+		let land = gs.tiles[gs.scenario.map.tile_at(gs, kx, ky)].landmass();
 		for n in 1..0x31 {
 			neighbor_offset(n, &mut dx, &mut dy);
 			let map = &gs.scenario.map;
@@ -233,7 +233,7 @@ impl Unit {
 			if !map.in_bounds(x, y) {
 				continue;
 			}
-			if gs.tiles[map.tile_at(gs, x, y)].get_landmass() != land {
+			if gs.tiles[map.tile_at(gs, x, y)].landmass() != land {
 				continue;
 			}
 			let owner = gs.units[unit].owner;
@@ -358,7 +358,7 @@ impl Unit {
 			let Some((x, y)) = around(gs, n) else {
 				continue;
 			};
-			let territory = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_territory());
+			let territory = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].territory());
 			let friendly_near = if territory > 0 && !enemy(gs, u, territory) {
 				true
 			} else {
@@ -456,7 +456,7 @@ impl Unit {
 		if cx.gs.scenario.map.in_bounds(ux, uy) {
 			let mut next: i32 = 0;
 			let t = cx.gs.scenario.map.tile_at(cx.gs, ux, uy);
-			let mut id = cx.gs.tile_units.get(cx.gs.tiles[t].get_unit(), &mut next);
+			let mut id = cx.gs.tile_units.get(cx.gs.tiles[t].unit(), &mut next);
 			while id != -1 {
 				if let Some(carrier) = find_unit(cx.gs, id)
 					&& strategy(cx.gs, cx.gs.units[carrier].r#type, 17)
@@ -510,7 +510,7 @@ impl Unit {
 	/// occupiers.
 	pub fn ai_airdrop_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
 		let u = unit;
-		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_landmass());
+		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].landmass());
 		let aircraft = scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::AIR;
 		if !Unit::ai_can_drop_at(gs, u, x, y, aircraft) {
 			return 0;
@@ -554,7 +554,7 @@ impl Unit {
 		if t.has_colony() {
 			worth += 0x40;
 		}
-		if t.get_features() & (1 << 17) != 0 {
+		if t.features() & (1 << 17) != 0 {
 			worth *= 2;
 		}
 		let resource = t.resource_visible_to(gs, holder);
@@ -566,7 +566,7 @@ impl Unit {
 				worth += 0x100;
 			}
 		}
-		let territory = u32::from(t.get_territory());
+		let territory = u32::from(t.territory());
 		let o = player(gs, owner as u32);
 		// Unclaimed territory is the byte 255. The original's indexed reads
 		// at player+0xd30+255 and player+0xeb0+4*255 reach the last byte of
@@ -704,7 +704,7 @@ impl Unit {
 	pub fn ai_captive_home(cx: &mut Cx<'_>, unit: UnitRef) -> Option<MapBuildingRef> {
 		let u = unit;
 		let (ux, uy) = place(cx.gs, u);
-		let land = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].get_landmass();
+		let land = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].landmass();
 		let mut length: i32 = 0;
 		let owner = cx.gs.units[u].owner;
 		let alliance = |gs: &GameState, q: i32| {
@@ -737,7 +737,7 @@ impl Unit {
 				continue;
 			};
 			let (bx, by) = building_place(cx.gs, b);
-			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, bx, by)].get_landmass() != land
+			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, bx, by)].landmass() != land
 				|| !may_enter(cx.gs, b)
 			{
 				continue;
@@ -1093,7 +1093,7 @@ impl Unit {
 			if gs.tiles[t].has_airfield(0) == 0 {
 				return false;
 			}
-			let id = gs.tiles[t].get_building();
+			let id = gs.tiles[t].building();
 			gs.airbase_list.object(i32::from(id)).is_some_and(|b| {
 				let (kx, ky) = building_place(gs, b);
 				count_units_at(gs, kx, ky, 3, 1, -1, -1) < 2

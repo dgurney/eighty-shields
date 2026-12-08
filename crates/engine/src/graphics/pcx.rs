@@ -198,7 +198,7 @@ impl Surface {
 		let Some(dst) = es.jgl_state.surfaces[graphics].bits16() else {
 			return 7;
 		};
-		let pitch = es.jgl_state.surfaces[graphics].get_pitch();
+		let pitch = es.jgl_state.surfaces[graphics].pitch();
 		let src = data.get(PcxHeader::SIZE as usize..).unwrap_or_default();
 		with_surface_pixels(&mut es.jgl_state, graphics, |pixels| {
 			decode_runs(
@@ -264,7 +264,7 @@ impl Surface {
 		let Some(dst) = es.jgl_state.surfaces[graphics].bits8() else {
 			return 7;
 		};
-		let pitch = es.jgl_state.surfaces[graphics].get_pitch();
+		let pitch = es.jgl_state.surfaces[graphics].pitch();
 		let src = data.get(PcxHeader::SIZE as usize..).unwrap_or_default();
 		with_surface_pixels(&mut es.jgl_state, graphics, |pixels| {
 			decode_runs(
@@ -482,7 +482,7 @@ fn dotted_line(
 	};
 	let mut step = if words { 4 } else { 2 };
 	if down {
-		step = s.get_pitch() << if words { 2 } else { 1 };
+		step = s.pitch() << if words { 2 } else { 1 };
 	}
 	with_surface_pixels(&mut es.jgl_state, graphics, |pixels| {
 		dotted(pixels, p.0, b - a + 1, step, colour, words)

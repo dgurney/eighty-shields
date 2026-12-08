@@ -30,7 +30,7 @@ use civ3_ui::engine::form::{SurfaceAt, Window};
 use civ3_ui::list_box::ListBoxBase;
 use civ3_ui::main_screen::MainScreen;
 use civ3_ui::map_view::MapView;
-use civ3_ui::popup::popup::get_popup_form;
+use civ3_ui::popup::popup::popup_form;
 use civ3_ui::popup::{Popup, PopupChoices};
 use civ3_ui::scroll_bar::ScrollBar;
 use civ3_ui::state::UiCx;
@@ -311,7 +311,7 @@ fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bot
 		let mut hash = 2_166_136_261u32;
 		for y in (top..bottom).step_by(2) {
 			for x in (left..right).step_by(2) {
-				hash ^= s.get_pixel(es, x as u32, y as u32);
+				hash ^= s.pixel(es, x as u32, y as u32);
 				hash = hash.wrapping_mul(16_777_619);
 			}
 		}
@@ -993,7 +993,7 @@ fn test_wonders_screen(h: &mut Harness) {
 
 fn test_script_buttons(h: &mut Harness) {
 	load(h, "saves/benchmark_civ3complete.SAV");
-	let popup = get_popup_form(&mut h.ui_cx());
+	let popup = popup_form(&mut h.ui_cx());
 	let script = h.ui.script_path.view().to_vec();
 	// The debug key's popup of the unit to make (MainScreen::debug_key,
 	// script entry EDITORUNIT), whose #BUTTON lines (0x0061119f) give it
@@ -1223,7 +1223,7 @@ fn test_resource_grid(h: &mut Harness) {
 		"A city of Persia's has two strategic resources or more",
 	);
 	let city = city.unwrap();
-	let popup = get_popup_form(&mut h.ui_cx());
+	let popup = popup_form(&mut h.ui_cx());
 	let choices = Popup::choices(&h.ui_cx(), popup);
 	// Left as it opened: its layout (choice_grid_attach, 0x00614a58), its
 	// paint (popup slot 0x58) and its focus as the window opens (slot 0xf0,

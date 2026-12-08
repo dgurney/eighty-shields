@@ -19,7 +19,7 @@ use crate::mp_setup_screen::MpSession;
 use crate::net::messages::Message;
 use crate::net::setup_messages::SetupRecordsMessage;
 use crate::picker::{Picker, PickerRef};
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::{GamePopup, Popup};
 use crate::source_literals::{
 	MP_SETUP_RULES, STR_LIMIT_ADVANCE, STR_LIMIT_CITY, STR_LIMIT_CIV, STR_LIMIT_CONQUEST,
@@ -472,7 +472,7 @@ impl MpSession {
 		// The game's name, from a popup, its spaces made underscores.
 		let name_rect = session(cx, id).unknown_rects[4];
 		if inside(&name_rect, x, y) {
-			let popup = get_popup_form(cx);
+			let popup = popup_form(cx);
 			let mut entered = true;
 			loop {
 				let script = cx.ui.script_path.view().to_vec();
@@ -534,9 +534,9 @@ impl MpSession {
 				}
 				MpSession::start_game(cx, id);
 				session(cx, id).result = 1;
-				let popup = get_popup_form(cx);
+				let popup = popup_form(cx);
 				if Window::shown(cx, popup) != 0 {
-					let popup = get_popup_form(cx);
+					let popup = popup_form(cx);
 					dispatch::close(cx, popup);
 				}
 				dispatch::end_modal(cx, id);
@@ -622,7 +622,7 @@ impl MpSession {
 			if s.owes_scenario[k] != 0
 				|| (s.sends_scenario != 0 && s.joined[k] != 0 && s.ready[k] == 0)
 			{
-				let popup = get_popup_form(cx);
+				let popup = popup_form(cx);
 				let script = cx.ui.script_path.view().to_vec();
 				Popup::form_set_text(
 					cx,
@@ -841,7 +841,7 @@ impl MpSession {
 				play_sound_effect(&mut cx.rules(), 0x25);
 				return;
 			}
-			let popup = get_popup_form(cx);
+			let popup = popup_form(cx);
 			let script = cx.ui.script_path.view().to_vec();
 			let key = if player_joined {
 				STR_MP_NO_KICK_WHILE_LOADING
@@ -897,7 +897,7 @@ fn command_limits(cx: &mut UiCx<'_>, id: WindowId) {
 fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 	let mut key_at = civ3_base::FixedString::<0x104>::new();
 	let mut label_at = civ3_base::FixedString::<0x104>::new();
-	let form = get_popup_form(cx);
+	let form = popup_form(cx);
 	let limits: [Limit; 12] = [
 		Limit {
 			key: STR_LIMIT_ELIM,

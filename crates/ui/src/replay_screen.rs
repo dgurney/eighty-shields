@@ -89,7 +89,7 @@ pub struct ReplayScreen {
 	pub closing: u8,
 	/// 0x51df, play steps a turn each half second
 	pub playing: u8,
-	/// 0x51e0, get_popup_form's
+	/// 0x51e0, popup_form's
 	#[hash(skip)]
 	pub popup_form: Option<WindowId>,
 	/// 0x51e4, laid out at 426 by 202 (0x0058cbd1)

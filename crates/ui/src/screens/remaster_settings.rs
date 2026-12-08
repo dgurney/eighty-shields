@@ -575,7 +575,7 @@ impl RemasterSettingsDialog {
 		let (w, h) = match drawing {
 			Some(jgl) => {
 				let s = &cx.es.jgl_state.surfaces[jgl];
-				(s.get_width(), s.get_height())
+				(s.width(), s.height())
 			}
 			None => (CLIENT_W as u32, dialog(cx, id).client_h as u32),
 		};

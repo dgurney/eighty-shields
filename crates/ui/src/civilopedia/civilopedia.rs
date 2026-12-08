@@ -343,7 +343,7 @@ impl Civilopedia {
 			let (w, h) = match surface.jgl_surface {
 				Some(graphics) => {
 					let jgl = &cx.es.jgl_state.surfaces[graphics];
-					(jgl.get_width() as i32, jgl.get_height() as i32)
+					(jgl.width() as i32, jgl.height() as i32)
 				}
 				None => (0, 0),
 			};
@@ -755,7 +755,7 @@ impl Civilopedia {
 		for i in 0..terrains {
 			let ground = scenario::terrain(cx.gs, i);
 			let e = if ground.civilopedia_entry.is_empty() {
-				let name = ground.get_name().to_vec();
+				let name = ground.name().to_vec();
 				invalid(cx, &name)
 			} else {
 				crate::civilopedia::CivilopediaMadeEntry::terrain(cx, i, 0)
@@ -784,7 +784,7 @@ impl Civilopedia {
 		for i in 1..civs {
 			let missing = scenario::civilization(cx.gs, i).civilopedia.is_empty();
 			let key = scenario::civilization(cx.gs, i).civilopedia.view().to_vec();
-			let name = scenario::civilization(cx.gs, i).get_name(cx.es).to_vec();
+			let name = scenario::civilization(cx.gs, i).name(cx.es).to_vec();
 			let e = if missing {
 				invalid(cx, &name)
 			} else {
@@ -894,7 +894,7 @@ impl Civilopedia {
 // What the other screens read of an entry: the original's `entry(i)`'s fields and
 // slots.
 impl Civilopedia {
-	/// `entry(index)->get_name()`: the entry's name; none for a place that
+	/// `entry(index)->name()`: the entry's name; none for a place that
 	/// is no entry, past which the original reads.
 	pub fn entry_get_name(cx: &UiCx<'_>, id: WindowId, index: i32) -> Option<Vec<u8>> {
 		let pedia = form(cx, id);

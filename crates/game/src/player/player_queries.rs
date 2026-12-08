@@ -96,7 +96,7 @@ fn counts(gs: &GameState, p: &Player, city: Option<CityRef>, only: Option<CityRe
 pub(crate) fn landmass_at(gs: &GameState, x: i32, y: i32) -> i16 {
 	let map = &gs.scenario.map;
 	let t = map.tile(gs, map.tile_index(x, y));
-	gs.tiles[t].get_landmass()
+	gs.tiles[t].landmass()
 }
 
 /// The player's colonies, airbases or radar towers on a landmass: their

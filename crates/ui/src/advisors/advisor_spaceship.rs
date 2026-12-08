@@ -36,7 +36,7 @@ use crate::main::main_screen::{label_at, label_or_none};
 use crate::main_screen::MainScreen;
 use crate::popup::Popup;
 use crate::popup::PopupChoices;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::source_literals::STR_MOUSEOVERLEFTRIGHT;
 use crate::state::UiCx;
 use civ3_base::literals::source::{
@@ -193,7 +193,7 @@ fn fill_spots(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, w: u32, h: u32, v
 /// The hot spot at (x, y).
 fn spot_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let spots = &mut cx.ui.windows.part_mut::<Spaceship>(id).hot_spots;
-	spots.get_pixel(cx.es, x as u32, y as u32) as i32
+	spots.pixel(cx.es, x as u32, y as u32) as i32
 }
 
 fn draw_centered(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], x: i32, y: i32) {
@@ -811,7 +811,7 @@ impl Spaceship {
 		}
 		let building = |cx: &UiCx<'_>| ship(cx, id).building[part];
 		let held_by = |cx: &UiCx<'_>| ship(cx, id).city[part];
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		Popup::clear_choices(cx, popup, 0x42, 0);
 		sound(cx, 0x24);
 		// The cities of the player's that can build it, but the one that
@@ -1143,8 +1143,8 @@ impl Spaceship {
 		             which: &dyn Fn(&mut Spaceship) -> &mut Sprite| {
 			let (mut width, mut height) = (0, 0);
 			if let Some(graphics) = surface.jgl_surface {
-				height = cx.es.jgl_state.surfaces[graphics].get_height();
-				width = cx.es.jgl_state.surfaces[graphics].get_width();
+				height = cx.es.jgl_state.surfaces[graphics].height();
+				width = cx.es.jgl_state.surfaces[graphics].width();
 			}
 			cut(cx, surface, which, 0, 0, width as i32, height as i32);
 		};
@@ -1399,7 +1399,7 @@ impl Spaceship {
 	/// barbarians, what it has of the parts where the screen's player has a
 	/// spy with it, else its name.
 	pub fn parts_popup(cx: &mut UiCx<'_>) {
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		Popup::clear_choices(cx, popup, 0, 0);
 		let title = label_or_none(cx, 0x72c);
 		Popup::set_title(cx, popup, title.as_deref());

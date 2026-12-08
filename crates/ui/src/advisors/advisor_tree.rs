@@ -33,7 +33,7 @@ use crate::advisors_form::AdvisorsForm;
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::{Art, cut_from, draw_sprite};
 use crate::civilopedia::Civilopedia;
-use crate::civilopedia::civilopedia_entry::get_small_picture;
+use crate::civilopedia::civilopedia_entry::small_picture;
 use crate::controls::Button;
 use crate::controls::choice_grid::popup_picture_set;
 use crate::controls::ui_styles::font_get;
@@ -49,7 +49,7 @@ use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::interface_art::ImprovementArt;
 use crate::main::main_gui::clear_colour;
 use crate::main_screen::MainGui;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::{GamePopup, Popup};
 use crate::source_literals::STR_MOUSEOVERLEFTRIGHT;
 use crate::state::UiCx;
@@ -343,7 +343,7 @@ impl TechTree {
 			let (w, h) = match surface.jgl_surface {
 				Some(jgl) => {
 					let s = &cx.es.jgl_state.surfaces[jgl];
-					(s.get_width(), s.get_height())
+					(s.width(), s.height())
 				}
 				None => (0, 0),
 			};
@@ -489,7 +489,7 @@ impl TechTree {
 	/// forgets its spy; the goals that are known are dropped, the first
 	/// researched, and sent in a network game where they changed.
 	pub fn can_close(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		tooltip_hide(cx);
 		let thief = tree(cx, id).thief;
 		let all_known = |cx: &UiCx<'_>, p: i32| {
@@ -678,7 +678,7 @@ impl TechTree {
 						break;
 					}
 					let race = player(cx.gs, p as u32).race;
-					let noun = scenario::civilization(cx.gs, race).get_noun(cx.es).to_vec();
+					let noun = scenario::civilization(cx.gs, race).noun(cx.es).to_vec();
 					let entry = sprintf(
 						STR_TECH_DEBUG_PLAYER,
 						&[Arg::Int(p as u32), Arg::Text(Some(&noun))],
@@ -808,7 +808,7 @@ impl TechTree {
 	/// the others) where the player may research it, or a popup why not; a
 	/// spy's tree asks whether to steal it, and does.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		Advisor::word_box_click(cx, id, x, y);
 		let hit = TechTree::hit(cx, id, x, y);
 		if hit == -1 {
@@ -1251,10 +1251,10 @@ impl TechTree {
 			let px = x - left - origin_x;
 			let py = y - top - origin_y;
 			let over = px >= 0
-				&& px < j.get_width() as i32
+				&& px < j.width() as i32
 				&& py >= 0
-				&& py < j.get_height() as i32
-				&& pixels[(j.get_pitch() * py as u32 + px as u32) as usize] != 0xff;
+				&& py < j.height() as i32
+				&& pixels[(j.pitch() * py as u32 + px as u32) as usize] != 0xff;
 			cx.es.jgl_state.sprites[jgl].written(1);
 			if over {
 				return t;
@@ -1354,7 +1354,7 @@ impl TechTree {
 			let picture = |cx: &mut UiCx<'_>| {
 				let civilopedia = cx.ui.civilopedia.id;
 				let link = Civilopedia::linked_entry(cx.ui, civilopedia, u, 9) as u32;
-				get_small_picture(cx, civilopedia, link as i32)
+				small_picture(cx, civilopedia, link as i32)
 			};
 			if picture(cx).first().copied().unwrap_or(0) == 0 {
 				let sprite = cx
@@ -1724,13 +1724,13 @@ fn worker_job_tech(gs: &GameState, job: i32) -> i32 {
 fn surface_width_of(cx: &UiCx<'_>, surface: &Surface) -> u32 {
 	surface
 		.jgl_surface
-		.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_width())
+		.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].width())
 }
 
 fn surface_height_of(cx: &UiCx<'_>, surface: &Surface) -> u32 {
 	surface
 		.jgl_surface
-		.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_height())
+		.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].height())
 }
 
 /// `width` by `height` of the advisors' background at (x, y) copied onto

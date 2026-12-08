@@ -531,7 +531,7 @@ impl TradeNet {
 			let owner: u8 = if t.has_colony() {
 				t.building_owner(gs) as u32 as u8
 			} else {
-				t.get_territory()
+				t.territory()
 			};
 			if owner == 0 {
 				continue;

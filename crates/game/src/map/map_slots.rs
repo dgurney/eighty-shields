@@ -28,7 +28,7 @@ impl Map {
 		map.resource_counts = (goods != 0).then(|| vec![0; goods as usize]);
 		for i in 0..u32::from(map.tile_count) {
 			let t = map.tile_unchecked(i as i32);
-			let r = gs.tiles[t].get_resource();
+			let r = gs.tiles[t].resource();
 			if r != -1
 				&& r < goods as i32
 				&& let Some(count) = map

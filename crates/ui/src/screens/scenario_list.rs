@@ -123,10 +123,10 @@ fn extension(e: Extension) -> &'static [u8] {
 /// the current folder's.
 pub(crate) fn root(cx: &mut UiCx<'_>, tag: u32) -> Vec<u8> {
 	if tag == TAG_CIV3 {
-		return Scenario::get_civ3_folder(&mut cx.rules()).to_vec();
+		return Scenario::civ3_folder(&mut cx.rules()).to_vec();
 	}
 	if tag == TAG_PTW {
-		return Scenario::get_ptw_folder(&mut cx.rules()).to_vec();
+		return Scenario::ptw_folder(&mut cx.rules()).to_vec();
 	}
 	Vec::new()
 }

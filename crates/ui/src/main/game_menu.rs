@@ -236,7 +236,7 @@ impl GameMenu {
 			0 => GameMenu::show_map(cx, id),
 			1 => {
 				if is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0 {
-					let no_load = crate::popup::popup::get_popup_form(cx);
+					let no_load = crate::popup::popup::popup_form(cx);
 					set_script_text(cx, no_load, source_literals::STR_MP_NO_LOAD, 0x4000);
 					return Popup::show(cx, no_load, 0, None) as u32;
 				}

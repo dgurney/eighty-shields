@@ -22,7 +22,7 @@ use civ3_ui::engine::form::Window;
 use civ3_ui::main_screen::{MainGui, MainScreen};
 use civ3_ui::popup::Popup;
 use civ3_ui::popup::PopupChoices;
-use civ3_ui::popup::popup::get_popup_form;
+use civ3_ui::popup::popup::popup_form;
 use civ3_ui::scroll_bar::ScrollBar;
 use civ3_ui::victory_status::VictoryStatus;
 
@@ -450,7 +450,7 @@ fn test_popup_drag(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let mut cx = h.ui_cx();
 	let cx = &mut cx;
-	let popup = get_popup_form(cx);
+	let popup = popup_form(cx);
 	let script = cx.ui.script_path.view().to_vec();
 	dispatch::set_script_text(
 		cx,

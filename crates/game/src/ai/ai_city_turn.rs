@@ -67,7 +67,7 @@ impl City {
 		let own = i32::from(cx.gs.cities[city].owner);
 		let land = {
 			let gs = &*cx.gs;
-			gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].get_landmass()
+			gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].landmass()
 		};
 		let sea = City::largest_adjacent_sea(cx.gs, city);
 		let at = |gs: &mut GameState, filter: u32, a: i32, b: i32, d: i32| {
@@ -118,7 +118,7 @@ impl City {
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(cx_ + dx);
 			let y = map.wrap_y(cy_ + dy);
-			if !map.in_bounds(x, y) || gs.tiles[map.tile_at(gs, x, y)].get_landmass() != land {
+			if !map.in_bounds(x, y) || gs.tiles[map.tile_at(gs, x, y)].landmass() != land {
 				return false;
 			}
 			let holder = combat_occupier_at(gs, x, y, own, true);

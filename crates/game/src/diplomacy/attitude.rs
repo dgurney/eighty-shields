@@ -352,7 +352,7 @@ impl Player {
 			let map = &gs.scenario.map;
 			let index =
 				(((map.width >> 1) * i32::from(y)) as u32 + (u32::from(x as u16) >> 1)) & 0xFFFF;
-			let landmass = gs.tiles[map.tile(gs, index as i32)].get_landmass();
+			let landmass = gs.tiles[map.tile(gs, index as i32)].landmass();
 			nearest_city(
 				gs,
 				i32::from(x),

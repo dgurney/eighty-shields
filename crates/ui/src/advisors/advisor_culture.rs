@@ -142,7 +142,7 @@ fn game_label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 /// The jgl surface's clear colour of the surface, 0xff without one.
 fn clear_colour(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
 	match at.get(cx).jgl_surface {
-		Some(surface) => cx.es.jgl_state.surfaces[surface].get_clear_colour(),
+		Some(surface) => cx.es.jgl_state.surfaces[surface].clear_colour(),
 		None => 0xff,
 	}
 }
