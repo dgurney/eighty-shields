@@ -2910,11 +2910,10 @@ impl MainGui {
 		quiet(cx, id);
 	}
 
-	/// Its slot 0x70 (0x005580a0), the mouse's at (x, y) [guess: as it
-	/// leaves]: a hand cursor of the system's (0x7f89, and no image) made
-	/// the arrow (0x7f00) again, the players' panel drawn and the window
-	/// blitted.
-	pub fn drop_hand_cursor(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
+	/// Its slot 0x70 (0x005580a0), as the mouse leaves [guess]: a hand
+	/// cursor of the system's (0x7f89, and no image) made the arrow (0x7f00)
+	/// again, the players' panel drawn and the window blitted.
+	pub fn drop_hand_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 		quiet(cx, id);
 		drop_hand_cursor(cx, id);
 	}
@@ -3148,9 +3147,9 @@ impl MainGui {
 		}
 	}
 
-	/// Its vtable's (0x0066b570) slot 0x7c, the left button let go at (x,
-	/// y), wherever it was pressed: unknown_587 cleared.
-	pub fn on_left_released(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	/// Its vtable's (0x0066b570) slot 0x7c, the left button let go wherever
+	/// it was pressed: unknown_587 cleared.
+	pub fn on_left_released(cx: &mut UiCx<'_>, id: WindowId) {
 		gui_mut(cx, id).unknown_587 = 0;
 	}
 

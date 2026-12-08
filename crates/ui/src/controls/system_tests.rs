@@ -135,7 +135,7 @@ fn field(cx: &UiCx<'_>, id: WindowId) -> String {
 }
 
 fn marks(cx: &mut UiCx<'_>, id: WindowId) -> String {
-	let marked: Vec<u32> = (0..3)
+	let marked: Vec<bool> = (0..3)
 		.map(|row| CheckBoxState::marked(cx, id, row))
 		.collect();
 	let by_id = CheckBoxState::marked_id(cx, id, 2);
@@ -294,11 +294,11 @@ fn controls_match_expected() {
 		control(cx, b),
 		digest(cx, b)
 	));
-	let r = Control::set_text_style0(cx, b, 0xff, 0, 1, 1);
-	let r2 = Button::set_text(cx, b, Some(b"Hold &Fire"));
+	Control::set_text_style0(cx, b, 0xff, 0, 1, 1);
+	Button::set_text(cx, b, Some(b"Hold &Fire"));
 	Button::paint(cx, b);
 	say(format!(
-		"button restyled {r} {r2}: {} {}",
+		"button restyled: {} {}",
 		control(cx, b),
 		digest(cx, b)
 	));
@@ -506,7 +506,7 @@ fn controls_match_expected() {
 		));
 	}
 	CheckBoxState::toggle_id(cx, c, 3);
-	CheckBoxState::mark_id(cx, c, 1, 0);
+	CheckBoxState::mark_id(cx, c, 1, false);
 	say(format!("by id: {}", marks(cx, c)));
 	CheckBoxState::set_checked(cx, c, 0b101);
 	dispatch::paint(cx, c);

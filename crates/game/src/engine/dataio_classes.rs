@@ -44,13 +44,14 @@ impl Espionage {
 			&p.spy_espionage
 		};
 		let table = record.io.vtable;
-		if table == vtable!(ESPIONAGE_VTABLE_1) {
+		let can = if table == vtable!(ESPIONAGE_VTABLE_1) {
 			Espionage::diplomat_can_run_mission(gs, player, slot)
 		} else if table == vtable!(ESPIONAGE_VTABLE_2) {
 			Espionage::spy_can_run_mission(gs, player, slot)
 		} else {
 			vtable_purecall_trap("espionage_base_vtable", 0x14, "_purecall")
-		}
+		};
+		u8::from(can)
 	}
 }
 
@@ -125,8 +126,8 @@ impl DataIO for BitmapAt {
 			BitmapAt::ImprovementsToo(city) => &mut cx.gs.cities[city].improvements_too.io,
 		}
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		delete_object(self, cx, flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		delete_object(self, cx)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
 		self.io(cx).block_record_size()
@@ -138,8 +139,8 @@ impl DataIO for CityCtpgOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.cities[self.0].ctpg.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		delete_object(self, cx, flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		delete_object(self, cx)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		CityCtpg::write(cx.gs, self.0, bytes)
@@ -176,8 +177,8 @@ impl DataIO for DateAt {
 			DateAt::Founded(city) => &mut cx.gs.cities[city].founded.io,
 		}
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		delete_object(self, cx, flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		delete_object(self, cx)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		Date::write(cx.gs, *self, bytes)
@@ -220,8 +221,8 @@ impl DataIO for ThePlague {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.game.plague.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		cx.gs.game.plague.delete_this(flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		cx.gs.game.plague.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		Plague::write(cx, bytes)
@@ -297,8 +298,8 @@ impl DataIO for PalaceAt {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.palaces[self.0 as usize].io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		delete_object(self, cx, flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		delete_object(self, cx)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
 		self.io(cx).block_record_size()
@@ -465,7 +466,7 @@ impl DataIO for MapBuildingRef {
 		&mut cx.gs.map_buildings[*self].io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		delete_object(self, cx, flags);
+		delete_object(self, cx);
 		if flags & 1 != 0 {
 			cx.gs.map_buildings.remove(*self);
 		}

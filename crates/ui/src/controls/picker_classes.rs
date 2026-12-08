@@ -5,9 +5,6 @@
 
 use civ3_base::Vtable;
 use civ3_base::diagnostics::vtable_dropped_trap;
-use civ3_engine::biq_record_destruct::biq_record_destruct;
-use civ3_engine::game::folded_methods::method_noop_1;
-use civ3_engine::timer::Word;
 
 use crate::controls::picker::{picker_click_sound, picker_show_civilopedia};
 use crate::governor::GovernorPicker;
@@ -110,23 +107,19 @@ pub fn open_choices(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
 	}
 }
 
-/// Slot 4: the help of choice `id`.
+/// Slot 4: the help of choice `id`, which only the Civilopedia's picker
+/// gives.
 pub fn show_choice_help(cx: &mut UiCx<'_>, picker: PickerRef, id: i32) -> u32 {
 	match kind_of(cx, picker) {
-		Kind::CivilopediaPicker => picker_show_civilopedia(cx, picker, id),
-		_ => {
-			method_noop_1(Word::Integer(id as u32));
-			0
-		}
+		Kind::CivilopediaPicker => picker_show_civilopedia(cx, id),
+		_ => 0,
 	}
 }
 
 /// Slot 8: a choice taken.
 pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
 	match kind_of(cx, picker) {
-		Kind::Picker => {
-			biq_record_destruct();
-		}
+		Kind::Picker => {}
 		Kind::GovernorPicker => GovernorPicker::choice_changed(cx, picker),
 		Kind::MpSetupSlot => MpSetupSlot::choice_changed(cx, picker),
 		Kind::PlayerSetupPicker => PlayerSetupPicker::choice_changed(cx, picker),
@@ -139,9 +132,7 @@ pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
 			mp_filters_ping_chosen(cx, picker);
 		}
 		Kind::GamespyPicker => vtable_dropped_trap("gamespy_picker_vtable", 0x8, "gamespy_staging"),
-		// The original passes the picker's address, which the sound does
-		// not read.
-		Kind::CivilopediaPicker => picker_click_sound(cx, picker.index()),
+		Kind::CivilopediaPicker => picker_click_sound(cx),
 		Kind::RemasterPicker => RemasterPicker::choice_changed(cx, picker),
 	}
 }

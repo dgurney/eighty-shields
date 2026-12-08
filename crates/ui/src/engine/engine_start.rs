@@ -102,10 +102,7 @@ pub fn engine_start(
 		}
 	}
 	if flags & flag::CURSOR_METRICS != 0 {
-		let result = engine_cursor_metrics(cx);
-		if result != 0 {
-			return result;
-		}
+		engine_cursor_metrics(cx);
 	}
 	if flags & flag::TIMERS != 0 {
 		return timer_system_init(cx.es);
@@ -136,11 +133,10 @@ pub fn engine_shutdown(cx: &mut UiCx<'_>) -> u32 {
 }
 
 /// (0x006340d0) The system cursor's width and height, kept for the
-/// engine's cursor. 0.
-pub fn engine_cursor_metrics(cx: &mut UiCx<'_>) -> u32 {
+/// engine's cursor.
+pub fn engine_cursor_metrics(cx: &mut UiCx<'_>) {
 	cx.ui.engine_cursor_width = CURSOR_SIZE;
 	cx.ui.engine_cursor_height = CURSOR_SIZE;
-	0
 }
 
 /// The cursor's static sprite released, at the shutdown.
@@ -154,10 +150,9 @@ pub fn engine_cursor_sprite_release(cx: &mut UiCx<'_>) {
 }
 
 /// The cursor's static sprite constructed by the C runtime's initializers.
-pub fn engine_cursor_sprite_construct(cx: &mut UiCx<'_>) -> civ3_engine::flc::SpriteRef {
+pub fn engine_cursor_sprite_construct(cx: &mut UiCx<'_>) {
 	let sprite = cx.ui.engine_cursor_sprite;
 	cx.es.sprites[sprite] = Sprite::new();
-	sprite
 }
 
 /// Its destructor, run once at exit: the sprite's class put back, then the

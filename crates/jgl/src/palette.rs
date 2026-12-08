@@ -134,6 +134,18 @@ const fn quad(blue: u8, green: u8, red: u8) -> Rgbquad {
 	}
 }
 
+impl Rgbquad {
+	/// The palette's entry of its colour.
+	const fn entry(self, flags: u8) -> PaletteEntry {
+		PaletteEntry {
+			red: self.red,
+			green: self.green,
+			blue: self.blue,
+			flags,
+		}
+	}
+}
+
 /// The Windows system palette's first ten colours, which with the last
 /// ten bracket the default palette (palette slot 0x04, 0x1003d090) and,
 /// in the original, graphsy's global palette (0x1003d220).
@@ -171,29 +183,21 @@ const NO_COLLAPSE: u8 = 4;
 const RESERVED_NO_COLLAPSE: u8 = 5;
 const EXPLICIT_INDEX: u8 = 2;
 
-fn set(e: &mut PaletteEntry, red: u8, green: u8, blue: u8, flags: u8) {
-	e.red = red;
-	e.green = green;
-	e.blue = blue;
-	e.flags = flags;
-}
-
 /// Rebuilds the tables of 16-bit pixels from the entries, unless they were
 /// built for the palette's serial number already: the top five bits of
 /// red, green and blue (the top six of green for RGB565).
-pub fn update_tables(palette: &mut Palette) -> u32 {
+pub fn update_tables(palette: &mut Palette) {
 	let serial = palette.serial;
 	if palette.tables_serial == serial {
-		return 0;
+		return;
 	}
 	palette.tables_serial = serial;
-	for i in 0..256 {
-		let e = palette.entries[i];
+	let tables = palette.rgb555.iter_mut().zip(&mut palette.rgb565);
+	for (e, (rgb555, rgb565)) in palette.entries.iter().zip(tables) {
 		let (red, green, blue) = (u32::from(e.red), u32::from(e.green), u32::from(e.blue));
-		palette.rgb555[i] = ((red >> 3) << 10 | (green >> 3) << 5 | blue >> 3) as u16;
-		palette.rgb565[i] = ((red >> 3) << 11 | (green >> 2) << 5 | blue >> 3) as u16;
+		*rgb555 = ((red >> 3) << 10 | (green >> 3) << 5 | blue >> 3) as u16;
+		*rgb565 = ((red >> 3) << 11 | (green >> 2) << 5 | blue >> 3) as u16;
 	}
-	0
 }
 
 /// 1/32768, the scale of the draws' fractions.
@@ -251,23 +255,19 @@ impl Palette {
 	/// counter, whose query advances the deterministic mode's virtual
 	/// clock, so it is called as the original calls it, once for each
 	/// change. Never 0.
-	pub fn renew(&mut self) -> u32 {
-		// The seed is the original's local, which the draw steps in place.
-		self.serial = 0;
+	pub fn renew(&mut self) {
 		let ticks = civ3_core::timer::counter() as u64;
 		self.counter_low = ticks as u32;
 		self.counter_high = (ticks >> 32) as u32;
+		// The seed is the original's local, which the draw steps in place.
 		let mut seed = self.counter_low;
-		if self.serial == 0 {
-			loop {
-				let serial = random_below(&mut seed, 0xffff) & 0xffff;
-				self.serial = serial;
-				if serial != 0 {
-					break;
-				}
+		self.serial = loop {
+			let serial = random_below(&mut seed, 0xffff) & 0xffff;
+			if serial != 0 {
+				break serial;
 			}
-		}
-		update_tables(self)
+		};
+		update_tables(self);
 	}
 
 	/// Its entries as a DIB section's colour table (0x1003d3a0): 256
@@ -303,18 +303,10 @@ impl Palette {
 	/// Slot 0x10: `count` entries from `first` copied out as RGB triples, as
 	/// many as `out` holds (those past the 256 black).
 	pub fn do_get_entries(&self, out: &mut [u8], first: u32, count: i32) -> u32 {
-		let mut at = 0;
-		let mut k = 0u32;
-		let mut n = count;
-		while n > 0 {
-			let Some(triple) = out.get_mut(at..at + 3) else {
-				break;
-			};
+		let triples = out.chunks_exact_mut(3).take(count.max(0) as usize);
+		for (k, triple) in (0u32..).zip(triples) {
 			let e = entry(&self.entries, first + k);
 			triple.copy_from_slice(&[e.red, e.green, e.blue]);
-			n -= 1;
-			k += 1;
-			at += 3;
 		}
 		0
 	}
@@ -324,68 +316,44 @@ impl Palette {
 	/// swapped from the system's RGBQUADs), a grey ramp in between, and in
 	/// entries 8, 9, 246 and 247 the explicit system indices that the
 	/// original writes over them.
-	pub fn do_reset(&mut self) -> u32 {
+	pub fn do_reset(&mut self) {
 		self.invalidate();
-		for k in 0..10 {
-			let first = SYSTEM_COLOURS_FIRST[k];
-			let last = SYSTEM_COLOURS_LAST[k];
-			set(
-				&mut self.entries[k],
-				first.red,
-				first.green,
-				first.blue,
-				NO_COLLAPSE,
-			);
-			set(
-				&mut self.entries[246 + k],
-				last.red,
-				last.green,
-				last.blue,
-				NO_COLLAPSE,
-			);
+		let system = SYSTEM_COLOURS_FIRST.iter().zip(&SYSTEM_COLOURS_LAST);
+		for (k, (first, last)) in system.enumerate() {
+			self.entries[k] = first.entry(NO_COLLAPSE);
+			self.entries[246 + k] = last.entry(NO_COLLAPSE);
 		}
-		for i in 10..246 {
-			let v = i as u8;
-			set(&mut self.entries[i], v, v, v, RESERVED_NO_COLLAPSE);
+		for (v, e) in (10u8..246).zip(&mut self.entries[10..246]) {
+			*e = PaletteEntry {
+				red: v,
+				green: v,
+				blue: v,
+				flags: RESERVED_NO_COLLAPSE,
+			};
 		}
 		for k in 0..2u8 {
-			set(
-				&mut self.entries[usize::from(8 + k)],
-				8 + k,
-				0,
-				0,
-				EXPLICIT_INDEX,
-			);
-			set(
-				&mut self.entries[usize::from(246 + k)],
-				k.wrapping_sub(0xb),
-				0,
-				0,
-				EXPLICIT_INDEX,
-			);
+			let explicit = |red| PaletteEntry {
+				red,
+				green: 0,
+				blue: 0,
+				flags: EXPLICIT_INDEX,
+			};
+			self.entries[usize::from(8 + k)] = explicit(8 + k);
+			self.entries[usize::from(246 + k)] = explicit(k.wrapping_sub(0xb));
 		}
 		self.renew();
-		0
 	}
 
 	/// Slot 0x14: `count` entries from `first` set from RGB triples, as many
 	/// as `input` holds (none past the 256), and a new serial number.
 	pub fn do_set_entries(&mut self, input: &[u8], first: u32, count: i32) -> u32 {
-		let mut at = 0;
-		let mut k = 0u32;
-		let mut n = count;
-		while n > 0 {
-			let Some(triple) = input.get(at..at + 3) else {
-				break;
-			};
+		let triples = input.chunks_exact(3).take(count.max(0) as usize);
+		for (k, triple) in (0u32..).zip(triples) {
 			if let Some(e) = self.entries.get_mut((first + k) as i32 as usize) {
 				e.red = triple[0];
 				e.green = triple[1];
 				e.blue = triple[2];
 			}
-			n -= 1;
-			k += 1;
-			at += 3;
 		}
 		self.renew();
 		0
@@ -402,10 +370,9 @@ impl Palette {
 
 	/// Slot 0x08: no serial number, so that the next tables are built
 	/// afresh.
-	pub fn invalidate(&mut self) -> u32 {
+	pub fn invalidate(&mut self) {
 		self.serial = 0;
 		self.tables_serial = 0;
-		0
 	}
 
 	/// Slot 0x18: its table of RGB555 pixels.

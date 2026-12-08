@@ -40,7 +40,7 @@ impl MainScreen {
 		let actions = r#type.actions[UnitType::WORKER_ACTIONS as usize];
 		let railroad = worker || (actions >> 3) & 1 != 0;
 		let road = worker || (actions >> 2) & 1 != 0;
-		if !railroad && !road && !worker {
+		if !railroad && !road {
 			return;
 		}
 		let (owner, x, y) = (cx.gs.units[u].owner, cx.gs.units[u].x, cx.gs.units[u].y);
@@ -73,29 +73,7 @@ impl MainScreen {
 			}
 			_ => return,
 		};
-		if cx.ui.windows.part::<MainScreen>(id).mode != cursor {
-			let (hot_x, hot_y) = (
-				cx.ui.cursor_hot_x[cursor as usize],
-				cx.ui.cursor_hot_y[cursor as usize],
-			);
-			MainScreen::mode_cursor(cx, id, cursor, hot_x, hot_y);
-		}
-		cx.ui.windows.part_mut::<MainScreen>(id).unknown_4ed4 = -1;
-		// The target is set only where the tile under the mouse is off the
-		// map, where the callee answers 1.
-		let (mut tile_x, mut tile_y) = (mode, 0);
-		let s = cx.ui.windows.part::<MainScreen>(id);
-		let (mouse_x, mouse_y) = (s.mouse_x, s.mouse_y);
-		if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) as u32
-			== 0
-		{
-			return;
-		}
-		MainScreen::mode_target(cx, id, tile_x, tile_y);
-		let mode = cx.ui.windows.part::<MainScreen>(id).mode;
-		if mode != 0 && mode != MainScreen::MODE_7F00 {
-			MainScreen::mode_path(cx, id);
-		}
+		MainScreen::set_mode(cx, id, cursor, -1);
 	}
 
 	/// The production menu of `city` at (sx, sy) on the screen, on the
@@ -113,19 +91,17 @@ impl MainScreen {
 		}
 		ContextMenu::run_at(cx, menu, px, py, None);
 		let chosen = ContextMenu::get_chosen(cx, menu);
-		let item = if (0..0x100).contains(&chosen) {
-			cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id
-		} else {
-			-1
-		};
+		let item = (0..0x100)
+			.contains(&chosen)
+			.then(|| cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id);
 		cx.ui
 			.windows
 			.part_mut::<RightClickMenu>(menu)
 			.scroll
 			.reset();
-		if item < 0 {
+		let Some(item) = item.filter(|&item| item >= 0) else {
 			return;
-		}
+		};
 		let pedia = cx.ui.civilopedia.id;
 		let record = Civilopedia::link_record(cx, pedia, item);
 		let kind = if Civilopedia::link_kind(cx, pedia, item) != 9 {

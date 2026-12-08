@@ -608,8 +608,8 @@ fn the_typed_keys_ring_finds_mdebug() {
 	assert_eq!(&cx.ui.typed_keys, b"gxxxxmdebu");
 	// The ring read back from the last character typed.
 	cx.ui.typed_keys_cursor = 0;
-	assert_eq!(key_sequence_differs(cx, b"mdebug", 6), 0);
-	assert_eq!(key_sequence_differs(cx, b"xdebug", 6), 1);
+	assert!(!key_sequence_differs(cx, b"mdebug"));
+	assert!(key_sequence_differs(cx, b"xdebug"));
 }
 
 #[test]

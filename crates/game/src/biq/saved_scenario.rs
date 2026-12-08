@@ -79,12 +79,9 @@ impl Scenario {
 		let n = read_saved_record(&mut io, owner(), s, &SCENARIO_BLOCK, bytes);
 		s.io = io;
 		// The kind stays only for a whole record.
-		let mut kind = s.rules_kind;
+		let whole = n == s.io.block_record_size();
+		let mut kind = if whole { s.rules_kind } else { 0 };
 		let mut keep = kind != 0;
-		if n != s.io.block_record_size() {
-			keep = false;
-			kind = 0;
-		}
 		s.rules_kind = kind;
 		s.path_changed = u8::from(!same_ignoring_case(s.path.view(), &folder));
 		s.from_saved_game = 1;
@@ -109,21 +106,23 @@ impl Scenario {
 		} else {
 			NONE
 		};
-		let mut mask = [rules, 0, NONE, NONE, NONE];
 		let path = cx.es.bic_out_tmp_name.get();
-		if Scenario::write_file(cx.gs, path, &mut mask) != 0 {
+		if !Scenario::write_file(cx.gs, path, [rules, 0, NONE, NONE, NONE]) {
 			return 0;
 		}
 		let Ok(handle) = file::open(path, READING, Disposition::OpenExisting) else {
 			return 0;
 		};
-		let mut r = 0;
-		if let Ok(view) = file::map_view(handle, false) {
-			r = cx.gs.scenario.biq_size;
-			let n = (r as usize).min(view.bytes().len()).min(to.len());
-			to[..n].copy_from_slice(&view.bytes()[..n]);
-			let _ = file::unmap_view(view);
-		}
+		let r = match file::map_view(handle, false) {
+			Ok(view) => {
+				let biq_size = cx.gs.scenario.biq_size;
+				let n = (biq_size as usize).min(view.bytes().len()).min(to.len());
+				to[..n].copy_from_slice(&view.bytes()[..n]);
+				let _ = file::unmap_view(view);
+				biq_size
+			}
+			Err(_) => 0,
+		};
 		file::close(handle);
 		r
 	}
@@ -143,13 +142,12 @@ impl Scenario {
 		// file has no view.
 		if file::seek(handle, i64::from(biq_size as i32), FROM_START).is_ok()
 			&& file::truncate(handle).is_ok()
+			&& let Ok(mut view) = file::map_view(handle, true)
 		{
-			if let Ok(mut view) = file::map_view(handle, true) {
-				let n = (biq_size as usize).min(from.len()).min(view.bytes().len());
-				view.bytes_mut()[..n].copy_from_slice(&from[..n]);
-				let _ = file::unmap_view(view);
-				copied = true;
-			}
+			let n = (biq_size as usize).min(from.len()).min(view.bytes().len());
+			view.bytes_mut()[..n].copy_from_slice(&from[..n]);
+			let _ = file::unmap_view(view);
+			copied = true;
 		}
 		file::close(handle);
 		if !copied {

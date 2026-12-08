@@ -482,9 +482,6 @@ impl ArenaObjectKind for PaletteListItem {
 	fn base(&mut self) -> (&mut Vtable, &mut Option<ArenaRef>) {
 		(&mut self.vtable, &mut self.arena)
 	}
-	fn destroy(es: &mut EngineState, object: Handle<Self>, flags: u32) {
-		PaletteListItem::destroy(es, object, flags)
-	}
 }
 
 impl ListItem for PaletteListItem {

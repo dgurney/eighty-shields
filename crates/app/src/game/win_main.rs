@@ -21,6 +21,7 @@
 //! its buffer; it also writes a NUL below the buffer, into the rectangle of
 //! the units' art, which it writes whole before it passes it on.
 
+use civ3_base::crt::strings::read_decimal;
 use civ3_base::literals::source::{STR_NO_SOUND, STR_VOICE_QUALITY};
 use civ3_base::text::cstr;
 use civ3_engine::game::win_main::unit_art;
@@ -57,24 +58,6 @@ const ICON: u32 = 0x8b;
 /// The bits of the screen's colours.
 const DEPTH_BITS: i32 = 16;
 
-/// atoi's: white space, a sign and decimal digits, wrapping.
-fn decimal(s: &[u8]) -> i32 {
-	let mut i = 0;
-	while i < s.len() && (s[i] == b' ' || (b'\t'..=b'\r').contains(&s[i])) {
-		i += 1;
-	}
-	let sign = s.get(i).copied().unwrap_or(0);
-	if sign == b'-' || sign == b'+' {
-		i += 1;
-	}
-	let mut total = 0u32;
-	while i < s.len() && s[i].is_ascii_digit() {
-		total = total * 10 + u32::from(s[i] - b'0');
-		i += 1;
-	}
-	(if sign == b'-' { 0 - total } else { total }) as i32
-}
-
 /// strstr(text + from, "+"): the place of the next '+'.
 fn next_plus(text: &[u8], from: usize) -> Option<usize> {
 	text[from..]
@@ -89,19 +72,17 @@ fn read_switches(net: &mut NetworkState, text: &[u8]) {
 	let text = cstr::view(text);
 	let mut value: Vec<u8> = Vec::new();
 	let mut p = Some(0);
-	while let Some(mut at) = p.filter(|&at| at < text.len()) {
+	while let Some(at) = p.filter(|&at| at < text.len()) {
 		let Some(plus) = next_plus(text, at) else {
 			break;
 		};
-		at = plus + 1;
-		let start = at;
-		while at < text.len() && text[at] != b' ' {
-			at += 1;
-		}
-		let name = &text[start..at];
-		if at < text.len() {
-			at += 1;
-		}
+		let start = plus + 1;
+		let end = text[start..]
+			.iter()
+			.position(|&byte| byte == b' ')
+			.map_or(text.len(), |k| start + k);
+		let name = &text[start..end];
+		let at = (end + 1).min(text.len());
 		match next_plus(text, at) {
 			Some(next) => {
 				let n = next - at;
@@ -135,7 +116,7 @@ fn read_switches(net: &mut NetworkState, text: &[u8]) {
 			}
 			b"name" => net.mp_join_name.assign(&value),
 			b"room" => net.mp_join_address.assign(&value),
-			b"type" => net.mp_join_type = decimal(&value),
+			b"type" => net.mp_join_type = read_decimal(&value),
 			_ => {}
 		}
 	}
@@ -155,23 +136,10 @@ fn video_mode(mode: i32) -> (i32, i32) {
 	}
 }
 
-/// The screen's size within the bounds of a size the game draws.
-fn bounded(v: i32, least: i32) -> i32 {
-	if v < least {
-		least
-	} else if v > 0x2000 {
-		0x2000
-	} else {
-		v
-	}
-}
-
 /// WinMain (0x0056bf90): its arguments (the instance, the previous one,
-/// the command line and the window's show state) are not read. 0.
-pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
-	// The rectangle of the units' art, where the original's frame has it:
-	// its one local whose address it passes on.
-	let mut rect_storage = UiRect::default();
+/// the command line and the window's show state) are not read, and its
+/// result is always 0.
+pub fn win_main(cx: &mut UiCx<'_>) {
 	// The original's named mutex, whose handle it keeps: here 1 while this
 	// copy holds the lock. Another copy holding it ends this one. With an
 	// overlay the lock is the overlay's.
@@ -181,7 +149,7 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 		Default::default()
 	};
 	if !civ3_core::instance_lock::acquire(STR_INSTANCE_MUTEX, &overlay) {
-		return 0;
+		return;
 	}
 	cx.es.instance_mutex = 1;
 	// The original calls Intel's sample CPU-info library here (0x0062ce00,
@@ -206,22 +174,21 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 	civ3_engine::debug_trace::debug_trace();
 	let voice_quality = pref(&mut cx.rules(), STR_VOICE_QUALITY, 0);
 	prefs::write_int(&mut cx.rules(), STR_VOICE_QUALITY, voice_quality as u32, 0);
-	let mut size = (1024, 768);
-	if keep_res != 0 {
-		if mode != 0 {
-			size = video_mode(mode);
-		} else {
-			// The screen's size (GetSystemMetrics(0) and (1), 0x0056bf90).
-			let screen = civ3_window::display::screen_size();
-			size = (
-				bounded(screen.width as i32, 1024),
-				bounded(screen.height as i32, 768),
-			);
-		}
-	}
+	let (w, h) = if keep_res == 0 {
+		(1024, 768)
+	} else if mode != 0 {
+		video_mode(mode)
+	} else {
+		// The screen's size (GetSystemMetrics(0) and (1), 0x0056bf90),
+		// within the bounds of a size the game draws.
+		let screen = civ3_window::display::screen_size();
+		(
+			(screen.width as i32).clamp(1024, 0x2000),
+			(screen.height as i32).clamp(768, 0x2000),
+		)
+	};
 	civ3_core::process::debug_output(STR_NEWLINE);
 	let failed = engine_start(cx, Some(STR_JGL_DLL), STR_WINDOW_TITLE, START_FLAGS, ICON);
-	let (w, h) = size;
 	if failed == 0 {
 		let graphics = cx
 			.es
@@ -259,12 +226,13 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 				civ3_engine::feedback::feedback_initialize(cx.es, instance, window);
 			}
 			Graphsy::start(cx);
-			let rect = &mut rect_storage;
-			rect.left = 0;
-			rect.top = 0;
-			rect.right = w;
-			rect.bottom = h;
-			unit_art::set_up(cx.es, rect);
+			let screen = UiRect {
+				left: 0,
+				top: 0,
+				right: w,
+				bottom: h,
+			};
+			unit_art::set_up(cx.es, &screen);
 			save_version_reset(cx.gs);
 			Scenario::run(&mut cx.rules(), w, h, quick_start);
 			civ3_engine::feedback::feedback_shutdown();
@@ -275,20 +243,11 @@ pub fn win_main(cx: &mut UiCx<'_>) -> i32 {
 	if cx.es.instance_mutex != 0 {
 		civ3_core::instance_lock::release();
 	}
-	0
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
-
-	#[test]
-	fn decimal_reads_as_atoi() {
-		assert_eq!(decimal(b"  -42x"), -42);
-		assert_eq!(decimal(b"\t+7"), 7);
-		assert_eq!(decimal(b"z1"), 0);
-		assert_eq!(decimal(b"4294967297"), 1);
-	}
 
 	#[test]
 	fn the_switches_of_a_join() {
@@ -316,7 +275,5 @@ mod tests {
 		assert_eq!(video_mode(1280), (1280, 1024));
 		assert_eq!(video_mode(1200), (1152, 864));
 		assert_eq!(video_mode(0), (1024, 768));
-		assert_eq!(bounded(800, 1024), 1024);
-		assert_eq!(bounded(0x3000, 768), 0x2000);
 	}
 }

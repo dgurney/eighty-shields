@@ -145,15 +145,9 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 			civ3_jgl::surface::Surface::set_palette(&mut cx.es.jgl_state, jgl, palette);
 			let table = cx.ui.control_styles[k];
 			let frame = &mut cx.es.surface_frames[table];
-			for which in 0..4 {
-				frame.corners[which] = Some(p(which));
-			}
-			for which in 0..2 {
-				frame.horizontal[which] = Some(p(piece::TOP + which));
-			}
-			for which in 0..2 {
-				frame.vertical[which] = Some(p(piece::LEFT + which));
-			}
+			frame.corners = std::array::from_fn(|which| Some(p(which)));
+			frame.horizontal = [Some(p(piece::TOP)), Some(p(piece::BOTTOM))];
+			frame.vertical = [Some(p(piece::LEFT)), Some(p(piece::RIGHT))];
 			let corner_pixel = {
 				let mut surface = std::mem::take(&mut cx.es.surfaces[background]);
 				let pixel = surface.get_pixel(cx.es, 0, 0);
@@ -272,11 +266,8 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 		|ui| &mut ui.loaded_exit_x,
 		|cx, art| {
 			let sprites = cx.ui.exit_x_sprites;
-			let (mut k, mut x) = (0usize, 1);
-			while x < 0x70 {
+			for (k, x) in (1..0x70).step_by(0x25).enumerate() {
 				cut(cx, art, sprites[k], x, 1, 0x24, 0x26);
-				k += 1;
-				x += 0x25;
 			}
 		},
 	);
@@ -311,24 +302,24 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 			              column_a: i32,
 			              column_b: i32| {
 				let step = size + 3;
-				for k in 0..6usize {
+				for (k, &sprite) in sprites[..6].iter().enumerate() {
 					let row = if k < 3 { row_a } else { row_b };
 					cut(
 						cx,
 						art,
-						sprites[k],
+						sprite,
 						first + step * (k % 3) as i32,
 						row,
 						size,
 						size,
 					);
 				}
-				for k in 0..6usize {
+				for (k, &sprite) in sprites[6..].iter().enumerate() {
 					let column = if k < 3 { column_a } else { column_b };
 					cut(
 						cx,
 						art,
-						sprites[6 + k],
+						sprite,
 						column,
 						2 + step * (k % 3) as i32,
 						size,
@@ -401,8 +392,8 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 		|ui| &mut ui.loaded_exit_box_states,
 		|cx, art| {
 			let sprites = cx.ui.advisor_close_sprites;
-			for k in 0..3usize {
-				cut(cx, art, sprites[k], 0x48 * k as i32, 0, 0x47, 0x30);
+			for (k, &sprite) in sprites.iter().enumerate() {
+				cut(cx, art, sprite, 0x48 * k as i32, 0, 0x47, 0x30);
 			}
 		},
 	);
@@ -426,17 +417,15 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 			};
 			for k in 0..CURSORS {
 				let x = 1 + 0x21 * k as i32;
-				let (mut hot_x, mut hot_y) = (0, 0);
-				for j in 0..0x20 {
-					if marked(cx, art, x + j, 0) {
-						hot_x = j;
-					}
-				}
-				for j in 0..0x20 {
-					if marked(cx, art, x - 1, j + 1) {
-						hot_y = j;
-					}
-				}
+				// Every pixel is read, the last mark kept.
+				let hot_x = (0..0x20)
+					.filter(|&j| marked(cx, art, x + j, 0))
+					.last()
+					.unwrap_or(0);
+				let hot_y = (0..0x20)
+					.filter(|&j| marked(cx, art, x - 1, j + 1))
+					.last()
+					.unwrap_or(0);
 				let sprite = cx.ui.cursor_sprites[k];
 				cut(cx, art, sprite, x, 1, 0x20, 0x20);
 				cx.ui.cursor_hot_x[k] = hot_x;

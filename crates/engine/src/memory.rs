@@ -98,7 +98,7 @@ impl Arena {
 	/// one, which returns none; a growth that fails ends the process.
 	///
 	/// The original keeps `next` where it was when realloc moves the buffer,
-	/// so that the blocks it gave, and the next one, point into freed memory
+	/// so that the blocks it gave, and the next one, point into freed memory.
 	/// A block here is an offset into the buffer,
 	/// which follows it as realloc leaves it when it grows in place.
 	pub fn alloc(&mut self, size: i32) -> Option<ArenaAt> {
@@ -108,15 +108,16 @@ impl Arena {
 			}
 			let grown_size = (self.size + Arena::GROWTH) as u32 as usize;
 			let buffer = self.buffer.get_or_insert_with(Vec::new);
-			let short = buffer
+			if buffer
 				.try_reserve_exact(grown_size.saturating_sub(buffer.len()))
-				.is_err();
-			if short {
+				.is_err()
+			{
 				heap_shortage(self, size as u32);
 			}
-			if let Some(buffer) = self.buffer.as_mut() {
-				buffer.resize(grown_size, 0);
-			}
+			self.buffer
+				.as_mut()
+				.expect("the buffer is made above")
+				.resize(grown_size, 0);
 			self.size += Arena::GROWTH;
 			self.free += Arena::GROWTH;
 		}
@@ -135,21 +136,15 @@ impl Arena {
 /// It leaves the arena in `object_arena`, for the constructor to keep in
 /// the object, or none for the heap's block. The original's malloc that
 /// fails has no counterpart: a Rust allocation that fails ends the process.
-pub fn new_in_arena(es: &mut EngineState, size: u32, arena: Option<ArenaRef>) -> Option<Block> {
-	if let Some(arena) = arena {
-		let Some(at) = es.arenas[arena].alloc(size as i32) else {
-			new_failed()
-		};
-		es.object_arena = Some(arena);
-		return Some(Block::Arena { arena, at });
-	}
-	es.object_arena = None;
-	Some(Block::Heap)
-}
-
-/// `new_in_arena` as the engine's own callers reach it.
-pub fn arena_new(es: &mut EngineState, size: u32, arena: Option<ArenaRef>) -> Option<Block> {
-	new_in_arena(es, size, arena)
+pub fn new_in_arena(es: &mut EngineState, size: u32, arena: Option<ArenaRef>) -> Block {
+	es.object_arena = arena;
+	let Some(arena) = arena else {
+		return Block::Heap;
+	};
+	let Some(at) = es.arenas[arena].alloc(size as i32) else {
+		new_failed()
+	};
+	Block::Arena { arena, at }
 }
 
 #[cfg(test)]
@@ -177,13 +172,13 @@ mod tests {
 		let arena = es.arenas.insert(made);
 		assert_eq!(
 			new_in_arena(&mut es, 0x10, Some(arena)),
-			Some(Block::Arena {
+			Block::Arena {
 				arena,
 				at: ArenaAt(0)
-			})
+			}
 		);
 		assert_eq!(es.object_arena, Some(arena));
-		assert_eq!(new_in_arena(&mut es, 0x10, None), Some(Block::Heap));
+		assert_eq!(new_in_arena(&mut es, 0x10, None), Block::Heap);
 		assert_eq!(es.object_arena, None);
 	}
 }

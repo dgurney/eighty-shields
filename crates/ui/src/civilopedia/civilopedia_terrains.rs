@@ -31,9 +31,12 @@ const RIVER: i32 = 0;
 const GRASSLAND_WITH_SHIELD: i32 = 1;
 const FRESH_WATER_LAKE: i32 = 2;
 
-fn set_name(e: &mut CivilopediaEntry, name: &[u8]) {
+/// Its name and key copied, each cut to its field.
+fn set_name_and_key(e: &mut CivilopediaEntry, name: &[u8], key: &[u8]) {
 	e.name.assign(name);
 	e.name.chars[0x3f] = 0;
+	e.key.assign(key);
+	e.key.chars[0x3f] = 0;
 }
 
 /// A scenario's terrain that a made one copies, or one as constructed where
@@ -67,49 +70,35 @@ impl CivilopediaMadeEntry {
 	/// constructed and no name, which the original leaves unset on the heap
 	/// (here empty).
 	pub fn terrain(cx: &mut UiCx<'_>, index: i32, made: u8) -> Entry {
-		let mut m = CivilopediaMadeEntry {
-			entry: CivilopediaEntry {
-				vtable: civ3_base::vtable!(CIVILOPEDIA_TERRAIN_VTABLE),
-				..CivilopediaEntry::default()
-			},
-			..CivilopediaMadeEntry::default()
+		let mut entry = CivilopediaEntry {
+			vtable: civ3_base::vtable!(CIVILOPEDIA_TERRAIN_VTABLE),
+			kind: CivilopediaEntry::TERRAIN,
+			record: index,
+			more_count: -1,
+			line_count: -1,
+			..CivilopediaEntry::default()
 		};
-		m.entry.allowed = None;
-		m.entry.allowed_count = 0;
-		m.made = made;
-		m.entry.kind = CivilopediaEntry::TERRAIN;
-		m.entry.record = index;
-		let set_key = |e: &mut CivilopediaEntry, key: &[u8]| {
-			e.key.assign(key);
-			e.key.chars[0x3f] = 0;
-		};
-		if made == 0 {
-			m.record_at = RecordAt::Scenario(index);
+		let record_at = if made == 0 {
 			let t = scenario::terrain(cx.gs, index);
 			let (name, key) = (t.get_name().to_vec(), t.civilopedia_entry.view().to_vec());
-			set_name(&mut m.entry, &name);
-			m.entry.key.assign(&key);
-			m.entry.key.chars[0x3f] = 0;
+			set_name_and_key(&mut entry, &name, &key);
+			RecordAt::Scenario(index)
 		} else {
 			let mut own = Box::new(Terrain::new());
-			let past =
-				(m.entry.record as u32).wrapping_sub(cx.gs.scenario.terrain_count as u32) as i32;
-			match past {
-				p if p == RIVER => {
+			match index.wrapping_sub(cx.gs.scenario.terrain_count) {
+				RIVER => {
 					let name = label(cx, labels::RIVER).unwrap_or_default();
-					set_name(&mut m.entry, &name);
-					set_key(&mut m.entry, b"TERR_River");
+					set_name_and_key(&mut entry, &name, b"TERR_River");
 					own.food = clamp_int(0, 0, 25);
 					own.shields = clamp_int(0, 0, 25);
 					own.commerce = clamp_int(1, 0, 25);
 				}
-				p if p == GRASSLAND_WITH_SHIELD => {
+				GRASSLAND_WITH_SHIELD => {
 					let name = label(cx, labels::GRASSLAND_WITH_SHIELD).unwrap_or_default();
-					set_name(&mut m.entry, &name);
-					set_key(&mut m.entry, b"TERR_Grassland_with_Shield");
+					set_name_and_key(&mut entry, &name, b"TERR_Grassland_with_Shield");
 					let of = scenario_terrain(cx, Terrain::GRASSLAND);
 					own.food = clamp_int(of.food, 0, 25);
-					own.shields = clamp_int((of.shields as u32).wrapping_add(1) as i32, 0, 25);
+					own.shields = clamp_int(of.shields.wrapping_add(1), 0, 25);
 					own.commerce = clamp_int(of.commerce, 0, 25);
 					own.irrigation_bonus = clamp_int(of.irrigation_bonus, 0, 25);
 					own.mining_bonus = clamp_int(of.mining_bonus, 0, 25);
@@ -117,12 +106,11 @@ impl CivilopediaMadeEntry {
 					own.defence_bonus = clamp_int(of.defence_bonus, -100, 1000);
 					own.movement_cost = clamp_int(of.movement_cost, 0, 1000);
 				}
-				p if p == FRESH_WATER_LAKE => {
+				FRESH_WATER_LAKE => {
 					let name = label(cx, labels::FRESH_WATER_LAKE).unwrap_or_default();
-					set_name(&mut m.entry, &name);
-					set_key(&mut m.entry, b"TERR_Fresh_Water_Lake");
+					set_name_and_key(&mut entry, &name, b"TERR_Fresh_Water_Lake");
 					let of = scenario_terrain(cx, Terrain::COAST);
-					own.food = clamp_int((of.food as u32).wrapping_add(1) as i32, 0, 25);
+					own.food = clamp_int(of.food.wrapping_add(1), 0, 25);
 					own.shields = clamp_int(of.shields, 0, 25);
 					own.commerce = clamp_int(of.commerce, 0, 25);
 					own.irrigation_bonus = of.irrigation_bonus.clamp(0, 25);
@@ -133,13 +121,14 @@ impl CivilopediaMadeEntry {
 				}
 				_ => {}
 			}
-			m.record_at = RecordAt::Terrain(own);
-		}
-		m.entry.more_count = -1;
-		m.entry.line_count = -1;
-		m.entry.lines = None;
-		m.entry.more_lines = None;
-		Entry::CivilopediaTerrain(m)
+			RecordAt::Terrain(own)
+		};
+		Entry::CivilopediaTerrain(CivilopediaMadeEntry {
+			entry,
+			made,
+			record_at,
+			..CivilopediaMadeEntry::default()
+		})
 	}
 
 	/// Its destructor: its texts freed, its own record ended and freed, then
@@ -185,12 +174,10 @@ impl Entry {
 				.set_font(es, font, None, None, None);
 		};
 		let format = |cx: &mut UiCx<'_>, format: &[u8], value: u32| {
-			cx.es.temp_str.chars[0] = 0;
 			let text = sprintf(format, &[Arg::Int(value)]);
 			cx.es.temp_str.assign(&text);
 		};
 		let label_colon = |cx: &mut UiCx<'_>, offset: u32| {
-			cx.es.temp_str.chars[0] = 0;
 			let name = label(cx, offset);
 			let text = sprintf(STR_LABEL_COLON, &[Arg::Text(name.as_deref())]);
 			cx.es.temp_str.assign(&text);
@@ -198,7 +185,7 @@ impl Entry {
 		// A number right of its icon, a digit's width nearer for a 1.
 		let number = |cx: &mut UiCx<'_>, value: i32, x: i32, y: i32| {
 			let text = temp(cx);
-			page.text_right(cx, &text, x - if value != 1 { 3 } else { 1 }, y);
+			page.text_right(cx, &text, x - if value == 1 { 1 } else { 3 }, y);
 		};
 		let wrapped_label = |cx: &mut UiCx<'_>, offset: u32, x: i32, y: i32| {
 			let text = label(cx, offset);
@@ -211,7 +198,6 @@ impl Entry {
 		page.format_number(cx, labels::MOVEMENT_COST, terrain.movement_cost);
 		let text = temp(cx);
 		y = page.wrapped(cx, &text, 0xd6, y, 0x1a3) + 3;
-		cx.es.temp_str.chars[0] = 0;
 		let defensive = label(cx, labels::DEFENSIVE_BONUS);
 		let text = sprintf(
 			STR_LABEL_PERCENT,
@@ -249,7 +235,7 @@ impl Entry {
 		page.draw_sprite(cx, shield, 0x137, at);
 		number(cx, terrain.shields, 0x137, y);
 		// The river's commerce is what it adds.
-		let is_river = entry(cx, place).record as u32 == cx.gs.scenario.terrain_count as u32;
+		let is_river = entry(cx, place).record == cx.gs.scenario.terrain_count;
 		let commerce_format = if is_river {
 			STR_PLUS_NUMBER
 		} else {

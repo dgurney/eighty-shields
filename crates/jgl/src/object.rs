@@ -162,30 +162,29 @@ impl Object {
 		let Some(head) = jgl.object_list.head else {
 			return;
 		};
-		let mut at = head;
-		let mut found = false;
-		loop {
-			if node(jgl, at).object == Some(object) {
-				found = true;
-				break;
+		let mut looked_at = head;
+		let found = loop {
+			if node(jgl, looked_at).object == Some(object) {
+				break Some(looked_at);
 			}
-			at = link(node(jgl, at).prev);
-			if at == head {
-				break;
+			looked_at = link(node(jgl, looked_at).prev);
+			if looked_at == head {
+				break None;
 			}
-		}
-		if found {
+		};
+		let at = if let Some(at) = found {
 			let flag = node(jgl, at).flag;
 			let list = &mut jgl.object_list;
 			list.cursor = Some(at);
 			list.current = Some(object);
 			list.current_flag = flag;
+			at
 		} else {
-			at = link(jgl.object_list.cursor);
-		}
+			link(jgl.object_list.cursor)
+		};
 		let last = link(node(jgl, head).prev);
 		if last == head {
-			ObjectNode::delete_object(jgl, head, 1);
+			ObjectNode::delete(jgl, head);
 			let list = &mut jgl.object_list;
 			list.head = None;
 			list.cursor = None;
@@ -207,7 +206,7 @@ impl Object {
 		list.current_flag = before_flag;
 		node(jgl, after).prev = Some(before);
 		node(jgl, before).next = Some(after);
-		ObjectNode::delete_object(jgl, at, 1);
+		ObjectNode::delete(jgl, at);
 		jgl.object_list.count -= 1;
 	}
 }
@@ -219,43 +218,30 @@ impl ObjectNode {
 		self.prev = None;
 	}
 
-	/// The node's scalar deleting destructor (0x10001530): its destructor
-	/// unlinks nothing but clears its links, and the node is freed for bit 0
-	/// of `flags`.
-	pub fn scalar_deleting_destructor(
-		jgl: &mut JglState,
-		node: ObjectNodeRef,
-		flags: u32,
-	) -> Option<ObjectNodeRef> {
+	/// The node deleted through its vtable's slot 0, its scalar deleting
+	/// destructor (0x10001530): its destructor unlinks nothing but clears
+	/// its links, and the node is freed.
+	pub fn delete(jgl: &mut JglState, node: ObjectNodeRef) {
 		jgl.object_nodes
 			.get_mut(node)
 			.expect("a node deleted is live")
 			.destruct();
-		if flags & 1 != 0 {
-			jgl.object_nodes.remove(node);
-		}
-		Some(node)
+		jgl.object_nodes.remove(node);
 	}
 }
 
 /// Deletes each object of the list in turn (0x10001410, which graphsy's
 /// slot 0x0c calls), through its own scalar deleting destructor, until none
-/// is left. Returns the count, 0. Each object's destructor takes its node
-/// out, which moves `current` to the object before it. The original tests
-/// the object it read last for null before each call, and reads it again
-/// only after one: with none there and objects left it never stops.
-pub fn list_delete_all(jgl: &mut JglState, holders: &mut dyn Holders) -> i32 {
-	if jgl.object_list.count == 0 {
-		return 0;
-	}
+/// is left. Each object's destructor takes its node out, which moves
+/// `current` to the object before it. The original tests the object it read
+/// last for null before each call, and reads it again only after one: with
+/// none there and objects left it never stops.
+pub fn list_delete_all(jgl: &mut JglState, holders: &mut dyn Holders) {
 	let mut object = jgl.object_list.current;
-	loop {
+	while jgl.object_list.count != 0 {
 		if let Some(deleted) = object {
-			Object::delete_object(jgl, holders, deleted, 1);
+			Object::delete(jgl, holders, deleted);
 			object = jgl.object_list.current;
-		}
-		if jgl.object_list.count == 0 {
-			return 0;
 		}
 	}
 }

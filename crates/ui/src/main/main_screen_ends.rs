@@ -13,15 +13,13 @@ use civ3_engine::state::EngineState;
 use civ3_engine::timer::{EngineTimer, Word};
 use civ3_game::engine::dataio::{BlockBound, BlockOwner, DataIOBase};
 use civ3_game::engine::saved_fields::SavedFields;
-use civ3_game::unit_id_list::UnitIdNode;
 
-use crate::animator_state::Animator;
+use crate::animator_state::{Animator, PointerVector};
 use crate::controls::Button;
 use crate::engine::form::Form;
 use crate::engine::window::ProgressWindow;
 use crate::main_screen::{CurrentUnitHolder, MainGui, MainScreen, MapMessage, MapRedrawList};
 use crate::map_view::MapView;
-use crate::map_view::Point16;
 use crate::popup::{GamePopup, Popup};
 use crate::state::{InterfaceState, UiCx};
 
@@ -113,13 +111,6 @@ impl MainGui {
 }
 
 impl MapMessage {
-	/// The map message's deleting destructor (0x004ee530): its destructor,
-	/// then its flags tested; its storage is the main screen's, which goes
-	/// with the screen.
-	pub fn delete_with(cx: &mut UiCx<'_>, screen: WindowId, index: usize, flags: u32) {
-		MapMessage::destruct(cx, screen, index);
-	}
-
 	/// Its destructor (0x004ee4d0): its vtable, then its timer's.
 	pub fn destruct(cx: &mut UiCx<'_>, screen: WindowId, index: usize) {
 		cx.ui.windows.part_mut::<MainScreen>(screen).map_messages[index].vtable =
@@ -141,18 +132,9 @@ impl Animator {
 		self.animations.items.clear();
 		self.battle_effects.items.clear();
 		self.marker.destruct(es);
-		self.battle_units = Default::default();
-		self.battle_effects = Default::default();
-		self.animations = Default::default();
-	}
-}
-
-/// The redraw list's places in [first, last) destroyed (0x004ed380): their
-/// words set to -1.
-pub fn map_list_destroy_range(places: &mut [Point16]) {
-	for point in places {
-		point.x = 0xffff;
-		point.y = 0xffff;
+		self.battle_units = PointerVector::default();
+		self.battle_effects = PointerVector::default();
+		self.animations = PointerVector::default();
 	}
 }
 
@@ -163,13 +145,6 @@ impl MapRedrawList {
 	/// places.
 	pub fn construct(&mut self) {
 		self.allocator = 0;
-		self.places = Vec::new();
-	}
-
-	/// The vector's destructor as the main screen's inlines it: its places
-	/// destroyed (-1 words), its storage freed and its pointers null.
-	pub fn destruct(&mut self) {
-		map_list_destroy_range(&mut self.places);
 		self.places = Vec::new();
 	}
 }
@@ -187,12 +162,9 @@ pub fn console_fields(ui: &mut InterfaceState, fields: &mut SavedFields<'_>) {
 	fields.scalar(0x04, &mut s.site_unit);
 	fields.scalar(0x08, &mut s.site_x);
 	fields.scalar(0x0c, &mut s.site_y);
-	for tile in 0..21u32 {
-		for side in 0..4u32 {
-			fields.scalar(
-				0x10 + 4 * tile + side,
-				&mut s.site_sides[tile as usize][side as usize],
-			);
+	for (tile, sides) in (0u32..).zip(&mut s.site_sides) {
+		for (side, value) in (0u32..).zip(sides) {
+			fields.scalar(0x10 + 4 * tile + side, value);
 		}
 	}
 	fields.scalar(0x64, &mut s.units_listed);
@@ -230,16 +202,16 @@ pub fn console_fields(ui: &mut InterfaceState, fields: &mut SavedFields<'_>) {
 	timer.posted.set(posted);
 	fields.scalar(0x90, &mut timer.resolution);
 	fields.scalar(0x94, &mut timer.reserved);
-	for i in 0..4u32 {
-		fields.scalar(0xa0 + 4 * i, &mut s.dirty_area[i as usize]);
+	for (i, bound) in (0u32..).zip(&mut s.dirty_area) {
+		fields.scalar(0xa0 + 4 * i, bound);
 	}
 	fields.scalar(0xb4, &mut s.screen_tile_left);
 	fields.scalar(0xb8, &mut s.screen_tile_right);
 	fields.scalar(0xbc, &mut s.screen_tile_top);
 	fields.scalar(0xc0, &mut s.screen_tile_bottom);
 	fields.scalar(0xc4, &mut s.dragging);
-	for i in 0..4u32 {
-		fields.scalar(0xc8 + 4 * i, &mut s.drag[i as usize]);
+	for (i, end) in (0u32..).zip(&mut s.drag) {
+		fields.scalar(0xc8 + 4 * i, end);
 	}
 	fields.scalar(0xd8, &mut s.unknown_4e94);
 	fields.scalar(0xd9, &mut s.joining);
@@ -266,7 +238,7 @@ impl MainScreen {
 		Form::construct(cx, id);
 		let s = screen_mut(cx, id);
 		s.cnsl.io = DataIOBase::new();
-		for message in s.map_messages.iter_mut() {
+		for message in &mut s.map_messages {
 			message.construct();
 		}
 		s.current_unit_holder = CurrentUnitHolder {
@@ -325,7 +297,7 @@ impl MainScreen {
 		s.clicked_box_part = -1;
 		s.dirty_area = [-1; 4];
 		s.mode = 0;
-		delete_selectable_nodes(s);
+		s.clear_selectable();
 		s.cycle_cursor = None;
 		s.completed_unit_cycle = 0;
 		// CNSL stores 0xe4 bytes (screen_player at 0x4dbc through scroll_y
@@ -346,13 +318,13 @@ impl MainScreen {
 	}
 
 	/// The main screen's destructor (0x004df360): its vtables; the redraw
-	/// list erased (its places set to -1) and the selectable units' nodes
-	/// each deleted (their slot 0, with 1), as the class has no destructor
-	/// of its own (before the animator's and the turn's timer's
-	/// destructors rather than after them, which read nothing of it); then
-	/// the animator's end, the redraw list's (its storage freed), the turn's
-	/// timer's, the interface's, the turn's window's, two timers', the unit
-	/// holder's, the map's messages', the CNSL record's and the form's.
+	/// list emptied and the selectable units' nodes each deleted, as the
+	/// class has no destructor of its own (before the animator's and the
+	/// turn's timer's destructors rather than after them, which read nothing
+	/// of it); then the animator's end, the redraw list's (its storage
+	/// freed), the turn's timer's, the interface's, the turn's window's, two
+	/// timers', the unit holder's, the map's messages', the CNSL record's and
+	/// the form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = vtable!(MAIN_SCREEN_VTABLE);
 		cx.ui
@@ -363,13 +335,12 @@ impl MainScreen {
 			.vtable = vtable!(MAIN_SCREEN_PART_VTABLE);
 		let s = screen_mut(cx, id);
 		s.cnsl.io.vtable = vtable!(MAIN_SCREEN_CNSL_VTABLE);
-		map_list_destroy_range(&mut s.map_list.places);
 		s.map_list.places.clear();
-		delete_selectable_nodes(s);
+		s.clear_selectable();
 		let mut animator = std::mem::take(&mut s.animator);
 		animator.destruct(cx.es);
 		screen_mut(cx, id).animator = animator;
-		screen_mut(cx, id).map_list.destruct();
+		screen_mut(cx, id).map_list.places = Vec::new();
 		destruct_timer(cx, |ui| {
 			&mut ui.windows.part_mut::<MainScreen>(id).turn_timer
 		});
@@ -399,17 +370,18 @@ impl MainScreen {
 	}
 }
 
-/// The selectable units' nodes each deleted (their slot 0, with 1), and
-/// the list emptied.
-fn delete_selectable_nodes(s: &mut MainScreen) {
-	let units = &mut s.selectable;
-	let mut node = units.first;
-	while let Some(n) = node {
-		let next = units.nodes[n].next;
-		UnitIdNode::delete_with(&mut units.nodes, n, 1);
-		node = next;
+impl MainScreen {
+	/// The selectable units' nodes each deleted, from the first, and the
+	/// list emptied.
+	pub(crate) fn clear_selectable(&mut self) {
+		let units = &mut self.selectable;
+		let mut node = units.first;
+		while let Some(n) = node {
+			node = units.nodes[n].next;
+			units.nodes.remove(n);
+		}
+		units.first = None;
+		units.last = None;
+		units.count = 0;
 	}
-	units.first = None;
-	units.last = None;
-	units.count = 0;
 }

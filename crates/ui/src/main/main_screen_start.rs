@@ -53,7 +53,6 @@ impl MainScreen {
 		if civ3_game::prefs::read_int(&mut cx.rules(), source_literals::STR_PLAY_INTRO, 1, 0) != 1 {
 			return;
 		}
-		let mut path = FixedString::<0x110>::new();
 		let graphics = cx
 			.es
 			.window_graphics()
@@ -62,7 +61,7 @@ impl MainScreen {
 		movie.window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
 		let source =
 			Scenario::resolve(&mut cx.rules(), source_literals::STR_INTRO_MOVIE, false).to_vec();
-		path.assign(&source);
+		let path = FixedString::<0x110>::from_text(&source);
 		pump_messages_idle(cx);
 		Form::clear(cx, id, 0x8000_0000);
 		if cx.es.jgl_state.graphsy_objects[graphics].switch_mode(0x280, 0x1e0) == 0 {
@@ -109,7 +108,7 @@ impl MainScreen {
 		let main = cx.ui.main_screen.id;
 		let p = screen(cx, main).screen_player;
 		cx.gs.players[p as usize].score = civ3_base::F32::new(0.0);
-		let race = cx.gs.players[screen(cx, main).screen_player as usize].race;
+		let race = cx.gs.players[p as usize].race;
 		let civilization = &mut cx
 			.gs
 			.scenario
@@ -152,10 +151,10 @@ impl MainScreen {
 
 	/// Whether the screen player sees the tile (x, y) (by its units, cities
 	/// and other means, and by air reconnaissance) or owns `u`.
-	pub fn watches_unit_at(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> u8 {
+	pub fn watches_unit_at(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> bool {
 		let seen = tile_seen(gs, x, y);
 		let id = gs.players[self.screen_player as usize].id as u32;
-		u8::from(seen & (1u32 << (id & 31)) != 0 || gs.units[u].owner == self.screen_player)
+		seen & (1u32 << (id & 31)) != 0 || gs.units[u].owner == self.screen_player
 	}
 
 	/// Whether the screen player does not see `u` (in a city, a transport,
@@ -164,13 +163,8 @@ impl MainScreen {
 	/// game. One in no transport or army shows, and one in an army that is
 	/// in none; one in a transport, or in an army in one, does not.
 	pub fn hides_unit(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> u8 {
-		if !is_multiplayer(cx.gs) {
-			if is_multiplayer(cx.gs) {
-				cx.gs.game.debug_bits &= !0xc;
-			}
-			if cx.gs.game.debug_bits & 4 == 4 {
-				return 0;
-			}
+		if !is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 4 == 4 {
+			return 0;
 		}
 		let screen = screen(cx, id).screen_player;
 		let owner = cx.gs.units[u].owner;
@@ -184,8 +178,7 @@ impl MainScreen {
 			return 1;
 		}
 		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		let m = &cx.gs.scenario.map;
-		if x < 0 || x >= m.width || y < 0 || y >= m.height {
+		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return 1;
 		}
 		if cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_city() {

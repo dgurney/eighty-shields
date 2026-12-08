@@ -46,6 +46,22 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainScreen {
 	cx.ui.windows.part_mut::<MainScreen>(id)
 }
 
+/// A tile of the diagonal grid for (x, y), whose x and y must be both even
+/// or both odd: one off it is taken for the one beside it, the originals
+/// moving x for both.
+pub(crate) fn onto_grid(x: i32, y: i32) -> (i32, i32) {
+	let mut x = x;
+	if (x ^ y) & 1 != 0 {
+		if x & 1 != 0 {
+			x -= 1;
+		}
+		if y & 1 != 0 {
+			x += 1;
+		}
+	}
+	(x, y)
+}
+
 /// The map's place on the screen (map_screen_rect, the map renderer's
 /// area): left, top, right and bottom.
 fn map_rect(gs: &GameState) -> (i32, i32, i32, i32) {
@@ -54,6 +70,14 @@ fn map_rect(gs: &GameState) -> (i32, i32, i32, i32) {
 }
 
 impl MainScreen {
+	/// The middle of the tiles shown, on the diagonal grid.
+	pub(crate) fn middle_tile(&self) -> (i32, i32) {
+		onto_grid(
+			(self.screen_tile_left + self.screen_tile_right) / 2,
+			(self.screen_tile_top + self.screen_tile_bottom) / 2,
+		)
+	}
+
 	/// Whether the tile (x, y) of the diagonal grid is shown, `margin`
 	/// tiles inside the tiles shown. Only tiles whose x and y are both even
 	/// or both odd are shown.
@@ -69,38 +93,33 @@ impl MainScreen {
 			return 0;
 		}
 		let map = &gs.scenario.map;
-		let mut left = map.wrap_x(self.screen_tile_left + margin_x);
+		let left = map.wrap_x(self.screen_tile_left + margin_x);
 		let right = map.wrap_x(self.screen_tile_right - margin_x);
-		let mut top = map.wrap_y(self.screen_tile_top + margin_y);
+		let top = map.wrap_y(self.screen_tile_top + margin_y);
 		let bottom = map.wrap_y(self.screen_tile_bottom - margin_y);
 		let wraps = map.wrap_flags;
-		let (width, height) = (map.width, map.height);
 		// Where the shown tiles run across the map's edge, a tile past it is
-		// counted from the edge, as the left or top one is.
-		let across = |wrap: bool, first: &mut i32, last: i32, v: i32, size: i32| {
-			let start = wrap_coord(*first, size, wrap);
+		// counted from the edge, as the left or top one is: the tile and the
+		// first shown, each so counted.
+		let across = |wrap: bool, first: i32, last: i32, v: i32, size: i32| {
+			let start = wrap_coord(first, size, wrap);
 			if start <= last {
-				return v;
+				return (v, first);
 			}
-			let mut v = v;
-			if v > start && v < size {
-				v -= size;
-			}
-			if *first > 0 {
-				*first -= size;
-			}
-			v
+			let v = if v > start && v < size { v - size } else { v };
+			let first = if first > 0 { first - size } else { first };
+			(v, first)
 		};
-		let tx = across(wraps & Map::WRAPS_X != 0, &mut left, right, x, width);
-		let ty = across(wraps & Map::WRAPS_Y != 0, &mut top, bottom, y, height);
+		let (tx, left) = across(wraps & Map::WRAPS_X != 0, left, right, x, map.width);
+		let (ty, top) = across(wraps & Map::WRAPS_Y != 0, top, bottom, y, map.height);
 		u8::from(tx > left && tx < right && ty > top && ty < bottom)
 	}
 
 	/// Whether the unit's tile is shown, `margin` tiles inside the tiles
 	/// shown.
-	pub fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> u8 {
+	pub fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool {
 		let (x, y) = (gs.units[u].x, gs.units[u].y);
-		self.tile_on_screen(gs, x, y, margin_x, margin_y)
+		self.tile_on_screen(gs, x, y, margin_x, margin_y) != 0
 	}
 
 	/// The tile under the point (sx, sy) of the map into `tile_x` and
@@ -132,29 +151,24 @@ impl MainScreen {
 		}
 		let down = b / cell;
 		let map = &cx.gs.scenario.map;
-		let mut x = down + across - 1;
-		if map.wrap_flags & Map::WRAPS_X != 0 {
-			x = wrap_coord(x, map.width, true);
-		}
+		let x = down + across - 1;
+		let x = wrap_coord(x, map.width, map.wrap_flags & Map::WRAPS_X != 0);
+		let y = down - across - 1;
+		let y = wrap_coord(y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
 		*tile_x = x;
-		let mut y = down - across - 1;
-		if map.wrap_flags & Map::WRAPS_Y != 0 {
-			y = wrap_coord(y, map.height, true);
-		}
 		*tile_y = y;
-		let tx = *tile_x;
-		u8::from(!(tx >= 0 && tx < map.width && y >= 0 && y < map.height))
+		u8::from(!map.in_bounds(x, y))
 	}
 
-	/// The tile shown, the map centred on it where it was not (1 then).
-	pub fn show_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u8 {
-		let shown = screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6);
-		if shown == 0 {
+	/// The tile shown, the map centred on it where it was not (true then).
+	pub fn show_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
+		let hidden = screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6) == 0;
+		if hidden {
 			screen_mut(cx, id).blink = 0;
 			MainScreen::center_on(cx, id, x, y, 0, 0, 0);
 			game_prepare_screens(cx);
 		}
-		u8::from(shown == 0)
+		hidden
 	}
 
 	/// The map centred on (x, y), but under a network game's city screen
@@ -173,15 +187,7 @@ impl MainScreen {
 		if Window::shown(cx, city_form) != 0 && is_multiplayer(cx.gs) && always == 0 {
 			return;
 		}
-		let (mut x, y) = (x, y);
-		if (x & 1) != (y & 1) {
-			if x & 1 != 0 {
-				x -= 1;
-			}
-			if y & 1 != 0 {
-				x += 1;
-			}
-		}
+		let (x, y) = onto_grid(x, y);
 		let px = (x + 1) * (tile_width(cx.gs) / 2);
 		let py = (y + 1) * (tile_height(cx.gs) / 2);
 		let (left, top, right, bottom) = map_rect(cx.gs);
@@ -223,15 +229,7 @@ impl MainScreen {
 		if !city_open {
 			if wraps & Map::WRAPS_X == 0 {
 				let last = left - right + map_width;
-				let edge = tw / 2;
-				let x = s.scroll_x;
-				s.scroll_x = if last < edge || x < edge {
-					edge
-				} else if x > last {
-					last
-				} else {
-					x
-				};
+				s.scroll_x = s.scroll_x.min(last).max(tw / 2);
 			} else if s.scroll_x < 0 {
 				s.scroll_x += map_width;
 			} else if s.scroll_x > map_width {
@@ -246,23 +244,10 @@ impl MainScreen {
 				}
 			} else if wraps & 4 != 0 {
 				let last = th / 2 - view_height + map_height;
-				s.scroll_y = if last < 0 || y < 0 {
-					0
-				} else if y > last {
-					last
-				} else {
-					y
-				};
+				s.scroll_y = y.min(last).max(0);
 			} else {
 				let last = map_height - view_height;
-				let edge = th / 2;
-				s.scroll_y = if last < edge || y < edge {
-					edge
-				} else if y > last {
-					last
-				} else {
-					y
-				};
+				s.scroll_y = y.min(last).max(th / 2);
 			}
 		}
 		if force == 0 && old_x == s.scroll_x && old_y == s.scroll_y {
@@ -277,20 +262,15 @@ impl MainScreen {
 		s.screen_tile_bottom = (bottom + y) / (th / 2) + 1;
 	}
 
-	/// A scroll's step at the scroll speed and zoom: a whole tile, half or
-	/// a quarter, the speed kept from 0 to 2.
-	pub fn tile_size(cx: &mut UiCx<'_>, id: WindowId, width: &mut i32, height: &mut i32) {
+	/// A scroll's step at the scroll speed and zoom, its width and height:
+	/// a whole tile, half or a quarter, the speed kept from 0 to 2.
+	pub fn tile_size(cx: &mut UiCx<'_>, id: WindowId) -> (i32, i32) {
 		let (tw, th) = (tile_width(cx.gs), tile_height(cx.gs));
 		let s = screen_mut(cx, id);
 		let speed = s.scroll_speed.clamp(0, 2);
 		s.scroll_speed = speed;
-		let shift = match speed {
-			2 => 0,
-			1 => 1,
-			_ => 2,
-		};
-		*width = tw >> shift;
-		*height = th >> shift;
+		let shift = 2 - speed;
+		(tw >> shift, th >> shift)
 	}
 
 	/// The turn skipped of each of `player`'s units.
@@ -334,16 +314,7 @@ impl MainScreen {
 		}
 		let s = screen_mut(cx, id);
 		s.cycle_cursor = None;
-		let list = &mut s.selectable;
-		let mut node = list.first;
-		while let Some(n) = node {
-			let next = list.nodes[n].next;
-			civ3_game::unit_id_list::UnitIdNode::delete_with(&mut list.nodes, n, 1);
-			node = next;
-		}
-		list.first = None;
-		list.last = None;
-		list.count = 0;
+		s.clear_selectable();
 	}
 
 	/// The preferences screen run (AudioPreferences::run_prefs) and the
@@ -371,26 +342,22 @@ impl MainScreen {
 		Window::from_pointer(cx, id, &mut px, &mut py);
 		Window::to_screen(cx, id, &mut px, &mut py);
 		let (left, top, right, bottom) = map_rect(cx.gs);
-		let (mx, my) = (px, py);
-		if mx < 0 || mx >= right - left || my < 0 || my >= bottom - top {
+		let (across, down) = (right - left, bottom - top);
+		if !(0..across).contains(&px) || !(0..down).contains(&py) {
 			return;
 		}
-		let (mut width, mut height) = (0, 0);
-		MainScreen::tile_size(cx, id, &mut width, &mut height);
-		let (w, h) = (width, height);
-		let across = right - left;
-		let down = bottom - top;
-		if (0..0x10).contains(&mx) {
-			x += -(w / (mx + 1)) * 2;
+		let (w, h) = MainScreen::tile_size(cx, id);
+		if (0..0x10).contains(&px) {
+			x += -(w / (px + 1)) * 2;
 		}
-		if mx >= across - 0x10 && mx < across {
-			x += w / (across - mx) * 2;
+		if (across - 0x10..across).contains(&px) {
+			x += w / (across - px) * 2;
 		}
-		if (0..0x10).contains(&my) {
-			y += -(h / (my + 1)) * 2;
+		if (0..0x10).contains(&py) {
+			y += -(h / (py + 1)) * 2;
 		}
-		if my >= down - 0x10 && my < down {
-			y += h / (down - my) * 2;
+		if (down - 0x10..down).contains(&py) {
+			y += h / (down - py) * 2;
 		}
 		let s = screen(cx, id);
 		if x != s.scroll_x || y != s.scroll_y {
@@ -460,7 +427,7 @@ fn blink_tick(cx: &mut UiCx<'_>, frequency: i64, gui: WindowId) {
 /// released], the animations run and, as the turn waits with no modal
 /// window, the map scrolled at its edges. Its word is not read; what it
 /// returns nothing reads.
-pub fn input_tick(cx: &mut UiCx<'_>, unused: Word) -> u32 {
+pub fn input_tick(cx: &mut UiCx<'_>, _word: Word) -> u32 {
 	if cx.gs.no_game_running != 0 || cx.gs.quit_game != 0 {
 		return 0;
 	}

@@ -24,9 +24,9 @@ pub trait NameListFind {
 	/// The cursor on its next node, and that node's name, or none for no
 	/// node.
 	fn next_name(&mut self, es: &EngineState) -> Option<Vec<u8>>;
-	/// The cursor on the node of `id`: 1, or 0 with it past the last where
-	/// none has it.
-	fn find_id(&mut self, es: &EngineState, id: i32) -> i32;
+	/// The cursor on the node of `id`: whether one has it, the cursor past
+	/// the last where none does.
+	fn find_id(&mut self, es: &EngineState, id: i32) -> bool;
 }
 
 impl NameListFind for NameList {
@@ -36,9 +36,9 @@ impl NameListFind for NameList {
 		self.cursor_name(es).map(<[u8]>::to_vec)
 	}
 
-	fn find_id(&mut self, es: &EngineState, id: i32) -> i32 {
+	fn find_id(&mut self, es: &EngineState, id: i32) -> bool {
 		if self.list.first.is_none() {
-			return 0;
+			return false;
 		}
 		let count = self.list.count;
 		self.list.index = 0;
@@ -46,12 +46,12 @@ impl NameListFind for NameList {
 		for _ in 0..count {
 			let node = &es.name_nodes[self.list.cursor.expect("a list's node")];
 			if node.id == id {
-				return 1;
+				return true;
 			}
 			self.list.index += 1;
 			self.list.cursor = node.next;
 		}
-		0
+		false
 	}
 }
 
@@ -212,17 +212,17 @@ impl ListBox {
 		if width > 0 {
 			civ3_engine::pcx::Surface::wrap(cx, surface, Some(text), width, None, None);
 		}
-		let mut lines = if width != 0 {
+		let lines = if width != 0 {
 			surface.get(cx).lines as i32
 		} else {
 			1
 		};
 		let b = cx.ui.windows.part_mut::<ListBox>(id);
 		b.lines += lines;
-		if single & 0xff != 0 {
-			lines = 1;
-		}
-		b.part.rows.add_named(cx.es, text, row_id, 0, lines as u32)
+		let row_lines = if single & 0xff != 0 { 1 } else { lines };
+		b.part
+			.rows
+			.add_named(cx.es, text, row_id, 0, row_lines as u32)
 	}
 
 	/// The row whose text is `text` but for its case (0x006188c0), or -1
@@ -236,18 +236,15 @@ impl ListBox {
 			return -1;
 		}
 		let at = rows.list.index;
-		let mut found = -1;
-		for _ in 0..rows.list.count {
+		let found = (0..rows.list.count).find_map(|_| {
 			// The host's strcasecmp, which folds ASCII only; every row has
 			// its text.
 			let name = rows.next_name(cx.es);
-			if name.is_some_and(|name| compare_ignoring_case(&name, text) == 0) {
-				found = rows.list.index;
-				break;
-			}
-		}
+			name.is_some_and(|name| compare_ignoring_case(&name, text) == 0)
+				.then_some(rows.list.index)
+		});
 		rows.seek(cx.es, at);
-		found
+		found.unwrap_or(-1)
 	}
 
 	/// The box emptied (0x00615e80): the cursor's refresh, the list's part
@@ -278,7 +275,7 @@ impl ListBox {
 	/// it, the parent told.
 	pub fn select(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
-		let row = if rows.find_id(cx.es, row_id) != 0 {
+		let row = if rows.find_id(cx.es, row_id) {
 			rows.list.index
 		} else {
 			-1
@@ -301,10 +298,7 @@ impl ListBox {
 		if row >= 0 {
 			let mut moved = false;
 			while b.part.selected < b.top {
-				b.top -= b.part.step();
-				if b.top < 0 {
-					b.top = 0;
-				}
+				b.top = (b.top - b.part.step()).max(0);
 				moved = true;
 			}
 			if b.part.rows.list.count <= b.shown {
@@ -470,14 +464,11 @@ pub fn list_box_attach(
 		scroll_to(cx, id, top);
 	}
 	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	let part = b.part.clone();
 	let surface = &mut b.form.surface;
-	for k in 0..3 {
-		surface.text_colors[k] = part.text_colors[k];
-		surface.shadow_colors[k] = part.shadow_colors[k];
-		surface.shadow_dx[k] = part.shadow_dx[k];
-		surface.shadow_dy[k] = part.shadow_dy[k];
-	}
+	surface.text_colors[..3].copy_from_slice(&b.part.text_colors);
+	surface.shadow_colors[..3].copy_from_slice(&b.part.shadow_colors);
+	surface.shadow_dx[..3].copy_from_slice(&b.part.shadow_dx);
+	surface.shadow_dy[..3].copy_from_slice(&b.part.shadow_dy);
 	set_part_font(cx, id);
 	let b = cx.ui.windows.part::<ListBox>(id);
 	let (top, columns) = (b.top, b.part.columns);
@@ -487,7 +478,7 @@ pub fn list_box_attach(
 }
 
 /// The selected row (0x0060c900).
-pub fn list_box_selected(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+pub fn list_box_selected(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	cx.ui.windows.part::<ListBoxBase>(id).selected
 }
 
@@ -516,17 +507,17 @@ pub fn list_part_find_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) -> i32 {
 	seek_id(cx, id, row_id)
 }
 
-/// The part's fonts: the main one kept only where it has its jgl font. 3
-/// without one.
+/// The part's fonts: the main one kept only where it has its jgl font;
+/// nothing without one.
 pub fn list_part_set_fonts(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
 	main: Option<DrawingFontRef>,
 	selected: Option<DrawingFontRef>,
 	alternate: Option<DrawingFontRef>,
-) -> u32 {
+) {
 	let Some(font) = main else {
-		return 3;
+		return;
 	};
 	let has_jgl = cx.es.fonts[font].jgl_font.is_some();
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
@@ -535,7 +526,6 @@ pub fn list_part_set_fonts(
 	}
 	part.fonts[1] = selected;
 	part.fonts[2] = alternate;
-	0
 }
 
 /// The part's style `k`.
@@ -589,15 +579,15 @@ pub fn list_set_alternate_text_style(
 }
 
 /// Every list part's default fonts (list_font_defaults): the main one
-/// kept only where it has its jgl font. 3 without one.
+/// kept only where it has its jgl font; nothing without one.
 pub fn control_set_default_fonts(
 	cx: &mut UiCx<'_>,
 	main: Option<DrawingFontRef>,
 	selected: Option<DrawingFontRef>,
 	alternate: Option<DrawingFontRef>,
-) -> u32 {
+) {
 	let Some(font) = main else {
-		return 3;
+		return;
 	};
 	let fonts = &mut cx.ui.list_part_live_defaults.fonts;
 	if cx.es.fonts[font].jgl_font.is_some() {
@@ -605,7 +595,6 @@ pub fn control_set_default_fonts(
 	}
 	fonts[1] = selected;
 	fonts[2] = alternate;
-	0
 }
 
 /// Every list part's default style `style` (0 for one out of 0 to 3).
@@ -617,7 +606,7 @@ pub fn list_set_default_text_style(
 	dy: i32,
 	style: i32,
 ) {
-	let style = if !(0..=3).contains(&style) { 0 } else { style };
+	let style = if (0..=3).contains(&style) { style } else { 0 };
 	let image = &mut cx.ui.list_part_image_defaults;
 	if style < 3 {
 		let k = style as usize;

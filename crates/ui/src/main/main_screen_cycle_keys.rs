@@ -64,23 +64,12 @@ impl MainScreen {
 		} else {
 			None
 		};
-		let mut i;
-		if let Some(city) = last_city
+		let mut i = if let Some(city) = last_city
 			&& i32::from(cx.gs.cities[city].owner) == screen_player(cx)
 		{
-			i = next_index(start, cx.gs.city_list.last, back);
+			next_index(start, cx.gs.city_list.last, back)
 		} else {
-			let s = screen(cx, id);
-			let mut x = (s.screen_tile_left + s.screen_tile_right) / 2;
-			let y = (s.screen_tile_top + s.screen_tile_bottom) / 2;
-			if (x & 1) != (y & 1) {
-				if x & 1 != 0 {
-					x -= 1;
-				}
-				if y & 1 != 0 {
-					x += 1;
-				}
-			}
+			let (x, y) = screen(cx, id).middle_tile();
 			let player = screen_player(cx);
 			found = nearest_city(cx.gs, x, y, player, -1, -1, -1, None);
 			let Some(nearest) = found else {
@@ -89,8 +78,8 @@ impl MainScreen {
 			start = cx.gs.cities[nearest].id;
 			cx.ui.zoom_city = start;
 			from_nearest = true;
-			i = start;
-		}
+			start
+		};
 		if i < 0 {
 			return;
 		}
@@ -172,7 +161,7 @@ impl MainScreen {
 	pub fn cancel(cx: &mut UiCx<'_>, id: WindowId) {
 		frame_popup(cx, |cx, popup| {
 			set_text(cx, popup, source_literals::STR_REALLYQUIT, NONE);
-			if Popup::show(cx, popup, 0, None) as u32 != 0 {
+			if Popup::show(cx, popup, 0, None) != 0 {
 				close_popups(cx, false);
 				cx.gs.quit_game = 1;
 				cx.engine(|calls, ui| {
@@ -210,11 +199,12 @@ impl MainScreen {
 				mobilized,
 			);
 			let chosen = Popup::show(cx, popup, 0, None);
+			if chosen == 0 {
+				return;
+			}
 			if is_multiplayer(cx.gs) {
-				if chosen != 0 {
-					crate::net::senders::send_mobilization(cx, player, chosen);
-				}
-			} else if chosen != 0 {
+				crate::net::senders::send_mobilization(cx, player, chosen);
+			} else {
 				cx.gs.players[player as usize].mobilized = chosen;
 				Player::recompute_gains(cx.gs, player);
 			}

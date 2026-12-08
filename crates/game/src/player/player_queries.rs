@@ -12,6 +12,20 @@ use crate::state::{GameState, find_city, scenario};
 use crate::tile::MapBuildingRef;
 use crate::unit::{Unit, UnitRef};
 
+/// The cities of the player of id `id`, in the city list's order.
+pub(crate) fn cities_of(gs: &GameState, id: i32) -> impl Iterator<Item = CityRef> + '_ {
+	(0..=gs.city_list.last)
+		.filter_map(move |i| find_city(gs, i))
+		.filter(move |&city| i32::from(gs.cities[city].owner) == id)
+}
+
+/// The units in the unit list, in its order.
+pub(crate) fn units(gs: &GameState) -> impl Iterator<Item = &Unit> {
+	(0..=gs.unit_list.last)
+		.filter_map(|i| gs.unit_list.object(i))
+		.map(|u| &gs.units[u])
+}
+
 /// The game's mask of the players that know a tech, which nothing in the
 /// original checks the index of. A tech past the game's masks, which only
 /// an edited scenario's or save's record names, is known by no one, where
@@ -20,7 +34,7 @@ pub(crate) fn tech_mask(gs: &GameState, tech: i32) -> u32 {
 	gs.game
 		.per_tech_1
 		.as_deref()
-		.and_then(|masks| masks.get(tech as u32 as usize))
+		.and_then(|masks| masks.get(usize::try_from(tech).ok()?))
 		.map_or(0, |&mask| mask as u32)
 }
 
@@ -33,14 +47,14 @@ pub(crate) fn knows(gs: &GameState, mask: u32, tech: i32) -> bool {
 /// resource, a spaceship part or a landmass: none where the array is absent
 /// or does not reach it, where the original reads past it or through its
 /// null.
-pub(crate) fn array_at<T: Copy>(array: &Option<Vec<T>>, i: i32) -> Option<T> {
-	array.as_deref()?.get(i as u32 as usize).copied()
+pub(crate) fn array_at<T: Copy>(array: Option<&[T]>, i: i32) -> Option<T> {
+	array?.get(usize::try_from(i).ok()?).copied()
 }
 
 /// The same entry to write, which goes nowhere where the array does not
 /// reach it.
-pub(crate) fn array_at_mut<T>(array: &mut Option<Vec<T>>, i: i32) -> Option<&mut T> {
-	array.as_mut()?.get_mut(i as u32 as usize)
+pub(crate) fn array_at_mut<T>(array: Option<&mut [T]>, i: i32) -> Option<&mut T> {
+	array?.get_mut(usize::try_from(i).ok()?)
 }
 
 /// A great wonder is obsolete for a player that knows its obsolete_by tech,
@@ -63,7 +77,10 @@ fn great_wonder_city(gs: &GameState, building: i32) -> Option<CityRef> {
 /// The city of the player's small wonder; a player without the array has it
 /// in none.
 fn small_wonder_city(gs: &GameState, p: &Player, building: i32) -> Option<CityRef> {
-	find_city(gs, array_at(&p.small_wonder_cities, building).unwrap_or(-1))
+	find_city(
+		gs,
+		array_at(p.small_wonder_cities.as_deref(), building).unwrap_or(-1),
+	)
 }
 
 /// Whether a wonder's city counts: the player's (its owner's byte against
@@ -90,20 +107,14 @@ fn buildings_on(
 	buildings: &IdList<MapBuildingRef>,
 	landmass: i32,
 ) -> i32 {
-	let mut n = 0;
-	let mut i = 0;
-	while i <= buildings.last {
-		if let Some(b) = buildings.object(i) {
+	(0..=buildings.last)
+		.filter_map(|i| buildings.object(i))
+		.filter(|&b| {
 			let b = &gs.map_buildings[b];
-			if u32::from(b.owner()) == p.id as u32
+			u32::from(b.owner()) == p.id as u32
 				&& i32::from(landmass_at(gs, i32::from(b.x()), i32::from(b.y()))) == landmass
-			{
-				n += 1;
-			}
-		}
-		i += 1;
-	}
-	n
+		})
+		.count() as i32
 }
 
 /// The owner of a unit as a player sees it (units::owner_seen_by): the
@@ -139,7 +150,7 @@ impl Player {
 		if id == 0 {
 			return;
 		}
-		let o = &mut gs.players[other as u32 as usize];
+		let o = &mut gs.players[other as usize];
 		if o.id == 0 || other == id {
 			return;
 		}
@@ -150,16 +161,13 @@ impl Player {
 	/// n units of a type lost: its count of each of the first twenty
 	/// strategies that the type has, less n and not below 0.
 	pub fn unit_type_lost(gs: &mut GameState, player: i32, r#type: i32, n: i32) {
-		const STRATEGIES: u32 = 20;
-		for k in 0..STRATEGIES {
-			let t = scenario::unit_type(gs, r#type as u32 as i32);
-			if t.ai_strategies & 1u32 << k == 0 {
-				continue;
+		const STRATEGIES: usize = 20;
+		let strategies = scenario::unit_type(gs, r#type).ai_strategies;
+		let counts = &mut gs.players[player as usize].units_by_strategy;
+		for (k, count) in counts.iter_mut().take(STRATEGIES).enumerate() {
+			if strategies & 1 << k != 0 {
+				*count = (i32::from(*count) - n).max(0) as i16;
 			}
-			let p = &mut gs.players[player as usize];
-			let v =
-				(i32::from(p.units_by_strategy[k as usize]) as u32).wrapping_sub(n as u32) as i32;
-			p.units_by_strategy[k as usize] = (if v < 0 { 0 } else { v }) as i16;
 		}
 	}
 
@@ -167,13 +175,8 @@ impl Player {
 	/// count and the records are read once, before the loop.
 	pub fn knows_tech_with_flags(gs: &GameState, player: i32, flags: u32) -> bool {
 		let id = gs.players[player as usize].id;
-		let n = gs.scenario.tech_count;
-		for i in 0..n {
-			if scenario::tech(gs, i).flags & flags == flags && knows(gs, bit(id), i) {
-				return true;
-			}
-		}
-		false
+		(0..gs.scenario.tech_count)
+			.any(|i| scenario::tech(gs, i).flags & flags == flags && knows(gs, bit(id), i))
 	}
 
 	/// How many of its cities, or `city` alone unless it is none, have a
@@ -246,26 +249,20 @@ impl Player {
 	/// `building`.
 	pub fn has_wonder_doubling_happiness_of(gs: &GameState, player: i32, building: i32) -> bool {
 		let p = &gs.players[player as usize];
-		for b in 0..gs.scenario.building_count {
+		(0..gs.scenario.building_count).any(|b| {
 			let bldg = scenario::building(gs, b);
-			if bldg.characteristics & Building::WONDER == 0
-				|| bldg.doubles_happiness_of != building
-				|| !allowed(p, bldg)
-				|| obsolete(gs, p, bldg)
-			{
-				continue;
-			}
-			if counts(gs, p, great_wonder_city(gs, b), None) {
-				return true;
-			}
-		}
-		false
+			bldg.characteristics & Building::WONDER != 0
+				&& bldg.doubles_happiness_of == building
+				&& allowed(p, bldg)
+				&& !obsolete(gs, p, bldg)
+				&& counts(gs, p, great_wonder_city(gs, b), None)
+		})
 	}
 
 	/// Whether it sees (x, y) now, on the game's map. The original inlines
 	/// tile_at's index, unchecked, and looks the tile up once for each of the
 	/// four masks, the same tile each time.
-	pub fn sees_tile(gs: &mut GameState, player: i32, x: i32, y: i32) -> bool {
+	pub fn sees_tile(gs: &GameState, player: i32, x: i32, y: i32) -> bool {
 		let id = gs.players[player as usize].id;
 		let map = &gs.scenario.map;
 		let t = &gs.tiles[map.tile(gs, map.tile_index(x, y))];
@@ -282,122 +279,84 @@ impl Player {
 
 	/// Its happiness, the history book's happiest page's measure: over its
 	/// cities, the happy citizens less the unhappy and the resisting ones.
-	pub fn happiness(gs: &mut GameState, player: i32) -> i32 {
+	pub fn happiness(gs: &GameState, player: i32) -> i32 {
 		let id = gs.players[player as usize].id;
 		let mut total = 0;
-		let mut i = 0;
-		while i <= gs.city_list.last {
-			if let Some(city) = find_city(gs, i)
-				&& i32::from(gs.cities[city].owner) == id
-			{
-				total -= City::citizens_in_mood(gs, city, Citizen::RESISTING);
-				total -= City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
-				total += City::citizens_in_mood(gs, city, Citizen::HAPPY);
-			}
-			i += 1;
+		for city in cities_of(gs, id) {
+			total -= City::citizens_in_mood(gs, city, Citizen::RESISTING);
+			total -= City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
+			total += City::citizens_in_mood(gs, city, Citizen::HAPPY);
 		}
 		total
 	}
 
-	/// Its units in a state (Unit::State) at (x, y); the unit list's last
-	/// slot is read once, before the loop.
-	pub fn units_in_state_at(gs: &mut GameState, player: i32, state: i32, x: i32, y: i32) -> i32 {
+	/// Its units in a state (Unit::State) at (x, y).
+	pub fn units_in_state_at(gs: &GameState, player: i32, state: i32, x: i32, y: i32) -> i32 {
 		let id = gs.players[player as usize].id;
-		let last = gs.unit_list.last;
-		let mut n = 0;
-		for i in 0..=last {
-			if let Some(u) = gs.unit_list.object(i) {
-				let u = &gs.units[u];
-				if u.owner == id && u.x == x && u.y == y && u.state == state {
-					n += 1;
-				}
-			}
-		}
-		n
+		units(gs)
+			.filter(|u| u.owner == id && u.x == x && u.y == y && u.state == state)
+			.count() as i32
 	}
 
 	/// Its units in a state on a landmass.
-	pub fn units_in_state_on(gs: &mut GameState, player: i32, state: i32, landmass: i32) -> i32 {
+	pub fn units_in_state_on(gs: &GameState, player: i32, state: i32, landmass: i32) -> i32 {
 		let id = gs.players[player as usize].id;
-		let mut n = 0;
-		let mut i = 0;
-		while i <= gs.unit_list.last {
-			if let Some(u) = gs.unit_list.object(i) {
-				let u = &gs.units[u];
-				if u.owner == id
+		units(gs)
+			.filter(|u| {
+				u.owner == id
 					&& i32::from(landmass_at(gs, u.x, u.y)) == landmass
 					&& u.state == state
-				{
-					n += 1;
-				}
-			}
-			i += 1;
-		}
-		n
+			})
+			.count() as i32
 	}
 
 	/// The landmass of its capital, -1 for none.
-	pub fn capital_landmass(gs: &mut GameState, player: i32) -> i32 {
+	pub fn capital_landmass(gs: &GameState, player: i32) -> i32 {
 		let capital = gs.players[player as usize].capital;
-		match find_city(gs, capital) {
-			Some(c) => {
-				let c = &gs.cities[c];
-				i32::from(landmass_at(gs, i32::from(c.x), i32::from(c.y)))
-			}
-			None => -1,
-		}
+		find_city(gs, capital).map_or(-1, |c| {
+			let c = &gs.cities[c];
+			i32::from(landmass_at(gs, i32::from(c.x), i32::from(c.y)))
+		})
 	}
 
 	/// The players 1 to 31 in the game, but itself, with cities on a
 	/// landmass. Its own index stands for it, not its id.
-	pub fn rivals_on_landmass(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
+	pub fn rivals_on_landmass(gs: &GameState, player: i32, landmass: i32) -> i32 {
 		let in_game = gs.game.player_bits;
-		let mut n = 0;
-		for q in 1..Player::COUNT {
-			let other = &gs.players[q as usize];
-			if in_game & 1u32 << (other.id as u32 & 31) == 0 {
-				continue;
-			}
-			if q as i32 == player {
-				continue;
-			}
-			if array_at(&other.cities_on_landmass, landmass).unwrap_or(0) > 0 {
-				n += 1;
-			}
-		}
-		n
+		(1..Player::COUNT as i32)
+			.filter(|&q| {
+				let other = &gs.players[q as usize];
+				in_game & bit(other.id) != 0
+					&& q != player
+					&& array_at(other.cities_on_landmass.as_deref(), landmass).unwrap_or(0) > 0
+			})
+			.count() as i32
 	}
 
 	/// Of the other players' cities, those city_on_sea says are on the sea
 	/// (the owner's byte against the whole id).
-	pub fn foreign_cities_on(gs: &mut GameState, player: i32, sea: i32) -> i32 {
+	pub fn foreign_cities_on(gs: &GameState, player: i32, sea: i32) -> i32 {
 		let id = gs.players[player as usize].id;
-		let mut n = 0;
-		let mut i = 0;
-		while i <= gs.city_list.last {
-			if let Some(city) = find_city(gs, i)
-				&& u32::from(gs.cities[city].owner) != id as u32
-				&& City::on_sea(gs, city, sea)
-			{
-				n += 1;
-			}
-			i += 1;
-		}
-		n
+		(0..=gs.city_list.last)
+			.filter_map(|i| find_city(gs, i))
+			.filter(|&city| {
+				u32::from(gs.cities[city].owner) != id as u32 && City::on_sea(gs, city, sea)
+			})
+			.count() as i32
 	}
 
 	/// Its colonies on a landmass.
-	pub fn colonies_on_landmass(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
+	pub fn colonies_on_landmass(gs: &GameState, player: i32, landmass: i32) -> i32 {
 		buildings_on(gs, &gs.players[player as usize], &gs.colony_list, landmass)
 	}
 
 	/// Its airbases on a landmass.
-	pub fn airbases_on_landmass(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
+	pub fn airbases_on_landmass(gs: &GameState, player: i32, landmass: i32) -> i32 {
 		buildings_on(gs, &gs.players[player as usize], &gs.airbase_list, landmass)
 	}
 
 	/// Its radar towers on a landmass.
-	pub fn radar_towers_on_landmass(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
+	pub fn radar_towers_on_landmass(gs: &GameState, player: i32, landmass: i32) -> i32 {
 		buildings_on(
 			gs,
 			&gs.players[player as usize],
@@ -436,7 +395,7 @@ fn has_tech_for_mask(gs: &GameState, tech: i32, mask: impl FnOnce() -> u32) -> b
 /// so the bit is always the barbarians'.
 pub fn viewer_has_tech(gs: &GameState, viewer: i32, tech: i32) -> bool {
 	if viewer != -1 {
-		return Player::has_tech(gs, viewer as u32 as i32, tech);
+		return Player::has_tech(gs, viewer, tech);
 	}
 	const SOUND_PROPERTIES_5: u32 = 0;
 	has_tech_for_mask(gs, tech, || 1u32 << (SOUND_PROPERTIES_5 & 31))

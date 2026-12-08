@@ -94,15 +94,14 @@ impl MainScreen {
 	/// its mode for a tile entered. 1 but for a command of a word it does
 	/// not know (0).
 	pub fn issue_command(cx: &mut UiCx<'_>, id: WindowId, command: u32, u: Option<UnitRef>) -> u8 {
-		let u = match u.or(cx
+		let selected = cx
 			.ui
 			.windows
 			.part::<MainScreen>(id)
 			.current_unit_holder
-			.current_unit)
-		{
-			Some(u) => u,
-			None => return 1,
+			.current_unit;
+		let Some(u) = u.or(selected) else {
+			return 1;
 		};
 		if is_multiplayer(cx.gs) {
 			let opponent = cx.gs.units[u].opponent;
@@ -122,8 +121,7 @@ impl MainScreen {
 		let mine_screen = |cx: &UiCx<'_>| {
 			cx.gs.units[u].owner == cx.ui.windows.part::<MainScreen>(id).screen_player
 		};
-		let set_mode =
-			|cx: &mut UiCx<'_>, mode: i32| MainScreen::set_mode(cx, id, mode, NONE as i32);
+		let set_mode = |cx: &mut UiCx<'_>, mode: i32| MainScreen::set_mode(cx, id, mode, -1);
 		let job = |cx: &mut UiCx<'_>, j: Job| {
 			let (owner, x, y) = (cx.gs.units[u].owner, cx.gs.units[u].x, cx.gs.units[u].y);
 			Player::can_do_worker_job(&mut cx.rules(), owner, j.job, x, y, true)
@@ -133,8 +131,7 @@ impl MainScreen {
 				.ui
 				.windows
 				.part::<MainScreen>(id)
-				.unit_on_screen(cx.gs, u, 0, 0)
-				!= 0;
+				.unit_on_screen(cx.gs, u, 0, 0);
 			let a = &mut cx.gs.units[u].animation;
 			if j.animation != 0 && shown && a.holds_art != 0 {
 				a.queued_kind = j.animation;
@@ -201,7 +198,7 @@ impl MainScreen {
 			},
 			UnitType::SPECIAL_ACTIONS => match command {
 				0x10000001 => {
-					MainScreen::load(cx, id, u);
+					MainScreen::load(cx, u);
 					1
 				}
 				0x10000002 => {
@@ -227,14 +224,9 @@ impl MainScreen {
 						return 1;
 					}
 					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					let tile = map::tile_at(cx.gs, x, y);
-					cx.gs.tiles[tile].is_water();
-					if cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_city() {
-						return 1;
-					}
-					if cx.gs.tiles[map::tile_at(cx.gs, x, y)].get_overlays(0) & 0x1000001f != 0 {
-						let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-						Unit::attack_tile(&mut cx.rules(), u, ux, uy, false);
+					let tile = &cx.gs.tiles[map::tile_at(cx.gs, x, y)];
+					if !tile.has_city() && tile.get_overlays(0) & 0x1000001f != 0 {
+						Unit::attack_tile(&mut cx.rules(), u, x, y, false);
 					}
 					1
 				}
@@ -317,7 +309,7 @@ impl MainScreen {
 					if !can(cx, command) {
 						return 1;
 					}
-					if is_multiplayer(cx.gs) || MainScreen::confirm_sacrifice(cx, id, u) != 0 {
+					if is_multiplayer(cx.gs) || MainScreen::confirm_sacrifice(cx, id, u) {
 						Unit::sacrifice(&mut cx.rules(), u);
 					}
 					1
@@ -334,7 +326,7 @@ impl MainScreen {
 				0x20000001 => {
 					let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 					if can(cx, command)
-						&& civ3_game::map::Map::colony_blocked(cx.gs, x, y, owner) as u32 == 0
+						&& civ3_game::map::Map::colony_blocked(cx.gs, x, y, owner) == 0
 					{
 						Unit::build_colony(&mut cx.rules(), u);
 					}
@@ -421,27 +413,27 @@ impl MainScreen {
 					1
 				}
 				0x20000800 => {
-					MainScreen::automate(cx, id, u);
+					MainScreen::automate(cx, u);
 					1
 				}
 				0x20001000 => {
-					MainScreen::join_city(cx, id, u);
+					MainScreen::join_city(cx, u);
 					1
 				}
 				0x20002000 => {
-					MainScreen::build_airfield(cx, id, u);
+					MainScreen::build_airfield(cx, u);
 					1
 				}
 				0x20004000 => {
-					MainScreen::build_radar_tower(cx, id, u);
+					MainScreen::build_radar_tower(cx, u);
 					1
 				}
 				0x20008000 => {
-					MainScreen::build_outpost(cx, id, u);
+					MainScreen::build_outpost(cx, u);
 					1
 				}
 				0x20010000 => {
-					MainScreen::build_barricade(cx, id, u);
+					MainScreen::build_barricade(cx, u);
 					1
 				}
 				_ => 0,
@@ -456,7 +448,7 @@ impl MainScreen {
 					1
 				}
 				0x30000004 => {
-					MainScreen::intercept(cx, id, u);
+					MainScreen::intercept(cx, u);
 					1
 				}
 				0x30000008 => {
@@ -553,7 +545,7 @@ impl MainScreen {
 		}
 		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		let owner = &cx.gs.players[screen_player as usize];
-		if cost as i32 > (owner.gold_rest as u32).wrapping_add(owner.gold_key as u32) as i32 {
+		if cost as i32 > owner.gold_rest + owner.gold_key {
 			text_param_int(cx.es, 0, cost as i32);
 			tell(cx, literals::STR_NO_GOLD_TO_UPGRADE_ALL);
 			return;
@@ -573,7 +565,7 @@ impl MainScreen {
 				0,
 				None,
 			);
-			if Popup::show(cx, popup, 0, None) as u32 == 0 {
+			if Popup::show(cx, popup, 0, None) == 0 {
 				each(cx, &mut |cx, u| {
 					let selected = cx
 						.ui

@@ -47,13 +47,11 @@ pub fn alldiv(a: i64, b: i64) -> i64 {
 	if b == 0 {
 		divide_error("__alldiv");
 	}
-	let ua = a.unsigned_abs();
-	let ub = b.unsigned_abs();
-	let q = ua / ub;
-	(if (a < 0) != (b < 0) {
-		0u64.wrapping_sub(q)
-	} else {
+	let q = a.unsigned_abs() / b.unsigned_abs();
+	(if (a < 0) == (b < 0) {
 		q
+	} else {
+		q.wrapping_neg()
 	}) as i64
 }
 

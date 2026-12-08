@@ -28,15 +28,11 @@ fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bot
 	cx.with_surface(at, |calls, surface| {
 		let es = calls.es();
 		let mut hash = 2_166_136_261u32;
-		let mut y = top;
-		while y < bottom {
-			let mut x = left;
-			while x < right {
+		for y in (top..bottom).step_by(2) {
+			for x in (left..right).step_by(2) {
 				hash ^= surface.get_pixel(es, x as u32, y as u32);
 				hash = hash.wrapping_mul(16_777_619);
-				x += 2;
 			}
-			y += 2;
 		}
 		hash
 	})
@@ -222,14 +218,13 @@ fn test_population_unit(h: &mut Harness) {
 			"City 268 is the player's, of size 1 and no food surplus",
 		);
 		let city = city.unwrap();
-		let mut settler = -1;
-		let mut t = 0;
-		while t < h.gs.scenario.unit_type_count && settler == -1 {
-			if scenario::unit_type(&h.gs, t).population_cost > 0 {
-				settler = t;
-			}
-			t += 1;
-		}
+		let settler = (0..h.gs.scenario.unit_type_count)
+			.find(|&t| scenario::unit_type(&h.gs, t).population_cost > 0);
+		h.require(
+			settler.is_some(),
+			"The rules have a unit that costs population",
+		);
+		let settler = settler.unwrap();
 		h.gs.cities[city].order.r#type = City::UNIT;
 		h.gs.cities[city].order.id = settler;
 		let cost = City::order_cost(&mut h.gs, city);
@@ -242,16 +237,13 @@ fn test_population_unit(h: &mut Harness) {
 			i32::from(h.gs.cities[city].y),
 		);
 		let settlers = |h: &Harness| {
-			let mut n = 0;
-			for id in 0..=h.gs.unit_list.last {
-				if let Some(u) = find_unit(&h.gs, id) {
+			(0..=h.gs.unit_list.last)
+				.filter_map(|id| find_unit(&h.gs, id))
+				.filter(|&u| {
 					let u = &h.gs.units[u];
-					if u.x == x && u.y == y && u.owner == me && u.r#type == settler {
-						n += 1;
-					}
-				}
-			}
-			n
+					u.x == x && u.y == y && u.owner == me && u.r#type == settler
+				})
+				.count() as i32
 		};
 		let before = settlers(h);
 		h.queue_input(steps);
@@ -354,42 +346,32 @@ fn test_craters(h: &mut Harness) {
 		[-1, 1],
 		[0, 2],
 	];
-	let mut gun = None;
-	let (mut x, mut y) = (-1, -1);
-	let mut id = 0;
-	while id <= h.gs.unit_list.last && gun.is_none() {
-		let at = find_unit(&h.gs, id);
-		id += 1;
-		let Some(u) = at else {
-			continue;
-		};
-		let unit = &h.gs.units[u];
-		if unit.owner != me || scenario::unit_type(&h.gs, unit.r#type).bombard_strength <= 0 {
-			continue;
-		}
-		for step in steps {
-			let (tx, ty) = (unit.x + step[0], unit.y + step[1]);
-			if !h.gs.scenario.map.in_bounds(tx, ty) {
-				continue;
+	let found = (0..=h.gs.unit_list.last)
+		.filter_map(|id| find_unit(&h.gs, id))
+		.find_map(|u| {
+			let unit = &h.gs.units[u];
+			if unit.owner != me || scenario::unit_type(&h.gs, unit.r#type).bombard_strength <= 0 {
+				return None;
 			}
-			let t = &h.gs.tiles[map::tile_at(&h.gs, tx, ty)];
-			if t.is_water() != 0
-				|| t.get_territory() != 0
-				|| civ3_game::map::map::city_at(&h.gs, tx, ty).is_some()
-			{
-				continue;
-			}
-			gun = Some(u);
-			x = tx;
-			y = ty;
-			break;
-		}
-	}
+			steps
+				.iter()
+				.map(|[dx, dy]| (unit.x + dx, unit.y + dy))
+				.find(|&(tx, ty)| {
+					if !h.gs.scenario.map.in_bounds(tx, ty) {
+						return false;
+					}
+					let t = &h.gs.tiles[map::tile_at(&h.gs, tx, ty)];
+					t.is_water() == 0
+						&& t.get_territory() == 0
+						&& civ3_game::map::map::city_at(&h.gs, tx, ty).is_none()
+				})
+				.map(|(tx, ty)| (u, tx, ty))
+		});
 	h.require(
-		gun.is_some(),
+		found.is_some(),
 		"A bombarding unit of the player's is beside a land tile outside any territory",
 	);
-	let gun = gun.unwrap();
+	let (gun, x, y) = found.unwrap();
 	// Where its type makes no craters in these rules, the editor's flag set.
 	let edits = RuleEdits::new(h);
 	let r#type = h.gs.units[gun].r#type;
@@ -541,19 +523,15 @@ fn test_tile_info(h: &mut Harness) {
 		i32::from(h.gs.cities[capital].x),
 		i32::from(h.gs.cities[capital].y),
 	);
-	let (mut x, mut y) = (-1, -1);
-	let mut d = 2;
-	while d < 12 && x < 0 {
-		let (tx, ty) = (cx_ + d, cy);
-		if civ3_game::map::map::city_at(&h.gs, tx, ty).is_none()
+	let found = (2..12).step_by(2).map(|d| (cx_ + d, cy)).find(|&(tx, ty)| {
+		civ3_game::map::map::city_at(&h.gs, tx, ty).is_none()
 			&& MainScreen::unit_at(&mut h.ui_cx(), main, tx, ty, None).is_none()
-		{
-			x = tx;
-			y = ty;
-		}
-		d += 2;
-	}
-	h.require(x >= 0, "A tile east of the capital has no city and no unit");
+	});
+	h.require(
+		found.is_some(),
+		"A tile east of the capital has no city and no unit",
+	);
+	let (x, y) = found.unwrap();
 	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 0, 1, 1);
 	let (sx, sy) = tile_point(h, x, y);
 	let run = |h: &mut Harness, name: &str, button: &str| {

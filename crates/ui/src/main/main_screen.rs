@@ -172,7 +172,7 @@ impl MainScreen {
 				}
 				m.shown = 0;
 			}
-			MapMessage::show(cx, id, k, x, y, key, flag as u8);
+			MapMessage::show(cx, id, k, x, y, key, flag != 0);
 			return;
 		}
 	}
@@ -830,9 +830,7 @@ impl MainScreen {
 		if civ3_window::input::is_key_toggled(0x90) {
 			// Num Lock: the arrows move the map by a screen's tiles.
 			let (x, y) = (screen(cx, id).scroll_x, screen(cx, id).scroll_y);
-			let (mut tile_w, mut tile_h) = (0, 0);
-			MainScreen::tile_size(cx, id, &mut tile_w, &mut tile_h);
-			let (w, h) = (tile_w, tile_h);
+			let (w, h) = MainScreen::tile_size(cx, id);
 			let (mut to_x, mut to_y) = (x, y);
 			let arrow = match key {
 				0x25 => {
@@ -871,7 +869,7 @@ impl MainScreen {
 			_ => 0,
 		};
 		let selected = screen(cx, id).current_unit_holder.current_unit;
-		if MainScreen::move_unit(cx, id, selected, direction, 0) != 0 {
+		if MainScreen::move_unit(cx, id, selected, direction, false) {
 			return 1;
 		}
 		on_character(cx, id, ch, ctrl)

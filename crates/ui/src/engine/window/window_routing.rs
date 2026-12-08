@@ -25,13 +25,13 @@ const NO_DOUBLE_CLICK: u32 = 0x200;
 /// The window of a press: put at the top, given its parent's focus, and
 /// kept as the one that holds the pointer (the alternate's if
 /// `alternate`).
-fn press(cx: &mut UiCx<'_>, window: WindowId, alternate: u32) {
+fn press(cx: &mut UiCx<'_>, window: WindowId, alternate: bool) {
 	Window::register_window(cx, window);
 	if let Some(parent) = cx.ui.windows.window(window).parent {
 		dispatch::focus(cx, parent, Some(window));
 	}
 	let state = &mut cx.ui.ui_defaults;
-	if alternate != 0 {
+	if alternate {
 		state.secondary_hovered_window = Some(window);
 		state.hovered_window = None;
 	} else {
@@ -80,22 +80,17 @@ impl Window {
 	}
 }
 
-/// Whether the last `n` characters typed differ from `text`'s, read back
-/// from the ring of the last ten.
-pub fn key_sequence_differs(cx: &mut UiCx<'_>, text: &[u8], n: i32) -> u32 {
-	let mut typed = cx.ui.typed_keys_cursor as i32;
-	let mut n = n;
-	while n > 0 {
-		if cx.ui.typed_keys[typed as usize] != text[n as usize - 1] {
-			return 1;
+/// Whether the last characters typed, as many as `text` has, differ from
+/// it, read back from the ring of the last ten.
+pub fn key_sequence_differs(cx: &UiCx<'_>, text: &[u8]) -> bool {
+	let mut typed = cx.ui.typed_keys_cursor as usize;
+	for &want in text.iter().rev() {
+		if cx.ui.typed_keys[typed] != want {
+			return true;
 		}
-		typed -= 1;
-		if typed < 0 {
-			typed = 9;
-		}
-		n -= 1;
+		typed = typed.checked_sub(1).unwrap_or(9);
 	}
-	0
+	false
 }
 
 impl Window {
@@ -106,7 +101,7 @@ impl Window {
 	pub fn character(cx: &mut UiCx<'_>, id: WindowId, ch: u8) {
 		let cursor = cx.ui.typed_keys_cursor as usize;
 		cx.ui.typed_keys[cursor] = ch;
-		if key_sequence_differs(cx, source_literals::STR_MDEBUG, 6) == 0 {
+		if !key_sequence_differs(cx, source_literals::STR_MDEBUG) {
 			let debug = cx.ui.debug_window.id;
 			if Window::shown(cx, debug) != 0 {
 				crate::controls::window::window_close(cx, debug);
@@ -118,12 +113,10 @@ impl Window {
 		cx.ui.typed_keys_cursor = if next >= 10 { 0 } else { next };
 		let signed_ch = ch as i8 as i32 as u32;
 		let window = cx.ui.windows.window(id);
-		for bar in [window.scroll_v, window.scroll_h] {
-			if let Some(bar) = bar {
-				let last = cx.ui.window_last_key as i32;
-				if dispatch::key_down(cx, bar, signed_ch, last) != 0 {
-					return;
-				}
+		for bar in [window.scroll_v, window.scroll_h].into_iter().flatten() {
+			let last = cx.ui.window_last_key as i32;
+			if dispatch::key_down(cx, bar, signed_ch, last) != 0 {
+				return;
 			}
 		}
 		let last = cx.ui.window_last_key;
@@ -133,9 +126,10 @@ impl Window {
 	/// The pointer's move over the window (the body at 0x00605790 that this
 	/// entry jumps to): a disabled window (flag 0x200000) or one in a modal
 	/// loop's pause (style 8) ignores it. The alternate move goes to slot
-	/// 0xa0; the primary one to the window's callback at +0x238, then the
-	/// hit region's handler (slot 0x50, which the region's hover follows)
-	/// or, where none takes it, slot 0x6c. Each notifies its hook.
+	/// 0xa0; the primary one to the hit region's handler (slot 0x50, which
+	/// the region's hover follows) or, where none takes it, slot 0x6c (the
+	/// window's callback at +0x238, which would come first, is never set).
+	/// Each notifies its hook.
 	pub fn route_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32) {
 		let w = cx.ui.windows.window(id);
 		if w.flags & 0x200000 != 0 || w.style & 8 != 0 {
@@ -147,12 +141,8 @@ impl Window {
 			return;
 		}
 		cx.ui.ui_defaults.handling = Some(id);
-		if let Some(callback) = cx.ui.windows.window(id).unknown_238 {
-			match callback {}
-		}
 		let (mut detail_id, mut detail) = (x, y);
 		let mut rect = UiRect::default();
-		let mut handled = false;
 		let hit = region_map_at_rect(
 			&cx.ui.windows.window(id).regions,
 			x as i32,
@@ -161,8 +151,8 @@ impl Window {
 			&mut detail,
 			&mut rect,
 		);
-		if hit >= 0 {
-			handled = dispatch::region_mouse_move(cx, id, detail_id, detail, &mut rect) != 0;
+		let handled = if hit >= 0 {
+			let handled = dispatch::region_mouse_move(cx, id, detail_id, detail, &mut rect) != 0;
 			let tick_object = TimerAt::Regions(id).tick_object(cx);
 			region_map_hover(
 				cx,
@@ -176,9 +166,11 @@ impl Window {
 				detail as i32,
 				Some(id),
 			);
+			handled
 		} else {
 			region_map_hide_tip(cx, id);
-		}
+			false
+		};
 		if !handled {
 			dispatch::mouse_move(cx, id, x, y);
 		}
@@ -199,6 +191,7 @@ impl Window {
 		y: u32,
 		alternate: u32,
 	) {
+		let alternate = alternate != 0;
 		press(cx, id, alternate);
 		cx.ui.ui_defaults.left_pressed = 1;
 		if twice != 0 && cx.ui.windows.window(id).flags & NO_DOUBLE_CLICK == 0 {
@@ -215,13 +208,12 @@ impl Window {
 				&mut unused,
 			) >= 0
 			{
-				let i = index;
-				let target = surface.link_targets[i as i32 as usize];
+				let target = surface.link_targets[index as usize];
 				let continue_click = if target == -1 {
-					let name = surface.link_names[i as i32 as usize].clone();
-					dispatch::follow_name_link(cx, id, i, name.as_deref().unwrap_or_default())
+					let name = surface.link_names[index as usize].clone();
+					dispatch::follow_name_link(cx, id, index, name.as_deref().unwrap_or_default())
 				} else {
-					dispatch::follow_number_link(cx, id, i, target)
+					dispatch::follow_number_link(cx, id, index, target)
 				};
 				if continue_click == 0 {
 					return;
@@ -235,6 +227,7 @@ impl Window {
 	/// release where it is inside its client area, and a shown window its
 	/// slot's other release.
 	pub fn route_left_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32) {
+		let alternate = alternate != 0;
 		if released_inside(cx, id, x as i32, y as i32) {
 			Window::dispatch_left_up(cx, id, x, y, alternate);
 		}
@@ -252,6 +245,7 @@ impl Window {
 		y: u32,
 		alternate: u32,
 	) {
+		let alternate = alternate != 0;
 		press(cx, id, alternate);
 		cx.ui.ui_defaults.left_pressed = 0;
 		if twice != 0 && cx.ui.windows.window(id).flags & NO_DOUBLE_CLICK == 0 {
@@ -263,6 +257,7 @@ impl Window {
 	/// The right button released: as the left's, with the other release
 	/// always.
 	pub fn route_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32) {
+		let alternate = alternate != 0;
 		if released_inside(cx, id, x as i32, y as i32) {
 			Window::dispatch_right_up(cx, id, x, y, alternate);
 		}
@@ -276,14 +271,11 @@ impl Window {
 /// shown.
 pub fn engine_input_target(cx: &mut UiCx<'_>) -> Option<WindowId> {
 	let state = &cx.ui.ui_defaults;
-	let mut target = state.modal_window;
-	if target.is_some() {
-		if let Some(running) = cx.ui.popup_running {
-			target = Some(running);
-		}
+	let target = if state.modal_window.is_some() {
+		cx.ui.popup_running.or(state.modal_window)
 	} else {
-		target = state.keyboard_focus.or(state.fallback_input);
-	}
+		state.keyboard_focus.or(state.fallback_input)
+	};
 	cx.ui.ui_defaults.current_input_target = target;
 	let target = target?;
 	let owner = cx.ui.windows.window(target).routing_root?;

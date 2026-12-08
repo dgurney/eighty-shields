@@ -9,8 +9,8 @@ use crate::biq::building::Building;
 use crate::biq::unit_type::UnitType;
 use crate::city::{City, CityRef};
 use crate::player::Player;
-use crate::player::player_queries::{array_at, knows};
-use crate::state::{GameState, find_city, scenario};
+use crate::player::player_queries::{array_at, cities_of, knows};
+use crate::state::{GameState, scenario};
 
 // A person's cost factor, which `full` asks for an AI too; the game's flag
 // of accelerated production, which halves it.
@@ -89,36 +89,16 @@ fn wonder_built(gs: &GameState, b: i32) -> bool {
 	gs.game.wonder_built(b) != 0
 }
 
-/// Each of its cities, the list's last slot read anew after each, until `f`
-/// says to stop.
-fn each_city(gs: &GameState, id: i32, mut f: impl FnMut(CityRef) -> bool) {
-	let mut i = 0;
-	while i <= gs.city_list.last {
-		if let Some(city) = find_city(gs, i)
-			&& i32::from(gs.cities[city].owner) == id
-			&& !f(city)
-		{
-			return;
-		}
-		i += 1;
-	}
-}
-
-/// Whether a city's queue holds an order of the improvement. A count past
+/// How many of a city's queued orders are of the improvement. A count past
 /// the queue's nine, from an edited save, reads no rows past them.
-fn queued(gs: &GameState, city: CityRef, b: i32) -> bool {
+fn queued_count(gs: &GameState, city: CityRef, b: i32) -> usize {
 	let c = &gs.cities[city];
-	let mut i = 0;
-	while i < c.queue_count {
-		if let Some(order) = c.queue.get(i as usize)
-			&& order.r#type == ORDER_IMPROVEMENT
-			&& order.id == b
-		{
-			return true;
-		}
-		i += 1;
-	}
-	false
+	let queued = usize::try_from(c.queue_count).unwrap_or(0);
+	c.queue
+		.iter()
+		.take(queued)
+		.filter(|order| order.r#type == ORDER_IMPROVEMENT && order.id == b)
+		.count()
 }
 
 /// Whether the table of the improvements its cities have without building
@@ -130,10 +110,9 @@ fn auto_has(p: &Player, key: i32) -> bool {
 		return false;
 	};
 	let start = h.mask & key as u32;
-	let key_at = |i: u32| buckets[i as i32 as usize].key;
 	let mut i = start;
 	loop {
-		if key_at(i) == key {
+		if buckets[i as usize].key == key {
 			return true;
 		}
 		i = if ((i + 1) as i32) < h.bucket_count {
@@ -158,20 +137,20 @@ fn factor(gs: &GameState, p: &Player, full: bool) -> i32 {
 	if game.flags & ACCELERATED != 0 {
 		f /= 2;
 	}
-	if f < 1 { 1 } else { f }
+	f.max(1)
 }
 
 impl Player {
 	/// What it can build and what it costs: the
 	/// cost factor of its difficulty (a person's, or `full`'s, 10), halved
 	/// under accelerated production, at least 1, which food boxes take too.
-	pub fn food_cost_factor(gs: &mut GameState, player: i32, full: bool) -> i32 {
+	pub fn food_cost_factor(gs: &GameState, player: i32, full: bool) -> i32 {
 		factor(gs, &gs.players[player as usize], full)
 	}
 
 	/// Neither the palace, a wonder, a small wonder, an improvement not built
 	/// nor a spaceship part. Its `this` is unread.
-	pub fn improvement_is_plain(gs: &mut GameState, player: i32, b: i32) -> bool {
+	pub fn improvement_is_plain(gs: &GameState, player: i32, b: i32) -> bool {
 		let r = scenario::building(gs, b);
 		if r.flags & Building::CENTER_OF_EMPIRE != 0 {
 			return false;
@@ -185,14 +164,14 @@ impl Player {
 	/// Its cost by the factor, halved where one of the civilization's traits
 	/// favours an improvement's characteristic, and the palace's by its
 	/// cities; at least 1.
-	pub fn improvement_cost(gs: &mut GameState, player: i32, b: i32, full: bool) -> i32 {
+	pub fn improvement_cost(gs: &GameState, player: i32, b: i32, full: bool) -> i32 {
 		let p = &gs.players[player as usize];
 		let mut cost = factor(gs, p, full) * scenario::building(gs, b).cost;
 		if scenario::building(gs, b).characteristics & (Building::WONDER | Building::SMALL_WONDER)
 			== 0
 		{
 			for h in &HALVINGS {
-				if scenario::civilization(gs, p.race).has_trait(h.r#trait as i32) as u8 != 0
+				if scenario::civilization(gs, p.race).has_trait(h.r#trait as i32) != 0
 					&& scenario::building(gs, b).characteristics & h.characteristic
 						== h.characteristic
 				{
@@ -207,22 +186,21 @@ impl Player {
 			if optimal == 0 || (n == i32::MIN && optimal == -1) {
 				divide_error("Player::improvement_cost");
 			}
-			let scale = (n / optimal).clamp(SCALE_LEAST, SCALE_MOST);
-			cost = scale * cost;
+			cost *= (n / optimal).clamp(SCALE_LEAST, SCALE_MOST);
 		}
-		if cost < 1 { 1 } else { cost }
+		cost.max(1)
 	}
 
 	/// Its shields by the factor, in tenths; at least 1.
-	pub fn unit_cost(gs: &mut GameState, player: i32, r#type: i32, full: bool) -> i32 {
+	pub fn unit_cost(gs: &GameState, player: i32, r#type: i32, full: bool) -> i32 {
 		let p = &gs.players[player as usize];
 		let cost = (factor(gs, p, full) * scenario::unit_type(gs, r#type).shield_cost) / 10;
-		if cost < 1 { 1 } else { cost }
+		cost.max(1)
 	}
 
 	/// Whether its civilization may build the type (0 or 1); the second
 	/// argument is unread.
-	pub fn may_build_unit_type(gs: &mut GameState, player: i32, r#type: i32, unread: i32) -> i32 {
+	pub fn may_build_unit_type(gs: &GameState, player: i32, r#type: i32, unread: i32) -> i32 {
 		let race = gs.players[player as usize].race;
 		i32::from(bit(race) & scenario::unit_type(gs, r#type).available_to != 0)
 	}
@@ -247,7 +225,9 @@ impl Player {
 		let req = scenario::building(gs, b).required_building;
 		if req != -1 {
 			let count = scenario::building(gs, b).required_building_count;
-			if count > 1 && i32::from(array_at(&p.building_counts, req).unwrap_or(0)) < count {
+			if count > 1
+				&& i32::from(array_at(p.building_counts.as_deref(), req).unwrap_or(0)) < count
+			{
 				return false;
 			}
 		}
@@ -264,11 +244,9 @@ impl Player {
 			if one_of_a_kind && r.flags & NOT_BUILT == 0 {
 				let mut r#type = 0;
 				let mut id = 0;
-				let mut building_it = false;
-				each_city(gs, p.id, |city| {
+				let building_it = cities_of(gs, p.id).any(|city| {
 					gs.cities[city].get_order(Some(&mut r#type), Some(&mut id));
-					building_it = (r#type == ORDER_IMPROVEMENT && id == b) || queued(gs, city, b);
-					!building_it
+					(r#type == ORDER_IMPROVEMENT && id == b) || queued_count(gs, city, b) != 0
 				});
 				if building_it {
 					return false;
@@ -276,28 +254,19 @@ impl Player {
 			}
 			let part = scenario::building(gs, b).spaceship_part;
 			if part != -1 {
-				let mut count = i32::from(array_at(&p.spaceship_parts, part).unwrap_or(0));
+				let mut count =
+					i32::from(array_at(p.spaceship_parts.as_deref(), part).unwrap_or(0));
 				for j in 0..gs.scenario.building_count {
 					if scenario::building(gs, j).spaceship_part != part {
 						continue;
 					}
-					each_city(gs, p.id, |city| {
-						let c = &gs.cities[city];
-						if c.order.r#type == ORDER_IMPROVEMENT && c.order.id == j {
+					for city in cities_of(gs, p.id) {
+						let order = &gs.cities[city].order;
+						if order.r#type == ORDER_IMPROVEMENT && order.id == j {
 							count += 1;
 						}
-						let mut i = 0;
-						while i < c.queue_count {
-							if let Some(order) = c.queue.get(i as usize)
-								&& order.r#type == ORDER_IMPROVEMENT
-								&& order.id == j
-							{
-								count += 1;
-							}
-							i += 1;
-						}
-						true
-					});
+						count += queued_count(gs, city, j) as i32;
+					}
 				}
 				if count == rules_part(gs, part) {
 					return false;
@@ -312,7 +281,9 @@ impl Player {
 			if Player::count_wonders_with_small_flag(gs, player, SPACESHIP_WONDER, None) == 0 {
 				return false;
 			}
-			if i32::from(array_at(&p.spaceship_parts, part).unwrap_or(0)) == rules_part(gs, part) {
+			if i32::from(array_at(p.spaceship_parts.as_deref(), part).unwrap_or(0))
+				== rules_part(gs, part)
+			{
 				return false;
 			}
 		}
@@ -326,7 +297,7 @@ impl Player {
 			return false;
 		}
 		if r.characteristics & Building::SMALL_WONDER != 0
-			&& array_at(&p.small_wonder_cities, b).unwrap_or(-1) != -1
+			&& array_at(p.small_wonder_cities.as_deref(), b).unwrap_or(-1) != -1
 		{
 			return false;
 		}
@@ -391,32 +362,23 @@ impl Player {
 		if !t.has_ability(UnitType::NUCLEAR as i32) {
 			return true;
 		}
-		let mut found = false;
-		for j in 0..gs.scenario.building_count {
+		(0..gs.scenario.building_count).any(|j| {
 			let r = scenario::building(gs, j);
 			if r.wonder_flags & WONDER_FLAG_100 == 0 {
-				continue;
-			}
-			if r.characteristics & Building::WONDER != 0 {
-				if wonder_built(gs, j) {
-					return true;
-				}
+				false
+			} else if r.characteristics & Building::WONDER != 0 {
+				wonder_built(gs, j)
 			} else if r.characteristics & Building::SMALL_WONDER != 0 {
-				each_city(gs, p.id, |city| {
-					if !City::has_improvement(gs, city, j, true) {
-						return true;
-					}
-					found = true;
-					false
-				});
+				cities_of(gs, p.id).any(|city| City::has_improvement(gs, city, j, true))
+			} else {
+				false
 			}
-		}
-		found
+		})
 	}
 }
 
 /// The RULE's count of a spaceship part; none for a part past its parts,
 /// where the original reads past them.
 fn rules_part(gs: &GameState, part: i32) -> i32 {
-	array_at(&gs.scenario.rules.spaceship_parts, part).unwrap_or(0)
+	array_at(gs.scenario.rules.spaceship_parts.as_deref(), part).unwrap_or(0)
 }

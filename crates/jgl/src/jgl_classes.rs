@@ -9,7 +9,7 @@ use civ3_base::diagnostics::{vtable_dropped_trap, vtable_purecall_trap};
 
 use crate::font::{Font, FontBase, FontHolderId, FontRef};
 use crate::graphsy::{self, EventSink, Graphsy, GraphsyBase, GraphsyRef, GrowingArray, Mode};
-use crate::object::{Holders, Object, ObjectNode, ObjectNodeRef, ObjectRef};
+use crate::object::{Holders, Object, ObjectRef};
 use crate::palette::{Palette, PaletteHolder, PaletteHolderId, PaletteRef};
 use crate::rect::Rect;
 use crate::sprite::{Sprite, SpriteHolderId, SpriteRef};
@@ -17,48 +17,33 @@ use crate::state::JglState;
 use crate::surface::{EngineSurface, EngineSurfaceId, PixelAt, Surface, SurfaceFormat, SurfaceRef};
 
 impl Object {
-	/// Slot 0 of the object's vtable, its scalar deleting destructor: its
-	/// class's, its holder found through `holders`. jgl::object_vtable's
-	/// own slot 0, which no object keeps, the original's tables drop.
-	pub fn delete_object(
-		jgl: &mut JglState,
-		holders: &mut dyn Holders,
-		object: ObjectRef,
-		flags: u32,
-	) {
+	/// The object deleted and freed through slot 0 of its vtable, its scalar
+	/// deleting destructor: its class's, its holder found through `holders`.
+	/// jgl::object_vtable's own slot 0, which no object keeps, the
+	/// original's tables drop.
+	pub fn delete(jgl: &mut JglState, holders: &mut dyn Holders, object: ObjectRef) {
 		match object {
 			ObjectRef::Surface(surface) => {
 				let holder = jgl.surfaces.get(surface).and_then(|s| s.holder);
 				let holder = holder.and_then(|id| holders.engine_surface(id));
-				Surface::delete_object(jgl, surface, flags, holder);
+				Surface::delete_object(jgl, surface, 1, holder);
 			}
 			ObjectRef::Sprite(sprite) => {
 				let holder = jgl.sprites.get(sprite).and_then(|s| s.holder);
 				let holder = holder.and_then(|id| holders.sprite_holder(id));
-				Sprite::delete_object(jgl, sprite, flags, holder);
+				Sprite::delete_object(jgl, sprite, 1, holder);
 			}
 			ObjectRef::Palette(palette) => {
 				let holder = jgl.palettes.get(palette).and_then(|p| p.holder);
 				let holder = holder.and_then(|id| holders.palette_holder(id));
-				Palette::delete_object(jgl, palette, flags, holder);
+				Palette::delete_object(jgl, palette, 1, holder);
 			}
 			ObjectRef::Font(font) => {
 				let holder = jgl.fonts.get(font).and_then(|f| f.holder);
 				let holder = holder.and_then(|id| holders.font_holder(id));
-				Font::delete_object(jgl, font, flags, holder);
+				Font::delete_object(jgl, font, 1, holder);
 			}
 		}
-	}
-}
-
-impl ObjectNode {
-	/// jgl::object_node_vtable's slot 0: its scalar deleting destructor.
-	pub fn delete_object(
-		jgl: &mut JglState,
-		node: ObjectNodeRef,
-		flags: u32,
-	) -> Option<ObjectNodeRef> {
-		Self::scalar_deleting_destructor(jgl, node, flags)
 	}
 }
 
@@ -538,14 +523,6 @@ impl FontBase {
 /// jgl::graphsy_vtable, whose slots are graphsy's while its vtable is its
 /// own; its base's (graphsy_base_vtable) while it is the base's.
 impl Graphsy {
-	pub fn delete_object(
-		jgl: &mut JglState,
-		graphsy: GraphsyRef,
-		flags: u32,
-	) -> Option<GraphsyRef> {
-		Self::do_delete_object(jgl, graphsy, flags)
-	}
-
 	pub fn shutdown(sink: &mut dyn EventSink, graphsy: GraphsyRef) {
 		Self::do_shutdown(sink, graphsy);
 	}
@@ -555,11 +532,14 @@ impl Graphsy {
 	}
 
 	pub fn screen_to_client(sink: &mut dyn EventSink, x: &mut i32, y: &mut i32) {
-		Self::pointer(sink, x, y);
+		(*x, *y) = Self::pointer(sink);
 	}
 
+	/// `rect` is left as it is where there is no window.
 	pub fn window_rect(rect: &mut Rect) {
-		Self::do_window_rect(rect);
+		if let Some(frame) = Self::do_window_rect() {
+			*rect = frame;
+		}
 	}
 
 	pub fn set_mode_refresh(
@@ -624,9 +604,8 @@ impl Graphsy {
 		jgl: &mut JglState,
 		holders: &mut dyn Holders,
 		surface: Option<SurfaceRef>,
-	) -> u32 {
+	) {
 		Self::delete_graphics_object(jgl, holders, surface.map(ObjectRef::Surface));
-		0
 	}
 
 	pub fn destroy_palette(
@@ -650,11 +629,8 @@ impl Graphsy {
 	}
 
 	pub fn get_sprite_scale(jgl: &JglState, x: &mut u32, y: &mut u32, unit: &mut u32) {
-		let (mut sx, mut sy, mut su) = (0, 0, 0);
-		Self::scale_get(jgl, &mut sx, &mut sy, &mut su);
-		*x = sx as u32;
-		*y = sy as u32;
-		*unit = su as u32;
+		let (sx, sy, su) = Self::scale(jgl);
+		(*x, *y, *unit) = (sx as u32, sy as u32, su as u32);
 	}
 
 	pub fn present(
@@ -679,7 +655,7 @@ impl Graphsy {
 	}
 
 	pub fn shutdown_fonts(jgl: &mut JglState) {
-		Self::fonts_end(jgl);
+		graphsy::close_measuring_context(jgl);
 	}
 
 	pub fn discard_keys(sink: &mut dyn EventSink) {

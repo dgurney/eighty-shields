@@ -254,10 +254,11 @@ impl Sprite {
 	/// freeing them returned.
 	pub fn release_pixels(jgl: &mut JglState, sprite: SpriteRef) -> u32 {
 		let s = live(jgl, sprite);
-		let mut freed = 0;
-		if s.pixels.take().is_some() {
-			freed = (s.height as u32) * (s.width as u32);
-		}
+		let freed = if s.pixels.take().is_some() {
+			(s.height as u32) * (s.width as u32)
+		} else {
+			0
+		};
 		s.runs = None;
 		s.pitch = 0;
 		s.width = 0;
@@ -393,13 +394,13 @@ pub(crate) fn source<'a>(sprite: &'a Sprite, surfaces: &Arena<Surface>) -> Optio
 
 impl Graphsy {
 	/// Graphsy slot 0xa0's body: the sprites' scale
-	/// (`JglState::sprite_scale_x`, `_y` and `_unit`) into `x`, `y` and
-	/// `unit`. What the original leaves in eax: y.
-	pub fn scale_get(jgl: &JglState, x: &mut i32, y: &mut i32, unit: &mut i32) -> i32 {
-		*x = jgl.sprite_scale_x;
-		*y = jgl.sprite_scale_y;
-		*unit = jgl.sprite_scale_unit;
-		jgl.sprite_scale_y
+	/// (`JglState::sprite_scale_x`, `_y` and `_unit`).
+	pub fn scale(jgl: &JglState) -> (i32, i32, i32) {
+		(
+			jgl.sprite_scale_x,
+			jgl.sprite_scale_y,
+			jgl.sprite_scale_unit,
+		)
 	}
 
 	/// Graphsy slot 0x9c's body: the sprites' scale set.

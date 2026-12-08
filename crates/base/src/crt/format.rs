@@ -13,8 +13,6 @@
 //! read as a number reads 0, since pointers have no original 32-bit
 //! address here.
 
-use super::strings::is_decimal_digit;
-
 /// The parser's classes of the characters from ' ' to 'x' (low
 /// nibbles), and its next states by state and class (high nibbles).
 pub const __LOOKUPTABLE: [u8; 0x59] = [
@@ -183,18 +181,20 @@ impl<F: FnMut(u8) -> bool> Out<F> {
 			};
 		}
 	}
-	fn pad(&mut self, ch: u8, mut n: u32) {
-		while (n as i32) > 0 && self.charsout != u32::MAX {
+	fn pad(&mut self, ch: u8, n: u32) {
+		for _ in 0..(n as i32).max(0) {
+			if self.charsout == u32::MAX {
+				break;
+			}
 			self.write_char(ch);
-			n -= 1;
 		}
 	}
-	fn write(&mut self, data: &[u8], mut n: u32) {
-		let mut at = 0;
-		while (n as i32) > 0 && self.charsout != u32::MAX {
-			self.write_char(data.get(at).copied().unwrap_or(0));
-			at += 1;
-			n -= 1;
+	fn write(&mut self, data: &[u8], n: u32) {
+		for at in 0..(n as i32).max(0) as usize {
+			if self.charsout == u32::MAX {
+				break;
+			}
+			self.write_char(byte(data, at));
 		}
 	}
 }
@@ -204,7 +204,7 @@ fn byte(s: &[u8], at: usize) -> u8 {
 }
 
 fn sx8(v: u8) -> u32 {
-	v as i8 as i32 as u32
+	i32::from(v as i8) as u32
 }
 
 /// The format's text, a byte at a time to `put` (false where it fails,
@@ -238,9 +238,8 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 			0
 		};
 		state = ((lookup[(state + class * 8) as usize] as i8) >> 4) as u32;
-		let mut normal = false;
 		match state {
-			NORMAL => normal = true,
+			NORMAL | TYPE => {}
 			PERCENT => {
 				precision = u32::MAX;
 				(capexp, no_output, bufferiswide) = (false, false, false);
@@ -295,30 +294,25 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 			}
 			SIZE => {
 				match ch {
-					b'I' => {
-						if byte(format, at) == b'6' && byte(format, at + 1) == b'4' {
-							at += 2;
-							flags |= FL_I64;
-							continue;
-						}
-						// A lone I is an ordinary character.
-						state = NORMAL;
-						normal = true;
+					b'I' if byte(format, at) == b'6' && byte(format, at + 1) == b'4' => {
+						at += 2;
+						flags |= FL_I64;
 					}
+					// A lone I is an ordinary character.
+					b'I' => state = NORMAL,
 					b'h' => flags |= FL_SHORT,
 					b'l' => flags |= FL_LONG,
 					b'w' => flags |= FL_WIDECHAR,
 					_ => {}
 				}
-				if !normal {
+				if state != NORMAL {
 					continue;
 				}
 			}
-			TYPE => {}
 			_ => continue,
 		}
 
-		if normal {
+		if state == NORMAL {
 			bufferiswide = false;
 			out.write_char(ch);
 			continue;
@@ -331,10 +325,10 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 					flags |= FL_WIDECHAR;
 				}
 				// At most `precision` characters, up to the terminator.
-				let mut max = if precision == u32::MAX {
+				let max = if precision == u32::MAX {
 					0x7fff_ffff
 				} else {
-					precision
+					precision as usize
 				};
 				let pointed = args.pointer();
 				if flags & (FL_LONG | FL_WIDECHAR) != 0 {
@@ -342,20 +336,14 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 						STR_WNULL.iter().flat_map(|u| u.to_le_bytes()).collect()
 					});
 					bufferiswide = true;
-					let mut n = 0;
-					while max != 0 && (byte(&text, 2 * n) != 0 || byte(&text, 2 * n + 1) != 0) {
-						max -= 1;
-						n += 1;
-					}
-					textlen = n as u32;
+					textlen = text
+						.chunks(2)
+						.take(max)
+						.take_while(|unit| unit.iter().any(|&b| b != 0))
+						.count() as u32;
 				} else {
 					text = pointed.unwrap_or_else(|| STR_NULL.to_vec());
-					let mut n = 0;
-					while max != 0 && byte(&text, n) != 0 {
-						max -= 1;
-						n += 1;
-					}
-					textlen = n as u32;
+					textlen = text.iter().take(max).take_while(|&&b| b != 0).count() as u32;
 				}
 			}
 			b'C' | b'c' => {
@@ -377,7 +365,7 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 					conversion = vec![args.integer() as u8];
 					textlen = 1;
 				}
-				text = conversion.clone();
+				text.clone_from(&conversion);
 			}
 			b'E' | b'G' | b'e' | b'f' | b'g' => {
 				if ch == b'E' || ch == b'G' {
@@ -398,9 +386,9 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 				if ch == b'g' && !alternate {
 					crop_zeros(&mut conversion);
 				}
-				text = conversion.clone();
+				text.clone_from(&conversion);
 				textlen = text.len() as u32;
-				if textlen != 0 && text[0] == b'-' {
+				if text.first() == Some(&b'-') {
 					flags |= FL_NEGATIVE;
 					text.remove(0);
 					textlen -= 1;
@@ -434,12 +422,12 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 				} else if flags & FL_SHORT != 0 {
 					let a = args.integer();
 					if flags & FL_SIGNED != 0 {
-						a as i16 as i64 as u64
+						i64::from(a as i16) as u64
 					} else {
 						u64::from(a & 0xffff)
 					}
 				} else if flags & FL_SIGNED != 0 {
-					args.integer() as i32 as i64 as u64
+					i64::from(args.integer() as i32) as u64
 				} else {
 					u64::from(args.integer())
 				};
@@ -467,7 +455,7 @@ fn render(format: &[u8], args: &mut Arguments<'_>, put: impl FnMut(u8) -> bool) 
 				if flags & FL_FORCEOCTAL != 0 && conversion.first() != Some(&b'0') {
 					conversion.insert(0, b'0');
 				}
-				text = conversion.clone();
+				text.clone_from(&conversion);
 				textlen = text.len() as u32;
 			}
 			// Any other type keeps the text of the conversion before it.
@@ -615,17 +603,10 @@ fn fltout(bits: u64) -> Decimal {
 /// one rounding them half up, which carries through '9's and can make one
 /// digit more, a place more before the point.
 fn fptostr(d: &mut Decimal, digits: i32) -> Vec<u8> {
+	let count = digits.max(0) as usize;
 	let mut out = vec![b'0'];
-	let mut next = 0;
-	for _ in 0..digits.max(0) {
-		out.push(if next < d.mantissa.len() {
-			next += 1;
-			d.mantissa[next - 1]
-		} else {
-			b'0'
-		});
-	}
-	if digits >= 0 && next < d.mantissa.len() && d.mantissa[next] > b'4' {
+	out.extend((0..count).map(|k| d.mantissa.get(k).copied().unwrap_or(b'0')));
+	if digits >= 0 && d.mantissa.get(count).is_some_and(|&next| next > b'4') {
 		let mut k = out.len() - 1;
 		while out[k] == b'9' {
 			out[k] = b'0';
@@ -656,11 +637,11 @@ fn exponent_form(d: &Decimal, digits: &[u8], ndec: i32, after: i32, caps: bool) 
 	}
 	let mut e = [if caps { b'E' } else { b'e' }, b'+', b'0', b'0', b'0'];
 	if d.mantissa[0] != b'0' {
-		let mut x = d.decpt - 1;
+		let x = d.decpt - 1;
 		if x < 0 {
-			x = -x;
 			e[1] = b'-';
 		}
+		let x = x.abs();
 		e[2] = b'0' + (x / 100) as u8;
 		e[3] = b'0' + (x / 10 % 10) as u8;
 		e[4] = b'0' + (x % 10) as u8;
@@ -674,19 +655,16 @@ fn exponent_form(d: &Decimal, digits: &[u8], ndec: i32, after: i32, caps: bool) 
 /// between it and the first digit: all of them for %g, at most `ndec` for
 /// %f.
 fn fixed_form(d: &Decimal, mut digits: Vec<u8>, ndec: i32, g: bool) -> Vec<u8> {
-	let mut at = d.decpt.max(0) as usize;
-	if d.decpt <= 0 {
+	let at = if d.decpt <= 0 {
 		digits.insert(0, b'0');
-		at = 1;
-	}
+		1
+	} else {
+		d.decpt as usize
+	};
 	if ndec > 0 {
 		digits.insert(at.min(digits.len()), b'.');
 		if d.decpt < 0 {
-			let zeros = if g || -d.decpt <= ndec {
-				-d.decpt
-			} else {
-				ndec
-			};
+			let zeros = if g { -d.decpt } else { (-d.decpt).min(ndec) };
 			let at = (at + 1).min(digits.len());
 			digits.splice(at..at, std::iter::repeat_n(b'0', zeros as usize));
 		}
@@ -729,13 +707,11 @@ fn float_text(bits: u64, ch: u8, ndec: i32, caps: bool) -> Vec<u8> {
 /// _forcdecpt (0x0064de2a): a point after the first character and the digits
 /// after it, where the text has none ('#' with no digits after the point).
 fn force_point(s: &mut Vec<u8>) {
-	let mut k = 0;
-	if byte(s, 0).to_ascii_lowercase() != b'e' {
-		k += 1;
-		while k < s.len() && is_decimal_digit(i32::from(s[k])) {
-			k += 1;
-		}
-	}
+	let k = if byte(s, 0).eq_ignore_ascii_case(&b'e') {
+		0
+	} else {
+		1 + s.iter().skip(1).take_while(|c| c.is_ascii_digit()).count()
+	};
 	s.insert(k.min(s.len()), b'.');
 }
 
@@ -746,18 +722,17 @@ fn crop_zeros(s: &mut Vec<u8>) {
 	let Some(point) = s.iter().position(|&c| c == b'.') else {
 		return;
 	};
-	let mut stop = point + 1;
-	while stop < s.len() && s[stop] != b'e' && s[stop] != b'E' {
-		stop += 1;
-	}
-	let mut last = stop - 1;
-	while s[last] == b'0' {
-		last -= 1;
-	}
-	if last == point {
-		last -= 1;
-	}
-	s.drain(last + 1..stop);
+	let stop = s[point..]
+		.iter()
+		.position(|&c| c == b'e' || c == b'E')
+		.map_or(s.len(), |k| point + k);
+	// After the last digit that is not a zero, or from the point where all
+	// of them are.
+	let end = s[point + 1..stop]
+		.iter()
+		.rposition(|&c| c != b'0')
+		.map_or(point, |k| point + 2 + k);
+	s.drain(end..stop);
 }
 
 /// sprintf with the MSVC 6 runtime's text: the bytes it writes (no NUL).

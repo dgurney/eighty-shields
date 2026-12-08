@@ -23,9 +23,7 @@ fn defaults(cx: &mut UiCx<'_>, id: WindowId) {
 	window.background_sprite = resources.background_sprite;
 	window.background_color = frame.background_color;
 	window.title_colors[0] = resources.title_color as i32;
-	for i in 0..3 {
-		window.title_colors[i + 1] = frame.title_colors[i];
-	}
+	window.title_colors[1..].copy_from_slice(&frame.title_colors);
 	window.frame_width = frame.title_height;
 	window.frame_top = frame.border;
 	window.frame_bottom = frame.bottom_border;
@@ -92,15 +90,13 @@ fn clear_fields(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// An engine surface of the window's (a frame's, a form's background)
-/// deleted: its scalar deleting destructor (slot 3), whose block, freed
-/// for flag 1, is its place in the engine's arena.
-pub(crate) fn delete_engine_surface(cx: &mut UiCx<'_>, surface: SurfaceRef, flags: u32) {
+/// deleted: its scalar deleting destructor (slot 3), then its place in the
+/// engine's arena freed.
+pub(crate) fn delete_engine_surface(cx: &mut UiCx<'_>, surface: SurfaceRef) {
 	cx.engine(|calls, _| {
-		calls.with_surface(surface, |calls, s| s.delete_owned(calls, flags));
+		calls.with_surface(surface, |calls, s| s.delete_owned(calls, 1));
 	});
-	if flags & 1 != 0 {
-		cx.es.surfaces.remove(surface);
-	}
+	cx.es.surfaces.remove(surface);
 }
 
 /// The window's vertical or horizontal scroll bar.
@@ -242,7 +238,7 @@ impl Window {
 		window.descendant_count = 0;
 		for i in 0..4 {
 			if let Some(surface) = cx.ui.windows.window(id).frame_surfaces[i] {
-				delete_engine_surface(cx, surface, 1);
+				delete_engine_surface(cx, surface);
 				cx.ui.windows.window_mut(id).frame_surfaces[i] = None;
 			}
 		}

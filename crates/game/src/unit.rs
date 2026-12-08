@@ -271,12 +271,10 @@ pub struct Unit {
 impl Visit for Unit {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
-		let n = self.path_length;
+		let n = usize::try_from(self.path_length).unwrap_or(0);
 		h.group("path", |h| {
-			let mut i = 0;
-			while i < n && i < self.path.len() as i32 {
-				h.at(i64::from(i), &self.path[i as usize]);
-				i += 1;
+			for (i, direction) in self.path.iter().take(n).enumerate() {
+				h.at(i as i64, direction);
 			}
 		});
 	}

@@ -999,11 +999,7 @@ impl City {
 			if gs.cities[city].population.size >= LARGEST_SIZE {
 				return;
 			}
-			let mut z_id = 0;
-			let c = &mut gs.cities[city];
-			let Some(z) = c.citizens.add(&mut gs.citizens, Some(&mut z_id)) else {
-				continue;
-			};
+			let (z, z_id) = gs.cities[city].citizens.add(&mut gs.citizens);
 			let nationality = if race == -1 {
 				player(gs, u32::from(gs.cities[city].owner)).race
 			} else {

@@ -255,7 +255,7 @@ impl Game for UiCx<'_> {
 	/// A queued (window) timer's tick, whose user is the engine timer's
 	/// identity: its tick posted (`timer_message_tick`), where the timer is
 	/// still there.
-	fn timer(&mut self, id: u32, timer: civ3_window::TimerCallback) {
+	fn timer(&mut self, _id: u32, timer: civ3_window::TimerCallback) {
 		let tick_object = timer.user;
 		if let Some(at) = TimerAt::of_tick(self, tick_object)
 			&& let Some(engine_timer) = at.timer_mut(self)
@@ -364,8 +364,8 @@ impl EventSink for UiCx<'_> {
 		right_up(self, x, y)
 	}
 
-	fn activate(&mut self, state: u32, minimized: u32) -> u32 {
-		activate(self, state, minimized)
+	fn activate(&mut self, state: u32, _minimized: u32) -> u32 {
+		activate(self, state)
 	}
 
 	/// (`civ3_engine::engine_classes`) `on_timer`'s word.
@@ -373,9 +373,10 @@ impl EventSink for UiCx<'_> {
 		on_timer(self, timer)
 	}
 
-	/// (`civ3_engine::engine_classes`) `on_network`, then 0.
+	/// (`civ3_engine::engine_classes`) `on_network`, the old network
+	/// layer's message (0x402): its manager's poll, but no code makes the
+	/// manager, so there is nothing to poll. 0.
 	fn network(&mut self) -> u32 {
-		on_network(self);
 		0
 	}
 }
@@ -417,7 +418,8 @@ impl SurfaceOwner for UiCx<'_> {
 	}
 }
 
-/// After a press (whose callback none can be set): the after-key hook.
+/// The after-key hook, which follows a press or a key (whose own
+/// callbacks nothing sets): its answer, or 0 without one.
 fn press_hooks(cx: &mut UiCx<'_>) -> u32 {
 	match cx.ui.ui_defaults.after_key {
 		Some(after) => after.call(cx),
@@ -436,8 +438,7 @@ impl Window {
 	/// and bottom edges. The rectangles before and after, and the companion
 	/// window's as a framed window's move moves it too, are redrawn and
 	/// presented.
-	pub fn drag(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		let (mut x, mut y) = (x, y);
+	pub fn drag(cx: &mut UiCx<'_>, id: WindowId, mut x: i32, mut y: i32) -> u32 {
 		let framed = cx.ui.windows.window(id).style & Window::CHILD != 0;
 		if framed {
 			Window::origin_from_screen(cx, id, &mut x, &mut y);
@@ -451,9 +452,8 @@ impl Window {
 			return 0;
 		}
 		let w = cx.ui.windows.window(id);
-		let (mut min_w, mut min_h) = (w.minimum_frame_width, w.minimum_frame_height);
-		Window::outer_size(cx, id, &mut min_w, &mut min_h);
-		let (wmin, hmin) = (min_w, min_h);
+		let (mut wmin, mut hmin) = (w.minimum_frame_width, w.minimum_frame_height);
+		Window::outer_size(cx, id, &mut wmin, &mut hmin);
 		let invalidated = |cx: &mut UiCx<'_>| {
 			let w = cx.ui.windows.window(id);
 			let mut rect = if framed {
@@ -478,7 +478,7 @@ impl Window {
 			}
 			rect
 		};
-		let mut before = invalidated(cx);
+		let before = invalidated(cx);
 		let hit = cx.ui.ui_defaults.drag_hit;
 		if hit != 2 && !(10..=17).contains(&hit) {
 			return hit - 2;
@@ -530,12 +530,10 @@ impl Window {
 			rect.right += dx;
 			rect.bottom += dy;
 		};
-		let mut companion_rect = UiRect::default();
-		let mut companion_moved = false;
-		let mut resized = true;
-		match hit {
+		// The companion's area before and after its move with the window.
+		let mut companion_moved = None;
+		let resized = match hit {
 			2 => {
-				resized = false;
 				let companion = cx.ui.windows.window(id).companion;
 				let w = cx.ui.windows.window_mut(id);
 				if !framed {
@@ -567,56 +565,53 @@ impl Window {
 							right: c.area_right,
 							bottom: c.area_bottom,
 						};
-						companion_rect = area;
+						let old = area;
 						shift(&mut area);
 						c.area_left = area.left;
 						c.area_top = area.top;
 						c.area_right = area.right;
 						c.area_bottom = area.bottom;
-						companion_rect = companion_rect.united(area);
-						companion_moved = true;
+						companion_moved = Some(old.united(area));
 					}
 				}
+				false
 			}
 			10 => {
-				if dx == 0 {
-					resized = false;
-				} else {
+				if dx != 0 {
 					edges[L] += dx;
 					narrowest(&mut edges, &mut drag_x, false);
 				}
+				dx != 0
 			}
 			11 => {
-				if dx == 0 {
-					resized = false;
-				} else {
+				if dx != 0 {
 					edges[R] += dx;
 					drag_x += dx;
 					narrowest(&mut edges, &mut drag_x, true);
 				}
+				dx != 0
 			}
 			12 => {
-				if dy == 0 {
-					resized = false;
-				} else {
+				if dy != 0 {
 					edges[T] += dy;
 					shortest(&mut edges, &mut drag_y, false);
 				}
+				dy != 0
 			}
 			15 => {
-				if dy == 0 {
-					resized = false;
-				} else {
+				if dy != 0 {
 					edges[B] += dy;
 					drag_y += dy;
 					shortest(&mut edges, &mut drag_y, true);
 				}
+				dy != 0
 			}
 			13 => {
 				edges[L] += dx;
 				edges[T] += dy;
 				shortest(&mut edges, &mut drag_y, false);
 				narrowest(&mut edges, &mut drag_x, false);
+				true
 			}
 			14 => {
 				edges[R] += dx;
@@ -624,6 +619,7 @@ impl Window {
 				drag_x += dx;
 				shortest(&mut edges, &mut drag_y, false);
 				narrowest(&mut edges, &mut drag_x, true);
+				true
 			}
 			16 => {
 				edges[L] += dx;
@@ -631,6 +627,7 @@ impl Window {
 				drag_y += dy;
 				shortest(&mut edges, &mut drag_y, true);
 				narrowest(&mut edges, &mut drag_x, false);
+				true
 			}
 			17 => {
 				edges[R] += dx;
@@ -639,9 +636,10 @@ impl Window {
 				drag_y += dy;
 				shortest(&mut edges, &mut drag_y, true);
 				narrowest(&mut edges, &mut drag_x, true);
+				true
 			}
 			_ => unreachable!("the drag's part was checked"),
-		}
+		};
 		write(cx.ui.windows.window_mut(id), edges);
 		cx.ui.ui_defaults.drag_x = drag_x;
 		cx.ui.ui_defaults.drag_y = drag_y;
@@ -650,18 +648,19 @@ impl Window {
 			let root = root.expect("a window has its drawing owner");
 			dispatch::resize(cx, root, edges[R] - edges[L], edges[B] - edges[T], 0, 0);
 		}
-		let after = invalidated(cx);
-		before = before.united(after);
+		let mut redrawn = before.united(invalidated(cx));
 		// The picture popup's companion (0x0049f8e0) moves only with a
 		// framed caption.
-		if cx.ui.windows.window(id).companion.is_some() && companion_moved {
-			before = before.united(companion_rect);
+		if cx.ui.windows.window(id).companion.is_some()
+			&& let Some(moved) = companion_moved
+		{
+			redrawn = redrawn.united(moved);
 		}
-		let mut clip = cx.ui.windows.window(id).clip_area;
-		Window::update_clip(cx, id, &mut clip);
+		let clip = cx.ui.windows.window(id).clip_area;
+		Window::update_clip(cx, id, clip);
 		cx.ui.ui_defaults.presenting = 1;
-		windows_redraw(cx, Some(&mut before), None);
-		window_present_rectangle(cx, Some(&mut before));
+		windows_redraw(cx, Some(&mut redrawn));
+		window_present_rectangle(cx, Some(&redrawn));
 		cx.ui.ui_defaults.presenting = 0;
 		0
 	}
@@ -669,7 +668,7 @@ impl Window {
 
 /// paint(rect): the windows redrawn in `rect` and it presented.
 pub fn paint_rect(cx: &mut UiCx<'_>, rect: &mut Rect) -> u32 {
-	windows_redraw(cx, Some(rect), None);
+	windows_redraw(cx, Some(rect));
 	window_present_rectangle(cx, Some(rect));
 	0
 }
@@ -733,10 +732,9 @@ pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
 
 /// wheel(delta, x, y): the cursor of the window under the pointer, and the
 /// wheel to it where the pointer is not on its frame.
-pub fn wheel(cx: &mut UiCx<'_>, delta: i32, input_x: i32, input_y: i32) -> u32 {
-	let (mut x, mut y) = (input_x, input_y);
+pub fn wheel(cx: &mut UiCx<'_>, delta: i32, mut x: i32, mut y: i32) -> u32 {
 	let window = window_at_pointer(cx, &mut x, &mut y);
-	window_cursor_update(cx, window, 1, -1, -1);
+	window_cursor_update(cx, window, true, -1, -1);
 	let Some(window) = window else {
 		return 0;
 	};
@@ -754,7 +752,7 @@ pub fn mouse_move(cx: &mut UiCx<'_>, original_x: i32, original_y: i32) -> u32 {
 	}
 	let (mut x, mut y) = (original_x, original_y);
 	let window = window_at_pointer(cx, &mut x, &mut y);
-	window_cursor_update(cx, window, 1, -1, -1);
+	window_cursor_update(cx, window, true, -1, -1);
 	let Some(window) = window else {
 		return 0;
 	};
@@ -774,8 +772,7 @@ pub fn mouse_move(cx: &mut UiCx<'_>, original_x: i32, original_y: i32) -> u32 {
 }
 
 /// A caption or edge hit starts a drag; other presses go to the window.
-pub fn left_down(cx: &mut UiCx<'_>, twice: u32, input_x: i32, input_y: i32) -> u32 {
-	let (mut x, mut y) = (input_x, input_y);
+pub fn left_down(cx: &mut UiCx<'_>, twice: u32, mut x: i32, mut y: i32) -> u32 {
 	if let Some(window) = window_at_pointer(cx, &mut x, &mut y) {
 		let host = Some(window) == cx.ui.window_host;
 		let on_frame = cx.ui.ui_defaults.pointer_in_frame != 0;
@@ -799,15 +796,11 @@ pub fn left_down(cx: &mut UiCx<'_>, twice: u32, input_x: i32, input_y: i32) -> u
 			dispatch::input_left_down(cx, window, twice, x, y, in_frame);
 		}
 	}
-	if let Some(callback) = cx.ui.ui_defaults.left_press_callback {
-		match callback {}
-	}
 	press_hooks(cx)
 }
 
-pub fn left_up(cx: &mut UiCx<'_>, input_x: i32, input_y: i32) -> u32 {
+pub fn left_up(cx: &mut UiCx<'_>, mut x: i32, mut y: i32) -> u32 {
 	cx.ui.ui_defaults.drag_window = None;
-	let (mut x, mut y) = (input_x, input_y);
 	match window_at_pointer(cx, &mut x, &mut y) {
 		Some(window) => {
 			let in_frame = cx.ui.ui_defaults.pointer_in_frame;
@@ -817,21 +810,16 @@ pub fn left_up(cx: &mut UiCx<'_>, input_x: i32, input_y: i32) -> u32 {
 	}
 }
 
-pub fn right_down(cx: &mut UiCx<'_>, twice: u32, input_x: i32, input_y: i32) -> u32 {
-	let (mut x, mut y) = (input_x, input_y);
+pub fn right_down(cx: &mut UiCx<'_>, twice: u32, mut x: i32, mut y: i32) -> u32 {
 	if let Some(window) = window_at_pointer(cx, &mut x, &mut y) {
 		let in_frame = cx.ui.ui_defaults.pointer_in_frame;
 		dispatch::input_right_down(cx, window, twice, x, y, in_frame);
 	}
-	if let Some(callback) = cx.ui.ui_defaults.right_press_callback {
-		match callback {}
-	}
 	press_hooks(cx)
 }
 
-pub fn right_up(cx: &mut UiCx<'_>, input_x: i32, input_y: i32) -> u32 {
+pub fn right_up(cx: &mut UiCx<'_>, mut x: i32, mut y: i32) -> u32 {
 	cx.ui.ui_defaults.drag_window = None;
-	let (mut x, mut y) = (input_x, input_y);
 	match window_at_pointer(cx, &mut x, &mut y) {
 		Some(window) => {
 			let in_frame = cx.ui.ui_defaults.pointer_in_frame;
@@ -850,10 +838,8 @@ pub fn set_size(cx: &mut UiCx<'_>, width: i32, height: i32) -> u32 {
 }
 
 /// key(vk, down): the key with the modifiers held to the window that takes
-/// input, then to the key hook where it is pressed, then the after-key
-/// hook.
-pub fn key(cx: &mut UiCx<'_>, key: u32, down: u32) -> u32 {
-	let mut key = key;
+/// input, then the after-key hook.
+pub fn key(cx: &mut UiCx<'_>, mut key: u32, down: u32) -> u32 {
 	if input::was_key_down(key::SHIFT) {
 		key |= SHIFT_BIT;
 	}
@@ -866,15 +852,7 @@ pub fn key(cx: &mut UiCx<'_>, key: u32, down: u32) -> u32 {
 	if let Some(window) = engine_input_target(cx) {
 		dispatch::input_key(cx, window, key, down);
 	}
-	if let Some(hook) = cx.ui.ui_defaults.key_hook
-		&& down != 0
-	{
-		match hook {}
-	}
-	match cx.ui.ui_defaults.after_key {
-		Some(after) => after.call(cx),
-		None => 0,
-	}
+	press_hooks(cx)
 }
 
 /// char(ch): to the window that takes input.
@@ -886,7 +864,7 @@ pub fn character(cx: &mut UiCx<'_>, character: u32) -> u32 {
 }
 
 /// The mouse clip follows activation while a window holds capture.
-pub fn activate(cx: &mut UiCx<'_>, active: u32, minimized: u32) -> u32 {
+pub fn activate(cx: &mut UiCx<'_>, active: u32) -> u32 {
 	let captured = cx.ui.window_captured;
 	if active == 0 {
 		cx.ui.ui_defaults.hovered_window = None;
@@ -1011,13 +989,5 @@ impl TimerSink for HeldFlushes {
 	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) -> u32 {
 		self.0.push(graphics);
 		0
-	}
-}
-
-/// The old network layer's message (0x402): its manager's poll, but no
-/// code makes the manager, so there is nothing to poll.
-pub fn on_network(cx: &mut UiCx<'_>) {
-	if let Some(manager) = cx.ui.legacy_network_manager {
-		match manager {}
 	}
 }

@@ -57,4 +57,4 @@ files scenario_load_sequence 0x0059ab50 description_fills_record | result=0 temp
 files scenario_remove_temp_files 0x0059a240 both_there | in_removed=true out_removed=true
 files surface_init 0x005fc710 flags_1_then_0 | first=0 given=1 second=0 kept=1
 files temp_file_destruct 0x005f7820 existing | removed=true
-files terrain_write 0x005e8ef0 civ3_rules | result=0 before=0,0,0,0,0,0,0,0,0,3,3,0,0,0, after=3,3,3,3,3,3,3,3,3,3,3,3,3,3, size=125015
+files terrain_write 0x005e8ef0 civ3_rules | opened=true before=0,0,0,0,0,0,0,0,0,3,3,0,0,0, after=3,3,3,3,3,3,3,3,3,3,3,3,3,3, size=125015

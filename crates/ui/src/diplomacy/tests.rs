@@ -194,9 +194,9 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 			}
 		}
 		let theirs = crate::diplomacy_text::offers(cx, id, false).clone();
-		DiplomacyForm::param_offers(cx, id, 0, &theirs, 1);
+		DiplomacyForm::param_offers(cx, id, 0, &theirs, true);
 		let ours = crate::diplomacy_text::offers(cx, id, true).clone();
-		DiplomacyForm::param_offers(cx, id, 1, &ours, 0);
+		DiplomacyForm::param_offers(cx, id, 1, &ours, false);
 		let (first, second) = (cx.es.entered_text[0], cx.es.entered_text[1]);
 		text_line(&mut out, "  p0 ", first.view());
 		text_line(&mut out, "  p1 ", second.view());
@@ -404,16 +404,16 @@ fn draw_save(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> Vec<[u64; 7]> {
 		DiplomacyForm::draw_table(cx, id);
 		shot[0] = surface_digest(cx, id);
 		clear(cx, id);
-		DiplomacyForm::draw_tradeable_items(cx, id, 1);
+		DiplomacyForm::draw_tradeable_items(cx, id, false);
 		shot[1] = surface_digest(cx, id);
 		clear(cx, id);
-		DiplomacyForm::draw_tradeable_items(cx, id, 2);
+		DiplomacyForm::draw_tradeable_items(cx, id, true);
 		shot[2] = surface_digest(cx, id);
 		let f = form_mut(cx, id);
 		f.first_ours = 3;
 		f.first_their_offer = 1;
 		clear(cx, id);
-		DiplomacyForm::draw_tradeable_items(cx, id, 2);
+		DiplomacyForm::draw_tradeable_items(cx, id, true);
 		DiplomacyForm::draw_table(cx, id);
 		shot[3] = surface_digest(cx, id);
 		clear(cx, id);

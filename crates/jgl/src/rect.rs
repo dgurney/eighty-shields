@@ -63,6 +63,28 @@ impl Rect {
 	}
 }
 
+impl From<Rect> for civ3_window::Rect {
+	fn from(r: Rect) -> Self {
+		Self {
+			left: r.left,
+			top: r.top,
+			right: r.right,
+			bottom: r.bottom,
+		}
+	}
+}
+
+impl From<civ3_window::Rect> for Rect {
+	fn from(r: civ3_window::Rect) -> Self {
+		Self {
+			left: r.left,
+			top: r.top,
+			right: r.right,
+			bottom: r.bottom,
+		}
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

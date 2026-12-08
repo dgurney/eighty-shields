@@ -34,7 +34,6 @@ use crate::state::map::tile_at;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::unit::{Unit, UnitRef};
-use crate::unit_state::FLAK_SLOTS;
 
 const STR_AIRDROP_FAILED: &[u8] = b"AIRDROPFAILED";
 const STR_DISEMBARK: &[u8] = b"DISEMBARK";
@@ -91,7 +90,7 @@ fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 }
 /// What the original inlines of has_ability: the unit's army's type's
 /// ability looked up first, then its own type's, then the army's.
-fn type_or_army_has(gs: &mut GameState, u: UnitRef, ability: u32) -> bool {
+fn type_or_army_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 	let of_army = Unit::army_type(gs, u);
 	if type_has(gs, gs.units[u].r#type, ability) {
 		return true;
@@ -201,8 +200,8 @@ impl Unit {
 		if moves_on(cx.gs) {
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			if cx.gs.scenario.map.in_bounds(x, y) && !(ux == x && uy == y) {
-				let direction = cx.gs.scenario.map.neighbor_index(ux, uy, x, y, 9) as u32;
-				Unit::step(cx, u, direction as i32, false);
+				let direction = cx.gs.scenario.map.neighbor_index(ux, uy, x, y, 9);
+				Unit::step(cx, u, direction, false);
 			} else {
 				cx.gs.units[u].container = -1;
 				Unit::set_state(cx, u, 0);
@@ -217,8 +216,8 @@ impl Unit {
 	/// A transport's passengers set down at (x, y): all of them, or for the
 	/// screen player outside a network game the one chosen (none, all, or
 	/// one by its experience, hit points and name). The walk's next slot and
-	/// the labels' numbers are locals of the frame. 0.
-	pub fn disembark_passengers(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> i32 {
+	/// the labels' numbers are locals of the frame.
+	pub fn disembark_passengers(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 		let t = unit;
 		let mut next = 0;
 		let mut hp = [0u8; 80];
@@ -242,7 +241,7 @@ impl Unit {
 						&& cx.gs.units[v].container == t_id
 					{
 						let v_id = cx.gs.units[v].id;
-						if is_multiplayer(cx.gs) && MpObject::unit_busy(cx.gs, v_id) as u8 != 0 {
+						if is_multiplayer(cx.gs) && MpObject::unit_busy(cx.gs, v_id) != 0 {
 							stop = true;
 						} else {
 							Unit::disembark(cx, v, x, y);
@@ -258,7 +257,7 @@ impl Unit {
 		if cx.gs.units[t].owner != cx.ui.screen_player() || is_multiplayer(cx.gs) {
 			all(cx, &mut next);
 			form.release(cx);
-			return 0;
+			return;
 		}
 
 		// The screen player chooses: none, all, or one by its label.
@@ -286,8 +285,7 @@ impl Unit {
 					if !in_army {
 						append(cx, STR_OPEN_PAREN.get());
 						let left = Unit::max_hit_points(cx.gs, v) - cx.gs.units[v].damage;
-						let clamped = clamp_int(left, 0, MOST_HP) as u32;
-						write_decimal(&mut hp, clamped as i32);
+						write_decimal(&mut hp, clamp_int(left, 0, MOST_HP));
 						append(cx, &hp);
 						append(cx, STR_SLASH.get());
 						write_decimal(&mut max_hp, Unit::max_hit_points(cx.gs, v));
@@ -305,25 +303,18 @@ impl Unit {
 			}
 			id = Stack { next: &mut next }.after(cx.gs);
 		}
-		if !found {
-			form.release(cx);
-			return 0;
-		}
-		let choice = form.show(cx);
-		if choice == CHOOSE_NONE {
-			form.release(cx);
-			return 0;
-		}
-		if choice <= CHOOSE_ALL {
-			all(cx, &mut next);
-			form.release(cx);
-			return 0;
-		}
-		if let Some(v) = find_unit(cx.gs, choice - CHOICE_IDS) {
-			Unit::disembark(cx, v, x, y);
+		if found {
+			match form.show(cx) {
+				CHOOSE_NONE => {}
+				choice if choice <= CHOOSE_ALL => all(cx, &mut next),
+				choice => {
+					if let Some(v) = find_unit(cx.gs, choice - CHOICE_IDS) {
+						Unit::disembark(cx, v, x, y);
+					}
+				}
+			}
 		}
 		form.release(cx);
-		0
 	}
 
 	/// The units it carries dropped at (x, y), each by its own airdrop, then
@@ -640,9 +631,7 @@ impl Unit {
 		// The flak of the four enemy units on the tile with the best air
 		// defence: each an aircraft's draw against its experience and
 		// defence.
-		for i in 0..FLAK_SLOTS as usize {
-			cx.gs.flak_units[i] = None;
-		}
+		cx.gs.flak_units.fill(None);
 		if cx.gs.scenario.map.in_bounds(x, y) {
 			let tile = tile_at(cx.gs, x, y);
 			let mut id = Stack { next: &mut next }.first(cx.gs, tile);
@@ -654,22 +643,13 @@ impl Unit {
 					let defence = |gs: &GameState, w: UnitRef| {
 						scenario::unit_type(gs, gs.units[w].r#type).air_defence
 					};
-					let mut i = 0;
-					while i < FLAK_SLOTS as usize && cx.gs.flak_units[i].is_some() {
-						i += 1;
-					}
-					let mut place = Some(i);
-					if i == FLAK_SLOTS as usize {
-						i = 0;
-						while i < FLAK_SLOTS as usize {
-							let held = cx.gs.flak_units[i].expect("a full slot");
-							if defence(cx.gs, held) < defence(cx.gs, v) {
-								break;
-							}
-							i += 1;
-						}
-						place = (i != FLAK_SLOTS as usize).then_some(i);
-					}
+					// A free slot, else the first whose unit's air defence is less.
+					let slots = &cx.gs.flak_units;
+					let place = slots.iter().position(Option::is_none).or_else(|| {
+						slots.iter().position(|held| {
+							defence(cx.gs, held.expect("a full slot")) < defence(cx.gs, v)
+						})
+					});
 					if let Some(i) = place {
 						cx.gs.flak_units[i] = Some(v);
 					}
@@ -677,10 +657,8 @@ impl Unit {
 				id = Stack { next: &mut next }.after(cx.gs);
 			}
 		}
-		for i in 0..FLAK_SLOTS as usize {
-			let Some(gun) = cx.gs.flak_units[i] else {
-				continue;
-			};
+		let guns = cx.gs.flak_units;
+		for gun in guns.into_iter().flatten() {
 			let experience = cx.gs.units[u].experience + 1;
 			let odds = Unit::defence_strength(cx.gs, u) * experience * 5;
 			let defence = scenario::unit_type(cx.gs, cx.gs.units[gun].r#type).air_defence;
@@ -692,10 +670,7 @@ impl Unit {
 		// The interceptors: an enemy aircraft on air superiority with moves left
 		// within half its range (at least 1, none for no range) of (x, y), on a
 		// chance; it spends its moves and fights the aircraft.
-		let mut i = 0;
-		while i <= cx.gs.unit_list.last {
-			let at = i;
-			i += 1;
+		for at in 0..=cx.gs.unit_list.last {
 			let Some(v) = cx.gs.unit_list.object(at) else {
 				continue;
 			};

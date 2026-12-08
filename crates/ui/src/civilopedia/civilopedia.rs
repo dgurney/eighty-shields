@@ -1,11 +1,14 @@
 //! The Civilopedia's entries read, ordered and found, an entry opened, and
 //! the form shown.
 
+use std::cmp::Ordering;
+
 use civ3_base::FixedString;
 use civ3_base::crt::qsort::qsort;
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::Text;
 use civ3_base::literals::source::{STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_CIVILOPEDIA_FILE};
+use civ3_base::text::until_nul;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
@@ -85,21 +88,10 @@ fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Civilopedia {
 	cx.ui.windows.part_mut::<Civilopedia>(id)
 }
 
-/// The bytes of two texts compared as strcmp does them, unsigned: -1, 0 or
-/// 1.
-fn compare_text(a: &[u8], b: &[u8]) -> i32 {
-	let mut k = 0;
-	loop {
-		let x = a.get(k).copied().unwrap_or(0);
-		let y = b.get(k).copied().unwrap_or(0);
-		if x != y {
-			return if x < y { -1 } else { 1 };
-		}
-		if x == 0 {
-			return 0;
-		}
-		k += 1;
-	}
+/// The bytes of two texts compared as strcmp does them, unsigned, each to
+/// its first NUL.
+fn compare_text(a: &[u8], b: &[u8]) -> Ordering {
+	until_nul(a).cmp(until_nul(b))
 }
 
 /// An entry's name for its order: copied with the German letters spelt out
@@ -130,25 +122,20 @@ fn drop_article(name: &mut Vec<u8>) {
 	}
 }
 
-/// The entries' order (qsort's comparison): by their names as sorting_name
-/// makes them, then by their keys raised.
+/// The entries' order (qsort's comparison, -1, 0 or 1): by their names as
+/// sorting_name makes them, then by their keys raised.
 pub fn civilopedia_compare(x: &Entry, y: &Entry) -> i32 {
 	let (x, y) = (x.entry(), y.entry());
 	let mut first = sorting_name(x.name.view());
 	let mut second = sorting_name(y.name.view());
 	drop_article(&mut first);
 	drop_article(&mut second);
-	let by_name = compare_text(&first, &second);
-	if by_name != 0 {
-		return by_name;
-	}
-	let mut first = FixedString::<0x48>::new();
-	let mut second = FixedString::<0x48>::new();
-	first.assign(x.key.view());
-	second.assign(y.key.view());
-	second.chars.make_ascii_uppercase();
-	first.chars.make_ascii_uppercase();
-	compare_text(first.view(), second.view())
+	compare_text(&first, &second).then_with(|| {
+		compare_text(
+			&x.key.view().to_ascii_uppercase(),
+			&y.key.view().to_ascii_uppercase(),
+		)
+	}) as i32
 }
 
 impl Civilopedia {
@@ -158,14 +145,9 @@ impl Civilopedia {
 		let pedia = form_mut(cx, id);
 		if let Some(entries) = pedia.entries.take() {
 			let count = pedia.count;
-			for k in 0..count.min(0x10).max(0) as usize {
-				pedia.links[k] = None;
-			}
-			let mut entries = entries.into_iter();
-			for _ in 0..count.max(0) {
-				if let Some(entry) = entries.next() {
-					Entry::delete_entry(cx, entry, 1);
-				}
+			pedia.links[..count.clamp(0, 0x10) as usize].fill(None);
+			for entry in entries.into_iter().take(count.max(0) as usize) {
+				Entry::destroy(cx, entry);
 			}
 		}
 		form_mut(cx, id).count = 0;
@@ -173,10 +155,13 @@ impl Civilopedia {
 
 	/// The index of the entry of `key`, or -1.
 	pub fn find_key(cx: &UiCx<'_>, id: WindowId, key: &[u8]) -> i32 {
-		let pedia = form(cx, id);
-		(0..pedia.count)
-			.find(|&k| compare_text(key, pedia.entry(k).entry().key.view()) == 0)
-			.unwrap_or(-1)
+		form(cx, id).place_of_key(key).unwrap_or(-1)
+	}
+
+	/// The place of the entry whose key is `key` up to its NUL.
+	pub(crate) fn place_of_key(&self, key: &[u8]) -> Option<i32> {
+		let key = until_nul(key);
+		(0..self.count).find(|&k| key == self.entry(k).entry().key.view())
 	}
 
 	/// The entry of a kind's `index`th item (0x004cbba0), which the game's
@@ -187,7 +172,10 @@ impl Civilopedia {
 		index: i32,
 		kind: i32,
 	) -> i32 {
-		ui.windows.part::<Civilopedia>(id).link(kind, index)
+		ui.windows
+			.part::<Civilopedia>(id)
+			.link(kind, index)
+			.unwrap_or(-1)
 	}
 
 	/// The record (0x004cbbf0) of the entry a link names, -1 for a link
@@ -195,7 +183,7 @@ impl Civilopedia {
 	/// takes and reads the pointer after the last of, has none here.
 	pub fn link_record(cx: &mut UiCx<'_>, id: WindowId, link: i32) -> i32 {
 		let pedia = form(cx, id);
-		if link < 0 || link >= pedia.count {
+		if !(0..pedia.count).contains(&link) {
 			return -1;
 		}
 		pedia.entry(link).entry().record
@@ -204,7 +192,7 @@ impl Civilopedia {
 	/// The kind (0x004cbbc0) of the entry a link names, likewise.
 	pub fn link_kind(cx: &mut UiCx<'_>, id: WindowId, link: i32) -> i32 {
 		let pedia = form(cx, id);
-		if link < 0 || link >= pedia.count {
+		if !(0..pedia.count).contains(&link) {
 			return -1;
 		}
 		pedia.entry(link).entry().kind
@@ -217,7 +205,7 @@ impl Civilopedia {
 		(0..pedia.count)
 			.find(|&i| {
 				let e = pedia.entry(i).entry();
-				e.kind == kind && civ3_base::text::until_nul(name) == e.name.view()
+				e.kind == kind && until_nul(name) == e.name.view()
 			})
 			.unwrap_or(-1)
 	}
@@ -226,11 +214,7 @@ impl Civilopedia {
 	/// C3X's Civilopedia_open), or at none (-1) where no entry has it:
 	/// show_entry with `remember`.
 	pub fn open_entry(cx: &mut UiCx<'_>, id: WindowId, key: &[u8], remember: u8) {
-		let key = civ3_base::text::until_nul(key);
-		let pedia = form(cx, id);
-		let found = (0..pedia.count)
-			.find(|&i| key == pedia.entry(i).entry().key.view())
-			.unwrap_or(-1);
+		let found = form(cx, id).place_of_key(key).unwrap_or(-1);
 		Civilopedia::show_entry(cx, id, found, remember);
 	}
 
@@ -248,28 +232,27 @@ impl Civilopedia {
 			let current = form(cx, id).current;
 			Entry::leave_page(cx, current);
 		}
-		let mut paged = false;
-		let mut page = 0;
+		// The letter a section's head is paged to, or 0.
 		let pedia = form_mut(cx, id);
-		if index >= 0 && index < pedia.count {
+		let page = if (0..pedia.count).contains(&index) {
 			pedia.current = index;
 			pedia.entry_mut(index).entry_mut().shown_more = 0;
-			if let Some(head) = pedia.entry(index).section()
-				&& head.paged != 0
-			{
-				paged = true;
-				page = i32::from(head.page);
-			}
+			pedia
+				.entry(index)
+				.section()
+				.filter(|head| head.paged != 0)
+				.map_or(0, |head| i32::from(head.page))
 		} else {
 			pedia.current = -1;
-		}
+			0
+		};
 		if !shown(cx) {
 			let pedia = form_mut(cx, id);
 			let step = pedia.steps.insert(CivilopediaStep {
 				previous: None,
 				next: None,
 				entry: pedia.current,
-				page: if paged { page } else { 0 },
+				page,
 			});
 			pedia.step = Some(step);
 			Civilopedia::show(cx, id);
@@ -294,7 +277,7 @@ impl Civilopedia {
 				pedia.step = Some(added);
 			}
 			let step = pedia.step.expect("the history's step");
-			pedia.steps[step].page = if paged { page } else { 0 };
+			pedia.steps[step].page = page;
 		}
 		if form(cx, id).page_sound != 0 {
 			play_sound_effect(&mut cx.rules(), 0x1a);
@@ -368,13 +351,13 @@ impl Civilopedia {
 		};
 		// The pages' cover-ups, the game's own, and the backgrounds of its
 		// eight looks [guess: A to G by the kind shown].
-		for k in 0..8 {
-			read(cx, &mut surface, CIVILOPEDIA_COVER_PICTURES[k].get());
+		for (k, picture) in CIVILOPEDIA_COVER_PICTURES.iter().enumerate() {
+			read(cx, &mut surface, picture.get());
 			let cover = cx.ui.civilopedia_covers[k];
 			whole(cx, &mut surface, cover);
 		}
-		for k in 0..8 {
-			read(cx, &mut surface, CIVILOPEDIA_BACKGROUNDS[k].get());
+		for (k, picture) in CIVILOPEDIA_BACKGROUNDS.iter().enumerate() {
+			read(cx, &mut surface, picture.get());
 			// Capture the full 677-px background directly rather than
 			// through copy_surface (which rounds odd widths down to even), so
 			// the 677-px window does not leave a 1-px magenta strip along its
@@ -404,44 +387,41 @@ impl Civilopedia {
 			None,
 		);
 		// The bars of the 17 sections, each its colour's picture.
-		for k in 0..17 {
-			read(cx, &mut surface, CIVILOPEDIA_BARS[k]);
+		for (k, picture) in CIVILOPEDIA_BARS.into_iter().enumerate() {
+			read(cx, &mut surface, picture);
 			let bar = form(cx, id).bars[k].0;
 			whole(cx, &mut surface, bar);
 		}
 		// The arrows forward and back, three each (normal, lit and pressed
 		// [guess]).
 		read(cx, &mut surface, STR_CIVILOPEDIA_FWDBACK_ARROWS);
-		let (mut x, mut k) = (0x35, 0);
-		while x < 0x95 {
+		for (k, x) in (0x35..0x95).step_by(0x20).enumerate() {
 			let (backward, forward) = {
 				let pedia = form(cx, id);
 				(pedia.backward_arrows[k].0, pedia.forward_arrows[k].0)
 			};
 			cut(cx, &mut surface, backward, x - 0x10, 1, 0x10, 0x18);
 			cut(cx, &mut surface, forward, x, 1, 0x10, 0x18);
-			x += 0x20;
-			k += 1;
 		}
 		read(cx, &mut surface, STR_CIVILOPEDIA_DESCRIPTION_BOX);
-		let (mut x, mut k) = (1, 0);
-		while x < 0x136 {
+		for (k, x) in (1..0x136).step_by(0x67).enumerate() {
 			let more = form(cx, id).more_pictures[k].0;
 			cut(cx, &mut surface, more, x, 1, 0x66, 0x11);
-			x += 0x67;
-			k += 1;
 		}
 		// The advances' eight boxes, two in a row.
 		read(cx, &mut surface, STR_CIVILOPEDIA_ADVANCES);
 		for k in 0..8 {
 			let sprite = form(cx, id).advance_boxes[k as usize].0;
-			let x = if k & 1 != 0 { 0x87 } else { 1 };
+			let x = if k % 2 == 1 { 0x87 } else { 1 };
 			cut(cx, &mut surface, sprite, x, k / 2 * 0xcb + 1, 0x85, 0xca);
 		}
 		// The up, next and back arrows.
 		read(cx, &mut surface, STR_CIVILOPEDIA_ARROWS);
-		let (mut x, mut up, mut k) = (0x11, 1, 0);
-		while x < 0x71 {
+		for (k, (x, up)) in (0x11..0x71)
+			.step_by(0x20)
+			.zip((1..).step_by(0x19))
+			.enumerate()
+		{
 			let (back, next, up_arrow) = {
 				let pedia = form(cx, id);
 				(
@@ -453,9 +433,6 @@ impl Civilopedia {
 			cut(cx, &mut surface, back, x - 0x10, 1, 0x10, 0x18);
 			cut(cx, &mut surface, next, x, 1, 0x10, 0x18);
 			cut(cx, &mut surface, up_arrow, up, 0x1a, 0x18, 0x10);
-			x += 0x20;
-			up += 0x19;
-			k += 1;
 		}
 		surface.release_surface(cx.es);
 		// Its buttons: the close button (0), the up (3), back (2) and next (1)
@@ -471,10 +448,7 @@ impl Civilopedia {
 				(first.width, first.height)
 			};
 			Button::create_button(cx, control, None, button_id, x, y, w, h, Some(id), 0);
-			let images = &mut cx.ui.windows.part_mut::<Button>(control).images;
-			for k in 0..3 {
-				images[k] = Some(pictures[k]);
-			}
+			cx.ui.windows.part_mut::<Button>(control).images = pictures.map(Some);
 		};
 		let close_sprites = cx.ui.close_button_sprites;
 		let pedia = form(cx, id);
@@ -577,14 +551,10 @@ impl Civilopedia {
 		// one of '#', a list of the heap's copies.
 		let mut keys: Vec<Vec<u8>> = Vec::new();
 		if !reader.open(cx.es, Some(&texts_at), Some(STR_GAME_CONCEPTS_KEYS)) {
-			loop {
-				let line = read_line(reader);
-				let first = line.first().copied().unwrap_or(0);
-				if first == 0 || first == b'#' {
-					break;
-				}
-				keys.push(line);
-			}
+			keys.extend(
+				std::iter::repeat_with(|| read_line(reader))
+					.take_while(|line| !matches!(line.first(), None | Some(0 | b'#'))),
+			);
 		}
 		// Each kind's table of its records' entries, -1 for none.
 		let pedia = form_mut(cx, id);
@@ -660,7 +630,7 @@ impl Civilopedia {
 			if (entries.len() as i32) < count {
 				entries.push(e);
 			} else {
-				Entry::delete_entry(cx, e, 1);
+				Entry::destroy(cx, e);
 			}
 		};
 		// A section's head: its name's label, its number (Civilopedia's
@@ -774,11 +744,11 @@ impl Civilopedia {
 			let j = scenario::record(&cx.gs.scenario.worker_jobs, i);
 			let (name, key) = (j.name.view().to_vec(), j.civilopedia_entry.view().to_vec());
 			record(cx, &mut entries, name, &key, &|cx| {
-				crate::civilopedia::CivilopediaMadeEntry::worker_job(cx, i, 0)
+				crate::civilopedia::CivilopediaMadeEntry::worker_job(cx, i, false)
 			});
 		}
 		// And one more worker job's, the game's own: the colony's.
-		let colony = crate::civilopedia::CivilopediaMadeEntry::worker_job(cx, jobs.max(0), 1);
+		let colony = crate::civilopedia::CivilopediaMadeEntry::worker_job(cx, jobs.max(0), true);
 		add(cx, &mut entries, colony);
 		// The terrains, their names asked of the records, and those up to 17
 		// that the scenario has not, the game's own.
@@ -858,17 +828,18 @@ impl Civilopedia {
 				}
 				to.chars[0x3f] = 0;
 			};
-			if kind == CivilopediaEntry::GREAT_WONDER
-				|| kind == CivilopediaEntry::IMPROVEMENT
-				|| kind == CivilopediaEntry::SMALL_WONDER
-			{
+			if matches!(
+				kind,
+				CivilopediaEntry::GREAT_WONDER
+					| CivilopediaEntry::IMPROVEMENT
+					| CivilopediaEntry::SMALL_WONDER
+			) {
 				let e = form_mut(cx, id).entry_mut(i).entry_mut();
 				icon(&mut e.large_picture, None);
 				icon(&mut e.small_picture, None);
 				continue;
 			}
 			let key = form(cx, id).entry(i).entry().key.view().to_vec();
-			cx.es.temp_str.chars[0] = 0;
 			cx.es.temp_str.assign(b"ICON_");
 			cx.es.temp_str.append(&key);
 			let section = cx.es.temp_str.view().to_vec();
@@ -895,7 +866,7 @@ impl Civilopedia {
 					.as_mut()
 					.and_then(|places| places.get_mut(i as usize))
 				{
-					*slot = shared;
+					*slot = shared.unwrap_or(-1);
 				}
 			}
 		}
@@ -927,10 +898,9 @@ impl Civilopedia {
 	/// is no entry, past which the original reads.
 	pub fn entry_get_name(cx: &UiCx<'_>, id: WindowId, index: i32) -> Option<Vec<u8>> {
 		let pedia = form(cx, id);
-		if index < 0 || index >= pedia.count {
-			return None;
-		}
-		Some(pedia.entry(index).entry().get_name().to_vec())
+		(0..pedia.count)
+			.contains(&index)
+			.then(|| pedia.entry(index).entry().name.view().to_vec())
 	}
 
 	/// `entry(index)->name`: the entry's name, empty for a place that is no
@@ -986,9 +956,10 @@ mod tests {
 
 	#[test]
 	fn texts_compare_as_strcmp() {
-		assert_eq!(compare_text(b"abc", b"abc"), 0);
-		assert_eq!(compare_text(b"abc", b"abd"), -1);
-		assert_eq!(compare_text(b"ab", b"abc"), -1);
-		assert_eq!(compare_text(b"\x80", b"a"), 1);
+		assert_eq!(compare_text(b"abc", b"abc"), Ordering::Equal);
+		assert_eq!(compare_text(b"abc", b"abd"), Ordering::Less);
+		assert_eq!(compare_text(b"ab", b"abc"), Ordering::Less);
+		assert_eq!(compare_text(b"\x80", b"a"), Ordering::Greater);
+		assert_eq!(compare_text(b"ab\0c", b"ab"), Ordering::Equal);
 	}
 }

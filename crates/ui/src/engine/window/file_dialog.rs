@@ -18,35 +18,16 @@ use crate::engine::file_dialog::FileDialog;
 /// The filter's capacity.
 const FILTER_SIZE: usize = 0x104;
 
-/// The filter's string at `at`, and `at` moved past its NUL.
-fn next_string(filter: &[u8], at: &mut usize) -> Vec<u8> {
-	let mut text = Vec::new();
-	while *at < FILTER_SIZE {
-		let ch = filter[*at];
-		if ch == 0 {
-			break;
-		}
-		text.push(ch);
-		*at += 1;
-	}
-	*at += 1;
-	text
-}
-
-/// The filter's pairs, up to the empty string after them.
+/// The filter's pairs, up to the empty string after them; a pattern cut
+/// off by the filter's end is empty.
 fn filters(d: &FileDialog) -> Vec<Filter> {
+	let mut strings = d.filter.data().split(|&c| c == 0);
 	let mut out = Vec::new();
-	let filter = d.filter.data();
-	let mut at = 0;
-	while at < FILTER_SIZE {
-		let description = next_string(filter, &mut at);
-		if description.is_empty() {
-			break;
-		}
-		let patterns = next_string(filter, &mut at);
+	while let Some(description) = strings.next().filter(|s| !s.is_empty()) {
+		let patterns = strings.next().unwrap_or_default();
 		out.push(Filter {
-			description,
-			patterns,
+			description: description.to_vec(),
+			patterns: patterns.to_vec(),
 		});
 	}
 	out
@@ -108,20 +89,10 @@ fn set<const N: usize>(
 impl FileDialog {
 	/// The constructor: no file, title, filter, extension or folder.
 	pub fn new() -> Self {
-		let mut dialog = FileDialog {
+		FileDialog {
 			vtable: civ3_base::vtable!(FILE_DIALOG_VTABLE),
 			..FileDialog::default()
-		};
-		dialog.filter_end = 0;
-		let filter = dialog.filter.data_mut();
-		filter[1] = 0;
-		filter[0] = 0;
-		dialog.file.data_mut()[0] = 0;
-		dialog.title.data_mut()[0] = 0;
-		dialog.unknown_20c[0] = 0;
-		dialog.extension.data_mut()[0] = 0;
-		dialog.folder.data_mut()[0] = 0;
-		dialog
+		}
 	}
 
 	/// The dialog of a file to save to, which asks before it replaces one:
@@ -164,13 +135,11 @@ impl FileDialog {
 		for text in [description, patterns] {
 			let filter = self.filter.data_mut();
 			let end = self.filter_end as usize;
-			let length = cstr::view(&filter[end..]).len();
-			let mut at = end + length;
-			for &c in text.iter().chain(std::iter::once(&0)) {
-				if at < FILTER_SIZE {
-					filter[at] = c;
+			let start = end + cstr::view(&filter[end..]).len();
+			for (k, &c) in text.iter().chain(std::iter::once(&0)).enumerate() {
+				if let Some(slot) = filter.get_mut(start + k) {
+					*slot = c;
 				}
-				at += 1;
 			}
 			let length = if end < FILTER_SIZE {
 				cstr::view(&filter[end..]).len()

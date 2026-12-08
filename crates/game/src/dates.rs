@@ -1,7 +1,7 @@
 //! The game's dates as texts (`game`'s Date): a date reset to the time
 //! scale's start, the time units a turn has come to, and a date's text, the
 //! year with its era and the month or week, or with the Mayan calendar the
-//! preferences' FDT asks for, its long count and its tzolkin and haab dates.
+//! preferences' FDT asks for, its haab and tzolkin dates.
 
 use civ3_base::crt::{Arg, sprintf};
 use civ3_base::literals::{Text, source};
@@ -19,7 +19,6 @@ use crate::state::{Cx, GameState, labels};
 
 mod source_literals {
 	pub const STR_DATE: &[u8] = b"DATE";
-	pub const STR_DATE_LONG_COUNT: &[u8] = b"%d.%d.%d.%d.%d";
 	pub const STR_DATE_NUMBER_NAME: &[u8] = b"%d %s";
 	// The Mayan calendar's year.
 	pub const DAYS_PER_YEAR: f32 = 365.25;
@@ -82,9 +81,8 @@ const TZOLKIN_NUMBER_OFFSET: i32 = 4;
 const HAAB_MONTH_OFFSET: i32 = 18;
 const HAAB_DAY_OFFSET: i32 = 8;
 
-const NONE: u32 = 0xffff_ffff;
-// The time scale's parts.
-const PARTS: u32 = 7;
+/// A text parameter's gender or plural left as the label has it.
+const NONE: i32 = -1;
 // The labels (their offsets in the text labels' table): the eras' BC and AD
 // (by whether the year is not negative), the months' names, and the date's
 // texts of years, months and weeks.
@@ -93,46 +91,18 @@ const LABEL_MONTH: u32 = 0xbf8;
 const LABEL_YEARS: u32 = 0xc28;
 const LABEL_MONTHS: u32 = 0xc2c;
 const LABEL_WEEKS: u32 = 0xc30;
-// The Mayan calendar's day of 13 August 3114 BC, and its long count's parts
-// in days (a baktun, katun, tun and uinal).
+// The Mayan calendar's day of 13 August 3114 BC.
 const LONG_COUNT_START: i32 = 0x1159f6;
 const HAAB_START: i32 = 0x1159e2;
-const BAKTUN: i32 = 144000;
-const KATUN: i32 = 7200;
-const TUN: i32 = 360;
-const UINAL: i32 = 20;
 const HAAB_YEAR: i32 = 365;
 const TZOLKIN_NUMBERS: i32 = 13;
 const TZOLKIN_DAY_COUNT: i32 = 20;
 
 /// A year's days from the Mayan calendar's start: the year by the year's
-/// days (365.25), with `days` added, cut by ftol.
-fn days_of(year: i32, days: i32, day: i32) -> i32 {
-	ftol(
-		f64::from(year) * f64::from(source_literals::DAYS_PER_YEAR)
-			+ f64::from(days)
-			+ f64::from(day),
-	)
-}
-
-/// The long count of the year and of `days` more (date_long_count_text,
-/// which only the date's format reads, so its text is returned).
-fn long_count(year: i32, days: i32) -> FixedString<0x108> {
-	let total = f64::from(days) + f64::from(year) * f64::from(source_literals::DAYS_PER_YEAR);
-	let d = (ftol(total) as u32).wrapping_add(LONG_COUNT_START as u32) as i32;
-	let r1 = d % BAKTUN;
-	let r2 = r1 % KATUN;
-	let r3 = r2 % TUN;
-	formatted(
-		source_literals::STR_DATE_LONG_COUNT,
-		&[
-			Arg::from(d / BAKTUN),
-			Arg::from(r1 / KATUN),
-			Arg::from(r2 / TUN),
-			Arg::from(r3 / UINAL),
-			Arg::from(r3 % UINAL),
-		],
-	)
+/// days (365.25), cut by ftol. The original adds the days of the months
+/// before the date's, but its table of them leaves none.
+fn days_of(year: i32) -> i32 {
+	ftol(f64::from(year) * f64::from(source_literals::DAYS_PER_YEAR))
 }
 
 /// sprintf into a buffer of the original's.
@@ -221,13 +191,14 @@ impl Date {
 		// A record that the bytes the reader has cut short fails as past
 		// their end, where the original reads it past the file's view.
 		if record.len() < DataIOBase::HEADER as usize {
-			self.io.fail(1, 0);
+			self.io.fail(Error::PastEnd);
 			return 0;
 		}
 		let fourcc: u32 = load(record, 0);
 		if self.io.fourcc != fourcc {
 			civ3_core::process::debug_output(source::STR_FOURCC_MISMATCH);
-			self.io.fail(0, Error::OutOfSync as u32);
+			// As DataIO's read, which reports a system error here.
+			self.io.fail(Error::System);
 			return 0;
 		}
 		let size: i32 = load(record, 4);
@@ -258,13 +229,15 @@ impl Date {
 	/// turn past its parts; `self` is unread. The units per turn
 	/// immediately follow the turn counts in the setup (0x009c4114 and
 	/// 0x009c4130).
-	pub fn units_at_turn(&mut self, gs: &GameState, turn: u32) -> i32 {
+	pub fn units_at_turn(&mut self, gs: &GameState, mut turn: u32) -> i32 {
 		let setup = &gs.scenario.game_setup;
-		let mut turn = turn;
 		let mut units: u32 = 0;
-		for k in 0..PARTS as usize {
-			let n = setup.turns_per_timescale_part[k] as u32;
-			let per_turn = setup.time_units_per_turn[k] as u32;
+		for (&n, &per_turn) in setup
+			.turns_per_timescale_part
+			.iter()
+			.zip(&setup.time_units_per_turn)
+		{
+			let (n, per_turn) = (n as u32, per_turn as u32);
 			if turn < n {
 				return (per_turn * turn + units) as i32;
 			}
@@ -280,10 +253,11 @@ impl Date {
 	pub fn set_turn_weeks(&mut self, gs: &GameState, turn: u32) -> u32 {
 		let setup = &gs.scenario.game_setup;
 		let (start_week, start_year) = (setup.start_week, setup.start_year);
-		let weeks = ((self.units_at_turn(gs, turn) as u32)
-			.wrapping_add(start_week as u32)
-			.wrapping_sub(1)) as i32;
-		self.year = (start_year as u32).wrapping_add((weeks / 52) as u32) as i32;
+		let weeks = self
+			.units_at_turn(gs, turn)
+			.wrapping_add(start_week)
+			.wrapping_sub(1);
+		self.year = start_year.wrapping_add(weeks / 52);
 		self.week = weeks % 52;
 		(weeks % 52 + 1) as u32
 	}
@@ -293,85 +267,51 @@ impl Date {
 /// as 1) and era as text parameters, then by its unit the years', the
 /// months' (with the month's name) or the weeks' (the week) text into the
 /// date's own text. With the Mayan calendar (its FDT 1 to 4) a date of
-/// years or months is its long count instead, made with the tzolkin and
-/// haab dates (which the original makes for any FDT but none, and keeps
-/// the last). A label that the labels' table does not hold (check_ptr's
+/// years or months is its haab and tzolkin dates instead (which the
+/// original makes for any FDT but none). A label that the labels' table does not hold (check_ptr's
 /// null) leaves the text parameter, or the date's text, as it was, as the
 /// calls given null return 3.
 pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
 	let label = |cx: &Cx<'_>, offset: u32| labels::get(cx.gs, cx.es, offset).map(<[u8]>::to_vec);
-	let year_or_1 = |d: &Date| if d.year == 0 { 1 } else { d.year };
-	let year = year_or_1(d);
-	let magnitude = if year < 0 {
-		0u32.wrapping_sub(year as u32)
-	} else {
-		year as u32
-	};
-	civ3_engine::graphics::snippets::text_param_int(cx.es, 0, magnitude as i32);
-	if let Some(era) = label(cx, LABEL_BC + if year_or_1(d) >= 0 { 4 } else { 0 }) {
-		civ3_engine::graphics::snippets::text_param_string(
-			cx.es,
-			0,
-			&era,
-			NONE as i32,
-			NONE as i32,
-		);
+	let year = if d.year == 0 { 1 } else { d.year };
+	civ3_engine::graphics::snippets::text_param_int(cx.es, 0, year.wrapping_abs());
+	if let Some(era) = label(cx, LABEL_BC + if year >= 0 { 4 } else { 0 }) {
+		civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &era, NONE, NONE);
 	}
 	let calendar = cx.gs.date_calendar;
 	let mayan = calendar != 0;
-	// Zeroed, so a date with no unit appends an empty string rather than
-	// unset stack bytes.
+	// The haab and tzolkin dates in the original's buffer, empty for a date
+	// of another unit. The original formats the long count into the buffer
+	// first, which they overwrite.
 	let mut mayan_text = [0u8; 0x100];
-	let copy_text = |to: &mut [u8; 0x100], from: &[u8]| {
-		let n = from.len().min(to.len() - 1);
-		to[..n].copy_from_slice(&from[..n]);
-		to[n] = 0;
-	};
-	let mayan_date = |month: i32, mayan_text: &mut [u8; 0x100]| {
-		let days = date_month_days(month);
-		copy_text(mayan_text, long_count(year_or_1(d), days).view());
-		let tzolkin = date_tzolkin(0, month, year);
-		let haab = date_haab(0, month, year);
+	if mayan && matches!(d.unit, Date::YEARS | Date::MONTHS) {
 		let both: FixedString<0x108> = formatted(
 			source::STR_TWO_TEXTS,
-			&[Arg::from(haab.view()), Arg::from(tzolkin.view())],
+			&[
+				Arg::from(date_haab(year).view()),
+				Arg::from(date_tzolkin(year).view()),
+			],
 		);
-		copy_text(mayan_text, both.view());
-	};
-	let mut text = 0;
-	match d.unit {
-		Date::YEARS => {
-			if mayan {
-				mayan_date(0, &mut mayan_text);
-			}
-			text = LABEL_YEARS;
-		}
+		let n = both.view().len().min(mayan_text.len() - 1);
+		mayan_text[..n].copy_from_slice(&both.view()[..n]);
+	}
+	let text = match d.unit {
+		Date::YEARS => Some(LABEL_YEARS),
 		Date::MONTHS => {
-			if mayan {
-				mayan_date(d.month + 1, &mut mayan_text);
-			}
 			if let Some(month) = label(cx, LABEL_MONTH + 4 * d.month as u32) {
-				civ3_engine::graphics::snippets::text_param_string(
-					cx.es,
-					1,
-					&month,
-					NONE as i32,
-					NONE as i32,
-				);
+				civ3_engine::graphics::snippets::text_param_string(cx.es, 1, &month, NONE, NONE);
 			}
-			text = LABEL_MONTHS;
+			Some(LABEL_MONTHS)
 		}
 		Date::WEEKS => {
 			civ3_engine::graphics::snippets::text_param_int(cx.es, 1, d.week + 1);
-			text = LABEL_WEEKS;
+			Some(LABEL_WEEKS)
 		}
-		_ => {}
-	}
-	if text != 0 {
-		if let Some(input) = label(cx, text) {
-			cx.ui
-				.process_text_snippet(cx.gs, cx.es, &input, d.text.data_mut());
-		}
+		_ => None,
+	};
+	if let Some(input) = text.and_then(|text| label(cx, text)) {
+		cx.ui
+			.process_text_snippet(cx.gs, cx.es, &input, d.text.data_mut());
 	}
 	let from_mayan = mayan && d.unit != Date::WEEKS && (1..=4).contains(&calendar);
 	if from_mayan {
@@ -384,34 +324,21 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) -> u32 {
 }
 
 /// The game's date appended to the engine's temporary string.
-pub fn date_append_text(cx: &mut Cx<'_>) -> u32 {
+pub fn date_append_text(cx: &mut Cx<'_>) {
 	let mut out = *cx.es.temp_str;
-	let r = date_format_current(cx, out.data_mut());
+	date_format_current(cx, out.data_mut());
 	*cx.es.temp_str = out;
-	r
 }
 
-/// A month's days before it, as the original's switch over the months
-/// leaves them: none, whatever the month.
-pub fn date_month_days(month: i32) -> i32 {
-	let _ = month;
-	0
-}
-
-/// The haab date of a year's day (`day` plus the year's days before its
-/// month `month`, none): its day of the month and the month's name, its
-/// text (date_haab_text, which only the date's format reads).
-pub fn date_haab(day: i32, month: i32, year: i32) -> FixedString<0x104> {
-	let days = if (month as u32).wrapping_sub(1) <= 10 {
-		date_month_days(month - 1)
-	} else {
-		0
-	};
-	let v = days_of(year, days, day);
-	let r = ((HAAB_DAY_OFFSET as u32)
-		.wrapping_add(v as u32)
-		.wrapping_add((HAAB_MONTH_OFFSET as u32).wrapping_mul(20))
-		.wrapping_add(HAAB_START as u32) as i32)
+/// The haab date of the year's first day: its day of the month and the
+/// month's name, its text (date_haab_text, which only the date's format
+/// reads).
+pub fn date_haab(year: i32) -> FixedString<0x104> {
+	let v = days_of(year);
+	let r = HAAB_DAY_OFFSET
+		.wrapping_add(v)
+		.wrapping_add(HAAB_MONTH_OFFSET.wrapping_mul(20))
+		.wrapping_add(HAAB_START)
 		% HAAB_YEAR;
 	let m = clamp_int(r / 20 + 1, 1, 19);
 	formatted(
@@ -423,24 +350,14 @@ pub fn date_haab(day: i32, month: i32, year: i32) -> FixedString<0x104> {
 	)
 }
 
-/// The tzolkin date: its number of 13 and its day's name of 20, its text
-/// (date_tzolkin_text, which only the date's format reads).
-pub fn date_tzolkin(day: i32, month: i32, year: i32) -> FixedString<0x108> {
-	let days = if (month as u32).wrapping_sub(1) <= 10 {
-		date_month_days(month - 1)
-	} else {
-		0
-	};
-	let v = days_of(year, days, day);
-	let d = (v as u32).wrapping_add(LONG_COUNT_START as u32);
-	let number = ((TZOLKIN_NUMBER_OFFSET as u32)
-		.wrapping_add(d)
-		.wrapping_sub(1) as i32)
-		% TZOLKIN_NUMBERS
-		+ 1;
+/// The tzolkin date of the year's first day: its number of 13 and its
+/// day's name of 20, its text (date_tzolkin_text, which only the date's
+/// format reads).
+pub fn date_tzolkin(year: i32) -> FixedString<0x108> {
+	let d = days_of(year).wrapping_add(LONG_COUNT_START);
+	let number = TZOLKIN_NUMBER_OFFSET.wrapping_add(d).wrapping_sub(1) % TZOLKIN_NUMBERS + 1;
 	let name = clamp_int(
-		((TZOLKIN_DAY_OFFSET as u32).wrapping_add(d).wrapping_sub(1) as i32) % TZOLKIN_DAY_COUNT
-			+ 1,
+		TZOLKIN_DAY_OFFSET.wrapping_add(d).wrapping_sub(1) % TZOLKIN_DAY_COUNT + 1,
 		1,
 		20,
 	);
@@ -462,14 +379,15 @@ pub fn current_date(gs: &GameState) -> Date {
 	let (month, year) = (setup.start_month, setup.start_year);
 	match d.unit {
 		Date::YEARS => {
-			d.year = (d.units_at_turn(gs, turn as u32) as u32).wrapping_add(year as u32) as i32;
+			d.year = d.units_at_turn(gs, turn as u32).wrapping_add(year);
 		}
 		Date::MONTHS => {
-			let i = (d.units_at_turn(gs, turn as u32) as u32)
-				.wrapping_add(month as u32)
-				.wrapping_sub(1) as i32;
+			let i = d
+				.units_at_turn(gs, turn as u32)
+				.wrapping_add(month)
+				.wrapping_sub(1);
 			d.month = i % 12;
-			d.year = ((i / 12) as u32).wrapping_add(year as u32) as i32;
+			d.year = (i / 12).wrapping_add(year);
 		}
 		Date::WEEKS => {
 			d.set_turn_weeks(gs, turn as u32);
@@ -481,8 +399,7 @@ pub fn current_date(gs: &GameState) -> Date {
 
 /// The text of the game's date into `out` (format_current(out)): the
 /// current date, formatted.
-pub fn date_format_current(cx: &mut Cx<'_>, out: &mut [u8]) -> u32 {
+pub fn date_format_current(cx: &mut Cx<'_>, out: &mut [u8]) {
 	let mut d = current_date(cx.gs);
 	date_format(cx, out, &mut d);
-	0
 }

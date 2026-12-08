@@ -61,7 +61,7 @@ const AT_PEACE: u32 = 0x80000000;
 
 impl Palace {
 	/// 0x0057d6c0
-	pub fn stage(&mut self) -> i32 {
+	pub fn stage(&self) -> i32 {
 		let built = self.built;
 		// Places 1 to 16; the original tests them one by one from 16 down.
 		const ALL: u32 = 0x1fffe;
@@ -72,9 +72,7 @@ impl Palace {
 		if built & SOME != 0 {
 			return 2;
 		}
-		// The original adds them as the machine's integers wrap.
-		let earned = (self.levels_to_build as u32).wrapping_add(self.levels_built as u32) as i32;
-		if earned > 0 { 1 } else { 0 }
+		i32::from(self.levels_to_build + self.levels_built > 0)
 	}
 
 	/// 0x0057ccd0: a level earned for achievement `a` (a bit), once, and
@@ -114,11 +112,8 @@ impl Palace {
 
 		let (mut cities, mut great, mut level_2, mut level_3, mut level_4) = (0, 0, 0, 0, 0);
 		let mut all_celebrate = true;
-		let mut id = 0;
-		while id <= gs.city_list.last {
-			let city = gs.city_list.object(id);
-			id += 1;
-			let Some(city) = city else {
+		for id in 0..=gs.city_list.last {
+			let Some(city) = gs.city_list.object(id) else {
 				continue;
 			};
 			if i32::from(gs.cities[city].owner) != player {
@@ -137,12 +132,10 @@ impl Palace {
 			if capital_of(gs) {
 				let (mut luxuries, mut has_luxuries) = (true, true);
 				let (mut strategics, mut has_strategics) = (true, true);
-				let mut g = 0;
-				while g < gs.scenario.resource_count {
+				for g in 0..gs.scenario.resource_count {
 					let good = scenario::resource(gs, g);
 					let luxury = good.is_luxury();
 					if !luxury && !good.is_strategic() {
-						g += 1;
 						continue;
 					}
 					if !Player::imports_resource(gs, player, g) {
@@ -159,7 +152,6 @@ impl Palace {
 							has_strategics = false;
 						}
 					}
-					g += 1;
 				}
 				if luxuries {
 					earn(gs, CAPITAL_LUXURIES);
@@ -271,48 +263,36 @@ impl Palace {
 			}
 		}
 
-		let mut g = 0;
-		while g < gs.scenario.resource_count {
-			if !scenario::resource(gs, g).is_tradable() {
-				g += 1;
+		for g in 0..gs.scenario.resource_count {
+			if !scenario::resource(gs, g).is_tradable()
+				|| Player::count_resource_spare(gs, player, g) != 0
+			{
 				continue;
 			}
-			let mut slot = 0;
-			if Player::count_resource_spare(gs, player, g) != 0 {
-				g += 1;
-				continue;
-			}
-			if Player::imports_resource(gs, player, g) {
-				slot = 1;
-			}
+			let mut held = i32::from(Player::imports_resource(gs, player, g));
 			let p = &gs.players[player as usize];
-			slot = (slot as u32)
-				.wrapping_add(u32::from(array_at(&p.spare_resources, g).unwrap_or(0)))
-				as i32;
+			held += i32::from(array_at(p.spare_resources.as_deref(), g).unwrap_or(0));
 			if Player::count_resource_offers(gs, player, g) != 0 {
 				for q in 0..Player::COUNT as i32 {
 					if !game::player_in_game(gs, player_id(gs, q)) {
 						continue;
 					}
-					let at = ((g * 32 + q) as u32).wrapping_mul(3) as i32;
+					let at = (g * 32 + q) * 3;
 					let p = &gs.players[player as usize];
-					if array_at(&p.unknown_1614, at).unwrap_or(0) != 0 {
-						slot += 1;
+					if array_at(p.unknown_1614.as_deref(), at).unwrap_or(0) != 0 {
+						held += 1;
 					}
 				}
 			}
-			let held = slot;
 			if held != 0 && held == gs.scenario.map.resource_count(g) {
 				earn(gs, RESOURCE_CORNERED);
 			}
-			g += 1;
 		}
 	}
 
 	/// (0x0057cd10) All the levels earned taken as offered.
 	pub fn upgrade(&mut self) {
-		self.levels_offered =
-			(self.levels_to_build as u32).wrapping_add(self.levels_built as u32) as i32;
+		self.levels_offered = self.levels_to_build + self.levels_built;
 	}
 
 	/// (0x0057cd30) Whether a level earned is still to be offered: fewer
@@ -320,9 +300,7 @@ impl Palace {
 	/// least 17).
 	pub fn can_upgrade(cx: &mut Cx<'_>, palace: i32) -> bool {
 		let pal = &cx.gs.palaces[palace as usize];
-		// The original adds them as the machine's integers wrap.
-		let earned = (pal.levels_to_build as u32).wrapping_add(pal.levels_built as u32) as i32;
-		if pal.levels_offered >= earned {
+		if pal.levels_offered >= pal.levels_to_build + pal.levels_built {
 			return false;
 		}
 		// The view's places, the most parts of a style its last load read,
@@ -330,10 +308,7 @@ impl Palace {
 		// 0x0057b524), and the game's Text\PalaceView.txt has 17 of each
 		// style.
 		const LEAST_PLACES: i32 = 0x11;
-		let mut places = cx.ui.palace_view_parts();
-		if places <= LEAST_PLACES {
-			places = LEAST_PLACES;
-		}
+		let places = cx.ui.palace_view_parts().max(LEAST_PLACES);
 		cx.gs.palaces[palace as usize].levels_offered < places
 	}
 
@@ -341,9 +316,7 @@ impl Palace {
 	/// and no levels; the levels offered are left.
 	pub fn reset(&mut self) {
 		self.achievements = 0;
-		for k in 0..Palace::COUNT as usize {
-			self.parts[k] = -1;
-		}
+		self.parts.fill(-1);
 		self.levels_built = 0;
 		self.levels_to_build = 0;
 		self.built = 0;

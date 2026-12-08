@@ -1128,11 +1128,8 @@ impl TechTree {
 		}
 	}
 
-	/// The advisor it is: the science advisor's (5).
-	pub fn advisor_index(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		let _ = (cx, id);
-		5
-	}
+	/// The advisor it is: the science advisor's.
+	pub const ADVISOR_INDEX: i32 = 5;
 
 	/// (0x005a71a0) Its rows for the era shown: each tech's row cleared, on
 	/// the chart where it is of the era and the player may reach it; then

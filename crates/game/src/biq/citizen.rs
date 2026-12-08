@@ -42,24 +42,14 @@ impl Citizen {
 
 	/// Not the default, no names, no tech, no effects.
 	pub fn new() -> Self {
-		let mut z = Self::default();
-		z.unread = 0;
-		z.is_default = 0;
-		z.name.assign_padded(b"");
-		z.civilopedia.assign_padded(b"");
-		z.plural.assign_padded(b"");
-		z.luxury = 0;
-		z.research = 0;
-		z.tax = 0;
-		z.required_tech = -1;
-		z.corruption = 0;
-		z.construction = 0;
-		z
+		Self {
+			required_tech: -1,
+			..Self::default()
+		}
 	}
 
-	/// read(file): the record, and the rest skipped. Returns fseek's
-	/// result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// read(file): the record, and the rest skipped.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.is_default);
@@ -70,23 +60,22 @@ impl Citizen {
 		r.span(&mut *self, original_offset!(Citizen, "luxury"), 0xc);
 		let _ = r.field_of(&mut self.corruption) && r.field_of(&mut self.construction);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order, the rates as one as it reads them. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let z = &*self;
+	/// order, the rates as one as it reads them.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&z.is_default);
-		w.one_field(&z.name);
-		w.one_field(&z.civilopedia);
-		w.one_field(&z.plural);
-		w.one_field(&z.required_tech);
-		w.span(z, original_offset!(Citizen, "luxury"), 0xc);
-		w.one_field(&z.corruption);
-		w.one_field(&z.construction);
-		w.finish()
+		w.one_field(&self.is_default);
+		w.one_field(&self.name);
+		w.one_field(&self.civilopedia);
+		w.one_field(&self.plural);
+		w.one_field(&self.required_tech);
+		w.span(self, original_offset!(Citizen, "luxury"), 0xc);
+		w.one_field(&self.corruption);
+		w.one_field(&self.construction);
+		w.finish();
 	}
 }
 

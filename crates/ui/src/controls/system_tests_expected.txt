@@ -8,7 +8,7 @@ button painted: 80x24x16 a310a73a389b119e
 button hovered: id 7 text &Fire tip Shoot hovered 1 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 a310a73a389b119e
 button pressed: id 7 text &Fire tip Shoot hovered 1 pressed 1 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 72da51f227867c9e
 button released: id 7 text &Fire tip Shoot hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 a310a73a389b119e
-button restyled 0 0: id 7 text Hold &Fire tip Shoot hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 4f427add521d0ae6
+button restyled: id 7 text Hold &Fire tip Shoot hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 4f427add521d0ae6
 parent: 400x300x8 c9b44f1429493525
 toggle 0: rect 0 0 0 0 area 100 20 180 44 flags 0x1008220 style 0x5 / id 8 text Toggle tip <null> hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852
 toggle 0: id 8 text Toggle tip <null> hovered 0 pressed 0 group 0 quiet 0 574 0 578 0 5ec 2 5f0 2 settings -2147460394 -2147455439 -2147455439 2 -2147483648 -2147453852 80x24x16 9ef1a7d243ecb34a
@@ -51,12 +51,12 @@ end 1: text The quick brown fox jumps over the lazy dog and keeps on running far
 shift+up 1: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 63 selection 73 first 5 changed 0 length 200 modifiers 1 flags 1 120x64x16 02b383ff87feeb0c
 pressed: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 61 selection 61 first 5 changed 0 length 200 modifiers 1 flags 1
 chosen: text The quick brown fox jumps over the lazy dog and keeps on running far away caret 73 selection 61 first 5 changed 0 length 200 modifiers 1 flags 1 120x64x16 dd4870e3353d92a0
-check box [0, 0, 0] 0: rect 0 0 0 0 area 20 100 140 160 flags 0x1100120 style 0x5 / marks [1, 0, 4] by id 0 any true selected 0x5 hovered -1 cursor 0 120x60x16 c64484fd83258f3a
-press 0: marks [0, 0, 4] by id 0 any true selected 0x4 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
-key 0x28 1: marks [0, 0, 4] by id 0 any true selected 0x4 hovered -1 cursor 1 120x60x16 fee55e6ecda0edc6
-key 0x20 1: marks [0, 2, 4] by id 2 any true selected 0x6 hovered -1 cursor 1 120x60x16 fee55e6ecda0edc6
-key 0x26 1: marks [0, 2, 4] by id 2 any true selected 0x6 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
-key 0xd 0: marks [0, 2, 4] by id 2 any true selected 0x6 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
-by id: marks [0, 2, 0] by id 2 any true selected 0x2 hovered -1 cursor 0
-set: marks [1, 0, 4] by id 0 any true selected 0x5 hovered -1 cursor 0 120x60x16 c64484fd83258f3a
+check box [0, 0, 0] 0: rect 0 0 0 0 area 20 100 140 160 flags 0x1100120 style 0x5 / marks [true, false, true] by id false any true selected 0x5 hovered -1 cursor 0 120x60x16 c64484fd83258f3a
+press 0: marks [false, false, true] by id false any true selected 0x4 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
+key 0x28 1: marks [false, false, true] by id false any true selected 0x4 hovered -1 cursor 1 120x60x16 fee55e6ecda0edc6
+key 0x20 1: marks [false, true, true] by id true any true selected 0x6 hovered -1 cursor 1 120x60x16 fee55e6ecda0edc6
+key 0x26 1: marks [false, true, true] by id true any true selected 0x6 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
+key 0xd 0: marks [false, true, true] by id true any true selected 0x6 hovered -1 cursor 0 120x60x16 fee55e6ecda0edc6
+by id: marks [false, true, false] by id true any true selected 0x2 hovered -1 cursor 0
+set: marks [true, false, true] by id false any true selected 0x5 hovered -1 cursor 0 120x60x16 c64484fd83258f3a
 parent: 400x300x8 c9b44f1429493525

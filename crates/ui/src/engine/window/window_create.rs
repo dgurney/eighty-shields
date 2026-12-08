@@ -40,13 +40,6 @@ fn make_scroll_bar(cx: &mut UiCx<'_>) -> WindowId {
 	id
 }
 
-fn put(rect: &mut UiRect, l: i32, t: i32, r: i32, b: i32) {
-	rect.left = l;
-	rect.top = t;
-	rect.right = r;
-	rect.bottom = b;
-}
-
 /// The window's outer rectangle (`left`..`bottom`).
 fn outer(w: &Window) -> UiRect {
 	UiRect {
@@ -99,17 +92,16 @@ impl Window {
 	pub fn create_base(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		x: i32,
-		y: i32,
+		mut x: i32,
+		mut y: i32,
 		width: i32,
 		height: i32,
 		title: Option<&[u8]>,
-		flags: u32,
+		mut flags: u32,
 		parent: Option<WindowId>,
 		refreshed: Option<WindowId>,
 		frame: Option<&WindowFrameMetrics>,
 	) -> u32 {
-		let (mut x, mut y, mut flags, mut parent) = (x, y, flags, parent);
 		Window::reset_window(cx, id);
 		let w = cx.ui.windows.window_mut(id);
 		if let Some(frame) = frame {
@@ -157,9 +149,7 @@ impl Window {
 				(None, None) => (y as u32 - height as u32) as i32,
 			};
 		}
-		if parent.is_none() {
-			parent = cx.ui.window_host;
-		}
+		let parent = parent.or(cx.ui.window_host);
 		let w = cx.ui.windows.window_mut(id);
 		w.flags = flags;
 		w.parent = parent;
@@ -196,21 +186,20 @@ impl Window {
 		}
 		let right = (x as u32 + width as u32) as i32;
 		let bottom = (y as u32 + height as u32) as i32;
-		let framed = w.style & Window::CHILD != 0;
-		if w.flags & 0x800 == 0 && framed {
-			let mut r = UiRect::default();
-			put(&mut r, x, y, right, bottom);
+		let r = UiRect {
+			left: x,
+			top: y,
+			right,
+			bottom,
+		};
+		set_area(w, r);
+		if w.style & Window::CHILD != 0 {
 			set_outer(w, r);
-			set_area(w, r);
-			let mut a = area(cx.ui.windows.window(id));
-			Window::inner_rect(cx, id, &mut a);
-			set_area(cx.ui.windows.window_mut(id), a);
-		} else {
-			let mut r = UiRect::default();
-			put(&mut r, x, y, right, bottom);
-			set_area(w, r);
-			if framed {
-				set_outer(w, r);
+			if w.flags & 0x800 == 0 {
+				let mut a = area(cx.ui.windows.window(id));
+				Window::inner_rect(cx, id, &mut a);
+				set_area(cx.ui.windows.window_mut(id), a);
+			} else {
 				let mut o = outer(cx.ui.windows.window(id));
 				Window::outer_rect(cx, id, &mut o);
 				set_outer(cx.ui.windows.window_mut(id), o);
@@ -320,8 +309,8 @@ impl Form {
 			const FROM: [usize; 11] = [0, 1, 2, 3, 6, 7, 5, 4, 9, 8, 10];
 			let defaults = cx.ui.window_frame_defaults;
 			let form = cx.ui.windows.part_mut::<Form>(id);
-			for i in 0..11 {
-				form.frame_sprites[i] = defaults[FROM[i]];
+			for (sprite, &from) in form.frame_sprites.iter_mut().zip(&FROM) {
+				*sprite = defaults[from];
 			}
 		}
 		if flags & 0x40000000 != 0 {

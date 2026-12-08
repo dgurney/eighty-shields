@@ -149,9 +149,7 @@ impl Advisor {
 			return;
 		}
 		advisor.mouse_away = 0;
-		if feedback_on(cx.es) != 0 {
-			feedback_play(source_literals::STR_MOUSEOVERLEFT.get());
-		}
+		feedback_play(source_literals::STR_MOUSEOVERLEFT.get());
 	}
 
 	/// `void paint()`, slot 0x58: the word box, the advisor's word in its
@@ -230,8 +228,8 @@ impl Advisor {
 
 	/// The word box's poll (the network's first): the word faded in steps
 	/// of 50 milliseconds, and when it is whole the advisor's next word said
-	/// with its sound; a word left five seconds starts fading. 1.
-	pub fn poll_words(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	/// with its sound; a word left five seconds starts fading.
+	pub fn poll_words(cx: &mut UiCx<'_>, id: WindowId) {
 		crate::net::poll::poll(cx);
 		let (faded_at, fading) = {
 			let advisor = cx.ui.windows.part::<Advisor>(id);
@@ -240,7 +238,7 @@ impl Advisor {
 		if now().wrapping_sub(faded_at) > 0x32 && fading != 0 {
 			let advisor = cx.ui.windows.part_mut::<Advisor>(id);
 			let fade = advisor.fade + 0x33;
-			advisor.fade = if fade > 0xff { 0xff } else { fade };
+			advisor.fade = fade.min(0xff);
 			if fade >= 0xff {
 				advisor.fading = 0;
 				advisor.fade = 0;
@@ -262,11 +260,12 @@ impl Advisor {
 			advisor.fading = 1;
 			advisor.faded_at = faded_at;
 		}
-		1
 	}
 
+	/// The word box's poll as a slot's result: 1.
 	pub fn poll_jump(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		Advisor::poll_words(cx, id)
+		Advisor::poll_words(cx, id);
+		1
 	}
 
 	/// `uint8_t show_self()`: where it is an advisor, its sound and its
@@ -321,10 +320,6 @@ fn style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
 fn append_to_temp(cx: &mut UiCx<'_>, text: Option<&[u8]>) {
 	cx.es.temp_str.data_mut()[0] = 0;
 	cx.es.temp_str.assign(text.unwrap_or_default());
-}
-
-pub fn advisor_may_close(cx: &mut UiCx<'_>, window: WindowId) -> bool {
-	true
 }
 
 pub fn slot_answers_yes(cx: &mut UiCx<'_>, window: WindowId) -> bool {

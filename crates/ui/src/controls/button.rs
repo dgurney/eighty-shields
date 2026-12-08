@@ -19,12 +19,10 @@ fn set_text_styles(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.button_shadow_dy,
 	);
 	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	for k in 0..3 {
-		surface.text_colors[k] = colors[k];
-		surface.shadow_colors[k] = shadows[k];
-		surface.shadow_dx[k] = dx[k];
-		surface.shadow_dy[k] = dy[k];
-	}
+	surface.text_colors[..3].copy_from_slice(&colors);
+	surface.shadow_colors[..3].copy_from_slice(&shadows);
+	surface.shadow_dx[..3].copy_from_slice(&dx);
+	surface.shadow_dy[..3].copy_from_slice(&dy);
 }
 
 impl Button {
@@ -49,14 +47,10 @@ impl Button {
 		button.unknown_664 = None;
 		button.unknown_634 = -1;
 		button.sound = Some(STR_MOUSEOVERLEFT);
-		for k in 0..3 {
-			button.state_fills[k] = fills[k];
-			button.unknown_63c[k] = -1;
-			for kind in 0..9 {
-				button.piece_sprites[kind][k] = pieces[kind][k];
-			}
-			button.images[k] = None;
-		}
+		button.state_fills = fills;
+		button.unknown_63c = [-1; 3];
+		button.piece_sprites = pieces;
+		button.images = [None; 3];
 	}
 
 	/// The button made in `parent` with its text (copied), its id and its

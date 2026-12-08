@@ -19,7 +19,7 @@ use crate::labels;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::player_names::custom_text;
 use crate::player::player_names::leader_title;
-use crate::player::player_queries::knows;
+use crate::player::player_queries::{cities_of, knows};
 use crate::player::{CustomText, Player};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_city, player, scenario};
@@ -65,19 +65,12 @@ fn cost_factor(gs: &GameState, player: i32, full: bool) -> i32 {
 	if gs.game.flags & ACCELERATED != 0 {
 		f /= 2;
 	}
-	if f < 1 {
-		1
-	} else if f > MOST_FACTOR {
-		MOST_FACTOR
-	} else {
-		f
-	}
+	f.clamp(1, MOST_FACTOR)
 }
 
-/// A player's science of a turn: its cities' specialists' (called as the
-/// original calls it) and their science, a quarter more in a scientific
-/// age, truncated.
-fn science(gs: &mut GameState, player: i32, ask_age: bool) -> i32 {
+/// A player's science of a turn: its cities' specialists' and their
+/// science, a quarter more in a scientific age, truncated.
+fn science(gs: &mut GameState, player: i32) -> i32 {
 	let id = id_of(gs, player);
 	let mut sum = 0;
 	let mut i = 0;
@@ -90,13 +83,7 @@ fn science(gs: &mut GameState, player: i32, ask_age: bool) -> i32 {
 		i += 1;
 	}
 	sum += Player::cities_science(gs, player);
-	let age = if ask_age {
-		Player::in_science_age(gs, player)
-	} else {
-		let p = &gs.players[player as usize];
-		p.age_flags & 1 != 0 && gs.game.turn <= p.science_age_end
-	};
-	if age {
+	if Player::in_science_age(gs, player) {
 		sum = ftol(f64::from(sum) * f64::from(FLOAT_1_25));
 	}
 	sum
@@ -166,16 +153,14 @@ fn researchable(gs: &GameState, player: i32, t: i32) -> bool {
 	if Player::has_tech(gs, player, t) || t >= gs.scenario.tech_count {
 		return false;
 	}
-	let era = scenario::tech(gs, t).era;
-	if era > gs.players[player as usize].era || era == -1 {
+	let record = scenario::tech(gs, t);
+	if record.era > gs.players[player as usize].era || record.era == -1 {
 		return false;
 	}
-	for k in 0..4 {
-		if !Player::has_tech(gs, player, scenario::tech(gs, t).prerequisites[k]) {
-			return false;
-		}
-	}
-	true
+	record
+		.prerequisites
+		.iter()
+		.all(|&pre| Player::has_tech(gs, player, pre))
 }
 
 /// The goals that it can no longer research, dropped from the front.
@@ -202,23 +187,14 @@ fn turns_label(gs: &GameState, es: &EngineState, turns: i32) -> Vec<u8> {
 impl Player {
 	/// Its cities' science yields. The original leaves the player in ecx,
 	/// which a caller reads.
-	pub fn cities_science(gs: &mut GameState, player: i32) -> i32 {
-		let id = id_of(gs, player);
-		let mut sum = 0;
-		let mut i = 0;
-		while i <= gs.city_list.last {
-			if let Some(city) = find_city(gs, i)
-				&& i32::from(gs.cities[city].owner) == id
-			{
-				sum += gs.cities[city].yields[City::SCIENCE as usize];
-			}
-			i += 1;
-		}
-		sum
+	pub fn cities_science(gs: &GameState, player: i32) -> i32 {
+		cities_of(gs, id_of(gs, player))
+			.map(|city| gs.cities[city].yields[City::SCIENCE as usize])
+			.sum()
 	}
 
 	/// Whether its scientific age lasts.
-	pub fn in_science_age(gs: &mut GameState, player: i32) -> bool {
+	pub fn in_science_age(gs: &GameState, player: i32) -> bool {
 		let p = &gs.players[player as usize];
 		p.age_flags & 1 != 0 && gs.game.turn <= p.science_age_end
 	}
@@ -228,34 +204,30 @@ impl Player {
 	/// the game it has contact with that do not know it ((7n - 7) / 4 of n
 	/// players). Then the world size's tech rate over ten times the
 	/// difficulty's factor (at most 10), at least 1.
-	pub fn tech_cost(gs: &mut GameState, player: i32, tech: i32, full: bool) -> i32 {
-		let t = tech;
+	pub fn tech_cost(gs: &GameState, player: i32, tech: i32, full: bool) -> i32 {
 		let count = gs.scenario.tech_count;
-		let base = if t == count {
+		let base = if tech == count {
 			gs.scenario.rules.future_tech_cost * cost_factor(gs, player, full)
 		} else {
-			let raw = scenario::tech(gs, t).cost * cost_factor(gs, player, full);
-			let mut knowers = 0;
-			for q in 1..Player::COUNT as usize {
-				let b = bit(gs.players[q].id);
-				if gs.game.player_bits & b != 0
-					&& gs.players[player as usize].contact[q] & Player::HAS_CONTACT != 0
-					&& (t == -1 || (t != count && knows(gs, b, t)))
-				{
-					knowers += 1;
-				}
-			}
+			let raw = scenario::tech(gs, tech).cost * cost_factor(gs, player, full);
+			let contact = &gs.players[player as usize].contact;
+			let knowers = (1..Player::COUNT as usize)
+				.filter(|&q| {
+					let b = bit(gs.players[q].id);
+					gs.game.player_bits & b != 0
+						&& contact[q] & Player::HAS_CONTACT != 0
+						&& (tech == -1 || (tech != count && knows(gs, b, tech)))
+				})
+				.count() as i32;
 			let share = (gs.game.player_bits.count_ones() as i32 * 7 - 7) / 4;
 			checked_div((share - knowers) * raw, share, "Player::tech_cost")
 		};
 		let size = gs.scenario.map.world.world_size;
 		let rate = scenario::record(&gs.scenario.world_sizes, size).tech_rate;
-		let mut factor = scenario::difficulty(gs, gs.game.difficulty).cost_factor;
-		if factor > MOST_FACTOR {
-			factor = MOST_FACTOR;
-		}
-		let cost = checked_div(rate * base, factor * 10, "Player::tech_cost");
-		if cost <= 1 { 1 } else { cost }
+		let factor = scenario::difficulty(gs, gs.game.difficulty)
+			.cost_factor
+			.min(MOST_FACTOR);
+		checked_div(rate * base, factor * 10, "Player::tech_cost").max(1)
 	}
 
 	/// That cost held between the RULE's least and most turns of research
@@ -263,16 +235,15 @@ impl Player {
 	/// has plus what is left, between the turns left to the least and to the
 	/// most.
 	pub fn research_cost(gs: &mut GameState, player: i32, tech: i32, full: bool) -> i32 {
-		let t = tech;
-		if t == -1 {
+		if tech == -1 {
 			return 0;
 		}
-		let base = Player::tech_cost(gs, player, t, full);
-		let sci = science(gs, player, true);
+		let base = Player::tech_cost(gs, player, tech, full);
+		let sci = science(gs, player);
 		let most = gs.scenario.rules.max_research_turns;
 		let least = gs.scenario.rules.min_research_turns;
 		let p = &gs.players[player as usize];
-		if t == p.research {
+		if tech == p.research {
 			let to_most = (most - p.research_turns).max(0);
 			if sci == 0 {
 				return p.research_bulbs + to_most;
@@ -294,24 +265,23 @@ impl Player {
 		if hi < lo || base < lo {
 			return lo;
 		}
-		if base > hi { hi } else { base }
+		base.min(hi)
 	}
 
 	/// The turns of research to a tech at its science (`left`: less the
 	/// bulbs it has, for the tech it researches), at least 1; 9999 without
 	/// science.
 	pub fn turns_to_research(gs: &mut GameState, player: i32, tech: i32, left: bool) -> i32 {
-		let t = tech;
-		if t == -1 {
+		if tech == -1 {
 			return 0;
 		}
 		let sci = Player::research_income(gs, player);
 		if sci == 0 {
 			return NEVER;
 		}
-		let mut cost = Player::research_cost(gs, player, t, false);
+		let mut cost = Player::research_cost(gs, player, tech, false);
 		let p = &gs.players[player as usize];
-		if left && p.research == t {
+		if left && p.research == tech {
 			cost -= p.research_bulbs;
 		}
 		if cost <= 0 {
@@ -321,19 +291,18 @@ impl Player {
 		if sci * turns < cost {
 			turns += 1;
 		}
-		if turns < 1 { 1 } else { turns }
+		turns.max(1)
 	}
 
 	/// Its science a turn (0x0055d810): its cities' specialists' and their
 	/// science, a quarter more in a scientific age (truncated).
 	pub fn research_income(gs: &mut GameState, player: i32) -> i32 {
-		science(gs, player, false)
+		science(gs, player)
 	}
 
-	/// The turns to `tech` (research_turns) put after `text` (0x00566270):
-	/// the number, or "--" where it has no science, and "turn" or "turns".
-	/// The original inlines research_turns with plain arithmetic: the bulbs
-	/// past the cost and the quotient's product wrap.
+	/// The turns to `tech` (turns_to_research's, which the original
+	/// inlines) put after `text` (0x00566270): the number, or "--" where it
+	/// has no science, and "turn" or "turns".
 	pub fn research_turns_text(
 		cx: &mut Cx<'_>,
 		player: i32,
@@ -341,33 +310,7 @@ impl Player {
 		tech: i32,
 		left: bool,
 	) {
-		let t = tech;
-		let turns = {
-			let gs = &mut *cx.gs;
-			if t == -1 {
-				0
-			} else {
-				let sci = Player::research_income(gs, player);
-				if sci == 0 {
-					NEVER
-				} else {
-					let mut cost = Player::research_cost(gs, player, t, false);
-					let p = &gs.players[player as usize];
-					if left && p.research == t {
-						cost = (cost as u32).wrapping_sub(p.research_bulbs as u32) as i32;
-					}
-					if cost <= 0 {
-						1
-					} else {
-						let mut turns = cost / sci;
-						if ((turns as u32).wrapping_mul(sci as u32) as i32) < cost {
-							turns += 1;
-						}
-						if turns < 1 { 1 } else { turns }
-					}
-				}
-			}
-		};
+		let turns = Player::turns_to_research(cx.gs, player, tech, left);
 		if turns == NEVER {
 			cstr::append(text, STR_DASH_DASH);
 		} else {
@@ -401,23 +344,19 @@ impl Player {
 	/// A tech it lacks, below the tech count, of its era or before, whose
 	/// prerequisites it knows (or that have none).
 	pub fn can_research(gs: &GameState, player: i32, tech: i32) -> bool {
-		let t = tech;
 		let p = &gs.players[player as usize];
 		let count = gs.scenario.tech_count;
-		if t == -1 || (t != count && knows(gs, bit(p.id), t)) || t >= count {
+		if tech == -1 || (tech != count && knows(gs, bit(p.id), tech)) || tech >= count {
 			return false;
 		}
-		let record = scenario::tech(gs, t);
+		let record = scenario::tech(gs, tech);
 		if record.era > p.era || record.era == -1 {
 			return false;
 		}
-		for k in 0..4 {
-			let pre = record.prerequisites[k];
-			if pre != -1 && (pre == count || !knows(gs, bit(p.id), pre)) {
-				return false;
-			}
-		}
-		true
+		record
+			.prerequisites
+			.iter()
+			.all(|&pre| pre == -1 || (pre != count && knows(gs, bit(p.id), pre)))
 	}
 
 	/// The research of a turn: with science, a turn more of research, and
@@ -429,7 +368,7 @@ impl Player {
 		if cx.gs.players[pl].city_count == 0 {
 			return;
 		}
-		if cx.gs.players[pl].research != -1 && science(cx.gs, player, false) > 0 {
+		if cx.gs.players[pl].research != -1 && science(cx.gs, player) > 0 {
 			let p = &mut cx.gs.players[pl];
 			let bulbs = p.research_bulbs;
 			p.research_turns += 1;
@@ -454,7 +393,7 @@ impl Player {
 		if p.research_bulbs < 0 || p.research != -1 {
 			return;
 		}
-		let next = Player::choose_next_research(cx, player, 0);
+		let next = Player::choose_next_research(cx, player, false);
 		let p = &mut cx.gs.players[pl];
 		if next != p.research {
 			p.research = next;
@@ -476,27 +415,11 @@ impl Player {
 		if Player::count_wonders_with_flag(cx.gs, player, GREAT_LIBRARY, None) <= 0 {
 			return;
 		}
-		let mut t = 0;
-		while t < cx.gs.scenario.tech_count {
-			let tech = t;
-			t += 1;
+		for tech in 0..cx.gs.scenario.tech_count {
+			if !researchable(cx.gs, player, tech) {
+				continue;
+			}
 			let gs = &*cx.gs;
-			if Player::has_tech(gs, player, tech) || tech >= gs.scenario.tech_count {
-				continue;
-			}
-			let record = scenario::tech(gs, tech);
-			if record.era > gs.players[pl].era || record.era == -1 {
-				continue;
-			}
-			let mut ready = true;
-			let mut k = 0;
-			while k < 4 && ready {
-				ready = Player::has_tech(gs, player, scenario::tech(gs, tech).prerequisites[k]);
-				k += 1;
-			}
-			if !ready {
-				continue;
-			}
 			let (mut first, mut last, mut knowers) = (-1, -1, 0);
 			let id = gs.players[pl].id;
 			for q in 1..Player::COUNT as i32 {
@@ -548,8 +471,7 @@ impl Player {
 	/// future tech the goal. The research's menu, its list and the popup's
 	/// picture, a sprite of the frame's, are made and ended whatever the
 	/// branch.
-	pub fn choose_next_research(cx: &mut Cx<'_>, player: i32, goal_reached: u32) -> i32 {
-		let goal_reached = goal_reached as u8 != 0;
+	pub fn choose_next_research(cx: &mut Cx<'_>, player: i32, goal_reached: bool) -> i32 {
 		let pl = player as usize;
 		let mut turns_text = FixedString::<16>::new();
 		cx.ui.research_menu_open(cx.gs, cx.es);
@@ -619,10 +541,7 @@ impl Player {
 				let text = cx.es.temp_str.view().to_vec();
 				let first_link = link(cx, chosen);
 				cx.ui.research_list_first(cx.gs, cx.es, &text, first_link);
-				let mut t = 0;
-				while t < cx.gs.scenario.tech_count {
-					let tech = t;
-					t += 1;
+				for tech in 0..cx.gs.scenario.tech_count {
 					if tech == chosen || !researchable(cx.gs, player, tech) {
 						continue;
 					}
@@ -638,7 +557,7 @@ impl Player {
 				};
 				let popup_text = |cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]| {
 					cx.ui.large_scroll_bars(cx.gs, cx.es);
-					popup.text(cx, key, !0u32 as i32, None, 0);
+					popup.text(cx, key, -1, None, 0);
 				};
 				if goal_reached {
 					let name = scenario::tech(cx.gs, reached).name.view().to_vec();
@@ -677,22 +596,19 @@ impl Player {
 				// The choice, until it is one: a network game's at once; the
 				// first choice, else the Science Advisor, where the goal set
 				// from the list's choice is the one to research.
-				let mut t;
-				loop {
-					if is_multiplayer(cx.gs) {
-						t = cx.ui.research_list_chosen(cx.gs, cx.es);
-					} else if popup.show(cx) == 0 {
-						t = cx.ui.research_list_chosen(cx.gs, cx.es);
+				let t = loop {
+					let t = if is_multiplayer(cx.gs) || popup.show(cx) == 0 {
+						cx.ui.research_list_chosen(cx.gs, cx.es)
 					} else {
 						let selected = cx.ui.research_list_chosen(cx.gs, cx.es);
 						set_goal(cx.gs, player, selected);
 						cx.ui.open_advisor(cx.gs, cx.es, SCIENCE_ADVISOR);
-						t = front(cx.gs, player);
-					}
+						front(cx.gs, player)
+					};
 					if t != -1 {
-						break;
+						break t;
 					}
-				}
+				};
 				set_goal(cx.gs, player, t);
 				// The first text parameter's list, which the choice's popup may
 				// name, dropped.
@@ -723,6 +639,7 @@ impl Player {
 	/// The writers (0x00562380, 0x00502d90, 0x005a9390) strcpy a
 	/// civilization noun, of up to 39 characters from custom_noun or
 	/// Civilization::noun (both char[40]), into a TECH_ACQUIRED source (the
+	/// second, or the first) of 32; here a longer noun is cut to fit it.
 	pub fn copy_tech_source(&mut self, second: bool, noun: &[u8]) {
 		let dst = if second {
 			&mut self.tech_acquired_second_source

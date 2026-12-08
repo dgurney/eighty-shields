@@ -22,10 +22,9 @@ fn is_ai(gs: &GameState, id: i32) -> bool {
 	id > 0 && game.player_bits & (1u32 << id) != 0 && game.human_players & (1u32 << id) == 0
 }
 
-fn type_named(gs: &GameState, name: &str) -> i32 {
+fn type_named(gs: &GameState, name: &str) -> Option<i32> {
 	(0..gs.scenario.unit_type_count)
 		.find(|&id| scenario::unit_type(gs, id).name.view() == name.as_bytes())
-		.unwrap_or(gs.scenario.unit_type_count)
 }
 
 /// A digest of what the AI's turns change: every unit's place, orders and
@@ -34,8 +33,8 @@ fn type_named(gs: &GameState, name: &str) -> i32 {
 fn world_digest(gs: &GameState) -> u32 {
 	let mut hash = 2_166_136_261u32;
 	let mut mix = |value: i32| {
-		for i in 0..4 {
-			hash ^= (value as u32 >> (i * 8)) & 0xff;
+		for byte in value.to_le_bytes() {
+			hash ^= u32::from(byte);
 			hash = hash.wrapping_mul(16_777_619);
 		}
 	};
@@ -93,9 +92,9 @@ fn world_digest(gs: &GameState) -> u32 {
 		mix(p.tax_rate);
 		mix(p.science_rate);
 		mix(p.luxury_rate);
-		for q in 0..Player::COUNT as usize {
-			mix(i32::from(p.at_war[q]));
-			mix(p.treaties[q] as i32);
+		for (&war, &treaties) in p.at_war.iter().zip(&p.treaties) {
+			mix(i32::from(war));
+			mix(treaties as i32);
 		}
 	}
 	hash
@@ -116,10 +115,8 @@ fn test_automated_route_fallback(h: &mut Harness) {
 	);
 	let capital = capital.unwrap();
 	let r#type = type_named(&h.gs, "Worker");
-	h.require(
-		r#type < h.gs.scenario.unit_type_count,
-		"The scenario has a Worker type",
-	);
+	h.require(r#type.is_some(), "The scenario has a Worker type");
+	let r#type = r#type.unwrap();
 	let (home_x, home_y) = (
 		i32::from(h.gs.cities[capital].x),
 		i32::from(h.gs.cities[capital].y),
@@ -256,35 +253,29 @@ fn has_forced_proposal(gs: &mut GameState, ai: i32, q: i32) -> bool {
 		Player::propose_map_1,
 		Player::propose_map_0,
 	];
-	for make in makers {
+	makers.into_iter().any(|make| {
 		let (mut first, mut second) = (TripleList::default(), TripleList::default());
-		if make(gs, ai, &mut first, &mut second, q, false, true) {
-			return true;
-		}
+		make(gs, ai, &mut first, &mut second, q, false, true)
+	}) || {
+		let (mut first, mut second) = (TripleList::default(), TripleList::default());
+		let mut third = -1;
+		Player::propose_communications(gs, ai, &mut first, &mut second, q, false, true, &mut third)
 	}
-	let (mut first, mut second) = (TripleList::default(), TripleList::default());
-	let mut third = -1;
-	Player::propose_communications(gs, ai, &mut first, &mut second, q, false, true, &mut third)
 }
 
 /// The human's units the AI sees in its territory, which its warning names
 /// the nearest city for (0x004380f0's search).
 fn visible_intruders(gs: &GameState, ai: i32) -> i32 {
 	let ai_id = gs.players[ai as usize].id;
-	let mut count = 0;
-	for id in 0..=gs.unit_list.last {
-		let Some(u) = find_unit(gs, id) else {
-			continue;
-		};
-		if gs.units[u].owner != 1 || !Unit::is_visible_to(gs, u, ai_id, 0) {
-			continue;
-		}
-		let (x, y) = (gs.units[u].x, gs.units[u].y);
-		if i32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) == ai_id {
-			count += 1;
-		}
-	}
-	count
+	(0..=gs.unit_list.last)
+		.filter_map(|id| find_unit(gs, id))
+		.filter(|&u| {
+			let (x, y) = (gs.units[u].x, gs.units[u].y);
+			gs.units[u].owner == 1
+				&& Unit::is_visible_to(gs, u, ai_id, 0)
+				&& i32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) == ai_id
+		})
+		.count() as i32
 }
 
 /// The AI's meetings with the human of a single-player game, which open the

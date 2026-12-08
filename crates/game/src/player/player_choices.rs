@@ -60,23 +60,19 @@ impl Player {
 
 	/// A tech is reachable where it is none, known, or of an era with each of
 	/// its prerequisites reachable.
-	pub fn tech_reachable(gs: &mut GameState, player: i32, tech: i32) -> bool {
+	pub fn tech_reachable(gs: &GameState, player: i32, tech: i32) -> bool {
 		if tech == -1 {
 			return true;
 		}
 		if tech != gs.scenario.tech_count && knows(gs, bit(id_of(gs, player)), tech) {
 			return true;
 		}
-		if scenario::tech(gs, tech).era == -1 {
-			return false;
-		}
-		for i in 0..4 {
-			let pre = scenario::tech(gs, tech).prerequisites[i];
-			if !Player::tech_reachable(gs, player, pre) {
-				return false;
-			}
-		}
-		true
+		let record = scenario::tech(gs, tech);
+		record.era != -1
+			&& record
+				.prerequisites
+				.iter()
+				.all(|&pre| Player::tech_reachable(gs, player, pre))
 	}
 
 	/// A new research starts with no bulbs and no turns; the original leaves
@@ -139,60 +135,47 @@ impl Player {
 	/// three times the attack, twice the defence and the bombard, with twice
 	/// the moves added where that is above none, if that is above none; -1
 	/// for none.
-	pub fn best_unit(gs: &mut GameState, player: i32) -> i32 {
+	pub fn best_unit(gs: &GameState, player: i32) -> i32 {
 		let id = id_of(gs, player);
 		let mut best = 0;
 		let mut best_type = -1;
 		for t in 0..gs.scenario.unit_type_count {
-			if scenario::unit_type(gs, t).unit_class != UnitType::LAND {
+			if scenario::unit_type(gs, t).unit_class != UnitType::LAND
+				|| !Player::can_build_unit(gs, player, t, 0, false)
+			{
 				continue;
 			}
-			if !Player::can_build_unit(gs, player, t, 0, false) {
+			let has_one = (0..=gs.unit_list.last)
+				.filter_map(|i| find_unit(gs, i))
+				.any(|u| gs.units[u].r#type == t && gs.units[u].owner == id);
+			if !has_one {
 				continue;
 			}
-			let last = gs.unit_list.last;
-			for i in 0..=last {
-				let Some(u) = find_unit(gs, i) else {
-					continue;
-				};
-				let u = &gs.units[u];
-				if u.r#type != t || u.owner != id {
-					continue;
-				}
-				let r = scenario::unit_type(gs, t);
-				let mut score = (r.attack as u32 * 3 + r.defence as u32 * 2)
-					.wrapping_add(r.bombard_strength as u32) as i32;
-				if score > 0 {
-					score = (score as u32).wrapping_add(r.movement as u32 * 2) as i32;
-				}
-				if score > best {
-					best = score;
-					best_type = t;
-				}
-				break;
+			let r = scenario::unit_type(gs, t);
+			let mut score = r.attack * 3 + r.defence * 2 + r.bombard_strength;
+			if score > 0 {
+				score += r.movement * 2;
+			}
+			if score > best {
+				best = score;
+				best_type = t;
 			}
 		}
 		best_type
 	}
 
 	/// Its units of a type with the AI strategy on the landmass.
-	pub fn strategy_units_on(gs: &mut GameState, player: i32, strategy: i32, landmass: i32) -> i32 {
+	pub fn strategy_units_on(gs: &GameState, player: i32, strategy: i32, landmass: i32) -> i32 {
 		let id = id_of(gs, player);
-		let mut count = 0;
-		let mut i = 0;
-		while i <= gs.unit_list.last {
-			if let Some(u) = find_unit(gs, i) {
+		(0..=gs.unit_list.last)
+			.filter_map(|i| find_unit(gs, i))
+			.filter(|&u| {
 				let u = &gs.units[u];
-				if u.owner == id
+				u.owner == id
 					&& scenario::unit_type(gs, u.r#type).ai_strategies & bit(strategy) != 0
 					&& i32::from(gs.tiles[map::tile_at(gs, u.x, u.y)].get_landmass()) == landmass
-				{
-					count += 1;
-				}
-			}
-			i += 1;
-		}
-		count
+			})
+			.count() as i32
 	}
 
 	/// The tech other knows that it can research and values most (slot 0x54,
@@ -234,8 +217,7 @@ impl Player {
 		for i in 0..tiles {
 			let half = gs.scenario.map.width >> 1;
 			let y = checked_div(i as i32, half, "Player::city_for_message");
-			let x =
-				((y & 1) as u32).wrapping_add(((i as i32 % half) as u32).wrapping_mul(2)) as i32;
+			let x = (y & 1) + (i as i32 % half) * 2;
 			let at = |gs: &GameState| map::tile_at(gs, x, y);
 			if landmass != -1 && i32::from(gs.tiles[at(gs)].get_landmass()) != landmass {
 				continue;
@@ -246,8 +228,8 @@ impl Player {
 			let on = i32::from(gs.tiles[at(gs)].get_landmass());
 			let city = nearest_city(
 				gs,
-				(x as u32 & 0xFFFF) as i32,
-				(y as u32 & 0xFFFF) as i32,
+				x & 0xFFFF,
+				y & 0xFFFF,
 				id,
 				on,
 				NONE as i32,
@@ -270,31 +252,31 @@ impl Player {
 	/// The target's city with the most stored shields toward its order, 16
 	/// times for a spaceship part and 4 times for a wonder; -1 for none
 	/// above none.
-	pub fn ai_sabotage_target(gs: &mut GameState, player: i32, target: i32) -> i32 {
+	pub fn ai_sabotage_target(gs: &GameState, player: i32, target: i32) -> i32 {
 		let mut best = 0;
 		let mut found: Option<CityRef> = None;
-		let mut i = 0;
-		while i <= gs.city_list.last {
-			if let Some(city) = find_city(gs, i)
-				&& i32::from(gs.cities[city].owner) == target
-			{
-				let c = &gs.cities[city];
-				let mut v = c.shields;
-				if c.order.r#type == ORDER_IMPROVEMENT {
-					let b = scenario::building(gs, c.order.id);
-					if b.spaceship_part != -1 {
-						v = ((v as u32) << 4) as i32;
-					}
-					if b.characteristics & Building::WONDER != 0 {
-						v = ((v as u32) << 2) as i32;
-					}
+		for i in 0..=gs.city_list.last {
+			let Some(city) = find_city(gs, i) else {
+				continue;
+			};
+			let c = &gs.cities[city];
+			if i32::from(c.owner) != target {
+				continue;
+			}
+			let mut v = c.shields;
+			if c.order.r#type == ORDER_IMPROVEMENT {
+				let b = scenario::building(gs, c.order.id);
+				if b.spaceship_part != -1 {
+					v <<= 4;
 				}
-				if v > best {
-					best = v;
-					found = Some(city);
+				if b.characteristics & Building::WONDER != 0 {
+					v <<= 2;
 				}
 			}
-			i += 1;
+			if v > best {
+				best = v;
+				found = Some(city);
+			}
 		}
 		found.map_or(-1, |c| gs.cities[c].id)
 	}
@@ -308,11 +290,10 @@ impl Player {
 		let (id, race) = (id_of(gs, player), gs.players[player as usize].race);
 		let mut best = 0;
 		let mut found: Option<CityRef> = None;
-		let mut i = 0;
-		while i <= gs.city_list.last {
-			let city = find_city(gs, i);
-			i += 1;
-			let Some(city) = city else {
+		// Only the nearest city's distance changes in the loop, not the
+		// city list.
+		for i in 0..=gs.city_list.last {
+			let Some(city) = find_city(gs, i) else {
 				continue;
 			};
 			if i32::from(gs.cities[city].owner) != target {
@@ -323,10 +304,9 @@ impl Player {
 				let c = &gs.cities[city];
 				(c.population.size, i32::from(c.x), i32::from(c.y))
 			};
-			let mut v = (size as u32).wrapping_add(ours as u32) as i32;
 			nearest_city(gs, x, y, id, NONE as i32, NONE as i32, NONE as i32, None);
-			v = checked_div(
-				v * 1000,
+			let mut v = checked_div(
+				(size + ours) * 1000,
 				gs.nearest_city_distance,
 				"Player::ai_propaganda_target",
 			);
@@ -344,7 +324,7 @@ impl Player {
 			if c.id == player_of(gs, i32::from(c.owner)).capital {
 				v /= 2;
 			}
-			if City::count_improvements_with_flag(gs, city, PROPAGANDA_FLAG) as u32 != 0 {
+			if City::count_improvements_with_flag(gs, city, PROPAGANDA_FLAG) != 0 {
 				v = (v * 2) / 3;
 			}
 			let status = gs.cities[city].status;

@@ -15,30 +15,29 @@
 
 use civ3_engine::regions::WindowId;
 
-use crate::civilopedia::civilopedia_entry::concept_destruct;
-use crate::civilopedia::{CivilopediaMadeEntry, CivilopediaRecordEntry, Entry};
+use crate::civilopedia::{CivilopediaMadeEntry, Entry};
+use crate::civilopedia_page::free_entry;
 use crate::civilopedia_section::CivilopediaSection;
 use crate::state::UiCx;
 
 impl Entry {
-	/// Slot 0, (flags): the scalar deleting destructor: the class's
-	/// destructor, and the entry freed where `flags`' bit 0 says so (its
-	/// value dropped).
-	pub fn delete_entry(cx: &mut UiCx<'_>, entry: Entry, flags: u32) {
+	/// Slot 0, the scalar deleting destructor: the class's destructor, then
+	/// the entry freed. The concepts', the invalid entry's (0x004ce060,
+	/// 0x004d6d70), the records' and the worker jobs' free its texts and
+	/// links (and a worker job's own record).
+	pub fn destroy(cx: &mut UiCx<'_>, entry: Entry) {
 		match entry {
 			Entry::CivilopediaConcept(mut e) | Entry::CivilopediaInvalid(mut e) => {
-				concept_destruct(&mut e);
+				free_entry(&mut e);
 			}
 			Entry::CivilopediaGovernment(mut r)
 			| Entry::CivilopediaUnit(mut r)
 			| Entry::CivilopediaTech(mut r)
 			| Entry::CivilopediaGood(mut r)
-			| Entry::CivilopediaBuilding(mut r) => CivilopediaRecordEntry::destruct(&mut r),
+			| Entry::CivilopediaBuilding(mut r) => free_entry(&mut r.entry),
 			Entry::CivilopediaTerrain(mut m) => CivilopediaMadeEntry::terrain_destruct(&mut m),
-			Entry::CivilopediaWorkerJob(mut m) => CivilopediaMadeEntry::worker_job_destruct(&mut m),
-			Entry::CivilopediaSection(section) => {
-				CivilopediaSection::delete_entry(cx, section, flags)
-			}
+			Entry::CivilopediaWorkerJob(mut m) => free_entry(&mut m.entry),
+			Entry::CivilopediaSection(section) => CivilopediaSection::destroy(cx, section),
 		}
 	}
 
@@ -60,15 +59,13 @@ impl Entry {
 
 	/// Slot 8: itself added to the lists of the entries its record needs;
 	/// the concepts', the invalid entry's, the terrains' and the sections'
-	/// slot holds debug_trace.
+	/// slot holds debug_trace, which does nothing.
 	pub fn link_entry(cx: &mut UiCx<'_>, place: i32) {
 		match crate::civilopedia_page::entry_at(cx, place) {
 			Entry::CivilopediaConcept(_)
 			| Entry::CivilopediaInvalid(_)
 			| Entry::CivilopediaTerrain(_)
-			| Entry::CivilopediaSection(_) => {
-				civ3_engine::audio_helpers::debug_trace();
-			}
+			| Entry::CivilopediaSection(_) => {}
 			Entry::CivilopediaGovernment(_) => Entry::government_link_entry(cx, place),
 			Entry::CivilopediaUnit(_) => Entry::unit_link_entry(cx, place),
 			Entry::CivilopediaTech(_) => Entry::tech_link_entry(cx, place),
@@ -118,17 +115,7 @@ impl Entry {
 		match crate::civilopedia_page::entry_at(cx, place) {
 			Entry::CivilopediaTech(_) => Entry::tech_leave_page(cx),
 			Entry::CivilopediaSection(_) => CivilopediaSection::leave_page(cx, place),
-			_ => {
-				civ3_engine::audio_helpers::biq_record_destruct();
-			}
+			_ => {}
 		}
-	}
-}
-
-impl CivilopediaRecordEntry {
-	/// The destructor of a resource's, government's, building's, tech's and
-	/// unit type's entry: its texts and links freed.
-	pub fn destruct(r: &mut CivilopediaRecordEntry) {
-		crate::civilopedia_page::free_entry(&mut r.entry);
 	}
 }

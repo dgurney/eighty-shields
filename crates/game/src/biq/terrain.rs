@@ -3,13 +3,12 @@
 //! the file's from the record's length on.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::fread;
 use civ3_base::hash::{Hasher, Visit};
 use civ3_base::{Fields, FixedString, fourcc, original_offset};
 use civ3_core::process::debug_output;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
-use crate::biq::reader::RecordReader;
+use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{new_block, read_record, resize_array};
 use crate::biq::version::Version;
 use crate::biq::writer::RecordWriter;
@@ -39,21 +38,18 @@ fn new_bits(t: &mut Terrain, count: i32) {
 	t.resource_bits = new_block(bit_bytes(count), 0);
 }
 
-/// The bits a terrain owns are freed; borrowed ones are not (here no
-/// terrain shares another's: the bits are its own either way).
-fn free_bits(t: &mut Terrain) {
-	t.resource_bits = None;
-}
-
 /// Of the 13 first terrains, those with a landmark (Terrain::Index).
 fn has_landmark(index: u32) -> bool {
-	index == Terrain::DESERT
-		|| index == Terrain::PLAINS
-		|| index == Terrain::GRASSLAND
-		|| index == Terrain::HILLS
-		|| index == Terrain::MOUNTAINS
-		|| index == Terrain::FOREST
-		|| index == Terrain::SEA
+	matches!(
+		index,
+		Terrain::DESERT
+			| Terrain::PLAINS
+			| Terrain::GRASSLAND
+			| Terrain::HILLS
+			| Terrain::MOUNTAINS
+			| Terrain::FOREST
+			| Terrain::SEA
+	)
 }
 
 /// A terrain. The tiles read their yields, bonuses and movement cost of it,
@@ -191,48 +187,27 @@ impl Terrain {
 	/// leaves byte 31 untouched); they are zeroed so that legacy.bic
 	/// reloads and BIQ writes read no unset heap bytes.
 	pub fn new() -> Self {
-		let mut t = Self::default();
-		t.resource_bits_borrowed = 0;
-		t.unread = 0;
-		t.resource_bits = None;
-		t.name.assign_padded(b"");
-		t.civilopedia_entry.assign_padded(b"");
-		t.irrigation_bonus = clamp_int(0, 0, 25);
-		t.mining_bonus = clamp_int(0, 0, 25);
-		t.road_bonus = clamp_int(0, 0, 25);
-		t.defence_bonus = clamp_int(0, -100, 1000);
-		t.movement_cost = clamp_int(0, 0, 1000);
-		free_bits(&mut t);
-		t.resource_bits = None;
-		t.resource_count = 0;
-		t.food = clamp_int(0, 0, 25);
-		t.shields = clamp_int(0, 0, 25);
-		t.commerce = clamp_int(0, 0, 25);
-		t.impassable = 0;
-		t.worker_job = -1;
-		t.pollution_effect = -1;
-		t.impassable_by_wheeled = 0;
-		t.allow_cities = 1;
-		t.allow_colonies = 1;
-		t.allow_airfields = 1;
-		t.allow_forts = 1;
-		t.allow_outposts = 1;
-		t.allow_radar_towers = 1;
-		t.disease_strength = Self::DEFAULT_DISEASE_STRENGTH;
-		t.landmark_enabled = 0;
-		t.landmark_food = 0;
-		t.landmark_shields = 0;
-		t.landmark_commerce = 0;
-		t.landmark_irrigation_bonus = 0;
-		t.landmark_mining_bonus = 0;
-		t.landmark_road_bonus = 0;
-		t.landmark_movement_cost = 0;
-		t.landmark_defence_bonus = 0;
-		t.landmark_name.assign_padded(b"");
-		t.landmark_civilopedia_entry.assign_padded(b"");
-		t.flags = 0;
-		t.unknown_80 = 3;
-		t
+		Self {
+			irrigation_bonus: clamp_int(0, 0, 25),
+			mining_bonus: clamp_int(0, 0, 25),
+			road_bonus: clamp_int(0, 0, 25),
+			defence_bonus: clamp_int(0, -100, 1000),
+			movement_cost: clamp_int(0, 0, 1000),
+			food: clamp_int(0, 0, 25),
+			shields: clamp_int(0, 0, 25),
+			commerce: clamp_int(0, 0, 25),
+			worker_job: -1,
+			pollution_effect: -1,
+			allow_cities: 1,
+			allow_colonies: 1,
+			allow_airfields: 1,
+			allow_forts: 1,
+			allow_outposts: 1,
+			allow_radar_towers: 1,
+			disease_strength: Self::DEFAULT_DISEASE_STRENGTH,
+			unknown_80: 3,
+			..Self::default()
+		}
 	}
 
 	/// share_resource_count(other): for a terrain without bits, the count
@@ -255,8 +230,8 @@ impl Terrain {
 	/// default_landmark(index): the landmark's yields, bonuses, movement
 	/// cost and names those of the terrain itself, the names copied as a
 	/// plain strncpy would, without their last byte; and whether the terrain
-	/// at `index` has one. Returns the index.
-	pub fn default_landmark(&mut self, index: u32) -> u32 {
+	/// at `index` has one.
+	pub fn default_landmark(&mut self, index: u32) {
 		self.landmark_food = self.food;
 		self.landmark_shields = self.shields;
 		self.landmark_commerce = self.commerce;
@@ -269,82 +244,67 @@ impl Terrain {
 		self.landmark_civilopedia_entry
 			.assign_n(&self.civilopedia_entry.chars, NAME_SIZE - 1);
 		self.landmark_enabled = u8::from(index < Self::OCEAN && has_landmark(index));
-		index
 	}
 
-	/// set_resource_count(count, allocate): the bits freed if they are the
-	/// terrain's own, and the count set; for a count other than 0, new
-	/// zeroed bits if `allocate`, else none, borrowed. Returns what the
-	/// original leaves in eax: 0, or the count when it does not allocate.
-	/// The destructor is the count's 0.
-	pub fn set_resource_count(&mut self, count: i32, allocate_flag: u32) -> u32 {
+	/// set_resource_count(count, allocate): the bits freed (here no terrain
+	/// shares another's: the bits are its own either way), and the count
+	/// set; for a count other than 0, new zeroed bits if `allocate`, else
+	/// none, borrowed. The destructor is the count's 0.
+	pub fn set_resource_count(&mut self, count: i32, allocate_flag: u32) {
 		let allocate = allocate_flag & 0xff != 0;
-		free_bits(self);
 		self.resource_bits = None;
 		self.resource_count = count;
 		if count == 0 {
-			return 0;
+			return;
 		}
-		if !allocate {
+		if allocate {
+			new_bits(self, count);
+		} else {
 			self.resource_bits_borrowed = 1;
-			return count as u32;
 		}
-		new_bits(self, count);
-		0
 	}
 
 	// The flags' setters: whether it causes disease and whether the
-	// building that cures it does, and its strength. They return the value
-	// they set.
+	// building that cures it does, and its strength.
 
-	pub fn set_causes_disease(&mut self, enabled: u32) -> u32 {
-		if enabled & 0xff != 0 {
+	pub fn set_causes_disease(&mut self, enabled: bool) {
+		if enabled {
 			self.flags |= Self::CAUSES_DISEASE;
 		} else {
 			self.flags &= !Self::CAUSES_DISEASE;
 		}
-		self.flags
 	}
 
-	pub fn set_disease_cured(&mut self, enabled: u32) -> u32 {
-		if enabled & 0xff != 0 {
+	pub fn set_disease_cured(&mut self, enabled: bool) {
+		if enabled {
 			self.flags |= Self::DISEASE_CURED;
 		} else {
 			self.flags &= !Self::DISEASE_CURED;
 		}
-		self.flags
 	}
 
-	pub fn set_disease_strength(&mut self, strength: u32) -> u32 {
-		self.disease_strength = strength as i32;
-		strength
+	pub fn set_disease_strength(&mut self, strength: i32) {
+		self.disease_strength = strength;
 	}
 
 	/// read(stream): the record from its length on, with new bits for the
 	/// resources when the record has their count; the flags of a record
 	/// that lacks them made from its impassability, and the default disease
-	/// strength. Returns fseek's result.
-	pub fn read(&mut self, stream: &mut CrtFile) -> i32 {
-		// The argument's slot, where the original keeps the count of
-		// resources and reads the dword the record has before its flags.
-		let mut slot: u32 = 0;
+	/// strength.
+	pub fn read(&mut self, stream: &mut CrtFile) {
 		let mut r = RecordReader::new(stream, self.unread);
 		r.read_length();
 		if r.left() >= 4 {
 			r.field_of(&mut self.resource_count);
-			let count = self.resource_count;
-			slot = count as u32;
-			free_bits(self);
 			self.resource_bits = None;
-			self.resource_count = count;
-			if count != 0 {
-				new_bits(self, count);
+			if self.resource_count != 0 {
+				new_bits(self, self.resource_count);
 			}
 		}
-		if self.resource_count != 0 {
-			if let Some(bits) = self.resource_bits.as_mut() {
-				r.field(&mut bits[..]);
-			}
+		if self.resource_count != 0
+			&& let Some(bits) = self.resource_bits.as_mut()
+		{
+			r.field(&mut bits[..]);
 		}
 		if r.field_of(&mut self.name) {
 			r.field_of(&mut self.civilopedia_entry);
@@ -381,19 +341,18 @@ impl Terrain {
 			r.field_of(&mut self.landmark_civilopedia_entry);
 		}
 		// A dword that nothing keeps, then the flags.
-		if !(r.field_of(&mut slot) && r.field_of(&mut self.flags)) {
-			let mut flags = self.flags;
-			flags = if self.impassable != 0 {
-				flags | Self::IMPASSABLE_FLAG
-			} else {
-				flags & !Self::IMPASSABLE_FLAG
-			};
-			flags = if self.impassable_by_wheeled != 0 {
-				flags | Self::IMPASSABLE_BY_WHEELED_FLAG
-			} else {
-				flags & !Self::IMPASSABLE_BY_WHEELED_FLAG
-			};
-			self.flags = flags & !(Self::CAUSES_DISEASE | Self::DISEASE_CURED);
+		let mut dropped = 0u32;
+		if !(r.field_of(&mut dropped) && r.field_of(&mut self.flags)) {
+			self.flags &= !(Self::IMPASSABLE_FLAG
+				| Self::IMPASSABLE_BY_WHEELED_FLAG
+				| Self::CAUSES_DISEASE
+				| Self::DISEASE_CURED);
+			if self.impassable != 0 {
+				self.flags |= Self::IMPASSABLE_FLAG;
+			}
+			if self.impassable_by_wheeled != 0 {
+				self.flags |= Self::IMPASSABLE_BY_WHEELED_FLAG;
+			}
 		}
 		if r.left() >= 4 {
 			r.field_of(&mut self.disease_strength);
@@ -401,7 +360,7 @@ impl Terrain {
 			self.disease_strength = Self::DEFAULT_DISEASE_STRENGTH;
 		}
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
@@ -409,16 +368,15 @@ impl Terrain {
 	/// both a count and bits; unknown_80 set to 3 first, as the constructor
 	/// has it; and in the place of the dword that the reader drops,
 	/// landmark_mining_bonus again, copied to a local and written from
-	/// there. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// there.
+	pub fn write(&mut self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.resource_count);
-		let n = self.resource_count;
-		if n != 0 {
-			if let Some(bits) = &self.resource_bits {
-				let size = (bit_bytes(n) as usize).min(bits.len());
-				w.field(&bits[..size]);
-			}
+		if self.resource_count != 0
+			&& let Some(bits) = &self.resource_bits
+		{
+			let size = (bit_bytes(self.resource_count) as usize).min(bits.len());
+			w.field(&bits[..size]);
 		}
 		w.one_field(&self.name);
 		w.one_field(&self.civilopedia_entry);
@@ -427,7 +385,7 @@ impl Terrain {
 		w.one_field(&self.road_bonus);
 		w.one_field(&self.defence_bonus);
 		w.one_field(&self.movement_cost);
-		w.span(&*self, original_offset!(Terrain, "food"), 0xc);
+		w.span(self, original_offset!(Terrain, "food"), 0xc);
 		w.one_field(&self.worker_job);
 		w.one_field(&self.pollution_effect);
 		w.one_field(&self.allow_cities);
@@ -455,7 +413,7 @@ impl Terrain {
 		w.one_field(&again);
 		w.one_field(&self.flags);
 		w.one_field(&self.disease_strength);
-		w.finish()
+		w.finish();
 	}
 
 	/// Whether it has its bits of the resources that can appear on it.
@@ -492,13 +450,13 @@ impl Terrain {
 impl Scenario {
 	/// resize(count), the scenario's (records.rs); the TERR section's reader
 	/// always makes 14.
-	pub fn terrains_resize(&mut self, count: i32) -> u32 {
+	pub fn terrains_resize(&mut self, count: i32) {
 		resize_array(
 			&mut self.terrains,
 			&mut self.terrain_count,
 			count,
 			Terrain::new,
-		)
+		);
 	}
 
 	/// The TERR section's reader: its tag again and count, the array of 14
@@ -512,9 +470,8 @@ impl Scenario {
 	pub fn read_terrains(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		// The tag and the count, which fread fills, are in the frame, and
 		// the calls below them.
-		let _tag = read_dword(file);
 		cx.gs.scenario.old_format = 0;
-		let count = read_dword(file) as i32;
+		let count = read_header(file) as i32;
 		if count == 12 {
 			cx.gs.scenario.terrains_resize(Terrain::COUNT as i32);
 			cx.gs.scenario.old_format = 1;
@@ -539,24 +496,25 @@ impl Scenario {
 		let Some(terrains) = s.terrains.as_mut() else {
 			return;
 		};
-		let terrain = |index: u32| index as usize;
+		let marsh = Terrain::MARSH as usize;
+		let volcano = Terrain::VOLCANO as usize;
 		if version.unrounded_at_most(12.03) {
 			for (index, cured) in [
 				(Terrain::MARSH, false),
 				(Terrain::JUNGLE, false),
 				(Terrain::FLOOD_PLAIN, true),
 			] {
-				let t = &mut terrains[terrain(index)];
-				t.set_causes_disease(1);
-				t.set_disease_strength(Terrain::DEFAULT_DISEASE_STRENGTH as u32);
-				t.set_disease_cured(u32::from(cured));
+				let t = &mut terrains[index as usize];
+				t.set_causes_disease(true);
+				t.set_disease_strength(Terrain::DEFAULT_DISEASE_STRENGTH);
+				t.set_disease_cured(cured);
 			}
 		}
 		if version.below(12.0) {
 			let (first, rest) = terrains.split_at_mut(1);
-			rest[terrain(Terrain::MARSH) - 1].share_resource_count(&first[0]);
-			rest[terrain(Terrain::VOLCANO) - 1].share_resource_count(&first[0]);
-			let volcano = &mut terrains[terrain(Terrain::VOLCANO)];
+			rest[marsh - 1].share_resource_count(&first[0]);
+			rest[volcano - 1].share_resource_count(&first[0]);
+			let volcano = &mut terrains[volcano];
 			volcano.allow_cities = 0;
 			volcano.allow_colonies = 0;
 			volcano.impassable = 1;
@@ -565,7 +523,7 @@ impl Scenario {
 			volcano.allow_forts = 0;
 			volcano.allow_outposts = 0;
 			volcano.allow_radar_towers = 0;
-			let marsh = &mut terrains[terrain(Terrain::MARSH)];
+			let marsh = &mut terrains[marsh];
 			marsh.allow_cities = 0;
 			marsh.allow_colonies = 0;
 			marsh.impassable = 0;
@@ -574,18 +532,18 @@ impl Scenario {
 			marsh.allow_forts = 1;
 			marsh.allow_outposts = 1;
 			marsh.allow_radar_towers = 0;
-			terrains[terrain(Terrain::VOLCANO)].movement_cost = 9;
-			terrains[terrain(Terrain::MARSH)].movement_cost = 2;
-			terrains[terrain(Terrain::VOLCANO)]
+			terrains[Terrain::VOLCANO as usize].movement_cost = 9;
+			terrains[Terrain::MARSH as usize].movement_cost = 2;
+			terrains[Terrain::VOLCANO as usize]
 				.name
 				.assign_padded(STR_VOLCANO);
-			terrains[terrain(Terrain::MARSH)]
+			terrains[Terrain::MARSH as usize]
 				.name
 				.assign_padded(STR_MARSH);
 		}
 		if version.below(12.02) {
-			for i in 0..Terrain::COUNT {
-				terrains[terrain(i)].default_landmark(i);
+			for (t, index) in terrains.iter_mut().zip(0..Terrain::COUNT) {
+				t.default_landmark(index);
 			}
 		}
 		if version.below(3.09) {
@@ -596,24 +554,24 @@ impl Scenario {
 				Terrain::SEA,
 				Terrain::OCEAN,
 			] {
-				terrains[terrain(i)].allow_cities = 0;
+				terrains[i as usize].allow_cities = 0;
 			}
 		}
 		if version.below(3.13) {
 			debug_output(STR_TERR_V3_13);
 			for i in [Terrain::COAST, Terrain::SEA, Terrain::OCEAN] {
-				terrains[terrain(i)].allow_colonies = 0;
+				terrains[i as usize].allow_colonies = 0;
 			}
 		}
 		if version.below(11.10) {
 			debug_output(STR_TERR_V11_10);
-			terrains[terrain(Terrain::MOUNTAINS)].impassable_by_wheeled = 1;
-			terrains[terrain(Terrain::JUNGLE)].impassable_by_wheeled = 1;
+			terrains[Terrain::MOUNTAINS as usize].impassable_by_wheeled = 1;
+			terrains[Terrain::JUNGLE as usize].impassable_by_wheeled = 1;
 		}
 		if version.below(11.12) {
 			debug_output(STR_TERR_V11_12);
 			for i in [Terrain::COAST, Terrain::SEA, Terrain::OCEAN] {
-				let t = &mut terrains[terrain(i)];
+				let t = &mut terrains[i as usize];
 				t.allow_airfields = 0;
 				t.allow_forts = 0;
 				t.allow_outposts = 0;
@@ -630,14 +588,6 @@ fn read_terrain(s: &mut Scenario, index: u32, file: &mut CrtFile) {
 	read_record(&mut s.terrains, index as usize, |t| {
 		t.read(file);
 	});
-}
-
-/// `fread(&x, 4, 1, file)` into a dword of the frame that was 0: a file
-/// that ends inside it leaves the bytes it lacks.
-fn read_dword(file: &mut CrtFile) -> u32 {
-	let mut bytes = [0u8; 4];
-	fread(&mut bytes, 4, 1, file);
-	u32::from_le_bytes(bytes)
 }
 
 #[cfg(test)]

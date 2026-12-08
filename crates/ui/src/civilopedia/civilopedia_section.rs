@@ -9,8 +9,8 @@ use crate::art_loader::draw_held;
 use crate::civilopedia::civilopedia_entry::civilopedia_first_letter;
 use crate::civilopedia::{Civilopedia, CivilopediaEntry, Entry};
 use crate::civilopedia_page::{
-	Page, cut_whole, draw_file_sized, entry, entry_at, form_surface, free_allowed, free_texts,
-	pedia, small_ground, the_civilopedia, the_civilopedia_mut, window_surface,
+	Page, cut_whole, draw_file_sized, entry, entry_at, form_surface, pedia, small_ground,
+	the_civilopedia, the_civilopedia_mut, window_surface,
 };
 use crate::civilopedia_section::CivilopediaSection;
 use crate::controls::list_box::{
@@ -155,31 +155,22 @@ impl CivilopediaSection {
 		let mut section = CivilopediaSection {
 			entry: CivilopediaEntry {
 				vtable: civ3_base::vtable!(CIVILOPEDIA_SECTION_VTABLE),
+				kind,
+				record: number,
+				more_count: -1,
+				line_count: -1,
 				..CivilopediaEntry::default()
 			},
-			kinds: 0,
+			kinds,
 			page: 0,
 			paged: 0,
 			listed: 0,
 			pad0: 0,
-			chosen: 0,
+			// The original leaves this unset on the heap, and its first
+			// choice reads it; initialize to -1.
+			chosen: -1,
 			list,
 		};
-		let e = &mut section.entry;
-		e.kind = kind;
-		e.more_count = -1;
-		e.line_count = -1;
-		e.allowed = None;
-		e.allowed_count = 0;
-		section.kinds = kinds;
-		section.entry.record = number;
-		section.entry.lines = None;
-		section.entry.more_lines = None;
-		section.paged = 0;
-		section.listed = 0;
-		// The original leaves this unset on the heap, and its first choice
-		// reads it; initialize to -1.
-		section.chosen = -1;
 		// Its name and key copied, then cut to their fields.
 		CivilopediaEntry::copy_text(&mut section.entry.name, name);
 		section.entry.name.chars[0x3f] = 0;
@@ -191,25 +182,13 @@ impl CivilopediaSection {
 		Entry::CivilopediaSection(Box::new(section))
 	}
 
-	/// Its destructor (0x004d5d30): no letter, no list, its texts and links
-	/// freed and its list emptied; then its list's destructor.
-	pub fn destruct(cx: &mut UiCx<'_>, section: &mut CivilopediaSection) {
-		section.paged = 0;
-		section.listed = 0;
-		free_texts(&mut section.entry);
-		free_allowed(&mut section.entry);
+	/// Its deleting destructor (0x004d5d10) and destructor (0x004d5d30): its
+	/// list emptied and ended, and the entry freed with its list's storage.
+	pub fn destroy(cx: &mut UiCx<'_>, section: Box<CivilopediaSection>) {
 		let list = section.list.id;
 		ListBox::clear(cx, list);
 		TaggedListBox::destruct(cx, list);
-	}
-
-	/// Its deleting destructor (0x004d5d10): the destructor, and the entry
-	/// freed, with its list's storage, where `flags` say so.
-	pub fn delete_entry(cx: &mut UiCx<'_>, mut section: Box<CivilopediaSection>, flags: u32) {
-		CivilopediaSection::destruct(cx, &mut section);
-		if flags & 1 != 0 {
-			cx.ui.windows.free(cx.es, section.list.id);
-		}
+		cx.ui.windows.free(cx.es, list);
 	}
 }
 
@@ -219,10 +198,10 @@ pub fn civilopedia_section_draw_row(
 	cx: &mut UiCx<'_>,
 	form: WindowId,
 	id: i32,
-	row: i32,
+	_row: i32,
 	left: i32,
 	top: i32,
-	height: i32,
+	_height: i32,
 ) {
 	Entry::draw_icon(cx, id, left, top, form);
 }
@@ -278,24 +257,8 @@ impl CivilopediaSection {
 			s.paged = 1;
 			s.page = step_page as i8;
 		}
-		// The rows counted, and the first at or past the letter: its row and
-		// what chooses it.
-		let mut rows = -1;
-		let mut row = 0;
-		let mut last = -1;
-		let mut chosen = -1;
-		let mut found = false;
-		let mut count = |cx: &mut UiCx<'_>, id: i32, letter: i8| {
-			rows += 1;
-			let s = head_mut(cx, place);
-			if s.paged != 0 && letter >= s.page && !found {
-				s.page = letter;
-				found = true;
-				row = rows;
-				chosen = id;
-			}
-			last = id;
-		};
+		// The rows, each with what chooses it and its letter.
+		let mut rows: Vec<(i32, i8)> = Vec::new();
 		let kinds = head(cx, place).kinds;
 		let own = entry(cx, place).place;
 		let lists = |cx: &UiCx<'_>, i: i32| {
@@ -306,8 +269,7 @@ impl CivilopediaSection {
 		if head(cx, place).listed != 0 {
 			for i in 0..entries {
 				if lists(cx, i) {
-					let letter = letter_of(cx, i);
-					count(cx, i, letter);
+					rows.push((i, letter_of(cx, i)));
 				}
 			}
 		} else {
@@ -358,39 +320,52 @@ impl CivilopediaSection {
 						continue;
 					}
 					add(cx, i);
-					let letter = letter_of(cx, i);
-					count(cx, number as i32, letter);
+					rows.push((number as i32, letter_of(cx, i)));
 				}
 			} else {
 				for i in 0..entries {
 					if lists(cx, i) {
 						add(cx, i);
-						let letter = letter_of(cx, i);
-						count(cx, i, letter);
+						rows.push((i, letter_of(cx, i)));
 					}
 				}
 			}
 		}
-		// A head paged to a letter with no rows has no last row, whose name
-		// the original reads before the entries.
-		if head(cx, place).paged != 0 && !found && last != -1 {
-			let letter = letter_of(cx, last);
-			head_mut(cx, place).page = letter;
-			row = rows - 1;
-			chosen = last;
-		}
+		// The first row at or past the head's letter: its row, what chooses
+		// it, and its letter for the head's. Where none is, the row before
+		// the last, and the letter of the entry at the place of what chooses
+		// the last. A head paged to a letter with no rows has no last row,
+		// whose name the original reads before the entries.
+		let last_row = rows.len() as i32 - 1;
+		let (paged, page) = {
+			let s = head(cx, place);
+			(s.paged != 0, s.page)
+		};
+		let found = if paged {
+			rows.iter().position(|&(_, letter)| letter >= page)
+		} else {
+			None
+		};
+		let (row, chosen) = match (found, rows.last()) {
+			(Some(k), _) => {
+				let (chosen, letter) = rows[k];
+				head_mut(cx, place).page = letter;
+				(k as i32, chosen)
+			}
+			(None, Some(&(last, _))) if paged => {
+				let letter = letter_of(cx, last);
+				head_mut(cx, place).page = letter;
+				(last_row - 1, last)
+			}
+			_ => (0, -1),
+		};
 		// The list's first row: the letter's, as far as the list scrolls.
-		let mut first = 0;
-		if rows >= PAGE_ROWS {
+		let first = if last_row >= PAGE_ROWS {
 			let most = cx.ui.windows.part::<ListBox>(list).lines - PAGE_ROWS;
-			first = if row <= most {
-				row
-			} else if most < -1 {
-				-1
-			} else {
-				most
-			};
-		}
+			if row <= most { row } else { most.max(-1) }
+		} else {
+			0
+		};
 		ListBox::select(cx, list, chosen);
 		cx.ui.windows.part_mut::<ListBox>(list).top = first;
 		ListBox::set_up(cx, list, Some(form), ListBox::ALWAYS);
@@ -399,10 +374,7 @@ impl CivilopediaSection {
 		Window::scroll_v_to(cx, list, first);
 		cx.ui.windows.window_mut(list).flags |= 0x80000;
 		dispatch::open(cx, list, 0);
-		let s = head_mut(cx, place);
-		if s.listed == 0 {
-			s.listed = 1;
-		}
+		head_mut(cx, place).listed = 1;
 	}
 
 	/// Its large picture (0x004d68b0), its section's, of

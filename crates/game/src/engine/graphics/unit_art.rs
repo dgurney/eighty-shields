@@ -11,6 +11,7 @@
 
 use civ3_engine::animation::{Animation, AnimationInfo, AnimationRef, UnitTypeArt, UnitTypeArtRef};
 use civ3_engine::graphics::unit_art::{erase, push_back};
+use civ3_engine::list_template::ListNodeRef;
 use civ3_engine::state::EngineState;
 use civ3_engine::unit_art::{ArtPaths, UnitArt};
 
@@ -93,6 +94,21 @@ fn unit_art_of(gs: &GameState, u: UnitRef) -> UnitTypeArtRef {
 		.expect("a placed unit's animation has its art")
 }
 
+/// The nodes of a list of the units' art, from the one after its head up
+/// to the head, which links the list into a ring.
+fn list_nodes(
+	es: &EngineState,
+	head: ListNodeRef<UnitTypeArt>,
+) -> impl Iterator<Item = ListNodeRef<UnitTypeArt>> + '_ {
+	let first = es.unit_art_nodes[head]
+		.next
+		.expect("a list's head is linked");
+	std::iter::successors(Some(first), |&node| {
+		Some(es.unit_art_nodes[node].next.expect("a linked node"))
+	})
+	.take_while(move |&node| node != head)
+}
+
 /// The animation kind of a worker's job (the jump table at 0x00406984).
 fn worker_kind(job: u32) -> i32 {
 	match job {
@@ -128,7 +144,7 @@ pub trait UnitArtRules {
 	/// animation kind of a worker's job, which the unit's animation plays
 	/// from a random frame of the C runtime's rand where it plays another; a
 	/// unit whose kind is held (Unit::unknown_24d) has it queued instead.
-	fn set_worker_animation(cx: &mut Cx<'_>, unit: UnitRef, job: u32) -> u32;
+	fn set_worker_animation(cx: &mut Cx<'_>, unit: UnitRef, job: u32);
 
 	/// (0x004069c0) The idle kind queued.
 	fn clear_worker_animation(gs: &mut GameState, unit: UnitRef);
@@ -151,7 +167,7 @@ impl UnitArtRules for UnitArt {
 		animation: AnimationAt,
 		player: i32,
 		flags: u32,
-		unused: u32,
+		_unused: u32,
 		sounds: bool,
 	) {
 		with_animation(cx.gs, cx.es, animation, |a, es| {
@@ -159,17 +175,11 @@ impl UnitArtRules for UnitArt {
 		});
 		let resolved = resolve(cx, path);
 		let es = &mut *cx.es;
-		let mut art = None;
 		let loaded = es.unit_art.loaded.expect("the units' art's lists");
-		let mut node = es.unit_art_nodes[loaded]
-			.next
-			.expect("a list's head is linked");
-		while node != loaded {
-			let held = es.unit_art_nodes[node].value.expect("a loaded art");
-			if AnimationInfo::ini_path(es, held) != Some(&resolved[..]) {
-				node = es.unit_art_nodes[node].next.expect("a linked node");
-				continue;
-			}
+		let found = list_nodes(es, loaded)
+			.map(|node| es.unit_art_nodes[node].value.expect("a loaded art"))
+			.find(|&held| AnimationInfo::ini_path(es, held) == Some(&resolved[..]));
+		let art = if let Some(held) = found {
 			if es.unit_type_arts[held].release_countdown > 0 {
 				let released = es.unit_art.released.expect("the units' art's lists");
 				let mut at = es.unit_art_nodes[released]
@@ -187,10 +197,8 @@ impl UnitArtRules for UnitArt {
 				es.unit_type_arts[held].release_countdown = 0;
 			}
 			es.unit_type_arts[held].users += 1;
-			art = Some(held);
-			break;
-		}
-		if art.is_none() {
+			Some(held)
+		} else {
 			let made = cx.es.unit_type_arts.insert(UnitTypeArt::new());
 			cx.es.unit_type_arts[made].reset();
 			let mut paths = ScenarioPaths {
@@ -203,11 +211,12 @@ impl UnitArtRules for UnitArt {
 				push_back(es, loaded, &mut size, made);
 				es.unit_art.loaded_count = size;
 				es.unit_type_arts[made].users += 1;
-				art = Some(made);
+				Some(made)
 			} else {
 				UnitTypeArt::delete_with(cx.es, made, 1);
+				None
 			}
-		}
+		};
 		let race = race_of(cx.gs, player);
 		with_animation(cx.gs, cx.es, animation, |a, es| {
 			a.base_unknown_34 = flags as i32;
@@ -220,16 +229,16 @@ impl UnitArtRules for UnitArt {
 		});
 	}
 
-	fn set_worker_animation(cx: &mut Cx<'_>, unit: UnitRef, job: u32) -> u32 {
+	fn set_worker_animation(cx: &mut Cx<'_>, unit: UnitRef, job: u32) {
 		let kind = worker_kind(job);
 		let u = &mut cx.gs.units[unit];
 		let a = &mut u.animation;
 		if a.kind == kind {
-			return kind as u32;
+			return;
 		}
 		if u.unknown_24d != 0 {
 			a.queued_kind = kind;
-			return kind as u32;
+			return;
 		}
 		a.kind = kind;
 		let info = a.info.expect("a unit's animation has its art");
@@ -238,7 +247,6 @@ impl UnitArtRules for UnitArt {
 		let a = &mut cx.gs.units[unit].animation;
 		a.frame = civ3_base::x86::checked_rem(r, frames, "UnitArt::set_worker_animation");
 		a.queued_kind = 0;
-		0
 	}
 
 	fn clear_worker_animation(gs: &mut GameState, unit: UnitRef) {
@@ -258,21 +266,12 @@ impl UnitArtRules for UnitArt {
 				continue;
 			}
 			let loaded = es.unit_art.loaded.expect("the units' art's lists");
-			let mut at = es.unit_art_nodes[loaded]
-				.next
-				.expect("a list's head is linked");
-			while at != loaded {
-				if es.unit_art_nodes[at].value != Some(art) {
-					at = es.unit_art_nodes[at].next.expect("a linked node");
-					continue;
-				}
-				if let Some(held) = es.unit_art_nodes[at].value {
-					UnitTypeArt::delete_with(es, held, 1);
-				}
+			let found = list_nodes(es, loaded).find(|&at| es.unit_art_nodes[at].value == Some(art));
+			if let Some(at) = found {
+				UnitTypeArt::delete_with(es, art, 1);
 				let mut size = es.unit_art.loaded_count;
 				erase(es, at, &mut size);
 				es.unit_art.loaded_count = size;
-				break;
 			}
 			let next = es.unit_art_nodes[node].next.expect("a linked node");
 			let mut size = es.unit_art.released_count;
@@ -316,13 +315,10 @@ impl UnitArtRules for UnitArt {
 /// that play another play it from its last frame facing 3, or have it
 /// queued where their kind is held.
 pub fn player_fortify_unit_animations(cx: &mut Cx<'_>, player: i32) {
-	let mut id = 0;
-	while id <= cx.gs.unit_list.last {
+	for id in 0..=cx.gs.unit_list.last {
 		let Some(u) = find_unit(cx.gs, id) else {
-			id += 1;
 			continue;
 		};
-		id += 1;
 		let owner = cx.gs.units[u].owner;
 		if owner == cx.ui.screen_player() || owner != player {
 			continue;
@@ -331,7 +327,7 @@ pub fn player_fortify_unit_animations(cx: &mut Cx<'_>, player: i32) {
 			continue;
 		}
 		let art = unit_art_of(cx.gs, u);
-		if cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) as u8 == 0 {
+		if cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) == 0 {
 			continue;
 		}
 		let held = cx.gs.units[u].unknown_24d != 0;
@@ -359,13 +355,10 @@ pub fn player_fortify_unit_animations(cx: &mut Cx<'_>, player: i32) {
 /// afterwards, as if animating.
 pub fn player_reset_unit_animations(cx: &mut Cx<'_>, player: i32) {
 	let mut queued = false;
-	let mut id = 0;
-	while id <= cx.gs.unit_list.last {
+	for id in 0..=cx.gs.unit_list.last {
 		let Some(u) = find_unit(cx.gs, id) else {
-			id += 1;
 			continue;
 		};
-		id += 1;
 		let owner = cx.gs.units[u].owner;
 		if owner == cx.ui.screen_player() || owner != player {
 			continue;
@@ -398,16 +391,13 @@ pub fn player_reset_unit_animations(cx: &mut Cx<'_>, player: i32) {
 /// frame; another, with a job, of a type with the workers' AI strategy
 /// (bit 12), plays its job's (UnitArt::set_worker_animation).
 pub fn units_set_animations(cx: &mut Cx<'_>) {
-	let mut id = 0;
-	while id <= cx.gs.unit_list.last {
+	for id in 0..=cx.gs.unit_list.last {
 		let Some(u) = find_unit(cx.gs, id) else {
-			id += 1;
 			continue;
 		};
-		id += 1;
 		let art = unit_art_of(cx.gs, u);
 		if cx.gs.units[u].state == Unit::FORTIFIED
-			&& cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) as u8 != 0
+			&& cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) != 0
 			&& Unit::containing_army(cx.gs, u).is_none()
 		{
 			let a = &mut cx.gs.units[u].animation;

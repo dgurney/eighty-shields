@@ -15,8 +15,9 @@ use civ3_jgl::surface::SurfaceRef as JglSurfaceRef;
 
 use crate::advisors::advisors_map_view::minimap_draw;
 use crate::engine::form::SurfaceAt;
+use crate::engine::window::window_helpers::{reset_clip, surface_clip};
 use crate::main_screen::{MainGui, MainScreen};
-use crate::map::map_renderer::{get_clip, set_clip};
+use crate::map::map_renderer::set_clip;
 use crate::map_view::{
 	MAP_VIEW_DRAW_WHOLE, MAP_VIEW_NO_VIEW_BOX, MapView, MapViewHolder, MapViewTile, Point16,
 };
@@ -208,7 +209,7 @@ fn draw_surfaces(cx: &mut UiCx<'_>, view: MapViewHolder, dirty: bool) {
 		for x in 0..width {
 			let (mut tx, mut ty) = (0, 0);
 			minimap_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None);
-			let point = (width as u32 * y as u32 + x as u32) as u32;
+			let point = width as u32 * y as u32 + x as u32;
 			let tile = record(cx, tx, ty);
 			let t = &mut MapView::of_mut(cx.ui, view)
 				.tiles
@@ -223,6 +224,17 @@ fn draw_surfaces(cx: &mut UiCx<'_>, view: MapViewHolder, dirty: bool) {
 }
 
 impl MapView {
+	/// The margin its map's shape leaves in its box, halved: across or down.
+	fn margin(&self) -> (i32, i32) {
+		if self.aspect > 1 {
+			(0, (self.box_height - self.height) / 2)
+		} else if self.aspect < 1 {
+			((self.box_width - self.width) / 2, 0)
+		} else {
+			(0, 0)
+		}
+	}
+
 	/// (0x00578780) Its terrain drawn (minimap_draw) and copied to the
 	/// shaded surface, each of whose pixels goes halfway to a grey (0x1ce7)
 	/// by its red, green and blue apart; that copied to the territory's
@@ -283,12 +295,8 @@ impl MapView {
 	/// surface is shown, a tile not dirty presented.
 	pub fn refresh_at(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, level: i32) {
 		let reach = level + level;
-		let mut row = y - reach;
-		while row <= y + reach {
-			let mut col = x - reach;
-			while col <= x + reach {
-				let (r, c) = (row, col);
-				col += 1;
+		for r in y - reach..=y + reach {
+			for c in x - reach..=x + reach {
 				if (r + c) & 1 != 0 {
 					continue;
 				}
@@ -300,17 +308,16 @@ impl MapView {
 					break;
 				}
 				let w = map.width;
-				let mut tx = c;
-				if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 {
-					tx = if c < 0 {
-						w + c
-					} else if c >= w {
-						c - w
-					} else {
-						c
-					};
-				}
-				if tx < 0 || tx >= w {
+				let tx = if map.wrap_flags & civ3_game::map::Map::WRAPS_X == 0 {
+					c
+				} else if c < 0 {
+					w + c
+				} else if c >= w {
+					c - w
+				} else {
+					c
+				};
+				if !(0..w).contains(&tx) {
 					continue;
 				}
 				let tile = map.tile_at(cx.gs, tx, r);
@@ -320,7 +327,7 @@ impl MapView {
 					let v = MapView::of(cx.ui, view);
 					(v.territory, v.shaded)
 				};
-				if owner > 0 && owner < 0x20 {
+				if (1..0x20).contains(&owner) {
 					let colour =
 						civ3_game::player::Player::civ_color(&mut cx.rules(), i32::from(owner));
 					MapView::tint_land(cx, view, SurfaceAt::Engine(territory.0), t, colour as i32);
@@ -333,25 +340,23 @@ impl MapView {
 					present(cx, view, t);
 				}
 			}
-			row += 1;
 		}
 	}
 
-	/// (0x0057af90) The tile at the view's pixel (x, y), written over the
-	/// arguments as the original has it: where there is one, the click's
-	/// sound and the main screen centred on it.
-	pub fn click(cx: &mut UiCx<'_>, view: MapViewHolder, mut x: i32, mut y: i32) {
+	/// (0x0057af90) The tile at the view's pixel (x, y): where there is one,
+	/// the click's sound and the main screen centred on it.
+	pub fn click(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32) {
 		let (width, height) = {
 			let v = MapView::of(cx.ui, view);
 			(v.width, v.height)
 		};
-		let (px, py) = (x, y);
-		if minimap_tile(cx.gs, px, py, &mut x, &mut y, width, height, None, None) != 0 {
+		let (mut tx, mut ty) = (0, 0);
+		if minimap_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None) != 0 {
 			return;
 		}
 		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 2);
 		let id = cx.ui.main_screen.id;
-		MainScreen::center_on(cx, id, x, y, 0, 0, 0);
+		MainScreen::center_on(cx, id, tx, ty, 0, 0, 0);
 	}
 
 	/// (0x005780e0) Laid out at (width, height), or, where either is
@@ -420,12 +425,7 @@ impl MapView {
 		if v.width & 1 != 0 {
 			v.width += 1;
 		}
-		let (mut dx, mut dy) = (0, 0);
-		if aspect > 1 {
-			dy = (v.box_height - v.height) / 2;
-		} else if aspect < 1 {
-			dx = (v.box_width - v.width) / 2;
-		}
+		let (dx, dy) = v.margin();
 		let nav = [
 			r#box[0] + 0x1a,
 			r#box[1] + 0xc,
@@ -452,9 +452,7 @@ impl MapView {
 		v.points = Some(points);
 		// The records' array, new[]'s, made anew.
 		v.tiles = None;
-		let mut tiles: Vec<MapViewTile> = (0..(map_height * map_width) as u32 as usize)
-			.map(|_| MapViewTile::new())
-			.collect();
+		let mut tiles = vec![MapViewTile::default(); (map_height * map_width) as u32 as usize];
 		for y in 0..map_height {
 			for x in 0..map_width {
 				let t = &mut tiles[(map_width as u32 * y as u32 + x as u32) as usize];
@@ -594,23 +592,21 @@ impl MapView {
 	) -> bool {
 		let v = MapView::of_mut(cx.ui, view);
 		let laid_out = v.laid_out & 1 != 0;
-		let (mut dx, mut dy) = (0, 0);
-		if v.aspect > 1 {
-			dy = (v.box_height - v.height) / 2;
-		} else if v.aspect < 1 {
-			dx = (v.box_width - v.width) / 2;
-		}
+		let (dx, dy) = v.margin();
 		v.place = [r#box.left + dx, r#box.top + dy, r#box.right, r#box.bottom];
 		if laid_out && v.tiles.is_some() {
 			// The main screen's list of tiles to redraw (MainScreen's
 			// map_list, a vector of places), its last read anew for each
 			// tile, as the original's loop reads it.
 			let mut k = 0;
-			loop {
-				let screen = cx.ui.windows.part::<MainScreen>(cx.ui.main_screen.id);
-				let Some(&place) = screen.map_list.places.get(k) else {
-					break;
-				};
+			while let Some(&place) = cx
+				.ui
+				.windows
+				.part::<MainScreen>(cx.ui.main_screen.id)
+				.map_list
+				.places
+				.get(k)
+			{
 				k += 1;
 				let t = record(cx, i32::from(place.x), i32::from(place.y));
 				if MapView::of(cx.ui, view)
@@ -710,9 +706,8 @@ impl MapView {
 		};
 		let target = v.target.expect("a laid out view's target");
 		let (view_left, view_top, width, height) = (v.place[0], v.place[1], v.width, v.height);
-		let mut clip = Clip::default();
-		get_clip(cx, target, &mut clip);
-		crate::engine::window::window_helpers::reset_clip(cx, target);
+		let clip = surface_clip(cx, target).unwrap_or_default();
+		reset_clip(cx, target);
 		let (x1, y1, x2, y2) = (
 			from.0 + view_left,
 			from.1 + view_top,
@@ -845,38 +840,21 @@ fn mark(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, r: i32, replay: 
 		None => (0, 0),
 	};
 	const WHITE: u32 = 0x8000_7fff;
-	let mut row = (tile_pixels >> 4) - r + py;
-	loop {
-		if replay {
-			if row > (tile_pixels >> 4) + py + r {
-				break;
-			}
-		} else {
-			if row >= height || row > (tile_pixels >> 4) + py + r {
-				break;
-			}
+	let (centre_x, centre_y) = ((tile_pixels >> 2) + px, (tile_pixels >> 4) + py);
+	for row in centre_y - r..=centre_y + r {
+		if !replay && row >= height {
+			break;
 		}
-		let mut col = (tile_pixels >> 2) - r + px;
-		loop {
-			if replay {
-				if col > (tile_pixels >> 2) + px + r {
-					break;
-				}
-			} else if col >= width || col > (tile_pixels >> 2) + px + r {
+		for col in centre_x - r..=centre_x + r {
+			if !replay && col >= width {
 				break;
 			}
-			let (c, rr) = (col, row);
-			col += 1;
-			if c <= 0 || rr <= 0 {
-				continue;
-			}
-			if c >= surface_width || rr >= surface_height {
+			if col <= 0 || row <= 0 || col >= surface_width || row >= surface_height {
 				continue;
 			}
 			let jgl = jgl.expect("a surface of a size has its jgl surface");
-			write_pixel(cx.es, jgl, c as u32, rr as u32, WHITE as u16);
+			write_pixel(cx.es, jgl, col as u32, row as u32, WHITE as u16);
 		}
-		row += 1;
 	}
 	if shown != Some(territory.0) {
 		return;
@@ -889,8 +867,8 @@ fn mark(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, r: i32, replay: 
 			from.copy_same_area(
 				calls.es(),
 				Some(to),
-				((tile_pixels >> 2) - r + px) as u32,
-				((tile_pixels >> 4) - r + py) as u32,
+				(centre_x - r) as u32,
+				(centre_y - r) as u32,
 				side as u32,
 				side as u32,
 			);

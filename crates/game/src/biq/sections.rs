@@ -16,12 +16,12 @@
 //! that after their first comparison.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::fread;
 use civ3_core::process::debug_output;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
 use crate::biq::difficulty::Difficulty;
 use crate::biq::espionage::Espionage;
+use crate::biq::reader::read_header;
 use crate::biq::records::{read_record, record_at};
 use crate::biq::version::Version;
 use crate::biq::worker_job::WorkerJob;
@@ -46,16 +46,6 @@ const STR_TFRM_OUTPOST: &[u8] = b"TFRM_Outpost";
 const STR_TFRM_RADAR_TOWER: &[u8] = b"TFRM_Radar_Tower";
 const STR_UNIT_11_07: &[u8] = b"[Scenario::loadUNIT()]: Setting up data added in v11.07\n";
 
-/// The section's tag and count, `fread(&x, 4, 1, f)` each into a local of
-/// 0, which a file that ends first leaves. Returns the count.
-pub(crate) fn read_header(file: &mut CrtFile) -> u32 {
-	let mut tag = [0u8; 4];
-	let mut count = [0u8; 4];
-	fread(&mut tag, 4, 1, file);
-	fread(&mut count, 4, 1, file);
-	u32::from_le_bytes(count)
-}
-
 /// The error of a count other than `expected`: the popup's parameters (the
 /// count expected and the scenario's path), then the error box of `key`.
 pub(crate) fn count_error(cx: &mut Cx<'_>, expected: i32, key: &[u8]) {
@@ -76,6 +66,17 @@ struct Clamped {
 /// set: the levels of a game of six (Chieftain to Emperor, then Deity) at
 /// their indices in Conquests' eight, which leaves Demigod's alone.
 const OLD_LEVELS: [u32; 6] = [0, 1, 2, 3, 4, 6];
+
+/// The 2.06 fix-up's additional free support and bonus per city of the
+/// levels at 4 and 6 (Emperor and Deity).
+const SUPPORT_2_06: [[i32; 2]; 2] = [[8, 2], [16, 4]];
+/// The old levels' barbarian attack bonus and cost factor from 2.06,
+/// optimal cities' percentage from 2.07.
+const BARBARIANS_2_06: [i32; 6] = [800, 400, 200, 100, 50, 0];
+const COST_2_06: [i32; 6] = [20, 12, 10, 9, 8, 6];
+const OPTIMAL_2_07: [i32; 6] = [100, 94, 88, 81, 75, 69];
+/// The missions' base costs from 2.10.
+const ESPIONAGE_COSTS_2_10: [i32; 9] = [20, 10, 10, 1, 60, 10, 100, 10, 80];
 
 fn max_government_transition(d: &mut Difficulty) -> &mut i32 {
 	&mut d.max_government_transition
@@ -157,9 +158,7 @@ impl Scenario {
 		let count = read_header(file);
 		self.resize_difficulties(count as i32);
 		for i in 0..self.difficulty_count {
-			read_record(&mut self.difficulties, i as u32 as usize, |r| {
-				r.read(file);
-			});
+			read_record(&mut self.difficulties, i as usize, |r| r.read(file));
 		}
 		let version = Version::of(self);
 		let difficulties = &mut self.difficulties;
@@ -174,31 +173,27 @@ impl Scenario {
 				let value = clamp_int(k.value, 0, 100);
 				set(k.record, &|r| *(k.field)(r) = value);
 			}
-			const SUPPORT: [[i32; 2]; 2] = [[8, 2], [16, 4]];
-			set(4, &|r| r.additional_free_support = SUPPORT[0][0]);
-			set(4, &|r| r.bonus_per_city = SUPPORT[0][1]);
-			set(6, &|r| r.additional_free_support = SUPPORT[1][0]);
-			set(6, &|r| r.bonus_per_city = SUPPORT[1][1]);
-			const BARBARIANS: [i32; 6] = [800, 400, 200, 100, 50, 0];
-			const COST: [i32; 6] = [20, 12, 10, 9, 8, 6];
-			for k in 0..6 {
-				set(OLD_LEVELS[k], &|r| r.barbarian_attack_bonus = BARBARIANS[k]);
+			for (record, [support, per_city]) in [4, 6].into_iter().zip(SUPPORT_2_06) {
+				set(record, &|r| r.additional_free_support = support);
+				set(record, &|r| r.bonus_per_city = per_city);
 			}
-			for k in 0..6 {
-				set(OLD_LEVELS[k], &|r| r.cost_factor = COST[k]);
+			for (record, bonus) in OLD_LEVELS.into_iter().zip(BARBARIANS_2_06) {
+				set(record, &|r| r.barbarian_attack_bonus = bonus);
+			}
+			for (record, cost) in OLD_LEVELS.into_iter().zip(COST_2_06) {
+				set(record, &|r| r.cost_factor = cost);
 			}
 		}
 		if version.below(2.07) {
 			debug_output(STR_DIFF_2_07);
-			const OPTIMAL: [i32; 6] = [100, 94, 88, 81, 75, 69];
-			for k in 0..6 {
-				set(OLD_LEVELS[k], &|r| r.optimal_cities_percent = OPTIMAL[k]);
+			for (record, percent) in OLD_LEVELS.into_iter().zip(OPTIMAL_2_07) {
+				set(record, &|r| r.optimal_cities_percent = percent);
 			}
 		}
 		if version.below(3.06) {
 			debug_output(STR_DIFF_3_06);
-			for k in 0..6 {
-				set(OLD_LEVELS[k], &|r| r.ai_trade_rate = 110 + 10 * k as i32);
+			for (record, rate) in OLD_LEVELS.into_iter().zip((110..).step_by(10)) {
+				set(record, &|r| r.ai_trade_rate = rate);
 			}
 		}
 	}
@@ -213,14 +208,11 @@ impl Scenario {
 		let s = &mut *cx.gs.scenario;
 		s.resize_espionage(count as i32);
 		for i in 0..s.espionage_count {
-			read_record(&mut s.espionage, i as u32 as usize, |r| {
-				r.read(file);
-			});
+			read_record(&mut s.espionage, i as usize, |r| r.read(file));
 		}
 		if Version::of(s).unrounded_below(2.10) {
 			debug_output(STR_ESPN_2_10);
-			const COSTS: [i32; 9] = [20, 10, 10, 1, 60, 10, 100, 10, 80];
-			for (k, &cost) in COSTS.iter().enumerate() {
+			for (k, cost) in ESPIONAGE_COSTS_2_10.into_iter().enumerate() {
 				if let Some(r) = record_at(&mut s.espionage, k) {
 					r.base_cost = cost;
 				}
@@ -264,9 +256,7 @@ impl Scenario {
 		}
 		let s = &mut *cx.gs.scenario;
 		for i in 0..count as i32 {
-			read_record(&mut s.worker_jobs, i as u32 as usize, |r| {
-				r.read(file);
-			});
+			read_record(&mut s.worker_jobs, i as usize, |r| r.read(file));
 		}
 		if Version::of(s).unrounded_below(11.15) {
 			debug_output(STR_TFRM_11_15);
@@ -288,10 +278,9 @@ impl Scenario {
 		self.resize_leaders(count as i32);
 		self.first_human_player = -1;
 		for i in 0..self.leader_count {
-			let mut human = 0;
-			read_record(&mut self.leaders, i as u32 as usize, |r| {
+			let human = read_record(&mut self.leaders, i as usize, |r| {
 				r.read(file);
-				human = r.human;
+				r.human
 			});
 			if human != 0 && self.first_human_player == -1 {
 				self.first_human_player = i;
@@ -311,14 +300,12 @@ impl Scenario {
 		let count = read_header(file);
 		self.resize_units(count as i32);
 		for i in 0..self.unit_count {
-			read_record(&mut self.units, i as u32 as usize, |r| {
-				r.read(file);
-			});
+			read_record(&mut self.units, i as usize, |r| r.read(file));
 		}
 		if Version::of(self).unrounded_below(11.07) {
 			debug_output(STR_UNIT_11_07);
 			for i in 0..self.unit_count {
-				if let Some(u) = record_at(&mut self.units, i as u32 as usize) {
+				if let Some(u) = record_at(&mut self.units, i as usize) {
 					let name = u.name;
 					u.custom_name.assign_padded(name.view());
 					u.name.assign_padded(b"");
@@ -336,16 +323,14 @@ impl Scenario {
 		let s = &mut *cx.gs.scenario;
 		s.resize_world_sizes(count as i32);
 		for i in 0..s.world_size_count {
-			read_record(&mut s.world_sizes, i as u32 as usize, |r| {
-				r.read(file);
-			});
+			read_record(&mut s.world_sizes, i as usize, |r| r.read(file));
 		}
 	}
 }
 
-/// One of the jobs: its label's name and order, its civilopedia entry, its
-/// turns (the airfield's clamped as the editor's setter does [guess]) and
-/// required tech. A label the text buffer does not hold is empty.
+/// One of the jobs: its label's name and order, its civilopedia entry, one
+/// turn, its required tech and no resources. A label the text buffer does
+/// not hold is empty.
 fn add_job(cx: &mut Cx<'_>, index: i32, entry: &[u8], tech: i32) {
 	let label = |k: i32| -> Vec<u8> {
 		let at = labels::WORKER_JOBS + 4 * (2 * (index - WorkerJob::AIRFIELD) + k) as u32;
@@ -360,14 +345,8 @@ fn add_job(cx: &mut Cx<'_>, index: i32, entry: &[u8], tech: i32) {
 	};
 	job.name.assign_padded(&name);
 	job.civilopedia_entry.assign_padded(entry);
-	job.turns = if index == WorkerJob::AIRFIELD {
-		clamp_int(1, 1, 1000)
-	} else {
-		1
-	};
+	job.turns = 1;
 	job.required_tech = tech;
-	for k in 0..2 {
-		job.required_resources[k] = -1;
-	}
+	job.required_resources = [-1; 2];
 	job.order.assign_padded(&order);
 }

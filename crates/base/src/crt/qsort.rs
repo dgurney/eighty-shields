@@ -17,7 +17,6 @@ pub fn qsort<T, F: FnMut(&T, &T) -> i32>(array: &mut [T], mut compare: F) {
 	let (mut lo, mut hi) = (0usize, num - 1);
 	loop {
 		let size = hi - lo + 1;
-		let mut done = true;
 		if size <= CUTOFF {
 			shortsort(array, lo, hi, &mut compare);
 		} else {
@@ -52,7 +51,7 @@ pub fn qsort<T, F: FnMut(&T, &T) -> i32>(array: &mut [T], mut compare: F) {
 				}
 				if loguy < hi {
 					lo = loguy;
-					done = false;
+					continue;
 				}
 			} else {
 				if loguy < hi {
@@ -60,12 +59,9 @@ pub fn qsort<T, F: FnMut(&T, &T) -> i32>(array: &mut [T], mut compare: F) {
 				}
 				if lo + 1 < higuy {
 					hi = higuy - 1;
-					done = false;
+					continue;
 				}
 			}
-		}
-		if !done {
-			continue;
 		}
 		match stack.pop() {
 			Some((l, h)) => (lo, hi) = (l, h),

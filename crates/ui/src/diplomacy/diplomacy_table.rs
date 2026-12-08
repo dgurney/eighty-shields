@@ -157,8 +157,7 @@ fn draw_offers(cx: &mut UiCx<'_>, id: WindowId, ours: bool) -> bool {
 	};
 	let mut lasts = false;
 	let mut y = 0x1ccu32;
-	let mut n = 0;
-	for [kind, sub, amount] in items {
+	for (n, [kind, sub, amount]) in (0..).zip(items) {
 		if n >= first(cx) {
 			let row = n - first(cx);
 			if row < table_rows(cx, surface) {
@@ -208,7 +207,6 @@ fn draw_offers(cx: &mut UiCx<'_>, id: WindowId, ours: bool) -> bool {
 				y = y.wrapping_add(line_height(cx, surface) as u32);
 			}
 		}
-		n += 1;
 		if item_lasts(kind, sub, amount) {
 			lasts = true;
 		}
@@ -235,18 +233,17 @@ fn draw_duration(cx: &mut UiCx<'_>, id: WindowId, theirs_last: bool, ours_last: 
 		return;
 	}
 	style_red(cx, surface);
-	let mut text = labels::LASTS_TWENTY_TURNS;
-	if theirs_last && ours_last {
-		// The treaties' list holds peace where the start-up read its names.
-		let peace = form(cx, id)
-			.item(DiplomacyForm::TREATIES, 0)
-			.is_some_and(|peace| peace.offered != 0);
-		text = if peace {
-			labels::LASTS_UNTIL_WAR
-		} else {
-			labels::LASTS_OR_CANCELED
-		};
-	}
+	// The treaties' list holds peace where the start-up read its names.
+	let text = if !(theirs_last && ours_last) {
+		labels::LASTS_TWENTY_TURNS
+	} else if form(cx, id)
+		.item(DiplomacyForm::TREATIES, 0)
+		.is_some_and(|peace| peace.offered != 0)
+	{
+		labels::LASTS_UNTIL_WAR
+	} else {
+		labels::LASTS_OR_CANCELED
+	};
 	draw_centered_label(cx, surface, text, 0x13c, 0x232, 0x192);
 }
 

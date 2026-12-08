@@ -2,7 +2,7 @@
 //! items' clear, hiding, disabling, checks and icons, their measure, and
 //! a window's dismissal.
 
-use civ3_engine::drawing::{DrawingFont, DrawingFontRef};
+use civ3_engine::drawing::DrawingFont;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
 
@@ -21,12 +21,11 @@ pub(crate) fn scale(size: i32, by: i32, over: i32) -> i32 {
 	(size as u32).wrapping_mul(by as u32) as i32 / over
 }
 
-/// The menus' font, the default font where none is set.
-fn menu_font(cx: &mut UiCx<'_>) -> Option<DrawingFontRef> {
+/// The menus' font set to the default font where none is set.
+fn default_menu_font(cx: &mut UiCx<'_>) {
 	if cx.ui.font_14.is_none() {
 		cx.ui.font_14 = cx.es.default_font;
 	}
-	cx.ui.font_14
 }
 
 /// The width of `text` in the menus' font.
@@ -137,7 +136,7 @@ impl ContextMenu {
 	/// surface's markup off and its items cleared: the window's making's
 	/// error.
 	pub fn create_menu(cx: &mut UiCx<'_>, id: WindowId, owner: Option<ContextMenuOwner>) -> i32 {
-		menu_font(cx);
+		default_menu_font(cx);
 		cx.ui.windows.part_mut::<ContextMenu>(id).owner = owner;
 		let error = Form::create(cx, id, 0, 0, 0, 0, None, 0, None, None, None) as i32;
 		cx.ui.windows.part_mut::<Form>(id).surface.markup = 0;
@@ -274,26 +273,22 @@ impl ContextMenu {
 		let trimmed = cx.es.sprites[icon].trimmed_height;
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		let height = scale(trimmed, menu.icon_scale_y, menu.icon_scale);
-		if menu.row_height <= height {
-			menu.row_height = height;
-		}
+		menu.row_height = menu.row_height.max(height);
 		menu.dirty = 1;
 		ContextMenu::OK
 	}
 
 	/// The index of the item of `item_id` (0x0061af00), or -1: the items
 	/// up to the first free one.
-	pub fn find(cx: &mut UiCx<'_>, id: WindowId, item_id: i32) -> i32 {
-		let menu = cx.ui.windows.part::<ContextMenu>(id);
-		for (k, item) in menu.items.iter().enumerate() {
-			if item.id == -1 {
-				break;
-			}
-			if item.id == item_id {
-				return k as i32;
-			}
-		}
-		-1
+	pub fn find(cx: &UiCx<'_>, id: WindowId, item_id: i32) -> i32 {
+		cx.ui
+			.windows
+			.part::<ContextMenu>(id)
+			.items
+			.iter()
+			.take_while(|item| item.id != -1)
+			.position(|item| item.id == item_id)
+			.map_or(-1, |k| k as i32)
 	}
 
 	/// The item at `index` measured (0x0061af30): the widest text kept,
@@ -304,11 +299,12 @@ impl ContextMenu {
 		let Some(text) = item.text else {
 			return;
 		};
-		let mut before = 0;
-		if item.flags & MenuItem::CHECKED != 0 {
+		let mut before = if item.flags & MenuItem::CHECKED != 0 {
 			let mark = cx.ui.check_box_images[2].expect("the check box's mark");
-			before = cx.es.sprites[mark].width;
-		}
+			cx.es.sprites[mark].width
+		} else {
+			0
+		};
 		if item.flags & MenuItem::HAS_ICON != 0 {
 			let menu = cx.ui.windows.part::<ContextMenu>(id);
 			let (by, over) = (menu.icon_scale_x, menu.icon_scale);
@@ -341,7 +337,7 @@ impl ContextMenu {
 	/// before '|' and after it two gaps apart; without a text, every item
 	/// measured again from 0.
 	pub fn measure(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) {
-		menu_font(cx);
+		default_menu_font(cx);
 		let Some(text) = text else {
 			cx.ui.windows.part_mut::<ContextMenu>(id).text_width = 0;
 			for k in 0..ContextMenu::CAPACITY {
@@ -369,7 +365,7 @@ impl ContextMenu {
 
 	/// The chosen item's index (0x0061b200), or -1 for none or a disabled
 	/// one.
-	pub fn get_chosen(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	pub fn get_chosen(cx: &UiCx<'_>, id: WindowId) -> i32 {
 		let menu = cx.ui.windows.part::<ContextMenu>(id);
 		let k = menu.chosen;
 		if k == -1 || menu.items[k as usize].flags & MenuItem::SUBMENU != 0 {

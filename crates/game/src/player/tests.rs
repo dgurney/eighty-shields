@@ -394,11 +394,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 		let citizens = c.population.size.min(5);
 		let (cid, race) = (c.id, i32::from(c.owner) % C);
 		for _ in 0..citizens {
-			let mut zid = -5;
-			let z = gs.cities[city]
-				.citizens
-				.add(&mut gs.citizens, Some(&mut zid))
-				.unwrap();
+			let (z, zid) = gs.cities[city].citizens.add(&mut gs.citizens);
 			Citizen::init(gs, z, zid, cid, race);
 			gs.citizens[z].mood = r.below(4);
 		}

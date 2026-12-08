@@ -52,21 +52,17 @@ impl WorkerJob {
 
 	/// No names, one turn, nothing required.
 	pub fn new() -> Self {
-		let mut r = Self::default();
-		r.unread = 0;
-		r.name.assign_padded(b"");
-		r.civilopedia_entry.assign_padded(b"");
-		r.turns = 1;
-		r.required_tech = -1;
-		r.required_resources = [-1; 2];
-		r.order.assign_padded(b"");
-		r
+		Self {
+			turns: 1,
+			required_tech: -1,
+			required_resources: [-1; 2],
+			..Self::default()
+		}
 	}
 
 	/// The record reader (reader.rs): the name and the entry as one group,
 	/// the turns and the tech as another, then the resources and the order.
-	/// Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		let _ = r.field_of(&mut self.name) && r.field_of(&mut self.civilopedia_entry);
@@ -74,12 +70,12 @@ impl WorkerJob {
 		r.field_of(&mut self.required_resources);
 		r.field_of(&mut self.order);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.name);
 		w.one_field(&self.civilopedia_entry);
@@ -87,7 +83,7 @@ impl WorkerJob {
 		w.one_field(&self.required_tech);
 		w.one_field(&self.required_resources);
 		w.one_field(&self.order);
-		w.finish()
+		w.finish();
 	}
 }
 

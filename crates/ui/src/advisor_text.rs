@@ -43,10 +43,7 @@ pub fn font(cx: &UiCx<'_>, size: u32) -> Option<DrawingFontRef> {
 
 /// A font's width of `text`, 0 without the font.
 pub fn font_text_width(cx: &mut UiCx<'_>, font: Option<DrawingFontRef>, text: &[u8]) -> i32 {
-	match font {
-		Some(font) => DrawingFont::text_width(cx.es, font, text) as i32,
-		None => 0,
-	}
+	font.map_or(0, |font| DrawingFont::text_width(cx.es, font, text) as i32)
 }
 
 /// A font's baseline height, 0 without the font.
@@ -130,10 +127,8 @@ pub fn fit_by_surface(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32) {
 	if Surface::text_width(cx, surface, Some(&temp(cx))) as i32 <= width {
 		return;
 	}
-	let mut end = cx.es.temp_str.size();
-	loop {
+	for end in (0..=cx.es.temp_str.size()).rev() {
 		cx.es.temp_str.data_mut()[end] = 0;
-		end -= 1;
 		if Surface::text_width(cx, surface, Some(&temp(cx))) as i32 <= width {
 			break;
 		}
@@ -150,11 +145,12 @@ pub fn fit_cutting(cx: &mut UiCx<'_>, text: &mut [u8], surface: SurfaceAt, width
 	if !wider(cx, text) {
 		return;
 	}
-	let mut end = civ3_base::text::cstr::len(text) as isize - 1;
+	// Measured a second time, as the original does: measuring marked-up
+	// text resets the surface's markup state, which this measure starts
+	// from.
 	if wider(cx, text) {
-		loop {
-			text[end as usize] = 0;
-			end -= 1;
+		for end in (0..civ3_base::text::cstr::len(text)).rev() {
+			text[end] = 0;
 			if !wider(cx, text) {
 				break;
 			}

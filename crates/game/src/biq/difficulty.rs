@@ -47,8 +47,8 @@ pub struct Difficulty {
 impl Difficulty {
 	pub const TAG: u32 = fourcc(b"DIFF");
 
-	/// The name, then the rest as one group. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// The name, then the rest as one group.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.name);
@@ -67,12 +67,12 @@ impl Difficulty {
 			&& r.field_of(&mut self.corruption_percent)
 			&& r.field_of(&mut self.quelled_citizens);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.name);
 		w.one_field(&self.content_citizens);
@@ -89,7 +89,7 @@ impl Difficulty {
 		w.one_field(&self.ai_trade_rate);
 		w.one_field(&self.corruption_percent);
 		w.one_field(&self.quelled_citizens);
-		w.finish()
+		w.finish();
 	}
 }
 

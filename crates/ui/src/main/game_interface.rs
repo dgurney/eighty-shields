@@ -34,7 +34,7 @@ use crate::advisor_tree::TechTree;
 use crate::advisors_form::AdvisorsForm;
 use crate::aerial_view::AerialView;
 use crate::animator_state::Animator;
-use crate::choice_grid::ChoiceGridState;
+
 use crate::city_form::CityForm;
 use crate::civilopedia::Civilopedia;
 use crate::context_menu::ContextMenu;
@@ -48,6 +48,7 @@ use crate::era_splash::EraSplash;
 use crate::file_browser::FileBrowser;
 use crate::file_window::FileWindow;
 use crate::history_book::HistoryBook;
+use crate::main::main_screen_revolution::show_picture;
 use crate::main_screen::{MainGui, MainScreen, NoticeAction};
 use crate::map_view::MapView;
 use crate::mp_setup_screen::MpSession;
@@ -178,11 +179,11 @@ impl Interface for InterfaceState {
 	}
 
 	fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool {
-		self.screen().unit_on_screen(gs, u, margin_x, margin_y) != 0
+		self.screen().unit_on_screen(gs, u, margin_x, margin_y)
 	}
 
 	fn watches(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> bool {
-		self.screen().watches_unit_at(gs, x, y, u) != 0
+		self.screen().watches_unit_at(gs, x, y, u)
 	}
 
 	fn screen_tiles(&self) -> ScreenTiles {
@@ -329,9 +330,9 @@ impl Interface for InterfaceState {
 
 	fn popup_entered(
 		&mut self,
-		gs: &mut GameState,
+		_gs: &mut GameState,
 		es: &mut EngineState,
-		form: PopupForm,
+		_form: PopupForm,
 	) -> Vec<u8> {
 		es.entered_text[0].view().to_vec()
 	}
@@ -361,15 +362,7 @@ impl Interface for InterfaceState {
 		id: i32,
 	) {
 		let popup = self.popup_of(form);
-		let grid = self.choices_of(form);
-		let cx = &mut UiCx::new(gs, es, self);
-		let count = ChoiceGridState::of(&cx.ui.windows, grid)
-			.pictures
-			.list
-			.count;
-		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 =
-			if count == 0 { Some(picture) } else { None };
-		crate::controls::choice_grid::popup_picture_set(cx, grid, Some(picture), None, id);
+		show_picture(&mut UiCx::new(gs, es, self), popup, picture, id);
 	}
 
 	fn popup_drop_picture(
@@ -503,22 +496,14 @@ impl Interface for InterfaceState {
 		es: &mut EngineState,
 		form: PopupForm,
 		picture: PopupPicture,
-		id: i32,
+		_id: i32,
 		kind: i32,
 	) {
 		let sprite = match picture {
 			PopupPicture::Embassy => self.city_icon_sprites[2],
 		};
 		let popup = self.popup_of(form);
-		let grid = self.choices_of(form);
-		let cx = &mut UiCx::new(gs, es, self);
-		let count = ChoiceGridState::of(&cx.ui.windows, grid)
-			.pictures
-			.list
-			.count;
-		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 =
-			if count == 0 { Some(sprite) } else { None };
-		crate::controls::choice_grid::popup_picture_set(cx, grid, Some(sprite), None, kind);
+		show_picture(&mut UiCx::new(gs, es, self), popup, sprite, kind);
 	}
 
 	fn popup_show(&mut self, gs: &mut GameState, es: &mut EngineState, form: PopupForm) -> i32 {
@@ -533,7 +518,7 @@ impl Interface for InterfaceState {
 		gs: &mut GameState,
 		es: &mut EngineState,
 		form: PopupForm,
-		how: PopupEnd,
+		_how: PopupEnd,
 	) {
 		let popup = self.popup_of(form);
 		GamePopup::destruct(&mut UiCx::new(gs, es, self), popup);
@@ -551,7 +536,7 @@ impl Interface for InterfaceState {
 	/// The record of the form freed, with its storage where it is the
 	/// rule's own; nothing else, as the original's destructor of the
 	/// storage runs no window's destructor.
-	fn popup_release(&mut self, gs: &mut GameState, es: &mut EngineState, form: PopupForm) {
+	fn popup_release(&mut self, _gs: &mut GameState, es: &mut EngineState, form: PopupForm) {
 		let entry = self
 			.popup_forms
 			.remove(form.cast())
@@ -633,8 +618,7 @@ impl Interface for InterfaceState {
 	}
 
 	fn name_unit(&mut self, gs: &mut GameState, es: &mut EngineState, u: UnitRef, leader: bool) {
-		let screen = self.main_screen.id;
-		MainScreen::name_unit(&mut UiCx::new(gs, es, self), screen, u, u8::from(leader));
+		MainScreen::name_unit(&mut UiCx::new(gs, es, self), u, leader);
 	}
 
 	fn confirm_population_unit(
@@ -810,7 +794,7 @@ impl Interface for InterfaceState {
 
 	/// Each end is the window's destructor, which the load's cancel, the
 	/// save and the load inline as far as differing parts of it.
-	fn file_window_close(&mut self, gs: &mut GameState, es: &mut EngineState, how: FileWindowEnd) {
+	fn file_window_close(&mut self, gs: &mut GameState, es: &mut EngineState, _how: FileWindowEnd) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let window = cx.ui.file_window.take();
 		end_owned(cx, window, FileWindow::destruct);
@@ -925,12 +909,7 @@ impl Interface for InterfaceState {
 		deferred: bool,
 	) {
 		let screen = self.main_screen.id;
-		MainScreen::disorder_report(
-			&mut UiCx::new(gs, es, self),
-			screen,
-			city,
-			u8::from(deferred),
-		);
+		MainScreen::disorder_report(&mut UiCx::new(gs, es, self), screen, city, deferred);
 	}
 
 	fn civ_destroyed(&mut self, gs: &mut GameState, es: &mut EngineState, dead: i32, killer: i32) {
@@ -1025,7 +1004,7 @@ impl Interface for InterfaceState {
 
 	fn draw_tile(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32) {
 		let screen = self.main_screen.id;
-		MainScreen::draw_tile(&mut UiCx::new(gs, es, self), screen, x, y, 0, 0);
+		MainScreen::draw_tile(&mut UiCx::new(gs, es, self), screen, x, y);
 	}
 
 	fn extend_dirty(&mut self, x: i32, y: i32) {
@@ -1060,7 +1039,7 @@ impl Interface for InterfaceState {
 
 	fn show_tile(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32) -> bool {
 		let screen = self.main_screen.id;
-		MainScreen::show_tile(&mut UiCx::new(gs, es, self), screen, x, y) != 0
+		MainScreen::show_tile(&mut UiCx::new(gs, es, self), screen, x, y)
 	}
 
 	fn center_on(
@@ -1103,8 +1082,8 @@ impl Interface for InterfaceState {
 
 	fn new_selectable_unit(
 		&mut self,
-		gs: &mut GameState,
-		es: &mut EngineState,
+		_gs: &mut GameState,
+		_es: &mut EngineState,
 		owner: i32,
 		id: i32,
 	) {
@@ -1234,7 +1213,7 @@ impl Interface for InterfaceState {
 		crate::screens::front_end::game_start(&mut UiCx::new(gs, es, self), u8::from(loaded))
 	}
 
-	fn game_running(&mut self, gs: &mut GameState, es: &mut EngineState) {
+	fn game_running(&mut self, gs: &mut GameState, _es: &mut EngineState) {
 		gs.no_game_running = 0;
 	}
 

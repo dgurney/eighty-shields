@@ -13,14 +13,13 @@ impl UnitTypeArt {
 		es: &mut EngineState,
 		art: UnitTypeArtRef,
 		kind: u32,
-		animation: &mut Animation,
+		_animation: &mut Animation,
 	) -> u32 {
-		let _ = animation;
 		let sound = es.unit_type_arts[art].sounds.items()[kind as usize];
-		if let Some(sound) = sound {
-			if Sound::is_playing(es, sound) != 0 {
-				Sound::stop(es, sound);
-			}
+		if let Some(sound) = sound
+			&& Sound::is_playing(es, sound) != 0
+		{
+			Sound::stop(es, sound);
 		}
 		0
 	}

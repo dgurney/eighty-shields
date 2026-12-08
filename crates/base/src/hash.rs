@@ -45,11 +45,9 @@ pub const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// FNV-1a 64 of `bytes`, continued from `hash`.
 pub fn fnv1a64(bytes: &[u8], hash: u64) -> u64 {
-	let mut hash = hash;
-	for &b in bytes {
-		hash = (hash ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
-	}
-	hash
+	bytes.iter().fold(hash, |hash, &b| {
+		(hash ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+	})
 }
 
 /// A class's walk for the value hash.
@@ -188,10 +186,7 @@ impl<T: 'static> Reference for Handle<T> {
 
 impl<R: Reference> Reference for Option<R> {
 	fn target(&self) -> Target {
-		match self {
-			Some(r) => r.target(),
-			None => Target::Null,
-		}
+		self.as_ref().map_or(Target::Null, R::target)
 	}
 }
 

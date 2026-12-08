@@ -123,9 +123,7 @@ fn records(gs: &mut GameState, r: &mut Lcg) {
 fn citizens(gs: &mut GameState, city: CityRef, r: &mut Lcg) -> u64 {
 	let mut digest = BASIS;
 	for k in 0..14 {
-		let mut id = -5;
-		let c = &mut gs.cities[city];
-		let z = c.citizens.add(&mut gs.citizens, Some(&mut id)).unwrap();
+		let (z, id) = gs.cities[city].citizens.add(&mut gs.citizens);
 		let cid = gs.cities[city].id;
 		crate::city::Citizen::init(gs, z, id, cid, if k % 3 == 0 { 5 } else { 3 });
 		digest = mix(digest, id);

@@ -23,13 +23,11 @@ fn screen_player(h: &Harness) -> i32 {
 }
 
 fn strategic_count(h: &mut Harness, city: CityRef) -> i32 {
-	let mut n = 0;
-	for g in 0..h.gs.scenario.resource_count {
-		if City::has_resource(&mut h.gs, city, g) && scenario::resource(&h.gs, g).is_strategic() {
-			n += 1;
-		}
-	}
-	n
+	(0..h.gs.scenario.resource_count)
+		.filter(|&g| {
+			City::has_resource(&mut h.gs, city, g) && scenario::resource(&h.gs, g).is_strategic()
+		})
+		.count() as i32
 }
 
 /// The popup's strategic resources of `city` as the city screen's button
@@ -53,12 +51,10 @@ fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &st
 	// are sprites of the engine's arena: each icon shows through a copy
 	// there, as the city screen's button shows it.
 	let mut copies = Vec::new();
-	let mut g = cx.gs.scenario.resource_count - 1;
-	while g >= 0 {
+	for g in (0..cx.gs.scenario.resource_count).rev() {
 		let good = scenario::resource(cx.gs, g);
 		let (strategic, icon) = (good.is_strategic(), good.icon);
 		if !City::has_resource(cx.gs, city, g) || !strategic {
-			g -= 1;
 			continue;
 		}
 		let spare = cx.gs.players[me as usize]
@@ -79,7 +75,6 @@ fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &st
 		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 =
 			if pictures != 0 { None } else { sprite };
 		civ3_ui::controls::choice_grid::popup_picture_set(cx, choices, sprite, Some(&caption), g);
-		g -= 1;
 	}
 	queue_steps(steps);
 	let result = Popup::show(cx, popup, 0, None);

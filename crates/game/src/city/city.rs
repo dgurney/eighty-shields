@@ -15,10 +15,8 @@ use crate::city::{
 use crate::engine::dataio::{self, BlockBound, DataIO, DataIOBase};
 use crate::engine::saved_fields::SavedFields;
 use crate::game::{Date, DateAt, year_to_turn};
-use crate::id_list::{CitizensList, IdList};
-use crate::list_classes::{
-	CITIZEN_ITEM_VTABLE, CITY_BASE_ITEM_VTABLE, CITY_ITEM_VTABLE, LIST_ITEM_VTABLE,
-};
+use crate::id_list::{CitizensList, IdItem, IdList};
+use crate::list_classes::{CITIZEN_ITEM_VTABLE, CITY_BASE_ITEM_VTABLE, CITY_ITEM_VTABLE};
 use crate::object_lifetimes::{
 	HEAP_LIMIT, frame_place, heap_array, member_place, place_of, read_record_at, save_block,
 	save_load, save_tail, set_block_at, write_record_at,
@@ -140,21 +138,21 @@ impl City {
 
 	/// Its level by its size (0x00427540): a town (0) up to the RULE's
 	/// city_level_max_size[0], a city (1) up to its [1], else a metropolis (2).
-	pub fn size_level(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn size_level(gs: &GameState, city: CityRef) -> i32 {
 		let size = gs.cities[city].population.size;
 		let city_max = gs.scenario.rules.city_level_max_size[1];
 		if size > city_max {
 			return 2;
 		}
 		let town_max = gs.scenario.rules.city_level_max_size[0];
-		if size > town_max { 1 } else { 0 }
+		i32::from(size > town_max)
 	}
 
-	pub fn is_metropolis(gs: &mut GameState, city: CityRef) -> u32 {
+	pub fn is_metropolis(gs: &GameState, city: CityRef) -> u32 {
 		u32::from(City::size_level(gs, city) >= 2)
 	}
 
-	pub fn is_city_or_larger(gs: &mut GameState, city: CityRef) -> u32 {
+	pub fn is_city_or_larger(gs: &GameState, city: CityRef) -> u32 {
 		u32::from(City::size_level(gs, city) >= 1)
 	}
 
@@ -165,55 +163,42 @@ impl City {
 	/// vtables, "CITY" and its fields.
 	pub fn new_base(gs: &mut GameState, es: &mut EngineState, city: CityRef) -> Self {
 		let buildings = gs.scenario.building_count;
+		let founded = city_member(city, civ3_base::original_offset!(City, "founded"));
 		let mut c = City {
-			io: DataIOBase::new(),
-			item_vtable: LIST_ITEM_VTABLE,
+			io: DataIOBase {
+				vtable: vtable!(CITY_BASE_VTABLE),
+				fourcc: record_code(STR_CITY, true),
+				..DataIOBase::new()
+			},
+			item_vtable: CITY_BASE_ITEM_VTABLE,
+			buildings: CityBuildings::new(
+				gs,
+				city_member(city, civ3_base::original_offset!(City, "buildings")),
+			),
+			citizens: CitizensList::new(),
+			population: CityPopulation::new(),
+			improvements: Bitmap::new(
+				buildings,
+				city_member(city, civ3_base::original_offset!(City, "improvements")),
+			),
+			improvements_too: Bitmap::new(
+				buildings,
+				city_member(city, civ3_base::original_offset!(City, "improvements_too")),
+			),
+			founded: Date::new(gs, founded.owner, founded.offset),
+			ctpg: CityCtpg::new(gs),
+			animation: Animation::new(es),
+			record_version: City::CURRENT_RECORD_VERSION,
+			timer_count: buildings,
 			..City::default()
 		};
-		c.buildings = CityBuildings::new(
-			gs,
-			city_member(city, civ3_base::original_offset!(City, "buildings")),
-		);
-		c.citizens = CitizensList::new();
-		c.population = CityPopulation::new();
-		c.improvements = Bitmap::new(
-			buildings,
-			city_member(city, civ3_base::original_offset!(City, "improvements")),
-		);
-		c.improvements_too = Bitmap::new(
-			buildings,
-			city_member(city, civ3_base::original_offset!(City, "improvements_too")),
-		);
-		let founded = city_member(city, civ3_base::original_offset!(City, "founded"));
-		c.founded = Date::new(gs, founded.owner, founded.offset);
-		c.ctpg = CityCtpg::new(gs);
-		c.animation = Animation::new(es);
-		c.io.vtable = vtable!(CITY_BASE_VTABLE);
-		c.item_vtable = CITY_BASE_ITEM_VTABLE;
-
-		c.io.fourcc = record_code(STR_CITY, true);
-		c.queue_row = 0;
-		c.extra_shields = 0;
-		c.record_version = City::CURRENT_RECORD_VERSION;
-		let timers = gs.scenario.building_count;
-		c.timer_count = timers;
-		let initial = 0;
 		// A count whose timers' bytes pass the heap's limit (an edited
 		// scenario's, which the BIQ's reader keeps) gets no timers, where
 		// the original's block wraps or is refused and its fill runs past
-		// it; the stores stop at the vector's end.
-		if timers_fit(&c.timer_vector, timers as u32) {
-			c.timer_vector.resize_entry(timers as u32, initial);
+		// it.
+		if timers_fit(&c.timer_vector, buildings as u32) {
+			c.timer_vector.resize_entry(buildings as u32, 0);
 		}
-		for timer in c
-			.timer_vector
-			.items_mut()
-			.iter_mut()
-			.take(c.timer_count.max(0) as usize)
-		{
-			*timer = 0;
-		}
-		c.extra_shields = 0;
 		c
 	}
 
@@ -327,9 +312,9 @@ impl City {
 		if read == 0 {
 			return 0;
 		}
-		let animation = cx.gs.cities[city].animation_id as u32;
+		let animation = cx.gs.cities[city].animation_id;
 		if animation != 0 {
-			City::animation_setup(cx, city, animation as i32, true, ANIMATION_UNREAD);
+			City::animation_setup(cx, city, animation, true, ANIMATION_UNREAD);
 		}
 		for range in &HEAD_BLOCKS[1..] {
 			let n = read_city_record(cx.gs, city, range, save_tail(bytes, read));
@@ -357,17 +342,14 @@ impl City {
 		}
 		read += n;
 		{
+			// The copy keeps its own vtable.
 			let c = &mut cx.gs.cities[city];
 			let (improvements, too) = (&c.improvements, &mut c.improvements_too);
-			too.io.last_error = improvements.io.last_error;
-			too.io.fourcc = improvements.io.fourcc;
-			too.io.size = improvements.io.size;
-			too.io.reserved = improvements.io.reserved;
-			too.io.block_begin = improvements.io.block_begin;
-			too.io.block_end = improvements.io.block_end;
-			for k in 0..32 {
-				too.bits[k] = improvements.bits[k];
-			}
+			too.io = DataIOBase {
+				vtable: too.io.vtable,
+				..improvements.io
+			};
+			too.bits = improvements.bits;
 			too.bit_count = improvements.bit_count;
 			too.byte_count = improvements.byte_count;
 		}
@@ -426,7 +408,6 @@ impl City {
 			let c = &mut cx.gs.cities[city];
 			let vector = &mut c.timer_vector;
 			c.timer_count = count as i32;
-			let initial = 0;
 			let size = if vector.first.is_some() {
 				vector.last
 			} else {
@@ -435,7 +416,7 @@ impl City {
 			// As the constructor's, no timers past the heap's limit.
 			if size < count {
 				if timers_fit(vector, count - size) {
-					vector.insert(vector.last, count - size, initial);
+					vector.insert(vector.last, count - size, 0);
 				}
 			} else if count < vector.size() {
 				vector.erase(count, vector.last);
@@ -537,9 +518,10 @@ fn read_citizens(cx: &mut Cx<'_>, city: CityRef, bytes: &[u8], read: &mut u32) -
 fn new_entries(count: i32) -> Option<Vec<BuildingEntry>> {
 	let mut entries = heap_array::<BuildingEntry>(count as u32, ENTRY_SIZE)?;
 	for e in entries.iter_mut().take(count.max(0) as usize) {
-		e.year = 0;
-		e.civ = -1;
-		e.culture = 0;
+		*e = BuildingEntry {
+			civ: -1,
+			..BuildingEntry::default()
+		};
 	}
 	Some(entries)
 }
@@ -550,15 +532,15 @@ impl CityBuildings {
 	/// The buildings' record at `place`: no entries, then as many as the
 	/// scenario's buildings, "BINF".
 	pub fn new(gs: &mut GameState, place: BlockBound) -> Self {
-		let n = gs.scenario.building_count as u32;
 		let mut b = CityBuildings {
-			io: DataIOBase::new(),
+			io: DataIOBase {
+				vtable: vtable!(CITY_BUILDINGS_VTABLE),
+				fourcc: record_code(STR_BINF, true),
+				..DataIOBase::new()
+			},
 			..CityBuildings::default()
 		};
-		b.io.vtable = vtable!(CITY_BUILDINGS_VTABLE);
-		b.entries = None;
-		b.resize(n as i32);
-		b.io.fourcc = record_code(STR_BINF, true);
+		b.resize(gs.scenario.building_count);
 		set_block_at(&mut b.io, place, &CITY_BUILDINGS_BLOCK);
 		b
 	}
@@ -589,12 +571,7 @@ impl CityBuildings {
 		let n = dataio::read(&mut CityBuildingsOf(city), cx, bytes);
 		let b = &mut cx.gs.cities[city].buildings;
 		if was != b.count {
-			if b.entries.is_some() {
-				b.entries = None;
-			}
-			if b.count != 0 {
-				b.entries = new_entries(b.count);
-			}
+			b.resize(b.count);
 		}
 		// The copy of count * 12 bytes, as the original's, stopped at the
 		// entries' end where their block is none, and zeros past the save's
@@ -620,29 +597,22 @@ impl CityBuildings {
 
 	/// `count` entries, made anew.
 	pub fn resize(&mut self, count: i32) {
-		let b = self;
-		b.count = count;
-		if b.entries.is_some() {
-			b.entries = None;
-		}
-		if b.count != 0 {
-			b.entries = new_entries(b.count);
-		}
+		self.count = count;
+		self.entries = if count != 0 { new_entries(count) } else { None };
 	}
 }
 
 impl CityPopulation {
 	/// None of each, "POPD".
 	pub fn new() -> Self {
-		let mut p = CityPopulation {
-			io: DataIOBase::new(),
+		CityPopulation {
+			io: DataIOBase {
+				vtable: vtable!(CITY_POPULATION_VTABLE),
+				fourcc: record_code(STR_POPD, true),
+				..DataIOBase::new()
+			},
 			..CityPopulation::default()
-		};
-		p.io.vtable = vtable!(CITY_POPULATION_VTABLE);
-		p.specialists = 0;
-		p.size = 0;
-		p.io.fourcc = record_code(STR_POPD, true);
-		p
+		}
 	}
 
 	/// The record as the save's format has it: two dwords, or before major
@@ -680,11 +650,13 @@ impl Bitmap {
 	/// A bitmap at `place` of `bit_count` bits, all clear, "BITM".
 	pub fn new(bit_count: i32, place: BlockBound) -> Self {
 		let mut b = Bitmap {
-			io: DataIOBase::new(),
+			io: DataIOBase {
+				vtable: vtable!(BITMAP_VTABLE),
+				fourcc: record_code(STR_BITM, true),
+				..DataIOBase::new()
+			},
 			..Bitmap::default()
 		};
-		b.io.vtable = vtable!(BITMAP_VTABLE);
-		b.io.fourcc = record_code(STR_BITM, true);
 		set_block_at(&mut b.io, place, &BITMAP_BLOCK);
 		b.init(bit_count, true);
 		b
@@ -699,34 +671,30 @@ fn ctpg_place(city: CityRef) -> BlockBound {
 	member_place(place_of(city), civ3_base::original_offset!(City, "ctpg"))
 }
 
-/// Its fields as a set-up leaves them, by a date at the time scale's start.
-fn ctpg_reset(gs: &GameState, p: &mut CityCtpg, d: &mut Date) {
+/// The set-up: "CTPG", and its fields as a set-up leaves them, by a date of
+/// the frame's reset to the time scale's start.
+fn ctpg_init(gs: &GameState, p: &mut CityCtpg) {
 	let frame = frame_place();
-	d.reset_to_start(gs, frame.owner, frame.offset);
+	let mut date = Date::new(gs, frame.owner, frame.offset);
+	p.io.fourcc = record_code(STR_CTPG, true);
+	date.reset_to_start(gs, frame.owner, frame.offset);
 	p.unknown_20 = 0;
-	let year = d.year;
-	p.year = if year != 0 { year } else { 1 };
+	p.year = if date.year != 0 { date.year } else { 1 };
 	p.infected = 0;
 	p.losses = 0;
 	p.unknown_1c = 1;
 }
 
-/// The set-up: "CTPG", and the reset by a date of the frame's.
-fn ctpg_init(gs: &GameState, p: &mut CityCtpg) {
-	let frame = frame_place();
-	let mut date = Date::new(gs, frame.owner, frame.offset);
-	p.io.fourcc = record_code(STR_CTPG, true);
-	ctpg_reset(gs, p, &mut date);
-}
-
 impl CityCtpg {
 	/// The CTPG record, set up.
-	pub fn new(gs: &mut GameState) -> Self {
+	pub fn new(gs: &GameState) -> Self {
 		let mut p = CityCtpg {
-			io: DataIOBase::new(),
+			io: DataIOBase {
+				vtable: vtable!(CITY_CTPG_VTABLE),
+				..DataIOBase::new()
+			},
 			..CityCtpg::default()
 		};
-		p.io.vtable = vtable!(CITY_CTPG_VTABLE);
 		ctpg_init(gs, &mut p);
 		p
 	}
@@ -776,25 +744,21 @@ impl Citizen {
 	/// index, race or tile, "CTZN" and its block.
 	pub fn new(citizen: CitizenRef) -> Self {
 		let mut c = Citizen {
-			io: DataIOBase::new(),
+			io: DataIOBase {
+				vtable: vtable!(CITIZEN_VTABLE),
+				fourcc: record_code(STR_CTZN, true),
+				..DataIOBase::new()
+			},
+			list_item: IdItem {
+				vtable: CITIZEN_ITEM_VTABLE,
+			},
+			mood: Citizen::CONTENT,
+			city_id: -1,
+			index: -1,
+			owner_race: -1,
+			owner_turn: -1,
 			..Citizen::default()
 		};
-		c.list_item.vtable = LIST_ITEM_VTABLE;
-		c.io.vtable = vtable!(CITIZEN_VTABLE);
-		c.list_item.vtable = CITIZEN_ITEM_VTABLE;
-		c.status = 0;
-		c.tile = 0;
-		c.tip.data_mut()[0] = 0;
-		c.mood = Citizen::CONTENT;
-		c.unknown_12c = 0;
-		c.race_turn = 0;
-		c.city_id = -1;
-		c.index = -1;
-		c.worker_type = 0;
-		c.race = 0;
-		c.owner_race = -1;
-		c.owner_turn = -1;
-		c.io.fourcc = record_code(STR_CTZN, true);
 		set_block_at(&mut c.io, place_of(citizen), &CITIZEN_BLOCK);
 		c
 	}

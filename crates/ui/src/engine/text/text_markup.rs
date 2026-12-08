@@ -8,7 +8,7 @@ use civ3_engine::pcx::Surface;
 
 use crate::engine::form::SurfaceAt;
 use crate::engine::text::text_alignment::{
-	SurfaceTextAlignment, byte, text_scan_draw_boundary, text_scan_dropdown_boundary,
+	SurfaceTextAlignment, byte, primary_font, text_scan_draw_boundary, text_scan_dropdown_boundary,
 	text_scan_link_boundary,
 };
 use crate::state::UiCx;
@@ -112,8 +112,9 @@ impl Markup {
 	}
 
 	/// Past the mark: the rest of `$LINK<` or a drop-down's command, a
-	/// drop-down's end (its arrow's width), and a link's target, which ends
-	/// the link; the style after it set.
+	/// drop-down's end, and a link's target, which ends the link; the style
+	/// after it set. Where the text goes on, and the drop-down's arrow's
+	/// width at its end (0 elsewhere).
 	fn after(
 		&self,
 		cx: &mut UiCx<'_>,
@@ -121,8 +122,8 @@ impl Markup {
 		mut at: usize,
 		remaining: &mut u32,
 		mut next_style: u32,
-		arrow_width: &mut u32,
-	) -> usize {
+	) -> (usize, u32) {
+		let mut arrow_width = 0;
 		let tag = self.surface.get(cx).tag;
 		if tag == 1 {
 			at += 5;
@@ -132,7 +133,7 @@ impl Markup {
 			*remaining = remaining.wrapping_sub(9);
 		} else if self.dropdown(cx) == 2 {
 			self.set_dropdown(cx, 0);
-			*arrow_width = if self.surface.get(cx).dropdown_arrow.is_some() {
+			arrow_width = if self.surface.get(cx).dropdown_arrow.is_some() {
 				25
 			} else {
 				30
@@ -151,7 +152,7 @@ impl Markup {
 		}
 		self.set_style(cx, next_style);
 		*remaining = remaining.wrapping_sub(1);
-		at
+		(at, arrow_width)
 	}
 }
 
@@ -161,15 +162,6 @@ fn font_at(cx: &mut UiCx<'_>, surface: SurfaceAt, style: u32) -> DrawingFontRef 
 	fonts[style as usize]
 		.or(fonts[0])
 		.expect("measuring sets the surface's first font")
-}
-
-fn first_font(cx: &mut UiCx<'_>, surface: SurfaceAt) -> DrawingFontRef {
-	let default = cx.es.default_font;
-	let fonts = &mut surface.get(cx).fonts;
-	if fonts[0].is_none() {
-		fonts[0] = default;
-	}
-	fonts[0].expect("the engine's default font is made before any text is measured")
 }
 
 /// The engine surface's text measured and wrapped with its markup, as
@@ -212,7 +204,7 @@ impl SurfaceTextMarkup for Surface {
 
 	fn text_width_n(cx: &mut UiCx<'_>, surface: SurfaceAt, text: &[u8], length: u32) -> u32 {
 		let mut remaining = length;
-		let first = first_font(cx, surface);
+		let first = primary_font(cx, surface);
 		if surface.get(cx).markup == 0 {
 			return DrawingFont::text_width_n(cx.es, first, text, remaining as i32);
 		}
@@ -224,9 +216,7 @@ impl SurfaceTextMarkup for Surface {
 		let mut total = 0u32;
 		let mut at = 0usize;
 		loop {
-			let mut count = remaining;
-			let mut delimiter = markup.boundary(cx, text, at, &mut count);
-			remaining = count;
+			let mut delimiter = markup.boundary(cx, text, at, &mut remaining);
 			if (remaining as i32) < 1 {
 				let style = markup.style(cx);
 				let font = font_at(cx, surface, style);
@@ -254,15 +244,8 @@ impl SurfaceTextMarkup for Surface {
 				tail(text, at),
 				(delimiter - at) as i32,
 			));
-			let mut arrow_width = 0;
-			at = markup.after(
-				cx,
-				text,
-				delimiter,
-				&mut remaining,
-				next_style,
-				&mut arrow_width,
-			);
+			let (next, arrow_width) = markup.after(cx, text, delimiter, &mut remaining, next_style);
+			at = next;
 			total = total.wrapping_add(arrow_width);
 			// A delimiter inside a drop-down's label can repeat its
 			// nine-byte skip past the terminating NUL; the original then
@@ -283,7 +266,7 @@ impl SurfaceTextMarkup for Surface {
 		length: u32,
 	) -> Option<usize> {
 		let mut remaining = length;
-		let first = first_font(cx, surface);
+		let first = primary_font(cx, surface);
 		{
 			let s = surface.get(cx);
 			if s.wrap_dropdown == 2 {
@@ -307,9 +290,7 @@ impl SurfaceTextMarkup for Surface {
 		let end = cstr::len(text);
 		let mut at = 0usize;
 		loop {
-			let mut count = remaining;
-			let mut delimiter = markup.boundary(cx, text, at, &mut count);
-			remaining = count;
+			let mut delimiter = markup.boundary(cx, text, at, &mut remaining);
 			let last = (remaining as i32) < 1;
 			let next_style = if last {
 				markup.style(cx)
@@ -342,15 +323,7 @@ impl SurfaceTextMarkup for Surface {
 				markup.set_dropdown(cx, 0);
 				return None;
 			}
-			let mut arrow_width = 0;
-			at = markup.after(
-				cx,
-				text,
-				delimiter,
-				&mut remaining,
-				next_style,
-				&mut arrow_width,
-			);
+			(at, _) = markup.after(cx, text, delimiter, &mut remaining, next_style);
 			if at > end {
 				surface.get(cx).tag = 0;
 				markup.set_dropdown(cx, 0);
@@ -365,14 +338,13 @@ impl SurfaceTextMarkup for Surface {
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
 		text: Option<&[u8]>,
-		width: i32,
+		mut width: i32,
 		mut lines: Option<&mut Vec<usize>>,
 		count_out: Option<&mut u32>,
 	) -> u32 {
 		let Some(text) = text else {
 			return 0;
 		};
-		let mut width = width;
 		{
 			let s = surface.get(cx);
 			s.lines = 0;

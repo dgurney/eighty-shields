@@ -1,16 +1,12 @@
 //! A city's citizens at work, the tiles of its area they work, its
 //! specialists, the food they eat, and a new citizen in its list.
 //!
-//! The original inlines the food its citizens eat in each of these, and
-//! the tiles' index as tile_at's. neighbor_offset's offsets are locals
-//! whose addresses it passes, or an argument's slot it has read, which stay
-//! locals here.
+//! The original inlines the food its citizens eat in each of these.
 
 use civ3_base::Arena;
 
 use crate::city::{Citizen, CitizenRef, City, CityRef};
 use crate::id_list::{CitizensList, IdSlot};
-use crate::map::Map;
 use crate::map::map::neighbor_offset;
 use crate::player::Player;
 use crate::state::{GameState, map, scenario};
@@ -24,16 +20,14 @@ fn default_citizen(gs: &GameState) -> i32 {
 	gs.scenario.default_citizen
 }
 
-/// The n-th tile around the city, through neighbor_offset into `dx` and
-/// `dy`, wrapped by the map's wrap_x and wrap_y.
-fn around(gs: &GameState, dx: &mut i32, dy: &mut i32, n: i32, city: CityRef) -> (i32, i32) {
-	neighbor_offset(n, dx, dy);
+/// The n-th tile around the city, by neighbor_offset, wrapped by the map's
+/// wrap_x and wrap_y.
+fn around(gs: &GameState, n: i32, city: CityRef) -> (i32, i32) {
+	let (mut dx, mut dy) = (0, 0);
+	neighbor_offset(n, &mut dx, &mut dy);
 	let m = &gs.scenario.map;
 	let c = &gs.cities[city];
-	(
-		m.wrap_x(i32::from(c.x) + *dx),
-		m.wrap_y(i32::from(c.y) + *dy),
-	)
+	(m.wrap_x(i32::from(c.x) + dx), m.wrap_y(i32::from(c.y) + dy))
 }
 
 /// Its tiles' yields with those of (x, y) added or taken.
@@ -53,8 +47,7 @@ fn unspecialize(gs: &mut GameState, city: CityRef, z: CitizenRef) {
 	c.worker_type = worker;
 	c.tile = 0;
 	let p = &mut gs.cities[city].population;
-	let left = p.specialists - 1;
-	p.specialists = if left < 0 { 0 } else { left };
+	p.specialists = (p.specialists - 1).max(0);
 }
 
 /// In disorder its people eat what its tiles yield; else the food per
@@ -65,17 +58,7 @@ pub(crate) fn eat(gs: &mut GameState, city: CityRef) {
 	let eaten = if c.status & City::CIVIL_DISORDER != 0 {
 		c.tile_yields[0]
 	} else {
-		let mut resisting = 0;
-		let mut i = 0;
-		while i <= c.citizens.last {
-			if let Some(z) = c.citizens.object(i)
-				&& gs.citizens[z].status != 0
-			{
-				resisting += 1;
-			}
-			i += 1;
-		}
-		let eating = c.population.size - resisting;
+		let eating = c.population.size - City::resisting_citizens(gs, city, -1);
 		(eating as u32).wrapping_mul(per as u32) as i32
 	};
 	let c = &mut gs.cities[city];
@@ -98,16 +81,17 @@ fn worker(gs: &GameState, city: CityRef, i: i32) -> Option<CitizenRef> {
 	(gs.citizens[z].status == 0 && !Citizen::is_specialist(gs, z)).then_some(z)
 }
 
+/// Its workers, in slot order.
+fn workers(gs: &GameState, city: CityRef) -> impl Iterator<Item = CitizenRef> + '_ {
+	(0..=gs.cities[city].citizens.last).filter_map(move |i| worker(gs, city, i))
+}
+
 impl CitizensList {
 	/// The list made with 100 free slots where it has none, its slots
 	/// doubled where all are taken, and a new citizen, constructed as the
 	/// CITY record's read constructs one, put in its first free slot or after
-	/// its last, its slot into `id` unless that is null.
-	pub fn add(
-		&mut self,
-		citizens: &mut Arena<Citizen>,
-		id: Option<&mut i32>,
-	) -> Option<CitizenRef> {
+	/// its last: the citizen and its slot.
+	pub fn add(&mut self, citizens: &mut Arena<Citizen>) -> (CitizenRef, i32) {
 		let list = &mut self.0;
 		if list.slots.is_none() {
 			list.capacity = FIRST_CAPACITY;
@@ -116,29 +100,25 @@ impl CitizensList {
 			list.free_count = 0;
 			list.last = -1;
 		}
-		let had = list.capacity;
-		if list.last == had - 1 && list.free_count == 0 {
+		if list.last == list.capacity - 1 && list.free_count == 0 {
 			list.grow();
 		}
-		let at;
-		if list.free_count > 0 {
-			at = list.free_head;
+		let at = if list.free_count > 0 {
+			let at = list.free_head;
 			list.free_count -= 1;
 			list.free_head =
 				list.slots.as_ref().expect("the list's slots, made above")[at as usize].next_free;
+			at
 		} else {
 			list.last += 1;
-			at = list.last;
-		}
+			list.last
+		};
 		let z = citizens.insert(Citizen::default());
 		citizens[z] = Citizen::new(z);
 		let slot = &mut list.slots.as_mut().expect("the list's slots, made above")[at as usize];
 		slot.item = Some(z);
 		slot.next_free = -1;
-		if let Some(id) = id {
-			*id = at;
-		}
-		Some(z)
+		(z, at)
 	}
 }
 
@@ -167,30 +147,12 @@ impl Citizen {
 
 impl City {
 	/// Its tiles' yields with those of the n-th tile around it added or
-	/// taken. The offsets are locals of the frame.
+	/// taken.
 	pub fn add_or_remove_tile_yield(gs: &mut GameState, city: CityRef, n: i32, add: bool) {
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(n, &mut dx, &mut dy);
-		let m = &gs.scenario.map;
-		let wrapped = |v: i32, size: i32, wraps: u32| {
-			if m.wrap_flags & wraps == 0 {
-				return v;
-			}
-			if v < 0 {
-				v + size
-			} else if v >= size {
-				v - size
-			} else {
-				v
-			}
-		};
-		let c = &gs.cities[city];
-		let x = wrapped(i32::from(c.x) + dx, m.width, Map::WRAPS_X);
-		let y = wrapped(i32::from(c.y) + dy, m.height, Map::WRAPS_Y);
-		if x < 0 || x >= m.width || y < 0 || y >= m.height {
-			return;
+		let (x, y) = around(gs, n, city);
+		if gs.scenario.map.in_bounds(x, y) {
+			add_yields(gs, city, x, y, add);
 		}
-		add_yields(gs, city, x, y, add);
 	}
 
 	/// The food its citizens eat and the food over.
@@ -216,8 +178,7 @@ impl City {
 			unspecialize(gs, city, z);
 			reset = 1;
 		}
-		let mut i = gs.cities[city].citizens.last;
-		while i >= 0 {
+		for i in (0..=gs.cities[city].citizens.last).rev() {
 			if reset >= count || gs.cities[city].population.specialists < 0 {
 				break;
 			}
@@ -227,7 +188,6 @@ impl City {
 				unspecialize(gs, city, z);
 				reset += 1;
 			}
-			i -= 1;
 		}
 		if reset > 0 {
 			food_and_yields(gs, city);
@@ -236,16 +196,13 @@ impl City {
 	}
 
 	/// A worker that does not resist made a specialist of a kind (the best
-	/// for -1) other than the default citizen, its tile let go of. The
-	/// offsets are the kind's argument slot and a local of the frame.
+	/// for -1) other than the default citizen, its tile let go of.
 	pub fn make_specialist(
 		gs: &mut GameState,
 		city: CityRef,
 		z: Option<CitizenRef>,
 		mut kind: i32,
 	) -> bool {
-		let mut result = 0;
-		let mut kind_slot = kind;
 		let Some(z) = z else {
 			return false;
 		};
@@ -262,7 +219,7 @@ impl City {
 		gs.citizens[z].mood = Citizen::SPECIALIST;
 		let worked = i32::from(gs.citizens[z].tile);
 		if worked != 0 {
-			let (x, y) = around(gs, &mut kind_slot, &mut result, worked, city);
+			let (x, y) = around(gs, worked, city);
 			if gs.scenario.map.in_bounds(x, y) {
 				let t = map::tile_at(gs, x, y);
 				gs.tiles[t].city_area = -1;
@@ -279,7 +236,7 @@ impl City {
 	/// every caller's is 0) is the highest of those the owner has the tech
 	/// of, the default citizen's to begin with, which wins ties and needs no
 	/// tech.
-	pub fn best_specialist(gs: &mut GameState, city: CityRef, k: i32) -> i32 {
+	pub fn best_specialist(gs: &GameState, city: CityRef, k: i32) -> i32 {
 		let yield_of = |gs: &GameState, kind: i32| {
 			let citizen = scenario::record(&gs.scenario.citizens, kind);
 			match k {
@@ -293,16 +250,14 @@ impl City {
 		let mut best = first;
 		let mut most = yield_of(gs, first);
 		let owner = i32::from(gs.cities[city].owner);
-		let mut kind = 0;
-		while kind < gs.scenario.citizen_count {
-			if kind != default_citizen(gs) {
+		for kind in 0..gs.scenario.citizen_count {
+			if kind != first {
 				let tech = scenario::record(&gs.scenario.citizens, kind).required_tech;
 				if Player::has_tech(gs, owner, tech) && yield_of(gs, kind) > most {
 					most = yield_of(gs, kind);
 					best = kind;
 				}
 			}
-			kind += 1;
 		}
 		best
 	}
@@ -310,66 +265,21 @@ impl City {
 	/// Whether a worker can be made a specialist: one that does not resist
 	/// and is no specialist; with `any`, that is enough; else one that also
 	/// works no tile, or the food of the tile the city gives up first (its
-	/// slot worst_worked_tile) no more than its surplus, at least 0. The
-	/// offsets are locals of the frame.
+	/// slot worst_worked_tile) no more than its surplus, at least 0.
 	pub fn can_add_specialist(gs: &mut GameState, city: CityRef, any: bool) -> bool {
-		let last = gs.cities[city].citizens.last;
-		let mut found = false;
-		let mut i = 0;
-		while i <= last && !found {
-			found = worker(gs, city, i).is_some();
-			i += 1;
-		}
-		if !found {
+		if workers(gs, city).next().is_none() {
 			return false;
 		}
-		if any {
+		if any || workers(gs, city).any(|z| gs.citizens[z].tile == 0) {
 			return true;
-		}
-		if last >= 0 {
-			let mut idle = 0;
-			for i in 0..=last {
-				if let Some(z) = worker(gs, city, i)
-					&& gs.citizens[z].tile == 0
-				{
-					idle += 1;
-				}
-			}
-			if idle != 0 {
-				return true;
-			}
 		}
 		let worst = City::worst_worked_tile(gs, city);
 		if worst == 0 {
 			return false;
 		}
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(worst, &mut dx, &mut dy);
-		let m = &gs.scenario.map;
-		let wraps = m.wrap_flags as u8;
-		let c = &gs.cities[city];
-		let mut y = i32::from(c.y) + dy;
-		if u32::from(wraps) & Map::WRAPS_Y != 0 {
-			y = if y < 0 {
-				m.height + y
-			} else if y >= m.height {
-				y - m.height
-			} else {
-				y
-			};
-		}
-		let mut x = i32::from(c.x) + dx;
-		if u32::from(wraps) & Map::WRAPS_X != 0 {
-			x = if x < 0 {
-				x + m.width
-			} else if x >= m.width {
-				x - m.width
-			} else {
-				x
-			};
-		}
-		let surplus = c.yields[City::FOOD_SURPLUS as usize];
-		City::tile_yield_at(gs, city, 0, x, y) <= if surplus > 0 { surplus } else { 0 }
+		let (x, y) = around(gs, worst, city);
+		let surplus = gs.cities[city].yields[City::FOOD_SURPLUS as usize];
+		City::tile_yield_at(gs, city, 0, x, y) <= surplus.max(0)
 	}
 
 	/// Up to `count` workers that do not resist made specialists of `kind`
@@ -377,7 +287,7 @@ impl City {
 	/// those that work no tile; else, without `any`, those that work the tile
 	/// the city gives up first (its slot worst_worked_tile, asked anew for
 	/// each), whose tile is let go of. The food and yields anew if any was.
-	/// The offsets are locals of the frame. Returns those made.
+	/// Returns those made.
 	pub fn add_specialists(
 		gs: &mut GameState,
 		city: CityRef,
@@ -385,40 +295,24 @@ impl City {
 		any: bool,
 		mut kind: i32,
 	) -> i32 {
-		let mut result = 0;
-		let mut result_value = 0;
 		let mut made = 0;
 		if count <= 0 {
 			return 0;
 		}
 		loop {
-			let mut z = None;
-			let mut i = 0;
-			while i <= gs.cities[city].citizens.last && z.is_none() {
-				if let Some(w) = worker(gs, city, i)
-					&& gs.citizens[w].tile == 0
-				{
-					z = Some(w);
+			let idle = workers(gs, city).find(|&w| gs.citizens[w].tile == 0);
+			let z = match idle {
+				Some(z) => z,
+				None if any => break,
+				None => {
+					let worst = City::worst_worked_tile(gs, city);
+					let Some(z) =
+						workers(gs, city).find(|&w| i32::from(gs.citizens[w].tile) == worst)
+					else {
+						break;
+					};
+					z
 				}
-				i += 1;
-			}
-			if z.is_none() {
-				if any {
-					break;
-				}
-				let worst = City::worst_worked_tile(gs, city) as u32;
-				let mut i = 0;
-				while i <= gs.cities[city].citizens.last && z.is_none() {
-					if let Some(w) = worker(gs, city, i)
-						&& u32::from(gs.citizens[w].tile) == worst
-					{
-						z = Some(w);
-					}
-					i += 1;
-				}
-			}
-			let Some(z) = z else {
-				break;
 			};
 			if kind == -1 {
 				kind = City::best_specialist(gs, city, 0);
@@ -427,12 +321,10 @@ impl City {
 				break;
 			}
 			gs.citizens[z].worker_type = kind;
-			if kind != default_citizen(gs) {
-				gs.citizens[z].mood = Citizen::SPECIALIST;
-			}
+			gs.citizens[z].mood = Citizen::SPECIALIST;
 			let worked = i32::from(gs.citizens[z].tile);
 			if worked != 0 {
-				let (x, y) = around(gs, &mut result, &mut result_value, worked, city);
+				let (x, y) = around(gs, worked, city);
 				if gs.scenario.map.in_bounds(x, y) {
 					let t = map::tile_at(gs, x, y);
 					gs.tiles[t].city_area = -1;
@@ -470,119 +362,68 @@ impl City {
 
 	/// The first worker that works no tile, resists not and is no
 	/// specialist put to work the n-th tile (none for 0), which joins its
-	/// area. The offsets are locals of the frame.
+	/// area.
 	pub fn start_working_tile(gs: &mut GameState, city: CityRef, n: i32) -> bool {
-		let (mut result, mut result_value) = (0, 0);
-		let (mut result_value_2, mut result_value_3) = (0, 0);
-		let mut found = false;
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last && !found {
-			let at = i;
-			i += 1;
-			let Some(z) = gs.cities[city].citizens.object(at) else {
-				continue;
-			};
-			if gs.citizens[z].status != 0
-				|| Citizen::is_specialist(gs, z)
-				|| gs.citizens[z].tile != 0
-			{
-				continue;
-			}
-			found = true;
-			gs.citizens[z].tile = n as u8;
-			if n == 0 {
-				continue;
-			}
-			let (x, y) = around(gs, &mut result, &mut result_value, n, city);
-			if !gs.scenario.map.in_bounds(x, y) {
-				continue;
-			}
-			let t = map::tile_at(gs, x, y);
-			gs.tiles[t].city_area = gs.cities[city].id as i16;
-			let (x2, y2) = around(gs, &mut result_value_2, &mut result_value_3, n, city);
-			if gs.scenario.map.in_bounds(x2, y2) {
-				add_yields(gs, city, x2, y2, true);
+		let zs = &gs.cities[city].citizens;
+		let Some(z) = (0..=zs.last).filter_map(|i| zs.object(i)).find(|&z| {
+			gs.citizens[z].status == 0 && !Citizen::is_specialist(gs, z) && gs.citizens[z].tile == 0
+		}) else {
+			return false;
+		};
+		gs.citizens[z].tile = n as u8;
+		if n != 0 {
+			let (x, y) = around(gs, n, city);
+			if gs.scenario.map.in_bounds(x, y) {
+				let t = map::tile_at(gs, x, y);
+				gs.tiles[t].city_area = gs.cities[city].id as i16;
+				add_yields(gs, city, x, y, true);
 			}
 		}
-		if found {
-			food_and_yields(gs, city);
-		}
-		found
+		food_and_yields(gs, city);
+		true
 	}
 
 	/// The worker of the n-th tile let go of it, which leaves its area; true
-	/// for none. The offsets are locals of the frame.
+	/// for none.
 	pub fn stop_working_tile(gs: &mut GameState, city: CityRef, n: i32) -> bool {
-		let (mut result, mut result_value) = (0, 0);
 		if n == 0 {
 			return true;
 		}
-		let mut found = false;
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last && !found {
-			let at = i;
-			i += 1;
-			let Some(z) = gs.cities[city].citizens.object(at) else {
-				continue;
-			};
-			if i32::from(gs.citizens[z].tile) != n {
-				continue;
-			}
-			gs.citizens[z].tile = 0;
-			found = true;
-			let (x, y) = around(gs, &mut result, &mut result_value, n, city);
-			if !gs.scenario.map.in_bounds(x, y) {
-				continue;
-			}
+		let zs = &gs.cities[city].citizens;
+		let Some(z) = (0..=zs.last)
+			.filter_map(|i| zs.object(i))
+			.find(|&z| i32::from(gs.citizens[z].tile) == n)
+		else {
+			return false;
+		};
+		gs.citizens[z].tile = 0;
+		let (x, y) = around(gs, n, city);
+		if gs.scenario.map.in_bounds(x, y) {
 			let t = map::tile_at(gs, x, y);
 			gs.tiles[t].city_area = -1;
 			City::add_or_remove_tile_yield(gs, city, n, false);
 		}
-		if found {
-			food_and_yields(gs, city);
-		}
-		found
+		food_and_yields(gs, city);
+		true
 	}
 
 	/// The n-th tile put to work (`worked`) or let go, nothing for 0: it
 	/// joins the city's area or leaves it, and the city's tiles' yields take
-	/// its own or give them up. The first offsets go to the argument n's slot
-	/// and a local, the original's wrap_y inlined; the second to `worked`'s
-	/// slot and another local.
+	/// its own or give them up.
 	pub fn set_tile_worked(gs: &mut GameState, city: CityRef, n: i32, worked: bool) {
-		let mut result = i32::from(worked);
-		let mut result_value = 0;
-		let mut n_slot = n;
 		if n == 0 {
 			return;
 		}
-		let mut dy = 0;
-		neighbor_offset(n, &mut n_slot, &mut dy);
-		let m = &gs.scenario.map;
-		let c = &gs.cities[city];
-		let x = m.wrap_x(i32::from(c.x) + n_slot);
-		let mut y = i32::from(c.y) + dy;
-		let height = m.height;
-		if m.wrap_flags & Map::WRAPS_Y != 0 {
-			if y < 0 {
-				y += height;
-			} else if y >= height {
-				y -= height;
-			}
-		}
-		if x < 0 || x >= m.width || y < 0 || y >= height {
+		let (x, y) = around(gs, n, city);
+		if !gs.scenario.map.in_bounds(x, y) {
 			return;
 		}
-		let t = m.tile_at(gs, x, y);
+		let t = map::tile_at(gs, x, y);
 		gs.tiles[t].city_area = if worked {
 			gs.cities[city].id as i16
 		} else {
 			-1
 		};
-		let (x2, y2) = around(gs, &mut result, &mut result_value, n, city);
-		let m = &gs.scenario.map;
-		if x2 >= 0 && x2 < m.width && y2 >= 0 && y2 < m.height {
-			add_yields(gs, city, x2, y2, worked);
-		}
+		add_yields(gs, city, x, y, worked);
 	}
 }

@@ -53,23 +53,18 @@ impl Tech {
 	/// array: the name "Tech Name", no key, no era and no prerequisites. The
 	/// icon, flavours and format are left as the zeroed heap has them.
 	pub fn new() -> Self {
-		let mut t = Self::default();
-		t.unread = 0;
-		t.name.assign_padded(STR_TECH_NAME);
-		t.civilopedia.assign_padded(b"");
-		t.cost = 0;
-		t.era = -1;
-		t.x = 0;
-		t.y = 0;
-		t.flags = 0;
-		t.prerequisites = [-1; 4];
-		t
+		Self {
+			name: FixedString::from_text(STR_TECH_NAME),
+			era: -1,
+			prerequisites: [-1; 4],
+			..Self::default()
+		}
 	}
 
 	/// read(file): the record, a format of 0 converted (its flavours were in
 	/// bits 10 to 16), and the rest skipped. Flavours that are not read are
-	/// 0, and so is a format. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// 0, and so is a format.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		let _ = r.field_of(&mut self.name) && r.field_of(&mut self.civilopedia);
@@ -86,38 +81,32 @@ impl Tech {
 			self.format = 0;
 		}
 		if self.format == 0 {
-			let old = self.flavours;
-			if old & Self::OLD_FLAVOURS != 0 {
-				self.flavours = 0;
-				for bit in 10..=16u32 {
-					if old & 1 << bit != 0 {
-						self.flavours |= 1 << (bit - 10);
-					}
-				}
+			let old = self.flavours & Self::OLD_FLAVOURS;
+			if old != 0 {
+				self.flavours = old >> 10;
 			}
 			self.format = Self::CURRENT_FORMAT;
 		}
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let t = &*self;
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&t.name);
-		w.one_field(&t.civilopedia);
-		w.one_field(&t.cost);
-		w.one_field(&t.era);
-		w.one_field(&t.icon);
-		w.one_field(&t.x);
-		w.one_field(&t.y);
-		w.one_field(&t.prerequisites);
-		w.one_field(&t.flags);
-		w.one_field(&t.flavours);
-		w.one_field(&t.format);
-		w.finish()
+		w.one_field(&self.name);
+		w.one_field(&self.civilopedia);
+		w.one_field(&self.cost);
+		w.one_field(&self.era);
+		w.one_field(&self.icon);
+		w.one_field(&self.x);
+		w.one_field(&self.y);
+		w.one_field(&self.prerequisites);
+		w.one_field(&self.flags);
+		w.one_field(&self.flavours);
+		w.one_field(&self.format);
+		w.finish();
 	}
 }
 

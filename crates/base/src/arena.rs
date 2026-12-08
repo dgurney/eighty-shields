@@ -221,8 +221,7 @@ impl<T> Arena<T> {
 	/// Every object removed, as `remove` of each in slot order would leave
 	/// the arena.
 	pub fn clear(&mut self) {
-		for index in 0..self.slots.len() {
-			let slot = &mut self.slots[index];
+		for (index, slot) in self.slots.iter_mut().enumerate() {
 			if slot.value.take().is_some() {
 				slot.generation = slot.generation.wrapping_add(1);
 				self.free.push(index as u32);
@@ -232,7 +231,7 @@ impl<T> Arena<T> {
 	}
 
 	#[track_caller]
-	fn stale(&self, handle: Handle<T>) -> ! {
+	fn stale(handle: Handle<T>) -> ! {
 		panic!("stale handle {handle:?}: its object has been removed")
 	}
 }
@@ -243,7 +242,7 @@ impl<T> Index<Handle<T>> for Arena<T> {
 	fn index(&self, handle: Handle<T>) -> &T {
 		match self.get(handle) {
 			Some(value) => value,
-			None => self.stale(handle),
+			None => Self::stale(handle),
 		}
 	}
 }
@@ -251,10 +250,10 @@ impl<T> Index<Handle<T>> for Arena<T> {
 impl<T> IndexMut<Handle<T>> for Arena<T> {
 	#[track_caller]
 	fn index_mut(&mut self, handle: Handle<T>) -> &mut T {
-		if self.get(handle).is_none() {
-			self.stale(handle);
+		match self.get_mut(handle) {
+			Some(value) => value,
+			None => Self::stale(handle),
 		}
-		self.get_mut(handle).unwrap()
 	}
 }
 

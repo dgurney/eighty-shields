@@ -33,9 +33,7 @@ impl PaletteList {
 	/// of `id` and an item, which `fill_item` fills.
 	pub fn add(es: &mut EngineState, id: u32) -> u32 {
 		let mut list = std::mem::take(&mut es.palette_list.list);
-		let r = list_template::add(es, &mut list, id, |es, item| {
-			PaletteList::fill_item(es, Some(item))
-		});
+		let r = list_template::add(es, &mut list, id, PaletteList::fill_item);
 		es.palette_list.list = list;
 		r
 	}
@@ -47,25 +45,12 @@ impl PaletteList {
 		es.palette_list.list = list;
 	}
 
-	/// The scalar deleting destructor of the engine's list: the destructor,
-	/// then `delete_arena_object`'s part for a list that is the engine
-	/// state's, not the heap's: for bit 0 of `flags`, no arena being
-	/// deleted.
-	pub fn scalar_deleting_destructor(es: &mut EngineState, flags: u32) {
-		PaletteList::destruct(es);
-		if flags & 1 != 0 {
-			es.object_arena = None;
-		}
-	}
-
 	/// The list's slot 0: a new palette made for the item, and left in
-	/// `made`. 0.
-	pub fn fill_item(es: &mut EngineState, item: Option<Handle<PaletteListItem>>) -> u32 {
-		let item = item.expect("the list fills an item it made");
+	/// `made`.
+	pub fn fill_item(es: &mut EngineState, item: Handle<PaletteListItem>) {
 		let palette = es.palettes.insert(Palette::new());
 		es.palette_items[item].palette = Some(palette);
 		es.palette_list.made = Some(palette);
-		0
 	}
 
 	/// The list's slot 4: the item's palette deleted.

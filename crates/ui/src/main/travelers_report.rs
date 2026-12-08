@@ -51,11 +51,7 @@ impl MainScreen {
 	/// summed up, where the game reports them and the screen's player's
 	/// turn does not wait.
 	pub fn wonder_started(cx: &mut UiCx<'_>, id: WindowId, player: i32, building: i32) {
-		let b = if building < 0 {
-			0u32.wrapping_sub(building as u32) as i32
-		} else {
-			building
-		};
+		let b = building.wrapping_abs();
 		if cx.gs.game.preferences & TRAVELERS_REPORTS == 0 {
 			return;
 		}
@@ -73,8 +69,8 @@ impl MainScreen {
 		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 		let kind = civilopedia_kind(cx.gs, b as u32);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32) as u32;
-		text_param_link(cx.es, 0, &name, link as i32);
+		let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32);
+		text_param_link(cx.es, 0, &name, link);
 		let gui = cx.ui.windows.part::<MainScreen>(id).main_gui.id;
 		let notice_window = cx.ui.windows.part::<MainGui>(gui).notice_window.id;
 		let script = cx.ui.script_path.view().to_vec();

@@ -23,7 +23,7 @@ const STR_MUTUALPROTECTIONWARONUS: &[u8] = b"MUTUALPROTECTIONWARONUS";
 const STR_SUMMARY_DECLARE_WAR: &[u8] = b"SUMMARY_DECLARE_WAR";
 const STR_SUMMARY_THEY_DECLARE_WAR_ON_US: &[u8] = b"SUMMARY_THEY_DECLARE_WAR_ON_US";
 
-const NONE: u32 = 0xFFFF_FFFF;
+const NONE: i32 = -1;
 // The contact's bits: the AI's wish to meet [guess: a person], and those a
 // war clears (all but contact and the military map).
 const CONTACT_AI: u32 = 2;
@@ -52,7 +52,8 @@ const REASON_PACT: i32 = 2;
 const WEARINESS_MOOD_0: i32 = 60;
 const WEARINESS_MOOD_1: i32 = 30;
 const WEARINESS_VICTIM: i32 = 30;
-// The grudge the AI starts a peace with (unknown_bb0).
+// The grudge the AI starts a peace with (unknown_bb0), which the original
+// reads from a slot of the player's (0x9c) for the one that makes it.
 const PEACE_GRUDGE: i32 = 8;
 // The relation fields these change that Player::Relation leaves unnamed,
 // but 0 and 3, which they reach only in another player's (players_relations'
@@ -127,15 +128,15 @@ fn summary(cx: &mut Cx<'_>, text: &[u8]) {
 }
 
 fn recompute_trade(cx: &mut Cx<'_>, a: i32, b: i32) {
-	TradeNet::recompute_player_connections(cx, a, true, false, NONE as i32);
-	TradeNet::recompute_player_connections(cx, b, true, false, NONE as i32);
+	TradeNet::recompute_player_connections(cx, a, true, false, NONE);
+	TradeNet::recompute_player_connections(cx, b, true, false, NONE);
 	TradeNet::recompute_resources(cx, false);
 }
 
 /// A unit that its owner's war may bring a pact's war over, as the peace
 /// tests it: of attack or defence, or of bombard, or of the military
 /// ability.
-fn military(gs: &mut GameState, u: UnitRef) -> bool {
+fn military(gs: &GameState, u: UnitRef) -> bool {
 	if Unit::attack_strength(gs, u) > 0 || Unit::defence_strength(gs, u) > 0 {
 		return true;
 	}
@@ -154,28 +155,22 @@ fn military(gs: &mut GameState, u: UnitRef) -> bool {
 /// a pact `holder` has with k is broken, counted in `owner`'s relation
 /// toward `toward`.
 fn break_pact(cx: &mut Cx<'_>, k: i32, enemy: i32, holder: i32, owner: i32, toward: i32) {
-	let mut i = 0;
-	while i <= cx.gs.unit_list.last {
-		let id = i;
-		i += 1;
-		let Some(u) = find_unit(cx.gs, id) else {
-			continue;
-		};
-		if seen_owner(cx.gs, u, k, true) != enemy {
-			continue;
-		}
-		if !Unit::is_visible_to(cx.gs, u, k, 1)
-			|| !military(cx.gs, u)
-			|| territory_of(cx.gs, u) != k
-		{
-			continue;
-		}
-		if Player::deal_holds(cx.gs, holder, k, ITEM_TREATY, ITEM_PACT) {
-			*relation(cx.gs, RELATION_PEACE_BROKEN, owner, toward) += 1;
-		}
-		Player::cancel_pact(cx, holder, k, ITEM_TREATY, ITEM_PACT, true);
+	let gs = &*cx.gs;
+	let intruder = (0..=gs.unit_list.last)
+		.filter_map(|id| find_unit(gs, id))
+		.any(|u| {
+			seen_owner(gs, u, k, true) == enemy
+				&& Unit::is_visible_to(gs, u, k, 1)
+				&& military(gs, u)
+				&& territory_of(gs, u) == k
+		});
+	if !intruder {
 		return;
 	}
+	if Player::deal_holds(cx.gs, holder, k, ITEM_TREATY, ITEM_PACT) {
+		*relation(cx.gs, RELATION_PEACE_BROKEN, owner, toward) += 1;
+	}
+	Player::cancel_pact(cx, holder, k, ITEM_TREATY, ITEM_PACT, true);
 }
 
 fn pact(treaty: u32) -> bool {
@@ -197,34 +192,25 @@ impl Player {
 			Player::check_contact(cx, q, pid);
 			return;
 		}
-		let gs = &mut *cx.gs;
-		let mut dx = 0;
-		let mut dy = 0;
-		let mut met = false;
-		let mut i = 0;
-		while i <= gs.unit_list.last {
-			let id = i;
-			i += 1;
-			let Some(u) = find_unit(gs, id) else {
-				continue;
-			};
+		let gs = &*cx.gs;
+		// One of q's units that it sees on a tile it sees, or one of its own
+		// on or next to q's territory.
+		let meets = |u: UnitRef| {
 			if seen_owner(gs, u, pid, true) == q {
 				if !Unit::is_visible_to(gs, u, pid, 0) {
-					continue;
+					return false;
 				}
 				let (x, y) = (gs.units[u].x, gs.units[u].y);
 				let tile = &gs.tiles[map::tile_at(gs, x, y)];
 				let seen =
 					tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon;
-				if seen & bit(pid) != 0 {
-					met = true;
-				}
-				continue;
+				return seen & bit(pid) != 0;
 			}
 			if seen_owner(gs, u, q, true) != pid {
-				continue;
+				return false;
 			}
-			for k in 0..9 {
+			(0..9).any(|k| {
+				let (mut dx, mut dy) = (0, 0);
 				neighbor_offset(k, &mut dx, &mut dy);
 				let map = &gs.scenario.map;
 				let x = map.wrap_x(gs.units[u].x + dx);
@@ -238,14 +224,15 @@ impl Player {
 					}
 				}
 				if x < 0 || x >= map.width || y < 0 || y >= height {
-					continue;
+					return false;
 				}
 				let t = map.tile_at(gs, x, y);
-				if i32::from(gs.tiles[t].get_territory()) == q {
-					met = true;
-				}
-			}
-		}
+				i32::from(gs.tiles[t].get_territory()) == q
+			})
+		};
+		let met = (0..=gs.unit_list.last)
+			.filter_map(|id| find_unit(gs, id))
+			.any(meets);
 		if met {
 			Player::make_contact(cx, player, q, false);
 		}
@@ -310,21 +297,16 @@ impl Player {
 		if cx.gs.players[at(player)].treaties[at(q)] & TREATY_PASSAGE != 0
 			|| cx.gs.players[at(q)].unknown_db0[at(pid)] >= THREAT_LARGE
 		{
-			let mut i = 0;
-			while i <= cx.gs.unit_list.last {
-				let id = i;
-				i += 1;
-				let Some(u) = find_unit(cx.gs, id) else {
-					continue;
-				};
-				if seen_owner(cx.gs, u, q, false) != pid {
-					continue;
-				}
-				if !Unit::is_visible_to(cx.gs, u, q, 0) || territory_of(cx.gs, u) != q {
-					continue;
-				}
+			let gs = &*cx.gs;
+			let intruder = (0..=gs.unit_list.last)
+				.filter_map(|id| find_unit(gs, id))
+				.any(|u| {
+					seen_owner(gs, u, q, false) == pid
+						&& Unit::is_visible_to(gs, u, q, 0)
+						&& territory_of(gs, u) == q
+				});
+			if intruder {
 				*relation(cx.gs, 3, q, pid) += 1;
-				break;
 			}
 		}
 		*relation(cx.gs, 0, q, pid) += 1;
@@ -346,10 +328,10 @@ impl Player {
 		{
 			let mood = Player::mood_toward(cx.gs, player, q, 0);
 			let weariness = &mut cx.gs.players[at(player)].unknown_cb0[at(q)];
-			if mood == 0 {
-				*weariness += WEARINESS_MOOD_0;
-			} else if mood == 1 {
-				*weariness += WEARINESS_MOOD_1;
+			match mood {
+				0 => *weariness += WEARINESS_MOOD_0,
+				1 => *weariness += WEARINESS_MOOD_1,
+				_ => {}
 			}
 			cx.gs.players[at(q)].unknown_cb0[at(pid)] -= WEARINESS_VICTIM;
 		}
@@ -445,7 +427,7 @@ impl Player {
 		let mut a = cx.gs.players[at(q)].lists[at(pid)].head;
 		let mut b = cx.gs.players[at(player)].lists[at(q)].head;
 		while let (Some(an), Some(bn)) = (a, b) {
-			let mut n_a = cx.gs.players[at(q)].lists[at(pid)].nodes[an].item[1];
+			let n_a = cx.gs.players[at(q)].lists[at(pid)].nodes[an].item[1];
 			let [_, n_b, ends] = cx.gs.players[at(player)].lists[at(q)].nodes[bn].item;
 			if count && n_b > 0 && ends > cx.gs.game.turn {
 				*relation(cx.gs, 1, q, pid) += 1;
@@ -455,24 +437,21 @@ impl Player {
 			// A count past the nodes after its header, which only an edited
 			// save gives, ends the nodes there are, as the original's skips
 			// of none do.
-			while n_a > 0 {
+			for _ in 0..n_a {
 				let Some(node) = a else {
 					break;
 				};
 				let [kind, sub, amount] = cx.gs.players[at(q)].lists[at(pid)].nodes[node].item;
 				Player::end_deal_item(cx, player, q, kind, sub, amount);
 				a = cx.gs.players[at(q)].lists[at(pid)].remove(node);
-				n_a -= 1;
 			}
-			let mut n = n_b;
-			while n > 0 {
+			for _ in 0..n_b {
 				let Some(node) = b else {
 					break;
 				};
 				let [kind, sub, amount] = cx.gs.players[at(player)].lists[at(q)].nodes[node].item;
 				Player::end_deal_item(cx, q, pid, kind, sub, amount);
 				b = cx.gs.players[at(player)].lists[at(q)].remove(node);
-				n -= 1;
 			}
 		}
 	}
@@ -507,8 +486,7 @@ impl Player {
 			cx.gs.players[at(q)].unknown_bb0[at(pid)] = PEACE_GRUDGE;
 		}
 		if humans & bit(pid) == 0 {
-			let p = &mut cx.gs.players[at(player)];
-			p.unknown_bb0[at(q)] = p.eight();
+			cx.gs.players[at(player)].unknown_bb0[at(q)] = PEACE_GRUDGE;
 		}
 		recompute_trade(cx, q, pid);
 		let screen = cx.ui.screen_player();

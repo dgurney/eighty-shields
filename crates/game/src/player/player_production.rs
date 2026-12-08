@@ -24,8 +24,8 @@ use crate::map::{Map, TileRef};
 use crate::net::multiplayer::is_multiplayer;
 use crate::palace::Palace;
 use crate::player::Player;
-use crate::player::player_queries::{array_at, array_at_mut};
-use crate::state::{Cx, GameState, find_city, game, map, scenario};
+use crate::player::player_queries::{array_at, array_at_mut, cities_of};
+use crate::state::{Cx, GameState, game, map, scenario};
 
 const STR_PALACE_VIEW_UPGRADE: &[u8] = b"PALACE_VIEW_UPGRADE";
 const STR_SUMMARY_END_GOLDEN_AGE: &[u8] = b"SUMMARY_END_GOLDEN_AGE";
@@ -66,7 +66,8 @@ fn units_of_class(gs: &GameState, player: i32, unit_class: i32) -> i16 {
 	let mut sum = 0i32;
 	for t in 0..gs.scenario.unit_type_count {
 		if scenario::unit_type(gs, t).unit_class == unit_class {
-			let n = array_at(&gs.players[player as usize].unit_type_counts, t).unwrap_or(0);
+			let n =
+				array_at(gs.players[player as usize].unit_type_counts.as_deref(), t).unwrap_or(0);
 			sum += i32::from(n);
 		}
 	}
@@ -75,27 +76,13 @@ fn units_of_class(gs: &GameState, player: i32, unit_class: i32) -> i16 {
 
 /// Its cities' fields, summed.
 fn sum_cities(gs: &GameState, id: i32, field: impl Fn(&City) -> i32) -> i32 {
-	let mut sum = 0;
-	let mut i = 0;
-	while i <= gs.city_list.last {
-		if let Some(city) = find_city(gs, i)
-			&& i32::from(gs.cities[city].owner) == id
-		{
-			sum += field(&gs.cities[city]);
-		}
-		i += 1;
-	}
-	sum
+	cities_of(gs, id).map(|city| field(&gs.cities[city])).sum()
 }
 
 /// The tile at a camp's index, as the original inlines tile_at's.
-fn camp_tile(gs: &GameState, y: i32, half_x: u32) -> TileRef {
+fn camp_tile(gs: &GameState, y: i32, half_x: i32) -> TileRef {
 	let map = &gs.scenario.map;
-	let index = (((map.width >> 1) as u32)
-		.wrapping_mul(y as u32)
-		.wrapping_add(half_x)
-		& 0xFFFF) as i32;
-	map.tile(gs, index)
+	map.tile(gs, ((map.width >> 1) * y + half_x) & 0xFFFF)
 }
 
 /// A barbarian unit of the type at (x, y), of the camp's tribe, made a
@@ -132,13 +119,11 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 	}
 	let late = cx.gs.game.city_count > players_in_game(cx.gs) * 4 - 4;
 	let mut camps = 0;
-	let mut i = 0;
-	while i < i32::from(cx.gs.scenario.map.tile_count) {
+	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let half = cx.gs.scenario.map.width >> 1;
 		let y = checked_div(i & 0xFFFF, half, "Player::do_production_phase");
 		let x = (y & 1) + checked_rem(i & 0xFFFF, half, "Player::do_production_phase") * 2;
-		i += 1;
-		let half_x = (x as u32 & 0xFFFF) >> 1;
+		let half_x = (x & 0xFFFF) >> 1;
 		if cx.gs.tiles[camp_tile(cx.gs, y, half_x)].has_camp(0) == 0 {
 			continue;
 		}
@@ -146,7 +131,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		let activity = cx.gs.scenario.map.world.barbarian_activity;
 		if i32::from(units_of_class(cx.gs, player, UnitType::LAND))
 			< (players_in_game(cx.gs) - 1) * activity * 2
-			&& (cx.gs.game.random.draw(8) & 0xFFFF) == 0
+			&& cx.gs.game.random.draw(8) == 0
 		{
 			let rules = &cx.gs.scenario.rules;
 			let r#type = if late {
@@ -162,7 +147,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		}
 		let sea = i32::from(units_of_class(cx.gs, player, UnitType::SEA));
 		if sea >= ((players_in_game(cx.gs) - 1) * cx.gs.scenario.map.world.barbarian_activity) / 2
-			|| (cx.gs.game.random.draw(8) & 0xFFFF) != 0
+			|| cx.gs.game.random.draw(8) != 0
 		{
 			continue;
 		}
@@ -214,7 +199,7 @@ fn palace_popup(cx: &mut Cx<'_>, palace: i32) {
 	cx.gs.palaces[palace as usize].upgrade();
 	let mut popup = Popup::new(cx, PopupKind::Own);
 	popup.base_text(cx, STR_PALACE_VIEW_UPGRADE, POPUP_FLAGS_PALACE);
-	if popup.show(cx) as u32 == 0 {
+	if popup.show(cx) == 0 {
 		cx.ui.palace_view(cx.gs, cx.es, palace);
 	}
 	cx.ui.redraw_map();
@@ -229,12 +214,10 @@ fn treasury_falls(gs: &mut GameState, player: i32) -> bool {
 	let commerce = sum_cities(gs, id, |c| {
 		c.yields[City::COMMERCE_NET as usize] + c.yields[City::CORRUPTION as usize]
 	});
-	let mut paid_to_it = 0;
-	for q in 1..Player::COUNT as i32 {
-		if crate::player::player::in_game(gs, q) {
-			paid_to_it += gs.players[q as usize].unknown_e30[id as usize];
-		}
-	}
+	let paid_to_it: i32 = (1..Player::COUNT as i32)
+		.filter(|&q| crate::player::player::in_game(gs, q))
+		.map(|q| gs.players[q as usize].unknown_e30[id as usize])
+		.sum();
 	let mut income = Player::cities_gold(gs, player) + paid_to_it;
 	income += commerce;
 	let wonders =
@@ -243,8 +226,7 @@ fn treasury_falls(gs: &mut GameState, player: i32) -> bool {
 	income += ((wonders * treasury) / INTEREST_DIVISOR).min(INTEREST_CAP);
 	let science = sum_cities(gs, id, |c| c.yields[City::SCIENCE as usize]);
 	let luxury = sum_cities(gs, id, |c| c.yields[City::LUXURY as usize]);
-	let mut spent = Player::cities_corruption(gs, player);
-	spent = spent + luxury + science;
+	let spent = Player::cities_corruption(gs, player) + luxury + science;
 	let g = gs.players[player as usize].government;
 	let units = Player::units_maintenance(gs, player, g);
 	let upkeep = units + Player::improvements_maintenance(gs, player, g);
@@ -285,16 +267,13 @@ impl Player {
 		}
 		if game::player_is_human(cx.gs, id_of(cx.gs, player)) {
 			for t in 0..cx.gs.scenario.unit_type_count {
-				if let Some(w) = array_at_mut(&mut cx.gs.players[pl].unit_weights, t) {
-					if *w > 0 {
-						*w -= 1;
-					} else if *w < 0 {
-						*w += 1;
-					}
+				if let Some(w) = array_at_mut(cx.gs.players[pl].unit_weights.as_deref_mut(), t) {
+					*w -= w.signum();
 				}
 			}
 			for b in 0..cx.gs.scenario.building_count {
-				if let Some(w) = array_at_mut(&mut cx.gs.players[pl].improvement_weights, b)
+				if let Some(w) =
+					array_at_mut(cx.gs.players[pl].improvement_weights.as_deref_mut(), b)
 					&& *w > 0
 				{
 					*w -= 1;
@@ -324,13 +303,9 @@ impl Player {
 			if q as i32 == id || cx.gs.game.player_bits & bit(cx.gs.players[q].id) == 0 {
 				continue;
 			}
-			let owed = cx.gs.players[q].unknown_e30[id as usize];
-			let mut v = owed;
+			let mut v = cx.gs.players[q].unknown_e30[id as usize];
 			if is_multiplayer(cx.gs) && game::player_is_human(cx.gs, cx.gs.players[q].id) {
-				let has = cx.gs.players[q].treasury();
-				if has < owed {
-					v = has;
-				}
+				v = v.min(cx.gs.players[q].treasury());
 			}
 			let p = &mut cx.gs.players[pl];
 			p.set_treasury(p.treasury() + v);
@@ -343,15 +318,12 @@ impl Player {
 			}
 			let mut v = cx.gs.players[pl].unknown_e30[q];
 			if is_multiplayer(cx.gs) && game::player_is_human(cx.gs, id) {
-				let has = cx.gs.players[id as usize].treasury();
-				if has < v {
-					v = has;
-				}
+				v = v.min(cx.gs.players[id as usize].treasury());
 			}
 			let p = &mut cx.gs.players[pl];
 			p.set_treasury(p.treasury() - v);
 		}
-		if (cx.gs.game.random.draw(4) & 0xFFFF) == 0 {
+		if cx.gs.game.random.draw(4) == 0 {
 			Player::pay_unit_maintenance(cx, player);
 			pay_improvements(cx, player);
 		} else {
@@ -388,7 +360,7 @@ impl Player {
 				continue;
 			}
 			p.contact[q] &= !Player::MILITARY_MAP;
-			if p.unknown_d90[q] != 0 && (cx.gs.game.random.draw(3) & 0xFFFF) == 0 {
+			if p.unknown_d90[q] != 0 && cx.gs.game.random.draw(3) == 0 {
 				cx.gs.players[pl].unknown_d90[q] = 0;
 			}
 		}

@@ -16,7 +16,6 @@ use civ3_game::scenario::Scenario;
 use civ3_game::state::player;
 
 use crate::aerial_view::AerialView;
-use crate::aerial_view_parts::owner_era;
 use crate::city::saved_games::{children, load, pixels_digest, report, words_digest};
 use crate::engine::form::{Form, SurfaceAt};
 use crate::state::UiCx;
@@ -67,8 +66,7 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<String
 	// AerialView::paint, but for its close button.
 	AerialView::choose_layout(cx, id);
 	Form::clear(cx, id, 0x80000000);
-	let era = owner_era(cx.gs, cx.ui.windows.part::<AerialView>(id));
-	AerialView::load_background(cx, id, era, 0);
+	AerialView::load_background(cx, id, false);
 	let background = cx.ui.windows.part::<AerialView>(id).background.0;
 	cx.engine(|calls, ui| {
 		calls.with_sprite(background, |calls, s| {

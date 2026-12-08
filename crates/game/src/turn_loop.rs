@@ -55,7 +55,6 @@ mod source_literals {
 }
 use source_literals::*;
 
-const NONE: u32 = 0xFFFF_FFFF;
 // The wait cursor.
 const IDC_WAIT: u32 = input::cursor::WAIT;
 // A city's status bit of the two most cultured [guess: their culture's
@@ -123,12 +122,10 @@ impl Player {
 /// turn above 2, and in the next of another owner, as the original keeps
 /// the second: replaced only by a city of another owner than the first's.
 pub fn mark_culture_leaders(gs: &mut GameState) {
-	let mut i = 0;
-	while i <= gs.city_list.last {
-		if let Some(city) = find_city(gs, i) {
+	for id in 0..=gs.city_list.last {
+		if let Some(city) = find_city(gs, id) {
 			gs.cities[city].status &= !CULTURE_LEADER;
 		}
-		i += 1;
 	}
 	let culture = |gs: &GameState, city| {
 		let c: &City = &gs.cities[city];
@@ -136,10 +133,7 @@ pub fn mark_culture_leaders(gs: &mut GameState) {
 	};
 	let mut first = None;
 	let mut second = None;
-	let mut i = 0;
-	while i <= gs.city_list.last {
-		let id = i;
-		i += 1;
+	for id in 0..=gs.city_list.last {
 		let Some(city) = find_city(gs, id) else {
 			continue;
 		};
@@ -191,32 +185,30 @@ pub fn interturn(cx: &mut Cx<'_>) {
 	let human = |gs: &GameState, id: i32| gs.game.human_players & bit(id) != 0;
 	let offline_mp = |gs: &GameState| gs.game.is_offline_mp != 0;
 	if !quitting(cx.gs) {
-		let mut q = Player::COUNT as i32 - 1;
-		while q >= 0 {
+		for q in (0..Player::COUNT as i32).rev() {
 			let id = cx.gs.players[q as usize].id;
-			if !human(cx.gs, id) || cx.gs.game.is_pbem != 0 || is_multiplayer(cx.gs) {
-				let id = cx.gs.players[q as usize].id;
-				if cx.gs.game.player_bits & bit(id) != 0 {
-					if offline_mp(cx.gs) || !human(cx.gs, cx.gs.players[q as usize].id) {
-						player_reset_unit_animations(cx, q);
+			if (!human(cx.gs, id) || cx.gs.game.is_pbem != 0 || is_multiplayer(cx.gs))
+				&& cx.gs.game.player_bits & bit(id) != 0
+			{
+				if offline_mp(cx.gs) || !human(cx.gs, cx.gs.players[q as usize].id) {
+					player_reset_unit_animations(cx, q);
+				}
+				Player::begin_turn(cx, q);
+				Player::review_units(cx, q);
+				if offline_mp(cx.gs) || !human(cx.gs, cx.gs.players[q as usize].id) {
+					Player::begin_unit_turns(cx, q);
+					// The standing orders, then the workers' jobs.
+					for jobs in [false, true] {
+						cx.ui.skip_if_sitting_out(cx.gs, cx.es, q);
+						Player::run_unit_orders(cx, q, jobs);
 					}
-					Player::begin_turn(cx, q);
-					Player::review_units(cx, q);
-					if offline_mp(cx.gs) || !human(cx.gs, cx.gs.players[q as usize].id) {
-						Player::begin_unit_turns(cx, q);
-						for pass in 0..2 {
-							cx.ui.skip_if_sitting_out(cx.gs, cx.es, q);
-							Player::run_unit_orders(cx, q, pass != 0);
-						}
-						player_fortify_unit_animations(cx, q);
-						cx.ui.pump_messages(cx.gs, cx.es);
-					}
+					player_fortify_unit_animations(cx, q);
+					cx.ui.pump_messages(cx.gs, cx.es);
 				}
 			}
 			if quitting(cx.gs) {
 				break;
 			}
-			q -= 1;
 		}
 	}
 	if !quitting(cx.gs) {
@@ -278,13 +270,9 @@ impl Game {
 		let mut best_defence = [1i32; 3];
 		let mut best_bombard = [1i32; 3];
 		for t in 0..types {
-			let mut held = false;
-			let mut q = 1;
-			while q < Player::COUNT as i32 && !held {
-				let p = &gs.players[q as usize];
-				held = gs.game.player_bits & bit(p.id) != 0 && type_count(p, t) > 0;
-				q += 1;
-			}
+			let held = gs.players[1..]
+				.iter()
+				.any(|p| gs.game.player_bits & bit(p.id) != 0 && type_count(p, t) > 0);
 			if !held {
 				continue;
 			}
@@ -294,15 +282,9 @@ impl Game {
 				continue;
 			}
 			let k = k as usize;
-			if r#type.attack > best_attack[k] {
-				best_attack[k] = r#type.attack;
-			}
-			if r#type.defence > best_defence[k] {
-				best_defence[k] = r#type.defence;
-			}
-			if r#type.bombard_strength > best_bombard[k] {
-				best_bombard[k] = r#type.bombard_strength;
-			}
+			best_attack[k] = best_attack[k].max(r#type.attack);
+			best_defence[k] = best_defence[k].max(r#type.defence);
+			best_bombard[k] = best_bombard[k].max(r#type.bombard_strength);
 		}
 		let mut points = [0i32; Player::COUNT as usize];
 		for q in 1..Player::COUNT as i32 {
@@ -316,12 +298,8 @@ impl Game {
 			let mut v = checked_div(p.gold_key + p.gold_rest, cities + 1, "Game::power_ranking")
 				+ cities * 200
 				+ 1;
-			let culture = p.culture.per_turn;
-			v = v + if culture < 0 { 0 } else { culture } + p.tech_count * cities * 10;
-			let mut i = 0;
-			while i <= gs.city_list.last {
-				let id = i;
-				i += 1;
+			v += p.culture.per_turn.max(0) + p.tech_count * cities * 10;
+			for id in 0..=gs.city_list.last {
 				let Some(city) = find_city(gs, id) else {
 					continue;
 				};
@@ -356,15 +334,13 @@ impl Game {
 						+ checked_div(r#type.defence * 40, best_defence[k], "Game::power_ranking");
 				v += worth * type_count(&gs.players[q as usize], t);
 			}
-			let mut i = 0;
-			while i <= gs.unit_list.last {
-				if let Some(u) = gs.unit_list.object(i)
+			for id in 0..=gs.unit_list.last {
+				if let Some(u) = gs.unit_list.object(id)
 					&& gs.units[u].owner == q
 					&& Unit::has_ability(gs, u, UnitType::NUCLEAR as i32)
 				{
 					v += NUCLEAR_POINTS;
 				}
-				i += 1;
 			}
 			let buildings = gs.scenario.building_count;
 			for b in 0..buildings {
@@ -377,24 +353,22 @@ impl Game {
 			}
 			points[q as usize] = v;
 		}
-		let mut rank = Player::COUNT as i32 - 1;
-		while rank > 0 {
+		for rank in (1..Player::COUNT as i32).rev() {
+			// The first of the most points above 0, else player 0.
 			let mut most = 0;
 			let mut at = 0;
-			for q in 1..Player::COUNT as usize {
-				if points[q] > most {
-					most = points[q];
+			for (q, &v) in points.iter().enumerate().skip(1) {
+				if v > most {
+					most = v;
 					at = q;
 				}
 			}
 			points[at] = -1;
 			gs.players[at].unknown_24 = rank;
 			gs.players[at].unknown_28 = most;
-			rank -= 1;
 		}
 		gs.game.players_by_rank = [0; Player::COUNT as usize];
-		for q in 1..Player::COUNT as usize {
-			let p = &gs.players[q];
+		for (q, p) in gs.players.iter().enumerate().skip(1) {
 			if gs.game.player_bits & bit(p.id) != 0 {
 				let at = p.unknown_24 as usize;
 				gs.game.players_by_rank[at] = q as i32;
@@ -471,13 +445,7 @@ fn copied(l: &TripleList) -> TripleList {
 fn enter_password(cx: &mut Cx<'_>, popup: &mut Popup) {
 	let screen = cx.ui.screen_player();
 	name_param(cx, 1, screen);
-	popup.text(
-		cx,
-		STR_MP_ENTER_PASSWORD,
-		NONE as i32,
-		None,
-		POPUP_FLAGS_PASSWORD,
-	);
+	popup.text(cx, STR_MP_ENTER_PASSWORD, -1, None, POPUP_FLAGS_PASSWORD);
 	password_field(cx, popup);
 	let r = popup.show(cx);
 	let password = if r == 0 {
@@ -543,7 +511,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	cx.gs.game.unknown_158 = q;
 	let mut phase = Popup::new(cx, PopupKind::Shared);
 	let leader = cx.gs.players[q as usize].custom_leader_name;
-	text_param_string(cx.es, 0, leader.view(), NONE as i32, NONE as i32);
+	text_param_string(cx.es, 0, leader.view(), -1, -1);
 	text_param_int(cx.es, 0, q);
 	phase.text(cx, STR_MOVEMENT_PHASE, -1, None, 0);
 	phase.show(cx);
@@ -556,16 +524,15 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 		);
 		cx.ui.center_on(cx.gs, cx.es, x, y, 0, false);
 	} else {
-		let mut i = 0;
-		while i <= cx.gs.unit_list.last {
-			if let Some(u) = cx.gs.unit_list.object(i)
-				&& cx.gs.units[u].owner == cx.ui.screen_player()
-			{
-				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-				cx.ui.center_on(cx.gs, cx.es, x, y, 0, false);
-				break;
-			}
-			i += 1;
+		let first = (0..=cx.gs.unit_list.last).find_map(|id| {
+			cx.gs
+				.unit_list
+				.object(id)
+				.filter(|&u| cx.gs.units[u].owner == cx.ui.screen_player())
+		});
+		if let Some(u) = first {
+			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			cx.ui.center_on(cx.gs, cx.es, x, y, 0, false);
 		}
 	}
 	cx.ui.show_turn_screens(cx.gs, cx.es);
@@ -603,7 +570,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 			cx.ui.diplomacy(
 				cx.gs,
 				cx.es,
-				NONE as i32,
+				-1,
 				0,
 				r,
 				1,
@@ -636,18 +603,17 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 /// in a local 4 below the entry esp; the hotseat player is cleared at the
 /// end.
 pub fn people_turns(cx: &mut Cx<'_>) {
-	let mut slot = if cx.gs.game.is_offline_mp != 0 {
+	let first = if cx.gs.game.is_offline_mp != 0 {
 		cx.gs.game.unknown_158
 	} else {
 		cx.gs.game.human_players = bit(cx.ui.screen_player());
 		0
 	};
-	while slot < Player::COUNT as i32 {
+	let count = Player::COUNT as i32;
+	for q in first..count {
 		if quitting(cx.gs) {
 			break;
 		}
-		let q = slot;
-		slot += 1;
 		let id = id_of(cx.gs, q);
 		if !in_game(cx.gs, id) || !human(cx.gs, id) {
 			continue;
@@ -693,23 +659,15 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		// without wrapping; here it wraps round at once.
 		let mut popup = Popup::new(cx, PopupKind::Shared);
 		let bits = cx.gs.game.player_bits;
-		let mut next = q + 1;
-		let mut wrapped = false;
-		if next == Player::COUNT as i32 {
-			next = 0;
-			wrapped = true;
-		}
-		for _ in 0..Player::COUNT {
-			let nid = id_of(cx.gs, next);
-			if nid.is_some_and(|nid| bits & bit(nid) != 0) && human(cx.gs, nid) {
-				break;
-			}
-			next += 1;
-			if next == Player::COUNT as i32 {
-				next = 0;
-				wrapped = true;
-			}
-		}
+		let person = |gs: &GameState, k: i32| {
+			let id = id_of(gs, k % count);
+			id.is_some_and(|id| bits & bit(id) != 0) && human(gs, id)
+		};
+		// Each player after it once, then it again: with none, the one after.
+		let (next, wrapped) = match (q + 1..=q + count).find(|&k| person(cx.gs, k)) {
+			Some(k) => (k % count, k >= count),
+			None => ((q + 1) % count, true),
+		};
 		cx.gs.game.unknown_158 = next;
 		name_param(cx, 0, next);
 		popup.text(cx, STR_MP_PBEM_QUESTION, -1, None, 0);
@@ -761,10 +719,10 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 	} else if mode == LOADED_NONE {
 		mode = 0;
 	}
-	let start = |cx: &mut Cx<'_>, loaded: u8| cx.ui.front_end(cx.gs, cx.es, loaded != 0) != 0;
+	let loaded = mode != 0;
+	let start = |cx: &mut Cx<'_>| cx.ui.front_end(cx.gs, cx.es, loaded) != 0;
 	prepare(cx);
-	let loaded = u8::from(mode != 0);
-	let mut done = start(cx, loaded);
+	let mut done = start(cx);
 	while !done {
 		cx.ui.game_running(cx.gs, cx.es);
 		if !is_multiplayer(cx.gs) {
@@ -832,8 +790,7 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 						POPUP_FLAGS_PASSWORD,
 					);
 					password_field(cx, popup);
-					let cancelled = popup.show(cx) as u32 != 0;
-					let password = if cancelled {
+					let password = if popup.show(cx) != 0 {
 						STR_NONE.to_vec()
 					} else {
 						popup.entered(cx)
@@ -882,7 +839,7 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 			break;
 		}
 		prepare(cx);
-		done = start(cx, loaded);
+		done = start(cx);
 	}
 	game_cleanup(cx);
 	cx.ui.pause_input(cx.gs, cx.es);
@@ -913,12 +870,11 @@ impl Date {
 	}
 }
 
-/// A game's start made ready (cdecl), where one is pending (start_pending):
-/// the input resumed, and the game's rules the new game's.
-pub fn game_prepare_start(cx: &mut Cx<'_>) -> u32 {
+/// A game's start made ready, where one is pending (start_pending): the
+/// input resumed, and the game's rules the new game's.
+pub fn game_prepare_start(cx: &mut Cx<'_>) {
 	cx.ui.resume_input(cx.gs, cx.es);
 	cx.gs.game.flags = cx.gs.new_game.rules;
-	cx.gs.game.flags
 }
 
 #[cfg(test)]

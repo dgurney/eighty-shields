@@ -57,19 +57,16 @@ const STATE_0F: i32 = 0x0f;
 /// cities_on_landmass), or `none` where the landmass is past the array or
 /// the player has none. The original indexes them unchecked; past the array
 /// it reads the heap after it.
-pub(crate) fn landmass_entry(array: &Option<Vec<i32>>, land: i32, none: i32) -> i32 {
+pub(crate) fn landmass_entry(array: Option<&[i32]>, land: i32, none: i32) -> i32 {
 	array
-		.as_deref()
 		.and_then(|entries| entries.get(land as u32 as usize))
 		.copied()
 		.unwrap_or(none)
 }
 
 /// The same entry to write, none where the original writes past the array.
-pub(crate) fn landmass_entry_mut(array: &mut Option<Vec<i32>>, land: i32) -> Option<&mut i32> {
-	array
-		.as_deref_mut()
-		.and_then(|entries| entries.get_mut(land as u32 as usize))
+pub(crate) fn landmass_entry_mut(array: Option<&mut [i32]>, land: i32) -> Option<&mut i32> {
+	array.and_then(|entries| entries.get_mut(land as u32 as usize))
 }
 
 /// A wonder of the city as p sees it: one that works for it (of its
@@ -555,12 +552,16 @@ impl Player {
 			return 0;
 		}
 		let owner_on_land = landmass_entry(
-			&crate::state::player(gs, owner as u32).cities_on_landmass,
+			crate::state::player(gs, owner as u32)
+				.cities_on_landmass
+				.as_deref(),
 			land,
 			0,
 		);
 		let ours_on_land = landmass_entry(
-			&crate::state::player(gs, p as u32).cities_on_landmass,
+			crate::state::player(gs, p as u32)
+				.cities_on_landmass
+				.as_deref(),
 			land,
 			0,
 		);
@@ -639,11 +640,15 @@ impl Player {
 	pub fn recompute_landmasses(gs: &mut GameState, player: i32, targets: bool) {
 		let p = player;
 		let bits = |gs: &GameState, land: i32| {
-			landmass_entry(&crate::state::player(gs, p as u32).unknown_1600, land, 0)
+			landmass_entry(
+				crate::state::player(gs, p as u32).unknown_1600.as_deref(),
+				land,
+				0,
+			)
 		};
 		let set_bits = |gs: &mut GameState, land: i32, value: i32| {
 			if let Some(entry) =
-				landmass_entry_mut(&mut player_mut(gs, p as u32).unknown_1600, land)
+				landmass_entry_mut(player_mut(gs, p as u32).unknown_1600.as_deref_mut(), land)
 			{
 				*entry = value;
 			}
@@ -655,13 +660,15 @@ impl Player {
 			} else {
 				&mut q.unknown_1608
 			};
-			if let Some(entry) = landmass_entry_mut(array, land) {
+			if let Some(entry) = landmass_entry_mut(array.as_deref_mut(), land) {
 				*entry = value;
 			}
 		};
 		let on_land = |gs: &GameState, land: i32| {
 			landmass_entry(
-				&crate::state::player(gs, p as u32).cities_on_landmass,
+				crate::state::player(gs, p as u32)
+					.cities_on_landmass
+					.as_deref(),
 				land,
 				0,
 			)
@@ -802,7 +809,11 @@ impl Player {
 			}
 			let land = i32::from(gs.tiles[tile(gs)].get_landmass());
 			let landmass_bits = |gs: &GameState| {
-				landmass_entry(&crate::state::player(gs, p as u32).unknown_1600, land, 0)
+				landmass_entry(
+					crate::state::player(gs, p as u32).unknown_1600.as_deref(),
+					land,
+					0,
+				)
 			};
 			let utype = gs.units[u].r#type;
 
@@ -974,7 +985,9 @@ impl Player {
 			if !at_sea(gs)
 				&& !has(13)
 				&& landmass_entry(
-					&crate::state::player(gs, p as u32).cities_on_landmass,
+					crate::state::player(gs, p as u32)
+						.cities_on_landmass
+						.as_deref(),
 					land,
 					0,
 				) == 0

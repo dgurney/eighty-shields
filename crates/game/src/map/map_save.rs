@@ -66,36 +66,26 @@ impl Map {
 			}
 			n += k;
 		}
-		let mut i = 0u16;
-		while i < cx.gs.scenario.map.tile_count {
+		for i in 0..cx.gs.scenario.map.tile_count {
 			let mut tile = tile_of(cx.gs, i);
 			let k = tile.write(cx, &mut bytes[n as usize..]);
 			if k == 0 {
 				return 0;
 			}
 			n += k;
-			i += 1;
 		}
-		let mut k = 0i32;
-		while k < cx.gs.scenario.map.continent_count() {
+		for k in 0..cx.gs.scenario.map.continent_count() {
 			let mut landmass = cx.gs.scenario.map.continent(k);
 			let r = landmass.write(cx, &mut bytes[n as usize..]);
 			if r == 0 {
 				return 0;
 			}
 			n += r;
-			k = (k + 1) & 0xffff;
 		}
 		if let Some(resource_counts) = cx.gs.scenario.map.resource_counts.as_ref() {
 			let size = good_count(cx.gs).wrapping_mul(4);
-			let mut b = 0;
-			while b < size {
-				store(
-					bytes,
-					(n + b) as usize,
-					resource_counts[(b / 4) as i32 as usize],
-				);
-				b += 4;
+			for b in (0..size).step_by(4) {
+				store(bytes, (n + b) as usize, resource_counts[(b / 4) as usize]);
 			}
 			n += size;
 		}
@@ -137,46 +127,33 @@ impl Map {
 			n += r;
 		}
 		let wraps = cx.gs.scenario.map.wrap_flags;
-		if Map::prepare_generation(cx) != 0 {
+		if !Map::prepare_generation(cx) {
 			return 0;
 		}
 		cx.gs.scenario.map.wrap_flags = wraps;
 		cx.gs.tile_record_version = -1;
-		let mut i = 0u16;
-		while i < cx.gs.scenario.map.tile_count {
+		for i in 0..cx.gs.scenario.map.tile_count {
 			let mut tile = tile_of(cx.gs, i);
 			let r = tile.read(cx, save_tail(bytes, n));
 			if r == 0 {
 				return 0;
 			}
 			n += r;
-			i += 1;
 		}
 		let count = cx.gs.scenario.map.continent_count();
 		Map::make_continents(cx.gs, count);
-		let mut k2 = 0i32;
-		while k2 < cx.gs.scenario.map.continent_count() {
-			let mut landmass = cx.gs.scenario.map.continent(k2);
+		for k in 0..cx.gs.scenario.map.continent_count() {
+			let mut landmass = cx.gs.scenario.map.continent(k);
 			let r = landmass.read(cx, save_tail(bytes, n));
 			if r == 0 {
 				return 0;
 			}
 			n += r;
-			k2 = (k2 + 1) & 0xffff;
 		}
-		if cx.gs.scenario.map.resource_counts.is_some() {
-			let size = good_count(cx.gs).wrapping_mul(4);
-			let resource_counts = cx
-				.gs
-				.scenario
-				.map
-				.resource_counts
-				.as_mut()
-				.expect("the counts");
-			let mut b = 0;
-			while b < size {
-				resource_counts[(b / 4) as i32 as usize] = save_load(bytes, n.wrapping_add(b));
-				b += 4;
+		let size = good_count(cx.gs).wrapping_mul(4);
+		if let Some(resource_counts) = cx.gs.scenario.map.resource_counts.as_mut() {
+			for b in (0..size).step_by(4) {
+				resource_counts[(b / 4) as usize] = save_load(bytes, n.wrapping_add(b));
 			}
 			n += size;
 			Map::alloc_resource_counts(cx.gs);
@@ -206,11 +183,9 @@ impl Map {
 			cx.gs.tiles[copy].effect = cx.gs.tiles[last].effect;
 			n = n.wrapping_add(u32::from(count).wrapping_mul(tile_record_size(cx.gs, copy)));
 		}
-		let mut k = 0;
-		while k < cx.gs.scenario.map.continent_count() {
+		for k in 0..cx.gs.scenario.map.continent_count() {
 			let mut landmass = cx.gs.scenario.map.continent(k);
 			n = n.wrapping_add(landmass.record_size(cx));
-			k += 1;
 		}
 		if cx.gs.scenario.map.resource_counts.is_some() {
 			n = n.wrapping_add(good_count(cx.gs).wrapping_mul(4));

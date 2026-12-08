@@ -6,8 +6,8 @@ use civ3_base::{record_code, vtable};
 
 use crate::id_list::LandmassList;
 use crate::list_classes::{
-	AIRFIELD_ITEM_VTABLE, COLONY_ITEM_VTABLE, LIST_ITEM_VTABLE, OUTPOST_ITEM_VTABLE,
-	RADAR_TOWER_ITEM_VTABLE, VICTORY_LOCATION_ITEM_VTABLE,
+	AIRFIELD_ITEM_VTABLE, COLONY_ITEM_VTABLE, OUTPOST_ITEM_VTABLE, RADAR_TOWER_ITEM_VTABLE,
+	VICTORY_LOCATION_ITEM_VTABLE,
 };
 use crate::map::{Continent, Map};
 use crate::object_lifetimes::{construct_dataio, destruct_dataio, place_of, set_block_at};
@@ -29,68 +29,49 @@ impl LandmassList {
 			Continent::delete_with(cx.gs, landmass, 1);
 		}
 	}
-
-	/// The list ended; it is freed with the map that holds it.
-	pub fn delete_with(cx: &mut Cx<'_>, flags: u32) {
-		LandmassList::destruct(cx);
-	}
 }
 
-/// A building's constructors in place: its DataIO and list-item bases, then
-/// its class's FOURCC and block, then its class's vtables and fields.
-fn construct_on(
-	b: &mut MapBuilding,
-	fourcc: &[u8; 4],
-	block: &SavedRange,
-	building: MapBuildingRef,
-) {
+/// A building's constructors in place: its DataIO, then its class's FOURCC
+/// and block; each class's own then sets its vtables and fields.
+fn construct_on(b: &mut MapBuilding, fourcc: &[u8], block: &SavedRange, building: MapBuildingRef) {
 	construct_dataio(&mut b.io);
-	b.item_vtable = LIST_ITEM_VTABLE;
 	b.io.fourcc = record_code(fourcc, true);
 	set_block_at(&mut b.io, place_of(building), block);
 }
 
 fn colony_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(STR_CLNY), &MAP_BUILDING_BLOCK, building);
+	construct_on(b, STR_CLNY, &MAP_BUILDING_BLOCK, building);
 	b.io.vtable = vtable!(COLONY_VTABLE);
 	b.item_vtable = COLONY_ITEM_VTABLE;
 }
 
 fn airfield_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(STR_AIBS), &AIRBASE_BLOCK, building);
+	construct_on(b, STR_AIBS, &AIRBASE_BLOCK, building);
 	b.io.vtable = vtable!(AIRFIELD_VTABLE);
 	b.item_vtable = AIRFIELD_ITEM_VTABLE;
 	b.airlifted = 0;
 }
 
 fn outpost_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(STR_OUTP), &MAP_BUILDING_BLOCK, building);
+	construct_on(b, STR_OUTP, &MAP_BUILDING_BLOCK, building);
 	b.io.vtable = vtable!(OUTPOST_VTABLE);
 	b.item_vtable = OUTPOST_ITEM_VTABLE;
 }
 
 fn radar_tower_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(STR_RADT), &MAP_BUILDING_BLOCK, building);
+	construct_on(b, STR_RADT, &MAP_BUILDING_BLOCK, building);
 	b.io.vtable = vtable!(RADAR_TOWER_VTABLE);
 	b.item_vtable = RADAR_TOWER_ITEM_VTABLE;
 }
 
 fn victory_location_on(b: &mut MapBuilding, building: MapBuildingRef) {
-	construct_on(b, text4(STR_VLOC), &MAP_BUILDING_BLOCK, building);
+	construct_on(b, STR_VLOC, &MAP_BUILDING_BLOCK, building);
 	b.io.vtable = vtable!(VICTORY_LOCATION_VTABLE);
 	b.item_vtable = VICTORY_LOCATION_ITEM_VTABLE;
 	b.owner_word = -1;
 }
 
 impl MapBuilding {
-	/// A building's record of `fourcc` and `block`, and its list item: the
-	/// building `building` will be, from a new object.
-	pub fn new(fourcc: &[u8; 4], block: &SavedRange, building: MapBuildingRef) -> Self {
-		let mut b = MapBuilding::default();
-		construct_on(&mut b, fourcc, block, building);
-		b
-	}
-
 	// 0x005da860..0x005dbce0
 	pub fn new_colony(building: MapBuildingRef) -> Self {
 		let mut b = MapBuilding::default();
@@ -121,11 +102,6 @@ impl MapBuilding {
 		victory_location_on(&mut b, building);
 		b
 	}
-}
-
-/// A FOURCC's text of four letters.
-fn text4(text: &[u8]) -> &[u8; 4] {
-	text.try_into().expect("a FOURCC's four letters")
 }
 
 impl Map {

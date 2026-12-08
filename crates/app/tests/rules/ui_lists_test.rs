@@ -536,11 +536,8 @@ impl NetworkMeeting {
 				.add(&format!("{name}_count"), list.count)
 				.add(name, items(list));
 		}
-		for k in 0..DiplomacyForm::CATEGORY_COUNT as usize {
-			r = r.add(
-				&format!("counts_{k}"),
-				format!("{}/{}", f.our_counts[k], f.their_counts[k]),
-			);
+		for (k, (ours, theirs)) in f.our_counts.iter().zip(&f.their_counts).enumerate() {
+			r = r.add(&format!("counts_{k}"), format!("{ours}/{theirs}"));
 		}
 		r
 	}
@@ -572,14 +569,11 @@ fn meeting_other(h: &mut Harness) -> i32 {
 	h.set_crt_rng(SEED);
 	let me = h.ui.screen_player();
 	let game = &h.gs.game;
-	let mut other = -1;
-	for p in 1..Player::COUNT as i32 {
-		if p != me && game.human_players & (1u32 << p) != 0 && game.player_bits & (1u32 << p) != 0 {
-			other = p;
-		}
-	}
-	h.require(other != -1, "The game has a second person");
-	other
+	let other = (1..Player::COUNT as i32).rev().find(|&p| {
+		p != me && game.human_players & (1u32 << p) != 0 && game.player_bits & (1u32 << p) != 0
+	});
+	h.require(other.is_some(), "The game has a second person");
+	other.unwrap()
 }
 
 /// At peace (signed through player_make_peace): gold from both people and
@@ -590,18 +584,18 @@ fn at_peace(h: &mut Harness, act: impl FnOnce(&mut Harness, &NetworkMeeting, i32
 	let me = h.ui.screen_player();
 	Player::make_peace(&mut h.cx(), me, other);
 	let m = NetworkMeeting::new(h, other);
-	let mut tech = -1;
 	let techs = m.f(h).items[DiplomacyForm::TECHNOLOGIES as usize]
 		.as_ref()
 		.expect("the technologies' items");
-	for t in 0..h.gs.scenario.tech_count {
+	let tech = (0..h.gs.scenario.tech_count).find(|&t| {
 		let item = &techs[t as usize];
-		if item.ours_tradable != 0 && item.theirs == 0 {
-			tech = t;
-			break;
-		}
-	}
-	h.require(tech != -1, "The screen player has a technology to offer");
+		item.ours_tradable != 0 && item.theirs == 0
+	});
+	h.require(
+		tech.is_some(),
+		"The screen player has a technology to offer",
+	);
+	let tech = tech.unwrap();
 	m.put(h, m.me, DiplomacyForm::GOLD, 0, 10);
 	m.put(h, m.me, DiplomacyForm::TECHNOLOGIES, tech, 0);
 	m.put(h, other, DiplomacyForm::GOLD, 0, 5);
@@ -773,8 +767,7 @@ fn menu_row(cx: &UiCx<'_>, menu: WindowId) -> i32 {
 	} else {
 		font.line_height
 	};
-	let row_height = cx.ui.windows.part::<ContextMenu>(menu).row_height;
-	if line > row_height { line } else { row_height }
+	line.max(cx.ui.windows.part::<ContextMenu>(menu).row_height)
 }
 
 /// A city citizen's menu (city_citizen_menu, 0x004bf0a9, base ContextMenu

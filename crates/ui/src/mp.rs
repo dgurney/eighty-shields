@@ -96,19 +96,13 @@ pub(crate) fn line_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 
 /// A sprite of the engine's drawn on the form at (x, y), without a
 /// palette.
-pub(crate) fn draw_sprite(
-	cx: &mut UiCx<'_>,
-	sprite: SpriteRef,
-	id: WindowId,
-	x: u32,
-	y: u32,
-) -> u32 {
+pub(crate) fn draw_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef, id: WindowId, x: u32, y: u32) {
 	cx.engine(|calls, ui| {
 		calls.with_sprite(sprite, |calls, s| {
 			let dest = &ui.windows.part::<Form>(id).surface;
-			s.draw(calls, Some(dest), x, y, None)
-		})
-	})
+			s.draw(calls, Some(dest), x, y, None);
+		});
+	});
 }
 
 /// The frame of the popups (Art\popupborders.pcx's pieces) drawn around the
@@ -127,7 +121,7 @@ pub(crate) fn end(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// Whether (x, y) is in the rectangle, its right and bottom edges too.
 pub(crate) fn inside(r: &UiRect, x: i32, y: i32) -> bool {
-	x >= r.left && x <= r.right && y <= r.bottom && y >= r.top
+	(r.left..=r.right).contains(&x) && (r.top..=r.bottom).contains(&y)
 }
 
 /// The seconds since timeGetTime's `started`.
@@ -177,16 +171,12 @@ pub(crate) fn copy_cut(
 }
 
 /// The whole of the surface captured into a sprite: its jgl surface's
-/// height and width (slots 0xdc and 0xd8), the original reading the jgl
-/// surface again before the width; none without one.
+/// width and height (slots 0xd8 and 0xdc); none without one.
 pub(crate) fn whole(cx: &mut UiCx<'_>, surface: &Surface, sprite: Held<Sprite>) {
-	let (mut width, mut height) = (0, 0);
-	if let Some(jgl) = surface.jgl_surface {
-		height = cx.es.jgl_state.surfaces[jgl].get_height();
-		if let Some(jgl) = surface.jgl_surface {
-			width = cx.es.jgl_state.surfaces[jgl].get_width();
-		}
-	}
+	let (width, height) = surface.jgl_surface.map_or((0, 0), |jgl| {
+		let s = &cx.es.jgl_state.surfaces[jgl];
+		(s.get_width(), s.get_height())
+	});
 	cut(cx, surface, sprite, 0, 0, width as i32, height as i32);
 }
 
@@ -249,6 +239,16 @@ pub(crate) fn offline(cx: &UiCx<'_>) -> bool {
 /// This machine's record (1 to 8), as mp_local_player_slot finds it,
 /// inlined.
 pub(crate) use crate::net::setup::setup_records::local_slot;
+
+/// Whether this machine has a record above 0: by the screen player where
+/// the network object does not match machines, else a record of its id.
+pub(crate) fn has_local_slot(cx: &UiCx<'_>) -> bool {
+	if cx.gs.mp_object.unknown_1c == 0 {
+		return cx.ui.screen_player() > 0;
+	}
+	let local = crate::net::layer_state::layer_local_id(cx);
+	(1..=civ3_game::net::mp_player::MACHINES).any(|k| cx.ui.net.record(k).id == local)
+}
 
 /// A form's vtables: its own and its surface's.
 pub(crate) fn set_vtables(cx: &mut UiCx<'_>, id: WindowId, own: Vtable, surface: Vtable) {

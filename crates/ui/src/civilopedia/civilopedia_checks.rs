@@ -92,9 +92,9 @@ fn diplomacy(cx: &mut UiCx<'_>) -> Vec<String> {
 		("down".into(), d.down_arrow.0),
 		("person".into(), d.person_art.0),
 	];
-	for k in 0..11 {
-		sprites.push((format!("expanded{k}"), d.expanded_icons[k].0));
-		sprites.push((format!("icon{k}"), d.icons[k].0));
+	for (k, (expanded, icon)) in d.expanded_icons.iter().zip(&d.icons).enumerate() {
+		sprites.push((format!("expanded{k}"), expanded.0));
+		sprites.push((format!("icon{k}"), icon.0));
 	}
 	sprites.push(("advice".into(), d.advice_box.0));
 	let mut scratch = Surface::new(cx);
@@ -118,8 +118,8 @@ fn diplomacy(cx: &mut UiCx<'_>) -> Vec<String> {
 		_ => "<null>".into(),
 	};
 	let d = cx.ui.windows.part::<DiplomacyForm>(id);
-	for k in 0..5 {
-		let label = d.moods[k].map_or(TradableLabel::None, TradableLabel::Named);
+	for (k, mood) in d.moods.iter().enumerate() {
+		let label = mood.map_or(TradableLabel::None, TradableLabel::Named);
 		lines.push(format!("U13 diplomacy mood {k} {}", text(cx, label)));
 	}
 	let items = |cx: &UiCx<'_>, what: &str, list: &Option<Vec<TradableItem>>| {
@@ -166,10 +166,8 @@ fn entries(cx: &UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
 			text(e.large_picture.view()),
 			e.allowed_count
 		);
-		let mut at = e.allowed.as_deref();
-		while let Some(node) = at {
-			write!(line, " {}", node.entry).unwrap();
-			at = node.next.as_deref();
+		for linked in e.allowed_places() {
+			write!(line, " {linked}").unwrap();
 		}
 		lines.push(line);
 	}
@@ -196,7 +194,7 @@ fn entries(cx: &UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
 	for (k, size) in sizes.into_iter().enumerate() {
 		let mut line = format!("U13 links {k}:");
 		for j in 0..size {
-			write!(line, " {}", pedia.link(k as i32, j)).unwrap();
+			write!(line, " {}", pedia.link(k as i32, j).unwrap_or(-1)).unwrap();
 		}
 		lines.push(line);
 	}
@@ -289,15 +287,13 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	state(cx, "number");
 	Civilopedia::follow_name_link(cx, id, 0, b"NO_SUCH_KEY");
 	state(cx, "missing");
+	// The tech that allows the most, the first of them.
 	let pedia = cx.ui.windows.part::<Civilopedia>(id);
-	let (mut widest, mut most) = (-1, -1);
-	for i in 0..pedia.count {
-		let e = pedia.entry(i).entry();
-		if e.kind == crate::civilopedia::CivilopediaEntry::TECH && e.allowed_count > most {
-			most = e.allowed_count;
-			widest = i;
-		}
-	}
+	let widest = (0..pedia.count)
+		.filter(|&i| pedia.entry(i).entry().kind == crate::civilopedia::CivilopediaEntry::TECH)
+		.rev()
+		.max_by_key(|&i| pedia.entry(i).entry().allowed_count)
+		.unwrap_or(-1);
 	Civilopedia::show_entry(cx, id, widest, 1);
 	state(cx, "widest");
 	Civilopedia::scroll_moved(cx, id, 0, 1);

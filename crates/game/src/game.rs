@@ -535,17 +535,10 @@ impl Game {
 	/// scenario's rules of its own (not the default rules that it loaded,
 	/// inlined 0x0059b680).
 	pub fn has_setup_kind(gs: &GameState, kinds: u8) -> bool {
-		let mut has = false;
-		if kinds & 1 != 0 && gs.scenario.map.civ_count > 8 {
-			has = true;
-		}
 		let s = &gs.scenario;
-		if kinds & 2 != 0
-			&& !(s.loaded != 0 && s.rules_kind != 0 && s.default_rules_kind == s.rules_kind)
-		{
-			has = true;
-		}
-		has
+		(kinds & 1 != 0 && s.map.civ_count > 8)
+			|| (kinds & 2 != 0
+				&& !(s.loaded != 0 && s.rules_kind != 0 && s.default_rules_kind == s.rules_kind))
 	}
 
 	/// Whether the debug bits hold all of `bits`; in a network game the
@@ -581,7 +574,7 @@ impl Game {
 		// players in the game.
 		let mut i = 0;
 		while i < last {
-			let sum = (i as u32).wrapping_add(start as u32) as i32;
+			let sum = i.wrapping_add(start);
 			if sum == i32::MIN && last == -1 {
 				divide_error("Game::ai_diplomacy");
 			}
@@ -760,25 +753,27 @@ pub fn year_to_turn(gs: &GameState, year: i32) -> i32 {
 	if setup.base_time_unit != 0 {
 		return -1;
 	}
-	let mut left = (year as u32).wrapping_sub(setup.start_year as u32) as i32;
+	let mut left = year.wrapping_sub(setup.start_year);
 	if left < 0 {
 		return -1;
 	}
-	let mut turns = 0u32;
-	for k in 0..7 {
-		let part = setup.turns_per_timescale_part[k];
-		let per_turn = setup.time_units_per_turn[k];
-		let years = (part as u32).wrapping_mul(per_turn as u32) as i32;
+	let mut turns = 0i32;
+	for (&part, &per_turn) in setup
+		.turns_per_timescale_part
+		.iter()
+		.zip(&setup.time_units_per_turn)
+	{
+		let years = part.wrapping_mul(per_turn);
 		if left < years {
 			if per_turn == 0 || (left == i32::MIN && per_turn == -1) {
 				divide_error("year_to_turn");
 			}
 			return left / per_turn;
 		}
-		left = (left as u32).wrapping_sub(years as u32) as i32;
-		turns = turns.wrapping_add(part as u32);
+		left = left.wrapping_sub(years);
+		turns = turns.wrapping_add(part);
 	}
-	(left as u32).wrapping_add(turns) as i32
+	left.wrapping_add(turns)
 }
 
 #[cfg(test)]

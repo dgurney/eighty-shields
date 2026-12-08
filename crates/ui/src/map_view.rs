@@ -53,26 +53,14 @@ pub struct MapViewTile {
 	pub x: u16,
 	/// 0x02
 	pub y: u16,
-	/// 0x04, the vector's
+	/// 0x04, the vector's allocator, an empty class's byte that nothing
+	/// reads: 0
 	pub allocator: u8,
 	/// 0x08
 	#[hash(skip)]
 	pub points: PointRefs,
 	/// 0x14
 	pub dirty: u8,
-}
-
-impl MapViewTile {
-	/// (0x005784a0) A tile record made: its vector empty, its allocator 0.
-	/// The allocator, an empty class's byte that nothing reads, is 0 (the
-	/// original copies the top byte of `this` from its spill of ecx).
-	pub fn new() -> Self {
-		Self {
-			allocator: 0,
-			points: PointRefs::default(),
-			..Self::default()
-		}
-	}
 }
 
 /// A map view: its surfaces of the terrain (minimap_draw's), of the

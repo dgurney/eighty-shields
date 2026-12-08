@@ -96,9 +96,8 @@ fn weariness_step(weariness: i32, low: i32, medium: i32, high: i32) -> i32 {
 
 /// A player's count on a landmass (`cities_on_landmass`): 0 for a landmass
 /// past the player's array, or a player without it.
-pub(crate) fn landmass_count(counts: &Option<Vec<i32>>, landmass: i32) -> i32 {
+pub(crate) fn landmass_count(counts: Option<&[i32]>, landmass: i32) -> i32 {
 	counts
-		.as_deref()
 		.and_then(|c| c.get(landmass as u32 as usize))
 		.copied()
 		.unwrap_or(0)
@@ -128,14 +127,14 @@ impl Player {
 			v = cities(gs, 8);
 		}
 		if trade_bonus != 0 {
-			v = v + cities(gs, 8);
+			v += cities(gs, 8);
 		}
 		match corruption {
-			0 => v = v + cities(gs, 12),
-			1 => v = v + cities(gs, 8),
-			2 => v = v + cities(gs, 4),
-			3 => v = v + cities(gs, 2),
-			5 => v = v + cities(gs, 4),
+			0 => v += cities(gs, 12),
+			1 => v += cities(gs, 8),
+			2 => v += cities(gs, 4),
+			3 => v += cities(gs, 2),
+			5 => v += cities(gs, 4),
 			_ => {}
 		}
 		let count = gs.players[p].city_count;
@@ -154,7 +153,7 @@ impl Player {
 					if high { 8 } else { 4 },
 					if high { 16 } else { 8 },
 				);
-				v = v - step * gs.players[p].city_count;
+				v -= step * gs.players[p].city_count;
 			}
 		}
 		let civ = scenario::civilization(gs, gs.players[p].race);
@@ -254,7 +253,7 @@ impl Player {
 				}
 			}
 		} else {
-			chance = chance * (Player::war_count(cx.gs, player, false) + 1);
+			chance *= Player::war_count(cx.gs, player, false) + 1;
 		}
 		if chance < 1 {
 			chance = 1;
@@ -293,7 +292,7 @@ impl Player {
 				continue;
 			}
 			let other = &gs.players[q];
-			if landmass_count(&other.cities_on_landmass, landmass) <= 0 {
+			if landmass_count(other.cities_on_landmass.as_deref(), landmass) <= 0 {
 				continue;
 			}
 			// An id past the 32 players, which an edited save's LEAD record
@@ -331,66 +330,66 @@ impl Player {
 			v = either(48, 42);
 		}
 		if flags & 2 != 0 {
-			v = v + 4;
+			v += 4;
 		}
 		if flags & 4 != 0 {
-			v = v + 2;
+			v += 2;
 		}
 		if flags & 8 != 0 {
-			v = v + 4;
+			v += 4;
 		}
 		if flags & 0x10 != 0 {
-			v = v + 1;
+			v += 1;
 			doubled = true;
 		}
 		if flags & 0x20 != 0 {
-			v = v + 1;
+			v += 1;
 			doubled = true;
 		}
 		if flags & 0x40 != 0 {
-			v = v + 1;
+			v += 1;
 		}
 		if flags & 0x80 != 0 {
-			v = v + 1;
+			v += 1;
 		}
 		let mut f = 0x100u32;
 		while f <= 0x800 {
 			if flags & f != 0 {
-				v = v + either(8, 2);
+				v += either(8, 2);
 			}
 			f <<= 1;
 		}
 		if flags & 0x1000 != 0 {
-			v = v + 2;
+			v += 2;
 		}
 		if flags & 0x2000 != 0 {
-			v = v + 4;
+			v += 4;
 		}
 		if flags & 0x4000 != 0 {
-			v = v + 8;
+			v += 8;
 		}
 		if flags & 0x8000 != 0 {
-			v = v + 2;
+			v += 2;
 		}
 		if flags & 0x10000 != 0 {
-			v = v + 2;
+			v += 2;
 		}
 		if flags & TECH_FLAG_NO_ERA != 0 {
 			no_era = true;
 		} else {
-			v = v + 1;
+			v += 1;
 		}
 		if flags & 0x40000 != 0 {
-			v = v + 8;
+			v += 8;
 		}
 		for j in 0..WORKER_JOBS {
 			if scenario::record(&gs.scenario.worker_jobs, j).required_tech == tech {
-				v = v + 1;
+				v += 1;
 			}
 		}
 		for g in 0..gs.scenario.resource_count {
 			if scenario::resource(gs, g).required_tech == tech {
-				v = v + 0x10;
+				v += 0x10;
 			}
 		}
 		// The techs it leads to, and under the spaceship's flag their parts.
@@ -403,7 +402,7 @@ impl Player {
 				if scenario::tech(gs, t).prerequisites[k] != tech {
 					continue;
 				}
-				v = v + 1;
+				v += 1;
 				if gs.game.flags & GAME_FLAG_SPACESHIP == 0 {
 					continue;
 				}
@@ -415,7 +414,7 @@ impl Player {
 					{
 						continue;
 					}
-					v = v + 1;
+					v += 1;
 					spaceship = true;
 				}
 			}
@@ -426,10 +425,10 @@ impl Player {
 			if r#type.available_to & bit(gs.players[p].race) == 0 || r#type.required_tech != tech {
 				continue;
 			}
-			v = v + 2;
+			v += 2;
 			let strategies = r#type.ai_strategies;
 			if strategies & (STRATEGY_OFFENCE | STRATEGY_DEFENCE) != 0 {
-				v = v + 4;
+				v += 4;
 				no_era = false;
 				let mut free = true;
 				for r in 0..3 {
@@ -446,7 +445,7 @@ impl Player {
 					if !ai {
 						military = 4;
 					}
-					v = v + military;
+					v += military;
 				}
 			}
 			let owner = &gs.players[p];
@@ -454,17 +453,17 @@ impl Player {
 				&& i32::from(owner.units_in_production[1]) + i32::from(owner.units_by_strategy[1])
 					== 0
 			{
-				v = v + either(0x40, 4);
+				v += either(0x40, 4);
 			}
 			if r#type.ai_strategies & STRATEGY_NAVAL_TRANSPORT != 0
 				&& owner.units_by_strategy[10] == 0
 			{
-				v = v + either(0x20, 4);
+				v += either(0x20, 4);
 			}
 		}
 		for gov in 0..gs.scenario.government_count {
 			if scenario::government(gs, gov).required_tech == tech {
-				v = v + 1;
+				v += 1;
 				doubled = true;
 			}
 		}
@@ -473,15 +472,15 @@ impl Player {
 			if building.required_tech != tech || !counts(gs, b) {
 				continue;
 			}
-			v = v + 2;
+			v += 2;
 			if building.characteristics & BUILDING_WONDER != 0 {
-				v = v + 4;
+				v += 4;
 			}
 			if building.flags & BUILDING_FLAGS_EXTRA != 0 {
-				v = v + either(16, 4);
+				v += either(16, 4);
 			}
 			if gs.game.flags & GAME_FLAG_SPACESHIP != 0 && building.spaceship_part != -1 {
-				v = v + 1;
+				v += 1;
 				spaceship = true;
 			}
 			let theirs = scenario::civilization(gs, gs.players[p].race).flavours;
@@ -490,14 +489,14 @@ impl Player {
 		}
 		for k in 0..gs.scenario.citizen_count {
 			if scenario::record(&gs.scenario.citizens, k).required_tech == tech {
-				v = v + 2;
+				v += 2;
 			}
 		}
 		if v > 0 {
 			if !ai {
-				v = v + Player::tech_cost(gs, player, tech, true);
+				v += Player::tech_cost(gs, player, tech, true);
 			} else {
-				v = v + checked_div(
+				v += checked_div(
 					0x100,
 					Player::turns_to_research(gs, player, tech, true),
 					"Player::tech_value",
@@ -506,8 +505,8 @@ impl Player {
 				// network's own noise (the C runtime's rand) follows a test of
 				// a network game that the test before it has ruled out.
 				if noise && !is_multiplayer(gs) {
-					v = v + (gs.game.random.draw(0x20) & 0xffff);
-					v = v + (gs.game.random.draw(0x20) & 0xffff);
+					v += gs.game.random.draw(0x20) & 0xffff;
+					v += gs.game.random.draw(0x20) & 0xffff;
 				}
 			}
 		}
@@ -521,7 +520,7 @@ impl Player {
 		if ai {
 			if !player_is_human(gs, gs.players[p].id) {
 				let often = scenario::civilization(gs, gs.players[p].race).build_often;
-				if game_entry(&gs.game.tech_kinds, tech) as u32 & often != 0 {
+				if game_entry(gs.game.tech_kinds.as_deref(), tech) as u32 & often != 0 {
 					v = (v * 3) / 2;
 				}
 				// Shared among the players in contact that research it.
@@ -665,7 +664,7 @@ impl Player {
 			}
 			if at().explored & bit(gs.players[p].id) == 0 {
 				if gs.tiles[map.tile(gs, i)].is_water() != 0 {
-					v = v + 1;
+					v += 1;
 					continue;
 				}
 				if player_is_human(gs, gs.players[p].id) {
@@ -678,10 +677,10 @@ impl Player {
 						}
 					}
 					if explorers < 2 {
-						v = v + 8;
+						v += 8;
 					}
 				}
-				v = v + 4;
+				v += 4;
 				continue;
 			}
 			let truth = at().get_overlays(0) as i32;
@@ -689,7 +688,7 @@ impl Player {
 				continue;
 			}
 			if at().get_overlays(gs.players[p].id as u32) as i32 != truth {
-				v = v + 2;
+				v += 2;
 			}
 		}
 		if v <= 0 {
@@ -702,9 +701,8 @@ impl Player {
 
 /// An entry of the game's arrays by tech, building or unit type, which
 /// the game's start makes of the scenario's counts; 0 where it has none.
-pub(crate) fn game_entry(array: &Option<Vec<i32>>, i: i32) -> i32 {
+pub(crate) fn game_entry(array: Option<&[i32]>, i: i32) -> i32 {
 	array
-		.as_deref()
 		.and_then(|a| a.get(i as u32 as usize))
 		.copied()
 		.unwrap_or(0)

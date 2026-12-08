@@ -136,39 +136,39 @@ impl Page {
 		Page { pedia: pedia(cx) }
 	}
 
-	pub fn surface(&self) -> SurfaceAt {
+	pub fn surface(self) -> SurfaceAt {
 		SurfaceAt::Form(self.pedia)
 	}
 
-	fn form<'a>(&self, cx: &'a UiCx<'_>) -> &'a Civilopedia {
+	fn form<'a>(self, cx: &'a UiCx<'_>) -> &'a Civilopedia {
 		cx.ui.windows.part::<Civilopedia>(self.pedia)
 	}
 
-	pub fn font(&self, cx: &UiCx<'_>, k: u32) -> Option<DrawingFontRef> {
+	pub fn font(self, cx: &UiCx<'_>, k: u32) -> Option<DrawingFontRef> {
 		self.form(cx).fonts[k as usize]
 	}
-	pub fn baseline(&self, cx: &UiCx<'_>, k: u32) -> i32 {
+	pub fn baseline(self, cx: &UiCx<'_>, k: u32) -> i32 {
 		let font = self
 			.font(cx, k)
 			.expect("the Civilopedia's fonts, which it opens with");
 		cx.es.fonts[font].baseline_height
 	}
 
-	fn own_surface<'a>(&self, cx: &'a mut UiCx<'_>) -> &'a mut Surface {
+	fn own_surface<'a>(self, cx: &'a mut UiCx<'_>) -> &'a mut Surface {
 		&mut cx.ui.windows.part_mut::<Form>(self.pedia).surface
 	}
 
 	// The pages' colours are RGB555's: the originals ask jgl's IsRGB565
 	// (slot 0xb4) for each, even for black and for one of both formats,
 	// which answers 0 (SurfaceFormat in jgl's surface).
-	pub fn text_colour(&self, cx: &mut UiCx<'_>, rgb: u32) {
+	pub fn text_colour(self, cx: &mut UiCx<'_>, rgb: u32) {
 		self.own_surface(cx).set_style0(rgb, !0, 2, 2);
 	}
-	pub fn link_colour(&self, cx: &mut UiCx<'_>, rgb: u32) {
+	pub fn link_colour(self, cx: &mut UiCx<'_>, rgb: u32) {
 		self.own_surface(cx).set_style1(rgb, !0, 2, 2);
 	}
 	/// The text's font and its three styles.
-	pub fn text_fonts(&self, cx: &mut UiCx<'_>) {
+	pub fn text_fonts(self, cx: &mut UiCx<'_>) {
 		let fonts = self.form(cx).fonts;
 		let first = TEXT_FONT as usize;
 		let es = &*cx.es;
@@ -181,27 +181,27 @@ impl Page {
 		);
 	}
 	/// Blue links (the colour made from its parts) in the text's fonts.
-	pub fn blue_links(&self, cx: &mut UiCx<'_>) {
+	pub fn blue_links(self, cx: &mut UiCx<'_>) {
 		self.link_colour(cx, color_from_rgb(0, 0, 0xff));
 		self.text_fonts(cx);
 	}
 	/// The same, the colour as it is.
-	pub fn plain_blue_links(&self, cx: &mut UiCx<'_>) {
+	pub fn plain_blue_links(self, cx: &mut UiCx<'_>) {
 		self.link_colour(cx, BLUE);
 		self.text_fonts(cx);
 	}
 
-	pub fn draw_sprite(&self, cx: &mut UiCx<'_>, sprite: SpriteRef, x: i32, y: i32) {
+	pub fn draw_sprite(self, cx: &mut UiCx<'_>, sprite: SpriteRef, x: i32, y: i32) {
 		crate::art_loader::draw_sprite(cx, sprite, self.surface(), x as u32, y as u32, None);
 	}
 	/// One of the pages' cover-ups, over what the page has nothing of.
-	pub fn cover(&self, cx: &mut UiCx<'_>, k: u32) {
+	pub fn cover(self, cx: &mut UiCx<'_>, k: u32) {
 		let sprite = cx.ui.civilopedia_covers[k as usize];
 		self.draw_sprite(cx, sprite, -0xac, -0xb);
 	}
 	/// A text in a font, and in the surface's, where there is one.
 	pub fn text_in(
-		&self,
+		self,
 		cx: &mut UiCx<'_>,
 		font: Option<DrawingFontRef>,
 		text: Option<&[u8]>,
@@ -220,7 +220,7 @@ impl Page {
 			);
 		}
 	}
-	pub fn text(&self, cx: &mut UiCx<'_>, text: Option<&[u8]>, x: i32, y: i32) {
+	pub fn text(self, cx: &mut UiCx<'_>, text: Option<&[u8]>, x: i32, y: i32) {
 		if let Some(text) = text {
 			Surface::draw_text(
 				cx,
@@ -232,7 +232,7 @@ impl Page {
 			);
 		}
 	}
-	pub fn text_right(&self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32) {
+	pub fn text_right(self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32) {
 		Surface::draw_text_right(
 			cx,
 			self.surface(),
@@ -243,32 +243,29 @@ impl Page {
 		);
 	}
 	/// A text on one line of a width from (x, y): the y after it.
-	pub fn fitted(&self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32, width: i32) -> i32 {
+	pub fn fitted(self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32, width: i32) -> i32 {
 		Surface::draw_text_fit(cx, self.surface(), Some(text), x, y, width) as i32
 	}
-	pub fn text_width(&self, cx: &mut UiCx<'_>, text: &[u8]) -> i32 {
+	pub fn text_width(self, cx: &mut UiCx<'_>, text: &[u8]) -> i32 {
 		Surface::text_width(cx, self.surface(), Some(text)) as i32
 	}
 	/// A text wrapped to a width from (x, y): the y after it.
-	pub fn wrapped(&self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32, width: i32) -> i32 {
+	pub fn wrapped(self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32, width: i32) -> i32 {
 		Surface::draw_wrapped_at(cx, self.surface(), Some(text), x, y, width) as i32
 	}
 	/// An entry's paragraphs down the page from (x, y): each wrapped, or
 	/// fitted where it starts with '^', without it unless `keep_caret`. The
 	/// y after them.
 	pub fn paragraphs_from(
-		&self,
+		self,
 		cx: &mut UiCx<'_>,
-		lines: &Option<Vec<Vec<u8>>>,
+		lines: Option<&[Vec<u8>]>,
 		count: i32,
 		x: i32,
 		mut y: i32,
 		keep_caret: bool,
 	) -> i32 {
-		let Some(lines) = lines else {
-			return y;
-		};
-		for line in lines.iter().take(count.max(0) as usize) {
+		for line in lines.unwrap_or_default().iter().take(count.max(0) as usize) {
 			let caret = line.first() == Some(&b'^');
 			let text = if caret && !keep_caret {
 				&line[1..]
@@ -285,9 +282,9 @@ impl Page {
 	}
 	/// The same from the page's top.
 	pub fn paragraphs(
-		&self,
+		self,
 		cx: &mut UiCx<'_>,
-		lines: &Option<Vec<Vec<u8>>>,
+		lines: Option<&[Vec<u8>]>,
 		count: i32,
 		keep_caret: bool,
 		x: i32,
@@ -295,21 +292,20 @@ impl Page {
 		self.paragraphs_from(cx, lines, count, x, 0x77, keep_caret);
 	}
 	/// The entry's text (#<key>), from the page's top.
-	pub fn text_paragraphs(&self, cx: &mut UiCx<'_>, place: i32, keep_caret: bool, x: i32) {
+	pub fn text_paragraphs(self, cx: &mut UiCx<'_>, place: i32, keep_caret: bool, x: i32) {
 		let e = entry(cx, place);
 		let (lines, count) = (e.lines.clone(), e.line_count);
-		self.paragraphs(cx, &lines, count, keep_caret, x);
+		self.paragraphs(cx, lines.as_deref(), count, keep_caret, x);
 	}
 	/// Its second text (#DESC_<key>), from the page's top.
-	pub fn more_paragraphs(&self, cx: &mut UiCx<'_>, place: i32, x: i32) {
+	pub fn more_paragraphs(self, cx: &mut UiCx<'_>, place: i32, x: i32) {
 		let e = entry(cx, place);
 		let (lines, count) = (e.more_lines.clone(), e.more_count);
-		self.paragraphs(cx, &lines, count, false, x);
+		self.paragraphs(cx, lines.as_deref(), count, false, x);
 	}
 
 	/// "<label>: <number>".
-	pub fn format_number(&self, cx: &mut UiCx<'_>, label_offset: u32, v: i32) {
-		cx.es.temp_str.chars[0] = 0;
+	pub fn format_number(self, cx: &mut UiCx<'_>, label_offset: u32, v: i32) {
 		let name = label(cx, label_offset);
 		let text = sprintf(
 			STR_LABEL_NUMBER,
@@ -318,8 +314,7 @@ impl Page {
 		cx.es.temp_str.assign(&text);
 	}
 	/// "<label>: " and a link named after the entry at `place`.
-	pub fn format_link(&self, cx: &mut UiCx<'_>, label_offset: u32, place: i32) {
-		cx.es.temp_str.chars[0] = 0;
+	pub fn format_link(self, cx: &mut UiCx<'_>, label_offset: u32, place: i32) {
 		let name = label(cx, label_offset);
 		let entry_name = entry(cx, place).name.view().to_vec();
 		let text = sprintf(
@@ -334,7 +329,7 @@ impl Page {
 	}
 	/// An icon after temp_str's text, which starts at `x`, in the middle of
 	/// a line of the text's font at `y`.
-	pub fn icon_after_text(&self, cx: &mut UiCx<'_>, icon: SpriteRef, x: i32, y: i32) {
+	pub fn icon_after_text(self, cx: &mut UiCx<'_>, icon: SpriteRef, x: i32, y: i32) {
 		let at = self.baseline(cx, TEXT_FONT) / 2 - cx.es.sprites[icon].height / 2 + y;
 		let text = temp(cx);
 		let width = self.text_width(cx, &text);
@@ -343,7 +338,7 @@ impl Page {
 
 	/// The entry at `place` shown as a link at (x, y), its small picture and
 	/// its name, in a style of CivilopediaEntry::draw_link's.
-	pub fn draw_link(&self, cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
+	pub fn draw_link(self, cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
 		CivilopediaEntry::draw_link(cx, place, x, y, style);
 	}
 	/// The picture's place made a link to the entry, one more of the
@@ -351,7 +346,7 @@ impl Page {
 	/// targets for (0x28), whose target it writes over the first link's
 	/// name; that link is not made here, but counted, as the original
 	/// counts it.
-	pub fn add_link(&self, cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn add_link(self, cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let count = self.own_surface(cx).link_count;
 		if count as i32 > 0x28 {
 			civ3_window::dialog::message(
@@ -381,19 +376,19 @@ impl Page {
 		let surface = self.own_surface(cx);
 		surface.link_count = surface.link_count.wrapping_add(1);
 	}
-	pub fn link_at(&self, cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
+	pub fn link_at(self, cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
 		self.draw_link(cx, place, x, y, style);
 		self.add_link(cx, place, x, y);
 	}
 
 	/// The bar of the entry's kind, and its name on it at `y` in the
 	/// title's colour.
-	pub fn bar(&self, cx: &mut UiCx<'_>, place: i32) {
+	pub fn bar(self, cx: &mut UiCx<'_>, place: i32) {
 		let kind = entry(cx, place).kind;
 		let sprite = self.form(cx).bars[kind as u32 as usize].0;
 		self.draw_sprite(cx, sprite, 0x1a, 0x3c);
 	}
-	pub fn title(&self, cx: &mut UiCx<'_>, place: i32, colour: u32, y: i32) {
+	pub fn title(self, cx: &mut UiCx<'_>, place: i32, colour: u32, y: i32) {
 		self.text_colour(cx, colour);
 		let name = entry(cx, place).name.view().to_vec();
 		let font = self.font(cx, TITLE_FONT);
@@ -402,7 +397,7 @@ impl Page {
 	}
 	/// The page's head: the bar, the entry's large picture and its name at
 	/// `name_y`.
-	pub fn head(&self, cx: &mut UiCx<'_>, place: i32, colour: u32, name_y: i32) {
+	pub fn head(self, cx: &mut UiCx<'_>, place: i32, colour: u32, name_y: i32) {
 		self.bar(cx, place);
 		Entry::draw_picture(cx, place, 0x20a, 0x30);
 		self.title(cx, place, colour, name_y);
@@ -412,7 +407,7 @@ impl Page {
 	/// yet (-1): the key's section, without its first line for a kind of 0,
 	/// and DESC_<key>'s. The text reader is the frame's, made and ended
 	/// here.
-	pub fn read_texts(&self, cx: &mut UiCx<'_>, place: i32) {
+	pub fn read_texts(self, cx: &mut UiCx<'_>, place: i32) {
 		let e = entry(cx, place);
 		if e.line_count != -1 && e.more_count != -1 {
 			return;
@@ -427,41 +422,36 @@ impl Page {
 		};
 		if line_count == -1 {
 			let key = entry(cx, place).key.view().to_vec();
-			let (lines, count) =
-				civilopedia_entry_read_text(cx, &file, &key, &mut reader, kind == 0);
+			let lines = civilopedia_entry_read_text(cx, &file, &key, &mut reader, kind == 0);
 			let e = entry_mut(cx, place);
-			e.lines = lines;
-			if let Some(count) = count {
-				e.line_count = count;
+			if let Some(lines) = &lines {
+				e.line_count = lines.len() as i32;
 			}
+			e.lines = lines;
 		}
 		if more_count == -1 {
 			let mut key = b"DESC_".to_vec();
 			key.extend_from_slice(entry(cx, place).key.view());
-			let (lines, count) = civilopedia_entry_read_text(cx, &file, &key, &mut reader, false);
+			let lines = civilopedia_entry_read_text(cx, &file, &key, &mut reader, false);
 			let e = entry_mut(cx, place);
-			e.more_lines = lines;
-			if let Some(count) = count {
-				e.more_count = count;
+			if let Some(lines) = &lines {
+				e.more_count = lines.len() as i32;
 			}
+			e.more_lines = lines;
 		}
 		reader.destruct();
 	}
 	/// Whether none of the text's lines has something to show: a printable
 	/// character that is no mark of the text's.
-	pub fn blank(&self, cx: &UiCx<'_>, place: i32) -> bool {
+	pub fn blank(self, cx: &UiCx<'_>, place: i32) -> bool {
 		let e = entry(cx, place);
-		let Some(lines) = &e.lines else {
-			return true;
-		};
-		for line in lines.iter().take(e.line_count.max(0) as usize) {
-			for &ch in line {
-				if ch >= b' ' && ch != 0x7f && !b"^{}[]".contains(&ch) {
-					return false;
-				}
-			}
-		}
-		true
+		let shows = |ch: &u8| *ch >= b' ' && *ch != 0x7f && !b"^{}[]".contains(ch);
+		!e.lines
+			.iter()
+			.flatten()
+			.take(e.line_count.max(0) as usize)
+			.flatten()
+			.any(shows)
 	}
 	/// Whether the page shows the second text rather than the entry's facts.
 	pub fn describes(cx: &UiCx<'_>, place: i32) -> bool {
@@ -486,11 +476,7 @@ pub fn allow(cx: &mut UiCx<'_>, self_place: i32, place: i32) {
 /// The same in the list of a kind's `index`th record's entry, where the
 /// record is one (not -1) and has an entry.
 pub fn allow_by(cx: &mut UiCx<'_>, self_place: i32, kind: i32, index: i32) {
-	if index == -1 {
-		return;
-	}
-	let place = the_civilopedia(cx).link(kind, index);
-	if place != -1 {
+	if let Some(place) = the_civilopedia(cx).link(kind, index) {
 		allow(cx, self_place, place);
 	}
 }

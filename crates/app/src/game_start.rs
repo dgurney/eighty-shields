@@ -94,10 +94,8 @@ impl ExitOrder {
 		construct(cx);
 		let after = registered(cx);
 		let owners = [Registered::Engine, Registered::Game, Registered::Interface];
-		for (k, owner) in owners.into_iter().enumerate() {
-			for _ in before[k]..after[k] {
-				self.0.push(owner);
-			}
+		for ((owner, before), after) in owners.into_iter().zip(before).zip(after) {
+			self.0.extend((before..after).map(|_| owner));
 		}
 	}
 
@@ -450,8 +448,8 @@ pub fn initialize_game_objects(cx: &mut UiCx<'_>, exits: &mut ExitOrder) {
 	s.made(cx, engine_start::engine_cursor_sprite_init);
 }
 
-/// The game objects made, then WinMain, whose result is the process's
-/// status, as the C runtime's exit gives it: the static objects' exit
+/// The game objects made, then WinMain, then the C runtime's exit with
+/// WinMain's result, 0, as the process's status: the static objects' exit
 /// destructors, the last registered first, then the platform's
 /// (`civ3_core::lifetime::exit`, which flushes the streams and ends the
 /// process).
@@ -460,7 +458,7 @@ pub fn start_game(mut process: GameProcess) -> ! {
 	let mut cx = process.cx();
 	initialize_game_objects(&mut cx, &mut exits);
 	civ3_core::log::log(civ3_core::log::Level::Info, format_args!("starting game"));
-	let result = win_main(&mut cx) as u32;
+	win_main(&mut cx);
 	exits.run(&mut cx);
-	civ3_core::lifetime::exit(result)
+	civ3_core::lifetime::exit(0)
 }

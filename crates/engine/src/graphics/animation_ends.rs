@@ -119,7 +119,7 @@ impl Animation {
 				SoundDevice::mixer_remove(es, SoundDevicePlace::Wave, Some(sound));
 			}
 			if let Some(held) = self.sounds[kind] {
-				SoundProxy::delete_sound(es, held, 1);
+				SoundProxy::delete(es, held);
 			}
 			self.sounds[kind] = None;
 		}

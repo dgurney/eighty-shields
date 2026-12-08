@@ -5,7 +5,6 @@
 use civ3_engine::pcx::SurfaceClass;
 use civ3_engine::regions::{UiRect, WindowId};
 
-use crate::controls::list_box_form::list_box_notice_78;
 use crate::controls::list_part::list_part_set_bounds_rect;
 use crate::list_box::{ListBox, ListBoxBase, TaggedListBox};
 use crate::state::UiCx;
@@ -99,31 +98,12 @@ impl TaggedListBox {
 }
 
 /// Its deleting destructor (0x00427270, which nothing calls but its
-/// thunks), entered at its form: destroyed with its list part and its
-/// form, and freed where `flags` has 1.
-fn delete_from(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
+/// thunks from its form's, surface's and list part's vtables: 0x00427260,
+/// 0x004272c0 and 0x004272e0), entered at its form: destroyed with its
+/// list part and its form, and freed where `flags` has 1.
+pub fn delete_tagged_list_box(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
 	TaggedListBox::destruct(cx, form);
 	if flags & 1 != 0 {
 		cx.ui.windows.free(cx.es, form);
 	}
-}
-
-/// From its form's vtable (0x00427260).
-pub fn tagged_list_box_form_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
-	delete_from(cx, form, flags);
-}
-
-/// From its surface's (0x004272c0).
-pub fn tagged_list_box_surface_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
-	delete_from(cx, form, flags);
-}
-
-/// From its list part's (0x004272e0).
-pub fn tagged_list_box_part_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
-	delete_from(cx, form, flags);
-}
-
-/// Its form's slot 0x84 (0x004272b0), the list box's notice of a press.
-pub fn tagged_list_box_slot_84(cx: &mut UiCx<'_>, form: WindowId, x: u32, y: u32) -> u32 {
-	list_box_notice_78(cx, form, x, y)
 }

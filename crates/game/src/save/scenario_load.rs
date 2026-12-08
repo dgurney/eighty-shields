@@ -78,7 +78,7 @@ fn write_mask(s: &Scenario, mask: &mut [u32; MASK_WORDS]) {
 
 fn write_biq(cx: &mut Cx<'_>, mask: &mut [u32; MASK_WORDS]) {
 	let path = cx.es.bic_out_tmp_name.get();
-	Scenario::write_file(cx.gs, path, mask);
+	Scenario::write_file(cx.gs, path, *mask);
 }
 
 fn progress(cx: &mut Cx<'_>, step: u32) {

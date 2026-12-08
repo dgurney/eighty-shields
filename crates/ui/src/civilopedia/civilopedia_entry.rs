@@ -12,8 +12,8 @@ use crate::civilopedia::{
 	CivilopediaAllowed, CivilopediaEntry, CivilopediaRecordEntry, Entry, RecordAt,
 };
 use crate::civilopedia_page::{
-	self as page, Page, draw_file, draw_file_sized, entry, entry_mut, form_surface, free_entry,
-	small_ground, window_surface,
+	self as page, Page, draw_file, draw_file_sized, entry, entry_mut, form_surface, small_ground,
+	window_surface,
 };
 use crate::engine::form::Form;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
@@ -29,14 +29,6 @@ const GREEN: u32 = 0x80004000;
 const RED: u32 = 0x80007c00;
 
 impl CivilopediaEntry {
-	/// An entry's name and its small picture's path (0x004cd720, 0x004cd730).
-	pub fn get_name(&self) -> &[u8] {
-		self.name.view()
-	}
-	pub fn get_small_picture(&self) -> &[u8] {
-		self.small_picture.view()
-	}
-
 	/// `text` copied into one of the entry's four texts, cut to it. The
 	/// original's strcpy runs a text of 0x40 bytes or more on into the
 	/// texts after it and the entry's numbers, and from 0x110 bytes into
@@ -117,18 +109,12 @@ impl CivilopediaRecordEntry {
 	}
 }
 
-/// A byte of a text without its NUL, the NUL past its end.
-fn byte(text: &[u8], i: usize) -> u8 {
-	text.get(i).copied().unwrap_or(0)
-}
-
 /// The paragraphs of the section `key` of the text file `path`, or of
 /// Text\Civilopedia.txt where that file has it not (0x004cd740), read
 /// through `reader`: its lines up to an empty one or one of '#', but the
 /// first where `skip_first` (a concept's name). A line of '^' starts a
 /// paragraph, without the '^'; the lines after it are joined to it, a space
-/// between. Its lines, none where the section is missing or empty, and
-/// their count, which it sets only where they are some. A read past the
+/// between. None where the section is missing or empty. A read past the
 /// file's end is an empty line, where the original takes the length of
 /// read_line's null.
 pub fn civilopedia_entry_read_text(
@@ -137,62 +123,41 @@ pub fn civilopedia_entry_read_text(
 	key: &[u8],
 	reader: &mut TextReader,
 	skip_first: bool,
-) -> (Option<Vec<Vec<u8>>>, Option<i32>) {
+) -> Option<Vec<Vec<u8>>> {
 	let mut failed = reader.open(cx.es, Some(path), Some(key));
 	if failed && !same_ignoring_case(path, STR_CIVILOPEDIA_FILE) {
 		failed = reader.open(cx.es, Some(STR_CIVILOPEDIA_FILE), Some(key));
 	}
 	if failed {
-		return (None, None);
+		return None;
 	}
-	// The lines, a list.
-	let mut read = Vec::new();
-	loop {
-		let line = reader.read_line().map(<[u8]>::to_vec).unwrap_or_default();
-		if line.is_empty() || line[0] == b'#' {
-			break;
-		}
-		read.push(line);
-	}
-	let mut first = 0;
-	if skip_first {
-		if read.is_empty() {
-			return (None, None);
-		}
-		first = 1;
-	}
-	if read.len() == first {
-		return (None, None);
-	}
+	let read: Vec<Vec<u8>> =
+		std::iter::repeat_with(|| reader.read_line().map(<[u8]>::to_vec).unwrap_or_default())
+			.take_while(|line| !matches!(line.first(), None | Some(b'#')))
+			.collect();
+	let lines = read
+		.get(usize::from(skip_first)..)
+		.filter(|lines| !lines.is_empty())?;
 	// Each paragraph's lines joined into its first.
-	let mut paragraphs = Vec::new();
-	let mut at = first;
-	while at < read.len() {
-		let mut text = read[at].clone();
-		if byte(&text, 0) == b'^' {
-			text.remove(0);
+	let mut paragraphs: Vec<Vec<u8>> = Vec::new();
+	for line in lines {
+		match (line.strip_prefix(b"^"), paragraphs.last_mut()) {
+			(None, Some(paragraph)) => {
+				paragraph.push(b' ');
+				paragraph.extend_from_slice(line);
+			}
+			(caret, _) => paragraphs.push(caret.unwrap_or(line).to_vec()),
 		}
-		at += 1;
-		while at < read.len() && byte(&read[at], 0) != b'^' {
-			text.push(b' ');
-			text.extend_from_slice(&read[at]);
-			at += 1;
-		}
-		paragraphs.push(text);
 	}
-	let count = paragraphs.len() as i32;
-	(Some(paragraphs), Some(count))
+	Some(paragraphs)
 }
 
 /// The letter a name is listed under: its first in upper case, past a
 /// leading "THE " (in any case).
 pub fn civilopedia_first_letter(name: &[u8]) -> i8 {
-	let upper = |i: usize| byte(name, i).to_ascii_uppercase();
-	let mut at = 0;
-	while at < 4 && upper(at) == b"THE "[at] {
-		at += 1;
-	}
-	upper(if at == 4 { 4 } else { 0 }) as i8
+	let upper = |i: usize| name.get(i).copied().unwrap_or(0).to_ascii_uppercase();
+	let past_the = (0..4).all(|i| upper(i) == b"THE "[i]);
+	upper(if past_the { 4 } else { 0 }) as i8
 }
 
 impl CivilopediaEntry {
@@ -210,15 +175,13 @@ impl CivilopediaEntry {
 		const RESOURCES: usize = 6;
 		const WORKER_JOBS: usize = 7;
 		const GROUPS: usize = 8;
-		let Some(mut chain) = entry_mut(cx, place).allowed.take() else {
-			return;
-		};
+		let mut chain = entry_mut(cx, place).allowed.take();
 		// The links in their order; each kind's are put before those found
 		// earlier, and its first found is the one the next kind follows.
 		let mut grouped: [Vec<Box<CivilopediaAllowed>>; GROUPS] = Default::default();
-		loop {
-			let next = chain.next.take();
-			let group = match entry(cx, chain.entry).kind {
+		while let Some(mut node) = chain {
+			chain = node.next.take();
+			let group = match entry(cx, node.entry).kind {
 				CivilopediaEntry::BONUS_RESOURCE
 				| CivilopediaEntry::LUXURY_RESOURCE
 				| CivilopediaEntry::STRATEGIC_RESOURCE => Some(RESOURCES),
@@ -232,11 +195,7 @@ impl CivilopediaEntry {
 				_ => None,
 			};
 			if let Some(group) = group {
-				grouped[group].push(chain);
-			}
-			match next {
-				Some(node) => chain = node,
-				None => break,
+				grouped[group].push(node);
 			}
 		}
 		let mut list: Option<Box<CivilopediaAllowed>> = None;
@@ -258,16 +217,15 @@ impl CivilopediaEntry {
 	pub fn draw_link(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
 		let form = page::pedia(cx);
 		let surface = form_surface(cx);
-		let own = entry(cx, place).name.view().to_vec();
-		let mut name = own.clone();
+		let name = entry(cx, place).name.view().to_vec();
 		let width =
 			|cx: &mut UiCx<'_>, text: &[u8]| Surface::text_width(cx, surface, Some(text)) as i32;
 		// The name in temp_str, cut a byte more each time and "..." after
 		// it, until it is no wider than `room`.
 		let cut = |cx: &mut UiCx<'_>, room: i32| -> Vec<u8> {
-			let mut end = own.len().saturating_sub(1);
+			let mut end = name.len().saturating_sub(1);
 			loop {
-				cx.es.temp_str.assign(&own);
+				cx.es.temp_str.assign(&name);
 				cx.es.temp_str.chars[end] = 0;
 				end = end.saturating_sub(1);
 				cx.es.temp_str.append(b"...");
@@ -306,46 +264,52 @@ impl CivilopediaEntry {
 				);
 			}
 			3 => {
-				if width(cx, &name) > 0x82 {
-					name = cut(cx, 0x82);
-				}
+				let shown = if width(cx, &name) > 0x82 {
+					cut(cx, 0x82)
+				} else {
+					name.clone()
+				};
 				Surface::draw_text_right(
 					cx,
 					surface,
-					&name,
+					&shown,
 					(x + 0x24) as u32,
 					(y + 0x26) as u32,
-					name.len() as i32,
+					shown.len() as i32,
 				);
 			}
 			4 => {
-				if width(cx, &name) >= 0x82 {
-					name = cut(cx, 0x82);
-				}
+				let shown = if width(cx, &name) >= 0x82 {
+					cut(cx, 0x82)
+				} else {
+					name.clone()
+				};
 				Surface::draw_text(
 					cx,
 					surface,
-					&name,
+					&shown,
 					x as u32,
 					(y + 0x26) as u32,
-					name.len() as i32,
+					shown.len() as i32,
 				);
 			}
 			5 => {
 				Surface::draw_text_fit(cx, surface, Some(&name), x - 0x2e, y + 0x26, 0x5a);
 			}
 			6 => {
-				if width(cx, &name) >= 0x5a {
-					name = cut(cx, 0x5a);
-				}
+				let shown = if width(cx, &name) >= 0x5a {
+					cut(cx, 0x5a)
+				} else {
+					name.clone()
+				};
 				Surface::draw_text_centered(
 					cx,
 					surface,
-					&name,
+					&shown,
 					(x - 0x1a) as u32,
 					(y + 0x26) as u32,
 					0x5a,
-					name.len() as i32,
+					shown.len() as i32,
 				);
 			}
 			_ => {
@@ -418,7 +382,7 @@ impl Entry {
 			let e = entry(cx, place);
 			(e.lines.clone(), e.line_count)
 		};
-		let mut y = p.paragraphs_from(cx, &lines, count, 0x36, 0x77, false);
+		let mut y = p.paragraphs_from(cx, lines.as_deref(), count, 0x36, 0x77, false);
 		if entry(cx, place).line_count != 0 {
 			y += 0x14;
 		}
@@ -426,7 +390,7 @@ impl Entry {
 			let e = entry(cx, place);
 			(e.more_lines.clone(), e.more_count)
 		};
-		p.paragraphs_from(cx, &more, more_count, 0x36, y, false);
+		p.paragraphs_from(cx, more.as_deref(), more_count, 0x36, y, false);
 	}
 
 	/// Its pictures (0x004d7110, 0x004d7150): a black square of the
@@ -440,21 +404,16 @@ impl Entry {
 	}
 }
 
-/// The concepts' and the invalid entry's destructors (0x004ce060,
-/// 0x004d6d70): its texts and links freed.
-pub fn concept_destruct(e: &mut CivilopediaEntry) {
-	free_entry(e);
-}
-
-/// The small picture's name of the Civilopedia's entry `entry`
-/// (`CivilopediaEntry::get_small_picture`), empty where it has none.
+/// The small picture's name of the Civilopedia's entry `entry`, empty where
+/// it has none.
 pub fn get_small_picture(cx: &mut UiCx<'_>, civilopedia: WindowId, entry: i32) -> Vec<u8> {
 	cx.ui
 		.windows
 		.part::<crate::civilopedia::Civilopedia>(civilopedia)
 		.entry(entry)
 		.entry()
-		.get_small_picture()
+		.small_picture
+		.view()
 		.to_vec()
 }
 

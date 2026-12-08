@@ -58,8 +58,8 @@ impl<'f> RecordWriter<'f> {
 	pub fn items<T: SaveBytes>(&mut self, items: &[T]) {
 		let item = T::LAYOUT.size as usize;
 		let mut bytes = vec![0; items.len() * item];
-		for (k, chunk) in bytes.chunks_mut(item).enumerate() {
-			items[k].save_bytes(0, item as u32, chunk);
+		for (chunk, value) in bytes.chunks_mut(item).zip(items) {
+			value.save_bytes(0, item as u32, chunk);
 		}
 		self.field(&bytes);
 	}
@@ -68,12 +68,11 @@ impl<'f> RecordWriter<'f> {
 		self.written
 	}
 
-	/// The length written at its place, and the file back at its end:
-	/// fseek's result.
-	pub fn finish(&mut self) -> i32 {
+	/// The length written at its place, and the file back at its end.
+	pub fn finish(&mut self) {
 		let end = ftell(self.f);
 		fseek(self.f, self.start, Self::SEEK_SET);
 		fwrite(&self.written.to_le_bytes(), 4, 1, self.f);
-		fseek(self.f, end, Self::SEEK_SET)
+		fseek(self.f, end, Self::SEEK_SET);
 	}
 }

@@ -12,12 +12,9 @@ use civ3_game::player::Player;
 use crate::advisors::WordAt;
 use crate::advisors::advisors::{advisor_say_script, advisor_say_skipping};
 use crate::controls::window::window_refresh;
-use crate::diplomacy::diplomacy_form::surface_wrap_line;
-use crate::diplomacy::diplomacy_messages::consider_trade;
+use crate::diplomacy::diplomacy_messages::{TradeAnswer, consider_trade};
 use crate::diplomacy_form::DiplomacyForm;
-use crate::diplomacy_text::{
-	form, form_mut, is_person, items_of, offers, set_font, surface_of, temp,
-};
+use crate::diplomacy_text::{form, form_mut, is_person, items_of, offers};
 use crate::state::UiCx;
 
 civ3_base::string!(STR_DIPL_TRADE_LAND = b"DIPLOADVICETRADE_LAND");
@@ -53,28 +50,11 @@ const PROPOSE_GIFT: i32 = 2;
 /// A network game's deal: the items of a side at most, as triples.
 const MP_DEAL_ITEMS: usize = 0x264;
 
-/// The other party's words `message` set, with the lines they take.
+/// The other party's words `message` set, with the lines they take. Some
+/// the original measures by its own inline copy of that, which comes to the
+/// same.
 fn say(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
 	let lines = DiplomacyForm::set_their_message(cx, id, message, arg, WORDS_WIDTH);
-	let f = form_mut(cx, id);
-	f.their_message = message;
-	f.their_message_arg = arg;
-	f.their_message_lines = lines;
-}
-
-/// The same for the words that either party may say, each line wrapped by
-/// itself.
-fn say_any(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
-	let surface = surface_of(id);
-	set_font(cx, surface, 0);
-	DiplomacyForm::print_any_message(cx, id, message, arg);
-	let text = temp(cx);
-	let mut at = Some(0usize);
-	let mut lines = 0;
-	while let Some(from) = at {
-		at = surface_wrap_line(cx, surface, Some(&text[from..]), WORDS_WIDTH).map(|n| from + n);
-		lines += 1;
-	}
 	let f = form_mut(cx, id);
 	f.their_message = message;
 	f.their_message_arg = arg;
@@ -229,24 +209,7 @@ impl DiplomacyForm {
 		{
 			f.meeting = 0;
 		}
-		f.their_proposal = 0;
-		let at = f.other as usize;
-		f.their_offers[at].clear();
-		f.our_offers[at].clear();
-		if f.meeting != 0 {
-			f.meeting = 0;
-			let screen = cx.ui.screen_player();
-			if is_multiplayer(cx.gs) {
-				crate::net::senders::send_end_deals(cx, screen, other);
-			} else {
-				Player::end_deal_item(&mut cx.rules(), screen, other, 0, 0, 0);
-				let screen = cx.ui.screen_player();
-				Player::end_deal_item(&mut cx.rules(), other, screen, 0, 0, 0);
-			}
-		}
-		let f = form_mut(cx, id);
-		f.first_their_offer = 0;
-		f.first_our_offer = 0;
+		DiplomacyForm::clear_table(cx, id);
 		DiplomacyForm::assemble_tradable_items(cx, id);
 		if !is_person(cx, other) {
 			DiplomacyForm::reset_our_message_choices(cx, id);
@@ -267,27 +230,26 @@ impl DiplomacyForm {
 	/// third player the answer names. A refusal turns the leader's mood
 	/// down.
 	pub fn propose_deal(cx: &mut UiCx<'_>, id: WindowId, how: i32) {
-		// The deal's shortfall and the third player the AI's answer names,
-		// where the original's frame has them.
-		let (mut shortfall, mut third) = (0, 0);
 		let other = form(cx, id).other;
-		let answer = consider_trade(cx, id, &mut shortfall, &mut third);
+		let TradeAnswer {
+			answer,
+			shortfall,
+			third,
+		} = consider_trade(cx, id);
 		let refused = |cx: &mut UiCx<'_>, message: i32, arg: i32| {
 			say(cx, id, message, arg);
 			form_mut(cx, id).leader.mood_down();
 		};
-		let accepted = answer == ANSWER_ACCEPT;
-		if accepted {
+		if answer == ANSWER_ACCEPT {
 			if how == PROPOSE_GIFT && shortfall > 0 {
 				let screen = cx.ui.screen_player();
 				set_relation(cx, other, screen, RELATION_GIVEN, shortfall);
 			}
 		} else if how != PROPOSE_DEMAND {
-			let named = third;
 			if answer < FIRST_OTHER_MESSAGE {
 				form_mut(cx, id).messages_said += 1;
 			}
-			return refused(cx, answer, named);
+			return refused(cx, answer, third);
 		} else {
 			let screen = cx.ui.screen_player();
 			if !Player::would_yield_to_demand(cx.gs, other, screen, shortfall) {
@@ -301,16 +263,15 @@ impl DiplomacyForm {
 			let screen = cx.ui.screen_player();
 			set_relation(cx, screen, other, RELATION_YIELDED, 1);
 			form_mut(cx, id).messages_said += 1;
-			say_any(cx, id, MESSAGE_YIELD, 0);
+			say(cx, id, MESSAGE_YIELD, 0);
 		} else if how == PROPOSE_GIFT {
 			form_mut(cx, id).messages_said += 1;
-			say_any(cx, id, MESSAGE_THANKS, 0);
+			say(cx, id, MESSAGE_THANKS, 0);
 		} else {
-			let named = third;
 			if answer < FIRST_OTHER_MESSAGE {
 				form_mut(cx, id).messages_said += 1;
 			}
-			say_any(cx, id, answer, named);
+			say(cx, id, answer, third);
 		}
 		DiplomacyForm::accept_deal(cx, id, how == PROPOSE_TRADE);
 	}
@@ -321,11 +282,6 @@ impl DiplomacyForm {
 	/// against the other; none with a trade route to it; else _LAND or
 	/// _WATER by whether the capitals share a landmass.
 	pub fn advise_trade(cx: &mut UiCx<'_>, id: WindowId) {
-		// The script's parse position and its conditions' results, where the
-		// original's frame has them.
-		let mut line_at = Vec::new();
-		let mut value_at = 0;
-		let mut other_at = 0;
 		let other = form(cx, id).other;
 		let begin = |cx: &mut UiCx<'_>| {
 			cx.ui.advisor_words.trade_word.chars[0] = 0;
@@ -342,18 +298,19 @@ impl DiplomacyForm {
 			advisor_say_skipping(cx, STR_DIPL_TRADE_OUR_EMBARGO, into);
 			return;
 		}
-		let mut section = STR_DIPL_TRADE_THEIR_EMBARGO;
-		if cx.gs.players[other as usize].embargoes[mine as usize] == 0 {
-			if Player::trade_route_to(cx.gs, mine, other, true) {
-				return;
-			}
-			section = if player_capitals_share_landmass(cx, mine, other) {
-				STR_DIPL_TRADE_LAND
-			} else {
-				STR_DIPL_TRADE_WATER
-			};
-		}
+		let section = if cx.gs.players[other as usize].embargoes[mine as usize] != 0 {
+			STR_DIPL_TRADE_THEIR_EMBARGO
+		} else if Player::trade_route_to(cx.gs, mine, other, true) {
+			return;
+		} else if player_capitals_share_landmass(cx, mine, other) {
+			STR_DIPL_TRADE_LAND
+		} else {
+			STR_DIPL_TRADE_WATER
+		};
 		let into = begin(cx);
+		// The script's parse position and its conditions' results, where the
+		// original's frame has them.
+		let (mut line_at, mut other_at, mut value_at) = (Vec::new(), 0, 0);
 		advisor_say_script(
 			cx,
 			section.get(),

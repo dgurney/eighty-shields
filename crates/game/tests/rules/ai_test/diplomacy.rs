@@ -95,19 +95,20 @@ pub fn test_unit_maintenance(h: &mut Harness) {
 			);
 			// A lump-sum payment can leave exactly the maintenance
 			// cost, or one less. 0x0055dfd0 uses that boundary.
-			h.gs.players[ai as usize].set_treasury(owed - if funded { 0 } else { 1 });
+			h.gs.players[ai as usize].set_treasury(owed - i32::from(!funded));
 			let before = h.gs.players[ai as usize].unit_count;
-			let mut chosen = -1;
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			if !funded {
+			let chosen = if funded {
+				None
+			} else {
 				let unit = Player::unit_to_disband(&mut h.gs, ai);
 				h.require(
 					unit.is_some_and(|u| h.gs.units[u].owner == ai),
 					"The AI chooses one of its own units",
 				);
 				let u = &h.gs.units[unit.unwrap()];
-				chosen = u.id;
+				let chosen = u.id;
 				let r = Record::new()
 					.add("player", rival)
 					.add("unit", chosen)
@@ -116,7 +117,8 @@ pub fn test_unit_maintenance(h: &mut Harness) {
 					.add("y", u.y)
 					.hex("rng", h.game_rng());
 				h.check_in("player_unit_to_disband", "0x00445730", name, r);
-			}
+				Some(chosen)
+			};
 			Player::pay_unit_maintenance(&mut h.cx(), ai);
 			let r = Record::new()
 				.add("player", rival)
@@ -125,7 +127,7 @@ pub fn test_unit_maintenance(h: &mut Harness) {
 				.add("units_lost", before - h.gs.players[ai as usize].unit_count)
 				.add(
 					"chosen_removed",
-					chosen >= 0 && find_unit(&h.gs, chosen).is_none(),
+					chosen.is_some_and(|id| find_unit(&h.gs, id).is_none()),
 				)
 				.hex("rng", h.game_rng())
 				.hex("crt_rng", h.crt_rng());
@@ -219,15 +221,15 @@ pub fn test_peace_offer(h: &mut Harness) {
 	h.load_save("saves/doomstacked_gog.SAV");
 	make(h, "advancing_rival", 4);
 	h.load_save("saves/trade_freeze.SAV");
-	for city in city_list(&h.gs) {
-		if !named(&h.gs, city, "Vitoria") {
-			continue;
-		}
-		let o = owner(&h.gs, city);
-		make(h, "rival_down_to_one_city", o);
-		return;
-	}
-	h.require(false, "The rival's last city, Vitoria, is present");
+	let vitoria = city_list(&h.gs)
+		.into_iter()
+		.find(|&city| named(&h.gs, city, "Vitoria"));
+	h.require(
+		vitoria.is_some(),
+		"The rival's last city, Vitoria, is present",
+	);
+	let o = owner(&h.gs, vitoria.unwrap());
+	make(h, "rival_down_to_one_city", o);
 }
 
 pub fn test_tribute_demands(h: &mut Harness) {
@@ -398,25 +400,17 @@ pub fn test_contact_offers(h: &mut Harness) {
 		"The rival is present and AI controlled",
 	);
 	let players = game.player_bits;
-	let (mut offered, mut requested) = (-1, -1);
-	for id in 3..Player::COUNT as i32 {
-		if players & (1 << id) == 0
-			|| h.gs.players[proposer as usize].contact[id as usize] & Player::HAS_CONTACT != 0
-			|| h.gs.players[partner as usize].contact[id as usize] & Player::HAS_CONTACT != 0
-		{
-			continue;
-		}
-		if offered == -1 {
-			offered = id;
-		} else {
-			requested = id;
-			break;
-		}
-	}
+	let mut unmet = (3..Player::COUNT as i32).filter(|&id| {
+		players & (1 << id) != 0
+			&& h.gs.players[proposer as usize].contact[id as usize] & Player::HAS_CONTACT == 0
+			&& h.gs.players[partner as usize].contact[id as usize] & Player::HAS_CONTACT == 0
+	});
+	let (offered, requested) = (unmet.next(), unmet.next());
 	h.require(
-		offered >= 3 && requested > offered,
+		offered.is_some() && requested.is_some(),
 		"Two other civilizations have yet to be met by either side",
 	);
+	let (offered, requested) = (offered.unwrap(), requested.unwrap());
 	// The explorer's first meeting uses player_make_contact (0x00501cd0)
 	// for both sides. Set up the contact graph before checking any deal.
 	Player::make_contact(&mut h.cx(), proposer, partner_id, false);
@@ -448,11 +442,8 @@ pub fn test_contact_offers(h: &mut Harness) {
 	// Let an advance already known by Persia permit contact trades.
 	const TRADE_COMMUNICATIONS: u32 = 0x10000;
 	let rules = RuleEdits::new(h);
-	let mut enabled = false;
-	for id in 0..h.gs.scenario.tech_count {
-		if !Player::has_tech(&h.gs, partner, id) {
-			continue;
-		}
+	let known = (0..h.gs.scenario.tech_count).find(|&id| Player::has_tech(&h.gs, partner, id));
+	if let Some(id) = known {
 		let value = scenario::tech(&h.gs, id).flags | TRADE_COMMUNICATIONS;
 		let at = id as u32 as usize;
 		rules.set(
@@ -460,11 +451,9 @@ pub fn test_contact_offers(h: &mut Harness) {
 			move |gs| &mut gs.scenario.techs.as_mut().unwrap()[at].flags,
 			value,
 		);
-		enabled = true;
-		break;
 	}
 	h.require(
-		enabled && Player::can_trade_communications(&h.gs, proposer, partner_id),
+		known.is_some() && Player::can_trade_communications(&h.gs, proposer, partner_id),
 		"The variant's advance allows the trade",
 	);
 	make(h, "no_new_contacts");
@@ -574,9 +563,12 @@ pub fn test_technology_choices(h: &mut Harness) {
 pub fn test_untradeable_technology(h: &mut Harness) {
 	h.load_save("saves/rome_borders_buildings.SAV");
 	let philosophy = (0..h.gs.scenario.tech_count)
-		.find(|&i| scenario::tech(&h.gs, i).name.view() == b"Philosophy")
-		.unwrap_or(-1);
-	h.require(philosophy >= 0, "The standard rules include Philosophy");
+		.find(|&i| scenario::tech(&h.gs, i).name.view() == b"Philosophy");
+	h.require(
+		philosophy.is_some(),
+		"The standard rules include Philosophy",
+	);
+	let philosophy = philosophy.unwrap();
 	// The BIQ editor can disable trading of an advance. The original
 	// multiplies the final value by 1.5 and converts it for this TECH flag
 	// (`civ3_game::ai::player_ai`, player_ai_tech_value). The edit stays,
@@ -588,8 +580,7 @@ pub fn test_untradeable_technology(h: &mut Harness) {
 		h.gs.players[rival as usize].city_count > 0 && !Player::has_tech(&h.gs, rival, philosophy),
 		"A rival with cities can still learn Philosophy",
 	);
-	for i in 0..4 {
-		let prerequisite = scenario::tech(&h.gs, philosophy).prerequisites[i];
+	for prerequisite in scenario::tech(&h.gs, philosophy).prerequisites {
 		if prerequisite >= 0 && !Player::has_tech(&h.gs, rival, prerequisite) {
 			Player::unlock_technology(&mut h.cx(), rival, prerequisite, 0, 1, 0);
 		}
@@ -684,13 +675,13 @@ pub fn test_hotseat_ai_offer(h: &mut Harness) {
 	// without a prerequisite (0x0056160c) and the debug treasury
 	// command can give India enough cash to buy it.
 	Player::make_contact(&mut h.cx(), RIVAL_ID as i32, human_id, false);
-	let pottery = (0..h.gs.scenario.tech_count)
-		.find(|&t| scenario::tech(&h.gs, t).name.view() == b"Pottery")
-		.unwrap_or(h.gs.scenario.tech_count);
+	let pottery =
+		(0..h.gs.scenario.tech_count).find(|&t| scenario::tech(&h.gs, t).name.view() == b"Pottery");
 	h.require(
-		pottery < h.gs.scenario.tech_count && Player::can_research(&h.gs, human_id, pottery),
+		pottery.is_some_and(|pottery| Player::can_research(&h.gs, human_id, pottery)),
 		"India can learn Pottery",
 	);
+	let pottery = pottery.unwrap();
 	if !Player::has_tech(&h.gs, RIVAL_ID as i32, pottery) {
 		h.require(
 			Player::can_research(&h.gs, RIVAL_ID as i32, pottery),

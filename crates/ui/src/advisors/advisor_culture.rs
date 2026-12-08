@@ -88,13 +88,12 @@ fn over_culture_help(x: i32, y: i32) -> bool {
 	in_box(x, y, 0x1ed, 0x29d, 0x63, 0xa4) || in_box(x, y, 0x175, 0x1b1, 0xf3, 0x2d6)
 }
 
-/// What the mouse is over: the region's id, -1 where it is over none.
-fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
-	// The id, which the map fills through a pointer to it.
+/// What the mouse is over: the region's id, none where it is over none.
+fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
 	let mut found_id = 0u32;
 	let mut detail = 0u32;
 	let found = region_map_at(&advisor(cx, id).regions, x, y, &mut found_id, &mut detail);
-	if found == -1 { -1 } else { found_id as i32 }
+	(found != -1).then_some(found_id as i32)
 }
 
 fn set_city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
@@ -126,11 +125,6 @@ fn choose_column(cx: &mut UiCx<'_>, id: WindowId, column: i32) {
 	}
 	screen.column = column;
 	sound(cx, 0x1a);
-}
-
-/// The screen's player's culture's player.
-fn screen_culture(cx: &UiCx<'_>) -> i32 {
-	screen_player(cx)
 }
 
 /// A label of the screen's.
@@ -175,67 +169,46 @@ fn delete_sprites(cx: &mut UiCx<'_>, sprites: &[SpriteRef]) {
 /// sorts them: a part that is 0 stands for 1; in the same year of months or
 /// weeks the original takes equal parts as after.
 pub fn culture_date_after(a: &Date, b: &Date) -> bool {
-	// A part that is 0 stands for 1.
-	let (my_year, their_year) = (a.year, b.year);
-	let mine = if my_year == 0 { 1 } else { my_year };
-	let theirs = if their_year == 0 { 1 } else { their_year };
-	let calendar = a.unit as u32;
-	if calendar == Date::YEARS as u32 {
-		return mine > theirs;
-	}
-	if calendar > Date::WEEKS as u32 {
-		return false;
-	}
-	if mine > theirs {
-		return true;
-	}
+	let mine = if a.year == 0 { 1 } else { a.year };
+	let theirs = if b.year == 0 { 1 } else { b.year };
 	// In the same year the original accepts equality of the parts.
-	mine == theirs
-		&& if calendar == Date::MONTHS as u32 {
-			a.month == b.month
-		} else {
-			a.week == b.week
-		}
+	let same_part = match a.unit {
+		Date::YEARS => return mine > theirs,
+		Date::MONTHS => a.month == b.month,
+		Date::WEEKS => a.week == b.week,
+		_ => return false,
+	};
+	mine > theirs || (mine == theirs && same_part)
 }
 
 /// (0x004fc4c0) Whether a founding date is before another's.
 pub fn date_before(a: &Date, b: &Date) -> bool {
-	let (my_year, their_year) = (a.year, b.year);
-	let mine = if my_year == 0 { 1 } else { my_year };
-	let theirs = if their_year == 0 { 1 } else { their_year };
+	let mine = if a.year == 0 { 1 } else { a.year };
+	let theirs = if b.year == 0 { 1 } else { b.year };
 	match a.unit {
 		Date::YEARS => mine < theirs,
 		// The original adds one before comparing, including signed wrap.
 		Date::MONTHS => {
-			mine < theirs
-				|| (mine == theirs && ((a.month as u32 + 1) as i32) < ((b.month as u32 + 1) as i32))
+			mine < theirs || (mine == theirs && a.month.wrapping_add(1) < b.month.wrapping_add(1))
 		}
 		Date::WEEKS => mine == theirs,
 		_ => false,
 	}
 }
 
+/// A city's culture a turn, split by where it comes from.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CityCulturePoints {
+	pub wonders: i32,
+	/// The buildings' that are not wonders.
+	pub buildings: i32,
+	pub rest: i32,
+}
+
 /// A city's culture a turn split into its wonders', its other buildings'
-/// and the rest, by the reckoning of the culture of player `culture`; any
-/// output may be none.
-pub fn culture_city_points(
-	gs: &mut GameState,
-	culture: i32,
-	city: CityRef,
-	mut wonders: Option<&mut i32>,
-	mut buildings: Option<&mut i32>,
-	rest: Option<&mut i32>,
-) {
-	if let Some(buildings) = buildings.as_deref_mut() {
-		*buildings = 0;
-	}
-	if let Some(wonders) = wonders.as_deref_mut() {
-		*wonders = 0;
-	}
-	let mut rest = rest;
-	if let Some(rest) = rest.as_deref_mut() {
-		*rest = 0;
-	}
+/// and the rest, by the reckoning of the culture of player `culture`.
+pub fn culture_city_points(gs: &mut GameState, culture: i32, city: CityRef) -> CityCulturePoints {
+	let mut points = CityCulturePoints::default();
 	for i in 0..gs.scenario.building_count {
 		if !City::has_improvement(gs, city, i, false) {
 			continue;
@@ -245,22 +218,15 @@ pub fn culture_city_points(
 		if obsolete && !wonder {
 			continue;
 		}
-		let output = if wonder {
-			wonders.as_deref_mut()
+		let earned = Culture::building_points(gs, culture, i, city);
+		if wonder {
+			points.wonders += earned;
 		} else {
-			buildings.as_deref_mut()
-		};
-		if let Some(total) = output {
-			let points = Culture::building_points(gs, culture, i, city);
-			*total += points;
+			points.buildings += earned;
 		}
 	}
-	if let Some(rest) = rest {
-		// Its callers that ask for the rest ask for both of the others.
-		let wonders = wonders.map_or(0, |w| *w);
-		let buildings = buildings.map_or(0, |b| *b);
-		*rest = gs.cities[city].culture_income - wonders - buildings;
-	}
+	points.rest = gs.cities[city].culture_income - points.wonders - points.buildings;
+	points
 }
 
 impl CultureAdvisor {
@@ -346,16 +312,14 @@ impl CultureAdvisor {
 		screen.arrow = None;
 		screen.hovered_row = -1;
 		screen.sounded_row = -1;
-		for label in screen.labels.iter_mut() {
+		for label in &mut screen.labels {
 			label.data_mut()[0] = 0;
 		}
 		screen.first_city = 0;
 		screen.city_count = 0;
 		screen.city_ids = [-1; 512];
-		for k in 0..7 {
-			screen.ascending[k] = 1;
-			screen.sorted_ascending[k] = 1;
-		}
+		screen.ascending = [1; 7];
+		screen.sorted_ascending = [1; 7];
 		screen.ascending[0] = 0;
 		screen.column = 1;
 		screen.sorted_column = 1;
@@ -416,23 +380,18 @@ impl CultureAdvisor {
 		screen.selected_row = -1;
 		Button::create_button(cx, close, None, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let sprites = cx.ui.advisor_close_sprites;
-		for k in 0..3 {
-			cx.ui.windows.part_mut::<Button>(close).images[k] = Some(sprites[k]);
-		}
+		cx.ui.windows.part_mut::<Button>(close).images = sprites.map(Some);
 		temp_clear(cx);
 		let exit = game_label(cx, civ3_game::labels::EXIT_WORD);
 		temp_append_at(cx, &exit);
 		let tip = temp(cx);
 		Button::set_tooltip(cx, close, Some(&tip));
 		dispatch::close(cx, close);
-		// The map's frame (left, top, right, bottom, twice).
-		const FRAME: [u32; 8] = [0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7];
 		// The advisors' map, which the advisors' form holds.
 		let map = advisors(cx);
 		let screen = advisor_mut(cx, id);
-		for (k, &at) in FRAME.iter().enumerate() {
-			screen.map_frame[k] = at as i32;
-		}
+		// The map's frame (left, top, right, bottom, twice).
+		screen.map_frame = [0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7];
 		screen.map = Some(map);
 		let (rows_bar, buildings_bar) = (screen.rows_bar.id, screen.buildings_bar.id);
 		scroll_bar_defaults_small(cx);
@@ -499,15 +458,16 @@ impl CultureAdvisor {
 			)
 		});
 		CultureAdvisor::sort(cx, id);
-		let (mut x, mut y) = (-1, -1);
 		let selected = advisor(cx, id).selected_row;
-		if selected >= 0 {
-			if let Some(city) = city_at(cx, slot(cx, id, selected)) {
-				x = i32::from(cx.gs.cities[city].x);
-				y = i32::from(cx.gs.cities[city].y);
-			}
-		}
-		CultureAdvisor::draw_map(cx, id, true, x, y);
+		let cross = if selected >= 0
+			&& let Some(city) = city_at(cx, slot(cx, id, selected))
+		{
+			let c = &cx.gs.cities[city];
+			Some((i32::from(c.x), i32::from(c.y)))
+		} else {
+			None
+		};
+		CultureAdvisor::draw_map(cx, id, true, cross);
 		// The selection kept among the rows shown, and its arrow.
 		let screen = advisor_mut(cx, id);
 		let top = screen.first_city;
@@ -598,8 +558,10 @@ impl CultureAdvisor {
 		let surface = SurfaceAt::Form(id);
 		let mut k = advisor(cx, id).first_city;
 		let scrolled = k > 0;
-		let mut row = 0u32;
-		while slot(cx, id, k) != -1 && row < ROWS {
+		for row in 0..ROWS {
+			if slot(cx, id, k) == -1 {
+				break;
+			}
 			let place = advisor(cx, id).row_boxes[row as usize];
 			style_black(cx, surface);
 			if advisor(cx, id).hovered_row == row as i32 {
@@ -641,7 +603,6 @@ impl CultureAdvisor {
 				Form::fill_rect(cx, id, x as u32, (y + 0x1a) as u32, width, 0xb, rgb);
 			}
 			CultureAdvisor::draw_row(cx, id, city, row as i32);
-			row += 1;
 			k += 1;
 		}
 		let bar = advisor(cx, id).rows_bar.id;
@@ -688,24 +649,11 @@ impl CultureAdvisor {
 		let text = label(cx, id, 2);
 		temp_append_at(cx, &text);
 		centered(cx, 0x1be);
-		// What the city's wonders and other buildings earn, which the
-		// function fills through pointers to them.
-		let mut others = 0;
-		let mut wonders = 0;
-		let mut rest = 0;
-		let player = screen_culture(cx);
-		culture_city_points(
-			cx.gs,
-			player,
-			city,
-			Some(&mut wonders),
-			Some(&mut others),
-			Some(&mut rest),
-		);
-		let (earned_by_others, earned_by_wonders) = (others, wonders);
+		let player = screen_player(cx);
+		let points = culture_city_points(cx.gs, player, city);
 		temp_clear(cx);
 		style(cx, surface, 0x800041e0);
-		temp_append_int(cx, earned_by_others);
+		temp_append_int(cx, points.buildings);
 		centered(cx, 0x1eb);
 		temp_clear(cx);
 		style_black(cx, surface);
@@ -714,7 +662,7 @@ impl CultureAdvisor {
 		centered(cx, 0x21d);
 		temp_clear(cx);
 		style(cx, surface, 0x80007984);
-		temp_append_int(cx, earned_by_wonders);
+		temp_append_int(cx, points.wonders);
 		centered(cx, 0x24f);
 		temp_clear(cx);
 	}
@@ -729,7 +677,7 @@ impl CultureAdvisor {
 		draw_temp_centered(cx, surface, f, 0x1ed, 0x74, 0xb0);
 		temp_clear(cx);
 		let total = font(cx, 0xe);
-		let player = screen_culture(cx);
+		let player = screen_player(cx);
 		let culture = cx.gs.players[player as usize].culture.total;
 		temp_append_int(cx, culture);
 		draw_temp_centered(cx, surface, total, 0x1ed, 0x85, 0xb0);
@@ -777,8 +725,7 @@ impl CultureAdvisor {
 			};
 			style(cx, surface, colour);
 		};
-		for i in 0..cx.gs.scenario.building_count {
-			let b = i;
+		for b in 0..cx.gs.scenario.building_count {
 			if !City::has_improvement(cx.gs, city, b, false) {
 				continue;
 			}
@@ -792,14 +739,12 @@ impl CultureAdvisor {
 			}
 			let screen = advisor(cx, id);
 			let row = screen.building_count - screen.first_building;
-			if row < 0 || row >= BUILDING_ROWS as i32 {
-				more = true;
-			} else {
-				advisor_mut(cx, id).shown_buildings[row as usize] = i;
+			if (0..BUILDING_ROWS as i32).contains(&row) {
+				advisor_mut(cx, id).shown_buildings[row as usize] = b;
 				let place = advisor(cx, id).building_boxes[row as usize];
 				let (left, top) = (place.left + 0xa, place.top);
 				let city_form = cx.ui.city_form.id;
-				let icon = CityForm::building_icon(cx, city_form, i, false);
+				let icon = CityForm::building_icon(cx, city_form, b, false);
 				draw_sprite(cx, icon, surface, left, top);
 				kind_colour(cx, b);
 				let mut x = left + 0x37;
@@ -821,17 +766,9 @@ impl CultureAdvisor {
 				let text = label(cx, id, 12);
 				temp_append_at(cx, &text);
 				temp_append(cx, b" ");
-				let entry = building_entry(cx.gs, city, b);
 				// Its year, BC where it is below 0.
-				let year = entry.year;
-				temp_append_int(
-					cx,
-					if year < 0 {
-						0u32.wrapping_sub(year as u32) as i32
-					} else {
-						year
-					},
-				);
+				let year = building_entry(cx.gs, city, b).year;
+				temp_append_int(cx, year.wrapping_abs());
 				temp_append(cx, b" ");
 				let era = game_label(cx, if year < 0 { 0x4a8 } else { 0x4ac });
 				temp_append_at(cx, &era);
@@ -850,6 +787,8 @@ impl CultureAdvisor {
 				temp_append_int(cx, culture);
 				draw_temp_at(cx, surface, f, x, y);
 				style_black(cx, surface);
+			} else {
+				more = true;
 			}
 			advisor_mut(cx, id).building_count += 1;
 		}
@@ -873,9 +812,9 @@ impl CultureAdvisor {
 	}
 
 	/// The advisors' map in its box, centred along its shorter side, with a
-	/// cross on the city at (x, y) where there is one; its rectangle
+	/// cross on the city at `cross` where there is one; its rectangle
 	/// redrawn with `redraw`.
-	pub fn draw_map(cx: &mut UiCx<'_>, id: WindowId, redraw: bool, x: i32, y: i32) {
+	pub fn draw_map(cx: &mut UiCx<'_>, id: WindowId, redraw: bool, cross: Option<(i32, i32)>) {
 		let surface = SurfaceAt::Form(id);
 		// The map, which the screen's making points at the advisors' map.
 		let Some(map) = advisor(cx, id).map else {
@@ -918,23 +857,20 @@ impl CultureAdvisor {
 				)
 			},
 		);
-		if x >= 0 || y >= 0 {
-			// The city's place in the map's pixels, which the function fills
-			// through pointers.
-			let mut px = 0;
-			let mut py = 0;
+		if let Some((x, y)) = cross {
+			// The city's place in the map's pixels.
+			let (mut at_x, mut at_y) = (0, 0);
 			let view = MapView::of(cx.ui, map);
 			let (view_width, view_height) = (view.width, view.height);
 			civ3_game::map::map::minimap_place(
 				cx.gs,
 				x,
 				y,
-				&mut px,
-				&mut py,
+				&mut at_x,
+				&mut at_y,
 				view_width,
 				view_height,
 			);
-			let (at_x, at_y) = (px, py);
 			let lines = &mut cx.es.opengl_renderer;
 			lines.set_opacity(0xc0);
 			lines.set_line_width(1);
@@ -962,8 +898,9 @@ impl CultureAdvisor {
 		Advisor::word_box_click(cx, id, x, y);
 		let shift = civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT);
 		CultureAdvisor::header_click(cx, id, x, y, shift);
-		let region = region_id_at(cx, id, x, y);
-		if region != -1 && region < ROWS as i32 {
+		if let Some(region) = region_id_at(cx, id, x, y)
+			&& region < ROWS as i32
+		{
 			let k = advisor(cx, id).first_city + region;
 			if city_at(cx, slot(cx, id, k)).is_some() {
 				let screen = advisor_mut(cx, id);
@@ -989,17 +926,16 @@ impl CultureAdvisor {
 	/// culture over the meter's panel and the buildings' column; a city's
 	/// row to the domestic advisor, if the screen shown closes; a building's
 	/// row to its page.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		let (x, y) = (x as i32, y as i32);
 		let pedia = cx.ui.civilopedia.id;
 		if over_culture_help(x, y) {
 			Civilopedia::open_entry(cx, pedia, STR_GCON_CULTURE, 1);
 			return;
 		}
-		let region = region_id_at(cx, id, x, y);
-		if region == -1 {
+		let Some(region) = region_id_at(cx, id, x, y) else {
 			return;
-		}
+		};
 		if region < ROWS as i32 {
 			// A city: to the domestic advisor, if the one shown closes.
 			let form = advisors(cx);
@@ -1017,8 +953,8 @@ impl CultureAdvisor {
 			AdvisorsForm::refresh_shown(cx, form);
 			return;
 		}
-		let n = (region as u32).wrapping_sub(ROWS);
-		if n as i32 >= BUILDING_ROWS as i32 {
+		let n = region - ROWS as i32;
+		if n >= BUILDING_ROWS as i32 {
 			return;
 		}
 		let building = advisor(cx, id).shown_buildings[n as usize];
@@ -1026,8 +962,8 @@ impl CultureAdvisor {
 			return;
 		}
 		let kind = civilopedia_kind(cx.gs, building as u32);
-		let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32) as u32;
-		Civilopedia::show_entry(cx, pedia, link as i32, 1);
+		let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32);
+		Civilopedia::show_entry(cx, pedia, link, 1);
 	}
 
 	/// `uint8_t may_close()`: where it keeps no art, its pictures deleted.
@@ -1047,55 +983,48 @@ impl CultureAdvisor {
 	}
 
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		let (x, y) = (x as i32, y as i32);
 		let before = advisor(cx, id).advisor.mouse_away;
-		let mut over_row = false;
 		Advisor::word_box_move(cx, id, x, y);
-		let hovered;
-		if over_culture_help(x, y) {
+		let hovered = if over_culture_help(x, y) {
 			set_city_cursor(cx, id);
 			if before != 8 {
 				sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
 			}
-			hovered = 8;
+			8
 		} else {
 			let region = region_id_at(cx, id, x, y);
 			let away = advisor(cx, id).advisor.mouse_away;
-			hovered = if region != -1 {
-				region
-			} else if away != 0 {
-				-1
-			} else {
-				0
-			};
-			if region != -1
-				&& hovered >= ROWS as i32
-				&& advisor(cx, id).shown_buildings[(hovered as u32 - ROWS) as usize] != -1
+			if let Some(region) = region
+				&& region >= ROWS as i32
+				&& advisor(cx, id).shown_buildings[(region - ROWS as i32) as usize] != -1
 			{
 				set_city_cursor(cx, id);
-				if hovered != advisor(cx, id).advisor.mouse_away {
+				if region != advisor(cx, id).advisor.mouse_away {
 					sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
 				}
 			} else if advisor(cx, id).cursor_set != 0 {
 				Window::set_cursor(cx, id, 0x7f00);
 				advisor_mut(cx, id).cursor_set = 0;
 			}
-		}
+			region.unwrap_or(if away != 0 { -1 } else { 0 })
+		};
 		advisor_mut(cx, id).advisor.mouse_away = hovered;
-		for row in 0..ROWS {
+		let mut over_row = false;
+		for row in 0..ROWS as i32 {
 			let place = advisor(cx, id).row_boxes[row as usize];
 			if x < place.left || x > place.right || y > place.bottom || y < place.top {
 				continue;
 			}
-			let sounded = advisor(cx, id).sounded_row as u32;
-			advisor_mut(cx, id).hovered_row = row as i32;
+			let sounded = advisor(cx, id).sounded_row;
+			advisor_mut(cx, id).hovered_row = row;
 			over_row = true;
 			if row == sounded {
 				continue;
 			}
-			advisor_mut(cx, id).sounded_row = row as i32;
-			if slot(cx, id, row as i32) != -1 {
+			advisor_mut(cx, id).sounded_row = row;
+			if slot(cx, id, row) != -1 {
 				sound_if_on(cx, STR_MOUSEOVERLEFTRIGHT);
 				sound(cx, 0xf);
 			}
@@ -1142,10 +1071,9 @@ impl CultureAdvisor {
 	/// A double click (slot 0x13c) on a row's city: the screen closed and
 	/// the city's screen opened.
 	pub fn double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let region = region_id_at(cx, id, x, y);
-		if region == -1 || region >= ROWS as i32 {
+		let Some(region) = region_id_at(cx, id, x, y).filter(|&region| region < ROWS as i32) else {
 			return;
-		}
+		};
 		let k = advisor(cx, id).first_city + region;
 		if city_at(cx, slot(cx, id, k)).is_none() {
 			return;
@@ -1172,9 +1100,8 @@ impl CultureAdvisor {
 				continue;
 			}
 			let screen = advisor_mut(cx, id);
-			let count = screen.city_count;
-			screen.city_ids[count as usize] = k;
-			screen.city_count = count + 1;
+			screen.city_ids[screen.city_count as usize] = k;
+			screen.city_count += 1;
 		}
 		let screen = advisor_mut(cx, id);
 		let count = screen.city_count;
@@ -1197,7 +1124,7 @@ impl CultureAdvisor {
 		}
 		// The first header holds two columns: Shift chooses the first.
 		if (0x6e..0xd5).contains(&x) {
-			return choose_column(cx, id, if shift { 0 } else { 1 });
+			return choose_column(cx, id, i32::from(!shift));
 		}
 		if (0xdc..0x122).contains(&x) {
 			return choose_column(cx, id, 2);
@@ -1222,72 +1149,54 @@ impl CultureAdvisor {
 			return;
 		}
 		let screen = advisor_mut(cx, id);
-		let sorted = screen.column;
-		screen.sorted_column = sorted;
-		screen.sorted_ascending[sorted as usize] = screen.ascending[sorted as usize];
-		// The earned culture's parts, which the function fills through
-		// pointers to them.
-		let mut others = 0;
-		let mut wonders = 0;
+		let column = screen.column;
+		let ascending = screen.ascending[column as usize] == 1;
+		screen.sorted_column = column;
+		screen.sorted_ascending[column as usize] = screen.ascending[column as usize];
+		let count = screen.city_count;
 		let mut order = [0i16; 0x200];
 		// Selection by the column; `chosen` stays the last where no city's
-		// value reaches the bound, and starts at 0 rather than an unset local
-		// where none does at all.
+		// value reaches the bound, and starts at 0 where none does at all.
 		let mut chosen = 0;
-		let mut out = 0;
-		while out < advisor(cx, id).city_count {
-			let dir = |cx: &UiCx<'_>| {
-				let screen = advisor(cx, id);
-				screen.ascending[screen.column as usize]
-			};
-			let mut best = if dir(cx) == 1 { -99999999 } else { 99999999 };
-			let mut best_id = -1;
-			let mut k = 0;
-			while k < advisor(cx, id).city_count {
+		for out in 0..count {
+			let mut best = if ascending { -99999999 } else { 99999999 };
+			let mut best_id = None;
+			for k in 0..count {
 				let city_id = slot(cx, id, k);
 				if city_id == -1 {
-					k += 1;
 					continue;
 				}
 				let Some(city) = city_at(cx, city_id) else {
-					k += 1;
 					continue;
 				};
-				let column = advisor(cx, id).column;
-				let ascending = dir(cx) == 1;
 				let this_id = cx.gs.cities[city].id;
 				if column == 0 || column == 1 {
-					let take = if best_id == -1 {
-						true
-					} else if column == 0 {
-						let best_city = city_at(cx, best_id).expect("the best city is listed");
-						let (a, b) = (
-							&cx.gs.cities[city].founded,
-							&cx.gs.cities[best_city].founded,
-						);
-						let after = if ascending {
-							date_before(a, b)
-						} else {
-							culture_date_after(a, b)
-						};
-						!after
-					} else {
-						let best_city = city_at(cx, best_id).expect("the best city is listed");
-						let compared = compare_ignoring_case(
-							cx.gs.cities[city].name.view(),
-							cx.gs.cities[best_city].name.view(),
-						);
-						if ascending {
-							compared >= 0
-						} else {
-							compared <= 0
+					let take = match best_id {
+						None => true,
+						Some(best_id) => {
+							let best_city = city_at(cx, best_id).expect("the best city is listed");
+							let (a, b) = (&cx.gs.cities[city], &cx.gs.cities[best_city]);
+							if column == 0 {
+								let after = if ascending {
+									date_before(&a.founded, &b.founded)
+								} else {
+									culture_date_after(&a.founded, &b.founded)
+								};
+								!after
+							} else {
+								let compared = compare_ignoring_case(a.name.view(), b.name.view());
+								if ascending {
+									compared >= 0
+								} else {
+									compared <= 0
+								}
+							}
 						}
 					};
 					if take {
-						best_id = this_id;
+						best_id = Some(this_id);
 						chosen = k;
 					}
-					k += 1;
 					continue;
 				}
 				let value = match column {
@@ -1298,40 +1207,33 @@ impl CultureAdvisor {
 					3 => cx.gs.cities[city].culture_level,
 					4 => cx.gs.cities[city].culture_income,
 					5 | 6 => {
-						let player = screen_culture(cx);
-						culture_city_points(
-							cx.gs,
-							player,
-							city,
-							Some(&mut wonders),
-							Some(&mut others),
-							None,
-						);
-						if column == 5 { others } else { wonders }
+						let player = screen_player(cx);
+						let points = culture_city_points(cx.gs, player, city);
+						if column == 5 {
+							points.buildings
+						} else {
+							points.wonders
+						}
 					}
-					_ => {
-						k += 1;
-						continue;
-					}
+					_ => continue,
 				};
-				if if ascending {
+				let better = if ascending {
 					value >= best
 				} else {
 					value <= best
-				} {
+				};
+				if better {
 					best = value;
-					best_id = this_id;
+					best_id = Some(this_id);
 					chosen = k;
 				}
-				k += 1;
 			}
-			order[out as usize] = best_id as i16;
+			order[out as usize] = best_id.unwrap_or(-1) as i16;
 			advisor_mut(cx, id).city_ids[chosen as usize] = -1;
-			out += 1;
 		}
 		let screen = advisor_mut(cx, id);
-		for k in 0..screen.city_count {
-			screen.city_ids[k as usize] = i32::from(order[k as usize]);
+		for (slot, &city_id) in screen.city_ids.iter_mut().zip(&order[..count as usize]) {
+			*slot = i32::from(city_id);
 		}
 	}
 
@@ -1339,46 +1241,32 @@ impl CultureAdvisor {
 	/// that the screen player has met, its formal name, how its culture
 	/// compares with the player's (culture_compare_text) and its adjective.
 	/// Whether there is one.
-	pub fn opinion_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let mut count = 0u32;
-		for p in 1..=32 {
-			if met_in_game(cx, p) {
-				count += 1;
-			}
-		}
-		if count == 0 {
+	pub fn opinion_advice(cx: &mut UiCx<'_>) -> bool {
+		let met: Vec<u32> = (1..=32).filter(|&p| met_in_game(cx, p)).collect();
+		if met.is_empty() {
 			return false;
 		}
-		let mut k = pick(cx, count);
-		for p in 1..=32 {
-			if !met_in_game(cx, p) {
-				continue;
-			}
-			if k == 0 {
-				// The 32nd is past the players, where the original reads on
-				// into what follows them; it names no civilization here.
-				if p == 32 {
-					return true;
-				}
-				let name = Player::civ_formal_name(&mut cx.rules(), p as i32);
-				param_text(cx, 0, &name);
-				let me = screen_player_id(cx);
-				let mine = cx.gs.players[me as usize].culture.total;
-				let theirs = cx.gs.players[p as usize].culture.total;
-				let text = culture_compare_text(cx, mine, theirs);
-				param_text(cx, 1, &text);
-				let adjective = Player::civ_adjective(cx.gs, p as i32);
-				param_text(cx, 2, &adjective);
-				return true;
-			}
-			k -= 1;
+		let p = met[pick(cx, met.len() as u32) as usize];
+		// The 32nd is past the players, where the original reads on into
+		// what follows them; it names no civilization here.
+		if p == 32 {
+			return true;
 		}
+		let name = Player::civ_formal_name(&mut cx.rules(), p as i32);
+		param_text(cx, 0, &name);
+		let me = screen_player(cx);
+		let mine = cx.gs.players[me as usize].culture.total;
+		let theirs = cx.gs.players[p as usize].culture.total;
+		let text = culture_compare_text(cx, mine, theirs);
+		param_text(cx, 1, &text);
+		let adjective = Player::civ_adjective(cx.gs, p as i32);
+		param_text(cx, 2, &adjective);
 		true
 	}
 
 	/// CULTURALADVICEWONDER's wonder (0x004fb4a0): one a city of the screen
 	/// player's can build. Whether there is one.
-	pub fn wonder_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+	pub fn wonder_advice(cx: &mut UiCx<'_>) -> bool {
 		building_advice(cx, |r| r.characteristics & Building::WONDER != 0)
 	}
 
@@ -1386,7 +1274,7 @@ impl CultureAdvisor {
 	/// the screen player's can build that is neither a wonder nor a small
 	/// wonder, has none of the flags' bit 0 and gives culture. Whether there
 	/// is one.
-	pub fn improvement_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+	pub fn improvement_advice(cx: &mut UiCx<'_>) -> bool {
 		building_advice(cx, |r| {
 			let kinds = r.characteristics;
 			kinds & Building::WONDER == 0
@@ -1397,7 +1285,7 @@ impl CultureAdvisor {
 	}
 
 	/// `int32_t kind()`: the cultural advisor, 4.
-	pub fn kind(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	pub fn kind(_cx: &mut UiCx<'_>, _id: WindowId) -> i32 {
 		4
 	}
 
@@ -1409,7 +1297,7 @@ impl CultureAdvisor {
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
 		CultureAdvisor::destruct(cx, id);
-		if (flags as i32) & 1 != 0 {
+		if flags & 1 != 0 {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
@@ -1423,21 +1311,11 @@ impl CultureAdvisor {
 	pub fn select_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		let city_id = cx.gs.cities[city].id;
 		let screen = advisor_mut(cx, id);
-		for k in 0..screen.city_count {
-			if slot_of(screen, k) == city_id {
-				screen.selected_row = k;
-			}
+		let mut listed = screen.city_ids.iter().take(screen.city_count as usize);
+		if let Some(row) = listed.rposition(|&listed| listed == city_id) {
+			screen.selected_row = row as i32;
 		}
 	}
-}
-
-/// The id a place of the list holds, as `slot`.
-fn slot_of(screen: &CultureAdvisor, k: i32) -> i32 {
-	screen
-		.city_ids
-		.get(k as u32 as usize)
-		.copied()
-		.unwrap_or(-1)
 }
 
 /// A city's entry of a building; a city's entries cover every building of
@@ -1496,17 +1374,13 @@ fn param_text(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
 	text_param_string(cx.es, index, text, -1, -1);
 }
 
-fn screen_player_id(cx: &UiCx<'_>) -> i32 {
-	screen_player(cx)
-}
-
 /// Players 1 to 32 as the original's loop walks them: its 32 is past the
 /// last. Its id is what the original reads after the players, the 32nd
 /// record's 0x1c at 0x00a94b34: bytes 0x14 to 0x17 of saved_search_folder
 /// (0x00a94b20). Its contact is the first of the screen player's treaties,
 /// which follow its contacts.
 fn met_in_game(cx: &UiCx<'_>, p: u32) -> bool {
-	let me = screen_player_id(cx);
+	let me = screen_player(cx);
 	if p as i32 == me {
 		return false;
 	}
@@ -1536,16 +1410,12 @@ fn each_buildable(
 	want: &impl Fn(&Building) -> bool,
 	on: &mut impl FnMut(&mut UiCx<'_>, i32) -> bool,
 ) -> bool {
-	let buildings = cx.gs.scenario.building_count as u32 as i32;
-	for b in 0..buildings {
-		let mut k = 0;
-		while k <= cx.gs.city_list.last {
-			let city = cx.gs.city_list.object(k);
-			k += 1;
-			let Some(city) = city else {
+	for b in 0..cx.gs.scenario.building_count {
+		for k in 0..=cx.gs.city_list.last {
+			let Some(city) = cx.gs.city_list.object(k) else {
 				continue;
 			};
-			if i32::from(cx.gs.cities[city].owner) != screen_player_id(cx) {
+			if i32::from(cx.gs.cities[city].owner) != screen_player(cx) {
 				continue;
 			}
 			if !City::can_build_improvement(cx.gs, city, b, 1) {

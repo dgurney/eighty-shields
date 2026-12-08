@@ -9,7 +9,7 @@ use civ3_game::scenario::Scenario;
 use civ3_game::state::{GameState, player};
 
 use crate::aerial_view::AerialView;
-use crate::aerial_view_parts::{has_art, owner_era, view_lot};
+use crate::aerial_view_parts::{owner_era, view_lot};
 use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
@@ -150,25 +150,6 @@ const AERIAL_VIEW_BACKGROUND_PATHS: [&[u8]; 12] = [
 /// The PCX reader's flags of the view's reads: the surface's own palette.
 const OWN_PALETTE: u32 = Surface::OWN_PALETTE_MODE;
 
-/// The surface's PCX read (0x00412c00), a forwarder that the later sheets
-/// read through: the reader's result.
-pub fn aerial_view_pcx_read(
-	cx: &mut UiCx<'_>,
-	surface: &mut Surface,
-	path: &[u8],
-	first: i32,
-	count: i32,
-	flags: i32,
-) -> i32 {
-	surface.read_pcx(cx, path, None, first as u32, count as u32, flags as u32) as i32
-}
-
-/// The scenario's resolve of `name` (0x004160b0), the other forwarder: a
-/// copy of the path found.
-pub fn aerial_view_resolve(cx: &mut UiCx<'_>, name: &[u8], fatal: u32) -> Vec<u8> {
-	Scenario::resolve(&mut cx.rules(), name, fatal as u8 != 0).to_vec()
-}
-
 /// The work of one loader: the surface of its frame, constructed as the
 /// loader starts and destroyed as it ends (`end`), on the view `id`.
 struct Loader {
@@ -195,18 +176,14 @@ impl Loader {
 	}
 
 	/// A picture read where the scenario resolves `name` (`fatal`: a
-	/// missing file ends the game): whether it was read.
+	/// missing file ends the game): whether it was read. The later sheets'
+	/// reads go through the original's forwarders of the resolve
+	/// (0x004160b0, not fatal) and the read (0x00412c00), which add nothing.
 	fn read(&mut self, cx: &mut UiCx<'_>, name: &[u8], fatal: bool) -> bool {
 		let file = Scenario::resolve(&mut cx.rules(), name, fatal).to_vec();
 		self.surface
 			.read_pcx(cx, &file, None, 0, 0x100, OWN_PALETTE)
 			== 0
-	}
-
-	/// The same through the view's forwarders, as the later sheets read.
-	fn read_forwarded(&mut self, cx: &mut UiCx<'_>, name: &[u8]) -> bool {
-		let file = aerial_view_resolve(cx, name, 0);
-		aerial_view_pcx_read(cx, &mut self.surface, &file, 0, 0x100, OWN_PALETTE as i32) == 0
 	}
 
 	fn copy(
@@ -242,11 +219,13 @@ impl Loader {
 	/// The whole picture (its jgl surface's height asked first, then its
 	/// width; none without one).
 	fn copy_whole(&mut self, cx: &mut UiCx<'_>, sprite: Option<SpriteRef>) {
-		let (mut w, mut h) = (0, 0);
-		if let Some(jgl) = self.surface.jgl_surface {
-			h = cx.es.jgl_state.surfaces[jgl].get_height() as i32;
-			w = cx.es.jgl_state.surfaces[jgl].get_width() as i32;
-		}
+		let (w, h) = match self.surface.jgl_surface {
+			Some(jgl) => {
+				let s = &cx.es.jgl_state.surfaces[jgl];
+				(s.get_width() as i32, s.get_height() as i32)
+			}
+			None => (0, 0),
+		};
 		self.copy(cx, sprite, 0, 0, w, h);
 	}
 }
@@ -346,7 +325,7 @@ fn cut_cells(cx: &mut UiCx<'_>, l: &mut Loader, cells: &[Cell], into: Into, how:
 
 /// Whether the city has any of the arts.
 fn any_art(cx: &UiCx<'_>, id: WindowId, cells: &[Cell]) -> bool {
-	cells.iter().any(|c| has_art(cx.gs, view(cx, id), c.art))
+	cells.iter().any(|c| view(cx, id).has_art(cx.gs, c.art))
 }
 
 /// A sheet and its shadow's, where the city has one of its arts.
@@ -358,19 +337,6 @@ fn sheet(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], shadow: &[u8], cells: &
 		cut_cells(cx, l, cells, Into::Pictures, how);
 	}
 	if l.read(cx, shadow, false) {
-		cut_cells(cx, l, cells, Into::Shadows, Cut::FirstCopied);
-	}
-}
-
-/// The same of the later sheets, read through the forwarders.
-fn forwarded_sheet(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], shadow: &[u8], cells: &[Cell]) {
-	if !any_art(cx, l.id, cells) {
-		return;
-	}
-	if l.read_forwarded(cx, name) {
-		cut_cells(cx, l, cells, Into::Pictures, Cut::FirstCopied);
-	}
-	if l.read_forwarded(cx, shadow) {
 		cut_cells(cx, l, cells, Into::Shadows, Cut::FirstCopied);
 	}
 }
@@ -522,9 +488,8 @@ impl AerialView {
 
 	/// The background of the terrain and the plan's size read into its
 	/// sprite (0x00408600; none for a terrain other than the four), and the
-	/// roads' grid made anew from the plan unless `keep_roads`: the plan's
-	/// size it read first. The era is never read.
-	pub fn load_background(cx: &mut UiCx<'_>, id: WindowId, _era: i32, keep_roads: u8) -> i32 {
+	/// roads' grid made anew from the plan unless `keep_roads`.
+	pub fn load_background(cx: &mut UiCx<'_>, id: WindowId, keep_roads: bool) {
 		// Two surfaces of its frame; the second is only made and released.
 		let mut l = Loader::new(cx, id);
 		let mut unused = Surface::new(cx);
@@ -544,7 +509,7 @@ impl AerialView {
 		}
 		let background = view(cx, id).background.0;
 		l.copy_whole(cx, Some(background));
-		if keep_roads == 0 {
+		if !keep_roads {
 			// No road but around the houses', parks' and towers' lots, then
 			// the main road's corners: both where it may turn (an even row,
 			// or an odd corner), else the left one open and the right one
@@ -586,7 +551,7 @@ impl AerialView {
 					}
 					let turns = row & 1 == 0 || (column - 1) & 1 == 0;
 					let roads = &mut view_mut(cx, id).roads;
-					roads[corner(row, column)] = if turns { 1 } else { 0 };
+					roads[corner(row, column)] = i32::from(turns);
 					roads[corner(row, column + 1)] = if turns { 1 } else { -1 };
 				}
 			}
@@ -595,7 +560,6 @@ impl AerialView {
 		unused.release_surface(cx.es);
 		unused.destruct(cx);
 		l.end(cx);
-		layout
 	}
 
 	/// The roads of the city's era (0x00408a70; the ancient era's without a
@@ -608,9 +572,9 @@ impl AerialView {
 		}
 		// The sheet of the city's era (the ancient era's without a city), and
 		// its row of the terrain.
-		let mut y = 1;
-		if view(cx, id).city.is_none() {
+		let y = if view(cx, id).city.is_none() {
 			l.read(cx, STR_CITY_VIEW_ROADS_ANC, true);
+			1
 		} else {
 			let sheets = [
 				STR_CITY_VIEW_ROADS_ANC,
@@ -624,19 +588,19 @@ impl AerialView {
 			}
 			const ROWS: [i32; 4] = [1, 0xdb, 0x1b5, 0x28f];
 			let terrain = view(cx, id).terrain;
-			y = if (0..4).contains(&terrain) {
+			if (0..4).contains(&terrain) {
 				ROWS[terrain as usize]
 			} else {
 				1
-			};
-		}
+			}
+		};
 		// The cells in the sheet's order: the roads by their ways less one,
 		// then the main road's lots (15 to 17).
 		const ORDER: [usize; 18] = [14, 9, 4, 7, 3, 1, 0, 8, 11, 5, 2, 12, 13, 6, 10, 15, 16, 17];
-		for k in 0..18 {
+		for (k, slot) in ORDER.into_iter().enumerate() {
 			let x = 1 + 0x4c * (k % 9) as i32;
 			let at_y = if k < 9 { y } else { y + 0x6d };
-			let sprite = view(cx, id).road_sprites[ORDER[k]];
+			let sprite = view(cx, id).road_sprites[slot];
 			if k == 0 {
 				l.copy(cx, sprite, x, at_y, 0x4b, 0x6c);
 			} else {
@@ -806,7 +770,7 @@ impl AerialView {
 			// (The original asks of these in another order than it cuts them.)
 			let has_any = [0x25, 0x2e, 0x33, 0x34, 0x30]
 				.into_iter()
-				.any(|art| has_art(cx.gs, view(cx, id), art));
+				.any(|art| view(cx, id).has_art(cx.gs, art));
 			if has_any {
 				if l.read(cx, STR_CITY_VIEW_WON_MONUMENTS1, false) {
 					cut_cells(cx, &mut l, &GREAT, Into::Pictures, Cut::FirstCopied);
@@ -857,11 +821,11 @@ impl AerialView {
 		{
 			let b = view(cx, id).building_of(cx.gs, 0x22);
 			if claim(cx, id, b, 0x22) {
-				if l.read_forwarded(cx, STR_CITY_VIEW_WON_AGES3) {
+				if l.read(cx, STR_CITY_VIEW_WON_AGES3, false) {
 					let sprite = view(cx, id).building_sprites[b as usize];
 					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
-				if l.read_forwarded(cx, STR_CITY_VIEW_WON_AGES3_SH) {
+				if l.read(cx, STR_CITY_VIEW_WON_AGES3_SH, false) {
 					let sprite = view(cx, id).building_shadows[b as usize];
 					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
@@ -871,23 +835,25 @@ impl AerialView {
 		{
 			let x = view(cx, id).era * 0x9a + 1;
 			let improvements = [cell(0xc, x, 1, 0x96, 0x7c), cell(0xb, x, 0x7e, 0x96, 0x7c)];
-			forwarded_sheet(
+			sheet(
 				cx,
 				&mut l,
 				STR_CITY_VIEW_IMP_AGES4,
 				STR_CITY_VIEW_IMP_AGES4_SH,
 				&improvements,
+				Cut::FirstCopied,
 			);
 			let wonders = [
 				cell(0x2c, x, 1, 0x96, 0x7c),
 				cell(0x2a, x, 0x7e, 0x96, 0x7c),
 			];
-			forwarded_sheet(
+			sheet(
 				cx,
 				&mut l,
 				STR_CITY_VIEW_WON_AGES4,
 				STR_CITY_VIEW_WON_AGES4_SH,
 				&wonders,
+				Cut::FirstCopied,
 			);
 		}
 		// The empty plots by shape and the ruins.
@@ -917,10 +883,10 @@ impl AerialView {
 					}
 				}
 			};
-			if l.read_forwarded(cx, STR_CITY_VIEW_RUINS) {
+			if l.read(cx, STR_CITY_VIEW_RUINS, false) {
 				cut_plots(cx, &mut l, false);
 			}
-			if l.read_forwarded(cx, STR_CITY_VIEW_RUINS_SH) {
+			if l.read(cx, STR_CITY_VIEW_RUINS_SH, false) {
 				cut_plots(cx, &mut l, true);
 			}
 		}
@@ -1007,7 +973,7 @@ impl AerialView {
 			let sprite = view(cx, id).building_shadows[7];
 			l.copy_whole(cx, sprite);
 		};
-		if l.read(cx, STR_CITY_VIEW_WALL0_NOFORT_SH, false) && !has_art(cx.gs, view(cx, id), 0x17) {
+		if l.read(cx, STR_CITY_VIEW_WALL0_NOFORT_SH, false) && !view(cx, id).has_art(cx.gs, 0x17) {
 			walls_shadow(cx, &mut l);
 		}
 		whole_piece(cx, &mut l, STR_CITY_VIEW_WALL0_NOHARB_SH, 4);
@@ -1051,7 +1017,7 @@ impl AerialView {
 		}
 		// The towers, the city's variants of them (`City::variants` for the
 		// lower storeys, `variants_too` for the upper) in the sheet's
-		// columns, as many as the plan has (counted again for each). The
+		// columns, as many as the plan has. The
 		// upper storeys' pictures count their columns in the tag's own four
 		// bytes (0x0040f5b5 to 0x0040f64d), so that their shadows' name after
 		// it has the count (1, 2 or 4) for its tag, of no file: the original
@@ -1079,16 +1045,12 @@ impl AerialView {
 				return;
 			}
 			let city = view(cx, id).city.expect("the City View's city");
-			let mut k = 0usize;
-			loop {
+			let count = match storeys {
+				Storeys::LowPictures | Storeys::LowShadows => low_towers(view(cx, id)),
+				Storeys::HighPictures | Storeys::HighShadows => high_towers(view(cx, id)),
+			} as usize;
+			for k in 0..count {
 				let v = view(cx, id);
-				let count = match storeys {
-					Storeys::LowPictures | Storeys::LowShadows => low_towers(v),
-					Storeys::HighPictures | Storeys::HighShadows => high_towers(v),
-				};
-				if k as i32 >= count {
-					break;
-				}
 				let c = &cx.gs.cities[city];
 				let (variant, sprite) = match storeys {
 					Storeys::LowPictures => (c.variants[k], v.low_tower_sprites[k]),
@@ -1102,10 +1064,9 @@ impl AerialView {
 				} else {
 					l.cut(cx, sprite, x, 1, 0x4b, h);
 				}
-				k += 1;
 			}
 			if counts_in_tag {
-				let bytes = (k as u32).to_le_bytes();
+				let bytes = (count as u32).to_le_bytes();
 				let end = bytes.iter().position(|&b| b == 0).unwrap_or(4);
 				*tag = bytes[..end].to_vec();
 			}
@@ -1397,7 +1358,7 @@ impl AerialView {
 		}
 		// The palace and the second palace's art (building 0x4e's), by the
 		// stage of the owner's palace: the cave before it has one.
-		if has_art(cx.gs, view(cx, id), 0) {
+		if view(cx, id).has_art(cx.gs, 0) {
 			let palace = |cx: &UiCx<'_>, into: Into| {
 				let v = view(cx, id);
 				(building_slot(v, into, 0), building_slot(v, into, 0x4e))

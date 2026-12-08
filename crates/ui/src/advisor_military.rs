@@ -277,15 +277,12 @@ impl WindowClass for MilitaryAdvisor {
 	const CLASS: ClassId = ClassId::MilitaryAdvisor;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		let close_button = windows.make::<Button>(es);
-		let mut buttons = |n: usize| -> Vec<Embedded<Button>> {
-			(0..n).map(|_| windows.make::<Button>(es)).collect()
-		};
-		let our_city_buttons: [Embedded<Button>; 6] = buttons(6).try_into().unwrap();
-		let shown_city_buttons: [Embedded<Button>; 6] = buttons(6).try_into().unwrap();
-		let our_type_buttons: [Embedded<Button>; 6] = buttons(6).try_into().unwrap();
-		let shown_type_buttons: [Embedded<Button>; 6] = buttons(6).try_into().unwrap();
-		let our_list_buttons: [Embedded<Button>; 2] = buttons(2).try_into().unwrap();
-		let shown_list_buttons: [Embedded<Button>; 2] = buttons(2).try_into().unwrap();
+		let our_city_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let shown_city_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let our_type_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let shown_type_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let our_list_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let shown_list_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
 		let page_bars = std::array::from_fn(|_| windows.make::<ScrollBar>(es));
 		let row_bars =
 			std::array::from_fn(|_| std::array::from_fn(|_| windows.make::<ScrollBar>(es)));

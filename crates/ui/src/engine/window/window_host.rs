@@ -45,12 +45,11 @@ pub fn window_set_host(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 		bottom: w.area_bottom,
 	};
 	Window::outer_rect(cx, window, &mut bounds);
-	let again = cx.ui.window_host.expect("the host just set");
-	let again = cx.ui.windows.window(again);
-	let left = bounds.left as u32 + again.left as u32;
-	let right = bounds.right as u32 + again.left as u32;
-	let top = bounds.top as u32 + again.top as u32;
-	let bottom = bounds.bottom as u32 + again.top as u32;
+	let w = cx.ui.windows.window(window);
+	let left = bounds.left as u32 + w.left as u32;
+	let right = bounds.right as u32 + w.left as u32;
+	let top = bounds.top as u32 + w.top as u32;
+	let bottom = bounds.bottom as u32 + w.top as u32;
 	if cx.es.window_graphics().is_some() {
 		Graphsy::place_window(cx, left, top, right - left, bottom - top);
 	}

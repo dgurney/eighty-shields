@@ -10,9 +10,3 @@ use crate::state::JglState;
 pub fn initialize_display_lists(jgl: &mut JglState) {
 	jgl.display_modes.growth = 1;
 }
-
-/// DllMain's attach: the display lists initialized: 1.
-pub fn attach(jgl: &mut JglState, _instance: u32, _reason: u32, _reserved: u32) -> u32 {
-	initialize_display_lists(jgl);
-	1
-}

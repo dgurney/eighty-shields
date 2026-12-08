@@ -48,7 +48,7 @@ use crate::biq::game_rules::{GameSetup, Rules};
 use crate::biq::government::Government;
 use crate::biq::leader::Leader;
 use crate::biq::map_objects::{City, Colony, StartLocation, Unit};
-use crate::biq::reader::RecordReader;
+use crate::biq::reader::{RecordReader, read_dword, read_header};
 use crate::biq::records::read_record;
 use crate::biq::resource::Resource;
 use crate::biq::sections::count_error;
@@ -165,20 +165,6 @@ const NEWEST_MAJOR: u32 = 12;
 /// shows an error box for otherwise.
 const EXPECTED_COUNT: u32 = 4;
 
-/// A dword read with `fread(&x, 4, 1, f)` into a local of 0.
-fn read_dword(f: &mut CrtFile) -> u32 {
-	let mut bytes = [0u8; 4];
-	fread(&mut bytes, 4, 1, f);
-	u32::from_le_bytes(bytes)
-}
-
-/// The tag and count of a section the loader reads itself, `fread(&x, 4,
-/// 1, f)` each; the count.
-fn header(f: &mut CrtFile) -> u32 {
-	read_dword(f);
-	read_dword(f)
-}
-
 /// The loader's walk of the file: the scenario's file, its request mask and
 /// the map's sections that it has read.
 struct Loader<'m> {
@@ -198,8 +184,7 @@ impl Loader<'_> {
 	/// The section at the stream's position, whose tag is `tag`: read where
 	/// the mask has it, or skipped.
 	fn section(&mut self, cx: &mut Cx<'_>, f: &mut CrtFile, tag: u32, start: i32) -> i32 {
-		let mut r = LOADED;
-		self.dispatch(cx, f, tag, &mut r);
+		let r = self.dispatch(cx, f, tag);
 		if r == LOADED && ftell(f) == start {
 			skip(&cx.gs.scenario, f, tag);
 		}
@@ -237,10 +222,12 @@ impl Loader<'_> {
 		Self::done(cx.gs, word, bits);
 	}
 
-	fn dispatch(&mut self, cx: &mut Cx<'_>, f: &mut CrtFile, tag: u32, r: &mut i32) {
+	/// The section's reader, where the mask has it: LOADED, or the error
+	/// that ends the load.
+	fn dispatch(&mut self, cx: &mut Cx<'_>, f: &mut CrtFile, tag: u32) -> i32 {
 		match tag {
 			VERSION_TAG => {
-				header(f);
+				read_header(f);
 				let s = &mut *cx.gs.scenario;
 				s.version.reset();
 				s.version.read(f);
@@ -250,14 +237,14 @@ impl Loader<'_> {
 				Self::done(cx.gs, 4, 1);
 				let major = cx.gs.scenario.version.major;
 				if !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&major) {
-					*r = BAD_VERSION;
+					return BAD_VERSION;
 				}
 			}
 			GameSetup::TAG => {
 				if !self.wanted(2, 1) {
-					return;
+					return LOADED;
 				}
-				header(f);
+				read_header(f);
 				let s = &mut *cx.gs.scenario;
 				s.game_setup.reset();
 				let version = Version::of(s);
@@ -290,7 +277,7 @@ impl Loader<'_> {
 			Unit::TAG => self.reader(cx, f, 1, 8, |cx, f| cx.gs.scenario.read_units(f)),
 			WORLD_MAP_TAG => {
 				if !self.wanted(1, WORLD_MAP_BIT) {
-					return;
+					return LOADED;
 				}
 				Scenario::read_world_map(cx.gs, f);
 				self.map_geometry_read |= WORLD_MAP_BIT;
@@ -301,11 +288,10 @@ impl Loader<'_> {
 			}
 			TILES_TAG => {
 				if !self.wanted(1, TILES_BIT) {
-					return;
+					return LOADED;
 				}
 				if !Scenario::read_tiles(cx, f, self.map_geometry_read & WORLD_MAP_BIT != 0) {
-					*r = BAD_MAP;
-					return;
+					return BAD_MAP;
 				}
 				self.map_geometry_read |= TILES_BIT;
 				Self::done(cx.gs, 1, TILES_BIT);
@@ -317,7 +303,7 @@ impl Loader<'_> {
 				// FLAV's reader takes the section after its tag, which the
 				// loader reads.
 				if !self.wanted(0, 0x10000) {
-					return;
+					return LOADED;
 				}
 				read_dword(f);
 				Flavors::read(cx, f);
@@ -325,29 +311,26 @@ impl Loader<'_> {
 			}
 			Resource::TAG => {
 				if !self.wanted(0, 0x80) {
-					return;
+					return LOADED;
 				}
 				let s = &mut *cx.gs.scenario;
-				s.resources_resize(header(f) as i32);
+				s.resources_resize(read_header(f) as i32);
 				for i in 0..s.resource_count {
-					read_record(&mut s.resources, i as u32 as usize, |r| {
-						r.read(f);
-					});
+					read_record(&mut s.resources, i as usize, |r| r.read(f));
 				}
 				Self::done(cx.gs, 0, 0x80);
 			}
 			Tech::TAG => {
 				if !self.wanted(0, 0x1000) {
-					return;
+					return LOADED;
 				}
 				let s = &mut *cx.gs.scenario;
-				s.resize_techs(header(f) as i32);
+				s.resize_techs(read_header(f) as i32);
 				s.dated_tech_count = 0;
 				for i in 0..s.tech_count {
-					let mut era = -1;
-					read_record(&mut s.techs, i as u32 as usize, |r| {
+					let era = read_record(&mut s.techs, i as usize, |r| {
 						r.read(f);
-						era = r.era;
+						r.era
 					});
 					if era != -1 {
 						s.dated_tech_count += 1;
@@ -357,16 +340,15 @@ impl Loader<'_> {
 			}
 			Citizen::TAG => {
 				if !self.wanted(0, 2) {
-					return;
+					return LOADED;
 				}
 				let s = &mut *cx.gs.scenario;
-				s.resize_citizens(header(f) as i32);
+				s.resize_citizens(read_header(f) as i32);
 				s.default_citizen = 0;
 				for i in 0..s.citizen_count {
-					let mut is_default = 0;
-					read_record(&mut s.citizens, i as u32 as usize, |r| {
+					let is_default = read_record(&mut s.citizens, i as usize, |r| {
 						r.read(f);
-						is_default = r.is_default;
+						r.is_default
 					});
 					if is_default != 0 {
 						s.default_citizen = i;
@@ -376,41 +358,37 @@ impl Loader<'_> {
 			}
 			Experience::TAG => {
 				if !self.wanted(0, 0x40) {
-					return;
+					return LOADED;
 				}
-				let count = header(f);
+				let count = read_header(f);
 				if count != EXPECTED_COUNT {
 					count_error(cx, EXPECTED_COUNT as i32, STR_BIC_ERROR_EXPR);
 				}
 				let s = &mut *cx.gs.scenario;
 				s.resize_experience(count as i32);
 				for i in 0..s.experience_count {
-					read_record(&mut s.experience, i as u32 as usize, |r| {
-						r.read(f);
-					});
+					read_record(&mut s.experience, i as usize, |r| r.read(f));
 				}
 				Self::done(cx.gs, 0, 0x40);
 			}
 			Era::TAG => {
 				if !self.wanted(0, 0x10) {
-					return;
+					return LOADED;
 				}
-				let count = header(f);
+				let count = read_header(f);
 				if count != EXPECTED_COUNT {
 					count_error(cx, EXPECTED_COUNT as i32, STR_BIC_ERROR_ERAS);
 				}
 				let s = &mut *cx.gs.scenario;
 				s.resize_eras(count as i32);
 				for i in 0..s.era_count {
-					read_record(&mut s.eras, i as u32 as usize, |r| {
-						r.read(f);
-					});
+					read_record(&mut s.eras, i as usize, |r| r.read(f));
 				}
 				Self::done(cx.gs, 0, 0x10);
 			}
 			Culture::TAG => {
 				if !self.wanted(0, 4) {
-					return;
+					return LOADED;
 				}
 				read_dword(f);
 				let s = &mut *cx.gs.scenario;
@@ -423,54 +401,47 @@ impl Loader<'_> {
 				s.lowest_culture_ratio = 0;
 				s.lowest_culture_ratio_index = -1;
 				for i in 0..s.culture_count {
-					read_record(&mut s.cultures, i as u32 as usize, |r| {
-						r.read(f);
-					});
+					read_record(&mut s.cultures, i as usize, |r| r.read(f));
 				}
 				s.find_lowest_culture_ratio();
 				Self::done(cx.gs, 0, 4);
 			}
 			StartLocation::TAG => {
 				if !self.wanted(1, 4) {
-					return;
+					return LOADED;
 				}
 				let s = &mut *cx.gs.scenario;
-				s.resize_start_locations(header(f) as i32);
+				s.resize_start_locations(read_header(f) as i32);
 				for i in 0..s.start_location_count {
-					read_record(&mut s.start_locations, i as u32 as usize, |r| {
-						r.read(f);
-					});
+					read_record(&mut s.start_locations, i as usize, |r| r.read(f));
 				}
 				Self::done(cx.gs, 1, 4);
 			}
 			Colony::TAG => {
 				if !self.wanted(1, 2) {
-					return;
+					return LOADED;
 				}
 				let s = &mut *cx.gs.scenario;
-				s.resize_colonies(header(f) as i32);
+				s.resize_colonies(read_header(f) as i32);
 				for i in 0..s.colony_count {
-					read_record(&mut s.colonies, i as u32 as usize, |r| {
-						r.read(f);
-					});
+					read_record(&mut s.colonies, i as usize, |r| r.read(f));
 				}
 				Self::done(cx.gs, 1, 2);
 			}
 			City::TAG => {
 				if !self.wanted(1, 1) {
-					return;
+					return LOADED;
 				}
 				let s = &mut *cx.gs.scenario;
-				s.resize_cities(header(f) as i32);
+				s.resize_cities(read_header(f) as i32);
 				for i in 0..s.city_count {
-					read_record(&mut s.cities, i as u32 as usize, |r| {
-						r.read(f);
-					});
+					read_record(&mut s.cities, i as usize, |r| r.read(f));
 				}
 				Self::done(cx.gs, 1, 1);
 			}
 			_ => {}
 		}
+		LOADED
 	}
 }
 
@@ -507,9 +478,9 @@ impl Scenario {
 		input::set_cursor(IDC_WAIT);
 		{
 			let s = &mut *cx.gs.scenario;
-			for k in 0..MASK_WORDS {
-				if mask[k] != 0 {
-					s.sections_loaded[k] = 0;
+			for (loaded, &word) in s.sections_loaded.iter_mut().zip(mask) {
+				if word != 0 {
+					*loaded = 0;
 				}
 			}
 			if mask[2] != 0 {
@@ -563,15 +534,14 @@ impl Scenario {
 				// The sum that conquests.mb holds. The original opens it by
 				// the file's global conquests_mb_name, which holds the
 				// literal's address and which nothing writes.
-				let mut expected = 0u32;
-				if let Some(mut mb) = fopen(STR_CONQUESTS_MB_NAME_TEXT, STR_RB.get()) {
-					let mut bytes = expected.to_le_bytes();
-					fread(&mut bytes, 4, 1, &mut mb);
-					expected = u32::from_le_bytes(bytes);
-					fclose(mb);
-				}
+				let expected =
+					fopen(STR_CONQUESTS_MB_NAME_TEXT, STR_RB.get()).map_or(0, |mut mb| {
+						let sum = read_dword(&mut mb);
+						fclose(mb);
+						sum
+					});
 				let s = &mut *cx.gs.scenario;
-				if s.file_adler32(&file) != expected {
+				if crate::map::paths::file_adler32(&file) != expected {
 					s.rules_kind = 0;
 				} else if s.rules_kind == 0 {
 					s.rules_kind = 1;
@@ -583,15 +553,11 @@ impl Scenario {
 			let s = &mut *cx.gs.scenario;
 			if s.sections_loaded[2] != 0
 				&& s.leader_count > 0
-				&& s.first_human_player > -1
+				&& s.first_human_player > 0
 				&& !network
-				&& s.leader_count != 0
-				&& s.first_human_player != 0
 			{
-				let mut i = s.first_human_player;
-				while i > 0 {
+				for i in (1..=s.first_human_player).rev() {
 					s.swap_players(i, i - 1);
-					i -= 1;
 				}
 				s.first_human_player = 0;
 			}
@@ -607,9 +573,7 @@ impl Scenario {
 				STR_VERSION_FORMAT,
 				&[Arg::Int(version.major), Arg::Int(version.minor)],
 			);
-			let scratch = &mut *cx.es.temp_str;
-			scratch[0] = 0;
-			scratch.assign(&text);
+			cx.es.temp_str.assign(&text);
 			popup.text(cx, STR_LOAD_SCENARIO_ERROR_VERSION, -1, None, 0);
 			popup.show(cx);
 			popup.release(cx);
@@ -666,16 +630,13 @@ impl Scenario {
 				mask,
 				map_geometry_read: 0,
 			};
-			loop {
+			while r == LOADED {
 				let start = ftell(&mut f);
 				if fread(&mut tag, 1, 4, &mut f) != 4 {
 					break;
 				}
 				fseek(&mut f, start, SEEK_SET);
 				r = loader.section(cx, &mut f, u32::from_le_bytes(tag), start);
-				if r != LOADED {
-					break;
-				}
 			}
 			if r == BAD_MAP || !loader.valid_map(&cx.gs.scenario.map) {
 				if r == LOADED {
@@ -699,12 +660,6 @@ impl Scenario {
 		fclose(f);
 		r
 	}
-
-	/// The Adler-32 of the file at `path` (paths::file_adler32), which the load
-	/// sequence compares with conquests.mb's.
-	pub fn file_adler32(&self, path: &[u8]) -> u32 {
-		crate::map::paths::file_adler32(path)
-	}
 }
 
 // ------------------------------------------------------------ the load sequence
@@ -712,8 +667,6 @@ impl Scenario {
 /// The load sequence's results besides the loader's: 5 where a file of the
 /// default rules has none.
 const NO_DEFAULT_RULES: i32 = 5;
-/// The mask's words.
-const MASK_WORDS: usize = 5;
 /// The cursor while the scenario loads (IDC_WAIT).
 const IDC_WAIT: u32 = 32514;
 const NONE: u32 = 0xffff_ffff;

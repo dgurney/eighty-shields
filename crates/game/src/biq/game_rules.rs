@@ -22,8 +22,8 @@ const TIMESCALE_UNITS: [i32; 7] = [50, 40, 25, 20, 10, 5, 2];
 
 /// The entry `i` of one of the playable civilizations' arrays, where the
 /// array has it.
-fn entry(array: &Option<Vec<i32>>, i: i32) -> Option<i32> {
-	array.as_ref()?.get(i as u32 as usize).copied()
+fn entry(array: Option<&[i32]>, i: i32) -> Option<i32> {
+	array?.get(i as u32 as usize).copied()
 }
 
 /// The GAME section's object, the scenario's at 0xbc8: no vtable. Its
@@ -182,31 +182,21 @@ impl GameSetup {
 
 	/// The constructor: no arrays, not in fantasy mode, then the reset.
 	pub fn new() -> Self {
-		let mut g = Self::default();
-		g.playable_civs = None;
-		g.civ_alliances = None;
-		g.fantasy_mode = 0;
-		g.reset();
-		g
+		let mut setup = Self::default();
+		setup.reset();
+		setup
 	}
 
 	/// set_playable_civ_count(n): both arrays freed, and n of each
-	/// allocated, the civilizations -1 and the alliances 0. Returns what the
-	/// original leaves: n for a positive n, else 0. The destructor is the
-	/// count's 0.
-	pub fn set_playable_civ_count(&mut self, count: u32) -> u32 {
+	/// allocated, the civilizations -1 and the alliances 0. The destructor
+	/// is the count's 0.
+	pub fn set_playable_civ_count(&mut self, count: u32) {
 		self.playable_civs = None;
 		self.civ_alliances = None;
 		self.playable_civ_count = count as i32;
-		if count == 0 {
-			return 0;
-		}
-		self.playable_civs = new_block(count, -1);
-		self.civ_alliances = new_block(self.playable_civ_count as u32, 0);
-		if self.playable_civ_count > 0 {
-			count
-		} else {
-			0
+		if count != 0 {
+			self.playable_civs = new_block(count, -1);
+			self.civ_alliances = new_block(count, 0);
 		}
 	}
 
@@ -214,11 +204,11 @@ impl GameSetup {
 	/// every civilization's alliances and arrays gone, the standard timescale
 	/// from 4000 BC, the victory points, no folders, alliances or plague but
 	/// its name, and the multiplayer times. Leaves fantasy_mode and
-	/// search_path. Returns nothing (0). It calls the clamp once for equal
-	/// values and copies "Unknown" a byte at a time; the clamps of constants
-	/// to the fields' ranges are the editor's setters' [guess], so the
-	/// results are constants.
-	pub fn reset(&mut self) -> u32 {
+	/// search_path. It calls the clamp once for equal values and copies
+	/// "Unknown" a byte at a time; the clamps of constants to the fields'
+	/// ranges are the editor's setters' [guess], so the results are
+	/// constants.
+	pub fn reset(&mut self) {
 		self.use_default_rules = 1;
 		self.default_victory_conditions = 1;
 		self.set_playable_civ_count(0);
@@ -237,12 +227,8 @@ impl GameSetup {
 		}
 		self.minute_time_limit = clamp_int(0, 0, 1440);
 		self.turn_limit = clamp_int(540, 1, 1000);
-		for k in 0..7 {
-			self.turns_per_timescale_part[k] = clamp_int(TIMESCALE_TURNS[k], 0, 1000);
-		}
-		for k in 0..7 {
-			self.time_units_per_turn[k] = clamp_int(TIMESCALE_UNITS[k], 0, 1000);
-		}
+		self.turns_per_timescale_part = TIMESCALE_TURNS.map(|turns| clamp_int(turns, 0, 1000));
+		self.time_units_per_turn = TIMESCALE_UNITS.map(|units| clamp_int(units, 0, 1000));
 		self.victory_point_limit = 50000;
 		self.city_elimination_count = 1;
 		self.one_city_culture_win_limit = 20000;
@@ -258,12 +244,8 @@ impl GameSetup {
 		self.unknown_1a72 = 0;
 		self.gold_for_capture = 0;
 		self.search_folders.assign_padded(b"");
-		for name in &mut self.alliance_names {
-			name.chars.fill(0);
-		}
-		for wars in &mut self.alliance_wars {
-			wars.fill(0);
-		}
+		self.alliance_names = Default::default();
+		self.alliance_wars = [[0; 5]; 5];
 		self.map_visible = 0;
 		self.respawn_flag_units = 1;
 		self.capture_any_flag = 0;
@@ -285,7 +267,6 @@ impl GameSetup {
 		self.mp_base_time = 24;
 		self.mp_city_time = 3;
 		self.mp_unit_time = 1;
-		0
 	}
 
 	/// The GAME record's reader (reader.rs), given the version as a float:
@@ -295,10 +276,8 @@ impl GameSetup {
 	/// order, else one dword for map_visible. unknown_1a72 is cleared where
 	/// the record ends before it, eruption_period 5000 where it or
 	/// unknown_1b90 is missing. What is left of the length is kept in the
-	/// file's argument slot, which the length is read into. Returns fseek's
-	/// result.
-	pub fn read(&mut self, file: &mut CrtFile, version_bits: u32) -> i32 {
-		let mut visible = version_bits;
+	/// file's argument slot, which the length is read into.
+	pub fn read(&mut self, file: &mut CrtFile, version_bits: u32) {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		if r.field_of(&mut self.use_default_rules)
@@ -308,10 +287,10 @@ impl GameSetup {
 			r.field_of(&mut self.playable_civ_count);
 			self.set_playable_civ_count(self.playable_civ_count as u32);
 		}
-		if self.playable_civ_count != 0 {
-			if let Some(civs) = self.playable_civs.as_mut() {
-				r.items(&mut civs[..]);
-			}
+		if self.playable_civ_count != 0
+			&& let Some(civs) = self.playable_civs.as_mut()
+		{
+			r.items(&mut civs[..]);
 		}
 		let _ = r.field_of(&mut self.rules)
 			&& r.field_of(&mut self.place_captured_units)
@@ -331,17 +310,22 @@ impl GameSetup {
 		// The newer format for a greater version, and for a NaN too.
 		if Version::from_float(f32::from_bits(version_bits)).at_most(11.19) {
 			if r.left() >= 4 {
+				// The older format's dword is read into the version's
+				// argument slot: a file that ends inside it leaves the
+				// version's bytes.
+				let mut visible = version_bits;
 				r.field_of(&mut visible);
 				self.map_visible = u8::from(visible != 0);
 			}
 			self.unknown_1a72 = 0;
 			self.eruption_period = 5000;
-			return r.finish() as i32;
+			r.finish();
+			return;
 		}
-		if self.playable_civ_count != 0 {
-			if let Some(alliances) = self.civ_alliances.as_mut() {
-				r.items(&mut alliances[..]);
-			}
+		if self.playable_civ_count != 0
+			&& let Some(alliances) = self.civ_alliances.as_mut()
+		{
+			r.items(&mut alliances[..]);
 		}
 		let _ = r.field_of(&mut self.victory_point_limit)
 			&& r.field_of(&mut self.city_elimination_count)
@@ -382,7 +366,7 @@ impl GameSetup {
 		let _ = r.field_of(&mut self.mp_base_time)
 			&& r.field_of(&mut self.mp_city_time)
 			&& r.field_of(&mut self.mp_unit_time);
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// The alliance of a playable civilization (a RACE record's index): its
@@ -394,18 +378,17 @@ impl GameSetup {
 		if n == 0 {
 			return 0;
 		}
-		for i in 0..n {
-			if entry(&self.playable_civs, i) == Some(civ) {
-				return entry(&self.civ_alliances, i).unwrap_or(0);
-			}
-		}
-		0
+		(0..n)
+			.find(|&i| entry(self.playable_civs.as_deref(), i) == Some(civ))
+			.and_then(|i| entry(self.civ_alliances.as_deref(), i))
+			.unwrap_or(0)
 	}
 
 	/// Whether any playable civilization is in an alliance (an entry of
 	/// civ_alliances not 0).
 	pub fn has_alliances(&self) -> bool {
-		(0..self.playable_civ_count).any(|i| entry(&self.civ_alliances, i).is_some_and(|a| a != 0))
+		(0..self.playable_civ_count)
+			.any(|i| entry(self.civ_alliances.as_deref(), i).is_some_and(|a| a != 0))
 	}
 
 	/// Whether a civilization (a RACE record's index) may be played: one of
@@ -415,7 +398,7 @@ impl GameSetup {
 		if n == 0 {
 			return true;
 		}
-		(0..n).any(|i| entry(&self.playable_civs, i) == Some(civ))
+		(0..n).any(|i| entry(self.playable_civs.as_deref(), i) == Some(civ))
 	}
 
 	/// write(file): the GAME record (writer.rs), always of the newer format:
@@ -424,16 +407,16 @@ impl GameSetup {
 	/// dword. Each array goes as one after the count where the object has
 	/// both a count that is not 0 and the array, whatever the count. The
 	/// strings and the alliances' names go whole, past their NULs, as the
-	/// object holds them. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// object holds them.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.use_default_rules);
 		w.one_field(&self.default_victory_conditions);
 		w.one_field(&self.playable_civ_count);
-		if self.playable_civ_count != 0 {
-			if let Some(civs) = &self.playable_civs {
-				w.items(&civs[..]);
-			}
+		if self.playable_civ_count != 0
+			&& let Some(civs) = &self.playable_civs
+		{
+			w.items(civs);
 		}
 		w.one_field(&self.rules);
 		w.one_field(&self.place_captured_units);
@@ -450,10 +433,10 @@ impl GameSetup {
 		w.one_field(&self.turns_per_timescale_part);
 		w.one_field(&self.time_units_per_turn);
 		w.one_field(&self.search_folders);
-		if self.playable_civ_count != 0 {
-			if let Some(alliances) = &self.civ_alliances {
-				w.items(&alliances[..]);
-			}
+		if self.playable_civ_count != 0
+			&& let Some(alliances) = &self.civ_alliances
+		{
+			w.items(alliances);
 		}
 		w.one_field(&self.victory_point_limit);
 		w.one_field(&self.city_elimination_count);
@@ -492,7 +475,7 @@ impl GameSetup {
 		w.one_field(&self.mp_base_time);
 		w.one_field(&self.mp_city_time);
 		w.one_field(&self.mp_unit_time);
-		w.finish()
+		w.finish();
 	}
 }
 
@@ -644,18 +627,17 @@ impl Rules {
 
 	/// The constructor: no arrays, then the reset.
 	pub fn new() -> Self {
-		let mut r = Self::default();
-		r.vtable = vtable!(RULES_VTABLE);
-		r.spaceship_parts = None;
-		r.culture_level_names = None;
+		let mut r = Self {
+			vtable: vtable!(RULES_VTABLE),
+			..Self::default()
+		};
 		r.reset();
 		r
 	}
 
 	/// reset(): the defaults of the rules, nothing allocated. Leaves
-	/// unknown_90, unknown_94 and unknown_cc. Returns shield_cost_in_gold,
-	/// the last clamp's.
-	pub fn reset(&mut self) -> u32 {
+	/// unknown_90, unknown_94 and unknown_cc.
+	pub fn reset(&mut self) {
 		self.unread = 0;
 		self.default_difficulty = 0;
 		self.air_intercept_chance = clamp_int(0, 0, 100);
@@ -688,10 +670,10 @@ impl Rules {
 		self.fortress_defence_bonus = clamp_int(0, 0, 1000);
 		self.fortification_defence_bonus = clamp_int(0, 0, 1000);
 		self.river_defence_bonus = clamp_int(0, 0, 1000);
-		for k in 0..3 {
-			self.city_level_defence_bonus[k] = clamp_int(0, 0, 1000);
-			self.city_level_max_size[k] = clamp_int(0, 0, 1000);
-			self.city_level_names[k].assign_padded(b"");
+		self.city_level_defence_bonus = [clamp_int(0, 0, 1000); 3];
+		self.city_level_max_size = [clamp_int(0, 0, 1000); 3];
+		for name in &mut self.city_level_names {
+			name.assign_padded(b"");
 		}
 		self.default_money_resource = -1;
 		self.shield_value_in_gold = clamp_int(1, 1, 1000);
@@ -702,15 +684,13 @@ impl Rules {
 		if n != 0 {
 			self.spaceship_parts = new_block(n, 0);
 		}
-		let cost = clamp_int(1, 1, 1000);
 		self.upgrade_cost = 1;
 		self.border_factor = 1;
 		self.max_research_turns = 1;
 		self.min_research_turns = 1;
-		self.shield_cost_in_gold = cost;
+		self.shield_cost_in_gold = clamp_int(1, 1, 1000);
 		self.future_tech_cost = 0;
 		self.golden_age_turns = 0;
-		cost as u32
 	}
 
 	/// The vtable's scalar deleting destructor(flags): the destructor, both
@@ -728,32 +708,26 @@ impl Rules {
 	/// The RULE record's reader (reader.rs), which keeps what is left of the
 	/// length in `unread`: the spaceship parts and the culture levels' names
 	/// reallocated from their counts in the file (the parts' clamped to 0 to
-	/// 100), the rest in groups in the file's order. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// 100), the rest in groups in the file's order.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.city_level_names);
 		if r.left() >= 4 {
 			r.field_of(&mut self.spaceship_part_count);
-			let n = self.spaceship_part_count;
 			self.spaceship_parts = None;
-			let most = Self::MAX_SPACESHIP_PART_COUNT;
-			self.spaceship_part_count = if n < 0 {
-				0
-			} else if n > most {
-				most
-			} else {
-				n
-			};
-			let m = self.spaceship_part_count as u32;
-			if m != 0 {
-				self.spaceship_parts = new_block(m, 0);
+			self.spaceship_part_count = self
+				.spaceship_part_count
+				.clamp(0, Self::MAX_SPACESHIP_PART_COUNT);
+			let n = self.spaceship_part_count as u32;
+			if n != 0 {
+				self.spaceship_parts = new_block(n, 0);
 			}
 		}
-		if self.spaceship_part_count != 0 {
-			if let Some(parts) = self.spaceship_parts.as_mut() {
-				r.items(&mut parts[..]);
-			}
+		if self.spaceship_part_count != 0
+			&& let Some(parts) = self.spaceship_parts.as_mut()
+		{
+			r.items(&mut parts[..]);
 		}
 		let _ = r.field_of(&mut self.advanced_barbarian)
 			&& r.field_of(&mut self.basic_barbarian)
@@ -794,15 +768,14 @@ impl Rules {
 			r.field_of(&mut self.culture_level_count);
 			let n = self.culture_level_count as u32;
 			self.culture_level_names = None;
-			self.culture_level_count = n as i32;
 			if n != 0 {
 				self.culture_level_names = new_block(n, CultureLevelName::default());
 			}
 		}
-		if self.culture_level_count != 0 {
-			if let Some(names) = self.culture_level_names.as_mut() {
-				r.items(&mut names[..]);
-			}
+		if self.culture_level_count != 0
+			&& let Some(names) = self.culture_level_names.as_mut()
+		{
+			r.items(&mut names[..]);
 		}
 		let _ = r.field_of(&mut self.border_expansion_multiplier)
 			&& r.field_of(&mut self.border_factor)
@@ -813,22 +786,21 @@ impl Rules {
 			&& r.field_of(&mut self.flag_unit)
 			&& r.field_of(&mut self.upgrade_cost);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the RULE record (writer.rs), its fields in the reader's
 	/// order, each array as one after its count where the record has both a
 	/// count and the array. The counts are written as they are: the reader
-	/// clamps the parts' to 0 to 100 and allocates for the names'. Returns
-	/// fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// clamps the parts' to 0 to 100 and allocates for the names'.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.city_level_names);
 		w.one_field(&self.spaceship_part_count);
-		if self.spaceship_part_count != 0 {
-			if let Some(parts) = &self.spaceship_parts {
-				w.items(&parts[..]);
-			}
+		if self.spaceship_part_count != 0
+			&& let Some(parts) = &self.spaceship_parts
+		{
+			w.items(parts);
 		}
 		w.one_field(&self.advanced_barbarian);
 		w.one_field(&self.basic_barbarian);
@@ -867,10 +839,10 @@ impl Rules {
 		w.one_field(&self.city_level_max_size);
 		w.one_field(&self.fortification_defence_bonus);
 		w.one_field(&self.culture_level_count);
-		if self.culture_level_count != 0 {
-			if let Some(names) = &self.culture_level_names {
-				w.items(&names[..]);
-			}
+		if self.culture_level_count != 0
+			&& let Some(names) = &self.culture_level_names
+		{
+			w.items(names);
 		}
 		w.one_field(&self.border_expansion_multiplier);
 		w.one_field(&self.border_factor);
@@ -880,7 +852,7 @@ impl Rules {
 		w.one_field(&self.min_research_turns);
 		w.one_field(&self.flag_unit);
 		w.one_field(&self.upgrade_cost);
-		w.finish()
+		w.finish();
 	}
 
 	/// The culture level of a total of culture points: the first level i
@@ -920,7 +892,8 @@ mod tests {
 		let mut g = GameSetup::new();
 		assert!(g.is_playable(3) && !g.has_alliances());
 		assert_eq!(g.scenario_name.view(), b"Unknown");
-		assert_eq!(g.set_playable_civ_count(2), 2);
+		g.set_playable_civ_count(2);
+		assert_eq!(g.playable_civ_count, 2);
 		g.playable_civs = Some(vec![4, 6]);
 		g.civ_alliances = Some(vec![0, 2]);
 		assert!(g.is_playable(6) && !g.is_playable(3));

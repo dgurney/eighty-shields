@@ -283,7 +283,7 @@ impl MainScreen {
 							.expect("the selected unit");
 						cx.ui.send_battle(cx.gs, cx.es, selected, n);
 					} else {
-						MainScreen::move_unit(cx, id, Some(cur), n, 0);
+						MainScreen::move_unit(cx, id, Some(cur), n, false);
 					}
 				}
 				4 => {
@@ -752,7 +752,7 @@ impl MainScreen {
 						AerialView::open_on(cx, view, city);
 					}
 				}
-				8 => MainScreen::disorder_report(cx, id, city.expect("the tile's city"), 0),
+				8 => MainScreen::disorder_report(cx, id, city.expect("the tile's city"), false),
 				9 => MainScreen::production_menu(cx, id, city.expect("the tile's city"), sx, sy),
 				10 => City::hurry(&mut cx.rules(), city.expect("the tile's city"), 0),
 				11 => {
@@ -828,7 +828,7 @@ impl MainScreen {
 						Civilopedia::show_entry(cx, pedia, link as i32, 1);
 					} else if let Some(v) = cx.gs.unit_list.object(item_id - type_count - 0x13) {
 						if cx.gs.units[v].owner != player {
-							MainScreen::other_unit(cx, id, v, 1);
+							MainScreen::other_unit(cx, id, v, true);
 						} else {
 							Unit::select(&mut cx.rules(), v);
 							if civ3_window::input::is_key_down(cx, SHIFT_KEY) {

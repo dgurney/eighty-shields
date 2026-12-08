@@ -218,10 +218,10 @@ fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	let in_bundle = bundled
 		.as_deref()
 		.is_some_and(|bundled| canonicalize(bundled).ok() == canonicalize(&conquests).ok());
-	let mut overlay = overlay_from_env()?;
-	if overlay.is_none() && in_bundle {
-		overlay = Some(user_data_dir()?);
-	}
+	let overlay = match overlay_from_env()? {
+		None if in_bundle => Some(user_data_dir()?),
+		overlay => overlay,
+	};
 	if !conquests.join("conquests.biq").is_file() {
 		return Err(Failure(
 			format!(

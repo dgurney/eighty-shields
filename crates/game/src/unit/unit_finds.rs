@@ -142,7 +142,7 @@ fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 }
 /// What the original inlines of has_ability: the unit's type's ability, or
 /// that of its army's units.
-fn type_or_army_has(gs: &mut GameState, u: UnitRef, ability: u32) -> bool {
+fn type_or_army_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 	let of_army = Unit::army_type(gs, u);
 	if type_has(gs, gs.units[u].r#type, ability) {
 		return true;
@@ -180,7 +180,7 @@ fn draw(gs: &mut GameState, limit: u32) -> i32 {
 }
 fn has_trait(gs: &GameState, p: i32, t: i32) -> bool {
 	let race = player(gs, p as u32).race;
-	scenario::civilization(gs, race).has_trait(t) as u8 != 0
+	scenario::civilization(gs, race).has_trait(t) != 0
 }
 
 /// The tribe a hut's message names: the first not in use of the 15 of the
@@ -219,6 +219,15 @@ fn cities_each(gs: &GameState) -> i32 {
 	total / (players - 1)
 }
 
+/// The longest of the prerequisites' chains (tech_chain_depth) from `depth`,
+/// at least -9999.
+fn chain_depth(gs: &GameState, prerequisites: [i32; 4], depth: i32) -> i32 {
+	prerequisites
+		.iter()
+		.map(|&prerequisite| Player::tech_chain_depth(gs, prerequisite, depth))
+		.fold(LEAST_DEPTH, i32::max)
+}
+
 /// A unit type's name, which a message shows.
 fn type_name(gs: &GameState, r#type: i32) -> Vec<u8> {
 	scenario::unit_type(gs, r#type).name.view().to_vec()
@@ -231,13 +240,9 @@ impl Player {
 	pub fn hut_kind(gs: &mut GameState, player_: i32) -> i32 {
 		const LEVELS: u32 = 9;
 		let r = draw(gs, KIND_DRAW);
-		let level = player(gs, player_ as u32).difficulty
-			+ if has_trait(gs, player_, TRAIT_2) {
-				0
-			} else {
-				1
-			};
-		if level < 0 || level >= LEVELS as i32 {
+		let level =
+			player(gs, player_ as u32).difficulty + i32::from(!has_trait(gs, player_, TRAIT_2));
+		if !(0..LEVELS as i32).contains(&level) {
 			return outcome::NOTHING;
 		}
 		let odds = |table: u32| HUT_ODDS[(table * LEVELS + level as u32) as usize];
@@ -262,35 +267,27 @@ impl Player {
 		odds(6)
 	}
 
-	/// The outcome at (x, y), drawn again as long as `done` stays 0; `u` the
-	/// unit that takes the hut, none for a city's.
+	/// The outcome at (x, y), drawn again until one comes about and its
+	/// message is told; `u` the unit that takes the hut, none for a city's.
 	pub fn hut_outcome(
 		cx: &mut Cx<'_>,
 		player_: i32,
 		x: i32,
 		y: i32,
-		kind: i32,
-		done: &mut u8,
+		mut kind: i32,
 		u: Option<UnitRef>,
 	) {
 		let p = player_;
-		let mut kind = kind;
 		let mut dx = 0;
 		let mut dy = 0;
-		let again = |gs: &mut GameState, kind: &mut i32| *kind = Player::hut_kind(gs, p);
-		let message = |cx: &mut Cx<'_>,
-		               id: i32,
-		               tribe: i32,
-		               outcome: i32,
-		               value: HutValue<'_>,
-		               done: &mut u8| {
+		let message = |cx: &mut Cx<'_>, id: i32, tribe: i32, outcome: i32, value: HutValue<'_>| {
 			cx.ui
 				.hut_message(cx.gs, cx.es, id, x, y, tribe, outcome, value, 0);
-			*done = 1;
 		};
 		let id_of = |gs: &GameState| player(gs, p as u32).id;
 		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].get_landmass());
-		cx.gs.tiles[tile_at(cx.gs, x, y)].is_water();
+		// For its distances to the nearest city, which the city's outcome
+		// reads.
 		nearest_city(
 			cx.gs,
 			x,
@@ -302,14 +299,13 @@ impl Player {
 			None,
 		);
 		if cx.gs.game.flags & NO_HUT_CITIES != 0 && kind == outcome::CITY {
-			again(cx.gs, &mut kind);
+			kind = Player::hut_kind(cx.gs, p);
 		}
-		let (at, up) = (x as u32, y as u32);
-		while *done == 0 {
+		loop {
 			match kind {
 				outcome::GOLD => {
 					if cx.gs.tiles[tile_at(cx.gs, x, y)].get_resource() != -1 {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
 					let amount = if cx.gs.game.turn >= LATE_TURN {
@@ -331,14 +327,8 @@ impl Player {
 					sound(cx, p, SOUND_GOLD);
 					let id = id_of(cx.gs);
 					let tribe = hut_tribe(cx.gs, p);
-					message(
-						cx,
-						id,
-						tribe,
-						outcome::GOLD,
-						HutValue::Count(amount as u32),
-						&mut *done,
-					);
+					message(cx, id, tribe, outcome::GOLD, HutValue::Count(amount as u32));
+					break;
 				}
 				outcome::MAP_AROUND => {
 					for k in 1..MAP_TILES {
@@ -361,14 +351,8 @@ impl Player {
 					sound(cx, p, SOUND_HUT);
 					let id = id_of(cx.gs);
 					let tribe = hut_tribe(cx.gs, p);
-					message(
-						cx,
-						id,
-						tribe,
-						outcome::MAP_AROUND,
-						HutValue::Count(0),
-						&mut *done,
-					);
+					message(cx, id, tribe, outcome::MAP_AROUND, HutValue::Count(0));
+					break;
 				}
 				outcome::CITY => {
 					let id = id_of(cx.gs);
@@ -376,12 +360,10 @@ impl Player {
 						|| player(cx.gs, p as u32).city_count > cities_each(cx.gs)
 						|| cx.gs.nearest_city_distance < CITY_UNKNOWN_LEAST
 						|| player(cx.gs, p as u32).city_count == 0
-						|| Game::city_site_value(cx.gs, at as i32, up as i32, id, false, None)
-							as u32
-							== 0
+						|| Game::city_site_value(cx.gs, x, y, id, false, None) as u32 == 0
 						|| cx.gs.game.flags & NO_HUT_CITIES != 0;
 					if refuse {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
 					let made = Player::create_city(cx, p, x, y, -1, -1, b"", true);
@@ -400,7 +382,7 @@ impl Player {
 						}
 					}
 					let Some(made) = made else {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					};
 					if cx.gs.game.turn > LATE_TURN {
@@ -409,31 +391,26 @@ impl Player {
 					}
 					if on_screen(cx, x, y) && screen_explored(cx, x, y) {
 						// The original's further two arguments, 3 and 0, are unread.
-						cx.ui.draw_tile(cx.gs, cx.es, at as i32, up as i32);
+						cx.ui.draw_tile(cx.gs, cx.es, x, y);
 					}
 					sound(cx, p, SOUND_HUT);
 					let id = id_of(cx.gs);
 					let tribe = hut_tribe(cx.gs, p);
-					message(cx, id, tribe, outcome::CITY, HutValue::Count(0), &mut *done);
+					message(cx, id, tribe, outcome::CITY, HutValue::Count(0));
+					break;
 				}
 				outcome::NOTHING => {
 					let id = id_of(cx.gs);
 					let tribe = hut_tribe(cx.gs, p);
-					message(
-						cx,
-						id,
-						tribe,
-						outcome::NOTHING,
-						HutValue::Count(0),
-						&mut *done,
-					);
+					message(cx, id, tribe, outcome::NOTHING, HutValue::Count(0));
+					break;
 				}
 				outcome::SETTLER => {
 					let q = player(cx.gs, p as u32);
 					if q.units_in_production[13] as i32 + q.units_by_strategy[13] as i32 > 0
 						|| q.city_count > cities_each(cx.gs)
 					{
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
 					let start = cx.gs.scenario.rules.start_unit_1;
@@ -441,8 +418,8 @@ impl Player {
 						cx,
 						p,
 						start,
-						at as i32,
-						up as i32,
+						x,
+						y,
 						NONE as i32,
 						NONE as i32,
 						0,
@@ -450,7 +427,7 @@ impl Player {
 						NONE as i32,
 					);
 					if made.is_none() {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
 					sound(cx, p, SOUND_HUT);
@@ -458,27 +435,21 @@ impl Player {
 					let tribe = hut_tribe(cx.gs, p);
 					let id = id_of(cx.gs);
 					let name = type_name(cx.gs, r#type);
-					message(
-						cx,
-						id,
-						tribe,
-						outcome::SETTLER,
-						HutValue::Text(&name),
-						&mut *done,
-					);
+					message(cx, id, tribe, outcome::SETTLER, HutValue::Text(&name));
+					break;
 				}
 				outcome::UNIT => {
-					let r#type = Player::hut_unit_type(cx.gs, p, at as i32, up as i32);
+					let r#type = Player::hut_unit_type(cx.gs, p, x, y);
 					if r#type == cx.gs.scenario.unit_type_count {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
 					let made = Player::spawn_unit(
 						cx,
 						p,
 						r#type,
-						at as i32,
-						up as i32,
+						x,
+						y,
 						NONE as i32,
 						NONE as i32,
 						0,
@@ -486,7 +457,7 @@ impl Player {
 						NONE as i32,
 					);
 					let Some(made) = made else {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					};
 					cx.gs.units[made].experience = 0;
@@ -494,35 +465,22 @@ impl Player {
 					let id = id_of(cx.gs);
 					let tribe = hut_tribe(cx.gs, p);
 					let name = type_name(cx.gs, r#type);
-					message(
-						cx,
-						id,
-						tribe,
-						outcome::UNIT,
-						HutValue::Text(&name),
-						&mut *done,
-					);
+					message(cx, id, tribe, outcome::UNIT, HutValue::Text(&name));
+					break;
 				}
 				outcome::TECH => {
 					let era_now = player(cx.gs, p as u32).era;
 					if era_now > 0 {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
-					let mut best = -1;
-					let mut researching = -1;
+					let mut best = None;
+					let mut researching = None;
 					let mut best_score = i32::MAX;
-					let count = cx.gs.scenario.tech_count;
-					let mut t = 0;
-					while t < cx.gs.scenario.tech_count {
-						let tech = t;
-						t += 1;
-						if tech == -1 || tech == count {
-							continue;
-						}
+					for tech in 0..cx.gs.scenario.tech_count {
 						let known = cx.gs.game.per_tech_1.as_ref().expect("the game's techs")
 							[tech as usize] as u32;
-						if known & bit(id_of(cx.gs)) != 0 || tech >= count {
+						if known & bit(id_of(cx.gs)) != 0 {
 							continue;
 						}
 						let record = scenario::tech(cx.gs, tech);
@@ -530,46 +488,30 @@ impl Player {
 						if era > player(cx.gs, p as u32).era || era == -1 {
 							continue;
 						}
-						let mut ready = true;
-						let mut k = 0;
-						while k < 4 && ready {
-							ready = Player::has_tech(cx.gs, p, prerequisites[k]);
-							k += 1;
-						}
+						let ready = prerequisites
+							.iter()
+							.all(|&prerequisite| Player::has_tech(cx.gs, p, prerequisite));
 						if !ready || era > MOST_TECH_ERA {
 							continue;
 						}
-						is_multiplayer(cx.gs);
 						if player(cx.gs, p as u32).research == tech {
-							researching = tech;
+							researching = Some(tech);
 							continue;
 						}
-						if tech >= 0 && tech < count {
-							let mut deepest = LEAST_DEPTH;
-							for prerequisite in prerequisites {
-								let d = Player::tech_chain_depth(cx.gs, p, prerequisite, 1);
-								if d > deepest {
-									deepest = d;
-								}
-							}
-							if deepest > MOST_DEPTH {
-								continue;
-							}
+						if chain_depth(cx.gs, prerequisites, 1) > MOST_DEPTH {
+							continue;
 						}
 						let chance = draw(cx.gs, TECH_DRAW);
 						let score = Player::tech_value(cx.gs, p, tech, false, false) + chance;
 						if score < best_score {
-							best = tech;
+							best = Some(tech);
 							best_score = score;
 						}
 					}
-					if best == -1 {
-						best = researching;
-					}
-					if best == -1 {
-						again(cx.gs, &mut kind);
+					let Some(best) = best.or(researching) else {
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
-					}
+					};
 					sound(cx, p, SOUND_HUT);
 					let tribe = hut_tribe(cx.gs, p);
 					let id = id_of(cx.gs);
@@ -578,8 +520,8 @@ impl Player {
 						cx.gs,
 						cx.es,
 						id,
-						at as i32,
-						up as i32,
+						x,
+						y,
 						tribe,
 						outcome::TECH,
 						HutValue::Text(&name),
@@ -590,7 +532,7 @@ impl Player {
 					} else {
 						Player::unlock_technology(cx, p, best, 0, 1, 1);
 					}
-					*done = 1;
+					break;
 				}
 				outcome::BARBARIANS => {
 					let q = player(cx.gs, p as u32);
@@ -602,7 +544,7 @@ impl Player {
 						|| u.is_some_and(|u| {
 							Unit::has_ability(cx.gs, u, UnitType::ALL_TERRAIN_AS_ROADS as i32)
 						}) {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
 					let tribe = hut_tribe(cx.gs, p);
@@ -647,20 +589,14 @@ impl Player {
 						cx.ui.redraw_explored_tile(cx.gs, cx.es, nx, ny);
 					}
 					if spawned == 0 {
-						again(cx.gs, &mut kind);
+						kind = Player::hut_kind(cx.gs, p);
 						continue;
 					}
 					sound(cx, p, SOUND_HUT);
 					let id = id_of(cx.gs);
 					let name = type_name(cx.gs, r#type);
-					message(
-						cx,
-						id,
-						tribe,
-						outcome::BARBARIANS,
-						HutValue::Text(&name),
-						&mut *done,
-					);
+					message(cx, id, tribe, outcome::BARBARIANS, HutValue::Text(&name));
+					break;
 				}
 				_ => {}
 			}
@@ -679,13 +615,12 @@ impl Player {
 		if on_screen(cx, x, y) && screen_explored(cx, x, y) {
 			cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
 		}
-		let mut done = 0;
 		let kind = if u.is_some() {
 			Player::hut_kind(cx.gs, p)
 		} else {
 			outcome::CITY
 		};
-		Player::hut_outcome(cx, p, x, y, kind, &mut done, u);
+		Player::hut_outcome(cx, p, x, y, kind, u);
 		if player(cx.gs, p as u32).id == cx.ui.screen_player() {
 			map_music_next_track(cx);
 		}
@@ -789,19 +724,17 @@ impl Player {
 		let (race, era) = (player(gs, p as u32).race, player(gs, p as u32).era);
 		for _ in 0..count {
 			let r#type = scenario::unit_type(gs, t);
-			let mut fits = !r#type.has_ability(0)
+			let tech = r#type.required_tech;
+			let fits = !r#type.has_ability(0)
 				&& r#type.available_to & 1 != 0
 				&& r#type.available_to & (1u32 << (race as u32 & 31)) != 0
-				&& r#type.unit_class == cls;
-			if fits {
-				let tech = r#type.required_tech;
-				fits = era
+				&& r#type.unit_class == cls
+				&& era
 					== if tech == -1 {
 						0
 					} else {
 						scenario::tech(gs, tech).era
 					};
-			}
 			if fits {
 				let (mut players, mut have) = (0, 0);
 				for k in 1..Player::COUNT {
@@ -831,19 +764,11 @@ impl Player {
 
 	/// `depth` plus the longest chain of prerequisites under a tech: `depth`
 	/// itself for a tech outside the scenario's, such as none (-1).
-	pub fn tech_chain_depth(gs: &mut GameState, player_: i32, tech: i32, depth: i32) -> i32 {
+	pub fn tech_chain_depth(gs: &GameState, tech: i32, depth: i32) -> i32 {
 		if tech < 0 || tech >= gs.scenario.tech_count {
 			return depth;
 		}
-		let mut deepest = -9999;
-		let prerequisites = scenario::tech(gs, tech).prerequisites;
-		for prerequisite in prerequisites {
-			let d = Player::tech_chain_depth(gs, player_, prerequisite, depth + 1);
-			if d > deepest {
-				deepest = d;
-			}
-		}
-		deepest
+		chain_depth(gs, scenario::tech(gs, tech).prerequisites, depth + 1)
 	}
 }
 
@@ -1065,8 +990,8 @@ impl Unit {
 			{
 				cx.ui.show_tile(cx.gs, cx.es, x, y);
 				cx.gs.units[u].unknown_1dc = 1;
-				let facing = direction(cx.gs, x - ux, y - uy) as u32;
-				Unit::play_attack_animation(cx, u, facing as i32);
+				let facing = direction(cx.gs, x - ux, y - uy);
+				Unit::play_attack_animation(cx, u, facing);
 				cx.gs.units[u].unknown_1dc = 0;
 			}
 		}
@@ -1097,10 +1022,9 @@ impl Unit {
 	}
 
 	/// The units of `player` on (x, y) its battle's win captures or destroys;
-	/// whether none were. The walk's next slot is a local.
-	pub fn capture_units(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, player_: i32) -> u8 {
+	/// whether none were.
+	pub fn capture_units(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, player_: i32) -> bool {
 		let u = unit;
-		let mut next = 0;
 		// The player of a race, the whole of eax but in a flag's return,
 		// which takes its low byte.
 		let race_player = |gs: &GameState, race: i32| scenario::civilization(gs, race).player(gs);
@@ -1170,11 +1094,11 @@ impl Unit {
 					cx.es.unit_type_arts[info].has(KIND_CAPTURED) as u8 != 0
 				})
 		};
-		let mut nothing_captured = 1u8;
+		let mut nothing_captured = true;
 		let mut dying: Option<UnitRef> = None;
 		// The flags of a flag game the units of `player` carry go home.
 		if cx.gs.game.flags & FLAG_GAMES != 0 {
-			walk_each(cx, &mut next, x, y, &mut |cx, id| {
+			walk_each(cx, x, y, &mut |cx, id| {
 				let Some(v) = find_unit(cx.gs, id) else {
 					return;
 				};
@@ -1215,9 +1139,10 @@ impl Unit {
 		}
 		let mut several_captured = false;
 		let mut several_destroyed = false;
-		let mut captured = -1;
-		let mut destroyed = -1;
-		walk_each(cx, &mut next, x, y, &mut |cx, id| {
+		// The type of the first unit captured and of the first destroyed.
+		let mut captured = None;
+		let mut destroyed = None;
+		walk_each(cx, x, y, &mut |cx, id| {
 			let Some(v) = find_unit(cx.gs, id) else {
 				return;
 			};
@@ -1231,8 +1156,8 @@ impl Unit {
 				return;
 			}
 			let mut count_captured = |r#type: i32| {
-				if captured == -1 {
-					captured = r#type;
+				if captured.is_none() {
+					captured = Some(r#type);
 				} else {
 					several_captured = true;
 				}
@@ -1245,7 +1170,7 @@ impl Unit {
 				cx.gs.units[v].owner,
 			);
 			let mut capture = |cx: &mut Cx<'_>, art: bool, count_captured: &mut dyn FnMut(i32)| {
-				nothing_captured = 0;
+				nothing_captured = false;
 				count_captured(v_type);
 				if watched(cx, v, art) {
 					animate(cx, v, KIND_CAPTURED);
@@ -1305,16 +1230,14 @@ impl Unit {
 				}
 				let population_cost = scenario::unit_type(cx.gs, v_type).population_cost;
 				if population_cost > 0 {
-					nothing_captured = 0;
+					nothing_captured = false;
 					if watched(cx, v, false) {
 						animate(cx, v, KIND_CAPTURED);
 					}
-					let mut k = 0;
-					while k < scenario::unit_type(cx.gs, v_type).population_cost {
+					for _ in 0..population_cost {
 						count_captured(v_type);
 						let captured_unit = cx.gs.scenario.rules.captured_unit;
 						spawn(cx, u_owner, captured_unit, v_race);
-						k += 1;
 					}
 					break 'outcome;
 				}
@@ -1341,9 +1264,9 @@ impl Unit {
 				let who = race_player(cx.gs, v_race);
 				at_capital(cx, who, v_type);
 			}
-			if destroyed == -1 {
+			if destroyed.is_none() {
 				if game_flags & FLAG_GAMES == 0 || !flag(cx.gs, v) {
-					destroyed = v_type;
+					destroyed = Some(v_type);
 				}
 			} else {
 				several_destroyed = true;
@@ -1351,7 +1274,7 @@ impl Unit {
 			let (vx, vy) = (cx.gs.units[v].x, cx.gs.units[v].y);
 			let class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
 			let shown = screen_sees(cx, vx, vy)
-				&& captured == -1
+				&& captured.is_none()
 				&& !type_or_army_has(cx.gs, v, UnitType::NUCLEAR)
 				&& !type_or_army_has(cx.gs, v, UnitType::TACTICAL_MISSILE)
 				&& Game::preferences_for(cx.gs, class) & WATCH_CAPTURES != 0;
@@ -1396,7 +1319,7 @@ impl Unit {
 					facing,
 					0,
 				);
-				nothing_captured = 0;
+				nothing_captured = false;
 			} else if is_multiplayer_host(cx.gs) {
 				if let Some(city) = city_at(cx.gs, x, y)
 					&& let Some(listed) = cx.gs.city_list.object(cx.gs.cities[city].id)
@@ -1410,7 +1333,7 @@ impl Unit {
 				let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 				let facing = direction(cx.gs, x - ux, y - uy) as u32;
 				cx.ui.send_capture(cx.gs, cx.es, u, facing as i32);
-				nothing_captured = 0;
+				nothing_captured = false;
 			}
 		}
 		// The messages: the screen player's units captured or destroyed, or
@@ -1425,7 +1348,7 @@ impl Unit {
 		};
 		let screen = cx.ui.screen_player();
 		if player_ == screen {
-			if captured != -1 {
+			if let Some(captured) = captured {
 				if several_captured {
 					let hidden = !screen_sees(cx, x, y);
 					message(cx, STR_UNITS_CAPTURED, hidden);
@@ -1434,7 +1357,7 @@ impl Unit {
 					let hidden = !screen_sees(cx, x, y);
 					message(cx, STR_UNIT_CAPTURED, hidden);
 				}
-			} else if destroyed != -1 {
+			} else if let Some(destroyed) = destroyed {
 				if several_destroyed {
 					let hidden = !screen_sees(cx, x, y);
 					message(cx, STR_UNITS_DESTROYED, hidden);
@@ -1444,7 +1367,9 @@ impl Unit {
 					message(cx, STR_UNIT_DESTROYED, hidden);
 				}
 			}
-		} else if u_owner == screen && captured != -1 {
+		} else if u_owner == screen
+			&& let Some(captured) = captured
+		{
 			if several_captured {
 				message(cx, STR_THEIR_UNITS_CAPTURED, false);
 			} else {
@@ -1457,23 +1382,18 @@ impl Unit {
 }
 
 /// The walk of the units on (x, y), each id as the walk reaches it: the
-/// next slot is the caller's local, which each call of `each` may move on
-/// through its own changes to the tile's units.
-fn walk_each(
-	cx: &mut Cx<'_>,
-	next: &mut i32,
-	x: i32,
-	y: i32,
-	each: &mut dyn FnMut(&mut Cx<'_>, i32),
-) {
+/// walk's next slot moves on with each call of `each`'s own changes to the
+/// tile's units.
+fn walk_each(cx: &mut Cx<'_>, x: i32, y: i32, each: &mut dyn FnMut(&mut Cx<'_>, i32)) {
 	if !cx.gs.scenario.map.in_bounds(x, y) {
 		return;
 	}
+	let mut next = 0;
 	let tile = tile_at(cx.gs, x, y);
-	let mut id = Stack { next: &mut *next }.first(cx.gs, tile);
+	let mut id = Stack { next: &mut next }.first(cx.gs, tile);
 	while id != -1 {
 		each(cx, id);
-		id = Stack { next: &mut *next }.after(cx.gs);
+		id = Stack { next: &mut next }.after(cx.gs);
 	}
 }
 
@@ -1546,7 +1466,7 @@ mod tests {
 		let mut depths = Vec::new();
 		for t in -1..=6 {
 			for d in [0, 1, 5] {
-				depths.push(Player::tech_chain_depth(&mut gs, 1, t, d));
+				depths.push(Player::tech_chain_depth(&gs, t, d));
 			}
 		}
 		assert_eq!(

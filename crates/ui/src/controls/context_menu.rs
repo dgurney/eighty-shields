@@ -11,12 +11,6 @@ use crate::engine::form::{Form, ModalPoll, SurfaceAt, Window};
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::state::UiCx;
 
-/// The text's first `ch` at or after `from`, where the original's strchr
-/// finds it: before the string's end.
-fn find_char(text: &[u8], ch: u8) -> Option<usize> {
-	text.iter().position(|&b| b == ch)
-}
-
 /// A font's line height: its baseline height and extra height, or its
 /// line height where it has no extra.
 pub(crate) fn line_height(font: &DrawingFont) -> i32 {
@@ -69,13 +63,13 @@ impl ContextMenu {
 			return ContextMenu::SLOT_TAKEN;
 		}
 		// The text before '|' copied, then what follows it.
-		let bar = find_char(text, b'|');
+		let bar = text.iter().position(|&b| b == b'|');
 		let source = &text[..bar.unwrap_or(text.len())];
 		let mut output = Vec::with_capacity(source.len());
 		item.key = None;
 		// The '&' of the mnemonic taken out ("&&" stands for '&'; "& " is
 		// kept as it is).
-		let amp = find_char(source, b'&');
+		let amp = source.iter().position(|&b| b == b'&');
 		let after_amp = amp
 			.and_then(|amp| source.get(amp + 1).copied())
 			.unwrap_or(0);
@@ -99,14 +93,16 @@ impl ContextMenu {
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		menu.rows += 1;
 		menu.count += 1;
-		let mut result = ContextMenu::OK;
-		if checked {
-			result = ContextMenu::check(cx, id, item_id);
-		}
+		let result = if checked {
+			ContextMenu::check(cx, id, item_id)
+		} else {
+			ContextMenu::OK
+		};
 		if result == ContextMenu::OK && icon.is_some() {
-			result = ContextMenu::set_state(cx, id, item_id, icon);
+			ContextMenu::set_state(cx, id, item_id, icon)
+		} else {
+			result
 		}
-		result
 	}
 
 	/// A separator of `id` added: ContextMenu's error. The count stays one
@@ -141,8 +137,13 @@ impl ContextMenu {
 	/// right edge there for `FROM_RIGHT`) and kept on the screen, then run
 	/// modally with `poll` (holding the input where it has no parent), then
 	/// closed: its chosen item, or -1.
-	pub fn run_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, poll: Option<ModalPoll>) -> i32 {
-		let (mut x, mut y) = (x, y);
+	pub fn run_at(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		mut x: i32,
+		mut y: i32,
+		poll: Option<ModalPoll>,
+	) -> i32 {
 		cx.ui.windows.part_mut::<ContextMenu>(id).poll = poll;
 		if cx.ui.windows.part::<ContextMenu>(id).dirty != 0 {
 			let margin = cx.ui.menu_margin;
@@ -153,12 +154,7 @@ impl ContextMenu {
 				.ui
 				.font_14
 				.expect("the menus' font, which making a menu sets");
-			let font_line = line_height(&cx.es.fonts[font]);
-			let row = if font_line > menu.row_height {
-				font_line
-			} else {
-				menu.row_height
-			};
+			let row = line_height(&cx.es.fonts[font]).max(menu.row_height);
 			let height = menu.rows * row + 2 * border;
 			if width != form_width(cx, id) || height != form_height(cx, id) {
 				if width > 1 && width & 1 != 0 {
@@ -191,19 +187,11 @@ impl ContextMenu {
 			if too_high(cx, y) {
 				y -= form_height(cx, id);
 			}
-			if x < 0 {
-				x = 0;
-			}
-			if y < 0 {
-				y = 0;
-			}
+			x = x.max(0);
+			y = y.max(0);
 		} else {
-			if x < 0 {
-				x = 0;
-			}
-			if y < 0 {
-				y = 0;
-			}
+			x = x.max(0);
+			y = y.max(0);
 			if too_wide(cx, x) {
 				let screen = screen_width(cx);
 				x = screen - form_width(cx, id);
@@ -233,13 +221,6 @@ impl ContextMenu {
 			}
 		}
 		window_close(cx, id);
-		let menu = cx.ui.windows.part::<ContextMenu>(id);
-		if menu.chosen != -1
-			&& let Some(owner) = menu.owner
-		{
-			// A menu bar's menu tells it of its choice; no menu has one.
-			match owner {}
-		}
-		menu.chosen
+		cx.ui.windows.part::<ContextMenu>(id).chosen
 	}
 }

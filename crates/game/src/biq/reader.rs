@@ -40,17 +40,6 @@ impl<'f> RecordReader<'f> {
 		self.left
 	}
 
-	/// What is left, as a reader of a part of the record that shares the
-	/// count (a unit type's lists) leaves it.
-	pub fn set_left(&mut self, left: u32) {
-		self.left = left;
-	}
-
-	/// The file, for a reader of a part of the record that shares the count.
-	pub fn file(&mut self) -> &mut CrtFile {
-		self.f
-	}
-
 	/// The record's length, read over what is left; a file that ends first
 	/// leaves it as it was.
 	pub fn read_length(&mut self) {
@@ -126,8 +115,8 @@ impl<'f> RecordReader<'f> {
 		let mut bytes = vec![0; size as usize];
 		let n = fread(&mut bytes, 1, size, self.f);
 		let item = T::LAYOUT.size as usize;
-		for (k, chunk) in bytes[..n as usize].chunks(item).enumerate() {
-			items[k].load_bytes(0, chunk.len() as u32, chunk);
+		for (value, chunk) in items.iter_mut().zip(bytes[..n as usize].chunks(item)) {
+			value.load_bytes(0, chunk.len() as u32, chunk);
 		}
 		self.left -= n;
 	}
@@ -149,9 +138,24 @@ impl<'f> RecordReader<'f> {
 	}
 
 	/// The seek past what is left: fseek's result.
-	pub fn finish(&mut self) -> u32 {
-		fseek(self.f, self.left as i32, Self::SEEK_CUR) as u32
+	pub fn finish(&mut self) -> i32 {
+		fseek(self.f, self.left as i32, Self::SEEK_CUR)
 	}
+}
+
+/// A dword read with `fread(&x, 4, 1, file)` into a local of 0: a file that
+/// ends inside it leaves the bytes it lacks 0.
+pub fn read_dword(file: &mut CrtFile) -> u32 {
+	let mut bytes = [0u8; 4];
+	fread(&mut bytes, 4, 1, file);
+	u32::from_le_bytes(bytes)
+}
+
+/// A section's tag and count, each a dword read into a local of 0. Returns
+/// the count.
+pub fn read_header(file: &mut CrtFile) -> u32 {
+	read_dword(file);
+	read_dword(file)
 }
 
 /// The bytes of `count` items, as the original's `count * size` (wrapping

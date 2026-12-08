@@ -18,7 +18,7 @@ fn government_of(gs: &GameState, owner: i32) -> &Government {
 }
 
 /// The fields of an improvement's record that `beats` weighs.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Weighed {
 	flags: u32,
 	production: i32,
@@ -36,22 +36,16 @@ fn weighed(gs: &GameState, b: i32) -> Weighed {
 	}
 }
 
-/// Whether an improvement beats the best by production (0 for an obsolete
-/// one), then the lower maintenance, then the lower pollution.
-fn beats(
-	production: i32,
-	r: Weighed,
-	best_production: i32,
-	best_maintenance: i32,
-	best_pollution: i32,
-) -> bool {
-	if production != best_production {
-		return production > best_production;
+/// Whether an improvement beats the best by production (`production`, 0 for
+/// an obsolete one), then the lower maintenance, then the lower pollution.
+fn beats(production: i32, r: Weighed, best: Weighed) -> bool {
+	if production != best.production {
+		return production > best.production;
 	}
-	if r.maintenance != best_maintenance {
-		return r.maintenance < best_maintenance;
+	if r.maintenance != best.maintenance {
+		return r.maintenance < best.maintenance;
 	}
-	r.pollution < best_pollution
+	r.pollution < best.pollution
 }
 
 impl City {
@@ -66,10 +60,6 @@ impl City {
 	/// that pays to rush, by the reason (city_hurry's argument) that it pays
 	/// for.
 	pub fn ai_manage(cx: &mut Cx<'_>, city: CityRef) {
-		let mut walk_storage: i32 = 0;
-		let mut dy: i32 = 0;
-		let mut dx: i32 = 0;
-		let mut order = CityOrder::default();
 		let (cx_, cy_) = {
 			let c = &cx.gs.cities[city];
 			(i32::from(c.x), i32::from(c.y))
@@ -86,10 +76,6 @@ impl City {
 		let wanted = |gs: &mut GameState| City::defenders_wanted(gs, city);
 		let turns =
 			|gs: &mut GameState, order: &mut CityOrder| City::order_turns(gs, city, order, true);
-		let read_order = |gs: &GameState, order: &mut CityOrder| {
-			order.r#type = gs.cities[city].order.r#type;
-			order.id = gs.cities[city].order.id;
-		};
 		// Whether the government's hurrying by population (1) is held back by
 		// the unhappiness that rushing left: `per` (or `with` where it has
 		// entertainers) times the turns of unhappiness a citizen rushed leaves.
@@ -100,16 +86,17 @@ impl City {
 			let turns_left = gs.cities[city].rush_unhappy_turns;
 			let penalty = gs.scenario.rules.hurry_turn_penalty;
 			let entertainer = City::best_specialist(gs, city, 0);
-			let has = City::specialists_of(gs, city, entertainer) as u32 != 0;
+			let has = City::specialists_of(gs, city, entertainer) != 0;
 			turns_left >= (if has { with } else { per }) * penalty
 		};
 		// The units on its tile of a strategy, each told by its slot 0x44 that
 		// it may upgrade.
-		let upgrade = |cx: &mut Cx<'_>, walk_storage: &mut i32, s: i32| {
+		let upgrade = |cx: &mut Cx<'_>, s: i32| {
 			if !cx.gs.scenario.map.in_bounds(cx_, cy_) {
 				return;
 			}
-			let mut walk = Stack { next: walk_storage };
+			let mut next = 0;
+			let mut walk = Stack { next: &mut next };
 			let tile = cx.gs.scenario.map.tile_at(cx.gs, cx_, cy_);
 			let mut id = walk.first(cx.gs, tile);
 			while id != -1 {
@@ -123,45 +110,34 @@ impl City {
 			}
 		};
 
-		let mut threat = false;
-		{
-			let gs = &mut *cx.gs;
-			let tiles = if at(gs, 3, 1, -1, -1) != 0 { 49 } else { 81 };
-			for k in 1..tiles {
-				neighbor_offset(k, &mut dx, &mut dy);
-				let map = &gs.scenario.map;
-				let x = map.wrap_x(cx_ + dx);
-				let y = map.wrap_y(cy_ + dy);
-				if x < 0 || x >= map.width || y < 0 || y >= map.height {
-					continue;
-				}
-				if gs.tiles[map.tile_at(gs, x, y)].get_landmass() != land {
-					continue;
-				}
-				let holder = combat_occupier_at(gs, x, y, own, true);
-				if holder == -1 {
-					continue;
-				}
-				let hostile = if gs.game.flags & 0x400 != 0 {
-					holder != own
-				} else {
-					player(gs, own as u32).at_war[holder as usize] != 0
-				};
-				if hostile && holder != 0 {
-					threat = true;
-				}
+		let gs = &mut *cx.gs;
+		let tiles = if at(gs, 3, 1, -1, -1) != 0 { 49 } else { 81 };
+		let threat = (1..tiles).any(|k| {
+			let (mut dx, mut dy) = (0, 0);
+			neighbor_offset(k, &mut dx, &mut dy);
+			let map = &gs.scenario.map;
+			let x = map.wrap_x(cx_ + dx);
+			let y = map.wrap_y(cy_ + dy);
+			if !map.in_bounds(x, y) || gs.tiles[map.tile_at(gs, x, y)].get_landmass() != land {
+				return false;
 			}
-		}
-		upgrade(cx, &mut walk_storage, 19);
+			let holder = combat_occupier_at(gs, x, y, own, true);
+			if holder == -1 {
+				return false;
+			}
+			let hostile = if gs.game.flags & 0x400 != 0 {
+				holder != own
+			} else {
+				player(gs, own as u32).at_war[holder as usize] != 0
+			};
+			hostile && holder != 0
+		});
+		upgrade(cx, 19);
 		if threat {
-			while at(cx.gs, 3, 1, -1, -1) < wanted(cx.gs) {
-				if !City::can_draft(cx.gs, city, None) {
-					break;
-				}
-				if !City::draft(cx, city) {
-					break;
-				}
-			}
+			while at(cx.gs, 3, 1, -1, -1) < wanted(cx.gs)
+				&& City::can_draft(cx.gs, city, None)
+				&& City::draft(cx, city)
+			{}
 			let mut best = City::best_defender(cx.gs, city, 0, 1);
 			if best != -1 {
 				let defenders = if strategy(cx.gs, best, 1) {
@@ -172,12 +148,11 @@ impl City {
 				let mut build = defenders < wanted(cx.gs);
 				if !build {
 					let cities = landmass_entry(
-						&player(cx.gs, own as u32).cities_on_landmass,
+						player(cx.gs, own as u32).cities_on_landmass.as_deref(),
 						i32::from(land),
 						0,
 					);
-					let attackers =
-						Player::strategy_units_on(cx.gs, own, 0, i32::from(land)) as u32 as i32;
+					let attackers = Player::strategy_units_on(cx.gs, own, 0, i32::from(land));
 					if attackers < cities * 2 + 1 {
 						best = City::best_attacker(cx.gs, city);
 						build = true;
@@ -192,30 +167,22 @@ impl City {
 						City::set_production(cx, city, City::UNIT, best, 0);
 					}
 				}
-				let mut rush = true;
-				if defenders >= wanted(cx.gs) {
-					if cx.gs.cities[city].shields <= 0 {
-						rush = false;
-					} else if unrest(cx.gs, 2, 8) {
-						rush = false;
-					}
-				}
+				let rush = defenders < wanted(cx.gs)
+					|| (cx.gs.cities[city].shields > 0 && !unrest(cx.gs, 2, 8));
 				if rush {
-					read_order(cx.gs, &mut order);
+					let mut order = cx.gs.cities[city].order;
 					if turns(cx.gs, &mut order) > 1 {
 						City::hurry(cx, city, 1);
 					}
 				}
 			}
-			upgrade(cx, &mut walk_storage, 1);
-			upgrade(cx, &mut walk_storage, 0);
+			upgrade(cx, 1);
+			upgrade(cx, 0);
 		}
 
-		read_order(cx.gs, &mut order);
+		let mut order = cx.gs.cities[city].order;
 		if order.r#type == City::UNIT {
-			let mut ask_count: i32 = 0;
-			let mut ask_a: u8 = 0;
-			let mut ask_b: u8 = 0;
+			let (mut ask_count, mut ask_a, mut ask_b) = (0, 0, 0);
 			if City::flag_needs(cx.gs, city, &mut ask_count, &mut ask_a, &mut ask_b) != 0
 				&& turns(cx.gs, &mut order) > 1
 				&& City::counts_unit(cx.gs, city, None, order.id) != 0
@@ -243,7 +210,7 @@ impl City {
 		if unrest(cx.gs, 1, 4) {
 			return;
 		}
-		read_order(cx.gs, &mut order);
+		let mut order = cx.gs.cities[city].order;
 		let id = order.id;
 		let r#type = order.r#type;
 		if r#type == City::IMPROVEMENT {
@@ -329,23 +296,16 @@ impl City {
 			if sea != cx.gs.scenario.map.largest_sea {
 				return;
 			}
-			if cx.gs.unit_list.last >= 0 {
-				let mut ships = 0;
-				for i in 0..=cx.gs.unit_list.last {
-					let Some(u) = find_unit(cx.gs, i) else {
-						continue;
-					};
-					if cx.gs.units[u].owner != own || !strategy(cx.gs, cx.gs.units[u].r#type, 10) {
-						continue;
-					}
-					let there = cx.gs.scenario.map.largest_sea;
-					if Unit::adjacent_sea(cx.gs, u) == there {
-						ships += 1;
-					}
-				}
-				if ships != 0 {
-					return;
-				}
+			let gs = &mut *cx.gs;
+			let transports = (0..=gs.unit_list.last).any(|i| {
+				find_unit(gs, i).is_some_and(|u| {
+					gs.units[u].owner == own
+						&& strategy(gs, gs.units[u].r#type, 10)
+						&& Unit::adjacent_sea(gs, u) == gs.scenario.map.largest_sea
+				})
+			});
+			if transports {
+				return;
 			}
 			if turns(cx.gs, &mut order) > 2 {
 				City::hurry(cx, city, 7);
@@ -367,7 +327,7 @@ impl City {
 	/// and may lose that do no better sold.
 	pub fn sell_replaced(cx: &mut Cx<'_>, city: CityRef) {
 		let count = cx.gs.scenario.building_count;
-		let (mut production, mut maintenance, mut pollution) = (0, 0, 0);
+		let mut best = Weighed::default();
 		for b in 0..count {
 			let r = weighed(cx.gs, b);
 			if r.flags & 0x2000 == 0
@@ -381,12 +341,9 @@ impl City {
 			} else {
 				r.production
 			};
-			if !beats(p, r, production, maintenance, pollution) {
-				continue;
+			if beats(p, r, best) {
+				best = r;
 			}
-			production = r.production;
-			maintenance = r.maintenance;
-			pollution = r.pollution;
 		}
 		for b in 0..count {
 			let r = weighed(cx.gs, b);
@@ -398,7 +355,7 @@ impl City {
 			} else {
 				r.production
 			};
-			if !beats(p, r, production, maintenance, pollution) {
+			if !beats(p, r, best) {
 				City::sell_improvement(cx, city, b, 1);
 			}
 		}

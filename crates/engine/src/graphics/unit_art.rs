@@ -132,7 +132,7 @@ impl UnitTypeArt {
 				SoundDevice::mixer_remove(es, SoundDevicePlace::Wave, sound);
 			}
 			if let Some(sound) = es.unit_type_arts[art].sounds.items()[k as usize] {
-				SoundProxy::delete_sound(es, sound, 1);
+				SoundProxy::delete(es, sound);
 			}
 			k += 1;
 			es.unit_type_arts[art]
@@ -396,7 +396,7 @@ impl UnitTypeArt {
 				es.unit_type_arts[art].sounds.push_dword(Some(sound));
 				continue;
 			}
-			SoundProxy::delete_sound(es, sound, 1);
+			SoundProxy::delete(es, sound);
 			es.unit_type_arts[art].sounds.push_dword(None);
 		}
 		UnitTypeArt::finish(es, art);

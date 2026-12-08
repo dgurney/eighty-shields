@@ -20,7 +20,7 @@ use crate::biq::tests::{exploded, without_flavors};
 use crate::id_list::LandmassList;
 use crate::map::map::{
 	direction_of_offset, minimap_place, minimap_tile, neighbor_direction, neighbor_index_of_offset,
-	neighbor_offset,
+	neighbor_offset_of,
 };
 use crate::map::map_queries::{direction, river_defence_bonus};
 use crate::map::{Map, Tile, WorldCharacteristics};
@@ -65,8 +65,7 @@ fn dump_to(name: &str, text: &str) {
 fn coordinate_helpers_match_the_cpp_build() {
 	let mut s = String::new();
 	for n in -3..500 {
-		let (mut dx, mut dy) = (0x7777, 0x7777);
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset_of(n);
 		put(
 			&mut s,
 			format_args!("o{n} {dx} {dy} {}\n", neighbor_direction(n)),
@@ -296,12 +295,11 @@ pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
 	m.civ_count = c.civ_count;
 	m.civ_distance = c.civ_distance;
 	m.tile_count = ((c.width / 2) * c.height) as u16;
-	let mut tiles = vec![gs.dummy_tile; usize::from(m.tile_count)];
-	if c.base_tiles {
-		Map::base_make_tiles(gs, &mut tiles);
+	let tiles = if c.base_tiles {
+		Map::base_make_tiles(gs)
 	} else {
-		Map::make_tiles(gs, &mut tiles);
-	}
+		Map::make_tiles(gs)
+	};
 	let goods = gs.scenario.resource_count;
 	let m = &mut gs.scenario.map;
 	m.tiles = Some(tiles);
@@ -356,9 +354,9 @@ pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
 		let t = cx.gs.scenario.map.tile_unchecked(i);
 		Tile::clear_flags(cx, t, Tile::FEATURES as i32, 1 << 22, -1, -1);
 	}
-	Map::place_resources(cx, 1);
-	Map::place_huts(cx, 1);
-	Map::add_bonus_grassland(cx, 1);
+	Map::place_resources(cx);
+	Map::place_huts(cx);
+	Map::add_bonus_grassland(cx);
 	Map::mark_chokepoints(cx);
 }
 

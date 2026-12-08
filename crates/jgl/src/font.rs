@@ -214,10 +214,7 @@ impl Font {
 			h.line_height = 0;
 			h.ascent = 0;
 			h.descent = 0;
-			if f.font != 0 {
-				civ3_render2d::text::destroy(f.font);
-				f.font = 0;
-			}
+			f.release_font();
 		}
 		// The original's LOGFONTA asks for TrueType faces only
 		// (OUT_TT_ONLY_PRECIS), of weight 700 for bold, and of the size as
@@ -255,16 +252,15 @@ impl Font {
 	/// Slot 0x0c (0x1003c5b0): its font deleted, where there is one. The
 	/// original also removes its font resource, where it made one, and
 	/// tells every window that the fonts changed; the platform keeps a font
-	/// file loaded for the session. The original returns whether it removed
-	/// a resource, which nothing reads: its callers are the destructor, load
+	/// file loaded for the session. Nothing reads the original's result,
+	/// whether it removed a resource: its callers are the destructor, load
 	/// and create here, which drop it, and the exe calls only slots 0x04,
 	/// 0x08 and 0x10 of a font.
-	pub fn release_font(&mut self) -> u32 {
+	pub fn release_font(&mut self) {
 		if self.font != 0 {
 			civ3_render2d::text::destroy(self.font);
 			self.font = 0;
 		}
-		0
 	}
 }
 

@@ -115,7 +115,8 @@ fn turns_for(gs: &GameState, u: UnitRef, length: i32) -> i32 {
 
 fn holding_place(gs: &mut GameState, u: UnitRef, places: bool) -> bool {
 	let (x, y) = (gs.units[u].x, gs.units[u].y);
-	if !tile_of(gs, x, y).has_city() && !(places && tile_of(gs, x, y).has_victory_location() != 0) {
+	if !(tile_of(gs, x, y).has_city() || (places && tile_of(gs, x, y).has_victory_location() != 0))
+	{
 		return false;
 	}
 	if scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & (1 << DEFENCE_STRATEGY) != 0 {
@@ -130,7 +131,7 @@ fn holding_place(gs: &mut GameState, u: UnitRef, places: bool) -> bool {
 }
 
 /// The trade net's path search for the unit from (x, y) to (tx, ty): its
-/// first step, the path's length into `length`.
+/// first step, and the path's length.
 fn search_from(
 	cx: &mut Cx<'_>,
 	u: UnitRef,
@@ -139,43 +140,46 @@ fn search_from(
 	tx: i32,
 	ty: i32,
 	flags: u32,
-	length: Option<&mut i32>,
-) -> i32 {
+) -> (i32, i32) {
 	let owner = cx.gs.units[u].owner;
-	TradeNet::set_unit_path(cx, x, y, tx, ty, Some(u), owner, flags, length)
+	let mut length = 0;
+	let step = TradeNet::set_unit_path(cx, x, y, tx, ty, Some(u), owner, flags, Some(&mut length));
+	(step, length)
 }
 /// The same from where the unit stands.
-fn search(cx: &mut Cx<'_>, u: UnitRef, tx: i32, ty: i32, flags: u32, length: &mut i32) -> i32 {
+fn search(cx: &mut Cx<'_>, u: UnitRef, tx: i32, ty: i32, flags: u32) -> (i32, i32) {
 	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-	search_from(cx, u, x, y, tx, ty, flags, Some(length))
+	search_from(cx, u, x, y, tx, ty, flags)
 }
-/// The same where the original passes no length.
+/// The first step from where the unit stands, where the original asks no
+/// length.
 fn path_to(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32, flags: u32) -> i32 {
-	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-	search_from(cx, u, ux, uy, x, y, flags, None)
+	let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
+	TradeNet::set_unit_path(cx, ux, uy, x, y, Some(u), owner, flags, None)
+}
+
+/// A search's best place, where it found one on the map.
+fn on_map(gs: &GameState, place: Option<(i32, i32)>) -> Option<(i32, i32)> {
+	place.filter(|&(x, y)| gs.scenario.map.in_bounds(x, y))
 }
 
 /// The tiles of the map in index order: (x, y) of index `i`.
 fn tile_xy(map: &Map, i: i32) -> (i32, i32) {
 	let half = map.width >> 1;
 	let (row, column) = ((i & 0xFFFF) / half, (i & 0xFFFF) % half);
-	(column * 2 + (row & 1) & 0xFFFF, row & 0xFFFF)
+	((column * 2 + (row & 1)) & 0xFFFF, row & 0xFFFF)
 }
 
 /// A landmass's entry of a player's arrays by landmass: none past them, of
 /// an edited save's tile or a port without a sea.
-fn by_landmass(array: &Option<Vec<i32>>, landmass: i32) -> i32 {
+fn by_landmass(array: Option<&[i32]>, landmass: i32) -> i32 {
 	array
-		.as_ref()
 		.and_then(|a| a.get(landmass as u32 as usize))
 		.copied()
 		.unwrap_or(0)
 }
-fn or_by_landmass(array: &mut Option<Vec<i32>>, landmass: i32, bits: i32) {
-	if let Some(entry) = array
-		.as_mut()
-		.and_then(|a| a.get_mut(landmass as u32 as usize))
-	{
+fn or_by_landmass(array: Option<&mut [i32]>, landmass: i32, bits: i32) {
+	if let Some(entry) = array.and_then(|a| a.get_mut(landmass as u32 as usize)) {
 		*entry |= bits;
 	}
 }
@@ -189,7 +193,6 @@ fn connected_city(t: &Tile, p: i32) -> i16 {
 }
 
 fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i32) {
-	let mut length = 0;
 	let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 	let landmass = landmass_of(cx.gs, ux, uy);
 	let owned =
@@ -204,11 +207,9 @@ fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i3
 		return step_on(cx, u, step);
 	}
 	for few_workers in [true, false] {
-		let (mut best, mut bx, mut by) = (MOST_POINTS, -1, -1);
-		let mut i = 0;
-		while i < i32::from(cx.gs.scenario.map.tile_count) {
+		let (mut best, mut target) = (MOST_POINTS, None);
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-			i += 1;
 			if landmass_of(cx.gs, x, y) != landmass {
 				continue;
 			}
@@ -226,25 +227,21 @@ fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i3
 			if !kind(tile_of(cx.gs, x, y)) {
 				continue;
 			}
-			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			if search_from(cx, u, ux, uy, x, y, CLEAR_FLAGS, Some(&mut length)) <= 0 {
+			let (step, length) = search(cx, u, x, y, CLEAR_FLAGS);
+			if step <= 0 {
 				continue;
 			}
-			let got = length + 1;
 			let units = count_units_at(cx.gs, x, y, 2, 0xc, -1, -1);
-			let score = ((units + 1) as u32).wrapping_mul(got as u32) as i32;
-			length = score;
+			let score = ((units + 1) as u32).wrapping_mul((length + 1) as u32) as i32;
 			if score >= best {
 				continue;
 			}
 			best = score;
-			bx = x;
-			by = y;
+			target = Some((x, y));
 		}
-		let map = &cx.gs.scenario.map;
-		if bx < 0 || bx >= map.width || by < 0 || by >= map.height {
+		let Some((bx, by)) = on_map(cx.gs, target) else {
 			continue;
-		}
+		};
 		cx.gs.units[u].goto_x = bx;
 		cx.gs.units[u].goto_y = by;
 		let step = path_to(cx, u, bx, by, TO_SITE_FLAGS);
@@ -261,7 +258,6 @@ impl Unit {
 	/// by way of the city or a watered tile where it has no path.
 	pub fn auto_irrigate(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut length = 0;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].get_landmass());
 		let city = find_city(cx.gs, cx.gs.units[u].ai_city);
@@ -280,32 +276,25 @@ impl Unit {
 		}
 		let (gx, gy) = (cx.gs.units[u].goto_x, cx.gs.units[u].goto_y);
 		if !cx.gs.scenario.map.in_bounds(gx, gy) {
-			let (mut best, mut bx, mut by) = (MOST_POINTS, -1, -1);
-			let mut i = 0;
-			while i < i32::from(cx.gs.scenario.map.tile_count) {
+			let (mut best, mut target) = (MOST_POINTS, None);
+			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-				i += 1;
 				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].get_landmass()) != landmass {
 					continue;
 				}
 				if !can_do_job(cx, u, IRRIGATION_JOB, x, y) {
 					continue;
 				}
-				if search_from(cx, u, cx_, cy_, x, y, SITE_FLAGS, Some(&mut length)) <= 0 {
+				let (step, length) = search_from(cx, u, cx_, cy_, x, y, SITE_FLAGS);
+				if step <= 0 || length >= best {
 					continue;
 				}
-				let got = length;
-				if got >= best {
-					continue;
-				}
-				best = got;
-				bx = x;
-				by = y;
+				best = length;
+				target = Some((x, y));
 			}
-			let map = &cx.gs.scenario.map;
-			if bx < 0 || bx >= map.width || by < 0 || by >= map.height {
+			let Some((bx, by)) = on_map(cx.gs, target) else {
 				return give_orders(cx, u, NO_ORDERS);
-			}
+			};
 			cx.gs.units[u].goto_x = bx;
 			cx.gs.units[u].goto_y = by;
 		}
@@ -314,13 +303,10 @@ impl Unit {
 		}
 		let mut step = i32::from(Unit::pop_next_move(cx, u) as i8);
 		if step == 0 {
-			let mut to_city = false;
-			if ux != cx_ || uy != cy_ {
-				let here = tile_of(cx.gs, ux, uy);
-				to_city = here.has_irrigation(0) != 0
-					|| (tile_of(cx.gs, ux, uy).has_city()
-						&& Map::near_fresh_water(cx.gs, ux, uy, true));
-			}
+			let here = tile_of(cx.gs, ux, uy);
+			let to_city = (ux != cx_ || uy != cy_)
+				&& (here.has_irrigation(0) != 0
+					|| (here.has_city() && Map::near_fresh_water(cx.gs, ux, uy, true)));
 			step = if to_city {
 				path_to(cx, u, cx_, cy_, TO_CITY_FLAGS)
 			} else {
@@ -339,7 +325,6 @@ impl Unit {
 	/// 0x0046306b).
 	pub fn auto_trade_routes(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut length = 0;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].get_landmass());
 		let (gx, gy) = (cx.gs.units[u].goto_x, cx.gs.units[u].goto_y);
@@ -374,12 +359,10 @@ impl Unit {
 		};
 		let no_worker_goes =
 			|gs: &mut GameState, x: i32, y: i32| Player::route_workers_to(gs, owner, x, y) == 0;
-		let resource_target = |cx: &mut Cx<'_>, length: &mut i32, unrouted: bool| -> i32 {
-			let (mut best, mut bx, mut by) = (MOST_POINTS, -1, -1);
-			let mut i = 0;
-			while i < i32::from(cx.gs.scenario.map.tile_count) {
+		let resource_target = |cx: &mut Cx<'_>, unrouted: bool| -> i32 {
+			let (mut best, mut target) = (MOST_POINTS, None);
+			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-				i += 1;
 				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].get_landmass()) != landmass {
 					continue;
 				}
@@ -399,33 +382,28 @@ impl Unit {
 				if unrouted && !no_worker_goes(cx.gs, x, y) {
 					continue;
 				}
-				if search_from(cx, u, cx_, cy_, x, y, ROUTE_FLAGS, Some(&mut *length)) <= 0 {
+				let (step, mut length) = search_from(cx, u, cx_, cy_, x, y, ROUTE_FLAGS);
+				if step <= 0 {
 					continue;
 				}
-				let mut got = *length;
 				if !City::has_resource(cx.gs, city, resource) {
-					got /= 2;
-					*length = got;
+					length /= 2;
 				}
-				if got >= best {
+				if length >= best {
 					continue;
 				}
-				best = got;
-				bx = x;
-				by = y;
+				best = length;
+				target = Some((x, y));
 			}
-			if !cx.gs.scenario.map.in_bounds(bx, by) {
-				return 0;
+			match on_map(cx.gs, target) {
+				Some((bx, by)) => go(cx, bx, by),
+				None => 0,
 			}
-			go(cx, bx, by)
 		};
-		let city_target = |cx: &mut Cx<'_>, length: &mut i32, unrouted: bool| -> i32 {
+		let city_target = |cx: &mut Cx<'_>, unrouted: bool| -> i32 {
 			let mut best = MOST_POINTS;
 			let mut found = None;
-			let mut id = 0;
-			while id <= cx.gs.city_list.last {
-				let at = id;
-				id += 1;
+			for at in 0..=cx.gs.city_list.last {
 				let Some(other) = find_city(cx.gs, at) else {
 					continue;
 				};
@@ -446,14 +424,11 @@ impl Unit {
 				if unrouted && !no_worker_goes(cx.gs, ox, oy) {
 					continue;
 				}
-				if search_from(cx, u, cx_, cy_, ox, oy, ROUTE_FLAGS, Some(&mut *length)) <= 0 {
+				let (step, length) = search_from(cx, u, cx_, cy_, ox, oy, ROUTE_FLAGS);
+				if step <= 0 || length >= best {
 					continue;
 				}
-				let got = *length;
-				if got >= best {
-					continue;
-				}
-				best = got;
+				best = length;
 				found = Some(other);
 			}
 			let Some(found) = found else {
@@ -472,16 +447,16 @@ impl Unit {
 			step = path_to(cx, u, gx, gy, if home { HOME_FLAGS } else { ABROAD_FLAGS });
 		}
 		if step == 0 {
-			step = resource_target(cx, &mut length, true);
+			step = resource_target(cx, true);
 		}
 		if step == 0 {
-			step = city_target(cx, &mut length, true);
+			step = city_target(cx, true);
 		}
 		if step == 0 {
-			step = resource_target(cx, &mut length, false);
+			step = resource_target(cx, false);
 		}
 		if step == 0 {
-			step = city_target(cx, &mut length, false);
+			step = city_target(cx, false);
 		}
 		step_on(cx, u, step);
 	}
@@ -536,7 +511,7 @@ impl Unit {
 		let map = &cx.gs.scenario.map;
 		let x = map.wrap_x(i32::from(cx.gs.cities[city].x) + dx);
 		let y = map.wrap_y(i32::from(cx.gs.cities[city].y) + dy);
-		if x < 0 || x >= map.width || y < 0 || y >= map.height {
+		if !map.in_bounds(x, y) {
 			return give_orders(cx, u, NO_ORDERS);
 		}
 		if cx.gs.units[u].x == x && cx.gs.units[u].y == y {
@@ -562,11 +537,9 @@ impl Unit {
 	/// toward the nearest tile where it heals, near it and then anywhere.
 	pub fn go_heal(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut length = 0;
 		let mut dx = 0;
 		let mut dy = 0;
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		tile_of(cx.gs, ux, uy).get_landmass();
 		let heals = |gs: &GameState, x: i32, y: i32| Unit::can_heal_at(gs, u, x, y);
 		if heals(cx.gs, ux, uy) && tile_of(cx.gs, ux, uy).has_city() {
 			return give_orders(cx, u, Unit::FORTIFIED);
@@ -596,10 +569,7 @@ impl Unit {
 		{
 			let mut best = MOST_POINTS;
 			let mut found = None;
-			let mut id = 0;
-			while id <= cx.gs.city_list.last {
-				let at = id;
-				id += 1;
+			for at in 0..=cx.gs.city_list.last {
 				let Some(city) = find_city(cx.gs, at) else {
 					continue;
 				};
@@ -610,15 +580,15 @@ impl Unit {
 					i32::from(cx.gs.cities[city].x),
 					i32::from(cx.gs.cities[city].y),
 				);
-				if search(cx, u, x, y, HEAL_FLAGS, &mut length) <= 0 {
+				let (step, length) = search(cx, u, x, y, HEAL_FLAGS);
+				if step <= 0 {
 					continue;
 				}
 				let limit = if urgent { cx.gs.units[u].damage } else { 0 };
-				let got = length;
-				if turns_for(cx.gs, u, got) > limit || got >= best {
+				if turns_for(cx.gs, u, length) > limit || length >= best {
 					continue;
 				}
-				best = got;
+				best = length;
 				found = Some(city);
 			}
 			if let Some(found) = found {
@@ -636,25 +606,23 @@ impl Unit {
 		if heals(cx.gs, ux, uy) {
 			return give_orders(cx, u, Unit::FORTIFIED);
 		}
-		let go_best = |cx: &mut Cx<'_>, length: &mut i32, places: &[(i32, i32)]| -> i32 {
-			let (mut best, mut bx, mut by) = (MOST_POINTS, -1, -1);
+		let go_best = |cx: &mut Cx<'_>, places: &[(i32, i32)]| -> i32 {
+			let (mut best, mut target) = (MOST_POINTS, None);
 			for &(x, y) in places {
-				if !heals(cx.gs, x, y) || search(cx, u, x, y, HEAL_FLAGS, length) <= 0 {
+				if !heals(cx.gs, x, y) {
 					continue;
 				}
-				let got = *length;
-				if got >= best {
+				let (step, length) = search(cx, u, x, y, HEAL_FLAGS);
+				if step <= 0 || length >= best {
 					continue;
 				}
-				best = got;
-				bx = x;
-				by = y;
+				best = length;
+				target = Some((x, y));
 			}
-			let map = &cx.gs.scenario.map;
-			if bx < 0 || bx >= map.width || by < 0 || by >= map.height {
-				return 0;
+			match on_map(cx.gs, target) {
+				Some((bx, by)) => path_to(cx, u, bx, by, TO_NEAREST_FLAGS),
+				None => 0,
 			}
-			path_to(cx, u, bx, by, TO_NEAREST_FLAGS)
 		};
 		let mut near = Vec::new();
 		for k in 1..0x51 {
@@ -662,17 +630,17 @@ impl Unit {
 			let map = &cx.gs.scenario.map;
 			let x = wrap_coord(ux + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0) & 0xFFFF;
 			let y = wrap_coord(uy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0) & 0xFFFF;
-			if x < map.width && y < map.height {
+			if map.in_bounds(x, y) {
 				near.push((x, y));
 			}
 		}
-		let mut step = go_best(cx, &mut length, &near);
+		let mut step = go_best(cx, &near);
 		if step == 0 {
 			let map = &cx.gs.scenario.map;
 			let everywhere: Vec<(i32, i32)> = (0..i32::from(map.tile_count))
 				.map(|i| tile_xy(map, i))
 				.collect();
-			step = go_best(cx, &mut length, &everywhere);
+			step = go_best(cx, &everywhere);
 		}
 		step_on(cx, u, step);
 	}
@@ -682,7 +650,6 @@ impl Unit {
 	/// within a turn and then at any distance.
 	pub fn flee(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut length = 0;
 		let in_city = |gs: &GameState| {
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
 			tile_of(gs, x, y).has_city()
@@ -697,17 +664,9 @@ impl Unit {
 			return step_on(cx, u, step);
 		}
 		let owner = cx.gs.units[u].owner;
-		let go_city = |cx: &mut Cx<'_>,
-		               length: &mut i32,
-		               defended: bool,
-		               flags: u32,
-		               within_turn: bool|
-		 -> i32 {
-			let (mut best, mut bx, mut by) = (MOST_POINTS, -1, -1);
-			let mut id = 0;
-			while id <= cx.gs.city_list.last {
-				let at = id;
-				id += 1;
+		let go_city = |cx: &mut Cx<'_>, defended: bool, flags: u32, within_turn: bool| -> i32 {
+			let (mut best, mut target) = (MOST_POINTS, None);
+			for at in 0..=cx.gs.city_list.last {
 				let Some(city) = find_city(cx.gs, at) else {
 					continue;
 				};
@@ -724,45 +683,38 @@ impl Unit {
 				{
 					continue;
 				}
-				if search(cx, u, x, y, flags, length) <= 0 {
+				let (step, length) = search(cx, u, x, y, flags);
+				if step <= 0 {
 					continue;
 				}
-				let got = *length;
-				if within_turn && turns_for(cx.gs, u, got) > 1 {
+				if within_turn && turns_for(cx.gs, u, length) > 1 {
 					continue;
 				}
-				if got >= best {
+				if length >= best {
 					continue;
 				}
-				best = got;
-				bx = x;
-				by = y;
+				best = length;
+				target = Some((x, y));
 			}
-			let map = &cx.gs.scenario.map;
-			let off = if within_turn {
-				!map.in_bounds(bx, by)
-			} else {
-				bx < 0 || bx >= map.width || by < 0 || by >= map.height
-			};
-			if off {
-				return 0;
+			match on_map(cx.gs, target) {
+				Some((bx, by)) => path_to(cx, u, bx, by, flags | 0x100),
+				None => 0,
 			}
-			path_to(cx, u, bx, by, flags | 0x100)
 		};
-		let mut step = go_city(cx, &mut length, true, 0x201, true);
+		let mut step = go_city(cx, true, 0x201, true);
 		if step == 0 {
-			step = go_city(cx, &mut length, true, 0x801, false);
+			step = go_city(cx, true, 0x801, false);
 		}
 		if step == 0 {
-			step = go_city(cx, &mut length, true, 0x201, false);
+			step = go_city(cx, true, 0x201, false);
 		}
 		if step == 0 {
 			if in_city(cx.gs) {
 				return give_orders(cx, u, Unit::FORTIFIED);
 			}
-			step = go_city(cx, &mut length, false, 0x801, false);
+			step = go_city(cx, false, 0x801, false);
 			if step == 0 {
-				step = go_city(cx, &mut length, false, 0x201, false);
+				step = go_city(cx, false, 0x201, false);
 			}
 		}
 		step_on(cx, u, step);
@@ -774,7 +726,6 @@ impl Unit {
 	/// pillages once there.
 	pub fn raid(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut length = 0;
 		let mut dx = 0;
 		let mut dy = 0;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
@@ -810,7 +761,7 @@ impl Unit {
 			let map = &cx.gs.scenario.map;
 			let x = map.wrap_x(ux + dx) & 0xFFFF;
 			let y = map.wrap_y(uy + dy) & 0xFFFF;
-			if x >= map.width || y >= map.height {
+			if !map.in_bounds(x, y) {
 				continue;
 			}
 			if landmass_of(cx.gs, x, y) != landmass {
@@ -823,10 +774,8 @@ impl Unit {
 			if Fighter::eval_tile_vulnerability(cx, u, x, y) != 0x400 {
 				continue;
 			}
-			if search(cx, u, x, y, RAID_FLAGS, &mut length) <= 0 {
-				continue;
-			}
-			if turns_for(cx.gs, u, length) > 1 {
+			let (step, length) = search(cx, u, x, y, RAID_FLAGS);
+			if step <= 0 || turns_for(cx.gs, u, length) > 1 {
 				continue;
 			}
 			let step = path_to(cx, u, x, y, RAID_FLAGS | 0x100);
@@ -835,11 +784,9 @@ impl Unit {
 			}
 			break;
 		}
-		let (mut best, mut bx, mut by) = (MOST_POINTS, -1, -1);
-		let mut i = 0;
-		while i < i32::from(cx.gs.scenario.map.tile_count) {
+		let (mut best, mut target) = (MOST_POINTS, None);
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-			i += 1;
 			if landmass_of(cx.gs, x, y) != landmass {
 				continue;
 			}
@@ -870,30 +817,26 @@ impl Unit {
 			if occupier != -1 && occupier != owner {
 				continue;
 			}
-			if cx.gs.units[u].x == x && cx.gs.units[u].y == y {
-				bx = x;
-				by = y;
+			if cx.gs.units[u].is_at(x, y) {
+				target = Some((x, y));
 				break;
 			}
-			if search(cx, u, x, y, RAID_FLAGS, &mut length) <= 0 {
+			let (step, mut length) = search(cx, u, x, y, RAID_FLAGS);
+			if step <= 0 {
 				continue;
 			}
-			let mut got = length;
 			if scenario::resource(cx.gs, resource).is_luxury() {
-				got = (got as u32).wrapping_mul(4) as i32;
-				length = got;
+				length = (length as u32).wrapping_mul(4) as i32;
 			}
-			if got >= best {
+			if length >= best {
 				continue;
 			}
-			best = got;
-			bx = x;
-			by = y;
+			best = length;
+			target = Some((x, y));
 		}
-		let map = &cx.gs.scenario.map;
-		if bx < 0 || bx >= map.width || by < 0 || by >= map.height {
+		let Some((bx, by)) = on_map(cx.gs, target) else {
 			return give_orders(cx, u, NO_ORDERS);
-		}
+		};
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		if ux == bx && uy == by {
 			let r#type = cx.gs.units[u].r#type;
@@ -925,7 +868,6 @@ impl Unit {
 		let u = unit;
 		let mut dx = 0;
 		let mut dy = 0;
-		let mut length = 0;
 		let r#type = cx.gs.units[u].r#type;
 		let owner = cx.gs.units[u].owner;
 		let class = scenario::unit_type(cx.gs, r#type).unit_class;
@@ -945,7 +887,11 @@ impl Unit {
 		let strategic = s & (1 << OFFENCE_STRATEGY | 1 << DEFENCE_STRATEGY) != 0;
 		if !person
 			&& strategic
-			&& by_landmass(&player(cx.gs, owner as u32).unknown_1600, landmass) & 3 != 0
+			&& by_landmass(
+				player(cx.gs, owner as u32).unknown_1600.as_deref(),
+				landmass,
+			) & 3
+				!= 0
 		{
 			return give_orders(cx, u, NO_ORDERS);
 		}
@@ -1003,40 +949,36 @@ impl Unit {
 			if step == 0 && strategic && Unit::seek_escortee(cx, u, 0xd, 0, 0, 0) {
 				return;
 			}
-			let mut k = 1;
-			while step == 0 && k < 0x51 {
-				let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-				let (x, y) = around(cx.gs, k, ux, uy, &mut dx, &mut dy);
-				k += 1;
-				let (x, y) = (x & 0xFFFF, y & 0xFFFF);
-				let map = &cx.gs.scenario.map;
-				if x >= map.width || y >= map.height || landmass_of(cx.gs, x, y) != landmass {
-					continue;
-				}
-				let holder = holder_at(cx.gs, x, y, owner, true);
-				if holder == -1 || Unit::is_enemy_of_player(cx.gs, u, holder, 0) == 0 {
-					continue;
-				}
-				if Fighter::eval_tile_vulnerability(cx, u, x, y) != 0x400 {
-					continue;
-				}
-				if search(cx, u, x, y, RAID_FLAGS, &mut length) <= 0 {
-					continue;
-				}
-				if turns_for(cx.gs, u, length) > 1 {
-					continue;
-				}
-				step = path_to(cx, u, x, y, RAID_FLAGS | 0x100);
-				break;
-			}
 			if step == 0 {
-				let (mut best, mut bx, mut by) = (0, -1, -1);
 				for k in 1..0x51 {
 					let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 					let (x, y) = around(cx.gs, k, ux, uy, &mut dx, &mut dy);
 					let (x, y) = (x & 0xFFFF, y & 0xFFFF);
-					let map = &cx.gs.scenario.map;
-					if x >= map.width || y >= map.height || landmass_of(cx.gs, x, y) != landmass {
+					if !cx.gs.scenario.map.in_bounds(x, y) || landmass_of(cx.gs, x, y) != landmass {
+						continue;
+					}
+					let holder = holder_at(cx.gs, x, y, owner, true);
+					if holder == -1 || Unit::is_enemy_of_player(cx.gs, u, holder, 0) == 0 {
+						continue;
+					}
+					if Fighter::eval_tile_vulnerability(cx, u, x, y) != 0x400 {
+						continue;
+					}
+					let (found, length) = search(cx, u, x, y, RAID_FLAGS);
+					if found <= 0 || turns_for(cx.gs, u, length) > 1 {
+						continue;
+					}
+					step = path_to(cx, u, x, y, RAID_FLAGS | 0x100);
+					break;
+				}
+			}
+			if step == 0 {
+				let (mut best, mut target) = (0, None);
+				for k in 1..0x51 {
+					let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+					let (x, y) = around(cx.gs, k, ux, uy, &mut dx, &mut dy);
+					let (x, y) = (x & 0xFFFF, y & 0xFFFF);
+					if !cx.gs.scenario.map.in_bounds(x, y) || landmass_of(cx.gs, x, y) != landmass {
 						continue;
 					}
 					if tile_of(cx.gs, x, y).has_camp(0) == 0 {
@@ -1051,18 +993,14 @@ impl Unit {
 					{
 						continue;
 					}
-					if search(cx, u, x, y, CAMP_FLAGS, &mut length) <= 0 {
-						continue;
-					}
-					if turns_for(cx.gs, u, length) > 4 {
+					let (found, length) = search(cx, u, x, y, CAMP_FLAGS);
+					if found <= 0 || turns_for(cx.gs, u, length) > 4 {
 						continue;
 					}
 					best = value;
-					bx = x;
-					by = y;
+					target = Some((x, y));
 				}
-				let map = &cx.gs.scenario.map;
-				if bx >= 0 && bx < map.width && by >= 0 && by < map.height {
+				if let Some((bx, by)) = on_map(cx.gs, target) {
 					step = path_to(cx, u, bx, by, CAMP_FLAGS | 0x100);
 				}
 			}
@@ -1098,27 +1036,25 @@ impl Unit {
 			territory <= 0 || territory == owner
 		};
 		{
-			let (mut best, mut bx, mut by) = (0, -1, -1);
+			let (mut best, mut target) = (0, None);
 			for k in 1..0x31 {
 				let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 				let (x, y) = around(cx.gs, k, ux, uy, &mut dx, &mut dy);
 				let (x, y) = (x & 0xFFFF, y & 0xFFFF);
-				let map = &cx.gs.scenario.map;
-				if x >= map.width
-					|| y >= map.height
+				if !cx.gs.scenario.map.in_bounds(x, y)
 					|| landmass_of(cx.gs, x, y) != landmass
 					|| !may_explore(cx.gs, x, y)
 				{
 					continue;
 				}
-				let mut score = 0;
-				if land && tile_of(cx.gs, x, y).has_goody_hut(0) != 0 {
-					score = 0x100;
-				}
+				let mut score = if land && tile_of(cx.gs, x, y).has_goody_hut(0) != 0 {
+					0x100
+				} else {
+					0
+				};
 				for j in 1..9 {
 					let (nx, ny) = around(cx.gs, j, x, y, &mut dx, &mut dy);
-					let map = &cx.gs.scenario.map;
-					if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
+					if !cx.gs.scenario.map.in_bounds(nx, ny) {
 						continue;
 					}
 					if land && tile_of(cx.gs, nx, ny).has_goody_hut(0) != 0 {
@@ -1149,29 +1085,23 @@ impl Unit {
 				if score <= best {
 					continue;
 				}
-				if search(cx, u, x, y, flags, &mut length) <= 0 {
-					continue;
-				}
-				if turns_for(cx.gs, u, length) > 1 {
+				let (found, length) = search(cx, u, x, y, flags);
+				if found <= 0 || turns_for(cx.gs, u, length) > 1 {
 					continue;
 				}
 				best = score;
-				bx = x;
-				by = y;
+				target = Some((x, y));
 			}
-			let map = &cx.gs.scenario.map;
-			if bx >= 0 && bx < map.width && by >= 0 && by < map.height {
+			if let Some((bx, by)) = on_map(cx.gs, target) {
 				let next = path_to(cx, u, bx, by, flags | 0x100);
 				if next != 0 {
 					return step_on(cx, u, next);
 				}
 			}
 		}
-		let (mut best, mut bx, mut by) = (MOST_POINTS, -1, -1);
-		let mut i = 0;
-		while i < i32::from(cx.gs.scenario.map.tile_count) {
+		let (mut best, mut target) = (MOST_POINTS, None);
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-			i += 1;
 			if landmass_of(cx.gs, x, y) != landmass || !may_explore(cx.gs, x, y) {
 				continue;
 			}
@@ -1181,12 +1111,7 @@ impl Unit {
 				let map = &cx.gs.scenario.map;
 				let nx = wrap_coord(x + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
 				let ny = wrap_coord(y + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
-				if nx < 0
-					|| nx >= map.width
-					|| ny < 0
-					|| ny >= map.height
-					|| explored(cx.gs, nx, ny)
-				{
+				if !map.in_bounds(nx, ny) || explored(cx.gs, nx, ny) {
 					continue;
 				}
 				if tile_of(cx.gs, x, y).sight_mask & (1u32 << j) != 0 {
@@ -1196,24 +1121,19 @@ impl Unit {
 			if !frontier {
 				continue;
 			}
-			if search(cx, u, x, y, flags, &mut length) <= 0 {
+			let (found, length) = search(cx, u, x, y, flags);
+			if found <= 0 || length >= best {
 				continue;
 			}
-			let got = length;
-			if got >= best {
-				continue;
-			}
-			best = got;
-			bx = x;
-			by = y;
+			best = length;
+			target = Some((x, y));
 		}
-		let map = &cx.gs.scenario.map;
-		if bx >= 0 && bx < map.width && by >= 0 && by < map.height {
+		if let Some((bx, by)) = on_map(cx.gs, target) {
 			let next = path_to(cx, u, bx, by, flags | 0x100);
 			return step_on(cx, u, next);
 		}
 		let p = &mut cx.gs.players[owner as u32 as usize];
-		or_by_landmass(&mut p.unknown_1604, landmass, 1);
+		or_by_landmass(p.unknown_1604.as_deref_mut(), landmass, 1);
 		if !land {
 			let gs = &*cx.gs;
 			if !Unit::has_ability(gs, u, UnitType::SINKS_AT_SEA as i32)
@@ -1221,7 +1141,7 @@ impl Unit {
 				|| Player::count_wonders_with_flag(gs, owner, SEA_WONDER, None) != 0
 			{
 				let p = &mut cx.gs.players[owner as u32 as usize];
-				or_by_landmass(&mut p.unknown_1604, landmass, 2);
+				or_by_landmass(p.unknown_1604.as_deref_mut(), landmass, 2);
 			}
 			let gs = &*cx.gs;
 			if Unit::has_ability(gs, u, UnitType::SINKS_IN_OCEAN as i32)
@@ -1230,7 +1150,7 @@ impl Unit {
 				return give_orders(cx, u, NO_ORDERS);
 			}
 			let p = &mut cx.gs.players[owner as u32 as usize];
-			or_by_landmass(&mut p.unknown_1604, landmass, 4);
+			or_by_landmass(p.unknown_1604.as_deref_mut(), landmass, 4);
 		}
 		give_orders(cx, u, NO_ORDERS);
 	}

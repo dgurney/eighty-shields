@@ -14,7 +14,7 @@ use civ3_game::map::map::neighbor_offset;
 use civ3_game::state::{GameState, map, player, scenario};
 
 use crate::aerial_view::AerialView;
-use crate::aerial_view_parts::{lot, owner_era};
+use crate::aerial_view_parts::lot;
 use crate::civilopedia::Civilopedia;
 use crate::controls::Button;
 use crate::controls::ui_styles::font_get;
@@ -91,10 +91,9 @@ fn terrain_for(gs: &GameState, x: i32, y: i32) -> i32 {
 	}
 }
 
-/// A sprite of the heap deleted (its vtable's slot 0), and its slot
-/// cleared.
-pub fn delete_sprite(cx: &mut UiCx<'_>, slot: &mut Option<SpriteRef>) {
-	let Some(sprite) = slot.take() else {
+/// A sprite of the heap deleted (its vtable's slot 0), where there is one.
+pub fn delete_sprite(cx: &mut UiCx<'_>, sprite: Option<SpriteRef>) {
+	let Some(sprite) = sprite else {
 		return;
 	};
 	if let Some(mut s) = cx.es.sprites.remove(sprite) {
@@ -102,11 +101,11 @@ pub fn delete_sprite(cx: &mut UiCx<'_>, slot: &mut Option<SpriteRef>) {
 	}
 }
 
-/// A slot of the view's deleted (`delete_sprite`).
+/// A slot of the view's deleted (`delete_sprite`), and cleared.
 macro_rules! delete {
 	($cx:expr, $id:expr, $($slot:tt)+) => {{
-		let mut slot = view_mut($cx, $id).$($slot)+.take();
-		delete_sprite($cx, &mut slot);
+		let sprite = view_mut($cx, $id).$($slot)+.take();
+		delete_sprite($cx, sprite);
 	}};
 }
 
@@ -116,14 +115,9 @@ macro_rules! delete {
 /// row and lot after them.
 fn has_lot(cx: &UiCx<'_>, layout: i32, b: i32, overread: bool) -> bool {
 	let extra = i32::from(overread);
-	for row in 0..AerialView::ROWS + extra {
-		for column in 0..AerialView::COLUMNS + extra {
-			if lot(cx.ui, layout, row, column) == b {
-				return true;
-			}
-		}
-	}
-	false
+	(0..AerialView::ROWS + extra).any(|row| {
+		(0..AerialView::COLUMNS + extra).any(|column| lot(cx.ui, layout, row, column) == b)
+	})
 }
 
 /// The held sprite's destructor, of a sprite the engine's arena holds.
@@ -381,15 +375,16 @@ impl AerialView {
 		if view(cx, id).culture != culture {
 			view_mut(cx, id).culture = culture;
 		}
-		AerialView::read_site(cx, id, city, 1);
+		AerialView::read_site(cx, id, city, true);
 		AerialView::load_roads(cx, id);
 		AerialView::load_buildings(cx, id);
 		view_mut(cx, id).unknown_2948 = 0;
 	}
 
 	/// The terrain and water around the city (`Water`) (0x004157a0), and whether the
-	/// terrain changed; `initial` reloads the background whatever it was.
-	pub fn read_site(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, initial: u8) -> u8 {
+	/// terrain changed, which reloads the background and the roads' art (the
+	/// roads' grid made anew with them where `initial`).
+	pub fn read_site(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, initial: bool) -> bool {
 		let (cx_, cy_) = {
 			let c = &cx.gs.cities[city];
 			(i32::from(c.x), i32::from(c.y))
@@ -426,7 +421,7 @@ impl AerialView {
 				view_mut(cx, id).near_river = 1;
 				if terrain_at(cx.gs, x, y) == Tile::FLOOD_PLAIN {
 					let own = terrain_at(cx.gs, cx_, cy_);
-					if own == Tile::DESERT || terrain_at(cx.gs, cx_, cy_) == Tile::FLOOD_PLAIN {
+					if own == Tile::DESERT || own == Tile::FLOOD_PLAIN {
 						flood_plain = true;
 					}
 				}
@@ -435,16 +430,12 @@ impl AerialView {
 				far_sea = true;
 			}
 		}
-		let mut changed = 0;
-		if view(cx, id).terrain != terrain_for(cx.gs, cx_, cy_) {
-			let terrain = terrain_for(cx.gs, cx_, cy_);
-			if view(cx, id).terrain != terrain || initial == 0 {
-				view_mut(cx, id).terrain = terrain;
-				let era = owner_era(cx.gs, view(cx, id));
-				AerialView::load_background(cx, id, era, u8::from(initial == 0));
-				AerialView::load_roads(cx, id);
-			}
-			changed = 1;
+		let terrain = terrain_for(cx.gs, cx_, cy_);
+		let changed = view(cx, id).terrain != terrain;
+		if changed {
+			view_mut(cx, id).terrain = terrain;
+			AerialView::load_background(cx, id, !initial);
+			AerialView::load_roads(cx, id);
 		}
 		let mut water = if river && flood_plain {
 			if water_tiles >= 1 {
@@ -485,8 +476,7 @@ impl AerialView {
 		// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and
 		// doesn't use the answer.
 		Form::clear(cx, id, 0x80000000);
-		let era = owner_era(cx.gs, view(cx, id));
-		AerialView::load_background(cx, id, era, 0);
+		AerialView::load_background(cx, id, false);
 		let background = view(cx, id).background.0;
 		cx.engine(|calls, ui| {
 			calls.with_sprite(background, |calls, s| {
@@ -513,8 +503,8 @@ impl AerialView {
 		);
 		let exit = cx.ui.exit_x_sprites;
 		let button = cx.ui.windows.part_mut::<Button>(close);
-		for k in 0..3 {
-			button.images[k] = Some(exit[k]);
+		for (image, sprite) in button.images.iter_mut().zip(exit) {
+			*image = Some(sprite);
 		}
 		dispatch::refresh(cx, close);
 		AerialView::plan_roads(cx, id);
@@ -526,10 +516,8 @@ impl AerialView {
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c (0x00415430): the building under
 	/// the mouse named in a tip, with the city cursor and its sound, as the
 	/// mouse comes onto it; the arrow back off them.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
-		// The tip's rectangle.
-		let mut rect = UiRect::default();
+	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		let (x, y) = (x as i32, y as i32);
 		if pixel_under(cx, id, x, y) == 0xff {
 			arrow_back(cx, id);
 		}
@@ -555,12 +543,15 @@ impl AerialView {
 		tooltip_hide(cx);
 		let temp = cx.es.temp_str.view().to_vec();
 		let width = Surface::text_width(cx, SurfaceAt::Form(id), Some(&temp)) as i32;
-		rect.left = x;
-		rect.top = y;
-		rect.right = width + x;
-		rect.bottom = y + 0xc;
+		// The tip's rectangle.
+		let mut rect = UiRect {
+			left: x,
+			top: y,
+			right: width + x,
+			bottom: y + 0xc,
+		};
 		Window::invalidate(cx, id, &mut rect);
-		if now >= 0 && now < cx.gs.scenario.building_count {
+		if (0..cx.gs.scenario.building_count).contains(&now) {
 			let name = scenario::building(cx.gs, now).name.view().to_vec();
 			Window::show_tip(cx, id, Some(&name), Some(&rect));
 			if cx.gs.game.preferences & 0x80000 != 0 && view(cx, id).cursor_set == 0 {
@@ -597,7 +588,7 @@ impl AerialView {
 		if b == 0xff {
 			return;
 		}
-		if b < 0 || b >= cx.gs.scenario.building_count {
+		if !(0..cx.gs.scenario.building_count).contains(&b) {
 			feedback_stop(STR_MOUSEOVERBUILDING);
 			return;
 		}
@@ -613,11 +604,11 @@ impl AerialView {
 
 	/// `void right_up(uint32_t, uint32_t)`, slot 0x80 (0x00415680): a right click on a building, as
 	/// the left one.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		let (x, y) = (x as i32, y as i32);
 		tooltip_hide(cx);
 		let b = pixel_under(cx, id, x, y) as i32;
-		if b == 0xff || b < 0 || b >= cx.gs.scenario.building_count {
+		if b == 0xff || !(0..cx.gs.scenario.building_count).contains(&b) {
 			return;
 		}
 		// A wonder's sound only where the sounds are on, as the left
@@ -647,7 +638,7 @@ impl AerialView {
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c (0x00415750): Escape and Return
 	/// close it, as its button does but without the sound; another key
 	/// draws it again. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
 		if key != KEY_ESCAPE && key != KEY_RETURN {
 			dispatch::refresh(cx, id);
 			return 1;
@@ -672,10 +663,10 @@ fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The global view's static constructor (0x00406df0, which the C runtime's
 /// table of initialisers runs), and its destructor registered.
-pub fn aerial_view_static_init(cx: &mut UiCx<'_>) -> u32 {
+pub fn aerial_view_static_init(cx: &mut UiCx<'_>) {
 	let id = cx.ui.aerial_view.id;
 	AerialView::construct(cx, id);
-	at_exit(cx, ExitDestroyer::AerialViewStaticDestruct)
+	at_exit(cx, ExitDestroyer::AerialViewStaticDestruct);
 }
 
 pub fn aerial_view_static_destruct(cx: &mut UiCx<'_>) {

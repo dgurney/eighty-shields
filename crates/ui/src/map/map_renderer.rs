@@ -1,7 +1,6 @@
 //! The map's renderer's slots that draw a tile's layers and the tiles, its
-//! art's read, its constructor and destructor; with the slots of its vtable
-//! that `crate::main::main_classes` defines (its class's identity, the
-//! clean map's question and the forwarders).
+//! art's read, its constructor and destructor, and the clean map's
+//! question.
 //!
 //! The renderer is the game's (the scenario's map holds it,
 //! `Map::renderer`), and the original has one, so its methods are this
@@ -29,7 +28,7 @@ use civ3_game::state::GameState;
 use crate::city::city_draw::draw_framed;
 use crate::city_form::CityForm;
 use crate::engine::form::{Form, SurfaceAt};
-use crate::engine::window::window_helpers::{jgl_surface_of, reset_clip};
+use crate::engine::window::window_helpers::{jgl_surface_of, reset_clip, surface_clip};
 use crate::main_screen::MainScreen;
 use crate::state::UiCx;
 
@@ -389,13 +388,6 @@ pub(crate) fn set_clip(cx: &mut UiCx<'_>, surface: SurfaceAt, rect: Option<&Clip
 	});
 }
 
-/// Its jgl surface's clip (slot 0xc8), where it has one.
-pub(crate) fn get_clip(cx: &mut UiCx<'_>, surface: SurfaceAt, out: &mut Clip) {
-	if let Some(jgl) = jgl_surface_of(cx, surface) {
-		cx.es.jgl_state.surfaces[jgl].get_clip(out);
-	}
-}
-
 /// `f` of the engine's sprite `sprite` and the surface at `surface`, each
 /// lent out of its place, with the engine's calls.
 pub(crate) fn with_engine_sprite<T>(
@@ -598,7 +590,7 @@ pub fn draw_tile(
 	}
 	if layers & 0x60 != 0 {
 		let t = tile_xy(cx.gs, x, y);
-		if t.is_landmark() as u8 != 0 {
+		if t.is_landmark() != 0 {
 			let terrain = t.terrain_type();
 			draw_landmark_terrain(cx, terrain, surface, px, py);
 		}
@@ -622,14 +614,11 @@ pub fn draw_tile(
 	if layers & 0x2000 != 0 {
 		draw_city_and_victory(cx, player, x, y, surface, px, py);
 	}
-	if layers & 0x10000 != 0 {
-		draw_layer_10000(cx, player, x, y, surface, px, py);
-	}
+	// The layer 0x10000's slot, and the units' and the fog's of 0x100, draw
+	// nothing.
 	if layers & 0x100 != 0 {
-		draw_units(cx, player, surface, x, y, px, py);
-		draw_grid_outline(cx, surface, x, y, px, py);
+		draw_grid_outline(cx, surface, px, py);
 		draw_range_outline(cx, surface, x, y, px, py);
-		draw_fog(cx, player, surface, x, y, px, py);
 	}
 }
 
@@ -649,41 +638,40 @@ pub fn tiles(
 	y: i32,
 	layers: u32,
 ) {
-	// The corners that the screen's tiles under the rectangle go into: the
-	// first's x and y, the last's.
-	let (mut x0, mut y0, mut x1, mut y1) = (0, 0, 0, 0);
 	reset_clip(cx, surface);
 	let around = cx.gs.scenario.map.in_bounds(x, y);
-	if around {
-		y1 = y + 1;
-		y0 = y - 1;
-		x0 = x - 1;
-		x1 = if y == cx.gs.scenario.map.height - 1 {
+	// The corners that the screen's tiles under the rectangle go into: the
+	// first's x and y, the last's.
+	let (x0, y0, x1, y1) = if around {
+		let x1 = if y == cx.gs.scenario.map.height - 1 {
 			x + 2
 		} else {
 			x + 1
 		};
+		(x - 1, y - 1, x1, y + 1)
 	} else if let Some(clip) = rect {
 		let id = cx.ui.main_screen.id;
+		let (mut x0, mut y0, mut x1, mut y1) = (0, 0, 0, 0);
 		MainScreen::tile_from_point(cx, id, clip.left, clip.top, &mut x0, &mut y0);
 		MainScreen::tile_from_point(cx, id, clip.right, clip.bottom, &mut x1, &mut y1);
 		set_clip(cx, surface, Some(clip));
+		(x0, y0, x1, y1)
 	} else {
 		let screen = screen(cx);
-		y1 = screen.screen_tile_bottom;
-		y0 = screen.screen_tile_top;
-		x0 = screen.screen_tile_left;
-		x1 = screen.screen_tile_right;
-	}
+		(
+			screen.screen_tile_left,
+			screen.screen_tile_top,
+			screen.screen_tile_right,
+			screen.screen_tile_bottom,
+		)
+	};
 	for ty in y0..=y1 {
 		for tx in x0..=x1 {
 			let gs = &*cx.gs;
 			if !gs.scenario.map.in_bounds(wrap_x(gs, tx), wrap_y(gs, ty)) {
 				continue;
 			}
-			let neighbours;
-			let (sx, sy);
-			if around {
+			let (neighbours, sx, sy) = if around {
 				// Which neighbour of (x, y) the tile is, as the bits of a
 				// tile's sides [guess].
 				let mut n = if tx < x { 4 } else { 0xf };
@@ -696,14 +684,14 @@ pub fn tiles(
 				if ty > y {
 					n &= 1;
 				}
-				neighbours = n;
 				let w = tile_width(gs);
-				sx = (px as u32 + (w / 2) as u32 * (tx as u32 - x as u32 - 1)) as i32;
+				let sx = (px as u32 + (w / 2) as u32 * (tx as u32 - x as u32 - 1)) as i32;
 				let h = tile_height(gs);
-				sy = (py as u32 + (h / 2) as u32 * (ty as u32 - y as u32 - 1)) as i32;
+				let sy = (py as u32 + (h / 2) as u32 * (ty as u32 - y as u32 - 1)) as i32;
+				(n, sx, sy)
 			} else {
 				let (wx, wy) = (wrap_x(gs, tx), wrap_y(gs, ty));
-				if (wx + wy) as u32 & 1 != 0 {
+				let neighbours = if (wx + wy) as u32 & 1 != 0 {
 					// The four neighbours on the tile's sides, each that the
 					// player has seen.
 					let mut n = 0;
@@ -714,18 +702,19 @@ pub fn tiles(
 							n |= u32::from(seen(gs, player, nx, ny)) << k;
 						}
 					}
-					neighbours = n;
+					n
 				} else {
-					neighbours = u32::from(seen(gs, player, wx, wy));
-				}
+					u32::from(seen(gs, player, wx, wy))
+				};
 				let screen = screen(cx);
 				let (w, h) = (tile_width(gs), tile_height(gs));
 				let (scroll_x, scroll_y) = (screen.scroll_x, screen.scroll_y);
-				sx = ((tx as u32 - screen.screen_tile_left as u32 - 1) * (w / 2) as u32
+				let sx = ((tx as u32 - screen.screen_tile_left as u32 - 1) * (w / 2) as u32
 					- (scroll_x % (w / 2)) as u32) as i32;
-				sy = ((ty as u32 - screen.screen_tile_top as u32 - 1) * (h / 2) as u32
+				let sy = ((ty as u32 - screen.screen_tile_top as u32 - 1) * (h / 2) as u32
 					- (scroll_y % (h / 2)) as u32) as i32;
-			}
+				(neighbours, sx, sy)
+			};
 			let (tile_x, tile_y) = (wrap_x(gs, tx), wrap_y(gs, ty));
 			draw_tile(
 				cx, player, sx, sy, surface, neighbours, tile_x, tile_y, layers,
@@ -751,10 +740,10 @@ pub fn draw_terrain(
 	let gs = &*cx.gs;
 	let map = &gs.scenario.map;
 	let below = wrap_y(gs, y + 1);
-	if x >= 0 && x < map.width && below >= 0 && below < map.height {
-		let art = tile_xy(gs, x, wrap_y(gs, y + 1)).get_art() as u32;
-		let landmark = u32::from(tile_xy(gs, x, y).is_landmark() as u8);
-		draw_terrain_images(
+	if (0..map.width).contains(&x) && (0..map.height).contains(&below) {
+		let art = tile_xy(gs, x, below).get_art() as u32;
+		let landmark = tile_xy(gs, x, y).is_landmark() != 0;
+		terrain_images(
 			cx,
 			art as i32 >> 8,
 			(art & 0xff) as i32,
@@ -805,51 +794,39 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 	let mut rng = seeded(gs, x, y, 1313, 4);
 	// The small pictures where a diagonal neighbour is coast, or one of the
 	// two to the east and the north is hills, a volcano or mountains.
-	let mut small = false;
-	for k in 0..4 {
+	let small = (0..4).any(|k| {
 		let nx = wrap_x(gs, x + 1 - 2 * (k / 2));
 		let ny = wrap_y(gs, y - 1 + ((k + 1) & 2));
 		if !gs.scenario.map.in_bounds(nx, ny) {
-			continue;
+			return false;
 		}
 		let n = tile_xy(gs, nx, ny).terrain_type();
-		if n == Tile::COAST {
-			small = true;
-		}
-		if (k == 0 || k == 3) && (n == Tile::HILLS || n == Tile::VOLCANO || n == Tile::MOUNTAINS) {
-			small = true;
-		}
-	}
+		n == Tile::COAST
+			|| ((k == 0 || k == 3)
+				&& (n == Tile::HILLS || n == Tile::VOLCANO || n == Tile::MOUNTAINS))
+	});
 	// The pictures' kind by the base terrain: plains 1, tundra 2, grassland,
 	// marsh and volcano 0; desert and the rest the original's py, which its
 	// frame holds where the variable would be.
-	let base = t.base_terrain();
-	let kind = match base {
+	let kind = match t.base_terrain() {
 		Tile::PLAINS => 1,
 		Tile::TUNDRA => 2,
-		Tile::GRASSLAND => 0,
-		Tile::DESERT => py,
-		_ => {
-			if base == Tile::VOLCANO || base == Tile::MARSH {
-				0
-			} else {
-				py
-			}
-		}
+		Tile::GRASSLAND | Tile::VOLCANO | Tile::MARSH => 0,
+		_ => py,
 	};
-	let landmark = u32::from(t.is_landmark() as u8);
+	let landmark = t.is_landmark() != 0;
 	let pine = t.is_pine_forest() != 0;
 	if terrain == Tile::FOREST {
-		let (slot, pictures): (fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32, u32), u32) = if pine
-		{
-			(draw_forests_pines, 12)
+		type Forests = fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32, bool);
+		let (slot, pictures): (Forests, u32) = if pine {
+			(forests_pines, 12)
 		} else if small {
-			(draw_forests_small, 10)
+			(forests_small, 10)
 		} else {
-			(draw_forests_large, 8)
+			(forests_large, 8)
 		};
-		let picture = (rng.draw(pictures) & 0xffff) as u32;
-		slot(cx, kind, picture as i32, surface, px, py - 12, landmark);
+		let picture = rng.draw(pictures) & 0xffff;
+		slot(cx, kind, picture, surface, px, py - 12, landmark);
 	} else if terrain == Tile::JUNGLE {
 		let (slot, pictures): (fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32), u32) = if small {
 			(draw_jungles_small, 12)
@@ -909,9 +886,8 @@ pub fn draw_mountains(
 	// neighbours, 0 where one is other than forest, jungle or high, or none
 	// is forest or jungle, 1 for more forests, 2 for more jungles, and a
 	// draw of the generator seeded from the tile on a tie.
-	let kind;
-	if terrain(x, y) == Tile::MOUNTAINS && tile_xy(gs, x, y).is_snowcapped() != 0 {
-		kind = 3;
+	let kind = if terrain(x, y) == Tile::MOUNTAINS && tile_xy(gs, x, y).is_snowcapped() != 0 {
+		3
 	} else {
 		let mut rng = seeded(gs, x, y, 121472, 4);
 		let mut other = false;
@@ -931,27 +907,25 @@ pub fn draw_mountains(
 				other = true;
 			}
 		}
-		kind = if other || (forests == 0 && jungles == 0) {
+		if other || (forests == 0 && jungles == 0) {
 			0
 		} else if forests > jungles {
 			1
-		} else if forests < jungles {
-			2
-		} else if rng.draw(2) & 0xffff != 0 {
+		} else if forests < jungles || rng.draw(2) & 0xffff != 0 {
 			2
 		} else {
 			1
-		};
-	}
+		}
+	};
 	let t = terrain(x, y);
 	let zoomed = gs.scenario.map.zoomed(gs);
-	let landmark = u32::from(tile_xy(gs, x, y).is_landmark() as u8);
+	let landmark = tile_xy(gs, x, y).is_landmark() != 0;
 	if layers & 0x10 != 0 && t == Tile::MOUNTAINS {
 		let up = if zoomed { 12 } else { 24 };
-		draw_mountains_picture(cx, kind, corners as i32, surface, px, py - up, landmark);
+		mountains_picture(cx, kind, corners as i32, surface, px, py - up, landmark);
 	} else if layers & 0x4000 != 0 && t == Tile::HILLS {
 		let up = if zoomed { 4 } else { 8 };
-		draw_hills(cx, kind, corners as i32, surface, px, py - up, landmark);
+		hills(cx, kind, corners as i32, surface, px, py - up, landmark);
 	} else if layers & 0x10 != 0 && t == Tile::VOLCANO {
 		// The volcano keeps its corners in the tile [guess: for its smoke].
 		let tile = cx.gs.scenario.map.tile_xy(x, y);
@@ -1110,16 +1084,16 @@ pub fn draw_rivers(
 		variant = 0;
 	}
 	// A river's end (one side only) is its mouth where no neighbour is coast.
-	let picture = if rivers.count_ones() == 1 {
-		u32::from(!coast)
+	let picture = if rivers.is_power_of_two() {
+		i32::from(!coast)
 	} else {
-		variant as u32
+		variant
 	};
 	if rivers == 0 && !features {
 		return;
 	}
 	if (layers & 0x2 != 0 && !blocked) || (layers & 0x4 != 0 && blocked) {
-		rivers_picture(cx, rivers as i32, picture as i32, surface, px, py);
+		rivers_picture(cx, rivers as i32, picture, surface, px, py);
 	}
 }
 
@@ -1546,7 +1520,7 @@ pub fn load_images(cx: &mut UiCx<'_>) {
 		}
 		let kept = art.kept.unwrap_or(art.loaded);
 		cached_path(&mut cx.gs.scenario.map.renderer, kept).assign(&path);
-		let result = surface.read_pcx(cx, &path, None, 0, 0x100, 2);
+		surface.read_pcx(cx, &path, None, 0, 0x100, 2);
 		if art.special == Special::Fog {
 			// The original keeps the scenario file's palette and dimensions
 			// and replaces only its pixel indices (0xa2000 bytes at
@@ -1655,20 +1629,20 @@ pub fn load_images(cx: &mut UiCx<'_>) {
 	surface.destruct(cx);
 }
 
-/// An array of the heap's sprites deleted through its first sprite's vector
-/// deleting destructor: each sprite destroyed, from the last.
-fn delete_array(es: &mut EngineState, mut sprites: Box<[Sprite]>) {
+/// An array of the heap's sprites' engine objects let go before the array
+/// goes: each sprite destroyed, from the last.
+fn delete_array(es: &mut EngineState, sprites: &mut [Sprite]) {
 	for sprite in sprites.iter_mut().rev() {
 		sprite.destruct(es);
 	}
 }
 
 fn free_resource_sprites_in(es: &mut EngineState, r: &mut MapRenderer) {
-	if let Some(array) = r.resource_sprites.take() {
-		delete_array(es, array);
+	if let Some(mut array) = r.resource_sprites.take() {
+		delete_array(es, &mut array);
 	}
-	if let Some(array) = r.resource_shadow_sprites.take() {
-		delete_array(es, array);
+	if let Some(mut array) = r.resource_shadow_sprites.take() {
+		delete_array(es, &mut array);
 	}
 }
 
@@ -1730,7 +1704,7 @@ pub fn draw_irrigation(
 /// (or the achievements' byte outside a network game [guess]), and of a
 /// mode's range (0x004c57a0, slot 36) where it is shown and the tile is
 /// within it: four lines of a diamond of the zoom's size.
-pub fn draw_grid_outline(cx: &mut UiCx<'_>, surface: SurfaceAt, x: i32, y: i32, px: i32, py: i32) {
+pub fn draw_grid_outline(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32, py: i32) {
 	let r = &cx.gs.scenario.map.renderer;
 	if r.grid == 0 && (is_multiplayer(cx.gs) || cx.gs.tutorial.on == 0) {
 		return;
@@ -1752,22 +1726,10 @@ pub fn draw_range_outline(cx: &mut UiCx<'_>, surface: SurfaceAt, x: i32, y: i32,
 	outline(cx, surface, px, py, color);
 }
 
-/// Base renderer vtable slot 0x110: the grid flipped.
-pub fn base_toggle(cx: &mut UiCx<'_>) {
-	let r = &mut cx.gs.scenario.map.renderer;
-	r.grid ^= 1;
-}
-
 /// Slot 5: whether the clean map (Game::debug_bits' 1) is shown, after a
 /// network game clears its debug bits 4 and 8.
 pub fn shows_clean_map(cx: &mut UiCx<'_>) -> bool {
 	debug_bits(cx.gs) & 1 != 0
-}
-
-/// Slot 5 as the vtable holds it (`crate::main::main_classes`): the
-/// question's answer in al.
-pub fn clean_map(cx: &mut UiCx<'_>) -> u8 {
-	u8::from(shows_clean_map(cx))
 }
 
 /// Slot 20: the tiles' layers in their passes (base_draw_layers) for
@@ -1776,40 +1738,32 @@ pub fn clean_map(cx: &mut UiCx<'_>) -> u8 {
 pub fn draw_area(
 	cx: &mut UiCx<'_>,
 	player: i32,
-	a1: i32,
-	a2: i32,
+	px: i32,
+	py: i32,
 	surface: SurfaceAt,
-	a4: Option<&Clip>,
-	a5: i32,
-	a6: i32,
+	rect: Option<&Clip>,
+	x: i32,
+	y: i32,
 ) {
 	let who = if debug_bits(cx.gs) & REVEAL_ALL == REVEAL_ALL {
 		0
 	} else {
 		player
 	};
-	base_draw_layers(cx, who, a1, a2, surface, a4, a5, a6);
+	base_draw_layers(cx, who, px, py, surface, rect, x, y);
 	reset_clip(cx, surface);
 }
 
 /// Slot 22: the airfield, its shadow shaded first: the second picture in
 /// the player's fourth era, else the first.
-pub fn draw_airfield(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	x: i32,
-	y: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-) {
+pub fn draw_airfield(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, px: i32, py: i32) {
 	let index = (era(cx.gs, player) - 1) / 2;
 	draw_shaded(cx, S::AirfieldShadows, index, surface, px, py);
 	draw(cx, S::Airfields, index, surface, px, py);
 }
 
-/// Slot 23: the barbarian camp.
-pub fn camp(cx: &mut UiCx<'_>, tribe: i32, surface: SurfaceAt, px: i32, py: i32) {
+/// Slot 23: the barbarian camp, the same for every tribe.
+pub fn camp(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32, py: i32) {
 	draw(cx, S::CampSprite, 0, surface, px, py);
 }
 
@@ -1826,11 +1780,9 @@ pub fn terrain_images(
 	neighbours: u32,
 	landmark: bool,
 ) {
-	// The tile's rectangle and the surface's clip as it was.
-	let mut old = Clip::default();
-	let clip = neighbours & 1 == 0;
-	if clip {
-		get_clip(cx, surface, &mut old);
+	// Clipped to the tile's rectangle, the surface's clip as it was kept.
+	let old = (neighbours & 1 == 0).then(|| {
+		let old = surface_clip(cx, surface).unwrap_or_default();
 		let (w, h) = (tile_width(cx.gs), tile_height(cx.gs));
 		let rect = Clip {
 			left: px,
@@ -1840,14 +1792,15 @@ pub fn terrain_images(
 		}
 		.intersect(old);
 		set_clip(cx, surface, Some(&rect));
-	}
+		old
+	});
 	let sprites = if landmark {
 		S::LandmarkTerrainSprites
 	} else {
 		S::TerrainSprites
 	};
 	draw(cx, sprites, file * 81 + picture, surface, px, py);
-	if clip {
+	if let Some(old) = old {
 		set_clip(cx, surface, Some(&old));
 	}
 }
@@ -1884,41 +1837,17 @@ pub fn draw_city_image(
 
 /// Slots 26, 31 and 32: the colony, fortress and barricade of the
 /// player's era.
-pub fn draw_colony(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	x: i32,
-	y: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-) {
+pub fn draw_colony(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, px: i32, py: i32) {
 	let era = era(cx.gs, player);
 	draw(cx, S::Colonies, era, surface, px, py);
 }
 
-pub fn draw_fortress(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	x: i32,
-	y: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-) {
+pub fn draw_fortress(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, px: i32, py: i32) {
 	let era = era(cx.gs, player);
 	draw(cx, S::Fortresses, era, surface, px, py);
 }
 
-pub fn draw_barricade(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	x: i32,
-	y: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-) {
+pub fn draw_barricade(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, px: i32, py: i32) {
 	let era = era(cx.gs, player);
 	draw(cx, S::Barricades, era, surface, px, py);
 }
@@ -2261,8 +2190,6 @@ pub fn border(
 	player: i32,
 	side: i32,
 	outer: bool,
-	x: i32,
-	y: i32,
 	surface: SurfaceAt,
 	px: i32,
 	py: i32,
@@ -2429,15 +2356,7 @@ pub fn draw_yields_tundra(cx: &mut UiCx<'_>, picture: i32, surface: SurfaceAt, p
 }
 
 /// Slot 66: the victory point's marker.
-pub fn draw_victory_point(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	x: i32,
-	y: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-) {
+pub fn draw_victory_point(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32, py: i32) {
 	draw(cx, S::VictorySprite, 0, surface, px, py);
 }
 
@@ -2458,7 +2377,7 @@ pub fn toggle_grid(cx: &mut UiCx<'_>) {
 /// where a city's screen is open, then the city's display and the colonies'
 /// labels on it where the clean map is not shown, and the changed
 /// rectangles copied to `surface` within the area.
-pub fn draw_screen(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, a2: Option<&Clip>) {
+pub fn draw_screen(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect: Option<&Clip>) {
 	with_own_surface(cx, |cx, own| {
 		let area = area(cx.gs);
 		// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and
@@ -2468,8 +2387,8 @@ pub fn draw_screen(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, a2: Optio
 				s.fill_rect(calls.es(), Some(&area), 0x8000_0000);
 			});
 		}
-		base_forward(cx, player, own, a2);
-		if clean_map(cx) == 0 {
+		base_forward(cx, player, own, rect);
+		if !shows_clean_map(cx) {
 			let id = cx.ui.main_screen.id;
 			MainScreen::draw_city_hud(cx, id, Some(own));
 			MainScreen::draw_colony_labels(cx, id, own);
@@ -2559,17 +2478,16 @@ pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 			s.screen_tile_bottom,
 		)
 	};
-	let (mut x0, mut x1, mut y0, mut y1) = (left, right, top, bottom);
-	if let Some(clip) = rect {
+	let (x0, x1, y0, y1) = if let Some(clip) = rect {
 		let (mut x0_at, mut y0_at, mut x1_at, mut y1_at) = (0, 0, 0, 0);
 		let id = cx.ui.main_screen.id;
 		MainScreen::tile_from_point(cx, id, clip.left, clip.top, &mut x0_at, &mut y0_at);
 		MainScreen::tile_from_point(cx, id, clip.right, clip.bottom, &mut x1_at, &mut y1_at);
 		let gs = &*cx.gs;
-		x0 = wrap_x(gs, x0_at - 1);
-		y0 = wrap_y(gs, y0_at - 1);
-		x1 = wrap_x(gs, x1_at + 1);
-		y1 = wrap_y(gs, y1_at + 1);
+		let mut x0 = wrap_x(gs, x0_at - 1);
+		let mut y0 = wrap_y(gs, y0_at - 1);
+		let mut x1 = wrap_x(gs, x1_at + 1);
+		let mut y1 = wrap_y(gs, y1_at + 1);
 		set_clip(cx, surface, Some(clip));
 		// A range that wraps is taken on the side the screen is.
 		let (width, height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
@@ -2593,7 +2511,10 @@ pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 			y0 += height;
 			y1 += height;
 		}
-	}
+		(x0, x1, y0, y1)
+	} else {
+		(left, right, top, bottom)
+	};
 	for y in y0..=y1 {
 		for x in x0..=x1 {
 			let gs = &*cx.gs;
@@ -2610,14 +2531,14 @@ pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 				let map = &gs.scenario.map;
 				let nx = map.wrap_x(x + (k >> 1) - (k & 1));
 				let ny = map.wrap_y((k + 1) / 2 + y - 1);
-				if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
+				if !(0..map.width).contains(&nx) || !(0..map.height).contains(&ny) {
 					continue;
 				}
 				let corner = 1u32 << k;
 				let index = tile_index(gs, nx, ny);
-				if player <= 0 {
-					explored |= corner;
-				} else if gs.tiles[map.tile(gs, index)].explored & player_bit(gs, player) != 0 {
+				if player <= 0
+					|| gs.tiles[map.tile(gs, index)].explored & player_bit(gs, player) != 0
+				{
 					explored |= corner;
 				}
 				if let Some(city) = gs.scenario.map.renderer.city {
@@ -2635,16 +2556,16 @@ pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 					let bit = player_bit(gs, player);
 					let by_index = map.tile(gs, index);
 					let at = civ3_game::state::map::tile_at(gs, nx, ny);
-					let mut seen = gs.tiles[by_index].visible[0];
-					seen |= gs.tiles[at].visible[1];
-					seen |= gs.tiles[at].visible[2];
-					seen |= gs.tiles[at].visible_by_recon;
-					let mut on = seen & bit != 0;
-					if !on && debug_bits(cx.gs) & 1 == 1 {
-						let gs = &*cx.gs;
-						let t = gs.scenario.map.tile(gs, index);
-						on = gs.tiles[t].explored & player_bit(gs, player) != 0;
-					}
+					let seen = gs.tiles[by_index].visible[0]
+						| gs.tiles[at].visible[1]
+						| gs.tiles[at].visible[2]
+						| gs.tiles[at].visible_by_recon;
+					let on = seen & bit != 0
+						|| (debug_bits(cx.gs) & 1 == 1 && {
+							let gs = &*cx.gs;
+							let t = gs.scenario.map.tile(gs, index);
+							gs.tiles[t].explored & player_bit(gs, player) != 0
+						});
 					if on {
 						lit |= corner;
 					}
@@ -2661,8 +2582,7 @@ pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 			let px = (x - left - 1) * hw - scroll_x % hw;
 			let hh = tile_height(gs) / 2;
 			let py = (y - top - 1) * hh - scroll_y % hh;
-			let (tx, ty) = (wrap_x(gs, x), wrap_y(gs, y));
-			draw_fog_tile(cx, player, px, py, surface, explored, lit, tx, ty);
+			draw_fog_tile(cx, px, py, surface, explored, lit);
 		}
 	}
 	reset_clip(cx, surface);
@@ -2673,14 +2593,11 @@ pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 /// (unexplored), 1 (explored) or 2 (lit), none for all lit.
 pub fn draw_fog_tile(
 	cx: &mut UiCx<'_>,
-	player: i32,
 	px: i32,
 	py: i32,
 	surface: SurfaceAt,
 	explored: u32,
 	lit: u32,
-	x: i32,
-	y: i32,
 ) {
 	// Each corner a digit of base 3, the top's the lowest.
 	let mut picture: u8 = 0;
@@ -2718,8 +2635,8 @@ pub fn draw_fog_tile(
 
 /// Slot 20 for all the tiles the screen shows (0x005f4550): no place, no
 /// tile, -1s.
-pub fn base_forward(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, a2: Option<&Clip>) {
-	draw_area(cx, player, -1, -1, surface, a2, -1, -1);
+pub fn base_forward(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect: Option<&Clip>) {
+	draw_area(cx, player, -1, -1, surface, rect, -1, -1);
 }
 
 /// The renderer base's slot 20's body (0x005f4570): where the map has its
@@ -2741,14 +2658,13 @@ pub fn base_draw_layers(
 	// Each pass's layers, less those the clean map hides (the renderer's
 	// flags) where it is shown; the last pass's, the units', always.
 	for layers in [0x9u32, 0x4, 0x1fef0, 0x2] {
-		let shown = if clean_map(cx) != 0 {
+		let shown = if shows_clean_map(cx) {
 			!cx.gs.scenario.map.renderer.flags & layers
 		} else {
 			layers
 		};
 		tiles(cx, player, px, py, surface, rect, x, y, shown);
 	}
-	clean_map(cx);
 	tiles(cx, player, px, py, surface, rect, x, y, 0x100);
 }
 
@@ -2828,7 +2744,7 @@ pub fn draw_city_and_victory(
 	}
 	draw_city_image(cx, player, x, y, surface, px, py);
 	if tile_xy(cx.gs, x, y).has_victory_location() != 0 {
-		draw_victory_point(cx, player, x, y, surface, px, py);
+		draw_victory_point(cx, surface, px, py);
 	}
 }
 
@@ -2869,14 +2785,14 @@ pub fn draw_pollution(
 			}
 		}
 		let picture = if joined != 0 {
-			joined + 9
+			joined as i32 + 9
 		} else {
-			(rng.draw(10) & 0xffff) as u32
+			rng.draw(10) & 0xffff
 		};
 		if craters {
-			draw_craters(cx, picture as i32, surface, px, py);
+			draw_craters(cx, picture, surface, px, py);
 		} else {
-			draw_pollution_picture(cx, picture as i32, surface, px, py);
+			draw_pollution_picture(cx, picture, surface, px, py);
 		}
 	}
 }
@@ -2894,30 +2810,29 @@ pub fn draw_buildings(
 	let tile = |cx: &UiCx<'_>| tile_xy(cx.gs, x, y).clone();
 	let p = player as u32;
 	if tile(cx).get_unknown_24() != 0 {
-		let picture = (rng.draw(3) & 0xffff) as i32;
+		let picture = rng.draw(3) & 0xffff;
 		draw_ruins(cx, picture, surface, px, py);
 	}
 	if tile(cx).has_airfield(0) != 0 {
-		draw_airfield(cx, player, x, y, surface, px, py);
+		draw_airfield(cx, player, surface, px, py);
 	}
 	if tile(cx).has_mine(p) != 0 {
 		mine(cx, surface, px, py);
 	}
 	if tile(cx).has_barricade(p) != 0 {
-		draw_barricade(cx, player, x, y, surface, px, py);
+		draw_barricade(cx, player, surface, px, py);
 	} else if tile(cx).has_fortress(p) != 0 {
-		draw_fortress(cx, player, x, y, surface, px, py);
+		draw_fortress(cx, player, surface, px, py);
 	}
 	if tile(cx).has_goody_hut(p) != 0 {
-		let picture = (rng.draw(8) & 0xffff) as i32;
+		let picture = rng.draw(8) & 0xffff;
 		draw_goody_hut(cx, picture, surface, px, py);
 	}
 	if tile(cx).has_camp(0) != 0 && tile(cx).has_camp(p) != 0 {
-		let tribe = tile(cx).get_barbarian_tribe();
-		camp(cx, tribe as i32, surface, px, py);
+		camp(cx, surface, px, py);
 	}
 	if tile(cx).has_colony() {
-		draw_colony(cx, player, x, y, surface, px, py);
+		draw_colony(cx, player, surface, px, py);
 	}
 	if tile(cx).has_radar(0) != 0 {
 		draw_radar(cx, player, x, y, surface, px, py);
@@ -2926,7 +2841,7 @@ pub fn draw_buildings(
 		draw_outpost(cx, player, x, y, surface, px, py);
 	}
 	if tile(cx).has_victory_location() != 0 && !tile(cx).has_city() {
-		draw_victory_point(cx, player, x, y, surface, px, py);
+		draw_victory_point(cx, surface, px, py);
 	}
 }
 
@@ -3005,46 +2920,33 @@ pub fn draw_railroads(
 	}
 	let mut rng = seeded(gs, x, y, 15221, 3);
 	// All eight joined: one of 17 pictures from there.
-	let mut picture = joined;
-	if joined == 0xff {
-		picture += (rng.draw(0x11) & 0xffff) as u32;
-	}
-	railroads_picture(cx, picture as i32, surface, px, py);
+	let picture = if joined == 0xff {
+		joined as i32 + (rng.draw(0x11) & 0xffff)
+	} else {
+		joined as i32
+	};
+	railroads_picture(cx, picture, surface, px, py);
 }
 
 pub fn draw_yields(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i32, py: i32) {
 	let gs = &*cx.gs;
 	let mut rng = seeded(gs, x, y, 64536, 4);
 	let t = tile_xy(gs, x, y);
-	// One of three pictures of the terrain's, drawn below the picture's
-	// other arguments; with whether the tile is a landmark, but tundra's
-	// and flood plains'.
+	// One of three pictures of the terrain's, by a generator of its own; with
+	// whether the tile is a landmark, but tundra's and flood plains'.
 	let landmark = t.is_landmark() as i32;
-	type WithLandmark = fn(&mut UiCx<'_>, i32, SurfaceAt, i32, i32, i32);
-	type Plain = fn(&mut UiCx<'_>, i32, SurfaceAt, i32, i32);
-	let with_landmark: Option<WithLandmark> = match t.terrain_type() {
-		Tile::DESERT => Some(draw_yields_desert),
-		Tile::PLAINS => Some(draw_yields_plains),
-		Tile::GRASSLAND => {
-			if t.has_feature_16() != 0 {
-				Some(draw_yields_shield_grassland)
-			} else {
-				Some(draw_yields_grassland)
-			}
+	let (terrain, shield) = (t.terrain_type(), t.has_feature_16() != 0);
+	let picture = rng.draw(3) & 0xffff;
+	match terrain {
+		Tile::DESERT => yields_desert(cx, picture, surface, px, py, landmark),
+		Tile::PLAINS => yields_plains(cx, picture, surface, px, py, landmark),
+		Tile::GRASSLAND if shield => {
+			yields_shield_grassland(cx, picture, surface, px, py, landmark);
 		}
-		_ => None,
-	};
-	let plain: Option<Plain> = match t.terrain_type() {
-		Tile::TUNDRA => Some(draw_yields_tundra),
-		Tile::FLOOD_PLAIN => Some(draw_yields_flood_plain),
-		_ => None,
-	};
-	if let Some(paint) = with_landmark {
-		let picture = rng.draw(3) & 0xffff;
-		paint(cx, picture, surface, px, py, landmark);
-	} else if let Some(paint) = plain {
-		let picture = rng.draw(3) & 0xffff;
-		paint(cx, picture, surface, px, py);
+		Tile::GRASSLAND => yields_grassland(cx, picture, surface, px, py, landmark),
+		Tile::TUNDRA => draw_yields_tundra(cx, picture, surface, px, py),
+		Tile::FLOOD_PLAIN => draw_yields_flood_plain(cx, picture, surface, px, py),
+		_ => {}
 	}
 }
 
@@ -3075,137 +2977,21 @@ pub fn draw_territory(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px:
 			continue;
 		}
 		let terrain = |tx: i32, ty: i32| tile_xy(gs, tx, ty).terrain_type();
-		let mut outer = false;
-		if high
+		let outer = high
 			&& (terrain(nx, ny) == Tile::MOUNTAINS
 				|| terrain(nx, ny) == Tile::VOLCANO
 				|| terrain(nx, ny) == Tile::HILLS)
-		{
-			let (mx, my) = ((x + nx) / 2, (y + ny) / 2);
-			outer = if k == 1 || k == 2 {
-				(3 * mx - my) % 7 != 0 && (mx + 2 * my) % 5 != 0 && (7 * mx + my) % 11 != 0
-			} else {
-				(3 * mx - my) % 5 != 0 && (mx - 2 * my) % 5 != 0
+			&& {
+				let (mx, my) = ((x + nx) / 2, (y + ny) / 2);
+				if k == 1 || k == 2 {
+					(3 * mx - my) % 7 != 0 && (mx + 2 * my) % 5 != 0 && (7 * mx + my) % 11 != 0
+				} else {
+					(3 * mx - my) % 5 != 0 && (mx - 2 * my) % 5 != 0
+				}
 			};
-		}
 		let raised = py - if gs.scenario.map.zoomed(gs) { 4 } else { 8 };
-		border(cx, owner as i32, k, outer, x, y, surface, px, raised);
+		border(cx, owner as i32, k, outer, surface, px, raised);
 	}
-}
-
-// ------------------------- the slots that `crate::main::main_classes` defines
-
-/// Slot 65, the tile's layer 0x10000: nothing.
-pub fn draw_layer_10000(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	x: i32,
-	y: i32,
-	surface: SurfaceAt,
-	px: i32,
-	py: i32,
-) {
-}
-
-/// Slots 54 and 56: nothing.
-pub fn draw_units(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	surface: SurfaceAt,
-	x: i32,
-	y: i32,
-	px: i32,
-	py: i32,
-) {
-}
-pub fn draw_fog(
-	cx: &mut UiCx<'_>,
-	player: i32,
-	surface: SurfaceAt,
-	x: i32,
-	y: i32,
-	px: i32,
-	py: i32,
-) {
-}
-
-pub fn draw_terrain_images(
-	cx: &mut UiCx<'_>,
-	a0: i32,
-	a1: i32,
-	a2: SurfaceAt,
-	a3: i32,
-	a4: i32,
-	a5: u32,
-	a6: u32,
-) {
-	terrain_images(cx, a0, a1, a2, a3, a4, a5, a6 as u8 != 0);
-}
-pub fn draw_forests_large(
-	cx: &mut UiCx<'_>,
-	a0: i32,
-	a1: i32,
-	a2: SurfaceAt,
-	a3: i32,
-	a4: i32,
-	a5: u32,
-) {
-	forests_large(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
-}
-pub fn draw_forests_pines(
-	cx: &mut UiCx<'_>,
-	a0: i32,
-	a1: i32,
-	a2: SurfaceAt,
-	a3: i32,
-	a4: i32,
-	a5: u32,
-) {
-	forests_pines(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
-}
-pub fn draw_forests_small(
-	cx: &mut UiCx<'_>,
-	a0: i32,
-	a1: i32,
-	a2: SurfaceAt,
-	a3: i32,
-	a4: i32,
-	a5: u32,
-) {
-	forests_small(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
-}
-pub fn draw_hills(cx: &mut UiCx<'_>, a0: i32, a1: i32, a2: SurfaceAt, a3: i32, a4: i32, a5: u32) {
-	hills(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
-}
-pub fn draw_mountains_picture(
-	cx: &mut UiCx<'_>,
-	a0: i32,
-	a1: i32,
-	a2: SurfaceAt,
-	a3: i32,
-	a4: i32,
-	a5: u32,
-) {
-	mountains_picture(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
-}
-pub fn draw_yields_desert(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: i32) {
-	yields_desert(cx, a0, a1, a2, a3, a4);
-}
-pub fn draw_yields_plains(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: i32) {
-	yields_plains(cx, a0, a1, a2, a3, a4);
-}
-pub fn draw_yields_grassland(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: i32) {
-	yields_grassland(cx, a0, a1, a2, a3, a4);
-}
-pub fn draw_yields_shield_grassland(
-	cx: &mut UiCx<'_>,
-	a0: i32,
-	a1: SurfaceAt,
-	a2: i32,
-	a3: i32,
-	a4: i32,
-) {
-	yields_shield_grassland(cx, a0, a1, a2, a3, a4);
 }
 
 // ------------------------------------------------ its making and its end
@@ -3258,10 +3044,10 @@ pub fn construct(es: &mut EngineState, renderer: &mut MapRenderer) {
 		renderer.cached_art_paths[at].data_mut()[0] = 0;
 	}
 	// The rivers' two names, and the terrain's nine.
-	for name in renderer.cached_river_paths.iter_mut() {
+	for name in &mut renderer.cached_river_paths {
 		name.data_mut()[0] = 0;
 	}
-	for name in renderer.cached_terrain_paths.iter_mut() {
+	for name in &mut renderer.cached_terrain_paths {
 		name.data_mut()[0] = 0;
 	}
 	// The original empties 81 terrain names 0x104 bytes apart from 0x3570,
@@ -3304,11 +3090,6 @@ pub fn destruct(cx: &mut UiCx<'_>) {
 	let mut surface = std::mem::take(&mut cx.gs.scenario.map.renderer.surface);
 	surface.destruct(cx);
 	cx.gs.scenario.map.renderer.surface = surface;
-}
-
-/// Slot 3: the renderer destroyed; its place, for flag 1, is the map's.
-pub fn delete_owned(cx: &mut UiCx<'_>, flags: u32) {
-	destruct(cx);
 }
 
 #[cfg(test)]

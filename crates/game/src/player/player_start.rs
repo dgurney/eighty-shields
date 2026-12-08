@@ -375,7 +375,7 @@ impl Player {
 		// refused them.
 		for i in 0..landmasses {
 			let set = |array: &mut Option<Vec<i32>>, v: i32| {
-				if let Some(at) = array_at_mut(array, i) {
+				if let Some(at) = array_at_mut(array.as_deref_mut(), i) {
 					*at = v;
 				}
 			};

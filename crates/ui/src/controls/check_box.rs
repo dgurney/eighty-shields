@@ -79,7 +79,7 @@ impl CheckBoxState {
 			return 3;
 		};
 		let count = cx.ui.windows.part::<ListBoxBase>(id).rows.list.count;
-		CheckBoxState::mark(cx, id, count as u32, checked);
+		CheckBoxState::mark(cx, id, count as u32, checked != 0);
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		rows.name = Some(civ3_base::text::cstr::view(text).to_vec());
 		rows.unknown_20 = Word::Integer(0);
@@ -90,22 +90,18 @@ impl CheckBoxState {
 	/// (0x0061e1a0) The row of `row_id` checked where it was not, and not
 	/// where it was.
 	pub fn toggle_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
-		let on = if CheckBoxState::marked_id(cx, id, row_id) != 0 {
-			0
-		} else {
-			1
-		};
+		let on = !CheckBoxState::marked_id(cx, id, row_id);
 		CheckBoxState::mark_id(cx, id, row_id, on);
 	}
 
 	/// (0x0061e200) The row of `row_id` checked or not.
-	pub fn mark_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32, on: u32) {
+	pub fn mark_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32, on: bool) {
 		let row = seek(cx, id, row_id);
 		CheckBoxState::mark(cx, id, row, on);
 	}
 
-	/// (0x0061e290) Whether the row of `row_id` is checked: its bit.
-	pub fn marked_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) -> u32 {
+	/// (0x0061e290) Whether the row of `row_id` is checked.
+	pub fn marked_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) -> bool {
 		let row = seek(cx, id, row_id);
 		CheckBoxState::marked(cx, id, row)
 	}
@@ -113,28 +109,24 @@ impl CheckBoxState {
 	/// (0x0061e1d0) Row `row` checked where it was not, and not where it
 	/// was.
 	pub fn toggle(cx: &mut UiCx<'_>, id: WindowId, row: u32) {
-		let on = if CheckBoxState::marked(cx, id, row) != 0 {
-			0
-		} else {
-			1
-		};
+		let on = !CheckBoxState::marked(cx, id, row);
 		CheckBoxState::mark(cx, id, row, on);
 	}
 
 	/// (0x0061e300) Row `row`'s bit set or cleared.
-	pub fn mark(cx: &mut UiCx<'_>, id: WindowId, row: u32, on: u32) {
+	pub fn mark(cx: &mut UiCx<'_>, id: WindowId, row: u32, on: bool) {
 		let base = cx.ui.windows.part_mut::<ListBoxBase>(id);
 		let mask = base.selected as u32;
-		base.selected = if on != 0 {
+		base.selected = if on {
 			mask | bit(row as i32)
 		} else {
 			mask & !bit(row as i32)
 		} as i32;
 	}
 
-	/// (0x0061e340) Row `row`'s bit.
-	pub fn marked(cx: &mut UiCx<'_>, id: WindowId, row: u32) -> u32 {
-		cx.ui.windows.part::<ListBoxBase>(id).selected as u32 & bit(row as i32)
+	/// (0x0061e340) Whether row `row`'s bit is set.
+	pub fn marked(cx: &UiCx<'_>, id: WindowId, row: u32) -> bool {
+		cx.ui.windows.part::<ListBoxBase>(id).selected as u32 & bit(row as i32) != 0
 	}
 
 	/// (0x0061e360) The checked rows' mask set, and the box redrawn.

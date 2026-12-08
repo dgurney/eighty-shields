@@ -8,13 +8,12 @@
 //! methods the class overrides are `base_` methods.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::fread;
 use civ3_base::hash::{Hasher, Visit};
 use civ3_base::layout::SaveBytes;
 use civ3_base::{Fields, FixedString, Vtable, fourcc, vtable};
 use civ3_engine::state::EngineState;
 
-use crate::biq::reader::RecordReader;
+use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{new_block, record_at, resize_array};
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
@@ -183,53 +182,18 @@ impl Civilization {
 	/// format are left as they are (zero, as the section reader's zeroed
 	/// local and the zeroed heap leave them).
 	pub fn new_base() -> Self {
-		let mut r = Self::default();
-		r.vtable = vtable!(CIVILIZATION_BASE_VTABLE);
-		r.city_names_borrowed = 0;
-		r.military_leaders_borrowed = 0;
-		r.scientific_leaders_borrowed = 0;
-		r.unread = 0;
-		r.diplomacy_text = -1;
-		r.city_names = None;
-		r.military_leaders = None;
-		r.scientific_leaders = None;
-		r.leader_name.assign_padded(b"");
-		r.leader_title.assign_padded(b"");
-		r.civilopedia.assign_padded(b"");
-		r.adjective.assign_padded(b"");
-		r.name.assign_padded(b"");
-		r.noun.assign_padded(b"");
-		for k in 0..4 {
-			r.forward_animations[k].assign_padded(b"");
-			r.reverse_animations[k].assign_padded(b"");
+		Self {
+			vtable: vtable!(CIVILIZATION_BASE_VTABLE),
+			diplomacy_text: -1,
+			culture_group: -1,
+			aggression: clamp_int(0, -2, 2),
+			shunned_government: -1,
+			favourite_government: -1,
+			free_techs: [-1; 4],
+			king_unit: -1,
+			governor_settings: 0x11,
+			..Self::default()
 		}
-		r.culture_group = -1;
-		r.leader_gender = 0;
-		r.gender = 0;
-		r.aggression = clamp_int(0, -2, 2);
-		r.id = 0;
-		r.shunned_government = -1;
-		r.favourite_government = -1;
-		// The lists' setters, inline, with nothing to free: the lists are
-		// null.
-		r.city_names = None;
-		r.city_name_count = 0;
-		r.military_leaders = None;
-		r.military_leader_count = 0;
-		r.scientific_leaders = None;
-		r.scientific_leader_count = 0;
-		r.default_colour = 0;
-		r.unique_colour = 0;
-		for tech in &mut r.free_techs {
-			*tech = -1;
-		}
-		r.king_unit = -1;
-		r.traits = 0;
-		r.governor_settings = 0x11;
-		r.build_never = 0;
-		r.build_often = 0;
-		r.plurality = 0;
-		r
 	}
 
 	/// The scenario's class's constructor: the base's, then its vtable.
@@ -246,10 +210,6 @@ impl Civilization {
 	// (method_address_of_0x74). They read only the record's own fields,
 	// which the base class has: a record read into the base class (the
 	// section reader's local one) has no more.
-
-	pub fn base_get_free_tech(&self, i: i32) -> i32 {
-		self.free_techs[i as u32 as usize]
-	}
 
 	/// get_free_tech: the free tech at `i`, unchecked.
 	pub fn get_free_tech(&self, i: i32) -> i32 {
@@ -298,10 +258,6 @@ impl Civilization {
 
 	/// has_trait: the trait's bit of `traits`, the shift's count taken mod
 	/// 32.
-	pub fn base_has_trait(&self, t: i32) -> u32 {
-		u32::from(self.traits & (1u32 << (t as u32 & 31)) != 0)
-	}
-
 	pub fn has_trait(&self, t: i32) -> u32 {
 		u32::from(self.traits & (1u32 << (t as u32 & 31)) != 0)
 	}
@@ -325,24 +281,12 @@ impl Civilization {
 		v.clamp(-2, 2)
 	}
 
-	pub fn set_city_names(&mut self, count: u32, allocate: u32) -> u32 {
-		set_list(city_names(self), count, allocate & 0xff != 0)
-	}
-
-	pub fn set_military_leaders(&mut self, count: u32, allocate: u32) -> u32 {
-		set_list(military_leaders(self), count, allocate & 0xff != 0)
-	}
-
-	pub fn set_scientific_leaders(&mut self, count: u32, allocate: u32) -> u32 {
-		set_list(scientific_leaders(self), count, allocate & 0xff != 0)
-	}
-
 	/// read(file): the record, whose lists it allocates as it reads their
 	/// counts (a list that does not fit whole is not read, and what is left
 	/// is read as the fields after it, as in the original), a format of 0
 	/// converted (its flavours were in bits 8 to 14 of the traits), and the
-	/// rest skipped. A format that is not read is 0. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// rest skipped. A format that is not read is 0.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut f = RecordReader::new(file, self.unread);
 		f.read_length();
 		if f.left() >= 4 {
@@ -389,28 +333,20 @@ impl Civilization {
 		}
 		read_list(&mut f, scientific_leaders(self));
 		if self.format == 0 {
-			let traits = self.traits;
-			if traits & Self::OLD_FLAVOURS != 0 {
-				for bit in 8..=14u32 {
-					if traits & 1 << bit != 0 {
-						self.flavours |= 1 << (bit - 8);
-					}
-				}
-				self.traits = traits & !Self::OLD_FLAVOURS;
+			let old = self.traits & Self::OLD_FLAVOURS;
+			if old != 0 {
+				self.flavours |= old >> 8;
+				self.traits &= !Self::OLD_FLAVOURS;
 			}
 			self.format = Self::CURRENT_FORMAT;
 		}
 		self.unread = f.left();
-		f.finish() as i32
-	}
-
-	pub fn get_traits(&self) -> u32 {
-		self.traits
+		f.finish();
 	}
 
 	/// assign(src): src's fields, its texts through its name getters
-	/// (virtual: src's class's), its free techs through get_free_tech, its
-	/// aggression clamped; each list shared if src borrows it, else copied.
+	/// (virtual: src's class's), its aggression clamped; each list shared if
+	/// src borrows it, else copied.
 	/// The base's record read by the section's reader, assigned to the
 	/// scenario's.
 	pub fn assign(&mut self, es: &mut EngineState, src: &Civilization) {
@@ -418,20 +354,20 @@ impl Civilization {
 		self.unread = src.unread;
 		assign_list(
 			city_names(self),
-			&src.city_names,
-			src.city_names_borrowed,
+			src.city_names.as_deref(),
+			src.city_names_borrowed != 0,
 			src.city_name_count,
 		);
 		assign_list(
 			military_leaders(self),
-			&src.military_leaders,
-			src.military_leaders_borrowed,
+			src.military_leaders.as_deref(),
+			src.military_leaders_borrowed != 0,
 			src.military_leader_count,
 		);
 		assign_list(
 			scientific_leaders(self),
-			&src.scientific_leaders,
-			src.scientific_leaders_borrowed,
+			src.scientific_leaders.as_deref(),
+			src.scientific_leaders_borrowed != 0,
 			src.scientific_leader_count,
 		);
 		// The texts from src's getters, but for the civilopedia's key, which
@@ -458,11 +394,19 @@ impl Civilization {
 		} else {
 			src.base_get_noun()
 		});
-		// The animations; the original keeps the reverse ones' source in its
-		// argument's slot, which it leaves past the last.
-		for k in 0..4 {
-			self.forward_animations[k].assign_padded(src.forward_animations[k].view());
-			self.reverse_animations[k].assign_padded(src.reverse_animations[k].view());
+		for (to, from) in self
+			.forward_animations
+			.iter_mut()
+			.zip(&src.forward_animations)
+		{
+			to.assign_padded(from.view());
+		}
+		for (to, from) in self
+			.reverse_animations
+			.iter_mut()
+			.zip(&src.reverse_animations)
+		{
+			to.assign_padded(from.view());
 		}
 		self.culture_group = src.culture_group;
 		self.leader_gender = src.leader_gender;
@@ -473,13 +417,7 @@ impl Civilization {
 		self.favourite_government = src.favourite_government;
 		self.default_colour = src.default_colour;
 		self.unique_colour = src.unique_colour;
-		for k in 0..4 {
-			self.free_techs[k] = if derived {
-				src.get_free_tech(k as i32)
-			} else {
-				src.base_get_free_tech(k as i32)
-			};
-		}
+		self.free_techs = src.free_techs;
 		self.traits = src.traits;
 		self.governor_settings = src.governor_settings;
 		self.build_never = src.build_never;
@@ -492,11 +430,15 @@ impl Civilization {
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order, each list's names after its count. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order, each list's names after its count.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		write_list(&mut w, &self.city_names, self.city_name_count);
-		write_list(&mut w, &self.military_leaders, self.military_leader_count);
+		write_list(&mut w, self.city_names.as_deref(), self.city_name_count);
+		write_list(
+			&mut w,
+			self.military_leaders.as_deref(),
+			self.military_leader_count,
+		);
 		w.one_field(&self.leader_name);
 		w.one_field(&self.leader_title);
 		w.one_field(&self.civilopedia);
@@ -526,10 +468,10 @@ impl Civilization {
 		w.one_field(&self.diplomacy_text);
 		write_list(
 			&mut w,
-			&self.scientific_leaders,
+			self.scientific_leaders.as_deref(),
 			self.scientific_leader_count,
 		);
-		w.finish()
+		w.finish();
 	}
 }
 
@@ -537,13 +479,13 @@ impl Scenario {
 	/// resize(count): the array destroyed and a new one of `count`
 	/// constructed records, after their count; none for a count of 0 or
 	/// less, or if the allocation fails. The count is stored anyway.
-	pub fn resize_civilizations(&mut self, count: i32) -> u32 {
+	pub fn resize_civilizations(&mut self, count: i32) {
 		resize_array(
 			&mut self.civilizations,
 			&mut self.civilization_count,
 			count,
 			Civilization::new,
-		)
+		);
 	}
 
 	/// The section's reader: a local record of the base class, the tag and
@@ -559,15 +501,9 @@ impl Scenario {
 		// the fields it leaves (the flavours and the format), which the
 		// original's frame has unset, reach the records.
 		let mut temp = Civilization::new_base();
-		let _tag = read_dword(file);
-		let count = read_dword(file) as i32;
-		let n = if count < Civilization::MOST {
-			count
-		} else {
-			Civilization::MOST
-		};
+		let count = read_header(file) as i32;
 		// The resize, which the original inlines.
-		self.resize_civilizations(n);
+		self.resize_civilizations(count.min(Civilization::MOST));
 		for k in 0..count {
 			temp.read(file);
 			if k >= Civilization::MOST {
@@ -591,14 +527,6 @@ impl Scenario {
 fn grammar(es: &mut EngineState, gender: i32, plural: i32) {
 	es.text_param_default_plural = plural;
 	es.text_param_default_gender = gender;
-}
-
-/// `fread(&x, 4, 1, file)` into a dword of the frame that was 0: a file
-/// that ends inside it leaves the bytes it lacks.
-fn read_dword(file: &mut CrtFile) -> u32 {
-	let mut bytes = [0u8; 4];
-	fread(&mut bytes, 4, 1, file);
-	u32::from_le_bytes(bytes)
 }
 
 /// One of the record's lists: its names, whether they are another record's,
@@ -633,37 +561,18 @@ fn scientific_leaders(r: &mut Civilization) -> NameList<'_, LeaderName> {
 	}
 }
 
-/// The list's names freed (unless they are another record's) and `count`
-/// of them allocated; without allocation the names belong to another
-/// record. Returns what the original leaves: the count, or 0 where it
-/// allocates (operator new's result, the names' block, in eax).
-fn set_list<T: Clone + Default + SaveBytes>(
-	list: NameList<'_, T>,
-	count: u32,
-	allocate: bool,
-) -> u32 {
-	*list.names = None;
-	*list.count = count as i32;
-	if count == 0 {
-		return count;
-	}
-	if !allocate {
-		*list.borrowed = 1;
-		return count;
-	}
-	*list.names = new_block(count, T::default());
-	*list.borrowed = 0;
-	0
-}
-
-/// The list's count read whatever is left, and the names allocated for it.
+/// The list's count read whatever is left, and the names freed and
+/// allocated for it, as the list's setter does.
 fn read_list_count<T: Clone + Default + SaveBytes>(
 	reader: &mut RecordReader<'_>,
 	list: NameList<'_, T>,
 ) {
 	reader.read_of(list.count);
-	let count = *list.count as u32;
-	set_list(list, count, true);
+	*list.names = None;
+	if *list.count != 0 {
+		*list.names = new_block(*list.count as u32, T::default());
+		*list.borrowed = 0;
+	}
 }
 
 /// The list's names, where what is left holds all of them.
@@ -676,13 +585,12 @@ fn read_list<T: SaveBytes>(reader: &mut RecordReader<'_>, list: NameList<'_, T>)
 	}
 }
 
-fn write_list<T: SaveBytes>(writer: &mut RecordWriter<'_>, names: &Option<Vec<T>>, count: i32) {
+fn write_list<T: SaveBytes>(writer: &mut RecordWriter<'_>, names: Option<&[T]>, count: i32) {
 	writer.one_field(&count);
-	if count == 0 {
-		return;
-	}
-	if let Some(names) = names {
-		writer.items(&names[..]);
+	if count != 0
+		&& let Some(names) = names
+	{
+		writer.items(names);
 	}
 }
 
@@ -693,26 +601,23 @@ fn write_list<T: SaveBytes>(writer: &mut RecordWriter<'_>, names: &Option<Vec<T>
 /// setters, and with allocation.
 fn assign_list<T: Clone + Default + SaveBytes>(
 	dst: NameList<'_, T>,
-	src_names: &Option<Vec<T>>,
-	src_borrowed: u32,
-	src_count: i32,
+	src_names: Option<&[T]>,
+	src_borrowed: bool,
+	count: i32,
 ) {
-	let count = src_count;
 	*dst.names = None;
 	*dst.count = count;
-	if src_borrowed != 0 {
+	if src_borrowed {
 		if count != 0 {
 			*dst.borrowed = 1;
 		}
-		*dst.names = src_names.clone();
+		*dst.names = src_names.map(<[T]>::to_vec);
 		return;
 	}
 	if count != 0 {
 		*dst.names = new_block(count as u32, T::default());
 		*dst.borrowed = 0;
-	}
-	if *dst.count != 0 {
-		if let (Some(to), Some(from)) = (dst.names.as_mut(), src_names.as_ref()) {
+		if let (Some(to), Some(from)) = (dst.names.as_mut(), src_names) {
 			let n = to.len().min(from.len());
 			to[..n].clone_from_slice(&from[..n]);
 		}
@@ -785,7 +690,7 @@ mod tests {
 		assert_eq!(c.has_trait(Civilization::SEAFARING as i32), 1);
 		// The shift's count is taken mod 32.
 		assert_eq!(c.has_trait(32), 1);
-		assert_eq!(c.base_has_trait(1), 0);
+		assert_eq!(c.has_trait(1), 0);
 		let mut es = Box::new(EngineState::new());
 		c.name.assign_padded(b"Babylon");
 		(c.gender, c.plurality) = (1, 1);

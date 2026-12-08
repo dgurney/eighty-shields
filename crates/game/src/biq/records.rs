@@ -24,46 +24,49 @@ pub fn new_block<T: Clone + OriginalLayout>(count: u32, value: T) -> Option<Vec<
 	allocates::<T>(count, 0).then(|| vec![value; count as usize])
 }
 
+/// The resize of a section's array: the array freed, then `count` records
+/// made by `make` in a block of `header` bytes more (none for a count of 0
+/// or less, or if the allocation fails); the count is stored anyway.
+fn resize<V: OriginalLayout>(
+	array: &mut Option<Vec<V>>,
+	count_field: &mut i32,
+	count: i32,
+	header: u32,
+	make: impl FnMut() -> V,
+) {
+	*array = None;
+	if count > 0 && allocates::<V>(count as u32, header) {
+		*array = Some(std::iter::repeat_with(make).take(count as usize).collect());
+	}
+	*count_field = count;
+}
+
 /// The resize of a section's array of records with a destructor (PRTO's,
 /// TERR's, RACE's and the map's sections' and LEAD's), the scenario's
 /// method: the records ended and the array freed, then `count` records made
 /// by `make` (the records' constructor) in an array with the count before
-/// it (none for 0 or less, or if the allocation fails); the array and its
-/// count are the scenario's fields. The original leaves operator delete's
-/// eax, or the constructor iterator's count, which no caller reads; here the
-/// count made, or 0.
+/// it, as new[] makes it; the array and its count are the scenario's
+/// fields.
 pub fn resize_array<V: OriginalLayout>(
 	array: &mut Option<Vec<V>>,
 	count_field: &mut i32,
 	count: i32,
 	make: impl FnMut() -> V,
-) -> u32 {
-	*array = None;
-	let mut result = 0;
-	// new[]'s block has the count before the records.
-	if count > 0 && allocates::<V>(count as u32, 4) {
-		*array = Some(std::iter::repeat_with(make).take(count as usize).collect());
-		result = count as u32;
-	}
-	*count_field = count;
-	result
+) {
+	resize(array, count_field, count, 4, make);
 }
 
 /// The resize of a section's array of records without a destructor
-/// (BLDG's, TECH's, CTZN's and GOOD's), as resize_array's: the array freed,
-/// then `count` records, each made by its constructor in a loop of the
-/// original's (none for 0 or less, or if the allocation fails).
+/// (BLDG's, TECH's, CTZN's and GOOD's), as resize_array's but without the
+/// count before the records, each made by its constructor in a loop of the
+/// original's.
 pub fn resize_records<V: OriginalLayout>(
 	array: &mut Option<Vec<V>>,
 	count_field: &mut i32,
 	count: i32,
 	make: impl FnMut() -> V,
 ) {
-	*array = None;
-	if count > 0 && allocates::<V>(count as u32, 0) {
-		*array = Some(std::iter::repeat_with(make).take(count as usize).collect());
-	}
-	*count_field = count;
+	resize(array, count_field, count, 0, make);
 }
 
 /// The record at `index` of a section's array where the array has it. The
@@ -77,12 +80,12 @@ pub fn record_at<V>(array: &mut Option<Vec<V>>, index: usize) -> Option<&mut V> 
 /// A record read by `read` into the array's record at `index`, or, where
 /// the array has none there (the original reads it past the array), into a
 /// record of its own that goes after: the file moves on as the original's
-/// does.
-pub fn read_record<V: Default>(
+/// does. Returns what `read` gives.
+pub fn read_record<V: Default, R>(
 	array: &mut Option<Vec<V>>,
 	index: usize,
-	read: impl FnOnce(&mut V),
-) {
+	read: impl FnOnce(&mut V) -> R,
+) -> R {
 	match record_at(array, index) {
 		Some(record) => read(record),
 		None => read(&mut V::default()),
@@ -96,12 +99,12 @@ mod tests {
 	#[test]
 	fn resizes() {
 		let (mut array, mut count) = (Some(vec![1i32, 2]), 2);
-		assert_eq!(resize_array(&mut array, &mut count, 3, || 7), 3);
+		resize_array(&mut array, &mut count, 3, || 7);
 		assert_eq!((array.as_deref(), count), (Some(&[7, 7, 7][..]), 3));
 		resize_records(&mut array, &mut count, -1, || 0);
 		assert_eq!((array.as_deref(), count), (None, -1));
 		// A count whose bytes pass the heap's limit gets no array.
-		assert_eq!(resize_array(&mut array, &mut count, 0x3fff_fff8, || 0), 0);
+		resize_array(&mut array, &mut count, 0x3fff_fff8, || 0);
 		assert_eq!((array.as_deref(), count), (None, 0x3fff_fff8));
 		assert_eq!(new_block(2u32, -1i32).as_deref(), Some(&[-1, -1][..]));
 		assert_eq!(new_block(0x4000_0001u32, 0i32), None);

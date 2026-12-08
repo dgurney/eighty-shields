@@ -275,8 +275,7 @@ impl CityForm {
 			return open_pedia(cx, STR_GCON_MOODS);
 		}
 		if contains(&rect(form(cx, id).units_box), x, y) {
-			let row = CityForm::unit_row_at(cx, id, x, y);
-			if row >= 0 {
+			if let Some(row) = CityForm::unit_row_at(cx, id, x, y) {
 				let first = form(cx, id).first_unit_row;
 				CityForm::unit_menu(cx, id, x, y, first + row);
 				return;

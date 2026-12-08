@@ -26,13 +26,10 @@ const fn ko(flag: u32, kinds: i32, often: i32) -> Kinds {
 }
 
 fn of(flags: u32, often: bool, table: &[Kinds]) -> i32 {
-	let mut k = 0;
-	for e in table {
-		if flags & e.flag != 0 {
-			k |= e.kinds | if often { e.often } else { 0 };
-		}
-	}
-	k
+	table
+		.iter()
+		.filter(|e| flags & e.flag != 0)
+		.fold(0, |k, e| k | e.kinds | if often { e.often } else { 0 })
 }
 
 const BUILDING_FLAGS: [Kinds; 21] = [
@@ -133,8 +130,6 @@ const JOB_ADDS: [Kinds; 5] = [
 	k(0x2, 0x182),
 ];
 
-const MAP_JOBS: u32 = 13;
-
 fn happy(b: &Building) -> bool {
 	b.happy > 0 || b.happy_all_cities > 0
 }
@@ -143,17 +138,17 @@ impl Game {
 	/// The kinds of builds that a BLDG record is, those its often counts for
 	/// with `often`; recursively including kinds from buildings gained free
 	/// in every city or on the continent.
-	pub fn kinds_of_building(gs: &mut GameState, building: i32, often: bool) -> i32 {
+	pub fn kinds_of_building(gs: &GameState, building: i32, often: bool) -> i32 {
 		let b = scenario::building(gs, building);
 		let (every, continent) = (b.gain_in_every_city, b.gain_on_continent);
-		let mut k = 0;
-		if every != -1 {
-			k = Game::kinds_of_building(gs, every, often);
-		}
+		let mut k = if every != -1 {
+			Game::kinds_of_building(gs, every, often)
+		} else {
+			0
+		};
 		if continent != -1 {
 			k |= Game::kinds_of_building(gs, continent, often);
 		}
-		let b = scenario::building(gs, building);
 		k |= of(b.flags, often, &BUILDING_FLAGS);
 		k |= of(b.wonder_flags, often, &WONDER_FLAGS);
 		k |= of(b.small_wonder_flags, often, &SMALL_WONDER_FLAGS);
@@ -185,7 +180,7 @@ impl Game {
 	}
 
 	/// The kinds of builds that a PRTO record is, by its AI strategies.
-	pub fn kinds_of_unit_type(gs: &mut GameState, r#type: i32, often: bool) -> i32 {
+	pub fn kinds_of_unit_type(gs: &GameState, r#type: i32, often: bool) -> i32 {
 		of(
 			scenario::unit_type(gs, r#type).ai_strategies,
 			often,
@@ -200,17 +195,13 @@ impl Game {
 	/// A worker job past the scenario's TFRM records, of an edited scenario
 	/// with fewer than the map's 13, needs no tech, where the original
 	/// reads its tech past the records.
-	pub fn kinds_of_tech(gs: &mut GameState, tech: i32) -> i32 {
+	pub fn kinds_of_tech(gs: &GameState, tech: i32) -> i32 {
 		let s = &gs.scenario;
 		let mut k = of(scenario::tech(gs, tech).flags, false, &TECH_FLAGS);
-		let m = &s.map;
 		let jobs = s.worker_jobs.as_deref().unwrap_or(&[]);
-		for j in 0..MAP_JOBS {
-			if jobs
-				.get(j as usize)
-				.is_some_and(|job| job.required_tech == tech)
-			{
-				k |= of(m.jobs[j as usize].adds, false, &JOB_ADDS);
+		for (job, map_job) in jobs.iter().zip(&s.map.jobs) {
+			if job.required_tech == tech {
+				k |= of(map_job.adds, false, &JOB_ADDS);
 			}
 		}
 		for i in 0..s.resource_count {
@@ -228,14 +219,12 @@ impl Game {
 				k |= 0x200;
 			}
 		}
-		let types = gs.scenario.unit_type_count;
-		for i in 0..types {
+		for i in 0..s.unit_type_count {
 			if scenario::unit_type(gs, i).required_tech == tech {
 				k |= Game::kinds_of_unit_type(gs, i, true);
 			}
 		}
-		let governments = gs.scenario.government_count;
-		for i in 0..governments {
+		for i in 0..s.government_count {
 			let gov = scenario::government(gs, i);
 			if gov.required_tech != tech {
 				continue;
@@ -247,15 +236,13 @@ impl Game {
 				k |= 0xe00;
 			}
 		}
-		let buildings = gs.scenario.building_count;
-		for i in 0..buildings {
+		for i in 0..s.building_count {
 			if scenario::building(gs, i).required_tech == tech {
 				k |= Game::kinds_of_building(gs, i, true);
 			}
 		}
-		let citizens = gs.scenario.citizen_count;
-		for i in 0..citizens {
-			let z = scenario::record(&gs.scenario.citizens, i);
+		for i in 0..s.citizen_count {
+			let z = scenario::record(&s.citizens, i);
 			if z.required_tech != tech {
 				continue;
 			}

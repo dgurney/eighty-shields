@@ -185,45 +185,32 @@ impl Scenario {
 				key(out, Some(suffix));
 				cstr::append(out, era_entry.view());
 			};
-			// A variant's entries: the era's, else the one without it.
-			let variant = |cx: &mut Cx<'_>,
-			               out: &mut [u8],
-			               era_suffix: &[u8],
-			               suffix: &[u8],
-			               found: &mut bool,
-			               folder: &mut Option<Vec<u8>>| {
+			// A variant's entries: the era's, else the one without it. Whether
+			// the era's was there, and the line after the entry found.
+			let variant = |cx: &mut Cx<'_>, out: &mut [u8], era_suffix: &[u8], suffix: &[u8]| {
 				let file = icons(cx);
 				with_era(out, era_suffix);
 				if open(cx, &file, out) {
-					*found = true;
-					*folder = line(cx);
-					return;
+					return (true, line(cx));
 				}
 				key(out, Some(suffix));
-				if open(cx, &file, out) {
-					*folder = line(cx);
-				}
+				(false, if open(cx, &file, out) { line(cx) } else { None })
 			};
 			if Unit::is_scientific_leader(cx.gs, unit) {
-				variant(
+				let (of_era, line) = variant(
 					cx,
 					output,
 					STR_ANIM_SCIENTIFIC_ERA,
 					STR_UNIT_ICON_SCIENTIFIC,
-					&mut found,
-					&mut folder,
 				);
+				found |= of_era;
+				folder = line;
 			}
 			let (race, owner) = (cx.gs.units[unit].race, cx.gs.units[unit].owner);
 			if folder.is_none() && race != race_of(cx, owner) {
-				variant(
-					cx,
-					output,
-					STR_ANIM_SLAVE_ERA,
-					STR_ANIM_SLAVE,
-					&mut found,
-					&mut folder,
-				);
+				let (of_era, line) = variant(cx, output, STR_ANIM_SLAVE_ERA, STR_ANIM_SLAVE);
+				found |= of_era;
+				folder = line;
 			}
 			if folder.is_none() {
 				let file = icons(cx);

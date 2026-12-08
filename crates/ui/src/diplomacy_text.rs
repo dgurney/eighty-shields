@@ -208,14 +208,9 @@ pub(crate) fn table_shift(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	if mode == 2 || mode == 3 { 0x8a } else { 0 }
 }
 
-/// The rows that the player's choices have: nine, by four of the surface's
-/// line heights, as the original computes it each time.
+/// The rows that the player's choices have: nine of the surface's lines,
+/// as the original divides them out each time.
 pub(crate) fn choice_rows(cx: &mut UiCx<'_>, id: WindowId, function: &str) -> i32 {
-	let surface = surface_of(id);
-	let shift = table_shift(cx, id) as u32;
-	let mut room = (line_height(cx, surface) as u32).wrapping_mul(3);
-	room = room.wrapping_sub(line_height(cx, surface) as u32);
-	room = room.wrapping_add(line_height(cx, surface) as u32);
-	room = room.wrapping_mul(3).wrapping_sub(shift).wrapping_add(shift);
-	checked_div(room as i32, line_height(cx, surface), function)
+	let line = line_height(cx, surface_of(id));
+	checked_div((line as u32).wrapping_mul(9) as i32, line, function)
 }

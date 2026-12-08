@@ -101,10 +101,10 @@ fn records(cx: &mut Cx<'_>, r: &mut Lcg) {
 	s.map.stored_continent_count = LANDMASSES as u16;
 	let mut f = Flavors::new(cx);
 	f.count = FLAVORS;
-	for i in 0..FLAVORS as usize {
-		let relations = f.flavors.first[i].relations.first.as_mut().unwrap();
-		for j in 0..FLAVORS as usize {
-			relations[j] = r.below(121);
+	for flavor in &mut f.flavors.first[..FLAVORS as usize] {
+		let relations = flavor.relations.first.as_mut().unwrap();
+		for relation in &mut relations[..FLAVORS as usize] {
+			*relation = r.below(121);
 		}
 	}
 	cx.gs.scenario.flavors = Some(f);
@@ -119,8 +119,8 @@ fn records(cx: &mut Cx<'_>, r: &mut Lcg) {
 	g.per_tech_1 = Some((0..TECHS).map(|_| (r.next() & 0xff) as i32).collect());
 	cx.gs.flavor_relation_type = r.below(5);
 	cx.gs.scenario.map.resource_counts = Some((0..GOODS).map(|_| r.below(4)).collect());
-	for k in 0..32 {
-		cx.gs.game.players_by_rank[k] = k as i32 % PLAYERS;
+	for (k, rank) in cx.gs.game.players_by_rank.iter_mut().enumerate() {
+		*rank = k as i32 % PLAYERS;
 	}
 }
 
@@ -144,8 +144,8 @@ fn player_fields(gs: &mut GameState, r: &mut Lcg) {
 		p.capital = -1;
 		p.research = r.below(TECHS as u32);
 		for q in 0..PLAYERS as usize {
-			for k in 0..19 {
-				p.relations[q][k] = r.below(6);
+			for relation in &mut p.relations[q] {
+				*relation = r.below(6);
 			}
 			p.at_war[q] = u8::from(r.below(3) == 0);
 			p.embassy[q] = r.below(2) as u8;
@@ -396,9 +396,9 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 		setup.playable_civ_count = CIVS - 1;
 		setup.playable_civs = Some((1..CIVS).collect());
 		setup.civ_alliances = Some((1..CIVS).map(|_| r.below(5)).collect());
-		for a in 0..5 {
-			for b in 0..5 {
-				setup.alliance_wars[a][b] = r.below(2);
+		for wars in &mut setup.alliance_wars {
+			for war in wars {
+				*war = r.below(2);
 			}
 		}
 	}
@@ -440,8 +440,8 @@ fn a_deal_run_short_holds_only_its_items() {
 	let list = &mut gs.players[1].lists[2];
 	list.append(-1, 3, 30);
 	list.append(5, 1, 0);
-	assert!(Player::deal_holds(&mut gs, 1, 2, 5, 1));
-	assert!(!Player::deal_holds(&mut gs, 1, 2, 7, 0));
+	assert!(Player::deal_holds(&gs, 1, 2, 5, 1));
+	assert!(!Player::deal_holds(&gs, 1, 2, 7, 0));
 }
 
 /// A player without arrays by landmass, as one out of the game has, has no
@@ -454,10 +454,10 @@ fn a_player_without_landmass_arrays_shares_none() {
 	gs.players[1].cities_on_landmass = Some(vec![1, 1]);
 	gs.players[2].cities_on_landmass = None;
 	gs.players[3].cities_on_landmass = Some(vec![1]);
-	assert!(!Player::shares_landmass(&mut gs, 1, 2));
-	assert!(Player::shares_landmass(&mut gs, 1, 3));
+	assert!(!Player::shares_landmass(&gs, 1, 2));
+	assert!(Player::shares_landmass(&gs, 1, 3));
 	gs.players[3].cities_on_landmass = Some(vec![0]);
-	assert!(!Player::shares_landmass(&mut gs, 1, 3));
+	assert!(!Player::shares_landmass(&gs, 1, 3));
 }
 
 /// A government's espionage level past the table takes the nearest level's

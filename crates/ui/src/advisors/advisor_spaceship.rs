@@ -754,37 +754,36 @@ impl Spaceship {
 	}
 
 	/// A key: none while it is locked; Enter and Escape close it, as do F1
-	/// to F9 and F11, which it keeps for the main screen.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, modifiers: u32, key: i32) -> i32 {
+	/// to F9 and F11, which it keeps for the main screen. Whether it took
+	/// the key.
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> bool {
 		let ship = ship_mut(cx, id);
 		if ship.locked != 0 {
-			return 1;
+			return true;
 		}
 		if key == 0xd || key == 0x1b {
 			ship.closing = 1;
-			return 1;
+			return true;
 		}
 		// F1 to F9 and F11.
 		if (0x70..=0x78).contains(&key) || key == 0x7a {
 			ship.kept_key = key as u32;
 			ship.closing = 1;
-			return 1;
+			return true;
 		}
-		0
+		false
 	}
 
 	/// A link's page opened in the Civilopedia.
-	pub fn open_page(cx: &mut UiCx<'_>, id: WindowId, modifiers: u32, page: &[u8]) -> i32 {
+	pub fn open_page(cx: &mut UiCx<'_>, page: &[u8]) {
 		let civilopedia = cx.ui.civilopedia.id;
 		Civilopedia::open_entry(cx, civilopedia, page, 1);
-		0
 	}
 
 	/// A link's entry shown in the Civilopedia.
-	pub fn show_entry(cx: &mut UiCx<'_>, id: WindowId, modifiers: u32, entry: u32) -> i32 {
+	pub fn show_entry(cx: &mut UiCx<'_>, entry: i32) {
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::show_entry(cx, civilopedia, entry as i32, 1);
-		0
+		Civilopedia::show_entry(cx, civilopedia, entry, 1);
 	}
 
 	/// A left press: a button's hot spot pressed, or an unbuilt part's: the

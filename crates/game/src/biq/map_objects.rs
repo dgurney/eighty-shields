@@ -5,8 +5,7 @@
 //! each record constructed by reset. Their writes (writer.rs) are native,
 //! beside the readers; no caller in the game writes these sections: the
 //! save's and the network transfer's masks leave them out. Each
-//! write(file): the record's length and fields, as its reader reads them;
-//! fseek's result.
+//! write(file): the record's length and fields, as its reader reads them.
 //!
 //! The readers (reader.rs) keep what is left of the length in their
 //! argument's slot, which the length is read into. The writes write the
@@ -78,14 +77,13 @@ impl City {
 	/// The constructor: no buildings, then the reset.
 	pub fn new() -> Self {
 		let mut r = Self::default();
-		r.buildings = None;
 		r.reset();
 		r
 	}
 
 	/// reset(): no walls, palace, name or buildings, the owner and the
-	/// coordinates cleared, size 1. Returns -1, what the original leaves.
-	pub fn reset(&mut self) -> u32 {
+	/// coordinates cleared, size 1.
+	pub fn reset(&mut self) {
 		self.has_palace = 0;
 		self.has_walls = 0;
 		self.name.assign_padded(b"");
@@ -100,41 +98,28 @@ impl City {
 		self.y = -1;
 		self.border_level = 1;
 		self.use_auto_name = 0;
-		0xffff_ffff
 	}
 
-	/// The buildings' array of `n` allocated, each -1, as `rep stosd` of
-	/// the count's bytes fills it.
-	fn allocate_buildings(&mut self, n: u32) {
-		self.buildings = new_block(n, -1);
-	}
-
-	/// set_building_count(n): the buildings freed, and n of them allocated.
-	/// Returns what the original leaves: -1 if it allocates, else 0.
-	pub fn set_building_count(&mut self, n: u32) -> u32 {
+	/// set_building_count(n): the buildings freed, and n of them allocated,
+	/// each -1, as `rep stosd` of the count's bytes fills them.
+	pub fn set_building_count(&mut self, n: u32) {
 		self.buildings = None;
 		self.building_count = n as i32;
-		if n == 0 {
-			return n;
+		if n != 0 {
+			self.buildings = new_block(n, -1);
 		}
-		self.allocate_buildings(n);
-		0xffff_ffff
 	}
 
 	/// The reader (reader.rs), which keeps what is left of the length in its
-	/// argument's slot. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// argument's slot.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		let _ = r.field_of(&mut self.has_walls) && r.field_of(&mut self.has_palace);
 		r.field_of(&mut self.name);
 		if r.field_of(&mut self.owner_type) && r.left() >= 4 {
 			r.field_of(&mut self.building_count);
-			let n = self.building_count as u32;
-			self.buildings = None;
-			if n != 0 {
-				self.allocate_buildings(n);
-			}
+			self.set_building_count(self.building_count as u32);
 		}
 		if self.building_count != 0
 			&& let Some(buildings) = self.buildings.as_mut()
@@ -148,35 +133,34 @@ impl City {
 		let _ = r.field_of(&mut self.city_level)
 			&& r.field_of(&mut self.border_level)
 			&& r.field_of(&mut self.use_auto_name);
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// The building count is read after it is written; the buildings are
 	/// written where it is not 0 and the city has them, whatever the reader
 	/// would allocate for it.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let r = &*self;
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&r.has_walls);
-		w.one_field(&r.has_palace);
-		w.one_field(&r.name);
-		w.one_field(&r.owner_type);
-		w.one_field(&r.building_count);
-		let n = r.building_count as u32;
+		w.one_field(&self.has_walls);
+		w.one_field(&self.has_palace);
+		w.one_field(&self.name);
+		w.one_field(&self.owner_type);
+		w.one_field(&self.building_count);
+		let n = self.building_count as u32;
 		if n != 0
-			&& let Some(buildings) = r.buildings.as_deref()
+			&& let Some(buildings) = self.buildings.as_deref()
 		{
 			// The count's buildings, as far as the array has them.
 			w.items(&buildings[..(n as usize).min(buildings.len())]);
 		}
-		w.one_field(&r.culture);
-		w.one_field(&r.owner);
-		w.one_field(&r.size);
-		w.span(r, original_offset!(City, "x"), 8);
-		w.one_field(&r.city_level);
-		w.one_field(&r.border_level);
-		w.one_field(&r.use_auto_name);
-		w.finish()
+		w.one_field(&self.culture);
+		w.one_field(&self.owner);
+		w.one_field(&self.size);
+		w.span(self, original_offset!(City, "x"), 8);
+		w.one_field(&self.city_level);
+		w.one_field(&self.border_level);
+		w.one_field(&self.use_auto_name);
+		w.finish();
 	}
 
 	/// Whether the city's buildings hold the BLDG index.
@@ -214,17 +198,15 @@ impl Colony {
 	}
 
 	/// reset(): a civilization's (owner_type 2) without coordinates.
-	/// Returns -1, what the original leaves.
-	pub fn reset(&mut self) -> u32 {
+	pub fn reset(&mut self) {
 		self.owner_type = 2;
 		self.owner = 0;
 		self.x = -1;
 		self.y = -1;
 		self.improvement = 0;
-		0xffff_ffff
 	}
 
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		let _ = r.field_of(&mut self.owner_type) && r.field_of(&mut self.owner);
@@ -232,16 +214,16 @@ impl Colony {
 		if r.left() >= 4 {
 			r.field_of(&mut self.improvement);
 		}
-		r.finish() as i32
+		r.finish();
 	}
 
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.owner_type);
 		w.one_field(&self.owner);
-		w.span(&*self, original_offset!(Colony, "x"), 8);
+		w.span(self, original_offset!(Colony, "x"), 8);
 		w.one_field(&self.improvement);
-		w.finish()
+		w.finish();
 	}
 }
 
@@ -268,32 +250,30 @@ impl StartLocation {
 		r
 	}
 
-	/// reset(): no owner and no coordinates. Returns -1, what the original
-	/// leaves.
-	pub fn reset(&mut self) -> u32 {
+	/// reset(): no owner and no coordinates.
+	pub fn reset(&mut self) {
 		self.owner_type = 0;
 		self.owner = 0;
 		self.x = -1;
 		self.y = -1;
-		0xffff_ffff
 	}
 
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		let _ = r.field_of(&mut self.owner_type) && r.field_of(&mut self.owner);
 		if r.left() >= 8 {
 			r.span(&mut *self, original_offset!(StartLocation, "x"), 8);
 		}
-		r.finish() as i32
+		r.finish();
 	}
 
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.owner_type);
 		w.one_field(&self.owner);
-		w.span(&*self, original_offset!(StartLocation, "x"), 8);
-		w.finish()
+		w.span(self, original_offset!(StartLocation, "x"), 8);
+		w.finish();
 	}
 }
 
@@ -351,7 +331,7 @@ impl Unit {
 		self.use_civ_king = 0;
 	}
 
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		r.field_of(&mut self.name);
@@ -365,22 +345,21 @@ impl Unit {
 		if r.left() >= 4 {
 			r.field_of(&mut self.use_civ_king);
 		}
-		r.finish() as i32
+		r.finish();
 	}
 
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let r = &*self;
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&r.name);
-		w.one_field(&r.owner_type);
-		w.one_field(&r.experience);
-		w.one_field(&r.owner);
-		w.one_field(&r.unit_type);
-		w.one_field(&r.ai_strategy);
-		w.span(r, original_offset!(Unit, "x"), 8);
-		w.one_field(&r.custom_name);
-		w.one_field(&r.use_civ_king);
-		w.finish()
+		w.one_field(&self.name);
+		w.one_field(&self.owner_type);
+		w.one_field(&self.experience);
+		w.one_field(&self.owner);
+		w.one_field(&self.unit_type);
+		w.one_field(&self.ai_strategy);
+		w.span(self, original_offset!(Unit, "x"), 8);
+		w.one_field(&self.custom_name);
+		w.one_field(&self.use_civ_king);
+		w.finish();
 	}
 }
 

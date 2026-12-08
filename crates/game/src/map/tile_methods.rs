@@ -22,7 +22,7 @@ use crate::trade_net::TradeNet;
 
 /// No coordinates, for the flag methods: nothing on the map's display to
 /// update.
-const NOWHERE: u32 = 0xFFFF_FFFF;
+const NOWHERE: i32 = -1;
 // The terrain's bits of the terrain flags, its type's and its base's.
 const TYPE_BITS: u32 = 0xF000;
 const BASE_BITS: u32 = 0x0F00;
@@ -80,11 +80,11 @@ impl TileCalls for AsBase<'_> {
 	fn gs(&mut self) -> &mut GameState {
 		self.0
 	}
-	fn set_flags(&mut self, tile: TileRef, kind: i32, mask: u32, x: i32, y: i32) {
-		Tile::base_set_flags(self.0, tile, kind, mask, x, y);
+	fn set_flags(&mut self, tile: TileRef, kind: i32, mask: u32, _x: i32, _y: i32) {
+		Tile::base_set_flags(self.0, tile, kind, mask);
 	}
-	fn clear_flags(&mut self, tile: TileRef, kind: i32, mask: u32, x: i32, y: i32) {
-		Tile::base_clear_flags(self.0, tile, kind, mask, x, y);
+	fn clear_flags(&mut self, tile: TileRef, kind: i32, mask: u32, _x: i32, _y: i32) {
+		Tile::base_clear_flags(self.0, tile, kind, mask);
 	}
 }
 
@@ -97,10 +97,10 @@ fn feature_bit(t: &Tile, bit: u32) -> u8 {
 }
 
 fn put_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
-	c.set_flags(t, kind as i32, mask, NOWHERE as i32, NOWHERE as i32);
+	c.set_flags(t, kind as i32, mask, NOWHERE, NOWHERE);
 }
 fn drop_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
-	c.clear_flags(t, kind as i32, mask, NOWHERE as i32, NOWHERE as i32);
+	c.clear_flags(t, kind as i32, mask, NOWHERE, NOWHERE);
 }
 
 /// The trade network told of a road's change at (x, y) [guess: it updates
@@ -125,10 +125,8 @@ fn building_owner_in(
 	list: &crate::id_list::IdList<MapBuildingRef>,
 	id: i16,
 ) -> i32 {
-	match list.object(i32::from(id)) {
-		Some(b) => i32::from(gs.map_buildings[b].owner()),
-		None => -1,
-	}
+	list.object(i32::from(id))
+		.map_or(-1, |b| i32::from(gs.map_buildings[b].owner()))
 }
 
 /// The TERR record of the terrain (terrain_rule_70 and 74), by the map's
@@ -138,9 +136,7 @@ fn building_owner_in(
 /// game's own types.
 fn terrain_record<'a>(gs: &'a GameState, t: &Tile) -> &'a Terrain {
 	let lookup = gs.scenario.map.capture_scenario_record();
-	let r#type = t.terrain_type();
-	let mut record = None;
-	lookup.call(gs, Terrain::TAG, r#type, Some(&mut record));
+	let record = lookup.index(gs, Terrain::TAG, t.terrain_type());
 	crate::state::scenario::terrain(gs, record.expect("the map's record lookup's terrain"))
 }
 
@@ -162,7 +158,7 @@ fn terrain_value(
 	plain: fn(&Terrain) -> i32,
 	landmark: fn(&Terrain) -> i32,
 ) -> i32 {
-	let is_landmark = t.is_landmark() as u8 != 0;
+	let is_landmark = t.is_landmark() != 0;
 	let rec = crate::state::scenario::terrain(gs, t.terrain_type());
 	if is_landmark {
 		landmark(rec)
@@ -195,11 +191,9 @@ pub(crate) fn set_water_base_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#
 	put_flags(c, t, Tile::TERRAIN, (base as u32) << BASE_SHIFT);
 }
 
-pub(crate) fn set_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, mut r#type: i32) {
+pub(crate) fn set_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 	drop_flags(c, t, Tile::TERRAIN, TYPE_BITS);
-	if r#type == Tile::ANY {
-		r#type = c.gs().tiles[t].base_terrain();
-	}
+	let r#type = or_base(&c.gs().tiles[t], r#type);
 	put_flags(c, t, Tile::TERRAIN, (r#type as u32) << TYPE_SHIFT);
 }
 
@@ -214,14 +208,9 @@ fn remove_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
 /// A desert with a river is a flood plain on a desert. Land types below a
 /// flood plain are their own base, a flood plain's is desert, a forest keeps
 /// a land base other than desert and the others are on grassland; water is
-/// on its own base.
-pub(crate) fn base_set_terrain_at_in<C: TileCalls + ?Sized>(
-	c: &mut C,
-	t: TileRef,
-	r#type: i32,
-	x: i32,
-	y: i32,
-) {
+/// on its own base. The base map's call to tell its display of the change
+/// does nothing.
+pub(crate) fn base_set_terrain_at_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 	if r#type == Tile::DESERT && c.gs().tiles[t].has_river() != 0 {
 		set_terrain_in(c, t, Tile::FLOOD_PLAIN);
 		set_land_base_in(c, t, r#type);
@@ -246,10 +235,6 @@ pub(crate) fn base_set_terrain_at_in<C: TileCalls + ?Sized>(
 		} else {
 			set_water_base_in(c, t, r#type);
 		}
-	}
-	let gs = c.gs();
-	if gs.tile_map.is_some() && (x != -1 || y != -1) {
-		gs.scenario.map.base_tile_changed(x, y);
 	}
 }
 
@@ -318,29 +303,10 @@ impl Tile {
 		(self.terrain_flags() >> BASE_SHIFT & 0xF) as i32
 	}
 
-	/// -1, after asking get_building.
-	pub fn base_building_owner(&self, gs: &GameState) -> i32 {
-		self.get_building();
-		-1
-	}
-
-	/// -1, after asking get_city.
-	pub fn base_city_owner(&self, gs: &GameState) -> i32 {
-		self.get_city();
-		-1
-	}
-
 	/// Clearing a road clears the railroad too. `kind` is one of the three
 	/// flags' (Tile::overlays, terrain, features), which every caller passes
 	/// as a constant.
-	pub fn base_clear_flags(
-		gs: &mut GameState,
-		tile: TileRef,
-		kind: i32,
-		mask: u32,
-		x: i32,
-		y: i32,
-	) {
+	pub fn base_clear_flags(gs: &mut GameState, tile: TileRef, kind: i32, mask: u32) {
 		let f = &mut gs.tiles[tile].flags[kind as usize];
 		*f &= !mask;
 		if kind == Tile::OVERLAYS as i32 && mask & Tile::ROAD != 0 {
@@ -375,7 +341,7 @@ impl Tile {
 		self.landmass
 	}
 
-	pub fn base_get_overlays(&self, player: u32) -> u32 {
+	pub fn base_get_overlays(&self) -> u32 {
 		self.flags[Tile::OVERLAYS]
 	}
 
@@ -448,7 +414,7 @@ impl Tile {
 		overlay_bit(self, player, Tile::RADAR)
 	}
 
-	pub fn base_has_railroad(&self, gs: &GameState, player: u32) -> u8 {
+	pub fn base_has_railroad(&self, player: u32) -> u8 {
 		overlay_bit(self, player, Tile::RAILROAD)
 	}
 
@@ -472,7 +438,7 @@ impl Tile {
 		overlay_bit(self, player, Tile::POLLUTION)
 	}
 
-	pub fn base_has_road(&self, gs: &GameState, player: u32) -> u8 {
+	pub fn base_has_road(&self, player: u32) -> u8 {
 		overlay_bit(self, player, Tile::ROAD)
 	}
 
@@ -545,7 +511,7 @@ impl Tile {
 
 	/// Setting an overlay sets or clears those it goes with or excludes.
 	/// `kind` is one of the three flags', as base_clear_flags's.
-	pub fn base_set_flags(gs: &mut GameState, tile: TileRef, kind: i32, mask: u32, x: i32, y: i32) {
+	pub fn base_set_flags(gs: &mut GameState, tile: TileRef, kind: i32, mask: u32) {
 		let t = &mut gs.tiles[tile];
 		let f = &mut t.flags[kind as usize];
 		*f |= mask;
@@ -612,12 +578,6 @@ impl Tile {
 	/// The terrain type, or the base terrain for Tile::any.
 	pub fn set_terrain(cx: &mut Cx<'_>, tile: TileRef, r#type: i32) {
 		set_terrain_in(cx, tile, r#type);
-	}
-
-	/// The terrain and its base, then the map told of (x, y) unless both are
-	/// -1.
-	pub fn base_set_terrain_at(cx: &mut Cx<'_>, tile: TileRef, r#type: i32, x: i32, y: i32) {
-		base_set_terrain_at_in(cx, tile, r#type, x, y);
 	}
 
 	pub fn set_territory(&mut self, player: u8) {
@@ -692,10 +652,8 @@ impl Tile {
 	/// kind, by the first of its has_ methods that is true; has_colony asks
 	/// them again.
 	pub fn building_owner(&self, gs: &GameState) -> i32 {
-		if !self.is_tile() {
-			return self.base_building_owner(gs);
-		}
-		if self.has_building() == 0 {
+		// The base's own answers -1.
+		if !self.is_tile() || self.has_building() == 0 {
 			return -1;
 		}
 		let id = self.get_building();
@@ -715,34 +673,27 @@ impl Tile {
 		}
 	}
 
-	/// The owner of the city on it, or -1: get_city twice, and the city
-	/// list's lookup inlined.
+	/// The owner of the city on it, or -1; the base's own answers -1.
 	pub fn city_owner(&self, gs: &GameState) -> i32 {
-		if !self.is_tile() {
-			return self.base_city_owner(gs);
-		}
-		if self.get_city() as i16 == -1 {
+		let id = i32::from(self.get_city() as i16);
+		if !self.is_tile() || id == -1 {
 			return -1;
 		}
-		match find_city(gs, i32::from(self.get_city() as i16)) {
-			Some(city) => i32::from(gs.cities[city].owner),
-			None => -1,
-		}
+		find_city(gs, id).map_or(-1, |city| i32::from(gs.cities[city].owner))
 	}
 
 	/// The base's, then for a road of the overlays the trade network told at
 	/// (x, y), for the overlays the yields count the city whose area it is in
 	/// recomputed, and for pollution, at (x, y) on the map, the cities of the
-	/// tiles around recomputed. The offsets of the tiles around (x, y) are
-	/// kept in kind's argument slot (dx) and a local (dy).
+	/// tiles around recomputed.
 	pub fn clear_flags(cx: &mut Cx<'_>, tile: TileRef, kind: i32, mask: u32, x: i32, y: i32) {
 		if !cx.gs.tiles[tile].is_tile() {
-			return Tile::base_clear_flags(cx.gs, tile, kind, mask, x, y);
+			return Tile::base_clear_flags(cx.gs, tile, kind, mask);
 		}
 		let road_removed = kind == Tile::OVERLAYS as i32
 			&& mask & ROAD_BITS != 0
 			&& cx.gs.tiles[tile].get_overlays(0) & Tile::ROAD != 0;
-		Tile::base_clear_flags(cx.gs, tile, kind, mask, x, y);
+		Tile::base_clear_flags(cx.gs, tile, kind, mask);
 		if road_removed && cx.gs.scenario.map.in_bounds(x, y) {
 			road_changed(cx, x, y);
 		}
@@ -752,30 +703,12 @@ impl Tile {
 		if mask & Tile::POLLUTION == 0 || !cx.gs.scenario.map.in_bounds(x, y) {
 			return;
 		}
-		let (mut dx, mut dy) = (kind, 0);
 		for n in 1..CITY_AREA_TILES {
-			map::neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = map::neighbor_offset_of(n);
 			let m = &cx.gs.scenario.map;
-			let wrap = m.wrap_flags;
-			let width = m.width;
-			let mut nx = (dx as u32).wrapping_add(x as u32) as i32;
-			if wrap & Map::WRAPS_X != 0 {
-				if nx < 0 {
-					nx += width;
-				} else if nx >= width {
-					nx -= width;
-				}
-			}
-			let mut ny = (dy as u32).wrapping_add(y as u32) as i32;
-			let height = m.height;
-			if wrap & Map::WRAPS_Y != 0 {
-				if ny < 0 {
-					ny += height;
-				} else if ny >= height {
-					ny -= height;
-				}
-			}
-			if nx < 0 || nx >= width || ny < 0 || ny >= height {
+			let nx = m.wrap_x(dx + x);
+			let ny = m.wrap_y(dy + y);
+			if !m.in_bounds(nx, ny) {
 				continue;
 			}
 			let Some(city) = map::city_at(cx.gs, nx, ny) else {
@@ -794,70 +727,59 @@ impl Tile {
 	/// `crate::ai::player_ai`'s get_overlays(p->id)).
 	pub fn get_overlays(&self, player: u32) -> u32 {
 		if !self.is_tile() {
-			return self.base_get_overlays(player);
+			return self.base_get_overlays();
 		}
 		let p = player as u8;
 		let seen = self.visible_by_recon | self.visible[2] | self.visible[1] | self.visible[0];
 		if p != 0 && seen & (1u32 << (p & 31)) == 0 {
 			return u32::from(self.seen_overlays[(p & 31) as usize]);
 		}
-		self.base_get_overlays(if p != 0 { player } else { 0 })
+		self.base_get_overlays()
 	}
 
 	/// None on a city's or a colony's tile whose owner lacks the tech of the
 	/// railroad's worker job; otherwise the base's.
 	pub fn has_railroad(&self, gs: &GameState, player: u32) -> u8 {
-		if !self.is_tile() {
-			return self.base_has_railroad(gs, player);
-		}
-		if !self.owner_has_job_tech(gs, WorkerJob::RAILROAD) {
+		if self.is_tile() && !self.owner_has_job_tech(gs, WorkerJob::RAILROAD) {
 			return 0;
 		}
-		self.base_has_railroad(gs, player)
+		self.base_has_railroad(player)
 	}
 
 	/// None on a city's or a colony's tile whose owner lacks the tech of the
 	/// road's worker job; otherwise the base's.
 	pub fn has_road(&self, gs: &GameState, player: u32) -> u8 {
-		if !self.is_tile() {
-			return self.base_has_road(gs, player);
-		}
-		if !self.owner_has_job_tech(gs, WorkerJob::ROAD) {
+		if self.is_tile() && !self.owner_has_job_tech(gs, WorkerJob::ROAD) {
 			return 0;
 		}
-		self.base_has_road(gs, player)
+		self.base_has_road(player)
 	}
 
 	/// The tile's road and railroad: false where the owner of the city or
 	/// colony on it lacks the tech of the worker job.
 	fn owner_has_job_tech(&self, gs: &GameState, job: i32) -> bool {
-		let mut owner = -1;
-		let mut owned = true;
-		if self.has_city() {
-			owner = self.city_owner(gs);
+		let owner = if self.has_city() {
+			self.city_owner(gs)
 		} else if self.has_colony() {
-			owner = self.building_owner(gs);
+			self.building_owner(gs)
 		} else {
-			owned = false;
+			-1
+		};
+		if owner == -1 {
+			return true;
 		}
-		if owned && owner != -1 {
-			// A scenario without the job's TFRM record (an edited one of
-			// fewer records, or none) asks no tech for it, where the
-			// original reads past its records or through null.
-			let Some(job) = gs
-				.scenario
-				.worker_jobs
-				.as_ref()
-				.and_then(|jobs| jobs.get(job as u32 as usize))
-			else {
-				return true;
-			};
-			let tech = job.required_tech;
-			if !crate::player::Player::has_tech(gs, owner, tech) {
-				return false;
-			}
-		}
-		true
+		// A scenario without the job's TFRM record (an edited one of fewer
+		// records, or none) asks no tech for it, where the original reads
+		// past its records or through null.
+		let Some(job) = gs
+			.scenario
+			.worker_jobs
+			.as_ref()
+			.and_then(|jobs| jobs.get(job as u32 as usize))
+		else {
+			return true;
+		};
+		crate::player::Player::has_tech(gs, owner, job.required_tech)
 	}
 
 	/// The tile's scalar deleting destructor: its destructor, and with bit 0
@@ -875,12 +797,12 @@ impl Tile {
 	/// pollution the city there stops working the tile once it is polluted.
 	pub fn set_flags(cx: &mut Cx<'_>, tile: TileRef, kind: i32, mask: u32, x: i32, y: i32) {
 		if !cx.gs.tiles[tile].is_tile() {
-			return Tile::base_set_flags(cx.gs, tile, kind, mask, x, y);
+			return Tile::base_set_flags(cx.gs, tile, kind, mask);
 		}
 		let road_added = kind == Tile::OVERLAYS as i32
 			&& mask & ROAD_BITS != 0
 			&& cx.gs.tiles[tile].get_overlays(0) & Tile::ROAD == 0;
-		Tile::base_set_flags(cx.gs, tile, kind, mask, x, y);
+		Tile::base_set_flags(cx.gs, tile, kind, mask);
 		if road_added && cx.gs.scenario.map.in_bounds(x, y) {
 			road_changed(cx, x, y);
 		}
@@ -899,8 +821,8 @@ impl Tile {
 		let n = gs
 			.scenario
 			.map
-			.neighbor_index(cx_, cy, x, y, CITY_AREA_TILES) as u32;
-		City::stop_working_tile(gs, city, n as i32);
+			.neighbor_index(cx_, cy, x, y, CITY_AREA_TILES);
+		City::stop_working_tile(gs, city, n);
 		City::assign_citizens(gs, city, 0);
 	}
 
@@ -915,48 +837,26 @@ impl Tile {
 
 	/// The base's, then the city whose area it is in recomputed and the map's
 	/// tiles around (x, y) redrawn: those of neighbor_offset, wrapped once
-	/// where the map wraps; the original keeps the offsets in its x and y
-	/// argument slots, dy in x's and dx in y's, and reads the map's size each
-	/// time.
+	/// where the map wraps.
 	pub fn set_terrain_at(cx: &mut Cx<'_>, tile: TileRef, r#type: i32, x: i32, y: i32) {
-		if !cx.gs.tiles[tile].is_tile() {
-			return base_set_terrain_at_in(cx, tile, r#type, x, y);
+		let is_tile = cx.gs.tiles[tile].is_tile();
+		base_set_terrain_at_in(cx, tile, r#type);
+		if !is_tile {
+			return;
 		}
-		let (mut x_slot, mut y_slot) = (x, y);
-		base_set_terrain_at_in(cx, tile, r#type, x, y);
 		let gs = &mut *cx.gs;
 		if let Some(city) = find_city(gs, i32::from(gs.tiles[tile].city_area)) {
 			City::recompute_yields_and_happiness(gs, city);
 			City::assign_citizens(gs, city, 0);
 		}
-		let m = &gs.scenario.map;
-		if x < 0 || x >= m.width || y < 0 || y >= m.height {
+		if !gs.scenario.map.in_bounds(x, y) {
 			return;
 		}
-		let (dx, dy) = (&mut y_slot, &mut x_slot);
 		for n in 0..REDRAWN_TILES {
-			map::neighbor_offset(n, dx, dy);
+			let (dx, dy) = map::neighbor_offset_of(n);
 			let m = &gs.scenario.map;
-			let width = m.width;
-			let wrap = m.wrap_flags;
-			let mut nx = *dx + x;
-			if wrap & Map::WRAPS_X != 0 {
-				if nx < 0 {
-					nx += width;
-				} else if nx >= width {
-					nx -= width;
-				}
-			}
-			let mut ny = *dy + y;
-			let height = m.height;
-			if wrap & Map::WRAPS_Y != 0 {
-				if ny < 0 {
-					ny += height;
-				} else if ny >= height {
-					ny -= height;
-				}
-			}
-			if nx >= 0 && nx < width && ny >= 0 && ny < height {
+			let (nx, ny) = (m.wrap_x(dx + x), m.wrap_y(dy + y));
+			if m.in_bounds(nx, ny) {
 				Map::refresh_tile(gs, nx, ny);
 			}
 		}
@@ -1004,15 +904,14 @@ impl Tile {
 			tile::OUTPOST => t.has_outpost(0),
 			tile::BARRICADE => t.has_barricade(0),
 			tile::VICTORY_LOCATION => t.has_victory_location(),
-			tile::UNKNOWN_24 => u8::from(t.get_unknown_24() as u32 != 0),
+			tile::UNKNOWN_24 => u8::from(t.get_unknown_24() != 0),
 			tile::CRATERS => t.has_craters(0),
 			_ => 0,
 		}
 	}
 
 	/// An improvement added through the flag methods.
-	pub fn add_improvement(cx: &mut Cx<'_>, tile: TileRef, which: u32) {
-		let c = cx;
+	pub fn add_improvement(c: &mut Cx<'_>, tile: TileRef, which: u32) {
 		match which as i32 {
 			tile::GOODY_HUT => put_flags(c, tile, Tile::OVERLAYS, Tile::GOODY_HUT),
 			tile::CAMP => {
@@ -1034,8 +933,7 @@ impl Tile {
 	}
 
 	/// An improvement removed through the flag methods.
-	pub fn remove_improvement(cx: &mut Cx<'_>, tile: TileRef, which: u32) {
-		let c = cx;
+	pub fn remove_improvement(c: &mut Cx<'_>, tile: TileRef, which: u32) {
 		match which as i32 {
 			tile::RIVER => Tile::remove_river(c, tile),
 			tile::GOODY_HUT => drop_flags(c, tile, Tile::OVERLAYS, Tile::GOODY_HUT),

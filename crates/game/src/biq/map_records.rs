@@ -17,8 +17,8 @@ use crate::map::{Continent, Map, Tile, TileRef, WorldCharacteristics};
 use crate::state::{Cx, GameState};
 
 impl WorldCharacteristics {
-	/// The world's settings and size (map+4). Returns fseek's result.
-	pub fn write_biq(&mut self, file: &mut CrtFile) -> i32 {
+	/// The world's settings and size (map+4).
+	pub fn write_biq(&self, file: &mut CrtFile) {
 		let mut r = RecordWriter::new(file);
 		r.one_field(&self.aridity);
 		r.one_field(&self.final_aridity);
@@ -33,12 +33,12 @@ impl WorldCharacteristics {
 		r.one_field(&self.age);
 		r.one_field(&self.final_age);
 		r.one_field(&self.world_size);
-		r.finish()
+		r.finish();
 	}
 
 	/// Its 13 fields, as far as the record holds them. The length is in the
 	/// argument's slot, and the calls below the two saved registers.
-	pub fn read_biq(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn read_biq(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		let _ = r.field_of(&mut self.aridity)
@@ -54,17 +54,17 @@ impl WorldCharacteristics {
 			&& r.field_of(&mut self.age)
 			&& r.field_of(&mut self.final_age)
 			&& r.field_of(&mut self.world_size);
-		r.finish() as i32
+		r.finish();
 	}
 }
 
 impl Continent {
-	/// A landmass. Returns fseek's result.
-	pub fn write_biq(&mut self, file: &mut CrtFile) -> i32 {
+	/// A landmass.
+	pub fn write_biq(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.is_land);
 		w.one_field(&self.tile_count);
-		w.finish()
+		w.finish();
 	}
 }
 
@@ -72,8 +72,8 @@ impl Tile {
 	/// A tile's BIQ record, its version set to Tile::current_version first:
 	/// its city, building and territory too, which the TILE section's reader
 	/// clears after reading the record; not its unit (0x0c), unknown_06 or
-	/// unknown_21, which the record does not hold. Returns fseek's result.
-	pub fn write_biq(&mut self, file: &mut CrtFile) -> i32 {
+	/// unknown_21, which the record does not hold.
+	pub fn write_biq(&mut self, file: &mut CrtFile) {
 		self.version = Tile::CURRENT_VERSION;
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.rivers);
@@ -90,7 +90,7 @@ impl Tile {
 		w.one_field(&self.unknown_24);
 		w.one_field(&self.flags);
 		w.one_field(&self.unknown_34);
-		w.finish()
+		w.finish();
 	}
 
 	/// The tile reset to ocean and its record read, as far as the record
@@ -99,16 +99,16 @@ impl Tile {
 	/// `old_format`) and the version made current. A terrain past the
 	/// scenario's terrains (or past any terrain where the scenario has none
 	/// yet: a map-only BIQ can load its tiles before it inherits the default
-	/// TERR records) puts back the reset's terrain and gives -1. The length
-	/// is in the file argument's slot, the calls below three saved
-	/// registers. Returns fseek's result.
+	/// TERR records) puts back the reset's terrain and fails, as does a seek
+	/// past the record that fails. The length is in the file argument's
+	/// slot, the calls below three saved registers.
 	pub fn read_biq(
 		cx: &mut Cx<'_>,
 		tile: TileRef,
 		file: &mut CrtFile,
-		old_format: i32,
+		old_format: bool,
 		old_version: bool,
-	) -> i32 {
+	) -> bool {
 		// The reset's type: ocean.
 		const OCEAN: i32 = 0xd;
 		let mut r = RecordReader::new(file, 0);
@@ -130,7 +130,7 @@ impl Tile {
 		r.field_of(&mut t.unknown_24);
 		r.field_of(&mut t.flags);
 		r.field_of(&mut t.unknown_34);
-		Tile::upgrade(cx, tile, old_format != 0);
+		Tile::upgrade(cx, tile, old_format);
 		let terrain_count = cx.gs.scenario.terrain_count;
 		let t = &mut cx.gs.tiles[tile];
 		let bound = if terrain_count == 0 {
@@ -140,10 +140,10 @@ impl Tile {
 		};
 		if !t.has_valid_terrain(bound) {
 			t.flags[Tile::TERRAIN] = reset_terrain;
-			return -1;
+			return false;
 		}
 		t.version = Tile::CURRENT_VERSION;
-		r.finish() as i32
+		r.finish() == 0
 	}
 }
 
@@ -156,8 +156,8 @@ impl Map {
 	/// index of -1 gives resource_count. The counts are written where the
 	/// count is not 0 and the map has them, count * 4 bytes whatever their
 	/// block holds (as much of them as the block has); the reader allocates
-	/// them for the count it reads. Returns fseek's result.
-	pub fn write_biq(gs: &mut GameState, file: &mut CrtFile) -> i32 {
+	/// them for the count it reads.
+	pub fn write_biq(gs: &GameState, file: &mut CrtFile) {
 		// The count is in the frame's dword below the entry, which fwrite
 		// reads, and the calls below it.
 		let mut w = RecordWriter::new(file);
@@ -165,12 +165,11 @@ impl Map {
 		let count = lookup.call(gs, Resource::TAG, -1, None);
 		w.one_field(&count);
 		let map = &gs.scenario.map;
-		let n = count;
-		if n != 0 {
-			if let Some(counts) = &map.resource_counts {
-				let k = (n as usize).min(counts.len());
-				w.items(&counts[..k]);
-			}
+		if count != 0
+			&& let Some(counts) = &map.resource_counts
+		{
+			let k = (count as usize).min(counts.len());
+			w.items(&counts[..k]);
 		}
 		w.one_field(&map.largest_sea);
 		w.one_field(&map.height);
@@ -182,7 +181,7 @@ impl Map {
 		w.one_field(&map.start_locations);
 		w.one_field(&map.seed);
 		w.one_field(&map.wrap_flags);
-		w.finish()
+		w.finish();
 	}
 
 	/// Its fields as WMAP's reset leaves them: 100 by 100, the players'
@@ -196,9 +195,7 @@ impl Map {
 		self.wrap_flags = 5;
 		self.unknown_164 = 0;
 		self.seed = 0;
-		for location in &mut self.start_locations {
-			*location = -1;
-		}
+		self.start_locations.fill(-1);
 	}
 
 	/// The resources' count, the counts made anew of it (zeros) and read,
@@ -208,23 +205,23 @@ impl Map {
 	/// which the original's push of ecx sets to the map's address
 	/// (0x005f41b0): where the file ends inside the count, its bytes the file
 	/// lacks are the address's. The calls are below five saved dwords.
-	pub fn read_biq(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn read_biq(&mut self, file: &mut CrtFile) {
 		let mut count: u32 = globals::MAP;
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		if r.field_of(&mut count) {
-			let n = count;
-			self.resource_counts = None;
-			if n != 0 {
-				self.resource_counts = new_block(n, 0);
-			}
+			self.resource_counts = if count != 0 {
+				new_block(count, 0)
+			} else {
+				None
+			};
 		}
-		let n = count;
-		if n != 0 && r.left() >= n.wrapping_mul(4) {
-			if let Some(counts) = self.resource_counts.as_mut() {
-				let k = (n as usize).min(counts.len());
-				r.read_items(&mut counts[..k]);
-			}
+		if count != 0
+			&& r.left() >= count.wrapping_mul(4)
+			&& let Some(counts) = self.resource_counts.as_mut()
+		{
+			let k = (count as usize).min(counts.len());
+			r.read_items(&mut counts[..k]);
 		}
 		let _ = r.field_of(&mut self.largest_sea)
 			&& r.field_of(&mut self.height)
@@ -235,6 +232,6 @@ impl Map {
 			&& r.field_of(&mut self.width);
 		r.field_of(&mut self.start_locations);
 		let _ = r.field_of(&mut self.seed) && r.field_of(&mut self.wrap_flags);
-		r.finish() as i32
+		r.finish();
 	}
 }

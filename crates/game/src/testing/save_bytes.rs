@@ -139,10 +139,10 @@ struct Record {
 	size: usize,
 }
 
-fn ranges_of(table: &[Ranges], tag: &[u8; 4], size: usize) -> &'static [(usize, usize)] {
+fn ranges_of(table: &[Ranges], tag: [u8; 4], size: usize) -> &'static [(usize, usize)] {
 	table
 		.iter()
-		.find(|(t, s, _)| *t == tag && *s == size)
+		.find(|(t, s, _)| **t == tag && *s == size)
 		.map_or(&[], |(_, _, r)| r)
 }
 
@@ -165,7 +165,7 @@ fn records(a: &[u8]) -> Vec<Record> {
 		let in_unset = k > 0 && unset_so_far[k - 1].1 >= p;
 		if size > 0 && size < MAX_SIZE && p + 8 + size <= a.len() && !in_unset {
 			out.push(Record { at: p, tag, size });
-			for (lo, hi) in ranges_of(UNSET, &tag, size) {
+			for (lo, hi) in ranges_of(UNSET, tag, size) {
 				let range = (p + 8 + lo, p + 8 + hi);
 				let k = unset_so_far.partition_point(|r| *r <= range);
 				unset_so_far.insert(k, range);
@@ -240,7 +240,7 @@ fn clear_lead_resources(data: &mut [u8], recs: &[Record], counts: &Counts, playe
 		if landmasses < 0 {
 			continue;
 		}
-		let walk = |buf: &[u8]| -> Option<(usize, usize, usize)> {
+		let walk = |buf: &[u8]| -> Option<(usize, usize)> {
 			let mut cur = at + r.size;
 			for _ in 0..32 {
 				if cur + 4 > buf.len() {
@@ -256,17 +256,16 @@ fn clear_lead_resources(data: &mut [u8], recs: &[Record], counts: &Counts, playe
 				.checked_add(11 * counts.buildings)?
 				.checked_add(6 * counts.unit_types)?
 				.checked_add(2 * counts.spaceship_parts)?;
-			let len = 0x61 * counts.resources;
 			if allocated != 0 {
-				cur = start.checked_add(len)?;
+				cur = start.checked_add(0x61 * counts.resources)?;
 			}
 			let culture = cur.checked_add(20 * (landmasses as usize))?;
 			if culture + 8 > buf.len() {
 				return None;
 			}
-			Some((start, len, culture))
+			Some((start, culture))
 		};
-		let Some((start, _, culture)) = walk(data) else {
+		let Some((start, culture)) = walk(data) else {
 			continue;
 		};
 		if &data[culture..culture + 8] != b"CULT\x10\x00\x00\x00" {
@@ -302,7 +301,7 @@ pub fn compared(file: &[u8], counts: &Counts) -> Vec<u8> {
 	let recs = records(&data);
 	clear_tile_units(&mut data, &recs);
 	for r in &recs {
-		for (lo, hi) in ranges_of(UNSET, &r.tag, r.size) {
+		for (lo, hi) in ranges_of(UNSET, r.tag, r.size) {
 			zero(&mut data, r.at + 8 + lo, r.at + 8 + hi);
 		}
 		for (tag, size, at, set) in NEVER_SET {
@@ -326,7 +325,7 @@ pub fn compared(file: &[u8], counts: &Counts) -> Vec<u8> {
 		.filter(|r| r.tag == *b"UNIT" && r.size == 0x1d8 && data[r.at + 8 + UNIT_SELECTED] == 1)
 		.count();
 	for r in &recs {
-		for (lo, hi) in ranges_of(REWRITTEN, &r.tag, r.size) {
+		for (lo, hi) in ranges_of(REWRITTEN, r.tag, r.size) {
 			zero(&mut data, r.at + 8 + lo, r.at + 8 + hi);
 		}
 		let at = r.at + 8;
@@ -344,13 +343,12 @@ pub fn compared(file: &[u8], counts: &Counts) -> Vec<u8> {
 					data[at + UNIT_SELECTED] = 0;
 				}
 			}
-			(b"CTZN", 0x12c) => {
+			(b"CTZN", 0x12c)
 				if data[at] == 0
 					&& u32_at(&data, at + CITIZEN_WORKER_TYPE) == counts.default_citizen
-					&& u32_at(&data, at + CITIZEN_MOOD) <= 2
-				{
-					data[at + CITIZEN_MOOD..at + CITIZEN_MOOD + 4].fill(0);
-				}
+					&& u32_at(&data, at + CITIZEN_MOOD) <= 2 =>
+			{
+				data[at + CITIZEN_MOOD..at + CITIZEN_MOOD + 4].fill(0);
 			}
 			_ => {}
 		}

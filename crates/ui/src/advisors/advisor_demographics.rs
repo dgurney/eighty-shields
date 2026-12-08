@@ -52,31 +52,25 @@ const A_THIRD: f64 = f64::from_bits(0x3fd5_5555_5555_5555);
 
 /// Each city of the game, in the list's order.
 fn each_city(gs: &mut GameState, mut f: impl FnMut(&mut GameState, CityRef)) {
-	let mut id = 0;
-	while id <= gs.city_list.last {
+	for id in 0..=gs.city_list.last {
 		if let Some(city) = gs.city_list.object(id) {
 			f(gs, city);
 		}
-		id += 1;
 	}
 }
 
 /// The others ranked with the screen's player: in the game, past the
 /// barbarians.
 fn ranked(gs: &GameState, mine: i32, p: i32) -> bool {
-	let id = gs.players[p as usize].id as u32;
-	gs.game.player_bits & bit(id as i32) != 0 && p != mine && id != 0
+	let id = gs.players[p as usize].id;
+	gs.game.player_bits & bit(id) != 0 && p != mine && id != 0
 }
 
 /// The rank: one more for each other for whom `better(p)` holds.
 fn rank_where(gs: &GameState, mine: i32, better: impl Fn(usize) -> bool) -> i32 {
-	let mut rank = 1;
-	for p in 0..32 {
-		if ranked(gs, mine, p) && better(p as usize) {
-			rank += 1;
-		}
-	}
-	rank
+	1 + (0..32)
+		.filter(|&p| ranked(gs, mine, p) && better(p as usize))
+		.count() as i32
 }
 
 /// Each tile that a player holds, with that player.
@@ -139,7 +133,7 @@ impl Demographics {
 		Form::destruct(cx, id);
 	}
 
-	pub fn approval(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn approval(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut rate: PerPlayerF = [0.0; 32];
 		let mut citizens: PerPlayerI = [0; 32];
 		each_city(gs, |gs, city| {
@@ -153,43 +147,43 @@ impl Demographics {
 		});
 		let m = mine as usize;
 		let own = (f64::from(rate[m]) * 50.0 / f64::from(citizens[m].max(1))) as f32;
-		*rank = rank_where(gs, mine, |p| {
+		let rank = rank_where(gs, mine, |p| {
 			f64::from(rate[p]) * 50.0 / f64::from(citizens[p]) > f64::from(own)
 		});
-		f64::from(own)
+		(f64::from(own), rank)
 	}
 
-	pub fn population(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn population(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut people: PerPlayerF = [0.0; 32];
 		each_city(gs, |gs, city| {
 			let size = f64::from(size(gs, city) as f32);
 			let owner = owner(gs, city);
-			let factor = Player::food_cost_factor(gs, owner as i32, false) as u32 as i32;
+			let factor = Player::food_cost_factor(gs, owner as i32, false);
 			if factor == 0 {
 				divide_error("Demographics::population");
 			}
-			let stored = (gs.cities[city].food as u32).wrapping_mul(10000) as i32 / factor;
+			let stored = gs.cities[city].food.wrapping_mul(10000) / factor;
 			let v = &mut people[owner];
 			*v = (f64::from(stored) + (size + 1.0) * size * 0.5 * 10000.0 + f64::from(*v)) as f32;
 		});
 		let own = people[mine as usize];
-		*rank = rank_where(gs, mine, |p| people[p] > own);
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| people[p] > own);
+		(f64::from(own), rank)
 	}
 
-	pub fn gnp(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn gnp(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut gnp: PerPlayerF = [0.0; 32];
-		for p in 0..32 {
+		for (p, v) in gnp.iter_mut().enumerate() {
 			if in_game(gs, p) {
-				gnp[p] = Player::gnp(gs, p as i32) as f32;
+				*v = Player::gnp(gs, p as i32) as f32;
 			}
 		}
 		let own = gnp[mine as usize];
-		*rank = rank_where(gs, mine, |p| gnp[p] > own);
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| gnp[p] > own);
+		(f64::from(own), rank)
 	}
 
-	pub fn goods(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn goods(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut goods: PerPlayerF = [0.0; 32];
 		each_city(gs, |gs, city| {
 			let owner = owner(gs, city);
@@ -198,21 +192,20 @@ impl Demographics {
 				as f32;
 		});
 		let own = goods[mine as usize];
-		*rank = rank_where(gs, mine, |p| goods[p] > own);
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| goods[p] > own);
+		(f64::from(own), rank)
 	}
 
-	pub fn land(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn land(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut tiles: PerPlayerI = [0; 32];
 		each_held_tile(gs, |tile| tiles[usize::from(tile.get_territory())] += 1);
 		let own = tiles[mine as usize];
-		*rank = rank_where(gs, mine, |p| tiles[p] > own);
-		f64::from((own as u32).wrapping_mul(100) as i32)
+		let rank = rank_where(gs, mine, |p| tiles[p] > own);
+		(f64::from(own.wrapping_mul(100)), rank)
 	}
 
-	pub fn literacy(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
-		let mut has_university = [0u8; 32];
-		let mut checked = [0u8; 32];
+	pub fn literacy(gs: &mut GameState, mine: i32) -> (f64, i32) {
+		let mut has_university = [false; 32];
 		let mut people: PerPlayerI = [0; 32];
 		let mut literate: PerPlayerF = [0.0; 32];
 		each_city(gs, |gs, city| {
@@ -237,30 +230,31 @@ impl Demographics {
 					};
 					literate[owner] = (f64::from(size) * part + f64::from(literate[owner])) as f32;
 				}
-				if checked[owner] == 0
+				if !has_university[owner]
 					&& characteristics & 4 != 0
 					&& Player::has_tech(gs, owner as i32, required_tech)
 				{
-					has_university[owner] = 1;
-					checked[owner] = 1;
+					has_university[owner] = true;
 				}
 			}
 		});
-		for p in 0..32 {
-			if has_university[p] != 0 {
-				literate[p] = (f64::from(people[p]) * 3.0 * 0.01 + f64::from(literate[p])) as f32;
+		for ((literate, &people), &has_university) in
+			literate.iter_mut().zip(&people).zip(&has_university)
+		{
+			if has_university {
+				*literate = (f64::from(people) * 3.0 * 0.01 + f64::from(*literate)) as f32;
 			}
 		}
 		let m = mine as usize;
 		let rate = (f64::from(literate[m]) / f64::from(people[m].max(1))) as f32;
 		let own = (f64::from(rate) * 100.0) as f32;
-		*rank = rank_where(gs, mine, |p| {
+		let rank = rank_where(gs, mine, |p| {
 			f64::from(literate[p]) / f64::from(people[p].max(1)) * 100.0 > f64::from(own)
 		});
-		at_most_99(own)
+		(at_most_99(own), rank)
 	}
 
-	pub fn disease(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn disease(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut tiles: PerPlayerI = [0; 32];
 		let mut sick: PerPlayerF = [0.0; 32];
 		each_held_tile(gs, |tile| {
@@ -274,11 +268,11 @@ impl Demographics {
 		});
 		let share = |p: usize| f64::from(sick[p]) * 100.0 / f64::from(tiles[p].max(1));
 		let own = share(mine as usize) as f32;
-		*rank = rank_where(gs, mine, |p| share(p) < f64::from(own));
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| share(p) < f64::from(own));
+		(f64::from(own), rank)
 	}
 
-	pub fn pollution(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn pollution(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut dirty: PerPlayerF = [0.0; 32];
 		each_held_tile(gs, |tile| {
 			if tile.has_pollution(0) == 0 {
@@ -288,11 +282,11 @@ impl Demographics {
 			*v = (f64::from(*v) + 1.0) as f32;
 		});
 		let own = dirty[mine as usize];
-		*rank = rank_where(gs, mine, |p| dirty[p] < own);
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| dirty[p] < own);
+		(f64::from(own), rank)
 	}
 
-	pub fn life_expectancy(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn life_expectancy(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut people: PerPlayerF = [0.0; 32];
 		let mut helped: PerPlayerF = [0.0; 32];
 		each_city(gs, |gs, city| {
@@ -330,13 +324,13 @@ impl Demographics {
 		};
 		let m = mine as usize;
 		let own = (f64::from(helped[m]) / people_of(m) * 80.0 + 20.0) as f32;
-		*rank = rank_where(gs, mine, |p| {
+		let rank = rank_where(gs, mine, |p| {
 			80.0 / people_of(p) * f64::from(helped[p]) + 20.0 > f64::from(own)
 		});
-		at_most_99(own)
+		(at_most_99(own), rank)
 	}
 
-	pub fn family_size(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn family_size(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut children: PerPlayerF = [0.0; 32];
 		let mut cities: PerPlayerI = [0; 32];
 		each_city(gs, |gs, city| {
@@ -348,26 +342,26 @@ impl Demographics {
 		});
 		let mean = |p: usize| f64::from(children[p]) / f64::from(cities[p]);
 		let own = mean(mine as usize) as f32;
-		*rank = rank_where(gs, mine, |p| mean(p) > f64::from(own));
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| mean(p) > f64::from(own));
+		(f64::from(own), rank)
 	}
 
-	pub fn military(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn military(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut units: PerPlayerF = [0.0; 32];
 		let mut people: PerPlayerI = [0; 32];
-		for p in 0..32 {
+		for (p, v) in units.iter_mut().enumerate() {
 			if in_game(gs, p) {
-				units[p] = gs.players[p].military_unit_count as f32;
+				*v = gs.players[p].military_unit_count as f32;
 			}
 		}
 		each_city(gs, |gs, city| people[owner(gs, city)] += size(gs, city));
 		let per_person = |p: usize| f64::from(units[p]) * 10.0 / f64::from(people[p].max(1));
 		let own = per_person(mine as usize) as f32;
-		*rank = rank_where(gs, mine, |p| per_person(p) > f64::from(own));
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| per_person(p) > f64::from(own));
+		(f64::from(own), rank)
 	}
 
-	pub fn income(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn income(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut income: PerPlayerF = [0.0; 32];
 		let mut people: PerPlayerI = [0; 32];
 		each_city(gs, |gs, city| {
@@ -388,11 +382,11 @@ impl Demographics {
 		});
 		let per_person = |p: usize| f64::from(income[p]) / f64::from(people[p]);
 		let own = per_person(mine as usize) as f32;
-		*rank = rank_where(gs, mine, |p| per_person(p) > f64::from(own));
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| per_person(p) > f64::from(own));
+		(f64::from(own), rank)
 	}
 
-	pub fn productivity(gs: &mut GameState, mine: i32, rank: &mut i32) -> f64 {
+	pub fn productivity(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut output: PerPlayerI = [0; 32];
 		each_city(gs, |gs, city| {
 			let yields = &gs.cities[city].yields;
@@ -401,14 +395,14 @@ impl Demographics {
 				+ yields[City::FOOD_SURPLUS as usize];
 		});
 		let own = output[mine as usize];
-		*rank = rank_where(gs, mine, |p| output[p] > own);
-		f64::from(own)
+		let rank = rank_where(gs, mine, |p| output[p] > own);
+		(f64::from(own), rank)
 	}
 
 	/// Its thirteen statistics reckoned, each with its rank.
 	pub fn reckon(cx: &mut UiCx<'_>, id: WindowId) {
 		let mine = screen_player(cx);
-		let statistics: [fn(&mut GameState, i32, &mut i32) -> f64; 13] = [
+		let statistics: [fn(&mut GameState, i32) -> (f64, i32); 13] = [
 			D::approval,
 			D::population,
 			D::gnp,
@@ -424,11 +418,10 @@ impl Demographics {
 			D::productivity,
 		];
 		for (k, statistic) in statistics.iter().enumerate() {
-			let mut rank = screen(cx, id).ranks[k];
-			let value = statistic(cx.gs, mine, &mut rank) as f32;
+			let (value, rank) = statistic(cx.gs, mine);
 			let screen = screen_mut(cx, id);
 			screen.ranks[k] = rank;
-			screen.values[k] = F32::new(value);
+			screen.values[k] = F32::new(value as f32);
 		}
 	}
 
@@ -545,9 +538,7 @@ impl Demographics {
 		let exit = screen(cx, id).exit.id;
 		Button::create_button(cx, exit, None, 0, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let sprites = cx.ui.advisor_close_sprites;
-		for k in 0..3 {
-			cx.ui.windows.part_mut::<Button>(exit).images[k] = Some(sprites[k]);
-		}
+		cx.ui.windows.part_mut::<Button>(exit).images = sprites.map(Some);
 		cx.es.temp_str.data_mut()[0] = 0;
 		let text = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_EXIT)
 			.unwrap_or_default()
@@ -562,8 +553,6 @@ impl Demographics {
 	/// of its owner's colours, its icon, and its wonders, eight to a row.
 	pub fn draw_cities(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		// The rectangle the jgl surface fills and the text is drawn in.
-		let mut rect = UiRect::default();
 		let font = |cx: &mut UiCx<'_>, size: i32| {
 			let font = font_get(cx, size, 0);
 			set_font(cx, id, font);
@@ -592,13 +581,11 @@ impl Demographics {
 			let owner = i32::from(cx.gs.cities[city].owner);
 			Player::color(&mut cx.rules(), owner)
 		};
-		let set_rect = |rect: &mut UiRect, left: i32, top: i32, right: i32, bottom: i32| {
-			*rect = UiRect {
-				left,
-				top,
-				right,
-				bottom,
-			};
+		let rect = |left: i32, top: i32, right: i32, bottom: i32| UiRect {
+			left,
+			top,
+			right,
+			bottom,
 		};
 		let gl = &mut cx.es.opengl_renderer;
 		gl.set_opacity(0xff);
@@ -630,37 +617,43 @@ impl Demographics {
 			line(cx, right, y, right, bottom);
 			line(cx, left, bottom, right, bottom);
 			let (name_left, name_right) = (0x85 - half, 0x8d + half);
-			set_rect(&mut rect, name_left, y, name_right, y + 0xa);
+			let mut name_box = rect(name_left, y, name_right, y + 0xa);
 			style(cx, id, 0x80007fff);
-			fill_rect(cx, &rect, 0x80000000, 0x32);
-			text_in_rect(cx, &mut rect);
-			set_rect(&mut rect, name_left, y + 0xa, name_right, y + 0xb);
+			fill_rect(cx, &name_box, 0x80000000, 0x32);
+			text_in_rect(cx, &mut name_box);
 			let colour = owner_color(cx, city);
-			fill_rect(cx, &rect, colour, 0x19);
-			set_rect(&mut rect, name_left, y + 0xb, name_right, bottom);
-			fill_rect(cx, &rect, 0x800024a5, 0x19);
-			set_rect(&mut rect, left, y, name_left, bottom);
+			fill_rect(
+				cx,
+				&rect(name_left, y + 0xa, name_right, y + 0xb),
+				colour,
+				0x19,
+			);
+			fill_rect(
+				cx,
+				&rect(name_left, y + 0xb, name_right, bottom),
+				0x800024a5,
+				0x19,
+			);
+			let mut size_box = rect(left, y, name_left, bottom);
 			let colour = owner_color(cx, city);
-			fill_rect(cx, &rect, colour, 0x19);
+			fill_rect(cx, &size_box, colour, 0x19);
 			font(cx, 0x10);
 			// The size in the colour of the food it has over.
 			let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
-			let color = if surplus > 0 {
-				0x80007fff
-			} else if surplus == 0 {
-				0x80007fe0
-			} else {
-				0x80007c00
+			let color = match surplus.cmp(&0) {
+				std::cmp::Ordering::Greater => 0x80007fff,
+				std::cmp::Ordering::Equal => 0x80007fe0,
+				std::cmp::Ordering::Less => 0x80007c00,
 			};
 			style(cx, id, color);
 			cx.es.temp_str.data_mut()[0] = 0;
 			let size = cx.gs.cities[city].population.size;
 			cx.es.temp_str.assign(size.to_string().as_bytes());
-			text_in_rect(cx, &mut rect);
+			text_in_rect(cx, &mut size_box);
 			if icon {
-				set_rect(&mut rect, name_right, y, half + 0xa5, bottom);
 				let colour = owner_color(cx, city);
-				fill_rect(cx, &rect, colour, 0x19);
+				fill_rect(cx, &rect(name_right, y, half + 0xa5, bottom), colour, 0x19);
+
 				crate::city::city_draw::draw_hud_icon(cx, city, surface, half + 0x8f, y + 2);
 			}
 			// Its wonders, eight to a row.
@@ -705,11 +698,12 @@ impl Demographics {
 	}
 
 	/// A key (slot 0x8c): Return and Escape leave with the sound; F1 to F10
-	/// leave and leave the key to be sent on; others are kept. Always 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> i32 {
+
+	/// leave and leave the key to be sent on; others are kept.
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) {
 		let leave = key == 0xd || key == 0x1b;
 		if !leave && !(0x70..=0x79).contains(&key) {
-			return 1;
+			return;
 		}
 		if leave {
 			sound(cx, 0x15);
@@ -721,7 +715,6 @@ impl Demographics {
 		if !leave {
 			screen_mut(cx, id).key_after = key;
 		}
-		1
 	}
 
 	/// A button (slot 0xd4): the exit (0) leaves.
@@ -745,12 +738,8 @@ impl Demographics {
 			c.culture[usize::from(c.owner)]
 		};
 		let gs = &*cx.gs;
-		let mut city_id = 0;
-		while city_id <= gs.city_list.last {
-			let at = gs.city_list.object(city_id);
-			let this_id = city_id;
-			city_id += 1;
-			let Some(city) = at else {
+		for this_id in 0..=gs.city_list.last {
+			let Some(city) = gs.city_list.object(this_id) else {
 				continue;
 			};
 			for k in 0..5 {
@@ -768,9 +757,7 @@ impl Demographics {
 				{
 					continue;
 				}
-				for j in (k + 1..5).rev() {
-					best[j] = best[j - 1];
-				}
+				best.copy_within(k..4, k + 1);
 				best[k] = this_id;
 				break;
 			}
@@ -804,9 +791,9 @@ impl Demographics {
 		let labels_file = cx.es.labels_file.get();
 		let path = resolve(cx, labels_file);
 		if !reader.open(cx.es, Some(&path), Some(STR_DEMO_WIN)) {
-			for k in 0..25 {
+			for label in &mut screen_mut(cx, id).labels {
 				let line = line_or_empty(reader.read_line());
-				civ3_io::cp1252::copy_bounded(screen_mut(cx, id).labels[k].data_mut(), &line);
+				civ3_io::cp1252::copy_bounded(label.data_mut(), &line);
 			}
 		}
 		reader.close();

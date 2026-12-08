@@ -10,7 +10,7 @@ use civ3_base::x86::{bit, checked_div};
 
 use crate::biq::unit_type::UnitType;
 use crate::city::City;
-use crate::game::{Game, clamp_int};
+use crate::game::Game;
 use crate::id_list::IdList;
 use crate::map::map::neighbor_offset;
 use crate::map::occupancy::{holder_at, occupier_at};
@@ -41,10 +41,8 @@ const FOUNDS_CITIES: u32 = 1 << 1;
 const FLAG_STRATEGY: u32 = 1 << 18;
 // A player's flag of a new start already had.
 const RESPAWNED: u32 = 2;
-// The tiles around a new start that no one else may hold or own, and the
-// hit points that units' are clamped to.
+// The tiles around a new start that no one else may hold or own.
 const START_TILES: i32 = 0x79;
-const MOST_HIT_POINTS: i32 = 9999;
 // A treasury's start: ten times the RULE's.
 const START_GOLD_TIMES: i32 = 10;
 // The kinds of deals that a player's end cancels between the others,
@@ -115,24 +113,21 @@ impl Player {
 					return false;
 				}
 				let gs = &*cx.gs;
-				let mut i = 0;
-				while i <= gs.unit_list.last {
-					if let Some(u) = find_unit(gs, i)
-						&& gs.units[u].owner == id
-					{
+				let stays = (0..=gs.unit_list.last)
+					.filter_map(|i| find_unit(gs, i))
+					.filter(|&u| gs.units[u].owner == id)
+					.any(|u| {
 						if flags & REGICIDE_GAMES != 0 {
-							if Unit::has_ability(gs, u, UnitType::KING as i32) {
-								return false;
-							}
-						} else if scenario::unit_type(gs, gs.units[u].r#type).actions
-							[UnitType::WORKER_ACTIONS as usize]
-							& FOUNDS_CITIES
-							!= 0
-						{
-							return false;
+							Unit::has_ability(gs, u, UnitType::KING as i32)
+						} else {
+							scenario::unit_type(gs, gs.units[u].r#type).actions
+								[UnitType::WORKER_ACTIONS as usize]
+								& FOUNDS_CITIES
+								!= 0
 						}
-					}
-					i += 1;
+					});
+				if stays {
+					return false;
 				}
 			}
 
@@ -173,24 +168,19 @@ impl Player {
 				id,
 				|cx, b| MapBuilding::remove_colony(cx, b, false),
 			);
-			removed = remove_buildings(
+			removed |= remove_buildings(
 				cx,
 				|gs| &gs.airbase_list,
 				id,
 				|cx, b| MapBuilding::remove_airbase(cx, b, false),
-			) || removed;
+			);
 			remove_buildings(
 				cx,
 				|gs| &gs.radar_tower_list,
 				id,
-				|cx, b| MapBuilding::remove_radar_tower(cx, b),
+				MapBuilding::remove_radar_tower,
 			);
-			remove_buildings(
-				cx,
-				|gs| &gs.outpost_list,
-				id,
-				|cx, b| MapBuilding::remove_outpost(cx, b),
-			);
+			remove_buildings(cx, |gs| &gs.outpost_list, id, MapBuilding::remove_outpost);
 			let mut i = 0;
 			while i <= cx.gs.unit_list.last {
 				let u = find_unit(cx.gs, i);
@@ -204,12 +194,10 @@ impl Player {
 				if Unit::has_ability(cx.gs, u, UnitType::FLAG_UNIT as i32) {
 					continue;
 				}
-				if !Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
-					let most = Unit::max_hit_points(cx.gs, u);
-					let left = most - cx.gs.units[u].damage;
-					if clamp_int(left, 0, MOST_HIT_POINTS) as u32 == 0 {
-						continue;
-					}
+				if !Unit::has_ability(cx.gs, u, UnitType::ARMY as i32)
+					&& Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage <= 0
+				{
+					continue;
 				}
 				Unit::despawn(cx, u, killer, false, false, true, false, false, false);
 			}
@@ -226,13 +214,11 @@ impl Player {
 				&& cx.gs.game.flags & RESPAWN_GAMES != 0
 			{
 				let (mut best, mut best_x, mut best_y) = (0, -1, -1);
-				let mut i = 0;
-				while i < i32::from(cx.gs.scenario.map.tile_count) {
+				for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 					let map = &cx.gs.scenario.map;
 					let half = map.width >> 1;
 					let row = checked_div(i & 0xffff, half, "Player::check_elimination");
 					let x = (row & 1) + ((i & 0xffff) - row * half) * 2;
-					i += 1;
 					let t = map.tile_at(cx.gs, x, row);
 					if i32::from(cx.gs.tiles[t].get_landmass()) != landmass {
 						continue;
@@ -241,33 +227,25 @@ impl Player {
 					if holder_at(cx.gs, sx, sy, -1, true) != -1 {
 						continue;
 					}
-					let mut free = true;
-					let mut k = 0;
-					while k < START_TILES && free {
+					let gs = &*cx.gs;
+					let free = (0..START_TILES).all(|k| {
 						neighbor_offset(k, &mut dx, &mut dy);
-						k += 1;
-						let map = &cx.gs.scenario.map;
+						let map = &gs.scenario.map;
 						let ax = map.wrap_x(sx + dx);
 						let ay = map.wrap_y(sy + dy);
 						if !map.in_bounds(ax, ay) {
-							continue;
+							return true;
 						}
-						if u32::from(cx.gs.tiles[map::tile_at(cx.gs, ax, ay)].get_territory())
-							& 0xff
-							!= 0
-						{
-							free = false;
-							continue;
+						if gs.tiles[map::tile_at(gs, ax, ay)].get_territory() != 0 {
+							return false;
 						}
-						let holder = occupier_at(cx.gs, ax, ay, -1, true);
-						if holder > 0 && holder != id {
-							free = false;
-						}
-					}
+						let holder = occupier_at(gs, ax, ay, -1, true);
+						holder <= 0 || holder == id
+					});
 					if !free {
 						continue;
 					}
-					let score = Game::city_site_value(cx.gs, sx, sy, id, false, None) as u32 as i32;
+					let score = Game::city_site_value(cx.gs, sx, sy, id, false, None);
 					if score > best {
 						best = score;
 						best_x = sx;
@@ -278,11 +256,11 @@ impl Player {
 					&& let Some(city) =
 						Player::create_city(cx, player, best_x, best_y, -1, -1, &[], true)
 				{
-					let spawn = |cx: &mut Cx<'_>, r#type: u32| {
+					let spawn = |cx: &mut Cx<'_>, r#type: i32| {
 						Player::spawn_unit(
 							cx,
 							player,
-							r#type as i32,
+							r#type,
 							best_x,
 							best_y,
 							NONE as i32,
@@ -294,14 +272,14 @@ impl Player {
 					};
 					for _ in 0..3 {
 						let defender = City::best_defender(cx.gs, city, 0, 1);
-						spawn(cx, defender as u32);
+						spawn(cx, defender);
 					}
 					let attacker = City::best_attacker(cx.gs, city);
-					spawn(cx, attacker as u32);
+					spawn(cx, attacker);
 					let first = cx.gs.scenario.rules.start_unit_1;
-					spawn(cx, first as u32);
+					spawn(cx, first);
 					let second = cx.gs.scenario.rules.start_unit_2;
-					spawn(cx, second as u32);
+					spawn(cx, second);
 					let flags = cx.gs.game.flags;
 					if flags & REGICIDE_GAMES != 0
 						&& cx.gs.scenario.game_setup.auto_place_kings != 0
@@ -314,7 +292,7 @@ impl Player {
 						for _ in 0..kings {
 							let race = cx.gs.players[pl].race;
 							let king = scenario::civilization(cx.gs, race).king_unit;
-							spawn(cx, king as u32);
+							spawn(cx, king);
 						}
 					}
 					if flags & FLAG_GAMES != 0
@@ -322,34 +300,26 @@ impl Player {
 					{
 						let gs = &*cx.gs;
 						let race = gs.players[pl].race;
-						let mut has_flag = false;
-						let mut i = 0;
-						while i <= gs.unit_list.last && !has_flag {
-							let u = find_unit(gs, i);
-							i += 1;
-							let Some(u) = u else {
-								continue;
-							};
-							let unit = &gs.units[u];
-							let mut captor: i8 = -1;
-							if unit.captive_race != -1 {
-								captor = scenario::civilization(gs, i32::from(unit.captive_race))
-									.player(gs) as u32
-									as i8;
-							}
-							if i32::from(captor) == id {
-								has_flag = true;
-							} else if unit.race == race
-								&& scenario::unit_type(gs, unit.r#type).ai_strategies
-									& FLAG_STRATEGY
-									!= 0
-							{
-								has_flag = true;
-							}
-						}
+						let has_flag = (0..=gs.unit_list.last)
+							.filter_map(|i| find_unit(gs, i))
+							.any(|u| {
+								let unit = &gs.units[u];
+								// The captor's player, as the byte the original keeps.
+								let captor = if unit.captive_race == -1 {
+									-1
+								} else {
+									scenario::civilization(gs, i32::from(unit.captive_race))
+										.player(gs) as i8
+								};
+								i32::from(captor) == id
+									|| (unit.race == race
+										&& scenario::unit_type(gs, unit.r#type).ai_strategies
+											& FLAG_STRATEGY
+											!= 0)
+							});
 						if !has_flag {
 							let flag = cx.gs.scenario.rules.flag_unit;
-							spawn(cx, flag as u32);
+							spawn(cx, flag);
 						}
 					}
 					let start = cx.gs.scenario.rules.starting_treasury * START_GOLD_TIMES;
@@ -384,17 +354,12 @@ impl Player {
 			}
 			// The others at war with it and mobilized are no longer.
 			for k in 1..Player::COUNT as usize {
-				if k as i32 == id {
-					continue;
-				}
-				let other = cx.gs.players[k].id;
-				if cx.gs.game.player_bits & bit(other) == 0 {
-					continue;
-				}
-				if cx.gs.players[k].at_war[id as usize] == 0 {
-					continue;
-				}
-				if cx.gs.players[k].mobilized != 1 {
+				let other = &cx.gs.players[k];
+				if k as i32 == id
+					|| cx.gs.game.player_bits & bit(other.id) == 0
+					|| other.at_war[id as usize] == 0
+					|| other.mobilized != 1
+				{
 					continue;
 				}
 				cx.gs.players[k].mobilized = 0;
@@ -414,25 +379,23 @@ impl Player {
 			// message.
 			cx.gs.players[pl].destroyed_by = killer as i8;
 			if id == cx.ui.screen_player() {
-				let mut winner = killer;
-				if killer == 0 {
-					winner = -1;
+				let winner = if killer == 0 {
+					let mut winner = -1;
 					let mut best = f64::from(FLOAT_MINUS_1);
-					let mut k = Player::COUNT as i32 - 1;
-					while k >= 1 {
-						let at = k;
-						k -= 1;
+					for at in (1..Player::COUNT as i32).rev() {
 						if at == id || at > cx.gs.game.last_player {
 							continue;
 						}
 						let s = f64::from(cx.gs.players[at as usize].score.get());
-						if !(s > best) {
-							continue;
+						if s > best {
+							best = s;
+							winner = at;
 						}
-						best = s;
-						winner = at;
 					}
-				}
+					winner
+				} else {
+					killer
+				};
 				if cx.gs.game.is_offline_mp == 0 {
 					let was = cx.gs.game.end_kind;
 					cx.gs.game.end_kind = END_DESTROYED;
@@ -453,9 +416,9 @@ impl Player {
 
 		// A network game's players of its, dropped.
 		if is_multiplayer(cx.gs) {
-			for k in 0..MP_PLAYERS {
-				if cx.ui.mp_player_record(k + 1).player == id_of(cx.gs, player) {
-					cx.ui.drop_player(cx.gs, cx.es, (k + 1) as i32);
+			for k in 1..=MP_PLAYERS {
+				if cx.ui.mp_player_record(k).player == id_of(cx.gs, player) {
+					cx.ui.drop_player(cx.gs, cx.es, k as i32);
 				}
 			}
 		}

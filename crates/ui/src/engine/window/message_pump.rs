@@ -13,11 +13,6 @@ fn trace(count: u32) {
 	}
 }
 
-fn before_step(traces: u32) {
-	engine_poll_movies();
-	trace(traces);
-}
-
 /// `step` run with the pump mask set to `mask` until it finds nothing.
 fn drain(cx: &mut UiCx<'_>, step: fn(&mut UiCx<'_>) -> u32, mask: u32, traces: u32) -> u32 {
 	loop {
@@ -31,17 +26,12 @@ fn drain(cx: &mut UiCx<'_>, step: fn(&mut UiCx<'_>) -> u32, mask: u32, traces: u
 	0
 }
 
-/// The AVI player list is never populated.
-pub fn engine_poll_movies() -> u32 {
-	0
-}
-
 pub fn pump_frame(cx: &mut UiCx<'_>) -> u32 {
 	Graphsy::pump_frame(cx)
 }
 
 pub fn pump_messages_step(cx: &mut UiCx<'_>) -> u32 {
-	before_step(2);
+	trace(2);
 	Graphsy::pump_message(cx)
 }
 
@@ -51,7 +41,7 @@ pub fn pump_messages_idle(cx: &mut UiCx<'_>) -> u32 {
 }
 
 pub fn cursor_update(cx: &mut UiCx<'_>) -> u32 {
-	before_step(2);
+	trace(2);
 	Graphsy::pump_other(cx)
 }
 
@@ -60,7 +50,7 @@ pub fn pump_messages(cx: &mut UiCx<'_>) -> u32 {
 }
 
 pub fn pump_paint_step(cx: &mut UiCx<'_>) -> u32 {
-	before_step(2);
+	trace(2);
 	Graphsy::pump_paint(cx)
 }
 
@@ -69,7 +59,7 @@ pub fn flush_paint_messages(cx: &mut UiCx<'_>) -> u32 {
 }
 
 pub fn pump_keyboard_step(cx: &mut UiCx<'_>) -> u32 {
-	before_step(1);
+	trace(1);
 	Graphsy::pump_key(cx)
 }
 
@@ -78,7 +68,7 @@ pub fn pump_keyboard(cx: &mut UiCx<'_>) -> u32 {
 }
 
 pub fn pump_mouse_step(cx: &mut UiCx<'_>) -> u32 {
-	before_step(1);
+	trace(1);
 	Graphsy::pump_mouse(cx)
 }
 

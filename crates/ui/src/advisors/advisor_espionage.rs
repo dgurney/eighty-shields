@@ -122,21 +122,13 @@ fn first_agent(cx: &UiCx<'_>) -> i32 {
 
 /// The cities of the civilization selected that the player knows.
 fn count_cities(cx: &mut UiCx<'_>, id: WindowId) {
-	screen_mut(cx, id).city_count = 0;
 	let mine = screen_player(cx);
-	let mut k = 0;
-	while k <= cx.gs.city_list.last {
-		let at = cx.gs.city_list.object(k);
-		k += 1;
-		let Some(at) = at else {
-			continue;
-		};
-		let civ = civ_selected(cx, id);
-		if i32::from(cx.gs.cities[at].owner) != civ || !city_known(cx.gs, mine, at) {
-			continue;
-		}
-		screen_mut(cx, id).city_count += 1;
-	}
+	let civ = civ_selected(cx, id);
+	let count = (0..=cx.gs.city_list.last)
+		.filter_map(|k| cx.gs.city_list.object(k))
+		.filter(|&at| i32::from(cx.gs.cities[at].owner) == civ && city_known(cx.gs, mine, at))
+		.count();
+	screen_mut(cx, id).city_count = count as i32;
 }
 
 /// The list's scroll bar, shown where the cities take more than its rows.
@@ -225,27 +217,17 @@ fn read_art(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]) {
 }
 
 /// A part of the frame's surface copied into a sprite of the screen.
-#[allow(clippy::too_many_arguments)]
 fn copy(
 	cx: &mut UiCx<'_>,
 	surface: &mut Surface,
 	sprite: Held<Sprite>,
-	x: u32,
-	y: u32,
-	w: u32,
-	h: u32,
+	x: i32,
+	y: i32,
+	w: i32,
+	h: i32,
 ) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-	lent.copy_surface(
-		cx.es,
-		Some(surface),
-		x as i32,
-		y as i32,
-		w as i32,
-		h as i32,
-		1,
-		1,
-	);
+	lent.copy_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
 	cx.es.sprites[sprite.0] = lent;
 }
 
@@ -337,26 +319,17 @@ impl EspionageState {
 			s.intelligence_icons,
 		);
 		read_art(cx, surface, STR_ART_ESPIONAGE_BACKGROUND);
-		let (mut w, mut h) = (0, 0);
-		if let Some(jgl) = surface.jgl_surface {
-			h = cx.es.jgl_state.surfaces[jgl].get_height();
-			w = cx.es.jgl_state.surfaces[jgl].get_width();
-		}
-		copy(cx, surface, background, 0, 0, w, h);
+		let (w, h) = surface.jgl_surface.map_or((0, 0), |jgl| {
+			let art = &cx.es.jgl_state.surfaces[jgl];
+			(art.get_width(), art.get_height())
+		});
+		copy(cx, surface, background, 0, 0, w as i32, h as i32);
 		read_art(cx, surface, STR_ART_ESPIONAGE_PARTS);
 		copy(cx, surface, rows[0], 2, 0, 0x141, 0x30);
 		copy(cx, surface, rows[2], 2, 0x38, 0x141, 0x30);
 		copy(cx, surface, rows[1], 2, 0x150, 0x141, 0x30);
-		for k in 0..4 {
-			copy(
-				cx,
-				surface,
-				cities[k],
-				1,
-				0xc3 + 0x23 * k as u32,
-				0x100,
-				0x18,
-			);
+		for (k, &city) in cities.iter().enumerate() {
+			copy(cx, surface, city, 1, 0xc3 + 0x23 * k as i32, 0x100, 0x18);
 		}
 		copy(cx, surface, buttons[0], 0x123, 0xf9, 0x18, 0x18);
 		copy(cx, surface, buttons[3], 0x123, 0x11b, 0x18, 0x18);
@@ -402,9 +375,7 @@ impl EspionageState {
 				Some(id),
 				0,
 			);
-			for k in 0..3 {
-				cx.ui.windows.part_mut::<Button>(button).images[k] = Some(sprites[k]);
-			}
+			cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
 			let tip = label_or_none(cx, tooltip);
 			Button::set_tooltip(cx, button, tip.as_deref());
 			cx.ui.windows.part_mut::<Button>(button).unknown_630 = 0;
@@ -434,21 +405,15 @@ impl EspionageState {
 			if !player_in_game(cx.gs, cx.gs.players[p as usize].id) || p == 0 || p == mine {
 				continue;
 			}
-			if cx.gs.players[mine as usize].contact[p as usize] & 1 == 0 {
-				if civ3_game::net::multiplayer::is_multiplayer(cx.gs) {
-					continue;
-				}
-				if civ3_game::net::multiplayer::is_multiplayer(cx.gs) {
-					cx.gs.game.debug_bits &= !0x0c;
-				}
-				if cx.gs.game.debug_bits & 4 != 4 {
-					continue;
-				}
+			if cx.gs.players[mine as usize].contact[p as usize] & 1 == 0
+				&& (civ3_game::net::multiplayer::is_multiplayer(cx.gs)
+					|| cx.gs.game.debug_bits & 4 != 4)
+			{
+				continue;
 			}
 			let s = screen_mut(cx, id);
-			let count = s.civ_count;
-			s.civs[count as usize] = p;
-			s.civ_count = count + 1;
+			s.civs[s.civ_count as usize] = p;
+			s.civ_count += 1;
 		}
 		let count = screen(cx, id).civ_count;
 		let selected = if row == -1 {
@@ -489,13 +454,7 @@ impl EspionageState {
 		show_cities_bar(cx, id);
 		if count > 10 {
 			let last = count - 10;
-			let first = if row == -1 {
-				0
-			} else if last < row {
-				last
-			} else {
-				row
-			};
+			let first = if row == -1 { 0 } else { row.min(last) };
 			screen_mut(cx, id).first_shown[0] = first;
 			let bar = bars[0].id;
 			ScrollBar::create(cx, bar, x0 + 0xe, y0 + 0x5f, 0x14, 0x24e, Some(id), 0, 0);
@@ -519,12 +478,12 @@ impl EspionageState {
 		let city_id = cx.gs.cities[city].id;
 		// These missions aim at any city; the others only at the capital.
 		if mission != 1 && mission != 6 && mission != 7 {
-			return if city_id != civ.capital { 3 } else { 2 };
+			return if city_id == civ.capital { 2 } else { 3 };
 		}
 		if s.hover - 0x29 == row {
 			return 1;
 		}
-		if city_id != s.target { 0 } else { 2 }
+		if city_id == s.target { 2 } else { 0 }
 	}
 
 	/// `void paint()`, slot 0x58. The colours are RGB555's: the original asks
@@ -578,11 +537,9 @@ impl EspionageState {
 			let at = civ3_base::text::cstr::view(at);
 			Surface::draw_text(cx, surface, at, x as u32, y as u32, at.len() as i32) as i32
 		};
-		let label_text =
-			|cx: &mut UiCx<'_>, offset: u32, x: i32, y: i32| match label_or_none(cx, offset) {
-				Some(at) => text(cx, &at, x, y),
-				None => x,
-			};
+		let label_text = |cx: &mut UiCx<'_>, offset: u32, x: i32, y: i32| {
+			label_or_none(cx, offset).map_or(x, |at| text(cx, &at, x, y))
+		};
 		let text_at = |cx: &mut UiCx<'_>, with, at: &[u8], x: i32, y: i32| {
 			let at = civ3_base::text::cstr::view(at);
 			Surface::draw_text_at(cx, surface, with, at, x as u32, y as u32, at.len() as i32);
@@ -593,7 +550,7 @@ impl EspionageState {
 		let yes_no = |yes: bool| if yes { 0xbe4 } else { 0xbe0 };
 		let gold = |cx: &UiCx<'_>| {
 			let me = &cx.gs.players[mine as usize];
-			(me.gold_key as u32).wrapping_add(me.gold_rest as u32) as i32
+			me.gold_key.wrapping_add(me.gold_rest)
 		};
 
 		draw_sprite(cx, background.0, x0, y0);
@@ -680,8 +637,8 @@ impl EspionageState {
 			civ3_game::city::city_queries::count_bits(cx.gs.game.player_bits) as i32 - 2
 		};
 		let pedia = cx.ui.civilopedia.id;
-		let mut k = screen(cx, id).first_shown[0];
-		while k < others(cx) {
+		let first = screen(cx, id).first_shown[0];
+		for k in first..others(cx) {
 			let s = screen(cx, id);
 			let row = k - s.first_shown[0];
 			if row >= 10 {
@@ -696,7 +653,6 @@ impl EspionageState {
 				if let Some(name) = name {
 					text_at(cx, with, &name, x + 0x3a, y + 0x12);
 				}
-				k += 1;
 				continue;
 			}
 			let civ = screen(cx, id).civs[k as usize];
@@ -715,7 +671,6 @@ impl EspionageState {
 			if spy != 0 {
 				draw_sprite(cx, spy_icon, x + 0x122, y + 0xe);
 			}
-			k += 1;
 		}
 
 		// The two agents' buttons: on where the player has that agent and a
@@ -762,12 +717,15 @@ impl EspionageState {
 			}
 			// Where the player has no embassy or spy there yet, these two ask
 			// about the player itself.
-			let civ = civ_selected(cx, id) as u32;
-			let mut target = civ;
-			if (m == 0 && me.embassy[civ as usize] == 0) || (m == 4 && me.spy[civ as usize] == 0) {
-				target = mine as u32;
-			}
-			Espionage::can_run(cx.gs, mine, k, m, target as i32)
+			let civ = civ_selected(cx, id);
+			let target = if (m == 0 && me.embassy[civ as usize] == 0)
+				|| (m == 4 && me.spy[civ as usize] == 0)
+			{
+				mine
+			} else {
+				civ
+			};
+			Espionage::can_run(cx.gs, mine, k, m, target)
 		};
 		for m in 0..9 {
 			let y = y0 + 0xa1 + m * (sprite_height(cx, buttons[3]) + 8);
@@ -781,7 +739,7 @@ impl EspionageState {
 			let agent = screen(cx, id).agent;
 			let lit = (agent == 0
 				&& can_run(cx, 0, m)
-				&& cx.gs.players[mine as usize].at_war[civ_selected(cx, id) as u32 as usize] == 0)
+				&& cx.gs.players[mine as usize].at_war[civ_selected(cx, id) as usize] == 0)
 				|| (agent == 1 && can_run(cx, 1, m));
 			if lit {
 				yellow(cx);
@@ -861,18 +819,19 @@ impl EspionageState {
 		let mission = s.mission;
 		let leveled = mission == 2 || mission == 5 || mission == 7 || mission == 8 || mission == 3;
 		let levels_x = x0 + 0x2d8;
-		const PERCENTS: [u32; 3] = [100, 150, 200];
+		const PERCENTS: [i32; 3] = [100, 150, 200];
 		for k in 0..3 {
 			let y = y0 + 0x20e + 0x20 * k;
-			let mut cost = -1;
 			let s = screen(cx, id);
 			let (target, agent) = (s.target, s.agent);
-			if target != -1 {
-				let slot = if agent == 1 { 1 } else { 0 };
+			let cost = if target == -1 {
+				-1
+			} else {
+				let slot = i32::from(agent == 1);
 				let base = Espionage::mission_cost(cx.gs, mine, slot, mission, target);
 				let percent = if leveled { PERCENTS[k as usize] } else { 100 };
-				cost = (base as u32).wrapping_mul(percent) as i32 / 100;
-			}
+				base.wrapping_mul(percent) / 100
+			};
 			if target != -1 && cost > 0 && cost <= gold(cx) && (k == 2 || leveled) {
 				yellow(cx);
 				draw_keyed(cx, plain, hit, levels_x, y, k + 0x38);
@@ -908,7 +867,7 @@ impl EspionageState {
 			if screen(cx, id).level != -1 {
 				yellow(cx);
 				draw_keyed(cx, plain, hit, x, last_y, key);
-				let state = if screen(cx, id).hover == key { 1 } else { 0 };
+				let state = usize::from(screen(cx, id).hover == key);
 				draw_sprite(cx, buttons[state].0, x, last_y);
 			} else {
 				grey(cx);
@@ -967,19 +926,18 @@ impl EspionageState {
 		dispatch::close(cx, id);
 	}
 
-	/// A key (slot 0x8c): Return and Escape leave. Always 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, unused: i32, key: i32) -> i32 {
+	/// A key (slot 0x8c): Return and Escape leave.
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) {
 		if key == 0xd || key == 0x1b {
 			screen_mut(cx, id).open = 0;
 			dispatch::close(cx, id);
 		}
-		1
 	}
 
 	/// A scroll bar's position: the civilizations' (0) or the cities' first
 	/// row shown.
 	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) {
-		screen_mut(cx, id).first_shown[bar as u32 as usize] = position;
+		screen_mut(cx, id).first_shown[bar as usize] = position;
 		dispatch::refresh(cx, id);
 	}
 
@@ -987,20 +945,15 @@ impl EspionageState {
 	/// where its scroll bar is shown: a row up or down.
 	pub fn on_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) {
 		let bars = screen(cx, id).bars;
-		let bar: usize;
-		if (0..=0x184).contains(&x) && y <= 0x2c8 && y >= 0x3e {
-			bar = 0;
-			if Window::shown(cx, bars[0].id) == 0 {
-				return;
-			}
+		let bar = if (0..=0x184).contains(&x) && (0x3e..=0x2c8).contains(&y) {
+			0
+		} else if (0x2be..=0x3f0).contains(&x) && (0x5e..=0x1a9).contains(&y) {
+			1
 		} else {
-			if !(0x2be..=0x3f0).contains(&x) || y > 0x1a9 || y < 0x5e {
-				return;
-			}
-			bar = 1;
-			if Window::shown(cx, bars[1].id) == 0 {
-				return;
-			}
+			return;
+		};
+		if Window::shown(cx, bars[bar].id) == 0 {
+			return;
 		}
 		tooltip_hide(cx);
 		let s = screen(cx, id);
@@ -1049,7 +1002,7 @@ impl EspionageState {
 			if feedback_on(cx.es) != 0 {
 				feedback_play(STR_MOUSEOVERRIGHT.get());
 			}
-		} else if (now < 0 || now > 0x20) && screen(cx, id).cursor_set != 0 {
+		} else if !(0..=0x20).contains(&now) && screen(cx, id).cursor_set != 0 {
 			Window::set_cursor(cx, id, 0x7f00);
 			screen_mut(cx, id).cursor_set = 0;
 		}
@@ -1082,14 +1035,8 @@ impl EspionageState {
 	/// button starts the mission and the screen runs anew, as the leave
 	/// button runs it.
 	pub fn on_left(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		// The mission's choice, where the original's frame has it.
-		let mut choice = EspionageChoice::default();
-		let hit_surface = screen(cx, id).hit_surface.0;
-		let pixel = cx.with_surface(SurfaceAt::Engine(hit_surface), |calls, s| {
-			s.get_pixel(SurfaceOwner::es(calls), x as u32, y as u32)
-		});
-		let hit = if pixel == 0xff { -1 } else { pixel as i32 };
-		screen_mut(cx, id).hover = hit;
+		hover_at(cx, id, x, y);
+		let hit = screen(cx, id).hover;
 		if hit == -1 {
 			return;
 		}
@@ -1149,18 +1096,13 @@ impl EspionageState {
 				&& player_in_game(cx.gs, cx.gs.players[chosen as usize].id)
 				&& city.is_some_and(|city| i32::from(cx.gs.cities[city].owner) == chosen)
 			{
-				choice.city = target;
-				choice.level = level;
+				let choice = EspionageChoice {
+					city: target,
+					level,
+				};
 				let mine = screen_player(cx);
-				let slot = if agent == 0 { 0 } else { 1 };
-				Espionage::start(
-					&mut cx.rules(),
-					mine,
-					slot,
-					mission,
-					chosen,
-					Some(&mut choice),
-				);
+				let slot = i32::from(agent != 0);
+				Espionage::start(&mut cx.rules(), mine, slot, mission, chosen, Some(choice));
 			}
 		}
 		if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && hit == 0x3b {
@@ -1186,10 +1128,7 @@ impl EspionageState {
 
 	/// The same from the second base's vtable (0x66c5cc, slot 0xc).
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		EspionageState::destruct(cx, id);
-		if flags & 1 != 0 {
-			cx.ui.windows.free(cx.es, id);
-		}
+		EspionageState::delete_instance(cx, id, flags);
 	}
 }
 
@@ -1211,10 +1150,10 @@ fn destruct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 /// one that needs no tech, or one whose tech the player has.
 pub fn player_knows_building_with_flags(gs: &GameState, player: i32, flags: u32) -> bool {
 	let id = gs.players[player as usize].id;
-	for b in 0..gs.scenario.building_count {
+	(0..gs.scenario.building_count).any(|b| {
 		let record = scenario::building(gs, b);
 		if record.small_wonder_flags & flags == 0 {
-			continue;
+			return false;
 		}
 		let tech = record.required_tech;
 		if tech == -1 {
@@ -1227,11 +1166,8 @@ pub fn player_knows_building_with_flags(gs: &GameState, player: i32, flags: u32)
 			.and_then(|bits| bits.get(tech as u32 as usize))
 			.copied()
 			.unwrap_or(0);
-		if tech != gs.scenario.tech_count && known as u32 & civ3_base::x86::bit(id) != 0 {
-			return true;
-		}
-	}
-	false
+		tech != gs.scenario.tech_count && known as u32 & civ3_base::x86::bit(id) != 0
+	})
 }
 
 /// The scroll bars forward their notice to slot 0xe4 of the same window.

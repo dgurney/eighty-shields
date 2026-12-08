@@ -41,9 +41,16 @@ pub trait ArenaObjectKind: Sized + Default + OriginalLayout + 'static {
 	fn objects(es: &mut EngineState) -> &mut civ3_base::Arena<Self>;
 	/// Its ArenaObject base's vtable and arena.
 	fn base(&mut self) -> (&mut Vtable, &mut Option<ArenaRef>);
-	/// Slot 0 of its vtable: its scalar deleting destructor, `flags` bit 0
-	/// to free it.
-	fn destroy(es: &mut EngineState, object: Handle<Self>, flags: u32);
+	/// Slot 0 of its vtable, its scalar deleting destructor, which every
+	/// caller asks to free the object: its base's destructor makes its arena
+	/// the one being deleted (`object_arena`), and the delete frees it and
+	/// clears that again. The original leaves an object of a memory arena in
+	/// its block, which nothing reads again; here it is taken out of its
+	/// arena either way, so that no value outlives its object.
+	fn destroy(es: &mut EngineState, object: Handle<Self>) {
+		Self::objects(es).remove(object);
+		es.object_arena = None;
+	}
 }
 
 /// A kind of item that a list's nodes hold.
@@ -110,9 +117,6 @@ impl<Item: ListItem> ArenaObjectKind for ArenaListNode<Item> {
 	fn base(&mut self) -> (&mut Vtable, &mut Option<ArenaRef>) {
 		(&mut self.vtable, &mut self.arena)
 	}
-	fn destroy(es: &mut EngineState, object: Handle<Self>, flags: u32) {
-		ArenaListNode::destroy_node(es, object, flags)
-	}
 }
 
 /// The list, with a cursor. Its add (`list_template::add`) makes a node with
@@ -177,11 +181,6 @@ impl<Item: ListItem> ArenaList<Item> {
 		self.index = 0;
 	}
 
-	/// Nodes and items use the list's own allocation arena by default.
-	pub fn base_arena(&mut self) -> &mut Option<ArenaRef> {
-		&mut self.base_arena
-	}
-
 	pub fn at_cursor(&self) -> Option<ArenaListNodeRef<Item>> {
 		self.cursor
 	}
@@ -193,7 +192,7 @@ impl<Item: ListItem> ArenaList<Item> {
 
 	/// The cursor at the first node, where the list has one.
 	pub fn rewind(&mut self) {
-		if self.count - 1 >= 0 {
+		if self.count > 0 {
 			self.index = 0;
 			self.cursor = self.first;
 		}
@@ -221,9 +220,9 @@ impl<Item: ListItem> ArenaList<Item> {
 		es: &mut EngineState,
 		mut free_item: impl FnMut(&mut EngineState, Option<Handle<Item>>),
 	) {
-		let Some(_) = self.first else {
+		if self.first.is_none() {
 			return;
-		};
+		}
 		for _ in 0..self.count {
 			let node = self.first.expect("a list's node");
 			let (next, item) = {
@@ -233,10 +232,10 @@ impl<Item: ListItem> ArenaList<Item> {
 			self.cursor = next;
 			free_item(es, item);
 			if let Some(item) = item {
-				Item::destroy(es, item, 1);
+				Item::destroy(es, item);
 			}
 			Item::nodes(es)[node].item = None;
-			ArenaListNode::destroy_node(es, node, 1);
+			ArenaListNode::destroy(es, node);
 			self.first = self.cursor;
 		}
 		self.first = None;

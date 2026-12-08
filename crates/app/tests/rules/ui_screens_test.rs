@@ -309,15 +309,11 @@ fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bot
 	cx.with_surface(at, |calls, s| {
 		let es = civ3_engine::pcx::SurfaceOwner::es(calls);
 		let mut hash = 2_166_136_261u32;
-		let mut y = top;
-		while y < bottom {
-			let mut x = left;
-			while x < right {
+		for y in (top..bottom).step_by(2) {
+			for x in (left..right).step_by(2) {
 				hash ^= s.get_pixel(es, x as u32, y as u32);
 				hash = hash.wrapping_mul(16_777_619);
-				x += 2;
 			}
-			y += 2;
 		}
 		hash
 	})
@@ -427,8 +423,8 @@ fn test_trade_advisor(h: &mut Harness) {
 	let hovers = |h: &Harness| {
 		let t = h.ui.windows.part::<TradeAdvisor>(trade);
 		let mut rec = Record::new();
-		for k in 0..7 {
-			rec = rec.add(&format!("hover{k}"), t.hover[k]);
+		for (k, hover) in t.hover.iter().enumerate() {
+			rec = rec.add(&format!("hover{k}"), *hover);
 		}
 		rec.add("cursor_set", t.cursor_set)
 	};
@@ -449,31 +445,22 @@ fn test_trade_advisor(h: &mut Harness) {
 	{
 		let me = screen_player(h);
 		let pedia = h.ui.civilopedia.id;
-		let (mut box_, mut good, mut total) = (-1, -1, 0);
-		let mut k = 1;
-		while k < 8 && box_ == -1 {
-			let civ = h.ui.windows.part::<TradeAdvisor>(trade).civ_ids[k];
-			k += 1;
+		// The first partner's box with goods to sell, the first of them and
+		// how many.
+		let civ_ids = h.ui.windows.part::<TradeAdvisor>(trade).civ_ids;
+		let found = (1..8).find_map(|k| {
+			let civ = civ_ids[k];
 			if civ <= 0 {
-				continue;
+				return None;
 			}
-			total = 0;
-			let mut first = -1;
-			for g in 0..h.gs.scenario.resource_count {
-				if Player::can_export(&h.gs, civ, me, g, true, 1, true) {
-					if first == -1 {
-						first = g;
-					}
-					total += 1;
-				}
-			}
-			if total != 0 {
-				box_ = k as i32 - 1;
-				good = first;
-			}
-		}
-		h.require(box_ != -1, "A partner can sell Persia a good");
-		let partner = h.ui.windows.part::<TradeAdvisor>(trade).civ_boxes[box_ as usize];
+			let mut goods = (0..h.gs.scenario.resource_count)
+				.filter(|&g| Player::can_export(&h.gs, civ, me, g, true, 1, true));
+			let first = goods.next()?;
+			Some((k, first, 1 + goods.count() as i32))
+		});
+		h.require(found.is_some(), "A partner can sell Persia a good");
+		let (box_, good, total) = found.unwrap();
+		let partner = h.ui.windows.part::<TradeAdvisor>(trade).civ_boxes[box_];
 		h.queue_input("key ESCAPE");
 		TradeAdvisor::right_click(
 			&mut h.ui_cx(),
@@ -484,7 +471,7 @@ fn test_trade_advisor(h: &mut Harness) {
 		let current = h.ui.windows.part::<Civilopedia>(pedia).current;
 		let pedia_shown = shown(&mut h.ui_cx(), pedia);
 		let r = hovers(h)
-			.add("box", box_)
+			.add("box", box_ as i32)
 			.add("good", good)
 			.add("goods", total)
 			.add("pedia_entry", current)
@@ -555,20 +542,20 @@ fn test_military_advisor(h: &mut Harness) {
 		let mut rec = Record::new()
 			.add("shown_player", m.shown_player)
 			.add("menu_state", m.unknown_28d38);
-		for k in 0..2 {
+		for (k, (first_type, first_city)) in
+			m.first_type_row.iter().zip(&m.first_city_row).enumerate()
+		{
 			rec = rec
-				.add(&format!("first_type{k}"), m.first_type_row[k])
-				.add(&format!("first_city{k}"), m.first_city_row[k]);
+				.add(&format!("first_type{k}"), *first_type)
+				.add(&format!("first_city{k}"), *first_city);
 		}
-		let mut columns = String::new();
-		for list in 0..4 {
-			for k in 0..6 {
-				columns += &format!("{},", m.row_columns[list][k]);
-			}
-		}
-		for k in 0..4 {
-			columns += &format!("{},", m.panel_columns[k]);
-		}
+		let columns: String = m
+			.row_columns
+			.iter()
+			.flatten()
+			.chain(&m.panel_columns)
+			.map(|column| format!("{column},"))
+			.collect();
 		rec.add("columns", columns)
 	};
 	// The player has met no one in this game: the chooser of the right-hand
@@ -633,21 +620,16 @@ fn test_tech_goals(h: &mut Harness) {
 	// Goals queued in the order of the tree, the second since learned some
 	// other way (a trade, a hut or a theft), as the tree's chart can queue
 	// them (0x005a74e7 drops the known ones only as it closes).
-	let mut known = -1;
-	let mut unknown = [h.gs.players[me as usize].research, -1];
-	for tech in 0..h.gs.scenario.tech_count {
-		if Player::has_tech(&h.gs, me, tech) {
-			if known == -1 {
-				known = tech;
-			}
-		} else if tech != unknown[0] && unknown[1] == -1 {
-			unknown[1] = tech;
-		}
-	}
+	let research = h.gs.players[me as usize].research;
+	let count = h.gs.scenario.tech_count;
+	let known = (0..count).find(|&tech| Player::has_tech(&h.gs, me, tech));
+	let other_unknown =
+		(0..count).find(|&tech| tech != research && !Player::has_tech(&h.gs, me, tech));
 	h.require(
-		known != -1 && unknown[0] >= 0 && unknown[1] != -1,
+		known.is_some() && research >= 0 && other_unknown.is_some(),
 		"The Iroquois know some techs and not others",
 	);
+	let (known, unknown) = (known.unwrap(), [research, other_unknown.unwrap()]);
 	let advisors = open_advisors(h, 5);
 	let tree = h.ui.tech_tree.id;
 	let tree_shown = shown(&mut h.ui_cx(), tree);
@@ -717,7 +699,7 @@ fn line_counts(h: &Harness, foreign: WindowId) -> String {
 
 /// The first a, b and d in the game, a below b, where a holds an alliance
 /// (or an embargo) with b against d, as draw_triples (0x0052f268) looks.
-fn first_triple(h: &Harness, embargo: bool) -> (i32, i32, i32) {
+fn first_triple(h: &Harness, embargo: bool) -> Option<(i32, i32, i32)> {
 	let in_game = h.gs.game.player_bits;
 	for a in 1..32u32 {
 		for b in a + 1..32 {
@@ -732,12 +714,12 @@ fn first_triple(h: &Harness, embargo: bool) -> (i32, i32, i32) {
 					owner.alliances[d as usize]
 				};
 				if (targets >> b) & 1 != 0 {
-					return (a as i32, b as i32, d as i32);
+					return Some((a as i32, b as i32, d as i32));
 				}
 			}
 		}
 	}
-	(-1, -1, -1)
+	None
 }
 
 fn test_foreign_advisor(h: &mut Harness) {
@@ -747,8 +729,12 @@ fn test_foreign_advisor(h: &mut Harness) {
 		let foreign = h.ui.foreign_advisor.id;
 		let foreign_shown = shown(&mut h.ui_cx(), foreign);
 		h.require(foreign_shown, "The foreign advisor is shown");
-		let (a, b, d) = first_triple(h, embargo);
-		h.require(a != -1, "Two civilizations hold a pact against a third");
+		let triple = first_triple(h, embargo);
+		h.require(
+			triple.is_some(),
+			"Two civilizations hold a pact against a third",
+		);
+		let (a, b, d) = triple.unwrap();
 		if embargo {
 			// The trade tab (0x0052f845 draws its pacts).
 			let tab = h.ui.windows.part::<ForeignAdvisor>(foreign).tab_boxes[1];
@@ -761,13 +747,13 @@ fn test_foreign_advisor(h: &mut Harness) {
 				ForeignAdvisor::on_left(&mut h.ui_cx(), foreign, mid_x(&leader), mid_y(&leader));
 			}
 		}
-		let mut compared = String::new();
-		{
-			let record = &h.ui.windows.part::<ForeignAdvisor>(foreign).record;
-			for k in 0..8 {
-				compared += &format!("{}/{},", record.compared[k], record.compared_flags[k]);
-			}
-		}
+		let record = &h.ui.windows.part::<ForeignAdvisor>(foreign).record;
+		let compared: String = record
+			.compared
+			.iter()
+			.zip(&record.compared_flags)
+			.map(|(player, flags)| format!("{player}/{flags},"))
+			.collect();
 		let knows = ForeignAdvisor::knows_triple(&mut h.ui_cx(), foreign, a, b, d);
 		let triple_record = |h: &Harness| {
 			Record::new()
@@ -794,7 +780,7 @@ fn test_foreign_advisor(h: &mut Harness) {
 		let check_box = h.ui.windows.part::<ForeignAdvisor>(foreign).check_boxes
 			[if embargo { 8 } else { 4 }]
 		.id;
-		let marked = |h: &mut Harness| CheckBoxState::marked_id(&mut h.ui_cx(), check_box, 0) != 0;
+		let marked = |h: &mut Harness| CheckBoxState::marked_id(&mut h.ui_cx(), check_box, 0);
 		let before = marked(h);
 		ForeignAdvisor::draw(&mut h.ui_cx(), foreign);
 		let unticked = pixels(&mut h.ui_cx(), SurfaceAt::Form(foreign), 0, 0, 0x2d0, 0x2c0);
@@ -1125,13 +1111,11 @@ fn test_button_drag(h: &mut Harness) {
 }
 
 fn strategic_count(h: &mut Harness, city: CityRef) -> i32 {
-	let mut n = 0;
-	for g in 0..h.gs.scenario.resource_count {
-		if City::has_resource(&mut h.gs, city, g) && scenario::resource(&h.gs, g).is_strategic() {
-			n += 1;
-		}
-	}
-	n
+	(0..h.gs.scenario.resource_count)
+		.filter(|&g| {
+			City::has_resource(&mut h.gs, city, g) && scenario::resource(&h.gs, g).is_strategic()
+		})
+		.count() as i32
 }
 
 /// The City screen's resources button (CityForm::button, 0x0041b6c0): a
@@ -1157,12 +1141,10 @@ fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &st
 	// are sprites of the engine's arena: each icon shows through a copy
 	// there, as the city screen's button shows it.
 	let mut copies = Vec::new();
-	let mut g = cx.gs.scenario.resource_count - 1;
-	while g >= 0 {
+	for g in (0..cx.gs.scenario.resource_count).rev() {
 		let good = scenario::resource(cx.gs, g);
 		let (strategic, icon) = (good.is_strategic(), good.icon);
 		if !City::has_resource(cx.gs, city, g) || !strategic {
-			g -= 1;
 			continue;
 		}
 		let spare = cx.gs.players[me as usize]
@@ -1183,7 +1165,6 @@ fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &st
 		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 =
 			if pictures != 0 { None } else { sprite };
 		civ3_ui::controls::choice_grid::popup_picture_set(cx, choices, sprite, Some(&caption), g);
-		g -= 1;
 	}
 	queue_steps(steps);
 	let result = Popup::show(cx, popup, 0, None);
@@ -1257,7 +1238,7 @@ fn test_resource_grid(h: &mut Harness) {
 		)
 	};
 	h.require(
-		pictures as i32 == most && regions == most,
+		pictures == most && regions == most,
 		"The grid shows the city's resources",
 	);
 	h.check_in(
@@ -1427,8 +1408,7 @@ fn test_domestic_sliders(h: &mut Harness) {
 		.filter_map(|id| find_unit(&h.gs, id))
 		.find(|&u| {
 			let unit = &h.gs.units[u];
-			i32::from(unit.owner) == me
-				&& scenario::unit_type(&h.gs, unit.r#type).name.view() == b"Settler"
+			unit.owner == me && scenario::unit_type(&h.gs, unit.r#type).name.view() == b"Settler"
 		})
 		.expect("Persia's settler");
 	let capital = Unit::found_city(&mut h.cx(), settler, b"", -1);

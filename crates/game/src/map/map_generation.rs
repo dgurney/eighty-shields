@@ -9,7 +9,7 @@ use civ3_base::F64;
 use civ3_base::x86::ftol;
 
 use crate::map::Tile;
-use crate::map::map::neighbor_offset;
+use crate::map::map::neighbor_offset_of;
 use crate::map::{Continent, Map, TileCoords, TileRef, WorldCharacteristics};
 use crate::map_generation::NoiseMap;
 use crate::object_lifetimes::frame_place;
@@ -25,19 +25,17 @@ const CELLS_Y: usize = 65;
 /// the first (wraps_y), and the last column a copy of the first (wraps_x).
 fn fix_edges(n: &mut NoiseMap) {
 	if n.flags & NoiseMap::LOW_POLES != 0 {
-		for x in 0..CELLS_X {
-			n.cells[x][0] = 0;
-			n.cells[x][CELLS_Y - 1] = 0;
+		for column in &mut n.cells {
+			column[0] = 0;
+			column[CELLS_Y - 1] = 0;
 		}
 	} else if n.flags & NoiseMap::WRAPS_Y != 0 {
-		for x in 0..CELLS_X {
-			n.cells[x][CELLS_Y - 1] = n.cells[x][0];
+		for column in &mut n.cells {
+			column[CELLS_Y - 1] = column[0];
 		}
 	}
 	if n.flags & NoiseMap::WRAPS_X != 0 {
-		for y in 0..CELLS_Y {
-			n.cells[CELLS_X - 1][y] = n.cells[0][y];
-		}
+		n.cells[CELLS_X - 1] = n.cells[0];
 	}
 }
 
@@ -57,40 +55,21 @@ fn wrap_column(x: i32) -> i32 {
 /// with idiv.
 type Place = TileCoords;
 
-/// The place (x + dx, y + dy), wrapped once where the map wraps that way, in
-/// `to`, and whether it is on the map; the original inlines it.
-fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool {
-	let wraps = map.wrap_flags;
-	let mut nx = x + dx;
-	let mut ny = y + dy;
-	if wraps & Map::WRAPS_X != 0 {
-		let width = map.width;
-		if nx < 0 {
-			nx += width;
-		} else if nx >= width {
-			nx -= width;
-		}
-	}
-	if wraps & Map::WRAPS_Y != 0 {
-		let height = map.height;
-		if ny < 0 {
-			ny += height;
-		} else if ny >= height {
-			ny -= height;
-		}
-	}
-	*to = Place { x: nx, y: ny };
-	nx >= 0 && nx < map.width && ny >= 0 && ny < map.height
+/// The place (x + dx, y + dy), wrapped once where the map wraps that way,
+/// where it is on the map; the original inlines it.
+fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Option<Place> {
+	let p = Place {
+		x: map.wrap_x(x + dx),
+		y: map.wrap_y(y + dy),
+	};
+	map.in_bounds(p.x, p.y).then_some(p)
 }
 
-/// The offset of the n-th tile around one (neighbor_offset), through the
-/// dwords at dx_at and dy_at, which it writes.
-fn offset_of(n: i32, dx_at: &mut i32, dy_at: &mut i32) -> Place {
-	neighbor_offset(n, dx_at, dy_at);
-	Place {
-		x: *dx_at,
-		y: *dy_at,
-	}
+/// The place of the n-th tile around (x, y) (neighbor_offset), wrapped,
+/// where it is on the map.
+fn neighbor_n(map: &Map, x: i32, y: i32, n: i32) -> Option<Place> {
+	let (dx, dy) = neighbor_offset_of(n);
+	neighbor(map, x, y, dx, dy)
 }
 
 fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
@@ -127,57 +106,49 @@ impl Map {
 	/// index in the list at the walk's start, and its count of tiles.
 	pub fn find_landmasses(gs: &mut GameState) {
 		let mut local = Continent::new(frame_place());
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let mut queue = vec![0u16; usize::from(gs.scenario.map.tile_count)];
 		Map::clear_continents(gs);
-		let mut i = 0u32;
-		while (i as u16) < gs.scenario.map.tile_count {
-			let t = gs.scenario.map.tile_unchecked((i & 0xffff) as i32);
+		for i in 0..gs.scenario.map.tile_count {
+			let t = gs.scenario.map.tile_unchecked(i32::from(i));
 			gs.tiles[t].set_landmass(-1);
-			i += 1;
 		}
 
-		let mut i = 0u32;
-		while (i as u16) < gs.scenario.map.tile_count {
-			let start = (i & 0xffff) as i32;
-			let start_tile = gs.scenario.map.tile_unchecked(start);
+		for i in 0..gs.scenario.map.tile_count {
+			let start_tile = gs.scenario.map.tile_unchecked(i32::from(i));
 			if gs.tiles[start_tile].get_landmass() != -1 {
-				i += 1;
 				continue;
 			}
-			let water = u32::from(gs.tiles[start_tile].is_water());
+			let water = gs.tiles[start_tile].is_water() != 0;
 			let id = gs.scenario.map.continent_count();
-			local.reset(water as i32);
+			local.reset(i32::from(water));
 			gs.tiles[start_tile].set_landmass(id as i16);
 			local.tile_count += 1;
-			let mut head = 0u32;
-			let mut tail = 1u32;
-			queue[0] = i as u16;
+			// The queue's head and end, which wrap as words.
+			let mut head = 0u16;
+			let mut tail = 1u16;
+			queue[0] = i;
 			// The tile at q joins the landmass where it is of its kind and not
 			// in it yet.
 			let join = |gs: &mut GameState,
 			            q: Place,
 			            queue: &mut [u16],
-			            tail: &mut u32,
+			            tail: &mut u16,
 			            local: &mut Continent| {
 				let map = &gs.scenario.map;
 				let t = map.tile_xy(q.x, q.y);
-				if (gs.tiles[t].is_water() != 0) != (water != 0)
-					|| gs.tiles[t].get_landmass() == id as i16
+				if (gs.tiles[t].is_water() != 0) != water || gs.tiles[t].get_landmass() == id as i16
 				{
 					return;
 				}
-				let index =
-					((map.width >> 1) as u32 * q.y as u32 + ((q.x as u32 & 0xffff) >> 1)) & 0xffff;
-				queue[(*tail & 0xffff) as usize] = index as u16;
-				let joined = map.tile_unchecked(index as i32);
+				let index = map.tile_index(q.x, q.y);
+				queue[usize::from(*tail)] = index as u16;
+				let joined = map.tile_unchecked(index);
 				gs.tiles[joined].set_landmass(id as i16);
 				local.tile_count += 1;
 				*tail += 1;
 			};
 			loop {
-				let at = queue[(head & 0xffff) as usize];
+				let at = queue[usize::from(head)];
 				let p = gs
 					.scenario
 					.map
@@ -185,27 +156,24 @@ impl Map {
 				head += 1;
 				let x = p.x & 0xffff;
 				let y = p.y & 0xffff;
-				let mut q = Place::default();
-				if water != 0 {
-					for k in 0..4 {
-						if neighbor(&gs.scenario.map, x, y, EDGE_DX[k], EDGE_DY[k], &mut q) {
+				if water {
+					for (&dx, &dy) in EDGE_DX.iter().zip(&EDGE_DY) {
+						if let Some(q) = neighbor(&gs.scenario.map, x, y, dx, dy) {
 							join(gs, q, &mut queue, &mut tail, &mut local);
 						}
 					}
 				} else {
 					for n in 1..9 {
-						let d = offset_of(n, &mut dx_at, &mut dy_at);
-						if neighbor(&gs.scenario.map, x, y, d.x, d.y, &mut q) {
+						if let Some(q) = neighbor_n(&gs.scenario.map, x, y, n) {
 							join(gs, q, &mut queue, &mut tail, &mut local);
 						}
 					}
 				}
-				if (tail as u16) <= (head as u16) {
+				if tail <= head {
 					break;
 				}
 			}
 			Map::add_continent(gs, &local);
-			i += 1;
 		}
 		Map::finish_sorted_continents(gs);
 	}
@@ -215,27 +183,23 @@ impl Map {
 	/// pine forest) or a landmark; then with `keep`, the landmasses found
 	/// again and the terrain's fixes.
 	pub fn reset_terrain(cx: &mut Cx<'_>, r#type: i32, keep: bool) {
-		let mut terrain = r#type;
-		let mut features = 0u32;
-		let mut landmark = false;
-		match terrain {
-			14 => (terrain, features) = (Tile::GRASSLAND, 1 << 16),
-			15 => (terrain, features) = (Tile::MOUNTAINS, 1 << 20),
-			16 => (terrain, features) = (Tile::FOREST, 1 << 21),
-			17 => (terrain, landmark) = (Tile::DESERT, true),
-			18 => (terrain, landmark) = (Tile::PLAINS, true),
-			19 => (terrain, landmark) = (Tile::GRASSLAND, true),
-			20 => (terrain, landmark) = (Tile::HILLS, true),
-			21 => (terrain, landmark) = (Tile::MOUNTAINS, true),
-			22 => (terrain, landmark) = (Tile::FOREST, true),
-			23 => (terrain, landmark) = (Tile::SEA, true),
-			_ => {}
-		}
+		let (terrain, features, landmark): (i32, u32, bool) = match r#type {
+			14 => (Tile::GRASSLAND, 1 << 16, false),
+			15 => (Tile::MOUNTAINS, 1 << 20, false),
+			16 => (Tile::FOREST, 1 << 21, false),
+			17 => (Tile::DESERT, 0, true),
+			18 => (Tile::PLAINS, 0, true),
+			19 => (Tile::GRASSLAND, 0, true),
+			20 => (Tile::HILLS, 0, true),
+			21 => (Tile::MOUNTAINS, 0, true),
+			22 => (Tile::FOREST, 0, true),
+			23 => (Tile::SEA, 0, true),
+			other => (other, 0, false),
+		};
 		cx.gs.scenario.map.unknown_164 = 0;
 		cx.gs.scenario.map.seed = 0;
-		let mut i = 0u32;
-		while i < u32::from(cx.gs.scenario.map.tile_count) {
-			let t = cx.gs.scenario.map.tile_unchecked(i as i32);
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+			let t = cx.gs.scenario.map.tile_unchecked(i);
 			Tile::reset(cx, t, terrain);
 			if landmark {
 				cx.gs.tiles[t].set_landmark(true);
@@ -243,7 +207,6 @@ impl Map {
 			if features != 0 {
 				Tile::set_flags(cx, t, Tile::FEATURES as i32, features, -1, -1);
 			}
-			i += 1;
 		}
 		if keep {
 			Map::find_landmasses(cx.gs);
@@ -272,69 +235,46 @@ impl Map {
 				v
 			}
 		};
-		let clamp = |v: i32, low: i32, high: i32| v.max(low).min(high);
-		w.final_ocean_coverage = clamp(chosen(w.ocean_coverage), 0, 4);
-		w.final_aridity = clamp(chosen(w.aridity), 0, 2);
-		w.final_age = clamp(chosen(w.age), 0, 2);
-		w.final_landmass = clamp(chosen(w.landmass), 0, 2);
-		w.final_temperature = clamp(chosen(w.temperature), 0, 2);
+		w.final_ocean_coverage = chosen(w.ocean_coverage).clamp(0, 4);
+		w.final_aridity = chosen(w.aridity).clamp(0, 2);
+		w.final_age = chosen(w.age).clamp(0, 2);
+		w.final_landmass = chosen(w.landmass).clamp(0, 2);
+		w.final_temperature = chosen(w.temperature).clamp(0, 2);
 		let barbarians = w.chosen_barbarian_activity;
-		w.barbarian_activity = clamp(
-			if barbarians == WorldCharacteristics::RANDOM_BARBARIANS {
-				(rng.draw(5) & 0xffff) - 1
-			} else {
-				barbarians
-			},
-			-1,
-			3,
-		);
+		w.barbarian_activity = if barbarians == WorldCharacteristics::RANDOM_BARBARIANS {
+			(rng.draw(5) & 0xffff) - 1
+		} else {
+			barbarians
+		}
+		.clamp(-1, 3);
 	}
 
 	/// Each pass looks at the 8 neighbours until one answers, in the tiles'
 	/// order, so that a tile made coast is coast to the tiles after it.
 	pub fn make_coasts(cx: &mut Cx<'_>) {
-		let mut dx_at = 0;
-		let mut dy_at = 0;
-		let mut any_neighbor =
-			|gs: &GameState, index: i32, test: &dyn Fn(&GameState, TileRef) -> bool| {
-				let map = &gs.scenario.map;
-				let p = map.tile_coords(index, "map_make_coasts");
-				let x = p.x & 0xffff;
-				let y = p.y & 0xffff;
-				for n in 1..9 {
-					let d = offset_of(n, &mut dx_at, &mut dy_at);
-					let mut q = Place::default();
-					if neighbor(map, x, y, d.x, d.y, &mut q) && test(gs, map.tile_xy(q.x, q.y)) {
-						return true;
-					}
-				}
-				false
-			};
-		let mut i = 0u32;
-		while (i as u16) < cx.gs.scenario.map.tile_count {
-			let index = (i & 0xffff) as i32;
-			i += 1;
+		let any_neighbor = |gs: &GameState,
+		                    index: i32,
+		                    test: &dyn Fn(&GameState, TileRef) -> bool| {
+			let map = &gs.scenario.map;
+			let p = map.tile_coords(index, "map_make_coasts");
+			let (x, y) = (p.x & 0xffff, p.y & 0xffff);
+			(1..9)
+				.any(|n| neighbor_n(map, x, y, n).is_some_and(|q| test(gs, map.tile_xy(q.x, q.y))))
+		};
+		for index in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(index);
-			if cx.gs.tiles[t].is_water() == 0 {
-				continue;
-			}
-			if any_neighbor(cx.gs, index, &|gs, t| gs.tiles[t].is_water() == 0) {
-				let t = cx.gs.scenario.map.tile_unchecked(index);
+			if cx.gs.tiles[t].is_water() != 0
+				&& any_neighbor(cx.gs, index, &|gs, t| gs.tiles[t].is_water() == 0)
+			{
 				set_terrain(cx, t, COAST);
 			}
 		}
-		let mut i = 0u32;
-		while (i as u16) < cx.gs.scenario.map.tile_count {
-			let index = (i & 0xffff) as i32;
-			i += 1;
-			if terrain_of(cx.gs, cx.gs.scenario.map.tile_unchecked(index)) != OCEAN {
-				continue;
-			}
-			if !any_neighbor(cx.gs, index, &|gs, t| terrain_of(gs, t) == COAST) {
-				continue;
-			}
+		for index in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(index);
-			if cx.gs.tiles[t].get_features() & FEATURE_DEEP == 0 {
+			if terrain_of(cx.gs, t) == OCEAN
+				&& any_neighbor(cx.gs, index, &|gs, t| terrain_of(gs, t) == COAST)
+				&& cx.gs.tiles[t].get_features() & FEATURE_DEEP == 0
+			{
 				set_terrain(cx, t, SEA);
 			}
 		}
@@ -356,9 +296,6 @@ impl Map {
 		let mut detail = Box::<NoiseMap>::default();
 		let mut seams = Box::<NoiseMap>::default();
 		let mut land = Box::<NoiseMap>::default();
-		let mut rng = Random::default();
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 
 		let w = cx.gs.scenario.map.world;
 		// The percentiles of the land's and the sea's cuts: 82 and 67 for 80%
@@ -369,7 +306,9 @@ impl Map {
 			4 => (0x2a, 0x1b),
 			_ => (0x3e, 0x2f),
 		};
-		rng.state = (cx.gs.scenario.map.seed as u32).wrapping_add(0xcc98);
+		let mut rng = Random {
+			state: (cx.gs.scenario.map.seed as u32).wrapping_add(0xcc98),
+		};
 		rng.step();
 		rng.step();
 		let wraps_y = cx.gs.scenario.map.wrap_flags & Map::WRAPS_Y;
@@ -385,12 +324,9 @@ impl Map {
 
 		// The noise maps drawn so far, which offset each one's seed by 113.
 		let mut maps = 0u32;
-		let mut rounds = 0;
-		loop {
-			rounds += 1;
+		for _ in 0..10 {
 			let (width, height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
-			let (mut high_cut, mut land_cut, mut sea_cut);
-			loop {
+			let (high_cut, land_cut, sea_cut) = loop {
 				let offset = maps * 113;
 				let seed = (cx.gs.scenario.map.seed as u32).wrapping_add(offset);
 				let landmass = w.final_landmass;
@@ -408,30 +344,27 @@ impl Map {
 					if landmass == WorldCharacteristics::CONTINENTS {
 						land.fill(width, height, 2, flags, !seed as i32, Some(&seams));
 						detail.fill(width, height, 3, flags, seed as i32, Some(&seams));
-						for x in 0..CELLS_X {
-							for y in 0..CELLS_Y {
-								land.cells[x][y] = ((i32::from(detail.cells[x][y])
-									+ i32::from(land.cells[x][y]))
-									/ 2) as u8;
-							}
+						let cells = land.cells.iter_mut().flatten();
+						for (cell, &other) in cells.zip(detail.cells.iter().flatten()) {
+							*cell = ((i32::from(other) + i32::from(*cell)) / 2) as u8;
 						}
 					} else {
 						land.fill(width, height, 2, flags, !seed as i32, Some(&seams));
 					}
 				}
-				high_cut = land.threshold(0x60) & 0xff;
-				land_cut = land.threshold(land_percent) & 0xff;
-				sea_cut = land.threshold(sea_percent) & 0xff;
+				let high_cut = land.threshold(0x60) & 0xff;
+				let land_cut = land.threshold(land_percent) & 0xff;
+				let sea_cut = land.threshold(sea_percent) & 0xff;
 				maps += 1;
 				let far = if offset < 10 * 113 {
-					land_cut < 70 || land_cut > 130
+					!(70..=130).contains(&land_cut)
 				} else {
-					offset >= 15 * 113 || land_cut < 80 || land_cut > 120
+					offset >= 15 * 113 || !(80..=120).contains(&land_cut)
 				};
 				if far {
-					break;
+					break (high_cut, land_cut, sea_cut);
 				}
-			}
+			};
 
 			let value = |x: i32, y: i32| land.at(x, y) & 0xff;
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
@@ -439,22 +372,17 @@ impl Map {
 				let p = map.tile_coords(i, "map_make_land");
 				let x = p.x & 0xffff;
 				let y = p.y & 0xffff;
-				let mut terrain = -1;
-				if value(x, y) > high_cut && (rng.draw(50) & 0xffff) == 0 {
-					terrain = SEA;
+				let terrain = if value(x, y) > high_cut && (rng.draw(50) & 0xffff) == 0 {
+					Some(SEA)
 				} else if value(x, y) > land_cut {
-					for n in 1..9 {
-						let d = offset_of(n, &mut dx_at, &mut dy_at);
-						let mut q = Place::default();
-						if neighbor(map, x, y, d.x, d.y, &mut q) && value(q.x, q.y) > land_cut {
-							terrain = GRASSLAND;
-							break;
-						}
-					}
+					let land_beside = (1..9).any(|n| {
+						neighbor_n(map, x, y, n).is_some_and(|q| value(q.x, q.y) > land_cut)
+					});
+					land_beside.then_some(GRASSLAND)
 				} else {
-					terrain = if value(x, y) > sea_cut { SEA } else { OCEAN };
-				}
-				if terrain >= 0 {
+					Some(if value(x, y) > sea_cut { SEA } else { OCEAN })
+				};
+				if let Some(terrain) = terrain {
 					let t = map.tile_unchecked(i);
 					set_terrain(cx, t, terrain);
 				}
@@ -478,7 +406,7 @@ impl Map {
 				}
 				_ => count > 1 && (!is_land(1) || size(0) > size(1) * 8),
 			};
-			if done || rounds >= 10 {
+			if done {
 				break;
 			}
 		}
@@ -490,25 +418,21 @@ impl Map {
 	/// landmass's is set again for each such tile. Then the landmasses are
 	/// found again.
 	pub fn separate_continents(cx: &mut Cx<'_>) {
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let map = &cx.gs.scenario.map;
 		let k = (map.height + map.width) / 2 / 50;
-		let side = (if k > 4 { 4 } else { k }) * 2 + 5;
+		let side = k.min(4) * 2 + 5;
 		let reach = side * side;
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let map = &cx.gs.scenario.map;
 			let p = map.tile_coords(i, "map_separate_continents");
-			if cx.gs.tiles[map.tile_xy(p.x, p.y)].get_landmass() != 1 || reach <= 1 {
+			if cx.gs.tiles[map.tile_xy(p.x, p.y)].get_landmass() != 1 {
 				continue;
 			}
 			let x = p.x & 0xffff;
 			let y = p.y & 0xffff;
 			for n in 1..reach {
-				let d = offset_of(n, &mut dx_at, &mut dy_at);
-				let mut q = Place::default();
 				let map = &cx.gs.scenario.map;
-				if neighbor(map, x, y, d.x, d.y, &mut q)
+				if let Some(q) = neighbor_n(map, x, y, n)
 					&& cx.gs.tiles[map.tile_xy(q.x, q.y)].get_landmass() == 0
 				{
 					let t = map.tile_unchecked(i);
@@ -549,23 +473,15 @@ impl NoiseMap {
 		// The coarsest level, whose cells are 2^level apart. The original
 		// tests the subtraction's sign, which wraps for a frequency near
 		// INT32_MIN.
-		let from = 6 - frequency;
-		let coarsest = if from < 0 {
-			0
-		} else if from > 6 {
-			6
-		} else {
-			from
-		};
+		let coarsest = (6 - frequency).clamp(0, 6);
 		self.random.step();
-		let mut level = coarsest;
-		while level >= 0 {
+		for level in (0..=coarsest).rev() {
 			fix_edges(self);
 			// The last column and row are drawn too where the noise doesn't
 			// wrap.
 			let f = self.flags;
-			let across = (0x80 >> level) + (!f & 1) as i32;
-			let down = (0x40 >> level) + (!f >> 1 & 1) as i32;
+			let across = (0x80 >> level) + i32::from(f & NoiseMap::WRAPS_X == 0);
+			let down = (0x40 >> level) + i32::from(f & NoiseMap::WRAPS_Y == 0);
 			// The offset's range: 2^(8 - steps) at `steps` levels below the
 			// coarsest.
 			let range = level - coarsest + 8;
@@ -597,7 +513,6 @@ impl NoiseMap {
 					self.cells[x][y] = v.clamp(0, 0xff) as u8;
 				}
 			}
-			level -= 1;
 		}
 		fix_edges(self);
 		if let Some(by) = carve {
@@ -632,9 +547,7 @@ impl NoiseMap {
 				}
 			}
 		}
-		for y in 0..CELLS_Y {
-			self.cells[CELLS_X - 1][y] = self.cells[0][y];
-		}
+		self.cells[CELLS_X - 1] = self.cells[0];
 	}
 
 	/// The tile's place in the grid, (x * scale_x, y * scale_y), truncated,
@@ -675,14 +588,11 @@ impl NoiseMap {
 		let mut low = 0u8;
 		let mut high = 0xffu8;
 		loop {
-			let mut below = 0u32;
-			for x in 0..NoiseMap::COLUMNS as usize {
-				for y in 0..NoiseMap::ROWS as usize {
-					if self.cells[x][y] < guess {
-						below += 1;
-					}
-				}
-			}
+			let below = self.cells[..NoiseMap::COLUMNS as usize]
+				.iter()
+				.flat_map(|column| &column[..NoiseMap::ROWS as usize])
+				.filter(|&&cell| cell < guess)
+				.count() as u32;
 			if (below * 100 >> 13) > want {
 				high = guess;
 				result = (i32::from(guess) + i32::from(low)) / 2;

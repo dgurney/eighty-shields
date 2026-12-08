@@ -80,7 +80,7 @@ impl Form {
 			.release_surface(cx.es);
 		clear_frame(cx, id);
 		if let Some(background) = cx.ui.windows.part::<Form>(id).background_surface {
-			delete_engine_surface(cx, background, 1);
+			delete_engine_surface(cx, background);
 			cx.ui.windows.part_mut::<Form>(id).background_surface = None;
 		}
 		0
@@ -90,26 +90,27 @@ impl Form {
 	/// top's two and the bottom's two, the taller of the left's two and the
 	/// right's two (the title's corners for a window of a title, the top's
 	/// otherwise); nothing where one is missing.
-	pub fn measure_frame(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn measure_frame(cx: &mut UiCx<'_>, id: WindowId) {
 		let (window, form) = cx.ui.windows.window_and_part_mut::<Form>(id);
-		let first = if window.flags & 0x10 != 0 { 0 } else { 8 };
-		let second = if first != 0 { 9 } else { 2 };
+		let (first, second) = if window.flags & 0x10 != 0 {
+			(0, 2)
+		} else {
+			(8, 9)
+		};
 		let (Some(tl), Some(tr), Some(bl), Some(br)) = (
 			form.frame_sprites[first],
 			form.frame_sprites[second],
 			form.frame_sprites[1],
 			form.frame_sprites[3],
 		) else {
-			return 0;
+			return;
 		};
 		let sprites = &cx.es.sprites;
 		let (tl, tr, bl, br) = (&sprites[tl], &sprites[tr], &sprites[bl], &sprites[br]);
-		let sum = |a: i32, b: i32| (a as u32 + b as u32) as i32;
-		let width = sum(tl.width, tr.width).max(sum(bl.width, br.width));
-		let height = sum(tl.height, bl.height).max(sum(tr.height, br.height));
+		let width = (tl.width + tr.width).max(bl.width + br.width);
+		let height = (tl.height + bl.height).max(tr.height + br.height);
 		let window = cx.ui.windows.window_mut(id);
 		window.minimum_frame_width = width;
 		window.minimum_frame_height = height;
-		0
 	}
 }

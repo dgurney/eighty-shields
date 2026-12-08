@@ -5,7 +5,6 @@ use civ3_base::literals::source::{STR_MAP_ZOOM, STR_NO_SOUND};
 use crate::biq::flavor::Flavors;
 use crate::id_list::{IdList, IdSlot, ListItem};
 use crate::install;
-use crate::player::Player;
 use crate::prefs;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
@@ -26,20 +25,12 @@ fn make_anew<H: ListItem>(gs: &mut GameState, list: fn(&mut GameState) -> &mut I
 	let mut l = std::mem::take(list(gs));
 	if l.slots.is_some() {
 		l.clear(&mut gs.deferred_deletions, true);
-		l.slots = None;
 	}
 	l.capacity = LIST_CAPACITY;
 	l.slots = Some(vec![IdSlot::EMPTY; LIST_CAPACITY as usize]);
 	l.free_head = -1;
 	l.free_count = 0;
 	l.last = -1;
-	let capacity = l.capacity as usize;
-	if let Some(slots) = l.slots.as_mut() {
-		for slot in slots.iter_mut().take(capacity) {
-			slot.next_free = -1;
-			slot.item = None;
-		}
-	}
 	*list(gs) = l;
 }
 
@@ -106,8 +97,8 @@ impl Scenario {
 		outpost_list.reset(deferred_deletions, LIST_CAPACITY);
 		victory_location_list.reset(deferred_deletions, LIST_CAPACITY);
 		cx.ui.start_up_advisor_words();
-		for p in 0..Player::COUNT {
-			cx.gs.players[p as usize].id = p as i32;
+		for (id, player) in (0..).zip(cx.gs.players.iter_mut()) {
+			player.id = id;
 		}
 		Flavors::reset(cx);
 		false

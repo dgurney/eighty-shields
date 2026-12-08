@@ -3,18 +3,14 @@
 //! is its index in the scenario's array.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::fread;
 use civ3_base::{F32, Fields, FixedString, fourcc};
 use civ3_core::process::debug_output;
-use civ3_engine::game::folded_methods::method_noop_2;
-use civ3_engine::timer::Word;
 
-use crate::biq::reader::RecordReader;
+use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{read_record, resize_array};
 use crate::biq::version::Version;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
-use crate::int_vector;
 use crate::scenario::Scenario;
 
 const STR_NEW_PROTO: &[u8] = b"New Proto";
@@ -54,65 +50,47 @@ impl IntList {
 		self.unknown_0 = 1;
 		self.count = 0;
 		let v = &mut self.items;
-		if v.first.is_none() || v.size() == 0 {
-			return;
+		if v.first.is_some() && v.size() != 0 {
+			v.last = 0;
 		}
-		v.last = 0;
 	}
 
-	/// The list read from `stream`, what is left of the record's length at
-	/// `unread`: the list's own field, then the count and that many ints,
-	/// while the record's length holds them; the vector grows or shrinks to
-	/// the count first, new ints 0, and keeps those it does not read. A
-	/// record with less than a dword left resets the list. The ints the
-	/// vector drops go to the destroy of ints, an empty function
-	/// (method_noop_2), given their places as the vector's indices.
-	pub fn read(&mut self, stream: &mut CrtFile, unread: &mut u32) {
-		// The record's argument slot, which the original keeps the 0 in whose
-		// address the insert takes for new ints, and reads each int into.
-		let mut slot: i32;
-		let mut r = RecordReader::new(stream, *unread);
+	/// The list read by the record's reader `r`, which counts what is left
+	/// of the record's length: the list's own field, then the count and
+	/// that many ints, while the record's length holds them; the vector
+	/// grows or shrinks to the count first, new ints 0, and keeps those it
+	/// does not read. A record with less than a dword left resets the list.
+	pub fn read(&mut self, r: &mut RecordReader<'_>) {
 		if r.left() < 4 {
-			self.unknown_0 = 1;
-			self.count = 0;
-			let v = &mut self.items;
-			if v.first.is_none() || v.size() == 0 {
-				return;
-			}
-			// The copy of the ints from the end to the end leaves the start.
-			let start = int_vector::copy(&[], &mut []) as u32;
-			let last = v.last;
-			method_noop_2(Word::Integer(start), Word::Integer(last));
-			v.last = start;
+			self.reset();
 			return;
 		}
 		r.field_of(&mut self.unknown_0);
 		if r.left() < 4 {
-			*unread = r.left();
 			return;
 		}
 		r.field_of(&mut self.count);
-		slot = 0;
+		// The record's argument slot, which the original keeps the 0 in whose
+		// address the insert takes for new ints, and reads each int into.
+		let mut slot = 0;
 		let count = self.count as u32;
 		let v = &mut self.items;
 		if v.size() < count {
 			let size = v.size();
 			v.insert(v.last, count - size, slot);
 		} else if v.first.is_some() && count < v.size() {
-			method_noop_2(Word::Integer(count), Word::Integer(v.last));
 			v.last = count;
 		}
 		// Where the file ends before the record, fread reads short and the
 		// int keeps what the slot held: the last int read, or for the first
 		// the 0 above.
 		for i in 0..self.count {
-			if r.field_of(&mut slot) {
-				if let Some(item) = self.items.items_mut().get_mut(i as usize) {
-					*item = slot;
-				}
+			if r.field_of(&mut slot)
+				&& let Some(item) = self.items.items_mut().get_mut(i as usize)
+			{
+				*item = slot;
 			}
 		}
-		*unread = r.left();
 	}
 }
 
@@ -277,19 +255,16 @@ impl UnitType {
 	/// The translation of a file's actions before 10.0: the old orders' and
 	/// air missions' bits become the actions' five words, and the old fields
 	/// 0.
-	pub fn upgrade_actions(&mut self) -> u32 {
-		for word in &mut self.actions {
-			*word = 0;
-		}
+	pub fn upgrade_actions(&mut self) {
 		let (orders, missions) = (self.old_orders, self.old_air_missions);
-		self.actions[Self::ORDERS as usize] |= orders & 0x1f;
-		self.actions[Self::SPECIAL_ACTIONS as usize] |= orders >> 5 & 0x1ff;
-		self.actions[Self::WORKER_ACTIONS as usize] |= orders >> 14 & 0x1fff;
-		self.actions[Self::AIR_MISSIONS as usize] |= missions & 0x1f;
-		self.actions[Self::ACTIONS_MIX as usize] |= missions >> 5 & 0x3fff;
+		self.actions = [0; 5];
+		self.actions[Self::ORDERS as usize] = orders & 0x1f;
+		self.actions[Self::SPECIAL_ACTIONS as usize] = orders >> 5 & 0x1ff;
+		self.actions[Self::WORKER_ACTIONS as usize] = orders >> 14 & 0x1fff;
+		self.actions[Self::AIR_MISSIONS as usize] = missions & 0x1f;
+		self.actions[Self::ACTIONS_MIX as usize] = missions >> 5 & 0x3fff;
 		self.old_air_missions = 0;
 		self.old_orders = 0;
-		0
 	}
 
 	/// The reset: the default name and an empty entry, a movement of 1, no
@@ -315,25 +290,19 @@ impl UnitType {
 		self.movement = clamp_int(1, 1, 100);
 		self.required_tech = -1;
 		self.upgrade_to = -1;
-		for resource in &mut self.required_resources {
-			*resource = -1;
-		}
+		self.required_resources.fill(-1);
 		self.abilities = 0;
 		self.more_abilities = 0;
 		self.ai_strategies = 0;
 		self.available_to = 0;
-		for word in &mut self.actions {
-			*word = 0;
-		}
-		self.actions[Self::ORDERS as usize] |= Self::ACTION_BITS;
+		self.actions.fill(0);
+		self.actions[Self::ORDERS as usize] = Self::ACTION_BITS;
 		self.unit_class = Self::LAND;
 		self.base_type = -1;
 		self.hit_point_bonus = 0;
 		self.bombard_effects = 0;
 		self.requires_support = 1;
-		for cost in &mut self.ignore_movement_cost {
-			*cost = 0;
-		}
+		self.ignore_movement_cost.fill(0);
 		self.telepad_range = 0;
 		self.unit_telepads.unknown_0 = 1;
 		self.unit_telepads.count = 0;
@@ -355,8 +324,8 @@ impl UnitType {
 
 	/// read(stream, version): the record from its length on, with the
 	/// defaults of the fields a short record lacks; the cost of an older
-	/// cost format in tens. The version is not used. Returns fseek's result.
-	pub fn read(&mut self, stream: &mut CrtFile, version_bits: u32) -> i32 {
+	/// cost format in tens. The original's version argument is not used.
+	pub fn read(&mut self, stream: &mut CrtFile) {
 		let mut r = RecordReader::new(stream, self.unread);
 		r.read_length();
 		r.field_of(&mut self.zone_of_control);
@@ -396,16 +365,12 @@ impl UnitType {
 			self.telepad_range = 0;
 		}
 		// The lists share the record's count of what is left.
-		let mut unread = r.left();
-		self.unit_telepads.read(r.file(), &mut unread);
-		r.set_left(unread);
+		self.unit_telepads.read(&mut r);
 		if !r.field_of(&mut self.enslave_results_in) {
 			self.enslave_results_in = -1;
 		}
-		let mut unread = r.left();
-		self.stealth_targets.read(r.file(), &mut unread);
-		self.building_telepads.read(r.file(), &mut unread);
-		r.set_left(unread);
+		self.stealth_targets.read(&mut r);
+		self.building_telepads.read(&mut r);
 		if !r.field_of(&mut self.creates_craters) {
 			self.creates_craters = 0;
 		}
@@ -425,7 +390,7 @@ impl UnitType {
 		}
 		self.cost_format = Self::CURRENT_COST_FORMAT;
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// Whether it has an ability: bit `ability` of `abilities`, from 32 on
@@ -445,8 +410,8 @@ impl UnitType {
 	/// and written from there, but only while the length so far is at least
 	/// 4, as if it were the reader's test of what is left. An int past the
 	/// vector's block, which the original reads from the heap after it, is
-	/// written as 0. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// written as 0.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.zone_of_control);
 		w.one_field(&self.name);
@@ -487,19 +452,19 @@ impl UnitType {
 		w.one_field(&self.worker_strength);
 		w.one_field(&self.more_abilities);
 		w.one_field(&self.air_defence);
-		w.finish()
+		w.finish();
 	}
 }
 
 impl Scenario {
 	/// resize(count), the scenario's (records.rs).
-	pub fn unit_types_resize(&mut self, count: i32) -> u32 {
+	pub fn unit_types_resize(&mut self, count: i32) {
 		resize_array(
 			&mut self.unit_types,
 			&mut self.unit_type_count,
 			count,
 			UnitType::new,
-		)
+		);
 	}
 
 	/// The PRTO section's reader: its tag again and count, the array made
@@ -509,16 +474,13 @@ impl Scenario {
 	pub fn read_unit_types(&mut self, file: &mut CrtFile) {
 		// The tag and the count, which fread fills, are in the frame, and
 		// the calls below them.
-		let _tag = read_dword(file);
-		let count = read_dword(file) as i32;
-		self.unit_types_resize(count);
+		self.unit_types_resize(read_header(file) as i32);
 		let version = Version::of(self);
 		self.base_unit_type_count = 0;
 		for i in 0..self.unit_type_count {
-			let mut base_type = 0;
-			read_record(&mut self.unit_types, i as u32 as usize, |t| {
-				t.read(file, version.bits());
-				base_type = t.base_type;
+			let base_type = read_record(&mut self.unit_types, i as usize, |t| {
+				t.read(file);
+				t.base_type
 			});
 			if base_type == -1 {
 				self.base_unit_type_count += 1;
@@ -581,10 +543,8 @@ impl Scenario {
 				if !immobile(t) && t.attack > 0 && t.unit_class == UnitType::LAND {
 					t.actions[UnitType::SPECIAL_ACTIONS as usize] |= 0x200;
 				}
-				for bit in [0x2000u32, 0x4000, 0x8000] {
-					if t.ai_strategies >> UnitType::TERRAFORM & 1 != 0 {
-						t.actions[worker_actions] |= bit;
-					}
+				if t.ai_strategies >> UnitType::TERRAFORM & 1 != 0 {
+					t.actions[worker_actions] |= 0xe000;
 				}
 				if t.actions[orders] >> 6 & 1 != 0 {
 					t.actions[mix] |= 0x1;
@@ -643,14 +603,6 @@ fn write_list(w: &mut RecordWriter<'_>, l: &IntList) {
 			.unwrap_or(0);
 		w.one_field(&item);
 	}
-}
-
-/// `fread(&x, 4, 1, file)` into a dword of the frame that was 0: a file
-/// that ends inside it leaves the bytes it lacks.
-fn read_dword(file: &mut CrtFile) -> u32 {
-	let mut bytes = [0u8; 4];
-	fread(&mut bytes, 4, 1, file);
-	u32::from_le_bytes(bytes)
 }
 
 #[cfg(test)]

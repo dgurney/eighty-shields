@@ -85,10 +85,9 @@ pub fn debug_window_initialize(cx: &mut UiCx<'_>) -> u32 {
 	debug_window_register(cx)
 }
 
-pub fn debug_window_construct_static(cx: &mut UiCx<'_>) -> WindowId {
+pub fn debug_window_construct_static(cx: &mut UiCx<'_>) {
 	let id = cx.ui.debug_window.id;
 	DebugWindow::construct(cx, id);
-	id
 }
 
 pub fn debug_window_register(cx: &mut UiCx<'_>) -> u32 {

@@ -662,7 +662,7 @@ impl CityForm {
 						break 'delete;
 					}
 					while rows(cx) >= 2 {
-						CityForm::queue_set(cx, id, 0, -1, 0, 0);
+						CityForm::queue_set(cx, id, 0, -1, 0, false);
 					}
 				} else {
 					let selected = cx
@@ -670,7 +670,7 @@ impl CityForm {
 						.windows
 						.part::<crate::list_box::ListBoxBase>(queue)
 						.selected;
-					CityForm::queue_set(cx, id, 0, -1, selected, 0);
+					CityForm::queue_set(cx, id, 0, -1, selected, false);
 				}
 			}
 			0x1b | 0x0d => {
@@ -743,12 +743,12 @@ impl CityForm {
 						continue;
 					}
 					let kept = cx.gs.players[screen as usize].kept_queue[n];
-					CityForm::queue_set(cx, id, kept.r#type, kept.id, at as i32, 1);
+					CityForm::queue_set(cx, id, kept.r#type, kept.id, at as i32, true);
 					at += 1;
 				}
 				while at < 9 {
 					if (at as i32) < cx.gs.cities[city].queue_count {
-						CityForm::queue_set(cx, id, 0, -1, at as i32, 0);
+						CityForm::queue_set(cx, id, 0, -1, at as i32, false);
 					}
 					at += 1;
 				}
@@ -1051,11 +1051,10 @@ impl CityForm {
 			if !inside(&rect(form(cx, id).units_box)) {
 				return;
 			}
-			let mut row = CityForm::unit_row_at(cx, id, x, y);
-			if row < 0 {
+			let Some(row) = CityForm::unit_row_at(cx, id, x, y) else {
 				return;
-			}
-			row += form(cx, id).first_unit_row;
+			};
+			let row = row + form(cx, id).first_unit_row;
 			if row == form(cx, id).hover_unit_row {
 				return;
 			}

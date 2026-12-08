@@ -177,14 +177,13 @@ impl AdvisorsForm {
 
 	/// A poll of the window (slot 0x118): the network's, then the screen's,
 	/// but for screen 6, which has none.
-	pub fn poll_shown(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	pub fn poll_shown(cx: &mut UiCx<'_>, id: WindowId) {
 		crate::net::poll::poll(cx);
 		if let Some(s) = screen(cx, id)
 			&& form(cx, id).current != 6
 		{
 			dispatch::is_running_modal(cx, s);
 		}
-		1
 	}
 
 	/// A key (slot 0x8c): the screen's first; Return and Escape close the

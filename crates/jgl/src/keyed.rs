@@ -39,8 +39,8 @@ fn eight(to: &mut [u8], from: &[u8], k: usize, key: u16, keys: u128) {
 pub fn copy(to: &mut [u8], from: &[u8], n: u32, key: u16) {
 	let n = n as usize;
 	let keys = u128::from(key) * LOW_BITS;
-	let mut k = 0;
-	while k + 32 <= n {
+	let runs = n - n % 32;
+	for k in (0..runs).step_by(32) {
 		let other = (group(from, k) ^ keys)
 			| (group(from, k + 8) ^ keys)
 			| (group(from, k + 16) ^ keys)
@@ -50,14 +50,12 @@ pub fn copy(to: &mut [u8], from: &[u8], n: u32, key: u16) {
 				eight(to, from, i, key, keys);
 			}
 		}
-		k += 32;
 	}
-	while k + 8 <= n {
+	let groups = n - n % 8;
+	for k in (runs..groups).step_by(8) {
 		eight(to, from, k, key, keys);
-		k += 8;
 	}
-	while k != n {
+	for k in groups..n {
 		one(to, from, k, key);
-		k += 1;
 	}
 }

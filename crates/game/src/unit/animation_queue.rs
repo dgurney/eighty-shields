@@ -22,6 +22,14 @@ fn move_up<T: Copy>(field: &mut [T; QUEUE_ENTRIES], i: u32) {
 	put(field, i, value);
 }
 
+/// The entries in use: up to the last with a time.
+fn queued(times: &[u32; QUEUE_ENTRIES]) -> usize {
+	times
+		.iter()
+		.rposition(|&t| t != 0)
+		.map_or(0, |last| last + 1)
+}
+
 fn shift_entry(q: &mut Queues, i: u32) {
 	move_up(&mut q.unit, i);
 	move_up(&mut q.kind, i);
@@ -87,21 +95,14 @@ pub fn queue_entry(
 	last: u32,
 ) {
 	let q = &mut gs.mp_object.animation_queues;
-	let mut count = 0u32;
-	for i in 0..QUEUE_ENTRIES as u32 {
-		if q.time[i as usize] != 0 {
-			count = i + 1;
-		}
+	let count = queued(&q.time);
+	let i = (0..count)
+		.position(|k| q.started[k] == 0 && time < q.time[k])
+		.unwrap_or(count);
+	for j in (i + 1..=count).rev() {
+		shift_entry(q, j as u32);
 	}
-	let mut i = 0u32;
-	while i < count && (q.started[i as usize] != 0 || time >= q.time[i as usize]) {
-		i += 1;
-	}
-	let mut j = count;
-	while j > i {
-		shift_entry(q, j);
-		j -= 1;
-	}
+	let i = i as u32;
 	put(&mut q.unit, i, unit);
 	put(&mut q.kind, i, kind);
 	put(&mut q.player, i, player);
@@ -130,31 +131,18 @@ pub fn queue_move(
 	time: u32,
 ) {
 	let q = &mut gs.mp_object.animation_queues;
-	let mut count = 0u32;
-	for i in 0..QUEUE_ENTRIES as u32 {
-		if q.move_time[i as usize] != 0 {
-			count = i + 1;
+	let count = queued(&q.move_time);
+	let later = (0..count).position(|k| q.move_time[k] != 0 && time < q.move_time[k]);
+	if let Some(i) = later {
+		// The next free entry from the one after, or the end of the arrays.
+		let empty = (i + 1..QUEUE_ENTRIES)
+			.find(|&k| q.move_time[k] == 0)
+			.unwrap_or(QUEUE_ENTRIES);
+		for j in (i + 1..=empty).rev() {
+			shift_move(q, j as u32);
 		}
 	}
-	let mut i = 0u32;
-	while i < count {
-		let t = q.move_time[i as usize];
-		if t != 0 && time < t {
-			// The next free entry from the one after, or the end of the
-			// arrays.
-			let mut empty = i + 1;
-			while (empty as usize) < QUEUE_ENTRIES && q.move_time[empty as usize] != 0 {
-				empty += 1;
-			}
-			let mut j = empty;
-			while j > i {
-				shift_move(q, j);
-				j -= 1;
-			}
-			break;
-		}
-		i += 1;
-	}
+	let i = later.unwrap_or(count) as u32;
 	put(&mut q.move_unit, i, unit);
 	put(&mut q.move_x, i, x);
 	put(&mut q.move_y, i, y);
@@ -169,14 +157,12 @@ pub fn queue_move(
 /// Whether the queue of moves holds an entry of the unit of an id, as the
 /// unit's move asks: all of its 0x2000 entries, used or not.
 pub fn move_queued(gs: &GameState, unit: i32) -> bool {
-	let q = &gs.mp_object.animation_queues;
-	q.move_unit.iter().any(|&id| id == unit)
+	gs.mp_object.animation_queues.move_unit.contains(&unit)
 }
 
 /// The same of the queue of animations.
 pub fn animation_queued(gs: &GameState, unit: i32) -> bool {
-	let q = &gs.mp_object.animation_queues;
-	q.unit.iter().any(|&id| id == unit)
+	gs.mp_object.animation_queues.unit.contains(&unit)
 }
 
 /// Every entry of the unit of an id in both queues emptied (mp_forget_unit,
@@ -217,28 +203,26 @@ pub fn forget_unit(gs: &mut GameState, unit: i32) {
 pub fn reset_queues(gs: &mut GameState) {
 	let q = &mut gs.mp_object.animation_queues;
 	q.moves_changed = 0;
-	for i in 0..QUEUE_ENTRIES {
-		q.unit[i] = -1;
-		q.kind[i] = 0;
-		q.player[i] = -1;
-		q.action[i] = -1;
-		q.by[i] = -1;
-		q.facing[i] = -1;
-		q.time[i] = 0;
-		q.move_unit[i] = -1;
-		q.move_x[i] = -1;
-		q.move_y[i] = -1;
-		q.move_step[i] = 0;
-		q.move_time[i] = 0;
-		q.started[i] = 0;
-		q.move_started[i] = 0;
-		q.played[i] = 0;
-		q.flag_b[i] = 0;
-		q.byte_38268[i] = 0;
-		q.move_follow[i] = 0;
-		q.move_fast[i] = 0;
-		q.move_done[i] = 0;
-	}
+	q.unit.fill(-1);
+	q.kind.fill(0);
+	q.player.fill(-1);
+	q.action.fill(-1);
+	q.by.fill(-1);
+	q.facing.fill(-1);
+	q.time.fill(0);
+	q.move_unit.fill(-1);
+	q.move_x.fill(-1);
+	q.move_y.fill(-1);
+	q.move_step.fill(0);
+	q.move_time.fill(0);
+	q.started.fill(0);
+	q.move_started.fill(0);
+	q.played.fill(0);
+	q.flag_b.fill(0);
+	q.byte_38268.fill(0);
+	q.move_follow.fill(0);
+	q.move_fast.fill(0);
+	q.move_done.fill(0);
 }
 
 #[cfg(test)]
@@ -369,9 +353,10 @@ mod tests {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		reset_queues(&mut gs);
-		for k in 0..QUEUE_ENTRIES as u32 {
-			gs.mp_object.animation_queues.time[k as usize] = 10 + k;
-			gs.mp_object.animation_queues.move_time[k as usize] = 10 + k;
+		let q = &mut gs.mp_object.animation_queues;
+		for (k, (time, move_time)) in q.time.iter_mut().zip(q.move_time.iter_mut()).enumerate() {
+			*time = 10 + k as u32;
+			*move_time = 10 + k as u32;
 		}
 		queue_animation(&mut gs, 7, 6, 0, 1, !0, !0, !0, 0);
 		queue_move(&mut gs, 7, 0, 0, 1, 3, 1);

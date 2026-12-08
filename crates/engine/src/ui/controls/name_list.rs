@@ -1,5 +1,4 @@
-//! The name list's methods, the picture list's add, and the arena
-//! objects' and items' slot 0. The compiler inlines some of them (the
+//! The name list's methods and the picture list's add. The compiler inlines some of them (the
 //! count, the staged add, the cursor's id and name), whose callers call
 //! them as functions. A name list lives in its control; its nodes and
 //! items in the engine state.
@@ -10,13 +9,11 @@ use civ3_base::x86::wrapping_abs;
 
 use crate::arena::ArenaRef;
 use crate::arena_list::ArenaObjectKind;
-use crate::arena_list_classes::{arena_object_destruct, delete_object, delete_owned_object};
-use crate::flc::PaletteListItem;
 use crate::list_template;
 use crate::state::EngineState;
 use crate::text::text_list::fill_picture;
 use crate::timer::Word;
-use crate::ui::name_list::{NameItem, NameList, NameNode, PictureItem, PictureList};
+use crate::ui::name_list::{NameItem, NameList, NameNode, PictureList};
 
 /// The cursor at index `k` (from the end for a negative one), as
 /// `NameList::seek`, inlined where `add_first` calls it.
@@ -48,18 +45,18 @@ fn cursor(list: &NameList) -> Handle<NameNode> {
 	list.list.cursor.expect("the list has a cursor")
 }
 
-/// The ids and items of the nodes at `a` and `b` swapped (name_list_swap).
-fn swap(list: &mut NameList, es: &mut EngineState, a: i32, b: i32) -> i32 {
+/// The ids and items of the nodes at `a` and `b` swapped (name_list_swap),
+/// where the list has both.
+fn swap(list: &mut NameList, es: &mut EngineState, a: i32, b: i32) {
 	if list.seek(es, a) == 0 {
-		return 0;
+		return;
 	}
 	let x = cursor(list);
 	if list.seek(es, b) == 0 {
-		return 0;
+		return;
 	}
 	let y = cursor(list);
 	swap_nodes(&mut es.name_nodes, x, y);
-	1
 }
 
 /// Two nodes' ids swapped as the original xors them (which zeroes the id
@@ -73,27 +70,18 @@ fn swap_nodes(nodes: &mut civ3_base::Arena<NameNode>, x: Handle<NameNode>, y: Ha
 	nodes[y].item = item;
 }
 
-/// strcmp's order of two names: as their bytes compare, unsigned.
-fn strcmp(left: &[u8], right: &[u8]) -> i32 {
-	match left.cmp(right) {
-		std::cmp::Ordering::Less => -1,
-		std::cmp::Ordering::Equal => 0,
-		std::cmp::Ordering::Greater => 1,
-	}
-}
-
 /// The name list's slot 4: an item's name freed where the list, of the
 /// arena `arena`, has none.
 fn free_name(es: &mut EngineState, arena: Option<ArenaRef>, item: Option<Handle<NameItem>>) {
 	let item = item.expect("a name list's node has an item");
-	let item = &mut es.name_items[item];
-	if item.name.is_some() && arena.is_none() {
-		item.name = None;
+	if arena.is_none() {
+		es.name_items[item].name = None;
 	}
 }
 
 /// The name list's slot 0: the item's fill from the staged fields (its
-/// name a copy, in the list's arena if it has one; 4 if none is made).
+/// name a copy, in the list's arena if it has one; none, and nothing else
+/// filled, where the arena has no room).
 fn fill_name(
 	es: &mut EngineState,
 	item: Handle<NameItem>,
@@ -101,14 +89,13 @@ fn fill_name(
 	name: Option<&[u8]>,
 	unknown_20: Word,
 	tag: u32,
-) -> u32 {
+) {
 	if let Some(name) = name {
-		let size = name.len() as u32 + 1;
 		if let Some(arena) = arena
-			&& es.arenas[arena].alloc(size as i32).is_none()
+			&& es.arenas[arena].alloc(name.len() as i32 + 1).is_none()
 		{
 			es.name_items[item].name = None;
-			return 4;
+			return;
 		}
 		es.name_items[item].name = Some(name.to_vec());
 	}
@@ -118,7 +105,6 @@ fn fill_name(
 	let item = &mut es.name_items[item];
 	item.unknown_8 = unknown_8;
 	item.tag = tag;
-	0
 }
 
 impl NameList {
@@ -137,34 +123,30 @@ impl NameList {
 		if self.list.first.is_none() {
 			return;
 		}
-		let at = cursor(self);
+		let node = cursor(self);
 		let (next, prev) = {
-			let node = &es.name_nodes[at];
+			let node = &es.name_nodes[node];
 			(node.next.expect("a circle"), node.prev.expect("a circle"))
 		};
 		es.name_nodes[next].prev = Some(prev);
 		es.name_nodes[prev].next = Some(next);
-		let node = cursor(self);
-		let next = es.name_nodes[node].next;
 		if Some(node) == self.list.first {
-			self.list.first = next;
+			self.list.first = Some(next);
 		}
-		self.list.cursor = next;
+		self.list.cursor = Some(next);
 		let item = es.name_nodes[node].item;
 		self.free_item(es, item);
 		if let Some(item) = item {
-			NameItem::destroy(es, item, 1);
+			NameItem::destroy(es, item);
 		}
 		es.name_nodes[node].item = None;
-		NameNode::destroy_node(es, node, 1);
+		NameNode::destroy(es, node);
 		let count = self.list.count - 1;
 		self.list.count = count;
 		if count == 0 {
 			self.list.first = None;
 		}
-		if self.list.index > count - 1 {
-			self.list.index = count - 1;
-		}
+		self.list.index = self.list.index.min(count - 1);
 	}
 
 	/// The destructor: the list's clear, then its template's destructor and
@@ -253,8 +235,7 @@ impl NameList {
 	/// (name_list_swap): without case for `mode` 1 (the host's strcasecmp,
 	/// which folds ASCII only), else by strcmp.
 	pub fn sort(&mut self, es: &mut EngineState, mode: i32) {
-		let mut i = 0;
-		while i < self.list.count - 1 {
+		for i in 0..self.list.count - 1 {
 			self.seek(es, i);
 			let mut best = self.cursor_name(es).map(<[u8]>::to_vec);
 			let mut best_at = i;
@@ -270,12 +251,12 @@ impl NameList {
 				// original compares through its null name and faults.
 				let left = name.as_deref().unwrap_or_default();
 				let right = best.as_deref().unwrap_or_default();
-				let order = if mode == 1 {
-					compare_ignoring_case(left, right)
+				let before = if mode == 1 {
+					compare_ignoring_case(left, right) < 0
 				} else {
-					strcmp(left, right)
+					left < right
 				};
-				if order < 0 {
+				if before {
 					best = self.cursor_name(es).map(<[u8]>::to_vec);
 					best_at = self.list.index;
 				}
@@ -283,7 +264,6 @@ impl NameList {
 			if best_at != i {
 				swap(self, es, best_at, i);
 			}
-			i += 1;
 		}
 	}
 
@@ -312,48 +292,22 @@ impl NameList {
 		if result != 0 {
 			return result;
 		}
-		let mut slot = self.list.count;
-		let mut i = self.list.count - 1;
-		while i > 0 {
+		let count = self.list.count;
+		for i in (1..count).rev() {
 			if seek_index(self, &es.name_nodes, i) {
-				let count = self.list.count;
-				let j = slot % count;
 				let a = cursor(self);
-				if seek_index(self, &es.name_nodes, j) {
+				if seek_index(self, &es.name_nodes, (i + 1) % count) {
 					let b = cursor(self);
 					swap_nodes(&mut es.name_nodes, a, b);
 				}
 			}
-			i -= 1;
-			slot -= 1;
 		}
 		0
-	}
-
-	/// The item's fill from the staged fields (its name a copy, in the
-	/// list's arena if it has one; 4 if none is made).
-	pub fn fill_item(&mut self, es: &mut EngineState, item: Option<Handle<NameItem>>) -> u32 {
-		let item = item.expect("a name list's fill has an item");
-		fill_name(
-			es,
-			item,
-			self.list.arena,
-			self.name.as_deref(),
-			self.unknown_20,
-			self.tag,
-		)
 	}
 
 	/// The free of an item's name where the list has no arena.
 	pub fn free_item(&mut self, es: &mut EngineState, item: Option<Handle<NameItem>>) {
 		free_name(es, self.list.arena, item);
-	}
-
-	/// Its virtual base's slot 0: the scalar deleting destructor (the list's
-	/// place is its control's).
-	pub fn destroy(&mut self, es: &mut EngineState, flags: u32) {
-		self.destruct(es);
-		delete_owned_object(es, flags);
 	}
 }
 
@@ -364,40 +318,6 @@ impl PictureList {
 		list_template::add(es, &mut self.list, id, |es, item| {
 			fill_picture(es, item, arena, picture, text.as_deref(), kind)
 		})
-	}
-}
-
-/// The ArenaObject base's slot 0: the object's destructor, then
-/// `delete_arena_object`.
-pub fn arena_object_destroy<T: ArenaObjectKind>(
-	es: &mut EngineState,
-	object: Handle<T>,
-	flags: u32,
-) {
-	arena_object_destruct(es, object);
-	delete_object(es, Some(object), flags, false);
-}
-
-impl NameItem {
-	/// Its slot 0: its destructor (its base's), then `delete_arena_object`.
-	/// Its name is the list's slot 4's to free.
-	pub fn destroy(es: &mut EngineState, item: Handle<NameItem>, flags: u32) {
-		arena_object_destruct(es, item);
-		delete_object(es, Some(item), flags, true);
-	}
-}
-
-impl PictureItem {
-	pub fn destroy(es: &mut EngineState, item: Handle<PictureItem>, flags: u32) {
-		arena_object_destruct(es, item);
-		delete_object(es, Some(item), flags, true);
-	}
-}
-
-impl PaletteListItem {
-	pub fn destroy(es: &mut EngineState, item: Handle<PaletteListItem>, flags: u32) {
-		arena_object_destruct(es, item);
-		delete_object(es, Some(item), flags, true);
 	}
 }
 
@@ -538,7 +458,7 @@ mod tests {
 			"list count 4 index 3: 0=delta 1=Alpha 2=charlie 3=bravo\n"
 		);
 		assert_eq!(es.arenas[arena].free, 0x1000 - 4 * (0x1c + 0x18) - 26);
-		in_arena.destroy(&mut es, 1);
+		in_arena.destruct(&mut es);
 		assert_eq!(es.name_items.len(), 0);
 	}
 
@@ -560,6 +480,6 @@ mod tests {
 			})
 			.collect();
 		assert_eq!(ids, [2, 3, 1]);
-		list.destroy(&mut es, 1);
+		list.destruct(&mut es);
 	}
 }

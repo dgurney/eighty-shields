@@ -10,7 +10,7 @@
 //! animation by its place.
 
 use civ3_engine::animation::{Animation, AnimationSummary};
-use civ3_engine::pcx::{Clip, SurfaceOwner};
+use civ3_engine::pcx::SurfaceOwner;
 use civ3_engine::regions::UiRect;
 use civ3_engine::unit_art::UnitArt;
 use civ3_game::biq::unit_type::UnitType;
@@ -69,6 +69,21 @@ fn message(ui: &InterfaceState, m: MapMessageAt) -> &MapMessage {
 
 fn message_mut(ui: &mut InterfaceState, m: MapMessageAt) -> &mut MapMessage {
 	&mut screen_mut(ui).map_messages[m.0 as usize]
+}
+
+/// The rectangle of its left, top, right and bottom, as the animator keeps
+/// its dirty one and a message's place.
+fn rect([left, top, right, bottom]: [i32; 4]) -> UiRect {
+	UiRect {
+		left,
+		top,
+		right,
+		bottom,
+	}
+}
+
+fn corners(r: UiRect) -> [i32; 4] {
+	[r.left, r.top, r.right, r.bottom]
 }
 
 /// `f` of the animator's marker, lent into the engine's arena of
@@ -135,33 +150,29 @@ impl Animator {
 		if s.turn_waiting == 0 && a.map_redraw == 0 && a.moving_count <= 0 && a.animating == 0 {
 			return;
 		}
-		let mut drawn = false;
 		// Whether the middle tile is past the map's end, where it wraps, by
 		// the renderer's offsets of its view.
-		let (mut x_wrap, mut y_wrap) = (false, false);
-		{
+		let (x_wrap, y_wrap) = {
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
 			let renderer = &map.renderer;
 			let zoomed = map.zoomed(gs);
-			if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 {
+			let x_wrap = map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 && {
 				let half = (if zoomed { 0x40u32 } else { 0x80 }) / 2;
 				let limit = (half * map.width as u32 - renderer.area_right as u32
 					+ renderer.area_left as u32) as i32;
-				x_wrap = s.scroll_x > limit;
-			}
-			if map.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0 {
+				s.scroll_x > limit
+			};
+			let y_wrap = map.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0 && {
 				let half = (if zoomed { 0x20u32 } else { 0x40 }) / 2;
 				let limit = (half * map.height as u32 - renderer.area_bottom as u32
 					+ renderer.area_top as u32) as i32;
-				y_wrap = s.scroll_y > limit;
-			}
-		}
-		let state = match jgl_surface_of(cx, map_canvas) {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
-			None => 0xff,
+				s.scroll_y > limit
+			};
+			(x_wrap, y_wrap)
 		};
-		let mut changed_rect = UiRect::default();
+		let state = jgl_surface_of(cx, map_canvas)
+			.map_or(0xff, |jgl| cx.es.jgl_state.surfaces[jgl].get_clear_colour());
 		let flush = |cx: &mut UiCx<'_>| {
 			cx.ui.windows.part_mut::<MainGui>(gui).navigator.laid_out |= 1;
 			window_refresh(cx, gui);
@@ -171,14 +182,15 @@ impl Animator {
 		};
 		let player = screen(cx.ui).screen_player;
 		let (a, s) = (animator(cx.ui), screen(cx.ui));
-		if a.map_redraw == 0 && a.scroll_x == s.scroll_x && a.scroll_y == s.scroll_y {
-			if a.sight_redraw != 0 {
+		let drawn = if a.map_redraw == 0 && a.scroll_x == s.scroll_x && a.scroll_y == s.scroll_y {
+			let redraw = a.sight_redraw != 0;
+			if redraw {
 				draw_changed(cx, player, screen_surface);
 				flush(cx);
 				animator_mut(cx.ui).sight_redraw = 0;
 				screen_mut(cx.ui).city_site_drawn = 0;
-				drawn = true;
 			}
+			redraw
 		} else {
 			Form::clear(cx, map_form, state);
 			let (scroll_x, scroll_y) = {
@@ -225,8 +237,8 @@ impl Animator {
 			a.map_redraw = 0;
 			a.sight_redraw = 0;
 			screen_mut(cx.ui).city_site_drawn = 0;
-			drawn = true;
-		}
+			true
+		};
 		if cx.ui.animator_frames == 0 || drawn {
 			Animator::collect_units(cx);
 			Animator::queue_animations(cx);
@@ -234,13 +246,7 @@ impl Animator {
 		// The cursor's state by the mode, kept where the screen asks it to.
 		let mode = screen(cx.ui).mode;
 		if (mode == 0 || mode == MainScreen::MODE_7F00) && animator(cx.ui).keep_cursor == 0 {
-			let d = animator(cx.ui).dirty;
-			let mut dirty = UiRect {
-				left: d[0],
-				top: d[1],
-				right: d[2],
-				bottom: d[3],
-			};
+			let mut dirty = rect(animator(cx.ui).dirty);
 			Form::fill_area(cx, map_form, &mut dirty, state);
 		} else {
 			Form::clear(cx, map_form, state);
@@ -278,8 +284,7 @@ impl Animator {
 			(a.timers, a.timer_count, a.animations.items.clone())
 		};
 		UnitArt::step_animations(cx, elapsed.to_bits(), &timers, count, &animations);
-		let mut one = UiRect::default();
-		civ3_engine::graphics::drawing_helpers::rect_set(&mut one, 0, 0, 0, 0);
+		let mut changed_rect = UiRect::default();
 		let mut k = 0usize;
 		while k < animator(cx.ui).animations.items.len() {
 			let at = animator(cx.ui).animations.items[k];
@@ -291,45 +296,29 @@ impl Animator {
 			let (tile_x, tile_y) = (a.tile_x, a.tile_y);
 			let t = civ3_game::state::map::tile_at(cx.gs, tile_x, tile_y);
 			Animation::decode_frame(cx, at, 0, -1);
-			let (mut place_x, mut place_y) = (0, 0);
-			Animator::place(
-				cx,
-				&mut place_x,
-				&mut place_y,
-				tile_x,
-				tile_y,
-				x_wrap,
-				y_wrap,
-			);
-			let (mut at_x, mut at_y) = (place_x, place_y);
+			let (mut at_x, mut at_y) = Animator::place(cx, tile_x, tile_y, x_wrap, y_wrap);
 			// On a volcano (0x005da570, inlined), moved with its eruption.
 			let tile = &cx.gs.tiles[t];
 			if tile.terrain_type() as u32 == Tile::VOLCANO as u32 {
 				tile.volcano_offset(cx.gs, &mut at_x, &mut at_y);
 			}
-			Animator::draw_animation(cx, at, &mut one, at_x, at_y);
+			let drawn = Animator::draw_animation(cx, at, at_x, at_y);
 			let a = animation(cx, at);
 			if a.kind != 1 && a.unknown_184 != 0 {
 				Animation::draw_extra(cx, at, map_canvas, at_x, at_y, 1);
 			}
-			changed_rect = changed_rect.united(one);
+			changed_rect = changed_rect.united(drawn);
 		}
 		Animator::draw_units(cx, &mut changed_rect, x_wrap, y_wrap);
-		Animator::draw_deaths(cx, &mut changed_rect, x_wrap, y_wrap, 1);
+		Animator::draw_deaths(cx, &mut changed_rect, x_wrap, y_wrap, true);
 		let mut k = 0;
 		while k < animator(cx.ui).message_count {
 			// The slot read anew at each use, as the original does.
 			let m = animator(cx.ui).messages[k as usize].expect("a shown map message");
-			let rect = MapMessage::place(cx, m);
+			let place = MapMessage::place(cx, m);
 			let m = animator(cx.ui).messages[k as usize].expect("a shown map message");
 			if message(cx.ui, m).on_screen != 0 {
-				let r = UiRect {
-					left: rect[0],
-					top: rect[1],
-					right: rect[2],
-					bottom: rect[3],
-				};
-				changed_rect = changed_rect.united(r);
+				changed_rect = changed_rect.united(rect(place));
 				MapMessage::draw(cx, m, map_canvas, screen_surface);
 			}
 			let m = animator(cx.ui).messages[k as usize].expect("a shown map message");
@@ -341,24 +330,12 @@ impl Animator {
 			k += 1;
 		}
 		let a = animator_mut(cx.ui);
-		let d = a.dirty;
-		let dirty = UiRect {
-			left: d[0],
-			top: d[1],
-			right: d[2],
-			bottom: d[3],
-		}
-		.united(changed_rect);
-		a.dirty = [dirty.left, dirty.top, dirty.right, dirty.bottom];
+		a.dirty = corners(rect(a.dirty).united(changed_rect));
 		let (present_all, shaking) = (a.present_all, a.shaking);
-		if drawn || present_all != 0 {
+		if drawn || present_all != 0 || shaking != 0 {
 			if shaking != 0 {
 				screen_shake(cx);
 			}
-			Form::present_window(cx, id, 0);
-			animator_mut(cx.ui).present_all = 0;
-		} else if shaking != 0 {
-			screen_shake(cx);
 			Form::present_window(cx, id, 0);
 			animator_mut(cx.ui).present_all = 0;
 		} else {
@@ -368,12 +345,7 @@ impl Animator {
 		*frames = if *frames == 7 { 0 } else { *frames + 1 };
 		let a = animator_mut(cx.ui);
 		a.last = a.now;
-		a.dirty = [
-			changed_rect.left,
-			changed_rect.top,
-			changed_rect.right,
-			changed_rect.bottom,
-		];
+		a.dirty = corners(changed_rect);
 	}
 
 	/// (0x004eea00) Its animations, units and messages cleared on a load.
@@ -394,21 +366,20 @@ impl Animator {
 		for &unit in &self.battle_units.items {
 			gs.units[unit].unknown_24e = 0;
 		}
-		let a = self;
-		a.battle_units.items.clear();
-		a.animations.items.clear();
-		a.moving_count = 0;
-		a.timer_count = 0;
-		a.message_count = 0;
-		a.battle_shown = 0;
-		a.map_redraw = 0;
-		a.sight_redraw = 0;
-		a.keep_cursor = 0;
-		a.present_all = 0;
-		a.unknown_1910 = 0;
-		a.animating = 0;
-		a.shaking = 0;
-		a.dirty = [0; 4];
+		self.battle_units.items.clear();
+		self.animations.items.clear();
+		self.moving_count = 0;
+		self.timer_count = 0;
+		self.message_count = 0;
+		self.battle_shown = 0;
+		self.map_redraw = 0;
+		self.sight_redraw = 0;
+		self.keep_cursor = 0;
+		self.present_all = 0;
+		self.unknown_1910 = 0;
+		self.animating = 0;
+		self.shaking = 0;
+		self.dirty = [0; 4];
 	}
 
 	/// (0x004f04c0) A map message added to those shown, while there is room
@@ -431,30 +402,17 @@ impl Animator {
 
 	/// (0x004f05d0) The first shown message whose place (worked out again)
 	/// meets `rect`, or none.
-	pub fn message_over(cx: &mut UiCx<'_>, rect: &[i32; 4]) -> Option<MapMessageAt> {
-		let rect = Clip {
-			left: rect[0],
-			top: rect[1],
-			right: rect[2],
-			bottom: rect[3],
-		};
+	pub fn message_over(cx: &mut UiCx<'_>, area: &[i32; 4]) -> Option<MapMessageAt> {
+		let area = rect(*area);
 		let mut k = 0;
 		while k < animator(cx.ui).message_count {
 			let m = animator(cx.ui).messages[k as usize].expect("a shown map message");
+			if message(cx.ui, m).shown != 0
+				&& !area.intersect(rect(MapMessage::place(cx, m))).empty()
+			{
+				return animator(cx.ui).messages[k as usize];
+			}
 			k += 1;
-			if message(cx.ui, m).shown == 0 {
-				continue;
-			}
-			let place = MapMessage::place(cx, m);
-			let place = Clip {
-				left: place[0],
-				top: place[1],
-				right: place[2],
-				bottom: place[3],
-			};
-			if !rect.intersect(place).empty() {
-				return animator(cx.ui).messages[(k - 1) as usize];
-			}
 		}
 		None
 	}
@@ -472,32 +430,21 @@ impl Animator {
 	/// after it moved down. Its result (the count where it is not there, its
 	/// slot, or the address of its slot where others moved), nothing reads.
 	pub fn drop_unit(&mut self, unit: UnitRef) {
-		let a = self;
-		let count = a.moving_count;
-		let mut i = 0;
-		while i < count && a.moving[i as usize] != Some(unit) {
-			i += 1;
-		}
-		if i >= count {
+		let count = self.moving_count;
+		let Some(i) = (0..count).find(|&i| self.moving[i as usize] == Some(unit)) else {
 			return;
-		}
+		};
 		if i < count - 1 {
-			a.moving
+			self.moving
 				.copy_within((i + 1) as usize..count as usize, i as usize);
 		}
-		a.moving_count -= 1;
+		self.moving_count -= 1;
 	}
 
 	/// (0x004f0320) The animation's frame's rectangle on the screen at its
-	/// place less (x, y), halved toward the screen's middle zoomed out: its
-	/// trimmed height.
-	pub fn draw_animation(
-		cx: &mut UiCx<'_>,
-		at: AnimationAt,
-		rect: &mut UiRect,
-		x: i32,
-		y: i32,
-	) -> u32 {
+	/// place less (x, y), halved toward the screen's middle zoomed out. The
+	/// original also returns the frame's trimmed height, which nothing reads.
+	pub fn draw_animation(cx: &mut UiCx<'_>, at: AnimationAt, x: i32, y: i32) -> UiRect {
 		let (sw, sh, zoomed) = {
 			let s = &cx.gs.scenario;
 			(s.screen_width, s.screen_height, s.map_zoomed != 0)
@@ -517,28 +464,21 @@ impl Animator {
 			let my = (sh as u32 as i32) >> 1;
 			top = ((top - my) >> 1) + my;
 		}
-		let l = sprite.origin_x - (width >> 1) + left;
-		rect.left = l;
-		let t = sprite.origin_y - (height >> 1) + top;
-		rect.right = l + trimmed_width;
-		rect.top = t;
-		rect.bottom = t + trimmed_height;
-		trimmed_height as u32
+		let left = sprite.origin_x - (width >> 1) + left;
+		let top = sprite.origin_y - (height >> 1) + top;
+		UiRect {
+			left,
+			top,
+			right: left + trimmed_width,
+			bottom: top + trimmed_height,
+		}
 	}
 
 	/// (0x004f0b90) The view's origin of the tile (x, y), by the map's
 	/// wrap: the views (Animator::views) are the middle's, then a map's
 	/// width back, its height back, and both, as Animator::update makes
 	/// them.
-	pub fn place(
-		cx: &mut UiCx<'_>,
-		out_x: &mut i32,
-		out_y: &mut i32,
-		x: i32,
-		y: i32,
-		x_wrap: bool,
-		y_wrap: bool,
-	) {
+	pub fn place(cx: &UiCx<'_>, x: i32, y: i32, x_wrap: bool, y_wrap: bool) -> (i32, i32) {
 		let map = &cx.gs.scenario.map;
 		let (half_width, half_height) = (map.width >> 1, map.height >> 1);
 		let view = if x_wrap && y_wrap {
@@ -550,15 +490,14 @@ impl Animator {
 				3
 			}
 		} else if x_wrap {
-			if x >= half_width { 0 } else { 1 }
+			usize::from(x < half_width)
 		} else if y_wrap {
-			if y >= half_height { 0 } else { 1 }
+			usize::from(y < half_height)
 		} else {
 			0
 		};
 		let views = &animator(cx.ui).views;
-		*out_x = views[2 * view];
-		*out_y = views[2 * view + 1];
+		(views[2 * view], views[2 * view + 1])
 	}
 
 	/// (0x004f03e0) The marker's animation in the screen player's colours,
@@ -627,17 +566,15 @@ impl Animator {
 		changed: &mut UiRect,
 		x_wrap: bool,
 		y_wrap: bool,
-		deaths: u8,
+		deaths: bool,
 	) {
-		// The drawn rectangle, which the callees write.
-		let mut drawn = UiRect::default();
 		let turn_window = screen(cx.ui).turn_window.id;
 		let mut k = 0usize;
 		while k < animator(cx.ui).animations.items.len() {
 			let at = animator(cx.ui).animations.items[k];
 			k += 1;
 			let a = animation(cx, at);
-			if a.info.is_none() || (a.kind == Animation::DEATH) != (deaths != 0) {
+			if a.info.is_none() || (a.kind == Animation::DEATH) != deaths {
 				continue;
 			}
 			// Its tile by its x and y's words, as the original indexes it.
@@ -648,14 +585,12 @@ impl Animator {
 				((map.width >> 1) as u32 * tile_y as u32 + u32::from(tile_x as u16 >> 1)) & 0xffff;
 			let tile = map.tile(gs, index as i32);
 			Animation::decode_frame(cx, at, 0, -1);
-			let (mut view_x, mut view_y) = (0, 0);
-			Animator::place(cx, &mut view_x, &mut view_y, tile_x, tile_y, x_wrap, y_wrap);
-			let (mut at_x, mut at_y) = (view_x, view_y);
+			let (mut at_x, mut at_y) = Animator::place(cx, tile_x, tile_y, x_wrap, y_wrap);
 			let t = &cx.gs.tiles[tile];
 			if t.is_volcano() {
 				t.volcano_offset(cx.gs, &mut at_x, &mut at_y);
 			}
-			Animator::draw_animation(cx, at, &mut drawn, at_x, at_y);
+			let drawn = Animator::draw_animation(cx, at, at_x, at_y);
 			let a = animation(cx, at);
 			if a.kind != Animation::IDLE && a.unknown_184 != 0 {
 				Animation::draw_extra(cx, at, SurfaceAt::Form(turn_window), at_x, at_y, 1);
@@ -716,28 +651,23 @@ impl Animator {
 	/// (0x004ef740) A unit taken out of the animated units (its marks of
 	/// them cleared) and out of a battle's units.
 	pub fn forget_unit(&mut self, gs: &mut GameState, u: UnitRef) {
-		let a = self;
-		let count = a.timer_count;
-		let mut i = 0;
-		while i < count && a.timers[i as usize] != Some(u) {
-			i += 1;
-		}
-		if i >= count {
+		let count = self.timer_count;
+		let Some(i) = (0..count).find(|&i| self.timers[i as usize] == Some(u)) else {
 			return;
-		}
+		};
 		let unit = &mut gs.units[u];
 		unit.unknown_24d = 0;
 		unit.animation.unknown_12c = 0;
 		if i < count - 1 {
-			a.timers
+			self.timers
 				.copy_within((i + 1) as usize..count as usize, i as usize);
 		}
 		// Out of the battle's units as remove_animation takes an animation
 		// out of the animations.
-		if let Some(j) = a.battle_units.items.iter().position(|&b| b == u) {
-			a.battle_units.items.remove(j);
+		if let Some(j) = self.battle_units.items.iter().position(|&b| b == u) {
+			self.battle_units.items.remove(j);
 		}
-		a.timer_count -= 1;
+		self.timer_count -= 1;
 	}
 
 	/// (0x004f08f0) The animated units drawn on the turn window, each at its
@@ -746,8 +676,6 @@ impl Animator {
 	/// idle first; an army's top defender's frame decoded with its own (its
 	/// id dropped where the list has no such unit).
 	pub fn draw_units(cx: &mut UiCx<'_>, changed: &mut UiRect, x_wrap: bool, y_wrap: bool) {
-		// The tile's chain's cursor, which the callees write.
-		let mut cursor = 0;
 		let turn_window = screen(cx.ui).turn_window.id;
 		let has =
 			|gs: &GameState, u: UnitRef, ability: u32| Unit::has_ability(gs, u, ability as i32);
@@ -755,8 +683,7 @@ impl Animator {
 		// network_ready.
 		let attacking = |gs: &GameState, u: UnitRef| {
 			let unit = &gs.units[u];
-			let kind = unit.animation.kind;
-			(kind == 3 || kind == 4 || kind == 5) && unit.network_ready != 0
+			(3..=5).contains(&unit.animation.kind) && unit.network_ready != 0
 		};
 		// The idle kind queued through a 4-byte setter folded with the tile
 		// base's set_resource (which writes `this`+8), called on the
@@ -769,17 +696,19 @@ impl Animator {
 			let gs = &mut *cx.gs;
 			let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 			let map = &gs.scenario.map;
-			if ux < 0 || ux >= map.width || uy < 0 || uy >= map.height {
+			if !(0..map.width).contains(&ux) || !(0..map.height).contains(&uy) {
 				continue;
 			}
 			if is_multiplayer(gs) && has(gs, u, UnitType::ARMY) && attacking(gs, u) {
 				// The army's units on its tile, by the tile's chain.
-				let mut id = -1;
-				if gs.scenario.map.in_bounds(ux, uy) {
+				let mut cursor = 0;
+				let mut id = if gs.scenario.map.in_bounds(ux, uy) {
 					let tile = civ3_game::state::map::tile_at(gs, ux, uy);
 					let first = gs.tiles[tile].get_unit();
-					id = gs.tile_units.get(first, &mut cursor);
-				}
+					gs.tile_units.get(first, &mut cursor)
+				} else {
+					-1
+				};
 				let army_id = gs.units[u].id;
 				while id != -1 {
 					if let Some(member) = find_unit(gs, id)
@@ -790,7 +719,7 @@ impl Animator {
 					let at = cursor;
 					let chains = &gs.tile_units;
 					match &chains.slots {
-						Some(slots) if at >= 0 && at <= chains.last => {
+						Some(slots) if (0..=chains.last).contains(&at) => {
 							let slot = slots[at as usize];
 							cursor = slot.next;
 							id = slot.unit;
@@ -808,7 +737,7 @@ impl Animator {
 			Animation::decode_frame(cx, AnimationAt::Unit(u), 0, -1);
 			if has(cx.gs, u, UnitType::ARMY) {
 				let top = cx.gs.units[u].army_top_defender;
-				if top != -1 && top >= 0 && top <= cx.gs.unit_list.last {
+				if (0..=cx.gs.unit_list.last).contains(&top) {
 					match find_unit(cx.gs, top) {
 						Some(defender) => {
 							Animation::decode_frame(cx, AnimationAt::Unit(defender), 0, -1);
@@ -817,12 +746,11 @@ impl Animator {
 					}
 				}
 			}
-			let (mut view_x, mut view_y) = (0, 0);
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			Animator::place(cx, &mut view_x, &mut view_y, ux, uy, x_wrap, y_wrap);
-			let rect = unit_frame_rect(cx, u, view_x, view_y, 1);
+			let (view_x, view_y) = Animator::place(cx, ux, uy, x_wrap, y_wrap);
+			let rect = unit_frame_rect(cx, u, view_x, view_y);
 			if cx.gs.units[u].animation.unknown_184 != 0 {
-				unit_draw(cx, u, SurfaceAt::Form(turn_window), view_x, view_y, 1);
+				unit_draw(cx, u, SurfaceAt::Form(turn_window), view_x, view_y, true);
 			}
 			*changed = changed.united(rect);
 		}
@@ -861,17 +789,24 @@ impl Animator {
 			}
 		};
 		let id = cx.ui.main_screen.id;
-		let mut y = screen(cx.ui).screen_tile_top;
-		while y <= screen(cx.ui).screen_tile_bottom {
-			let mut x = screen(cx.ui).screen_tile_right - 1;
-			while x >= screen(cx.ui).screen_tile_left {
-				let (wx, wy) = {
-					let map = &cx.gs.scenario.map;
-					(map.wrap_x(x), map.wrap_y(y))
-				};
-				x -= 1;
+		// The screen's tiles, which nothing below moves.
+		let (left, right, top, bottom) = {
+			let s = screen(cx.ui);
+			(
+				s.screen_tile_left,
+				s.screen_tile_right,
+				s.screen_tile_top,
+				s.screen_tile_bottom,
+			)
+		};
+		for y in top..=bottom {
+			for x in (left..right).rev() {
 				let map = &cx.gs.scenario.map;
-				if wx < 0 || wx >= map.width || wy < 0 || wy >= map.height || (wx ^ wy) & 1 != 0 {
+				let (wx, wy) = (map.wrap_x(x), map.wrap_y(y));
+				if !(0..map.width).contains(&wx)
+					|| !(0..map.height).contains(&wy)
+					|| (wx ^ wy) & 1 != 0
+				{
 					continue;
 				}
 				let Some(u) = MainScreen::unit_at(cx, id, wx, wy, None) else {
@@ -884,7 +819,7 @@ impl Animator {
 				let unit = &cx.gs.units[u];
 				if unit.unknown_24f == 0
 					&& unit.unknown_24e == 0
-					&& unit_seen_by(cx.gs, u, player, wx, wy) == 0
+					&& !unit_seen_by(cx.gs, u, player, wx, wy)
 				{
 					continue;
 				}
@@ -907,18 +842,17 @@ impl Animator {
 						if is_multiplayer(cx.gs) {
 							cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 						}
-						let mut shown = cx.gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL;
-						if !shown {
+						let shown = cx.gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL || {
 							let under_unit = &cx.gs.units[under];
 							let ty = if wy == -1 { under_unit.y } else { wy };
 							let tx = if wx == -1 { under_unit.x } else { wx };
 							let owner = under_unit.owner;
-							shown = Player::sees_tile(cx.gs, p, tx, ty)
+							Player::sees_tile(cx.gs, p, tx, ty)
 								|| civ3_game::state::player(cx.gs, p as u32).contact
 									[owner as u32 as usize]
 									& Player::MILITARY_MAP
-									!= 0;
-						}
+									!= 0
+						};
 						if shown {
 							add(cx.ui, under);
 							cx.gs.units[under].unknown_24d = 1;
@@ -930,7 +864,6 @@ impl Animator {
 					add(cx.ui, u);
 				}
 			}
-			y += 1;
 		}
 		let battle = animator(cx.ui).battle_units.items.clone();
 		for b in battle {
@@ -987,12 +920,13 @@ impl Animator {
 			bottom += height;
 		}
 		for y in top..=bottom {
-			let mut x = right - 1;
-			while x >= left {
+			for x in (left..right).rev() {
 				let map = &cx.gs.scenario.map;
 				let (wx, wy) = (map.wrap_x(x), map.wrap_y(y));
-				x -= 1;
-				if wx < 0 || wx >= map.width || wy < 0 || wy >= map.height || (wx ^ wy) & 1 != 0 {
+				if !(0..map.width).contains(&wx)
+					|| !(0..map.height).contains(&wy)
+					|| (wx ^ wy) & 1 != 0
+				{
 					continue;
 				}
 				let Some(city) = civ3_game::map::map::city_at(cx.gs, wx, wy) else {
@@ -1038,7 +972,7 @@ impl Animator {
 		// Within [from, to], or outside (to, from) where the view wraps.
 		let within = |v: i32, from: i32, to: i32| {
 			if from < to {
-				v >= from && v <= to
+				(from..=to).contains(&v)
 			} else {
 				v >= from || v <= to
 			}
@@ -1061,10 +995,8 @@ impl Animator {
 			}
 			let (x, y) = (effect.x, effect.y);
 			let map = &cx.gs.scenario.map;
-			if x >= 0
-				&& x < map.width
-				&& y >= 0
-				&& y < map.height
+			if (0..map.width).contains(&x)
+				&& (0..map.height).contains(&y)
 				&& seen(cx.gs, x, y, true)
 				&& within(x, left_at, right_at)
 				&& within(y, top_at, bottom_at)
@@ -1086,24 +1018,22 @@ impl Animator {
 	/// Animator::add_moving(unit): the unit added to the units whose moves
 	/// it animates, while it has room for them (0x200): their count.
 	pub fn add_moving(&mut self, u: UnitRef) -> i32 {
-		let a = self;
-		let n = a.moving_count;
+		let n = self.moving_count;
 		if n >= 0x200 {
 			return n;
 		}
-		a.moving[n as usize] = Some(u);
-		a.moving_count += 1;
-		a.moving_count
+		self.moving[n as usize] = Some(u);
+		self.moving_count += 1;
+		self.moving_count
 	}
 }
 
 /// (0x004f0cd0) [first, last) of the map's list to redraw erased, each
 /// place after them moved down, as the dword the original copies, its x
-/// and y words together: `first`. The room past the list's new last,
-/// which the original fills with 0xff bytes, is not kept.
-pub fn map_list_erase(list: &mut MapRedrawList, first: usize, last: usize) -> usize {
+/// and y words together. The room past the list's new last, which the
+/// original fills with 0xff bytes, is not kept.
+pub fn map_list_erase(list: &mut MapRedrawList, first: usize, last: usize) {
 	list.places.drain(first..last);
-	first
 }
 
 /// (0x004f0d20) Whether `player` sees the unit at (x, y), its own place for
@@ -1112,29 +1042,22 @@ pub fn map_list_erase(list: &mut MapRedrawList, first: usize, last: usize) -> us
 /// (any of its visible masks or its reconnaissance), else where the player
 /// has the owner's military map. The tile is the map's of the diagonal
 /// index, asked anew for each mask, as the original's.
-pub fn unit_seen_by(gs: &mut GameState, u: UnitRef, player: i32, mut x: i32, mut y: i32) -> u8 {
+pub fn unit_seen_by(gs: &mut GameState, u: UnitRef, player: i32, x: i32, y: i32) -> bool {
 	if is_multiplayer(gs) {
 		gs.game.debug_bits &= !0xc;
 	}
 	if gs.game.debug_bits & 8 == 8 {
-		return 1;
+		return true;
 	}
 	let unit = &gs.units[u];
-	if y == -1 {
-		y = unit.y;
-	}
-	if x == -1 {
-		x = unit.x;
-	}
+	let y = if y == -1 { unit.y } else { y };
+	let x = if x == -1 { unit.x } else { x };
 	let map = &gs.scenario.map;
 	let index = ((map.width >> 1) as u32 * y as u32 + ((x as u32 & 0xffff) >> 1)) & 0xffff;
 	let tile = &gs.tiles[map.tile(gs, index as i32)];
 	let seen = tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon;
 	let viewer = civ3_game::state::player(gs, player as u32);
 	let id = viewer.id as u32;
-	if seen & (1u32 << (id & 31)) != 0 {
-		return 1;
-	}
-	let contact = viewer.contact[unit.owner as u32 as usize];
-	u8::from(contact & Player::MILITARY_MAP != 0)
+	seen & (1u32 << (id & 31)) != 0
+		|| viewer.contact[unit.owner as u32 as usize] & Player::MILITARY_MAP != 0
 }

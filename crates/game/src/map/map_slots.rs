@@ -23,12 +23,9 @@ impl Map {
 	/// resource below -1 counts nowhere, where the original's count is
 	/// written before the array.
 	pub fn alloc_resource_counts(gs: &mut GameState) {
-		let goods = Map::scenario_record(gs, GOOD_TAG, -1, None);
+		let goods = Map::record_count(gs, GOOD_TAG);
 		let map = &mut gs.scenario.map;
-		map.resource_counts = None;
-		if goods != 0 {
-			map.resource_counts = Some(vec![0; goods as usize]);
-		}
+		map.resource_counts = (goods != 0).then(|| vec![0; goods as usize]);
 		for i in 0..u32::from(map.tile_count) {
 			let t = map.tile_unchecked(i as i32);
 			let r = gs.tiles[t].get_resource();
@@ -47,9 +44,8 @@ impl Map {
 	/// The map's tiles made for `count` (map_allocate_tiles), or reset to ocean
 	/// where it has as many. The tiles kept and reset to ocean where the count
 	/// is the map's; else the old ones freed and `count` new ones made by slot
-	/// 0x4c, all freed again where that fails. The count is kept to 16 bits,
-	/// and the map's unknown_160 is its square root. A count of 0 frees the
-	/// tiles and answers false.
+	/// 0x4c. The count is kept to 16 bits, and the map's unknown_160 is its
+	/// square root. A count of 0 frees the tiles and answers false.
 	pub fn allocate_tiles(cx: &mut Cx<'_>, count: u32) -> u32 {
 		let n = count as u16;
 		if n == cx.gs.scenario.map.tile_count {
@@ -66,21 +62,17 @@ impl Map {
 		if gs.scenario.map.tile_count == 0 {
 			return 0;
 		}
-		let mut tiles = vec![gs.dummy_tile; usize::from(n)];
-		let made = Map::make_tiles(gs, &mut tiles) != 0;
+		let tiles = Map::make_tiles(gs);
 		gs.scenario.map.tiles = Some(tiles);
-		if !made {
-			Map::free_tiles(cx);
-		}
-		u32::from(made)
+		1
 	}
 
-	/// The tiles made for the map's width and height (0x005dc190 forwards the
-	/// whole result): half the width times the height, halved towards zero.
-	pub fn allocate_tiles_for_size(cx: &mut Cx<'_>) -> u32 {
+	/// The tiles made for the map's width and height: half the width times
+	/// the height, halved towards zero. Whether they were made.
+	pub fn allocate_tiles_for_size(cx: &mut Cx<'_>) -> bool {
 		let map = &cx.gs.scenario.map;
-		let area = (map.height as u32).wrapping_mul(map.width as u32) as i32;
-		Map::allocate_tiles(cx, (area / 2) as u32)
+		let area = map.height * map.width;
+		Map::allocate_tiles(cx, (area / 2) as u32) != 0
 	}
 
 	/// Zero if the dimensions cannot describe a map with a 16-bit tile count.
@@ -108,31 +100,26 @@ impl Map {
 		cx.gs.scenario.map.tile_count = 0;
 	}
 
-	/// The base's: a tile's base in each place. 1 for all made, else 0.
-	pub fn base_make_tiles(gs: &mut GameState, tiles: &mut Vec<TileRef>) -> u8 {
-		let count = usize::from(gs.scenario.map.tile_count);
-		tiles.resize(count.max(tiles.len()), gs.dummy_tile);
-		for slot in tiles.iter_mut().take(count) {
-			let made = gs.tiles.insert(Tile::default());
-			Tile::construct_base(gs, made);
-			*slot = made;
-		}
-		1
+	/// The base's: a tile's base for each of the map's places.
+	pub fn base_make_tiles(gs: &mut GameState) -> Vec<TileRef> {
+		(0..gs.scenario.map.tile_count)
+			.map(|_| {
+				let made = gs.tiles.insert(Tile::default());
+				Tile::construct_base(gs, made);
+				made
+			})
+			.collect()
 	}
 
 	/// The resources' counts made anew, one per GOOD record, all 0; the tiles
 	/// made for the map's size and its wraps set to 5 (both ways, and bit 2
-	/// [what: not known]). True where the tiles' allocation failed.
-	pub fn base_prepare_generation(cx: &mut Cx<'_>) -> u8 {
-		let goods = Map::scenario_record(cx.gs, GOOD_TAG, -1, None);
-		let map = &mut cx.gs.scenario.map;
-		map.resource_counts = None;
-		if goods != 0 {
-			map.resource_counts = Some(vec![0; goods as usize]);
-		}
-		let made = Map::allocate_tiles_for_size(cx) as u8;
+	/// [what: not known]). Whether the tiles were made.
+	pub fn base_prepare_generation(cx: &mut Cx<'_>) -> bool {
+		let goods = Map::record_count(cx.gs, GOOD_TAG);
+		cx.gs.scenario.map.resource_counts = (goods != 0).then(|| vec![0; goods as usize]);
+		let made = Map::allocate_tiles_for_size(cx);
 		cx.gs.scenario.map.wrap_flags = 5;
-		if made == 0 { 1 } else { 0 }
+		made
 	}
 
 	pub fn city_site_value(gs: &mut GameState, x: i32, y: i32) -> i32 {
@@ -147,25 +134,22 @@ impl Map {
 		if n != 0 {
 			return i32::from(n);
 		}
-		let free = self.landmasses.free_count as u32;
-		let last = self.landmasses.last as u32;
-		(last - free + 1) as i32
+		self.landmasses.last - self.landmasses.free_count + 1
 	}
 
-	/// A tile constructed in each of the map's places, the tile's constructor
-	/// inlined. 1 for all made, else 0.
-	pub fn make_tiles(gs: &mut GameState, tiles: &mut Vec<TileRef>) -> u8 {
-		let count = usize::from(gs.scenario.map.tile_count);
-		tiles.resize(count.max(tiles.len()), gs.dummy_tile);
-		for slot in tiles.iter_mut().take(count) {
-			let made = gs.tiles.insert(Tile::default());
-			Tile::construct(gs, made);
-			*slot = made;
-		}
-		1
+	/// A tile constructed for each of the map's places.
+	pub fn make_tiles(gs: &mut GameState) -> Vec<TileRef> {
+		(0..gs.scenario.map.tile_count)
+			.map(|_| {
+				let made = gs.tiles.insert(Tile::default());
+				Tile::construct(gs, made);
+				made
+			})
+			.collect()
 	}
 
-	pub fn prepare_generation(cx: &mut Cx<'_>) -> u8 {
+	/// The map made ready for a new generation; whether its tiles were made.
+	pub fn prepare_generation(cx: &mut Cx<'_>) -> bool {
 		let ok = Map::base_prepare_generation(cx);
 		TradeNet::set_up(cx.gs);
 		ok
@@ -196,6 +180,19 @@ impl Map {
 		gs.scenario.record(tag, index, out) as u32
 	}
 
+	/// The index in its section of the scenario's record of a tag's `index`,
+	/// none past the section's count (the map's lookup, slot 0x8c).
+	pub fn record_index(gs: &GameState, tag: u32, index: i32) -> Option<i32> {
+		let mut found = None;
+		Map::scenario_record(gs, tag, index, Some(&mut found));
+		found
+	}
+
+	/// The count of a tag's section (the map's lookup of index -1).
+	pub fn record_count(gs: &GameState, tag: u32) -> u32 {
+		Map::scenario_record(gs, tag, -1, None)
+	}
+
 	pub fn set_resource_count(&mut self, resource: i32, count: i32) {
 		match &mut self.resource_counts {
 			Some(counts) => counts[resource as usize] = count,
@@ -203,10 +200,6 @@ impl Map {
 				"the map's resource counts written before they are made"
 			)),
 		}
-	}
-
-	pub fn tile_xy_forward(&self, x: i32, y: i32) -> TileRef {
-		self.tile_xy(x, y)
 	}
 
 	/// The map is shown zoomed out [guess], which halves a tile's size on the

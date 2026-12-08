@@ -7,7 +7,7 @@
 use civ3_base::x86::ftol;
 
 use crate::biq::unit_type::UnitType;
-use crate::city::{City, CityRef};
+use crate::city::City;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::occupancy::{combat_occupier_at, holder_at};
 use crate::map::{Map, wrap_coord};
@@ -61,25 +61,16 @@ impl Unit {
 		if t.is_water() == 0 {
 			return -1;
 		}
-		i32::from(gs.tiles[map::tile_at(gs, x, y)].get_landmass())
+		i32::from(t.get_landmass())
 	}
 
 	/// A telepad's site for its AI where its type is a telepad (the closer, the
 	/// more, 1000 over a fifth of the distance and one) or teleports (0), that
 	/// its AI may drop at (by sea for a sea unit) and no one else holds, with a
 	/// point more for each neighbour no enemy is on. The original tests the
-	/// place itself, not the neighbour, against the map's bounds. The site's
-	/// city, or none for a unit's site (find_teleport_target), picks between
-	/// two copies of the same loop.
-	pub fn ai_site_value(
-		gs: &mut GameState,
-		unit: UnitRef,
-		x: i32,
-		y: i32,
-		arg: Option<CityRef>,
-	) -> i32 {
+	/// place itself, not the neighbour, against the map's bounds.
+	pub fn ai_site_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
 		let (mut dx, mut dy) = (x, 0);
-		gs.tiles[map::tile_at(gs, x, y)].get_landmass();
 		let land = scenario::unit_type(gs, gs.units[unit].r#type).unit_class == UnitType::LAND;
 		if !Unit::ai_can_drop_at(gs, unit, x, y, land) {
 			return 0;
@@ -104,13 +95,13 @@ impl Unit {
 			return 0;
 		};
 		let (width, height, wraps) = (map.width, map.height, map.wrap_flags);
+		if !map.in_bounds(x, y) {
+			return value;
+		}
 		for k in 1..9 {
 			neighbor_offset(k, &mut dx, &mut dy);
 			let nx = wrap_coord(dx + x, width, wraps & Map::WRAPS_X != 0);
 			let ny = wrap_coord(dy + y, height, wraps & Map::WRAPS_Y != 0);
-			if x < 0 || x >= width || y < 0 || y >= height {
-				continue;
-			}
 			if combat_occupier_at(gs, nx, ny, owner, true) == -1 {
 				value += 1;
 			}
@@ -158,7 +149,7 @@ impl Unit {
 	/// territory and four more for an enemy's.
 	pub fn ai_tile_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
 		let (mut dx, mut dy) = (0, 0);
-		let mut value = Unit::ai_site_value(gs, unit, x, y, None);
+		let mut value = Unit::ai_site_value(gs, unit, x, y);
 		let owner = gs.units[unit].owner;
 		let here = i32::from(gs.tiles[map::tile_at(gs, x, y)].get_territory());
 		if here != owner && !player(gs, owner as u32).is_at_war_with(here as u32) {
@@ -187,7 +178,7 @@ impl Unit {
 			neighbor_offset(k, &mut dx, &mut dy);
 			let nx = map.wrap_x(dx + x);
 			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
-			if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
+			if !map.in_bounds(nx, ny) {
 				continue;
 			}
 			let territory = i32::from(gs.tiles[map::tile_at(gs, nx, ny)].get_territory());

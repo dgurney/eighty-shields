@@ -497,7 +497,7 @@ impl MainScreen {
 			}
 			return;
 		}
-		if MainScreen::mode_target(cx, id, tx, ty) == 0 {
+		if !MainScreen::mode_target(cx, id, tx, ty) {
 			if screen(cx, id).mode != 0 {
 				let s = screen_mut(cx, id);
 				s.mode = 0;
@@ -586,7 +586,7 @@ impl MainScreen {
 				let seen = seen_at(cx.gs, x, y);
 				let race = cx.gs.players[player as usize].id as u32;
 				if seen & (1u32 << (race & 31)) != 0 || Game::has_debug_bit(cx.gs, REVEAL_ALL) {
-					MainScreen::other_unit(cx, id, u, 0);
+					MainScreen::other_unit(cx, id, u, false);
 				}
 			}
 		}

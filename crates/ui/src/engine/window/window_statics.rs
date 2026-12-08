@@ -172,23 +172,21 @@ pub fn engine_init_hook(cx: &mut UiCx<'_>) -> u32 {
 }
 
 /// The pending surface (the software cursor's background) constructed.
-pub fn engine_construct_surface_a(cx: &mut UiCx<'_>) -> Option<SurfaceAt> {
+pub fn engine_construct_surface_a(cx: &mut UiCx<'_>) {
 	let pending = cx.ui.window_pending_surface;
 	cx.engine(|calls, _| {
 		let surface = Surface::new(calls);
 		civ3_engine::pcx::SurfaceOwner::es(calls).surfaces[pending] = surface;
 	});
-	Some(SurfaceAt::Engine(pending))
 }
 
 /// The screen surface constructed.
-pub fn engine_construct_surface_b(cx: &mut UiCx<'_>) -> Option<SurfaceAt> {
+pub fn engine_construct_surface_b(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.window_screen_surface;
 	cx.engine(|calls, _| {
 		let surface = Surface::new(calls);
 		civ3_engine::pcx::SurfaceOwner::es(calls).surfaces[screen] = surface;
 	});
-	Some(SurfaceAt::Engine(screen))
 }
 
 pub fn engine_register_surface_a(cx: &mut UiCx<'_>) -> u32 {

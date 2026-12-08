@@ -669,7 +669,7 @@ fn unlock_technology(
 		}
 	}
 	if cx.gs.players[pl].research == t {
-		let next = Player::choose_next_research(cx, player, researched_arg);
+		let next = Player::choose_next_research(cx, player, researched);
 		let p = &mut cx.gs.players[pl];
 		if next != p.research {
 			p.research = next;

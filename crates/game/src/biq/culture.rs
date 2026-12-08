@@ -34,8 +34,7 @@ impl Culture {
 	pub const TAG: u32 = fourcc(b"CULT");
 
 	/// The record reader (reader.rs): the name, then the rest as one group.
-	/// Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.name);
@@ -46,12 +45,12 @@ impl Culture {
 			&& r.field_of(&mut self.initial_resistance_chance)
 			&& r.field_of(&mut self.continued_resistance_chance);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.name);
 		w.one_field(&self.propaganda_chance);
@@ -60,7 +59,7 @@ impl Culture {
 		w.one_field(&self.ratio_numerator);
 		w.one_field(&self.initial_resistance_chance);
 		w.one_field(&self.continued_resistance_chance);
-		w.finish()
+		w.finish();
 	}
 }
 
@@ -69,19 +68,11 @@ impl Scenario {
 	/// ratio_percent (signed), and its index, unless the loader's -1 is an
 	/// index already and none is lower.
 	pub fn find_lowest_culture_ratio(&mut self) {
-		let n = self.culture_count;
-		for i in 0..n {
-			// The records of the count, as far as the array has them: the
-			// resize stores a count it makes no array for where the
-			// allocation fails.
-			let Some(ratio) = self
-				.cultures
-				.as_ref()
-				.and_then(|records| records.get(i as usize))
-				.map(|r| r.ratio_percent)
-			else {
-				break;
-			};
+		// The records of the count, as far as the array has them: the resize
+		// stores a count it makes no array for where the allocation fails.
+		let records = self.cultures.as_deref().unwrap_or_default();
+		for (i, record) in (0..self.culture_count).zip(records) {
+			let ratio = record.ratio_percent;
 			if self.lowest_culture_ratio_index == -1 || ratio < self.lowest_culture_ratio {
 				self.lowest_culture_ratio_index = i;
 				self.lowest_culture_ratio = ratio;

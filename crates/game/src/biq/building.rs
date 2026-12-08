@@ -4,10 +4,9 @@
 //! write, the array's resize and the section's reader.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::fread;
 use civ3_base::{Fields, FixedString, fourcc, original_offset};
 
-use crate::biq::reader::RecordReader;
+use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{read_record, resize_records};
 use crate::biq::version::Version;
 use crate::biq::writer::RecordWriter;
@@ -20,28 +19,6 @@ const STR_BUILDINGS_ADDED_2_08: &[u8] = b"[Scenario::loadBLDG()]: Setting up dat
 const STR_BUILDINGS_REMOVED_11_18: &[u8] =
 	b"[Scenario::loadBLDG()]: Setting up data removed in v11.18\n";
 const STR_NEW_BUILDING: &[u8] = b"New Building";
-
-/// The editor's limits of the fields that the init gives with clamp_int
-/// (the value, the least, the most), in the order of their calls: cost to
-/// defence_bonus, maintenance to unhappy, required_building_count to
-/// production.
-const CLAMPS: [(i32, i32, i32); 15] = [
-	(0, 0, 1000),
-	(0, -100, 100),
-	(0, 0, 1000),
-	(0, 0, 1000),
-	(0, 0, 1000),
-	(0, 0, 100),
-	(0, 0, 255),
-	(0, 0, 255),
-	(0, 0, 255),
-	(0, 0, 255),
-	(1, 1, 25),
-	(0, 0, 1000),
-	(0, 0, 1000),
-	(0, -100, 100),
-	(0, 0, 100),
-];
 
 /// The scenario versions (major + minor / 100) before which the section's
 /// reader converts what a version added or removed.
@@ -240,86 +217,68 @@ impl Building {
 	/// array: the name "New Building", no key, no building, tech or resource
 	/// it depends on, the editor's least values, which its limits give
 	/// through clamp_int, and the current format's defaults. The description
-	/// and the format are left as the zeroed heap has them.
+	/// and the format are left as the zeroed heap has them, and so are the
+	/// flavours, which an older file omits and ORs converted bits into.
 	pub fn new() -> Self {
-		let mut b = Self::default();
-		b.unread = 0;
-		b.name.assign_padded(STR_NEW_BUILDING);
-		b.civilopedia.assign_padded(b"");
-		b.required_resources[0] = -1;
-		b.required_resources[1] = -1;
-		b.required_building = -1;
-		for (k, &(value, least, most)) in CLAMPS.iter().enumerate() {
-			let limited = match k {
-				0 => &mut b.cost,
-				1 => &mut b.culture,
-				2 => &mut b.bombard_defence,
-				3 => &mut b.naval_bombard_defence,
-				4 => &mut b.defence_bonus,
-				5 => &mut b.maintenance,
-				6 => &mut b.happy_all_cities,
-				7 => &mut b.happy,
-				8 => &mut b.unhappy_all_cities,
-				9 => &mut b.unhappy,
-				10 => &mut b.required_building_count,
-				11 => &mut b.air_power,
-				12 => &mut b.naval_power,
-				13 => &mut b.pollution,
-				_ => &mut b.production,
-			};
-			*limited = clamp_int(value, least, most);
-			// naval_defence_bonus, which has no limit, is set with
-			// defence_bonus.
-			if k == 4 {
-				b.naval_defence_bonus = 0;
-			}
+		Self {
+			name: FixedString::from_text(STR_NEW_BUILDING),
+			required_resources: [-1; 2],
+			required_building: -1,
+			cost: clamp_int(0, 0, 1000),
+			culture: clamp_int(0, -100, 100),
+			bombard_defence: clamp_int(0, 0, 1000),
+			naval_bombard_defence: clamp_int(0, 0, 1000),
+			defence_bonus: clamp_int(0, 0, 1000),
+			maintenance: clamp_int(0, 0, 100),
+			happy_all_cities: clamp_int(0, 0, 255),
+			happy: clamp_int(0, 0, 255),
+			unhappy_all_cities: clamp_int(0, 0, 255),
+			unhappy: clamp_int(0, 0, 255),
+			required_building_count: clamp_int(1, 1, 25),
+			air_power: clamp_int(0, 0, 1000),
+			naval_power: clamp_int(0, 0, 1000),
+			pollution: clamp_int(0, -100, 100),
+			production: clamp_int(0, 0, 100),
+			required_government: -1,
+			spaceship_part: -1,
+			required_tech: -1,
+			gain_in_every_city: -1,
+			gain_on_continent: -1,
+			doubles_happiness_of: -1,
+			obsolete_by: -1,
+			unit_produced: -1,
+			unit_frequency: 1,
+			..Self::default()
 		}
-		b.required_government = -1;
-		b.spaceship_part = -1;
-		b.required_tech = -1;
-		b.gain_in_every_city = -1;
-		b.gain_on_continent = -1;
-		b.doubles_happiness_of = -1;
-		b.obsolete_by = -1;
-		b.unit_produced = -1;
-		b.flags = 0;
-		b.characteristics = 0;
-		b.small_wonder_flags = 0;
-		b.wonder_flags = 0;
-		b.unit_frequency = 1;
-		b.armies_required = 0;
-		// Older.bic files omit flavours and OR converted bits into it;
-		// start at 0 rather than reading unset heap bytes.
-		b.flavours = 0;
-		b
 	}
 
 	/// read(file): the record, then the conversion of an older format (a
 	/// format of 0 kept the flavours in the characteristics; one below 3 a
 	/// flag in the wonders', below 4 one in the small wonders'), and the
-	/// rest skipped. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// rest skipped.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.description);
 		let _ = r.field_of(&mut self.name) && r.field_of(&mut self.civilopedia);
 		// The dwords from doubles_happiness_of to obsolete_by, one at a time,
 		// up to the first that does not fit.
-		let mut at = original_offset!(Building, "doubles_happiness_of");
-		while at <= original_offset!(Building, "obsolete_by") {
+		let dwords = |first: u32, last: u32| (first..=last).step_by(4);
+		for at in dwords(
+			original_offset!(Building, "doubles_happiness_of"),
+			original_offset!(Building, "obsolete_by"),
+		) {
 			if !r.span(&mut *self, at, 4) {
 				break;
 			}
-			at += 4;
 		}
 		r.field_of(&mut self.required_resources);
 		// The dwords from flags to format, as far as they fit.
-		let mut all = true;
-		let mut at = original_offset!(Building, "flags");
-		while at <= original_offset!(Building, "format") && all {
-			all = r.span(&mut *self, at, 4);
-			at += 4;
-		}
+		let all = dwords(
+			original_offset!(Building, "flags"),
+			original_offset!(Building, "format"),
+		)
+		.all(|at| r.span(&mut *self, at, 4));
 		if !all {
 			self.format = 0;
 		}
@@ -330,13 +289,8 @@ impl Building {
 			self.unit_frequency = 1;
 		}
 		if self.format == 0 && self.characteristics & Self::OLD_FLAVOURS != 0 {
-			let old = self.characteristics;
-			for bit in 10..=16u32 {
-				if old & 1 << bit != 0 {
-					self.flavours |= 1 << (bit - 10);
-				}
-			}
-			self.characteristics = old & !Self::OLD_FLAVOURS;
+			self.flavours |= (self.characteristics & Self::OLD_FLAVOURS) >> 10;
+			self.characteristics &= !Self::OLD_FLAVOURS;
 		}
 		let format = self.format;
 		if format < 3 {
@@ -355,53 +309,51 @@ impl Building {
 		}
 		self.format = Self::CURRENT_FORMAT;
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order, the resources as one as it reads them. Returns fseek's
-	/// result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let b = &*self;
+	/// order, the resources as one as it reads them.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&b.description);
-		w.one_field(&b.name);
-		w.one_field(&b.civilopedia);
-		w.one_field(&b.doubles_happiness_of);
-		w.one_field(&b.gain_in_every_city);
-		w.one_field(&b.gain_on_continent);
-		w.one_field(&b.required_building);
-		w.one_field(&b.cost);
-		w.one_field(&b.culture);
-		w.one_field(&b.bombard_defence);
-		w.one_field(&b.naval_bombard_defence);
-		w.one_field(&b.defence_bonus);
-		w.one_field(&b.naval_defence_bonus);
-		w.one_field(&b.maintenance);
-		w.one_field(&b.happy_all_cities);
-		w.one_field(&b.happy);
-		w.one_field(&b.unhappy_all_cities);
-		w.one_field(&b.unhappy);
-		w.one_field(&b.required_building_count);
-		w.one_field(&b.air_power);
-		w.one_field(&b.naval_power);
-		w.one_field(&b.pollution);
-		w.one_field(&b.production);
-		w.one_field(&b.required_government);
-		w.one_field(&b.spaceship_part);
-		w.one_field(&b.required_tech);
-		w.one_field(&b.obsolete_by);
-		w.one_field(&b.required_resources);
-		w.one_field(&b.flags);
-		w.one_field(&b.characteristics);
-		w.one_field(&b.small_wonder_flags);
-		w.one_field(&b.wonder_flags);
-		w.one_field(&b.armies_required);
-		w.one_field(&b.flavours);
-		w.one_field(&b.format);
-		w.one_field(&b.unit_produced);
-		w.one_field(&b.unit_frequency);
-		w.finish()
+		w.one_field(&self.description);
+		w.one_field(&self.name);
+		w.one_field(&self.civilopedia);
+		w.one_field(&self.doubles_happiness_of);
+		w.one_field(&self.gain_in_every_city);
+		w.one_field(&self.gain_on_continent);
+		w.one_field(&self.required_building);
+		w.one_field(&self.cost);
+		w.one_field(&self.culture);
+		w.one_field(&self.bombard_defence);
+		w.one_field(&self.naval_bombard_defence);
+		w.one_field(&self.defence_bonus);
+		w.one_field(&self.naval_defence_bonus);
+		w.one_field(&self.maintenance);
+		w.one_field(&self.happy_all_cities);
+		w.one_field(&self.happy);
+		w.one_field(&self.unhappy_all_cities);
+		w.one_field(&self.unhappy);
+		w.one_field(&self.required_building_count);
+		w.one_field(&self.air_power);
+		w.one_field(&self.naval_power);
+		w.one_field(&self.pollution);
+		w.one_field(&self.production);
+		w.one_field(&self.required_government);
+		w.one_field(&self.spaceship_part);
+		w.one_field(&self.required_tech);
+		w.one_field(&self.obsolete_by);
+		w.one_field(&self.required_resources);
+		w.one_field(&self.flags);
+		w.one_field(&self.characteristics);
+		w.one_field(&self.small_wonder_flags);
+		w.one_field(&self.wonder_flags);
+		w.one_field(&self.armies_required);
+		w.one_field(&self.flavours);
+		w.one_field(&self.format);
+		w.one_field(&self.unit_produced);
+		w.one_field(&self.unit_frequency);
+		w.finish();
 	}
 }
 
@@ -425,16 +377,10 @@ impl Scenario {
 	/// float the x87 makes, compared as the original's (unrounded with 2.08,
 	/// rounded to a float with 11.18).
 	pub fn read_buildings(&mut self, file: &mut CrtFile) {
-		// The tag and the count, `fread(&x, 4, 1, f)` each; a file that ends
-		// inside the count leaves its 0.
-		let mut tag = [0u8; 4];
-		let mut count = [0u8; 4];
-		fread(&mut tag, 4, 1, file);
-		fread(&mut count, 4, 1, file);
-		self.resize_buildings(i32::from_le_bytes(count));
+		self.resize_buildings(read_header(file) as i32);
 		let mut center_kept = false;
 		for k in 0..self.building_count {
-			read_record(&mut self.buildings, k as u32 as usize, |b| {
+			read_record(&mut self.buildings, k as usize, |b| {
 				b.read(file);
 				if b.flags & Building::CENTER_OF_EMPIRE != 0 {
 					if center_kept {
@@ -451,10 +397,7 @@ impl Scenario {
 		if version.unrounded_below(ADDED_IN) {
 			civ3_core::process::debug_output(STR_BUILDINGS_ADDED_2_08);
 			for b in self.buildings_read() {
-				if b.small_wonder_flags & 1 != 0 {
-					b.small_wonder_flags |= Building::REQUIRES_VICTORIOUS_ARMY;
-				}
-				if b.small_wonder_flags & 2 != 0 {
+				if b.small_wonder_flags & 3 != 0 {
 					b.small_wonder_flags |= Building::REQUIRES_VICTORIOUS_ARMY;
 				}
 				if b.small_wonder_flags & Building::BUILDS_LARGER_ARMIES != 0 {

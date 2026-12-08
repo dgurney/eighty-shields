@@ -90,23 +90,20 @@ fn label(cx: &UiCx<'_>, id: WindowId, k: u32) -> Vec<u8> {
 }
 
 fn clear_dragging(cx: &mut UiCx<'_>, id: WindowId) {
-	let advisor = advisor_mut(cx, id);
-	advisor.dragging[0] = 0;
-	advisor.dragging[1] = 0;
+	advisor_mut(cx, id).dragging = [0; 2];
 }
 
 fn clear_tips(cx: &mut UiCx<'_>, id: WindowId) {
-	let advisor = advisor_mut(cx, id);
-	for flag in advisor.tips_shown.iter_mut() {
-		*flag = 0;
-	}
+	advisor_mut(cx, id).tips_shown = [0; 8];
 }
 
-fn place_box(r#box: &mut UiRect, left: i32, top: i32, right: i32, bottom: i32) {
-	r#box.left = left;
-	r#box.top = top;
-	r#box.right = right;
-	r#box.bottom = bottom;
+const fn rect(left: i32, top: i32, right: i32, bottom: i32) -> UiRect {
+	UiRect {
+		left,
+		top,
+		right,
+		bottom,
+	}
 }
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
@@ -131,22 +128,16 @@ fn in_box(r#box: &UiRect, x: i32, y: i32) -> bool {
 	x >= r#box.left && x <= r#box.right && y <= r#box.bottom && y >= r#box.top
 }
 
-/// What the mouse is over: the region's id, -1 where it is over none.
-fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
-	// The id, which the map fills through a pointer to it; the call goes
-	// below it.
+/// What the mouse is over: the region's id, none where it is over none.
+fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
 	let mut region = 0u32;
 	let mut detail = 0u32;
 	let found = region_map_at(&advisor(cx, id).regions, x, y, &mut region, &mut detail);
-	if found == -1 { -1 } else { region as i32 }
-}
-
-fn screen_owner(cx: &UiCx<'_>) -> i32 {
-	screen_player(cx)
+	(found != -1).then_some(region as i32)
 }
 
 fn may_mobilize(cx: &UiCx<'_>) -> bool {
-	Player::knows_tech_with_flags(cx.gs, screen_owner(cx), 0x20)
+	Player::knows_tech_with_flags(cx.gs, screen_player(cx), 0x20)
 }
 
 /// The citizen a city's list holds at `index`, or none.
@@ -159,13 +150,13 @@ fn citizen_at(cx: &UiCx<'_>, city: CityRef, index: i32) -> Option<CitizenRef> {
 	slots.get(index as u32 as usize).and_then(|slot| slot.item)
 }
 
-fn sound_if_on(cx: &mut UiCx<'_>, name: &[u8]) {
+fn sound_if_on(cx: &UiCx<'_>, name: &[u8]) {
 	if feedback_on(cx.es) != 0 {
 		feedback_play(name);
 	}
 }
 
-fn stop_if_on(cx: &mut UiCx<'_>) {
+fn stop_if_on(cx: &UiCx<'_>) {
 	if feedback_on(cx.es) != 0 {
 		feedback_stop(STR_MOUSESCROLL.get());
 	}
@@ -246,12 +237,9 @@ fn hover_refresh(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The tip's rectangle at a place, its citizen's or a column's.
 fn tip_rect(cx: &mut UiCx<'_>, id: WindowId, left: i32, top: i32) -> UiRect {
-	let rect = &mut advisor_mut(cx, id).tip_box;
-	rect.left = left;
-	rect.top = top;
-	rect.right = left + 0x14;
-	rect.bottom = top + 0xa;
-	*rect
+	let tip_box = rect(left, top, left + 0x14, top + 0xa);
+	advisor_mut(cx, id).tip_box = tip_box;
+	tip_box
 }
 
 /// `tip_box` made the window's (Window::invalidate translates it in place)
@@ -384,30 +372,20 @@ impl DomesticAdvisor {
 			advisor.cursor_set = 0;
 			advisor.hovered_column = 8;
 			advisor.hovered_order = -1;
-			for label in advisor.labels.iter_mut() {
+			for label in &mut advisor.labels {
 				label.data_mut()[0] = 0;
 			}
 			advisor.first_city = 0;
 			advisor.city_count = 0;
-			for k in 0..512 {
-				advisor.city_ids[k] = -1;
-			}
+			advisor.city_ids = [-1; 512];
 			advisor.row_font = font;
 		}
 		let mut y = 0x131;
 		for k in 0..ROWS {
 			{
 				let advisor = advisor_mut(cx, id);
-				let row = &mut advisor.row_boxes[k as usize];
-				row.left = 0x60;
-				row.top = y;
-				row.right = 0xf1;
-				row.bottom = y + 0x25;
-				let order = &mut advisor.order_boxes[k as usize];
-				order.left = 0x258;
-				order.top = y;
-				order.right = 0x366;
-				order.bottom = y + 0x25;
+				advisor.row_boxes[k as usize] = rect(0x60, y, 0xf1, y + 0x25);
+				advisor.order_boxes[k as usize] = rect(0x258, y, 0x366, y + 0x25);
 			}
 			let es = &mut *cx.es;
 			let regions = &mut cx.ui.windows.part_mut::<DomesticAdvisor>(id).regions;
@@ -417,26 +395,21 @@ impl DomesticAdvisor {
 		clear_tips(cx, id);
 		{
 			let advisor = advisor_mut(cx, id);
-			for k in 0..0xf {
-				advisor.ascending[k] = 1;
-				advisor.sorted_ascending[k] = 1;
-			}
+			advisor.ascending = [1; 15];
+			advisor.sorted_ascending = [1; 15];
 			advisor.sorted_ascending[0] = 0;
 			advisor.column = 9;
 			advisor.sorted_column = 9;
 			advisor.ascending[0] = 0;
 			advisor.ascending[9] = 0;
 			advisor.sorted_ascending[9] = 0;
-			place_box(&mut advisor.government_box, 0x28a, 0xb7, 0x31c, 0xd1);
-			place_box(&mut advisor.mobilize_box, 0x28a, 0xd1, 0x352, 0xe7);
-			advisor.panel_highlighted[0] = 0;
-			advisor.panel_highlighted[1] = 0;
+			advisor.government_box = rect(0x28a, 0xb7, 0x31c, 0xd1);
+			advisor.mobilize_box = rect(0x28a, 0xd1, 0x352, 0xe7);
+			advisor.panel_highlighted = [0; 2];
 			advisor.hovered_panel = 0;
 			advisor.plus_art = None;
 			advisor.minus_art = None;
-			for k in 0..3 {
-				advisor.button_art[k] = None;
-			}
+			advisor.button_art = [None; 3];
 			advisor.tip_row = -1;
 		}
 		clear_dragging(cx, id);
@@ -444,12 +417,14 @@ impl DomesticAdvisor {
 			let advisor = advisor_mut(cx, id);
 			advisor.tip_citizen = -1;
 			// The sliders' arrows' boxes and their tracks.
-			place_box(&mut advisor.arrow_boxes[0], 0x2df, 0x6f, 0x2eb, 0x7b);
-			place_box(&mut advisor.arrow_boxes[1], 0x233, 0x72, 0x23f, 0x78);
-			place_box(&mut advisor.arrow_boxes[2], 0x2df, 0x7e, 0x2eb, 0x8a);
-			place_box(&mut advisor.arrow_boxes[3], 0x233, 0x81, 0x23f, 0x87);
-			place_box(&mut advisor.science_track, 0x23b, 0x57, 0x2e9, 0x6e);
-			place_box(&mut advisor.luxury_track, 0x23b, 0x86, 0x2e9, 0x9d);
+			advisor.arrow_boxes = [
+				rect(0x2df, 0x6f, 0x2eb, 0x7b),
+				rect(0x233, 0x72, 0x23f, 0x78),
+				rect(0x2df, 0x7e, 0x2eb, 0x8a),
+				rect(0x233, 0x81, 0x23f, 0x87),
+			];
+			advisor.science_track = rect(0x23b, 0x57, 0x2e9, 0x6e);
+			advisor.luxury_track = rect(0x23b, 0x86, 0x2e9, 0x9d);
 		}
 		scroll_bar_defaults_small(cx);
 		let bar = advisor(cx, id).scroll_bar.id;
@@ -464,11 +439,11 @@ impl DomesticAdvisor {
 
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: the arrows (and
 	/// the keypad's 8 and 2) move the list's top a row; 1 for them, else 0.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
 		let top = i32::from(advisor(cx, id).first_city);
 		if key == 0x26 || key == 0x68 {
 			if top > 0 {
-				advisor_mut(cx, id).first_city = (top - 1) as u16 as i16;
+				advisor_mut(cx, id).first_city = (top - 1) as i16;
 				DomesticAdvisor::draw_government(cx, id);
 				refresh(cx, id);
 			}
@@ -476,7 +451,7 @@ impl DomesticAdvisor {
 		}
 		if key == 0x28 || key == 0x62 {
 			if top + (ROWS as i32) < i32::from(advisor(cx, id).city_count) {
-				advisor_mut(cx, id).first_city = (top + 1) as u16 as i16;
+				advisor_mut(cx, id).first_city = (top + 1) as i16;
 				DomesticAdvisor::draw_government(cx, id);
 				refresh(cx, id);
 			}
@@ -511,7 +486,7 @@ impl DomesticAdvisor {
 		clear_dragging(cx, id);
 		let government_box = advisor(cx, id).government_box;
 		if in_box(&government_box, x, y) {
-			let government = cx.gs.players[screen_owner(cx) as usize].government;
+			let government = cx.gs.players[screen_player(cx) as usize].government;
 			let name = scenario::government(cx.gs, government).name.view().to_vec();
 			press_button(cx, id, government_box, Some(name));
 			let main = cx.ui.main_screen.id;
@@ -519,7 +494,7 @@ impl DomesticAdvisor {
 		}
 		let mobilize_box = advisor(cx, id).mobilize_box;
 		if in_box(&mobilize_box, x, y) && may_mobilize(cx) {
-			let mobilized = cx.gs.players[screen_owner(cx) as usize].mobilized;
+			let mobilized = cx.gs.players[screen_player(cx) as usize].mobilized;
 			let text = match mobilized {
 				0 => Some(label(cx, id, 51)),
 				1 => Some(label(cx, id, 52)),
@@ -529,12 +504,8 @@ impl DomesticAdvisor {
 			let main = cx.ui.main_screen.id;
 			MainScreen::m_key(cx, main);
 		}
-		let region = region_id_at(cx, id, x, y);
-		if region != -1 {
-			let held = row_id(cx, id, region);
-			if held != -1
-				&& let Some(city) = city_at(cx, held)
-			{
+		if let Some(region) = region_id_at(cx, id, x, y) {
+			if let Some(city) = city_at(cx, row_id(cx, id, region)) {
 				dispatch::close(cx, id);
 				City::zoom_to(&mut cx.rules(), city, 0x70);
 			}
@@ -546,18 +517,10 @@ impl DomesticAdvisor {
 				let mut order = advisor(cx, id).order_boxes[row as usize];
 				let index = city_citizen_at(cx, city, x, y, &mut order);
 				advisor_mut(cx, id).order_boxes[row as usize] = order;
-				if index == -1 {
-					continue;
-				}
 				// city_citizen_at gives the index of a citizen the city's
 				// list holds; a call without one, where the original would pass
 				// null, is left out.
-				let citizen = if index >= 0 {
-					citizen_at(cx, city, index)
-				} else {
-					None
-				};
-				if let Some(citizen) = citizen {
+				if let Some(citizen) = citizen_at(cx, city, index) {
 					city_cycle_specialist_type(cx, city, x, y, citizen, Some(id));
 				}
 			}
@@ -567,7 +530,7 @@ impl DomesticAdvisor {
 		let has_city = advisor(cx, id).city_count > 0;
 		let science_track = advisor(cx, id).science_track;
 		if in_box(&science_track, x, y) {
-			let now = cx.gs.players[screen_owner(cx) as usize].science_rate;
+			let now = cx.gs.players[screen_player(cx) as usize].science_rate;
 			let rate = rate_at(x, 16);
 			if now != rate && has_city {
 				DomesticAdvisor::set_science(cx, id, rate - now);
@@ -576,7 +539,7 @@ impl DomesticAdvisor {
 		}
 		let luxury_track = advisor(cx, id).luxury_track;
 		if in_box(&luxury_track, x, y) {
-			let now = cx.gs.players[screen_owner(cx) as usize].luxury_rate;
+			let now = cx.gs.players[screen_player(cx) as usize].luxury_rate;
 			let rate = rate_at(x, 16);
 			if now != rate && has_city {
 				DomesticAdvisor::set_luxury(cx, id, rate - now);
@@ -590,9 +553,8 @@ impl DomesticAdvisor {
 	/// `void right_up(uint32_t, uint32_t)`: a citizen's menu, a city's
 	/// production menu, or a row's city chosen on the cultural advisor's
 	/// screen; then the Civilopedia's help of the place.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let x = a0 as i32;
-		let y = a1 as i32;
+	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		let (x, y) = (x as i32, y as i32);
 		for row in 0..ROWS as i32 {
 			let Some(city) = city_at(cx, row_id(cx, id, row)) else {
 				break;
@@ -604,12 +566,7 @@ impl DomesticAdvisor {
 				// city_citizen_at gives the index of a citizen the city's
 				// list holds; a call without one, where the original would pass
 				// null, is left out.
-				let citizen = if index >= 0 {
-					citizen_at(cx, city, index)
-				} else {
-					None
-				};
-				if let Some(citizen) = citizen {
+				if let Some(citizen) = citizen_at(cx, city, index) {
 					city_citizen_menu(cx, city, x, y, citizen, false);
 				}
 				break;
@@ -624,17 +581,13 @@ impl DomesticAdvisor {
 				}
 				continue;
 			}
-			let region = region_id_at(cx, id, x, y);
-			if region == -1 {
-				continue;
-			}
-			let held = row_id(cx, id, region);
-			if held == -1 {
-				continue;
-			}
-			let Some(chosen) = city_at(cx, held) else {
+			let Some(region) = region_id_at(cx, id, x, y) else {
 				continue;
 			};
+			let Some(chosen) = city_at(cx, row_id(cx, id, region)) else {
+				continue;
+			};
+
 			// To the cultural advisor, on that city.
 			let culture = cx.ui.culture_advisor.id;
 			CultureAdvisor::select_city(cx, culture, chosen);
@@ -656,9 +609,8 @@ impl DomesticAdvisor {
 	}
 
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let x = a0 as i32;
-		let y = a1 as i32;
+	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		let (x, y) = (x as i32, y as i32);
 		Advisor::word_box_move(cx, id, x, y);
 		let mut hovered = DomesticAdvisor::column_tip(cx, id, x, y);
 		let (government_box, mobilize_box) = {
@@ -711,8 +663,7 @@ impl DomesticAdvisor {
 				sound_if_on(cx, STR_MOUSEOVERLEFT.get());
 			}
 			let advisor = advisor_mut(cx, id);
-			advisor.panel_highlighted[0] = u8::from(first);
-			advisor.panel_highlighted[1] = u8::from(second);
+			advisor.panel_highlighted = [u8::from(first), u8::from(second)];
 			refresh(cx, id);
 		};
 		if in_box(&government_box, x, y) {
@@ -726,27 +677,25 @@ impl DomesticAdvisor {
 			advisor_mut(cx, id).hovered_panel = 0;
 		}
 		// The citizen under the mouse, and its tip.
-		let mut row = 0;
-		while !over && row < ROWS as i32 {
-			let this_row = row;
-			row += 1;
-			let mut order = advisor(cx, id).order_boxes[this_row as usize];
-			if advisor(cx, id).tip_row != this_row
-				&& (x < order.left || x > order.right || y > order.bottom || y < order.top)
-			{
+		for row in 0..ROWS as i32 {
+			if over {
+				break;
+			}
+			let mut order = advisor(cx, id).order_boxes[row as usize];
+			if advisor(cx, id).tip_row != row && !in_box(&order, x, y) {
 				continue;
 			}
-			let Some(city) = city_at(cx, row_id(cx, id, this_row)) else {
+			let Some(city) = city_at(cx, row_id(cx, id, row)) else {
 				continue;
 			};
 			let index = city_citizen_at(cx, city, x, y, &mut order);
-			advisor_mut(cx, id).order_boxes[this_row as usize] = order;
+			advisor_mut(cx, id).order_boxes[row as usize] = order;
 			if index < 0 {
 				continue;
 			}
 			let before = advisor(cx, id).tip_citizen;
 			over = true;
-			advisor_mut(cx, id).tip_row = this_row;
+			advisor_mut(cx, id).tip_row = row;
 			if index == before {
 				continue;
 			}
@@ -770,9 +719,9 @@ impl DomesticAdvisor {
 			}
 		}
 		// A slider dragged.
-		let owner = screen_owner(cx);
+		let owner = screen_player(cx);
 		for science in [true, false] {
-			let k = if science { 0 } else { 1 };
+			let k = usize::from(!science);
 			if advisor(cx, id).dragging[k] == 0 {
 				continue;
 			}
@@ -809,8 +758,7 @@ impl DomesticAdvisor {
 			clear_tips(cx, id);
 		}
 		// The row under the mouse: the advisor speaks again for a new one.
-		let region = region_id_at(cx, id, x, y);
-		if region != -1 {
+		if let Some(region) = region_id_at(cx, id, x, y) {
 			let row = i32::from(advisor(cx, id).first_city) + region;
 			if row < i32::from(advisor(cx, id).city_count) {
 				advisor_mut(cx, id).hovered_row = row;
@@ -835,24 +783,21 @@ impl DomesticAdvisor {
 		}
 		// The sound of the production's column.
 		if feedback_on(cx.es) != 0 {
-			let mut found = ROWS;
-			if x > 0x32a && x < 0x39d {
-				for row in 0..ROWS {
-					if city_at(cx, row_id(cx, id, row as i32)).is_none() {
-						continue;
-					}
+			let found = if x > 0x32a && x < 0x39d {
+				(0..ROWS as i32).find(|&row| {
 					let top = advisor(cx, id).order_boxes[row as usize].top;
-					if top < y && top + 0x23 > y {
-						found = row;
-						break;
-					}
+					city_at(cx, row_id(cx, id, row)).is_some() && top < y && top + 0x23 > y
+				})
+			} else {
+				None
+			};
+			match found {
+				None => advisor_mut(cx, id).hovered_order = -1,
+				Some(row) if advisor(cx, id).hovered_order != row => {
+					sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
+					advisor_mut(cx, id).hovered_order = row;
 				}
-			}
-			if found == ROWS {
-				advisor_mut(cx, id).hovered_order = -1;
-			} else if advisor(cx, id).hovered_order != found as i32 {
-				sound_if_on(cx, STR_MOUSEOVERRIGHT.get());
-				advisor_mut(cx, id).hovered_order = found as i32;
+				Some(_) => {}
 			}
 		}
 		let form = advisors(cx);
@@ -939,7 +884,7 @@ impl DomesticAdvisor {
 
 	/// Its scroll bar moved: the list's top.
 	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, which: i32, position: i32) {
-		advisor_mut(cx, id).first_city = position as u16 as i16;
+		advisor_mut(cx, id).first_city = position as i16;
 		refresh(cx, id);
 	}
 
@@ -1031,11 +976,11 @@ impl DomesticAdvisor {
 	/// minus's and buttons' pictures released. Always 1.
 	pub fn may_close(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 		if advisor(cx, id).keeps_art == 0 {
+			let plus = advisor_mut(cx, id).plus_art.take();
+			release_array(cx, plus);
+			let minus = advisor_mut(cx, id).minus_art.take();
+			release_array(cx, minus);
 			for k in 0..3 {
-				let plus = advisor_mut(cx, id).plus_art.take();
-				release_array(cx, plus);
-				let minus = advisor_mut(cx, id).minus_art.take();
-				release_array(cx, minus);
 				let button = advisor_mut(cx, id).button_art[k].take();
 				release_array(cx, button.map(|sprite| vec![sprite]));
 			}
@@ -1051,12 +996,12 @@ impl DomesticAdvisor {
 		if delta > 0 {
 			if position > 0 {
 				let advisor = advisor_mut(cx, id);
-				advisor.first_city = (advisor.first_city as u16).wrapping_sub(1) as i16;
+				advisor.first_city = advisor.first_city.wrapping_sub(1);
 				refresh(cx, id);
 			}
 		} else if delta < 0 && position < i32::from(advisor(cx, id).city_count) - ROWS as i32 {
 			let advisor = advisor_mut(cx, id);
-			advisor.first_city = (advisor.first_city as u16).wrapping_add(1) as i16;
+			advisor.first_city = advisor.first_city.wrapping_add(1);
 			refresh(cx, id);
 		}
 	}
@@ -1094,7 +1039,7 @@ impl DomesticAdvisor {
 	/// overwrites at once as for any surplus (0x005212c2 to 0x005212e6).
 	/// Whether the list has a city.
 	pub fn city_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		if advisor(cx, id).city_count as u16 == 0 {
+		if advisor(cx, id).city_count == 0 {
 			return false;
 		}
 		// A row outside the list holds no city, and so has no word, where
@@ -1128,10 +1073,11 @@ impl DomesticAdvisor {
 		// The city's size level: 0 or 1 within the second's most, else 2.
 		let size = cx.gs.cities[city].population.size;
 		let most = cx.gs.scenario.rules.city_level_max_size;
-		let mut level = 2;
-		if size <= most[1] {
-			level = if size > most[0] { 1 } else { 0 };
-		}
+		let level = if size > most[1] {
+			2
+		} else {
+			i32::from(size > most[0])
+		};
 		let food = cx.gs.cities[city].food;
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let factor = Player::food_cost_factor(cx.gs, owner, false);
@@ -1161,7 +1107,7 @@ impl DomesticAdvisor {
 	/// 2), as many (0x3678, and advice_value 0 for these and the first).
 	/// Whether the list had a city.
 	pub fn happiness_advice(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let count = advisor(cx, id).city_count as u16 as i16;
+		let count = advisor(cx, id).city_count;
 		if count == 0 {
 			return false;
 		}
@@ -1176,22 +1122,19 @@ impl DomesticAdvisor {
 		};
 		let name = cx.gs.cities[city].name.view().to_vec();
 		param_text(cx, 1, &name);
-		let mood = |cx: &UiCx<'_>, m: i32| City::citizens_in_mood(cx.gs, city, m);
+		let content = City::citizens_in_mood(cx.gs, city, 0);
+		let unhappy = City::citizens_in_mood(cx.gs, city, 2);
 		let form = advisors(cx);
-		let line;
-		let unhappy = mood(cx, 2);
-		if mood(cx, 0) > unhappy {
-			line = 46;
-		} else {
-			let unhappy_again = mood(cx, 2);
-			if mood(cx, 0) < unhappy_again {
+		let line = match content.cmp(&unhappy) {
+			std::cmp::Ordering::Greater => 46,
+			std::cmp::Ordering::Equal => 48,
+			std::cmp::Ordering::Less => {
 				let l47 = label(cx, id, 47);
 				param_text(cx, 2, &l47);
 				cx.ui.windows.part_mut::<AdvisorsForm>(form).mood = 2;
 				return true;
 			}
-			line = 48;
-		}
+		};
 		let text = label(cx, id, line);
 		param_text(cx, 2, &text);
 		cx.ui.windows.part_mut::<AdvisorsForm>(form).mood = 0;
@@ -1248,34 +1191,24 @@ impl DomesticAdvisor {
 	/// their percentages, and their icons.
 	pub fn draw_sliders(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		let owner = screen_owner(cx);
+		let owner = screen_player(cx);
 		let science_icon = domestic_icon(cx, 0);
 		let luxury_icon = domestic_icon(cx, 11);
-		let place = |cx: &mut UiCx<'_>,
-		             science: bool,
-		             rate: i32,
-		             icon: SpriteRef,
-		             top: i32,
-		             bottom: i32| {
+		// The icon's box at its rate on the track.
+		let place = |cx: &UiCx<'_>, rate: i32, icon: SpriteRef, top: i32, bottom: i32| {
 			let x = rate * 16 + 0x23b;
-			let (width, height) = {
-				let sprite = &cx.es.sprites[icon];
-				(sprite.width, sprite.height)
-			};
-			let advisor = advisor_mut(cx, id);
-			let rect = if science {
-				&mut advisor.science_box
-			} else {
-				&mut advisor.luxury_box
-			};
-			place_box(rect, x, top, x + width, height + bottom);
+			let sprite = &cx.es.sprites[icon];
+			rect(x, top, x + sprite.width, sprite.height + bottom)
 		};
 		let (science_rate, luxury_rate) = {
 			let p = &cx.gs.players[owner as usize];
 			(p.science_rate, p.luxury_rate)
 		};
-		place(cx, true, science_rate, science_icon, 0x57, 0x57);
-		place(cx, false, luxury_rate, luxury_icon, 0x83, 0x86);
+		let science_box = place(cx, science_rate, science_icon, 0x57, 0x57);
+		let luxury_box = place(cx, luxury_rate, luxury_icon, 0x83, 0x86);
+		let advisor = advisor_mut(cx, id);
+		advisor.science_box = science_box;
+		advisor.luxury_box = luxury_box;
 		temp_clear(cx);
 		let f = font(cx, 0xa);
 		let percent = |cx: &mut UiCx<'_>, rate: i32, y: u32| {
@@ -1300,16 +1233,12 @@ impl DomesticAdvisor {
 		let luxury_rate = cx.gs.players[owner as usize].luxury_rate;
 		percent(cx, luxury_rate, 0x8c);
 		temp_clear(cx);
-		let (science_box, luxury_box) = {
-			let a = advisor(cx, id);
-			(a.science_box, a.luxury_box)
-		};
 		draw_sprite(
 			cx,
 			science_icon,
 			surface,
 			science_box.left,
-			(science_box.top as u32).wrapping_sub(6) as i32,
+			science_box.top - 6,
 		);
 		draw_sprite(cx, luxury_icon, surface, luxury_box.left, luxury_box.top);
 	}
@@ -1319,12 +1248,9 @@ impl DomesticAdvisor {
 	/// luxuries, its citizens, and what it builds and in how many turns.
 	pub fn draw_cities(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		// The line's text (a local of the original's that draws get
-		// pointers to) and what the city builds, which the turns' function
-		// gets a pointer to, where the original's frame has them; those
-		// calls go below them.
+		// The line's text, a local of the original's that draws get pointers
+		// to, kept from row to row.
 		let mut line = FixedString::<0x104>::new();
-		let mut order = CityOrder::default();
 		let row_font = advisor(cx, id).row_font;
 		// Each line cut to the buffer, which long labels.txt texts run the
 		// original's on past.
@@ -1495,18 +1421,18 @@ impl DomesticAdvisor {
 			x += 0x32;
 			style_black(cx, surface);
 			line_at(cx, &mut line, &divider, f, x, y);
-			let content = City::citizens_in_mood(cx.gs, city, 0) as u32 as i32;
+			let content = City::citizens_in_mood(cx.gs, city, 0);
 			style(cx, surface, 0x80002239);
 			line_right(cx, &mut line, &number(content), x, y);
-			let happy = City::citizens_in_mood(cx.gs, city, 1) as u32 as i32;
+			let happy = City::citizens_in_mood(cx.gs, city, 1);
 			line_at(cx, &mut line, &number(happy), row_font, x + 4, y);
 			x += 0x2a;
 			style(cx, surface, 0x80004891);
-			let science = City::net_commerce(cx.gs, city, 1, true) as u32 as i32;
+			let science = City::net_commerce(cx.gs, city, 1, true);
 			line_centered(cx, &mut line, &number(science), x, y);
 			x += 0x2c;
 			style(cx, surface, 0x800041e0);
-			let luxury = City::net_commerce(cx.gs, city, 2, false) as u32 as i32;
+			let luxury = City::net_commerce(cx.gs, city, 2, false);
 			line_centered(cx, &mut line, &number(luxury), x, y);
 			let mut order_box = advisor(cx, id).order_boxes[row as usize];
 			city_draw_citizens(cx, city, Some(surface), &mut order_box, 1);
@@ -1536,10 +1462,12 @@ impl DomesticAdvisor {
 			fit_temp_cutting(cx, surface, room);
 			let top = y - 4;
 			draw_temp_at(cx, surface, build_font, x, top);
-			order.id = which;
-			order.r#type = kind;
+			let mut order = CityOrder {
+				id: which,
+				r#type: kind,
+			};
 			let turns = |cx: &mut UiCx<'_>, order: &mut CityOrder| {
-				City::order_turns(cx.gs, city, order, true) as u32 as i32
+				City::order_turns(cx.gs, city, order, true)
 			};
 			temp_clear(cx);
 			let mut text = label(cx, id, 21);
@@ -1573,7 +1501,7 @@ impl DomesticAdvisor {
 	/// researches.
 	pub fn draw_income(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		let player = screen_owner(cx);
+		let player = screen_player(cx);
 		let gold_line =
 			|cx: &mut UiCx<'_>, text: u32, f: Option<DrawingFontRef>, y: i32, value: i32| {
 				let line = label(cx, id, text);
@@ -1645,11 +1573,11 @@ impl DomesticAdvisor {
 		let corruption = Player::cities_corruption(cx.gs, player);
 		cost_line(cx, f, y, corruption, 6);
 		y += height(cx, f) * 2 - 2;
-		let government = cx.gs.players[screen_owner(cx) as usize].government;
+		let government = cx.gs.players[screen_player(cx) as usize].government;
 		let improvements = Player::improvements_maintenance(cx.gs, player, government);
 		cost_line(cx, f, y, improvements, 7);
 		y += height(cx, f) * 2 - 2;
-		let government = cx.gs.players[screen_owner(cx) as usize].government;
+		let government = cx.gs.players[screen_player(cx) as usize].government;
 		let units = Player::units_maintenance(cx.gs, player, government);
 		cost_line(cx, f, y, units, 8);
 		let last_step = height(cx, f) * 2 - 2;
@@ -1670,17 +1598,20 @@ impl DomesticAdvisor {
 		let big = font(cx, 0xe);
 		temp_clear(cx);
 		let income = Player::compute_income(cx.gs, player);
-		let word;
-		if income < 0 {
-			style(cx, surface, 0x80007464);
-			word = 13;
-		} else if income == 0 {
-			style_black(cx, surface);
-			word = 12;
-		} else {
-			style(cx, surface, 0x80000de5);
-			word = 11;
-		}
+		let word = match income.cmp(&0) {
+			std::cmp::Ordering::Less => {
+				style(cx, surface, 0x80007464);
+				13
+			}
+			std::cmp::Ordering::Equal => {
+				style_black(cx, surface);
+				12
+			}
+			std::cmp::Ordering::Greater => {
+				style(cx, surface, 0x80000de5);
+				11
+			}
+		};
 		let word_text = label(cx, id, word);
 		cx.es.temp_str.append(&word_text);
 		draw_temp_at(cx, surface, big, 0x187, 0xc6);
@@ -1705,8 +1636,8 @@ impl DomesticAdvisor {
 		temp_append_at(cx, &treasury_label);
 		temp_append(cx, b" ");
 		let treasury = {
-			let p = &cx.gs.players[screen_owner(cx) as usize];
-			(p.gold_rest as u32).wrapping_add(p.gold_key as u32) as i32
+			let p = &cx.gs.players[screen_player(cx) as usize];
+			p.gold_rest.wrapping_add(p.gold_key)
 		};
 		temp_append_int(cx, treasury);
 		temp_append(cx, b" ");
@@ -1717,7 +1648,8 @@ impl DomesticAdvisor {
 		style(cx, surface, 0x80004891);
 		temp_clear(cx);
 		let science = font(cx, 0xc);
-		let research = cx.gs.players[screen_owner(cx) as usize].research;
+		let research = cx.gs.players[screen_player(cx) as usize].research;
+
 		if research == -1 {
 			return;
 		}
@@ -1744,24 +1676,21 @@ impl DomesticAdvisor {
 		if count < 2 {
 			return;
 		}
-		{
+		let (column, up) = {
 			let advisor = advisor_mut(cx, id);
-			let sorted = advisor.column;
-			advisor.sorted_column = sorted;
-			advisor.sorted_ascending[sorted as usize] = advisor.ascending[sorted as usize];
-		}
+			let column = advisor.column;
+			advisor.sorted_column = column;
+			advisor.sorted_ascending[column as usize] = advisor.ascending[column as usize];
+			(column, advisor.ascending[column as usize] == 1)
+		};
+		let passes = |v: i32, bound: i32| if up { v >= bound } else { v <= bound };
 		let mut order = [0i16; 0x200];
 		// Selection by the column; `chosen` stays the last where no city's
-		// value reaches the bound, and starts at 0 rather than an unset
-		// local where none does at all.
+		// value reaches the bound, and starts at 0 where none does at all.
 		let mut chosen = 0i32;
 		for out in 0..count {
-			let ascending = |cx: &UiCx<'_>| {
-				let a = advisor(cx, id);
-				a.ascending[a.column as usize] == 1
-			};
-			let mut bound = if ascending(cx) { -9999 } else { 9999 };
-			let mut best = -1i32;
+			let mut bound = if up { -9999 } else { 9999 };
+			let mut best = None;
 			let mut order_kind = 0i32;
 			let mut order_id = 0i32;
 			for k in 0..count {
@@ -1772,114 +1701,93 @@ impl DomesticAdvisor {
 				let Some(candidate) = city_at(cx, held) else {
 					continue;
 				};
-				let column = advisor(cx, id).column;
-				let up = ascending(cx);
-				let passes = |v: i32, bound: i32| if up { v >= bound } else { v <= bound };
-				let candidate_id = cx.gs.cities[candidate].id;
-				let take = |best: &mut i32, chosen: &mut i32| {
-					*best = candidate_id;
-					*chosen = k;
+				let c = &cx.gs.cities[candidate];
+				let candidate_id = c.id;
+				let field = match column {
+					1 => Some(c.yields[3]),
+					2 => Some(c.yields[4]),
+					3 => Some(c.yields[5]),
+					4 => Some(c.upkeep),
+					8 => Some(c.population.size),
+					0xb => Some(c.yields[0]),
+					0xc => Some(c.yields[1]),
+					0xd => Some(c.yields[2]),
+					_ => None,
 				};
-				let yields = cx.gs.cities[candidate].yields;
-				let by_field = |v: i32, best: &mut i32, chosen: &mut i32, bound: &mut i32| {
-					if passes(v, *bound) {
-						take(best, chosen);
-						*bound = v;
+				let take = if let Some(v) = field {
+					let take = passes(v, bound);
+					if take {
+						bound = v;
 					}
-				};
-				match column {
-					0 => {
-						if best == -1 {
-							best = candidate_id;
-							chosen = k;
-						} else {
-							let other = city_at(cx, best).expect("the best city is listed");
-							let (a, b) = (
-								&cx.gs.cities[candidate].founded,
-								&cx.gs.cities[other].founded,
-							);
-							let later = if up {
-								date_before(a, b)
-							} else {
-								culture_date_after(a, b)
+					take
+				} else {
+					match column {
+						// By founding date, or by name.
+						0 | 9 => match best {
+							None => true,
+							Some(best) => {
+								let other = city_at(cx, best).expect("the best city is listed");
+								let (a, b) = (&cx.gs.cities[candidate], &cx.gs.cities[other]);
+								if column == 0 {
+									let later = if up {
+										date_before(&a.founded, &b.founded)
+									} else {
+										culture_date_after(&a.founded, &b.founded)
+									};
+									!later
+								} else {
+									let compared = civ3_base::crt::strings::compare_ignoring_case(
+										a.name.view(),
+										b.name.view(),
+									);
+									if up { compared >= 0 } else { compared <= 0 }
+								}
+							}
+						},
+						// A call's value that passes is asked for again, and that
+						// one kept.
+						5 | 6 | 7 | 0xe => {
+							let evaluate = |cx: &mut UiCx<'_>| match column {
+								5 => City::citizens_in_mood(cx.gs, candidate, 0),
+								6 => City::net_commerce(cx.gs, candidate, 1, true),
+								7 => City::net_commerce(cx.gs, candidate, 2, false),
+								_ => City::citizens_in_mood(cx.gs, candidate, 1),
 							};
-							if !later {
-								best = candidate_id;
-								chosen = k;
+							let take = passes(evaluate(cx), bound);
+							if take {
+								bound = evaluate(cx);
 							}
+							take
 						}
-					}
-					1 => by_field(yields[3], &mut best, &mut chosen, &mut bound),
-					2 => by_field(yields[4], &mut best, &mut chosen, &mut bound),
-					3 => by_field(yields[5], &mut best, &mut chosen, &mut bound),
-					4 => {
-						let upkeep = cx.gs.cities[candidate].upkeep;
-						by_field(upkeep, &mut best, &mut chosen, &mut bound)
-					}
-					// A call's value that passes is asked for again, and that
-					// one kept.
-					5 | 6 | 7 | 0xe => {
-						let evaluate = |cx: &mut UiCx<'_>| match column {
-							5 => City::citizens_in_mood(cx.gs, candidate, 0),
-							6 => City::net_commerce(cx.gs, candidate, 1, true),
-							7 => City::net_commerce(cx.gs, candidate, 2, false),
-							_ => City::citizens_in_mood(cx.gs, candidate, 1),
-						};
-						if passes(evaluate(cx), bound) {
-							best = candidate_id;
-							chosen = k;
-							bound = evaluate(cx);
-						}
-					}
-					8 => {
-						let size = cx.gs.cities[candidate].population.size;
-						by_field(size, &mut best, &mut chosen, &mut bound)
-					}
-					9 => {
-						if best == -1 {
-							best = candidate_id;
-							chosen = k;
-						} else {
-							let other = city_at(cx, best).expect("the best city is listed");
-							let compared = civ3_base::crt::strings::compare_ignoring_case(
-								cx.gs.cities[candidate].name.view(),
-								cx.gs.cities[other].name.view(),
-							);
-							if if up { compared >= 0 } else { compared <= 0 } {
-								best = candidate_id;
-								chosen = k;
-							}
-						}
-					}
-					0xa => {
 						// By what it builds: kind, then which of it.
-						let production = cx.gs.cities[candidate].order;
-						let (kind, which) = (production.r#type, production.id);
-						let better = if up {
-							kind > order_kind || (kind == order_kind && which >= order_id)
-						} else {
-							kind < order_kind || (kind == order_kind && which <= order_id)
-						};
-						if order_kind == 0 || better {
-							best = candidate_id;
-							chosen = k;
-							order_id = which;
-							order_kind = kind;
+						0xa => {
+							let production = cx.gs.cities[candidate].order;
+							let (kind, which) = (production.r#type, production.id);
+							let better = if up {
+								kind > order_kind || (kind == order_kind && which >= order_id)
+							} else {
+								kind < order_kind || (kind == order_kind && which <= order_id)
+							};
+							let take = order_kind == 0 || better;
+							if take {
+								order_id = which;
+								order_kind = kind;
+							}
+							take
 						}
+						_ => false,
 					}
-					0xb => by_field(yields[0], &mut best, &mut chosen, &mut bound),
-					0xc => by_field(yields[1], &mut best, &mut chosen, &mut bound),
-					0xd => by_field(yields[2], &mut best, &mut chosen, &mut bound),
-					_ => {}
+				};
+				if take {
+					best = Some(candidate_id);
+					chosen = k;
 				}
 			}
 			advisor_mut(cx, id).city_ids[chosen as usize] = -1;
-			order[out as usize] = best as i16;
+			order[out as usize] = best.unwrap_or(-1) as i16;
 		}
-		let advisor = advisor_mut(cx, id);
-		for k in 0..count {
-			advisor.city_ids[k as usize] = order[k as usize];
-		}
+		let count = count as usize;
+		advisor_mut(cx, id).city_ids[..count].copy_from_slice(&order[..count]);
 	}
 
 	/// The list made anew of the screen player's cities, by their order in
@@ -1888,26 +1796,22 @@ impl DomesticAdvisor {
 		{
 			let advisor = advisor_mut(cx, id);
 			advisor.city_count = 0;
-			for k in 0..512 {
-				advisor.city_ids[k] = -1;
-			}
+			advisor.city_ids = [-1; 512];
 		}
 		let screen = screen_player(cx);
-		let mut k = 0;
-		while k <= cx.gs.city_list.last {
+		for k in 0..=cx.gs.city_list.last {
 			if let Some(city) = cx.gs.city_list.object(k)
 				&& i32::from(cx.gs.cities[city].owner) == screen
 			{
 				let advisor = advisor_mut(cx, id);
-				let n = i32::from(advisor.city_count);
+				let n = advisor.city_count;
 				// A player of more than the list's 512 cities, which the
 				// game's limit keeps them under, would write past it.
-				if let Some(slot) = advisor.city_ids.get_mut(n as u32 as usize) {
+				if let Some(slot) = advisor.city_ids.get_mut(n as u16 as usize) {
 					*slot = k as i16;
 				}
-				advisor.city_count = (n + 1) as u16 as i16;
+				advisor.city_count = n.wrapping_add(1);
 			}
-			k += 1;
 		}
 		// The list's top kept within it; with fewer than its rows' cities
 		// the top goes below 0, as the original has it.
@@ -1920,7 +1824,7 @@ impl DomesticAdvisor {
 			advisor.first_city = 0;
 		}
 		if n < i32::from(advisor.first_city) + ROWS as i32 {
-			advisor.first_city = (n - ROWS as i32) as u16 as i16;
+			advisor.first_city = (n - ROWS as i32) as i16;
 		}
 	}
 
@@ -1972,10 +1876,7 @@ impl DomesticAdvisor {
 		let close = advisor(cx, id).close_button.id;
 		Button::create_button(cx, close, None, 4, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let sprites = cx.ui.advisor_close_sprites;
-		let images = &mut cx.ui.windows.part_mut::<Button>(close).images;
-		for (i, image) in images.iter_mut().enumerate() {
-			*image = Some(sprites[i]);
-		}
+		cx.ui.windows.part_mut::<Button>(close).images = sprites.map(Some);
 		temp_clear(cx);
 		let exit = civ3_game::state::labels::get(cx.gs, cx.es, EXIT_WORD)
 			.unwrap_or_default()
@@ -2003,11 +1904,7 @@ impl DomesticAdvisor {
 		let button = |cx: &mut UiCx<'_>, r#box: UiRect, panel: usize| {
 			let art = {
 				let a = advisor(cx, id);
-				a.button_art[if a.panel_highlighted[panel] != 0 {
-					1
-				} else {
-					0
-				}]
+				a.button_art[usize::from(a.panel_highlighted[panel] != 0)]
 			};
 			// The screen reads its pictures as it is shown, before it is
 			// drawn; a button without one is left out, where the original would
@@ -2028,7 +1925,7 @@ impl DomesticAdvisor {
 		let line = label(cx, id, 49);
 		label_at(cx, &line, government_box);
 		button(cx, government_box, 0);
-		let me = screen_owner(cx);
+		let me = screen_player(cx);
 		let government = cx.gs.players[me as usize].government;
 		let name = scenario::government(cx.gs, government).name.view().to_vec();
 		temp_append_at(cx, &name);
@@ -2040,12 +1937,12 @@ impl DomesticAdvisor {
 			let line = label(cx, id, 50);
 			label_at(cx, &line, mobilize_box);
 			button(cx, mobilize_box, 1);
-			let mobilized = cx.gs.players[me as usize].mobilized;
-			if mobilized == 0 {
-				let state = label(cx, id, 51);
-				temp_append_at(cx, &state);
-			} else if mobilized == 1 {
-				let state = label(cx, id, 52);
+			let state = match cx.gs.players[me as usize].mobilized {
+				0 => Some(label(cx, id, 51)),
+				1 => Some(label(cx, id, 52)),
+				_ => None,
+			};
+			if let Some(state) = state {
 				temp_append_at(cx, &state);
 			}
 			text(cx, mobilize_box);
@@ -2085,17 +1982,13 @@ fn param_text(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
 /// The city a word of the domestic advisor's is on: the row under the
 /// mouse, else one that rand picks; its city by id, or none.
 fn advice_city(cx: &mut UiCx<'_>, id: WindowId) -> Option<CityRef> {
-	let count = advisor(cx, id).city_count as u16;
-	let mut row = advisor(cx, id).hovered_row as u32;
-	if row == 0xffffffff {
-		row = if count != 0 {
-			(cx.es.rand.rand() as i32 % i32::from(count)) as u32
-		} else {
-			0
-		};
-		row &= 0xffff;
-	}
-	let held = listed(cx, id, row as i32).map_or(-1, i32::from);
+	let count = i32::from(advisor(cx, id).city_count);
+	let row = match advisor(cx, id).hovered_row {
+		-1 if count != 0 => cx.es.rand.rand() as i32 % count,
+		-1 => 0,
+		row => row,
+	};
+	let held = listed(cx, id, row).map_or(-1, i32::from);
 	cx.gs.city_list.object(held)
 }
 
@@ -2121,29 +2014,21 @@ fn set_rate(cx: &mut UiCx<'_>, id: WindowId, delta: i32, science: bool) {
 /// The player's science or luxury rate moved by `delta` tenths, within its
 /// government's cap and the ten: down, into the taxes; up, the other two
 /// lowered to fit. In a network game the change is sent instead.
-fn move_rate(cx: &mut UiCx<'_>, delta: i32, science: bool) {
-	let mut delta = delta;
-	let me = |cx: &UiCx<'_>| screen_player(cx);
-	let economy = |cx: &mut UiCx<'_>| {
-		let p = me(cx);
-		Player::recompute_economy(cx.gs, p);
-	};
-	let now = *rate_mut(cx.gs, me(cx), science);
-	let government = cx.gs.players[me(cx) as usize].government;
+fn move_rate(cx: &mut UiCx<'_>, mut delta: i32, science: bool) {
+	let me = screen_player(cx);
+	let economy = |cx: &mut UiCx<'_>| Player::recompute_economy(cx.gs, me);
+	let now = *rate_mut(cx.gs, me, science);
+	let government = cx.gs.players[me as usize].government;
 	let cap = scenario::government(cx.gs, government).rate_cap;
 	let network = is_multiplayer(cx.gs);
 	if delta < 1 {
-		let down = if -delta != now && now <= -delta {
-			now
-		} else {
-			-delta
-		};
+		let down = now.min(-delta);
 		if network {
 			crate::net::senders::send_rate_change(cx, -down, u8::from(science));
 		} else {
-			*rate_mut(cx.gs, me(cx), science) -= down;
+			*rate_mut(cx.gs, me, science) -= down;
 			economy(cx);
-			cx.gs.players[me(cx) as usize].tax_rate += down;
+			cx.gs.players[me as usize].tax_rate += down;
 			economy(cx);
 		}
 	} else {
@@ -2153,24 +2038,23 @@ fn move_rate(cx: &mut UiCx<'_>, delta: i32, science: bool) {
 		if network {
 			crate::net::senders::send_rate_change(cx, delta, u8::from(science));
 		} else {
-			*rate_mut(cx.gs, me(cx), science) += delta;
+			*rate_mut(cx.gs, me, science) += delta;
 			economy(cx);
 			let (other, rate) = (
-				*rate_mut(cx.gs, me(cx), !science),
-				*rate_mut(cx.gs, me(cx), science),
+				*rate_mut(cx.gs, me, !science),
+				*rate_mut(cx.gs, me, science),
 			);
 			if other + rate > 10 {
-				*rate_mut(cx.gs, me(cx), !science) = 10 - rate;
+				*rate_mut(cx.gs, me, !science) = 10 - rate;
 				economy(cx);
 			}
-			let p = me(cx);
 			let (tax, other, rate) = (
-				cx.gs.players[p as usize].tax_rate,
-				*rate_mut(cx.gs, p, !science),
-				*rate_mut(cx.gs, p, science),
+				cx.gs.players[me as usize].tax_rate,
+				*rate_mut(cx.gs, me, !science),
+				*rate_mut(cx.gs, me, science),
 			);
 			if tax + other + rate > 10 {
-				cx.gs.players[p as usize].tax_rate = 10 - other - rate;
+				cx.gs.players[me as usize].tax_rate = 10 - other - rate;
 				economy(cx);
 			}
 		}
@@ -2247,15 +2131,16 @@ fn rate_mut(gs: &mut GameState, player: i32, science: bool) -> &mut i32 {
 /// improvement's; none for another order.
 pub fn city_draw_order_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i32, y: i32) {
 	let order = cx.gs.cities[city].order;
-	let (kind, which) = (order.r#type, order.id);
-	let sprite = if kind == 2 {
-		let icon = scenario::unit_type(cx.gs, which).icon;
-		unit_icon(cx, icon)
-	} else if kind == 1 {
-		let form = cx.ui.city_form.id;
-		Some(CityForm::building_icon(cx, form, which, false))
-	} else {
-		return;
+	let sprite = match order.r#type {
+		2 => {
+			let icon = scenario::unit_type(cx.gs, order.id).icon;
+			unit_icon(cx, icon)
+		}
+		1 => {
+			let form = cx.ui.city_form.id;
+			Some(CityForm::building_icon(cx, form, order.id, false))
+		}
+		_ => return,
 	};
 	if let Some(sprite) = sprite {
 		draw_sprite(cx, sprite, surface, x, y);
@@ -2266,90 +2151,81 @@ pub fn city_draw_order_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt
 const PLAYER_SLOTS: u32 = 32;
 
 /// A yield summed over the cities of the player's id.
-fn cities_sum(gs: &GameState, owner: i32, r#yield: u32) -> u32 {
+fn cities_sum(gs: &GameState, owner: i32, r#yield: u32) -> i32 {
 	let id = gs.players[owner as usize].id;
-	let mut sum = 0u32;
-	let last = gs.city_list.last;
-	for k in 0..=last {
-		if let Some(city) = gs.city_list.object(k) {
-			let city = &gs.cities[city];
-			if i32::from(city.owner) == id {
-				sum = sum.wrapping_add(city.yields[r#yield as usize] as u32);
-			}
-		}
-	}
-	sum
+	(0..=gs.city_list.last)
+		.filter_map(|k| gs.city_list.object(k))
+		.map(|city| &gs.cities[city])
+		.filter(|city| i32::from(city.owner) == id)
+		.fold(0, |sum, city| {
+			sum.wrapping_add(city.yields[r#yield as usize])
+		})
+}
+
+/// Whether the player of slot `k` is in the game.
+fn slot_in_game(gs: &GameState, k: u32) -> bool {
+	gs.game.player_bits >> (gs.players[k as usize].id & 31) & 1 != 0
 }
 
 /// The interest that the player's small wonders of flag 8 pay: a
 /// twentieth of the treasury each, at most 50.
 pub fn player_small_wonder_income(gs: &mut GameState, player: i32) -> i32 {
-	let count = Player::count_wonders_with_small_flag(gs, player, 8, None) as u32;
+	let count = Player::count_wonders_with_small_flag(gs, player, 8, None);
 	let p = &gs.players[player as usize];
-	let treasury = (p.gold_rest as u32).wrapping_add(p.gold_key as u32);
-	let income = count.wrapping_mul(treasury) as i32 / 20;
-	if income > 0x32 { 0x32 } else { income }
+	let treasury = p.gold_rest.wrapping_add(p.gold_key);
+	(count.wrapping_mul(treasury) / 20).min(0x32)
 }
 
 /// The tribute that the players in the game pay the player.
 pub fn player_tribute_income(gs: &mut GameState, player: i32) -> i32 {
-	let mask = gs.game.player_bits;
 	let owner_id = gs.players[player as usize].id;
-	let mut sum = 0u32;
-	for k in 1..PLAYER_SLOTS {
-		let other = &gs.players[k as usize];
-		if mask >> (other.id & 31) & 1 == 0 {
-			continue;
-		}
-		sum = sum.wrapping_add(other.unknown_e30[owner_id as usize] as u32);
-	}
-	sum as i32
+	(1..PLAYER_SLOTS)
+		.filter(|&k| slot_in_game(gs, k))
+		.fold(0, |sum: i32, k| {
+			sum.wrapping_add(gs.players[k as usize].unknown_e30[owner_id as usize])
+		})
 }
 
 /// The luxuries its cities spend.
 pub fn player_cities_luxury_upkeep(gs: &mut GameState, player: i32) -> i32 {
-	cities_sum(gs, player, City::LUXURY) as i32
+	cities_sum(gs, player, City::LUXURY)
 }
 
 /// What the player spends a turn: its cities' science, luxuries and
 /// corruption, its improvements' upkeep, its units' beyond what its
 /// government keeps for free, and the tribute it pays.
 pub fn player_total_costs(gs: &mut GameState, player: i32) -> i32 {
-	let mut total = cities_sum(gs, player, City::SCIENCE)
+	let cities = cities_sum(gs, player, City::SCIENCE)
 		.wrapping_add(cities_sum(gs, player, City::LUXURY))
 		.wrapping_add(cities_sum(gs, player, City::CORRUPTION));
 	let government = gs.players[player as usize].government;
-	let mut units = 0u32;
+	let mut units = 0;
 	if gs.players[player as usize].city_count != 0 {
 		// Unit support writes the per-unit cost through the caller's local.
 		let mut support = 0;
 		let mut free = 0;
 		let id = gs.players[player as usize].id;
 		unit_support(gs, id, government, &mut support, &mut free);
-		let each = support as u32;
 		let over = |gs: &mut GameState| {
-			let units_there = (gs.players[player as usize].unit_count as u32)
-				.wrapping_sub(Player::maintenance_free_units(gs, player) as u32);
-			units_there
-				.wrapping_sub(Player::free_unit_count(gs, player, government) as u32)
-				.wrapping_mul(each)
+			gs.players[player as usize]
+				.unit_count
+				.wrapping_sub(Player::maintenance_free_units(gs, player))
+				.wrapping_sub(Player::free_unit_count(gs, player, government))
+				.wrapping_mul(support)
 		};
-		if over(gs) as i32 > 0 {
+		if over(gs) > 0 {
 			units = over(gs);
 		}
 	}
-	total = total
-		.wrapping_add(Player::improvements_maintenance(gs, player, government) as u32)
+	let total = cities
+		.wrapping_add(Player::improvements_maintenance(gs, player, government))
 		.wrapping_add(units);
-	let mask = gs.game.player_bits;
-	let mut tribute = 0u32;
-	for k in 1..PLAYER_SLOTS {
-		if mask >> (gs.players[k as usize].id & 31) & 1 != 0 {
-			tribute =
-				tribute.wrapping_add(gs.players[player as usize].unknown_e30[k as usize] as u32);
-		}
-	}
-	tribute.wrapping_add(total) as i32
+	let tribute = (1..PLAYER_SLOTS)
+		.filter(|&k| slot_in_game(gs, k))
+		.fold(0, |sum: i32, k| {
+			sum.wrapping_add(gs.players[player as usize].unknown_e30[k as usize])
+		});
+	tribute.wrapping_add(total)
 }
 
 #[cfg(test)]

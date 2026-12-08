@@ -20,9 +20,7 @@ fn entry(city: &City, i: i32) -> CityOrder {
 
 /// Entry `from` copied to `to`, which is always a row of the queue.
 fn copy_entry(city: &mut City, to: i32, from: i32) {
-	let from = entry(city, from);
-	city.queue[to as usize].r#type = from.r#type;
-	city.queue[to as usize].id = from.id;
+	city.queue[to as usize] = entry(city, from);
 }
 
 /// Whether `index` is a row of the queue.
@@ -42,7 +40,7 @@ impl City {
 	}
 
 	/// The shields of `extra_shields` that go toward an improvement.
-	pub fn order_extra_shields(&mut self) -> i32 {
+	pub fn order_extra_shields(&self) -> i32 {
 		if self.order.r#type == City::IMPROVEMENT {
 			self.extra_shields
 		} else {
@@ -51,7 +49,7 @@ impl City {
 	}
 
 	/// The shields toward its order, at least 0.
-	pub fn shields_toward_order(&mut self) -> i32 {
+	pub fn shields_toward_order(&self) -> i32 {
 		((self.shields as u32).wrapping_add(self.order_extra_shields() as u32) as i32).max(0)
 	}
 
@@ -62,7 +60,6 @@ impl City {
 		let c = &gs.cities[city];
 		let (id, owner) = (c.order.id, i32::from(c.owner));
 		match c.order.r#type {
-			City::NOTHING => 0,
 			City::IMPROVEMENT => Player::improvement_cost(gs, owner, id, false),
 			City::UNIT => Player::unit_cost(gs, owner, id, false),
 			_ => 0,
@@ -93,25 +90,21 @@ impl City {
 	/// give, puts nothing, and a remove at one below 0 removes nothing,
 	/// where the original writes and reads before or past the queue.
 	pub fn queue_set(&mut self, r#type: i32, id: i32, index: i32, op: i32) {
-		let city = self;
 		if op == cities::QUEUE_REMOVE {
-			if city.queue_count == index || index < 0 {
+			if self.queue_count == index || index < 0 {
 				return;
 			}
-			city.queue_count = queue_room(city.queue_count - 1);
-			let mut i = index;
-			while i < city.queue_count {
-				copy_entry(city, i, i + 1);
-				i += 1;
+			self.queue_count = queue_room(self.queue_count - 1);
+			for i in index..self.queue_count {
+				copy_entry(self, i, i + 1);
 			}
 		} else if op == cities::QUEUE_PUT {
 			if !in_queue(index) {
 				return;
 			}
-			city.queue[index as usize].r#type = r#type;
-			city.queue[index as usize].id = id;
-			if index >= city.queue_count {
-				city.queue_count = queue_room(city.queue_count + 1);
+			self.queue[index as usize] = CityOrder { id, r#type };
+			if index >= self.queue_count {
+				self.queue_count = queue_room(self.queue_count + 1);
 			}
 		}
 	}
@@ -123,33 +116,30 @@ impl City {
 		if cx.gs.cities[city].queue_count == 0 {
 			return false;
 		}
-		let mut found = false;
-		let (mut r#type, mut id);
 		loop {
 			let c = &mut cx.gs.cities[city];
-			r#type = c.queue[0].r#type;
-			id = c.queue[0].id;
+			let CityOrder { id, r#type } = c.queue[0];
 			c.queue_count = queue_room(c.queue_count - 1);
 			for i in 0..c.queue_count {
 				copy_entry(c, i, i + 1);
 			}
-			if r#type == City::IMPROVEMENT {
-				found = City::can_build_improvement(cx.gs, city, id, 1);
-			} else if r#type == City::UNIT {
-				found = City::can_build_unit(cx.gs, city, id, true, 1, 0);
+			let found = match r#type {
+				City::IMPROVEMENT => City::can_build_improvement(cx.gs, city, id, 1),
+				City::UNIT => City::can_build_unit(cx.gs, city, id, true, 1, 0),
+				_ => false,
+			};
+			if found {
+				City::set_production(cx, city, r#type, id, 1);
+				return true;
 			}
-			if cx.gs.cities[city].queue_count == 0 || found {
-				break;
+			if cx.gs.cities[city].queue_count == 0 {
+				return false;
 			}
 		}
-		if found {
-			City::set_production(cx, city, r#type, id, 1);
-		}
-		found
 	}
 
 	/// Whether its queue holds (type, id) (0x004b31e0).
-	pub fn queue_has(&mut self, r#type: i32, id: i32) -> bool {
+	pub fn queue_has(&self, r#type: i32, id: i32) -> bool {
 		(0..self.queue_count).any(|k| {
 			let e = entry(self, k);
 			e.r#type == r#type && e.id == id
@@ -163,9 +153,8 @@ impl City {
 	/// nothing, where the original moves and writes entries before the
 	/// queue.
 	pub fn queue_add(&mut self, r#type: i32, id: i32, mut index: i32, insert: bool) -> bool {
-		let city = self;
 		if index == -1 {
-			index = city.queue_count;
+			index = self.queue_count;
 		}
 		if index < 0 {
 			return false;
@@ -175,24 +164,17 @@ impl City {
 				return false;
 			}
 			index = City::QUEUE_CAPACITY - 1;
-		} else if index < city.queue_count {
+		} else if index < self.queue_count {
 			if !insert {
 				return false;
 			}
-			let last = if city.queue_count >= City::QUEUE_CAPACITY {
-				City::QUEUE_CAPACITY - 1
-			} else {
-				city.queue_count
-			};
-			let mut k = last;
-			while k > index {
-				copy_entry(city, k, k - 1);
-				k -= 1;
+			let last = self.queue_count.min(City::QUEUE_CAPACITY - 1);
+			for k in (index + 1..=last).rev() {
+				copy_entry(self, k, k - 1);
 			}
 		}
-		city.queue_count = queue_room((city.queue_count as u32).wrapping_add(1) as i32);
-		city.queue[index as usize].r#type = r#type;
-		city.queue[index as usize].id = id;
+		self.queue_count = queue_room((self.queue_count as u32).wrapping_add(1) as i32);
+		self.queue[index as usize] = CityOrder { id, r#type };
 		true
 	}
 
@@ -208,8 +190,7 @@ impl City {
 		};
 		let land = landmass(gs, city);
 		let owner = gs.cities[city].owner;
-		let mut i = 0;
-		while i <= gs.city_list.last {
+		for i in 0..=gs.city_list.last {
 			if let Some(other) = gs.city_list.object(i)
 				&& gs.cities[other].owner == owner
 				&& landmass(gs, other) == land
@@ -218,32 +199,28 @@ impl City {
 				o.rally_x = i32::from(x as i16);
 				o.rally_y = i32::from(y as i16);
 			}
-			i += 1;
 		}
 	}
 
 	/// Its governor's settings and kinds of builds, set and read.
-	pub fn set_governor(&mut self, settings: u32) -> u32 {
+	pub fn set_governor(&mut self, settings: u32) {
 		self.governor = settings;
-		settings
 	}
 
 	pub fn get_governor(&self) -> u32 {
 		self.governor
 	}
 
-	pub fn set_build_never(&mut self, settings: u32) -> u32 {
+	pub fn set_build_never(&mut self, settings: u32) {
 		self.build_never = settings;
-		settings
 	}
 
 	pub fn get_build_never(&self) -> u32 {
 		self.build_never
 	}
 
-	pub fn set_build_often(&mut self, settings: u32) -> u32 {
+	pub fn set_build_often(&mut self, settings: u32) {
 		self.build_often = settings;
-		settings
 	}
 
 	pub fn get_build_often(&self) -> u32 {

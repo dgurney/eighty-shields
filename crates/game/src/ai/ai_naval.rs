@@ -239,10 +239,14 @@ impl Unit {
 		let head = |cx: &mut Cx<'_>, best: &Best| path_only(cx, u, best.x, best.y, 0x101);
 		if bombers(cx.gs) {
 			for k in 0..landmasses(cx.gs) {
-				if landmass_entry(&player(cx.gs, owner as u32).unknown_1600, k, 0) as u32 & 2 == 0 {
+				if landmass_entry(player(cx.gs, owner as u32).unknown_1600.as_deref(), k, 0) as u32
+					& 2
+					== 0
+				{
 					continue;
 				}
-				let home = landmass_entry(&player(cx.gs, owner as u32).unknown_1608, k, -1);
+				let home =
+					landmass_entry(player(cx.gs, owner as u32).unknown_1608.as_deref(), k, -1);
 				let Some(home) = cx.gs.city_list.object(home) else {
 					continue;
 				};
@@ -481,7 +485,7 @@ impl Unit {
 					let Some(city) = find_city(cx.gs, id) else {
 						continue;
 					};
-					let value = Unit::ai_nuke_value(cx.gs, u, city, if pass == 0 { 1 } else { 0 });
+					let value = Unit::ai_nuke_value(cx.gs, u, city, pass == 0);
 					if value <= most {
 						continue;
 					}
@@ -602,7 +606,7 @@ impl Unit {
 			scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0 && !ability(gs, 3)
 		};
 		let home_of = |gs: &GameState, k: i32| {
-			let home = landmass_entry(&player(gs, owner as u32).unknown_1608, k, -1);
+			let home = landmass_entry(player(gs, owner as u32).unknown_1608.as_deref(), k, -1);
 			gs.city_list.object(home)
 		};
 		// Whether a city at the tile is its owner's city of its landmass and
@@ -614,7 +618,7 @@ impl Unit {
 			let id = gs.cities[city].id;
 			let (kx, ky) = city_place(gs, city);
 			id == landmass_entry(
-				&player(gs, owner as u32).unknown_1608,
+				player(gs, owner as u32).unknown_1608.as_deref(),
 				land_of(gs, kx, ky),
 				-1,
 			) && Unit::ai_holds_near_city(gs, u, city)
@@ -811,7 +815,9 @@ impl Unit {
 				while k < landmasses(cx.gs) && !stayed {
 					let land = k;
 					k += 1;
-					if landmass_entry(&player(cx.gs, owner as u32).unknown_1600, land, 0) as u32 & 2
+					if landmass_entry(player(cx.gs, owner as u32).unknown_1600.as_deref(), land, 0)
+						as u32
+						& 2
 						== 0
 					{
 						continue;
@@ -888,7 +894,9 @@ impl Unit {
 				while k < landmasses(cx.gs) && !stayed {
 					let land = k;
 					k += 1;
-					if landmass_entry(&player(cx.gs, owner as u32).unknown_1600, land, 0) as u32 & 2
+					if landmass_entry(player(cx.gs, owner as u32).unknown_1600.as_deref(), land, 0)
+						as u32
+						& 2
 						== 0
 					{
 						continue;
@@ -968,13 +976,15 @@ impl Unit {
 				}
 			}
 			let sea_flags =
-				landmass_entry(&player(cx.gs, owner as u32).unknown_1604, sea, 0) as u32;
+				landmass_entry(player(cx.gs, owner as u32).unknown_1604.as_deref(), sea, 0) as u32;
 			let unguarded_sea = sea_flags == 0
 				|| (sea_flags & 2 == 0
 					&& (!ability(cx.gs, 0xb)
 						|| Player::knows_tech_with_flags(cx.gs, owner, 0x2000)
 						|| Player::count_wonders_with_flag(cx.gs, owner, 1, None) != 0))
-				|| (landmass_entry(&player(cx.gs, owner as u32).unknown_1604, sea, 0) as u32 & 4
+				|| (landmass_entry(player(cx.gs, owner as u32).unknown_1604.as_deref(), sea, 0)
+					as u32
+					& 4
 					== 0
 					&& (!ability(cx.gs, 0xc)
 						|| Player::knows_tech_with_flags(cx.gs, owner, 0x4000)));
@@ -1426,7 +1436,11 @@ impl NavalTransport {
 				if path(cx, u, kx, ky, 1, &mut self.length) <= 0 {
 					continue;
 				}
-				let count = landmass_entry(&player(cx.gs, owner as u32).cities_on_landmass, k, 0);
+				let count = landmass_entry(
+					player(cx.gs, owner as u32).cities_on_landmass.as_deref(),
+					k,
+					0,
+				);
 				self.length += 100 / if count < 1 { 1 } else { count };
 				// The game's: the tile asked after is the last search's, not
 				// the city's.
@@ -1704,7 +1718,7 @@ impl NavalTransport {
 		let attackers = self.count_with(cx.gs, 0xd, id, -1, -1) > 0;
 		let (mut fewest, mut site_x, mut site_y, mut tx, mut ty) = (9999, -1, -1, -1, -1);
 		for k in 0..landmasses(cx.gs) {
-			let goal = landmass_entry(&player(cx.gs, owner as u32).unknown_160c, k, -1);
+			let goal = landmass_entry(player(cx.gs, owner as u32).unknown_160c.as_deref(), k, -1);
 			let Some(goal) = cx.gs.city_list.object(goal) else {
 				continue;
 			};
