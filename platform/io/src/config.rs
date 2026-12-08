@@ -141,80 +141,56 @@ fn settings_text(c: &Config) -> String {
 		.unwrap()
 		.0;
 	format!(
-		"; Civilization III remaster settings. These change only the platform layer
-; (display, input, network) and the rates a new game starts with; the game's
-; rules are untouched. The game rewrites this file to keep the window's size,
-; so comments added here are not kept.
+		"; Civilization III Remaster settings
 
 [General]
-; Skip the intro movie on startup.
+; Skip the intro movie
 SkipIntro={skip_intro}
 
 [NewGame]
-; The science and luxury rates, in percent, that the player on this computer
-; starts a new single-player or network game with (not a loaded one, nor a
-; hotseat or play-by-email game, whose players share one computer or game),
-; taxes taking the rest: 0 to 100 in steps of 10, together at most 100. The
-; starting government's limit holds each rate; where taxes cannot take the
-; rest within it, science and then luxury do, as at the start of a turn.
-; Invalid values reset both to 50 and 0.
+; Starting rates for new games (0-100%, steps of 10, sum <= 100)
 Science={start_science}
 Luxuries={start_luxury}
 
 [Display]
-; Borderless fullscreen on the current desktop (Alt+Enter toggles).
+; Borderless fullscreen (Alt+Enter toggles)
 Fullscreen={fullscreen}
-; Draw at the display's full pixel density on HiDPI (scaled) desktops. 0 lets
-; the desktop upscale the window instead.
+; Native pixel density on HiDPI displays
 HighDPI={high_dpi}
-; Resolution the game renders at, at least 1024x768, an odd width rounded
-; down to even. 0 = window size in pixels divided by Scale, which follows the
-; window as it is resized (taken at the main menu or on the map; other screens
-; keep the old size until then). Both set: fixed.
+; Fixed render resolution, min 1024x768 (0 = follow window)
 GameWidth={game_width}
 GameHeight={game_height}
-; Scale factor for HiDPI displays (0 = follow the desktop setting).
+; UI scale factor (0 = desktop scale)
 Scale={scale}
-; Scale by whole multiples only (when the window is large enough).
+; Scale by whole multiples only
 IntegerScale={integer_scale}
+; Preserve aspect ratio
 KeepAspect={keep_aspect}
 
 [Presentation]
-; At most one frame is presented per display refresh, and the game never
-; waits for vblank.
-; auto (SDL_GPU, falling back to SDL_Renderer), gpu, renderer
+; auto, gpu, renderer
 Backend={backend}
-; SDL_GPU driver: vulkan, metal, direct3d12 (empty = the platform default).
+; vulkan, metal, direct3d12 (empty = default)
 GpuDriver={gpu_driver}
-; auto: mailbox where available (tear-free, does not hold frames back), else
-; FIFO. vsync (FIFO) can stall the game when the desktop shows frames more
-; slowly than the refresh rate. immediate can tear.
 ; auto, vsync, mailbox, immediate
 PresentMode={present_mode}
-; Frames the GPU may queue (1-3).
+; Max queued GPU frames (1-3)
 FramesInFlight={frames_in_flight}
 
 [Network]
-; Play LAN and Direct IP games with builds made where their source code could
-; not be identified (without bash or git), which can't be told apart from
-; other builds. Both players must allow it.
+; Allow multiplayer with unverified builds (both players must enable)
 AllowUncomparedBuilds={allow_uncompared_builds}
 
 [Debug]
-; Full-window updates per second the game may draw (60-120). Some of its
-; animations stop after a fixed number of updates, so they need this limit.
+; Max redraws per second (60-120)
 UpdateRate={update_rate}
 
 [MCP]
-; Serve agents the game's screen, state and input over the Model Context
-; Protocol at http://127.0.0.1:<Port>/mcp (this computer only), where the
-; build has the server (players' builds do not). 0 = off. Deterministic runs
-; (CIV3R_DETERMINISTIC, tests') leave this out and serve only CIV3R_MCP's.
+; Local MCP server port on 127.0.0.1 (0 = off; dev builds only)
 Port={mcp_port}
 
 [Window]
-; Kept by the game: the window's size when it last closed, in desktop units
-; (logical pixels on a scaled desktop). 0 = fit to the desktop.
+; Last window size, saved on exit (0 = fit to desktop)
 Width={window_width}
 Height={window_height}
 "
@@ -223,7 +199,7 @@ Height={window_height}
 
 #[derive(Debug, Default)]
 struct Parsed {
-	found: bool,
+	source: Option<String>,
 	errors: Vec<String>,
 	// The starting rates were invalid, so both were reset to the defaults.
 	rates_reset: bool,
@@ -291,15 +267,31 @@ fn choice<T: Copy>(out: &mut T, value: &str, choices: &[(&str, T)]) -> Result<()
 	Ok(())
 }
 
+fn section_name(line: &str) -> Option<&str> {
+	let trimmed = line.trim_matches([' ', '\t', '\r', '\n']);
+	let rest = trimmed.strip_prefix('[')?;
+	Some(rest.split(']').next().unwrap())
+}
+
+fn setting_key(line: &str) -> Option<&str> {
+	let trimmed = line.trim_matches([' ', '\t', '\r', '\n']);
+	if trimmed.is_empty() || trimmed.starts_with([';', '#', '[']) {
+		return None;
+	}
+	let (key, _) = trimmed.split_once('=')?;
+	Some(key.trim_matches([' ', '\t', '\r', '\n']))
+}
+
 fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 	let Ok(bytes) = fs::read(path) else {
 		return Parsed::default();
 	};
-	let text = String::from_utf8_lossy(&bytes);
+	let text = String::from_utf8_lossy(&bytes).into_owned();
 	let mut parsed = Parsed {
-		found: true,
+		source: Some(text),
 		..Parsed::default()
 	};
+	let text = parsed.source.as_deref().unwrap();
 	let mut section = String::new();
 	let mut invalid_rates = false;
 	for (index, line) in text.lines().enumerate() {
@@ -408,7 +400,64 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 	parsed
 }
 
-fn write_settings(path: &Path, config: &Config) -> io::Result<()> {
+fn patch_settings_text(existing: &str, updates: &[(&str, &str, String)]) -> String {
+	let eol = if existing.contains("\r\n") {
+		"\r\n"
+	} else {
+		"\n"
+	};
+	let mut lines: Vec<String> = existing.lines().map(str::to_owned).collect();
+
+	for (section, key, value) in updates {
+		let mut in_section = false;
+		let mut key_lines = Vec::new();
+		let mut last_section_header = None;
+
+		for (i, line) in lines.iter().enumerate() {
+			if let Some(name) = section_name(line) {
+				in_section = name.eq_ignore_ascii_case(section);
+				if in_section {
+					last_section_header = Some(i);
+				}
+			} else if in_section && setting_key(line).is_some_and(|k| k.eq_ignore_ascii_case(key)) {
+				key_lines.push(i);
+			}
+		}
+
+		let formatted = format!("{key}={value}");
+		if let Some(&first) = key_lines.first() {
+			lines[first] = formatted;
+			for &dup in key_lines[1..].iter().rev() {
+				lines.remove(dup);
+			}
+		} else if let Some(header) = last_section_header {
+			let body_start = header + 1;
+			let body_end = lines[body_start..]
+				.iter()
+				.position(|line| section_name(line).is_some())
+				.map_or(lines.len(), |offset| body_start + offset);
+			let insert_at = lines[body_start..body_end]
+				.iter()
+				.rposition(|line| setting_key(line).is_some())
+				.map_or(body_start, |offset| body_start + offset + 1);
+			lines.insert(insert_at, formatted);
+		} else {
+			if lines.last().is_some_and(|line| !line.trim().is_empty()) {
+				lines.push(String::new());
+			}
+			lines.push(format!("[{section}]"));
+			lines.push(formatted);
+		}
+	}
+
+	let mut out = lines.join(eol);
+	if !out.is_empty() {
+		out.push_str(eol);
+	}
+	out
+}
+
+fn write_file_atomic(path: &Path, text: &str) -> io::Result<()> {
 	let (tmp, mut file) = loop {
 		let suffix = getrandom::u32().map_err(|error| io::Error::other(error.to_string()))?;
 		let mut tmp = OsString::from(path);
@@ -419,13 +468,29 @@ fn write_settings(path: &Path, config: &Config) -> io::Result<()> {
 			Err(error) => return Err(error),
 		}
 	};
-	let result = file.write_all(settings_text(config).as_bytes());
+	let result = file.write_all(text.as_bytes());
 	drop(file);
 	let result = result.and_then(|()| fs::rename(&tmp, path));
 	if result.is_err() {
 		let _ = fs::remove_file(tmp);
 	}
 	result
+}
+
+fn write_settings(path: &Path, config: &Config) -> io::Result<()> {
+	write_file_atomic(path, &settings_text(config))
+}
+
+fn write_or_update(
+	path: &Path,
+	source: Option<&str>,
+	config: &Config,
+	updates: &[(&str, &str, String)],
+) -> io::Result<()> {
+	match source {
+		Some(text) => write_file_atomic(path, &patch_settings_text(text, updates)),
+		None => write_settings(path, config),
+	}
 }
 
 static SETTINGS_PATH: LazyLock<Mutex<PathBuf>> = LazyLock::new(Mutex::default);
@@ -469,8 +534,8 @@ impl RemasterSettings {
 	}
 }
 
-// Changes the settings in force and rewrites the file with the popup's
-// values, keeping the file's other settings as they are now.
+// Changes the settings in force and updates the file with the popup's
+// values, keeping the file's comments and other settings as they are now.
 pub fn save_remaster(settings: RemasterSettings) -> bool {
 	settings.apply(&mut LIVE.write().unwrap());
 	save_remaster_settings(settings)
@@ -530,37 +595,40 @@ pub(crate) fn load(path: PathBuf, config: &mut Config) -> bool {
 		);
 		return false;
 	}
-	if !parsed.found {
-		if write_settings(&path, config).is_ok() {
-			log(
-				Level::Info,
-				format_args!("wrote default settings to {}", path.display()),
-			);
-		} else {
-			log(
-				Level::Warn,
-				format_args!(
-					"cannot write default settings to {}; using the defaults",
-					path.display()
-				),
-			);
-		}
-	} else {
+	if let Some(source) = parsed.source {
 		log(
 			Level::Info,
 			format_args!("loaded settings from {}", path.display()),
 		);
-	}
-	if parsed.rates_reset {
-		let written = if write_settings(&path, config).is_ok() {
-			"rewritten"
-		} else {
-			"left as it is"
-		};
+		if parsed.rates_reset {
+			let updates = [
+				("NewGame", "Science", config.start_science.to_string()),
+				("NewGame", "Luxuries", config.start_luxury.to_string()),
+			];
+			let written =
+				if write_file_atomic(&path, &patch_settings_text(&source, &updates)).is_ok() {
+					"updated"
+				} else {
+					"left as it is"
+				};
+			log(
+				Level::Warn,
+				format_args!(
+					"invalid [NewGame] rates in {} reset to the defaults; the file is {written}",
+					path.display()
+				),
+			);
+		}
+	} else if write_settings(&path, config).is_ok() {
+		log(
+			Level::Info,
+			format_args!("wrote default settings to {}", path.display()),
+		);
+	} else {
 		log(
 			Level::Warn,
 			format_args!(
-				"invalid [NewGame] rates in {} reset to the defaults; the file is {written}",
+				"cannot write default settings to {}; using the defaults",
 				path.display()
 			),
 		);
@@ -586,7 +654,22 @@ fn save_remaster_settings(settings: RemasterSettings) -> bool {
 		return false;
 	}
 	settings.apply(&mut config);
-	if write_settings(&path, &config).is_err() {
+	let updates = [
+		(
+			"General",
+			"SkipIntro",
+			u8::from(settings.skip_intro).to_string(),
+		),
+		("NewGame", "Science", settings.start_science.to_string()),
+		("NewGame", "Luxuries", settings.start_luxury.to_string()),
+		(
+			"Display",
+			"Fullscreen",
+			u8::from(settings.fullscreen).to_string(),
+		),
+		("Display", "Scale", settings.scale.to_string()),
+	];
+	if write_or_update(&path, parsed.source.as_deref(), &config, &updates).is_err() {
 		log(
 			Level::Warn,
 			format_args!("cannot save remaster settings to {}", path.display()),
@@ -612,7 +695,11 @@ fn save_window_size(width: i32, height: i32) -> bool {
 	}
 	config.window_width = width;
 	config.window_height = height;
-	if write_settings(&path, &config).is_err() {
+	let updates = [
+		("Window", "Width", width.to_string()),
+		("Window", "Height", height.to_string()),
+	];
+	if write_or_update(&path, parsed.source.as_deref(), &config, &updates).is_err() {
 		log(
 			Level::Warn,
 			format_args!("cannot keep the window's size in {}", path.display()),
@@ -642,7 +729,7 @@ mod tests {
 		fs::write(&path, "[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[newgame]\nScience=30\nLuxuries=70\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
-		assert!(parsed.found);
+		assert!(parsed.source.is_some());
 		assert_eq!(parsed.errors, Vec::<String>::new());
 		assert_eq!((config.window_width, config.window_height), (1280, 800));
 		assert_eq!(config.scale, 1.5);
@@ -655,9 +742,39 @@ mod tests {
 		write_settings(&path, &config).unwrap();
 		let mut reread = Config::default();
 		let parsed = parse_settings(&path, &mut reread);
-		assert!(parsed.found && parsed.errors.is_empty());
+		assert!(parsed.source.is_some() && parsed.errors.is_empty());
 		assert_eq!(config, reread);
 		assert_eq!(root.path().read_dir().unwrap().count(), 1);
+	}
+
+	#[test]
+	fn patch_preserves_comments_layout_and_line_endings() {
+		let input = "; top comment\r\n# hash note\r\n\r\n[Display]\r\n; keep me\r\nFullscreen=0\r\n\r\n; above window\r\n[Window]\r\nwidth = 800\r\nHeight=600\r\n";
+		let patched = patch_settings_text(
+			input,
+			&[
+				("Display", "Scale", "1.5".into()),
+				("Window", "Width", "1280".into()),
+				("Window", "Height", "720".into()),
+				("NewGame", "Science", "60".into()),
+				("NewGame", "Luxuries", "20".into()),
+			],
+		);
+		assert_eq!(
+			patched,
+			"; top comment\r\n# hash note\r\n\r\n[Display]\r\n; keep me\r\nFullscreen=0\r\nScale=1.5\r\n\r\n; above window\r\n[Window]\r\nWidth=1280\r\nHeight=720\r\n\r\n[NewGame]\r\nScience=60\r\nLuxuries=20\r\n"
+		);
+
+		// Duplicate keys are collapsed to the updated entry.
+		let dup = "[NewGame]\nScience=20\n; note\nLuxuries=20\nLuxuries=90\n";
+		let patched_dup = patch_settings_text(
+			dup,
+			&[
+				("NewGame", "Science", "50".into()),
+				("NewGame", "Luxuries", "0".into()),
+			],
+		);
+		assert_eq!(patched_dup, "[NewGame]\nScience=50\n; note\nLuxuries=0\n");
 	}
 
 	#[test]

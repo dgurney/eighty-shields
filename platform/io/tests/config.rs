@@ -17,10 +17,10 @@ fn settings_written_read_and_kept() {
 	assert!(path.exists());
 	assert!(contents().contains("\nSkipIntro=0\n"));
 
-	// A file with some values changed.
+	// A file with some values changed and custom comments.
 	fs::write(
 		&path,
-		"[General]\nSkipIntro=1\n[Display]\nFullscreen=0\nScale=1.5\n\
+		"; my custom header\n[General]\nSkipIntro=1\n[Display]\n; keep this note\nFullscreen=0\nScale=1.5\n\
 		 [Presentation]\nPresentMode=immediate\n\
 		 [Debug]\nUpdateRate=90\n[Window]\nWidth=1600\nHeight=900\n",
 	)
@@ -45,11 +45,13 @@ fn settings_written_read_and_kept() {
 	let c = config::current();
 	assert_eq!((c.window_width, c.window_height), (1280, 800));
 	let saved = contents();
+	assert!(saved.contains("; my custom header\n"));
+	assert!(saved.contains("; keep this note\n"));
 	assert!(saved.contains("\nWidth=1280\nHeight=800\n"));
 	assert!(saved.contains("\nUpdateRate=100\n"));
 
-	// The popup's settings change those in force and rewrite the file,
-	// keeping the hand's edits.
+	// The popup's settings change those in force and update the file in place,
+	// keeping the hand's edits and comments.
 	fs::write(
 		&path,
 		saved.replace("\nUpdateRate=100\n", "\nUpdateRate=110\n"),
@@ -69,6 +71,8 @@ fn settings_written_read_and_kept() {
 	assert_eq!((c.start_science, c.start_luxury), (70, 30));
 	let updated = contents();
 	for line in [
+		"; my custom header\n",
+		"; keep this note\n",
 		"\nFullscreen=1\n",
 		"\nScale=2\n",
 		"\nSkipIntro=0\n",
@@ -78,13 +82,15 @@ fn settings_written_read_and_kept() {
 		assert!(updated.contains(line), "{line:?} in {updated}");
 	}
 
-	// Invalid starting rates load as the defaults, and the file is rewritten
-	// with them.
-	fs::write(&path, "[NewGame]\nScience=80\nLuxuries=30\n").unwrap();
+	// Invalid starting rates load as the defaults, and the file is updated
+	// in place with them.
+	fs::write(&path, "; user note\n[NewGame]\nScience=80\nLuxuries=30\n").unwrap();
 	assert!(config::load_settings(path.clone()));
 	let c = config::current();
 	assert_eq!((c.start_science, c.start_luxury), (50, 0));
-	assert!(contents().contains("\nScience=50\nLuxuries=0\n"));
+	let reset = contents();
+	assert!(reset.contains("; user note\n"));
+	assert!(reset.contains("\nScience=50\nLuxuries=0\n"));
 
 	// An unchanged size leaves the file alone.
 	fs::write(&path, "[Window]\nWidth=1280\nHeight=800\n").unwrap();
