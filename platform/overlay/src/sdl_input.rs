@@ -113,10 +113,10 @@ impl SdlInput {
 
 	pub fn end_frame(&mut self, output: PlatformOutput) {
 		for command in output.commands {
-			if let OutputCommand::CopyText(text) = command {
-				if let Ok(text) = CString::new(text) {
-					unsafe { SDL_SetClipboardText(text.as_ptr()) };
-				}
+			if let OutputCommand::CopyText(text) = command
+				&& let Ok(text) = CString::new(text)
+			{
+				unsafe { SDL_SetClipboardText(text.as_ptr()) };
 			}
 		}
 		if let Some(ime) = output.ime {
@@ -418,7 +418,7 @@ const BUTTONS: [PointerButton; 5] = [
 ];
 
 fn pointer_button(button: u8) -> Option<PointerButton> {
-	match button as i32 {
+	match i32::from(button) {
 		SDL_BUTTON_LEFT => Some(PointerButton::Primary),
 		SDL_BUTTON_RIGHT => Some(PointerButton::Secondary),
 		SDL_BUTTON_MIDDLE => Some(PointerButton::Middle),

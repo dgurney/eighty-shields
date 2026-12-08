@@ -448,7 +448,7 @@ impl Unit {
 						continue;
 					}
 					let (kx, ky) = city_place(cx.gs, city);
-					let ours = if Some(city) == here { 1 } else { 0 };
+					let ours = i32::from(Some(city) == here);
 					if i32::from(landmass_at(cx.gs, kx, ky)) != k
 						|| !City::on_sea(cx.gs, city, sea)
 						|| count_units_at(cx.gs, kx, ky, 2, 0xf, -1, -1) <= 0
@@ -1408,7 +1408,7 @@ impl NavalTransport {
 			if first {
 				let (ux, uy) = self.place(cx.gs);
 				let mine = i32::from(landmass_at(cx.gs, ux, uy));
-				if Player::strategy_units_on(cx.gs, owner, 0xa, k) > if mine == k { 1 } else { 0 } {
+				if Player::strategy_units_on(cx.gs, owner, 0xa, k) > i32::from(mine == k) {
 					continue;
 				}
 			}
@@ -1420,7 +1420,7 @@ impl NavalTransport {
 					continue;
 				};
 				let (kx, ky) = city_place(cx.gs, city);
-				let ours = if Some(city) == at { 1 } else { 0 };
+				let ours = i32::from(Some(city) == at);
 				if i32::from(cx.gs.cities[city].owner) != owner
 					|| i32::from(landmass_at(cx.gs, kx, ky)) != k
 					|| !City::on_sea(cx.gs, city, self.sea)

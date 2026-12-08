@@ -239,7 +239,7 @@ impl VictoryStatus {
 		release_sprite(cx, status);
 		screen_mut(cx, id).scroll = 0;
 		let mut listed = 0;
-		for k in 1..Player::COUNT as u32 {
+		for k in 1..Player::COUNT {
 			if cx.gs.history.players & (1 << k) == 0 {
 				continue;
 			}

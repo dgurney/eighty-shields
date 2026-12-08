@@ -340,7 +340,7 @@ impl MainGui {
 				let g = gui(cx, id);
 				let first = g.navigator.shown == Some(g.navigator.territory.0);
 				let b = g.map_button.id;
-				let text = g.labels[if first { 0 } else { 1 }];
+				let text = g.labels[usize::from(!first)];
 				let tooltip = g.labels[if first { 8 } else { 9 }];
 				Button::set_text(cx, b, Some(text.view()));
 				Button::set_tooltip(cx, b, Some(tooltip.view()));
@@ -1432,7 +1432,7 @@ impl MainGui {
 		} else {
 			let mp = &mut cx.gs.mp_object;
 			if mp.clock_started != 0 {
-				mp.clock = mp.clock + milliseconds().wrapping_sub(mp.clock_started) as i32;
+				mp.clock += milliseconds().wrapping_sub(mp.clock_started) as i32;
 				mp.clock_started = milliseconds();
 			}
 			let total = mp.clock / 1000;

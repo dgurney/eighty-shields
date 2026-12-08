@@ -264,7 +264,7 @@ impl UnitTypeArt {
 			folder.append(value.view());
 		};
 		let mut file = IniFile::new(&resolved);
-		es.unit_type_arts[art].path = Some(resolved.clone());
+		es.unit_type_arts[art].path = Some(resolved);
 		let none = civ3_base::literals::source::STR_NONE;
 		let text =
 			|es: &mut EngineState, file: &mut IniFile, value: &mut FixedString<100>, key: &[u8]| {

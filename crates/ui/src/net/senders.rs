@@ -1600,10 +1600,8 @@ pub fn send_unit_command(cx: &mut UiCx<'_>, unit: i32, command: u32) {
 		crate::net::poll::send_message_to_all(cx, &mut action);
 		return;
 	}
-	if command == UPGRADE_COMMAND {
-		if MainScreen::confirm_upgrade(cx, u) == 0 {
-			return;
-		}
+	if command == UPGRADE_COMMAND && MainScreen::confirm_upgrade(cx, u) == 0 {
+		return;
 	}
 	let (y, x) = (cx.gs.units[u].y, cx.gs.units[u].x);
 	let mut message = made::<UnitCommandMessage>(cx);

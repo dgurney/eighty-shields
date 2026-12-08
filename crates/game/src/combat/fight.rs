@@ -325,7 +325,7 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			let id = player(cx.gs, owner as u32).id as u32;
 			if cx.gs.game.human_players & 1 << (id & 31) == 0
 				&& owner == cx.gs.units[def(cx.gs)].owner
-				&& is_multiplayer_host(cx.gs) as u8 != 0
+				&& is_multiplayer_host(cx.gs)
 			{
 				cx.ui.send_battle(cx.gs, cx.es, a, direction);
 			}

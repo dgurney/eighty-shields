@@ -264,7 +264,7 @@ fn queries_as_the_cpp_game_answers_them() {
 		if p == 2 {
 			scientific[0].text.chars = [b'S'; 32];
 		}
-		civ.scientific_leader_count = sc as i32;
+		civ.scientific_leader_count = sc;
 		civ.scientific_leaders = (sc != 0).then_some(scientific);
 		gs.players[p].next_military_leader = ((p + 2) % 3) as i32;
 		gs.players[p].next_scientific_leader = (p % 2) as i32;

@@ -95,11 +95,11 @@ fn scroll_to_caret(cx: &mut UiCx<'_>, id: WindowId) {
 /// digits' (VK_NUMPAD0 to VK_NUMPAD9).
 fn keypad(key: u32) -> i32 {
 	match key {
-		0x6a => b'*' as i32,
-		0x6b => b'+' as i32,
-		0x6d => b'-' as i32,
-		0x6e => b'.' as i32,
-		0x6f => b'/' as i32,
+		0x6a => i32::from(b'*'),
+		0x6b => i32::from(b'+'),
+		0x6d => i32::from(b'-'),
+		0x6e => i32::from(b'.'),
+		0x6f => i32::from(b'/'),
 		_ => {
 			if (0x60..=0x69).contains(&(key as i32)) {
 				key as i32 - 0x30
@@ -257,7 +257,7 @@ impl TextField {
 		let mut ch = ch;
 		if rows <= 1 && key & CONTROL_FLAG != 0 {
 			key &= !CONTROL_FLAG;
-			if key == b'C' as u32 || key == b'X' as u32 {
+			if key == u32::from(b'C') || key == u32::from(b'X') {
 				let (caret, selection) = (field(cx, id).caret, field(cx, id).selection);
 				if caret == selection {
 					return 1;
@@ -265,7 +265,7 @@ impl TextField {
 				let first = caret.min(selection) as usize;
 				let last = caret.max(selection) as usize;
 				let selected = buffer(cx, id)[first..last].to_vec();
-				if !civ3_window::clipboard::set(&selected) || key != b'X' as u32 {
+				if !civ3_window::clipboard::set(&selected) || key != u32::from(b'X') {
 					return 1;
 				}
 				let text = buffer_mut(cx, id);
@@ -280,7 +280,7 @@ impl TextField {
 				redraw(cx, id);
 				return 1;
 			}
-			if key == b'V' as u32 {
+			if key == u32::from(b'V') {
 				// The clipboard always opens; its text is pasted where it
 				// has some.
 				if let Some(pasted) = civ3_window::clipboard::read() {

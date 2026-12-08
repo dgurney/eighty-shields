@@ -238,7 +238,7 @@ impl Map {
 
 		let gs = &mut *cx.gs;
 		let record = |gs: &GameState, i: i32| -> StartLocation {
-			scenario::record(&gs.scenario.start_locations, order[i as usize]).clone()
+			*scenario::record(&gs.scenario.start_locations, order[i as usize])
 		};
 		let index_of = |gs: &GameState, r: &StartLocation| {
 			let map = &gs.scenario.map;
@@ -738,7 +738,7 @@ impl Map {
 			let units = cx.gs.scenario.units.as_mut().expect("the scenario's units");
 			units[record as u32 as usize].unit_type = king;
 		}
-		let r = scenario::record(&cx.gs.scenario.units, record).clone();
+		let r = *scenario::record(&cx.gs.scenario.units, record);
 		let base = r.unit_type;
 		if base < 0 {
 			return;

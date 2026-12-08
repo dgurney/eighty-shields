@@ -87,7 +87,7 @@ impl Popup {
 		let hook = cx.gs.popup_choices_hook;
 		let shown = PopupSound::from_bytes(&cx.gs.popup_choices_shown.0);
 		let hidden = PopupSound::from_bytes(&cx.ui.popup_choices_hidden);
-		let art = cx.ui.popup_button_art.clone();
+		let art = cx.ui.popup_button_art;
 		let images = cx.ui.popup_button_images;
 		let p = popup(cx, id);
 		p.style = style;
@@ -326,10 +326,10 @@ pub fn close_popups(cx: &mut UiCx<'_>, force: bool) {
 	if Window::shown(cx, tile_info) != 0 {
 		Form::reset_form(cx, tile_info);
 	}
-	if let Some(mp) = cx.ui.mp_popup {
-		if Window::shown(cx, mp) != 0 {
-			Popup::reset_popup(cx, mp);
-			cx.ui.mp_popup = None;
-		}
+	if let Some(mp) = cx.ui.mp_popup
+		&& Window::shown(cx, mp) != 0
+	{
+		Popup::reset_popup(cx, mp);
+		cx.ui.mp_popup = None;
 	}
 }

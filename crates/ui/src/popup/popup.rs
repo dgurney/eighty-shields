@@ -177,7 +177,7 @@ struct ButtonLook {
 impl Popup {
 	fn clone_look(&self) -> ButtonLook {
 		ButtonLook {
-			button_art: self.button_art.clone(),
+			button_art: self.button_art,
 			button_fonts: self.button_fonts,
 			button_text_colors: self.button_text_colors,
 			button_shadow_colors: self.button_shadow_colors,
@@ -310,7 +310,7 @@ impl Popup {
 		let hook = cx.gs.popup_choices_hook;
 		let shown = PopupSound::from_bytes(&cx.gs.popup_choices_shown.0);
 		let hidden = PopupSound::from_bytes(&cx.ui.popup_choices_hidden);
-		let button_art = cx.ui.popup_button_art.clone();
+		let button_art = cx.ui.popup_button_art;
 		let margins = cx.ui.popup_text_margins;
 		let text_flags = cx.ui.popup_text_flags;
 		let popup_13dc = cx.ui.popup_13dc;

@@ -106,7 +106,7 @@ fn list_box_as_the_cpp() {
 	part(cx, id, o);
 	let names: [&[u8]; 5] = [b"delta", b"Alpha", b"charlie", b"bravo", b"Echo"];
 	for (k, name) in names.iter().enumerate() {
-		let single = if k == 2 { 0 } else { 1 };
+		let single = u32::from(k != 2);
 		let added = ListBox::add(cx, id, Some(name), 10 + k as i32, single);
 		writeln!(o, "add {added}").unwrap();
 	}

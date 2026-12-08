@@ -407,7 +407,7 @@ impl Player {
 				}
 				outcome::SETTLER => {
 					let q = player(cx.gs, p as u32);
-					if q.units_in_production[13] as i32 + q.units_by_strategy[13] as i32 > 0
+					if i32::from(q.units_in_production[13]) + i32::from(q.units_by_strategy[13]) > 0
 						|| q.city_count > cities_each(cx.gs)
 					{
 						kind = Player::hut_kind(cx.gs, p);

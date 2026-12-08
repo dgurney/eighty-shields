@@ -111,7 +111,7 @@ impl Window {
 		}
 		let next = cx.ui.typed_keys_cursor + 1;
 		cx.ui.typed_keys_cursor = if next >= 10 { 0 } else { next };
-		let signed_ch = ch as i8 as i32 as u32;
+		let signed_ch = i32::from(ch as i8) as u32;
 		let window = cx.ui.windows.window(id);
 		for bar in [window.scroll_v, window.scroll_h].into_iter().flatten() {
 			let last = cx.ui.window_last_key as i32;

@@ -501,7 +501,7 @@ impl MilitaryAdvisor {
 		set_font(cx, surface, font);
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let mine = owner == screen_player(cx);
-		let scroll = screen(cx, id).row_columns[if mine { 0 } else { 1 }][k];
+		let scroll = screen(cx, id).row_columns[usize::from(!mine)][k];
 		let name_rect = if mine {
 			screen(cx, id).our_city_names[k]
 		} else {
@@ -594,7 +594,7 @@ impl MilitaryAdvisor {
 				);
 			}
 		}
-		let side = if mine { 0 } else { 1 };
+		let side = usize::from(!mine);
 		let bar = screen(cx, id).row_bars[side][k].id;
 		if over || more {
 			ScrollBar::set_range(cx, bar, 0, more_count);

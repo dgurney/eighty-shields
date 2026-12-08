@@ -88,10 +88,10 @@ fn once(cx: &UiCx<'_>, a: &Animation, kind: i32) -> bool {
 /// A kind's sound of the animation (its 0x138), which plays each frame
 /// where its flags (0x44) have 0x20: its slot 0x130 with the next frame.
 fn frame_sound(cx: &mut UiCx<'_>, a: &Animation, frame: i32) {
-	if let Some(sound) = a.sounds[a.kind as u32 as usize] {
-		if cx.es.sounds[sound].proxy().flags & 0x20 != 0 {
-			Sound::set_external_position(cx.es, sound, frame.wrapping_add(1) as u32);
-		}
+	if let Some(sound) = a.sounds[a.kind as u32 as usize]
+		&& cx.es.sounds[sound].proxy().flags & 0x20 != 0
+	{
+		Sound::set_external_position(cx.es, sound, frame.wrapping_add(1) as u32);
 	}
 }
 
@@ -131,10 +131,10 @@ fn play(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) -> u32 
 		return 0;
 	}
 	a.restarted = u8::from(kind != 1 && kind == old);
-	if (a.restarted != 0 && once(cx, a, old)) || kind != old {
-		if let Some(sound) = a.sounds[old as u32 as usize] {
-			Sound::stop(cx.es, sound);
-		}
+	if ((a.restarted != 0 && once(cx, a, old)) || kind != old)
+		&& let Some(sound) = a.sounds[old as u32 as usize]
+	{
+		Sound::stop(cx.es, sound);
 	}
 	if a.kind == 6 {
 		a.unknown_184 = 0;
@@ -276,11 +276,11 @@ fn step_move(cx: &mut UiCx<'_>, a: &mut Animation) -> u32 {
 			_ => {
 				if !once(cx, a, k) {
 					let art_sound = cx.es.unit_type_arts[art(a)].sounds.items()[k as u32 as usize];
-					if let Some(art_sound) = art_sound {
-						if Sound::is_playing(cx.es, art_sound) == 0 {
-							let kind = a.kind as u32;
-							a.sound_id = UnitTypeArt::play_sound(cx, art(a), kind) as i32;
-						}
+					if let Some(art_sound) = art_sound
+						&& Sound::is_playing(cx.es, art_sound) == 0
+					{
+						let kind = a.kind as u32;
+						a.sound_id = UnitTypeArt::play_sound(cx, art(a), kind) as i32;
 					}
 				}
 			}

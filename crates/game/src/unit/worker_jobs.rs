@@ -352,7 +352,7 @@ impl Unit {
 				}
 				if let Some(near) = city_at(cx.gs, nx, ny)
 					&& i32::from(cx.gs.cities[near].owner) == owner
-					&& u8::from(City::can_take_outside_shields(cx.gs, near)) != 0
+					&& City::can_take_outside_shields(cx.gs, near)
 				{
 					city = Some(near);
 					break;
@@ -552,13 +552,12 @@ fn can_do_job(
 				return false;
 			}
 		}
-		WorkerJob::BARRICADE => {
-			if terrain(gs).allow_forts == 0
+		WorkerJob::BARRICADE
+			if (terrain(gs).allow_forts == 0
 				|| tile(gs).has_fortress(0) == 0
-				|| tile(gs).has_barricade(0) != 0
-			{
-				return false;
-			}
+				|| tile(gs).has_barricade(0) != 0) =>
+		{
+			return false;
 		}
 		_ => {}
 	}

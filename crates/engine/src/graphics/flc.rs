@@ -191,7 +191,7 @@ fn delta_flc_lines(bytes: &[u8], at: u32, width: u32, pixels: &mut [u8]) -> Opti
 				let value = [byte(bytes, p)?, byte(bytes, p + 1)?];
 				p += 2;
 				// -128 stays -128, and fills nothing.
-				for _ in 0..i32::from((count as i32).wrapping_neg() as i8) {
+				for _ in 0..i32::from(i32::from(count).wrapping_neg() as i8) {
 					put_bytes(pixels, dst, &value);
 					dst += 2;
 				}

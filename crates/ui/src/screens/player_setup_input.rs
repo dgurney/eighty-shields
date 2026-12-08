@@ -323,8 +323,7 @@ impl PlayerSetup {
 			// civilization's.
 			let l = setup(cx, id).custom_leader.clone();
 			let civilization = setup(cx, id).civilization;
-			let g;
-			if civilization != civilization_count(cx) {
+			let g = if civilization != civilization_count(cx) {
 				let empty = |own: &[u8]| own.first().is_none_or(|&b| b == 0);
 				// The civilization's getters, of which those but the
 				// adjective's set the text's gender and plurality, only for
@@ -369,19 +368,19 @@ impl PlayerSetup {
 					l.leader_title.view().to_vec()
 				};
 				title_at.assign(cstr::view(&title));
-				g = if !empty(l.leader_name.data()) {
+				if !empty(l.leader_name.data()) {
 					l.gender
 				} else {
 					scenario::civilization(cx.gs, civilization).leader_gender
-				};
+				}
 			} else {
 				adjective_at.assign(l.adjective.view());
 				formal_at.assign(l.formal_name.view());
 				name_at.assign(l.leader_name.view());
 				noun_at.assign(l.noun.view());
 				title_at.assign(l.leader_title.view());
-				g = l.gender;
-			}
+				l.gender
+			};
 			let choices = Popup::choices(cx, popup);
 			let field = |cx: &mut UiCx<'_>, label_at: u32, text: &[u8], size: u32| {
 				let caption = label(cx, label_at);

@@ -633,7 +633,7 @@ pub fn map_view(handle: Handle, writable: bool) -> Result<View, Error> {
 	let files = FILES.lock().unwrap();
 	let open = files.open.get(&handle).ok_or(Error::InvalidHandle)?;
 	let len = open.metadata()?.len();
-	if len == 0 || len > u32::MAX as u64 {
+	if len == 0 || len > u64::from(u32::MAX) {
 		return Err(Error::Other);
 	}
 	let mut data = Vec::new();

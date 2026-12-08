@@ -506,10 +506,8 @@ pub fn draw_framed(
 	let size = cx.gs.cities[city].population.size;
 	let mut level = if size > sizes[1] {
 		2
-	} else if size > sizes[0] {
-		1
 	} else {
-		0
+		i32::from(size > sizes[0])
 	};
 	let owner = u32::from(cx.gs.cities[city].owner);
 	if cx.gs.cities[city].id == player(cx.gs, owner).capital {

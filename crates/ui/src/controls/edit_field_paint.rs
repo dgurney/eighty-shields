@@ -238,7 +238,7 @@ impl TextField {
 		}
 
 		// A change scrolls the caret's line into view.
-		let caret_at = field(cx, id).caret as i64;
+		let caret_at = i64::from(field(cx, id).caret);
 		let line = |k: i32| lines[k as usize] as i64;
 		if rows > 1 && field(cx, id).changed != 0 && line_count > rows {
 			while caret_at < line(first_line(cx, id)) {

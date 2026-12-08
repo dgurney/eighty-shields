@@ -1238,10 +1238,8 @@ pub fn building_defence_bonus_at(gs: &mut GameState, x: i32, y: i32, player: i32
 				let size = gs.cities[city].population.size;
 				let level = if size > city_level_max_size(gs, 1) {
 					2
-				} else if size > city_level_max_size(gs, 0) {
-					1
 				} else {
-					0
+					usize::from(size > city_level_max_size(gs, 0))
 				};
 				let base = gs.scenario.rules.city_level_defence_bonus[level];
 				bonus = City::building_defence_bonus(gs, city) + base;

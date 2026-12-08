@@ -38,8 +38,7 @@ pub fn receive_rate_change(cx: &mut UiCx<'_>, message: &RateChangeMessage) {
 	let government = cx.gs.players[p as usize].government;
 	let cap = scenario::government(cx.gs, government).rate_cap;
 	let mut change = message.change;
-	let sound;
-	if change < 1 {
+	let sound = if change < 1 {
 		let have = *rate(cx, p, moved);
 		let mut taken = change.wrapping_neg();
 		if have.wrapping_neg() != change && have <= change.wrapping_neg() {
@@ -49,7 +48,7 @@ pub fn receive_rate_change(cx: &mut UiCx<'_>, message: &RateChangeMessage) {
 		Player::recompute_economy(cx.gs, p);
 		cx.gs.players[p as usize].tax_rate += taken;
 		Player::recompute_economy(cx.gs, p);
-		sound = 0x1f;
+		0x1f
 	} else {
 		let have = *rate(cx, p, moved);
 		if cap < have + change {
@@ -67,8 +66,8 @@ pub fn receive_rate_change(cx: &mut UiCx<'_>, message: &RateChangeMessage) {
 			cx.gs.players[p as usize].tax_rate = 10 - other_rate - moved_rate;
 			Player::recompute_economy(cx.gs, p);
 		}
-		sound = 0x20;
-	}
+		0x20
+	};
 	if p != cx.ui.screen_player() {
 		return;
 	}

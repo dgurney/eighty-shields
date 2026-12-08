@@ -131,7 +131,6 @@ impl CityForm {
 	/// its 21 worked or not (as a network message in a network game).
 	/// Whether it was one.
 	pub fn click_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
-		let (mut tile_x, mut tile_y) = (0, 0);
 		let city = shown_city(cx, id);
 		// The player's city, or another's with the debug bits' 8; a network
 		// game clears the bits' 4 and 8 first.
@@ -144,7 +143,8 @@ impl CityForm {
 			}
 		}
 		let main = cx.ui.main_screen.id;
-		if MainScreen::tile_from_point(cx, main, x, y, &mut tile_x, &mut tile_y) != 0 {
+		let (tile_x, tile_y, on_map) = MainScreen::tile_from_point(cx, main, x, y);
+		if !on_map {
 			return false;
 		}
 		let (tx, ty) = (tile_x, tile_y);
@@ -274,12 +274,12 @@ impl CityForm {
 			let _ = cx.gs.cities[city].citizens.object(index);
 			return open_pedia(cx, STR_GCON_MOODS);
 		}
-		if contains(&rect(form(cx, id).units_box), x, y) {
-			if let Some(row) = CityForm::unit_row_at(cx, id, x, y) {
-				let first = form(cx, id).first_unit_row;
-				CityForm::unit_menu(cx, id, x, y, first + row);
-				return;
-			}
+		if contains(&rect(form(cx, id).units_box), x, y)
+			&& let Some(row) = CityForm::unit_row_at(cx, id, x, y)
+		{
+			let first = form(cx, id).first_unit_row;
+			CityForm::unit_menu(cx, id, x, y, first + row);
+			return;
 		}
 		if contains(&rect(form(cx, id).culture_box), x, y) {
 			open_pedia(cx, STR_GCON_CULTURE);
@@ -439,7 +439,7 @@ impl CityForm {
 			if items != 0 {
 				ContextMenu::run_at(cx, menu, x, y, None);
 				let chosen = ContextMenu::get_chosen(cx, menu);
-				if chosen < ContextMenu::CAPACITY && chosen >= 0 {
+				if (0..ContextMenu::CAPACITY).contains(&chosen) {
 					let issue = |cx: &mut UiCx<'_>, command: u32| {
 						let main = cx.ui.main_screen.id;
 						MainScreen::issue_command(cx, main, command, Some(unit));
@@ -572,7 +572,7 @@ impl CityForm {
 		Window::from_pointer(cx, id, &mut pointer_x, &mut pointer_y);
 		ContextMenu::run_at(cx, menu, pointer_x, pointer_y, None);
 		let chosen = ContextMenu::get_chosen(cx, menu);
-		if !(chosen < ContextMenu::CAPACITY && chosen >= 0) {
+		if !(0..ContextMenu::CAPACITY).contains(&chosen) {
 			return;
 		}
 		let item = cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id;

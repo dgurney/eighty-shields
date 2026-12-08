@@ -1489,8 +1489,8 @@ impl Unit {
 			return Unit::ai_pillage_value(gs, u, x, y);
 		}
 		{
-			let c = Unit::has_ability(gs, u, 0x1c) as u8;
-			let b = Unit::has_ability(gs, u, 0x1b) as u8;
+			let c = u8::from(Unit::has_ability(gs, u, 0x1c));
+			let b = u8::from(Unit::has_ability(gs, u, 0x1b));
 			if !tile_defended(gs, x, y, b != 0, c != 0) && !gs.tiles[tile_at(gs, x, y)].has_city() {
 				return Unit::ai_pillage_value(gs, u, x, y);
 			}

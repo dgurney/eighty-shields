@@ -181,7 +181,7 @@ fn reset_relations(gs: &mut GameState, player: i32, k: i32) {
 	p.unknown_c30[q] = 0;
 	p.unknown_cb0[q] = 0;
 	let id = p.id;
-	p.at_war[q] = if (id == 0 || k == 0) && k != id { 1 } else { 0 };
+	p.at_war[q] = u8::from((id == 0 || k == 0) && k != id);
 	p.embassy[q] = 0;
 	p.spy[q] = 0;
 	p.unknown_d90[q] = 0;

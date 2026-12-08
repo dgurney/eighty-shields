@@ -797,7 +797,7 @@ impl Unit {
 		flag_home: bool,
 	) {
 		let u = unit;
-		if is_multiplayer(cx.gs) && MpObject::holds_unit(cx.gs, u) as u8 != 0 {
+		if is_multiplayer(cx.gs) && MpObject::holds_unit(cx.gs, u) {
 			let id = cx.gs.units[u].id;
 			MpObject::forget_unit(cx.gs, id);
 		}

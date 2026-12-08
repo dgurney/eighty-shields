@@ -49,7 +49,7 @@ fn setters_as_the_cpp() {
 	show(cx, window, "add", r, &mut o);
 	for name in ["game.sav", "game.SAV.bak", "noext", "x.BIQ", "dir.v\\f"] {
 		let hidden = FileBrowser::hides(cx, window, name.as_bytes());
-		writeln!(o, "hides {name} {}", hidden as i32).unwrap();
+		writeln!(o, "hides {name} {}", i32::from(hidden)).unwrap();
 	}
 	for extension in [&b".a"[..], b".b", b".c"] {
 		let r = FileBrowser::add_extension(cx, window, Some(extension));

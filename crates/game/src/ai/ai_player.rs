@@ -89,10 +89,10 @@ fn wonder_of(gs: &GameState, p: i32, city: CityRef, b: i32) -> Wonder {
 		return Wonder::Absent;
 	}
 	let owner = player(gs, p as u32);
-	if r.required_government == -1 || r.required_government == owner.government {
-		if r.obsolete_by == -1 || !Player::has_tech(gs, p, r.obsolete_by) {
-			return Wonder::Working;
-		}
+	if (r.required_government == -1 || r.required_government == owner.government)
+		&& (r.obsolete_by == -1 || !Player::has_tech(gs, p, r.obsolete_by))
+	{
+		return Wonder::Working;
 	}
 	// A city without its buildings' entries (one the heap could not give)
 	// holds no builder.
@@ -327,7 +327,7 @@ impl Player {
 		let mut toll = 0;
 		let kind = scenario::government(gs, government).war_weariness;
 		if kind != 0 {
-			let high = if kind == 2 { 1 } else { 0 };
+			let high = i32::from(kind == 2);
 			for q in 1..Player::COUNT as i32 {
 				let at_war = crate::state::player(gs, p as u32).at_war[q as usize] != 0;
 				if !player_in_game(gs, crate::state::player(gs, q as u32).id) || !at_war {
@@ -432,10 +432,10 @@ impl Player {
 						return 1;
 					}
 				}
-				ITEM_STRATEGIC | ITEM_LUXURY => {
-					if player_mut(gs, p as u32).uses_received_resource(arg) {
-						return 1;
-					}
+				ITEM_STRATEGIC | ITEM_LUXURY
+					if player_mut(gs, p as u32).uses_received_resource(arg) =>
+				{
+					return 1;
 				}
 				_ => {}
 			}

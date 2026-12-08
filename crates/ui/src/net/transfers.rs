@@ -167,7 +167,7 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	// Header padding and the trailing extra byte cleared, so that no unset
 	// byte goes out.
 	let mut message = RulesFileMessage::default();
-	message.defaults = if Game::has_setup_kind(cx.gs, 2) { 0 } else { 1 };
+	message.defaults = i32::from(!Game::has_setup_kind(cx.gs, 2));
 	message.head.size = size.wrapping_add(RulesFileMessage::EXTRA);
 	message.head.kind = MessageKind::RulesFile as u32;
 	message.size = size;

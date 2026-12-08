@@ -208,7 +208,7 @@ fn id_of(gs: &GameState, p: i32) -> i32 {
 
 /// The rounded-up turns of payments of a sum a turn.
 fn turns_of(gold: i32) -> i32 {
-	gold / DEAL_TURNS + if gold % DEAL_TURNS > 0 { 1 } else { 0 }
+	gold / DEAL_TURNS + i32::from(gold % DEAL_TURNS > 0)
 }
 
 /// A map proposal (propose_map_0, propose_map_1): its map and the other's
@@ -2333,12 +2333,7 @@ impl Player {
 		if map != -1 {
 			append(first, ITEM_MAP, map, 0);
 		}
-		let turns = a_turn / DEAL_TURNS
-			+ if a_turn % DEAL_TURNS > 0 && demanding {
-				1
-			} else {
-				0
-			};
+		let turns = a_turn / DEAL_TURNS + i32::from(a_turn % DEAL_TURNS > 0 && demanding);
 		if turns > 0 {
 			append(first, ITEM_GOLD, GOLD_A_TURN, turns);
 		}
@@ -2604,12 +2599,7 @@ impl Player {
 			append(ask, ITEM_GOLD, GOLD_LUMP, lump);
 		}
 		let per_turn = a_turn;
-		let turns = per_turn / DEAL_TURNS
-			+ if per_turn % DEAL_TURNS > 0 && insist {
-				1
-			} else {
-				0
-			};
+		let turns = per_turn / DEAL_TURNS + i32::from(per_turn % DEAL_TURNS > 0 && insist);
 		if turns > 0 {
 			append(ask, ITEM_GOLD, GOLD_A_TURN, turns);
 		}

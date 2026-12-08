@@ -234,12 +234,10 @@ impl MainScreen {
 					cursor_update(cx);
 				}
 				screen_mut(cx, id).unknown_4ed4 = -1;
-				let (mut tile_x, mut tile_y) = (0, player_at);
 				let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-				if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y)
-					as u32
-					!= 0
-				{
+				let (tile_x, tile_y, on_map) =
+					MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+				if !on_map {
 					MainScreen::mode_target(cx, id, tile_x, tile_y);
 					let mode = screen(cx, id).mode;
 					if mode != 0 && mode != MainScreen::MODE_7F00 {
@@ -703,7 +701,7 @@ impl MainScreen {
 			if chosen != -1 && m.items[chosen as usize].flags & MenuItem::SUBMENU != 0 {
 				chosen = -1;
 			}
-			let item_id = if chosen < ContextMenu::CAPACITY && chosen >= 0 {
+			let item_id = if (0..ContextMenu::CAPACITY).contains(&chosen) {
 				m.items[chosen as usize].id
 			} else {
 				-1
@@ -964,10 +962,8 @@ fn abandon(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 			let max_size = |k: usize| cx.gs.scenario.rules.city_level_max_size[k];
 			let level = if size > max_size(1) {
 				2
-			} else if size > max_size(0) {
-				1
 			} else {
-				0
+				i32::from(size > max_size(0))
 			};
 			text_param_int(cx.es, 0, level + 1);
 			let flags = if is_multiplayer(cx.gs) {
@@ -1029,8 +1025,8 @@ fn open_tile_info_on(
 	art.release_surface(cx.es);
 	// Nothing where the point gives no tile.
 	let main = cx.ui.main_screen.id;
-	let (mut tile_x, mut tile_y) = (0, 0);
-	if MainScreen::tile_from_point(cx, main, sx, sy, &mut tile_x, &mut tile_y) as u32 != 0 {
+	let (tile_x, tile_y, on_map) = MainScreen::tile_from_point(cx, main, sx, sy);
+	if !on_map {
 		return;
 	}
 	let (x, y) = (tile_x, tile_y);

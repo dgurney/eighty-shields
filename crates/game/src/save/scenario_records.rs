@@ -102,12 +102,12 @@ impl Scenario {
 			if let (Some(to), Some(old)) =
 				(array.get_mut(i), record_at(&mut self.start_locations, i))
 			{
-				*to = old.clone();
+				*to = *old;
 			}
 		}
 		self.start_locations = None;
 		if let Some(last) = array.get_mut(self.start_location_count as usize) {
-			*last = from.clone();
+			*last = *from;
 		}
 		self.start_locations = Some(array);
 		self.start_location_count += 1;

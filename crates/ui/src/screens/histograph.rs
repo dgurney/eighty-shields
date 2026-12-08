@@ -204,7 +204,7 @@ pub fn histograph_compare(a: &HistographRank, b: &HistographRank) -> i32 {
 	if x > y {
 		return -1;
 	}
-	if x < y { 1 } else { 0 }
+	i32::from(x < y)
 }
 
 impl VictoryStatus {

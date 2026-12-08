@@ -1114,7 +1114,7 @@ impl HallOfFame {
 		let all = hall(cx, id).all_checked != 0;
 		let now = civ3_core::timer::milliseconds();
 		let h = hall_mut(cx, id);
-		h.shown_civilizations = [if all { 0 } else { 1 }; 32];
+		h.shown_civilizations = [u8::from(!all); 32];
 		h.cleared = u8::from(all);
 		h.all_checked = u8::from(!all);
 		h.checked_at = now;

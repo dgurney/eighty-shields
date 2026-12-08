@@ -408,8 +408,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 	// the row is (its id: 0 for a folder, 1 for a file, 2 for the folder
 	// above). A name typed is a folder until it is known to be a file.
 	let mut kind;
-	let name: Vec<u8>;
-	if typed
+	let name: Vec<u8> = if typed
 		|| browser(cx, window).state != FileBrowser::SAVING
 		|| list_box_selected_id(cx, list) == 1
 	{
@@ -419,17 +418,16 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		let buffer =
 			TextField::get_text(cx, field).expect("the browser's field has its text's buffer");
 		string_trim(buffer);
-		name = cx.ui.windows.part::<TextField>(field).text_bytes().to_vec();
+		cx.ui.windows.part::<TextField>(field).text_bytes().to_vec()
 	} else {
 		let row = list_box_selected(cx, list);
 		kind = list_box_selected_id(cx, list);
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(list).rows;
 		rows.seek(cx.es, row);
-		name = rows
-			.cursor_name(cx.es)
+		rows.cursor_name(cx.es)
 			.map(<[u8]>::to_vec)
-			.unwrap_or_default();
-	}
+			.unwrap_or_default()
+	};
 	if name.is_empty() {
 		say(cx, STR_FILEWIN_ILLEGALCHAR, TEXT_FLAGS);
 		return;
@@ -541,10 +539,8 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 			}
 		}
 		1 => choose(cx),
-		2 => {
-			if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0 {
-				FileBrowser::list_folder(cx, window, Some(STR_DOT_DOT));
-			}
+		2 if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0 => {
+			FileBrowser::list_folder(cx, window, Some(STR_DOT_DOT));
 		}
 		_ => {}
 	}

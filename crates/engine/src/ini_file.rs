@@ -278,9 +278,7 @@ fn find_key<'a>(
 	// INI's name, a file the process cannot read) has none of the keys, so
 	// that each read takes its default; the original tests its null
 	// stream's end flag and faults.
-	if reader.stream.is_none() {
-		return None;
-	}
+	reader.stream.as_ref()?;
 	let mut header = vec![b'['];
 	header.extend_from_slice(cstr::view(section));
 	header.push(b']');

@@ -158,7 +158,7 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 	}
 	let ctrl = key as u32 & CTRL_BIT != 0;
 	let shift = key as u32 & SHIFT_BIT != 0;
-	let mut character = if (b'A' as i32..=b'Z' as i32).contains(&vk) {
+	let mut character = if (i32::from(b'A')..=i32::from(b'Z')).contains(&vk) {
 		vk
 	} else {
 		ch
@@ -311,7 +311,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			}
 		}
 		b'+' | b'=' | b'-' | b'_' => {
-			let up = character == b'+' as i32 || character == b'=' as i32;
+			let up = character == i32::from(b'+') || character == i32::from(b'=');
 			let s = cx.ui.windows.part_mut::<MainScreen>(screen);
 			let speed = s.scroll_speed + if up { 1 } else { -1 };
 			s.scroll_speed = speed.clamp(0, 2);
@@ -374,7 +374,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			} else if unit_class(cx, u) == AIR_CLASS {
 				issue(
 					cx,
-					if character == b'b' as i32 {
+					if character == i32::from(b'b') {
 						0x3000_0001
 					} else {
 						0x4000_1000
@@ -384,7 +384,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			} else {
 				issue(
 					cx,
-					if character == b'b' as i32 {
+					if character == i32::from(b'b') {
 						0x1000_0010
 					} else {
 						0x4000_0002
@@ -709,10 +709,8 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			}
 		}
 		b'w' => crate::net::mp_screens::unit_wait(cx),
-		b'y' => {
-			if cur.is_some() {
-				send_command(cx, 0x40);
-			}
+		b'y' if cur.is_some() => {
+			send_command(cx, 0x40);
 		}
 		_ => {}
 	}

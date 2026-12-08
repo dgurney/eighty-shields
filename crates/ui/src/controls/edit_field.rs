@@ -65,7 +65,7 @@ impl TextField {
 	pub fn line_at(cx: &UiCx<'_>, id: WindowId, offset: i32, lines: &[usize], count: i32) -> i32 {
 		let f = cx.ui.windows.part::<TextField>(id);
 		let mut k = 0;
-		while k < count && lines[k as usize] as i64 <= offset as i64 {
+		while k < count && lines[k as usize] as i64 <= i64::from(offset) {
 			k += 1;
 		}
 		let position = cx.ui.windows.part::<ScrollBar>(f.scroll_bar.id).position;

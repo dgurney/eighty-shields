@@ -361,5 +361,5 @@ pub fn history_book_compare_ranks(a: &HistoryRank, b: &HistoryRank) -> i32 {
 	if a.value > b.value {
 		return -1;
 	}
-	if a.value < b.value { 1 } else { 0 }
+	i32::from(a.value < b.value)
 }

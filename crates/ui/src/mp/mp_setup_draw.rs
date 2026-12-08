@@ -356,7 +356,7 @@ impl MpSession {
 				let r = cx.ui.net.record(k as u32 + 1);
 				(r.kind, r.player)
 			};
-			let r = session(cx, id).number_spot(k as i32);
+			let r = session(cx, id).number_spot(k);
 			let mut shown = kind == mp_player::REMOTE
 				|| ((kind == mp_player::AI || kind == mp_player::PERSON) && offline(cx));
 			if !shown && (session(cx, id).from_save != 0 || human_leader(cx)) {
@@ -371,7 +371,7 @@ impl MpSession {
 				let s = session(cx, id);
 				(s.unknown_62103, s.unknown_73f50, s.unknown_sprites_2591c)
 			};
-			let lit_row = (k as i32 == local - 1 && number_lit != 0) || k as i32 == rule_row;
+			let lit_row = (k == local - 1 && number_lit != 0) || k == rule_row;
 			let sprite = if lit_row { sprites[1] } else { sprites[0] };
 			draw_sprite(cx, sprite.0, id, r.left as u32, r.top as u32);
 			let s = session(cx, id);

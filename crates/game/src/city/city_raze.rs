@@ -386,8 +386,8 @@ impl City {
 			cx.gs,
 			kind,
 			replay_owner,
-			i32::from(c.x as i16),
-			i32::from(c.y as i16),
+			i32::from(c.x),
+			i32::from(c.y),
 			Some(&name),
 			0,
 		);
@@ -644,7 +644,7 @@ impl City {
 		let gs = &mut *cx.gs;
 		let owner = i32::from(gs.cities[city].owner);
 		let cost = |gs: &mut GameState, b: i32| Player::improvement_cost(gs, owner, b, false);
-		let plain = |gs: &mut GameState, b: i32| Player::improvement_is_plain(gs, b) as u8 != 0;
+		let plain = |gs: &mut GameState, b: i32| Player::improvement_is_plain(gs, b);
 		// The cost of its order, as the original inlines City::order_cost.
 		let order_cost = |gs: &mut GameState| {
 			let order = gs.cities[city].order;

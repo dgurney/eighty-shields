@@ -46,9 +46,9 @@ fn set_cursor_image(cx: &mut UiCx<'_>, id: WindowId, mode: i32, x: i32, y: i32) 
 /// path to it, both only where the mouse is off the map (the callee
 /// answers 1 there, and the originals go on only on 1).
 pub(crate) fn target_under_mouse(cx: &mut UiCx<'_>, id: WindowId) {
-	let (mut tile_x, mut tile_y) = (0, 0);
 	let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-	if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) == 0 {
+	let (tile_x, tile_y, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+	if on_map {
 		return;
 	}
 	MainScreen::mode_target(cx, id, tile_x, tile_y);
@@ -239,10 +239,9 @@ impl MainScreen {
 		}
 		// The target's marker on the tile under the mouse, the tile and its
 		// place on the screen where the original has them.
-		let (mut tile_x, mut tile_y) = (0, 0);
 		let (mut sx, mut sy) = (0, 0);
 		let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-		MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y);
+		let (tile_x, tile_y, _) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
 		MainScreen::tile_to_point(cx, id, tile_x, tile_y, &mut sx, &mut sy);
 		let surface = SurfaceAt::Form(screen(cx, id).turn_window.id);
 		let scale = if cx.gs.scenario.map_zoomed != 0 { 2 } else { 1 };

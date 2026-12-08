@@ -669,7 +669,7 @@ impl CityForm {
 			}
 			0x1b | 0x0d => {
 				tooltip_hide(cx);
-				play_sound_effect(&mut cx.rules(), if key == 0x1b { 1 } else { 0 });
+				play_sound_effect(&mut cx.rules(), u32::from(key == 0x1b));
 				CityForm::close_screen(cx, id);
 			}
 			0x25 | 0x64 => CityForm::previous_city(cx, id),
@@ -1852,14 +1852,13 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	font_style(cx, 0xa);
 	clear_temp(cx);
 	{
-		let text;
 		let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
-		if surplus < 0 {
+		let text = if surplus < 0 {
 			font(cx, 0xe, 1);
 			style(cx, 0x80007c00);
-			text = section_label(cx, id, CityForm::STARVING_LABEL);
+			section_label(cx, id, CityForm::STARVING_LABEL)
 		} else if surplus == 0 {
-			text = section_label(cx, id, CityForm::STAGNANT_LABEL);
+			section_label(cx, id, CityForm::STAGNANT_LABEL)
 		} else {
 			append_label(cx, section_label(cx, id, CityForm::GROWTH_LABEL));
 			append(cx, STR_SPACE.get());
@@ -1894,8 +1893,8 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 			} else {
 				CityForm::TURN_LABEL
 			};
-			text = section_label(cx, id, k);
-		}
+			section_label(cx, id, k)
+		};
 		append_label(cx, text);
 		let food = form(cx, id).food_box;
 		let eaten_top = form(cx, id).eaten_box[1];

@@ -175,7 +175,7 @@ fn game_label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 /// game's, a space and the name.
 fn label_button(cx: &mut UiCx<'_>, id: WindowId, button: WindowId, era_step: i32) {
 	let label = game_label(cx, 0x318);
-	let era = (tree(cx, id).era as i32 + era_step) as i32;
+	let era = tree(cx, id).era as i32 + era_step;
 	let name = era_name(cx, era);
 	let temp = &mut cx.es.temp_str;
 	temp.data_mut()[0] = 0;
@@ -755,7 +755,7 @@ impl TechTree {
 	/// A key: in debug mode, + or = makes every tech of the era known; the
 	/// arrows, where their buttons are shown, step the era. 1 where taken.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> i32 {
-		if debugging(cx) && (character == b'+' as i32 || character == b'=' as i32) {
+		if debugging(cx) && (character == i32::from(b'+') || character == i32::from(b'=')) {
 			if tree(cx, id).thief as u32 != !0 {
 				return 1;
 			}

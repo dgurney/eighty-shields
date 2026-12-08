@@ -161,7 +161,7 @@ impl MilitaryAdvisor {
 				}
 				let s = screen_mut(cx, id);
 				let cities = (if left { s.our_cities } else { s.shown_cities }) != 0;
-				let side = if left { 0 } else { 1 };
+				let side = usize::from(!left);
 				let limit = s.panel_row_limits[side + if cities { 0 } else { 2 }];
 				let page = if cities {
 					&mut s.first_city_row[side]
@@ -180,7 +180,7 @@ impl MilitaryAdvisor {
 		}
 		// Else the row under the pointer's scroll, among all eight
 		// rectangles.
-		let side = if left { 0 } else { 1 };
+		let side = usize::from(!left);
 		for k in 0..8 {
 			// The wheel also tests the first two adjacent name rectangles.
 			let rect: UiRect = {
@@ -214,7 +214,7 @@ impl MilitaryAdvisor {
 			}
 		}
 		// Or a bottom panel's.
-		let in_y = y <= 0x2bc && y >= 0x28a;
+		let in_y = (0x28a..=0x2bc).contains(&y);
 		let (first, middle, end) = if left {
 			(0x86, 0x13e, 0x1e6)
 		} else {
@@ -475,7 +475,7 @@ impl MilitaryAdvisor {
 					let name = if cx.gs.units[u].name[0] != 0 {
 						cx.gs.units[u].name.view().to_vec()
 					} else {
-						type_name.clone()
+						type_name
 					};
 					text_add(cx, &name);
 					text_add(cx, STR_SPACE.get());

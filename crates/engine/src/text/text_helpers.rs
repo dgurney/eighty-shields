@@ -92,12 +92,8 @@ pub fn sort_by_values(
 				if value(values, i) == target {
 					if i != last {
 						let (a, b) = (i as usize, last as usize);
-						values[a] ^= values[b];
-						values[b] ^= values[a];
-						values[a] ^= values[b];
-						indices[a] ^= indices[b];
-						indices[b] ^= indices[a];
-						indices[a] ^= indices[b];
+						values.swap(a, b);
+						indices.swap(a, b);
 					}
 					last -= 1;
 				} else {
