@@ -246,7 +246,6 @@ impl UnitTypeArt {
 	) -> u32 {
 		let mut folder = FixedString::<0x400>::new();
 		let mut value = FixedString::<100>::new();
-		let mut seconds = F32::default();
 		let resolved = resolve(paths, es, path);
 		// The path is one the resolver has just found (a file of at most
 		// MAX_PATH bytes), so it and a 100-byte name after it fit the
@@ -271,9 +270,7 @@ impl UnitTypeArt {
 				file.read_string(es, key, value.data_mut(), none);
 			};
 		let number = |es: &mut EngineState, file: &mut IniFile, key: &[u8], fallback: i32| -> i32 {
-			let mut out = 0;
-			file.read_int(es, key, &mut out, fallback);
-			out
+			file.read_int(es, key).unwrap_or(fallback)
 		};
 		file.set_section(STR_INI_SPEED);
 		let n = number(es, &mut file, STR_INI_NORMAL_SPEED, 100);
@@ -346,7 +343,9 @@ impl UnitTypeArt {
 		}
 		file.set_section(STR_INI_TIMING);
 		for k in 0..19 {
-			file.read_float(es, kind_name(es, k), &mut seconds, 0x3f00_0000);
+			// The kind's [Timing] seconds, which the original reads and
+			// ignores: the FLC's own timing gives the frame's length.
+			file.read_float(es, kind_name(es, k));
 			let a = &es.unit_type_arts[art];
 			let flc = match &a.flcs.array {
 				Some(table) => table[k],
