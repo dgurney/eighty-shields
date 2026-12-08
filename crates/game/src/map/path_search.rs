@@ -106,7 +106,7 @@ fn safe_at_sea(gs: &GameState, player: i32) -> bool {
 /// Whether the unit may enter the territory of a player it meets there (the
 /// unit's virtual is_enemy_of_player).
 fn enemy_of(gs: &mut GameState, u: UnitRef, other: i32, entering: bool) -> bool {
-	Unit::is_enemy_of_player(gs, u, other, u32::from(entering))
+	Unit::is_enemy_of_player(gs, u, other, entering)
 }
 
 /// Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,

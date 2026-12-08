@@ -195,7 +195,7 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 			.window_graphics()
 			.expect("the engine's start made the graphics object");
 		let mode_failed = if keep_res != 0 && mode != 0 {
-			Graphsy::keep_mode(cx, graphics, w, h, DEPTH_BITS, 1)
+			Graphsy::keep_mode(cx, graphics, w, h, DEPTH_BITS, true)
 		} else if refresh != 0 {
 			Graphsy::set_mode_refresh(
 				cx,

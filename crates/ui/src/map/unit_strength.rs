@@ -75,7 +75,7 @@ pub fn unit_draw_health_bar(
 	surface: SurfaceAt,
 	mut x: i32,
 	y: i32,
-	stack: u32,
+	stack: bool,
 ) {
 	let army = |cx: &UiCx<'_>| {
 		let container = cx.gs.units[u].container;
@@ -173,7 +173,7 @@ pub fn unit_draw_health_bar(
 		(bar.left - led_width + bar.right) / 2,
 		bar.top - led_height,
 	);
-	if stack as u8 == 0 {
+	if !stack {
 		return;
 	}
 	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);

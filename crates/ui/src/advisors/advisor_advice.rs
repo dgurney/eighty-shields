@@ -257,7 +257,7 @@ impl AdvisorWords {
 				if cx.gs.players[me].research != -1 {
 					return false;
 				}
-				let tech = Player::choose_research(cx.gs, me as i32, 0);
+				let tech = Player::choose_research(cx.gs, me as i32, false);
 				if tech == -1 || tech == cx.gs.scenario.tech_count {
 					return false;
 				}

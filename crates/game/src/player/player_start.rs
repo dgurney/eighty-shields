@@ -86,7 +86,7 @@ fn knows(gs: &GameState, player: i32, t: i32) -> bool {
 }
 
 fn give(cx: &mut Cx<'_>, player: i32, t: i32) {
-	Player::unlock_technology(cx, player, t, 0, 1, 0);
+	Player::unlock_technology(cx, player, t, false, 1, false);
 }
 
 /// The unit type it starts with for `type`: the last of the types that

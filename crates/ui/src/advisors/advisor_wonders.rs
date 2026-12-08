@@ -255,7 +255,7 @@ impl WondersScreen {
 		s.count = 0;
 		s.shown = [-1; 6];
 		let mut shown = 0usize;
-		let mut row = |cx: &mut UiCx<'_>, p: i32, b: i32, building_it: u32| {
+		let mut row = |cx: &mut UiCx<'_>, p: i32, b: i32, building_it: bool| {
 			let (top, count) = (screen(cx, id).top, screen(cx, id).count);
 			if count >= top + top && count < top + top + 6 {
 				WondersScreen::draw_row(cx, id, p, b, building_it);
@@ -274,14 +274,14 @@ impl WondersScreen {
 					continue;
 				}
 				if Player::has_wonder(cx.gs, p, b) {
-					row(cx, p, b, 0);
+					row(cx, p, b, false);
 				}
 				if !player_building_wonder(cx.gs, p, b) {
 					continue;
 				}
 				let me = cx.ui.screen_player();
 				if me == p || player(cx.gs, me as u32).contact[p as usize] & 1 != 0 {
-					row(cx, p, b, 1);
+					row(cx, p, b, true);
 				}
 			}
 		}
@@ -294,7 +294,7 @@ impl WondersScreen {
 		id: WindowId,
 		player_id: i32,
 		building: i32,
-		building_it: u32,
+		building_it: bool,
 	) {
 		// The picture's surface and sprite, where the original's frame has
 		// them.
@@ -423,7 +423,7 @@ impl WondersScreen {
 		}
 		text_y += 0x19;
 		temp_clear(cx);
-		if building_it as u8 == 0 {
+		if !building_it {
 			// The year it was built in, and BC or AD.
 			let year_label = label(cx, id, WonderLabel::YearLabel);
 			cx.es.temp_append(year_label.view());

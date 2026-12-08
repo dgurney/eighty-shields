@@ -263,7 +263,7 @@ fn police(gs: &mut GameState, u: UnitRef, x: i32, y: i32) {
 		return;
 	};
 	City::recompute_happiness(gs, city);
-	City::assign_citizens(gs, city, 0);
+	City::assign_citizens(gs, city, false);
 }
 
 /// The game's popup (shared) given `key`'s text, shown, and its record
@@ -849,7 +849,7 @@ impl Unit {
 				&& let Some(city) = area_city(cx.gs, from)
 				&& is_enemy(cx.gs, city, unit)
 			{
-				City::assign_citizens(cx.gs, city, 0);
+				City::assign_citizens(cx.gs, city, false);
 			}
 			if Unit::capacity(cx.gs, unit) > 0 {
 				let mut id = 0;
@@ -897,7 +897,7 @@ impl Unit {
 				CITY_RING,
 			);
 			City::stop_working_tile(cx.gs, city, n);
-			City::assign_citizens(cx.gs, city, 0);
+			City::assign_citizens(cx.gs, city, false);
 		}
 		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		police(cx.gs, unit, ux, uy);

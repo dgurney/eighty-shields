@@ -220,9 +220,9 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 				continue;
 			}
 			let mut add = |v: i32| pairs = mix(pairs, v);
-			add(Player::attitude_toward(gs, p, q, 0));
-			add(Player::attitude_toward(gs, p, q, 1));
-			add(Player::mood_toward(gs, p, q, 0));
+			add(Player::attitude_toward(gs, p, q, false));
+			add(Player::attitude_toward(gs, p, q, true));
+			add(Player::mood_toward(gs, p, q, false));
 			add(Player::compare_races(gs, p, q));
 			add(Player::relation_score(gs, p, q));
 			add(i32::from(Player::would_meet_with(gs, p, q)));
@@ -294,9 +294,9 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 			}
 			for g in -1..GOODS {
 				let mut add = |v: bool| exports = mix(exports, i32::from(v));
-				add(Player::can_export(gs, p, q, g, false, 1, false));
-				add(Player::can_export(gs, p, q, g, true, 0, false));
-				add(Player::can_import_from(gs, p, q, g, false, 0, false));
+				add(Player::can_export(gs, p, q, g, false, true, false));
+				add(Player::can_export(gs, p, q, g, true, false, false));
+				add(Player::can_import_from(gs, p, q, g, false, false, false));
 			}
 		}
 	}
@@ -583,7 +583,7 @@ fn with_cities(cx: &mut Cx<'_>, r: &mut Lcg) -> u64 {
 			if q == p {
 				continue;
 			}
-			digest = mix(digest, Player::attitude_toward(gs, p, q, 0));
+			digest = mix(digest, Player::attitude_toward(gs, p, q, false));
 			digest = mix(digest, Player::war_target_value(gs, p, q));
 			digest = mix(digest, Player::peace_value(gs, p, q));
 			digest = mix(digest, Player::passage_value(gs, p, q));

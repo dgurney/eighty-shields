@@ -264,7 +264,7 @@ impl Citizen {
 		};
 		let gs = &mut *cx.gs;
 		gs.citizens[citizen].status = u8::from(resisting);
-		City::assign_citizens(gs, city, 0);
+		City::assign_citizens(gs, city, false);
 		let worker = gs.scenario.default_citizen;
 		let z = &gs.citizens[citizen];
 		if z.status != 0 {
@@ -275,7 +275,7 @@ impl Citizen {
 				let index = z.index;
 				City::reset_specialists(gs, city, 1, index);
 			}
-			City::assign_citizens(gs, city, 0);
+			City::assign_citizens(gs, city, false);
 			gs.citizens[citizen].mood = Citizen::RESISTING;
 			return;
 		}
@@ -678,8 +678,8 @@ impl Player {
 		City::recompute_yields_and_happiness(cx.gs, city);
 		Player::recompute_maintenance(cx.gs, player);
 		Player::recompute_maintenance(cx.gs, owner);
-		City::assign_citizens(cx.gs, city, 0);
-		City::ai_set_production(cx, city, 0);
+		City::assign_citizens(cx.gs, city, false);
+		City::ai_set_production(cx, city, false);
 		let c = &cx.gs.cities[city];
 		let (rx, ry, name) = (i32::from(c.x), i32::from(c.y), c.name.view().to_vec());
 		Replay::add(cx.gs, REPLAY_TAKEN, p_id, rx, ry, Some(&name), 0);
@@ -690,7 +690,7 @@ impl Player {
 		if converted
 			|| (!involuntary && !player_is_human(cx.gs, p_id) && !player_is_human(cx.gs, owner_id))
 		{
-			let r#type = City::best_defender(cx.gs, city, 0, 1);
+			let r#type = City::best_defender(cx.gs, city, false, true);
 			let c = &cx.gs.cities[city];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
 			Player::spawn_unit(cx, player, r#type, x, y, -1, -1, 0, 0, -1);

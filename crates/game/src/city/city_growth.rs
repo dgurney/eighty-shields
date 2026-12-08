@@ -139,7 +139,7 @@ impl City {
 				City::add_or_remove_tile_yield(gs, city, n, true);
 			}
 			City::recompute_food_and_yields(gs, city);
-			City::assign_citizens(gs, city, 0);
+			City::assign_citizens(gs, city, false);
 		}
 		let owner = i32::from(gs.cities[city].owner);
 		if Player::count_wonders_with_flag(gs, owner, GROWS_CITIES, None) > 0
@@ -166,7 +166,7 @@ impl City {
 			City::recompute_production(gs, city);
 			City::recompute_commerce(gs, city);
 			City::recompute_happiness(gs, city);
-			City::assign_citizens(gs, city, 0);
+			City::assign_citizens(gs, city, false);
 		}
 		cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
 	}

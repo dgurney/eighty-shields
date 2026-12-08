@@ -137,7 +137,7 @@ impl DiplomacyForm {
 			}
 		}
 		if by_mood {
-			let mood = Player::mood_toward(cx.gs, other, me, 0);
+			let mood = Player::mood_toward(cx.gs, other, me, false);
 			if mood == 4 {
 				skip = skip.wrapping_add(2u32.wrapping_mul(count));
 			} else if mood != 0 {
@@ -310,7 +310,8 @@ impl DiplomacyForm {
 	pub fn ai_mood(cx: &mut UiCx<'_>, id: WindowId) {
 		let me = cx.ui.screen_player();
 		let other = form(cx, id).other;
-		let mut mood = (0x32 - 3 * Player::attitude_toward(cx.gs, other, me, 0)).clamp(0x14, 0x50);
+		let mut mood =
+			(0x32 - 3 * Player::attitude_toward(cx.gs, other, me, false)).clamp(0x14, 0x50);
 		// The AI's answer to the trade, as a message: its acceptance, or one
 		// of its four rejections.
 		match consider_trade(cx, id).answer {

@@ -574,7 +574,7 @@ impl Governor {
 			if let Some(other) = find_city(cx.gs, other_id)
 				&& i32::from(cx.gs.cities[other].owner) == player
 			{
-				City::assign_citizens(cx.gs, other, 0);
+				City::assign_citizens(cx.gs, other, false);
 			}
 			other_id += 1;
 		}

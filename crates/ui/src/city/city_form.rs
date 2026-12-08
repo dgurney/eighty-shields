@@ -721,7 +721,7 @@ impl CityForm {
 				for n in 0..9usize {
 					let kept = cx.gs.players[screen as usize].kept_queue[n];
 					let can = if kept.r#type == City::IMPROVEMENT {
-						City::can_build_improvement(cx.gs, city, kept.id, 1)
+						City::can_build_improvement(cx.gs, city, kept.id, true)
 					} else if kept.r#type == City::UNIT {
 						City::can_build_unit(cx.gs, city, kept.id, true, false)
 					} else {

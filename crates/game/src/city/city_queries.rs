@@ -162,19 +162,19 @@ fn destructible(gs: &GameState, b: i32) -> bool {
 		== 0
 }
 
-/// The n-th tile around the city, through neighbor_offset into `dx` and
-/// `dy`, wrapped as the original inlines it.
-fn around(gs: &GameState, dx: &mut i32, dy: &mut i32, n: i32, city: CityRef) -> (i32, i32) {
-	(*dx, *dy) = neighbor_offset(n);
+/// The n-th tile around the city, by neighbor_offset, wrapped as the
+/// original inlines it.
+fn around(gs: &GameState, n: i32, city: CityRef) -> (i32, i32) {
+	let (dx, dy) = neighbor_offset(n);
 	let map = &gs.scenario.map;
 	let c = &gs.cities[city];
 	let x = wrap_coord(
-		i32::from(c.x) + *dx,
+		i32::from(c.x) + dx,
 		map.width,
 		map.wrap_flags & Map::WRAPS_X != 0,
 	);
 	let y = wrap_coord(
-		i32::from(c.y) + *dy,
+		i32::from(c.y) + dy,
 		map.height,
 		map.wrap_flags & Map::WRAPS_Y != 0,
 	);
@@ -479,15 +479,15 @@ impl City {
 			) != 0
 	}
 
-	/// Whether it can build an improvement: its owner can (with `strict`, the
-	/// caller's dword, whose low byte is the flag), one it does not have and
-	/// that is not obsolete, with its resources (where flags say so on its own
-	/// tiles) and the place, size and buildings it needs; with `strict` not a
-	/// building that is not plain while it has shields towards an order of
-	/// status 0x10; none its owner's cities have without building it.
-	pub fn can_build_improvement(gs: &mut GameState, city: CityRef, b: i32, strict: u32) -> bool {
+	/// Whether it can build an improvement: its owner can (with `strict`), one
+	/// it does not have and that is not obsolete, with its resources (where
+	/// flags say so on its own tiles) and the place, size and buildings it
+	/// needs; with `strict` not a building that is not plain while it has
+	/// shields towards an order of status 0x10; none its owner's cities have
+	/// without building it.
+	pub fn can_build_improvement(gs: &mut GameState, city: CityRef, b: i32, strict: bool) -> bool {
 		let owner = owner_of(gs, city);
-		if !Player::can_build_improvement(gs, owner, b, strict as u8 != 0) {
+		if !Player::can_build_improvement(gs, owner, b, strict) {
 			return false;
 		}
 		if City::has_improvement(gs, city, b, true) || obsolete(gs, city, b) {
@@ -535,7 +535,7 @@ impl City {
 			return false;
 		}
 		let c = &gs.cities[city];
-		if strict as u8 != 0
+		if strict
 			&& c.status & STATUS_10 != 0
 			&& c.shields > 1
 			&& !Player::improvement_is_plain(gs, b)
@@ -550,7 +550,6 @@ impl City {
 		}
 		if flags & Building::REQUIRED_RESOURCES_IN_RADIUS != 0 {
 			// The radius's offsets are locals of the frame.
-			let (mut dx, mut dy) = (0, 0);
 			for i in 0..2 {
 				let r = scenario::building(gs, b).required_resources[i];
 				if r == -1 {
@@ -561,7 +560,7 @@ impl City {
 					if n >= CITY_TILES {
 						return false;
 					}
-					let (x, y) = around(gs, &mut dx, &mut dy, n, city);
+					let (x, y) = around(gs, n, city);
 					let map = &gs.scenario.map;
 					n += 1;
 					if x < 0 || x >= map.width || y < 0 || y >= map.height {
@@ -1036,9 +1035,8 @@ impl City {
 
 	/// Whether one of the eight tiles round it is of the landmass `sea`.
 	pub fn on_sea(gs: &GameState, city: CityRef, sea: i32) -> bool {
-		let (mut dx, mut dy) = (0, 0);
 		for n in 1..9 {
-			let (x, y) = around(gs, &mut dx, &mut dy, n, city);
+			let (x, y) = around(gs, n, city);
 			if !gs.scenario.map.in_bounds(x, y) {
 				continue;
 			}
@@ -1053,12 +1051,9 @@ impl City {
 		false
 	}
 
-	/// Whether the n-th tile around it is in its area. The x offset is the
-	/// argument's slot, the y offset a local of the frame.
+	/// Whether the n-th tile around it is in its area.
 	pub fn tile_in_area(gs: &GameState, city: CityRef, n: i32) -> bool {
-		let mut result = 0;
-		let mut n_slot = n;
-		let (x, y) = around(gs, &mut n_slot, &mut result, n, city);
+		let (x, y) = around(gs, n, city);
 		if !gs.scenario.map.in_bounds(x, y) {
 			return false;
 		}

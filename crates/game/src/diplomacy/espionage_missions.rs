@@ -927,7 +927,7 @@ impl Player {
 	/// A mission of its espionage record `slot` (0 the diplomat's, 1 the
 	/// spy's) toward q.
 	pub fn choose_espionage(cx: &mut Cx<'_>, player: i32, slot: i32, q: i32) {
-		let mood = Player::mood_toward(cx.gs, player, q, 0);
+		let mood = Player::mood_toward(cx.gs, player, q, false);
 		let mut n = MOOD_DRAWS.get(mood as u32 as usize).copied().unwrap_or(0);
 		let p = &cx.gs.players[at(player)];
 		if p.at_war[at(q)] != 0 || p.relations[at(q)][RELATION_SPIES_CAUGHT as usize] > 0 {

@@ -164,7 +164,7 @@ pub fn city_toggle_tile(cx: &mut UiCx<'_>, city: CityRef, index: i32) {
 		cx.gs.cities[city].governor &= !GOVERNS_CITIZENS;
 	}
 	if index == 0 {
-		City::assign_citizens(cx.gs, city, 1);
+		City::assign_citizens(cx.gs, city, true);
 		return;
 	}
 	let tile = cx.gs.scenario.map.tile_at(cx.gs, x, y);

@@ -376,14 +376,14 @@ impl Player {
 			if bulbs >= Player::research_cost(cx.gs, player, research, false) {
 				let mut t = cx.gs.players[pl].research;
 				if t == -1 {
-					t = Player::choose_research(cx.gs, player, 1);
+					t = Player::choose_research(cx.gs, player, true);
 				}
 				if t != -1 {
 					if is_multiplayer(cx.gs) {
 						let id = id_of(cx.gs, player);
 						cx.ui.unlock_technology(cx.gs, cx.es, id, t, 1, 1, 1);
 					} else {
-						Player::unlock_technology(cx, player, t, 1, 1, 1);
+						Player::unlock_technology(cx, player, t, true, 1, true);
 					}
 				}
 			}
@@ -456,7 +456,7 @@ impl Player {
 				cx.ui
 					.unlock_technology(cx.gs, cx.es, id, tech, 0, silent as u8, 1);
 			} else {
-				Player::unlock_technology(cx, player, tech, 0, silent, 1);
+				Player::unlock_technology(cx, player, tech, false, silent, true);
 			}
 		}
 	}
@@ -509,7 +509,7 @@ impl Player {
 				front(cx.gs, player)
 			} else {
 				let id = id_of(cx.gs, player);
-				Player::choose_research(cx.gs, id, 0)
+				Player::choose_research(cx.gs, id, false)
 			};
 			if chosen == cx.gs.scenario.tech_count || chosen == -1 {
 				let count = cx.gs.scenario.tech_count;
@@ -617,7 +617,7 @@ impl Player {
 		} else {
 			drop_spent_goals(cx.gs, player);
 			if cx.gs.players[pl].research_goals.count == 0 {
-				let choice = Player::choose_research(cx.gs, player, 1);
+				let choice = Player::choose_research(cx.gs, player, true);
 				push_back(cx.gs, player, choice);
 			}
 		}

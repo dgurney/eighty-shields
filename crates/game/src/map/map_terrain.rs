@@ -71,14 +71,10 @@ fn on_map16(map: &Map, p: Place) -> bool {
 	((p.x as u32 & 0xffff) as i32) < map.width && ((p.y as u32 & 0xffff) as i32) < map.height
 }
 
-/// The offset of the n-th tile around one (neighbor_offset), through the
-/// dwords at dx_at and dy_at, which it writes.
-fn offset_of(n: i32, dx_at: &mut i32, dy_at: &mut i32) -> Place {
-	(*dx_at, *dy_at) = neighbor_offset(n);
-	Place {
-		x: *dx_at,
-		y: *dy_at,
-	}
+/// The offset of the n-th tile around one (neighbor_offset).
+fn offset_of(n: i32) -> Place {
+	let (dx_at, dy_at) = neighbor_offset(n);
+	Place { x: dx_at, y: dy_at }
 }
 
 /// The four tiles that share an edge with a tile, (dx, dy), as the table at
@@ -235,8 +231,6 @@ impl Map {
 	pub fn choose_terrain_art(cx: &mut Cx<'_>) {
 		let mut rng2 = Random::default();
 		let mut rng = Random::default();
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		const FUNCTION: &str = "map_choose_terrain_art";
 		let mut found_again = false;
 		let mut i = 0u32;
@@ -425,7 +419,7 @@ impl Map {
 								}
 								let mut plain = 1u8;
 								for n in 0..9 {
-									let o = offset_of(n, &mut dx_at, &mut dy_at);
+									let o = offset_of(n);
 									let r = wrapped(map, q.x, q.y, o.x, o.y);
 									if !on_map(map, r) {
 										continue;
@@ -512,8 +506,6 @@ impl Map {
 	/// neighbour changes instead: to grassland (forest again where it was
 	/// forest), or to coast.
 	pub fn fix_tundra_and_coasts(cx: &mut Cx<'_>) {
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		const FUNCTION: &str = "map_fix_tundra_and_coasts";
 		let mut i = 0u32;
 		while (i as i32) < i32::from(cx.gs.scenario.map.tile_count) {
@@ -532,7 +524,7 @@ impl Map {
 			let x16 = (p.x as u32 & 0xffff) as i32;
 			let y16 = (p.y as u32 & 0xffff) as i32;
 			for n in 1..9 {
-				let o = offset_of(n, &mut dx_at, &mut dy_at);
+				let o = offset_of(n);
 				let q = wrapped(&cx.gs.scenario.map, x16, y16, o.x, o.y);
 				if !on_map(&cx.gs.scenario.map, q) {
 					continue;
@@ -589,8 +581,6 @@ impl Map {
 		around_carried: Option<&mut [u16; 4]>,
 	) {
 		let mut rng = Random::default();
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let mut around = [0u16; 4];
 		fn region_index(map: &Map, p: Place) -> usize {
 			map.tile_index(p.x, p.y) as usize
@@ -675,7 +665,7 @@ impl Map {
 				}
 				before = placed;
 				for n in (0..=1).rev() {
-					let o = offset_of(n, &mut dx_at, &mut dy_at);
+					let o = offset_of(n);
 					let p = wrapped(&gs.scenario.map, x, y, o.x, o.y);
 					if !on_map(&gs.scenario.map, p)
 						|| !same_land(gs, Place { x, y }, p)
@@ -759,8 +749,6 @@ impl Map {
 	pub fn make_climate(cx: &mut Cx<'_>) {
 		let mut noise = Box::<NoiseMap>::default();
 		let mut rng = Random::default();
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		const FUNCTION: &str = "map_make_climate";
 		let w = cx.gs.scenario.map.world;
 
@@ -841,7 +829,7 @@ impl Map {
 			let mut near = 0u8;
 			let mut n = 1u32;
 			while (n as u16) < 25 {
-				let o = offset_of((n & 0xffff) as i32, &mut dx_at, &mut dy_at);
+				let o = offset_of((n & 0xffff) as i32);
 				let q = wrapped(map, x16, y16, o.x, o.y);
 				if on_map16(map, q) && is_water(cx.gs, at_xy(cx.gs, q.x, q.y)) {
 					near = if (n as u16) < 9 { 2 } else { 1 };
@@ -939,7 +927,7 @@ impl Map {
 			let mut chance = 0x32u8;
 			let mut n = 0u32;
 			while (n as u16) < 0x31 {
-				let o = offset_of((n & 0xffff) as i32, &mut dx_at, &mut dy_at);
+				let o = offset_of((n & 0xffff) as i32);
 				let ring = n as u16;
 				n += 1;
 				let map = &cx.gs.scenario.map;
@@ -1056,8 +1044,6 @@ impl Map {
 	/// one call to the next.
 	pub fn make_regions(gs: &mut GameState) {
 		let mut rng = Random::default();
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		const FUNCTION: &str = "map_make_regions";
 
 		let mut order = vec![0u16; (u32::from(gs.scenario.map.tile_count) & 0xffff) as usize];
@@ -1100,7 +1086,7 @@ impl Map {
 		// Tile j joins the region of a neighbour of its landmass that has
 		// one: of the four that share an edge with it (`edges`), or of the
 		// eight.
-		let mut join = |gs: &mut GameState, rng: &mut Random, i: u32, j: u32, edges: bool| {
+		let join = |gs: &mut GameState, rng: &mut Random, i: u32, j: u32, edges: bool| {
 			if landmass_at(gs, at(j)) != landmass_at(gs, at(i)) {
 				return false;
 			}
@@ -1120,7 +1106,7 @@ impl Map {
 				let q = if edges {
 					wrapped(map, x, y, EDGE_DX[d as usize], EDGE_DY[d as usize])
 				} else {
-					let o = offset_of(i32::from(d) + 1, &mut dx_at, &mut dy_at);
+					let o = offset_of(i32::from(d) + 1);
 					wrapped(map, x, y, o.x, o.y)
 				};
 				k += 1;
@@ -1206,8 +1192,6 @@ impl Map {
 
 	/// Recursive, depth first, in neighbor_offset's order of the eight.
 	pub fn spread_terrain(cx: &mut Cx<'_>, x: i32, y: i32, terrain: i32, visited: &mut [u8]) {
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let here = cx.gs.scenario.map.tile_index(x, y) as u32;
 		visited[here as usize] = 1;
 		let stops = |gs: &GameState, tx: i32, ty: i32| hilly(terrain_of(gs, at_xy(gs, tx, ty)));
@@ -1218,7 +1202,7 @@ impl Map {
 			set_terrain(cx, at_xy(cx.gs, x, y), terrain, -1, -1);
 		}
 		for n in 1..9 {
-			let o = offset_of(n, &mut dx_at, &mut dy_at);
+			let o = offset_of(n);
 			let map = &cx.gs.scenario.map;
 			let q = wrapped(map, x, y, o.x, o.y);
 			if !on_map(map, q) {

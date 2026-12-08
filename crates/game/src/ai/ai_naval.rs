@@ -567,7 +567,7 @@ impl Unit {
 		let mut length: i32 = 0;
 		let land_of = |gs: &GameState, x: i32, y: i32| i32::from(landmass_at(gs, x, y));
 		let ability = |gs: &GameState, a: i32| Unit::has_ability(gs, u, a);
-		let enemy0 = |gs: &mut GameState, p: i32| Unit::is_enemy_of_player(gs, u, p, 0);
+		let enemy0 = |gs: &mut GameState, p: i32| Unit::is_enemy_of_player(gs, u, p, false);
 		let fortify = |cx: &mut Cx<'_>| {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 1);
@@ -674,7 +674,12 @@ impl Unit {
 		let mut decide = |cx: &mut Cx<'_>| -> i32 {
 			// The escortees it seeks: loaded, away from a city and slower,
 			// then with fewer of these.
-			const ESCORTEES: [[u32; 3]; 4] = [[1, 1, 1], [0, 1, 1], [0, 0, 1], [0, 0, 0]];
+			const ESCORTEES: [[bool; 3]; 4] = [
+				[true, true, true],
+				[false, true, true],
+				[false, false, true],
+				[false, false, false],
+			];
 			for [loaded, away, slower] in ESCORTEES {
 				for s in [10, 11] {
 					if Unit::seek_escortee(cx, u, s, slower, away, loaded) {

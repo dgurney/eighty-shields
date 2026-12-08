@@ -87,7 +87,7 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	let sacrifice = sacrifice.unwrap();
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
-	Player::unlock_technology(&mut h.cx(), ai_id, sacrifice, 0, 1, 0);
+	Player::unlock_technology(&mut h.cx(), ai_id, sacrifice, false, 1, false);
 	h.require(
 		Player::knows_tech_with_flags(&h.gs, ai_id, 0x100000),
 		"The AI knows Ritual Sacrifice",

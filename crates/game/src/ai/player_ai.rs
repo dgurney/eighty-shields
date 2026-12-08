@@ -598,7 +598,7 @@ impl Player {
 
 	/// Of the techs it can research (slot 0x58), the first of the best value
 	/// above 0 (tech_value(tech, true, noise)), else the tech count.
-	pub fn choose_research(gs: &mut GameState, player: i32, noise: u32) -> i32 {
+	pub fn choose_research(gs: &mut GameState, player: i32, noise: bool) -> i32 {
 		let mut best = 0;
 		let mut choice = -1;
 		let count = gs.scenario.tech_count;
@@ -609,7 +609,7 @@ impl Player {
 			// The original tests all of eax, which the real function leaves
 			// 0 or 1.
 			if Player::can_research(gs, player, t) {
-				let v = Player::tech_value(gs, player, t, true, noise as u8 != 0);
+				let v = Player::tech_value(gs, player, t, true, noise);
 				if v > best {
 					best = v;
 					choice = t;

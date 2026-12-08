@@ -49,8 +49,8 @@ fn test_trade_routes(h: &mut Harness) {
 			if !resource.is_strategic() && !resource.is_luxury() {
 				continue;
 			}
-			let available = Player::can_import_from(&h.gs, 1, other, good, false, 1, true);
-			let spare = Player::can_import_from(&h.gs, 1, other, good, true, 1, true);
+			let available = Player::can_import_from(&h.gs, 1, other, good, false, true, true);
+			let spare = Player::can_import_from(&h.gs, 1, other, good, true, true, true);
 			let rec = Record::new()
 				.add("available", available)
 				.add("spare", spare)
@@ -83,8 +83,8 @@ fn test_diplomatic_attitude(h: &mut Harness) {
 			continue;
 		}
 		h.set_game_rng(SEED);
-		let attitude = Player::attitude_toward(&mut h.gs, 1, other, 0);
-		let alone = Player::attitude_toward(&mut h.gs, 1, other, 1);
+		let attitude = Player::attitude_toward(&mut h.gs, 1, other, false);
+		let alone = Player::attitude_toward(&mut h.gs, 1, other, true);
 		let rec = Record::new()
 			.add("attitude", attitude)
 			.add("relative_attitude", alone)
@@ -273,7 +273,7 @@ fn test_hotseat_trade_table(h: &mut Harness) {
 		"The stock rules include a technology for passage",
 	);
 	if !Player::has_tech(&h.gs, me, technology) {
-		Player::unlock_technology(&mut h.cx(), me, technology, 0, 1, 1);
+		Player::unlock_technology(&mut h.cx(), me, technology, false, 1, true);
 	}
 	if h.gs.players[me as usize].embassy[other as usize] == 0 {
 		let made = Player::establish_embassy(&mut h.cx(), me, other);

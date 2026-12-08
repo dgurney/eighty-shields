@@ -195,7 +195,7 @@ enum Goal {
 fn seek(
 	cx: &mut Cx<'_>,
 	u: UnitRef,
-	own: u32,
+	own: bool,
 	turns: i32,
 	goals: Vec<(Goal, i32, i32)>,
 	holder: &dyn Fn(&mut GameState, Goal, i32, i32) -> (bool, bool),
@@ -230,7 +230,7 @@ fn seek(
 				ex = x;
 				ey = y;
 			}
-		} else if mine && own as u8 != 0 {
+		} else if mine && own {
 			if !open(cx.gs, x, y) || path(cx, u, x, y, 0x81, Some(&mut length)) <= 0 {
 				continue;
 			}
@@ -552,7 +552,7 @@ fn attack_target(cx: &mut Cx<'_>, u: UnitRef, land: i32, length: &mut i32, funct
 		if holder == -1 {
 			continue;
 		}
-		if !Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y)) {
+		if !Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y) as u8 != 0) {
 			continue;
 		}
 		let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y);
@@ -967,8 +967,8 @@ impl Unit {
 	/// Whether a wounded unit of a race not its owner's may be given up,
 	/// where its owner knows a tech of flag 0x100000 (C3X's
 	/// Unit_ai_can_sacrifice): not the barbarians', not of ability 0xd; with
-	/// `in_city`'s low byte only in a city.
-	pub fn ai_can_sacrifice(gs: &mut GameState, unit: UnitRef, in_city: u32) -> bool {
+	/// with `in_city` only in a city.
+	pub fn ai_can_sacrifice(gs: &mut GameState, unit: UnitRef, in_city: bool) -> bool {
 		let owner = gs.units[unit].owner;
 		if owner == 0 || Unit::has_ability(gs, unit, 0xd) {
 			return false;
@@ -983,7 +983,7 @@ impl Unit {
 			return false;
 		}
 		let (x, y) = xy(gs, unit);
-		in_city as u8 == 0 || city_at(gs, x, y).is_some()
+		!in_city || city_at(gs, x, y).is_some()
 	}
 
 	/// Whether (x, y) no longer needs the escort: for an attacker (strategy
@@ -1035,11 +1035,11 @@ impl Unit {
 			let mut direction = 0;
 			let mut chosen = false;
 			if land {
-				direction = Unit::ai_seek_city(cx, u, 0, 1);
+				direction = Unit::ai_seek_city(cx, u, false, 1);
 				chosen = direction != 0;
 			}
 			if !chosen && cx.gs.game.flags & 0x2000 != 0 {
-				direction = Unit::ai_seek_victory_location(cx, u, 0, 1);
+				direction = Unit::ai_seek_victory_location(cx, u, false, 1);
 				chosen = direction != 0;
 			}
 			let (lx, ly) = xy(cx.gs, led);
@@ -1094,9 +1094,9 @@ impl Unit {
 		if !Unit::ai_escort(cx, u) {
 			let owner = cx.gs.units[u].owner;
 			if !player_is_human(cx.gs, cx.gs.players[owner as usize].id)
-				&& Unit::ai_can_sacrifice(cx.gs, u, 0)
+				&& Unit::ai_can_sacrifice(cx.gs, u, false)
 			{
-				if !Unit::ai_can_sacrifice(cx.gs, u, 0) {
+				if !Unit::ai_can_sacrifice(cx.gs, u, false) {
 					Unit::skip_turn(cx.gs, u);
 				}
 				let (x, y) = xy(cx.gs, u);
@@ -1380,7 +1380,7 @@ impl Unit {
 		if territory == 0 {
 			return 0;
 		}
-		if !Unit::is_enemy_of_player(gs, unit, territory, 0) {
+		if !Unit::is_enemy_of_player(gs, unit, territory, false) {
 			return 0;
 		}
 		if !Unit::can_pillage(gs, unit, x, y) {
@@ -1491,7 +1491,7 @@ impl Unit {
 			return value;
 		}
 		let mut result = 0;
-		if Unit::is_enemy_of_player(gs, u, holder, 0) {
+		if Unit::is_enemy_of_player(gs, u, holder, false) {
 			let unit_class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
 			let mut walls = 0;
 			if let Some(c) = city {
@@ -1577,7 +1577,7 @@ impl Unit {
 	/// Unit turn dispatch's search of a city of its landmass (an empty one
 	/// of its owner's where `own`, or an enemy's without a defender) within
 	/// `turns`: the direction toward it, or 0.
-	pub fn ai_seek_city(cx: &mut Cx<'_>, unit: UnitRef, own: u32, turns: i32) -> i32 {
+	pub fn ai_seek_city(cx: &mut Cx<'_>, unit: UnitRef, own: bool, turns: i32) -> i32 {
 		let u = unit;
 		let mut goals = Vec::new();
 		let mut i = 0;
@@ -1599,7 +1599,7 @@ impl Unit {
 					unreachable!("the cities' search has cities")
 				};
 				let owner = u32::from(gs.cities[city].owner);
-				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, 1);
+				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, true);
 				(enemy, !enemy && owner == gs.units[u].owner as u32)
 			},
 			&|gs, x, y| garrison_open(gs, u, x, y),
@@ -1610,7 +1610,7 @@ impl Unit {
 	/// Its search of a victory location of its landmass, for a land unit:
 	/// one that no one or an enemy holds, or one its owner holds where
 	/// `own`.
-	pub fn ai_seek_victory_location(cx: &mut Cx<'_>, unit: UnitRef, own: u32, turns: i32) -> i32 {
+	pub fn ai_seek_victory_location(cx: &mut Cx<'_>, unit: UnitRef, own: bool, turns: i32) -> i32 {
 		let u = unit;
 		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != 0 {
 			return 0;
@@ -1625,7 +1625,7 @@ impl Unit {
 			&|gs, _, x, y| {
 				let owner = gs.units[u].owner;
 				let holder = holder_at(gs, x, y, owner, true);
-				let enemy = holder == -1 || Unit::is_enemy_of_player(gs, u, holder, 1);
+				let enemy = holder == -1 || Unit::is_enemy_of_player(gs, u, holder, true);
 				(enemy, !enemy && holder == owner)
 			},
 			&|gs, x, y| garrison_open(gs, u, x, y),
@@ -1637,7 +1637,7 @@ impl Unit {
 	/// enemy's, or its owner's where `own` that no defender (for an
 	/// attacker, no defender or attacker) holds and that a city of its
 	/// owner's is connected to.
-	pub fn seek_colony(cx: &mut Cx<'_>, unit: UnitRef, own: u32, turns: i32) -> i32 {
+	pub fn seek_colony(cx: &mut Cx<'_>, unit: UnitRef, own: bool, turns: i32) -> i32 {
 		let u = unit;
 		let goals = building_goals(cx.gs, &cx.gs.colony_list);
 		seek(
@@ -1651,7 +1651,7 @@ impl Unit {
 					unreachable!("the colonies' search has colonies")
 				};
 				let owner = u32::from(gs.map_buildings[b].owner());
-				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, 1);
+				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, true);
 				(enemy, !enemy && owner == gs.units[u].owner as u32)
 			},
 			&|gs, x, y| {
@@ -1712,9 +1712,9 @@ impl Unit {
 		cx: &mut Cx<'_>,
 		unit: UnitRef,
 		s: i32,
-		slower: u32,
-		away: u32,
-		loaded: u32,
+		slower: bool,
+		away: bool,
+		loaded: bool,
 	) -> bool {
 		let u = unit;
 		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).ai_strategies & bit(s) != 0
@@ -1746,20 +1746,20 @@ impl Unit {
 			{
 				continue;
 			}
-			if slower as u8 != 0 {
+			if slower {
 				let theirs = Unit::max_move_points(gs, e);
 				if theirs > Unit::max_move_points(gs, u) {
 					continue;
 				}
 			}
-			if away as u8 != 0 {
+			if away {
 				let (ex, ey) = xy(gs, e);
 				let state = gs.units[e].state;
 				if gs.tiles[tile_at(gs, ex, ey)].has_city() && (state == 1 || state == 0xf) {
 					continue;
 				}
 			}
-			if loaded as u8 != 0 && Unit::carried_count(gs, e) as u32 == 0 {
+			if loaded && Unit::carried_count(gs, e) as u32 == 0 {
 				continue;
 			}
 			if s != 0xb && s != 0xa {
@@ -2572,10 +2572,10 @@ impl Unit {
 				break;
 			}
 			if direction == 0 {
-				direction = Unit::ai_seek_city(cx, u, 0, 1);
+				direction = Unit::ai_seek_city(cx, u, false, 1);
 			}
 			if direction == 0 {
-				direction = Unit::seek_colony(cx, u, 0, 2);
+				direction = Unit::seek_colony(cx, u, false, 2);
 			}
 			if direction == 0 {
 				if pillage_here(cx, u) {
@@ -2703,17 +2703,17 @@ impl Unit {
 					return HAD_TURN;
 				}
 			}
-			let d = Unit::ai_seek_city(cx, u, 0, 1);
+			let d = Unit::ai_seek_city(cx, u, false, 1);
 			if d != 0 {
 				return d;
 			}
 			if cx.gs.game.flags & 0x2000 != 0 {
-				let d = Unit::ai_seek_victory_location(cx, u, 0, 1);
+				let d = Unit::ai_seek_victory_location(cx, u, false, 1);
 				if d != 0 {
 					return d;
 				}
 			}
-			let d = Unit::seek_colony(cx, u, 0, 1);
+			let d = Unit::seek_colony(cx, u, false, 1);
 			if d != 0 {
 				return d;
 			}
@@ -2762,7 +2762,7 @@ impl Unit {
 				if holder == -1 || holder == 0 {
 					continue;
 				}
-				if !Unit::is_enemy_of_player(cx.gs, u, holder, 1) {
+				if !Unit::is_enemy_of_player(cx.gs, u, holder, true) {
 					continue;
 				}
 				let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;
@@ -2889,12 +2889,14 @@ impl Unit {
 		let defenders_here = |gs: &mut GameState| count_at(gs, Some(u), 3, 1, -1, -1);
 		let defenders_at =
 			|gs: &mut GameState, x: i32, y: i32| count_units_at(gs, x, y, 3, 1, -1, -1);
-		let escort = |cx: &mut Cx<'_>, s: i32, slower: u32, away: u32| {
-			Unit::seek_escortee(cx, u, s, slower, away, 0)
+		let escort = |cx: &mut Cx<'_>, s: i32, slower: bool, away: bool| {
+			Unit::seek_escortee(cx, u, s, slower, away, false)
 		};
 		// The player's own or no one's territory, or an enemy's.
 		let not_rival = |gs: &mut GameState, t: u32| {
-			t == 0 || t == gs.units[u].owner as u32 || Unit::is_enemy_of_player(gs, u, t as i32, 0)
+			t == 0
+				|| t == gs.units[u].owner as u32
+				|| Unit::is_enemy_of_player(gs, u, t as i32, false)
 		};
 		let owner_flags = |gs: &GameState| {
 			landmass_count(gs.players[owner as usize].unknown_1600.as_deref(), land)
@@ -2935,10 +2937,10 @@ impl Unit {
 					return HAD_TURN;
 				}
 			}
-			if flags(cx.gs) & 0x1800 != 0 && escort(cx, 0x13, 0, 0) {
+			if flags(cx.gs) & 0x1800 != 0 && escort(cx, 0x13, false, false) {
 				return HAD_TURN;
 			}
-			if flags(cx.gs) & 0x2_4000 != 0 && escort(cx, 0x12, 0, 0) {
+			if flags(cx.gs) & 0x2_4000 != 0 && escort(cx, 0x12, false, false) {
 				return HAD_TURN;
 			}
 			if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[1] & 0x1000_4000 != 0
@@ -2946,7 +2948,10 @@ impl Unit {
 			{
 				return HAD_TURN;
 			}
-			if escort(cx, 0xe, 0, 0) || escort(cx, 4, 1, 0) || escort(cx, 0xd, 0, 0) {
+			if escort(cx, 0xe, false, false)
+				|| escort(cx, 4, true, false)
+				|| escort(cx, 0xd, false, false)
+			{
 				return HAD_TURN;
 			}
 			let (ux, uy) = xy(cx.gs, u);
@@ -3032,17 +3037,17 @@ impl Unit {
 					return HAD_TURN;
 				}
 			}
-			let d = Unit::ai_seek_city(cx, u, 1, 3);
+			let d = Unit::ai_seek_city(cx, u, true, 3);
 			if d != 0 {
 				return d;
 			}
 			if flags(cx.gs) & 0x2000 != 0 {
-				let d = Unit::ai_seek_victory_location(cx, u, 1, 3);
+				let d = Unit::ai_seek_victory_location(cx, u, true, 3);
 				if d != 0 {
 					return d;
 				}
 			}
-			let d = Unit::seek_colony(cx, u, 1, 3);
+			let d = Unit::seek_colony(cx, u, true, 3);
 			if d != 0 {
 				return d;
 			}
@@ -3054,7 +3059,7 @@ impl Unit {
 			if d != 0 {
 				return d;
 			}
-			if escort(cx, 2, 0, 1) {
+			if escort(cx, 2, false, true) {
 				return HAD_TURN;
 			}
 			let d = attack_target(cx, u, land, &mut near_length, "unit_ai_defence");
@@ -3239,7 +3244,7 @@ impl Unit {
 					return HAD_TURN;
 				}
 			}
-			if escort(cx, 0, 1, 0) {
+			if escort(cx, 0, true, false) {
 				return HAD_TURN;
 			}
 			{
@@ -3333,7 +3338,7 @@ impl Unit {
 			let defenders = at_unit(gs, 1);
 			defenders + at_unit(gs, 0)
 		};
-		let escort = |cx: &mut Cx<'_>, s: i32| Unit::seek_escortee(cx, u, s, 0, 0, 0);
+		let escort = |cx: &mut Cx<'_>, s: i32| Unit::seek_escortee(cx, u, s, false, false, false);
 		let owner_flags = |gs: &GameState| {
 			landmass_count(gs.players[owner as usize].unknown_1600.as_deref(), land)
 		};
@@ -3510,17 +3515,17 @@ impl Unit {
 					return HAD_TURN;
 				}
 			}
-			let d = Unit::ai_seek_city(cx, u, 1, 1);
+			let d = Unit::ai_seek_city(cx, u, true, 1);
 			if d != 0 {
 				return d;
 			}
 			if flags(cx.gs) & 0x2000 != 0 {
-				let d = Unit::ai_seek_victory_location(cx, u, 1, 1);
+				let d = Unit::ai_seek_victory_location(cx, u, true, 1);
 				if d != 0 {
 					return d;
 				}
 			}
-			let d = Unit::seek_colony(cx, u, 1, 1);
+			let d = Unit::seek_colony(cx, u, true, 1);
 			if d != 0 {
 				return d;
 			}
@@ -3556,7 +3561,7 @@ impl Unit {
 					if holder == -1 {
 						continue;
 					}
-					if !Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y)) {
+					if !Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y) as u8 != 0) {
 						continue;
 					}
 					let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y);
@@ -3754,7 +3759,7 @@ impl Unit {
 					if holder == -1 || (holder == 0 && owner_flags(cx.gs) & 2 != 0) {
 						continue;
 					}
-					if !Unit::is_enemy_of_player(cx.gs, u, holder, 1) {
+					if !Unit::is_enemy_of_player(cx.gs, u, holder, true) {
 						continue;
 					}
 					let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;

@@ -380,7 +380,7 @@ pub fn city_draw_units(
 					if compact == 0
 						&& let Some(at) = surface
 					{
-						unit_draw_health_bar(cx, unit, at, left - 6, top, 0);
+						unit_draw_health_bar(cx, unit, at, left - 6, top, false);
 					}
 					cx.es.temp_str[0] = 0;
 					at += 0x20;

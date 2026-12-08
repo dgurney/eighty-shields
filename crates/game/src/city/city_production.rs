@@ -89,9 +89,10 @@ fn on_screen_player(cx: &Cx<'_>, city: CityRef) -> bool {
 	owner_of(cx.gs, city) == cx.ui.screen_player()
 }
 
-/// The order's type and id, through the city's getter.
-fn read_order(gs: &GameState, city: CityRef, r#type: &mut i32, id: &mut i32) {
-	gs.cities[city].get_order(Some(r#type), Some(id));
+/// The order's type and id.
+fn read_order(gs: &GameState, city: CityRef) -> (i32, i32) {
+	let order = gs.cities[city].order;
+	(order.r#type, order.id)
 }
 
 fn cost_now(gs: &mut GameState, city: CityRef) -> i32 {
@@ -278,7 +279,6 @@ impl City {
 		id: i32,
 		use_stored: bool,
 	) -> i32 {
-		let (mut current_type, mut current_id) = (0, 0);
 		let mut production = gs.cities[city].yields[City::SHIELDS_NET as usize];
 		if production <= 0 {
 			return 9999;
@@ -288,9 +288,8 @@ impl City {
 			cost = 0;
 		} else if r#type == IMPROVEMENT {
 			cost = cost_of(gs, city, r#type, id, id);
-			read_order(gs, city, &mut current_type, &mut current_id);
 			let mut built = 0;
-			if current_type == IMPROVEMENT {
+			if read_order(gs, city).0 == IMPROVEMENT {
 				built = construction(gs, city);
 			}
 			production = (production + built).max(0);
@@ -315,13 +314,10 @@ impl City {
 	/// and the whole dword is the cost of an order of no known type.
 	/// Changing the order keeps the shields up to the new order's cost, flags
 	/// a capitalization, recomputes a mobilized owner's tiles, and moves the
-	/// owner's counts and weights of what its cities build. The order's type
-	/// and id are read back into a local and the id's argument slot.
+	/// owner's counts and weights of what its cities build.
 	///
 	/// An order's id past the owner's counts is counted in none.
 	pub fn set_production(cx: &mut Cx<'_>, city: CityRef, r#type: i32, id: i32, ask: u32) {
-		let mut id_slot = id;
-		let mut current_type = 0;
 		let asked = ask as u8 != 0;
 		let order = cx.gs.cities[city].order;
 		if r#type != order.r#type || id != order.id {
@@ -346,11 +342,11 @@ impl City {
 			}
 			if counts {
 				let shields = gs.cities[city].shields;
-				read_order(gs, city, &mut current_type, &mut id_slot);
-				let cost = cost_of(gs, city, current_type, id_slot, ask as i32);
+				let (current_type, current_id) = read_order(gs, city);
+				let cost = cost_of(gs, city, current_type, current_id, ask as i32);
 				if shields > cost {
-					read_order(gs, city, &mut current_type, &mut id_slot);
-					let cap = cost_of(gs, city, current_type, id_slot, ask as i32);
+					let (current_type, current_id) = read_order(gs, city);
+					let cap = cost_of(gs, city, current_type, current_id, ask as i32);
 					gs.cities[city].shields = if cap < cost_now(gs, city) {
 						cap
 					} else {
@@ -368,7 +364,7 @@ impl City {
 					}
 				}
 				City::recompute_food_and_yields(gs, city);
-				City::assign_citizens(gs, city, 0);
+				City::assign_citizens(gs, city, false);
 			}
 			if (r#type == IMPROVEMENT && capitalization(gs, id))
 				|| (old_type == IMPROVEMENT && capitalization(gs, old_id))
@@ -432,9 +428,7 @@ impl City {
 	/// are left. A unit goes to the city's rally point, an air unit rebasing
 	/// there.
 	pub fn spawn_unit_if_done(cx: &mut Cx<'_>, city: CityRef) {
-		let (mut order_type, mut order_id) = (0, 0);
-		read_order(cx.gs, city, &mut order_type, &mut order_id);
-		let id = order_id;
+		let id = read_order(cx.gs, city).1;
 		let shields = cx.gs.cities[city].shields;
 		let extra = cx.gs.cities[city].order_extra_shields();
 		let cost = cost_of(cx.gs, city, UNIT, id, id);
@@ -457,7 +451,7 @@ impl City {
 					return;
 				}
 			} else if !human(cx.gs, city) {
-				City::ai_set_production(cx, city, 0);
+				City::ai_set_production(cx, city, false);
 				return;
 			}
 		}
@@ -559,7 +553,7 @@ impl City {
 			}
 		}
 		if !City::next_in_queue(cx, city) {
-			City::ai_set_production(cx, city, 1);
+			City::ai_set_production(cx, city, true);
 		}
 		if !on_screen_player(cx, city) {
 			return;
@@ -585,15 +579,13 @@ impl City {
 	/// AI's choose again unless it already has; an improvement it has or
 	/// cannot build waits for the queue or a choice.
 	pub fn add_building_if_done(cx: &mut Cx<'_>, city: CityRef) {
-		let (mut order_type, mut order_id) = (0, 0);
-		read_order(cx.gs, city, &mut order_type, &mut order_id);
-		let b = order_id;
+		let b = read_order(cx.gs, city).1;
 		if scenario::building(cx.gs, b).characteristics & Building::WONDER != 0
 			&& cx.gs.game.wonder_built(b) != 0
 		{
 			if !human(cx.gs, city) {
 				City::take_wonder(cx, city);
-				read_order(cx.gs, city, &mut order_type, &mut order_id);
+				let (order_type, order_id) = read_order(cx.gs, city);
 				if order_type != IMPROVEMENT || order_id != b {
 					City::do_production(cx, city);
 				}
@@ -604,7 +596,7 @@ impl City {
 				return;
 			}
 			if is_multiplayer(cx.gs) {
-				read_order(cx.gs, city, &mut order_type, &mut order_id);
+				let (order_type, order_id) = read_order(cx.gs, city);
 				let id = cx.gs.cities[city].id;
 				let mp = &mut cx.gs.mp_object;
 				mp.deferred_popup = MP_PENDING_LOST_WONDER;
@@ -617,7 +609,7 @@ impl City {
 			let name = city_name(cx.gs, city);
 			text_param(cx, 0, &name);
 			link_param(cx, 0, b);
-			read_order(cx.gs, city, &mut order_type, &mut order_id);
+			let (order_type, order_id) = read_order(cx.gs, city);
 			let (r#type, id) = (order_type, order_id);
 			if r#type == IMPROVEMENT {
 				link_param(cx, 1, id);
@@ -643,12 +635,11 @@ impl City {
 				&& can_build(cx.gs))
 			|| City::next_in_queue(cx, city))
 		{
-			City::ai_set_production(cx, city, 0);
+			City::ai_set_production(cx, city, false);
 			return;
 		}
 		let shields = cx.gs.cities[city].shields;
-		read_order(cx.gs, city, &mut order_type, &mut order_id);
-		let extra = if order_type == IMPROVEMENT {
+		let extra = if read_order(cx.gs, city).0 == IMPROVEMENT {
 			cx.gs.cities[city].extra_shields
 		} else {
 			0
@@ -668,7 +659,7 @@ impl City {
 		}
 		City::add_or_remove_improvement(cx, city, b, 1, 0);
 		if !City::next_in_queue(cx, city) {
-			City::ai_set_production(cx, city, 1);
+			City::ai_set_production(cx, city, true);
 		}
 		let own = owner_of(cx.gs, city);
 		if own == cx.ui.screen_player() {
@@ -900,7 +891,7 @@ impl City {
 							cx.ui
 								.unlock_technology(cx.gs, cx.es, owner, t, 0, quiet as u8, 1);
 						} else {
-							Player::unlock_technology(cx, owner, t, 0, quiet, 1);
+							Player::unlock_technology(cx, owner, t, false, quiet, true);
 						}
 						break;
 					}
@@ -1006,7 +997,7 @@ impl City {
 			};
 			sum_tiles(gs, city, false);
 			recompute_food(gs, city, false);
-			City::assign_citizens(gs, city, 0);
+			City::assign_citizens(gs, city, false);
 		}
 	}
 
@@ -1016,9 +1007,8 @@ impl City {
 	/// governor lets it. Else it adds its net shields toward its order, up to
 	/// the order's cost; an improvement also gets its citizens' construction,
 	/// and what is done is made. A city of no order has its extra shields
-	/// dropped and the AI choose. The order is read into locals.
+	/// dropped and the AI choose.
 	pub fn do_production(cx: &mut Cx<'_>, city: CityRef) {
-		let (mut type_at, mut id_at) = (0, 0);
 		if cx.gs.cities[city].status & STATUS_CAPITALIZING != 0 {
 			let kept = shields_left(cx.gs, city);
 			cx.gs.cities[city].shields = kept;
@@ -1028,21 +1018,20 @@ impl City {
 			if human(cx.gs, city) && cx.gs.cities[city].governor & GOVERNOR_10 != GOVERNOR_10 {
 				return;
 			}
-			City::ai_set_production(cx, city, 1);
+			City::ai_set_production(cx, city, true);
 			return;
 		}
 		let net = cx.gs.cities[city].yields[City::SHIELDS_NET as usize];
 		if net > 0 {
 			let gs = &mut *cx.gs;
 			let total = gs.cities[city].shields + net;
-			read_order(gs, city, &mut type_at, &mut id_at);
+			let (r#type, id) = read_order(gs, city);
 			// The original's switch takes none (0, cost 0: 0x004b9a6a), an
 			// improvement and a unit, and for any other kind reads a local
 			// nothing set (0x004b9a6e). The game's own code makes no other
 			// kind, but a save's city record gives it unchecked
 			// (CityBase::read's first block); any other order kind costs
 			// nothing.
-			let (r#type, id) = (type_at, id_at);
 			let cost = if r#type == IMPROVEMENT || r#type == UNIT {
 				cost_of(gs, city, r#type, id, 0)
 			} else {
@@ -1057,7 +1046,7 @@ impl City {
 		match cx.gs.cities[city].order.r#type {
 			City::NOTHING => {
 				cx.gs.cities[city].extra_shields = 0;
-				City::ai_set_production(cx, city, 0);
+				City::ai_set_production(cx, city, false);
 			}
 			IMPROVEMENT => {
 				let built = construction(cx.gs, city);

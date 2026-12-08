@@ -277,9 +277,9 @@ pub fn test_city_turns(h: &mut Harness) {
 			if gold_set < 0 {
 				let (mut flags, mut holds, mut ships) = (0i32, 0u8, 0u8);
 				let flagged = City::flag_needs(&mut h.gs, city, &mut flags, &mut holds, &mut ships);
-				let defender = City::best_defender(&mut h.gs, city, 0, 0);
-				let draftable = City::best_defender(&mut h.gs, city, 1, 0);
-				let with_offence = City::best_defender(&mut h.gs, city, 0, 1);
+				let defender = City::best_defender(&mut h.gs, city, false, false);
+				let draftable = City::best_defender(&mut h.gs, city, true, false);
+				let with_offence = City::best_defender(&mut h.gs, city, false, true);
 				let order = h.gs.cities[city].order;
 				let order_counts =
 					order.r#type == City::UNIT && City::counts_unit(&mut h.gs, None, order.id);
@@ -331,7 +331,7 @@ pub fn test_city_turns(h: &mut Harness) {
 			let spent = g - gold(&h.gs, o);
 			let shields_after = h.gs.cities[city].shields;
 			let drafted = h.gs.players[o as usize].unit_count - units;
-			City::ai_set_production(&mut h.cx(), city, 1);
+			City::ai_set_production(&mut h.cx(), city, true);
 			let asked = order_text(&h.gs, city);
 			City::build_costliest(&mut h.cx(), city);
 			let r = Record::new()
@@ -385,8 +385,8 @@ pub fn test_player_choices(h: &mut Harness) {
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
 			let gs = &mut *h.gs;
-			let research = Player::choose_research(gs, id, 0);
-			let noisy = Player::choose_research(gs, id, 1);
+			let research = Player::choose_research(gs, id, false);
+			let noisy = Player::choose_research(gs, id, true);
 			let from_human = Player::best_tech_from(gs, id, 1);
 			let map_all = Player::map_value(gs, id, 1, false);
 			let map_territory = Player::map_value(gs, id, 1, true);
@@ -493,7 +493,7 @@ pub fn test_player_turn_choices(h: &mut Harness) {
 			Player::update_government(&mut h.cx(), id);
 			let government_after = h.gs.players[id as usize].government;
 			Player::plan_espionage(&mut h.cx(), id);
-			let suggestion = Player::choose_research(&mut h.gs, id, 1);
+			let suggestion = Player::choose_research(&mut h.gs, id, true);
 			let set = if suggestion >= 0 {
 				h.gs.players[id as usize].set_research(suggestion)
 			} else {
@@ -813,7 +813,7 @@ pub fn test_hotseat_proposals(h: &mut Harness) {
 		);
 		let pottery = pottery.unwrap();
 		if !Player::has_tech(&h.gs, RIVAL_ID as i32, pottery) {
-			Player::unlock_technology(&mut h.cx(), RIVAL_ID as i32, pottery, 0, 1, 1);
+			Player::unlock_technology(&mut h.cx(), RIVAL_ID as i32, pottery, false, 1, true);
 		}
 		h.set_game_rng(SEED);
 		h.set_crt_rng(crt_seed);
@@ -999,7 +999,7 @@ pub fn test_escort_lists(h: &mut Harness) {
 		h.require(guard.is_some(), "A rifleman starts in Madrid");
 		let guard = guard.unwrap();
 		guards.push(guard);
-		let joined = Unit::seek_escortee(&mut h.cx(), guard, 13, 0, 0, 0);
+		let joined = Unit::seek_escortee(&mut h.cx(), guard, 13, false, false, false);
 		let escortee = h.gs.units[guard].escortee;
 		let r = Record::new()
 			.add("joined", joined)
@@ -1078,9 +1078,9 @@ pub fn test_unit_searches(h: &mut Harness) {
 			h.set_crt_rng(SEED);
 			let (ux, uy) = xy(&h.gs, u);
 			let r#type = h.gs.units[u].r#type;
-			let city = Unit::ai_seek_city(&mut h.cx(), u, 0, 3);
-			let own_city = Unit::ai_seek_city(&mut h.cx(), u, 1, 3);
-			let colony = Unit::seek_colony(&mut h.cx(), u, 0, 3);
+			let city = Unit::ai_seek_city(&mut h.cx(), u, false, 3);
+			let own_city = Unit::ai_seek_city(&mut h.cx(), u, true, 3);
+			let colony = Unit::seek_colony(&mut h.cx(), u, false, 3);
 			let airbase = Unit::ai_seek_airbase(&mut h.cx(), u, 3);
 			let radar = Unit::ai_seek_radar_tower(&mut h.cx(), u, 3);
 			let transport = i32::from(Unit::find_transport(&mut h.gs, u, ux, uy).is_some());

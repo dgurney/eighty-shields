@@ -372,7 +372,7 @@ impl CityForm {
 			.filter(|&t| City::can_build_unit(cx.gs, city, t, true, false))
 			.count();
 		let improvements = (0..cx.gs.scenario.building_count)
-			.filter(|&b| City::can_build_improvement(cx.gs, city, b, 0))
+			.filter(|&b| City::can_build_improvement(cx.gs, city, b, false))
 			.count();
 		let rows = (units + improvements) as i32;
 		let list = form(cx, id).production_list.id;
@@ -445,11 +445,11 @@ impl CityForm {
 		// value is 1 where the city has it queued or builds it, or could
 		// build it only once another goes.
 		each_improvement(cx, |cx, b| {
-			if !City::can_build_improvement(cx.gs, city, b, 0) {
+			if !City::can_build_improvement(cx.gs, city, b, false) {
 				return;
 			}
 			let value = u32::from(
-				queued_or_built(cx, city, b) || !City::can_build_improvement(cx.gs, city, b, 1),
+				queued_or_built(cx, city, b) || !City::can_build_improvement(cx.gs, city, b, true),
 			);
 			add(cx, b, City::IMPROVEMENT, value);
 		});

@@ -370,7 +370,7 @@ impl Sprite {
 			y as i32,
 			level_bits,
 			palette,
-			skip_last_eight,
+			skip_last_eight as u8 != 0,
 			global,
 		)
 	}
@@ -459,7 +459,7 @@ impl Graphsy {
 			width as i32,
 			height as i32,
 			bits as i32,
-			keep,
+			keep as u8 != 0,
 			wanted as i32,
 		)
 	}

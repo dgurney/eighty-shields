@@ -409,7 +409,7 @@ impl Map {
 		let mut i = 0;
 		while i <= cx.gs.city_list.last {
 			if let Some(city) = find_city(cx.gs, i) {
-				City::ai_set_production(cx, city, 1);
+				City::ai_set_production(cx, city, true);
 			}
 			i += 1;
 		}
@@ -624,7 +624,7 @@ impl Map {
 			let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
 				continue;
 			};
-			City::assign_citizens(cx.gs, city, 1);
+			City::assign_citizens(cx.gs, city, true);
 			let c = &cx.gs.cities[city];
 			let (x, y, level) = (i32::from(c.x), i32::from(c.y), c.culture_level);
 			cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
@@ -688,7 +688,7 @@ impl Map {
 				City::add_or_remove_improvement(cx, city, b, 1, 1);
 			}
 		}
-		City::ai_set_production(cx, city, 1);
+		City::ai_set_production(cx, city, true);
 	}
 
 	/// 0x005d2cc0

@@ -104,9 +104,9 @@ pub fn receive_unlock_technology(cx: &mut UiCx<'_>, message: &UnlockTechnologyMe
 		&mut cx.rules(),
 		player as i32,
 		tech,
-		u32::from(researched),
+		researched as u8 != 0,
 		u32::from(silent),
-		u32::from(era_check),
+		era_check as u8 != 0,
 	);
 }
 

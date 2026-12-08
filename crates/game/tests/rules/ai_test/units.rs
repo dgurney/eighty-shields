@@ -843,7 +843,7 @@ pub fn test_settler_boarding(h: &mut Harness) {
 			let guard = spawn(h, "Rifleman", 124);
 			let escorts = match (settler, guard) {
 				(Some(s), Some(g)) => {
-					Unit::seek_escortee(&mut h.cx(), g, 13, 0, 0, 0)
+					Unit::seek_escortee(&mut h.cx(), g, 13, false, false, false)
 						&& h.gs.units[g].escortee == h.gs.units[s].id
 				}
 				_ => false,
@@ -957,7 +957,7 @@ pub fn test_settler_on_site(h: &mut Harness) {
 		);
 		let (settler, guard) = (settler.unwrap(), guard.unwrap());
 		if escorted {
-			let joined = Unit::seek_escortee(&mut h.cx(), guard, 13, 0, 0, 0)
+			let joined = Unit::seek_escortee(&mut h.cx(), guard, 13, false, false, false)
 				&& h.gs.units[guard].escortee == h.gs.units[settler].id;
 			h.require(joined, "The rifleman joins as the settler's escort");
 		}
@@ -1048,7 +1048,7 @@ pub fn test_settler_transport(h: &mut Harness) {
 			// The naval combat AI's last escort search allows a
 			// transport that is still at its port (ai_naval_power).
 			let joined = destroyer.is_some_and(|d| {
-				Unit::seek_escortee(&mut h.cx(), d, 10, 0, 0, 0)
+				Unit::seek_escortee(&mut h.cx(), d, 10, false, false, false)
 					&& h.gs.units[d].escortee == h.gs.units[ship].id
 			});
 			h.require(joined, "A destroyer joins the transport as escort");

@@ -385,7 +385,7 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 	let framed = stack && unit.moving == 0 && unit.unknown_24e == 0;
 	let across = tile_width(cx.gs) >> 2;
 	let down = tile_height(cx.gs) >> 1;
-	unit_draw_health_bar(cx, u, surface, x - across, y - down, u32::from(framed));
+	unit_draw_health_bar(cx, u, surface, x - across, y - down, framed);
 }
 
 /// An army drawn with its top defender (0x005cc430), which unit_draw hands
@@ -483,7 +483,7 @@ pub fn unit_draw_army(
 	draw_frame(cx, top, surface, tx, ty, top_palette);
 	let across = tile_width(cx.gs) >> 2;
 	let down = tile_height(cx.gs) >> 1;
-	unit_draw_health_bar(cx, u, surface, tx - across, ty - down, u32::from(stack));
+	unit_draw_health_bar(cx, u, surface, tx - across, ty - down, stack);
 }
 
 /// The unit drawn still in `box` on `surface` (0x005cca00): its idle art

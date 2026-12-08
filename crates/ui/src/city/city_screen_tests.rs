@@ -180,7 +180,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 				}
 			}
 			for b in 0..cx.gs.scenario.building_count {
-				if City::can_build_improvement(cx.gs, city, b, 0) {
+				if City::can_build_improvement(cx.gs, city, b, false) {
 					order(&mut cx, format!("b{b}"), b, City::IMPROVEMENT);
 				}
 			}

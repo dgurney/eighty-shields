@@ -115,7 +115,7 @@ fn recompute_area(gs: &mut GameState, t: TileRef) {
 		return;
 	};
 	City::recompute_yields_and_happiness(gs, city);
-	City::assign_citizens(gs, city, 0);
+	City::assign_citizens(gs, city, false);
 }
 
 /// The owner of the object with the id in a list of the colonies, airbases,
@@ -715,7 +715,7 @@ impl Tile {
 				continue;
 			};
 			City::recompute_yields_and_happiness(cx.gs, city);
-			City::assign_citizens(cx.gs, city, 0);
+			City::assign_citizens(cx.gs, city, false);
 		}
 	}
 
@@ -823,7 +823,7 @@ impl Tile {
 			.map
 			.neighbor_index(cx_, cy, x, y, CITY_AREA_TILES);
 		City::stop_working_tile(gs, city, n);
-		City::assign_citizens(gs, city, 0);
+		City::assign_citizens(gs, city, false);
 	}
 
 	/// The base's, then the city whose area it is in recomputed.
@@ -847,7 +847,7 @@ impl Tile {
 		let gs = &mut *cx.gs;
 		if let Some(city) = find_city(gs, i32::from(gs.tiles[tile].city_area)) {
 			City::recompute_yields_and_happiness(gs, city);
-			City::assign_citizens(gs, city, 0);
+			City::assign_citizens(gs, city, false);
 		}
 		if !gs.scenario.map.in_bounds(x, y) {
 			return;

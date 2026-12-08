@@ -3,7 +3,7 @@
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::building::civilopedia_kind;
 use civ3_game::biq::unit_type::UnitType;
-use civ3_game::city::{City, CityRef};
+use civ3_game::city::{City, CityOrder, CityRef};
 use civ3_game::labels;
 use civ3_game::state::scenario;
 use civ3_game::unit::unit_screens::icon_index;
@@ -152,7 +152,7 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 		order_id: 0,
 	};
 	ContextMenu::create_menu(cx, m.menu, None);
-	cx.gs.cities[city].get_order(Some(&mut m.order_type), Some(&mut m.order_id));
+	(m.order_type, m.order_id) = (cx.gs.cities[city].order.r#type, cx.gs.cities[city].order.id);
 	if m.order_type == City::UNIT {
 		m.unit(cx, m.order_id);
 	} else if m.order_type == City::IMPROVEMENT {
@@ -171,7 +171,7 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 		if m.is_order(City::IMPROVEMENT, b) {
 			return;
 		}
-		if !City::can_build_improvement(cx.gs, m.city, b, 1) {
+		if !City::can_build_improvement(cx.gs, m.city, b, true) {
 			return;
 		}
 		m.building(cx, b);
@@ -184,9 +184,7 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 /// it looks at: ai_set_production) chooses none, where the original passes
 /// Picker::select an unset stack local.
 pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRef) {
-	let (mut order_type, mut order_id) = (0, 0);
-	cx.gs.cities[city].get_order(Some(&mut order_type), Some(&mut order_id));
-	let (r#type, id) = (order_type, order_id);
+	let CityOrder { r#type, id } = cx.gs.cities[city].order;
 	let pedia = cx.ui.civilopedia.id;
 	let add = |cx: &mut UiCx<'_>, link: i32| {
 		let text = cx.es.temp_str.view().to_vec();
@@ -232,7 +230,7 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRe
 		if r#type == City::IMPROVEMENT && b == id {
 			return;
 		}
-		if !City::can_build_improvement(cx.gs, city, b, 1) {
+		if !City::can_build_improvement(cx.gs, city, b, true) {
 			return;
 		}
 		building(cx, b, true);

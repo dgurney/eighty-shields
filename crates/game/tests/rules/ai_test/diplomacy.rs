@@ -581,7 +581,7 @@ pub fn test_untradeable_technology(h: &mut Harness) {
 	);
 	for prerequisite in scenario::tech(&h.gs, philosophy).prerequisites {
 		if prerequisite >= 0 && !Player::has_tech(&h.gs, rival, prerequisite) {
-			Player::unlock_technology(&mut h.cx(), rival, prerequisite, 0, 1, 0);
+			Player::unlock_technology(&mut h.cx(), rival, prerequisite, false, 1, false);
 		}
 	}
 	h.require(
@@ -686,7 +686,7 @@ pub fn test_hotseat_ai_offer(h: &mut Harness) {
 			Player::can_research(&h.gs, RIVAL_ID as i32, pottery),
 			"Spain can learn Pottery first",
 		);
-		Player::unlock_technology(&mut h.cx(), RIVAL_ID as i32, pottery, 0, 1, 1);
+		Player::unlock_technology(&mut h.cx(), RIVAL_ID as i32, pottery, false, 1, true);
 	}
 	let money = gold(&h.gs, human_id);
 	h.gs.players[human_id as usize].set_treasury(money + 1000);

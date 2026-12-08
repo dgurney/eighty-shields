@@ -325,7 +325,7 @@ impl Player {
 		if reason == 0
 			&& cx.gs.players[at(player)].relations[at(q)][RELATION_PROVOKED as usize] == 0
 		{
-			let mood = Player::mood_toward(cx.gs, player, q, 0);
+			let mood = Player::mood_toward(cx.gs, player, q, false);
 			let weariness = &mut cx.gs.players[at(player)].unknown_cb0[at(q)];
 			match mood {
 				0 => *weariness += WEARINESS_MOOD_0,

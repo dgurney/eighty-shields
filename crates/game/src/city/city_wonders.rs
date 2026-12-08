@@ -20,12 +20,11 @@ const TRAIT_COUNT: u32 = 8;
 const TRAIT_WONDER_KIND: [u32; TRAIT_COUNT as usize] =
 	[2, 0x40, 0x80, 0x20, 0x100, 0x200, 0x400, 0x800];
 
-/// The shields toward its order, its order read into `t` and `i`.
-fn toward(gs: &GameState, city: CityRef, t: &mut i32, i: &mut i32) -> i32 {
+/// The shields toward its order.
+fn toward(gs: &GameState, city: CityRef) -> i32 {
 	let c = &gs.cities[city];
 	let shields = c.shields;
-	c.get_order(Some(&mut *t), Some(&mut *i));
-	let extra = if *t == City::IMPROVEMENT {
+	let extra = if c.order.r#type == City::IMPROVEMENT {
 		c.extra_shields
 	} else {
 		0
@@ -40,14 +39,12 @@ fn ask(
 	cx: &mut Cx<'_>,
 	city: CityRef,
 	name: &[u8],
-	t: &mut i32,
-	i: &mut i32,
 	cost: impl Fn(&mut GameState) -> i32,
 	end: PopupEnd,
 ) -> bool {
 	let mut popup = Popup::new(cx, PopupKind::Own);
 	text_param_string(cx.es, 0, name, NONE as i32, NONE as i32);
-	let lost = (toward(cx.gs, city, t, i) as u32).wrapping_sub(cost(cx.gs) as u32) as i32;
+	let lost = (toward(cx.gs, city) as u32).wrapping_sub(cost(cx.gs) as u32) as i32;
 	text_param_int(cx.es, 0, lost);
 	popup.text(cx, STR_CONFIRMSWITCH, -1, None, 0);
 	let yes = popup.show(cx) as u32 == 0;
@@ -64,8 +61,6 @@ impl City {
 	/// shields it loses (CONFIRMSWITCH), a game popup of the frame (the
 	/// unit's with its destructor inlined).
 	pub fn confirm_production_switch(cx: &mut Cx<'_>, city: CityRef, r#type: i32, id: i32) -> bool {
-		let (mut first_type, mut first_id) = (0, 0);
-		let (mut unit_type_at, mut unit_id_at) = (0, 0);
 		let order = cx.gs.cities[city].order;
 		if r#type == order.r#type && id == order.id {
 			return false;
@@ -79,38 +74,22 @@ impl City {
 				return false;
 			}
 			let cost = |gs: &mut GameState| Player::unit_cost(gs, owner, id, false);
-			if toward(cx.gs, city, &mut first_type, &mut first_id) <= cost(cx.gs) {
+			if toward(cx.gs, city) <= cost(cx.gs) {
 				return true;
 			}
 			let name = scenario::unit_type(cx.gs, id).name.view().to_vec();
-			return ask(
-				cx,
-				city,
-				&name,
-				&mut unit_type_at,
-				&mut unit_id_at,
-				cost,
-				PopupEnd::Destruct,
-			);
+			return ask(cx, city, &name, cost, PopupEnd::Destruct);
 		}
 		if r#type == City::IMPROVEMENT {
-			if !City::can_build_improvement(cx.gs, city, id, 1) {
+			if !City::can_build_improvement(cx.gs, city, id, true) {
 				return false;
 			}
 			let cost = |gs: &mut GameState| Player::improvement_cost(gs, owner, id, false);
-			if toward(cx.gs, city, &mut first_type, &mut first_id) <= cost(cx.gs) {
+			if toward(cx.gs, city) <= cost(cx.gs) {
 				return true;
 			}
 			let name = scenario::building(cx.gs, id).name.view().to_vec();
-			return ask(
-				cx,
-				city,
-				&name,
-				&mut first_type,
-				&mut first_id,
-				cost,
-				PopupEnd::Destroy,
-			);
+			return ask(cx, city, &name, cost, PopupEnd::Destroy);
 		}
 		false
 	}

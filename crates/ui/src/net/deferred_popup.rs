@@ -333,7 +333,7 @@ impl Shower {
 		let Some(city) = city(cx, at) else {
 			return;
 		};
-		if !City::can_build_improvement(cx.gs, city, building, 1) {
+		if !City::can_build_improvement(cx.gs, city, building, true) {
 			return;
 		}
 		let order = cx.gs.cities[city].order;

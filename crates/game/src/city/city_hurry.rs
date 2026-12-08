@@ -63,7 +63,7 @@ fn resisting(gs: &GameState, city: CityRef) -> i32 {
 }
 
 fn best_draftee(gs: &mut GameState, city: CityRef) -> i32 {
-	City::best_defender(gs, city, 1, 0)
+	City::best_defender(gs, city, true, false)
 }
 
 /// The order's name as the hurry's messages' first text parameter: an

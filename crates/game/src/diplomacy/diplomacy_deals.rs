@@ -293,7 +293,7 @@ fn may_export(
 	other: i32,
 	good: i32,
 	spare_only: bool,
-	route_war: i32,
+	route_war: bool,
 	routed: bool,
 ) -> bool {
 	if good == -1 {
@@ -325,7 +325,7 @@ fn may_export(
 			}
 		}
 	}
-	if routed && !route_to(gs, player, other, route_war as u8 != 0) {
+	if routed && !route_to(gs, player, other, route_war) {
 		return false;
 	}
 	let own = trades_of(gs, player);
@@ -446,7 +446,7 @@ impl Player {
 		other: i32,
 		good: i32,
 		spare_only: bool,
-		route_war: i32,
+		route_war: bool,
 		routed: bool,
 	) -> bool {
 		may_export(gs, player, other, good, spare_only, route_war, routed)
@@ -459,7 +459,7 @@ impl Player {
 		if good == -1 {
 			return false;
 		}
-		if !Player::can_export(gs, player, to, good, false, 1, true) {
+		if !Player::can_export(gs, player, to, good, false, true, true) {
 			return false;
 		}
 		let spare = &mut spare_of_mut(gs, player)[good as u32 as usize];
@@ -741,7 +741,7 @@ impl Player {
 		other: i32,
 		good: i32,
 		spare_only: bool,
-		route_war: i32,
+		route_war: bool,
 		routed: bool,
 	) -> bool {
 		let id = gs.players[at(player)].id;
@@ -959,7 +959,7 @@ fn apply_item(
 				p.tech_acquired_second_source.data_mut()[0] = 0;
 				p.acquired_tech = sub;
 			}
-			Player::unlock_technology(cx, player, sub, 0, 1, 1);
+			Player::unlock_technology(cx, player, sub, false, 1, true);
 		}
 		ITEM_CITY => {
 			let Some(town) = find_city(cx.gs, sub) else {

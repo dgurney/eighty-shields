@@ -218,7 +218,7 @@ fn test_city_disease(h: &mut Harness) {
 		"The saved rival city can lose three citizens",
 	);
 	let city = city.unwrap();
-	City::assign_citizens(&mut h.gs, city, 0);
+	City::assign_citizens(&mut h.gs, city, false);
 	let (cx, cy) = city_xy(&h.gs, city);
 	let mut exposed = -1;
 	let mut index = 0;
@@ -778,7 +778,7 @@ fn test_pollution_placement(h: &mut Harness) {
 		}
 		// City upkeep assigns citizens before rolling pollution. This
 		// gives its worked tiles the city ID that the original checks.
-		City::assign_citizens(&mut h.gs, city, 0);
+		City::assign_citizens(&mut h.gs, city, false);
 		let before = worked_area(&h.gs, city);
 		if before.land == 0 || before.polluted != 0 {
 			continue;
@@ -1208,7 +1208,7 @@ fn test_production_completion(h: &mut Harness) {
 				if b.spaceship_part >= 0 || City::has_improvement(&h.gs, city, id, true) {
 					continue;
 				}
-				if !City::can_build_improvement(&mut h.gs, city, id, 1) {
+				if !City::can_build_improvement(&mut h.gs, city, id, true) {
 					continue;
 				}
 				order = id;

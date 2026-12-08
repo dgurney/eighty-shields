@@ -137,7 +137,7 @@ impl City {
 				&& City::can_draft(cx.gs, city, None)
 				&& City::draft(cx, city)
 			{}
-			let mut best = City::best_defender(cx.gs, city, 0, 1);
+			let mut best = City::best_defender(cx.gs, city, false, true);
 			if best != -1 {
 				let defenders = if strategy(cx.gs, best, 1) {
 					at(cx.gs, 3, 1, -1, -1)
@@ -278,7 +278,7 @@ impl City {
 			return;
 		}
 		if strategy(cx.gs, id, 0) || strategy(cx.gs, id, 1) {
-			let best = City::best_defender(cx.gs, city, 0, 0);
+			let best = City::best_defender(cx.gs, city, false, false);
 			if best != order.id && best != -1 {
 				return;
 			}

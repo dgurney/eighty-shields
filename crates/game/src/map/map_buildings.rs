@@ -34,11 +34,11 @@ const HILLS: i32 = 5;
 const MOUNTAINS: i32 = 6;
 const VOLCANO: i32 = 0xa;
 
-/// The neighbour k of (x, y), by the offsets at dx and dy, wrapped.
-fn neighbour(gs: &GameState, dx: &mut i32, dy: &mut i32, k: i32, x: i32, y: i32) -> (i32, i32) {
+/// The neighbour k of (x, y), by neighbor_offset, wrapped.
+fn neighbour(gs: &GameState, k: i32, x: i32, y: i32) -> (i32, i32) {
 	let map = &gs.scenario.map;
-	(*dx, *dy) = neighbor_offset(k);
-	(map.wrap_x(*dx + x), map.wrap_y(*dy + y))
+	let (dx, dy) = neighbor_offset(k);
+	(map.wrap_x(dx + x), map.wrap_y(dy + y))
 }
 
 /// The owner's sight of a tile taken away where none of its buildings sees
@@ -96,7 +96,7 @@ fn building_fields(gs: &GameState, b: MapBuildingRef) -> (i32, i32, i32, i32) {
 }
 
 /// What the airbase's removal shares with its transfer to player 0.
-fn airbase_gone(cx: &mut Cx<'_>, dx: &mut i32, dy: &mut i32, b: MapBuildingRef, recompute: bool) {
+fn airbase_gone(cx: &mut Cx<'_>, b: MapBuildingRef, recompute: bool) {
 	let (owner, x, y, id) = building_fields(cx.gs, b);
 	let t = tile_at(cx.gs, x, y);
 	cx.gs.tiles[t].set_building(-1);
@@ -109,7 +109,7 @@ fn airbase_gone(cx: &mut Cx<'_>, dx: &mut i32, dy: &mut i32, b: MapBuildingRef, 
 		TradeNet::recompute_resources(cx, false);
 	}
 	for k in 0..COLONY_TILES {
-		let (nx, ny) = neighbour(cx.gs, dx, dy, k, x, y);
+		let (nx, ny) = neighbour(cx.gs, k, x, y);
 		if cx.gs.scenario.map.in_bounds(nx, ny) {
 			unsee(cx, owner, nx, ny);
 		}
@@ -164,20 +164,12 @@ fn inline_tile(gs: &GameState, x: i32, y: i32) -> TileRef {
 }
 
 /// Each of the first `tiles` around (x, y) on the map given to `f`, the
-/// neighbours' offsets at `dx` and `dy`, the map's size read for each.
-fn around(
-	cx: &mut Cx<'_>,
-	dx: &mut i32,
-	dy: &mut i32,
-	tiles: i32,
-	x: i32,
-	y: i32,
-	mut f: impl FnMut(&mut Cx<'_>, i32, i32),
-) {
+/// map's size read for each.
+fn around(cx: &mut Cx<'_>, tiles: i32, x: i32, y: i32, mut f: impl FnMut(&mut Cx<'_>, i32, i32)) {
 	for k in 0..tiles {
-		(*dx, *dy) = neighbor_offset(k);
+		let (dx, dy) = neighbor_offset(k);
 		let map = &cx.gs.scenario.map;
-		let mut nx = *dx + x;
+		let mut nx = dx + x;
 		if map.wrap_flags & Map::WRAPS_X != 0 {
 			nx = if nx < 0 {
 				nx + map.width
@@ -187,7 +179,7 @@ fn around(
 				nx
 			};
 		}
-		let mut ny = *dy + y;
+		let mut ny = dy + y;
 		if map.wrap_flags & Map::WRAPS_Y != 0 {
 			ny = if ny < 0 {
 				ny + map.height
@@ -369,8 +361,6 @@ impl MapBuilding {
 	/// worker jobs' techs. With `recompute`, the trade net recomputes the
 	/// resources.
 	pub fn remove_colony(cx: &mut Cx<'_>, building: MapBuildingRef, recompute: bool) {
-		let mut dy = 0;
-		let mut dx = 0;
 		let (owner, x, y, id) = building_fields(cx.gs, building);
 		let t = tile_at(cx.gs, x, y);
 		cx.gs.tiles[t].set_building(-1);
@@ -393,7 +383,7 @@ impl MapBuilding {
 			TradeNet::recompute_resources(cx, false);
 		}
 		for k in 0..COLONY_TILES {
-			let (nx, ny) = neighbour(cx.gs, &mut dx, &mut dy, k, x, y);
+			let (nx, ny) = neighbour(cx.gs, k, x, y);
 			if cx.gs.scenario.map.in_bounds(nx, ny) {
 				unsee(cx, owner, nx, ny);
 			}
@@ -402,9 +392,7 @@ impl MapBuilding {
 	}
 
 	pub fn remove_airbase(cx: &mut Cx<'_>, building: MapBuildingRef, recompute: bool) {
-		let mut result = 0;
-		let mut result_value = 0;
-		airbase_gone(cx, &mut result, &mut result_value, building, recompute);
+		airbase_gone(cx, building, recompute);
 	}
 
 	/// The airbase given to another owner, or for player 0 removed.
@@ -435,8 +423,6 @@ impl MapBuilding {
 	/// As remove_colony, and its tiles their radar cover where no other tower
 	/// of the owner's covers them.
 	pub fn remove_radar_tower(cx: &mut Cx<'_>, building: MapBuildingRef) {
-		let mut dy = 0;
-		let mut dx = 0;
 		let (owner, x, y, id) = building_fields(cx.gs, building);
 		let t = tile_at(cx.gs, x, y);
 		cx.gs.tiles[t].set_building(-1);
@@ -450,7 +436,7 @@ impl MapBuilding {
 		let t = tile_at(cx.gs, x, y);
 		clear_overlay(cx, t, RADAR_BIT, x, y);
 		for k in 0..RADAR_TILES {
-			let (tx, ty) = neighbour(cx.gs, &mut dx, &mut dy, k, x, y);
+			let (tx, ty) = neighbour(cx.gs, k, x, y);
 			if !cx.gs.scenario.map.in_bounds(tx, ty) {
 				continue;
 			}
@@ -458,7 +444,7 @@ impl MapBuilding {
 			// its cover; the tower's own row and column count for none.
 			let mut covered = false;
 			for n in 1..RADAR_TILES {
-				let (nx, ny) = neighbour(cx.gs, &mut dx, &mut dy, n, tx, ty);
+				let (nx, ny) = neighbour(cx.gs, n, tx, ty);
 				if !cx.gs.scenario.map.in_bounds(nx, ny) || nx == x || ny == y {
 					continue;
 				}
@@ -477,8 +463,6 @@ impl MapBuilding {
 	}
 
 	pub fn remove_outpost(cx: &mut Cx<'_>, building: MapBuildingRef) {
-		let mut dy = 0;
-		let mut dx = 0;
 		let (owner, x, y, id) = building_fields(cx.gs, building);
 		let t = tile_at(cx.gs, x, y);
 		cx.gs.tiles[t].set_building(-1);
@@ -491,7 +475,7 @@ impl MapBuilding {
 			outpost_rings(cx.gs, &|gs| gs.tiles[tile_at(gs, x, y)].terrain_type());
 		let tiles = (2 * rings_x + 3) * (2 * rings_y + 3);
 		for k in 0..tiles {
-			let (nx, ny) = neighbour(cx.gs, &mut dx, &mut dy, k, x, y);
+			let (nx, ny) = neighbour(cx.gs, k, x, y);
 			if cx.gs.scenario.map.in_bounds(nx, ny) {
 				unsee(cx, owner, nx, ny);
 			}
@@ -514,8 +498,6 @@ impl MapBuilding {
 		owner: i32,
 		recompute: bool,
 	) {
-		let mut id_slot = id;
-		let mut owner_slot = owner;
 		write_place(&mut cx.gs.map_buildings[building], id, x, y, owner);
 		let tile = |gs: &GameState, tx: i16, ty: i16| -> TileRef {
 			let map = &gs.scenario.map;
@@ -555,17 +537,9 @@ impl MapBuilding {
 		if recompute {
 			TradeNet::recompute_resources(cx, false);
 		}
-		around(
-			cx,
-			&mut id_slot,
-			&mut owner_slot,
-			COLONY_TILES,
-			x,
-			y,
-			|cx, nx, ny| {
-				Player::see_by_buildings(cx, owner, nx, ny);
-			},
-		);
+		around(cx, COLONY_TILES, x, y, |cx, nx, ny| {
+			Player::see_by_buildings(cx, owner, nx, ny);
+		});
 	}
 
 	/// A new airbase's fields and its tile's overlay, and the owner's sight of
@@ -581,8 +555,6 @@ impl MapBuilding {
 		owner: i32,
 		recompute: bool,
 	) {
-		let mut id_slot = id;
-		let mut x_slot = x;
 		let b = &mut cx.gs.map_buildings[building];
 		write_place(b, id, x, y, owner);
 		b.airlifted = 0;
@@ -591,17 +563,9 @@ impl MapBuilding {
 		if recompute {
 			TradeNet::recompute_resources(cx, false);
 		}
-		around(
-			cx,
-			&mut id_slot,
-			&mut x_slot,
-			COLONY_TILES,
-			x,
-			y,
-			|cx, nx, ny| {
-				Player::see_by_buildings(cx, owner, nx, ny);
-			},
-		);
+		around(cx, COLONY_TILES, x, y, |cx, nx, ny| {
+			Player::see_by_buildings(cx, owner, nx, ny);
+		});
 	}
 
 	/// As place_airbase, the owner's sight of 9, 25 or 49 tiles by its terrain:
@@ -616,8 +580,6 @@ impl MapBuilding {
 		y: i32,
 		owner: i32,
 	) {
-		let mut result = 0;
-		let mut id_slot = id;
 		write_place(&mut cx.gs.map_buildings[building], id, x, y, owner);
 		let terrain = |gs: &GameState| gs.tiles[inline_tile(gs, x, y)].terrain_type();
 		let t = terrain(cx.gs);
@@ -633,8 +595,6 @@ impl MapBuilding {
 		};
 		around(
 			cx,
-			&mut id_slot,
-			&mut result,
 			(2 * rings_x + 3) * (2 * rings_y + 3),
 			x,
 			y,
@@ -652,23 +612,13 @@ impl MapBuilding {
 		y: i32,
 		owner: i32,
 	) {
-		let mut result = 0;
-		let mut owner_slot = owner;
 		write_place(&mut cx.gs.map_buildings[building], id, x, y, owner);
 		let t = inline_tile(cx.gs, x, y);
 		Tile::set_flags(cx, t, 0, RADAR_BIT, -1, -1);
-		around(
-			cx,
-			&mut owner_slot,
-			&mut result,
-			RADAR_TILES,
-			x,
-			y,
-			|cx, nx, ny| {
-				Player::set_radar_cover(cx.gs, owner, nx, ny);
-				Player::see_by_buildings(cx, owner, nx, ny);
-			},
-		);
+		around(cx, RADAR_TILES, x, y, |cx, nx, ny| {
+			Player::set_radar_cover(cx.gs, owner, nx, ny);
+			Player::see_by_buildings(cx, owner, nx, ny);
+		});
 	}
 
 	/// The victory location's fields alone: id, place and -1.

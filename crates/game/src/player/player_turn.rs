@@ -787,7 +787,7 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut TripleList, deal_b: 
 					<= cx.gs.players[q as usize].relations[id as usize][Player::AGGRESSION as usize]
 			{
 				let mood = |gs: &mut GameState| {
-					0u32.wrapping_sub(Player::attitude_toward(gs, player, q, 0) as u32) as i32
+					0u32.wrapping_sub(Player::attitude_toward(gs, player, q, false) as u32) as i32
 				};
 				let limit = if mood(cx.gs) < 1 { 1 } else { mood(cx.gs) };
 				if draw(cx.gs, limit as u32) {

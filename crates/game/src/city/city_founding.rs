@@ -68,8 +68,8 @@ const FLAG_GAMES: u32 = 0x24000;
 const DEFENDED_GAMES: u32 = 0x25c00;
 const DEFENDED_DIFFICULTY: i32 = 2;
 // The best_defender arguments of a defensive unit type [guess].
-const DEFENSIVE_0: u32 = 0;
-const DEFENSIVE_1: u32 = 1;
+const DEFENSIVE_DRAFTABLE: bool = false;
+const DEFENSIVE_OFFENCE: bool = true;
 // The replay's kinds of a new city.
 const REPLAY_CITY_0: u8 = 0;
 const REPLAY_CITY: u8 = 1;
@@ -188,7 +188,7 @@ fn found_city(
 	}
 	Unit::despawn(cx, u, 0, true, false, false, false, false, false);
 	if !is_multiplayer(cx.gs) {
-		City::ai_set_production(cx, city, 1);
+		City::ai_set_production(cx, city, true);
 	}
 	Some(city)
 }
@@ -302,7 +302,7 @@ impl Player {
 		gs.tiles[here].set_city(id as i16);
 		gs.tiles[here].city_area = id as i16;
 		if let Some(area) = area {
-			City::assign_citizens(gs, area, 0);
+			City::assign_citizens(gs, area, false);
 		}
 
 		City::set_up(cx, city, id, x, y, p_id, race, name, recompute_borders);
@@ -604,13 +604,15 @@ impl City {
 			Citizen::init(gs, z, index, cid, nationality);
 			gs.cities[city].population.size += 1;
 			City::recompute_yields_and_happiness(gs, city);
-			City::assign_citizens(gs, city, 0);
+			City::assign_citizens(gs, city, false);
 		}
 
 		// An AI's first city gets the units of its difficulty, and in the
 		// games that give them, a city of the AI's a defender above the
 		// second.
-		let defender = |gs: &mut GameState| City::best_defender(gs, city, DEFENSIVE_0, DEFENSIVE_1);
+		let defender = |gs: &mut GameState| {
+			City::best_defender(gs, city, DEFENSIVE_DRAFTABLE, DEFENSIVE_OFFENCE)
+		};
 		let owner_id = player(cx.gs, owner as u32).id;
 		if player(cx.gs, owner as u32).city_count == 1 && !player_is_human(cx.gs, owner_id) {
 			for _ in 0..difficulty(cx.gs).ai_defensive_start_units {
@@ -638,8 +640,8 @@ impl City {
 			let t = defender(cx.gs);
 			spawn(cx, owner, t, x, y);
 		}
-		City::ai_set_production(cx, city, 1);
-		City::assign_citizens(cx.gs, city, 1);
+		City::ai_set_production(cx, city, true);
+		City::assign_citizens(cx.gs, city, true);
 
 		// The colony, airbase, radar tower or outpost that was there goes.
 		let t = map::tile_at(cx.gs, x, y);

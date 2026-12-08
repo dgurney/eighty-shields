@@ -1033,7 +1033,7 @@ impl TaggedListBox {
 					let city = shown_city(cx, screen);
 					let row_id = cursor_id(cx, id);
 					u32::from(
-						!City::can_build_improvement(cx.gs, city, row_id, 1)
+						!City::can_build_improvement(cx.gs, city, row_id, true)
 							|| queued_or_built(cx, city, row_id),
 					)
 				} else {

@@ -209,7 +209,7 @@ fn fit_screens(cx: &mut UiCx<'_>, width: u32, height: u32) {
 	// jgl.dll 0x1003b810: the screen surface made anew at the size, the
 	// display left as it is.
 	if let Some(graphics) = cx.es.window_graphics() {
-		Graphsy::keep_mode(cx, graphics, width as i32, height as i32, DEPTH_BITS, 1);
+		Graphsy::keep_mode(cx, graphics, width as i32, height as i32, DEPTH_BITS, true);
 	}
 	// The host window's resize reaches the main screen's form through
 	// WindowEventSink::set_size, as the start-up's window_set_host does; the

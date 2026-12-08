@@ -454,7 +454,7 @@ fn test_trade_advisor(h: &mut Harness) {
 				return None;
 			}
 			let mut goods = (0..h.gs.scenario.resource_count)
-				.filter(|&g| Player::can_export(&h.gs, civ, me, g, true, 1, true));
+				.filter(|&g| Player::can_export(&h.gs, civ, me, g, true, true, true));
 			let first = goods.next()?;
 			Some((k, first, 1 + goods.count() as i32))
 		});

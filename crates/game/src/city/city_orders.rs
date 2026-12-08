@@ -29,16 +29,6 @@ fn in_queue(index: i32) -> bool {
 }
 
 impl City {
-	/// Its order's type and id into the pointers that are not null.
-	pub fn get_order(&self, r#type: Option<&mut i32>, id: Option<&mut i32>) {
-		if let Some(t) = r#type {
-			*t = self.order.r#type;
-		}
-		if let Some(i) = id {
-			*i = self.order.id;
-		}
-	}
-
 	/// The shields of `extra_shields` that go toward an improvement.
 	pub fn order_extra_shields(&self) -> i32 {
 		if self.order.r#type == City::IMPROVEMENT {
@@ -124,7 +114,7 @@ impl City {
 				copy_entry(c, i, i + 1);
 			}
 			let found = match r#type {
-				City::IMPROVEMENT => City::can_build_improvement(cx.gs, city, id, 1),
+				City::IMPROVEMENT => City::can_build_improvement(cx.gs, city, id, true),
 				City::UNIT => City::can_build_unit(cx.gs, city, id, true, false),
 				_ => false,
 			};

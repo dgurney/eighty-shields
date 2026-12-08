@@ -865,7 +865,7 @@ impl DiplomacyForm {
 					};
 					if !blocked && kind {
 						let imports = |cx: &UiCx<'_>, to: i32, from: i32, routed: bool| {
-							Player::can_import_from(cx.gs, to, from, g, false, 0, routed)
+							Player::can_import_from(cx.gs, to, from, g, false, false, routed)
 						};
 						let (m, o) = (me(cx), other(cx));
 						let ours = imports(cx, o, m, false);
