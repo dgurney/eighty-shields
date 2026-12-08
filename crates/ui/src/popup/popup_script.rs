@@ -285,11 +285,9 @@ impl Popup {
 					record(cx, id, hidden).pan = number(&at);
 				}
 				SPRITE => {
-					let mut width = 0u32;
-					let mut height = 0u32;
-					if pcx_image_size(cx.es, &argument, &mut width, &mut height) != 0 {
+					let Ok((width, height)) = pcx_image_size(cx.es, &argument) else {
 						continue;
-					}
+					};
 					let picture = popup(cx, id).picture_sprite.0;
 					let mut lent = std::mem::take(&mut cx.es.sprites[picture]);
 					let failed = lent.defer_file(cx.es, &argument, width, height);

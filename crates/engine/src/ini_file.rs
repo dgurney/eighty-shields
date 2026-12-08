@@ -175,47 +175,24 @@ impl IniFile {
 		cstr::len(output) as u32
 	}
 
-	/// read_int(key, out, default) (0x004276a0): the key's number, in `out`
-	/// and true; `default` and false where the file has no such key, or its
-	/// number is -1 (profile_int's default). The bool in al, over what eax
-	/// held.
-	pub fn read_int(
-		&mut self,
-		es: &mut EngineState,
-		key: &[u8],
-		output: &mut i32,
-		fallback: i32,
-	) -> u32 {
-		if self.build_path() {
-			let (section, path) = (self.section, self.path);
-			let value = self.profile_int(es, section.view(), key, -1, path.view());
-			*output = value;
-			if value != -1 {
-				return (value as u32 & !0xff) | 1;
-			}
+	/// read_int(key) (0x004276a0): the key's number; none where the file
+	/// has no such key, or its number is -1 (profile_int's default).
+	pub fn read_int(&mut self, es: &mut EngineState, key: &[u8]) -> Option<i32> {
+		if !self.build_path() {
+			return None;
 		}
-		*output = fallback;
-		fallback as u32 & !0xff
+		let (section, path) = (self.section, self.path);
+		let value = self.profile_int(es, section.view(), key, -1, path.view());
+		(value != -1).then_some(value)
 	}
 
-	/// read_float(key, out, default) (0x00427700): the key's value read by
-	/// atof into `out` (the original's from a copy of the string in its
-	/// frame, which nothing reads after), as a float, and true; else
-	/// `default`, as the x87 loads and stores it, and false.
-	pub fn read_float(
-		&mut self,
-		es: &mut EngineState,
-		key: &[u8],
-		output: &mut F32,
-		fallback_bits: u32,
-	) -> u32 {
+	/// read_float(key) (0x00427700): the key's value read by atof, as a
+	/// float; none where the file has no such key.
+	pub fn read_float(&mut self, es: &mut EngineState, key: &[u8]) -> Option<F32> {
 		let mut buffer = FixedString::<0x200>::new();
-		if read_value(self, es, key, &mut buffer).read {
-			*output = F32::new(read_float(buffer.data()) as f32);
-			return 1;
-		}
-		*output = F32::from_stored(fallback_bits);
-		0
+		read_value(self, es, key, &mut buffer)
+			.read
+			.then(|| F32::new(read_float(buffer.data()) as f32))
 	}
 
 	/// read_string(key, out, default) (0x004277c0): the key's value in
@@ -366,13 +343,7 @@ mod tests {
 		let mut es = EngineState::new();
 		let mut o = String::new();
 		let mut file = IniFile::new(b"test.ini");
-		let hex = |v: u32| {
-			if v == 0 {
-				"0".to_string()
-			} else {
-				format!("{v:#x}")
-			}
-		};
+		let number = |v: Option<i32>| v.map_or("none".to_string(), |v| v.to_string());
 		file.set_section(b"Speed");
 		for key in [
 			&b"Normal Speed"[..],
@@ -382,16 +353,15 @@ mod tests {
 			b"Missing",
 			b"Speedy",
 		] {
-			let mut out = 77;
-			let read = file.read_int(&mut es, key, &mut out, 5);
-			writeln!(o, "int {}: {} {out}", shown(Some(key)), hex(read)).unwrap();
+			let read = file.read_int(&mut es, key);
+			writeln!(o, "int {}: {}", shown(Some(key)), number(read)).unwrap();
 		}
 		writeln!(o, "path: {}", shown(Some(file.path.view()))).unwrap();
 		file.set_section(b"Timing");
 		for key in [&b"DEFAULT"[..], b"WALK", b"RUN", b"Missing"] {
-			let mut out = F32::new(0.0);
-			let read = file.read_float(&mut es, key, &mut out, 0x3f40_0000);
-			writeln!(o, "float {}: {read} {:08x}", shown(Some(key)), out.stored()).unwrap();
+			let read = file.read_float(&mut es, key);
+			let read = read.map_or("none".to_string(), |v| format!("{:08x}", v.stored()));
+			writeln!(o, "float {}: {read}", shown(Some(key))).unwrap();
 		}
 		file.set_section(b"Animations");
 		for key in [
@@ -415,9 +385,8 @@ mod tests {
 			.unwrap();
 		}
 		file.set_section(b"Nope");
-		let mut out = 0;
-		let read = file.read_int(&mut es, b"Normal Speed", &mut out, 9);
-		writeln!(o, "int Nope: {} {out}", hex(read)).unwrap();
+		let read = file.read_int(&mut es, b"Normal Speed");
+		writeln!(o, "int Nope: {}", number(read)).unwrap();
 		let path = file.path;
 		let read = file.profile_int(&mut es, b"Speed", b"Fast Speed", 4, path.view());
 		writeln!(o, "profile_int: {read}").unwrap();
@@ -439,12 +408,12 @@ mod tests {
 		file.destruct();
 		assert_eq!(
 			o,
-			"int Normal Speed: 0x1 225\nint Fast Speed: 0x1 150\nint Neg: 0 5\nint Bad: 0 5\n\
-			int Missing: 0 5\nint Speedy: 0x1 9\npath: C:\\Civ3\\Conquests\\test.ini\n\
-			float DEFAULT: 1 3f000000\nfloat WALK: 1 447a0000\nfloat RUN: 1 c0100000\n\
-			float Missing: 0 3f400000\nstring DEFAULT: 1 [Unit_Default.flc]\nstring EMPTY: 0 [none]\n\
+			"int Normal Speed: 225\nint Fast Speed: 150\nint Neg: none\nint Bad: none\n\
+			int Missing: none\nint Speedy: 9\npath: C:\\Civ3\\Conquests\\test.ini\n\
+			float DEFAULT: 3f000000\nfloat WALK: 447a0000\nfloat RUN: c0100000\n\
+			float Missing: none\nstring DEFAULT: 1 [Unit_Default.flc]\nstring EMPTY: 0 [none]\n\
 			string ERR: 0 [none]\nstring NoEquals: 0 [none]\nstring SPACED: 1 [a b]\n\
-			string Missing: 0 [none]\nstring DEFAULT: 1 [Unit_Default.flc]\nint Nope: 0 9\n\
+			string Missing: 0 [none]\nstring DEFAULT: 1 [Unit_Default.flc]\nint Nope: none\n\
 			profile_int: 150\nprofile_string: 3 [a b]\n"
 		);
 	}
@@ -476,9 +445,7 @@ mod tests {
 		let mut es = EngineState::new();
 		let mut file = IniFile::new(b"dir.ini");
 		file.set_section(b"Speed");
-		let mut out = 0;
-		assert_eq!(file.read_int(&mut es, b"Normal Speed", &mut out, 100), 0);
-		assert_eq!(out, 100);
+		assert_eq!(file.read_int(&mut es, b"Normal Speed"), None);
 		let mut text = [0u8; 0x200];
 		assert_eq!(file.read_string(&mut es, b"DEFAULT", &mut text, b"none"), 0);
 		assert_eq!(cstr::view(&text), b"none");

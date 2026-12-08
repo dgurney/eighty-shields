@@ -600,8 +600,10 @@ fn test_popup_picture_size(h: &mut Harness) {
 		("malformed_picture", b"Text\\labels.txt"),
 		("missing_picture", b"Art\\rule-test-missing-picture.pcx"),
 	] {
-		let (mut w, mut hgt) = (1111u32, 2222u32);
-		let status = pcx_image_size(&mut h.es, file, &mut w, &mut hgt);
+		let (status, w, hgt) = match pcx_image_size(&mut h.es, file) {
+			Ok((w, hgt)) => (0, w, hgt),
+			Err(status) => (status, 1111, 2222),
+		};
 		let r = Record::new()
 			.add("status", status)
 			.add("width", w)

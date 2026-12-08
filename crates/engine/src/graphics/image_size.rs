@@ -20,12 +20,11 @@ fn extension(es: &EngineState) -> &'static [u8] {
 	}
 }
 
-/// image_size(path, width_out, height_out): the image's size from its
-/// header into `width` and `height`: 0, or 3 for what is not an 8-bit RLE
-/// PCX (the version and planes are not looked at), 6 where it does not
-/// open. The file's GetFileSize, which the original asks and drops, is left
-/// out.
-pub fn pcx_image_size(es: &mut EngineState, path: &[u8], width: &mut u32, height: &mut u32) -> u32 {
+/// image_size(path): the image's width and height from its header, or the
+/// status 3 for what is not an 8-bit RLE PCX (the version and planes are
+/// not looked at), 6 where it does not open. The file's GetFileSize, which
+/// the original asks and drops, is left out.
+pub fn pcx_image_size(es: &mut EngineState, path: &[u8]) -> Result<(u32, u32), u32> {
 	let mut file = MappedFile::new();
 	let r = 'size: {
 		let source = until_nul(path);
@@ -39,7 +38,7 @@ pub fn pcx_image_size(es: &mut EngineState, path: &[u8], width: &mut u32, height
 			name.extend_from_slice(extension(es));
 		}
 		let Some(view) = file.open(&mut es.search_paths, until_nul(&name)) else {
-			break 'size 6;
+			break 'size Err(6);
 		};
 		let magic = crate::source_literals::PCX_MAGIC;
 		let data = if view.get(..magic.len()) == Some(magic) {
@@ -49,12 +48,12 @@ pub fn pcx_image_size(es: &mut EngineState, path: &[u8], width: &mut u32, height
 		};
 		let header = PcxHeader::read(data);
 		if header.manufacturer != PcxHeader::ZSOFT || header.encoding != PcxHeader::RLE {
-			break 'size 3;
+			break 'size Err(3);
 		}
-		*width = u32::from(header.xmax) - u32::from(header.xmin) + 1;
-		*height = u32::from(header.ymax) - u32::from(header.ymin) + 1;
+		let width = u32::from(header.xmax) - u32::from(header.xmin) + 1;
+		let height = u32::from(header.ymax) - u32::from(header.ymin) + 1;
 		file.close();
-		0
+		Ok((width, height))
 	};
 	file.destruct();
 	r
