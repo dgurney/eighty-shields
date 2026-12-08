@@ -943,7 +943,7 @@ impl TechTree {
 		}
 		let civilopedia = cx.ui.civilopedia.id;
 		let link = Civilopedia::linked_entry(cx.ui, civilopedia, tech, 6) as u32;
-		Civilopedia::show_entry(cx, civilopedia, link as i32, 1);
+		Civilopedia::show_entry(cx, civilopedia, link as i32, true);
 	}
 
 	/// A tech's tooltip, where its text is wider than its box's room: its

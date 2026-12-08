@@ -178,7 +178,7 @@ fn adjective(gs: &GameState, p: i32) -> Vec<u8> {
 /// bytes each.
 fn tribe_name(gs: &GameState, u: UnitRef) -> Vec<u8> {
 	let civ = scenario::civilization(gs, 0);
-	scenario::record(&civ.city_names, gs.units[u].barbarian_tribe)
+	scenario::record(civ.city_names.as_deref(), gs.units[u].barbarian_tribe)
 		.text
 		.view()
 		.to_vec()

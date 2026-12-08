@@ -1675,21 +1675,14 @@ pub fn sound_shutdown(es: &mut EngineState) -> bool {
 	false
 }
 
-/// A sound library's object of `type` for `filename` (none for none), into
-/// `out` where it is made: 0, or the error.
+/// A sound library's object of `type` for `filename` (none for none), or
+/// the error.
 pub fn sound_object_create(
 	es: &mut EngineState,
-	out: &mut Option<SoundRef>,
 	filename: Option<&[u8]>,
 	r#type: u32,
-) -> u32 {
-	match create_sound(es, filename, r#type) {
-		Ok(sound) => {
-			*out = Some(sound);
-			0
-		}
-		Err(error) => error,
-	}
+) -> Result<SoundRef, u32> {
+	create_sound(es, filename, r#type)
 }
 
 pub fn sound_open_device(es: &mut EngineState, flags: u32) -> u32 {
@@ -2005,9 +1998,8 @@ mod tests {
 		)
 		.unwrap();
 		show(&mut o, "wave enabled", &es, wave);
-		let mut music = None;
-		let made = sound_object_create(&mut es, &mut music, None, 8);
-		writeln!(o, "music: {made} {}", u8::from(music.is_some())).unwrap();
+		let music = sound_object_create(&mut es, None, 8);
+		writeln!(o, "music: {}", u8::from(music.is_ok())).unwrap();
 		let music = music.unwrap();
 		let first = SoundPlaylist::add(&mut es, music, b"s.wav");
 		let second = SoundPlaylist::add(&mut es, music, b"s.wav");
@@ -2094,7 +2086,7 @@ mod tests {
 	wave disabled: flags 0x4 wave_flags 0 type 1 volume 127 pan 63 pitch -1200 channel 1 length 100 loop 0 inner 0 prev 0 next 0 fade 500\n\
 	enable: 0\n\
 	wave enabled: flags 0x7 wave_flags 0 type 1 volume 127 pan 63 pitch -1200 channel 1 length 100 loop 0 inner 1 prev 0 next 0 fade 500\n\
-	music: 0 1\n\
+	music: 1\n\
 	add: 0 0\n\
 	type: 8\n\
 	music mixer_add: 0\n\

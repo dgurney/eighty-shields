@@ -94,7 +94,7 @@ impl Unit {
 		let job = cx.gs.units[unit].job;
 		if job != -1 {
 			let mut popup = Popup::new(cx, PopupKind::Own);
-			let order = scenario::record(&cx.gs.scenario.worker_jobs, job).order;
+			let order = scenario::record(cx.gs.scenario.worker_jobs.as_deref(), job).order;
 			text_param_string(cx.es, 0, order.view(), NONE as i32, NONE as i32);
 			let turns = Unit::job_turns_left(cx, unit, job);
 			text_param_int(cx.es, 0, turns);
@@ -167,7 +167,7 @@ pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 
 	name.append(STR_PEDIA_SEPARATOR);
 	let era = crate::state::player(cx.gs, player as u32).era;
 	name.append(
-		scenario::record(&cx.gs.scenario.eras, era)
+		scenario::record(cx.gs.scenario.eras.as_deref(), era)
 			.civilopedia_entry
 			.view(),
 	);

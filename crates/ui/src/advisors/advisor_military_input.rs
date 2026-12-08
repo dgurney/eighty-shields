@@ -13,9 +13,8 @@ use civ3_game::unit::{Unit, UnitRef};
 
 use crate::advisor_base::Advisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_military_text::{
-	debug_bit, get_font, temp, text_add, text_add_number, text_clear,
-};
+use crate::advisor_military_text::debug_bit;
+use crate::advisor_text::{self, temp, temp_append, temp_append_int, temp_clear};
 use crate::advisors::advisor_base::{advisors, screen_player, sound};
 use crate::advisors::advisor_military::{rows_reset, screen, screen_mut};
 use crate::advisors::advisor_military_draw::{has_military_map, label};
@@ -403,14 +402,14 @@ impl MilitaryAdvisor {
 						continue;
 					}
 				}
-				text_clear(cx);
+				temp_clear(cx);
 				let text = label(cx, id, 2);
-				text_add(cx, &text);
-				text_add(cx, STR_SPACE.get());
-				text_add(cx, STR_COLON_SHORT);
-				text_add(cx, STR_SPACE.get());
+				temp_append(cx, &text);
+				temp_append(cx, STR_SPACE.get());
+				temp_append(cx, STR_COLON_SHORT);
+				temp_append(cx, STR_SPACE.get());
 				let name = Player::civ_formal_name(&mut cx.rules(), p);
-				text_add(cx, &name);
+				temp_append(cx, &name);
 				let text = temp(cx);
 				ContextMenu::add_item(cx, menu, p, Some(&text), false, None);
 				count += 1;
@@ -444,31 +443,31 @@ impl MilitaryAdvisor {
 				let type_name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 				let me = screen_player(cx);
 				if cx.gs.units[u].owner == me && Unit::containing_army(cx.gs, u).is_none() {
-					text_clear(cx);
+					temp_clear(cx);
 					// The activation's label (Labels 0x400 or 0x3fc), empty
 					// where the labels have none.
 					let state = cx.gs.units[u].state;
 					let activate = label_at(cx, if state == 1 { 0x400 } else { 0x3fc });
-					text_add(cx, &activate);
-					text_add(cx, STR_SPACE.get());
+					temp_append(cx, &activate);
+					temp_append(cx, STR_SPACE.get());
 					let name = if cx.gs.units[u].name[0] != 0 {
 						cx.gs.units[u].name.view().to_vec()
 					} else {
 						type_name
 					};
-					text_add(cx, &name);
-					text_add(cx, STR_SPACE.get());
-					text_add(cx, STR_SPACE.get());
-					text_add_number(cx, Unit::attack_strength(cx.gs, u));
+					temp_append(cx, &name);
+					temp_append(cx, STR_SPACE.get());
+					temp_append(cx, STR_SPACE.get());
+					temp_append_int(cx, Unit::attack_strength(cx.gs, u));
 					let bombard = scenario::unit_type(cx.gs, r#type).bombard_strength;
 					if bombard > 0 {
-						text_add(cx, STR_OPEN_PAREN.get());
-						text_add_number(cx, bombard);
-						text_add(cx, STR_CLOSE_PAREN.get());
+						temp_append(cx, STR_OPEN_PAREN.get());
+						temp_append_int(cx, bombard);
+						temp_append(cx, STR_CLOSE_PAREN.get());
 					}
-					text_add(cx, STR_DOT.get());
-					text_add_number(cx, Unit::defence_strength(cx.gs, u));
-					text_add(cx, STR_DOT.get());
+					temp_append(cx, STR_DOT.get());
+					temp_append_int(cx, Unit::defence_strength(cx.gs, u));
+					temp_append(cx, STR_DOT.get());
 					let rate = cx.gs.scenario.rules.road_movement_rate;
 					let used = cx.gs.units[u].moves_used;
 					let max = Unit::max_move_points(cx.gs, u);
@@ -476,14 +475,14 @@ impl MilitaryAdvisor {
 					if rate == 0 {
 						divide_error("MilitaryAdvisor::unit_menu");
 					}
-					text_add_number(cx, (left + rate - 1) / rate);
-					text_add(cx, STR_SLASH.get());
+					temp_append_int(cx, (left + rate - 1) / rate);
+					temp_append(cx, STR_SLASH.get());
 					let rate2 = cx.gs.scenario.rules.road_movement_rate;
 					let most = Unit::max_move_points(cx.gs, u);
 					if rate2 == 0 {
 						divide_error("MilitaryAdvisor::unit_menu");
 					}
-					text_add_number(cx, most / rate2);
+					temp_append_int(cx, most / rate2);
 					let text = temp(cx);
 					ContextMenu::add_item(cx, menu, 0, Some(&text), false, None);
 					if can(cx, 8) {
@@ -495,34 +494,34 @@ impl MilitaryAdvisor {
 						ContextMenu::add_item(cx, menu, 1, Some(&text), false, None);
 					}
 					if can(cx, 0x10000100) {
-						text_clear(cx);
+						temp_clear(cx);
 						let text = label(cx, id, 17);
-						text_add(cx, &text);
-						text_add(cx, STR_SPACE.get());
+						temp_append(cx, &text);
+						temp_append(cx, STR_SPACE.get());
 						let upgrade = Unit::upgrade_type(cx.gs, u) as u32 as i32;
 						let name = scenario::unit_type(cx.gs, upgrade).name.view().to_vec();
-						text_add(cx, &name);
-						text_add(cx, STR_SPACE.get());
+						temp_append(cx, &name);
+						temp_append(cx, STR_SPACE.get());
 						let text = label(cx, id, 18);
-						text_add(cx, &text);
+						temp_append(cx, &text);
 						let cost = Unit::upgrade_cost(cx.gs, u);
-						text_add_number(cx, cost);
-						text_add(cx, STR_SPACE.get());
+						temp_append_int(cx, cost);
+						temp_append(cx, STR_SPACE.get());
 						let text = label(cx, id, 19);
-						text_add(cx, &text);
+						temp_append(cx, &text);
 						let text = label(cx, id, 20);
-						text_add(cx, &text);
+						temp_append(cx, &text);
 						let text = temp(cx);
 						ContextMenu::add_item(cx, menu, 3, Some(&text), false, None);
 					}
 				}
-				text_clear(cx);
+				temp_clear(cx);
 				let text = label(cx, id, 31);
-				text_add(cx, &text);
-				text_add(cx, STR_SPACE.get());
+				temp_append(cx, &text);
+				temp_append(cx, STR_SPACE.get());
 				let r#type = cx.gs.units[u].r#type;
 				let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
-				text_add(cx, &name);
+				temp_append(cx, &name);
 				let text = temp(cx);
 				ContextMenu::add_item(cx, menu, 8, Some(&text), false, None);
 			}
@@ -581,11 +580,11 @@ impl MilitaryAdvisor {
 				8 => {
 					let civilopedia = cx.ui.civilopedia.id;
 					if Unit::has_ability(cx.gs, unit, 0x13) {
-						Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, 1);
+						Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, true);
 					} else {
 						let r#type = cx.gs.units[unit].r#type;
 						let link = Civilopedia::linked_entry(cx.ui, civilopedia, r#type, 9);
-						Civilopedia::show_entry(cx, civilopedia, link, 1);
+						Civilopedia::show_entry(cx, civilopedia, link, true);
 					}
 				}
 				_ => {}
@@ -608,9 +607,9 @@ impl MilitaryAdvisor {
 				let me = screen_player(cx);
 				let government = player(cx.gs, me as u32).government;
 				let link = Civilopedia::linked_entry(cx.ui, civilopedia, government, 4);
-				Civilopedia::show_entry(cx, civilopedia, link, 1);
+				Civilopedia::show_entry(cx, civilopedia, link, true);
 			} else if region == 7 && unit_at.is_none() {
-				Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, 1);
+				Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, true);
 			}
 		}
 		if unit_at.is_some() {
@@ -753,7 +752,7 @@ impl MilitaryAdvisor {
 		s.screen_top = (height - 0x300) / 2;
 		scroll_bar_defaults_small(cx);
 		screen_mut(cx, id).row_ranges = [[0; 6]; 2];
-		let font = get_font(cx, 0xa);
+		let font = advisor_text::font(cx, 0xa);
 		let s = screen_mut(cx, id);
 		s.caption_font = font;
 		let set_rect = |rect: &mut UiRect, l: i32, t: i32, r: i32, b: i32| {
@@ -908,11 +907,11 @@ impl MilitaryAdvisor {
 		for k in 0..3 {
 			cx.ui.windows.part_mut::<Button>(button).images[k] = Some(images[k]);
 		}
-		text_clear(cx);
+		temp_clear(cx);
 		// "Exit" (Labels 0x6f0), empty where the labels have none, as the
 		// unit menu's activation is.
 		let exit = label_at(cx, 0x6f0);
-		text_add(cx, &exit);
+		temp_append(cx, &exit);
 		let text = temp(cx);
 		Button::set_tooltip(cx, button, Some(&text));
 		dispatch::close(cx, button);

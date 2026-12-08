@@ -153,7 +153,7 @@ impl Session {
 		cx.gs.scenario.screen_width = 1024;
 		cx.gs.scenario.screen_height = 768;
 		assert!(
-			!Scenario::start_up(&mut cx),
+			Scenario::start_up(&mut cx),
 			"the scenario's start-up failed"
 		);
 		crate::turn_loop::game_prepare_start(&mut cx);

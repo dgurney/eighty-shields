@@ -369,7 +369,7 @@ impl CityForm {
 		scroll_bar_defaults_small(cx);
 		let city = shown_city(cx, id);
 		let units = (0..cx.gs.scenario.unit_type_count)
-			.filter(|&t| City::can_build_unit(cx.gs, city, t, true, 0, 0))
+			.filter(|&t| City::can_build_unit(cx.gs, city, t, true, false))
 			.count();
 		let improvements = (0..cx.gs.scenario.building_count)
 			.filter(|&b| City::can_build_improvement(cx.gs, city, b, 0))
@@ -433,7 +433,7 @@ impl CityForm {
 					if tech_era != era {
 						continue;
 					}
-					if !City::can_build_unit(cx.gs, city, t, true, 0, 0) {
+					if !City::can_build_unit(cx.gs, city, t, true, false) {
 						continue;
 					}
 					add(cx, t, City::UNIT, 0);

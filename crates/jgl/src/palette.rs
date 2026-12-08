@@ -283,7 +283,7 @@ impl Palette {
 	/// AnimatePalette's success, or 0 for none. Windows palettes change no
 	/// pixel of the game's 16-bit display.
 	pub fn do_animate(jgl: &mut JglState) -> u32 {
-		jgl.global_palette_made
+		u32::from(jgl.global_palette_made)
 	}
 
 	/// The palette destroyed and freed (slot 0x00).

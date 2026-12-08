@@ -99,7 +99,7 @@ fn init_engine_and_scenario(cx: &mut UiCx<'_>) {
 	cx.gs.scenario.screen_width = 1024;
 	cx.gs.scenario.screen_height = 768;
 	assert!(
-		!Scenario::start_up(&mut cx.rules()),
+		Scenario::start_up(&mut cx.rules()),
 		"scenario_start_up failed"
 	);
 	game_prepare_start(&mut cx.rules());

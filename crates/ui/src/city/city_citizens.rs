@@ -33,7 +33,7 @@ fn citizen_kinds(gs: &GameState) -> i32 {
 }
 
 fn citizen_kind(gs: &GameState, t: i32) -> &civ3_game::biq::citizen::Citizen {
-	civ3_game::state::scenario::record(&gs.scenario.citizens, t)
+	civ3_game::state::scenario::record(gs.scenario.citizens.as_deref(), t)
 }
 
 fn is_specialist(gs: &GameState, z: CitizenRef) -> bool {

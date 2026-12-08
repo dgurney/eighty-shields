@@ -19,7 +19,7 @@ use crate::state::UiCx;
 
 /// The worker job's tech (TFRM's 3: a road, 4: a railroad).
 fn job_tech(cx: &UiCx<'_>, job: i32) -> i32 {
-	scenario::record(&cx.gs.scenario.worker_jobs, job).required_tech
+	scenario::record(cx.gs.scenario.worker_jobs.as_deref(), job).required_tech
 }
 
 impl MainScreen {

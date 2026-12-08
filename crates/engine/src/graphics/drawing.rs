@@ -314,7 +314,7 @@ impl Surface {
 			&mut es.jgl_state,
 			graphics,
 			rect,
-			Some(from),
+			from,
 			percent as i32,
 			lookup,
 		)

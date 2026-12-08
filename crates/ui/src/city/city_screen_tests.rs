@@ -175,7 +175,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 				}
 			};
 			for t in 0..cx.gs.scenario.unit_type_count {
-				if City::can_build_unit(cx.gs, city, t, true, 0, 0) {
+				if City::can_build_unit(cx.gs, city, t, true, false) {
 					order(&mut cx, format!("u{t}"), t, City::UNIT);
 				}
 			}

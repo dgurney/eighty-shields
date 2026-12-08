@@ -377,7 +377,7 @@ impl Run {
 					&mut self.jgl,
 					self.surfaces[a[1]],
 					Some(&rect(2)),
-					Some(self.surfaces[a[6]]),
+					self.surfaces[a[6]],
 					num(a[7]) as i32,
 					&self.table,
 				);

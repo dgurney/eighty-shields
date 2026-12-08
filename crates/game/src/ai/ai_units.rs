@@ -697,7 +697,7 @@ fn can(cx: &mut Cx<'_>, u: UnitRef, job: i32, x: i32, y: i32) -> bool {
 // Whether its owner has the tech and resources of a job (3, a road; 4, a
 // railroad) at (x, y).
 fn may_build(gs: &mut GameState, u: UnitRef, job: i32, x: i32, y: i32) -> bool {
-	let tech = scenario::record(&gs.scenario.worker_jobs, job).required_tech;
+	let tech = scenario::record(gs.scenario.worker_jobs.as_deref(), job).required_tech;
 	let owner = gs.units[u].owner;
 	Player::has_tech(gs, owner, tech) && Player::has_resources_for_job(gs, owner, job, x, y)
 }

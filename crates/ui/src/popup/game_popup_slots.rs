@@ -126,7 +126,7 @@ impl GamePopup {
 		}
 		cx.ui.popup_running = None;
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::open_entry(cx, civilopedia, key, 1);
+		Civilopedia::open_entry(cx, civilopedia, key, true);
 		cx.ui.popup_running = Some(id);
 	}
 
@@ -137,7 +137,7 @@ impl GamePopup {
 		}
 		cx.ui.popup_running = None;
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::show_entry(cx, civilopedia, entry, 1);
+		Civilopedia::show_entry(cx, civilopedia, entry, true);
 		cx.ui.popup_running = Some(id);
 	}
 

@@ -280,7 +280,7 @@ impl MainScreen {
 			return 0;
 		}
 		let leader = scenario::record(
-			&cx.gs.scenario.leaders,
+			cx.gs.scenario.leaders.as_deref(),
 			if race > 0 { race - 1 } else { race },
 		);
 		u8::from(leader.skip_first_turn > cx.gs.game.turn)

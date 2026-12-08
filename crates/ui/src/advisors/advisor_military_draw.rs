@@ -1,6 +1,7 @@
 //! The military advisor's panels: its maintenance, tabs, titles and
 //! leaders, its map, and its rows by city.
 
+use civ3_base::text::cstr;
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::{UiRect, WindowId};
@@ -14,9 +15,11 @@ use civ3_game::unit::{Unit, UnitRef};
 
 use crate::advisor_military::MilitaryAdvisor;
 use crate::advisor_military_text::{
-	debug_bit, draw_text_at, draw_text_rect, fit_text, get_font, give_owner_palette, set_font,
-	set_style, style_black, style_chosen, style_gold, style_green, style_lit, style_red, temp,
-	text_add, text_add_number, text_clear, text_length, unit_icon,
+	debug_bit, draw_text_rect, fit_text, give_owner_palette, style_chosen, style_gold, style_green,
+	style_lit, style_red, unit_icon,
+};
+use crate::advisor_text::{
+	self, draw_temp_at, set_font, style_black, temp, temp_append, temp_append_int, temp_clear,
 };
 use crate::advisors::advisor_base::{advisors, screen_player};
 use crate::advisors::advisor_military::{military_draw_text_in, screen, screen_mut};
@@ -79,16 +82,16 @@ fn text_of_player(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
 	use crate::source_literals::STR_HYPHEN;
 	use civ3_base::literals::source::STR_SPACE;
 	let first = label(cx, id, 0);
-	text_add(cx, &first);
-	text_add(cx, STR_SPACE.get());
+	temp_append(cx, &first);
+	temp_append(cx, STR_SPACE.get());
 	let name = Player::civ_formal_name(&mut cx.rules(), p);
-	text_add(cx, &name);
-	text_add(cx, STR_SPACE.get());
-	text_add(cx, STR_HYPHEN);
-	text_add(cx, STR_SPACE.get());
+	temp_append(cx, &name);
+	temp_append(cx, STR_SPACE.get());
+	temp_append(cx, STR_HYPHEN);
+	temp_append(cx, STR_SPACE.get());
 	let government = player(cx.gs, p as u32).government;
 	let name = scenario::government(cx.gs, government).name.view().to_vec();
-	text_add(cx, &name);
+	temp_append(cx, &name);
 }
 
 impl MilitaryAdvisor {
@@ -96,54 +99,54 @@ impl MilitaryAdvisor {
 	/// free ones and the gold they cost.
 	pub fn draw_maintenance(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		let font = get_font(cx, 0xe);
+		let font = advisor_text::font(cx, 0xe);
 		let centered = |cx: &mut UiCx<'_>, x: u32, y: u32, w: u32| {
 			let text = temp(cx);
-			let length = text_length(&text) as i32;
+			let length = cstr::len(&text) as u32 as i32;
 			Surface::draw_text_centered_in(cx, surface, font, &text, x, y, w, length);
 		};
 		let me = screen_player(cx);
 		style_gold(cx, surface);
-		text_clear(cx);
+		temp_clear(cx);
 		let text = label(cx, id, 21);
-		text_add(cx, &text);
-		draw_text_at(cx, surface, font, 0x1ab, 0x60);
-		text_clear(cx);
+		temp_append(cx, &text);
+		draw_temp_at(cx, surface, font, 0x1ab, 0x60);
+		temp_clear(cx);
 		let units = player(cx.gs, me as u32).unit_count;
 		let free = Player::maintenance_free_units(cx.gs, me);
-		text_add_number(cx, units - free);
+		temp_append_int(cx, units - free);
 		centered(cx, 0x1ab, 0x73, 0x44);
-		text_clear(cx);
+		temp_clear(cx);
 		let text = label(cx, id, 22);
-		text_add(cx, &text);
+		temp_append(cx, &text);
 		style_green(cx, surface);
-		draw_text_at(cx, surface, font, 0x1a0, 0x92);
-		text_clear(cx);
+		draw_temp_at(cx, surface, font, 0x1a0, 0x92);
+		temp_clear(cx);
 		let government = player(cx.gs, me as u32).government;
 		let count = Player::free_unit_count(cx.gs, me, government);
-		text_add_number(cx, count);
+		temp_append_int(cx, count);
 		centered(cx, 0x191, 0xa6, 0x78);
-		text_clear(cx);
+		temp_clear(cx);
 		style_red(cx, surface);
 		let text = label(cx, id, 23);
-		text_add(cx, &text);
-		draw_text_at(cx, surface, font, 0x190, 0xc4);
-		text_clear(cx);
+		temp_append(cx, &text);
+		draw_temp_at(cx, surface, font, 0x190, 0xc4);
+		temp_clear(cx);
 		let government = player(cx.gs, me as u32).government;
 		let cost = Player::units_maintenance(cx.gs, me, government);
-		text_add_number(cx, cost);
-		text_add(cx, civ3_base::literals::source::STR_SPACE.get());
+		temp_append_int(cx, cost);
+		temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
 		let text = label(cx, id, 14);
-		text_add(cx, &text);
+		temp_append(cx, &text);
 		centered(cx, 0x18c, 0xd7, 0x82);
-		text_clear(cx);
+		temp_clear(cx);
 	}
 
 	/// The lists' tabs (0x0056ec30): by city or by unit type, each side's
 	/// chosen one lit, the one under the pointer lighter.
 	pub fn draw_tabs(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		let font = get_font(cx, 0xc);
+		let font = advisor_text::font(cx, 0xc);
 		let by_city = |cx: &UiCx<'_>| screen(cx, id).our_cities != 0;
 		let theirs_by_city = |cx: &UiCx<'_>| screen(cx, id).shown_cities != 0;
 		let tab_rect = |cx: &UiCx<'_>, k: usize| screen(cx, id).tabs[k];
@@ -160,46 +163,34 @@ impl MilitaryAdvisor {
 				style_black(cx, surface);
 			}
 		};
-		text_clear(cx);
+		temp_clear(cx);
 		style_black(cx, surface);
 		let text = label(cx, id, 5);
-		text_add(cx, &text);
+		temp_append(cx, &text);
 		let (t0, t2) = (tab_rect(cx, 0), tab_rect(cx, 2));
-		draw_text_at(
-			cx,
-			surface,
-			font,
-			(t0.left as u32).wrapping_sub(0x32),
-			t0.top as u32 + 2,
-		);
-		draw_text_at(
-			cx,
-			surface,
-			font,
-			(t2.left as u32).wrapping_sub(0x32),
-			t2.top as u32 + 2,
-		);
-		text_clear(cx);
+		draw_temp_at(cx, surface, font, t0.left.wrapping_sub(0x32), t0.top + 2);
+		draw_temp_at(cx, surface, font, t2.left.wrapping_sub(0x32), t2.top + 2);
+		temp_clear(cx);
 		let chosen = by_city(cx);
 		tab(cx, chosen, 0);
 		let text = label(cx, id, 6);
-		text_add(cx, &text);
+		temp_append(cx, &text);
 		in_rect(cx, 0);
 		let chosen = theirs_by_city(cx);
 		tab(cx, chosen, 2);
 		in_rect(cx, 2);
-		text_clear(cx);
+		temp_clear(cx);
 		style_black(cx, surface);
 		let text = label(cx, id, 8);
-		text_add(cx, &text);
+		temp_append(cx, &text);
 		let (t0, t2) = (tab_rect(cx, 0), tab_rect(cx, 2));
-		draw_text_at(cx, surface, font, t2.right as u32 + 2, t2.top as u32 + 2);
-		draw_text_at(cx, surface, font, t0.right as u32 + 2, t0.top as u32 + 2);
-		text_clear(cx);
+		draw_temp_at(cx, surface, font, t2.right + 2, t2.top + 2);
+		draw_temp_at(cx, surface, font, t0.right + 2, t0.top + 2);
+		temp_clear(cx);
 		let chosen = !by_city(cx);
 		tab(cx, chosen, 1);
 		let text = label(cx, id, 7);
-		text_add(cx, &text);
+		temp_append(cx, &text);
 		in_rect(cx, 1);
 		let chosen = !theirs_by_city(cx);
 		tab(cx, chosen, 3);
@@ -207,19 +198,19 @@ impl MilitaryAdvisor {
 		let mut rect = tab_rect(cx, 3);
 		military_draw_text_in(cx, surface, font, Some(&text), &mut rect);
 		screen_mut(cx, id).tabs[3] = rect;
-		set_style(cx, surface, color_from_rgb(0, 0, 0));
+		advisor_text::style(cx, surface, color_from_rgb(0, 0, 0));
 	}
 
 	/// The title, the two players' headings, and the war or peace between
 	/// them (0x0056f0a0).
 	pub fn draw_titles(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		let font = get_font(cx, 0x18);
+		let font = advisor_text::font(cx, 0x18);
 		set_font(cx, surface, font);
 		style_black(cx, surface);
-		text_clear(cx);
+		temp_clear(cx);
 		let text = label(cx, id, 24);
-		text_add(cx, &text);
+		temp_append(cx, &text);
 		// The title's rectangle, where the original's frame has it.
 		let mut rect = UiRect {
 			left: 0xf7,
@@ -234,30 +225,36 @@ impl MilitaryAdvisor {
 			back.copy_same_area(calls.es(), Some(onto), 0, 0x15, width, 0x2f - 0x15)
 		});
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, surface, &text, &mut rect, text_length(&text) as i32);
-		let font = get_font(cx, 0x10);
-		text_clear(cx);
+		Surface::draw_text_in_rect(
+			cx,
+			surface,
+			&text,
+			&mut rect,
+			cstr::len(&text) as u32 as i32,
+		);
+		let font = advisor_text::font(cx, 0x10);
+		temp_clear(cx);
 		let me = screen_player(cx);
 		text_of_player(cx, id, me);
 		draw_in_field(cx, id, font, |s| &mut s.our_heading);
-		get_font(cx, 0x10);
+		advisor_text::font(cx, 0x10);
 		style_black(cx, surface);
-		text_clear(cx);
+		temp_clear(cx);
 		if screen(cx, id).chooser_pointed_at != 0 {
 			style_lit(cx, surface);
 		}
-		let font = get_font(cx, 0x10);
-		text_clear(cx);
+		let font = advisor_text::font(cx, 0x10);
+		temp_clear(cx);
 		let shown = screen(cx, id).shown_player;
 		if shown <= 0 {
 			let text = label(cx, id, 9);
-			text_add(cx, &text);
+			temp_append(cx, &text);
 			draw_in_field(cx, id, font, |s| &mut s.shown_heading);
 		} else {
 			text_of_player(cx, id, shown);
 			draw_in_field(cx, id, font, |s| &mut s.shown_heading);
-			text_clear(cx);
-			let small = get_font(cx, 0xc);
+			temp_clear(cx);
+			let small = advisor_text::font(cx, 0xc);
 			let me = screen_player(cx);
 			let war = player(cx.gs, me as u32).at_war[shown as usize] != 0;
 			if war {
@@ -266,9 +263,9 @@ impl MilitaryAdvisor {
 				style_green(cx, surface);
 			}
 			let text = label(cx, id, if war { 3 } else { 4 });
-			text_add(cx, &text);
-			draw_text_at(cx, surface, small, 0x356, 0x12a);
-			text_clear(cx);
+			temp_append(cx, &text);
+			draw_temp_at(cx, surface, small, 0x356, 0x12a);
+			temp_clear(cx);
 		}
 		style_black(cx, surface);
 	}
@@ -281,11 +278,11 @@ impl MilitaryAdvisor {
 		// The palette and the name's rectangle, where the original's frame
 		// has them.
 		let mut palette = [0u8; 0x300];
-		let font = get_font(cx, 0xe);
-		text_clear(cx);
+		let font = advisor_text::font(cx, 0xe);
+		temp_clear(cx);
 		let text = label(cx, id, 25);
-		text_add(cx, &text);
-		draw_text_at(cx, surface, font, 0x268, 0x72);
+		temp_append(cx, &text);
+		draw_temp_at(cx, surface, font, 0x268, 0x72);
 		let leading = |cx: &UiCx<'_>, u: UnitRef| {
 			Unit::is_leader(cx.gs, u) && cx.gs.units[u].owner == screen_player(cx)
 		};
@@ -332,15 +329,15 @@ impl MilitaryAdvisor {
 		if let Some(icon) = icon {
 			draw_sprite(cx, icon, surface, 0x290, 0x91);
 		}
-		let font = get_font(cx, 0xc);
+		let font = advisor_text::font(cx, 0xc);
 		set_font(cx, surface, font);
-		text_clear(cx);
+		temp_clear(cx);
 		let name = if cx.gs.units[u].name[0] != 0 {
 			cx.gs.units[u].name.view().to_vec()
 		} else {
 			scenario::unit_type(cx.gs, r#type).name.view().to_vec()
 		};
-		text_add(cx, &name);
+		temp_append(cx, &name);
 		let mut rect = UiRect {
 			left: 0x24b,
 			top: 0xba,
@@ -348,7 +345,13 @@ impl MilitaryAdvisor {
 			bottom: 0xce,
 		};
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, surface, &text, &mut rect, text_length(&text) as i32);
+		Surface::draw_text_in_rect(
+			cx,
+			surface,
+			&text,
+			&mut rect,
+			cstr::len(&text) as u32 as i32,
+		);
 	}
 
 	/// A button of the screen pressed (0x0056f970): the last bar is its
@@ -493,10 +496,10 @@ impl MilitaryAdvisor {
 		let mut palette = [0u8; 0x300];
 		let surface = SurfaceAt::Form(id);
 		let k = row as u32 as usize;
-		let font12 = get_font(cx, 0xc);
-		get_font(cx, 0x14);
-		let font8 = get_font(cx, 8);
-		let font = get_font(cx, 0xc);
+		let font12 = advisor_text::font(cx, 0xc);
+		advisor_text::font(cx, 0x14);
+		let font8 = advisor_text::font(cx, 8);
+		let font = advisor_text::font(cx, 0xc);
 		set_font(cx, surface, font);
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let mine = owner == screen_player(cx);
@@ -506,20 +509,14 @@ impl MilitaryAdvisor {
 		} else {
 			screen(cx, id).shown_city_names[k]
 		};
-		text_clear(cx);
+		temp_clear(cx);
 		style_black(cx, surface);
 		let name = cx.gs.cities[city].name.view().to_vec();
-		text_add(cx, &name);
+		temp_append(cx, &name);
 		fit_text(cx, surface);
 		let name_y = (name_rect.bottom - name_rect.top) / 2 + name_rect.top - 3;
-		draw_text_at(
-			cx,
-			surface,
-			font12,
-			(name_rect.left + 0xa) as u32,
-			name_y as u32,
-		);
-		text_clear(cx);
+		draw_temp_at(cx, surface, font12, name_rect.left + 0xa, name_y);
+		temp_clear(cx);
 		style_gold(cx, surface);
 		// The original's third argument picks another drawing, 0x00573b20,
 		// by its only call (0x00572561, under the test at 0x0057254e). Its
@@ -577,20 +574,14 @@ impl MilitaryAdvisor {
 				if let Some(icon) = icon {
 					draw_sprite(cx, icon, surface, right - 0x20, y);
 				}
-				text_clear(cx);
+				temp_clear(cx);
 				let turns = City::order_turns(cx.gs, city, &mut order, true);
-				text_add_number(cx, turns);
-				text_add(cx, civ3_base::literals::source::STR_SPACE.get());
+				temp_append_int(cx, turns);
+				temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
 				let text = label(cx, id, 12);
-				text_add(cx, &text);
+				temp_append(cx, &text);
 				style_gold(cx, surface);
-				draw_text_at(
-					cx,
-					surface,
-					font8,
-					(rest.right - 0x20) as u32,
-					rest.top as u32,
-				);
+				draw_temp_at(cx, surface, font8, rest.right - 0x20, rest.top);
 			}
 		}
 		let side = usize::from(!mine);

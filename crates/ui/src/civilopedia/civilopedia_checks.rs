@@ -206,7 +206,7 @@ fn pages(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
 	let mut lines = Vec::new();
 	let count = cx.ui.windows.part::<Civilopedia>(id).count;
 	for i in 0..count {
-		Civilopedia::show_entry(cx, id, i, 1);
+		Civilopedia::show_entry(cx, id, i, true);
 		let mut line = format!("U13 page {i} {}", digest(cx, id));
 		let pedia = cx.ui.windows.part::<Civilopedia>(id);
 		let more = pedia.entry(i).entry().more_count;
@@ -255,7 +255,7 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 		));
 	};
 	let pottery = Civilopedia::find_key(cx, id, b"TECH_Pottery");
-	Civilopedia::show_entry(cx, id, pottery, 1);
+	Civilopedia::show_entry(cx, id, pottery, true);
 	state(cx, "pottery");
 	Civilopedia::button(cx, id, Civilopedia::NEXT_ID);
 	state(cx, "next");
@@ -294,7 +294,7 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 		.rev()
 		.max_by_key(|&i| pedia.entry(i).entry().allowed_count)
 		.unwrap_or(-1);
-	Civilopedia::show_entry(cx, id, widest, 1);
+	Civilopedia::show_entry(cx, id, widest, true);
 	state(cx, "widest");
 	Civilopedia::scroll_moved(cx, id, 0, 1);
 	state(cx, "rows");
@@ -374,7 +374,7 @@ fn civilopedia_and_diplomacy_checks() {
 
 	let id = cx.ui.civilopedia.id;
 	Civilopedia::construct(cx, id);
-	Civilopedia::read(cx, id, STR_CIVILOPEDIA_FILE, STR_PEDIA_ICONS, 0);
+	Civilopedia::read(cx, id, STR_CIVILOPEDIA_FILE, STR_PEDIA_ICONS, false);
 	let entry_lines = entries(cx, id);
 	let main = cx.ui.main_screen.id;
 	cx.ui

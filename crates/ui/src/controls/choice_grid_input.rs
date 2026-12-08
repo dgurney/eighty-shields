@@ -180,6 +180,3 @@ pub fn choice_grid_key(cx: &mut UiCx<'_>, grid: WindowId, key: u32) -> u32 {
 pub fn choice_grid_refresh(cx: &mut UiCx<'_>, grid: WindowId) -> u32 {
 	dispatch::refresh(cx, grid)
 }
-
-/// A slot that takes no notice of its two words: 0.
-pub fn engine_noop_2(_self: Word) {}

@@ -140,11 +140,11 @@ pub fn test_player_unit_orders(h: &mut Harness) {
 				Unit::start_turn(&mut h.cx(), u);
 			}
 		}
-		for first in [true, false] {
+		for jobs in [true, false] {
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
 			let before = h.gs.players[r as usize].unit_count;
-			Player::run_unit_orders(&mut h.cx(), r, first);
+			Player::run_unit_orders(&mut h.cx(), r, jobs);
 			let rec = Record::new()
 				.add("ruler", ruler)
 				.add("units_before", before)
@@ -153,7 +153,7 @@ pub fn test_player_unit_orders(h: &mut Harness) {
 				.hex("rng", h.game_rng())
 				.hex("crt_rng", h.crt_rng());
 			h.check(
-				format!("{fixture}{}", if first { "_jobs" } else { "_orders" }),
+				format!("{fixture}{}", if jobs { "_jobs" } else { "_orders" }),
 				rec,
 			);
 		}

@@ -63,7 +63,7 @@ impl Scenario {
 	/// original reads the record's bytes after the names; that name is
 	/// empty here.
 	pub fn researcher_name<'a>(cx: &'a mut Cx<'_>, index: u32) -> &'a [u8] {
-		let era = crate::state::scenario::record(&cx.gs.scenario.eras, index as i32);
+		let era = crate::state::scenario::record(cx.gs.scenario.eras.as_deref(), index as i32);
 		let count = era.researcher_name_count as u16;
 		let pick = if count != 0 {
 			((cx.es.rand.rand() as i32 % i32::from(count)) as u32) & 0xffff

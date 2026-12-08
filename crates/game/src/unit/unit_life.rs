@@ -569,7 +569,7 @@ impl Unit {
 		let mut hp = if army {
 			Unit::max_hit_points(gs, u)
 		} else {
-			scenario::record(&gs.scenario.experience, 3).base_hit_points
+			scenario::record(gs.scenario.experience.as_deref(), 3).base_hit_points
 		};
 		hp -= 1;
 		let healed = |gs: &mut GameState, amount: i32| {

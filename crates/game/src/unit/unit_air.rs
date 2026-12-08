@@ -276,7 +276,7 @@ impl Unit {
 				// points: "Veteran (3/4) ".
 				if Unit::attack_strength(cx.gs, v) > 0 || Unit::defence_strength(cx.gs, v) > 0 {
 					let level = cx.gs.units[v].experience;
-					let name = scenario::record(&cx.gs.scenario.experience, level).name;
+					let name = scenario::record(cx.gs.scenario.experience.as_deref(), level).name;
 					append(cx, name.view());
 					append(cx, STR_SPACE.get());
 					let army = find_unit(cx.gs, cx.gs.units[v].container);

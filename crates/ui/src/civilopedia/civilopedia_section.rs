@@ -218,7 +218,7 @@ pub fn civilopedia_section_choose(cx: &mut UiCx<'_>, id: i32) {
 	if chosen == id {
 		head_mut(cx, current).chosen = -1;
 		dispatch::close(cx, list);
-		Civilopedia::show_entry(cx, form, id, 1);
+		Civilopedia::show_entry(cx, form, id, true);
 		return;
 	}
 	let letter = civilopedia_first_letter(entry(cx, id).name.view());

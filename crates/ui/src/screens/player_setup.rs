@@ -263,19 +263,18 @@ impl PlayerSetup {
 	/// for a new game's or a scenario's settings, opened and run with its
 	/// leader animated (player_setup_animate); the scenario's players put
 	/// in their places (PlayerSetup::place_players); then its choices kept
-	/// in the game and the new game's settings, the player's civilization
-	/// at `civ_out`, the leader copied back, and its art let go of. 1 where
-	/// it was accepted, else -1. The screen holds the caller's `civs` while
+	/// in the game and the new game's settings, the leader copied back, and
+	/// its art let go of: the player's civilization and whether it was
+	/// accepted. The screen holds the caller's `civs` while
 	/// it runs (the original keeps its address), and gives them back after
 	/// placing the players.
 	pub fn run_setup(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		civ_out: &mut i32,
 		civs: &mut [i32],
 		leader: &mut CustomLeader,
 		new_game: u8,
-	) -> i32 {
+	) -> (i32, bool) {
 		cx.ui.player_setup_current = Some(id);
 		let s = setup_mut(cx, id);
 		s.civs = Some(civs.to_vec());
@@ -332,7 +331,7 @@ impl PlayerSetup {
 		if s.civilization > count || s.civilization <= 0 {
 			s.civilization = count;
 		}
-		*civ_out = s.civilization;
+		let civilization = s.civilization;
 		cx.gs.new_game.factions[0] = setup(cx, id).civilization;
 		let mut k = 1;
 		while k < map_civs(cx).min(civilization_count(cx) - 1) {
@@ -362,7 +361,7 @@ impl PlayerSetup {
 		release_sprite(cx, background);
 		Form::reset_form(cx, id);
 		cx.ui.player_setup_current = None;
-		if setup(cx, id).result == 0 { 1 } else { -1 }
+		(civilization, setup(cx, id).result == 0)
 	}
 
 	/// The other players moved up over the gaps the screen left among them,

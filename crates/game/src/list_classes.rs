@@ -11,7 +11,6 @@ use civ3_base::{Arena, Vtable, vtable};
 
 use crate::engine::dataio::DataIO;
 use crate::map::{Continent, ContinentRef};
-use crate::player::PlayerHash;
 use crate::state::{Cx, GameState};
 use crate::tile::{MapBuilding, MapBuildingRef};
 
@@ -100,13 +99,6 @@ pub fn player_hash_base_is_too_full() -> ! {
 }
 pub fn player_hash_base_bucket_for() -> ! {
 	vtable_purecall_trap("player_hash_base_vtable", 0x18, "_purecall")
-}
-
-impl PlayerHash {
-	/// The slot gives a dword whose low byte is the answer.
-	pub fn is_too_full(&mut self) -> bool {
-		self.too_full() as u8 != 0
-	}
 }
 
 /// The nodes of a list that owns them (a TripleList's, a UnitIdList's, the

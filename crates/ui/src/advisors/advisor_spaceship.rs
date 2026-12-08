@@ -555,7 +555,8 @@ impl Spaceship {
 				let entry = Civilopedia::linked_entry(cx.ui, civilopedia, tech, TECH_PAGE);
 				set_style(cx, id, row_color);
 				cx.es.temp_str[0] = 0;
-				let record_name = Civilopedia::entry_name(cx, civilopedia, entry);
+				let record_name =
+					Civilopedia::entry_name(cx, civilopedia, entry).unwrap_or_default();
 				let needs = label_or_none(cx, 0x6e8);
 				format_temp(
 					cx,
@@ -759,13 +760,13 @@ impl Spaceship {
 	/// A link's page opened in the Civilopedia.
 	pub fn open_page(cx: &mut UiCx<'_>, page: &[u8]) {
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::open_entry(cx, civilopedia, page, 1);
+		Civilopedia::open_entry(cx, civilopedia, page, true);
 	}
 
 	/// A link's entry shown in the Civilopedia.
 	pub fn show_entry(cx: &mut UiCx<'_>, entry: i32) {
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::show_entry(cx, civilopedia, entry, 1);
+		Civilopedia::show_entry(cx, civilopedia, entry, true);
 	}
 
 	/// A left press: a button's hot spot pressed, or an unbuilt part's: the
@@ -852,7 +853,7 @@ impl Spaceship {
 			return;
 		}
 		if choices == 0 {
-			Civilopedia::show_entry(cx, civilopedia, chosen, 1);
+			Civilopedia::show_entry(cx, civilopedia, chosen, true);
 			return;
 		}
 		let Some(at) = city_of(cx.gs, chosen) else {
@@ -870,7 +871,9 @@ impl Spaceship {
 			9
 		};
 		let entry = Civilopedia::linked_entry(cx.ui, civilopedia, order.id, kind) as u32;
-		let entry_name = |cx: &mut UiCx<'_>| Civilopedia::entry_name(cx, civilopedia, entry as i32);
+		let entry_name = |cx: &mut UiCx<'_>| {
+			Civilopedia::entry_name(cx, civilopedia, entry as i32).unwrap_or_default()
+		};
 		let name = entry_name(cx);
 		append_link(cx, &name);
 		append_link_end(cx, entry as i32);
@@ -1340,7 +1343,7 @@ impl Spaceship {
 		let spot = spot_at(cx, id, x, y);
 		let civilopedia = cx.ui.civilopedia.id;
 		if spot == INFO_SPOT {
-			Civilopedia::open_entry(cx, civilopedia, STR_GCON_SPACESHIP, 1);
+			Civilopedia::open_entry(cx, civilopedia, STR_GCON_SPACESHIP, true);
 			return;
 		}
 		if spot >= cx.gs.scenario.building_count {
@@ -1353,7 +1356,7 @@ impl Spaceship {
 			return;
 		};
 		let entry = Civilopedia::linked_entry(cx.ui, civilopedia, building, PART_PAGE);
-		Civilopedia::show_entry(cx, civilopedia, entry, 1);
+		Civilopedia::show_entry(cx, civilopedia, entry, true);
 	}
 
 	/// A button pressed: the info button's parts popup, the close button,

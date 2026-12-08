@@ -265,12 +265,6 @@ fn make_object(jgl: &mut JglState) -> GraphsyRef {
 	object
 }
 
-/// The constructor of its member at +0x04 (0x1003c720): the window's
-/// copy-data callback (which slot 0x154 sets, and nothing calls) cleared.
-pub fn clear_copy_data(jgl: &mut JglState) {
-	jgl.copy_data_callback = None;
-}
-
 /// The vtable stubs that are actually called: 0x1003be40, the surface's
 /// slots 0x88, 0x90, 0xa0 and 0xa4, which take four arguments and return
 /// 0x18.
@@ -281,7 +275,7 @@ pub fn unimplemented_4() -> u32 {
 /// Slot 0xbc (0x1003c140), and slot 0xb8 first (0x1003c680): the measuring
 /// context closed, where there is one.
 pub fn close_measuring_context(jgl: &mut JglState) {
-	jgl.fonts_measuring = 0;
+	jgl.fonts_measuring = false;
 }
 
 /// Global palette creation (0x1003d220): both holders' palettes made. The
@@ -297,7 +291,7 @@ pub fn set_global_palette(
 	second: Option<&mut dyn PaletteHolder>,
 ) {
 	release_global_palette(jgl);
-	jgl.global_palette_made = 1;
+	jgl.global_palette_made = true;
 	first
 		.expect("the global palette's first holder is given")
 		.make_palette(jgl);
@@ -310,7 +304,7 @@ pub fn set_global_palette(
 
 /// The global palette deleted (0x1003d350), where there is one.
 pub fn release_global_palette(jgl: &mut JglState) {
-	jgl.global_palette_made = 0;
+	jgl.global_palette_made = false;
 }
 
 /// Where a growing array's next element goes: its count grown by one, and
@@ -344,7 +338,6 @@ impl GraphsyBase {
 	/// of it is its vtable alone.
 	pub fn construct(jgl: &mut JglState, graphsy: GraphsyRef) {
 		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(GRAPHSY_BASE_VTABLE);
-		clear_copy_data(jgl);
 		let g = live(jgl, graphsy);
 		// The original's debug heap fills both DEVMODEAs with 0xcd
 		// (0x1004e1c0), whose dmSize declares no DEVMODEA's size until
@@ -763,7 +756,7 @@ impl Graphsy {
 	/// without one.
 	pub fn initialize_fonts(jgl: &mut JglState) {
 		close_measuring_context(jgl);
-		jgl.fonts_measuring = 1;
+		jgl.fonts_measuring = true;
 	}
 
 	/// Slot 0xc0 (0x1003c150): graphsy's global palette made of `first`'s

@@ -637,7 +637,7 @@ impl TradeNet {
 				}
 				let city = find_city(&cx.gs.city_list, strategic_city)
 					.expect("the city told of the resource");
-				if !City::can_build_unit(cx.gs, city, t, true, 0, 0) {
+				if !City::can_build_unit(cx.gs, city, t, true, false) {
 					continue;
 				}
 				let name = scenario::unit_type(cx.gs, t).name.view().to_vec();

@@ -50,7 +50,7 @@ impl DiplomacyForm {
 			let height = line_height(cx, surface_of(id));
 			checked_div(pixels, height, "DiplomacyForm::right_click")
 		};
-		let open = |cx: &mut UiCx<'_>, key: &[u8]| Civilopedia::open_entry(cx, pedia, key, 1);
+		let open = |cx: &mut UiCx<'_>, key: &[u8]| Civilopedia::open_entry(cx, pedia, key, true);
 
 		// The lists of what can be traded: ours and theirs, down to where a
 		// network game with a person shows the expressions, four radio
@@ -141,7 +141,7 @@ impl DiplomacyForm {
 						6
 					};
 					let entry = Civilopedia::linked_entry(cx.ui, pedia, j, kind);
-					Civilopedia::show_entry(cx, pedia, entry, 1);
+					Civilopedia::show_entry(cx, pedia, entry, true);
 				}
 				return;
 			}

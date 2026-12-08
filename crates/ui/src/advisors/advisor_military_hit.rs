@@ -392,7 +392,7 @@ impl MilitaryAdvisor {
 			let r = list(cx, id, mine_list);
 			(r.player, r.listed, r.row_count)
 		};
-		if player == p && listed != 0 {
+		if player == Some(p) && listed {
 			if row_count <= i as i32 {
 				*out_unit = None;
 				*out_city = None;

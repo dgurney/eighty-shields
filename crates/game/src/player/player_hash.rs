@@ -31,7 +31,7 @@ fn insert(h: &mut PlayerHash, key: i32, value: u32) {
 	if h.buckets.is_none() {
 		h.allocate_buckets();
 	}
-	if h.is_too_full() {
+	if h.too_full() {
 		h.grow_buckets();
 	}
 	let mut i = h.bucket_for(key);

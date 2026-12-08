@@ -123,7 +123,7 @@ fn case(preferences: u32) -> String {
 	cx.gs.scenario.screen_width = 1024;
 	cx.gs.scenario.screen_height = 768;
 	assert!(
-		!civ3_game::install::startup_init(&mut cx.rules()),
+		civ3_game::install::startup_init(&mut cx.rules()),
 		"the start-up's init"
 	);
 	cx.gs.game.preferences = preferences;

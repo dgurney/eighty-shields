@@ -102,7 +102,10 @@ fn set_up_new_game(cx: &mut UiCx<'_>) {
 		let size_index = clamp_int(setup.world_size, 0, 4);
 		cx.gs.scenario.map.world.world_size = size_index;
 		let (width, height, distance) = {
-			let size = civ3_game::state::scenario::record(&cx.gs.scenario.world_sizes, size_index);
+			let size = civ3_game::state::scenario::record(
+				cx.gs.scenario.world_sizes.as_deref(),
+				size_index,
+			);
 			(size.width, size.height, size.civ_distance)
 		};
 		let map = &mut cx.gs.scenario.map;

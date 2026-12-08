@@ -473,7 +473,8 @@ impl Player {
 		let p = player;
 		let above = |gs: &GameState, shift: u32| gold_above(gs, p, shift);
 		let may = |gs: &GameState, m: i32, slot: i32| {
-			scenario::record(&gs.scenario.espionage, m).performed_by & espionage_kind(gs, p, slot)
+			scenario::record(gs.scenario.espionage.as_deref(), m).performed_by
+				& espionage_kind(gs, p, slot)
 				!= 0
 		};
 		let draw = |gs: &mut GameState, n: u32| gs.game.random.draw(n) & 0xFFFF;
@@ -1029,12 +1030,12 @@ impl Player {
 	}
 
 	/// Player vtable slot 0x60: its units' standing orders, those with moves
-	/// left that a network game is not busy with. The first pass carries out
+	/// left that a network game is not busy with. With `jobs` it carries out
 	/// the workers' jobs (states first_job to last_job, Unit::take_turn_slot);
-	/// the other runs passes 0 to 14 of the others' orders
+	/// without, it runs passes 0 to 14 of the others' orders
 	/// (Unit::standing_orders_slot), but for a person's units not automated
 	/// that are without orders, fortified or of state 0x0f.
-	pub fn run_unit_orders(cx: &mut Cx<'_>, player: i32, first: bool) {
+	pub fn run_unit_orders(cx: &mut Cx<'_>, player: i32, jobs: bool) {
 		let p = player;
 		let moves_left = |gs: &GameState, u: UnitRef| {
 			let used = gs.units[u].moves_used;
@@ -1048,7 +1049,7 @@ impl Player {
 			MpObject::unit_busy(gs, id) as u8 != 0
 		};
 		let job = |state: i32| (Unit::FIRST_JOB..=Unit::LAST_JOB).contains(&state);
-		if first {
+		if jobs {
 			let mut id = 0;
 			while id <= cx.gs.unit_list.last {
 				let at = id;
@@ -1233,7 +1234,7 @@ impl Player {
 
 			let mut defence = defence_of(gs, &mut walk_storage, p, city);
 			if defence > 0 {
-				let elite = scenario::record(&gs.scenario.experience, 3).base_hit_points;
+				let elite = scenario::record(gs.scenario.experience.as_deref(), 3).base_hit_points;
 				let rounded = checked_div(elite / 2 + defence, elite, "Player::best_target_city");
 				defence = if rounded >= 1 { rounded } else { 1 };
 			}

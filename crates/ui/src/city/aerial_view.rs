@@ -68,7 +68,7 @@ fn open_page(cx: &mut UiCx<'_>, b: i32) {
 	let kind = civilopedia_kind(cx.gs, b as u32);
 	let pedia = cx.ui.civilopedia.id;
 	let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32);
-	Civilopedia::show_entry(cx, pedia, link, 1);
+	Civilopedia::show_entry(cx, pedia, link, true);
 }
 
 /// The background's terrain for the city's tile's base terrain.

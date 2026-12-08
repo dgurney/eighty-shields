@@ -96,7 +96,7 @@ fn go(cx: &mut UiCx<'_>, id: WindowId, step: Option<CivilopediaStepRef>) {
 	let pedia = form_mut(cx, id);
 	pedia.step = Some(step);
 	let entry = pedia.steps[step].entry;
-	Civilopedia::show_entry(cx, id, entry, 0);
+	Civilopedia::show_entry(cx, id, entry, false);
 }
 
 /// The history's step's next and previous.
@@ -132,7 +132,7 @@ impl Civilopedia {
 		let current = pedia.current;
 		if current == -1 {
 			let main = pedia.section(Civilopedia::MAIN);
-			Civilopedia::show_entry(cx, id, main, 1);
+			Civilopedia::show_entry(cx, id, main, true);
 			return;
 		}
 		let kind = pedia.entry(current).entry().kind;
@@ -143,7 +143,7 @@ impl Civilopedia {
 			.chain(0..=current)
 			.find(|&i| pedia.entry(i).entry().kind == kind)
 			.expect("the shown entry is of its own kind");
-		Civilopedia::show_entry(cx, id, next, 1);
+		Civilopedia::show_entry(cx, id, next, true);
 	}
 
 	/// The section the shown entry is of (0x004cbf00): an entry's section's
@@ -161,7 +161,7 @@ impl Civilopedia {
 			}
 		};
 		let head = pedia.section(section);
-		Civilopedia::show_entry(cx, id, head, 1);
+		Civilopedia::show_entry(cx, id, head, true);
 	}
 
 	/// Slot 0x58: its own drawing. Its background (by the shown entry's
@@ -505,7 +505,7 @@ impl Civilopedia {
 		let place = section.entry.place;
 		// The game's one Civilopedia, whichever this is.
 		let the = cx.ui.civilopedia.id;
-		Civilopedia::show_entry(cx, the, place, 1);
+		Civilopedia::show_entry(cx, the, place, true);
 	}
 
 	/// Slot 0x6c: the pointer moved: the letter it is on lit (with a
@@ -548,13 +548,13 @@ impl Civilopedia {
 	/// (none shown where no entry has it). 0.
 	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, key: &[u8]) -> u32 {
 		let found = form(cx, id).place_of_key(key).unwrap_or(-1);
-		Civilopedia::show_entry(cx, id, found, 1);
+		Civilopedia::show_entry(cx, id, found, true);
 		0
 	}
 
 	/// Slot 0x160: a link followed by its entry's place. 0.
 	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, index: i32) -> u32 {
-		Civilopedia::show_entry(cx, id, index, 1);
+		Civilopedia::show_entry(cx, id, index, true);
 		0
 	}
 
@@ -580,7 +580,7 @@ impl Civilopedia {
 				let current = pedia.current;
 				if current == -1 {
 					let main = pedia.section(Civilopedia::MAIN);
-					Civilopedia::show_entry(cx, id, main, 1);
+					Civilopedia::show_entry(cx, id, main, true);
 					return;
 				}
 				let kind = pedia.entry(current).entry().kind;
@@ -592,7 +592,7 @@ impl Civilopedia {
 					.chain((current..pedia.count).rev())
 					.find(|&i| pedia.entry(i).entry().kind == kind)
 					.expect("the shown entry is of its own kind");
-				Civilopedia::show_entry(cx, id, back, 1);
+				Civilopedia::show_entry(cx, id, back, true);
 			}
 			Civilopedia::UP_ID => {
 				Civilopedia::up(cx, id);

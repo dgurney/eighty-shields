@@ -68,7 +68,6 @@ pub enum Destroyer {
 	TileUnitsDestroy,
 	PlayersDestroy,
 	GameDestroy,
-	OpenglRendererDestroy,
 	HistoryDestroy,
 	StaticPaletteDestroy,
 	PalacesDestroy,
@@ -142,7 +141,6 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 		Destroyer::TileUnitsDestroy => object_lifetimes::tile_units_destroy(cx.gs),
 		Destroyer::PlayersDestroy => object_lifetimes::players_destroy(cx.gs),
 		Destroyer::GameDestroy => object_lifetimes::game_destroy(cx.gs),
-		Destroyer::OpenglRendererDestroy => object_lifetimes::opengl_renderer_destroy(),
 		Destroyer::HistoryDestroy => history_destroy(cx.gs),
 		Destroyer::StaticPaletteDestroy => static_palette_destroy(cx),
 		Destroyer::PalacesDestroy => palaces_destroy(cx.gs),
@@ -720,7 +718,6 @@ pub fn game_initialize(gs: &mut GameState) {
 
 pub fn opengl_renderer_initialize(cx: &mut Cx<'_>) {
 	cx.es.opengl_renderer = LineRenderer::new();
-	at_exit(cx.gs, Destroyer::OpenglRendererDestroy);
 }
 
 pub fn history_initialize(gs: &mut GameState) {

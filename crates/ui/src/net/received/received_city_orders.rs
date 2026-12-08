@@ -28,7 +28,7 @@ pub fn receive_production(cx: &mut UiCx<'_>, message: &ProductionMessage) {
 		return;
 	};
 	let (r#type, id) = (message.r#type, message.id);
-	if (r#type == City::UNIT && City::can_build_unit(cx.gs, city, id, true, 1, 0))
+	if (r#type == City::UNIT && City::can_build_unit(cx.gs, city, id, true, false))
 		|| (r#type == City::IMPROVEMENT && City::can_build_improvement(cx.gs, city, id, 1))
 	{
 		City::set_production(&mut cx.rules(), city, r#type, id, 1);

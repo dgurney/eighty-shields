@@ -285,9 +285,10 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 	if cx.gs.game.preferences & 8 == 0 {
 		return;
 	}
-	if sound_object_create(cx.es, &mut cx.gs.map_music, None, 8) != 0 {
+	let Ok(music) = sound_object_create(cx.es, None, 8) else {
 		return;
-	}
+	};
+	cx.gs.map_music = Some(music);
 	if cx.gs.map_music_era == 0xffff_ffff {
 		cx.gs.map_music_scenario.data_mut()[0] = 0;
 	}

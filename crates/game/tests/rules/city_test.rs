@@ -1078,7 +1078,7 @@ fn test_hurry_payments(h: &mut Harness) {
 			if t.population_cost != 0 || t.defence < 1 || t.unit_class != UnitType::LAND {
 				continue;
 			}
-			if !City::can_build_unit(&mut h.gs, city, id, true, 0, 0) {
+			if !City::can_build_unit(&mut h.gs, city, id, true, false) {
 				continue;
 			}
 			if Player::unit_cost(&mut h.gs, owner_id, id, false) < 2 {
@@ -1190,7 +1190,7 @@ fn test_production_completion(h: &mut Harness) {
 				if t.population_cost != 0 || t.defence < 1 || t.unit_class != UnitType::LAND {
 					continue;
 				}
-				if !City::can_build_unit(&mut h.gs, city, id, true, 0, 0) {
+				if !City::can_build_unit(&mut h.gs, city, id, true, false) {
 					continue;
 				}
 				if Player::unit_cost(&mut h.gs, owner_id, id, false) <= rate {

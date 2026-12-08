@@ -623,7 +623,7 @@ impl EspionageState {
 		white(cx);
 		let government = cx.gs.players[mine as usize].government;
 		let spy_level = scenario::government(cx.gs, government).spy_level;
-		let level_name = scenario::record(&cx.gs.scenario.experience, spy_level)
+		let level_name = scenario::record(cx.gs.scenario.experience.as_deref(), spy_level)
 			.name
 			.view()
 			.to_vec();
@@ -658,7 +658,7 @@ impl EspionageState {
 			let race = cx.gs.players[civ as usize].race;
 			let link = Civilopedia::linked_entry(cx.ui, pedia, race, 0xc);
 			Civilopedia::draw_entry_icon(cx, link, x + 6, y + 6, id);
-			let name = Civilopedia::entry_name(cx, pedia, link);
+			let name = Civilopedia::entry_name(cx, pedia, link).unwrap_or_default();
 			let with = font(cx, 0x10);
 			text_at(cx, with, &name, x + 0x3a, y + 0x12);
 			draw_keyed(cx, rows[0].0, hit, x, y, k);
@@ -711,7 +711,7 @@ impl EspionageState {
 			} else {
 				me.spy_espionage.kind
 			};
-			if scenario::record(&cx.gs.scenario.espionage, m).performed_by & kind == 0 {
+			if scenario::record(cx.gs.scenario.espionage.as_deref(), m).performed_by & kind == 0 {
 				return false;
 			}
 			// Where the player has no embassy or spy there yet, these two ask
@@ -730,7 +730,7 @@ impl EspionageState {
 			let y = y0 + 0xa1 + m * (sprite_height(cx, buttons[3]) + 8);
 			set_font(cx, 0xe);
 			cx.es.temp_str.data_mut()[0] = 0;
-			let name = scenario::record(&cx.gs.scenario.espionage, m)
+			let name = scenario::record(cx.gs.scenario.espionage.as_deref(), m)
 				.name
 				.view()
 				.to_vec();
@@ -1015,7 +1015,7 @@ impl EspionageState {
 		let pedia = cx.ui.civilopedia.id;
 		if over_missions(x, y, x0, y0) {
 			let entry = Civilopedia::find_key(cx, pedia, STR_GCON_ESPIONAGE_MISSIONS);
-			Civilopedia::show_entry(cx, pedia, entry, 1);
+			Civilopedia::show_entry(cx, pedia, entry, true);
 		}
 		let hover = screen(cx, id).hover;
 		if hover == -1 || hover >= 0x20 {
@@ -1024,7 +1024,7 @@ impl EspionageState {
 		let civ = screen(cx, id).civs[hover as usize];
 		let race = cx.gs.players[civ as usize].race;
 		let link = Civilopedia::linked_entry(cx.ui, pedia, race, 0xc);
-		Civilopedia::show_entry(cx, pedia, link, 1);
+		Civilopedia::show_entry(cx, pedia, link, true);
 	}
 
 	/// A left release (slot 0x74): the control under it chosen; the go

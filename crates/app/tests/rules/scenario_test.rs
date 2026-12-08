@@ -184,7 +184,7 @@ fn test_civilopedia_terrain_defence(h: &mut Harness) {
 			defence,
 		);
 		let index = h.gs.scenario.terrain_count + 1;
-		let mut entry = CivilopediaMadeEntry::terrain(&mut h.ui_cx(), index, 1);
+		let mut entry = CivilopediaMadeEntry::terrain(&mut h.ui_cx(), index, true);
 		let Entry::CivilopediaTerrain(made) = &mut entry else {
 			unreachable!("a terrain's entry")
 		};
@@ -197,7 +197,6 @@ fn test_civilopedia_terrain_defence(h: &mut Harness) {
 			"The original constructed the shield-grassland description",
 		);
 		let (defence_bonus, shields, movement_cost) = shown.unwrap();
-		CivilopediaMadeEntry::terrain_destruct(made);
 		h.check(
 			name,
 			Record::new()

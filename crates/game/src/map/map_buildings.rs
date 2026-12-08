@@ -377,13 +377,14 @@ impl MapBuilding {
 		player_mut(cx.gs, owner as u32).colony_count -= 1;
 		cx.gs.game.colony_count -= 1;
 		free_slot(&mut cx.gs.deferred_deletions, &mut cx.gs.colony_list, id);
-		let road_tech = scenario::record(&cx.gs.scenario.worker_jobs, ROAD_JOB).required_tech;
+		let road_tech =
+			scenario::record(cx.gs.scenario.worker_jobs.as_deref(), ROAD_JOB).required_tech;
 		if !Player::has_tech(cx.gs, owner, road_tech) {
 			let t = tile_at(cx.gs, x, y);
 			clear_overlay(cx, t, ROAD_BIT, x, y);
 		}
 		let railroad_tech =
-			scenario::record(&cx.gs.scenario.worker_jobs, RAILROAD_JOB).required_tech;
+			scenario::record(cx.gs.scenario.worker_jobs.as_deref(), RAILROAD_JOB).required_tech;
 		if !Player::has_tech(cx.gs, owner, railroad_tech) {
 			let t = tile_at(cx.gs, x, y);
 			clear_overlay(cx, t, RAILROAD_BIT, x, y);

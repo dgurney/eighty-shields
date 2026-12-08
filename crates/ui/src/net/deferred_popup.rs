@@ -252,7 +252,7 @@ impl Shower {
 		self.text(cx, literals::STR_MAINTSHORT, 0);
 		if self.show(cx) == 1 {
 			let pedia = cx.ui.civilopedia.id;
-			Civilopedia::open_entry(cx, pedia, literals::STR_GCON_TREASURY, 1);
+			Civilopedia::open_entry(cx, pedia, literals::STR_GCON_TREASURY, true);
 		}
 	}
 
@@ -280,7 +280,7 @@ impl Shower {
 			let answer = self.show(cx);
 			if answer == 0 {
 				let entry = scenario::government(cx.gs, g).civilopedia.view().to_vec();
-				Civilopedia::open_entry(cx, pedia, &entry, 1);
+				Civilopedia::open_entry(cx, pedia, &entry, true);
 			} else if answer == 1 {
 				let screen = screen_player(cx);
 				let mut m = made::<OneMessage>(cx, MessageKind::StartRevolution);

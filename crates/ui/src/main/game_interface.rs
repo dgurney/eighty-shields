@@ -384,7 +384,7 @@ impl Interface for InterfaceState {
 		sprite: SpriteRef,
 	) {
 		let cx = &mut UiCx::new(gs, es, self);
-		crate::civilopedia::civilopedia_techs::tech_picture(cx, tech, Some(sprite));
+		crate::civilopedia::civilopedia_techs::tech_picture(cx, tech, sprite);
 	}
 
 	fn large_scroll_bars(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -565,12 +565,7 @@ impl Interface for InterfaceState {
 		remember: bool,
 	) {
 		let civilopedia = self.civilopedia.id;
-		Civilopedia::open_entry(
-			&mut UiCx::new(gs, es, self),
-			civilopedia,
-			key,
-			u8::from(remember),
-		);
+		Civilopedia::open_entry(&mut UiCx::new(gs, es, self), civilopedia, key, remember);
 	}
 
 	fn open_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: CityRef, opener: i32) {
@@ -715,18 +710,16 @@ impl Interface for InterfaceState {
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
-		civ_out: &mut i32,
 		civs: &mut [i32],
 		leader: &mut CustomLeader,
 		new_game: bool,
-	) -> i32 {
+	) -> (i32, bool) {
 		let setup = self
 			.player_setup_screen
 			.expect("the player setup is open while it runs");
 		PlayerSetup::run_setup(
 			&mut UiCx::new(gs, es, self),
 			setup,
-			civ_out,
 			civs,
 			leader,
 			u8::from(new_game),
@@ -1447,7 +1440,7 @@ impl Interface for InterfaceState {
 			civilopedia,
 			civ3_base::literals::source::STR_CIVILOPEDIA_FILE,
 			civ3_base::literals::source::STR_PEDIA_ICONS,
-			u8::from(keep),
+			keep,
 		);
 		step(cx);
 		let book = cx.ui.history_book.id;

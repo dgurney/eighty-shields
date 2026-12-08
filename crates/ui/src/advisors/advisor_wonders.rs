@@ -506,7 +506,7 @@ impl WondersScreen {
 		let kind = civilopedia_kind(cx.gs, b as u32);
 		let civilopedia = cx.ui.civilopedia.id;
 		let entry = Civilopedia::linked_entry(cx.ui, civilopedia, b, kind as i32) as u32;
-		Civilopedia::show_entry(cx, civilopedia, entry as i32, 1);
+		Civilopedia::show_entry(cx, civilopedia, entry as i32, true);
 	}
 
 	/// Its scroll bar moved: its first row.

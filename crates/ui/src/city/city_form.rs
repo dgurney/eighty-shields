@@ -723,7 +723,7 @@ impl CityForm {
 					let can = if kept.r#type == City::IMPROVEMENT {
 						City::can_build_improvement(cx.gs, city, kept.id, 1)
 					} else if kept.r#type == City::UNIT {
-						City::can_build_unit(cx.gs, city, kept.id, true, 0, 0)
+						City::can_build_unit(cx.gs, city, kept.id, true, false)
 					} else {
 						continue;
 					};
@@ -897,8 +897,9 @@ impl CityForm {
 				// The goods' luxuries the city has [guess: what it once
 				// showed]; what the walk finds goes unused.
 				for g in 0..cx.gs.scenario.resource_count {
-					let luxury = civ3_game::state::scenario::record(&cx.gs.scenario.resources, g)
-						.is_luxury();
+					let luxury =
+						civ3_game::state::scenario::record(cx.gs.scenario.resources.as_deref(), g)
+							.is_luxury();
 					if luxury && City::has_resource(cx.gs, city, g) {
 						break;
 					}
@@ -2080,7 +2081,8 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	font_style(cx, 0xa);
 	let strategic = |cx: &mut UiCx<'_>, g: i32| {
 		City::has_resource(cx.gs, city, g)
-			&& civ3_game::state::scenario::record(&cx.gs.scenario.resources, g).is_strategic()
+			&& civ3_game::state::scenario::record(cx.gs.scenario.resources.as_deref(), g)
+				.is_strategic()
 	};
 	let good_count = cx.gs.scenario.resource_count;
 	let mut held = 0;
@@ -2096,7 +2098,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	} else {
 		let mut x = left + 6;
 		let icon = |cx: &UiCx<'_>, g: i32| {
-			civ3_game::state::scenario::record(&cx.gs.scenario.resources, g).icon
+			civ3_game::state::scenario::record(cx.gs.scenario.resources.as_deref(), g).icon
 		};
 		for g in (0..good_count).rev() {
 			if !strategic(cx, g) {

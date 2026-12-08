@@ -319,7 +319,8 @@ pub fn city_draw_units(
 	let (mut police, mut count, mut at) = (0, 0, 0);
 	let owner = u32::from(cx.gs.cities[city].owner);
 	let government = player(cx.gs, owner).government;
-	let limit = scenario::record(&cx.gs.scenario.governments, government).military_police_limit;
+	let limit =
+		scenario::record(cx.gs.scenario.governments.as_deref(), government).military_police_limit;
 	let (x, y) = {
 		let c = &cx.gs.cities[city];
 		(i32::from(c.x), i32::from(c.y))

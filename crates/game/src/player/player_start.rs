@@ -268,12 +268,12 @@ impl Player {
 		let id = p.id;
 		let lead = if id >= 0 { id - 1 } else { id };
 		if id != 0 && has_leaders(cx.gs) && lead < cx.gs.scenario.leader_count {
-			let cash = scenario::record(&cx.gs.scenario.leaders, lead).start_cash;
+			let cash = scenario::record(cx.gs.scenario.leaders.as_deref(), lead).start_cash;
 			let p = &mut cx.gs.players[pl];
 			(p.gold_key, p.gold_rest) = split_treasury(cash);
-			let government = scenario::record(&cx.gs.scenario.leaders, lead).government;
+			let government = scenario::record(cx.gs.scenario.leaders.as_deref(), lead).government;
 			Player::set_government(cx, player, government);
-			let difficulty = scenario::record(&cx.gs.scenario.leaders, lead).difficulty;
+			let difficulty = scenario::record(cx.gs.scenario.leaders.as_deref(), lead).difficulty;
 			cx.gs.players[pl].difficulty = if difficulty == GAME_DIFFICULTY {
 				default_difficulty(cx.gs, player)
 			} else {
@@ -515,7 +515,7 @@ impl Player {
 		let id = id_of(cx.gs, player);
 		if id != 0 && has_leaders(cx.gs) && li < cx.gs.scenario.leader_count {
 			cx.gs.players[pl].anarchy_turns = 0;
-			let government = scenario::record(&cx.gs.scenario.leaders, li).government;
+			let government = scenario::record(cx.gs.scenario.leaders.as_deref(), li).government;
 			Player::set_government(cx, player, government);
 		}
 	}

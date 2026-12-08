@@ -569,7 +569,7 @@ fn test_pedia_list(h: &mut Harness) {
 		"click 633 690; mouse down 633 690; mouse down 633 690; mouse up 633 690; wait idle; \
 		 click 300 263 right; wait idle; key ESCAPE",
 	);
-	Civilopedia::show_entry(&mut h.ui_cx(), pedia, at, 1);
+	Civilopedia::show_entry(&mut h.ui_cx(), pedia, at, true);
 	let p = h.ui.windows.part::<Civilopedia>(pedia);
 	let head = p.entry(at).section().expect("the Units section's head");
 	let (list, chosen) = (head.list.id, head.chosen);

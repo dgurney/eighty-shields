@@ -514,9 +514,9 @@ impl MainScreen {
 			let next = MainScreen::next_unit(cx, id);
 			MainScreen::select_unit(cx, id, next, 0);
 		}
-		fn run_orders(cx: &mut UiCx<'_>, id: WindowId, first: bool) {
+		fn run_orders(cx: &mut UiCx<'_>, id: WindowId, jobs: bool) {
 			let player = screen(cx, id).screen_player;
-			Player::run_unit_orders(&mut cx.rules(), player, first);
+			Player::run_unit_orders(&mut cx.rules(), player, jobs);
 		}
 		fn moving(cx: &UiCx<'_>) -> bool {
 			cx.ui.animator().moving_count > 0
@@ -1397,7 +1397,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 	let civilopedia = |cx: &mut UiCx<'_>| {
 		let civilopedia = cx.ui.civilopedia.id;
 		let link = Civilopedia::linked_entry(cx.ui, civilopedia, 0, 0xd) as u32;
-		Civilopedia::show_entry(cx, civilopedia, link as i32, 1);
+		Civilopedia::show_entry(cx, civilopedia, link as i32, true);
 		1
 	};
 	let capital = |cx: &UiCx<'_>| {

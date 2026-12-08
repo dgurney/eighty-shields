@@ -7,7 +7,6 @@ use civ3_base::Vtable;
 use civ3_engine::regions::WindowId;
 use civ3_game::engine::map_renderer::MapRenderer;
 
-use crate::controls::choice_grid_input::engine_noop_2;
 use crate::engine::form::SurfaceAt;
 use crate::game::folded_methods::form_poll_network;
 use crate::game_menu::GameMenu;
@@ -98,9 +97,7 @@ impl MainScreen {
 		MainScreen::on_right_up(cx, id, a0 as i32, a1 as i32);
 	}
 	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down(id: WindowId, _a0: u32, _a1: u32) {
-		engine_noop_2(civ3_engine::timer::Word::Window(id));
-	}
+	pub fn right_down() {}
 }
 
 // GameMenu: game_menu_vtable, 0x0066dd80, game_menu_part_vtable, 0x0066dd6c

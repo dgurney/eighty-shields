@@ -2273,7 +2273,7 @@ pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		ClassId::Button | ClassId::CityProductionButton | ClassId::CommandButton => {
 			Button::mouse_move(cx, id, a0, a1)
 		}
-		ClassId::Credits => Credits::mouse_move(id, a0, a1),
+		ClassId::Credits => Credits::mouse_move(),
 		ClassId::DiplomacyForm => DiplomacyForm::mouse_move(cx, id, a0, a1),
 		ClassId::EspionageState => EspionageState::mouse_move(cx, id, a0, a1),
 		ClassId::GamespyStaging => GamespyStaging::mouse_move(),
@@ -3104,7 +3104,7 @@ pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 
 			AudioPreferences::left_button_up(cx, id, a0, a1);
 			0
 		}
-		ClassId::CampaignScreen => CampaignScreen::left_button_up(id, a0, a1),
+		ClassId::CampaignScreen => CampaignScreen::left_button_up(),
 		ClassId::ChoiceGrid => ChoiceGrid::left_button_up(cx, id, a0, a1),
 		ClassId::CityForm => CityForm::left_button_up(cx, id, a0, a1),
 		ClassId::Civilopedia => Civilopedia::left_button_up(cx, id, a0, a1),
@@ -3112,7 +3112,7 @@ pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 
 		| ClassId::Button
 		| ClassId::CityProductionButton
 		| ClassId::CommandButton => Control::left_button_up(cx, id, a0, a1),
-		ClassId::Credits => Credits::left_button_up(id, a0, a1),
+		ClassId::Credits => Credits::left_button_up(),
 		ClassId::Demographics => Demographics::left_button_up(),
 		ClassId::DiplomacyForm => DiplomacyForm::left_button_up(cx, id, a0, a1),
 		ClassId::EspionageState => EspionageState::left_button_up(cx, id, a0, a1),
@@ -3145,7 +3145,7 @@ pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 
 		ClassId::ReplayScreen => ReplayScreen::left_button_up(cx, id, a0, a1),
 		ClassId::ScrollBar => ScrollBar::left_button_up(cx, id),
 		ClassId::UnusedForm => UnusedForm::left_button_up(),
-		ClassId::VictoryStatus => VictoryStatus::left_button_up(id, a0, a1),
+		ClassId::VictoryStatus => VictoryStatus::left_button_up(),
 		ClassId::WonderSplash => WonderSplash::left_button_up(cx, id, a0, a1),
 		ClassId::WondersScreen => WondersScreen::left_button_up(cx, id, a0, a1),
 		ClassId::WorldSetup => WorldSetup::left_button_up(cx, id, a0, a1),
@@ -3210,7 +3210,7 @@ pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u3
 		| ClassId::Button
 		| ClassId::CityProductionButton
 		| ClassId::CommandButton => Control::left_button_down(cx, id, a0, a1),
-		ClassId::Credits => Credits::left_button_down(id, a0, a1),
+		ClassId::Credits => Credits::left_button_down(),
 		ClassId::ListBox => ListBox::left_button_down(cx, id, a0, a1),
 		ClassId::DropList => DropList::left_button_down(cx, id, a0, a1),
 		ClassId::PopupChoices => PopupChoices::left_button_down(cx, id, a0, a1),
@@ -3392,7 +3392,7 @@ pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 
 		ClassId::EspionageState => EspionageState::scroll_tracked(cx, id, a0, a1),
 		ClassId::FileWindow => FileWindow::scroll_tracked(cx, id, a0, a1),
 		ClassId::GamespyStaging => GamespyStaging::scroll_tracked(cx, id, a0, a1),
-		ClassId::HallOfFame => HallOfFame::scroll_tracked(id, a0, a1),
+		ClassId::HallOfFame => HallOfFame::scroll_tracked(),
 		ClassId::ListBox => ListBox::scroll_tracked(cx, id, a0, a1),
 		ClassId::DropList => DropList::scroll_tracked(cx, id, a0, a1),
 		ClassId::PopupChoices => PopupChoices::scroll_tracked(cx, id, a0, a1),
@@ -3475,7 +3475,7 @@ pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		ClassId::EspionageState => EspionageState::scroll_moved(cx, id, a0, a1),
 		ClassId::FileWindow => FileWindow::scroll_moved(cx, id, a0, a1),
 		ClassId::GamespyStaging => GamespyStaging::scroll_moved(),
-		ClassId::HallOfFame => HallOfFame::scroll_moved(id, a0, a1),
+		ClassId::HallOfFame => HallOfFame::scroll_moved(),
 		ClassId::ListBox => ListBox::scroll_moved(cx, id, a0, a1),
 		ClassId::DropList => DropList::scroll_moved(cx, id, a0, a1),
 		ClassId::PopupChoices => PopupChoices::scroll_moved(cx, id, a0, a1),
@@ -6974,7 +6974,7 @@ pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		ClassId::MainGui => MainGui::right_up(cx, id),
 		ClassId::MainScreen => MainScreen::right_up(cx, id, a0, a1),
 		ClassId::MpSession => MpSession::right_up(cx, id, a0, a1),
-		ClassId::PalaceView => PalaceView::right_up(id, a0, a1),
+		ClassId::PalaceView => PalaceView::right_up(),
 		ClassId::PlayerSetup => PlayerSetup::right_up(cx, id, a0, a1),
 		ClassId::WonderSplash => WonderSplash::right_up(cx, id, a0, a1),
 	}
@@ -7214,14 +7214,14 @@ pub fn right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		| ClassId::WorldSetup => Window::right_down(),
 		ClassId::ChoiceGrid => ChoiceGrid::right_down(cx, id, a0, a1),
 		ClassId::ContextMenu | ClassId::RightClickMenu => ContextMenu::right_down(cx, id, a0, a1),
-		ClassId::Credits => Credits::right_down(id, a0, a1),
+		ClassId::Credits => Credits::right_down(),
 		ClassId::ListBox => ListBox::right_down(cx, id, a0, a1),
 		ClassId::DropList => DropList::right_down(cx, id, a0, a1),
 		ClassId::PopupChoices => PopupChoices::right_down(cx, id, a0, a1),
 		ClassId::TaggedListBox => TaggedListBox::right_down(cx, id, a0, a1),
 		ClassId::CityList | ClassId::ProductionList => CityList::right_down(cx, id, a0, a1),
 		ClassId::ImprovementsList => ImprovementsList::right_down(cx, id, a0, a1),
-		ClassId::MainScreen => MainScreen::right_down(id, a0, a1),
+		ClassId::MainScreen => MainScreen::right_down(),
 		ClassId::Spaceship => Spaceship::right_down(cx, id, a0, a1),
 		ClassId::TileInfo => TileInfo::right_down(cx, id, a0, a1),
 	}

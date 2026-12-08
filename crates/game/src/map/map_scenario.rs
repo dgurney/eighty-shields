@@ -238,7 +238,7 @@ impl Map {
 
 		let gs = &mut *cx.gs;
 		let record = |gs: &GameState, i: i32| -> StartLocation {
-			*scenario::record(&gs.scenario.start_locations, order[i as usize])
+			*scenario::record(gs.scenario.start_locations.as_deref(), order[i as usize])
 		};
 		let index_of = |gs: &GameState, r: &StartLocation| {
 			let map = &gs.scenario.map;
@@ -475,7 +475,7 @@ impl Map {
 		shuffle(cx.gs, &mut order, count);
 		for k in 0..count {
 			let at = order[k as usize];
-			let r = scenario::record(&cx.gs.scenario.colonies, at);
+			let r = scenario::record(cx.gs.scenario.colonies.as_deref(), at);
 			let (owner_type, owner) = (r.owner_type, r.owner);
 			if owner_type == OWNER_CIVILIZATION {
 				let Some(civ) = civilization_at(cx.gs, owner) else {
@@ -496,7 +496,7 @@ impl Map {
 
 	/// 0x005d24b0: the scenario's CLNY record at `record`.
 	pub fn place_scenario_colony(cx: &mut Cx<'_>, player: i32, record: i32) {
-		let r = scenario::record(&cx.gs.scenario.colonies, record);
+		let r = scenario::record(cx.gs.scenario.colonies.as_deref(), record);
 		let (x, y, improvement) = (r.x, r.y, r.improvement);
 		let t = record_tile(cx.gs, x, y);
 		Tile::clear_flags(cx, t, Tile::OVERLAYS as i32, COLONY_OVERLAYS, -1, -1);
@@ -523,7 +523,7 @@ impl Map {
 		let count = cx.gs.scenario.city_count;
 		for automatic in [false, true] {
 			for k in 0..count {
-				let r = scenario::record(&cx.gs.scenario.cities, k);
+				let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
 				if (r.use_auto_name != 0) != automatic {
 					continue;
 				}
@@ -565,7 +565,7 @@ impl Map {
 				}
 				let first_round = e < count;
 				let at = order[(if first_round { e } else { e - count }) as usize];
-				let r = scenario::record(&cx.gs.scenario.cities, at);
+				let r = scenario::record(cx.gs.scenario.cities.as_deref(), at);
 				let wanted = if first_round == wonder {
 					OWNER_CIVILIZATION
 				} else {
@@ -608,7 +608,7 @@ impl Map {
 
 		log_step(cx);
 		for k in 0..count {
-			let r = scenario::record(&cx.gs.scenario.cities, k);
+			let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
 			let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
 				continue;
 			};
@@ -620,7 +620,7 @@ impl Map {
 		log_step(cx);
 		Map::recompute_borders(cx);
 		for k in 0..count {
-			let r = scenario::record(&cx.gs.scenario.cities, k);
+			let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
 			let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
 				continue;
 			};
@@ -638,7 +638,7 @@ impl Map {
 	/// it, at least 0 after.
 	pub fn place_scenario_city(cx: &mut Cx<'_>, player: i32, civ: i32, record: i32) {
 		let mut name = FixedString::<0x18>::new();
-		let r = scenario::record(&cx.gs.scenario.cities, record).clone();
+		let r = scenario::record(cx.gs.scenario.cities.as_deref(), record).clone();
 		if r.use_auto_name != 0 {
 			Player::name_next_city(cx, player, name.data_mut(), None);
 		}
@@ -698,7 +698,7 @@ impl Map {
 		shuffle(cx.gs, &mut order, count);
 		for k in 0..count {
 			let at = order[k as usize];
-			let r = scenario::record(&cx.gs.scenario.units, at);
+			let r = scenario::record(cx.gs.scenario.units.as_deref(), at);
 			let (owner_type, owner) = (r.owner_type, r.owner);
 			if owner_type == OWNER_BARBARIANS {
 				let in_play = civilization_at(cx.gs, 0).is_some_and(|civ| race_in_play(cx.gs, civ));
@@ -731,14 +731,14 @@ impl Map {
 	/// shift by its low five bits), else the first of those records with the
 	/// bit; none where none is.
 	pub fn place_scenario_unit(cx: &mut Cx<'_>, player: i32, record: i32) {
-		let use_civ_king = scenario::record(&cx.gs.scenario.units, record).use_civ_king;
+		let use_civ_king = scenario::record(cx.gs.scenario.units.as_deref(), record).use_civ_king;
 		if use_civ_king != 0 {
 			let race = crate::state::player(cx.gs, player as u32).race;
 			let king = scenario::civilization(cx.gs, race).king_unit;
 			let units = cx.gs.scenario.units.as_mut().expect("the scenario's units");
 			units[record as u32 as usize].unit_type = king;
 		}
-		let r = *scenario::record(&cx.gs.scenario.units, record);
+		let r = *scenario::record(cx.gs.scenario.units.as_deref(), record);
 		let base = r.unit_type;
 		if base < 0 {
 			return;

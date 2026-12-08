@@ -256,7 +256,7 @@ impl Entry {
 		// of the engine's sprites while it is drawn.
 		let picture = cx.es.sprites.insert(Sprite::new());
 		let record = entry(cx, place).record;
-		tech_picture(cx, record, Some(picture));
+		tech_picture(cx, record, picture);
 		let target = form_surface(cx);
 		let mut lent = std::mem::take(&mut cx.es.sprites[picture]);
 		draw_held(cx, &mut lent, target, (x + 1) as u32, (y + 1) as u32, None);
@@ -386,7 +386,7 @@ impl CivilopediaEntry {
 /// PEDIAICONS_MISSING_ENTRY. A read
 /// past the file's end is an empty line, where the original resolves the
 /// null line.
-pub fn tech_picture(cx: &mut UiCx<'_>, tech: i32, sprite: Option<SpriteRef>) {
+pub fn tech_picture(cx: &mut UiCx<'_>, tech: i32, sprite: SpriteRef) {
 	let mut surface = Surface::new(cx);
 	let key = scenario::tech(cx.gs, tech).civilopedia.view().to_vec();
 	cx.es.temp_str.assign(&key);
@@ -401,7 +401,6 @@ pub fn tech_picture(cx: &mut UiCx<'_>, tech: i32, sprite: Option<SpriteRef>) {
 			.unwrap_or_default();
 		let path = resolve(cx, &line);
 		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
-		let sprite = sprite.expect("a sprite to cut the picture into");
 		let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 		lent.copy_surface(cx.es, Some(&mut surface), 0, 0, 0x80, 0x80, 1, 1);
 		cx.es.sprites[sprite] = lent;

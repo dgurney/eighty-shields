@@ -75,7 +75,7 @@ impl City {
 			return true;
 		}
 		if r#type == City::UNIT {
-			if !City::can_build_unit(cx.gs, city, id, true, 1, 0) {
+			if !City::can_build_unit(cx.gs, city, id, true, false) {
 				return false;
 			}
 			let cost = |gs: &mut GameState| Player::unit_cost(gs, owner, id, false);

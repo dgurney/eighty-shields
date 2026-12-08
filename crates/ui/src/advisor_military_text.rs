@@ -1,6 +1,5 @@
 //! Shared drawing helpers for the military advisor.
 
-use civ3_base::text::cstr;
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::Surface;
@@ -9,100 +8,27 @@ use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::player;
 use civ3_game::unit::unit_screens::icon_index;
 
+use crate::advisor_text::{style, temp};
 use crate::city::city_form_methods::{player_palette, recolour_icon};
-use crate::controls::ui_styles::font_get;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::SurfaceAt;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::state::UiCx;
 
-/// The strlen of the text, to its NUL.
-pub fn text_length(text: &[u8]) -> u32 {
-	cstr::len(text) as u32
-}
-
-/// The game's temporary string emptied.
-pub fn text_clear(cx: &mut UiCx<'_>) {
-	cx.es.temp_str[0] = 0;
-}
-
-/// `s` (to its NUL) appended to the game's temporary string.
-pub fn text_add(cx: &mut UiCx<'_>, s: &[u8]) {
-	cx.es.temp_str.append(cstr::view(s));
-}
-
-/// The decimal digits of `v` appended to the game's temporary string.
-pub fn text_add_number(cx: &mut UiCx<'_>, v: i32) {
-	cx.es.temp_str.append(v.to_string().as_bytes());
-}
-
-/// The game's temporary string, to its NUL.
-pub fn temp(cx: &UiCx<'_>) -> Vec<u8> {
-	cx.es.temp_str.view().to_vec()
-}
-
-/// The surface's first text style a solid colour, its shadow none. The
-/// colours are RGB555's (IsRGB565 always returns 0).
-pub fn set_style(cx: &mut UiCx<'_>, surface: SurfaceAt, color: u32) {
-	surface.get(cx).set_style0(color, !0u32, 2, 2);
-}
-
-pub fn style_black(cx: &mut UiCx<'_>, surface: SurfaceAt) {
-	set_style(cx, surface, 0x80000000);
-}
 pub fn style_gold(cx: &mut UiCx<'_>, surface: SurfaceAt) {
-	set_style(cx, surface, 0x800014d2);
+	style(cx, surface, 0x800014d2);
 }
 pub fn style_green(cx: &mut UiCx<'_>, surface: SurfaceAt) {
-	set_style(cx, surface, 0x80000de5);
+	style(cx, surface, 0x80000de5);
 }
 pub fn style_red(cx: &mut UiCx<'_>, surface: SurfaceAt) {
-	set_style(cx, surface, 0x80007464);
+	style(cx, surface, 0x80007464);
 }
 pub fn style_chosen(cx: &mut UiCx<'_>, surface: SurfaceAt) {
-	set_style(cx, surface, 0x800001d7);
+	style(cx, surface, 0x800001d7);
 }
 pub fn style_lit(cx: &mut UiCx<'_>, surface: SurfaceAt) {
-	set_style(cx, surface, 0x80005960);
-}
-
-/// The plain font of a size.
-pub fn get_font(cx: &UiCx<'_>, size: u32) -> Option<DrawingFontRef> {
-	font_get(cx, size as i32, 0)
-}
-
-/// The surface's fonts (`Surface::set_font`): the default, braces',
-/// brackets' and links'.
-pub fn set_fonts(cx: &mut UiCx<'_>, surface: SurfaceAt, fonts: [Option<DrawingFontRef>; 4]) {
-	let [font, braces, brackets, link] = fonts;
-	match surface {
-		SurfaceAt::Form(form) => {
-			let s = &mut cx.ui.windows.part_mut::<Form>(form).surface;
-			s.set_font(cx.es, font, braces, brackets, link);
-		}
-		SurfaceAt::Engine(at) => {
-			let mut s = std::mem::take(&mut cx.es.surfaces[at]);
-			s.set_font(cx.es, font, braces, brackets, link);
-			cx.es.surfaces[at] = s;
-		}
-	}
-}
-
-/// The surface's fonts: `font` alone.
-pub fn set_font(cx: &mut UiCx<'_>, surface: SurfaceAt, font: Option<DrawingFontRef>) {
-	set_fonts(cx, surface, [font, None, None, None]);
-}
-
-/// The game's temporary string drawn at (x, y) in `font`.
-pub fn draw_text_at(
-	cx: &mut UiCx<'_>,
-	surface: SurfaceAt,
-	font: Option<DrawingFontRef>,
-	x: u32,
-	y: u32,
-) {
-	let text = temp(cx);
-	Surface::draw_text_at(cx, surface, font, &text, x, y, text.len() as i32);
+	style(cx, surface, 0x80005960);
 }
 
 /// The game's temporary string drawn in `rect` in `font`.

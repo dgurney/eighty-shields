@@ -1,6 +1,7 @@
 //! The military advisor's screen (`crate::advisor_military`): its making
 //! and ending, its rows' places, and the advisors' words' snippets.
 
+use civ3_base::text::cstr;
 use civ3_engine::drawing::DrawingFontRef;
 use civ3_engine::flc::Sprite;
 use civ3_engine::pcx::Surface;
@@ -10,7 +11,6 @@ use civ3_game::unit::UnitRef;
 
 use crate::advisor_base::Advisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_military_text::text_length;
 use crate::advisors::AdvisorWords;
 use crate::advisors::advisor_base::set_class;
 use crate::advisors::advisor_military_rows::unit_rows_reset;
@@ -206,7 +206,7 @@ pub fn military_draw_text_in(
 	rect: &mut UiRect,
 ) {
 	if let Some(text) = text {
-		let length = text_length(text) as i32;
+		let length = cstr::len(text) as u32 as i32;
 		Surface::draw_text_rect_with_font(cx, surface, font, text, rect, length);
 	}
 }

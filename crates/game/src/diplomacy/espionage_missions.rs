@@ -102,7 +102,7 @@ fn immune(gs: &GameState, q: i32, m: i32) -> bool {
 }
 
 fn espionage(gs: &GameState, m: i32) -> &crate::biq::espionage::Espionage {
-	scenario::record(&gs.scenario.espionage, m)
+	scenario::record(gs.scenario.espionage.as_deref(), m)
 }
 
 fn treasury(gs: &GameState, q: i32) -> i32 {
@@ -373,7 +373,7 @@ impl Espionage {
 			mission::INVESTIGATE_CITY => base_cost(gs) * size,
 			mission::STEAL_TECH => {
 				let world = gs.scenario.map.world.world_size;
-				let rate = scenario::record(&gs.scenario.world_sizes, world).tech_rate;
+				let rate = scenario::record(gs.scenario.world_sizes.as_deref(), world).tech_rate;
 				(gs.players[at(city_owner)].tech_count * rate * base_cost(gs)) / 100
 			}
 			mission::STEAL_WORLD_MAP => {
@@ -724,7 +724,7 @@ impl Espionage {
 			culture_total(cx.gs, city_owner),
 		);
 		let level = opinion(cx.gs, mine, theirs);
-		let chance = scenario::record(&cx.gs.scenario.cultures, level).propaganda_chance;
+		let chance = scenario::record(cx.gs.scenario.cultures.as_deref(), level).propaganda_chance;
 		go(cx, player, slot, chance, id, cost, mission::PROPAGANDA)
 	}
 

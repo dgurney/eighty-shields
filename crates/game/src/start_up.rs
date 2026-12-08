@@ -53,17 +53,17 @@ impl TileUnits {
 
 impl Scenario {
 	/// The start-up (0x004c8da0): the start-up's folders, language, labels and
-	/// fonts (startup_init), and true where that failed; else the preferences'
+	/// fonts (startup_init), and false where that failed; else the preferences'
 	/// new-game setup and MapZoom, the sound set up unless Shift is held or the
 	/// preferences' NoSound is set, the screens' start-up and the map's
 	/// renderer over the screen; the lists by id of the units, the tiles'
 	/// units, the cities, colonies, airbases and radar towers made anew of 100
 	/// empty slots each, the outposts' and the victory locations' by their own
 	/// reset; what the advisors say; each player's index; and the flavours'
-	/// reset. False.
+	/// reset. True.
 	pub fn start_up(cx: &mut Cx<'_>) -> bool {
-		if install::startup_init(cx) {
-			return true;
+		if !install::startup_init(cx) {
+			return false;
 		}
 		prefs::read_setup(cx, 0);
 		cx.gs.scenario.map_zoomed = u8::from(prefs::read_int(cx, STR_MAP_ZOOM, 0, 0) != 0);
@@ -101,6 +101,6 @@ impl Scenario {
 			player.id = id;
 		}
 		Flavors::reset(cx);
-		false
+		true
 	}
 }

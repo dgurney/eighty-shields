@@ -914,7 +914,7 @@ impl Unit {
 				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN);
 				let id = cx.gs.tiles[at].building();
 				if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
-					let job = scenario::record(&cx.gs.scenario.worker_jobs, AIRFIELD_JOB);
+					let job = scenario::record(cx.gs.scenario.worker_jobs.as_deref(), AIRFIELD_JOB);
 					if Player::has_tech(cx.gs, unit_owner, job.required_tech) {
 						MapBuilding::transfer_airbase(cx, base, unit_owner);
 					} else {

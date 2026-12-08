@@ -23,11 +23,6 @@ pub fn temp_append(cx: &mut UiCx<'_>, s: &[u8]) {
 	cx.es.temp_str.append(s);
 }
 
-/// The same, of a text that the game keeps (to its NUL).
-pub fn temp_append_at(cx: &mut UiCx<'_>, s: &[u8]) {
-	cx.es.temp_str.append(s);
-}
-
 pub fn temp_append_int(cx: &mut UiCx<'_>, v: i32) {
 	cx.es.temp_str.append(v.to_string().as_bytes());
 }

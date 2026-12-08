@@ -546,18 +546,18 @@ pub trait Interface: Network + Any {
 	/// replay, the demographics and the victory status, in their order.
 	fn end_screens(&mut self, gs: &mut GameState, es: &mut EngineState, kind: i32, winner: i32);
 	/// The player setup screen of a new game, on its stack: made; run until
-	/// done (1) or cancelled, its civilization chosen into `civ_out`, the
-	/// others' into `civs` and the custom leader into `leader`; ended.
+	/// done or cancelled, answering its civilization chosen and whether it
+	/// was done, with the others' in `civs` and the custom leader in
+	/// `leader`; ended.
 	fn player_setup_open(&mut self, gs: &mut GameState, es: &mut EngineState);
 	fn player_setup_run(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
-		civ_out: &mut i32,
 		civs: &mut [i32],
 		leader: &mut CustomLeader,
 		new_game: bool,
-	) -> i32;
+	) -> (i32, bool);
 	fn player_setup_close(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// The file window of the Save and Load dialogs, on their stacks: made;
 	/// made over the main screen with a caption label's text; its file and

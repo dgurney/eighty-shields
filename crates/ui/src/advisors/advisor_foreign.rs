@@ -2237,11 +2237,11 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 	let row = (0x122..0x136).contains(&y);
 	let pedia = cx.ui.civilopedia.id;
 	if row && (0x2df..0x327).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, 1);
+		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, true);
 	} else if row && (0x32b..0x373).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, STR_GCON_TRADE, 1);
+		Civilopedia::open_entry(cx, pedia, STR_GCON_TRADE, true);
 	} else if row && (0x377..0x3bf).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, 1);
+		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, true);
 	} else {
 		for k in 0..8 {
 			if !in_box(&screen(cx, id).leader_boxes[k], x, y) {
@@ -2260,7 +2260,7 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 				if p == sp || met(cx, sp, p) {
 					let race = player(cx, p).race;
 					let link = Civilopedia::linked_entry(cx.ui, pedia, race, 0xc);
-					Civilopedia::show_entry(cx, pedia, link, 1);
+					Civilopedia::show_entry(cx, pedia, link, true);
 				}
 			}
 			break;

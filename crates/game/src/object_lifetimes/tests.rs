@@ -611,8 +611,8 @@ fn objects_as_the_cpp_game_makes_them() {
 		hash.bucket_count = buckets;
 		writeln!(
 			out,
-			"hash{count}_{buckets}={:08x} {} {}",
-			hash.too_full(),
+			"hash{count}_{buckets}={} {} {}",
+			u8::from(hash.too_full()),
 			u8::from(hash.too_sparse()),
 			hash.bucket_for(-3)
 		)

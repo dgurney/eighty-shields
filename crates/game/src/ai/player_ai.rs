@@ -381,7 +381,7 @@ impl Player {
 			v += 8;
 		}
 		for j in 0..WORKER_JOBS {
-			if scenario::record(&gs.scenario.worker_jobs, j).required_tech == tech {
+			if scenario::record(gs.scenario.worker_jobs.as_deref(), j).required_tech == tech {
 				v += 1;
 			}
 		}
@@ -486,7 +486,7 @@ impl Player {
 			v = v + (a * 100) / 100 - 50;
 		}
 		for k in 0..gs.scenario.citizen_count {
-			if scenario::record(&gs.scenario.citizens, k).required_tech == tech {
+			if scenario::record(gs.scenario.citizens.as_deref(), k).required_tech == tech {
 				v += 2;
 			}
 		}
