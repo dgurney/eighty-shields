@@ -699,15 +699,13 @@ fn destruct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 pub fn count_kings(gs: &GameState, p: i32) -> i32 {
 	let id = gs.players[p as usize].id;
 	let mut kings = 0;
-	let mut k = 0;
-	while k <= gs.unit_list.last {
+	for k in 0..=gs.unit_list.last {
 		if let Some(u) = gs.unit_list.object(k)
 			&& gs.units[u].owner == id
 			&& Unit::has_ability(gs, u, UnitType::KING as i32)
 		{
 			kings += 1;
 		}
-		k += 1;
 	}
 	kings
 }

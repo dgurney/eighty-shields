@@ -371,8 +371,7 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 			.collect();
 		cx.ui.improvement_art = Some(records);
 	}
-	let mut k = 0;
-	while k < cx.gs.scenario.building_count {
+	for k in 0..cx.gs.scenario.building_count {
 		let mut key = b"ICON_".to_vec();
 		key.extend_from_slice(scenario::building(cx.gs, k).civilopedia.view());
 		cx.es.temp_str.assign(&key);
@@ -387,7 +386,6 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 		} else {
 			read_record(cx, reader, k);
 		}
-		k += 1;
 	}
 	reader.close();
 }

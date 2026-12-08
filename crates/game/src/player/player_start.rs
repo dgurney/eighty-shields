@@ -500,10 +500,8 @@ impl Player {
 		// The techs of the eras before its LEAD record's initial era, then the
 		// eras they open.
 		if has_leaders(cx.gs) {
-			let mut t = 0;
-			while t < cx.gs.scenario.tech_count {
+			for t in 0..cx.gs.scenario.tech_count {
 				let tech = t;
-				t += 1;
 				let era = scenario::tech(cx.gs, tech).era;
 				if era == -1 || knows(cx.gs, player, tech) {
 					continue;

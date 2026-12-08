@@ -84,15 +84,13 @@ impl MainScreen {
 		}
 		// The offers' popups pump messages, so the count is read anew for
 		// each government, as the original's loop does.
-		let mut g = 0;
-		while g < cx.gs.scenario.government_count {
+		for g in 0..cx.gs.scenario.government_count {
 			if is_multiplayer(cx.gs) {
 				return;
 			}
 			if scenario::government(cx.gs, g).required_tech == tech {
 				MainScreen::offer_government(cx, id, popup, tech, g);
 			}
-			g += 1;
 		}
 	}
 

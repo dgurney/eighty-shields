@@ -441,12 +441,10 @@ impl Player {
 				cx.gs.units[u].experience = 0;
 			}
 		};
-		let mut i = 0;
-		while i < i32::from(cx.gs.scenario.map.tile_count) {
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let half = cx.gs.scenario.map.width >> 1;
 			let y = checked_div(i & 0xFFFF, half, "Player::barbarian_uprising");
 			let x = (y & 1) + checked_rem(i & 0xFFFF, half, "Player::barbarian_uprising") * 2;
-			i += 1;
 			if cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_camp(0) == 0 {
 				continue;
 			}
@@ -693,20 +691,16 @@ fn unlock_technology(
 			cx.ui.new_government_available(cx.gs, cx.es, t);
 		}
 	} else {
-		let mut g = 0;
-		while g < cx.gs.scenario.government_count {
+		for g in 0..cx.gs.scenario.government_count {
 			if scenario::government(cx.gs, g).required_tech == t {
 				Player::update_government(cx, player);
 				break;
 			}
-			g += 1;
 		}
 	}
 	if told(cx) {
-		let mut b = 0;
-		while b < cx.gs.scenario.building_count {
+		for b in 0..cx.gs.scenario.building_count {
 			let building = b;
-			b += 1;
 			let bldg = scenario::building(cx.gs, building);
 			if bldg.characteristics & Building::WONDER == 0 || bldg.obsolete_by != t {
 				continue;

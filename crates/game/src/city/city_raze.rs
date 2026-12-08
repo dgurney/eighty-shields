@@ -125,10 +125,8 @@ impl City {
 		};
 		let count = cx.gs.scenario.building_count;
 		let from = cx.gs.game.random.draw(count as u32) & 0xFFFF;
-		let mut i = 0;
-		while i < cx.gs.scenario.building_count {
+		for i in 0..cx.gs.scenario.building_count {
 			let b = (i + from) % cx.gs.scenario.building_count;
-			i += 1;
 			if !City::has_improvement(cx.gs, city, b, false) || !lost(cx.gs, b) {
 				continue;
 			}
@@ -308,12 +306,10 @@ impl City {
 			Player::lose_spaceship(cx, owner, player);
 			Player::choose_capital(cx, owner, Some(city));
 		}
-		let mut b = 0;
-		while b < cx.gs.scenario.building_count {
+		for b in 0..cx.gs.scenario.building_count {
 			if City::has_improvement(cx.gs, city, b, false) {
 				City::add_or_remove_improvement(cx, city, b, 0, 0);
 			}
-			b += 1;
 		}
 		let t = here(cx.gs);
 		cx.gs.tiles[t].set_city(-1);
@@ -578,15 +574,13 @@ impl City {
 			let gs = &mut *cx.gs;
 			if City::size_level(gs, city) != level {
 				let mut granaries = 0;
-				let mut b = 0;
-				while b < gs.scenario.building_count {
+				for b in 0..gs.scenario.building_count {
 					if City::has_improvement(gs, city, b, true)
 						&& !City::improvement_obsolete(gs, city, b)
 						&& scenario::building(gs, b).flags & Building::DOUBLES_CITY_GROWTH != 0
 					{
 						granaries += 1;
 					}
-					b += 1;
 				}
 				if granaries > 0 {
 					let factor =

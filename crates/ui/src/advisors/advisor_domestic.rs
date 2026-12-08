@@ -2047,13 +2047,11 @@ pub fn take_start_rates(cx: &mut UiCx<'_>) {
 /// limit_rates takes them down.
 fn start_rates_within(cap: i32, science: i32, luxury: i32) -> (i32, i32) {
 	let mut rates = [10 - science - luxury, science, luxury].map(|rate| rate.min(cap));
-	let mut sum: i32 = rates.iter().sum();
-	while sum < 10 {
+	for _ in rates.iter().sum::<i32>()..10 {
 		let Some(rate) = rates.iter_mut().find(|rate| **rate < cap) else {
 			break;
 		};
 		*rate += 1;
-		sum += 1;
 	}
 	(rates[1], rates[2])
 }

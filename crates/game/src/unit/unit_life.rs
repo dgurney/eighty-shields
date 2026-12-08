@@ -316,10 +316,8 @@ impl Unit {
 				return 0;
 			}
 		}
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			let building = b;
-			b += 1;
 			if !City::has_improvement(gs, city, building, true) {
 				continue;
 			}

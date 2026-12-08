@@ -178,10 +178,8 @@ impl MilitaryAdvisor {
 			let mut n = 0;
 			let mut more = false;
 			let last = cx.gs.city_list.last;
-			let mut city_id = 0;
-			while city_id <= last {
+			for city_id in 0..=last {
 				let at = cx.gs.city_list.object(city_id);
-				city_id += 1;
 				let me = cx
 					.ui
 					.windows

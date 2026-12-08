@@ -40,15 +40,13 @@ fn on_screen(cx: &Cx<'_>, city: CityRef) -> bool {
 fn has_with(gs: &GameState, city: CityRef, flag: u32) -> bool {
 	let owner = i32::from(gs.cities[city].owner);
 	let mut found = false;
-	let mut b = 0;
-	while b < gs.scenario.building_count {
+	for b in 0..gs.scenario.building_count {
 		if City::has_improvement(gs, city, b, true) && scenario::building(gs, b).flags & flag != 0 {
 			let tech = scenario::building(gs, b).obsolete_by;
 			if tech < 0 || !Player::has_tech(gs, owner, tech) {
 				found = true;
 			}
 		}
-		b += 1;
 	}
 	found
 }
@@ -134,10 +132,8 @@ impl City {
 	/// A building past the city's timers makes none, where the original
 	/// counts through their null.
 	pub fn produce_units(cx: &mut Cx<'_>, city: CityRef) {
-		let mut b = 0;
-		while b < cx.gs.scenario.building_count {
+		for b in 0..cx.gs.scenario.building_count {
 			let at = b;
-			b += 1;
 			let gs = &mut *cx.gs;
 			if !City::has_improvement(gs, city, at, true) {
 				continue;
@@ -306,10 +302,8 @@ impl City {
 			}
 		}
 		City::produce_units(cx, city);
-		let mut b = 0;
-		while b < cx.gs.scenario.building_count {
+		for b in 0..cx.gs.scenario.building_count {
 			let at = b;
-			b += 1;
 			let gs = &mut *cx.gs;
 			if scenario::building(gs, at).characteristics & Building::SMALL_WONDER == 0 {
 				continue;

@@ -878,14 +878,12 @@ fn choose_war(gs: &mut GameState, player: i32) {
 		i32::from(gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].landmass());
 	let optimal = Player::optimal_city_count(gs, player);
 	if gs.players[pl].city_count < (optimal as u32).wrapping_mul(2) as i32 {
-		let mut i = 0;
-		while i < i32::from(gs.scenario.map.tile_count) {
+		for i in 0..i32::from(gs.scenario.map.tile_count) {
 			let half = gs.scenario.map.width >> 1;
 			if half == 0 {
 				divide_error("Player::begin_turn");
 			}
 			let t = i & 0xFFFF;
-			i += 1;
 			let y = t / half;
 			let x = (y & 1) + t % half * 2;
 			let (sx, sy) = ((x as u32 & 0xFFFF) as i32, (y as u32 & 0xFFFF) as i32);

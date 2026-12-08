@@ -96,27 +96,23 @@ fn obsolete(gs: &GameState, city: CityRef, b: i32) -> bool {
 /// flag; the building count is read again after each.
 fn count_with(gs: &GameState, city: CityRef, flag: u32) -> i32 {
 	let mut count = 0;
-	let mut b = 0;
-	while b < gs.scenario.building_count {
+	for b in 0..gs.scenario.building_count {
 		if City::has_improvement(gs, city, b, true)
 			&& !obsolete(gs, city, b)
 			&& scenario::building(gs, b).flags & flag != 0
 		{
 			count += 1;
 		}
-		b += 1;
 	}
 	count
 }
 
 /// The first building with a flag, or -1.
 fn first_with(gs: &GameState, flag: u32) -> i32 {
-	let mut b = 0;
-	while b < gs.scenario.building_count {
+	for b in 0..gs.scenario.building_count {
 		if scenario::building(gs, b).flags & flag != 0 {
 			return b;
 		}
-		b += 1;
 	}
 	-1
 }
@@ -594,8 +590,7 @@ impl City {
 	pub fn building_defence_bonus(gs: &mut GameState, city: CityRef) -> i32 {
 		let mut best = 0;
 		let owner = owner_of(gs, city);
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
 				let bldg = scenario::building(gs, b);
 				let (bombard, defence) = (bldg.bombard_defence, bldg.defence_bonus);
@@ -617,7 +612,6 @@ impl City {
 					}
 				}
 			}
-			b += 1;
 		}
 		best
 	}
@@ -809,8 +803,7 @@ impl City {
 	/// building's tech.
 	pub fn has_barracks(gs: &GameState, city: CityRef) -> u32 {
 		let mut n = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) {
 				let obsolete = scenario::building(gs, b).obsolete_by;
 				if !(obsolete >= 0 && Player::has_tech(gs, owner_of(gs, city), obsolete))
@@ -819,7 +812,6 @@ impl City {
 					n += 1;
 				}
 			}
-			b += 1;
 		}
 		u32::from(n > 0)
 	}
@@ -867,12 +859,10 @@ impl City {
 	/// Whether it has an improvement that a bombardment can destroy (no
 	/// wonder, palace, aqueduct or hospital), any or that one.
 	pub fn has_improvements(gs: &GameState, city: CityRef) -> bool {
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, false) && destructible(gs, b) {
 				return true;
 			}
-			b += 1;
 		}
 		false
 	}
@@ -979,8 +969,7 @@ impl City {
 		}
 		let owner = owner_of(gs, city);
 		let mut best = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
 				let doubled = |gs: &GameState| {
 					let wonders = Player::count_wonders_with_flag(
@@ -997,7 +986,6 @@ impl City {
 					best = doubled(gs);
 				}
 			}
-			b += 1;
 		}
 		best
 	}
@@ -1010,15 +998,13 @@ impl City {
 	/// The defences of its improvements against a naval bombardment.
 	pub fn naval_bombard_defence(gs: &mut GameState, city: CityRef) -> i32 {
 		let mut best = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
 				let d = scenario::building(gs, b).naval_bombard_defence;
 				if best <= d {
 					best = d;
 				}
 			}
-			b += 1;
 		}
 		best
 	}
@@ -1026,12 +1012,10 @@ impl City {
 	/// The defences of its improvements against aircraft.
 	pub fn air_defence(gs: &mut GameState, city: CityRef) -> i32 {
 		let mut sum = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
 				sum += scenario::building(gs, b).air_power;
 			}
-			b += 1;
 		}
 		sum
 	}
@@ -1110,15 +1094,13 @@ fn each_working(
 	include_auto: bool,
 	mut f: impl FnMut(i32, &Building) -> bool,
 ) {
-	let mut b = 0;
-	while b < gs.scenario.building_count {
+	for b in 0..gs.scenario.building_count {
 		if City::has_improvement(gs, city, b, include_auto)
 			&& !obsolete(gs, city, b)
 			&& f(b, scenario::building(gs, b))
 		{
 			return;
 		}
-		b += 1;
 	}
 }
 

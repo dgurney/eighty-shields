@@ -396,8 +396,7 @@ impl Player {
 		};
 		let count = header[1];
 		let mut node = next_of(gs, other, p, Some(theirs));
-		let mut walked = 0;
-		while walked < count {
+		for _ in 0..count {
 			let Some(n) = node.and_then(|n| item_of(gs, other, p, n)) else {
 				break;
 			};
@@ -439,7 +438,6 @@ impl Player {
 				}
 				_ => {}
 			}
-			walked += 1;
 			node = next_of(gs, other, p, node);
 		}
 		let Some(header) = item_of(gs, p, other, mine) else {
@@ -447,8 +445,7 @@ impl Player {
 		};
 		let given = header[1];
 		let mut node = next_of(gs, p, other, Some(mine));
-		let mut k = 0;
-		while k < given {
+		for _ in 0..given {
 			let Some(n) = node.and_then(|n| item_of(gs, p, other, n)) else {
 				break;
 			};
@@ -457,7 +454,6 @@ impl Player {
 			{
 				return 1;
 			}
-			k += 1;
 			node = next_of(gs, p, other, node);
 		}
 		0
@@ -677,15 +673,13 @@ impl Player {
 		while land < gs.scenario.map.continent_count() {
 			set_bits(gs, land, bits(gs, land) & !LANDMASS_THREATENED);
 			if on_land(gs, land) > 0 {
-				let mut i = 0;
-				while i < i32::from(gs.scenario.map.tile_count) {
+				for i in 0..i32::from(gs.scenario.map.tile_count) {
 					let map = &gs.scenario.map;
 					let half = map.width >> 1;
 					let y = checked_div(i & 0xFFFF, half, "Player::recompute_landmasses");
 					let x = (y & 1) + 2 * ((i & 0xFFFF) % half);
 					let at = map.tile_index(x, y);
 					let tile = map.tile(gs, at);
-					i += 1;
 					if i32::from(gs.tiles[tile].landmass()) != land
 						|| bits(gs, land) & LANDMASS_THREATENED != 0
 					{
