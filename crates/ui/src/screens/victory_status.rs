@@ -347,8 +347,7 @@ impl VictoryStatus {
 	}
 
 	/// The scroll bar dragged (0xe8).
-	pub fn scroll_dragged(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) {
-		let _ = bar;
+	pub fn scroll_dragged(cx: &mut UiCx<'_>, id: WindowId, position: i32) {
 		screen_mut(cx, id).scroll = position;
 		refresh(cx, id);
 	}

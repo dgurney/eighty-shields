@@ -197,7 +197,7 @@ fn scenario(cx: &mut UiCx<'_>) {
 		let id = cx.ui.windows.make::<ScenarioScreen>(cx.es).id;
 		ScenarioScreen::construct(cx, id, scenarios);
 		ScenarioScreen::load_labels(cx, id);
-		ScenarioScreen::load_art(cx, id);
+		ScenarioScreen::load_art(cx);
 		ScenarioScreen::fill_list(cx, id);
 		let tag = format!("scenario{scenarios}");
 		let (h, n) = list_text(cx, ScenarioList::Biq);

@@ -30,7 +30,7 @@ impl SystemHook {
 
 	pub fn call(self, cx: &mut UiCx<'_>) -> u32 {
 		match self {
-			SystemHook::DebugTrace => civ3_engine::debug_trace::debug_trace(),
+			SystemHook::DebugTrace => 0,
 			SystemHook::OkClickSoundPlay => {
 				civ3_game::audio_policy::ok_click_sound_play(&mut cx.rules())
 			}

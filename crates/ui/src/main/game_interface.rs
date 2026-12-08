@@ -1429,8 +1429,8 @@ impl Interface for InterfaceState {
 		step(cx);
 		crate::art::scenario_art::CitizenArts::load(cx);
 		step(cx);
-		let screen = cx.ui.main_screen.id;
-		MainScreen::load_leaders(cx, screen);
+		let _screen = cx.ui.main_screen.id;
+		MainScreen::load_leaders(cx);
 		step(cx);
 		let city_form = cx.ui.city_form.id;
 		CityForm::load_art(cx, city_form);
@@ -1472,7 +1472,6 @@ impl Interface for InterfaceState {
 		cx.es.text_buffer.clear();
 		let aerial = cx.ui.aerial_view.id;
 		AerialView::free_art(cx, aerial);
-		civ3_engine::audio_helpers::engine_zero();
 		crate::art::scenario_art_free::interface_art_free(cx);
 		crate::art::interface_art::improvement_art_free(cx);
 		crate::art::scenario_art_free::combo_art_free(cx);
@@ -1619,9 +1618,9 @@ impl Interface for InterfaceState {
 		gs: &mut GameState,
 		es: &mut EngineState,
 		out: &mut [u8],
-		unread: u32,
+		_unread: u32,
 	) -> i32 {
-		crate::game::save::save_dialogs::save_file_dialog(&mut UiCx::new(gs, es, self), out, unread)
+		crate::game::save::save_dialogs::save_file_dialog(&mut UiCx::new(gs, es, self), out)
 	}
 
 	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, _system: &mut u16) -> u32 {

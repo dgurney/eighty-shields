@@ -1379,7 +1379,7 @@ fn test_scenario_lists(h: &mut Harness) {
 	{
 		let screen = scenario_screen(h, 1);
 		ScenarioScreen::load_labels(&mut h.ui_cx(), screen);
-		ScenarioScreen::load_art(&mut h.ui_cx(), screen);
+		ScenarioScreen::load_art(&mut h.ui_cx());
 		ScenarioScreen::fill_list(&mut h.ui_cx(), screen);
 		// The second list's files of the player, and how many it has.
 		let bix = list_names(h, |ui| &mut ui.scenario_list_bix);
@@ -1428,7 +1428,7 @@ fn test_scenario_lists(h: &mut Harness) {
 	{
 		let screen = scenario_screen(h, 0);
 		ScenarioScreen::load_labels(&mut h.ui_cx(), screen);
-		ScenarioScreen::load_art(&mut h.ui_cx(), screen);
+		ScenarioScreen::load_art(&mut h.ui_cx());
 		Form::create(
 			&mut h.ui_cx(),
 			screen,
@@ -1477,16 +1477,6 @@ fn test_conquests_find(h: &mut Harness) {
 	find(h, "after_none", b"Fall of Rome");
 	remove_file(added);
 	end_scenario_screen(h, screen);
-}
-
-/// The minimal install's question (0x0054c8c0), which the music's and the
-/// victory screen's callers ask.
-fn test_min_install(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	h.check(
-		"full_install",
-		Record::new().add("minimal", civ3_game::install::min_install()),
-	);
 }
 
 /// The rules written by save_to_stream's write of the scenario (0x00597070
@@ -1673,7 +1663,6 @@ pub const TESTS: &[TestEntry] = &[
 		"0x0059e840",
 		test_conquests_find
 	),
-	rule_test!("files", "min_install", "0x0054c8c0", test_min_install),
 	rule_test!("files", "terrain_write", "0x005e8ef0", test_write_rules),
 	rule_test!(
 		"files",

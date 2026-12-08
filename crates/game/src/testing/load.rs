@@ -148,7 +148,6 @@ impl Session {
 		cx.gs.game.random.state = 1;
 		cx.es.rand.srand(1);
 		flavors::read_prefs(&mut cx);
-		civ3_engine::audio_helpers::debug_trace();
 		unit_art::set_up(cx.es);
 		crate::game_start::save_version_reset(cx.gs);
 		cx.gs.scenario.screen_width = 1024;

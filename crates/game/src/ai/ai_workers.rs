@@ -182,7 +182,7 @@ impl City {
 			if to != -1 && City::terraform_pays(cx.gs, x, y, kind, to, exact as u8 != 0) {
 				kind = to;
 			}
-			let irrigate = City::prefers_irrigation(cx, city, x, y, kind, exact);
+			let irrigate = City::prefers_irrigation(cx, city, x, y, exact);
 			let gs = &mut *cx.gs;
 			let map = &gs.scenario.map;
 			let mine = !irrigate && gs.tiles[map.tile(gs, index)].mining_bonus(gs) > 0;
@@ -341,7 +341,7 @@ impl City {
 			return 0;
 		}
 		if (irrigable || irrigated) && (minable || mined) {
-			if City::prefers_irrigation(cx, city, x, y, kind, exact) {
+			if City::prefers_irrigation(cx, city, x, y, exact) {
 				return if irrigated {
 					0
 				} else {
@@ -420,15 +420,7 @@ impl City {
 	/// government's tile penalty, the food that a citizen eats and the
 	/// tile's diagonal neighbours, whose own choice on a tile of even y it
 	/// asks again. `kind` is not read.
-	pub fn prefers_irrigation(
-		cx: &mut Cx<'_>,
-		city: CityRef,
-		x: i32,
-		y: i32,
-		kind: i32,
-		exact: u32,
-	) -> bool {
-		let _ = kind;
+	pub fn prefers_irrigation(cx: &mut Cx<'_>, city: CityRef, x: i32, y: i32, exact: u32) -> bool {
 		let t = tile_at(cx.gs, x, y);
 		let mut irrigation =
 			ftol(f64::from(cx.gs.tiles[t].irrigation_bonus(cx.gs)) * f64::from(FLOAT_4_IRRIGATION));
@@ -521,7 +513,7 @@ impl City {
 			if to != -1 && City::terraform_pays(cx.gs, nx, ny, there, to, exact as u8 != 0) {
 				there = to;
 			}
-			if City::prefers_irrigation(cx, city, nx, ny, there, exact) {
+			if City::prefers_irrigation(cx, city, nx, ny, exact) {
 				agree += 1;
 			}
 		}

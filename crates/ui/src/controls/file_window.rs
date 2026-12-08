@@ -8,7 +8,6 @@
 //! ended where the original's frame has them.
 
 use civ3_base::literals::source::STR_NONE;
-use civ3_engine::debug_trace::debug_trace;
 use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::{UiRect, WindowId};
 
@@ -186,7 +185,6 @@ impl FileWindow {
 			dispatch::open(cx, bar, 0);
 			dispatch::refresh(cx, list);
 			dispatch::refresh(cx, field);
-			debug_trace();
 			let w = cx.ui.windows.window(list);
 			for bar in [w.scroll_v, w.scroll_h] {
 				if let Some(bar) = bar {

@@ -792,8 +792,7 @@ impl RankView {
 
 	/// Its slot 0x8c: Return ends the phase, Escape the screen; 1 for
 	/// those, else 0.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: u32) -> u32 {
-		let _ = character;
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		if key == 0xd {
 			rank_mut(cx, id).phase_done = 1;
 			return 1;

@@ -32,12 +32,6 @@ mod source_literals {
 }
 use source_literals::*;
 
-/// Whether the movies and the music are on a CD, which the original read from
-/// the registry's Min_Install: never.
-pub fn min_install() -> bool {
-	false
-}
-
 /// The start-up's folders, language, labels and fonts: the folders Saves,
 /// Saves\Auto and Scenarios made, the language from text\version.txt and the
 /// preferences' Language, the text labels with the popups' OK and Cancel, the

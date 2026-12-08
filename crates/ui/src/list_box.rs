@@ -263,7 +263,7 @@ impl ListRowDraw {
 		cx: &mut UiCx<'_>,
 		form: WindowId,
 		id: i32,
-		row: i32,
+		_row: i32,
 		left: i32,
 		top: i32,
 		height: i32,
@@ -285,7 +285,7 @@ impl ListRowDraw {
 				file_browser_setup::file_window_row_icon(cx, Some(form), id, left, top, height)
 			}
 			ListRowDraw::ScenarioRowDraw => {
-				scenario_screen::scenario_row_draw(cx, form, id, row, left, top, height)
+				scenario_screen::scenario_row_draw(cx, form, id, left, top, height)
 			}
 		}
 	}
@@ -364,7 +364,8 @@ impl ListBoxSelect {
 			ListBoxSelect::CityFormQueueChoose => {
 				city_form_production::city_form_queue_choose(cx, id)
 			}
-			ListBoxSelect::DebugTraceId => civ3_engine::debug_trace::debug_trace_id(),
+			// The original's debug trace, which does nothing.
+			ListBoxSelect::DebugTraceId => {}
 		}
 	}
 }
@@ -378,10 +379,10 @@ pub enum ListBoxChosen {
 civ3_base::pointer_layout!(ListBoxChosen);
 
 impl ListBoxChosen {
-	pub fn call(self, cx: &mut UiCx<'_>, id: i32) {
+	pub fn call(self, cx: &mut UiCx<'_>, _id: i32) {
 		match self {
 			ListBoxChosen::PopupAnswerChosen => {
-				crate::popup::popup_setters::popup_answer_chosen(cx, id)
+				crate::popup::popup_setters::popup_answer_chosen(cx)
 			}
 		}
 	}

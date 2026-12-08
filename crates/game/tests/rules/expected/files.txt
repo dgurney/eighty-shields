@@ -36,7 +36,6 @@ files save_present_with_guid 0x00592b10 minor_7 | present=true
 files mapped_file_open 0x0062aee0 existing | size=291 first_byte=77
 files mapped_file_close 0x0062b0c0 reopened | same_handle=true closed_handle=0xffffffff
 files mapped_file_create 0x0062afa0 over_longer | size=32 hash=0x870e3f0b
-files min_install 0x0054c8c0 full_install | minimal=false
 files prefs_read_int 0x00585b00 quoted_white_space | value=42 missing=-3
 files prefs_read_string 0x00585a30 format_2 | padded_default=Default text padded_size=12 from_file=from file long_size=255
 files prefs_read_string 0x00585a30 format_1 | value=default

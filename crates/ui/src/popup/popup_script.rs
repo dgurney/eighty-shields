@@ -173,7 +173,7 @@ impl Popup {
 			let argument = cstr::view(&line.data()[cursor..]).to_vec();
 			let number = |at: &[u8]| read_decimal(at);
 			// A leading 2 selects the hidden transition's record.
-			let sound = |cx: &mut UiCx<'_>, argument: &[u8]| -> (bool, Vec<u8>) {
+			let sound = |_cx: &mut UiCx<'_>, argument: &[u8]| -> (bool, Vec<u8>) {
 				if argument.first() != Some(&b'2') {
 					return (false, argument.to_vec());
 				}
@@ -181,7 +181,6 @@ impl Popup {
 				let mut at = argument[1..].to_vec();
 				at.push(0);
 				string_trim(&mut at);
-				let _ = cx;
 				(true, cstr::view(&at).to_vec())
 			};
 			fn record<'a>(

@@ -776,14 +776,9 @@ impl VictoryScreen {
 					let g = ftol(f64::from(faded) * f64::from(GREEN)) as u32 & 0xff;
 					let b = ftol(f64::from(faded) * f64::from(BLUE)) as u32 & 0xff;
 					// An RGB colour (bit 31) of the display's format.
-					let colour = if civ3_jgl::graphsy::is_rgb565() == 1 {
-						((r >> 3 | 0xfff0_0000) << 6 | g >> 2) << 5 | b >> 3
-					} else {
-						((r >> 3 | 0xffe0_0000) << 5 | g >> 3) << 5 | b >> 3
-					};
+					let colour = ((r >> 3 | 0xffe0_0000) << 5 | g >> 3) << 5 | b >> 3;
 					at.get(cx).set_style0(colour, NO_SHADOW, 2, 2);
 					draw_remark(cx, id);
-					civ3_jgl::graphsy::is_rgb565();
 					at.get(cx).set_style0(DEFAULT_COLOUR, NO_SHADOW, 2, 2);
 				}
 			}

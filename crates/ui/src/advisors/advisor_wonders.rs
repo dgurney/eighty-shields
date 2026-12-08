@@ -481,8 +481,7 @@ impl WondersScreen {
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: Escape and Enter
 	/// close it; a function key but F7 closes it too and is kept (0x1f4c)
 	/// for what opened the screen.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, key: i32) -> u32 {
-		let _ = a0;
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == 0x1b || key == 0xd {
 			close_screen(cx, id);
 		}
@@ -511,8 +510,7 @@ impl WondersScreen {
 	}
 
 	/// Its scroll bar moved: its first row.
-	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: u32, position: i32) {
-		let _ = bar;
+	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, position: i32) {
 		screen_mut(cx, id).top = position;
 		dispatch::refresh(cx, id);
 	}

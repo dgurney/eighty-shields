@@ -4883,7 +4883,7 @@ pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
 		ClassId::VictoryScreen => VictoryScreen::key_down(cx, id, a0, a1),
 		ClassId::VictoryStatus => VictoryStatus::key_down(cx, id, a0, a1),
 		ClassId::WonderSplash => WonderSplash::key_down(cx, id, a1),
-		ClassId::WondersScreen => WondersScreen::key_down(cx, id, a0, a1),
+		ClassId::WondersScreen => WondersScreen::key_down(cx, id, a1),
 		ClassId::WorldSetup => WorldSetup::key_down(cx, id, a0, a1),
 	}
 }

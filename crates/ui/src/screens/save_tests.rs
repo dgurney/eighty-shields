@@ -197,7 +197,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		PalaceView::command(cx, id, k);
 		out.push(format!("{save} style {k}={}", digest(cx, surface)));
 	}
-	PalaceView::on_key(cx, id, 0, 0x1b);
+	PalaceView::on_key(cx, id, 0x1b);
 	let v = cx.ui.windows.part::<PalaceView>(id);
 	let mut line = format!("{save} closed loaded={} counts", v.loaded);
 	for c in v.part_counts {
@@ -296,8 +296,8 @@ fn rank(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let off = cx.ui.windows.part::<RankView>(id).hovered;
 	RankView::click(cx, id, 0x3c0, 0x2d0);
 	let done = cx.ui.windows.part::<RankView>(id).phase_done;
-	let ret = RankView::on_key(cx, id, 0, 0xd);
-	let esc = RankView::on_key(cx, id, 0, 0x1b);
+	let ret = RankView::on_key(cx, id, 0xd);
+	let esc = RankView::on_key(cx, id, 0x1b);
 	let closed = cx.ui.windows.part::<RankView>(id).closed;
 	out.push(format!(
 		"{save} input {over} {off} {done} {ret} {esc} closed={closed}"
@@ -310,7 +310,7 @@ fn rank(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 fn replay(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let id = cx.ui.replay_screen.id;
 	MapView::lay_out(cx, id, 0x1aa, 0xca, 0);
-	Replay::first_turn_caught_up(cx.gs, 0);
+	Replay::first_turn_caught_up(cx.gs);
 	let surfaces = |cx: &UiCx<'_>| {
 		let v = MapView::of(cx.ui, id);
 		(

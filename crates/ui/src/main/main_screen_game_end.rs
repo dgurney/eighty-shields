@@ -2,7 +2,7 @@
 //! victory movies.
 
 use civ3_base::FixedString;
-use civ3_engine::audio::{Sound, SoundWaveManager};
+use civ3_engine::audio::Sound;
 use civ3_engine::regions::WindowId;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::scenario::Scenario;
@@ -61,7 +61,6 @@ impl MainScreen {
 			.expect("the graphics object, which a game's screen has");
 		let mut player = MoviePlayer::new();
 		player.window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
-		civ3_game::install::min_install();
 		let movie = if race != 0 {
 			source_literals::STR_RACE_MOVIE
 		} else {
@@ -80,8 +79,8 @@ impl MainScreen {
 		fade(cx, 0, 0xffff_ffff);
 		pump_messages_idle(cx);
 		let mut play = |cx: &mut UiCx<'_>, x: i32, y: i32| {
-			let sound = SoundWaveManager::direct_sound();
-			player.play(cx, path.view(), x, y, sound);
+			let _sound = 0;
+			player.play(cx, path.view(), x, y);
 		};
 		if cx.es.jgl_state.graphsy_objects[graphics].switch_mode(0x280, 0x1e0) == 0 {
 			play(cx, 0, 0x3c);

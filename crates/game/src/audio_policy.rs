@@ -17,7 +17,6 @@ use civ3_engine::state::EngineState;
 
 use crate::audio::AudioEvent;
 use crate::game_statics::{Destroyer, at_exit};
-use crate::install;
 use crate::prefs;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
@@ -276,7 +275,6 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 	cx.gs.map_music_custom_tracks = 0;
 	cx.gs.map_music_custom_previous = 0;
 	cx.gs.map_music_poll_count = 0;
-	install::min_install();
 	if let Some(old) = cx.gs.map_music {
 		SoundDevice::mixer_remove(cx.es, WAVE, Some(old));
 		cx.gs.map_music_previous = Some(old);

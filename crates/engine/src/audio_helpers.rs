@@ -8,32 +8,6 @@ use crate::audio::{
 };
 use crate::state::EngineState;
 
-pub fn engine_noop_argument() -> u32 {
-	0
-}
-
-pub fn engine_zero_argument() -> u32 {
-	0
-}
-
-pub fn engine_zero() -> u32 {
-	0
-}
-
-pub fn engine_method_zero() -> u32 {
-	0
-}
-
-/// The original's debug trace, which does nothing: 0.
-pub fn debug_trace() -> u32 {
-	0
-}
-
-/// The BIQ records' destructor callback, which does nothing: 0.
-pub fn biq_record_destruct() -> u32 {
-	0
-}
-
 impl SoundProxy {
 	/// Its inner sound faded from `start_volume` to `target_volume` over
 	/// `duration` milliseconds; 0 without one.

@@ -5,10 +5,10 @@
 //! 0 is the engine's (`civ3_engine::window_classes`).
 
 use civ3_base::diagnostics::vtable_dropped_trap;
-use civ3_engine::game::folded_methods::{method_noop_2, method_one_2};
+
 use civ3_engine::regions::WindowId;
 
-use crate::advisors::advisor_base::{screen_no_advisor, slot_answers_no};
+use crate::advisors::advisor_base::screen_no_advisor;
 use crate::engine::form::Form;
 use crate::engine::window::{DebugWindow, ProgressWindow};
 use crate::screen_statics::UnusedForm;
@@ -18,12 +18,12 @@ impl Form {
 	/// `uint32_t follow_number_link(uint32_t, int32_t)`, slot 0x160: 1, the
 	/// click going on.
 	pub fn follow_number_link(_a0: u32, _a1: i32) -> u32 {
-		method_one_2()
+		1
 	}
 	/// `uint32_t follow_name_link(uint32_t, const char*)`, slot 0x164: 1,
 	/// the click going on.
 	pub fn follow_name_link(_a0: u32) -> u32 {
-		method_one_2()
+		1
 	}
 	/// `bool has_drawing_surface()`.
 	pub fn has_drawing_surface() -> bool {
@@ -45,9 +45,7 @@ impl Form {
 		0
 	}
 	/// `void draw_caption(const char*, Surface*)`: nothing.
-	pub fn draw_caption() {
-		method_noop_2();
-	}
+	pub fn draw_caption() {}
 }
 
 impl DebugWindow {
@@ -83,9 +81,7 @@ impl UnusedForm {
 		vtable_dropped_trap("unused_form_vtable", 0x118, "Advisor::poll_words")
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
-	pub fn menu_to_screen() {
-		civ3_engine::audio_helpers::biq_record_destruct();
-	}
+	pub fn menu_to_screen() {}
 	/// `void advisor_screen_made()`, slot 0x184.
 	pub fn advisor_screen_made() {
 		vtable_dropped_trap("unused_form_vtable", 0x184, "Advisor::advisor_screen_made")
@@ -104,6 +100,6 @@ impl UnusedForm {
 	}
 	/// `uint32_t frame_extent()`, slot 0x174.
 	pub fn frame_extent() -> u32 {
-		u32::from(slot_answers_no())
+		0
 	}
 }

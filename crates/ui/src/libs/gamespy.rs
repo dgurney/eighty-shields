@@ -51,11 +51,6 @@ pub fn peer_initialize(cx: &mut UiCx<'_>) -> u32 {
 	PEER_HANDLE
 }
 
-/// (peerSetTitle) 1: the title taken.
-pub fn peer_set_title() -> u32 {
-	1
-}
-
 /// (peerConnect) The connect kept for the next think, which fails it; 0.
 pub fn peer_connect(
 	cx: &mut UiCx<'_>,
@@ -81,11 +76,6 @@ pub fn peer_think(cx: &mut UiCx<'_>, peer: u32) -> u32 {
 		cx.ui.net.gamespy_pending = PendingConnect::default();
 		callback.call(cx, 0);
 	}
-	0
-}
-
-/// (peerIsConnected) Never.
-pub fn peer_is_connected() -> u32 {
 	0
 }
 

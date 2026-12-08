@@ -189,8 +189,7 @@ impl ScenarioScreen {
 	/// sprites and the middle's surface) from Art\Scenario Mgmt\SCENARIO POP
 	/// UP.PCX, and the icons of a BIC, a BIX and another file from
 	/// Art\file.pcx, into the screen's globals.
-	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
-		let _ = id;
+	pub fn load_art(cx: &mut UiCx<'_>) {
 		let mut surface = Surface::new(cx);
 		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
 			let path = resolve(cx, name);
@@ -258,7 +257,7 @@ impl ScenarioScreen {
 	/// The screen run (0x0059ec50): made, filled, shown, played and ended.
 	pub fn run_screen(cx: &mut UiCx<'_>, id: WindowId) {
 		ScenarioScreen::load_labels(cx, id);
-		ScenarioScreen::load_art(cx, id);
+		ScenarioScreen::load_art(cx);
 		ScenarioScreen::fill_list(cx, id);
 		let background = &cx.es.sprites[cx.ui.scenario_background];
 		let (w, h) = (background.width, background.height);
@@ -583,12 +582,10 @@ pub fn scenario_row_draw(
 	cx: &mut UiCx<'_>,
 	form: WindowId,
 	id: i32,
-	row: i32,
 	left: i32,
 	top: i32,
 	height: i32,
 ) {
-	let _ = row;
 	if cx.es.jgl.is_some() {
 		civ3_jgl::graphsy::Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 	}

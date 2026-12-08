@@ -351,13 +351,10 @@ impl Palette {
 		0
 	}
 
-	/// Slot 0x20: an entry's red, green and blue, in jgl's static triple
-	/// (`JglState::entry_rgb`), which the caller reads through the address
-	/// it returns.
-	pub fn entry_colour(jgl: &mut JglState, palette: PaletteRef, index: u32) -> [u8; 3] {
-		let e = entry(&live(jgl, palette).entries, index);
-		jgl.entry_rgb = [e.red, e.green, e.blue];
-		jgl.entry_rgb
+	/// Slot 0x20: an entry's red, green and blue.
+	pub fn entry_colour(jgl: &JglState, palette: PaletteRef, index: u32) -> [u8; 3] {
+		let e = entry(&jgl.palettes[palette].entries, index);
+		[e.red, e.green, e.blue]
 	}
 
 	/// Slot 0x08: no serial number, so that the next tables are built

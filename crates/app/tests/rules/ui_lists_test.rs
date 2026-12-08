@@ -185,7 +185,7 @@ impl ScenarioList {
 		let screen = cx.ui.windows.make::<ScenarioScreen>(cx.es).id;
 		ScenarioScreen::construct(cx, screen, 1);
 		ScenarioScreen::load_labels(cx, screen);
-		ScenarioScreen::load_art(cx, screen);
+		ScenarioScreen::load_art(cx);
 		ScenarioScreen::fill_list(cx, screen);
 		let (w, h) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		Form::create(cx, screen, 0, 0, w, h, None, 0, None, None, None);

@@ -187,8 +187,7 @@ impl<T> PtrListIterator<T> {
 	/// Postfix increment writes the old node after moving the iterator. The
 	/// callers at 0x00405ef8, 0x00405f45, 0x00406186 and 0x004063f3 read
 	/// the returned iterator and overwrite EDX before reading it.
-	pub fn next(&mut self, nodes: &Arena<ListNode<T>>, unused: i32) -> PtrListIterator<T> {
-		let _ = unused;
+	pub fn next(&mut self, nodes: &Arena<ListNode<T>>) -> PtrListIterator<T> {
 		let node = self.node;
 		self.node = nodes[node.expect("an iterator past its list")].next;
 		PtrListIterator { node }
@@ -607,8 +606,7 @@ impl Replay {
 
 	/// The turns caught up, then the cursor at the first turn's node: that
 	/// turn (0x0058b8e0). Its argument is not read.
-	pub fn first_turn_caught_up(gs: &mut GameState, unused: i32) -> Option<ReplayTurnRef> {
-		let _ = unused;
+	pub fn first_turn_caught_up(gs: &mut GameState) -> Option<ReplayTurnRef> {
 		Replay::catch_up(gs);
 		let head = gs.replay.turns.expect("the replay's list without its head");
 		let node = gs.replay_turn_nodes[head].next;

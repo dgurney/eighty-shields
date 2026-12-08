@@ -191,7 +191,7 @@ pub fn popup_choices_press_9c(cx: &mut UiCx<'_>, entry: WindowId, x: i32, y: i32
 pub fn popup_choices_refresh(cx: &mut UiCx<'_>, entry: WindowId, state: u32) -> u32 {
 	match kind(cx, entry) {
 		Choices::CHECK_KIND => check_box_refresh(cx, entry),
-		Choices::LIST_KIND => civ3_engine::audio_helpers::engine_noop_argument(),
+		Choices::LIST_KIND => 0,
 		Choices::TEXT_KIND => {
 			text_field_set_focus(cx, entry, state);
 			0

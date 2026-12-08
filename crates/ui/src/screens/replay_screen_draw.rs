@@ -146,7 +146,7 @@ fn find_turn(cx: &mut UiCx<'_>, id: WindowId) {
 	if screen(cx, id).turn.is_some() {
 		return;
 	}
-	let turn = Replay::first_turn_caught_up(cx.gs, 0);
+	let turn = Replay::first_turn_caught_up(cx.gs);
 	screen_mut(cx, id).turn = turn;
 	clear_rows(cx, id);
 }

@@ -70,7 +70,6 @@ fn init_engine_and_scenario(cx: &mut UiCx<'_>) {
 	cx.es.rand.srand(1);
 	cx.ui.add_list_defaults_flags(4);
 	flavors::read_prefs(&mut cx.rules());
-	civ3_engine::debug_trace::debug_trace();
 	let title = b"Sid Meier's Civilization III: Complete";
 	assert_eq!(
 		engine_start(cx, Some(b"jgl.dll"), title, 0x9a87, 0x8b),

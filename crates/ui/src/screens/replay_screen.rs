@@ -92,7 +92,7 @@ pub(crate) fn clear_rows(cx: &mut UiCx<'_>, id: WindowId) {
 /// the clear's call (alike here), and the list's selection, top row and
 /// lines none.
 fn restart(cx: &mut UiCx<'_>, id: WindowId) {
-	let turn = Replay::first_turn_caught_up(cx.gs, 0);
+	let turn = Replay::first_turn_caught_up(cx.gs);
 	screen_mut(cx, id).turn = turn;
 	clear_rows(cx, id);
 }
@@ -296,7 +296,7 @@ impl B {
 		let s = screen_mut(cx, id);
 		s.playing = 0;
 		s.stepped_at = 0;
-		let turn = Replay::first_turn_caught_up(cx.gs, 0);
+		let turn = Replay::first_turn_caught_up(cx.gs);
 		screen_mut(cx, id).turn = turn;
 		let status = cx.ui.victory_status.id;
 		VictoryStatus::set_up(cx, status, true);
@@ -567,8 +567,7 @@ impl B {
 	}
 
 	/// A key (slot 0x8c): Escape and Return close it, at the next tick. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> u32 {
-		let _ = character;
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == KEY_ESCAPE || key == KEY_RETURN {
 			screen_mut(cx, id).closing = 1;
 		}

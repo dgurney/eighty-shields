@@ -384,21 +384,18 @@ impl Sprite {
 			s.palette = palette;
 		}
 		let (sprite_width, sprite_height) = (s.width, s.height);
-		// The entries of the palette that slot 0x20 reads them from, one at a
-		// time through jgl's triple (`JglState::entry_rgb`), which keeps the
-		// last.
+		// The entries of the palette that slot 0x20 reads them from.
 		let entries = s.palette.map(|palette| {
 			jgl.palettes
 				.get(palette)
 				.expect("a masked sprite's palette is live")
 				.entries
 		});
-		let mut entry_rgb = None;
 		let (pixels_of, mask_of) = (heap(jgl, sprite), heap(jgl, mask));
 		let pixel = |red: u32, green: u32, blue: u32| {
 			((red >> 3) << 10 | (green >> 3) << 5 | blue >> 3) as u16
 		};
-		let mut draw = |mut onto: Option<&mut [u8]>| {
+		let draw = |mut onto: Option<&mut [u8]>| {
 			let mut at = 0u32;
 			let mut index = 0usize;
 			for _ in 0..sprite_height.max(0) {
@@ -409,7 +406,6 @@ impl Sprite {
 					let i = pixels_of[index];
 					if i != 0xff {
 						let e = entries.expect("a masked sprite has a palette")[usize::from(i)];
-						entry_rgb = Some([e.red, e.green, e.blue]);
 						let (red, green, blue) =
 							(u32::from(e.red), u32::from(e.green), u32::from(e.blue));
 						let m = u32::from(mask_of.get(index).copied().unwrap_or(PAST_SPRITE));
@@ -459,9 +455,6 @@ impl Sprite {
 		} else {
 			draw(None)
 		};
-		if let Some(rgb) = entry_rgb {
-			jgl.entry_rgb = rgb;
-		}
 		sprite::live(jgl, sprite).palette = own;
 		result
 	}

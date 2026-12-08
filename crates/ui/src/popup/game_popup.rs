@@ -124,8 +124,7 @@ impl GamePopup {
 	/// entered_text[n]. A number that does not parse does nothing, where
 	/// the original reads an unset local; a number past the entered texts
 	/// names none.
-	pub fn center_on_city(cx: &mut UiCx<'_>, id: WindowId, number: &[u8]) {
-		let _ = id;
+	pub fn center_on_city(cx: &mut UiCx<'_>, number: &[u8]) {
 		let mut n = 0;
 		if !decimal(&mut Text::new(number), &mut n).converted {
 			return;

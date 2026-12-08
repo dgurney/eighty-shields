@@ -83,7 +83,7 @@ fn test_ranking_scroll(h: &mut Harness) {
 	);
 	// The original mouse drag moves the thumb before notifying the screen.
 	ScrollBar::set_position(&mut h.ui_cx(), bar, 1);
-	VictoryStatus::scroll_dragged(&mut h.ui_cx(), screen, 0, 1);
+	VictoryStatus::scroll_dragged(&mut h.ui_cx(), screen, 1);
 	h.check("drag_sets_first_visible_row", record(h));
 	wheel(h, -120);
 	h.check_in(

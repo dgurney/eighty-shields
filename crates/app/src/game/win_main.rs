@@ -172,7 +172,6 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 	pref(&mut cx.rules(), STR_NO_FORCE_FEEDBACK, 0);
 	cx.gs.game.ai_patrol = u8::from(pref(&mut cx.rules(), STR_NO_AI_PATROL, 1) == 0);
 	flavors::read_prefs(&mut cx.rules());
-	civ3_engine::debug_trace::debug_trace();
 	let voice_quality = pref(&mut cx.rules(), STR_VOICE_QUALITY, 0);
 	prefs::write_int(&mut cx.rules(), STR_VOICE_QUALITY, voice_quality as u32, 0);
 	let (w, h) = if keep_res == 0 {

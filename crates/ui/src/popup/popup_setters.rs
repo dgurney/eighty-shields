@@ -142,8 +142,7 @@ impl Popup {
 	/// Whether no popup is being shown (the depth's reset word is 0).
 	/// GamePopup::poll restores the popup as the receiver before each tail
 	/// jump to this method (0x0049f4a5, 0x0049f4c5, 0x0049f4e5, 0x0049f4f2).
-	pub fn none_shown(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		let _ = id;
+	pub fn none_shown(cx: &mut UiCx<'_>) -> u32 {
 		u32::from(cx.ui.popup_depth_reset == 0)
 	}
 
@@ -153,8 +152,7 @@ impl Popup {
 		let _ = (unused_arg_0, unused_arg_1);
 		u32::from(popup(cx, id).flags & MOVABLE_FLAG == 0)
 	}
-	pub fn movable1(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32) -> u32 {
-		let _ = unused_arg_0;
+	pub fn movable1(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		u32::from(popup(cx, id).flags & MOVABLE_FLAG == 0)
 	}
 
@@ -244,8 +242,7 @@ impl Popup {
 
 	/// Its vtable's query of the answer: 0 for a popup that closes on one,
 	/// else 1 with the result the selected choice (where it has choices).
-	pub fn take_answer(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32) -> u32 {
-		let _ = unused_arg_0;
+	pub fn take_answer(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		if popup(cx, id).flags & CLOSES_FLAG != 0 {
 			return 0;
 		}
@@ -533,16 +530,13 @@ fn finish(cx: &mut UiCx<'_>, id: WindowId, redraw: bool) {
 
 /// The same as each kind of choices' callback, which passes its value; the
 /// popup's answer reads it from the choices.
-pub fn popup_answer_checked(cx: &mut UiCx<'_>, mask: u32) -> u32 {
-	let _ = mask;
+pub fn popup_answer_checked(cx: &mut UiCx<'_>) -> u32 {
 	popup_answer_running(cx)
 }
-pub fn popup_answer_chosen(cx: &mut UiCx<'_>, row: i32) {
-	let _ = row;
+pub fn popup_answer_chosen(cx: &mut UiCx<'_>) {
 	popup_answer_running(cx);
 }
-pub fn popup_answer_choice(cx: &mut UiCx<'_>, choice: i32) -> u32 {
-	let _ = choice;
+pub fn popup_answer_choice(cx: &mut UiCx<'_>) -> u32 {
 	popup_answer_running(cx)
 }
 

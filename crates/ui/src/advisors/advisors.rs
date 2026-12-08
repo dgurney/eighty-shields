@@ -329,8 +329,8 @@ impl AdvisorWords {
 				let (from, to) = if way == 1 { (other, me) } else { (me, other) };
 				let goods = |cx: &UiCx<'_>| cx.gs.scenario.resource_count;
 				let amount = |cx: &mut UiCx<'_>, g: i32| {
-					let trade = cx.ui.trade_advisor.id;
-					TradeAdvisor::net_resource_amount(cx, trade, g, from, to) as i32
+					let _trade = cx.ui.trade_advisor.id;
+					TradeAdvisor::net_resource_amount(cx, g, from, to) as i32
 				};
 				let count = (0..goods(cx)).filter(|&g| amount(cx, g) > 1).count() as i32;
 				if count == 0 {

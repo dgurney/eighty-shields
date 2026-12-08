@@ -210,11 +210,8 @@ impl GamespyConnecting {
 			connecting(cx, id).seconds = seconds_since(started);
 			dispatch::refresh(cx, id);
 		}
-		let peer = cx.ui.gamespy_peer;
-		if peer != 0 && gamespy::peer_is_connected() != 0 {
-			connecting(cx, id).connected = 1;
-			end(cx, id);
-		} else if connecting(cx, id).seconds >= GamespyConnecting::TIMEOUT {
+		// The dropped SDK's peer never connects, so the wait only times out.
+		if connecting(cx, id).seconds >= GamespyConnecting::TIMEOUT {
 			connecting(cx, id).connected = 0;
 			if Window::shown(cx, id) != 0 {
 				end(cx, id);
@@ -248,9 +245,7 @@ pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, success: i32) {
 		civ3_core::process::debug_output(STR_GAMESPY_CONNECT_FAILED);
 	}
 	let connecting_peer = cx.ui.gamespy_peer;
-	if connecting_peer != 0 {
-		gamespy::peer_is_connected();
-	}
+	if connecting_peer != 0 {}
 	let c = connecting(cx, id);
 	c.answered = 1;
 	c.connected = u8::from(c.success == 1);

@@ -878,7 +878,7 @@ impl Unit {
 			uy,
 			|gs| scenario::unit_type(gs, gs.units[u].r#type).operational_range,
 			|cx, bx, by| {
-				let value = Unit::ai_bombard_value(cx, u, bx, by, 1);
+				let value = Unit::ai_bombard_value(cx, u, bx, by);
 				let danger = Unit::ai_air_danger_at(cx.gs, u, bx, by);
 				checked_div(value, danger + 1, "Unit::ai_air_defence")
 			},
@@ -927,7 +927,7 @@ impl Unit {
 				if !map.in_bounds(x, y) {
 					continue;
 				}
-				let value = Unit::ai_bombard_value(cx, u, x, y, 1);
+				let value = Unit::ai_bombard_value(cx, u, x, y);
 				let danger = Unit::ai_air_danger_at(cx.gs, u, x, y);
 				let v = checked_div(value, danger + 1, "Unit::ai_air_bombard");
 				if v > best {

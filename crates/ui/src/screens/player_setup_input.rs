@@ -260,8 +260,7 @@ impl PlayerSetup {
 	}
 
 	/// Return and Escape (slot 0x8c): the screen accepted or cancelled; 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> u32 {
-		let _ = character;
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == KEY_RETURN {
 			finish(cx, id, 0, SOUND_ACCEPT);
 		} else if key == KEY_ESCAPE {

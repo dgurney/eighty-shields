@@ -13,9 +13,6 @@ use crate::map_view::{MapView, MapViewHolder};
 use crate::replay_screen::ReplayScreen;
 use crate::state::UiCx;
 
-/// The colour used for a razed city whose owner is absent. The original
-/// asks jgl's IsRGB565 and ignores its answer.
-const NO_COLOUR: u32 = 0x8000_0000;
 /// The tiles' slots the vector grows by, and a free slot's x and y.
 const GROW_BY: usize = 10;
 const FREE_SLOT: i32 = -1;
@@ -120,13 +117,7 @@ pub fn replay_draw_turn(cx: &mut UiCx<'_>, view: MapViewHolder) {
 				keep(cx, x, y);
 			}
 			Replay::CITY_RAZED | Replay::CITY_RAZED_OWN => {
-				if kind == Replay::CITY_RAZED {
-					civ3_jgl::graphsy::is_rgb565();
-					MapView::mark_razed_city(cx, view, x, y, NO_COLOUR);
-				} else {
-					let colour = colour_of(cx, player);
-					MapView::mark_razed_city(cx, view, x, y, colour);
-				}
+				MapView::mark_razed_city(cx, view, x, y);
 				if let Some(tile) = find(cx, x, y) {
 					let t = &mut cx.gs.replay_city_tiles[tile];
 					t.y = FREE_SLOT;
@@ -173,8 +164,7 @@ pub fn replay_undraw_turn(cx: &mut UiCx<'_>, view: MapViewHolder, quiet: u8) {
 		let (kind, _, other, x, y) = entry_of(cx, entry);
 		match kind {
 			Replay::CITY_FOUNDED_0 | Replay::CITY_FOUNDED => {
-				civ3_jgl::graphsy::is_rgb565();
-				MapView::mark_razed_city(cx, view, x, y, NO_COLOUR);
+				MapView::mark_razed_city(cx, view, x, y);
 			}
 			Replay::CITY_RAZED | Replay::CITY_RAZED_OWN | Replay::CITY_TAKEN => {
 				MapView::mark_city(cx, view, x, y);

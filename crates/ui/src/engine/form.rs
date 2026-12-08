@@ -420,7 +420,7 @@ impl BackgroundHook {
 	pub fn call(self, cx: &mut UiCx<'_>, form: WindowId, text: &[u8], surface: SurfaceAt) {
 		match self {
 			BackgroundHook::GamePopupDrawTitle => {
-				crate::popup::game_popup_slots::game_popup_draw_title(cx, form, text, surface)
+				crate::popup::game_popup_slots::game_popup_draw_title(cx, text, surface)
 			}
 			BackgroundHook::PopupPaintBackground => {
 				crate::controls::control_art::popup_paint_background(cx, form, text, surface)

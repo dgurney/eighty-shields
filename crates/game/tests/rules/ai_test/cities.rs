@@ -352,8 +352,8 @@ pub fn test_worker_terrain(h: &mut Harness) {
 		// The two passes of city_best_worker_tile use this comparison
 		// to choose between irrigation and mining (0x004362d0).
 		h.set_game_rng(SEED);
-		let fast = City::prefers_irrigation(&mut h.cx(), city, x, y, kind, 0);
-		let exact = City::prefers_irrigation(&mut h.cx(), city, x, y, kind, 1);
+		let fast = City::prefers_irrigation(&mut h.cx(), city, x, y, 0);
+		let exact = City::prefers_irrigation(&mut h.cx(), city, x, y, 1);
 		let r = Record::new()
 			.add("terrain", kind)
 			.add("fast", fast)

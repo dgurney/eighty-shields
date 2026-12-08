@@ -752,7 +752,7 @@ impl Unit {
 					let Some((x, y)) = around_n else {
 						continue;
 					};
-					let value = Unit::ai_bombard_value(cx, u, x, y, 1);
+					let value = Unit::ai_bombard_value(cx, u, x, y);
 					if value > best.value {
 						best = Best { value, x, y };
 					}
@@ -962,7 +962,7 @@ impl Unit {
 							let Some((bx, by)) = around_n else {
 								continue;
 							};
-							if Unit::ai_bombard_value(cx, u, bx, by, 0) <= 0 {
+							if Unit::ai_bombard_value(cx, u, bx, by) <= 0 {
 								continue;
 							}
 							consider(cx, &mut best, &mut length, mx, my);

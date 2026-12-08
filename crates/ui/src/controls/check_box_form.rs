@@ -105,11 +105,9 @@ pub fn check_box_chosen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let Some(callback) = CheckBoxState::of(&cx.ui.windows, id).on_choose else {
 		return 0;
 	};
-	let mask = cx.ui.windows.part::<ListBoxBase>(id).selected as u32;
+	let _mask = cx.ui.windows.part::<ListBoxBase>(id).selected as u32;
 	match callback {
-		CheckBoxChoose::PopupAnswerChecked => {
-			crate::popup::popup_setters::popup_answer_checked(cx, mask)
-		}
+		CheckBoxChoose::PopupAnswerChecked => crate::popup::popup_setters::popup_answer_checked(cx),
 	}
 }
 

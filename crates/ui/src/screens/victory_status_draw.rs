@@ -293,15 +293,7 @@ impl VictoryStatus {
 	/// Its domination rows (0x00543350): drawn from the row at `*y`, which
 	/// they move past their rows; `line` is the text font's height, `left`
 	/// the background's place.
-	pub fn draw_domination(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		y: &mut i32,
-		line: i32,
-		left: i32,
-		top: i32,
-	) {
-		let _ = top;
+	pub fn draw_domination(cx: &mut UiCx<'_>, id: WindowId, y: &mut i32, line: i32, left: i32) {
 		let sp = screen_player(cx);
 		let mut people = [0i32; ENTRY_COUNT];
 		let mut land = [0i32; ENTRY_COUNT];
@@ -436,15 +428,7 @@ impl VictoryStatus {
 	}
 
 	/// Its culture rows (0x00543aa0), as the domination's.
-	pub fn draw_culture(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		y: &mut i32,
-		line: i32,
-		left: i32,
-		top: i32,
-	) {
-		let _ = top;
+	pub fn draw_culture(cx: &mut UiCx<'_>, id: WindowId, y: &mut i32, line: i32, left: i32) {
 		let sp = screen_player(cx);
 		let alliances = alliances_win(cx);
 		let mut culture = [0i32; ENTRY_COUNT];
@@ -738,10 +722,10 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 
 	let flags = cx.gs.game.flags;
 	if flags & ALLOWS_DOMINATION != 0 {
-		VictoryStatus::draw_domination(cx, id, &mut y, line, left, top);
+		VictoryStatus::draw_domination(cx, id, &mut y, line, left);
 	}
 	if flags & ALLOWS_CULTURE != 0 {
-		VictoryStatus::draw_culture(cx, id, &mut y, line, left, top);
+		VictoryStatus::draw_culture(cx, id, &mut y, line, left);
 	}
 	at_y = y;
 	// Each player's value of a victory into `values`, by `of` for those in

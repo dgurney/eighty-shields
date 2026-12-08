@@ -147,8 +147,8 @@ impl TileInfo {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		TileInfo::on_key(cx, id, a0, a1 as u32)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		TileInfo::on_key(cx, id, a1 as u32)
 	}
 	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
 	pub fn right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {

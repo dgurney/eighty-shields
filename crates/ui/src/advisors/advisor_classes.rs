@@ -299,13 +299,13 @@ impl WondersScreen {
 		0
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
-		WondersScreen::scrolled(cx, id, bar as u32, position);
+	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, _bar: i32, position: i32) -> u32 {
+		WondersScreen::scrolled(cx, id, position);
 		0
 	}
 	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
-		WondersScreen::scrolled(cx, id, bar as u32, position);
+	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, _bar: i32, position: i32) -> u32 {
+		WondersScreen::scrolled(cx, id, position);
 		0
 	}
 }

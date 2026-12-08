@@ -1258,8 +1258,8 @@ impl Popup {
 		civ3_base::diagnostics::vtable_short_call_trap("Popup::load_script", 2, 7)
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		crate::popup::Popup::none_shown(cx, id)
+	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+		crate::popup::Popup::none_shown(cx)
 	}
 	/// `int32_t hit_frame(int32_t, int32_t)`.
 	pub fn hit_frame(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 {
@@ -1278,12 +1278,12 @@ impl Popup {
 		crate::popup::Popup::answer(cx, id, a0)
 	}
 	/// `uint32_t release_key(uint32_t)`.
-	pub fn release_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		crate::popup::Popup::movable1(cx, id, a0)
+	pub fn release_key(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) -> u32 {
+		crate::popup::Popup::movable1(cx, id)
 	}
 	/// `uint32_t press_key(uint32_t)`, slot 0x90.
-	pub fn press_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		crate::popup::Popup::take_answer(cx, id, a0)
+	pub fn press_key(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) -> u32 {
+		crate::popup::Popup::take_answer(cx, id)
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up() -> u32 {
@@ -1379,12 +1379,12 @@ impl GamePopup {
 		crate::popup::GamePopup::r#move(cx, id, a0 as i32, a1 as i32);
 	}
 	/// `uint32_t follow_number_link(uint32_t, int32_t)`, slot 0x160.
-	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		crate::popup::GamePopup::show_civilopedia_entry(cx, id, a0 as i32, a1)
+	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		crate::popup::GamePopup::show_civilopedia_entry(cx, id, a1)
 	}
 	/// `uint32_t follow_name_link(uint32_t, const char*)`, slot 0x164.
-	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: &[u8]) -> u32 {
-		crate::popup::GamePopup::open_civilopedia(cx, id, a0 as i32, a1)
+	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: &[u8]) -> u32 {
+		crate::popup::GamePopup::open_civilopedia(cx, id, a1)
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
