@@ -96,7 +96,7 @@ fn noun(gs: &GameState, es: &mut EngineState, q: i32) -> Vec<u8> {
 	if p.custom_noun.data()[0] != 0 {
 		return custom_text(p, CustomText::Noun);
 	}
-	scenario::civilization(gs, p.race).get_noun(es).to_vec()
+	scenario::civilization(gs, p.race).noun(es).to_vec()
 }
 
 // The research goals (the player's Ring): the index of an item, C's

@@ -469,11 +469,11 @@ impl AudioPreferences {
 		let file = Scenario::resolve(&mut cx.rules(), STR_PREFERENCES_BACKGROUND, true).to_vec();
 		surface.read_pcx(cx, &file, None, 0, 0x100, 1);
 		let height = match surface.jgl_surface {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height(),
+			Some(jgl) => cx.es.jgl_state.surfaces[jgl].height(),
 			None => 0,
 		};
 		let width = match surface.jgl_surface {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_width(),
+			Some(jgl) => cx.es.jgl_state.surfaces[jgl].width(),
 			None => 0,
 		};
 		let background = prefs(cx, id).background.0;

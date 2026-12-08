@@ -294,7 +294,7 @@ impl Unit {
 			&& cx.gs.tiles[t].has_building() != 0
 		{
 			if cx.gs.tiles[t].has_airfield(0) != 0 {
-				let id = cx.gs.tiles[t].get_building();
+				let id = cx.gs.tiles[t].building();
 				if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 					MapBuilding::remove_airbase(cx, b, true);
 				}
@@ -338,7 +338,7 @@ impl Unit {
 		// near that takes them.
 		if was_forest
 			&& cx.gs.tiles[t].terrain_type() != FOREST
-			&& cx.gs.tiles[t].get_features() & HARVESTED_BIT == 0
+			&& cx.gs.tiles[t].features() & HARVESTED_BIT == 0
 		{
 			let map = &cx.gs.scenario.map;
 			let (width, height, wraps) = (map.width, map.height, map.wrap_flags);
@@ -490,7 +490,7 @@ fn can_do_job(
 	}
 	let p_id = crate::state::player(cx.gs, player as u32).id;
 	let tile = |gs| at(gs, x, y);
-	let territory = |gs| at(gs, x, y).get_territory();
+	let territory = |gs| at(gs, x, y).territory();
 	let terrain = |gs| terrain_at(gs, x, y);
 	let gs = &*cx.gs;
 	match job {
@@ -574,7 +574,7 @@ fn can_do_job(
 			return false;
 		}
 	}
-	let overlays = |gs| at(gs, x, y).get_overlays(0);
+	let overlays = |gs| at(gs, x, y).overlays(0);
 	if overlays(gs) & map_job(gs, job).adds != 0 {
 		return false;
 	}
@@ -605,7 +605,7 @@ fn can_do_job(
 		form.show(cx) as u32 != 0
 	};
 	let removes = map_job(cx.gs, job).removes;
-	let replaced = at(cx.gs, x, y).get_overlays(0) & removes;
+	let replaced = at(cx.gs, x, y).overlays(0) & removes;
 	if replaced != 0 {
 		for j in 0..WorkerJob::COUNT {
 			if map_job(cx.gs, j).adds & replaced == 0 {

@@ -366,7 +366,7 @@ impl Tile {
 
 	/// Its landmass, as its slot gives it.
 	pub fn landmass_of(&self) -> i16 {
-		self.get_landmass()
+		self.landmass()
 	}
 }
 

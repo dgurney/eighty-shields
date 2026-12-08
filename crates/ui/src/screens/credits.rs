@@ -149,7 +149,7 @@ fn image_size(cx: &UiCx<'_>, surface: &Surface) -> (i32, i32) {
 	match surface.jgl_surface {
 		Some(jgl) => {
 			let image = &cx.es.jgl_state.surfaces[jgl];
-			(image.get_width() as i32, image.get_height() as i32)
+			(image.width() as i32, image.height() as i32)
 		}
 		None => (0, 0),
 	}

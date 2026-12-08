@@ -29,7 +29,7 @@ fn target_player(gs: &GameState, u: UnitRef, x: i32, y: i32) -> i32 {
 	owner
 }
 fn territory(gs: &GameState, x: i32, y: i32) -> i32 {
-	i32::from(gs.tiles[map::tile_at(gs, x, y)].get_territory())
+	i32::from(gs.tiles[map::tile_at(gs, x, y)].territory())
 }
 /// The neighbour index of (x, y) from the unit, within its type's range:
 /// its operational range for an aircraft, else its bombard range.

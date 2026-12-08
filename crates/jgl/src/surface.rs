@@ -301,8 +301,8 @@ fn place(
 		y = 0;
 	}
 	let s = live(jgl, surface);
-	let self_width = s.get_width() as i32;
-	let self_height = s.get_height() as i32;
+	let self_width = s.width() as i32;
+	let self_height = s.height() as i32;
 	if x > self_width || y > self_height {
 		return None;
 	}
@@ -642,8 +642,8 @@ impl Surface {
 		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
 			return BAD_ARGUMENT;
 		};
-		let to_pitch = live(jgl, onto).get_pitch();
-		let from_pitch = live(jgl, surface).get_pitch();
+		let to_pitch = live(jgl, onto).pitch();
+		let from_pitch = live(jgl, surface).pitch();
 		let onto_dc = live(jgl, onto).dc;
 		let dc = live(jgl, surface).dc;
 		// IntersectRect left a rectangle that is not empty.
@@ -686,8 +686,8 @@ impl Surface {
 		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
 			return BAD_ARGUMENT;
 		};
-		let to_pitch = live(jgl, onto).get_pitch();
-		let from_pitch = live(jgl, surface).get_pitch();
+		let to_pitch = live(jgl, onto).pitch();
+		let from_pitch = live(jgl, surface).pitch();
 		let onto_dc = live(jgl, onto).dc;
 		let dc = live(jgl, surface).dc;
 		let rows = (p.to.bottom - p.to.top) as u32;

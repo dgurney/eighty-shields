@@ -89,7 +89,7 @@ fn summary(cx: &mut Cx<'_>, key: &[u8]) {
 
 /// The territory of a place, as the original inlines tile_at's index.
 fn territory(gs: &GameState, x: i32, y: i32) -> i32 {
-	i32::from(gs.tiles[map::tile_at(gs, x, y)].get_territory())
+	i32::from(gs.tiles[map::tile_at(gs, x, y)].territory())
 }
 
 /// Whether a unit counts in a war's weariness: one with an attack, a

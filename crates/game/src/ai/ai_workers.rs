@@ -278,7 +278,7 @@ impl City {
 		if cx.gs.scenario.map.neighbor_index(cx0, cy0, x, y, AREA) == -1 {
 			return 0;
 		}
-		if cx.gs.tiles[tile(cx.gs)].get_territory() != cx.gs.cities[city].owner {
+		if cx.gs.tiles[tile(cx.gs)].territory() != cx.gs.cities[city].owner {
 			return 0;
 		}
 		let owner = i32::from(cx.gs.cities[city].owner);
@@ -461,7 +461,7 @@ impl City {
 		// A resource past the GOOD records, which an edited save's or
 		// scenario's tile gives, adds nothing, where the original reads
 		// past them.
-		let good = match gs.tiles[t].get_resource() {
+		let good = match gs.tiles[t].resource() {
 			-1 => None,
 			r => gs
 				.scenario
@@ -611,7 +611,7 @@ impl Player {
 						&& u32::from(gs.cities[city].owner) == owner
 					{
 						let (x, y) = city_xy(gs, city);
-						if i32::from(gs.tiles[tile_at(gs, x, y)].get_landmass()) == landmass {
+						if i32::from(gs.tiles[tile_at(gs, x, y)].landmass()) == landmass {
 							n += 1;
 						}
 					}
@@ -673,7 +673,7 @@ impl Worker {
 		gs.units[self.u].x == x && gs.units[self.u].y == y
 	}
 	fn territory(self, gs: &GameState, x: i32, y: i32) -> bool {
-		u32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) == gs.units[self.u].owner as u32
+		u32::from(gs.tiles[tile_at(gs, x, y)].territory()) == gs.units[self.u].owner as u32
 	}
 	fn go_to(self, cx: &mut Cx<'_>, x: i32, y: i32) {
 		self.escortee_none(cx);
@@ -731,7 +731,7 @@ impl Worker {
 			}
 			let y = (i64::from(i) / i64::from(half)) as i32;
 			let x = ((i64::from(i) % i64::from(half)) * 2 + i64::from(y & 1)) as i32;
-			if cx.gs.tiles[tile_at(cx.gs, x, y)].get_landmass() != self.home {
+			if cx.gs.tiles[tile_at(cx.gs, x, y)].landmass() != self.home {
 				continue;
 			}
 			if visit(cx, x, y) {
@@ -786,7 +786,7 @@ impl Unit {
 		let mut length = 0;
 		let owner = cx.gs.units[u].owner;
 		let (ux, uy) = unit_xy(cx.gs, u);
-		let home = cx.gs.tiles[tile_at(cx.gs, ux, uy)].get_landmass();
+		let home = cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass();
 		let w = Worker { u, owner, home };
 
 		// An enemy near: an AI's worker outside its territory, far from its
@@ -862,11 +862,10 @@ impl Unit {
 			if !map.in_bounds(x, y) {
 				continue;
 			}
-			if gs.tiles[tile_at(gs, x, y)].get_landmass() != home {
+			if gs.tiles[tile_at(gs, x, y)].landmass() != home {
 				continue;
 			}
-			if u32::from(gs.tiles[map.tile_at(gs, wx, wy)].get_territory())
-				!= gs.units[u].owner as u32
+			if u32::from(gs.tiles[map.tile_at(gs, wx, wy)].territory()) != gs.units[u].owner as u32
 			{
 				continue;
 			}
@@ -1063,7 +1062,7 @@ impl Unit {
 			};
 			let gs = &mut *cx.gs;
 			let (ox, oy) = city_xy(gs, other);
-			if gs.tiles[tile_at(gs, ox, oy)].get_landmass() != home {
+			if gs.tiles[tile_at(gs, ox, oy)].landmass() != home {
 				continue;
 			}
 			if other == city || u32::from(gs.cities[other].owner) != gs.units[u].owner as u32 {
@@ -1091,7 +1090,7 @@ impl Unit {
 				};
 				let gs = &mut *cx.gs;
 				let (ox, oy) = city_xy(gs, other);
-				if gs.tiles[tile_at(gs, ox, oy)].get_landmass() != home {
+				if gs.tiles[tile_at(gs, ox, oy)].landmass() != home {
 					continue;
 				}
 				if other == city || u32::from(gs.cities[other].owner) == gs.units[u].owner as u32 {
@@ -1173,7 +1172,7 @@ impl Unit {
 				continue;
 			}
 			let (ox, oy) = city_xy(cx.gs, other);
-			if cx.gs.tiles[tile_at(cx.gs, ox, oy)].get_landmass() != home {
+			if cx.gs.tiles[tile_at(cx.gs, ox, oy)].landmass() != home {
 				continue;
 			}
 			if other == city {
@@ -1236,7 +1235,7 @@ impl Unit {
 			bx = -1;
 			by = -1;
 			w.each_tile(cx, &mut |cx, x, y| {
-				if cx.gs.tiles[tile_at(cx.gs, x, y)].get_features() & (1 << 17) != 0 {
+				if cx.gs.tiles[tile_at(cx.gs, x, y)].features() & (1 << 17) != 0 {
 					return false;
 				}
 				let tx = x & 0xffff;
@@ -1403,7 +1402,7 @@ impl Unit {
 			bx = -1;
 			by = -1;
 			w.each_tile(cx, &mut |cx, x, y| {
-				if cx.gs.tiles[tile_at(cx.gs, x, y)].get_features() & (1 << 17) != 0 {
+				if cx.gs.tiles[tile_at(cx.gs, x, y)].features() & (1 << 17) != 0 {
 					return false;
 				}
 				let tx = x & 0xffff;

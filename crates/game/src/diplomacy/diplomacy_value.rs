@@ -581,7 +581,7 @@ impl Player {
 					continue;
 				}
 				let tile = map.tile_at(gs, x, y);
-				if i32::from(gs.tiles[tile].get_landmass()) != lm {
+				if i32::from(gs.tiles[tile].landmass()) != lm {
 					continue;
 				}
 				if combat_occupier_at(gs, x, y, pid, true) != q {
@@ -682,7 +682,7 @@ impl Player {
 		if let Some(capital) = find_city(gs, gs.players[at(p)].capital) {
 			let (x, y) = (gs.cities[capital].x, gs.cities[capital].y);
 			let tile = map::tile_at(gs, i32::from(x), i32::from(y));
-			let landmass = i32::from(gs.tiles[tile].get_landmass());
+			let landmass = i32::from(gs.tiles[tile].landmass());
 			nearest_city(gs, i32::from(x), i32::from(y), e, landmass, -1, -1, None);
 			v += checked_div(0x40, gs.nearest_city_distance, "alliance_value");
 		}
@@ -930,7 +930,7 @@ impl Player {
 			if x < 0 || x >= map.width || y < 0 || y >= map.height {
 				continue;
 			}
-			let resource = gs.tiles[map.tile_at(gs, x, y)].get_resource();
+			let resource = gs.tiles[map.tile_at(gs, x, y)].resource();
 			if resource == -1 {
 				continue;
 			}

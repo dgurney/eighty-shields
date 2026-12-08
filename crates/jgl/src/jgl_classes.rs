@@ -185,15 +185,15 @@ impl Surface {
 		self.do_bounds()
 	}
 
-	pub fn get_width(&self) -> u32 {
+	pub fn width(&self) -> u32 {
 		self.do_width() as u32
 	}
 
-	pub fn get_height(&self) -> u32 {
+	pub fn height(&self) -> u32 {
 		self.do_height() as u32
 	}
 
-	pub fn get_pitch(&self) -> u32 {
+	pub fn pitch(&self) -> u32 {
 		self.do_pitch() as u32
 	}
 
@@ -201,7 +201,7 @@ impl Surface {
 		self.do_format()
 	}
 
-	pub fn get_palette(&self) -> Option<PaletteRef> {
+	pub fn palette(&self) -> Option<PaletteRef> {
 		self.do_palette()
 	}
 }
@@ -231,7 +231,7 @@ impl Sprite {
 		self.do_set_palette(palette)
 	}
 
-	pub fn get_palette(&self) -> Option<PaletteRef> {
+	pub fn palette(&self) -> Option<PaletteRef> {
 		self.do_get_palette()
 	}
 
@@ -249,15 +249,15 @@ impl Sprite {
 		self.do_bit_depth() as u32
 	}
 
-	pub fn get_pitch(&self) -> u32 {
+	pub fn pitch(&self) -> u32 {
 		self.do_pitch() as u32
 	}
 
-	pub fn get_width(&self) -> u32 {
+	pub fn width(&self) -> u32 {
 		self.do_width() as u32
 	}
 
-	pub fn get_height(&self) -> u32 {
+	pub fn height(&self) -> u32 {
 		self.do_height() as u32
 	}
 

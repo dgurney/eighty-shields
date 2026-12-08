@@ -142,7 +142,7 @@ impl City {
 			else {
 				continue;
 			};
-			if record.get_causes_disease() == 0 {
+			if record.causes_disease() == 0 {
 				continue;
 			}
 			let counted = kind as usize;
@@ -156,7 +156,7 @@ impl City {
 		if Player::has_tech(gs, owner, DISEASE_CURE_TECH) {
 			for (k, count) in counts.iter_mut().enumerate() {
 				if k as i32 >= gs.scenario.terrain_count
-					|| scenario::terrain(gs, k as i32).get_disease_cured() == 0
+					|| scenario::terrain(gs, k as i32).disease_cured() == 0
 				{
 					continue;
 				}
@@ -169,11 +169,11 @@ impl City {
 		}
 		for (k, &count) in counts.iter().enumerate() {
 			for _ in 0..count {
-				if scenario::terrain(cx.gs, k as i32).get_disease_strength() <= 0 {
+				if scenario::terrain(cx.gs, k as i32).disease_strength() <= 0 {
 					break;
 				}
 				// The original asks the strength again.
-				let strength = scenario::terrain(cx.gs, k as i32).get_disease_strength();
+				let strength = scenario::terrain(cx.gs, k as i32).disease_strength();
 				let odds = 0x300 - ((strength as u32) << 9) as i32 / 100;
 				if draw(cx.gs, odds) <= cx.gs.cities[city].population.size {
 					if cx.gs.cities[city].population.size <= 1 {
@@ -223,7 +223,7 @@ impl City {
 		text(cx, 2, &researcher);
 		cx.es.temp_str.data_mut()[0] = 0;
 		let terrain_text = |cx: &mut Cx<'_>, t: i32| {
-			let name = scenario::terrain(cx.gs, t).get_name().to_vec();
+			let name = scenario::terrain(cx.gs, t).name().to_vec();
 			text(cx, 3, &name);
 		};
 		let key = match cx.gs.cities[city].disease_kind {

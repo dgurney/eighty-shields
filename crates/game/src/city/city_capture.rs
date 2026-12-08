@@ -161,9 +161,7 @@ fn noun(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
 	if pl.custom_noun.data()[0] != 0 {
 		return pl.custom_noun.view().to_vec();
 	}
-	scenario::civilization(cx.gs, pl.race)
-		.get_noun(cx.es)
-		.to_vec()
+	scenario::civilization(cx.gs, pl.race).noun(cx.es).to_vec()
 }
 
 /// The adjective of its civilization, as the original inlines
@@ -173,7 +171,7 @@ fn adjective(gs: &GameState, p: i32) -> Vec<u8> {
 	if pl.custom_adjective.data()[0] != 0 {
 		return pl.custom_adjective.view().to_vec();
 	}
-	scenario::civilization(gs, pl.race).get_adjective().to_vec()
+	scenario::civilization(gs, pl.race).adjective().to_vec()
 }
 
 /// A raiding barbarian's tribe: the first RACE record's city names, 0x18
@@ -415,9 +413,8 @@ impl Player {
 		let owner = i32::from(c.owner);
 		let o = owner as usize;
 		let level = c.culture_level;
-		let landmass = i32::from(
-			cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))].get_landmass(),
-		);
+		let landmass =
+			i32::from(cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))].landmass());
 		let has = |gs: &GameState, b: i32| City::has_improvement(gs, city, b, false);
 		let remove = |cx: &mut Cx<'_>, b: i32| City::add_or_remove_improvement(cx, city, b, 0, 0);
 		let unprotected = |gs: &GameState, b: i32| City::has_unprotected_improvement(gs, city, b);
@@ -868,7 +865,7 @@ fn capture_city(
 	let c = &cx.gs.cities[city];
 	let owner = i32::from(c.owner);
 	let landmass =
-		i32::from(cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))].get_landmass());
+		i32::from(cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))].landmass());
 	let level = c.culture_level;
 	let loser = owner;
 	let screen = |cx: &Cx<'_>| cx.ui.screen_player();

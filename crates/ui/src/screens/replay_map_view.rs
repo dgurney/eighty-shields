@@ -202,7 +202,7 @@ impl MapView {
 		let (surface_width, surface_height) = match territory_jgl {
 			Some(jgl) => {
 				let s = &cx.es.jgl_state.surfaces[jgl];
-				(s.get_width() as i32, s.get_height() as i32)
+				(s.width() as i32, s.height() as i32)
 			}
 			None => (0, 0),
 		};

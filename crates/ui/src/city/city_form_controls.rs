@@ -244,7 +244,7 @@ impl CityProductionButton {
 		CityForm::draw_production_art(cx, r#type, order, Some(id));
 		let surface = SurfaceAt::Form(id);
 		let height = match jgl_surface_of(cx, surface) {
-			Some(image) => cx.es.jgl_state.surfaces[image].get_height() as i32,
+			Some(image) => cx.es.jgl_state.surfaces[image].height() as i32,
 			None => 0,
 		};
 		let improvement = r#type == City::IMPROVEMENT;

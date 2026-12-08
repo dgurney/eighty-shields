@@ -633,9 +633,9 @@ fn test_begin_and_opponent(h: &mut Harness) {
 		h.set_game_rng(SEED_A);
 		let gs = &mut *h.gs;
 		let set_ret = Unit::set_opponent(gs, marauder, Some(def));
-		let got = Unit::get_opponent(gs, marauder);
+		let got = Unit::opponent(gs, marauder);
 		let clear_ret = Unit::set_opponent(gs, marauder, None);
-		let cleared = Unit::get_opponent(gs, marauder);
+		let cleared = Unit::opponent(gs, marauder);
 
 		let r = Record::new()
 			.add("set_ret", set_ret)

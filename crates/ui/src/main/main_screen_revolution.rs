@@ -18,7 +18,7 @@ use crate::dispatch;
 use crate::main::main_screen::frame_popup;
 use crate::main_screen::MainScreen;
 use crate::popup::Popup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -74,7 +74,7 @@ impl MainScreen {
 	/// (NEW_GOVERNMENT_AVAILABLE) with its civilopedia entry, until it is
 	/// answered; the second answer starts one.
 	pub fn new_government_available(cx: &mut UiCx<'_>, id: WindowId, tech: i32) {
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		if is_multiplayer(cx.gs) {
 			let owner = &mut cx.gs.mp_object;
 			owner.deferred_popup = PENDING_GOVERNMENT;
@@ -150,7 +150,7 @@ impl MainScreen {
 	/// stores.
 	pub fn confirm_revolution(cx: &mut UiCx<'_>, id: WindowId) {
 		let who = cx.ui.windows.part::<MainScreen>(id).screen_player;
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		let transition = cx.gs.scenario.transition_government;
 		if transition == cx.gs.players[who as usize].government {
 			let noun = Player::civ_noun(&mut cx.rules(), who);

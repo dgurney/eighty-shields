@@ -33,7 +33,7 @@ use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::main::main_screen::{frame_popup, label_at};
 use crate::main_screen::MainGui;
 use crate::popup::Popup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 use crate::text_field::TextField;
@@ -1143,7 +1143,7 @@ impl DiplomacyForm {
 			MainGui::log_add(cx, gui, &text, NONE, NONE);
 			return;
 		}
-		let popup_form = get_popup_form(cx);
+		let popup_form = popup_form(cx);
 		let open = |cx: &UiCx<'_>| form(cx, id).is_open != 0;
 		if open(cx) && is_multiplayer(cx.gs) {
 			return;
@@ -1898,7 +1898,7 @@ fn threatened_city(cx: &mut UiCx<'_>, me: i32, other: i32) -> i32 {
 				+ ((x as u32 & 0xffff) >> 1))
 				& 0xffff;
 			let tile = map.tile(cx.gs, index as i32);
-			if i32::from(cx.gs.tiles[tile].get_landmass()) != g {
+			if i32::from(cx.gs.tiles[tile].landmass()) != g {
 				continue;
 			}
 			let mine = cx.ui.screen_player();

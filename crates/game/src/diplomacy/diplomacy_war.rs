@@ -85,7 +85,7 @@ fn relation(gs: &mut GameState, slot: u32, q: i32, who: i32) -> &mut i32 {
 fn territory_of(gs: &GameState, u: UnitRef) -> i32 {
 	let unit = &gs.units[u];
 	let t = map::tile_at(gs, unit.x, unit.y);
-	i32::from(gs.tiles[t].get_territory())
+	i32::from(gs.tiles[t].territory())
 }
 
 /// A unit's owner as `viewer` sees it: none (0) for one of hidden
@@ -227,7 +227,7 @@ impl Player {
 					return false;
 				}
 				let t = map.tile_at(gs, x, y);
-				i32::from(gs.tiles[t].get_territory()) == q
+				i32::from(gs.tiles[t].territory()) == q
 			})
 		};
 		let met = (0..=gs.unit_list.last)

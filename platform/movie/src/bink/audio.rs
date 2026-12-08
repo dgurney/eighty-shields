@@ -182,8 +182,8 @@ impl AudioDecoder {
 		}
 		for channel in 0..self.transform_channels {
 			self.coef.fill(0.0);
-			self.coef[0] = get_float(bits)?;
-			self.coef[1] = get_float(bits)?;
+			self.coef[0] = read_float(bits)?;
+			self.coef[1] = read_float(bits)?;
 			for quant in &mut self.quant {
 				*quant = self.quantisers[bits.bits(8)? as usize];
 			}
@@ -259,7 +259,7 @@ impl AudioDecoder {
 }
 
 // A 29-bit packed float: 5 bits of exponent, 23 of mantissa, then the sign.
-fn get_float(bits: &mut BitReader) -> Result<f32> {
+fn read_float(bits: &mut BitReader) -> Result<f32> {
 	let packed = bits.bits(29)?;
 	let exponent = packed & 0x1f;
 	let mantissa = f64::from((packed >> 5) & 0x7f_ffff);
@@ -319,14 +319,14 @@ pub(crate) mod tests {
 		put_float(&mut writer, 20, 6, false);
 		put_float(&mut writer, 31, 3, true);
 		let mut bits = BitReader::new(&writer.bytes);
-		assert_eq!(get_float(&mut bits).unwrap(), 1.0);
+		assert_eq!(read_float(&mut bits).unwrap(), 1.0);
 		assert_eq!(
-			get_float(&mut bits).unwrap(),
+			read_float(&mut bits).unwrap(),
 			-(0x7f_ffff as f32) / 8388608.0
 		);
-		assert_eq!(get_float(&mut bits).unwrap(), 0.75);
-		assert_eq!(get_float(&mut bits).unwrap(), -3.0 * 256.0);
-		assert!(get_float(&mut bits).is_err());
+		assert_eq!(read_float(&mut bits).unwrap(), 0.75);
+		assert_eq!(read_float(&mut bits).unwrap(), -3.0 * 256.0);
+		assert!(read_float(&mut bits).is_err());
 	}
 
 	fn direct(coef: &[f32], dct: bool) -> Vec<f64> {

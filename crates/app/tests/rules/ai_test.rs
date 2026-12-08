@@ -273,7 +273,7 @@ fn visible_intruders(gs: &GameState, ai: i32) -> i32 {
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
 			gs.units[u].owner == 1
 				&& Unit::is_visible_to(gs, u, ai_id, 0)
-				&& i32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) == ai_id
+				&& i32::from(gs.tiles[tile_at(gs, x, y)].territory()) == ai_id
 		})
 		.count() as i32
 }

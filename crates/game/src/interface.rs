@@ -48,7 +48,7 @@ pub enum Screen {
 	Aerial,
 	/// The spaceship advisor's screen.
 	Spaceship,
-	/// The game's popup (get_popup_form).
+	/// The game's popup (popup_form).
 	Popup,
 	/// The long tasks' busy cursor's form.
 	BusyCursor,
@@ -80,7 +80,7 @@ pub struct ScreenTiles {
 	pub bottom: i32,
 }
 
-/// Which popup form a rule builds: the game's one popup (get_popup_form),
+/// Which popup form a rule builds: the game's one popup (popup_form),
 /// one of its own (a GamePopup it constructs), which it closes by its
 /// destructor or by its deleting destructor as the rule's original does,
 /// or one of the interface's lasting ones: the unit lists of a teleport, a
@@ -179,7 +179,7 @@ impl Popup {
 	/// No text on its OK and Cancel buttons.
 	pub const NO_TEXTS: u32 = 0x1000000;
 
-	/// The form opened (get_popup_form, or a GamePopup constructed) where
+	/// The form opened (popup_form, or a GamePopup constructed) where
 	/// the original opens it.
 	pub fn new(cx: &mut Cx<'_>, kind: PopupKind) -> Popup {
 		Popup {

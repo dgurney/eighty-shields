@@ -179,7 +179,7 @@ fn vote_received(cx: &mut UiCx<'_>, popup: WindowId, voter: usize, choice: i32) 
 		}
 	}
 	if cx.gs.game.end_kind == -1 {
-		let form = crate::popup::popup::get_popup_form(cx);
+		let form = crate::popup::popup::popup_form(cx);
 		let flags = if is_multiplayer(cx.gs) {
 			Popup::NOT_NOW
 		} else {

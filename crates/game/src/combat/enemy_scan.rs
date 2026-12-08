@@ -29,7 +29,7 @@ fn tile(gs: &GameState, x: u32, y: u32) -> TileRef {
 }
 
 fn landmass(gs: &GameState, t: TileRef) -> i16 {
-	gs.tiles[t].get_landmass()
+	gs.tiles[t].landmass()
 }
 
 fn has_camp(gs: &GameState, t: TileRef, player: u32) -> bool {

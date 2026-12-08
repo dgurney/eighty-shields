@@ -30,7 +30,7 @@ fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bot
 		let mut hash = 2_166_136_261u32;
 		for y in (top..bottom).step_by(2) {
 			for x in (left..right).step_by(2) {
-				hash ^= surface.get_pixel(es, x as u32, y as u32);
+				hash ^= surface.pixel(es, x as u32, y as u32);
 				hash = hash.wrapping_mul(16_777_619);
 			}
 		}
@@ -362,7 +362,7 @@ fn test_craters(h: &mut Harness) {
 					}
 					let t = &h.gs.tiles[map::tile_at(&h.gs, tx, ty)];
 					t.is_water() == 0
-						&& t.get_territory() == 0
+						&& t.territory() == 0
 						&& civ3_game::map::map::city_at(&h.gs, tx, ty).is_none()
 				})
 				.map(|(tx, ty)| (u, tx, ty))

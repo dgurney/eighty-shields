@@ -79,7 +79,7 @@ fn tile(
 			match source.jgl_surface {
 				Some(s) => {
 					let s = &es.jgl_state.surfaces[s];
-					(s.get_width() as i32, s.get_height() as i32)
+					(s.width() as i32, s.height() as i32)
 				}
 				None => (0, 0),
 			}

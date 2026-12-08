@@ -325,7 +325,7 @@ impl Wave {
 	}
 
 	// Slot 28 (FUN_1003c710 + FUN_1002d150).
-	pub fn get_flags(&self) -> u32 {
+	pub fn flags(&self) -> u32 {
 		let mut flags = if self.loop_field { 2 } else { 0 };
 		for (base, external) in [
 			(BASE_STATIC, 1),

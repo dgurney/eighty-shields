@@ -382,7 +382,7 @@ pub fn test_player_choices(h: &mut Harness) {
 				continue;
 			};
 			let (cx, cy) = city_xy(&h.gs, capital);
-			let land = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].get_landmass());
+			let land = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].landmass());
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
 			let gs = &mut *h.gs;
@@ -727,7 +727,7 @@ fn visible_intruders(gs: &GameState, ai: i32) -> usize {
 			let (x, y) = xy(gs, u);
 			gs.units[u].owner == 1
 				&& Unit::is_visible_to(gs, u, ai_id, 0)
-				&& i32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) == ai_id
+				&& i32::from(gs.tiles[tile_at(gs, x, y)].territory()) == ai_id
 		})
 		.count()
 }

@@ -21,7 +21,7 @@
 //! - `world`: the world setup screen painted with four sets of choices,
 //! without its art: its pixels and its hit map's.
 //!
-//! Every pixel digest is of each pixel as get_pixel reads it, four bytes
+//! Every pixel digest is of each pixel as pixel reads it, four bytes
 //! little-endian, row by row. Each case runs in a child process of its
 //! own; without CIV3_DIR the test does nothing.
 

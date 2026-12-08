@@ -189,7 +189,7 @@ impl Map {
 		Map::reorder_continents(gs, &order);
 		for t in 0..i32::from(gs.scenario.map.tile_count) {
 			let tile = gs.scenario.map.tile_unchecked(t);
-			let landmass = i32::from(gs.tiles[tile].get_landmass());
+			let landmass = i32::from(gs.tiles[tile].landmass());
 			if let Some(j) = order.iter().position(|&number| number == landmass) {
 				gs.tiles[tile].set_landmass(j as i16);
 			}

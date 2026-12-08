@@ -250,7 +250,7 @@ impl TripleList {
 		self.count += 1;
 	}
 
-	pub fn get_count(&self) -> i32 {
+	pub fn count(&self) -> i32 {
 		self.count
 	}
 
@@ -419,7 +419,7 @@ impl Player {
 				.wrapping_add((x as u32 & 0xFFFF) >> 1)
 				& 0xFFFF) as i32;
 			let tile = &cx.gs.tiles[m.tile(cx.gs, index)];
-			if territory && i32::from(tile.get_territory()) != id {
+			if territory && i32::from(tile.territory()) != id {
 				continue;
 			}
 			if tile.explored & bit(id) == 0 {

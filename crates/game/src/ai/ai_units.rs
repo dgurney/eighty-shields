@@ -67,7 +67,7 @@ fn city_xy(gs: &GameState, city: CityRef) -> (i32, i32) {
 }
 
 fn landmass_at(gs: &GameState, x: i32, y: i32) -> i16 {
-	gs.tiles[tile_at(gs, x, y)].get_landmass()
+	gs.tiles[tile_at(gs, x, y)].landmass()
 }
 
 fn inside(gs: &GameState, x: i32, y: i32) -> bool {
@@ -454,9 +454,9 @@ fn toward_city(
 }
 
 /// The dword that has_city leaves in eax, which a caller passes on whole:
-/// its answer in al over the rest of get_city's eax.
+/// its answer in al over the rest of city's eax.
 fn city_dword(gs: &GameState, t: TileRef) -> u32 {
-	let city = gs.tiles[t].get_city();
+	let city = gs.tiles[t].city();
 	(city & 0xffff_ff00) | u32::from(city & 0xffff != 0xffff)
 }
 
@@ -809,7 +809,7 @@ fn patrol(cx: &mut Cx<'_>, u: UnitRef, land: i32) -> bool {
 		}
 		let hut = |gs: &GameState| gs.tiles[tile_at(gs, x, y)].has_goody_hut(0) != 0;
 		let unit = &gs.units[u];
-		if (u32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) != unit.owner as u32 && !hut(gs))
+		if (u32::from(gs.tiles[tile_at(gs, x, y)].territory()) != unit.owner as u32 && !hut(gs))
 			|| (x == unit.previous_x && y == unit.previous_y)
 		{
 			continue;
@@ -1238,7 +1238,7 @@ impl Unit {
 		}
 		let gs = &mut *cx.gs;
 		let t = &gs.tiles[tile_at(gs, x, y)];
-		let territory = u32::from(t.get_territory());
+		let territory = u32::from(t.territory());
 		let owner = gs.units[unit].owner;
 		if territory == owner as u32 || t.is_water() != 0 {
 			return;
@@ -1382,7 +1382,7 @@ impl Unit {
 		if Unit::has_ability(gs, unit, 0) && r.impassable_by_wheeled != 0 {
 			return 0;
 		}
-		let territory = i32::from(gs.tiles[t].get_territory());
+		let territory = i32::from(gs.tiles[t].territory());
 		if territory == 0 {
 			return 0;
 		}
@@ -1413,7 +1413,7 @@ impl Unit {
 		if tile.has_colony() {
 			v += 0x100;
 		}
-		if tile.get_features() & (1 << 17) != 0 {
+		if tile.features() & (1 << 17) != 0 {
 			v *= 2;
 		}
 		if tile.has_road(gs, 0) == 0 {
@@ -1954,7 +1954,7 @@ impl Unit {
 				continue;
 			}
 			let owner = gs.units[u].owner;
-			if u32::from(gs.tiles[tile_at(gs, wx, wy)].get_territory()) & 0xff != owner as u32 {
+			if u32::from(gs.tiles[tile_at(gs, wx, wy)].territory()) & 0xff != owner as u32 {
 				continue;
 			}
 			if TradeNet::tile_connected(cx.gs, city, x, y) {
@@ -2063,7 +2063,7 @@ impl Unit {
 				continue;
 			}
 			let t = &gs.tiles[tile_at(gs, tx, ty)];
-			if u32::from(t.get_territory()) & 0xff != gs.units[u].owner as u32 {
+			if u32::from(t.territory()) & 0xff != gs.units[u].owner as u32 {
 				continue;
 			}
 			if t.is_chokepoint() == 0 {
@@ -2999,7 +2999,7 @@ impl Unit {
 				return HAD_TURN;
 			}
 			if cx.gs.tiles[h].is_chokepoint() != 0
-				&& not_rival(cx.gs, u32::from(cx.gs.tiles[h].get_territory()))
+				&& not_rival(cx.gs, u32::from(cx.gs.tiles[h].territory()))
 				&& defenders_here(cx.gs) <= 1
 			{
 				fortify(cx, u);
@@ -3233,7 +3233,7 @@ impl Unit {
 					if t.is_chokepoint() == 0 {
 						continue;
 					}
-					if !not_rival(cx.gs, u32::from(t.get_territory())) {
+					if !not_rival(cx.gs, u32::from(t.territory())) {
 						continue;
 					}
 					let owner = cx.gs.units[u].owner;
@@ -4103,7 +4103,7 @@ mod tests {
 
 	use super::*;
 
-	/// The dword has_city leaves: get_city's upper bytes over its answer in
+	/// The dword has_city leaves: city's upper bytes over its answer in
 	/// the low byte.
 	#[test]
 	fn city_dword_keeps_get_citys_upper_bytes() {

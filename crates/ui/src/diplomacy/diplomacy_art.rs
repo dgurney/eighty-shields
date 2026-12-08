@@ -82,7 +82,7 @@ impl DiplomacyForm {
 		let size = |cx: &UiCx<'_>, surface: &Surface| {
 			surface.jgl_surface.map_or((0, 0), |graphics| {
 				let jgl = &cx.es.jgl_state.surfaces[graphics];
-				(jgl.get_width(), jgl.get_height())
+				(jgl.width(), jgl.height())
 			})
 		};
 		// A sprite of the whole picture, its height asked first.

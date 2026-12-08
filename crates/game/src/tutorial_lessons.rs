@@ -95,7 +95,7 @@ fn tile_of(gs: &GameState, u: UnitRef) -> TileRef {
 /// slots.
 fn nearest_city(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
 	let tile = tile_of(gs, u);
-	let landmass = gs.tiles[tile].get_landmass();
+	let landmass = gs.tiles[tile].landmass();
 	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
 	map_nearest_city(gs, x, y, owner, i32::from(landmass), -1, -1, None)
 }
@@ -153,7 +153,7 @@ fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> Option<i32> {
 		if !map.in_bounds(x, y) {
 			continue;
 		}
-		let r = gs.tiles[map.tile_at(gs, x, y)].get_resource();
+		let r = gs.tiles[map.tile_at(gs, x, y)].resource();
 		if !(0..gs.scenario.resource_count).contains(&r) {
 			continue;
 		}

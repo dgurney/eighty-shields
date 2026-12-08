@@ -302,7 +302,7 @@ fn plan(
 	};
 	let (to_left, to_top) = (r.left as u32, r.top as u32);
 	let to = lock(surface) + bytes * (to_pitch * to_top + to_left);
-	let to_next = bytes * (surface.get_pitch() - ((r.right as u32) - to_left));
+	let to_next = bytes * (surface.pitch() - ((r.right as u32) - to_left));
 	let walked = (r.right as u32) - to_left;
 	let rows = (r.bottom as u32) - to_top;
 	let step_x = step_of(s.unit, s.x, "a sprite's blit");

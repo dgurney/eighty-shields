@@ -122,7 +122,7 @@ fn digest(cx: &mut UiCx<'_>, width: usize, height: usize) -> u64 {
 		.surface
 		.jgl_surface
 		.expect("the renderer's surface");
-	let pitch = 2 * cx.es.jgl_state.surfaces[jgl].get_pitch() as usize;
+	let pitch = 2 * cx.es.jgl_state.surfaces[jgl].pitch() as usize;
 	with_surface_pixels(&mut cx.es.jgl_state, jgl, |pixels| {
 		let mut hash = 0xcbf2_9ce4_8422_2325u64;
 		for y in 0..height {

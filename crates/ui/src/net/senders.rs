@@ -1056,7 +1056,7 @@ fn governor_of(cx: &UiCx<'_>) -> (u32, u32, u32) {
 	};
 	if let Some(capital) = capital {
 		let c = &gs.cities[capital];
-		(c.get_governor(), c.get_build_never(), c.get_build_often())
+		(c.governor(), c.build_never(), c.build_often())
 	} else {
 		let setup = &gs.new_game;
 		(setup.governor, setup.governor_never, setup.governor_often)
@@ -1073,7 +1073,7 @@ fn territory_under(cx: &UiCx<'_>, unit: UnitRef) -> i32 {
 		.wrapping_add(((u.x as u32) & 0xffff) >> 1)
 		& 0xffff;
 	let tile = map.tile(gs, index as i32);
-	i32::from(gs.tiles[tile].get_territory())
+	i32::from(gs.tiles[tile].territory())
 }
 
 /// (0x00470ee0, mp_send_build_city) The unit's founding of a city, asked
@@ -1147,7 +1147,7 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 			if tile.is_water() != 0 && tile.terrain_type() != LAKE {
 				continue;
 			}
-			counts[LAND_AT + usize::from(tile.get_territory())] += 1;
+			counts[LAND_AT + usize::from(tile.territory())] += 1;
 			total_land += 1;
 		}
 		for id in 0..=gs.city_list.last {
@@ -1768,7 +1768,7 @@ pub fn send_audience(cx: &mut UiCx<'_>, asker: i32, asked: i32) {
 	// The refusal: the screen player's leader's title and the asked's formal
 	// name, in the game's popup (MP_DIPLOREJECT).
 	crate::net::received::session_received::audience_params(cx, asked);
-	let popup = crate::popup::popup::get_popup_form(cx);
+	let popup = crate::popup::popup::popup_form(cx);
 	let script = cx.ui.script_path.view().to_vec();
 	crate::dispatch::set_script_text(
 		cx,

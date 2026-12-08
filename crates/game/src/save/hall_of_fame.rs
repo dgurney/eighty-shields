@@ -145,7 +145,7 @@ fn difficulty_name(gs: &GameState, i: i32) -> Vec<u8> {
 }
 fn civilization_noun(cx: &mut Cx<'_>, i: i32) -> Vec<u8> {
 	let civilization = crate::state::scenario::civilization(cx.gs, i);
-	civilization.get_noun(cx.es).to_vec()
+	civilization.noun(cx.es).to_vec()
 }
 
 // Game::flags under which a player's score is its victory points [guess:

@@ -99,9 +99,9 @@ fn test_legacy_terrains(h: &mut Harness) {
 				.add("minor", version.minor)
 				.add("resources", terrain.resource_count)
 				.add("has_resource_mask", terrain.has_resource_bits())
-				.add("causes_disease", terrain.get_causes_disease())
-				.add("disease_strength", terrain.get_disease_strength())
-				.add("disease_cured", terrain.get_disease_cured())
+				.add("causes_disease", terrain.causes_disease())
+				.add("disease_strength", terrain.disease_strength())
+				.add("disease_cured", terrain.disease_cured())
 				.add("impassable", terrain.impassable)
 				.add("wheeled_impassable", terrain.impassable_by_wheeled)
 				.add("landmark", terrain.landmark_enabled)
@@ -280,7 +280,7 @@ fn test_continent_order(h: &mut Harness) {
 		let mut first_tile = vec![-1i32; count as usize];
 		for index in 0..i32::from(map.tile_count) {
 			let tile = &h.gs.tiles[map.tile_unchecked(index)];
-			let number = i32::from(tile.get_landmass());
+			let number = i32::from(tile.landmass());
 			h.require(
 				number >= 0 && number < count,
 				"The tile belongs to a discovered landmass",

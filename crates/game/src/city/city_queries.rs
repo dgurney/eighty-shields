@@ -391,7 +391,7 @@ impl City {
 		}
 		let owner = c.owner;
 		let tile = crate::state::map::tile_at(gs, x, y);
-		if gs.tiles[tile].get_territory() != owner {
+		if gs.tiles[tile].territory() != owner {
 			return false;
 		}
 		if !consider_enemies || !gs.scenario.map.in_bounds(x, y) {
@@ -575,7 +575,7 @@ impl City {
 						continue;
 					}
 					let t = crate::state::map::tile_at(gs, x, y);
-					if i32::from(gs.tiles[t].get_territory()) != owner {
+					if i32::from(gs.tiles[t].territory()) != owner {
 						continue;
 					}
 					let seen = gs.tiles[t].resource_visible_to(gs, owner) as u32;
@@ -1065,7 +1065,7 @@ impl City {
 			if gs.tiles[t].is_water() == 0 {
 				continue;
 			}
-			if i32::from(gs.tiles[t].get_landmass()) == sea {
+			if i32::from(gs.tiles[t].landmass()) == sea {
 				return true;
 			}
 		}
@@ -1231,7 +1231,7 @@ pub fn building_defence_bonus_at(gs: &mut GameState, x: i32, y: i32, player: i32
 	let mut of_tile = true;
 	if gs.scenario.map.in_bounds(x, y) {
 		let t = crate::state::map::tile_at(gs, x, y);
-		let id = gs.tiles[t].get_city() as i16;
+		let id = gs.tiles[t].city() as i16;
 		if let Some(city) = crate::id_list::object(&gs.city_list, i32::from(id)) {
 			of_tile = false;
 			if City::resisting_citizens(gs, city, -1) <= 0 {

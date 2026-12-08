@@ -146,7 +146,7 @@ impl Unit {
 		// original's test of -1 after it never passes.
 		let mut holder = holder_at(cx.gs, x, y, -1, true);
 		if holder == -1 {
-			holder = i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].get_territory());
+			holder = i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].territory());
 		}
 		let owner = cx.gs.units[u].owner;
 		if Unit::check_bombard_target(cx.gs, u, x, y)

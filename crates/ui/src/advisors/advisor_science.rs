@@ -208,7 +208,7 @@ impl ScienceAdvisor {
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		let form = SurfaceAt::Form(id);
 		let colour = match jgl_surface_of(cx, form) {
-			Some(own) => cx.es.jgl_state.surfaces[own].get_clear_colour(),
+			Some(own) => cx.es.jgl_state.surfaces[own].clear_colour(),
 			None => 0xff,
 		};
 		Form::clear(cx, id, colour);

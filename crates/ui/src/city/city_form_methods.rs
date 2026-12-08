@@ -751,7 +751,7 @@ impl CityForm {
 				// An unhappy citizen's popup of the causes of the city's
 				// unhappiness, by their shares.
 				if cx.gs.citizens[citizen].mood == Citizen::UNHAPPY && popup {
-					let popup_form = crate::popup::popup::get_popup_form(cx);
+					let popup_form = crate::popup::popup::popup_form(cx);
 					let unhappiness = cx.gs.cities[city].unhappiness;
 					let listed = unhappiness.iter().filter(|&&share| share != 0).count();
 					let mut causes: [u32; 9] = std::array::from_fn(|k| k as u32);
@@ -931,7 +931,7 @@ impl CityForm {
 		// The citizens drawn again, the worker's head highlighted.
 		let mut citizens = rect(form(cx, id).citizens_box);
 		let clear = match jgl_surface_of(cx, SurfaceAt::Form(id)) {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+			Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 			None => 0xff,
 		};
 		Form::fill_area(cx, id, &mut citizens, clear);
@@ -1005,7 +1005,7 @@ impl CityForm {
 		// tile_units_get: a row of 0x20 pixels each, from the left of the
 		// units' box.
 		let mut next = 0;
-		let first = cx.gs.tiles[t].get_unit();
+		let first = cx.gs.tiles[t].unit();
 		let mut unit = cx.gs.tile_units.get(first, &mut next);
 		let mut row = 0;
 		while unit != -1 {
@@ -1893,7 +1893,7 @@ pub fn recolour_icon(
 	if let Some(graphics) = cx.es.sprites[icon].jgl_sprite {
 		// An 8-bit jgl sprite has its palette, which the original calls
 		// unchecked.
-		if let Some(target) = cx.es.jgl_state.sprites[graphics].get_palette() {
+		if let Some(target) = cx.es.jgl_state.sprites[graphics].palette() {
 			cx.es.jgl_state.palettes[target].set_entries(colours, FIRST, COUNT);
 		}
 	}

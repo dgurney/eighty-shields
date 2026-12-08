@@ -344,7 +344,7 @@ impl CityForm {
 	fn unit_menu_body(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, row: i32, menu: WindowId) {
 		let mut slot = 0;
 		let city = shown_city(cx, id);
-		crate::popup::popup::get_popup_form(cx);
+		crate::popup::popup::popup_form(cx);
 		let (ccx, ccy) = {
 			let c = &cx.gs.cities[city];
 			(i32::from(c.x), i32::from(c.y))
@@ -365,7 +365,7 @@ impl CityForm {
 				.wrapping_add((ccx as u32 & 0xffff) >> 1)
 				& 0xffff) as i32;
 			let tile = cx.gs.scenario.map.tile(cx.gs, index);
-			let first = cx.gs.tiles[tile].get_unit();
+			let first = cx.gs.tiles[tile].unit();
 			let mut uid = cx.gs.tile_units.get(first, &mut slot);
 			let mut k = 0;
 			while uid != -1 {
@@ -438,7 +438,7 @@ impl CityForm {
 			}
 			if items != 0 {
 				ContextMenu::run_at(cx, menu, x, y, None);
-				let chosen = ContextMenu::get_chosen(cx, menu);
+				let chosen = ContextMenu::chosen(cx, menu);
 				if (0..ContextMenu::CAPACITY).contains(&chosen) {
 					let issue = |cx: &mut UiCx<'_>, command: u32| {
 						let main = cx.ui.main_screen.id;
@@ -571,7 +571,7 @@ impl CityForm {
 		}
 		Window::from_pointer(cx, id, &mut pointer_x, &mut pointer_y);
 		ContextMenu::run_at(cx, menu, pointer_x, pointer_y, None);
-		let chosen = ContextMenu::get_chosen(cx, menu);
+		let chosen = ContextMenu::chosen(cx, menu);
 		if !(0..ContextMenu::CAPACITY).contains(&chosen) {
 			return;
 		}

@@ -133,7 +133,7 @@ pub fn test_city_targets(h: &mut Harness) {
 		let capital = find_city(&h.gs, h.gs.players[1].capital);
 		h.require(capital.is_some(), "The human ruler's capital is present");
 		let (cx, cy) = city_xy(&h.gs, capital.unwrap());
-		let landmass = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].get_landmass());
+		let landmass = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].landmass());
 		let human_id = h.gs.players[1].id;
 		let game = &h.gs.game;
 		let rival = (2..Player::COUNT as i32).find(|&id| {
@@ -345,7 +345,7 @@ pub fn test_mobilization_choices(h: &mut Harness) {
 			Player::count_aggression(&mut h.gs, v, r, 1);
 		}
 		let (cx, cy) = city_xy(&h.gs, capital.unwrap());
-		let land = h.gs.tiles[tile_at(&h.gs, cx, cy)].get_landmass() as u32;
+		let land = h.gs.tiles[tile_at(&h.gs, cx, cy)].landmass() as u32;
 		let aggression = h.gs.players[r as usize].relations[rival as usize]
 			[Player::AGGRESSION as usize]
 			- h.gs.players[v as usize].relations[ruler as usize][Player::AGGRESSION as usize];
@@ -837,7 +837,7 @@ pub fn test_settler_boarding(h: &mut Harness) {
 				h.require(
 					here.is_water() == 0
 						&& here.unit == -1
-						&& here.get_landmass() == harbour.get_landmass(),
+						&& here.landmass() == harbour.landmass(),
 					"The settler starts on open land beside Madrid",
 				);
 			}
@@ -1216,7 +1216,7 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 			if here.is_water() != 0 {
 				return false;
 			}
-			let land = here.get_landmass();
+			let land = here.landmass();
 			(0..0xa9).all(|n| {
 				let (nx, ny) = neighbor(gs, x, y, n);
 				if !map.in_bounds(nx, ny) {
@@ -1226,7 +1226,7 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 				occupier_at(gs, nx, ny, -1, false) == -1
 					&& t.has_camp(0) == 0
 					&& t.has_goody_hut(0) == 0
-					&& (n >= 9 || (t.is_water() == 0 && t.get_landmass() == land))
+					&& (n >= 9 || (t.is_water() == 0 && t.landmass() == land))
 			})
 		});
 	h.require(site.is_some(), "An empty stretch of land exists");

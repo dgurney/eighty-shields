@@ -320,7 +320,7 @@ impl MilitaryAdvisor {
 				.wrapping_add(u32::from(x as u16) >> 1))
 				& 0xffff;
 			let tile = map.tile(cx.gs, index as i32);
-			let first = cx.gs.tiles[tile].get_unit();
+			let first = cx.gs.tiles[tile].unit();
 			let mut unit_id = cx.gs.tile_units.get(first, next);
 			while unit_id != -1 {
 				if let Some(u) = cx.gs.unit_list.object(unit_id) {

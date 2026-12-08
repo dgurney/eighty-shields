@@ -13,7 +13,7 @@ use crate::civilopedia::Civilopedia;
 use crate::context_menu::ContextMenu;
 use crate::engine::form::Window;
 use crate::main_screen::MainScreen;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::screen_statics::RightClickMenu;
 use crate::state::UiCx;
 
@@ -31,7 +31,7 @@ impl MainScreen {
 	/// every job; else the road's and railroad's by the type's worker
 	/// actions.
 	pub fn job_to_tile(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>, mode: i32) {
-		get_popup_form(cx);
+		popup_form(cx);
 		let Some(u) = u else {
 			return;
 		};
@@ -90,7 +90,7 @@ impl MainScreen {
 			ContextMenu::split(cx, menu, 0, count - 1, 0x16);
 		}
 		ContextMenu::run_at(cx, menu, px, py, None);
-		let chosen = ContextMenu::get_chosen(cx, menu);
+		let chosen = ContextMenu::chosen(cx, menu);
 		let item = (0..0x100)
 			.contains(&chosen)
 			.then(|| cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id);

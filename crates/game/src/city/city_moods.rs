@@ -35,7 +35,7 @@ fn has_mood(gs: &GameState, z: CitizenRef) -> bool {
 
 fn city_landmass(gs: &GameState, city: CityRef) -> i16 {
 	let c = &gs.cities[city];
-	gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].get_landmass()
+	gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].landmass()
 }
 
 impl City {

@@ -442,7 +442,7 @@ impl Player {
 				}
 				let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 				let tile = gs.scenario.map.tile_at(gs, ux, uy);
-				if u32::from(gs.tiles[tile].get_territory()) & 0xFF != id as u32 {
+				if u32::from(gs.tiles[tile].territory()) & 0xFF != id as u32 {
 					continue;
 				}
 				let Some(nearest) = nearest_city(gs, ux, uy, id, -1, -1, -1, None) else {
@@ -1702,7 +1702,7 @@ impl Player {
 					return false;
 				};
 				let (x, y) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-				let landmass = gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_landmass();
+				let landmass = gs.tiles[gs.scenario.map.tile_at(gs, x, y)].landmass();
 				let there = landmass_entry(
 					crate::state::player(gs, by as u32).unknown_1608.as_deref(),
 					i32::from(landmass),
@@ -2057,7 +2057,7 @@ impl Player {
 			// capital's.
 			let (mx, my) = (i32::from(gs.cities[mine].x), i32::from(gs.cities[mine].y));
 			let ty = i32::from(gs.cities[theirs].y);
-			let landmass = gs.tiles[gs.scenario.map.tile_at(gs, mx, ty)].get_landmass();
+			let landmass = gs.tiles[gs.scenario.map.tile_at(gs, mx, ty)].landmass();
 			let held = landmass_entry(
 				crate::state::player(gs, p as u32).unknown_1608.as_deref(),
 				i32::from(landmass),
@@ -2365,7 +2365,7 @@ impl Player {
 			if gs.tiles[tile].is_water() != 0 {
 				continue;
 			}
-			if u32::from(gs.tiles[tile].get_territory()) & 0xFF != pid as u32 {
+			if u32::from(gs.tiles[tile].territory()) & 0xFF != pid as u32 {
 				continue;
 			}
 			if combat_occupier_at(gs, x & 0xFFFF, y & 0xFFFF, pid, true) != q {

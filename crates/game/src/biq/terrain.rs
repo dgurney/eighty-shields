@@ -422,27 +422,27 @@ impl Terrain {
 	}
 
 	/// Its disease (0x005e8d10): whether it causes it, 1 or 0.
-	pub fn get_causes_disease(&self) -> i32 {
+	pub fn causes_disease(&self) -> i32 {
 		i32::from(self.flags & Self::CAUSES_DISEASE != 0)
 	}
 
 	/// Its disease's strength (0x005e8d50).
-	pub fn get_disease_strength(&self) -> i32 {
+	pub fn disease_strength(&self) -> i32 {
 		self.disease_strength
 	}
 
 	/// Whether the cure spares its cities (0x005e8d70).
-	pub fn get_disease_cured(&self) -> i32 {
+	pub fn disease_cured(&self) -> i32 {
 		i32::from(self.flags & Self::DISEASE_CURED != 0)
 	}
 
 	/// Its name, in place.
-	pub fn get_name(&self) -> &[u8] {
+	pub fn name(&self) -> &[u8] {
 		self.name.view()
 	}
 
 	/// Its landmark's name, in place.
-	pub fn get_landmark_name(&self) -> &[u8] {
+	pub fn landmark_name(&self) -> &[u8] {
 		self.landmark_name.view()
 	}
 }

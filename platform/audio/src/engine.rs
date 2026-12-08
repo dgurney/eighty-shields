@@ -376,7 +376,7 @@ impl Engine {
 				wave.set_flags(a);
 				controls.wave_flags = wave.base_flags;
 			}
-			Op::Flags => return Reply::Done(wave.get_flags()),
+			Op::Flags => return Reply::Done(wave.flags()),
 			Op::Type => return Reply::Done(1),
 			Op::SetFadeTime => wave.set_fade_down(a),
 			Op::SetFadeUpTime => wave.set_fade_up(a),

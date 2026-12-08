@@ -86,7 +86,7 @@ impl Player {
 		if set(&p.custom_adjective) {
 			return custom_text(p, CustomText::Adjective);
 		}
-		race_of(gs, player).get_adjective().to_vec()
+		race_of(gs, player).adjective().to_vec()
 	}
 
 	/// Its civilization's noun, its own where it is set.
@@ -95,7 +95,7 @@ impl Player {
 		if set(&p.custom_noun) {
 			return custom_text(p, CustomText::Noun);
 		}
-		race_of(cx.gs, player).get_noun(cx.es).to_vec()
+		race_of(cx.gs, player).noun(cx.es).to_vec()
 	}
 
 	pub fn copy_custom_text(&mut self, field: CustomText, text: &[u8]) {
@@ -114,7 +114,7 @@ impl Player {
 		if set(&p.custom_formal_name) {
 			return custom_text(p, CustomText::FormalName);
 		}
-		race_of(cx.gs, player).get_name(cx.es).to_vec()
+		race_of(cx.gs, player).name(cx.es).to_vec()
 	}
 
 	/// Its leader's name (leader_name_text's).
@@ -132,7 +132,7 @@ impl Player {
 	pub fn leader_name_text(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
 		let p = &cx.gs.players[player as usize];
 		if !set(&p.custom_leader_name) {
-			return race_of(cx.gs, player).get_leader_name_text(cx.es).to_vec();
+			return race_of(cx.gs, player).leader_name_text(cx.es).to_vec();
 		}
 		let (gender, name) = (p.custom_gender, custom_text(p, CustomText::LeaderName));
 		set_gender(cx.es, gender);
@@ -144,7 +144,7 @@ impl Player {
 	pub fn leader_title_text(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
 		let p = &cx.gs.players[player as usize];
 		if !set(&p.custom_leader_title) {
-			return race_of(cx.gs, player).get_leader_title_text(cx.es).to_vec();
+			return race_of(cx.gs, player).leader_title_text(cx.es).to_vec();
 		}
 		let gender = if set(&p.custom_leader_name) {
 			p.custom_gender

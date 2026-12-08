@@ -206,7 +206,7 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 		return;
 	}
 	audience_params(cx, message.asked);
-	let form = crate::popup::popup::get_popup_form(cx);
+	let form = crate::popup::popup::popup_form(cx);
 	let key = match message.answer {
 		1 => Some(crate::net::source_literals::STR_MP_DIPLOREJECT),
 		2 => Some(STR_MP_DIPLOREJECT_TWENTY_TURNS),

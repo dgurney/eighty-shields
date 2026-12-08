@@ -80,7 +80,7 @@ impl CivilopediaMadeEntry {
 		};
 		let record_at = if made == 0 {
 			let t = scenario::terrain(cx.gs, index);
-			let (name, key) = (t.get_name().to_vec(), t.civilopedia_entry.view().to_vec());
+			let (name, key) = (t.name().to_vec(), t.civilopedia_entry.view().to_vec());
 			set_name_and_key(&mut entry, &name, &key);
 			RecordAt::Scenario(index)
 		} else {

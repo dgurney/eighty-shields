@@ -284,7 +284,7 @@ impl Player {
 		let (cx, cy) = (gs.cities[capital].x, gs.cities[capital].y);
 		let index =
 			(((map.width >> 1) * i32::from(cy)) as u32 + (u32::from(cx as u16) >> 1)) & 0xffff;
-		let landmass = i32::from(gs.tiles[map.tile(gs, index as i32)].get_landmass());
+		let landmass = i32::from(gs.tiles[map.tile(gs, index as i32)].landmass());
 		let id = gs.players[p].id as u32 as usize;
 		let mut lead = 0;
 		for q in 1..Player::COUNT as usize {
@@ -655,7 +655,7 @@ impl Player {
 			if own_territory {
 				let index = ((half * y) as u32 + ((x as u32 >> 1) & 0x7fff)) & 0xffff;
 				let t = &gs.tiles[map.tile(gs, index as i32)];
-				if u32::from(t.get_territory()) != other as u32 {
+				if u32::from(t.territory()) != other as u32 {
 					continue;
 				}
 			}
@@ -683,11 +683,11 @@ impl Player {
 				v += 4;
 				continue;
 			}
-			let truth = at().get_overlays(0) as i32;
-			if at().get_overlays(other as u32) as i32 != truth {
+			let truth = at().overlays(0) as i32;
+			if at().overlays(other as u32) as i32 != truth {
 				continue;
 			}
-			if at().get_overlays(gs.players[p].id as u32) as i32 != truth {
+			if at().overlays(gs.players[p].id as u32) as i32 != truth {
 				v += 2;
 			}
 		}

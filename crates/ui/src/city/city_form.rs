@@ -53,7 +53,7 @@ use crate::main_screen::{MainGui, MainScreen};
 use crate::map::map_renderer::{resource_sprite, toggle_grid, with_resource_sprite};
 use crate::popup::Popup;
 use crate::popup::PopupChoices;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{STR_ART_CITY_BACKGROUND, STR_MOUSEOVERLEFTRIGHT, STR_MOUSEOVERRIGHT};
@@ -161,7 +161,7 @@ fn corner(cx: &UiCx<'_>, id: WindowId) -> (i32, i32) {
 /// The colour the form's jgl surface clears to, 0xff without one.
 fn clear_colour(cx: &UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.part::<Form>(id).surface.jgl_surface {
-		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+		Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 		None => 0xff,
 	}
 }
@@ -285,7 +285,7 @@ impl CityForm {
 			if cx.gs.tiles[tile].explored & (1u32 << (player(cx.gs, owner).id as u32 & 31)) == 0 {
 				continue;
 			}
-			if cx.gs.tiles[tile].get_territory() != cx.gs.cities[city].owner {
+			if cx.gs.tiles[tile].territory() != cx.gs.cities[city].owner {
 				continue;
 			}
 			neighbor_offset(k, &mut dx, &mut dy);
@@ -343,7 +343,7 @@ impl CityForm {
 				continue;
 			}
 			let t = cx.gs.scenario.map.tile(cx.gs, tile_index(cx, x, y));
-			if cx.gs.tiles[t].get_territory() != cx.gs.cities[city].owner {
+			if cx.gs.tiles[t].territory() != cx.gs.cities[city].owner {
 				continue;
 			}
 			// A line toward each diagonal neighbour that the city does not
@@ -786,7 +786,7 @@ impl CityForm {
 				if is_multiplayer(cx.gs) || is_multiplayer(cx.gs) || !debug(cx) {
 					break 'building;
 				}
-				let popup = get_popup_form(cx);
+				let popup = popup_form(cx);
 				let script = cx.ui.script_path.view().to_vec();
 				dispatch::set_script_text(cx, popup, &script, STR_EDITORBLDG, -1, None, 0x40, None);
 				let mut listed = 0;
@@ -1143,14 +1143,14 @@ struct ArtSurface {
 impl ArtSurface {
 	fn width(&self, cx: &UiCx<'_>) -> i32 {
 		match self.surface.jgl_surface {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_width() as i32,
+			Some(jgl) => cx.es.jgl_state.surfaces[jgl].width() as i32,
 			None => 0,
 		}
 	}
 
 	fn height(&self, cx: &UiCx<'_>) -> i32 {
 		match self.surface.jgl_surface {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height() as i32,
+			Some(jgl) => cx.es.jgl_state.surfaces[jgl].height() as i32,
 			None => 0,
 		}
 	}

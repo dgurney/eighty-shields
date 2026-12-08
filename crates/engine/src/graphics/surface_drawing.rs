@@ -314,7 +314,7 @@ impl Surface {
 		let size = |es: &EngineState| match self.jgl_surface {
 			Some(graphics) => {
 				let s = &es.jgl_state.surfaces[graphics];
-				(s.get_width(), s.get_height())
+				(s.width(), s.height())
 			}
 			None => (0, 0),
 		};
@@ -333,22 +333,22 @@ impl Surface {
 		if bits != 8 && bits != 16 && bits != 24 && bits != 32 {
 			return None;
 		}
-		let pitch = s.get_pitch();
+		let pitch = s.pitch();
 		Some(PixelAt(pixels.0 + (pitch * y + x) * (bits / 8)))
 	}
 
 	/// The pixel at (x, y) of 8, 16 or 32 bits, or 0 off the surface.
-	pub fn get_pixel(&mut self, es: &mut EngineState, x: u32, y: u32) -> u32 {
+	pub fn pixel(&mut self, es: &mut EngineState, x: u32, y: u32) -> u32 {
 		let Some(graphics) = self.jgl_surface else {
 			return 0;
 		};
 		if (x as i32) < 0 || (y as i32) < 0 {
 			return 0;
 		}
-		if x as i32 >= es.jgl_state.surfaces[graphics].get_width() as i32 {
+		if x as i32 >= es.jgl_state.surfaces[graphics].width() as i32 {
 			return 0;
 		}
-		if y as i32 >= es.jgl_state.surfaces[graphics].get_height() as i32 {
+		if y as i32 >= es.jgl_state.surfaces[graphics].height() as i32 {
 			return 0;
 		}
 		let p = self.pixel_address(es, x, y);

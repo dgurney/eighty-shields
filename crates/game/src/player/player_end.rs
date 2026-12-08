@@ -220,7 +220,7 @@ impl Player {
 					let row = checked_div(i & 0xffff, half, "Player::check_elimination");
 					let x = (row & 1) + ((i & 0xffff) - row * half) * 2;
 					let t = map.tile_at(cx.gs, x, row);
-					if i32::from(cx.gs.tiles[t].get_landmass()) != landmass {
+					if i32::from(cx.gs.tiles[t].landmass()) != landmass {
 						continue;
 					}
 					let (sx, sy) = (x & 0xffff, row & 0xffff);
@@ -236,7 +236,7 @@ impl Player {
 						if !map.in_bounds(ax, ay) {
 							return true;
 						}
-						if gs.tiles[map::tile_at(gs, ax, ay)].get_territory() != 0 {
+						if gs.tiles[map::tile_at(gs, ax, ay)].territory() != 0 {
 							return false;
 						}
 						let holder = occupier_at(gs, ax, ay, -1, true);

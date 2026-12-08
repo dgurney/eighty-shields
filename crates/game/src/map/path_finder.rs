@@ -295,14 +295,14 @@ impl PathFinder {
 			if !explored(gs, map::tile_at(gs, x, y)) {
 				return -1;
 			}
-			let mut has = gs.tiles[map::tile_at(gs, x, y)].get_overlays(0) & overlays != 0;
+			let mut has = gs.tiles[map::tile_at(gs, x, y)].overlays(0) & overlays != 0;
 			if !known_only && !has {
-				has = gs.tiles[map::tile_at(gs, x, y)].get_features() & overlays != 0;
+				has = gs.tiles[map::tile_at(gs, x, y)].features() & overlays != 0;
 			}
 			if !has {
 				return -1;
 			}
-			let territory = i32::from(gs.tiles[map::tile_at(gs, x, y)].get_territory());
+			let territory = i32::from(gs.tiles[map::tile_at(gs, x, y)].territory());
 			if left_out_as_ally(gs, territory) {
 				return -1;
 			}

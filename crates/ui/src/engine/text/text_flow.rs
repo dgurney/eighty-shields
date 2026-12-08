@@ -610,7 +610,7 @@ impl SurfaceTextFlow for Surface {
 			let height = surface
 				.get(cx)
 				.jgl_surface
-				.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_height() as i32);
+				.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].height() as i32);
 			if y > height {
 				break;
 			}

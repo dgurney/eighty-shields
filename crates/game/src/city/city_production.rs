@@ -533,7 +533,7 @@ impl City {
 					}
 					let c = &cx.gs.cities[city];
 					let t = map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y));
-					let landmass = cx.gs.tiles[t].get_landmass();
+					let landmass = cx.gs.tiles[t].landmass();
 					Player::check_elimination(cx, was, i32::from(landmass), 0, false);
 					return;
 				}

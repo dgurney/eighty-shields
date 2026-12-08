@@ -238,7 +238,7 @@ fn queries_as_the_cpp_game_answers_them() {
 		let u = all[id as usize];
 		let other = (id % 5 != 0).then(|| all[((id * 7) % UNITS) as usize]);
 		let set = Unit::set_opponent(&mut gs, u, other);
-		let got = Unit::get_opponent(&gs, u).map_or(-1, |g| gs.units[g].id);
+		let got = Unit::opponent(&gs, u).map_or(-1, |g| gs.units[g].id);
 		Unit::skip_turn(&mut gs, u);
 		let unit = &gs.units[u];
 		writeln!(

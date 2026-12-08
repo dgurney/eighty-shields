@@ -657,7 +657,7 @@ pub mod units {
 	use crate::map::TileRef;
 
 	/// A walk of the units on a tile as the original's: the first through
-	/// the tile's get_unit and tile_units_get, with the walk's `next` a
+	/// the tile's unit and tile_units_get, with the walk's `next` a
 	/// local of the caller's frame, and the others as the original inlines
 	/// tile_units_get.
 	pub struct Stack<'a> {
@@ -666,7 +666,7 @@ pub mod units {
 
 	impl Stack<'_> {
 		pub fn first(&mut self, gs: &GameState, t: TileRef) -> i32 {
-			let slot = gs.tiles[t].get_unit();
+			let slot = gs.tiles[t].unit();
 			gs.tile_units.get(slot, self.next)
 		}
 		pub fn after(&mut self, gs: &GameState) -> i32 {

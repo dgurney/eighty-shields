@@ -406,7 +406,7 @@ impl Entry {
 
 /// The small picture's name of the Civilopedia's entry `entry`, empty where
 /// it has none.
-pub fn get_small_picture(cx: &mut UiCx<'_>, civilopedia: WindowId, entry: i32) -> Vec<u8> {
+pub fn small_picture(cx: &mut UiCx<'_>, civilopedia: WindowId, entry: i32) -> Vec<u8> {
 	cx.ui
 		.windows
 		.part::<crate::civilopedia::Civilopedia>(civilopedia)

@@ -50,7 +50,7 @@ fn text_at(message: &[u8], at: usize) -> &[u8] {
 
 /// The game's popup closed where it is shown.
 fn close_popup(cx: &mut UiCx<'_>) {
-	let popup = crate::popup::popup::get_popup_form(cx);
+	let popup = crate::popup::popup::popup_form(cx);
 	if crate::engine::form::Window::shown(cx, popup) != 0 {
 		crate::dispatch::close(cx, popup);
 	}
@@ -175,7 +175,7 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 			mp_setup::TOURNAMENT => {
 				crate::net::mp_object::reset(cx);
 				if !crate::net::transfers::scenario_file_is_tournament() {
-					let popup = crate::popup::popup::get_popup_form(cx);
+					let popup = crate::popup::popup::popup_form(cx);
 					let script = cx.ui.script_path.view().to_vec();
 					crate::dispatch::set_script_text(
 						cx,

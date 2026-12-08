@@ -618,7 +618,7 @@ impl MainScreen {
 			return 1;
 		}
 		crate::popup::tutorial_popup::tutorial_key_check(cx);
-		crate::popup::popup::get_popup_form(cx);
+		crate::popup::popup::popup_form(cx);
 		tooltip_hide(cx);
 		let gui = screen(cx, id).main_gui.id;
 		reset_gui_timer(cx, gui);
@@ -911,7 +911,7 @@ impl MainScreen {
 		if killer == screen(cx, id).screen_player {
 			frame_popup(cx, |cx, popup| {
 				if is_multiplayer(cx.gs) {
-					let form = crate::popup::popup::get_popup_form(cx);
+					let form = crate::popup::popup::popup_form(cx);
 					form_set_text(
 						cx,
 						form,
@@ -1171,7 +1171,7 @@ impl MainScreen {
 			map.tile(cx.gs, index as i32)
 		};
 		let landmass =
-			|cx: &UiCx<'_>, x: i32, y: i32| i32::from(cx.gs.tiles[tile(cx, x, y)].get_landmass());
+			|cx: &UiCx<'_>, x: i32, y: i32| i32::from(cx.gs.tiles[tile(cx, x, y)].landmass());
 		let water = |cx: &UiCx<'_>, x: i32, y: i32| cx.gs.tiles[tile(cx, x, y)].is_water() != 0;
 		let neighbor = |cx: &UiCx<'_>, k: i32, x: i32, y: i32| {
 			let (mut offset_x, mut offset_y) = (0, 0);
@@ -1918,7 +1918,7 @@ fn retarget(cx: &mut UiCx<'_>, id: WindowId) {
 /// name the player by its custom formal name, else its civilization's
 /// name.
 pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
-	let popup = crate::popup::popup::get_popup_form(cx);
+	let popup = crate::popup::popup::popup_form(cx);
 	if cx.gs.game.is_offline_mp == 0 && cx.gs.game.is_pbem == 0 {
 		return;
 	}
@@ -1929,7 +1929,7 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 			return p.custom_formal_name.view().to_vec();
 		}
 		let race = p.race;
-		scenario::civilization(cx.gs, race).get_name(cx.es).to_vec()
+		scenario::civilization(cx.gs, race).name(cx.es).to_vec()
 	};
 	if cx.gs.players[player as usize].password.view() != literals::STR_NONE {
 		let n = name(cx);

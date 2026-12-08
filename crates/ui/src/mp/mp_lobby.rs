@@ -32,7 +32,7 @@ use crate::mp_joining::MpJoining;
 use crate::mp_lobby::{MpGame, MpLobby};
 use crate::mp_setup_screen::MpSession;
 use crate::net::{layer, layer_state};
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::popup_reset::close_popups;
 use crate::popup::{GamePopup, Popup};
 use crate::scroll_bar::ScrollBar;
@@ -156,7 +156,7 @@ fn show_popup(
 
 /// The game's popup form's, likewise.
 fn show_game_popup(cx: &mut UiCx<'_>, key: &[u8], a: i32, b: Option<&[u8]>, flags: u32) -> i32 {
-	let popup = get_popup_form(cx);
+	let popup = popup_form(cx);
 	show_popup(cx, popup, key, a, b, flags)
 }
 
@@ -849,7 +849,7 @@ impl MpLobby {
 		let mut session = FixedString::<0x104>::new();
 		let mut player = FixedString::<0x104>::new();
 		let mut fallback = FixedString::<0x104>::new();
-		get_popup_form(cx);
+		popup_form(cx);
 		fallback.append(&label(cx, labels::PLAYER_WORD));
 		read_net_name(cx, fallback.view());
 		player.assign(&prefs_value(cx));
@@ -951,7 +951,7 @@ impl MpLobby {
 		if lobby(cx, id).selected == -1 {
 			return;
 		}
-		get_popup_form(cx);
+		popup_form(cx);
 		cx.ui.mp_lobby_hosting = 0;
 		let selected = lobby(cx, id).selected;
 		let name = lobby(cx, id).games[selected as usize].name;
@@ -1064,7 +1064,7 @@ impl MpLobby {
 	/// frame, where the original has it.
 	pub fn change_nick(cx: &mut UiCx<'_>, id: WindowId, kind: i32) {
 		let mut nick = FixedString::<0x104>::new();
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		let key = match kind {
 			0 => STR_MP_NEW_NICK,
 			1 => STR_MP_NEW_NICK_IN_USE,

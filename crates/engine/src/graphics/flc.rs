@@ -393,8 +393,8 @@ impl Flc {
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
-		let height = es.jgl_state.sprites[sprite].get_height();
-		let n = (height * es.jgl_state.sprites[sprite].get_width()) as usize;
+		let height = es.jgl_state.sprites[sprite].height();
+		let n = (height * es.jgl_state.sprites[sprite].width()) as usize;
 		with_sprite_pixels(&mut es.jgl_state, sprite, |pixels| pixels[..n].fill(0));
 		es.jgl_state.sprites[sprite].written(1);
 		0
@@ -726,8 +726,8 @@ impl Flc {
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
-		let height = es.jgl_state.sprites[sprite].get_height();
-		let n = (height * es.jgl_state.sprites[sprite].get_width()) as usize;
+		let height = es.jgl_state.sprites[sprite].height();
+		let n = (height * es.jgl_state.sprites[sprite].width()) as usize;
 		let bytes = data(&es.flcs, &es.mapped_files, flc);
 		// A corrupt chunk shorter than the frame copies what it has.
 		let from = ((chunk.0 + FlcChunk::DATA) as usize).min(bytes.len());

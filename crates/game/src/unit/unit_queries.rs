@@ -108,7 +108,7 @@ impl Unit {
 		id
 	}
 
-	pub fn get_opponent(gs: &GameState, unit: UnitRef) -> Option<UnitRef> {
+	pub fn opponent(gs: &GameState, unit: UnitRef) -> Option<UnitRef> {
 		find_unit(gs, gs.units[unit].opponent)
 	}
 
@@ -352,9 +352,7 @@ impl Unit {
 			&& d <= 3
 		{
 			let tile = |tx: i32, ty: i32| &gs.tiles[map.tile_at(gs, tx, ty)];
-			if tile(x, y).is_water() != 0
-				&& tile(x, y).get_landmass() == tile(ux, uy).get_landmass()
-			{
+			if tile(x, y).is_water() != 0 && tile(x, y).landmass() == tile(ux, uy).landmass() {
 				return true;
 			}
 		}

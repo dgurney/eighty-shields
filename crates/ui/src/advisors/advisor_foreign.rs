@@ -40,7 +40,7 @@ use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_helpers::{reset_clip, surface_height, surface_width};
 use crate::engine::window::window_tooltip::tooltip_hide;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::{GamePopup, Popup};
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
@@ -480,7 +480,7 @@ impl ForeignAdvisor {
 			let highlight = screen(cx, id).highlight;
 			if let Some(target) = highlight
 				.and_then(|h| cx.es.sprites[h].jgl_sprite)
-				.and_then(|s| cx.es.jgl_state.sprites[s].get_palette())
+				.and_then(|s| cx.es.jgl_state.sprites[s].palette())
 			{
 				cx.es.jgl_state.palettes[target].set_entries(&buffer, 0, 0x40);
 			}
@@ -973,7 +973,7 @@ impl ForeignAdvisor {
 			screen_mut(cx, id).record.mode_1_boxes[k] = u8::from(marked);
 		}
 		let clear = match crate::engine::window::window_helpers::jgl_surface_of(cx, surface) {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+			Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 			None => 0xff,
 		};
 		Form::clear(cx, id, clear);
@@ -1419,7 +1419,7 @@ impl ForeignAdvisor {
 			}
 			let them = p(cx);
 			if !Player::would_meet_with(cx.gs, them, sp) {
-				let form = get_popup_form(cx);
+				let form = popup_form(cx);
 				let noun = Player::civ_noun(&mut cx.rules(), them);
 				text_param_string(cx.es, 0, &noun, -1, -1);
 				let flag = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
@@ -2162,7 +2162,7 @@ fn add_unlisted(cx: &mut UiCx<'_>, id: WindowId, menu: WindowId) -> i32 {
 
 /// The menu's choice's item id, -1 for none.
 fn chosen_item(cx: &mut UiCx<'_>, menu: WindowId) -> i32 {
-	let chosen = ContextMenu::get_chosen(cx, menu);
+	let chosen = ContextMenu::chosen(cx, menu);
 	if (0..0x100).contains(&chosen) {
 		cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id
 	} else {

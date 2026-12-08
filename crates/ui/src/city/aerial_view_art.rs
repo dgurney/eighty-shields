@@ -222,7 +222,7 @@ impl Loader {
 		let (w, h) = match self.surface.jgl_surface {
 			Some(jgl) => {
 				let s = &cx.es.jgl_state.surfaces[jgl];
-				(s.get_width() as i32, s.get_height() as i32)
+				(s.width() as i32, s.height() as i32)
 			}
 			None => (0, 0),
 		};

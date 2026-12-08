@@ -149,14 +149,14 @@ impl Scenario {
 	/// with a '\' at the end. The byte before civ3_folder is from_saved_game.
 	/// Where the install root is not found it reports the error, which
 	/// reaches the interface.
-	pub fn get_civ3_folder<'a>(cx: &'a mut Cx<'_>) -> &'a [u8] {
+	pub fn civ3_folder<'a>(cx: &'a mut Cx<'_>) -> &'a [u8] {
 		let before = cx.gs.scenario.from_saved_game;
 		folder(cx, Install::Civ3, before)
 	}
 
 	/// The PTW install folder, the same way. The byte before ptw_folder is
 	/// civ3_folder's last.
-	pub fn get_ptw_folder<'a>(cx: &'a mut Cx<'_>) -> &'a [u8] {
+	pub fn ptw_folder<'a>(cx: &'a mut Cx<'_>) -> &'a [u8] {
 		let before = cx.gs.scenario.civ3_folder[MAX_PATH - 1];
 		folder(cx, Install::Ptw, before)
 	}
@@ -181,11 +181,11 @@ impl Scenario {
 		let found = same_file(&name)
 			|| same_file(&joined(&[SCENARIOS, &base]))
 			|| {
-				let ptw = text(Scenario::get_ptw_folder(cx));
+				let ptw = text(Scenario::ptw_folder(cx));
 				same_file(&joined(&[&ptw, SCENARIOS, &base]))
 			}
 			|| {
-				let civ3 = text(Scenario::get_civ3_folder(cx));
+				let civ3 = text(Scenario::civ3_folder(cx));
 				same_file(&joined(&[&civ3, SCENARIOS, &base]))
 			};
 		if !found {
@@ -261,11 +261,11 @@ impl Scenario {
 		if try_at(cx, b"") {
 			return cx.gs.scenario.found.view();
 		}
-		let ptw = text(Scenario::get_ptw_folder(cx));
+		let ptw = text(Scenario::ptw_folder(cx));
 		if try_at(cx, &ptw) {
 			return cx.gs.scenario.found.view();
 		}
-		let civ3 = text(Scenario::get_civ3_folder(cx));
+		let civ3 = text(Scenario::civ3_folder(cx));
 		if try_at(cx, &civ3) {
 			return cx.gs.scenario.found.view();
 		}

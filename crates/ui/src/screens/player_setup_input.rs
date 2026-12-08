@@ -22,7 +22,7 @@ use crate::list_box::{ListBox, ListBoxBase};
 use crate::main::main_screen::frame_popup;
 use crate::picker::{Picker, PickerRef};
 use crate::player_setup::{PlayerSetup, PlayerSetupPicker};
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::{Popup, PopupChoices};
 use crate::screens::player_setup::{
 	civ_name, civ_of, civilization_count, difficulty_count, has_human_leader, label, leader_at,
@@ -72,7 +72,7 @@ fn finish(cx: &mut UiCx<'_>, id: WindowId, result: i32, s: u32) {
 fn spot_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let map = setup(cx, id).hit_map.0;
 	cx.with_surface(SurfaceAt::Engine(map), |calls, s| {
-		s.get_pixel(calls.es(), x as u32, y as u32)
+		s.pixel(calls.es(), x as u32, y as u32)
 	}) as i32
 }
 
@@ -300,7 +300,7 @@ impl PlayerSetup {
 		let mut formal_at = FixedString::<40>::new();
 		let mut noun_at = FixedString::<40>::new();
 		let mut adjective_at = FixedString::<40>::new();
-		let popup = get_popup_form(cx);
+		let popup = popup_form(cx);
 		let count = civilization_count(cx);
 		let pressed = setup(cx, id).custom_leader_buttons[2].0;
 		draw_sprite(cx, pressed, SurfaceAt::Form(id), 0x1a0, 0x11b, None);
@@ -330,7 +330,7 @@ impl PlayerSetup {
 				// the names the custom leader has none of.
 				let adjective = if empty(l.adjective.data()) {
 					scenario::civilization(cx.gs, civilization)
-						.get_adjective()
+						.adjective()
 						.to_vec()
 				} else {
 					l.adjective.view().to_vec()
@@ -338,7 +338,7 @@ impl PlayerSetup {
 				adjective_at.assign(cstr::view(&adjective));
 				let formal = if empty(l.formal_name.data()) {
 					scenario::civilization(cx.gs, civilization)
-						.get_name(cx.es)
+						.name(cx.es)
 						.to_vec()
 				} else {
 					l.formal_name.view().to_vec()
@@ -346,7 +346,7 @@ impl PlayerSetup {
 				formal_at.assign(cstr::view(&formal));
 				let name = if empty(l.leader_name.data()) {
 					scenario::civilization(cx.gs, civilization)
-						.get_leader_name_text(cx.es)
+						.leader_name_text(cx.es)
 						.to_vec()
 				} else {
 					l.leader_name.view().to_vec()
@@ -354,7 +354,7 @@ impl PlayerSetup {
 				name_at.assign(cstr::view(&name));
 				let noun = if empty(l.noun.data()) {
 					scenario::civilization(cx.gs, civilization)
-						.get_noun(cx.es)
+						.noun(cx.es)
 						.to_vec()
 				} else {
 					l.noun.view().to_vec()
@@ -362,7 +362,7 @@ impl PlayerSetup {
 				noun_at.assign(cstr::view(&noun));
 				let title = if empty(l.leader_title.data()) {
 					scenario::civilization(cx.gs, civilization)
-						.get_leader_title_text(cx.es)
+						.leader_title_text(cx.es)
 						.to_vec()
 				} else {
 					l.leader_title.view().to_vec()
@@ -482,7 +482,7 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 	let mut limit_key_at = FixedString::<0x104>::new();
 	let mut limit_label_at = FixedString::<0x104>::new();
 	frame_popup(cx, |cx, entry| {
-		let form = get_popup_form(cx);
+		let form = popup_form(cx);
 		let mut choice = i32::from(cx.gs.scenario.game_setup.use_time_limit != 0);
 		let table = [
 			Limit {

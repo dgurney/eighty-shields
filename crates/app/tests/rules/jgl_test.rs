@@ -65,7 +65,7 @@ fn surface_bytes(es: &EngineState, surface: JglSurfaceRef) -> Vec<u8> {
 /// Each palette index of an 8-bit surface's `width` by `height`, two hex
 /// digits each, its rows parted by '/'.
 fn pixels(es: &EngineState, surface: JglSurfaceRef) -> String {
-	let pitch = es.jgl_state.surfaces[surface].get_pitch() as usize;
+	let pitch = es.jgl_state.surfaces[surface].pitch() as usize;
 	let indices = surface_bytes(es, surface);
 	let mut result = String::new();
 	for y in 0..HEIGHT as usize {
@@ -101,9 +101,9 @@ fn test_file_icon_fallback(h: &mut Harness) {
 			.add("status", status)
 			.add("outer_width", icon.width)
 			.add("outer_height", icon.height)
-			.add("width", d.get_width())
-			.add("height", d.get_height())
-			.add("pitch", d.get_pitch())
+			.add("width", d.width())
+			.add("height", d.height())
+			.add("pitch", d.pitch())
 	});
 	icon.destruct(es);
 	h.require(r.is_some(), "The fallback creates a JGL sprite");
@@ -331,7 +331,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	let surface = test_surface(&mut h.es);
 	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, 8, 3, 16, 0) == 0;
 	h.require(ok, "Graphsy created the RGB555 target");
-	let first = h.es.jgl_state.surfaces[surface].get_pitch() as usize + 1;
+	let first = h.es.jgl_state.surfaces[surface].pitch() as usize + 1;
 	let row = |h: &Harness, status: u32| {
 		Record::new()
 			.add("status", status)
@@ -513,7 +513,7 @@ fn drawing_pixels(es: &mut EngineState, surface: &mut Surface, bits: u32) -> Str
 			result.push('/');
 		}
 		for x in 0..WIDTH as u32 {
-			let pixel = u64::from(surface.get_pixel(es, x, y)) & ((1 << bits) - 1);
+			let pixel = u64::from(surface.pixel(es, x, y)) & ((1 << bits) - 1);
 			let _ = write!(result, "{pixel:0digits$x}", digits = bits as usize / 4);
 		}
 	}
@@ -622,7 +622,7 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	let made = player.sprite.create8(es, W, HGT);
 	let drawable = drawing_sprite(&player.sprite).filter(|&d| {
 		let d = &es.jgl_state.sprites[d];
-		d.get_width() == W && d.get_height() == HGT && d.get_pitch() == W
+		d.width() == W && d.height() == HGT && d.pitch() == W
 	});
 	if let Some(d) = drawable {
 		let pixels = es.jgl_state.sprites[d]

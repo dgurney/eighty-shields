@@ -312,7 +312,7 @@ impl Surface {
 	/// The surface's width: its jgl surface's, or 0 without one.
 	pub fn pixel_width(&self, es: &EngineState) -> u32 {
 		match self.jgl_surface {
-			Some(graphics) => es.jgl_state.surfaces[graphics].get_width(),
+			Some(graphics) => es.jgl_state.surfaces[graphics].width(),
 			None => 0,
 		}
 	}

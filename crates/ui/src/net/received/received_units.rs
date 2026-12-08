@@ -49,7 +49,7 @@ fn send_moved(cx: &mut UiCx<'_>, u: UnitRef) {
 /// Whether a battle of the network game holds the unit: its opponent one the
 /// unit list holds (unit_opponent).
 fn in_battle(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	Unit::get_opponent(cx.gs, u).is_some()
+	Unit::opponent(cx.gs, u).is_some()
 }
 
 /// The hit points the unit has left, its type's and experience's less its

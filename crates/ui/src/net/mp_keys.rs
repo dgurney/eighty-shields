@@ -209,7 +209,7 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 				}
 				cx.ui.windows.part_mut::<NoticePopup>(notice).flags |= 1;
 			} else {
-				let active = crate::popup::popup::get_popup_form(cx);
+				let active = crate::popup::popup::popup_form(cx);
 				if Window::shown(cx, active) != 0 {
 					Popup::reset_popup(cx, active);
 				} else {
@@ -789,7 +789,7 @@ pub fn chat(cx: &mut UiCx<'_>) {
 /// a network game.
 pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 	const UPGRADE_COMMAND: u32 = 0x1000_0100;
-	let form = crate::popup::popup::get_popup_form(cx);
+	let form = crate::popup::popup::popup_form(cx);
 	let self_id = cx.gs.players[player as u32 as usize].id;
 	// The player's units of the type that can upgrade, by the unit list's
 	// ids.

@@ -126,7 +126,7 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 /// The countdown's end: the game starts.
 fn start(cx: &mut UiCx<'_>, id: WindowId) {
 	session_mut(cx, id).result = STARTED;
-	let popup = crate::popup::popup::get_popup_form(cx);
+	let popup = crate::popup::popup::popup_form(cx);
 	if Window::shown(cx, popup) != 0 {
 		crate::dispatch::close(cx, popup);
 	}

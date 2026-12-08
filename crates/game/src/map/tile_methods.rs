@@ -88,12 +88,12 @@ impl TileCalls for AsBase<'_> {
 	}
 }
 
-/// A has_ method of the overlays: a bit of get_overlays(player).
+/// A has_ method of the overlays: a bit of overlays(player).
 fn overlay_bit(t: &Tile, player: u32, bit: u32) -> u8 {
-	u8::from(t.get_overlays(player) & bit != 0)
+	u8::from(t.overlays(player) & bit != 0)
 }
 fn feature_bit(t: &Tile, bit: u32) -> u8 {
-	u8::from(t.get_features() & bit != 0)
+	u8::from(t.features() & bit != 0)
 }
 
 fn put_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
@@ -314,30 +314,30 @@ impl Tile {
 		}
 	}
 
-	pub fn get_art(&self) -> i32 {
+	pub fn art(&self) -> i32 {
 		self.art
 	}
 
 	/// The renderer forwards the whole result to the camp slot
 	/// (MapRenderer::draw_buildings).
-	pub fn get_barbarian_tribe(&self) -> u32 {
+	pub fn barbarian_tribe(&self) -> u32 {
 		i32::from(self.barbarian_tribe) as u32
 	}
 
-	pub fn get_building(&self) -> i16 {
+	pub fn building(&self) -> i16 {
 		self.building
 	}
 
 	/// city_dword forwards the upper bytes with its answer in al (ai_units).
-	pub fn get_city(&self) -> u32 {
+	pub fn city(&self) -> u32 {
 		i32::from(self.city) as u32
 	}
 
-	pub fn get_features(&self) -> u32 {
+	pub fn features(&self) -> u32 {
 		self.flags[Tile::FEATURES]
 	}
 
-	pub fn get_landmass(&self) -> i16 {
+	pub fn landmass(&self) -> i16 {
 		self.landmass
 	}
 
@@ -345,23 +345,23 @@ impl Tile {
 		self.flags[Tile::OVERLAYS]
 	}
 
-	pub fn get_rivers(&self) -> u8 {
+	pub fn rivers(&self) -> u8 {
 		self.rivers
 	}
 
-	pub fn get_territory(&self) -> u8 {
+	pub fn territory(&self) -> u8 {
 		self.territory
 	}
 
-	pub fn get_unknown_24(&self) -> i32 {
+	pub fn unknown_24(&self) -> i32 {
 		self.unknown_24
 	}
 
-	pub fn get_unknown_34(&self) -> i32 {
+	pub fn unknown_34(&self) -> i32 {
 		self.unknown_34
 	}
 
-	pub fn get_victory_location(&self) -> i16 {
+	pub fn victory_location(&self) -> i16 {
 		self.victory_location
 	}
 
@@ -369,9 +369,9 @@ impl Tile {
 		overlay_bit(self, player, Tile::AIRFIELD)
 	}
 
-	/// get_building is not -1.
+	/// building is not -1.
 	pub fn has_building(&self) -> u8 {
-		u8::from(self.get_building() != -1)
+		u8::from(self.building() != -1)
 	}
 
 	pub fn has_camp(&self, player: u32) -> u8 {
@@ -419,7 +419,7 @@ impl Tile {
 	}
 
 	pub fn has_river(&self) -> u8 {
-		u8::from(self.get_rivers() != 0)
+		u8::from(self.rivers() != 0)
 	}
 
 	pub fn has_outpost(&self, player: u32) -> u8 {
@@ -443,7 +443,7 @@ impl Tile {
 	}
 
 	pub fn has_victory_location(&self) -> u8 {
-		u8::from(self.get_victory_location() != -1)
+		u8::from(self.victory_location() != -1)
 	}
 
 	/// Bit 23 of the features: a tile without which its landmass would fall
@@ -656,7 +656,7 @@ impl Tile {
 		if !self.is_tile() || self.has_building() == 0 {
 			return -1;
 		}
-		let id = self.get_building();
+		let id = self.building();
 		if self.has_airfield(0) != 0 {
 			return building_owner_in(gs, &gs.airbase_list, id);
 		}
@@ -675,7 +675,7 @@ impl Tile {
 
 	/// The owner of the city on it, or -1; the base's own answers -1.
 	pub fn city_owner(&self, gs: &GameState) -> i32 {
-		let id = i32::from(self.get_city() as i16);
+		let id = i32::from(self.city() as i16);
 		if !self.is_tile() || id == -1 {
 			return -1;
 		}
@@ -692,7 +692,7 @@ impl Tile {
 		}
 		let road_removed = kind == Tile::OVERLAYS as i32
 			&& mask & ROAD_BITS != 0
-			&& cx.gs.tiles[tile].get_overlays(0) & Tile::ROAD != 0;
+			&& cx.gs.tiles[tile].overlays(0) & Tile::ROAD != 0;
 		Tile::base_clear_flags(cx.gs, tile, kind, mask);
 		if road_removed && cx.gs.scenario.map.in_bounds(x, y) {
 			road_changed(cx, x, y);
@@ -724,8 +724,8 @@ impl Tile {
 	/// player's bit is taken modulo 32, as `shl` takes it, and so is the
 	/// byte it last saw, which the original reads past the 32 for a player
 	/// of 32 or more (a player's id from a save's LEAD record,
-	/// `crate::ai::player_ai`'s get_overlays(p->id)).
-	pub fn get_overlays(&self, player: u32) -> u32 {
+	/// `crate::ai::player_ai`'s overlays(p->id)).
+	pub fn overlays(&self, player: u32) -> u32 {
 		if !self.is_tile() {
 			return self.base_get_overlays();
 		}
@@ -801,7 +801,7 @@ impl Tile {
 		}
 		let road_added = kind == Tile::OVERLAYS as i32
 			&& mask & ROAD_BITS != 0
-			&& cx.gs.tiles[tile].get_overlays(0) & Tile::ROAD == 0;
+			&& cx.gs.tiles[tile].overlays(0) & Tile::ROAD == 0;
 		Tile::base_set_flags(cx.gs, tile, kind, mask);
 		if road_added && cx.gs.scenario.map.in_bounds(x, y) {
 			road_changed(cx, x, y);
@@ -883,7 +883,7 @@ impl Tile {
 	pub fn has_improvement(&self, gs: &GameState, which: u32) -> u8 {
 		let t = self;
 		match which as i32 {
-			tile::RIVER => u8::from(t.has_river() != 0 || t.get_features() & RIVER_FEATURES != 0),
+			tile::RIVER => u8::from(t.has_river() != 0 || t.features() & RIVER_FEATURES != 0),
 			tile::GOODY_HUT => t.has_goody_hut(0),
 			tile::CAMP => t.has_camp(0),
 			tile::FORTRESS => t.has_fortress(0),
@@ -894,7 +894,7 @@ impl Tile {
 			tile::POLLUTION => t.has_pollution(0),
 			tile::FEATURE_19 => t.has_feature_19(),
 			tile::COLONY => u8::from(
-				t.get_building() != -1
+				t.building() != -1
 					&& t.has_airfield(0) == 0
 					&& t.has_radar(0) == 0
 					&& t.has_outpost(0) == 0,
@@ -904,7 +904,7 @@ impl Tile {
 			tile::OUTPOST => t.has_outpost(0),
 			tile::BARRICADE => t.has_barricade(0),
 			tile::VICTORY_LOCATION => t.has_victory_location(),
-			tile::UNKNOWN_24 => u8::from(t.get_unknown_24() != 0),
+			tile::UNKNOWN_24 => u8::from(t.unknown_24() != 0),
 			tile::CRATERS => t.has_craters(0),
 			_ => 0,
 		}
@@ -969,19 +969,19 @@ impl Tile {
 		}
 	}
 
-	/// get_city is not -1.
+	/// city is not -1.
 	pub fn has_city(&self) -> bool {
-		self.get_city() as i16 != -1
+		self.city() as i16 != -1
 	}
 
-	/// get_unit is not -1.
+	/// unit is not -1.
 	pub fn has_units(&self) -> bool {
-		self.get_unit() != -1
+		self.unit() != -1
 	}
 
 	/// A building that is not an airfield, a radar tower or an outpost.
 	pub fn has_colony(&self) -> bool {
-		self.get_building() != -1
+		self.building() != -1
 			&& self.has_airfield(0) == 0
 			&& self.has_radar(0) == 0
 			&& self.has_outpost(0) == 0
@@ -1064,7 +1064,7 @@ impl Tile {
 		if !self.has_city() {
 			return false;
 		}
-		let land = i32::from(self.get_landmass());
+		let land = i32::from(self.landmass());
 		let Some(held) = gs
 			.players
 			.get(player as u32 as usize)
@@ -1073,7 +1073,7 @@ impl Tile {
 		else {
 			return false;
 		};
-		i32::from(self.get_city() as i16) == *held
+		i32::from(self.city() as i16) == *held
 	}
 
 	/// Whether it has a road that the player may use: one outside the territory
@@ -1086,10 +1086,10 @@ impl Tile {
 		if player == 0 {
 			return true;
 		}
-		if self.get_territory() == 0 {
+		if self.territory() == 0 {
 			return true;
 		}
-		let owner = self.get_territory();
+		let owner = self.territory();
 		// The player is one the path search and the trade network index the
 		// players with before they ask. A territory past the 32 players, an
 		// edited save's tile's, is of no player at war, where the original

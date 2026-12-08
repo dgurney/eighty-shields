@@ -70,14 +70,14 @@ pub(crate) fn list_next_name(cx: &mut UiCx<'_>, list: &mut NameList) -> Option<V
 /// A form's surface's width as its jgl surface has it.
 pub(crate) fn form_width(cx: &UiCx<'_>, form: WindowId) -> i32 {
 	match cx.ui.windows.part::<Form>(form).surface.jgl_surface {
-		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_width() as i32,
+		Some(jgl) => cx.es.jgl_state.surfaces[jgl].width() as i32,
 		None => 0,
 	}
 }
 
 pub(crate) fn form_height(cx: &UiCx<'_>, form: WindowId) -> i32 {
 	match cx.ui.windows.part::<Form>(form).surface.jgl_surface {
-		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height() as i32,
+		Some(jgl) => cx.es.jgl_state.surfaces[jgl].height() as i32,
 		None => 0,
 	}
 }
@@ -191,7 +191,7 @@ impl Popup {
 
 /// The game's popup form (popup): what most of the game's messages and
 /// questions are shown on.
-pub fn get_popup_form(cx: &mut UiCx<'_>) -> WindowId {
+pub fn popup_form(cx: &mut UiCx<'_>) -> WindowId {
 	cx.ui.popup_form.id
 }
 

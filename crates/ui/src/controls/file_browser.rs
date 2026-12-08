@@ -416,7 +416,7 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		TextField::caret_to_end(cx, field);
 		// The trim is of the field's own text, in its buffer.
 		let buffer =
-			TextField::get_text(cx, field).expect("the browser's field has its text's buffer");
+			TextField::text_mut(cx, field).expect("the browser's field has its text's buffer");
 		string_trim(buffer);
 		cx.ui.windows.part::<TextField>(field).text_bytes().to_vec()
 	} else {

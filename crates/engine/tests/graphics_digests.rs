@@ -183,8 +183,8 @@ fn open_flc(es: &mut EngineState, mut bytes: Vec<u8>, cache: u32) -> civ3_engine
 
 fn sprite_digest(es: &mut EngineState, sprite: &Sprite) -> u64 {
 	let graphics = sprite.jgl_sprite.unwrap();
-	let n = (es.jgl_state.sprites[graphics].get_width()
-		* es.jgl_state.sprites[graphics].get_height()) as usize;
+	let n =
+		(es.jgl_state.sprites[graphics].width() * es.jgl_state.sprites[graphics].height()) as usize;
 	with_sprite_pixels(&mut es.jgl_state, graphics, |p| fnv1a64(&p[..n], FNV_BASIS)).unwrap()
 }
 
@@ -351,7 +351,7 @@ fn blank(es: &mut EngineState, width: u32, height: u32, bits: u32) -> Surface {
 	);
 	let s = &mut es.jgl_state.surfaces[graphics];
 	let at = s.bits8().unwrap().0 as usize;
-	let n = (s.get_pitch() * height * bits / 8) as usize;
+	let n = (s.pitch() * height * bits / 8) as usize;
 	s.unlock(1);
 	with_surface_pixels(&mut es.jgl_state, graphics, |p| p[at..at + n].fill(0));
 	Surface {
@@ -364,7 +364,7 @@ fn pixels_digest(es: &mut EngineState, s: &Surface, bits: u32) -> u64 {
 	let graphics = s.jgl_surface.unwrap();
 	let j = &mut es.jgl_state.surfaces[graphics];
 	let at = j.bits8().unwrap().0 as usize;
-	let n = (j.get_pitch() * j.get_height() * bits / 8) as usize;
+	let n = (j.pitch() * j.height() * bits / 8) as usize;
 	j.unlock(1);
 	with_surface_pixels(&mut es.jgl_state, graphics, |p| {
 		fnv1a64(&p[at..at + n], FNV_BASIS)
@@ -428,7 +428,7 @@ fn captures() {
 	let s = blank(&mut es, 32, 24, 8);
 	let graphics = s.jgl_surface.unwrap();
 	let at = es.jgl_state.surfaces[graphics].bits8().unwrap().0 as usize;
-	let pitch = es.jgl_state.surfaces[graphics].get_pitch() as usize;
+	let pitch = es.jgl_state.surfaces[graphics].pitch() as usize;
 	es.jgl_state.surfaces[graphics].unlock(1);
 	with_surface_pixels(&mut es.jgl_state, graphics, |p| {
 		for y in 0..24 {

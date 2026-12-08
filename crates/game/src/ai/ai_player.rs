@@ -547,7 +547,7 @@ impl Player {
 		let mut dx: i32 = 0;
 		let (x0, y0) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 		let owner = i32::from(gs.cities[city].owner);
-		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x0, y0)].get_landmass());
+		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x0, y0)].landmass());
 		if crate::state::player(gs, owner as u32).city_count == 1 {
 			return 0;
 		}
@@ -581,7 +581,7 @@ impl Player {
 				if x < 0 || x >= map.width || y < 0 || y >= map.height {
 					continue;
 				}
-				let good = gs.tiles[map.tile_at(gs, x, y)].get_resource();
+				let good = gs.tiles[map.tile_at(gs, x, y)].resource();
 				if good == -1 {
 					continue;
 				}
@@ -686,13 +686,13 @@ impl Player {
 					let at = map.tile_index(x, y);
 					let tile = map.tile(gs, at);
 					i += 1;
-					if i32::from(gs.tiles[tile].get_landmass()) != land
+					if i32::from(gs.tiles[tile].landmass()) != land
 						|| bits(gs, land) & LANDMASS_THREATENED != 0
 					{
 						continue;
 					}
 					let own = crate::state::player(gs, p as u32).id;
-					if u32::from(gs.tiles[tile].get_territory()) & 0xFF != own as u32 {
+					if u32::from(gs.tiles[tile].territory()) & 0xFF != own as u32 {
 						continue;
 					}
 					let id = crate::state::player(gs, p as u32).id;
@@ -738,7 +738,7 @@ impl Player {
 					continue;
 				}
 				let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
-				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].get_landmass()) == land {
+				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].landmass()) == land {
 					attackers = true;
 				}
 			}
@@ -807,7 +807,7 @@ impl Player {
 			if Unit::has_ability(gs, u, 0x1d) || Unit::has_ability(gs, u, 0xd) {
 				continue;
 			}
-			let land = i32::from(gs.tiles[tile(gs)].get_landmass());
+			let land = i32::from(gs.tiles[tile(gs)].landmass());
 			let landmass_bits = |gs: &GameState| {
 				landmass_entry(
 					crate::state::player(gs, p as u32).unknown_1600.as_deref(),
@@ -1024,7 +1024,7 @@ impl Player {
 				continue;
 			}
 			let (x, y) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_landmass()) != landmass {
+			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].landmass()) != landmass {
 				continue;
 			}
 			let v = defence_of(gs, &mut walk_storage, p, city);
@@ -1141,8 +1141,7 @@ impl Player {
 				continue;
 			}
 			let (cx_, cy_) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].get_landmass()) != landmass
-			{
+			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].landmass()) != landmass {
 				continue;
 			}
 			let pid = crate::state::player(gs, p as u32).id;
@@ -1159,9 +1158,7 @@ impl Player {
 					continue;
 				}
 				let (ux, uy) = (gs.units[u].x, gs.units[u].y);
-				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].get_landmass())
-					!= landmass
-				{
+				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].landmass()) != landmass {
 					continue;
 				}
 				if ux == cx_ && uy == cy_ {
@@ -1195,7 +1192,7 @@ impl Player {
 					if x < 0 || x >= map.width || y < 0 || y >= map.height {
 						continue;
 					}
-					let good = gs.tiles[map.tile_at(gs, x, y)].get_resource();
+					let good = gs.tiles[map.tile_at(gs, x, y)].resource();
 					if good == -1 {
 						continue;
 					}

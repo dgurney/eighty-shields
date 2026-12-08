@@ -205,7 +205,7 @@ impl CityForm {
 				// The strategic resources the city has, with the player's
 				// count of each (its spare copies and this one), as a popup of
 				// pictures, ten rows a column.
-				let popup = crate::popup::popup::get_popup_form(cx);
+				let popup = crate::popup::popup::popup_form(cx);
 				Popup::clear_choices(cx, popup, 0, 0);
 				Popup::set_position(cx, popup, POPUP_KEEP, 0x28);
 				let title = form(cx, id).section_labels[CityForm::RESOURCES_LABEL].clone();

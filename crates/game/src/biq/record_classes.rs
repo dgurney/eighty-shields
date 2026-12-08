@@ -11,7 +11,7 @@ use crate::biq::civilization::Civilization;
 impl Civilization {
 	/// Its adjective, in place: both classes' slot, a function folded with
 	/// others that give the address at 0x74 (method_address_of_0x74).
-	pub fn get_adjective(&self) -> &[u8] {
+	pub fn adjective(&self) -> &[u8] {
 		self.adjective.view()
 	}
 }

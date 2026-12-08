@@ -88,7 +88,7 @@ fn camp_tile(gs: &GameState, y: i32, half_x: i32) -> TileRef {
 /// A barbarian unit of the type at (x, y), of the camp's tribe, made a
 /// conscript.
 fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: i32, y: i32, camp: TileRef) {
-	let tribe = cx.gs.tiles[camp].get_barbarian_tribe() as i16;
+	let tribe = cx.gs.tiles[camp].barbarian_tribe() as i16;
 	let u = Player::spawn_unit(
 		cx,
 		player,
@@ -163,7 +163,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		neighbor_offset(direction, &mut dx, &mut dy);
 		let nx = cx.gs.scenario.map.wrap_x(camp_x + dx);
 		let ny = cx.gs.scenario.map.wrap_y(camp_y + dy);
-		let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].get_landmass();
+		let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].landmass();
 		if continent_tiles(cx.gs, i32::from(landmass)) <= LAKE_TILES {
 			continue;
 		}

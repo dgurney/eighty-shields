@@ -53,7 +53,7 @@ fn is_wonder(gs: &GameState, b: i32) -> bool {
 fn pixel_under(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	let hit_map = view(cx, id).hit_map.0;
 	let mut map = std::mem::take(&mut cx.es.surfaces[hit_map]);
-	let pixel = map.get_pixel(cx.es, x as u32, y as u32);
+	let pixel = map.pixel(cx.es, x as u32, y as u32);
 	cx.es.surfaces[hit_map] = map;
 	let v = view_mut(cx, id);
 	v.hovered = pixel as i32;

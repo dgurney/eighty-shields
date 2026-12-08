@@ -877,7 +877,7 @@ impl Button {
 			d.rect = *cx.es.jgl_state.surfaces[drawing].bounds_rect();
 		}
 		let clear = match drawing {
-			Some(drawing) => cx.es.jgl_state.surfaces[drawing].get_clear_colour(),
+			Some(drawing) => cx.es.jgl_state.surfaces[drawing].clear_colour(),
 			None => 0xff,
 		};
 		Form::clear(cx, id, clear);

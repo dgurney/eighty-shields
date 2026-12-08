@@ -418,9 +418,9 @@ impl Map {
 		cx.gs.scenario.map.unknown_210 = 0;
 	}
 
-	/// 0x005d21e0. A camp's tile tells its tribe (get_barbarian_tribe's word)
+	/// 0x005d21e0. A camp's tile tells its tribe (barbarian_tribe's word)
 	/// and the victory point its victory location's id
-	/// (get_victory_location's); a victory location of the list with that id
+	/// (victory_location's); a victory location of the list with that id
 	/// at the tile's place, by the words of its x and y, leaves it alone, else
 	/// the tile's id is cleared and a new victory location made on the game's
 	/// map.
@@ -429,7 +429,7 @@ impl Map {
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
 			if cx.gs.tiles[t].has_camp(0) != 0 {
-				if cx.gs.tiles[t].get_barbarian_tribe() as i16 == -1 {
+				if cx.gs.tiles[t].barbarian_tribe() as i16 == -1 {
 					cx.gs.tiles[t].set_barbarian_tribe(NO_TRIBE as i16);
 				}
 				let p = cx
@@ -437,7 +437,7 @@ impl Map {
 					.scenario
 					.map
 					.tile_coords(i, "map_place_scenario_camps");
-				let tribe = i32::from(cx.gs.tiles[t].get_barbarian_tribe() as i16);
+				let tribe = i32::from(cx.gs.tiles[t].barbarian_tribe() as i16);
 				Player::place_camp_units(
 					cx,
 					0,
@@ -455,7 +455,7 @@ impl Map {
 				.map
 				.tile_coords(i, "map_place_scenario_camps");
 			let (x, y) = ((p.x as u32 & 0xffff) as i32, (p.y as u32 & 0xffff) as i32);
-			let id = i32::from(cx.gs.tiles[t].get_victory_location());
+			let id = i32::from(cx.gs.tiles[t].victory_location());
 			if let Some(there) = cx.gs.victory_location_list.object(id) {
 				let b = &cx.gs.map_buildings[there];
 				if i32::from(b.x()) == x && i32::from(b.y()) == y {

@@ -11,7 +11,7 @@ use crate::dispatch;
 use crate::main::main_screen_revolution::{show_picture, tech_icon};
 use crate::main_screen::MainScreen;
 use crate::popup::Popup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -128,7 +128,7 @@ impl MainScreen {
 				let pedia = cx.ui.civilopedia.id;
 				let link = Civilopedia::find(cx, pedia, text, PEDIA_TECH);
 				text_param_link(cx.es, 0, text, link);
-				let form = get_popup_form(cx);
+				let form = popup_form(cx);
 				let flags = if is_multiplayer(cx.gs) {
 					NETWORK_TEXT
 				} else {

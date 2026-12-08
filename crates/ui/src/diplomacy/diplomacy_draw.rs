@@ -72,7 +72,7 @@ impl DiplomacyForm {
 				let race = u.race;
 				out.extend_from_slice(literals::STR_SPACE.get());
 				out.extend_from_slice(literals::STR_OPEN_PAREN.get());
-				let name = scenario::civilization(cx.gs, race).get_name(cx.es);
+				let name = scenario::civilization(cx.gs, race).name(cx.es);
 				out.extend_from_slice(name);
 				out.extend_from_slice(literals::STR_CLOSE_PAREN.get());
 			}

@@ -96,7 +96,7 @@ impl City {
 						+ ((x as u32 & 0xffff) >> 1))
 						& 0xffff;
 					let t = m.tile(gs, index as i32);
-					u32::from(gs.tiles[t].get_territory()) == k as u32
+					u32::from(gs.tiles[t].territory()) == k as u32
 				})
 				.count() as i32;
 			let beyond = territory - FREE_TILES;

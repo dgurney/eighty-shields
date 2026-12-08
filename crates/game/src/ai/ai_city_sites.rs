@@ -127,7 +127,7 @@ impl Game {
 		}
 		let tile = |gs: &GameState, tx: i32, ty: i32| gs.scenario.map.tile_at(gs, tx, ty);
 		if player != -1 {
-			let owner = u32::from(gs.tiles[tile(gs, x, y)].get_territory());
+			let owner = u32::from(gs.tiles[tile(gs, x, y)].territory());
 			if owner != 0 && owner != player as u32 {
 				return 0;
 			}
@@ -152,12 +152,12 @@ impl Game {
 				continue;
 			}
 			if i >= RING_1 {
-				let owner = u32::from(t.get_territory());
+				let owner = u32::from(t.territory());
 				if owner != 0 && owner != player as u32 {
 					foreign += 1;
 				}
 			}
-			if t.get_features() & FEATURE_CITY_AREA != 0 {
+			if t.features() & FEATURE_CITY_AREA != 0 {
 				in_areas += 1;
 			}
 		}
@@ -208,12 +208,12 @@ impl Game {
 				}
 			}
 			let t = tile(gs, tx, ty);
-			if gs.tiles[t].get_features() & FEATURE_CITY_AREA != 0 {
+			if gs.tiles[t].features() & FEATURE_CITY_AREA != 0 {
 				taken += 1;
 				continue;
 			}
 			// The resource's food, shields and commerce.
-			let resource = gs.tiles[t].get_resource();
+			let resource = gs.tiles[t].resource();
 			let [good_food, good_shields, good_commerce] = if resource == -1 {
 				[0; 3]
 			} else {
@@ -256,7 +256,7 @@ impl Game {
 				r.food + good_food + r.irrigation_bonus + i32::from(water)
 			};
 			shields = r.shields + good_shields + r.mining_bonus;
-			if water && landmass_tiles(gs, gs.tiles[t].get_landmass()) > LAKE_MOST {
+			if water && landmass_tiles(gs, gs.tiles[t].landmass()) > LAKE_MOST {
 				shields += 1;
 			}
 			if gs.tiles[t].terrain_type() == Tile::GRASSLAND && gs.tiles[t].has_feature_16() != 0 {
@@ -299,7 +299,7 @@ impl Game {
 				.count() as i32;
 			let mut f = v / (RING_1 - land);
 			let luxury = ring_tiles(&gs.scenario.map, x, y, 0..RING_45).any(|(tx, ty)| {
-				let resource = gs.tiles[tile(gs, tx, ty)].get_resource();
+				let resource = gs.tiles[tile(gs, tx, ty)].resource();
 				resource != -1 && scenario::resource(gs, resource).is_luxury()
 			});
 			if !luxury {
@@ -313,10 +313,10 @@ impl Game {
 			for (tx, ty) in ring_tiles(&gs.scenario.map, x, y, 1..RING_1) {
 				let t = &gs.tiles[tile(gs, tx, ty)];
 				let mut yield_ = scenario::terrain(gs, t.terrain_type()).food;
-				if t.is_water() != 0 && landmass_tiles(gs, t.get_landmass()) <= LAKE_MOST {
+				if t.is_water() != 0 && landmass_tiles(gs, t.landmass()) <= LAKE_MOST {
 					yield_ += 1;
 				}
-				let resource = t.get_resource();
+				let resource = t.resource();
 				let free_resource =
 					resource != -1 && scenario::resource(gs, resource).required_tech == -1;
 				if free_resource {
@@ -393,7 +393,7 @@ impl Player {
 			let index = ((map.width >> 1) * y) as u32;
 			let index = index.wrapping_add((x as u32 >> 1) & 0x7FFF) & 0xFFFF;
 			let t = map.tile(gs, index as i32);
-			if i32::from(gs.tiles[t].get_landmass()) != landmass {
+			if i32::from(gs.tiles[t].landmass()) != landmass {
 				continue;
 			}
 			let id = crate::state::player(gs, player as u32).id;
@@ -466,7 +466,7 @@ impl Unit {
 		let u = unit;
 		let at = |gs: &GameState| (gs.units[u].x, gs.units[u].y);
 		let (ux, uy) = at(cx.gs);
-		let home = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].get_landmass();
+		let home = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].landmass();
 		let owner = cx.gs.units[u].owner;
 		let none = |gs: &mut GameState| {
 			gs.units[u].target_x = -1;
@@ -562,7 +562,7 @@ impl Unit {
 		let mut best_site = None;
 		let (ux, uy) = at(cx.gs);
 		let territory =
-			u32::from(cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].get_territory());
+			u32::from(cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].territory());
 		let reach = if territory == owner as u32 { 4 } else { 3 };
 		let tiles = (2 * reach + 1) * (2 * reach + 1);
 		for k in 0..tiles {
@@ -576,7 +576,7 @@ impl Unit {
 			if tx >= map.width || ty >= map.height {
 				continue;
 			}
-			if cx.gs.tiles[map.tile_at(cx.gs, wx, wy)].get_landmass() != home {
+			if cx.gs.tiles[map.tile_at(cx.gs, wx, wy)].landmass() != home {
 				continue;
 			}
 			if !Unit::site_unclaimed(cx.gs, u, tx, ty) {
@@ -663,7 +663,7 @@ impl Unit {
 				i32::from(cx.gs.cities[city].x),
 				i32::from(cx.gs.cities[city].y),
 			);
-			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, kx, ky)].get_landmass() != home {
+			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, kx, ky)].landmass() != home {
 				continue;
 			}
 			let Some(t) = Unit::find_transport(cx.gs, u, kx, ky) else {
@@ -691,7 +691,7 @@ impl Unit {
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let map = &cx.gs.scenario.map;
 			let (x, y) = map_tile_xy(map, i, "Unit::ai_move_settler");
-			if cx.gs.tiles[map.tile_at(cx.gs, x, y)].get_landmass() != home {
+			if cx.gs.tiles[map.tile_at(cx.gs, x, y)].landmass() != home {
 				continue;
 			}
 			let (tx, ty) = (x & 0xFFFF, y & 0xFFFF);

@@ -121,8 +121,8 @@ fn digest(cx: &mut UiCx<'_>, at: SurfaceAt) -> String {
 	hex(pixels_digest(cx, at))
 }
 
-fn get_pixel(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32) -> u32 {
-	cx.with_surface(at, |calls, s| s.get_pixel(calls.es(), x, y))
+fn pixel(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32) -> u32 {
+	cx.with_surface(at, |calls, s| s.pixel(calls.es(), x, y))
 }
 
 /// The palace part of a save.
@@ -161,7 +161,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let mut first = None;
 	'rows: for y in 0..768 {
 		for x in 0..1024 {
-			if get_pixel(cx, surface, x, y) != 0xff {
+			if pixel(cx, surface, x, y) != 0xff {
 				first = Some((x as i32, y as i32));
 				break 'rows;
 			}
@@ -558,7 +558,7 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let mut spots = vec![None; 256];
 	for y in 0..768 {
 		for x in 0..1024 {
-			let v = (get_pixel(cx, map, x, y) & 0xff) as usize;
+			let v = (pixel(cx, map, x, y) & 0xff) as usize;
 			if spots[v].is_none() {
 				spots[v] = Some((x as i32, y as i32));
 			}

@@ -18,7 +18,7 @@ use crate::context_menu::ContextMenu;
 use crate::dispatch;
 use crate::engine::graphics::snippets::process_text_snippet;
 use crate::net::senders::{send_city_citizens, send_specialist_type};
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::{GamePopup, Popup, PopupChoices};
 use crate::state::UiCx;
 
@@ -297,7 +297,7 @@ fn citizen_menu(
 		City::recompute_commerce(gs, city);
 		City::recompute_happiness(gs, city);
 	};
-	let popup = get_popup_form(cx);
+	let popup = popup_form(cx);
 	ContextMenu::create_menu(cx, menu, None);
 	let convert = offer && cx.gs.citizens[citizen].status == 0;
 	if convert {
@@ -313,7 +313,7 @@ fn citizen_menu(
 		return;
 	}
 	ContextMenu::run_at(cx, menu, x, y, None);
-	let row = ContextMenu::get_chosen(cx, menu);
+	let row = ContextMenu::chosen(cx, menu);
 	let chosen = if (0..ContextMenu::CAPACITY).contains(&row) {
 		cx.ui
 			.windows

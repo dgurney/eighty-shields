@@ -53,7 +53,7 @@ const RECORD_VERSION: i32 = Player::CURRENT_RECORD_VERSION;
 // The trait of the civilizations that start with a scout (C3X's bit 2,
 // expansionist).
 const EXPANSIONIST: i32 = 2;
-// The free techs of a civilization (Civilization::get_free_tech's slots).
+// The free techs of a civilization (Civilization::free_tech's slots).
 const FREE_TECH_COUNT: i32 = 4;
 // The deal every player starts with toward each other: its header for no
 // more turns than the present, then one item of kind 0 [guess: peace].
@@ -417,7 +417,7 @@ impl Player {
 		} else {
 			for k in 0..FREE_TECH_COUNT {
 				let race = cx.gs.players[pl].race;
-				let t = scenario::civilization(cx.gs, race).get_free_tech(k);
+				let t = scenario::civilization(cx.gs, race).free_tech(k);
 				if t > -1 {
 					era_tech(cx, t);
 				}

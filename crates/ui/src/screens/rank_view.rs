@@ -364,9 +364,9 @@ impl RankView {
 			let Some(jgl) = surface.jgl_surface else {
 				return (0, 0);
 			};
-			let h = cx.es.jgl_state.surfaces[jgl].get_height();
+			let h = cx.es.jgl_state.surfaces[jgl].height();
 			let w = match surface.jgl_surface {
-				Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_width(),
+				Some(jgl) => cx.es.jgl_state.surfaces[jgl].width(),
 				None => 0,
 			};
 			(w, h)

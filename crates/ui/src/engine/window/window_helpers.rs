@@ -27,12 +27,12 @@ pub(crate) fn jgl_surface_of(cx: &mut UiCx<'_>, at: SurfaceAt) -> Option<JglSurf
 
 /// Its jgl surface's width (slot 0xd8), or 0 without one.
 pub(crate) fn surface_width(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
-	jgl_surface_of(cx, at).map_or(0, |surface| cx.es.jgl_state.surfaces[surface].get_width())
+	jgl_surface_of(cx, at).map_or(0, |surface| cx.es.jgl_state.surfaces[surface].width())
 }
 
 /// Its jgl surface's height (slot 0xdc), or 0 without one.
 pub(crate) fn surface_height(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
-	jgl_surface_of(cx, at).map_or(0, |surface| cx.es.jgl_state.surfaces[surface].get_height())
+	jgl_surface_of(cx, at).map_or(0, |surface| cx.es.jgl_state.surfaces[surface].height())
 }
 
 /// Its jgl surface's bounds (slot 0xd4's RECT), or none without one.

@@ -651,13 +651,13 @@ fn digest_surface_value(cx: &mut UiCx<'_>, id: WindowId) -> u64 {
 		};
 		let (w, h) = {
 			let j = &es.jgl_state.surfaces[jgl];
-			(j.get_width(), j.get_height())
+			(j.width(), j.height())
 		};
 		let mut row = Vec::with_capacity(w as usize * 4);
 		for y in 0..h {
 			row.clear();
 			for x in 0..w {
-				row.extend_from_slice(&s.get_pixel(es, x, y).to_le_bytes());
+				row.extend_from_slice(&s.pixel(es, x, y).to_le_bytes());
 			}
 			hash = fnv1a64(&row, hash);
 		}

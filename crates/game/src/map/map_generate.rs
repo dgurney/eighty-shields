@@ -68,7 +68,7 @@ fn at_index(gs: &GameState, index: u32) -> TileRef {
 }
 
 fn landmass_at(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].get_landmass())
+	i32::from(gs.tiles[t].landmass())
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {

@@ -146,7 +146,7 @@ pub fn children(test: &str, variable: &str, saves: &[&str]) -> Vec<String> {
 	})
 }
 
-/// The digest of a surface's pixels, each as get_pixel reads it, four
+/// The digest of a surface's pixels, each as pixel reads it, four
 /// bytes little-endian, row by row.
 pub fn pixels_digest(cx: &mut UiCx<'_>, at: SurfaceAt) -> u64 {
 	let mut hash = FNV_BASIS;
@@ -157,13 +157,13 @@ pub fn pixels_digest(cx: &mut UiCx<'_>, at: SurfaceAt) -> u64 {
 		};
 		let (w, h) = {
 			let j = &es.jgl_state.surfaces[jgl];
-			(j.get_width(), j.get_height())
+			(j.width(), j.height())
 		};
 		let mut row = Vec::with_capacity(w as usize * 4);
 		for y in 0..h {
 			row.clear();
 			for x in 0..w {
-				row.extend_from_slice(&s.get_pixel(es, x, y).to_le_bytes());
+				row.extend_from_slice(&s.pixel(es, x, y).to_le_bytes());
 			}
 			hash = fnv1a64(&row, hash);
 		}

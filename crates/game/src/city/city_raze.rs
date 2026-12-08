@@ -237,7 +237,7 @@ impl City {
 		let level = c.culture_level;
 		let id = c.id;
 		let (x, y) = (i32::from(c.x), i32::from(c.y));
-		let landmass = i32::from(gs.tiles[map::tile_at(gs, x, y)].get_landmass());
+		let landmass = i32::from(gs.tiles[map::tile_at(gs, x, y)].landmass());
 		let owner = i32::from(c.owner);
 		let here = |gs: &GameState| map::tile_at(gs, x, y);
 		{
@@ -373,8 +373,7 @@ impl City {
 		let c = &cx.gs.cities[city];
 		let (cx_, cy_) = (i32::from(c.x), i32::from(c.y));
 		cx.ui.refresh_map(cx.gs, cx.es, cx_, cy_, level + 1);
-		let territory =
-			u32::from(cx.gs.tiles[map::tile_at(cx.gs, cx_, cy_)].get_territory()) & 0xff;
+		let territory = u32::from(cx.gs.tiles[map::tile_at(cx.gs, cx_, cy_)].territory()) & 0xff;
 		let kind = if territory as i32 == owner {
 			REPLAY_RAZED_OWN
 		} else {

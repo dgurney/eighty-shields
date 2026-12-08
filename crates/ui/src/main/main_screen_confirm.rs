@@ -22,7 +22,7 @@ use crate::dispatch;
 use crate::main::main_screen::frame_popup;
 use crate::main_screen::MainScreen;
 use crate::popup::Popup;
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::source_literals::STR_BAD_CITY_NAME;
 use crate::state::UiCx;
 
@@ -181,7 +181,7 @@ impl MainScreen {
 		if cx.gs.units[u].owner == screen_player {
 			let cancelled = frame_popup(cx, |cx, popup| {
 				loop {
-					let form = get_popup_form(cx);
+					let form = popup_form(cx);
 					Player::name_next_city(
 						&mut cx.rules(),
 						screen_player,

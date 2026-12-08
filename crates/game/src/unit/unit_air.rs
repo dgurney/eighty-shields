@@ -419,7 +419,7 @@ impl Unit {
 		if let Some(city) = city_at(cx.gs, ux, uy) {
 			cx.gs.cities[city].status |= AIRLIFTED;
 		} else if cx.gs.tiles[tile_at(cx.gs, ux, uy)].has_airfield(0) != 0 {
-			let id = cx.gs.tiles[tile_at(cx.gs, ux, uy)].get_building();
+			let id = cx.gs.tiles[tile_at(cx.gs, ux, uy)].building();
 			if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
 				cx.gs.map_buildings[base].airlifted = 1;
 			}

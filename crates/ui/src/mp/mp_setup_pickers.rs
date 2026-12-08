@@ -20,7 +20,7 @@ use crate::mp_setup_screen::{MpSession, MpSetupSlot};
 use crate::net::messages::Message;
 use crate::net::setup_messages::SaveQueryMessage;
 use crate::picker::{Picker, PickerRef};
-use crate::popup::popup::get_popup_form;
+use crate::popup::popup::popup_form;
 use crate::popup::{Popup, PopupChoices};
 use crate::source_literals::{STR_CUSTOMGENDER, STR_CUSTOMNAMES, STR_MP_NO_LOAD_WHILE_LOADING};
 use crate::state::UiCx;
@@ -85,7 +85,7 @@ impl MpSession {
 		let mut named = false;
 		old_at.assign(cx.ui.net.record(r).name.view());
 		loop {
-			let form = get_popup_form(cx);
+			let form = popup_form(cx);
 			let script = cx.ui.script_path.view().to_vec();
 			Popup::form_set_text(
 				cx,
@@ -620,7 +620,7 @@ impl MpSetupSlot {
 				}
 			}
 			let name = civ3_game::state::scenario::civilization(cx.gs, civ)
-				.get_name(cx.es)
+				.name(cx.es)
 				.to_vec();
 			text.append(&name);
 			Picker::add(cx, picker, Some(text.view()), civ);
@@ -717,7 +717,7 @@ impl MpSetupSlot {
 		let late = s.counting_down != 0
 			&& civ3_core::timer::milliseconds().wrapping_sub(s.countdown_began as u32) > 7000;
 		if late || !ok {
-			let popup = get_popup_form(cx);
+			let popup = popup_form(cx);
 			let script = cx.ui.script_path.view().to_vec();
 			Popup::form_set_text(
 				cx,

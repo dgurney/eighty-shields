@@ -144,7 +144,7 @@ fn site_sides(cx: &UiCx<'_>, x: i32, y: i32, owner: i32) -> [[u8; 4]; 21] {
 			return false;
 		}
 		let t = cx.gs.scenario.map.tile_at(cx.gs, tx, ty);
-		if u32::from(cx.gs.tiles[t].get_territory()) & 0xff == owner as u32 {
+		if u32::from(cx.gs.tiles[t].territory()) & 0xff == owner as u32 {
 			return true;
 		}
 		let hole = neighbor_index_of_offset(away(dx), away(dy), 9);

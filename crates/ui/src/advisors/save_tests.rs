@@ -71,11 +71,7 @@ fn surface_digest(cx: &mut UiCx<'_>, surface: SurfaceRef) -> u64 {
 		return 0;
 	};
 	let s = &cx.es.jgl_state.surfaces[jgl];
-	let (w, h, pitch) = (
-		s.get_width() as usize,
-		s.get_height() as usize,
-		s.get_pitch() as usize,
-	);
+	let (w, h, pitch) = (s.width() as usize, s.height() as usize, s.pitch() as usize);
 	with_surface_pixels(&mut cx.es.jgl_state, jgl, |pixels| {
 		let mut f = Fnv::new();
 		for y in 0..h {
@@ -319,8 +315,8 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected) {
 	let form = cx.ui.windows.part::<crate::engine::form::Form>(advisors);
 	let jgl = form.surface.jgl_surface.expect("the form's surface");
 	let mut f = Fnv::new();
-	f.mix(cx.es.jgl_state.surfaces[jgl].get_width() as i32);
-	f.mix(cx.es.jgl_state.surfaces[jgl].get_height() as i32);
+	f.mix(cx.es.jgl_state.surfaces[jgl].width() as i32);
+	f.mix(cx.es.jgl_state.surfaces[jgl].height() as i32);
 	for current in 0..6 {
 		for mood in [0, 2, 3] {
 			let form = cx.ui.windows.part_mut::<AdvisorsForm>(advisors);
@@ -355,11 +351,7 @@ fn form_digest(cx: &mut UiCx<'_>, form: civ3_engine::regions::WindowId) -> u64 {
 		.jgl_surface
 		.expect("the form's surface");
 	let s = &cx.es.jgl_state.surfaces[jgl];
-	let (w, h, pitch) = (
-		s.get_width() as usize,
-		s.get_height() as usize,
-		s.get_pitch() as usize,
-	);
+	let (w, h, pitch) = (s.width() as usize, s.height() as usize, s.pitch() as usize);
 	with_surface_pixels(&mut cx.es.jgl_state, jgl, |pixels| {
 		let mut f = Fnv::new();
 		for y in 0..h {

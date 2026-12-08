@@ -324,7 +324,7 @@ impl Choice {
 		let owner = self.owner as i32;
 		let own = self.own as usize;
 		let (city_x, city_y) = city_xy(cx.gs, city);
-		self.land = cx.gs.tiles[tile_at(cx.gs, city_x, city_y)].get_landmass();
+		self.land = cx.gs.tiles[tile_at(cx.gs, city_x, city_y)].landmass();
 		let land = i32::from(self.land);
 		self.sea = City::largest_adjacent_sea(cx.gs, city);
 		self.government = cx.gs.players[self.owner].government;
@@ -417,7 +417,7 @@ impl Choice {
 		}
 		for n in 1..21 {
 			if let Some((x, y)) = self.around(gs, n) {
-				let t = u32::from(gs.tiles[tile_at(gs, x, y)].get_territory());
+				let t = u32::from(gs.tiles[tile_at(gs, x, y)].territory());
 				if t != 0 && t != self.own as u32 {
 					self.foreign_tiles += 1;
 				}
@@ -426,10 +426,10 @@ impl Choice {
 		for n in 25..81 {
 			if let Some((x, y)) = self.around(gs, n) {
 				let t = &gs.tiles[tile_at(gs, x, y)];
-				if t.get_landmass() != self.land || t.is_water() != 0 {
+				if t.landmass() != self.land || t.is_water() != 0 {
 					continue;
 				}
-				if t.get_features() & (1 << 17) == 0 {
+				if t.features() & (1 << 17) == 0 {
 					self.land_ring += 1;
 				}
 			}
@@ -458,7 +458,7 @@ impl Choice {
 				continue;
 			}
 			let (ux, uy, utype) = (gs.units[u].x, gs.units[u].y, gs.units[u].r#type);
-			let r#where = i32::from(gs.tiles[tile_at(gs, ux, uy)].get_landmass());
+			let r#where = i32::from(gs.tiles[tile_at(gs, ux, uy)].landmass());
 			let s = scenario::unit_type(gs, utype).ai_strategies;
 			for k in 0..STRATEGIES {
 				if s & bit(k as i32) == 0 {
@@ -524,7 +524,7 @@ impl Choice {
 			if o != city && map.distance(city_x, city_y, ox, oy) <= self.nearest {
 				self.nearest = map.distance(city_x, city_y, ox, oy);
 			}
-			let r#where = i32::from(gs.tiles[tile_at(gs, ox, oy)].get_landmass());
+			let r#where = i32::from(gs.tiles[tile_at(gs, ox, oy)].landmass());
 			gs.cities[o].get_order(Some(&mut self.order_type), Some(&mut self.order_id));
 			let unit_order = self.order_type == 2;
 			let id = self.order_id;
@@ -2286,7 +2286,7 @@ impl City {
 				if x < 0 || x >= map.width || y < 0 || y >= map.height {
 					continue;
 				}
-				let t = gs.tiles[tile_at(gs, x, y)].get_territory();
+				let t = gs.tiles[tile_at(gs, x, y)].territory();
 				if t != gs.cities[city].owner && t != 0 {
 					foreign += 1;
 				}
@@ -2538,7 +2538,7 @@ impl Player {
 				continue;
 			}
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
-			if i32::from(gs.tiles[tile_at(gs, x, y)].get_landmass()) == landmass {
+			if i32::from(gs.tiles[tile_at(gs, x, y)].landmass()) == landmass {
 				n += 1;
 			}
 		}

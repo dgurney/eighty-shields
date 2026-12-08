@@ -10,7 +10,7 @@ use civ3_ui::engine::form::Window;
 use civ3_ui::list_box::ListBoxBase;
 use civ3_ui::main_screen::MainScreen;
 use civ3_ui::popup::Popup;
-use civ3_ui::popup::popup::get_popup_form;
+use civ3_ui::popup::popup::popup_form;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, queue_steps, rule_test};
 
@@ -124,7 +124,7 @@ fn test_resource_grid_double_click(h: &mut Harness) {
 		"A city of the player's has two strategic resources or more",
 	);
 	let city = city.unwrap();
-	let popup = get_popup_form(&mut h.ui_cx());
+	let popup = popup_form(&mut h.ui_cx());
 	let opened = run_grid(h, popup, city, me, "key RETURN");
 	h.check_in("choice_grid_layout", "0x00614e20", "opened", opened);
 	let choices = Popup::choices(&h.ui_cx(), popup);

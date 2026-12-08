@@ -27,7 +27,7 @@ fn city_place(gs: &GameState, city: CityRef) -> (i32, i32) {
 }
 
 fn landmass_at(gs: &GameState, x: i32, y: i32) -> i16 {
-	gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_landmass()
+	gs.tiles[gs.scenario.map.tile_at(gs, x, y)].landmass()
 }
 
 /// The landmasses' count of the map, as the moves count them.
@@ -633,7 +633,7 @@ impl Unit {
 			(x, y)
 		};
 		let own_territory = |gs: &mut GameState, x: i32, y: i32| {
-			let t = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_territory());
+			let t = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].territory());
 			t == 0 || t == owner || enemy0(gs, t)
 		};
 
@@ -1237,7 +1237,7 @@ impl NavalTransport {
 
 	fn first_unit(gs: &GameState, x: i32, y: i32, next: &mut i32) -> i32 {
 		let t = gs.scenario.map.tile_at(gs, x, y);
-		gs.tile_units.get(gs.tiles[t].get_unit(), next)
+		gs.tile_units.get(gs.tiles[t].unit(), next)
 	}
 
 	fn wait(&self, cx: &mut Cx<'_>) {

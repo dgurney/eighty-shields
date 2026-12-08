@@ -78,7 +78,7 @@ fn each_held_tile(gs: &GameState, mut f: impl FnMut(&civ3_game::map::Tile)) {
 	let map = &gs.scenario.map;
 	for i in 0..i32::from(map.tile_count) {
 		let tile = &gs.tiles[map.tile(gs, i)];
-		if tile.get_territory() != 0 {
+		if tile.territory() != 0 {
 			f(tile);
 		}
 	}
@@ -198,7 +198,7 @@ impl Demographics {
 
 	pub fn land(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut tiles: PerPlayerI = [0; 32];
-		each_held_tile(gs, |tile| tiles[usize::from(tile.get_territory())] += 1);
+		each_held_tile(gs, |tile| tiles[usize::from(tile.territory())] += 1);
 		let own = tiles[mine as usize];
 		let rank = rank_where(gs, mine, |p| tiles[p] > own);
 		(f64::from(own.wrapping_mul(100)), rank)
@@ -258,11 +258,11 @@ impl Demographics {
 		let mut tiles: PerPlayerI = [0; 32];
 		let mut sick: PerPlayerF = [0.0; 32];
 		each_held_tile(gs, |tile| {
-			let held = usize::from(tile.get_territory());
+			let held = usize::from(tile.territory());
 			tiles[held] += 1;
 			// The jungle's and the marsh's [guess].
 			if tile.terrain_type() == 8 || tile.terrain_type() == 4 {
-				let v = &mut sick[usize::from(tile.get_territory())];
+				let v = &mut sick[usize::from(tile.territory())];
 				*v = (f64::from(*v) + 1.0) as f32;
 			}
 		});
@@ -278,7 +278,7 @@ impl Demographics {
 			if tile.has_pollution(0) == 0 {
 				return;
 			}
-			let v = &mut dirty[usize::from(tile.get_territory())];
+			let v = &mut dirty[usize::from(tile.territory())];
 			*v = (f64::from(*v) + 1.0) as f32;
 		});
 		let own = dirty[mine as usize];

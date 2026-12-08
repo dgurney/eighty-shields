@@ -557,7 +557,7 @@ impl Player {
 				}
 				let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 				let tile = |gs: &GameState| gs.scenario.map.tile_at(gs, ux, uy);
-				if u32::from(cx.gs.tiles[tile(cx.gs)].get_territory()) & 0xFF != id as u32 {
+				if u32::from(cx.gs.tiles[tile(cx.gs)].territory()) & 0xFF != id as u32 {
 					continue;
 				}
 				let add = if cx.gs.tiles[tile(cx.gs)].is_water() != 0 {
@@ -567,7 +567,7 @@ impl Player {
 						THREAT_WATER
 					}
 				} else {
-					let landmass = cx.gs.tiles[map::tile_at(cx.gs, ux, uy)].get_landmass();
+					let landmass = cx.gs.tiles[map::tile_at(cx.gs, ux, uy)].landmass();
 					nearest_city(
 						cx.gs,
 						ux,
@@ -874,9 +874,8 @@ fn choose_war(gs: &mut GameState, player: i32) {
 		return;
 	};
 	let c = &gs.cities[capital];
-	let home = i32::from(
-		gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].get_landmass(),
-	);
+	let home =
+		i32::from(gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].landmass());
 	let optimal = Player::optimal_city_count(gs, player);
 	if gs.players[pl].city_count < (optimal as u32).wrapping_mul(2) as i32 {
 		let mut i = 0;
@@ -891,7 +890,7 @@ fn choose_war(gs: &mut GameState, player: i32) {
 			let x = (y & 1) + t % half * 2;
 			let (sx, sy) = ((x as u32 & 0xFFFF) as i32, (y as u32 & 0xFFFF) as i32);
 			let tile = map::tile_at(gs, sx, sy);
-			if i32::from(gs.tiles[tile].get_landmass()) != home {
+			if i32::from(gs.tiles[tile].landmass()) != home {
 				continue;
 			}
 			if Game::city_site_value(gs, sx, sy, id, false, None) <= 0 {

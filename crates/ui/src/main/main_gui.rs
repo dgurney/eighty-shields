@@ -103,7 +103,7 @@ fn button_command(cx: &UiCx<'_>, id: WindowId, index: i32) -> u32 {
 /// A surface's clear colour, its jgl surface's, or 0xff without one.
 pub(crate) fn clear_colour(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
 	match jgl_surface_of(cx, at) {
-		Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_clear_colour(),
+		Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 		None => 0xff,
 	}
 }
@@ -966,7 +966,7 @@ impl MainGui {
 					cx.es.jgl_state.palettes[jgl].get_entries(&mut colours, 0, 0x40);
 				}
 				if let Some(jgl) = cx.es.sprites[sprite].jgl_sprite {
-					let palette = cx.es.jgl_state.sprites[jgl].get_palette();
+					let palette = cx.es.jgl_state.sprites[jgl].palette();
 					if let Some(palette) = palette {
 						cx.es.jgl_state.palettes[palette].set_entries(&colours, 0, 0x40);
 					}
@@ -1622,9 +1622,9 @@ impl MainGui {
 						let landmark = cx.gs.tiles[tile].is_landmark() & 0xff != 0;
 						let terrain = scenario::terrain(cx.gs, cx.gs.tiles[tile].terrain_type());
 						let text = if landmark {
-							terrain.get_landmark_name().to_vec()
+							terrain.landmark_name().to_vec()
 						} else {
-							terrain.get_name().to_vec()
+							terrain.name().to_vec()
 						};
 						temp_append(cx, &text);
 					}

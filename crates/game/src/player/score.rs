@@ -377,7 +377,7 @@ pub fn turn_score(
 		if t.is_water() != 0 && t.terrain_type() != LAKE {
 			continue;
 		}
-		if u32::from(t.get_territory()) & 0xFF != player as u32 {
+		if u32::from(t.territory()) & 0xFF != player as u32 {
 			continue;
 		}
 		score += 1;

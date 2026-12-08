@@ -321,7 +321,7 @@ impl Player {
 		} else {
 			for k in 0..4 {
 				let race = cx.gs.players[pl].race;
-				let t = scenario::civilization(cx.gs, race).get_free_tech(k);
+				let t = scenario::civilization(cx.gs, race).free_tech(k);
 				if t > -1 {
 					era_tech(cx, t);
 				}
@@ -424,7 +424,7 @@ impl Player {
 		}
 		let mut erupted = 0;
 		let spawn = |cx: &mut Cx<'_>, r#type: i32, x: i32, y: i32, camp: crate::map::TileRef| {
-			let tribe = cx.gs.tiles[camp].get_barbarian_tribe() as i16;
+			let tribe = cx.gs.tiles[camp].barbarian_tribe() as i16;
 			let u = Player::spawn_unit(
 				cx,
 				player,
@@ -470,7 +470,7 @@ impl Player {
 			let m = &cx.gs.scenario.map;
 			let nx = wrap_coord(camp_x + dx, m.width, m.wrap_flags & Map::WRAPS_X != 0);
 			let ny = wrap_coord(camp_y + dy, m.height, m.wrap_flags & Map::WRAPS_Y != 0);
-			let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].get_landmass();
+			let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].landmass();
 			if continent_tiles(cx.gs, i32::from(landmass)) <= LAKE_TILES {
 				continue;
 			}

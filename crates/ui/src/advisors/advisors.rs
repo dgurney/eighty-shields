@@ -657,7 +657,7 @@ impl AdvisorWords {
 				_ => {
 					let race = player(cx.gs, me as u32).race;
 					let civilization = scenario::civilization(cx.gs, race);
-					let title = civilization.get_leader_title_text(cx.es).to_vec();
+					let title = civilization.leader_title_text(cx.es).to_vec();
 					param(cx, 0, &title);
 					advisor_say_script(
 						cx,
@@ -688,10 +688,10 @@ impl AdvisorWords {
 				continue;
 			}
 			let race = player(cx.gs, me as u32).race;
-			let name = scenario::civilization(cx.gs, race).get_name(cx.es).to_vec();
+			let name = scenario::civilization(cx.gs, race).name(cx.es).to_vec();
 			param(cx, 0, &name);
 			let race = player(cx.gs, p as u32).race;
-			let theirs = scenario::civilization(cx.gs, race).get_name(cx.es).to_vec();
+			let theirs = scenario::civilization(cx.gs, race).name(cx.es).to_vec();
 			param(cx, 1, &theirs);
 			advisor_say_skipping(cx, STR_QUIP_GOODEVIL, WordAt::Word(3));
 			return true;

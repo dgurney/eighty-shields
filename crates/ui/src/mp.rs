@@ -175,7 +175,7 @@ pub(crate) fn copy_cut(
 pub(crate) fn whole(cx: &mut UiCx<'_>, surface: &Surface, sprite: Held<Sprite>) {
 	let (width, height) = surface.jgl_surface.map_or((0, 0), |jgl| {
 		let s = &cx.es.jgl_state.surfaces[jgl];
-		(s.get_width(), s.get_height())
+		(s.width(), s.height())
 	});
 	cut(cx, surface, sprite, 0, 0, width as i32, height as i32);
 }

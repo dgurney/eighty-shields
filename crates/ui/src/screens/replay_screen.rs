@@ -267,9 +267,9 @@ impl B {
 		read(cx, &mut surface, STR_REPLAY_PROGRESSBAR);
 		let (mut width, mut height) = (0, 0);
 		if let Some(image) = surface.jgl_surface {
-			height = cx.es.jgl_state.surfaces[image].get_height() as i32;
+			height = cx.es.jgl_state.surfaces[image].height() as i32;
 			if let Some(again) = surface.jgl_surface {
-				width = cx.es.jgl_state.surfaces[again].get_width() as i32;
+				width = cx.es.jgl_state.surfaces[again].width() as i32;
 			}
 		}
 		let progress = screen(cx, id).progress.0;

@@ -68,7 +68,7 @@ fn walk_8_to_16(
 	let scale = Scale::new(jgl);
 	let ratios = blit::Ratios::new(&scale);
 	let from_pitch = sprite::live(jgl, sprite).pitch as u32;
-	let to_pitch = surface::live(jgl, onto).get_pitch();
+	let to_pitch = surface::live(jgl, onto).pitch();
 	let JglState {
 		sprites, surfaces, ..
 	} = jgl;
@@ -343,7 +343,7 @@ impl Sprite {
 		let ratios = blit::Ratios::new(&s);
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
 		sprite::live(jgl, sprite).key = 0xff;
-		let to_pitch = surface::live(jgl, onto).get_pitch();
+		let to_pitch = surface::live(jgl, onto).pitch();
 		let (width, height) = {
 			let sp = sprite::live(jgl, sprite);
 			(sp.width, sp.height)
@@ -407,7 +407,7 @@ impl Sprite {
 		let onto = surface::live(jgl, onto);
 		if blit::clip(onto, scaled).is_some() {
 			onto.bits16();
-			onto.get_pitch();
+			onto.pitch();
 			// The steps in 16.16 fixed point that the other scaled draws
 			// walk by, which this one only computes: idiv's divide error is
 			// all that is left of them.
