@@ -244,11 +244,11 @@ fn random_civ(cx: &mut Cx<'_>, i: i32, count: i32, placed: &[u8; 32]) -> i32 {
 /// unknown_198 as one block.
 fn copy_leader(gs: &mut GameState, leader: &CustomLeader, slot: i32) {
 	let p = &mut gs.players[at(slot)];
-	p.custom_leader_name = leader.leader_name.clone();
-	p.custom_leader_title = leader.leader_title.clone();
-	p.custom_formal_name = leader.formal_name.clone();
-	p.custom_noun = leader.noun.clone();
-	p.custom_adjective = leader.adjective.clone();
+	p.custom_leader_name = leader.leader_name;
+	p.custom_leader_title = leader.leader_title;
+	p.custom_formal_name = leader.formal_name;
+	p.custom_noun = leader.noun;
+	p.custom_adjective = leader.adjective;
 	p.custom_gender = leader.gender;
 	p.custom_198 = leader.unknown_b4;
 }

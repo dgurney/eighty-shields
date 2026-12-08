@@ -378,7 +378,7 @@ impl TradeNet {
 			let pi = p as usize;
 			let reached = |gs: &GameState, t: TileRef| gs.tiles[t].connected_city[pi];
 			let here = gs.scenario.map.tile_at(gs, x, y);
-			if gs.tiles[here].has_road(gs, 0) as u8 == 0 {
+			if gs.tiles[here].has_road(gs, 0) == 0 {
 				let city = i32::from(reached(gs, here));
 				if city == -1 {
 					continue;
@@ -594,7 +594,7 @@ impl TradeNet {
 					*trade_byte(cx.gs, b, good, a, 0) = 0;
 					*trade_byte(cx.gs, a, good, b, 2) = 1;
 					*trade_byte(cx.gs, b, good, a, 2) = 1;
-					let is_strategic = scenario::resource(cx.gs, good).is_strategic() as u8 != 0;
+					let is_strategic = scenario::resource(cx.gs, good).is_strategic();
 					let kind = if is_strategic {
 						ITEM_STRATEGIC
 					} else {
@@ -609,9 +609,8 @@ impl TradeNet {
 				City::recompute_happiness(cx.gs, city);
 			}
 		}
-		let tell = |gs: &GameState| {
-			!quiet && gs.scenario.map.unknown_210 == 0 && !(is_multiplayer(gs) as u8 != 0)
-		};
+		let tell =
+			|gs: &GameState| !quiet && gs.scenario.map.unknown_210 == 0 && !(is_multiplayer(gs));
 		let city_name = |gs: &GameState, k: i32| {
 			let city =
 				find_city(&gs.city_list, k).expect("a city the resources were found joined to");
@@ -850,7 +849,7 @@ fn in_game(gs: &GameState, p: u32) -> bool {
 }
 
 fn tradable(gs: &GameState, good: i32) -> bool {
-	scenario::resource(gs, good).is_tradable() as u8 != 0
+	scenario::resource(gs, good).is_tradable()
 }
 
 /// Whether city `to` is joined to `from` for `player`, or for either city's
@@ -898,7 +897,7 @@ fn text_param(cx: &mut Cx<'_>, index: u32, text: &[u8]) {
 
 /// A popup of the screen player's from the script's entry `key`.
 fn show(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
-	let flags = if is_multiplayer(cx.gs) as u8 != 0 {
+	let flags = if is_multiplayer(cx.gs) {
 		Popup::NOT_NOW
 	} else {
 		0

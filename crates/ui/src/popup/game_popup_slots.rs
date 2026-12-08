@@ -255,10 +255,11 @@ impl GamePopup {
 	/// of the session's, GameSpy's and the lobby's screens polled; then
 	/// whether no popup is shown.
 	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		if let Some(modal) = cx.ui.ui_defaults.modal_window {
-			if modal == id && Window::shown(cx, modal) != 0 {
-				Window::register_window(cx, modal);
-			}
+		if let Some(modal) = cx.ui.ui_defaults.modal_window
+			&& modal == id
+			&& Window::shown(cx, modal) != 0
+		{
+			Window::register_window(cx, modal);
 		}
 		if cx.gs.mp_object.running != 0 {
 			crate::net::poll::poll(cx);
@@ -302,11 +303,11 @@ impl GamePopup {
 		let _ = (unused_arg_0, unused_arg_1);
 		let p = popup(cx, id);
 		let (image, flags) = (p.ok_pictures[0], p.flags);
-		if let Some(image) = image {
-			if flags & Popup::NO_OK == 0 {
-				let width = crate::popup::popup::form_width(cx, id);
-				*out = width - cx.es.sprites[image].width * 3;
-			}
+		if let Some(image) = image
+			&& flags & Popup::NO_OK == 0
+		{
+			let width = crate::popup::popup::form_width(cx, id);
+			*out = width - cx.es.sprites[image].width * 3;
 		}
 	}
 

@@ -641,8 +641,7 @@ impl City {
 			return;
 		}
 		let owner = owner_of(cx.gs, city);
-		let can_build =
-			|gs: &GameState| Player::can_build_improvement(gs, owner, b, false) as u8 != 0;
+		let can_build = |gs: &GameState| Player::can_build_improvement(gs, owner, b, false);
 		if !((!City::has_improvement(cx.gs, city, b, true) && can_build(cx.gs))
 			|| (human(cx.gs, city)
 				&& cx.gs.cities[city].governor & GOVERNOR_10 != GOVERNOR_10

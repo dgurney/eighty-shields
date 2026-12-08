@@ -480,10 +480,8 @@ pub fn by_affinity(gs: &GameState, affinity: i32, value: i32, toward: bool) -> i
 			// other way round where low affinities weigh more.
 			let level = if affinity > AFFINITY_HIGH {
 				2
-			} else if affinity > AFFINITY_LOW {
-				1
 			} else {
-				0
+				i32::from(affinity > AFFINITY_LOW)
 			};
 			let k = if high { level } else { 2 - level };
 			if k == 2 {

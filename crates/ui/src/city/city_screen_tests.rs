@@ -150,8 +150,8 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 	let governor = cx.ui.governor.id;
 	{
 		let f = cx.ui.windows.part_mut::<CityForm>(form);
-		f.section_labels[CityForm::TURN_LABEL as usize] = Some(b"turn".to_vec());
-		f.section_labels[CityForm::TURNS_LABEL as usize] = Some(b"turns".to_vec());
+		f.section_labels[CityForm::TURN_LABEL] = Some(b"turn".to_vec());
+		f.section_labels[CityForm::TURNS_LABEL] = Some(b"turns".to_vec());
 	}
 	let background = cx.ui.windows.part::<CityForm>(form).background.0;
 	cx.es.sprites[background].width = 1024;

@@ -39,8 +39,7 @@ fn human(gs: &GameState, p: i32) -> bool {
 }
 fn ours_to_send(cx: &Cx<'_>, u: UnitRef) -> bool {
 	let owner = cx.gs.units[u].owner;
-	owner == cx.ui.screen_player()
-		|| (is_multiplayer_host(cx.gs) as u8 != 0 && !human(cx.gs, owner))
+	owner == cx.ui.screen_player() || (is_multiplayer_host(cx.gs) && !human(cx.gs, owner))
 }
 fn allied(gs: &GameState, p: i32, q: i32) -> bool {
 	player(gs, p as u32).treaties[q as usize] & 4 != 0
@@ -98,7 +97,7 @@ fn release_tribe(gs: &mut GameState, tribe: i16) {
 	if let Some(mark) = gs
 		.game
 		.barbarian_tribes_in_use
-		.get_mut(tribe as i32 as u32 as usize)
+		.get_mut(i32::from(tribe) as u32 as usize)
 	{
 		*mark = 0;
 	}
@@ -235,10 +234,9 @@ impl Unit {
 			let id = cx.gs.units[u].id;
 			cx.ui.despawn(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
 		}
-		let key;
 		let screen = cx.ui.screen_player();
-		if cx.gs.units[u].owner == screen {
-			key = STR_OUR_NUKE_FAILED;
+		let key = if cx.gs.units[u].owner == screen {
+			STR_OUR_NUKE_FAILED
 		} else {
 			if victims[screen as usize] == 0 {
 				popup.release(cx);
@@ -252,12 +250,12 @@ impl Unit {
 				let protector = Player::civ_adjective(cx.gs, sdi);
 				text_param_string(cx.es, 1, &protector, -1, -1);
 			}
-			key = if defended {
+			if defended {
 				STR_THEIR_NUKE_FAILED_BY_US
 			} else {
 				STR_THEIR_NUKE_FAILED_BY_OTHERS
-			};
-		}
+			}
+		};
 		let flags = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
 		popup.text(cx, key, -1, None, flags);
 		popup.show(cx);

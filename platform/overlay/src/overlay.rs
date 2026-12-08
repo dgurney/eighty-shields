@@ -179,10 +179,8 @@ pub fn build(damage: Option<Damage>) -> bool {
 				viewport.pixels,
 			);
 			overlay.panels.damage_marks(ctx, viewport, now);
-			if paint_cursor {
-				if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
-					draw_cursor(ctx, pos);
-				}
+			if paint_cursor && let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
+				draw_cursor(ctx, pos);
 			}
 		});
 		overlay.input.end_frame(output.platform_output);

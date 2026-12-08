@@ -250,7 +250,7 @@ impl Player {
 			let mut k = 0;
 			while k < 4 && reachable {
 				let pre = scenario::tech(gs, tech).prerequisites[k];
-				reachable = Player::tech_reachable(gs, player, pre) as u8 != 0;
+				reachable = Player::tech_reachable(gs, player, pre);
 				k += 1;
 			}
 			if reachable {
@@ -569,8 +569,8 @@ fn unlock_technology(
 		let points = game.unknown_340[ADVANCE_POINTS];
 		let cost = scenario::tech(cx.gs, t).cost;
 		let p = &mut cx.gs.players[pl];
-		p.victory_points[0] = cost * points + p.victory_points[0];
-		p.unknown_15b8[2] = cost * points + p.unknown_15b8[2];
+		p.victory_points[0] += cost * points;
+		p.unknown_15b8[2] += cost * points;
 	}
 	if scenario::tech(cx.gs, t).flags & TECH_CONNECTIONS != 0 {
 		TradeNet::recompute_city_connections(cx, 0);

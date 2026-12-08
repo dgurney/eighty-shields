@@ -432,7 +432,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 
 		Form::reset_form(cx, progress);
 	}
 	let tile_count = cx.gs.scenario.map.tile_count;
-	cx.gs.mp_object.battle_tiles = Some(vec![0; tile_count as u32 as usize]);
+	cx.gs.mp_object.battle_tiles = Some(vec![0; u32::from(tile_count) as usize]);
 	// A client tells the host it waits; the host waits for each client's
 	// go, then tells them all, and the game runs.
 	let send_go = |cx: &mut UiCx<'_>, to: u32, player: i32| {

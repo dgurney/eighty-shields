@@ -1760,8 +1760,8 @@ impl Choice {
 			add(yes(r.zone_of_control != 0), w);
 			add(if has(5) { 2 } else { 1 }, w);
 			add(if has(7) { 9 } else { 0 }, w);
-			add(if has(0xb) { 0 } else { 1 }, w);
-			add(if has(0xc) { 0 } else { 1 }, w);
+			add(i32::from(!has(0xb)), w);
+			add(i32::from(!has(0xc)), w);
 			add(if has(0x11) { 2 } else { 1 }, w);
 			add(if has(0x16) { 5 } else { 2 }, w);
 			let a = artillery();
@@ -1797,7 +1797,7 @@ impl Choice {
 			add(yes(r.zone_of_control != 0), w);
 			add(if has(5) { 2 } else { 1 }, w);
 			add(if has(7) { 9 } else { 0 }, w);
-			add(if has(0xb) { 0 } else { 1 }, w);
+			add(i32::from(!has(0xb)), w);
 			add(if has(0xc) { 2 } else { 3 }, w);
 			add(if has(0x16) { 5 } else { 2 }, w);
 			let a = artillery();
@@ -2252,10 +2252,8 @@ impl City {
 		let max_size = gs.scenario.rules.city_level_max_size;
 		let level = if size > max_size[1] {
 			2
-		} else if size > max_size[0] {
-			1
 		} else {
-			0
+			i32::from(size > max_size[0])
 		};
 		let mut n = level + 2;
 		let own = i32::from(gs.cities[city].owner);

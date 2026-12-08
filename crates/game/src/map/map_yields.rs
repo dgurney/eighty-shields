@@ -121,11 +121,7 @@ fn level_of(gs: &GameState, city: CityRef) -> i32 {
 	if size > gs.scenario.rules.city_level_max_size[1] {
 		return 2;
 	}
-	if size > gs.scenario.rules.city_level_max_size[0] {
-		1
-	} else {
-		0
-	}
+	i32::from(size > gs.scenario.rules.city_level_max_size[0])
 }
 
 fn golden_age(gs: &GameState, player: i32) -> bool {

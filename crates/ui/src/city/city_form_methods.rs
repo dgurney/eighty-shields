@@ -894,7 +894,6 @@ impl CityForm {
 	/// mouse's region becomes the worker's, with the sound. Whether it was
 	/// such a tile.
 	pub fn hover_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
-		let (mut tx_at, mut ty_at) = (0, 0);
 		let city = shown_city(cx, id);
 		// The player's city, or another's with the debug bits' 8.
 		if u32::from(cx.gs.cities[city].owner) != screen_player(cx) as u32
@@ -903,7 +902,8 @@ impl CityForm {
 			return false;
 		}
 		let main = cx.ui.main_screen.id;
-		if MainScreen::tile_from_point(cx, main, x, y, &mut tx_at, &mut ty_at) != 0 {
+		let (tx_at, ty_at, on_map) = MainScreen::tile_from_point(cx, main, x, y);
+		if !on_map {
 			return false;
 		}
 		let (tx, ty) = (tx_at, ty_at);
@@ -1363,11 +1363,11 @@ impl CityForm {
 		let icon = f.icons[kind as usize].0;
 		// The icon of what the stock lacks: an empty food or shield.
 		let empty = match kind {
-			6 => Some(f.icons[CityForm::EMPTY_FOOD_ICON as usize].0),
-			4 => Some(f.icons[CityForm::EMPTY_SHIELD_ICON as usize].0),
+			6 => Some(f.icons[CityForm::EMPTY_FOOD_ICON].0),
+			4 => Some(f.icons[CityForm::EMPTY_SHIELD_ICON].0),
 			_ => None,
 		};
-		let lost = f.icons[CityForm::LOST_FOOD_ICON as usize].0;
+		let lost = f.icons[CityForm::LOST_FOOD_ICON].0;
 		let food = kind == 6;
 		let surface = Some(SurfaceAt::Form(id));
 		// The grid's steps: the icon's size, or squeezed to fit the box, and

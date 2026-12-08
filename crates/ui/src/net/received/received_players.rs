@@ -113,10 +113,8 @@ pub fn receive_abandon_city(cx: &mut UiCx<'_>, message: &AbandonCityMessage) {
 			let metropolis = cx.gs.scenario.rules.city_level_max_size[1];
 			let level = if size > metropolis {
 				2
-			} else if size > town {
-				1
 			} else {
-				0
+				i32::from(size > town)
 			};
 			cx.ui.net.mp_abandons.steps[k] = level + 1;
 		}

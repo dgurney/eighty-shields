@@ -125,7 +125,7 @@ fn fork(child: impl FnOnce() -> bool) -> libc::pid_t {
 	if pid == 0 {
 		let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(child));
 		// SAFETY: ends the forked child without the parent's exit handlers.
-		unsafe { libc::_exit(if matches!(ok, Ok(true)) { 0 } else { 1 }) };
+		unsafe { libc::_exit(i32::from(!matches!(ok, Ok(true)))) };
 	}
 	assert!(pid > 0, "fork failed");
 	pid

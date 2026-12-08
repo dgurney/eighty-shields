@@ -232,9 +232,8 @@ pub fn main_screen_hold_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word
 		return 0;
 	}
 	let (x, y) = unpack(cx.gs, packed);
-	let (mut tx, mut ty) = (0, packed as i32);
 	let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-	MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tx, &mut ty);
+	let (tx, ty, _) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
 	if tx != x || ty != y || !drag_from_on_map(cx, id) {
 		return 0;
 	}
@@ -301,8 +300,8 @@ impl MainScreen {
 		reset_timer(cx, id, true);
 		end_drag(cx, id);
 		clear_drag(cx, id);
-		let (mut tx, mut ty) = (sx, sy);
-		if MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty) as u32 != 0 {
+		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		if !on_map {
 			return;
 		}
 		let Some(current) = screen(cx, id).current_unit_holder.current_unit else {
@@ -330,8 +329,8 @@ impl MainScreen {
 		if screen(cx, id).mode != 0 {
 			return;
 		}
-		let (mut tx, mut ty) = (sx, sy);
-		if MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty) as u32 != 0 {
+		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		if !on_map {
 			return;
 		}
 		let Some(u) = screen(cx, id).current_unit_holder.current_unit else {
@@ -378,8 +377,8 @@ impl MainScreen {
 		reset_timer(cx, id, true);
 		end_drag(cx, id);
 		clear_drag(cx, id);
-		let (mut tx, mut ty) = (0, sy);
-		if MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty) as u32 != 0 {
+		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		if !on_map {
 			return;
 		}
 		let m = mode(cx, id);
@@ -435,8 +434,8 @@ impl MainScreen {
 		}
 		end_drag(cx, id);
 		clear_drag(cx, id);
-		let (mut tx, mut ty) = (sx, sy);
-		if MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty) as u32 != 0 {
+		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		if !on_map {
 			return;
 		}
 		if mode(cx, id) != 0 {
@@ -446,9 +445,9 @@ impl MainScreen {
 				MainScreen::mode_cursor(cx, id, 0, hot_x, hot_y);
 			}
 			screen_mut(cx, id).unknown_4ed4 = -1;
-			let (mut mx, mut my) = (0, tx);
 			let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-			if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut mx, &mut my) as u32 != 0 {
+			let (mx, my, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+			if !on_map {
 				MainScreen::mode_target(cx, id, mx, my);
 				let mode = screen(cx, id).mode;
 				if mode != 0 && mode != NO_CURSOR {
@@ -485,8 +484,8 @@ impl MainScreen {
 		if input_off(cx) {
 			return;
 		}
-		let (mut tx, mut ty) = (sy, sx);
-		if MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty) as u32 != 0 {
+		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		if !on_map {
 			return;
 		}
 		if drag_from_on_map(cx, id) {
@@ -507,7 +506,8 @@ impl MainScreen {
 			}
 			screen_mut(cx, id).unknown_4ed4 = -1;
 			let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-			if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tx, &mut ty) as u32 != 0 {
+			let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+			if !on_map {
 				MainScreen::mode_target(cx, id, tx, ty);
 				let mode = screen(cx, id).mode;
 				if mode != 0 && mode != NO_CURSOR {
@@ -532,8 +532,8 @@ impl MainScreen {
 		if cx.ui.keys_off != 0 {
 			return;
 		}
-		let (mut tx, mut ty) = (sx, sy);
-		if MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty) as u32 != 0 {
+		let (_, _, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		if !on_map {
 			return;
 		}
 		reset_timer(cx, id, false);
@@ -611,8 +611,8 @@ impl MainScreen {
 		sy: i32,
 		city: &mut Option<CityRef>,
 	) -> i32 {
-		let (mut tx, mut ty) = (0, 0);
-		if MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty) as u32 != 0 {
+		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		if !on_map {
 			*city = None;
 			return -1;
 		}

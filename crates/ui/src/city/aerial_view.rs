@@ -268,10 +268,8 @@ impl AerialView {
 		let size = cx.gs.cities[city].population.size;
 		let mut layout = if size > max_size(cx.gs, 1) {
 			2
-		} else if size > max_size(cx.gs, 0) {
-			1
 		} else {
-			0
+			i32::from(size > max_size(cx.gs, 0))
 		};
 		// A plan lacks a building the city has where the largest plan has a
 		// lot for it and the plan none. The original asks it of the largest

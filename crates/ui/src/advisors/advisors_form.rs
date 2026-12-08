@@ -65,7 +65,7 @@ fn tab_y(tab: i32) -> i32 {
 
 fn tab_at(x: i32, y: i32) -> i32 {
 	for k in 0..TAB_COUNT {
-		if x >= TAB_X && x <= TAB_X + TAB_WIDTH && y >= tab_y(k) && y <= tab_y(k) + TAB_HEIGHT {
+		if (TAB_X..=TAB_X + TAB_WIDTH).contains(&x) && y >= tab_y(k) && y <= tab_y(k) + TAB_HEIGHT {
 			return k;
 		}
 	}

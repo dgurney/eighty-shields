@@ -321,7 +321,7 @@ impl Tile {
 	/// The renderer forwards the whole result to the camp slot
 	/// (MapRenderer::draw_buildings).
 	pub fn get_barbarian_tribe(&self) -> u32 {
-		self.barbarian_tribe as i32 as u32
+		i32::from(self.barbarian_tribe) as u32
 	}
 
 	pub fn get_building(&self) -> i16 {
@@ -330,7 +330,7 @@ impl Tile {
 
 	/// city_dword forwards the upper bytes with its answer in al (ai_units).
 	pub fn get_city(&self) -> u32 {
-		self.city as i32 as u32
+		i32::from(self.city) as u32
 	}
 
 	pub fn get_features(&self) -> u32 {

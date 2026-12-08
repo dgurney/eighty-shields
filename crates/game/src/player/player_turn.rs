@@ -169,7 +169,7 @@ fn military(gs: &mut GameState, u: UnitRef) -> bool {
 	{
 		return true;
 	}
-	Unit::has_military_ability(gs, u) as u8 != 0
+	Unit::has_military_ability(gs, u)
 }
 
 /// The gold an AI wants in its treasury for its upgrades: 16 by city, and
@@ -806,15 +806,14 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut TripleList, deal_b: 
 		}
 		let crt_rand = |cx: &mut Cx<'_>| cx.es.rand.rand() as i32;
 		let flag = not_multiplayer(cx.gs);
-		if Player::ai_offer_pact(cx.gs, player, deal_b, deal_a, q, flag, 1) as u8 != 0
+		if Player::ai_offer_pact(cx.gs, player, deal_b, deal_a, q, flag, 1)
 			&& (crt_rand(cx) % 3) as i16 == 0
 		{
 			offer(cx, player, q, deal_a, deal_b, OFFER_PACT, 0, 0);
 			continue;
 		}
 		let flag = not_multiplayer(cx.gs);
-		if Player::ai_offer_alliance(cx.gs, player, deal_b, deal_a, q, flag, 1, &mut amount) as u8
-			!= 0
+		if Player::ai_offer_alliance(cx.gs, player, deal_b, deal_a, q, flag, 1, &mut amount)
 			&& (crt_rand(cx) % 2) as i16 == 0
 		{
 			offer(
@@ -830,9 +829,7 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut TripleList, deal_b: 
 			continue;
 		}
 		let flag = not_multiplayer(cx.gs);
-		if Player::ai_offer_embargo(cx.gs, player, deal_b, deal_a, q, flag, 1, &mut amount) as u8
-			!= 0
-		{
+		if Player::ai_offer_embargo(cx.gs, player, deal_b, deal_a, q, flag, 1, &mut amount) {
 			crt_rand(cx);
 			offer(
 				cx,

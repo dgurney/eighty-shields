@@ -60,7 +60,7 @@ pub fn load(
 	.unwrap();
 	std::fs::copy(repo_saves().join(save), folder.join("test.SAV")).unwrap();
 	let guard = crate::testing::files(
-		install.clone(),
+		install,
 		civ3_io::vfs::GAME_FOLDER,
 		Some(scratch.path().to_path_buf()),
 	);

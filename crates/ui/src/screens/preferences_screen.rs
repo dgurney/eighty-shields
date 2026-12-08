@@ -120,10 +120,8 @@ fn draw_remaster_button(cx: &mut UiCx<'_>, id: WindowId) {
 	let button = cx.ui.remaster_button;
 	let state = if button.pressed {
 		2
-	} else if button.hovered {
-		1
 	} else {
-		0
+		usize::from(button.hovered)
 	};
 	if let Some(frame) = cx.ui.popup_button_art.state_fills[state] {
 		Surface::draw_sprite_frame(cx, SurfaceAt::Form(id), Some(&rect), Some(frame));

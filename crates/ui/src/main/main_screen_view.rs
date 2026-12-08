@@ -122,17 +122,10 @@ impl MainScreen {
 		self.tile_on_screen(gs, x, y, margin_x, margin_y) != 0
 	}
 
-	/// The tile under the point (sx, sy) of the map into `tile_x` and
-	/// `tile_y`, and 1 where it is off the map (0 on it, 0x004e3d69): floor
-	/// divisions of the point's two diagonals by a cell.
-	pub fn tile_from_point(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		sx: i32,
-		sy: i32,
-		tile_x: &mut i32,
-		tile_y: &mut i32,
-	) -> u8 {
+	/// The tile under the point (sx, sy) of the map, and whether it is on
+	/// the map (0x004e3d69): floor divisions of the point's two diagonals by
+	/// a cell.
+	pub fn tile_from_point(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) -> (i32, i32, bool) {
 		let hh = tile_height(cx.gs) / 2;
 		let hw = tile_width(cx.gs) / 2;
 		let s = screen(cx, id);
@@ -155,9 +148,7 @@ impl MainScreen {
 		let x = wrap_coord(x, map.width, map.wrap_flags & Map::WRAPS_X != 0);
 		let y = down - across - 1;
 		let y = wrap_coord(y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
-		*tile_x = x;
-		*tile_y = y;
-		u8::from(!map.in_bounds(x, y))
+		(x, y, map.in_bounds(x, y))
 	}
 
 	/// The tile shown, the map centred on it where it was not (true then).

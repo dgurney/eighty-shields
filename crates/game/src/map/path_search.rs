@@ -1068,7 +1068,7 @@ fn movement_cost_in_search(
 	if !on_map(to_x, to_y) || !on_map(x, y) {
 		return -1;
 	}
-	if direction > 8 || direction < 1 {
+	if !(1..=8).contains(&direction) {
 		return -1;
 	}
 	if direction == 8 {
@@ -1140,10 +1140,9 @@ fn movement_cost_in_search(
 					if memo.tile_has_barricade(gs, te, there)
 						&& held != player
 						&& !has_passage(gs, player, held)
+						&& ctx.u_moves_left * rate > most
 					{
-						if ctx.u_moves_left * rate > most {
-							return ctx.u_moves_left * rate;
-						}
+						return ctx.u_moves_left * rate;
 					}
 					return most;
 				}
@@ -1503,7 +1502,7 @@ impl TradeNet {
 		if !on_map(to_x, to_y) || !on_map(x, y) {
 			return -1;
 		}
-		if direction > 8 || direction < 1 {
+		if !(1..=8).contains(&direction) {
 			return -1;
 		}
 		if direction == 8 {

@@ -394,10 +394,6 @@ impl MainScreen {
 		// The debug unit's mode outlasts the selection, which the turn's
 		// loop also changes, so one popup can place several units.
 		if s.mode_5 != 0 || (s.mode != 0 && s.mode != CREATE_UNIT) {
-			// The tile under the mouse, which the callee writes into the
-			// argument slot of `unit` and the local below the return
-			// address, where the originals have them.
-			let (mut tile_x, mut tile_y) = (0, 0);
 			MainScreen::mode_reset(cx, id);
 			if screen(cx, id).mode != 0 {
 				let (hot_x, hot_y) = (cx.ui.cursor_hot_x[0], cx.ui.cursor_hot_y[0]);
@@ -405,8 +401,8 @@ impl MainScreen {
 			}
 			screen_mut(cx, id).unknown_4ed4 = -1;
 			let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-			if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) != 0
-			{
+			let (tile_x, tile_y, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+			if !on_map {
 				MainScreen::mode_target(cx, id, tile_x, tile_y);
 				let mode = screen(cx, id).mode;
 				if mode != 0 && mode != MainScreen::MODE_7F00 {
@@ -660,7 +656,7 @@ impl MainScreen {
 		let ctrl = key & 0x20000 != 0;
 		let shift = key & 0x10000 != 0;
 		key &= !0x30000;
-		ch = if (b'A' as i32..=b'Z' as i32).contains(&key) {
+		ch = if (i32::from(b'A')..=i32::from(b'Z')).contains(&key) {
 			key
 		} else {
 			ch
@@ -693,7 +689,7 @@ impl MainScreen {
 			let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(menu).scroll;
 			let dir = if scroll.direction >= 0 { -1 } else { 1 };
 			scroll.direction = dir;
-			let state = cx.ui.menu_scroll_arrows[if dir > 0 { 1 } else { 0 }];
+			let state = cx.ui.menu_scroll_arrows[usize::from(dir > 0)];
 			ContextMenu::set_state(cx, menu, -2, Some(state));
 			let item = ContextMenu::find(cx, menu, -2) as u32;
 			ContextMenu::draw_item(cx, menu, item as i32, 0);
@@ -1170,7 +1166,7 @@ impl MainScreen {
 		let tile = |cx: &UiCx<'_>, x: i32, y: i32| {
 			let map = &cx.gs.scenario.map;
 			let index = (((map.width >> 1) as u32).wrapping_mul(y as u32)
-				+ ((x as u16 as u32) >> 1))
+				+ (u32::from(x as u16) >> 1))
 				& 0xffff;
 			map.tile(cx.gs, index as i32)
 		};
@@ -1305,7 +1301,7 @@ impl MainScreen {
 				} else if is_multiplayer(cx.gs) {
 					crate::net::senders::send_goto(cx, u, city_x, city_y);
 				} else {
-					Unit::set_state(&mut cx.rules(), u, Unit::GO_TO as i32);
+					Unit::set_state(&mut cx.rules(), u, Unit::GO_TO);
 					cx.gs.units[u].goto_x = city_x;
 					cx.gs.units[u].goto_y = city_y;
 				}
@@ -1903,9 +1899,9 @@ fn end_mode(cx: &mut UiCx<'_>, id: WindowId) {
 /// which it reads no more.
 fn retarget(cx: &mut UiCx<'_>, id: WindowId) {
 	screen_mut(cx, id).unknown_4ed4 = -1;
-	let (mut tile_x, mut tile_y) = (0, 0);
 	let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-	if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) != 0 {
+	let (tile_x, tile_y, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+	if !on_map {
 		MainScreen::mode_target(cx, id, tile_x, tile_y);
 		let mode = screen(cx, id).mode;
 		if mode != 0 && mode != MainScreen::MODE_7F00 {

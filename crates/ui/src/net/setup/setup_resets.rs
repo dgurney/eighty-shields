@@ -46,7 +46,7 @@ impl MpSession {
 /// choices as the map holds them (Map::world, the final ones), a new seed,
 /// difficulty 2 and no machines nor address.
 pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
-	let world = cx.gs.scenario.map.world.clone();
+	let world = cx.gs.scenario.map.world;
 	let s = &mut cx.ui.net.mp_setup;
 	s.game_type = 0;
 	s.game_kind = 0;

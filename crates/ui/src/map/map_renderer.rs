@@ -651,9 +651,8 @@ pub fn tiles(
 		(x - 1, y - 1, x1, y + 1)
 	} else if let Some(clip) = rect {
 		let id = cx.ui.main_screen.id;
-		let (mut x0, mut y0, mut x1, mut y1) = (0, 0, 0, 0);
-		MainScreen::tile_from_point(cx, id, clip.left, clip.top, &mut x0, &mut y0);
-		MainScreen::tile_from_point(cx, id, clip.right, clip.bottom, &mut x1, &mut y1);
+		let (x0, y0, _) = MainScreen::tile_from_point(cx, id, clip.left, clip.top);
+		let (x1, y1, _) = MainScreen::tile_from_point(cx, id, clip.right, clip.bottom);
 		set_clip(cx, surface, Some(clip));
 		(x0, y0, x1, y1)
 	} else {
@@ -2457,10 +2456,9 @@ pub fn draw_screen_fog(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 		)
 	};
 	let (x0, x1, y0, y1) = if let Some(clip) = rect {
-		let (mut x0_at, mut y0_at, mut x1_at, mut y1_at) = (0, 0, 0, 0);
 		let id = cx.ui.main_screen.id;
-		MainScreen::tile_from_point(cx, id, clip.left, clip.top, &mut x0_at, &mut y0_at);
-		MainScreen::tile_from_point(cx, id, clip.right, clip.bottom, &mut x1_at, &mut y1_at);
+		let (x0_at, y0_at, _) = MainScreen::tile_from_point(cx, id, clip.left, clip.top);
+		let (x1_at, y1_at, _) = MainScreen::tile_from_point(cx, id, clip.right, clip.bottom);
 		let gs = &*cx.gs;
 		let mut x0 = wrap_x(gs, x0_at - 1);
 		let mut y0 = wrap_y(gs, y0_at - 1);

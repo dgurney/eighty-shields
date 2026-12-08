@@ -97,11 +97,10 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 			}
 			for sy in (-64..800).step_by(29) {
 				for sx in (-64..1100).step_by(37) {
-					let (mut tx, mut ty) = (0, 0);
-					let off = MainScreen::tile_from_point(cx, id, sx, sy, &mut tx, &mut ty);
+					let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
 					d1.mix(tx);
 					d1.mix(ty);
-					d1.mix(i32::from(off));
+					d1.mix(i32::from(!on_map));
 				}
 			}
 			for speed in -1..4 {

@@ -312,7 +312,7 @@ fn tile_place(cx: &UiCx<'_>, i: u32) -> (u32, u32) {
 /// The landmass of a city's tile.
 fn landmass_of(cx: &UiCx<'_>, city: CityRef) -> i16 {
 	let at = &cx.gs.cities[city];
-	let (tx, ty) = (at.x as u16 as u32, at.y as u16 as u32);
+	let (tx, ty) = (u32::from(at.x as u16), u32::from(at.y as u16));
 	let map = &cx.gs.scenario.map;
 	let index = ((map.width >> 1) as u32)
 		.wrapping_mul(ty)
@@ -1493,7 +1493,7 @@ impl TradeAdvisor {
 			d if d < 0 => 1,
 			_ => 0,
 		};
-		if y > 0x299 || y < 0x157 {
+		if !(0x157..=0x299).contains(&y) {
 			return;
 		}
 		if (0..=0xf4).contains(&x) {

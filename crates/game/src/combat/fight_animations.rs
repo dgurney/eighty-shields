@@ -300,7 +300,7 @@ impl Unit {
 	/// fortifying where nothing of it is queued (0x005cd490).
 	pub fn set_network_ready(gs: &mut GameState, unit: UnitRef, ready: bool) {
 		gs.units[unit].network_ready = u8::from(ready);
-		if !ready || gs.units[unit].state != Unit::FORTIFIED || is_multiplayer(gs) as u8 == 0 {
+		if !ready || gs.units[unit].state != Unit::FORTIFIED || !is_multiplayer(gs) {
 			return;
 		}
 		let id = gs.units[unit].id;

@@ -193,7 +193,7 @@ fn pickers(cx: &UiCx<'_>, id: WindowId) -> [PickerRef; 3] {
 }
 
 fn box_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
-	if x < PAD_X - 2 || x > CLIENT_W - PAD_X {
+	if !(PAD_X - 2..=CLIENT_W - PAD_X).contains(&x) {
 		return -1;
 	}
 	let d = dialog(cx, id);
@@ -600,10 +600,8 @@ impl RemasterSettingsDialog {
 			}
 			let state = if d.checked[i] {
 				2
-			} else if d.hovered_box == i as i32 {
-				1
 			} else {
-				0
+				usize::from(d.hovered_box == i as i32)
 			};
 			let row = d.box_rows[i];
 			let sprite = cx.ui.check_box_sprites[state];

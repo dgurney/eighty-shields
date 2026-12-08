@@ -684,7 +684,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 				}
 			}
 		}
-		if years > 1 || years < 0 {
+		if !(0..=1).contains(&years) {
 			let last = &mut cx.gs.game.date;
 			last.io.assign(&now.io);
 			last.text = now.text;
@@ -705,10 +705,8 @@ pub fn climate(cx: &mut Cx<'_>) {
 		3
 	} else if pollution > tiles >> 2 {
 		2
-	} else if pollution > 0 {
-		1
 	} else {
-		0
+		i32::from(pollution > 0)
 	};
 	let times_left = pollution / 10 + 1;
 	let mut n = times_left;
@@ -840,7 +838,7 @@ impl Map {
 			for pass in 0..2 {
 				let mut k = 0;
 				while k < slots && !found {
-					let at = order[k as usize] as u16 as i32;
+					let at = i32::from(order[k as usize] as u16);
 					k += 1;
 					let (tx, ty) = place_of(&cx.gs.scenario.map, at, "map_resource_runs_out");
 					let on = cx.gs.scenario.map.tile_xy(tx, ty);
@@ -864,7 +862,7 @@ impl Map {
 			}
 			let mut k = 0;
 			while k < slots && !found {
-				let at = order[k as usize] as u16 as i32;
+				let at = i32::from(order[k as usize] as u16);
 				k += 1;
 				let (tx, ty) = place_of(&cx.gs.scenario.map, at, "map_resource_runs_out");
 				let sx = (tx as u32 & 0xFFFF) as i32;

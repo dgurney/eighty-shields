@@ -115,9 +115,7 @@ fn line_kind(cx: &UiCx<'_>, lines: &civ3_engine::ui::name_list::NameList) -> u32
 }
 
 fn line_name(cx: &UiCx<'_>, lines: &civ3_engine::ui::name_list::NameList) -> Option<Vec<u8>> {
-	if lines.list.first.is_none() {
-		return None;
-	}
+	lines.list.first?;
 	lines.cursor_name(cx.es).map(<[u8]>::to_vec)
 }
 
@@ -261,16 +259,16 @@ impl Popup {
 				set_fonts(cx, frame, id);
 			}
 			let mut least = 0;
-			if let Some(picker) = cx.es.text_param_lists[0].picker {
-				if let Some(selected) = Picker::selected_text(cx, picker) {
-					let mut width = text_width(cx, own, Some(&selected));
-					width = if width < 200 {
-						200
-					} else {
-						text_width(cx, own, Some(&selected))
-					};
-					least = width + popup(cx, id).unknown_1fac[1] + 50;
-				}
+			if let Some(picker) = cx.es.text_param_lists[0].picker
+				&& let Some(selected) = Picker::selected_text(cx, picker)
+			{
+				let mut width = text_width(cx, own, Some(&selected));
+				width = if width < 200 {
+					200
+				} else {
+					text_width(cx, own, Some(&selected))
+				};
+				least = width + popup(cx, id).unknown_1fac[1] + 50;
 			}
 			let p = popup(cx, id);
 			let w = p.width.max(least);

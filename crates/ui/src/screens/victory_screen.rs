@@ -792,11 +792,7 @@ impl VictoryScreen {
 			draw_remark(cx, id);
 		}
 		let hovered = screen(cx, id).hovered;
-		let r#box = cx.ui.exit_x_sprites[if hovered == VictoryScreen::CLOSE_BOX {
-			1
-		} else {
-			0
-		}];
+		let r#box = cx.ui.exit_x_sprites[usize::from(hovered == VictoryScreen::CLOSE_BOX)];
 		draw_at(cx, id, Held(r#box), left + CLOSE_X, top + CLOSE_Y);
 	}
 }

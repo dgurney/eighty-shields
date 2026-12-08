@@ -350,7 +350,7 @@ fn description_read(cx: &mut UiCx<'_>) {
 	};
 	cx.ui.net.session.description = d.clone();
 	if remark_on(cx, 1) {
-		let mut name: Vec<u16> = d.name.iter().map(|&c| c as i8 as i16 as u16).collect();
+		let mut name: Vec<u16> = d.name.iter().map(|&c| i16::from(c as i8) as u16).collect();
 		name.push(0);
 		let flags = if d.migrate_host {
 			SESSION_MIGRATE_HOST

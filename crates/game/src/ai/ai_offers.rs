@@ -185,7 +185,7 @@ impl Player {
 		append(theirs, ITEM_TREATY, PACT, 0);
 		add_passage(gs, p, q, theirs, ours);
 		let lump = gold;
-		let a_turn = lump / GOLD_TURNS + if lump % GOLD_TURNS > 0 { 1 } else { 0 };
+		let a_turn = lump / GOLD_TURNS + i32::from(lump % GOLD_TURNS > 0);
 		if a_turn > 0 {
 			append(theirs, ITEM_GOLD, GOLD_A_TURN, a_turn);
 		}
