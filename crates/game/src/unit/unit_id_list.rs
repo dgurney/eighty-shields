@@ -17,13 +17,13 @@ fn node(list: &mut UnitIdList, id: i32) -> UnitIdNodeRef {
 
 impl UnitIdNode {
 	/// Slot 0, its scalar deleting destructor: the node's destructor does
-	/// nothing; with bit 0 it is freed from its list's nodes. The node.
+	/// nothing; where `free` it is freed from its list's nodes. The node.
 	pub fn delete_with(
 		nodes: &mut NodeStore<UnitIdNode>,
 		node: UnitIdNodeRef,
-		flags: u32,
+		free: bool,
 	) -> UnitIdNodeRef {
-		if flags & 1 != 0 {
+		if free {
 			nodes.remove(node);
 		}
 		node
@@ -95,7 +95,7 @@ impl UnitIdList {
 		let mut cur = self.first;
 		while let Some(node) = cur {
 			let next = self.nodes[node].next;
-			UnitIdNode::delete_with(&mut self.nodes, node, 1);
+			UnitIdNode::delete_with(&mut self.nodes, node, true);
 			cur = next;
 		}
 		self.first = None;

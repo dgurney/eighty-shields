@@ -811,16 +811,16 @@ impl PickerField {
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its deleting destructor,
 	/// through the form's vtable.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		PickerField::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same through the surface's.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		PickerField::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		PickerField::delete_instance(cx, id, free);
 	}
 
 	/// Its slot 0xd4 (0x00621db0), its button's press: the button's state at
@@ -954,9 +954,9 @@ pub fn drop_list_form_chosen(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
 
 /// Its popup's deleting destructor (0x006221d0 through the form's vtable,
 /// 0x006221f0 through the surface's).
-pub fn picker_popup_delete(cx: &mut UiCx<'_>, popup: WindowId, flags: u32) {
+pub fn picker_popup_delete(cx: &mut UiCx<'_>, popup: WindowId, free: bool) {
 	PickerPopup::destruct(cx, popup);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, popup);
 	}
 }

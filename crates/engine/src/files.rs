@@ -154,13 +154,11 @@ impl MappedFile {
 		self.close();
 	}
 
-	/// The deleting destructor (its vtable's slot 0): destroyed, and taken
-	/// out of the engine state's mapped files for bit 0 of `flags`.
-	pub fn scalar_deleting_destructor(es: &mut EngineState, file: MappedFileRef, flags: u32) {
+	/// Destroyed and taken out of the engine state's mapped files (its
+	/// deleting destructor, slot 0).
+	pub fn delete(es: &mut EngineState, file: MappedFileRef) {
 		es.mapped_files[file].destruct();
-		if flags & 1 != 0 {
-			es.mapped_files.remove(file);
-		}
+		es.mapped_files.remove(file);
 	}
 
 	/// open(path): what it had closed, the file found along the

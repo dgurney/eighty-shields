@@ -853,18 +853,18 @@ impl PalaceView {
 	}
 
 	/// Its scalar deleting destructor, slot 0 of its vtable: its
-	/// destructor, and its storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// destructor, and its storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		PalaceView::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// The same from its surface's (slot 0xc), which `this` 0x274 into the
 	/// form is.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		PalaceView::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		PalaceView::delete_instance(cx, id, free);
 	}
 }
 

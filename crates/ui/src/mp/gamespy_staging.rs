@@ -126,16 +126,16 @@ impl GamespyStaging {
 
 	/// The deleting destructor (its vtable's slot 0, 0x004968c0): the
 	/// destructor, and the storage freed where `flags` has 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		GamespyStaging::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// The same from its surface's (0x004997e0).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		GamespyStaging::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		GamespyStaging::delete_instance(cx, id, free);
 	}
 }
 

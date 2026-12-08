@@ -114,16 +114,16 @@ impl GameMenu {
 // TutorialPopup: tutorial_popup_vtable, 0x0066f910, tutorial_popup_part_vtable, 0x0066f8fc
 impl TutorialPopup {
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		tutorial_popup_delete(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		tutorial_popup_delete(cx, id, free);
 	}
 	/// `void paint()`, slot 0x58.
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		tutorial_popup_paint(cx, id)
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		tutorial_popup_part_delete(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		tutorial_popup_part_delete(cx, id, free);
 	}
 	/// `void reset_contents()`.
 	pub fn reset_contents(cx: &mut UiCx<'_>, id: WindowId) {

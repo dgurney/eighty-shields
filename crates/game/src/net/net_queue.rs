@@ -198,7 +198,7 @@ impl NetQueue {
 	}
 
 	/// (0x00483fe0, net_queue_delete) The vtable's slot 0, the scalar deleting
-	/// destructor: the destructor, then the queue freed where bit 0 of `flags`
+	/// destructor: the destructor, then the queue freed where `free`
 	/// is set; the queue is the network object's, freed with it.
 	pub fn delete_queue(&mut self) {
 		self.io.vtable = vtable!(DATAIO_VTABLE);

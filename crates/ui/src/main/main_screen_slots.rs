@@ -32,9 +32,9 @@ impl RightClickMenu {
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x004d7ad0): its
 	/// destructor (0x004d7a70, the menu's), then its flags tested; the
 	/// one menu is a static, whose storage the interface's.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		ContextMenu::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
@@ -42,8 +42,8 @@ impl RightClickMenu {
 	/// `void delete_owned(uint32_t)`: the deleting destructor of the
 	/// surface part's vtable (0x004edea0), which takes its part back to the
 	/// menu.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		RightClickMenu::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		RightClickMenu::delete_instance(cx, id, free);
 	}
 
 	/// The menu's More item's direction flipped (0x004d7ba0), its arrow
@@ -154,9 +154,9 @@ pub fn context_menu_more(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
 
 /// The main screen's DataIO part's deleting destructor (0x004edec0),
 /// which takes its part back to the screen.
-pub fn main_screen_dataio_delete(cx: &mut UiCx<'_>, flags: u32) -> WindowId {
+pub fn main_screen_dataio_delete(cx: &mut UiCx<'_>, free: bool) -> WindowId {
 	let screen = cx.ui.main_screen.id;
-	MainScreen::delete_instance(cx, screen, flags);
+	MainScreen::delete_instance(cx, screen, free);
 	screen
 }
 
@@ -169,9 +169,9 @@ pub fn main_screen_record_size(io: &DataIOBase) -> u32 {
 impl MainScreen {
 	/// Its deleting destructor (0x004df330): its destructor, then its
 	/// flags tested.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		MainScreen::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
@@ -186,8 +186,8 @@ impl MainScreen {
 
 	/// `void delete_owned(uint32_t)`: its surface part's deleting
 	/// destructor (0x004edeb0), of the screen the part is of.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		MainScreen::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		MainScreen::delete_instance(cx, id, free);
 	}
 
 	/// The mouse wheel's scroll of the map by `delta` (0x004de3a0): two

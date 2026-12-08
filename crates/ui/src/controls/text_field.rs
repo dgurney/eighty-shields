@@ -197,7 +197,7 @@ impl TextFieldGroupState {
 	pub fn reset_fields(cx: &mut UiCx<'_>, id: WindowId) {
 		for k in 0..TextFieldGroupState::COUNT as usize {
 			if let Some(field) = TextFieldGroupState::of(&cx.ui.windows, id).fields[k] {
-				dispatch::delete_instance(cx, field, 1);
+				dispatch::delete_instance(cx, field, true);
 				let state = TextFieldGroupState::of_mut(&mut cx.ui.windows, id);
 				state.fields[k] = None;
 				state.limits[k] = DEFAULT_LIMIT;
@@ -475,7 +475,7 @@ fn make_field(
 	part: &PartLayout,
 ) -> u32 {
 	if let Some(old) = TextFieldGroupState::of(&cx.ui.windows, id).fields[k] {
-		dispatch::delete_instance(cx, old, 1);
+		dispatch::delete_instance(cx, old, true);
 	}
 	// The original's operator new of the field, which fails with 4.
 	let field = cx.ui.windows.make::<TextField>(cx.es).id;

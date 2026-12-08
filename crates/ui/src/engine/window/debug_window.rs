@@ -60,17 +60,17 @@ impl DebugWindow {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		DebugWindow::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the surface's deleting destructor,
 	/// which jumps to the window's with the same flag.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		DebugWindow::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		DebugWindow::delete_instance(cx, id, free);
 	}
 }
 

@@ -229,18 +229,18 @@ impl Control {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Control::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: its surface's slot 3, which reaches
 	/// the control's.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		Control::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		Control::delete_instance(cx, id, free);
 	}
 
 	/// `void reset()`, slot 0x170: its form reset, its fields back to the

@@ -155,8 +155,7 @@ const VICTORY_POINT_FLAGS: u32 = 0x26000;
 impl CampaignEntry {
 	/// An entry's scalar deleting destructor, slot 0 of its vtable: its
 	/// DataIO's destructor. The vector's entries are freed with its block.
-	pub fn delete_this(&mut self, flags: u32) {
-		let _ = flags;
+	pub fn delete_this(&mut self) {
 		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 

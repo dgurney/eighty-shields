@@ -20,7 +20,6 @@ use crate::state::GameState;
 const STR_CONT: &[u8] = b"CONT";
 
 const FIRST_CAPACITY: i32 = 100;
-const DELETE_ARRAY: u32 = 3;
 
 fn release_slots(deferred: &mut DeferredDeletions, list: &mut IdList<ContinentRef>) {
 	let capacity = list.capacity.max(0) as usize;
@@ -143,26 +142,24 @@ impl Continent {
 		fseek(file, left as i32, 1)
 	}
 
-	/// The vector deleting destructor of the map's array of landmasses that
-	/// starts at `first`, slot 0 of both its vtables: for `flags` bit 1 the
-	/// array that it begins ended (each continent's destructor, from the
-	/// last) and for bit 0 freed; else the continent's own destructor and for
-	/// bit 0 its free. The destructors leave the fields as they are.
-	pub fn vector_delete(gs: &mut GameState, first: ContinentRef, flags: u32) {
-		if flags & 2 == 0 {
-			if flags & 1 != 0 {
-				gs.continents.remove(first);
-			}
-			return;
+	/// The continent's destructor and, where `free`, its free (slot 0 of both
+	/// its vtables, its vector deleting destructor for one continent). The
+	/// destructor leaves the fields as they are.
+	pub fn delete(gs: &mut GameState, continent: ContinentRef, free: bool) {
+		if free {
+			gs.continents.remove(continent);
 		}
+	}
+
+	/// The map's array of landmasses that starts at `first` ended and freed,
+	/// from the last (the vector deleting destructor for the array).
+	pub fn delete_array(gs: &mut GameState, first: ContinentRef) {
 		let array = match &gs.scenario.map.continents {
 			Some(array) if array.first() == Some(&first) => array.clone(),
 			_ => vec![first],
 		};
-		if flags & 1 != 0 {
-			for &continent in array.iter().rev() {
-				gs.continents.remove(continent);
-			}
+		for &continent in array.iter().rev() {
+			gs.continents.remove(continent);
 		}
 	}
 }
@@ -234,7 +231,7 @@ impl Map {
 	pub fn make_continents(gs: &mut GameState, count: i32) {
 		if let Some(array) = gs.scenario.map.continents.as_ref() {
 			if let Some(&first) = array.first() {
-				Continent::vector_delete(gs, first, DELETE_ARRAY);
+				Continent::delete_array(gs, first);
 			}
 			gs.scenario.map.continents = None;
 		}

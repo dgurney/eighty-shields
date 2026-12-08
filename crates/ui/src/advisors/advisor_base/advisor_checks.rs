@@ -298,7 +298,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 		write!(out, " {c}").unwrap();
 	}
 	writeln!(out, " fourcc {:08x} size {}", rec.io.fourcc, rec.io.size).unwrap();
-	ForeignAdvisor::delete_instance(cx, foreign, 1);
+	ForeignAdvisor::delete_instance(cx, foreign, true);
 }
 
 #[test]

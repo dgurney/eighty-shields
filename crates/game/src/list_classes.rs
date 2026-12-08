@@ -157,8 +157,8 @@ impl<T> SaveBytes for NodeStore<T> {
 impl Continent {
 	/// The list item's slot 0 (continent_item_vtable): the landmass's
 	/// vector deleting destructor.
-	pub fn delete_with(gs: &mut GameState, continent: ContinentRef, flags: u32) {
-		Continent::vector_delete(gs, continent, flags);
+	pub fn delete_with(gs: &mut GameState, continent: ContinentRef, free: bool) {
+		Continent::delete(gs, continent, free);
 	}
 }
 
@@ -168,37 +168,35 @@ impl Continent {
 impl MapBuilding {
 	/// The slot as a list calls it: the function of the building's item
 	/// vtable.
-	pub fn delete_with(cx: &mut Cx<'_>, building: MapBuildingRef, flags: u32) {
+	pub fn delete_with(cx: &mut Cx<'_>, building: MapBuildingRef, free: bool) {
 		match cx.gs.map_buildings[building].item_vtable {
-			v if v == COLONY_ITEM_VTABLE => MapBuilding::colony_delete_with(cx, building, flags),
-			v if v == AIRFIELD_ITEM_VTABLE => {
-				MapBuilding::airfield_delete_with(cx, building, flags)
-			}
-			v if v == OUTPOST_ITEM_VTABLE => MapBuilding::outpost_delete_with(cx, building, flags),
+			v if v == COLONY_ITEM_VTABLE => MapBuilding::colony_delete_with(cx, building, free),
+			v if v == AIRFIELD_ITEM_VTABLE => MapBuilding::airfield_delete_with(cx, building, free),
+			v if v == OUTPOST_ITEM_VTABLE => MapBuilding::outpost_delete_with(cx, building, free),
 			v if v == RADAR_TOWER_ITEM_VTABLE => {
-				MapBuilding::radar_tower_delete_with(cx, building, flags)
+				MapBuilding::radar_tower_delete_with(cx, building, free)
 			}
-			_ => MapBuilding::victory_location_delete_with(cx, building, flags),
+			_ => MapBuilding::victory_location_delete_with(cx, building, free),
 		}
 	}
 
-	pub fn colony_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, flags: u32) {
-		building.delete_this(cx, flags);
+	pub fn colony_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, free: bool) {
+		building.delete_this(cx, free);
 	}
 
-	pub fn airfield_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, flags: u32) {
-		building.delete_this(cx, flags);
+	pub fn airfield_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, free: bool) {
+		building.delete_this(cx, free);
 	}
 
-	pub fn outpost_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, flags: u32) {
-		building.delete_this(cx, flags);
+	pub fn outpost_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, free: bool) {
+		building.delete_this(cx, free);
 	}
 
-	pub fn radar_tower_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, flags: u32) {
-		building.delete_this(cx, flags);
+	pub fn radar_tower_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, free: bool) {
+		building.delete_this(cx, free);
 	}
 
-	pub fn victory_location_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, flags: u32) {
-		building.delete_this(cx, flags);
+	pub fn victory_location_delete_with(cx: &mut Cx<'_>, mut building: MapBuildingRef, free: bool) {
+		building.delete_this(cx, free);
 	}
 }

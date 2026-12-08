@@ -26,7 +26,7 @@ impl LandmassList {
 	pub fn destruct(cx: &mut Cx<'_>) {
 		let landmasses = cx.gs.scenario.map.landmasses.delete_items();
 		for landmass in landmasses {
-			Continent::delete_with(cx.gs, landmass, 1);
+			Continent::delete_with(cx.gs, landmass, true);
 		}
 	}
 }
@@ -125,12 +125,12 @@ impl Map {
 		}
 	}
 
-	/// The map's destructor and, with bit 0, its free; the map is the
-	/// scenario's, freed with it. The map's own (0x005dc3cf) has nothing of
+	/// The map's deleting destructor; the map is the scenario's, freed with
+	/// it. The map's own (0x005dc3cf) has nothing of
 	/// its own: its renderer's end (its resource sprites freed, then its
 	/// sprites and surface), its landmasses' list's, and its DataIO's come as
 	/// its members' and bases'.
-	pub fn scalar_deleting_destructor(cx: &mut Cx<'_>) {
+	pub fn delete(cx: &mut Cx<'_>) {
 		cx.ui.map_renderer_end(cx.gs, cx.es);
 		LandmassList::destruct(cx);
 		destruct_dataio(&mut cx.gs.scenario.map.world_record);
@@ -140,7 +140,7 @@ impl Map {
 	/// The scalar deleting destructor of the map whose WRLD record it is (the
 	/// record's vtable's slot 0).
 	pub fn world_delete_this(cx: &mut Cx<'_>) {
-		Map::scalar_deleting_destructor(cx);
+		Map::delete(cx);
 	}
 }
 

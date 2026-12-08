@@ -114,16 +114,16 @@ impl MpSession {
 
 	/// Its deleting destructor, slot 0 of mp_session_vtable (0x004966d0):
 	/// the destructor, and the storage freed where `flags` has 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		MpSession::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// The same from its surface's slot 3 (0x004961d0).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		MpSession::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		MpSession::delete_instance(cx, id, free);
 	}
 
 	/// Its members' handles, in the order of their places.

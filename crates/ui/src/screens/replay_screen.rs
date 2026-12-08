@@ -127,18 +127,18 @@ fn last_turn(cx: &mut UiCx<'_>) -> i32 {
 
 impl B {
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor
-	/// (0x0058c630), and its storage freed for flag 1 (0x0058c610).
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// (0x0058c630), and its storage freed where `free` (0x0058c610).
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		B::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same from the surface part's
 	/// vtable (0x0058ff40, its slot 0xc).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		B::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		B::delete_instance(cx, id, free);
 	}
 
 	/// (0x0058c7d0) The screen shown at the end of a game: set up, its

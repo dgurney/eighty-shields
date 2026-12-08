@@ -190,17 +190,17 @@ impl ScienceAdvisor {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		ScienceAdvisor::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same from its surface's vtable.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		ScienceAdvisor::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		ScienceAdvisor::delete_instance(cx, id, free);
 	}
 
 	/// `void paint()`, slot 0x58: cleared, its columns' lines, twice each,
@@ -257,7 +257,7 @@ mod tests {
 		assert_eq!(s.players, [-1; 16]);
 		assert!(s.player_texts.iter().all(|text| text[0] == 0));
 		let arrows = s.arrows;
-		ScienceAdvisor::delete_instance(cx, id, 1);
+		ScienceAdvisor::delete_instance(cx, id, true);
 		assert!(!cx.ui.windows.contains(id));
 		assert!(arrows.iter().all(|arrow| !cx.ui.windows.contains(arrow.id)));
 	}

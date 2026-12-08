@@ -436,8 +436,7 @@ impl CampaignRecord {
 
 	/// Its deleting destructor (slot 0): its entries destroyed and their
 	/// block freed, then its DataIO's. The game's record is never freed.
-	pub fn delete_this(&mut self, flags: u32) {
-		let _ = flags;
+	pub fn delete_this(&mut self) {
 		self.entries.destroy_all();
 		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}

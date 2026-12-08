@@ -109,9 +109,9 @@ impl FileDialog {
 		choose(self, Kind::Open, name)
 	}
 
-	/// The deleting destructor: the destructor, which only restores the
-	/// class; its storage is its owner's to free where `flags` has bit 0.
-	pub fn scalar_deleting_destructor(&mut self) {
+	/// Its destructor, which only restores the class; its storage is its
+	/// owner's.
+	pub fn destruct(&mut self) {
 		self.vtable = civ3_base::vtable!(FILE_DIALOG_VTABLE);
 	}
 

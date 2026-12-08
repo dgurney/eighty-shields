@@ -827,16 +827,16 @@ impl Governor {
 	}
 
 	/// The deleting destructor (the vtable's slot 0).
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Governor::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// The same from its surface's vtable (0x0066ce78, slot 0xc).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		Governor::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		Governor::delete_instance(cx, id, free);
 	}
 }
 

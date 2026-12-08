@@ -132,7 +132,7 @@ fn clear(list: &mut TripleList) {
 	let mut at = list.head;
 	while let Some(node) = at {
 		let next = list.nodes[node].next;
-		TripleNode::delete_with(&mut list.nodes, node, 1);
+		TripleNode::delete_with(&mut list.nodes, node, true);
 		at = next;
 	}
 	list.head = None;

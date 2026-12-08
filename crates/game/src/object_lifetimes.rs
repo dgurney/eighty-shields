@@ -7,8 +7,7 @@
 //!
 //! An object of an arena is freed by its removal from the arena; one that
 //! is a member of another, or an original global, is freed with what holds
-//! it, so a deleting destructor of one with bit 0 has nothing of its own to
-//! free (no caller asks it to).
+//! it, so deleting one frees nothing of its own (no caller asks it to).
 //!
 //! The constructors' and the records' blocks point into the object that
 //! holds the record: a record's place (`BlockBound`) is that object and the
@@ -196,7 +195,7 @@ impl CitizensList {
 	pub fn destruct(cx: &mut Cx<'_>, city: CityRef) {
 		let citizens = cx.gs.cities[city].citizens.delete_items();
 		for citizen in citizens {
-			Citizen::delete_with(cx.gs, citizen, 1);
+			Citizen::delete_with(cx.gs, citizen, true);
 		}
 	}
 }
@@ -204,17 +203,17 @@ impl CitizensList {
 impl Citizen {
 	/// A citizen's list item's slot 0: the citizen's deleting destructor,
 	/// from the item 0x1c into it.
-	pub fn delete_with(gs: &mut GameState, citizen: CitizenRef, flags: u32) {
-		Citizen::delete_this(gs, citizen, flags);
+	pub fn delete_with(gs: &mut GameState, citizen: CitizenRef, free: bool) {
+		Citizen::delete_this(gs, citizen, free);
 	}
 
 	/// Its destructor, its bases' (its item's as it ends, then the
-	/// DataIO's), and with bit 0 the citizen freed.
-	pub fn delete_this(gs: &mut GameState, citizen: CitizenRef, flags: u32) {
+	/// DataIO's), and where `free` the citizen freed.
+	pub fn delete_this(gs: &mut GameState, citizen: CitizenRef, free: bool) {
 		let c = &mut gs.citizens[citizen];
 		c.list_item.vtable = LIST_ITEM_VTABLE;
 		destruct_dataio(&mut c.io);
-		if flags & 1 != 0 {
+		if free {
 			gs.citizens.remove(citizen);
 		}
 	}
@@ -222,7 +221,7 @@ impl Citizen {
 
 impl CityBuildings {
 	/// Slot 0: the destructor; a city's buildings are freed with the city.
-	pub fn delete_this(&mut self, _flags: u32) {
+	pub fn delete_this(&mut self, _free: bool) {
 		self.destruct();
 	}
 
@@ -243,7 +242,7 @@ fn population_place(city: CityRef) -> BlockBound {
 
 impl CityPopulation {
 	/// Slot 0: the DataIO's destructor; it is freed with its city.
-	pub fn delete_this(&mut self, _flags: u32) {
+	pub fn delete_this(&mut self, _free: bool) {
 		destruct_dataio(&mut self.io);
 	}
 
@@ -288,13 +287,13 @@ macro_rules! owning_list_ends {
 }
 
 owning_list_ends! {
-	CityIdList: city_list, |cx: &mut Cx<'_>, city| City::delete_with(cx, city, 1);
-	ColonyIdList: colony_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, 1);
-	AirbaseIdList: airbase_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, 1);
-	OutpostIdList: outpost_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, 1);
-	RadarTowerIdList: radar_tower_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, 1);
-	VictoryLocationIdList: victory_location_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, 1);
-	UnitList: unit_list, |cx: &mut Cx<'_>, unit| Unit::delete_with(cx, unit, 1);
+	CityIdList: city_list, |cx: &mut Cx<'_>, city| City::delete_with(cx, city, true);
+	ColonyIdList: colony_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, true);
+	AirbaseIdList: airbase_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, true);
+	OutpostIdList: outpost_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, true);
+	RadarTowerIdList: radar_tower_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, true);
+	VictoryLocationIdList: victory_location_list, |cx: &mut Cx<'_>, b| crate::tile::MapBuilding::delete_with(cx, b, true);
+	UnitList: unit_list, |cx: &mut Cx<'_>, unit| Unit::delete_with(cx, unit, true);
 }
 
 impl TileUnits {
@@ -393,11 +392,11 @@ impl Game {
 
 	/// The base's slot 0: the destructor; the game is a global, freed with
 	/// the process.
-	pub fn delete_this_base(&mut self, _flags: u32) {
+	pub fn delete_this_base(&mut self, _free: bool) {
 		self.destruct_base();
 	}
 
-	pub fn delete_this(&mut self, _flags: u32) {
+	pub fn delete_this(&mut self, _free: bool) {
 		self.destruct_base();
 	}
 }
@@ -445,9 +444,9 @@ impl PlayerHash {
 
 impl TripleNode {
 	/// Slot 0, its scalar deleting destructor: the node's destructor does
-	/// nothing; with bit 0 it is freed from its list's nodes.
-	pub fn delete_with(nodes: &mut NodeStore<TripleNode>, node: TripleNodeRef, flags: u32) {
-		if flags & 1 != 0 {
+	/// nothing; where `free` it is freed from its list's nodes.
+	pub fn delete_with(nodes: &mut NodeStore<TripleNode>, node: TripleNodeRef, free: bool) {
+		if free {
 			nodes.remove(node);
 		}
 	}
@@ -455,7 +454,7 @@ impl TripleNode {
 
 impl Culture {
 	/// Slot 0: the DataIO's destructor; it is freed with its player.
-	pub fn delete_this(&mut self, _flags: u32) {
+	pub fn delete_this(&mut self, _free: bool) {
 		destruct_dataio(&mut self.io);
 	}
 }
@@ -479,7 +478,7 @@ impl Espionage {
 
 	/// Slot 0, which its two kinds' vtables share: the DataIO's destructor;
 	/// it is freed with its player.
-	pub fn delete_this(&mut self, _flags: u32) {
+	pub fn delete_this(&mut self, _free: bool) {
 		destruct_dataio(&mut self.io);
 	}
 
@@ -548,11 +547,11 @@ impl Player {
 
 	/// The base's slot 0: the destructor; a player is freed with the
 	/// players' array.
-	pub fn delete_this_base(&mut self, _flags: u32) {
+	pub fn delete_this_base(&mut self, _free: bool) {
 		self.destruct_base();
 	}
 
-	pub fn delete_this(&mut self, _flags: u32) {
+	pub fn delete_this(&mut self, _free: bool) {
 		self.destruct_base();
 	}
 
@@ -661,25 +660,25 @@ impl City {
 	/// storage freed, its date's and bitmaps' DataIOs, its population's, its
 	/// citizens' list ended with each citizen deleted, its buildings'
 	/// entries freed and their DataIO's), then its own, its item's vtable
-	/// the list item's; and with bit 0 the city freed.
-	pub fn delete_this_base(cx: &mut Cx<'_>, city: CityRef, flags: u32) {
+	/// the list item's; and where `free` the city freed.
+	pub fn delete_this_base(cx: &mut Cx<'_>, city: CityRef, free: bool) {
 		City::destruct_base(cx, city);
-		if flags & 1 != 0 {
+		if free {
 			cx.gs.cities.remove(city);
 		}
 	}
 
 	/// The city's slot 0: its destructor, its vtables the city's, then the
-	/// base's; and with bit 0 the city freed.
-	pub fn delete_this(cx: &mut Cx<'_>, city: CityRef, flags: u32) {
-		City::delete_this_base(cx, city, flags);
+	/// base's; and where `free` the city freed.
+	pub fn delete_this(cx: &mut Cx<'_>, city: CityRef, free: bool) {
+		City::delete_this_base(cx, city, free);
 	}
 
 	/// The list item's slot 0 (0x1c into the city): the city's deleting
 	/// destructor, through its record's slot 0.
-	pub fn delete_with(cx: &mut Cx<'_>, city: CityRef, flags: u32) {
+	pub fn delete_with(cx: &mut Cx<'_>, city: CityRef, free: bool) {
 		let mut record = city;
-		DataIO::delete_this(&mut record, cx, flags);
+		DataIO::delete_this(&mut record, cx, free);
 	}
 
 	fn destruct_base(cx: &mut Cx<'_>, city: CityRef) {
@@ -710,9 +709,9 @@ impl City {
 impl Unit {
 	/// The list item's slot 0 (0x1c into the unit): the unit's deleting
 	/// destructor, through its record's slot 0.
-	pub fn delete_with(cx: &mut Cx<'_>, unit: UnitRef, flags: u32) {
+	pub fn delete_with(cx: &mut Cx<'_>, unit: UnitRef, free: bool) {
 		let mut record = unit;
-		DataIO::delete_this(&mut record, cx, flags);
+		DataIO::delete_this(&mut record, cx, free);
 	}
 }
 

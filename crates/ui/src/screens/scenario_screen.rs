@@ -560,18 +560,18 @@ impl ScenarioScreen {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x0059cd30): its
-	/// destructor, and its storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// destructor, and its storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		ScenarioScreen::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the surface part's deleting
 	/// destructor, the screen's.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		ScenarioScreen::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		ScenarioScreen::delete_instance(cx, id, free);
 	}
 }
 

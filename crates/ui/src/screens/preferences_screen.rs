@@ -738,18 +738,18 @@ impl AudioPreferences {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		AudioPreferences::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same deleting destructor through
 	/// the form's surface (slot 0xc).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		AudioPreferences::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		AudioPreferences::delete_instance(cx, id, free);
 	}
 
 	/// Its paint (slot 0x58): the background, the headings, the animation

@@ -150,7 +150,7 @@ fn test_file_dialog_cancel(h: &mut Harness) {
 			.add("same_title", dialog.title.view() == path)
 			.add("same_extension", dialog.extension.view() == b"SAV")
 			.add("same_filter", dialog.filter.view() == b"Save Files");
-		dialog.scalar_deleting_destructor();
+		dialog.destruct();
 		h.check_in(function, address, "cancelled", r);
 	};
 	check(h, "file_dialog_save", "0x0062e250", |dialog| {

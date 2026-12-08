@@ -213,7 +213,7 @@ impl UnitArtRules for UnitArt {
 				es.unit_type_arts[made].users += 1;
 				Some(made)
 			} else {
-				UnitTypeArt::delete_with(cx.es, made, 1);
+				UnitTypeArt::delete_with(cx.es, made, true);
 				None
 			}
 		};
@@ -268,7 +268,7 @@ impl UnitArtRules for UnitArt {
 			let loaded = es.unit_art.loaded.expect("the units' art's lists");
 			let found = list_nodes(es, loaded).find(|&at| es.unit_art_nodes[at].value == Some(art));
 			if let Some(at) = found {
-				UnitTypeArt::delete_with(es, art, 1);
+				UnitTypeArt::delete_with(es, art, true);
 				let mut size = es.unit_art.loaded_count;
 				erase(es, at, &mut size);
 				es.unit_art.loaded_count = size;

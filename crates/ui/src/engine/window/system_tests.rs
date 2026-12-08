@@ -688,12 +688,12 @@ fn a_window_lives_through_its_base_slots() {
 	// a window held by value ends, with its last base's (the hooks')
 	// class; with flag 1 the storage goes too.
 	assert!(!cx.ui.windows.has_ended(w));
-	crate::dispatch::delete_instance(cx, w, 0);
+	crate::dispatch::delete_instance(cx, w, false);
 	assert!(cx.ui.windows.has_ended(w) && cx.ui.windows.contains(w));
 	assert_eq!(
 		cx.ui.windows.window(w).vtable,
 		civ3_base::vtable!(WINDOW_HOOKS_VTABLE)
 	);
-	crate::dispatch::delete_instance(cx, a, 1);
+	crate::dispatch::delete_instance(cx, a, true);
 	assert!(!cx.ui.windows.contains(a));
 }

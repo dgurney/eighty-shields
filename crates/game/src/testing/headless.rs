@@ -226,7 +226,7 @@ impl DataIO for HeadlessRecord {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut self.of(cx).io
 	}
-	fn delete_this(&mut self, _cx: &mut Cx<'_>, _flags: u32) {
+	fn delete_this(&mut self, _cx: &mut Cx<'_>, _free: bool) {
 		unreachable!("the interface's records are static")
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {

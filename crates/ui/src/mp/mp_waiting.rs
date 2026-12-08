@@ -170,15 +170,15 @@ impl MpWaiting {
 	/// The deleting destructor (its vtable's slot 0): the destructor, and
 	/// the storage freed where `flags` has 1. The same from its surface's
 	/// vtable (0x00666e60, slot 0xc), the object 0x274 before the surface.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		MpWaiting::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		MpWaiting::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		MpWaiting::delete_instance(cx, id, free);
 	}
 }
 

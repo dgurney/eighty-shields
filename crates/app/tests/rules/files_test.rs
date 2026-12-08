@@ -277,7 +277,7 @@ impl DataIO for RawRecord {
 	fn io<'a>(&'a mut self, _cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut self.io
 	}
-	fn delete_this(&mut self, _cx: &mut Cx<'_>, _flags: u32) {}
+	fn delete_this(&mut self, _cx: &mut Cx<'_>, _free: bool) {}
 	fn record_size(&mut self, _cx: &mut Cx<'_>) -> u32 {
 		self.io.block_record_size()
 	}
@@ -879,7 +879,7 @@ fn test_file_dialogs(h: &mut Harness) {
 			.add("title", text(dialog.title.view()))
 			.add("file", text(dialog.file.view()));
 		h.check_in(function, address, "chosen_name", r);
-		dialog.scalar_deleting_destructor();
+		dialog.destruct();
 	};
 	choose(
 		h,

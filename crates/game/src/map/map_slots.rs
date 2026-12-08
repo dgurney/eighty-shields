@@ -93,7 +93,7 @@ impl Map {
 		if let Some(tiles) = cx.gs.scenario.map.tiles.clone() {
 			let count = usize::from(cx.gs.scenario.map.tile_count);
 			for &t in tiles.iter().take(count) {
-				Tile::scalar_deleting_destructor(cx, t, 1);
+				Tile::delete(cx, t, true);
 			}
 			cx.gs.scenario.map.tiles = None;
 		}

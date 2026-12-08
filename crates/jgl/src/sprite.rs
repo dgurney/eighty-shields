@@ -337,18 +337,10 @@ impl Sprite {
 		self.bits
 	}
 
-	/// Slot 0x00: destroyed, and freed for bit 0 of `flags`.
-	pub fn do_delete_object(
-		jgl: &mut JglState,
-		sprite: SpriteRef,
-		flags: u32,
-		holder: Option<&mut Option<SpriteRef>>,
-	) -> Option<SpriteRef> {
+	/// Destroyed and freed (slot 0x00).
+	pub fn delete(jgl: &mut JglState, sprite: SpriteRef, holder: Option<&mut Option<SpriteRef>>) {
 		Self::destruct(jgl, sprite, holder);
-		if flags & 1 != 0 {
-			jgl.sprites.remove(sprite);
-		}
-		Some(sprite)
+		jgl.sprites.remove(sprite);
 	}
 
 	pub fn do_get_palette(&self) -> Option<PaletteRef> {

@@ -39,7 +39,7 @@ pub mod font_flag {
 }
 
 pub mod font_slot {
-	/// (flags): destroyed, and freed for bit 0
+	/// (flags): destroyed, and freed where `free`
 	pub const REMOVE: u32 = 0x00;
 	/// (path, face, size, style): its file installed, then create
 	pub const LOAD: u32 = 0x04;
@@ -137,18 +137,11 @@ impl Font {
 		live(jgl, font).vtable = civ3_base::jgl_vtable!(FONT_BASE_VTABLE);
 	}
 
-	/// Slot 0x00 (0x1003c6f0): destroyed, and freed for bit 0 of `flags`.
-	pub fn do_delete_object(
-		jgl: &mut JglState,
-		font: FontRef,
-		flags: u32,
-		holder: Option<&mut Option<FontRef>>,
-	) -> Option<FontRef> {
+	/// Destroyed and freed (slot 0x00, 0x1003c6f0, which jgl's list of
+	/// objects reaches through the font's base, 0x1003c710).
+	pub fn delete(jgl: &mut JglState, font: FontRef, holder: Option<&mut Option<FontRef>>) {
 		Self::destruct(jgl, font, holder);
-		if flags & 1 != 0 {
-			jgl.fonts.remove(font);
-		}
-		Some(font)
+		jgl.fonts.remove(font);
 	}
 
 	/// Slot 0x10 (0x1003c600): the width of `length` bytes of `text`; 0
@@ -262,16 +255,4 @@ impl Font {
 			self.font = 0;
 		}
 	}
-}
-
-/// Its base's slot 0x00 (0x1003c710), through which jgl's list of objects
-/// deletes it (`object::list_delete_all`): slot 0x00 of the font the base
-/// is in.
-pub fn delete_from_base(
-	jgl: &mut JglState,
-	font: FontRef,
-	flags: u32,
-	holder: Option<&mut Option<FontRef>>,
-) -> Option<FontRef> {
-	Font::do_delete_object(jgl, font, flags, holder)
 }

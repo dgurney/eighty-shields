@@ -127,12 +127,6 @@ impl Animation {
 		self.player.destruct(es);
 		AnimationBase::destruct(self);
 	}
-
-	/// The scalar deleting destructor's destruction (the animation's place
-	/// is its holder's).
-	pub fn scalar_deleting_destructor(&mut self, es: &mut EngineState) {
-		self.destruct(es);
-	}
 }
 
 impl AnimationBase {
@@ -158,10 +152,6 @@ impl AnimationBase {
 		animation.list.destruct();
 		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
 	}
-
-	pub fn scalar_deleting_destructor(animation: &mut Animation) {
-		AnimationBase::destruct(animation);
-	}
 }
 
 impl AnimationSummary {
@@ -181,19 +171,14 @@ impl AnimationSummary {
 		animation.direction = 3;
 		animation.unknown_2c = F32::new(0.5);
 	}
-
-	/// Its deleting destructor, its destructor inlined: the vtable.
-	pub fn scalar_deleting_destructor(animation: &mut Animation) {
-		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
-	}
 }
 
 impl AnimationInfoBase {
 	/// Its vtable's slot 0, the scalar deleting destructor, its destructor
-	/// inlined: the vtable, then the art freed for bit 0 of `flags`.
-	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, flags: u32) {
+	/// inlined: the vtable, then the art freed where `free`.
+	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, free: bool) {
 		es.unit_type_arts[art].vtable = civ3_base::vtable!(ANIMATION_INFO_BASE_VTABLE);
-		if flags & 1 != 0 {
+		if free {
 			es.unit_type_arts.remove(art);
 		}
 	}
@@ -211,9 +196,9 @@ impl AnimationInfo {
 		info.vtable = civ3_base::vtable!(ANIMATION_INFO_BASE_VTABLE);
 	}
 
-	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, flags: u32) {
+	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, free: bool) {
 		AnimationInfo::destruct(es, art);
-		if flags & 1 != 0 {
+		if free {
 			es.unit_type_arts.remove(art);
 		}
 	}

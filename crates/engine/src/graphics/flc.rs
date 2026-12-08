@@ -291,10 +291,10 @@ impl Flc {
 	}
 
 	/// Its vtable's slot 1, the deleting destructor (0x004c8cf0): the
-	/// destructor, then the FLC freed where the flags' bit 0 is set.
-	pub fn delete_with(es: &mut EngineState, flc: FlcRef, flags: u32) {
+	/// destructor, then the FLC freed where `free`.
+	pub fn delete_with(es: &mut EngineState, flc: FlcRef, free: bool) {
 		Flc::destruct(es, flc);
-		if flags & 1 != 0 {
+		if free {
 			es.flcs.remove(flc);
 		}
 	}
@@ -313,7 +313,7 @@ impl Flc {
 	pub fn close(es: &mut EngineState, flc: FlcRef) {
 		es.flcs[flc].palette = None;
 		if let Some(file) = es.flcs[flc].file {
-			MappedFile::scalar_deleting_destructor(es, file, 1);
+			MappedFile::delete(es, file);
 			let f = &mut es.flcs[flc];
 			f.file = None;
 			f.data = None;
@@ -479,7 +479,7 @@ impl Flc {
 		let mut palette = palette;
 		Flc::close(es, flc);
 		if let Some(file) = es.flcs[flc].file {
-			MappedFile::scalar_deleting_destructor(es, file, 1);
+			MappedFile::delete(es, file);
 			es.flcs[flc].file = None;
 		}
 		let file = es.mapped_files.insert(MappedFile::new());
@@ -771,7 +771,7 @@ impl Flc {
 		let mut copy = bytes[..size.min(bytes.len())].to_vec();
 		// The file was there on entry, so the original's null check before
 		// its deleting destructor always passes.
-		MappedFile::scalar_deleting_destructor(es, file, 1);
+		MappedFile::delete(es, file);
 		es.flcs[flc].file = None;
 		es.flcs[flc].header = Some(ByteAt(0));
 		if !civ3_file {

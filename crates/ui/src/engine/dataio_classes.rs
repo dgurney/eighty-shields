@@ -29,14 +29,14 @@ impl DataIO for TheConsoleRecord {
 		&mut ui.windows.part_mut::<MainScreen>(screen).cnsl.io
 	}
 	/// Slot 0: the main screen's DataIO part's deleting destructor.
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
+	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
 		let ui: &mut dyn std::any::Any = &mut *cx.ui;
 		let ui = ui
 			.downcast_mut::<InterfaceState>()
 			.expect("the rules' interface is the interface's state");
 		crate::main::main_screen_slots::main_screen_dataio_delete(
 			&mut UiCx::new(cx.gs, cx.es, ui),
-			flags,
+			free,
 		);
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
@@ -71,14 +71,14 @@ impl DataIO for TheForeignRecord {
 	}
 	/// Slot 0: the foreign advisor's deleting destructor, reached through
 	/// its DataIO base (foreign_advisor_dataio_delete).
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
+	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
 		let ui: &mut dyn std::any::Any = &mut *cx.ui;
 		let ui = ui
 			.downcast_mut::<InterfaceState>()
 			.expect("the rules' interface is the interface's state");
 		crate::advisors::advisor_foreign::foreign_advisor_dataio_delete(
 			&mut UiCx::new(cx.gs, cx.es, ui),
-			flags,
+			free,
 		);
 	}
 	/// The block's size with the record's header (block_record_size).

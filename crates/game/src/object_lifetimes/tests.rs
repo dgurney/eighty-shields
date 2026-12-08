@@ -751,12 +751,12 @@ fn deleting_destructors_free_their_objects() {
 		};
 		let c = cx.gs.citizens.insert(Citizen::default());
 		cx.gs.citizens[c] = Citizen::new(c);
-		Citizen::delete_with(cx.gs, c, 1);
+		Citizen::delete_with(cx.gs, c, true);
 		assert!(!cx.gs.citizens.contains(c));
 
 		let t = cx.gs.tiles.insert(Tile::default());
 		Tile::construct(cx.gs, t);
-		Tile::io_delete_this(cx, t, 1);
+		Tile::io_delete_this(cx, t, true);
 		assert!(!cx.gs.tiles.contains(t));
 	}
 

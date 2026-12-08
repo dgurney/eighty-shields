@@ -145,7 +145,7 @@ impl Popup {
 		}
 		for k in 0..8 {
 			if let Some(button) = popup(cx, id).choice_buttons[k] {
-				crate::dispatch::delete_instance(cx, button, 1);
+				crate::dispatch::delete_instance(cx, button, true);
 				popup(cx, id).choice_buttons[k] = None;
 			}
 		}

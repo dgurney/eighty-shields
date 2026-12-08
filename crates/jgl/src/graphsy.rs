@@ -82,7 +82,7 @@ impl<T> Default for GrowingArray<T> {
 }
 
 pub mod graphsy_slot {
-	/// (flags): destroyed, and freed for bit 0
+	/// (flags): destroyed, and freed where `free`
 	pub const RELEASE: u32 = 0x00;
 	/// (width, height, bits): the best refresh rate up to 75 Hz
 	pub const SET_MODE: u32 = 0x58;

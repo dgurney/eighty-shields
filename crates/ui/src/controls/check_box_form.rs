@@ -228,10 +228,10 @@ impl CheckBox {
 	}
 }
 
-/// (0x0061f360) The check box destroyed, and its storage freed for flag 1.
-pub fn delete_check_box(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+/// (0x0061f360) The check box destroyed, and its storage freed where `free`.
+pub fn delete_check_box(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 	CheckBox::destruct(cx, id);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, id);
 	}
 }

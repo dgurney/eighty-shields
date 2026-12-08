@@ -58,7 +58,7 @@ pub(crate) fn release(jgl: &mut JglState, graphics: Option<GraphsyRef>, p: &mut 
 		// destructor. One that graphsy's release deleted is gone, as its
 		// destructor cleared the original's pointer to it.
 		if jgl.palettes.contains(colours) {
-			JglPalette::delete_object(jgl, colours, 1, None);
+			JglPalette::delete(jgl, colours, None);
 		}
 		p.jgl_palette = None;
 	}

@@ -24,9 +24,9 @@ impl DropList {
 
 /// The drop list's deleting destructor, through its form's, surface's and
 /// list part's vtables.
-pub fn delete_drop_list(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
+pub fn delete_drop_list(cx: &mut UiCx<'_>, form: WindowId, free: bool) {
 	DropList::destruct(cx, form);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, form);
 	}
 }

@@ -26,22 +26,22 @@ impl Object {
 			ObjectRef::Surface(surface) => {
 				let holder = jgl.surfaces.get(surface).and_then(|s| s.holder);
 				let holder = holder.and_then(|id| holders.engine_surface(id));
-				Surface::delete_object(jgl, surface, 1, holder);
+				Surface::delete(jgl, surface, holder);
 			}
 			ObjectRef::Sprite(sprite) => {
 				let holder = jgl.sprites.get(sprite).and_then(|s| s.holder);
 				let holder = holder.and_then(|id| holders.sprite_holder(id));
-				Sprite::delete_object(jgl, sprite, 1, holder);
+				Sprite::delete(jgl, sprite, holder);
 			}
 			ObjectRef::Palette(palette) => {
 				let holder = jgl.palettes.get(palette).and_then(|p| p.holder);
 				let holder = holder.and_then(|id| holders.palette_holder(id));
-				Palette::delete_object(jgl, palette, 1, holder);
+				Palette::delete(jgl, palette, holder);
 			}
 			ObjectRef::Font(font) => {
 				let holder = jgl.fonts.get(font).and_then(|f| f.holder);
 				let holder = holder.and_then(|id| holders.font_holder(id));
-				Font::delete_object(jgl, font, 1, holder);
+				Font::delete(jgl, font, holder);
 			}
 		}
 	}
@@ -49,15 +49,6 @@ impl Object {
 
 /// jgl::surface_vtable.
 impl Surface {
-	pub fn delete_object(
-		jgl: &mut JglState,
-		surface: SurfaceRef,
-		flags: u32,
-		holder: Option<&mut dyn EngineSurface>,
-	) -> Option<SurfaceRef> {
-		Self::scalar_deleting_destructor(jgl, surface, flags, holder)
-	}
-
 	pub fn create(
 		jgl: &mut JglState,
 		surface: SurfaceRef,
@@ -209,15 +200,6 @@ impl Surface {
 /// jgl::sprite_vtable. `global` is the global palette holder
 /// (`JglState::global_palette_holder`), resolved by the caller.
 impl Sprite {
-	pub fn delete_object(
-		jgl: &mut JglState,
-		sprite: SpriteRef,
-		flags: u32,
-		holder: Option<&mut Option<SpriteRef>>,
-	) -> Option<SpriteRef> {
-		Self::do_delete_object(jgl, sprite, flags, holder)
-	}
-
 	pub fn copy_from(
 		jgl: &mut JglState,
 		sprite: SpriteRef,
@@ -441,15 +423,6 @@ impl Sprite {
 
 /// jgl::palette_vtable.
 impl Palette {
-	pub fn delete_object(
-		jgl: &mut JglState,
-		palette: PaletteRef,
-		flags: u32,
-		holder: Option<&mut dyn PaletteHolder>,
-	) -> Option<PaletteRef> {
-		Self::do_delete_object(jgl, palette, flags, holder)
-	}
-
 	pub fn reset(&mut self) {
 		self.do_reset();
 	}
@@ -471,25 +444,6 @@ impl Palette {
 /// make_font and release_font), and the object base's
 /// jgl::font_object_vtable.
 impl Font {
-	/// jgl::font_object_vtable's slot 0: the font deleted from its base.
-	pub fn delete_object(
-		jgl: &mut JglState,
-		font: FontRef,
-		flags: u32,
-		holder: Option<&mut Option<FontRef>>,
-	) -> Option<FontRef> {
-		crate::font::delete_from_base(jgl, font, flags, holder)
-	}
-
-	pub fn delete_font(
-		jgl: &mut JglState,
-		font: FontRef,
-		flags: u32,
-		holder: Option<&mut Option<FontRef>>,
-	) -> Option<FontRef> {
-		Self::do_delete_object(jgl, font, flags, holder)
-	}
-
 	pub fn text_width(jgl: &mut JglState, font: FontRef, text: &[u8], length: u32) -> u32 {
 		Self::do_text_width(jgl, font, text, length) as u32
 	}
@@ -499,7 +453,7 @@ impl Font {
 /// graphsy's shared methods: the font's while it is constructed or
 /// destroyed.
 impl FontBase {
-	pub fn delete_font(_font: &mut Font, _flags: u32) -> ! {
+	pub fn delete_font(_font: &mut Font, _free: bool) -> ! {
 		vtable_dropped_trap("jgl::font_base_vtable", 0x0, "interface_vtables")
 	}
 

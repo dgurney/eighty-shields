@@ -812,18 +812,18 @@ impl RankView {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the full object
-	/// deleted, its storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// deleted, its storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		RankView::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same through the surface part's
 	/// slot 3, which adjusts `this`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		RankView::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		RankView::delete_instance(cx, id, free);
 	}
 }
 

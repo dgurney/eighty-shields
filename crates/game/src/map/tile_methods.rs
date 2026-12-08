@@ -481,10 +481,10 @@ impl Tile {
 	}
 
 	/// The base's scalar deleting destructor, whose destructor is the
-	/// class's own, and with bit 0 the tile freed.
-	pub fn base_scalar_deleting_destructor(gs: &mut GameState, tile: TileRef, flags: u32) {
+	/// class's own, and where `free` the tile freed.
+	pub fn delete_base(gs: &mut GameState, tile: TileRef, free: bool) {
 		gs.tiles[tile].vtable = vtable!(TILE_BASE_VTABLE);
-		if flags & 1 != 0 {
+		if free {
 			gs.tiles.remove(tile);
 		}
 	}
@@ -782,11 +782,11 @@ impl Tile {
 		crate::player::Player::has_tech(gs, owner, job.required_tech)
 	}
 
-	/// The tile's scalar deleting destructor: its destructor, and with bit 0
-	/// the tile freed.
-	pub fn scalar_deleting_destructor(cx: &mut Cx<'_>, tile: TileRef, flags: u32) {
+	/// The tile's scalar deleting destructor: its destructor, and where
+	/// `free` the tile freed.
+	pub fn delete(cx: &mut Cx<'_>, tile: TileRef, free: bool) {
 		Tile::destroy(cx, tile);
-		if flags & 1 != 0 {
+		if free {
 			cx.gs.tiles.remove(tile);
 		}
 	}
@@ -1102,11 +1102,11 @@ impl Tile {
 
 	/// The scalar deleting destructor of the tile whose record it is (the
 	/// record's vtable's slot 0): the tile's or its base's, by its vtable.
-	pub fn io_delete_this(cx: &mut Cx<'_>, tile: TileRef, flags: u32) {
+	pub fn io_delete_this(cx: &mut Cx<'_>, tile: TileRef, free: bool) {
 		if cx.gs.tiles[tile].is_tile() {
-			Tile::scalar_deleting_destructor(cx, tile, flags);
+			Tile::delete(cx, tile, free);
 		} else {
-			Tile::base_scalar_deleting_destructor(cx.gs, tile, flags);
+			Tile::delete_base(cx.gs, tile, free);
 		}
 	}
 }

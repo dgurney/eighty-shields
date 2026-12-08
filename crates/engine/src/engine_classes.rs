@@ -7,10 +7,9 @@
 use civ3_base::Vtable;
 
 use crate::arena::Arena;
-use crate::drawing::{DrawingFont, DrawingFontRef, DrawingFontTable, LineRenderer};
-use crate::files::{MappedFile, MappedFileRef, StringPool, TextIndex, TextReader};
+use crate::drawing::{DrawingFont, DrawingFontTable, LineRenderer};
+use crate::files::{MappedFile, StringPool, TextIndex, TextReader};
 use crate::ini_file::IniFile;
-use crate::state::EngineState;
 use crate::timer::EngineTimer;
 
 impl TextReader {
@@ -26,13 +25,6 @@ impl TextIndex {
 impl MappedFile {
 	/// mapped_file_vtable, 0x006724ac
 	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(MAPPED_FILE_VTABLE);
-
-	/// Its vtable's slot 0: the scalar deleting destructor. The original
-	/// returns the file's address, which no caller reads: 0.
-	pub fn delete_file(es: &mut EngineState, file: MappedFileRef, flags: u32) -> u32 {
-		MappedFile::scalar_deleting_destructor(es, file, flags);
-		0
-	}
 }
 
 impl EngineTimer {
@@ -53,12 +45,6 @@ impl LineRenderer {
 impl DrawingFont {
 	/// font_vtable, 0x0066c3fc
 	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(FONT_VTABLE);
-
-	/// Its vtable's slot 1: the vector deleting destructor, of the array
-	/// `fonts` whose first it is.
-	pub fn delete_fonts(es: &mut EngineState, fonts: &[DrawingFontRef], flags: u32) {
-		DrawingFont::vector_deleting_destructor(es, fonts, flags);
-	}
 }
 
 impl DrawingFontTable {

@@ -216,7 +216,7 @@ impl TripleList {
 		let mut n = self.head;
 		while let Some(node) = n {
 			let next = self.nodes[node].next;
-			TripleNode::delete_with(&mut self.nodes, node, 1);
+			TripleNode::delete_with(&mut self.nodes, node, true);
 			n = next;
 		}
 		self.head = None;
@@ -280,7 +280,7 @@ impl TripleList {
 				self.tail = None;
 			}
 		}
-		TripleNode::delete_with(&mut self.nodes, n, 1);
+		TripleNode::delete_with(&mut self.nodes, n, true);
 		self.count -= 1;
 		next
 	}
@@ -806,7 +806,7 @@ impl Player {
 			nodes_from(offers, offers.head).find(|&n| offers.nodes[n].item == [kind, id, amount]);
 		if let Some(node) = offer {
 			triple_list::unlink(offers, node);
-			TripleNode::delete_with(&mut offers.nodes, node, 1);
+			TripleNode::delete_with(&mut offers.nodes, node, true);
 			offers.count -= 1;
 		}
 		take_back_acceptance(cx, other);
@@ -830,7 +830,7 @@ impl Player {
 		let deals = &mut self.lists[at(other)];
 		let next = deals.nodes[node].next;
 		triple_list::unlink(deals, node);
-		TripleNode::delete_with(&mut deals.nodes, node, 1);
+		TripleNode::delete_with(&mut deals.nodes, node, true);
 		deals.count -= 1;
 		next
 	}

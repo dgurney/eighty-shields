@@ -54,7 +54,7 @@ impl AdvisorWords {
 	/// vtable: the destructor. The words are the interface state's member,
 	/// which nothing deletes, so the block's freeing of bit 0 has nothing
 	/// to free.
-	pub fn delete_with(cx: &mut UiCx<'_>, _flags: u32) {
+	pub fn delete_with(cx: &mut UiCx<'_>, _free: bool) {
 		advisor_words_destroy(cx);
 	}
 }
@@ -103,7 +103,7 @@ impl CitizenArt {
 	/// Its scalar deleting destructor: the destructor. The art is the
 	/// interface state's member, which nothing deletes, so the block's
 	/// freeing of bit 0 has nothing to free.
-	pub fn delete_with(cx: &mut UiCx<'_>, _flags: u32) {
+	pub fn delete_with(cx: &mut UiCx<'_>, _free: bool) {
 		CitizenArt::destruct(cx);
 	}
 }
@@ -151,14 +151,14 @@ pub fn mp_join_initialize(cx: &mut UiCx<'_>) {
 impl CampaignScreen {
 	/// `void delete_instance(uint32_t)`, slot 0x0: the campaign screen's
 	/// deleting destructor.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		CampaignScreen::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 	/// `void delete_owned(uint32_t)`: its form part's (0x274 into it).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		CampaignScreen::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		CampaignScreen::delete_instance(cx, id, free);
 	}
 }

@@ -777,7 +777,7 @@ pub fn chat(cx: &mut UiCx<'_>) {
 			in_game = cx.gs.game.player_bits;
 		}
 	}
-	crate::dispatch::delete_instance(cx, popup, 1);
+	crate::dispatch::delete_instance(cx, popup, true);
 	cx.ui.mp_popup = None;
 }
 

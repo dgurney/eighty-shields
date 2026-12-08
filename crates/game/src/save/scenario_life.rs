@@ -116,8 +116,7 @@ impl Scenario {
 
 	/// Its deleting destructor (0x004c94c0), slot 0 of the BIQ data's vtable.
 	/// The game's scenario is never freed.
-	pub fn base_delete_this(cx: &mut Cx<'_>, flags: u32) {
-		let _ = flags;
+	pub fn base_delete_this(cx: &mut Cx<'_>) {
 		Scenario::destroy_base(cx);
 	}
 
@@ -134,9 +133,8 @@ impl Scenario {
 	/// The deleting destructor of the whole object (0x004c94e0), slot 0 of
 	/// its vtable: the map's (its renderer, landmasses, DataIO and base) as a
 	/// member's, then the BIQ data's. The game's scenario is never freed.
-	pub fn delete_this(cx: &mut Cx<'_>, flags: u32) {
-		let _ = flags;
-		Map::scalar_deleting_destructor(cx);
+	pub fn delete_this(cx: &mut Cx<'_>) {
+		Map::delete(cx);
 		Scenario::destroy_base(cx);
 	}
 
@@ -328,5 +326,5 @@ pub fn static_init(cx: &mut Cx<'_>) -> i32 {
 
 /// Its destructor, which only the game's own exit reaches.
 pub fn static_destroy(cx: &mut Cx<'_>) {
-	Scenario::delete_this(cx, 0);
+	Scenario::delete_this(cx);
 }

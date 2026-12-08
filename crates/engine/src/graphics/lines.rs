@@ -47,12 +47,6 @@ impl LineRenderer {
 		}
 	}
 
-	/// The scalar deleting destructor (0x0062b170), whose destructor only
-	/// restores the class's vtable (the object's place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self) {
-		self.vtable = civ3_base::vtable!(LINE_RENDERER_VTABLE);
-	}
-
 	/// Made ready to draw on `surface`'s drawing surface (0x0062b1a0): 0, or
 	/// 2 where it has no DC or the pen cannot be opened.
 	pub fn init(&mut self, es: &mut EngineState, surface: Option<&mut Surface>) -> u32 {

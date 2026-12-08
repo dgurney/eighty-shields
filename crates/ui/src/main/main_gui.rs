@@ -3154,17 +3154,17 @@ impl MainGui {
 	}
 
 	/// Its deleting destructor (its vtable's slot 0).
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		MainGui::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// Its surface part's (0x0066b558's slot 0xc), of the interface the
 	/// part (at its 0x274) is of.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		MainGui::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		MainGui::delete_instance(cx, id, free);
 	}
 }
 

@@ -21,12 +21,12 @@ use crate::state::UiCx;
 // mp_waiting_popup_part_vtable, 0x00667364
 impl MpWaitingPopup {
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		mp_waiting_popup_delete(cx, id, flags as i32);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		mp_waiting_popup_delete(cx, id, free);
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		mp_waiting_popup_surface_delete(cx, id, flags as i32);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		mp_waiting_popup_surface_delete(cx, id, free);
 	}
 }
 
