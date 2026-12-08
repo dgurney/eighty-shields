@@ -240,12 +240,11 @@ impl MainScreen {
 		);
 		let owner = i32::from(cx.gs.cities[city].owner);
 		City::raze(&mut cx.rules(), city, owner, false);
-		if cx
+		if !cx
 			.ui
 			.windows
 			.part::<MainScreen>(id)
 			.tile_on_screen(cx.gs, x, y, 0, 0)
-			== 0
 		{
 			return;
 		}

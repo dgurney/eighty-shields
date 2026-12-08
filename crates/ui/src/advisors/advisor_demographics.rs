@@ -275,7 +275,7 @@ impl Demographics {
 	pub fn pollution(gs: &mut GameState, mine: i32) -> (f64, i32) {
 		let mut dirty: PerPlayerF = [0.0; 32];
 		each_held_tile(gs, |tile| {
-			if tile.has_pollution(0) == 0 {
+			if !tile.has_pollution(0) {
 				return;
 			}
 			let v = &mut dirty[usize::from(tile.territory())];

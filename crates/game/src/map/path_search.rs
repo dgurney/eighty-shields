@@ -106,7 +106,7 @@ fn safe_at_sea(gs: &GameState, player: i32) -> bool {
 /// Whether the unit may enter the territory of a player it meets there (the
 /// unit's virtual is_enemy_of_player).
 fn enemy_of(gs: &mut GameState, u: UnitRef, other: i32, entering: bool) -> bool {
-	Unit::is_enemy_of_player(gs, u, other, u32::from(entering)) != 0
+	Unit::is_enemy_of_player(gs, u, other, u32::from(entering))
 }
 
 /// Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,
@@ -717,7 +717,7 @@ impl PathTileMemo {
 
 	fn tile_is_water(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
 		if self.learn(e, K_IS_WATER) {
-			self.set_flag(e, F_IS_WATER, gs.tiles[t].is_water() != 0);
+			self.set_flag(e, F_IS_WATER, gs.tiles[t].is_water());
 		}
 		self.flag(e, F_IS_WATER)
 	}
@@ -747,25 +747,25 @@ impl PathTileMemo {
 	}
 	fn tile_has_road(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
 		if self.learn(e, K_HAS_ROAD) {
-			self.set_flag(e, F_HAS_ROAD, gs.tiles[t].has_road(gs, 0) != 0);
+			self.set_flag(e, F_HAS_ROAD, gs.tiles[t].has_road(gs, 0));
 		}
 		self.flag(e, F_HAS_ROAD)
 	}
 	fn tile_has_railroad(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
 		if self.learn(e, K_HAS_RAILROAD) {
-			self.set_flag(e, F_HAS_RAILROAD, gs.tiles[t].has_railroad(gs, 0) != 0);
+			self.set_flag(e, F_HAS_RAILROAD, gs.tiles[t].has_railroad(gs, 0));
 		}
 		self.flag(e, F_HAS_RAILROAD)
 	}
 	fn tile_has_barricade(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
 		if self.learn(e, K_HAS_BARRICADE) {
-			self.set_flag(e, F_HAS_BARRICADE, gs.tiles[t].has_barricade(0) != 0);
+			self.set_flag(e, F_HAS_BARRICADE, gs.tiles[t].has_barricade(0));
 		}
 		self.flag(e, F_HAS_BARRICADE)
 	}
 	fn tile_has_camp(&mut self, gs: &GameState, e: usize, t: TileRef, player: i32) -> bool {
 		if self.learn(e, K_HAS_CAMP) {
-			self.set_flag(e, F_HAS_CAMP, gs.tiles[t].has_camp(player as u32) != 0);
+			self.set_flag(e, F_HAS_CAMP, gs.tiles[t].has_camp(player as u32));
 		}
 		self.flag(e, F_HAS_CAMP)
 	}
@@ -1543,7 +1543,7 @@ impl TradeNet {
 						{
 							return -1;
 						}
-						let water = i32::from(gs.tiles[here].is_water() != 0);
+						let water = i32::from(gs.tiles[here].is_water());
 						if count_units_at(gs, x, y, DEFENDERS, player, water, -1) > 0 {
 							return -1;
 						}
@@ -1562,7 +1562,7 @@ impl TradeNet {
 					if building >= 0 && building != player {
 						return -1;
 					}
-					if gs.tiles[here].has_camp(player as u32) != 0 {
+					if gs.tiles[here].has_camp(player as u32) {
 						return -1;
 					}
 				}
@@ -1584,7 +1584,7 @@ impl TradeNet {
 							most = rate;
 						}
 						let held = i32::from(gs.tiles[there].territory());
-						if gs.tiles[there].has_barricade(0) != 0
+						if gs.tiles[there].has_barricade(0)
 							&& i32::from(gs.tiles[there].territory()) != player
 							&& !has_passage(gs, player, held)
 							&& inlined_moves_left(gs, u) * rate > most
@@ -1629,7 +1629,7 @@ impl TradeNet {
 					|| gs.units[u].automated != 0
 					|| gs.units[u].state == Unit::EXPLORE)
 			{
-				let water = i32::from(gs.tiles[there].is_water() != 0);
+				let water = i32::from(gs.tiles[there].is_water());
 				if count_units_at(gs, to_x, to_y, DEFENDERS, -1, water, -1) == 0 {
 					let strategies = scenario::unit_type(gs, gs.units[u].r#type).ai_strategies;
 					let reach = if strategies & TERRAFORM != 0 {
@@ -1666,7 +1666,7 @@ impl TradeNet {
 					if h == -1 {
 						h = building_owner_at(gs, to_x, to_y);
 					}
-					if h == -1 && gs.tiles[there].has_camp(player as u32) != 0 {
+					if h == -1 && gs.tiles[there].has_camp(player as u32) {
 						h = 0;
 					}
 				}
@@ -1726,7 +1726,7 @@ impl TradeNet {
 				if held_there > 0 && at_war(gs, player, held_there) {
 					return -1;
 				}
-				let port = |t: TileRef| gs.tiles[t].is_water() != 0 || gs.tiles[t].has_city();
+				let port = |t: TileRef| gs.tiles[t].is_water() || gs.tiles[t].has_city();
 				if !port(here) || !port(there) {
 					return -1;
 				}
@@ -1776,9 +1776,7 @@ impl TradeNet {
 				return 1;
 			}
 			let cls = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-			if by_sea
-				&& cls == UnitType::SEA
-				&& gs.tiles[map::tile_at(gs, to_x, to_y)].is_water() == 0
+			if by_sea && cls == UnitType::SEA && !gs.tiles[map::tile_at(gs, to_x, to_y)].is_water()
 			{
 				return rate;
 			}
@@ -1791,18 +1789,18 @@ impl TradeNet {
 			}
 			terrain_cost(gs)
 		};
-		let water_to = gs.tiles[gs.scenario.map.tile_at(gs, to_x, to_y)].is_water() != 0;
-		let water_from = gs.tiles[gs.scenario.map.tile_at(gs, x, y)].is_water() != 0;
+		let water_to = gs.tiles[gs.scenario.map.tile_at(gs, to_x, to_y)].is_water();
+		let water_from = gs.tiles[gs.scenario.map.tile_at(gs, x, y)].is_water();
 		let mut cost = if water_to || water_from {
 			unit_cost(gs, true)
 		} else if along(
 			gs,
-			gs.tiles[here].has_railroad(gs, 0) != 0 && gs.tiles[there].has_railroad(gs, 0) != 0,
+			gs.tiles[here].has_railroad(gs, 0) && gs.tiles[there].has_railroad(gs, 0),
 		) {
 			0
 		} else if along(
 			gs,
-			gs.tiles[here].has_road(gs, 0) != 0 && gs.tiles[there].has_road(gs, 0) != 0,
+			gs.tiles[here].has_road(gs, 0) && gs.tiles[there].has_road(gs, 0),
 		) {
 			1
 		} else {
@@ -1813,7 +1811,7 @@ impl TradeNet {
 		if let Some(u) = unit
 			&& held_there != player
 			&& !has_passage(gs, player, held_there)
-			&& gs.tiles[there].has_barricade(0) != 0
+			&& gs.tiles[there].has_barricade(0)
 		{
 			cost = inlined_moves_left(gs, u) * rate;
 		}
@@ -2256,11 +2254,11 @@ impl TradeNet {
 					let mut railroad = || {
 						let has_rr = match (memo.as_deref_mut(), to_entry) {
 							(Some(memo), Some(te)) => memo.tile_has_railroad(cx.gs, te, t),
-							_ => cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0,
+							_ => cx.gs.tiles[t].has_railroad(cx.gs, 0),
 						};
 						if memo_mode == MemoMode::Check
 							&& to_entry.is_some()
-							&& has_rr != (cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0)
+							&& has_rr != (cx.gs.tiles[t].has_railroad(cx.gs, 0))
 						{
 							fatal(format_args!(
 								"path search memo: railroad at ({nx}, {ny}) disagreed"

@@ -338,7 +338,7 @@ impl Headless {
 				} else if class == UnitType::LAND {
 					let unit = &gs.units[u];
 					let t = gs.scenario.map.tile_at(gs, unit.x, unit.y);
-					let fortified = gs.tiles[t].is_water() == 0 && unit.state == Unit::FORTIFIED;
+					let fortified = !gs.tiles[t].is_water() && unit.state == Unit::FORTIFIED;
 					if fortified
 						&& (Unit::max_move_points(gs, u) - gs.units[u].moves_used).clamp(0, 9999)
 							> 0
@@ -366,7 +366,7 @@ impl Headless {
 		}
 		let [land, sea, air] = best;
 		let tile = gs.scenario.map.tile_at(gs, x, y);
-		if gs.tiles[tile].is_water() != 0 {
+		if gs.tiles[tile].is_water() {
 			return sea.or(air).or(land);
 		}
 		land.or(sea).or(air)

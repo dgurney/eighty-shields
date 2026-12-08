@@ -232,7 +232,7 @@ impl Player {
 	) -> Option<MapBuildingRef> {
 		let mut id = id;
 		let gs = &mut *cx.gs;
-		if gs.tiles[tile_for_building(gs, x, y)].has_airfield(0) != 0 {
+		if gs.tiles[tile_for_building(gs, x, y)].has_airfield(0) {
 			return None;
 		}
 		let obj = insert!(gs, airbase_list, &mut id, MapBuilding::new_airfield)?;
@@ -247,7 +247,7 @@ impl Player {
 	pub fn add_radar_tower(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, id: i32) {
 		let mut id = id;
 		let gs = &mut *cx.gs;
-		if gs.tiles[tile_for_building(gs, x, y)].has_radar(0) != 0 {
+		if gs.tiles[tile_for_building(gs, x, y)].has_radar(0) {
 			return;
 		}
 		let Some(obj) = insert!(gs, radar_tower_list, &mut id, MapBuilding::new_radar_tower) else {
@@ -263,7 +263,7 @@ impl Player {
 	pub fn add_outpost(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, id: i32) {
 		let mut id = id;
 		let gs = &mut *cx.gs;
-		if gs.tiles[tile_for_building(gs, x, y)].has_outpost(0) != 0 {
+		if gs.tiles[tile_for_building(gs, x, y)].has_outpost(0) {
 			return;
 		}
 		let Some(obj) = insert!(gs, outpost_list, &mut id, MapBuilding::new_outpost) else {
@@ -335,7 +335,7 @@ impl Map {
 	/// the building its id names.
 	pub fn remove_radar_tower(cx: &mut Cx<'_>, x: i32, y: i32) {
 		let gs = &*cx.gs;
-		if gs.tiles[tile_at(gs, x, y)].has_radar(0) == 0 {
+		if !gs.tiles[tile_at(gs, x, y)].has_radar(0) {
 			return;
 		}
 		let id = gs.tiles[tile_at(gs, x, y)].building();
@@ -346,7 +346,7 @@ impl Map {
 
 	pub fn remove_outpost(cx: &mut Cx<'_>, x: i32, y: i32) {
 		let gs = &*cx.gs;
-		if gs.tiles[tile_at(gs, x, y)].has_outpost(0) == 0 {
+		if !gs.tiles[tile_at(gs, x, y)].has_outpost(0) {
 			return;
 		}
 		let id = gs.tiles[tile_at(gs, x, y)].building();
@@ -465,8 +465,7 @@ impl MapBuilding {
 				}
 				let gs = &*cx.gs;
 				let t = &gs.tiles[tile_at(gs, nx, ny)];
-				if t.has_radar(0) != 0 && gs.tiles[tile_at(gs, nx, ny)].building_owner(gs) == owner
-				{
+				if t.has_radar(0) && gs.tiles[tile_at(gs, nx, ny)].building_owner(gs) == owner {
 					covered = true;
 				}
 			}

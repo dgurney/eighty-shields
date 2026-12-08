@@ -614,7 +614,7 @@ impl MpSession {
 	}
 
 	/// Its reset (0x004858f0): the screen made and filled.
-	pub fn reset_session(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn reset_session(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		MpSession::load_art(cx, id);
 		let x = (cx.gs.scenario.screen_width - 0x400) / 2;
 		let y = (cx.gs.scenario.screen_height - 0x300) / 2;
@@ -633,7 +633,7 @@ impl MpSession {
 			None,
 		);
 		if MpSession::set_up(cx, id) == 0 {
-			return 0;
+			return false;
 		}
 		if is_multiplayer_host(cx.gs) {
 			MpSession::fill_settings(cx, id);
@@ -643,7 +643,7 @@ impl MpSession {
 		}
 		MpSession::fill_civs(cx, id);
 		place_own_row(cx, id);
-		1
+		true
 	}
 
 	/// Its run (0x00486710): made again for the game's type, run, and its

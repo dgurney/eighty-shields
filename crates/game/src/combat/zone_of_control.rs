@@ -54,7 +54,7 @@ fn exerts(gs: &mut GameState, u: UnitRef) -> bool {
 			return true;
 		}
 		let (x, y) = (gs.units[u].x, gs.units[u].y);
-		if gs.tiles[tile_at(gs, x, y)].has_fortress(0) != 0 {
+		if gs.tiles[tile_at(gs, x, y)].has_fortress(0) {
 			return true;
 		}
 		if let Some(city) = city_at(gs, x, y)
@@ -180,7 +180,7 @@ impl Fighter {
 			let mover = class_of(cx.gs, u);
 			if mover == UnitType::SEA {
 				let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
-				if t.is_water() == 0 && !t.has_city() {
+				if !t.is_water() && !t.has_city() {
 					continue;
 				}
 				if let Some(city) = city_at(cx.gs, x, y) {
@@ -195,7 +195,7 @@ impl Fighter {
 						}
 					}
 				}
-			} else if mover != UnitType::LAND || cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0 {
+			} else if mover != UnitType::LAND || cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 				continue;
 			}
 			if !cx.gs.scenario.map.in_bounds(x, y) {

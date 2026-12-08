@@ -205,18 +205,18 @@ impl IniFile {
 		key: &[u8],
 		output: &mut [u8],
 		fallback: &[u8],
-	) -> u32 {
+	) -> bool {
 		let mut buffer = FixedString::<0x200>::new();
 		let value = read_value(self, es, key, &mut buffer);
 		if value.read {
 			cstr::copy(output, buffer.view());
-			return 1;
+			return true;
 		}
 		if value.error {
 			cstr::copy(output, source_literals::STR_CINI_ERROR);
 		}
 		cstr::copy(output, fallback);
-		0
+		false
 	}
 }
 
@@ -411,9 +411,9 @@ mod tests {
 			"int Normal Speed: 225\nint Fast Speed: 150\nint Neg: none\nint Bad: none\n\
 			int Missing: none\nint Speedy: 9\npath: C:\\Civ3\\Conquests\\test.ini\n\
 			float DEFAULT: 3f000000\nfloat WALK: 447a0000\nfloat RUN: c0100000\n\
-			float Missing: none\nstring DEFAULT: 1 [Unit_Default.flc]\nstring EMPTY: 0 [none]\n\
-			string ERR: 0 [none]\nstring NoEquals: 0 [none]\nstring SPACED: 1 [a b]\n\
-			string Missing: 0 [none]\nstring DEFAULT: 1 [Unit_Default.flc]\nint Nope: none\n\
+			float Missing: none\nstring DEFAULT: true [Unit_Default.flc]\nstring EMPTY: false [none]\n\
+			string ERR: false [none]\nstring NoEquals: false [none]\nstring SPACED: true [a b]\n\
+			string Missing: false [none]\nstring DEFAULT: true [Unit_Default.flc]\nint Nope: none\n\
 			profile_int: 150\nprofile_string: 3 [a b]\n"
 		);
 	}
@@ -431,7 +431,7 @@ mod tests {
 		let mut file = IniFile::new(b"long.ini");
 		file.set_section(b"Long");
 		let mut out = [0u8; 0x200];
-		assert_eq!(file.read_string(&mut es, b"K", &mut out, b"none"), 1);
+		assert!(file.read_string(&mut es, b"K", &mut out, b"none"));
 		assert_eq!(cstr::view(&out), &[b'y'; 400][..]);
 		file.destruct();
 	}
@@ -447,7 +447,7 @@ mod tests {
 		file.set_section(b"Speed");
 		assert_eq!(file.read_int(&mut es, b"Normal Speed"), None);
 		let mut text = [0u8; 0x200];
-		assert_eq!(file.read_string(&mut es, b"DEFAULT", &mut text, b"none"), 0);
+		assert!(!file.read_string(&mut es, b"DEFAULT", &mut text, b"none"));
 		assert_eq!(cstr::view(&text), b"none");
 		file.destruct();
 	}

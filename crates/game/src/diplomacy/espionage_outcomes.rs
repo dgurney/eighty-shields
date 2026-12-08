@@ -898,7 +898,7 @@ impl Player {
 		if cx.gs.game.human_players & bit(id) != 0 {
 			return;
 		}
-		if Player::roll_to_declare_war(cx.gs, victim, spy) != 0 {
+		if Player::roll_to_declare_war(cx.gs, victim, spy) {
 			Player::declare_war(cx, victim, spy, 0);
 		}
 	}

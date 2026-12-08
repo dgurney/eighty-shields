@@ -171,7 +171,7 @@ impl Player {
 			== 0
 		{
 			for h in &HALVINGS {
-				if scenario::civilization(gs, p.race).has_trait(h.r#trait as i32) != 0
+				if scenario::civilization(gs, p.race).has_trait(h.r#trait as i32)
 					&& scenario::building(gs, b).characteristics & h.characteristic
 						== h.characteristic
 				{
@@ -199,9 +199,9 @@ impl Player {
 	}
 
 	/// Whether its civilization may build the type (0 or 1).
-	pub fn may_build_unit_type(gs: &GameState, player: i32, r#type: i32) -> i32 {
+	pub fn may_build_unit_type(gs: &GameState, player: i32, r#type: i32) -> bool {
 		let race = gs.players[player as usize].race;
-		i32::from(bit(race) & scenario::unit_type(gs, r#type).available_to != 0)
+		bit(race) & scenario::unit_type(gs, r#type).available_to != 0
 	}
 
 	/// The improvement's tech, required buildings and government; with

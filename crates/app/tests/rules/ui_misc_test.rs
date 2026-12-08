@@ -360,7 +360,7 @@ fn test_craters(h: &mut Harness) {
 						return false;
 					}
 					let t = &h.gs.tiles[map::tile_at(&h.gs, tx, ty)];
-					t.is_water() == 0
+					!t.is_water()
 						&& t.territory() == 0
 						&& civ3_game::map::map::city_at(&h.gs, tx, ty).is_none()
 				})
@@ -415,7 +415,7 @@ fn test_craters(h: &mut Harness) {
 	// 0x005b55f0), of the tile's territory's owner (none); the first seed
 	// whose roll hits.
 	let territory = 0;
-	let has_craters = |h: &Harness| h.gs.tiles[map::tile_at(&h.gs, x, y)].has_craters(0) != 0;
+	let has_craters = |h: &Harness| h.gs.tiles[map::tile_at(&h.gs, x, y)].has_craters(0);
 	for seed in 1..40u32 {
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);

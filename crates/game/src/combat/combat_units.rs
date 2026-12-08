@@ -38,7 +38,7 @@ fn hit_points_left(gs: &GameState, u: UnitRef) -> i32 {
 }
 
 fn is_water(gs: &GameState, x: i32, y: i32) -> bool {
-	gs.tiles[tile_at(gs, x, y)].is_water() != 0
+	gs.tiles[tile_at(gs, x, y)].is_water()
 }
 
 /// A unit's strength in the choice of an army's fighter: its attack times
@@ -244,7 +244,7 @@ impl Unit {
 			x = cx.gs.scenario.map.wrap_x(ux + step_x);
 			y = cx.gs.scenario.map.wrap_y(uy + step_y);
 			if !is_water(cx.gs, x, y)
-				&& cx.gs.tiles[tile_at(cx.gs, x, y)].has_goody_hut(0) == 0
+				&& !cx.gs.tiles[tile_at(cx.gs, x, y)].has_goody_hut(0)
 				&& Unit::can_pass_between(cx, u, ux, uy, x, y, false) == 0
 			{
 				let holder = holder_at(cx.gs, x, y, -1, true);

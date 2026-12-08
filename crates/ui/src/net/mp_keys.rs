@@ -402,7 +402,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				return;
 			};
 			let tile = &cx.gs.tiles[tile_of(cx, u)];
-			if tile.has_pollution_or_craters(0) != 0 {
+			if tile.has_pollution_or_craters(0) {
 				send_command(cx, 0x2000_0400);
 			} else if tile.terrain_type() as u32 == 7 {
 				send_command(cx, 0x2000_0080);
@@ -663,7 +663,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				return;
 			}
 			let tile = tile_of(cx, u);
-			let road = cx.gs.tiles[tile].has_road(cx.gs, 0) != 0;
+			let road = cx.gs.tiles[tile].has_road(cx.gs, 0);
 			send_command(cx, if road { 0x2000_0008 } else { 0x2000_0004 });
 		}
 		b's' => {

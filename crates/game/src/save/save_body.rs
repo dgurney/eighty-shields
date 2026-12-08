@@ -613,18 +613,18 @@ impl Tutorial {
 	/// after text\tutorial.txt's #VARIABLES (as the scenario's folders resolve
 	/// the name), each in a block of its own, and it running; 1 where the file
 	/// or the key is missing, which leaves it as it was, else 0.
-	pub fn load(cx: &mut Cx<'_>) -> u32 {
+	pub fn load(cx: &mut Cx<'_>) -> bool {
 		let mut reader = TextReader::new();
 		if cx.gs.tutorial.on != 0 {
 			reader.destruct();
-			return 0;
+			return false;
 		}
 		reader.init(0x104);
 		let name = cx.gs.tutorial_file.get();
 		let path = Scenario::resolve(cx, name, true).to_vec();
 		if reader.open(cx.es, Some(&path), Some(source_literals::STR_VARIABLES)) {
 			reader.destruct();
-			return 1;
+			return true;
 		}
 		for k in 0..4 {
 			// A line past the file's end (read_line's null) is an empty
@@ -635,21 +635,17 @@ impl Tutorial {
 		reader.close();
 		cx.gs.tutorial.on = 1;
 		reader.destruct();
-		0
+		false
 	}
 
 	/// It started (its texts loaded, load's result) where it does not
 	/// run yet, or stopped (unload), as the preferences' check box and the
-	/// game's start and load ask (0x005b0b00); 0 but for the load.
-	pub fn set_on(cx: &mut Cx<'_>, on: bool) -> u32 {
+	/// game's start and load ask (0x005b0b00); false but for the load.
+	pub fn set_on(cx: &mut Cx<'_>, on: bool) -> bool {
 		if on {
-			return if cx.gs.tutorial.on != 0 {
-				0
-			} else {
-				Tutorial::load(cx)
-			};
+			return cx.gs.tutorial.on == 0 && Tutorial::load(cx);
 		}
 		cx.gs.tutorial.unload();
-		0
+		false
 	}
 }

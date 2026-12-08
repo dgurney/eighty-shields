@@ -907,7 +907,7 @@ const OVERLAYS: [(u32, &str); 13] = [
 fn screen_point(gs: &GameState, ui: &InterfaceState, x: i32, y: i32) -> Option<(i32, i32)> {
 	let object = ui.windows.get(ui.main_screen.id)?;
 	let screen = MainScreen::of(&object.class)?;
-	if object.window.style & Window::OPEN_STYLE == 0 || screen.tile_on_screen(gs, x, y, 0, 0) == 0 {
+	if object.window.style & Window::OPEN_STYLE == 0 || !screen.tile_on_screen(gs, x, y, 0, 0) {
 		return None;
 	}
 	let map = &gs.scenario.map;

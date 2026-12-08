@@ -770,7 +770,7 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					continue;
 				}
 				let t = map::tile_at(cx.gs, x, y);
-				if cx.gs.tiles[t].is_water() == 0 {
+				if !cx.gs.tiles[t].is_water() {
 					continue;
 				}
 				if let Some(transport) = Unit::select_transport(cx, u, x, y, false) {

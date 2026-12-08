@@ -485,7 +485,7 @@ impl Player {
 			Map::add_victory_location(cx.gs, x as i32, y as i32, NONE as i32);
 		}
 		let race = cx.gs.players[pl].race;
-		if scenario::civilization(cx.gs, race).has_trait(EXPANSIONIST) as u8 != 0 {
+		if scenario::civilization(cx.gs, race).has_trait(EXPANSIONIST) {
 			let scout = cx.gs.scenario.rules.scout_unit;
 			if scout >= 0 {
 				let best = best_upgrade(cx.gs, player, scout);

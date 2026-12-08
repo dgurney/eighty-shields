@@ -553,7 +553,7 @@ fn army_queries_as_the_cpp_game_answers_them() {
 			}
 		}
 		let mut h = TileHolders::default();
-		let off = Unit::holders_toward(gs, u, 3, &mut h);
+		let off = i32::from(Unit::holders_toward(gs, u, 3, &mut h));
 		let army = Unit::has_ability(gs, u, 18);
 		let inside = Unit::containing_army(gs, u).map_or(-1, |a| gs.units[a].id);
 		writeln!(

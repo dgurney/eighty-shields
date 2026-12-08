@@ -175,7 +175,7 @@ impl Interface for InterfaceState {
 	}
 
 	fn tile_on_screen(&self, gs: &GameState, x: i32, y: i32, margin_x: i32, margin_y: i32) -> bool {
-		self.screen().tile_on_screen(gs, x, y, margin_x, margin_y) != 0
+		self.screen().tile_on_screen(gs, x, y, margin_x, margin_y)
 	}
 
 	fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool {
@@ -1620,7 +1620,10 @@ impl Interface for InterfaceState {
 		out: &mut [u8],
 		_unread: u32,
 	) -> i32 {
-		crate::game::save::save_dialogs::save_file_dialog(&mut UiCx::new(gs, es, self), out)
+		i32::from(crate::game::save::save_dialogs::save_file_dialog(
+			&mut UiCx::new(gs, es, self),
+			out,
+		))
 	}
 
 	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, _system: &mut u16) -> u32 {

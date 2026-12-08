@@ -195,7 +195,7 @@ impl Changes {
 	fn changed_hands(&mut self, gs: &GameState, x: i32, y: i32, old: u32, now: u32, claims: bool) {
 		let t = &gs.tiles[tile_there(gs, x, y)];
 		if old == 0 {
-			if t.has_road(gs, 0) != 0 {
+			if t.has_road(gs, 0) {
 				if counts_for_resources(gs, x, y, &[now], true) {
 					self.resources = true;
 				}
@@ -206,7 +206,7 @@ impl Changes {
 			return;
 		}
 		self.lost |= 1u32 << (old & 31);
-		if gs.tiles[tile_there(gs, x, y)].has_road(gs, 0) != 0 {
+		if gs.tiles[tile_there(gs, x, y)].has_road(gs, 0) {
 			if counts_for_resources(gs, x, y, &[old, now], claims) {
 				self.resources = true;
 			}
@@ -531,14 +531,14 @@ impl Map {
 		{
 			MapBuilding::remove_colony(cx, colony, true);
 		}
-		if tile_xy(cx.gs, x, y).has_camp(0) != 0 {
+		if tile_xy(cx.gs, x, y).has_camp(0) {
 			Player::capture_camp(cx, player, x, y);
 		}
-		if tile_xy(cx.gs, x, y).has_goody_hut(0) != 0 {
+		if tile_xy(cx.gs, x, y).has_goody_hut(0) {
 			Player::take_goody_hut(cx, player, x, y, None);
 		}
 		let other_owner = |gs: &GameState| gs.tiles[tile_there(gs, x, y)].building_owner(gs);
-		if tile_xy(cx.gs, x, y).has_airfield(0) != 0 && other_owner(cx.gs) != player {
+		if tile_xy(cx.gs, x, y).has_airfield(0) && other_owner(cx.gs) != player {
 			let was = other_owner(cx.gs) as u32;
 			let nearest = nearest_city(
 				cx.gs, x, y, was as i32, M32 as i32, M32 as i32, M32 as i32, None,
@@ -575,18 +575,18 @@ impl Map {
 				}
 			}
 		}
-		if tile_xy(cx.gs, x, y).has_radar(0) != 0
+		if tile_xy(cx.gs, x, y).has_radar(0)
 			&& other_owner(cx.gs) != player
-			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_radar(0) != 0
+			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_radar(0)
 		{
 			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].building());
 			if let Some(tower) = cx.gs.radar_tower_list.object(id) {
 				MapBuilding::remove_radar_tower(cx, tower);
 			}
 		}
-		if tile_xy(cx.gs, x, y).has_outpost(0) != 0
+		if tile_xy(cx.gs, x, y).has_outpost(0)
 			&& other_owner(cx.gs) != player
-			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_outpost(0) != 0
+			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_outpost(0)
 		{
 			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].building());
 			if let Some(outpost) = cx.gs.outpost_list.object(id) {
@@ -715,7 +715,7 @@ impl Map {
 			Map::give_tile(cx, s.x & 0xffff, s.y & 0xffff, 0);
 			let gs = &*cx.gs;
 			let old = u32::from(old);
-			if gs.tiles[tile_there(gs, s.x, s.y)].has_road(gs, 0) != 0 {
+			if gs.tiles[tile_there(gs, s.x, s.y)].has_road(gs, 0) {
 				if counts_for_resources(gs, s.x, s.y, &[old], true) {
 					changes.resources = true;
 				}

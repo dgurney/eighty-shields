@@ -165,7 +165,7 @@ impl Game {
 			return 0;
 		}
 
-		let chokepoint = if gs.tiles[tile(gs, x, y)].is_chokepoint() != 0 && !fussy {
+		let chokepoint = if gs.tiles[tile(gs, x, y)].is_chokepoint() && !fussy {
 			SITE_CHOKEPOINT
 		} else {
 			0
@@ -175,7 +175,7 @@ impl Game {
 		} else {
 			0
 		};
-		let fresh_water = if Map::has_fresh_water(gs, x, y) != 0 {
+		let fresh_water = if Map::has_fresh_water(gs, x, y) {
 			SITE_FRESH_WATER
 		} else {
 			0
@@ -240,7 +240,7 @@ impl Game {
 				}
 				yields
 			};
-			if gs.tiles[t].has_river() != 0 {
+			if gs.tiles[t].has_river() {
 				rivers += 1;
 			}
 			let kind = if i == 0 && gs.tiles[t].terrain_rule_70(gs) != -1 {
@@ -249,7 +249,7 @@ impl Game {
 				gs.tiles[t].terrain_type()
 			};
 			let r = scenario::terrain(gs, kind);
-			let water = gs.tiles[t].is_water() != 0;
+			let water = gs.tiles[t].is_water();
 			food = if i < 1 {
 				2
 			} else {
@@ -259,7 +259,7 @@ impl Game {
 			if water && landmass_tiles(gs, gs.tiles[t].landmass()) > LAKE_MOST {
 				shields += 1;
 			}
-			if gs.tiles[t].terrain_type() == Tile::GRASSLAND && gs.tiles[t].has_feature_16() != 0 {
+			if gs.tiles[t].terrain_type() == Tile::GRASSLAND && gs.tiles[t].has_feature_16() {
 				shields += 1;
 			}
 			commerce = r.commerce + good_commerce + r.road_bonus;
@@ -295,7 +295,7 @@ impl Game {
 				return 0;
 			}
 			let land = ring_tiles(&gs.scenario.map, x, y, 1..RING_1)
-				.filter(|&(tx, ty)| gs.tiles[tile(gs, tx, ty)].is_water() == 0)
+				.filter(|&(tx, ty)| !gs.tiles[tile(gs, tx, ty)].is_water())
 				.count() as i32;
 			let mut f = v / (RING_1 - land);
 			let luxury = ring_tiles(&gs.scenario.map, x, y, 0..RING_45).any(|(tx, ty)| {
@@ -313,7 +313,7 @@ impl Game {
 			for (tx, ty) in ring_tiles(&gs.scenario.map, x, y, 1..RING_1) {
 				let t = &gs.tiles[tile(gs, tx, ty)];
 				let mut yield_ = scenario::terrain(gs, t.terrain_type()).food;
-				if t.is_water() != 0 && landmass_tiles(gs, t.landmass()) <= LAKE_MOST {
+				if t.is_water() && landmass_tiles(gs, t.landmass()) <= LAKE_MOST {
 					yield_ += 1;
 				}
 				let resource = t.resource();
@@ -327,7 +327,7 @@ impl Game {
 				}
 				good_tiles += 1;
 				if t.base_shields(gs) > 0
-					|| (t.terrain_type() == Tile::GRASSLAND && t.has_feature_16() != 0)
+					|| (t.terrain_type() == Tile::GRASSLAND && t.has_feature_16())
 					|| (free_resource && scenario::resource(gs, resource).shields > 0)
 				{
 					strong += 1;
@@ -342,9 +342,9 @@ impl Game {
 			if strong < 2 {
 				v /= 128;
 			}
-			if Map::has_fresh_water(gs, x, y) == 0 {
+			if !Map::has_fresh_water(gs, x, y) {
 				if Map::river_within(gs, x, y, RIVER_REACH)
-					|| Map::lake_within(gs, x, y, LAKE_REACH) != 0
+					|| Map::lake_within(gs, x, y, LAKE_REACH)
 				{
 					v /= 256;
 				} else {
@@ -508,7 +508,7 @@ impl Unit {
 		let carried_on = |cx: &mut Cx<'_>, state: i32| {
 			escortee_none(cx);
 			Unit::set_state(cx, u, state);
-			Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0
+			Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0
 		};
 		// No move: it waits, and where that leaves it idle it fortifies.
 		let wait = |cx: &mut Cx<'_>, state: i32| {

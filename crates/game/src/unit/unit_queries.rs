@@ -352,7 +352,7 @@ impl Unit {
 			&& d <= 3
 		{
 			let tile = |tx: i32, ty: i32| &gs.tiles[map.tile_at(gs, tx, ty)];
-			if tile(x, y).is_water() != 0 && tile(x, y).landmass() == tile(ux, uy).landmass() {
+			if tile(x, y).is_water() && tile(x, y).landmass() == tile(ux, uy).landmass() {
 				return true;
 			}
 		}
@@ -511,7 +511,7 @@ impl Unit {
 		}
 		let map = &gs.scenario.map;
 		let t = map.tile_at(gs, o.x, o.y);
-		if gs.tiles[t].is_water() != 0 {
+		if gs.tiles[t].is_water() {
 			return 0;
 		}
 		if o.state != Unit::FORTIFIED {
@@ -607,7 +607,7 @@ impl UnitType {
 				moves = moves.wrapping_add(2u32.wrapping_mul(road_rate(gs) as u32));
 			}
 			let civ = scenario::civilization(gs, race_of(gs, owner));
-			if civ.has_trait(Civilization::SEAFARING as i32) as u8 != 0 {
+			if civ.has_trait(Civilization::SEAFARING as i32) {
 				moves = moves.wrapping_add(road_rate(gs) as u32);
 			}
 		}

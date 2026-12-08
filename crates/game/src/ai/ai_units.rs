@@ -365,7 +365,7 @@ fn go_to(cx: &mut Cx<'_>, u: UnitRef, land: i16, x: i32, y: i32, function: &str)
 	}
 	Unit::set_escortee(cx, u, -1);
 	Unit::set_state(cx, u, 0x1d);
-	Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0
+	Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0
 }
 
 /// The unit lets go of its escortee and takes the state: whether it had its
@@ -373,7 +373,7 @@ fn go_to(cx: &mut Cx<'_>, u: UnitRef, land: i16, x: i32, y: i32, function: &str)
 fn take_order_at(cx: &mut Cx<'_>, u: UnitRef, state: i32) -> bool {
 	Unit::set_escortee(cx, u, -1);
 	Unit::set_state(cx, u, state);
-	Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0
+	Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0
 }
 
 /// The unit fortifies, letting go of its escortee.
@@ -491,7 +491,7 @@ fn flag_place(gs: &mut GameState, u: UnitRef, x: i32, y: i32) -> bool {
 	if flags & 0x1800 != 0 && count_units_at(gs, x, y, 0x12, owner, -1, -1) > 0 {
 		return true;
 	}
-	if gs.game.flags & 0x2000 != 0 && gs.tiles[tile_at(gs, x, y)].has_victory_location() != 0 {
+	if gs.game.flags & 0x2000 != 0 && gs.tiles[tile_at(gs, x, y)].has_victory_location() {
 		return true;
 	}
 	gs.game.flags & 0x2_4000 != 0 && count_units_at(gs, x, y, 0x13, owner, -1, -1) > 0
@@ -554,12 +554,12 @@ fn attack_target(cx: &mut Cx<'_>, u: UnitRef, land: i32, length: &mut i32, funct
 		if holder == -1 {
 			continue;
 		}
-		if Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y)) == 0 {
+		if !Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y)) {
 			continue;
 		}
 		let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y);
 		let gs = &mut *cx.gs;
-		if gs.tiles[tile_at(gs, x, y)].has_building() != 0 {
+		if gs.tiles[tile_at(gs, x, y)].has_building() {
 			value += 0x40;
 		}
 		let mut held = false;
@@ -805,7 +805,7 @@ fn patrol(cx: &mut Cx<'_>, u: UnitRef, land: i32) -> bool {
 		if x >= map.width || y >= map.height || i32::from(landmass_at(gs, x, y)) != land {
 			continue;
 		}
-		let hut = |gs: &GameState| gs.tiles[tile_at(gs, x, y)].has_goody_hut(0) != 0;
+		let hut = |gs: &GameState| gs.tiles[tile_at(gs, x, y)].has_goody_hut(0);
 		let unit = &gs.units[u];
 		if (u32::from(gs.tiles[tile_at(gs, x, y)].territory()) != unit.owner as u32 && !hut(gs))
 			|| (x == unit.previous_x && y == unit.previous_y)
@@ -858,7 +858,7 @@ fn toward_army(cx: &mut Cx<'_>, u: UnitRef, land: i32, length: &mut i32) -> i32 
 		}
 		if !Unit::has_ability(cx.gs, a, UnitType::ARMY as i32)
 			|| !Unit::can_load(cx.gs, a, u)
-			|| Unit::takes_aboard(cx.gs, a, u) == 0
+			|| !Unit::takes_aboard(cx.gs, a, u)
 		{
 			continue;
 		}
@@ -998,7 +998,7 @@ impl Unit {
 	/// one defender, or else a city with none.
 	pub fn escort_released(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let places = gs.game.flags & 0x2000 != 0;
-		let place = |gs: &GameState| gs.tiles[tile_at(gs, x, y)].has_victory_location() != 0;
+		let place = |gs: &GameState| gs.tiles[tile_at(gs, x, y)].has_victory_location();
 		let r#type = gs.units[unit].r#type;
 		if strategy(gs, r#type, 0) {
 			if !gs.tiles[tile_at(gs, x, y)].has_city() && (!places || !place(gs)) {
@@ -1176,7 +1176,7 @@ impl Unit {
 
 	/// Its slot 0x20: whether as many of its escorters as it needs (slot
 	/// 0x14) are on its tile.
-	pub fn has_enough_escorts(gs: &mut GameState, unit: UnitRef) -> u8 {
+	pub fn has_enough_escorts(gs: &mut GameState, unit: UnitRef) -> bool {
 		let mut walk = 0;
 		let needed = Unit::escorts_needed(gs, unit);
 		let mut n = 0;
@@ -1187,12 +1187,12 @@ impl Unit {
 			{
 				n += 1;
 				if n >= needed {
-					return 1;
+					return true;
 				}
 			}
 			id = gs.units[unit].next_escorter(&mut walk, false);
 		}
-		0
+		false
 	}
 
 	/// Its slot 0x24: into `any`, whether an escorter is on its tile, and
@@ -1238,7 +1238,7 @@ impl Unit {
 		let t = &gs.tiles[tile_at(gs, x, y)];
 		let territory = u32::from(t.territory());
 		let owner = gs.units[unit].owner;
-		if territory == owner as u32 || t.is_water() != 0 {
+		if territory == owner as u32 || t.is_water() {
 			return;
 		}
 		if !at_war_with(gs, owner, territory) {
@@ -1252,23 +1252,23 @@ impl Unit {
 	/// Its slot 0x38: whether the transport takes the unit: not one slower
 	/// than it while it carries any; an attacker, or a defender where it
 	/// carries no other unit of filter 0xb.
-	pub fn takes_aboard(gs: &mut GameState, unit: UnitRef, u: UnitRef) -> u8 {
+	pub fn takes_aboard(gs: &mut GameState, unit: UnitRef, u: UnitRef) -> bool {
 		let transport = unit;
 		if Unit::carried_count(gs, transport) > 0 {
 			let speed = Unit::max_move_points(gs, u);
 			if speed < Unit::max_move_points(gs, transport) {
-				return 0;
+				return false;
 			}
 		}
 		let r#type = gs.units[u].r#type;
 		if strategy(gs, r#type, 0) {
-			return 1;
+			return true;
 		}
 		if !strategy(gs, r#type, 1) {
-			return 0;
+			return false;
 		}
 		let id = gs.units[transport].id;
-		u8::from(count_at(gs, Some(transport), 0xb, 1, id, -1) == 0)
+		count_at(gs, Some(transport), 0xb, 1, id, -1) == 0
 	}
 
 	/// The transport on (x, y) the unit should board: on a coast's tile, the
@@ -1384,28 +1384,24 @@ impl Unit {
 		if territory == 0 {
 			return 0;
 		}
-		if Unit::is_enemy_of_player(gs, unit, territory, 0) == 0 {
+		if !Unit::is_enemy_of_player(gs, unit, territory, 0) {
 			return 0;
 		}
 		if !Unit::can_pillage(gs, unit, x, y) {
 			return 0;
 		}
 		let tile = &gs.tiles[t];
-		let mut v = if tile.has_railroad(gs, 0) != 0 {
-			0x40
-		} else {
-			0
-		};
-		if tile.has_road(gs, 0) != 0 {
+		let mut v = if tile.has_railroad(gs, 0) { 0x40 } else { 0 };
+		if tile.has_road(gs, 0) {
 			v += 0x20;
 		}
-		if tile.has_irrigation(0) != 0 {
+		if tile.has_irrigation(0) {
 			v += 0x20;
 		}
-		if tile.has_mine(0) != 0 {
+		if tile.has_mine(0) {
 			v += 0x100;
 		}
-		if tile.has_radar(0) != 0 || tile.has_airfield(0) != 0 {
+		if tile.has_radar(0) || tile.has_airfield(0) {
 			v += 0x80;
 		}
 		if tile.has_colony() {
@@ -1414,7 +1410,7 @@ impl Unit {
 		if tile.features() & (1 << 17) != 0 {
 			v *= 2;
 		}
-		if tile.has_road(gs, 0) == 0 {
+		if !tile.has_road(gs, 0) {
 			return v;
 		}
 		// A territory past the 32 players, which an edited save's tile
@@ -1492,14 +1488,14 @@ impl Unit {
 				return Unit::ai_pillage_value(gs, u, x, y);
 			}
 		}
-		if gs.tiles[tile_at(gs, x, y)].is_water() == 0
+		if !gs.tiles[tile_at(gs, x, y)].is_water()
 			&& landmass_count(gs.players[owner as usize].unknown_1600.as_deref(), land) & 3 == 0
 			&& city.is_none()
 		{
 			return value;
 		}
 		let mut result = 0;
-		if Unit::is_enemy_of_player(gs, u, holder, 0) != 0 {
+		if Unit::is_enemy_of_player(gs, u, holder, 0) {
 			let unit_class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
 			let mut walls = 0;
 			if let Some(c) = city {
@@ -1607,7 +1603,7 @@ impl Unit {
 					unreachable!("the cities' search has cities")
 				};
 				let owner = u32::from(gs.cities[city].owner);
-				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, 1) != 0;
+				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, 1);
 				(enemy, !enemy && owner == gs.units[u].owner as u32)
 			},
 			&|gs, x, y| garrison_open(gs, u, x, y),
@@ -1633,7 +1629,7 @@ impl Unit {
 			&|gs, _, x, y| {
 				let owner = gs.units[u].owner;
 				let holder = holder_at(gs, x, y, owner, true);
-				let enemy = holder == -1 || Unit::is_enemy_of_player(gs, u, holder, 1) != 0;
+				let enemy = holder == -1 || Unit::is_enemy_of_player(gs, u, holder, 1);
 				(enemy, !enemy && holder == owner)
 			},
 			&|gs, x, y| garrison_open(gs, u, x, y),
@@ -1659,7 +1655,7 @@ impl Unit {
 					unreachable!("the colonies' search has colonies")
 				};
 				let owner = u32::from(gs.map_buildings[b].owner());
-				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, 1) != 0;
+				let enemy = Unit::is_enemy_of_player(gs, u, owner as i32, 1);
 				(enemy, !enemy && owner == gs.units[u].owner as u32)
 			},
 			&|gs, x, y| {
@@ -1778,8 +1774,8 @@ impl Unit {
 				}
 			}
 			if Unit::has_ability(gs, e, 7)
-				|| Unit::has_strong_escorts(gs, e, Some(u)) != 0
-				|| Unit::has_enough_escorts(gs, e) != 0
+				|| Unit::has_strong_escorts(gs, e, Some(u))
+				|| Unit::has_enough_escorts(gs, e)
 			{
 				continue;
 			}
@@ -1839,8 +1835,7 @@ impl Unit {
 		// original passes in the low byte of the status shifted.
 		let status = cx.gs.units[u].status;
 		let exact = ((status >> 4) & 0xffff_ff00) | (((status >> 4) & 1) ^ 1);
-		let kept =
-			|cx: &mut Cx<'_>| Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0;
+		let kept = |cx: &mut Cx<'_>| Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0;
 		let (city_x, city_y) = city_xy(cx.gs, city);
 		let city_id = cx.gs.cities[city].id;
 		if !Player::knows_tech_with_flags(cx.gs, cx.gs.units[u].owner, 2)
@@ -1858,7 +1853,7 @@ impl Unit {
 			}
 			cx.gs.units[u].ai_city = was;
 		}
-		if City::has_polluted_tile(cx.gs, city) != 0 {
+		if City::has_polluted_tile(cx.gs, city) {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 0x18);
 			if kept(cx) {
@@ -1880,7 +1875,7 @@ impl Unit {
 			return false;
 		}
 		let t = &cx.gs.tiles[tile_at(cx.gs, wx, wy)];
-		if t.city_area == -1 && t.has_pollution_or_craters(0) == 0 {
+		if t.city_area == -1 && !t.has_pollution_or_craters(0) {
 			let capital = cx.gs.players[cx.gs.cities[city].owner as usize].capital;
 			let worth = City::tiles_without_jobs(cx, city, exact);
 			if worth > cx.gs.cities[city].population.size + if city_id == capital { 2 } else { 1 } {
@@ -2063,7 +2058,7 @@ impl Unit {
 			if u32::from(t.territory()) & 0xff != gs.units[u].owner as u32 {
 				continue;
 			}
-			if t.is_chokepoint() == 0 {
+			if !t.is_chokepoint() {
 				continue;
 			}
 			let x = tx & 0xffff;
@@ -2549,7 +2544,7 @@ impl Unit {
 			}
 		};
 
-		if kind == 0 && cx.gs.tiles[tile_at(cx.gs, ux, uy)].has_camp(0) != 0 {
+		if kind == 0 && cx.gs.tiles[tile_at(cx.gs, ux, uy)].has_camp(0) {
 			let basic = cx.gs.scenario.rules.basic_barbarian;
 			let guards = if cx.gs.units[u].r#type == basic {
 				count_at(cx.gs, Some(u), 1, basic, -1, -1)
@@ -2711,9 +2706,7 @@ impl Unit {
 		let mut search = |cx: &mut Cx<'_>| -> i32 {
 			let (ux, uy) = xy(cx.gs, u);
 			let here = &cx.gs.tiles[tile_at(cx.gs, ux, uy)];
-			if here.has_city()
-				|| (cx.gs.game.flags & 0x2000 != 0 && here.has_victory_location() != 0)
-			{
+			if here.has_city() || (cx.gs.game.flags & 0x2000 != 0 && here.has_victory_location()) {
 				let defenders = count_at(cx.gs, Some(u), 3, 1, -1, -1);
 				let artillery = count_at(cx.gs, Some(u), 3, 4, -1, -1);
 				let attackers = count_at(cx.gs, Some(u), 3, 0, -1, -1);
@@ -2781,12 +2774,12 @@ impl Unit {
 				if holder == -1 || holder == 0 {
 					continue;
 				}
-				if Unit::is_enemy_of_player(cx.gs, u, holder, 1) == 0 {
+				if !Unit::is_enemy_of_player(cx.gs, u, holder, 1) {
 					continue;
 				}
 				let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;
 				let gs = &mut *cx.gs;
-				if gs.tiles[tile_at(gs, column, row)].has_building() != 0 {
+				if gs.tiles[tile_at(gs, column, row)].has_building() {
 					value += 1;
 				}
 				let city = gs.tiles[tile_at(gs, column, row)].has_city();
@@ -2913,9 +2906,7 @@ impl Unit {
 		};
 		// The player's own or no one's territory, or an enemy's.
 		let not_rival = |gs: &mut GameState, t: u32| {
-			t == 0
-				|| t == gs.units[u].owner as u32
-				|| Unit::is_enemy_of_player(gs, u, t as i32, 0) != 0
+			t == 0 || t == gs.units[u].owner as u32 || Unit::is_enemy_of_player(gs, u, t as i32, 0)
 		};
 		let owner_flags = |gs: &GameState| {
 			landmass_count(gs.players[owner as usize].unknown_1600.as_deref(), land)
@@ -2934,7 +2925,7 @@ impl Unit {
 		}
 		let mut search = |cx: &mut Cx<'_>| -> i32 {
 			if flags(cx.gs) & 0x2000 != 0
-				&& cx.gs.tiles[here(cx.gs)].has_victory_location() != 0
+				&& cx.gs.tiles[here(cx.gs)].has_victory_location()
 				&& defenders_here(cx.gs) <= 2
 			{
 				fortify(cx, u);
@@ -2951,7 +2942,7 @@ impl Unit {
 						fortify(cx, u);
 						return HAD_TURN;
 					}
-				} else if City::keeps_defender(cx.gs, city, cx.gs.units[u].r#type) != 0 {
+				} else if City::keeps_defender(cx.gs, city, cx.gs.units[u].r#type) {
 					fortify(cx, u);
 					return HAD_TURN;
 				}
@@ -2973,7 +2964,7 @@ impl Unit {
 			let (ux, uy) = xy(cx.gs, u);
 			let city = city_at(cx.gs, ux, uy);
 			if let Some(c) = city
-				&& City::keeps_defender(cx.gs, c, cx.gs.units[u].r#type) != 0
+				&& City::keeps_defender(cx.gs, c, cx.gs.units[u].r#type)
 			{
 				fortify(cx, u);
 				return HAD_TURN;
@@ -2986,15 +2977,15 @@ impl Unit {
 				fortify(cx, u);
 				return HAD_TURN;
 			}
-			if cx.gs.tiles[h].has_airfield(0) != 0 && defenders_here(cx.gs) <= 2 {
+			if cx.gs.tiles[h].has_airfield(0) && defenders_here(cx.gs) <= 2 {
 				fortify(cx, u);
 				return HAD_TURN;
 			}
-			if cx.gs.tiles[h].has_radar(0) != 0 && defenders_here(cx.gs) <= 1 {
+			if cx.gs.tiles[h].has_radar(0) && defenders_here(cx.gs) <= 1 {
 				fortify(cx, u);
 				return HAD_TURN;
 			}
-			if cx.gs.tiles[h].is_chokepoint() != 0
+			if cx.gs.tiles[h].is_chokepoint()
 				&& not_rival(cx.gs, u32::from(cx.gs.tiles[h].territory()))
 				&& defenders_here(cx.gs) <= 1
 			{
@@ -3226,7 +3217,7 @@ impl Unit {
 				let mut by = -1;
 				for (x, y, column, row) in map_tiles(cx.gs, land, "Unit::ai_defence") {
 					let t = &cx.gs.tiles[tile_at(cx.gs, column, row)];
-					if t.is_chokepoint() == 0 {
+					if !t.is_chokepoint() {
 						continue;
 					}
 					if !not_rival(cx.gs, u32::from(t.territory())) {
@@ -3373,7 +3364,7 @@ impl Unit {
 		let mut search = |cx: &mut Cx<'_>| -> i32 {
 			let h = here(cx.gs);
 			if cx.gs.tiles[h].has_city()
-				|| (flags(cx.gs) & 0x2000 != 0 && cx.gs.tiles[h].has_victory_location() != 0)
+				|| (flags(cx.gs) & 0x2000 != 0 && cx.gs.tiles[h].has_victory_location())
 			{
 				let defenders = at_unit(cx.gs, 1);
 				let artillery = at_unit(cx.gs, 4);
@@ -3408,11 +3399,11 @@ impl Unit {
 				fortify(cx, u);
 				return HAD_TURN;
 			}
-			if cx.gs.tiles[h].has_airfield(0) != 0 && guards(cx.gs) <= 2 {
+			if cx.gs.tiles[h].has_airfield(0) && guards(cx.gs) <= 2 {
 				fortify(cx, u);
 				return HAD_TURN;
 			}
-			if cx.gs.tiles[h].has_radar(0) != 0 && guards(cx.gs) <= 1 {
+			if cx.gs.tiles[h].has_radar(0) && guards(cx.gs) <= 1 {
 				fortify(cx, u);
 				return HAD_TURN;
 			}
@@ -3577,12 +3568,12 @@ impl Unit {
 					if holder == -1 {
 						continue;
 					}
-					if Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y)) == 0 {
+					if !Unit::is_enemy_of_player(gs, u, holder, dword_at(gs, x, y)) {
 						continue;
 					}
 					let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y);
 					let gs = &mut *cx.gs;
-					if gs.tiles[tile_at(gs, x, y)].has_building() != 0 {
+					if gs.tiles[tile_at(gs, x, y)].has_building() {
 						value += 0x40;
 					}
 					let city = gs.tiles[tile_at(gs, x, y)].has_city();
@@ -3775,12 +3766,12 @@ impl Unit {
 					if holder == -1 || (holder == 0 && owner_flags(cx.gs) & 2 != 0) {
 						continue;
 					}
-					if Unit::is_enemy_of_player(cx.gs, u, holder, 1) == 0 {
+					if !Unit::is_enemy_of_player(cx.gs, u, holder, 1) {
 						continue;
 					}
 					let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;
 					let gs = &mut *cx.gs;
-					if gs.tiles[tile_at(gs, column, row)].has_building() != 0 {
+					if gs.tiles[tile_at(gs, column, row)].has_building() {
 						value += 1;
 					}
 					let city = gs.tiles[tile_at(gs, column, row)].has_city();
@@ -3907,7 +3898,7 @@ impl Unit {
 		let army = most_carrying(cx.gs, &mut walk, slot, &|gs, v| {
 			Unit::has_ability(gs, v, UnitType::ARMY as i32)
 				&& Unit::can_load(gs, v, u)
-				&& Unit::takes_aboard(gs, v, u) != 0
+				&& Unit::takes_aboard(gs, v, u)
 		});
 		let Some(army) = army else {
 			return false;

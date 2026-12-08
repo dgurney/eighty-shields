@@ -303,7 +303,7 @@ impl VictoryStatus {
 		let map = &cx.gs.scenario.map;
 		for t in 0..i32::from(map.tile_count) {
 			let tile = &cx.gs.tiles[map.tile(cx.gs, t)];
-			if tile.is_water() != 0 && tile.terrain_type() != LAKE {
+			if tile.is_water() && tile.terrain_type() != LAKE {
 				continue;
 			}
 			let owner = usize::from(tile.territory());

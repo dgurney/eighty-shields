@@ -54,7 +54,7 @@ pub fn test_garrison(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		let any = City::defenders_short(&mut h.gs, washington, -1);
 		let strong = City::defenders_short(&mut h.gs, washington, defender_type);
-		let enough = City::enough_defenders(&mut h.gs, washington) != 0;
+		let enough = City::enough_defenders(&mut h.gs, washington);
 		let present = count(&mut h.gs);
 		let wanted = City::defenders_wanted(&mut h.gs, washington);
 		let r = Record::new()
@@ -160,13 +160,13 @@ pub fn test_worker_pollution(h: &mut Harness) {
 		"Washington works the pollution target and can pollute",
 	);
 	h.require(
-		h.gs.tiles[target].has_pollution(0) == 0,
+		!h.gs.tiles[target].has_pollution(0),
 		"The target starts clean",
 	);
 	h.set_game_rng(0);
 	City::spawn_pollution(&mut h.cx(), city);
 	h.require(
-		h.gs.tiles[target].has_pollution(0) != 0,
+		h.gs.tiles[target].has_pollution(0),
 		"The normal pollution roll hits the worked tile",
 	);
 

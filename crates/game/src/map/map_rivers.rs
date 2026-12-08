@@ -91,7 +91,7 @@ fn tile_by_index(gs: &GameState, index: u32) -> TileRef {
 }
 
 fn has_river(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].has_river() != 0
+	gs.tiles[t].has_river()
 }
 
 fn rivers_of(gs: &GameState, t: TileRef) -> u8 {
@@ -99,7 +99,7 @@ fn rivers_of(gs: &GameState, t: TileRef) -> u8 {
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water() != 0
+	gs.tiles[t].is_water()
 }
 
 fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
@@ -283,12 +283,11 @@ impl Map {
 				if i32::from(cx.gs.tiles[tile_xy_of(cx.gs, p)].landmass()) != k {
 					continue;
 				}
-				if Map::has_fresh_water(
+				if !Map::has_fresh_water(
 					cx.gs,
 					(p.x as u32 & 0xffff) as i32,
 					(p.y as u32 & 0xffff) as i32,
-				) == 0
-				{
+				) {
 					continue;
 				}
 				look_up_terrain(cx.gs, p, &mut record_at);

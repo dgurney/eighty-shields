@@ -180,7 +180,7 @@ fn draw(gs: &mut GameState, limit: u32) -> i32 {
 }
 fn has_trait(gs: &GameState, p: i32, t: i32) -> bool {
 	let race = player(gs, p as u32).race;
-	scenario::civilization(gs, race).has_trait(t) != 0
+	scenario::civilization(gs, race).has_trait(t)
 }
 
 /// The tribe a hut's message names: the first not in use of the 15 of the
@@ -558,7 +558,7 @@ impl Player {
 						if !map.in_bounds(nx, ny) {
 							continue;
 						}
-						if cx.gs.tiles[tile_at(cx.gs, nx, ny)].is_water() != 0 {
+						if cx.gs.tiles[tile_at(cx.gs, nx, ny)].is_water() {
 							continue;
 						}
 						if holder_at(cx.gs, nx, ny, -1, true) != -1 {
@@ -717,7 +717,7 @@ impl Player {
 		let index = ((((map.width >> 1) as u32).wrapping_mul(y as u32)
 			+ (((x as u32) & 0xFFFF) >> 1))
 			& 0xFFFF) as i32;
-		let cls = i32::from(gs.tiles[map.tile(gs, index)].is_water() != 0);
+		let cls = i32::from(gs.tiles[map.tile(gs, index)].is_water());
 		let count = gs.scenario.unit_type_count;
 		let step = if count % 3 != 0 { 3 } else { 1 };
 		let mut t = gs.game.random.draw(count as u32) & 0xffff;
@@ -835,26 +835,26 @@ impl Unit {
 		Player::count_aggression(cx.gs, owner, player_, AGGRESSION_PILLAGE);
 		let t: TileRef = tile_at(cx.gs, x, y);
 		let overlays = |gs: &GameState| gs.tiles[t].overlays(0);
-		if cx.gs.tiles[t].has_barricade(0) != 0 {
+		if cx.gs.tiles[t].has_barricade(0) {
 			// A barricade falls back to a fortress; the rest stays.
 			let kept = overlays(cx.gs);
 			Tile::clear_flags(cx, t, 0, PILLAGED, x, y);
 			Tile::set_flags(cx, t, 0, (kept & !BARRICADE_BIT) | FORTRESS_BIT, x, y);
-		} else if cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0 {
+		} else if cx.gs.tiles[t].has_railroad(cx.gs, 0) {
 			Tile::clear_flags(cx, t, 0, RAILROAD_BIT, x, y);
 		} else if overlays(cx.gs) & LAND_IMPROVEMENTS != 0 {
 			Tile::clear_flags(cx, t, 0, LAND_IMPROVEMENTS, x, y);
 		} else {
-			if cx.gs.tiles[t].has_airfield(0) != 0 {
+			if cx.gs.tiles[t].has_airfield(0) {
 				let id = cx.gs.tiles[t].building();
 				if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
 					crate::tile::MapBuilding::remove_airbase(cx, base, true);
 				}
 			}
-			if cx.gs.tiles[t].has_outpost(0) != 0 {
+			if cx.gs.tiles[t].has_outpost(0) {
 				Map::remove_outpost(cx, x, y);
 			}
-			if cx.gs.tiles[t].has_radar(0) != 0 {
+			if cx.gs.tiles[t].has_radar(0) {
 				Map::remove_radar_tower(cx, x, y);
 			}
 			Tile::clear_flags(cx, t, 0, PILLAGED, x, y);
@@ -997,7 +997,7 @@ impl Unit {
 		}
 		// It spends all its moves on a barricade and a road move's elsewhere;
 		// an army spends them only on a barricade.
-		let barricade = |gs: &GameState| gs.tiles[t].has_barricade(0) != 0;
+		let barricade = |gs: &GameState| gs.tiles[t].has_barricade(0);
 		if !type_has(cx.gs, cx.gs.units[u].r#type, UnitType::ARMY) || barricade(cx.gs) {
 			cx.gs.units[u].status |= HAS_ATTACKED;
 			if barricade(cx.gs) {
@@ -1105,7 +1105,7 @@ impl Unit {
 				if cx.gs.units[v].owner != player_ || cx.gs.units[v].captive_race == -1 {
 					return;
 				}
-				if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0 {
+				if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 					let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 					// 0x005b6e33 sign-extends the captive player's byte before the
 					// push.
@@ -1182,7 +1182,7 @@ impl Unit {
 					break 'outcome;
 				}
 				let game_flags = cx.gs.game.flags;
-				let water = cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0;
+				let water = cx.gs.tiles[tile_at(cx.gs, x, y)].is_water();
 				if water && scenario::unit_type(cx.gs, v_type).unit_class != UnitType::SEA {
 					if game_flags & FLAG_GAMES == 0 || !flag(cx.gs, v) {
 						break 'outcome;

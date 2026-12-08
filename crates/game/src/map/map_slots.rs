@@ -46,25 +46,25 @@ impl Map {
 	/// is the map's; else the old ones freed and `count` new ones made by slot
 	/// 0x4c. The count is kept to 16 bits, and the map's unknown_160 is its
 	/// square root. A count of 0 frees the tiles and answers false.
-	pub fn allocate_tiles(cx: &mut Cx<'_>, count: u32) -> u32 {
+	pub fn allocate_tiles(cx: &mut Cx<'_>, count: u32) -> bool {
 		let n = count as u16;
 		if n == cx.gs.scenario.map.tile_count {
 			for i in 0..u32::from(cx.gs.scenario.map.tile_count) {
 				let t = cx.gs.scenario.map.tile_unchecked(i as i32);
 				Tile::reset(cx, t, OCEAN);
 			}
-			return 1;
+			return true;
 		}
 		Map::free_tiles(cx);
 		let gs = &mut *cx.gs;
 		gs.scenario.map.tile_count = n;
 		gs.scenario.map.unknown_160 = integer_square_root(i32::from(n)) as i32;
 		if gs.scenario.map.tile_count == 0 {
-			return 0;
+			return false;
 		}
 		let tiles = Map::make_tiles(gs);
 		gs.scenario.map.tiles = Some(tiles);
-		1
+		true
 	}
 
 	/// The tiles made for the map's width and height: half the width times
@@ -72,7 +72,7 @@ impl Map {
 	pub fn allocate_tiles_for_size(cx: &mut Cx<'_>) -> bool {
 		let map = &cx.gs.scenario.map;
 		let area = map.height * map.width;
-		Map::allocate_tiles(cx, (area / 2) as u32) != 0
+		Map::allocate_tiles(cx, (area / 2) as u32)
 	}
 
 	/// Zero if the dimensions cannot describe a map with a 16-bit tile count.

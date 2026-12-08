@@ -814,7 +814,7 @@ pub fn draw_forests(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i
 		_ => py,
 	};
 	let landmark = t.is_landmark() != 0;
-	let pine = t.is_pine_forest() != 0;
+	let pine = t.is_pine_forest();
 	if terrain == Tile::FOREST {
 		type Forests = fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32, bool);
 		let (slot, pictures): (Forests, u32) = if pine {
@@ -885,7 +885,7 @@ pub fn draw_mountains(
 	// neighbours, 0 where one is other than forest, jungle or high, or none
 	// is forest or jungle, 1 for more forests, 2 for more jungles, and a
 	// draw of the generator seeded from the tile on a tie.
-	let kind = if terrain(x, y) == Tile::MOUNTAINS && tile_xy(gs, x, y).is_snowcapped() != 0 {
+	let kind = if terrain(x, y) == Tile::MOUNTAINS && tile_xy(gs, x, y).is_snowcapped() {
 		3
 	} else {
 		let mut rng = seeded(gs, x, y, 121472, 4);
@@ -963,15 +963,15 @@ pub fn draw_rivers(
 	// What a river runs under on the neighbour (tx, ty).
 	let under = |tx: i32, ty: i32, second_barricade: bool| {
 		let t = at(tx, ty);
-		let mut b = t.has_airfield(0) != 0;
-		b |= t.has_radar(0) != 0;
-		b |= t.has_outpost(0) != 0;
-		b |= t.has_fortress(0) != 0;
-		b |= t.has_barricade(0) != 0;
-		b |= t.has_goody_hut(0) != 0;
-		b |= t.has_camp(0) != 0;
+		let mut b = t.has_airfield(0);
+		b |= t.has_radar(0);
+		b |= t.has_outpost(0);
+		b |= t.has_fortress(0);
+		b |= t.has_barricade(0);
+		b |= t.has_goody_hut(0);
+		b |= t.has_camp(0);
 		if second_barricade {
-			b |= t.has_barricade(0) != 0;
+			b |= t.has_barricade(0);
 		}
 		b |= t.unknown_24() != 0;
 		b
@@ -1679,7 +1679,7 @@ pub fn draw_irrigation(
 	py: i32,
 ) {
 	let gs = &*cx.gs;
-	let irrigated = |tx: i32, ty: i32| tile_xy(gs, tx, ty).has_irrigation(player as u32) != 0;
+	let irrigated = |tx: i32, ty: i32| tile_xy(gs, tx, ty).has_irrigation(player as u32);
 	if !irrigated(x, y) {
 		return;
 	}
@@ -2711,7 +2711,7 @@ pub fn draw_city_and_victory(
 		return;
 	}
 	draw_city_image(cx, player, x, y, surface, px, py);
-	if tile_xy(cx.gs, x, y).has_victory_location() != 0 {
+	if tile_xy(cx.gs, x, y).has_victory_location() {
 		draw_victory_point(cx, surface, px, py);
 	}
 }
@@ -2738,7 +2738,7 @@ pub fn draw_pollution(
 				t.has_pollution(player as u32)
 			}
 		};
-		if has(x, y) == 0 {
+		if !has(x, y) {
 			continue;
 		}
 		let mut joined = 0u32;
@@ -2748,7 +2748,7 @@ pub fn draw_pollution(
 			if !gs.scenario.map.in_bounds(nx, ny) {
 				continue;
 			}
-			if has(nx, ny) != 0 {
+			if has(nx, ny) {
 				joined |= 1 << k;
 			}
 		}
@@ -2781,34 +2781,34 @@ pub fn draw_buildings(
 		let picture = rng.draw(3) & 0xffff;
 		draw_ruins(cx, picture, surface, px, py);
 	}
-	if tile(cx).has_airfield(0) != 0 {
+	if tile(cx).has_airfield(0) {
 		draw_airfield(cx, player, surface, px, py);
 	}
-	if tile(cx).has_mine(p) != 0 {
+	if tile(cx).has_mine(p) {
 		mine(cx, surface, px, py);
 	}
-	if tile(cx).has_barricade(p) != 0 {
+	if tile(cx).has_barricade(p) {
 		draw_barricade(cx, player, surface, px, py);
-	} else if tile(cx).has_fortress(p) != 0 {
+	} else if tile(cx).has_fortress(p) {
 		draw_fortress(cx, player, surface, px, py);
 	}
-	if tile(cx).has_goody_hut(p) != 0 {
+	if tile(cx).has_goody_hut(p) {
 		let picture = rng.draw(8) & 0xffff;
 		draw_goody_hut(cx, picture, surface, px, py);
 	}
-	if tile(cx).has_camp(0) != 0 && tile(cx).has_camp(p) != 0 {
+	if tile(cx).has_camp(0) && tile(cx).has_camp(p) {
 		camp(cx, surface, px, py);
 	}
 	if tile(cx).has_colony() {
 		draw_colony(cx, player, surface, px, py);
 	}
-	if tile(cx).has_radar(0) != 0 {
+	if tile(cx).has_radar(0) {
 		draw_radar(cx, player, x, y, surface, px, py);
 	}
-	if tile(cx).has_outpost(0) != 0 {
+	if tile(cx).has_outpost(0) {
 		draw_outpost(cx, player, x, y, surface, px, py);
 	}
-	if tile(cx).has_victory_location() != 0 && !tile(cx).has_city() {
+	if tile(cx).has_victory_location() && !tile(cx).has_city() {
 		draw_victory_point(cx, surface, px, py);
 	}
 }
@@ -2825,7 +2825,7 @@ pub fn draw_roads(
 	let gs = &*cx.gs;
 	let at = |tx: i32, ty: i32| tile_xy(gs, tx, ty);
 	let p = player as u32;
-	if at(x, y).has_road(gs, p) == 0 {
+	if !at(x, y).has_road(gs, p) {
 		return;
 	}
 	// The roads to the eight neighbours, but where both tiles have
@@ -2839,16 +2839,16 @@ pub fn draw_roads(
 		if !gs.scenario.map.in_bounds(nx, ny) {
 			continue;
 		}
-		if at(nx, ny).has_road(gs, p) == 0 {
+		if !at(nx, ny).has_road(gs, p) {
 			continue;
 		}
-		if at(nx, ny).has_railroad(gs, p) != 0 && at(x, y).has_railroad(gs, p) != 0 {
+		if at(nx, ny).has_railroad(gs, p) && at(x, y).has_railroad(gs, p) {
 			continue;
 		}
 		joined |= 1 << (k - 1);
 	}
 	// A lone road shows but on a city's tile or under a railroad.
-	if joined == 0 && (at(x, y).has_city() || at(x, y).has_railroad(gs, 0) != 0) {
+	if joined == 0 && (at(x, y).has_city() || at(x, y).has_railroad(gs, 0)) {
 		return;
 	}
 	roads_picture(cx, joined as i32, surface, px, py);
@@ -2866,7 +2866,7 @@ pub fn draw_railroads(
 	let gs = &*cx.gs;
 	let at = |tx: i32, ty: i32| tile_xy(gs, tx, ty);
 	let p = player as u32;
-	if at(x, y).has_railroad(gs, p) == 0 {
+	if !at(x, y).has_railroad(gs, p) {
 		return;
 	}
 	let mut joined = 0u32;
@@ -2878,7 +2878,7 @@ pub fn draw_railroads(
 		if !gs.scenario.map.in_bounds(nx, ny) {
 			continue;
 		}
-		if at(nx, ny).has_railroad(gs, p) != 0 {
+		if at(nx, ny).has_railroad(gs, p) {
 			joined |= 1 << (k - 1);
 		}
 	}
@@ -2902,7 +2902,7 @@ pub fn draw_yields(cx: &mut UiCx<'_>, x: i32, y: i32, surface: SurfaceAt, px: i3
 	let t = tile_xy(gs, x, y);
 	// One of three pictures of the terrain's, by a generator of its own; with
 	// whether the tile is a landmark, but tundra's and flood plains'.
-	let (terrain, shield) = (t.terrain_type(), t.has_feature_16() != 0);
+	let (terrain, shield) = (t.terrain_type(), t.has_feature_16());
 	let picture = rng.draw(3) & 0xffff;
 	match terrain {
 		Tile::DESERT => yields_desert(cx, picture, surface, px, py),

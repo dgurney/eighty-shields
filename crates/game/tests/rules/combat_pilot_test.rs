@@ -142,7 +142,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		let mut x = y & 1;
 		while x < map.width && rx1 < 0 {
 			let t2 = tile_at(gs, x, y);
-			if gs.tiles[t2].is_water() != 0 || gs.tiles[t2].has_city() {
+			if gs.tiles[t2].is_water() || gs.tiles[t2].has_city() {
 				x += 2;
 				continue;
 			}
@@ -155,7 +155,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 					continue;
 				}
 				let t1 = tile_at(gs, nx, ny);
-				if gs.tiles[t1].is_water() != 0 || gs.tiles[t1].has_city() {
+				if gs.tiles[t1].is_water() || gs.tiles[t1].has_city() {
 					continue;
 				}
 				let bonus = river_defence_bonus(gs, nx, ny, x, y);
@@ -221,12 +221,12 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		let unit = &gs.units[u];
 		unit.owner == 1
 			&& Unit::has_ability(gs, u, UnitType::AMPHIBIOUS as i32)
-			&& gs.tiles[tile_at(gs, unit.x, unit.y)].is_water() != 0
+			&& gs.tiles[tile_at(gs, unit.x, unit.y)].is_water()
 	});
 	let shore_def = find_first_unit(gs, |gs, u| {
 		let unit = &gs.units[u];
 		unit.owner > 1
-			&& gs.tiles[tile_at(gs, unit.x, unit.y)].is_water() == 0
+			&& !gs.tiles[tile_at(gs, unit.x, unit.y)].is_water()
 			&& Unit::defence_strength(gs, u) > 0
 	});
 	h.require(amphib.is_some(), "Amphibious marauder on water present");
@@ -428,7 +428,7 @@ fn test_radar_odds(h: &mut Harness) {
 			let gs = &*h.gs;
 			let target = &gs.tiles[tile_at(gs, x, y)];
 			if target.radar_cover & (1 << 1) == 0
-				|| target.is_water() != 0
+				|| target.is_water()
 				|| target.has_city()
 				|| target.unit != -1
 			{
@@ -442,7 +442,7 @@ fn test_radar_odds(h: &mut Harness) {
 					continue;
 				}
 				let origin = &gs.tiles[tile_at(gs, nx, ny)];
-				if origin.is_water() != 0 || origin.unit != -1 || origin.has_city() {
+				if origin.is_water() || origin.unit != -1 || origin.has_city() {
 					continue;
 				}
 				let attacker =

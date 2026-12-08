@@ -251,13 +251,13 @@ pub fn main_screen_click_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Wor
 
 /// Whether `player` has explored the tile (x, y), by its index
 /// (0x004eded0).
-pub fn player_has_explored_tile(gs: &GameState, player: u32, x: u32, y: i32) -> u32 {
+pub fn player_has_explored_tile(gs: &GameState, player: u32, x: u32, y: i32) -> bool {
 	let tile = gs
 		.scenario
 		.map
 		.tile(gs, tile_index(gs, (x & 0xffff) as i32, y) as i32);
 	let id = gs.players[player as usize].id as u32;
-	u32::from((1u32 << (id & 31)) & gs.tiles[tile].explored != 0)
+	(1u32 << (id & 31)) & gs.tiles[tile].explored != 0
 }
 
 /// What the screen player sees of the tile by the index of (x, y): its
@@ -560,9 +560,7 @@ impl MainScreen {
 							player as u32,
 							i32::from(x) as u32,
 							i32::from(y),
-						) as u8
-							!= 0
-							|| Game::has_debug_bit(cx.gs, REVEAL_ALL);
+						) || Game::has_debug_bit(cx.gs, REVEAL_ALL);
 					}
 				}
 				if open {

@@ -223,7 +223,7 @@ impl MainScreen {
 		if !is_multiplayer(cx.gs) {
 			let shown = found.is_some_and(|u| {
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-				screen(cx, id).tile_on_screen(cx.gs, x, y, 5, 7) != 0
+				screen(cx, id).tile_on_screen(cx.gs, x, y, 5, 7)
 			});
 			if !shown {
 				// The map's messages that are being drawn [guess] waited out.
@@ -422,7 +422,7 @@ impl MainScreen {
 			return;
 		};
 		let (x, y) = (cx.gs.units[cur].x, cx.gs.units[cur].y);
-		if screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6) == 0 {
+		if !screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6) {
 			screen_mut(cx, id).blink = 0;
 			MainScreen::center_on(cx, id, x, y, 0, 0);
 			crate::engine::window::message_pump::game_prepare_screens(cx);
@@ -1172,7 +1172,7 @@ impl MainScreen {
 		};
 		let landmass =
 			|cx: &UiCx<'_>, x: i32, y: i32| i32::from(cx.gs.tiles[tile(cx, x, y)].landmass());
-		let water = |cx: &UiCx<'_>, x: i32, y: i32| cx.gs.tiles[tile(cx, x, y)].is_water() != 0;
+		let water = |cx: &UiCx<'_>, x: i32, y: i32| cx.gs.tiles[tile(cx, x, y)].is_water();
 		let neighbor = |cx: &UiCx<'_>, k: i32, x: i32, y: i32| {
 			let (mut offset_x, mut offset_y) = (0, 0);
 			civ3_game::map::map::neighbor_offset(k, &mut offset_x, &mut offset_y);
@@ -1475,7 +1475,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			}
 			let Some(cur) = cur else { return 1 };
 			let tile = &cx.gs.tiles[tile_of(cx, cur)];
-			if tile.has_pollution_or_craters(0) != 0 {
+			if tile.has_pollution_or_craters(0) {
 				issue(cx, 0x20000400);
 			} else if tile.terrain_type() as u32 == 7 {
 				issue(cx, 0x20000080);
@@ -1710,7 +1710,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			} else if unit_class(cx, cur) == 2 {
 				issue(cx, 0x30000002);
 			} else {
-				let road = cx.gs.tiles[tile_of(cx, cur)].has_road(cx.gs, 0) != 0;
+				let road = cx.gs.tiles[tile_of(cx, cur)].has_road(cx.gs, 0);
 				issue(cx, if road { 0x20000008 } else { 0x20000004 });
 			}
 		}

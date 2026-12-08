@@ -142,7 +142,7 @@ impl City {
 			else {
 				continue;
 			};
-			if record.causes_disease() == 0 {
+			if !record.causes_disease() {
 				continue;
 			}
 			let counted = kind as usize;
@@ -156,7 +156,7 @@ impl City {
 		if Player::has_tech(gs, owner, DISEASE_CURE_TECH) {
 			for (k, count) in counts.iter_mut().enumerate() {
 				if k as i32 >= gs.scenario.terrain_count
-					|| scenario::terrain(gs, k as i32).disease_cured() == 0
+					|| !scenario::terrain(gs, k as i32).disease_cured()
 				{
 					continue;
 				}
@@ -301,7 +301,7 @@ impl City {
 				continue;
 			}
 			let t = m.tile(gs, tile_index(gs, x, y));
-			if gs.tiles[t].is_water() != 0 {
+			if gs.tiles[t].is_water() {
 				continue;
 			}
 			Tile::set_flags(cx, t, 0, Tile::POLLUTION, x, y);

@@ -110,7 +110,7 @@ impl City {
 				continue;
 			}
 			let tile = m.tile_at(gs, x, y);
-			if i32::from(gs.tiles[tile].city_area) != c.id || gs.tiles[tile].is_water() != 0 {
+			if i32::from(gs.tiles[tile].city_area) != c.id || gs.tiles[tile].is_water() {
 				continue;
 			}
 			Tile::set_flags(cx, tile, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);

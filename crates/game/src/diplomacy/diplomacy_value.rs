@@ -325,7 +325,7 @@ impl Player {
 					_ => 0,
 				},
 				ITEM_TECH => {
-					if Player::would_trade_tech(gs, player, sub, q) != 0 {
+					if Player::would_trade_tech(gs, player, sub, q) {
 						Player::tech_value(gs, player, sub, false, false)
 					} else {
 						0
@@ -1030,7 +1030,7 @@ impl Player {
 				continue;
 			}
 			let v = Player::tech_value(gs, p, t, false, false);
-			if Player::would_trade_tech(gs, p, t, q) == 0 {
+			if !Player::would_trade_tech(gs, p, t, q) {
 				continue;
 			}
 			if v > *want - *have {

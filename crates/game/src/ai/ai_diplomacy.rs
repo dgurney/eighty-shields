@@ -624,7 +624,7 @@ impl Player {
 				continue;
 			}
 			let v = Player::tech_value(gs, other, t, false, false);
-			if Player::would_trade_tech(gs, p, t, other) == 0 {
+			if !Player::would_trade_tech(gs, p, t, other) {
 				continue;
 			}
 			let research = crate::state::player(gs, other as u32).research;
@@ -1117,7 +1117,7 @@ impl Player {
 							return;
 						}
 						let v = Player::tech_value(gs, p, t, false, false);
-						if Player::would_trade_tech(gs, p, t, q) == 0 {
+						if !Player::would_trade_tech(gs, p, t, q) {
 							return;
 						}
 						if *best == -1 || v < *value {
@@ -2266,7 +2266,7 @@ impl Player {
 					continue;
 				}
 				let value = Player::tech_value(gs, p, t, false, false);
-				if Player::would_trade_tech(gs, p, t, other) == 0 {
+				if !Player::would_trade_tech(gs, p, t, other) {
 					continue;
 				}
 				consider(value, t, &mut tech_a, &mut tech_b, sum);
@@ -2362,7 +2362,7 @@ impl Player {
 				.wrapping_add((x as u32 & 0xFFFF) >> 1)
 				& 0xFFFF;
 			let tile = map.tile(gs, index as i32);
-			if gs.tiles[tile].is_water() != 0 {
+			if gs.tiles[tile].is_water() {
 				continue;
 			}
 			if u32::from(gs.tiles[tile].territory()) & 0xFF != pid as u32 {

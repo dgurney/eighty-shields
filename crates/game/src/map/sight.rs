@@ -129,10 +129,10 @@ impl Player {
 			let gs = &*cx.gs;
 			let here = &gs.tiles[map::tile_at(gs, x, y)];
 			let marks = here.has_city()
-				|| here.has_goody_hut(0) != 0
-				|| here.has_camp(0) != 0
-				|| here.has_road(gs, 0) != 0
-				|| here.has_railroad(gs, 0) != 0;
+				|| here.has_goody_hut(0)
+				|| here.has_camp(0)
+				|| here.has_road(gs, 0)
+				|| here.has_railroad(gs, 0);
 			if marks {
 				cx.ui.redraw_map();
 			}
@@ -219,19 +219,17 @@ impl Player {
 				continue;
 			}
 			let t = &gs.tiles[map::tile_at(gs, nx, ny)];
-			if n < WITHIN_2 && t.has_radar(0) != 0 && owns_building(gs, player, t) {
+			if n < WITHIN_2 && t.has_radar(0) && owns_building(gs, player, t) {
 				return true;
 			}
 			if radar_only {
 				continue;
 			}
-			if n < WITHIN_1
-				&& (t.has_colony() || t.has_airfield(0) != 0)
-				&& owns_building(gs, player, t)
+			if n < WITHIN_1 && (t.has_colony() || t.has_airfield(0)) && owns_building(gs, player, t)
 			{
 				return true;
 			}
-			if t.has_outpost(0) != 0 && owns_building(gs, player, t) {
+			if t.has_outpost(0) && owns_building(gs, player, t) {
 				if t.terrain_type() == MOUNTAINS {
 					if n < WITHIN_3 {
 						return true;
@@ -302,7 +300,7 @@ fn refresh_sees(gs: &GameState, centre: Place, target: Place, n: i32) -> bool {
 			continue;
 		}
 		let t = &gs.tiles[map.tile_xy(a.x, a.y)];
-		if t.is_water() != 0 && beyond(a, d) {
+		if t.is_water() && beyond(a, d) {
 			return true;
 		}
 	}

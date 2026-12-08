@@ -189,7 +189,7 @@ impl City {
 			let mut v = 0;
 			if job == job_state(JOB_RADAR_TOWER) {
 				let mut defence = scenario::terrain(gs, kind).defence_bonus + 1000;
-				if gs.tiles[map.tile(gs, index)].has_river() != 0 {
+				if gs.tiles[map.tile(gs, index)].has_river() {
 					defence += gs.scenario.rules.river_defence_bonus;
 				}
 				let mut radars = 1;
@@ -202,7 +202,7 @@ impl City {
 					if !in_map(map, rx, ry) {
 						continue;
 					}
-					if gs.tiles[tile_at(gs, rx, ry)].has_radar(0) == 0 {
+					if !gs.tiles[tile_at(gs, rx, ry)].has_radar(0) {
 						continue;
 					}
 					if gs.tiles[tile_at(gs, rx, ry)].building_owner(gs)
@@ -267,7 +267,7 @@ impl City {
 		};
 		let can = |a: u32| actions & a != 0;
 		let tile = |gs: &GameState| tile_at(gs, x, y);
-		if cx.gs.tiles[tile(cx.gs)].is_water() != 0 {
+		if cx.gs.tiles[tile(cx.gs)].is_water() {
 			return 0;
 		}
 		if cx.gs.tiles[tile(cx.gs)].has_city() {
@@ -292,7 +292,7 @@ impl City {
 				&& gs.tiles[tile_at(gs, cx0, cy0)].radar_cover & bit(owner) != 0
 			{
 				skip = true;
-			} else if gs.tiles[tile(gs)].has_building() != 0 {
+			} else if gs.tiles[tile(gs)].has_building() {
 				skip = true;
 			} else {
 				let o = i32::from(gs.cities[city].owner);
@@ -305,7 +305,7 @@ impl City {
 			}
 		}
 		if can(CAN_CLEAN)
-			&& cx.gs.tiles[tile(cx.gs)].has_pollution_or_craters(0) != 0
+			&& cx.gs.tiles[tile(cx.gs)].has_pollution_or_craters(0)
 			&& job(cx, JOB_CLEAN)
 		{
 			return job_state(JOB_CLEAN);
@@ -334,8 +334,8 @@ impl City {
 		let t = tile(cx.gs);
 		let irrigable = job(cx, JOB_IRRIGATE) && can(CAN_IRRIGATE);
 		let minable = job(cx, JOB_MINE) && can(CAN_MINE);
-		let irrigated = cx.gs.tiles[t].has_irrigation(0) != 0;
-		let mined = cx.gs.tiles[t].has_mine(0) != 0;
+		let irrigated = cx.gs.tiles[t].has_irrigation(0);
+		let mined = cx.gs.tiles[t].has_mine(0);
 		// Without `exact` it leaves a tile irrigated or mined as it is.
 		if exact as u8 == 0 && (irrigated || mined) {
 			return 0;
@@ -378,8 +378,7 @@ impl City {
 		let index = map.tile_index(x, y);
 		let tile = || &gs.tiles[map.tile(gs, index)];
 		let t = tile();
-		let mut grassland_shield =
-			i32::from(kind == Tile::GRASSLAND && tile().has_feature_16() != 0);
+		let mut grassland_shield = i32::from(kind == Tile::GRASSLAND && tile().has_feature_16());
 		let mining = t.mining_bonus(gs);
 		let best = if t.irrigation_bonus(gs) > mining {
 			t.irrigation_bonus(gs)
@@ -391,7 +390,7 @@ impl City {
 		let mut sum = t.base_shields(gs) + best;
 		sum += now;
 		now = t.base_food(gs) + sum + grassland_shield;
-		grassland_shield = i32::from(to == Tile::GRASSLAND && tile().has_feature_16() != 0);
+		grassland_shield = i32::from(to == Tile::GRASSLAND && tile().has_feature_16());
 		let r = scenario::terrain(gs, to);
 		let irrigation = r.irrigation_bonus;
 		let better = if irrigation > r.mining_bonus {
@@ -426,7 +425,7 @@ impl City {
 			ftol(f64::from(cx.gs.tiles[t].irrigation_bonus(cx.gs)) * f64::from(FLOAT_4_IRRIGATION));
 		let mut food_extra = irrigation;
 		let owner = cx.gs.cities[city].owner;
-		if cx.gs.tiles[t].has_irrigation(0) == 0
+		if !cx.gs.tiles[t].has_irrigation(0)
 			&& !Player::can_do_worker_job(cx, i32::from(owner), JOB_IRRIGATE, x, y, false)
 		{
 			food_extra = 0;
@@ -443,10 +442,10 @@ impl City {
 		if irrigation != mining {
 			return false;
 		}
-		if gs.tiles[t].has_mine(0) != 0 {
+		if gs.tiles[t].has_mine(0) {
 			return false;
 		}
-		if gs.tiles[t].has_irrigation(0) != 0 {
+		if gs.tiles[t].has_irrigation(0) {
 			return true;
 		}
 		// A resource past the GOOD records, which an edited save's or
@@ -469,7 +468,7 @@ impl City {
 			shields += good.shields;
 		}
 		if terrain_kind(gs, tile_at(gs, x, y)) == Tile::GRASSLAND
-			&& gs.tiles[tile_at(gs, x, y)].has_feature_16() != 0
+			&& gs.tiles[tile_at(gs, x, y)].has_feature_16()
 		{
 			shields += 1;
 		}
@@ -631,7 +630,7 @@ impl Worker {
 		Unit::set_state(cx, self.u, s);
 	}
 	fn orders(self, cx: &mut Cx<'_>) -> bool {
-		Unit::carry_out_orders(cx, self.u) != 0
+		Unit::carry_out_orders(cx, self.u)
 	}
 	/// Its orders carried out, or kept: whether it had its turn.
 	fn kept(self, cx: &mut Cx<'_>) -> bool {
@@ -930,7 +929,7 @@ impl Unit {
 			}
 			cx.gs.units[u].ai_city = was;
 		}
-		if City::has_polluted_tile(cx.gs, city) != 0 {
+		if City::has_polluted_tile(cx.gs, city) {
 			w.escortee_none(cx);
 			w.state(cx, STATE_STAY);
 			if w.kept(cx) {
@@ -950,7 +949,7 @@ impl Unit {
 				let map = &cx.gs.scenario.map;
 				let index = map.tile_index(wx, wy);
 				let t = &cx.gs.tiles[map.tile(cx.gs, index)];
-				if t.city_area == -1 && t.has_pollution_or_craters(0) == 0 {
+				if t.city_area == -1 && !t.has_pollution_or_craters(0) {
 					let size = cx.gs.cities[city].population.size;
 					let capital = cx.gs.players[cx.gs.cities[city].owner as usize].capital;
 					let flag = terrain_flag(cx.gs, u);
@@ -1185,7 +1184,7 @@ impl Unit {
 				let map = &cx.gs.scenario.map;
 				let index = map.tile_index(wx, wy);
 				let t = &cx.gs.tiles[map.tile(cx.gs, index)];
-				if t.city_area == -1 && t.has_pollution_or_craters(0) == 0 {
+				if t.city_area == -1 && !t.has_pollution_or_craters(0) {
 					let size = cx.gs.cities[other].population.size;
 					let flag = terrain_flag(cx.gs, u);
 					if size <= City::tiles_without_jobs(cx, other, flag) {
@@ -1312,7 +1311,7 @@ impl Unit {
 				if !w.territory(cx.gs, x, y) {
 					return false;
 				}
-				if cx.gs.tiles[tile_at(cx.gs, x, y)].has_building() != 0 {
+				if cx.gs.tiles[tile_at(cx.gs, x, y)].has_building() {
 					return false;
 				}
 				let o = cx.gs.units[u].owner;
@@ -1333,7 +1332,7 @@ impl Unit {
 				let map = &gs.scenario.map;
 				let t = &gs.tiles[tile_at(gs, x, y)];
 				let mut defence = t.defence_bonus(gs) + 1000;
-				if t.has_river() != 0 {
+				if t.has_river() {
 					defence += gs.scenario.rules.river_defence_bonus;
 				}
 				for k in 1..9 {
@@ -1348,7 +1347,7 @@ impl Unit {
 					if !in_map(map, nx, ny) {
 						continue;
 					}
-					if gs.tiles[tile_at(gs, nx, ny)].has_radar(0) == 0 {
+					if !gs.tiles[tile_at(gs, nx, ny)].has_radar(0) {
 						continue;
 					}
 					if gs.tiles[tile_at(gs, nx, ny)].building_owner(gs) == gs.units[u].owner {
@@ -1455,7 +1454,7 @@ impl Unit {
 			if !w.territory(cx.gs, x, y) {
 				return false;
 			}
-			if cx.gs.tiles[tile_at(cx.gs, x, y)].is_chokepoint() == 0 {
+			if !cx.gs.tiles[tile_at(cx.gs, x, y)].is_chokepoint() {
 				return false;
 			}
 			let tx = x & 0xffff;

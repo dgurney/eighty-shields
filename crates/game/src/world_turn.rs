@@ -473,7 +473,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 		Tile::clear_flags(cx, t, Tile::OVERLAYS as i32, bits, x, y);
 	};
 	let t = tile(cx);
-	if cx.gs.tiles[t].has_railroad(cx.gs, 0) != 0 {
+	if cx.gs.tiles[t].has_railroad(cx.gs, 0) {
 		clear(cx, Tile::RAILROAD);
 	}
 	let t = tile(cx);
@@ -482,18 +482,18 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 		clear(cx, tracks);
 	}
 	let t = tile(cx);
-	if cx.gs.tiles[t].has_airfield(0) != 0 {
+	if cx.gs.tiles[t].has_airfield(0) {
 		let id = cx.gs.tiles[t].building();
 		if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 			MapBuilding::remove_airbase(cx, b, true);
 		}
 	}
 	let t = tile(cx);
-	if cx.gs.tiles[t].has_outpost(0) != 0 {
+	if cx.gs.tiles[t].has_outpost(0) {
 		Map::remove_outpost(cx, x, y);
 	}
 	let t = tile(cx);
-	if cx.gs.tiles[t].has_radar(0) != 0 {
+	if cx.gs.tiles[t].has_radar(0) {
 		Map::remove_radar_tower(cx, x, y);
 	}
 	clear(
@@ -509,7 +509,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 			| Tile::OUTPOST,
 	);
 	let t = tile(cx);
-	if cx.gs.tiles[t].is_water() != 0 {
+	if cx.gs.tiles[t].is_water() {
 		return;
 	}
 	Tile::set_flags(cx, t, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);
@@ -719,7 +719,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 		let x = (x as u32 & 0xFFFF) as i32;
 		let y = (y as u32 & 0xFFFF) as i32;
 		let tile = |cx: &Cx<'_>| map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[tile(cx)].is_water() != 0 {
+		if cx.gs.tiles[tile(cx)].is_water() {
 			continue;
 		}
 		let to = cx.gs.tiles[tile(cx)].terrain_rule_74(cx.gs);

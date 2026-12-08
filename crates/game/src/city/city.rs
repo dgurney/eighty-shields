@@ -147,12 +147,12 @@ impl City {
 		i32::from(size > town_max)
 	}
 
-	pub fn is_metropolis(gs: &GameState, city: CityRef) -> u32 {
-		u32::from(City::size_level(gs, city) >= 2)
+	pub fn is_metropolis(gs: &GameState, city: CityRef) -> bool {
+		City::size_level(gs, city) >= 2
 	}
 
-	pub fn is_city_or_larger(gs: &GameState, city: CityRef) -> u32 {
-		u32::from(City::size_level(gs, city) >= 1)
+	pub fn is_city_or_larger(gs: &GameState, city: CityRef) -> bool {
+		City::size_level(gs, city) >= 1
 	}
 
 	/// The city's base, the city `city` will be: its DataIO and list-item

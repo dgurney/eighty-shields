@@ -149,23 +149,23 @@ pub fn control_list_current(cx: &mut UiCx<'_>, window: WindowId) -> Option<Windo
 
 /// Whether `control` is in window `window`'s list, the cursor on it (past
 /// the end without it).
-pub fn control_list_has(cx: &mut UiCx<'_>, window: WindowId, control: Option<WindowId>) -> i32 {
+pub fn control_list_has(cx: &mut UiCx<'_>, window: WindowId, control: Option<WindowId>) -> bool {
 	let ui = &mut *cx.ui;
 	let list = &mut ui.windows.window_mut(window).controls;
 	if list.first.is_none() {
-		return 0;
+		return false;
 	}
 	list.index = 0;
 	list.cursor = list.first;
 	for _ in 0..list.count {
 		let node = &ui.control_nodes[list.cursor.expect("a node of the list")];
 		if node.control == control {
-			return 1;
+			return true;
 		}
 		list.index += 1;
 		list.cursor = node.next;
 	}
-	0
+	false
 }
 
 /// The surface's markup: whether its text is read with it.

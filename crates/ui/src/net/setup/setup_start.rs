@@ -109,7 +109,7 @@ fn generate_map(cx: &mut UiCx<'_>) {
 		{
 			continue;
 		}
-		if scenario::civilization(cx.gs, civ).has_trait(Civilization::SEAFARING as i32) as u8 != 0 {
+		if scenario::civilization(cx.gs, civ).has_trait(Civilization::SEAFARING as i32) {
 			seafaring += 1;
 		}
 	}

@@ -123,7 +123,7 @@ impl Entry {
 		// player's civilization may build, or the barbarians', where it may
 		// not build this one.
 		let may_build = |cx: &mut UiCx<'_>, player: i32, r#type: i32| {
-			Player::may_build_unit_type(cx.gs, player, r#type) != 0
+			Player::may_build_unit_type(cx.gs, player, r#type)
 		};
 		let screen_player = cx
 			.ui

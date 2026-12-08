@@ -56,7 +56,7 @@ fn wake_up(cx: &mut Cx<'_>, unit: UnitRef) {
 			& 0xFFFF) as i32;
 		let here = map.tile(cx.gs, index);
 		let sea = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::SEA;
-		if cx.gs.tiles[here].is_water() == u8::from(sea) {
+		if cx.gs.tiles[here].is_water() == sea {
 			Unit::disembark(cx, unit, -1, -1);
 		}
 	}

@@ -75,7 +75,7 @@ fn landmass_of(gs: &GameState, t: TileRef) -> i32 {
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water() != 0
+	gs.tiles[t].is_water()
 }
 
 fn tile_xy(gs: &GameState, x: i32, y: i32) -> TileRef {
@@ -155,7 +155,7 @@ impl Map {
 		if colonies && t.has_colony() {
 			return colony_block::COLONY_TAKEN;
 		}
-		if t.has_camp(0) != 0 {
+		if t.has_camp(0) {
 			return colony_block::COLONY_TAKEN;
 		}
 		let r#type = t.terrain_type();
@@ -165,7 +165,7 @@ impl Map {
 		if scenario::terrain(gs, terrain).allow_colonies != 0 {
 			return colony_block::COLONY_OK;
 		}
-		if t.is_water() != 0 {
+		if t.is_water() {
 			colony_block::COLONY_WATER
 		} else {
 			colony_block::COLONY_TERRAIN
@@ -173,16 +173,13 @@ impl Map {
 	}
 
 	/// Fresh water at or near (x, y): a lake among the 9, or a river there.
-	pub fn has_fresh_water(gs: &GameState, x: i32, y: i32) -> u8 {
-		if Map::lake_within(gs, x, y, 9) != 0 {
-			return 1;
-		}
-		gs.tiles[tile_xy(gs, x, y)].has_river()
+	pub fn has_fresh_water(gs: &GameState, x: i32, y: i32) -> bool {
+		Map::lake_within(gs, x, y, 9) || gs.tiles[tile_xy(gs, x, y)].has_river()
 	}
 
 	/// A lake among the first `count` tiles around (x, y): water of a
 	/// landmass of 20 tiles or fewer.
-	pub fn lake_within(gs: &GameState, x: i32, y: i32, count: i32) -> u8 {
+	pub fn lake_within(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
 		let map = &gs.scenario.map;
 		for n in 0..count {
 			let mut q = Place::default();
@@ -190,10 +187,10 @@ impl Map {
 				continue;
 			}
 			if tile_count_of(gs, landmass_of(gs, tile_xy(gs, q.x, q.y))) <= LAKE_TILES {
-				return 1;
+				return true;
 			}
 		}
-		0
+		false
 	}
 
 	/// The site check of the tile at (x, y) (slot 0x68).
@@ -257,7 +254,7 @@ impl Map {
 	/// Fresh water there, or irrigation beside it, or with `through_cities` a
 	/// city beside it with fresh water near it (asked without cities).
 	pub fn near_fresh_water(gs: &GameState, x: i32, y: i32, through_cities: bool) -> bool {
-		if Map::has_fresh_water(gs, x, y) != 0 {
+		if Map::has_fresh_water(gs, x, y) {
 			return true;
 		}
 		for n in 1..9 {
@@ -266,7 +263,7 @@ impl Map {
 				continue;
 			}
 			let t = &gs.tiles[tile_xy(gs, q.x, q.y)];
-			if t.has_irrigation(0) != 0 {
+			if t.has_irrigation(0) {
 				return true;
 			}
 			if through_cities && t.has_city() && Map::near_fresh_water(gs, q.x, q.y, false) {
@@ -277,7 +274,7 @@ impl Map {
 	}
 
 	pub fn river_within(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
-		any_within(gs, x, y, count, |t| gs.tiles[t].has_river() != 0)
+		any_within(gs, x, y, count, |t| gs.tiles[t].has_river())
 	}
 
 	/// Of the sea tiles beside (x, y), a land tile (none for a sea tile), that
@@ -366,7 +363,7 @@ impl Map {
 	}
 
 	pub fn water_within(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
-		any_within(gs, x, y, count, |t| gs.tiles[t].is_water() != 0)
+		any_within(gs, x, y, count, |t| gs.tiles[t].is_water())
 	}
 }
 

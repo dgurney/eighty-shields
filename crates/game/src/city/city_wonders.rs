@@ -141,7 +141,7 @@ impl Player {
 		let civ = scenario::civilization(gs, p.race);
 		let (mut traits, mut met) = (0, 0);
 		for t in 0..TRAIT_COUNT {
-			if civ.has_trait(t as i32) as u8 == 0 {
+			if !civ.has_trait(t as i32) {
 				continue;
 			}
 			traits += 1;

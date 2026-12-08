@@ -115,8 +115,7 @@ fn turns_for(gs: &GameState, u: UnitRef, length: i32) -> i32 {
 
 fn holding_place(gs: &mut GameState, u: UnitRef, places: bool) -> bool {
 	let (x, y) = (gs.units[u].x, gs.units[u].y);
-	if !(tile_of(gs, x, y).has_city() || (places && tile_of(gs, x, y).has_victory_location() != 0))
-	{
+	if !(tile_of(gs, x, y).has_city() || (places && tile_of(gs, x, y).has_victory_location())) {
 		return false;
 	}
 	if scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & (1 << DEFENCE_STRATEGY) != 0 {
@@ -304,7 +303,7 @@ impl Unit {
 		if step == 0 {
 			let here = tile_of(cx.gs, ux, uy);
 			let to_city = (ux != cx_ || uy != cy_)
-				&& (here.has_irrigation(0) != 0
+				&& (here.has_irrigation(0)
 					|| (here.has_city() && Map::near_fresh_water(cx.gs, ux, uy, true)));
 			step = if to_city {
 				path_to(cx, u, cx_, cy_, TO_CITY_FLAGS)
@@ -483,7 +482,7 @@ impl Unit {
 		auto_clear(
 			cx,
 			unit,
-			|t| t.has_pollution_or_craters(0) != 0,
+			|t| t.has_pollution_or_craters(0),
 			CLEAR_POLLUTION_JOB,
 		);
 	}
@@ -752,7 +751,7 @@ impl Unit {
 			return step_on(cx, u, step);
 		}
 		let enemy = |gs: &mut GameState, p: i32, by_contact: bool| {
-			Unit::is_enemy_of_player(gs, u, p, u32::from(by_contact)) != 0
+			Unit::is_enemy_of_player(gs, u, p, u32::from(by_contact))
 		};
 		for k in 1..0x51 {
 			neighbor_offset(k, &mut dx, &mut dy);
@@ -957,7 +956,7 @@ impl Unit {
 						continue;
 					}
 					let holder = holder_at(cx.gs, x, y, owner, true);
-					if holder == -1 || Unit::is_enemy_of_player(cx.gs, u, holder, 0) == 0 {
+					if holder == -1 || !Unit::is_enemy_of_player(cx.gs, u, holder, 0) {
 						continue;
 					}
 					if Fighter::eval_tile_vulnerability(cx, u, x, y) != 0x400 {
@@ -980,7 +979,7 @@ impl Unit {
 					if !cx.gs.scenario.map.in_bounds(x, y) || landmass_of(cx.gs, x, y) != landmass {
 						continue;
 					}
-					if tile_of(cx.gs, x, y).has_camp(0) == 0 {
+					if !tile_of(cx.gs, x, y).has_camp(0) {
 						continue;
 					}
 					let value = Fighter::eval_tile_vulnerability(cx, u, x, y);
@@ -1046,7 +1045,7 @@ impl Unit {
 				{
 					continue;
 				}
-				let mut score = if land && tile_of(cx.gs, x, y).has_goody_hut(0) != 0 {
+				let mut score = if land && tile_of(cx.gs, x, y).has_goody_hut(0) {
 					0x100
 				} else {
 					0
@@ -1056,7 +1055,7 @@ impl Unit {
 					if !cx.gs.scenario.map.in_bounds(nx, ny) {
 						continue;
 					}
-					if land && tile_of(cx.gs, nx, ny).has_goody_hut(0) != 0 {
+					if land && tile_of(cx.gs, nx, ny).has_goody_hut(0) {
 						score += 0x20;
 					}
 					if !explored(cx.gs, nx, ny) {

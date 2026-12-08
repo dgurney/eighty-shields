@@ -612,7 +612,7 @@ impl Click {
 		self.raise_relation(cx, Player::THREATS);
 		self.noise(cx, 1);
 		let (me, other) = (self.me(cx), self.other(cx));
-		let provoked = Player::roll_to_declare_war(cx.gs, other, me) != 0;
+		let provoked = Player::roll_to_declare_war(cx.gs, other, me);
 		let theirs = &cx.gs.players[other as u32 as usize];
 		if (provoked || theirs.contact[me as u32 as usize] & 0x20 != 0)
 			&& theirs.treaties[me as u32 as usize] & 4 == 0
@@ -642,7 +642,7 @@ impl Click {
 		self.raise_relation(cx, 8);
 		self.noise(cx, 1);
 		let (me, other) = (self.me(cx), self.other(cx));
-		if Player::roll_to_declare_war(cx.gs, other, me) != 0
+		if Player::roll_to_declare_war(cx.gs, other, me)
 			&& cx.gs.players[other as u32 as usize].treaties[me as u32 as usize] & 4 == 0
 		{
 			self.war_by_them(cx);

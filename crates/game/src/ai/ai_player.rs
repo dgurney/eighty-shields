@@ -139,7 +139,7 @@ fn defence_of(gs: &mut GameState, walk_storage: &mut i32, p: i32, city: CityRef)
 	}
 	let mut bonus = river_defence_bonus(gs, -1, -1, x, y);
 	let t = gs.scenario.map.tile_at(gs, x, y);
-	if gs.tiles[t].has_river() != 0 {
+	if gs.tiles[t].has_river() {
 		bonus += gs.scenario.rules.river_defence_bonus / 2;
 	}
 	let buildings = building_defence_bonus_at(gs, x, y, i32::from(gs.cities[city].owner));
@@ -209,23 +209,23 @@ impl Player {
 	/// it. It does from an enemy, with a wonder that works for it or that it
 	/// built, with people of its race, or while it has fewer than twice the
 	/// cities it is best off with.
-	pub fn accepts_converted_city(gs: &mut GameState, player: i32, city: CityRef) -> u8 {
+	pub fn accepts_converted_city(gs: &mut GameState, player: i32, city: CityRef) -> bool {
 		let p = player;
 		let owner = gs.cities[city].owner;
 		if crate::state::player(gs, p as u32).at_war[usize::from(owner)] != 0 {
-			return 1;
+			return true;
 		}
 		for b in 0..gs.scenario.building_count {
 			if counts(wonder_of(gs, p, city, b)) {
-				return 1;
+				return true;
 			}
 		}
 		let race = crate::state::player(gs, p as u32).race;
 		if City::count_citizens_of_race(gs, city, race) > 0 {
-			return 1;
+			return true;
 		}
 		let best = Player::optimal_city_count(gs, p);
-		u8::from(crate::state::player(gs, p as u32).city_count < best + best)
+		crate::state::player(gs, p as u32).city_count < best + best
 	}
 
 	/// Its slot 0x2c: its rates set a tenth at a time, each step recomputing
@@ -537,7 +537,7 @@ impl Player {
 	/// twice its culture or the owner's people outnumber its own by two
 	/// draws. Any other it razes once it has twice the cities it is best off
 	/// with.
-	pub fn razes_captured_city(gs: &mut GameState, player: i32, city: CityRef) -> u8 {
+	pub fn razes_captured_city(gs: &mut GameState, player: i32, city: CityRef) -> bool {
 		let p = player;
 		let mut dy: i32 = 0;
 		let mut dx: i32 = 0;
@@ -545,7 +545,7 @@ impl Player {
 		let owner = i32::from(gs.cities[city].owner);
 		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x0, y0)].landmass());
 		if crate::state::player(gs, owner as u32).city_count == 1 {
-			return 0;
+			return false;
 		}
 		let owner_on_land = landmass_entry(
 			crate::state::player(gs, owner as u32)
@@ -562,7 +562,7 @@ impl Player {
 			0,
 		);
 		if owner_on_land + ours_on_land == 1 {
-			return 0;
+			return false;
 		}
 
 		let capital = gs
@@ -585,7 +585,7 @@ impl Player {
 					continue;
 				}
 				if !City::has_resource(gs, capital, good) {
-					return 0;
+					return false;
 				}
 			}
 		}
@@ -594,15 +594,15 @@ impl Player {
 			(0..gs.scenario.building_count).any(|b| stop(wonder_of(gs, p, city, b)))
 		};
 		if wonders(gs, &counts) {
-			return 0;
+			return false;
 		}
 		let race = crate::state::player(gs, p as u32).race;
 		let size = gs.cities[city].population.size;
 		if City::count_citizens_of_race(gs, city, race) >= (size + 1) / 2 {
-			return 0;
+			return false;
 		}
 		if wonders(gs, &|w| w == Wonder::Theirs) {
-			return 1;
+			return true;
 		}
 
 		let id = crate::state::player(gs, p as u32).id;
@@ -611,19 +611,19 @@ impl Player {
 			if City::count_citizens_of_race(gs, city, owner_race) >= (size + 1) / 2 {
 				let culture = crate::state::player(gs, p as u32).culture.total;
 				if crate::state::player(gs, owner as u32).culture.total > culture + culture {
-					return 1;
+					return true;
 				}
 				let a = gs.game.random.draw(FOREIGN_DRAW) & 0xFFFF;
 				let b = gs.game.random.draw(FOREIGN_DRAW) & 0xFFFF;
 				let ours = City::count_citizens_of_race(gs, city, race);
 				let theirs = City::count_citizens_of_race(gs, city, owner_race);
 				if (theirs as u32).wrapping_sub(ours as u32) as i32 >= a + b {
-					return 1;
+					return true;
 				}
 			}
 		}
 		let best = Player::optimal_city_count(gs, p);
-		u8::from(crate::state::player(gs, p as u32).city_count >= best + best)
+		crate::state::player(gs, p as u32).city_count >= best + best
 	}
 
 	/// Its slot 0x44: its landmasses' bits (unknown_1600). Each with its
@@ -964,7 +964,7 @@ impl Player {
 			let pid = crate::state::player(gs, p as u32).id;
 			nearest_city(gs, ux, uy, pid, -1, -1, -1, None);
 			let mut score = gs.nearest_city_distance;
-			let at_sea = |gs: &GameState| gs.tiles[tile(gs)].is_water() != 0;
+			let at_sea = |gs: &GameState| gs.tiles[tile(gs)].is_water();
 			if fighter(gs) && (at_sea(gs) || landmass_bits(gs) & 2 != 0) {
 				score /= 4;
 			}
@@ -1227,7 +1227,7 @@ impl Player {
 				}
 			}
 			if gs.game.flags & GAME_FLAGS_22000 != 0
-				&& gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].has_victory_location() != 0
+				&& gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].has_victory_location()
 			{
 				value = value.wrapping_add(value);
 			}

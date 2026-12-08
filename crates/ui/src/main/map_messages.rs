@@ -172,7 +172,7 @@ impl MapMessage {
 		if !is_multiplayer(cx.gs) {
 			// The map brought to the tile where it is off the screen.
 			let s = cx.ui.windows.part::<MainScreen>(main);
-			if s.tile_on_screen(cx.gs, x0, y0, 4, 6) == 0 {
+			if !s.tile_on_screen(cx.gs, x0, y0, 4, 6) {
 				cx.ui.windows.part_mut::<MainScreen>(main).blink = 0;
 				MainScreen::center_on(cx, main, x0, y0, 0, 0);
 				game_prepare_screens(cx);
@@ -302,7 +302,7 @@ impl MapMessage {
 			f.baseline_height.wrapping_add(extra_height)
 		};
 		let s = cx.ui.windows.part::<MainScreen>(main);
-		if s.tile_on_screen(cx.gs, x, y, 0, 0) == 0 {
+		if !s.tile_on_screen(cx.gs, x, y, 0, 0) {
 			let m = message_mut(cx, main, index);
 			m.rect = [0; 4];
 			m.on_screen = 0;

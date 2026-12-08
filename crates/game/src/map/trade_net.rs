@@ -368,7 +368,7 @@ impl TradeNet {
 			let pi = p as usize;
 			let reached = |gs: &GameState, t: TileRef| gs.tiles[t].connected_city[pi];
 			let here = gs.scenario.map.tile_at(gs, x, y);
-			if gs.tiles[here].has_road(gs, 0) == 0 {
+			if !gs.tiles[here].has_road(gs, 0) {
 				let city = i32::from(reached(gs, here));
 				if city == -1 {
 					continue;

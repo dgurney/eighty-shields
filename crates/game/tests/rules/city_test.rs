@@ -231,7 +231,7 @@ fn test_city_disease(h: &mut Harness) {
 			continue;
 		}
 		let tile = &gs.tiles[tile_at(gs, x, y)];
-		if tile.is_water() == 0 && i32::from(tile.city_area) == gs.cities[city].id {
+		if !tile.is_water() && i32::from(tile.city_area) == gs.cities[city].id {
 			exposed = tile.terrain_type();
 		}
 	}
@@ -335,7 +335,7 @@ fn test_city_meltdown(h: &mut Harness) {
 				if !gs.scenario.map.in_bounds(x, y) {
 					continue;
 				}
-				if gs.tiles[tile_at(gs, x, y)].has_pollution(0) != 0 {
+				if gs.tiles[tile_at(gs, x, y)].has_pollution(0) {
 					mask |= 1 << index;
 				}
 			}
@@ -747,7 +747,7 @@ fn test_pollution_placement(h: &mut Harness) {
 				continue;
 			}
 			let tile = &gs.tiles[tile_at(gs, x, y)];
-			if tile.is_water() != 0 {
+			if tile.is_water() {
 				continue;
 			}
 			if i32::from(tile.city_area) == gs.cities[city].id {
@@ -756,7 +756,7 @@ fn test_pollution_placement(h: &mut Harness) {
 			// Setting pollution stops the citizen from working this tile
 			// and reassigns citizens (`civ3_game::map::tile_methods`,
 			// tile_set_flags).
-			if tile.has_pollution(0) != 0 {
+			if tile.has_pollution(0) {
 				result.polluted += 1;
 				result.polluted_x = x;
 				result.polluted_y = y;
@@ -798,7 +798,7 @@ fn test_pollution_placement(h: &mut Harness) {
 			h.check(name, r);
 			// The automated worker checks this city slot before looking
 			// for a tile to clean (city_ai_has_polluted_tile, 0x00435340).
-			let needs_cleanup = City::has_polluted_tile(&mut h.gs, city) != 0;
+			let needs_cleanup = City::has_polluted_tile(&mut h.gs, city);
 			let r = Record::new()
 				.add("needs_cleanup", needs_cleanup)
 				.hex("rng", h.game_rng());

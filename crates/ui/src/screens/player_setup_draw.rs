@@ -323,7 +323,7 @@ impl PlayerSetup {
 			let mut any = false;
 			for k in 0..8 {
 				let civilization = setup(cx, id).civilization;
-				if scenario::civilization(cx.gs, civilization).has_trait(k) & 0xff == 0 {
+				if !scenario::civilization(cx.gs, civilization).has_trait(k) {
 					continue;
 				}
 				if any {

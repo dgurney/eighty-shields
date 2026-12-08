@@ -72,7 +72,7 @@ fn clear_reply(mp: &mut civ3_game::net::mp_object::MpObject, at: usize) {
 fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 	let setup = &mut cx.ui.net.mp_setup;
 	setup.machine_count -= 1;
-	if crate::net::layer_state::layer_is_host(cx.gs) != 0
+	if crate::net::layer_state::layer_is_host(cx.gs)
 		&& cx.ui.net.mp_setup.game_type == 1
 		&& cx.gs.mp_object.turn_player == r
 	{

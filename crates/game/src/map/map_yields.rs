@@ -88,7 +88,7 @@ fn resource_seen(gs: &GameState, t: TileRef, player: i32) -> i32 {
 /// The player's civilization's trait, through its record's vtable.
 fn r#trait(gs: &GameState, player: i32, which: i32) -> bool {
 	let race = gs.players[player as usize].race;
-	scenario::civilization(gs, race).has_trait(which) as u8 != 0
+	scenario::civilization(gs, race).has_trait(which)
 }
 
 fn government_of(gs: &GameState, player: i32) -> &Government {
@@ -169,16 +169,16 @@ impl Map {
 		assume_improved: i32,
 		city: Option<CityRef>,
 	) -> i32 {
-		if tile_xy(gs, x, y).has_pollution(0) != 0 {
+		if tile_xy(gs, x, y).has_pollution(0) {
 			return 0;
 		}
 		let t = game_tile(gs, x, y);
 		let resource = resource_seen(gs, t, player);
 		let mut food = terrain_value(gs, t, |r| r.food, |r| r.landmark_food);
-		if food > 0 && tile_xy(gs, x, y).has_craters(0) != 0 {
+		if food > 0 && tile_xy(gs, x, y).has_craters(0) {
 			food -= 1;
 		}
-		if tile_xy(gs, x, y).has_irrigation(0) != 0 || assume_improved != 0 {
+		if tile_xy(gs, x, y).has_irrigation(0) || assume_improved != 0 {
 			let bonus = terrain_value(
 				gs,
 				t,
@@ -187,7 +187,7 @@ impl Map {
 			);
 			food += bonus;
 			if bonus > 0
-				&& (tile_xy(gs, x, y).has_railroad(gs, 0) != 0 || assume_improved != 0)
+				&& (tile_xy(gs, x, y).has_railroad(gs, 0) || assume_improved != 0)
 				&& has_tech(gs, player, railroad_tech(gs))
 			{
 				food += 1;
@@ -200,7 +200,7 @@ impl Map {
 		if resource != -1 {
 			food += scenario::resource(gs, resource).food;
 		}
-		if tile_xy(gs, x, y).is_water() != 0 {
+		if tile_xy(gs, x, y).is_water() {
 			if !large_sea(gs, x, y) {
 				food += 1;
 			} else if let Some(city) = city {
@@ -221,7 +221,7 @@ impl Map {
 			// food.
 			let spared = r#trait(gs, player, AGRICULTURAL)
 				&& tile_xy(gs, x, y).has_city()
-				&& Map::has_fresh_water(gs, x, y) != 0;
+				&& Map::has_fresh_water(gs, x, y);
 			if !spared && food > PENALTY_ABOVE {
 				return (food - 1).max(0);
 			}
@@ -238,7 +238,7 @@ impl Map {
 		assume_improved: i32,
 		city: Option<CityRef>,
 	) -> i32 {
-		if tile_xy(gs, x, y).has_pollution(0) != 0 {
+		if tile_xy(gs, x, y).has_pollution(0) {
 			return 0;
 		}
 		let resource = resource_seen(gs, game_tile(gs, x, y), player);
@@ -248,10 +248,10 @@ impl Map {
 			|r| r.shields,
 			|r| r.landmark_shields,
 		);
-		if shields > 0 && tile_xy(gs, x, y).has_craters(0) != 0 {
+		if shields > 0 && tile_xy(gs, x, y).has_craters(0) {
 			shields -= 1;
 		}
-		if tile_xy(gs, x, y).has_mine(0) != 0 || assume_improved != 0 {
+		if tile_xy(gs, x, y).has_mine(0) || assume_improved != 0 {
 			let bonus = terrain_value(
 				gs,
 				game_tile(gs, x, y),
@@ -260,7 +260,7 @@ impl Map {
 			);
 			shields += bonus;
 			if bonus > 0
-				&& (tile_xy(gs, x, y).has_railroad(gs, 0) != 0 || assume_improved != 0)
+				&& (tile_xy(gs, x, y).has_railroad(gs, 0) || assume_improved != 0)
 				&& has_tech(gs, player, railroad_tech(gs))
 			{
 				shields += 1;
@@ -271,10 +271,10 @@ impl Map {
 		}
 		// Grassland's shield: the terrain the caller gives, and the tile's
 		// feature 16.
-		if terrain == Tile::GRASSLAND && tile_xy(gs, x, y).has_feature_16() != 0 {
+		if terrain == Tile::GRASSLAND && tile_xy(gs, x, y).has_feature_16() {
 			shields += 1;
 		}
-		if tile_xy(gs, x, y).is_water() != 0
+		if tile_xy(gs, x, y).is_water()
 			&& large_sea(gs, x, y)
 			&& let Some(city) = city
 		{
@@ -326,7 +326,7 @@ impl Map {
 		assume_improved: i32,
 		city: Option<CityRef>,
 	) -> i32 {
-		if tile_xy(gs, x, y).has_pollution(0) != 0 {
+		if tile_xy(gs, x, y).has_pollution(0) {
 			return 0;
 		}
 		let resource = resource_seen(gs, game_tile(gs, x, y), player);
@@ -336,10 +336,10 @@ impl Map {
 			|r| r.commerce,
 			|r| r.landmark_commerce,
 		);
-		if commerce > 0 && tile_xy(gs, x, y).has_craters(0) != 0 {
+		if commerce > 0 && tile_xy(gs, x, y).has_craters(0) {
 			commerce -= 1;
 		}
-		if tile_xy(gs, x, y).has_road(gs, 0) != 0 || assume_improved != 0 {
+		if tile_xy(gs, x, y).has_road(gs, 0) || assume_improved != 0 {
 			commerce += terrain_value(
 				gs,
 				game_tile(gs, x, y),
@@ -350,10 +350,10 @@ impl Map {
 		if resource != -1 {
 			commerce += scenario::resource(gs, resource).commerce;
 		}
-		if tile_xy(gs, x, y).has_river() != 0 {
+		if tile_xy(gs, x, y).has_river() {
 			commerce += 1;
 		}
-		if tile_xy(gs, x, y).is_water() != 0
+		if tile_xy(gs, x, y).is_water()
 			&& large_sea(gs, x, y)
 			&& let Some(city) = city
 		{

@@ -118,7 +118,7 @@ fn param(cx: &mut Cx<'_>, index: u32, text: Option<&[u8]>) {
 /// not (its 2788 and 2784).
 fn lake_text(gs: &GameState, u: UnitRef) -> Option<Vec<u8>> {
 	let unit = &gs.units[u];
-	let lake = Map::lake_within(gs, unit.x, unit.y, 9) != 0;
+	let lake = Map::lake_within(gs, unit.x, unit.y, 9);
 	gs.tutorial.texts[usize::from(lake)].clone()
 }
 

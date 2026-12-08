@@ -187,7 +187,7 @@ fn search(gs: &mut GameState, kind: u32, x: i32, y: i32, u: UnitRef, a6: u32, a7
 /// Whether the player owns the airbase or other building on (x, y).
 fn owns_building_at(gs: &GameState, u: UnitRef, x: i32, y: i32) -> bool {
 	let t = &gs.tiles[tile_at(gs, x, y)];
-	if t.has_airfield(0) == 0 {
+	if !t.has_airfield(0) {
 		return false;
 	}
 	t.building_owner(gs) == gs.units[u].owner
@@ -272,7 +272,7 @@ impl Unit {
 					if n < 1 {
 						return false;
 					}
-					if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0 {
+					if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 						return false;
 					}
 					!has(cx.gs, u, UnitType::ARMY)
@@ -294,7 +294,7 @@ impl Unit {
 					if blitzed_out(cx.gs) {
 						return false;
 					}
-					if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() == 0 {
+					if !cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 						return true;
 					}
 					if scenario::unit_type(cx.gs, t_type).unit_class == UnitType::SEA {
@@ -775,7 +775,7 @@ impl Unit {
 		{
 			return true;
 		}
-		if gs.tiles[tile_at(gs, x, y)].has_airfield(0) == 0 {
+		if !gs.tiles[tile_at(gs, x, y)].has_airfield(0) {
 			return false;
 		}
 		airbase_at(gs, x, y).is_some_and(|base| gs.map_buildings[base].airlifted == 0)
@@ -808,7 +808,7 @@ impl Unit {
 		{
 			return true;
 		}
-		if gs.tiles[tile_at(gs, x, y)].has_airfield(0) == 0 {
+		if !gs.tiles[tile_at(gs, x, y)].has_airfield(0) {
 			return false;
 		}
 		airbase_at(gs, x, y).is_some() && gs.units[u].moves_used == 0
@@ -819,7 +819,7 @@ impl Unit {
 	pub fn check_airdrop_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let u = unit;
 		let t = &gs.tiles[tile_at(gs, x, y)];
-		if t.is_water() != 0 && t.explored & bit(player(gs, gs.units[u].owner as u32).id) != 0 {
+		if t.is_water() && t.explored & bit(player(gs, gs.units[u].owner as u32).id) != 0 {
 			return false;
 		}
 		!search(gs, AIRDROP_SEARCH, x, y, u, 0, ANY_PLAYER)
@@ -973,7 +973,7 @@ impl Unit {
 	/// (find_telepad, unasked).
 	pub fn check_teleport_target(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
 		let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
-		if t.is_water() != 0 {
+		if t.is_water() {
 			return false;
 		}
 		let owner = cx.gs.units[unit].owner;
@@ -1047,9 +1047,8 @@ impl Unit {
 		let u = unit;
 		let t = scenario::unit_type(gs, gs.units[u].r#type);
 		if t.unit_class == UnitType::LAND {
-			let there =
-				gs.tiles[tile_at(gs, gs.units[target].x, gs.units[target].y)].is_water() != 0;
-			let here = gs.tiles[tile_at(gs, gs.units[u].x, gs.units[u].y)].is_water() != 0;
+			let there = gs.tiles[tile_at(gs, gs.units[target].x, gs.units[target].y)].is_water();
+			let here = gs.tiles[tile_at(gs, gs.units[u].x, gs.units[u].y)].is_water();
 			if there {
 				return false;
 			}

@@ -268,7 +268,7 @@ impl Unit {
 	/// network game, which queues a fortified unit's fortifying (0x005c8180).
 	pub fn play_attack_animation(cx: &mut Cx<'_>, unit: UnitRef, direction: i32) {
 		let u = unit;
-		if cx.gs.units[u].animation.show_attack_once(cx.es) as u8 != 0 {
+		if cx.gs.units[u].animation.show_attack_once(cx.es) {
 			return;
 		}
 		cx.ui.set_animating(true);

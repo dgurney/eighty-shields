@@ -1181,7 +1181,7 @@ impl TechTree {
 					if scenario::unit_type(cx.gs, u).base_type != -1 {
 						continue;
 					}
-					if Player::may_build_unit_type(cx.gs, shown_player as i32, u) != 0
+					if Player::may_build_unit_type(cx.gs, shown_player as i32, u)
 						&& scenario::unit_type(cx.gs, u).required_tech == t
 					{
 						n += 1;
@@ -1338,7 +1338,7 @@ impl TechTree {
 				continue;
 			}
 			let shown_player = shown(cx, id);
-			if Player::may_build_unit_type(cx.gs, shown_player, u) as u8 == 0 {
+			if !Player::may_build_unit_type(cx.gs, shown_player, u) {
 				continue;
 			}
 			let unit_type = scenario::unit_type(cx.gs, u);

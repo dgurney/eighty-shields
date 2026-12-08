@@ -121,7 +121,7 @@ fn civ_index(i: i32, screen: i32) -> usize {
 }
 
 fn seafaring(gs: &GameState, civ: i32) -> bool {
-	race(gs, civ).has_trait(Civilization::SEAFARING as i32) as u8 != 0
+	race(gs, civ).has_trait(Civilization::SEAFARING as i32)
 }
 
 fn playable(gs: &GameState, civ: i32) -> bool {
@@ -882,7 +882,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 	let researcher = Scenario::researcher_name(cx, era as u32).to_vec();
 	param(cx, PARAM_RESEARCHER, &researcher);
 	let civ_index = cx.gs.players[at(sp)].race;
-	let has_trait = |gs: &GameState, t: i32| race(gs, civ_index).has_trait(t) as u8 != 0;
+	let has_trait = |gs: &GameState, t: i32| race(gs, civ_index).has_trait(t);
 	let mut traits = 0;
 	for t in 0..8 {
 		if has_trait(cx.gs, t) {

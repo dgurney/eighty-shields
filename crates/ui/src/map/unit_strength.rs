@@ -136,7 +136,7 @@ pub fn unit_draw_health_bar(
 		let fortified_land = |cx: &UiCx<'_>| {
 			let unit = &cx.gs.units[u];
 			let t = civ3_game::state::map::tile_at(cx.gs, unit.x, unit.y);
-			cx.gs.tiles[t].is_water() == 0
+			!cx.gs.tiles[t].is_water()
 				&& unit.state == Unit::FORTIFIED
 				&& Unit::moves_left(cx.gs, u) > 0
 		};

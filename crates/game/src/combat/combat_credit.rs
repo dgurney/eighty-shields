@@ -57,7 +57,7 @@ fn at_loser(gs: &mut GameState, loser: UnitRef, advancing: bool) -> bool {
 		return false;
 	}
 	let (x, y) = (gs.units[loser].x, gs.units[loser].y);
-	let water = gs.tiles[tile_at(gs, x, y)].is_water() != 0;
+	let water = gs.tiles[tile_at(gs, x, y)].is_water();
 	count_units_at(gs, x, y, 6, -1, i32::from(water), -1) <= 1
 }
 
@@ -126,7 +126,7 @@ impl Unit {
 				chance *= 2;
 			}
 			let owner_race = player(cx.gs, owner as u32).race;
-			if scenario::civilization(cx.gs, owner_race).has_trait(0) as u8 != 0 {
+			if scenario::civilization(cx.gs, owner_race).has_trait(0) {
 				chance /= 2;
 			}
 			if cx.gs.units[u].status & 2 != 0 || draw(cx.gs, chance as u32) == 0 {
@@ -211,7 +211,7 @@ impl Unit {
 		if t.actions[1] & 0x10040000 != 0 && t.enslave_results_in != -1 {
 			let mut captured: Option<UnitRef> = None;
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			let water = cx.gs.tiles[tile_at(cx.gs, ux, uy)].is_water() != 0;
+			let water = cx.gs.tiles[tile_at(cx.gs, ux, uy)].is_water();
 			if water
 				&& cx.gs.game.flags & 0x24000 != 0
 				&& cx.gs.scenario.game_setup.capture_any_flag != 0

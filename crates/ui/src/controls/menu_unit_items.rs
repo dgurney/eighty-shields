@@ -60,7 +60,7 @@ const REVEAL_ALL: u32 = 0x08;
 
 /// Whether `u` is a military great leader: a leader's type (ability 0x13), of
 /// the unit or its army's type, and the leader's kind.
-pub fn unit_is_military_leader(gs: &GameState, u: UnitRef) -> u32 {
+pub fn unit_is_military_leader(gs: &GameState, u: UnitRef) -> bool {
 	let army = Unit::army_type(gs, u);
 	let r#type = gs.units[u].r#type;
 	let leader = if army != -1 {
@@ -69,7 +69,7 @@ pub fn unit_is_military_leader(gs: &GameState, u: UnitRef) -> u32 {
 	} else {
 		scenario::unit_type(gs, r#type).has_ability(0x13)
 	};
-	u32::from(leader && gs.units[u].leader_kind & Unit::MILITARY_LEADER != 0)
+	leader && gs.units[u].leader_kind & Unit::MILITARY_LEADER != 0
 }
 
 /// The item's constructor (0x004e7ae0): of the unit `u`, or of none.
@@ -128,10 +128,10 @@ impl MenuUnitItem {
 pub fn menu_units_before(gs: &GameState, first: UnitRef, second: UnitRef) -> u8 {
 	let (mut a, mut b) = (first, second);
 	loop {
-		if unit_is_military_leader(gs, b) != 0 {
+		if unit_is_military_leader(gs, b) {
 			return 1;
 		}
-		if unit_is_military_leader(gs, a) != 0 {
+		if unit_is_military_leader(gs, a) {
 			return 0;
 		}
 		if Unit::is_scientific_leader(gs, b) {

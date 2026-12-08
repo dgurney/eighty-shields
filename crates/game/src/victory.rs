@@ -794,7 +794,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 	let map = &gs.scenario.map;
 	for i in 0..i32::from(map.tile_count) {
 		let t = &gs.tiles[map.tile(gs, i)];
-		if t.is_water() != 0 && t.terrain_type() != LAKE {
+		if t.is_water() && t.terrain_type() != LAKE {
 			continue;
 		}
 		counts.counts[0x40 + usize::from(t.territory())] += 1;

@@ -76,7 +76,7 @@ impl MapView {
 				.wrapping_add(u32::from(place.0) >> 1)
 				& 0xffff;
 			let t = map.tile(cx.gs, index as i32);
-			if cx.gs.tiles[t].is_water() != 0 {
+			if cx.gs.tiles[t].is_water() {
 				continue;
 			}
 			let src = i32::from(read16(cx.es, from_image, from));
@@ -134,9 +134,7 @@ pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i
 				height,
 				Some(&mut rem_x),
 				Some(&mut rem_y),
-			) as u32
-				!= 0
-			{
+			) {
 				continue;
 			}
 			let (mut tx, mut ty, mut rem_x, mut rem_y) =

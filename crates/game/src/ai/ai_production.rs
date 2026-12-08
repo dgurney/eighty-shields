@@ -373,7 +373,7 @@ impl Choice {
 			&mut self.slot_68_count,
 			&mut self.slot_68_a,
 			&mut self.slot_68_b,
-		) != 0;
+		);
 
 		let mut i = 0;
 		while i <= gs.unit_list.last {
@@ -426,7 +426,7 @@ impl Choice {
 		for n in 25..81 {
 			if let Some((x, y)) = self.around(gs, n) {
 				let t = &gs.tiles[tile_at(gs, x, y)];
-				if t.landmass() != self.land || t.is_water() != 0 {
+				if t.landmass() != self.land || t.is_water() {
 					continue;
 				}
 				if t.features() & (1 << 17) == 0 {
@@ -436,7 +436,7 @@ impl Choice {
 		}
 		for n in 1..21 {
 			if let Some((x, y)) = self.around(gs, n)
-				&& gs.tiles[tile_at(gs, x, y)].is_water() != 0
+				&& gs.tiles[tile_at(gs, x, y)].is_water()
 			{
 				self.water_tiles += 1;
 			}
@@ -1446,7 +1446,7 @@ impl Choice {
 				{
 					for t in 0..8 {
 						let civ = scenario::civilization(gs, self.owner(gs).race);
-						if civ.has_trait(t) as u8 == 0 {
+						if !civ.has_trait(t) {
 							continue;
 						}
 						let m = trait_flavours(t);
@@ -1984,7 +1984,7 @@ impl Choice {
 			} else {
 				self.slot_68_a
 			};
-			if asked != 0 && City::counts_unit(gs, None, t) != 0 {
+			if asked != 0 && City::counts_unit(gs, None, t) {
 				v = ftol(f64::from(v) * f64::from(FLOAT_4_B));
 			}
 		}
@@ -2299,8 +2299,7 @@ impl City {
 		} else if rules & 0x1000 != 0 {
 			n = ((at(0x12) + 2) * n) / 2;
 		}
-		if rules & 0x2000 != 0 && gs.tiles[tile_at(gs, city_x, city_y)].has_victory_location() != 0
-		{
+		if rules & 0x2000 != 0 && gs.tiles[tile_at(gs, city_x, city_y)].has_victory_location() {
 			n *= 2;
 		}
 		if rules & 0x2_4000 != 0 && count_units_at(gs, city_x, city_y, 0x13, -1, -1, -1) > 0 {

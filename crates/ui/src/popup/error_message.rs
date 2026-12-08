@@ -16,14 +16,14 @@ const LABEL_FATAL: u32 = 0xb9c;
 
 /// The sound's and the engine's shutdowns, and the instance's mutex
 /// released where it is held: 1 where it was.
-pub fn game_shutdown(cx: &mut UiCx<'_>) -> u32 {
+pub fn game_shutdown(cx: &mut UiCx<'_>) -> bool {
 	sound_shutdown(cx.es);
 	engine_shutdown(cx);
 	if cx.es.instance_mutex != 0 {
 		civ3_core::instance_lock::release();
-		return 1;
+		return true;
 	}
-	0
+	false
 }
 
 /// error_message(key, code): in a network game the local player's name put

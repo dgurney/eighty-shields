@@ -63,8 +63,7 @@ impl MainScreen {
 			.ui
 			.windows
 			.part::<MainScreen>(id)
-			.tile_on_screen(cx.gs, x, y, 0, 0)
-			!= 0;
+			.tile_on_screen(cx.gs, x, y, 0, 0);
 		let a = &mut cx.gs.units[u].animation;
 		if !shown {
 			if a.holds_art != 0 {
@@ -247,12 +246,11 @@ impl MainScreen {
 			i32::from(cx.gs.cities[city].x),
 			i32::from(cx.gs.cities[city].y),
 		);
-		if cx
+		if !cx
 			.ui
 			.windows
 			.part::<MainScreen>(main)
 			.tile_on_screen(cx.gs, x, y, 0, 0)
-			== 0
 		{
 			return;
 		}

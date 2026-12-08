@@ -328,7 +328,7 @@ impl Player {
 			}
 		}
 		let race = cx.gs.players[pl].race;
-		if scenario::civilization(cx.gs, race).has_trait(TRAIT_SCIENTIFIC) as u8 != 0 {
+		if scenario::civilization(cx.gs, race).has_trait(TRAIT_SCIENTIFIC) {
 			let t = Player::era_free_tech(cx.gs, player, true);
 			if t != -1 {
 				give(cx, player, t, 0, silent, 0, local);
@@ -412,7 +412,7 @@ impl Player {
 		let mut camps = 0;
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile(cx.gs, i);
-			if cx.gs.tiles[t].has_camp(0) != 0 {
+			if cx.gs.tiles[t].has_camp(0) {
 				camps += 1;
 			}
 		}
@@ -445,7 +445,7 @@ impl Player {
 			let half = cx.gs.scenario.map.width >> 1;
 			let y = checked_div(i & 0xFFFF, half, "Player::barbarian_uprising");
 			let x = (y & 1) + checked_rem(i & 0xFFFF, half, "Player::barbarian_uprising") * 2;
-			if cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_camp(0) == 0 {
+			if !cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_camp(0) {
 				continue;
 			}
 			erupted += 1;
@@ -611,12 +611,11 @@ fn unlock_technology(
 		if researched && game.turn > 0 && game.flags & SCIENCE_LEADERS != 0 {
 			let r#type = cx.gs.scenario.rules.battle_created_unit;
 			let race = cx.gs.players[pl].race;
-			let chance =
-				if scenario::civilization(cx.gs, race).has_trait(TRAIT_SCIENTIFIC) as u8 != 0 {
-					SCIENTIFIC_LEADER_CHANCE
-				} else {
-					LEADER_CHANCE
-				};
+			let chance = if scenario::civilization(cx.gs, race).has_trait(TRAIT_SCIENTIFIC) {
+				SCIENTIFIC_LEADER_CHANCE
+			} else {
+				LEADER_CHANCE
+			};
 			let capital = find_city(cx.gs, cx.gs.players[pl].capital);
 			if (cx.gs.game.random.draw(100) & 0xFFFF) < chance
 				&& let Some(capital) = capital

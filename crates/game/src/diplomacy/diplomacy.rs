@@ -97,10 +97,10 @@ impl Player {
 	/// Whether it would trade `tech` with q (0x00437f80, slot 0xa4): none
 	/// marked untradable, and only where each side that an AI plays likes the
 	/// tech's flavours, by its civilization's, at least tech_trade_flavor_min.
-	pub fn would_trade_tech(gs: &GameState, player: i32, tech: i32, other: i32) -> u8 {
+	pub fn would_trade_tech(gs: &GameState, player: i32, tech: i32, other: i32) -> bool {
 		let record = scenario::tech(gs, tech);
 		if record.flags & TECH_UNTRADABLE == TECH_UNTRADABLE {
-			return 0;
+			return false;
 		}
 		let tech_flavours = record.flavours;
 		// A side's affinity for the tech's flavours by its civilization's; a
@@ -117,7 +117,7 @@ impl Player {
 		let p = &gs.players[at(player)];
 		let ours = affinity(gs, p.id, p.race);
 		let least = gs.tech_trade_flavor_min;
-		u8::from(ours >= least && theirs >= least)
+		ours >= least && theirs >= least
 	}
 
 	/// The diplomacy's queries toward q: an embassy while at peace or a spy;

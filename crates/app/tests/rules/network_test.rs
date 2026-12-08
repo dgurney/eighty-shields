@@ -43,7 +43,7 @@ fn test_is_single_player(h: &mut Harness) {
 }
 
 fn test_layer_is_multiplayer(h: &mut Harness) {
-	test_network_phases(h, |gs| layer_is_multiplayer(gs) != 0);
+	test_network_phases(h, |gs| layer_is_multiplayer(gs));
 }
 
 pub const TESTS: &[TestEntry] = &[

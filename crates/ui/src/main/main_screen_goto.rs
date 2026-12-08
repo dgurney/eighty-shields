@@ -125,9 +125,7 @@ impl MainScreen {
 			let map = &cx.gs.scenario.map;
 			let (nx, ny) = (map.wrap_x(x + dx), map.wrap_y(y + dy));
 			let s = screen(cx, id);
-			if s.tile_on_screen(cx.gs, x, y, 0, 0) != 0
-				|| s.tile_on_screen(cx.gs, nx, ny, 0, 0) != 0
-			{
+			if s.tile_on_screen(cx.gs, x, y, 0, 0) || s.tile_on_screen(cx.gs, nx, ny, 0, 0) {
 				let (px1, py1) = MainScreen::tile_to_point(cx, id, x, y);
 				let (px2, py2) = MainScreen::tile_to_point(cx, id, nx, ny);
 				draw_step(cx, id, px1, py1, px2, py2);

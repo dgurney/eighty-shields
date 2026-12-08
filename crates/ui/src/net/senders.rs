@@ -1144,7 +1144,7 @@ pub fn un_election(cx: &mut UiCx<'_>) {
 		let map = &gs.scenario.map;
 		for i in 0..u32::from(map.tile_count) {
 			let tile = &gs.tiles[map.tile(gs, i as i32)];
-			if tile.is_water() != 0 && tile.terrain_type() != LAKE {
+			if tile.is_water() && tile.terrain_type() != LAKE {
 				continue;
 			}
 			counts[LAND_AT + usize::from(tile.territory())] += 1;
@@ -1223,7 +1223,7 @@ pub fn save_game(cx: &mut UiCx<'_>) {
 	if !is_multiplayer_host(cx.gs) {
 		return;
 	}
-	if crate::game::save::save_dialogs::save_file_dialog(cx, &mut path.chars) != 0 {
+	if crate::game::save::save_dialogs::save_file_dialog(cx, &mut path.chars) {
 		return;
 	}
 	// strrchr's '\\': the name moved to the path's start, its bytes past
