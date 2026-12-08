@@ -140,7 +140,7 @@ fn around(d: i32, size: i32) -> i32 {
 impl Map {
 	/// What keeps a colony off the tile. The resource's GOOD record and the
 	/// terrain's TERR record are looked up through the map's lookup.
-	pub fn colony_block(gs: &GameState, tile: TileRef, player: i32, colonies: bool) -> i32 {
+	pub fn colony_block(gs: &GameState, tile: TileRef, colonies: bool) -> i32 {
 		let t = &gs.tiles[tile];
 		let resource = t.get_resource();
 		let mut good_at = None;
@@ -197,16 +197,16 @@ impl Map {
 	}
 
 	/// The site check of the tile at (x, y) (slot 0x68).
-	pub fn colony_block_at(gs: &GameState, x: i32, y: i32, player: i32, colonies: u32) -> i32 {
+	pub fn colony_block_at(gs: &GameState, x: i32, y: i32, colonies: u32) -> i32 {
 		let t = tile_xy(gs, x, y);
-		Map::colony_block(gs, t, player, colonies != 0)
+		Map::colony_block(gs, t, colonies != 0)
 	}
 
 	/// What colony_block_at says, but for a site it allows: none for a
 	/// resource the player cannot see or trade, and another player's
 	/// territory's at x of (x, y).
 	pub fn colony_blocked(gs: &GameState, x: i32, y: i32, player: i32) -> i32 {
-		let site = Map::colony_block_at(gs, x, y, player, 1);
+		let site = Map::colony_block_at(gs, x, y, 1);
 		if site != 0 {
 			return site;
 		}

@@ -42,10 +42,10 @@ impl Tutorial {
 	}
 }
 
-/// The TUTR record's slot 0 (Tutorial::delete_this): its destructor, and
-/// with `flags` bit 0 the free, which the tutorial, a static object of the
-/// game's state, has no counterpart of.
-pub fn tutorial_delete(cx: &mut Cx<'_>, flags: u32) {
+/// The TUTR record's slot 0 (Tutorial::delete_this): its destructor. The
+/// original's free has no counterpart, as the tutorial is a static object
+/// of the game's state.
+pub fn tutorial_delete(cx: &mut Cx<'_>) {
 	Tutorial::destruct(cx);
 }
 
@@ -76,7 +76,7 @@ mod tests {
 				es: &mut es,
 				ui: &mut ui,
 			};
-			tutorial_delete(&mut cx, 1);
+			tutorial_delete(&mut cx);
 			let t = &gs.tutorial;
 			assert_eq!(t.on, 0);
 			assert_eq!(t.texts.iter().all(Option::is_none), on != 0);

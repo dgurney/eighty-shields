@@ -27,7 +27,7 @@ impl MainScreen {
 	/// where the player agrees the game ended in a retirement
 	/// (civ3::victory::retire). The screen is the main screen, which the
 	/// retirement reaches through the rules' interface.
-	pub fn retire(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn retire(cx: &mut UiCx<'_>) {
 		// The retirement runs while the popup, a local of the frame, is
 		// still there: its destructor comes at the frame's end.
 		frame_popup(cx, |cx, popup| {

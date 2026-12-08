@@ -356,7 +356,7 @@ pub fn mp_empty_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 	at_exit(cx, ExitDestroyer::MpEmptyStaticDestroy)
 }
 
-pub fn mp_empty_static_destroy(cx: &mut UiCx<'_>) {}
+pub fn mp_empty_static_destroy() {}
 
 /// The players' records' static constructor: the 33 records constructed,
 /// and their destructor registered.
@@ -369,7 +369,7 @@ pub fn mp_player_records_static_initialize(cx: &mut UiCx<'_>) -> u32 {
 
 /// The records' destructor, an empty one that the linker folded with the
 /// scenario records' base's.
-pub fn mp_player_records_static_destroy(cx: &mut UiCx<'_>) {}
+pub fn mp_player_records_static_destroy() {}
 
 /// The setup's slots of names emptied, in the C runtime's table of
 /// initialisers.

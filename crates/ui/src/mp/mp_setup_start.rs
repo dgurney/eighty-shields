@@ -306,7 +306,7 @@ fn start_saved_game(cx: &mut UiCx<'_>) {
 /// players, each host's start seen) or a saved one's players taken; then
 /// the wait for the other machines under a popup, and the turns started.
 /// 1 unless the game is to quit.
-pub fn mp_setup_screen(cx: &mut UiCx<'_>, unused_a: i32, unused_b: i32) -> u32 {
+pub fn mp_setup_screen(cx: &mut UiCx<'_>) -> u32 {
 	let screen = cx.ui.mp_session.id;
 	input_resume(cx);
 	let (from_save, sends_scenario) = {
@@ -413,9 +413,9 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 
 			let u = &cx.gs.units[unit];
 			(u.x, u.y)
 		};
-		MainScreen::center_on(cx, main, ux, uy, 0, 0, 0);
+		MainScreen::center_on(cx, main, ux, uy, 0, 0);
 	} else {
-		MainScreen::center_on(cx, main, x & 0xffff, y & 0xffff, 0, 0, 0);
+		MainScreen::center_on(cx, main, x & 0xffff, y & 0xffff, 0, 0);
 	}
 	let visible = cx.gs.scenario.game_setup.map_visible != 0;
 	Map::reveal(&mut cx.rules(), visible);

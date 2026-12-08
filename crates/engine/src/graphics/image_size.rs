@@ -38,11 +38,7 @@ pub fn pcx_image_size(es: &mut EngineState, path: &[u8], width: &mut u32, height
 			name.truncate(length);
 			name.extend_from_slice(extension(es));
 		}
-		let Some(view) = file.open(
-			&mut es.search_paths,
-			until_nul(&name),
-			MappedFile::SEQUENTIAL,
-		) else {
+		let Some(view) = file.open(&mut es.search_paths, until_nul(&name)) else {
 			break 'size 6;
 		};
 		let magic = crate::source_literals::PCX_MAGIC;

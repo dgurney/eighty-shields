@@ -240,8 +240,8 @@ impl DataIO for TheHistory {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.history.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		cx.gs.history.delete_this(flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		cx.gs.history.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		History::write(cx.gs, bytes)
@@ -262,8 +262,8 @@ impl DataIO for TheMpObject {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.mp_object.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		cx.gs.mp_object.delete_object(flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		cx.gs.mp_object.delete_object()
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
 		MpObject::read_file(cx, bytes) as u32
@@ -278,8 +278,8 @@ impl DataIO for TheNetQueue {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.mp_object.queue.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		cx.gs.mp_object.queue.delete_queue(flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		cx.gs.mp_object.queue.delete_queue()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		NetQueue::write(cx.gs, bytes)
@@ -370,8 +370,8 @@ impl DataIO for TheTutorial {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.tutorial.io
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		tutorial_delete(cx, flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		tutorial_delete(cx)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
 		self.io(cx).block_record_size()
@@ -517,8 +517,8 @@ impl DataIO for TheMap {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.scenario.map.world_record
 	}
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32) {
-		Map::world_delete_this(cx, flags)
+	fn delete_this(&mut self, cx: &mut Cx<'_>, _flags: u32) {
+		Map::world_delete_this(cx)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		Map::world_write(cx, bytes)

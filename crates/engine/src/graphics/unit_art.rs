@@ -429,31 +429,31 @@ fn resolve(paths: &mut dyn ArtPaths, es: &mut EngineState, name: &[u8]) -> Vec<u
 // frames' lengths and counts) and of the INI reader's list of the FLCs'
 // names: the array freed; the block, for bit 0, is the list's owner's.
 impl UnitArtFlcs {
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
 
 impl UnitArtSounds {
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
 
 impl UnitArtLengths {
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
 
 impl UnitArtCounts {
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
 
 impl UnitArtNames {
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
@@ -601,7 +601,7 @@ impl UnitArt {
 
 	/// The scalar deleting destructor of the engine's unit art (its place is
 	/// the engine state's).
-	pub fn scalar_deleting_destructor(es: &mut EngineState, flags: u32) {
+	pub fn scalar_deleting_destructor(es: &mut EngineState) {
 		UnitArt::destruct(es);
 	}
 
@@ -627,7 +627,7 @@ pub fn unit_art_release_lists(es: &mut EngineState) -> u32 {
 				delete_palette(es, palette);
 			}
 		}
-		palettes.delete_with(1);
+		palettes.delete_with();
 	}
 	if let Some(mut sheets) = es.unit_art_sheets.take() {
 		for k in 0..sheets.count as usize {
@@ -635,7 +635,7 @@ pub fn unit_art_release_lists(es: &mut EngineState) -> u32 {
 				match sheet {}
 			}
 		}
-		sheets.delete_with(1);
+		sheets.delete_with();
 	}
 	0
 }

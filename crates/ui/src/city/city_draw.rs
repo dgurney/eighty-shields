@@ -468,9 +468,8 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 
 /// The kind of the first icon `draw_hud_icon` drew whose square holds (x,
 /// y), the spy's or the embassy's (not the capital's), or -1. The squares
-/// are 25 pixels and edges, a constant of.rdata (0x0066d518); the fourth
-/// argument is unread.
-pub fn hud_icon_at(gs: &GameState, city: CityRef, x: i32, y: i32, unread: u32) -> i32 {
+/// are 25 pixels and edges, a constant of .rdata (0x0066d518).
+pub fn hud_icon_at(gs: &GameState, city: CityRef, x: i32, y: i32) -> i32 {
 	const SIZE: i32 = 25;
 	const CAPITAL_ICON: i32 = 1;
 	gs.cities[city]
@@ -499,7 +498,6 @@ pub fn draw_framed(
 	surface: SurfaceAt,
 	x: i32,
 	y: i32,
-	unused: u32,
 	a5: u32,
 	a6: u32,
 	shift: i32,

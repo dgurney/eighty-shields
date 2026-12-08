@@ -383,9 +383,8 @@ impl Interface for InterfaceState {
 		tech: i32,
 		sprite: SpriteRef,
 	) {
-		let tree = self.tech_tree.id;
 		let cx = &mut UiCx::new(gs, es, self);
-		crate::civilopedia::civilopedia_techs::tech_picture(cx, tree, tech, Some(sprite));
+		crate::civilopedia::civilopedia_techs::tech_picture(cx, tech, Some(sprite));
 	}
 
 	fn large_scroll_bars(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -628,8 +627,7 @@ impl Interface for InterfaceState {
 		r#type: i32,
 		city: CityRef,
 	) -> i32 {
-		let screen = self.main_screen.id;
-		MainScreen::confirm_population_unit(&mut UiCx::new(gs, es, self), screen, r#type, city)
+		MainScreen::confirm_population_unit(&mut UiCx::new(gs, es, self), r#type, city)
 	}
 
 	fn choose_build(
@@ -1057,7 +1055,6 @@ impl Interface for InterfaceState {
 			screen,
 			x,
 			y,
-			0,
 			force,
 			u8::from(always),
 		);
@@ -1066,7 +1063,7 @@ impl Interface for InterfaceState {
 	fn scroll_back(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let screen = self.main_screen.id;
 		let (x, y) = (self.screen().scroll_x, self.screen().scroll_y);
-		MainScreen::scroll_to(&mut UiCx::new(gs, es, self), screen, x, y, 0, 1);
+		MainScreen::scroll_to(&mut UiCx::new(gs, es, self), screen, x, y, 1);
 	}
 
 	fn select_unit(
@@ -1243,9 +1240,9 @@ impl Interface for InterfaceState {
 		let selected = cx.ui.screen().current_unit_holder.current_unit;
 		if let Some(selected) = selected {
 			let (ux, uy) = (cx.gs.units[selected].x, cx.gs.units[selected].y);
-			MainScreen::center_on(cx, screen, ux, uy, 0, 0, 0);
+			MainScreen::center_on(cx, screen, ux, uy, 0, 0);
 		} else {
-			MainScreen::center_on(cx, screen, x, y, 0, 0, 0);
+			MainScreen::center_on(cx, screen, x, y, 0, 0);
 		}
 	}
 
@@ -1343,9 +1340,8 @@ impl Interface for InterfaceState {
 
 	fn skip_if_sitting_out(&mut self, gs: &mut GameState, es: &mut EngineState, player: i32) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let screen = cx.ui.main_screen.id;
-		if MainScreen::player_sits_out(cx, screen, player) != 0 {
-			MainScreen::skip_units(cx, screen, player);
+		if MainScreen::player_sits_out(cx, player) != 0 {
+			MainScreen::skip_units(cx, player);
 		}
 	}
 
@@ -1409,8 +1405,7 @@ impl Interface for InterfaceState {
 	// ------------------------------------------------- the game's lifecycle
 
 	fn send_session_setup(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let session = self.mp_session.id;
-		MpSession::send_game_setup(&mut UiCx::new(gs, es, self), session, 0);
+		MpSession::send_game_setup(&mut UiCx::new(gs, es, self));
 	}
 
 	fn start_fonts(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -1629,8 +1624,8 @@ impl Interface for InterfaceState {
 		crate::game::save::save_dialogs::save_file_dialog(&mut UiCx::new(gs, es, self), out, unread)
 	}
 
-	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, system: &mut u16) -> u32 {
-		crate::game::audio_policy::sound_set_up(&mut UiCx::new(gs, es, self), system)
+	fn sound_set_up(&mut self, gs: &mut GameState, es: &mut EngineState, _system: &mut u16) -> u32 {
+		crate::game::audio_policy::sound_set_up(&mut UiCx::new(gs, es, self))
 	}
 
 	/// The host's events taken in through the interface's context, the

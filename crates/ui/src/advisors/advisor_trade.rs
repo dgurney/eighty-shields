@@ -627,7 +627,7 @@ impl TradeAdvisor {
 			right: 0x309,
 			bottom: 0x2f,
 		};
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let back = background(cx);
 		let w = surface_width(cx, back);
 		copy_background(cx, id, 0, 0x15, w, 0x1a);

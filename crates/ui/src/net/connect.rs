@@ -26,8 +26,7 @@ impl MpJoining {
 		// frame below its return address (0x0047af15): an address and a
 		// name of 239 characters or more together overrun it there; the
 		// line is made whole instead.
-		let session = cx.ui.mp_session.id;
-		MpSession::clear_player_records(cx, session);
+		MpSession::clear_player_records(cx);
 		let attempts = cx.ui.windows.part::<MpJoining>(id).attempts;
 		let connect = crate::net::layer::connect(cx, name, address, 0, attempts) as i32;
 		let joining = cx.ui.windows.part_mut::<MpJoining>(id);

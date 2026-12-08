@@ -345,7 +345,7 @@ impl MpObject {
 	/// (0x004681f0, mp_object_delete) The destructor, then the object freed
 	/// where bit 0 of `flags` says so; the vtable's slot 0. The object is a
 	/// global, freed with the game.
-	pub fn delete_object(&mut self, flags: u32) {
+	pub fn delete_object(&mut self) {
 		self.destruct();
 	}
 

@@ -100,7 +100,7 @@ impl MainGui {
 				g.message_y[g.jump_at as usize],
 			);
 			let screen = cx.ui.main_screen.id;
-			MainScreen::center_on(cx, screen, x, y, 0, 0, 0);
+			MainScreen::center_on(cx, screen, x, y, 0, 0);
 		}
 		gui_mut(cx, id).jump_at += 1;
 	}

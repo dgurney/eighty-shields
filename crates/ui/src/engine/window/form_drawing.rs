@@ -187,7 +187,7 @@ impl Form {
 		let palette = cx.ui.window_palette;
 		cx.with_surface(surface, |calls, s| {
 			let kind = s.kind;
-			s.init(calls, wd, ht, kind, 1, 0, 0);
+			s.init(calls, wd, ht, kind, 1, 0);
 			s.set_palette(calls.es(), palette);
 		});
 		let background = cx.ui.windows.part::<Form>(id).background_surface;
@@ -286,7 +286,7 @@ impl Form {
 				}
 				dispatch::draw_caption(cx, id, &text, SurfaceAt::Engine(f));
 			}
-			dispatch::present_frame_part(cx, id, SurfaceAt::Engine(f), 0);
+			dispatch::present_frame_part(cx, id);
 		}
 		if let Some(f) = surfaces[3]
 			&& part(which, 2)
@@ -313,7 +313,7 @@ impl Form {
 				let be_h = sh(cx, be);
 				tile(cx, f, be, x, y, span, be_h);
 			}
-			dispatch::present_frame_part(cx, id, SurfaceAt::Engine(f), 2);
+			dispatch::present_frame_part(cx, id);
 		}
 		if let Some(f) = surfaces[2]
 			&& part(which, 3)
@@ -339,7 +339,7 @@ impl Form {
 				let border = cx.ui.windows.window(id).frame_top;
 				tile(cx, f, le, 0, y, border, span);
 			}
-			dispatch::present_frame_part(cx, id, SurfaceAt::Engine(f), 3);
+			dispatch::present_frame_part(cx, id);
 		}
 		if let Some(f) = surfaces[1]
 			&& part(which, 1)
@@ -369,7 +369,7 @@ impl Form {
 				let re_w = sw(cx, re);
 				tile(cx, f, re, x, y, re_w, span);
 			}
-			dispatch::present_frame_part(cx, id, SurfaceAt::Engine(f), 1);
+			dispatch::present_frame_part(cx, id);
 		}
 		0
 	}

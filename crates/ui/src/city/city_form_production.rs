@@ -164,7 +164,7 @@ impl CityForm {
 					(i32::from(c.x), i32::from(c.y))
 				};
 				let main = cx.ui.main_screen.id;
-				crate::main_screen::MainScreen::center_on(cx, main, x, y + 2, 0, 1, 0);
+				crate::main_screen::MainScreen::center_on(cx, main, x, y + 2, 1, 0);
 				dispatch::refresh(cx, id);
 			}
 			CityForm::CLOSE_ID => {

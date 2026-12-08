@@ -96,7 +96,7 @@ impl MpLobby {
 		set_font(cx, id, 0x18);
 		// "MULTIPLAYER"
 		set_temp(cx, 0x118);
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let text = temp(cx);
 		Surface::draw_text_centered(cx, surface, &text, 0, 0x19, 0x400, text.len() as i32);
 		if lobby(cx, id).location == 1 {

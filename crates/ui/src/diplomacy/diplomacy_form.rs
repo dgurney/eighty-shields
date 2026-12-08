@@ -434,7 +434,7 @@ impl DiplomacyForm {
 				// Their demand.
 				let passage = |cx: &mut UiCx<'_>| {
 					if form(cx, id).can_say[4] != 0
-						&& Player::can_sign_passage(cx.gs, me(cx), other, 1)
+						&& Player::can_sign_passage(cx.gs, me(cx), other)
 					{
 						add(cx, 0x45, 0);
 					}
@@ -795,13 +795,7 @@ impl DiplomacyForm {
 			let pact = !blocked && Player::can_sign_pact(cx.gs, me(cx), other(cx), other_is_ai);
 			both(cx, 0, 1, pact);
 			clear_offered(cx, 0, 1);
-			let passage = !blocked
-				&& Player::can_sign_passage(
-					cx.gs,
-					me(cx),
-					other(cx),
-					i32::from(!is_person(cx, other(cx))),
-				);
+			let passage = !blocked && Player::can_sign_passage(cx.gs, me(cx), other(cx));
 			both(cx, 0, 2, passage);
 			clear_offered(cx, 0, 2);
 			// 1, 2: alliances and embargoes against a third that both have

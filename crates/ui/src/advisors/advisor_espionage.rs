@@ -309,7 +309,7 @@ impl EspionageState {
 		s.open = 1;
 		s.cursor_set = 0;
 		let (w, h) = (screen_w(cx) as u32, screen_h(cx) as u32);
-		surface.init(cx, w, h, 0, 1, 0, 0);
+		surface.init(cx, w, h, 0, 1, 0);
 		let s = screen(cx, id);
 		let (background, rows, cities, buttons, icons) = (
 			s.background,
@@ -390,7 +390,7 @@ impl EspionageState {
 		let (w, h) = (screen_w(cx) as u32, screen_h(cx) as u32);
 		cx.engine(|calls, _| {
 			calls.with_surface(hit, |calls, s| {
-				s.init(calls, w, h, 8, 1, 0, 0);
+				s.init(calls, w, h, 8, 1, 0);
 				s.fill(SurfaceOwner::es(calls), 0, 0, w, h, 0xff);
 			})
 		});
@@ -658,7 +658,7 @@ impl EspionageState {
 			let civ = screen(cx, id).civs[k as usize];
 			let race = cx.gs.players[civ as usize].race;
 			let link = Civilopedia::linked_entry(cx.ui, pedia, race, 0xc);
-			Civilopedia::draw_entry_icon(cx, pedia, link, x + 6, y + 6, id);
+			Civilopedia::draw_entry_icon(cx, link, x + 6, y + 6, id);
 			let name = Civilopedia::entry_name(cx, pedia, link);
 			let with = font(cx, 0x10);
 			text_at(cx, with, &name, x + 0x3a, y + 0x12);

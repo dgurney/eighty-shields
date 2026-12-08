@@ -574,8 +574,8 @@ fn test_culture_opinion(h: &mut Harness) {
 		("fraction", 199, 200),
 	] {
 		h.set_game_rng(SEED);
-		let receiver = civ3_base::symbols::globals::UNKNOWN_00A2A7E8;
-		let result = opinion(&mut h.gs, receiver, mine, theirs);
+		let _receiver = civ3_base::symbols::globals::UNKNOWN_00A2A7E8;
+		let result = opinion(&mut h.gs, mine, theirs);
 		let r = Record::new()
 			.add("opinion", result)
 			.hex("rng", h.game_rng());

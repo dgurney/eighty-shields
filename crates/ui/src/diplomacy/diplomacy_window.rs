@@ -512,7 +512,7 @@ impl DiplomacyForm {
 		pump_messages_idle(cx);
 		let surface = surface_of(id);
 		let show = |cx: &mut UiCx<'_>, x: i32, y: i32, width: i32, height: i32| {
-			Window::redraw(cx, id, x, y, width, height, 0);
+			Window::redraw(cx, id, x, y, width, height);
 		};
 		// A list's room, less the chat's lines in a network game with a
 		// person.

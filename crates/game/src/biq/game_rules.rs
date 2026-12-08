@@ -697,7 +697,7 @@ impl Rules {
 	/// arrays freed and their counts 0, the vtable the class's own. Bit 0
 	/// deletes the object, which here is the scenario's field, not a block
 	/// of its own.
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.vtable = vtable!(RULES_VTABLE);
 		self.culture_level_names = None;
 		self.culture_level_count = 0;

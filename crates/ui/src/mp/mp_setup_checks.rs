@@ -73,7 +73,7 @@ impl MpSession {
 	}
 
 	/// (0x00493140) Every host ready (MP_NOT_EVERYONE_READY where `tell`).
-	pub fn check_ready(cx: &mut UiCx<'_>, id: WindowId, tell: u8) -> u8 {
+	pub fn check_ready(cx: &mut UiCx<'_>, tell: u8) -> u8 {
 		if offline(cx) {
 			return 1;
 		}
@@ -90,7 +90,7 @@ impl MpSession {
 	}
 
 	/// (0x00493c60) No AI in a game of type 2 (MP_NO_AI_IN_TURNLESS).
-	pub fn check_turnless_ai(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn check_turnless_ai(cx: &mut UiCx<'_>) -> u8 {
 		if cx.ui.net.mp_setup.game_type != 2 {
 			return 1;
 		}
@@ -151,7 +151,7 @@ impl MpSession {
 	/// (0x0048dc10) No person's slot in a network game
 	/// (MP_HOTSEAT_PLAYER_IN_NORMAL_GAME), and no other machine in a hotseat
 	/// or e-mail game (MP_OTHER_PLAYERS_CONNECTED).
-	pub fn check_people(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn check_people(cx: &mut UiCx<'_>) -> u8 {
 		let popup = get_popup_form(cx);
 		if !offline(cx) {
 			for k in 1..=8 {
@@ -189,7 +189,7 @@ impl MpSession {
 
 	/// (0x0048dba0) Not more players than the scenario's leaders or eight
 	/// (MP_TOO_MANY_PLAYERS).
-	pub fn check_player_count(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn check_player_count(cx: &mut UiCx<'_>) -> u8 {
 		let count = (1..=8)
 			.filter(|&k| {
 				let kind = kind(cx, k);

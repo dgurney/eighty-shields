@@ -100,18 +100,18 @@ impl FileDialog {
 	/// file's path in `file` and its name in `title`, and the one of them
 	/// `name` asks for; none where the player cancels. The second argument
 	/// nothing reads.
-	pub fn save(&mut self, name: bool, unused: u32) -> Option<Vec<u8>> {
+	pub fn save(&mut self, name: bool) -> Option<Vec<u8>> {
 		choose(self, Kind::Save, name)
 	}
 
 	/// The dialog of a file to load, which must be there, as `save`'s.
-	pub fn open(&mut self, name: bool, unused: u32) -> Option<Vec<u8>> {
+	pub fn open(&mut self, name: bool) -> Option<Vec<u8>> {
 		choose(self, Kind::Open, name)
 	}
 
 	/// The deleting destructor: the destructor, which only restores the
 	/// class; its storage is its owner's to free where `flags` has bit 0.
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self) {
 		self.vtable = civ3_base::vtable!(FILE_DIALOG_VTABLE);
 	}
 

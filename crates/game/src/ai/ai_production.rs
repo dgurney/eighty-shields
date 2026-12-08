@@ -1986,7 +1986,7 @@ impl Choice {
 			} else {
 				self.slot_68_a
 			};
-			if asked != 0 && City::counts_unit(gs, city, None, t) != 0 {
+			if asked != 0 && City::counts_unit(gs, None, t) != 0 {
 				v = ftol(f64::from(v) * f64::from(FLOAT_4_B));
 			}
 		}

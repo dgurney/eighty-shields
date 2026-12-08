@@ -130,7 +130,7 @@ impl Map {
 	/// its own: its renderer's end (its resource sprites freed, then its
 	/// sprites and surface), its landmasses' list's, and its DataIO's come as
 	/// its members' and bases'.
-	pub fn scalar_deleting_destructor(cx: &mut Cx<'_>, flags: u32) {
+	pub fn scalar_deleting_destructor(cx: &mut Cx<'_>) {
 		cx.ui.map_renderer_end(cx.gs, cx.es);
 		LandmassList::destruct(cx);
 		destruct_dataio(&mut cx.gs.scenario.map.world_record);
@@ -139,8 +139,8 @@ impl Map {
 
 	/// The scalar deleting destructor of the map whose WRLD record it is (the
 	/// record's vtable's slot 0).
-	pub fn world_delete_this(cx: &mut Cx<'_>, flags: u32) {
-		Map::scalar_deleting_destructor(cx, flags);
+	pub fn world_delete_this(cx: &mut Cx<'_>) {
+		Map::scalar_deleting_destructor(cx);
 	}
 }
 

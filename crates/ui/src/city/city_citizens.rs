@@ -207,8 +207,6 @@ pub fn city_toggle_tile(cx: &mut UiCx<'_>, city: CityRef, index: i32) {
 pub fn city_cycle_specialist_type(
 	cx: &mut UiCx<'_>,
 	city: CityRef,
-	x: i32,
-	y: i32,
 	citizen: CitizenRef,
 	form: Option<WindowId>,
 ) -> bool {

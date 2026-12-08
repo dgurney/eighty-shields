@@ -217,7 +217,6 @@ impl EngineTimer {
 		&mut self,
 		graphics: Option<GraphsyRef>,
 		sink: &mut dyn TimerSink,
-		flags: u32,
 	) {
 		self.destruct(graphics, sink);
 	}
@@ -442,8 +441,8 @@ fn start(timer: &mut EngineTimer, periodic: bool, tick_object: usize) -> u32 {
 			posted: timer.posted.share(),
 			tick_object,
 		};
-		civ3_core::timer::start_threaded(timer.interval, periodic, move |id| {
-			timer_callback_tick(id, 0, Some(&tick), 0, 0);
+		civ3_core::timer::start_threaded(timer.interval, periodic, move |_id| {
+			timer_callback_tick(Some(&tick));
 		})
 	} else {
 		if !periodic {
@@ -468,26 +467,14 @@ fn post_tick(posted: &Posted, tick_object: usize) {
 /// A queued tick of `timer`, whose identity is `tick_object` (the queued
 /// timer's callback's user): its tick posted to the window, once until it
 /// is handled.
-pub fn timer_message_tick(
-	unused_0: u32,
-	unused_1: u32,
-	timer: &mut EngineTimer,
-	tick_object: usize,
-	unused_3: u32,
-) -> u32 {
+pub fn timer_message_tick(timer: &mut EngineTimer, tick_object: usize) -> u32 {
 	post_tick(&timer.posted, tick_object);
 	0
 }
 
 /// A threaded tick of `timer`: its tick posted (the original's direct
 /// callback, which would answer in its place, is never set).
-pub fn timer_callback_tick(
-	unused_0: u32,
-	unused_1: u32,
-	timer: Option<&ThreadedTick>,
-	unused_3: u32,
-	unused_4: u32,
-) -> u32 {
+pub fn timer_callback_tick(timer: Option<&ThreadedTick>) -> u32 {
 	if let Some(timer) = timer {
 		post_tick(&timer.posted, timer.tick_object);
 	}
@@ -530,9 +517,9 @@ pub trait TimerSink {
 pub struct NoSink;
 
 impl civ3_window::Game for NoSink {
-	fn window_event(&mut self, event: &civ3_window::Event) {}
-	fn timer(&mut self, id: u32, timer: civ3_window::TimerCallback) {}
-	fn state_hash(&mut self, hashed_bytes: &mut u64) -> u64 {
+	fn window_event(&mut self, _event: &civ3_window::Event) {}
+	fn timer(&mut self, _id: u32, _timer: civ3_window::TimerCallback) {}
+	fn state_hash(&mut self, _hashed_bytes: &mut u64) -> u64 {
 		0
 	}
 }
@@ -560,12 +547,12 @@ impl crate::pcx::SurfaceOwner for Statics<'_> {
 	}
 	fn resize(
 		&mut self,
-		window: WindowId,
-		surface: &mut crate::pcx::Surface,
-		width: i32,
-		height: i32,
-		client: u32,
-		bits: u32,
+		_window: WindowId,
+		_surface: &mut crate::pcx::Surface,
+		_width: i32,
+		_height: i32,
+		_client: u32,
+		_bits: u32,
 	) -> u32 {
 		unreachable!("no static object's surface is a window's")
 	}
@@ -577,54 +564,54 @@ impl EventSink for NoSink {
 	}
 	fn make_surface(
 		&mut self,
-		surface: civ3_jgl::surface::EngineSurfaceId,
-		width: i32,
-		height: i32,
-		bits: i32,
-		flags: u32,
+		_surface: civ3_jgl::surface::EngineSurfaceId,
+		_width: i32,
+		_height: i32,
+		_bits: i32,
+		_flags: u32,
 	) -> u32 {
 		unreachable!("no graphics object makes a surface through the static objects' sink")
 	}
-	fn release_surface(&mut self, surface: civ3_jgl::surface::EngineSurfaceId) -> u32 {
+	fn release_surface(&mut self, _surface: civ3_jgl::surface::EngineSurfaceId) -> u32 {
 		unreachable!("no graphics object releases a surface through the static objects' sink")
 	}
-	fn size(&mut self, width: u32, height: u32) -> u32 {
+	fn size(&mut self, _width: u32, _height: u32) -> u32 {
 		0
 	}
-	fn paint(&mut self, area: &mut civ3_jgl::rect::Rect) -> u32 {
+	fn paint(&mut self, _area: &mut civ3_jgl::rect::Rect) -> u32 {
 		0
 	}
-	fn hit_test(&mut self, x: i32, y: i32) -> u32 {
+	fn hit_test(&mut self, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn key(&mut self, key: u32, down: u32) -> u32 {
+	fn key(&mut self, _key: u32, _down: u32) -> u32 {
 		0
 	}
-	fn character(&mut self, character: u32) -> u32 {
+	fn character(&mut self, _character: u32) -> u32 {
 		0
 	}
-	fn mouse_move(&mut self, x: i32, y: i32) -> u32 {
+	fn mouse_move(&mut self, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn wheel(&mut self, delta: i32, x: i32, y: i32) -> u32 {
+	fn wheel(&mut self, _delta: i32, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn left_down(&mut self, twice: u32, x: i32, y: i32) -> u32 {
+	fn left_down(&mut self, _twice: u32, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn left_up(&mut self, x: i32, y: i32) -> u32 {
+	fn left_up(&mut self, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn right_down(&mut self, twice: u32, x: i32, y: i32) -> u32 {
+	fn right_down(&mut self, _twice: u32, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn right_up(&mut self, x: i32, y: i32) -> u32 {
+	fn right_up(&mut self, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn activate(&mut self, state: u32, minimized: u32) -> u32 {
+	fn activate(&mut self, _state: u32, _minimized: u32) -> u32 {
 		0
 	}
-	fn timer(&mut self, timer: usize) -> u32 {
+	fn timer(&mut self, _timer: usize) -> u32 {
 		0
 	}
 	fn network(&mut self) -> u32 {

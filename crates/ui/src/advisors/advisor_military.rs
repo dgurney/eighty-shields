@@ -153,7 +153,7 @@ impl MilitaryAdvisor {
 	}
 
 	/// `int32_t kind()`: the military advisor's, 2.
-	pub fn kind(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	pub fn kind() -> i32 {
 		2
 	}
 

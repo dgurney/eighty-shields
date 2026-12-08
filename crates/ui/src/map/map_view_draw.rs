@@ -356,7 +356,7 @@ impl MapView {
 		}
 		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 2);
 		let id = cx.ui.main_screen.id;
-		MainScreen::center_on(cx, id, tx, ty, 0, 0, 0);
+		MainScreen::center_on(cx, id, tx, ty, 0, 0);
 	}
 
 	/// (0x005780e0) Laid out at (width, height), or, where either is
@@ -487,7 +487,7 @@ impl MapView {
 		};
 		for surface in surfaces {
 			cx.with_surface(SurfaceAt::Engine(surface.0), |calls, s| {
-				s.init(calls, width as u32, height as u32, 0x10, 1, 0, 0);
+				s.init(calls, width as u32, height as u32, 0x10, 1, 0);
 			});
 		}
 		draw_surfaces(cx, view, false);

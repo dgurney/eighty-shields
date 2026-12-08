@@ -150,7 +150,7 @@ impl Player {
 
 	/// Neither the palace, a wonder, a small wonder, an improvement not built
 	/// nor a spaceship part. Its `this` is unread.
-	pub fn improvement_is_plain(gs: &GameState, player: i32, b: i32) -> bool {
+	pub fn improvement_is_plain(gs: &GameState, b: i32) -> bool {
 		let r = scenario::building(gs, b);
 		if r.flags & Building::CENTER_OF_EMPIRE != 0 {
 			return false;
@@ -198,9 +198,8 @@ impl Player {
 		cost.max(1)
 	}
 
-	/// Whether its civilization may build the type (0 or 1); the second
-	/// argument is unread.
-	pub fn may_build_unit_type(gs: &GameState, player: i32, r#type: i32, unread: i32) -> i32 {
+	/// Whether its civilization may build the type (0 or 1).
+	pub fn may_build_unit_type(gs: &GameState, player: i32, r#type: i32) -> i32 {
 		let race = gs.players[player as usize].race;
 		i32::from(bit(race) & scenario::unit_type(gs, r#type).available_to != 0)
 	}
@@ -329,14 +328,8 @@ impl Player {
 	/// `allow_kings`; its civilization's and tech; not the rules' unit of a
 	/// battle; an army within the cities per army; and for a unit that needs
 	/// a wonder of flag 0x100, that wonder built, or the small wonder in one
-	/// of its cities. The third argument is unread.
-	pub fn can_build_unit(
-		gs: &GameState,
-		player: i32,
-		r#type: i32,
-		unread: i32,
-		allow_kings: bool,
-	) -> bool {
+	/// of its cities.
+	pub fn can_build_unit(gs: &GameState, player: i32, r#type: i32, allow_kings: bool) -> bool {
 		let p = &gs.players[player as usize];
 		let t = scenario::unit_type(gs, r#type);
 		if gs.game.human_players & bit(p.id) != 0 && t.base_type != -1 {

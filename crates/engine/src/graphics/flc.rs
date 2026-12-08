@@ -303,7 +303,7 @@ impl Flc {
 	/// the decoder ignores. The linker folded it with other classes' methods
 	/// that return 0 and take three arguments, so it is in their vtables
 	/// too.
-	pub fn delta_fli(chunk: ByteAt, player: &mut FlcPlayer, target: Option<u32>) -> u32 {
+	pub fn delta_fli() -> u32 {
 		0
 	}
 
@@ -389,12 +389,7 @@ impl Flc {
 
 	/// The frame cleared: the sprite's width times height of pixels, which
 	/// asks for the height first.
-	pub fn black(
-		es: &mut EngineState,
-		chunk: ByteAt,
-		player: &mut FlcPlayer,
-		target: Option<u32>,
-	) -> u32 {
+	pub fn black(es: &mut EngineState, player: &mut FlcPlayer, target: Option<u32>) -> u32 {
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
@@ -490,7 +485,7 @@ impl Flc {
 		let file = es.mapped_files.insert(MappedFile::new());
 		es.flcs[flc].file = Some(file);
 		if es.mapped_files[file]
-			.open(&mut es.search_paths, source, MappedFile::SEQUENTIAL)
+			.open(&mut es.search_paths, source)
 			.is_none()
 		{
 			return fail(es, Flc::NOT_FOUND);
@@ -617,8 +612,8 @@ impl Flc {
 		match header.r#type {
 			FlcChunk::COLOR_256 | FlcChunk::COLOR_64 => return Flc::color(es, flc, chunk),
 			FlcChunk::DELTA_FLC => return Flc::delta_flc(es, flc, chunk, player, target),
-			FlcChunk::DELTA_FLI => return Flc::delta_fli(chunk, player, target),
-			FlcChunk::BLACK => return Flc::black(es, chunk, player, target),
+			FlcChunk::DELTA_FLI => return Flc::delta_fli(),
+			FlcChunk::BLACK => return Flc::black(es, player, target),
 			FlcChunk::BYTE_RUN => return Flc::byte_run(es, flc, chunk, player, target),
 			FlcChunk::FLI_COPY => return Flc::fli_copy(es, flc, chunk, player, target),
 			FlcChunk::FRAME => {}

@@ -461,7 +461,7 @@ pub fn map_music_poll(cx: &mut Cx<'_>) {
 	}
 }
 
-pub fn interface_sound_load(cx: &mut Cx<'_>, system: &mut u16) {
+pub fn interface_sound_load(cx: &mut Cx<'_>) {
 	for &sound in cx.gs.interface_sounds.iter() {
 		SoundDevice::mixer_remove(cx.es, WAVE, Some(sound));
 		SoundProxy::wave_unload(cx.es, sound);
@@ -505,8 +505,8 @@ pub fn play_city_sound(cx: &mut Cx<'_>, index: u32) {
 }
 
 /// The popups' sound hook: the choices' sounds, which it reads as audio
-/// events, and whether they are shown, which it ignores.
-pub fn unit_sound_event(cx: &mut Cx<'_>, sounds: &[AudioEvent], shown: u32) {
+/// events.
+pub fn unit_sound_event(cx: &mut Cx<'_>, sounds: &[AudioEvent]) {
 	let Some(item) = sounds.first() else {
 		return;
 	};

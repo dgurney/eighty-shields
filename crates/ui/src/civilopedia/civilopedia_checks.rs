@@ -98,7 +98,7 @@ fn diplomacy(cx: &mut UiCx<'_>) -> Vec<String> {
 	}
 	sprites.push(("advice".into(), d.advice_box.0));
 	let mut scratch = Surface::new(cx);
-	scratch.init(cx, 1024, 768, 16, 1, 0, 0);
+	scratch.init(cx, 1024, 768, 16, 1, 0);
 	for (what, sprite) in sprites {
 		scratch.clear(cx.es(), 0);
 		let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);

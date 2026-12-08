@@ -733,12 +733,11 @@ impl Espionage {
 		let city_owner = i32::from(cx.gs.cities[city].owner);
 		let cost = Espionage::mission_cost(cx.gs, player, slot, mission::PROPAGANDA, id);
 		let culture_total = |gs: &GameState, q: i32| gs.players[at(q)].culture.total;
-		let unused = cx.gs.unknown_00a2a7e8;
 		let (mine, theirs) = (
 			culture_total(cx.gs, owner),
 			culture_total(cx.gs, city_owner),
 		);
-		let level = opinion(cx.gs, unused, mine, theirs);
+		let level = opinion(cx.gs, mine, theirs);
 		let chance = scenario::record(&cx.gs.scenario.cultures, level).propaganda_chance;
 		go(cx, player, slot, chance, id, cost, mission::PROPAGANDA)
 	}
@@ -774,7 +773,7 @@ impl Espionage {
 			};
 		}
 		if !player_is_human(cx.gs, cx.gs.players[at(owner)].id) {
-			id = Player::ai_sabotage_target(cx.gs, owner, target);
+			id = Player::ai_sabotage_target(cx.gs, target);
 		} else if owner != cx.ui.screen_player() {
 			return false;
 		}

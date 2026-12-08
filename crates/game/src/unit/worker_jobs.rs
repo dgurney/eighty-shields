@@ -131,7 +131,7 @@ impl Unit {
 	/// The rate is a float of the frame's: the government's rate, half again
 	/// for a civilization of fast workers, stored as a float before the rest
 	/// of the arithmetic.
-	pub fn job_rate(gs: &mut GameState, unit: UnitRef, job: i32) -> i32 {
+	pub fn job_rate(gs: &mut GameState, unit: UnitRef) -> i32 {
 		let u = &gs.units[unit];
 		let owner = u.owner;
 		let p = player(gs, owner as u32);
@@ -167,7 +167,7 @@ impl Unit {
 			let used = gs.units[v].moves_used;
 			Unit::max_move_points(gs, v) - used > 0
 		};
-		let mut rates = Unit::job_rate(gs, unit, job);
+		let mut rates = Unit::job_rate(gs, unit);
 		if moves_left(gs, unit) {
 			left -= rates;
 		}
@@ -182,7 +182,7 @@ impl Unit {
 			if v == unit {
 				continue;
 			}
-			let rate = Unit::job_rate(gs, v, job);
+			let rate = Unit::job_rate(gs, v);
 			rates += rate;
 			if moves_left(gs, v) {
 				left -= rate;
@@ -235,7 +235,7 @@ impl Unit {
 		let cost = job_of(cx.gs, map_job(cx.gs, job).worker_job).turns * movement;
 		cx.gs.tiles[t].terrain_type();
 		let progress = cx.gs.units[unit].job_progress;
-		let rate = Unit::job_rate(cx.gs, unit, job);
+		let rate = Unit::job_rate(cx.gs, unit);
 		let max = Unit::max_move_points(cx.gs, unit);
 		let u = &mut cx.gs.units[unit];
 		u.job_progress = rate + progress;
@@ -352,7 +352,7 @@ impl Unit {
 				}
 				if let Some(near) = city_at(cx.gs, nx, ny)
 					&& i32::from(cx.gs.cities[near].owner) == owner
-					&& u8::from(City::can_take_outside_shields(cx.gs, near, 0)) != 0
+					&& u8::from(City::can_take_outside_shields(cx.gs, near)) != 0
 				{
 					city = Some(near);
 					break;

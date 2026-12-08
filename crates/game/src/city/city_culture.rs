@@ -221,7 +221,7 @@ impl Culture {
 /// The CULT record of one culture over another's (stdcall, its first
 /// argument not read): the record whose ratio_percent the ratio in a
 /// hundred reaches, the highest of them, else the lowest record.
-pub fn opinion(gs: &GameState, unused: u32, mine: i32, theirs: i32) -> i32 {
+pub fn opinion(gs: &GameState, mine: i32, theirs: i32) -> i32 {
 	let pct = f64::from(mine) * f64::from(FLOAT_100) / f64::from(theirs) + f64::from(FLOAT_HALF);
 	let ratio = ftol(pct);
 	let s = &gs.scenario;

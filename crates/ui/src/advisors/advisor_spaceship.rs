@@ -1096,7 +1096,7 @@ impl Spaceship {
 		ship_mut(cx, id).hover = -1;
 		cx.engine(|calls, ui| {
 			let ship = ui.windows.part_mut::<Spaceship>(id);
-			ship.hot_spots.init(calls, sw, sh, 8, 1, 0, 0);
+			ship.hot_spots.init(calls, sw, sh, 8, 1, 0);
 		});
 		fill_spots(cx, id, 0, 0, sw, sh, NO_SPOT as u32);
 		let font = font_get(cx, 0xe, 0);
@@ -1121,7 +1121,7 @@ impl Spaceship {
 				ship_mut(cx, id).building[part as usize] = b;
 			}
 		}
-		surface.init(cx, sw, sh, 0, 1, 0, 0);
+		surface.init(cx, sw, sh, 0, 1, 0);
 		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, path: &[u8]| {
 			let file = Scenario::resolve(&mut cx.rules(), path, true).to_vec();
 			surface.read_pcx(cx, &file, None, 0, 0x100, 1);
@@ -1379,7 +1379,7 @@ impl Spaceship {
 	/// a buzz).
 	pub fn button(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		match button {
-			INFO_SPOT => Spaceship::parts_popup(cx, id),
+			INFO_SPOT => Spaceship::parts_popup(cx),
 			CLOSE_SPOT => ship_mut(cx, id).closing = 1,
 			LAUNCH_SPOT => {
 				if ship(cx, id).built & ALL_PARTS == ALL_PARTS {
@@ -1398,7 +1398,7 @@ impl Spaceship {
 	/// The others' spaceships: for each other player in the game but the
 	/// barbarians, what it has of the parts where the screen's player has a
 	/// spy with it, else its name.
-	pub fn parts_popup(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn parts_popup(cx: &mut UiCx<'_>) {
 		let popup = get_popup_form(cx);
 		Popup::clear_choices(cx, popup, 0, 0);
 		let title = label_or_none(cx, 0x72c);

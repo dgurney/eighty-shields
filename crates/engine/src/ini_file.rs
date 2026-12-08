@@ -107,7 +107,7 @@ impl IniFile {
 	}
 
 	/// 0x004279e0 (the file's place is its owner's)
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self) {
 		self.destruct();
 	}
 
@@ -161,7 +161,6 @@ impl IniFile {
 		key: &[u8],
 		fallback: &[u8],
 		output: &mut [u8],
-		unused_size: u32,
 		path: &[u8],
 	) -> u32 {
 		let name = cstr::view(key);
@@ -341,7 +340,6 @@ fn read_value(
 		key,
 		source_literals::STR_CINI_ERROR,
 		buffer.data_mut(),
-		0x200,
 		path.view(),
 	) == 0
 	{
@@ -437,7 +435,6 @@ mod tests {
 			b"SPACED",
 			b"dflt",
 			&mut buffer,
-			0x200,
 			path.view(),
 		);
 		writeln!(

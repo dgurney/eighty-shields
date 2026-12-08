@@ -256,12 +256,12 @@ fn delete_sprite(cx: &mut UiCx<'_>, sprite: Option<SpriteRef>) {
 	if let Some(sprite) = sprite
 		&& let Some(mut s) = cx.es.sprites.remove(sprite)
 	{
-		s.vector_deleting_destructor(cx.es, 1);
+		s.vector_deleting_destructor(cx.es);
 	}
 }
 
 impl ForeignAdvisor {
-	pub fn knows_pair(cx: &mut UiCx<'_>, id: WindowId, a: i32, b: i32) -> bool {
+	pub fn knows_pair(cx: &mut UiCx<'_>, a: i32, b: i32) -> bool {
 		if debug_shows(cx) {
 			return true;
 		}
@@ -276,7 +276,7 @@ impl ForeignAdvisor {
 		mine.embassy_or_spy(a) || mine.embassy_or_spy(b)
 	}
 
-	pub fn knows_triple(cx: &mut UiCx<'_>, id: WindowId, a: i32, b: i32, d: i32) -> bool {
+	pub fn knows_triple(cx: &mut UiCx<'_>, a: i32, b: i32, d: i32) -> bool {
 		if debug_shows(cx) {
 			return true;
 		}
@@ -383,14 +383,14 @@ impl ForeignAdvisor {
 			let boxes = |cx: &UiCx<'_>, k: usize| screen(cx, id).record.mode_0_boxes[k] != 0;
 			let either = flag(cx, ia) || flag(cx, ib);
 			let war = player(cx, a).at_war[b as usize] != 0;
-			if war && either && boxes(cx, 0) && ForeignAdvisor::knows_pair(cx, id, a, b) {
+			if war && either && boxes(cx, 0) && ForeignAdvisor::knows_pair(cx, a, b) {
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x80007c00);
 			}
 			if !war
 				&& met(cx, a, b)
 				&& either
 				&& boxes(cx, 1)
-				&& ForeignAdvisor::knows_pair(cx, id, a, b)
+				&& ForeignAdvisor::knows_pair(cx, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x8000001f);
 			}
@@ -398,7 +398,7 @@ impl ForeignAdvisor {
 				&& met(cx, a, b)
 				&& either
 				&& boxes(cx, 2)
-				&& ForeignAdvisor::knows_pair(cx, id, a, b)
+				&& ForeignAdvisor::knows_pair(cx, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x80000210);
 			}
@@ -406,7 +406,7 @@ impl ForeignAdvisor {
 				&& met(cx, a, b)
 				&& either
 				&& boxes(cx, 3)
-				&& ForeignAdvisor::knows_pair(cx, id, a, b)
+				&& ForeignAdvisor::knows_pair(cx, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x80000200);
 			}
@@ -427,7 +427,7 @@ impl ForeignAdvisor {
 			if trades(cx)
 				&& (flag(cx, ia) || flag(cx, ib))
 				&& boxes(cx, 0)
-				&& ForeignAdvisor::knows_pair(cx, id, a, b)
+				&& ForeignAdvisor::knows_pair(cx, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x8000001f);
 			}
@@ -436,7 +436,7 @@ impl ForeignAdvisor {
 				&& !trades(cx)
 				&& (flag(cx, ia) || flag(cx, ib))
 				&& boxes(cx, 1)
-				&& ForeignAdvisor::knows_pair(cx, id, a, b)
+				&& ForeignAdvisor::knows_pair(cx, a, b)
 			{
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x80004200);
 			}
@@ -580,7 +580,7 @@ impl ForeignAdvisor {
 				if a == b || !in_game(cx, b) {
 					continue;
 				}
-				if Player::can_sign_passage(cx.gs, a, b, 0) || treaties(cx, a, b) & 2 != 0 {
+				if Player::can_sign_passage(cx.gs, a, b) || treaties(cx, a, b) & 2 != 0 {
 					any = true;
 				}
 			}
@@ -844,7 +844,7 @@ impl ForeignAdvisor {
 			right: 0x309,
 			bottom: 0x2f,
 		};
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let back = SurfaceAt::Form(advisors(cx));
 		let width = surface_width(cx, back);
 		cx.with_surfaces(back, surface, |calls, back, s| {
@@ -1058,7 +1058,7 @@ impl ForeignAdvisor {
 	}
 
 	/// The deals' scroll bar moved: the deals drawn from its place.
-	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, unused: i32, position: i32) {
+	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, position: i32) {
 		screen_mut(cx, id).deals_scroll = position;
 		ForeignAdvisor::draw_deals_panel(cx, id);
 	}
@@ -1967,7 +1967,7 @@ fn draw_triples(cx: &mut UiCx<'_>, id: WindowId, embargo: bool) {
 				if shown(cx) == 0 {
 					continue;
 				}
-				if !ForeignAdvisor::knows_triple(cx, id, a, b, d) {
+				if !ForeignAdvisor::knows_triple(cx, a, b, d) {
 					continue;
 				}
 				let color = 0x80007984;
@@ -2274,7 +2274,7 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 }
 
 /// The foreign advisor's index among the advisors: 3.
-pub fn foreign_advisor_kind(cx: &mut UiCx<'_>, window: WindowId) -> i32 {
+pub fn foreign_advisor_kind() -> i32 {
 	3
 }
 

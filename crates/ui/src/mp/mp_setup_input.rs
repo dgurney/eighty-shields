@@ -287,7 +287,7 @@ impl MpSession {
 
 	/// The mouse's leave (0x0048f210): every hover cleared, the screen to be
 	/// drawn again; it leaves 0xffffff00 in eax.
-	pub fn mouse_leave(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+	pub fn mouse_leave(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let s = session(cx, id);
 		s.redraw = 1;
 		s.unknown_73f44 = -1;
@@ -357,7 +357,7 @@ impl MpSession {
 
 	/// A key (0x0048b690): Return sends the chat's line, Escape drops this
 	/// machine's player and leaves. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> u32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == 0xd {
 			MpSession::send_chat(cx, id);
 		} else if key == 0x1b && {
@@ -367,7 +367,7 @@ impl MpSession {
 			// Escape: this machine's player dropped from the session, and
 			// the screen left.
 			let own = cx.ui.net.record(own_record(cx)).clone();
-			MpSession::player_left(cx, id, own.name.view(), own.id);
+			MpSession::player_left(cx, id, own.id);
 			session(cx, id).result = 0;
 			dispatch::end_modal(cx, id);
 		}
@@ -422,7 +422,7 @@ impl MpSession {
 			cx.ui.net.record_mut(own).ready = u8::from(ready == 0);
 			play_sound_effect(&mut cx.rules(), 0xd);
 			let local = local_slot(cx);
-			MpSession::send_player(cx, id, local, 1);
+			MpSession::send_player(cx, local);
 		}
 		// The local player's number: the next of a loaded game's players, or
 		// of a scenario's leaders with its civilization.
@@ -513,12 +513,12 @@ impl MpSession {
 		};
 		if inside(&launch, x, y) && counting == 0 {
 			if MpSession::check_exit(cx, id, 0) == 0
-				|| MpSession::check_ready(cx, id, 1) == 0
-				|| MpSession::check_turnless_ai(cx, id) == 0
+				|| MpSession::check_ready(cx, 1) == 0
+				|| MpSession::check_turnless_ai(cx) == 0
 				|| MpSession::check_numbers(cx, id) == 0
 				|| MpSession::check_races(cx, id) == 0
-				|| MpSession::check_people(cx, id) == 0
-				|| MpSession::check_player_count(cx, id) == 0
+				|| MpSession::check_people(cx) == 0
+				|| MpSession::check_player_count(cx) == 0
 				|| MpSession::check_all_received(cx, id) == 0
 			{
 				return;
@@ -643,7 +643,7 @@ impl MpSession {
 			.count() as i32;
 		cx.ui.net.mp_setup.machine_count = hosts;
 		MpSession::fit_world_size(cx, id);
-		MpSession::send_game_setup(cx, id, 0);
+		MpSession::send_game_setup(cx);
 		if session(cx, id).sends_scenario != 0 && human_leader(cx) {
 			// The leaders' civilizations, the original's taking the leader
 			// before the one it tests (kept); a leader past the scenario's
@@ -804,7 +804,7 @@ impl MpSession {
 				return;
 			}
 			let own = cx.ui.net.record(own_record(cx)).clone();
-			MpSession::player_left(cx, id, own.name.view(), own.id);
+			MpSession::player_left(cx, id, own.id);
 			session(cx, id).result = 0;
 			play_sound_effect(&mut cx.rules(), 1);
 			dispatch::end_modal(cx, id);
@@ -837,7 +837,7 @@ impl MpSession {
 				|| (joined_at > 0 && now().wrapping_sub(joined_at as u32) > 10000);
 			if kicks {
 				let record = cx.ui.net.record(k as u32).clone();
-				MpSession::player_left(cx, id, record.name.view(), record.id);
+				MpSession::player_left(cx, id, record.id);
 				play_sound_effect(&mut cx.rules(), 0x25);
 				return;
 			}

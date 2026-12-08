@@ -354,7 +354,7 @@ impl RankView {
 	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Surface::new(cx);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		surface.init(cx, sw as u32, sh as u32, 0, 1, 0, 0);
+		surface.init(cx, sw as u32, sh as u32, 0, 1, 0);
 		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
 			let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
 			surface.read_pcx(cx, &path, None, 0, 0x100, 1);

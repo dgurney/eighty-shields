@@ -334,9 +334,7 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 		return false;
 	}
 	let order = cx.gs.cities[city].order;
-	if order.r#type == City::IMPROVEMENT
-		&& !Player::improvement_is_plain(cx.gs, owner_of(cx.gs, city), order.id)
-	{
+	if order.r#type == City::IMPROVEMENT && !Player::improvement_is_plain(cx.gs, order.id) {
 		if !on_screen(cx, city) {
 			return false;
 		}

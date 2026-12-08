@@ -151,7 +151,7 @@ impl Entry {
 		// original's frame has them.
 		let mut picture = Surface::new(cx);
 		let mut cut = Sprite::new();
-		picture.init(cx, 0x80, 0x80, 0, 1, 0, 0);
+		picture.init(cx, 0x80, 0x80, 0, 1, 0);
 		let e = entry(cx, place);
 		let path = if e.large_picture.is_empty() {
 			STR_CONCEPTS_LARGE.get().to_vec()
@@ -170,7 +170,7 @@ impl Entry {
 	pub fn worker_job_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
 		let mut picture = Surface::new(cx);
 		let mut cut = Sprite::new();
-		picture.init(cx, 0x80, 0x80, 0, 1, 0, 0);
+		picture.init(cx, 0x80, 0x80, 0, 1, 0);
 		// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4),
 		// which answers 0 (SurfaceFormat in jgl's surface).
 		Form::fill_rect(cx, form, x as u32, y as u32, 0x24, 0x24, 0x800003e0);

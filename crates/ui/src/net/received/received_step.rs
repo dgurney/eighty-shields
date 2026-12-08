@@ -177,8 +177,7 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 			let Some(u) = find_unit(cx.gs, at) else {
 				continue;
 			};
-			let id = cx.gs.units[u].id;
-			if cx.gs.mp_object.moves_held(id) {
+			if cx.gs.mp_object.moves_held() {
 				continue;
 			}
 			let used = cx.gs.units[u].moves_used;

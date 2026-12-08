@@ -351,7 +351,7 @@ impl Form {
 		}
 		let error = cx.engine(|calls, ui| {
 			let surface = &mut ui.windows.part_mut::<Form>(id).surface;
-			surface.init(calls, ws as u32, hs as u32, flags >> 28 & 8, 1, 0, 0)
+			surface.init(calls, ws as u32, hs as u32, flags >> 28 & 8, 1, 0)
 		});
 		if error != 0 {
 			return error;

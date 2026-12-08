@@ -246,7 +246,7 @@ fn go_to(cx: &mut UiCx<'_>, id: WindowId, other: CityRef, rows_first: bool) {
 		(i32::from(c.x), i32::from(c.y))
 	};
 	let main = cx.ui.main_screen.id;
-	MainScreen::center_on(cx, main, x, y + 2, 0, 1, 1);
+	MainScreen::center_on(cx, main, x, y + 2, 1, 1);
 	if !rows_first {
 		form_mut(cx, id).first_unit_row = 0;
 	}
@@ -358,7 +358,7 @@ impl CityForm {
 				let c = &cx.gs.cities[city];
 				(i32::from(c.x), i32::from(c.y))
 			};
-			MainScreen::center_on(cx, main, x, y, 0, 1, 0);
+			MainScreen::center_on(cx, main, x, y, 1, 0);
 		}
 		crate::animator_state::Animator::run(cx);
 		let queue_window = form(cx, id).queue_window.id;
@@ -386,11 +386,11 @@ impl CityForm {
 			let s = cx.ui.windows.part::<MainScreen>(main);
 			(s.scroll_x, s.scroll_y)
 		};
-		MainScreen::scroll_to(cx, main, scroll_x, scroll_y, 0, 1);
+		MainScreen::scroll_to(cx, main, scroll_x, scroll_y, 1);
 		window_refresh(cx, main);
 		let gui = cx.ui.windows.part::<MainScreen>(main).main_gui.id;
 		window_refresh(cx, gui);
-		Form::present_window(cx, main, 0);
+		Form::present_window(cx, main);
 		if cx.ui.city_form_kept_log != 0 {
 			let panels = {
 				let g = cx.ui.windows.part::<MainGui>(gui);
@@ -1207,7 +1207,6 @@ pub fn city_form_draw_improvement_text(
 	cx: &mut UiCx<'_>,
 	form_id: WindowId,
 	id: i32,
-	row: i32,
 	rect: &mut UiRect,
 	text: Option<&[u8]>,
 ) -> u32 {

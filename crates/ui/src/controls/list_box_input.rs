@@ -228,7 +228,7 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
 	reset_clip(cx, SurfaceAt::Form(form));
 	let hook = cx.ui.windows.part::<ListBox>(form).draw_row_background;
 	let hooked = hook.is_some_and(|hook| hook.call(cx, form, 0, 0, None) != 0);
-	if !hooked && dispatch::draw_control_background(cx, parent, Some(form)) == 0 {
+	if !hooked && dispatch::draw_control_background(cx, parent) == 0 {
 		draw_background(cx, form);
 	}
 	let mut rect: UiRect = surface_bounds(cx, SurfaceAt::Form(form)).unwrap_or_default();

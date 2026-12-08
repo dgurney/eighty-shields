@@ -47,7 +47,7 @@ impl Run<'_> {
 	fn clear(&mut self) {
 		let (fonts, markup) = (self.fonts, self.markup);
 		self.cx.with_surface(self.at, |calls, s| {
-			assert_eq!(s.init(calls, WIDTH, HEIGHT, 16, 0, 0, 0), 0);
+			assert_eq!(s.init(calls, WIDTH, HEIGHT, 16, 0, 0), 0);
 			for k in 0..4 {
 				s.fonts[k] = Some(fonts[k]);
 				// RGB colours (the sign bit set), as a 16-bit surface draws them.

@@ -135,8 +135,7 @@ impl Tile {
 
 	/// Its animated effect of `kind`: the old one removed, a new one made at
 	/// (x, y), its art loaded and placed, from a random frame of its kind 3
-	/// with `random_start`, and linked at the end of the effects' list. The
-	/// last argument is unread.
+	/// with `random_start`, and linked at the end of the effects' list.
 	pub fn start_effect(
 		cx: &mut Cx<'_>,
 		tile: TileRef,
@@ -144,7 +143,6 @@ impl Tile {
 		x: i32,
 		y: i32,
 		random_start: u8,
-		unread: i32,
 	) {
 		remove_effect(cx, tile);
 		let made = TileEffect {
@@ -212,7 +210,7 @@ impl Tile {
 	/// A volcano's erupting effect (its smoke's or lava's art, 9 or 10) shaking
 	/// `x` sideways by the shake's offset by the tile's shake (0x005da590). The
 	/// animator draws what is on the tile there.
-	pub fn volcano_offset(&self, gs: &GameState, x: &mut i32, y: &mut i32) {
+	pub fn volcano_offset(&self, gs: &GameState, x: &mut i32) {
 		const SMOKE: i32 = 9;
 		const LAVA: i32 = 10;
 		let Some(effect) = self.effect else {

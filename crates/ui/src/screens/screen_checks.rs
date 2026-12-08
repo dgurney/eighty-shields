@@ -204,7 +204,7 @@ fn front(out: &mut String) {
 	let main = cx.ui.main_screen.id;
 	cx.with_surface(SurfaceAt::Form(main), |calls, s| {
 		*s = Surface::new(calls);
-		assert_eq!(s.init(calls, 1024, 768, 16, 1, 0, 0), 0);
+		assert_eq!(s.init(calls, 1024, 768, 16, 1, 0), 0);
 	});
 	crate::screens::main_menu::main_menu_style(cx);
 	for (seed, line, mouse) in [
@@ -448,7 +448,7 @@ fn saves(out: &mut String) {
 		let surface = cx.es.surfaces.insert(Surface::default());
 		cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {
 			*s = Surface::new(calls);
-			assert_eq!(s.init(calls, 0x100, 0x40, 16, 1, 0, 0), 0);
+			assert_eq!(s.init(calls, 0x100, 0x40, 16, 1, 0), 0);
 		});
 		// The victory points' page only in a game of them, whose turns
 		// alone have their points.

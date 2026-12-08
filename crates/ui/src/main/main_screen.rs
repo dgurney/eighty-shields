@@ -428,7 +428,7 @@ impl MainScreen {
 		let (x, y) = (cx.gs.units[cur].x, cx.gs.units[cur].y);
 		if screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6) == 0 {
 			screen_mut(cx, id).blink = 0;
-			MainScreen::center_on(cx, id, x, y, 0, 0, 0);
+			MainScreen::center_on(cx, id, x, y, 0, 0);
 			crate::engine::window::message_pump::game_prepare_screens(cx);
 		}
 		let cur_id = cx.gs.units[cur].id;
@@ -527,8 +527,8 @@ impl MainScreen {
 		}
 		let screen_player = screen(cx, id).screen_player;
 		screen_mut(cx, id).turn_waiting = 1;
-		if MainScreen::player_sits_out(cx, id, screen_player) != 0 {
-			MainScreen::skip_units(cx, id, screen_player);
+		if MainScreen::player_sits_out(cx, screen_player) != 0 {
+			MainScreen::skip_units(cx, screen_player);
 		}
 		MainScreen::assemble_units(cx, id);
 		let mut moved = false;
@@ -599,12 +599,7 @@ impl MainScreen {
 	/// takes its last citizen (0x004da120): the script's ABANDONBASE popup
 	/// with the city's and the type's names, shown on the stack; its
 	/// choice.
-	pub fn confirm_population_unit(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		r#type: i32,
-		city: CityRef,
-	) -> i32 {
+	pub fn confirm_population_unit(cx: &mut UiCx<'_>, r#type: i32, city: CityRef) -> i32 {
 		frame_popup(cx, |cx, popup| {
 			let name = cx.gs.cities[city].name.view().to_vec();
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
@@ -852,7 +847,7 @@ impl MainScreen {
 				_ => false,
 			};
 			if arrow {
-				MainScreen::scroll_to(cx, id, to_x, to_y, 1, 0);
+				MainScreen::scroll_to(cx, id, to_x, to_y, 0);
 				return 1;
 			}
 		}
@@ -1149,7 +1144,7 @@ impl MainScreen {
 					i32::from(cx.gs.cities[city].x),
 					i32::from(cx.gs.cities[city].y),
 				);
-				MainScreen::center_on(cx, id, x, y, 0, 0, 0);
+				MainScreen::center_on(cx, id, x, y, 0, 0);
 			}
 		});
 		list.destruct(cx.es);
@@ -1401,8 +1396,8 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 	let can = |cx: &mut UiCx<'_>, unit: UnitRef, command: u32| {
 		Unit::can_perform_command(&mut cx.rules(), unit, command)
 	};
-	let centre = |cx: &mut UiCx<'_>, x: i32, y: i32, a: u32, b: u32, c: u32| {
-		MainScreen::center_on(cx, id, x, y, a as i32, b as i32, c as u8);
+	let centre = |cx: &mut UiCx<'_>, x: i32, y: i32, b: u32, c: u32| {
+		MainScreen::center_on(cx, id, x, y, b as i32, c as u8);
 	};
 	let civilopedia = |cx: &mut UiCx<'_>| {
 		let civilopedia = cx.ui.civilopedia.id;
@@ -1475,7 +1470,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			}
 			if let Some(cur) = cur {
 				let (x, y) = (cx.gs.units[cur].x, cx.gs.units[cur].y);
-				centre(cx, x, y, 0, 0, 0);
+				centre(cx, x, y, 0, 0);
 			}
 		}
 		b'C' => {
@@ -1563,7 +1558,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 					i32::from(cx.gs.cities[city].x),
 					i32::from(cx.gs.cities[city].y),
 				);
-				centre(cx, x, y, 0, 0, 0);
+				centre(cx, x, y, 0, 0);
 			}
 		}
 		b'i' => {
@@ -1700,7 +1695,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'q' => {
 			if ctrl {
-				MainScreen::retire(cx, id);
+				MainScreen::retire(cx);
 			}
 		}
 		b'Q' => {
@@ -1818,7 +1813,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				u32::from(zoomed != 0),
 				0,
 			);
-			centre(cx, x - 1, y - 1, 0, 1, 0);
+			centre(cx, x - 1, y - 1, 1, 0);
 		}
 		b'$' => {
 			if is_multiplayer(cx.gs) || !debug(cx, 4) || is_multiplayer(cx.gs) {

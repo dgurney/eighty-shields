@@ -561,7 +561,7 @@ impl RemasterSettingsDialog {
 	}
 
 	/// `uint32_t is_running_modal()`, slot 0x118: the network polled. 1.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		crate::net::poll::poll(cx);
 		1
 	}
@@ -677,7 +677,7 @@ impl RemasterSettingsDialog {
 	}
 
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70: no box lit.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
+	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId) {
 		if dialog(cx, id).hovered_box != -1 {
 			dialog_mut(cx, id).hovered_box = -1;
 			dispatch::refresh(cx, id);
@@ -722,7 +722,7 @@ impl RemasterSettingsDialog {
 
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: Escape closes
 	/// a picker's open list, else cancels; Return accepts. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key as u32 == KEY_ESCAPE {
 			if picker_open(cx, id) {
 				close_picker(cx, id);

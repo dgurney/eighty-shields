@@ -116,7 +116,7 @@ impl Fighter {
 			if cx.ui.watches(cx.gs, x, y, bomber) {
 				Unit::animate_air_combat(cx, bomber, x, y, interceptor, won);
 			}
-			Fighter::finish_air_combat(cx, interceptor, bomber, x, y, won);
+			Fighter::finish_air_combat(cx, interceptor, bomber, won);
 			return;
 		}
 		let owner = cx.gs.units[interceptor].owner;
@@ -150,8 +150,6 @@ impl Fighter {
 		cx: &mut Cx<'_>,
 		interceptor: UnitRef,
 		bomber: UnitRef,
-		x: i32,
-		y: i32,
 		interceptor_won: bool,
 	) {
 		let won = interceptor_won;

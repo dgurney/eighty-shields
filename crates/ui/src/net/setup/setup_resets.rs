@@ -4,7 +4,6 @@
 use civ3_base::literals::source::{
 	STR_CONQUESTS_BIQ, VERSION_LETTER, VERSION_MAJOR, VERSION_MINOR,
 };
-use civ3_engine::regions::WindowId;
 use civ3_game::net::mp_player;
 
 use crate::mp_setup_screen::MpSession;
@@ -32,7 +31,7 @@ impl MpSession {
 	/// (0x00485870, mp_player_records_clear) Every one of the 32 players'
 	/// records as its constructor leaves it. A method of the staging screen
 	/// that reads nothing of it.
-	pub fn clear_player_records(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn clear_player_records(cx: &mut UiCx<'_>) {
 		for k in 0..mp_player::ALL {
 			cx.ui.net.record_mut(k).reset();
 		}

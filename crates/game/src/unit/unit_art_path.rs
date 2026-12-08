@@ -109,17 +109,11 @@ fn race_of(cx: &Cx<'_>, player: i32) -> i32 {
 }
 
 impl Scenario {
-	/// (type, era, out, player): the path into `out`; whether the entry of the
+	/// (type, era, out): the path into `out`; whether the entry of the
 	/// era was found. Where neither entry is, an error says so and `out` keeps
 	/// the second key. The text file is closed only where its line was read,
 	/// and after a holiday's folder too.
-	pub fn type_art_path(
-		cx: &mut Cx<'_>,
-		r#type: i32,
-		era: i32,
-		output: &mut [u8],
-		player: i32,
-	) -> bool {
+	pub fn type_art_path(cx: &mut Cx<'_>, r#type: i32, era: i32, output: &mut [u8]) -> bool {
 		let mut folder: Option<Vec<u8>> = holiday_for(cx, r#type, output).map(<[u8]>::to_vec);
 		let mut found = false;
 		if folder.is_none() {
@@ -154,19 +148,13 @@ impl Scenario {
 		found
 	}
 
-	/// (unit, era, out, player): the path of the unit's animation's INI into
+	/// (unit, era, out): the path of the unit's animation's INI into
 	/// `out`, as scenario_unit_art_path's of its type, but before its type's
 	/// entries a scientific leader's (_SCI_<era>, else _SCI) and, for a unit
 	/// whose people is not its owner's, a slave's (_SLAVE_<era>, else _SLAVE),
 	/// where their line is there. Whether an entry of the era was found: only
 	/// those of the era say so. The icons' file is resolved again for each.
-	pub fn animation_path(
-		cx: &mut Cx<'_>,
-		unit: UnitRef,
-		era: i32,
-		output: &mut [u8],
-		player: i32,
-	) -> bool {
+	pub fn animation_path(cx: &mut Cx<'_>, unit: UnitRef, era: i32, output: &mut [u8]) -> bool {
 		let r#type = cx.gs.units[unit].r#type;
 		let mut folder: Option<Vec<u8>> = holiday_for(cx, r#type, output).map(<[u8]>::to_vec);
 		let mut found = false;
@@ -347,7 +335,7 @@ mod tests {
 		for t in 0..entries.len() as i32 {
 			for era in 0..4 {
 				let mut path = [0u8; 0x1000];
-				let found = Scenario::type_art_path(&mut cx, t, era, &mut path, 0);
+				let found = Scenario::type_art_path(&mut cx, t, era, &mut path);
 				out.extend_from_slice(format!("{t} {era} {} ", u8::from(found)).as_bytes());
 				out.extend_from_slice(cstr::view(&path));
 				out.push(b'\n');

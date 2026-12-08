@@ -205,7 +205,7 @@ impl WonderSplash {
 			let c = &cx.gs.cities[city];
 			(i32::from(c.x), i32::from(c.y))
 		};
-		crate::main_screen::MainScreen::center_on(cx, main, x, y, 0, 0, 0);
+		crate::main_screen::MainScreen::center_on(cx, main, x, y, 0, 0);
 		// Each button made the size of a sprite, its three pictures from
 		// `images`, hidden until the window is open.
 		let make_button = |cx: &mut UiCx<'_>,
@@ -299,7 +299,7 @@ impl WonderSplash {
 	/// Its key (slot 0x8c): Escape closes it with sound 1, and Enter with
 	/// sound 0; where the start-up's byte 0x1a72 is set Enter closes it
 	/// with both, the second finding nothing left to delete.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, modifiers: u32, key: i32) -> i32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> i32 {
 		if key == 0x1b || (key == 0xd && cx.gs.scenario.game_setup.unknown_1a72 != 0) {
 			play_sound_effect(&mut cx.rules(), 1);
 			close_splash(cx, id);

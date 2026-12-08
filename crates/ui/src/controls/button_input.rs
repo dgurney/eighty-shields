@@ -91,9 +91,8 @@ fn leave(cx: &mut UiCx<'_>, id: WindowId) {
 	}
 	let control = cx.ui.windows.part_mut::<Control>(id);
 	control.hovered = 0;
-	let number = control.id;
 	if let Some(parent) = parent_of(cx, id) {
-		dispatch::button_hovered(cx, parent, number, 0);
+		dispatch::button_hovered(cx, parent);
 	}
 	refresh(cx, id);
 }
@@ -344,8 +343,7 @@ impl Control {
 			cx.ui.windows.part_mut::<Control>(id).pressed = 1;
 			tell_hook(cx, id, HOOK_PRESS);
 			let parent = input_parent(cx, id);
-			let number = cx.ui.windows.part::<Control>(id).id;
-			dispatch::button_pressed(cx, parent, number);
+			dispatch::button_pressed(cx, parent);
 			refresh(cx, id);
 			let delay = cx.ui.windows.part::<Control>(id).repeat_delay;
 			if delay == -1 {
@@ -389,8 +387,7 @@ impl Control {
 		cx.ui.windows.part_mut::<Control>(id).pressed = 0;
 		tell_hook(cx, id, HOOK_RELEASE);
 		let parent = input_parent(cx, id);
-		let number = cx.ui.windows.part::<Control>(id).id;
-		dispatch::button_released(cx, parent, number);
+		dispatch::button_released(cx, parent);
 		refresh(cx, id);
 	}
 
@@ -418,8 +415,7 @@ impl Control {
 			cx.ui.windows.part_mut::<Control>(id).pressed = 0;
 			tell_hook(cx, id, HOOK_RELEASE);
 			let parent = input_parent(cx, id);
-			let number = cx.ui.windows.part::<Control>(id).id;
-			dispatch::button_released(cx, parent, number);
+			dispatch::button_released(cx, parent);
 			refresh(cx, id);
 			return;
 		}
@@ -439,8 +435,7 @@ impl Control {
 		cx.ui.windows.part_mut::<Control>(id).pressed = 1;
 		tell_hook(cx, id, HOOK_PRESS);
 		let parent = input_parent(cx, id);
-		let number = cx.ui.windows.part::<Control>(id).id;
-		dispatch::button_pressed(cx, parent, number);
+		dispatch::button_pressed(cx, parent);
 		refresh(cx, id);
 	}
 
@@ -495,8 +490,7 @@ impl Control {
 		cx.ui.windows.part_mut::<Control>(id).unknown_578 = value;
 		refresh(cx, id);
 		if let Some(parent) = parent_of(cx, id) {
-			let number = cx.ui.windows.part::<Control>(id).id;
-			dispatch::button_state(cx, parent, number, value);
+			dispatch::button_state(cx, parent);
 		}
 	}
 
@@ -600,8 +594,7 @@ impl Button {
 			feedback_play(sound.map_or(&[][..], |sound| sound.get()));
 		}
 		if let Some(parent) = parent_of(cx, id) {
-			let number = cx.ui.windows.part::<Control>(id).id;
-			dispatch::button_hovered(cx, parent, number, 1);
+			dispatch::button_hovered(cx, parent);
 		}
 		if cx.ui.windows.part::<Control>(id).tooltip.is_some() {
 			let delay = cx.ui.windows.part::<Button>(id).unknown_630;
@@ -914,7 +907,7 @@ impl Button {
 				let h0 = d.height(cx);
 				let w0 = d.width(cx);
 				let mut local = Surface::new(cx);
-				local.init(cx, w0 as u32, h0 as u32, 0x10, 1, 0, 0);
+				local.init(cx, w0 as u32, h0 as u32, 0x10, 1, 0);
 				let (h1, w1, h2, w2) = (d.height(cx), d.width(cx), d.height(cx), d.width(cx));
 				let window = cx.ui.windows.window(id);
 				let (area_left, area_top) = (window.area_left, window.area_top);
@@ -1020,8 +1013,7 @@ impl Button {
 		let Some(text_parent) = parent_of(cx, id) else {
 			return;
 		};
-		let number = cx.ui.windows.part::<Control>(id).id;
-		if dispatch::draw_button_text(cx, text_parent, Some(id), &text, number) != 0 {
+		if dispatch::draw_button_text(cx, text_parent) != 0 {
 			return;
 		}
 		if s == 2 {

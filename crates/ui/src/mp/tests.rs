@@ -192,7 +192,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	];
 	for id in ids {
 		cx.with_surface(SurfaceAt::Form(id), |calls, s| {
-			s.init(calls, 1024, 768, 0x10, 1, 0, 0)
+			s.init(calls, 1024, 768, 0x10, 1, 0)
 		});
 	}
 	// The fonts: Ahem of 14 points in every style, in a table of their own
@@ -583,7 +583,7 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		}
 		y += 0x17;
 	}
-	let left = MpSession::mouse_leave(cx, s, 0, 0);
+	let left = MpSession::mouse_leave(cx, s);
 	let hover = screen(cx, s).unknown_62100;
 	line(out, format!("ml {left} {hover}"));
 	for delta in [-1, 1, -1, -1, -1, -1, 1] {
@@ -625,8 +625,8 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 	let checks = [
 		MpSession::check_numbers(cx, s),
 		MpSession::check_races(cx, s),
-		MpSession::check_player_count(cx, s),
-		MpSession::check_turnless_ai(cx, s),
+		MpSession::check_player_count(cx),
+		MpSession::check_turnless_ai(cx),
 	];
 	line(
 		out,

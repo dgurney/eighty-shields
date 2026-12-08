@@ -148,7 +148,7 @@ pub fn save_file_dialog(cx: &mut UiCx<'_>, out: &mut [u8], unread: u32) -> i32 {
 	let chosen = if window_can_show(cx) && !windows {
 		cx.ui.file_window_choose(cx.gs, cx.es, true)
 	} else {
-		dialog.save(false, 1)
+		dialog.save(false)
 	};
 	flush_paint_messages(cx);
 	if let Some(chosen) = &chosen {
@@ -245,7 +245,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 		cx.ui.file_window_set_file(cx.gs, cx.es, &title);
 		cx.ui.file_window_add_extension(cx.gs, cx.es, &dot);
 		let file = if windows_file_box(cx) {
-			dialog.open(false, 1)
+			dialog.open(false)
 		} else {
 			let file = cx.ui.file_window_choose(cx.gs, cx.es, false);
 			cx.ui.file_window_reset(cx.gs, cx.es);

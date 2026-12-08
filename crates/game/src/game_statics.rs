@@ -130,7 +130,7 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 		Destroyer::LavaDestroy => {
 			lava_destroy(cx.gs);
 		}
-		Destroyer::PathFinderDestroy => path_finder_destroy(cx.gs),
+		Destroyer::PathFinderDestroy => path_finder_destroy(),
 		Destroyer::CityListDestroy => object_lifetimes::city_list_destroy(cx),
 		Destroyer::ColonyListDestroy => object_lifetimes::colony_list_destroy(cx),
 		Destroyer::AirbaseListDestroy => object_lifetimes::airbase_list_destroy(cx),
@@ -183,9 +183,9 @@ pub enum RemarkOutput {
 }
 
 impl RemarkOutput {
-	pub fn call(self, text: &[u8], arg: i32) -> u32 {
+	pub fn call(self, text: &[u8]) -> u32 {
 		match self {
-			RemarkOutput::RemarkOutputDebugString => remark_output_debug_string(text, arg),
+			RemarkOutput::RemarkOutputDebugString => remark_output_debug_string(text),
 		}
 	}
 }
@@ -203,7 +203,7 @@ impl DeferredDeletions {
 
 	/// Its scalar deleting destructor, slot 0 of its vtable; the list is a
 	/// global, freed with the game.
-	pub fn delete_with(&mut self, flags: u32) {
+	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
 }
@@ -397,7 +397,7 @@ impl History {
 
 	/// Its scalar deleting destructor (slot 0); the history is a global,
 	/// freed with the game.
-	pub fn delete_this(&mut self, flags: u32) {
+	pub fn delete_this(&mut self) {
 		self.destruct();
 	}
 
@@ -431,7 +431,7 @@ pub fn command_line() -> Vec<u8> {
 }
 
 /// The remarks' output (0x0072d6b8's function): the text to the debugger.
-pub fn remark_output_debug_string(text: &[u8], arg: i32) -> u32 {
+pub fn remark_output_debug_string(text: &[u8]) -> u32 {
 	civ3_core::process::debug_output(text);
 	0
 }
@@ -441,7 +441,7 @@ pub fn remark_output_debug_string(text: &[u8], arg: i32) -> u32 {
 fn output_remark(gs: &GameState, format: &[u8], args: &[Arg<'_>]) -> u32 {
 	let mut buffer = [0u8; 0x400];
 	vsnprintf(&mut buffer, 0x3fc, format, &mut Arguments::new(args));
-	gs.remark_output.call(until_nul(&buffer), 0)
+	gs.remark_output.call(until_nul(&buffer))
 }
 
 /// /R<0-3> changes all groups, /R<0-3>:<group> changes the matching groups
@@ -558,7 +558,7 @@ pub fn print_group(
 	let newline = end.wrapping_add(2).wrapping_add(written) as usize;
 	cstr::copy(&mut line[newline..], crate::source_literals::STR_NEWLINE);
 	let output = gs.remark_output;
-	output.call(until_nul(&line), level);
+	output.call(until_nul(&line));
 	1
 }
 
@@ -661,7 +661,7 @@ pub fn path_finder_initialize(gs: &mut GameState) -> u32 {
 }
 
 /// The path finder's destructor, which holds nothing to release.
-pub fn path_finder_destroy(gs: &mut GameState) {}
+pub fn path_finder_destroy() {}
 
 pub fn trade_net_initialize(gs: &mut GameState) -> u32 {
 	gs.trade_net = TradeNet::new();

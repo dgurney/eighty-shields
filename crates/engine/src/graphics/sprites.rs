@@ -147,7 +147,7 @@ impl Sprite {
 	/// bit 1 an array of sprites, each destroyed from the last, which is the
 	/// array's holder's to do (`FlcPlayer::release` its cache's), else the
 	/// one sprite; the block freed for bit 0 is its holder's place.
-	pub fn vector_deleting_destructor(&mut self, es: &mut EngineState, flags: u32) {
+	pub fn vector_deleting_destructor(&mut self, es: &mut EngineState) {
 		self.destruct(es);
 	}
 

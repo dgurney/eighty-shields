@@ -129,7 +129,7 @@ impl MpWaiting {
 	}
 
 	/// A key (slot 0x8c), which it ignores. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, unused: i32, key: i32) -> i32 {
+	pub fn on_key() -> i32 {
 		1
 	}
 

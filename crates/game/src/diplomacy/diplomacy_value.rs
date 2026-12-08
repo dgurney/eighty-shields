@@ -260,7 +260,7 @@ impl Player {
 					}
 					TREATY_PASSAGE_ITEM => {
 						passage = true;
-						if !Player::can_sign_passage(gs, player, q, 0)
+						if !Player::can_sign_passage(gs, player, q)
 							&& gs.players[at(player)].treaties[at(q)] & TREATY_PASSAGE == 0
 						{
 							refuse = true;
@@ -340,7 +340,7 @@ impl Player {
 				}
 				_ => 0,
 			};
-			if item_lasts(kind, sub, amount) {
+			if item_lasts(kind, sub) {
 				got_lasting += v;
 			}
 			got += v;
@@ -365,7 +365,7 @@ impl Player {
 					}
 					TREATY_PASSAGE_ITEM => {
 						passage = true;
-						if !Player::can_sign_passage(gs, other, pid, 0)
+						if !Player::can_sign_passage(gs, other, pid)
 							&& gs.players[at(other)].treaties[at(pid)] & TREATY_PASSAGE == 0
 						{
 							refuse = true;
@@ -450,7 +450,7 @@ impl Player {
 				}
 				_ => 0,
 			};
-			if item_lasts(kind, sub, amount) {
+			if item_lasts(kind, sub) {
 				given_lasting += v;
 			}
 			given += v;
@@ -830,7 +830,7 @@ impl Player {
 			}
 		}
 		for u in 0..gs.scenario.unit_type_count {
-			if !Player::can_build_unit(gs, p, u, 0, false) {
+			if !Player::can_build_unit(gs, p, u, false) {
 				continue;
 			}
 			let r#type = scenario::unit_type(gs, u);

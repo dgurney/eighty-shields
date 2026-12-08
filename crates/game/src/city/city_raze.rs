@@ -155,7 +155,7 @@ impl City {
 			let p = &mut cx.gs.players[owner as usize];
 			let total = gold + p.gold_rest + p.gold_key;
 			p.set_treasury(total);
-			if City::can_take_outside_shields(cx.gs, city, 0) {
+			if City::can_take_outside_shields(cx.gs, city) {
 				let shields = City::improvement_shields(cx.gs, city, b);
 				if shields > 0 {
 					let to = cx.gs.cities[city].shields + shields;
@@ -644,8 +644,7 @@ impl City {
 		let gs = &mut *cx.gs;
 		let owner = i32::from(gs.cities[city].owner);
 		let cost = |gs: &mut GameState, b: i32| Player::improvement_cost(gs, owner, b, false);
-		let plain =
-			|gs: &mut GameState, b: i32| Player::improvement_is_plain(gs, owner, b) as u8 != 0;
+		let plain = |gs: &mut GameState, b: i32| Player::improvement_is_plain(gs, b) as u8 != 0;
 		// The cost of its order, as the original inlines City::order_cost.
 		let order_cost = |gs: &mut GameState| {
 			let order = gs.cities[city].order;

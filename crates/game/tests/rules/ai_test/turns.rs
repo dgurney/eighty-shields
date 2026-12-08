@@ -282,8 +282,8 @@ pub fn test_city_turns(h: &mut Harness) {
 				let draftable = City::best_defender(&mut h.gs, city, 1, 0);
 				let with_offence = City::best_defender(&mut h.gs, city, 0, 1);
 				let order = h.gs.cities[city].order;
-				let order_counts = order.r#type == City::UNIT
-					&& City::counts_unit(&mut h.gs, city, None, order.id) != 0;
+				let order_counts =
+					order.r#type == City::UNIT && City::counts_unit(&mut h.gs, None, order.id) != 0;
 				let wanted = City::defenders_wanted(&mut h.gs, city);
 				let supported = City::supported_units(&mut h.gs, city);
 				let faces = City::luxury_faces(&mut h.gs, city, false);

@@ -189,7 +189,7 @@ impl GamespyConnecting {
 	}
 
 	/// A key (slot 0x8c): ESC cancels. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, unused: i32, key: i32) -> i32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> i32 {
 		if key == 0x1b {
 			connecting(cx, id).connected = 0;
 			end(cx, id);
@@ -247,11 +247,10 @@ impl GamespyConnecting {
 	}
 }
 
-/// The connect's callback (0x0053a4f0), whose `peer` and `param` it does
-/// not read: the answer kept, and the popup closed and its modal loop
+/// The connect's callback (0x0053a4f0): the answer kept, and the popup closed and its modal loop
 /// left. The dropped peer is never connected, so the original's copy of
 /// its nick is left out.
-pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, peer: u32, success: i32, param: u32) {
+pub fn gamespy_connecting_answer(cx: &mut UiCx<'_>, success: i32) {
 	let id = cx.ui.gamespy_connecting.id;
 	connecting(cx, id).success = success;
 	if success == 0 {

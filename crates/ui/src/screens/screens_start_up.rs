@@ -377,7 +377,7 @@ impl CityForm {
 		f.era = -1;
 		f.art_era = -1;
 		let (w, h) = (the_screen_width(cx), the_screen_height(cx));
-		surface.init(cx, w as u32, h as u32, 0, 1, 0, 0);
+		surface.init(cx, w as u32, h as u32, 0, 1, 0);
 		let path = Scenario::resolve(&mut cx.rules(), STR_ART_CITY_BACKGROUND, true).to_vec();
 		// The background read anew where its path differs from the one
 		// kept, whose copy is the original's inlined strcpy.
@@ -533,7 +533,7 @@ impl DiplomacyForm {
 		}
 		let leader = cx.ui.windows.part::<DiplomacyForm>(id).leader_surface;
 		cx.with_surface(SurfaceAt::Engine(leader.0), |calls, s| {
-			s.init(calls, 0xc8, 0xf0, 0, 1, 0, 0)
+			s.init(calls, 0xc8, 0xf0, 0, 1, 0)
 		});
 		let chat = cx.ui.windows.part::<DiplomacyForm>(id).chat.id;
 		TextField::create(cx, chat, 0x130, 0x188, 0x1a8, 0x18, Some(id), 0);
@@ -587,7 +587,7 @@ impl AdvisorWords {
 pub fn map_renderer_init(cx: &mut UiCx<'_>, left: i32, top: i32, width: i32, height: i32) {
 	with_own_surface(cx, |cx, at| {
 		cx.with_surface(at, |calls, s| {
-			s.init(calls, width as u32, height as u32, 0x10, 1, 0, 0)
+			s.init(calls, width as u32, height as u32, 0x10, 1, 0)
 		})
 	});
 	let r = &mut cx.gs.scenario.map.renderer;

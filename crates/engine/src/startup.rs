@@ -103,7 +103,7 @@ impl<'a> EngineHolders<'a> {
 }
 
 impl civ3_jgl::palette::PaletteHolder for EngineHolders<'_> {
-	fn make_palette(&mut self, jgl: &mut JglState) -> u32 {
+	fn make_palette(&mut self, _jgl: &mut JglState) -> u32 {
 		unreachable!("graphsy's release makes no palette")
 	}
 	fn jgl_palette(&mut self) -> &mut Option<civ3_jgl::palette::PaletteRef> {
@@ -115,7 +115,7 @@ impl civ3_jgl::palette::PaletteHolder for EngineHolders<'_> {
 impl Holders for EngineHolders<'_> {
 	fn engine_surface(
 		&mut self,
-		id: civ3_jgl::surface::EngineSurfaceId,
+		_id: civ3_jgl::surface::EngineSurfaceId,
 	) -> Option<&mut dyn civ3_jgl::surface::EngineSurface> {
 		None
 	}
@@ -138,7 +138,7 @@ impl Holders for EngineHolders<'_> {
 	}
 	fn sprite_holder(
 		&mut self,
-		id: civ3_jgl::sprite::SpriteHolderId,
+		_id: civ3_jgl::sprite::SpriteHolderId,
 	) -> Option<&mut Option<civ3_jgl::sprite::SpriteRef>> {
 		None
 	}

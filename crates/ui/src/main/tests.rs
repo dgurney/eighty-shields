@@ -130,7 +130,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 				[700, 9000, 0],
 			] {
 				screen_mut(cx).animator.map_redraw = 0;
-				MainScreen::scroll_to(cx, id, p[0], p[1], 0, p[2] as u8);
+				MainScreen::scroll_to(cx, id, p[0], p[1], p[2] as u8);
 				let s = screen_mut(cx);
 				for v in [
 					s.scroll_x,
@@ -146,7 +146,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 			}
 			for y in (-2..height + 2).step_by(7) {
 				for x in (-3..width + 3).step_by(5) {
-					MainScreen::center_on(cx, id, x, y, 0, (x + y) & 1, 0);
+					MainScreen::center_on(cx, id, x, y, (x + y) & 1, 0);
 					let s = screen_mut(cx);
 					for v in [
 						s.scroll_x,
@@ -185,7 +185,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 		}
 	}
 	for p in 0..32 {
-		d3.mix(i32::from(MainScreen::player_sits_out(cx, id, p)));
+		d3.mix(i32::from(MainScreen::player_sits_out(cx, p)));
 	}
 	for p in 1..9 {
 		for y in 0..height {

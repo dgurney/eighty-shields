@@ -62,7 +62,7 @@ impl RightClickMenu {
 	/// unused words): the menu's hook, for its More item, where `delta`
 	/// goes against the scroll's direction; the menu refreshed where it
 	/// answers.
-	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, unused_a: i32, unused_b: i32) {
+	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32) {
 		let Some(hook) = cx.ui.windows.part::<ContextMenu>(id).hook else {
 			return;
 		};
@@ -201,7 +201,7 @@ impl MainScreen {
 		} else {
 			y += 2 * notches * height;
 		}
-		MainScreen::scroll_to(cx, id, x, y, 0, 0);
+		MainScreen::scroll_to(cx, id, x, y, 0);
 	}
 
 	/// The mode ended, giving the mode it was, 5 for mode 5's cursor
@@ -230,7 +230,7 @@ impl MainScreen {
 			u32::from(zoomed != 0),
 			0,
 		);
-		MainScreen::center_on(cx, id, x - 1, y - 1, 0, 1, 0);
+		MainScreen::center_on(cx, id, x - 1, y - 1, 1, 0);
 	}
 
 	/// A key routed on (0x004e05b0), with Tab speaking to the other players

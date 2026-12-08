@@ -114,7 +114,7 @@ impl FileWindow {
 				0x184,
 			),
 		};
-		FileBrowser::open(cx, id, 0, Some(id), Some(&layout), 2);
+		FileBrowser::open(cx, id, Some(id), Some(&layout), 2);
 		let (list, field, ok_button, cancel_button) = parts(cx, id);
 		let list_frame = surface_bounds(cx, SurfaceAt::Form(list));
 		Surface::draw_sprite_frame(cx, SurfaceAt::Form(list), list_frame.as_ref(), Some(frame));
@@ -175,7 +175,7 @@ impl FileWindow {
 	/// 0x124) with the field, the browser traced, the list box's own scroll
 	/// bars redrawn, and the window the open file window. A scratch surface
 	/// is made and ended in the frame, as the original does.
-	pub fn show(cx: &mut UiCx<'_>, id: WindowId, unused: u32) {
+	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Surface::new(cx);
 		if Window::shown(cx, id) == 0 {
 			window_open(cx, id, 2);
@@ -221,7 +221,7 @@ impl FileWindow {
 	/// The list's chosen row (its selection) put in the text field, and the
 	/// field redrawn twice. The field's setter cuts the text it is given to
 	/// its length: here the row's own name, as the original's.
-	pub fn chosen(cx: &mut UiCx<'_>, id: WindowId, unused: u32) {
+	pub fn chosen(cx: &mut UiCx<'_>, id: WindowId) {
 		let (list, field, _, _) = parts(cx, id);
 		let part = cx.ui.windows.part_mut::<ListBoxBase>(list);
 		let selected = part.selected;
@@ -301,8 +301,8 @@ impl FileWindow {
 	}
 
 	/// The browser's OK.
-	pub fn ok(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		FileBrowser::ok_pressed(cx, id, flags);
+	pub fn ok(cx: &mut UiCx<'_>, id: WindowId) {
+		FileBrowser::ok_pressed(cx, id);
 	}
 
 	/// The list box's window's slot 0xe4.
@@ -344,7 +344,7 @@ impl FileBrowser {
 
 	/// Its vtable's slot 0, the scalar deleting destructor: its destructor;
 	/// its storage is the file window's, which frees it.
-	pub fn delete_with(cx: &mut UiCx<'_>, window: WindowId, flags: u32) {
+	pub fn delete_with(cx: &mut UiCx<'_>, window: WindowId) {
 		FileBrowser::destruct(cx, window);
 	}
 }

@@ -95,27 +95,16 @@ impl Pointer {
 		}
 	}
 
-	fn on_region(
-		self,
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		region: u32,
-		detail: u32,
-		r: &mut UiRect,
-	) -> u32 {
+	fn on_region(self, cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		match self {
-			Pointer::LeftDoubleClick => {
-				dispatch::region_left_double_click(cx, id, region, detail, r)
-			}
-			Pointer::RightDoubleClick => {
-				dispatch::region_right_double_click(cx, id, region, detail, r)
-			}
-			Pointer::LeftUp => dispatch::region_left_up(cx, id, region, detail, r),
-			Pointer::LeftDown => dispatch::region_left_down(cx, id, region, detail, r),
-			Pointer::LeftReleased => dispatch::region_left_released(cx, id, region, detail, r),
-			Pointer::RightUp => dispatch::region_right_up(cx, id, region, detail, r),
-			Pointer::RightDown => dispatch::region_right_down(cx, id, region, detail, r),
-			Pointer::RightReleased => dispatch::region_right_released(cx, id, region, detail, r),
+			Pointer::LeftDoubleClick => dispatch::region_left_double_click(cx, id),
+			Pointer::RightDoubleClick => dispatch::region_right_double_click(cx, id),
+			Pointer::LeftUp => dispatch::region_left_up(cx, id),
+			Pointer::LeftDown => dispatch::region_left_down(cx, id),
+			Pointer::LeftReleased => dispatch::region_left_released(cx, id),
+			Pointer::RightUp => dispatch::region_right_up(cx, id),
+			Pointer::RightDown => dispatch::region_right_down(cx, id),
+			Pointer::RightReleased => dispatch::region_right_released(cx, id),
 		}
 	}
 
@@ -140,16 +129,16 @@ impl Pointer {
 		}
 	}
 
-	fn on_alternate(self, cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	fn on_alternate(self, cx: &mut UiCx<'_>, id: WindowId) {
 		match self {
-			Pointer::LeftDoubleClick => dispatch::alternate_left_double_click(cx, id, x, y),
-			Pointer::RightDoubleClick => dispatch::alternate_right_double_click(cx, id, x, y),
-			Pointer::LeftUp => dispatch::alternate_left_up(cx, id, x, y),
-			Pointer::LeftDown => dispatch::alternate_left_down(cx, id, x, y),
-			Pointer::LeftReleased => dispatch::alternate_left_released(cx, id, x, y),
-			Pointer::RightUp => dispatch::alternate_right_up(cx, id, x, y),
-			Pointer::RightDown => dispatch::alternate_right_down(cx, id, x, y),
-			Pointer::RightReleased => dispatch::alternate_right_released(cx, id, x, y),
+			Pointer::LeftDoubleClick => dispatch::alternate_left_double_click(cx, id),
+			Pointer::RightDoubleClick => dispatch::alternate_right_double_click(cx, id),
+			Pointer::LeftUp => dispatch::alternate_left_up(cx, id),
+			Pointer::LeftDown => dispatch::alternate_left_down(cx, id),
+			Pointer::LeftReleased => dispatch::alternate_left_released(cx, id),
+			Pointer::RightUp => dispatch::alternate_right_up(cx, id),
+			Pointer::RightDown => dispatch::alternate_right_down(cx, id),
+			Pointer::RightReleased => dispatch::alternate_right_released(cx, id),
 		}
 	}
 }
@@ -164,7 +153,7 @@ fn pointer_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: boo
 	}
 	let (normal_hook, alternate_hook) = event.hooks();
 	if alternate {
-		event.on_alternate(cx, id, x, y);
+		event.on_alternate(cx, id);
 		notify(cx, id, alternate_hook);
 		return;
 	}
@@ -179,7 +168,7 @@ fn pointer_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: boo
 		&mut detail,
 		&mut rectangle,
 	);
-	let handled = hit >= 0 && event.on_region(cx, id, region, detail, &mut rectangle) != 0;
+	let handled = hit >= 0 && event.on_region(cx, id) != 0;
 	if !handled {
 		event.on_window(cx, id, x, y);
 	}

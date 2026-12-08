@@ -59,7 +59,7 @@ impl ScienceAdvisor {
 
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: the arrow keys
 	/// (and the keypad's 4 and 6) turn the page where their arrow shows.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		let back = key == 0x25 || key == 0x64;
 		if !back && key != 0x27 && key != 0x66 {
 			return 0;

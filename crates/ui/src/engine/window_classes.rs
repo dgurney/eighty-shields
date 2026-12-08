@@ -76,8 +76,8 @@ impl ProgressWindow {
 // never shown, so those slots trap.
 impl UnusedForm {
 	/// `uint32_t attach_window(Window*)`.
-	pub fn attach_window(cx: &mut UiCx<'_>, id: WindowId, _a0: Option<WindowId>) -> u32 {
-		screen_no_advisor(cx, id) as u32
+	pub fn attach_window(_a0: Option<WindowId>) -> u32 {
+		screen_no_advisor() as u32
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
 	pub fn is_running_modal(_cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
@@ -100,11 +100,11 @@ impl UnusedForm {
 		vtable_dropped_trap("unused_form_vtable", 0x74, "Advisor::word_box_click")
 	}
 	/// `void reset()`, slot 0x170.
-	pub fn reset(cx: &mut UiCx<'_>, id: WindowId) {
-		screen_no_advisor(cx, id);
+	pub fn reset() {
+		screen_no_advisor();
 	}
 	/// `uint32_t frame_extent()`, slot 0x174.
-	pub fn frame_extent(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		u32::from(slot_answers_no(cx, id))
+	pub fn frame_extent() -> u32 {
+		u32::from(slot_answers_no())
 	}
 }

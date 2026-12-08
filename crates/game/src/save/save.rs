@@ -340,7 +340,7 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 	cx.gs.save_minor = SaveHeader::CURRENT_MINOR;
 	let size = save_size(cx);
 	let mut written = 0;
-	if let Some(view) = mapped.create(name.view(), size, MappedFile::SEQUENTIAL) {
+	if let Some(view) = mapped.create(name.view(), size) {
 		cstr::copy(&mut view[..5], MAGIC);
 		view[5] = SaveHeader::END_OF_TEXT_MARK;
 		store(view, 6, SaveHeader::CURRENT_MAJOR);
@@ -415,7 +415,7 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 	let mut temp = TempFile::new();
 	let file = temp.decompress_file(path, None).to_vec();
 	let mut r = load::CANNOT_OPEN;
-	if let Some(view) = mapped.open(&mut cx.es.search_paths, &file, MappedFile::SEQUENTIAL) {
+	if let Some(view) = mapped.open(&mut cx.es.search_paths, &file) {
 		let music = cx.gs.menu_music;
 		if SoundProxy::wave_is_playing(cx.es, music) != 0 {
 			SoundProxy::fade_out(cx.es, music, FADE_MS);

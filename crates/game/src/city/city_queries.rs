@@ -450,7 +450,7 @@ impl City {
 		allow_kings: u32,
 	) -> bool {
 		let owner = owner_of(gs, city);
-		if !Player::can_build_unit(gs, owner, r#type, passed_on, allow_kings != 0) {
+		if !Player::can_build_unit(gs, owner, r#type, allow_kings != 0) {
 			return false;
 		}
 		if exclude_upgradable
@@ -545,7 +545,7 @@ impl City {
 		if strict as u8 != 0
 			&& c.status & STATUS_10 != 0
 			&& c.shields > 1
-			&& !Player::improvement_is_plain(gs, owner, b)
+			&& !Player::improvement_is_plain(gs, b)
 			&& flags & Building::CAPITALIZATION == 0
 		{
 			return false;
@@ -669,7 +669,7 @@ impl City {
 	}
 
 	/// A teleport from it this turn; the argument is not read.
-	pub fn count_teleport(gs: &mut GameState, city: CityRef, unused: Option<UnitRef>) {
+	pub fn count_teleport(gs: &mut GameState, city: CityRef) {
 		gs.cities[city].teleports += 1;
 	}
 
@@ -899,7 +899,7 @@ impl City {
 			return 0;
 		}
 		let order = gs.cities[city].order;
-		if order.r#type == City::IMPROVEMENT && !Player::improvement_is_plain(gs, owner, order.id) {
+		if order.r#type == City::IMPROVEMENT && !Player::improvement_is_plain(gs, order.id) {
 			return 0;
 		}
 		improvement_cost(gs, city, b) / 4
@@ -908,13 +908,12 @@ impl City {
 	/// Whether shields from outside (a sale, a worker's job) go toward its
 	/// order. The original tail-jumps to the owner's test with the order in
 	/// its argument slot, which nothing reads after it.
-	pub fn can_take_outside_shields(gs: &mut GameState, city: CityRef, unused: i32) -> bool {
+	pub fn can_take_outside_shields(gs: &mut GameState, city: CityRef) -> bool {
 		let order = gs.cities[city].order;
 		if order.r#type != City::IMPROVEMENT {
 			return true;
 		}
-		let owner = owner_of(gs, city);
-		Player::improvement_is_plain(gs, owner, order.id)
+		Player::improvement_is_plain(gs, order.id)
 	}
 
 	/// The commerce a building draws in tourists (wonder_flags' bit 17

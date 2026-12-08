@@ -193,14 +193,13 @@ fn add_tech(
 
 fn add_gold(
 	gs: &mut GameState,
-	p: i32,
 	other: i32,
 	gold: &mut i32,
 	have: &mut i32,
 	need: &mut i32,
 	a_turn: bool,
 ) {
-	Player::ai_add_gold(gs, p, other, gold, have, need, true, a_turn);
+	Player::ai_add_gold(gs, other, gold, have, need, true, a_turn);
 }
 
 fn id_of(gs: &GameState, p: i32) -> i32 {
@@ -238,7 +237,7 @@ fn propose_map(
 	let mut tech = -1;
 	let mut gold = 0;
 	add_tech(gs, p, other, &mut tech, &mut have, &mut need);
-	add_gold(gs, p, other, &mut gold, &mut have, &mut need, false);
+	add_gold(gs, other, &mut gold, &mut have, &mut need, false);
 	if have < need {
 		return false;
 	}
@@ -570,7 +569,7 @@ impl Player {
 		}
 		let mut have = cheapest;
 		let mut gold = 0;
-		add_gold(gs, p, other, &mut gold, &mut have, &mut need, true);
+		add_gold(gs, other, &mut gold, &mut have, &mut need, true);
 		if have < need {
 			return false;
 		}
@@ -642,7 +641,7 @@ impl Player {
 		let mut tech = -1;
 		let mut gold = 0;
 		add_tech(gs, p, other, &mut tech, &mut have, &mut need);
-		add_gold(gs, p, other, &mut gold, &mut have, &mut need, false);
+		add_gold(gs, other, &mut gold, &mut have, &mut need, false);
 		if have < need {
 			return false;
 		}
@@ -738,7 +737,7 @@ impl Player {
 		let mut tech = -1;
 		let mut gold = 0;
 		add_tech(gs, p, other, &mut tech, &mut have, &mut need);
-		add_gold(gs, p, other, &mut gold, &mut have, &mut need, false);
+		add_gold(gs, other, &mut gold, &mut have, &mut need, false);
 		if have < need {
 			return false;
 		}
@@ -1756,7 +1755,7 @@ impl Player {
 		if Player::mood_toward(cx.gs, p, q, 0) == MOOD_HOSTILE {
 			return clear(&mut deal);
 		}
-		if Player::can_sign_passage(cx.gs, p, q, 0) && draw(cx.gs, 4) {
+		if Player::can_sign_passage(cx.gs, p, q) && draw(cx.gs, 4) {
 			clear(&mut deal);
 			prepend(&mut deal, ITEM_TREATY, TREATY_PASSAGE, 0);
 			apply(cx, &deal);
@@ -1771,7 +1770,7 @@ impl Player {
 			if worth(cx.gs, ours, theirs) {
 				clear(&mut deal);
 				append(&mut deal, ITEM_TREATY, TREATY_PACT, 0);
-				if Player::can_sign_passage(cx.gs, p, q, 0) {
+				if Player::can_sign_passage(cx.gs, p, q) {
 					prepend(&mut deal, ITEM_TREATY, TREATY_PASSAGE, 0);
 				}
 				apply(cx, &deal);
@@ -1833,7 +1832,7 @@ impl Player {
 				r,
 				0,
 			);
-			if !embargo && Player::can_sign_passage(cx.gs, p, q, 0) {
+			if !embargo && Player::can_sign_passage(cx.gs, p, q) {
 				prepend(&mut deal, ITEM_TREATY, TREATY_PASSAGE, 0);
 			}
 			apply(cx, &deal);
@@ -1978,7 +1977,7 @@ impl Player {
 		let mut need = asked;
 		let mut have = 0;
 		let mut gold = 0;
-		add_gold(gs, p, other, &mut gold, &mut have, &mut need, true);
+		add_gold(gs, other, &mut gold, &mut have, &mut need, true);
 		if have < asked {
 			return false;
 		}
@@ -2010,7 +2009,7 @@ impl Player {
 		if Player::third_of_relation_3(gs, other, pid) != -1 {
 			return false;
 		}
-		if !Player::can_sign_passage(gs, p, other, 0) {
+		if !Player::can_sign_passage(gs, p, other) {
 			return false;
 		}
 		let have = Player::passage_value(gs, p, other);
@@ -2292,15 +2291,12 @@ impl Player {
 		}
 		let mut lump = 0;
 		if once && !all_gold && !has_lump {
-			Player::ai_add_gold(
-				gs, p, other, &mut lump, &mut sum, &mut limit, demanding, false,
-			);
+			Player::ai_add_gold(gs, other, &mut lump, &mut sum, &mut limit, demanding, false);
 		}
 		let mut a_turn = 0;
 		if over_turns && !all_gold && !has_a_turn {
 			Player::ai_add_gold(
 				gs,
-				p,
 				other,
 				&mut a_turn,
 				&mut sum,
@@ -2443,7 +2439,6 @@ impl Player {
 	/// after asking whether the game is a network game.
 	pub fn ai_add_gold(
 		gs: &mut GameState,
-		player: i32,
 		other: i32,
 		gold: &mut i32,
 		have: &mut i32,
@@ -2583,8 +2578,8 @@ impl Player {
 		let mut lump = 0;
 		let mut a_turn = 0;
 		Player::tech_to_make_up(gs, p, q, &mut tech, &mut ours, &mut theirs, insist);
-		Player::ai_add_gold(gs, p, q, &mut lump, &mut ours, &mut theirs, insist, false);
-		Player::ai_add_gold(gs, p, q, &mut a_turn, &mut ours, &mut theirs, insist, true);
+		Player::ai_add_gold(gs, q, &mut lump, &mut ours, &mut theirs, insist, false);
+		Player::ai_add_gold(gs, q, &mut a_turn, &mut ours, &mut theirs, insist, true);
 		let (asked, offered) = (ours, theirs);
 		if if insist {
 			asked < offered

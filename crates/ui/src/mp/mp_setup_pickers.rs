@@ -413,7 +413,7 @@ impl MpSession {
 						session(cx, id).owes_record[k as usize] = 1;
 					}
 				}
-				MpSession::fill_players(cx, id, 1);
+				MpSession::fill_players(cx, id);
 				changed = true;
 			}
 			// The turn timer, none (-1) for its last choice.
@@ -520,7 +520,7 @@ impl MpSession {
 						&& picker_id - MpSetupSlot::FIRST_PLAYER == k
 					{
 						MpSession::name_leader(cx, id, k + 1);
-						MpSession::fill_players(cx, id, 0);
+						MpSession::fill_players(cx, id);
 						kind = cx.ui.net.mp_setup.game_type;
 					}
 					if (kind == 3 || kind == 4) && session(cx, id).from_save != 0 {
@@ -699,7 +699,7 @@ impl MpSetupSlot {
 		// A new game of the default rules, the scenario's settings taken.
 		let new_game = |cx: &mut UiCx<'_>| {
 			crate::net::setup_resets::game_type_reset(cx, false);
-			MpSession::fill_players(cx, screen, 0);
+			MpSession::fill_players(cx, screen);
 			let s = session(cx, screen);
 			s.unknown_ccd = 1;
 			s.from_save = 0;
@@ -893,8 +893,8 @@ impl MpSetupSlot {
 			line.assign_truncated(&text);
 			MpSession::add_line(cx, screen, line.view(), 0x80000000);
 			window_refresh(cx, screen);
-			Form::present_window(cx, screen, 0);
-			MpSession::send_player(cx, screen, k, 0);
+			Form::present_window(cx, screen);
+			MpSession::send_player(cx, k);
 			let guid = cx.gs.save_guid;
 			let mut request = SaveQueryMessage::default();
 			let size = SaveQueryMessage::size();
@@ -955,7 +955,7 @@ impl MpSetupSlot {
 			MpSession::take_loaded_players(cx, screen);
 		}
 		cx.ui.net.mp_setup.rules = cx.gs.game.flags;
-		MpSession::fill_players(cx, screen, 0);
+		MpSession::fill_players(cx, screen);
 		for k in 0..8 {
 			if cx.ui.net.record(k as u32 + 1).kind == mp_player::AI {
 				let slot = session(cx, screen).players[k].picker;

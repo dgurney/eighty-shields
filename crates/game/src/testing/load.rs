@@ -16,7 +16,6 @@
 use std::path::{Path, PathBuf};
 
 use civ3_engine::game::win_main::unit_art;
-use civ3_engine::regions::UiRect;
 use civ3_engine::state::EngineState;
 
 use crate::game_statics as statics;
@@ -150,13 +149,7 @@ impl Session {
 		cx.es.rand.srand(1);
 		flavors::read_prefs(&mut cx);
 		civ3_engine::audio_helpers::debug_trace();
-		let screen = UiRect {
-			left: 0,
-			top: 0,
-			right: 1024,
-			bottom: 768,
-		};
-		unit_art::set_up(cx.es, &screen);
+		unit_art::set_up(cx.es);
 		crate::game_start::save_version_reset(cx.gs);
 		cx.gs.scenario.screen_width = 1024;
 		cx.gs.scenario.screen_height = 768;

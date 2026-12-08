@@ -412,13 +412,7 @@ impl ListBox {
 		let row_id = list_box_id_at(cx, id, row);
 		if drawn == 0 {
 			if let Some(parent) = cx.ui.windows.window(id).parent {
-				let p = cx.ui.windows.part::<ListBoxBase>(id);
-				let how = if chosen {
-					2
-				} else {
-					u32::from(p.hovered_row == row)
-				};
-				drawn = dispatch::draw_control_row(cx, parent, Some(id), row_id, how, &mut rect);
+				drawn = dispatch::draw_control_row(cx, parent);
 				if drawn == 0 {
 					draw_background(cx, id);
 				}

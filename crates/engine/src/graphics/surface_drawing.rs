@@ -180,21 +180,12 @@ impl Surface {
 	}
 
 	/// The original's outline (0x005fce10): the colour passed where jgl's
-	/// remap takes its table of palette indices, of a rectangle of `left`,
-	/// `top` and `right` whose bottom is its top, though its caller gives a
-	/// bottom. The rectangle has no pixel, so jgl's remap reads no table
+	/// remap takes its table of palette indices, of a rectangle whose bottom
+	/// is its top. The rectangle has no pixel, so jgl's remap reads no table
 	/// and answers 0, but 0x10 for a colour of 0 (a null table) on an 8-bit
 	/// surface; 7 without a jgl surface. This gives the remap's answer
 	/// without the call, as a colour is no table.
-	pub fn outline(
-		&mut self,
-		es: &mut EngineState,
-		left: u32,
-		top: u32,
-		right: u32,
-		bottom: u32,
-		colour: u32,
-	) -> u32 {
+	pub fn outline(&mut self, es: &mut EngineState, colour: u32) -> u32 {
 		let Some(graphics) = self.jgl_surface else {
 			return 7;
 		};

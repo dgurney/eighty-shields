@@ -56,11 +56,11 @@ fn draw(cx: &mut UiCx<'_>, at: SurfaceAt, save: &str, slot: i32) -> Option<Strin
 	let mut hits = Vec::new();
 	for x in (45..=80).step_by(5) {
 		for y in (295..=330).step_by(5) {
-			hits.push(hud_icon_at(cx.gs, city, x, y, 0));
+			hits.push(hud_icon_at(cx.gs, city, x, y));
 		}
 	}
-	draw_framed(cx, city, at, 400, 400, 0, 1, 1, 1);
-	draw_framed(cx, city, at, 600, 400, 0, 1, 1, 2);
+	draw_framed(cx, city, at, 400, 400, 1, 1, 1);
+	draw_framed(cx, city, at, 600, 400, 1, 1, 2);
 	let pixels = pixels_digest(cx, at);
 	Some(format!(
 		"{save} {} heads={:016x} hud={:016x} hits={:016x} pixels={pixels:016x}",
@@ -85,7 +85,7 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 	let surface = Surface::new(&mut cx);
 	let surface = cx.es.surfaces.insert(surface);
 	let at = SurfaceAt::Engine(surface);
-	cx.with_surface(at, |calls, s| s.init(calls, 0x400, 0x300, 16, 1, 0, 0));
+	cx.with_surface(at, |calls, s| s.init(calls, 0x400, 0x300, 16, 1, 0));
 	(0..count)
 		.filter_map(|slot| draw(&mut cx, at, save, slot))
 		.collect()

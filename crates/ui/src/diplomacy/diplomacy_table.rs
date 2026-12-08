@@ -207,7 +207,7 @@ fn draw_offers(cx: &mut UiCx<'_>, id: WindowId, ours: bool) -> bool {
 				y = y.wrapping_add(line_height(cx, surface) as u32);
 			}
 		}
-		if item_lasts(kind, sub, amount) {
+		if item_lasts(kind, sub) {
 			lasts = true;
 		}
 	}

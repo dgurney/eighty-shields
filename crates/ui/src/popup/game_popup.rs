@@ -157,7 +157,7 @@ impl GamePopup {
 			let screen_player = cx.ui.windows.part::<MainScreen>(screen).screen_player;
 			let player_id = player(cx.gs, screen_player as u32).id;
 			if cx.gs.tiles[tile].explored & (1u32 << (player_id as u32 & 31)) != 0 {
-				MainScreen::center_on(cx, screen, i32::from(x), i32::from(y), 0, 0, 0);
+				MainScreen::center_on(cx, screen, i32::from(x), i32::from(y), 0, 0);
 			}
 		}
 	}

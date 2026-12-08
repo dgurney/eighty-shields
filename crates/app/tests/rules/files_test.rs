@@ -573,15 +573,13 @@ fn test_mapped_files(h: &mut Harness) {
 	let path: &[u8] = br"Saves\RuleTest\rule-mapped.bin";
 	h.require(write_file(path, &[b'M'; 0x123]), "The file can be written");
 	let mut file = MappedFile::new();
-	let first_byte = file
-		.open(&mut h.es.search_paths, path, 1)
-		.map(|view| view[0]);
+	let first_byte = file.open(&mut h.es.search_paths, path).map(|view| view[0]);
 	h.require(first_byte.is_some(), "The file maps");
 	let first_handle = file.handle;
 	let size = file.file_size;
 	file.close();
 	let closed_handle = file.handle;
-	let again = file.open(&mut h.es.search_paths, path, 1).is_some();
+	let again = file.open(&mut h.es.search_paths, path).is_some();
 	h.require(again, "The file maps again");
 	let second_handle = file.handle;
 	file.close();
@@ -602,7 +600,7 @@ fn test_mapped_files(h: &mut Harness) {
 			.hex("closed_handle", closed_handle),
 	);
 	// Made at 0x20 bytes over the file of 0x123.
-	let made = file.create(path, 0x20, 1).map(|view| view[0] = b'N');
+	let made = file.create(path, 0x20).map(|view| view[0] = b'N');
 	h.require(made.is_some(), "The file is made");
 	file.close();
 	let after = read_file(path);
@@ -870,9 +868,9 @@ fn test_file_dialogs(h: &mut Harness) {
 		dialog.add_filter(Some(b"*.SAV"), Some(b"Save Files"));
 		answer_dialog(guest);
 		let chosen = if save {
-			dialog.save(true, 1)
+			dialog.save(true)
 		} else {
-			dialog.open(true, 1)
+			dialog.open(true)
 		};
 		let r = Record::new()
 			.add("chosen", chosen.is_some())
@@ -881,7 +879,7 @@ fn test_file_dialogs(h: &mut Harness) {
 			.add("title", text(dialog.title.view()))
 			.add("file", text(dialog.file.view()));
 		h.check_in(function, address, "chosen_name", r);
-		dialog.scalar_deleting_destructor(0);
+		dialog.scalar_deleting_destructor();
 	};
 	choose(
 		h,
@@ -1005,7 +1003,7 @@ fn test_campaign_record(h: &mut Harness) {
 		// A frame's zero-filled mapped file, which no constructor set up.
 		let mut mapped = MappedFile::default();
 		let bytes = h.gs.campaign_record.record_size();
-		if let Some(view) = mapped.create(file, bytes, 1) {
+		if let Some(view) = mapped.create(file, bytes) {
 			h.gs.campaign_record.write(view);
 		}
 		mapped.close();
@@ -1580,9 +1578,9 @@ fn test_surface_init(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let mut cx = h.ui_cx();
 	let mut s = Surface::new(&mut cx);
-	let first = s.init(&mut cx, 0x80, 0x80, 0, 1, 0, 0);
+	let first = s.init(&mut cx, 0x80, 0x80, 0, 1, 0);
 	let given = s.jgl_flags;
-	let second = s.init(&mut cx, 0x20, 0x20, 0, 0, 0, 0);
+	let second = s.init(&mut cx, 0x20, 0x20, 0, 0, 0);
 	let kept = s.jgl_flags;
 	s.destruct(&mut cx);
 	h.check(

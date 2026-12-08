@@ -322,17 +322,17 @@ fn append_to_temp(cx: &mut UiCx<'_>, text: Option<&[u8]>) {
 	cx.es.temp_str.assign(text.unwrap_or_default());
 }
 
-pub fn slot_answers_yes(cx: &mut UiCx<'_>, window: WindowId) -> bool {
+pub fn slot_answers_yes() -> bool {
 	true
 }
 
 /// The slot that many classes share that answers no.
-pub fn slot_answers_no(cx: &mut UiCx<'_>, window: WindowId) -> bool {
+pub fn slot_answers_no() -> bool {
 	false
 }
 
 /// The slot of a screen that is no advisor: 6.
-pub fn screen_no_advisor(cx: &mut UiCx<'_>, window: WindowId) -> i32 {
+pub fn screen_no_advisor() -> i32 {
 	6
 }
 

@@ -81,7 +81,7 @@ impl Window {
 			let palette = cx.ui.window_palette;
 			let key = cx.es.color_key;
 			cx.with_surface(at, |calls, surface| {
-				surface.init(calls, width as u32, height as u32, 0, 1, 0, 0);
+				surface.init(calls, width as u32, height as u32, 0, 1, 0);
 				let es = civ3_engine::pcx::SurfaceOwner::es(calls);
 				surface.set_palette(es, palette);
 				surface.clear(es, key);
@@ -207,7 +207,7 @@ impl Window {
 				}
 			}
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id, f, 0);
+			dispatch::present_frame_part(cx, id);
 		}
 		if let Some(f) = surfaces[3]
 			&& part(which, 2)
@@ -216,7 +216,7 @@ impl Window {
 			background(cx, f);
 			bevels(cx, f, 0, bottom - height);
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id, f, 2);
+			dispatch::present_frame_part(cx, id);
 		}
 		if let Some(f) = surfaces[2]
 			&& part(which, 3)
@@ -226,7 +226,7 @@ impl Window {
 			background(cx, f);
 			bevels(cx, f, 0, -top);
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id, f, 3);
+			dispatch::present_frame_part(cx, id);
 		}
 		if let Some(f) = surfaces[1]
 			&& part(which, 1)
@@ -237,7 +237,7 @@ impl Window {
 			background(cx, f);
 			bevels(cx, f, dx, -top);
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id, f, 1);
+			dispatch::present_frame_part(cx, id);
 		}
 	}
 

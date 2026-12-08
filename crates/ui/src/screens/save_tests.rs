@@ -481,7 +481,7 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None);
 	let map = SurfaceAt::Engine(setup_of(cx, id).hit_map.0);
 	cx.with_surface(map, |calls, m| {
-		m.init(calls, 1024, 768, 8, 1, 0, 0);
+		m.init(calls, 1024, 768, 8, 1, 0);
 		m.fill(calls.es(), 0, 0, 1024, 768, 0xff);
 	});
 	let settings = cx.gs.new_game.clone();

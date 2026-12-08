@@ -231,13 +231,7 @@ impl City {
 	/// An art that did not load has no frames, which ends the game with the
 	/// divide error of the original's divide by none, where the original
 	/// reads the frames through the null art.
-	pub fn animation_setup(
-		cx: &mut Cx<'_>,
-		city: CityRef,
-		kind: i32,
-		random_start: bool,
-		unread: u32,
-	) {
+	pub fn animation_setup(cx: &mut Cx<'_>, city: CityRef, kind: i32, random_start: bool) {
 		const FACING: i32 = 5;
 		let c = &mut cx.gs.cities[city];
 		if c.animation.holds_art != 0 && c.animation_id != 0 {

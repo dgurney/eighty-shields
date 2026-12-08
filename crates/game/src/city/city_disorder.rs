@@ -185,7 +185,7 @@ impl City {
 		if cx.gs.cities[city].animation_id != 0 {
 			release(cx, city);
 		}
-		City::animation_setup(cx, city, DISORDER_ANIMATION, true, 5);
+		City::animation_setup(cx, city, DISORDER_ANIMATION, true);
 		cx.gs.cities[city].status |= City::CIVIL_DISORDER;
 		if screens {
 			let name = city_name(cx.gs, city);
@@ -250,7 +250,7 @@ impl City {
 				& 0xffff;
 			let seen = 1u32 << (player(gs, cx.ui.screen_player() as u32).id as u32 & 31);
 			if gs.tiles[m.tile(gs, index as i32)].explored & seen != 0 {
-				City::animation_setup(cx, city, CELEBRATION_ANIMATION, true, 5);
+				City::animation_setup(cx, city, CELEBRATION_ANIMATION, true);
 			}
 			cx.gs.cities[city].status |= City::CELEBRATING;
 			if tell(cx, STR_WE_LOVE_KING) {

@@ -491,7 +491,7 @@ fn queries(gs: &mut GameState) -> String {
 			i32::from(Map::water_within(gs, x, y, 25)),
 			Map::largest_adjacent_sea(gs, x, y),
 			i32::from(Map::near_fresh_water(gs, x, y, true)),
-			Map::colony_block_at(gs, x, y, 1, 1),
+			Map::colony_block_at(gs, x, y, 1),
 			Map::city_site_blocked(gs, x, y, 1, true),
 			i32::from(Map::camp_site_ok(gs, x, y)),
 			i32::from(Map::hut_site_ok(gs, x, y)),

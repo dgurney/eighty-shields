@@ -143,10 +143,7 @@ fn a_slot_runs_the_most_derived_definition() {
 	assert_eq!(dispatch::inherited_scroll_bar(&mut cx, improvements), None);
 
 	// The base's definition by name, as the original's qualified call.
-	assert_eq!(
-		Window::detach_scroll_bar(&mut cx, list, Some(form)),
-		Some(form)
-	);
+	assert_eq!(Window::detach_scroll_bar(Some(form)), Some(form));
 
 	// A slot that a class adds reaches only the classes derived from it.
 	assert!(catch_unwind(AssertUnwindSafe(|| dispatch::draw_row(&mut cx, form, 0))).is_err());

@@ -61,7 +61,6 @@ const PLAGUE_TECH: i32 = 8;
 // A city's animation of the plague.
 const PLAGUE_ANIMATION: i32 = 0xb;
 const ANIMATION_RANDOM_START: bool = true;
-const ANIMATION_UNREAD: u32 = 5;
 // The resources' upkeep's turns, and the GOOD types that can run out
 // (luxuries and strategic ones) and that move elsewhere (strategic ones).
 const UPKEEP_TURNS: i32 = 5;
@@ -78,7 +77,6 @@ const SMOKE_EFFECT: i32 = 9;
 const LAVA_EFFECT: i32 = 0xa;
 const MOST_YEARS: i32 = 50;
 const EFFECT_RANDOM_START: u8 = 1;
-const EFFECT_UNREAD: i32 = 5;
 const LAVA_TILES: u32 = 3;
 const STAGE_DRAW: u32 = 4;
 const LAVA_DRAW: u32 = 100;
@@ -260,13 +258,7 @@ impl City {
 			let t = map::tile_at(cx.gs, x, y);
 			let id = screen_id(cx);
 			if cx.gs.tiles[t].explored & bit(id) != 0 {
-				City::animation_setup(
-					cx,
-					city,
-					PLAGUE_ANIMATION,
-					ANIMATION_RANDOM_START,
-					ANIMATION_UNREAD,
-				);
+				City::animation_setup(cx, city, PLAGUE_ANIMATION, ANIMATION_RANDOM_START);
 			}
 		} else if cx.gs.cities[city].animation_id == PLAGUE_ANIMATION {
 			release_animation(cx, city);
@@ -634,29 +626,13 @@ pub fn climate(cx: &mut Cx<'_>) {
 					if s >= 3 {
 						continue;
 					}
-					Tile::start_effect(
-						cx,
-						tile,
-						SMOKE_EFFECT,
-						x,
-						y,
-						EFFECT_RANDOM_START,
-						EFFECT_UNREAD,
-					);
+					Tile::start_effect(cx, tile, SMOKE_EFFECT, x, y, EFFECT_RANDOM_START);
 					if seen(cx, x, y) {
 						map_message(cx, x, y, STR_VLC_ACTIVE);
 					}
 				} else if stage < ERUPTING {
 					if cx.gs.tiles[tile].effect.is_none() {
-						Tile::start_effect(
-							cx,
-							tile,
-							SMOKE_EFFECT,
-							x,
-							y,
-							EFFECT_RANDOM_START,
-							EFFECT_UNREAD,
-						);
+						Tile::start_effect(cx, tile, SMOKE_EFFECT, x, y, EFFECT_RANDOM_START);
 					}
 					cx.gs.tiles[tile].set_unknown_34(stage + 1);
 				} else {
@@ -672,15 +648,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 						map_message(cx, x, y, STR_VLC_ERUPTS);
 					}
 					cx.gs.tiles[tile].set_unknown_34(0);
-					Tile::start_effect(
-						cx,
-						tile,
-						LAVA_EFFECT,
-						x,
-						y,
-						EFFECT_RANDOM_START,
-						EFFECT_UNREAD,
-					);
+					Tile::start_effect(cx, tile, LAVA_EFFECT, x, y, EFFECT_RANDOM_START);
 					let mut flows: u32 = 0;
 					let mut k = 1;
 					while k < NEIGHBOURS && flows < LAVA_TILES {

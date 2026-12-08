@@ -409,7 +409,7 @@ impl MpFilters {
 		dispatch::refresh(cx, cancel);
 		// "FILTERS"
 		set_temp(cx, 0xd8);
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let text = temp(cx);
 		Surface::draw_text_centered(cx, surface, &text, 0, 0x1a, 0x400, text.len() as i32);
 		// "HOST PERFORMANCE", "PLAYERS", "TYPE", "STATE", "MODE"
@@ -497,7 +497,7 @@ impl MpFilters {
 
 	/// A key (slot 0x8c): ESC ends the screen, RETURN keeps the choices and
 	/// ends it. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, unused: i32, key: i32) -> i32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> i32 {
 		if key == 0x1b || key == 0xd {
 			if key == 0xd {
 				MpFilters::apply(cx, id);
@@ -523,7 +523,7 @@ impl MpFilters {
 
 	/// A poll (slot 0x118): the GameSpy peer's think, where there is one.
 	/// 1.
-	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	pub fn poll(cx: &mut UiCx<'_>) -> i32 {
 		let peer = cx.ui.gamespy_peer;
 		if peer != 0 {
 			gamespy::peer_think(cx, peer);
@@ -549,7 +549,7 @@ impl MpFilters {
 /// The ping's picker's choice (its vtable's slot 8), with the sound of a
 /// pick: the choice kept as the ping where it changed. It reads the
 /// global's picker and ping, not its own, as the original does. The choice.
-pub fn mp_filters_ping_chosen(cx: &mut UiCx<'_>, picker: PickerRef) -> i32 {
+pub fn mp_filters_ping_chosen(cx: &mut UiCx<'_>) -> i32 {
 	play_sound_effect(&mut cx.rules(), 0x1b);
 	let id = cx.ui.mp_filters.id;
 	let own = filters(cx, id).ping_picker.picker;

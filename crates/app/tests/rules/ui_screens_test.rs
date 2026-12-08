@@ -215,7 +215,7 @@ fn test_culture_advisor(h: &mut Harness) {
 
 	// The wheel over the cities (x below 0x2d2) and over the buildings.
 	let wheel = |h: &mut Harness, delta: i32, x: i32| {
-		CultureAdvisor::wheel(&mut h.ui_cx(), culture, delta, x, 0x150);
+		CultureAdvisor::wheel(&mut h.ui_cx(), culture, delta, x);
 		let c = h.ui.windows.part::<CultureAdvisor>(culture);
 		let (first, last_city, last_building) = (
 			c.first_building,
@@ -754,7 +754,7 @@ fn test_foreign_advisor(h: &mut Harness) {
 			.zip(&record.compared_flags)
 			.map(|(player, flags)| format!("{player}/{flags},"))
 			.collect();
-		let knows = ForeignAdvisor::knows_triple(&mut h.ui_cx(), foreign, a, b, d);
+		let knows = ForeignAdvisor::knows_triple(&mut h.ui_cx(), a, b, d);
 		let triple_record = |h: &Harness| {
 			Record::new()
 				.add("a", a)
@@ -1401,7 +1401,7 @@ fn test_domestic_sliders(h: &mut Harness) {
 	h.require(dragging != 0, "the press takes science's handle");
 	let (x, y) = (at(2, 17), mid_y(&science_track));
 	DomesticAdvisor::mouse_move(&mut h.ui_cx(), domestic, x as u32, y as u32);
-	DomesticAdvisor::release_drag(&mut h.ui_cx(), domestic, x, y);
+	DomesticAdvisor::release_drag(&mut h.ui_cx(), domestic);
 	h.check("drag_without_a_city", rates(h));
 
 	let settler = (0..=h.gs.unit_list.last)

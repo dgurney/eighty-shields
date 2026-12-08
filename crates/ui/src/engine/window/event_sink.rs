@@ -260,7 +260,7 @@ impl Game for UiCx<'_> {
 		if let Some(at) = TimerAt::of_tick(self, tick_object)
 			&& let Some(engine_timer) = at.timer_mut(self)
 		{
-			timer_message_tick(0, 0, engine_timer, tick_object, 0);
+			timer_message_tick(engine_timer, tick_object);
 		}
 	}
 

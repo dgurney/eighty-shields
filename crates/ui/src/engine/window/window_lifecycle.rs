@@ -94,7 +94,7 @@ fn clear_fields(cx: &mut UiCx<'_>, id: WindowId) {
 /// engine's arena freed.
 pub(crate) fn delete_engine_surface(cx: &mut UiCx<'_>, surface: SurfaceRef) {
 	cx.engine(|calls, _| {
-		calls.with_surface(surface, |calls, s| s.delete_owned(calls, 1));
+		calls.with_surface(surface, |calls, s| s.delete_owned(calls));
 	});
 	cx.es.surfaces.remove(surface);
 }

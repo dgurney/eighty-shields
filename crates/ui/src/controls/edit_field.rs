@@ -73,7 +73,7 @@ impl TextField {
 	}
 
 	/// The field redrawn, for its vtable's slot that takes two arguments.
-	pub fn redraw_2(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) -> u32 {
+	pub fn redraw_2(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		dispatch::refresh(cx, id)
 	}
 }

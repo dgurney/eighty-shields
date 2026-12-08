@@ -361,7 +361,7 @@ pub fn test_worker_terrain(h: &mut Harness) {
 			.hex("rng", h.game_rng());
 		h.check(name, r);
 	}
-	for (name, city, x, y) in [
+	for (name, _city, x, y) in [
 		("forest_to_grassland", rome, 50, 36),
 		("marsh_to_grassland", veii, 50, 56),
 		("grassland_to_forest", rome, 49, 37),
@@ -372,8 +372,8 @@ pub fn test_worker_terrain(h: &mut Harness) {
 		// city_instruct_worker (0x00435ba0) tests this comparison
 		// before choosing a job that changes the terrain.
 		h.set_game_rng(SEED);
-		let fast = City::terraform_pays(&mut h.gs, city, x, y, kind, to, false);
-		let exact = City::terraform_pays(&mut h.gs, city, x, y, kind, to, true);
+		let fast = City::terraform_pays(&mut h.gs, x, y, kind, to, false);
+		let exact = City::terraform_pays(&mut h.gs, x, y, kind, to, true);
 		let r = Record::new()
 			.add("from", kind)
 			.add("to", to)

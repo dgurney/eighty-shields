@@ -127,8 +127,8 @@ fn case(preferences: u32) -> String {
 		"the start-up's init"
 	);
 	cx.gs.game.preferences = preferences;
-	let mut system = cx.gs.sound_system;
-	let result = super::sound_set_up(cx, &mut system);
+	let system = cx.gs.sound_system;
+	let result = super::sound_set_up(cx);
 
 	let mut out = String::new();
 	let gs = &*cx.gs;

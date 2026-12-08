@@ -528,7 +528,7 @@ impl CultureAdvisor {
 		temp_clear(cx);
 		let text = label(cx, id, 25);
 		temp_append_at(cx, &text);
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let back = SurfaceAt::Form(advisors(cx));
 		let width = surface_width(cx, back);
 		cx.with_surfaces(back, surface, |calls, back, surface| {
@@ -888,7 +888,7 @@ impl CultureAdvisor {
 				right: left + width,
 				bottom: top + height,
 			};
-			Form::redraw_rect(cx, id, Some(&mut rect), 0);
+			Form::redraw_rect(cx, id, Some(&mut rect));
 		}
 	}
 
@@ -1042,7 +1042,7 @@ impl CultureAdvisor {
 
 	/// The wheel (slot 0x64): the cities' or the buildings' rows, by the
 	/// side the mouse is on, a row up or down.
-	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) {
+	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32) {
 		tooltip_hide(cx);
 		let over_rows = x < 0x2d2;
 		let screen = advisor_mut(cx, id);
@@ -1344,12 +1344,7 @@ pub fn culture_compare_text(cx: &mut UiCx<'_>, mine: i32, theirs: i32) -> Vec<u8
 		*value = 2;
 	}
 	// The call at 0x004f8dfe keeps the receiver and two saved registers.
-	let k = civ3_game::city::city_culture::opinion(
-		cx.gs,
-		civ3_base::symbols::globals::UNKNOWN_00A2A7E8,
-		mine,
-		theirs,
-	);
+	let k = civ3_game::city::city_culture::opinion(cx.gs, mine, theirs);
 	scenario::record(&cx.gs.scenario.cultures, k)
 		.name
 		.view()

@@ -48,7 +48,7 @@ const KEPT_EVENT_HOOK: usize = 14;
 /// channel 1 (the effects) turned off without the preferences' sound
 /// effects and channel 0 (the music) without their music, and the window
 /// hooks' sounds cleared but event 14's. 0.
-pub fn sound_set_up(cx: &mut UiCx<'_>, system: &mut u16) -> u32 {
+pub fn sound_set_up(cx: &mut UiCx<'_>) -> u32 {
 	cx.gs.popup_choices_hook = Some(PopupChoicesHook::UnitSoundEvent);
 	cx.gs.popup_choices_shown.0 = SOUND_EVENT_DEFAULTS;
 	let ui = &mut cx.ui.ui_defaults;
@@ -56,7 +56,7 @@ pub fn sound_set_up(cx: &mut UiCx<'_>, system: &mut u16) -> u32 {
 	ui.ok_click = Some(SystemHook::OkClickSoundPlay);
 	ui.button_hover = Some(SystemHook::ButtonHoverSoundPlay);
 	main_menu_music(&mut cx.rules());
-	interface_sound_load(&mut cx.rules(), system);
+	interface_sound_load(&mut cx.rules());
 	let wave = SoundDevicePlace::Wave;
 	let menu = Scenario::resolve(&mut cx.rules(), MENU_MUSIC_FILENAME.get(), true).to_vec();
 	let menu_music = cx.gs.menu_music;

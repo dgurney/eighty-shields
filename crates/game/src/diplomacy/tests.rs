@@ -208,7 +208,7 @@ fn the_diplomacy_rules_give_the_cpp_ports_results() {
 	gs.flavor_relation_portion = F32::from_stored(0x3f66_6666);
 	for kind in -1..12 {
 		for sub in -1..3 {
-			affinity = mix(affinity, i32::from(item_lasts(kind, sub, 0)));
+			affinity = mix(affinity, i32::from(item_lasts(kind, sub)));
 		}
 	}
 	assert_eq!(affinity, AFFINITY_DIGEST, "the affinity's blend");

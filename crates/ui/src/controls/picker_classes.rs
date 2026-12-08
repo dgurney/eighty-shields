@@ -129,7 +129,7 @@ pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
 		Kind::ReplayPicker => replay_picker_choose(cx, picker),
 		Kind::VictoryStatusPicker => VictoryStatusPicker::choice_changed(cx, picker),
 		Kind::MpFiltersPicker => {
-			mp_filters_ping_chosen(cx, picker);
+			mp_filters_ping_chosen(cx);
 		}
 		Kind::GamespyPicker => vtable_dropped_trap("gamespy_picker_vtable", 0x8, "gamespy_staging"),
 		Kind::CivilopediaPicker => picker_click_sound(cx),

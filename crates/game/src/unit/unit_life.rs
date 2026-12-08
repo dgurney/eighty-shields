@@ -256,7 +256,7 @@ impl Unit {
 			cx.gs.units[u].r#type,
 		);
 		if let Some(city) = city_at(cx.gs, x, y)
-			&& City::can_take_outside_shields(cx.gs, city, 0)
+			&& City::can_take_outside_shields(cx.gs, city)
 		{
 			let cost = Player::unit_cost(cx.gs, owner, r#type, false) as u32 as i32;
 			let shields = cost / 4;

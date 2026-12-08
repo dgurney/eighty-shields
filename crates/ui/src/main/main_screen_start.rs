@@ -131,7 +131,7 @@ impl MainScreen {
 	/// of 12; each message's font of 10 points and white, RGB555's, with
 	/// the flag 0x80000000.
 	pub fn start_turns(cx: &mut UiCx<'_>, id: WindowId) {
-		MainScreen::scroll_to(cx, id, 0, 0, 0, 0);
+		MainScreen::scroll_to(cx, id, 0, 0, 0);
 		let city_font = font_get(cx, 0xa, 0);
 		let map_font = font_get(cx, 0xc, 2);
 		let s = screen_mut(cx, id);

@@ -405,7 +405,7 @@ pub fn test_espionage_targets(h: &mut Harness) {
 		// The AI mission picks the city without asking for a choice
 		// (espionage_start_sabotage, 0x00525ea0). Store the choice with
 		// the current order, which controls the value of saved shields.
-		let sabotage = Player::ai_sabotage_target(&mut h.gs, actor, target);
+		let sabotage = Player::ai_sabotage_target(&mut h.gs, target);
 		let factory = find_city(&h.gs, sabotage);
 		h.require(
 			factory.is_some_and(|f| owner(&h.gs, f) == target),

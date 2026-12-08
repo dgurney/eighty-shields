@@ -111,9 +111,9 @@ impl Surface {
 	}
 
 	/// The scalar deleting destructor used for a form's owned background
-	/// (slot 3): the destructor; the block freed for bit 0 of `flags` is the
-	/// surface's place, its owner's.
-	pub fn delete_owned(&mut self, owner: &mut dyn SurfaceOwner, flags: u32) {
+	/// (slot 3): the destructor; the block it frees is the surface's place,
+	/// its owner's.
+	pub fn delete_owned(&mut self, owner: &mut dyn SurfaceOwner) {
 		self.destruct(owner);
 	}
 
@@ -164,7 +164,7 @@ impl Surface {
 		0xffff_ffff
 	}
 
-	/// init(width, height, bits, flags, kind, unused): the surface released,
+	/// init(width, height, bits, flags, kind): the surface released,
 	/// and a jgl surface made of it through jgl's object (with `flags`, or 1
 	/// if neither they nor the surface's are given) and created of that size
 	/// and bits. Returns 0, the tables reset and the fonts set, or the jgl
@@ -177,7 +177,6 @@ impl Surface {
 		bits: u32,
 		flags: u32,
 		kind: u32,
-		unused: u32,
 	) -> u32 {
 		self.release_surface(owner.es());
 		let flags = jgl_flags(self, flags);
@@ -221,7 +220,7 @@ impl Surface {
 			Some(window) => owner.resize(window, self, width as i32, height as i32, 1, bits),
 			None => {
 				let kind = self.kind;
-				self.init(owner, width, height, bits, 0, kind, 0)
+				self.init(owner, width, height, bits, 0, kind)
 			}
 		};
 		owner.es().surface_creating = 0;
@@ -290,8 +289,7 @@ impl Surface {
 			if !has_extension(name.data(), length) {
 				name.append(civ3_base::literals::source::STR_PCX);
 			}
-			let Some(view) = mapped.open(&mut es.search_paths, name.view(), MappedFile::SEQUENTIAL)
-			else {
+			let Some(view) = mapped.open(&mut es.search_paths, name.view()) else {
 				break 'read Surface::NOT_FOUND;
 			};
 			// The view is the file whole: GetFileSize's.

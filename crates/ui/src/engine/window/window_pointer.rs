@@ -338,7 +338,7 @@ pub fn window_cursor_update(
 				let same = surface_width(cx, pending) == cw && surface_height(cx, pending) == ch;
 				if !same {
 					cx.with_surface(pending, |calls, s| {
-						s.init(calls, cw, ch, 0, 1, 0, 0);
+						s.init(calls, cw, ch, 0, 1, 0);
 					});
 				}
 			}

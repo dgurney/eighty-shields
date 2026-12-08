@@ -188,7 +188,7 @@ impl GameMenu {
 					.current_unit;
 				if let Some(u) = selected {
 					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					MainScreen::center_on(cx, screen, x, y, 0, 0, 0);
+					MainScreen::center_on(cx, screen, x, y, 0, 0);
 					return 0;
 				}
 				item
@@ -210,7 +210,7 @@ impl GameMenu {
 				*zoomed = u8::from(*zoomed == 0);
 				let s = cx.ui.windows.part::<MainScreen>(screen);
 				let (x, y) = (s.scroll_x, s.scroll_y);
-				MainScreen::scroll_to(cx, screen, x, y, 0, 1);
+				MainScreen::scroll_to(cx, screen, x, y, 1);
 				0
 			}
 			_ => item,
@@ -249,7 +249,7 @@ impl GameMenu {
 				0
 			}
 			4 => {
-				MainScreen::retire(cx, screen);
+				MainScreen::retire(cx);
 				0
 			}
 			5 => {

@@ -642,9 +642,9 @@ impl Popup {
 		let p = popup(cx, id);
 		let step = p.button_width + p.button_gap;
 		let first_x = p.button_bottom;
-		let mut at_y = p.height - p.button_bottom - p.button_height - p.unknown_1fc4;
+		let at_y = p.height - p.button_bottom - p.button_height - p.unknown_1fc4;
 		let mut at_x = first_x;
-		let mut toggle = 0u32;
+		let toggle = 0u32;
 		let ok_pictures = p.ok_pictures;
 		let cancel_pictures = p.cancel_pictures;
 		if ok_pictures.iter().all(Option::is_some) && p.flags & Popup::NO_OK == 0 {
@@ -652,7 +652,7 @@ impl Popup {
 			let width = cx.es.sprites[ok_pictures[0].expect("all three")].width;
 			at_x = fw - 3 * width;
 		}
-		crate::dispatch::position_buttons(cx, id, &mut at_x, &mut at_y, &mut toggle);
+		crate::dispatch::position_buttons(cx, id, &mut at_x);
 		let placed_x = at_x;
 		let y = at_y;
 		let toggled = toggle;
@@ -867,11 +867,7 @@ impl Popup {
 					sound: sound.number,
 					enabled: sound.volume,
 				};
-				civ3_game::audio_policy::unit_sound_event(
-					&mut cx.rules(),
-					&[event],
-					u32::from(shown),
-				);
+				civ3_game::audio_policy::unit_sound_event(&mut cx.rules(), &[event]);
 			}
 		}
 	}

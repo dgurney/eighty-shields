@@ -179,7 +179,7 @@ impl City {
 			let index = map.tile_index(x, y);
 			let mut kind = terrain_kind(cx.gs, map.tile(cx.gs, index));
 			let to = cx.gs.tiles[map.tile(cx.gs, index)].terrain_rule_70(cx.gs);
-			if to != -1 && City::terraform_pays(cx.gs, city, x, y, kind, to, exact as u8 != 0) {
+			if to != -1 && City::terraform_pays(cx.gs, x, y, kind, to, exact as u8 != 0) {
 				kind = to;
 			}
 			let irrigate = City::prefers_irrigation(cx, city, x, y, kind, exact);
@@ -311,7 +311,7 @@ impl City {
 		}
 		let kind = terrain_kind(cx.gs, tile(cx.gs));
 		let to = cx.gs.tiles[tile(cx.gs)].terrain_rule_70(cx.gs);
-		if to != -1 && City::terraform_pays(cx.gs, city, x, y, kind, to, exact as u8 != 0) {
+		if to != -1 && City::terraform_pays(cx.gs, x, y, kind, to, exact as u8 != 0) {
 			let may = if kind == Tile::FOREST {
 				can(CAN_CLEAR_FOREST)
 			} else if (Tile::JUNGLE..=Tile::MARSH).contains(&kind) {
@@ -367,7 +367,6 @@ impl City {
 	/// irrigation; else where it doubles it.
 	pub fn terraform_pays(
 		gs: &mut GameState,
-		city: CityRef,
 		x: i32,
 		y: i32,
 		kind: i32,
@@ -518,7 +517,7 @@ impl City {
 			}
 			let mut there = terrain_kind(cx.gs, tile_at(cx.gs, nx, ny));
 			let to = cx.gs.tiles[tile_at(cx.gs, nx, ny)].terrain_rule_70(cx.gs);
-			if to != -1 && City::terraform_pays(cx.gs, city, nx, ny, there, to, exact as u8 != 0) {
+			if to != -1 && City::terraform_pays(cx.gs, nx, ny, there, to, exact as u8 != 0) {
 				there = to;
 			}
 			if City::prefers_irrigation(cx, city, nx, ny, there, exact) {

@@ -49,7 +49,7 @@ impl LineRenderer {
 
 	/// The scalar deleting destructor (0x0062b170), whose destructor only
 	/// restores the class's vtable (the object's place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self) {
 		self.vtable = civ3_base::vtable!(LINE_RENDERER_VTABLE);
 	}
 

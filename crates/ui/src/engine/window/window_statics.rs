@@ -116,10 +116,10 @@ impl ExitDestroyer {
 				crate::mp::mp_setup_session::mp_session_static_destroy(cx);
 			}
 			ExitDestroyer::MpEmptyStaticDestroy => {
-				crate::mp::mp_setup_session::mp_empty_static_destroy(cx);
+				crate::mp::mp_setup_session::mp_empty_static_destroy();
 			}
 			ExitDestroyer::MpPlayerRecordsStaticDestroy => {
-				crate::mp::mp_setup_session::mp_player_records_static_destroy(cx);
+				crate::mp::mp_setup_session::mp_player_records_static_destroy();
 			}
 			ExitDestroyer::MpSessionGameDestroy => crate::mp::mp_lobby::mp_session_game_destroy(cx),
 			ExitDestroyer::AdvisorWordsDestroy => {

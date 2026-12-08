@@ -321,10 +321,9 @@ impl ListBox {
 				let row_id = list_box_id_at(cx, id, row);
 				let parent = cx.ui.windows.window(id).parent.expect("the box's parent");
 				dispatch::list_selection(cx, parent, row_id);
-				let notice = cx.ui.list_box_notice;
-				let chosen = list_box_id_at(cx, id, row);
+				list_box_id_at(cx, id, row);
 				let parent = cx.ui.windows.window(id).parent.expect("the box's parent");
-				dispatch::list_selection_notice(cx, parent, chosen, notice);
+				dispatch::list_selection_notice(cx, parent);
 				let parent = cx.ui.windows.window(id).parent.expect("the box's parent");
 				update_holder(cx, parent);
 			}

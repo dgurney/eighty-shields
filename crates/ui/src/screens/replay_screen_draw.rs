@@ -97,7 +97,7 @@ fn draw_texts(cx: &mut UiCx<'_>, id: WindowId, title: &mut UiRect) {
 		bottom: 0x2f,
 	};
 	set_temp(cx, labels::REPLAY_TITLE);
-	text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+	text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 	let text = temp(cx);
 	Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, title, text.len() as i32);
 	set_font(cx, id, 0x12);

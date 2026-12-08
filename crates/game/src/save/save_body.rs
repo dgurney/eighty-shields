@@ -240,7 +240,7 @@ fn place_unit(cx: &mut Cx<'_>, u: UnitRef, selected: &mut Option<UnitRef>) {
 	let owner = cx.gs.units[u].owner;
 	let era = cx.gs.players[owner as usize].era;
 	let mut path = *cx.es.temp_str;
-	Scenario::animation_path(cx, u, era, path.data_mut(), owner);
+	Scenario::animation_path(cx, u, era, path.data_mut());
 	*cx.es.temp_str = path;
 	let unit_owner = cx.gs.units[u].owner;
 	UnitArt::load_animation(

@@ -163,15 +163,10 @@ impl MappedFile {
 		}
 	}
 
-	/// open(path, sequential): what it had closed, the file found along the
+	/// open(path): what it had closed, the file found along the
 	/// search path (`search_paths`, the engine state's), or `path` itself,
 	/// opened and mapped: its view, or none.
-	pub fn open(
-		&mut self,
-		search_paths: &mut [u8; 0x400],
-		path: &[u8],
-		sequential: u32,
-	) -> Option<&mut [u8]> {
+	pub fn open(&mut self, search_paths: &mut [u8; 0x400], path: &[u8]) -> Option<&mut [u8]> {
 		self.close();
 		let found = find(search_paths, path).then(|| cstr::view(&search_paths[BUFFER..]));
 		let handle = file::open(
@@ -190,10 +185,10 @@ impl MappedFile {
 		Some(self.view.insert(MappedView(view)).0.bytes_mut())
 	}
 
-	/// create(path, size, sequential): the file made, `size` bytes long, and
+	/// create(path, size): the file made, `size` bytes long, and
 	/// mapped for writing, its view zeroed. The size is kept before the file
 	/// is made.
-	pub fn create(&mut self, path: &[u8], size: u32, sequential: u32) -> Option<&mut [u8]> {
+	pub fn create(&mut self, path: &[u8], size: u32) -> Option<&mut [u8]> {
 		self.close();
 		self.file_size = size;
 		let handle = file::open(
@@ -629,9 +624,7 @@ mod tests {
 		writeln!(o, "close: {}", text_close(&mut es)).unwrap();
 
 		let mut file = MappedFile::new();
-		let first = file
-			.open(&mut es.search_paths, b"t2.txt", MappedFile::SEQUENTIAL)
-			.map(|v| v[0]);
+		let first = file.open(&mut es.search_paths, b"t2.txt").map(|v| v[0]);
 		writeln!(
 			o,
 			"mapped: {:?} size {}",
@@ -644,15 +637,13 @@ mod tests {
 		writeln!(
 			o,
 			"missing: {}",
-			file.open(&mut es.search_paths, b"nothing.bin", 0).is_none()
+			file.open(&mut es.search_paths, b"nothing.bin").is_none()
 		)
 		.unwrap();
-		let made = file.create(b"made.bin", 16, 0).map(|view| view[3] = 7);
+		let made = file.create(b"made.bin", 16).map(|view| view[3] = 7);
 		writeln!(o, "created: {} size {}", made.is_some(), file.file_size).unwrap();
 		file.close();
-		let byte = file
-			.open(&mut es.search_paths, b"made.bin", 0)
-			.map(|v| v[3]);
+		let byte = file.open(&mut es.search_paths, b"made.bin").map(|v| v[3]);
 		writeln!(o, "reopened: size {} byte3 {byte:?}", file.file_size).unwrap();
 		file.close();
 

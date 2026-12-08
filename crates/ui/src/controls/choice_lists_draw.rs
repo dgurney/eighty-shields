@@ -248,15 +248,9 @@ fn place_row(cx: &mut UiCx<'_>, l: Choices, row: i32) -> Option<RowPlace> {
 /// hovered, 0 neither); where it declines, its background copied from the
 /// parent's surface under it: whether it declined, and the rectangle as
 /// the parent leaves it.
-fn parent_declines(
-	cx: &mut UiCx<'_>,
-	l: Choices,
-	row: i32,
-	at: RowPlace,
-	how: u32,
-) -> (bool, UiRect) {
+fn parent_declines(cx: &mut UiCx<'_>, l: Choices, row: i32, at: RowPlace) -> (bool, UiRect) {
 	let p = l.part(cx);
-	let mut rect = UiRect {
+	let rect = UiRect {
 		left: at.x,
 		top: at.y,
 		right: p.column_width + at.x,
@@ -264,8 +258,8 @@ fn parent_declines(
 	};
 	let (px, py, column_width) = (p.x, p.y, p.column_width);
 	let parent = l.parent(cx).expect("a drawn control is in its parent");
-	let row_id = list_box_id_at(cx, l.id(), row);
-	if dispatch::draw_control_row(cx, parent, Some(l.id()), row_id, how, &mut rect) != 0 {
+	list_box_id_at(cx, l.id(), row);
+	if dispatch::draw_control_row(cx, parent) != 0 {
 		return (false, rect);
 	}
 	cx.with_surfaces(SurfaceAt::Form(parent), l.surface(), |calls, from, onto| {
@@ -435,12 +429,10 @@ impl RadioListState {
 		let Some(at) = place_row(cx, l, row) else {
 			return;
 		};
-		let hovered = l.part(cx).hovered_row == row;
-		let how = if chosen { 2 } else { u32::from(hovered) };
 		let state = RadioListState::of(&cx.ui.windows, id);
 		let (images, chosen_color, hover_color) =
 			(state.images, state.chosen_color, state.hover_color);
-		let (declined, mut rect) = parent_declines(cx, l, row, at, how);
+		let (declined, mut rect) = parent_declines(cx, l, row, at);
 		if declined && let (Some(first), Some(second)) = (images[0], images[1]) {
 			if chosen {
 				draw_picture(cx, l, second, at, &rect);
@@ -492,10 +484,8 @@ impl CheckBoxState {
 		let Some(at) = place_row(cx, l, row) else {
 			return;
 		};
-		let hovered = l.part(cx).hovered_row == row;
-		let how = if checked { 2 } else { u32::from(hovered) };
 		let images = CheckBoxState::of(&cx.ui.windows, id).images;
-		let (declined, mut rect) = parent_declines(cx, l, row, at, how);
+		let (declined, mut rect) = parent_declines(cx, l, row, at);
 		if declined && let [Some(unchecked), Some(hover), Some(marked)] = images {
 			let sprite = if l.part(cx).hovered_row == row {
 				hover
@@ -522,7 +512,7 @@ pub fn radio_list_paint(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let Some(parent) = l.parent(cx) else {
 		return 0;
 	};
-	if dispatch::draw_control_background(cx, parent, Some(id)) == 0 {
+	if dispatch::draw_control_background(cx, parent) == 0 {
 		let height = surface_height(cx, l.surface());
 		let width = surface_width(cx, l.surface());
 		let p = l.part(cx);

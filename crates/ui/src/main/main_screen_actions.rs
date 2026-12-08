@@ -73,7 +73,7 @@ impl MainScreen {
 		};
 		if step {
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			result = Unit::step_toward(&mut cx.rules(), u, direction, false, 0, no_ask);
+			result = Unit::step_toward(&mut cx.rules(), u, direction, false, no_ask);
 			if cx.gs.units[u].x == x && cx.gs.units[u].y == y && moves_left(cx, u) > 0 {
 				let gui = cx.ui.windows.part::<MainScreen>(id).main_gui.id;
 				dispatch::refresh(cx, gui);
@@ -90,14 +90,7 @@ impl MainScreen {
 
 	/// The bombardment or precision strike (mode 0x21) a mode's click
 	/// orders at (x, y).
-	pub fn unit_action(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		u: Option<UnitRef>,
-		x: i32,
-		y: i32,
-		mode: i32,
-	) {
+	pub fn unit_action(cx: &mut UiCx<'_>, u: Option<UnitRef>, x: i32, y: i32, mode: i32) {
 		let Some(u) = u else {
 			return;
 		};
@@ -127,7 +120,7 @@ impl MainScreen {
 
 	/// The road, railroad or colony to a tile of its landmass (modes 0x11
 	/// to 0x13).
-	pub fn unit_target(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, x: i32, y: i32, mode: i32) {
+	pub fn unit_target(cx: &mut UiCx<'_>, u: UnitRef, x: i32, y: i32, mode: i32) {
 		let map = &cx.gs.scenario.map;
 		if !map.in_bounds(x, y) {
 			return;

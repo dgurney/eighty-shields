@@ -89,13 +89,13 @@ fn init_engine_and_scenario(cx: &mut UiCx<'_>) {
 	cx.es.text_palette = Some(cx.es.static_palette);
 	cx.es.color_key = 0x8000_7c1f;
 	Graphsy::start(cx);
-	let rect = UiRect {
+	let _rect = UiRect {
 		left: 0,
 		top: 0,
 		right: 1024,
 		bottom: 768,
 	};
-	unit_art::set_up(cx.es, &rect);
+	unit_art::set_up(cx.es);
 	save_version_reset(cx.gs);
 	cx.gs.scenario.screen_width = 1024;
 	cx.gs.scenario.screen_height = 768;

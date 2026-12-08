@@ -692,7 +692,7 @@ impl Unit {
 		let from_y = map.wrap_y(y - 2 * offset_a);
 		let owner = cx.gs.units[u].owner;
 		let era = player(cx.gs, owner as u32).era;
-		Scenario::animation_path(cx, u, era, &mut path, owner);
+		Scenario::animation_path(cx, u, era, &mut path);
 		let path = civ3_base::text::cstr::view(&path).to_vec();
 		UnitArt::load_animation(cx, &path, AnimationAt::Engine(effect), 0, !0, 1, true);
 		{

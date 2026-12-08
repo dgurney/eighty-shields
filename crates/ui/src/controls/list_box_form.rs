@@ -150,10 +150,9 @@ pub fn list_box_chosen(cx: &mut UiCx<'_>, form: WindowId, _: u32, _: u32) {
 	};
 	let id = list_box_selected_id(cx, form);
 	dispatch::list_row_chosen(cx, parent, id);
-	let notice = cx.ui.list_box_notice;
 	let again = parent_of(cx, form).expect("the box's parent");
-	let id = list_box_selected_id(cx, form);
-	dispatch::list_row_notice(cx, again, id, notice);
+	list_box_selected_id(cx, form);
+	dispatch::list_row_notice(cx, again);
 	let parent = parent_of(cx, form).expect("the box's parent");
 	if let Some(hook) = cx.ui.windows.window(parent).event_hooks[CHOICE_HOOK] {
 		SoundProxy::play(cx.es, hook);

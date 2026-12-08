@@ -338,7 +338,7 @@ impl City {
 	/// it: a land unit that captures no one, can rescue none and can defend,
 	/// of offence or defence (for a type, one of defence above 0); a ship or
 	/// an aircraft with room left (for a type, of a capacity above 0).
-	pub fn counts_unit(gs: &mut GameState, city: CityRef, u: Option<UnitRef>, r#type: i32) -> u32 {
+	pub fn counts_unit(gs: &mut GameState, u: Option<UnitRef>, r#type: i32) -> u32 {
 		let t = scenario::unit_type(gs, u.map_or(r#type, |u| gs.units[u].r#type));
 		let (class, capacity, defence) = (t.unit_class, t.capacity, t.defence);
 		if class == UnitType::SEA || class == UnitType::AIR {
@@ -419,7 +419,7 @@ impl City {
 		let (mut carried, mut captors, mut counted) = (0, 0, 0);
 		let land = gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].get_landmass();
 		let away = Player::capital_landmass(gs, owner) != i32::from(land);
-		let counts = |gs: &mut GameState, u: UnitRef| City::counts_unit(gs, city, Some(u), -1) != 0;
+		let counts = |gs: &mut GameState, u: UnitRef| City::counts_unit(gs, Some(u), -1) != 0;
 		let mut next = 0;
 		if gs.scenario.map.in_bounds(cx_, cy_) {
 			let mut walk = Stack { next: &mut next };

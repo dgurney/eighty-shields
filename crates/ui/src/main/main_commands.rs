@@ -278,7 +278,7 @@ impl MainScreen {
 					}
 					if mine_screen(cx)
 						&& !is_multiplayer(cx.gs)
-						&& MainScreen::confirm_upgrade(cx, id, u) == 0
+						&& MainScreen::confirm_upgrade(cx, u) == 0
 					{
 						return 1;
 					}

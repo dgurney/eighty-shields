@@ -86,7 +86,7 @@ fn nth_city(cx: &UiCx<'_>, p: i32, n: i32) -> Option<CityRef> {
 impl MilitaryAdvisor {
 	/// Whether the player may see p's units: its own, by the debug bit or
 	/// by the other's military map.
-	pub fn sees(cx: &mut UiCx<'_>, id: WindowId, p: i32) -> bool {
+	pub fn sees(cx: &mut UiCx<'_>, p: i32) -> bool {
 		p == screen_player(cx) || sees_inline(cx, p)
 	}
 
@@ -163,7 +163,7 @@ impl MilitaryAdvisor {
 					continue;
 				}
 				let q = shown(cx, id);
-				if !MilitaryAdvisor::sees(cx, id, q) && !spy(cx, q) {
+				if !MilitaryAdvisor::sees(cx, q) && !spy(cx, q) {
 					continue;
 				}
 			}

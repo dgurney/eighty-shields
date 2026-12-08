@@ -87,7 +87,7 @@ impl MpSession {
 	/// (0x0048fa60, mp_send_game_setup) On the host, the setup with this
 	/// version to every machine, once for each record that has a machine.
 	/// The argument is not read.
-	pub fn send_game_setup(cx: &mut UiCx<'_>, id: WindowId, unused: i32) {
+	pub fn send_game_setup(cx: &mut UiCx<'_>) {
 		if !is_multiplayer_host(cx.gs) {
 			return;
 		}
@@ -110,7 +110,7 @@ impl MpSession {
 	/// (0x0048fb30, mp_send_player) The record of `slot` to every machine, by
 	/// this machine where it is its own or on the host, where the record has
 	/// an id or a kind other than remote. The second argument is not read.
-	pub fn send_player(cx: &mut UiCx<'_>, id: WindowId, slot: i32, unused: i32) {
+	pub fn send_player(cx: &mut UiCx<'_>, slot: i32) {
 		let mut message = SetupPlayerMessage::default();
 		make_message(cx, &mut message);
 		if local_slot(cx) != slot && !is_multiplayer_host(cx.gs) {
@@ -152,7 +152,7 @@ impl MpSession {
 			}
 			cx.ui.net.mp_records_pending = 0;
 		}
-		MpSession::send_game_setup(cx, id, 1);
+		MpSession::send_game_setup(cx);
 		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id == 0 {
 				continue;
@@ -273,8 +273,8 @@ impl MpSession {
 
 	/// (0x00491be0, mp_session_player_left) A machine of id `player` gone:
 	/// "<name> has left the game." in the log or to the other machines, and
-	/// its slot to every machine (kind 5). `name` is not read.
-	pub fn player_left(cx: &mut UiCx<'_>, id: WindowId, name: &[u8], player: u32) {
+	/// its slot to every machine (kind 5).
+	pub fn player_left(cx: &mut UiCx<'_>, id: WindowId, player: u32) {
 		let mut slot = 0;
 		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id == player {

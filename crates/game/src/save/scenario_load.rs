@@ -187,8 +187,8 @@ impl Scenario {
 		progress(cx, 1);
 		set_script_path(cx);
 		progress(cx, 1);
-		let mut system = cx.gs.sound_system;
-		interface_sound_load(cx, &mut system);
+		let system = cx.gs.sound_system;
+		interface_sound_load(cx);
 		cx.gs.sound_system = system;
 		progress(cx, 1);
 		cx.ui.load_scenario_art(cx.gs, cx.es, keep);

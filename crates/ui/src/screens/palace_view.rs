@@ -358,7 +358,7 @@ impl PalaceView {
 		let (sw, sh) = (screen_w(cx), screen_h(cx));
 		let surface = view(cx, id).surface.0;
 		cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {
-			s.init(calls, sw as u32, sh as u32, 8, 1, 0, 0);
+			s.init(calls, sw as u32, sh as u32, 8, 1, 0);
 		});
 		let (w, h) = (screen_w(cx), screen_h(cx));
 		cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {

@@ -224,7 +224,7 @@ impl WondersScreen {
 		temp_clear(cx);
 		let title = label(cx, id, WonderLabel::Title);
 		cx.es.temp_append(title.view());
-		text_spread(cx.es.temp_str.data_mut(), 0x104, 0x20, 2);
+		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let mut b = UiRect {
 			left: 0xf7,
 			top: 0x15,

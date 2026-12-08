@@ -59,7 +59,7 @@ impl TextReader {
 
 	/// The deleting destructor (slot 0): the reader's release (the reader's
 	/// place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self) {
 		self.destruct();
 	}
 
@@ -217,7 +217,7 @@ impl TextIndex {
 
 	/// The scalar deleting destructor's destruction (the index's place is
 	/// the engine state's).
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self) {
 		self.destruct();
 	}
 
@@ -316,7 +316,7 @@ impl StringPool {
 
 	/// The scalar deleting destructor's destruction, its arena's (the
 	/// pool's place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
+	pub fn scalar_deleting_destructor(&mut self) {
 		self.arena.destruct();
 	}
 

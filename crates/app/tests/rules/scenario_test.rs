@@ -150,14 +150,14 @@ fn test_file_dialog_cancel(h: &mut Harness) {
 			.add("same_title", dialog.title.view() == path)
 			.add("same_extension", dialog.extension.view() == b"SAV")
 			.add("same_filter", dialog.filter.view() == b"Save Files");
-		dialog.scalar_deleting_destructor(0);
+		dialog.scalar_deleting_destructor();
 		h.check_in(function, address, "cancelled", r);
 	};
 	check(h, "file_dialog_save", "0x0062e250", |dialog| {
-		dialog.save(false, 1)
+		dialog.save(false)
 	});
 	check(h, "file_dialog_open", "0x0062e360", |dialog| {
-		dialog.open(false, 1)
+		dialog.open(false)
 	});
 }
 

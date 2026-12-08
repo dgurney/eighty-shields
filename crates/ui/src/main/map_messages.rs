@@ -174,7 +174,7 @@ impl MapMessage {
 			let s = cx.ui.windows.part::<MainScreen>(main);
 			if s.tile_on_screen(cx.gs, x0, y0, 4, 6) == 0 {
 				cx.ui.windows.part_mut::<MainScreen>(main).blink = 0;
-				MainScreen::center_on(cx, main, x0, y0, 0, 0, 0);
+				MainScreen::center_on(cx, main, x0, y0, 0, 0);
 				game_prepare_screens(cx);
 			} else if s.turn_waiting == 0 {
 				// The animator draws no frame while the turn does not wait
