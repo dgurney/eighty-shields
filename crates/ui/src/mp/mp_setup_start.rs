@@ -888,15 +888,14 @@ impl MpWaitingPopup {
 
 /// The start's waiting popup's deleting destructor (0x00495a50): the
 /// destructor, and the storage freed where `flags` has 1.
-pub fn mp_waiting_popup_delete(cx: &mut UiCx<'_>, id: WindowId, flags: i32) -> WindowId {
+pub fn mp_waiting_popup_delete(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 	MpWaitingPopup::destruct(cx, id);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, id);
 	}
-	id
 }
 
 /// The same from its surface part (0x00495f70, Form::surface_at into it).
-pub fn mp_waiting_popup_surface_delete(cx: &mut UiCx<'_>, id: WindowId, flags: i32) -> WindowId {
-	mp_waiting_popup_delete(cx, id, flags)
+pub fn mp_waiting_popup_surface_delete(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+	mp_waiting_popup_delete(cx, id, free);
 }

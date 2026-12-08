@@ -347,16 +347,16 @@ impl MpLobby {
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
 	/// storage freed where `flags` has 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		MpLobby::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		MpLobby::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		MpLobby::delete_instance(cx, id, free);
 	}
 
 	/// Its art read (0x0047e4a0): the background, the bar and the buttons'

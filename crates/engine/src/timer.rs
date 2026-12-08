@@ -211,16 +211,6 @@ impl EngineTimer {
 		}
 	}
 
-	/// The scalar deleting destructor's destruction (`reset`); the timer's
-	/// place is its owner's to free.
-	pub fn scalar_deleting_destructor(
-		&mut self,
-		graphics: Option<GraphsyRef>,
-		sink: &mut dyn TimerSink,
-	) {
-		self.destruct(graphics, sink);
-	}
-
 	/// The destructor: `reset`.
 	pub fn destruct(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) {
 		self.reset(graphics, sink);

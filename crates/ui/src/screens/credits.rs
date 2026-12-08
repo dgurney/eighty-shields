@@ -826,16 +826,16 @@ impl Credits {
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its scalar deleting
 	/// destructor.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Credits::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same from its surface's vtable
 	/// (slot 0xc), whose `this` is 0x274 into the form.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		Credits::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		Credits::delete_instance(cx, id, free);
 	}
 }

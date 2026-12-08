@@ -251,13 +251,13 @@ impl Flavors {
 	/// The vtable's slot 0 of the scenario's: the destructor (the reset
 	/// first, which leaves as many flavours as its count, then the
 	/// vector's: each flavour destroyed and its block freed), and with
-	/// `flags` bit 0 the object freed.
-	pub fn delete_with(cx: &mut Cx<'_>, flags: u32) {
+	/// where `free` the object freed.
+	pub fn delete_with(cx: &mut Cx<'_>, free: bool) {
 		Flavors::reset(cx);
 		if let Some(f) = cx.gs.scenario.flavors.as_deref_mut() {
 			f.flavors.first = Vec::new();
 		}
-		if flags & 1 != 0 {
+		if free {
 			cx.gs.scenario.flavors = None;
 		}
 	}

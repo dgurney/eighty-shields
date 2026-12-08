@@ -72,20 +72,6 @@ pub fn region_entry_clear(entry: &mut RegionEntry, entries_moving: u32) {
 	}
 }
 
-/// The entries' vector deleting destructor, of the array `entries` whose
-/// first it is called on: for `flags` bit 1 (new[]'s block, the count in
-/// the dword before the entries) every entry destroyed, the last first,
-/// else the first. The array's place is its map's to free.
-pub fn region_entry_delete(entries: &mut [RegionEntry], flags: u8, entries_moving: u32) {
-	if flags & 2 != 0 {
-		for entry in entries.iter_mut().rev() {
-			entry.destruct(entries_moving);
-		}
-	} else if let Some(entry) = entries.first_mut() {
-		entry.destruct(entries_moving);
-	}
-}
-
 /// The map's fields as its constructor sets them, its timer reset.
 pub fn region_map_initialize(
 	map: &mut RegionMap,
@@ -113,7 +99,7 @@ pub fn region_map_clear(
 	sink: &mut dyn TimerSink,
 ) {
 	if let Some(mut entries) = map.entries.take() {
-		RegionEntry::delete_with(&mut entries, 3, 0);
+		RegionEntry::delete_all(&mut entries, 0);
 	}
 	region_map_initialize(map, graphics, sink);
 }
@@ -153,7 +139,7 @@ pub fn region_map_grow(es: &mut EngineState, map: &mut RegionMap) {
 	}
 	es.region_entries_moving = 1;
 	if let Some(mut old) = map.entries.take() {
-		RegionEntry::delete_with(&mut old, 3, es.region_entries_moving);
+		RegionEntry::delete_all(&mut old, es.region_entries_moving);
 	}
 	es.region_entries_moving = 0;
 	map.entries = Some(array);

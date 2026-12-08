@@ -143,14 +143,6 @@ impl Sprite {
 		self.release(es);
 	}
 
-	/// The vector deleting destructor (slot 0, 0x00419160): with the flags'
-	/// bit 1 an array of sprites, each destroyed from the last, which is the
-	/// array's holder's to do (`FlcPlayer::release` its cache's), else the
-	/// one sprite; the block freed for bit 0 is its holder's place.
-	pub fn vector_deleting_destructor(&mut self, es: &mut EngineState) {
-		self.destruct(es);
-	}
-
 	/// Its jgl sprite destroyed (jgl's destructor clears `jgl_sprite`), its
 	/// deferred file and its own palette freed, and no size; nothing where
 	/// there is no graphics object.
@@ -164,12 +156,7 @@ impl Sprite {
 			// release deleted is gone, as its destructor cleared the
 			// original's pointer to it.
 			if es.jgl_state.sprites.contains(graphics) {
-				JglSprite::delete_object(
-					&mut es.jgl_state,
-					graphics,
-					1,
-					Some(&mut self.jgl_sprite),
-				);
+				JglSprite::delete(&mut es.jgl_state, graphics, Some(&mut self.jgl_sprite));
 			}
 			self.jgl_sprite = None;
 		}

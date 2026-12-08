@@ -111,17 +111,17 @@ impl Button {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Button::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: its surface's slot 3, which reaches
 	/// the button's.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		Button::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		Button::delete_instance(cx, id, free);
 	}
 }

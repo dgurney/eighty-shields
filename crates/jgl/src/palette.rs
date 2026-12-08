@@ -286,18 +286,10 @@ impl Palette {
 		jgl.global_palette_made
 	}
 
-	/// Slot 0x00: the palette destroyed, and freed for bit 0 of `flags`.
-	pub fn do_delete_object(
-		jgl: &mut JglState,
-		palette: PaletteRef,
-		flags: u32,
-		holder: Option<&mut dyn PaletteHolder>,
-	) -> Option<PaletteRef> {
+	/// The palette destroyed and freed (slot 0x00).
+	pub fn delete(jgl: &mut JglState, palette: PaletteRef, holder: Option<&mut dyn PaletteHolder>) {
 		Self::destruct(jgl, palette, holder);
-		if flags & 1 != 0 {
-			jgl.palettes.remove(palette);
-		}
-		Some(palette)
+		jgl.palettes.remove(palette);
 	}
 
 	/// Slot 0x10: `count` entries from `first` copied out as RGB triples, as

@@ -122,7 +122,7 @@ impl Scenario {
 	/// FLAV's object deleted and made anew (0x00595a70).
 	pub fn renew_flavors(cx: &mut Cx<'_>) {
 		if cx.gs.scenario.flavors.is_some() {
-			Flavors::delete_with(cx, 1);
+			Flavors::delete_with(cx, true);
 		}
 		cx.gs.scenario.flavors = Some(Flavors::new(cx));
 	}

@@ -110,12 +110,12 @@ impl UnitTypeArt {
 			let a = &es.unit_type_arts[art];
 			let (flc, version) = (a.loaded.items()[k as usize], a.version);
 			if let Some(flc) = flc {
-				Flc::delete_with(es, flc, 1);
+				Flc::delete_with(es, flc, true);
 			}
 			if version == 0
 				&& let Some(flc) = second_flc(&es.unit_type_arts[art], k)
 			{
-				Flc::delete_with(es, flc, 1);
+				Flc::delete_with(es, flc, true);
 			}
 			k += 1;
 		}
@@ -156,10 +156,10 @@ impl UnitTypeArt {
 	}
 
 	/// Its vtable's slot 0: the scalar deleting destructor, the art freed
-	/// for bit 0 of `flags`.
-	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, flags: u32) {
+	/// where `free`.
+	pub fn delete_with(es: &mut EngineState, art: UnitTypeArtRef, free: bool) {
 		UnitTypeArt::destruct(es, art);
-		if flags & 1 != 0 {
+		if free {
 			es.unit_type_arts.remove(art);
 		}
 	}
@@ -182,7 +182,7 @@ impl UnitTypeArt {
 			u32::from(flags == 0xffff_ffff),
 		) != 0
 		{
-			Flc::delete_with(es, flc, 1);
+			Flc::delete_with(es, flc, true);
 			let a = &mut es.unit_type_arts[art];
 			a.flcs.push_dword(None);
 			a.flcs2.push_dword(None);
@@ -427,7 +427,7 @@ fn resolve(paths: &mut dyn ArtPaths, es: &mut EngineState, name: &[u8]) -> Vec<u
 
 // The deleting destructors of the art's lists (of the FLCs, the sounds, the
 // frames' lengths and counts) and of the INI reader's list of the FLCs'
-// names: the array freed; the block, for bit 0, is the list's owner's.
+// names: the array freed; the block is the list's owner's to free.
 impl UnitArtFlcs {
 	pub fn delete_with(&mut self) {
 		self.destruct();
@@ -564,7 +564,7 @@ impl UnitArt {
 			.expect("a list's head is linked");
 		while node != loaded {
 			if let Some(held) = es.unit_art_nodes[node].value {
-				UnitTypeArt::delete_with(es, held, 1);
+				UnitTypeArt::delete_with(es, held, true);
 			}
 			node = es.unit_art_nodes[node].next.expect("a linked node");
 		}
@@ -597,12 +597,6 @@ impl UnitArt {
 				es.unit_art.released_count = 0;
 			}
 		}
-	}
-
-	/// The scalar deleting destructor of the engine's unit art (its place is
-	/// the engine state's).
-	pub fn scalar_deleting_destructor(es: &mut EngineState) {
-		UnitArt::destruct(es);
 	}
 
 	/// UnitArt::release_animation(animation) (0x00406200): its hold on its

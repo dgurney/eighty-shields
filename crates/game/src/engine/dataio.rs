@@ -368,8 +368,8 @@ pub trait DataIO {
 	}
 
 	/// Slot 0, the scalar deleting destructor: the class's destructor, and
-	/// with `flags` bit 0 the object freed.
-	fn delete_this(&mut self, cx: &mut Cx<'_>, flags: u32);
+	/// where `free` the object freed.
+	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool);
 
 	/// serialize(write, bytes): the record written at `bytes` if `write`,
 	/// else read from there, through the vtable.

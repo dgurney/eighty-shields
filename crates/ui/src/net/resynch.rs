@@ -50,7 +50,7 @@ pub(crate) fn clear_list(list: &mut TripleList) {
 	let mut node = list.head;
 	while let Some(item) = node {
 		let next = list.nodes[item].next;
-		TripleNode::delete_with(&mut list.nodes, item, 1);
+		TripleNode::delete_with(&mut list.nodes, item, true);
 		node = next;
 	}
 	list.head = None;

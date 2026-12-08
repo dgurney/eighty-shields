@@ -211,19 +211,14 @@ impl DrawingFont {
 		(*text_flow_used != 0).then_some(at)
 	}
 
-	/// The vector deleting destructor of the fonts `fonts`, an array whose
-	/// first `fonts[0]` is: for `flags` bit 1 the array's fonts destroyed,
-	/// the last first, else the first; and for bit 0 what was destroyed
-	/// taken out of the engine state's fonts.
-	pub fn vector_deleting_destructor(es: &mut EngineState, fonts: &[DrawingFontRef], flags: u32) {
-		let destroyed = if flags & 2 != 0 { fonts } else { &fonts[..1] };
-		for &font in destroyed.iter().rev() {
+	/// The fonts destroyed, the last first, and freed (their vector
+	/// deleting destructor).
+	pub fn delete_all(es: &mut EngineState, fonts: &[DrawingFontRef]) {
+		for &font in fonts.iter().rev() {
 			DrawingFont::destruct(es, font);
 		}
-		if flags & 1 != 0 {
-			for &font in destroyed {
-				es.fonts.remove(font);
-			}
+		for &font in fonts {
+			es.fonts.remove(font);
 		}
 	}
 }
@@ -252,19 +247,11 @@ impl DrawingFontTable {
 		self.release(es);
 	}
 
-	/// Its fonts deleted (their vector deleting destructor, slot 1 of the
-	/// first, with flags 3).
+	/// Its fonts deleted.
 	pub fn release(&mut self, es: &mut EngineState) {
 		if let Some(fonts) = self.fonts.take() {
-			DrawingFont::delete_fonts(es, &fonts, 3);
+			DrawingFont::delete_all(es, &fonts);
 		}
-		self.fonts = None;
-	}
-
-	/// Its deleting destructor (slot 0): its fonts released (the table's
-	/// place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self, es: &mut EngineState) {
-		self.destruct(es);
 	}
 
 	/// A font of each size from `low` to `high` by `step`, of each of the 8

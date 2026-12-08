@@ -234,16 +234,16 @@ impl GamespyConnecting {
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
 	/// storage freed where `flags` has 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		GamespyConnecting::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same from its surface.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		GamespyConnecting::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		GamespyConnecting::delete_instance(cx, id, free);
 	}
 }
 

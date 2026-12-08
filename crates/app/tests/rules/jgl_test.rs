@@ -41,7 +41,7 @@ fn test_surface(es: &mut EngineState) -> JglSurfaceRef {
 }
 
 fn end_surface(es: &mut EngineState, surface: JglSurfaceRef) {
-	JglSurface::scalar_deleting_destructor(&mut es.jgl_state, surface, 1, None);
+	JglSurface::delete(&mut es.jgl_state, surface, None);
 }
 
 fn test_sprite(es: &mut EngineState) -> JglSpriteRef {
@@ -52,7 +52,7 @@ fn test_sprite(es: &mut EngineState) -> JglSpriteRef {
 }
 
 fn end_sprite(es: &mut EngineState, sprite: JglSpriteRef) {
-	JglSprite::delete_object(&mut es.jgl_state, sprite, 1, None);
+	JglSprite::delete(&mut es.jgl_state, sprite, None);
 }
 
 /// A jgl surface's bytes from the first pixel, `pitch` pixels a row.

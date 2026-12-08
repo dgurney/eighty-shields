@@ -330,7 +330,7 @@ fn controls_match_expected() {
 		window(cx, b),
 		cx.ui.windows.window(parent).controls.count
 	));
-	Button::delete_instance(cx, b, 1);
+	Button::delete_instance(cx, b, true);
 	say(format!(
 		"button freed: parent controls {}",
 		cx.ui.windows.window(parent).controls.count
@@ -367,7 +367,7 @@ fn controls_match_expected() {
 		window(cx, m),
 		menu(cx, m)
 	));
-	ContextMenu::delete_instance(cx, m, 1);
+	ContextMenu::delete_instance(cx, m, true);
 
 	// A text field's editing, in colours of their own (the palette is
 	// empty before the game's art).
@@ -428,7 +428,7 @@ fn controls_match_expected() {
 	TextField::set_focus(cx, f, 1);
 	dispatch::paint(cx, f);
 	say(format!("field focused: {} {}", field(cx, f), digest(cx, f)));
-	TextField::delete_instance(cx, f, 1);
+	TextField::delete_instance(cx, f, true);
 
 	// A field of several lines: wrapped, its caret moved by lines and its
 	// text chosen with the mouse.
@@ -465,7 +465,7 @@ fn controls_match_expected() {
 	TextField::release_at(cx, g, 70, 40);
 	dispatch::paint(cx, g);
 	say(format!("chosen: {} {}", field(cx, g), digest(cx, g)));
-	TextField::delete_instance(cx, g, 1);
+	TextField::delete_instance(cx, g, true);
 
 	// A check box of three rows, two checked: painted, pressed, its keys
 	// and its marks by row and by id.
@@ -511,7 +511,7 @@ fn controls_match_expected() {
 	CheckBoxState::set_checked(cx, c, 0b101);
 	dispatch::paint(cx, c);
 	say(format!("set: {} {}", marks(cx, c), digest(cx, c)));
-	dispatch::delete_instance(cx, c, 1);
+	dispatch::delete_instance(cx, c, true);
 	say(format!("parent: {}", digest(cx, parent)));
 
 	// Ctrl+Right in an empty field leaves its caret at 0, where the original
@@ -524,7 +524,7 @@ fn controls_match_expected() {
 	let empty = cx.ui.windows.part::<TextField>(e);
 	assert_eq!((empty.caret, empty.selection), (0, 0));
 	assert_eq!(empty.text_bytes(), b"");
-	TextField::delete_instance(cx, e, 1);
+	TextField::delete_instance(cx, e, true);
 
 	let out = OUT.lock().unwrap().clone();
 	let expected = include_str!("system_tests_expected.txt");

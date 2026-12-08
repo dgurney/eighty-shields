@@ -59,7 +59,7 @@ fn escorters_place(unit: UnitRef) -> BlockBound {
 impl UnitEscorters {
 	/// Slot 0: its destructor (the ids' storage freed, then the DataIO's);
 	/// the record is freed with its unit, whatever the flags.
-	pub fn delete_this(&mut self, _flags: u32) {
+	pub fn delete_this(&mut self, _free: bool) {
 		self.ids.destruct();
 		destruct_dataio(&mut self.io);
 	}
@@ -197,29 +197,29 @@ impl Unit {
 		gs.units[unit].unknown_1dc = 0;
 		gs.units[unit].animation.destruct(es);
 		let u = &mut gs.units[unit];
-		u.escorters.delete_this(0);
+		u.escorters.delete_this(false);
 		u.item_vtable = LIST_ITEM_VTABLE;
 		destruct_dataio(&mut u.io);
 	}
 
 	/// The base item vtable's slot 0, for the list item's place in the unit:
 	/// the unit's record's slot 0.
-	pub fn delete_with_base(cx: &mut Cx<'_>, unit: UnitRef, flags: u32) {
+	pub fn delete_with_base(cx: &mut Cx<'_>, unit: UnitRef, free: bool) {
 		let mut record = unit;
-		DataIO::delete_this(&mut record, cx, flags);
+		DataIO::delete_this(&mut record, cx, free);
 	}
 
-	/// The base's slot 0: its destructor, and with bit 0 the unit freed.
-	pub fn delete_this_base(cx: &mut Cx<'_>, unit: UnitRef, flags: u32) {
+	/// The base's slot 0: its destructor, and where `free` the unit freed.
+	pub fn delete_this_base(cx: &mut Cx<'_>, unit: UnitRef, free: bool) {
 		Unit::destruct_base(cx, unit);
-		if flags & 1 != 0 {
+		if free {
 			cx.gs.units.remove(unit);
 		}
 	}
 
 	/// The unit's slot 0, whose destructor is the base's.
-	pub fn delete_this(cx: &mut Cx<'_>, unit: UnitRef, flags: u32) {
-		Unit::delete_this_base(cx, unit, flags);
+	pub fn delete_this(cx: &mut Cx<'_>, unit: UnitRef, free: bool) {
+		Unit::delete_this_base(cx, unit, free);
 	}
 
 	/// Whether a unit escorts it.

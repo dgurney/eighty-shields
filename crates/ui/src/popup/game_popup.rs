@@ -67,17 +67,17 @@ impl Popup {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Popup::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: its surface's deleting destructor, of
 	/// the popup the surface belongs to.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		Popup::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		Popup::delete_instance(cx, id, free);
 	}
 }
 
@@ -108,16 +108,16 @@ impl GamePopup {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		GamePopup::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		GamePopup::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		GamePopup::delete_instance(cx, id, free);
 	}
 
 	/// "map_center <n>": the map centred on an explored city whose name is

@@ -344,8 +344,8 @@ impl Window {
 
 impl CheckBox {
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_check_box(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_check_box(cx, id, free);
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
 	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
@@ -376,8 +376,8 @@ impl CheckBox {
 		check_box_refresh(cx, id, a0);
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_check_box(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_check_box(cx, id, free);
 	}
 	/// `int32_t attach_to(Window*, int32_t, int32_t, uint32_t)`.
 	pub fn attach_to(
@@ -588,8 +588,8 @@ impl ListBox {
 		Control::parent_slot_24(cx, id, a0)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		list_box_delete(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		list_box_delete(cx, id, free);
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
 	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
@@ -647,8 +647,8 @@ impl ListBox {
 		list_box_notice_78(cx, id, a0, a1);
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		list_box_delete(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		list_box_delete(cx, id, free);
 	}
 	/// `int32_t attach_to(Window*, int32_t, int32_t, uint32_t)`.
 	pub fn attach_to(
@@ -681,8 +681,8 @@ impl DropList {
 		Control::parent_slot_24(cx, id, a0)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_drop_list(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_drop_list(cx, id, free);
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
 	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
@@ -739,8 +739,8 @@ impl DropList {
 		list_box_notice_78(cx, id, a0, a1);
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_drop_list(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_drop_list(cx, id, free);
 	}
 	/// `int32_t attach_to(Window*, int32_t, int32_t, uint32_t)`.
 	pub fn attach_to(
@@ -777,8 +777,8 @@ impl PopupChoices {
 		crate::popup::popup_choices_dispatch::popup_choices_slot_1c(cx, id, a0)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		crate::popup::popup_choices_parts::popup_choices_delete(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		crate::popup::popup_choices_parts::popup_choices_delete(cx, id, free);
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
 	pub fn is_running_modal() -> u32 {
@@ -1111,8 +1111,8 @@ impl PopupChoices {
 	/// `void alternate_right_released(uint32_t, uint32_t)`.
 	pub fn alternate_right_released() {}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		crate::popup::popup_choices_parts::popup_choices_surface_delete(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		crate::popup::popup_choices_parts::popup_choices_surface_delete(cx, id, free);
 	}
 	/// `int32_t attach_to(Window*, int32_t, int32_t, uint32_t)`.
 	pub fn attach_to(
@@ -1158,8 +1158,8 @@ impl TaggedListBox {
 		city_form_life::tagged_list_box_slot_1c(cx, id, a0)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_tagged_list_box(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_tagged_list_box(cx, id, free);
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
 	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
@@ -1214,8 +1214,8 @@ impl TaggedListBox {
 		list_box_notice_78(cx, id, a0, a1);
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_tagged_list_box(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_tagged_list_box(cx, id, free);
 	}
 	/// `int32_t attach_to(Window*, int32_t, int32_t, uint32_t)`.
 	pub fn attach_to(
@@ -1464,8 +1464,8 @@ impl NoticePopup {
 
 impl PickerPopup {
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		crate::controls::picker::picker_popup_delete(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		crate::controls::picker::picker_popup_delete(cx, id, free);
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
 	pub fn input_leave() {}
@@ -1476,15 +1476,15 @@ impl PickerPopup {
 		crate::controls::picker::picker_popup_chosen(cx, id)
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		crate::controls::picker::picker_popup_delete(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		crate::controls::picker::picker_popup_delete(cx, id, free);
 	}
 }
 
 impl RadioList {
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_radio_list(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_radio_list(cx, id, free);
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
 	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
@@ -1515,8 +1515,8 @@ impl RadioList {
 		radio_list_refresh(cx, id, a0);
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_radio_list(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_radio_list(cx, id, free);
 	}
 	/// `int32_t attach_to(Window*, int32_t, int32_t, uint32_t)`.
 	pub fn attach_to(
@@ -1613,8 +1613,8 @@ impl TextField {
 
 impl TextFieldGroup {
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		crate::engine::text::text_field_thunks::text_field_delete(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		crate::engine::text::text_field_thunks::text_field_delete(cx, id, free);
 	}
 	/// `void advance_focus()`.
 	pub fn advance_focus(cx: &mut UiCx<'_>, id: WindowId) {
@@ -1629,8 +1629,8 @@ impl TextFieldGroup {
 		crate::engine::text::text_field_thunks::text_field_set_focus_thunk(cx, id, a0);
 	}
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		crate::engine::text::text_field_thunks::text_field_surface_delete(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		crate::engine::text::text_field_thunks::text_field_delete(cx, id, free);
 	}
 	/// `int32_t attach_to(Window*, int32_t, int32_t, uint32_t)`.
 	pub fn attach_to(

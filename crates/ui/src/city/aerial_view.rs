@@ -97,7 +97,7 @@ pub fn delete_sprite(cx: &mut UiCx<'_>, sprite: Option<SpriteRef>) {
 		return;
 	};
 	if let Some(mut s) = cx.es.sprites.remove(sprite) {
-		s.vector_deleting_destructor(cx.es);
+		s.destruct(cx.es);
 	}
 }
 
@@ -296,18 +296,18 @@ impl AerialView {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		AerialView::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the surface's deleting destructor,
 	/// which jumps to the window's with the same flag.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		AerialView::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		AerialView::delete_instance(cx, id, free);
 	}
 
 	/// Opens the view on `city` (0x00407800; none, or a game set up for the

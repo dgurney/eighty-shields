@@ -35,7 +35,7 @@ fn empty(l: &mut TripleList) {
 	let mut node = l.head;
 	while let Some(n) = node {
 		let next = l.nodes[n].next;
-		TripleNode::delete_with(&mut l.nodes, n, 1);
+		TripleNode::delete_with(&mut l.nodes, n, true);
 		node = next;
 	}
 	l.head = None;

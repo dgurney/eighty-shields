@@ -106,11 +106,6 @@ impl IniFile {
 		self.reader.destruct();
 	}
 
-	/// 0x004279e0 (the file's place is its owner's)
-	pub fn scalar_deleting_destructor(&mut self) {
-		self.destruct();
-	}
-
 	/// The game's sections are all literals shorter than the 64 characters
 	/// the original takes, whose NUL would go into the reader's first byte.
 	pub fn set_section(&mut self, name: &[u8]) {

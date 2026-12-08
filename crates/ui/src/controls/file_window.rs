@@ -288,9 +288,9 @@ impl FileWindow {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		FileWindow::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
@@ -319,8 +319,8 @@ impl FileWindow {
 
 	/// `void delete_owned(uint32_t)`: the surface part's deleting
 	/// destructor, `this` moved back to the window.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		FileWindow::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		FileWindow::delete_instance(cx, id, free);
 	}
 }
 

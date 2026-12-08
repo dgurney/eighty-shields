@@ -265,7 +265,7 @@ fn empty_list(cx: &mut UiCx<'_>, id: WindowId, at: ListAt) {
 		let next = cx.ui.high_scores[node].next;
 		list_mut(cx, id, at).cursor = next;
 		if let Some(first) = list(cx, id, at).first {
-			HighScore::delete_with(cx, first, 1);
+			HighScore::delete_with(cx, first, true);
 		}
 		list_mut(cx, id, at).first = next;
 	}
@@ -428,10 +428,10 @@ impl HighScore {
 	}
 
 	/// The scalar deleting destructor of a high score (its vtable's slot
-	/// 0): its vtable put back, and the node freed for bit 0.
-	pub fn delete_with(cx: &mut UiCx<'_>, node: HighScoreRef, flags: u32) {
+	/// 0): its vtable put back, and the node freed where `free`.
+	pub fn delete_with(cx: &mut UiCx<'_>, node: HighScoreRef, free: bool) {
 		cx.ui.high_scores[node].vtable = civ3_base::vtable!(HIGH_SCORE_VTABLE);
-		if flags as u8 & 1 != 0 {
+		if free {
 			cx.ui.high_scores.remove(node);
 		}
 	}
@@ -456,7 +456,7 @@ impl HighScoreList {
 	/// Its scalar deleting destructor. The lists are the Hall of Fame's
 	/// members, which nothing deletes, so the block's freeing of bit 0 has
 	/// nothing to free.
-	pub fn delete_with(cx: &mut UiCx<'_>, id: WindowId, at: ListAt, _flags: u32) {
+	pub fn delete_with(cx: &mut UiCx<'_>, id: WindowId, at: ListAt, _free: bool) {
 		HighScoreList::destruct(cx, id, at);
 	}
 

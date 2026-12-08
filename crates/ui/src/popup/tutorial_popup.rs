@@ -157,6 +157,6 @@ pub fn tutorial_popup_paint(cx: &mut UiCx<'_>, popup: WindowId) {
 
 /// (0x005b2150, the popup's part's slot 0xc) The popup's deletion, of the
 /// popup the part belongs to.
-pub fn tutorial_popup_part_delete(cx: &mut UiCx<'_>, part: WindowId, flags: u32) -> WindowId {
-	crate::screens::screen_statics::tutorial_popup_delete(cx, part, flags)
+pub fn tutorial_popup_part_delete(cx: &mut UiCx<'_>, part: WindowId, free: bool) -> WindowId {
+	crate::screens::screen_statics::tutorial_popup_delete(cx, part, free)
 }

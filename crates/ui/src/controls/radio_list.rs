@@ -219,10 +219,10 @@ pub fn radio_list_forget_hover(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32
 /// The deleting destructor (0x00427120, through each of the form's,
 /// surface's and list part's vtables): its destructor, which resets the
 /// shared bases first and then destroys the list part and the form, and
-/// its storage freed for flag 1.
-pub fn delete_radio_list(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+/// its storage freed where `free`.
+pub fn delete_radio_list(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 	RadioList::destruct(cx, id);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, id);
 	}
 }

@@ -262,7 +262,7 @@ fn empty_list(list: &mut TripleList) {
 	let mut node = list.head;
 	while let Some(item) = node {
 		let next = list.nodes[item].next;
-		TripleNode::delete_with(&mut list.nodes, item, 1);
+		TripleNode::delete_with(&mut list.nodes, item, true);
 		node = next;
 	}
 	list.head = None;
@@ -274,7 +274,7 @@ fn empty_unit_ids(list: &mut UnitIdList) {
 	let mut node = list.first;
 	while let Some(item) = node {
 		let next = list.nodes[item].next;
-		UnitIdNode::delete_with(&mut list.nodes, item, 1);
+		UnitIdNode::delete_with(&mut list.nodes, item, true);
 		node = next;
 	}
 	list.first = None;
@@ -340,13 +340,6 @@ impl MpObject {
 		self.pending_deal.our_offers.destruct();
 		destruct_dataio(&mut self.queue.io);
 		destruct_dataio(&mut self.io);
-	}
-
-	/// (0x004681f0, mp_object_delete) The destructor, then the object freed
-	/// where bit 0 of `flags` says so; the vtable's slot 0. The object is a
-	/// global, freed with the game.
-	pub fn delete_object(&mut self) {
-		self.destruct();
 	}
 
 	/// (0x004695d0, mp_object_read) The record read as DataIO's read reads it,

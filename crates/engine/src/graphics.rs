@@ -6,7 +6,6 @@ pub mod drawing;
 pub mod drawing_helpers;
 pub mod engine_check_box_sprites;
 pub mod flc;
-pub mod graphics_classes;
 pub mod image_size;
 pub mod lines;
 pub mod palette_list;

@@ -1146,17 +1146,17 @@ impl HistoryBook {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x0053e1e0).
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		HistoryBook::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)` (0x0053f400): the surface part's, the
 	/// book's.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		HistoryBook::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		HistoryBook::delete_instance(cx, id, free);
 	}
 }
 
@@ -1164,16 +1164,16 @@ impl HallOfFame {
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, its
 	/// members' (its form, its background and its two unused sprites, its
 	/// button, its lists of scores and its scroll bar).
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		HallOfFame::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		HallOfFame::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		HallOfFame::delete_instance(cx, id, free);
 	}
 }
 
@@ -1212,16 +1212,16 @@ impl UnusedForm {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		UnusedForm::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		UnusedForm::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		UnusedForm::delete_instance(cx, id, free);
 	}
 }
 
@@ -1258,16 +1258,16 @@ impl TileInfo {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		TileInfo::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		TileInfo::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		TileInfo::delete_instance(cx, id, free);
 	}
 
 	/// A click anywhere: its close button's command (0xa).
@@ -1342,16 +1342,16 @@ impl WonderSplash {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		WonderSplash::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		WonderSplash::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		WonderSplash::delete_instance(cx, id, free);
 	}
 }
 
@@ -1396,9 +1396,9 @@ pub fn tutorial_construct(cx: &mut UiCx<'_>) {
 
 /// The lesson popup's deleting destructor: its destructor is the game
 /// popup's.
-pub fn tutorial_popup_delete(cx: &mut UiCx<'_>, id: WindowId, flags: u32) -> WindowId {
+pub fn tutorial_popup_delete(cx: &mut UiCx<'_>, id: WindowId, free: bool) -> WindowId {
 	TutorialPopup::destruct(cx, id);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, id);
 	}
 	id

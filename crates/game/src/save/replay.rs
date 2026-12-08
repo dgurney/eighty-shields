@@ -265,9 +265,9 @@ impl ReplayEntry {
 		self.y = -1;
 	}
 
-	pub fn delete_this(gs: &mut GameState, entry: ReplayEntryRef, flags: u32) {
+	pub fn delete_this(gs: &mut GameState, entry: ReplayEntryRef, free: bool) {
 		gs.replay_entries[entry].destroy();
-		if flags & 1 != 0 {
+		if free {
 			gs.replay_entries.remove(entry);
 		}
 	}
@@ -363,9 +363,9 @@ impl ReplayTurn {
 		t.entry_count = 0;
 	}
 
-	pub fn delete_this(gs: &mut GameState, turn: ReplayTurnRef, flags: u32) {
+	pub fn delete_this(gs: &mut GameState, turn: ReplayTurnRef, free: bool) {
 		ReplayTurn::destroy(gs, turn);
-		if flags & 1 != 0 {
+		if free {
 			gs.replay_turns.remove(turn);
 		}
 	}
@@ -462,8 +462,7 @@ impl Replay {
 	}
 
 	/// The log is the game's, at a fixed place: never freed.
-	pub fn delete_this(gs: &mut GameState, flags: u32) {
-		let _ = flags;
+	pub fn delete_this(gs: &mut GameState) {
 		Replay::destroy(gs);
 	}
 
@@ -564,13 +563,13 @@ impl Replay {
 			let mut e = gs.replay_entry_nodes[entries].next;
 			while let Some(en) = e.filter(|en| *en != entries) {
 				if let Some(entry) = gs.replay_entry_nodes[en].value {
-					ReplayEntry::delete_this(gs, entry, 1);
+					ReplayEntry::delete_this(gs, entry, true);
 				}
 				e = gs.replay_entry_nodes[en].next;
 			}
 			let turn = &mut gs.replay_turns[t];
 			free_nodes(&mut gs.replay_entry_nodes, entries, &mut turn.entry_count);
-			ReplayTurn::delete_this(gs, t, 1);
+			ReplayTurn::delete_this(gs, t, true);
 			node = gs.replay_turn_nodes[n].next;
 		}
 		free_nodes(&mut gs.replay_turn_nodes, head, &mut gs.replay.turn_count);

@@ -390,19 +390,10 @@ impl Surface {
 		Object::destruct(jgl, ObjectRef::Surface(surface));
 	}
 
-	/// Its scalar deleting destructor (0x100015d0): destroyed, and freed for
-	/// bit 0 of `flags`.
-	pub fn scalar_deleting_destructor(
-		jgl: &mut JglState,
-		surface: SurfaceRef,
-		flags: u32,
-		holder: Option<&mut dyn EngineSurface>,
-	) -> Option<SurfaceRef> {
+	/// Destroyed and freed (its scalar deleting destructor, 0x100015d0).
+	pub fn delete(jgl: &mut JglState, surface: SurfaceRef, holder: Option<&mut dyn EngineSurface>) {
 		Self::destruct(jgl, surface, holder);
-		if flags & 1 != 0 {
-			jgl.surfaces.remove(surface);
-		}
-		Some(surface)
+		jgl.surfaces.remove(surface);
 	}
 
 	/// Slot 0x04 (0x10001800): make its drawing surface, top down; the

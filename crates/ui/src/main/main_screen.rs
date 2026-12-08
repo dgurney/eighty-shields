@@ -279,7 +279,7 @@ impl MainScreen {
 		while let Some(n) = node {
 			let next = s.selectable.nodes[n].next;
 			// A node's slot 0, its deleting destructor.
-			UnitIdNode::delete_with(&mut s.selectable.nodes, n, 1);
+			UnitIdNode::delete_with(&mut s.selectable.nodes, n, true);
 			node = next;
 		}
 		s.selectable.first = None;
@@ -483,7 +483,7 @@ impl MainScreen {
 			list.first = None;
 			list.last = None;
 		}
-		UnitIdNode::delete_with(&mut list.nodes, n, 1);
+		UnitIdNode::delete_with(&mut list.nodes, n, true);
 		list.count -= 1;
 	}
 

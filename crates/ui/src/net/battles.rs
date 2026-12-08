@@ -344,7 +344,7 @@ fn remove_node(cx: &mut UiCx<'_>, node: civ3_game::unit_id_list::UnitIdNodeRef) 
 			list.nodes[next].prev = Some(prev);
 		}
 	}
-	UnitIdNode::delete_with(&mut list.nodes, node, 1);
+	UnitIdNode::delete_with(&mut list.nodes, node, true);
 	list.count -= 1;
 }
 

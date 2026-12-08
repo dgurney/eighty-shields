@@ -30,10 +30,10 @@ fn forget_hover(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// The deleting destructor, through each of the form's, surface's and list
-/// part's vtables: the box's destructor, and its storage freed for flag 1.
-pub fn list_box_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
+/// part's vtables: the box's destructor, and its storage freed where `free`.
+pub fn list_box_delete(cx: &mut UiCx<'_>, form: WindowId, free: bool) {
 	ListBox::destruct(cx, form);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, form);
 	}
 }

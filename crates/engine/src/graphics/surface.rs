@@ -143,7 +143,7 @@ impl Surface {
 			// is the line after. One that graphsy's release deleted is gone,
 			// as its destructor cleared the original's pointer to it.
 			if es.jgl_state.surfaces.contains(graphics) {
-				JglSurface::delete_object(&mut es.jgl_state, graphics, 1, None);
+				JglSurface::delete(&mut es.jgl_state, graphics, None);
 			}
 			self.jgl_surface = None;
 		}

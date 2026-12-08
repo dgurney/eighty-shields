@@ -12,15 +12,14 @@ use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
 
 /// The group's destructor (its state's, then its virtual bases': its list
-/// part's and its form's), and its storage freed for flag 1.
-fn destroy(cx: &mut UiCx<'_>, group: WindowId, flags: u32) -> WindowId {
+/// part's and its form's), and its storage freed where `free`.
+pub fn text_field_delete(cx: &mut UiCx<'_>, group: WindowId, free: bool) {
 	TextFieldGroupState::destruct(cx, group);
 	list_part_destruct(cx, group);
 	Form::destruct(cx, group);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, group);
 	}
-	group
 }
 
 /// (0x006201a0) The focus given to the first field, or cleared from every
@@ -54,18 +53,6 @@ pub fn text_field_focus_next(cx: &mut UiCx<'_>, group: WindowId) {
 		}
 	}
 	Window::advance_focus(cx, group);
-}
-
-pub fn text_field_delete(cx: &mut UiCx<'_>, entry: WindowId, flags: u32) -> WindowId {
-	destroy(cx, entry, flags)
-}
-
-pub fn text_field_surface_delete(cx: &mut UiCx<'_>, entry: WindowId, flags: u32) -> WindowId {
-	destroy(cx, entry, flags)
-}
-
-pub fn text_field_button_delete(cx: &mut UiCx<'_>, entry: WindowId, flags: u32) -> WindowId {
-	destroy(cx, entry, flags)
 }
 
 pub fn text_field_paint_thunk(cx: &mut UiCx<'_>, entry: WindowId) {

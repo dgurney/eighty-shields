@@ -54,28 +54,28 @@ fn prepare(
 	set_part(cx, id)
 }
 
-/// The choices' destructor, and their storage freed for flag 1.
-fn delete_choices(cx: &mut UiCx<'_>, id: WindowId, flags: u32) -> WindowId {
+/// The choices' destructor, and their storage freed where `free`.
+fn delete_choices(cx: &mut UiCx<'_>, id: WindowId, free: bool) -> WindowId {
 	PopupChoices::destruct(cx, id);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, id);
 	}
 	id
 }
 
 /// The deleting destructor of the choices' form.
-pub fn popup_choices_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) -> WindowId {
-	delete_choices(cx, form, flags)
+pub fn popup_choices_delete(cx: &mut UiCx<'_>, form: WindowId, free: bool) -> WindowId {
+	delete_choices(cx, form, free)
 }
 
 /// Of their surface (their form's).
-pub fn popup_choices_surface_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) -> WindowId {
-	delete_choices(cx, form, flags)
+pub fn popup_choices_surface_delete(cx: &mut UiCx<'_>, form: WindowId, free: bool) -> WindowId {
+	delete_choices(cx, form, free)
 }
 
 /// Of their list part.
-pub fn popup_choices_part_delete(cx: &mut UiCx<'_>, part: WindowId, flags: u32) -> WindowId {
-	delete_choices(cx, part, flags)
+pub fn popup_choices_part_delete(cx: &mut UiCx<'_>, part: WindowId, free: bool) -> WindowId {
+	delete_choices(cx, part, free)
 }
 
 impl PopupChoices {

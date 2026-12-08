@@ -534,15 +534,15 @@ impl MpFilters {
 	/// The deleting destructor (its vtable's slot 0): the destructor, and
 	/// the storage freed where `flags` has 1. The same from its surface's
 	/// vtable (0x00666cc8, slot 0xc), the object 0x274 before the surface.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		MpFilters::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		MpFilters::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		MpFilters::delete_instance(cx, id, free);
 	}
 }
 

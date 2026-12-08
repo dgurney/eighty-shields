@@ -772,17 +772,17 @@ impl Civilopedia {
 	}
 
 	/// Its deleting destructor (slot 0, 0x004d77c0).
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Civilopedia::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// That of its surface's vtable (civilopedia_surface_vtable's slot 0xc,
 	/// 0x004d73e0), `this` moved back to the form.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		Civilopedia::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		Civilopedia::delete_instance(cx, id, free);
 	}
 }
 

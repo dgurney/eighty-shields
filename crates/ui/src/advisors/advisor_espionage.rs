@@ -1118,17 +1118,17 @@ impl EspionageState {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		EspionageState::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// The same from the second base's vtable (0x66c5cc, slot 0xc).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		EspionageState::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		EspionageState::delete_instance(cx, id, free);
 	}
 }
 

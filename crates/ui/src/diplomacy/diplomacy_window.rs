@@ -357,18 +357,18 @@ impl DiplomacyForm {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x00504670): the
-	/// destructor, and the storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// destructor, and the storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		DiplomacyForm::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)` (0x0051c990): its surface's part's
 	/// deleting destructor, which reaches the form's.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		DiplomacyForm::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		DiplomacyForm::delete_instance(cx, id, free);
 	}
 
 	/// The screen set as at its start (0x00505670, which its constructor,

@@ -274,9 +274,9 @@ impl CityForm {
 
 	/// Its deleting destructor (0x004167e0): ended, and freed where `flags`
 	/// has 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		CityForm::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
@@ -318,8 +318,8 @@ impl CityForm {
 
 	/// The deleting destructor of the screen's surface (its second vtable's
 	/// slot 0), from its surface.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		CityForm::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		CityForm::delete_instance(cx, id, free);
 	}
 }
 
@@ -360,16 +360,16 @@ impl CityProductionButton {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		CityProductionButton::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same from its surface.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		CityProductionButton::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		CityProductionButton::delete_instance(cx, id, free);
 	}
 }
 
@@ -418,18 +418,18 @@ impl CityList {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0, from its form.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_list(cx, id, flags);
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_list(cx, id, free);
 	}
 
 	/// `void delete_owned(uint32_t)`: the same from its surface.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		delete_list(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		delete_list(cx, id, free);
 	}
 
 	/// The same from its list part.
-	pub fn part_delete(cx: &mut UiCx<'_>, id: WindowId, flags: u32) -> WindowId {
-		delete_list(cx, id, flags)
+	pub fn part_delete(cx: &mut UiCx<'_>, id: WindowId, free: bool) -> WindowId {
+		delete_list(cx, id, free)
 	}
 }
 
@@ -487,14 +487,14 @@ fn improvements_list_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 /// class's own, which the tagged list box's virtual destructor reaches),
 /// then the list freed with `flags`' 1 (the original's 0x00426ed0, which
 /// its three thunks jump to).
-fn delete_list(cx: &mut UiCx<'_>, list: WindowId, flags: u32) -> WindowId {
+fn delete_list(cx: &mut UiCx<'_>, list: WindowId, free: bool) -> WindowId {
 	match cx.ui.windows.class(list) {
 		ClassId::ProductionList => ProductionList::destruct(cx, list),
 		ClassId::ImprovementsList => ImprovementsList::destruct(cx, list),
 		ClassId::CityList => CityList::destruct(cx, list),
 		_ => TaggedListBox::destruct(cx, list),
 	}
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, list);
 	}
 	list
@@ -503,15 +503,15 @@ fn delete_list(cx: &mut UiCx<'_>, list: WindowId, flags: u32) -> WindowId {
 impl ScrollBar {
 	/// `void delete_instance(uint32_t)`, slot 0x0: the scroll bar's deleting
 	/// destructor.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		ScrollBar::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 	/// `void delete_owned(uint32_t)`: the same from its surface.
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-		ScrollBar::delete_instance(cx, id, flags);
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		ScrollBar::delete_instance(cx, id, free);
 	}
 }
 

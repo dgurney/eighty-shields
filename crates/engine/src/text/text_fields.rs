@@ -57,12 +57,6 @@ impl TextReader {
 		self.release();
 	}
 
-	/// The deleting destructor (slot 0): the reader's release (the reader's
-	/// place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self) {
-		self.destruct();
-	}
-
 	/// No file; its line and field buffers made, of `size` bytes (the
 	/// global reader's).
 	pub fn with_size(size: u32) -> Self {
@@ -215,12 +209,6 @@ impl TextIndex {
 		self.arena.destruct();
 	}
 
-	/// The scalar deleting destructor's destruction (the index's place is
-	/// the engine state's).
-	pub fn scalar_deleting_destructor(&mut self) {
-		self.destruct();
-	}
-
 	/// lookup(name, key): the offset that the index has for `key` (its `#`
 	/// left off), if it is the index of the file `name` (".txt" added to a
 	/// name without a dot), compared without case; -1 otherwise. The index
@@ -312,12 +300,6 @@ impl StringPool {
 		let mut arena = Arena::new();
 		arena.vtable = Self::CLASS_VTABLE;
 		StringPool { arena, filled: 0 }
-	}
-
-	/// The scalar deleting destructor's destruction, its arena's (the
-	/// pool's place is its owner's).
-	pub fn scalar_deleting_destructor(&mut self) {
-		self.arena.destruct();
 	}
 
 	/// Its buffer freed, not filled.

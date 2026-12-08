@@ -166,7 +166,7 @@ impl Window {
 	pub fn clear_caption_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 		for i in 0..3 {
 			if let Some(button) = cx.ui.windows.window(id).caption_buttons[i] {
-				dispatch::delete_instance(cx, button, 1);
+				dispatch::delete_instance(cx, button, true);
 				cx.ui.windows.window_mut(id).caption_buttons[i] = None;
 			}
 		}

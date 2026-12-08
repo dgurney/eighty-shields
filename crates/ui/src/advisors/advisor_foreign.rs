@@ -256,7 +256,7 @@ fn delete_sprite(cx: &mut UiCx<'_>, sprite: Option<SpriteRef>) {
 	if let Some(sprite) = sprite
 		&& let Some(mut s) = cx.es.sprites.remove(sprite)
 	{
-		s.vector_deleting_destructor(cx.es);
+		s.destruct(cx.es);
 	}
 }
 
@@ -1788,19 +1788,19 @@ impl ForeignAdvisor {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		ForeignAdvisor::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: the same from its surface's vtable
 	/// (0x66c91c, slot 0xc).
-	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		ForeignAdvisor::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
@@ -2286,9 +2286,9 @@ pub fn window_scroll_tracked(cx: &mut UiCx<'_>, window: WindowId, bar: u32, posi
 
 /// The same from its DataIO base's vtable (0x66c908, slot 0), the base at
 /// 0x5b8: a jump to the deleting destructor. The foreign advisor's window.
-pub fn foreign_advisor_dataio_delete(cx: &mut UiCx<'_>, flags: u32) -> WindowId {
+pub fn foreign_advisor_dataio_delete(cx: &mut UiCx<'_>, free: bool) -> WindowId {
 	let screen = cx.ui.foreign_advisor.id;
-	ForeignAdvisor::delete_instance(cx, screen, flags);
+	ForeignAdvisor::delete_instance(cx, screen, free);
 	screen
 }
 

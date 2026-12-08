@@ -180,7 +180,7 @@ impl Window {
 				};
 				bar = detached;
 			}
-			dispatch::delete_instance(cx, bar, 1);
+			dispatch::delete_instance(cx, bar, true);
 			*bar_field(cx.ui.windows.window_mut(id), vertical) = None;
 		}
 		if cx.ui.windows.window(id).flags & 0x100000 != 0 {
@@ -221,7 +221,7 @@ impl Window {
 		cx.ui.windows.window_mut(id).title = None;
 		for i in 0..3 {
 			if let Some(button) = cx.ui.windows.window(id).caption_buttons[i] {
-				dispatch::delete_instance(cx, button, 1);
+				dispatch::delete_instance(cx, button, true);
 				cx.ui.windows.window_mut(id).caption_buttons[i] = None;
 			}
 		}
@@ -263,19 +263,19 @@ impl Window {
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
-	/// storage freed for flag 1.
-	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// storage freed where `free`.
+	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Window::destruct(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
 	/// The `WindowHooks` base's slot 0: its destructor, and the storage
-	/// freed for flag 1.
-	pub fn delete_hooks_instance(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+	/// freed where `free`.
+	pub fn delete_hooks_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		Window::destruct_hooks(cx, id);
-		if flags & 1 != 0 {
+		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}

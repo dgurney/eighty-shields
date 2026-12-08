@@ -455,11 +455,11 @@ pub fn deferred_deletions_flush(cx: &mut Cx<'_>) {
 /// it: its class's deleting destructor.
 pub fn delete_object(cx: &mut Cx<'_>, item: Deferred) {
 	match item {
-		Deferred::Unit(unit) => Unit::delete_with(cx, unit, 1),
-		Deferred::City(city) => City::delete_with(cx, city, 1),
-		Deferred::Citizen(citizen) => Citizen::delete_with(cx.gs, citizen, 1),
-		Deferred::Continent(continent) => Continent::delete_with(cx.gs, continent, 1),
-		Deferred::MapBuilding(building) => MapBuilding::delete_with(cx, building, 1),
+		Deferred::Unit(unit) => Unit::delete_with(cx, unit, true),
+		Deferred::City(city) => City::delete_with(cx, city, true),
+		Deferred::Citizen(citizen) => Citizen::delete_with(cx.gs, citizen, true),
+		Deferred::Continent(continent) => Continent::delete_with(cx.gs, continent, true),
+		Deferred::MapBuilding(building) => MapBuilding::delete_with(cx, building, true),
 	}
 }
 

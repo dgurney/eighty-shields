@@ -101,9 +101,9 @@ impl TaggedListBox {
 /// thunks from its form's, surface's and list part's vtables: 0x00427260,
 /// 0x004272c0 and 0x004272e0), entered at its form: destroyed with its
 /// list part and its form, and freed where `flags` has 1.
-pub fn delete_tagged_list_box(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
+pub fn delete_tagged_list_box(cx: &mut UiCx<'_>, form: WindowId, free: bool) {
 	TaggedListBox::destruct(cx, form);
-	if flags & 1 != 0 {
+	if free {
 		cx.ui.windows.free(cx.es, form);
 	}
 }

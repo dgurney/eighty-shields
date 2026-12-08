@@ -368,12 +368,12 @@ impl HistoryTurn {
 	}
 
 	/// Slot 0, its scalar deleting destructor (0x00541d10): the destructor,
-	/// and with bit 0 the turn freed from the history's turns.
-	pub fn delete_with(turns: &mut NodeStore<HistoryTurn>, turn: HistoryTurnRef, flags: u32) {
+	/// and where `free` the turn freed from the history's turns.
+	pub fn delete_with(turns: &mut NodeStore<HistoryTurn>, turn: HistoryTurnRef, free: bool) {
 		let t = &mut turns[turn];
 		t.vtable = HISTORY_TURN_VTABLE;
 		t.destruct();
-		if flags & 1 != 0 {
+		if free {
 			turns.remove(turn);
 		}
 	}
@@ -409,7 +409,7 @@ impl History {
 		h.players = 0;
 		while let Some(first) = h.first {
 			let next = h.turns[first].next;
-			HistoryTurn::delete_with(&mut h.turns, first, 1);
+			HistoryTurn::delete_with(&mut h.turns, first, true);
 			h.first = next;
 		}
 		h.last = None;

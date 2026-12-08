@@ -5,16 +5,17 @@
 use civ3_base::Vtable;
 
 use crate::regions::{RegionEntry, RegionMap};
-use crate::ui::map::regions::region_entry_delete;
 
 impl RegionEntry {
 	/// region_entry_vtable, 0x006716f0
 	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(REGION_ENTRY_VTABLE);
 
-	/// region_entry_vtable's slot 0 of the first of `entries`, the array it
-	/// is the first of: `region_entry_delete`.
-	pub fn delete_with(entries: &mut [RegionEntry], flags: u32, entries_moving: u32) {
-		region_entry_delete(entries, flags as u8, entries_moving);
+	/// The entries destroyed, the last first (region_entry_vtable's slot 0
+	/// of the first, its vector deleting destructor).
+	pub fn delete_all(entries: &mut [RegionEntry], entries_moving: u32) {
+		for entry in entries.iter_mut().rev() {
+			entry.destruct(entries_moving);
+		}
 	}
 }
 

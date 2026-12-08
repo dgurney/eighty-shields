@@ -22,4 +22,3 @@ pub mod state;
 pub mod surface;
 pub mod surface_draw;
 pub mod symbols;
-pub mod vtable_methods;
