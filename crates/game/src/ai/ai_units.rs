@@ -3423,8 +3423,7 @@ impl Unit {
 				&& Unit::find_teleport_target(cx, u, &mut tx, &mut ty)
 				&& inside(cx.gs, tx, ty)
 			{
-				let mut telepad = None;
-				if Unit::find_telepad(cx, u, tx, ty, false, &mut telepad) {
+				if let Some(telepad) = Unit::find_telepad(cx, u, tx, ty, false) {
 					Unit::teleport_by(cx, u, telepad, tx, ty);
 					let used = cx.gs.units[u].moves_used;
 					let left = clamp_int(Unit::max_move_points(cx.gs, u) - used, 0, 9999);

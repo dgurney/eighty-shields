@@ -531,10 +531,6 @@ impl VictoryStatus {
 	pub fn draw_side(cx: &mut UiCx<'_>, id: WindowId) {
 		// The score's parts that game_turn_score fills, and the ranking,
 		// above the calls in the original's aligned frame.
-		let mut future = 0;
-		let mut content = 0;
-		let mut territory = 0;
-		let mut happy = 0;
 		let s = SurfaceAt::Form(id);
 		let sp = cx.ui.screen_player();
 		let alliances = alliances_win(cx);
@@ -548,14 +544,7 @@ impl VictoryStatus {
 		let top = centred(cx.gs.scenario.screen_height, art_height);
 		let left = centred(cx.gs.scenario.screen_width, art_width);
 		let x = left + 0x32a;
-		let score_now = turn_score(
-			cx.gs,
-			sp,
-			&mut happy,
-			&mut content,
-			&mut territory,
-			&mut future,
-		);
+		let (score_now, [happy, content, territory, future]) = turn_score(cx.gs, sp);
 		// A value of the screen player's, or the sum of its alliance's
 		// members'.
 		let own = |cx: &UiCx<'_>, of: &dyn Fn(&Player) -> f32| -> f32 {
@@ -647,9 +636,7 @@ impl VictoryStatus {
 			if !real_scores(cx, id) {
 				return f64::from(cx.gs.players[p as usize].score.get());
 			}
-			let mut none = [0i32; 4];
-			let [a, b, c, d] = &mut none;
-			f64::from(turn_score(cx.gs, p, a, b, c, d))
+			f64::from(turn_score(cx.gs, p).0)
 		};
 		for p in 1..Player::COUNT as i32 {
 			let a = alliance_index(cx, alliances, p);

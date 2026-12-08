@@ -131,22 +131,21 @@ impl TextField {
 	}
 
 	/// Where its text's `offset` is drawn (0x00623c60), from the starts of
-	/// its lines and their count: to `x` the width of its line up to it and
-	/// the padding, to `y` the line's top, its index from the first shown.
+	/// its lines and their count: across, the width of its line up to it and
+	/// the padding; down, the line's top, its index from the first shown.
 	pub fn caret_point(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		lines: &[usize],
 		count: i32,
 		offset: i32,
-		x: &mut i32,
-		y: &mut i32,
-	) {
+	) -> (i32, i32) {
 		let line = TextField::line_at(cx, id, offset, lines, count);
 		let start = lines[(first_line(cx, id) + line) as usize];
 		let text = shown_text(cx, id);
-		*x = width(cx, id, ef::rest(&text, start), offset - start as i32) + field(cx, id).padding;
-		*y = ef::line_height(cx, id) * line;
+		let x =
+			width(cx, id, ef::rest(&text, start), offset - start as i32) + field(cx, id).padding;
+		(x, ef::line_height(cx, id) * line)
 	}
 
 	/// `void paint()`, slot 0x58 (0x00623cd0): its background and frame,

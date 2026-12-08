@@ -480,8 +480,7 @@ impl Player {
 			return;
 		}
 		let screen = cx.ui.screen_player();
-		let mut tribe = 0;
-		let Some(city) = Player::city_for_message(cx.gs, screen, NONE as i32, &mut tribe) else {
+		let Some((city, _)) = Player::city_for_message(cx.gs, screen, NONE as i32) else {
 			return;
 		};
 		let name = cx.gs.cities[city].name.view().to_vec();

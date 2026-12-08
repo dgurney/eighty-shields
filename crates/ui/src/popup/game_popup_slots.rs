@@ -330,8 +330,7 @@ impl GamePopup {
 			_ => return 1,
 		}
 		let advisors = cx.ui.advisors.id;
-		let (mut who, mut mood) = (0, 0);
-		AdvisorsForm::evaluate(cx, advisors, &text, &mut who, &mut mood);
+		let (who, mood) = AdvisorsForm::evaluate(cx, advisors, &text);
 		let g = game(cx, id);
 		g.advisor = who;
 		g.mood = mood;
@@ -453,9 +452,8 @@ pub fn script_line_skip(cx: &mut UiCx<'_>, text: &[u8]) -> u32 {
 	if found != ADVISOR {
 		return 1;
 	}
-	let (mut selected, mut mood) = (0, 0);
 	let advisors = cx.ui.advisors.id;
-	AdvisorsForm::evaluate(cx, advisors, &line, &mut selected, &mut mood);
+	let (_, mood) = AdvisorsForm::evaluate(cx, advisors, &line);
 	cx.ui.windows.part_mut::<AdvisorsForm>(advisors).mood = mood;
 	1
 }

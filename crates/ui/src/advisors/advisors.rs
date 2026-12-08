@@ -197,15 +197,9 @@ impl AdvisorsForm {
 	/// A script line's condition (0x0049dca0) read from `line`: up to
 	/// twice, an advisor's name (one of the six tabs') and a mood (one of
 	/// the four), each where the line starts with it, case aside, and then
-	/// skipped with the spaces after it; their indexes kept at `advisor` and
-	/// `mood` (0 where none is found).
-	pub fn evaluate(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		line: &[u8],
-		advisor: &mut i32,
-		mood: &mut i32,
-	) {
+	/// skipped with the spaces after it: their indexes, the advisor's and
+	/// the mood's (0 where none is found).
+	pub fn evaluate(cx: &mut UiCx<'_>, id: WindowId, line: &[u8]) -> (i32, i32) {
 		let (tabs, moods) = {
 			let form = cx.ui.windows.part::<AdvisorsForm>(id);
 			(form.tab_names, form.mood_names)
@@ -233,8 +227,7 @@ impl AdvisorsForm {
 				moody = matches(&mut text, &moods[..4]);
 			}
 		}
-		*advisor = named.unwrap_or(0);
-		*mood = moody.unwrap_or(0);
+		(named.unwrap_or(0), moody.unwrap_or(0))
 	}
 }
 
@@ -820,7 +813,7 @@ pub fn advisor_say_script(
 		if kind == 0 {
 			let advisors = cx.ui.advisors.id;
 			let line = line_at.clone();
-			AdvisorsForm::evaluate(cx, advisors, &line, other_at, value_at);
+			(*other_at, *value_at) = AdvisorsForm::evaluate(cx, advisors, &line);
 			set_advice_value(cx, *value_at);
 		}
 		step_back(cx);

@@ -334,9 +334,8 @@ impl Unit {
 					if !scenario::unit_type(cx.gs, t_type).has_action(command) {
 						return false;
 					}
-					let mut telepad = None;
 					let (tx, ty) = (cx.gs.teleport_x, cx.gs.teleport_y);
-					if Unit::find_telepad(cx, u, tx, ty, false, &mut telepad) {
+					if Unit::find_telepad(cx, u, tx, ty, false).is_some() {
 						return true;
 					}
 					let (mut tx, mut ty) = (cx.gs.teleport_x, cx.gs.teleport_y);
@@ -883,30 +882,28 @@ impl Unit {
 	/// A telepad on (x, y) for the unit: a city's that it may use, else a
 	/// unit's of its owner (can_carry_by_telepad), the first or, with `ask`
 	/// for the player at the screen, the one picked of several, whose
-	/// choices name each with its hit points less one. The result in `out`
-	/// (none for a city's). The walk's next slot starts at y, as the
-	/// original's argument slot it takes; the number's text is a local of
-	/// the frame, whose original 4 bytes a number of four digits or more
-	/// runs past.
+	/// choices name each with its hit points less one: the telepad's unit
+	/// (none for a city's), or none where there is no telepad. The walk's
+	/// next slot starts at y, as the original's argument slot it takes; the
+	/// number's text is a local of the frame, whose original 4 bytes a
+	/// number of four digits or more runs past.
 	pub fn find_telepad(
 		cx: &mut Cx<'_>,
 		unit: UnitRef,
 		x: i32,
 		y: i32,
 		ask: bool,
-		out: &mut Option<UnitRef>,
-	) -> bool {
+	) -> Option<Option<UnitRef>> {
 		let u = unit;
 		let mut popup = Popup::new(cx, PopupKind::Telepad);
 		let mut next = y;
 		let mut number = [0u8; 12];
-		*out = None;
-		let done = |cx: &mut Cx<'_>, popup: Popup, result: bool| {
+		let done = |cx: &mut Cx<'_>, popup: Popup, result: Option<Option<UnitRef>>| {
 			popup.release(cx);
 			result
 		};
 		if !cx.gs.scenario.map.in_bounds(x, y) {
-			return done(cx, popup, false);
+			return done(cx, popup, None);
 		}
 		let owner = cx.gs.units[u].owner;
 		let at_screen = |cx: &Cx<'_>| cx.ui.screen_player() == owner;
@@ -916,10 +913,10 @@ impl Unit {
 		if let Some(city) = city_at(cx.gs, x, y)
 			&& City::can_teleport(cx.gs, city, u)
 		{
-			return done(cx, popup, true);
+			return done(cx, popup, Some(None));
 		}
 		if !cx.gs.scenario.map.in_bounds(x, y) {
-			return done(cx, popup, false);
+			return done(cx, popup, None);
 		}
 		let mut found = 0;
 		let mut first = None;
@@ -933,8 +930,7 @@ impl Unit {
 			{
 				found += 1;
 				if !ask {
-					*out = Some(v);
-					return done(cx, popup, true);
+					return done(cx, popup, Some(Some(v)));
 				}
 				if found == 1 {
 					first = Some(v);
@@ -962,23 +958,20 @@ impl Unit {
 			id = Stack { next: &mut next }.after(cx.gs);
 		}
 		if found == 0 {
-			return done(cx, popup, false);
+			return done(cx, popup, None);
 		}
 		if found == 1 || !at_screen(cx) {
-			*out = first;
-			return done(cx, popup, first.is_some());
+			return done(cx, popup, first.map(Some));
 		}
 		let choice = popup.show(cx);
 		let picked = find_unit(cx.gs, choice);
-		*out = picked;
-		done(cx, popup, picked.is_some())
+		done(cx, popup, picked.map(Some))
 	}
 
 	/// Whether the teleport's mode may pick (x, y): land the unit's owner has
 	/// explored, with a telepad of its owner's to carry it there
 	/// (find_telepad, unasked).
 	pub fn check_teleport_target(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
-		let mut result = None;
 		let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
 		if t.is_water() != 0 {
 			return false;
@@ -987,7 +980,7 @@ impl Unit {
 		if t.explored & bit(player(cx.gs, owner as u32).id) == 0 {
 			return false;
 		}
-		Unit::find_telepad(cx, unit, x, y, false, &mut result)
+		Unit::find_telepad(cx, unit, x, y, false).is_some()
 	}
 
 	/// The telepad its AI likes best (its vtable's unknown_2c) of its owner's
@@ -1000,7 +993,6 @@ impl Unit {
 		out_y: &mut i32,
 	) -> bool {
 		let u = unit;
-		let mut telepad = None;
 		*out_x = M32 as i32;
 		let mut best = 0;
 		*out_y = M32 as i32;
@@ -1044,7 +1036,7 @@ impl Unit {
 		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return false;
 		}
-		Unit::find_telepad(cx, u, x, y, false, &mut telepad)
+		Unit::find_telepad(cx, u, x, y, false).is_some()
 	}
 
 	/// The original asks the target's tile before the unit's; a land unit may

@@ -339,10 +339,7 @@ impl AdvisorWords {
 				skipping(cx, STR_MILITARYADVICESUPPORT_NOTENOUGHUNITS_BESTUNIT)
 			}
 			2 => {
-				// The tribe, which the city's search writes 4 below the entry
-				// esp.
-				let mut tribe_index = 0;
-				let Some(city) = Player::city_for_message(cx.gs, me, -1, &mut tribe_index) else {
+				let Some((city, tribe_index)) = Player::city_for_message(cx.gs, me, -1) else {
 					return false;
 				};
 				// A tribe's name is a city name of the barbarians'

@@ -201,16 +201,14 @@ impl Player {
 
 	/// The city near a barbarian camp of the landmass (any for -1) that an
 	/// uprising's message names: of the cities find_nearest_city finds for
-	/// it on the camp's landmass, the nearest within 10. Its tribe into
-	/// `tribe`, -1 for none.
+	/// it on the camp's landmass, the nearest within 10, with the camp's
+	/// tribe.
 	pub fn city_for_message(
 		gs: &mut GameState,
 		player: i32,
 		landmass: i32,
-		tribe: &mut i32,
-	) -> Option<CityRef> {
+	) -> Option<(CityRef, i32)> {
 		let id = id_of(gs, player);
-		*tribe = -1;
 		let mut best = FAR;
 		let mut found = None;
 		let tiles = u32::from(gs.scenario.map.tile_count) & 0xFFFF;
@@ -242,9 +240,9 @@ impl Player {
 			{
 				continue;
 			}
-			*tribe = i32::from(gs.tiles[at(gs)].barbarian_tribe() as i16);
+			let tribe = i32::from(gs.tiles[at(gs)].barbarian_tribe() as i16);
 			best = gs.nearest_city_distance;
-			found = city;
+			found = city.map(|city| (city, tribe));
 		}
 		found
 	}

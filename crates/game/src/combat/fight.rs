@@ -142,17 +142,16 @@ fn name(gs: &GameState, u: UnitRef) -> Vec<u8> {
 	}
 }
 
-/// The city nearest a unit on its landmass, of its owner, and whether it is
-/// near enough to name.
-fn nearest(gs: &mut GameState, u: UnitRef, near: &mut bool) -> Option<CityRef> {
+/// The city nearest a unit on its landmass, of its owner, where it is near
+/// enough to name.
+fn nearest(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
 	let map = &gs.scenario.map;
 	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
 	let index = (((map.width >> 1) as u32 * y as u32 + ((x as u32 & 0xFFFF) >> 1)) & 0xFFFF) as i32;
 	let t = map.tile(gs, index);
 	let landmass = gs.tiles[t].landmass();
 	let city = nearest_city(gs, x, y, owner, i32::from(landmass), -1, -1, None);
-	*near = city.is_some() && gs.nearest_city_steps < NEAR_CITY;
-	city
+	city.filter(|_| gs.nearest_city_steps < NEAR_CITY)
 }
 
 fn log(cx: &mut Cx<'_>, x: i32, y: i32) {
@@ -172,13 +171,12 @@ fn tell_end(cx: &mut Cx<'_>, winner: UnitRef, loser: UnitRef) {
 	if !won && cx.gs.units[loser].owner != screen {
 		return;
 	}
-	let mut near = false;
-	let city = nearest(cx.gs, loser, &mut near);
+	let city = nearest(cx.gs, loser);
 	let us = if won { winner } else { loser };
 	let them = if won { loser } else { winner };
 	let (ours, theirs) = (name(cx.gs, us), name(cx.gs, them));
 	let made = match city {
-		Some(city) if near => {
+		Some(city) => {
 			let format = text(cx, if won { WON_NEAR } else { LOST_NEAR });
 			let city_name = cx.gs.cities[city].name.view().to_vec();
 			sprintf(
@@ -279,10 +277,8 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			&& !cx.ui.unit_on_screen(cx.gs, d, 0, 0)
 		{
 			cx.es.temp_str[0] = 0;
-			let mut near = false;
-			let city = nearest(cx.gs, def(cx.gs), &mut near);
-			match city {
-				Some(city) if near => {
+			match nearest(cx.gs, def(cx.gs)) {
+				Some(city) => {
 					let format = text(cx, ATTACKED_NEAR);
 					let city_name = cx.gs.cities[city].name.view().to_vec();
 					let made = sprintf(&format, &[Arg::Text(Some(&city_name))]);

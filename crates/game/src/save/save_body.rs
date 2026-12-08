@@ -227,8 +227,9 @@ fn fix_unit_count(gs: &mut GameState, player: u32) {
 
 /// A unit just read: on its tile's chain, its animation's art loaded, its
 /// animation placed on its tile where it has holds_art set, and its state
-/// moved to the current numbering in an older save.
-fn place_unit(cx: &mut Cx<'_>, u: UnitRef, selected: &mut Option<UnitRef>) {
+/// moved to the current numbering in an older save. Whether it is the
+/// selected unit.
+fn place_unit(cx: &mut Cx<'_>, u: UnitRef) -> bool {
 	// The tile's index as map_tile_at computes it; the original asks
 	// map_tile for it twice, once for unit and once for the field.
 	let map = &cx.gs.scenario.map;
@@ -268,9 +269,7 @@ fn place_unit(cx: &mut Cx<'_>, u: UnitRef, selected: &mut Option<UnitRef>) {
 	if cx.gs.save_minor < FIRST_MINOR_WITH_NEW_STATES && unit.state >= FIRST_MOVED_STATE {
 		unit.state += MOVED_STATES_BY;
 	}
-	if unit.selected != 0 {
-		*selected = Some(u);
-	}
+	unit.selected != 0
 }
 
 /// The units emptied before the load's: the animator's, the unit list's
@@ -372,7 +371,11 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 				unit
 			},
 			|gs, unit| gs.units[unit].id,
-			|cx, unit| place_unit(cx, unit, &mut selected),
+			|cx, unit| {
+				if place_unit(cx, unit) {
+					selected = Some(unit);
+				}
+			},
 		) {
 			return 0;
 		}
