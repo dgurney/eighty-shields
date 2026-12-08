@@ -174,7 +174,7 @@ impl Unit {
 				player_mut(cx.gs, p as u32).relations[owner as usize][WITNESSED_NUKE_BY] += 1;
 				if !human(cx.gs, p)
 					&& player(cx.gs, p as u32).contact[owner as usize] & Player::HAS_CONTACT != 0
-					&& Player::roll_to_declare_war(cx.gs, p, owner) != 0
+					&& Player::roll_to_declare_war(cx.gs, p, owner)
 					&& !allied(cx.gs, p, owner)
 				{
 					declare(cx, p, owner, 1);
@@ -296,7 +296,7 @@ impl Unit {
 					MapBuilding::remove_colony(cx, colony, true);
 				}
 			}
-			if cx.gs.tiles[t].has_airfield(0) != 0 {
+			if cx.gs.tiles[t].has_airfield(0) {
 				let mut id = 0;
 				while id <= cx.gs.unit_list.last {
 					if let Some(aircraft) = find_unit(&cx.gs.unit_list, id)
@@ -314,13 +314,13 @@ impl Unit {
 					MapBuilding::remove_airbase(cx, base, true);
 				}
 			}
-			if cx.gs.tiles[t].has_radar(0) != 0 {
+			if cx.gs.tiles[t].has_radar(0) {
 				Map::remove_radar_tower(cx, nx, ny);
 			}
-			if cx.gs.tiles[t].has_outpost(0) != 0 {
+			if cx.gs.tiles[t].has_outpost(0) {
 				Map::remove_outpost(cx, nx, ny);
 			}
-			if cx.gs.tiles[t].has_camp(0) != 0 {
+			if cx.gs.tiles[t].has_camp(0) {
 				crate::map::Tile::clear_flags(cx, t, 0, 0x80, -1, -1);
 				let tribe = cx.gs.tiles[t].barbarian_tribe() as i16;
 				release_tribe(cx.gs, tribe);
@@ -330,7 +330,7 @@ impl Unit {
 				crate::map::Tile::clear_flags(cx, t, 0, 3, nx, ny);
 			}
 			crate::map::Tile::clear_flags(cx, t, 0, 0x3c, -1, -1);
-			if !cx.gs.tiles[t].has_city() && cx.gs.tiles[t].is_water() == 0 {
+			if !cx.gs.tiles[t].has_city() && !cx.gs.tiles[t].is_water() {
 				crate::map::Tile::set_flags(cx, t, 0, 0x40, nx, ny);
 			}
 			let mut id = 0;

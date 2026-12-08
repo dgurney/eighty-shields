@@ -341,7 +341,7 @@ pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
 	Map::make_rivers(cx);
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let t = cx.gs.scenario.map.tile_unchecked(i);
-		if cx.gs.tiles[t].has_river() == 0 || cx.gs.tiles[t].terrain_type() != Tile::DESERT {
+		if !cx.gs.tiles[t].has_river() || cx.gs.tiles[t].terrain_type() != Tile::DESERT {
 			continue;
 		}
 		Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
@@ -516,7 +516,7 @@ fn queries(gs: &mut GameState) -> String {
 			place,
 			px,
 			py,
-			tile,
+			i32::from(tile),
 			tx,
 			ty,
 			rx,

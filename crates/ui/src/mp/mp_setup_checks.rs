@@ -73,9 +73,9 @@ impl MpSession {
 	}
 
 	/// (0x00493140) Every host ready (MP_NOT_EVERYONE_READY where `tell`).
-	pub fn check_ready(cx: &mut UiCx<'_>, tell: u8) -> u8 {
+	pub fn check_ready(cx: &mut UiCx<'_>, tell: u8) -> bool {
 		if offline(cx) {
-			return 1;
+			return true;
 		}
 		for k in 1..=8 {
 			let r = cx.ui.net.record(k);
@@ -83,30 +83,30 @@ impl MpSession {
 				if tell != 0 {
 					refuse(cx, STR_MP_NOT_EVERYONE_READY);
 				}
-				return 0;
+				return false;
 			}
 		}
-		1
+		true
 	}
 
 	/// (0x00493c60) No AI in a game of type 2 (MP_NO_AI_IN_TURNLESS).
-	pub fn check_turnless_ai(cx: &mut UiCx<'_>) -> u8 {
+	pub fn check_turnless_ai(cx: &mut UiCx<'_>) -> bool {
 		if cx.ui.net.mp_setup.game_type != 2 {
-			return 1;
+			return true;
 		}
 		for k in 2..=8 {
 			if kind(cx, k) == mp_player::AI {
 				refuse(cx, STR_MP_NO_AI_IN_TURNLESS);
-				return 0;
+				return false;
 			}
 		}
-		1
+		true
 	}
 
 	/// (0x00493d80) No two players of the same number.
-	pub fn check_numbers(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn check_numbers(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		if !human_leader(cx) && session(cx, id).from_save == 0 {
-			return 1;
+			return true;
 		}
 		let mut taken = 0u32;
 		for k in 1..=8 {
@@ -118,18 +118,18 @@ impl MpSession {
 			let bit = 1u32 << (p as u32 & 31);
 			if p > 0 && taken & bit != 0 {
 				refuse(cx, STR_MP_TWO_PLAYERS_WITH_SAME_NUMBER);
-				return 0;
+				return false;
 			}
 			taken |= bit;
 		}
-		1
+		true
 	}
 
 	/// (0x00493cc0) No two players of the same civilization
 	/// (MP_NO_SAME_RACES).
-	pub fn check_races(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn check_races(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		if session(cx, id).from_save != 0 {
-			return 1;
+			return true;
 		}
 		let count = cx.gs.scenario.civilization_count;
 		for i in 1..=8 {
@@ -141,26 +141,26 @@ impl MpSession {
 				let b = cx.ui.net.record(j as u32);
 				if plays(b.kind) && a.civ == b.civ && a.civ < count {
 					refuse(cx, STR_MP_NO_SAME_RACES);
-					return 0;
+					return false;
 				}
 			}
 		}
-		1
+		true
 	}
 
 	/// (0x0048dc10) No person's slot in a network game
 	/// (MP_HOTSEAT_PLAYER_IN_NORMAL_GAME), and no other machine in a hotseat
 	/// or e-mail game (MP_OTHER_PLAYERS_CONNECTED).
-	pub fn check_people(cx: &mut UiCx<'_>) -> u8 {
+	pub fn check_people(cx: &mut UiCx<'_>) -> bool {
 		let popup = popup_form(cx);
 		if !offline(cx) {
 			for k in 1..=8 {
 				if kind(cx, k) == mp_player::PERSON {
 					refuse_on(cx, popup, STR_MP_HOTSEAT_PLAYER_IN_NORMAL_GAME);
-					return 0;
+					return false;
 				}
 			}
-			return 1;
+			return true;
 		}
 		for k in 1..=8 {
 			let mut local = cx.ui.screen_player();
@@ -181,15 +181,15 @@ impl MpSession {
 			let r = cx.ui.net.record(k as u32);
 			if r.id != 0 || r.kind == mp_player::REMOTE {
 				refuse_on(cx, popup, STR_MP_OTHER_PLAYERS_CONNECTED);
-				return 0;
+				return false;
 			}
 		}
-		1
+		true
 	}
 
 	/// (0x0048dba0) Not more players than the scenario's leaders or eight
 	/// (MP_TOO_MANY_PLAYERS).
-	pub fn check_player_count(cx: &mut UiCx<'_>) -> u8 {
+	pub fn check_player_count(cx: &mut UiCx<'_>) -> bool {
 		let count = (1..=8)
 			.filter(|&k| {
 				let kind = kind(cx, k);
@@ -202,10 +202,10 @@ impl MpSession {
 			8
 		};
 		if count <= most {
-			return 1;
+			return true;
 		}
 		refuse(cx, STR_MP_TOO_MANY_PLAYERS);
-		0
+		false
 	}
 
 	/// (0x004965a0) Every machine's setup received but by e-mail

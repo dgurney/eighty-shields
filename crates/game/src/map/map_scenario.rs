@@ -428,7 +428,7 @@ impl Map {
 		debug(STR_SETTING_UP_TILE_OBJECTS);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
-			if cx.gs.tiles[t].has_camp(0) != 0 {
+			if cx.gs.tiles[t].has_camp(0) {
 				if cx.gs.tiles[t].barbarian_tribe() as i16 == -1 {
 					cx.gs.tiles[t].set_barbarian_tribe(NO_TRIBE as i16);
 				}
@@ -446,7 +446,7 @@ impl Map {
 					(p.y as u32 & 0xffff) as i32,
 				);
 			}
-			if cx.gs.tiles[t].has_victory_location() == 0 {
+			if !cx.gs.tiles[t].has_victory_location() {
 				continue;
 			}
 			let p = cx
@@ -804,7 +804,7 @@ impl Map {
 	pub fn reveal(cx: &mut Cx<'_>, all: bool) {
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile(cx.gs, i);
-			if !all && cx.gs.tiles[t].has_feature_15() == 0 {
+			if !all && !cx.gs.tiles[t].has_feature_15() {
 				continue;
 			}
 			let p = cx.gs.scenario.map.tile_coords(i, "map_reveal");
@@ -835,7 +835,7 @@ impl Scenario {
 		for i in 0..i32::from(gs.scenario.map.tile_count) {
 			let map = &gs.scenario.map;
 			let t = map.tiles.as_ref().expect("the map's tiles")[i as usize];
-			if gs.tiles[t].has_feature_19() == 0 {
+			if !gs.tiles[t].has_feature_19() {
 				continue;
 			}
 			r.owner_type = 0;

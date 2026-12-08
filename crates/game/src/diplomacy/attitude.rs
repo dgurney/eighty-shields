@@ -254,7 +254,7 @@ impl Player {
 		sum / 2 * 8
 	}
 
-	pub fn roll_to_declare_war(gs: &mut GameState, player: i32, other: i32) -> u8 {
+	pub fn roll_to_declare_war(gs: &mut GameState, player: i32, other: i32) -> bool {
 		let p = player;
 		let weariness = scenario::government(gs, gs.players[at(p)].government).war_weariness;
 		let mut s = aggression(gs, gs.players[at(p)].race);
@@ -280,7 +280,7 @@ impl Player {
 		} else {
 			s += RANK_TOP - their_rank / 2;
 		}
-		u8::from(s >= RANK_TOP - gs.players[at(p)].unknown_24)
+		s >= RANK_TOP - gs.players[at(p)].unknown_24
 	}
 
 	pub fn would_meet_with(gs: &GameState, player: i32, other: i32) -> bool {

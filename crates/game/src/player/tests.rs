@@ -244,7 +244,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 	map.wrap_flags = Map::WRAPS_X;
 	map.world.world_size = r.below(W);
 	map.world.barbarian_activity = r.below(3);
-	assert_eq!(Map::allocate_tiles(cx, (MW / 2 * MH) as u32), 1);
+	assert!(Map::allocate_tiles(cx, (MW / 2 * MH) as u32));
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let t = cx.gs.scenario.map.tile(cx.gs, i);
 		let t = &mut cx.gs.tiles[t];
@@ -537,7 +537,7 @@ fn builds(gs: &mut GameState) -> u64 {
 		}
 		for t in 0..U {
 			h = mix(h, Player::unit_cost(gs, p, t, p & 1 != 0));
-			h = mix(h, Player::may_build_unit_type(gs, p, t));
+			h = mix(h, i32::from(Player::may_build_unit_type(gs, p, t)));
 			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, false)));
 			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, true)));
 		}

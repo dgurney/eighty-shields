@@ -124,7 +124,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		let y = checked_div(i & 0xFFFF, half, "Player::do_production_phase");
 		let x = (y & 1) + checked_rem(i & 0xFFFF, half, "Player::do_production_phase") * 2;
 		let half_x = (x & 0xFFFF) >> 1;
-		if cx.gs.tiles[camp_tile(cx.gs, y, half_x)].has_camp(0) == 0 {
+		if !cx.gs.tiles[camp_tile(cx.gs, y, half_x)].has_camp(0) {
 			continue;
 		}
 		camps += 1;

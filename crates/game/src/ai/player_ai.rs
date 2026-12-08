@@ -63,7 +63,7 @@ const MOST_RESEARCHERS: i32 = 4;
 const LEAST_VALUE: i32 = 10;
 
 fn has_trait(gs: &GameState, p: i32, t: i32) -> bool {
-	scenario::civilization(gs, gs.players[p as usize].race).has_trait(t) as u8 != 0
+	scenario::civilization(gs, gs.players[p as usize].race).has_trait(t)
 }
 
 /// The affinity of two sets of flavours, by the scenario's flavours, which
@@ -659,7 +659,7 @@ impl Player {
 				continue;
 			}
 			if at().explored & bit(gs.players[p].id) == 0 {
-				if gs.tiles[map.tile(gs, i)].is_water() != 0 {
+				if gs.tiles[map.tile(gs, i)].is_water() {
 					v += 1;
 					continue;
 				}

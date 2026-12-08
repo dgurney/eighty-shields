@@ -58,7 +58,7 @@ impl Unit {
 			return City::largest_adjacent_sea(gs, city);
 		}
 		let t = &gs.tiles[map::tile_at(gs, x, y)];
-		if t.is_water() == 0 {
+		if !t.is_water() {
 			return -1;
 		}
 		i32::from(t.landmass())
@@ -225,7 +225,7 @@ impl Unit {
 		Unit::set_escortee(cx, unit, -1);
 	}
 
-	pub fn escorter_here(gs: &mut GameState, unit: UnitRef) -> u8 {
+	pub fn escorter_here(gs: &mut GameState, unit: UnitRef) -> bool {
 		let mut cursor = 0;
 		let mut id = gs.units[unit].next_escorter(&mut cursor, true);
 		while id != -1 {
@@ -233,11 +233,11 @@ impl Unit {
 				&& gs.units[v].x == gs.units[unit].x
 				&& gs.units[v].y == gs.units[unit].y
 			{
-				return 1;
+				return true;
 			}
 			id = gs.units[unit].next_escorter(&mut cursor, false);
 		}
-		0
+		false
 	}
 
 	/// With `by_contact`, the owner's war or its contact's bit 5 with the player;
@@ -249,21 +249,21 @@ impl Unit {
 		unit: UnitRef,
 		player: i32,
 		by_contact_flag: u32,
-	) -> u8 {
+	) -> bool {
 		let by_contact = by_contact_flag as u8 != 0;
 		let owner = gs.units[unit].owner;
 		let o = crate::state::player(gs, owner as u32);
 		if by_contact {
 			if o.at_war[player as usize] != 0 || o.contact[player as usize] & 0x20 != 0 {
-				return 1;
+				return true;
 			}
 		} else if o.is_at_war_with(player as u32) {
-			return 1;
+			return true;
 		}
 		if !Unit::has_ability(gs, unit, UnitType::HIDDEN_NATIONALITY as i32) || owner == player {
-			return 0;
+			return false;
 		}
-		u8::from(Player::mood_toward(gs, owner, player, 0) != 0)
+		Player::mood_toward(gs, owner, player, 0) != 0
 	}
 
 	/// Through the vtable's is_enemy_of_player: of the barbarians (0) for a unit
@@ -273,7 +273,7 @@ impl Unit {
 		unit: UnitRef,
 		other: Option<UnitRef>,
 		by_contact: bool,
-	) -> u8 {
+	) -> bool {
 		let other = other.expect("the unit it may be the enemy of");
 		let owner = gs.units[unit].owner;
 		let hidden = Unit::has_ability(gs, other, UnitType::HIDDEN_NATIONALITY as i32);

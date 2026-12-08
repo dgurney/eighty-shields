@@ -34,7 +34,7 @@ fn terrain_type(gs: &GameState, x: i32, y: i32) -> i32 {
 	gs.tiles[gs.scenario.map.tile_at(gs, x, y)].terrain_type()
 }
 fn is_water(gs: &GameState, x: i32, y: i32) -> bool {
-	gs.tiles[gs.scenario.map.tile_at(gs, x, y)].is_water() != 0
+	gs.tiles[gs.scenario.map.tile_at(gs, x, y)].is_water()
 }
 
 fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
@@ -117,7 +117,7 @@ impl Unit {
 		out: &mut TileHolders,
 		x: i32,
 		y: i32,
-	) -> i32 {
+	) -> bool {
 		let h = out;
 		h.x = x;
 		h.y = y;
@@ -126,24 +126,29 @@ impl Unit {
 		h.holder = -1;
 		let map = &gs.scenario.map;
 		if !map.in_bounds(x, y) {
-			return 1;
+			return true;
 		}
 		h.occupier = occupier_at(gs, x, y, gs.units[unit].owner, false);
 		let t = &gs.tiles[map.tile_at(gs, h.x, h.y)];
 		if t.has_city() {
 			h.owner = city_owner_at(gs, h.x, h.y);
-		} else if t.has_building() != 0 {
+		} else if t.has_building() {
 			h.owner = building_owner_at(gs, h.x, h.y);
 		} else {
-			let camp = t.has_camp(0) != 0;
+			let camp = t.has_camp(0);
 			h.owner = if camp { 0 } else { -1 };
 		}
 		h.holder = if h.owner != -1 { h.owner } else { h.occupier };
-		0
+		false
 	}
 
 	/// And of the n-th tile around the unit's, wrapped where the map wraps.
-	pub fn holders_toward(gs: &mut GameState, unit: UnitRef, n: i32, out: &mut TileHolders) -> i32 {
+	pub fn holders_toward(
+		gs: &mut GameState,
+		unit: UnitRef,
+		n: i32,
+		out: &mut TileHolders,
+	) -> bool {
 		let (mut dx, mut dy) = (0, 0);
 		let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
 		neighbor_offset(n, &mut dx, &mut dy);
@@ -258,8 +263,7 @@ impl Unit {
 				return 0;
 			}
 		}
-		let road =
-			|tx: i32, ty: i32| gs.tiles[gs.scenario.map.tile_at(gs, tx, ty)].has_road(gs, 0) != 0;
+		let road = |tx: i32, ty: i32| gs.tiles[gs.scenario.map.tile_at(gs, tx, ty)].has_road(gs, 0);
 		if road(to_x, to_y) && road(x, y) {
 			return 0;
 		}
@@ -285,7 +289,7 @@ impl Unit {
 		let map = &cx.gs.scenario.map;
 		let nx = map.wrap_x(cx.gs.units[unit].x + dx);
 		let ny = map.wrap_y(cx.gs.units[unit].y + dy);
-		if Unit::holders_at(cx.gs, unit, &mut found, nx, ny) == 1 {
+		if Unit::holders_at(cx.gs, unit, &mut found, nx, ny) {
 			return 0x10;
 		}
 		let gs = &*cx.gs;
@@ -402,7 +406,7 @@ impl Unit {
 	pub fn can_teleport_to(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> i32 {
 		let mut h = TileHolders::default();
 		let owner = cx.gs.units[unit].owner;
-		if Unit::holders_at(cx.gs, unit, &mut h, x, y) == 1 {
+		if Unit::holders_at(cx.gs, unit, &mut h, x, y) {
 			return 0x10;
 		}
 		let gs = &*cx.gs;

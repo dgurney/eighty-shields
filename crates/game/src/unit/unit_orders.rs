@@ -110,7 +110,7 @@ fn first_escorter(gs: &mut GameState, e: UnitRef, cursor: &mut i32) -> Option<Un
 }
 
 impl Unit {
-	pub fn carry_out_orders(cx: &mut Cx<'_>, unit: UnitRef) -> u8 {
+	pub fn carry_out_orders(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		let person_online = |gs: &GameState| {
 			is_multiplayer(gs) && player_is_human(gs, player(gs, gs.units[unit].owner as u32).id)
 		};
@@ -163,7 +163,7 @@ impl Unit {
 			Unit::go_heal(cx, unit);
 		} else if state == Unit::FLEEING {
 			let mut flees = false;
-			if Unit::escorter_here(cx.gs, unit) == 0 {
+			if !Unit::escorter_here(cx.gs, unit) {
 				let gs = &mut *cx.gs;
 				let u = &gs.units[unit];
 				let (owner, x, y) = (u.owner, u.x, u.y);
@@ -208,10 +208,10 @@ impl Unit {
 		} else if state == Unit::EXHAUSTED {
 			give_orders(cx, unit, Unit::NO_ORDERS);
 		}
-		u8::from(!alive_now(cx.gs, unit))
+		!alive_now(cx.gs, unit)
 	}
 
-	pub fn has_strong_escorts(gs: &mut GameState, unit: UnitRef, other: Option<UnitRef>) -> u8 {
+	pub fn has_strong_escorts(gs: &mut GameState, unit: UnitRef, other: Option<UnitRef>) -> bool {
 		let other = other.expect("the unit its escorts are weighed against");
 		let mut cursor = 0;
 		let wanted = Unit::escorts_needed(gs, unit);
@@ -236,7 +236,7 @@ impl Unit {
 			if scenario::unit_type(gs, eu.r#type).unit_class != UnitType::LAND {
 				return 0;
 			}
-			if gs.tiles[crate::state::map::tile_at(gs, eu.x, eu.y)].is_water() != 0 {
+			if gs.tiles[crate::state::map::tile_at(gs, eu.x, eu.y)].is_water() {
 				return 0;
 			}
 			if eu.state != Unit::FORTIFIED || Unit::moves_left(gs, e) <= 0 {
@@ -272,14 +272,14 @@ impl Unit {
 					if !Fighter::prefer_defender(gs, unit, own, Some(e), theirs, true) {
 						strong += 1;
 						if strong > wanted {
-							return 1;
+							return true;
 						}
 					}
 				}
 			}
 			id = gs.units[unit].next_escorter(&mut cursor, false);
 		}
-		0
+		false
 	}
 
 	pub fn standing_orders(cx: &mut Cx<'_>, unit: UnitRef, pass: i32) {
@@ -393,7 +393,7 @@ impl Unit {
 				{
 					terraformers += 1;
 				}
-			} else if Unit::carry_out_orders(cx, unit) != 0 {
+			} else if Unit::carry_out_orders(cx, unit) {
 				return;
 			}
 			let mut id = cx.gs.units[unit].next_escorter(&mut cursor, true);

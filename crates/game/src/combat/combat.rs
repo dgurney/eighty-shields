@@ -51,7 +51,7 @@ fn hit_points_left(gs: &GameState, u: UnitRef) -> i32 {
 }
 
 fn is_water(gs: &GameState, x: i32, y: i32) -> bool {
-	gs.tiles[tile_at(gs, x, y)].is_water() != 0
+	gs.tiles[tile_at(gs, x, y)].is_water()
 }
 
 /// The bonus of a player's difficulty against barbarians, and the Great

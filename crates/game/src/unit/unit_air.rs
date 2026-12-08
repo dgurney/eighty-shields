@@ -392,7 +392,7 @@ impl Unit {
 				Unit::despawn(cx, u, 0, true, false, false, false, false, false);
 			}
 		};
-		if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0 {
+		if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 			fail(cx);
 			return;
 		}
@@ -418,7 +418,7 @@ impl Unit {
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		if let Some(city) = city_at(cx.gs, ux, uy) {
 			cx.gs.cities[city].status |= AIRLIFTED;
-		} else if cx.gs.tiles[tile_at(cx.gs, ux, uy)].has_airfield(0) != 0 {
+		} else if cx.gs.tiles[tile_at(cx.gs, ux, uy)].has_airfield(0) {
 			let id = cx.gs.tiles[tile_at(cx.gs, ux, uy)].building();
 			if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
 				cx.gs.map_buildings[base].airlifted = 1;
@@ -440,9 +440,7 @@ impl Unit {
 			return;
 		}
 		let owner = cx.gs.units[u].owner;
-		if cx.gs.tiles[tile].has_airfield(0) != 0
-			&& cx.gs.tiles[tile].building_owner(cx.gs) == owner
-		{
+		if cx.gs.tiles[tile].has_airfield(0) && cx.gs.tiles[tile].building_owner(cx.gs) == owner {
 			return;
 		}
 		let Some(carrier) = Unit::select_transport(cx, u, x, y, true) else {

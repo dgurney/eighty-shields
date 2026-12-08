@@ -509,12 +509,12 @@ impl MpSession {
 		};
 		if inside(&launch, x, y) && counting == 0 {
 			if MpSession::check_exit(cx, id, 0) == 0
-				|| MpSession::check_ready(cx, 1) == 0
-				|| MpSession::check_turnless_ai(cx) == 0
-				|| MpSession::check_numbers(cx, id) == 0
-				|| MpSession::check_races(cx, id) == 0
-				|| MpSession::check_people(cx) == 0
-				|| MpSession::check_player_count(cx) == 0
+				|| !MpSession::check_ready(cx, 1)
+				|| !MpSession::check_turnless_ai(cx)
+				|| !MpSession::check_numbers(cx, id)
+				|| !MpSession::check_races(cx, id)
+				|| !MpSession::check_people(cx)
+				|| !MpSession::check_player_count(cx)
 				|| MpSession::check_all_received(cx, id) == 0
 			{
 				return;

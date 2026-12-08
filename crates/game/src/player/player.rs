@@ -687,9 +687,9 @@ impl Player {
 	}
 
 	/// Whether its id's bit is among the game's human players: 1 or 0.
-	pub fn is_human(gs: &GameState, player: i32) -> u32 {
+	pub fn is_human(gs: &GameState, player: i32) -> bool {
 		let id = gs.players[player as usize].id as u32;
-		u32::from(gs.game.human_players & (1u32 << (id & 31)) != 0)
+		gs.game.human_players & (1u32 << (id & 31)) != 0
 	}
 
 	/// (0x0047a850)

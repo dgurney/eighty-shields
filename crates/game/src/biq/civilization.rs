@@ -258,8 +258,8 @@ impl Civilization {
 
 	/// has_trait: the trait's bit of `traits`, the shift's count taken mod
 	/// 32.
-	pub fn has_trait(&self, t: i32) -> u32 {
-		u32::from(self.traits & (1u32 << (t as u32 & 31)) != 0)
+	pub fn has_trait(&self, t: i32) -> bool {
+		self.traits & (1u32 << (t as u32 & 31)) != 0
 	}
 
 	/// Its slot effective_aggression (0x0053a0b0): its aggression, plus half
@@ -687,10 +687,10 @@ mod tests {
 			vtable!(CIVILIZATION_BASE_VTABLE)
 		);
 		c.traits = 1 << Civilization::SEAFARING | 1;
-		assert_eq!(c.has_trait(Civilization::SEAFARING as i32), 1);
+		assert!(c.has_trait(Civilization::SEAFARING as i32));
 		// The shift's count is taken mod 32.
-		assert_eq!(c.has_trait(32), 1);
-		assert_eq!(c.has_trait(1), 0);
+		assert!(c.has_trait(32));
+		assert!(!c.has_trait(1));
 		let mut es = Box::new(EngineState::new());
 		c.name.assign_padded(b"Babylon");
 		(c.gender, c.plurality) = (1, 1);

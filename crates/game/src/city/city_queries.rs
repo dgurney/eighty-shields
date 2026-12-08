@@ -415,7 +415,7 @@ impl City {
 		let (x, y) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 		if size >= city_level_max_size(gs, 0)
 			&& count_with(gs, city, Building::ALLOWS_CITY_LEVEL_2) == 0
-			&& Map::has_fresh_water(gs, x, y) == 0
+			&& !Map::has_fresh_water(gs, x, y)
 		{
 			let b = first_with(gs, Building::ALLOWS_CITY_LEVEL_2);
 			if b != -1 {
@@ -519,7 +519,7 @@ impl City {
 		let bldg = scenario::building(gs, b);
 		let (flags, small_wonder_flags, bombard_defence) =
 			(bldg.flags, bldg.small_wonder_flags, bldg.bombard_defence);
-		if flags & Building::ALLOWS_CITY_LEVEL_2 != 0 && Map::has_fresh_water(gs, x, y) != 0 {
+		if flags & Building::ALLOWS_CITY_LEVEL_2 != 0 && Map::has_fresh_water(gs, x, y) {
 			return false;
 		}
 		if flags & Building::ALLOWS_CITY_LEVEL_3 != 0 && !larger_than_town(gs, city) {
@@ -530,7 +530,7 @@ impl City {
 		}
 		if flags & Building::MUST_BE_NEAR_WATER != 0
 			&& !Map::river_within(gs, x, y, CITY_TILES)
-			&& Map::lake_within(gs, x, y, CITY_TILES) == 0
+			&& !Map::lake_within(gs, x, y, CITY_TILES)
 		{
 			return false;
 		}
@@ -801,7 +801,7 @@ impl City {
 	/// Whether the city has barracks (0x004ae0d0): a building of
 	/// veteran_land_units that its owner has not made obsolete by the
 	/// building's tech.
-	pub fn has_barracks(gs: &GameState, city: CityRef) -> u32 {
+	pub fn has_barracks(gs: &GameState, city: CityRef) -> bool {
 		let mut n = 0;
 		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) {
@@ -813,7 +813,7 @@ impl City {
 				}
 			}
 		}
-		u32::from(n > 0)
+		n > 0
 	}
 
 	/// Whether the screen's player can carry out espionage from the city's
@@ -821,7 +821,7 @@ impl City {
 	/// spy's espionage that can act, or in its capital with a diplomat's; in
 	/// another's capital, with an embassy there at peace, or with a spy
 	/// planted.
-	pub fn can_conduct_espionage(cx: &mut Cx<'_>, city: CityRef) -> u8 {
+	pub fn can_conduct_espionage(cx: &mut Cx<'_>, city: CityRef) -> bool {
 		let gs = &*cx.gs;
 		let owner = owner_of(gs, city);
 		let screen = cx.ui.screen_player();
@@ -836,18 +836,18 @@ impl City {
 			) > 0
 				&& Espionage::can_run_mission(gs, owner, 1) != 0
 			{
-				return 1;
+				return true;
 			}
-			return u8::from(id == p.capital && Espionage::can_run_mission(gs, owner, 0) != 0);
+			return id == p.capital && Espionage::can_run_mission(gs, owner, 0) != 0;
 		}
 		if id != p.capital {
-			return 0;
+			return false;
 		}
 		let watcher = player(gs, screen as u32);
 		if watcher.embassy[owner as usize] != 0 && watcher.at_war[owner as usize] == 0 {
-			return 1;
+			return true;
 		}
-		u8::from(watcher.spy[owner as usize] != 0)
+		watcher.spy[owner as usize] != 0
 	}
 
 	/// More of its queries: its improvements that are not obsolete with a
@@ -1046,7 +1046,7 @@ impl City {
 				continue;
 			}
 			let t = crate::state::map::tile_at(gs, x, y);
-			if gs.tiles[t].is_water() == 0 {
+			if !gs.tiles[t].is_water() {
 				continue;
 			}
 			if i32::from(gs.tiles[t].landmass()) == sea {
@@ -1231,9 +1231,9 @@ pub fn building_defence_bonus_at(gs: &mut GameState, x: i32, y: i32, player: i32
 	if of_tile {
 		let fortress = gs.scenario.rules.fortress_defence_bonus;
 		let t = crate::state::map::tile_at(gs, x, y);
-		if gs.tiles[t].has_fortress(0) != 0 {
+		if gs.tiles[t].has_fortress(0) {
 			bonus = fortress;
-		} else if gs.tiles[t].has_barricade(0) != 0 {
+		} else if gs.tiles[t].has_barricade(0) {
 			bonus = fortress + fortress;
 		}
 	}

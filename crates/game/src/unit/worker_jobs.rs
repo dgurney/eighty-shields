@@ -138,7 +138,7 @@ impl Unit {
 		let government = scenario::government(gs, p.government);
 		let mut rate = f64::from(government.worker_rate) as f32;
 		let civ = scenario::civilization(gs, p.race);
-		if civ.has_trait(FAST_WORKERS) as u8 != 0 {
+		if civ.has_trait(FAST_WORKERS) {
 			rate = (f64::from(rate) * f64::from(FLOAT_1_5)) as f32;
 		}
 		let doubled = Player::knows_tech_with_flags(gs, owner, DOUBLE_WORK);
@@ -291,18 +291,18 @@ impl Unit {
 		// A fortress or barricade takes the place of an airfield, radar tower
 		// or outpost.
 		if (job == WorkerJob::FORTRESS || job == WorkerJob::BARRICADE)
-			&& cx.gs.tiles[t].has_building() != 0
+			&& cx.gs.tiles[t].has_building()
 		{
-			if cx.gs.tiles[t].has_airfield(0) != 0 {
+			if cx.gs.tiles[t].has_airfield(0) {
 				let id = cx.gs.tiles[t].building();
 				if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 					MapBuilding::remove_airbase(cx, b, true);
 				}
 			}
-			if cx.gs.tiles[t].has_radar(0) != 0 {
+			if cx.gs.tiles[t].has_radar(0) {
 				Map::remove_radar_tower(cx, x, y);
 			}
-			if cx.gs.tiles[t].has_outpost(0) != 0 {
+			if cx.gs.tiles[t].has_outpost(0) {
 				Map::remove_outpost(cx, x, y);
 			}
 		}
@@ -325,8 +325,8 @@ impl Unit {
 			_ => {}
 		}
 		if job == WorkerJob::CLEAR_DAMAGE
-			&& cx.gs.tiles[t].has_pollution(0) == 0
-			&& cx.gs.tiles[t].has_craters(0) != 0
+			&& !cx.gs.tiles[t].has_pollution(0)
+			&& cx.gs.tiles[t].has_craters(0)
 		{
 			removes |= CRATERS_BIT;
 		}
@@ -543,7 +543,7 @@ fn can_do_job(
 			}
 		}
 		WorkerJob::CLEAR_DAMAGE => {
-			if tile(gs).has_pollution_or_craters(0) == 0 {
+			if !tile(gs).has_pollution_or_craters(0) {
 				return false;
 			}
 		}
@@ -554,8 +554,8 @@ fn can_do_job(
 		}
 		WorkerJob::BARRICADE
 			if (terrain(gs).allow_forts == 0
-				|| tile(gs).has_fortress(0) == 0
-				|| tile(gs).has_barricade(0) != 0) =>
+				|| !tile(gs).has_fortress(0)
+				|| tile(gs).has_barricade(0)) =>
 		{
 			return false;
 		}

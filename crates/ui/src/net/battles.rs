@@ -680,7 +680,7 @@ impl Walk {
 			let (player, id) = (queues(cx).player[a], cx.gs.units[u].id);
 			if let Some(v) = unit(cx, id) {
 				let owner = cx.gs.units[v].owner;
-				let ai = || civ3_game::player::Player::is_human(cx.gs, owner) & 0xff == 0;
+				let ai = || !civ3_game::player::Player::is_human(cx.gs, owner);
 				if owner == screen_player(cx) || (is_multiplayer_host(cx.gs) && ai()) {
 					send_despawn(cx, id, player, 0);
 				}

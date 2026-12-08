@@ -105,7 +105,7 @@ fn rand_(cx: &mut Cx<'_>) -> i32 {
 /// the civilizations; none outside the records is seafaring.
 fn seafaring_civ(gs: &GameState, civ: i32) -> bool {
 	(0..gs.scenario.civilization_count).contains(&civ)
-		&& scenario::civilization(gs, civ).has_trait(Civilization::SEAFARING as i32) != 0
+		&& scenario::civilization(gs, civ).has_trait(Civilization::SEAFARING as i32)
 }
 
 fn playable(gs: &GameState, civ: i32) -> bool {

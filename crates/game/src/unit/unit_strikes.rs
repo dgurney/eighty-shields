@@ -236,7 +236,7 @@ impl Unit {
 		if !is_multiplayer(cx.gs) {
 			let gs = &mut *cx.gs;
 			let city = city_at(gs, x, y);
-			let water = gs.tiles[map::tile_at(gs, x, y)].is_water() != 0;
+			let water = gs.tiles[map::tile_at(gs, x, y)].is_water();
 			let count = count_units_at(gs, x, y, 6, -1, i32::from(water), -1);
 			let owner = gs.units[unit].owner;
 			if count == 0
@@ -265,7 +265,7 @@ impl Unit {
 				let hp = (Unit::max_hit_points(gs, defender) as u32).wrapping_sub(d.damage as u32)
 					as i32;
 				let kind = scenario::unit_type(gs, d.r#type).unit_class;
-				let on_water = gs.tiles[map::tile_at(gs, d.x, d.y)].is_water() != 0;
+				let on_water = gs.tiles[map::tile_at(gs, d.x, d.y)].is_water();
 				if hp.clamp(0, 9999) != 0
 					&& kind != UnitType::AIR
 					&& !(kind == UnitType::SEA && !on_water)

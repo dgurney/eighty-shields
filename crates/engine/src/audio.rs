@@ -854,12 +854,12 @@ impl SoundDevice {
 		0
 	}
 
-	pub fn mixer_disabled(es: &mut EngineState, device: SoundDevicePlace, index: u32) -> u32 {
-		u32::from(index >= 16 || device_mut(es, device).channels[index as usize].enabled == 0)
+	pub fn mixer_disabled(es: &mut EngineState, device: SoundDevicePlace, index: u32) -> bool {
+		index >= 16 || device_mut(es, device).channels[index as usize].enabled == 0
 	}
 
-	pub fn mixer_paused(es: &mut EngineState, device: SoundDevicePlace, index: u32) -> u32 {
-		u32::from(index >= 16 || device_mut(es, device).channels[index as usize].paused != 0)
+	pub fn mixer_paused(es: &mut EngineState, device: SoundDevicePlace, index: u32) -> bool {
+		index >= 16 || device_mut(es, device).channels[index as usize].paused != 0
 	}
 
 	/// `sound` added to channel `index`'s members, its channel and volume
@@ -1654,9 +1654,9 @@ pub fn sound_version(es: &mut EngineState) -> u32 {
 	}
 }
 
-pub fn sound_shutdown(es: &mut EngineState) -> u32 {
+pub fn sound_shutdown(es: &mut EngineState) -> bool {
 	if es.sound_initialized == 0 {
-		return 1;
+		return true;
 	}
 	civ3_audio::stop_timer();
 	while let Some(at) = es.sound_first {
@@ -1676,7 +1676,7 @@ pub fn sound_shutdown(es: &mut EngineState) -> u32 {
 	shutdown_device(es, SoundDevicePlace::Midi);
 	shutdown_device(es, SoundDevicePlace::Input);
 	close_library(es);
-	0
+	false
 }
 
 /// A sound library's object of `type` for `filename` (none for none), into
@@ -1990,7 +1990,7 @@ mod tests {
 		writeln!(o, "fade out: {}", SoundProxy::fade_out(&mut es, wave, 500)).unwrap();
 		let pause = SoundDevice::mixer_pause(&mut es, wave_manager, 1);
 		let paused = SoundDevice::mixer_paused(&mut es, wave_manager, 1);
-		writeln!(o, "pause: {pause} paused {paused}").unwrap();
+		writeln!(o, "pause: {pause} paused {}", u8::from(paused)).unwrap();
 		writeln!(o, "play paused: {}", Sound::play(&mut es, wave)).unwrap();
 		writeln!(
 			o,
@@ -2000,7 +2000,7 @@ mod tests {
 		.unwrap();
 		let disable = SoundDevice::mixer_disable(&mut es, wave_manager, 1);
 		let disabled = SoundDevice::mixer_disabled(&mut es, wave_manager, 1);
-		writeln!(o, "disable: {disable} disabled {disabled}").unwrap();
+		writeln!(o, "disable: {disable} disabled {}", u8::from(disabled)).unwrap();
 		show(&mut o, "wave disabled", &es, wave);
 		writeln!(
 			o,
@@ -2070,9 +2070,9 @@ mod tests {
 			SoundProxy::load(&mut es, stream, b"s.wav")
 		)
 		.unwrap();
-		writeln!(o, "shutdown: {}", sound_shutdown(&mut es)).unwrap();
+		writeln!(o, "shutdown: {}", u8::from(sound_shutdown(&mut es))).unwrap();
 		show(&mut o, "stream shut", &es, stream);
-		writeln!(o, "shutdown again: {}", sound_shutdown(&mut es)).unwrap();
+		writeln!(o, "shutdown again: {}", u8::from(sound_shutdown(&mut es))).unwrap();
 		assert_eq!(o, EXPECTED);
 	}
 

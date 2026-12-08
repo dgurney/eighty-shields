@@ -1015,8 +1015,7 @@ fn capture_city(
 			}
 			return Player::do_capture_city(cx, player, city, involuntary, converted);
 		}
-		if !player_is_human(cx.gs, p_id) && Player::accepts_converted_city(cx.gs, player, city) == 0
-		{
+		if !player_is_human(cx.gs, p_id) && !Player::accepts_converted_city(cx.gs, player, city) {
 			if owner == screen(cx) {
 				let title = ruler_title(cx, loser);
 				text_param(cx, 0, &title);
@@ -1162,7 +1161,7 @@ fn capture_city(
 		count_loss(cx, loser, landmass, p_id);
 		return false;
 	}
-	if !player_is_human(cx.gs, p_id) && Player::razes_captured_city(cx.gs, player, city) != 0 {
+	if !player_is_human(cx.gs, p_id) && Player::razes_captured_city(cx.gs, player, city) {
 		if owner == screen(cx) {
 			let title = ruler_title(cx, loser);
 			text_param(cx, 0, &title);

@@ -220,7 +220,7 @@ fn animate_end_if_more(cx: &mut Cx<'_>, u: UnitRef) {
 		let index =
 			(((map.width >> 1) as u32 * y as u32 + ((x as u32 & 0xFFFF) >> 1)) & 0xFFFF) as i32;
 		let t = map.tile(cx.gs, index);
-		let water = cx.gs.tiles[t].is_water() != 0;
+		let water = cx.gs.tiles[t].is_water();
 		if count_units_at(cx.gs, x, y, 6, -1, i32::from(water), -1) <= 0 {
 			return;
 		}

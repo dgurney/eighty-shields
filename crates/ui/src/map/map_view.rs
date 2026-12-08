@@ -154,7 +154,7 @@ impl MainScreen {
 						let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 						let m = &gs.scenario.map;
 						let t = m.tile(gs, m.tile_index(ux, uy));
-						if gs.tiles[t].is_water() == 0 && gs.units[u].state == Unit::FORTIFIED {
+						if !gs.tiles[t].is_water() && gs.units[u].state == Unit::FORTIFIED {
 							let used = gs.units[u].moves_used;
 							let left = Unit::max_move_points(gs, u) - used;
 							if clamp_int(left, 0, 9999) > 0 {
@@ -189,7 +189,7 @@ impl MainScreen {
 		}
 		let [land, sea, air] = best;
 		let tile = gs.scenario.map.tile(gs, index);
-		if gs.tiles[tile].is_water() != 0 {
+		if gs.tiles[tile].is_water() {
 			return sea.or(air).or(land);
 		}
 		land.or(sea).or(air)
@@ -275,21 +275,19 @@ impl MainScreen {
 				(i32::from(c.x), i32::from(c.y), i32::from(c.owner))
 			};
 			if !Game::has_debug_bit(cx.gs, 8)
-				&& player_has_explored_tile(
+				&& !player_has_explored_tile(
 					cx.gs,
 					screen_player as u32 & 0xff,
 					city_x as u32,
 					city_y,
-				) == 0
-			{
+				) {
 				continue;
 			}
-			if cx
+			if !cx
 				.ui
 				.windows
 				.part::<MainScreen>(id)
 				.tile_on_screen(cx.gs, city_x, city_y, 0, 0)
-				== 0
 				&& city_x != 0
 			{
 				continue;
@@ -502,7 +500,7 @@ impl MainScreen {
 				icon_at(cx, sprite, off + w + sx - 0x19, y);
 			}
 			sy -= 0x12;
-			if City::has_barracks(cx.gs, city) != 0
+			if City::has_barracks(cx.gs, city)
 				&& owner_index as u32 == screen(cx).screen_player as u32
 			{
 				let sprite = cx.ui.barracks_icon;

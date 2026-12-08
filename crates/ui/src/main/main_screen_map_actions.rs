@@ -638,7 +638,7 @@ impl MainScreen {
 				if City::can_draft(cx.gs, city, None) {
 					item(cx, 11, civ3_game::labels::DRAFT_CITIZEN);
 				}
-				if City::can_conduct_espionage(&mut cx.rules(), city) != 0 {
+				if City::can_conduct_espionage(&mut cx.rules(), city) {
 					item(cx, 12, civ3_game::labels::CONDUCT_ESPIONAGE);
 				}
 				item(cx, 13, civ3_game::labels::CONTACT_GOVERNOR);

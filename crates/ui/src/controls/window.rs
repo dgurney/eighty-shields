@@ -254,7 +254,7 @@ pub fn window_focus(cx: &mut UiCx<'_>, id: WindowId, control: Option<WindowId>) 
 		return;
 	}
 	set_focus_lost(cx, old);
-	if crate::controls::text_field::control_list_has(cx, id, Some(control)) == 0 {
+	if !crate::controls::text_field::control_list_has(cx, id, Some(control)) {
 		return;
 	}
 	let count = cx.ui.windows.window(id).controls.count;

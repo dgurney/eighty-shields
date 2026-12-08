@@ -89,11 +89,11 @@ impl TileCalls for AsBase<'_> {
 }
 
 /// A has_ method of the overlays: a bit of overlays(player).
-fn overlay_bit(t: &Tile, player: u32, bit: u32) -> u8 {
-	u8::from(t.overlays(player) & bit != 0)
+fn overlay_bit(t: &Tile, player: u32, bit: u32) -> bool {
+	t.overlays(player) & bit != 0
 }
-fn feature_bit(t: &Tile, bit: u32) -> u8 {
-	u8::from(t.features() & bit != 0)
+fn feature_bit(t: &Tile, bit: u32) -> bool {
+	t.features() & bit != 0
 }
 
 fn put_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
@@ -211,7 +211,7 @@ fn remove_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
 /// on its own base. The base map's call to tell its display of the change
 /// does nothing.
 pub(crate) fn base_set_terrain_at_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	if r#type == Tile::DESERT && c.gs().tiles[t].has_river() != 0 {
+	if r#type == Tile::DESERT && c.gs().tiles[t].has_river() {
 		set_terrain_in(c, t, Tile::FLOOD_PLAIN);
 		set_land_base_in(c, t, r#type);
 	} else {
@@ -365,114 +365,114 @@ impl Tile {
 		self.victory_location
 	}
 
-	pub fn has_airfield(&self, player: u32) -> u8 {
+	pub fn has_airfield(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::AIRFIELD)
 	}
 
 	/// building is not -1.
-	pub fn has_building(&self) -> u8 {
-		u8::from(self.building() != -1)
+	pub fn has_building(&self) -> bool {
+		self.building() != -1
 	}
 
-	pub fn has_camp(&self, player: u32) -> u8 {
+	pub fn has_camp(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::CAMP)
 	}
 
-	pub fn has_feature_15(&self) -> u8 {
+	pub fn has_feature_15(&self) -> bool {
 		feature_bit(self, 1 << 15)
 	}
 
-	pub fn has_feature_16(&self) -> u8 {
+	pub fn has_feature_16(&self) -> bool {
 		feature_bit(self, 1 << 16)
 	}
 
-	pub fn has_feature_19(&self) -> u8 {
+	pub fn has_feature_19(&self) -> bool {
 		feature_bit(self, FEATURE_19_BIT)
 	}
 
-	pub fn has_fortress(&self, player: u32) -> u8 {
+	pub fn has_fortress(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::FORTRESS)
 	}
 
-	pub fn has_goody_hut(&self, player: u32) -> u8 {
+	pub fn has_goody_hut(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::GOODY_HUT)
 	}
 
-	pub fn has_irrigation(&self, player: u32) -> u8 {
+	pub fn has_irrigation(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::IRRIGATION)
 	}
 
-	pub fn has_mine(&self, player: u32) -> u8 {
+	pub fn has_mine(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::MINE)
 	}
 
-	pub fn has_pollution_or_craters(&self, player: u32) -> u8 {
-		u8::from(self.has_pollution(player) != 0 || self.has_craters(player) != 0)
+	pub fn has_pollution_or_craters(&self, player: u32) -> bool {
+		self.has_pollution(player) || self.has_craters(player)
 	}
 
-	pub fn has_radar(&self, player: u32) -> u8 {
+	pub fn has_radar(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::RADAR)
 	}
 
-	pub fn base_has_railroad(&self, player: u32) -> u8 {
+	pub fn base_has_railroad(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::RAILROAD)
 	}
 
-	pub fn has_river(&self) -> u8 {
-		u8::from(self.rivers() != 0)
+	pub fn has_river(&self) -> bool {
+		self.rivers() != 0
 	}
 
-	pub fn has_outpost(&self, player: u32) -> u8 {
+	pub fn has_outpost(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::OUTPOST)
 	}
 
-	pub fn has_barricade(&self, player: u32) -> u8 {
+	pub fn has_barricade(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::BARRICADE)
 	}
 
-	pub fn has_craters(&self, player: u32) -> u8 {
+	pub fn has_craters(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::CRATERS)
 	}
 
-	pub fn has_pollution(&self, player: u32) -> u8 {
+	pub fn has_pollution(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::POLLUTION)
 	}
 
-	pub fn base_has_road(&self, player: u32) -> u8 {
+	pub fn base_has_road(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::ROAD)
 	}
 
-	pub fn has_victory_location(&self) -> u8 {
-		u8::from(self.victory_location() != -1)
+	pub fn has_victory_location(&self) -> bool {
+		self.victory_location() != -1
 	}
 
 	/// Bit 23 of the features: a tile without which its landmass would fall
 	/// apart (Map::mark_chokepoints), which the AI asks of city sites and its
 	/// ships and units.
-	pub fn is_chokepoint(&self) -> u8 {
+	pub fn is_chokepoint(&self) -> bool {
 		feature_bit(self, 1 << 23)
 	}
 
-	pub fn is_hills_or_mountains(&self) -> u8 {
+	pub fn is_hills_or_mountains(&self) -> bool {
 		let t = self.terrain_type();
-		u8::from(t == Tile::HILLS || t == Tile::MOUNTAINS)
+		t == Tile::HILLS || t == Tile::MOUNTAINS
 	}
 
 	pub fn is_landmark(&self) -> u32 {
 		u32::from(feature_bit(self, LANDMARK_FEATURE))
 	}
 
-	pub fn is_pine_forest(&self) -> u8 {
-		u8::from(self.terrain_type() == Tile::FOREST && feature_bit(self, PINE_FEATURE) != 0)
+	pub fn is_pine_forest(&self) -> bool {
+		self.terrain_type() == Tile::FOREST && feature_bit(self, PINE_FEATURE)
 	}
 
-	pub fn is_snowcapped(&self) -> u8 {
-		u8::from(self.terrain_type() == Tile::MOUNTAINS && feature_bit(self, SNOW_FEATURE) != 0)
+	pub fn is_snowcapped(&self) -> bool {
+		self.terrain_type() == Tile::MOUNTAINS && feature_bit(self, SNOW_FEATURE)
 	}
 
-	pub fn is_water(&self) -> u8 {
+	pub fn is_water(&self) -> bool {
 		let t = self.terrain_type();
-		u8::from((Tile::COAST..Tile::ANY).contains(&t))
+		(Tile::COAST..Tile::ANY).contains(&t)
 	}
 
 	/// No rivers nor their features, and a flood plain made desert.
@@ -653,17 +653,17 @@ impl Tile {
 	/// them again.
 	pub fn building_owner(&self, gs: &GameState) -> i32 {
 		// The base's own answers -1.
-		if !self.is_tile() || self.has_building() == 0 {
+		if !self.is_tile() || !self.has_building() {
 			return -1;
 		}
 		let id = self.building();
-		if self.has_airfield(0) != 0 {
+		if self.has_airfield(0) {
 			return building_owner_in(gs, &gs.airbase_list, id);
 		}
-		if self.has_radar(0) != 0 {
+		if self.has_radar(0) {
 			return building_owner_in(gs, &gs.radar_tower_list, id);
 		}
-		if self.has_outpost(0) != 0 {
+		if self.has_outpost(0) {
 			return building_owner_in(gs, &gs.outpost_list, id);
 		}
 		if self.has_colony() {
@@ -739,18 +739,18 @@ impl Tile {
 
 	/// None on a city's or a colony's tile whose owner lacks the tech of the
 	/// railroad's worker job; otherwise the base's.
-	pub fn has_railroad(&self, gs: &GameState, player: u32) -> u8 {
+	pub fn has_railroad(&self, gs: &GameState, player: u32) -> bool {
 		if self.is_tile() && !self.owner_has_job_tech(gs, WorkerJob::RAILROAD) {
-			return 0;
+			return false;
 		}
 		self.base_has_railroad(player)
 	}
 
 	/// None on a city's or a colony's tile whose owner lacks the tech of the
 	/// road's worker job; otherwise the base's.
-	pub fn has_road(&self, gs: &GameState, player: u32) -> u8 {
+	pub fn has_road(&self, gs: &GameState, player: u32) -> bool {
 		if self.is_tile() && !self.owner_has_job_tech(gs, WorkerJob::ROAD) {
-			return 0;
+			return false;
 		}
 		self.base_has_road(player)
 	}
@@ -878,12 +878,11 @@ impl Tile {
 	}
 
 	/// Whether it has the improvement (unsigned: none above craters), for
-	/// player 0: the byte that its has_ method leaves in al, or 0 or 1. The
-	/// original inlines has_colony for the colony.
-	pub fn has_improvement(&self, gs: &GameState, which: u32) -> u8 {
+	/// player 0. The original inlines has_colony for the colony.
+	pub fn has_improvement(&self, gs: &GameState, which: u32) -> bool {
 		let t = self;
 		match which as i32 {
-			tile::RIVER => u8::from(t.has_river() != 0 || t.features() & RIVER_FEATURES != 0),
+			tile::RIVER => t.has_river() || t.features() & RIVER_FEATURES != 0,
 			tile::GOODY_HUT => t.has_goody_hut(0),
 			tile::CAMP => t.has_camp(0),
 			tile::FORTRESS => t.has_fortress(0),
@@ -893,20 +892,17 @@ impl Tile {
 			tile::ROAD => t.has_road(gs, 0),
 			tile::POLLUTION => t.has_pollution(0),
 			tile::FEATURE_19 => t.has_feature_19(),
-			tile::COLONY => u8::from(
-				t.building() != -1
-					&& t.has_airfield(0) == 0
-					&& t.has_radar(0) == 0
-					&& t.has_outpost(0) == 0,
-			),
+			tile::COLONY => {
+				t.building() != -1 && !t.has_airfield(0) && !t.has_radar(0) && !t.has_outpost(0)
+			}
 			tile::AIRFIELD => t.has_airfield(0),
 			tile::RADAR => t.has_radar(0),
 			tile::OUTPOST => t.has_outpost(0),
 			tile::BARRICADE => t.has_barricade(0),
 			tile::VICTORY_LOCATION => t.has_victory_location(),
-			tile::UNKNOWN_24 => u8::from(t.unknown_24() != 0),
+			tile::UNKNOWN_24 => t.unknown_24() != 0,
 			tile::CRATERS => t.has_craters(0),
-			_ => 0,
+			_ => false,
 		}
 	}
 
@@ -981,10 +977,7 @@ impl Tile {
 
 	/// A building that is not an airfield, a radar tower or an outpost.
 	pub fn has_colony(&self) -> bool {
-		self.building() != -1
-			&& self.has_airfield(0) == 0
-			&& self.has_radar(0) == 0
-			&& self.has_outpost(0) == 0
+		self.building() != -1 && !self.has_airfield(0) && !self.has_radar(0) && !self.has_outpost(0)
 	}
 
 	/// Of its terrain's TERR record, or of the record's landmark for a
@@ -1080,7 +1073,7 @@ impl Tile {
 	/// of a player at war with them. The original indexes the players' at_war
 	/// from the first player's.
 	pub fn has_road_for(&self, gs: &GameState, player: u8) -> bool {
-		if self.has_road(gs, 0) == 0 {
+		if !self.has_road(gs, 0) {
 			return false;
 		}
 		if player == 0 {

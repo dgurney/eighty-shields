@@ -136,7 +136,7 @@ fn blend_tile(
 			.wrapping_add(u32::from(place.0) >> 1)
 			& 0xffff;
 		let tile = map.tile(cx.gs, index as i32);
-		if cx.gs.tiles[tile].is_water() != 0 {
+		if cx.gs.tiles[tile].is_water() {
 			continue;
 		}
 		blend(

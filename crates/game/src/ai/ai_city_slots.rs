@@ -149,16 +149,16 @@ impl City {
 	/// type of less defence than its best, no; else whether its defensive
 	/// units on its tile not escorting and as strong as the best are no more
 	/// than it wants.
-	pub fn keeps_defender(gs: &mut GameState, city: CityRef, r#type: i32) -> u8 {
+	pub fn keeps_defender(gs: &mut GameState, city: CityRef, r#type: i32) -> bool {
 		if defenders_here(gs, city) <= defenders_wanted(gs, city) {
-			return 1;
+			return true;
 		}
 		let best = City::best_defender(gs, city, 0, 0);
 		if best == -1 {
-			return 1;
+			return true;
 		}
 		if scenario::unit_type(gs, r#type).defence < scenario::unit_type(gs, best).defence {
-			return 0;
+			return false;
 		}
 		let mut strong = 0;
 		let (x, y) = place(gs, city);
@@ -178,12 +178,12 @@ impl City {
 				id = walk.after(gs);
 			}
 		}
-		u8::from(strong <= defenders_wanted(gs, city))
+		strong <= defenders_wanted(gs, city)
 	}
 
 	/// Slot method_30: whether a tile of its area that it controls has
 	/// pollution or craters (none for player 0, the slot's argument).
-	pub fn has_polluted_tile(gs: &mut GameState, city: CityRef) -> u8 {
+	pub fn has_polluted_tile(gs: &mut GameState, city: CityRef) -> bool {
 		for k in 1..AREA_TILES {
 			let (x, y) = around(gs, city, k);
 			if !gs.scenario.map.in_bounds(x, y) {
@@ -192,11 +192,11 @@ impl City {
 			if !City::controls_tile(gs, city, k, true) {
 				continue;
 			}
-			if gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_pollution_or_craters(0) != 0 {
-				return 1;
+			if gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_pollution_or_craters(0) {
+				return true;
 			}
 		}
-		0
+		false
 	}
 
 	/// Slot assign_citizens (`keep`): its citizens put to work anew. Unless a
@@ -338,46 +338,44 @@ impl City {
 	/// it: a land unit that captures no one, can rescue none and can defend,
 	/// of offence or defence (for a type, one of defence above 0); a ship or
 	/// an aircraft with room left (for a type, of a capacity above 0).
-	pub fn counts_unit(gs: &mut GameState, u: Option<UnitRef>, r#type: i32) -> u32 {
+	pub fn counts_unit(gs: &mut GameState, u: Option<UnitRef>, r#type: i32) -> bool {
 		let t = scenario::unit_type(gs, u.map_or(r#type, |u| gs.units[u].r#type));
 		let (class, capacity, defence) = (t.unit_class, t.capacity, t.defence);
 		if class == UnitType::SEA || class == UnitType::AIR {
 			let Some(u) = u else {
-				return u32::from(capacity > 0);
+				return capacity > 0;
 			};
 			if room(gs, u) < 0 {
-				return 0;
+				return false;
 			}
-			return u32::from(Unit::capacity(gs, u) - Unit::carried_count(gs, u) > 0);
+			return Unit::capacity(gs, u) - Unit::carried_count(gs, u) > 0;
 		}
 		if class != UnitType::LAND {
-			return 0;
+			return false;
 		}
 		if let Some(u) = u {
 			if gs.units[u].captive_race != -1 {
-				return 0;
+				return false;
 			}
 			if Unit::can_rescue_captive(gs, u) {
-				return 0;
+				return false;
 			}
 			if Unit::defence_strength(gs, u) <= 0 {
-				return 0;
+				return false;
 			}
 			let own_type = gs.units[u].r#type;
-			return u32::from(
-				strategy(gs, own_type, OFFENCE_STRATEGY)
-					|| strategy(gs, own_type, DEFENCE_STRATEGY),
-			);
+			return strategy(gs, own_type, OFFENCE_STRATEGY)
+				|| strategy(gs, own_type, DEFENCE_STRATEGY);
 		}
 		if defence <= 0 {
-			return 0;
+			return false;
 		}
-		u32::from(strategy(gs, r#type, OFFENCE_STRATEGY) || strategy(gs, r#type, DEFENCE_STRATEGY))
+		strategy(gs, r#type, OFFENCE_STRATEGY) || strategy(gs, r#type, DEFENCE_STRATEGY)
 	}
 
 	/// Slot method_2c: whether its defenders reach what it wants (with an
 	/// enemy near, at least 2), else one fewer (at least 2).
-	pub fn enough_defenders(gs: &mut GameState, city: CityRef) -> u8 {
+	pub fn enough_defenders(gs: &mut GameState, city: CityRef) -> bool {
 		let owner = i32::from(gs.cities[city].owner);
 		let (x, y) = place(gs, city);
 		let mut found = 0;
@@ -387,7 +385,7 @@ impl City {
 			!= 0;
 		let wanted = defenders_wanted(gs, city);
 		let need = (if enemy { wanted } else { wanted - 1 }).max(2);
-		u8::from(defenders_here(gs, city) >= need)
+		defenders_here(gs, city) >= need
 	}
 
 	/// Slot method_68 (`flags`, `holds`, `ships`): in a capture-the-flag game,
@@ -403,23 +401,23 @@ impl City {
 		flags: &mut i32,
 		holds: &mut u8,
 		ships: &mut u8,
-	) -> u8 {
+	) -> bool {
 		const TILES_AROUND: i32 = 0xa9;
 		*ships = 0;
 		*holds = 0;
 		*flags = 0;
 		if gs.game.flags & FLAG_GAMES == 0 {
-			return 0;
+			return false;
 		}
 		let owner = i32::from(gs.cities[city].owner);
 		if gs.cities[city].id == player(gs, owner as u32).capital {
-			return 0;
+			return false;
 		}
 		let (cx_, cy_) = place(gs, city);
 		let (mut carried, mut captors, mut counted) = (0, 0, 0);
 		let land = gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].landmass();
 		let away = Player::capital_landmass(gs, owner) != i32::from(land);
-		let counts = |gs: &mut GameState, u: UnitRef| City::counts_unit(gs, Some(u), -1) != 0;
+		let counts = |gs: &mut GameState, u: UnitRef| City::counts_unit(gs, Some(u), -1);
 		let mut next = 0;
 		if gs.scenario.map.in_bounds(cx_, cy_) {
 			let mut walk = Stack { next: &mut next };
@@ -486,7 +484,7 @@ impl City {
 		let held = *flags;
 		let holding = counted <= held && held > 0 && !short_of_ships;
 		*holds = u8::from(holding);
-		u8::from(short_of_ships || holding)
+		short_of_ships || holding
 	}
 
 	/// Slot method_4c: an improvement order of no wonder, small wonder or

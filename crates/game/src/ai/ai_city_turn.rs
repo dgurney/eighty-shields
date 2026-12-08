@@ -183,9 +183,9 @@ impl City {
 		let mut order = cx.gs.cities[city].order;
 		if order.r#type == City::UNIT {
 			let (mut ask_count, mut ask_a, mut ask_b) = (0, 0, 0);
-			if City::flag_needs(cx.gs, city, &mut ask_count, &mut ask_a, &mut ask_b) != 0
+			if City::flag_needs(cx.gs, city, &mut ask_count, &mut ask_a, &mut ask_b)
 				&& turns(cx.gs, &mut order) > 1
-				&& City::counts_unit(cx.gs, None, order.id) != 0
+				&& City::counts_unit(cx.gs, None, order.id)
 			{
 				City::hurry(cx, city, 2);
 			}

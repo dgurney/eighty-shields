@@ -651,18 +651,18 @@ impl City {
 			}
 		}
 		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].has_airfield(0) != 0 {
+		if cx.gs.tiles[t].has_airfield(0) {
 			let at = cx.gs.tiles[t].building();
 			if let Some(airbase) = cx.gs.airbase_list.object(i32::from(at)) {
 				MapBuilding::remove_airbase(cx, airbase, true);
 			}
 		}
 		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].has_radar(0) != 0 {
+		if cx.gs.tiles[t].has_radar(0) {
 			Map::remove_radar_tower(cx, x, y);
 		}
 		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].has_outpost(0) != 0 {
+		if cx.gs.tiles[t].has_outpost(0) {
 			Map::remove_outpost(cx, x, y);
 		}
 		cx.ui.refresh_map_view(MAP_VIEW_REFRESH_BIT);

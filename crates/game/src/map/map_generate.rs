@@ -72,7 +72,7 @@ fn landmass_at(gs: &GameState, t: TileRef) -> i32 {
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water() != 0
+	gs.tiles[t].is_water()
 }
 
 /// A chokepoint's walk of the tiles of a kind: those seen, the queue of
@@ -152,7 +152,7 @@ impl Map {
 		// Deserts with a river become flood plains.
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
-			if cx.gs.tiles[t].has_river() != 0 && cx.gs.tiles[t].terrain_type() == Tile::DESERT {
+			if cx.gs.tiles[t].has_river() && cx.gs.tiles[t].terrain_type() == Tile::DESERT {
 				Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
 			}
 		}

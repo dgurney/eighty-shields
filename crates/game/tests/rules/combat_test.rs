@@ -204,7 +204,7 @@ fn find_or_stage_adjacent_siege(
 			if !gs.scenario.map.in_bounds(nx, ny) {
 				continue;
 			}
-			if gs.tiles[tile_at(gs, nx, ny)].is_water() != 0 || city_at(gs, nx, ny).is_some() {
+			if gs.tiles[tile_at(gs, nx, ny)].is_water() || city_at(gs, nx, ny).is_some() {
 				continue;
 			}
 			if defender_at(h, nx, ny).is_some() {
@@ -718,7 +718,7 @@ fn open_land_dir(h: &mut Harness, x: i32, y: i32) -> Option<(i32, i32, i32)> {
 		if !gs.scenario.map.in_bounds(nx, ny) {
 			continue;
 		}
-		if gs.tiles[tile_at(gs, nx, ny)].is_water() == 0
+		if !gs.tiles[tile_at(gs, nx, ny)].is_water()
 			&& city_at(gs, nx, ny).is_none()
 			&& defender_at(h, nx, ny).is_none()
 		{
@@ -1521,7 +1521,7 @@ fn test_nuclear(h: &mut Harness) {
 		let center = tile_at(&h.gs, x, y);
 		let r = Record::new()
 			.add("remaining", h.gs.cities[city].population.size)
-			.add("center_polluted", h.gs.tiles[center].has_pollution(0) != 0)
+			.add("center_polluted", h.gs.tiles[center].has_pollution(0))
 			.hex("rng", h.game_rng());
 		h.check("odd_population_at_blast_center", r);
 	}
@@ -1902,7 +1902,7 @@ fn test_naval_enslavement(h: &mut Harness) {
 			let (x, y) = xy(gs, u);
 			gs.units[u].owner == 1
 				&& class_of(gs, u) == UnitType::SEA
-				&& gs.tiles[tile_at(gs, x, y)].is_water() != 0
+				&& gs.tiles[tile_at(gs, x, y)].is_water()
 		});
 		h.require(
 			privateer >= 0 && victim.is_some(),
@@ -1924,7 +1924,7 @@ fn test_naval_enslavement(h: &mut Harness) {
 				continue;
 			}
 			let tile = &gs.tiles[tile_at(gs, x, y)];
-			if tile.is_water() == 0 || tile.unit != -1 {
+			if !tile.is_water() || tile.unit != -1 {
 				continue;
 			}
 			winner = spawn(h, OWNER_ID, privateer, x, y, 3);
@@ -1995,7 +1995,7 @@ fn test_leader_rolls(h: &mut Harness) {
 		);
 		let approach = &h.gs.tiles[tile_at(&h.gs, 30, 54)];
 		h.require(
-			approach.is_water() == 0 && approach.unit == -1 && !approach.has_city(),
+			!approach.is_water() && approach.unit == -1 && !approach.has_city(),
 			"The tile outside Madrid is clear land",
 		);
 		// The debug creator at 0x004e6cb0 places both land units in
@@ -2067,7 +2067,7 @@ fn spawn_galley_near(h: &mut Harness, owner_id: i32, target: UnitRef) -> Option<
 			continue;
 		}
 		let tile = &gs.tiles[tile_at(gs, x, y)];
-		if tile.is_water() == 0 || tile.unit != -1 {
+		if !tile.is_water() || tile.unit != -1 {
 			continue;
 		}
 		// The debug unit creator calls this spawn at 0x004e6cb0.
@@ -2095,7 +2095,7 @@ fn test_naval_flag_capture(h: &mut Harness) {
 				let (vx, vy) = xy(gs, v);
 				gs.units[c].container == gs.units[v].id
 					&& gs.units[c].captive_race != -1
-					&& gs.tiles[tile_at(gs, vx, vy)].is_water() != 0
+					&& gs.tiles[tile_at(gs, vx, vy)].is_water()
 					&& gs.units[v].owner != WINNER_ID as i32
 			}
 			_ => false,
@@ -2218,7 +2218,7 @@ fn test_return_flag_from_sunk_transport(h: &mut Harness) {
 			let (gx, gy) = xy(gs, g);
 			gs.units[c].container == gs.units[g].id
 				&& gs.units[c].captive_race != -1
-				&& gs.tiles[tile_at(gs, gx, gy)].is_water() != 0
+				&& gs.tiles[tile_at(gs, gx, gy)].is_water()
 				&& gs.scenario.game_setup.capture_any_flag != 0
 		}
 		_ => false,

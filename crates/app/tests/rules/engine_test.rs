@@ -420,20 +420,20 @@ fn test_effects_channel_off(h: &mut Harness) {
 	};
 	let mut r = Record::new().add(
 		"disabled_at_load",
-		SoundDevice::mixer_disabled(&mut h.es, wave, 1),
+		u32::from(SoundDevice::mixer_disabled(&mut h.es, wave, 1)),
 	);
 	SoundDevice::mixer_enable(&mut h.es, wave, 1);
 	r = r
 		.add(
 			"disabled_ticked",
-			SoundDevice::mixer_disabled(&mut h.es, wave, 1),
+			u32::from(SoundDevice::mixer_disabled(&mut h.es, wave, 1)),
 		)
 		.add("members", members(h));
 	r = r.add("result", SoundDevice::mixer_disable(&mut h.es, wave, 1));
 	r = r
 		.add(
 			"disabled_after",
-			SoundDevice::mixer_disabled(&mut h.es, wave, 1),
+			u32::from(SoundDevice::mixer_disabled(&mut h.es, wave, 1)),
 		)
 		.add("members_after", members(h));
 	h.check("effects_channel_disabled", r);

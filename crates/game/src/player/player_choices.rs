@@ -220,7 +220,7 @@ impl Player {
 			if landmass != -1 && i32::from(gs.tiles[at(gs)].landmass()) != landmass {
 				continue;
 			}
-			if gs.tiles[at(gs)].has_camp(0) == 0 {
+			if !gs.tiles[at(gs)].has_camp(0) {
 				continue;
 			}
 			let on = i32::from(gs.tiles[at(gs)].landmass());

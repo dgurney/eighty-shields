@@ -354,7 +354,7 @@ impl Player {
 /// quotient is at most 3 and reads the city count again for the second.
 pub fn anarchy_length(gs: &mut GameState, id: i32) -> i32 {
 	let race = player(gs, id as u32).race;
-	if scenario::civilization(gs, race).has_trait(TRAIT_SHORT_ANARCHY) != 0 {
+	if scenario::civilization(gs, race).has_trait(TRAIT_SHORT_ANARCHY) {
 		return LEAST_ANARCHY;
 	}
 	let mut turns = (gs.game.random.draw(ANARCHY_DRAW) & 0xFFFF) + LEAST_ANARCHY;

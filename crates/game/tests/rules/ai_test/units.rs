@@ -835,9 +835,7 @@ pub fn test_settler_boarding(h: &mut Harness) {
 				let here = &h.gs.tiles[tile_at(&h.gs, x, y)];
 				let harbour = &h.gs.tiles[tile_at(&h.gs, px, py)];
 				h.require(
-					here.is_water() == 0
-						&& here.unit == -1
-						&& here.landmass() == harbour.landmass(),
+					!here.is_water() && here.unit == -1 && here.landmass() == harbour.landmass(),
 					"The settler starts on open land beside Madrid",
 				);
 			}
@@ -1213,7 +1211,7 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 		.filter(|&(x, y)| (x + y) & 1 == 0)
 		.find(|&(x, y)| {
 			let here = &gs.tiles[tile_at(gs, x, y)];
-			if here.is_water() != 0 {
+			if here.is_water() {
 				return false;
 			}
 			let land = here.landmass();
@@ -1224,9 +1222,9 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 				}
 				let t = &gs.tiles[tile_at(gs, nx, ny)];
 				occupier_at(gs, nx, ny, -1, false) == -1
-					&& t.has_camp(0) == 0
-					&& t.has_goody_hut(0) == 0
-					&& (n >= 9 || (t.is_water() == 0 && t.landmass() == land))
+					&& !t.has_camp(0)
+					&& !t.has_goody_hut(0)
+					&& (n >= 9 || (!t.is_water() && t.landmass() == land))
 			})
 		});
 	h.require(site.is_some(), "An empty stretch of land exists");

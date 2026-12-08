@@ -27,7 +27,7 @@ pub fn test_city_sites(h: &mut Harness) {
 		for x in ((y & 1)..width).step_by(2) {
 			let gs = &*h.gs;
 			let tile = &gs.tiles[tile_at(gs, x, y)];
-			if tile.is_water() != 0 {
+			if tile.is_water() {
 				continue;
 			}
 			let o = i32::from(tile.territory());
@@ -271,7 +271,7 @@ pub fn test_chokepoint_score(h: &mut Harness) {
 	for y in CY - Y_RADIUS..=CY + Y_RADIUS {
 		for x in (CX - X_RADIUS + (y & 1)..=CX + X_RADIUS).step_by(2) {
 			let tile = tile_at(&h.gs, x, y);
-			let clear = h.gs.tiles[tile].is_water() != 0
+			let clear = h.gs.tiles[tile].is_water()
 				&& h.gs.tiles[tile].resource() == -1
 				&& count_units_at(&mut h.gs, x, y, 0, -1, -1, -1) == 0;
 			h.require(clear, "The saved water around the custom island is clear");
@@ -292,7 +292,7 @@ pub fn test_chokepoint_score(h: &mut Harness) {
 	Map::mark_chokepoints(&mut h.cx());
 	let bridge = &h.gs.tiles[tile_at(&h.gs, CX, CY)];
 	h.require(
-		bridge.is_water() == 0 && bridge.is_chokepoint() != 0,
+		!bridge.is_water() && bridge.is_chokepoint(),
 		"The original marks the one-tile land bridge",
 	);
 	h.set_game_rng(SEED);
@@ -583,7 +583,7 @@ pub fn test_wrapped_site_claim(h: &mut Harness) {
 					continue;
 				}
 				let tile = &h.gs.tiles[tile_at(&h.gs, x, row)];
-				if tile.is_water() != 0 {
+				if tile.is_water() {
 					h.require(tile.unit == -1, "The scenario's new grassland has no ship");
 					make_grassland(h, x, row);
 				}
@@ -669,7 +669,7 @@ pub fn test_site_occupancy(h: &mut Harness) {
 				"The site is away from the map edge",
 			);
 			let tile = &h.gs.tiles[tile_at(&h.gs, tx, ty)];
-			let free = tile.is_water() == 0
+			let free = !tile.is_water()
 				&& tile.territory() == 0
 				&& tile.unit == -1
 				&& tile.city_area == -1;

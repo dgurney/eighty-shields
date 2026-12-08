@@ -26,7 +26,7 @@ use crate::unit::{Unit, UnitRef};
 const SUPERIORITY: i32 = 0xf;
 
 fn enemy(gs: &mut GameState, u: UnitRef, player: i32) -> bool {
-	Unit::is_enemy_of_player(gs, u, player, 1) != 0
+	Unit::is_enemy_of_player(gs, u, player, 1)
 }
 
 fn citizens_of_race(gs: &GameState, city: CityRef, player: i32) -> i32 {
@@ -181,7 +181,7 @@ impl Unit {
 		if let Some(city) = city_at(gs, x, y) {
 			let holder = gs.cities[city].owner;
 			if i32::from(holder) != owner
-				&& Unit::is_enemy_of_player(gs, u, i32::from(holder), 0) != 0
+				&& Unit::is_enemy_of_player(gs, u, i32::from(holder), 0)
 				&& City::air_defence(gs, city) > 0
 			{
 				danger = 1;
@@ -191,7 +191,7 @@ impl Unit {
 			let Some(v) = find_unit(gs, i) else {
 				continue;
 			};
-			if Unit::is_enemy_of_unit(gs, u, Some(v), false) == 0 {
+			if !Unit::is_enemy_of_unit(gs, u, Some(v), false) {
 				continue;
 			}
 			let class = scenario::unit_type(gs, gs.units[v].r#type).unit_class;
@@ -301,7 +301,7 @@ impl Unit {
 		let Some(d) = Fighter::bombard_defender(gs, u, x, y, owner, true, true) else {
 			return 0;
 		};
-		if Unit::is_enemy_of_unit(gs, u, Some(d), false) == 0 {
+		if !Unit::is_enemy_of_unit(gs, u, Some(d), false) {
 			return 0;
 		}
 		if gs.units[d].race == player(gs, owner as u32).race {
@@ -380,7 +380,7 @@ impl Unit {
 			};
 			value += count_units_at(gs, x, y, 0, unit_owner, -1, -1);
 			let t = gs.scenario.map.tile_at(gs, x, y);
-			if gs.tiles[t].has_road(gs, 0) == 0 {
+			if !gs.tiles[t].has_road(gs, 0) {
 				continue;
 			}
 			let resource = gs.tiles[t].resource_visible_to(gs, owner);
@@ -538,17 +538,17 @@ impl Unit {
 			}
 		}
 		let t = &gs.tiles[gs.scenario.map.tile_at(gs, x, y)];
-		let mut worth = if t.has_railroad(gs, 0) != 0 { 0x11 } else { 1 };
-		if t.has_road(gs, 0) != 0 {
+		let mut worth = if t.has_railroad(gs, 0) { 0x11 } else { 1 };
+		if t.has_road(gs, 0) {
 			worth += 8;
 		}
-		if t.has_irrigation(0) != 0 {
+		if t.has_irrigation(0) {
 			worth += 8;
 		}
-		if t.has_mine(0) != 0 {
+		if t.has_mine(0) {
 			worth += 0x40;
 		}
-		if t.has_radar(0) != 0 || t.has_airfield(0) != 0 {
+		if t.has_radar(0) || t.has_airfield(0) {
 			worth += 0x20;
 		}
 		if t.has_colony() {
@@ -586,7 +586,7 @@ impl Unit {
 		let flags = gs.game.flags;
 		if (flags & 0x1800 != 0 && count_units_at(gs, x, y, 0x12, owner, -1, -1) > 0)
 			|| (flags & 0x2000 != 0
-				&& gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_victory_location() != 0)
+				&& gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_victory_location())
 			|| (flags & 0x24000 != 0 && count_units_at(gs, x, y, 0x13, owner, -1, -1) > 0)
 		{
 			value += 0x100;
@@ -648,7 +648,7 @@ impl Unit {
 			};
 			let (kx, ky) = city_place(gs, city);
 			if i32::from(gs.cities[city].owner) != owner
-				|| City::enough_defenders(gs, city) == 0
+				|| !City::enough_defenders(gs, city)
 				|| !Unit::in_rebase_range(gs, u, kx, ky)
 			{
 				continue;
@@ -793,7 +793,7 @@ impl Unit {
 		let threat = |gs: &mut GameState, x: i32, y: i32| Unit::ai_air_threat_at(gs, u, x, y);
 		let (ux, uy) = place(cx.gs, u);
 		if let Some(city) = city_at(cx.gs, ux, uy)
-			&& City::enough_defenders(cx.gs, city) != 0
+			&& City::enough_defenders(cx.gs, city)
 		{
 			// The guards it needs are the larger of 1 and whether it is a city
 			// or larger (0 or 1): always one.
@@ -820,7 +820,7 @@ impl Unit {
 			};
 			let (kx, ky) = city_place(gs, city);
 			if i32::from(gs.cities[city].owner) == owner
-				&& City::enough_defenders(gs, city) != 0
+				&& City::enough_defenders(gs, city)
 				&& Unit::in_rebase_range(gs, u, kx, ky)
 			{
 				weigh(gs, kx, ky);
@@ -834,7 +834,7 @@ impl Unit {
 			if gs.units[carrier].owner == owner
 				&& Unit::can_load(gs, carrier, u)
 				&& Unit::in_rebase_range(gs, u, kx, ky)
-				&& Unit::escorter_here(gs, carrier) != 0
+				&& Unit::escorter_here(gs, carrier)
 			{
 				weigh(gs, kx, ky);
 			}
@@ -1018,7 +1018,7 @@ impl Unit {
 			let (kx, ky) = place(gs, carrier);
 			gs.units[carrier].owner == owner
 				&& Unit::can_load(gs, carrier, u)
-				&& Unit::escorter_here(gs, carrier) != 0
+				&& Unit::escorter_here(gs, carrier)
 				&& Unit::in_rebase_range(gs, u, kx, ky)
 		};
 		let mut found = (0, None);
@@ -1029,7 +1029,7 @@ impl Unit {
 			};
 			let (kx, ky) = city_place(gs, city);
 			if i32::from(gs.cities[city].owner) != owner
-				|| City::enough_defenders(gs, city) == 0
+				|| !City::enough_defenders(gs, city)
 				|| !Unit::in_rebase_range(gs, u, kx, ky)
 			{
 				continue;
@@ -1080,17 +1080,17 @@ impl Unit {
 			}
 			let (ux, uy) = place(gs, u);
 			if let Some(city) = city_at(gs, ux, uy)
-				&& City::enough_defenders(gs, city) == 0
+				&& !City::enough_defenders(gs, city)
 			{
 				return true;
 			}
 			if let Some(carrier) = gs.unit_list.object(gs.units[u].container)
-				&& Unit::escorter_here(gs, carrier) == 0
+				&& !Unit::escorter_here(gs, carrier)
 			{
 				return true;
 			}
 			let t = gs.scenario.map.tile_at(gs, ux, uy);
-			if gs.tiles[t].has_airfield(0) == 0 {
+			if !gs.tiles[t].has_airfield(0) {
 				return false;
 			}
 			let id = gs.tiles[t].building();
@@ -1105,7 +1105,7 @@ impl Unit {
 			let mut toward_enemies = |gs: &mut GameState, x: i32, y: i32| {
 				for p in 1..32 {
 					if gs.game.player_bits & bit(player(gs, p as u32).id) == 0
-						|| Unit::is_enemy_of_player(gs, u, p, 0) == 0
+						|| !Unit::is_enemy_of_player(gs, u, p, 0)
 					{
 						continue;
 					}
@@ -1128,7 +1128,7 @@ impl Unit {
 				let (kx, ky) = city_place(gs, city);
 				let there = i32::from(here(gs, kx, ky));
 				if bombers(gs, kx, ky) > there + 2
-					|| City::enough_defenders(gs, city) == 0
+					|| !City::enough_defenders(gs, city)
 					|| !Unit::in_rebase_range(gs, u, kx, ky)
 				{
 					continue;

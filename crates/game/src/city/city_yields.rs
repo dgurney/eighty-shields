@@ -651,7 +651,7 @@ impl Player {
 		let wonders = Player::count_wonders_with_small_flag(gs, player, REDUCES_CORRUPTION, None);
 		let mut n = world + (wonders * world * 3) / if kind != COMMUNAL { 8 } else { 1 };
 		let p = crate::state::player(gs, player as u32);
-		if scenario::civilization(gs, p.race).has_trait(OPTIMAL_CITIES_TRAIT) != 0 {
+		if scenario::civilization(gs, p.race).has_trait(OPTIMAL_CITIES_TRAIT) {
 			n += world / 4;
 		}
 		match scenario::government(gs, p.government).corruption {

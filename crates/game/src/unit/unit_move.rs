@@ -910,7 +910,7 @@ impl Unit {
 		// The airfield, the radar tower and the outpost of the tile at the
 		// arguments' place.
 		let at = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[at].has_airfield(0) != 0 {
+		if cx.gs.tiles[at].has_airfield(0) {
 			let owner = cx.gs.tiles[at].building_owner(cx.gs);
 			let unit_owner = cx.gs.units[unit].owner;
 			if owner != unit_owner {
@@ -926,7 +926,7 @@ impl Unit {
 				}
 			}
 		}
-		if cx.gs.tiles[at].has_radar(0) != 0 {
+		if cx.gs.tiles[at].has_radar(0) {
 			let owner = cx.gs.tiles[at].building_owner(cx.gs);
 			let unit_owner = cx.gs.units[unit].owner;
 			if owner != unit_owner {
@@ -934,7 +934,7 @@ impl Unit {
 				Map::remove_radar_tower(cx, x, y);
 			}
 		}
-		if cx.gs.tiles[at].has_outpost(0) != 0 {
+		if cx.gs.tiles[at].has_outpost(0) {
 			let owner = cx.gs.tiles[at].building_owner(cx.gs);
 			let unit_owner = cx.gs.units[unit].owner;
 			if owner != unit_owner {
@@ -947,7 +947,7 @@ impl Unit {
 			cx.gs.units[unit].y,
 			cx.gs.units[unit].owner,
 		);
-		if tile(cx.gs, ux, uy).has_camp(0) != 0 && owner != 0 {
+		if tile(cx.gs, ux, uy).has_camp(0) && owner != 0 {
 			Player::capture_camp(cx, owner, ux, uy);
 			let owner = cx.gs.units[unit].owner;
 			if crate::state::player(cx.gs, owner as u32).difficulty <= CAMP_UPGRADE_DIFFICULTY {
@@ -964,7 +964,7 @@ impl Unit {
 			cx.gs.units[unit].y,
 			cx.gs.units[unit].owner,
 		);
-		if tile(cx.gs, ux, uy).has_goody_hut(0) != 0 && owner != 0 {
+		if tile(cx.gs, ux, uy).has_goody_hut(0) && owner != 0 {
 			Player::take_goody_hut(cx, owner, ux, uy, Some(unit));
 		}
 		// A flag brought to its owner's capital.
@@ -1022,8 +1022,8 @@ impl Unit {
 		let occupier = occupier_at(cx.gs, nx, ny, owner, false);
 		let holder = holder_at(cx.gs, nx, ny, owner, false);
 		let city = city_at(cx.gs, nx, ny);
-		let from_water = tile(cx.gs, x, y).is_water() != 0;
-		let to_water = tile(cx.gs, nx, ny).is_water() != 0;
+		let from_water = tile(cx.gs, x, y).is_water();
+		let to_water = tile(cx.gs, nx, ny).is_water();
 		let cls = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
 		let mut transport = None;
 		if !to_water {
@@ -1219,8 +1219,8 @@ impl Unit {
 		let occupier = occupier_at(cx.gs, x, y, owner, false);
 		let holder = holder_at(cx.gs, x, y, owner, false);
 		let city = city_at(cx.gs, x, y);
-		let from_water = tile(cx.gs, from_x, from_y).is_water() != 0;
-		if tile(cx.gs, x, y).is_water() != 0 {
+		let from_water = tile(cx.gs, from_x, from_y).is_water();
+		if tile(cx.gs, x, y).is_water() {
 			return 1;
 		}
 		let cls = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;

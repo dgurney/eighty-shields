@@ -93,7 +93,7 @@ fn filters(cx: &mut UiCx<'_>, out: &mut String) {
 		let mut text = format!("f {c} ");
 		for g in 0..48 {
 			let filtered = MpLobby::filtered(cx, id, &game(g));
-			text.push(char::from(b'0' + filtered));
+			text.push(char::from(b'0' + u8::from(filtered)));
 		}
 		line(out, text);
 	}
@@ -627,7 +627,8 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		MpSession::check_races(cx, s),
 		MpSession::check_player_count(cx),
 		MpSession::check_turnless_ai(cx),
-	];
+	]
+	.map(u8::from);
 	line(
 		out,
 		format!("c {} {} {} {}", checks[0], checks[1], checks[2], checks[3]),

@@ -422,8 +422,8 @@ impl Terrain {
 	}
 
 	/// Its disease (0x005e8d10): whether it causes it, 1 or 0.
-	pub fn causes_disease(&self) -> i32 {
-		i32::from(self.flags & Self::CAUSES_DISEASE != 0)
+	pub fn causes_disease(&self) -> bool {
+		self.flags & Self::CAUSES_DISEASE != 0
 	}
 
 	/// Its disease's strength (0x005e8d50).
@@ -432,8 +432,8 @@ impl Terrain {
 	}
 
 	/// Whether the cure spares its cities (0x005e8d70).
-	pub fn disease_cured(&self) -> i32 {
-		i32::from(self.flags & Self::DISEASE_CURED != 0)
+	pub fn disease_cured(&self) -> bool {
+		self.flags & Self::DISEASE_CURED != 0
 	}
 
 	/// Its name, in place.

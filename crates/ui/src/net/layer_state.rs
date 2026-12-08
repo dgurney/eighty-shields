@@ -130,12 +130,12 @@ pub fn layer_local_id(cx: &UiCx<'_>) -> PlayerId {
 /// (0x0047b530, mp_layer_is_multiplayer) and (0x0047b550,
 /// mp_layer_is_host): the network interface's jumps to is_multiplayer and
 /// is_multiplayer_host.
-pub fn layer_is_multiplayer(gs: &GameState) -> u8 {
-	u8::from(is_multiplayer(gs))
+pub fn layer_is_multiplayer(gs: &GameState) -> bool {
+	is_multiplayer(gs)
 }
 
-pub fn layer_is_host(gs: &GameState) -> u8 {
-	u8::from(is_multiplayer_host(gs))
+pub fn layer_is_host(gs: &GameState) -> bool {
+	is_multiplayer_host(gs)
 }
 
 // ---------------------------------------------------------------- the sends

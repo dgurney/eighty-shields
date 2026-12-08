@@ -275,9 +275,7 @@ impl Unit {
 
 	pub fn animate_nuke_launch(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		if preferences(cx.gs, u) & 0x400 == 0
-			|| cx.gs.units[u].animation.has_launch(cx.es) as u8 == 0
-		{
+		if preferences(cx.gs, u) & 0x400 == 0 || !cx.gs.units[u].animation.has_launch(cx.es) {
 			return;
 		}
 		if cx.gs.units[u].animation.holds_art != 0 {
@@ -354,7 +352,7 @@ impl Unit {
 		if cx.gs.units[u].animation.holds_art != 0 {
 			play(cx, u, 3);
 			cx.gs.units[u].animation.direction = 5;
-			if cx.gs.units[u].animation.show_attack_once(cx.es) as u8 == 0 {
+			if !cx.gs.units[u].animation.show_attack_once(cx.es) {
 				play(cx, u, 6);
 			}
 		}
@@ -362,7 +360,7 @@ impl Unit {
 		// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
 		cx.ui.clear_battle_units();
 		cx.ui.show_battle(false);
-		if cx.gs.units[u].animation.show_attack_once(cx.es) as u8 != 0 {
+		if cx.gs.units[u].animation.show_attack_once(cx.es) {
 			cx.gs.units[u].spent = 1;
 			cx.ui.forget_unit(cx.gs, u);
 		} else {
@@ -769,7 +767,7 @@ impl Unit {
 		if preferences(cx.gs, u) & 0x400 == 0 {
 			return;
 		}
-		if cx.gs.units[u].animation.show_attack_once(cx.es) as u8 != 0 {
+		if cx.gs.units[u].animation.show_attack_once(cx.es) {
 			return;
 		}
 		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_effects == 0 {
@@ -787,7 +785,7 @@ impl Unit {
 		if seen & 1 << (player(gs, screen as u32).id as u32 & 31) == 0 {
 			return;
 		}
-		let on_water = gs.tiles[map.tile(gs, index)].is_water() != 0;
+		let on_water = gs.tiles[map.tile(gs, index)].is_water();
 		let made = TileEffect {
 			animation: Animation::new(cx.es),
 			..TileEffect::default()
@@ -852,7 +850,7 @@ impl Unit {
 	pub fn animate_nuke_blast(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 		let u = unit;
 		let (centre_x, centre_y) = screen_centre(cx);
-		if cx.gs.units[u].animation.has_drop(cx.es) as u8 == 0 {
+		if !cx.gs.units[u].animation.has_drop(cx.es) {
 			Unit::animate_strike(cx, u, x, y);
 			return;
 		}

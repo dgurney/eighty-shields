@@ -293,7 +293,7 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 	let mut result;
 	if here.has_city() {
 		result = here.city_owner(gs);
-	} else if here.has_building() != 0 {
+	} else if here.has_building() {
 		result = here.building_owner(gs);
 		let found = if map.in_bounds(x, y) { walk() } else { NONE };
 		if found != NONE {
@@ -304,7 +304,7 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 	}
 	if result == NONE {
 		let camp_of = if player == -1 { 0 } else { player as u32 };
-		if here.has_camp(camp_of) != 0 {
+		if here.has_camp(camp_of) {
 			return BARBARIANS;
 		}
 	}

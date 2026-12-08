@@ -560,7 +560,7 @@ impl Player {
 				if u32::from(cx.gs.tiles[tile(cx.gs)].territory()) & 0xFF != id as u32 {
 					continue;
 				}
-				let add = if cx.gs.tiles[tile(cx.gs)].is_water() != 0 {
+				let add = if cx.gs.tiles[tile(cx.gs)].is_water() {
 					if military(cx.gs, u) {
 						THREAT_WATER_MILITARY
 					} else {

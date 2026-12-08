@@ -80,7 +80,7 @@ fn flag_place(gs: &mut GameState, u: UnitRef, x: i32, y: i32) -> bool {
 		return true;
 	}
 	if gs.game.flags & 0x2000 != 0
-		&& gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_victory_location() != 0
+		&& gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_victory_location()
 	{
 		return true;
 	}
@@ -172,7 +172,7 @@ impl Unit {
 		let wait = |cx: &mut Cx<'_>| {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 0x1d);
-			if Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0 {
+			if Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0 {
 				return;
 			}
 			fortify(cx);
@@ -198,7 +198,7 @@ impl Unit {
 		if cx.gs.units[u].damage > 0 {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 0x1b);
-			if Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0 {
+			if Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0 {
 				return;
 			}
 		}
@@ -361,7 +361,7 @@ impl Unit {
 		let wait = |cx: &mut Cx<'_>| {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 0x1d);
-			if Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0 {
+			if Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0 {
 				return;
 			}
 			stay(cx);
@@ -426,7 +426,7 @@ impl Unit {
 		if cx.gs.units[u].damage > 0 {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 0x1b);
-			if Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0 {
+			if Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0 {
 				return;
 			}
 		}
@@ -569,7 +569,7 @@ impl Unit {
 		let mut length: i32 = 0;
 		let land_of = |gs: &GameState, x: i32, y: i32| i32::from(landmass_at(gs, x, y));
 		let ability = |gs: &GameState, a: i32| Unit::has_ability(gs, u, a);
-		let enemy0 = |gs: &mut GameState, p: i32| Unit::is_enemy_of_player(gs, u, p, 0) != 0;
+		let enemy0 = |gs: &mut GameState, p: i32| Unit::is_enemy_of_player(gs, u, p, 0);
 		let fortify = |cx: &mut Cx<'_>| {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 1);
@@ -579,7 +579,7 @@ impl Unit {
 		let settle = |cx: &mut Cx<'_>, state: i32| {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, state);
-			Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0
+			Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0
 		};
 		let wait = |cx: &mut Cx<'_>| {
 			if !settle(cx, 0x1d) {
@@ -639,7 +639,7 @@ impl Unit {
 
 		let (ux, uy) = place(cx.gs, u);
 		if cx.gs.units[u].status & 4 != 0 && !ability(cx.gs, 2) {
-			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].is_chokepoint() != 0 {
+			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].is_chokepoint() {
 				return fortify(cx);
 			}
 			if !ability(cx.gs, 7) {
@@ -764,7 +764,7 @@ impl Unit {
 				}
 			}
 			let (ux, uy) = place(cx.gs, u);
-			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].is_chokepoint() != 0
+			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].is_chokepoint()
 				&& own_territory(cx.gs, ux, uy)
 				&& only(cx.gs, 4) == 1
 			{
@@ -791,7 +791,7 @@ impl Unit {
 				for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 					let (x, y) = tile_xy(cx.gs, i);
 					if land_of(cx.gs, x, y) != sea
-						|| cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, x, y)].is_chokepoint() == 0
+						|| !cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, x, y)].is_chokepoint()
 						|| !own_territory(cx.gs, x, y)
 					{
 						continue;
@@ -840,7 +840,7 @@ impl Unit {
 						let Some((x, y)) = around_n else {
 							continue;
 						};
-						if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, x, y)].is_water() == 0 {
+						if !cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, x, y)].is_water() {
 							continue;
 						}
 						if land_of(cx.gs, x, y) != sea {
@@ -1235,7 +1235,7 @@ impl NavalTransport {
 	fn wait(&self, cx: &mut Cx<'_>) {
 		Unit::set_escortee(cx, self.u, -1);
 		Unit::set_state(cx, self.u, 0x1d);
-		let carried_on = Unit::carry_out_orders(cx, self.u) != 0 || cx.gs.units[self.u].state != 0;
+		let carried_on = Unit::carry_out_orders(cx, self.u) || cx.gs.units[self.u].state != 0;
 		self.clear_target(cx.gs);
 		if !carried_on {
 			self.fortify(cx);
@@ -1326,7 +1326,7 @@ impl NavalTransport {
 		if cx.gs.units[u].damage > 0 {
 			Unit::set_escortee(cx, u, -1);
 			Unit::set_state(cx, u, 0x1b);
-			if Unit::carry_out_orders(cx, u) != 0 || cx.gs.units[u].state != 0 {
+			if Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0 {
 				return self.clear_target(cx.gs);
 			}
 		}

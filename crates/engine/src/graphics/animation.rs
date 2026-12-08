@@ -46,18 +46,18 @@ impl Animation {
 	/// Its art's ShowLaunch, a flag in AL; the original puts the art's
 	/// address in the rest of EAX, which its callers do not read
 	/// (0x004033f0 to 0x00403430).
-	pub fn has_launch(&self, es: &EngineState) -> u32 {
-		u32::from(art(self, es).show_launch != 0)
+	pub fn has_launch(&self, es: &EngineState) -> bool {
+		art(self, es).show_launch != 0
 	}
 
 	/// Its art's ShowDrop.
-	pub fn has_drop(&self, es: &EngineState) -> u32 {
-		u32::from(art(self, es).show_drop != 0)
+	pub fn has_drop(&self, es: &EngineState) -> bool {
+		art(self, es).show_drop != 0
 	}
 
 	/// Its art's ShowAttackAnimOnce.
-	pub fn show_attack_once(&self, es: &EngineState) -> u32 {
-		u32::from(art(self, es).show_attack_once != 0)
+	pub fn show_attack_once(&self, es: &EngineState) -> bool {
+		art(self, es).show_attack_once != 0
 	}
 
 	/// Its kinds' sounds made from its art's sounds' paths (0x00402480):

@@ -268,7 +268,12 @@ fn objects_as_the_cpp_game_makes_them() {
 	}
 	write!(out, "has=").unwrap();
 	for w in 0..19 {
-		write!(out, "{}", cx.gs.tiles[t].has_improvement(cx.gs, w)).unwrap();
+		write!(
+			out,
+			"{}",
+			u8::from(cx.gs.tiles[t].has_improvement(cx.gs, w))
+		)
+		.unwrap();
 	}
 	writeln!(out).unwrap();
 	for w in [7u32, 2, 11, 0] {
@@ -833,7 +838,7 @@ fn overruns_take_the_sensible_reading() {
 	let deferred = &mut gs.deferred_deletions;
 	gs.city_list.put(deferred, 0, city);
 	gs.tiles[t].city = 0;
-	assert_eq!(gs.tiles[t].has_road(gs, 0), 1);
+	assert!(gs.tiles[t].has_road(gs, 0));
 	gs.tiles[t].landmass = 5;
 	gs.players[1].unknown_1608 = Some(vec![0; 2]);
 	assert!(!gs.tiles[t].is_landmass_city(gs, 1));

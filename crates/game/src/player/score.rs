@@ -79,7 +79,7 @@ fn hold_location(gs: &mut GameState, place: MapBuildingRef) {
 	let (x, y) = (i32::from(b.x()), i32::from(b.y()));
 	let map = &gs.scenario.map;
 	let tile = map.tile(gs, map.tile_index(x, y));
-	let water = gs.tiles[tile].is_water() != 0;
+	let water = gs.tiles[tile].is_water();
 	let holder = i32::from(b.holder());
 	if count_units_at(gs, x, y, 6, -1, i32::from(water), -1) <= 0 {
 		if holder == -1 {
@@ -361,7 +361,7 @@ pub fn turn_score(gs: &mut GameState, player: i32) -> (i32, [i32; 4]) {
 	}
 	for i in 0..i32::from(gs.scenario.map.tile_count) {
 		let t = &gs.tiles[gs.scenario.map.tile(gs, i)];
-		if t.is_water() != 0 && t.terrain_type() != LAKE {
+		if t.is_water() && t.terrain_type() != LAKE {
 			continue;
 		}
 		if u32::from(t.territory()) & 0xFF != player as u32 {

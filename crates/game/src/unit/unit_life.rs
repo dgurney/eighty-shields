@@ -507,7 +507,7 @@ impl Unit {
 		if let Some(holder) = Unit::containing_army(gs, u) {
 			bonus = Unit::fortification_bonus(gs, holder);
 		} else if class_of(gs, u) == LAND
-			&& gs.tiles[tile_at(gs, gs.units[u].x, gs.units[u].y)].is_water() == 0
+			&& !gs.tiles[tile_at(gs, gs.units[u].x, gs.units[u].y)].is_water()
 			&& gs.units[u].state == Unit::FORTIFIED
 			&& Unit::moves_left(gs, u) > 0
 		{
@@ -526,7 +526,7 @@ impl Unit {
 	pub fn can_heal_at(gs: &GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let u = unit;
 		let t = &gs.tiles[tile_at(gs, x, y)];
-		if class_of(gs, u) == SEA && t.is_water() != 0 {
+		if class_of(gs, u) == SEA && t.is_water() {
 			return false;
 		}
 		let owner = gs.units[u].owner;
@@ -662,7 +662,7 @@ impl Unit {
 			};
 			if at_risk(cx.gs) {
 				let race = player(cx.gs, owner as u32).race;
-				let has_sailors = scenario::civilization(cx.gs, race).has_trait(SAILORS) as u8 != 0;
+				let has_sailors = scenario::civilization(cx.gs, race).has_trait(SAILORS);
 				if draw(
 					cx.gs,
 					if has_sailors {
@@ -700,8 +700,7 @@ impl Unit {
 				&& unit_.container == -1
 			{
 				let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
-				if class_of(cx.gs, u) != LAND
-					|| (t.is_water() == 0 && !t.has_city() && !t.has_colony())
+				if class_of(cx.gs, u) != LAND || (!t.is_water() && !t.has_city() && !t.has_colony())
 				{
 					Unit::wake(cx, u);
 				}
@@ -860,7 +859,7 @@ impl Unit {
 					Player::spawn_at_capital(cx, at, i32::from(captive));
 				};
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-				if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0 {
+				if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 					if !captured_elsewhere {
 						home(cx);
 					}
@@ -919,7 +918,7 @@ impl Unit {
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			if has(cx.gs, u, UnitType::ARMY)
 				|| (cls == AIR && lose_aircraft_passengers)
-				|| (cls == SEA && cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() != 0)
+				|| (cls == SEA && cx.gs.tiles[tile_at(cx.gs, x, y)].is_water())
 			{
 				Unit::despawn(cx, v, killer, false, false, false, false, false, false);
 			} else {

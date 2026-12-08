@@ -33,7 +33,7 @@ fn landmass(gs: &GameState, t: TileRef) -> i16 {
 }
 
 fn has_camp(gs: &GameState, t: TileRef, player: u32) -> bool {
-	gs.tiles[t].has_camp(player) != 0
+	gs.tiles[t].has_camp(player)
 }
 
 /// What a scan holds still: its arguments but the centre, and what it reads

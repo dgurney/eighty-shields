@@ -131,7 +131,7 @@ fn set_up_new_game(cx: &mut UiCx<'_>) {
 				continue;
 			}
 			let record = civ3_game::state::scenario::civilization(cx.gs, civ);
-			if record.has_trait(Civilization::SEAFARING as i32) as u8 != 0 {
+			if record.has_trait(Civilization::SEAFARING as i32) {
 				chosen += 1;
 			}
 		}
@@ -301,12 +301,12 @@ fn start_saved_game(cx: &mut UiCx<'_>) {
 	MainScreen::select_unit(cx, main, None, 0);
 }
 
-/// The game's start after Launch (0x00494630), its two arguments unread: a
-/// new game made from the setup (its rules and limits, its map, its
-/// players, each host's start seen) or a saved one's players taken; then
-/// the wait for the other machines under a popup, and the turns started.
-/// 1 unless the game is to quit.
-pub fn mp_setup_screen(cx: &mut UiCx<'_>) -> u32 {
+/// The game's start after Launch (0x00494630): a new game made from the
+/// setup (its rules and limits, its map, its players, each host's start
+/// seen) or a saved one's players taken; then the wait for the other
+/// machines under a popup, and the turns started. Whether the game goes on
+/// (not to quit).
+pub fn mp_setup_screen(cx: &mut UiCx<'_>) -> bool {
 	let screen = cx.ui.mp_session.id;
 	input_resume(cx);
 	let (from_save, sends_scenario) = {
@@ -381,7 +381,7 @@ pub fn mp_setup_screen(cx: &mut UiCx<'_>) -> u32 {
 }
 
 /// The rest of the start, under the waiting popup `popup`.
-fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 {
+fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> bool {
 	let script = cx.ui.script_path.view().to_vec();
 	crate::dispatch::set_script_text(
 		cx,
@@ -480,7 +480,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> u32 
 	input_resume(cx);
 	crate::animator_state::Animator::collect_units(cx);
 	Popup::reset_popup(cx, popup);
-	u32::from(cx.gs.quit_game == 0)
+	cx.gs.quit_game == 0
 }
 
 /// A new multiplayer game's players (0x005a1b20): the game reset, the
@@ -661,8 +661,7 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 		civ != 0
 			&& civ != -1
 			&& civ3_game::state::scenario::civilization(cx.gs, civ)
-				.has_trait(Civilization::SEAFARING as i32) as u8
-				!= 0
+				.has_trait(Civilization::SEAFARING as i32)
 	};
 	if cx.gs.scenario.start_location_count == 0 {
 		for i in 1..=count {

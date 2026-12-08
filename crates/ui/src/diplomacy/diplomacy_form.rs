@@ -291,7 +291,7 @@ impl DiplomacyForm {
 				cx.gs.mp_object.online_rand_noise = 1;
 			}
 			let me = cx.ui.screen_player();
-			if Player::roll_to_declare_war(cx.gs, other, me) != 0 {
+			if Player::roll_to_declare_war(cx.gs, other, me) {
 				if is_multiplayer(cx.gs) {
 					cx.ui.send_war(cx.gs, cx.es, other, me);
 				} else {
@@ -924,7 +924,7 @@ impl DiplomacyForm {
 					let gives = |cx: &mut UiCx<'_>, from: i32, to: i32| {
 						Player::has_tech(cx.gs, from, t)
 							&& Player::can_research(cx.gs, to, t)
-							&& Player::would_trade_tech(cx.gs, to, t, from) != 0
+							&& Player::would_trade_tech(cx.gs, to, t, from)
 					};
 					let (m, o) = (me(cx), other(cx));
 					let ours = gives(cx, m, o);

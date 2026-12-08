@@ -88,9 +88,9 @@ impl MainScreen {
 		y: i32,
 		margin_x: i32,
 		margin_y: i32,
-	) -> u8 {
+	) -> bool {
 		if (x ^ y) & 1 != 0 {
-			return 0;
+			return false;
 		}
 		let map = &gs.scenario.map;
 		let left = map.wrap_x(self.screen_tile_left + margin_x);
@@ -112,14 +112,14 @@ impl MainScreen {
 		};
 		let (tx, left) = across(wraps & Map::WRAPS_X != 0, left, right, x, map.width);
 		let (ty, top) = across(wraps & Map::WRAPS_Y != 0, top, bottom, y, map.height);
-		u8::from(tx > left && tx < right && ty > top && ty < bottom)
+		tx > left && tx < right && ty > top && ty < bottom
 	}
 
 	/// Whether the unit's tile is shown, `margin` tiles inside the tiles
 	/// shown.
 	pub fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool {
 		let (x, y) = (gs.units[u].x, gs.units[u].y);
-		self.tile_on_screen(gs, x, y, margin_x, margin_y) != 0
+		self.tile_on_screen(gs, x, y, margin_x, margin_y)
 	}
 
 	/// The tile under the point (sx, sy) of the map, and whether it is on
@@ -153,7 +153,7 @@ impl MainScreen {
 
 	/// The tile shown, the map centred on it where it was not (true then).
 	pub fn show_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
-		let hidden = screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6) == 0;
+		let hidden = !screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6);
 		if hidden {
 			screen_mut(cx, id).blink = 0;
 			MainScreen::center_on(cx, id, x, y, 0, 0);

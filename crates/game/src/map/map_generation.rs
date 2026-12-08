@@ -118,7 +118,7 @@ impl Map {
 			if gs.tiles[start_tile].landmass() != -1 {
 				continue;
 			}
-			let water = gs.tiles[start_tile].is_water() != 0;
+			let water = gs.tiles[start_tile].is_water();
 			let id = gs.scenario.map.continent_count();
 			local.reset(i32::from(water));
 			gs.tiles[start_tile].set_landmass(id as i16);
@@ -136,7 +136,7 @@ impl Map {
 			            local: &mut Continent| {
 				let map = &gs.scenario.map;
 				let t = map.tile_xy(q.x, q.y);
-				if (gs.tiles[t].is_water() != 0) != water || gs.tiles[t].landmass() == id as i16 {
+				if (gs.tiles[t].is_water()) != water || gs.tiles[t].landmass() == id as i16 {
 					return;
 				}
 				let index = map.tile_index(q.x, q.y);
@@ -262,8 +262,8 @@ impl Map {
 		};
 		for index in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(index);
-			if cx.gs.tiles[t].is_water() != 0
-				&& any_neighbor(cx.gs, index, &|gs, t| gs.tiles[t].is_water() == 0)
+			if cx.gs.tiles[t].is_water()
+				&& any_neighbor(cx.gs, index, &|gs, t| !gs.tiles[t].is_water())
 			{
 				set_terrain(cx, t, COAST);
 			}

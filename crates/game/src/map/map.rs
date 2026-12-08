@@ -266,7 +266,7 @@ pub fn minimap_tile(
 	height: i32,
 	mut rem_x: Option<&mut i32>,
 	mut rem_y: Option<&mut i32>,
-) -> i32 {
+) -> bool {
 	let map = &gs.scenario.map;
 	let across = map.width * px * height;
 	let down = (map.height - 1) * py * width;
@@ -301,7 +301,7 @@ pub fn minimap_tile(
 	{
 		*rem += d;
 	}
-	i32::from(!map.in_bounds(*out_x, *out_y))
+	!map.in_bounds(*out_x, *out_y)
 }
 
 /// The first unit on (x, y) of the game's map in the tile units' list, and its

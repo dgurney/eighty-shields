@@ -284,12 +284,11 @@ impl MainScreen {
 	/// The map redrawn where the tiles shown hold (x, y) and the screen
 	/// player has explored that tile.
 	pub fn redraw_explored_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		if cx
+		if !cx
 			.ui
 			.windows
 			.part::<MainScreen>(id)
 			.tile_on_screen(cx.gs, x, y, 0, 0)
-			== 0
 		{
 			return;
 		}

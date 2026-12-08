@@ -50,20 +50,20 @@ fn control_list_finds_its_controls() {
 	}
 	// Empty: no control, none found.
 	assert_eq!(control_list_current(&mut cx, window), None);
-	assert_eq!(control_list_has(&mut cx, window, Some(controls[0])), 0);
+	assert!(!control_list_has(&mut cx, window, Some(controls[0])));
 	let list = &mut cx.ui.windows.window_mut(window).controls;
 	list.first = Some(nodes[0]);
 	list.cursor = Some(nodes[2]);
 	list.count = 3;
 	list.index = 2;
 	assert_eq!(control_list_current(&mut cx, window), Some(controls[2]));
-	assert_eq!(control_list_has(&mut cx, window, Some(controls[1])), 1);
+	assert!(control_list_has(&mut cx, window, Some(controls[1])));
 	let list = &cx.ui.windows.window(window).controls;
 	assert_eq!((list.cursor, list.index), (Some(nodes[1]), 1));
 	// A control not in it leaves the cursor past the end: round to the
 	// first, at index 3.
 	let other = cx.ui.windows.make_window();
-	assert_eq!(control_list_has(&mut cx, window, Some(other)), 0);
+	assert!(!control_list_has(&mut cx, window, Some(other)));
 	let list = &cx.ui.windows.window(window).controls;
 	assert_eq!((list.cursor, list.index), (Some(nodes[0]), 3));
 }

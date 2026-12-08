@@ -251,7 +251,7 @@ impl AudioPreferences {
 		}
 		if enabled != 0 {
 			cx.gs.game.preferences |= 4;
-			if SoundDevice::mixer_disabled(cx.es, WAVE, 1) & 0xff != 0 {
+			if SoundDevice::mixer_disabled(cx.es, WAVE, 1) {
 				SoundDevice::mixer_enable(cx.es, WAVE, 1);
 			}
 			SoundDevice::mixer_unpause(cx.es, WAVE, 1);

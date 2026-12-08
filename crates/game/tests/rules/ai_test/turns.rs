@@ -276,24 +276,23 @@ pub fn test_city_turns(h: &mut Harness) {
 			h.set_crt_rng(SEED);
 			if gold_set < 0 {
 				let (mut flags, mut holds, mut ships) = (0i32, 0u8, 0u8);
-				let flagged =
-					City::flag_needs(&mut h.gs, city, &mut flags, &mut holds, &mut ships) != 0;
+				let flagged = City::flag_needs(&mut h.gs, city, &mut flags, &mut holds, &mut ships);
 				let defender = City::best_defender(&mut h.gs, city, 0, 0);
 				let draftable = City::best_defender(&mut h.gs, city, 1, 0);
 				let with_offence = City::best_defender(&mut h.gs, city, 0, 1);
 				let order = h.gs.cities[city].order;
 				let order_counts =
-					order.r#type == City::UNIT && City::counts_unit(&mut h.gs, None, order.id) != 0;
+					order.r#type == City::UNIT && City::counts_unit(&mut h.gs, None, order.id);
 				let wanted = City::defenders_wanted(&mut h.gs, city);
 				let supported = City::supported_units(&mut h.gs, city);
 				let faces = City::luxury_faces(&mut h.gs, city, false);
 				let faces_market = City::luxury_faces(&mut h.gs, city, true);
-				let polluted = City::has_polluted_tile(&mut h.gs, city) != 0;
+				let polluted = City::has_polluted_tile(&mut h.gs, city);
 				let idle_tiles = City::tiles_without_jobs(&mut h.cx(), city, 0);
 				let idle_tiles_exact = City::tiles_without_jobs(&mut h.cx(), city, 1);
 				let worst_tile = City::worst_worked_tile(&mut h.gs, city);
-				let keeps = defender >= 0 && City::keeps_defender(&mut h.gs, city, defender) != 0;
-				let enough = City::enough_defenders(&mut h.gs, city) != 0;
+				let keeps = defender >= 0 && City::keeps_defender(&mut h.gs, city, defender);
+				let enough = City::enough_defenders(&mut h.gs, city);
 				let r = Record::new()
 					.add("owner", h.gs.cities[city].owner)
 					.add("wanted", wanted)
@@ -408,12 +407,12 @@ pub fn test_player_choices(h: &mut Harness) {
 				if owner(gs, city) == id {
 					continue;
 				}
-				keeps.push(if Player::accepts_converted_city(gs, id, city) != 0 {
+				keeps.push(if Player::accepts_converted_city(gs, id, city) {
 					'1'
 				} else {
 					'0'
 				});
-				razes.push(if Player::razes_captured_city(gs, id, city) != 0 {
+				razes.push(if Player::razes_captured_city(gs, id, city) {
 					'1'
 				} else {
 					'0'
@@ -975,7 +974,7 @@ pub fn test_escort_lists(h: &mut Harness) {
 		let has_any = h.gs.units[settler].escorters.any();
 		let has = h.gs.units[settler].has_escorters();
 		let needed = Unit::escorts_needed(&mut h.gs, settler);
-		let enough = Unit::has_enough_escorts(&mut h.gs, settler) != 0;
+		let enough = Unit::has_enough_escorts(&mut h.gs, settler);
 		let (sx, sy) = xy(&h.gs, settler);
 		let released = Unit::escort_released(&mut h.gs, settler, sx, sy);
 		let r = Record::new()

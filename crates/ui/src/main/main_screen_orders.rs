@@ -308,7 +308,7 @@ impl MainScreen {
 			return;
 		}
 		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		if screen(cx, id).tile_on_screen(cx.gs, x, y, 0, 0) != 0
+		if screen(cx, id).tile_on_screen(cx.gs, x, y, 0, 0)
 			&& cx.gs.units[u].animation.holds_art != 0
 		{
 			let a = &mut cx.gs.units[u].animation;

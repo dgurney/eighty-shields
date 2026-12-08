@@ -351,7 +351,7 @@ impl MapView {
 			(v.width, v.height)
 		};
 		let (mut tx, mut ty) = (0, 0);
-		if minimap_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None) != 0 {
+		if minimap_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None) {
 			return;
 		}
 		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 2);

@@ -37,7 +37,7 @@ fn has_units(gs: &GameState, t: TileRef) -> bool {
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water() != 0
+	gs.tiles[t].is_water()
 }
 
 fn give_resource(gs: &mut GameState, t: TileRef, good: i32) {
@@ -408,31 +408,31 @@ impl Map {
 	/// The map table at 0x00670120 reaches map_hut_site_ok (0x005f2c60) at
 	/// this slot. The original keeps dx in the x argument's slot and dy 4
 	/// below the entry esp.
-	pub fn hut_site_ok(gs: &GameState, x: i32, y: i32) -> u8 {
+	pub fn hut_site_ok(gs: &GameState, x: i32, y: i32) -> bool {
 		let mut x_slot = x;
 		let mut dy = 0;
 		let here = tile_at_xy(gs, x, y);
 		let tile = &gs.tiles[here];
-		if tile.is_water() != 0
-			|| tile.has_feature_19() != 0
-			|| tile.has_camp(0) != 0
+		if tile.is_water()
+			|| tile.has_feature_19()
+			|| tile.has_camp(0)
 			|| tile.has_city()
 			|| tile.has_colony()
 			|| has_units(gs, here)
 			|| resource_of(gs, here) != -1
 		{
-			return 0;
+			return false;
 		}
 		for n in 0..49 {
 			let d = offset_of(n, &mut x_slot, &mut dy);
 			let mut q = Place::default();
 			if neighbor(&gs.scenario.map, x, y, d.x, d.y, &mut q)
-				&& gs.tiles[tile_at_xy(gs, q.x, q.y)].has_goody_hut(0) != 0
+				&& gs.tiles[tile_at_xy(gs, q.x, q.y)].has_goody_hut(0)
 			{
-				return 0;
+				return false;
 			}
 		}
-		1
+		true
 	}
 
 	/// The map table at 0x00670120 reaches map_resource_site_ok
@@ -478,7 +478,7 @@ impl Map {
 		if resource_of(gs, tile_at_xy(gs, x, y)) != -1 {
 			return result;
 		}
-		if gs.tiles[tile_at_xy(gs, x, y)].has_feature_16() != 0 {
+		if gs.tiles[tile_at_xy(gs, x, y)].has_feature_16() {
 			return result;
 		}
 		let reach = if tradable {
@@ -540,9 +540,9 @@ impl Map {
 		let map = &gs.scenario.map;
 		let here = tile_at_xy(gs, x, y);
 		let tile = &gs.tiles[here];
-		if tile.is_water() != 0
-			|| tile.has_goody_hut(0) != 0
-			|| tile.has_feature_19() != 0
+		if tile.is_water()
+			|| tile.has_goody_hut(0)
+			|| tile.has_feature_19()
 			|| tile.has_city()
 			|| tile.has_colony()
 			|| has_units(gs, here)
@@ -566,7 +566,7 @@ impl Map {
 			if n < territory_reach && gs.tiles[tile_at_xy(gs, q.x, q.y)].territory() != 0 {
 				return false;
 			}
-			if gs.tiles[tile_at_xy(gs, q.x, q.y)].has_camp(0) != 0 {
+			if gs.tiles[tile_at_xy(gs, q.x, q.y)].has_camp(0) {
 				return false;
 			}
 		}
@@ -584,16 +584,16 @@ impl Map {
 		if check_city && tile.has_city() {
 			return site_blocked::SITE_TAKEN;
 		}
-		if tile.has_building() != 0 && tile.building_owner(gs) != player {
+		if tile.has_building() && tile.building_owner(gs) != player {
 			return site_blocked::SITE_TAKEN;
 		}
-		if tile.has_camp(0) != 0 {
+		if tile.has_camp(0) {
 			return site_blocked::SITE_TAKEN;
 		}
 		let terrain = tile.terrain_type();
 		let rule = terrain_index(gs, terrain).expect("a TERR record of a tile's terrain");
 		if scenario::terrain(gs, rule).allow_cities == 0 {
-			return if tile.is_water() != 0 {
+			return if tile.is_water() {
 				site_blocked::SITE_WATER
 			} else {
 				site_blocked::SITE_TERRAIN
@@ -626,12 +626,11 @@ impl Map {
 				.scenario
 				.map
 				.tile_coords(index as i32, "map_place_huts");
-			if Map::hut_site_ok(
+			if !Map::hut_site_ok(
 				cx.gs,
 				(p.x as u32 & 0xffff) as i32,
 				(p.y as u32 & 0xffff) as i32,
-			) == 0
-			{
+			) {
 				continue;
 			}
 			let t = cx.gs.scenario.map.tile_unchecked(index as i32);
@@ -842,13 +841,13 @@ impl Map {
 				}
 				let tile = cx.gs.scenario.map.tile_unchecked(index as i32);
 				let t = &cx.gs.tiles[tile];
-				if t.has_feature_19() != 0
-					|| t.is_water() != 0
-					|| t.has_goody_hut(0) != 0
+				if t.has_feature_19()
+					|| t.is_water()
+					|| t.has_goody_hut(0)
 					|| t.has_city()
 					|| t.has_colony()
 					|| has_units(cx.gs, tile)
-					|| t.has_camp(0) != 0
+					|| t.has_camp(0)
 				{
 					continue;
 				}

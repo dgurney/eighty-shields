@@ -107,7 +107,7 @@ fn base_of(gs: &GameState, t: TileRef) -> i32 {
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water() != 0
+	gs.tiles[t].is_water()
 }
 
 /// The terrain set at the tile, the map's display told at (x, y), or nothing
@@ -954,7 +954,7 @@ impl Map {
 					if ring >= 0x19 {
 						continue;
 					}
-					if cx.gs.tiles[at_xy(cx.gs, q.x, q.y)].is_snowcapped() == 0 {
+					if !cx.gs.tiles[at_xy(cx.gs, q.x, q.y)].is_snowcapped() {
 						continue;
 					}
 				}

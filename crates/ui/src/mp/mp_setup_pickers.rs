@@ -255,11 +255,15 @@ impl MpSession {
 	/// (2 to 8) of a person there gets the scenario's file, sent now where
 	/// the machine has joined and marked to send where not, and the log
 	/// says "Scenario: <the scenario's file>". Whether it loaded.
-	pub fn load_scenario(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, path: &[u8]) -> u8 {
+	pub fn load_scenario(
+		cx: &mut UiCx<'_>,
+		id: civ3_engine::regions::WindowId,
+		path: &[u8],
+	) -> bool {
 		let choices = [u32::MAX; 5];
 		let failed = Scenario::load(&mut cx.rules(), Some(path), None, &choices, 1);
 		if failed != 0 {
-			return 0;
+			return false;
 		}
 		for k in 2..=mp_player::MACHINES {
 			if cx.ui.net.record(k).kind != mp_player::REMOTE {
@@ -280,7 +284,7 @@ impl MpSession {
 		let file = cx.gs.scenario.file;
 		line.append_truncated(file.view());
 		MpSession::add_line(cx, id, line.view(), 0);
-		1
+		true
 	}
 
 	/// A loaded game's players taken (0x0048dd40): each slot's
@@ -783,7 +787,7 @@ impl MpSetupSlot {
 				STR_MP_TOURNAMENT
 			};
 			let loaded = MpSession::load_scenario(cx, screen, file);
-			if choice == 1 && loaded == 0 {
+			if choice == 1 && !loaded {
 				cx.ui.net.mp_setup.game_kind = 0;
 				reset_game(cx);
 				clamp_civs(cx);

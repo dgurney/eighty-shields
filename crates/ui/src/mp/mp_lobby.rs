@@ -865,7 +865,7 @@ impl MpLobby {
 					let global = cx.ui.mp_lobby.id;
 					if reported.version_minor == VERSION_MINOR
 						&& reported.version_major == *VERSION_MAJOR.get()
-						&& MpLobby::filtered(cx, global, &reported) == 0
+						&& !MpLobby::filtered(cx, global, &reported)
 					{
 						let ping = layer_state::host_round_trip(cx, k) as i32;
 						let slot = &mut lobby(cx, id).games[k as usize];
@@ -1084,7 +1084,7 @@ impl MpLobby {
 	/// Whether a game is filtered out (0x00483730): of any filter on, the
 	/// game fits none of its kinds. 1 where it is. Of each filter that has a
 	/// kind on: 1 where the game is of one of them, 2 where of none.
-	pub fn filtered(cx: &mut UiCx<'_>, id: WindowId, game: &MpGame) -> u8 {
+	pub fn filtered(cx: &mut UiCx<'_>, id: WindowId, game: &MpGame) -> bool {
 		let l = lobby(cx, id);
 		let fits = |v: &mut u8, matched: bool| {
 			if matched {
@@ -1141,7 +1141,7 @@ impl MpLobby {
 				players = 2;
 			}
 		}
-		u8::from(!(rules < 2 && turns < 2 && state < 2 && ping < 2 && players < 2))
+		!(rules < 2 && turns < 2 && state < 2 && ping < 2 && players < 2)
 	}
 
 	/// A button's press (slot 0xd4): the Direct IP button (0) joins an

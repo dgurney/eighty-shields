@@ -75,7 +75,7 @@ impl Scenario {
 		if check_dimensions && count != u32::from(cx.gs.scenario.map.tile_count_for_dimensions()) {
 			return false;
 		}
-		if Map::allocate_tiles(cx, count) == 0 {
+		if !Map::allocate_tiles(cx, count) {
 			return false;
 		}
 		let old_version = Version::of(&cx.gs.scenario).unrounded_below(TILE_FORMAT_BELOW);

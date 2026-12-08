@@ -405,7 +405,7 @@ impl AerialView {
 				continue;
 			}
 			let tile = map::tile_at(cx.gs, x, y);
-			if cx.gs.tiles[tile].has_river() != 0 {
+			if cx.gs.tiles[tile].has_river() {
 				river = true;
 				view_mut(cx, id).near_river = 1;
 				if terrain_at(cx.gs, x, y) == Tile::FLOOD_PLAIN {
