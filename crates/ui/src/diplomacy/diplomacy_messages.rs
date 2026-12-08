@@ -30,23 +30,25 @@ civ3_base::string!(STR_ADVICE_DEAL_STRONG_REJECT = b"DIPLOADVICETRADE_DEAL_STRON
 const STR_ADVICE_DEAL_TOTAL_REJECT: &[u8] = b"DIPLOADVICETRADE_DEAL_TOTALREJECT";
 civ3_base::string!(STR_ADVICE_DEAL_WEAK_REJECT = b"DIPLOADVICETRADE_DEAL_WEAKREJECT");
 
+/// The AI's answer to the offers on the table, with the deal's shortfall
+/// and the third player the answer names.
+pub(crate) struct TradeAnswer {
+	pub answer: i32,
+	pub shortfall: i32,
+	pub third: i32,
+}
+
 /// The AI's answer to the offers on the table (Player::consider_trade's
 /// slot 0x94, as the screen asks it: no random adjustment, by its
-/// attitude), with the shortfall and the third player it names. The
-/// table's two lists are lent to it.
-pub(crate) fn consider_trade(
-	cx: &mut UiCx<'_>,
-	id: WindowId,
-	shortfall: &mut i32,
-	third: &mut i32,
-) -> i32 {
+/// attitude). The table's two lists are lent to it.
+pub(crate) fn consider_trade(cx: &mut UiCx<'_>, id: WindowId) -> TradeAnswer {
 	let me = cx.ui.screen_player();
 	let f = form_mut(cx, id);
 	let other = f.other;
 	let at = other as usize;
 	let mut ours = std::mem::take(&mut f.our_offers[at]);
 	let mut theirs = std::mem::take(&mut f.their_offers[at]);
-	let mut lasting_shortfall = 0;
+	let (mut shortfall, mut lasting_shortfall, mut third) = (0, 0, 0);
 	let answer = Player::consider_trade(
 		&mut cx.rules(),
 		other,
@@ -57,14 +59,18 @@ pub(crate) fn consider_trade(
 		1,
 		false,
 		false,
-		shortfall,
+		&mut shortfall,
 		&mut lasting_shortfall,
-		third,
+		&mut third,
 	);
 	let f = form_mut(cx, id);
 	f.our_offers[at] = ours;
 	f.their_offers[at] = theirs;
-	answer
+	TradeAnswer {
+		answer,
+		shortfall,
+		third,
+	}
 }
 
 impl DiplomacyForm {
@@ -87,40 +93,33 @@ impl DiplomacyForm {
 		}
 		let (mut by_civ, mut by_power, mut by_mood) = (false, false, false);
 		let mut count: u32 = 1;
-		loop {
-			let Some(line) = text_read_line(cx.es).map(<[u8]>::to_vec) else {
-				break;
-			};
+		while let Some(line) = text_read_line(cx.es).map(<[u8]>::to_vec) {
 			if line.first() != Some(&b'#') {
 				break;
 			}
 			let mut line_at = line[1..].to_vec();
-			let value = |line_at: &[u8]| read_decimal(line_at);
-			match script_line_condition(&mut line_at) {
-				1 => by_civ = value(&line_at) == 1,
-				2 => by_power = value(&line_at) == 1,
-				3 => by_mood = value(&line_at) == 1,
-				4 => {
-					count = if value(&line_at) < 1 {
-						1
-					} else {
-						value(&line_at) as u32
-					};
-				}
+			let condition = script_line_condition(&mut line_at);
+			let value = read_decimal(&line_at);
+			match condition {
+				1 => by_civ = value == 1,
+				2 => by_power = value == 1,
+				3 => by_mood = value == 1,
+				4 => count = value.max(1) as u32,
 				_ => {}
 			}
 		}
 		let moods: u32 = if by_mood { 3 } else { 1 };
-		let mut skip: u32 = 0;
-		if by_civ {
+		let mut skip: u32 = if by_civ {
 			let race = cx.gs.players[other as usize].race;
 			let text = scenario::civilization(cx.gs, race).diplomacy_text;
 			let group = if text >= 0 { text } else { race - 1 };
-			skip = moods
+			moods
 				.wrapping_mul(if by_power { 3 } else { 1 })
 				.wrapping_mul(group as u32)
-				.wrapping_mul(count);
-		}
+				.wrapping_mul(count)
+		} else {
+			0
+		};
 		if by_power {
 			// The player's power [guess: a rank] against the other's: one
 			// above, one below, or otherwise (but further above, which adds
@@ -146,10 +145,8 @@ impl DiplomacyForm {
 			}
 		}
 		skip = skip.wrapping_add(form(cx, id).messages_said as u32 % count);
-		let mut n = skip as i32;
-		while n >= 1 {
+		for _ in 0..skip as i32 {
 			text_read_line(cx.es);
-			n -= 1;
 		}
 		cx.es.temp_str.chars[0] = 0;
 		// The snippet's text is the line the reader read last, where the
@@ -170,13 +167,10 @@ impl DiplomacyForm {
 		let mut words = FixedString::<0x1000>::new();
 		process_text_snippet(cx, &line, words.data_mut());
 		cx.es.temp_str.assign(words.view());
+		// The debugging flag that shows the section's name [guess], outside a
+		// network game.
 		if is_multiplayer(cx.gs) {
 			return;
-		}
-		// The debugging flag that shows the section's name [guess], which a
-		// network game clears.
-		if is_multiplayer(cx.gs) {
-			cx.gs.game.debug_bits &= !0xc;
 		}
 		if cx.gs.game.debug_bits & 4 != 0 {
 			cx.es.temp_str.append(literals::STR_SPACE.get());
@@ -206,7 +200,7 @@ impl DiplomacyForm {
 		};
 		let offers_param = |cx: &mut UiCx<'_>, ours: bool| {
 			let list = offers(cx, id, ours).clone();
-			DiplomacyForm::param_offers(cx, id, 0, &list, 0);
+			DiplomacyForm::param_offers(cx, id, 0, &list, false);
 		};
 		match message {
 			0x35 => name("USERACCEPT"),
@@ -279,16 +273,9 @@ impl DiplomacyForm {
 	/// strongly), or for any other answer the total rejection's lines with
 	/// script_line_skip. The words then stay their longer time, from now.
 	pub fn ai_answer(cx: &mut UiCx<'_>, id: WindowId) {
-		// The script's line parse position and AdvisorsForm::evaluate's two
-		// results, where the original's frame has them.
-		let mut line_at = Vec::new();
-		let mut other_at = 0;
-		let mut value_at = 0;
 		cx.ui.advisor_words.trade_word.chars[0] = 0;
-		let (mut shortfall, mut third) = (0, 0);
-		let answer = consider_trade(cx, id, &mut shortfall, &mut third);
 		let into = WordAt::Trade;
-		let section = match answer {
+		let section = match consider_trade(cx, id).answer {
 			0x24 => Some(STR_ADVICE_DEAL_ACCEPT),
 			0x25 => Some(STR_ADVICE_DEAL_WEAK_REJECT),
 			0x26 => Some(STR_ADVICE_DEAL_NEUTRAL_REJECT),
@@ -297,6 +284,9 @@ impl DiplomacyForm {
 		};
 		match section {
 			Some(section) => {
+				// The script's line parse position and AdvisorsForm::evaluate's
+				// two results, where the original's frame has them.
+				let (mut line_at, mut other_at, mut value_at) = (Vec::new(), 0, 0);
 				advisor_say_script(
 					cx,
 					section.get(),
@@ -320,12 +310,10 @@ impl DiplomacyForm {
 	pub fn ai_mood(cx: &mut UiCx<'_>, id: WindowId) {
 		let me = cx.ui.screen_player();
 		let other = form(cx, id).other;
-		let mut mood = 0x32 - 3 * Player::attitude_toward(cx.gs, other, me, 0);
-		mood = mood.clamp(0x14, 0x50);
+		let mut mood = (0x32 - 3 * Player::attitude_toward(cx.gs, other, me, 0)).clamp(0x14, 0x50);
 		// The AI's answer to the trade, as a message: its acceptance, or one
 		// of its four rejections.
-		let (mut shortfall, mut third) = (0, 0);
-		match consider_trade(cx, id, &mut shortfall, &mut third) {
+		match consider_trade(cx, id).answer {
 			0x24 => mood += 0x14,
 			0x25 => {}
 			0x27 => mood -= 0x14,

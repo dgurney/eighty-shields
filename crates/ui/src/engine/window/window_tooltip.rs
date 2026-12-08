@@ -20,8 +20,8 @@ use crate::engine::window::window_helpers::reset_clip;
 use crate::engine::window::window_redraw::windows_redraw;
 use crate::state::UiCx;
 
-/// The callback that a present calls first (0x00cad32c), which nothing
-/// sets: no callback can be one.
+/// The callback that a present would call first (0x00cad32c), which
+/// nothing sets: no callback can be one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PresentHook {}
 
@@ -61,19 +61,14 @@ fn grow(r: &mut UiRect, by: i32) {
 	r.bottom += by;
 }
 
-/// The rectangle of the screen (none: all of it) presented: first the
-/// callback at 0x00cad32c where one is set, then the tooltip drawn in its
-/// rectangle where one is shown (its frame, fill and text, each line
-/// centred), the software cursor drawn, and jgl's present (slot 0xa4) of
-/// the rectangle.
-pub fn window_present_rectangle(cx: &mut UiCx<'_>, rect: Option<&mut UiRect>) {
-	if let Some(before) = cx.ui.window_present_hook {
-		match before {}
-	}
+/// The rectangle of the screen (none: all of it) presented: the tooltip
+/// drawn in its rectangle where one is shown (its frame, fill and text,
+/// each line centred), the software cursor drawn, and jgl's present (slot
+/// 0xa4) of the rectangle.
+pub fn window_present_rectangle(cx: &mut UiCx<'_>, rect: Option<&UiRect>) {
 	let screen = SurfaceAt::Engine(cx.ui.window_screen_surface);
 	if let Some(text) = cx.ui.window_tooltip_text.clone() {
-		if let Some(rect) = rect.as_deref() {
-			let clip = *rect;
+		if let Some(&clip) = rect {
 			cx.with_surface(screen, |calls, s| {
 				s.set_clip(civ3_engine::pcx::SurfaceOwner::es(calls), Some(&clip));
 			});
@@ -140,7 +135,7 @@ pub fn window_present_rectangle(cx: &mut UiCx<'_>, rect: Option<&mut UiRect>) {
 			});
 		});
 	}
-	present(cx, rect.as_deref());
+	present(cx, rect);
 }
 
 /// jgl's present (graphsy slot 0xa4) of the rectangle (none: all) of the
@@ -168,7 +163,7 @@ fn screen_ref(at: SurfaceAt) -> civ3_engine::pcx::SurfaceRef {
 /// The software cursor's rectangle copied back from the screen into its
 /// background and joined to the area to present; presented now (with no
 /// cursor drawn) where `present` asks for it.
-pub fn window_cursor_erase(cx: &mut UiCx<'_>, present: u32) {
+pub fn window_cursor_erase(cx: &mut UiCx<'_>, present: bool) {
 	if cx.ui.window_cursor_sprite.is_none() {
 		return;
 	}
@@ -195,13 +190,12 @@ pub fn window_cursor_erase(cx: &mut UiCx<'_>, present: u32) {
 		bottom: (y as u32 + h) as i32,
 	};
 	cx.ui.window_cursor_dirty = cx.ui.window_cursor_dirty.united(rect);
-	if present == 0 {
+	if !present {
 		return;
 	}
 	let cursor = cx.ui.window_cursor_sprite.take();
-	let mut dirty = cx.ui.window_cursor_dirty;
-	window_present_rectangle(cx, Some(&mut dirty));
-	cx.ui.window_cursor_dirty = dirty;
+	let dirty = cx.ui.window_cursor_dirty;
+	window_present_rectangle(cx, Some(&dirty));
 	cx.ui.window_cursor_sprite = cursor;
 	cx.ui.window_cursor_dirty.left = 0;
 	cx.ui.window_cursor_dirty.right = 0;
@@ -235,10 +229,8 @@ impl Window {
 			line = &line[end + 1..];
 		}
 		let height = (line_height(&cx.es.fonts[tip_font]) as u32 * lines as u32) as i32;
-		let mut top = (at.top as u32 - height as u32) as i32;
-		if top < 0 {
-			top = at.bottom;
-		}
+		let above = (at.top as u32 - height as u32) as i32;
+		let top = if above < 0 { at.bottom } else { above };
 		let mut left = (at.right as u32 - width as u32 + at.left as u32) as i32 / 2;
 		if left < 0 {
 			left = 0;
@@ -255,8 +247,8 @@ impl Window {
 			bottom: (top as u32 + height as u32) as i32,
 		};
 		cx.ui.window_tooltip_text = Some(text);
-		let mut box_ = cx.ui.window_pending_rectangle;
-		window_present_rectangle(cx, Some(&mut box_));
+		let pending = cx.ui.window_pending_rectangle;
+		window_present_rectangle(cx, Some(&pending));
 	}
 }
 
@@ -269,7 +261,7 @@ pub fn tooltip_hide(cx: &mut UiCx<'_>) -> u32 {
 	cx.ui.tooltip_owner = None;
 	cx.ui.window_tooltip_text = None;
 	let mut box_ = cx.ui.window_pending_rectangle;
-	windows_redraw(cx, Some(&mut box_), None);
-	window_present_rectangle(cx, Some(&mut box_));
+	windows_redraw(cx, Some(&mut box_));
+	window_present_rectangle(cx, Some(&box_));
 	0
 }

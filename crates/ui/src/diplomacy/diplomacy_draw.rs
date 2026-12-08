@@ -192,18 +192,13 @@ impl DiplomacyForm {
 		temp_append(cx, &text);
 		// The attitude's number, with the debug bits' 4 outside a network
 		// game.
-		if !is_multiplayer(cx.gs) {
-			if is_multiplayer(cx.gs) {
-				cx.gs.game.debug_bits &= !0x0c;
-			}
-			if cx.gs.game.debug_bits & 4 == 4 {
-				temp_append(cx, literals::STR_SPACE.get());
-				let screen = cx.ui.screen_player();
-				let attitude = Player::attitude_toward(cx.gs, other, screen, 0);
-				let mut digits = Vec::new();
-				append_number(&mut digits, attitude);
-				temp_append(cx, &digits);
-			}
+		if !is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 4 == 4 {
+			temp_append(cx, literals::STR_SPACE.get());
+			let screen = cx.ui.screen_player();
+			let attitude = Player::attitude_toward(cx.gs, other, screen, 0);
+			let mut digits = Vec::new();
+			append_number(&mut digits, attitude);
+			temp_append(cx, &digits);
 		}
 		temp_append(cx, literals::STR_CLOSE_PAREN.get());
 		crate::diplomacy_text::draw_text_centered(cx, surface, 0x19d, 0x14d, 200);
@@ -225,16 +220,14 @@ impl DiplomacyForm {
 		let surface = surface_of(id);
 		set_font(cx, surface, 0);
 		let choices = form(cx, id).our_choices.items();
-		let mut lines = 0u32;
-		for choice in &choices {
-			lines = lines.wrapping_add(choice[2] as u32);
-		}
+		let lines = choices
+			.iter()
+			.fold(0u32, |lines, choice| lines.wrapping_add(choice[2] as u32));
 		// The choices end on the twelfth line under the other's words.
-		let lh = |cx: &mut UiCx<'_>| line_height(cx, surface) as u32;
-		let mut y = lh(cx).wrapping_mul(3);
-		y = y.wrapping_add(lh(cx)).wrapping_mul(3);
-		y = y
-			.wrapping_sub(lh(cx).wrapping_mul(lines))
+		let line = line_height(cx, surface) as u32;
+		let mut y = line
+			.wrapping_mul(12)
+			.wrapping_sub(line.wrapping_mul(lines))
 			.wrapping_add(0x15e)
 			.wrapping_add(table_shift(cx, id) as u32);
 		let mut row = (choice_rows(cx, id, NAME) as u32).wrapping_sub(lines) as i32;
@@ -345,7 +338,7 @@ impl DiplomacyForm {
 			let art = form(cx, id).person_art.0;
 			draw_sprite(cx, art, surface, 0, 0);
 			DiplomacyForm::draw_table(cx, id);
-			DiplomacyForm::draw_tradeable_items(cx, id, 2);
+			DiplomacyForm::draw_tradeable_items(cx, id, true);
 			if cx.gs.game.is_offline_mp == 0 {
 				DiplomacyForm::draw_expressions(cx, id, true);
 			}
@@ -363,8 +356,8 @@ impl DiplomacyForm {
 				let art = form(cx, id).trade_art.0;
 				draw_sprite(cx, art, surface, 0, 0);
 				DiplomacyForm::draw_table(cx, id);
-				DiplomacyForm::draw_tradeable_items(cx, id, 1);
-				DiplomacyForm::draw_tradeable_items(cx, id, 2);
+				DiplomacyForm::draw_tradeable_items(cx, id, false);
+				DiplomacyForm::draw_tradeable_items(cx, id, true);
 			}
 			_ => {
 				let art = form(cx, id).talk_art.0;

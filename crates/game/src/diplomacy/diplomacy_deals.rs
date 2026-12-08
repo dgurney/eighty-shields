@@ -27,7 +27,7 @@ const STR_MUTUALPROTECTIONPACT: &[u8] = b"MUTUALPROTECTIONPACT";
 const STR_TRADEEMBARGO: &[u8] = b"TRADEEMBARGO";
 const STR_TRADEEMBARGOENDS: &[u8] = b"TRADEEMBARGOENDS";
 
-const NONE: u32 = 0xFFFF_FFFF;
+const NONE: i32 = -1;
 // The kinds of a deal's items.
 const ITEM_TREATY: i32 = 0;
 const ITEM_ALLIANCE: i32 = 1;
@@ -155,6 +155,20 @@ fn next_of(list: &TripleList, n: Option<TripleNodeRef>) -> Option<TripleNodeRef>
 	n.and_then(|n| list.nodes[n].next)
 }
 
+/// The nodes of a list from `n` on.
+fn nodes_from(
+	list: &TripleList,
+	n: Option<TripleNodeRef>,
+) -> impl Iterator<Item = TripleNodeRef> + '_ {
+	std::iter::successors(n, |&n| list.nodes[n].next)
+}
+
+/// The node `k` after n, or none where the list ends before it; n itself
+/// for a `k` below 1.
+fn skip(list: &TripleList, n: Option<TripleNodeRef>, k: i32) -> Option<TripleNodeRef> {
+	nodes_from(list, n).nth(k.max(0) as usize)
+}
+
 fn deals(gs: &GameState, owner: i32, other: i32) -> &TripleList {
 	&gs.players[at(owner)].lists[at(other)]
 }
@@ -216,11 +230,10 @@ impl TripleList {
 		if let Some(tail) = self.tail {
 			self.nodes[tail].next = Some(n);
 			self.nodes[n].prev = self.tail;
-			self.tail = Some(n);
 		} else {
 			self.head = Some(n);
-			self.tail = Some(n);
 		}
+		self.tail = Some(n);
 		self.count += 1;
 	}
 
@@ -230,16 +243,20 @@ impl TripleList {
 		if let Some(head) = self.head {
 			self.nodes[head].prev = Some(n);
 			self.nodes[n].next = self.head;
-			self.head = Some(n);
 		} else {
 			self.tail = Some(n);
-			self.head = Some(n);
 		}
+		self.head = Some(n);
 		self.count += 1;
 	}
 
 	pub fn get_count(&self) -> i32 {
 		self.count
+	}
+
+	/// Its nodes' items, from its head on.
+	pub fn items(&self) -> impl Iterator<Item = [i32; 3]> + '_ {
+		nodes_from(self, self.head).map(|n| self.nodes[n].item)
 	}
 
 	/// A node taken out and deleted: the node after it.
@@ -368,33 +385,21 @@ impl Player {
 	///
 	/// Whether a deal with `other` that still runs (its end after the game's
 	/// turn) holds an item of the kind and sub-kind.
-	pub fn deal_holds(gs: &mut GameState, player: i32, other: i32, kind: i32, sub: i32) -> bool {
+	pub fn deal_holds(gs: &GameState, player: i32, other: i32, kind: i32, sub: i32) -> bool {
 		let turn = gs.game.turn;
 		let list = deals(gs, player, other);
 		let mut n = list.head;
 		while let Some(header) = n {
 			let [_, items, ends] = list.nodes[header].item;
-			if ends > turn {
-				n = next_of(list, n);
-				for _ in 0..items {
-					let Some(node) = n else {
-						break;
-					};
-					let item = list.nodes[node].item;
-					if item[0] == kind && item[1] == sub {
-						return true;
-					}
-					n = next_of(list, n);
-				}
-			} else {
-				n = next_of(list, n);
-				for _ in 0..items {
-					if n.is_none() {
-						break;
-					}
-					n = next_of(list, n);
-				}
+			n = next_of(list, n);
+			let holds = |node: TripleNodeRef| {
+				let item = list.nodes[node].item;
+				item[0] == kind && item[1] == sub
+			};
+			if ends > turn && nodes_from(list, n).take(items.max(0) as usize).any(holds) {
+				return true;
 			}
+			n = skip(list, n, items);
 		}
 		false
 	}
@@ -403,8 +408,7 @@ impl Player {
 	/// its territory's.
 	pub fn reveal_map(cx: &mut Cx<'_>, player: i32, to: i32, territory: bool) {
 		let id = cx.gs.players[at(player)].id;
-		let mut i = 0;
-		while i < i32::from(cx.gs.scenario.map.tile_count) {
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let m = &cx.gs.scenario.map;
 			let half = m.width >> 1;
 			let t = i & 0xFFFF;
@@ -415,7 +419,6 @@ impl Player {
 				.wrapping_add((x as u32 & 0xFFFF) >> 1)
 				& 0xFFFF) as i32;
 			let tile = &cx.gs.tiles[m.tile(cx.gs, index)];
-			i += 1;
 			if territory && i32::from(tile.get_territory()) != id {
 				continue;
 			}
@@ -549,27 +552,25 @@ impl Player {
 	/// one list as both.
 	pub fn apply_trade(cx: &mut Cx<'_>, player: i32, other: i32, a: &TripleList, b: &TripleList) {
 		let id = cx.gs.players[at(player)].id;
-		let mut header: Option<TripleNodeRef> = None;
 		let record_header = |gs: &mut GameState| {
 			let turn = gs.game.turn;
 			let deals = deals_mut(gs, player, other);
 			deals.append(HEADER_KIND, 0, turn + DEAL_TURNS);
 			deals.tail
 		};
-		let mut n = a.head;
-		while let Some(node) = n {
-			let item = a.nodes[node].item;
-			if item_lasts(item[0], item[1], 0) {
-				header = record_header(cx.gs);
-				break;
-			}
-			n = a.nodes[node].next;
-		}
+		let lasts = |list: &TripleList, node: TripleNodeRef| {
+			let [kind, sub, _] = list.nodes[node].item;
+			item_lasts(kind, sub, 0)
+		};
+		let mut header = if nodes_from(a, a.head).any(|node| lasts(a, node)) {
+			record_header(cx.gs)
+		} else {
+			None
+		};
 		let mut recorded = 0;
-		let mut n = b.head;
-		while let Some(node) = n {
+		for node in nodes_from(b, b.head) {
 			let [kind, sub, amount] = b.nodes[node].item;
-			if item_lasts(kind, sub, 0) {
+			if lasts(b, node) {
 				if header.is_none() {
 					header = record_header(cx.gs);
 				}
@@ -577,7 +578,6 @@ impl Player {
 				recorded += 1;
 			}
 			Player::apply_deal_item(cx, other, id, kind, sub, amount);
-			n = b.nodes[node].next;
 		}
 		if recorded > 0 {
 			// No item of the deal ends the two's deals: a peace follows the
@@ -613,35 +613,17 @@ impl Player {
 			let theirs = deals(cx.gs, other, id);
 			let mine_items = mine.nodes[m_node].item[1];
 			let their_items = theirs.nodes[t_node].item[1];
-			let mut found = false;
-			let mut has_peace = false;
-			let mut n = m;
-			for _ in 0..mine_items {
-				n = next_of(mine, n);
-				let Some(node) = n else {
-					break;
-				};
+			let (mut found, mut has_peace) = (false, false);
+			for node in nodes_from(mine, next_of(mine, m)).take(mine_items.max(0) as usize) {
 				let item = mine.nodes[node].item;
-				if item[0] == kind && item[1] == sub {
-					found = true;
-				}
-				if item[0] == ITEM_TREATY && item[1] == PEACE {
-					has_peace = true;
-				}
+				found |= item[0] == kind && item[1] == sub;
+				has_peace |= item[0] == ITEM_TREATY && item[1] == PEACE;
 			}
 			if !found {
 				// Past the header and its items: none for a count whose
 				// successor is not above 0.
-				let mut k = their_items.wrapping_add(1);
-				while k > 0 && t.is_some() {
-					t = next_of(theirs, t);
-					k -= 1;
-				}
-				let mut k = mine_items.wrapping_add(1);
-				while k > 0 && m.is_some() {
-					m = next_of(mine, m);
-					k -= 1;
-				}
+				t = skip(theirs, t, their_items.wrapping_add(1));
+				m = skip(mine, m, mine_items.wrapping_add(1));
 			} else if has_peace {
 				Player::declare_war(cx, player, other, 0);
 				return;
@@ -669,8 +651,7 @@ impl Player {
 					}
 					t = theirs.remove(node);
 				}
-				let mut k = mine_items;
-				loop {
+				for _ in 0..mine_items {
 					let Some(node) = m else {
 						break;
 					};
@@ -683,10 +664,6 @@ impl Player {
 						return;
 					}
 					m = mine.remove(node);
-					k -= 1;
-					if k == 0 {
-						break;
-					}
 				}
 			}
 			match t {
@@ -702,24 +679,19 @@ impl Player {
 	/// without getting it; whether a trade route joins its capital to
 	/// other's (not at war with it where `route_war` says so); and whether
 	/// other may export the resource to it (as can_export).
-	pub fn uses_received_resource(&mut self, good: i32) -> bool {
-		let id = self.id;
-		receives(self, good, id)
+	pub fn uses_received_resource(&self, good: i32) -> bool {
+		receives(self, good, self.id)
 	}
 
 	/// Whether it gets the resource from a player in the game, while it is
 	/// in the game itself.
-	pub fn imports_resource(gs: &mut GameState, player: i32, good: i32) -> bool {
+	pub fn imports_resource(gs: &GameState, player: i32, good: i32) -> bool {
 		let p = &gs.players[at(player)];
 		if good == -1 || !player_in_game(gs, p.id) {
 			return false;
 		}
-		for q in 1..Player::COUNT as i32 {
-			if player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q) {
-				return true;
-			}
-		}
-		false
+		(1..Player::COUNT as i32)
+			.any(|q| player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q))
 	}
 
 	/// The players in the game but itself that it gets the resource from,
@@ -730,13 +702,11 @@ impl Player {
 		if good == -1 || !player_in_game(gs, p.id) {
 			return 0;
 		}
-		let mut count = 0;
-		for q in 1..Player::COUNT as i32 {
-			if q != p.id && player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q) {
-				count += 1;
-			}
-		}
-		count
+		(1..Player::COUNT as i32)
+			.filter(|&q| {
+				q != p.id && player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q)
+			})
+			.count() as i32
 	}
 
 	pub fn count_resource_offers(gs: &GameState, player: i32, good: i32) -> i32 {
@@ -744,25 +714,23 @@ impl Player {
 		if good == -1 || !player_in_game(gs, p.id) {
 			return 0;
 		}
-		let mut count = 0;
-		for q in 1..Player::COUNT as i32 {
-			if !player_in_game(gs, gs.players[at(q)].id) {
-				continue;
-			}
-			let trades = trades_of(gs, player);
-			let at_byte = trade_at(good, q);
-			if byte(trades, at_byte) != 0 && byte(trades, at_byte.wrapping_add(1)) == 0 {
-				count += 1;
-			}
-		}
-		count
+		(1..Player::COUNT as i32)
+			.filter(|&q| {
+				if !player_in_game(gs, gs.players[at(q)].id) {
+					return false;
+				}
+				let trades = trades_of(gs, player);
+				let at_byte = trade_at(good, q);
+				byte(trades, at_byte) != 0 && byte(trades, at_byte.wrapping_add(1)) == 0
+			})
+			.count() as i32
 	}
 
 	/// Whether a trade route joins its capital to other's: both in the game
 	/// and civilizations, each with a capital, in contact, not at war where
 	/// `route_war` says so, with no embargo either way, and the trade network
 	/// connecting the two capitals for either city's owner.
-	pub fn trade_route_to(gs: &mut GameState, player: i32, other: i32, route_war: bool) -> bool {
+	pub fn trade_route_to(gs: &GameState, player: i32, other: i32, route_war: bool) -> bool {
 		route_to(gs, player, other, route_war)
 	}
 
@@ -834,17 +802,12 @@ impl Player {
 		other: i32,
 	) {
 		let offers = &mut cx.gs.players[at(player)].hotseat_offers[at(other)];
-		let mut n = offers.head;
-		while let Some(node) = n {
-			let item = offers.nodes[node].item;
-			if item[2] != amount || item[0] != kind || item[1] != id {
-				n = offers.nodes[node].next;
-				continue;
-			}
+		let offer =
+			nodes_from(offers, offers.head).find(|&n| offers.nodes[n].item == [kind, id, amount]);
+		if let Some(node) = offer {
 			triple_list::unlink(offers, node);
 			TripleNode::delete_with(&mut offers.nodes, node, 1);
 			offers.count -= 1;
-			break;
 		}
 		take_back_acceptance(cx, other);
 	}
@@ -855,15 +818,11 @@ impl Player {
 	/// which reads neither the player nor `other` but the node, here kept by
 	/// the list), and `node` taken off the list and deleted, what followed it
 	/// or none (0x0051ca20).
-	pub fn first_deal_node(&mut self, other: i32) -> Option<TripleNodeRef> {
+	pub fn first_deal_node(&self, other: i32) -> Option<TripleNodeRef> {
 		self.lists[at(other)].head
 	}
 
-	pub fn next_deal_node(
-		&mut self,
-		other: i32,
-		node: Option<TripleNodeRef>,
-	) -> Option<TripleNodeRef> {
+	pub fn next_deal_node(&self, other: i32, node: Option<TripleNodeRef>) -> Option<TripleNodeRef> {
 		next_of(&self.lists[at(other)], node)
 	}
 
@@ -889,10 +848,9 @@ fn apply_item(
 ) {
 	let id = cx.gs.players[at(player)].id;
 	match kind {
-		ITEM_TREATY => {
-			if sub == PEACE {
-				Player::make_peace(cx, player, other);
-			} else if sub == PACT {
+		ITEM_TREATY => match sub {
+			PEACE => Player::make_peace(cx, player, other),
+			PACT => {
 				cx.gs.players[at(player)].treaties[at(other)] |= TREATY_PACT;
 				let screen = cx.ui.screen_player();
 				if id == screen || other == screen {
@@ -911,7 +869,8 @@ fn apply_item(
 				text_param(cx, 1, &name);
 				cx.ui
 					.notice(cx.gs, cx.es, STR_MUTUALPROTECTIONPACT, NoticeAction::None);
-			} else if sub == PASSAGE {
+			}
+			PASSAGE => {
 				cx.gs.players[at(player)].treaties[at(other)] |= TREATY_PASSAGE;
 				let humans = cx.gs.game.human_players;
 				if is_multiplayer(cx.gs)
@@ -923,7 +882,8 @@ fn apply_item(
 				}
 				cx.gs.players[at(player)].unknown_db0[at(other)] = 0;
 			}
-		}
+			_ => {}
+		},
 		ITEM_ALLIANCE => {
 			cx.gs.players[at(player)].alliances[at(sub)] |= bit(other);
 			let s = cx.ui.screen_player();
@@ -936,12 +896,13 @@ fn apply_item(
 				text_param(cx, 0, &name);
 				let name = formal_name(cx, other);
 				text_param(cx, 1, &name);
-				let mut key = STR_MILITARYALLIANCEAGAINSTUS;
-				if sub != s {
+				let key = if sub != s {
 					let name = formal_name(cx, sub);
 					text_param(cx, 2, &name);
-					key = STR_MILITARYALLIANCE;
-				}
+					STR_MILITARYALLIANCE
+				} else {
+					STR_MILITARYALLIANCEAGAINSTUS
+				};
 				cx.ui.notice(cx.gs, cx.es, key, NoticeAction::None);
 			}
 			if cx.gs.players[at(player)].at_war[at(sub)] != 0 {
@@ -968,10 +929,8 @@ fn apply_item(
 			text_param(cx, 1, &name);
 			show_popup(cx, popup, STR_TRADEEMBARGO);
 		}
-		ITEM_MAP => {
-			if sub == 0 || sub == 1 {
-				Player::reveal_map(cx, other, id, sub == 1);
-			}
+		ITEM_MAP if sub == 0 || sub == 1 => {
+			Player::reveal_map(cx, other, id, sub == 1);
 		}
 		ITEM_COMMUNICATIONS => {
 			Player::make_contact(cx, player, sub, false);
@@ -979,10 +938,9 @@ fn apply_item(
 		ITEM_RESOURCE | ITEM_LUXURY => {
 			Player::record_export(cx.gs, other, id, sub);
 		}
-		ITEM_GOLD => {
-			if sub == GOLD_A_TURN {
-				cx.gs.players[at(other)].unknown_e30[at(id)] += amount;
-			} else if sub == GOLD_LUMP {
+		ITEM_GOLD => match sub {
+			GOLD_A_TURN => cx.gs.players[at(other)].unknown_e30[at(id)] += amount,
+			GOLD_LUMP => {
 				let them = &mut cx.gs.players[at(other)];
 				let total = them.gold_rest + them.gold_key - amount;
 				split_treasury(&mut them.gold_key, &mut them.gold_rest, total);
@@ -990,7 +948,8 @@ fn apply_item(
 				let total = p.gold_rest + amount + p.gold_key;
 				split_treasury(&mut p.gold_key, &mut p.gold_rest, total);
 			}
-		}
+			_ => {}
+		},
 		ITEM_TECH => {
 			if cx.gs.players[at(player)].research == sub {
 				cx.gs.players[at(player)].tech_acquired_pending = 1;
@@ -1028,8 +987,8 @@ fn apply_item(
 				r#type,
 				i32::from(x),
 				i32::from(y),
-				NONE as i32,
-				NONE as i32,
+				NONE,
+				NONE,
 				0,
 				0,
 				race,
@@ -1056,17 +1015,16 @@ fn end_item(
 ) {
 	let id = cx.gs.players[at(player)].id;
 	match kind {
-		ITEM_TREATY => {
-			if sub == PEACE {
+		ITEM_TREATY => match sub {
+			PEACE => {
 				if player_in_game(cx.gs, id) && player_in_game(cx.gs, cx.gs.players[at(other)].id) {
 					Player::declare_war(cx, player, other, 0);
 				}
-			} else if sub == PACT {
-				cx.gs.players[at(player)].treaties[at(other)] &= !TREATY_PACT;
-			} else if sub == PASSAGE {
-				cx.gs.players[at(player)].treaties[at(other)] &= !TREATY_PASSAGE;
 			}
-		}
+			PACT => cx.gs.players[at(player)].treaties[at(other)] &= !TREATY_PACT,
+			PASSAGE => cx.gs.players[at(player)].treaties[at(other)] &= !TREATY_PASSAGE,
+			_ => {}
+		},
 		ITEM_ALLIANCE => {
 			cx.gs.players[at(player)].alliances[at(sub)] &= !bit(other);
 		}
@@ -1091,10 +1049,8 @@ fn end_item(
 		ITEM_RESOURCE | ITEM_LUXURY => {
 			Player::erase_export(cx, other, id, sub);
 		}
-		ITEM_GOLD => {
-			if sub == GOLD_A_TURN {
-				cx.gs.players[at(other)].unknown_e30[at(id)] -= amount;
-			}
+		ITEM_GOLD if sub == GOLD_A_TURN => {
+			cx.gs.players[at(other)].unknown_e30[at(id)] -= amount;
 		}
 		_ => {}
 	}

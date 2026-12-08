@@ -128,10 +128,7 @@ pub fn city_draw_citizens(
 	let mut at = 0;
 	for mood in Citizen::HAPPY..=Citizen::SPECIALIST {
 		let mut any = false;
-		let mut i = 0;
-		while i <= cx.gs.cities[city].citizens.last {
-			let k = i;
-			i += 1;
+		for k in 0..=cx.gs.cities[city].citizens.last {
 			let Some(citizen) = citizen_in(cx.gs, city, k) else {
 				continue;
 			};
@@ -223,17 +220,13 @@ pub fn city_citizen_at(cx: &mut UiCx<'_>, city: CityRef, x: i32, y: i32, rect: &
 	let heads = gs.cities[city].population.size + 4;
 	let step = squeezed(heads, CITIZEN_HEAD_WIDTH, rect.right - rect.left);
 	let mut column = (x - rect.left) / step;
-	if column >= heads || column < 0 {
+	if !(0..heads).contains(&column) {
 		return -1;
 	}
 	// The heads to the column, counting a gap after each mood's group.
-	let mut found = -1;
 	for mood in Citizen::HAPPY..=Citizen::SPECIALIST {
 		let mut any = false;
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last && found == -1 {
-			let k = i;
-			i += 1;
+		for k in 0..=gs.cities[city].citizens.last {
 			let Some(citizen) = citizen_in(gs, city, k) else {
 				continue;
 			};
@@ -242,17 +235,16 @@ pub fn city_citizen_at(cx: &mut UiCx<'_>, city: CityRef, x: i32, y: i32, rect: &
 				continue;
 			}
 			any = true;
-			let at = column;
-			column -= 1;
-			if at == 0 {
-				found = z.index;
+			if column == 0 {
+				return z.index;
 			}
+			column -= 1;
 		}
 		if any {
 			column -= 1;
 		}
 	}
-	found
+	-1
 }
 
 /// The shields' icons (0x004bfab0): a wasted shield for each the city
@@ -276,19 +268,18 @@ pub fn city_draw_production_income_icons(
 		rect.right - rect.left,
 	);
 	let y = rect.top + 8;
+	let (waste, kept) = (waste(cx.gs), kept(cx.gs));
 	let mut at = 0;
-	let mut k = 0;
-	while k < waste(cx.gs) + kept(cx.gs) {
-		if k < waste(cx.gs) {
+	for k in 0..waste + kept {
+		if k < waste {
 			draw(cx, wasted, surface, rect.left + at, y);
 		} else {
 			// Where nothing is squeezed, the kept shields end at the right.
-			if k == waste(cx.gs) && step == cx.es.sprites[shield].width {
-				at = rect.right - (kept(cx.gs) + 2) * step - rect.left;
+			if k == waste && step == cx.es.sprites[shield].width {
+				at = rect.right - (kept + 2) * step - rect.left;
 			}
 			draw(cx, shield, surface, rect.left + 2 * step + at, y);
 		}
-		k += 1;
 		at += step;
 	}
 }
@@ -337,13 +328,12 @@ pub fn city_draw_units(
 		let tile = civ3_game::state::map::tile_at(cx.gs, x, y);
 		let mut id = Stack { next: &mut next }.first(cx.gs, tile);
 		while id != -1 {
-			'unit: {
-				let Some(unit) = cx.gs.unit_list.object(id) else {
-					break 'unit;
-				};
-				if compact == 1 && Unit::is_leader(cx.gs, unit) {
-					break 'unit;
-				}
+			let unit = cx
+				.gs
+				.unit_list
+				.object(id)
+				.filter(|&unit| compact != 1 || !Unit::is_leader(cx.gs, unit));
+			if let Some(unit) = unit {
 				let (r#type, unit_owner, leader_kind) = {
 					let u = &cx.gs.units[unit];
 					(u.r#type, u.owner, u.leader_kind)
@@ -355,14 +345,12 @@ pub fn city_draw_units(
 					.as_ref()
 					.expect("the units' icons, which the art loads")[index as u32 as usize];
 				let class = scenario::unit_type(cx.gs, r#type).unit_class;
-				let mut polices = false;
-				if class == UnitType::LAND
+				let polices = class == UnitType::LAND
 					&& (Unit::attack_strength(cx.gs, unit) > 0
 						|| Unit::defence_strength(cx.gs, unit) > 0)
-					&& police < limit
-				{
+					&& police < limit;
+				if polices {
 					police += 1;
-					polices = true;
 				}
 				if count < skip {
 					any_more = true;
@@ -427,8 +415,7 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 		c.hud_icons = [-1; 9];
 		c.hud_drawn = 0;
 	}
-	let mut icons = [0i32; 3];
-	let mut n = 0;
+	let mut icons = Vec::with_capacity(3);
 	let owner = i32::from(cx.gs.cities[city].owner);
 	let screen = cx
 		.ui
@@ -445,15 +432,12 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 		) > 0
 			&& Espionage::can_run_mission(cx.gs, owner, 1) != 0
 		{
-			icons[n] = SPY_ICON;
-			n += 1;
+			icons.push(SPY_ICON);
 		}
 		if capital(cx.gs) {
-			icons[n] = CAPITAL_ICON;
-			n += 1;
+			icons.push(CAPITAL_ICON);
 			if Espionage::can_run_mission(cx.gs, owner, 0) != 0 {
-				icons[n] = EMBASSY_ICON;
-				n += 1;
+				icons.push(EMBASSY_ICON);
 			}
 		}
 	} else if capital(cx.gs) {
@@ -464,17 +448,14 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 			viewer.at_war[owner as usize],
 		);
 		if spy != 0 {
-			icons[n] = SPY_ICON;
-			n += 1;
+			icons.push(SPY_ICON);
 		}
-		icons[n] = CAPITAL_ICON;
-		n += 1;
+		icons.push(CAPITAL_ICON);
 		if embassy != 0 && at_war == 0 {
-			icons[n] = EMBASSY_ICON;
-			n += 1;
+			icons.push(EMBASSY_ICON);
 		}
 	}
-	for (i, &icon) in icons.iter().enumerate().take(n) {
+	for (i, icon) in icons.into_iter().enumerate() {
 		let sprite = cx.ui.city_icon_sprites[icon as usize];
 		draw(cx, sprite, Some(surface), x, y);
 		let c = &mut cx.gs.cities[city];
@@ -492,18 +473,17 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 pub fn hud_icon_at(gs: &GameState, city: CityRef, x: i32, y: i32, unread: u32) -> i32 {
 	const SIZE: i32 = 25;
 	const CAPITAL_ICON: i32 = 1;
-	let icons = &gs.cities[city].hud_icons;
-	for k in 0..3 {
-		let (kind, left, top) = (icons[3 * k], icons[3 * k + 1], icons[3 * k + 2]);
-		if kind <= -1 || kind == CAPITAL_ICON {
-			continue;
-		}
-		if x < left || x > left + SIZE || y < top || y > top + SIZE {
-			continue;
-		}
-		return kind;
-	}
-	-1
+	gs.cities[city]
+		.hud_icons
+		.chunks(3)
+		.find(|icon| {
+			let (kind, left, top) = (icon[0], icon[1], icon[2]);
+			kind > -1
+				&& kind != CAPITAL_ICON
+				&& (left..=left + SIZE).contains(&x)
+				&& (top..=top + SIZE).contains(&y)
+		})
+		.map_or(-1, |icon| icon[0])
 }
 
 /// Its picture on `surface` (0x004bfbf0), centred on (x, y), of its era,
@@ -535,7 +515,7 @@ pub fn draw_framed(
 	};
 	let owner = u32::from(cx.gs.cities[city].owner);
 	if cx.gs.cities[city].id == player(cx.gs, owner).capital {
-		level = std::cmp::min(level + 1, 2);
+		level = (level + 1).min(2);
 	}
 	if level == 0 && City::size_level(cx.gs, city) <= 0 && City::bombard_defence(cx.gs, city) > 0 {
 		level = 3;
@@ -565,9 +545,6 @@ pub fn draw_framed(
 		);
 	});
 	cx.es.sprites[sprite] = s;
-	// The map's zoom asked twice, its answer unread.
-	cx.gs.scenario.map.zoomed(cx.gs);
-	cx.gs.scenario.map.zoomed(cx.gs);
 }
 
 #[cfg(test)]

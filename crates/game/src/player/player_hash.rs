@@ -15,13 +15,12 @@ const LEAST_SHRUNK: i32 = 0x40;
 /// Every bucket emptied: its value 0 and its key -1.
 fn empty(h: &mut PlayerHash) {
 	h.count = 0;
-	let count = h.bucket_count;
+	let count = usize::try_from(h.bucket_count).unwrap_or(0);
 	let buckets = h.buckets.as_mut().expect("a table's buckets");
-	for i in 0..count {
-		let entry = &mut buckets[i as usize];
-		entry.value = 0;
-		entry.key = NONE;
-	}
+	buckets[..count].fill(PlayerHashBucket {
+		key: NONE,
+		value: 0,
+	});
 }
 
 /// A key put in with its value, through the table's slots as the original
@@ -43,7 +42,7 @@ fn insert(h: &mut PlayerHash, key: i32, value: u32) {
 		return;
 	};
 	loop {
-		let k = buckets[i as i32 as usize].key;
+		let k = buckets[i as usize].key;
 		if k == NONE {
 			break;
 		}
@@ -52,7 +51,7 @@ fn insert(h: &mut PlayerHash, key: i32, value: u32) {
 		}
 		i = if ((i + 1) as i32) < count { i + 1 } else { 0 };
 	}
-	let entry = &mut buckets[i as i32 as usize];
+	let entry = &mut buckets[i as usize];
 	entry.value = value;
 	entry.key = key;
 	h.count += 1;
@@ -69,11 +68,9 @@ fn rehash(h: &mut PlayerHash, size: i32) {
 		empty(h);
 	}
 	if let Some(old) = old {
-		for i in 0..old_count {
-			let entry = old[i as usize];
-			if entry.key != NONE {
-				insert(h, entry.key, entry.value);
-			}
+		let old_count = usize::try_from(old_count).unwrap_or(0);
+		for entry in old[..old_count].iter().filter(|entry| entry.key != NONE) {
+			insert(h, entry.key, entry.value);
 		}
 	}
 }
@@ -81,33 +78,25 @@ fn rehash(h: &mut PlayerHash, size: i32) {
 impl PlayerHash {
 	/// Its first 32 buckets, empty, the old ones freed.
 	pub fn allocate_buckets(&mut self) {
-		let h = self;
-		h.bucket_count = FIRST_BUCKETS;
-		h.mask = (FIRST_BUCKETS - 1) as u32;
-		h.buckets = None;
-		h.buckets = heap_array::<PlayerHashBucket>(h.bucket_count as u32, PlayerHash::BUCKET_SIZE);
-		if h.buckets.is_some() {
-			empty(h);
+		self.bucket_count = FIRST_BUCKETS;
+		self.mask = (FIRST_BUCKETS - 1) as u32;
+		self.buckets = heap_array(FIRST_BUCKETS as u32, PlayerHash::BUCKET_SIZE);
+		if self.buckets.is_some() {
+			empty(self);
 		}
 	}
 
 	/// Its buckets doubled.
 	pub fn grow_buckets(&mut self) {
-		let size = (self.bucket_count as u32).wrapping_mul(2) as i32;
-		rehash(self, size);
+		rehash(self, self.bucket_count * 2);
 	}
 
 	/// Halved where it has 64 buckets or more, of which its keys fill half
 	/// or less.
 	pub fn shrink(&mut self) {
-		let h = self;
-		if h.bucket_count < LEAST_SHRUNK {
-			return;
+		if self.bucket_count >= LEAST_SHRUNK && self.count * 2 <= self.bucket_count {
+			rehash(self, self.bucket_count / 2);
 		}
-		if (h.count as u32).wrapping_mul(2) as i32 > h.bucket_count {
-			return;
-		}
-		rehash(h, h.bucket_count / 2);
 	}
 }
 
@@ -124,10 +113,8 @@ impl Player {
 		}
 		for b in 0..gs.scenario.building_count {
 			let bldg = scenario::building(gs, b);
-			if bldg.characteristics & Building::WONDER == 0 {
-				continue;
-			}
-			if bldg.gain_in_every_city == -1 && bldg.gain_on_continent == -1 {
+			let (every, continent) = (bldg.gain_in_every_city, bldg.gain_on_continent);
+			if bldg.characteristics & Building::WONDER == 0 || (every == -1 && continent == -1) {
 				continue;
 			}
 			let gov = bldg.required_government;
@@ -144,8 +131,6 @@ impl Player {
 			if i32::from(gs.cities[city].owner) != gs.players[p].id {
 				continue;
 			}
-			let bldg = scenario::building(gs, b);
-			let (every, continent) = (bldg.gain_in_every_city, bldg.gain_on_continent);
 			if every != -1 {
 				insert(&mut gs.players[p].hash, every, 0);
 			}
@@ -156,9 +141,7 @@ impl Player {
 			let c = &gs.cities[city];
 			let tile = map.tile(gs, map.tile_index(i32::from(c.x), i32::from(c.y)));
 			let landmass = i32::from(gs.tiles[tile].get_landmass());
-			let key = ((landmass + 1) as u32)
-				.wrapping_mul(gs.scenario.building_count as u32)
-				.wrapping_add(continent as u32) as i32;
+			let key = (landmass + 1) * gs.scenario.building_count + continent;
 			insert(&mut gs.players[p].hash, key, 0);
 		}
 	}

@@ -114,15 +114,14 @@ fn governor_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Governor {
 /// in the order the original goes through them, row by row for each of the
 /// two columns.
 fn each_field(cx: &mut UiCx<'_>, id: WindowId, f: fn(&mut UiCx<'_>, PickerRef) -> u32) {
-	let mut production = 0;
 	for column in 0..2 {
 		for row in 0..Governor::PRODUCTION_ROWS {
 			if row < Governor::GENERAL_ROWS {
 				let p = governor(cx, id).general_pickers[(7 * column + row) as usize].picker;
 				f(cx, p);
 			}
-			let p = governor(cx, id).production_pickers[production].picker;
-			production += 1;
+			let at = (Governor::PRODUCTION_ROWS * column + row) as usize;
+			let p = governor(cx, id).production_pickers[at].picker;
 			f(cx, p);
 		}
 	}
@@ -177,11 +176,8 @@ fn each_city(
 	landmass: i16,
 	mut change: impl FnMut(&mut City),
 ) {
-	let mut id = 0;
-	while id <= cx.gs.city_list.last {
-		let other = find_city(cx.gs, id);
-		id += 1;
-		let Some(other) = other else {
+	for id in 0..=cx.gs.city_list.last {
+		let Some(other) = find_city(cx.gs, id) else {
 			continue;
 		};
 		if i32::from(cx.gs.cities[other].owner) != player {
@@ -360,9 +356,9 @@ impl Governor {
 		let labels_file = cx.es.labels_file.get();
 		let labels = Scenario::resolve(&mut cx.rules(), labels_file, true).to_vec();
 		if !reader.open(cx.es, Some(&labels), Some(STR_GOVERNOR_WIN)) {
-			for line in 0..Governor::TEXT_COUNT as usize {
-				let text = cstr::view(reader.read_line().unwrap_or_default()).to_vec();
-				governor_mut(cx, id).texts[line].assign_capped(&text, 0x104);
+			let texts = &mut governor_mut(cx, id).texts[..Governor::TEXT_COUNT as usize];
+			for line in texts {
+				line.assign_capped(cstr::view(reader.read_line().unwrap_or_default()), 0x104);
 			}
 		}
 		let g = governor_mut(cx, id);
@@ -774,15 +770,13 @@ impl Governor {
 		} else {
 			hover_tab(cx, Governor::NO_TAB);
 		}
-		let ok = inside(&ok_rect, x, y);
-		let mut button = Governor::NO_BUTTON;
-		if ok || inside(&close_rect, x, y) {
-			button = if ok {
-				Governor::OK_BUTTON
-			} else {
-				Governor::CLOSE_BUTTON
-			};
-		}
+		let button = if inside(&ok_rect, x, y) {
+			Governor::OK_BUTTON
+		} else if inside(&close_rect, x, y) {
+			Governor::CLOSE_BUTTON
+		} else {
+			Governor::NO_BUTTON
+		};
 		let g = governor_mut(cx, id);
 		g.ok_sprite = i32::from(button == Governor::OK_BUTTON);
 		g.close_sprite = i32::from(button == Governor::CLOSE_BUTTON);
@@ -826,11 +820,10 @@ impl Governor {
 
 	/// A key (slot 0x8c): RETURN applies the settings and closes, ESC
 	/// closes.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> i32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) {
 		if key == 0x1b || key == 0xd {
 			finish(cx, id, key == 0xd);
 		}
-		1
 	}
 
 	/// The deleting destructor (the vtable's slot 0).
@@ -849,10 +842,10 @@ impl Governor {
 
 /// The static constructor of the global `governor` (in the C runtime's
 /// table of initialisers), and its destructor registered.
-pub fn governor_static_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn governor_static_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.governor.id;
 	Governor::construct(cx, id);
-	at_exit(cx, ExitDestroyer::GovernorStaticDestroy)
+	at_exit(cx, ExitDestroyer::GovernorStaticDestroy);
 }
 
 /// That destructor, which exit calls.

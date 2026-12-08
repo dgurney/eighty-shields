@@ -30,8 +30,7 @@ fn enemy(gs: &mut GameState, u: UnitRef, player: i32) -> bool {
 }
 
 fn citizens_of_race(gs: &GameState, city: CityRef, player: i32) -> i32 {
-	City::count_citizens_of_race(gs, city, crate::state::player(gs, player as u32).race) as u32
-		as i32
+	City::count_citizens_of_race(gs, city, crate::state::player(gs, player as u32).race)
 }
 
 fn place(gs: &GameState, u: UnitRef) -> (i32, i32) {
@@ -48,17 +47,18 @@ fn building_place(gs: &GameState, b: MapBuildingRef) -> (i32, i32) {
 }
 
 /// The tile within `range` of (x, y) that `value` gives the most, more than
-/// 0, in the order of neighbor_offset's (from 1), the first of the best; or
-/// none (-1, -1).
+/// 0, in the order of neighbor_offset's (from 1), the first of the best. The
+/// range is read again for each tile, as the original's loop reads it.
 fn best_in_range(
 	cx: &mut Cx<'_>,
 	x: i32,
 	y: i32,
 	range: impl Fn(&GameState) -> i32,
 	mut value: impl FnMut(&mut Cx<'_>, i32, i32) -> i32,
-) -> (i32, i32) {
+) -> Option<(i32, i32)> {
 	let (mut dx, mut dy) = (0, 0);
-	let (mut best, mut bx, mut by) = (0, -1, -1);
+	let mut best = 0;
+	let mut found = None;
 	let tiles = |gs: &GameState| {
 		let side = range(gs) * 2 + 1;
 		side * side
@@ -76,19 +76,16 @@ fn best_in_range(
 		let v = value(cx, tx, ty);
 		if v > best {
 			best = v;
-			bx = tx;
-			by = ty;
+			found = Some((tx, ty));
 		}
 	}
-	(bx, by)
+	found
 }
 
 fn half_distance(map: &Map, x: i32, y: i32, ux: i32, uy: i32) -> i32 {
 	let wraps = map.wrap_flags;
-	let along = |wrap: bool, size: i32, mut d: i32| {
-		if d < 0 {
-			d = 0 - d;
-		}
+	let along = |wrap: bool, size: i32, d: i32| {
+		let d = d.abs();
 		if wrap && d > size / 2 { size - d } else { d }
 	};
 	let dx = along(wraps & Map::WRAPS_X != 0, map.width, x - ux);
@@ -123,7 +120,11 @@ fn strike(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
 		let gs = &*cx.gs;
 		let (kx, ky) = city_place(gs, city);
 		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, kx, ky)].get_landmass());
-		let home = landmass_entry(&player(gs, gs.units[u].owner as u32).unknown_1608, land, -1);
+		let home = landmass_entry(
+			player(gs, gs.units[u].owner as u32).unknown_1608.as_deref(),
+			land,
+			-1,
+		);
 		if gs.cities[city].id != home
 			&& (gs.cities[city].population.size > 1 || City::has_improvements(gs, city))
 		{
@@ -328,16 +329,14 @@ impl Unit {
 	/// owner's people, its yields and culture, the units around it and the
 	/// resources its roads reach, halved by a wonder of small flag 0x40 of
 	/// its owner's, over its people of the unit's owner's race plus one.
-	pub fn ai_nuke_value(gs: &mut GameState, unit: UnitRef, city: CityRef, checked: u32) -> i32 {
+	pub fn ai_nuke_value(gs: &mut GameState, unit: UnitRef, city: CityRef, checked: bool) -> i32 {
 		let u = unit;
-		let mut dx: i32 = 0;
-		let mut dy: i32 = 0;
 		let owner = i32::from(gs.cities[city].owner);
 		let unit_owner = gs.units[u].owner;
 		if !enemy(gs, u, owner) {
 			return 0;
 		}
-		if checked as u8 != 0 {
+		if checked {
 			let attitude = Player::attitude_toward(gs, unit_owner, owner, 0);
 			let map = &gs.scenario.map;
 			let relations = &player(gs, unit_owner as u32).relations[owner as usize];
@@ -347,8 +346,9 @@ impl Unit {
 			}
 		}
 		let (kx, ky) = city_place(gs, city);
-		let mut around = |gs: &GameState, n: i32| {
+		let around = |gs: &GameState, n: i32| {
 			let map = &gs.scenario.map;
+			let (mut dx, mut dy) = (0, 0);
 			neighbor_offset(n, &mut dx, &mut dy);
 			let x = map.wrap_x(kx + dx);
 			let y = map.wrap_y(ky + dy);
@@ -371,8 +371,7 @@ impl Unit {
 		}
 		let mut value = citizens_of_race(gs, city, owner) * 2 + 1;
 		let c = &gs.cities[city];
-		value = value
-			+ c.yields[City::COMMERCE_NET as usize]
+		value += c.yields[City::COMMERCE_NET as usize]
 			+ c.culture_income * 2
 			+ c.yields[City::SHIELDS_NET as usize];
 		for n in 0..9 {
@@ -411,7 +410,7 @@ impl Unit {
 	pub fn ai_cruise_missile(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy) = place(cx.gs, u);
-		let (x, y) = best_in_range(
+		let target = best_in_range(
 			cx,
 			ux,
 			uy,
@@ -419,7 +418,7 @@ impl Unit {
 			|cx, tx, ty| Unit::ai_strike_value(cx.gs, u, tx, ty),
 		);
 		Unit::set_escortee(cx, u, -1);
-		if x != -1 {
+		if let Some((x, y)) = target {
 			Unit::bombard(cx, u, x, y);
 		} else {
 			Unit::set_state(cx, u, 1);
@@ -433,7 +432,7 @@ impl Unit {
 	pub fn ai_nuke(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy) = place(cx.gs, u);
-		let (x, y) = best_in_range(
+		let target = best_in_range(
 			cx,
 			ux,
 			uy,
@@ -445,10 +444,10 @@ impl Unit {
 				if i32::from(cx.gs.cities[city].owner) == cx.gs.units[u].owner {
 					return 0;
 				}
-				Unit::ai_nuke_value(cx.gs, u, city, 1)
+				Unit::ai_nuke_value(cx.gs, u, city, true)
 			},
 		);
-		if x != -1 {
+		if let Some((x, y)) = target {
 			Unit::set_escortee(cx, u, -1);
 			Unit::bombard(cx, u, x, y);
 			return;
@@ -480,7 +479,8 @@ impl Unit {
 	/// best, or else fortifies.
 	pub fn ai_icbm(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let (mut best, mut x, mut y) = (0, -1, -1);
+		let mut best = 0;
+		let mut target = None;
 		for id in 0..=cx.gs.city_list.last {
 			let Some(city) = find_city(cx.gs, id) else {
 				continue;
@@ -488,17 +488,16 @@ impl Unit {
 			if i32::from(cx.gs.cities[city].owner) == cx.gs.units[u].owner {
 				continue;
 			}
-			let value = Unit::ai_nuke_value(cx.gs, u, city, 1);
+			let value = Unit::ai_nuke_value(cx.gs, u, city, true);
 			if value > best {
 				best = value;
-				(x, y) = city_place(cx.gs, city);
+				target = Some(city_place(cx.gs, city));
 			}
 		}
 		Unit::set_escortee(cx, u, -1);
-		if cx.gs.scenario.map.in_bounds(x, y) {
-			Unit::bombard(cx, u, x, y);
-		} else {
-			Unit::set_state(cx, u, 1);
+		match target {
+			Some((x, y)) if cx.gs.scenario.map.in_bounds(x, y) => Unit::bombard(cx, u, x, y),
+			_ => Unit::set_state(cx, u, 1),
 		}
 	}
 
@@ -512,8 +511,8 @@ impl Unit {
 	pub fn ai_airdrop_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
 		let u = unit;
 		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_landmass());
-		let aircraft = u32::from(scenario::unit_type(gs, gs.units[u].r#type).unit_class == 2);
-		if !Unit::ai_can_drop_at(gs, u, x, y, aircraft != 0) {
+		let aircraft = scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::AIR;
+		if !Unit::ai_can_drop_at(gs, u, x, y, aircraft) {
 			return 0;
 		}
 		let owner = gs.units[u].owner;
@@ -522,7 +521,7 @@ impl Unit {
 			return 0;
 		}
 		let mut value = 0;
-		let home = landmass_entry(&player(gs, owner as u32).unknown_1608, land, -1);
+		let home = landmass_entry(player(gs, owner as u32).unknown_1608.as_deref(), land, -1);
 		if let Some(home) = gs.city_list.object(home) {
 			let (hx, hy) = city_place(gs, home);
 			let distance = gs.scenario.map.distance(x, y, hx, hy);
@@ -587,9 +586,7 @@ impl Unit {
 		let flags = gs.game.flags;
 		if (flags & 0x1800 != 0 && count_units_at(gs, x, y, 0x12, owner, -1, -1) > 0)
 			|| (flags & 0x2000 != 0
-				&& u32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_victory_location())
-					& 0xFF
-					!= 0)
+				&& gs.tiles[gs.scenario.map.tile_at(gs, x, y)].has_victory_location() != 0)
 			|| (flags & 0x24000 != 0 && count_units_at(gs, x, y, 0x13, owner, -1, -1) > 0)
 		{
 			value += 0x100;
@@ -622,7 +619,7 @@ impl Unit {
 		}
 		if Unit::can_airdrop(cx.gs, u) {
 			let (ux, uy) = place(cx.gs, u);
-			let (x, y) = best_in_range(
+			let target = best_in_range(
 				cx,
 				ux,
 				uy,
@@ -634,7 +631,7 @@ impl Unit {
 					Unit::ai_airdrop_value(cx.gs, u, tx, ty)
 				},
 			);
-			if x != -1 {
+			if let Some((x, y)) = target {
 				Unit::set_escortee(cx, u, -1);
 				Unit::airdrop(cx, u, x, y);
 				return;
@@ -642,9 +639,10 @@ impl Unit {
 		}
 		let owner = cx.gs.units[u].owner;
 		let here = |gs: &GameState, x: i32, y: i32| place(gs, u) == (x, y);
-		let (mut best, mut tx, mut ty) = (0, -1, -1);
+		let mut best = 0;
+		let mut base = None;
 		let gs = &mut *cx.gs;
-		for id in 0..=gs.city_list.last {
+		'cities: for id in 0..=gs.city_list.last {
 			let Some(city) = find_city(gs, id) else {
 				continue;
 			};
@@ -656,7 +654,7 @@ impl Unit {
 				continue;
 			}
 			for k in 0..landmasses(gs) {
-				let home = landmass_entry(&player(gs, owner as u32).unknown_1608, k, -1);
+				let home = landmass_entry(player(gs, owner as u32).unknown_1608.as_deref(), k, -1);
 				let Some(home) = gs.city_list.object(home) else {
 					continue;
 				};
@@ -668,9 +666,8 @@ impl Unit {
 					continue;
 				}
 				if here(gs, kx, ky) {
-					tx = kx;
-					ty = ky;
-					break;
+					base = Some((kx, ky));
+					break 'cities;
 				}
 				let mut value = count_units_at(gs, kx, ky, 2, 0, -1, -1) + 1;
 				value += count_units_at(gs, kx, ky, 2, 1, -1, -1);
@@ -683,14 +680,13 @@ impl Unit {
 				}
 				if value > best {
 					best = value;
-					tx = kx;
-					ty = ky;
+					base = Some((kx, ky));
 				}
 			}
-			if here(gs, tx, ty) {
-				break;
-			}
 		}
+		let Some((tx, ty)) = base else {
+			return stay(cx);
+		};
 		if !cx.gs.scenario.map.in_bounds(tx, ty) || here(cx.gs, tx, ty) {
 			return stay(cx);
 		}
@@ -736,11 +732,8 @@ impl Unit {
 		let mut nearest = 9999;
 		let mut searched = false;
 		let mut found: Option<MapBuildingRef> = None;
-		let mut id = 0;
-		while id <= cx.gs.victory_location_list.last {
-			let at = id;
-			id += 1;
-			let Some(b) = cx.gs.victory_location_list.object(at) else {
+		for id in 0..=cx.gs.victory_location_list.last {
+			let Some(b) = cx.gs.victory_location_list.object(id) else {
 				continue;
 			};
 			let (bx, by) = building_place(cx.gs, b);
@@ -764,20 +757,20 @@ impl Unit {
 		if found.is_some() || !searched {
 			return found;
 		}
-		let last = length;
+		// Every place weighs the same length, so the first it may enter wins
+		// where that length is below the bound.
+		if length >= nearest {
+			return None;
+		}
 		for id in 0..=cx.gs.victory_location_list.last {
 			let Some(b) = cx.gs.victory_location_list.object(id) else {
 				continue;
 			};
-			if !may_enter(cx.gs, b) || place(cx.gs, u) == building_place(cx.gs, b) {
-				continue;
-			}
-			if last < nearest {
-				nearest = last;
-				found = Some(b);
+			if may_enter(cx.gs, b) && place(cx.gs, u) != building_place(cx.gs, b) {
+				return Some(b);
 			}
 		}
-		found
+		None
 	}
 
 	/// The air defenders' move function. It guards (state 0xf) a city that
@@ -802,30 +795,22 @@ impl Unit {
 		if let Some(city) = city_at(cx.gs, ux, uy)
 			&& City::enough_defenders(cx.gs, city) != 0
 		{
-			let mut need = City::is_city_or_larger(cx.gs, city) as i32;
-			need = if need < 1 {
-				1
-			} else {
-				City::is_city_or_larger(cx.gs, city) as i32
-			};
-			if guarding(cx.gs, ux, uy) < need {
+			// The guards it needs are the larger of 1 and whether it is a city
+			// or larger (0 or 1): always one.
+			if guarding(cx.gs, ux, uy) < 1 {
 				return air_guard(cx, u);
 			}
 		}
-		let (mut best, mut tx, mut ty) = (0, -1, -1);
+		let mut best = 0;
+		let mut base = None;
 		let mut weigh = |gs: &mut GameState, x: i32, y: i32| {
 			let danger = threat(gs, x, y) + 1;
 			let here = place(gs, u) == (x, y);
 			let guards = count_units_at(gs, x, y, 2, 7, -1, -1);
-			let value = checked_div(
-				danger,
-				guards + if here { 0 } else { 1 },
-				"Unit::ai_air_defence",
-			);
+			let value = checked_div(danger, guards + i32::from(!here), "Unit::ai_air_defence");
 			if value > best {
 				best = value;
-				tx = x;
-				ty = y;
+				base = Some((x, y));
 			}
 		};
 		let gs = &mut *cx.gs;
@@ -867,7 +852,10 @@ impl Unit {
 			}
 		}
 		let (ux, uy) = place(cx.gs, u);
-		if cx.gs.scenario.map.in_bounds(tx, ty) && (ux != tx || uy != ty) {
+		if let Some((tx, ty)) = base
+			&& cx.gs.scenario.map.in_bounds(tx, ty)
+			&& (ux != tx || uy != ty)
+		{
 			Unit::set_escortee(cx, u, -1);
 			Unit::rebase(cx, u, tx, ty);
 			return;
@@ -884,7 +872,7 @@ impl Unit {
 		if threat(cx.gs, ux, uy) > guards {
 			return air_guard(cx, u);
 		}
-		let (x, y) = best_in_range(
+		let target = best_in_range(
 			cx,
 			ux,
 			uy,
@@ -895,9 +883,9 @@ impl Unit {
 				checked_div(value, danger + 1, "Unit::ai_air_defence")
 			},
 		);
-		if x == -1 {
+		let Some((x, y)) = target else {
 			return air_guard(cx, u);
-		}
+		};
 		strike(cx, u, x, y);
 	}
 
@@ -920,7 +908,7 @@ impl Unit {
 		if cx.gs.units[u].damage > 0 {
 			return fortify(cx);
 		}
-		let (mut bx, mut by) = (-1, -1);
+		let mut target = None;
 		if cx.gs.units[u].status & 4 == 0 || Unit::has_ability(cx.gs, u, 2) {
 			let (mut dy, mut dx) = (0, 0);
 			let tiles = |gs: &GameState| {
@@ -944,13 +932,12 @@ impl Unit {
 				let v = checked_div(value, danger + 1, "Unit::ai_air_bombard");
 				if v > best {
 					best = v;
-					bx = x;
-					by = y;
+					target = Some((x, y));
 				}
 			}
 		}
 		let attack = |cx: &mut Cx<'_>| {
-			if cx.gs.scenario.map.in_bounds(bx, by) {
+			if let Some((bx, by)) = target {
 				return strike(cx, u, bx, by);
 			}
 			fortify(cx);
@@ -966,20 +953,21 @@ impl Unit {
 		// The fronts' rating of a base at (x, y), `near` its test of a city:
 		// the best rating so far and its base.
 		let rate = |gs: &mut GameState,
-		            found: &mut (i32, i32, i32),
+		            found: &mut (i32, Option<(i32, i32)>),
 		            x: i32,
 		            y: i32,
 		            near: &dyn Fn(&GameState, CityRef) -> bool| {
 			for k in 0..landmasses(gs) {
-				let home = landmass_entry(&player(gs, owner as u32).unknown_1608, k, -1);
+				let home = landmass_entry(player(gs, owner as u32).unknown_1608.as_deref(), k, -1);
 				let Some(home) = gs.city_list.object(home) else {
 					continue;
 				};
 				if !Unit::ai_holds_near_city(gs, u, home) || !near(gs, home) {
 					continue;
 				}
-				let count = landmass_entry(&player(gs, owner as u32).cities_on_landmass, k, 0);
-				let flags = landmass_entry(&player(gs, owner as u32).unknown_1600, k, 0) as u32;
+				let p = player(gs, owner as u32);
+				let count = landmass_entry(p.cities_on_landmass.as_deref(), k, 0);
+				let flags = landmass_entry(p.unknown_1600.as_deref(), k, 0) as u32;
 				let mut v = if flags & 2 != 0 { count + 2 } else { count + 1 };
 				if flags & 1 != 0 {
 					v *= 2;
@@ -988,10 +976,10 @@ impl Unit {
 				if there + v - bombers(gs, x, y) < 1 {
 					v = 1;
 				} else {
-					v = v + there - bombers(gs, x, y);
+					v += there - bombers(gs, x, y);
 				}
 				if v > found.0 {
-					*found = (v, x, y);
+					*found = (v, Some((x, y)));
 				}
 			}
 		};
@@ -1006,15 +994,22 @@ impl Unit {
 		};
 		// The end of a search that found a base, which bombards its target
 		// without a precision strike.
-		let settle = |cx: &mut Cx<'_>, tx: i32, ty: i32| {
+		let settle = |cx: &mut Cx<'_>, found: (i32, Option<(i32, i32)>)| {
+			let (_, Some((tx, ty))) = found else {
+				return false;
+			};
+			if !cx.gs.scenario.map.in_bounds(tx, ty) {
+				return false;
+			}
 			if !here(cx.gs, tx, ty) {
-				return rebase_to(cx, tx, ty);
+				rebase_to(cx, tx, ty);
+			} else if let Some((bx, by)) = target {
+				Unit::set_escortee(cx, u, -1);
+				Unit::bombard(cx, u, bx, by);
+			} else {
+				fortify(cx);
 			}
-			if !cx.gs.scenario.map.in_bounds(bx, by) {
-				return fortify(cx);
-			}
-			Unit::set_escortee(cx, u, -1);
-			Unit::bombard(cx, u, bx, by);
+			true
 		};
 		let carrier_takes = |gs: &mut GameState, carrier: Option<UnitRef>| {
 			let Some(carrier) = carrier else {
@@ -1026,70 +1021,61 @@ impl Unit {
 				&& Unit::escorter_here(gs, carrier) != 0
 				&& Unit::in_rebase_range(gs, u, kx, ky)
 		};
-		let mut found = (0, -1, -1);
-		if cx.gs.city_list.last >= 0 {
-			let gs = &mut *cx.gs;
-			for id in 0..=gs.city_list.last {
-				let Some(city) = find_city(gs, id) else {
-					continue;
-				};
-				let (kx, ky) = city_place(gs, city);
-				if i32::from(gs.cities[city].owner) != owner
-					|| City::enough_defenders(gs, city) == 0
-					|| !Unit::in_rebase_range(gs, u, kx, ky)
-				{
-					continue;
-				}
-				rate(gs, &mut found, kx, ky, &|gs: &GameState, home: CityRef| {
-					let (hx, hy) = city_place(gs, home);
-					gs.scenario.map.distance_sum(kx, ky, hx, hy) <= range(gs)
-				});
+		let mut found = (0, None);
+		let gs = &mut *cx.gs;
+		for id in 0..=gs.city_list.last {
+			let Some(city) = find_city(gs, id) else {
+				continue;
+			};
+			let (kx, ky) = city_place(gs, city);
+			if i32::from(gs.cities[city].owner) != owner
+				|| City::enough_defenders(gs, city) == 0
+				|| !Unit::in_rebase_range(gs, u, kx, ky)
+			{
+				continue;
 			}
-			let (_, tx, ty) = found;
-			if cx.gs.scenario.map.in_bounds(tx, ty) {
-				return settle(cx, tx, ty);
-			}
+			rate(gs, &mut found, kx, ky, &|gs: &GameState, home: CityRef| {
+				let (hx, hy) = city_place(gs, home);
+				gs.scenario.map.distance_sum(kx, ky, hx, hy) <= range(gs)
+			});
 		}
-		found = (0, -1, -1);
-		if cx.gs.unit_list.last >= 0 {
-			let gs = &mut *cx.gs;
-			for id in 0..=gs.unit_list.last {
-				let carrier = find_unit(gs, id);
-				if carrier_takes(gs, carrier)
-					&& let Some(carrier) = carrier
-				{
-					let (kx, ky) = place(gs, carrier);
-					rate(gs, &mut found, kx, ky, &within(kx, ky));
-				}
-			}
-			let (_, tx, ty) = found;
-			if cx.gs.scenario.map.in_bounds(tx, ty) {
-				return settle(cx, tx, ty);
-			}
+		if settle(cx, found) {
+			return;
 		}
-		found = (0, -1, -1);
-		if cx.gs.airbase_list.last >= 0 {
-			let gs = &mut *cx.gs;
-			for id in 0..=gs.airbase_list.last {
-				let Some(b) = gs.airbase_list.object(id) else {
-					continue;
-				};
-				let (kx, ky) = building_place(gs, b);
-				if i32::from(gs.map_buildings[b].owner()) != owner
-					|| count_units_at(gs, kx, ky, 3, 1, -1, -1) <= 1
-					|| !Unit::in_rebase_range(gs, u, kx, ky)
-				{
-					continue;
-				}
+		found = (0, None);
+		let gs = &mut *cx.gs;
+		for id in 0..=gs.unit_list.last {
+			let carrier = find_unit(gs, id);
+			if carrier_takes(gs, carrier)
+				&& let Some(carrier) = carrier
+			{
+				let (kx, ky) = place(gs, carrier);
 				rate(gs, &mut found, kx, ky, &within(kx, ky));
 			}
-			let (_, tx, ty) = found;
-			if cx.gs.scenario.map.in_bounds(tx, ty) {
-				return settle(cx, tx, ty);
+		}
+		if settle(cx, found) {
+			return;
+		}
+		found = (0, None);
+		let gs = &mut *cx.gs;
+		for id in 0..=gs.airbase_list.last {
+			let Some(b) = gs.airbase_list.object(id) else {
+				continue;
+			};
+			let (kx, ky) = building_place(gs, b);
+			if i32::from(gs.map_buildings[b].owner()) != owner
+				|| count_units_at(gs, kx, ky, 3, 1, -1, -1) <= 1
+				|| !Unit::in_rebase_range(gs, u, kx, ky)
+			{
+				continue;
 			}
+			rate(gs, &mut found, kx, ky, &within(kx, ky));
+		}
+		if settle(cx, found) {
+			return;
 		}
 		let exposed = |gs: &mut GameState| {
-			if !gs.scenario.map.in_bounds(bx, by) {
+			if target.is_none() {
 				return true;
 			}
 			let (ux, uy) = place(gs, u);
@@ -1115,7 +1101,7 @@ impl Unit {
 		};
 		if exposed(cx.gs) {
 			let mut nearest = 9999;
-			let (mut tx, mut ty) = (-1, -1);
+			let mut base = None;
 			let mut toward_enemies = |gs: &mut GameState, x: i32, y: i32| {
 				for p in 1..32 {
 					if gs.game.player_bits & bit(player(gs, p as u32).id) == 0
@@ -1127,8 +1113,7 @@ impl Unit {
 						&& gs.nearest_city_steps < nearest
 					{
 						nearest = gs.nearest_city_steps;
-						tx = x;
-						ty = y;
+						base = Some((x, y));
 					}
 				}
 			};
@@ -1176,7 +1161,10 @@ impl Unit {
 				}
 				toward_enemies(gs, kx, ky);
 			}
-			if cx.gs.scenario.map.in_bounds(tx, ty) && !here(cx.gs, tx, ty) {
+			if let Some((tx, ty)) = base
+				&& cx.gs.scenario.map.in_bounds(tx, ty)
+				&& !here(cx.gs, tx, ty)
+			{
 				return rebase_to(cx, tx, ty);
 			}
 		}

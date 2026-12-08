@@ -39,13 +39,12 @@ fn seek_pictures(nodes: &PictureNodes, list: &mut PictureList, at: i32) -> bool 
 	}
 	list.cursor = list.first;
 	if at < 0 {
-		let mut steps = wrapping_abs(at);
+		let steps = wrapping_abs(at);
 		if steps > count {
 			return false;
 		}
-		while steps > 0 {
+		for _ in 0..steps {
 			list.cursor = nodes[list.cursor.expect("a circle")].prev;
-			steps -= 1;
 		}
 		list.index = count + at;
 	} else {
@@ -248,7 +247,7 @@ impl ChoiceGridState {
 	/// 7 without pictures.
 	pub fn layout(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		const FUNCTION: &str = "ChoiceGrid::layout";
-		if ChoiceGridState::of(&cx.ui.windows, id).pictures.list.count as u32 == 0 {
+		if ChoiceGridState::of(&cx.ui.windows, id).pictures.list.count == 0 {
 			return 7;
 		}
 		styles_from_part(cx, id);
@@ -256,8 +255,7 @@ impl ChoiceGridState {
 		state.caption_width = 0;
 		state.cell_width = 0;
 		state.cell_height = 0;
-		let mut left = state.pictures.list.count;
-		while left > 0 {
+		for _ in 0..state.pictures.list.count {
 			let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
 			state.pictures.list.advance(&cx.es.picture_nodes);
 			let sprite = if state.pictures.list.cursor.is_some() {
@@ -281,31 +279,20 @@ impl ChoiceGridState {
 			let sprite = sprite.expect("a grid's picture");
 			let (w, h) = scaled(cx, id, sprite, FUNCTION);
 			let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
-			if state.cell_width <= w {
-				state.cell_width = w;
-			}
-			if state.cell_height <= h {
-				state.cell_height = h;
-			}
+			state.cell_width = state.cell_width.max(w);
+			state.cell_height = state.cell_height.max(h);
 			let tw = <Surface as SurfaceTextMarkup>::text_width(
 				cx,
 				SurfaceAt::Form(id),
 				caption.as_deref(),
 			) as i32;
 			let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
-			if state.caption_width <= tw {
-				state.caption_width = tw;
-			}
-			left -= 1;
+			state.caption_width = state.caption_width.max(tw);
 		}
 		let lh = <Surface as SurfaceTextAlignment>::line_height(cx, SurfaceAt::Form(id)) as i32;
 		let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
 		state.line_height = lh;
-		let tall = if lh > state.cell_height {
-			lh
-		} else {
-			state.cell_height
-		};
+		let tall = lh.max(state.cell_height);
 		let (cell_width, caption_width, n) = (
 			state.cell_width,
 			state.caption_width,
@@ -314,11 +301,7 @@ impl ChoiceGridState {
 		let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 		part.row_height = part.gap + tall;
 		part.column_width = cell_width + 2 * part.margin + caption_width;
-		part.column_rows = if n < part.most_column_rows {
-			n
-		} else {
-			part.most_column_rows
-		};
+		part.column_rows = n.min(part.most_column_rows);
 		if part.flags & 1 != 0 && part.height != 0 {
 			part.column_rows = checked_div(part.height, part.row_height, FUNCTION);
 			part.window_height = part.height;
@@ -333,14 +316,14 @@ impl ChoiceGridState {
 		let per = part.column_rows;
 		part.columns = checked_div(per + n - 1, per, FUNCTION);
 		let wide = (part.column_width + part.gap) * part.columns - part.gap;
-		part.window_width = if part.width > wide { part.width } else { wide };
+		part.window_width = part.width.max(wide);
 		0
 	}
 
 	/// The picture at `at` drawn: its cell's background copied from the
-	/// parent, the picture centred in its cell at the grid's scale (or by
-	/// its drawing hook), the selected one framed where the grid frames it,
-	/// and its caption beside it.
+	/// parent, the picture centred in its cell at the grid's scale, the
+	/// selected one framed where the grid frames it, and its caption beside
+	/// it.
 	pub fn draw_item(cx: &mut UiCx<'_>, id: WindowId, at: i32) {
 		const FUNCTION: &str = "ChoiceGrid::draw_item";
 		let Some(parent) = cx.ui.windows.window(id).parent else {
@@ -390,31 +373,21 @@ impl ChoiceGridState {
 			},
 		);
 		let sprite = sprite_of(cx, id).expect("a grid's picture");
-		let (_, h) = scaled(cx, id, sprite, FUNCTION);
+		let (w, h) = scaled(cx, id, sprite, FUNCTION);
 		y += (row_height - h) / 2;
-		let sprite = sprite_of(cx, id).expect("a grid's picture");
-		let (w, _) = scaled(cx, id, sprite, FUNCTION);
 		x += (cell_width - w) / 2;
-		match ChoiceGridState::of(&cx.ui.windows, id).draw_picture {
-			Some(hook) => match hook {},
-			None => {
-				let picture = sprite_of(cx, id).expect("a grid's picture");
-				draw_sprite(cx, picture, SurfaceAt::Form(id), x, y);
-			}
-		}
+		draw_sprite(cx, sprite, SurfaceAt::Form(id), x, y);
 		let selected = cx.ui.windows.part::<ListBoxBase>(id).selected;
 		let state = ChoiceGridState::of(&cx.ui.windows, id);
 		if selected == at && state.selected_frame != 0 {
 			let color = state.frame_color;
-			let picture = sprite_of(cx, id).expect("a grid's picture");
-			let (fw, _) = scaled(cx, id, picture, FUNCTION);
 			let row_height = cx.ui.windows.part::<ListBoxBase>(id).row_height;
 			let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
 			surface.draw_frame_at(
 				cx.es,
 				x as u32,
 				(y + 1) as u32,
-				(fw + x - 1) as u32,
+				(w + x - 1) as u32,
 				(row_height + y + 1 - 3) as u32,
 				color,
 				color,
@@ -424,18 +397,18 @@ impl ChoiceGridState {
 		if rows.list.first.is_none() {
 			return;
 		}
-		let Some(text) = rows
+		let Some(name) = rows
 			.list
 			.current(&cx.es.name_nodes)
 			.and_then(|item| cx.es.name_items[item].name.clone())
 		else {
 			return;
 		};
-		let text = civ3_base::text::cstr::view(&text).to_vec();
+		let text = civ3_base::text::cstr::view(&name);
 		<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(
 			cx,
 			SurfaceAt::Form(id),
-			&text,
+			text,
 			&mut rect,
 			text.len() as i32,
 		);
@@ -534,10 +507,11 @@ pub fn choice_grid_attach(
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	part.x = x;
 	part.y = y;
-	let mut style = style;
-	if cx.ui.windows.window(parent_id).flags & 0x1000 == 0 {
-		style |= 0x100000;
-	}
+	let style = if cx.ui.windows.window(parent_id).flags & 0x1000 == 0 {
+		style | 0x100000
+	} else {
+		style
+	};
 	let part = cx.ui.windows.part::<ListBoxBase>(id);
 	let (width, height) = (part.window_width, part.window_height);
 	let error = Form::create(cx, id, x, y, width, height, None, style, parent, None, None);
@@ -568,16 +542,17 @@ pub fn choice_grid_attach(
 		let list = &ChoiceGridState::of(&cx.ui.windows, id).pictures.list;
 		list.index == list.count - 1
 	};
-	for _ in 0..columns {
+	'columns: for _ in 0..columns {
 		for _ in 0..column_rows {
-			let mut picture_id = 0;
 			let list = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id)
 				.pictures
 				.list;
-			if list.first.is_some() {
+			let picture_id = if list.first.is_some() {
 				list.advance(&cx.es.picture_nodes);
-				picture_id = cx.es.picture_nodes[list.cursor.expect("a circle")].id;
-			}
+				cx.es.picture_nodes[list.cursor.expect("a circle")].id
+			} else {
+				0
+			};
 			let regions = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id).regions;
 			region_map_add(
 				cx.es,
@@ -593,11 +568,8 @@ pub fn choice_grid_attach(
 			top += row_height;
 			bottom += row_height;
 			if at_end(cx) {
-				break;
+				break 'columns;
 			}
-		}
-		if at_end(cx) {
-			break;
 		}
 		// The original resets the bottom to the cell's height, not the
 		// top's and a row's.
@@ -609,19 +581,6 @@ pub fn choice_grid_attach(
 	}
 	styles_from_part(cx, id);
 	0
-}
-
-/// The list part's slot 4, which the original's thunk reaches from the
-/// part's entry.
-pub fn choice_grid_attach_thunk(
-	cx: &mut UiCx<'_>,
-	entry: WindowId,
-	parent: Option<WindowId>,
-	x: i32,
-	y: i32,
-	style: u32,
-) -> u32 {
-	choice_grid_attach(cx, entry, parent, x, y, style)
 }
 
 impl ChoiceGrid {

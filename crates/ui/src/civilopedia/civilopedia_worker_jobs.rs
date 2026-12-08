@@ -12,15 +12,15 @@ use civ3_game::state::scenario;
 use crate::art_loader::draw_held;
 use crate::civilopedia::{CivilopediaEntry, CivilopediaMadeEntry, Entry, RecordAt};
 use crate::civilopedia_page::{
-	self as page, Page, allow, allow_by, cut_whole, entry, form_surface, free_allowed, free_texts,
-	label, resource, resource_kind, temp, the_civilopedia, the_civilopedia_mut, window_surface,
+	self as page, Page, allow, allow_by, cut_whole, entry, form_surface, label, resource,
+	resource_kind, temp, the_civilopedia, the_civilopedia_mut, window_surface,
 };
 use crate::engine::form::Form;
 use crate::source_literals::{STR_CONCEPTS_LARGE, STR_CONCEPTS_SMALL};
 use crate::state::UiCx;
 
-/// The place of a resource's entry, or -1.
-fn resource_place(cx: &UiCx<'_>, r: i32) -> i32 {
+/// The place of a resource's entry.
+fn resource_place(cx: &UiCx<'_>, r: i32) -> Option<i32> {
 	the_civilopedia(cx).link(resource_kind(resource(cx, r)), r)
 }
 
@@ -37,52 +37,38 @@ impl CivilopediaMadeEntry {
 	/// Of the TFRM record's index; or, where `made`, the index past the
 	/// scenario's, for a record of its own as constructed: "Build Colony",
 	/// under TFRM_Build_Colony.
-	pub fn worker_job(cx: &mut UiCx<'_>, index: i32, made: u8) -> Entry {
-		let mut m = CivilopediaMadeEntry {
-			entry: CivilopediaEntry {
-				vtable: civ3_base::vtable!(CIVILOPEDIA_WORKER_JOB_VTABLE),
-				..CivilopediaEntry::default()
-			},
-			..CivilopediaMadeEntry::default()
+	pub fn worker_job(cx: &mut UiCx<'_>, index: i32, made: bool) -> Entry {
+		let mut entry = CivilopediaEntry {
+			vtable: civ3_base::vtable!(CIVILOPEDIA_WORKER_JOB_VTABLE),
+			kind: CivilopediaEntry::WORKER_JOB,
+			record: index,
+			more_count: -1,
+			line_count: -1,
+			..CivilopediaEntry::default()
 		};
-		m.entry.allowed = None;
-		m.entry.allowed_count = 0;
-		m.made = made;
-		m.entry.kind = CivilopediaEntry::WORKER_JOB;
-		if made == 0 {
+		let (name, key, record_at) = if made {
+			let name = label(cx, labels::BUILD_COLONY).unwrap_or_default();
+			let own = RecordAt::WorkerJob(Box::new(WorkerJob::new()));
+			(name, b"TFRM_Build_Colony".to_vec(), own)
+		} else {
 			let job = scenario::record(&cx.gs.scenario.worker_jobs, index);
 			let (name, key) = (
 				job.name.view().to_vec(),
 				job.civilopedia_entry.view().to_vec(),
 			);
-			m.record_at = RecordAt::Scenario(index);
-			m.entry.name.assign(&name);
-			m.entry.name.chars[0x3f] = 0;
-			m.entry.key.assign(&key);
-		} else {
-			m.record_at = RecordAt::WorkerJob(Box::new(WorkerJob::new()));
-			let name = label(cx, labels::BUILD_COLONY).unwrap_or_default();
-			m.entry.name.assign(&name);
-			m.entry.name.chars[0x3f] = 0;
-			m.entry.key.assign(b"TFRM_Build_Colony");
-		}
-		m.entry.record = index;
-		m.entry.more_count = -1;
-		m.entry.line_count = -1;
-		m.entry.key.chars[0x3f] = 0;
-		m.entry.lines = None;
-		m.entry.more_lines = None;
-		Entry::CivilopediaWorkerJob(m)
-	}
-
-	/// Its destructor: its texts and links freed, then its own record (and
-	/// then once more, by when it is none).
-	pub fn worker_job_destruct(m: &mut CivilopediaMadeEntry) {
-		free_texts(&mut m.entry);
-		free_allowed(&mut m.entry);
-		if m.made != 0 {
-			m.record_at = RecordAt::None;
-		}
+			(name, key, RecordAt::Scenario(index))
+		};
+		// Its name and key copied, each cut to its field.
+		entry.name.assign(&name);
+		entry.name.chars[0x3f] = 0;
+		entry.key.assign(&key);
+		entry.key.chars[0x3f] = 0;
+		Entry::CivilopediaWorkerJob(CivilopediaMadeEntry {
+			entry,
+			made: u8::from(made),
+			record_at,
+			..CivilopediaMadeEntry::default()
+		})
 	}
 }
 
@@ -107,7 +93,6 @@ impl Entry {
 			return;
 		}
 		let job = job_of(cx, place);
-		let mut requires_nothing = true;
 
 		// The tech it requires.
 		let heading = page.font(cx, page::HEADING_FONT);
@@ -116,30 +101,26 @@ impl Entry {
 		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x1df;
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x33, y);
-		if job.required_tech != -1 {
-			let at = the_civilopedia(cx).link(CivilopediaEntry::TECH, job.required_tech);
-			if at != -1 {
-				requires_nothing = false;
-				page.link_at(cx, at, 0xf2, y, 0);
-			}
+		let tech = the_civilopedia(cx).link(CivilopediaEntry::TECH, job.required_tech);
+		if let Some(at) = tech {
+			page.link_at(cx, at, 0xf2, y, 0);
 		}
+		let mut requires_nothing = tech.is_none();
 
 		// The resources, up to its first of none.
 		y += 0x5c;
 		page.plain_blue_links(cx);
 		let resources = label(cx, labels::RESOURCES);
 		page.text(cx, resources.as_deref(), 0x33, y);
-		for k in 0..2 {
-			let r = job.required_resources[k];
+		for (k, &r) in job.required_resources.iter().enumerate() {
 			if r == -1 {
 				break;
 			}
-			if resource_place(cx, r) == -1 {
+			let Some(at) = resource_place(cx, r) else {
 				continue;
-			}
+			};
 			requires_nothing = false;
-			let at = resource_place(cx, r);
-			page.link_at(cx, at, if k != 0 { 0x136 } else { 0xae }, y, 0);
+			page.link_at(cx, at, if k == 0 { 0xae } else { 0x136 }, y, 0);
 		}
 
 		page.plain_blue_links(cx);
@@ -159,11 +140,9 @@ impl Entry {
 			if r == -1 {
 				return;
 			}
-			if resource_place(cx, r) == -1 {
-				continue;
+			if let Some(at) = resource_place(cx, r) {
+				allow(cx, place, at);
 			}
-			let at = resource_place(cx, r);
-			allow(cx, place, at);
 		}
 	}
 

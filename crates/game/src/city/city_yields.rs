@@ -3,13 +3,11 @@
 //! corruption itself, the number of cities a player's corruption rules
 //! allow for, and its citizens' moods.
 //!
-//! Where the original passes the address of a local (neighbor_offset's
-//! offsets, the happiness's two counts), it stays a local here. Its
-//! arithmetic wraps, and its divisions by the rules' values trap on a zero
-//! divisor as `idiv` does.
+//! Its arithmetic wraps, and its divisions by the rules' values trap on a
+//! zero divisor as `idiv` does.
 
 use civ3_base::literals::source::{FLOAT_100, MARKETPLACE_LUXURY_FACES};
-use civ3_base::x86::{checked_div, ftol};
+use civ3_base::x86::{bit, checked_div, ftol, wrapping_abs};
 
 use crate::biq::building::Building;
 use crate::city::{Citizen, City, CityRef, citizen_kind};
@@ -47,9 +45,8 @@ const BASE_FACTOR: i32 = 2;
 // The most luxury resources that count for the happiness.
 const MAX_LUXURIES: i32 = 11;
 // count_units_at's filter of the units that keep order in a city [guess:
-// military police], and its other arguments, none.
+// military police].
 const POLICE_FILTER: u32 = 4;
-const ANY: u32 = 0xFFFF_FFFF;
 // The flags of the wonders that double science (count_wonders_with_flag's).
 const DOUBLES_RESEARCH: u32 = 0x10;
 // The small wonders' flag that reduces corruption (the Forbidden Palace's).
@@ -88,13 +85,9 @@ fn nearer_capital(
 ) -> bool {
 	let m = &gs.scenario.map;
 	let (o, c, k) = (&gs.cities[other], &gs.cities[city], &gs.cities[capital]);
-	let dx = m.distance_x(i32::from(k.x), i32::from(o.x));
-	let ax = if dx < 0 { -dx } else { dx };
-	let dy = m.distance_y(i32::from(k.y), i32::from(o.y));
-	let ay = if dy < 0 { -dy } else { dy };
-	let larger = if ax > ay { ax } else { ay };
-	let smaller = if ax < ay { ax } else { ay };
-	let d = larger - ((ay + ax) / 2 - smaller + 1) / 2;
+	let ax = wrapping_abs(m.distance_x(i32::from(k.x), i32::from(o.x)));
+	let ay = wrapping_abs(m.distance_y(i32::from(k.y), i32::from(o.y)));
+	let d = ax.max(ay) - ((ay + ax) / 2 - ax.min(ay) + 1) / 2;
 	if d < distance {
 		return true;
 	}
@@ -119,8 +112,6 @@ fn add_tile_yields(gs: &mut GameState, city: CityRef, x: i32, y: i32) {
 impl City {
 	/// A tile's food, shields or commerce (kinds 0 to 2, else 0) for the
 	/// city's owner, as the map's yields give them for the tile's terrain.
-	/// The kind's slot holds the owner's byte meanwhile, which nothing
-	/// reads.
 	pub fn tile_yield_at(gs: &mut GameState, city: CityRef, kind: i32, x: i32, y: i32) -> i32 {
 		if !(FOOD..=COMMERCE).contains(&kind) {
 			return 0;
@@ -136,57 +127,28 @@ impl City {
 
 	/// The yields of its tiles (its own and those of its area it works), the
 	/// food its citizens eat, then its production, commerce and happiness.
-	/// neighbor_offset's offsets are locals of the frame.
 	pub fn recompute_yields_and_happiness(gs: &mut GameState, city: CityRef) {
-		let (mut dx, mut dy) = (0, 0);
 		gs.cities[city].tile_yields = [0; 3];
-		let place = |gs: &GameState, n: i32, dx: &mut i32, dy: &mut i32| {
-			neighbor_offset(n, dx, dy);
+		let place = |gs: &GameState, n: i32| {
+			let (mut dx, mut dy) = (0, 0);
+			neighbor_offset(n, &mut dx, &mut dy);
 			let m = &gs.scenario.map;
 			let c = &gs.cities[city];
-			let x = m.wrap_x(i32::from(c.x) + *dx);
-			let y = m.wrap_y(i32::from(c.y) + *dy);
-			(x, y, m.in_bounds(x, y))
+			let x = m.wrap_x(i32::from(c.x) + dx);
+			let y = m.wrap_y(i32::from(c.y) + dy);
+			m.in_bounds(x, y).then_some((x, y))
 		};
-		let (x, y, on) = place(gs, 0, &mut dx, &mut dy);
-		if on {
+		if let Some((x, y)) = place(gs, 0) {
 			add_tile_yields(gs, city, x, y);
 		}
 		for n in 1..CITY_TILES {
-			let (x, y, on) = place(gs, n, &mut dx, &mut dy);
-			if !on || i32::from(gs.tiles[map::tile_at(gs, x, y)].city_area) != gs.cities[city].id {
-				continue;
-			}
-			let (x, y, on) = place(gs, n, &mut dx, &mut dy);
-			if on {
+			if let Some((x, y)) = place(gs, n)
+				&& i32::from(gs.tiles[map::tile_at(gs, x, y)].city_area) == gs.cities[city].id
+			{
 				add_tile_yields(gs, city, x, y);
 			}
 		}
-
-		let per = gs.scenario.rules.food_per_citizen;
-		let c = &gs.cities[city];
-		let eaten = if c.status & City::CIVIL_DISORDER == City::CIVIL_DISORDER {
-			c.tile_yields[FOOD as usize]
-		} else {
-			let size = c.population.size;
-			let mut resisting = 0;
-			let mut i = 0;
-			while i <= c.citizens.last {
-				if let Some(z) = crate::id_list::object(&c.citizens, i)
-					&& gs.citizens[z].status != 0
-				{
-					resisting += 1;
-				}
-				i += 1;
-			}
-			(size - resisting) * per
-		};
-		let c = &mut gs.cities[city];
-		c.yields[City::FOOD_EATEN as usize] = eaten;
-		c.yields[City::FOOD_SURPLUS as usize] = c.tile_yields[FOOD as usize] - eaten;
-		City::recompute_production(gs, city);
-		City::recompute_commerce(gs, city);
-		City::recompute_happiness(gs, city);
+		City::recompute_food_and_yields(gs, city);
 	}
 
 	/// The shields its tiles yield less waste, with its buildings' bonuses.
@@ -201,22 +163,15 @@ impl City {
 		c.yields[City::SHIELDS_NET as usize] = c.tile_yields[SHIELDS as usize] - waste;
 		let mut quarters = 4;
 		let mut replacing = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
 				let bldg = scenario::building(gs, b);
-				if bldg.flags & Building::REPLACES_OTHER_BUILDINGS != 0 {
-					if City::has_improvement(gs, city, bldg.required_building, true) {
-						let production = scenario::building(gs, b).production;
-						if replacing <= production {
-							replacing = production;
-						}
-					}
-				} else {
+				if bldg.flags & Building::REPLACES_OTHER_BUILDINGS == 0 {
 					quarters += bldg.production;
+				} else if City::has_improvement(gs, city, bldg.required_building, true) {
+					replacing = replacing.max(bldg.production);
 				}
 			}
-			b += 1;
 		}
 		let c = &mut gs.cities[city];
 		c.yields[City::SHIELDS_NET as usize] =
@@ -232,12 +187,10 @@ impl City {
 	pub fn recompute_commerce(gs: &mut GameState, city: CityRef) {
 		let mut tourism = 0;
 		let tiles = gs.cities[city].tile_yields[COMMERCE as usize];
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) {
 				tourism += City::tourism(gs, city, b);
 			}
-			b += 1;
 		}
 		let total = tourism + tiles;
 		let corruption = City::corrupted_yield(gs, city, total, false);
@@ -259,8 +212,7 @@ impl City {
 
 		let (mut luxury_factor, mut science_factor, mut tax_factor) =
 			(BASE_FACTOR, BASE_FACTOR, BASE_FACTOR);
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
 				let flags = scenario::building(gs, b).flags;
 				if flags & Building::LUXURY_50 != 0 {
@@ -273,7 +225,6 @@ impl City {
 					tax_factor += 1;
 				}
 			}
-			b += 1;
 		}
 		let c = &mut gs.cities[city];
 		c.yields[City::TAX as usize] = c.yields[City::COMMERCE_NET as usize]
@@ -288,20 +239,15 @@ impl City {
 		let wealth = City::wealth_income(gs, city);
 		let c = &mut gs.cities[city];
 		c.yields[City::TAX as usize] += wealth;
-		for k in City::LUXURY..=City::TAX {
-			if c.yields[k as usize] < 0 {
-				c.yields[k as usize] = 0;
-			}
+		for v in &mut c.yields[City::LUXURY as usize..=City::TAX as usize] {
+			*v = (*v).max(0);
 		}
 		c.yields[City::COMMERCE_NET as usize] = c.yields[City::TAX as usize]
 			+ c.yields[City::SCIENCE as usize]
 			+ c.yields[City::LUXURY as usize];
 
-		for k in City::SPECIALIST_LUXURY..=City::SPECIALIST_TAX {
-			c.yields[k as usize] = 0;
-		}
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last {
+		c.yields[City::SPECIALIST_LUXURY as usize..=City::SPECIALIST_TAX as usize].fill(0);
+		for i in 0..=gs.cities[city].citizens.last {
 			if let Some(z) = gs.cities[city].citizens.object(i)
 				&& gs.citizens[z].status == 0
 			{
@@ -312,21 +258,18 @@ impl City {
 				c.yields[City::SPECIALIST_SCIENCE as usize] += research;
 				c.yields[City::SPECIALIST_TAX as usize] += tax;
 			}
-			i += 1;
 		}
 	}
 
 	/// Its citizens' moods, from its buildings, luxuries, police, the draft
-	/// and war, and the causes of their unhappiness. The two counts are
-	/// locals whose addresses the callees that add to them get: `happy` is
-	/// the faces that make citizens happy (content ones, then unhappy ones)
-	/// or, below 0, unhappy, `content` those that make unhappy citizens
+	/// and war, and the causes of their unhappiness, by two counts: `happy`
+	/// is the faces that make citizens happy (content ones, then unhappy
+	/// ones) or, below 0, unhappy, `content` those that make unhappy citizens
 	/// content or, below 0, happy ones content.
 	pub fn recompute_happiness(gs: &mut GameState, city: CityRef) {
-		let mut content = 0;
 		let mut happy = 0;
 		City::set_base_moods(gs, city);
-		City::add_happiness_from_buildings(gs, city, &mut content, &mut happy);
+		let mut content = City::add_happiness_from_buildings(gs, city);
 		let draft_turns = gs.cities[city].draft_unhappy_turns;
 		if draft_turns > 0 {
 			let faces = checked_div(
@@ -339,20 +282,16 @@ impl City {
 			causes[City::UNHAPPY_DRAFT as usize] =
 				causes[City::UNHAPPY_DRAFT as usize].wrapping_add(faces as u8);
 		}
-		if City::resisting_citizens(gs, city, ANY as i32) <= 0 {
+		if City::resisting_citizens(gs, city, -1) <= 0 {
 			let c = &gs.cities[city];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
-			let police = count_units_at(gs, x, y, POLICE_FILTER, ANY as i32, 0, ANY as i32);
+			let police = count_units_at(gs, x, y, POLICE_FILTER, -1, 0, -1);
 			let owner = u32::from(gs.cities[city].owner);
 			let limit =
 				scenario::government(gs, player(gs, owner).government).military_police_limit;
-			content += if limit < 0 || police < 0 {
-				0
-			} else if police > limit {
-				limit
-			} else {
-				police
-			};
+			if limit >= 0 && police >= 0 {
+				content += police.min(limit);
+			}
 		}
 		let specialists = City::specialist_commerce(gs, city, 0, false);
 		let luxury = specialists + City::rate_commerce(gs, city, 0, false);
@@ -362,20 +301,18 @@ impl City {
 			"City::recompute_happiness",
 		);
 		let mut luxuries = 0;
-		let mut g = 0;
-		while g < gs.scenario.resource_count {
-			if City::has_resource(gs, city, g) {
-				let good = scenario::resource(gs, g);
-				if good.is_luxury() && luxuries < MAX_LUXURIES {
-					luxuries += 1;
-				}
+		for g in 0..gs.scenario.resource_count {
+			if City::has_resource(gs, city, g) && scenario::resource(gs, g).is_luxury() {
+				luxuries += 1;
 			}
-			g += 1;
 		}
-		let mut faces = luxuries;
-		if City::count_improvements_with_flag(gs, city, Building::INCREASES_LUXURY_TRADE) > 0 {
-			faces = MARKETPLACE_LUXURY_FACES[luxuries as usize];
-		}
+		let luxuries = luxuries.min(MAX_LUXURIES);
+		let faces =
+			if City::count_improvements_with_flag(gs, city, Building::INCREASES_LUXURY_TRADE) > 0 {
+				MARKETPLACE_LUXURY_FACES[luxuries as usize]
+			} else {
+				luxuries
+			};
 		let c = &mut gs.cities[city];
 		let propaganda = c.propaganda_unhappy;
 		let cause = &mut c.unhappiness[City::UNHAPPY_PROPAGANDA as usize];
@@ -392,9 +329,9 @@ impl City {
 			let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_OPPRESSION as usize];
 			*cause = cause.wrapping_add(rushed as u8);
 		}
-		City::add_war_happiness(gs, city, &mut content, &mut happy);
-		City::add_war_weariness(gs, city, &mut content, &mut happy);
-		City::add_nationality_unhappiness(gs, city, &mut content, &mut happy);
+		happy += City::war_happiness(gs, city);
+		happy -= City::add_war_weariness(gs, city);
+		happy -= City::add_nationality_unhappiness(gs, city);
 
 		let moods = |gs: &mut GameState, n: i32, from: i32, to: i32| {
 			City::change_moods(gs, city, n, from, to)
@@ -448,10 +385,7 @@ impl City {
 			*causes = [0; City::UNHAPPY_CAUSES as usize];
 			return;
 		}
-		let mut sum = 0i32;
-		for k in 0..City::UNHAPPY_CAUSES as usize {
-			sum += i32::from(causes[k]);
-		}
+		let sum: i32 = causes.iter().map(|&cause| i32::from(cause)).sum();
 		if sum == 0 {
 			return;
 		}
@@ -493,17 +427,13 @@ impl City {
 			return r#yield;
 		}
 
-		let mut reducers = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true)
-				&& !City::improvement_obsolete(gs, city, b)
-				&& scenario::building(gs, b).flags & Building::REDUCES_CITY_CORRUPTION != 0
-			{
-				reducers += 1;
-			}
-			b += 1;
-		}
+		let mut reducers = (0..gs.scenario.building_count)
+			.filter(|&b| {
+				City::has_improvement(gs, city, b, true)
+					&& !City::improvement_obsolete(gs, city, b)
+					&& scenario::building(gs, b).flags & Building::REDUCES_CITY_CORRUPTION != 0
+			})
+			.count() as i32;
 		if gs.cities[city].id == player(gs, owner as u32).capital {
 			reducers += CAPITAL_REDUCERS;
 		}
@@ -519,46 +449,41 @@ impl City {
 		let (cx, cy) = (i32::from(c.x), i32::from(c.y));
 		let capital_distance = m.distance(i32::from(k.x), i32::from(k.y), cx, cy);
 		let mut distance = capital_distance;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			let bldg = scenario::building(gs, b);
 			let required = bldg.required_government;
 			let kinds = bldg.characteristics;
-			if !((required != gov && required != -1)
-				|| bldg.small_wonder_flags & REDUCES_CORRUPTION == 0)
+			if (required != gov && required != -1)
+				|| bldg.small_wonder_flags & REDUCES_CORRUPTION == 0
 			{
-				let mut wonder = None;
-				if kinds & Building::SMALL_WONDER != 0 {
-					// A player without the array has the wonder in no city.
-					let at = player(gs, owner as u32)
-						.small_wonder_cities
-						.as_deref()
-						.and_then(|cities| cities.get(b as usize))
-						.map_or(-1, |&at| at);
-					wonder = find_city(gs, at);
-				} else if kinds & Building::WONDER != 0 {
-					wonder = find_city(gs, gs.game.wonder_city(b));
-					if let Some(w) = wonder
-						&& i32::from(gs.cities[w].owner) != owner
-					{
-						wonder = None;
-					}
-				}
-				if let Some(w) = wonder {
-					if w == city {
-						reducers += WONDER_REDUCERS;
-					}
-					let wc = &gs.cities[w];
-					let d = gs
-						.scenario
-						.map
-						.distance(i32::from(wc.x), i32::from(wc.y), cx, cy);
-					if d < distance {
-						distance = d;
-					}
-				}
+				continue;
 			}
-			b += 1;
+			let wonder = if kinds & Building::SMALL_WONDER != 0 {
+				// A player without the array has the wonder in no city.
+				let at = player(gs, owner as u32)
+					.small_wonder_cities
+					.as_deref()
+					.and_then(|cities| cities.get(b as usize))
+					.copied()
+					.unwrap_or(-1);
+				find_city(gs, at)
+			} else if kinds & Building::WONDER != 0 {
+				find_city(gs, gs.game.wonder_city(b))
+					.filter(|&w| i32::from(gs.cities[w].owner) == owner)
+			} else {
+				None
+			};
+			if let Some(w) = wonder {
+				if w == city {
+					reducers += WONDER_REDUCERS;
+				}
+				let wc = &gs.cities[w];
+				let d = gs
+					.scenario
+					.map
+					.distance(i32::from(wc.x), i32::from(wc.y), cx, cy);
+				distance = distance.min(d);
+			}
 		}
 
 		let m = &gs.scenario.map;
@@ -589,29 +514,23 @@ impl City {
 		if reduced && status & City::CELEBRATING != 0 {
 			share = (share + 1) / 2;
 		}
-		let mut r = reducers;
-		while r > 0 {
+		for _ in 0..reducers {
 			share = (share + 1) / 2;
-			r -= 1;
 		}
 		let scaled = share * r#yield;
 
-		let mut nearer = 0;
-		if kind == COMMUNAL {
-			nearer = player(gs, owner as u32).city_count / 2;
+		let mut nearer = if kind == COMMUNAL {
+			player(gs, owner as u32).city_count / 2
 		} else {
-			let mut id = 0;
-			while id <= gs.city_list.last {
-				if let Some(other) = find_city(gs, id)
-					&& i32::from(gs.cities[other].owner) == owner
-					&& other != city
-					&& nearer_capital(gs, other, city, capital, capital_distance)
-				{
-					nearer += 1;
-				}
-				id += 1;
-			}
-		}
+			(0..=gs.city_list.last)
+				.filter_map(|id| find_city(gs, id))
+				.filter(|&other| {
+					i32::from(gs.cities[other].owner) == owner
+						&& other != city
+						&& nearer_capital(gs, other, city, capital, capital_distance)
+				})
+				.count() as i32
+		};
 		if nearer >= optimal {
 			nearer = nearer * 2 - optimal;
 		}
@@ -620,14 +539,12 @@ impl City {
 		let mut corruption = checked_div(numerator, divisor, function);
 
 		let mut specialists = 0;
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last {
+		for i in 0..=gs.cities[city].citizens.last {
 			if let Some(z) = gs.cities[city].citizens.object(i)
 				&& gs.citizens[z].status == 0
 			{
 				specialists += citizen_kind(gs, z).map_or(0, |kind| kind.corruption);
 			}
-			i += 1;
 		}
 		corruption = if specialists < corruption {
 			corruption - specialists
@@ -636,31 +553,23 @@ impl City {
 		};
 		let level = player(gs, owner as u32).difficulty;
 		corruption = (scenario::difficulty(gs, level).corruption_percent * corruption) / 100;
-		let left = CAP_TENTHS - reducers;
-		let left = if left < 0 { 0 } else { left };
-		let cap = (left * r#yield) / 10;
+		let cap = ((CAP_TENTHS - reducers).max(0) * r#yield) / 10;
 		if cap < 0 || corruption < 0 {
 			return 0;
 		}
-		if corruption > cap { cap } else { corruption }
+		corruption.min(cap)
 	}
 
-	/// Adds the contentment of its buildings and of those of its owner's
-	/// other cities to `content`; the second count is passed and not read. A
-	/// wonder counts where its government allows it and it is not obsolete
-	/// for the owner, and a building that its owner's other cities have adds
-	/// the effect it has on all cities, once per other city (or per city of
-	/// the continent, for a building of continental effects). A wonder that
-	/// doubles a building's happiness doubles each.
-	pub fn add_happiness_from_buildings(
-		gs: &mut GameState,
-		city: CityRef,
-		content: &mut i32,
-		unused: &mut i32,
-	) {
+	/// The contentment of its buildings and of those of its owner's other
+	/// cities. A wonder counts where its government allows it and it is not
+	/// obsolete for the owner, and a building that its owner's other cities
+	/// have adds the effect it has on all cities, once per other city (or
+	/// per city of the continent, for a building of continental effects). A
+	/// wonder that doubles a building's happiness doubles each.
+	pub fn add_happiness_from_buildings(gs: &mut GameState, city: CityRef) -> i32 {
 		let owner = owner_of(gs, city);
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		let mut content = 0;
+		for b in 0..gs.scenario.building_count {
 			let doubled = |gs: &GameState, v: i32| {
 				if Player::has_wonder_doubling_happiness_of(gs, owner, b) {
 					v * 2
@@ -673,12 +582,10 @@ impl City {
 			if bldg.characteristics & Building::WONDER != 0 {
 				let required = bldg.required_government;
 				if required != -1 && required != p.government {
-					b += 1;
 					continue;
 				}
 				let tech = bldg.obsolete_by;
 				if tech != -1 && Player::has_tech(gs, owner, tech) {
-					b += 1;
 					continue;
 				}
 			}
@@ -694,12 +601,12 @@ impl City {
 				others -= 1;
 				let h = scenario::building(gs, b).happy;
 				if h > 0 {
-					*content += doubled(gs, h);
+					content += doubled(gs, h);
 				}
 				let u = scenario::building(gs, b).unhappy;
 				if u > 0 {
 					let v = doubled(gs, u);
-					*content -= v;
+					content -= v;
 					let cause = &mut gs.cities[city].unhappiness
 						[City::UNHAPPY_THIS_CITY_IMPROVEMENTS as usize];
 					*cause = cause.wrapping_add(v as u8);
@@ -713,19 +620,19 @@ impl City {
 				}
 				let h = scenario::building(gs, b).happy_all_cities * others;
 				if h > 0 {
-					*content += doubled(gs, h);
+					content += doubled(gs, h);
 				}
 				let u = scenario::building(gs, b).unhappy_all_cities * others;
 				if u > 0 {
 					let v = doubled(gs, u);
-					*content -= v;
+					content -= v;
 					let cause = &mut gs.cities[city].unhappiness
 						[City::UNHAPPY_OTHER_CITY_IMPROVEMENTS as usize];
 					*cause = cause.wrapping_add(v as u8);
 				}
 			}
-			b += 1;
 		}
+		content
 	}
 }
 
@@ -744,7 +651,7 @@ impl Player {
 		let wonders = Player::count_wonders_with_small_flag(gs, player, REDUCES_CORRUPTION, None);
 		let mut n = world + (wonders * world * 3) / if kind != COMMUNAL { 8 } else { 1 };
 		let p = crate::state::player(gs, player as u32);
-		if scenario::civilization(gs, p.race).has_trait(OPTIMAL_CITIES_TRAIT) as u8 != 0 {
+		if scenario::civilization(gs, p.race).has_trait(OPTIMAL_CITIES_TRAIT) != 0 {
 			n += world / 4;
 		}
 		match scenario::government(gs, p.government).corruption {
@@ -754,7 +661,7 @@ impl Player {
 			_ => {}
 		}
 		let game = &gs.game;
-		if game.human_players & (1u32 << (p.id as u32 & 31)) == 0 {
+		if game.human_players & bit(p.id) == 0 {
 			let level = game.difficulty;
 			if level > 4 {
 				n += world / 2;
@@ -765,6 +672,6 @@ impl Player {
 			}
 		}
 		n = (scenario::difficulty(gs, p.difficulty).optimal_cities_percent * n) / 100;
-		if n < 1 { 1 } else { n }
+		n.max(1)
 	}
 }

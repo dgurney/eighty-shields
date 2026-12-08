@@ -68,20 +68,19 @@ impl Art {
 	}
 
 	pub fn width(&self, cx: &UiCx<'_>) -> i32 {
-		match self.surface.jgl_surface {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_width() as i32,
-			None => 0,
-		}
+		self.surface
+			.jgl_surface
+			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_width() as i32)
 	}
 
 	pub fn height(&self, cx: &UiCx<'_>) -> i32 {
-		match self.surface.jgl_surface {
-			Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height() as i32,
-			None => 0,
-		}
+		self.surface
+			.jgl_surface
+			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_height() as i32)
 	}
 
-	/// `sprite` cut from the rectangle at (x, y), `w` by `h`, trimmed.
+	/// `sprite` cut from the rectangle at (x, y), `w` by `h`, trimmed where
+	/// `trim` is set.
 	#[allow(clippy::too_many_arguments)]
 	pub fn cut(
 		&mut self,
@@ -91,9 +90,9 @@ impl Art {
 		y: i32,
 		w: i32,
 		h: i32,
-		flag: u32,
+		trim: u32,
 	) {
-		cut_from(cx, sprite, &self.surface, x, y, w, h, 1, flag);
+		cut_from(cx, sprite, &self.surface, x, y, w, h, 1, trim);
 	}
 
 	/// Its jgl surface released.

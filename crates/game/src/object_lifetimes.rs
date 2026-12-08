@@ -26,14 +26,14 @@ use crate::engine::dataio::{BlockBound, BlockOwner, DataIO, DataIOBase};
 use crate::engine::saved_fields::write_saved_record;
 use crate::game::{Date, Game};
 use crate::id_list::{
-	AirbaseIdList, CitizensList, CityIdList, ColonyIdList, IdItem, OutpostIdList, RadarTowerIdList,
+	AirbaseIdList, CitizensList, CityIdList, ColonyIdList, OutpostIdList, RadarTowerIdList,
 	UnitList, VictoryLocationIdList,
 };
 use crate::list_classes::{
 	LIST_ITEM_VTABLE, NodeStore, PLAYER_HASH_BASE_VTABLE, TILE_UNITS_VTABLE,
 };
 use crate::player::{
-	Culture, ESPIONAGE_BLOCK, Espionage, Player, PlayerHash, TripleList, TripleNode, TripleNodeRef,
+	Culture, ESPIONAGE_BLOCK, Espionage, Player, PlayerHash, TripleNode, TripleNodeRef,
 };
 use crate::state::{Cx, GameState};
 use crate::unit::{TileUnits, Unit, UnitRef};
@@ -181,13 +181,6 @@ pub fn heap_array<T: Default + Clone>(count: u32, size: u32) -> Option<Vec<T>> {
 
 // --------------------------------------------------------------- the items
 
-impl IdItem {
-	/// Slot 0, the scalar deleting destructor of the list item base, whose
-	/// destructor does nothing else. An item is the base of the object its
-	/// list holds, which that object's own slot frees.
-	pub fn delete_with(&mut self, flags: u32) {}
-}
-
 impl Date {
 	/// A date of a turn: the date at the time scale's start, then at `turn`.
 	pub fn new_at_turn(gs: &GameState, place: BlockBound, turn: i32) -> Self {
@@ -205,11 +198,6 @@ impl CitizensList {
 		for citizen in citizens {
 			Citizen::delete_with(cx.gs, citizen, 1);
 		}
-	}
-
-	/// The list ended, and with bit 0 freed with the city that holds it.
-	pub fn delete_with(cx: &mut Cx<'_>, city: CityRef, flags: u32) {
-		CitizensList::destruct(cx, city);
 	}
 }
 
@@ -234,7 +222,7 @@ impl Citizen {
 
 impl CityBuildings {
 	/// Slot 0: the destructor; a city's buildings are freed with the city.
-	pub fn delete_this(&mut self, flags: u32) {
+	pub fn delete_this(&mut self, _flags: u32) {
 		self.destruct();
 	}
 
@@ -255,7 +243,7 @@ fn population_place(city: CityRef) -> BlockBound {
 
 impl CityPopulation {
 	/// Slot 0: the DataIO's destructor; it is freed with its city.
-	pub fn delete_this(&mut self, flags: u32) {
+	pub fn delete_this(&mut self, _flags: u32) {
 		destruct_dataio(&mut self.io);
 	}
 
@@ -295,11 +283,6 @@ macro_rules! owning_list_ends {
 					$delete(cx, item);
 				}
 			}
-
-			/// The destructor; the list is a global, freed with the game.
-			pub fn delete_with(cx: &mut Cx<'_>, flags: u32) {
-				$list::destruct(cx);
-			}
 		}
 	)*};
 }
@@ -332,11 +315,6 @@ impl TileUnits {
 	/// Its slots freed.
 	pub fn destruct(&mut self) {
 		self.slots = None;
-	}
-
-	/// The destructor; the list is a global, freed with the game.
-	pub fn delete_with(&mut self, flags: u32) {
-		self.destruct();
 	}
 }
 
@@ -377,8 +355,8 @@ pub fn tile_units_destroy(gs: &mut GameState) {
 
 /// The players' array, each element's destructor from the last.
 pub fn players_destroy(gs: &mut GameState) {
-	for k in (0..Player::COUNT as usize).rev() {
-		gs.players[k].destruct_base();
+	for player in gs.players.iter_mut().rev() {
+		player.destruct_base();
 	}
 }
 
@@ -389,7 +367,7 @@ pub fn game_destroy(gs: &mut GameState) {
 
 /// The line renderer's destructor on its global: its class's own, which
 /// writes nothing.
-pub fn opengl_renderer_destroy(cx: &mut Cx<'_>) {}
+pub fn opengl_renderer_destroy(_cx: &mut Cx<'_>) {}
 
 // ----------------------------------------------------------------- the game
 
@@ -399,29 +377,27 @@ impl Game {
 	/// and the plague's dates', its date's) and its records'. The game's own
 	/// destructor (0x00539860) is the same code.
 	pub fn destruct_base(&mut self) {
-		let g = self;
-		if g.per_continent.is_some() {
-			g.per_continent = None;
-			g.continent_count = 0;
+		if self.per_continent.take().is_some() {
+			self.continent_count = 0;
 		}
-		g.per_tech_1 = None;
-		g.wonder_cities = None;
-		g.wonders_built = None;
-		g.free_kind_arrays();
-		destruct_dataio(&mut g.plague.checked.io);
-		destruct_dataio(&mut g.plague.start.io);
-		destruct_dataio(&mut g.plague.io);
-		destruct_dataio(&mut g.date.io);
-		destruct_dataio(&mut g.io);
+		self.per_tech_1 = None;
+		self.wonder_cities = None;
+		self.wonders_built = None;
+		self.free_kind_arrays();
+		destruct_dataio(&mut self.plague.checked.io);
+		destruct_dataio(&mut self.plague.start.io);
+		destruct_dataio(&mut self.plague.io);
+		destruct_dataio(&mut self.date.io);
+		destruct_dataio(&mut self.io);
 	}
 
 	/// The base's slot 0: the destructor; the game is a global, freed with
 	/// the process.
-	pub fn delete_this_base(&mut self, flags: u32) {
+	pub fn delete_this_base(&mut self, _flags: u32) {
 		self.destruct_base();
 	}
 
-	pub fn delete_this(&mut self, flags: u32) {
+	pub fn delete_this(&mut self, _flags: u32) {
 		self.destruct_base();
 	}
 }
@@ -449,28 +425,18 @@ impl PlayerHash {
 	}
 
 	/// A key's bucket, by the mask of the buckets' count less one.
-	pub fn bucket_for(&mut self, key: i32) -> u32 {
+	pub fn bucket_for(&self, key: i32) -> u32 {
 		self.mask & key as u32
 	}
 
-	/// Its deleting destructor; the table is freed with its player.
-	pub fn delete_with(&mut self, flags: u32) {
-		self.destruct_base();
-	}
-
 	/// Too sparse past 64 buckets for fewer than a sixteenth of them.
-	pub fn too_sparse(&mut self) -> u32 {
-		let buckets = self.bucket_count;
-		if buckets <= 64 {
-			return 0;
-		}
-		let scaled = (self.count as u32) << 4;
-		u32::from((scaled as i32) < buckets)
+	pub fn too_sparse(&self) -> bool {
+		self.bucket_count > 64 && (self.count << 4) < self.bucket_count
 	}
 
 	/// Too full for more than half its buckets' count of keys; the dword's
 	/// upper bits are the doubled count's.
-	pub fn too_full(&mut self) -> u32 {
+	pub fn too_full(&self) -> u32 {
 		let twice = 2u32.wrapping_mul(self.count as u32);
 		let full = (twice as i32) > self.bucket_count;
 		(twice & !0xff) | u32::from(full)
@@ -487,18 +453,9 @@ impl TripleNode {
 	}
 }
 
-impl TripleList {
-	/// Its destructor; a list is freed with its player or the network
-	/// object.
-	pub fn delete_with(&mut self, flags: u32) -> &mut TripleList {
-		self.destruct();
-		self
-	}
-}
-
 impl Culture {
 	/// Slot 0: the DataIO's destructor; it is freed with its player.
-	pub fn delete_this(&mut self, flags: u32) {
+	pub fn delete_this(&mut self, _flags: u32) {
 		destruct_dataio(&mut self.io);
 	}
 }
@@ -522,7 +479,7 @@ impl Espionage {
 
 	/// Slot 0, which its two kinds' vtables share: the DataIO's destructor;
 	/// it is freed with its player.
-	pub fn delete_this(&mut self, flags: u32) {
+	pub fn delete_this(&mut self, _flags: u32) {
 		destruct_dataio(&mut self.io);
 	}
 
@@ -565,39 +522,37 @@ impl Player {
 
 	/// Its arrays by record freed, and none allocated.
 	pub fn free_arrays(&mut self) {
-		let p = self;
-		p.building_counts = None;
-		p.improvements_ordered = None;
-		p.improvement_weights = None;
-		p.small_wonder_cities = None;
-		p.small_wonders_announced = None;
-		p.unit_type_counts = None;
-		p.units_ordered = None;
-		p.unit_weights = None;
-		p.spaceship_parts = None;
-		p.unknown_1614 = None;
-		p.spare_resources = None;
-		p.arrays_allocated = 0;
+		self.building_counts = None;
+		self.improvements_ordered = None;
+		self.improvement_weights = None;
+		self.small_wonder_cities = None;
+		self.small_wonders_announced = None;
+		self.unit_type_counts = None;
+		self.units_ordered = None;
+		self.unit_weights = None;
+		self.spaceship_parts = None;
+		self.unknown_1614 = None;
+		self.spare_resources = None;
+		self.arrays_allocated = 0;
 	}
 
 	/// Its five arrays by landmass freed, and its count of landmasses none.
 	pub fn free_landmass_arrays(&mut self) {
-		let p = self;
-		p.unknown_1600 = None;
-		p.unknown_1604 = None;
-		p.unknown_1608 = None;
-		p.unknown_160c = None;
-		p.cities_on_landmass = None;
-		p.landmass_count = 0;
+		self.unknown_1600 = None;
+		self.unknown_1604 = None;
+		self.unknown_1608 = None;
+		self.unknown_160c = None;
+		self.cities_on_landmass = None;
+		self.landmass_count = 0;
 	}
 
 	/// The base's slot 0: the destructor; a player is freed with the
 	/// players' array.
-	pub fn delete_this_base(&mut self, flags: u32) {
+	pub fn delete_this_base(&mut self, _flags: u32) {
 		self.destruct_base();
 	}
 
-	pub fn delete_this(&mut self, flags: u32) {
+	pub fn delete_this(&mut self, _flags: u32) {
 		self.destruct_base();
 	}
 
@@ -635,18 +590,9 @@ impl Player {
 		if goods != 0 {
 			let entries = u64::from(goods as u32) * u64::from(Player::COUNT);
 			let bytes = entries * 3;
-			let mut trades: Option<Vec<u8>> =
-				(bytes <= HEAP_LIMIT).then(|| vec![0; bytes as usize]);
-			if let Some(trade) = trades.as_mut()
-				&& ((entries as u32).wrapping_sub(1) as i32) >= 0
-			{
-				for i in 0..entries as usize {
-					trade[3 * i] = 0;
-					trade[3 * i + 1] = 0;
-					trade[3 * i + 2] = 1;
-				}
-			}
-			p.unknown_1614 = trades;
+			// A block within the heap's limit holds from 32 to fewer than
+			// 2^31 entries, so the original's signed loop fills them all.
+			p.unknown_1614 = (bytes <= HEAP_LIMIT).then(|| [0, 0, 1].repeat(entries as usize));
 			p.spare_resources = heap_array(goods as u32, 1);
 		}
 		p.arrays_allocated = 1;
@@ -667,9 +613,8 @@ impl Player {
 		let p = &mut gs.players[player as usize];
 		fn fill<T: Copy>(array: &mut Option<Vec<T>>, count: u64, value: T) {
 			if let Some(items) = array {
-				for item in items.iter_mut().take(count.min(usize::MAX as u64) as usize) {
-					*item = value;
-				}
+				let n = usize::try_from(count).map_or(items.len(), |n| n.min(items.len()));
+				items[..n].fill(value);
 			}
 		}
 		// The counts as the original's loops run them: none for a count below 1.
@@ -695,17 +640,16 @@ impl Player {
 	/// Its five arrays by landmass, of `count` dwords each, unfilled; none
 	/// for none.
 	pub fn allocate_landmass_arrays(&mut self, count: i32) {
-		let p = self;
-		p.landmass_count = count;
+		self.landmass_count = count;
 		if count == 0 {
 			return;
 		}
 		let count = count as u32;
-		p.unknown_1600 = heap_array(count, 4);
-		p.unknown_1604 = heap_array(count, 4);
-		p.unknown_1608 = heap_array(count, 4);
-		p.unknown_160c = heap_array(count, 4);
-		p.cities_on_landmass = heap_array(count, 4);
+		self.unknown_1600 = heap_array(count, 4);
+		self.unknown_1604 = heap_array(count, 4);
+		self.unknown_1608 = heap_array(count, 4);
+		self.unknown_160c = heap_array(count, 4);
+		self.cities_on_landmass = heap_array(count, 4);
 	}
 }
 

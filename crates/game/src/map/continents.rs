@@ -12,7 +12,7 @@ use civ3_base::{record_code, vtable};
 use crate::engine::dataio::BlockBound;
 use crate::game::Game;
 use crate::id_list::{DeferredDeletions, IdList, IdSlot, LandmassList, ListItem, deferred_delete};
-use crate::list_classes::{CONTINENT_ITEM_VTABLE, LIST_ITEM_VTABLE};
+use crate::list_classes::CONTINENT_ITEM_VTABLE;
 use crate::map::{CONTINENT_BLOCK, Continent, ContinentRef, Map};
 use crate::object_lifetimes::{construct_dataio, frame_place, place_of, set_block_at};
 use crate::state::GameState;
@@ -21,16 +21,6 @@ const STR_CONT: &[u8] = b"CONT";
 
 const FIRST_CAPACITY: i32 = 100;
 const DELETE_ARRAY: u32 = 3;
-
-fn clear_slots(list: &mut IdList<ContinentRef>) {
-	let capacity = list.capacity.max(0) as usize;
-	if let Some(slots) = list.slots.as_mut() {
-		for slot in slots.iter_mut().take(capacity) {
-			slot.next_free = -1;
-			slot.item = None;
-		}
-	}
-}
 
 fn release_slots(deferred: &mut DeferredDeletions, list: &mut IdList<ContinentRef>) {
 	let capacity = list.capacity.max(0) as usize;
@@ -65,72 +55,51 @@ fn new_continents(continents: &mut Arena<Continent>, count: u32) -> Vec<Continen
 
 fn copy_landmass(to: &mut Continent, from: &Continent) {
 	to.tile_count = from.tile_count;
-	to.is_land = if from.is_land != 0 { 1 } else { 0 };
+	to.is_land = i32::from(from.is_land != 0);
 }
 
 impl LandmassList {
 	/// A landmass made in a free slot, or after the last, the list's slots
-	/// made at its first use and doubled where it is full; its id to `id_out`.
-	/// The landmass is constructed in `continents`, the game's arena of them.
-	pub fn add(
-		&mut self,
-		continents: &mut Arena<Continent>,
-		id_out: Option<&mut i32>,
-	) -> Option<ContinentRef> {
+	/// made at its first use and doubled where it is full. The landmass is
+	/// constructed in `continents`, the game's arena of them.
+	pub fn add(&mut self, continents: &mut Arena<Continent>) -> ContinentRef {
 		let list: &mut IdList<ContinentRef> = self;
 		if list.slots.is_none() {
 			list.capacity = FIRST_CAPACITY;
 			list.slots = Some(vec![IdSlot::EMPTY; FIRST_CAPACITY as usize]);
 			reset_counts(list);
-			clear_slots(list);
 		}
-		let capacity = list.capacity;
-		if list.last == capacity - 1 && list.free_count == 0 {
-			let old = list.slots.take().unwrap_or_default();
-			list.capacity = capacity * 2;
-			let slots = (0..list.capacity.max(0) as usize)
-				.map(|i| {
-					if (i as i32) < capacity {
-						old[i]
-					} else {
-						IdSlot::EMPTY
-					}
-				})
-				.collect();
+		if list.last == list.capacity - 1 && list.free_count == 0 {
+			list.capacity *= 2;
+			let mut slots = list.slots.take().unwrap_or_default();
+			slots.resize(list.capacity.max(0) as usize, IdSlot::EMPTY);
 			list.slots = Some(slots);
 		}
-		let id;
 		let slots = list.slots.as_mut().expect("the landmasses' slots");
-		if list.free_count > 0 {
-			id = list.free_head;
+		let id = if list.free_count > 0 {
+			let id = list.free_head;
 			list.free_count -= 1;
 			list.free_head = slots[id as usize].next_free;
+			id
 		} else {
 			list.last += 1;
-			id = list.last;
-		}
+			list.last
+		};
 		let item = new_continent(continents);
-		slots[id as usize].item = Some(item);
-		slots[id as usize].next_free = -1;
-		if let Some(id_out) = id_out {
-			*id_out = id;
-		}
-		slots[id as usize].item
+		slots[id as usize] = IdSlot {
+			next_free: -1,
+			item: Some(item),
+		};
+		item
 	}
 }
 
 impl Game {
 	pub fn resize_continents(&mut self, count: i32) {
-		if self.per_continent.is_some() {
-			self.per_continent = None;
-			self.continent_count = 0;
-		}
 		self.continent_count = count;
 		// operator new's block of a negative count's bytes fails, which
 		// leaves none.
-		if count > 0 {
-			self.per_continent = Some(vec![0; count as usize]);
-		}
+		self.per_continent = (count > 0).then(|| vec![0; count as usize]);
 	}
 }
 
@@ -138,20 +107,20 @@ impl Continent {
 	/// A continent at `place`: its DataIO and list-item bases, land, no
 	/// tiles, "CONT" and its block.
 	pub fn new(place: BlockBound) -> Self {
-		let mut continent = Continent::default();
+		let mut continent = Continent {
+			item_vtable: CONTINENT_ITEM_VTABLE,
+			is_land: 1,
+			..Continent::default()
+		};
 		construct_dataio(&mut continent.io);
-		continent.item_vtable = LIST_ITEM_VTABLE;
 		continent.io.vtable = vtable!(CONTINENT_VTABLE);
-		continent.item_vtable = CONTINENT_ITEM_VTABLE;
-		continent.is_land = 1;
-		continent.tile_count = 0;
 		continent.io.fourcc = record_code(STR_CONT, true);
 		set_block_at(&mut continent.io, place, &CONTINENT_BLOCK);
 		continent
 	}
 
 	pub fn reset(&mut self, water: i32) {
-		self.is_land = if water == 0 { 1 } else { 0 };
+		self.is_land = i32::from(water == 0);
 		self.tile_count = 0;
 	}
 
@@ -200,24 +169,14 @@ impl Continent {
 
 impl Map {
 	pub fn add_continent(gs: &mut GameState, from: &Continent) -> ContinentRef {
-		if gs.scenario.map.continent_count() as u32 == 0 {
+		if gs.scenario.map.continent_count() == 0 {
 			let list: &mut IdList<ContinentRef> = &mut gs.scenario.map.landmasses;
-			if list.slots.is_some() {
-				reset_counts(list);
-				release_slots(&mut gs.deferred_deletions, list);
-				list.slots = None;
-			}
+			release_slots(&mut gs.deferred_deletions, list);
 			list.capacity = 1;
 			list.slots = Some(vec![IdSlot::EMPTY; 1]);
 			reset_counts(list);
-			clear_slots(list);
 		}
-		let made = gs
-			.scenario
-			.map
-			.landmasses
-			.add(&mut gs.continents, None)
-			.expect("a landmass made");
+		let made = gs.scenario.map.landmasses.add(&mut gs.continents);
 		copy_landmass(&mut gs.continents[made], from);
 		made
 	}
@@ -225,20 +184,14 @@ impl Map {
 	/// The base map's: the landmasses' numbers sorted (compare_continents'
 	/// order) and the tiles renumbered.
 	pub fn base_finish_sorted_continents(gs: &mut GameState) {
-		let count = |gs: &GameState| gs.scenario.map.continent_count();
-		let mut order: Vec<i32> = (0..count(gs).max(0)).collect();
+		let mut order: Vec<i32> = (0..gs.scenario.map.continent_count().max(0)).collect();
 		qsort(&mut order, |a, b| compare_continents(gs, a, b));
 		Map::reorder_continents(gs, &order);
 		for t in 0..i32::from(gs.scenario.map.tile_count) {
-			for j in 0..count(gs) {
-				let tile = gs.scenario.map.tile_unchecked(t);
-				let landmass = gs.tiles[tile].get_landmass();
-				if i32::from(landmass) != order[j as usize] {
-					continue;
-				}
-				let again = gs.scenario.map.tile_unchecked(t);
-				gs.tiles[again].set_landmass(j as i16);
-				break;
+			let tile = gs.scenario.map.tile_unchecked(t);
+			let landmass = i32::from(gs.tiles[tile].get_landmass());
+			if let Some(j) = order.iter().position(|&number| number == landmass) {
+				gs.tiles[tile].set_landmass(j as i16);
 			}
 		}
 	}
@@ -254,16 +207,12 @@ impl Map {
 	pub fn finish_continents(gs: &mut GameState) {
 		let count = gs.scenario.map.continent_count();
 		Map::make_continents(gs, count);
-		let last = gs.scenario.map.landmasses.last;
-		let mut k = 0usize;
-		for i in 0..=last {
-			let Some(at) = gs.scenario.map.landmasses.object(i) else {
-				continue;
-			};
+		let list = &gs.scenario.map.landmasses;
+		let listed: Vec<ContinentRef> = (0..=list.last).filter_map(|i| list.object(i)).collect();
+		for (k, at) in (0..).zip(listed) {
 			let from = gs.continents[at].clone();
-			let to = gs.scenario.map.continent(k as i32);
+			let to = gs.scenario.map.continent(k);
 			copy_landmass(&mut gs.continents[to], &from);
-			k += 1;
 		}
 		let list: &mut IdList<ContinentRef> = &mut gs.scenario.map.landmasses;
 		reset_counts(list);
@@ -290,10 +239,10 @@ impl Map {
 			gs.scenario.map.continents = None;
 		}
 		gs.scenario.map.stored_continent_count = count as u16;
-		if gs.scenario.map.continent_count() as u32 == 0 {
+		let n = gs.scenario.map.continent_count() as u32;
+		if n == 0 {
 			return;
 		}
-		let n = gs.scenario.map.continent_count() as u32;
 		gs.scenario.map.continents = Some(new_continents(&mut gs.continents, n));
 	}
 

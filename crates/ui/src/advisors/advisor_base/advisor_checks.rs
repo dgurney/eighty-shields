@@ -155,9 +155,8 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 	let mut points = Vec::new();
 	for &id in &ids {
 		let city = cx.gs.city_list.object(id).unwrap();
-		let (mut w, mut b, mut r) = (-5, -5, -5);
-		culture_city_points(cx.gs, me, city, Some(&mut w), Some(&mut b), Some(&mut r));
-		points.extend([id, w, b, r]);
+		let p = culture_city_points(cx.gs, me, city);
+		points.extend([id, p.wonders, p.buildings, p.rest]);
 	}
 	writeln!(out, "culture points {:016x}", fnv(&points)).unwrap();
 	for column in 0..7 {
@@ -249,7 +248,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 		clear_params(cx);
 		cx.es.rand.srand(seed);
 		set_mood(cx, 7);
-		let opinion = CultureAdvisor::opinion_advice(cx, culture);
+		let opinion = CultureAdvisor::opinion_advice(cx);
 		writeln!(
 			out,
 			"culture opinion_advice {seed} {} {}{}",
@@ -260,7 +259,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 		.unwrap();
 		clear_params(cx);
 		cx.es.rand.srand(seed);
-		let wonder = CultureAdvisor::wonder_advice(cx, culture);
+		let wonder = CultureAdvisor::wonder_advice(cx);
 		writeln!(
 			out,
 			"culture wonder_advice {seed} {}{}",
@@ -270,7 +269,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 		.unwrap();
 		clear_params(cx);
 		cx.es.rand.srand(seed);
-		let improvement = CultureAdvisor::improvement_advice(cx, culture);
+		let improvement = CultureAdvisor::improvement_advice(cx);
 		writeln!(
 			out,
 			"culture improvement_advice {seed} {}{}",

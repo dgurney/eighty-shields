@@ -181,7 +181,7 @@ impl DataIOBase {
 	}
 
 	/// set_block(begin, last, last_size): the block from `begin` to the end
-	/// of the field at `last`, which is `last_size` bytes. 0, or 1 without a
+	/// of the field at `last`, which is `last_size` bytes. False without a
 	/// change when an argument is 0 or `begin` is above `last` (compared
 	/// signed). The bounds are of one object, so the offsets order them as
 	/// the original's addresses do.
@@ -190,17 +190,17 @@ impl DataIOBase {
 		begin: Option<BlockBound>,
 		last: Option<BlockBound>,
 		last_size: u32,
-	) -> u32 {
+	) -> bool {
 		let (Some(begin), Some(last)) = (begin, last) else {
-			return 1;
+			return false;
 		};
 		if last_size == 0 || (begin.offset as i32) > (last.offset as i32) {
-			return 1;
+			return false;
 		}
 		self.block_end = Some(last);
 		self.block_begin = Some(begin);
 		self.size = (last.offset - begin.offset + last_size) as i32;
-		0
+		true
 	}
 
 	/// The block of `range` in the object `owner`, and its size.
@@ -235,7 +235,7 @@ impl DataIOBase {
 	/// end (past_end), where the original reads it past the file's view.
 	pub fn payload_size(&mut self, record: &[u8]) -> Option<u32> {
 		if record.len() < Self::HEADER as usize {
-			self.fail(1, 0);
+			self.fail(Error::PastEnd);
 			return None;
 		}
 		let header_fourcc: u32 = load(record, 0);
@@ -249,7 +249,9 @@ impl DataIOBase {
 			return Some(size as u32);
 		}
 		civ3_core::process::debug_output(civ3_base::literals::source::STR_FOURCC_MISMATCH);
-		self.fail(0, Error::OutOfSync as u32);
+		// The original passes out_of_sync without fail's flag that its code
+		// is given, which reports a system error.
+		self.fail(Error::System);
 		None
 	}
 
@@ -261,7 +263,7 @@ impl DataIOBase {
 		let header = Self::HEADER as usize;
 		let payload = record.get(header..header + count as usize);
 		if payload.is_none() {
-			self.fail(1, 0);
+			self.fail(Error::PastEnd);
 		}
 		payload
 	}
@@ -276,29 +278,17 @@ impl DataIOBase {
 		self.block_end = other.block_end;
 	}
 
-	/// fail(has_code, code): sets last_error and shows "DataIO operation
-	/// <what>: <FOURCC>" in a message box. Returns MessageBoxA's result.
-	///
-	/// The error is `code`, or past_end where it is 0; without has_code it is
-	/// system. Any error but past_end and out_of_sync is shown as a system
-	/// error.
-	pub fn fail(&mut self, has_code: u32, code: u32) -> u32 {
-		let error = if has_code == 0 {
-			Error::System as u32
-		} else if code != 0 {
-			code
-		} else {
-			Error::PastEnd as u32
-		};
+	/// fail: sets last_error to `error` and shows "DataIO operation <what>:
+	/// <FOURCC>" in a message box. The original takes a flag and a code: the
+	/// code, or past_end for 0, where the flag is set, else system.
+	pub fn fail(&mut self, error: Error) {
 		// The FOURCC as a string, which a NUL among its bytes ends.
 		let mut name = [0u8; 5];
 		name[..4].copy_from_slice(&self.fourcc.to_le_bytes());
-		let format = if error == Error::PastEnd as u32 {
-			source_literals::STR_PAST_END
-		} else if error == Error::OutOfSync as u32 {
-			source_literals::STR_OUT_OF_SYNC
-		} else {
-			source_literals::STR_SYSTEM_ERROR
+		let format = match error {
+			Error::PastEnd => source_literals::STR_PAST_END,
+			Error::OutOfSync => source_literals::STR_OUT_OF_SYNC,
+			Error::System => source_literals::STR_SYSTEM_ERROR,
 		};
 		let text = sprintf(
 			format.get(),
@@ -310,7 +300,7 @@ impl DataIOBase {
 			source_literals::STR_DATAIO_ERROR,
 			civ3_window::dialog::Buttons::Ok,
 			civ3_window::dialog::Icon::Information,
-		) as u32
+		);
 	}
 
 	/// The record's size with its header (the vtable's record_size in the
@@ -505,19 +495,13 @@ fn no_transfer(vtable: Vtable) -> ! {
 	))
 }
 
-/// The base's slot 0 (DataIO::delete_this): delete_object.
-pub fn delete_this<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>, flags: u32) {
-	delete_object(record, cx, flags)
-}
-
-/// The scalar deleting destructor of the classes whose slot 0 is no more
-/// than their destructor and, for `flags` bit 0, the free (the original's
-/// linker folded those of several into one function, e.g. 0x004ac3d0 for
-/// the palace's and three other classes'): the destructor, which only puts
-/// the base's vtable back. The free is the record's slot's, which knows the
-/// arena its object lives in (a record at a fixed place is never freed).
-pub fn delete_object<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>, flags: u32) {
-	let _ = flags;
+/// The destructor of the classes whose slot 0 is no more than it and the
+/// free (the original's linker folded those of several into one function,
+/// e.g. 0x004ac3d0 for the palace's and three other classes'), which only
+/// puts the base's vtable back. The free is the record's slot's, which
+/// knows the arena its object lives in (a record at a fixed place is never
+/// freed).
+pub fn delete_object<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>) {
 	record.io(cx).vtable = vtable!(DATAIO_VTABLE);
 }
 
@@ -684,16 +668,6 @@ pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Tra
 	false
 }
 
-/// serialize_at(to_bytes, bytes): the record's serialize slot.
-pub fn serialize_at<R: DataIO + ?Sized>(
-	record: &mut R,
-	cx: &mut Cx<'_>,
-	to_bytes: bool,
-	bytes: &mut [u8],
-) -> u32 {
-	record.serialize_record(cx, to_bytes, bytes)
-}
-
 /// UNIT and LEAD saves before their single-block formats carry additional
 /// headerless ranges after the record. Only their declared fields are read:
 /// `n` bytes of the range's file layout from `from`.
@@ -746,9 +720,9 @@ mod tests {
 				offset,
 			})
 		};
-		assert_eq!(io.set_block(at(0x20), at(0x1c), 4), 1);
-		assert_eq!(io.set_block(None, at(0x1c), 4), 1);
-		assert_eq!(io.set_block(at(0x1c), at(0x24), 4), 0);
+		assert!(!io.set_block(at(0x20), at(0x1c), 4));
+		assert!(!io.set_block(None, at(0x1c), 4));
+		assert!(io.set_block(at(0x1c), at(0x24), 4));
 		assert_eq!((io.size, io.block_record_size()), (0xc, 0x14));
 		assert_eq!(io.block_begin.target(), Target::Symbol(0x101c));
 		let handle = Handle::<u8>::from_parts(3, 1);

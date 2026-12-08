@@ -27,18 +27,12 @@ pub(crate) fn jgl_surface_of(cx: &mut UiCx<'_>, at: SurfaceAt) -> Option<JglSurf
 
 /// Its jgl surface's width (slot 0xd8), or 0 without one.
 pub(crate) fn surface_width(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
-	match jgl_surface_of(cx, at) {
-		Some(surface) => cx.es.jgl_state.surfaces[surface].get_width(),
-		None => 0,
-	}
+	jgl_surface_of(cx, at).map_or(0, |surface| cx.es.jgl_state.surfaces[surface].get_width())
 }
 
 /// Its jgl surface's height (slot 0xdc), or 0 without one.
 pub(crate) fn surface_height(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
-	match jgl_surface_of(cx, at) {
-		Some(surface) => cx.es.jgl_state.surfaces[surface].get_height(),
-		None => 0,
-	}
+	jgl_surface_of(cx, at).map_or(0, |surface| cx.es.jgl_state.surfaces[surface].get_height())
 }
 
 /// Its jgl surface's bounds (slot 0xd4's RECT), or none without one.
@@ -65,7 +59,7 @@ pub(crate) fn reset_clip(cx: &mut UiCx<'_>, at: SurfaceAt) {
 
 /// The cursor's refresh at the pointer's place: cdecl (0, 1, -1, -1).
 fn update_cursor(cx: &mut UiCx<'_>) {
-	window_cursor_update(cx, None, 1, -1, -1);
+	window_cursor_update(cx, None, true, -1, -1);
 }
 
 impl Window {
@@ -169,14 +163,13 @@ impl Window {
 
 	/// The caption's buttons deleted (their scalar deleting destructor, slot
 	/// 0).
-	pub fn clear_caption_buttons(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn clear_caption_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 		for i in 0..3 {
 			if let Some(button) = cx.ui.windows.window(id).caption_buttons[i] {
 				dispatch::delete_instance(cx, button, 1);
 				cx.ui.windows.window_mut(id).caption_buttons[i] = None;
 			}
 		}
-		0
 	}
 
 	/// The frame's surfaces are drawn first (slot 0x138, with `which`), then
@@ -213,9 +206,8 @@ impl Form {
 /// The tooltip's rectangle presented again while one is shown.
 pub fn window_present_pending(cx: &mut UiCx<'_>) -> u32 {
 	if cx.ui.window_tooltip_text.is_some() {
-		let mut box_ = cx.ui.window_pending_rectangle;
-		window_present_rectangle(cx, Some(&mut box_));
-		cx.ui.window_pending_rectangle = box_;
+		let pending = cx.ui.window_pending_rectangle;
+		window_present_rectangle(cx, Some(&pending));
 	}
 	0
 }

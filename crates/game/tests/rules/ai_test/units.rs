@@ -518,27 +518,28 @@ pub fn test_army_boarding(h: &mut Harness) {
 		"aircraft_carrier_refuses_ground_unit",
 		r,
 	);
-	let board = |h: &mut Harness, name: &str, unit_id: i32, first: i32, second: i32| {
-		h.set_game_rng(SEED);
-		h.set_crt_rng(SEED);
-		let unit = current(&h.gs, unit_id);
-		let boarded = Unit::ai_board_here(&mut h.cx(), unit);
-		let transport = h.gs.units[unit].container;
-		let cargo = if boarded {
-			Unit::carried_count(&h.gs, current(&h.gs, transport))
-		} else {
-			0
+	let board =
+		|h: &mut Harness, name: &str, unit_id: i32, first: Option<i32>, second: Option<i32>| {
+			h.set_game_rng(SEED);
+			h.set_crt_rng(SEED);
+			let unit = current(&h.gs, unit_id);
+			let boarded = Unit::ai_board_here(&mut h.cx(), unit);
+			let transport = h.gs.units[unit].container;
+			let cargo = if boarded {
+				Unit::carried_count(&h.gs, current(&h.gs, transport))
+			} else {
+				0
+			};
+			let r = Record::new()
+				.add("boarded", boarded)
+				.add("first", first == Some(transport))
+				.add("second", second == Some(transport))
+				.add("cargo", cargo)
+				.hex("rng", h.game_rng())
+				.hex("crt_rng", h.crt_rng());
+			h.check(name, r);
 		};
-		let r = Record::new()
-			.add("boarded", boarded)
-			.add("first", transport >= 0 && transport == first)
-			.add("second", transport >= 0 && transport == second)
-			.add("cargo", cargo)
-			.hex("rng", h.game_rng())
-			.hex("crt_rng", h.crt_rng());
-		h.check(name, r);
-	};
-	board(h, "no_army_in_city", attacker, -1, -1);
+	board(h, "no_army_in_city", attacker, None, None);
 	let first = spawn(h, "Army");
 	let second = spawn(h, "Army");
 	let capacity = Unit::capacity(&h.gs, current(&h.gs, second));
@@ -561,18 +562,22 @@ pub fn test_army_boarding(h: &mut Harness) {
 			>= Unit::max_move_points(&h.gs, current(&h.gs, second)),
 		"The tank can keep pace with the loaded army",
 	);
-	board(h, "prefers_army_with_one_member", attacker, first, second);
-	let mut count = Unit::carried_count(&h.gs, current(&h.gs, second));
-	while count < capacity {
+	board(
+		h,
+		"prefers_army_with_one_member",
+		attacker,
+		Some(first),
+		Some(second),
+	);
+	for _ in Unit::carried_count(&h.gs, current(&h.gs, second))..capacity {
 		load_member(h, "Modern Armor");
-		count += 1;
 	}
 	h.require(
 		Unit::carried_count(&h.gs, current(&h.gs, second)) == capacity,
 		"The second army is full",
 	);
 	let tank = spawn(h, "Modern Armor");
-	board(h, "full_army_is_skipped", tank, first, second);
+	board(h, "full_army_is_skipped", tank, Some(first), Some(second));
 }
 
 pub fn test_army_routes(h: &mut Harness) {
@@ -603,30 +608,24 @@ pub fn test_army_routes(h: &mut Harness) {
 			);
 			Unit::load(&mut h.cx(), member.unwrap(), army);
 		}
-		let (mut goal_x, mut goal_y) = (-1, -1);
-		if fill_army {
-			let mut step = 0;
-			for i in 9..25 {
+		let goal = if fill_army {
+			let route = (9..25).find_map(|i| {
 				let (ax, ay) = xy(&h.gs, army);
 				let (x, y) = neighbor(&h.gs, ax, ay, i);
 				if !h.gs.scenario.map.in_bounds(x, y) {
-					continue;
+					return None;
 				}
 				let flags = PathFlag::KEEP_ARRAYS | PathFlag::MAY_ATTACK | PathFlag::NEW_PATH;
 				let o = h.gs.units[army].owner;
-				step =
+				let step =
 					TradeNet::set_unit_path(&mut h.cx(), ax, ay, x, y, Some(army), o, flags, None);
-				if step <= 0 || h.gs.units[army].path_length == 0 {
-					continue;
-				}
-				goal_x = x;
-				goal_y = y;
-				break;
-			}
+				(step > 0 && h.gs.units[army].path_length != 0).then_some((step, (x, y)))
+			});
 			h.require(
-				goal_x >= 0,
+				route.is_some(),
 				"The original path search (0x00580540) found a multi-step route",
 			);
+			let (step, to) = route.unwrap();
 			// The search returns the first step and stores the rest. The
 			// army takes that step before it can resume the stored route.
 			Unit::step(&mut h.cx(), army, step, false);
@@ -637,7 +636,10 @@ pub fn test_army_routes(h: &mut Harness) {
 				"The full army took a step and has a route to resume",
 			);
 			Unit::start_turn(&mut h.cx(), army);
-		}
+			Some(to)
+		} else {
+			None
+		};
 		let (x_before, y_before) = xy(&h.gs, army);
 		let path_before = h.gs.units[army].path_length;
 		h.set_game_rng(SEED);
@@ -654,7 +656,7 @@ pub fn test_army_routes(h: &mut Harness) {
 			.add("path_before", path_before)
 			.add("x", a.x)
 			.add("y", a.y)
-			.add("at_goal", a.x == goal_x && a.y == goal_y)
+			.add("at_goal", goal == Some((a.x, a.y)))
 			.add("state", a.state)
 			.add("path_left", a.path_length)
 			.hex("rng", h.game_rng())
@@ -1163,10 +1165,7 @@ pub fn test_escort_scores(h: &mut Harness) {
 		let capital = find_city(&h.gs, h.gs.players[1].capital);
 		h.require(capital.is_some(), "Rome has a capital");
 		let (cx, cy) = city_xy(&h.gs, capital.unwrap());
-		for id in 0..h.gs.scenario.unit_type_count {
-			if !type_name_is(&h.gs, id, "Flak") {
-				continue;
-			}
+		if let Some(id) = type_named(&h.gs, "Flak") {
 			// Rome knows Flight in the save. The debug unit creator
 			// (Shift+F1) can place the stock Flak at its capital.
 			let flak = Player::spawn_unit(&mut h.cx(), 1, id, cx, cy, -1, -1, 1, 0, -1);
@@ -1176,7 +1175,6 @@ pub fn test_escort_scores(h: &mut Harness) {
 			);
 			check(h, flak.unwrap(), "flak");
 			recorded |= 1 << 2;
-			break;
 		}
 	}
 	h.require(
@@ -1208,37 +1206,29 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 	// A land tile whose eight neighbours are of its landmass, and whose
 	// 168 tiles around, those the nearest-enemy search scans, hold no unit,
 	// camp or goody hut.
-	let site = (|| {
-		let gs = &h.gs;
-		let map = &gs.scenario.map;
-		for y in 8..map.height - 8 {
-			for x in 8..map.width - 8 {
-				if (x + y) & 1 != 0 {
-					continue;
-				}
-				let here = &gs.tiles[tile_at(gs, x, y)];
-				if here.is_water() != 0 {
-					continue;
-				}
-				let land = here.get_landmass();
-				let clear = (0..0xa9).all(|n| {
-					let (nx, ny) = neighbor(gs, x, y, n);
-					if !map.in_bounds(nx, ny) {
-						return false;
-					}
-					let t = &gs.tiles[tile_at(gs, nx, ny)];
-					occupier_at(gs, nx, ny, -1, false) == -1
-						&& t.has_camp(0) == 0
-						&& t.has_goody_hut(0) == 0
-						&& (n >= 9 || (t.is_water() == 0 && t.get_landmass() == land))
-				});
-				if clear {
-					return Some((x, y));
-				}
+	let gs = &*h.gs;
+	let map = &gs.scenario.map;
+	let site = (8..map.height - 8)
+		.flat_map(|y| (8..map.width - 8).map(move |x| (x, y)))
+		.filter(|&(x, y)| (x + y) & 1 == 0)
+		.find(|&(x, y)| {
+			let here = &gs.tiles[tile_at(gs, x, y)];
+			if here.is_water() != 0 {
+				return false;
 			}
-		}
-		None
-	})();
+			let land = here.get_landmass();
+			(0..0xa9).all(|n| {
+				let (nx, ny) = neighbor(gs, x, y, n);
+				if !map.in_bounds(nx, ny) {
+					return false;
+				}
+				let t = &gs.tiles[tile_at(gs, nx, ny)];
+				occupier_at(gs, nx, ny, -1, false) == -1
+					&& t.has_camp(0) == 0
+					&& t.has_goody_hut(0) == 0
+					&& (n >= 9 || (t.is_water() == 0 && t.get_landmass() == land))
+			})
+		});
 	h.require(site.is_some(), "An empty stretch of land exists");
 	let (x, y) = site.unwrap();
 	let barbarian_type = h.gs.scenario.rules.basic_barbarian;
@@ -1256,7 +1246,8 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 			for s in seeds {
 				h.load_save(save);
 				let defender_type = type_named(&h.gs, defender);
-				h.require(defender_type >= 0, "The defender's type exists");
+				h.require(defender_type.is_some(), "The defender's type exists");
+				let defender_type = defender_type.unwrap();
 				let enemy = Player::spawn_unit(
 					&mut h.cx(),
 					human,

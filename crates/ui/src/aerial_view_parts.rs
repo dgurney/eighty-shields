@@ -1,27 +1,12 @@
-//! What the City View's files share (`crate::aerial_view`): the lookups of
-//! a building's art that its code repeats, and the tables of the image that
-//! its plan reads (`crate::state`'s inline readers of the interface's
-//! aerial view tables, which only these files call).
+//! What the City View's files share (`crate::aerial_view`): its city's
+//! owner's era, and the tables of the image that its plan reads
+//! (`crate::state`'s inline readers of the interface's aerial view tables,
+//! which only these files call).
 
 use civ3_game::state::{GameState, player};
 
 use crate::aerial_view::AerialView;
 use crate::state::InterfaceState;
-
-/// The scenario's building that has the original game's building `art`'s
-/// picture (`AerialView::building_of`).
-pub fn building_of(gs: &GameState, view: &AerialView, art: i32) -> i32 {
-	view.building_of(gs, art)
-}
-
-/// Whether the city has the art slot `b` (`AerialView::city_has`).
-pub fn city_has(gs: &GameState, view: &AerialView, b: i32) -> bool {
-	view.city_has(gs, b)
-}
-
-pub fn has_art(gs: &GameState, view: &AerialView, art: i32) -> bool {
-	city_has(gs, view, building_of(gs, view, art))
-}
 
 /// The city's owner's era.
 pub fn owner_era(gs: &GameState, view: &AerialView) -> i32 {

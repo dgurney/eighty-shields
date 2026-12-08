@@ -324,12 +324,12 @@ pub fn scenario_write_temp(cx: &mut UiCx<'_>, path: Option<&[u8]>) {
 	// rules of its own kind.
 	let s = &cx.gs.scenario;
 	let own_rules = s.loaded != 0 && s.rules_kind != 0 && s.default_rules_kind == s.rules_kind;
-	let mut mask = [if own_rules { 0 } else { !0 }, 0, !0, !0, !0];
+	let mask = [if own_rules { 0 } else { !0 }, 0, !0, !0, !0];
 	let to = match path {
 		Some(path) if path.first().is_some_and(|&b| b != 0) => path.to_vec(),
 		_ => cx.es.bic_out_tmp_name.get().to_vec(),
 	};
-	Scenario::write_file(cx.gs, &to, &mut mask);
+	Scenario::write_file(cx.gs, &to, mask);
 }
 
 /// (0x0059b420, scenario_load_temp) The scenario loaded from `path`, or

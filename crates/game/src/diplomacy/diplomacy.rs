@@ -65,20 +65,14 @@ pub(crate) fn trades_resource(gs: &GameState, p: i32, q: i32) -> bool {
 	if gs.game.player_bits & bit(gs.players[at(q)].id) == 0 {
 		return false;
 	}
-	let goods = gs.scenario.resource_count;
-	for i in 0..goods {
-		if trade(
-			gs,
-			p,
-			(q as u32)
-				.wrapping_mul(TRADE_BY_PLAYER)
-				.wrapping_add((i as u32).wrapping_mul(TRADE_BY_GOOD)),
-		) != 0
-		{
-			return true;
-		}
-	}
-	false
+	(0..gs.scenario.resource_count).any(|i| trade(gs, p, trade_byte(q, i)) != 0)
+}
+
+/// The byte of its trades of good `i` with q.
+fn trade_byte(q: i32, i: i32) -> u32 {
+	(q as u32)
+		.wrapping_mul(TRADE_BY_PLAYER)
+		.wrapping_add((i as u32).wrapping_mul(TRADE_BY_GOOD))
 }
 
 /// The map's landmasses on which both have cities. A player's array by
@@ -103,7 +97,7 @@ impl Player {
 	/// Whether it would trade `tech` with q (0x00437f80, slot 0xa4): none
 	/// marked untradable, and only where each side that an AI plays likes the
 	/// tech's flavours, by its civilization's, at least tech_trade_flavor_min.
-	pub fn would_trade_tech(gs: &mut GameState, player: i32, tech: i32, other: i32) -> u8 {
+	pub fn would_trade_tech(gs: &GameState, player: i32, tech: i32, other: i32) -> u8 {
 		let record = scenario::tech(gs, tech);
 		if record.flags & TECH_UNTRADABLE == TECH_UNTRADABLE {
 			return 0;
@@ -132,9 +126,8 @@ impl Player {
 	/// be traded; a landmass with cities of both, and a resource traded; the
 	/// players in the game it has contact with, is at war with, has a pact
 	/// with, is allied with `ally` against, and is allied with against e.
-	pub fn embassy_or_spy(&mut self, q: i32) -> bool {
-		let p = self;
-		(p.embassy[at(q)] != 0 && p.at_war[at(q)] == 0) || p.spy[at(q)] != 0
+	pub fn embassy_or_spy(&self, q: i32) -> bool {
+		(self.embassy[at(q)] != 0 && self.at_war[at(q)] == 0) || self.spy[at(q)] != 0
 	}
 
 	/// Whether it may sign a mutual protection pact with q: either knows a
@@ -230,14 +223,9 @@ impl Player {
 
 	/// Whether both have cities on one of the map's landmasses (as many as
 	/// map::continent_count gives).
-	pub fn shares_landmass(gs: &mut GameState, player: i32, q: i32) -> bool {
-		let count = gs.scenario.map.continent_count();
-		for i in 0..count {
-			if cities_on(gs, player, i) > 0 && cities_on(gs, q, i) > 0 {
-				return true;
-			}
-		}
-		false
+	pub fn shares_landmass(gs: &GameState, player: i32, q: i32) -> bool {
+		(0..gs.scenario.map.continent_count())
+			.any(|i| cities_on(gs, player, i) > 0 && cities_on(gs, q, i) > 0)
 	}
 
 	/// Its treaty bits with q among `kinds` (0x0051c9a0); asked for the pact
@@ -252,93 +240,65 @@ impl Player {
 
 	/// Whether it trades a resource with q, a player in the game: a byte of
 	/// its trades not 0 for one of the GOOD records.
-	pub fn trades_resource_with(gs: &mut GameState, player: i32, q: i32) -> bool {
+	pub fn trades_resource_with(gs: &GameState, player: i32, q: i32) -> bool {
 		trades_resource(gs, player, q)
 	}
 
 	/// Whether it exchanges a resource with q: as trades_resource_with, the
 	/// second of its bytes for q set too.
-	pub fn exchanges_resource_with(gs: &mut GameState, player: i32, q: i32) -> bool {
+	pub fn exchanges_resource_with(gs: &GameState, player: i32, q: i32) -> bool {
 		if gs.game.player_bits & bit(gs.players[at(q)].id) == 0 {
 			return false;
 		}
-		let goods = gs.scenario.resource_count;
-		for i in 0..goods {
-			let at_byte = (q as u32)
-				.wrapping_mul(TRADE_BY_PLAYER)
-				.wrapping_add((i as u32).wrapping_mul(TRADE_BY_GOOD));
-			if trade(gs, player, at_byte) != 0 && trade(gs, player, at_byte.wrapping_add(1)) != 0 {
-				return true;
-			}
-		}
-		false
+		(0..gs.scenario.resource_count).any(|i| {
+			let at_byte = trade_byte(q, i);
+			trade(gs, player, at_byte) != 0 && trade(gs, player, at_byte.wrapping_add(1)) != 0
+		})
 	}
 
 	/// The players 1 to 31 in the game but itself that it has contact with.
-	pub fn contact_count(gs: &mut GameState, player: i32) -> i32 {
+	pub fn contact_count(gs: &GameState, player: i32) -> i32 {
 		let p = &gs.players[at(player)];
-		let mut n = 0;
-		for q in 1..Player::COUNT as i32 {
-			if q != p.id && in_game(gs, q) && p.contact[at(q)] & Player::HAS_CONTACT != 0 {
-				n += 1;
-			}
-		}
-		n
+		count_players(|q| {
+			q != p.id && in_game(gs, q) && p.contact[at(q)] & Player::HAS_CONTACT != 0
+		})
 	}
 
 	/// The players 1 to 31 in the game but itself that it is at war with,
 	/// and with `with_plotted` those it plots war against too (contact bit
 	/// 0x20).
-	pub fn war_count(gs: &mut GameState, player: i32, with_plotted: bool) -> i32 {
+	pub fn war_count(gs: &GameState, player: i32, with_plotted: bool) -> i32 {
 		let p = &gs.players[at(player)];
-		let mut n = 0;
-		for q in 1..Player::COUNT as i32 {
-			if q == p.id || !in_game(gs, q) {
-				continue;
-			}
-			if p.at_war[at(q)] != 0 || (with_plotted && p.contact[at(q)] & CONTACT_WAR_PLOTTED != 0)
-			{
-				n += 1;
-			}
-		}
-		n
+		count_players(|q| {
+			q != p.id
+				&& in_game(gs, q)
+				&& (p.at_war[at(q)] != 0
+					|| (with_plotted && p.contact[at(q)] & CONTACT_WAR_PLOTTED != 0))
+		})
 	}
 
 	/// The players 1 to 31 in the game with whom it has a pact's bits.
-	pub fn pact_count(gs: &mut GameState, player: i32) -> i32 {
+	pub fn pact_count(gs: &GameState, player: i32) -> i32 {
 		let p = &gs.players[at(player)];
-		let mut n = 0;
-		for q in 1..Player::COUNT as i32 {
-			if in_game(gs, q) && pact(p.treaties[at(q)]) {
-				n += 1;
-			}
-		}
-		n
+		count_players(|q| in_game(gs, q) && pact(p.treaties[at(q)]))
 	}
 
 	/// The players 1 to 31 in the game that it is allied with ally against.
-	pub fn alliances_with_count(gs: &mut GameState, player: i32, ally: i32) -> i32 {
+	pub fn alliances_with_count(gs: &GameState, player: i32, ally: i32) -> i32 {
 		let p = &gs.players[at(player)];
-		let mut n = 0;
-		for q in 1..Player::COUNT as i32 {
-			if in_game(gs, q) && p.alliances[at(q)] & bit(ally) != 0 {
-				n += 1;
-			}
-		}
-		n
+		count_players(|q| in_game(gs, q) && p.alliances[at(q)] & bit(ally) != 0)
 	}
 
 	/// The players 1 to 31 in the game that it is allied with against e.
-	pub fn allies_against_count(gs: &mut GameState, player: i32, e: i32) -> i32 {
+	pub fn allies_against_count(gs: &GameState, player: i32, e: i32) -> i32 {
 		let p = &gs.players[at(player)];
-		let mut n = 0;
-		for q in 1..Player::COUNT as i32 {
-			if in_game(gs, q) && p.alliances[at(e)] & bit(q) != 0 {
-				n += 1;
-			}
-		}
-		n
+		count_players(|q| in_game(gs, q) && p.alliances[at(e)] & bit(q) != 0)
 	}
+}
+
+/// The players 1 to 31 for whom `counts` holds.
+fn count_players(counts: impl Fn(i32) -> bool) -> i32 {
+	(1..Player::COUNT as i32).filter(|&q| counts(q)).count() as i32
 }
 
 /// Whether a deal's item lasts over turns: the kinds 0, 1, 2, 5 and 6, and

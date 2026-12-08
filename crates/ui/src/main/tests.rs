@@ -106,8 +106,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 			}
 			for speed in -1..4 {
 				screen_mut(cx).scroll_speed = speed;
-				let (mut w, mut h) = (0, 0);
-				MainScreen::tile_size(cx, id, &mut w, &mut h);
+				let (w, h) = MainScreen::tile_size(cx, id);
 				d1.mix(w);
 				d1.mix(h);
 				d1.mix(screen_mut(cx).scroll_speed);
@@ -161,7 +160,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 			}
 			for delta in [-360, -120, 120, 240] {
 				screen_mut(cx).scroll_speed = 1;
-				MainScreen::wheel(cx, id, delta, 0, 0);
+				MainScreen::wheel(cx, id, delta);
 				let s = screen_mut(cx);
 				d2.mix(s.scroll_x);
 				d2.mix(s.scroll_y);

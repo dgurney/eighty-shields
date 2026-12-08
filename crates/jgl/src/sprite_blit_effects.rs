@@ -82,11 +82,12 @@ fn walk_8_to_16(
 		x,
 		y,
 		&scale,
-		&ratios,
+		ratios,
 		from_pitch,
 		to_pitch,
 		pixel,
-	)
+	);
+	OK
 }
 
 /// The kernels of slots 0x7c and 0x84 for each kind of sprite.
@@ -248,12 +249,13 @@ impl Sprite {
 			Ok(started) => started,
 			Err(result) => return result,
 		};
-		let mut pixel = colour as u16;
-		if colour >= 0 {
+		let pixel = if colour >= 0 {
 			// The table of the surface's format, which is RGB555
 			// (SurfaceFormat).
-			pixel = rgb555(jgl, palette)[(colour as u32 & 0xff) as usize];
-		}
+			rgb555(jgl, palette)[(colour as u32 & 0xff) as usize]
+		} else {
+			colour as u16
+		};
 		walk_8_to_16(jgl, sprite, onto, x, y, |index, pixels, at| {
 			if index < 0xfe {
 				store16(pixels, at, pixel);
@@ -346,18 +348,19 @@ impl Sprite {
 			let sp = sprite::live(jgl, sprite);
 			(sp.width, sp.height)
 		};
-		let mut r = Rect {
-			left: x,
-			top: y,
-			..Rect::default()
-		};
 		if s.unscaled() {
-			r.right = ((width as u32) + (x as u32)) as i32;
-			r.bottom = ((height as u32) + (y as u32)) as i32;
-			if !blit::clip(surface::live(jgl, onto), &mut r) || s.x < 0 || s.y < 0 {
+			let sprite_rect = Rect {
+				left: x,
+				top: y,
+				right: ((width as u32) + (x as u32)) as i32,
+				bottom: ((height as u32) + (y as u32)) as i32,
+			};
+			let Some(r) =
+				blit::clip(surface::live(jgl, onto), sprite_rect).filter(|_| s.x >= 0 && s.y >= 0)
+			else {
 				surface::live(jgl, onto).unlock(1);
 				return OK;
-			}
+			};
 			let (left, top) = (r.left as u32, r.top as u32);
 			let mut from = 2 * ((top - (y as u32)) * from_pitch - (x as u32) + left);
 			let PixelAt(at) = surface::live(jgl, onto)
@@ -395,10 +398,14 @@ impl Sprite {
 			return OK;
 		}
 		// Scaled: the rectangle's size from the ratios, at (x, y).
-		r.right = (blit::ftol(f64::from(width) * f64::from(ratios.x)) + (x as u32)) as i32;
-		r.bottom = (blit::ftol(f64::from(height) * f64::from(ratios.y)) + (y as u32)) as i32;
+		let scaled = Rect {
+			left: x,
+			top: y,
+			right: (blit::ftol(f64::from(width) * f64::from(ratios.x)) + (x as u32)) as i32,
+			bottom: (blit::ftol(f64::from(height) * f64::from(ratios.y)) + (y as u32)) as i32,
+		};
 		let onto = surface::live(jgl, onto);
-		if blit::clip(onto, &mut r) {
+		if blit::clip(onto, scaled).is_some() {
 			onto.bits16();
 			onto.get_pitch();
 			// The steps in 16.16 fixed point that the other scaled draws

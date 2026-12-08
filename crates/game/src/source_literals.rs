@@ -32,10 +32,6 @@ pub const STR_CONQUESTS_FOLDER: [u8; 12] = pad::<12>(b"Conquests\\");
 /// A string of the image padded with NULs to its array's length.
 const fn pad<const N: usize>(text: &[u8]) -> [u8; N] {
 	let mut out = [0; N];
-	let mut i = 0;
-	while i < text.len() {
-		out[i] = text[i];
-		i += 1;
-	}
+	out.split_at_mut(text.len()).0.copy_from_slice(text);
 	out
 }

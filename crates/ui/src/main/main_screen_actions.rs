@@ -6,7 +6,6 @@
 use civ3_base::literals::source as literals;
 use civ3_engine::regions::WindowId;
 use civ3_game::game::clamp_int;
-use civ3_game::map::Map;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::player::Player;
 use civ3_game::state::{map, scenario, units::Stack};
@@ -44,23 +43,23 @@ fn listed_unit(cx: &UiCx<'_>, id: i32) -> Option<UnitRef> {
 
 impl MainScreen {
 	/// A step of `u` in `direction` (map_neighbor_index's), the screen
-	/// player asked to confirm a war, and told why it was not taken: 0 for
-	/// no direction, else 1.
+	/// player asked to confirm a war, and told why it was not taken: false
+	/// for no direction, else true.
 	pub fn move_unit(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		u: Option<UnitRef>,
 		direction: i32,
-		no_ask: u32,
-	) -> u8 {
+		no_ask: bool,
+	) -> bool {
 		if direction <= 0 {
-			return 0;
+			return false;
 		}
 		let Some(u) = u else {
-			return 1;
+			return true;
 		};
 		if Unit::max_move_points(cx.gs, u) == 0 {
-			return 1;
+			return true;
 		}
 		let mut holders = TileHolders::default();
 		Unit::holders_toward(cx.gs, u, direction, &mut holders);
@@ -69,13 +68,12 @@ impl MainScreen {
 		// war in SP.
 		let step = if !is_multiplayer(cx.gs) && result == 9 {
 			Unit::confirm_war(&mut cx.rules(), u, holders.holder, true)
-				|| (is_multiplayer(cx.gs) && result == 9)
 		} else {
 			result == 0 || (is_multiplayer(cx.gs) && result == 9)
 		};
 		if step {
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			result = Unit::step_toward(&mut cx.rules(), u, direction, false, 0, no_ask != 0);
+			result = Unit::step_toward(&mut cx.rules(), u, direction, false, 0, no_ask);
 			if cx.gs.units[u].x == x && cx.gs.units[u].y == y && moves_left(cx, u) > 0 {
 				let gui = cx.ui.windows.part::<MainScreen>(id).main_gui.id;
 				dispatch::refresh(cx, gui);
@@ -87,7 +85,7 @@ impl MainScreen {
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			MainScreen::map_message(cx, id, x, y, key, 0);
 		}
-		1
+		true
 	}
 
 	/// The bombardment or precision strike (mode 0x21) a mode's click
@@ -131,7 +129,7 @@ impl MainScreen {
 	/// to 0x13).
 	pub fn unit_target(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, x: i32, y: i32, mode: i32) {
 		let map = &cx.gs.scenario.map;
-		if x < 0 || x >= map.width || y < 0 || y >= map.height {
+		if !map.in_bounds(x, y) {
 			return;
 		}
 		let dx = map.distance_x(x, cx.gs.units[u].x);
@@ -147,7 +145,7 @@ impl MainScreen {
 		if i32::from(cx.gs.tiles[there].get_landmass()) != landmass {
 			return;
 		}
-		if mode != 0x11 && mode != 0x12 && mode != 0x13 {
+		if !(0x11..=0x13).contains(&mode) {
 			return;
 		}
 		Unit::set_state(&mut cx.rules(), u, mode);
@@ -155,16 +153,16 @@ impl MainScreen {
 		cx.gs.units[u].goto_y = y;
 	}
 
-	/// The debug key's new unit at (x, y): 1, or 0 where none was made.
-	pub fn create_unit(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u8 {
+	/// The debug key's new unit at (x, y): whether one was made.
+	pub fn create_unit(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 		let s = cx.ui.windows.part::<MainScreen>(id);
 		let (player, r#type, experience) = (s.debug_player, s.debug_type, s.debug_experience);
 		let Some(u) = Player::spawn_unit(&mut cx.rules(), player, r#type, x, y, -1, -1, 0, 0, -1)
 		else {
-			return 0;
+			return false;
 		};
 		cx.gs.units[u].experience = experience;
-		MainScreen::draw_tile(cx, id, x, y, 1, 0);
+		MainScreen::draw_tile(cx, id, x, y);
 		if cx.gs.units[u].owner == cx.ui.windows.part::<MainScreen>(id).screen_player {
 			MainScreen::select_unit(cx, id, Some(u), 0);
 		}
@@ -177,7 +175,7 @@ impl MainScreen {
 			let race = cx.gs.players[index as usize].race as u32;
 			cx.gs.game.races |= 1u32 << (race & 31);
 		}
-		1
+		true
 	}
 
 	/// The group's move or go-to toward (x, y), with the units of its tile
@@ -195,7 +193,7 @@ impl MainScreen {
 			cx.gs.units[u].goto_x = x;
 			cx.gs.units[u].goto_y = y;
 		} else {
-			MainScreen::move_unit(cx, screen, Some(u), direction, 1);
+			MainScreen::move_unit(cx, screen, Some(u), direction, true);
 		}
 		if cx.gs.scenario.map.in_bounds(ox, oy) {
 			let tile = map::tile_at(cx.gs, ox, oy);
@@ -224,7 +222,7 @@ impl MainScreen {
 						Unit::set_escortee(&mut cx.rules(), listed, previous);
 						civ3_engine::audio_helpers::debug_trace();
 					} else {
-						MainScreen::move_unit(cx, screen, Some(v), direction, 1);
+						MainScreen::move_unit(cx, screen, Some(v), direction, true);
 					}
 					previous = unit_id;
 				}
@@ -270,36 +268,18 @@ impl MainScreen {
 
 	/// The map redrawn where the tiles shown (wrapped where the map wraps)
 	/// hold (x, y).
-	pub fn draw_tile(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: i32,
-		y: i32,
-		unused_a: i32,
-		unused_b: i32,
-	) {
+	pub fn draw_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let map = &cx.gs.scenario.map;
-		let wraps = map.wrap_flags;
-		let (width, height) = (map.width, map.height);
-		let wrap = |on: bool, v: i32, size: i32| {
-			if on && v < 0 {
-				size + v
-			} else if on && v >= size {
-				v - size
-			} else {
-				v
-			}
-		};
 		let s = cx.ui.windows.part::<MainScreen>(id);
-		let left = wrap(wraps & Map::WRAPS_X != 0, s.screen_tile_left, width);
-		let right = wrap(wraps & Map::WRAPS_X != 0, s.screen_tile_right, width);
-		let top = wrap(wraps & Map::WRAPS_Y != 0, s.screen_tile_top, height);
-		let bottom = wrap(wraps & Map::WRAPS_Y != 0, s.screen_tile_bottom, height);
+		let left = map.wrap_x(s.screen_tile_left);
+		let right = map.wrap_x(s.screen_tile_right);
+		let top = map.wrap_y(s.screen_tile_top);
+		let bottom = map.wrap_y(s.screen_tile_bottom);
 		// Mark map for redraw if tile falls within the visible (possibly
 		// wrapped) viewport.
 		let within = |v: i32, first: i32, last: i32| {
 			if first < last {
-				v >= first && v <= last
+				(first..=last).contains(&v)
 			} else {
 				v >= first || v <= last
 			}
@@ -325,7 +305,7 @@ impl MainScreen {
 		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		let seer = cx.gs.players[screen_player as usize].id as u32;
 		if cx.gs.tiles[tile].explored & (1u32 << (seer & 31)) != 0 {
-			MainScreen::draw_tile(cx, id, x, y, 0, 0);
+			MainScreen::draw_tile(cx, id, x, y);
 		}
 	}
 }

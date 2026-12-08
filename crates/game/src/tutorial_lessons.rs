@@ -42,15 +42,13 @@ const TUTORIAL_KEYS: [Text; 22] = [
 	STR_TUTORIAL_KEYS_21,
 ];
 
-const NONE: u32 = 0xffff_ffff;
-
 // The popup's flag that the lessons set as they show.
 const LESSON_FLAG: u32 = 0x4000;
 
 // The worker jobs the lessons ask a player can do on the unit's tile.
-const JOB_MINE: u32 = 0;
-const JOB_IRRIGATE: u32 = 1;
-const JOB_ROAD: u32 = 3;
+const JOB_MINE: i32 = 0;
+const JOB_IRRIGATE: i32 = 1;
+const JOB_ROAD: i32 = 3;
 
 // A lesson past the 22, which none of a site's counts calls for.
 const NO_LESSON: i32 = 22;
@@ -84,18 +82,10 @@ fn show(cx: &mut Cx<'_>, lesson: i32, flag: bool) {
 	popup.release(cx);
 }
 
-/// A unit's tile's index on the map, as the original inlines it.
-fn index_of(gs: &GameState, u: UnitRef) -> u32 {
-	let unit = &gs.units[u];
-	((gs.scenario.map.width >> 1) as u32)
-		.wrapping_mul(unit.y as u32)
-		.wrapping_add((unit.x as u32 & 0xffff) >> 1)
-		& 0xffff
-}
-
 /// The unit's tile.
 fn tile_of(gs: &GameState, u: UnitRef) -> TileRef {
-	gs.scenario.map.tile(gs, index_of(gs, u) as i32)
+	let unit = &gs.units[u];
+	gs.scenario.map.tile_at(gs, unit.x, unit.y)
 }
 
 /// The city nearest the unit of its owner on its landmass (find_nearest_city),
@@ -107,29 +97,20 @@ fn nearest_city(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
 	let tile = tile_of(gs, u);
 	let landmass = gs.tiles[tile].get_landmass();
 	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
-	map_nearest_city(
-		gs,
-		x,
-		y,
-		owner,
-		i32::from(landmass),
-		NONE as i32,
-		NONE as i32,
-		None,
-	)
+	map_nearest_city(gs, x, y, owner, i32::from(landmass), -1, -1, None)
 }
 
 /// Whether the unit's owner can do the job on its tile.
-fn can_do(cx: &mut Cx<'_>, u: UnitRef, job: u32) -> bool {
+fn can_do(cx: &mut Cx<'_>, u: UnitRef, job: i32) -> bool {
 	let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
-	Player::can_do_worker_job(cx, owner, job as i32, x, y, false)
+	Player::can_do_worker_job(cx, owner, job, x, y, false)
 }
 
 /// A text parameter set (text_param_string) to `text`; a text the tutorial
 /// has not loaded is the original's null, which leaves the parameter.
 fn param(cx: &mut Cx<'_>, index: u32, text: Option<&[u8]>) {
 	if let Some(text) = text {
-		text_param_string(cx.es, index, text, NONE as i32, NONE as i32);
+		text_param_string(cx.es, index, text, -1, -1);
 	}
 }
 
@@ -138,7 +119,7 @@ fn param(cx: &mut Cx<'_>, index: u32, text: Option<&[u8]>) {
 fn lake_text(gs: &GameState, u: UnitRef) -> Option<Vec<u8>> {
 	let unit = &gs.units[u];
 	let lake = Map::lake_within(gs, unit.x, unit.y, 9) != 0;
-	gs.tutorial.texts[if lake { 1 } else { 0 }].clone()
+	gs.tutorial.texts[usize::from(lake)].clone()
 }
 
 fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
@@ -149,7 +130,7 @@ fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
 /// neighbour order, that is a luxury or not (by `luxury`), tradable and of
 /// a tech its owner knows. A resource past the GOOD records (an edited
 /// save's tile) is none of them, where the original reads past the records.
-fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> i32 {
+fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> Option<i32> {
 	let (mut dx, mut dy) = (0i32, 0i32);
 	let map = &gs.scenario.map;
 	let wrap = |v: i32, size: i32, flag: u32| {
@@ -169,33 +150,22 @@ fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> i32 {
 		neighbor_offset(k, &mut dx, &mut dy);
 		let x = wrap(unit.x + dx, map.width, Map::WRAPS_X);
 		let y = wrap(unit.y + dy, map.height, Map::WRAPS_Y);
-		if x < 0 || x >= map.width || y < 0 || y >= map.height {
+		if !map.in_bounds(x, y) {
 			continue;
 		}
-		let index = ((map.width >> 1) as u32)
-			.wrapping_mul(y as u32)
-			.wrapping_add((x as u32 & 0xffff) >> 1)
-			& 0xffff;
-		let tile = map.tile(gs, index as i32);
-		let r = gs.tiles[tile].get_resource();
-		if r == -1 {
-			continue;
-		}
-		if r < 0 || r >= gs.scenario.resource_count {
+		let r = gs.tiles[map.tile_at(gs, x, y)].get_resource();
+		if !(0..gs.scenario.resource_count).contains(&r) {
 			continue;
 		}
 		let record = scenario::resource(gs, r);
-		if record.is_luxury() != luxury {
-			continue;
-		}
-		if !record.is_tradable() {
-			continue;
-		}
-		if Player::has_tech(gs, unit.owner, record.required_tech) {
-			return r;
+		if record.is_luxury() == luxury
+			&& record.is_tradable()
+			&& Player::has_tech(gs, unit.owner, record.required_tech)
+		{
+			return Some(r);
 		}
 	}
-	-1
+	None
 }
 
 impl Tutorial {
@@ -245,7 +215,7 @@ impl Tutorial {
 		let first = |cx: &mut Cx<'_>, own_popup: &mut Popup, lesson: i32| {
 			if cx.gs.tutorial.on != 0 {
 				let path = script(cx);
-				own_popup.text_from(cx, &path, key(lesson), NONE as i32, None, 0);
+				own_popup.text_from(cx, &path, key(lesson), -1, None, 0);
 				own_popup.add_flags(cx, LESSON_FLAG);
 				own_popup.show(cx);
 			}
@@ -280,19 +250,17 @@ impl Tutorial {
 		if Tutorial::road_lesson(cx, u) {
 			return;
 		}
-		if given(cx, Tutorial::STRATEGIC_RESOURCE) == 0 {
-			let r = Tutorial::strategic_resource_near(cx.gs, u);
-			if r != -1 {
-				let name = scenario::resource(cx.gs, r).name.view().to_vec();
-				param(cx, 0, Some(&name));
-				let needing = Tutorial::unit_type_needing(cx.gs, r);
-				if needing != -1 {
-					let name = scenario::unit_type(cx.gs, needing).name.view().to_vec();
-					param(cx, 1, Some(&name));
-					Tutorial::show_lesson(cx, key(Tutorial::STRATEGIC_RESOURCE), LESSON_FLAG);
-					cx.gs.tutorial.given[Tutorial::STRATEGIC_RESOURCE as usize] += 1;
-					return;
-				}
+		if given(cx, Tutorial::STRATEGIC_RESOURCE) == 0
+			&& let Some(r) = Tutorial::strategic_resource_near(cx.gs, u)
+		{
+			let name = scenario::resource(cx.gs, r).name.view().to_vec();
+			param(cx, 0, Some(&name));
+			if let Some(needing) = Tutorial::unit_type_needing(cx.gs, r) {
+				let name = scenario::unit_type(cx.gs, needing).name.view().to_vec();
+				param(cx, 1, Some(&name));
+				Tutorial::show_lesson(cx, key(Tutorial::STRATEGIC_RESOURCE), LESSON_FLAG);
+				cx.gs.tutorial.given[Tutorial::STRATEGIC_RESOURCE as usize] += 1;
+				return;
 			}
 		}
 		if Tutorial::luxury_lesson(cx, u) {
@@ -312,21 +280,17 @@ impl Tutorial {
 	/// (0x005b1050) Of a settler, while fewer than two of the good city
 	/// site's lessons were given: the one its tile's site value
 	/// (game_city_site_value) calls for (city_site_kind), the fresh water's
-	/// with whether a lake is near; whether one was. The kind writes its
-	/// other answer over the unit's argument slot, as the original passes it.
+	/// with whether a lake is near; whether one was.
 	pub fn city_site_lesson(cx: &mut Cx<'_>, u: UnitRef) -> bool {
-		let mut other = [0i32; 1];
-		let mut site = [0i32; 11];
-		let mut given = 0;
-		for k in Tutorial::GOOD_CITY_SITE..Tutorial::GOOD_CITY_SITE + 5 {
-			given += cx.gs.tutorial.given[k as usize];
-		}
+		let first = Tutorial::GOOD_CITY_SITE as usize;
+		let given: i32 = cx.gs.tutorial.given[first..first + 5].iter().sum();
 		if given >= 2 {
 			return false;
 		}
+		let mut site = [0i32; 11];
 		let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		Game::city_site_value(cx.gs, x, y, owner, false, Some(&mut site));
-		let lesson = cx.gs.tutorial.city_site_kind(&mut site, &mut other);
+		let (lesson, _) = cx.gs.tutorial.city_site_kind(&site);
 		if lesson >= NO_LESSON {
 			return false;
 		}
@@ -371,10 +335,10 @@ impl Tutorial {
 		if !can_do(cx, u, JOB_MINE) {
 			return false;
 		}
-		let terrain = |gs: &GameState| gs.tiles[tile_of(gs, u)].terrain_type();
-		let text = if terrain(cx.gs) == Tile::MOUNTAINS {
+		let terrain = cx.gs.tiles[tile_of(cx.gs, u)].terrain_type();
+		let text = if terrain == Tile::MOUNTAINS {
 			cx.gs.tutorial.texts[3].clone()
-		} else if terrain(cx.gs) == Tile::HILLS {
+		} else if terrain == Tile::HILLS {
 			cx.gs.tutorial.texts[2].clone()
 		} else {
 			return false;
@@ -422,10 +386,9 @@ impl Tutorial {
 		if cx.gs.tutorial.given[Tutorial::STRATEGIC_LUXURY as usize] != 0 {
 			return false;
 		}
-		let r = Tutorial::luxury_near(cx.gs, u);
-		if r == -1 {
+		let Some(r) = Tutorial::luxury_near(cx.gs, u) else {
 			return false;
-		}
+		};
 		let name = scenario::resource(cx.gs, r).name.view().to_vec();
 		param(cx, 0, Some(&name));
 		let Some(city) = nearest_city(cx.gs, u) else {
@@ -453,7 +416,8 @@ impl Tutorial {
 			return false;
 		};
 		let citizens = &cx.gs.cities[city].citizens;
-		if citizens.last - citizens.free_count + 1 <= 3 {
+		let count = citizens.last - citizens.free_count + 1;
+		if count <= 3 {
 			return false;
 		}
 		let name = city_name(cx.gs, city);
@@ -464,28 +428,27 @@ impl Tutorial {
 	}
 
 	/// (0x005b1d10) The first unit type that needs `resource` among its
-	/// three, or -1; its tutorial is unread.
-	pub fn unit_type_needing(gs: &mut GameState, resource: i32) -> i32 {
-		let count = gs.scenario.unit_type_count;
-		for t in 0..count {
-			let r#type = scenario::unit_type(gs, t);
-			if r#type.required_resources.contains(&resource) {
-				return t;
-			}
-		}
-		-1
+	/// three, or none; its tutorial is unread.
+	pub fn unit_type_needing(gs: &GameState, resource: i32) -> Option<i32> {
+		(0..gs.scenario.unit_type_count).find(|&t| {
+			scenario::unit_type(gs, t)
+				.required_resources
+				.contains(&resource)
+		})
 	}
 
 	/// (0x005b1d60) Of a site's value's counts (game_city_site_value's
 	/// record), the lesson of the good city site that the largest of its
-	/// first five calls for, or 22 for none: none where they make fewer than
-	/// 3; where its next three make less than its last two and more than one
-	/// lesson was given, none, and its fresh water's for `other`; else
-	/// `other` the largest of its next three, and the lesson by the largest
-	/// of the five (or the next three's first above 3): the resources', the
-	/// food's, the commerce's, the fresh water's, the coast's, or for a first
-	/// count of the three the resources' where it is set.
-	pub fn city_site_kind(&mut self, site: &mut [i32], other: &mut [i32]) -> i32 {
+	/// first five calls for, or 22 for none, and its other answer, which is
+	/// unset where they make fewer than 3. The lesson is none where they make
+	/// fewer than 3; where its next three make less than its last two and
+	/// more than one lesson was given, none, and its fresh water's for the
+	/// other; else the other the largest of its next three, and the lesson
+	/// by the largest of the five (or the next three's first above 3): the
+	/// resources', the food's, the commerce's, the fresh water's, the
+	/// coast's, or for a first count of the three the resources' where it is
+	/// set.
+	pub fn city_site_kind(&self, site: &[i32]) -> (i32, Option<i32>) {
 		let at = |k: u32| site[k as usize];
 		let mut best = 0u32;
 		let mut sum = at(0);
@@ -495,8 +458,8 @@ impl Tutorial {
 			}
 			sum += at(k);
 		}
-		if sum == 0 || sum < 3 {
-			return NO_LESSON;
+		if sum < 3 {
+			return (NO_LESSON, None);
 		}
 		if at(5) > 3 {
 			best = 5;
@@ -504,8 +467,7 @@ impl Tutorial {
 		if at(8) + at(7) + at(6) < at(10) + at(9) {
 			let given: i32 = self.given.iter().sum();
 			if given > 1 {
-				other[0] = 4;
-				return NO_LESSON;
+				return (NO_LESSON, Some(4));
 			}
 		}
 		let mut most = 0u32;
@@ -514,30 +476,24 @@ impl Tutorial {
 				most = k;
 			}
 		}
-		other[0] = most as i32;
-		match best {
+		let lesson = match best {
 			0 => 2,
 			2 => 3,
 			3 => 4,
 			4 => 5,
-			1 | 5 => {
-				if at(5) != 0 {
-					1
-				} else {
-					NO_LESSON
-				}
-			}
+			1 | 5 if at(5) != 0 => 1,
 			_ => NO_LESSON,
-		}
+		};
+		(lesson, Some(most as i32))
 	}
 
 	/// (0x005b1e90) A strategic resource near the unit.
-	pub fn strategic_resource_near(gs: &mut GameState, u: UnitRef) -> i32 {
+	pub fn strategic_resource_near(gs: &GameState, u: UnitRef) -> Option<i32> {
 		resource_near(gs, u, false)
 	}
 
 	/// (0x005b1fd0) A strategic luxury near the unit.
-	pub fn luxury_near(gs: &mut GameState, u: UnitRef) -> i32 {
+	pub fn luxury_near(gs: &GameState, u: UnitRef) -> Option<i32> {
 		resource_near(gs, u, true)
 	}
 }

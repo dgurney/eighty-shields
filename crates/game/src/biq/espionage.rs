@@ -30,9 +30,8 @@ impl Espionage {
 	/// and the records whose base_cost it sets for a file before 2.10.
 	pub const EXPECTED_COUNT: i32 = 9;
 
-	/// The texts alone, then the numbers as one group. Returns fseek's
-	/// result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// The texts alone, then the numbers as one group.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.description);
@@ -40,19 +39,19 @@ impl Espionage {
 		r.field_of(&mut self.civilopedia_entry);
 		let _ = r.field_of(&mut self.performed_by) && r.field_of(&mut self.base_cost);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.description);
 		w.one_field(&self.name);
 		w.one_field(&self.civilopedia_entry);
 		w.one_field(&self.performed_by);
 		w.one_field(&self.base_cost);
-		w.finish()
+		w.finish();
 	}
 }
 

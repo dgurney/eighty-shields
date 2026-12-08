@@ -43,18 +43,18 @@ const ADVANCE_TOPS: [[i32; 4]; 5] = [
 
 /// The heading of a row of what a tech allows, by the kind of its entries;
 /// none for the others'.
-fn row_label(kind: i32) -> u32 {
+fn row_label(kind: i32) -> Option<u32> {
 	match kind {
 		CivilopediaEntry::BONUS_RESOURCE
 		| CivilopediaEntry::LUXURY_RESOURCE
-		| CivilopediaEntry::STRATEGIC_RESOURCE => labels::RESOURCES,
-		CivilopediaEntry::GOVERNMENT => labels::GOVTS,
-		CivilopediaEntry::IMPROVEMENT => labels::CITY_IMPS,
-		CivilopediaEntry::WORKER_JOB => labels::ACTIONS,
-		CivilopediaEntry::UNIT => labels::UNITS_SECTION,
-		CivilopediaEntry::GREAT_WONDER => labels::GR_WONDERS,
-		CivilopediaEntry::SMALL_WONDER => labels::SM_WONDERS,
-		_ => 0,
+		| CivilopediaEntry::STRATEGIC_RESOURCE => Some(labels::RESOURCES),
+		CivilopediaEntry::GOVERNMENT => Some(labels::GOVTS),
+		CivilopediaEntry::IMPROVEMENT => Some(labels::CITY_IMPS),
+		CivilopediaEntry::WORKER_JOB => Some(labels::ACTIONS),
+		CivilopediaEntry::UNIT => Some(labels::UNITS_SECTION),
+		CivilopediaEntry::GREAT_WONDER => Some(labels::GR_WONDERS),
+		CivilopediaEntry::SMALL_WONDER => Some(labels::SM_WONDERS),
+		_ => None,
 	}
 }
 
@@ -92,28 +92,23 @@ impl Entry {
 		}
 		let tech = scenario::tech(cx.gs, record).clone();
 		// What it allows, in its list's order, and each's kind.
-		let mut allowed: Vec<(i32, i32)> = Vec::new();
-		let mut at = entry(cx, place).allowed.as_deref();
-		while let Some(node) = at {
-			allowed.push((node.entry, entry(cx, node.entry).kind));
-			at = node.next.as_deref();
-		}
+		let allowed: Vec<(i32, i32)> = entry(cx, place)
+			.allowed_places()
+			.map(|linked| (linked, entry(cx, linked).kind))
+			.collect();
 		let kind_of = |n: usize| allowed.get(n).map(|&(_, kind)| kind);
+		let is_tech = |&(_, kind): &(i32, i32)| kind == CivilopediaEntry::TECH;
 
 		// The techs it requires, in the box of as many.
-		let mut required = 0;
-		while required < 4 && tech.prerequisites[required] != -1 {
-			required += 1;
-		}
+		let required = tech.prerequisites.iter().take_while(|&&t| t != -1).count();
 		let heading = page.font(cx, page::HEADING_FONT);
 		let requires = label(cx, labels::REQUIRES_HEADING);
 		page.text_in(cx, heading, requires.as_deref(), 0x33, 0xf3);
 		if required != 0 {
 			let box_ = the_civilopedia(cx).advance_boxes[(4 - required) * 2].0;
 			page.draw_sprite(cx, box_, 0x6e, 0x108);
-			for k in 0..required {
-				let at = the_civilopedia(cx).link(CivilopediaEntry::TECH, tech.prerequisites[k]);
-				if at != -1 {
+			for (k, &prerequisite) in tech.prerequisites[..required].iter().enumerate() {
+				if let Some(at) = the_civilopedia(cx).link(CivilopediaEntry::TECH, prerequisite) {
 					page.link_at(cx, at, 0x7d, ADVANCE_TOPS[required][k] - 0x66, 3);
 				}
 			}
@@ -132,19 +127,15 @@ impl Entry {
 				text.len() as i32,
 			);
 		}
-		let mut techs = 0;
-		while kind_of(techs).is_some_and(|kind| kind != CivilopediaEntry::TECH) {
-			techs += 1;
-		}
-		let mut count = 0;
-		while kind_of(techs + count) == Some(CivilopediaEntry::TECH) {
-			count += 1;
-		}
+		let techs = allowed.iter().position(is_tech).unwrap_or(allowed.len());
+		let allowed_techs = &allowed[techs..];
+		let count = allowed_techs
+			.iter()
+			.take_while(|&linked| is_tech(linked))
+			.count();
 		if count > 4 {
 			let mut y = 0x108;
-			for k in 0..count {
-				let linked = allowed[techs + k].0;
-				cx.es.temp_str.chars[0] = 0;
+			for &(linked, _) in &allowed_techs[..count] {
 				let name = entry(cx, linked).name.view().to_vec();
 				let text = sprintf(
 					STR_NAME_LINK,
@@ -158,8 +149,7 @@ impl Entry {
 		} else if count != 0 {
 			let box_ = the_civilopedia(cx).advance_boxes[(4 - count) * 2 + 1].0;
 			page.draw_sprite(cx, box_, 0x11a, 0x108);
-			for k in 0..count {
-				let linked = allowed[techs + k].0;
+			for (k, &(linked, _)) in allowed_techs[..count].iter().enumerate() {
 				page.link_at(cx, linked, 0x16e, ADVANCE_TOPS[count][k] - 0x66, 4);
 			}
 		}
@@ -169,18 +159,14 @@ impl Entry {
 		// four at a time, which the two scroll bars move.
 		let allows = label(cx, labels::ALLOWS_HEADING);
 		page.text_in(cx, heading, allows.as_deref(), 0x33, 0x20e);
-		let mut only_techs = true;
-		let (mut rows, mut widest, mut run, mut last) = (0, 0, 0, -1);
-		for &(_, kind) in &allowed {
-			if kind == CivilopediaEntry::TECH {
-				continue;
-			}
-			only_techs = false;
-			if kind != last {
+		let only_techs = allowed.iter().all(is_tech);
+		let (mut rows, mut widest, mut run, mut last) = (0, 0, 0, None);
+		for &(_, kind) in allowed.iter().filter(|linked| !is_tech(linked)) {
+			if last != Some(kind) {
 				widest = widest.max(run);
 				run = 0;
 				rows += 1;
-				last = kind;
+				last = Some(kind);
 			}
 			run += 1;
 		}
@@ -200,47 +186,46 @@ impl Entry {
 			}
 			the_civilopedia_mut(cx).page_scrolled = 1;
 		}
-		// A run longer than the columns shown goes on as the next row.
-		let mut n = 0;
-		while kind_of(n) == Some(CivilopediaEntry::TECH) {
-			n += 1;
-		}
+		// A run longer than the columns shown goes on as the next row. The
+		// row and column scrolled to are the form's, which drawing the links
+		// does not change.
+		let (first_row, first_column) = {
+			let pedia = the_civilopedia(cx);
+			(pedia.row, pedia.column)
+		};
+		let mut n = allowed.iter().take_while(|&linked| is_tech(linked)).count();
 		let mut y = 0x227;
-		let mut row = 0;
-		while row < rows && row < the_civilopedia(cx).row + 3 {
+		for row in 0..rows.min(first_row + 3) {
 			page.plain_blue_links(cx);
 			let Some(kind) = kind_of(n) else {
 				break;
 			};
-			cx.es.temp_str.chars[0] = 0;
-			let heading = row_label(kind);
-			if heading != 0 {
-				let text = label(cx, heading).unwrap_or_default();
-				cx.es.temp_str.assign(&text);
+			match row_label(kind) {
+				Some(heading) => {
+					let text = label(cx, heading).unwrap_or_default();
+					cx.es.temp_str.assign(&text);
+				}
+				None => cx.es.temp_str.chars[0] = 0,
 			}
-			let first_row = the_civilopedia(cx).row;
 			if row >= first_row {
 				let text = temp(cx);
 				page.text(cx, Some(&text), 0x33, y + 3 + i32::from(row == first_row));
 			}
 			let mut x = 0x85;
-			let mut at = 0;
-			while at < the_civilopedia(cx).column + 4 && kind_of(n) == Some(kind) {
-				if row >= the_civilopedia(cx).row && at >= the_civilopedia(cx).column {
+			for at in 0..first_column + 4 {
+				if kind_of(n) != Some(kind) {
+					break;
+				}
+				if row >= first_row && at >= first_column {
 					let linked = allowed[n].0;
 					page.link_at(cx, linked, x, y, 6);
 					x += 0x64;
 				}
 				n += 1;
-				if n >= allowed.len() {
-					break;
-				}
-				at += 1;
 			}
-			if row >= the_civilopedia(cx).row {
+			if row >= first_row {
 				y += 0x32;
 			}
-			row += 1;
 		}
 
 		page.plain_blue_links(cx);
@@ -355,7 +340,7 @@ impl CivilopediaEntry {
 				let heading = page.font(cx, page::HEADING_FONT);
 				page.text_in(cx, heading, Some(&name), x + 0x25, top + y);
 				let cost = scenario::tech(cx.gs, record_at(cx, place)).cost;
-				page.format_number(cx, labels::COST, (cost as u32).wrapping_mul(10) as i32);
+				page.format_number(cx, labels::COST, cost.wrapping_mul(10));
 				let text = temp(cx);
 				let at = y + page.baseline(cx, page::HEADING_FONT) + top + 3;
 				page.text(cx, Some(&text), x + 0x25, at);

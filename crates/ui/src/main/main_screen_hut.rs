@@ -62,7 +62,7 @@ impl MainScreen {
 		extra: i32,
 	) {
 		let mine = |cx: &UiCx<'_>| player == cx.ui.windows.part::<MainScreen>(id).screen_player;
-		if !mine(cx) || kind as u32 > BARBARIANS as u32 {
+		if !mine(cx) || !(GOLD..=BARBARIANS).contains(&kind) {
 			return;
 		}
 		let count = match value {
@@ -82,7 +82,7 @@ impl MainScreen {
 			let name = scenario::civilization(cx.gs, 0)
 				.city_names
 				.as_ref()
-				.and_then(|names| names.get(tribe as u32 as usize))
+				.and_then(|names| names.get(usize::try_from(tribe).ok()?))
 				.map(|name| name.text.view().to_vec())
 				.unwrap_or_default();
 			param(cx, 0, &name);

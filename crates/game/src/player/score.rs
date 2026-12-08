@@ -210,16 +210,16 @@ impl HistoryTurn {
 				if a != 0 {
 					let e = entries[a];
 					if e != -1 {
-						if let Some(v) = at(&mut t.power, e) {
+						if let Some(v) = at(t.power.as_deref_mut(), e) {
 							*v += p.unknown_28;
 						}
-						if let Some(v) = at(&mut t.scores, e) {
+						if let Some(v) = at(t.scores.as_deref_mut(), e) {
 							*v += truncated_score(p);
 						}
-						if let Some(v) = at(&mut t.cultures, e) {
+						if let Some(v) = at(t.cultures.as_deref_mut(), e) {
 							*v += p.culture.total;
 						}
-						if points && let Some(v) = at(&mut t.victory_points, e) {
+						if points && let Some(v) = at(t.victory_points.as_deref_mut(), e) {
 							*v += p.victory_points[0];
 						}
 						continue;
@@ -227,19 +227,19 @@ impl HistoryTurn {
 					entries[a] = n;
 				}
 			}
-			if let Some(v) = at(&mut t.players, n) {
+			if let Some(v) = at(t.players.as_deref_mut(), n) {
 				*v = i as i32;
 			}
-			if let Some(v) = at(&mut t.power, n) {
+			if let Some(v) = at(t.power.as_deref_mut(), n) {
 				*v = p.unknown_28;
 			}
-			if let Some(v) = at(&mut t.scores, n) {
+			if let Some(v) = at(t.scores.as_deref_mut(), n) {
 				*v = truncated_score(p);
 			}
-			if let Some(v) = at(&mut t.cultures, n) {
+			if let Some(v) = at(t.cultures.as_deref_mut(), n) {
 				*v = p.culture.total;
 			}
-			if points && let Some(v) = at(&mut t.victory_points, n) {
+			if points && let Some(v) = at(t.victory_points.as_deref_mut(), n) {
 				*v = p.victory_points[0];
 			}
 			n += 1;

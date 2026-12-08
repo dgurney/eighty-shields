@@ -75,19 +75,14 @@ fn in_game(gs: &GameState, p: usize) -> bool {
 /// points left, thrice, its type's bombard strength, and twice its defence
 /// with its fortification's bonus by its hit points left.
 fn military_weight(gs: &mut GameState, u: UnitRef) -> i32 {
-	let left = |gs: &GameState| {
-		let most = Unit::max_hit_points(gs, u);
-		clamp_int(most - gs.units[u].damage, 0, 9999)
-	};
-	let attack_hp = left(gs);
-	let defence_hp = left(gs);
+	let hp = clamp_int(Unit::max_hit_points(gs, u) - gs.units[u].damage, 0, 9999);
 	let bonus = Unit::fortification_bonus(gs, u);
 	let defence = Unit::defence_strength(gs, u);
 	let bombard = scenario::unit_type(gs, gs.units[u].r#type).bombard_strength;
 	let attack = Unit::attack_strength(gs, u);
 	// The products and sums wrap, as the original's imul and add do.
-	let fortified = ((bonus as u32 + 100) * defence as u32 * defence_hp as u32) as i32 / 100;
-	(attack as u32 * attack_hp as u32 * 3 + bombard as u32 + fortified as u32 * 2) as i32
+	let fortified = (bonus + 100) * defence * hp / 100;
+	attack * hp * 3 + bombard + fortified * 2
 }
 
 impl AdvisorWords {
@@ -123,7 +118,7 @@ impl AdvisorWords {
 				city
 			}
 			3 => {
-				let turns = cx.gs.players[screen_player(cx) as u32 as usize].anarchy_turns;
+				let turns = cx.gs.players[screen_player(cx) as usize].anarchy_turns;
 				if turns < 1 {
 					return false;
 				}
@@ -181,7 +176,6 @@ impl AdvisorWords {
 	/// (CULTURALADVICEWONDER), each where its helper finds one; 5 always the
 	/// arts (CULTURALADVICEARTS). Whether a word was said.
 	pub fn culture_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
-		let culture = cx.ui.culture_advisor.id;
 		let word = |cx: &mut UiCx<'_>, found: bool, name: &[u8]| {
 			if found {
 				say(cx, name, text);
@@ -190,15 +184,15 @@ impl AdvisorWords {
 		};
 		match cx.ui.advisor_words.said[4] {
 			2 => {
-				let found = CultureAdvisor::improvement_advice(cx, culture);
+				let found = CultureAdvisor::improvement_advice(cx);
 				word(cx, found, STR_CULTURALADVICEIMPROVEMENT)
 			}
 			3 => {
-				let found = CultureAdvisor::opinion_advice(cx, culture);
+				let found = CultureAdvisor::opinion_advice(cx);
 				word(cx, found, STR_CULTURALADVICEOPINION)
 			}
 			4 => {
-				let found = CultureAdvisor::wonder_advice(cx, culture);
+				let found = CultureAdvisor::wonder_advice(cx);
 				word(cx, found, STR_CULTURALADVICEWONDER)
 			}
 			5 => {
@@ -219,7 +213,7 @@ impl AdvisorWords {
 	/// (SCIENCEADVICETECHRECOMMEND), where that is a tech. Whether a word was
 	/// said: the ranks' where their section is missing too.
 	pub fn science_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
-		let me = screen_player(cx) as u32 as usize;
+		let me = screen_player(cx) as usize;
 		let skipping = |cx: &mut UiCx<'_>, name: &[u8]| {
 			advisor_say_skipping(cx, name, text);
 			true
@@ -241,12 +235,10 @@ impl AdvisorWords {
 						behind += 1;
 					}
 				}
-				let name = if behind < ahead {
-					STR_SCIENCEADVICERANK_WEAK
-				} else if ahead == behind {
-					STR_SCIENCEADVICERANK_AVERAGE
-				} else {
-					STR_SCIENCEADVICERANK_STRONG
+				let name = match behind.cmp(&ahead) {
+					std::cmp::Ordering::Less => STR_SCIENCEADVICERANK_WEAK,
+					std::cmp::Ordering::Equal => STR_SCIENCEADVICERANK_AVERAGE,
+					std::cmp::Ordering::Greater => STR_SCIENCEADVICERANK_STRONG,
 				};
 				skipping(cx, name.get())
 			}
@@ -266,7 +258,7 @@ impl AdvisorWords {
 					return false;
 				}
 				let tech = Player::choose_research(cx.gs, me as i32, 0);
-				if tech == -1 || tech == cx.gs.scenario.tech_count as u32 as i32 {
+				if tech == -1 || tech == cx.gs.scenario.tech_count {
 					return false;
 				}
 				let name = scenario::tech(cx.gs, tech).name.view().to_vec();
@@ -292,11 +284,6 @@ impl AdvisorWords {
 	/// (MILITARYADVICEMOLE). Whether a word was said: where its section is
 	/// missing too.
 	pub fn military_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
-		// The line's parse position and AdvisorsForm::evaluate's results,
-		// deeper in this frame than the other words'.
-		let mut result_storage = Vec::new();
-		let mut result_value = 0;
-		let mut result_value_2 = 0;
 		let me = screen_player(cx);
 		let military = cx.ui.military_advisor.id;
 		let skipping = |cx: &mut UiCx<'_>, name: &[u8]| {
@@ -306,30 +293,26 @@ impl AdvisorWords {
 		match cx.ui.advisor_words.said[2] {
 			0 => {
 				let shown = MilitaryAdvisor::player_shown(cx, military);
-				if cx.gs.players[shown as u32 as usize].id == 0 {
+				if cx.gs.players[shown as usize].id == 0 {
 					return false;
 				}
 				let shown = MilitaryAdvisor::player_shown(cx, military);
-				if !in_game(cx.gs, shown as u32 as usize) {
+				if !in_game(cx.gs, shown as usize) {
 					return false;
 				}
 				let (mut mine, mut theirs) = (0i32, 0i32);
-				let mut k = 0;
-				while k <= cx.gs.unit_list.last {
-					let unit = cx.gs.unit_list.object(k);
-					k += 1;
-					let Some(u) = unit else {
+				for k in 0..=cx.gs.unit_list.last {
+					let Some(u) = cx.gs.unit_list.object(k) else {
 						continue;
 					};
 					let owner = cx.gs.units[u].owner;
 					if owner == MilitaryAdvisor::player_shown(cx, military) {
-						theirs =
-							(theirs as u32).wrapping_add(military_weight(cx.gs, u) as u32) as i32;
+						theirs = theirs.wrapping_add(military_weight(cx.gs, u));
 					} else if owner == screen_player(cx) {
-						mine = (mine as u32).wrapping_add(military_weight(cx.gs, u) as u32) as i32;
+						mine = mine.wrapping_add(military_weight(cx.gs, u));
 					}
 				}
-				let four_fifths = |v: i32| (v as u32).wrapping_mul(4) as i32 / 5;
+				let four_fifths = |v: i32| v.wrapping_mul(4) / 5;
 				let name = if mine < four_fifths(theirs) {
 					STR_MILITARYADVICERANK_WEAK
 				} else if theirs < four_fifths(mine) {
@@ -385,30 +368,18 @@ impl AdvisorWords {
 				if scenario::record(&cx.gs.scenario.espionage, 4).performed_by & kind == 0 {
 					return false;
 				}
-				let mut p = 1;
-				while p < 32 {
-					if in_game(cx.gs, p) {
-						let mine = &cx.gs.players[me as usize];
-						if mine.contact[p] & Player::HAS_CONTACT != 0
-							&& mine.spy[p] == 0
-							&& cx.gs.players[p].capital != -1
-						{
-							break;
-						}
-					}
-					p += 1;
-				}
-				if p == 32 {
+				let mine = &cx.gs.players[me as usize];
+				let target = (1..32).any(|p| {
+					in_game(cx.gs, p)
+						&& mine.contact[p] & Player::HAS_CONTACT != 0
+						&& mine.spy[p] == 0
+						&& cx.gs.players[p].capital != -1
+				});
+				if !target {
 					return false;
 				}
-				advisor_say_script(
-					cx,
-					STR_MILITARYADVICEMOLE,
-					text,
-					&mut result_storage,
-					&mut result_value,
-					&mut result_value_2,
-				);
+
+				say(cx, STR_MILITARYADVICEMOLE, text);
 				true
 			}
 			_ => false,

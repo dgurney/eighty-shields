@@ -36,14 +36,12 @@ fn earns(gs: &mut GameState, city: CityRef, b: i32) -> bool {
 
 fn add_income(gs: &mut GameState, city: CityRef) {
 	gs.cities[city].culture_income = 0;
-	let mut b = 0;
-	while b < gs.scenario.building_count {
+	for b in 0..gs.scenario.building_count {
 		if earns(gs, city, b) {
 			let income = gs.cities[city].culture_income;
 			let earned = points(gs, city, b);
 			gs.cities[city].culture_income = (earned + income).max(0);
 		}
-		b += 1;
 	}
 }
 
@@ -68,8 +66,8 @@ impl City {
 			return;
 		}
 		if gov.xenophobic != 0 {
-			let race = player(gs, owner as u32).race as u32;
-			let natives = City::count_citizens_of_race(gs, city, race as i32);
+			let race = player(gs, owner as u32).race;
+			let natives = City::count_citizens_of_race(gs, city, race);
 			let citizens = City::citizen_count(gs, city);
 			if citizens > 0 {
 				let share = f64::from(natives) / f64::from(citizens);
@@ -78,8 +76,7 @@ impl City {
 				}
 			}
 		}
-		let mut b = 0;
-		while b < gs.scenario.building_count {
+		for b in 0..gs.scenario.building_count {
 			if earns(gs, city, b) {
 				let culture = building_entry(gs, city, b).map_or(0, |e| e.culture);
 				let earned = points(gs, city, b);
@@ -87,7 +84,6 @@ impl City {
 					e.culture = earned + culture;
 				}
 			}
-			b += 1;
 		}
 		let c = &mut gs.cities[city];
 		let own = usize::from(c.owner);
@@ -123,7 +119,6 @@ fn cultural_level(
 	quiet: bool,
 	keep_borders: bool,
 ) {
-	const NONE: u32 = 0xFFFF_FFFF;
 	const BORDERS_TOLD: u32 = 8;
 	const MOST_LEVELS: i32 = 6;
 	let factor = cx.gs.scenario.rules.border_factor;
@@ -142,11 +137,11 @@ fn cultural_level(
 		return;
 	}
 	cx.gs.cities[city].culture_level = level;
-	let x = i32::from(cx.gs.cities[city].x) as u32;
-	let y = i32::from(cx.gs.cities[city].y) as u32;
+	let x = i32::from(cx.gs.cities[city].x);
+	let y = i32::from(cx.gs.cities[city].y);
 	if !keep_borders {
 		Map::recompute_borders(cx);
-		cx.ui.refresh_map(cx.gs, cx.es, x as i32, y as i32, level);
+		cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 	}
 	if old <= 2 && level <= 2 {
 		City::assign_citizens(cx.gs, city, 1);
@@ -157,15 +152,14 @@ fn cultural_level(
 		if level > old {
 			let flags = player(cx.gs, screen as u32).flags;
 			if flags & BORDERS_TOLD != 0 || is_multiplayer(cx.gs) {
-				cx.ui
-					.map_message(cx.gs, cx.es, x as i32, y as i32, STR_CULTURE_BORDER, 1);
+				cx.ui.map_message(cx.gs, cx.es, x, y, STR_CULTURE_BORDER, 1);
 			} else {
 				let government = player(cx.gs, owner as u32).government;
 				let gender = Player::leader_gender(cx.gs, owner);
 				let title = leader_title(cx, government, gender).to_vec();
-				text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
+				text_param_string(cx.es, 0, &title, -1, -1);
 				let name = cx.gs.cities[city].name.view().to_vec();
-				text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
+				text_param_string(cx.es, 1, &name, -1, -1);
 				let networked = if is_multiplayer(cx.gs) {
 					Popup::NOT_NOW
 				} else {
@@ -177,14 +171,11 @@ fn cultural_level(
 			}
 		} else {
 			cx.ui
-				.map_message(cx.gs, cx.es, x as i32, y as i32, STR_CULTURE_BORDER_OVER, 1);
+				.map_message(cx.gs, cx.es, x, y, STR_CULTURE_BORDER_OVER, 1);
 		}
 	}
-	let reach = if level > old { level } else { old };
-	if cx
-		.ui
-		.tile_on_screen(cx.gs, x as i32, y as i32, -reach, -reach)
-	{
+	let reach = level.max(old);
+	if cx.ui.tile_on_screen(cx.gs, x, y, -reach, -reach) {
 		cx.ui.redraw_map();
 	}
 }
@@ -213,23 +204,16 @@ impl Culture {
 		if scenario::government(gs, gov).corruption == CATASTROPHIC {
 			return;
 		}
-		let mut per_turn = 0;
-		let mut i = 0;
-		while i <= gs.city_list.last {
-			if let Some(city) = crate::state::find_city(gs, i)
-				&& i32::from(gs.cities[city].owner) == p
-			{
-				per_turn += gs.cities[city].culture_income;
-			}
-			i += 1;
-		}
-		let level_of = |gs: &GameState, total: i32| gs.scenario.rules.culture_level(total);
+		let per_turn: i32 = (0..=gs.city_list.last)
+			.filter_map(|i| crate::state::find_city(gs, i))
+			.filter(|&city| i32::from(gs.cities[city].owner) == p)
+			.map(|city| gs.cities[city].culture_income)
+			.sum();
 		let culture = &mut gs.players[player as u32 as usize].culture;
 		culture.per_turn = per_turn.max(0);
-		let total = culture.total + culture.per_turn;
-		culture.total = if total < 0 { 0 } else { total };
+		culture.total = (culture.total + culture.per_turn).max(0);
 		let total = culture.total;
-		let level = level_of(gs, total);
+		let level = gs.scenario.rules.culture_level(total);
 		gs.players[player as u32 as usize].culture.level = level;
 	}
 }
@@ -237,23 +221,20 @@ impl Culture {
 /// The CULT record of one culture over another's (stdcall, its first
 /// argument not read): the record whose ratio_percent the ratio in a
 /// hundred reaches, the highest of them, else the lowest record.
-pub fn opinion(gs: &mut GameState, unused: u32, mine: i32, theirs: i32) -> i32 {
+pub fn opinion(gs: &GameState, unused: u32, mine: i32, theirs: i32) -> i32 {
 	let pct = f64::from(mine) * f64::from(FLOAT_100) / f64::from(theirs) + f64::from(FLOAT_HALF);
 	let ratio = ftol(pct);
 	let s = &gs.scenario;
-	let mut best = -1;
+	let ratio_of = |i: i32| scenario::record(&s.cultures, i).ratio_percent;
+	let mut best = None;
 	for i in 0..s.culture_count {
-		let r = scenario::record(&s.cultures, i).ratio_percent;
-		if best != -1 && r <= scenario::record(&s.cultures, best).ratio_percent {
-			continue;
-		}
-		if ratio >= r {
-			best = i;
+		let r = ratio_of(i);
+		if ratio >= r && best.is_none_or(|best| r > ratio_of(best)) {
+			best = Some(i);
 		}
 	}
-	if best != -1 {
-		return best;
-	}
-	best = s.lowest_culture_ratio_index;
-	if best == -1 { 0 } else { best }
+	best.unwrap_or(match s.lowest_culture_ratio_index {
+		-1 => 0,
+		lowest => lowest,
+	})
 }

@@ -54,7 +54,7 @@ const STR_ESPIONAGE_STEAL_TECH_FAILURE: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_F
 const STR_ESPIONAGE_STEAL_TECH_SUCCESS: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_SUCCESS";
 const STR_ESPIONAGE_STEAL_TECH_UNABLE: &[u8] = b"ESPIONAGE_MISSION_STEAL_TECH_UNABLE";
 
-const NONE: u32 = 0xFFFF_FFFF;
+const NONE: i32 = -1;
 const EMBASSY_PICTURE_KIND: i32 = 2;
 // The draws: of 100 against the chance, and the second's thresholds.
 const PERCENT: u32 = 100;
@@ -118,7 +118,7 @@ fn set_key(cx: &mut Cx<'_>, s: &[u8]) {
 }
 
 fn text(cx: &mut Cx<'_>, index: u32, s: &[u8]) {
-	text_param_string(cx.es, index, s, NONE as i32, NONE as i32);
+	text_param_string(cx.es, index, s, NONE, NONE);
 }
 
 fn government_title(cx: &mut Cx<'_>, q: i32) -> Vec<u8> {
@@ -128,7 +128,7 @@ fn government_title(cx: &mut Cx<'_>, q: i32) -> Vec<u8> {
 }
 
 fn tell(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
-	popup.text(cx, key, NONE as i32, None, 0);
+	popup.text(cx, key, NONE, None, 0);
 	popup.show(cx);
 }
 
@@ -212,14 +212,13 @@ fn reveal_around(
 	p: i32,
 	x: i32,
 	y: i32,
-	dx: &mut i32,
-	dy: &mut i32,
 	wrap: impl Fn(&Map, i32, i32) -> (i32, i32),
 ) {
 	for n in 0..REVEALED {
-		neighbor_offset(n, dx, dy);
+		let (mut dx, mut dy) = (0, 0);
+		neighbor_offset(n, &mut dx, &mut dy);
 		let map = &cx.gs.scenario.map;
-		let (nx, ny) = wrap(map, x + *dx, y + *dy);
+		let (nx, ny) = wrap(map, x + dx, y + dy);
 		if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 			continue;
 		}
@@ -228,12 +227,14 @@ fn reveal_around(
 }
 
 /// The thefts' and the sabotage's key, the expose's suffix, and the
-/// exposure's draw: the second key a success may end with.
-fn key_exposed(cx: &mut Cx<'_>, e: &Mission, below: i32, exposed: &mut bool) {
-	*exposed = draw(cx.gs, PERCENT) < below;
-	if *exposed && e.owner == cx.ui.screen_player() {
+/// exposure's draw: the second key a success may end with. Whether it is
+/// exposed.
+fn key_exposed(cx: &mut Cx<'_>, e: &Mission, below: i32) -> bool {
+	let exposed = draw(cx.gs, PERCENT) < below;
+	if exposed && e.owner == cx.ui.screen_player() {
 		cx.es.temp_append(STR_ESPIONAGE_EXPOSED);
 	}
+	exposed
 }
 
 fn temp_text(cx: &Cx<'_>) -> Vec<u8> {
@@ -266,10 +267,8 @@ impl Espionage {
 			let size = cx.gs.cities[city].population.size;
 			let level = if size > most[1] {
 				2
-			} else if size > most[0] {
-				1
 			} else {
-				0
+				usize::from(size > most[0])
 			};
 			let name = cx.gs.scenario.rules.city_level_names[level].view().to_vec();
 			text(cx, 2, &name);
@@ -377,8 +376,6 @@ impl Espionage {
 }
 
 fn investigation(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let mut result_storage = 0;
-	let mut result_value = 0;
 	let e = mission_of(cx.gs, player, slot);
 	let Some(city) = city_at(cx.gs, e.city) else {
 		return;
@@ -390,18 +387,10 @@ fn investigation(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		i32::from(cx.gs.cities[city].x),
 		i32::from(cx.gs.cities[city].y),
 	);
-	reveal_around(
-		cx,
-		e.owner,
-		x,
-		y,
-		&mut result_storage,
-		&mut result_value,
-		|map, x, y| {
-			let nx = map.wrap_x(x);
-			(nx, map.wrap_y(y))
-		},
-	);
+	reveal_around(cx, e.owner, x, y, |map, x, y| {
+		let nx = map.wrap_x(x);
+		(nx, map.wrap_y(y))
+	});
 	if e.owner != cx.ui.screen_player() {
 		return;
 	}
@@ -441,22 +430,11 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		tell(cx, popup, STR_ESPIONAGE_STEAL_TECH_FAILURE);
 		return;
 	}
-	let mut found = false;
-	let techs = cx.gs.scenario.tech_count;
-	let mut t = 0;
-	while t < techs && !found {
-		let tech = t;
-		t += 1;
-		if !Player::has_tech(cx.gs, victim, tech) {
-			continue;
-		}
-		if Player::has_tech(cx.gs, e.owner, tech) {
-			continue;
-		}
-		if scenario::tech(cx.gs, tech).era != -1 {
-			found = true;
-		}
-	}
+	let found = (0..cx.gs.scenario.tech_count).any(|tech| {
+		Player::has_tech(cx.gs, victim, tech)
+			&& !Player::has_tech(cx.gs, e.owner, tech)
+			&& scenario::tech(cx.gs, tech).era != -1
+	});
 	if !found {
 		if e.owner != cx.ui.screen_player() {
 			return;
@@ -603,8 +581,7 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 2, &name);
 	}
 	let succeeded = draw(cx.gs, PERCENT) < e.chance;
-	let mut exposed = true;
-	if succeeded {
+	let exposed = if succeeded {
 		if e.owner == cx.ui.screen_player() {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let mut pronoun = [0u8; 0x18];
@@ -612,7 +589,7 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			text(cx, 3, until_nul(&pronoun));
 			cx.es.temp_append(STR_ESPIONAGE_STEAL_PLANS_SUCCESS);
 		}
-		key_exposed(cx, &e, PLANS_EXPOSED, &mut exposed);
+		let exposed = key_exposed(cx, &e, PLANS_EXPOSED);
 		let victim = owner_of(cx.gs, city);
 		if is_multiplayer(cx.gs)
 			&& (player_is_human(cx.gs, cx.gs.players[at(e.owner)].id)
@@ -623,9 +600,13 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		} else {
 			cx.gs.players[at(e.owner)].contact[at(victim)] |= CONTACT_PLANS;
 		}
-	} else if e.owner == cx.ui.screen_player() {
-		set_key(cx, STR_ESPIONAGE_STEAL_PLANS_FAILURE);
-	}
+		exposed
+	} else {
+		if e.owner == cx.ui.screen_player() {
+			set_key(cx, STR_ESPIONAGE_STEAL_PLANS_FAILURE);
+		}
+		true
+	};
 	if exposed {
 		if owner_of(cx.gs, city) == cx.ui.screen_player() {
 			spy_texts(cx, e.owner);
@@ -662,7 +643,7 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	if cx.gs.cities[city].id == cx.gs.players[at(owner)].capital {
 		base -= CAPITAL_PENALTY;
 	}
-	if City::count_improvements_with_flag(cx.gs, city, PROPAGANDA_FLAG) as u32 != 0 {
+	if City::count_improvements_with_flag(cx.gs, city, PROPAGANDA_FLAG) != 0 {
 		base -= IMPROVEMENT_PENALTY;
 	}
 	let status = cx.gs.cities[city].status;
@@ -677,10 +658,7 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	base += scenario::record(relations, cx.gs.players[at(owner)].government).bribery_modifier;
 	let mut won = 0;
 	let spy_race = cx.gs.players[at(e.owner)].race;
-	let mut i = 0;
-	while i <= cx.gs.cities[city].citizens.last {
-		let at_slot = i;
-		i += 1;
+	for at_slot in 0..=cx.gs.cities[city].citizens.last {
 		let Some(z) = cx.gs.cities[city].citizens.object(at_slot) else {
 			continue;
 		};
@@ -751,21 +729,21 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 4, &name);
 	}
 	let succeeded = draw(cx.gs, PERCENT) < e.chance;
-	let mut exposed = true;
-	if succeeded {
+	let exposed = if succeeded {
 		if e.owner == cx.ui.screen_player() {
 			set_key(cx, STR_ESPIONAGE_SABOTAGE_SUCCESS);
 			let order = cx.gs.cities[city].order;
 			let id = order.id;
-			if order.r#type == ORDER_IMPROVEMENT {
-				let name = scenario::building(cx.gs, id).name.view().to_vec();
-				text(cx, 1, &name);
-			} else if order.r#type == ORDER_UNIT {
-				let name = scenario::unit_type(cx.gs, id).name.view().to_vec();
+			let name = match order.r#type {
+				ORDER_IMPROVEMENT => Some(scenario::building(cx.gs, id).name.view().to_vec()),
+				ORDER_UNIT => Some(scenario::unit_type(cx.gs, id).name.view().to_vec()),
+				_ => None,
+			};
+			if let Some(name) = name {
 				text(cx, 1, &name);
 			}
 		}
-		key_exposed(cx, &e, SABOTAGE_EXPOSED, &mut exposed);
+		let exposed = key_exposed(cx, &e, SABOTAGE_EXPOSED);
 		let half = cx.gs.cities[city].shields / 2;
 		let cost = City::order_cost(cx.gs, city);
 		let shields = if half < cost {
@@ -774,9 +752,13 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			City::order_cost(cx.gs, city)
 		};
 		cx.gs.cities[city].shields = shields;
-	} else if e.owner == cx.ui.screen_player() {
-		set_key(cx, STR_ESPIONAGE_SABOTAGE_FAILURE);
-	}
+		exposed
+	} else {
+		if e.owner == cx.ui.screen_player() {
+			set_key(cx, STR_ESPIONAGE_SABOTAGE_FAILURE);
+		}
+		true
+	};
 	if exposed {
 		let owner = owner_of(cx.gs, city);
 		if e.owner == cx.ui.screen_player() {
@@ -829,16 +811,19 @@ fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	let victim = owner_of(cx.gs, city);
 	let has_spy = cx.gs.players[at(victim)].spy[at(e.owner)] != 0;
 	let succeeded = has_spy && !failed;
-	let mut exposed = true;
-	if succeeded {
+	let exposed = if succeeded {
 		if e.owner == cx.ui.screen_player() {
 			set_key(cx, STR_ESPIONAGE_EXPOSE_SPY_SUCCESS);
 		}
-		key_exposed(cx, &e, EXPOSURE_EXPOSED, &mut exposed);
+		let exposed = key_exposed(cx, &e, EXPOSURE_EXPOSED);
 		cx.gs.players[at(victim)].spy[at(e.owner)] = 0;
-	} else if e.owner == cx.ui.screen_player() {
-		set_key(cx, STR_ESPIONAGE_EXPOSE_SPY_FAILURE);
-	}
+		exposed
+	} else {
+		if e.owner == cx.ui.screen_player() {
+			set_key(cx, STR_ESPIONAGE_EXPOSE_SPY_FAILURE);
+		}
+		true
+	};
 	if exposed {
 		if owner_of(cx.gs, city) == cx.ui.screen_player() {
 			spy_texts(cx, e.owner);
@@ -867,8 +852,6 @@ fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 
 impl Player {
 	pub fn establish_embassy(cx: &mut Cx<'_>, player: i32, q: i32) -> bool {
-		let mut dx_storage = 0;
-		let mut dy_storage = 0;
 		cx.gs.players[at(player)].embassy[at(q)] = 1;
 		let Some(capital) = city_at(cx.gs, cx.gs.players[at(q)].capital) else {
 			return false;
@@ -877,36 +860,28 @@ impl Player {
 			i32::from(cx.gs.cities[capital].x),
 			i32::from(cx.gs.cities[capital].y),
 		);
-		reveal_around(
-			cx,
-			player,
-			x,
-			y,
-			&mut dx_storage,
-			&mut dy_storage,
-			|map, mut x, mut y| {
-				let wraps = map.wrap_flags;
-				if wraps & Map::WRAPS_X != 0 {
-					x = if x < 0 {
-						x + map.width
-					} else if x >= map.width {
-						x - map.width
-					} else {
-						x
-					};
-				}
-				if wraps & Map::WRAPS_Y != 0 {
-					y = if y < 0 {
-						y + map.height
-					} else if y >= map.height {
-						y - map.height
-					} else {
-						y
-					};
-				}
-				(x, y)
-			},
-		);
+		reveal_around(cx, player, x, y, |map, mut x, mut y| {
+			let wraps = map.wrap_flags;
+			if wraps & Map::WRAPS_X != 0 {
+				x = if x < 0 {
+					x + map.width
+				} else if x >= map.width {
+					x - map.width
+				} else {
+					x
+				};
+			}
+			if wraps & Map::WRAPS_Y != 0 {
+				y = if y < 0 {
+					y + map.height
+				} else if y >= map.height {
+					y - map.height
+				} else {
+					y
+				};
+			}
+			(x, y)
+		});
 		true
 	}
 

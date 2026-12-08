@@ -23,7 +23,6 @@ use crate::unit::UnitRef;
 fn next_action(kind: i32) -> i32 {
 	match kind {
 		2 => 2,
-		6 | 7 | 10 | 12 => 0,
 		3 => 4,
 		4 => 5,
 		5 => 3,
@@ -47,7 +46,7 @@ fn frame_count(es: &EngineState, a: &Animation, kind: i32) -> i32 {
 }
 
 fn art_has(es: &EngineState, a: &Animation, kind: i32) -> bool {
-	art(es, a).has(kind as u32) as u8 != 0
+	art(es, a).has(kind as u32) != 0
 }
 
 /// The kinds whose sound plays once: an aircraft's flight (2), the workers'
@@ -83,18 +82,13 @@ impl Step<'_> {
 		let count = frame_count(es, a, a.kind);
 		if a.frame < count {
 			let k = a.kind;
-			let cut = (k == 3 && kind != 4 && kind != 5)
+			let cut = (k == 3 && !matches!(kind, 4 | 5))
 				|| (k == 7 && kind != 0 && kind != k)
 				|| a.moving != 0
 				|| k == 2
 				|| kind == 6;
-			if !cut {
-				if k != 1 && k != 8 {
-					return;
-				}
-				if kind == 1 {
-					return;
-				}
+			if !cut && (!matches!(k, 1 | 8) || kind == 1) {
+				return;
 			}
 		}
 		let old = a.kind;
@@ -115,7 +109,7 @@ impl Step<'_> {
 			a.holds_last_frame = 0;
 		}
 		if a.holds_last_frame != 0 {
-			if old != 7 && old != 6 && old != 0xc {
+			if !matches!(old, 6 | 7 | 0xc) {
 				a.holds_last_frame = 0;
 			}
 			let count = frame_count(self.es, a, a.kind);
@@ -159,7 +153,7 @@ impl Step<'_> {
 			self.play(queued, d);
 		} else {
 			let (rest, k) = (a.rest_kind, a.kind);
-			if k != rest && k != 3 && k != 4 && k != 5 && k != 6 && k != 9 {
+			if k != rest && !matches!(k, 3..=6 | 9) {
 				let d = a.playing_direction;
 				self.play(rest, d);
 			}
@@ -183,13 +177,9 @@ impl Step<'_> {
 		let rate = f64::from(fast_speed as f32) * f64::from(a.speed.get());
 		let duration = distance / rate;
 		if duration > 0.0 {
-			let mut partial = false;
-			if dx != 0 {
-				partial = !(duration <= f64::from(a.move_x.get()));
-			}
-			if !partial && dy2 != 0 {
-				partial = !(duration <= f64::from(a.move_y.get()));
-			}
+			// A negated `<=`, as the original compares: a NaN makes it partial.
+			let partial = (dx != 0 && !(duration <= f64::from(a.move_x.get())))
+				|| (dy2 != 0 && !(duration <= f64::from(a.move_y.get())));
 			if partial {
 				let inv = 1.0f64 / duration;
 				let ix = ftol((inv * f64::from(a.move_x.get())) * f64::from(dx));
@@ -261,7 +251,7 @@ impl Step<'_> {
 		}
 		let a = &self.gs.units[self.u].animation;
 		let last = a.last_kind;
-		if a.next_kind == 0 && last != 7 && last != 0xc {
+		if a.next_kind == 0 && !matches!(last, 7 | 0xc) {
 			if a.queued_kind != 0 {
 				let (q, d) = (a.queued_kind, a.last_direction);
 				self.play(q, d);
@@ -281,7 +271,7 @@ impl Step<'_> {
 		if a.frame < frame_count(self.es, a, a.kind) {
 			return;
 		}
-		if a.last_kind == 7 || a.last_kind == 0xc {
+		if matches!(a.last_kind, 7 | 0xc) {
 			let d = a.last_direction;
 			self.play(0, d);
 			return;
@@ -322,10 +312,7 @@ impl Step<'_> {
 	/// else a kind in place; a move's end stops it.
 	fn run(&mut self) {
 		let left = |a: &Animation| f64::from(a.pending.get()) != 0.0;
-		if !left(&self.gs.units[self.u].animation) {
-			return;
-		}
-		loop {
+		while left(&self.gs.units[self.u].animation) {
 			let a = self.a();
 			let (kind, direction) = (a.kind, a.playing_direction);
 			a.last_kind = kind;
@@ -348,16 +335,13 @@ impl Step<'_> {
 					self.a().moving = 0;
 					return;
 				}
-				if kind == 7 || kind == 6 || kind == 0xc {
+				if matches!(kind, 6 | 7 | 0xc) {
 					a.holds_last_frame = 1;
 				}
 				self.step_still();
 			} else {
 				self.a().moving = 1;
 				self.step_move();
-			}
-			if !left(&self.gs.units[self.u].animation) {
-				return;
 			}
 		}
 	}

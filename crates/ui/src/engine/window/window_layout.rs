@@ -5,7 +5,7 @@ use civ3_engine::regions::{UiRect, WindowId};
 use civ3_jgl::graphsy::Graphsy;
 
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window, WindowCallback};
+use crate::engine::form::{Form, SurfaceAt, Window};
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::state::UiCx;
 
@@ -39,26 +39,27 @@ impl Window {
 	pub fn resize(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		width: i32,
-		height: i32,
-		client: u32,
-		unused: u32,
+		mut width: i32,
+		mut height: i32,
+		mut client: u32,
+		_bits: u32,
 	) -> u32 {
-		let (mut width, mut height, mut client) = (width, height, client);
 		if !dispatch::has_drawing_surface(cx, id) {
 			dispatch::adjust_resize(cx, id, &mut width, &mut height, &mut client);
 		}
-		let mut frame = true;
-		if client != 0 {
+		let frame = if client == 0 {
+			true
+		} else {
 			let window = cx.ui.windows.window_mut(id);
 			if window.style & Window::CHILD == 0 {
 				window.area_right = (window.area_left as u32 + width as u32) as i32;
 				window.area_bottom = (window.area_top as u32 + height as u32) as i32;
-				frame = false;
+				false
 			} else {
 				Window::outer_size(cx, id, &mut width, &mut height);
+				true
 			}
-		}
+		};
 		if frame {
 			let window = cx.ui.windows.window_mut(id);
 			window.right = (window.left as u32 + width as u32) as i32;
@@ -82,8 +83,8 @@ impl Window {
 		}
 		dispatch::draw_frame(cx, id);
 		debug_trace();
-		let mut clip = cx.ui.windows.window(id).clip_area;
-		Window::update_clip(cx, id, &mut clip);
+		let clip = cx.ui.windows.window(id).clip_area;
+		Window::update_clip(cx, id, clip);
 		if let Some(root) = cx.ui.windows.window(id).routing_root
 			&& root != id
 		{
@@ -111,52 +112,42 @@ impl Form {
 	pub fn resize(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		width: i32,
-		height: i32,
-		client: u32,
+		mut width: i32,
+		mut height: i32,
+		mut client: u32,
 		bits: u32,
 	) -> u32 {
-		let (mut width, mut height, mut client) = (width, height, client);
 		dispatch::adjust_resize(cx, id, &mut width, &mut height, &mut client);
 		if client != 0 {
-			if width < 1 {
-				width = 1;
-			}
-			if height < 1 {
-				height = 1;
-			}
+			width = width.max(1);
+			height = height.max(1);
 		} else {
 			let (mut min_width, mut min_height) = (1, 1);
 			Window::outer_size(cx, id, &mut min_width, &mut min_height);
-			if width < min_width {
-				width = min_width;
-			}
-			if height < min_height {
-				height = min_height;
-			}
+			width = width.max(min_width);
+			height = height.max(min_height);
 			Window::inner_size(cx, id, &mut width, &mut height);
 		}
 		cx.es.surface_creating = 1;
 		let depth = cx.ui.windows.window(id).flags >> 28 & 8;
-		let (w, h) = (width, height);
 		let result = cx.engine(|calls, ui| {
 			let surface = &mut ui.windows.part_mut::<Form>(id).surface;
-			surface.init(calls, w as u32, h as u32, bits, 0, depth, 0)
+			surface.init(calls, width as u32, height as u32, bits, 0, depth, 0)
 		});
 		cx.es.surface_creating = 0;
 		if result != 0 {
 			return result;
 		}
-		Window::resize(cx, id, w, h, 1, 0)
+		Window::resize(cx, id, width, height, 1, 0)
 	}
 }
 
 impl Window {
 	/// The window's parts fitted to its client area: its vertical scroll
 	/// bar down its right side and its horizontal one along its bottom
-	/// (unless flag 0x40), short of each other; then its resize callback
-	/// (+0x230) and its slot 0x5c with the size it was given, and the
-	/// caption buttons' places.
+	/// (unless flag 0x40), short of each other; then its slot 0x5c with the
+	/// size it was given (its resize callback at +0x230, which would come
+	/// first, is never set), and the caption buttons' places.
 	pub fn fit(cx: &mut UiCx<'_>, id: WindowId, width: u32, height: u32) {
 		cx.ui.ui_defaults.handling = Some(id);
 		if cx.ui.windows.window(id).flags & 0x40 == 0 {
@@ -193,10 +184,6 @@ impl Window {
 					.expect("the horizontal bar");
 				dispatch::resize(cx, hbar, bar_w as i32, bar_h as i32, 0, 0);
 			}
-		}
-		if let Some(resized) = cx.ui.windows.window(id).resize_callback {
-			let callback: WindowCallback = resized;
-			match callback {}
 		}
 		dispatch::resized(cx, id, width, height);
 		Window::place_caption_buttons(cx, id);

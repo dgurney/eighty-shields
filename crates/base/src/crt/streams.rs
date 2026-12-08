@@ -161,13 +161,11 @@ pub fn file_length(file: &CrtFile) -> u32 {
 
 /// fscanf's source.
 impl super::scan::Source for CrtFile {
-	fn get(&mut self) -> i32 {
-		self.stream.get().map_or(super::scan::END, i32::from)
+	fn get(&mut self) -> Option<u8> {
+		self.stream.get()
 	}
-	fn unget(&mut self, byte: i32) {
-		if byte != super::scan::END {
-			self.stream.unget(byte as u8);
-		}
+	fn unget(&mut self, byte: u8) {
+		self.stream.unget(byte);
 	}
 }
 

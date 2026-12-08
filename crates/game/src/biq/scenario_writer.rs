@@ -3,8 +3,8 @@
 //! fixed order: BLDG to WSIZ (the rules, FLAV among them), the map's WCHR,
 //! WMAP, TILE and CONT, then SLOC, CITY, UNIT and CLNY, then GAME and LEAD.
 //! A section is its tag and its count, `fwrite(&x, 4, 1, file)` each, then
-//! each record by the record's write (writer.rs), with the count and the
-//! array read again before each record. The writer writes the sections of
+//! each record by the record's write (writer.rs). The writer writes the
+//! sections of
 //! BLDG to PRTO, FLAV and RULE itself, as the original inlines them, and has
 //! the section writers write the others; then it flushes the file, takes its
 //! length for biq_size and closes it.
@@ -32,7 +32,6 @@ use crate::biq::game_rules::{GameSetup, Rules};
 use crate::biq::government::Government;
 use crate::biq::leader::Leader;
 use crate::biq::map_objects::{City, Colony, StartLocation, Unit};
-use crate::biq::records::record_at;
 use crate::biq::resource::Resource;
 use crate::biq::tech::Tech;
 use crate::biq::terrain::Terrain;
@@ -56,32 +55,25 @@ fn put(file: &mut CrtFile, value: u32) {
 	fwrite(&value.to_le_bytes(), 4, 1, file);
 }
 
-/// Each record of a section's array, by its write, as many as the count
-/// (read again before each record, as the section writers do).
-fn records<V>(
-	file: &mut CrtFile,
-	count: i32,
-	array: &mut Option<Vec<V>>,
-	mut write: impl FnMut(&mut V, &mut CrtFile) -> i32,
-) {
-	for i in 0..count {
-		if let Some(record) = record_at(array, i as u32 as usize) {
-			write(record, file);
-		}
-	}
+/// The records of a section's array that its count has, as far as the
+/// array has them.
+fn counted<V>(array: Option<&[V]>, count: i32) -> impl Iterator<Item = &V> {
+	array.unwrap_or_default().iter().take(count.max(0) as usize)
 }
 
-/// A section: its tag, its count and its records.
+/// A section: its tag, its count and its records, each by its write.
 fn section<V>(
 	file: &mut CrtFile,
 	tag: u32,
 	count: i32,
-	array: &mut Option<Vec<V>>,
-	write: impl FnMut(&mut V, &mut CrtFile) -> i32,
+	array: Option<&[V]>,
+	write: impl Fn(&V, &mut CrtFile),
 ) {
 	put(file, tag);
 	put(file, count as u32);
-	records(file, count, array, write);
+	for record in counted(array, count) {
+		write(record, file);
+	}
 }
 
 // ------------------------------------------------------------ VER#
@@ -89,8 +81,8 @@ fn section<V>(
 impl BiqVersion {
 	/// VER#'s record to `file`: its length, its fields after it, and then the
 	/// length again, at its place, as the sum of what fwrite wrote of them
-	/// (writer.rs). Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// (writer.rs).
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.unknown_4);
 		w.one_field(&self.unknown_8);
@@ -98,126 +90,126 @@ impl BiqVersion {
 		w.one_field(&self.minor);
 		w.one_field(&self.description);
 		w.one_field(&self.title);
-		w.finish()
+		w.finish();
 	}
 }
 
 // ------------------------------------------------------------ the section writers
 
 impl Scenario {
-	pub fn write_cities(&mut self, file: &mut CrtFile) {
+	pub fn write_cities(&self, file: &mut CrtFile) {
 		section(
 			file,
 			City::TAG,
 			self.city_count,
-			&mut self.cities,
+			self.cities.as_deref(),
 			City::write,
 		);
 	}
 
-	pub fn write_colonies(&mut self, file: &mut CrtFile) {
+	pub fn write_colonies(&self, file: &mut CrtFile) {
 		section(
 			file,
 			Colony::TAG,
 			self.colony_count,
-			&mut self.colonies,
+			self.colonies.as_deref(),
 			Colony::write,
 		);
 	}
 
-	pub fn write_leaders(&mut self, file: &mut CrtFile) {
+	pub fn write_leaders(&self, file: &mut CrtFile) {
 		section(
 			file,
 			Leader::TAG,
 			self.leader_count,
-			&mut self.leaders,
+			self.leaders.as_deref(),
 			Leader::write,
 		);
 	}
 
-	pub fn write_civilizations(&mut self, file: &mut CrtFile) {
+	pub fn write_civilizations(&self, file: &mut CrtFile) {
 		section(
 			file,
 			Civilization::TAG,
 			self.civilization_count,
-			&mut self.civilizations,
+			self.civilizations.as_deref(),
 			Civilization::write,
 		);
 	}
 
-	pub fn write_start_locations(&mut self, file: &mut CrtFile) {
+	pub fn write_start_locations(&self, file: &mut CrtFile) {
 		section(
 			file,
 			StartLocation::TAG,
 			self.start_location_count,
-			&mut self.start_locations,
+			self.start_locations.as_deref(),
 			StartLocation::write,
 		);
 	}
 
-	pub fn write_techs(&mut self, file: &mut CrtFile) {
+	pub fn write_techs(&self, file: &mut CrtFile) {
 		section(
 			file,
 			Tech::TAG,
 			self.tech_count,
-			&mut self.techs,
+			self.techs.as_deref(),
 			Tech::write,
 		);
 	}
 
+	/// TERR's records, which their write changes.
 	pub fn write_terrains(&mut self, file: &mut CrtFile) {
-		section(
-			file,
-			Terrain::TAG,
-			self.terrain_count,
-			&mut self.terrains,
-			Terrain::write,
-		);
+		put(file, Terrain::TAG);
+		put(file, self.terrain_count as u32);
+		let count = self.terrain_count.max(0) as usize;
+		for terrain in self.terrains.iter_mut().flatten().take(count) {
+			terrain.write(file);
+		}
 	}
 
-	pub fn write_worker_jobs(&mut self, file: &mut CrtFile) {
+	pub fn write_worker_jobs(&self, file: &mut CrtFile) {
 		section(
 			file,
 			WorkerJob::TAG,
 			self.worker_job_count,
-			&mut self.worker_jobs,
+			self.worker_jobs.as_deref(),
 			WorkerJob::write,
 		);
 	}
 
-	pub fn write_units(&mut self, file: &mut CrtFile) {
+	pub fn write_units(&self, file: &mut CrtFile) {
 		section(
 			file,
 			Unit::TAG,
 			self.unit_count,
-			&mut self.units,
+			self.units.as_deref(),
 			Unit::write,
 		);
 	}
 
-	pub fn write_world_sizes(&mut self, file: &mut CrtFile) {
+	pub fn write_world_sizes(&self, file: &mut CrtFile) {
 		section(
 			file,
 			WorldSize::TAG,
 			self.world_size_count,
-			&mut self.world_sizes,
+			self.world_sizes.as_deref(),
 			WorldSize::write,
 		);
 	}
 
-	pub fn write_game_setup(&mut self, file: &mut CrtFile) {
+	pub fn write_game_setup(&self, file: &mut CrtFile) {
 		put(file, GameSetup::TAG);
 		put(file, 1);
 		self.game_setup.write(file);
 	}
 
-	pub fn write_world_characteristics(gs: &mut GameState, file: &mut CrtFile) {
+	pub fn write_world_characteristics(gs: &GameState, file: &mut CrtFile) {
 		put(file, WORLD_CHARACTERISTICS_TAG);
 		put(file, 1);
 		gs.scenario.map.world.write_biq(file);
 	}
 
-	pub fn write_world_map(gs: &mut GameState, file: &mut CrtFile) {
+	pub fn write_world_map(gs: &GameState, file: &mut CrtFile) {
 		put(file, WORLD_MAP_TAG);
 		put(file, 1);
 		Map::write_biq(gs, file);
@@ -234,30 +226,22 @@ impl Scenario {
 		}
 	}
 
-	pub fn write_continents(gs: &mut GameState, file: &mut CrtFile) {
+	pub fn write_continents(gs: &GameState, file: &mut CrtFile) {
+		let map = &gs.scenario.map;
 		put(file, CONTINENTS_TAG);
-		put(file, gs.scenario.map.continent_count() as u32);
-		for i in 0..gs.scenario.map.continent_count() {
-			let continent = gs
-				.scenario
-				.map
-				.continents
-				.as_ref()
-				.and_then(|continents| continents.get(i as u32 as usize).copied());
-			if let Some(continent) = continent {
-				gs.continents[continent].write_biq(file);
-			}
+		put(file, map.continent_count() as u32);
+		for &continent in counted(map.continents.as_deref(), map.continent_count()) {
+			gs.continents[continent].write_biq(file);
 		}
 	}
 
 	/// The writer (path, mask): the file at `path` written anew, "BICQ", VER#
 	/// with the version 12.8, then the sections that the mask has, in the
 	/// original's order; biq_size the file's length. The mask's LEAD bit is
-	/// cleared where the scenario has no LEAD records or no human player. 0, or
-	/// 6 where the file cannot be opened. Only the mask's first three words are
-	/// read.
-	pub fn write_file(gs: &mut GameState, path: &[u8], mask: &mut [u32; 5]) -> i32 {
-		const CANNOT_OPEN: i32 = 6;
+	/// cleared where the scenario has no LEAD records or no human player.
+	/// Whether the file could be opened. Only the mask's first three words
+	/// are read.
+	pub fn write_file(gs: &mut GameState, path: &[u8], mut mask: [u32; 5]) -> bool {
 		let s = &mut *gs.scenario;
 		// Without LEAD records or a human player, no LEAD section.
 		if s.leader_count <= 0 || s.first_human_player < 0 {
@@ -265,7 +249,7 @@ impl Scenario {
 		}
 		let wanted = |word: usize, bits: u32| mask[word] & bits != 0;
 		let Some(mut file) = fopen(path, STR_WB) else {
-			return CANNOT_OPEN;
+			return false;
 		};
 		let f = &mut file;
 		put(f, Scenario::MAGIC_BICQ);
@@ -281,7 +265,7 @@ impl Scenario {
 				f,
 				Building::TAG,
 				s.building_count,
-				&mut s.buildings,
+				s.buildings.as_deref(),
 				Building::write,
 			);
 		}
@@ -290,7 +274,7 @@ impl Scenario {
 				f,
 				Citizen::TAG,
 				s.citizen_count,
-				&mut s.citizens,
+				s.citizens.as_deref(),
 				Citizen::write,
 			);
 		}
@@ -299,7 +283,7 @@ impl Scenario {
 				f,
 				Culture::TAG,
 				s.culture_count,
-				&mut s.cultures,
+				s.cultures.as_deref(),
 				Culture::write,
 			);
 		}
@@ -308,19 +292,19 @@ impl Scenario {
 				f,
 				Difficulty::TAG,
 				s.difficulty_count,
-				&mut s.difficulties,
+				s.difficulties.as_deref(),
 				Difficulty::write,
 			);
 		}
 		if wanted(0, 0x10) {
-			section(f, Era::TAG, s.era_count, &mut s.eras, Era::write);
+			section(f, Era::TAG, s.era_count, s.eras.as_deref(), Era::write);
 		}
 		if wanted(0, 0x20) {
 			section(
 				f,
 				Espionage::TAG,
 				s.espionage_count,
-				&mut s.espionage,
+				s.espionage.as_deref(),
 				Espionage::write,
 			);
 		}
@@ -329,7 +313,7 @@ impl Scenario {
 				f,
 				Experience::TAG,
 				s.experience_count,
-				&mut s.experience,
+				s.experience.as_deref(),
 				Experience::write,
 			);
 		}
@@ -345,7 +329,7 @@ impl Scenario {
 				f,
 				Resource::TAG,
 				s.resource_count,
-				&mut s.resources,
+				s.resources.as_deref(),
 				Resource::write,
 			);
 		}
@@ -354,7 +338,7 @@ impl Scenario {
 				f,
 				Government::TAG,
 				s.government_count,
-				&mut s.governments,
+				s.governments.as_deref(),
 				Government::write,
 			);
 		}
@@ -368,7 +352,7 @@ impl Scenario {
 				f,
 				UnitType::TAG,
 				s.unit_type_count,
-				&mut s.unit_types,
+				s.unit_types.as_deref(),
 				UnitType::write,
 			);
 		}
@@ -422,6 +406,6 @@ impl Scenario {
 		fflush(f);
 		s.biq_size = ftell(f) as u32;
 		fclose(file);
-		0
+		true
 	}
 }

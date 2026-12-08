@@ -6,7 +6,7 @@ use civ3_engine::animation::Animation;
 use civ3_engine::state::EngineState;
 
 use crate::engine::dataio::{DataIOBase, copy_saved};
-use crate::list_classes::{LIST_ITEM_VTABLE, UNIT_BASE_ITEM_VTABLE, UNIT_ITEM_VTABLE};
+use crate::list_classes::{UNIT_BASE_ITEM_VTABLE, UNIT_ITEM_VTABLE};
 use crate::map::TileRef;
 use crate::object_lifetimes::{
 	place_of, read_record_at, save_block, save_tail, set_block_at, write_record_at,
@@ -48,7 +48,7 @@ const OLDEST_PATH_LENGTH: [SavedRange; 2] = [
 
 /// Which of the oldest records' ends a save has.
 fn oldest_end(gs: &GameState) -> usize {
-	if gs.save_minor != 0 { 1 } else { 0 }
+	usize::from(gs.save_minor != 0)
 }
 
 fn read_unit_record(gs: &mut GameState, unit: UnitRef, range: &SavedRange, bytes: &[u8]) -> u32 {
@@ -83,43 +83,29 @@ impl Unit {
 	/// allocator, which nothing reads, where the original copies a byte of
 	/// its frame that nothing writes.
 	pub fn new_base(es: &mut EngineState, unit: UnitRef) -> Self {
+		// Of the base's own fields, those not set here it sets to 0, as
+		// Default leaves them.
 		let mut u = Unit {
 			io: DataIOBase::new(),
-			item_vtable: LIST_ITEM_VTABLE,
+			item_vtable: UNIT_BASE_ITEM_VTABLE,
+			escorters: UnitEscorters::new(),
+			animation: Animation::new(es),
+			attack_direction: -1,
+			opponent: -1,
+			captive_type: -1,
+			captive_race: -1,
+			attack_target_holder: -1,
+			bombard_x: -1,
+			bombard_y: -1,
+			network_ready: 1,
+			record_version: Unit::CURRENT_RECORD_VERSION,
 			..Unit::default()
 		};
-		u.escorters = UnitEscorters::new();
-		u.animation = Animation::new(es);
 		u.io.vtable = vtable!(UNIT_BASE_VTABLE);
-		u.item_vtable = UNIT_BASE_ITEM_VTABLE;
-
-		u.unknown_22c = 0;
-		u.unknown_240 = 0;
-		u.attack_direction = -1;
-		u.unknown_23c = 0;
-		u.opponent = -1;
-		u.attack_target_x = 0;
-		u.attack_target_y = 0;
-		u.unknown_244 = 0;
 		u.io.fourcc = record_code(STR_UNIT, true);
 		// The block of the records of the save formats 0x13 to 0x17, which
 		// write and read set again.
 		set_block_at(&mut u.io, place_of(unit), &RECORD_TO_UNKNOWN_1ED);
-		u.unknown_1ed = 0;
-		u.unknown_24c = 0;
-		u.unknown_24d = 0;
-		u.unknown_24e = 0;
-		u.unknown_24f = 0;
-		u.unknown_250 = 0;
-		u.group_move = 0;
-		u.captive_type = -1;
-		u.captive_race = -1;
-		u.attack_target_holder = -1;
-		u.bombard_x = -1;
-		u.bombard_y = -1;
-		u.network_ready = 1;
-		u.record_version = Unit::CURRENT_RECORD_VERSION;
-		u.spent = 0;
 		u
 	}
 
@@ -150,17 +136,9 @@ impl Unit {
 	/// Returns the bytes read; for the oldest records, their first record's size
 	/// and the bytes copied after it, whatever the record's read gives.
 	pub fn read(cx: &mut Cx<'_>, unit: UnitRef, bytes: &[u8]) -> u32 {
-		let mut i = 0u32;
-		loop {
-			let e = &cx.gs.units[unit].escorters;
-			if e.ids.first.is_none() {
-				break;
-			}
-			let size = e.ids.last;
-			if i >= size {
-				break;
-			}
-			let id = e.ids.first.as_ref().expect("the escorters' block")[i as usize];
+		// Each escort let go frees its slot, so the slots are read anew.
+		let mut i = 0;
+		while let Some(&id) = cx.gs.units[unit].escorters.ids.items().get(i) {
 			if id != -1
 				&& let Some(escorter) = find_unit(cx.gs, id)
 			{
@@ -252,15 +230,15 @@ impl Unit {
 			}
 			*slots = grown;
 		}
-		let slot;
-		if list.free_count > 0 {
-			slot = list.free_head;
+		let slot = if list.free_count > 0 {
+			let slot = list.free_head;
 			list.free_head = slots[slot as usize].next;
 			list.free_count -= 1;
+			slot
 		} else {
-			slot = if list.last == -1 { 0 } else { list.last + 1 };
-			list.last = slot;
-		}
+			list.last += 1;
+			list.last
+		};
 		slots[slot as usize].next = first;
 		slots[slot as usize].unit = id;
 		gs.tiles[t].unit = slot;

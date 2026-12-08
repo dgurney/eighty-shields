@@ -102,7 +102,7 @@ pub fn draw_text_at(
 	y: u32,
 ) {
 	let text = temp(cx);
-	Surface::draw_text_at(cx, surface, font, &text, x, y, text_length(&text) as i32);
+	Surface::draw_text_at(cx, surface, font, &text, x, y, text.len() as i32);
 }
 
 /// The game's temporary string drawn in `rect` in `font`.
@@ -113,7 +113,7 @@ pub fn draw_text_rect(
 	rect: &mut UiRect,
 ) {
 	let text = temp(cx);
-	Surface::draw_text_rect_with_font(cx, surface, font, &text, rect, text_length(&text) as i32);
+	Surface::draw_text_rect_with_font(cx, surface, font, &text, rect, text.len() as i32);
 }
 
 /// The game's temporary string cut to fit within 60 pixels, with "...".
@@ -127,14 +127,9 @@ pub fn fit_text(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	}
 	// The original's pointer starts at the text's NUL and steps back a
 	// byte at a time, each step writing a NUL where it stands.
-	let mut end = text_length(cx.es.temp_str.view()) as usize;
-	loop {
+	for end in (0..=cx.es.temp_str.size()).rev() {
 		cx.es.temp_str[end] = 0;
-		if end == 0 {
-			break;
-		}
-		end -= 1;
-		if width(cx) <= 0x3c {
+		if end == 0 || width(cx) <= 0x3c {
 			break;
 		}
 	}

@@ -8002,7 +8002,7 @@ pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 /// `void leave(uint8_t)` of a window derived from `DiplomacyForm`.
 pub fn leave(cx: &mut UiCx<'_>, id: WindowId, a0: u8) {
 	match cx.ui.windows.class(id) {
-		ClassId::DiplomacyForm => DiplomacyForm::leave(cx, id, a0),
+		ClassId::DiplomacyForm => DiplomacyForm::leave(cx, id, a0 != 0),
 		class => not_derived(class, "DiplomacyForm"),
 	}
 }

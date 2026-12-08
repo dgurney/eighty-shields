@@ -146,14 +146,14 @@ pub(crate) fn without_flavors(mut b: Vec<u8>, old_cultures: bool) -> Vec<u8> {
 	while pos + 4 <= b.len() {
 		let tag = dword(&b, pos);
 		if tag == civ3_base::fourcc(b"FLAV") {
-			let mut end = pos + 8;
-			let count = dword(&b, end);
-			end += 4;
-			let mut i = 0;
-			while i < count && end < b.len() {
+			let count = dword(&b, pos + 8);
+			let mut end = pos + 12;
+			for _ in 0..count {
+				if end >= b.len() {
+					break;
+				}
 				end += 4 + 256;
 				end += 4 + 4 * dword(&b, end) as usize;
-				i += 1;
 			}
 			b.drain(pos..end.min(b.len()));
 			continue;
@@ -164,10 +164,11 @@ pub(crate) fn without_flavors(mut b: Vec<u8>, old_cultures: bool) -> Vec<u8> {
 		}
 		let count = dword(&b, pos) as i32;
 		pos += 4;
-		let mut i = 0;
-		while i < count && pos < b.len() {
+		for _ in 0..count {
+			if pos >= b.len() {
+				break;
+			}
 			pos += 4 + dword(&b, pos) as i32 as isize as usize;
-			i += 1;
 		}
 	}
 	b
@@ -219,9 +220,9 @@ fn empty(s: &mut Scenario) {
 
 /// The load sequence's clearing for `mask` (Scenario::load_sequence).
 fn clear(s: &mut Scenario, mask: &[u32; 5]) {
-	for k in 0..5 {
-		if mask[k] != 0 {
-			s.sections_loaded[k] = 0;
+	for (loaded, &word) in s.sections_loaded.iter_mut().zip(mask) {
+		if word != 0 {
+			*loaded = 0;
 		}
 	}
 	if mask[2] != 0 {
@@ -327,8 +328,8 @@ fn the_installs_scenarios() {
 		let (kept, digest) = compared(&dump);
 
 		let output = scratch.0.join("out.biq");
-		let mut write_mask = [rules, OBJECTS_BITS, SETUP_BITS, 0, 0];
-		let w = Scenario::write_file(&mut gs, &guest(&output), &mut write_mask);
+		let write_mask = [rules, OBJECTS_BITS, SETUP_BITS, 0, 0];
+		let w = Scenario::write_file(&mut gs, &guest(&output), write_mask);
 		let written = std::fs::read(&output).unwrap_or_default();
 		let written_digest = fnv1a64(&written, FNV_BASIS);
 
@@ -352,7 +353,7 @@ fn the_installs_scenarios() {
 
 		let got =
 			format!("{digest:016x} {written_digest:016x} {record_digest:016x} {r} {relative}");
-		if got != *line || w != 0 {
+		if got != *line || !w {
 			// What differs, kept for inspection.
 			let kept_dir = std::env::temp_dir().join("civ3-biq-differences");
 			std::fs::create_dir_all(&kept_dir).unwrap();

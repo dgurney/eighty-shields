@@ -46,26 +46,20 @@ fn can_be(gs: &GameState, city: CityRef, t: i32) -> bool {
 	Player::has_tech(gs, owner, citizen_kind(gs, t).required_tech)
 }
 
-/// The citizen of slot `k` of the city's, or none.
-fn citizen_at(gs: &GameState, city: CityRef, k: i32) -> Option<CitizenRef> {
-	gs.cities[city].citizens.object(k)
+/// The city's citizens, by their slots of its list.
+fn citizens_of(gs: &GameState, city: CityRef) -> impl Iterator<Item = CitizenRef> + '_ {
+	let citizens = &gs.cities[city].citizens;
+	(0..=citizens.last).filter_map(|k| citizens.object(k))
 }
 
 /// The first citizen who works the tile `index`, of those who neither
 /// resist nor specialize, or none.
 fn worker_of(gs: &GameState, city: CityRef, index: i32) -> Option<CitizenRef> {
-	for k in 0..=gs.cities[city].citizens.last {
-		let Some(z) = citizen_at(gs, city, k) else {
-			continue;
-		};
-		if gs.citizens[z].status != 0 || is_specialist(gs, z) {
-			continue;
-		}
-		if u32::from(gs.citizens[z].tile) == index as u32 {
-			return Some(z);
-		}
-	}
-	None
+	citizens_of(gs, city).find(|&z| {
+		gs.citizens[z].status == 0
+			&& !is_specialist(gs, z)
+			&& u32::from(gs.citizens[z].tile) == index as u32
+	})
 }
 
 /// The citizen who works the tile `index` let go of it: the first one of
@@ -77,19 +71,14 @@ fn let_go(
 	index: i32,
 	recompute: impl FnOnce(&mut GameState),
 ) -> bool {
-	for k in 0..=gs.cities[city].citizens.last {
-		let Some(z) = citizen_at(gs, city, k) else {
-			continue;
-		};
-		if u32::from(gs.citizens[z].tile) != index as u32 {
-			continue;
-		}
-		gs.citizens[z].tile = 0;
-		City::set_tile_worked(gs, city, index, false);
-		recompute(gs);
-		return true;
-	}
-	false
+	let Some(z) = citizens_of(gs, city).find(|&z| u32::from(gs.citizens[z].tile) == index as u32)
+	else {
+		return false;
+	};
+	gs.citizens[z].tile = 0;
+	City::set_tile_worked(gs, city, index, false);
+	recompute(gs);
+	true
 }
 
 /// The food the city's citizens eat and its surplus, then its other yields
@@ -251,15 +240,9 @@ pub fn city_cycle_specialist_type(
 			cx.gs.citizens[citizen].mood = Citizen::SPECIALIST;
 		}
 		recompute_after_kind(cx.gs, city, |gs| {
-			let mut resisting = 0;
-			for i in 0..=gs.cities[city].citizens.last {
-				if let Some(z) = citizen_at(gs, city, i)
-					&& gs.citizens[z].status != 0
-				{
-					resisting += 1;
-				}
-			}
-			resisting
+			citizens_of(gs, city)
+				.filter(|&z| gs.citizens[z].status != 0)
+				.count() as i32
 		});
 		if let Some(form) = form {
 			dispatch::refresh(cx, form);
@@ -318,23 +301,22 @@ fn citizen_menu(
 	};
 	let popup = get_popup_form(cx);
 	ContextMenu::create_menu(cx, menu, None);
-	let mut items = 0;
-	if offer && cx.gs.citizens[citizen].status == 0 {
+	let convert = offer && cx.gs.citizens[citizen].status == 0;
+	if convert {
 		let text = label(cx, labels::CONVERT_TO_SPECIALIST);
 		ContextMenu::add_item(cx, menu, CONVERT, text.as_deref(), false, None);
-		items = 1;
 	}
-	if City::can_draft(cx.gs, city, Some(citizen)) {
+	let draft = City::can_draft(cx.gs, city, Some(citizen));
+	if draft {
 		let text = label(cx, labels::DRAFT_CITIZEN);
 		ContextMenu::add_item(cx, menu, DRAFT, text.as_deref(), false, None);
-		items += 1;
 	}
-	if items == 0 {
+	if !convert && !draft {
 		return;
 	}
 	ContextMenu::run_at(cx, menu, x, y, None);
 	let row = ContextMenu::get_chosen(cx, menu);
-	let chosen = if row < ContextMenu::CAPACITY && row >= 0 {
+	let chosen = if (0..ContextMenu::CAPACITY).contains(&row) {
 		cx.ui
 			.windows
 			.part::<ContextMenu>(menu)
@@ -412,17 +394,14 @@ fn citizen_menu(
 	if other != 0 {
 		let_go(cx.gs, city, other, recompute_food);
 	}
-	for k in 0..=cx.gs.cities[city].citizens.last {
-		let Some(z) = citizen_at(cx.gs, city, k) else {
-			continue;
-		};
-		if cx.gs.citizens[z].status != 0 || is_specialist(cx.gs, z) || cx.gs.citizens[z].tile != 0 {
-			continue;
-		}
+	let idle = citizens_of(cx.gs, city).find(|&z| {
+		let c = &cx.gs.citizens[z];
+		c.status == 0 && !is_specialist(cx.gs, z) && c.tile == 0
+	});
+	if let Some(z) = idle {
 		cx.gs.citizens[z].tile = freed as u8;
 		City::set_tile_worked(cx.gs, city, freed, true);
 		City::recompute_food_and_yields(cx.gs, city);
-		break;
 	}
 }
 

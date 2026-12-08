@@ -34,9 +34,7 @@ impl Tutorial {
 	pub fn destruct(cx: &mut Cx<'_>) {
 		let tutorial = &mut cx.gs.tutorial;
 		if tutorial.on != 0 {
-			for text in tutorial.texts.iter_mut() {
-				*text = None;
-			}
+			tutorial.texts.fill(None);
 			tutorial.on = 0;
 		}
 		cx.ui.lesson_popup_end(cx.gs, cx.es);

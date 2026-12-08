@@ -56,14 +56,6 @@ impl MainScreen {
 	/// resource where the owner knows its tech, framed, and a flag of the
 	/// owner's colour with the resource's icon, shaded and plain.
 	pub fn draw_colony_labels(cx: &mut UiCx<'_>, id: WindowId, surface: SurfaceAt) {
-		let mut owner_text = FixedString::<0x100>::new();
-		let mut good_text = FixedString::<0x100>::new();
-		let (mut px, mut py) = (0, 0);
-		let mut record_slot: Option<i32> = None;
-		let mut name_box = Clip::default();
-		let mut owner_band = Clip::default();
-		let mut good_band = Clip::default();
-		let mut flag_box = Clip::default();
 		let advisors = cx.ui.advisors.id;
 		if Window::shown(cx, advisors) != 0 {
 			return;
@@ -79,14 +71,11 @@ impl MainScreen {
 			Player::has_tech(cx.gs, owner, tech)
 		};
 		let tile = |cx: &UiCx<'_>, i: i32| cx.gs.scenario.map.tile(cx.gs, i);
-		let count = i32::from(cx.gs.scenario.map.tile_count as u16);
+		let count = i32::from(cx.gs.scenario.map.tile_count);
 		for i in 0..count {
 			if !cx.gs.tiles[tile(cx, i)].has_colony() {
 				continue;
 			}
-			let mut has_good = false;
-			good_text.chars[0] = 0;
-			owner_text.chars[0] = 0;
 			let city_font = cx.ui.windows.part::<MainScreen>(id).city_font;
 			cx.with_surface(dest, |calls, s| {
 				s.set_font(
@@ -97,13 +86,11 @@ impl MainScreen {
 					None,
 				)
 			});
-			if !cx.gs.tiles[tile(cx, i)].has_colony() {
-				continue;
-			}
 			let building = i32::from(cx.gs.tiles[tile(cx, i)].get_building());
 			let Some(colony) = cx.gs.colony_list.object(building) else {
 				continue;
 			};
+			let mut owner_text = FixedString::<0x100>::new();
 			let label = label_at(cx, COLONY_LABEL);
 			owner_text.append(&label);
 			owner_text.append(literals::STR_COMMA_SPACE);
@@ -114,32 +101,28 @@ impl MainScreen {
 			owner_text.append(&formal);
 			// Resource at colony tile (16-bit coordinate indexing matches the
 			// original).
-			let mut good = 0;
-			let resource = |cx: &UiCx<'_>| {
-				let map = &cx.gs.scenario.map;
-				let index = ((map.width >> 1) as u32)
-					.wrapping_mul(u32::from(colony_y as u16))
-					.wrapping_add(u32::from(colony_x as u16) >> 1)
-					& 0xffff;
-				cx.gs.tiles[tile(cx, index as i32)].get_resource()
-			};
-			if resource(cx) > -1 {
-				has_good = true;
-				let r = resource(cx);
-				let name = scenario::resource(cx.gs, r).name.view().to_vec();
+			let map = &cx.gs.scenario.map;
+			let index = ((map.width >> 1) as u32)
+				.wrapping_mul(u32::from(colony_y as u16))
+				.wrapping_add(u32::from(colony_x as u16) >> 1)
+				& 0xffff;
+			let resource = cx.gs.tiles[tile(cx, index as i32)].get_resource();
+			let good = (resource > -1).then_some(resource);
+			let mut good_text = FixedString::<0x100>::new();
+			if let Some(good) = good {
+				let name = scenario::resource(cx.gs, good).name.view().to_vec();
 				good_text.append(&name);
-				good = resource(cx);
 			}
 			let screen = cx.ui.main_screen.id;
+			let (mut px, mut py) = (0, 0);
 			MainScreen::tile_to_point(cx, screen, colony_x, colony_y, &mut px, &mut py);
 			let top = py + 10;
-			py = top;
 			let owner_width = Surface::text_width(cx, dest, Some(owner_text.view())) as i32;
 			let good_width = Surface::text_width(cx, dest, Some(good_text.view())) as i32;
 			let wider = if good_width > owner_width {
-				good_text
+				&good_text
 			} else {
-				owner_text
+				&owner_text
 			};
 			let half = Surface::text_width(cx, dest, Some(wider.view())) as i32 / 2;
 			let x = px;
@@ -157,33 +140,36 @@ impl MainScreen {
 			frame(cx, true, 0, true, 0x15);
 			frame(cx, false, 0, false, 0x15);
 			frame(cx, true, 0x15, false, 0x15);
-			let place = |rect: &mut Clip, left: i32, right: i32, top_by: i32, bottom_by: i32| {
-				rect.left = width / 2 + left + x;
-				rect.right = width / 2 + right + x;
-				rect.top = below + top + top_by;
-				rect.bottom = below + top + bottom_by;
+			let place = |left: i32, right: i32, top_by: i32, bottom_by: i32| Clip {
+				left: width / 2 + left + x,
+				top: below + top + top_by,
+				right: width / 2 + right + x,
+				bottom: below + top + bottom_by,
 			};
-			place(&mut name_box, -half - 4, half + 4, 0, 0xa);
+			let mut name_box = place(-half - 4, half + 4, 0, 0xa);
 			style(cx, dest);
 			fill(cx, dest, &name_box, NAME_BACK, 0x32);
 			let length = owner_text.size() as i32;
 			Surface::draw_text_in_rect(cx, dest, owner_text.view(), &mut name_box, length);
-			place(&mut owner_band, -half - 4, half + 4, 0xa, 0xb);
+			let owner_band = place(-half - 4, half + 4, 0xa, 0xb);
 			let color = Player::color(&mut cx.rules(), owner);
 			fill(cx, dest, &owner_band, color, 0x19);
-			place(&mut good_band, -half - 4, half + 4, 0xb, 0x15);
+			let mut good_band = place(-half - 4, half + 4, 0xb, 0x15);
 			fill(cx, dest, &good_band, 0x8000_24a5, 0x19);
 			style(cx, dest);
-			if has_good && has_tech(cx, owner, good) {
+			if let Some(good) = good
+				&& has_tech(cx, owner, good)
+			{
 				let length = good_text.size() as i32;
 				Surface::draw_text_in_rect(cx, dest, good_text.view(), &mut good_band, length);
 			}
-			place(&mut flag_box, -half - 0x1c, -half - 4, 0, 0x15);
+			let flag_box = place(-half - 0x1c, -half - 4, 0, 0x15);
 			let color = Player::color(&mut cx.rules(), owner);
 			fill(cx, dest, &flag_box, color, 0x19);
-			if !has_good || !has_tech(cx, owner, good) {
+			let Some(good) = good.filter(|&good| has_tech(cx, owner, good)) else {
 				continue;
-			}
+			};
+			let mut record_slot = None;
 			Map::scenario_record(cx.gs, GOOD_RECORD, good, Some(&mut record_slot));
 			let Some(record) = record_slot else {
 				continue;
@@ -207,10 +193,9 @@ impl MainScreen {
 					)
 				});
 			});
-			let (left, top) = (flag_box.left, flag_box.top);
 			with_resource_sprite(cx, icon, false, |cx, sprite| {
 				cx.with_surface(dest, |calls, surface| {
-					sprite.draw_scaled(calls, Some(surface), left as u32, top as u32, 1, 1, 2, None)
+					sprite.draw_scaled(calls, Some(surface), fx as u32, fy as u32, 1, 1, 2, None)
 				});
 			});
 		}

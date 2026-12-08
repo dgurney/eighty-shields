@@ -17,14 +17,14 @@ fn handle(sink: &mut dyn EventSink, m: &Event) {
 	civ3_window::dispatch(sink, m);
 }
 
-/// One event of the kinds `filter` takes off the queue and handled: 1, or
-/// 0 where there is none.
-fn pump_one(sink: &mut dyn EventSink, filter: Filter) -> u32 {
+/// One event of the kinds `filter` takes off the queue and handled: whether
+/// there was one.
+fn pump_one(sink: &mut dyn EventSink, filter: Filter) -> bool {
 	let Some(m) = civ3_window::peek(sink, filter, true) else {
-		return 0;
+		return false;
 	};
 	handle(sink, &m);
-	1
+	true
 }
 
 /// Every event of those kinds taken off the queue, unhandled.
@@ -93,20 +93,19 @@ impl Graphsy {
 	/// none.
 	pub fn pump_paint(sink: &mut dyn EventSink) -> u32 {
 		let _site = WaitSite::enter(0x1003_d5a0 /* graphsy_pump_paint */);
-		pump_one(sink, Filter::PAINT) // 0x0f..0x0f
+		u32::from(pump_one(sink, Filter::PAINT)) // 0x0f..0x0f
 	}
 
 	/// Slot 0x134 (0x1003d5e0): a key's event (a system key's character
 	/// among them) handled: 1, or 0 where there is none.
 	pub fn pump_key(sink: &mut dyn EventSink) -> u32 {
 		let _site = WaitSite::enter(0x1003_d5e0 /* graphsy_pump_key */);
-		pump_one(sink, Filter::KEY) // 0x100..0x108
+		u32::from(pump_one(sink, Filter::KEY)) // 0x100..0x108
 	}
 
 	/// Slot 0x138 (0x1003d750): a character's event (the window procedure's
-	/// key handler's, until none is left) handled: 1, or 0 where there is
-	/// none.
-	pub fn pump_char(sink: &mut dyn EventSink) -> u32 {
+	/// key handler's, until none is left) handled: whether there was one.
+	pub fn pump_char(sink: &mut dyn EventSink) -> bool {
 		let _site = WaitSite::enter(0x1003_d750 /* graphsy_pump_char */);
 		pump_one(sink, Filter::CHARACTER) // 0x102..0x102
 	}
@@ -115,7 +114,7 @@ impl Graphsy {
 	/// there is none.
 	pub fn pump_mouse(sink: &mut dyn EventSink) -> u32 {
 		let _site = WaitSite::enter(0x1003_d7a0 /* graphsy_pump_mouse */);
-		pump_one(sink, Filter::MOUSE) // 0x200..0x20a
+		u32::from(pump_one(sink, Filter::MOUSE)) // 0x200..0x20a
 	}
 
 	/// Slot 0x148 (0x1003d7f0): the keys' events discarded.

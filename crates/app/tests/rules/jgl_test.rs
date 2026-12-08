@@ -1,6 +1,8 @@
 //! jgl's surfaces, sprites and palettes, and the engine's drawing, PCX,
 //! FLC and font calls that reach them, on the start-up's graphsy.
 
+use std::fmt::Write as _;
+
 use civ3_engine::engine_statics::screen_pixel_format;
 use civ3_engine::flc::{ByteAt, Flc, FlcChunk, FlcData, Sprite, drawing_sprite};
 use civ3_engine::graphics::drawing::{as_holder, jgl_and_global};
@@ -17,7 +19,6 @@ use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
 const WIDTH: i32 = 7;
 const HEIGHT: i32 = 5;
-const DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 /// jgl's state with graphsy's global palette holder, which jgl's draws of
 /// palette indices read where a surface or sprite has no palette of its
@@ -72,9 +73,7 @@ fn pixels(es: &EngineState, surface: JglSurfaceRef) -> String {
 			result.push('/');
 		}
 		for x in 0..WIDTH as usize {
-			let index = indices[y * pitch + x];
-			result.push(DIGITS[usize::from(index >> 4)] as char);
-			result.push(DIGITS[usize::from(index & 15)] as char);
+			let _ = write!(result, "{:02x}", indices[y * pitch + x]);
 		}
 	}
 	result
@@ -514,12 +513,8 @@ fn drawing_pixels(es: &mut EngineState, surface: &mut Surface, bits: u32) -> Str
 			result.push('/');
 		}
 		for x in 0..WIDTH as u32 {
-			let pixel = surface.get_pixel(es, x, y);
-			let mut shift = bits;
-			while shift != 0 {
-				result.push(DIGITS[((pixel >> (shift - 4)) & 15) as usize] as char);
-				shift -= 4;
-			}
+			let pixel = u64::from(surface.get_pixel(es, x, y)) & ((1 << bits) - 1);
+			let _ = write!(result, "{pixel:0digits$x}", digits = bits as usize / 4);
 		}
 	}
 	result
@@ -642,12 +637,10 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 		let pixels = es.jgl_state.sprites[d]
 			.heap_pixels()
 			.expect("the sprite has its pixels");
-		let mut result = String::new();
-		for &p in &pixels[..(W * HGT) as usize] {
-			result.push(DIGITS[usize::from(p >> 4)] as char);
-			result.push(DIGITS[usize::from(p & 15)] as char);
-		}
-		result
+		pixels[..(W * HGT) as usize]
+			.iter()
+			.map(|p| format!("{p:02x}"))
+			.collect::<String>()
 	};
 	// The LC chunk's packet describes four copies of one palette index:
 	// its header (size, type, count), one line, one packet that skips no

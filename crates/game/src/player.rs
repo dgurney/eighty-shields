@@ -838,12 +838,12 @@ impl Player {
 	pub const BASE_SLOT_COUNT: u32 = 0xa4 / 4;
 
 	pub fn is_at_war_with(&self, other: u32) -> bool {
-		self.at_war[other as i32 as usize] != 0
+		self.at_war[other as usize] != 0
 	}
 
 	/// The treasury, gold_key + gold_rest.
 	pub fn treasury(&self) -> i32 {
-		(self.gold_key as u32).wrapping_add(self.gold_rest as u32) as i32
+		self.gold_key + self.gold_rest
 	}
 
 	/// An espionage record by its slot: the diplomat's (0) or the spy's

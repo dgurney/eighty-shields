@@ -70,22 +70,18 @@ pub fn unit_draw_moves_led(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, x:
 			sprite.draw(calls, Some(s), x as u32, y as u32, None);
 		});
 	};
-	if mine(cx) {
-		let used = cx.gs.units[u].moves_used;
-		let left = (Unit::max_move_points(cx.gs, u) as u32 - used as u32) as i32;
-		if left <= 0 && cx.gs.units[u].moving == 0 {
-			return led(cx, 2);
-		}
+	if !mine(cx) {
+		return;
 	}
-	if mine(cx) {
+	let left = |cx: &UiCx<'_>| {
 		let used = cx.gs.units[u].moves_used;
-		let left = (Unit::max_move_points(cx.gs, u) as u32 - used as u32) as i32;
-		let clamped = clamp_int(left, 0, 9999);
-		if clamped != Unit::max_move_points(cx.gs, u) {
-			return led(cx, 1);
-		}
-	}
-	if mine(cx) {
+		(Unit::max_move_points(cx.gs, u) as u32 - used as u32) as i32
+	};
+	if left(cx) <= 0 && cx.gs.units[u].moving == 0 {
+		led(cx, 2);
+	} else if clamp_int(left(cx), 0, 9999) != Unit::max_move_points(cx.gs, u) {
+		led(cx, 1);
+	} else {
 		led(cx, 0);
 	}
 }
@@ -107,8 +103,6 @@ pub fn unit_draw_health_bar(
 	y: i32,
 	stack: u32,
 ) {
-	// The tile's next unit, where the original's frame has it.
-	let mut next = 0;
 	let army = |cx: &UiCx<'_>| {
 		let container = cx.gs.units[u].container;
 		find_unit(cx.gs, container).filter(|&a| Unit::has_ability(cx.gs, a, UnitType::ARMY as i32))
@@ -127,17 +121,12 @@ pub fn unit_draw_health_bar(
 		0,
 		9999,
 	);
-	let mut per = 5;
-	if 5 * most - 1 > 0x28 {
-		per = 0x29 / most;
-		if per < 2 {
-			per = 2;
-		}
-	}
-	let mut height = per * most - 1;
-	if height > 0x28 {
-		height = 0x28;
-	}
+	let per = if 5 * most - 1 > 0x28 {
+		(0x29 / most).max(2)
+	} else {
+		5
+	};
+	let height = (per * most - 1).min(0x28);
 	let top = y - height + 0x18;
 	let bar = Clip {
 		left: x + 6,
@@ -151,41 +140,41 @@ pub fn unit_draw_health_bar(
 		});
 	};
 	if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0 {
-		civ3_jgl::graphsy::is_rgb565();
 		fill_rect(cx, &bar, BLACK);
 		let mut step = bar;
 		let damage = cx.gs.units[u].damage;
-		let mut fill = if 3 * damage < most || damage == 0 {
+		let fill = if most - damage <= 1 {
+			colour(RED)
+		} else if 3 * damage < most || damage == 0 {
 			colour(GREEN)
 		} else if 3 * damage < 2 * most {
 			colour(YELLOW)
 		} else {
 			colour(RED)
 		};
-		if most - damage <= 1 {
-			fill = colour(RED);
-		}
-		let mut n = hp_left.min(0x14);
-		while n > 0 {
+		for _ in 0..hp_left.min(0x14) {
 			step.top = step.bottom - per + 1;
 			fill_rect(cx, &step, fill);
 			step.bottom -= per;
-			n -= 1;
 		}
-		let mut bonus = 0;
-		if let Some(a) = army(cx) {
-			bonus = Unit::fortification_bonus(cx.gs, a);
-		} else if civ3_game::state::scenario::unit_type(cx.gs, r#type).unit_class == UnitType::LAND
-		{
-			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			let t = civ3_game::state::map::tile_at(cx.gs, ux, uy);
-			if cx.gs.tiles[t].is_water() == 0
-				&& cx.gs.units[u].state == Unit::FORTIFIED
+		// Fortified: in an army whose bonus is above 0, or a land unit off the
+		// water with moves left where the scenario's bonus is.
+		let fortified_land = |cx: &UiCx<'_>| {
+			let unit = &cx.gs.units[u];
+			let t = civ3_game::state::map::tile_at(cx.gs, unit.x, unit.y);
+			cx.gs.tiles[t].is_water() == 0
+				&& unit.state == Unit::FORTIFIED
 				&& Unit::moves_left(cx.gs, u) > 0
-			{
-				bonus = cx.gs.scenario.rules.fortification_defence_bonus;
-			}
-		}
+		};
+		let bonus = if let Some(a) = army(cx) {
+			Unit::fortification_bonus(cx.gs, a)
+		} else if civ3_game::state::scenario::unit_type(cx.gs, r#type).unit_class == UnitType::LAND
+			&& fortified_land(cx)
+		{
+			cx.gs.scenario.rules.fortification_defence_bonus
+		} else {
+			0
+		};
 		if bonus > 0 {
 			let frame = colour(WHITE);
 			cx.with_surface(surface, |calls, s| {
@@ -214,13 +203,16 @@ pub fn unit_draw_health_bar(
 		return;
 	}
 	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-	let mut id = -1;
+	// The tile's next unit, which the chain's walk reads on from.
+	let mut next = 0;
 	let map = &cx.gs.scenario.map;
-	if map.in_bounds(ux, uy) {
+	let mut id = if map.in_bounds(ux, uy) {
 		let t = map.tile(cx.gs, map.tile_index(ux, uy));
 		let first = cx.gs.tiles[t].get_unit();
-		id = cx.gs.tile_units.get(first, &mut next);
-	}
+		cx.gs.tile_units.get(first, &mut next)
+	} else {
+		-1
+	};
 	if id == -1 {
 		return;
 	}
@@ -236,7 +228,7 @@ pub fn unit_draw_health_bar(
 		}
 		let list = &cx.gs.tile_units;
 		match &list.slots {
-			Some(slots) if slot >= 0 && slot <= list.last => {
+			Some(slots) if (0..=list.last).contains(&slot) => {
 				let s = slots[slot as usize];
 				slot = s.next;
 				id = s.unit;
@@ -247,13 +239,11 @@ pub fn unit_draw_health_bar(
 			}
 		}
 	}
-	if count > 8 {
-		count = 8;
-	} else if count <= 1 {
+	if count <= 1 {
 		return;
 	}
-	let mut ly = y + 0x1a;
-	for _ in 0..count {
+	for k in 0..count.min(8) {
+		let ly = y + 0x1a + 2 * k;
 		cx.with_surface(surface, |calls, s| {
 			s.draw_line(
 				calls.es(),
@@ -264,6 +254,5 @@ pub fn unit_draw_health_bar(
 				colour(WHITE),
 			);
 		});
-		ly += 2;
 	}
 }

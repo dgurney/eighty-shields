@@ -594,7 +594,7 @@ pub mod labels {
 		let line = gs
 			.text_labels
 			.as_ref()
-			.and_then(|labels| labels[(offset / ORIGINAL_POINTER_SIZE) as i32 as usize]);
+			.and_then(|labels| labels[(offset / ORIGINAL_POINTER_SIZE) as usize]);
 		es.text_buffer
 			.check_ptr(line)
 			.map(|text| es.text_buffer.text(text))

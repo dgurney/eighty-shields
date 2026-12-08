@@ -1705,7 +1705,7 @@ impl Player {
 				let (x, y) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 				let landmass = gs.tiles[gs.scenario.map.tile_at(gs, x, y)].get_landmass();
 				let there = landmass_entry(
-					&crate::state::player(gs, by as u32).unknown_1608,
+					crate::state::player(gs, by as u32).unknown_1608.as_deref(),
 					i32::from(landmass),
 					-1,
 				);
@@ -2060,7 +2060,7 @@ impl Player {
 			let ty = i32::from(gs.cities[theirs].y);
 			let landmass = gs.tiles[gs.scenario.map.tile_at(gs, mx, ty)].get_landmass();
 			let held = landmass_entry(
-				&crate::state::player(gs, p as u32).unknown_1608,
+				crate::state::player(gs, p as u32).unknown_1608.as_deref(),
 				i32::from(landmass),
 				-1,
 			);

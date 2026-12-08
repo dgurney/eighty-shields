@@ -148,8 +148,7 @@ impl Headless {
 	/// MainScreen::center_on: the view scrolled to put (x, y) in the middle
 	/// of the map's area; the city screen, which would keep it in a network
 	/// game, is never shown here.
-	pub fn view_center_on(&mut self, gs: &GameState, x: i32, y: i32, force: i32) {
-		let mut x = x;
+	pub fn view_center_on(&mut self, gs: &GameState, mut x: i32, y: i32, force: bool) {
 		// A tile off the diagonal grid is taken for the one beside it.
 		if (x & 1) != (y & 1) {
 			if x & 1 != 0 {
@@ -163,7 +162,7 @@ impl Headless {
 		let py = (y + 1) * (tile_height(gs) / 2);
 		let r = &gs.scenario.map.renderer;
 		let (w, h) = (r.area_right - r.area_left, r.area_bottom - r.area_top);
-		self.view_scroll_to(gs, px - w / 2, py - h / 2, force != 0);
+		self.view_scroll_to(gs, px - w / 2, py - h / 2, force);
 	}
 
 	/// MainScreen::scroll_to: the view's scroll, kept on the map (rounded
@@ -286,36 +285,26 @@ impl Headless {
 		y: i32,
 		except: Option<UnitRef>,
 	) -> Option<UnitRef> {
-		let mut next = 0;
-		let (width, height) = (gs.scenario.map.width, gs.scenario.map.height);
-		if x < 0 || x >= width || y < 0 || y >= height {
+		if !gs.scenario.map.in_bounds(x, y) {
 			return None;
 		}
-		let index = |gs: &GameState| {
-			((((gs.scenario.map.width >> 1) as u32).wrapping_mul(y as u32)
-				+ ((x as u32 & 0xffff) >> 1))
-				& 0xffff) as i32
-		};
 		// The best defender of each class: land, sea and air.
 		let mut best: [Option<UnitRef>; 3] = [None; 3];
 		let mut strength_of = [0i32; 3];
 		let screen = self.screen_player_of();
-		if gs.scenario.map.in_bounds(x, y) {
-			let tile = gs.scenario.map.tile(gs, index(gs));
-			let mut stack = Stack { next: &mut next };
-			let mut id = stack.first(gs, tile);
-			while id != -1 {
-				let found = find_unit(gs, id);
-				let step = |gs: &GameState, stack: &mut Stack<'_>| stack.after(gs);
-				let Some(u) = found.filter(|&u| Some(u) != except) else {
-					id = step(gs, &mut stack);
-					continue;
+		let tile = gs.scenario.map.tile_at(gs, x, y);
+		let mut next = 0;
+		let mut stack = Stack { next: &mut next };
+		let mut id = stack.first(gs, tile);
+		while id != -1 {
+			'unit: {
+				let Some(u) = find_unit(gs, id).filter(|&u| Some(u) != except) else {
+					break 'unit;
 				};
 				if Unit::containing_army(gs, u).is_some()
 					|| (gs.units[u].group_move != 0 && gs.units[u].has_escorters())
 				{
-					id = step(gs, &mut stack);
-					continue;
+					break 'unit;
 				}
 				let unit = &gs.units[u];
 				// One that moves or fights [guess] is the one shown.
@@ -325,11 +314,10 @@ impl Headless {
 				let kind = unit.animation.kind;
 				if !Unit::is_visible_to(gs, u, screen, 1) {
 					if is_multiplayer(gs) {
-						gs.game.debug_bits &= !0x0c;
+						gs.game.debug_bits &= !NETWORK_CLEARED;
 					}
-					if gs.game.debug_bits & 8 != 8 && kind != 3 && kind != 4 && kind != 6 {
-						id = step(gs, &mut stack);
-						continue;
+					if gs.game.debug_bits & REVEAL_ALL != REVEAL_ALL && !matches!(kind, 3 | 4 | 6) {
+						break 'unit;
 					}
 				}
 				let unit = &gs.units[u];
@@ -340,29 +328,28 @@ impl Headless {
 					return Some(u);
 				}
 				if unit.container != -1 {
-					id = step(gs, &mut stack);
-					continue;
+					break 'unit;
 				}
 				let hp = (Unit::max_hit_points(gs, u) - gs.units[u].damage).clamp(0, 9999);
 				// Its defence with its fortification's bonus, by its hit points.
-				let mut bonus = 0;
-				let r#type = gs.units[u].r#type;
-				let class = scenario::unit_type(gs, r#type).unit_class;
-				if let Some(army) = Unit::containing_army(gs, u) {
-					bonus = Unit::fortification_bonus(gs, army);
+				let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
+				let bonus = if let Some(army) = Unit::containing_army(gs, u) {
+					Unit::fortification_bonus(gs, army)
 				} else if class == UnitType::LAND {
 					let unit = &gs.units[u];
-					let i = ((((gs.scenario.map.width >> 1) as u32).wrapping_mul(unit.y as u32)
-						+ ((unit.x as u32 & 0xffff) >> 1))
-						& 0xffff) as i32;
-					let t = gs.scenario.map.tile(gs, i);
-					if gs.tiles[t].is_water() == 0 && unit.state == Unit::FORTIFIED {
-						let left = Unit::max_move_points(gs, u) - gs.units[u].moves_used;
-						if left.clamp(0, 9999) > 0 {
-							bonus = gs.scenario.rules.fortification_defence_bonus;
-						}
+					let t = gs.scenario.map.tile_at(gs, unit.x, unit.y);
+					let fortified = gs.tiles[t].is_water() == 0 && unit.state == Unit::FORTIFIED;
+					if fortified
+						&& (Unit::max_move_points(gs, u) - gs.units[u].moves_used).clamp(0, 9999)
+							> 0
+					{
+						gs.scenario.rules.fortification_defence_bonus
+					} else {
+						0
 					}
-				}
+				} else {
+					0
+				};
 				let strength = ((Unit::defence_strength(gs, u) as u32)
 					.wrapping_mul((bonus + 100) as u32)
 					.wrapping_mul(hp as u32) as i32)
@@ -374,11 +361,11 @@ impl Headless {
 						best[c] = Some(u);
 					}
 				}
-				id = step(gs, &mut stack);
 			}
+			id = stack.after(gs);
 		}
 		let [land, sea, air] = best;
-		let tile = gs.scenario.map.tile(gs, index(gs));
+		let tile = gs.scenario.map.tile_at(gs, x, y);
 		if gs.tiles[tile].is_water() != 0 {
 			return sea.or(air).or(land);
 		}
@@ -399,11 +386,7 @@ impl Headless {
 			if x == -1 { gs.units[u].x } else { x },
 			if y == -1 { gs.units[u].y } else { y },
 		);
-		let map = &gs.scenario.map;
-		let index = ((((map.width >> 1) as u32).wrapping_mul(y as u32)
-			+ ((x as u32 & 0xffff) >> 1))
-			& 0xffff) as i32;
-		let t = &gs.tiles[map.tile(gs, index)];
+		let t = &gs.tiles[gs.scenario.map.tile_at(gs, x, y)];
 		let seen = t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon;
 		let viewer = player(gs, player_id as u32);
 		if seen & 1u32.wrapping_shl(viewer.id as u32 & 31) != 0 {
@@ -443,12 +426,10 @@ impl Headless {
 			self.view(console::SCREEN_TILE_RIGHT),
 		);
 		for y in top..=bottom {
-			let mut x = right - 1;
-			while x >= left {
-				let (wx, wy) = (gs.scenario.map.wrap_x(x), gs.scenario.map.wrap_y(y));
-				x -= 1;
+			for x in (left..right).rev() {
 				let map = &gs.scenario.map;
-				if wx < 0 || wx >= map.width || wy < 0 || wy >= map.height || (wx ^ wy) & 1 != 0 {
+				let (wx, wy) = (map.wrap_x(x), map.wrap_y(y));
+				if !map.in_bounds(wx, wy) || (wx ^ wy) & 1 != 0 {
 					continue;
 				}
 				let Some(u) = self.unit_at(gs, wx, wy, None) else {
@@ -480,15 +461,12 @@ impl Headless {
 						if is_multiplayer(gs) {
 							gs.game.debug_bits &= !NETWORK_CLEARED;
 						}
-						let mut shown = gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL;
-						if !shown {
-							let (tx, ty) = (wx, wy);
-							let owner = gs.units[under].owner;
-							shown = Player::sees_tile(gs, screen, tx, ty)
-								|| player(gs, screen as u32).contact[owner as usize]
-									& Player::MILITARY_MAP
-									!= 0;
-						}
+						let owner = gs.units[under].owner;
+						let shown = gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL
+							|| Player::sees_tile(gs, screen, wx, wy)
+							|| player(gs, screen as u32).contact[owner as usize]
+								& Player::MILITARY_MAP
+								!= 0;
 						if shown {
 							self.animator.timers.push(under);
 							gs.units[under].unknown_24d = 1;
@@ -501,10 +479,10 @@ impl Headless {
 				}
 			}
 		}
-		for i in 0..self.animator.battle_units.len() {
-			let b = self.animator.battle_units[i];
+		let a = &mut self.animator;
+		for &b in &a.battle_units {
 			if gs.units.get(b).is_some_and(|b| b.id >= 0) {
-				self.animator.timers.push(b);
+				a.timers.push(b);
 			}
 		}
 	}
@@ -556,19 +534,15 @@ impl Headless {
 		}
 		let (sx, sy) = (self.view(console::SCROLL_X), self.view(console::SCROLL_Y));
 		let a = &mut self.animator;
-		let mut drawn = false;
-		if !a.map_redraw && a.scroll_x == sx && a.scroll_y == sy {
-			if a.sight_redraw {
-				a.sight_redraw = false;
-				drawn = true;
-			}
+		let drawn = if !a.map_redraw && a.scroll_x == sx && a.scroll_y == sy {
+			std::mem::take(&mut a.sight_redraw)
 		} else {
 			a.scroll_x = sx;
 			a.scroll_y = sy;
 			a.map_redraw = false;
 			a.sight_redraw = false;
-			drawn = true;
-		}
+			true
+		};
 		if a.frames == 0 || drawn {
 			self.collect_units_now(gs);
 		}
@@ -586,9 +560,9 @@ impl Headless {
 	/// for more than half a second), then each unit it draws whose art is
 	/// held, and the best defender of each living army among them (or the
 	/// army's defender forgotten where the list has none holding its art).
-	fn step_animations(&mut self, gs: &mut GameState, es: &mut EngineState, seconds: f32) {
-		let half = &civ3_base::literals::source::FLOAT_HALF;
-		let step = if !(f64::from(seconds) > f64::from(*half)) {
+	fn step_animations(&self, gs: &mut GameState, es: &mut EngineState, seconds: f32) {
+		let half = civ3_base::literals::source::FLOAT_HALF;
+		let step = if !(f64::from(seconds) > f64::from(half)) {
 			F32::new(seconds)
 		} else {
 			es.unit_art.default_step
@@ -603,8 +577,7 @@ impl Headless {
 			}
 			.update(step);
 		};
-		for i in 0..self.animator.timers.len() {
-			let u = self.animator.timers[i];
+		for &u in &self.animator.timers {
 			if gs.units[u].id < 0 {
 				continue;
 			}
@@ -618,7 +591,7 @@ impl Headless {
 				continue;
 			}
 			let top = gs.units[u].army_top_defender;
-			if top == -1 || top < 0 || top > gs.unit_list.last {
+			if !(0..=gs.unit_list.last).contains(&top) {
 				continue;
 			}
 			match find_unit(gs, top) {
@@ -721,22 +694,17 @@ impl Headless {
 	) {
 		gs.units[u].animation.queued_kind = kind;
 		self.run_frame(gs, es);
-		if gs.units[u].animation.kind != kind {
-			let mut tries = 0;
-			loop {
-				self.run_frame(gs, es);
-				if gs.units[u].animation.kind == kind {
-					break;
-				}
-				tries += 1;
-				if tries >= 5 {
-					return;
-				}
+		for _ in 0..5 {
+			if gs.units[u].animation.kind == kind {
+				break;
 			}
+			self.run_frame(gs, es);
+		}
+		if gs.units[u].animation.kind != kind {
+			return;
 		}
 		gs.units[u].animation.started = 0;
-		let mut frames = 0;
-		loop {
+		for _ in 0..400 {
 			let a = &gs.units[u].animation;
 			let Some(art) = a.info else {
 				return;
@@ -751,14 +719,12 @@ impl Headless {
 				count
 			} - 1;
 			self.run_frame(gs, es);
-			frames += 1;
 			let a = &gs.units[u].animation;
-			if a.info.is_none() || a.frame >= last || a.started != 0 || frames >= 400 {
+			if a.info.is_none() || a.frame >= last || a.started != 0 {
 				return;
 			}
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
-			let map = &gs.scenario.map;
-			if x < 0 || x >= map.width || y < 0 || y >= map.height {
+			if !gs.scenario.map.in_bounds(x, y) {
 				return;
 			}
 		}

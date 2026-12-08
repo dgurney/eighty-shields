@@ -190,7 +190,7 @@ impl City {
 			if job == job_state(JOB_RADAR_TOWER) {
 				let mut defence = scenario::terrain(gs, kind).defence_bonus + 1000;
 				if gs.tiles[map.tile(gs, index)].has_river() != 0 {
-					defence = defence + gs.scenario.rules.river_defence_bonus;
+					defence += gs.scenario.rules.river_defence_bonus;
 				}
 				let mut radars = 1;
 				let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
@@ -210,7 +210,7 @@ impl City {
 					{
 						continue;
 					}
-					radars = radars + if k < 0x31 { 4 } else { 1 };
+					radars += if k < 0x31 { 4 } else { 1 };
 				}
 				v = checked_div(defence, radars, "City::best_worker_tile");
 			}
@@ -387,9 +387,9 @@ impl City {
 			t.mining_bonus(gs)
 		};
 		let mut now = t.road_bonus(gs);
-		now = now + t.base_commerce(gs);
+		now += t.base_commerce(gs);
 		let mut sum = t.base_shields(gs) + best;
-		sum = sum + now;
+		sum += now;
 		now = t.base_food(gs) + sum + grassland_shield;
 		grassland_shield = i32::from(to == Tile::GRASSLAND && tile().has_feature_16() != 0);
 		let r = scenario::terrain(gs, to);
@@ -470,11 +470,11 @@ impl City {
 		};
 		let mut food = gs.tiles[t].base_food(gs);
 		if let Some(good) = good {
-			food = food + good.food;
+			food += good.food;
 		}
 		let mut shields = gs.tiles[t].base_shields(gs);
 		if let Some(good) = good {
-			shields = shields + good.shields;
+			shields += good.shields;
 		}
 		if terrain_kind(gs, tile_at(gs, x, y)) == Tile::GRASSLAND
 			&& gs.tiles[tile_at(gs, x, y)].has_feature_16() != 0
@@ -1224,7 +1224,9 @@ impl Unit {
 		// resource its city lacks.
 		let on_landmass = |gs: &GameState| {
 			landmass_count(
-				&gs.players[gs.units[u].owner as usize].cities_on_landmass,
+				gs.players[gs.units[u].owner as usize]
+					.cities_on_landmass
+					.as_deref(),
 				i32::from(home),
 			)
 		};
@@ -1341,12 +1343,12 @@ impl Unit {
 				let t = &gs.tiles[tile_at(gs, x, y)];
 				let mut defence = t.defence_bonus(gs) + 1000;
 				if t.has_river() != 0 {
-					defence = defence + gs.scenario.rules.river_defence_bonus;
+					defence += gs.scenario.rules.river_defence_bonus;
 				}
 				for k in 1..9 {
 					let (nx, ny) = neighbour(map, k, tx, ty);
 					if in_map(map, nx, ny) && !w.territory(gs, nx, ny) {
-						defence = defence + 100;
+						defence += 100;
 					}
 				}
 				let mut radars = 1;
@@ -1359,7 +1361,7 @@ impl Unit {
 						continue;
 					}
 					if gs.tiles[tile_at(gs, nx, ny)].building_owner(gs) == gs.units[u].owner {
-						radars = radars + if k < 0x31 { 4 } else { 1 };
+						radars += if k < 0x31 { 4 } else { 1 };
 					}
 				}
 				let v = checked_div(defence, radars, "Unit::ai_move_terraformer");

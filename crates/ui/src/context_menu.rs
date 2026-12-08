@@ -278,12 +278,10 @@ pub struct RightClickScroll {
 
 impl RightClickScroll {
 	pub fn reset(&mut self) {
-		self.top = 0;
-		self.direction = 1;
-		self.split = 0;
-		self.last = 0;
-		self.first = 0;
-		self.page = 0;
-		self.arrow_shown = 1;
+		*self = Self {
+			direction: 1,
+			arrow_shown: 1,
+			..Self::default()
+		};
 	}
 }

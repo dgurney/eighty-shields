@@ -259,7 +259,7 @@ impl MainScreen {
 	/// An action on the city box's icon `icon` by the mouse's `button`
 	/// (0x004eaab0): the right button opens the icon's Civilopedia page;
 	/// the left the espionage screen, but on the capital's icon.
-	pub fn box_action(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, icon: i32, button: i32) {
+	pub fn box_action(cx: &mut UiCx<'_>, icon: i32, button: i32) {
 		let pedia = cx.ui.civilopedia.id;
 		if button == RIGHT_BUTTON {
 			if icon == EMBASSY_ICON {
@@ -269,7 +269,7 @@ impl MainScreen {
 			}
 		} else if button == LEFT_BUTTON && icon != -1 && icon != CAPITAL_ICON {
 			let espionage = cx.ui.espionage_screen.id;
-			EspionageState::open_on(cx, espionage, 0xffff_ffffu32 as i32);
+			EspionageState::open_on(cx, espionage, -1);
 		}
 	}
 }
@@ -278,19 +278,14 @@ impl MainScreen {
 /// but the capital's; one acted on at once; of more, the one the screen's
 /// player chooses in a popup, on the stack where the original has it.
 pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
-	let (mut n, mut icon) = (0, -1);
-	for k in 0..3 {
-		let kind = cx.gs.cities[city].hud_icons[3 * k];
-		if kind > -1 && kind != CAPITAL_ICON {
-			n += 1;
-			icon = kind;
-		}
-	}
-	if n == 0 {
-		return;
-	}
-	if n > 1 {
-		icon = frame_popup(cx, |cx, popup| {
+	let kinds: Vec<i32> = (0..3)
+		.map(|k| cx.gs.cities[city].hud_icons[3 * k])
+		.filter(|&kind| kind > -1 && kind != CAPITAL_ICON)
+		.collect();
+	let icon = match kinds[..] {
+		[] => return,
+		[kind] => kind,
+		_ => frame_popup(cx, |cx, popup| {
 			let script = cx.ui.script_path.view().to_vec();
 			// The game popup's own slot, called explicitly rather than
 			// virtually.
@@ -306,11 +301,7 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 			);
 			let main = cx.ui.main_screen.id;
 			let own = i32::from(cx.gs.cities[city].owner) == screen_player(cx, main);
-			for k in 0..3 {
-				let kind = cx.gs.cities[city].hud_icons[3 * k];
-				if kind <= -1 || kind == CAPITAL_ICON {
-					continue;
-				}
+			for &kind in &kinds {
 				cx.es.temp_str.data_mut()[0] = 0;
 				if kind == SPY_ICON || kind == EMBASSY_ICON {
 					let label = if kind == SPY_ICON {
@@ -328,10 +319,9 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 				PopupChoices::add_choice(cx, choices, Some(&text), kind);
 			}
 			Popup::show(cx, popup, 0, None)
-		});
-	}
+		}),
+	};
 	if icon != -1 {
-		let main = cx.ui.main_screen.id;
-		MainScreen::box_action(cx, main, city, icon, LEFT_BUTTON);
+		MainScreen::box_action(cx, icon, LEFT_BUTTON);
 	}
 }

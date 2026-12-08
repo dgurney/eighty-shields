@@ -2,7 +2,7 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::strings::{read_decimal, write_decimal};
-use civ3_base::x86::divide_error;
+use civ3_base::x86::checked_div;
 use civ3_engine::regions::WindowId;
 use civ3_engine::ui::map::regions::region_map_at;
 use civ3_game::net::multiplayer::is_multiplayer;
@@ -48,10 +48,7 @@ impl DiplomacyForm {
 		// The rows that `pixels` are, in the screen's font.
 		let rows = |cx: &mut UiCx<'_>, pixels: i32| {
 			let height = line_height(cx, surface_of(id));
-			if height == 0 || (height == -1 && pixels == i32::MIN) {
-				divide_error("DiplomacyForm::right_click");
-			}
-			pixels / height
+			checked_div(pixels, height, "DiplomacyForm::right_click")
 		};
 		let open = |cx: &mut UiCx<'_>, key: &[u8]| Civilopedia::open_entry(cx, pedia, key, 1);
 
@@ -114,21 +111,20 @@ impl DiplomacyForm {
 				// The row's item: of those the side has and has not
 				// offered. A walk past the category's list finds none.
 				let items = f.items_of(k).map_or(&[][..], |items| &items[..]);
-				let mut shown = 0;
-				let mut found = None;
-				for (j, item) in items.iter().enumerate() {
-					let has = if ours { item.ours } else { item.theirs };
-					let bit = if ours { 2 } else { 1 };
-					if has == 0 || item.offered & bit != 0 {
-						continue;
-					}
-					if shown == row - 1 {
-						found = Some(j as i32);
-						break;
-					}
-					shown += 1;
-				}
-				let Some(j) = found else {
+				let Ok(nth) = usize::try_from(row - 1) else {
+					return;
+				};
+				let bit = if ours { 2 } else { 1 };
+				let Some(j) = items
+					.iter()
+					.enumerate()
+					.filter(|(_, item)| {
+						let has = if ours { item.ours } else { item.theirs };
+						has != 0 && item.offered & bit == 0
+					})
+					.nth(nth)
+					.map(|(j, _)| j as i32)
+				else {
 					return;
 				};
 				if k < 3 {
@@ -163,7 +159,7 @@ impl DiplomacyForm {
 		}
 		let in_rows = (0x1cc..=0x21c).contains(&y);
 		let theirs = (0x13c..=0x205).contains(&x) && in_rows && !person;
-		if !theirs && !((0x205..=0x2ce).contains(&x) && in_rows) {
+		if !theirs && (!(0x205..=0x2ce).contains(&x) || !in_rows) {
 			return;
 		}
 		let side = !theirs;
@@ -178,12 +174,11 @@ impl DiplomacyForm {
 			return;
 		}
 		let mut offer = list.head;
-		let mut k = row;
-		while k > 0 {
-			if let Some(at) = offer {
-				offer = list.nodes[at].next;
-			}
-			k -= 1;
+		for _ in 0..row {
+			let Some(at) = offer else {
+				break;
+			};
+			offer = list.nodes[at].next;
 		}
 		// A row past the list's nodes holds no offer.
 		let Some(offer) = offer else {
@@ -217,7 +212,7 @@ impl DiplomacyForm {
 			let left = 0x400u32.wrapping_sub(p.width as u32) as i32 / 2;
 			Popup::set_position(cx, popup, left, top);
 		}
-		if Popup::show(cx, popup, 0, None) as u32 != 0 {
+		if Popup::show(cx, popup, 0, None) != 0 {
 			return;
 		}
 		// The popup's loop can take the offer off the table (a network

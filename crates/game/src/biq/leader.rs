@@ -1,14 +1,14 @@
 //! The scenario's LEAD records, its players as the scenario sets them up.
 //! The game's players are another structure (`crate::player::Player`),
 //! which the scenario's start from. Their constructor, reset, reader,
-//! write and the setters of their starting units and techs.
+//! write and the setters of their starting units' and techs' counts.
 
 use civ3_base::crt::CrtFile;
 use civ3_base::hash::{Hasher, Visit};
 use civ3_base::{Fields, FixedString, fourcc};
 
 use crate::biq::reader::RecordReader;
-use crate::biq::records::{new_block, record_at};
+use crate::biq::records::new_block;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 
@@ -102,16 +102,13 @@ impl Leader {
 	/// The constructor: no arrays, then the reset of a computer player's.
 	pub fn new() -> Self {
 		let mut r = Self::default();
-		r.start_units = None;
-		r.start_techs = None;
 		r.reset(0);
 		r
 	}
 
 	/// reset(human): nothing set up but whether it is human, the arrays
-	/// freed. Returns what the original leaves: the start units' delete's
-	/// result, or 0 without them; both 0.
-	pub fn reset(&mut self, human: u32) -> u32 {
+	/// freed.
+	pub fn reset(&mut self, human: u32) {
 		self.custom_civ_data = 0;
 		self.human = human as i32;
 		self.name.assign_padded(b"");
@@ -129,90 +126,53 @@ impl Leader {
 		self.skip_first_turn = 0;
 		self.start_embassies = 0;
 		self.unknown_64 = 1;
-		0
 	}
 
 	/// set_start_tech_count(n): the techs freed, and n allocated, each -1.
-	/// Returns what the original leaves: n for a positive n, else 0.
-	pub fn set_start_tech_count(&mut self, n: u32) -> u32 {
+	pub fn set_start_tech_count(&mut self, n: u32) {
 		self.start_techs = None;
 		self.start_tech_count = n as i32;
-		if n == 0 {
-			return 0;
+		if n != 0 {
+			self.start_techs = new_block(n, -1);
 		}
-		self.start_techs = new_block(n, -1);
-		self.start_tech_count.max(0) as u32
 	}
 
 	/// set_start_unit_count(n): the units freed, and n kinds allocated, each
-	/// one unit of no type. Returns what the original leaves: n for a
-	/// positive n, else 0.
-	pub fn set_start_unit_count(&mut self, n: u32) -> u32 {
+	/// one unit of no type.
+	pub fn set_start_unit_count(&mut self, n: u32) {
 		self.start_units = None;
 		self.start_unit_count = n as i32;
-		if n == 0 {
-			return 0;
-		}
-		self.start_units = new_block(n, Self::NO_START_UNIT);
-		self.start_unit_count.max(0) as u32
-	}
-
-	/// set_start_unit(i, type, count): its i-th kind of start unit, `count`
-	/// (1 to 25) of `type`. The original leaves the array, which no caller
-	/// reads, and takes the index unchecked; one past the array sets
-	/// nothing here.
-	pub fn set_start_unit(&mut self, index: u32, r#type: i32, count: i32) {
-		if let Some(u) = record_at(&mut self.start_units, index as usize) {
-			u.count = count.clamp(1, 25);
-			u.unit_type = r#type;
+		if n != 0 {
+			self.start_units = new_block(n, Self::NO_START_UNIT);
 		}
 	}
 
 	/// assign(other): its fields copied from other's but unknown_64 (the
 	/// name at most 39 characters, NUL-ended; the start cash clamped to 0
 	/// to 1000000 and the colour to 0 to 32, as clamp_int and the setters
-	/// do) and its arrays made anew of other's counts: the units' counts
-	/// clamped to 1 to 25. Where an array the count asks for is not there
-	/// (its allocation failed), its entries are skipped rather than read or
-	/// written through null.
+	/// do) and its arrays made anew of other's counts, as the setters make
+	/// them: the units' counts clamped to 1 to 25. Where an array the count
+	/// asks for is not there (its allocation failed), its entries are
+	/// skipped rather than read or written through null.
 	pub fn assign(&mut self, o: &Leader) {
 		self.unread = o.unread;
 		self.custom_civ_data = o.custom_civ_data;
 		self.human = o.human;
 		self.name.assign_padded(o.name.view());
-		let units = o.start_unit_count;
-		self.start_units = None;
-		self.start_unit_count = units;
-		if units != 0 {
-			self.start_units = new_block(units as u32, StartUnit::default());
-			for i in 0..self.start_unit_count {
-				self.set_start_unit(i as u32, -1, 1);
-			}
-		}
-		for i in 0..self.start_unit_count {
-			let Some(&from) = o.start_units.as_deref().and_then(|u| u.get(i as usize)) else {
-				continue;
-			};
-			let r#type = from.unit_type;
-			let count = clamp_int(from.count, 1, 25);
-			if let Some(to) = record_at(&mut self.start_units, i as usize) {
-				to.count = count;
-				to.unit_type = r#type;
+		self.set_start_unit_count(o.start_unit_count as u32);
+		let units = self.start_unit_count.max(0) as usize;
+		if let (Some(to), Some(from)) = (self.start_units.as_mut(), o.start_units.as_deref()) {
+			for (to, from) in to.iter_mut().zip(from).take(units) {
+				to.count = clamp_int(from.count, 1, 25);
+				to.unit_type = from.unit_type;
 			}
 		}
 		self.gender = o.gender;
-		let techs = o.start_tech_count;
-		self.start_techs = None;
-		self.start_tech_count = techs;
-		if techs != 0 {
-			self.start_techs = new_block(techs as u32, -1);
-		}
-		for i in 0..self.start_tech_count {
-			let Some(&tech) = o.start_techs.as_deref().and_then(|t| t.get(i as usize)) else {
-				continue;
-			};
-			if let Some(to) = record_at(&mut self.start_techs, i as usize) {
-				*to = tech;
+		self.set_start_tech_count(o.start_tech_count as u32);
+		let techs = self.start_tech_count.max(0) as usize;
+		if let (Some(to), Some(from)) = (self.start_techs.as_mut(), o.start_techs.as_deref()) {
+			for (to, &from) in to.iter_mut().zip(from).take(techs) {
+				*to = from;
 			}
 		}
 		self.difficulty = o.difficulty;
@@ -230,24 +190,17 @@ impl Leader {
 	/// group from the difficulty to skip_first_turn, which clears the latter
 	/// if it stops early, and start_embassies, cleared where the record ends
 	/// before it. A record whose unknown_64 is below 1, as the reader clears
-	/// it before reading, gets the default difficulty for 6. Returns fseek's
-	/// result.
-	pub fn read(&mut self, f: &mut CrtFile) -> i32 {
+	/// it before reading, gets the default difficulty for 6.
+	pub fn read(&mut self, f: &mut CrtFile) {
 		self.unknown_64 = 0;
 		let mut r = RecordReader::new(f, self.unread);
 		r.read_length();
 		let _ = r.field_of(&mut self.custom_civ_data) && r.field_of(&mut self.human);
 		r.field_of(&mut self.name);
-		// A count read, and its array reallocated as the setter does, each
-		// element its setter's.
+		// A count read, and its array reallocated by its setter.
 		if r.left() >= 4 {
 			r.field_of(&mut self.start_unit_count);
-			let n = self.start_unit_count as u32;
-			self.start_units = None;
-			self.start_unit_count = n as i32;
-			if n != 0 {
-				self.start_units = new_block(n, Self::NO_START_UNIT);
-			}
+			self.set_start_unit_count(self.start_unit_count as u32);
 		}
 		if self.start_unit_count != 0
 			&& let Some(units) = self.start_units.as_mut()
@@ -256,12 +209,7 @@ impl Leader {
 		}
 		if r.field_of(&mut self.gender) && r.left() >= 4 {
 			r.field_of(&mut self.start_tech_count);
-			let n = self.start_tech_count as u32;
-			self.start_techs = None;
-			self.start_tech_count = n as i32;
-			if n != 0 {
-				self.start_techs = new_block(n, -1);
-			}
+			self.set_start_tech_count(self.start_tech_count as u32);
 		}
 		if self.start_tech_count != 0
 			&& let Some(techs) = self.start_techs.as_mut()
@@ -286,45 +234,44 @@ impl Leader {
 			self.difficulty = Self::DEFAULT_DIFFICULTY;
 		}
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order, each array as one after its count where the record has both a
 	/// count that is not 0 and the array, whatever the count. unread is not
-	/// written. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let r = &*self;
+	/// written.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&r.custom_civ_data);
-		w.one_field(&r.human);
-		w.one_field(&r.name);
-		w.one_field(&r.start_unit_count);
-		let n = r.start_unit_count as u32;
+		w.one_field(&self.custom_civ_data);
+		w.one_field(&self.human);
+		w.one_field(&self.name);
+		w.one_field(&self.start_unit_count);
+		let n = self.start_unit_count as u32;
 		if n != 0
-			&& let Some(units) = r.start_units.as_deref()
+			&& let Some(units) = self.start_units.as_deref()
 		{
 			// The count's units, as far as the array has them.
 			w.items(&units[..(n as usize).min(units.len())]);
 		}
-		w.one_field(&r.gender);
-		w.one_field(&r.start_tech_count);
-		let n = r.start_tech_count as u32;
+		w.one_field(&self.gender);
+		w.one_field(&self.start_tech_count);
+		let n = self.start_tech_count as u32;
 		if n != 0
-			&& let Some(techs) = r.start_techs.as_deref()
+			&& let Some(techs) = self.start_techs.as_deref()
 		{
 			w.items(&techs[..(n as usize).min(techs.len())]);
 		}
-		w.one_field(&r.difficulty);
-		w.one_field(&r.initial_era);
-		w.one_field(&r.start_cash);
-		w.one_field(&r.government);
-		w.one_field(&r.civ);
-		w.one_field(&r.color);
-		w.one_field(&r.skip_first_turn);
-		w.one_field(&r.unknown_64);
-		w.one_field(&r.start_embassies);
-		w.finish()
+		w.one_field(&self.difficulty);
+		w.one_field(&self.initial_era);
+		w.one_field(&self.start_cash);
+		w.one_field(&self.government);
+		w.one_field(&self.civ);
+		w.one_field(&self.color);
+		w.one_field(&self.skip_first_turn);
+		w.one_field(&self.unknown_64);
+		w.one_field(&self.start_embassies);
+		w.finish();
 	}
 }
 

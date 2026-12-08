@@ -47,15 +47,10 @@ impl Entry {
 		let tech_y = page.baseline(cx, page::HEADING_FONT) + 0x1fe;
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, tech_y);
-		let mut no_tech = true;
-		let mut allows_nothing = true;
 		let tech = required_tech(cx, place);
-		let link = |cx: &UiCx<'_>| the_civilopedia(cx).link(CivilopediaEntry::TECH, tech);
-		if tech != -1 && link(cx) != -1 {
-			no_tech = false;
-			let at = link(cx);
+		let tech_link = the_civilopedia(cx).link(CivilopediaEntry::TECH, tech);
+		if let Some(at) = tech_link {
 			page.draw_link(cx, at, 0xf2, tech_y, 0);
-			let at = link(cx);
 			page.add_link(cx, at, 0xf2, tech_y);
 		}
 		page.plain_blue_links(cx);
@@ -68,13 +63,7 @@ impl Entry {
 		// to end.
 		let count = entry(cx, place).allowed_count;
 		if count != 0 {
-			allows_nothing = false;
-			let mut allowed = Vec::new();
-			let mut at = entry(cx, place).allowed.as_deref();
-			while let Some(node) = at {
-				allowed.push(node.entry);
-				at = node.next.as_deref();
-			}
+			let allowed: Vec<i32> = entry(cx, place).allowed_places().collect();
 			let y = page.baseline(cx, page::HEADING_FONT) + 0x263;
 			if count == 1 {
 				let first = allowed[0];
@@ -88,10 +77,10 @@ impl Entry {
 				}
 			}
 		}
-		if no_tech {
+		if tech_link.is_none() {
 			page.cover(cx, 7);
 		}
-		if allows_nothing {
+		if count == 0 {
 			page.cover(cx, 5);
 		}
 	}

@@ -18,20 +18,12 @@ fn disabled(cx: &UiCx<'_>, id: WindowId) -> bool {
 	w.flags & 0x200000 != 0 || w.style & 8 != 0
 }
 
-/// The window's input callback for event `event` (+0x23c), called first:
-/// none can be set.
-fn input_callback(cx: &UiCx<'_>, id: WindowId, event: usize) -> u32 {
-	match cx.ui.windows.window(id).input_callbacks[event] {
-		Some(callback) => match callback {},
-		None => 0,
-	}
-}
-
 impl Window {
 	/// A key pressed: Enter (or the keypad's) invokes the default button
 	/// (slot 0x10c with -1), Escape the cancel one (-2); the selected
-	/// control has it first (Tab moves the focus), then the window's
-	/// callback and its slot 0x8c, which notify its hook.
+	/// control has it first (Tab moves the focus), then the window's slot
+	/// 0x8c, which notifies its hook. The window's input callbacks (+0x23c),
+	/// which would come before its slots, are never set.
 	pub fn dispatch_key_down(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: u32) -> u32 {
 		if disabled(cx, id) {
 			return 0;
@@ -50,14 +42,13 @@ impl Window {
 			}
 		}
 		cx.ui.ui_defaults.handling = Some(id);
-		let handled = input_callback(cx, id, 8);
 		let result = dispatch::key_down(cx, id, character, key as i32);
 		notify(cx, id, 9);
-		handled + result
+		result
 	}
 
 	/// A key released: the selected control has it first, then the
-	/// window's callback and its slot 0x9c, which notify its hook.
+	/// window's slot 0x9c, which notifies its hook.
 	pub fn key_up(cx: &mut UiCx<'_>, id: WindowId, character: u32) -> u32 {
 		if disabled(cx, id) {
 			return 0;
@@ -69,10 +60,9 @@ impl Window {
 			}
 		}
 		cx.ui.ui_defaults.handling = Some(id);
-		let handled = input_callback(cx, id, 10);
 		let result = dispatch::release_key(cx, id, character);
 		notify(cx, id, 11);
-		handled + result
+		result
 	}
 }
 
@@ -91,17 +81,17 @@ enum Pointer {
 }
 
 impl Pointer {
-	/// The event's callback index, its normal hook and its alternate's.
-	fn hooks(self) -> (usize, usize, usize) {
+	/// The event's normal hook and its alternate's.
+	fn hooks(self) -> (usize, usize) {
 		match self {
-			Pointer::LeftDoubleClick => (0, 12, 22),
-			Pointer::RightDoubleClick => (1, 13, 23),
-			Pointer::LeftUp => (2, 3, 16),
-			Pointer::LeftDown => (3, 4, 17),
-			Pointer::LeftReleased => (4, 5, 18),
-			Pointer::RightUp => (5, 6, 19),
-			Pointer::RightDown => (6, 7, 20),
-			Pointer::RightReleased => (7, 8, 21),
+			Pointer::LeftDoubleClick => (12, 22),
+			Pointer::RightDoubleClick => (13, 23),
+			Pointer::LeftUp => (3, 16),
+			Pointer::LeftDown => (4, 17),
+			Pointer::LeftReleased => (5, 18),
+			Pointer::RightUp => (6, 19),
+			Pointer::RightDown => (7, 20),
+			Pointer::RightReleased => (8, 21),
 		}
 	}
 
@@ -164,25 +154,21 @@ impl Pointer {
 	}
 }
 
-fn pointer_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32, event: Pointer) {
+/// A pointer event of the window: its alternate's slot, or (after the
+/// window's input callback and the left press's, which nothing sets) the
+/// slot of the hit region under the pointer and, where none takes it, the
+/// window's; each notifies its hook.
+fn pointer_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: bool, event: Pointer) {
 	if disabled(cx, id) {
 		return;
 	}
-	let (callback, normal_hook, alternate_hook) = event.hooks();
-	if alternate == 0 {
-		cx.ui.ui_defaults.handling = Some(id);
-		input_callback(cx, id, callback);
-	}
-	if callback == 3
-		&& let Some(press) = cx.ui.ui_defaults.left_press_callback
-	{
-		match press {}
-	}
-	if alternate != 0 {
+	let (normal_hook, alternate_hook) = event.hooks();
+	if alternate {
 		event.on_alternate(cx, id, x, y);
 		notify(cx, id, alternate_hook);
 		return;
 	}
+	cx.ui.ui_defaults.handling = Some(id);
 	let mut rectangle = UiRect::default();
 	let (mut region, mut detail) = (0, 0);
 	let hit = region_map_at_rect(
@@ -193,10 +179,7 @@ fn pointer_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32
 		&mut detail,
 		&mut rectangle,
 	);
-	let mut handled = false;
-	if hit >= 0 {
-		handled = event.on_region(cx, id, region, detail, &mut rectangle) != 0;
-	}
+	let handled = hit >= 0 && event.on_region(cx, id, region, detail, &mut rectangle) != 0;
 	if !handled {
 		event.on_window(cx, id, x, y);
 	}
@@ -209,10 +192,9 @@ impl Window {
 		id: WindowId,
 		x: u32,
 		y: u32,
-		alternate: u32,
-	) -> u32 {
+		alternate: bool,
+	) {
 		pointer_event(cx, id, x, y, alternate, Pointer::LeftDoubleClick);
-		0
 	}
 
 	pub fn dispatch_right_double_click(
@@ -220,32 +202,17 @@ impl Window {
 		id: WindowId,
 		x: u32,
 		y: u32,
-		alternate: u32,
-	) -> u32 {
+		alternate: bool,
+	) {
 		pointer_event(cx, id, x, y, alternate, Pointer::RightDoubleClick);
-		0
 	}
 
-	pub fn dispatch_left_up(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: u32,
-		y: u32,
-		alternate: u32,
-	) -> u32 {
+	pub fn dispatch_left_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: bool) {
 		pointer_event(cx, id, x, y, alternate, Pointer::LeftUp);
-		0
 	}
 
-	pub fn dispatch_left_down(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: u32,
-		y: u32,
-		alternate: u32,
-	) -> u32 {
+	pub fn dispatch_left_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: bool) {
 		pointer_event(cx, id, x, y, alternate, Pointer::LeftDown);
-		0
 	}
 
 	/// A button's release that a shown window gets wherever it is let go,
@@ -258,32 +225,17 @@ impl Window {
 		id: WindowId,
 		x: u32,
 		y: u32,
-		alternate: u32,
-	) -> u32 {
+		alternate: bool,
+	) {
 		pointer_event(cx, id, x, y, alternate, Pointer::LeftReleased);
-		0
 	}
 
-	pub fn dispatch_right_up(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: u32,
-		y: u32,
-		alternate: u32,
-	) -> u32 {
+	pub fn dispatch_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: bool) {
 		pointer_event(cx, id, x, y, alternate, Pointer::RightUp);
-		0
 	}
 
-	pub fn dispatch_right_down(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: u32,
-		y: u32,
-		alternate: u32,
-	) -> u32 {
+	pub fn dispatch_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: bool) {
 		pointer_event(cx, id, x, y, alternate, Pointer::RightDown);
-		0
 	}
 
 	pub fn dispatch_right_released(
@@ -291,10 +243,9 @@ impl Window {
 		id: WindowId,
 		x: u32,
 		y: u32,
-		alternate: u32,
-	) -> u32 {
+		alternate: bool,
+	) {
 		pointer_event(cx, id, x, y, alternate, Pointer::RightReleased);
-		0
 	}
 }
 
@@ -333,8 +284,7 @@ impl Window {
 	/// A key's press as the platform gives it: the selected control has it
 	/// first (its scroll bars, then its key dispatch for a key that types
 	/// no character, then its own raw press), then the window's scroll bars
-	/// and key dispatch, then its callback and its slot 0x98, which notify
-	/// its hook.
+	/// and key dispatch, then its slot 0x98, which notifies its hook.
 	pub fn raw_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		if disabled(cx, id) {
 			return 0;
@@ -381,9 +331,8 @@ impl Window {
 			return 1;
 		}
 		cx.ui.ui_defaults.handling = Some(id);
-		let result = input_callback(cx, id, 9);
 		let answer = dispatch::press_key(cx, id, key);
 		notify(cx, id, 10);
-		result + answer
+		answer
 	}
 }

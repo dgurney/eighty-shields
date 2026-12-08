@@ -109,17 +109,21 @@ fn release_input(cx: &mut UiCx<'_>, id: WindowId) {
 	}
 }
 
+/// The control's timer at `at`: its hover timer's offset or its repeat
+/// timer's.
+fn timer_at(control: &mut Control, at: u32) -> &mut EngineTimer {
+	if at == Control::HOVER_TIMER_AT {
+		&mut control.hover_timer
+	} else {
+		&mut control.repeat_timer
+	}
+}
+
 /// The control's timer at `at` stopped.
 fn stop_timer(cx: &mut UiCx<'_>, id: WindowId, at: u32) {
 	cx.engine(|calls, ui| {
 		let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-		let control = ui.windows.part_mut::<Control>(id);
-		let timer = if at == Control::HOVER_TIMER_AT {
-			&mut control.hover_timer
-		} else {
-			&mut control.repeat_timer
-		};
-		timer.stop(graphics, calls);
+		timer_at(ui.windows.part_mut::<Control>(id), at).stop(graphics, calls);
 	});
 }
 
@@ -219,13 +223,7 @@ impl Control {
 		for at in [Control::REPEAT_TIMER_AT, Control::HOVER_TIMER_AT] {
 			cx.engine(|calls, ui| {
 				let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-				let control = ui.windows.part_mut::<Control>(id);
-				let timer = if at == Control::HOVER_TIMER_AT {
-					&mut control.hover_timer
-				} else {
-					&mut control.repeat_timer
-				};
-				timer.destruct(graphics, calls);
+				timer_at(ui.windows.part_mut::<Control>(id), at).destruct(graphics, calls);
 			});
 		}
 		Form::destruct(cx, id);
@@ -280,8 +278,8 @@ impl Control {
 		shadow: u32,
 		dx: i32,
 		dy: i32,
-	) -> u32 {
-		Control::set_text_style(cx, id, 0, colour, shadow, dx, dy)
+	) {
+		Control::set_text_style(cx, id, 0, colour, shadow, dx, dy);
 	}
 
 	/// Its second style, the text in braces.
@@ -292,8 +290,8 @@ impl Control {
 		shadow: u32,
 		dx: i32,
 		dy: i32,
-	) -> u32 {
-		Control::set_text_style(cx, id, 1, colour, shadow, dx, dy)
+	) {
+		Control::set_text_style(cx, id, 1, colour, shadow, dx, dy);
 	}
 
 	/// Its third style, the text in brackets.
@@ -304,8 +302,8 @@ impl Control {
 		shadow: u32,
 		dx: i32,
 		dy: i32,
-	) -> u32 {
-		Control::set_text_style(cx, id, 2, colour, shadow, dx, dy)
+	) {
+		Control::set_text_style(cx, id, 2, colour, shadow, dx, dy);
 	}
 
 	fn set_text_style(
@@ -316,9 +314,9 @@ impl Control {
 		shadow: u32,
 		dx: i32,
 		dy: i32,
-	) -> u32 {
+	) {
 		if parent_of(cx, id).is_none() {
-			return 0;
+			return;
 		}
 		let palette = cx.ui.window_palette;
 		let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
@@ -329,7 +327,6 @@ impl Control {
 			1 => surface.set_style_braces(colour, shadow, dx, dy),
 			_ => surface.set_style_brackets(colour, shadow, dx, dy),
 		}
-		0
 	}
 
 	/// The left button's press (slot 0x78): the control holds the input
@@ -337,7 +334,7 @@ impl Control {
 	/// pressed, tells its parent and starts its repeat; a press of a pressed
 	/// control (its repeat's) tells its parent of the repeat, which may ask
 	/// for another.
-	pub fn press(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
+	pub fn press(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
 		if cx.ui.ui_defaults.input_holder.is_none() {
 			cx.ui.ui_defaults.input_holder = Some(id);
 			cx.ui.ui_defaults.secondary_input_holder = None;
@@ -375,7 +372,7 @@ impl Control {
 	/// The left button's release (slot 0x7c): the input let go; a pressed
 	/// control's repeat stopped, the press held for its shortest time, then
 	/// it unpressed and its parent told.
-	pub fn button_up(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
+	pub fn button_up(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
 		release_input(cx, id);
 		if parent_of(cx, id).is_none() {
 			return;
@@ -448,7 +445,7 @@ impl Control {
 	}
 
 	/// `void right_up(uint32_t, uint32_t)`: the tooltip shown at once.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
 		if cx.ui.windows.part::<Control>(id).tooltip.is_some() {
 			Button::timer_event(cx, id, 0);
 		}
@@ -458,7 +455,7 @@ impl Control {
 	/// handling the event and (unless the control is quiet) the OK or
 	/// Cancel hook run for ids -1 and -2, the click's sound played and the
 	/// parent's slot 0xd4 called with the id; a pressed control unpressed.
-	pub fn click(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
+	pub fn click(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
 		release_input(cx, id);
 		cx.ui.ui_defaults.handling = parent_of(cx, id);
 		if cx.ui.windows.part::<Control>(id).quiet == 0 {
@@ -485,7 +482,7 @@ impl Control {
 	}
 
 	/// `void set_focus(uint32_t)`, slot 0xf0: redrawn.
-	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
+	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, _state: u32) {
 		dispatch::refresh(cx, id);
 	}
 
@@ -516,38 +513,30 @@ impl Control {
 }
 
 /// The buttons' default first text style.
-pub fn button_set_default_text_style(
-	cx: &mut UiCx<'_>,
-	color: i32,
-	shadow: i32,
-	dx: i32,
-	dy: i32,
-) -> i32 {
+pub fn button_set_default_text_style(cx: &mut UiCx<'_>, color: i32, shadow: i32, dx: i32, dy: i32) {
 	cx.ui.button_text_colors[0] = color;
 	cx.ui.button_shadow_colors[0] = shadow;
 	cx.ui.button_shadow_dx[0] = dx;
 	cx.ui.button_shadow_dy[0] = dy;
-	dy
 }
 
-/// The buttons' default fonts (the main, the hovered and the pressed): 3
-/// without a main one, whose place keeps the old one where it has no jgl
-/// font.
+/// The buttons' default fonts (the main, the hovered and the pressed):
+/// nothing without a main one, whose place keeps the old one where it has
+/// no jgl font.
 pub fn button_set_default_fonts(
 	cx: &mut UiCx<'_>,
 	main: Option<civ3_engine::drawing::DrawingFontRef>,
 	hover: Option<civ3_engine::drawing::DrawingFontRef>,
 	pressed: Option<civ3_engine::drawing::DrawingFontRef>,
-) -> u32 {
+) {
 	let Some(main) = main else {
-		return 3;
+		return;
 	};
 	if cx.es.fonts[main].jgl_font.is_some() {
 		cx.ui.button_fonts[0] = Some(main);
 	}
 	cx.ui.button_fonts[1] = hover;
 	cx.ui.button_fonts[2] = pressed;
-	0
 }
 
 /// The static initializer of an otherwise unread global.
@@ -556,7 +545,7 @@ pub fn control_static_init(cx: &mut UiCx<'_>) {
 }
 
 /// A control's slot that takes no notice: 0.
-pub fn control_ignore(unused_self: Word, unused_arg_0: u32, unused_arg_1: u32) -> u32 {
+pub fn control_ignore(_self: Word, _key: u32, _flags: u32) -> u32 {
 	0
 }
 
@@ -572,16 +561,10 @@ pub fn button_timer(cx: &mut UiCx<'_>, event: Word, receiver: Word) -> u32 {
 }
 
 impl Button {
-	/// The text of the button, a copy of the heap (none for null); 4 where
-	/// none is had, which never happens.
-	pub fn set_text(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
+	/// The text of the button, a copy of the heap (none for null).
+	pub fn set_text(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) {
 		let control = cx.ui.windows.part_mut::<Control>(id);
-		control.text = None;
-		let Some(text) = text else {
-			return 0;
-		};
-		control.text = Some(civ3_base::text::cstr::view(text).to_vec());
-		0
+		control.text = text.map(|text| civ3_base::text::cstr::view(text).to_vec());
 	}
 
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: a held press's
@@ -906,18 +889,16 @@ impl Button {
 		};
 		Form::clear(cx, id, clear);
 		let button = cx.ui.windows.part::<Button>(id);
-		let mut st = button.unknown_634;
-		if !(0..3).contains(&st) {
+		let s = if (0..3).contains(&button.unknown_634) {
+			button.unknown_634 as u32
+		} else {
 			let control = &button.control;
-			st = if control.pressed != 0 || control.unknown_578 != 0 {
+			if control.pressed != 0 || control.unknown_578 != 0 {
 				2
-			} else if control.hovered != 0 {
-				1
 			} else {
-				0
-			};
-		}
-		let s = st as u32;
+				u32::from(control.hovered != 0)
+			}
+		};
 		let button = cx.ui.windows.part::<Button>(id);
 		let (picture, alpha, canvas, fill) = (
 			button.images[s as usize],
@@ -992,8 +973,7 @@ impl Button {
 			draw_pieces(cx, &d, s);
 		} else {
 			let mut drawn = 0;
-			let control = cx.ui.windows.part::<Control>(id);
-			let outline = control.setting_60c as u32;
+			let outline = cx.ui.windows.part::<Control>(id).setting_60c as u32;
 			if outline != 0xffffffff {
 				d.frame(cx, outline, outline);
 				d.inset();
@@ -1012,21 +992,19 @@ impl Button {
 				control.setting_600 as u32,
 				control.setting_604 as u32,
 			);
-			while drawn < count {
+			for _ in drawn..count {
 				if pressed {
 					d.frame(cx, dark, light);
 				} else {
 					d.frame(cx, light, dark);
 				}
 				d.inset();
-				drawn += 1;
 			}
 			if pressed {
-				let k = count;
-				d.rect.left += k;
-				d.rect.top += k;
-				d.rect.right += k;
-				d.rect.bottom += k;
+				d.rect.left += count;
+				d.rect.top += count;
+				d.rect.right += count;
+				d.rect.bottom += count;
 			}
 		}
 		let Some(text) = cx.ui.windows.part::<Control>(id).text.clone() else {
@@ -1068,12 +1046,11 @@ impl Button {
 		let top = d.rect.top;
 		let y = (d.rect.bottom - top - (height - line + base)) / 2 + top;
 		if y >= 0 {
-			let mut fits = cx.ui.windows.part::<Form>(id).surface.lines >= 2;
-			if !fits {
+			let fits = cx.ui.windows.part::<Form>(id).surface.lines >= 2 || {
 				let room = d.rect.right - d.rect.left - 6;
 				let width = <Surface as SurfaceTextMarkup>::text_width(cx, at, Some(&text)) as i32;
-				fits = width <= room;
-			}
+				width <= room
+			};
 			if fits {
 				let left = d.rect.left;
 				<Surface as SurfaceTextFlow>::draw_text_fit(
@@ -1099,20 +1076,17 @@ impl Button {
 			.part_mut::<Form>(id)
 			.surface
 			.set_clip(cx.es, Some(&clip));
-		let mut rect = d.rect;
 		<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(
 			cx,
 			at,
 			&text,
-			&mut rect,
+			&mut d.rect,
 			text.len() as i32,
 		);
-		d.rect = rect;
 		reset_clip(cx, at);
 		let span = d.rect.right - d.rect.left;
 		d.rect.right += span;
 		d.rect.left += span;
-		let mut rect = d.rect;
-		<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(cx, at, ellipsis, &mut rect, 3);
+		<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(cx, at, ellipsis, &mut d.rect, 3);
 	}
 }

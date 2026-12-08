@@ -2,7 +2,7 @@
 
 use civ3_base::layout::SavedRange;
 use civ3_base::raw::{Raw, load, store};
-use civ3_base::{F32, record_code, saved, vtable};
+use civ3_base::{record_code, saved, vtable};
 
 use crate::engine::dataio::{BlockBound, DataIO, DataIOBase, copy_saved};
 use crate::list_classes::{PLAYER_HASH_VTABLE, RING_VTABLE};
@@ -52,8 +52,7 @@ fn good_count(gs: &GameState) -> i32 {
 
 /// Signed remainder matches original indexing when sum is negative.
 fn ring_index(start: i32, i: i32) -> u32 {
-	let sum = (start as u32).wrapping_add(i as u32) as i32;
-	(sum % 256) as u32
+	((start + i) % 256) as u32
 }
 
 /// A list's nodes deleted (their slot 0 with 1), each one's next read first,
@@ -133,7 +132,7 @@ fn read_lists(lists: &mut [TripleList; LIST_COUNT], buffer: &[u8], offset: &mut 
 /// `bytes` of an array's elements, as the original's copy of its block, at
 /// `offset` of `buffer`; none where the array is. Bytes past the array's
 /// elements are zero, where the original reads on past its block.
-fn put_array<T: Raw>(buffer: &mut [u8], offset: &mut u32, array: &Option<Vec<T>>, bytes: u32) {
+fn put_array<T: Raw>(buffer: &mut [u8], offset: &mut u32, array: Option<&[T]>, bytes: u32) {
 	let Some(items) = array else {
 		return;
 	};
@@ -151,7 +150,7 @@ fn put_array<T: Raw>(buffer: &mut [u8], offset: &mut u32, array: &Option<Vec<T>>
 /// `bytes` of `buffer` at `offset` copied over an array's elements, as the
 /// original's copy into its block; none where the array is. The copy stops
 /// at the array's end, and reads zeros past the save's.
-fn get_array<T: Raw>(buffer: &[u8], offset: &mut u32, array: &mut Option<Vec<T>>, bytes: u32) {
+fn get_array<T: Raw>(buffer: &[u8], offset: &mut u32, array: Option<&mut [T]>, bytes: u32) {
 	let Some(items) = array else {
 		return;
 	};
@@ -179,13 +178,10 @@ impl Culture {
 	pub fn new(place: BlockBound) -> Self {
 		let mut c = Culture {
 			io: DataIOBase::new(),
+			owner: -1,
 			..Culture::default()
 		};
 		c.io.vtable = vtable!(CULTURE_VTABLE);
-		c.level = 0;
-		c.total = 0;
-		c.per_turn = 0;
-		c.owner = -1;
 		c.io.fourcc = record_code(STR_CULT, true);
 		set_block_at(&mut c.io, place, &CULTURE_BLOCK);
 		c
@@ -197,9 +193,6 @@ impl Ring {
 	pub fn new() -> Self {
 		Ring {
 			vtable: RING_VTABLE,
-			start: 0,
-			count: 0,
-			changed: 0,
 			..Ring::default()
 		}
 	}
@@ -210,94 +203,49 @@ impl Ring {
 		self.count = 0;
 		self.changed = 0;
 	}
-
-	/// The destructor; a ring is freed with its player.
-	pub fn delete_with(&mut self, flags: u32) {
-		self.destruct();
-	}
 }
 
 impl Player {
 	/// The base's constructor of player `player` (its place among the
-	/// players, the original's `this`): its members', then its own. Players
-	/// live in a static array, so untouched fields remain zero.
+	/// players, the original's `this`): its members', then its own. The
+	/// fields its stores leave zero, empty or none are as
+	/// `Player::default()` has them.
 	pub fn new_base(player: i32) -> Self {
 		let place = player_place(player);
 		let at = |offset: u32| member_place(place, offset);
 		let mut p = Player {
 			io: DataIOBase::new(),
+			lists: std::array::from_fn(|_| TripleList::new()),
+			culture: Culture::new(at(civ3_base::original_offset!(Player, "culture"))),
+			diplomat_espionage: Espionage::new_diplomat(at(civ3_base::original_offset!(
+				Player,
+				"diplomat_espionage"
+			))),
+			spy_espionage: Espionage::new_spy(at(civ3_base::original_offset!(
+				Player,
+				"spy_espionage"
+			))),
+			research_goals: Ring {
+				changed: 1,
+				..Ring::new()
+			},
+			hotseat_offers: std::array::from_fn(|_| TripleList::new()),
+			lists_1ed0: std::array::from_fn(|_| TripleList::new()),
+			hash: PlayerHash {
+				vtable: PLAYER_HASH_VTABLE,
+				..PlayerHash::new_base()
+			},
+			acquired_tech: -1,
+			destroyed_by: -1,
+			capital_taker: -1,
+			contact_kind: [-1; LIST_COUNT],
+			deal_message: [-1; LIST_COUNT],
+			deal_arg: [-1; LIST_COUNT],
+			deal_from: [-1; LIST_COUNT],
 			..Player::default()
 		};
-		for list in p.lists.iter_mut() {
-			*list = TripleList::new();
-		}
-		p.culture = Culture::new(at(civ3_base::original_offset!(Player, "culture")));
-		p.diplomat_espionage = Espionage::new_diplomat(at(civ3_base::original_offset!(
-			Player,
-			"diplomat_espionage"
-		)));
-		p.spy_espionage =
-			Espionage::new_spy(at(civ3_base::original_offset!(Player, "spy_espionage")));
-		p.research_goals = Ring::new();
-		for list in p.hotseat_offers.iter_mut() {
-			*list = TripleList::new();
-		}
-		for list in p.lists_1ed0.iter_mut() {
-			*list = TripleList::new();
-		}
-		p.hash = PlayerHash::new_base();
-		p.hash.vtable = PLAYER_HASH_VTABLE;
 		p.io.vtable = vtable!(PLAYER_BASE_VTABLE);
-
-		p.tech_acquired_pending = 0;
-		p.tech_acquired_first_source.data_mut()[0] = 0;
-		p.tech_acquired_second_source.data_mut()[0] = 0;
-		p.acquired_tech = -1;
 		p.io.fourcc = record_code(STR_LEAD, true);
-		let ring = &mut p.research_goals;
-		ring.start = 0;
-		ring.count = 0;
-		ring.changed = 1;
-		p.age_flags &= !1;
-		p.building_counts = None;
-		p.improvements_ordered = None;
-		p.improvement_weights = None;
-		p.small_wonder_cities = None;
-		p.small_wonders_announced = None;
-		p.unit_type_counts = None;
-		p.units_ordered = None;
-		p.unit_weights = None;
-		p.spaceship_parts = None;
-		p.unknown_1614 = None;
-		p.spare_resources = None;
-		p.unknown_1600 = None;
-		p.unknown_1604 = None;
-		p.unknown_1608 = None;
-		p.unknown_160c = None;
-		p.cities_on_landmass = None;
-		p.arrays_allocated = 0;
-		p.destroyed_by = -1;
-		for k in 0..4 {
-			p.score_parts[k] = F32::new(0.0);
-		}
-		p.repeat_unit_production = 0;
-		p.password.data_mut()[0] = 0;
-		p.capital_loss_turns = 0;
-		p.capital_taker = -1;
-		for k in 0..LIST_COUNT {
-			p.contact_waiting[k] = 0;
-			p.contact_kind[k] = -1;
-			p.deal_waiting[k] = 0;
-			p.deal_message[k] = -1;
-			p.deal_arg[k] = -1;
-			p.deal_from[k] = -1;
-			p.deal_no_audience[k] = 0;
-			p.deal_meeting[k] = 0;
-			p.deal_their_proposal[k] = 0;
-			clear_list(&mut p.hotseat_offers[k]);
-			clear_list(&mut p.lists_1ed0[k]);
-			p.hotseat_accepted[k] = 0;
-		}
 		p
 	}
 
@@ -416,66 +364,49 @@ impl Player {
 		}
 		write_lists(&p.lists, bytes, &mut offset);
 		if p.arrays_allocated != 0 {
-			put_array(
-				bytes,
-				&mut offset,
-				&p.building_counts,
-				buildings.wrapping_mul(2),
-			);
-			put_array(
-				bytes,
-				&mut offset,
-				&p.improvements_ordered,
-				buildings.wrapping_mul(2),
-			);
-			put_array(
-				bytes,
-				&mut offset,
-				&p.improvement_weights,
-				buildings.wrapping_mul(2),
-			);
-			put_array(
-				bytes,
-				&mut offset,
-				&p.small_wonder_cities,
-				buildings.wrapping_mul(4),
-			);
-			put_array(bytes, &mut offset, &p.small_wonders_announced, buildings);
-			if p.arrays_allocated != 0 {
-				put_array(
-					bytes,
-					&mut offset,
-					&p.unit_type_counts,
-					units.wrapping_mul(2),
-				);
-				put_array(bytes, &mut offset, &p.units_ordered, units.wrapping_mul(2));
-				put_array(bytes, &mut offset, &p.unit_weights, units.wrapping_mul(2));
-				if p.arrays_allocated != 0 {
-					put_array(
-						bytes,
-						&mut offset,
-						&p.spaceship_parts,
-						parts.wrapping_mul(2),
-					);
-					if p.arrays_allocated != 0 {
-						put_array(
-							bytes,
-							&mut offset,
-							&p.unknown_1614,
-							goods.wrapping_mul(0x60),
-						);
-						put_array(bytes, &mut offset, &p.spare_resources, goods);
-					}
-				}
+			let arrays = [
+				(p.building_counts.as_deref(), buildings * 2),
+				(p.improvements_ordered.as_deref(), buildings * 2),
+				(p.improvement_weights.as_deref(), buildings * 2),
+			];
+			for (array, size) in arrays {
+				put_array(bytes, &mut offset, array, size);
 			}
+			put_array(
+				bytes,
+				&mut offset,
+				p.small_wonder_cities.as_deref(),
+				buildings * 4,
+			);
+			put_array(
+				bytes,
+				&mut offset,
+				p.small_wonders_announced.as_deref(),
+				buildings,
+			);
+			let arrays = [
+				(p.unit_type_counts.as_deref(), units * 2),
+				(p.units_ordered.as_deref(), units * 2),
+				(p.unit_weights.as_deref(), units * 2),
+				(p.spaceship_parts.as_deref(), parts * 2),
+			];
+			for (array, size) in arrays {
+				put_array(bytes, &mut offset, array, size);
+			}
+			put_array(bytes, &mut offset, p.unknown_1614.as_deref(), goods * 0x60);
+			put_array(bytes, &mut offset, p.spare_resources.as_deref(), goods);
 		}
 		if p.landmass_count != 0 {
-			let size = 4u32.wrapping_mul(p.landmass_count as u32);
-			put_array(bytes, &mut offset, &p.unknown_1600, size);
-			put_array(bytes, &mut offset, &p.unknown_1604, size);
-			put_array(bytes, &mut offset, &p.unknown_1608, size);
-			put_array(bytes, &mut offset, &p.unknown_160c, size);
-			put_array(bytes, &mut offset, &p.cities_on_landmass, size);
+			let size = 4 * p.landmass_count as u32;
+			for array in [
+				&p.unknown_1600,
+				&p.unknown_1604,
+				&p.unknown_1608,
+				&p.unknown_160c,
+				&p.cities_on_landmass,
+			] {
+				put_array(bytes, &mut offset, array.as_deref(), size);
+			}
 		}
 		let n = CultureOf(player).write(cx, &mut bytes[offset as usize..]);
 		if n == 0 {
@@ -491,23 +422,17 @@ impl Player {
 		}
 		let p = &cx.gs.players[player as usize];
 		let ring = &p.research_goals;
-		let ring_count = ring.count;
-		if ring_count != 0 {
-			store(bytes, offset as usize, ring_count as u32);
-			offset += 4;
-			for i in 0..ring_count {
-				let item = ring.items[ring_index(ring.start, i) as i32 as usize];
-				store(bytes, offset as usize, item as u32);
-				offset += 4;
-			}
-		} else {
-			store(bytes, offset as usize, 0u32);
+		store(bytes, offset as usize, ring.count as u32);
+		offset += 4;
+		for i in 0..ring.count {
+			let item = ring.items[ring_index(ring.start, i) as usize];
+			store(bytes, offset as usize, item as u32);
 			offset += 4;
 		}
 		write_lists(&p.hotseat_offers, bytes, &mut offset);
 		write_lists(&p.lists_1ed0, bytes, &mut offset);
-		for k in 0..4 {
-			store(bytes, offset as usize, p.unknown_15b8[k] as u32);
+		for &v in &p.unknown_15b8 {
+			store(bytes, offset as usize, v as u32);
 			offset += 4;
 		}
 		for v in [
@@ -535,34 +460,35 @@ impl Player {
 		let save_major = gs.save_major;
 		let p = &mut gs.players[player as usize];
 		p.record_version = 0;
-		let mut offset;
 		let mut io = p.io;
-		if save_minor == 0 {
+		let mut offset = if save_minor == 0 {
 			if read_record_at(&mut io, place, &mut *p, &OLDEST_BLOCK, bytes) == 0 {
 				p.io = io;
 				return 0;
 			}
-			offset = io.block_record_size();
+			let mut offset = io.block_record_size();
 			for run in &OLDEST_RUNS {
 				set_block_at(&mut io, place, run);
 				let n = io.block_size();
 				copy_saved(&mut *p, run, &save_block(bytes, offset, n), n);
 				offset += n;
 			}
+			offset
 		} else {
 			let range = if save_major < FIRST_MAJOR_WITH_FULL_BLOCK {
 				&SHORT_BLOCK
 			} else {
 				&BLOCK
 			};
-			offset = read_record_at(&mut io, place, &mut *p, range, bytes);
+			let offset = read_record_at(&mut io, place, &mut *p, range, bytes);
 			if offset == 0 {
 				p.io = io;
 				return 0;
 			}
-		}
+			offset
+		};
 		p.io = io;
-		for list in p.lists.iter_mut() {
+		for list in &mut p.lists {
 			clear_list(list);
 		}
 		read_lists(&mut p.lists, bytes, &mut offset);
@@ -573,34 +499,23 @@ impl Player {
 			let buildings = gs.scenario.building_count as u32;
 			let p = &mut gs.players[player as usize];
 			if buildings != 0 {
-				get_array(
-					bytes,
-					&mut offset,
+				for array in [
 					&mut p.building_counts,
-					buildings.wrapping_mul(2),
-				);
-				get_array(
-					bytes,
-					&mut offset,
 					&mut p.improvements_ordered,
-					buildings.wrapping_mul(2),
-				);
-				get_array(
-					bytes,
-					&mut offset,
 					&mut p.improvement_weights,
-					buildings.wrapping_mul(2),
+				] {
+					get_array(bytes, &mut offset, array.as_deref_mut(), buildings * 2);
+				}
+				get_array(
+					bytes,
+					&mut offset,
+					p.small_wonder_cities.as_deref_mut(),
+					buildings * 4,
 				);
 				get_array(
 					bytes,
 					&mut offset,
-					&mut p.small_wonder_cities,
-					buildings.wrapping_mul(4),
-				);
-				get_array(
-					bytes,
-					&mut offset,
-					&mut p.small_wonders_announced,
+					p.small_wonders_announced.as_deref_mut(),
 					buildings,
 				);
 			}
@@ -621,27 +536,31 @@ impl Player {
 			let goods = good_count(gs) as u32;
 			let p = &mut gs.players[player as usize];
 			if units != 0 {
-				let n = 2u32.wrapping_mul(units as u32);
-				get_array(bytes, &mut offset, &mut p.unit_type_counts, n);
-				get_array(bytes, &mut offset, &mut p.units_ordered, n);
-				get_array(bytes, &mut offset, &mut p.unit_weights, n);
+				let n = 2 * units as u32;
+				for array in [
+					&mut p.unit_type_counts,
+					&mut p.units_ordered,
+					&mut p.unit_weights,
+				] {
+					get_array(bytes, &mut offset, array.as_deref_mut(), n);
+				}
 			}
 			if parts != 0 {
 				get_array(
 					bytes,
 					&mut offset,
-					&mut p.spaceship_parts,
-					parts.wrapping_mul(2),
+					p.spaceship_parts.as_deref_mut(),
+					parts * 2,
 				);
 			}
 			if goods != 0 {
 				get_array(
 					bytes,
 					&mut offset,
-					&mut p.unknown_1614,
-					goods.wrapping_mul(0x60),
+					p.unknown_1614.as_deref_mut(),
+					goods * 0x60,
 				);
-				get_array(bytes, &mut offset, &mut p.spare_resources, goods);
+				get_array(bytes, &mut offset, p.spare_resources.as_deref_mut(), goods);
 			}
 		}
 		let p = &mut gs.players[player as usize];
@@ -680,14 +599,13 @@ impl Player {
 			let mut read_array =
 				|p: &mut Player, which: fn(&mut Player) -> &mut Option<Vec<i32>>| {
 					let landmass_count = p.landmass_count as u32;
-					let array = which(p);
-					if array.is_none() {
+					let Some(array) = which(p) else {
 						return;
-					}
+					};
 					let mut at = offset;
-					get_array(bytes, &mut at, array, 4u32.wrapping_mul(count));
+					get_array(bytes, &mut at, Some(array.as_mut_slice()), 4 * count);
 					count = landmass_count;
-					offset += 4u32.wrapping_mul(count);
+					offset += 4 * count;
 				};
 			read_array(p, |p| &mut p.unknown_1600);
 			read_array(p, |p| &mut p.unknown_1604);
@@ -716,33 +634,26 @@ impl Player {
 			ring.count = 0;
 			ring.changed = 1;
 		}
-		let mut items: u32 = save_load(bytes, offset);
+		let items: u32 = save_load(bytes, offset);
 		offset = offset.wrapping_add(4);
-		if items != 0 {
-			// The items past the save's end are not there to read, though
-			// the offset moves on by them all; so the save's bytes bound
-			// the count, and the ring's index stays in its 256.
-			let end = offset.wrapping_add(items.wrapping_mul(4));
-			loop {
-				if u64::from(offset) + 4 > bytes.len() as u64 {
-					offset = end;
-					break;
-				}
-				let item: u32 = load(bytes, offset as usize);
-				let index = ring_index(ring.start, ring.count);
-				offset += 4;
-				ring.items[index as usize] = item as i32;
-				ring.count += 1;
-				ring.changed = 1;
-				items -= 1;
-				if items == 0 {
-					break;
-				}
+		// The items past the save's end are not there to read, though the
+		// offset moves on by them all; so the save's bytes bound the count,
+		// and the ring's index stays in its 256.
+		let end = offset.wrapping_add(items.wrapping_mul(4));
+		for _ in 0..items {
+			if u64::from(offset) + 4 > bytes.len() as u64 {
+				offset = end;
+				break;
 			}
+			let item: u32 = load(bytes, offset as usize);
+			let index = ring_index(ring.start, ring.count);
+			offset += 4;
+			ring.items[index as usize] = item as i32;
+			ring.count += 1;
+			ring.changed = 1;
 		}
-		for k in 0..LIST_COUNT {
-			clear_list(&mut p.hotseat_offers[k]);
-			clear_list(&mut p.lists_1ed0[k]);
+		for list in p.hotseat_offers.iter_mut().chain(&mut p.lists_1ed0) {
+			clear_list(list);
 		}
 		if save_minor >= FIRST_MINOR_WITH_HOTSEAT_OFFERS {
 			read_lists(&mut p.hotseat_offers, bytes, &mut offset);
@@ -756,8 +667,8 @@ impl Player {
 			*offset = offset.wrapping_add(4);
 		};
 		if version >= 1 {
-			for k in 0..4 {
-				field(&mut p.unknown_15b8[k], &mut offset);
+			for v in &mut p.unknown_15b8 {
+				field(v, &mut offset);
 			}
 		}
 		if version >= 2 {
@@ -783,7 +694,7 @@ impl Player {
 
 	/// (0x0047a850)
 	pub fn set_relation(&mut self, other: u32, kind: u32, value: i32) {
-		self.relations[other as i32 as usize][kind as i32 as usize] = value;
+		self.relations[other as usize][kind as usize] = value;
 	}
 }
 

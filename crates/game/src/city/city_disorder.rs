@@ -20,7 +20,6 @@ const STR_CIVIL_DISORDER_OVER: &[u8] = b"CIVIL_DISORDER_OVER";
 const STR_WE_LOVE_KING: &[u8] = b"WELOVEKING";
 const STR_WE_LOVE_KING_OVER: &[u8] = b"WELOVEKINGOVER";
 
-const NONE: u32 = 0xFFFF_FFFF;
 // The city's animations of disorder and of its celebration (fireworks),
 // and the sound of a celebration.
 const DISORDER_ANIMATION: i32 = 1;
@@ -42,7 +41,7 @@ fn draw(gs: &mut GameState, range: i32) -> i32 {
 }
 
 fn text(cx: &mut Cx<'_>, i: u32, s: &[u8]) {
-	text_param_string(cx.es, i, s, NONE as i32, NONE as i32);
+	text_param_string(cx.es, i, s, -1, -1);
 }
 
 fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {

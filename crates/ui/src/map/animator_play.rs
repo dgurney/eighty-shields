@@ -99,18 +99,13 @@ impl Animator {
 		// 0x00403cc0), folded with others.
 		cx.gs.units[u].animation.queued_kind = kind;
 		run_frame(cx);
-		if cx.gs.units[u].animation.kind != kind {
-			let mut tries = 0;
-			loop {
-				run_frame(cx);
-				if cx.gs.units[u].animation.kind == kind {
-					break;
-				}
-				tries += 1;
-				if tries >= 5 {
-					return;
-				}
+		let mut tries = 0;
+		while cx.gs.units[u].animation.kind != kind {
+			if tries == 5 {
+				return;
 			}
+			run_frame(cx);
+			tries += 1;
 		}
 		cx.gs.units[u].animation.started = 0;
 		let mut frames = 0;
@@ -141,7 +136,7 @@ impl Animator {
 			}
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			let map = &cx.gs.scenario.map;
-			if x < 0 || x >= map.width || y < 0 || y >= map.height {
+			if !(0..map.width).contains(&x) || !(0..map.height).contains(&y) {
 				return;
 			}
 		}

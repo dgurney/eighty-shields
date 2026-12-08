@@ -25,11 +25,8 @@ fn root(cx: &UiCx<'_>, i: i32) -> Option<WindowId> {
 }
 
 /// The roots 0..i-1 moved one place back, and the window at the front.
-fn to_front(cx: &mut UiCx<'_>, mut i: i32, window: WindowId) {
-	while i > 0 {
-		cx.ui.window_roots[i as usize] = cx.ui.window_roots[i as usize - 1];
-		i -= 1;
-	}
+fn to_front(cx: &mut UiCx<'_>, i: i32, window: WindowId) {
+	cx.ui.window_roots.copy_within(..i as usize, 1);
 	cx.ui.window_roots[0] = Some(window);
 }
 
@@ -88,18 +85,13 @@ pub fn window_unregister_root(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	let Some(window) = window else {
 		return;
 	};
-	let mut i = 0;
-	while i < cx.ui.window_root_count && root(cx, i) != Some(window) {
-		i += 1;
-	}
-	if i >= cx.ui.window_root_count {
+	let Some(at) = (0..cx.ui.window_root_count).find(|&i| root(cx, i) == Some(window)) else {
 		return;
-	}
+	};
 	cx.ui.window_root_count -= 1;
 	dispatch::close(cx, window);
-	while i < cx.ui.window_root_count {
+	for i in at..cx.ui.window_root_count {
 		cx.ui.window_roots[i as usize] = cx.ui.window_roots[i as usize + 1];
-		i += 1;
 	}
 }
 
@@ -111,11 +103,8 @@ pub fn window_raise_root(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	if cx.ui.windows.window(window).flags & STAYS_BACK != 0 {
 		return;
 	}
-	for i in 0..cx.ui.window_root_count {
-		if root(cx, i) == Some(window) {
-			to_front(cx, i, window);
-			break;
-		}
+	if let Some(at) = (0..cx.ui.window_root_count).find(|&i| root(cx, i) == Some(window)) {
+		to_front(cx, at, window);
 	}
 	windows_update(cx);
 }
@@ -151,7 +140,7 @@ impl Window {
 		}
 		if Window::is_shown(cx, id) != 0 {
 			let count = cx.ui.window_drawing_count;
-			cx.ui.window_drawing_order[count as i32 as usize] = Some(id);
+			cx.ui.window_drawing_order[count as usize] = Some(id);
 			cx.ui.window_drawing_count = count + 1;
 		}
 	}
@@ -164,11 +153,11 @@ impl Window {
 /// destroyed get that clip, and nothing draws them again: every
 /// presentation goes through jgl (`Form::blit`'s slot 0x30).
 pub fn windows_refresh_clips(cx: &mut UiCx<'_>) {
-	let mut screen = screen_bounds(cx).unwrap_or_default();
+	let screen = screen_bounds(cx).unwrap_or_default();
 	for i in 0..cx.ui.window_root_count {
 		let window = root(cx, i).expect("a root below the count is set");
 		if cx.ui.windows.window(window).style & Window::OPEN_STYLE != 0 {
-			Window::update_clip(cx, window, &mut screen);
+			Window::update_clip(cx, window, screen);
 		}
 	}
 }
@@ -191,7 +180,7 @@ impl Window {
 	/// `enclosing` for its children; a shown window keeps `enclosing` as its
 	/// clip if it is drawn over its siblings, the screen surface's clip
 	/// otherwise.
-	pub fn update_clip(cx: &mut UiCx<'_>, id: WindowId, enclosing: &mut UiRect) {
+	pub fn update_clip(cx: &mut UiCx<'_>, id: WindowId, enclosing: UiRect) {
 		let window = cx.ui.windows.window(id);
 		let mut outer = extent(window.left, window.top, window.right, window.bottom);
 		Window::invalidate_child(cx, id, &mut outer);
@@ -203,8 +192,8 @@ impl Window {
 			window.area_bottom,
 		);
 		Window::invalidate(cx, id, &mut inner);
-		let mut inner = inner.intersect(*enclosing);
-		let mut outer = outer.intersect(*enclosing);
+		let inner = inner.intersect(enclosing);
+		let outer = outer.intersect(enclosing);
 		let count = cx.ui.windows.window(id).descendant_count;
 		for i in 0..count {
 			let child = descendant(cx.ui.windows.window(id), i);
@@ -212,16 +201,16 @@ impl Window {
 				continue;
 			}
 			if cx.ui.windows.window(child).flags & CLIPPED_BY_FRAME != 0 {
-				Window::update_clip(cx, child, &mut outer);
+				Window::update_clip(cx, child, outer);
 			} else {
-				Window::update_clip(cx, child, &mut inner);
+				Window::update_clip(cx, child, inner);
 			}
 		}
 		if Window::shown(cx, id) == 0 {
 			return;
 		}
 		if cx.ui.windows.window(id).flags & OVER_SIBLINGS != 0 {
-			cx.ui.windows.window_mut(id).clip_area = *enclosing;
+			cx.ui.windows.window_mut(id).clip_area = enclosing;
 			return;
 		}
 		let Some(bounds) = screen_bounds(cx) else {
@@ -249,8 +238,8 @@ impl Window {
 			window.area_top += dy;
 			window.area_bottom += dy;
 		}
-		let mut clip = cx.ui.windows.window(id).clip_area;
-		Window::update_clip(cx, id, &mut clip);
+		let clip = cx.ui.windows.window(id).clip_area;
+		Window::update_clip(cx, id, clip);
 		0
 	}
 

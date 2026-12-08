@@ -1,6 +1,6 @@
-//! A list of unit ids (`crate::unit_id_list`), its adds and its deleting
-//! destructors. Its nodes are the list's own (`UnitIdList::nodes`), made
-//! where the original's operator new makes them.
+//! A list of unit ids (`crate::unit_id_list`), its adds, its emptying and
+//! its node's deleting destructor. Its nodes are the list's own
+//! (`UnitIdList::nodes`), made where the original's operator new makes them.
 
 use crate::list_classes::{NodeStore, UNIT_ID_NODE_VTABLE};
 use crate::unit_id_list::{UnitIdList, UnitIdNode, UnitIdNodeRef};
@@ -31,91 +31,76 @@ impl UnitIdNode {
 }
 
 impl UnitIdList {
+	/// The node `at`, linked to none, put at the list's end.
+	fn link_last(&mut self, at: UnitIdNodeRef) {
+		if let Some(last) = self.last {
+			self.nodes[last].next = Some(at);
+			self.nodes[at].prev = Some(last);
+		} else {
+			self.first = Some(at);
+		}
+		self.last = Some(at);
+	}
+
 	/// A node of `id` at the list's end (0x0047a780); gives the count.
 	pub fn append(&mut self, id: i32) -> i32 {
-		let list = self;
-		let at = node(list, id);
-		if let Some(last) = list.last {
-			list.nodes[last].next = Some(at);
-			list.nodes[at].prev = list.last;
-			list.last = Some(at);
-		} else {
-			list.first = Some(at);
-			list.last = Some(at);
-		}
-		list.count += 1;
-		list.count
+		let at = node(self, id);
+		self.link_last(at);
+		self.count += 1;
+		self.count
 	}
 
 	/// A node of `id` before the node `before`, or at the front where it is none
 	/// or the first (0x004edd40); gives the count.
 	pub fn insert(&mut self, id: i32, before: Option<UnitIdNodeRef>) -> i32 {
-		let list = self;
-		match before.and_then(|b| list.nodes[b].prev.map(|prev| (b, prev))) {
-			Some((after, prev)) => {
-				let at = node(list, id);
-				list.nodes[prev].next = Some(at);
-				list.nodes[at].prev = Some(prev);
-				list.nodes[after].prev = Some(at);
-				list.nodes[at].next = Some(after);
+		let link = before.and_then(|b| self.nodes[b].prev.map(|prev| (b, prev)));
+		let at = node(self, id);
+		if let Some((after, prev)) = link {
+			self.nodes[prev].next = Some(at);
+			self.nodes[at].prev = Some(prev);
+			self.nodes[after].prev = Some(at);
+			self.nodes[at].next = Some(after);
+		} else {
+			if let Some(first) = self.first {
+				self.nodes[first].prev = Some(at);
+				self.nodes[at].next = Some(first);
+			} else {
+				self.last = Some(at);
 			}
-			None => {
-				let at = node(list, id);
-				if let Some(first) = list.first {
-					list.nodes[first].prev = Some(at);
-					list.nodes[at].next = list.first;
-					list.first = Some(at);
-				} else {
-					list.last = Some(at);
-					list.first = Some(at);
-				}
-			}
+			self.first = Some(at);
 		}
-		list.count += 1;
-		list.count
+		self.count += 1;
+		self.count
 	}
 
 	/// A node of `id` after `after`, where that has a next node, else at the
 	/// end; gives the count.
 	pub fn insert_after(&mut self, id: i32, after: Option<UnitIdNodeRef>) -> i32 {
-		let list = self;
-		match after.and_then(|a| list.nodes[a].next.map(|next| (a, next))) {
-			Some((before, next)) => {
-				let at = node(list, id);
-				list.nodes[next].prev = Some(at);
-				list.nodes[at].next = Some(next);
-				list.nodes[before].next = Some(at);
-				list.nodes[at].prev = Some(before);
-			}
-			None => {
-				let at = node(list, id);
-				if let Some(last) = list.last {
-					list.nodes[last].next = Some(at);
-					list.nodes[at].prev = list.last;
-					list.last = Some(at);
-				} else {
-					list.first = Some(at);
-					list.last = Some(at);
-				}
-			}
+		let link = after.and_then(|a| self.nodes[a].next.map(|next| (a, next)));
+		let at = node(self, id);
+		if let Some((before, next)) = link {
+			self.nodes[next].prev = Some(at);
+			self.nodes[at].next = Some(next);
+			self.nodes[before].next = Some(at);
+			self.nodes[at].prev = Some(before);
+		} else {
+			self.link_last(at);
 		}
-		list.count += 1;
-		list.count
+		self.count += 1;
+		self.count
 	}
 
-	/// Its nodes deleted and it emptied; the list, for bit 0, is its owner's
-	/// to free.
-	pub fn delete_with(&mut self, flags: u32) {
-		let list = self;
-		let mut cur = list.first;
+	/// Its nodes deleted and it emptied.
+	pub fn clear(&mut self) {
+		let mut cur = self.first;
 		while let Some(node) = cur {
-			let next = list.nodes[node].next;
-			UnitIdNode::delete_with(&mut list.nodes, node, 1);
+			let next = self.nodes[node].next;
+			UnitIdNode::delete_with(&mut self.nodes, node, 1);
 			cur = next;
 		}
-		list.first = None;
-		list.last = None;
-		list.count = 0;
+		self.first = None;
+		self.last = None;
+		self.count = 0;
 	}
 }
 
@@ -162,7 +147,7 @@ mod tests {
 			cur = list.nodes[n].prev;
 		}
 		assert_eq!(back, [7, 6, 2, 3, 1, 8, 4, 5]);
-		list.delete_with(0);
+		list.clear();
 		assert_eq!((list.first, list.last, list.count), (None, None, 0));
 		assert!(list.nodes.is_empty());
 	}

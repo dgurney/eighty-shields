@@ -93,17 +93,14 @@ fn set_defaults(cx: &mut UiCx<'_>, id: WindowId) {
 	part.column_width = 0;
 	part.row_height = 0;
 	part.background = image.background;
-	part.frame_colors[0] = live.frame_colors[0];
-	part.frame_colors[1] = live.frame_colors[1];
+	part.frame_colors = live.frame_colors;
 	part.unknown_b8 = live.unknown_b8 as i32;
 	part.focus_color = live.focus_color;
-	for i in 0..3 {
-		part.fonts[i] = live.fonts[i];
-		part.text_colors[i] = image.colors[i];
-		part.shadow_colors[i] = image.shadows[i];
-		part.shadow_dx[i] = image.dx[i];
-		part.shadow_dy[i] = image.dy[i];
-	}
+	part.fonts = live.fonts;
+	part.text_colors = image.colors;
+	part.shadow_colors = image.shadows;
+	part.shadow_dx = image.dx;
+	part.shadow_dy = image.dy;
 	part.allocation_bytes = -1;
 }
 
@@ -130,16 +127,6 @@ pub fn list_part_destruct(cx: &mut UiCx<'_>, id: WindowId) {
 	part.rows.destruct(cx.es);
 	let arena = part.arena.0;
 	cx.es.arenas[arena].destruct();
-}
-
-/// The part's deleting destructor: its destructor, its storage its
-/// holder's.
-pub fn list_part_delete(cx: &mut UiCx<'_>, id: WindowId, flags: u8) {
-	list_part_destruct(cx, id);
-	if flags & 1 != 0 {
-		cx.ui.windows.end(id);
-		cx.ui.windows.free(cx.es, id);
-	}
 }
 
 /// The reset: the rows emptied, the arena's buffer freed and the defaults.
@@ -203,10 +190,9 @@ pub fn list_part_set_bounds_rect(
 	rect: Option<&UiRect>,
 	bytes: i32,
 ) -> u32 {
-	let Some(rect) = rect else {
+	let Some(r) = rect else {
 		return 3;
 	};
-	let r = *rect;
 	list_part_set_bounds(
 		cx,
 		id,

@@ -14,9 +14,7 @@ use crate::context_menu::{ContextMenu, ContextMenuHook};
 use crate::dispatch;
 use crate::engine::form::Window;
 use crate::engine::window::event_sink::{TimerAt, set_timer};
-use crate::engine::window::message_pump::cursor_update;
 use crate::main::main_screen::label_or_none;
-use crate::main::main_screen_orders::target_under_mouse;
 use crate::main_screen::MainScreen;
 use crate::popup::GamePopup;
 use crate::screen_statics::RightClickMenu;
@@ -54,7 +52,7 @@ impl RightClickMenu {
 		let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(id).scroll;
 		scroll.direction = if scroll.direction < 0 { 1 } else { -1 };
 		let direction = scroll.direction;
-		let state = cx.ui.menu_scroll_arrows[if direction > 0 { 1 } else { 0 }];
+		let state = cx.ui.menu_scroll_arrows[usize::from(direction > 0)];
 		ContextMenu::set_state(cx, id, -2, Some(state));
 		let item = ContextMenu::find(cx, id, -2);
 		ContextMenu::draw_item(cx, id, item, 0);
@@ -98,10 +96,9 @@ impl ContextMenu {
 		let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(id).scroll;
 		scroll.arrow_shown = 1;
 		let shown_to = scroll.first + scroll.page;
-		let mut i = cx.ui.windows.part::<ContextMenu>(id).count - 1;
-		while i >= shown_to {
+		let count = cx.ui.windows.part::<ContextMenu>(id).count;
+		for i in (shown_to..count).rev() {
 			ContextMenu::hide(cx, id, i);
-			i -= 1;
 		}
 		let label = label_or_none(cx, 0xb98);
 		ContextMenu::add_item(cx, id, -2, label.as_deref(), false, None);
@@ -117,8 +114,7 @@ impl ContextMenu {
 pub fn context_menu_more(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
 	let scroll = cx.ui.windows.part::<RightClickMenu>(menu).scroll.clone();
 	let count = scroll.page;
-	let arrow;
-	if scroll.direction < 1 {
+	let arrow = if scroll.direction < 1 {
 		if scroll.top != scroll.first {
 			let top = scroll.top + scroll.direction;
 			let s = &mut cx.ui.windows.part_mut::<RightClickMenu>(menu).scroll;
@@ -132,7 +128,7 @@ pub fn context_menu_more(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
 			return 1;
 		}
 		s.direction = 1;
-		arrow = cx.ui.menu_scroll_arrows[1];
+		cx.ui.menu_scroll_arrows[1]
 	} else {
 		if (scroll.top + count) as u32 <= scroll.last as u32 {
 			ContextMenu::hide(cx, menu, scroll.top);
@@ -145,8 +141,8 @@ pub fn context_menu_more(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
 			return 1;
 		}
 		s.direction = -1;
-		arrow = cx.ui.menu_scroll_arrows[0];
-	}
+		cx.ui.menu_scroll_arrows[0]
+	};
 	cx.ui
 		.windows
 		.part_mut::<RightClickMenu>(menu)
@@ -196,9 +192,8 @@ impl MainScreen {
 
 	/// The mouse wheel's scroll of the map by `delta` (0x004de3a0): two
 	/// steps a notch of the wheel (WHEEL_DELTA, 120), across with Shift.
-	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, unused_a: i32, unused_b: i32) {
-		let (mut width, mut height) = (0, 0);
-		MainScreen::tile_size(cx, id, &mut width, &mut height);
+	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32) {
+		let (width, height) = MainScreen::tile_size(cx, id);
 		let (mut x, mut y) = (screen(cx, id).scroll_x, screen(cx, id).scroll_y);
 		let notches = delta / -120;
 		if civ3_window::input::is_key_down(cx, 0x10) {
@@ -217,20 +212,7 @@ impl MainScreen {
 		if mode == 0 {
 			return 0;
 		}
-		let range_shown = cx.gs.scenario.map.renderer.range_shown != 0;
-		if screen(cx, id).mode != 0 {
-			let s = screen_mut(cx, id);
-			s.mode = 0;
-			s.mode_5 = 0;
-			Window::set_cursor(cx, id, MainScreen::MODE_7F00);
-			cursor_update(cx);
-		}
-		screen_mut(cx, id).unknown_4ed4 = -1;
-		target_under_mouse(cx, id);
-		cx.gs.scenario.map.renderer.range_shown = 0;
-		if range_shown {
-			dispatch::refresh(cx, id);
-		}
+		MainScreen::mode_reset(cx, id);
 		mode
 	}
 
@@ -239,17 +221,7 @@ impl MainScreen {
 	/// map's diagonal grid, which the map is centred on again at the other
 	/// zoom.
 	pub fn toggle_zoom(cx: &mut UiCx<'_>, id: WindowId) {
-		let s = screen(cx, id);
-		let mut x = (s.screen_tile_left + s.screen_tile_right) / 2;
-		let y = (s.screen_tile_top + s.screen_tile_bottom) / 2;
-		if (x & 1) != (y & 1) {
-			if x & 1 != 0 {
-				x -= 1;
-			}
-			if y & 1 != 0 {
-				x += 1;
-			}
-		}
+		let (x, y) = screen(cx, id).middle_tile();
 		let zoomed = u8::from(cx.gs.scenario.map_zoomed == 0);
 		cx.gs.scenario.map_zoomed = zoomed;
 		civ3_game::prefs::write_int(

@@ -49,8 +49,7 @@ fn row_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
 	}
 	p.rows.seek(cx.es, top - 1);
 	let mut k = 0;
-	let mut left = p.rows.list.count;
-	while left > 0 {
+	for _ in 0..p.rows.list.count {
 		if below < 0 {
 			break;
 		}
@@ -62,7 +61,6 @@ fn row_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
 			0
 		};
 		below -= (p.gap + p.row_height) * lines;
-		left -= 1;
 	}
 	if p.rows.list.count <= 0 || k == 0 {
 		return None;
@@ -83,13 +81,12 @@ fn dispatch_to_parent(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// Each mark of the rows from the cursor's next on, `n` of them, set to
 /// `on`.
-fn mark_next(cx: &mut UiCx<'_>, id: WindowId, mut n: i32, on: u32) {
-	while n != 0 {
+fn mark_next(cx: &mut UiCx<'_>, id: WindowId, n: i32, on: u32) {
+	for _ in 0..n {
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		rows.list.advance(&cx.es.name_nodes);
 		let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
 		cx.es.name_items[item].unknown_8 = on;
-		n -= 1;
 	}
 }
 
@@ -182,18 +179,14 @@ pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 			} else {
 				let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(form).rows;
 				rows.seek(cx.es, row - 1);
-				let mut at = row;
-				while at <= cx.ui.windows.part::<ListBoxBase>(form).selected {
-					mark_next(cx, form, 1, 1);
-					at += 1;
-				}
+				mark_next(cx, form, selected - row + 1, 1);
 			}
 		} else {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(form).rows;
 			rows.seek(cx.es, row);
 			let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
 			let mark = &mut cx.es.name_items[item].unknown_8;
-			*mark = if *mark != 0 { 0 } else { 1 };
+			*mark = u32::from(*mark == 0);
 		}
 	}
 	ListBox::select_row(cx, form, row, 1);
@@ -222,12 +215,10 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
 		b.part.rows.seek(cx.es, top);
 		let mut lines = 0;
 		if b.part.column_rows > 0 {
-			let mut k = 0;
-			while b.top + k < b.part.rows.list.count {
+			for _ in top..b.part.rows.list.count {
 				lines += cursor_lines(cx.es, &b.part.rows);
 				b.part.rows.list.advance(&cx.es.name_nodes);
 				b.shown += 1;
-				k += 1;
 				if lines >= b.part.column_rows {
 					break;
 				}
@@ -311,10 +302,10 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 			// original's jump into the Left key's code keeps them where that
 			// has the column's rows).
 			if shown < count && b.part.selected < top {
-				b.top = if b.part.columns != 1 {
-					top - shown
-				} else {
+				b.top = if b.part.columns == 1 {
 					b.part.selected
+				} else {
+					top - shown
 				};
 			}
 		}
@@ -370,9 +361,7 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 			if b.part.selected < (columns - 1) * b.part.column_rows {
 				b.part.selected += b.part.column_rows;
 			}
-			if b.part.selected > count - 1 {
-				b.part.selected = count - 1;
-			}
+			b.part.selected = b.part.selected.min(count - 1);
 		}
 		_ => {
 			if key.wrapping_sub(0x60) <= 0xf && key != 0x6c {
@@ -386,23 +375,16 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(form).rows;
 			rows.seek(cx.es, selected);
 			// The C runtime's tolower in the C locale, which the game never
-			// leaves.
-			let letter = ch as u8 as i8 as i32;
-			let lower = if (b'A' as i32..=b'Z' as i32).contains(&letter) {
-				letter + 0x20
-			} else {
-				letter
-			};
+			// leaves, on the letter as a signed char.
+			let letter = i32::from(ch as u8 as i8);
+			let lower = i32::from((ch as u8).to_ascii_lowercase() as i8);
 			for _ in 0..rows.list.count {
 				rows.list.advance(&cx.es.name_nodes);
-				let first = match rows.list.cursor {
-					Some(node) => {
-						let item = cx.es.name_nodes[node].item.expect("a row's item");
-						let name = cx.es.name_items[item].name.as_deref().unwrap_or_default();
-						name.first().copied().unwrap_or(0) as i8 as i32
-					}
-					None => 0,
-				};
+				let first = rows.list.cursor.map_or(0, |node| {
+					let item = cx.es.name_nodes[node].item.expect("a row's item");
+					let name = cx.es.name_items[item].name.as_deref().unwrap_or_default();
+					i32::from(name.first().copied().unwrap_or(0) as i8)
+				});
 				if first == letter || first == lower {
 					let index = rows.list.index;
 					ListBox::select_row(cx, form, index, 1);

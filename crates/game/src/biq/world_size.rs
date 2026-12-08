@@ -36,9 +36,8 @@ impl WorldSize {
 	pub const EXPECTED_COUNT: i32 = 5;
 
 	/// The cities and the tech rate as one group, the unknown bytes and the
-	/// name alone, then the map's numbers as one group. Returns fseek's
-	/// result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// name alone, then the map's numbers as one group.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		let _ = r.field_of(&mut self.optimal_cities) && r.field_of(&mut self.tech_rate);
@@ -49,12 +48,12 @@ impl WorldSize {
 			&& r.field_of(&mut self.civ_count)
 			&& r.field_of(&mut self.width);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.optimal_cities);
 		w.one_field(&self.tech_rate);
@@ -64,7 +63,7 @@ impl WorldSize {
 		w.one_field(&self.civ_distance);
 		w.one_field(&self.civ_count);
 		w.one_field(&self.width);
-		w.finish()
+		w.finish();
 	}
 }
 

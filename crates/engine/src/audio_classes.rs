@@ -7,22 +7,18 @@
 use civ3_base::diagnostics::{vtable_dropped_trap, vtable_purecall_trap};
 
 use crate::audio::{
-	SoundDevice, SoundDevicePlace, SoundInputManager, SoundPlaylistProxy, SoundProxy, SoundRef,
-	SoundStream, SoundWave, SoundWaveManager,
+	SoundPlaylistProxy, SoundProxy, SoundRef, SoundStream, SoundWave, SoundWaveManager,
 };
-use crate::audio_helpers::engine_method_zero;
-use crate::game::folded_methods::method_zero_1;
 use crate::state::EngineState;
-use crate::timer::Word;
 
 impl SoundProxy {
 	/// sound_base_vtable's slot 0x04, which the original's tables drop.
-	pub fn set_fade_duration_base(es: &mut EngineState, sound: SoundRef, duration: u32) -> u32 {
+	pub fn set_fade_duration_base() -> ! {
 		vtable_dropped_trap("sound_base_vtable", 0x4, "unused_exe_sound")
 	}
 
 	/// sound_proxy_vtable's slot 0x70, pure.
-	pub fn playback_flags(es: &mut EngineState, sound: SoundRef) -> u32 {
+	pub fn playback_flags() -> ! {
 		vtable_purecall_trap("sound_proxy_vtable", 0x70, "_purecall")
 	}
 }
@@ -61,24 +57,14 @@ impl SoundWave {
 impl SoundPlaylistProxy {
 	/// sound_playlist_proxy_vtable's slot 0, which the original's tables
 	/// drop.
-	pub fn delete_sound(es: &mut EngineState, sound: SoundRef, flags: u32) {
+	pub fn delete() -> ! {
 		vtable_dropped_trap("sound_playlist_proxy_vtable", 0x0, "unused_exe_sound")
 	}
 }
 
 impl SoundStream {
-	/// sound_stream_vtable's slot 0xc4, which the original's tables drop.
-	pub fn open_amb_file(
-		es: &mut EngineState,
-		sound: SoundRef,
-		filename: &[u8],
-		flags: u32,
-	) -> u32 {
-		vtable_dropped_trap("sound_stream_vtable", 0xc4, "unused_exe_sound")
-	}
-
 	/// sound_stream_vtable's slot 0x10, which the original's tables drop.
-	pub fn load(es: &mut EngineState, sound: SoundRef, filename: &[u8]) -> u32 {
+	pub fn load() -> ! {
 		vtable_dropped_trap("sound_stream_vtable", 0x10, "unused_exe_sound")
 	}
 
@@ -86,48 +72,16 @@ impl SoundStream {
 		SoundProxy::stream_set_volume(es, sound, volume)
 	}
 
-	pub fn playback_flags(es: &mut EngineState, sound: SoundRef) -> u32 {
-		engine_method_zero()
-	}
-}
-
-impl SoundDevice {
-	pub fn create_device(es: &mut EngineState, device: SoundDevicePlace, flags: u32) -> u32 {
-		method_zero_1(Word::Integer(flags))
-	}
-
-	pub fn delete_device(es: &mut EngineState, device: SoundDevicePlace) -> u32 {
-		engine_method_zero()
-	}
-
-	/// sound_device_vtable's slot 0x10, pure.
-	pub fn initialize_device(
-		es: &mut EngineState,
-		device: SoundDevicePlace,
-		unused: u32,
-		flags: u32,
-	) -> u32 {
-		vtable_purecall_trap("sound_device_vtable", 0x10, "_purecall")
-	}
-
-	/// sound_device_vtable's slot 0x14, pure.
-	pub fn shutdown_device(es: &mut EngineState, device: SoundDevicePlace) -> u32 {
-		vtable_purecall_trap("sound_device_vtable", 0x14, "_purecall")
+	/// Slot 0x70: the engine's function that answers 0.
+	pub fn playback_flags() -> u32 {
+		0
 	}
 }
 
 impl SoundWaveManager {
 	/// The wave device's DirectSound object, which the platform has none
 	/// of.
-	pub fn direct_sound(es: &mut EngineState) -> u32 {
-		SoundDevice::wave_device_direct_sound(es, SoundDevicePlace::Wave)
-	}
-}
-
-impl SoundInputManager {
-	/// sound_input_manager_vtable's slot 0x10, which the original's tables
-	/// drop.
-	pub fn initialize_device(es: &mut EngineState, unused_0: u32, unused_1: u32) -> u32 {
-		vtable_dropped_trap("sound_input_manager_vtable", 0x10, "unused_exe_sound")
+	pub fn direct_sound(_es: &mut EngineState) -> u32 {
+		0
 	}
 }

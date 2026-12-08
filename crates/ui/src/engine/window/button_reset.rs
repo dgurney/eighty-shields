@@ -25,13 +25,9 @@ impl Button {
 		Control::reset(cx, id);
 		let defaults = &cx.es.button_art;
 		let button = cx.ui.windows.part_mut::<Button>(id);
-		for i in 0..3 {
-			button.unknown_63c[i] = -1;
-			button.state_fills[i] = defaults.state_fills[i];
-			for kind in 0..9 {
-				button.piece_sprites[kind][i] = defaults.piece_sprites[kind][i];
-			}
-			button.images[i] = None;
-		}
+		button.unknown_63c = [-1; 3];
+		button.state_fills = defaults.state_fills;
+		button.piece_sprites = defaults.piece_sprites;
+		button.images = [None; 3];
 	}
 }

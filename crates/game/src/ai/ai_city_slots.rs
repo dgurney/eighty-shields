@@ -5,6 +5,9 @@
 //! takes over, the capture-the-flag games' flags it holds and a unit it
 //! counts; and the value of a tile they weigh (0x0042b670).
 
+use civ3_base::x86::bit;
+
+use crate::ai::ai_movement::strategy;
 use crate::biq::building::Building;
 use crate::biq::government::Government;
 use crate::biq::unit_type::UnitType;
@@ -17,7 +20,6 @@ use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
-const NONE: u32 = 0xFFFF_FFFF;
 const AREA_TILES: i32 = 21;
 // The governor's emphases (City::governor's bits [likely]: the tile value
 // weighs the yields by them), and its own management of the citizens.
@@ -34,11 +36,11 @@ const COMMERCE: i32 = 2;
 const CATASTROPHIC: i32 = 4;
 // The units count_units_at counts as defenders, of the owner's.
 const DEFENDERS_FILTER: u32 = 3;
-// The capture-the-flag games (Game::flags); the AI strategies of offence
-// and defence.
+// The capture-the-flag games (Game::flags); the AI strategies (bits) of
+// offence and defence.
 const FLAG_GAMES: u32 = 0x24000;
-const OFFENCE_STRATEGY: u32 = 1;
-const DEFENCE_STRATEGY: u32 = 2;
+const OFFENCE_STRATEGY: i32 = 0;
+const DEFENCE_STRATEGY: i32 = 1;
 // The small wonder flag of larger armies (Building's builds_larger_armies).
 const LARGER_ARMIES: u32 = 1 << 2;
 // The most swaps of a worked tile for a better one.
@@ -62,10 +64,6 @@ fn defenders_here(gs: &mut GameState, city: CityRef) -> i32 {
 	count_units_at(gs, x, y, DEFENDERS_FILTER, 1, -1, -1)
 }
 
-fn strategy(gs: &GameState, r#type: i32, s: u32) -> bool {
-	scenario::unit_type(gs, r#type).ai_strategies & s != 0
-}
-
 /// The `k`th tile around the city (neighbor_offset into the frame's dx and
 /// dy), wrapped where the map wraps that way; inlined or by the map's
 /// wrap_x and wrap_y, which give the same.
@@ -80,14 +78,14 @@ fn around(gs: &GameState, city: CityRef, k: i32) -> (i32, i32) {
 /// The room a ship or aircraft has left: its type's capacity, one more for
 /// an army of a player with a larger armies' small wonder, less what it
 /// carries.
-fn room(gs: &mut GameState, u: UnitRef) -> i32 {
+fn room(gs: &GameState, u: UnitRef) -> i32 {
 	let mut capacity = scenario::unit_type(gs, gs.units[u].r#type).capacity;
 	if Unit::has_ability(gs, u, UnitType::ARMY as i32)
 		&& Player::count_wonders_with_small_flag(gs, gs.units[u].owner, LARGER_ARMIES, None) > 0
 	{
 		capacity += 1;
 	}
-	(capacity as u32).wrapping_sub(Unit::carried_count(gs, u) as u32) as i32
+	capacity - Unit::carried_count(gs, u)
 }
 
 impl City {
@@ -105,27 +103,27 @@ impl City {
 		y: i32,
 		food_needed: i32,
 	) -> i32 {
-		let mut left = (gs.cities[city].yields[City::FOOD_SURPLUS as usize] as u32)
-			.wrapping_sub(food_needed as u32) as i32;
-		if City::requires_improvement_to_grow(gs, city) == -1 {
-			left = (left as u32).wrapping_sub(2) as i32;
+		// Growth needs no improvement.
+		let grows = City::requires_improvement_to_grow(gs, city) == -1;
+		let mut left = gs.cities[city].yields[City::FOOD_SURPLUS as usize] - food_needed;
+		if grows {
+			left -= 2;
 		}
 		let starving = left < 0;
+		let governor = gs.cities[city].governor;
 		let mut value = 0;
 		if government(gs, city).corruption != CATASTROPHIC {
 			if City::order_cost(gs, city) > gs.cities[city].shields {
 				let w = if starving {
 					4
-				} else if gs.cities[city].governor & EMPHASISES_SHIELDS != 0 {
+				} else if governor & EMPHASISES_SHIELDS != 0 {
 					0x40
 				} else {
 					0x10
 				};
 				value = City::tile_yield_at(gs, city, SHIELDS, x, y) * w;
 			}
-			let w = if starving {
-				1
-			} else if gs.cities[city].governor & EMPHASISES_COMMERCE != 0 {
+			let w = if !starving && governor & EMPHASISES_COMMERCE != 0 {
 				4
 			} else {
 				1
@@ -133,34 +131,16 @@ impl City {
 			value += City::tile_yield_at(gs, city, COMMERCE, x, y) * w;
 		}
 		let food_here = City::tile_yield_at(gs, city, FOOD, x, y);
-		if starving {
-			let over = left + food_here;
-			let covering =
-				(food_here as u32).wrapping_sub((if over < 0 { 0 } else { over }) as u32) as i32;
-			let emphasis = if gs.cities[city].governor & EMPHASISES_FOOD == EMPHASISES_FOOD {
-				4
-			} else {
-				1
-			};
-			let growth = if City::requires_improvement_to_grow(gs, city) == -1 {
-				4
-			} else {
-				0
-			};
-			return growth * ((food_here as u32).wrapping_sub(covering as u32) as i32) * emphasis
-				+ covering * 16
-				+ value;
-		}
-		let emphasis = if gs.cities[city].governor & EMPHASISES_FOOD == EMPHASISES_FOOD {
+		let emphasis = if governor & EMPHASISES_FOOD == EMPHASISES_FOOD {
 			4
 		} else {
 			1
 		};
-		let growth = if City::requires_improvement_to_grow(gs, city) == -1 {
-			4
-		} else {
-			0
-		};
+		let growth = if grows { 4 } else { 0 };
+		if starving {
+			let covering = food_here - (left + food_here).max(0);
+			return growth * (food_here - covering) * emphasis + covering * 16 + value;
+		}
 		value + growth * emphasis * food_here
 	}
 
@@ -170,7 +150,6 @@ impl City {
 	/// units on its tile not escorting and as strong as the best are no more
 	/// than it wants.
 	pub fn keeps_defender(gs: &mut GameState, city: CityRef, r#type: i32) -> u8 {
-		let mut walk_storage: i32 = 0;
 		if defenders_here(gs, city) <= defenders_wanted(gs, city) {
 			return 1;
 		}
@@ -184,9 +163,8 @@ impl City {
 		let mut strong = 0;
 		let (x, y) = place(gs, city);
 		if gs.scenario.map.in_bounds(x, y) {
-			let mut walk = Stack {
-				next: &mut walk_storage,
-			};
+			let mut next = 0;
+			let mut walk = Stack { next: &mut next };
 			let tile = gs.scenario.map.tile_at(gs, x, y);
 			let mut id = walk.first(gs, tile);
 			while id != -1 {
@@ -233,18 +211,17 @@ impl City {
 	/// none.
 	pub fn assign_citizens(gs: &mut GameState, city: CityRef, keep: u32) {
 		let own = i32::from(gs.cities[city].owner);
-		let human = gs.game.human_players & (1u32 << (player(gs, own as u32).id as u32 & 31)) != 0;
+		let human = gs.game.human_players & bit(player(gs, own as u32).id) != 0;
 		let managed = !human
 			|| keep as u8 != 0
 			|| gs.cities[city].governor & MANAGES_CITIZENS == MANAGES_CITIZENS;
 		// Whether its specialists should bring science before tax.
-		let mut science = false;
-		let research = player(gs, own as u32).research;
 		let p = player(gs, own as u32);
-		if research != gs.scenario.tech_count && p.tax_rate > p.science_rate {
-			let least = gs.scenario.rules.min_research_turns;
-			science = Player::turns_to_research(gs, own, research, false) > least;
-		}
+		let research = p.research;
+		let mut science = research != gs.scenario.tech_count
+			&& p.tax_rate > p.science_rate
+			&& Player::turns_to_research(gs, own, research, false)
+				> gs.scenario.rules.min_research_turns;
 		if human {
 			if science {
 				if player(gs, own as u32).science_rate == 0 {
@@ -271,9 +248,10 @@ impl City {
 				City::stop_working_tile(gs, city, k);
 			}
 		}
-		// The free tile it controls of the most value, or 0.
+		// The free tile it controls of the most value, if any is worth more
+		// than none.
 		let best_free = |gs: &mut GameState| {
-			let (mut most, mut chosen) = (0, 0);
+			let (mut most, mut chosen) = (0, None);
 			for k in 1..AREA_TILES {
 				let (x, y) = around(gs, city, k);
 				if !gs.scenario.map.in_bounds(x, y)
@@ -287,58 +265,48 @@ impl City {
 				let v = City::ai_tile_value(gs, city, x, y, 0);
 				if v > most {
 					most = v;
-					chosen = k;
+					chosen = Some(k);
 				}
 			}
 			chosen
 		};
-		while City::idle_workers(gs, city) > 0 {
-			let k = best_free(gs);
-			if k == 0 {
-				break;
-			}
+		while City::idle_workers(gs, city) > 0
+			&& let Some(k) = best_free(gs)
+		{
 			City::start_working_tile(gs, city, k);
 		}
 		if managed {
-			let entertainer = City::best_specialist(gs, city, 0) as u32;
+			let entertainer = City::best_specialist(gs, city, 0);
 			loop {
 				let unhappy = City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
-				if City::citizens_in_mood(gs, city, Citizen::HAPPY) >= unhappy {
-					break;
-				}
-				if City::add_specialists(gs, city, 1, false, entertainer as i32) as u32 == 0 {
+				if City::citizens_in_mood(gs, city, Citizen::HAPPY) >= unhappy
+					|| City::add_specialists(gs, city, 1, false, entertainer) == 0
+				{
 					break;
 				}
 			}
-			let mut swaps = 0;
-			loop {
-				swaps += 1;
+			for _ in 0..MOST_SWAPS {
 				let worst = City::worst_worked_tile(gs, city);
 				if worst == 0 {
 					break;
 				}
-				let better = best_free(gs);
-				if better == 0 {
+				let Some(better) = best_free(gs) else {
 					break;
-				}
+				};
 				let (bx, by) = around(gs, city, better);
 				let (wx, wy) = around(gs, city, worst);
 				let food_there = City::tile_yield_at(gs, city, FOOD, wx, wy);
 				let gain = City::ai_tile_value(gs, city, bx, by, food_there);
-				let food_there = City::tile_yield_at(gs, city, FOOD, wx, wy);
 				let kept = City::ai_tile_value(gs, city, wx, wy, food_there);
 				if gain <= kept {
 					break;
 				}
 				City::stop_working_tile(gs, city, worst);
 				City::start_working_tile(gs, city, better);
-				if swaps >= MOST_SWAPS {
-					break;
-				}
 			}
 		}
 		while City::idle_workers(gs, city) > 0 {
-			let (mut most, mut chosen) = (0, -1);
+			let (mut most, mut chosen) = (0, None);
 			for k in 0..gs.scenario.citizen_count {
 				let z = scenario::record(&gs.scenario.citizens, k);
 				let (required_tech, research, tax, luxury) =
@@ -354,14 +322,14 @@ impl City {
 				let v = luxury + (second + first * 2) * 2;
 				if v > most {
 					most = v;
-					chosen = k;
+					chosen = Some(k);
 				}
 			}
-			if chosen < 0 {
+			let Some(chosen) = chosen else {
 				let idle = City::idle_workers(gs, city);
 				City::add_specialists(gs, city, idle, true, -1);
 				return;
-			}
+			};
 			City::add_specialists(gs, city, 1, true, chosen);
 		}
 	}
@@ -380,9 +348,7 @@ impl City {
 			if room(gs, u) < 0 {
 				return 0;
 			}
-			let left =
-				(Unit::capacity(gs, u) as u32).wrapping_sub(Unit::carried_count(gs, u) as u32);
-			return u32::from(left as i32 > 0);
+			return u32::from(Unit::capacity(gs, u) - Unit::carried_count(gs, u) > 0);
 		}
 		if class != UnitType::LAND {
 			return 0;
@@ -419,17 +385,8 @@ impl City {
 			gs, owner, x as u32, y as u32, true, true, false, false, false, 0x31, &mut found,
 		) as u8
 			!= 0;
-		let need = if enemy {
-			if defenders_wanted(gs, city) < 2 {
-				2
-			} else {
-				defenders_wanted(gs, city)
-			}
-		} else if defenders_wanted(gs, city) - 1 < 2 {
-			2
-		} else {
-			defenders_wanted(gs, city) - 1
-		};
+		let wanted = defenders_wanted(gs, city);
+		let need = (if enemy { wanted } else { wanted - 1 }).max(2);
 		u8::from(defenders_here(gs, city) >= need)
 	}
 
@@ -448,7 +405,6 @@ impl City {
 		ships: &mut u8,
 	) -> u8 {
 		const TILES_AROUND: i32 = 0xa9;
-		let mut walk_storage: i32 = 0;
 		*ships = 0;
 		*holds = 0;
 		*flags = 0;
@@ -463,12 +419,10 @@ impl City {
 		let (mut carried, mut captors, mut counted) = (0, 0, 0);
 		let land = gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].get_landmass();
 		let away = Player::capital_landmass(gs, owner) != i32::from(land);
-		let counts =
-			|gs: &mut GameState, u: UnitRef| City::counts_unit(gs, city, Some(u), NONE as i32) != 0;
+		let counts = |gs: &mut GameState, u: UnitRef| City::counts_unit(gs, city, Some(u), -1) != 0;
+		let mut next = 0;
 		if gs.scenario.map.in_bounds(cx_, cy_) {
-			let mut walk = Stack {
-				next: &mut walk_storage,
-			};
+			let mut walk = Stack { next: &mut next };
 			let tile = gs.scenario.map.tile_at(gs, cx_, cy_);
 			let mut id = walk.first(gs, tile);
 			while id != -1 {
@@ -492,13 +446,13 @@ impl City {
 				id = walk.after(gs);
 			}
 		}
-		let mut short_of_ships = false;
-		if away && captors > carried {
+		let short_of_ships = away && captors > carried && {
 			let (mut dx, mut dy) = (0, 0);
-			let mut k = 0;
-			while k < TILES_AROUND && carried < captors {
+			for k in 0..TILES_AROUND {
+				if carried >= captors {
+					break;
+				}
 				neighbor_offset(k, &mut dx, &mut dy);
-				k += 1;
 				let map = &gs.scenario.map;
 				let x = map.wrap_x(cx_ + dx);
 				let y = crate::map::wrap_coord(
@@ -509,16 +463,13 @@ impl City {
 				if !map.in_bounds(x, y) {
 					continue;
 				}
-				let mut walk = Stack {
-					next: &mut walk_storage,
-				};
+				let mut walk = Stack { next: &mut next };
 				let tile = map.tile_at(gs, x, y);
 				let mut id = walk.first(gs, tile);
 				while id != -1 {
 					if let Some(u) = find_unit(gs, id)
 						&& scenario::unit_type(gs, gs.units[u].r#type).unit_class != UnitType::LAND
 						&& gs.units[u].owner == owner
-						&& room(gs, u) >= 0
 						&& room(gs, u) > 0
 					{
 						carried += 1;
@@ -529,11 +480,11 @@ impl City {
 					id = walk.after(gs);
 				}
 			}
-			short_of_ships = carried < captors;
-		}
+			carried < captors
+		};
 		*ships = u8::from(short_of_ships);
 		let held = *flags;
-		let holding = counted <= held && held > 0 && !(short_of_ships && carried < captors);
+		let holding = counted <= held && held > 0 && !short_of_ships;
 		*holds = u8::from(holding);
 		u8::from(short_of_ships || holding)
 	}
@@ -548,13 +499,15 @@ impl City {
 	pub fn rush_unit(cx: &mut Cx<'_>, city: CityRef) {
 		let mut order = CityOrder::default();
 		cx.gs.cities[city].get_order(Some(&mut order.r#type), Some(&mut order.id));
-		if order.r#type != City::IMPROVEMENT || {
-			let b = scenario::building(cx.gs, order.id);
+		// An improvement of no wonder, small wonder or spaceship part.
+		let plain = |gs: &GameState, b: i32| {
+			let b = scenario::building(gs, b);
 			let kinds = b.characteristics;
 			kinds & Building::WONDER != Building::WONDER
 				&& kinds & Building::SMALL_WONDER != Building::SMALL_WONDER
 				&& b.spaceship_part == -1
-		} {
+		};
+		if order.r#type != City::IMPROVEMENT || plain(cx.gs, order.id) {
 			City::ai_set_production(cx, city, 0);
 		}
 		if cx.gs.cities[city].shields_toward_order() <= 0 {
@@ -575,7 +528,7 @@ impl City {
 		}
 		if government(cx.gs, city).hurrying == Government::PAID {
 			let owner = i32::from(cx.gs.cities[city].owner);
-			let mut reserve = ((player(cx.gs, owner as u32).city_count as u32) << 4) as i32;
+			let mut reserve = player(cx.gs, owner as u32).city_count << 4;
 			let wonders = Player::count_wonders_with_small_flag(
 				cx.gs,
 				owner,
@@ -599,16 +552,10 @@ impl City {
 	/// Slot supported_units: its owner's units of its id's ai_city.
 	pub fn supported_units(gs: &mut GameState, city: CityRef) -> i32 {
 		let (owner, id) = (i32::from(gs.cities[city].owner), gs.cities[city].id);
-		let mut n = 0;
-		for i in 0..=gs.unit_list.last {
-			if let Some(u) = find_unit(gs, i)
-				&& gs.units[u].owner == owner
-				&& gs.units[u].ai_city == id
-			{
-				n += 1;
-			}
-		}
-		n
+		(0..=gs.unit_list.last)
+			.filter_map(|i| find_unit(gs, i))
+			.filter(|&u| gs.units[u].owner == owner && gs.units[u].ai_city == id)
+			.count() as i32
 	}
 
 	/// Slot method_54: the wonder order of another city of its owner's with
@@ -629,9 +576,7 @@ impl City {
 			.object(player(cx.gs, u32::from(owner)).capital);
 		let mut chosen: Option<CityRef> = None;
 		let mut most = 0;
-		if let Some(capital) = capital
-			&& cx.gs.city_list.last >= 0
-		{
+		if let Some(capital) = capital {
 			let gs = &mut *cx.gs;
 			for i in 0..=gs.city_list.last {
 				let Some(other) = gs.city_list.object(i) else {
@@ -659,16 +604,15 @@ impl City {
 				}
 				if small_flags & Building::REDUCES_CORRUPTION != 0 {
 					let map = &gs.scenario.map;
-					let absolute = |v: i32| if v < 0 { -v } else { v };
 					let (ox, oy) = place(gs, other);
 					let (kx, ky) = place(gs, capital);
-					let mut dx = absolute((ox as u32).wrapping_sub(kx as u32) as i32);
+					let mut dx = (ox - kx).abs();
 					if map.wrap_flags & Map::WRAPS_X != 0 && dx > map.width / 2 {
-						dx = (map.width as u32).wrapping_sub(dx as u32) as i32;
+						dx = map.width - dx;
 					}
-					dx = absolute(dx);
-					let dy = absolute(map.distance_y(oy, ky));
-					let (longer, shorter) = if dx > dy { (dx, dy) } else { (dy, dx) };
+					dx = dx.abs();
+					let dy = map.distance_y(oy, ky).abs();
+					let (longer, shorter) = (dx.max(dy), dx.min(dy));
 					let (tx, ty) = place(gs, city);
 					let to_city = map.distance(tx, ty, kx, ky);
 					let to_other = longer - ((dx + dy) / 2 - shorter + 1) / 2;
@@ -691,9 +635,8 @@ impl City {
 			City::take_wonder(cx, chosen);
 			return;
 		}
-		let net = cx.gs.cities[city].yields[City::SHIELDS_NET as usize];
-		let turns_of = if net < 1 { 1 } else { net };
-		if cx.gs.cities[city].shields_toward_order() >= turns_of * 8 {
+		let net = cx.gs.cities[city].yields[City::SHIELDS_NET as usize].max(1);
+		if cx.gs.cities[city].shields_toward_order() >= net * 8 {
 			City::build_costliest(cx, city);
 		} else {
 			City::ai_set_production(cx, city, 0);
@@ -720,7 +663,7 @@ impl City {
 			if territory != cx.gs.cities[city].owner {
 				continue;
 			}
-			if City::instruct_worker(cx, city, x, y, exact, None) as u32 == 0 {
+			if City::instruct_worker(cx, city, x, y, exact, None) == 0 {
 				count += 1;
 			}
 		}

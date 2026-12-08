@@ -31,18 +31,15 @@ pub fn test_garrison(h: &mut Harness) {
 	);
 	let (wx, wy) = city_xy(&h.gs, washington);
 	let count = |gs: &mut GameState| count_units_at(gs, wx, wy, 3, 1, -1, -1);
-	let mut defender_type = -1;
-	for i in 0..h.gs.scenario.unit_type_count {
+	let defender_type = (0..h.gs.scenario.unit_type_count).find(|&i| {
 		let t = scenario::unit_type(&h.gs, i);
-		if t.name.view() == b"Infantry" && t.ai_strategies & 2 != 0 {
-			defender_type = i;
-			break;
-		}
-	}
+		t.name.view() == b"Infantry" && t.ai_strategies & 2 != 0
+	});
 	h.require(
-		defender_type >= 0,
+		defender_type.is_some(),
 		"The saved rules contain defensive Infantry",
 	);
+	let defender_type = defender_type.unwrap();
 	let wanted = City::defenders_wanted(&mut h.gs, washington);
 	let present = count(&mut h.gs);
 	h.require(
@@ -79,10 +76,8 @@ pub fn test_garrison(h: &mut Harness) {
 		);
 	};
 	check(h, "peacetime_short");
-	let mut i = count(&mut h.gs);
-	while i < wanted - 1 {
+	for _ in count(&mut h.gs)..wanted - 1 {
 		add(h, america, wx, wy);
-		i += 1;
 	}
 	let present = count(&mut h.gs);
 	h.require(
@@ -177,7 +172,8 @@ pub fn test_worker_pollution(h: &mut Harness) {
 
 	let ruler = owner(&h.gs, city);
 	let worker_type = type_named(&h.gs, "Worker");
-	h.require(worker_type >= 0, "The stock rules include Worker");
+	h.require(worker_type.is_some(), "The stock rules include Worker");
+	let worker_type = worker_type.unwrap();
 	// The debug creator (0x004e6cb0) can stack workers in friendly territory.
 	let spawn = |h: &mut Harness, at_x: i32, at_y: i32| {
 		Player::spawn_unit(
@@ -269,7 +265,8 @@ pub fn test_resource_roads(h: &mut Harness) {
 		"The American resource is visible, tradable and unconnected",
 	);
 	let worker_type = type_named(&h.gs, "Worker");
-	h.require(worker_type >= 0, "The scenario has a Worker type");
+	h.require(worker_type.is_some(), "The scenario has a Worker type");
+	let worker_type = worker_type.unwrap();
 	// The debug unit creator (0x004e6cb0) can place a Worker in
 	// friendly territory. The worker-order caller supplies the city
 	// (0x00454270) and the route picker excludes resources with an
@@ -458,12 +455,17 @@ pub fn test_power_plant_replacement(h: &mut Harness) {
 		let hydro = building_named(&h.gs, "Hydro Plant");
 		let hoover = building_named(&h.gs, "Hoover Dam");
 		h.require(
-			factory >= 0
-				&& coal >= 0
-				&& hydro >= 0
-				&& hoover >= 0
-				&& h.gs.game.wonder_city(hoover) == -1,
+			factory.is_some()
+				&& coal.is_some()
+				&& hydro.is_some()
+				&& hoover.is_some_and(|dam| h.gs.game.wonder_city(dam) == -1),
 			"The game has the stock power plants and the dam is unbuilt",
+		);
+		let (factory, coal, hydro, hoover) = (
+			factory.unwrap(),
+			coal.unwrap(),
+			hydro.unwrap(),
+			hoover.unwrap(),
 		);
 		// City Form's debug B command adds these buildings through the same
 		// quiet call (0x0041f6d0). Hoover Dam grants Hydro Plants in its area.
@@ -622,7 +624,8 @@ pub fn test_rush_interest_reserve(h: &mut Harness) {
 		);
 		let capital = capital.unwrap();
 		let building = building_named(&h.gs, "Wall Street");
-		h.require(building >= 0, "The standard rules contain Wall Street");
+		h.require(building.is_some(), "The standard rules contain Wall Street");
+		let building = building.unwrap();
 		let interest_wonders = |gs: &GameState| {
 			Player::count_wonders_with_small_flag(gs, ruler, Building::TREASURY_INTEREST, None)
 		};
@@ -672,22 +675,22 @@ pub fn test_production_wonder(h: &mut Harness) {
 			"takes_wonder_and_reassigns_donor",
 			"saves/benchmark_civ3complete.SAV",
 			11,
-			6,
+			Some(6),
 		),
 		(
 			"takes_wonder_and_draws_for_donor",
 			"saves/benchmark_civ3complete.SAV",
 			40,
-			3,
+			Some(3),
 		),
 		(
 			"keeps_wonder_in_other_city",
 			"saves/benchmark_civ3complete.SAV",
 			20,
-			6,
+			Some(6),
 		),
-		("at_eight_turns", "saves/rome_multiplayer.SAV", 3, -1),
-		("below_eight_turns", "saves/rome_multiplayer.SAV", 2, -1),
+		("at_eight_turns", "saves/rome_multiplayer.SAV", 3, None),
+		("below_eight_turns", "saves/rome_multiplayer.SAV", 2, None),
 	];
 	for (name, save, city_id, other_id) in cases {
 		h.load_save(save);
@@ -697,13 +700,10 @@ pub fn test_production_wonder(h: &mut Harness) {
 			"The saved city belongs to an AI player",
 		);
 		let city = city.unwrap();
-		let other = if other_id < 0 {
-			None
-		} else {
-			find_city(&h.gs, other_id)
-		};
+		let other = other_id.and_then(|id| find_city(&h.gs, id));
 		h.require(
-			other_id < 0 || other.is_some_and(|o| h.gs.cities[o].owner == h.gs.cities[city].owner),
+			other_id.is_none()
+				|| other.is_some_and(|o| h.gs.cities[o].owner == h.gs.cities[city].owner),
 			"Both cities have the same owner",
 		);
 		let shields = h.gs.cities[city].shields_toward_order();
@@ -714,7 +714,7 @@ pub fn test_production_wonder(h: &mut Harness) {
 			.add("shields_per_turn", c.yields[City::SHIELDS_NET as usize])
 			.add("before_type", c.order.r#type)
 			.add("before_order", c.order.id);
-		if let Some(other) = other {
+		if let (Some(other_id), Some(other)) = (other_id, other) {
 			let other_shields = h.gs.cities[other].shields_toward_order();
 			result = result
 				.add("other_city", other_id)

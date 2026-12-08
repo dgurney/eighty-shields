@@ -22,18 +22,14 @@ pub(crate) fn byte(text: &[u8], at: usize) -> u8 {
 /// none), `count` lowered by the bytes passed: its offset, or where the
 /// count ran out.
 fn scan(text: &[u8], at: usize, count: &mut u32, delimiters: &[u8]) -> usize {
-	let mut left = *count;
-	let mut at = at;
-	while left != 0 {
-		let ch = byte(text, at);
-		if ch != 0 && delimiters.contains(&ch) {
-			break;
-		}
-		at += 1;
-		left -= 1;
-	}
-	*count = left;
-	at
+	let passed = (0..*count)
+		.position(|k| {
+			let ch = byte(text, at + k as usize);
+			ch != 0 && delimiters.contains(&ch)
+		})
+		.map_or(*count, |k| k as u32);
+	*count -= passed;
+	at + passed as usize
 }
 
 /// (0x005fde90) Where a plain run ends: a style's bracket, a mark or a
@@ -62,11 +58,10 @@ pub(crate) fn primary_font(cx: &mut UiCx<'_>, surface: SurfaceAt) -> DrawingFont
 	fonts[0].expect("the engine's default font is made before any text is drawn")
 }
 
-fn valid_font(cx: &mut UiCx<'_>, surface: SurfaceAt) -> bool {
-	match surface.get(cx).fonts[0] {
-		Some(font) => cx.es.fonts[font].jgl_font.is_some(),
-		None => false,
-	}
+/// Whether the surface's first font has its jgl font.
+pub(crate) fn valid_font(cx: &mut UiCx<'_>, surface: SurfaceAt) -> bool {
+	let font = surface.get(cx).fonts[0];
+	font.is_some_and(|font| cx.es.fonts[font].jgl_font.is_some())
 }
 
 /// The count of bytes drawn: the text's to its NUL, at most `requested`.
@@ -142,15 +137,11 @@ fn aligned_in_rect(
 	if count <= 0 {
 		return 0;
 	}
-	let mut x = rect.left as u32;
-	if right {
-		x = (rect.right as u32).wrapping_sub(Surface::text_width_n(
-			cx,
-			surface,
-			text,
-			count as u32,
-		));
-	}
+	let x = if right {
+		(rect.right as u32).wrapping_sub(Surface::text_width_n(cx, surface, text, count as u32))
+	} else {
+		rect.left as u32
+	};
 	let height = Surface::baseline_height(cx, surface) as i32;
 	let y = (rect.top as u32).wrapping_add(
 		((rect.bottom as u32)

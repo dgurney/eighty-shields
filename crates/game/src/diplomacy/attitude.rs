@@ -5,6 +5,7 @@ use civ3_base::literals::source::{FLOAT_1, FLOAT_HALF};
 use civ3_base::x86::{divide_error, ftol};
 
 use crate::biq::flavor::Flavors;
+use crate::game::clamp_int;
 use crate::map::map_queries::nearest_city;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
@@ -116,14 +117,10 @@ impl Player {
 		s += r(gs, 16) * 16 + r(gs, R_THREATS) + r(gs, R_UNITS_LOST) - f15;
 		// Its units of the other's race.
 		let their_race = gs.players[at(other)].race;
-		for i in 0..=gs.unit_list.last {
-			if let Some(u) = find_unit(gs, i) {
-				let unit = &gs.units[u];
-				if unit.owner == pid && unit.race == their_race {
-					s += 1;
-				}
-			}
-		}
+		s += (0..=gs.unit_list.last)
+			.filter_map(|i| find_unit(gs, i))
+			.filter(|&u| gs.units[u].owner == pid && gs.units[u].race == their_race)
+			.count() as i32;
 		// The other's alliances and embargoes against it.
 		if gs.players[at(other)].alliances[at(pid)] != 0 {
 			s += 10;
@@ -226,21 +223,13 @@ impl Player {
 			total /= 2;
 		}
 		let hi = half_map(gs);
-		let lo = -hi;
-		if hi < lo || total < lo {
-			return lo;
-		}
-		if total > hi { hi } else { total }
+		clamp_int(total, -hi, hi)
 	}
 
-	pub fn compare_races(gs: &mut GameState, player: i32, other: i32) -> i32 {
+	pub fn compare_races(gs: &GameState, player: i32, other: i32) -> i32 {
 		let ours = scenario::civilization(gs, gs.players[at(player)].race).flavours;
 		let theirs = scenario::civilization(gs, gs.players[at(other)].race).flavours;
 		flavors(gs).affinity(ours, theirs)
-	}
-
-	pub fn eight(&mut self) -> i32 {
-		8
 	}
 
 	/// Mood level 0..4 (gracious to furious), bucketed from attitude against map size.
@@ -259,7 +248,7 @@ impl Player {
 		if attitude > 0 { 3 } else { 2 }
 	}
 
-	pub fn relation_score(gs: &mut GameState, player: i32, other: i32) -> i32 {
+	pub fn relation_score(gs: &GameState, player: i32, other: i32) -> i32 {
 		let p = &gs.players[at(player)];
 		let sum = p.relations[at(other)][0] + their_relation(gs, other, p.id, 0) + 1;
 		sum / 2 * 8
@@ -294,7 +283,7 @@ impl Player {
 		u8::from(s >= RANK_TOP - gs.players[at(p)].unknown_24)
 	}
 
-	pub fn would_meet_with(gs: &mut GameState, player: i32, other: i32) -> bool {
+	pub fn would_meet_with(gs: &GameState, player: i32, other: i32) -> bool {
 		let p = &gs.players[at(player)];
 		if p.at_war[at(other)] == 0 {
 			return true;
@@ -315,7 +304,7 @@ impl Player {
 			return false;
 		}
 		let grudge = &mut gs.players[at(player)].unknown_c30[at(other)];
-		if *grudge <= 0 - amount {
+		if *grudge <= -amount {
 			return false;
 		}
 		*grudge += amount;
@@ -393,12 +382,11 @@ impl Player {
 		let cities = them.city_count;
 		let units = (i32::from(them.units_by_strategy[1]) + i32::from(them.units_by_strategy[0]))
 			/ cities.max(1);
-		if units == 0 {
-			v += 4;
-		} else if units == 1 {
-			v += 2;
-		} else if units == 2 {
-			v += 1;
+		match units {
+			0 => v += 4,
+			1 => v += 2,
+			2 => v += 1,
+			_ => {}
 		}
 		if them.government == gs.scenario.transition_government {
 			v += 1;
@@ -443,7 +431,7 @@ impl Player {
 	pub fn choose_war(gs: &mut GameState, player: i32) {
 		let p = player;
 		let mut best = 0;
-		let mut target = -1;
+		let mut target = None;
 		for q in 1..Player::COUNT as i32 {
 			if !player_in_game(gs, gs.players[at(q)].id)
 				|| q == gs.players[at(p)].id
@@ -458,41 +446,35 @@ impl Player {
 			let v = Player::war_target_value(gs, p, q);
 			if v > best {
 				best = v;
-				target = q;
+				target = Some(q);
 			}
 		}
-		if target == -1 {
+		let Some(target) = target else {
 			return;
-		}
+		};
 		gs.players[at(p)].contact[at(target)] |= CONTACT_WAR_PLOTTED;
 		Player::recompute_landmasses(gs, p, true);
 	}
 }
 
 /// Blend `value` with its affinity-scaled counterpart by FlavorRelationPortion.
-pub fn by_affinity(gs: &mut GameState, affinity: i32, value: i32, toward: bool) -> i32 {
+pub fn by_affinity(gs: &GameState, affinity: i32, value: i32, toward: bool) -> i32 {
 	let f = f64::from(value) as f32;
 	let portion = f64::from(gs.flavor_relation_portion.get());
 	let unscaled = (f64::from(FLOAT_1) - portion) * f64::from(f);
 	// High affinities weigh more where `toward` and the value's sign agree.
 	let high = toward == (value > 0);
 	let way = gs.flavor_relation_type;
-	let mut scaled;
-	if (LINEAR..=CUBIC).contains(&way) {
-		let mut power = affinity;
-		let mut factor = FLAVOR_LINEAR;
-		if way >= SQUARE {
-			power *= affinity;
-			factor = FLAVOR_SQUARE;
-		}
-		if way == CUBIC {
-			power *= affinity;
-			factor = FLAVOR_CUBIC;
-		}
+	let scaled = if (LINEAR..=CUBIC).contains(&way) {
+		let (power, factor) = match way {
+			LINEAR => (affinity, FLAVOR_LINEAR),
+			SQUARE => (affinity * affinity, FLAVOR_SQUARE),
+			_ => (affinity * affinity * affinity, FLAVOR_CUBIC),
+		};
 		let t = (if high { power } else { AFFINITY_WHOLE - power }) * value;
-		scaled = f64::from(t) * f64::from(factor);
+		f64::from(t) * f64::from(factor)
 	} else {
-		scaled = f64::from(f);
+		let mut scaled = f64::from(f);
 		if way == STEPS {
 			// Twice, once or half the value by the affinity's step, the
 			// other way round where low affinities weigh more.
@@ -510,6 +492,7 @@ pub fn by_affinity(gs: &mut GameState, affinity: i32, value: i32, toward: bool) 
 				scaled *= f64::from(FLOAT_HALF);
 			}
 		}
-	}
+		scaled
+	};
 	ftol(scaled * portion + unscaled)
 }

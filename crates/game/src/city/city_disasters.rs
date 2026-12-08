@@ -21,7 +21,6 @@ const STR_SUMMARY_DISEASE: &[u8] = b"SUMMARY_DISEASE";
 const STR_VERBOSE_DISEASE_TERRAIN: &[u8] = b"VERBOSE_DISEASE_TERRAIN";
 const STR_VERBOSE_DISEASE_UNKNOWN: &[u8] = b"VERBOSE_DISEASE_UNKNOWN";
 
-const NONE: u32 = 0xFFFF_FFFF;
 // The players' flag that the screen's player has seen the disease's popup,
 // after which it hears of it in the map's messages.
 const DISEASE_TOLD: u32 = 0x10;
@@ -46,7 +45,7 @@ fn draw(gs: &mut GameState, range: i32) -> i32 {
 }
 
 fn text(cx: &mut Cx<'_>, i: u32, s: &[u8]) {
-	text_param_string(cx.es, i, s, NONE as i32, NONE as i32);
+	text_param_string(cx.es, i, s, -1, -1);
 }
 
 fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
@@ -60,9 +59,7 @@ fn defer_popup(gs: &mut GameState, kind: u32, city: CityRef) {
 	let mp = &mut gs.mp_object;
 	mp.deferred_popup = kind;
 	mp.deferred_args[0] = id;
-	for i in 1..4 {
-		mp.deferred_args[i] = -1;
-	}
+	mp.deferred_args[1..].fill(-1);
 }
 
 /// The tile at an index the original computes inline from (x, y), as
@@ -83,7 +80,6 @@ impl City {
 	/// a city of more than one citizen is diseased (of kind 3) and loses one,
 	/// as above.
 	pub fn disease(cx: &mut Cx<'_>, city: CityRef) {
-		let (mut dx, mut dy) = (0, 0);
 		let screens = i32::from(cx.gs.cities[city].owner) == cx.ui.screen_player();
 		let tell = |cx: &mut Cx<'_>| {
 			let name = city_name(cx.gs, city);
@@ -102,7 +98,7 @@ impl City {
 					if told(cx) {
 						tell(cx);
 					} else {
-						City::disease_popup(cx, city, 0, -1);
+						City::disease_popup(cx, city, None);
 					}
 				}
 			}
@@ -118,11 +114,12 @@ impl City {
 		let gs = &*cx.gs;
 		let m = &gs.scenario.map;
 		for n in 0..AREA_TILES {
+			let (mut dx, mut dy) = (0, 0);
 			neighbor_offset(n, &mut dx, &mut dy);
 			let c = &gs.cities[city];
 			let x = m.wrap_x((i32::from(c.x) as u32).wrapping_add(dx as u32) as i32);
 			let y = m.wrap_y((i32::from(c.y) as u32).wrapping_add(dy as u32) as i32);
-			if x < 0 || x >= m.width || y < 0 || y >= m.height {
+			if !(0..m.width).contains(&x) || !(0..m.height).contains(&y) {
 				continue;
 			}
 			let t = m.tile(gs, tile_index(gs, x, y));
@@ -134,7 +131,7 @@ impl City {
 			// reading past the scenario's 14 records and corrupting its
 			// return address if counted; a terrain past the records causes
 			// no disease.
-			if kind < 0 || kind > gs.scenario.terrain_count {
+			if !(0..=gs.scenario.terrain_count).contains(&kind) {
 				continue;
 			}
 			let Some(record) = gs
@@ -170,10 +167,9 @@ impl City {
 		if total <= 0 {
 			return;
 		}
-		for k in 0..TERRAIN_SLOTS {
-			while counts[k] > 0 {
+		for (k, &count) in counts.iter().enumerate() {
+			for _ in 0..count {
 				if scenario::terrain(cx.gs, k as i32).get_disease_strength() <= 0 {
-					counts[k] = 0;
 					break;
 				}
 				// The original asks the strength again.
@@ -190,25 +186,23 @@ impl City {
 						if told(cx) && !is_multiplayer(cx.gs) {
 							tell(cx);
 						} else {
-							City::disease_popup(cx, city, 0, k as i32);
+							City::disease_popup(cx, city, Some(k as i32));
 						}
 					}
 					City::remove_population(cx, city, 1, -1, false);
 					return;
 				}
-				counts[k] -= 1;
 			}
 		}
 	}
 
 	/// The screen's player's popup of its city's disease (0x004b40d0), of the
 	/// disease's kind (City::disease_kind): of a cause not known, of jungle,
-	/// or of `terrain` (flood plain's, or the word "Terrain", where it is -1),
-	/// with the city's name, the leader's title and the era's name. A network
-	/// game's request instead. Closed by OK, the map zooms to the city; the
-	/// player is told of it from then on in the map's messages. The first
-	/// argument is not read.
-	pub fn disease_popup(cx: &mut Cx<'_>, city: CityRef, unread: u32, terrain: i32) {
+	/// or of `terrain` (flood plain's, or the word "Terrain", where it is
+	/// none), with the city's name, the leader's title and the era's name. A
+	/// network game's request instead. Closed by OK, the map zooms to the
+	/// city; the player is told of it from then on in the map's messages.
+	pub fn disease_popup(cx: &mut Cx<'_>, city: CityRef, terrain: Option<i32>) {
 		let own = i32::from(cx.gs.cities[city].owner);
 		if own != cx.ui.screen_player() {
 			return;
@@ -239,11 +233,11 @@ impl City {
 				Some(STR_VERBOSE_DISEASE_TERRAIN)
 			}
 			2 => {
-				terrain_text(cx, if terrain == -1 { FLOOD_PLAIN } else { terrain });
+				terrain_text(cx, terrain.unwrap_or(FLOOD_PLAIN));
 				Some(STR_VERBOSE_DISEASE_TERRAIN)
 			}
 			3 => {
-				if terrain != -1 {
+				if let Some(terrain) = terrain {
 					terrain_text(cx, terrain);
 				} else if let Some(label) = crate::state::labels::get(cx.gs, cx.es, labels::TERRAIN)
 				{
@@ -259,8 +253,8 @@ impl City {
 		}
 		let mut popup = Popup::new(cx, PopupKind::Own);
 		let key = cx.es.temp_str.view().to_vec();
-		popup.text(cx, &key, NONE as i32, None, 0);
-		if popup.show(cx) as u32 == 0 {
+		popup.text(cx, &key, -1, None, 0);
+		if popup.show(cx) == 0 {
 			cx.gs.zoom_to_city = 1;
 		}
 		let screen = cx.ui.screen_player();
@@ -280,24 +274,14 @@ impl City {
 			return;
 		}
 		let gs = &mut *cx.gs;
-		let mut plants = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true)
-				&& !City::improvement_obsolete(gs, city, b)
-				&& scenario::building(gs, b).flags & Building::MELTS_DOWN != 0
-			{
-				plants += 1;
-			}
-			b += 1;
-		}
-		let mut melts = false;
-		let mut k = 0;
-		while k < plants && !melts {
-			melts = draw(gs, 100) < 10;
-			k += 1;
-		}
-		if !melts {
+		let plants = (0..gs.scenario.building_count)
+			.filter(|&b| {
+				City::has_improvement(gs, city, b, true)
+					&& !City::improvement_obsolete(gs, city, b)
+					&& scenario::building(gs, b).flags & Building::MELTS_DOWN != 0
+			})
+			.count();
+		if !(0..plants).any(|_| draw(gs, 100) < 10) {
 			return;
 		}
 		gs.game.nuclear_events += 1;
@@ -305,24 +289,22 @@ impl City {
 		if size / 2 < size {
 			City::remove_population(cx, city, size / 2, -1, true);
 		}
-		{
+		for n in 1..9 {
 			let (mut dx, mut dy) = (0, 0);
-			for n in 1..9 {
-				neighbor_offset(n, &mut dx, &mut dy);
-				let gs = &*cx.gs;
-				let m = &gs.scenario.map;
-				let c = &gs.cities[city];
-				let x = m.wrap_x((i32::from(c.x) as u32).wrapping_add(dx as u32) as i32);
-				let y = m.wrap_y((i32::from(c.y) as u32).wrapping_add(dy as u32) as i32);
-				if x < 0 || x >= m.width || y < 0 || y >= m.height {
-					continue;
-				}
-				let t = m.tile(gs, tile_index(gs, x, y));
-				if gs.tiles[t].is_water() != 0 {
-					continue;
-				}
-				Tile::set_flags(cx, t, 0, Tile::POLLUTION, x, y);
+			neighbor_offset(n, &mut dx, &mut dy);
+			let gs = &*cx.gs;
+			let m = &gs.scenario.map;
+			let c = &gs.cities[city];
+			let x = m.wrap_x((i32::from(c.x) as u32).wrapping_add(dx as u32) as i32);
+			let y = m.wrap_y((i32::from(c.y) as u32).wrapping_add(dy as u32) as i32);
+			if !(0..m.width).contains(&x) || !(0..m.height).contains(&y) {
+				continue;
 			}
+			let t = m.tile(gs, tile_index(gs, x, y));
+			if gs.tiles[t].is_water() != 0 {
+				continue;
+			}
+			Tile::set_flags(cx, t, 0, Tile::POLLUTION, x, y);
 		}
 		if i32::from(cx.gs.cities[city].owner) != cx.ui.screen_player() {
 			return;
@@ -335,7 +317,7 @@ impl City {
 		let name = city_name(cx.gs, city);
 		text(cx, 0, &name);
 		popup.text(cx, STR_MELTDOWN, -1, None, 0);
-		if popup.show(cx) as u32 == 1 {
+		if popup.show(cx) == 1 {
 			cx.gs.zoom_to_city = 1;
 		}
 		popup.end(cx, PopupEnd::Destruct);

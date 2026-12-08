@@ -79,18 +79,15 @@ pub fn neighbor(gs: &GameState, x: i32, y: i32, n: i32) -> (i32, i32) {
 	)
 }
 
-/// The first unit type of `name`, or -1.
-pub fn type_named(gs: &GameState, name: &str) -> i32 {
-	(0..gs.scenario.unit_type_count)
-		.find(|&id| type_name_is(gs, id, name))
-		.unwrap_or(-1)
+/// The first unit type of `name`.
+pub fn type_named(gs: &GameState, name: &str) -> Option<i32> {
+	(0..gs.scenario.unit_type_count).find(|&id| type_name_is(gs, id, name))
 }
 
-/// The first building of `name`, or -1.
-pub fn building_named(gs: &GameState, name: &str) -> i32 {
+/// The first building of `name`.
+pub fn building_named(gs: &GameState, name: &str) -> Option<i32> {
 	(0..gs.scenario.building_count)
 		.find(|&id| scenario::building(gs, id).name.view() == name.as_bytes())
-		.unwrap_or(-1)
 }
 
 pub fn city_list(gs: &GameState) -> Vec<CityRef> {
@@ -108,7 +105,7 @@ pub fn gold(gs: &GameState, p: i32) -> i32 {
 pub fn spawn_port_unit(h: &mut Harness, port: CityRef, name: &str) -> Option<UnitRef> {
 	let (x, y) = city_xy(&h.gs, port);
 	let owner_id = owner(&h.gs, port);
-	let id = (0..h.gs.scenario.unit_type_count).find(|&id| type_name_is(&h.gs, id, name))?;
+	let id = type_named(&h.gs, name)?;
 	Player::spawn_unit(&mut h.cx(), owner_id, id, x, y, -1, -1, 1, 0, -1)
 }
 
@@ -121,11 +118,7 @@ pub fn is_ai(gs: &GameState, id: i32) -> bool {
 /// (0x004611f0), or 20 for none.
 pub fn first_strategy(gs: &GameState, u: UnitRef) -> i32 {
 	let s = scenario::unit_type(gs, gs.units[u].r#type).ai_strategies;
-	let mut k = 0;
-	while k < 20 && s & (1 << k) == 0 {
-		k += 1;
-	}
-	k
+	(0..20).find(|&k| s & (1 << k) != 0).unwrap_or(20)
 }
 
 /// A digest of what the AI's turns change: every unit's place, orders and

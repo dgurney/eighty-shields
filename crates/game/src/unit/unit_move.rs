@@ -73,8 +73,6 @@ const PATH_COST_FLAGS: u32 = 0x8000_0000;
 // flags' return to a victory location (Game::flags) [guess: the names].
 const CAPTURE_THE_FLAG: u32 = 0x4000;
 const RETURN_THE_FLAG: u32 = 0x20000;
-// The small wonder flag that lets an army carry one more unit.
-const CARRIES_ONE_MORE: u32 = 4;
 // The palace's upgrades that a taken camp and a battle earn its owner
 // (palace_earn_upgrade) [guess: what they mark].
 const PALACE_CAMP: u32 = 0x400_0000;
@@ -91,12 +89,12 @@ const NETWORK_CLEARED: u32 = 0x0c;
 const REVEAL_ALL: u32 = 0x08;
 // The kinds of aggression a move counts against an owner
 // (player_count_aggression) [guess: taking what is theirs].
-const AGGRESSION_TAKEN: u32 = 2;
+const AGGRESSION_TAKEN: i32 = 2;
 // The replay's kind of a flag brought home.
-const REPLAY_FLAG: u32 = 8;
+const REPLAY_FLAG: u8 = 8;
 // The neighbour index's ring of a city's area (map_neighbor_index's last
 // argument).
-const CITY_RING: u32 = 0x15;
+const CITY_RING: i32 = 0x15;
 // The tiles a unit's sight changes on: the 49 within 3 of it.
 const SIGHT_TILES: i32 = 0x31;
 // The keys that swap the preference of following a unit's move: caps lock
@@ -106,7 +104,7 @@ const VK_SHIFT: u32 = 0x10;
 // The status bit of a unit that has attacked this turn.
 const HAS_ATTACKED: u32 = 4;
 // The worker job (TFRM) whose tech lets a unit take an enemy's airfield.
-const AIRFIELD_JOB: u32 = 9;
+const AIRFIELD_JOB: i32 = 9;
 
 fn tile(gs: &GameState, x: i32, y: i32) -> &crate::map::Tile {
 	&gs.tiles[map::tile_at(gs, x, y)]
@@ -116,8 +114,8 @@ fn tile(gs: &GameState, x: i32, y: i32) -> &crate::map::Tile {
 /// buildings', its territory's and its air reconnaissance's sight.
 fn sees(gs: &GameState, p: i32, x: i32, y: i32) -> bool {
 	let t = tile(gs, x, y);
-	let id = player(gs, p as u32).id as u32;
-	(t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon) & bit(id as i32) != 0
+	let id = player(gs, p as u32).id;
+	(t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon) & bit(id) != 0
 }
 
 fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
@@ -172,7 +170,8 @@ fn flag_player(gs: &GameState, u: UnitRef) -> i32 {
 	if race == -1 {
 		return -1;
 	}
-	scenario::civilization(gs, i32::from(race)).player(gs) as i8 as i32
+	// The player's byte, sign-extended.
+	i32::from(scenario::civilization(gs, i32::from(race)).player(gs) as i8)
 }
 
 /// The treasury of player p, at its fields' players_ globals, anew.
@@ -222,9 +221,9 @@ fn leave_tile(gs: &mut GameState, u: UnitRef, t: TileRef) {
 		gs.tiles[t].unit = -1;
 		return;
 	}
-	let (mut at, mut before) = (first, -1);
+	let (mut at, mut before) = (first, None);
 	while slots[at as usize].unit != id {
-		before = at;
+		before = Some(at);
 		at = slots[at as usize].next;
 		if at == -1 {
 			gs.tiles[t].unit = -1;
@@ -232,10 +231,9 @@ fn leave_tile(gs: &mut GameState, u: UnitRef, t: TileRef) {
 		}
 	}
 	let next = slots[at as usize].next;
-	if before == -1 {
-		gs.tiles[t].unit = next;
-	} else {
-		slots[before as usize].next = next;
+	match before {
+		Some(before) => slots[before as usize].next = next,
+		None => gs.tiles[t].unit = next,
 	}
 	slots[at as usize].next = list.free_head;
 	list.free_head = at;
@@ -324,7 +322,7 @@ fn watched(gs: &mut GameState, u: UnitRef, screen: i32, x: i32, y: i32) -> bool 
 	let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 	gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL
 		|| Player::sees_tile(gs, screen, ux, uy)
-		|| u8::from(Unit::owner_on_military_map_of(gs, u, screen)) != 0
+		|| Unit::owner_on_military_map_of(gs, u, screen)
 		|| sees(gs, screen, x, y)
 }
 
@@ -457,7 +455,6 @@ impl Unit {
 		if cx.gs.units[unit].state == state {
 			return;
 		}
-		// The moves left are asked twice, as the original asks them.
 		if !is_multiplayer(cx.gs)
 			&& state != Unit::NO_ORDERS
 			&& inlined_moves_left(cx.gs, unit) <= 0
@@ -465,7 +462,6 @@ impl Unit {
 			&& state != Unit::AUTO_BOMBARD
 			&& state != Unit::AUTO_AIR_BOMBARD
 			&& state != Unit::AUTO_PRECISION_STRIKE
-			&& inlined_moves_left(cx.gs, unit) <= 0
 		{
 			cx.gs.units[unit].state = TURN_DONE;
 			return;
@@ -630,11 +626,11 @@ impl Unit {
 		let adjective = Player::civ_adjective(cx.gs, player);
 		text_param(cx.es, 0, &adjective);
 		let government = crate::state::player(cx.gs, owner as u32).government;
-		let gender = Player::leader_gender(cx.gs, owner) as u32;
-		let title = leader_title(cx, government, gender as i32).to_vec();
+		let gender = Player::leader_gender(cx.gs, owner);
+		let title = leader_title(cx, government, gender).to_vec();
 		text_param(cx.es, 1, &title);
 		popup.text(cx, STR_DECLARE_WAR, -1, None, 0);
-		if popup.show(cx) as u32 != 0 {
+		if popup.show(cx) != 0 {
 			popup.end(cx, PopupEnd::Destruct);
 			popup.release(cx);
 			return false;
@@ -666,10 +662,6 @@ impl Unit {
 			let map = &gs.scenario.map;
 			(map.wrap_x(x + dx), map.wrap_y(y + dy))
 		};
-		let on_map = |gs: &GameState, x: i32, y: i32| {
-			let map = &gs.scenario.map;
-			x >= 0 && x < map.width && y >= 0 && y < map.height
-		};
 		if !hiding {
 			if cx.gs.units[unit].container != -1 {
 				return;
@@ -677,7 +669,7 @@ impl Unit {
 			for k in 0..SIGHT_TILES {
 				let u = &cx.gs.units[unit];
 				let (x, y) = neighbour(cx.gs, k, u.x, u.y);
-				if on_map(cx.gs, x, y) && Unit::can_see_tile(cx.gs, unit, x, y) {
+				if cx.gs.scenario.map.in_bounds(x, y) && Unit::can_see_tile(cx.gs, unit, x, y) {
 					let owner = cx.gs.units[unit].owner;
 					Player::see_by_units(cx, owner, x, y);
 				}
@@ -692,7 +684,7 @@ impl Unit {
 				(u.x, u.y)
 			};
 			let (x, y) = neighbour(cx.gs, k, from_x, from_y);
-			if !on_map(cx.gs, x, y) {
+			if !cx.gs.scenario.map.in_bounds(x, y) {
 				continue;
 			}
 			let owner = u.owner;
@@ -706,13 +698,10 @@ impl Unit {
 			// The tile stays seen where another of the owner's units within 3
 			// of it sees it.
 			let gs = &*cx.gs;
-			let mut seen = false;
-			let mut n = 0;
-			while n < SIGHT_TILES && !seen {
-				let (sx, sy) = neighbour(gs, n & 0xffff, x, y);
-				n += 1;
-				if !on_map(gs, sx, sy) || !gs.scenario.map.in_bounds(sx, sy) {
-					continue;
+			let seen = (0..SIGHT_TILES).any(|n| {
+				let (sx, sy) = neighbour(gs, n, x, y);
+				if !gs.scenario.map.in_bounds(sx, sy) {
+					return false;
 				}
 				let mut next = 0;
 				let mut walk = Stack { next: &mut next };
@@ -723,12 +712,12 @@ impl Unit {
 						&& v != unit
 						&& Unit::can_see_tile(gs, v, x, y)
 					{
-						seen = true;
-						break;
+						return true;
 					}
 					id = walk.after(gs);
 				}
-			}
+				false
+			});
 			if !seen {
 				Player::unsee_by_units(cx, owner, x, y);
 			}
@@ -751,7 +740,6 @@ impl Unit {
 		player: i32,
 		direction: i32,
 	) -> i32 {
-		let mut target = None;
 		let territory = tile(cx.gs, x, y).get_territory();
 		Unit::may_declare_war(cx, unit, player, i32::from(territory) == player);
 		let screen = cx.ui.screen_player();
@@ -792,7 +780,7 @@ impl Unit {
 			}
 			return 1;
 		}
-		Unit::choose_stealth_target(cx, unit, player, x, y, true, &mut target);
+		let target = Unit::choose_stealth_target(cx, unit, player, x, y);
 		if target.is_some() {
 			civ3_core::process::debug_output(STR_ASSASSIN_TARGET);
 		}
@@ -866,14 +854,7 @@ impl Unit {
 			{
 				City::assign_citizens(cx.gs, city, 0);
 			}
-			let u = &cx.gs.units[unit];
-			let mut carried = scenario::unit_type(cx.gs, u.r#type).capacity;
-			if has(cx.gs, unit, UnitType::ARMY)
-				&& Player::count_wonders_with_small_flag(cx.gs, u.owner, CARRIES_ONE_MORE, None) > 0
-			{
-				carried += 1;
-			}
-			if carried > 0 {
+			if Unit::capacity(cx.gs, unit) > 0 {
 				let mut id = 0;
 				while id <= cx.gs.unit_list.last {
 					if let Some(carried_unit) = find_unit(cx.gs, id)
@@ -916,9 +897,9 @@ impl Unit {
 				i32::from(c.y),
 				ux,
 				uy,
-				CITY_RING as i32,
-			) as u32;
-			City::stop_working_tile(cx.gs, city, n as i32);
+				CITY_RING,
+			);
+			City::stop_working_tile(cx.gs, city, n);
 			City::assign_citizens(cx.gs, city, 0);
 		}
 		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
@@ -933,10 +914,10 @@ impl Unit {
 			let owner = cx.gs.tiles[at].building_owner(cx.gs);
 			let unit_owner = cx.gs.units[unit].owner;
 			if owner != unit_owner {
-				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN as i32);
+				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN);
 				let id = cx.gs.tiles[at].get_building();
 				if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
-					let job = scenario::record(&cx.gs.scenario.worker_jobs, AIRFIELD_JOB as i32);
+					let job = scenario::record(&cx.gs.scenario.worker_jobs, AIRFIELD_JOB);
 					if Player::has_tech(cx.gs, unit_owner, job.required_tech) {
 						MapBuilding::transfer_airbase(cx, base, unit_owner);
 					} else {
@@ -949,7 +930,7 @@ impl Unit {
 			let owner = cx.gs.tiles[at].building_owner(cx.gs);
 			let unit_owner = cx.gs.units[unit].owner;
 			if owner != unit_owner {
-				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN as i32);
+				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN);
 				Map::remove_radar_tower(cx, x, y);
 			}
 		}
@@ -957,7 +938,7 @@ impl Unit {
 			let owner = cx.gs.tiles[at].building_owner(cx.gs);
 			let unit_owner = cx.gs.units[unit].owner;
 			if owner != unit_owner {
-				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN as i32);
+				Player::count_aggression(cx.gs, unit_owner, owner, AGGRESSION_TAKEN);
 				Map::remove_outpost(cx, x, y);
 			}
 		}
@@ -1039,7 +1020,6 @@ impl Unit {
 			return 1;
 		}
 		let to = map::tile_at(cx.gs, nx, ny);
-		cx.gs.tiles[to].get_landmass();
 		let occupier = occupier_at(cx.gs, nx, ny, owner, false);
 		let holder = holder_at(cx.gs, nx, ny, owner, false);
 		let city = city_at(cx.gs, nx, ny);
@@ -1049,7 +1029,8 @@ impl Unit {
 		let mut transport = None;
 		if !to_water {
 			if city.is_none() && cls == UnitType::SEA {
-				return Unit::disembark_passengers(cx, unit, nx, ny);
+				Unit::disembark_passengers(cx, unit, nx, ny);
+				return 0;
 			}
 		} else if cls == UnitType::LAND {
 			let ask = !is_multiplayer(cx.gs) && !no_ask;
@@ -1074,7 +1055,7 @@ impl Unit {
 				cx.gs.units[unit].moves_used += road;
 				walk = false;
 			} else if r != 2 {
-				return if moved { 0 } else { 1 };
+				return i32::from(!moved);
 			}
 		} else if holder != -1 && holder != owner {
 			if allied(cx.gs, unit, holder) {
@@ -1124,7 +1105,7 @@ impl Unit {
 			// by hand or not, of its enemies' and of the others'.
 			let screen = cx.ui.screen_player();
 			let mut animate = false;
-			let mut follow = holder as u32 & !0xff;
+			let mut follow = false;
 			if Unit::is_visible_to(cx.gs, unit, screen, 1) && watched(cx.gs, unit, screen, nx, ny) {
 				let class = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
 				let prefs = Game::preferences_for(cx.gs, class);
@@ -1138,12 +1119,12 @@ impl Unit {
 					(0x17, 6)
 				};
 				animate = prefs >> animate_bit & 1 != 0;
-				follow |= prefs >> follow_bit & 1;
+				follow = prefs >> follow_bit & 1 != 0;
 			}
 			let caps = civ3_window::input::is_key_toggled(VK_CAPITAL);
 			let shift = cx.ui.is_key_down(cx.gs, cx.es, VK_SHIFT);
 			if shift != caps {
-				follow &= !0xff;
+				follow = false;
 			}
 			if cx.gs.units[unit].group_move != 0 && has_escorter_ids(cx.gs, unit) {
 				animate = false;
@@ -1158,15 +1139,7 @@ impl Unit {
 				collect_moving(cx, unit, x, y, nx, ny);
 				if !free {
 					if !is_multiplayer(cx.gs) {
-						Unit::animate_move(
-							cx,
-							unit,
-							x,
-							y,
-							direction,
-							u8::from(follow & 0xff != 0),
-							0,
-						);
+						Unit::animate_move(cx, unit, x, y, direction, u8::from(follow), 0);
 					} else {
 						let id = cx.gs.units[unit].id;
 						mp::queue_move(
@@ -1175,7 +1148,7 @@ impl Unit {
 							x,
 							y,
 							direction,
-							follow as u8,
+							u8::from(follow),
 							civ3_core::timer::milliseconds(),
 						);
 					}
@@ -1208,7 +1181,7 @@ impl Unit {
 				Unit::load_into_army(cx.gs, transport, unit);
 			}
 		}
-		if moved { 0 } else { 1 }
+		i32::from(!moved)
 	}
 
 	/// Its teleport to (x, y) by a telepad, or by the city there for none
@@ -1243,7 +1216,6 @@ impl Unit {
 		if !carried {
 			return 1;
 		}
-		tile(cx.gs, x, y).get_landmass();
 		let owner = cx.gs.units[unit].owner;
 		let occupier = occupier_at(cx.gs, x, y, owner, false);
 		let holder = holder_at(cx.gs, x, y, owner, false);
@@ -1254,11 +1226,11 @@ impl Unit {
 		}
 		let cls = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
 		if city.is_none() && cls == UnitType::SEA {
-			return Unit::disembark_passengers(cx, unit, x, y);
+			Unit::disembark_passengers(cx, unit, x, y);
+			return 0;
 		}
 		if occupier != -1 && occupier != owner {
 			cx.gs.units[unit].status |= HAS_ATTACKED;
-			is_multiplayer(cx.gs);
 		} else if holder != -1 && holder != owner {
 			let territory = tile(cx.gs, x, y).get_territory();
 			Unit::may_declare_war(cx, unit, holder, i32::from(territory) == holder);
@@ -1268,7 +1240,6 @@ impl Unit {
 		}
 		let max = Unit::max_move_points(cx.gs, unit);
 		cx.gs.units[unit].moves_used += max;
-		let moved = true;
 		if from_water
 			&& scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class == UnitType::LAND
 		{
@@ -1278,21 +1249,21 @@ impl Unit {
 		// its class: of its own units with no orders or not, of its enemies'
 		// and of the others'. The original asks the preferences once more, for
 		// the step's following of a unit, and drops the answer.
-		let mut animate = false;
 		let screen = cx.ui.screen_player();
-		if Unit::is_visible_to(cx.gs, unit, screen, 1) && watched(cx.gs, unit, screen, x, y) {
-			let class = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
-			let prefs = Game::preferences_for(cx.gs, class);
-			let u = &cx.gs.units[unit];
-			let bit = if u.owner == cx.ui.screen_player() {
-				if u.state == Unit::NO_ORDERS { 8 } else { 9 }
-			} else if Player::is_enemy_unit(cx.gs, cx.ui.screen_player(), unit) != 0 {
-				0x18
-			} else {
-				0x17
+		let mut animate =
+			Unit::is_visible_to(cx.gs, unit, screen, 1) && watched(cx.gs, unit, screen, x, y) && {
+				let class = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
+				let prefs = Game::preferences_for(cx.gs, class);
+				let u = &cx.gs.units[unit];
+				let bit = if u.owner == cx.ui.screen_player() {
+					if u.state == Unit::NO_ORDERS { 8 } else { 9 }
+				} else if Player::is_enemy_unit(cx.gs, cx.ui.screen_player(), unit) != 0 {
+					0x18
+				} else {
+					0x17
+				};
+				prefs >> bit & 1 != 0
 			};
-			animate = prefs >> bit & 1 != 0;
-		}
 		// The original asks for both keys again and drops the answers; asking
 		// whether Shift is held still takes in the host's events.
 		civ3_window::input::is_key_toggled(VK_CAPITAL);
@@ -1339,11 +1310,11 @@ impl Unit {
 		Unit::set_state(cx, unit, TURN_DONE);
 		if let Some(telepad) = telepad {
 			let worn = cx.gs.units[telepad].damage + 1;
-			cx.gs.units[telepad].damage = if worn < 0 { 0 } else { worn };
+			cx.gs.units[telepad].damage = worn.max(0);
 		} else if let Some(to_city) = to_city {
 			City::count_teleport(cx.gs, to_city, Some(unit));
 		}
-		if moved { 0 } else { 1 }
+		0
 	}
 }
 
@@ -1409,12 +1380,7 @@ fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
 	if owner == i32::from(colony_owner) {
 		return;
 	}
-	Player::count_aggression(
-		cx.gs,
-		owner,
-		i32::from(colony_owner),
-		AGGRESSION_TAKEN as i32,
-	);
+	Player::count_aggression(cx.gs, owner, i32::from(colony_owner), AGGRESSION_TAKEN);
 	if u32::from(colony_owner) == cx.ui.screen_player() as u32 {
 		let mut form = Popup::new(cx, PopupKind::Shared);
 		// A colony on a tile without a resource names none.
@@ -1424,11 +1390,10 @@ fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
 			.get(resource as u32 as usize)
 			.map_or(&[][..], |r| r.name.view());
 		text_param(cx.es, 0, name);
-		let key;
-		if crate::state::player(cx.gs, owner as u32).id == 0 {
+		let key = if crate::state::player(cx.gs, owner as u32).id == 0 {
 			let name = tribe_name(cx.gs, cx.gs.units[unit].barbarian_tribe);
 			text_param(cx.es, 1, &name);
-			key = STR_COLONY_BARBS;
+			STR_COLONY_BARBS
 		} else {
 			let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			let landmass = tile(cx.gs, ux, uy).get_landmass();
@@ -1456,8 +1421,8 @@ fn take_colony(cx: &mut Cx<'_>, unit: UnitRef, to: TileRef) {
 			}
 			let noun = Player::civ_noun(cx, owner);
 			text_param(cx.es, 1, &noun);
-			key = STR_COLONY_CIV;
-		}
+			STR_COLONY_CIV
+		};
 		let flags = popup_flags(cx.gs);
 		form.text(cx, key, NONE as i32, None, flags);
 		form.show(cx);
@@ -1481,7 +1446,7 @@ fn flag_to_capital(cx: &mut Cx<'_>, unit: UnitRef) {
 		return;
 	}
 	// The flag records push owner and coordinates as dwords (0x005bdf05, 0x005be1f8).
-	Replay::add(cx.gs, REPLAY_FLAG as u8, owner, ux, uy, None, 0);
+	Replay::add(cx.gs, REPLAY_FLAG, owner, ux, uy, None, 0);
 	let flag = flag_player(cx.gs, unit);
 	if owner == cx.ui.screen_player() {
 		let form = Popup::new(cx, PopupKind::Shared);
@@ -1504,10 +1469,8 @@ fn flag_to_capital(cx: &mut Cx<'_>, unit: UnitRef) {
 /// A flag brought to a victory location: the replay's entry, the owner or
 /// the flag's player at the screen told, and the flag's reward.
 fn flag_to_victory_location(cx: &mut Cx<'_>, unit: UnitRef) {
-	let mut k = 0;
-	while k <= cx.gs.victory_location_list.last {
+	for k in 0..=cx.gs.victory_location_list.last {
 		let place = cx.gs.victory_location_list.object(k);
-		k += 1;
 		let (ux, uy, owner) = (
 			cx.gs.units[unit].x,
 			cx.gs.units[unit].y,
@@ -1520,7 +1483,7 @@ fn flag_to_victory_location(cx: &mut Cx<'_>, unit: UnitRef) {
 		if ux != i32::from(p.x()) || uy != i32::from(p.y()) {
 			continue;
 		}
-		Replay::add(cx.gs, REPLAY_FLAG as u8, owner, ux, uy, None, 0);
+		Replay::add(cx.gs, REPLAY_FLAG, owner, ux, uy, None, 0);
 		let captive = i32::from(cx.gs.units[unit].captive_type);
 		if owner == cx.ui.screen_player() {
 			let form = Popup::new(cx, PopupKind::Shared);

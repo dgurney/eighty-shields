@@ -23,8 +23,8 @@ use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::window_helpers::surface_clip;
 use crate::mp::{
-	draw_sprite, human_leader, label, leader, line_height, local_slot, offline, session, set_font,
-	set_style, text_width,
+	draw_sprite, has_local_slot, human_leader, label, leader, line_height, local_slot, offline,
+	session, set_font, set_style, text_width,
 };
 use crate::mp_setup_screen::MpSession;
 use crate::net::layer_state::layer_local_id;
@@ -140,15 +140,6 @@ fn fit(cx: &mut UiCx<'_>, id: WindowId, room: i32) {
 fn found_local_slot(cx: &UiCx<'_>) -> bool {
 	if cx.gs.mp_object.unknown_1c == 0 {
 		return cx.ui.screen_player() != 0;
-	}
-	let local = layer_local_id(cx);
-	(1..=mp_player::MACHINES).any(|k| cx.ui.net.record(k).id == local)
-}
-
-/// The same, the screen player above 0.
-fn has_local_slot(cx: &UiCx<'_>) -> bool {
-	if cx.gs.mp_object.unknown_1c == 0 {
-		return cx.ui.screen_player() > 0;
 	}
 	let local = layer_local_id(cx);
 	(1..=mp_player::MACHINES).any(|k| cx.ui.net.record(k).id == local)

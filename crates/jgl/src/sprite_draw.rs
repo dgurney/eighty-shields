@@ -369,11 +369,12 @@ pub(crate) fn draw_8_to_16_with(
 		x,
 		y,
 		&scale,
-		&ratios,
+		ratios,
 		from_pitch,
 		to_pitch,
 		|index, pixels, at| pixel(&table, u32::from(index), pixels, at),
-	)
+	);
+	OK
 }
 
 /// The same, but for the indices from `transparent` on.
@@ -472,7 +473,7 @@ fn sixteenths_of(level: f64) -> u32 {
 		if !below(2) {
 			return 2;
 		}
-		return if level > THIRTY_SECOND { 1 } else { 0 };
+		return u32::from(level > THIRTY_SECOND);
 	}
 	if !above(12) {
 		if !below(12) {

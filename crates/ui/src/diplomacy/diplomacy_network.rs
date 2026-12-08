@@ -6,8 +6,7 @@
 //! read as unmarked and written nowhere.
 
 use civ3_engine::regions::WindowId;
-use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::{Player, TripleList, TripleNodeRef};
+use civ3_game::player::{TripleList, TripleNodeRef};
 
 use crate::diplomacy::diplomacy_deal::deal_items;
 use crate::diplomacy_form::DiplomacyForm;
@@ -232,10 +231,9 @@ impl DiplomacyForm {
 		from: i32,
 		category: i32,
 		sub: i32,
-		amount: i32,
+		_amount: i32,
 		index: i32,
 	) {
-		let _ = amount;
 		let screen = cx.ui.screen_player();
 		let from_screen = from == screen;
 		// The party whose offer it is, as receive_put's.
@@ -246,13 +244,11 @@ impl DiplomacyForm {
 		};
 		let list = offers(cx, id, !from_screen);
 		let mut offer = list.head;
-		let mut k = 0;
-		while k < index {
+		for _ in 0..index {
 			let Some(at) = offer else {
 				break;
 			};
 			offer = list.nodes[at].next;
-			k += 1;
 		}
 		if mutual(category) {
 			if let Some(offer) = offer
@@ -301,26 +297,7 @@ impl DiplomacyForm {
 	/// with it (sent to the others in a network game); the first rows
 	/// reset, what can be traded assembled and the screen marked drawn.
 	pub fn clear_deal(cx: &mut UiCx<'_>, id: WindowId) {
-		let f = form_mut(cx, id);
-		f.their_proposal = 0;
-		let at = f.other as usize;
-		f.their_offers[at].clear();
-		f.our_offers[at].clear();
-		if f.meeting != 0 {
-			f.meeting = 0;
-			let other = f.other;
-			let screen = cx.ui.screen_player();
-			if is_multiplayer(cx.gs) {
-				crate::net::senders::send_end_deals(cx, screen, other);
-			} else {
-				Player::end_deal_item(&mut cx.rules(), screen, other, 0, 0, 0);
-				let (other, screen) = (form(cx, id).other, cx.ui.screen_player());
-				Player::end_deal_item(&mut cx.rules(), other, screen, 0, 0, 0);
-			}
-		}
-		let f = form_mut(cx, id);
-		f.first_their_offer = 0;
-		f.first_our_offer = 0;
+		DiplomacyForm::clear_table(cx, id);
 		DiplomacyForm::assemble_tradable_items(cx, id);
 		form_mut(cx, id).drawn = 1;
 	}

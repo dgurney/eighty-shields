@@ -134,9 +134,8 @@ impl Front for Interfaced {
 	/// recorded; the game's groups' few tests here run a shard each.
 	fn shards(group: &str) -> usize {
 		match group {
-			"files" => 2,
+			"files" | "ui_misc" => 2,
 			"jgl" => 3,
-			"ui_misc" => 2,
 			"ui_screens" => 6,
 			"ai" | "ai_players" | "city" | "scenario" => {
 				Self::registry().iter().filter(|t| t.group == group).count()

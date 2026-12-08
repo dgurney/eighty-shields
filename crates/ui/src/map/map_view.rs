@@ -21,12 +21,10 @@ use crate::controls::ui_styles::font_get;
 use crate::engine::form::{SurfaceAt, Window};
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
-use crate::engine::window::window_helpers::{jgl_surface_of, reset_clip};
+use crate::engine::window::window_helpers::{jgl_surface_of, reset_clip, surface_clip};
 use crate::main::main_screen_mouse::player_has_explored_tile;
 use crate::main_screen::MainScreen;
-use crate::map::map_renderer::{
-	get_clip, screen, set_clip, tile_height, tile_width, with_engine_sprite,
-};
+use crate::map::map_renderer::{screen, set_clip, tile_height, tile_width, with_engine_sprite};
 use crate::source_literals::STR_COLON;
 use crate::state::UiCx;
 
@@ -99,7 +97,7 @@ impl MainScreen {
 		};
 		let gs = &mut *cx.gs;
 		let map = &gs.scenario.map;
-		if x < 0 || x >= map.width || y < 0 || y >= map.height {
+		if !(0..map.width).contains(&x) || !(0..map.height).contains(&y) {
 			return None;
 		}
 		let index = map.tile_index(x, y);
@@ -216,8 +214,7 @@ impl MainScreen {
 		if Window::shown(cx, advisors) != 0 {
 			return;
 		}
-		let mut clip = Clip::default();
-		get_clip(cx, target, &mut clip);
+		let clip = surface_clip(cx, target).unwrap_or_default();
 		reset_clip(cx, target);
 		cx.with_surface(target, |calls, s| {
 			let es = calls.es();
@@ -321,50 +318,40 @@ impl MainScreen {
 			// The turns it takes to grow and its production, of the
 			// player's own cities or with the debug bits' 8, which a
 			// network game clears.
-			let mut own = owner_index as u32 == screen_player as u32;
-			if !own {
+			let own = owner_index as u32 == screen_player as u32 || {
 				if is_multiplayer(cx.gs) {
 					cx.gs.game.debug_bits &= !0xc;
 				}
-				own = cx.gs.game.debug_bits & 8 == 8;
-			}
-			let mut growth = 0;
+				cx.gs.game.debug_bits & 8 == 8
+			};
 			let mut order_line = FixedString::<256>::new();
-			let mut width;
-			if own {
+			// The turns to grow, read only for the player's own cities.
+			let (growth, width) = if own {
 				name_line.append(STR_SPACE.get());
 				name_line.append(STR_COLON);
 				let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
-				if surplus <= 0 {
-					growth = NEVER;
+				let growth = if surplus <= 0 {
+					NEVER
 				} else {
 					let factor = Player::food_cost_factor(cx.gs, owner_index, false) as u32;
 					let food = cx.gs.cities[city].food as u32;
 					let level = City::size_level(cx.gs, city) as u32;
-					growth = (((level + 1) * factor * 2 - food) as i32) / surplus;
+					let mut growth = (((level + 1) * factor * 2 - food) as i32) / surplus;
 					let level = City::size_level(cx.gs, city) as u32;
 					let needed = ((level * 2 + 2) * factor - food) as i32;
 					if (((surplus as u32) * (growth as u32)) as i32) < needed {
 						growth += 1;
 					}
-					if growth == 0 {
-						growth = if City::requires_improvement_to_grow(cx.gs, city) != -1 {
-							NEVER
-						} else {
-							1
-						};
-					} else if growth < 1 {
-						growth = 1;
+					if growth != 0 {
+						growth.max(1)
+					} else if City::requires_improvement_to_grow(cx.gs, city) != -1 {
+						NEVER
+					} else {
+						1
 					}
-				}
+				};
 				number(&mut name_line, growth);
-				let mut order = CityOrder::default();
-				{
-					let (mut t, mut o) = (0, 0);
-					cx.gs.cities[city].get_order(Some(&mut t), Some(&mut o));
-					order.r#type = t;
-					order.id = o;
-				}
+				let mut order: CityOrder = cx.gs.cities[city].order;
 				if order.r#type == City::IMPROVEMENT || order.r#type == City::UNIT {
 					let name = if order.r#type == City::IMPROVEMENT {
 						civ3_game::state::scenario::building(cx.gs, order.id)
@@ -385,15 +372,16 @@ impl MainScreen {
 				}
 				let order_width = text_width(cx, order_line.view());
 				let name_width = text_width(cx, name_line.view());
-				width = if name_width > order_width {
+				let width = if name_width > order_width {
 					text_width(cx, name_line.view())
 				} else {
 					text_width(cx, order_line.view())
 				};
+				(growth, width)
 			} else {
-				width = text_width(cx, name_line.view());
-			}
-			width += 0xc;
+				(0, text_width(cx, name_line.view()))
+			};
+			let mut width = width + 0xc;
 			if width & 1 != 0 {
 				width += 1;
 			}
@@ -521,7 +509,7 @@ impl MainScreen {
 				icon_at(cx, sprite, off + w + sx - 0x19, y);
 			}
 			sy -= 0x12;
-			if City::has_barracks(cx.gs, city) as u8 != 0
+			if City::has_barracks(cx.gs, city) != 0
 				&& owner_index as u32 == screen(cx).screen_player as u32
 			{
 				let sprite = cx.ui.barracks_icon;

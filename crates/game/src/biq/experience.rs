@@ -23,24 +23,24 @@ pub struct Experience {
 impl Experience {
 	pub const TAG: u32 = fourcc(b"EXPR");
 
-	/// The name, then the numbers as one group. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// The name, then the numbers as one group.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.name);
 		let _ = r.field_of(&mut self.base_hit_points) && r.field_of(&mut self.retreat_bonus);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.name);
 		w.one_field(&self.base_hit_points);
 		w.one_field(&self.retreat_bonus);
-		w.finish()
+		w.finish();
 	}
 }
 

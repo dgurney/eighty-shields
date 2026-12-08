@@ -445,7 +445,7 @@ fn unlink(es: &mut EngineState, sound: SoundRef, clear_owned: bool) {
 
 fn scaled_volume(es: &EngineState, volume: u32, channel: u32) -> u32 {
 	let fraction = f64::from(volume as i32) * (1.0 / 127.0);
-	let channel_volume = es.sound_wave_manager.channels[channel as i32 as usize].volume;
+	let channel_volume = es.sound_wave_manager.channels[channel as usize].volume;
 	ftol(fraction * f64::from(channel_volume)) as u32
 }
 
@@ -523,12 +523,13 @@ impl Sound {
 		library_call(es, sound, call)
 	}
 
-	/// Slot 0: the scalar deleting destructor.
-	pub fn delete_sound(es: &mut EngineState, sound: SoundRef, flags: u32) {
+	/// Slot 0, the scalar deleting destructor, which every caller asks to
+	/// free the sound.
+	pub fn delete(es: &mut EngineState, sound: SoundRef) {
 		match class(es, sound) {
-			SoundClass::PlaylistProxy => SoundPlaylistProxy::delete_sound(es, sound, flags),
+			SoundClass::PlaylistProxy => SoundPlaylistProxy::delete(),
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x0),
-			_ => SoundProxy::delete_sound(es, sound, flags),
+			_ => SoundProxy::delete(es, sound),
 		}
 	}
 
@@ -546,7 +547,7 @@ impl Sound {
 	/// Slot 0x04.
 	pub fn set_fade_duration(es: &mut EngineState, sound: SoundRef, duration: u32) -> u32 {
 		match class(es, sound) {
-			SoundClass::Base => SoundProxy::set_fade_duration_base(es, sound, duration),
+			SoundClass::Base => SoundProxy::set_fade_duration_base(),
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x4),
 			_ => SoundProxy::set_fade_duration(es, sound, duration),
 		}
@@ -559,7 +560,7 @@ impl Sound {
 				Sound::library_slot(es, sound, 0x10, |s, v| s.load(v, cstr::view(filename)))
 			}
 			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::load(es, sound, filename),
-			SoundClass::Stream => SoundStream::load(es, sound, filename),
+			SoundClass::Stream => SoundStream::load(),
 			SoundClass::Amb => SoundAmb::load(es, sound, filename),
 			SoundClass::Base => unreachable!("a sound base has no load"),
 			SoundClass::Proxy => SoundProxy::load(es, sound, filename),
@@ -646,17 +647,6 @@ impl Sound {
 		}
 	}
 
-	/// Slot 0x54.
-	pub fn set_fade_up_duration(es: &mut EngineState, sound: SoundRef, duration: u32) -> u32 {
-		match class(es, sound) {
-			SoundClass::Library => Sound::unreached_library(es, sound, 0x54),
-			SoundClass::Base => {
-				unreachable!("a sound base has no set_fade_up_duration")
-			}
-			_ => SoundProxy::set_fade_up_duration(es, sound, duration),
-		}
-	}
-
 	/// Slot 0x58.
 	pub fn is_looping(es: &mut EngineState, sound: SoundRef) -> u32 {
 		match class(es, sound) {
@@ -681,9 +671,9 @@ impl Sound {
 		match class(es, sound) {
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x70),
 			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::playback_flags(es, sound),
-			SoundClass::Stream | SoundClass::Amb => SoundStream::playback_flags(es, sound),
+			SoundClass::Stream | SoundClass::Amb => SoundStream::playback_flags(),
 			SoundClass::Base => unreachable!("a sound base has no playback_flags"),
-			SoundClass::Proxy => SoundProxy::playback_flags(es, sound),
+			SoundClass::Proxy => SoundProxy::playback_flags(),
 		}
 	}
 
@@ -713,22 +703,6 @@ impl Sound {
 				unreachable!("a sound base has no unlink_loaded_sound")
 			}
 			_ => SoundProxy::unlink_loaded_sound(es, sound),
-		}
-	}
-
-	/// The wave's open of a file.
-	pub fn open_wave_file(
-		es: &mut EngineState,
-		sound: SoundRef,
-		filename: Option<&[u8]>,
-		flags: u32,
-	) -> u32 {
-		match class(es, sound) {
-			SoundClass::Library => Sound::unreached_library(es, sound, 0x84),
-			SoundClass::Wave | SoundClass::PlaylistProxy => {
-				SoundWave::open_wave_file(es, sound, filename, flags)
-			}
-			_ => unreachable!("{:?} has no open_wave_file", class(es, sound)),
 		}
 	}
 
@@ -780,20 +754,6 @@ impl Sound {
 		}
 	}
 
-	/// The stream's slot 0xc4: an AMB file opened.
-	pub fn open_amb_file(
-		es: &mut EngineState,
-		sound: SoundRef,
-		filename: &[u8],
-		flags: u32,
-	) -> u32 {
-		match class(es, sound) {
-			SoundClass::Stream => SoundStream::open_amb_file(es, sound, filename, flags),
-			SoundClass::Amb => SoundAmb::open_amb_file(es, sound, filename, flags),
-			_ => unreachable!("{:?} has no open_amb_file", class(es, sound)),
-		}
-	}
-
 	/// The stream's: the frame an AMB set's animation shows.
 	pub fn set_external_position(es: &mut EngineState, sound: SoundRef, position: u32) -> u32 {
 		match class(es, sound) {
@@ -811,18 +771,12 @@ impl SoundDevice {
 	pub fn new() -> Self {
 		let mut device = SoundDevice {
 			vtable: SOUND_DEVICE_CLASS,
+			volume: 127,
 			..SoundDevice::default()
 		};
 		for channel in &mut device.channels {
 			channel.vtable = SOUND_MEMBER_CLASS;
 		}
-		device.device_id = 0;
-		device.volume = 127;
-		device.reserved_c = 0;
-		device.reserved_10 = 0;
-		device.device = AudioDevice(Device::None);
-		device.reserved_18 = 0;
-		device.reserved_1c = 0;
 		device
 	}
 
@@ -908,19 +862,6 @@ impl SoundDevice {
 		u32::from(index >= 16 || device_mut(es, device).channels[index as usize].paused != 0)
 	}
 
-	pub fn midi_device_create(es: &mut EngineState, device: SoundDevicePlace, flags: u32) -> u32 {
-		device_create(es, device, Device::Midi)
-	}
-
-	pub fn midi_device_delete(es: &mut EngineState, device: SoundDevicePlace) -> u32 {
-		device_delete(es, device)
-	}
-
-	/// The software mixer has no DirectSound interface: none, 0.
-	pub fn wave_device_direct_sound(es: &mut EngineState, device: SoundDevicePlace) -> u32 {
-		0
-	}
-
 	/// `sound` added to channel `index`'s members, its channel and volume
 	/// set.
 	pub fn mixer_add(
@@ -973,14 +914,10 @@ impl SoundDevice {
 /// The member of `sound` taken off channel `index`'s members, the cursor on
 /// to the member after it.
 fn take_member(es: &mut EngineState, device: SoundDevicePlace, index: u32, sound: SoundRef) {
-	let mut at = device_mut(es, device).channels[index as usize].first;
-	while let Some(member) = at {
-		if es.sound_members[member].sound == Some(sound) {
-			break;
-		}
-		at = es.sound_members[member].next;
-	}
-	let Some(member) = at else {
+	let first = device_mut(es, device).channels[index as usize].first;
+	let Some(member) = std::iter::successors(first, |&member| es.sound_members[member].next)
+		.find(|&member| es.sound_members[member].sound == Some(sound))
+	else {
 		return;
 	};
 	let (before, after) = {
@@ -1055,7 +992,6 @@ impl SoundWaveManager {
 		for channel in &mut device.channels {
 			channel.start();
 		}
-		device.reserved_20 = 0;
 		device
 	}
 
@@ -1068,30 +1004,6 @@ impl SoundWaveManager {
 		}
 		SoundDevice::destruct(es, SoundDevicePlace::Wave);
 	}
-
-	pub fn create_device(es: &mut EngineState, flags: u32) -> u32 {
-		device_create(es, SoundDevicePlace::Wave, Device::Wave)
-	}
-
-	pub fn delete_device(es: &mut EngineState) -> u32 {
-		device_delete(es, SoundDevicePlace::Wave)
-	}
-
-	pub fn initialize_device(es: &mut EngineState, unused: u32, flags: u32) -> u32 {
-		let error = SoundWaveManager::create_device(es, flags);
-		if error != 0 {
-			return error;
-		}
-		let result = civ3_audio::initialize_device(es.sound_wave_manager.device.0);
-		if result != 0 {
-			SoundWaveManager::delete_device(es);
-		}
-		result
-	}
-
-	pub fn shutdown_device(es: &mut EngineState) -> u32 {
-		shutdown_device(es, SoundDevicePlace::Wave)
-	}
 }
 
 impl SoundMidiManager {
@@ -1100,14 +1012,6 @@ impl SoundMidiManager {
 			vtable: SOUND_MIDI_MANAGER_CLASS,
 			..SoundDevice::new()
 		}
-	}
-
-	pub fn initialize_device(es: &mut EngineState, unused_0: u32, unused_1: u32) -> u32 {
-		initialize_device(es, SoundDevicePlace::Midi, Device::Midi)
-	}
-
-	pub fn shutdown_device(es: &mut EngineState) -> u32 {
-		shutdown_device(es, SoundDevicePlace::Midi)
 	}
 }
 
@@ -1161,9 +1065,6 @@ impl SoundProxy {
 		SoundProxy {
 			vtable: SOUND_BASE_CLASS,
 			volume: 127,
-			pan: 0,
-			properties: [0; 9],
-			r#loop: 0,
 			..SoundProxy::default()
 		}
 	}
@@ -1172,13 +1073,7 @@ impl SoundProxy {
 	pub fn new() -> Self {
 		SoundProxy {
 			vtable: SOUND_PROXY_CLASS,
-			previous: None,
-			next: None,
-			inner: None,
-			filename: None,
-			flags: 0,
 			fade_time: 1000,
-			r#type: 0,
 			..SoundProxy::new_base()
 		}
 	}
@@ -1187,9 +1082,7 @@ impl SoundProxy {
 	/// sounds. The sound library's objects, which have none of those and are
 	/// never linked, pass through it unchanged.
 	pub fn destruct(es: &mut EngineState, sound: SoundRef) {
-		if proxy(es, sound).filename.is_some() {
-			proxy_mut(es, sound).filename = None;
-		}
+		proxy_mut(es, sound).filename = None;
 		if let Some(held) = proxy(es, sound).inner {
 			delete_library_sound(es, Some(held));
 			clear_inner(es, sound);
@@ -1197,28 +1090,12 @@ impl SoundProxy {
 		unlink(es, sound, false);
 	}
 
-	/// Slot 0, the scalar deleting destructor: the sound's own destructor,
-	/// and for `flags` bit 0 its free. Every class of the game's shares it.
-	pub fn delete_sound(es: &mut EngineState, sound: SoundRef, flags: u32) {
+	/// Slot 0, the scalar deleting destructor, which every class of the
+	/// game's shares: the sound's own destructor, then its free, which every
+	/// caller asks for.
+	pub fn delete(es: &mut EngineState, sound: SoundRef) {
 		Sound::destruct(es, sound);
-		if flags & 1 != 0 {
-			es.sounds.remove(sound);
-		}
-	}
-
-	/// The sound library's object behind a guest pointer from
-	/// `sound_object_create` (a proxy's inner sound, or map music): its
-	/// platform sound, which `library_call` calls with the object's fields.
-	pub fn library_sound(es: &mut EngineState, sound: SoundRef) -> civ3_audio::Sound {
-		match &es.sounds[sound] {
-			Sound::Playlist(object) => {
-				object
-					.library
-					.expect("a library object has its platform sound")
-					.0
-			}
-			_ => panic!("{sound:?} is not an object of the sound library's"),
-		}
+		es.sounds.remove(sound);
 	}
 
 	/// The sound library's object `sound` called through its platform
@@ -1253,22 +1130,6 @@ impl SoundProxy {
 		0
 	}
 
-	pub fn set_type(es: &mut EngineState, sound: SoundRef, r#type: u32) -> u32 {
-		let bits = match r#type {
-			1 => 4,
-			2 => 8,
-			4 => 0x10,
-			5 => 0x28,
-			6 => 0x100,
-			7 => 0x80,
-			_ => 0,
-		};
-		let p = proxy_mut(es, sound);
-		p.r#type = r#type;
-		p.flags |= bits;
-		0
-	}
-
 	pub fn is_playing(es: &mut EngineState, sound: SoundRef) -> u32 {
 		forward(es, sound, 0, |s, v| s.is_playing(v))
 	}
@@ -1293,13 +1154,6 @@ impl SoundProxy {
 		0
 	}
 
-	pub fn fade_in(es: &mut EngineState, sound: SoundRef, duration: u32) -> u32 {
-		if Sound::set_fade_up_duration(es, sound, duration) == 0 {
-			return Sound::start_fade(es, sound);
-		}
-		0
-	}
-
 	pub fn set_pan(es: &mut EngineState, sound: SoundRef, requested_pan: u32) -> u32 {
 		let pan = (requested_pan as i32).clamp(-64, 63);
 		proxy_mut(es, sound).pan = pan;
@@ -1318,45 +1172,12 @@ impl SoundProxy {
 		forward(es, sound, 0x14, |s, v| s.set_frequency(v, frequency))
 	}
 
-	/// Its name, a copy of `filename`; 10 for none.
-	pub fn set_filename(es: &mut EngineState, sound: SoundRef, filename: Option<&[u8]>) -> u32 {
-		let Some(filename) = filename else {
-			return 10;
-		};
-		proxy_mut(es, sound).filename = Some(duplicate(filename));
-		0
-	}
-
 	pub fn set_stream_position(es: &mut EngineState, sound: SoundRef, position: u32) -> u32 {
 		if let Some(inner) = proxy(es, sound).inner {
 			proxy_mut(es, inner).pitch = position as i32;
 		}
 		proxy_mut(es, sound).pitch = position as i32;
 		0
-	}
-
-	pub fn set_stream_loop(es: &mut EngineState, sound: SoundRef, r#loop: u32) -> u32 {
-		let mut at = Some(sound);
-		while let Some(sound) = at {
-			let p = proxy_mut(es, sound);
-			p.set_wave_flags_byte(((u32::from(p.wave_flags_byte()) & !1) | (r#loop & 1)) as u8);
-			at = p.inner;
-		}
-		0
-	}
-
-	pub fn playlist_set_volume(
-		es: &mut EngineState,
-		sound: SoundRef,
-		requested_volume: u32,
-	) -> u32 {
-		let channel = proxy(es, sound).channel;
-		let volume = if channel < 16 {
-			scaled_volume(es, requested_volume, channel)
-		} else {
-			requested_volume
-		};
-		Sound::set_music_volume(es, sound, volume)
 	}
 
 	pub fn stream_set_volume(es: &mut EngineState, sound: SoundRef, requested_volume: u32) -> u32 {
@@ -1371,21 +1192,15 @@ impl SoundProxy {
 		forward(es, sound, 0, |s, v| s.set_volume(v, scaled))
 	}
 
-	pub fn loaded(es: &mut EngineState, sound: SoundRef) -> u32 {
-		if proxy(es, sound).flags & 1 != 0 {
-			0xffff_ffff
-		} else {
-			0
-		}
-	}
-
 	pub fn set_volume(es: &mut EngineState, sound: SoundRef, requested_volume: u32) -> u32 {
-		let mut volume = requested_volume & 127;
-		proxy_mut(es, sound).volume = volume as i32;
+		let unscaled = requested_volume & 127;
+		proxy_mut(es, sound).volume = unscaled as i32;
 		let channel = proxy(es, sound).channel;
-		if channel < 16 {
-			volume = scaled_volume(es, volume, channel);
-		}
+		let volume = if channel < 16 {
+			scaled_volume(es, unscaled, channel)
+		} else {
+			unscaled
+		};
 		// This base proxy stores the scaled volume a second time. The
 		// stream's override keeps the unscaled value instead.
 		proxy_mut(es, sound).volume = (volume & 127) as i32;
@@ -1397,58 +1212,12 @@ impl SoundProxy {
 		forward(es, sound, 0, |s, v| s.set_loop(v, r#loop))
 	}
 
-	/// Original sound.dll slot 19 (0x1005b84c) reaches the wave delay store
-	/// at 0x1003c374.
-	pub fn set_start_delay(es: &mut EngineState, sound: SoundRef, delay: u32) -> u32 {
-		proxy_mut(es, sound).delay = delay;
-		forward(es, sound, 0, |s, v| s.set_start_delay(v, delay))
-	}
-
-	pub fn set_fade_up_duration(es: &mut EngineState, sound: SoundRef, duration: u32) -> u32 {
-		if duration == 0 {
-			return 10;
-		}
-		proxy_mut(es, sound).fade_time = duration;
-		forward(es, sound, 0, |s, v| s.set_fade_up_time(v, duration));
-		0
-	}
-
 	pub fn start_fade(es: &mut EngineState, sound: SoundRef) -> u32 {
 		if proxy(es, sound).fade_time != 0 {
 			forward(es, sound, 0x13, |s, v| s.start_fade(v))
 		} else {
 			0x13
 		}
-	}
-
-	pub fn set_flags(es: &mut EngineState, sound: SoundRef, flags: u32) -> u32 {
-		let p = proxy_mut(es, sound);
-		if flags & 2 != 0 {
-			p.r#loop = 1;
-		}
-		if flags & 1 != 0 {
-			p.wave_flags |= 1;
-		}
-		if flags & 4 != 0 {
-			p.wave_flags |= 2;
-		}
-		if flags & 0x40 != 0 {
-			p.wave_flags |= 8;
-		}
-		if flags & 0x80 != 0 {
-			p.wave_flags |= 0x10;
-		}
-		if flags & 4 == 0 && flags & 0x10 != 0 {
-			p.wave_flags |= 4;
-		}
-		if flags & 4 == 0 && flags & 0x100 != 0 {
-			p.wave_flags |= 0x20;
-		}
-		if flags & 0x400 != 0 {
-			p.wave_flags |= 0x40;
-		}
-		forward(es, sound, 0, |s, v| s.set_flags(v, flags));
-		0
 	}
 
 	/// The sound library's object itself (map music) deleted: its platform
@@ -1491,20 +1260,19 @@ impl SoundProxy {
 				Sound::set_volume(es, sound, volume);
 			}
 		}
-		let mut result = 0;
-		if proxy(es, sound).inner.is_none() {
-			if !deferred {
-				result = 0x14;
-			} else {
-				let filename = proxy(es, sound).filename.clone();
-				wave_load(es, sound, filename.as_deref(), true);
-				if proxy(es, sound).inner.is_some() {
-					result = forward(es, sound, 0, |s, v| s.play(v));
-				}
-			}
+		let result = if proxy(es, sound).inner.is_some() {
+			forward(es, sound, 0, |s, v| s.play(v))
+		} else if !deferred {
+			0x14
 		} else {
-			result = forward(es, sound, 0, |s, v| s.play(v));
-		}
+			let filename = proxy(es, sound).filename.clone();
+			wave_load(es, sound, filename.as_deref(), true);
+			if proxy(es, sound).inner.is_some() {
+				forward(es, sound, 0, |s, v| s.play(v))
+			} else {
+				0
+			}
+		};
 		if deferred {
 			proxy_mut(es, sound).played_at = civ3_core::timer::milliseconds();
 			Sound::unlink_loaded_sound(es, sound);
@@ -1554,65 +1322,21 @@ impl SoundProxy {
 	pub fn is_loaded(es: &mut EngineState, sound: SoundRef) -> u32 {
 		forward(es, sound, 0, |s, v| s.is_loaded(v))
 	}
-
-	pub fn sound_length(es: &mut EngineState, sound: SoundRef) -> u32 {
-		proxy(es, sound).length
-	}
-
-	pub fn wave_preload(es: &mut EngineState, sound: SoundRef) -> u32 {
-		let Some(filename) = proxy(es, sound).filename.clone() else {
-			return 8;
-		};
-		if proxy(es, sound).inner.is_none()
-			&& let Err(error) = create_inner(es, sound, Some(&filename), 1)
-		{
-			return error;
-		}
-		let mut flags = u32::from(proxy(es, sound).wave_flags & 1 != 0);
-		if Sound::is_looping(es, sound) != 0 {
-			flags |= 2;
-		}
-		forward(es, sound, 0, |s, v| s.set_flags(v, flags));
-		let result = forward(es, sound, 0, |s, v| s.load_from_stream(v));
-		if result == 0 && proxy(es, sound).flags & 1 == 0 {
-			proxy_mut(es, sound).flags |= 1;
-			Sound::link_loaded_sound(es, sound);
-			if proxy(es, sound).r#loop != 0 {
-				forward(es, sound, 0, |s, v| s.set_loop(v, 1));
-			}
-		}
-		result
-	}
-
-	pub fn wave_create(es: &mut EngineState, sound: SoundRef, filename: Option<&[u8]>) -> u32 {
-		if proxy(es, sound).inner.is_some() {
-			return 12;
-		}
-		let error = create_inner(es, sound, filename, 1).err().unwrap_or(0);
-		if error == 0 {
-			let flags = Sound::playback_flags(es, sound);
-			forward(es, sound, 0, |s, v| s.set_flags(v, flags));
-			Sound::link_loaded_sound(es, sound);
-		}
-		error
-	}
 }
 
 impl SoundWave {
 	/// Its constructor (0x005fa5c0): no flags of its own, a wave's type, no
 	/// pitch, a frequency of 1, no channel, length or play.
 	pub fn new() -> SoundProxy {
-		let mut wave = SoundProxy::new();
-		wave.vtable = SOUND_WAVE_CLASS;
-		wave.wave_flags = 0;
-		wave.flags |= 4;
-		wave.r#type = 1;
-		wave.pitch = 0;
-		wave.frequency = 0x3f80_0000;
-		wave.channel = 16;
-		wave.length = 0;
-		wave.played_at = 0;
-		wave
+		let proxy = SoundProxy::new();
+		SoundProxy {
+			vtable: SOUND_WAVE_CLASS,
+			flags: proxy.flags | 4,
+			r#type: 1,
+			frequency: 0x3f80_0000,
+			channel: 16,
+			..proxy
+		}
 	}
 
 	/// Its destructor (0x005fa640): its channel left, its name freed and it
@@ -1711,7 +1435,6 @@ impl SoundStream {
 		stream.vtable = SOUND_STREAM_CLASS;
 		stream.set_wave_flags_byte(1);
 		stream.flags |= 8;
-		stream.pitch = 0;
 		stream
 	}
 
@@ -1736,16 +1459,20 @@ impl SoundStream {
 	}
 
 	pub fn unload(es: &mut EngineState, sound: SoundRef) -> u32 {
-		let mut result = 0;
-		if let Some(inner) = proxy(es, sound).inner {
-			if Sound::is_playing(es, sound) == 0 {
-				library_call(es, inner, |s, v| s.unload(v));
-				delete_library_sound(es, Some(inner));
-			} else {
-				result = library_call(es, inner, |s, v| s.unload(v));
+		let result = match proxy(es, sound).inner {
+			Some(inner) => {
+				let result = if Sound::is_playing(es, sound) == 0 {
+					library_call(es, inner, |s, v| s.unload(v));
+					delete_library_sound(es, Some(inner));
+					0
+				} else {
+					library_call(es, inner, |s, v| s.unload(v))
+				};
+				clear_inner(es, sound);
+				result
 			}
-			clear_inner(es, sound);
-		}
+			None => 0,
+		};
 		Sound::unlink_loaded_sound(es, sound);
 		proxy_mut(es, sound).flags &= !1;
 		result
@@ -1755,13 +1482,12 @@ impl SoundStream {
 impl SoundAmb {
 	/// The AMB set: streamed, no pitch, its flags and type.
 	pub fn new() -> SoundProxy {
-		let mut amb = SoundStream::new();
-		amb.vtable = SOUND_AMB_CLASS;
-		amb.set_wave_flags_byte(1);
-		amb.pitch = 0;
-		amb.flags = 0x28;
-		amb.r#type = 5;
-		amb
+		SoundProxy {
+			vtable: SOUND_AMB_CLASS,
+			flags: 0x28,
+			r#type: 5,
+			..SoundStream::new()
+		}
 	}
 
 	/// Unloading can free the same name that the caller passes back in:
@@ -1770,34 +1496,33 @@ impl SoundAmb {
 	/// this one holds any.
 	pub fn load(es: &mut EngineState, sound: SoundRef, filename: &[u8]) -> u32 {
 		let name = duplicate(filename);
-		let mut result = 0;
 		if proxy(es, sound).inner.is_some() {
 			Sound::unload(es, sound);
 		}
-		if proxy(es, sound).inner.is_none() {
-			result = create_inner(es, sound, Some(&name), 5).err().unwrap_or(0);
+		if proxy(es, sound).inner.is_none()
+			&& let Err(error) = create_inner(es, sound, Some(&name), 5)
+		{
+			return error;
 		}
+		let inner = proxy(es, sound).inner.expect("the AMB set's inner sound");
+		let sync = proxy(es, sound).wave_flags & 1;
+		let p = proxy_mut(es, inner);
+		p.set_wave_flags_byte(((u32::from(p.wave_flags_byte()) & !1) | sync) as u8);
+		let result = load_proxy(es, sound, &name);
 		if result == 0 {
-			let inner = proxy(es, sound).inner.expect("the AMB set's inner sound");
-			let sync = proxy(es, sound).wave_flags & 1;
-			let p = proxy_mut(es, inner);
-			p.set_wave_flags_byte(((u32::from(p.wave_flags_byte()) & !1) | sync) as u8);
-			result = load_proxy(es, sound, &name);
-			if result == 0 {
-				let (wave_flags, position, volume, pan) = {
-					let p = proxy(es, sound);
-					(p.wave_flags, p.pitch, p.volume as u32, p.pan as u32)
-				};
-				if wave_flags & 2 != 0 {
-					let p = proxy_mut(es, inner);
-					p.set_wave_flags_byte(p.wave_flags_byte() | 2);
-					if position != 0 {
-						p.pitch = position;
-					}
+			let (wave_flags, position, volume, pan) = {
+				let p = proxy(es, sound);
+				(p.wave_flags, p.pitch, p.volume as u32, p.pan as u32)
+			};
+			if wave_flags & 2 != 0 {
+				let p = proxy_mut(es, inner);
+				p.set_wave_flags_byte(p.wave_flags_byte() | 2);
+				if position != 0 {
+					p.pitch = position;
 				}
-				library_call(es, inner, |s, v| s.set_volume(v, volume));
-				library_call(es, inner, |s, v| s.set_pan(v, pan));
 			}
+			library_call(es, inner, |s, v| s.set_volume(v, volume));
+			library_call(es, inner, |s, v| s.set_pan(v, pan));
 		}
 		result
 	}
@@ -1848,11 +1573,6 @@ impl SoundPlaylist {
 		Sound::is_busy(es, playlist)
 	}
 
-	/// The library's: the music's volume.
-	pub fn set_music_volume(es: &mut EngineState, playlist: SoundRef, volume: u32) -> u32 {
-		Sound::set_music_volume(es, playlist, volume)
-	}
-
 	/// Its tracks cleared, the music stopped first.
 	pub fn clear(es: &mut EngineState, playlist: SoundRef) -> u32 {
 		Sound::stop(es, playlist);
@@ -1881,11 +1601,6 @@ impl SoundPlaylist {
 fn close_library(es: &mut EngineState) {
 	es.sound_initialized = 0;
 	es.sound_module = 0;
-}
-
-fn open_library(es: &mut EngineState) -> u32 {
-	es.sound_module = 1;
-	0
 }
 
 /// A library object of the platform's sound of `type` for `filename`
@@ -1931,20 +1646,6 @@ fn delete_library_sound(es: &mut EngineState, sound: Option<SoundRef>) -> u32 {
 	}
 }
 
-pub fn sound_library_load(es: &mut EngineState) -> u32 {
-	open_library(es)
-}
-
-pub fn sound_library_unload(es: &mut EngineState) -> u32 {
-	close_library(es);
-	0
-}
-
-pub fn sound_exports_clear(es: &mut EngineState) -> u32 {
-	es.sound_module = 0;
-	0
-}
-
 pub fn sound_version(es: &mut EngineState) -> u32 {
 	if es.sound_module != 0 {
 		civ3_audio::VERSION
@@ -1963,9 +1664,7 @@ pub fn sound_shutdown(es: &mut EngineState) -> u32 {
 			delete_library_sound(es, Some(inner));
 			clear_inner(es, at);
 		}
-		if proxy(es, at).filename.is_some() {
-			proxy_mut(es, at).filename = None;
-		}
+		proxy_mut(es, at).filename = None;
 		if proxy(es, at).flags & 0x202 == 0x202 {
 			unlink(es, at, true);
 			delete_library_sound(es, Some(at));
@@ -1977,42 +1676,6 @@ pub fn sound_shutdown(es: &mut EngineState) -> u32 {
 	shutdown_device(es, SoundDevicePlace::Midi);
 	shutdown_device(es, SoundDevicePlace::Input);
 	close_library(es);
-	0
-}
-
-/// A member of `sound` added to channel `channel`'s members of `device`
-/// (the original's method starts at the channel's list header, eight bytes
-/// in): the members' count.
-pub fn sound_member_add(
-	es: &mut EngineState,
-	device: SoundDevicePlace,
-	channel: u32,
-	sound: Option<SoundRef>,
-) -> u32 {
-	let at = es.sound_members.insert(SoundMember {
-		previous: None,
-		next: None,
-		sound,
-	});
-	let last = device_mut(es, device).channels[channel as usize].last;
-	match last {
-		Some(last) => {
-			es.sound_members[last].next = Some(at);
-			es.sound_members[at].previous = Some(last);
-		}
-		None => device_mut(es, device).channels[channel as usize].first = Some(at),
-	}
-	let list = &mut device_mut(es, device).channels[channel as usize];
-	list.last = Some(at);
-	list.count += 1;
-	list.count as u32
-}
-
-pub fn sound_timer_initialize(es: &mut EngineState, window: u32, flags: u32) -> u32 {
-	if es.sound_module == 0 {
-		return 4;
-	}
-	civ3_audio::start_timer(flags);
 	0
 }
 
@@ -2033,22 +1696,13 @@ pub fn sound_object_create(
 	}
 }
 
-pub fn sound_open_device(es: &mut EngineState, window: u32, flags: u32) -> u32 {
-	let mut result = open_library(es);
-	if result != 0 {
-		return result;
-	}
+pub fn sound_open_device(es: &mut EngineState, _window: u32, flags: u32) -> u32 {
+	es.sound_module = 1;
 	civ3_audio::start_timer(0);
 	if flags & 2 != 0 {
 		initialize_device(es, SoundDevicePlace::Midi, Device::Midi);
 	}
-	result = SoundWaveManager::create_device(es, flags);
-	if result == 0 {
-		result = civ3_audio::initialize_device(es.sound_wave_manager.device.0);
-		if result != 0 {
-			SoundWaveManager::delete_device(es);
-		}
-	}
+	let result = initialize_device(es, SoundDevicePlace::Wave, Device::Wave);
 	if result != 0 {
 		close_library(es);
 		return result;
@@ -2057,14 +1711,6 @@ pub fn sound_open_device(es: &mut EngineState, window: u32, flags: u32) -> u32 {
 		initialize_device(es, SoundDevicePlace::Input, Device::Input);
 	}
 	es.sound_initialized = 1;
-	0
-}
-
-pub fn sound_unlink_owned(es: &mut EngineState, proxy: Option<SoundRef>) -> u32 {
-	let Some(proxy) = proxy else {
-		return 10;
-	};
-	unlink(es, proxy, true);
 	0
 }
 
@@ -2310,7 +1956,7 @@ mod tests {
 		writeln!(
 			o,
 			"open wave: {}",
-			Sound::open_wave_file(&mut es, wave, Some(b"s.wav"), 0)
+			SoundWave::open_wave_file(&mut es, wave, Some(b"s.wav"), 0)
 		)
 		.unwrap();
 		show(&mut o, "wave opened", &es, wave);
@@ -2401,7 +2047,7 @@ mod tests {
 			SoundProxy::delete_object(&mut es, music)
 		)
 		.unwrap();
-		Sound::delete_sound(&mut es, wave, 1);
+		Sound::delete(&mut es, wave);
 		show_channel(&mut o, "deleted", &es, 1);
 		let stream = es.sounds.insert(Sound::Proxy(SoundStream::new()));
 		show(&mut o, "stream new", &es, stream);

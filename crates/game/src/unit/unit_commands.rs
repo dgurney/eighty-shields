@@ -111,7 +111,7 @@ fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 }
 /// What the original inlines of has_ability for every ability: the unit's
 /// type's, or the type of its army's units.
-fn type_or_army_has(gs: &mut GameState, u: UnitRef, ability: u32) -> bool {
+fn type_or_army_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 	let of_army = Unit::army_type(gs, u);
 	if type_has(gs, gs.units[u].r#type, ability) {
 		return true;
@@ -193,6 +193,13 @@ fn owns_building_at(gs: &GameState, u: UnitRef, x: i32, y: i32) -> bool {
 	t.building_owner(gs) == gs.units[u].owner
 }
 
+/// A rebase's reach: six times its type's operational range, 500 for none.
+fn rebase_reach(gs: &GameState, u: UnitRef) -> i32 {
+	let range = scenario::unit_type(gs, gs.units[u].r#type).operational_range;
+	let range = if range < 1 { UNLIMITED_RANGE } else { range };
+	(range as u32).wrapping_mul(REBASE_REACH as u32) as i32
+}
+
 /// The action word of an action's id (its top 4 bits) in a type's actions:
 /// a word past the type's five, which only another machine's forged command
 /// asks, has no action.
@@ -257,7 +264,7 @@ impl Unit {
 						if let Some(v) = find_unit(cx.gs, id)
 							&& cx.gs.units[v].container == u_id
 						{
-							n = n + Unit::carried_count(cx.gs, v) + 1;
+							n += Unit::carried_count(cx.gs, v) + 1;
 						}
 						let at = slot;
 						id = cx.gs.tile_units.get(at, &mut slot);
@@ -300,13 +307,11 @@ impl Unit {
 					// Build an army: a great leader of no kind or a military one, in a
 					// city, with cities enough for one more army.
 					let kind = cx.gs.units[u].leader_kind;
-					if !(has(cx.gs, u, UnitType::GREAT_LEADER) && kind & 3 == 0) {
-						if !has(cx.gs, u, UnitType::GREAT_LEADER) {
-							return false;
-						}
-						if kind & Unit::MILITARY_LEADER == 0 {
-							return false;
-						}
+					let leaders = Unit::MILITARY_LEADER | Unit::SCIENTIFIC_LEADER;
+					if !has(cx.gs, u, UnitType::GREAT_LEADER)
+						|| (kind & leaders != 0 && kind & Unit::MILITARY_LEADER == 0)
+					{
+						return false;
 					}
 					if !cx.gs.tiles[tile_at(cx.gs, x, y)].has_city() {
 						return false;
@@ -375,7 +380,7 @@ impl Unit {
 				_ => false,
 			},
 			UnitType::WORKER_ACTIONS => match command {
-				0x2000_0001 => Map::colony_blocked(cx.gs, x, y, owner) as u32 == 0,
+				0x2000_0001 => Map::colony_blocked(cx.gs, x, y, owner) == 0,
 				0x2000_0002 => Map::city_site_blocked(cx.gs, x, y, owner, true) == 0,
 				0x2000_0004 => can_do_job(cx, u, job::ROAD),
 				0x2000_0008 => can_do_job(cx, u, job::RAILROAD),
@@ -656,10 +661,7 @@ impl Unit {
 	/// any flag be taken; then the captive goes.
 	pub fn rescue_captive(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let mut id = 0;
-		while id <= cx.gs.unit_list.last {
-			let at = id;
-			id += 1;
+		for at in 0..=cx.gs.unit_list.last {
 			let Some(v) = find_unit(cx.gs, at) else {
 				continue;
 			};
@@ -727,26 +729,22 @@ impl Unit {
 		strict: bool,
 	) -> bool {
 		let u = unit;
-		let city = match city {
-			Some(city) => Some(city),
-			None => city_at(gs, gs.units[u].x, gs.units[u].y),
-		};
-		let Some(city) = city else {
+		let Some(city) = city.or_else(|| city_at(gs, gs.units[u].x, gs.units[u].y)) else {
 			return false;
 		};
-		let mut r#type = 0;
-		let mut id = 0;
-		gs.cities[city].get_order(Some(&mut r#type), Some(&mut id));
-		if r#type != City::IMPROVEMENT {
+		let order = gs.cities[city].order;
+		if order.r#type != City::IMPROVEMENT {
 			return false;
 		}
-		let building = id;
+		let building = order.id;
 		let b = scenario::building(gs, building);
 		let (characteristics, spaceship_part) = (b.characteristics, b.spaceship_part);
 		let wonderish = characteristics & (WONDER | SMALL_WONDER) != 0;
 		let owner = gs.units[u].owner;
 		let kind = gs.units[u].leader_kind;
-		if has(gs, u, UnitType::GREAT_LEADER) && kind & 3 == 0 {
+		if has(gs, u, UnitType::GREAT_LEADER)
+			&& kind & (Unit::MILITARY_LEADER | Unit::SCIENTIFIC_LEADER) == 0
+		{
 			return wonderish || spaceship_part != -1;
 		}
 		if has(gs, u, UnitType::GREAT_LEADER) && kind & Unit::MILITARY_LEADER != 0 {
@@ -798,7 +796,7 @@ impl Unit {
 				if let Some(v) = find_unit(gs, id)
 					&& gs.units[v].container == u_id
 				{
-					n = n + Unit::carried_count(gs, v) + 1;
+					n += Unit::carried_count(gs, v) + 1;
 				}
 				let at = next;
 				id = gs.tile_units.get(at, &mut next);
@@ -863,11 +861,7 @@ impl Unit {
 		if map.wrap_flags & Map::WRAPS_Y != 0 && dy > map.height / 2 {
 			dy = map.height - dy;
 		}
-		let mut range = scenario::unit_type(gs, u.r#type).operational_range;
-		if range < 1 {
-			range = UNLIMITED_RANGE;
-		}
-		(dx + dy) / 2 <= (range as u32).wrapping_mul(REBASE_REACH as u32) as i32
+		(dx + dy) / 2 <= rebase_reach(gs, unit)
 	}
 
 	/// In range by the map's distances, then an airfield of its owner's or a
@@ -877,11 +871,7 @@ impl Unit {
 		let map = &gs.scenario.map;
 		let dx = map.distance_x(x, ux);
 		let dy = map.distance_y(y, uy);
-		let mut range = scenario::unit_type(gs, gs.units[unit].r#type).operational_range;
-		if range < 1 {
-			range = UNLIMITED_RANGE;
-		}
-		if (dy + dx) / 2 > (range as u32).wrapping_mul(REBASE_REACH as u32) as i32 {
+		if (dy + dx) / 2 > rebase_reach(gs, unit) {
 			return false;
 		}
 		if owns_building_at(gs, unit, x, y) {
@@ -1015,10 +1005,7 @@ impl Unit {
 		let mut best = 0;
 		*out_y = M32 as i32;
 		let owner = cx.gs.units[u].owner;
-		let mut id = 0;
-		while id <= cx.gs.unit_list.last {
-			let at = id;
-			id += 1;
+		for at in 0..=cx.gs.unit_list.last {
 			let Some(v) = find_unit(cx.gs, at) else {
 				continue;
 			};
@@ -1026,7 +1013,7 @@ impl Unit {
 				continue;
 			}
 			let (vx, vy) = (cx.gs.units[v].x, cx.gs.units[v].y);
-			let score = Unit::ai_site_value(cx.gs, u, vx, vy, None);
+			let score = Unit::ai_site_value(cx.gs, u, vx, vy);
 			if score <= best {
 				continue;
 			}
@@ -1034,10 +1021,7 @@ impl Unit {
 			*out_x = vx;
 			*out_y = vy;
 		}
-		let mut id = 0;
-		while id <= cx.gs.city_list.last {
-			let at = id;
-			id += 1;
+		for at in 0..=cx.gs.city_list.last {
 			let Some(city) = find_city(cx.gs, at) else {
 				continue;
 			};
@@ -1048,7 +1032,7 @@ impl Unit {
 				i32::from(cx.gs.cities[city].x),
 				i32::from(cx.gs.cities[city].y),
 			);
-			let score = Unit::ai_site_value(cx.gs, u, cx_, cy_, Some(city));
+			let score = Unit::ai_site_value(cx.gs, u, cx_, cy_);
 			if score <= best {
 				continue;
 			}
@@ -1057,8 +1041,7 @@ impl Unit {
 			*out_y = cy_;
 		}
 		let (x, y) = (*out_x, *out_y);
-		let map = &cx.gs.scenario.map;
-		if x < 0 || x >= map.width || y < 0 || y >= map.height {
+		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return false;
 		}
 		Unit::find_telepad(cx, u, x, y, false, &mut telepad)
@@ -1096,11 +1079,10 @@ impl Unit {
 	}
 
 	/// The target of its stealth attack on (x, y), of the player's units there
-	/// that it may attack so, in `out`: none for a type without the stealth
-	/// attack, a city there that stops one, or fewer than two to choose from
-	/// (without `ask`, whether there are two); else the one the screen player
-	/// picks by name outside a network game, or the one its AI values most
-	/// (slot ai_target_value), a king at once. Whether it chose one.
+	/// that it may attack so: none for a type without the stealth attack, a
+	/// city there that stops one, or fewer than two to choose from; else the
+	/// one the screen player picks by name outside a network game, or the one
+	/// its AI values most (slot ai_target_value), a king at once.
 	///
 	/// The candidates are in a vector kept for them
 	/// (stealth_target_candidates), grown to ten more than it holds when it is
@@ -1112,93 +1094,11 @@ impl Unit {
 		player_: i32,
 		x: i32,
 		y: i32,
-		ask: bool,
-		out: &mut Option<UnitRef>,
-	) -> bool {
-		let u = unit;
+	) -> Option<UnitRef> {
 		let mut chooser = Popup::new(cx, PopupKind::StealthTarget);
-		let mut next = x;
-		let fill = 0;
-		let done = |cx: &mut Cx<'_>, chooser: Popup, result: bool| {
-			chooser.release(cx);
-			result
-		};
-		*out = None;
-		let r#type = cx.gs.units[u].r#type;
-		if scenario::unit_type(cx.gs, r#type).actions[UnitType::SPECIAL_ACTIONS as usize]
-			& STEALTH_ATTACK
-			== 0
-		{
-			return done(cx, chooser, false);
-		}
-		if let Some(city) = city_at(cx.gs, x, y)
-			&& City::stops_stealth_attack(cx.gs, city)
-		{
-			return done(cx, chooser, false);
-		}
-		let popup = !is_multiplayer(cx.gs) && ask && cx.ui.screen_player() == cx.gs.units[u].owner;
-		if popup {
-			chooser.text(cx, STR_SELECT_ASSASSIN, M32 as i32, None, 0);
-		}
-		if !cx.gs.scenario.map.in_bounds(x, y) {
-			return done(cx, chooser, false);
-		}
-		let mut count = 0;
-		let tile = tile_at(cx.gs, x, y);
-		let mut id = Stack { next: &mut next }.first(cx.gs, tile);
-		while id != -1 {
-			if let Some(v) = find_unit(cx.gs, id)
-				&& cx.gs.units[v].owner == player_
-				&& Unit::can_stealth_attack(cx.gs, u, v)
-			{
-				count += 1;
-				if !ask {
-					if count > 1 {
-						return done(cx, chooser, true);
-					}
-				} else {
-					if popup {
-						cx.es.temp_str[0] = 0;
-						let name = name_of(cx.gs, v);
-						append(cx, &name);
-						let text = cx.es.temp_str.view().to_vec();
-						let v_id = cx.gs.units[v].id;
-						chooser.add_choice(cx, &text, v_id);
-					}
-					let candidates = &mut cx.gs.stealth_target_candidates;
-					if count as u32 > candidates.len() as u32 {
-						candidates.resize((count as u32 + CANDIDATES_ROOM) as usize, fill);
-					}
-					candidates[(count - 1) as usize] = cx.gs.units[v].id;
-				}
-			}
-			id = Stack { next: &mut next }.after(cx.gs);
-		}
-		if count <= 1 {
-			return done(cx, chooser, false);
-		}
-		if popup {
-			let choice = chooser.show(cx);
-			let picked = find_unit(cx.gs, choice);
-			*out = picked;
-			return done(cx, chooser, picked.is_some());
-		}
-		// Its AI's choice: the one it values most, a king at once.
-		let mut best = -1;
-		for i in 0..count {
-			let candidate = cx.gs.stealth_target_candidates[i as usize];
-			let v = find_unit(cx.gs, candidate).expect("a candidate the walk just found");
-			let value = Unit::ai_target_value(cx.gs, u, v);
-			if value <= best && !type_or_army_has(cx.gs, v, UnitType::KING) {
-				continue;
-			}
-			best = value;
-			*out = Some(v);
-			if type_or_army_has(cx.gs, v, UnitType::KING) {
-				break;
-			}
-		}
-		done(cx, chooser, out.is_some())
+		let target = stealth_target(cx, &mut chooser, unit, player_, x, y);
+		chooser.release(cx);
+		target
 	}
 
 	/// A telepad of a type with the telepad action (or bit 28 of the word) for
@@ -1222,9 +1122,6 @@ impl Unit {
 		if units::hit_points_left(gs, telepad) - 1 <= 0 {
 			return false;
 		}
-		if units::hit_points_left(gs, telepad) - 1 == 0 {
-			return false;
-		}
 		let (p, q) = (&gs.units[telepad], &gs.units[traveller]);
 		let d = wrapping_abs(p.y - q.y) + wrapping_abs(p.x - q.x);
 		d <= range
@@ -1240,8 +1137,7 @@ impl Unit {
 	/// Its teleport (the vtable's), onto the map only, and by a telepad within
 	/// the telepad's type's range by the distances in x and y.
 	pub fn teleport_by(cx: &mut Cx<'_>, unit: UnitRef, telepad: Option<UnitRef>, x: i32, y: i32) {
-		let map = &cx.gs.scenario.map;
-		if x < 0 || x >= map.width || y < 0 || y >= map.height {
+		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return;
 		}
 		if let Some(telepad) = telepad {
@@ -1255,6 +1151,86 @@ impl Unit {
 	}
 }
 
+/// choose_stealth_target's choice, with its popup.
+fn stealth_target(
+	cx: &mut Cx<'_>,
+	chooser: &mut Popup,
+	u: UnitRef,
+	player_: i32,
+	x: i32,
+	y: i32,
+) -> Option<UnitRef> {
+	let mut next = x;
+	let r#type = cx.gs.units[u].r#type;
+	if scenario::unit_type(cx.gs, r#type).actions[UnitType::SPECIAL_ACTIONS as usize]
+		& STEALTH_ATTACK
+		== 0
+	{
+		return None;
+	}
+	if let Some(city) = city_at(cx.gs, x, y)
+		&& City::stops_stealth_attack(cx.gs, city)
+	{
+		return None;
+	}
+	let popup = !is_multiplayer(cx.gs) && cx.ui.screen_player() == cx.gs.units[u].owner;
+	if popup {
+		chooser.text(cx, STR_SELECT_ASSASSIN, M32 as i32, None, 0);
+	}
+	if !cx.gs.scenario.map.in_bounds(x, y) {
+		return None;
+	}
+	let mut count = 0;
+	let tile = tile_at(cx.gs, x, y);
+	let mut id = Stack { next: &mut next }.first(cx.gs, tile);
+	while id != -1 {
+		if let Some(v) = find_unit(cx.gs, id)
+			&& cx.gs.units[v].owner == player_
+			&& Unit::can_stealth_attack(cx.gs, u, v)
+		{
+			count += 1;
+			if popup {
+				cx.es.temp_str[0] = 0;
+				let name = name_of(cx.gs, v);
+				append(cx, &name);
+				let text = cx.es.temp_str.view().to_vec();
+				let v_id = cx.gs.units[v].id;
+				chooser.add_choice(cx, &text, v_id);
+			}
+			let candidates = &mut cx.gs.stealth_target_candidates;
+			if count > candidates.len() {
+				candidates.resize(count + CANDIDATES_ROOM as usize, 0);
+			}
+			candidates[count - 1] = cx.gs.units[v].id;
+		}
+		id = Stack { next: &mut next }.after(cx.gs);
+	}
+	if count <= 1 {
+		return None;
+	}
+	if popup {
+		let choice = chooser.show(cx);
+		return find_unit(cx.gs, choice);
+	}
+	// Its AI's choice: the one it values most, a king at once.
+	let mut best = -1;
+	let mut target = None;
+	for i in 0..count {
+		let candidate = cx.gs.stealth_target_candidates[i];
+		let v = find_unit(cx.gs, candidate).expect("a candidate the walk just found");
+		let value = Unit::ai_target_value(cx.gs, u, v);
+		if value <= best && !type_or_army_has(cx.gs, v, UnitType::KING) {
+			continue;
+		}
+		best = value;
+		target = Some(v);
+		if type_or_army_has(cx.gs, v, UnitType::KING) {
+			break;
+		}
+	}
+	target
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -1262,8 +1238,10 @@ mod tests {
 	/// Expected action flag bit lookups across action words and ids.
 	#[test]
 	fn actions_as_the_cpp() {
-		let mut t = UnitType::default();
-		t.actions = [0x7f, 0x8020, 0x1, 0x10, 0x4000];
+		let t = UnitType {
+			actions: [0x7f, 0x8020, 0x1, 0x10, 0x4000],
+			..UnitType::default()
+		};
 		let answers: Vec<bool> = [
 			0x1,
 			0x80,

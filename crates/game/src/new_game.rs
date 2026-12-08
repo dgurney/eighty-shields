@@ -13,12 +13,11 @@ use civ3_core::timer::milliseconds;
 
 use crate::audio_policy::initialize_map_music;
 use crate::biq::civilization::Civilization;
-use crate::game::{Game, NewGame, clamp_int};
+use crate::game::{Game, NewGame};
 use crate::game_start::start_players;
 use crate::id_list::{IdList, ListItem, deferred_delete};
 use crate::map::Map;
 use crate::net::multiplayer::is_multiplayer;
-use crate::palace::Palace;
 use crate::player::Player;
 use crate::prefs;
 use crate::save::scenario_load::read_calendar;
@@ -105,10 +104,8 @@ fn rand_(cx: &mut Cx<'_>) -> i32 {
 /// -1 where no free one was drawn, whose record the original reads before
 /// the civilizations; none outside the records is seafaring.
 fn seafaring_civ(gs: &GameState, civ: i32) -> bool {
-	if civ < 0 || civ >= gs.scenario.civilization_count {
-		return false;
-	}
-	scenario::civilization(gs, civ).has_trait(Civilization::SEAFARING as i32) as u8 != 0
+	(0..gs.scenario.civilization_count).contains(&civ)
+		&& scenario::civilization(gs, civ).has_trait(Civilization::SEAFARING as i32) != 0
 }
 
 fn playable(gs: &GameState, civ: i32) -> bool {
@@ -186,24 +183,13 @@ fn save_leader(ng: &mut NewGame, leader: &CustomLeader) {
 fn draw_screen_civ(cx: &mut Cx<'_>, civs: &[i32; Player::COUNT as usize]) -> i32 {
 	let civilization_count = cx.gs.scenario.civilization_count;
 	let start = draw_start(cx, civilization_count);
-	let mut free = false;
-	let mut civ = 0;
-	for j in 1..civilization_count {
-		civ = civ_after(start, j, civilization_count);
-		if playable(cx.gs, civ) {
-			free = true;
-			for k in 0..cx.gs.scenario.map.civ_count {
-				free = civs[k as usize] != civ;
-				if !free {
-					break;
-				}
-			}
-		}
-		if free {
-			break;
-		}
-	}
-	if free { civ } else { -1 }
+	let gs = &*cx.gs;
+	(1..civilization_count)
+		.map(|j| civ_after(start, j, civilization_count))
+		.find(|&civ| {
+			playable(gs, civ) && (0..gs.scenario.map.civ_count).all(|k| civs[k as usize] != civ)
+		})
+		.unwrap_or(-1)
 }
 
 /// The new game's setup (0x0054e140): `mode` 2 takes each
@@ -233,33 +219,25 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			world_size.civ_count,
 		);
 		let s = &mut *gs.scenario;
-		s.map.width = (clamp_int(width, SIZE_MIN, SIZE_MAX) as u32 & !1) as i32;
-		s.map.height = (clamp_int(height, SIZE_MIN, SIZE_MAX) as u32 & !1) as i32;
-		s.map.civ_distance = clamp_int(civ_distance, 1, SIZE_MAX);
+		s.map.width = width.clamp(SIZE_MIN, SIZE_MAX) & !1;
+		s.map.height = height.clamp(SIZE_MIN, SIZE_MAX) & !1;
+		s.map.civ_distance = civ_distance.clamp(1, SIZE_MAX);
 		let players = if s.leader_count > 0 && s.first_human_player > -1 {
 			s.leader_count
 		} else {
 			size_civs
 		};
-		s.map.civ_count = clamp_int(players, 1, PLAYERS_MAX);
+		s.map.civ_count = players.clamp(1, PLAYERS_MAX);
 	}
 	Scenario::set_up_leaders(cx);
-	let mut screen_civ;
 	let mut count = 1;
-	if mode == MODE_AUTOMATIC {
+	let mut screen_civ = if mode == MODE_AUTOMATIC {
 		let gs = &mut *cx.gs;
 		let ng = &gs.new_game;
 		let g = &mut gs.game;
 		g.flags = ng.rules;
 		g.difficulty = ng.difficulty;
-		let limit = ng.turn_limit;
-		g.turn_limit = if limit < 1 {
-			1
-		} else if limit > 1000 {
-			1000
-		} else {
-			limit
-		};
+		g.turn_limit = ng.turn_limit.clamp(1, 1000);
 		g.victory_point_limit = ng.victory_point_limit;
 		let conditions = [
 			ng.cities_to_eliminate,
@@ -278,7 +256,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		g.gold_for_capture = ng.gold_for_capture;
 		g.aggression = ng.aggression;
 		let civilization_count = gs.scenario.civilization_count;
-		screen_civ = gs.new_game.factions[0];
+		let mut screen_civ = gs.new_game.factions[0];
 		if screen_civ <= 0 || screen_civ > civilization_count {
 			screen_civ = 1;
 		}
@@ -300,9 +278,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 				count += 1;
 			}
 		}
-		if count >= gs.scenario.map.civ_count {
-			count = gs.scenario.map.civ_count;
-		}
+		count = count.min(gs.scenario.map.civ_count);
 		// A civilization that two players have, or one the screen player
 		// has, becomes the random one for the others.
 		for i in 1..count {
@@ -323,6 +299,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		if screen_civ == civilization_count {
 			screen_civ = draw_screen_civ(cx, &civs);
 		}
+		screen_civ
 	} else {
 		let mut chosen_civilization = 0;
 		cx.ui.player_setup_open(cx.gs, cx.es);
@@ -334,21 +311,23 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			&mut leader,
 			mode == MODE_NEW,
 		) != SCREEN_DONE;
-		screen_civ = chosen_civilization;
 		for k in 0..cx.gs.scenario.map.civ_count {
 			let v = civs[k as usize];
 			if v != 0 && v != -1 {
 				count += 1;
 			}
 		}
-		if screen_civ == cx.gs.scenario.civilization_count {
-			screen_civ = draw_screen_civ(cx, &civs);
-		}
+		let screen_civ = if chosen_civilization == cx.gs.scenario.civilization_count {
+			draw_screen_civ(cx, &civs)
+		} else {
+			chosen_civilization
+		};
 		cx.ui.player_setup_close(cx.gs, cx.es);
 		if cancelled {
 			return 1;
 		}
-	}
+		screen_civ
+	};
 	cx.gs.scenario.map.civ_count = count.clamp(1, 31);
 	cx.gs.scenario.game_setup.unknown_1a72 = u8::from(mode == MODE_SCENARIO);
 	save_leader(&mut cx.gs.new_game, &leader);
@@ -362,17 +341,10 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			let start = draw_start(cx, civilization_count);
 			for j in 0..civilization_count {
 				let civ = civ_after(start, j, civilization_count);
-				let mut take = !playable(cx.gs, civ);
-				if !take {
-					take = true;
-					let mut q = 0;
-					while q < count && take {
-						if civs[q as usize] == civ || screen_civ == civ {
-							take = false;
-						}
-						q += 1;
-					}
-				}
+				// The loop runs only with a count of at least one, so the
+				// screen player's civilization is always compared.
+				let take = !playable(cx.gs, civ)
+					|| (screen_civ != civ && (0..count).all(|q| civs[q as usize] != civ));
 				if take {
 					civs[k as usize] = civ;
 					break;
@@ -380,20 +352,16 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			}
 		}
 		let v = civs[k as usize];
-		if v != 0 && v >= 0 && v < civilization_count && seafaring_civ(cx.gs, v) {
+		if (1..civilization_count).contains(&v) && seafaring_civ(cx.gs, v) {
 			seafaring += 1;
 		}
 	}
 	// The same civilizations as the last game's keep its count.
 	if mode == MODE_NEW {
 		let ng = &cx.gs.new_game;
-		let mut same = screen_civ == ng.final_civs[0];
-		let mut k = 0;
-		while same && k < count {
-			// The original indexes this array through the adjacent words.
-			same = Some(civs[k as usize]) == final_civ(ng, k as usize + 1);
-			k += 1;
-		}
+		// The original indexes this array through the adjacent words.
+		let same = screen_civ == ng.final_civs[0]
+			&& (0..count).all(|k| Some(civs[k as usize]) == final_civ(ng, k as usize + 1));
 		if same {
 			seafaring = ng.seafaring;
 		}
@@ -487,8 +455,8 @@ pub fn reset(cx: &mut Cx<'_>) {
 			slot.unit = 0;
 		}
 	}
-	for p in 0..Palace::COUNT {
-		cx.gs.palaces[p as usize].reset();
+	for palace in &mut cx.gs.palaces {
+		palace.reset();
 	}
 	cx.ui.reset_palace_view();
 	cx.gs.history.clear();
@@ -530,9 +498,7 @@ pub fn reset(cx: &mut Cx<'_>) {
 	Game::reset_wonder_arrays(cx.gs);
 	Game::reset_tech_array(cx.gs);
 	let g = &mut cx.gs.game;
-	for k in 0..CLEARED_GAME_BYTES {
-		g.barbarian_tribes_in_use.0[k] = 0;
-	}
+	g.barbarian_tribes_in_use.0[..CLEARED_GAME_BYTES].fill(0);
 	g.unknown_13c = [0; 4];
 	Game::reset_building_arrays(cx.gs);
 }

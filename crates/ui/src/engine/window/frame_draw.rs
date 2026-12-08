@@ -40,7 +40,7 @@ impl SurfaceSpriteFrame for Surface {
 			Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 		}
 		let (left, top, right, bottom) = (rect.left, rect.top, rect.right, rect.bottom);
-		let frame = cx.es.surface_frames[frame].clone();
+		let frame = cx.es.surface_frames[frame];
 		let masked = |cx: &mut UiCx<'_>, x: i32, y: i32, w: i32, h: i32| {
 			if let Some(pattern) = frame.background {
 				let key = frame.key;

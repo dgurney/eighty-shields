@@ -9,7 +9,7 @@ use civ3_core::timer::milliseconds;
 use civ3_engine::drawing::DrawingFont;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::pcx::{Clip, SurfaceOwner};
-use civ3_engine::regions::{UiRect, WindowId};
+use civ3_engine::regions::WindowId;
 use civ3_engine::text::text_fields::script_keyword;
 use civ3_engine::timer::{TimerCallback, Word};
 use civ3_game::net::multiplayer::is_multiplayer;
@@ -123,10 +123,10 @@ impl MapMessage {
 		x: i32,
 		y: i32,
 		key: &[u8],
-		wait: u8,
+		wait: bool,
 	) {
 		let mut duration: u32 = 3000;
-		let wait = if is_multiplayer(cx.gs) { 0 } else { wait };
+		let wait = wait && !is_multiplayer(cx.gs);
 		let m = message_mut(cx, screen, index);
 		m.x = x;
 		m.y = y;
@@ -217,7 +217,7 @@ impl MapMessage {
 			TimerCallback::MapMessageFirstSecond,
 			FIRST_SECOND,
 		);
-		if wait != 0 {
+		if wait {
 			while message(cx, screen, index).waiting != 0 {
 				pump_discard_keys(cx);
 				pump_frame(cx);
@@ -273,12 +273,7 @@ impl MapMessage {
 			);
 		});
 		surface.get(cx).set_style0(color, back_color as u32, 2, 2);
-		let mut place = UiRect {
-			left: rect.left,
-			top: rect.top,
-			right: rect.right,
-			bottom: rect.bottom,
-		};
+		let mut place = rect;
 		let length = text.len() as i32;
 		civ3_engine::pcx::Surface::draw_text_rect_with_font(
 			cx, surface, font, &text, &mut place, length,
@@ -304,7 +299,7 @@ impl MapMessage {
 		let height = if extra_height < 0 {
 			f.line_height
 		} else {
-			(f.baseline_height as u32).wrapping_add(extra_height as u32) as i32
+			f.baseline_height.wrapping_add(extra_height)
 		};
 		let s = cx.ui.windows.part::<MainScreen>(main);
 		if s.tile_on_screen(cx.gs, x, y, 0, 0) == 0 {
@@ -318,20 +313,15 @@ impl MapMessage {
 		// A tile is 0x80 by 0x40, half that zoomed out; a lowered message
 		// is half a tile lower.
 		let zoomed = cx.gs.scenario.map.zoomed(cx.gs);
-		let m = message(cx, main, index);
-		if m.lowered != 0 {
-			let offset: u32 = if zoomed { 0x10 } else { 0x20 };
-			py = (py as u32).wrapping_add(offset) as i32;
+		if message(cx, main, index).lowered != 0 {
+			py = py.wrapping_add(if zoomed { 0x10 } else { 0x20 });
 		}
 		let tile_width = if zoomed { 0x40 } else { 0x80 };
 		let m = message_mut(cx, main, index);
 		m.on_screen = 1;
 		let left = (tile_width >> 1) - width / 2 + px - 2;
 		let top = py - height - 2;
-		m.rect[0] = left;
-		m.rect[1] = top;
-		m.rect[3] = top + height;
-		m.rect[2] = left + width;
+		m.rect = [left, top, left + width, top + height];
 		m.rect
 	}
 }

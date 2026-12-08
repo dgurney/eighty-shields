@@ -48,7 +48,7 @@ fn set_cursor_image(cx: &mut UiCx<'_>, id: WindowId, mode: i32, x: i32, y: i32) 
 pub(crate) fn target_under_mouse(cx: &mut UiCx<'_>, id: WindowId) {
 	let (mut tile_x, mut tile_y) = (0, 0);
 	let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-	if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) as u32 == 0 {
+	if MainScreen::tile_from_point(cx, id, mouse_x, mouse_y, &mut tile_x, &mut tile_y) == 0 {
 		return;
 	}
 	MainScreen::mode_target(cx, id, tile_x, tile_y);
@@ -89,29 +89,6 @@ fn nearest_own_city(cx: &mut UiCx<'_>, u: UnitRef) -> Option<CityRef> {
 	let (x, y, owner) = (unit.x, unit.y, unit.owner);
 	let landmass = i32::from(cx.gs.tiles[map::tile_at(cx.gs, x, y)].get_landmass());
 	nearest_city(cx.gs, x, y, owner, landmass, -1, -1, None)
-}
-
-/// A mode entered, with the target of the tile under the mouse where it is
-/// off the map: what the commands' helpers do in their own frames, as the
-/// originals inline it.
-fn enter_mode(cx: &mut UiCx<'_>, id: WindowId, mode: i32, target: i32) {
-	if mode != screen(cx, id).mode {
-		let (x, y) = (hot_x(cx, mode), hot_y(cx, mode));
-		MainScreen::mode_cursor(cx, id, mode, x, y);
-	}
-	screen_mut(cx, id).unknown_4ed4 = target;
-	target_under_mouse(cx, id);
-}
-
-/// A mode of a range around (x, y) entered, which the map shows.
-fn enter_mode_range(cx: &mut UiCx<'_>, id: WindowId, mode: i32, range: i32, x: i32, y: i32) {
-	enter_mode(cx, id, mode, range);
-	let renderer = &mut cx.gs.scenario.map.renderer;
-	renderer.range_shown = 1;
-	renderer.range = range;
-	renderer.range_x = x;
-	renderer.range_y = y;
-	dispatch::refresh(cx, id);
 }
 
 /// The type's operational range of the unit, of its air missions.
@@ -155,15 +132,26 @@ impl MainScreen {
 
 	/// A mode entered (0x004d8790), with its cursor, `target` [guess: the
 	/// range of its target, or -1] and the target of the tile under the
-	/// mouse where it is off the map.
+	/// mouse where it is off the map. The commands' helpers inline it.
 	pub fn set_mode(cx: &mut UiCx<'_>, id: WindowId, mode: i32, target: i32) {
-		enter_mode(cx, id, mode, target);
+		if mode != screen(cx, id).mode {
+			let (x, y) = (hot_x(cx, mode), hot_y(cx, mode));
+			MainScreen::mode_cursor(cx, id, mode, x, y);
+		}
+		screen_mut(cx, id).unknown_4ed4 = target;
+		target_under_mouse(cx, id);
 	}
 
 	/// A mode of a range around (x, y) entered (0x004d8690), which the map
 	/// shows.
 	pub fn set_mode_range(cx: &mut UiCx<'_>, id: WindowId, mode: i32, range: i32, x: i32, y: i32) {
-		enter_mode_range(cx, id, mode, range, x, y);
+		MainScreen::set_mode(cx, id, mode, range);
+		let renderer = &mut cx.gs.scenario.map.renderer;
+		renderer.range_shown = 1;
+		renderer.range = range;
+		renderer.range_x = x;
+		renderer.range_y = y;
+		dispatch::refresh(cx, id);
 	}
 
 	/// The mode ended (0x004df510): the arrow, the target of the tile under
@@ -171,15 +159,7 @@ impl MainScreen {
 	/// off the map.
 	pub fn mode_reset(cx: &mut UiCx<'_>, id: WindowId) {
 		let range_shown = cx.gs.scenario.map.renderer.range_shown != 0;
-		if screen(cx, id).mode != 0 {
-			let s = screen_mut(cx, id);
-			s.mode = 0;
-			s.mode_5 = 0;
-			Window::set_cursor(cx, id, MainScreen::MODE_7F00);
-			cursor_update(cx);
-		}
-		screen_mut(cx, id).unknown_4ed4 = -1;
-		target_under_mouse(cx, id);
+		MainScreen::set_mode(cx, id, 0, -1);
 		cx.gs.scenario.map.renderer.range_shown = 0;
 		if range_shown {
 			dispatch::refresh(cx, id);
@@ -187,22 +167,22 @@ impl MainScreen {
 	}
 
 	/// Whether the mode's target is the tile (x, y) for the selected unit,
-	/// in goto_shown (0x004dc2a0): 0 without a mode or unit. The debug key's
-	/// new unit and the cities' modes take any tile; a tile beyond the
-	/// mode's range of the unit is no target (but 1).
-	pub fn mode_target(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u8 {
+	/// in goto_shown (0x004dc2a0): false without a mode or unit. The debug
+	/// key's new unit and the cities' modes take any tile; a tile beyond the
+	/// mode's range of the unit is no target (but true).
+	pub fn mode_target(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 		let mode = screen(cx, id).mode;
 		if mode == 0 {
 			screen_mut(cx, id).goto_shown = 0;
-			return 0;
+			return false;
 		}
-		if mode == 0xc || mode == 0x14 || mode == 0x15 {
+		if matches!(mode, 0xc | 0x14 | 0x15) {
 			screen_mut(cx, id).goto_shown = 1;
-			return 1;
+			return true;
 		}
 		let Some(u) = screen(cx, id).current_unit_holder.current_unit else {
 			screen_mut(cx, id).goto_shown = 0;
-			return 0;
+			return false;
 		};
 		let range = screen(cx, id).unknown_4ed4;
 		if range >= 0 {
@@ -211,20 +191,20 @@ impl MainScreen {
 			let dy = map.distance_y(y, cx.gs.units[u].y);
 			if (dy + dx) / 2 > range {
 				screen_mut(cx, id).goto_shown = 0;
-				return 1;
+				return true;
 			}
 		}
 		let valid = match mode {
-			4 => u8::from(Unit::check_airdrop_target(cx.gs, u, x, y)),
-			6 | 7 | 0xf | 0x10 => u8::from(Unit::check_bombard_target(cx.gs, u, x, y)),
-			8 => u8::from(Unit::check_airlift_target(cx.gs, u, x, y)),
-			0xa | 0x13 => u8::from(Unit::check_rebase_target(cx.gs, u, x, y)),
-			0xb | 0x11 => u8::from(Unit::check_precision_strike_target(cx.gs, u, x, y)),
-			0x16 => u8::from(Unit::check_teleport_target(&mut cx.rules(), u, x, y)),
-			_ => 1,
+			4 => Unit::check_airdrop_target(cx.gs, u, x, y),
+			6 | 7 | 0xf | 0x10 => Unit::check_bombard_target(cx.gs, u, x, y),
+			8 => Unit::check_airlift_target(cx.gs, u, x, y),
+			0xa | 0x13 => Unit::check_rebase_target(cx.gs, u, x, y),
+			0xb | 0x11 => Unit::check_precision_strike_target(cx.gs, u, x, y),
+			0x16 => Unit::check_teleport_target(&mut cx.rules(), u, x, y),
+			_ => true,
 		};
-		screen_mut(cx, id).goto_shown = valid;
-		1
+		screen_mut(cx, id).goto_shown = u8::from(valid);
+		true
 	}
 
 	/// The cursor of the mode's target, its marker drawn on the tile under
@@ -275,7 +255,7 @@ impl MainScreen {
 	/// Boarding a transport the player picks: in a network game the host
 	/// loads it, a person's unit asking for it, the host's own or the AI's
 	/// on the host sent.
-	pub fn load(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn load(cx: &mut UiCx<'_>, u: UnitRef) {
 		if !can(cx, u, 0x1000_0001) {
 			return;
 		}
@@ -303,22 +283,22 @@ impl MainScreen {
 	}
 
 	/// The workers' barricade.
-	pub fn build_barricade(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn build_barricade(cx: &mut UiCx<'_>, u: UnitRef) {
 		job_order(cx, u, 0x2001_0000, 0xc, 0xe);
 	}
 
 	/// The workers' airfield.
-	pub fn build_airfield(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn build_airfield(cx: &mut UiCx<'_>, u: UnitRef) {
 		job_order(cx, u, 0x2000_2000, 9, 0xb);
 	}
 
 	/// The workers' outpost.
-	pub fn build_outpost(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn build_outpost(cx: &mut UiCx<'_>, u: UnitRef) {
 		job_order(cx, u, 0x2000_8000, 0xb, 0xd);
 	}
 
 	/// The workers' radar tower.
-	pub fn build_radar_tower(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn build_radar_tower(cx: &mut UiCx<'_>, u: UnitRef) {
 		job_order(cx, u, 0x2000_4000, 0xa, 0xc);
 	}
 
@@ -344,7 +324,7 @@ impl MainScreen {
 	}
 
 	/// Automated: by the status bit 0x10, kept clear here, its job its own.
-	pub fn automate(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn automate(cx: &mut UiCx<'_>, u: UnitRef) {
 		if !can(cx, u, 0x2000_0800) {
 			return;
 		}
@@ -355,7 +335,7 @@ impl MainScreen {
 	}
 
 	/// The unit's joining of the city on its tile.
-	pub fn join_city(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn join_city(cx: &mut UiCx<'_>, u: UnitRef) {
 		if !can(cx, u, 0x2000_1000) {
 			return;
 		}
@@ -370,7 +350,7 @@ impl MainScreen {
 	pub fn bombing(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x3000_0001) {
 			let (range, x, y) = (operational_range(cx, u), cx.gs.units[u].x, cx.gs.units[u].y);
-			enter_mode_range(cx, id, 7, range, x, y);
+			MainScreen::set_mode_range(cx, id, 7, range, x, y);
 		}
 	}
 
@@ -378,7 +358,7 @@ impl MainScreen {
 	pub fn recon(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x3000_0002) {
 			let (range, x, y) = (operational_range(cx, u), cx.gs.units[u].x, cx.gs.units[u].y);
-			enter_mode_range(cx, id, 9, range, x, y);
+			MainScreen::set_mode_range(cx, id, 9, range, x, y);
 		}
 	}
 
@@ -386,12 +366,12 @@ impl MainScreen {
 	pub fn precision_strike(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x3000_0010) {
 			let (range, x, y) = (operational_range(cx, u), cx.gs.units[u].x, cx.gs.units[u].y);
-			enter_mode_range(cx, id, 0xb, range, x, y);
+			MainScreen::set_mode_range(cx, id, 0xb, range, x, y);
 		}
 	}
 
 	/// An interception: the order 0xf, its moves all used.
-	pub fn intercept(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn intercept(cx: &mut UiCx<'_>, u: UnitRef) {
 		if !can(cx, u, 0x3000_0004) {
 			return;
 		}
@@ -407,7 +387,7 @@ impl MainScreen {
 			} else {
 				0xa
 			};
-			enter_mode(cx, id, mode, -1);
+			MainScreen::set_mode(cx, id, mode, -1);
 		}
 	}
 
@@ -428,11 +408,11 @@ impl MainScreen {
 			return;
 		}
 		if Unit::has_ability(cx.gs, u, 0x14) {
-			enter_mode(cx, id, 0xf, -1);
+			MainScreen::set_mode(cx, id, 0xf, -1);
 		} else {
 			let range = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_range;
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			enter_mode_range(cx, id, 0xf, range, x, y);
+			MainScreen::set_mode_range(cx, id, 0xf, range, x, y);
 		}
 	}
 
@@ -451,14 +431,14 @@ impl MainScreen {
 	}
 
 	/// The automatic trade routes (state 0x15).
-	pub fn auto_trade_routes(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_trade_routes(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_0020) {
 			Unit::set_state(&mut cx.rules(), u, 0x15);
 		}
 	}
 
 	/// The automatic irrigation of the nearest city's tiles (state 0x14).
-	pub fn auto_irrigate(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_irrigate(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if !can(cx, u, 0x4000_0040) {
 			return;
 		}
@@ -469,21 +449,21 @@ impl MainScreen {
 	}
 
 	/// The automatic clearing of forests (state 0x16).
-	pub fn auto_clear_forest(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_clear_forest(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_0080) {
 			Unit::set_state(&mut cx.rules(), u, 0x16);
 		}
 	}
 
 	/// The automatic clearing of swamps (state 0x17).
-	pub fn auto_clear_swamp(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_clear_swamp(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_0100) {
 			Unit::set_state(&mut cx.rules(), u, 0x17);
 		}
 	}
 
 	/// The automatic clearing of pollution (state 0x18).
-	pub fn auto_clear_pollution(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_clear_pollution(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_0200) {
 			Unit::set_state(&mut cx.rules(), u, 0x18);
 		}
@@ -493,7 +473,7 @@ impl MainScreen {
 	/// of a type of the AI's strategy bit 12 [guess: a worker], for a city
 	/// of its owner on its landmass; `save_tiles` its status bit 0x10
 	/// [guess: the terrain's forests and jungles left as they are].
-	pub fn auto_city_jobs(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, save_tiles: u8) {
+	pub fn auto_city_jobs(cx: &mut UiCx<'_>, u: UnitRef, save_tiles: bool) {
 		let Some(city) = nearest_own_city(cx, u) else {
 			return;
 		};
@@ -501,7 +481,7 @@ impl MainScreen {
 		let city_id = cx.gs.cities[city].id;
 		let unit = &mut cx.gs.units[u];
 		unit.ai_city = city_id;
-		if save_tiles != 0 {
+		if save_tiles {
 			unit.status |= 0x10;
 		} else {
 			unit.status &= !0x10;
@@ -509,21 +489,21 @@ impl MainScreen {
 	}
 
 	/// The automation of the nearest city's jobs.
-	pub fn auto_city_actions(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_city_actions(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_0400) {
-			MainScreen::auto_city_jobs(cx, id, u, 0);
+			MainScreen::auto_city_jobs(cx, u, false);
 		}
 	}
 
 	/// The automation of the nearest city's jobs, its tiles kept.
-	pub fn auto_save_city_tiles(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_save_city_tiles(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_4000) {
-			MainScreen::auto_city_jobs(cx, id, u, 1);
+			MainScreen::auto_city_jobs(cx, u, true);
 		}
 	}
 
 	/// Automated with the status bit 0x10, its job its own.
-	pub fn auto_save_tiles(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn auto_save_tiles(cx: &mut UiCx<'_>, _id: WindowId, u: UnitRef) {
 		if !can(cx, u, 0x4000_0800) {
 			return;
 		}
@@ -538,7 +518,7 @@ impl MainScreen {
 	pub fn auto_air_bombard(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_1000) {
 			let (range, x, y) = (operational_range(cx, u), cx.gs.units[u].x, cx.gs.units[u].y);
-			enter_mode_range(cx, id, 0x10, range, x, y);
+			MainScreen::set_mode_range(cx, id, 0x10, range, x, y);
 		}
 	}
 
@@ -548,7 +528,7 @@ impl MainScreen {
 	pub fn auto_precision_strike(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
 		if can(cx, u, 0x4000_2000) {
 			let (range, x, y) = (operational_range(cx, u), cx.gs.units[u].x, cx.gs.units[u].y);
-			enter_mode_range(cx, id, 0x11, range, x, y);
+			MainScreen::set_mode_range(cx, id, 0x11, range, x, y);
 		}
 	}
 
@@ -564,7 +544,7 @@ impl MainScreen {
 		if !can(cx, unit, 0x4001_0000) {
 			return;
 		}
-		MainScreen::name_unit(cx, id, unit, 0);
+		MainScreen::name_unit(cx, unit, false);
 		let gui = screen(cx, id).main_gui.id;
 		dispatch::refresh(cx, gui);
 	}

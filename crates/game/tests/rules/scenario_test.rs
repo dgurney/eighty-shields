@@ -44,13 +44,13 @@ fn test_write_reset_version(h: &mut Harness) {
 		"The test overlay accepts a scenario version file",
 	);
 	let mut file = file.unwrap();
-	let written = h.gs.scenario.version.write(&mut file);
+	h.gs.scenario.version.write(&mut file);
 	let rewound = fseek(&mut file, 0, 0);
 	let mut saved = BiqVersion::default();
 	saved.read(&mut file);
 	let closed = fclose(file);
 	h.require(
-		written == 0 && rewound == 0 && closed == 0,
+		rewound == 0 && closed == 0,
 		"The version record was written and read",
 	);
 	h.check(

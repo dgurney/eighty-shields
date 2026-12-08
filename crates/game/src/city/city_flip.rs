@@ -42,9 +42,7 @@ fn distance(gs: &GameState, a: CityRef, b: CityRef) -> i32 {
 	let (a, b) = (&gs.cities[a], &gs.cities[b]);
 	let dx = wrapping_abs(m.distance_x(i32::from(a.x), i32::from(b.x)));
 	let dy = wrapping_abs(m.distance_y(i32::from(a.y), i32::from(b.y)));
-	let most = if dx > dy { dx } else { dy };
-	let least = if dx < dy { dx } else { dy };
-	most - ((dy + dx) / 2 - least + 1) / 2
+	dx.max(dy) - ((dy + dx) / 2 - dx.min(dy) + 1) / 2
 }
 
 impl City {
@@ -57,7 +55,6 @@ impl City {
 	/// the city offered to the first that wins it (Player::capture_city).
 	/// Whether it went over.
 	pub fn culture_flip(cx: &mut Cx<'_>, city: CityRef) -> bool {
-		let (mut dx, mut dy) = (0, 0);
 		if cx.gs.cities[city].flip_grace > 0 {
 			cx.gs.cities[city].flip_grace -= 1;
 			return false;
@@ -84,24 +81,24 @@ impl City {
 			let race = p.race;
 			let nationals = City::count_citizens_of_race(gs, city, race);
 			let resisting = City::resisting_citizens(gs, city, race);
-			let mut territory = 0;
-			for n in 1..AREA_TILES {
-				neighbor_offset(n, &mut dx, &mut dy);
-				let m = &gs.scenario.map;
-				let c = &gs.cities[city];
-				let x = m.wrap_x(i32::from(c.x) + dx);
-				let y = m.wrap_y(i32::from(c.y) + dy);
-				if !m.in_bounds(x, y) {
-					continue;
-				}
-				let index = ((((m.width >> 1) as u32).wrapping_mul(y as u32))
-					+ ((x as u32 & 0xffff) >> 1))
-					& 0xffff;
-				let t = m.tile(gs, index as i32);
-				if u32::from(gs.tiles[t].get_territory()) == k as u32 {
-					territory += 1;
-				}
-			}
+			let territory = (1..AREA_TILES)
+				.filter(|&n| {
+					let (mut dx, mut dy) = (0, 0);
+					neighbor_offset(n, &mut dx, &mut dy);
+					let m = &gs.scenario.map;
+					let c = &gs.cities[city];
+					let x = m.wrap_x(i32::from(c.x) + dx);
+					let y = m.wrap_y(i32::from(c.y) + dy);
+					if !m.in_bounds(x, y) {
+						return false;
+					}
+					let index = ((((m.width >> 1) as u32).wrapping_mul(y as u32))
+						+ ((x as u32 & 0xffff) >> 1))
+						& 0xffff;
+					let t = m.tile(gs, index as i32);
+					u32::from(gs.tiles[t].get_territory()) == k as u32
+				})
+				.count() as i32;
 			let beyond = territory - FREE_TILES;
 			let mut claim = beyond.max(0) + resisting + nationals;
 			if claim >= MOST_CLAIM {
@@ -154,17 +151,14 @@ impl City {
 			// nearer it is to its capital than to the owner's. The claim is
 			// 1.4 times as much (truncated) while the owner's turns of the loss
 			// of its capital last.
-			let mut limit = PLAIN_LIMIT;
 			let theirs_capital = find_city(gs, player(gs, k as u32).capital);
-			if let (Some(capital), Some(theirs_capital)) = (capital, theirs_capital) {
+			let limit = if let (Some(capital), Some(theirs_capital)) = (capital, theirs_capital) {
 				let far = distance(gs, city, theirs_capital) * DISTANCE_SCALE;
-				limit = checked_div(far, distance(gs, city, capital), "City::culture_flip");
-				if limit < LEAST_LIMIT {
-					limit = LEAST_LIMIT;
-				} else if limit > MOST_LIMIT {
-					limit = MOST_LIMIT;
-				}
-			}
+				checked_div(far, distance(gs, city, capital), "City::culture_flip")
+					.clamp(LEAST_LIMIT, MOST_LIMIT)
+			} else {
+				PLAIN_LIMIT
+			};
 			let owner = usize::from(gs.cities[city].owner);
 			if gs.players[owner].capital_loss_turns_toward(k) != 0 {
 				claim = ftol(f64::from(claim) * f64::from(FLOAT_1_4));
@@ -184,7 +178,7 @@ impl City {
 impl Player {
 	/// Its turns of the loss of its capital, which make its cities' culture
 	/// flips toward `other` likelier; 0 toward itself.
-	pub fn capital_loss_turns_toward(&mut self, other: i32) -> i32 {
+	pub fn capital_loss_turns_toward(&self, other: i32) -> i32 {
 		if other == self.id {
 			0
 		} else {

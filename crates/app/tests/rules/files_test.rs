@@ -20,7 +20,7 @@ use civ3_game::engine::dataio::{BlockBound, BlockOwner, DataIO, DataIOBase, Tran
 use civ3_game::hall_of_fame::CampaignRecord;
 use civ3_game::interface::Interface;
 use civ3_game::map::WorldCharacteristics;
-use civ3_game::player::{Espionage, Player};
+use civ3_game::player::Espionage;
 use civ3_game::prefs;
 use civ3_game::save::hall_of_fame::scores_write;
 use civ3_game::save::save::{load_game, save_game, save_game_dialog, save_present_with_guid};
@@ -243,8 +243,7 @@ fn test_prefs_write_setup(h: &mut Harness) {
 			text(&written.bytes[from..end])
 		}
 	};
-	let format_first =
-		format_at.is_some() && format_at.unwrap() < difficulty_at.unwrap_or(usize::MAX);
+	let format_first = format_at.is_some_and(|at| at < difficulty_at.unwrap_or(usize::MAX));
 	h.check_in(
 		"prefs_write_setup",
 		"0x00587090",
@@ -310,17 +309,17 @@ fn test_dataio_read(h: &mut Harness) {
 		buffer: vec![0; 0x40],
 	};
 	let fill = |r: &mut RawRecord, fourcc: u32, recorded: u32| {
-		for i in 0..0x40 {
-			r.buffer[i] = 0x80 + i as u8;
+		for (i, byte) in r.buffer.iter_mut().enumerate() {
+			*byte = 0x80 + i as u8;
 		}
 		store(&mut r.buffer, 0, fourcc);
 		store(&mut r.buffer, 4, recorded);
 	};
 	let record = |r: &RawRecord, result: u32, block_at: usize| {
-		let mut block = String::new();
-		for i in 0..SIZE as usize + 2 {
-			block.push_str(&format!("{},", r.buffer[block_at + i]));
-		}
+		let block: String = r.buffer[block_at..block_at + SIZE as usize + 2]
+			.iter()
+			.map(|b| format!("{b},"))
+			.collect();
 		Record::new()
 			.add("result", result)
 			.add("error", r.io.last_error)
@@ -548,10 +547,8 @@ fn test_dcl(h: &mut Harness) {
 	// The CRC of the file's bytes as the read callback starts it.
 	{
 		let head = &plain.bytes[..0x800];
-		let mut prior = 0xffff_ffffu32;
-		let crc = civ3_base::dcl::crc32(head, prior);
-		prior = crc;
-		let continued = civ3_base::dcl::crc32(head, prior);
+		let crc = civ3_base::dcl::crc32(head, 0xffff_ffff);
+		let continued = civ3_base::dcl::crc32(head, crc);
 		h.check_in(
 			"crc32",
 			"0x006488e0",
@@ -559,7 +556,7 @@ fn test_dcl(h: &mut Harness) {
 			Record::new()
 				.hex("crc", crc)
 				.hex("continued", continued)
-				.hex("prior_kept", prior),
+				.hex("prior_kept", crc),
 		);
 	}
 	remove_file(packed_path);
@@ -1507,20 +1504,17 @@ fn test_write_rules(h: &mut Harness) {
 	let reloaded = Scenario::reload(&mut h.cx(), br"C:\Civ3\civ3mod.bic", &sections);
 	h.require(reloaded == 0, "The installed Civ3 rules load");
 	let unknowns = |h: &Harness| {
-		let mut v = String::new();
-		for i in 0..h.gs.scenario.terrain_count {
-			v.push_str(&format!("{},", scenario::terrain(&h.gs, i).unknown_80));
-		}
-		v
+		(0..h.gs.scenario.terrain_count)
+			.map(|i| format!("{},", scenario::terrain(&h.gs, i).unknown_80))
+			.collect::<String>()
 	};
 	let before = unknowns(h);
 	let path: &[u8] = br"Saves\RuleTest\rule-rules.biq";
-	let mut mask = [u32::MAX, 0, 0, 0, 0];
-	let r = Scenario::write_file(&mut h.gs, path, &mut mask);
+	let opened = Scenario::write_file(&mut h.gs, path, [u32::MAX, 0, 0, 0, 0]);
 	let written = read_file(path);
 	remove_file(path);
 	let rec = Record::new()
-		.add("result", r)
+		.add("opened", opened)
 		.add("before", before)
 		.add("after", unknowns(h))
 		.add("size", written.bytes.len() as u32);
@@ -1556,12 +1550,11 @@ fn test_load_sequence(h: &mut Harness) {
 		remove_file(temp);
 	}
 	let r = Scenario::load_sequence(&mut h.cx(), path, &[u32::MAX; 5]);
-	let mut left = String::new();
-	for temp in temps {
-		if exists(temp) {
-			left.push_str(&format!("{};", text(temp)));
-		}
-	}
+	let left: String = temps
+		.iter()
+		.filter(|temp| exists(temp))
+		.map(|temp| format!("{};", text(temp)))
+		.collect();
 	for temp in temps {
 		remove_file(temp);
 	}
@@ -1592,7 +1585,6 @@ fn test_surface_init(h: &mut Harness) {
 	let second = s.init(&mut cx, 0x20, 0x20, 0, 0, 0, 0);
 	let kept = s.jgl_flags;
 	s.destruct(&mut cx);
-	drop(cx);
 	h.check(
 		"flags_1_then_0",
 		Record::new()
@@ -1615,10 +1607,10 @@ fn test_start_embassy(h: &mut Harness) {
 	h.set_crt_rng(0x2468_ace0);
 	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
 	let started = Espionage::start_embassy(&mut h.cx(), me, 0, me, None);
-	let mut embassies = String::new();
-	for j in 1..Player::COUNT as usize {
-		embassies.push_str(&format!("{},", h.gs.players[me as usize].contact[j]));
-	}
+	let embassies: String = h.gs.players[me as usize].contact[1..]
+		.iter()
+		.map(|contact| format!("{contact},"))
+		.collect();
 	let r = Record::new()
 		.add("me", me)
 		.add("started", started)

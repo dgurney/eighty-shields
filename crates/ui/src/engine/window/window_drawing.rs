@@ -3,7 +3,7 @@
 //! drawn into the screen, and its frame's surfaces copied into the screen
 //! around it.
 
-use civ3_engine::pcx::{Clip, SurfaceRef};
+use civ3_engine::pcx::SurfaceRef;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_jgl::graphsy::Graphsy;
 
@@ -16,13 +16,18 @@ use crate::engine::window::window_helpers::{
 };
 use crate::state::UiCx;
 
-const TITLED: u32 = 0x10;
+pub(crate) const TITLED: u32 = 0x10;
 const UNTITLED: u32 = 0x400000;
 
+/// Whether the window's frame has a title: flag 0x10, unless 0x400000.
+pub(crate) fn titled(w: &Window) -> bool {
+	w.flags & TITLED != 0 && w.flags & UNTITLED == 0
+}
+
 /// The frame's height above the client area: the title's for a window of
-/// a title (flag 0x10, unless 0x400000), else the border's.
-fn frame_top(w: &Window) -> i32 {
-	if w.flags & TITLED != 0 && w.flags & UNTITLED == 0 {
+/// a title, else the border's.
+pub(crate) fn frame_top(w: &Window) -> i32 {
+	if titled(w) {
 		w.frame_width
 	} else {
 		w.frame_top
@@ -30,7 +35,7 @@ fn frame_top(w: &Window) -> i32 {
 }
 
 /// And below it: the bottom border's, unless it is -1.
-fn frame_bottom(w: &Window) -> i32 {
+pub(crate) fn frame_bottom(w: &Window) -> i32 {
 	if w.frame_bottom == -1 {
 		w.frame_top
 	} else {
@@ -38,7 +43,8 @@ fn frame_bottom(w: &Window) -> i32 {
 	}
 }
 
-fn part(which: i32, n: i32) -> bool {
+/// Whether a draw of the frame's part `which` (-1 for all) covers part `n`.
+pub(crate) fn part(which: i32, n: i32) -> bool {
 	which == -1 || which == n
 }
 
@@ -105,8 +111,7 @@ impl Window {
 	/// the background colour; the outer bevel (light over dark) and the inner
 	/// one around the client area, `margin` lines each; on the top the
 	/// title, within the border, in the title's style and font, left, right
-	/// or centred; each then given to slot 0x11c. The surfaces' clips are
-	/// fetched into a local nothing reads.
+	/// or centred; each then given to slot 0x11c.
 	pub fn draw_frame_surfaces(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 		let w = cx.ui.windows.window(id);
 		if w.style & Window::CHILD == 0 || w.flags & 0x11 == 0 {
@@ -123,9 +128,6 @@ impl Window {
 		let (margin, light, dark) = (w.frame_margin, w.frame_light, w.frame_dark);
 		let surfaces = w.frame_surfaces;
 
-		let fetch_clip = |cx: &mut UiCx<'_>, f: SurfaceAt| {
-			surface_clip(cx, f);
-		};
 		// No window has a background sprite: each takes the windows'
 		// defaults' one, which nothing sets. The original passes one to the
 		// surface tiler, which would read the sprite as a surface; we abort
@@ -170,7 +172,6 @@ impl Window {
 			&& part(which, 0)
 		{
 			let f = SurfaceAt::Engine(f);
-			fetch_clip(cx, f);
 			background(cx, f);
 			bevels(cx, f, 0, 0);
 			if let Some(title) = cx.ui.windows.window(id).title.clone() {
@@ -212,7 +213,6 @@ impl Window {
 			&& part(which, 2)
 		{
 			let f = SurfaceAt::Engine(f);
-			fetch_clip(cx, f);
 			background(cx, f);
 			bevels(cx, f, 0, bottom - height);
 			reset_clip(cx, f);
@@ -222,10 +222,9 @@ impl Window {
 			&& part(which, 3)
 		{
 			let f = SurfaceAt::Engine(f);
-			fetch_clip(cx, f);
 			reset_clip(cx, f);
 			background(cx, f);
-			bevels(cx, f, 0, 0 - top);
+			bevels(cx, f, 0, -top);
 			reset_clip(cx, f);
 			dispatch::present_frame_part(cx, id, f, 3);
 		}
@@ -233,11 +232,10 @@ impl Window {
 			&& part(which, 1)
 		{
 			let f = SurfaceAt::Engine(f);
-			fetch_clip(cx, f);
 			let w = cx.ui.windows.window(id);
 			let dx = w.left - w.right + w.frame_top;
 			background(cx, f);
-			bevels(cx, f, dx, 0 - top);
+			bevels(cx, f, dx, -top);
 			reset_clip(cx, f);
 			dispatch::present_frame_part(cx, id, f, 1);
 		}
@@ -292,13 +290,7 @@ impl Window {
 		let mut y = (ah - ih) / 2 + a.top;
 		if centre == 0 {
 			// The tiling's offset, so that a tile lies at the centred place.
-			let offset = |at: i32, size: i32| {
-				if at <= 0 {
-					return 0 - at;
-				}
-				let magnitude = if at < 0 { 0 - at } else { at };
-				size - magnitude % size
-			};
+			let offset = |at: i32, size: i32| if at <= 0 { -at } else { size - at % size };
 			x = offset(x, iw);
 			y = offset(y, ih);
 			cx.with_surfaces(screen, image, |calls, s, image| {
@@ -362,15 +354,14 @@ impl Window {
 		});
 	}
 
-	/// `void paint_frame(UiRect*, int32_t)`, slot 0x140 (rect, which): a
+	/// `void paint_frame(UiRect*, int32_t)`, slot 0x140 (area, which): a
 	/// shown framed window's frame surfaces copied into the screen around
-	/// it, within `rect` (then all four of them) or the screen's clip; a
+	/// it, within `area` (then all four of them) or the screen's clip; a
 	/// child drawn over its parent (flag 0x20) within its parent's area, or
 	/// outer rectangle (flag 0x8000), on the screen. The original would draw
 	/// into the surface at ui_defaults+0x14 instead where one is set, which
 	/// nothing sets.
-	pub fn paint_frame(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>, which: i32) {
-		let mut which = which;
+	pub fn paint_frame(cx: &mut UiCx<'_>, id: WindowId, area: Option<&mut UiRect>, mut which: i32) {
 		if cx.ui.windows.window(id).flags & 0x11 == 0 {
 			return;
 		}
@@ -384,38 +375,35 @@ impl Window {
 		Window::origin_to_screen(cx, id, &mut px, &mut py);
 		let screen = screen(cx);
 		let w = cx.ui.windows.window(id);
-		let mut r;
-		match w.parent {
-			Some(parent) if w.flags & 0x20 != 0 => {
+		let r = match (w.parent, area) {
+			(Some(parent), given) if w.flags & 0x20 != 0 => {
 				let p = cx.ui.windows.window(parent);
-				if w.flags & 0x8000 != 0 {
-					r = rect_of(0, 0, p.right - p.left, p.bottom - p.top);
+				let mut r = if w.flags & 0x8000 != 0 {
+					let mut r = rect(0, 0, p.right - p.left, p.bottom - p.top);
 					Window::invalidate_child(cx, parent, &mut r);
+					r
 				} else {
-					r = rect_of(0, 0, p.area_right - p.area_left, p.area_bottom - p.area_top);
+					let mut r = rect(0, 0, p.area_right - p.area_left, p.area_bottom - p.area_top);
 					Window::invalidate(cx, parent, &mut r);
-				}
-				if let Some(rect) = rect {
-					let cut = r.intersect(*rect);
-					r = cut;
-					if cut.empty() {
+					r
+				};
+				if let Some(given) = given {
+					r = r.intersect(*given);
+					if r.empty() {
 						return;
 					}
 					which = -1;
 				}
+				r
 			}
-			_ => {
-				if let Some(rect) = rect {
-					r = *rect;
-					which = -1;
-				} else {
-					// Without the screen's jgl surface the original leaves
-					// the rectangle unset, and the clip and the copies then
-					// do nothing.
-					r = surface_bounds(cx, screen).unwrap_or_default();
-				}
+			(_, Some(given)) => {
+				which = -1;
+				*given
 			}
-		}
+			// Without the screen's jgl surface the original leaves the
+			// rectangle unset, and the clip and the copies then do nothing.
+			(_, None) => surface_bounds(cx, screen).unwrap_or_default(),
+		};
 		cx.with_surface(screen, |calls, s| {
 			s.set_clip(civ3_engine::pcx::SurfaceOwner::es(calls), Some(&r));
 		});
@@ -452,8 +440,4 @@ impl Window {
 		}
 		reset_clip(cx, screen);
 	}
-}
-
-fn rect_of(left: i32, top: i32, right: i32, bottom: i32) -> Clip {
-	rect(left, top, right, bottom)
 }

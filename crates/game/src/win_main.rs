@@ -30,11 +30,8 @@ pub mod flavors {
 	/// it is outside), and FlavorRelationPortion and FlavorTechBasePortion,
 	/// percentages (90 and 30 by default) kept as fractions (0x004406e0).
 	pub fn read_prefs(cx: &mut Cx<'_>) {
-		let mut r#type = pref(cx, STR_FLAVOR_RELATION_TYPE, 4);
-		if r#type > 4 || r#type < 0 {
-			r#type = 4;
-		}
-		cx.gs.flavor_relation_type = r#type;
+		let r#type = pref(cx, STR_FLAVOR_RELATION_TYPE, 4);
+		cx.gs.flavor_relation_type = if (0..=4).contains(&r#type) { r#type } else { 4 };
 		// Percentages, as floats: each times the float 0.01 as a double.
 		let portion = |percent: i32| F32::new((f64::from(percent) * f64::from(FLOAT_0_01)) as f32);
 		let relation = pref(cx, STR_FLAVOR_RELATION_PORTION, 90);

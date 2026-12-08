@@ -3,46 +3,28 @@
 
 use crate::text::{cstr, until_nul};
 
+/// isspace in the C locale, which unlike `u8::is_ascii_whitespace` takes
+/// the vertical tab.
 pub const fn is_space(ch: i32) -> bool {
 	ch == b' ' as i32 || (ch >= b'\t' as i32 && ch <= b'\r' as i32)
 }
-pub(super) const fn is_decimal_digit(ch: i32) -> bool {
-	ch >= b'0' as i32 && ch <= b'9' as i32
-}
 
-// The byte at k of a C string: 0 at and past its end.
-fn at(s: &[u8], k: usize) -> u8 {
-	s.get(k).copied().unwrap_or(0)
+// A C string's bytes with ASCII letters folded down, other bytes as they
+// are. No byte folds to the NUL that ends it, so the order of two of these
+// is C's order of the strings.
+fn folded(s: &[u8]) -> impl Iterator<Item = u8> + '_ {
+	until_nul(s).iter().map(u8::to_ascii_lowercase)
 }
 
 /// _stricmp in the C locale (0x0064ccc0): ASCII letters folded down, other
 /// bytes as they are.
 pub fn compare_ignoring_case(a: &[u8], b: &[u8]) -> i32 {
-	let mut k = 0;
-	loop {
-		let (x, y) = (at(a, k).to_ascii_lowercase(), at(b, k).to_ascii_lowercase());
-		if x != y {
-			return if x < y { -1 } else { 1 };
-		}
-		if x == 0 {
-			return 0;
-		}
-		k += 1;
-	}
+	folded(a).cmp(folded(b)) as i32
 }
 
 /// _strnicmp(a, b, n) == 0 in the C locale (0x0064cfc0).
 pub fn starts_ignoring_case(a: &[u8], b: &[u8], n: u32) -> bool {
-	for k in 0..n as usize {
-		let (x, y) = (at(a, k), at(b, k));
-		if x.to_ascii_lowercase() != y.to_ascii_lowercase() {
-			return false;
-		}
-		if x == 0 {
-			return true;
-		}
-	}
-	true
+	folded(a).take(n as usize).eq(folded(b).take(n as usize))
 }
 
 /// _stricmp(a, b) == 0.
@@ -58,21 +40,11 @@ pub fn write_decimal(dst: &mut [u8], value: i32) {
 /// MSVC atoi: spaces, a sign, digits, wrapping on 32-bit overflow rather
 /// than saturating.
 pub fn read_decimal(s: &[u8]) -> i32 {
-	let s = until_nul(s);
-	let mut k = 0;
-	while k < s.len() && is_space(i32::from(s[k])) {
-		k += 1;
-	}
-	let sign = at(s, k);
-	if sign == b'-' || sign == b'+' {
-		k += 1;
-	}
-	let mut total = 0u32;
-	while k < s.len() && s[k].is_ascii_digit() {
-		total = total.wrapping_mul(10).wrapping_add(u32::from(s[k] - b'0'));
-		k += 1;
-	}
-	(if sign == b'-' {
+	let (sign, rest) = split_sign(skip_space(s));
+	let total = digits(rest).iter().fold(0u32, |total, &c| {
+		total.wrapping_mul(10).wrapping_add(u32::from(c - b'0'))
+	});
+	(if sign == Some(b'-') {
 		total.wrapping_neg()
 	} else {
 		total
@@ -82,30 +54,13 @@ pub fn read_decimal(s: &[u8]) -> i32 {
 /// MSVC strtoul base 10 (strtoxl, 0x0064c702): saturates at 32-bit
 /// ULONG_MAX whatever the sign, and negates otherwise for a '-'.
 pub fn read_unsigned_decimal(s: &[u8]) -> u32 {
-	let s = until_nul(s);
-	let mut k = 0;
-	while k < s.len() && is_space(i32::from(s[k])) {
-		k += 1;
-	}
-	let sign = at(s, k);
-	if sign == b'-' || sign == b'+' {
-		k += 1;
-	}
-	let mut total = 0u32;
-	let mut overflow = false;
-	while k < s.len() && s[k].is_ascii_digit() {
-		let digit = u32::from(s[k] - b'0');
-		if total < u32::MAX / 10 || (total == u32::MAX / 10 && digit <= u32::MAX % 10) {
-			total = total * 10 + digit;
-		} else {
-			overflow = true;
-		}
-		k += 1;
-	}
-	if overflow {
+	let (sign, rest) = split_sign(skip_space(s));
+	let Some(total) = digits(rest).iter().try_fold(0u32, |total, &c| {
+		total.checked_mul(10)?.checked_add(u32::from(c - b'0'))
+	}) else {
 		return u32::MAX;
-	}
-	if sign == b'-' {
+	};
+	if sign == Some(b'-') {
 		total.wrapping_neg()
 	} else {
 		total
@@ -116,50 +71,48 @@ pub fn read_unsigned_decimal(s: &[u8]) -> u32 {
 /// exponent after e, E, d or D; no infinities, NaNs or hex. The value is
 /// the decimal text's correctly rounded double, 0 without digits.
 pub fn read_float(s: &[u8]) -> f64 {
-	let s = until_nul(s);
-	let mut k = 0;
-	while k < s.len() && is_space(i32::from(s[k])) {
-		k += 1;
-	}
-	let mut text = String::new();
-	if matches!(at(s, k), b'+' | b'-') {
-		text.push(char::from(s[k]));
-		k += 1;
-	}
-	let mut digits = false;
-	while at(s, k).is_ascii_digit() {
-		text.push(char::from(s[k]));
-		k += 1;
-		digits = true;
-	}
-	if at(s, k) == b'.' {
-		text.push('.');
-		k += 1;
-		while at(s, k).is_ascii_digit() {
-			text.push(char::from(s[k]));
-			k += 1;
-			digits = true;
+	let (sign, rest) = split_sign(skip_space(s));
+	let whole = digits(rest).len();
+	let (number, fraction) = match rest.get(whole) {
+		Some(b'.') => {
+			let fraction = digits(&rest[whole + 1..]).len();
+			(&rest[..whole + 1 + fraction], fraction)
 		}
-	}
-	if !digits {
+		_ => (&rest[..whole], 0),
+	};
+	if whole + fraction == 0 {
 		return 0.0;
 	}
-	if matches!(at(s, k), b'e' | b'E' | b'd' | b'D') {
-		let mut q = k + 1;
-		let mut exponent = String::from("e");
-		if matches!(at(s, q), b'+' | b'-') {
-			exponent.push(char::from(s[q]));
-			q += 1;
-		}
-		if at(s, q).is_ascii_digit() {
-			while at(s, q).is_ascii_digit() {
-				exponent.push(char::from(s[q]));
-				q += 1;
-			}
-			text.push_str(&exponent);
+	let mut text: String = sign.iter().chain(number).map(|&c| char::from(c)).collect();
+	// An exponent without digits is left unread.
+	if let Some(b'e' | b'E' | b'd' | b'D') = rest.get(number.len()) {
+		let (exponent_sign, after) = split_sign(&rest[number.len() + 1..]);
+		let exponent = digits(after);
+		if !exponent.is_empty() {
+			text.push('e');
+			text.extend(exponent_sign.iter().chain(exponent).map(|&c| char::from(c)));
 		}
 	}
 	text.parse().unwrap_or(0.0)
+}
+
+// A C string's text after its leading white space.
+fn skip_space(s: &[u8]) -> &[u8] {
+	let s = until_nul(s);
+	&s[s.iter().take_while(|&&c| is_space(i32::from(c))).count()..]
+}
+
+// The sign that `s` starts with, if it has one, and the bytes after it.
+fn split_sign(s: &[u8]) -> (Option<u8>, &[u8]) {
+	match s.split_first() {
+		Some((&sign @ (b'-' | b'+'), rest)) => (Some(sign), rest),
+		_ => (None, s),
+	}
+}
+
+// The decimal digits at the start of `s`.
+fn digits(s: &[u8]) -> &[u8] {
+	&s[..s.iter().take_while(|c| c.is_ascii_digit()).count()]
 }
 
 #[cfg(test)]

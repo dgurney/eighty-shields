@@ -42,15 +42,17 @@ fn repeat_colours(colours: &mut [u8; 0xc0], times: i32) {
 	}
 }
 
-/// The owner's colour scheme's first 16 colours into `colours`, from its
-/// scheme's palette's jgl palette.
-fn scheme_colours(gs: &GameState, es: &EngineState, player: i32, colours: &mut [u8; 0xc0]) {
+/// The owner's colour scheme's first 16 colours, from its scheme's
+/// palette's jgl palette (none without one), and zeros after them.
+fn scheme_colours(gs: &GameState, es: &EngineState, player: i32) -> [u8; 0xc0] {
+	let mut colours = [0u8; 0xc0];
 	let scheme = civ3_game::state::player(gs, player as u32).colour;
 	if let Some(own) = es.unit_art.palettes[scheme as u32 as usize]
 		&& let Some(jgl) = es.palettes[own].jgl_palette
 	{
-		es.jgl_state.palettes[jgl].get_entries(colours, 0, 0x10);
+		es.jgl_state.palettes[jgl].get_entries(&mut colours, 0, 0x10);
 	}
+	colours
 }
 
 /// `count` of `colours` set from the palette's entry 0x40, its jgl palette
@@ -198,7 +200,7 @@ pub(crate) fn draw_blended(
 /// army, with the strip of its marker beside it, with the unit it was
 /// drawn over (its animation's 0x12c bit 0, taken off) and with its army's
 /// top defender's.
-pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32, rest: i32) -> UiRect {
+pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32) -> UiRect {
 	let gs = &*cx.gs;
 	let container = gs.units[u].container;
 	let army =
@@ -272,7 +274,7 @@ pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32, rest: i3
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let id = cx.ui.main_screen.id;
 		if let Some(other) = MainScreen::unit_at(cx, id, ux, uy, Some(u)) {
-			let theirs = unit_frame_rect(cx, other, dx, dy, 0);
+			let theirs = unit_frame_rect(cx, other, dx, dy);
 			r = r.united(theirs);
 			cx.gs.units[u].screen_rect = [r.left, r.top, r.right, r.bottom];
 		}
@@ -285,7 +287,7 @@ pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32, rest: i3
 		&& top_defender != -1
 		&& let Some(top) = find_unit(cx.gs, top_defender)
 	{
-		let theirs = unit_frame_rect(cx, top, dx, dy, rest);
+		let theirs = unit_frame_rect(cx, top, dx, dy);
 		r = r.united(theirs);
 		cx.gs.units[u].screen_rect = [r.left, r.top, r.right, r.bottom];
 	}
@@ -302,9 +304,8 @@ pub fn unit_frame_rect(cx: &mut UiCx<'_>, u: UnitRef, dx: i32, dy: i32, rest: i3
 /// fighting (kinds 3 to 6). Under it an oval in its owner's colour off a
 /// city where the preferences say; the selected unit's marker and, for one
 /// that can found a city, the new city's tiles; over it the health bar,
-/// framed where `rest` asks for it.
-pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy: i32, rest: u32) {
-	let mut colours = [0u8; 0x40 * 3];
+/// with its stack's lines where `stack` asks for them.
+pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy: i32, stack: bool) {
 	if debug_bits(cx.gs) & 1 == 1 && cx.gs.scenario.map.renderer.flags & 0x10000 != 0 {
 		return;
 	}
@@ -314,15 +315,16 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 		(s.screen_player, s.current_unit_holder.current_unit)
 	};
 	let has = |gs: &GameState, ability: u32| Unit::has_ability(gs, u, ability as i32);
-	let mut owner = cx.gs.units[u].owner;
-	if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
+	let owner = if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
 		&& has(cx.gs, UnitType::HIDDEN_NATIONALITY)
 		&& screen_player != -1
 		&& screen_player != 0
 		&& screen_player != cx.gs.units[u].owner
 	{
-		owner = 0;
-	}
+		0
+	} else {
+		cx.gs.units[u].owner
+	};
 	if cx.gs.units[u].group_move != 0 && cx.gs.units[u].escorters.any() {
 		return;
 	}
@@ -330,11 +332,11 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 	if has(cx.gs, UnitType::ARMY) {
 		// The owner's own colours, the first 16, four times over in the
 		// palette's 0x40 to 0x7f.
-		scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner, &mut colours);
+		let mut colours = scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner);
 		repeat_colours(&mut colours, 4);
 		set_army_colours(cx.es, palette, &colours, 0x40);
 		if cx.gs.units[u].army_top_defender != -1 {
-			unit_draw_army(cx, u, surface, dx, dy, palette, rest);
+			unit_draw_army(cx, u, surface, dx, dy, palette, stack);
 			return;
 		}
 	}
@@ -358,10 +360,7 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 		&& cx.gs.units[u].unknown_24e == 0
 	{
 		let a = &cx.gs.units[u].animation;
-		if a.holds_art == 0 {
-			return;
-		}
-		if a.kind < 3 || a.kind > 6 {
+		if a.holds_art == 0 || !(3..=6).contains(&a.kind) {
 			return;
 		}
 	}
@@ -381,11 +380,9 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 	draw_frame(cx, u, surface, x, y, palette);
 	// The health bar, with its stack's lines for a unit asked to be whose
 	// move is not being animated (Unit::moving, 0x005cc3b1) and that is not
-	// 0x24e's: the flag in the low byte of the frame's dword that holds the
-	// palette, the rest of it pushed with it, as the original's call passes
-	// it, though the bar reads only the flag.
+	// 0x24e's.
 	let unit = &cx.gs.units[u];
-	let framed = rest & 0xff != 0 && unit.moving == 0 && unit.unknown_24e == 0;
+	let framed = stack && unit.moving == 0 && unit.unknown_24e == 0;
 	let across = tile_width(cx.gs) >> 2;
 	let down = tile_height(cx.gs) >> 1;
 	unit_draw_health_bar(cx, u, surface, x - across, y - down, u32::from(framed));
@@ -407,9 +404,8 @@ pub fn unit_draw_army(
 	dx: i32,
 	dy: i32,
 	palette: PaletteRef,
-	rest: u32,
+	stack: bool,
 ) {
-	let mut colours = [0u8; 0x40 * 3];
 	let top_id = cx.gs.units[u].army_top_defender;
 	let top = find_unit(cx.gs, top_id).expect("an army's top defender");
 	let zoomed = cx.gs.scenario.map_zoomed != 0;
@@ -442,22 +438,23 @@ pub fn unit_draw_army(
 		let s = cx.ui.windows.part::<MainScreen>(id);
 		(s.screen_player, s.current_unit_holder.current_unit)
 	};
-	let mut owner = cx.gs.units[u].owner;
-	if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
+	let owner = if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
 		&& Unit::has_ability(cx.gs, u, UnitType::HIDDEN_NATIONALITY as i32)
 		&& screen_player != -1
 		&& screen_player != 0
 		&& screen_player != cx.gs.units[u].owner
 	{
-		owner = 0;
-	}
+		0
+	} else {
+		cx.gs.units[u].owner
+	};
 	// The defender's palette of the army's own owner either way: the
 	// original pushes the owner it compared, not the 0 it keeps for the
 	// oval.
 	let army_owner = cx.gs.units[u].owner;
 	let top_palette =
 		Animation::player_palette(cx.gs, cx.es, &cx.gs.units[top].animation, army_owner);
-	scheme_colours(cx.gs, cx.es, 0, &mut colours);
+	let mut colours = scheme_colours(cx.gs, cx.es, 0);
 	let size = cx.gs.units[u].army_size.min(4);
 	repeat_colours(&mut colours, size);
 	set_army_colours(cx.es, palette, &colours, (size as u32) << 4);
@@ -486,7 +483,7 @@ pub fn unit_draw_army(
 	draw_frame(cx, top, surface, tx, ty, top_palette);
 	let across = tile_width(cx.gs) >> 2;
 	let down = tile_height(cx.gs) >> 1;
-	unit_draw_health_bar(cx, u, surface, tx - across, ty - down, rest);
+	unit_draw_health_bar(cx, u, surface, tx - across, ty - down, u32::from(stack));
 }
 
 /// The unit drawn still in `box` on `surface` (0x005cca00): its idle art
@@ -496,7 +493,6 @@ pub fn unit_draw_army(
 /// the asking), and an army's with its owner's colours in the palette's
 /// 0x40 to 0x7f.
 pub fn unit_draw_still(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, r#box: &UiRect) {
-	let mut colours = [0u8; 0x40 * 3];
 	let art = cx.gs.units[u]
 		.animation
 		.info
@@ -518,7 +514,7 @@ pub fn unit_draw_still(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, r#box:
 	let palette = Animation::player_palette(cx.gs, cx.es, &cx.gs.units[u].animation, screen_player);
 	cx.gs.units[u].animation.kind = kind;
 	if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
-		scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner, &mut colours);
+		let mut colours = scheme_colours(cx.gs, cx.es, cx.gs.units[u].owner);
 		repeat_colours(&mut colours, 4);
 		set_army_colours(cx.es, palette, &colours, 0x40);
 	}

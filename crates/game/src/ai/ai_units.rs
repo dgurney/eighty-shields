@@ -29,6 +29,7 @@ use crate::tile::MapBuildingRef;
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
+use super::ai_player::landmass_entry;
 use super::player_ai::landmass_count;
 
 // The state of a go-to and the special action of pillage.
@@ -76,22 +77,6 @@ fn inside(gs: &GameState, x: i32, y: i32) -> bool {
 
 fn tiles_of(gs: &GameState, l: i32) -> i32 {
 	gs.continents[gs.scenario.map.continent(l)].tile_count
-}
-
-/// A player's flags of a landmass (`unknown_1600`, `unknown_1604`): 0 for a
-/// landmass past the player's array.
-fn landmass_flags(flags: &Option<Vec<i32>>, landmass: i32) -> i32 {
-	landmass_count(flags, landmass)
-}
-
-/// A player's city of a landmass (`unknown_1608`): -1, no city, for a
-/// landmass past the player's array.
-fn landmass_city(cities: &Option<Vec<i32>>, landmass: i32) -> i32 {
-	cities
-		.as_deref()
-		.and_then(|c| c.get(landmass as u32 as usize))
-		.copied()
-		.unwrap_or(-1)
 }
 
 /// Whether the player is at war with a territory's owner. A territory past
@@ -577,16 +562,16 @@ fn attack_target(cx: &mut Cx<'_>, u: UnitRef, land: i32, length: &mut i32, funct
 		let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y);
 		let gs = &mut *cx.gs;
 		if gs.tiles[tile_at(gs, x, y)].has_building() != 0 {
-			value = value + 0x40;
+			value += 0x40;
 		}
 		let mut held = false;
 		if gs.tiles[tile_at(gs, x, y)].has_city() {
 			held = true;
-			value = value + 0x80;
+			value += 0x80;
 		}
 		if flag_place(gs, u, x, y) {
 			held = true;
-			value = value + 0x80;
+			value += 0x80;
 		}
 		let aggression = aggression(gs, u);
 		if value < aggression * 8 + 0x200 {
@@ -658,7 +643,7 @@ fn seek_building(cx: &mut Cx<'_>, u: UnitRef, radar: bool, turns: i32, function:
 		}
 		let mut held = count_units_at(cx.gs, bx, by, 3, 1, -1, -1);
 		if !strategy(cx.gs, cx.gs.units[u].r#type, 1) {
-			held = held + count_units_at(cx.gs, bx, by, 3, 0, -1, -1);
+			held += count_units_at(cx.gs, bx, by, 3, 0, -1, -1);
 		}
 		if held != 0 {
 			continue;
@@ -831,7 +816,7 @@ fn patrol(cx: &mut Cx<'_>, u: UnitRef, land: i32) -> bool {
 		}
 		let mut score = cx.gs.game.random.draw(0x100) & 0xffff;
 		if hut(cx.gs) {
-			score = score + 0x100;
+			score += 0x100;
 		}
 		if score > best && path(cx, u, x, y, 0x81, None) > 0 {
 			best = score;
@@ -973,7 +958,7 @@ fn list_cities(gs: &GameState, u: UnitRef, land: i32) -> Vec<CityRef> {
 		if gs.game.player_bits & bit(p.id) == 0 {
 			continue;
 		}
-		let Some(city) = find_city(gs, landmass_city(&p.unknown_1608, land)) else {
+		let Some(city) = find_city(gs, landmass_entry(p.unknown_1608.as_deref(), land, -1)) else {
 			continue;
 		};
 		if u32::from(gs.cities[city].owner) != gs.units[u].owner as u32 {
@@ -1320,7 +1305,7 @@ impl Unit {
 			if Unit::has_ability(gs, t, 0x12)
 				&& Player::count_wonders_with_small_flag(gs, gs.units[t].owner, 4, None) > 0
 			{
-				room = room + 1;
+				room += 1;
 			}
 			room / 2
 		};
@@ -1414,22 +1399,22 @@ impl Unit {
 			0
 		};
 		if tile.has_road(gs, 0) != 0 {
-			v = v + 0x20;
+			v += 0x20;
 		}
 		if tile.has_irrigation(0) != 0 {
-			v = v + 0x20;
+			v += 0x20;
 		}
 		if tile.has_mine(0) != 0 {
-			v = v + 0x100;
+			v += 0x100;
 		}
 		if tile.has_radar(0) != 0 || tile.has_airfield(0) != 0 {
-			v = v + 0x80;
+			v += 0x80;
 		}
 		if tile.has_colony() {
-			v = v + 0x100;
+			v += 0x100;
 		}
 		if tile.get_features() & (1 << 17) != 0 {
-			v = v * 2;
+			v *= 2;
 		}
 		if tile.has_road(gs, 0) == 0 {
 			return v;
@@ -1442,7 +1427,7 @@ impl Unit {
 			.get(territory as usize)
 			.is_some_and(|&c| c != -1)
 		{
-			v = v * 2;
+			v *= 2;
 		}
 		let resource = tile.resource_visible_to(gs, territory);
 		if resource == -1 {
@@ -1511,7 +1496,7 @@ impl Unit {
 			}
 		}
 		if gs.tiles[tile_at(gs, x, y)].is_water() == 0
-			&& landmass_flags(&gs.players[owner as usize].unknown_1600, land) & 3 == 0
+			&& landmass_count(gs.players[owner as usize].unknown_1600.as_deref(), land) & 3 == 0
 			&& city.is_none()
 		{
 			return value;
@@ -1559,9 +1544,9 @@ impl Unit {
 						let (v_owner, v_type) = (gs.units[v].owner, gs.units[v].r#type);
 						let cost = Player::unit_cost(gs, v_owner, v_type, false);
 						match scenario::unit_type(gs, v_type).unit_class {
-							0 => land_cost = land_cost + cost,
-							1 => sea = sea + cost,
-							2 => air_cost = air_cost + cost,
+							0 => land_cost += cost,
+							1 => sea += cost,
+							2 => air_cost += cost,
 							_ => {}
 						}
 						if Unit::capacity(gs, v) > 0 {
@@ -1584,12 +1569,13 @@ impl Unit {
 					bonus = 1;
 				}
 				if City::has_improvements(gs, c) {
-					bonus = bonus + 1;
+					bonus += 1;
 				}
-				if gs.cities[c].id == landmass_city(&gs.players[owner as usize].unknown_1608, land)
+				if gs.cities[c].id
+					== landmass_entry(gs.players[owner as usize].unknown_1608.as_deref(), land, -1)
 					&& Unit::ai_holds_near_city(gs, u, c)
 				{
-					bonus = bonus + 2;
+					bonus += 2;
 				}
 			}
 			let worth = (sea_times * sea_cost + land_times * land_cost) * carrier + air_cost;
@@ -1682,7 +1668,7 @@ impl Unit {
 			&|gs, x, y| {
 				let mut defenders = count_units_at(gs, x, y, 3, 1, -1, -1);
 				if !strategy(gs, gs.units[u].r#type, 1) {
-					defenders = defenders + count_units_at(gs, x, y, 3, 0, -1, -1);
+					defenders += count_units_at(gs, x, y, 3, 0, -1, -1);
 				}
 				if defenders != 0 {
 					return false;
@@ -2217,7 +2203,7 @@ impl Unit {
 			return;
 		}
 		let owner = cx.gs.units[u].owner as usize;
-		if landmass_flags(&cx.gs.players[owner].unknown_1604, land) == 0 {
+		if landmass_count(cx.gs.players[owner].unknown_1604.as_deref(), land) == 0 {
 			if take_order_at(cx, u, 0x1a) {
 				return;
 			}
@@ -2296,7 +2282,11 @@ impl Unit {
 		let (ux, uy) = xy(cx.gs, u);
 		let land = i32::from(landmass_at(cx.gs, ux, uy));
 		let owner = cx.gs.units[u].owner;
-		if landmass_count(&cx.gs.players[owner as usize].cities_on_landmass, land) == 0 {
+		if landmass_count(
+			cx.gs.players[owner as usize].cities_on_landmass.as_deref(),
+			land,
+		) == 0
+		{
 			return Unit::disband(cx, u);
 		}
 		let wanted = |gs: &mut GameState, city: CityRef| {
@@ -2438,7 +2428,7 @@ impl Unit {
 			let owner = cx.gs.units[u].owner as usize;
 			let home = find_city(
 				cx.gs,
-				landmass_city(&cx.gs.players[owner].unknown_1608, land),
+				landmass_entry(cx.gs.players[owner].unknown_1608.as_deref(), land, -1),
 			);
 			if let Some(home) = home {
 				let mut length = 0;
@@ -2548,7 +2538,7 @@ impl Unit {
 					continue;
 				}
 				if doubling && !cx.gs.tiles[tile_at(cx.gs, x, y)].has_city() {
-					*length = *length * 2;
+					*length *= 2;
 				}
 				if *length < nearest {
 					nearest = *length;
@@ -2667,7 +2657,7 @@ impl Unit {
 			let mut score = cx.gs.game.random.draw(0x100) & 0xffff;
 			if kind == 1 {
 				nearest_city(cx.gs, x, y, -1, -1, -1, -1, None);
-				score = score + cx.gs.nearest_city_steps * 16;
+				score += cx.gs.nearest_city_steps * 16;
 			}
 			if score > best && path(cx, u, x, y, 0x81, None) > 0 {
 				best = score;
@@ -2764,7 +2754,7 @@ impl Unit {
 			let owner = cx.gs.units[u].owner as usize;
 			if let Some(home) = find_city(
 				cx.gs,
-				landmass_city(&cx.gs.players[owner].unknown_1608, land),
+				landmass_entry(cx.gs.players[owner].unknown_1608.as_deref(), land, -1),
 			) {
 				let (hx, hy) = city_xy(cx.gs, home);
 				let d = path(cx, u, hx, hy, 0x181, None);
@@ -2801,14 +2791,14 @@ impl Unit {
 				let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;
 				let gs = &mut *cx.gs;
 				if gs.tiles[tile_at(gs, column, row)].has_building() != 0 {
-					value = value + 1;
+					value += 1;
 				}
 				let city = gs.tiles[tile_at(gs, column, row)].has_city();
 				if city {
-					value = value + 2;
+					value += 2;
 				}
 				if flag_place(gs, u, x, y) {
-					value = value + 2;
+					value += 2;
 				} else if !city {
 					value = unguarded(gs, u, x, y, value);
 				}
@@ -2931,8 +2921,9 @@ impl Unit {
 				|| t == gs.units[u].owner as u32
 				|| Unit::is_enemy_of_player(gs, u, t as i32, 0) != 0
 		};
-		let owner_flags =
-			|gs: &GameState| landmass_flags(&gs.players[owner as usize].unknown_1600, land);
+		let owner_flags = |gs: &GameState| {
+			landmass_count(gs.players[owner as usize].unknown_1600.as_deref(), land)
+		};
 
 		if bring_captive(cx, u) {
 			return;
@@ -3266,7 +3257,7 @@ impl Unit {
 				return HAD_TURN;
 			}
 			let p = &cx.gs.players[owner as usize];
-			if owner_flags(cx.gs) & 3 == 0 && landmass_flags(&p.unknown_1604, land) == 0 {
+			if owner_flags(cx.gs) & 3 == 0 && landmass_count(p.unknown_1604.as_deref(), land) == 0 {
 				let exploring = Player::units_in_state_on(cx.gs, owner, 0x1a, land);
 				let wars = Player::war_count(cx.gs, owner, true);
 				if exploring < 2 - i32::from(wars != 0) && take_order_at(cx, u, 0x1a) {
@@ -3368,8 +3359,9 @@ impl Unit {
 			defenders + at_unit(gs, 0)
 		};
 		let escort = |cx: &mut Cx<'_>, s: i32| Unit::seek_escortee(cx, u, s, 0, 0, 0);
-		let owner_flags =
-			|gs: &GameState| landmass_flags(&gs.players[owner as usize].unknown_1600, land);
+		let owner_flags = |gs: &GameState| {
+			landmass_count(gs.players[owner as usize].unknown_1600.as_deref(), land)
+		};
 
 		if bring_captive(cx, u) {
 			return;
@@ -3404,7 +3396,10 @@ impl Unit {
 			if escort(cx, 0xe) {
 				return HAD_TURN;
 			}
-			if landmass_count(&cx.gs.players[owner as usize].cities_on_landmass, land) == 0
+			if landmass_count(
+				cx.gs.players[owner as usize].cities_on_landmass.as_deref(),
+				land,
+			) == 0
 				&& escort(cx, 0xd)
 			{
 				return HAD_TURN;
@@ -3476,7 +3471,11 @@ impl Unit {
 						let its = i32::from(landmass_at(gs, fx, fy));
 						let Some(hub) = find_city(
 							gs,
-							landmass_city(&gs.players[owner as usize].unknown_1608, its),
+							landmass_entry(
+								gs.players[owner as usize].unknown_1608.as_deref(),
+								its,
+								-1,
+							),
 						) else {
 							continue;
 						};
@@ -3486,7 +3485,7 @@ impl Unit {
 						let xdist = map.distance_x(fx, hx);
 						let mut d = (xdist + ydist) / 2;
 						if tiles_of(gs, its) < 0x15 {
-							d = d * 2;
+							d *= 2;
 						}
 						if d < nearest {
 							nearest = d;
@@ -3589,17 +3588,17 @@ impl Unit {
 					let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y);
 					let gs = &mut *cx.gs;
 					if gs.tiles[tile_at(gs, x, y)].has_building() != 0 {
-						value = value + 0x40;
+						value += 0x40;
 					}
 					let city = gs.tiles[tile_at(gs, x, y)].has_city();
 					if city {
-						value = value + 0x80;
+						value += 0x80;
 					}
 					if value < aggression(gs, u) * 8 + 0x100 {
 						continue;
 					}
 					if flag_place(gs, u, x, y) {
-						value = value + 0x100;
+						value += 0x100;
 					} else if !city {
 						value = unguarded(gs, u, x, y, value);
 					}
@@ -3646,7 +3645,11 @@ impl Unit {
 			}
 			let hub = find_city(
 				cx.gs,
-				landmass_city(&cx.gs.players[owner as usize].unknown_1608, land),
+				landmass_entry(
+					cx.gs.players[owner as usize].unknown_1608.as_deref(),
+					land,
+					-1,
+				),
 			);
 			if let Some(hub) = hub {
 				let (hx, hy) = city_xy(cx.gs, hub);
@@ -3750,7 +3753,7 @@ impl Unit {
 				return HAD_TURN;
 			}
 			let p = &cx.gs.players[owner as usize];
-			if owner_flags(cx.gs) & 3 == 0 && landmass_flags(&p.unknown_1604, land) == 0 {
+			if owner_flags(cx.gs) & 3 == 0 && landmass_count(p.unknown_1604.as_deref(), land) == 0 {
 				let exploring = Player::units_in_state_on(cx.gs, owner, 0x1a, land);
 				let wars = Player::war_count(cx.gs, owner, true);
 				if exploring < 2 - i32::from(wars != 0) && take_order_at(cx, u, 0x1a) {
@@ -3783,14 +3786,14 @@ impl Unit {
 					let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;
 					let gs = &mut *cx.gs;
 					if gs.tiles[tile_at(gs, column, row)].has_building() != 0 {
-						value = value + 1;
+						value += 1;
 					}
 					let city = gs.tiles[tile_at(gs, column, row)].has_city();
 					if city {
-						value = value + 2;
+						value += 2;
 					}
 					if flag_place(gs, u, x, y) {
-						value = value + 2;
+						value += 2;
 					} else if !city {
 						if holder == 0 {
 							value /= 2;

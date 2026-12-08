@@ -608,7 +608,7 @@ fn objects_as_the_cpp_game_makes_them() {
 			out,
 			"hash{count}_{buckets}={:08x} {} {}",
 			hash.too_full(),
-			hash.too_sparse(),
+			u8::from(hash.too_sparse()),
 			hash.bucket_for(-3)
 		)
 		.unwrap();

@@ -34,41 +34,25 @@ fn line_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 }
 
 /// A row's height: the menu's, or the line's where that is taller.
-fn row_height_after(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+fn row_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 	let row = cx.ui.windows.part::<ContextMenu>(id).row_height;
-	let line = line_height(cx, id);
-	if row > line {
-		return row;
-	}
-	line_height(cx, id)
+	row.max(line_height(cx, id))
 }
 
-fn row_height_unless_less(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-	let row = cx.ui.windows.part::<ContextMenu>(id).row_height;
-	let line = line_height(cx, id);
-	if line <= row {
-		return row;
-	}
-	line_height(cx, id)
-}
-
-/// The item shown at `row`, or -1 for none or a separator.
+/// The item shown at `row`, or -1 for none or a separator. The count of
+/// shown items starts at -1, so row -1 is a first item that is not shown.
 fn item_at_row(menu: &ContextMenu, row: i32) -> i32 {
-	let mut k = 0;
 	let mut shown = -1;
-	while k < menu.count {
-		if menu.items[k as usize].flags & MenuItem::USED != 0 {
+	let at = menu.items[..menu.count as usize].iter().position(|item| {
+		if item.flags & MenuItem::USED != 0 {
 			shown += 1;
 		}
-		if shown == row {
-			break;
-		}
-		k += 1;
+		shown == row
+	});
+	match at {
+		Some(k) if menu.items[k].flags & MenuItem::SEPARATOR == 0 => k as i32,
+		_ => -1,
 	}
-	if k == menu.count || menu.items[k as usize].flags & MenuItem::SEPARATOR != 0 {
-		return -1;
-	}
-	k
 }
 
 /// The chosen item moved from `old` to `chosen`, both drawn again.
@@ -87,9 +71,8 @@ fn change_chosen(cx: &mut UiCx<'_>, id: WindowId, old: i32, chosen: i32) {
 fn hover(cx: &mut UiCx<'_>, id: WindowId, y: i32) {
 	let old = cx.ui.windows.part::<ContextMenu>(id).chosen;
 	let y = y - cx.ui.menu_border;
-	let row = y / row_height_after(cx, id);
+	let row = y / row_height(cx, id);
 	let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
-	menu.chosen = row;
 	menu.chosen = if row < 0 { -1 } else { item_at_row(menu, row) };
 	let chosen = menu.chosen;
 	change_chosen(cx, id, old, chosen);
@@ -144,7 +127,7 @@ impl ContextMenu {
 			.count() as i32;
 		let chosen = index == menu.chosen;
 		let flags = item.flags;
-		let height = row_height_unless_less(cx, id);
+		let height = row_height(cx, id);
 		let mut rect = surface_rect(cx, id);
 		let border = cx.ui.menu_border;
 		rect.left += 2 * border;
@@ -156,17 +139,12 @@ impl ContextMenu {
 			Form::blit_rect(cx, id, Some(&mut rect));
 		}
 		let (key, after, text) = (item.key, item.after_bar.clone(), item.text.clone());
-		match cx.ui.windows.part::<ContextMenu>(id).item_hook {
-			Some(hook) => match hook {},
-			None => {
-				let colour = if chosen {
-					cx.ui.menu_colors.background
-				} else {
-					cx.ui.menu_look.background
-				};
-				Form::fill_area(cx, id, &mut rect, colour as u32);
-			}
-		}
+		let colour = if chosen {
+			cx.ui.menu_colors.background
+		} else {
+			cx.ui.menu_look.background
+		};
+		Form::fill_area(cx, id, &mut rect, colour as u32);
 		let surface = surface_of(id);
 		if flags & MenuItem::CHECKED != 0 {
 			let mark = cx.ui.check_box_images[2].expect("the check box's mark");
@@ -277,21 +255,16 @@ impl ContextMenu {
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
 		menu.item_hook = hooks.item;
 		menu.draw_hook = hooks.menu;
-		match menu.draw_hook {
-			Some(hook) => match hook {},
-			None => {
-				let background = cx.ui.menu_look.background as u32;
-				Form::clear(cx, id, background);
-				let (light, dark) = (cx.ui.menu_look.frame_light, cx.ui.menu_look.frame_dark);
-				for _ in 0..cx.ui.menu_border {
-					let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-					surface.draw_frame_rect(cx.es, Some(&rect), light as u32, dark as u32);
-					rect.left += 1;
-					rect.top += 1;
-					rect.right -= 1;
-					rect.bottom -= 1;
-				}
-			}
+		let background = cx.ui.menu_look.background as u32;
+		Form::clear(cx, id, background);
+		let (light, dark) = (cx.ui.menu_look.frame_light, cx.ui.menu_look.frame_dark);
+		for _ in 0..cx.ui.menu_border {
+			let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+			surface.draw_frame_rect(cx.es, Some(&rect), light as u32, dark as u32);
+			rect.left += 1;
+			rect.top += 1;
+			rect.right -= 1;
+			rect.bottom -= 1;
 		}
 		let count = cx.ui.windows.part::<ContextMenu>(id).count;
 		for k in 0..count {
@@ -305,7 +278,7 @@ impl ContextMenu {
 	}
 
 	/// (0x0061aa90) The item under the pointer at `y` chosen.
-	pub fn hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn hover(cx: &mut UiCx<'_>, id: WindowId, y: i32) {
 		hover(cx, id, y);
 	}
 
@@ -323,28 +296,18 @@ impl ContextMenu {
 			cx.ui.windows.part_mut::<ContextMenu>(id).chosen = -1;
 			dispatch::refresh(cx, id);
 		}
-		if let Some(owner) = cx.ui.windows.part::<ContextMenu>(id).owner {
-			// A menu bar's menu tells it where the pointer is; no menu has
-			// one.
-			match owner {}
-		}
 	}
 
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: a press
 	/// off the menu closes it with no choice.
 	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		let rect = surface_rect(cx, id);
-		let result = u32::from(rect_contains(x, y, &rect));
-		if result != 0 {
-			return result;
+		if rect_contains(x, y, &rect) {
+			return 1;
 		}
 		dispatch::close(cx, id);
 		let result = game_prepare_screens(cx);
 		cx.ui.windows.part_mut::<ContextMenu>(id).chosen = -1;
-		if let Some(owner) = cx.ui.windows.part::<ContextMenu>(id).owner {
-			// The press goes on to the menu bar; no menu has one.
-			match owner {}
-		}
 		result
 	}
 
@@ -353,14 +316,12 @@ impl ContextMenu {
 	/// open for the "More" item (id -2).
 	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		let rect = surface_rect(cx, id);
-		let inside = u32::from(rect_contains(x, y, &rect));
-		if inside == 0 {
-			return inside;
+		if !rect_contains(x, y, &rect) {
+			return 0;
 		}
 		let y = y - cx.ui.menu_border;
-		let row = y / row_height_after(cx, id);
+		let row = y / row_height(cx, id);
 		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
-		menu.chosen = row;
 		menu.chosen = item_at_row(menu, row);
 		let k = menu.chosen;
 		if k == -1 {
@@ -400,7 +361,6 @@ impl ContextMenu {
 	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
 		let ch = a0 as i32;
 		let key = a1 as u32 & !0x40000;
-		let key_slot = key;
 		let old = cx.ui.windows.part::<ContextMenu>(id).chosen;
 		let selectable = |menu: &ContextMenu, k: i32| {
 			let flags = menu.items[k as usize].flags;
@@ -418,12 +378,11 @@ impl ContextMenu {
 			}
 			0x26 | 0x68 => {
 				let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
-				menu.chosen = if old > 0 { old - 1 } else { menu.count - 1 };
-				let mut k = menu.chosen;
-				while k >= 0 && !selectable(menu, k) {
-					k -= 1;
-				}
-				menu.chosen = if k < 0 { -1 } else { k };
+				let start = if old > 0 { old - 1 } else { menu.count - 1 };
+				menu.chosen = (0..=start)
+					.rev()
+					.find(|&k| selectable(menu, k))
+					.unwrap_or(-1);
 				let chosen = menu.chosen;
 				cx.ui.menu_keyboard = 1;
 				change_chosen(cx, id, old, chosen);
@@ -446,16 +405,9 @@ impl ContextMenu {
 			_ => {}
 		}
 		// ASCII's case folding, as the C locale's toupper and tolower.
-		let upper = if (b'a' as i32..=b'z' as i32).contains(&ch) {
-			ch - 0x20
-		} else {
-			ch
-		};
-		let lower = if (b'A' as i32..=b'Z' as i32).contains(&ch) {
-			ch + 0x20
-		} else {
-			ch
-		};
+		let fold = |f: fn(&u8) -> u8| u8::try_from(ch).map_or(ch, |b| i32::from(f(&b)));
+		let upper = fold(u8::to_ascii_uppercase);
+		let lower = fold(u8::to_ascii_lowercase);
 		let menu = cx.ui.windows.part::<ContextMenu>(id);
 		for k in 0..menu.count {
 			let item = &menu.items[k as usize];
@@ -466,7 +418,7 @@ impl ContextMenu {
 				continue;
 			};
 			// The letter as the original's signed char.
-			let letter = text.get(at.0 as usize).copied().unwrap_or(0) as i8 as i32;
+			let letter = i32::from(text.get(at.0 as usize).copied().unwrap_or(0) as i8);
 			if letter == upper || letter == lower {
 				cx.ui.windows.part_mut::<ContextMenu>(id).chosen = k;
 				dispatch::refresh(cx, id);
@@ -475,7 +427,7 @@ impl ContextMenu {
 			}
 		}
 		if let Some(parent) = cx.ui.windows.window(id).parent {
-			dispatch::key_down(cx, parent, ch as u32, key_slot as i32);
+			dispatch::key_down(cx, parent, a0, key as i32);
 		}
 		0
 	}

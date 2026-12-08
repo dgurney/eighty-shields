@@ -107,30 +107,27 @@ impl MainScreen {
 		frame_popup(cx, |cx, popup| {
 			let name = name_of(cx.gs, u);
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
-			let has = |gs: &GameState, ability: i32| Unit::has_ability(gs, u, ability);
 			let bombard = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_strength > 0;
-			let key = if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0
-			{
-				source_literals::STR_DISBAND
-			} else if bombard && !has(cx.gs, 3) {
-				source_literals::STR_DISBAND
-			} else if has(cx.gs, 0x10) {
-				source_literals::STR_DISBAND
-			} else if bombard && has(cx.gs, 3) {
+			let combat = Unit::attack_strength(cx.gs, u) > 0
+				|| Unit::defence_strength(cx.gs, u) > 0
+				|| bombard
+				|| Unit::has_ability(cx.gs, u, 0x10);
+			let key = if combat {
 				source_literals::STR_DISBAND
 			} else {
 				source_literals::STR_DISBAND_NONCOM
 			};
 			set_text(cx, popup, key);
-			u8::from(Popup::show(cx, popup, 0, None) as u32 == 0)
+			u8::from(Popup::show(cx, popup, 0, None) == 0)
 		})
 	}
 
 	/// The screen player's confirmation of a sacrifice, with its sounds:
-	/// whether its first choice was taken (0 for another player's unit).
-	pub fn confirm_sacrifice(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> u8 {
+	/// whether its first choice was taken (false for another player's
+	/// unit).
+	pub fn confirm_sacrifice(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> bool {
 		if cx.gs.units[u].owner != cx.ui.windows.part::<MainScreen>(id).screen_player {
-			return 0;
+			return false;
 		}
 		frame_popup(cx, |cx, popup| {
 			play_sound_effect(&mut cx.rules(), 0x31);
@@ -139,9 +136,9 @@ impl MainScreen {
 			let culture = Unit::sacrifice_culture(cx.gs, u);
 			text_param_int(cx.es, 1, culture);
 			set_text(cx, popup, source_literals::STR_SACRIFICE);
-			let chosen = Popup::show(cx, popup, 0, None) as u32 == 0;
+			let chosen = Popup::show(cx, popup, 0, None) == 0;
 			play_sound_effect(&mut cx.rules(), if chosen { 0x33 } else { 0x32 });
-			u8::from(chosen)
+			chosen
 		})
 	}
 
@@ -160,7 +157,7 @@ impl MainScreen {
 			let cost = Unit::upgrade_cost(cx.gs, u);
 			text_param_int(cx.es, 0, cost);
 			set_text(cx, popup, source_literals::STR_UPGRADE);
-			u8::from(Popup::show(cx, popup, 0, None) as u32 != 1)
+			u8::from(Popup::show(cx, popup, 0, None) != 1)
 		})
 	}
 
@@ -173,7 +170,6 @@ impl MainScreen {
 	pub fn found_city(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut offered = FixedString::<0x104>::new();
 		let mut name = FixedString::<0x100>::new();
-		name.data_mut()[0] = 0;
 		let u = cx
 			.ui
 			.windows
@@ -206,23 +202,20 @@ impl MainScreen {
 							Some(offered.view()),
 							0x44,
 						);
-						if Popup::show(cx, form, 0, None) as u32 != 0 {
+						if Popup::show(cx, form, 0, None) != 0 {
 							return true;
 						}
 					}
 					name.assign(cx.es.entered_text[0].view());
 					string_trim(name.data_mut());
 					// Reject empty or duplicate city names.
-					let mut ok = name.data()[0] != 0;
-					let mut k = 0;
-					while ok && k <= cx.gs.city_list.last {
-						if let Some(city) = cx.gs.city_list.object(k)
-							&& cx.gs.cities[city].name.view() == name.view()
-						{
-							ok = false;
-						}
-						k += 1;
-					}
+					let ok = !name.is_empty()
+						&& !(0..=cx.gs.city_list.last).any(|k| {
+							cx.gs
+								.city_list
+								.object(k)
+								.is_some_and(|city| cx.gs.cities[city].name.view() == name.view())
+						});
 					if ok {
 						return false;
 					}

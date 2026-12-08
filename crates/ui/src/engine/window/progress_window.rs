@@ -132,12 +132,8 @@ impl ProgressWindow {
 		let end = ftol(f64::from(done) * window.scale.get());
 		window.bar_end = end;
 		if let Some(text) = label {
-			let destination = &mut window.label;
-			let mut n = 0;
-			while n < 0x80 - 1 && text.get(n).is_some_and(|&c| c != 0) {
-				n += 1;
-			}
-			destination.assign_n(&text[..n], 0x80);
+			let text = civ3_base::text::cstr::view(&text[..text.len().min(0x80 - 1)]);
+			window.label.assign_n(text, 0x80);
 		}
 		if end == 0 && label.is_none() {
 			return 0;

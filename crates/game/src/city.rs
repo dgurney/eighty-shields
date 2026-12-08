@@ -605,15 +605,11 @@ pub(crate) fn entry_at<T>(array: &mut Option<Vec<T>>, i: i32) -> Option<&mut T> 
 /// job's TFRM record (an edited one of fewer records, or none) asks no tech
 /// for it, where the original reads past its records or through null.
 pub(crate) fn knows_job_tech(gs: &crate::state::GameState, player: i32, job: i32) -> bool {
-	match gs
-		.scenario
+	gs.scenario
 		.worker_jobs
 		.as_deref()
 		.and_then(|jobs| jobs.get(job as u32 as usize))
-	{
-		Some(job) => crate::player::Player::has_tech(gs, player, job.required_tech),
-		None => true,
-	}
+		.is_none_or(|job| crate::player::Player::has_tech(gs, player, job.required_tech))
 }
 
 /// The CTZN record of a citizen's kind; none for a kind past the
@@ -629,16 +625,17 @@ pub(crate) fn citizen_kind(
 		.and_then(|kinds| kinds.get(gs.citizens[z].worker_type as u32 as usize))
 }
 
-/// The player of a citizen's nation (Civilization::player), -1 where no
+/// The player of a citizen's nation (Civilization::player), none where no
 /// player plays it; a race past the scenario's civilizations, an edited
 /// save's citizen, is no player's, where the original reads past the
 /// records.
-pub(crate) fn nation_of(gs: &crate::state::GameState, race: i32) -> i32 {
+pub(crate) fn nation_of(gs: &crate::state::GameState, race: i32) -> Option<i32> {
 	gs.scenario
 		.civilizations
 		.as_deref()
 		.and_then(|civs| civs.get(race as u32 as usize))
-		.map_or(-1, |civ| civ.player(gs))
+		.map(|civ| civ.player(gs))
+		.filter(|&p| p != -1)
 }
 
 /// A citizen by id in a city's list of citizens.

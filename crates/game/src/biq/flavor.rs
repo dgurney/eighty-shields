@@ -93,14 +93,31 @@ impl Flavor {
 
 	/// A flavour's defaults: version 1, no name, and its relations made the
 	/// default count of 0s, by the vector's resize (inlined), from a 0 of
-	/// the frame. Returns 0.
-	pub fn set_defaults(&mut self) -> u32 {
+	/// the frame.
+	pub fn set_defaults(&mut self) {
 		self.version = Flavors::CURRENT_VERSION;
 		self.name.assign_padded(b"");
 		self.relation_count = Flavors::DEFAULT_RELATION_COUNT;
 		self.relations
 			.resize(Flavors::DEFAULT_RELATION_COUNT as u32, 0);
-		0
+	}
+
+	/// The default flavour that the write and the read make in their frames
+	/// and end once the vector is made: version 1, no name, and the default
+	/// count of relations, 0 each, by the vector's resize. Its allocator, an
+	/// empty class's byte that nothing reads, is 0 (the original copies an
+	/// uninitialised byte of its frame, which the insert copies to the new
+	/// flavours).
+	fn frame_default() -> Self {
+		let mut value = Flavor {
+			version: Flavors::CURRENT_VERSION,
+			relation_count: Flavors::DEFAULT_RELATION_COUNT,
+			..Flavor::default()
+		};
+		value
+			.relations
+			.resize_entry(Flavors::DEFAULT_RELATION_COUNT as u32, 0);
+		value
 	}
 
 	/// A flavour's record read from `file` (FLAV's reader's, for each
@@ -108,16 +125,13 @@ impl Flavor {
 	/// name, the count, and as many relations, each through the slot, which
 	/// a short read leaves as it was: the last relation read, or 0.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		// The int that the inserts copy and the reads read into.
-		let mut slot: i32;
 		self.version = Flavors::CURRENT_VERSION;
 		self.name.assign_padded(b"");
 		self.relation_count = Flavors::DEFAULT_RELATION_COUNT;
-		slot = 0;
 		resize_relations(
 			&mut self.relations,
 			Flavors::DEFAULT_RELATION_COUNT as u32,
-			slot,
+			0,
 		);
 		get(file, &mut self.version);
 		// The original throws its argument's slot, which it has made the
@@ -127,7 +141,8 @@ impl Flavor {
 		}
 		fread(&mut self.name.chars, NAME_SIZE as u32, 1, file);
 		get(file, &mut self.relation_count);
-		slot = 0;
+		// The int that the inserts copy and the reads read into.
+		let mut slot = 0;
 		resize_relations(&mut self.relations, self.relation_count as u32, slot);
 		for i in 0..self.relation_count {
 			get(file, &mut slot);
@@ -177,8 +192,7 @@ impl FlavorVector {
 			return;
 		}
 		let old = self.first.len() as u64;
-		let n64 = u64::from(n);
-		let total = if old != 0 && n64 < old { old } else { n64 } + old;
+		let total = old.max(u64::from(n)) + old;
 		if total * FLAVOR_SIZE > MOST_BYTES {
 			return;
 		}
@@ -260,25 +274,13 @@ impl Flavors {
 	pub fn write(&mut self, file: &mut CrtFile) {
 		put(file, &self.version.to_le_bytes());
 		put(file, &self.count.to_le_bytes());
-		{
-			// The default flavour, in the frame too, made here and ended
-			// once the vector is made. Its allocator, an empty class's byte
-			// that nothing reads, is 0 (the original copies an uninitialised
-			// byte of its frame, which the insert copies to the new
-			// flavours).
-			let mut value = Flavor::default();
-			value.version = Self::CURRENT_VERSION;
-			value.name.assign_padded(b"");
-			value.relation_count = Self::DEFAULT_RELATION_COUNT;
-			value
-				.relations
-				.resize_entry(Self::DEFAULT_RELATION_COUNT as u32, 0);
-			resize_flavors(&mut self.flavors, self.count as u32, &value);
-		}
-		for i in 0..self.count {
-			let Some(flavor) = self.flavors.first.get(i as usize) else {
-				break;
-			};
+		resize_flavors(
+			&mut self.flavors,
+			self.count as u32,
+			&Flavor::frame_default(),
+		);
+		let count = self.count.max(0) as usize;
+		for flavor in self.flavors.first.iter().take(count) {
 			put(file, &flavor.version.to_le_bytes());
 			put(file, &flavor.name.chars);
 			put(file, &flavor.relation_count.to_le_bytes());
@@ -322,23 +324,9 @@ impl Flavors {
 			uncaught_throw_at(DiagnosticSite::FlavorsVersionThrow, "int", "0");
 		}
 		get(file, &mut f.count);
-		{
-			// The default flavour, in the frame, made here and ended once
-			// the vector is made.
-			let mut value = Flavor::default();
-			value.version = Self::CURRENT_VERSION;
-			value.name.assign_padded(b"");
-			value.relation_count = Self::DEFAULT_RELATION_COUNT;
-			value
-				.relations
-				.resize_entry(Self::DEFAULT_RELATION_COUNT as u32, 0);
-			resize_flavors(&mut f.flavors, f.count as u32, &value);
-		}
+		resize_flavors(&mut f.flavors, f.count as u32, &Flavor::frame_default());
 		let count = f.count;
-		for i in 0..count {
-			let Some(flavor) = f.flavors.first.get_mut(i as usize) else {
-				break;
-			};
+		for flavor in f.flavors.first.iter_mut().take(count.max(0) as usize) {
 			resize_relations(&mut flavor.relations, count as u32, 0);
 			flavor.read(file);
 		}
@@ -399,18 +387,11 @@ fn reset_flavors(f: &mut Flavors, names: Option<Vec<Vec<u8>>>) {
 		resize_flavors(&mut f.flavors, f.count as u32, &value);
 	}
 	let count = f.count;
-	for i in 0..count {
-		let Some(flavor) = f.flavors.first.get_mut(i as usize) else {
-			break;
-		};
+	for (i, flavor) in f.flavors.first.iter_mut().take(count as usize).enumerate() {
 		flavor.relation_count = count;
 		flavor.relations.resize_entry(count as u32, 0);
 		for (j, relation) in flavor.relations.items_mut().iter_mut().enumerate() {
-			*relation = if i as usize == j {
-				OWN_RELATION
-			} else {
-				OTHER_RELATION
-			};
+			*relation = if i == j { OWN_RELATION } else { OTHER_RELATION };
 		}
 	}
 	let Some(names) = names else {

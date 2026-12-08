@@ -89,13 +89,13 @@ fn summary(cx: &mut Cx<'_>, key: &[u8]) {
 
 /// The territory of a place, as the original inlines tile_at's index.
 fn territory(gs: &GameState, x: i32, y: i32) -> i32 {
-	(u32::from(gs.tiles[map::tile_at(gs, x, y)].get_territory()) & 0xFF) as i32
+	i32::from(gs.tiles[map::tile_at(gs, x, y)].get_territory())
 }
 
 /// Whether a unit counts in a war's weariness: one with an attack, a
 /// defence, a bombard without ability 3, or else unit_has_military_ability's
 /// (ability 0x10, or a bombard with ability 3), as the original tests them.
-fn military(gs: &mut GameState, u: UnitRef) -> bool {
+fn military(gs: &GameState, u: UnitRef) -> bool {
 	if Unit::attack_strength(gs, u) > 0 {
 		return true;
 	}
@@ -123,13 +123,8 @@ impl City {
 		} else {
 			RESETTLE_SMALL
 		};
-		let mut lose = most;
-		while lose >= RESETTLE_SMALL {
-			if size > lose {
-				City::remove_population(cx, city, lose, -1, false);
-				return;
-			}
-			lose -= 1;
+		if let Some(lose) = (RESETTLE_SMALL..=most).rev().find(|&lose| size > lose) {
+			City::remove_population(cx, city, lose, -1, false);
 		}
 	}
 }
@@ -144,7 +139,7 @@ impl Player {
 		p.government = government;
 		let id = p.id;
 		if old != government && scenario::government(cx.gs, government).force_resettlement != 0 {
-			each_city(cx, id, |cx, city| City::force_resettlement(cx, city));
+			each_city(cx, id, City::force_resettlement);
 		}
 		Player::recompute_auto_improvements(cx.gs, player);
 		Player::recompute_maintenance(cx.gs, player);
@@ -175,7 +170,7 @@ impl Player {
 	/// The weariness of its wars: the mean over the players in the game it
 	/// has contact with (0 for none) of its weariness toward those it is at
 	/// war with.
-	pub fn war_weariness(gs: &mut GameState, player: i32) -> i32 {
+	pub fn war_weariness(gs: &GameState, player: i32) -> i32 {
 		let p = &gs.players[player as usize];
 		let (mut sum, mut count) = (0, 0);
 		for q in 1..Player::COUNT as usize {
@@ -217,27 +212,25 @@ impl Player {
 			let id = p.id;
 			let other = cx.gs.players[q].relations[id as usize][RELATION_WEARINESS];
 			weariness += other;
-			let mut i = 0;
-			while i <= cx.gs.unit_list.last {
-				let u = cx.gs.unit_list.object(i);
-				i += 1;
-				let Some(u) = u else {
+			let gs = &*cx.gs;
+			for i in 0..=gs.unit_list.last {
+				let Some(u) = gs.unit_list.object(i) else {
 					continue;
 				};
-				if !military(cx.gs, u) {
+				if !military(gs, u) {
 					continue;
 				}
 				let (owner, x, y) = {
-					let unit = &cx.gs.units[u];
+					let unit = &gs.units[u];
 					(unit.owner, unit.x, unit.y)
 				};
-				if owner == id && territory(cx.gs, x, y) == q as i32 {
+				if owner == id && territory(gs, x, y) == q as i32 {
 					theirs_entered = true;
 				}
-				let seen = owner_seen_by(cx.gs, id, u);
+				let seen = owner_seen_by(gs, id, u);
 				if seen == q as i32
-					&& Unit::is_visible_to(cx.gs, u, id, 1)
-					&& territory(cx.gs, x, y) == id
+					&& Unit::is_visible_to(gs, u, id, 1)
+					&& territory(gs, x, y) == id
 				{
 					ours_seen = true;
 				}
@@ -253,23 +246,15 @@ impl Player {
 			}
 			p.unknown_cb0[q] = weariness;
 		}
-		let mut t = 0;
-		while t < i32::from(cx.gs.scenario.map.tile_count) {
+		for t in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let half = cx.gs.scenario.map.width >> 1;
 			let y = checked_div(t, half, "Player::update_war_weariness");
 			let x = (y & 1) + checked_rem(t, half, "Player::update_war_weariness") * 2;
-			t += 1;
 			let id = id_of(cx.gs, player);
 			if territory(cx.gs, x, y) != id {
 				continue;
 			}
-			let invader = military_owner_at(
-				cx.gs,
-				(x as u32 & 0xFFFF) as i32,
-				(y as u32 & 0xFFFF) as i32,
-				id,
-				true,
-			);
+			let invader = military_owner_at(cx.gs, x & 0xFFFF, y & 0xFFFF, id, true);
 			if invader <= 0 || cx.gs.players[pl].at_war[invader as usize] == 0 {
 				continue;
 			}
@@ -280,10 +265,9 @@ impl Player {
 					continue;
 				}
 				let treaty = cx.gs.players[pl].treaties[r as usize];
-				if treaty & TREATY_4 == 0 && treaty & TREATY_1 == 0 {
-					continue;
-				}
-				if cx.gs.players[r as usize].at_war[invader as usize] != 0 {
+				if treaty & (TREATY_4 | TREATY_1) == 0
+					|| cx.gs.players[r as usize].at_war[invader as usize] != 0
+				{
 					continue;
 				}
 				Player::declare_war(cx, r, invader, id + WAR_REASON_OFFSET);
@@ -339,7 +323,7 @@ impl Player {
 	/// not it was set), and its airbases' airlifts of the turn cleared.
 	pub fn update_cities_and_units(cx: &mut Cx<'_>, player: i32) {
 		let id = id_of(cx.gs, player);
-		each_city(cx, id, |cx, city| City::do_upkeep(cx, city));
+		each_city(cx, id, City::do_upkeep);
 		let turn = cx.gs.game.turn;
 		let p = &mut cx.gs.players[player as usize];
 		if p.capital_loss_turns > 0 {
@@ -354,14 +338,12 @@ impl Player {
 			p.age_flags &= !1;
 		}
 		let id = id_of(cx.gs, player);
-		let mut i = 0;
-		while i <= cx.gs.airbase_list.last {
+		for i in 0..=cx.gs.airbase_list.last {
 			if let Some(b) = cx.gs.airbase_list.object(i)
 				&& i32::from(cx.gs.map_buildings[b].owner()) == id
 			{
 				cx.gs.map_buildings[b].reset_airlift();
 			}
-			i += 1;
 		}
 	}
 }
@@ -372,7 +354,7 @@ impl Player {
 /// quotient is at most 3 and reads the city count again for the second.
 pub fn anarchy_length(gs: &mut GameState, id: i32) -> i32 {
 	let race = player(gs, id as u32).race;
-	if scenario::civilization(gs, race).has_trait(TRAIT_SHORT_ANARCHY) as u8 != 0 {
+	if scenario::civilization(gs, race).has_trait(TRAIT_SHORT_ANARCHY) != 0 {
 		return LEAST_ANARCHY;
 	}
 	let mut turns = (gs.game.random.draw(ANARCHY_DRAW) & 0xFFFF) + LEAST_ANARCHY;
@@ -382,13 +364,11 @@ pub fn anarchy_length(gs: &mut GameState, id: i32) -> i32 {
 		let optimal = Player::optimal_city_count(gs, id);
 		checked_div(count * 3, optimal, "player_anarchy_length")
 	};
-	let mut extra = for_cities(gs);
-	if extra > MOST_FOR_CITIES {
-		extra = MOST_FOR_CITIES;
+	turns += if for_cities(gs) > MOST_FOR_CITIES {
+		MOST_FOR_CITIES
 	} else {
-		extra = for_cities(gs);
-	}
-	turns += extra;
+		for_cities(gs)
+	};
 	if game::player_is_human(gs, player(gs, id as u32).id) {
 		return turns;
 	}
@@ -416,28 +396,18 @@ fn choose_government(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	if is_multiplayer(cx.gs) {
 		let deferred_owner = &mut cx.gs.mp_object;
 		deferred_owner.deferred_popup = PENDING_CHOOSE_GOVERNMENT;
-		for k in 1..5 {
-			deferred_owner.deferred_args[k - 1] = NONE as i32;
-		}
+		deferred_owner.deferred_args = [NONE as i32; 4];
 		return;
 	}
 	popup.text(cx, STR_CHANGE_GOVERNMENT, -1, None, POPUP_FLAGS_GOVERNMENT);
 	let mut choices = 0;
-	let mut g = 0;
-	while g < cx.gs.scenario.government_count {
-		let gov = g;
-		g += 1;
+	for gov in 0..cx.gs.scenario.government_count {
 		if gov == cx.gs.scenario.transition_government {
 			continue;
 		}
 		let tech = scenario::government(cx.gs, gov).required_tech;
-		if tech != -1 {
-			if tech == cx.gs.scenario.tech_count {
-				continue;
-			}
-			if !knows(cx.gs, bit(id), tech) {
-				continue;
-			}
+		if tech != -1 && (tech == cx.gs.scenario.tech_count || !knows(cx.gs, bit(id), tech)) {
+			continue;
 		}
 		let name = scenario::government(cx.gs, gov).name.view().to_vec();
 		popup.add_choice(cx, &name, gov);

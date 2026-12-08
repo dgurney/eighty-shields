@@ -1,6 +1,7 @@
 //! The diplomacy screen's pictures and names.
 
 use civ3_base::crt::strings::same_ignoring_case;
+use civ3_engine::arena::ArenaAt;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::Surface;
@@ -10,6 +11,7 @@ use civ3_engine::text::text_fields::text_read_field_pooled;
 use civ3_game::scenario::Scenario;
 
 use crate::diplomacy_form::{DiplomacyForm, TradableItem, TradableLabel};
+use crate::diplomacy_text::form_mut;
 use crate::source_literals::STR_DIPLOMACY_FILE;
 use crate::state::UiCx;
 
@@ -30,18 +32,16 @@ civ3_base::string!(STR_GOLD = b"GOLD");
 const STR_HEADINGS: &[u8] = b"HEADINGS";
 civ3_base::string!(STR_MAPS = b"MAPS");
 
-fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut DiplomacyForm {
-	cx.ui.windows.part_mut::<DiplomacyForm>(id)
-}
-
 /// The next line's first field, copied into the text buffer: a name of
 /// Text\diplomacy.txt.
-fn name(cx: &mut UiCx<'_>) -> TradableLabel {
+fn name(cx: &mut UiCx<'_>) -> Option<ArenaAt> {
 	text_read_line(cx.es);
-	match text_read_field_pooled(cx.es) {
-		Some(at) => TradableLabel::Named(at),
-		None => TradableLabel::None,
-	}
+	text_read_field_pooled(cx.es)
+}
+
+/// The same as a list's item's label.
+fn label(cx: &mut UiCx<'_>) -> TradableLabel {
+	name(cx).map_or(TradableLabel::None, TradableLabel::Named)
 }
 
 impl DiplomacyForm {
@@ -79,12 +79,11 @@ impl DiplomacyForm {
 			lent.from_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
 			cx.es.sprites[sprite] = lent;
 		};
-		let size = |cx: &UiCx<'_>, surface: &Surface| match surface.jgl_surface {
-			Some(graphics) => {
+		let size = |cx: &UiCx<'_>, surface: &Surface| {
+			surface.jgl_surface.map_or((0, 0), |graphics| {
 				let jgl = &cx.es.jgl_state.surfaces[graphics];
 				(jgl.get_width(), jgl.get_height())
-			}
-			None => (0, 0),
+			})
 		};
 		// A sprite of the whole picture, its height asked first.
 		let whole = |cx: &mut UiCx<'_>,
@@ -171,9 +170,9 @@ impl DiplomacyForm {
 		) {
 			// Each category's two icons: the large in the picture's first
 			// column, the small in a column of their own.
-			for k in 0..11 {
-				cut(cx, &surface, expanded[k], 0, 0x27 * k as i32, 0x25, 0x25);
-				cut(cx, &surface, icons[k], 0xe6, 0x13 * k as i32, 0x12, 0x12);
+			for (k, (large, small)) in (0..).zip(expanded.into_iter().zip(icons)) {
+				cut(cx, &surface, large, 0, 0x27 * k, 0x25, 0x25);
+				cut(cx, &surface, small, 0xe6, 0x13 * k, 0x12, 0x12);
 			}
 			surface.release_surface(cx.es);
 		}
@@ -200,13 +199,13 @@ impl DiplomacyForm {
 		let list = |cx: &mut UiCx<'_>, count: usize, one: bool| -> Vec<TradableItem> {
 			let mut items = vec![TradableItem::default(); count];
 			if one {
-				let shared = name(cx);
+				let shared = label(cx);
 				for item in &mut items {
 					item.label = shared;
 				}
 			} else {
 				for item in &mut items {
-					item.label = name(cx);
+					item.label = label(cx);
 				}
 			}
 			items
@@ -215,10 +214,7 @@ impl DiplomacyForm {
 			return;
 		}
 		for k in 0..5 {
-			let mood = match name(cx) {
-				TradableLabel::Named(at) => Some(at),
-				_ => None,
-			};
+			let mood = name(cx);
 			form_mut(cx, id).moods[k] = mood;
 		}
 		if !open(cx, STR_HEADINGS) {

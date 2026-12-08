@@ -34,13 +34,6 @@ impl MoviePlayer {
 		}
 	}
 
-	/// The scalar deleting destructor: the destructor; the player is its
-	/// holder's, which frees it.
-	pub fn scalar_deleting_destructor(&mut self, flags: u32) {
-		let _ = flags;
-		self.destruct();
-	}
-
 	/// The movie at `path` played at (x, y) of the window, the keyboard
 	/// and the mouse pumped while each frame waits, until it ends or a key
 	/// or a click swallows it: 0; 7 without a window, 1 where it cannot
@@ -61,10 +54,7 @@ impl MoviePlayer {
 				pump_keyboard(cx);
 				pump_mouse(cx);
 			}
-			if cx.es.key_swallowed == 0 {
-				break;
-			}
-			if self.frame() & 0xff == 0 {
+			if cx.es.key_swallowed == 0 || !self.frame() {
 				break;
 			}
 		}
@@ -73,9 +63,8 @@ impl MoviePlayer {
 	}
 
 	/// The playback's next frame shown: whether another follows.
-	pub fn frame(&mut self) -> u32 {
-		let playback = self.playback.as_mut().expect("a movie plays");
-		u32::from(playback.frame())
+	pub fn frame(&mut self) -> bool {
+		self.playback.as_mut().expect("a movie plays").frame()
 	}
 }
 

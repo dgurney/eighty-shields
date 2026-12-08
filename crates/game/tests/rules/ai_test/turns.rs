@@ -2,6 +2,8 @@
 //! and players in real games, its meetings with people, and the first turn
 //! of a new game.
 
+use std::fmt::Write;
+
 use civ3_game::city::{City, CityOrder, CityRef};
 use civ3_game::interface::Interface;
 use civ3_game::map::Map;
@@ -59,23 +61,24 @@ pub fn test_unit_turns(h: &mut Harness) {
 				continue;
 			}
 			let o = h.gs.units[u].owner;
-			let k;
-			if o == 0 {
+			// The unit's first strategy, or none for the barbarians'.
+			let strategy = if o == 0 {
 				if barbarian {
 					continue;
 				}
 				barbarian = true;
-				k = -1;
+				None
 			} else {
 				if !is_ai(&h.gs, o) {
 					continue;
 				}
-				k = first_strategy(&h.gs, u);
+				let k = first_strategy(&h.gs, u);
 				if seen & (1 << k) != 0 {
 					continue;
 				}
 				seen |= 1 << k;
-			}
+				Some(k)
+			};
 			let unit = &h.gs.units[u];
 			let (r#type, x, y, state) = (unit.r#type, unit.x, unit.y, unit.state);
 			Unit::start_turn(&mut h.cx(), u);
@@ -83,10 +86,9 @@ pub fn test_unit_turns(h: &mut Harness) {
 			h.set_crt_rng(SEED);
 			Unit::take_turn(&mut h.cx(), u);
 			let after = find_unit(&h.gs, this);
-			let name = if k < 0 {
-				format!("{fixture}_barbarian")
-			} else {
-				format!("{fixture}_strategy_{k}")
+			let name = match strategy {
+				None => format!("{fixture}_barbarian"),
+				Some(k) => format!("{fixture}_strategy_{k}"),
 			};
 			let gs = &*h.gs;
 			let goto = after.map_or("-".to_owned(), |a| {
@@ -166,16 +168,15 @@ pub fn test_player_unit_orders(h: &mut Harness) {
 /// a capital whatever the world. The world's seed is new each run;
 /// CIV3R_RULE_SEED repeats one. The person's turn is not played.
 pub fn test_first_turn_capitals(h: &mut Harness) {
-	let mut world = 0u32;
-	if let Ok(fixed) = std::env::var("CIV3R_RULE_SEED") {
-		world = match fixed
+	let mut world = std::env::var("CIV3R_RULE_SEED").map_or(0, |fixed| {
+		match fixed
 			.strip_prefix("0x")
 			.or_else(|| fixed.strip_prefix("0X"))
 		{
 			Some(hex) => u32::from_str_radix(hex, 16).unwrap_or(0),
 			None => fixed.parse().unwrap_or(0),
-		};
-	}
+		}
+	});
 	while world == 0 {
 		let now = std::time::SystemTime::now()
 			.duration_since(std::time::UNIX_EPOCH)
@@ -190,17 +191,15 @@ pub fn test_first_turn_capitals(h: &mut Harness) {
 		);
 	};
 	h.new_game(world);
-	let mut ais = Vec::new();
-	for id in 1..Player::COUNT as i32 {
-		if !is_ai(&h.gs, id) {
-			continue;
-		}
+	let ais: Vec<i32> = (1..Player::COUNT as i32)
+		.filter(|&id| is_ai(&h.gs, id))
+		.collect();
+	for &id in &ais {
 		require(
 			h,
 			h.gs.players[id as usize].city_count == 0,
 			"No AI has a city before the first turn",
 		);
-		ais.push(id);
 	}
 	require(h, !ais.is_empty(), "The new game has AI players");
 	let turn = h.gs.game.turn;
@@ -680,28 +679,20 @@ pub fn test_offers_to_human(h: &mut Harness) {
 				.hex("crt_rng", h.crt_rng());
 			h.check_in("player_ai_offer_alliance", "0x0043dbc0", &name, r);
 
-			let (mut theirs_tech, mut ours_tech) = (-1, -1);
-			for t in 0..h.gs.scenario.tech_count {
-				if theirs_tech < 0
-					&& Player::has_tech(&h.gs, id, t)
-					&& Player::can_research(&h.gs, 1, t)
-				{
-					theirs_tech = t;
-				}
-				if ours_tech < 0
-					&& Player::has_tech(&h.gs, 1, t)
-					&& Player::can_research(&h.gs, id, t)
-				{
-					ours_tech = t;
-				}
-			}
+			// The first tech one of the two has that the other can learn.
+			let first_to_trade = |from: i32, to: i32| {
+				(0..h.gs.scenario.tech_count).find(|&t| {
+					Player::has_tech(&h.gs, from, t) && Player::can_research(&h.gs, to, t)
+				})
+			};
+			let (theirs_tech, ours_tech) = (first_to_trade(id, 1), first_to_trade(1, id));
 			const ITEM_TECH: i32 = 8;
 			let mut counter = Record::new()
-				.add("ai_tech", theirs_tech)
-				.add("human_tech", ours_tech);
+				.add("ai_tech", theirs_tech.unwrap_or(-1))
+				.add("human_tech", ours_tech.unwrap_or(-1));
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			if theirs_tech >= 0 {
+			if let Some(theirs_tech) = theirs_tech {
 				// The human asks for the AI's tech and asks what it wants
 				// for it (`civ3_ui::diplomacy::diplomacy_click`,
 				// say_ask_for_counter).
@@ -711,7 +702,7 @@ pub fn test_offers_to_human(h: &mut Harness) {
 					Player::make_up_deal(&mut h.cx(), id, &mut offered, &mut asked, 1, 0, 1, true);
 				counter = counter.add("wants", made).add("wanted", terms(&offered));
 			}
-			if ours_tech >= 0 {
+			if let Some(ours_tech) = ours_tech {
 				// The human offers its tech and asks what the AI gives for it
 				// (say_ask_for_exchange).
 				let (mut given, mut offered): (TripleList, TripleList) = (offer(), offer());
@@ -728,22 +719,17 @@ pub fn test_offers_to_human(h: &mut Harness) {
 
 /// The human's units the AI sees in its territory, which its warning names
 /// the nearest city for (0x004380f0's search).
-fn visible_intruders(gs: &GameState, ai: i32) -> i32 {
+fn visible_intruders(gs: &GameState, ai: i32) -> usize {
 	let ai_id = gs.players[ai as usize].id;
-	let mut count = 0;
-	for id in 0..=gs.unit_list.last {
-		let Some(u) = find_unit(gs, id) else {
-			continue;
-		};
-		if gs.units[u].owner != 1 || !Unit::is_visible_to(gs, u, ai_id, 0) {
-			continue;
-		}
-		let (x, y) = xy(gs, u);
-		if i32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) == ai_id {
-			count += 1;
-		}
-	}
-	count
+	(0..=gs.unit_list.last)
+		.filter_map(|id| find_unit(gs, id))
+		.filter(|&u| {
+			let (x, y) = xy(gs, u);
+			gs.units[u].owner == 1
+				&& Unit::is_visible_to(gs, u, ai_id, 0)
+				&& i32::from(gs.tiles[tile_at(gs, x, y)].get_territory()) == ai_id
+		})
+		.count()
 }
 
 /// The AI's meetings with the human of a single-player game, which open the
@@ -821,12 +807,12 @@ pub fn test_hotseat_proposals(h: &mut Harness) {
 		let money = gold(&h.gs, human_id);
 		h.gs.players[hu].set_treasury(money + 1000);
 		let pottery = (0..h.gs.scenario.tech_count)
-			.find(|&t| scenario::tech(&h.gs, t).name.view() == b"Pottery")
-			.unwrap_or(h.gs.scenario.tech_count);
+			.find(|&t| scenario::tech(&h.gs, t).name.view() == b"Pottery");
 		h.require(
-			pottery < h.gs.scenario.tech_count && Player::can_research(&h.gs, human_id, pottery),
+			pottery.is_some_and(|pottery| Player::can_research(&h.gs, human_id, pottery)),
 			"India can learn Pottery",
 		);
+		let pottery = pottery.unwrap();
 		if !Player::has_tech(&h.gs, RIVAL_ID as i32, pottery) {
 			Player::unlock_technology(&mut h.cx(), RIVAL_ID as i32, pottery, 0, 1, 1);
 		}
@@ -888,41 +874,37 @@ pub fn test_spawned_unit_turns(h: &mut Harness) {
 			h.load_save(save);
 			let a = ai as i32;
 			h.require(is_ai(&h.gs, a), "The saved rival is an AI");
-			let mut port = None;
-			for id in 0..=h.gs.city_list.last {
-				let Some(city) = find_city(&h.gs, id) else {
-					continue;
-				};
-				let (x, y) = city_xy(&h.gs, city);
-				let (mut direction, mut sea) = (0, 0);
-				if owner(&h.gs, city) == a
-					&& Map::sea_direction(
-						&h.gs,
-						x,
-						y,
-						owner(&h.gs, city),
-						Some(&mut direction),
-						Some(&mut sea),
-					)
-					&& direction > 0
-				{
-					port = Some(city);
-					break;
-				}
-			}
+			let port = (0..=h.gs.city_list.last)
+				.filter_map(|id| find_city(&h.gs, id))
+				.find(|&city| {
+					let (x, y) = city_xy(&h.gs, city);
+					let (mut direction, mut sea) = (0, 0);
+					owner(&h.gs, city) == a
+						&& Map::sea_direction(
+							&h.gs,
+							x,
+							y,
+							owner(&h.gs, city),
+							Some(&mut direction),
+							Some(&mut sea),
+						)
+						&& direction > 0
+				});
 			h.require(port.is_some(), "The AI has a port");
 			let port = port.unwrap();
 			// The scenario has two Nuclear Submarines; the second is the
 			// missile carrier (strategy 17).
-			let mut r#type = type_named(&h.gs, type_name);
-			if type_name == "Nuclear Submarine" {
-				for id in r#type + 1..h.gs.scenario.unit_type_count {
-					if super::type_name_is(&h.gs, id, type_name) {
-						r#type = id;
-					}
+			let r#type = type_named(&h.gs, type_name).map(|first| {
+				if type_name != "Nuclear Submarine" {
+					return first;
 				}
-			}
-			h.require(r#type >= 0, "The stock rules have the unit");
+				(first + 1..h.gs.scenario.unit_type_count)
+					.rev()
+					.find(|&id| super::type_name_is(&h.gs, id, type_name))
+					.unwrap_or(first)
+			});
+			h.require(r#type.is_some(), "The stock rules have the unit");
+			let r#type = r#type.unwrap();
 			let (px, py) = city_xy(&h.gs, port);
 			let u = Player::spawn_unit(&mut h.cx(), a, r#type, px, py, -1, -1, 1, 0, -1);
 			h.require(u.is_some(), "The debug creator places the unit in the port");
@@ -1129,7 +1111,7 @@ pub fn test_unit_searches(h: &mut Harness) {
 				let bombard = Unit::ai_bombard_value(&mut h.cx(), u, x, y, 0);
 				let strike = Unit::ai_strike_value(&mut h.gs, u, x, y);
 				let airdrop = Unit::ai_airdrop_value(&mut h.gs, u, x, y);
-				values.push_str(&format!("{pillage}/{bombard}/{strike}/{airdrop};"));
+				write!(values, "{pillage}/{bombard}/{strike}/{airdrop};").unwrap();
 			}
 			let r = r
 				.add("around", values)
@@ -1179,20 +1161,22 @@ pub fn test_deals_and_capital(h: &mut Harness) {
 					let mine_count = my_list.nodes[m].item[1];
 					if my_list.nodes[m].item[2] <= h.gs.game.turn {
 						let ended = Player::deal_ends(&mut h.gs, id, t, m, k) != 0;
-						ends.push_str(&format!("{id}>{k}:{} ", if ended { "1" } else { "0" }));
+						write!(ends, "{id}>{k}:{} ", u8::from(ended)).unwrap();
 						deals += 1;
 					}
 					let their_list = &h.gs.players[k as usize].lists[id as usize];
-					let mut n = 0;
-					while n <= their_count && theirs.is_some() {
-						theirs = their_list.nodes[theirs.unwrap()].next;
-						n += 1;
+					for _ in 0..=their_count {
+						let Some(t) = theirs else {
+							break;
+						};
+						theirs = their_list.nodes[t].next;
 					}
 					let my_list = &h.gs.players[id as usize].lists[k as usize];
-					let mut n = 0;
-					while n <= mine_count && mine.is_some() {
-						mine = my_list.nodes[mine.unwrap()].next;
-						n += 1;
+					for _ in 0..=mine_count {
+						let Some(m) = mine else {
+							break;
+						};
+						mine = my_list.nodes[m].next;
 					}
 				}
 			}
@@ -1211,32 +1195,15 @@ pub fn test_deals_and_capital(h: &mut Harness) {
 			.hex("crt_rng", h.crt_rng());
 		h.check_in("player_deal_ends", "0x004398b0", &fixture, r);
 
-		for id in 2..Player::COUNT as i32 {
-			if !is_ai(&h.gs, id) {
-				continue;
-			}
-			let capital = h.gs.players[id as usize].capital;
-			let mut largest: Option<CityRef> = None;
-			for c in 0..=h.gs.city_list.last {
-				let Some(city) = find_city(&h.gs, c) else {
-					continue;
-				};
-				if owner(&h.gs, city) != id || h.gs.cities[city].id == capital {
-					continue;
-				}
-				if largest.is_none_or(|l| {
-					h.gs.cities[city].population.size > h.gs.cities[l].population.size
-				}) {
-					largest = Some(city);
-				}
-			}
-			if largest.is_none() {
-				continue;
-			}
-			let before = capital;
+		// The first AI with a city besides its capital.
+		let moved = (2..Player::COUNT as i32)
+			.filter(|&id| is_ai(&h.gs, id))
+			.find_map(|id| Some((id, largest_other_city(&h.gs, id)?)));
+		if let Some((id, largest)) = moved {
+			let before = h.gs.players[id as usize].capital;
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			Player::set_capital(&mut h.cx(), id, largest);
+			Player::set_capital(&mut h.cx(), id, Some(largest));
 			let r = Record::new()
 				.add("before", before)
 				.add("capital", h.gs.players[id as usize].capital)
@@ -1249,7 +1216,21 @@ pub fn test_deals_and_capital(h: &mut Harness) {
 				format!("{fixture}_{id}"),
 				r,
 			);
-			break;
 		}
 	}
+}
+
+/// The player's largest city but its capital, the first of the largest.
+fn largest_other_city(gs: &GameState, player: i32) -> Option<CityRef> {
+	let capital = gs.players[player as usize].capital;
+	let mut largest: Option<CityRef> = None;
+	for city in (0..=gs.city_list.last).filter_map(|c| find_city(gs, c)) {
+		if owner(gs, city) != player || gs.cities[city].id == capital {
+			continue;
+		}
+		if largest.is_none_or(|l| gs.cities[city].population.size > gs.cities[l].population.size) {
+			largest = Some(city);
+		}
+	}
+	largest
 }

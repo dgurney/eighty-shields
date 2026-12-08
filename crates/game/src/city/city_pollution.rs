@@ -1,9 +1,7 @@
 //! A city's pollution, what its population and its buildings make, and the
 //! pollution that may appear on a tile of its area each turn.
 //!
-//! The original inlines the tests of its buildings in the total, and the
-//! tiles' index as tile_at's; neighbor_offset's offsets are locals whose
-//! addresses it passes, which stay locals here.
+//! The original inlines the tests of its buildings in the total.
 
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -21,7 +19,7 @@ const STR_POLLUTION: &[u8] = b"POLLUTION";
 // pause.
 const AREA_TILES: i32 = 20;
 const PERCENT: i32 = 100;
-const MESSAGE_PAUSE: u32 = 1;
+const MESSAGE_PAUSE: i32 = 1;
 
 /// The city's largest size (RULE city_level_max_size[1]), above which its
 /// citizens pollute.
@@ -33,20 +31,14 @@ fn city_max_size(gs: &GameState) -> i32 {
 /// the flag.
 fn any_with(gs: &GameState, city: CityRef, flag: u32) -> bool {
 	let owner = i32::from(gs.cities[city].owner);
-	let mut count = 0;
-	let mut b = 0;
-	while b < gs.scenario.building_count {
-		if City::has_improvement(gs, city, b, true) {
-			let tech = scenario::building(gs, b).obsolete_by;
-			if !(tech >= 0 && Player::has_tech(gs, owner, tech))
-				&& scenario::building(gs, b).flags & flag != 0
-			{
-				count += 1;
-			}
+	(0..gs.scenario.building_count).any(|b| {
+		if !City::has_improvement(gs, city, b, true) {
+			return false;
 		}
-		b += 1;
-	}
-	count != 0
+		let tech = scenario::building(gs, b).obsolete_by;
+		!(tech >= 0 && Player::has_tech(gs, owner, tech))
+			&& scenario::building(gs, b).flags & flag != 0
+	})
 }
 
 /// Its citizens' over the city's largest size, 1 with mass transit
@@ -76,12 +68,12 @@ fn from_buildings(gs: &GameState, city: CityRef) -> i32 {
 
 impl City {
 	/// Its citizens' pollution, of those over the city's largest size.
-	pub fn pollution_from_population(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn pollution_from_population(gs: &GameState, city: CityRef) -> i32 {
 		from_population(gs, city)
 	}
 
 	/// Its buildings', 1 with a building that reduces it.
-	pub fn pollution_from_buildings(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn pollution_from_buildings(gs: &GameState, city: CityRef) -> i32 {
 		from_buildings(gs, city)
 	}
 
@@ -106,25 +98,19 @@ impl City {
 			return;
 		}
 		let start = gs.game.random.draw(AREA_TILES as u32) & 0xFFFF;
-		let (mut dx, mut dy) = (0, 0);
 		for i in 1..=AREA_TILES {
+			let (mut dx, mut dy) = (0, 0);
 			neighbor_offset((i + start) % AREA_TILES + 1, &mut dx, &mut dy);
 			let gs = &*cx.gs;
 			let m = &gs.scenario.map;
 			let c = &gs.cities[city];
 			let x = m.wrap_x(i32::from(c.x) + dx);
 			let y = m.wrap_y(i32::from(c.y) + dy);
-			if x < 0 || x >= m.width || y < 0 || y >= m.height {
+			if !m.in_bounds(x, y) {
 				continue;
 			}
-			let index = ((((m.width >> 1) as u32).wrapping_mul(y as u32)
-				+ ((x as u32 & 0xFFFF) >> 1))
-				& 0xFFFF) as i32;
-			let tile = m.tile(gs, index);
-			if i32::from(gs.tiles[tile].city_area) != c.id {
-				continue;
-			}
-			if gs.tiles[tile].is_water() != 0 {
+			let tile = m.tile_at(gs, x, y);
+			if i32::from(gs.tiles[tile].city_area) != c.id || gs.tiles[tile].is_water() != 0 {
 				continue;
 			}
 			Tile::set_flags(cx, tile, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);
@@ -132,10 +118,10 @@ impl City {
 			if i32::from(c.owner) != cx.ui.screen_player() {
 				return;
 			}
-			let (cx_, cy_, name) = (i32::from(c.x), i32::from(c.y), c.name.view().to_vec());
+			let (city_x, city_y, name) = (i32::from(c.x), i32::from(c.y), c.name.view().to_vec());
 			text_param_string(cx.es, 0, &name, -1, -1);
 			cx.ui
-				.map_message(cx.gs, cx.es, cx_, cy_, STR_POLLUTION, MESSAGE_PAUSE as i32);
+				.map_message(cx.gs, cx.es, city_x, city_y, STR_POLLUTION, MESSAGE_PAUSE);
 			return;
 		}
 	}

@@ -9,7 +9,7 @@ use crate::state::UiCx;
 
 impl Civilopedia {
 	/// `uint32_t is_running_modal()`, slot 0x118: the network's poll.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
 		crate::game::folded_methods::form_poll_network(cx)
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.

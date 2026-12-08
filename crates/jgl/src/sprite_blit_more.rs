@@ -46,13 +46,13 @@ fn clipped(
 		let s = sprite::live(jgl, sprite);
 		(s.width, s.height)
 	};
-	let mut r = Rect {
+	let r = Rect {
 		left: x,
 		top: y,
 		right: ((width as u32) + (x as u32)) as i32,
 		bottom: ((height as u32) + (y as u32)) as i32,
 	};
-	blit::clip(surface::live(jgl, surface), &mut r).then_some(r)
+	blit::clip(surface::live(jgl, surface), r)
 }
 
 /// The sprite's own pixels, which these draws read.
@@ -160,11 +160,12 @@ fn walk_8_to_8<P: FnMut(u8, &mut [u8], u32)>(
 		x,
 		y,
 		&scale,
-		&ratios,
+		ratios,
 		from_pitch,
 		to_pitch,
 		pixel,
-	)
+	);
+	OK
 }
 
 impl Sprite {
@@ -645,12 +646,12 @@ impl Sprite {
 			(sp.width, sp.height)
 		};
 		// The rectangle where the original's frame has it (ebp-0x14).
-		let (mut r, _, _) = blit::scaled_rect(width, height, x, y, &ratios);
+		let (scaled, _, _) = blit::scaled_rect(width, height, x, y, ratios);
 		let under = under.expect("a blended draw's surface under it is given");
-		if !blit::clip(surface::live(jgl, under), &mut r) {
+		let Some(r) = blit::clip(surface::live(jgl, under), scaled) else {
 			surface::live(jgl, under).unlock(1);
 			return OK;
-		}
+		};
 		let Some(palette) = palette_of(jgl, sprite, global) else {
 			surface::live(jgl, under).unlock(1);
 			return NO_PALETTE;
@@ -665,7 +666,7 @@ impl Sprite {
 			.expect("a blended draw's surface under it has pixels");
 		let mut from_under = at + offset;
 		let mut to = onto_pixels.expect("a blended draw's surface has pixels").0 + offset;
-		let mut rows = (r.bottom as u32) - to_top;
+		let rows = (r.bottom as u32) - to_top;
 		let walked = (r.right as u32) - to_left;
 		let to_next = 2 * (to_pitch - walked);
 		// The step through the sprite for each pixel of the surface, in 16.16
@@ -685,8 +686,9 @@ impl Sprite {
 		let count = (walked - 1) << 16;
 		let (onto_dc, under_dc) = (surface::live(jgl, onto).dc, surface::live(jgl, under).dc);
 		let indices = heap(jgl, sprite);
+		// The clip leaves at least one row.
 		lend(onto_dc, Source::Surface(under_dc), |pixels, reads| {
-			loop {
+			for _ in 0..rows {
 				let mut counter = count;
 				loop {
 					let index =
@@ -705,10 +707,6 @@ impl Sprite {
 				from_under += to_next;
 				to += to_next;
 				from += next;
-				rows -= 1;
-				if rows == 0 {
-					break;
-				}
 			}
 		});
 		OK

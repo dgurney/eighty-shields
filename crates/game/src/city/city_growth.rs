@@ -1,6 +1,7 @@
 //! A city's growth each turn, the food it stores, its starvation, and the
 //! citizens it gains.
 
+use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
@@ -12,7 +13,6 @@ use crate::state::{Cx, GameState, map, player, scenario};
 
 const STR_STARVE: &[u8] = b"STARVE";
 
-const NONE: u32 = 0xFFFF_FFFF;
 // The largest city, and the area's tiles (neighbor_offset's 0 to 20).
 const LARGEST_SIZE: i32 = 0xff;
 const AREA_TILES: i32 = 21;
@@ -23,29 +23,16 @@ const GROWS_CITIES: u32 = 0x200;
 // needs an improvement to grow, which its popup's fourth choice sets.
 const NO_GROWTH_REPORTS: u32 = 0x40_0000;
 
-fn saturated_plus_one(v: i32) -> i32 {
-	if ((v as u32).wrapping_add(1) as i32) >= i32::MAX {
-		i32::MAX
-	} else {
-		v + 1
-	}
-}
-
-/// A new citizen of its owner's race in its list, its slot into `id_at`,
-/// its size one more and its tiles' yields none; none where the list gives
-/// none.
-fn add_citizen(gs: &mut GameState, city: CityRef, id_at: &mut i32) -> bool {
-	let c = &mut gs.cities[city];
-	let Some(z) = c.citizens.add(&mut gs.citizens, Some(id_at)) else {
-		return false;
-	};
+/// A new citizen of its owner's race in its list, its size one more and its
+/// tiles' yields none.
+fn add_citizen(gs: &mut GameState, city: CityRef) {
+	let (z, index) = gs.cities[city].citizens.add(&mut gs.citizens);
 	let race = player(gs, u32::from(gs.cities[city].owner)).race;
 	let id = gs.cities[city].id;
-	Citizen::init(gs, z, *id_at, id, race);
+	Citizen::init(gs, z, index, id, race);
 	let c = &mut gs.cities[city];
-	c.population.size = saturated_plus_one(c.population.size);
+	c.population.size += 1;
 	c.tile_yields = [0; 3];
-	true
 }
 
 impl City {
@@ -59,35 +46,27 @@ impl City {
 	/// Growing, it keeps half its box where it has a granary not obsolete,
 	/// else none; it gains a citizen, and another where its owner has a wonder
 	/// that grows cities and it needs no improvement.
-	///
-	/// Its locals share the original's frame slots: the first citizen's id
-	/// with the own tile's y offset, the second citizen's id with the y
-	/// offsets of the tiles around.
 	pub fn grow(cx: &mut Cx<'_>, city: CityRef) {
-		let mut first_id_and_own_dy = 0;
-		let mut second_id_and_dy = 0;
-		let mut dx = 0;
 		let own = cx.gs.cities[city].owner;
-		let x = i32::from(cx.gs.cities[city].x) as u32;
-		let y = i32::from(cx.gs.cities[city].y) as u32;
+		let x = i32::from(cx.gs.cities[city].x);
+		let y = i32::from(cx.gs.cities[city].y);
 		let c = &mut cx.gs.cities[city];
 		c.food = (c.food as u32).wrapping_add(c.yields[City::FOOD_SURPLUS as usize] as u32) as i32;
 		if c.food < 0 {
 			c.food = 0;
 			if i32::from(own) == cx.ui.screen_player() && !is_multiplayer(cx.gs) {
 				let name = cx.gs.cities[city].name.view().to_vec();
-				text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
-				cx.ui
-					.map_message(cx.gs, cx.es, x as i32, y as i32, STR_STARVE, 1);
+				text_param_string(cx.es, 0, &name, -1, -1);
+				cx.ui.map_message(cx.gs, cx.es, x, y, STR_STARVE, 1);
 			}
 			City::remove_population(cx, city, 1, -1, true);
 			if cx.gs.cities[city].population.size == 0 {
 				City::raze(cx, city, i32::from(own), false);
-				if cx.ui.tile_on_screen(cx.gs, x as i32, y as i32, 0, 0) {
+				if cx.ui.tile_on_screen(cx.gs, x, y, 0, 0) {
 					let screen_id = player(cx.gs, cx.ui.screen_player() as u32).id;
 					let c = &cx.gs.cities[city];
 					let t = map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y));
-					if cx.gs.tiles[t].explored & (1u32 << (screen_id as u32 & 31)) != 0 {
+					if cx.gs.tiles[t].explored & bit(screen_id) != 0 {
 						cx.ui.redraw_map();
 					}
 				}
@@ -97,7 +76,7 @@ impl City {
 				Player::check_elimination(cx, i32::from(own), i32::from(landmass), 0, false);
 				return;
 			}
-			cx.ui.redraw_explored_tile(cx.gs, cx.es, x as i32, y as i32);
+			cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
 			return;
 		}
 		let r#box = |gs: &mut GameState| {
@@ -125,47 +104,33 @@ impl City {
 			return;
 		}
 		let gs = &mut *cx.gs;
-		let mut granaries = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) {
-				let obsolete = scenario::building(gs, b).obsolete_by;
-				if !(obsolete >= 0
-					&& Player::has_tech(gs, i32::from(gs.cities[city].owner), obsolete))
-					&& scenario::building(gs, b).flags & Building::DOUBLES_CITY_GROWTH != 0
-				{
-					granaries += 1;
-				}
+		let granary = (0..gs.scenario.building_count).any(|b| {
+			if !City::has_improvement(gs, city, b, true) {
+				return false;
 			}
-			b += 1;
-		}
-		if granaries > 0 {
-			let size = gs.cities[city].population.size;
-			let rules = &gs.scenario.rules;
-			let level = if size > rules.city_level_max_size[1] {
-				2
-			} else if size > rules.city_level_max_size[0] {
-				1
-			} else {
-				0
-			};
+			let obsolete = scenario::building(gs, b).obsolete_by;
+			!(obsolete >= 0 && Player::has_tech(gs, i32::from(gs.cities[city].owner), obsolete))
+				&& scenario::building(gs, b).flags & Building::DOUBLES_CITY_GROWTH != 0
+		});
+		gs.cities[city].food = if granary {
+			let level = City::size_level(gs, city);
 			let factor = Player::food_cost_factor(gs, i32::from(gs.cities[city].owner), false);
-			gs.cities[city].food = (factor as u32)
+			(factor as u32)
 				.wrapping_mul((level + 1) as u32)
 				.wrapping_mul(2) as i32
-				/ 2;
+				/ 2
 		} else {
-			gs.cities[city].food = 0;
-		}
-		if gs.cities[city].population.size < LARGEST_SIZE
-			&& add_citizen(gs, city, &mut first_id_and_own_dy)
-		{
+			0
+		};
+		if gs.cities[city].population.size < LARGEST_SIZE {
+			add_citizen(gs, city);
 			City::add_or_remove_tile_yield(gs, city, 0, true);
 			for n in 1..AREA_TILES {
-				neighbor_offset(n, &mut dx, &mut second_id_and_dy);
+				let (mut dx, mut dy) = (0, 0);
+				neighbor_offset(n, &mut dx, &mut dy);
 				let m = &gs.scenario.map;
-				let tx = m.wrap_x(x.wrapping_add(dx as u32) as i32);
-				let ty = m.wrap_y(y.wrapping_add(second_id_and_dy as u32) as i32);
+				let tx = m.wrap_x(x + dx);
+				let ty = m.wrap_y(y + dy);
 				if !m.in_bounds(tx, ty) {
 					continue;
 				}
@@ -181,15 +146,11 @@ impl City {
 		if Player::count_wonders_with_flag(gs, owner, GROWS_CITIES, None) > 0
 			&& City::requires_improvement_to_grow(gs, city) == -1
 			&& gs.cities[city].population.size < LARGEST_SIZE
-			&& add_citizen(gs, city, &mut second_id_and_dy)
 		{
-			neighbor_offset(0, &mut dx, &mut first_id_and_own_dy);
+			add_citizen(gs, city);
+			// Its own tile's yields, at neighbor_offset's (0, 0).
 			let m = &gs.scenario.map;
-			let tx = m.wrap_x(x.wrapping_add(dx as u32) as i32);
-			// The original keeps ty in its frame (0x004b25d7), where only the
-			// loop's argument reads it (0x004b25e6): nothing takes the slot's
-			// address, and the function reads it no more before it returns.
-			let ty = m.wrap_y(y.wrapping_add(first_id_and_own_dy as u32) as i32);
+			let (tx, ty) = (m.wrap_x(x), m.wrap_y(y));
 			if m.in_bounds(tx, ty) {
 				for k in 0..3 {
 					let v = City::tile_yield_at(gs, city, k, tx, ty);
@@ -208,6 +169,6 @@ impl City {
 			City::recompute_happiness(gs, city);
 			City::assign_citizens(gs, city, 0);
 		}
-		cx.ui.redraw_explored_tile(cx.gs, cx.es, x as i32, y as i32);
+		cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
 	}
 }

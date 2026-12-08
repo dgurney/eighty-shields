@@ -22,50 +22,47 @@ fn site_value(gs: &mut GameState, x: i32, y: i32, player: i32) -> i32 {
 pub fn test_city_sites(h: &mut Harness) {
 	h.load_save("saves/rome_borders_buildings.SAV");
 	let (mut own_city, mut foreign, mut open) = (false, false, false);
-	let height = h.gs.scenario.map.height;
-	let mut y = 0;
-	while y < height && !(own_city && foreign && open) {
-		let mut x = y & 1;
-		while x < h.gs.scenario.map.width && !(own_city && foreign && open) {
-			let (cx, cy) = (x, y);
-			x += 2;
+	let (width, height) = (h.gs.scenario.map.width, h.gs.scenario.map.height);
+	'search: for y in 0..height {
+		for x in ((y & 1)..width).step_by(2) {
 			let gs = &*h.gs;
-			let tile = &gs.tiles[tile_at(gs, cx, cy)];
+			let tile = &gs.tiles[tile_at(gs, x, y)];
 			if tile.is_water() != 0 {
 				continue;
 			}
 			let o = i32::from(tile.get_territory());
 			let has_city = tile.has_city();
-			let name;
-			if !own_city && o == 1 && has_city {
-				name = "occupied_city";
+			let name = if !own_city && o == 1 && has_city {
 				own_city = true;
+				"occupied_city"
 			} else if !foreign && o > 1 && !has_city {
-				name = "foreign_territory";
 				foreign = true;
+				"foreign_territory"
 			} else if !open
 				&& o == 0
 				&& !has_city
 				&& tile.unit == -1
-				&& Map::city_site_blocked(gs, cx, cy, 1, true) == 0
+				&& Map::city_site_blocked(gs, x, y, 1, true) == 0
 			{
-				name = "open_land";
 				open = true;
+				"open_land"
 			} else {
 				continue;
-			}
+			};
 			// Settlers score a site for their owner. The separate map
 			// slot scores starting sites without a player (0x005d3830).
 			h.set_game_rng(SEED);
-			let value = site_value(&mut h.gs, cx, cy, 1);
+			let value = site_value(&mut h.gs, x, y, 1);
 			let r = Record::new()
-				.add("x", cx)
-				.add("y", cy)
+				.add("x", x)
+				.add("y", y)
 				.add("value", value)
 				.hex("rng", h.game_rng());
 			h.check(name, r);
+			if own_city && foreign && open {
+				break 'search;
+			}
 		}
-		y += 1;
 	}
 	h.require(
 		own_city && foreign && open,
@@ -100,44 +97,42 @@ pub fn test_site_radius(h: &mut Harness) {
 
 pub fn test_site_advice_details(h: &mut Harness) {
 	h.load_save("saves/persia_before_first_city.SAV");
-	for id in 0..=h.gs.unit_list.last {
-		let Some(settler) = find_unit(&h.gs, id) else {
-			continue;
-		};
-		if h.gs.units[settler].owner != 1 || !unit_named(&h.gs, settler, "Settler") {
-			continue;
-		}
-		// The tutorial asks for the score and details at the settler's
-		// own position using a zeroed eleven-word buffer (0x005b1050).
-		let mut values = [0i32; 11];
-		h.set_game_rng(SEED);
-		let (x, y) = xy(&h.gs, settler);
-		let o = h.gs.units[settler].owner;
-		let value = Game::city_site_value(&mut h.gs, x, y, o, false, Some(&mut values));
-		h.require(
-			value > 0,
-			"The settler's starting tile is a valid city site",
-		);
-		let r = Record::new()
-			.add("x", x)
-			.add("y", y)
-			.add("value", value)
-			.add("food", values[0])
-			.add("shields", values[1])
-			.add("commerce", values[2])
-			.add("fresh_water", values[3])
-			.add("sea", values[4])
-			.add("luxuries", values[5])
-			.add("food_shields", values[6])
-			.add("food_commerce", values[7])
-			.add("rich", values[8])
-			.add("some", values[9])
-			.add("barren", values[10])
-			.hex("rng", h.game_rng());
-		h.check("tutorial_settler_details", r);
-		return;
-	}
-	h.require(false, "Persia has a settler before its first city");
+	let settler = (0..=h.gs.unit_list.last)
+		.filter_map(|id| find_unit(&h.gs, id))
+		.find(|&u| h.gs.units[u].owner == 1 && unit_named(&h.gs, u, "Settler"));
+	h.require(
+		settler.is_some(),
+		"Persia has a settler before its first city",
+	);
+	let settler = settler.unwrap();
+	// The tutorial asks for the score and details at the settler's own
+	// position using a zeroed eleven-word buffer (0x005b1050).
+	let mut values = [0i32; 11];
+	h.set_game_rng(SEED);
+	let (x, y) = xy(&h.gs, settler);
+	let o = h.gs.units[settler].owner;
+	let value = Game::city_site_value(&mut h.gs, x, y, o, false, Some(&mut values));
+	h.require(
+		value > 0,
+		"The settler's starting tile is a valid city site",
+	);
+	let r = Record::new()
+		.add("x", x)
+		.add("y", y)
+		.add("value", value)
+		.add("food", values[0])
+		.add("shields", values[1])
+		.add("commerce", values[2])
+		.add("fresh_water", values[3])
+		.add("sea", values[4])
+		.add("luxuries", values[5])
+		.add("food_shields", values[6])
+		.add("food_commerce", values[7])
+		.add("rich", values[8])
+		.add("some", values[9])
+		.add("barren", values[10])
+		.hex("rng", h.game_rng());
+	h.check("tutorial_settler_details", r);
 }
 
 pub fn test_start_sites(h: &mut Harness) {
@@ -274,26 +269,23 @@ pub fn test_chokepoint_score(h: &mut Harness) {
 	const X_RADIUS: i32 = 14;
 	const Y_RADIUS: i32 = 8;
 	for y in CY - Y_RADIUS..=CY + Y_RADIUS {
-		let mut x = CX - X_RADIUS + (y & 1);
-		while x <= CX + X_RADIUS {
+		for x in (CX - X_RADIUS + (y & 1)..=CX + X_RADIUS).step_by(2) {
 			let tile = tile_at(&h.gs, x, y);
 			let clear = h.gs.tiles[tile].is_water() != 0
 				&& h.gs.tiles[tile].get_resource() == -1
 				&& count_units_at(&mut h.gs, x, y, 0, -1, -1, -1) == 0;
 			h.require(clear, "The saved water around the custom island is clear");
-			x += 2;
 		}
 	}
 	// The tile's terrain slot (0x128) also paints the custom world's
 	// terrain, then the original finds and marks its landmasses.
 	for y in CY - 5..=CY + 5 {
-		let mut x = CX - 12 + (y & 1);
-		while x <= CX + 12 {
-			if !(x > CX - 2 && x < CX + 2 && (x != CX || y != CY)) {
+		for x in (CX - 12 + (y & 1)..=CX + 12).step_by(2) {
+			let strait = (CX - 1..=CX + 1).contains(&x) && (x, y) != (CX, CY);
+			if !strait {
 				let tile = tile_at(&h.gs, x, y);
 				Tile::set_terrain_at(&mut h.cx(), tile, Tile::GRASSLAND, x, y);
 			}
-			x += 2;
 		}
 	}
 	Map::find_landmasses(&mut h.gs);
@@ -319,142 +311,139 @@ pub fn test_chokepoint_score(h: &mut Harness) {
 
 pub fn test_first_settler(h: &mut Harness) {
 	h.load_save("saves/persia_before_first_city.SAV");
-	for id in 0..=h.gs.unit_list.last {
-		let Some(settler) = find_unit(&h.gs, id) else {
-			continue;
-		};
-		let owner_id = h.gs.units[settler].owner as u32;
-		if owner_id == 0 || h.gs.game.human_players & (1 << owner_id) != 0 {
-			continue;
-		}
-		let o = owner_id as i32;
-		if h.gs.players[o as usize].city_count != 0 || !unit_named(&h.gs, settler, "Settler") {
-			continue;
-		}
-		let (x, y) = xy(&h.gs, settler);
-		let settler_type = h.gs.units[settler].r#type;
-		// The AI's first-city branch at 0x0045f630 checks that its
-		// starting tile permits founding before the site search.
-		h.require(
-			Map::city_site_blocked(&h.gs, x, y, o, true) == 0,
-			"Rival's first settler can found on its starting tile",
-		);
-		h.set_game_rng(SEED);
-		h.set_crt_rng(SEED);
-		Unit::ai_move_settler(&mut h.cx(), settler);
-		let city = city_at(&h.gs, x, y);
-		let p = &h.gs.players[o as usize];
-		let r = Record::new()
-			.add("owner", owner_id)
-			.add("x", x)
-			.add("y", y)
-			.add("cities", p.city_count)
-			.add(
-				"capital",
-				city.is_some_and(|c| p.capital == h.gs.cities[c].id),
-			)
-			.add("settler_survives", find_unit(&h.gs, id).is_some())
-			.hex("rng", h.game_rng())
-			.hex("crt_rng", h.crt_rng());
-		h.check("first_city", r);
-		h.require(
-			city.is_some() && h.gs.players[o as usize].flags & 4 != 0,
-			"The rival founds its capital and can expand",
-		);
-		// A built settler starts at its own city. The debug unit creator
-		// can supply it without taking more turns in the saved world.
-		let second = Player::spawn_unit(&mut h.cx(), o, settler_type, x, y, -1, -1, 1, 0, -1);
-		h.require(second.is_some(), "The next settler starts in the capital");
-		let second_id = h.gs.units[second.unwrap()].id;
-		h.set_game_rng(SEED);
-		h.set_crt_rng(SEED);
-		// 0x0045f630 scores nearby land that a path reaches in time,
-		// then takes one step towards the chosen site.
-		Unit::ai_move_settler(&mut h.cx(), second.unwrap());
-		let after = find_unit(&h.gs, second_id);
-		h.require(
-			after.is_some_and(|a| xy(&h.gs, a) != (x, y)),
-			"The second settler leaves the capital",
-		);
-		let a = &h.gs.units[after.unwrap()];
-		let r = Record::new()
-			.add("owner", owner_id)
-			.add("capital_x", x)
-			.add("capital_y", y)
-			.add("step_x", a.x)
-			.add("step_y", a.y)
-			.add("target_x", a.target_x)
-			.add("target_y", a.target_y)
-			.add("cities", h.gs.players[o as usize].city_count)
-			.hex("rng", h.game_rng())
-			.hex("crt_rng", h.crt_rng());
-		h.check("leaves_for_next_city", r);
-		return;
-	}
+	let first = (0..=h.gs.unit_list.last)
+		.filter_map(|id| Some((id, find_unit(&h.gs, id)?)))
+		.find(|&(_, settler)| {
+			let o = h.gs.units[settler].owner;
+			o != 0
+				&& h.gs.game.human_players & (1 << o) == 0
+				&& h.gs.players[o as usize].city_count == 0
+				&& unit_named(&h.gs, settler, "Settler")
+		});
 	h.require(
-		false,
+		first.is_some(),
 		"Save has a rival's first settler before the first AI turn",
 	);
+	let (id, settler) = first.unwrap();
+	let o = h.gs.units[settler].owner;
+	let owner_id = o as u32;
+	let (x, y) = xy(&h.gs, settler);
+	let settler_type = h.gs.units[settler].r#type;
+	// The AI's first-city branch at 0x0045f630 checks that its starting
+	// tile permits founding before the site search.
+	h.require(
+		Map::city_site_blocked(&h.gs, x, y, o, true) == 0,
+		"Rival's first settler can found on its starting tile",
+	);
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
+	Unit::ai_move_settler(&mut h.cx(), settler);
+	let city = city_at(&h.gs, x, y);
+	let p = &h.gs.players[o as usize];
+	let r = Record::new()
+		.add("owner", owner_id)
+		.add("x", x)
+		.add("y", y)
+		.add("cities", p.city_count)
+		.add(
+			"capital",
+			city.is_some_and(|c| p.capital == h.gs.cities[c].id),
+		)
+		.add("settler_survives", find_unit(&h.gs, id).is_some())
+		.hex("rng", h.game_rng())
+		.hex("crt_rng", h.crt_rng());
+	h.check("first_city", r);
+	h.require(
+		city.is_some() && h.gs.players[o as usize].flags & 4 != 0,
+		"The rival founds its capital and can expand",
+	);
+	// A built settler starts at its own city. The debug unit creator can
+	// supply it without taking more turns in the saved world.
+	let second = Player::spawn_unit(&mut h.cx(), o, settler_type, x, y, -1, -1, 1, 0, -1);
+	h.require(second.is_some(), "The next settler starts in the capital");
+	let second = second.unwrap();
+	let second_id = h.gs.units[second].id;
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
+	// 0x0045f630 scores nearby land that a path reaches in time, then
+	// takes one step towards the chosen site.
+	Unit::ai_move_settler(&mut h.cx(), second);
+	let after = find_unit(&h.gs, second_id);
+	h.require(
+		after.is_some_and(|a| xy(&h.gs, a) != (x, y)),
+		"The second settler leaves the capital",
+	);
+	let a = &h.gs.units[after.unwrap()];
+	let r = Record::new()
+		.add("owner", owner_id)
+		.add("capital_x", x)
+		.add("capital_y", y)
+		.add("step_x", a.x)
+		.add("step_y", a.y)
+		.add("target_x", a.target_x)
+		.add("target_y", a.target_y)
+		.add("cities", h.gs.players[o as usize].city_count)
+		.hex("rng", h.game_rng())
+		.hex("crt_rng", h.crt_rng());
+	h.check("leaves_for_next_city", r);
 }
 
 pub fn test_settler_in_full_empire(h: &mut Harness) {
 	for can_grow in [false, true] {
 		h.load_save("saves/benchmark_civ3complete.SAV");
 		let settler_type = type_named(&h.gs, "Settler");
-		h.require(settler_type >= 0, "The default rules include a settler");
-		let mut checked = false;
-		for id in 0..=h.gs.city_list.last {
-			let Some(city) = find_city(&h.gs, id) else {
-				continue;
-			};
-			let o = owner(&h.gs, city);
-			if h.gs.game.human_players & (1u32 << h.gs.players[o as usize].id) != 0 {
-				continue;
-			}
-			let optimal = Player::optimal_city_count(&mut h.gs, o);
-			let p = &h.gs.players[o as usize];
-			if p.city_count < 2 * optimal && p.flags & 4 != 0 {
-				continue;
-			}
-			if City::not_capped_or_starving(&mut h.gs, city) != can_grow {
-				continue;
-			}
-			// A built settler starts in its owner's city. The city-count
-			// and expansion checks at 0x0045f6ca/0x0045f6e4 send it to
-			// the city's growth check instead of the site search.
-			let (cx, cy) = city_xy(&h.gs, city);
-			let settler =
-				Player::spawn_unit(&mut h.cx(), o, settler_type, cx, cy, -1, -1, 1, 0, -1);
-			h.require(settler.is_some(), "Settler is in an established rival city");
-			let settler = settler.unwrap();
-			let settler_id = h.gs.units[settler].id;
-			let before = h.gs.cities[city].population.size;
-			h.set_game_rng(SEED);
-			h.set_crt_rng(SEED);
-			Unit::ai_move_settler(&mut h.cx(), settler);
-			let r = Record::new()
-				.add("city", id)
-				.add(
-					"population_added",
-					h.gs.cities[city].population.size - before,
-				)
-				.add("settler_survives", find_unit(&h.gs, settler_id).is_some())
-				.hex("rng", h.game_rng())
-				.hex("crt_rng", h.crt_rng());
-			h.check(
-				if can_grow {
-					"join_city"
-				} else {
-					"disband_in_city"
-				},
-				r,
-			);
-			checked = true;
-			break;
-		}
 		h.require(
-			checked,
+			settler_type.is_some(),
+			"The default rules include a settler",
+		);
+		let settler_type = settler_type.unwrap();
+		let gs = &mut *h.gs;
+		let found = (0..=gs.city_list.last).find_map(|id| {
+			let city = find_city(gs, id)?;
+			let o = owner(gs, city);
+			if gs.game.human_players & (1u32 << gs.players[o as usize].id) != 0 {
+				return None;
+			}
+			let optimal = Player::optimal_city_count(gs, o);
+			let p = &gs.players[o as usize];
+			if p.city_count < 2 * optimal && p.flags & 4 != 0 {
+				return None;
+			}
+			(City::not_capped_or_starving(gs, city) == can_grow).then_some((id, city, o))
+		});
+		h.require(
+			found.is_some(),
 			"Saved rival city exercises the expected growth branch",
+		);
+		let (id, city, o) = found.unwrap();
+		// A built settler starts in its owner's city. The city-count and
+		// expansion checks at 0x0045f6ca/0x0045f6e4 send it to the city's
+		// growth check instead of the site search.
+		let (cx, cy) = city_xy(&h.gs, city);
+		let settler = Player::spawn_unit(&mut h.cx(), o, settler_type, cx, cy, -1, -1, 1, 0, -1);
+		h.require(settler.is_some(), "Settler is in an established rival city");
+		let settler = settler.unwrap();
+		let settler_id = h.gs.units[settler].id;
+		let before = h.gs.cities[city].population.size;
+		h.set_game_rng(SEED);
+		h.set_crt_rng(SEED);
+		Unit::ai_move_settler(&mut h.cx(), settler);
+		let r = Record::new()
+			.add("city", id)
+			.add(
+				"population_added",
+				h.gs.cities[city].population.size - before,
+			)
+			.add("settler_survives", find_unit(&h.gs, settler_id).is_some())
+			.hex("rng", h.game_rng())
+			.hex("crt_rng", h.crt_rng());
+		h.check(
+			if can_grow {
+				"join_city"
+			} else {
+				"disband_in_city"
+			},
+			r,
 		);
 	}
 }
@@ -483,78 +472,76 @@ pub fn test_settler_claims(h: &mut Harness) {
 	);
 	// The settler searches within three tiles outside its territory. This
 	// site's claim therefore also lies inside the second settler's search.
-	for n in 1..49 {
-		let (x, y) = neighbor(&h.gs, sx, sy, n);
-		if !h.gs.scenario.map.in_bounds(x, y) {
-			continue;
+	let gs = &mut *h.gs;
+	let site = (1..49).find_map(|n| {
+		let (x, y) = neighbor(gs, sx, sy, n);
+		if !gs.scenario.map.in_bounds(x, y) {
+			return None;
 		}
-		let tile = &h.gs.tiles[tile_at(&h.gs, x, y)];
+		let tile = &gs.tiles[tile_at(gs, x, y)];
 		if i32::from(tile.get_landmass()) != home || tile.unit != -1 {
-			continue;
+			return None;
 		}
-		if site_value(&mut h.gs, x, y, america_id) <= 0
-			|| !Unit::site_unclaimed(&mut h.gs, settler, x, y)
-		{
-			continue;
-		}
-		// The normal setter checks that the site is free before marking
-		// the target (`civ3_game::unit::unit_slots`, unit_set_target).
-		Unit::set_target(&mut h.gs, settler, x, y);
-		let s = &h.gs.units[settler];
-		h.require(
-			s.target_x == x && s.target_y == y,
-			"The first settler takes the site",
-		);
-		let stype = s.r#type;
-		let second = Player::spawn_unit(&mut h.cx(), america, stype, sx, sy, -1, -1, 1, 0, -1);
-		h.require(second.is_some(), "Another settler shares its tile");
-		let second = second.unwrap();
-		h.set_game_rng(SEED);
-		let own_claim = Unit::site_unclaimed(&mut h.gs, settler, x, y);
-		let other_claim = Unit::site_unclaimed(&mut h.gs, second, x, y);
-		Unit::set_target(&mut h.gs, second, x, y);
-		let s2 = &h.gs.units[second];
-		let r = Record::new()
-			.add("own_claim_is_ignored", own_claim)
-			.add("other_claim_is_ignored", other_claim)
-			.add("second_x", s2.target_x)
-			.add("second_y", s2.target_y)
-			.hex("rng", h.game_rng());
-		h.check("claimed_by_another_settler", r);
+		let open = site_value(gs, x, y, america_id) > 0 && Unit::site_unclaimed(gs, settler, x, y);
+		open.then_some((x, y))
+	});
+	h.require(site.is_some(), "A vacant, unclaimed city site exists");
+	let (x, y) = site.unwrap();
+	// The normal setter checks that the site is free before marking
+	// the target (`civ3_game::unit::unit_slots`, unit_set_target).
+	Unit::set_target(&mut h.gs, settler, x, y);
+	let s = &h.gs.units[settler];
+	h.require(
+		s.target_x == x && s.target_y == y,
+		"The first settler takes the site",
+	);
+	let stype = s.r#type;
+	let second = Player::spawn_unit(&mut h.cx(), america, stype, sx, sy, -1, -1, 1, 0, -1);
+	h.require(second.is_some(), "Another settler shares its tile");
+	let second = second.unwrap();
+	h.set_game_rng(SEED);
+	let own_claim = Unit::site_unclaimed(&mut h.gs, settler, x, y);
+	let other_claim = Unit::site_unclaimed(&mut h.gs, second, x, y);
+	Unit::set_target(&mut h.gs, second, x, y);
+	let s2 = &h.gs.units[second];
+	let r = Record::new()
+		.add("own_claim_is_ignored", own_claim)
+		.add("other_claim_is_ignored", other_claim)
+		.add("second_x", s2.target_x)
+		.add("second_y", s2.target_y)
+		.hex("rng", h.game_rng());
+	h.check("claimed_by_another_settler", r);
 
-		// Dispatch the second settler from the same position. The
-		// move's search must account for the first settler's claim.
-		let second_id = h.gs.units[second].id;
-		let old_city_count = h.gs.players[america as usize].city_count;
-		h.gs.game.preferences = 0;
-		h.set_game_rng(SEED);
-		h.set_crt_rng(SEED);
-		Unit::ai_move_settler(&mut h.cx(), second);
-		let after = find_unit(&h.gs, second_id);
-		let gs = &*h.gs;
-		let field = |f: fn(&Unit) -> i32| after.map_or(-1, |a| f(&gs.units[a]));
-		let r = Record::new()
-			.add("still_a_unit", after.is_some())
-			.add("state", field(|u| u.state))
-			.add("x", field(|u| u.x))
-			.add("y", field(|u| u.y))
-			.add("target_x", field(|u| u.target_x))
-			.add("target_y", field(|u| u.target_y))
-			.add(
-				"cities_changed",
-				gs.players[america as usize].city_count - old_city_count,
-			)
-			.hex("rng", h.game_rng())
-			.hex("crt_rng", h.crt_rng());
-		h.check_in(
-			"unit_ai_move_settler",
-			"0x0045f630",
-			"move_with_claimed_site",
-			r,
-		);
-		return;
-	}
-	h.require(false, "A vacant, unclaimed city site exists");
+	// Dispatch the second settler from the same position. The
+	// move's search must account for the first settler's claim.
+	let second_id = h.gs.units[second].id;
+	let old_city_count = h.gs.players[america as usize].city_count;
+	h.gs.game.preferences = 0;
+	h.set_game_rng(SEED);
+	h.set_crt_rng(SEED);
+	Unit::ai_move_settler(&mut h.cx(), second);
+	let after = find_unit(&h.gs, second_id);
+	let gs = &*h.gs;
+	let field = |f: fn(&Unit) -> i32| after.map_or(-1, |a| f(&gs.units[a]));
+	let r = Record::new()
+		.add("still_a_unit", after.is_some())
+		.add("state", field(|u| u.state))
+		.add("x", field(|u| u.x))
+		.add("y", field(|u| u.y))
+		.add("target_x", field(|u| u.target_x))
+		.add("target_y", field(|u| u.target_y))
+		.add(
+			"cities_changed",
+			gs.players[america as usize].city_count - old_city_count,
+		)
+		.hex("rng", h.game_rng())
+		.hex("crt_rng", h.crt_rng());
+	h.check_in(
+		"unit_ai_move_settler",
+		"0x0045f630",
+		"move_with_claimed_site",
+		r,
+	);
 }
 
 /// The tile at (x, y) made grassland without a resource, as a custom map
@@ -591,16 +578,15 @@ pub fn test_wrapped_site_claim(h: &mut Harness) {
 		// Use the generator's terrain setter before numbering the
 		// landmasses (0x005eb7d0), keeping the saved units and starts.
 		for row in y - 4..=y + 4 {
-			let mut x = row & 1;
-			while x < width {
-				if !(x >= 8 && x < width - 8) {
-					let tile = &h.gs.tiles[tile_at(&h.gs, x, row)];
-					if tile.is_water() != 0 {
-						h.require(tile.unit == -1, "The scenario's new grassland has no ship");
-						make_grassland(h, x, row);
-					}
+			for x in ((row & 1)..width).step_by(2) {
+				if (8..width - 8).contains(&x) {
+					continue;
 				}
-				x += 2;
+				let tile = &h.gs.tiles[tile_at(&h.gs, x, row)];
+				if tile.is_water() != 0 {
+					h.require(tile.unit == -1, "The scenario's new grassland has no ship");
+					make_grassland(h, x, row);
+				}
 			}
 		}
 		Map::find_landmasses(&mut h.gs);
@@ -662,9 +648,9 @@ pub fn test_site_occupancy(h: &mut Harness) {
 	const ROME: i32 = 1;
 	const RIFLEMAN: i32 = 124;
 	for (name, occupant) in [
-		("unoccupied_neighbour", -1),
-		("friendly_neighbour", AMERICA),
-		("foreign_neighbour", ROME),
+		("unoccupied_neighbour", None),
+		("friendly_neighbour", Some(AMERICA)),
+		("foreign_neighbour", Some(ROME)),
 	] {
 		h.load_save("saves/rome_borders_buildings.SAV");
 		h.require(
@@ -674,8 +660,7 @@ pub fn test_site_occupancy(h: &mut Harness) {
 		// This is the existing American city-site case with three
 		// foreign-owned tiles. Choose an empty neutral adjacent land
 		// tile whose occupant can change without adding foreign land.
-		let (mut nx, mut ny) = (-1, -1);
-		for i in 1..9 {
+		let neutral = (1..9).find_map(|i| {
 			let (mut dx, mut dy) = (0, 0);
 			civ3_game::map::map::neighbor_offset(i, &mut dx, &mut dy);
 			let (tx, ty) = (X + dx, Y + dy);
@@ -684,19 +669,18 @@ pub fn test_site_occupancy(h: &mut Harness) {
 				"The site is away from the map edge",
 			);
 			let tile = &h.gs.tiles[tile_at(&h.gs, tx, ty)];
-			if tile.is_water() != 0
-				|| tile.get_territory() != 0
-				|| tile.unit != -1
-				|| tile.city_area != -1
-			{
-				continue;
-			}
-			nx = tx;
-			ny = ty;
-			break;
-		}
-		h.require(nx >= 0, "An unoccupied neutral land tile adjoins the site");
-		if occupant >= 0 {
+			let free = tile.is_water() == 0
+				&& tile.get_territory() == 0
+				&& tile.unit == -1
+				&& tile.city_area == -1;
+			free.then_some((tx, ty))
+		});
+		h.require(
+			neutral.is_some(),
+			"An unoccupied neutral land tile adjoins the site",
+		);
+		let (nx, ny) = neutral.unwrap();
+		if let Some(occupant) = occupant {
 			// The game's debug creator can place a Rifleman on neutral
 			// land for either owner (0x004e6cb0).
 			let unit =
@@ -749,14 +733,12 @@ pub fn test_vertical_site_claim(h: &mut Harness) {
 			if y > 5 && y < south - 5 {
 				continue;
 			}
-			let mut x = center - 8 + (y & 1);
-			while x <= center + 8 {
+			for x in (center - 8 + (y & 1)..=center + 8).step_by(2) {
 				h.require(
 					h.gs.tiles[tile_at(&h.gs, x, y)].unit == -1,
 					"The custom terrain alters no saved unit's tile",
 				);
 				make_grassland(h, x, y);
-				x += 2;
 			}
 		}
 		Map::find_landmasses(&mut h.gs);

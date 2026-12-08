@@ -8,8 +8,8 @@
 //! original's frame or its argument's slot, and calls below them.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::fread;
 
+use crate::biq::reader::read_header;
 use crate::biq::version::Version;
 use crate::map::{Continent, Map, Tile};
 use crate::scenario::Scenario;
@@ -18,16 +18,6 @@ use crate::state::{Cx, GameState};
 /// The version before which a tile's record is of the older format, which
 /// its reader is told.
 const TILE_FORMAT_BELOW: f32 = 12.0;
-
-/// The tag and the count, each into a dword that was 0: a file that ends
-/// inside one leaves the bytes it lacks. The count.
-fn read_header(file: &mut CrtFile) -> u32 {
-	let mut tag = [0u8; 4];
-	let mut count = [0u8; 4];
-	fread(&mut tag, 4, 1, file);
-	fread(&mut count, 4, 1, file);
-	u32::from_le_bytes(count)
-}
 
 impl Scenario {
 	/// WCHR: the world's settings reset to 1 and its size to 2 (a standard
@@ -88,13 +78,12 @@ impl Scenario {
 		if Map::allocate_tiles(cx, count) == 0 {
 			return false;
 		}
-		let mut i = 0;
-		while i < i32::from(cx.gs.scenario.map.tile_count) {
+		let old_version = Version::of(&cx.gs.scenario).unrounded_below(TILE_FORMAT_BELOW);
+		let old_format = cx.gs.scenario.old_format != 0;
+		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let tile = cx.gs.scenario.map.tile(cx.gs, i);
 			cx.gs.tiles[tile].set_stage(0);
-			let old_version = Version::of(&cx.gs.scenario).unrounded_below(TILE_FORMAT_BELOW);
-			let old_format = i32::from(cx.gs.scenario.old_format);
-			if Tile::read_biq(cx, tile, file, old_format, old_version) != 0 {
+			if !Tile::read_biq(cx, tile, file, old_format, old_version) {
 				return false;
 			}
 			let t = &mut cx.gs.tiles[tile];
@@ -102,7 +91,6 @@ impl Scenario {
 			t.set_building(-1);
 			t.set_unit(-1);
 			t.set_territory(0);
-			i += 1;
 		}
 		true
 	}

@@ -167,9 +167,9 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 			cx.ui.windows.part_mut::<CityForm>(form).city = Some(city);
 			let cid = format!("c{id}");
 			let mut order = |cx: &mut UiCx<'_>, what: String, order: i32, r#type: i32| {
-				for stored in [1, 0] {
+				for stored in [true, false] {
 					let text = CityForm::order_text(cx, form, order, stored, r#type);
-					let mut line = format!("{cid} {what} s{stored} ").into_bytes();
+					let mut line = format!("{cid} {what} s{} ", u8::from(stored)).into_bytes();
 					line.extend_from_slice(text.as_deref().unwrap_or(b"--"));
 					orders.line(line);
 				}
@@ -186,7 +186,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 			}
 			for k in 0..=cx.gs.cities[city].citizens.last {
 				if let Some(z) = cx.gs.cities[city].citizens.object(k) {
-					let place = CityForm::citizen_place(&cx, form, z);
+					let place = CityForm::citizen_place(&cx, form, z).unwrap_or(-1);
 					places.line(format!("{cid} z{k} {place}"));
 				}
 			}
@@ -197,7 +197,8 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 			let mut line = cid.clone();
 			for y in [599, 600, 620, 639, 640] {
 				for x in (96..=100 + 0x20 * 7).step_by(3) {
-					line += &format!(" {}", CityForm::unit_row_at(&mut cx, form, x, y));
+					let row = CityForm::unit_row_at(&mut cx, form, x, y).unwrap_or(-1);
+					line += &format!(" {row}");
 				}
 			}
 			rows.line(line);

@@ -21,13 +21,12 @@ pub fn handle(sink: &mut dyn EventSink, e: &Event) {
 		EventKind::Size => {
 			sink.size(e.width as u32, e.height as u32);
 		}
-		// The original passes WM_ACTIVATE's low word as the state and its
-		// high word as minimized; the window is only ever activated (1) or
-		// not (0), never by a click (2) nor minimized.
-		EventKind::Activate => on_activate(sink, u32::from(e.active), 0),
+		// The original passes WM_ACTIVATE's low word as the state; the
+		// window is only ever activated (1) or not (0), never by a click (2).
+		EventKind::Activate => on_activate(sink, u32::from(e.active)),
 		EventKind::Paint => on_paint(sink, e.area),
-		EventKind::KeyDown => on_key(sink, e.key, 1),
-		EventKind::KeyUp => on_key(sink, e.key, 0),
+		EventKind::KeyDown => on_key(sink, e.key, true),
+		EventKind::KeyUp => on_key(sink, e.key, false),
 		EventKind::Character => {
 			sink.character(e.character);
 		}
@@ -59,44 +58,31 @@ pub fn handle(sink: &mut dyn EventSink, e: &Event) {
 	}
 }
 
-/// The global palette realized in the window: 1. Windows palettes change
-/// no pixel of the game's 16-bit display, so there is nothing to realize.
-pub fn realize_palette() -> u32 {
-	1
-}
-
 /// The area to be painted, to the event sink.
 pub fn on_paint(sink: &mut dyn EventSink, area: civ3_window::Rect) {
-	let mut rect = Rect {
-		left: area.left,
-		top: area.top,
-		right: area.right,
-		bottom: area.bottom,
-	};
-	sink.paint(&mut rect);
+	sink.paint(&mut Rect::from(area));
 }
 
-/// The window to be painted whole; the palette realized where it is
-/// activated and not minimized; the sink told.
-pub fn on_activate(sink: &mut dyn EventSink, state: u32, minimized: u32) {
+/// The window to be painted whole, and the sink told of its activation
+/// `state`, the window never being minimized. The original also realizes
+/// the global palette in the window where it is activated, but Windows
+/// palettes change no pixel of the game's 16-bit display.
+pub fn on_activate(sink: &mut dyn EventSink, state: u32) {
 	civ3_window::invalidate(None);
-	if state != 0 && minimized == 0 {
-		realize_palette();
-	}
-	sink.activate(state, minimized);
+	sink.activate(state, 0);
 }
 
 /// A key's event, to the sink; then, for a key down, the characters it
 /// made: those of the numeric keypad's keys discarded, the others handled
 /// at once (graphsy slot 0x138, each one until none is left).
-pub fn on_key(sink: &mut dyn EventSink, key: u32, down: u32) {
-	sink.key(key, down);
-	if down == 0 {
+pub fn on_key(sink: &mut dyn EventSink, key: u32, down: bool) {
+	sink.key(key, u32::from(down));
+	if !down {
 		return;
 	}
 	if (FIRST_PAD_KEY..=LAST_PAD_KEY).contains(&key) {
 		while civ3_window::peek(sink, Filter::CHARACTER, true).is_some() {} // 0x102..0x102
 		return;
 	}
-	while Graphsy::pump_char(sink) != 0 {}
+	while Graphsy::pump_char(sink) {}
 }

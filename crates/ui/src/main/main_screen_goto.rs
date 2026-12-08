@@ -7,7 +7,6 @@ use civ3_base::x86::divide_error;
 use civ3_engine::animation::Animation;
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::WindowId;
-use civ3_game::map::Map;
 use civ3_game::map::map::neighbor_offset;
 use civ3_game::trade_net::TradeNet;
 use civ3_game::unit::Unit;
@@ -115,50 +114,29 @@ impl MainScreen {
 		loop {
 			let step = cx.gs.trade_net.back_direction(x, y, 1);
 			if step <= 0 {
-				// Only the second point's x is kept in its slot.
 				let (from_x, from_y) = (screen(cx, id).drag[0], screen(cx, id).drag[1]);
-				let (mut px2, mut prev_x) = (0, 0);
-				MainScreen::tile_to_point(cx, id, from_x, from_y, &mut px2, &mut prev_x);
-				let (mut next_x, mut next_y) = (0, 0);
-				MainScreen::tile_to_point(cx, id, x, y, &mut next_x, &mut next_y);
-				let x1 = px2 + half_width(cx);
-				let y1 = prev_x + half_height(cx);
-				next_x += half_width(cx);
-				let y2 = next_y + half_height(cx);
-				draw_line(cx, id, x1, y1, next_x, y2);
+				let (mut px1, mut py1) = (0, 0);
+				MainScreen::tile_to_point(cx, id, from_x, from_y, &mut px1, &mut py1);
+				let (mut px2, mut py2) = (0, 0);
+				MainScreen::tile_to_point(cx, id, x, y, &mut px2, &mut py2);
+				draw_step(cx, id, px1, py1, px2, py2);
 				return cost;
 			}
-			let (prev_x, prev_y) = (x, y);
 			let (mut dx, mut dy) = (0, 0);
 			neighbor_offset(step, &mut dx, &mut dy);
 			let map = &cx.gs.scenario.map;
-			let (mut nx, mut ny) = (x + dx, y + dy);
-			if map.wrap_flags & Map::WRAPS_X != 0 {
-				if nx < 0 {
-					nx += map.width;
-				} else if nx >= map.width {
-					nx -= map.width;
-				}
-			}
-			if map.wrap_flags & Map::WRAPS_Y != 0 {
-				if ny < 0 {
-					ny += map.height;
-				} else if ny >= map.height {
-					ny -= map.height;
-				}
-			}
+			let (nx, ny) = (map.wrap_x(x + dx), map.wrap_y(y + dy));
 			let s = screen(cx, id);
-			if s.tile_on_screen(cx.gs, x, prev_y, 0, 0) != 0
+			if s.tile_on_screen(cx.gs, x, y, 0, 0) != 0
 				|| s.tile_on_screen(cx.gs, nx, ny, 0, 0) != 0
 			{
 				let (mut px1, mut py1) = (0, 0);
-				MainScreen::tile_to_point(cx, id, prev_x, prev_y, &mut px1, &mut py1);
+				MainScreen::tile_to_point(cx, id, x, y, &mut px1, &mut py1);
 				let (mut px2, mut py2) = (0, 0);
 				MainScreen::tile_to_point(cx, id, nx, ny, &mut px2, &mut py2);
 				draw_step(cx, id, px1, py1, px2, py2);
 			}
-			x = nx;
-			y = ny;
+			(x, y) = (nx, ny);
 			let s = screen(cx, id);
 			if nx == s.drag[0] && ny == s.drag[1] {
 				return cost;
@@ -169,7 +147,7 @@ impl MainScreen {
 	/// The animated marker of the screen's player's colours, centred on
 	/// (x, y), shaded onto the screen from the turn window's surface; half
 	/// as large zoomed out (0x004e45e0).
-	pub fn draw_goto_marker(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn draw_goto_marker(cx: &mut UiCx<'_>, x: i32, y: i32) {
 		let main = cx.ui.main_screen.id;
 		let player = screen(cx, main).screen_player;
 		let palette = {
@@ -227,14 +205,12 @@ impl MainScreen {
 	/// turns of the unit's moves, and one, with "+" for the like units'
 	/// go-to. The number's text is held in a buffer of its own.
 	pub fn goto_path(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut digits = FixedString::<12>::new();
 		let (to_x, to_y) = (screen(cx, id).drag[2], screen(cx, id).drag[3]);
-		let mut cost = MainScreen::draw_goto_path(cx, id, to_x, to_y);
+		let cost = MainScreen::draw_goto_path(cx, id, to_x, to_y);
 		let (mut px, mut py) = (0, 0);
 		MainScreen::tile_to_point(cx, id, to_x, to_y, &mut px, &mut py);
 		let (hw, hh) = (half_width(cx), half_height(cx));
-		let main = cx.ui.main_screen.id;
-		MainScreen::draw_goto_marker(cx, main, px + hw, py + hh);
+		MainScreen::draw_goto_marker(cx, px + hw, py + hh);
 		if cost < 0 {
 			return;
 		}
@@ -252,20 +228,22 @@ impl MainScreen {
 			cx.ui.windows.part_mut::<MainScreen>(id).animator.map_redraw = 1;
 		}
 		cx.es.temp_str.data_mut()[0] = 0;
-		let mut turns = 0;
-		if cost > 0 {
+		let turns = if cost > 0 {
 			let used = cx.gs.units[u].moves_used;
 			let left = Unit::max_move_points(cx.gs, u) - used;
 			let now = left.clamp(0, 9999);
-			cost = Unit::max_move_points(cx.gs, u) + (cost - now) - 1;
+			let cost = Unit::max_move_points(cx.gs, u) + (cost - now) - 1;
 			let moves = Unit::max_move_points(cx.gs, u);
 			// An army without units under a road rate of 1 has none
 			// (units::max_move_points), which the original divides by.
 			if moves == 0 || (cost == i32::MIN && moves == -1) {
 				divide_error("MainScreen::goto_path");
 			}
-			turns = cost / moves + 1;
-		}
+			cost / moves + 1
+		} else {
+			0
+		};
+		let mut digits = FixedString::<12>::new();
 		write_decimal(digits.data_mut(), turns);
 		cx.es.temp_str.append(digits.view());
 		if screen(cx, id).mode == LIKE_GO_TO {

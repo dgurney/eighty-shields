@@ -44,17 +44,12 @@ fn screen_player(h: &Harness) -> i32 {
 /// Worker.
 fn test_sacrifice_wait(h: &mut Harness) {
 	h.load_save("saves/aztecs_captive_worker.SAV");
-	let mut captive = None;
-	for id in 0..=h.gs.unit_list.last {
-		let Some(u) = find_unit(&h.gs, id) else {
-			continue;
-		};
-		let unit = &h.gs.units[u];
-		if unit.owner != 0 && h.gs.players[unit.owner as usize].race != unit.race {
-			captive = Some(u);
-			break;
-		}
-	}
+	let captive = (0..=h.gs.unit_list.last)
+		.filter_map(|id| find_unit(&h.gs, id))
+		.find(|&u| {
+			let unit = &h.gs.units[u];
+			unit.owner != 0 && h.gs.players[unit.owner as usize].race != unit.race
+		});
 	h.require(
 		captive.is_some(),
 		"The saved game has a captured unit of another race",
@@ -71,32 +66,25 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	// save knows Ritual Sacrifice yet, so the first one of another race
 	// learns it as research gives it (player_unlock_technology).
 	let captive_race = h.gs.units[captive].race;
-	let mut ai_id = -1;
-	let mut i = 1;
-	while i < 32 && ai_id < 0 {
+	let game = &h.gs.game;
+	let ai_id = (1..32).find(|&i| {
 		let bit = 1u32 << i;
-		let game = &h.gs.game;
-		if game.player_bits & bit != 0
+		game.player_bits & bit != 0
 			&& game.human_players & bit == 0
 			&& h.gs.players[i as usize].race != captive_race
-		{
-			ai_id = i;
-		}
-		i += 1;
-	}
+	});
 	h.require(
-		ai_id >= 0,
+		ai_id.is_some(),
 		"The game has an AI civilization of another race",
 	);
-	let mut sacrifice = -1;
-	let mut t = 0;
-	while t < h.gs.scenario.tech_count && sacrifice < 0 {
-		if scenario::tech(&h.gs, t).flags & 0x100000 != 0 {
-			sacrifice = t;
-		}
-		t += 1;
-	}
-	h.require(sacrifice >= 0, "The scenario has a tech of flag 0x100000");
+	let ai_id = ai_id.unwrap();
+	let sacrifice =
+		(0..h.gs.scenario.tech_count).find(|&t| scenario::tech(&h.gs, t).flags & 0x100000 != 0);
+	h.require(
+		sacrifice.is_some(),
+		"The scenario has a tech of flag 0x100000",
+	);
+	let sacrifice = sacrifice.unwrap();
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
 	Player::unlock_technology(&mut h.cx(), ai_id, sacrifice, 0, 1, 0);
@@ -104,17 +92,12 @@ fn test_sacrifice_wait(h: &mut Harness) {
 		Player::knows_tech_with_flags(&h.gs, ai_id, 0x100000),
 		"The AI knows Ritual Sacrifice",
 	);
-	let mut beside = None;
-	for id in 0..=h.gs.unit_list.last {
-		let Some(u) = find_unit(&h.gs, id) else {
-			continue;
-		};
-		let unit = &h.gs.units[u];
-		if unit.owner == ai_id && city_at(&h.gs, unit.x, unit.y).is_none() {
-			beside = Some(u);
-			break;
-		}
-	}
+	let beside = (0..=h.gs.unit_list.last)
+		.filter_map(|id| find_unit(&h.gs, id))
+		.find(|&u| {
+			let unit = &h.gs.units[u];
+			unit.owner == ai_id && city_at(&h.gs, unit.x, unit.y).is_none()
+		});
 	h.require(beside.is_some(), "The AI has a unit outside its cities");
 	let beside = beside.unwrap();
 	let (x, y) = (h.gs.units[beside].x, h.gs.units[beside].y);
@@ -155,12 +138,7 @@ fn test_sacrifice_wait(h: &mut Harness) {
 /// reads it back as minor 3.
 fn test_old_founding_date(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	let mut city = None;
-	let mut id = 0;
-	while id <= h.gs.city_list.last && city.is_none() {
-		city = find_city(&h.gs, id);
-		id += 1;
-	}
+	let city = (0..=h.gs.city_list.last).find_map(|id| find_city(&h.gs, id));
 	h.require(city.is_some(), "The saved game has a city");
 	let city = city.unwrap();
 	let minor = h.gs.save_minor;
@@ -251,8 +229,9 @@ fn describe_flavors(h: &Harness) -> Record {
 	let size = flavors.flavors.size();
 	let mut r = Record::new().add("count", flavors.count).add("size", size);
 	for (i, f) in flavors.flavors.first.iter().enumerate() {
-		let relations = (0..f.relation_count as usize)
-			.map(|j| f.relations.items()[j].to_string())
+		let relations = f.relations.items()[..f.relation_count as usize]
+			.iter()
+			.map(ToString::to_string)
 			.collect::<Vec<_>>()
 			.join(",");
 		r = r
@@ -515,34 +494,24 @@ fn test_notice_restore(h: &mut Harness) {
 	let screen = h.ui.main_screen.id;
 	let gui = h.ui.main_gui();
 	let me = screen_player(h);
-	let mut rival = -1;
-	let mut i = 1;
-	while i < 32 && rival < 0 {
-		if i != me
+	let rival = (1..32).find(|&i| {
+		i != me
 			&& h.gs.game.player_bits & (1u32 << i) != 0
 			&& h.gs.players[me as usize].contact[i as usize] & 1 != 0
-		{
-			rival = i;
-		}
-		i += 1;
-	}
-	h.require(rival > 0, "The screen player has met a rival");
-	let mut wonder = -1;
-	let mut b = 0;
-	while b < h.gs.scenario.building_count && wonder < 0 {
-		if scenario::building(&h.gs, b).characteristics & Building::WONDER != 0 {
-			wonder = b;
-		}
-		b += 1;
-	}
-	h.require(wonder >= 0, "The rules have a great wonder");
+	});
+	h.require(rival.is_some(), "The screen player has met a rival");
+	let rival = rival.unwrap();
+	let wonder = (0..h.gs.scenario.building_count)
+		.find(|&b| scenario::building(&h.gs, b).characteristics & Building::WONDER != 0);
+	h.require(wonder.is_some(), "The rules have a great wonder");
+	let wonder = wonder.unwrap();
 	// The player's preference for travelers' reports (0x4000000).
 	h.gs.game.preferences |= 0x400_0000;
 	let texts = |h: &Harness, mut r: Record, prefix: &str| {
-		for k in 0..2 {
+		for (k, text) in h.es.entered_text[..2].iter().enumerate() {
 			r = r.add(
 				&format!("{prefix}{k}"),
-				String::from_utf8_lossy(h.es.entered_text[k].view()).as_ref(),
+				String::from_utf8_lossy(text.view()).as_ref(),
 			);
 		}
 		let link = &h.es.text_param_links[0];

@@ -244,16 +244,15 @@ pub const fn struct_size(
 	}
 	let mut i = 0;
 	while i < saves.len() {
-		if saves[i].width != fields[saves[i].field as usize].layout.size {
-			panic!("a saved field's width is not its size");
-		}
+		assert!(
+			saves[i].width == fields[saves[i].field as usize].layout.size,
+			"a saved field's width is not its size"
+		);
 		i += 1;
 	}
 	match size {
 		Some(size) => {
-			if size < end {
-				panic!("a class's size ends before its last field");
-			}
+			assert!(size >= end, "a class's size ends before its last field");
 			size
 		}
 		// An object of an empty class still has a byte.
@@ -288,20 +287,19 @@ pub const fn locate(layout: &'static Layout, path: &str) -> (u32, &'static Layou
 			let mut index = 0u32;
 			at += 1;
 			let start = at;
-			while at < path.len() && path[at] >= b'0' && path[at] <= b'9' {
+			while at < path.len() && path[at].is_ascii_digit() {
 				index = index * 10 + (path[at] - b'0') as u32;
 				at += 1;
 			}
-			if at == start || at >= path.len() || path[at] != b']' {
-				panic!("a path's index is digits in brackets");
-			}
+			assert!(
+				at != start && at < path.len() && path[at] == b']',
+				"a path's index is digits in brackets"
+			);
 			at += 1;
 			let Shape::Array { element, count } = layout.shape else {
 				panic!("a path indexes what is not an array");
 			};
-			if index >= count {
-				panic!("a path's index is past its array");
-			}
+			assert!(index < count, "a path's index is past its array");
 			offset += index * element.size;
 			layout = element;
 		} else {
@@ -316,15 +314,13 @@ pub const fn locate(layout: &'static Layout, path: &str) -> (u32, &'static Layou
 				panic!("a path names a field of what is not a class");
 			};
 			let mut i = 0;
-			loop {
-				if i == fields.len() {
-					panic!("a path names a field the class does not have");
-				}
-				if same(path, start, at, fields[i].name.as_bytes()) {
-					break;
-				}
+			while i < fields.len() && !same(path, start, at, fields[i].name.as_bytes()) {
 				i += 1;
 			}
+			assert!(
+				i < fields.len(),
+				"a path names a field the class does not have"
+			);
 			offset += fields[i].offset;
 			layout = fields[i].layout;
 		}
@@ -414,9 +410,7 @@ const fn check_saved_bytes(layout: &'static Layout, from: u32, to: u32) {
 /// Every field of the class that meets the bytes [begin, end) holds no
 /// pointer and no vtable there.
 pub const fn check_saved(layout: &'static Layout, begin: u32, end: u32) {
-	if end > layout.size {
-		panic!("a saved range runs past its layout");
-	}
+	assert!(end <= layout.size, "a saved range runs past its layout");
 	let Shape::Struct { fields, .. } = layout.shape else {
 		panic!("a saved range is of a class");
 	};
@@ -425,9 +419,10 @@ pub const fn check_saved(layout: &'static Layout, begin: u32, end: u32) {
 		let field = fields[i];
 		let field_end = field.offset + field.layout.size;
 		if field_end > begin && field.offset < end {
-			if ends_with(field.name, "vtable") {
-				panic!("a saved range holds a vtable word");
-			}
+			assert!(
+				!ends_with(field.name, "vtable"),
+				"a saved range holds a vtable word"
+			);
 			check_saved_bytes(
 				field.layout,
 				begin.saturating_sub(field.offset),
@@ -441,9 +436,10 @@ pub const fn check_saved(layout: &'static Layout, begin: u32, end: u32) {
 /// The saved range of a class from its field at original offset `first` to
 /// the end of the `last_size` bytes at `last`.
 pub const fn saved(layout: &'static Layout, first: u32, last: u32, last_size: u32) -> SavedRange {
-	if last_size == 0 || first > last {
-		panic!("a saved range is empty or reversed");
-	}
+	assert!(
+		last_size != 0 && first <= last,
+		"a saved range is empty or reversed"
+	);
 	check_saved(layout, first, last + last_size);
 	SavedRange {
 		first,
@@ -579,8 +575,7 @@ impl<const N: usize> SaveBytes for FixedString<N> {
 impl<T: SaveBytes, const N: usize> SaveBytes for [T; N] {
 	fn save_bytes(&self, from: u32, to: u32, out: &mut [u8]) {
 		let size = T::LAYOUT.size;
-		let mut k = from / size;
-		while k * size < to {
+		for k in from / size..to.div_ceil(size) {
 			let at = k * size;
 			let (lo, hi) = (from.max(at), to.min(at + size));
 			self[k as usize].save_bytes(
@@ -588,13 +583,11 @@ impl<T: SaveBytes, const N: usize> SaveBytes for [T; N] {
 				hi - at,
 				&mut out[(lo - from) as usize..(hi - from) as usize],
 			);
-			k += 1;
 		}
 	}
 	fn load_bytes(&mut self, from: u32, to: u32, input: &[u8]) {
 		let size = T::LAYOUT.size;
-		let mut k = from / size;
-		while k * size < to {
+		for k in from / size..to.div_ceil(size) {
 			let at = k * size;
 			let (lo, hi) = (from.max(at), to.min(at + size));
 			self[k as usize].load_bytes(
@@ -602,7 +595,6 @@ impl<T: SaveBytes, const N: usize> SaveBytes for [T; N] {
 				hi - at,
 				&input[(lo - from) as usize..(hi - from) as usize],
 			);
-			k += 1;
 		}
 	}
 }

@@ -14,6 +14,7 @@ use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::Word;
+use civ3_engine::ui::map::regions::rect_contains;
 use civ3_engine::ui::name_list::NameList;
 use civ3_game::audio_policy::play_sound_effect;
 
@@ -106,13 +107,10 @@ fn cursor_name(cx: &mut UiCx<'_>, picker: PickerRef) -> Option<Vec<u8>> {
 
 /// A sprite's size, or none for no sprite.
 fn sprite_size(cx: &UiCx<'_>, sprite: Option<SpriteRef>) -> (i32, i32) {
-	match sprite {
-		Some(sprite) => {
-			let s = &cx.es.sprites[sprite];
-			(s.width, s.height)
-		}
-		None => (0, 0),
-	}
+	sprite.map_or((0, 0), |sprite| {
+		let s = &cx.es.sprites[sprite];
+		(s.width, s.height)
+	})
 }
 
 /// `sprite` drawn onto the form's surface at (x, y), without a palette: the
@@ -262,31 +260,14 @@ impl Picker {
 	pub fn selected_text(cx: &mut UiCx<'_>, picker: PickerRef) -> Option<Vec<u8>> {
 		if base(cx, picker).flags & Picker::WITH_POPUP != 0 {
 			let id = Picker::chosen_id(cx, picker);
-			let (list, es) = rows(cx, picker);
-			if list.list.first.is_some() {
-				list.list.index = 0;
-				list.list.cursor = list.list.first;
-				let mut k = 0;
-				while k < list.list.count {
-					let node = list
-						.list
-						.cursor
-						.expect("a list with nodes has its cursor on one");
-					if es.name_nodes[node].id == id {
-						break;
-					}
-					list.list.index += 1;
-					list.list.cursor = es.name_nodes[node].next;
-					k += 1;
-				}
-			}
+			seek(cx, picker, id);
 		}
 		cursor_name(cx, picker)
 	}
 
 	/// Its button shown and enabled, or hidden (its style's bit 8), and the
 	/// picker's `enabled` set as `on`.
-	pub fn enable(cx: &mut UiCx<'_>, picker: PickerRef, on: u8) -> u32 {
+	pub fn enable(cx: &mut UiCx<'_>, picker: PickerRef, on: u8) {
 		let button = base(cx, picker).button.id;
 		if on != 0 {
 			cx.ui.windows.window_mut(button).style &= !0x8;
@@ -296,7 +277,6 @@ impl Picker {
 			dispatch::close(cx, button);
 		}
 		base_mut(cx, picker).enabled = on;
-		0
 	}
 
 	/// Its draw (0x00621050): its chosen id from its list's cursor, its
@@ -674,23 +654,22 @@ impl Picker {
 		} else {
 			button_defaults
 		};
-		let (mut button_width, mut button_height) = (25, 25);
-		if let Some(sprite) = from[0] {
-			let s = &cx.es.sprites[sprite];
-			button_height = s.height;
-			button_width = s.trimmed_width;
-			cx.ui.windows.part_mut::<Button>(button).images = from;
-		}
+		let (button_width, button_height) = match from[0] {
+			Some(sprite) => {
+				let s = &cx.es.sprites[sprite];
+				let size = (s.trimmed_width, s.height);
+				cx.ui.windows.part_mut::<Button>(button).images = from;
+				size
+			}
+			None => (25, 25),
+		};
 		if base(cx, picker).flags & Picker::DRAWS_BACKGROUND != 0 {
-			let right = rect.right - button_width - rect.left;
-			let bottom = rect.bottom - rect.top;
-			rect = UiRect {
+			cx.ui.windows.part_mut::<PickerField>(field).text_area = UiRect {
 				left: 0,
 				top: 0,
-				right,
-				bottom,
+				right: rect.right - button_width - rect.left,
+				bottom: rect.bottom - rect.top,
 			};
-			cx.ui.windows.part_mut::<PickerField>(field).text_area = rect;
 		}
 		let bx = surface_width(cx, SurfaceAt::Form(field)) as i32 - button_width + 5;
 		let by = (surface_height(cx, SurfaceAt::Form(field)) as i32 - button_height) / 2;
@@ -741,22 +720,16 @@ impl Picker {
 	}
 }
 
-/// The default sprites' three copied into `to`.
-fn copy_sprites(to: &mut [Option<SpriteRef>; 3], from: &[Option<SpriteRef>; 3]) {
-	*to = *from;
-}
-
-/// Each default sprite deleted (its scalar deleting destructor: the
-/// front end made them on the heap and handed them over) and forgotten.
+/// Each default sprite deleted (the front end made them on the heap and
+/// handed them over) and forgotten.
 fn free_defaults(es: &mut EngineState, defaults: &mut [Option<SpriteRef>; 3]) {
 	for slot in defaults.iter_mut() {
-		if let Some(sprite) = *slot {
+		if let Some(sprite) = slot.take() {
 			let mut s = es
 				.sprites
 				.remove(sprite)
 				.expect("a default sprite of the heap");
-			s.vector_deleting_destructor(es, 1);
-			*slot = None;
+			s.destruct(es);
 		}
 	}
 }
@@ -765,33 +738,28 @@ fn free_defaults(es: &mut EngineState, defaults: &mut [Option<SpriteRef>; 3]) {
 /// returns the place after the three copied pointers, which no caller
 /// reads.
 pub fn combo_set_topbar(cx: &mut UiCx<'_>, sprites: &[Option<SpriteRef>; 3]) {
-	copy_sprites(&mut cx.ui.picker_field_defaults, sprites);
+	cx.ui.picker_field_defaults = *sprites;
 }
 
 /// The height Picker::create gives a field: its default field sprite's,
 /// or 0 before the defaults are set. New code with no original address,
 /// for layouts that size a window around a picker before making it.
 pub fn picker_field_height(cx: &UiCx<'_>) -> i32 {
-	match cx.ui.picker_field_defaults[0] {
-		Some(sprite) => cx.es.sprites[sprite].height,
-		None => 0,
-	}
+	cx.ui.picker_field_defaults[0].map_or(0, |sprite| cx.es.sprites[sprite].height)
 }
 
-pub fn combo_free_topbar(cx: &mut UiCx<'_>) -> u32 {
+pub fn combo_free_topbar(cx: &mut UiCx<'_>) {
 	free_defaults(cx.es, &mut cx.ui.picker_field_defaults);
-	0
 }
 
 /// Every picker button's default sprites set from `sprites` (as
 /// `combo_set_topbar`).
 pub fn combo_set_buttons(cx: &mut UiCx<'_>, sprites: &[Option<SpriteRef>; 3]) {
-	copy_sprites(&mut cx.ui.picker_button_defaults, sprites);
+	cx.ui.picker_button_defaults = *sprites;
 }
 
-pub fn combo_free_buttons(cx: &mut UiCx<'_>) -> u32 {
+pub fn combo_free_buttons(cx: &mut UiCx<'_>) {
 	free_defaults(cx.es, &mut cx.ui.picker_button_defaults);
-	0
 }
 
 /// The name of the row of `id` in the picker's list (the text snippets'
@@ -858,7 +826,7 @@ impl PickerField {
 	/// Its slot 0xd4 (0x00621db0), its button's press: the button's state at
 	/// 0x614 cleared and drawn (slot 0x124), then its choices closed where
 	/// they are open, else opened (the picker's slot 0). 0 without a picker.
-	pub fn toggle(cx: &mut UiCx<'_>, id: WindowId, unused: u32) -> u32 {
+	pub fn toggle(cx: &mut UiCx<'_>, id: WindowId, _state: u32) -> u32 {
 		let Some(picker) = cx.ui.windows.part::<PickerField>(id).picker else {
 			return 0;
 		};
@@ -883,7 +851,7 @@ impl PickerField {
 			return dispatch::invoke_button(cx, id, 1);
 		}
 		let area = cx.ui.windows.part::<PickerField>(id).text_area;
-		if !(x >= area.left && x < area.right && y >= area.top && y < area.bottom) {
+		if !rect_contains(x, y, &area) {
 			return 0;
 		}
 		let chosen = base(cx, picker).chosen;
@@ -894,13 +862,7 @@ impl PickerField {
 	/// its background, the arrow cursor (0x7f89) set unless it already has
 	/// it with nothing else held (+0x208, +0x214). The original leaves the
 	/// picker in eax where it does not, and 0 where the cursor is kept.
-	pub fn move_over(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		unused_0: u32,
-		unused_1: u32,
-		unused_2: u32,
-	) -> Word {
+	pub fn move_over(cx: &mut UiCx<'_>, id: WindowId) -> Word {
 		let owner = cx
 			.ui
 			.windows
@@ -977,25 +939,21 @@ fn chosen(cx: &mut UiCx<'_>, owner: Option<PickerRef>) -> u32 {
 }
 
 /// The popup's slot 0x74 (0x00621f40, `this` the popup).
-pub fn picker_popup_chosen(cx: &mut UiCx<'_>, popup: WindowId, x: i32, y: i32) -> u32 {
+pub fn picker_popup_chosen(cx: &mut UiCx<'_>, popup: WindowId) -> u32 {
 	let owner = cx.ui.windows.part::<PickerPopup>(popup).picker;
 	chosen(cx, owner)
 }
 
-/// The drop list's form's (0x00621f10, `this` the form, its picker 8
-/// below; its vtable's thunk 0x006222b0 takes the vtordisp before the form
-/// off first).
-pub fn drop_list_form_chosen(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+/// The drop list's form's slot 0x74 (0x00621f10, `this` the form, its
+/// picker 8 below; its vtable's thunk 0x006222b0 takes the vtordisp before
+/// the form off first).
+pub fn drop_list_form_chosen(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
 	let owner = cx.ui.windows.part::<DropList>(form).picker;
 	chosen(cx, owner)
 }
 
-/// The drop list's form's slot 0x74: a choice made.
-pub fn drop_list_slot_74(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	drop_list_form_chosen(cx, form, x, y)
-}
-
-/// Its popup's deleting destructor through the form's vtable (0x006221d0).
+/// Its popup's deleting destructor (0x006221d0 through the form's vtable,
+/// 0x006221f0 through the surface's).
 pub fn picker_popup_delete(cx: &mut UiCx<'_>, popup: WindowId, flags: u32) {
 	PickerPopup::destruct(cx, popup);
 	if flags & 1 != 0 {
@@ -1003,21 +961,16 @@ pub fn picker_popup_delete(cx: &mut UiCx<'_>, popup: WindowId, flags: u32) {
 	}
 }
 
-/// And through the surface's (0x006221f0, `this` the surface part).
-pub fn picker_popup_surface_delete(cx: &mut UiCx<'_>, popup: WindowId, flags: u32) {
-	picker_popup_delete(cx, popup, flags);
-}
-
 /// The picker base's default slots after its destructor: a choice opens
 /// its entry's page of the Civilopedia.
-pub fn picker_show_civilopedia(cx: &mut UiCx<'_>, picker: PickerRef, id: i32) -> u32 {
+pub fn picker_show_civilopedia(cx: &mut UiCx<'_>, id: i32) -> u32 {
 	let civilopedia = cx.ui.civilopedia.id;
 	Civilopedia::show_entry(cx, civilopedia, id, 1);
 	0
 }
 
 /// And a hover plays the click.
-pub fn picker_click_sound(cx: &mut UiCx<'_>, unused_self: u32) {
+pub fn picker_click_sound(cx: &mut UiCx<'_>) {
 	play_sound_effect(&mut cx.rules(), 0xf);
 }
 
@@ -1081,11 +1034,11 @@ mod tests {
 		combo_set_topbar(&mut cx, &sprites);
 		combo_set_buttons(&mut cx, &[button, None, None]);
 		assert_eq!(picker_field_height(&cx), 20);
-		assert_eq!(combo_free_buttons(&mut cx), 0);
+		combo_free_buttons(&mut cx);
 		assert_eq!(cx.ui.picker_button_defaults, [None; 3]);
 		assert!(!cx.es.sprites.contains(button.unwrap()));
 		assert!(cx.es.sprites.contains(sprites[0].unwrap()));
-		assert_eq!(combo_free_topbar(&mut cx), 0);
+		combo_free_topbar(&mut cx);
 		assert!(!cx.es.sprites.contains(sprites[2].unwrap()));
 		assert_eq!(cx.ui.picker_field_defaults, [None; 3]);
 		assert_eq!(picker_field_height(&cx), 0);
@@ -1136,16 +1089,13 @@ mod tests {
 		base_mut(&mut cx, picker).flags = 0;
 		// Without its background the move answers the picker.
 		assert_eq!(
-			PickerField::move_over(&mut cx, field, 0, 0, 0),
+			PickerField::move_over(&mut cx, field),
 			Word::Object(picker.cast())
 		);
 		// With it, the arrow already shown keeps it, answering 0.
 		base_mut(&mut cx, picker).flags = Picker::DRAWS_BACKGROUND;
 		cx.ui.windows.window_mut(field).system_cursor = 0x7f89;
-		assert_eq!(
-			PickerField::move_over(&mut cx, field, 0, 0, 0),
-			Word::Integer(0)
-		);
+		assert_eq!(PickerField::move_over(&mut cx, field), Word::Integer(0));
 		// A press outside the field's own area answers 0.
 		cx.ui.windows.part_mut::<PickerField>(field).text_area = UiRect {
 			left: 0,

@@ -6,10 +6,14 @@ use civ3_jgl::keyed;
 use rand_mt::Mt;
 
 fn pixel_loop(to: &mut [u8], from: &[u8], n: u32, key: u16) {
-	for k in 0..n as usize {
-		let pixel = u16::from_le_bytes([from[2 * k], from[2 * k + 1]]);
-		if pixel != key {
-			to[2 * k..2 * k + 2].copy_from_slice(&pixel.to_le_bytes());
+	let pixels = to
+		.as_chunks_mut::<2>()
+		.0
+		.iter_mut()
+		.zip(from.as_chunks::<2>().0);
+	for (to, from) in pixels.take(n as usize) {
+		if u16::from_le_bytes(*from) != key {
+			*to = *from;
 		}
 	}
 }
@@ -30,7 +34,7 @@ fn keyed_copy_matches_the_pixel_loop() {
 				// lengths, as a sprite's edges have them.
 				let mut keyed = false;
 				let mut run = 0u32;
-				for k in 0..n as usize {
+				for slot in row.as_chunks_mut::<2>().0 {
 					if quarters == 5 {
 						let was = run;
 						run = run.wrapping_sub(1);
@@ -49,16 +53,14 @@ fn keyed_copy_matches_the_pixel_loop() {
 					} else {
 						random.next_u32() as u16
 					};
-					row[2 * k..2 * k + 2].copy_from_slice(&pixel.to_le_bytes());
+					*slot = pixel.to_le_bytes();
 				}
 				let row = &from[offset..];
 				// A fill of -1 is random bytes, the same in both rows.
 				for fill in [0x00i32, 0xa5, -1] {
 					let mut want = vec![fill as u8; 2 * n as usize + 64];
 					if fill < 0 {
-						for b in &mut want {
-							*b = random.next_u32() as u8;
-						}
+						want.fill_with(|| random.next_u32() as u8);
 					}
 					let mut got = want.clone();
 					pixel_loop(&mut want[32..], row, n, KEY);

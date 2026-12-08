@@ -12,10 +12,7 @@ use civ3_core::log::fatal;
 
 /// The bytes of `s` before its first NUL, or all of them.
 pub fn until_nul(s: &[u8]) -> &[u8] {
-	match s.iter().position(|&b| b == 0) {
-		Some(end) => &s[..end],
-		None => s,
-	}
+	s.iter().position(|&b| b == 0).map_or(s, |end| &s[..end])
 }
 
 /// A `char[N]` field. The copies reproduce the C calls the original makes;
@@ -254,7 +251,7 @@ mod tests {
 		assert_eq!(&s.chars, b"z\0c\0xxxx");
 		s.assign_capped(b"q", 0);
 		assert_eq!(&s.chars, b"z\0c\0xxxx");
-		assert!(s == *b"z");
+		assert_eq!(s, *b"z");
 	}
 
 	/// The C calls the copies stand for, written out on a field's bytes:
@@ -291,7 +288,7 @@ mod tests {
 		/// strcpy within one buffer, as memmove moves it.
 		pub fn strcpy_within(buffer: &mut [u8], dst: usize, src: usize) {
 			let n = super::until_nul(&buffer[src..]).len();
-			buffer.copy_within(src..src + n + 1, dst);
+			buffer.copy_within(src..=src + n, dst);
 		}
 	}
 

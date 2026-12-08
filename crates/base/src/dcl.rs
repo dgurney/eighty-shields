@@ -320,11 +320,6 @@ impl ImplodeWork {
 		}
 	}
 
-	/// The buffer's bytes.
-	pub fn bytes(&self) -> &[u8] {
-		&self.m.bytes
-	}
-
 	fn get(&self, field: u32) -> u32 {
 		self.m.u32(field)
 	}
@@ -341,7 +336,7 @@ impl ImplodeWork {
 		self.m.u16(I_PAIR_INDEX + 2 * hash)
 	}
 	fn next(&self, at: i32) -> i32 {
-		self.m.u16(I_NEXT.wrapping_add(2 * at as u32)) as i16 as i32
+		i32::from(self.m.u16(I_NEXT.wrapping_add(2 * at as u32)) as i16)
 	}
 	fn set_next(&mut self, at: i32, value: i32) {
 		self.m
@@ -396,10 +391,10 @@ impl ImplodeWork {
 		loop {
 			let equal = self.window(input.wrapping_add(*next_fill as u32))
 				== self.window(input.wrapping_add(*prefix as u32));
-			if equal || {
+			if !equal {
 				*prefix = self.next(*prefix);
-				*prefix == -1
-			} {
+			}
+			if equal || *prefix == -1 {
 				*next_fill += 1;
 				*prefix += 1;
 				self.set_next(*next_fill, *prefix);
@@ -420,15 +415,10 @@ impl ImplodeWork {
 		// Candidates older than the dictionary are skipped for good.
 		let oldest = input.wrapping_add(1).wrapping_sub(self.get(I_DICT_SIZE));
 		let mut index = self.m.u16(hash_at);
-		if self.offset(index) < oldest {
-			loop {
-				index += 1;
-				if self.offset(index) >= oldest {
-					break;
-				}
-			}
-			self.m.set_u16(hash_at, index);
+		while self.offset(index) < oldest {
+			index += 1;
 		}
+		self.m.set_u16(hash_at, index);
 
 		let mut cand = self.offset(index);
 		if before <= cand {
@@ -440,10 +430,9 @@ impl ImplodeWork {
 			{
 				// The second byte is taken as equal: the pair's hash is.
 				let mut len = 2u32;
-				while self.window(cand + len) == self.window(input + len) && {
+				while len < MAX_REP && self.window(cand + len) == self.window(input + len) {
 					len += 1;
-					len < MAX_REP
-				} {}
+				}
 				if len >= best {
 					self.set(I_DISTANCE, input - cand - 1);
 					best = len;
@@ -478,17 +467,16 @@ impl ImplodeWork {
 				matched = 0;
 			}
 			// The next candidate that reaches past what is known to match.
-			let mut at;
-			loop {
+			let mut at = loop {
 				index += 1;
-				at = self.offset(index);
+				let at = self.offset(index);
 				if at >= before {
 					return best;
 				}
 				if (matched as u32).wrapping_add(at) >= cand_end {
-					break;
+					break at;
 				}
-			}
+			};
 			let last_byte = self.window(input + best - 2);
 			if self.window(best + at - 2) == last_byte {
 				if (matched as u32).wrapping_add(at) != cand_end {
@@ -497,25 +485,27 @@ impl ImplodeWork {
 				}
 			} else {
 				// One whose bytes match at the start and before the end.
-				loop {
+				at = loop {
 					index += 1;
-					at = self.offset(index);
+					let at = self.offset(index);
 					if at >= before {
 						return best;
 					}
 					if self.window(best + at - 2) == last_byte
 						&& self.window(input) == self.window(at)
 					{
-						break;
+						break at;
 					}
-				}
+				};
 				matched = 2;
 				cand_end = at + 2;
 			}
-			while self.window(input.wrapping_add(matched as u32)) == self.window(cand_end) && {
+			// A match that reaches MAX_REP ends the search, so where it
+			// would end is not needed.
+			while matched < MAX_REP as i32
+				&& self.window(input.wrapping_add(matched as u32)) == self.window(cand_end)
+			{
 				matched += 1;
-				matched < MAX_REP as i32
-			} {
 				cand_end += 1;
 			}
 			if matched < best as i32 {
@@ -566,7 +556,7 @@ impl ImplodeWork {
 			self.set(I_OUT_BITS, total & 7);
 		} else {
 			self.set(I_OUT_BITS, total & 7);
-			if total & 7 == 0 {
+			if total.is_multiple_of(8) {
 				self.set(I_OUT_BYTES, self.get(I_OUT_BYTES) + 1);
 			}
 		}
@@ -630,41 +620,43 @@ impl ImplodeWork {
 				self.sort_buffer(pos - dict, end + 1);
 			}
 			while end > pos {
+				// The repetition at pos, where one is worth its bits. Where
+				// the one at the next byte is enough longer, this byte goes
+				// as a literal and that one is weighed in turn.
 				let mut len = self.find_rep(pos);
-				let mut literal = len == 0;
-				while !literal {
+				let rep = loop {
+					if len == 0 {
+						break None;
+					}
 					// At this distance two literals use fewer bits.
 					if len == 2 && self.get(I_DISTANCE) >= 0x100 {
-						literal = true;
-						break;
+						break None;
 					}
 					if ended && pos + len > end {
-						len = end - pos;
-						literal = len < 2 || (len == 2 && self.get(I_DISTANCE) >= 0x100);
-						break;
+						let len = end - pos;
+						let literal = len < 2 || (len == 2 && self.get(I_DISTANCE) >= 0x100);
+						break (!literal).then_some(len);
 					}
 					if len >= 8 || pos + 1 >= end {
-						break;
+						break Some(len);
 					}
 					let distance = self.get(I_DISTANCE);
 					let saved_len = len;
 					len = self.find_rep(pos + 1);
 					if saved_len >= len || (saved_len + 1 >= len && distance <= 0x80) {
-						len = saved_len;
 						self.set(I_DISTANCE, distance);
-						break;
+						break Some(saved_len);
 					}
 					let byte = self.window(pos);
 					self.output_code(io, byte);
 					pos += 1;
-					literal = len == 0;
-				}
-				if literal {
+				};
+				let Some(len) = rep else {
 					let byte = self.window(pos);
 					self.output_code(io, byte);
 					pos += 1;
 					continue;
-				}
+				};
 				self.output_code(io, len + LENGTH_CODE_BASE);
 				let short = len == 2;
 				let bits = if short { 2 } else { self.get(I_DICT_BITS) };
@@ -696,45 +688,33 @@ pub fn implode(io: &mut dyn Io, work: &mut ImplodeWork, mode: u32, dict_size: u3
 	let w = work;
 	w.set(I_DICT_SIZE, dict_size);
 	w.set(I_MODE, mode);
-	w.set(I_DICT_BITS, 4);
-	w.set(I_DICT_MASK, 0xf);
-	match dict_size {
-		0x1000 => {
-			w.set(I_DICT_BITS, 6);
-			w.set(I_DICT_MASK, 0x3f);
-		}
-		0x800 => {
-			w.set(I_DICT_BITS, 5);
-			w.set(I_DICT_MASK, 0x1f);
-		}
-		0x400 => {}
+	let (dict_bits, dict_mask) = match dict_size {
+		0x1000 => (6, 0x3f),
+		0x800 => (5, 0x1f),
+		0x400 => (4, 0xf),
 		_ => return INVALID_DICTSIZE,
-	}
-	let mut i = 0u32;
+	};
+	w.set(I_DICT_BITS, dict_bits);
+	w.set(I_DICT_MASK, dict_mask);
+	// A 0 bit introduces a literal.
 	match mode {
 		BINARY => {
-			while i < 0x100 {
-				w.m.set_u8(I_CODE_BITS + i, 9);
-				w.m.set_u16(I_CODES + 2 * i, 2 * i);
-				i += 1;
+			for byte in 0..0x100 {
+				w.m.set_u8(I_CODE_BITS + byte, 9);
+				w.m.set_u16(I_CODES + 2 * byte, 2 * byte);
 			}
 		}
 		ASCII => {
-			while i < 0x100 {
-				w.m.set_u8(
-					I_CODE_BITS + i,
-					u32::from(IMPLODE_ASCII_BITS[i as usize]) + 1,
-				);
-				w.m.set_u16(
-					I_CODES + 2 * i,
-					2 * u32::from(IMPLODE_ASCII_CODES[i as usize]),
-				);
-				i += 1;
+			let codes = IMPLODE_ASCII_BITS.iter().zip(&IMPLODE_ASCII_CODES);
+			for (byte, (&bits, &code)) in (0..).zip(codes) {
+				w.m.set_u8(I_CODE_BITS + byte, u32::from(bits) + 1);
+				w.m.set_u16(I_CODES + 2 * byte, 2 * u32::from(code));
 			}
 		}
 		_ => return INVALID_MODE,
 	}
 	// A 1 bit introduces the group's length code and then the offset.
+	let mut i = 0x100;
 	for k in 0..16 {
 		let extra = u32::from(IMPLODE_EX_LEN_BITS[k]);
 		let bits = u32::from(IMPLODE_LEN_BITS[k]) + 1;
@@ -797,10 +777,6 @@ impl ExplodeWork {
 		Self {
 			m: Memory::zeroed(Self::SIZE),
 		}
-	}
-
-	pub fn bytes(&self) -> &[u8] {
-		&self.m.bytes
 	}
 
 	fn get(&self, field: u32) -> u32 {
@@ -868,30 +844,28 @@ impl ExplodeWork {
 				low
 			};
 		}
-		let literal;
-		if low == 0 {
+		let literal = if low == 0 {
 			if self.waste_bits(io, 8) {
 				return DECODE_ERROR;
 			}
-			literal = self.m.u8(E_ASCII_CODES_8 + (self.get(E_BIT_BUF) & 0xff));
+			self.m.u8(E_ASCII_CODES_8 + (self.get(E_BIT_BUF) & 0xff))
 		} else {
-			let code = self.m.u8(E_ASCII_CODES + low);
-			if code == 0xff {
-				if low & 0x3f != 0 {
+			match self.m.u8(E_ASCII_CODES + low) {
+				0xff if low & 0x3f != 0 => {
 					if self.waste_bits(io, 4) {
 						return DECODE_ERROR;
 					}
-					literal = self.m.u8(E_ASCII_CODES_4 + (self.get(E_BIT_BUF) & 0xff));
-				} else {
+					self.m.u8(E_ASCII_CODES_4 + (self.get(E_BIT_BUF) & 0xff))
+				}
+				0xff => {
 					if self.waste_bits(io, 6) {
 						return DECODE_ERROR;
 					}
-					literal = self.m.u8(E_ASCII_CODES_6 + (self.get(E_BIT_BUF) & 0x7f));
+					self.m.u8(E_ASCII_CODES_6 + (self.get(E_BIT_BUF) & 0x7f))
 				}
-			} else {
-				literal = code;
+				code => code,
 			}
-		}
+		};
 		if self.waste_bits(io, self.m.u8(E_ASCII_BITS + literal)) {
 			DECODE_ERROR
 		} else {
@@ -905,15 +879,10 @@ impl ExplodeWork {
 		if self.waste_bits(io, self.m.u8(E_DIST_BITS + high)) {
 			return 0;
 		}
-		let low_bits = if length == 2 {
-			2
+		let (low_bits, mask) = if length == 2 {
+			(2, 3)
 		} else {
-			self.get(E_DICT_BITS)
-		};
-		let mask = if length == 2 {
-			3
-		} else {
-			self.get(E_DICT_MASK)
+			(self.get(E_DICT_BITS), self.get(E_DICT_MASK))
 		};
 		let distance = shl(high, low_bits) | (self.get(E_BIT_BUF) & mask);
 		if self.waste_bits(io, low_bits) {
@@ -925,11 +894,10 @@ impl ExplodeWork {
 
 	fn expand(&mut self, io: &mut dyn Io) -> u32 {
 		self.set(E_OUT_POS, 0x1000);
-		let mut literal;
-		loop {
-			literal = self.decode_lit(io);
+		let literal = loop {
+			let literal = self.decode_lit(io);
 			if literal >= END_OF_DATA {
-				break;
+				break literal;
 			}
 			if literal < 0x100 {
 				let pos = self.get(E_OUT_POS);
@@ -939,8 +907,7 @@ impl ExplodeWork {
 				let length = literal - LENGTH_CODE_BASE;
 				let distance = self.decode_dist(io, length);
 				if distance == 0 {
-					literal = DECODE_ERROR;
-					break;
+					break DECODE_ERROR;
 				}
 				let pos = self.get(E_OUT_POS);
 				self.set(E_OUT_POS, pos + length);
@@ -956,7 +923,7 @@ impl ExplodeWork {
 				self.m.copy(E_OUT_BUF, E_OUT_BUF + 0x1000, out_pos - 0x1000);
 				self.set(E_OUT_POS, out_pos - 0x1000);
 			}
-		}
+		};
 		let last = self.get(E_OUT_POS) - 0x1000;
 		io.write(self.m.slice(E_OUT_BUF + 0x1000, last));
 		literal
@@ -974,14 +941,8 @@ impl ExplodeWork {
 	}
 
 	fn gen_decode_tabs(&mut self, table: u32, bits: &[u8], codes: &[u8]) {
-		for i in (0..bits.len()).rev() {
-			self.fill_decode_table(
-				table,
-				u32::from(codes[i]),
-				0x100,
-				u32::from(bits[i]),
-				i as u32,
-			);
+		for (i, (&bits, &code)) in bits.iter().zip(codes).enumerate().rev() {
+			self.fill_decode_table(table, u32::from(code), 0x100, u32::from(bits), i as u32);
 		}
 	}
 
@@ -991,7 +952,7 @@ impl ExplodeWork {
 			let code = u32::from(EXPLODE_ASCII_CODES[ch as usize]);
 			if bits <= 8 {
 				self.fill_decode_table(E_ASCII_CODES, code, 0x100, bits, ch);
-			} else if code & 0xff == 0 {
+			} else if code.trailing_zeros() >= 8 {
 				bits -= 8;
 				self.m.set_u8(E_ASCII_BITS + ch, bits);
 				self.fill_decode_table(E_ASCII_CODES_8, code >> 8, 0x100, bits & 0xff, ch);

@@ -57,7 +57,7 @@ impl MainScreen {
 	/// key: the report with entertainers to restore order or not, and of
 	/// war weariness where the war's and the aggression's unhappy are at
 	/// least half the city's unhappy citizens.
-	pub fn disorder_report(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, deferred: u8) {
+	pub fn disorder_report(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, deferred: bool) {
 		let form = get_popup_form(cx);
 		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		if cx.gs.cities[city].status & 1 == 0
@@ -103,7 +103,7 @@ impl MainScreen {
 		match Popup::show(cx, form, 0, None) {
 			1 => City::restore_order(cx.gs, city),
 			2 => {
-				if deferred != 0 {
+				if deferred {
 					cx.gs.zoom_to_city = 1;
 				} else {
 					City::zoom_to(&mut cx.rules(), city, 0);
@@ -117,7 +117,7 @@ impl MainScreen {
 	/// the barbarians' (player 0), nor of ability 0x11 [guess: one that
 	/// hides its owner] but to its own player; the popup that offers to
 	/// talk to its player (but with `no_ask`) and the talk.
-	pub fn other_unit(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, no_ask: u8) {
+	pub fn other_unit(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, no_ask: bool) {
 		let screen = cx.ui.windows.part::<MainScreen>(id).screen_player;
 		let owner = cx.gs.units[u].owner;
 		if Unit::has_ability(cx.gs, u, 0x11) && screen != -1 && screen != 0 && screen != owner {
@@ -132,7 +132,7 @@ impl MainScreen {
 			return;
 		}
 		// The popup that offers to talk to its player, but with `no_ask`.
-		if no_ask == 0 {
+		if !no_ask {
 			let declined = frame_popup(cx, |cx, popup| {
 				let adjective = Player::civ_adjective(cx.gs, owner);
 				text_param_string(cx.es, 0, &adjective, -1, -1);
@@ -149,7 +149,7 @@ impl MainScreen {
 					None,
 					0,
 				);
-				Popup::show(cx, popup, 0, None) as u32 == 1
+				Popup::show(cx, popup, 0, None) == 1
 			});
 			if declined {
 				return;
@@ -163,7 +163,7 @@ impl MainScreen {
 	/// leader's (`leader`): the name offered, the unit's or its type's, in
 	/// the frame where the original has it for the popup's edit field, 0x38
 	/// characters, padded; in a network game the name sent.
-	pub fn name_unit(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, leader: u8) {
+	pub fn name_unit(cx: &mut UiCx<'_>, u: UnitRef, leader: bool) {
 		let mut offered = FixedString::<0x39>::new();
 		frame_popup(cx, |cx, popup| {
 			let unit = &cx.gs.units[u];
@@ -175,13 +175,14 @@ impl MainScreen {
 			offered.assign_n(&name, 0x38);
 			offered.data_mut()[0x38] = 0;
 			// A great leader's name (`leader`), or a rename of the unit.
-			let mut key = source_literals::STR_UNIT_PRODUCED_LEADER;
-			if leader == 0 {
+			let key = if leader {
+				source_literals::STR_UNIT_PRODUCED_LEADER
+			} else {
 				text_param_string(cx.es, 0, offered.view(), NONE as i32, NONE as i32);
-				key = source_literals::STR_RENAME_UNIT;
-			}
+				source_literals::STR_RENAME_UNIT
+			};
 			set_script_text(cx, popup, key, 0x38, Some(offered.view()), 0x44);
-			if Popup::show(cx, popup, 0, None) as u32 == 0 {
+			if Popup::show(cx, popup, 0, None) == 0 {
 				if is_multiplayer(cx.gs) {
 					let unit_id = cx.gs.units[u].id;
 					let entered = cx.es.entered_text[0].view().to_vec();
@@ -242,7 +243,7 @@ impl MainScreen {
 			text_param_string(cx.es, 3, &built, NONE as i32, NONE as i32);
 		}
 		set_script_text(cx, popup, literals::STR_POPULATION_LIMIT, -1, None, 0);
-		match Popup::show(cx, popup, 0, None) as u32 {
+		match Popup::show(cx, popup, 0, None) {
 			0 => City::set_production(&mut cx.rules(), city, City::IMPROVEMENT, building, 1),
 			1 => {
 				cx.gs.cities[city].queue_add(City::IMPROVEMENT, building, 0, true);

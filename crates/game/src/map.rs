@@ -368,14 +368,6 @@ impl Tile {
 	pub fn landmass_of(&self) -> i16 {
 		self.get_landmass()
 	}
-	/// Its terrain type, as its slot gives it.
-	pub fn terrain_of(&self) -> i32 {
-		self.terrain_type()
-	}
-	/// The overlays as `player` knows them (the tile's get_overlays).
-	pub fn overlays_seen_by(&self, player: u32) -> u32 {
-		self.get_overlays(player)
-	}
 }
 
 /// A landmass, of land or water (a CONT record): what the queries of the
@@ -478,13 +470,11 @@ pub struct TileCoords {
 /// arithmetic.
 pub fn wrap_coord(v: i32, size: i32, wraps: bool) -> i32 {
 	if !wraps {
-		return v;
-	}
-	if v < 0 {
-		return (v as u32 + size as u32) as i32;
-	}
-	if v >= size {
-		(v as u32 - size as u32) as i32
+		v
+	} else if v < 0 {
+		v + size
+	} else if v >= size {
+		v - size
 	} else {
 		v
 	}
@@ -597,6 +587,14 @@ impl ScenarioRecordLookup {
 			ScenarioRecordLookup::Base => Map::base_scenario_record(gs, tag, index, out),
 		}
 	}
+
+	/// The index in its section of a tag's record of `index`, by the captured
+	/// class's slot; none past the section's count.
+	pub fn index(self, gs: &GameState, tag: u32, index: i32) -> Option<i32> {
+		let mut found = None;
+		self.call(gs, tag, index, Some(&mut found));
+		found
+	}
 }
 
 impl Map {
@@ -703,7 +701,7 @@ impl Map {
 
 	/// Whether (x, y) is on the map, unwrapped.
 	pub fn in_bounds(&self, x: i32, y: i32) -> bool {
-		x >= 0 && x < self.width && y >= 0 && y < self.height
+		(0..self.width).contains(&x) && (0..self.height).contains(&y)
 	}
 
 	/// The tile at an index of the map's tiles, or the dummy tile for an

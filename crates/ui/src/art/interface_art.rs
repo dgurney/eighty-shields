@@ -25,13 +25,9 @@ use crate::state::UiCx;
 
 pub mod source_literals {
 	/// A name of a path's buffer of 260 bytes, NUL-padded.
-	const fn padded(name: &[u8]) -> [u8; 260] {
+	pub(crate) const fn padded(name: &[u8]) -> [u8; 260] {
 		let mut out = [0u8; 260];
-		let mut k = 0;
-		while k < name.len() {
-			out[k] = name[k];
-			k += 1;
-		}
+		out.split_at_mut(name.len()).0.copy_from_slice(name);
 		out
 	}
 
@@ -90,9 +86,9 @@ pub(crate) fn line_or_empty(line: Option<&[u8]>) -> Vec<u8> {
 const CULTURE_GROUPS: [&[u8]; 5] = [b"AMER", b"EURO", b"ROMAN", b"MIDEAST", b"ASIAN"];
 
 /// The font table's static constructor and its exit destructor.
-pub fn font_table_static_initialize(cx: &mut UiCx<'_>) -> u32 {
+pub fn font_table_static_initialize(cx: &mut UiCx<'_>) {
 	cx.ui.font_table = DrawingFontTable::default();
-	at_exit(cx, ExitDestroyer::FontTableStaticDestroy)
+	at_exit(cx, ExitDestroyer::FontTableStaticDestroy);
 }
 
 pub fn font_table_static_destroy(cx: &mut UiCx<'_>) {
@@ -137,9 +133,9 @@ pub fn cities_load_art(cx: &mut UiCx<'_>) {
 }
 
 fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	for group in 0..5u32 {
+	for (group, culture) in (0u32..).zip(CULTURE_GROUPS) {
 		let mut name = b"Art\\Cities\\r".to_vec();
-		name.extend_from_slice(CULTURE_GROUPS[group as usize]);
+		name.extend_from_slice(culture);
 		name.extend_from_slice(b".pcx");
 		cx.es.temp_str.assign(&name);
 		let temp = cx.es.temp_str.view().to_vec();
@@ -156,7 +152,7 @@ fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 			}
 		}
 		let mut name = b"Art\\Cities\\".to_vec();
-		name.extend_from_slice(CULTURE_GROUPS[group as usize]);
+		name.extend_from_slice(culture);
 		name.extend_from_slice(b"WALL.pcx");
 		cx.es.temp_str.assign(&name);
 		let temp = cx.es.temp_str.view().to_vec();
@@ -176,9 +172,8 @@ fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	if Art::changed(&path, &mut cx.ui.loaded_city_destroyed) {
 		art.read(cx, &path);
 		let (h, w) = (art.height(cx), art.width(cx) / 3);
-		for k in 0..3 {
-			let sprite = cx.ui.destroyed_city_sprites[k];
-			art.cut(cx, sprite, k as i32 * w, 0, w, h, 1);
+		for (k, sprite) in (0..).zip(cx.ui.destroyed_city_sprites) {
+			art.cut(cx, sprite, k * w, 0, w, h, 1);
 		}
 	}
 }
@@ -220,19 +215,14 @@ fn units_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 		}
 		art.release(cx);
 	}
-	for (name, small) in [
-		(source_literals::STR_PLANES, false),
-		(source_literals::STR_SMALL_PLANES, true),
+	for (name, sprites) in [
+		(source_literals::STR_PLANES, cx.ui.plane_sprites),
+		(source_literals::STR_SMALL_PLANES, cx.ui.small_plane_sprites),
 	] {
 		let path = Art::resolve(cx, name);
 		art.read(cx, &path);
-		for k in 0..6 {
-			let sprite = if small {
-				cx.ui.small_plane_sprites[k]
-			} else {
-				cx.ui.plane_sprites[k]
-			};
-			art.cut(cx, sprite, k as i32 * 0x4e + 1, 1, 0x4d, 0x47, 1);
+		for (k, sprite) in (0..).zip(sprites) {
+			art.cut(cx, sprite, k * 0x4e + 1, 1, 0x4d, 0x47, 1);
 		}
 		art.release(cx);
 	}
@@ -295,9 +285,8 @@ fn foreign_advisor_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	let path = Art::resolve(cx, source_literals::STR_MORE_CIVS_BUTTON);
 	if Art::changed(&path, &mut cx.ui.loaded_more_civs_button) {
 		art.read(cx, &path);
-		for k in 0..3 {
-			let sprite = cx.ui.advisor_button_sprites[k];
-			art.cut(cx, sprite, 2, 3 + k as i32 * 0x3c, 0x94, 0x1a, 1);
+		for (k, sprite) in (0..).zip(cx.ui.advisor_button_sprites) {
+			art.cut(cx, sprite, 2, 3 + k * 0x3c, 0x94, 0x1a, 1);
 		}
 		art.release(cx);
 	}
@@ -318,9 +307,8 @@ fn cities_load_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
 		return;
 	}
 	art.read(cx, &path);
-	for k in 0..3 {
-		let sprite = cx.ui.city_icon_sprites[k];
-		art.cut(cx, sprite, 1 + k as i32 * 0x13, 1, 0x12, 0x12, 1);
+	for (k, sprite) in (0..).zip(cx.ui.city_icon_sprites) {
+		art.cut(cx, sprite, 1 + k * 0x13, 1, 0x12, 0x12, 1);
 	}
 	art.release(cx);
 }
@@ -339,9 +327,8 @@ fn movement_leds_load_with(cx: &mut UiCx<'_>, art: &mut Art) {
 		return;
 	}
 	if art.read(cx, &path) == 0 {
-		for k in 0..3 {
-			let sprite = cx.ui.movement_led_sprites[k];
-			art.cut(cx, sprite, 1 + k as i32 * 0xe, 1, 6, 6, 1);
+		for (k, sprite) in (0..).zip(cx.ui.movement_led_sprites) {
+			art.cut(cx, sprite, 1 + k * 0xe, 1, 6, 6, 1);
 		}
 	}
 	art.release(cx);
@@ -397,33 +384,34 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 			text_param_string(cx.es, 1, &entry, -1, -1);
 			error_message(cx, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
 			ImprovementArt::init(cx, k, ImprovementArt::SINGLE, k);
-			k += 1;
-			continue;
-		}
-		let kind = line_or_empty(reader.read_line());
-		match &kind[..] {
-			b"SINGLE" => {
-				let line = line_or_empty(reader.read_line());
-				let first = init(cx, reader, ImprovementArt::SINGLE, k, line);
-				names(cx, reader, k, first, 1);
-				record(cx, k).unknown_08 = 0;
-			}
-			b"ERA" => {
-				let line = line_or_empty(reader.read_line());
-				let first = init(cx, reader, ImprovementArt::BY_ERA, k, line);
-				let eras = cx.gs.scenario.era_count;
-				names(cx, reader, k, first, eras);
-			}
-			b"CULTURE" => {
-				let line = line_or_empty(reader.read_line());
-				let first = init(cx, reader, ImprovementArt::BY_CULTURE, k, line);
-				names(cx, reader, k, first, ImprovementArt::CULTURES as i32);
-			}
-			_ => {}
+		} else {
+			read_record(cx, reader, k);
 		}
 		k += 1;
 	}
 	reader.close();
+}
+
+/// Record `k`'s entry of the file, after its #ICON_ line: its kind's line,
+/// then its number and names.
+fn read_record(cx: &mut UiCx<'_>, reader: &mut TextReader, k: i32) {
+	let kind = match &line_or_empty(reader.read_line())[..] {
+		b"SINGLE" => ImprovementArt::SINGLE,
+		b"ERA" => ImprovementArt::BY_ERA,
+		b"CULTURE" => ImprovementArt::BY_CULTURE,
+		_ => return,
+	};
+	let line = line_or_empty(reader.read_line());
+	let first = init(cx, reader, kind, k, line);
+	let count = match kind {
+		ImprovementArt::SINGLE => 1,
+		ImprovementArt::BY_ERA => cx.gs.scenario.era_count,
+		_ => ImprovementArt::CULTURES as i32,
+	};
+	names(cx, reader, k, first, count);
+	if kind == ImprovementArt::SINGLE {
+		record(cx, k).unknown_08 = 0;
+	}
 }
 
 fn record<'a>(cx: &'a mut UiCx<'_>, k: i32) -> &'a mut ImprovementArt {
@@ -449,7 +437,7 @@ fn init(cx: &mut UiCx<'_>, reader: &mut TextReader, kind: i32, k: i32, at: Vec<u
 /// A name kept: none ("") for a line that starts with '#' or is empty.
 fn keep(at: &[u8]) -> Vec<u8> {
 	match at.first() {
-		None | Some(b'#') | Some(0) => STR_NONE.to_vec(),
+		None | Some(b'#' | 0) => STR_NONE.to_vec(),
 		Some(_) => cstr::view(at).to_vec(),
 	}
 }
@@ -510,14 +498,13 @@ impl ImprovementArt {
 	/// the editor's five) has none, where the original reads past the
 	/// array.
 	pub fn path(cx: &mut UiCx<'_>, k: i32, player: i32, large: bool) -> Vec<u8> {
-		let at_least_0 = |v: i32| if v < 1 { 0u32 } else { v as u32 };
 		let kind = record(cx, k).kind;
 		let index = match kind {
 			ImprovementArt::SINGLE => 0,
-			ImprovementArt::BY_ERA => at_least_0(cx.gs.players[player as u32 as usize].era),
+			ImprovementArt::BY_ERA => cx.gs.players[player as u32 as usize].era.max(0),
 			ImprovementArt::BY_CULTURE => {
 				let race = cx.gs.players[player as u32 as usize].race;
-				at_least_0(scenario::civilization(cx.gs, race).culture_group)
+				scenario::civilization(cx.gs, race).culture_group.max(0)
 			}
 			_ => return STR_NONE.to_vec(),
 		};
@@ -526,7 +513,7 @@ impl ImprovementArt {
 		table
 			.as_ref()
 			.and_then(|t| t.get(index as usize))
-			.and_then(|name| name.clone())
+			.and_then(Clone::clone)
 			.unwrap_or_else(|| STR_NONE.to_vec())
 	}
 
@@ -567,7 +554,7 @@ impl MainGui {
 			&labels,
 			&mut cx.ui.windows.part_mut::<MainGui>(id).loaded_labels,
 		) {
-			for label in cx.ui.windows.part_mut::<MainGui>(id).labels.iter_mut() {
+			for label in &mut cx.ui.windows.part_mut::<MainGui>(id).labels {
 				label.data_mut()[0] = 0;
 			}
 			reader.init(0x104);
@@ -576,9 +563,8 @@ impl MainGui {
 				Some(&labels),
 				Some(source_literals::STR_INTERFACE_LABELS),
 			) {
-				for k in 0..26 {
-					let line = line_or_empty(reader.read_line());
-					copy_art_line(&mut cx.ui.windows.part_mut::<MainGui>(id).labels[k], &line);
+				for label in &mut cx.ui.windows.part_mut::<MainGui>(id).labels[..26] {
+					copy_art_line(label, &line_or_empty(reader.read_line()));
 				}
 			}
 			if !reader.open(
@@ -586,12 +572,8 @@ impl MainGui {
 				Some(&labels),
 				Some(source_literals::STR_UNIT_ACTIONS),
 			) {
-				for k in 0..59 {
-					let line = line_or_empty(reader.read_line());
-					copy_art_line(
-						&mut cx.ui.windows.part_mut::<MainGui>(id).unit_actions[k],
-						&line,
-					);
+				for action in &mut cx.ui.windows.part_mut::<MainGui>(id).unit_actions[..59] {
+					copy_art_line(action, &line_or_empty(reader.read_line()));
 				}
 			}
 			reader.close();
@@ -639,9 +621,8 @@ impl MainGui {
 			art.cut(cx, s, 0x4a, 1, 0x22, 0x1e, 0);
 			art.release(cx);
 		}
-		let boxes = source_literals::INTERFACE_BOX_FILES;
-		for k in 0..6u32 {
-			let path = Art::resolve(cx, cstr::view(&boxes[k as usize]));
+		for (k, file) in (0u32..).zip(&source_literals::INTERFACE_BOX_FILES) {
+			let path = Art::resolve(cx, cstr::view(file));
 			if !Art::changed(&path, &mut gui_of(cx, id).loaded_boxes[k as usize]) {
 				continue;
 			}
@@ -737,8 +718,8 @@ impl MainGui {
 			source_literals::STR_CYCLE_SELECT,
 			source_literals::STR_CYCLE_ALPHA,
 		];
-		for k in 0..4u32 {
-			let path = Art::resolve(cx, cycle_files[k as usize]);
+		for (k, file) in (0u32..).zip(cycle_files) {
+			let path = Art::resolve(cx, file);
 			if !Art::changed(&path, &mut gui_of(cx, id).loaded_cycle_buttons[k as usize]) {
 				continue;
 			}

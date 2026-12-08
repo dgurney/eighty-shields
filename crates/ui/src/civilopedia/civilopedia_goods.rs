@@ -21,14 +21,14 @@ use crate::state::UiCx;
 
 /// The section's label that heads the entries of a kind in the list of
 /// what a resource allows, for the kinds that have one.
-fn allowed_heading(kind: i32) -> u32 {
+fn allowed_heading(kind: i32) -> Option<u32> {
 	match kind {
-		CivilopediaEntry::IMPROVEMENT => labels::CITY_IMPROVEMENTS,
-		CivilopediaEntry::WORKER_JOB => labels::WORKER_ACTIONS,
-		CivilopediaEntry::UNIT => labels::UNITS_SECTION,
-		CivilopediaEntry::GREAT_WONDER => labels::GREAT_WONDERS,
-		CivilopediaEntry::SMALL_WONDER => labels::SMALL_WONDERS,
-		_ => 0,
+		CivilopediaEntry::IMPROVEMENT => Some(labels::CITY_IMPROVEMENTS),
+		CivilopediaEntry::WORKER_JOB => Some(labels::WORKER_ACTIONS),
+		CivilopediaEntry::UNIT => Some(labels::UNITS_SECTION),
+		CivilopediaEntry::GREAT_WONDER => Some(labels::GREAT_WONDERS),
+		CivilopediaEntry::SMALL_WONDER => Some(labels::SMALL_WONDERS),
+		_ => None,
 	}
 }
 
@@ -54,19 +54,15 @@ impl CivilopediaRecordEntry {
 	/// the record's (a luxury's 2, a strategic one's 3, else 1), the name and
 	/// key its, cut to 0x3f bytes.
 	pub fn good(cx: &mut UiCx<'_>, index: i32) -> Entry {
+		let r = resource(cx, index);
 		let mut e = CivilopediaEntry {
 			vtable: civ3_base::vtable!(CIVILOPEDIA_GOOD_VTABLE),
+			kind: resource_kind(r),
+			record: index,
+			more_count: -1,
+			line_count: -1,
 			..CivilopediaEntry::default()
 		};
-		e.allowed = None;
-		e.allowed_count = 0;
-		e.kind = resource_kind(resource(cx, index));
-		let r = resource(cx, index);
-		e.more_count = -1;
-		e.line_count = -1;
-		e.record = index;
-		e.lines = None;
-		e.more_lines = None;
 		e.name.assign(r.name.view());
 		e.name.chars[0x3f] = 0;
 		e.key.assign(r.civilopedia_entry.view());
@@ -102,12 +98,8 @@ impl Entry {
 		let tech_y = page.baseline(cx, page::HEADING_FONT) + 0x1c9;
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, tech_y);
-		let tech = r.required_tech;
-		let link = |cx: &UiCx<'_>| the_civilopedia(cx).link(CivilopediaEntry::TECH, tech);
-		if tech != -1 && link(cx) != -1 {
-			let at = link(cx);
+		if let Some(at) = the_civilopedia(cx).link(CivilopediaEntry::TECH, r.required_tech) {
 			page.draw_link(cx, at, 0xf2, tech_y, 0);
-			let at = link(cx);
 			page.add_link(cx, at, 0xf2, tech_y);
 		}
 		page.blue_links(cx);
@@ -116,14 +108,13 @@ impl Entry {
 		// The tile's bonus of each yield, right of its icon; a bonus but 1 a
 		// little further left.
 		let bonus = |cx: &mut UiCx<'_>, amount: i32, icon: SpriteRef, x: i32| {
-			cx.es.temp_str.chars[0] = 0;
 			let text = sprintf(STR_PLUS_NUMBER, &[Arg::Int(amount as u32)]);
 			cx.es.temp_str.assign(&text);
 			let height = cx.es.sprites[icon].height;
 			let at = page.baseline(cx, page::TEXT_FONT) / 2 - height / 2 + 0x179;
 			page.draw_sprite(cx, icon, x, at);
 			let text = temp(cx);
-			let x = x - if amount != 1 { 3 } else { 1 };
+			let x = x - if amount == 1 { 1 } else { 3 };
 			civ3_engine::pcx::Surface::draw_text_right(
 				cx,
 				page.surface(),
@@ -151,35 +142,27 @@ impl Entry {
 		// entry. The buildings that are parts of the spaceship are one link
 		// to the spaceship's concept, where the first of them stands.
 		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x237;
-		let mut group = -1;
+		let mut group = None;
 		let mut spaceship = false;
-		let mut allowed: Vec<i32> = Vec::new();
-		let mut at = entry(cx, place).allowed.as_deref();
-		while let Some(node) = at {
-			allowed.push(node.entry);
-			at = node.next.as_deref();
-		}
-		let mut node = 0;
-		for i in 0..allowed_count {
-			let Some(&linked) = allowed.get(node) else {
-				break;
-			};
+		let allowed: Vec<i32> = entry(cx, place).allowed_places().collect();
+		// The last link has no comma after it by the count, which never falls
+		// short of the list's length: the sorting drops links of other kinds
+		// and leaves the count.
+		for (i, &linked) in allowed.iter().enumerate() {
 			let (kind, linked_record, name) = {
 				let e = entry(cx, linked);
 				(e.kind, e.record, e.name.view().to_vec())
 			};
-			if kind != group {
-				cx.es.temp_str.chars[0] = 0;
-				cx.es.temp_str.append(b"{");
-				let heading = allowed_heading(kind);
-				if heading != 0 {
+			if group != Some(kind) {
+				cx.es.temp_str.assign(b"{");
+				if let Some(heading) = allowed_heading(kind) {
 					let text = label(cx, heading).unwrap_or_default();
 					cx.es.temp_str.append(&text);
 				}
 				cx.es.temp_str.append(b":} ");
-				group = kind;
+				group = Some(kind);
 			}
-			let last = i >= allowed_count - 1;
+			let last = i as i32 >= allowed_count - 1;
 			if kind == CivilopediaEntry::IMPROVEMENT
 				&& scenario::building(cx.gs, linked_record).spaceship_part != -1
 			{
@@ -206,9 +189,8 @@ impl Entry {
 					cx.es.temp_str.append(b", ");
 				}
 			}
-			node += 1;
-			if let Some(&next) = allowed.get(node)
-				&& group != entry(cx, next).kind
+			if let Some(&next) = allowed.get(i + 1)
+				&& group != Some(entry(cx, next).kind)
 			{
 				let text = temp(cx);
 				y = page.wrapped(cx, &text, 0x36, y, 0x1a3);
@@ -251,7 +233,10 @@ impl Entry {
 pub fn resource_pedia_section(cx: &UiCx<'_>, good: i32) -> i32 {
 	let r = scenario::resource(cx.gs, good);
 	if r.is_luxury() {
-		return 2;
+		2
+	} else if r.is_strategic() {
+		3
+	} else {
+		1
 	}
-	if r.is_strategic() { 3 } else { 1 }
 }

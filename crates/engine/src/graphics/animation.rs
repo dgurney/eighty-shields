@@ -82,36 +82,34 @@ impl Animation {
 			};
 			let made = es.sounds.insert(Sound::Proxy(SoundAmb::new()));
 			if SoundAmb::open_amb_file(es, made, &path, 1) != 0 {
-				SoundProxy::delete_sound(es, made, 1);
+				SoundProxy::delete(es, made);
 				continue;
 			}
 			SoundDevice::mixer_add(es, wave, 1, Some(made));
-			let mut sound = Some(made);
-			if es.unit_type_arts[info].has(kind as u32) as u8 != 0 {
+			let sound = if es.unit_type_arts[info].has(kind as u32) != 0 {
 				let flc =
 					es.unit_type_arts[info].flcs.items()[kind].expect("the art has the kind's FLC");
-				let mut position = 0;
-				if es.flcs[flc].data.is_some() {
+				let position = if es.flcs[flc].data.is_some() {
 					let header = Flc::header_of(es, flc);
 					let frames = u32::from(header.frames_per_direction);
 					if frames == 0 {
 						civ3_base::x86::divide_error("Animation::load_sounds");
 					}
-					position = header.direction_ms / frames;
-				}
+					header.direction_ms / frames
+				} else {
+					0
+				};
 				SoundProxy::set_stream_position(es, made, position);
 				set += 1;
+				Some(made)
 			} else {
 				SoundDevice::mixer_remove(es, wave, Some(made));
-				SoundProxy::delete_sound(es, made, 1);
-				sound = None;
-			}
+				SoundProxy::delete(es, made);
+				None
+			};
 			if let Some(old) = self.sounds[kind] {
 				SoundDevice::mixer_remove(es, wave, Some(old));
-				if let Some(again) = self.sounds[kind] {
-					SoundProxy::delete_sound(es, again, 1);
-				}
-				self.sounds[kind] = None;
+				SoundProxy::delete(es, old);
 			}
 			self.sounds[kind] = sound;
 		}
@@ -121,15 +119,11 @@ impl Animation {
 	/// The animation's art's 19 sounds (0x138 on), each taken out of the
 	/// sound mixer and deleted (its slot 0), and cleared.
 	pub fn sounds_release(&mut self, es: &mut EngineState) {
-		for kind in 0..self.sounds.len() {
-			let Some(sound) = self.sounds[kind] else {
-				continue;
-			};
-			SoundDevice::mixer_remove(es, SoundDevicePlace::Wave, Some(sound));
-			if let Some(held) = self.sounds[kind] {
-				SoundProxy::delete_sound(es, held, 1);
+		for slot in &mut self.sounds {
+			if let Some(sound) = slot.take() {
+				SoundDevice::mixer_remove(es, SoundDevicePlace::Wave, Some(sound));
+				SoundProxy::delete(es, sound);
 			}
-			self.sounds[kind] = None;
 		}
 	}
 }

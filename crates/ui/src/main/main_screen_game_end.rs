@@ -54,7 +54,6 @@ impl MainScreen {
 	/// by 480 where the display takes the mode, else in the middle of the
 	/// screen; the turn window cleared too in a network game.
 	pub fn victory_movie(cx: &mut UiCx<'_>, id: WindowId, race: u8) {
-		let mut path = FixedString::<0x104>::new();
 		civ3_game::audio_policy::game_cleanup(&mut cx.rules());
 		let graphics = cx
 			.es
@@ -69,7 +68,7 @@ impl MainScreen {
 			source_literals::STR_VICTORY_MOVIE_FILE
 		};
 		let file = Scenario::resolve(&mut cx.rules(), movie, false).to_vec();
-		path.assign(&file);
+		let path = FixedString::<0x104>::from_text(&file);
 		let fade = |cx: &mut UiCx<'_>, from: u32, to: u32| {
 			if let Some(music) = cx.gs.map_music {
 				Sound::fade(cx.es, music, from, to, 0x7d0);

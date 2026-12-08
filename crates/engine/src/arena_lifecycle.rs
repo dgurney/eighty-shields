@@ -1,27 +1,15 @@
 //! Whole-buffer ownership for the interface's short-lived allocation
 //! arenas: a memory arena's constructor, destructor, reset and resize.
 
-use crate::arena::{Arena, ArenaAt, ArenaRef};
-use crate::state::EngineState;
-
-/// No buffer, nothing taken from it.
-pub fn arena_initialize(arena: &mut Arena) {
-	arena.flags = 0;
-	arena.next = None;
-	arena.buffer = None;
-	arena.free = 0;
-	arena.size = 0;
-}
+use crate::arena::{Arena, ArenaAt};
 
 impl Arena {
 	/// The constructor: its vtable, no buffer.
 	pub fn new() -> Self {
-		let mut arena = Arena {
+		Arena {
 			vtable: Arena::CLASS_VTABLE,
 			..Arena::default()
-		};
-		arena_initialize(&mut arena);
-		arena
+		}
 	}
 
 	/// The destructor: its buffer freed (`reset`).
@@ -31,10 +19,11 @@ impl Arena {
 
 	/// Its buffer freed and its accounting cleared.
 	pub fn reset(&mut self) {
-		if self.buffer.is_some() {
-			self.buffer = None;
-		}
-		arena_initialize(self);
+		self.flags = 0;
+		self.next = None;
+		self.buffer = None;
+		self.free = 0;
+		self.size = 0;
 	}
 
 	/// Its buffer made `size` bytes, from the heap (zero-filled, as the
@@ -50,16 +39,6 @@ impl Arena {
 		self.next = Some(ArenaAt(0));
 		0
 	}
-}
-
-/// 0x005f7880: the arena destroyed, and taken out of the engine state's
-/// arenas when the low flag bit is set.
-pub fn arena_delete(es: &mut EngineState, arena: ArenaRef, flags: u32) -> ArenaRef {
-	es.arenas[arena].destruct();
-	if flags & 1 != 0 {
-		es.arenas.remove(arena);
-	}
-	arena
 }
 
 #[cfg(test)]

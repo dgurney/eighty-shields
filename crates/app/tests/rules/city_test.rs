@@ -30,15 +30,9 @@ fn city_name(gs: &GameState, c: CityRef) -> String {
 fn test_starvation(h: &mut Harness) {
 	h.load_save("saves/iroquois_growth_limit.SAV");
 	for name in ["Carthage", "Oea"] {
-		let mut city = None;
-		for id in 0..=h.gs.city_list.last {
-			if let Some(candidate) = find_city(&h.gs, id)
-				&& named(&h.gs, candidate, name)
-			{
-				city = Some(candidate);
-				break;
-			}
-		}
+		let city = (0..=h.gs.city_list.last)
+			.filter_map(|id| find_city(&h.gs, id))
+			.find(|&candidate| named(&h.gs, candidate, name));
 		h.require(
 			city.is_some_and(|c| h.gs.cities[c].owner == 1 && h.gs.cities[c].population.size > 1),
 			"The saved Iroquois city can lose a citizen",
@@ -106,21 +100,15 @@ fn test_colony_orders(h: &mut Harness) {
 		h.load_save("saves/rome_worker_jobs.SAV");
 		let rome = h.gs.players[1].id;
 		let target = tile_at(&h.gs, to_x, to_y);
-		let mut builder = None;
-		for id in 0..=h.gs.unit_list.last {
-			let Some(unit) = find_unit(&h.gs, id) else {
-				continue;
-			};
-			let u = &h.gs.units[unit];
-			if u.owner != rome || u.x != to_x || u.y != to_y {
-				continue;
-			}
-			if scenario::unit_type(&h.gs, u.r#type).name.view() != b"Worker" {
-				continue;
-			}
-			builder = Some(unit);
-			break;
-		}
+		let builder = (0..=h.gs.unit_list.last)
+			.filter_map(|id| find_unit(&h.gs, id))
+			.find(|&unit| {
+				let u = &h.gs.units[unit];
+				u.owner == rome
+					&& u.x == to_x
+					&& u.y == to_y
+					&& scenario::unit_type(&h.gs, u.r#type).name.view() == b"Worker"
+			});
 		h.require(
 			builder.is_some() && Map::colony_blocked(&h.gs, to_x, to_y, rome) == 0,
 			"Rome has a worker on a legal colony site",

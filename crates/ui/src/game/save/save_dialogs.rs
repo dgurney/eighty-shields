@@ -26,7 +26,8 @@ mod source_literals {
 	pub const STR_LOADGAME: &[u8] = b"LOADGAME";
 }
 
-const NONE: u32 = 0xffff_ffff;
+/// The -1 that the popup's choice and the text parameters take for none.
+const NONE: i32 = -1;
 const PATH_SIZE: usize = 0x100;
 
 // Labels: the windows' captions, the default name's "of the" and the
@@ -76,7 +77,7 @@ fn popup_text(cx: &mut UiCx<'_>, popup: &mut RulesPopup, key: &[u8]) {
 	} else {
 		0
 	};
-	popup.text(&mut cx.rules(), key, NONE as i32, None, flags);
+	popup.text(&mut cx.rules(), key, NONE, None, flags);
 }
 
 /// Whether the game's file window can show: over the main screen, in a
@@ -154,7 +155,7 @@ pub fn save_file_dialog(cx: &mut UiCx<'_>, out: &mut [u8], unread: u32) -> i32 {
 		cstr::copy(out, cstr::view(chosen));
 	}
 	cx.ui.file_window_close(cx.gs, cx.es, FileWindowEnd::Saved);
-	if chosen.is_some() { 0 } else { 1 }
+	i32::from(chosen.is_none())
 }
 
 /// The load's result's popup's key: "LOAD" and the result's word.
@@ -189,13 +190,13 @@ fn loaded_texts(cx: &mut UiCx<'_>) {
 	temp_append(cx, b" ");
 	date_append_text(&mut cx.rules());
 	let temp = cx.es.temp_str.view().to_vec();
-	text_param_string(cx.es, 4, &temp, NONE as i32, NONE as i32);
+	text_param_string(cx.es, 4, &temp, NONE, NONE);
 	let difficulty = cx.gs.game.difficulty;
 	let name = civ3_game::state::scenario::difficulty(cx.gs, difficulty)
 		.name
 		.view()
 		.to_vec();
-	text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
+	text_param_string(cx.es, 0, &name, NONE, NONE);
 	let player = screen_player(cx);
 	let title = Player::leader_title(&mut cx.rules(), player);
 	text_param_string(cx.es, 1, &title, -1, -1);
@@ -295,11 +296,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 	let r = load_game(&mut cx.rules(), &file);
 	// Whether the saved game's files are searched for elsewhere than
 	// before, as strcmp's sign.
-	cx.gs.start_pending = match cx.gs.saved_search_folder.view().cmp(&folder_before[..]) {
-		std::cmp::Ordering::Less => -1,
-		std::cmp::Ordering::Greater => 1,
-		std::cmp::Ordering::Equal => 0,
-	};
+	cx.gs.start_pending = cx.gs.saved_search_folder.view().cmp(&folder_before[..]) as i32;
 	let folder = cx.gs.saved_search_folder.view().to_vec();
 	search_path_set_folder(cx.es, Some(&folder));
 	if is_multiplayer(cx.gs) {
@@ -308,7 +305,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 	}
 	if r != load::LOADED {
 		Scenario::clear_loaded(&mut cx.gs.scenario);
-		text_param_string(cx.es, 0, &file, NONE as i32, NONE as i32);
+		text_param_string(cx.es, 0, &file, NONE, NONE);
 		text_param_int(cx.es, 0, r);
 		cx.es.temp_str.assign(failure_key(r));
 		cx.ui.end_busy(cx.gs, cx.es);
@@ -349,11 +346,4 @@ impl ScenarioLoaded for Scenario {
 	fn clear_loaded(scenario: &mut Scenario) {
 		scenario.loaded = 0;
 	}
-}
-
-/// A save's magic word copied: its length and 2.
-pub fn save_read_magic(to: &mut [u8], from: &[u8]) -> i32 {
-	let s = cstr::view(from);
-	cstr::copy(to, s);
-	s.len() as i32 + 2
 }

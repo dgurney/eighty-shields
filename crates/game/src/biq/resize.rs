@@ -5,9 +5,7 @@
 //!
 //! Their records are constructed inline (TFRM's by its constructor). Those
 //! of LEAD and the map's sections, whose records have destructors, make
-//! their arrays with the C runtime's array iterators (records.rs). What the
-//! originals leave in eax no caller reads but the array iterators' count,
-//! which those of the map's sections and LEAD return.
+//! their arrays with the C runtime's array iterators (records.rs).
 
 use crate::biq::culture::Culture;
 use crate::biq::difficulty::Difficulty;
@@ -23,34 +21,30 @@ use crate::scenario::Scenario;
 
 impl Scenario {
 	/// CITY: the records destroyed and constructed by the array iterators.
-	pub fn resize_cities(&mut self, count: i32) -> u32 {
-		resize_array(&mut self.cities, &mut self.city_count, count, City::new)
+	pub fn resize_cities(&mut self, count: i32) {
+		resize_array(&mut self.cities, &mut self.city_count, count, City::new);
 	}
 
 	/// CLNY: as CITY's; its destructor does nothing (the original's
 	/// iterator calls an empty function, 0x005f9920, for each).
-	pub fn resize_colonies(&mut self, count: i32) -> u32 {
+	pub fn resize_colonies(&mut self, count: i32) {
 		resize_array(
 			&mut self.colonies,
 			&mut self.colony_count,
 			count,
 			Colony::new,
-		)
+		);
 	}
 
 	/// CULT: each record nameless, a ratio of 1 to 1, 100 percent.
 	pub fn resize_cultures(&mut self, count: i32) {
 		resize_records(&mut self.cultures, &mut self.culture_count, count, || {
-			let mut r = Culture::default();
-			r.unread = 0;
-			r.name.assign_padded(b"");
-			r.propaganda_chance = 0;
-			r.ratio_numerator = 1;
-			r.ratio_denominator = 1;
-			r.ratio_percent = 100;
-			r.initial_resistance_chance = 0;
-			r.continued_resistance_chance = 0;
-			r
+			Culture {
+				ratio_numerator: 1,
+				ratio_denominator: 1,
+				ratio_percent: 100,
+				..Culture::default()
+			}
 		});
 	}
 
@@ -61,40 +55,22 @@ impl Scenario {
 			&mut self.difficulties,
 			&mut self.difficulty_count,
 			count,
-			|| {
-				let mut r = Difficulty::default();
-				r.unread = 0;
-				r.name.assign_padded(b"");
-				r.content_citizens = 0;
-				r.max_government_transition = 0;
-				r.ai_defensive_start_units = 0;
-				r.ai_offensive_start_units = 0;
-				r.extra_start_unit_1 = 0;
-				r.extra_start_unit_2 = 0;
-				r.additional_free_support = 0;
-				r.bonus_per_city = 0;
-				r.barbarian_attack_bonus = 0;
-				r.cost_factor = 1;
-				r.optimal_cities_percent = 100;
-				r.ai_trade_rate = 100;
-				r.corruption_percent = 100;
-				r.quelled_citizens = 1;
-				r
+			|| Difficulty {
+				cost_factor: 1,
+				optimal_cities_percent: 100,
+				ai_trade_rate: 100,
+				corruption_percent: 100,
+				quelled_citizens: 1,
+				..Difficulty::default()
 			},
 		);
 	}
 
-	/// ERAS: each record nameless, its researchers cleared, and unknown_108
-	/// 1.
+	/// ERAS: each record nameless, without researchers, and unknown_108 1.
 	pub fn resize_eras(&mut self, count: i32) {
-		resize_records(&mut self.eras, &mut self.era_count, count, || {
-			let mut r = Era::default();
-			r.unread = 0;
-			r.unknown_108 = 1;
-			r.name.assign_padded(b"");
-			r.civilopedia_entry.assign_padded(b"");
-			r.clear_researchers();
-			r
+		resize_records(&mut self.eras, &mut self.era_count, count, || Era {
+			unknown_108: 1,
+			..Era::default()
 		});
 	}
 
@@ -104,16 +80,7 @@ impl Scenario {
 			&mut self.espionage,
 			&mut self.espionage_count,
 			count,
-			|| {
-				let mut r = Espionage::default();
-				r.unread = 0;
-				r.description.assign_padded(b"");
-				r.name.assign_padded(b"");
-				r.civilopedia_entry.assign_padded(b"");
-				r.performed_by = 0;
-				r.base_cost = 0;
-				r
-			},
+			Espionage::default,
 		);
 	}
 
@@ -123,40 +90,36 @@ impl Scenario {
 			&mut self.experience,
 			&mut self.experience_count,
 			count,
-			|| {
-				let mut r = Experience::default();
-				r.unread = 0;
-				r.name.assign_padded(b"");
-				r.base_hit_points = 1;
-				r.retreat_bonus = 0;
-				r
+			|| Experience {
+				base_hit_points: 1,
+				..Experience::default()
 			},
 		);
 	}
 
 	/// LEAD: as CITY's.
-	pub fn resize_leaders(&mut self, count: i32) -> u32 {
+	pub fn resize_leaders(&mut self, count: i32) {
 		resize_array(
 			&mut self.leaders,
 			&mut self.leader_count,
 			count,
 			Leader::new,
-		)
+		);
 	}
 
 	/// SLOC: as CLNY's.
-	pub fn resize_start_locations(&mut self, count: i32) -> u32 {
+	pub fn resize_start_locations(&mut self, count: i32) {
 		resize_array(
 			&mut self.start_locations,
 			&mut self.start_location_count,
 			count,
 			StartLocation::new,
-		)
+		);
 	}
 
 	/// UNIT: as CLNY's.
-	pub fn resize_units(&mut self, count: i32) -> u32 {
-		resize_array(&mut self.units, &mut self.unit_count, count, Unit::new)
+	pub fn resize_units(&mut self, count: i32) {
+		resize_array(&mut self.units, &mut self.unit_count, count, Unit::new);
 	}
 
 	/// TFRM: each record by its constructor.
@@ -176,17 +139,14 @@ impl Scenario {
 			&mut self.world_sizes,
 			&mut self.world_size_count,
 			count,
-			|| {
-				let mut r = WorldSize::default();
-				r.unread = 0;
-				r.optimal_cities = 16;
-				r.tech_rate = 1000;
-				r.name.assign_padded(b"");
-				r.height = 100;
-				r.civ_distance = 1;
-				r.civ_count = 8;
-				r.width = 100;
-				r
+			|| WorldSize {
+				optimal_cities: 16,
+				tech_rate: 1000,
+				height: 100,
+				civ_distance: 1,
+				civ_count: 8,
+				width: 100,
+				..WorldSize::default()
 			},
 		);
 	}
@@ -205,10 +165,10 @@ mod tests {
 			(d.cost_factor, d.ai_trade_rate, d.quelled_citizens),
 			(1, 100, 1)
 		);
-		assert_eq!(s.resize_cities(2), 2);
+		s.resize_cities(2);
 		let c = &s.cities.as_ref().unwrap()[0];
 		assert_eq!((c.owner_type, c.size, c.x, c.border_level), (2, 1, -1, 1));
-		assert_eq!(s.resize_units(0), 0);
+		s.resize_units(0);
 		assert!(s.units.is_none());
 		s.resize_world_sizes(-1);
 		assert_eq!((s.world_sizes.is_none(), s.world_size_count), (true, -1));

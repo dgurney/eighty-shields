@@ -126,9 +126,8 @@ fn set<T>(array: &mut Option<Vec<T>>, i: i32, value: T) {
 /// them, as far as the array has them.
 fn fill<T: Copy>(array: &mut Option<Vec<T>>, count: i32, value: T) {
 	if let Some(a) = array {
-		for e in a.iter_mut().take(count.max(0) as usize) {
-			*e = value;
-		}
+		let n = (count.max(0) as usize).min(a.len());
+		a[..n].fill(value);
 	}
 }
 
@@ -142,8 +141,7 @@ fn or(array: &mut Option<Vec<i32>>, i: i32, bits: i32) {
 impl Plague {
 	/// Its destructor is its dates' DataIOs', then its own; its deleting
 	/// destructor (slot 0). The game's plague is never freed.
-	pub fn delete_this(&mut self, flags: u32) {
-		let _ = flags;
+	pub fn delete_this(&mut self) {
 		self.checked.io.vtable = vtable!(DATAIO_VTABLE);
 		self.start.io.vtable = vtable!(DATAIO_VTABLE);
 		self.io.vtable = vtable!(DATAIO_VTABLE);
@@ -272,31 +270,26 @@ impl Game {
 		gs.game.victory_location_count = 0;
 		gs.game.record_version = 0;
 		let major = gs.save_major;
-		let mut at;
-		{
-			let g = &mut gs.game;
-			let mut io = g.io;
-			if major < FIRST_MAJOR_WITH_VERSION {
-				at = read_saved_record_in(&mut io, game_owner(), 0, g, &SHORT_GAME_BLOCK, bytes);
-				let block = io.size as u32;
-				if major < FIRST_MAJOR_WITH_CLEARED_BLOCK && at < block {
-					// The object's bytes from save_nonce on cleared, by
-					// their offsets, which the block's save list keeps.
-					let first = SHORT_GAME_BLOCK.first + at;
-					let zeros = vec![0u8; (block - at) as usize];
-					load_range(g, first, first + (block - at), &zeros);
-				}
-			} else {
-				at = read_saved_record_in(&mut io, game_owner(), 0, g, &GAME_BLOCK, bytes);
+		let g = &mut gs.game;
+		let mut io = g.io;
+		let mut at = if major < FIRST_MAJOR_WITH_VERSION {
+			let at = read_saved_record_in(&mut io, game_owner(), 0, g, &SHORT_GAME_BLOCK, bytes);
+			let block = io.size as u32;
+			if major < FIRST_MAJOR_WITH_CLEARED_BLOCK && at < block {
+				// The object's bytes from save_nonce on cleared, by their
+				// offsets, which the block's save list keeps.
+				let first = SHORT_GAME_BLOCK.first + at;
+				let zeros = vec![0u8; (block - at) as usize];
+				load_range(g, first, first + (block - at), &zeros);
 			}
-			g.io = io;
-		}
+			at
+		} else {
+			read_saved_record_in(&mut io, game_owner(), 0, g, &GAME_BLOCK, bytes)
+		};
+		g.io = io;
 
 		let continents = gs.game.continent_count;
-		if gs.game.per_continent.is_some() {
-			gs.game.per_continent = None;
-			gs.game.continent_count = 0;
-		}
+		gs.game.per_continent = None;
 		gs.game.allocate_continents(continents);
 		fill(&mut gs.game.per_continent, continents, 0);
 		if gs.game.continent_count != 0 {
@@ -310,10 +303,10 @@ impl Game {
 		Game::allocate_tech_array(gs);
 		let techs = gs.scenario.tech_count;
 		fill(&mut gs.game.per_tech_1, techs, 0);
-		if techs != 0 {
-			if let Some(a) = &mut gs.game.per_tech_1 {
-				get_ints(a, bytes, &mut at, (techs as u32).wrapping_mul(4));
-			}
+		if techs != 0
+			&& let Some(a) = &mut gs.game.per_tech_1
+		{
+			get_ints(a, bytes, &mut at, (techs as u32).wrapping_mul(4));
 		}
 
 		gs.game.wonder_cities = None;
@@ -360,10 +353,10 @@ impl Game {
 			}
 		}
 		let techs = gs.scenario.tech_count;
-		if techs != 0 {
-			if let Some(a) = &mut gs.game.tech_kinds {
-				get_ints(a, bytes, &mut at, (techs as u32).wrapping_mul(4));
-			}
+		if techs != 0
+			&& let Some(a) = &mut gs.game.tech_kinds
+		{
+			get_ints(a, bytes, &mut at, (techs as u32).wrapping_mul(4));
 		}
 
 		let version = gs.game.record_version;
@@ -469,21 +462,15 @@ impl Game {
 	/// and not built.
 	pub fn reset_tech_array(gs: &mut GameState) {
 		gs.game.per_tech_1 = None;
-		let n = gs.scenario.tech_count;
-		if n != 0 {
-			gs.game.per_tech_1 = new_ints(n);
-		}
-		fill(&mut gs.game.per_tech_1, n, 0);
+		Game::allocate_tech_array(gs);
+		fill(&mut gs.game.per_tech_1, gs.scenario.tech_count, 0);
 	}
 
 	pub fn reset_wonder_arrays(gs: &mut GameState) {
 		gs.game.wonder_cities = None;
 		gs.game.wonders_built = None;
+		Game::allocate_wonder_arrays(gs);
 		let n = gs.scenario.building_count;
-		if n != 0 {
-			gs.game.wonder_cities = new_ints(n);
-			gs.game.wonders_built = allocate(n as u32, 1);
-		}
 		fill(&mut gs.game.wonder_cities, n, -1);
 		fill(&mut gs.game.wonders_built, n, 0);
 	}

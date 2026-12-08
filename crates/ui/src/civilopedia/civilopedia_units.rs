@@ -54,31 +54,25 @@ impl Entry {
 		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x21c;
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, y - 1);
-		let mut requires_nothing = true;
-		let tech = t.required_tech;
 		let link = |cx: &UiCx<'_>, kind: i32, index: i32| the_civilopedia(cx).link(kind, index);
-		if tech != -1 && link(cx, CivilopediaEntry::TECH, tech) != -1 {
-			requires_nothing = false;
-			let at = link(cx, CivilopediaEntry::TECH, tech);
+		let tech = link(cx, CivilopediaEntry::TECH, t.required_tech);
+		if let Some(at) = tech {
 			page.draw_link(cx, at, 0xf2, y, 0);
-			let at = link(cx, CivilopediaEntry::TECH, tech);
 			page.add_link(cx, at, 0xf2, y);
 		}
+		let mut requires_nothing = tech.is_none();
 		y += 0x4e;
 		let resources = label(cx, labels::RESOURCES);
 		page.text_in(cx, plain, resources.as_deref(), 0x35, y - 1);
-		// Its resources, up to the first that is none; each one's kind is
-		// asked again once it is known to have an entry.
-		for k in 0..3 {
-			let needed = t.required_resources[k as usize];
+		// Its resources, up to the first that is none.
+		for (k, &needed) in (0..).zip(&t.required_resources) {
 			if needed == -1 {
 				break;
 			}
-			if link(cx, resource_kind(resource(cx, needed)), needed) == -1 {
+			let Some(at) = link(cx, resource_kind(resource(cx, needed)), needed) else {
 				continue;
-			}
+			};
 			requires_nothing = false;
-			let at = link(cx, resource_kind(resource(cx, needed)), needed);
 			page.link_at(cx, at, k * 0x1a3 / 4 + 0x8a, y, 0);
 		}
 		page.blue_links(cx);
@@ -102,7 +96,7 @@ impl Entry {
 			page.format_number(cx, labels::MOVEMENT, t.movement);
 		}
 		wrapped(cx, 0x33, y);
-		let lines = i32::from(t.population_cost != 0) * 1
+		let lines = i32::from(t.population_cost != 0)
 			+ i32::from(t.bombard_strength != 0) * 3
 			+ i32::from(t.air_defence > 0)
 			+ i32::from(t.capacity != 0);
@@ -129,7 +123,7 @@ impl Entry {
 		// player's civilization may build, or the barbarians', where it may
 		// not build this one.
 		let may_build = |cx: &mut UiCx<'_>, player: i32, r#type: i32| {
-			Player::may_build_unit_type(cx.gs, player, r#type, 0) as u8 != 0
+			Player::may_build_unit_type(cx.gs, player, r#type, 0) != 0
 		};
 		let screen_player = cx
 			.ui
@@ -148,21 +142,18 @@ impl Entry {
 			}
 			upgrade = scenario::unit_type(cx.gs, upgrade).upgrade_to;
 		}
-		let upgrades = upgrade != -1 && link(cx, CivilopediaEntry::UNIT, upgrade) != -1;
-		let mut upgrade_width = 0;
-		if upgrades {
-			let at = link(cx, CivilopediaEntry::UNIT, upgrade);
-			page.format_link(cx, labels::UPGRADES_TO, at);
-			let text = temp(cx);
-			upgrade_width = page.text_width(cx, &text) + 0x28;
-		}
+		let upgrade_link = link(cx, CivilopediaEntry::UNIT, upgrade);
+		let upgrade_width = match upgrade_link {
+			Some(at) => {
+				page.format_link(cx, labels::UPGRADES_TO, at);
+				let text = temp(cx);
+				page.text_width(cx, &text) + 0x28
+			}
+			None => 0,
+		};
 		// Its cost and its upgrade side by side in the middle, the shield
 		// after the cost.
-		page.format_number(
-			cx,
-			labels::COST,
-			((t.shield_cost as u32).wrapping_mul(10) as i32) / 10,
-		);
+		page.format_number(cx, labels::COST, t.shield_cost.wrapping_mul(10) / 10);
 		let shield = page::shield_icon(cx);
 		let text = temp(cx);
 		let cost_width = page.text_width(cx, &text) + cx.es.sprites[shield].width;
@@ -170,8 +161,7 @@ impl Entry {
 		page.icon_after_text(cx, shield, x, 0x17b);
 		let text = temp(cx);
 		page.wrapped(cx, &text, x, 0x17b, 0x1a3);
-		if upgrades {
-			let at = link(cx, CivilopediaEntry::UNIT, upgrade);
+		if let Some(at) = upgrade_link {
 			page.format_link(cx, labels::UPGRADES_TO, at);
 			let text = temp(cx);
 			page.text(cx, Some(&text), cost_width + x + 0x28, 0x17b);
@@ -185,20 +175,15 @@ impl Entry {
 	pub fn unit_link_entry(cx: &mut UiCx<'_>, place: i32) {
 		let t = scenario::unit_type(cx.gs, record_at(cx, place)).clone();
 		allow_by(cx, place, CivilopediaEntry::TECH, t.required_tech);
-		// Its resources, up to the first that is none; each one's kind is
-		// asked again once it is known to have an entry.
+		// Its resources, up to the first that is none.
 		for needed in t.required_resources {
 			if needed == -1 {
 				break;
 			}
-			let link = |cx: &UiCx<'_>| {
-				the_civilopedia(cx).link(resource_kind(resource(cx, needed)), needed)
-			};
-			if link(cx) == -1 {
-				continue;
+			if let Some(at) = the_civilopedia(cx).link(resource_kind(resource(cx, needed)), needed)
+			{
+				allow(cx, place, at);
 			}
-			let at = link(cx);
-			allow(cx, place, at);
 		}
 	}
 

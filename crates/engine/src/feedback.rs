@@ -5,7 +5,7 @@
 
 use crate::state::EngineState;
 
-pub fn feedback_initialize(es: &mut EngineState, instance: u32, window: u32) -> u32 {
+pub fn feedback_initialize(es: &mut EngineState, _instance: u32, _window: u32) -> u32 {
 	if es.feedback_project != 0 {
 		return 0;
 	}
@@ -15,17 +15,12 @@ pub fn feedback_initialize(es: &mut EngineState, instance: u32, window: u32) -> 
 
 pub fn feedback_shutdown() {}
 
-pub fn feedback_play(name: &[u8]) -> u32 {
+pub fn feedback_play(_name: &[u8]) -> u32 {
 	0
 }
 
-pub fn feedback_stop(name: &[u8]) -> u32 {
+pub fn feedback_stop(_name: &[u8]) -> u32 {
 	0
-}
-
-/// Whether a feedback project is open.
-pub fn feedback_available(es: &EngineState) -> u32 {
-	u32::from(es.feedback_project != 0)
 }
 
 /// Whether a feedback project is open.

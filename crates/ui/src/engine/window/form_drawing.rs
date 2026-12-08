@@ -9,6 +9,7 @@ use civ3_jgl::graphsy::Graphsy;
 
 use crate::dispatch;
 use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::window::window_drawing::{TITLED, frame_bottom, frame_top, part, titled};
 use crate::engine::window::window_helpers::{
 	jgl_surface_of, reset_clip, surface_bounds, surface_height, surface_width,
 };
@@ -17,25 +18,6 @@ use crate::state::UiCx;
 fn lock_screen(cx: &mut UiCx<'_>) {
 	if cx.es.jgl.is_some() {
 		Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
-	}
-}
-
-const TITLED: u32 = 0x10;
-const UNTITLED: u32 = 0x400000;
-
-fn frame_top(w: &Window) -> i32 {
-	if w.flags & TITLED != 0 && w.flags & UNTITLED == 0 {
-		w.frame_width
-	} else {
-		w.frame_top
-	}
-}
-
-fn frame_bottom(w: &Window) -> i32 {
-	if w.frame_bottom == -1 {
-		w.frame_top
-	} else {
-		w.frame_bottom
 	}
 }
 
@@ -96,10 +78,6 @@ fn clear(cx: &mut UiCx<'_>, surface: SurfaceRef) {
 	cx.with_surface(at, |calls, s| s.clear(calls.es(), colour));
 }
 
-fn part(which: i32, n: i32) -> bool {
-	which == -1 || which == n
-}
-
 impl Form {
 	/// A rectangle of a shown form (none: all of it), cut to its surface's
 	/// clip, given to jgl (slot 0x30) at its place on the screen. A shown
@@ -141,7 +119,7 @@ impl Form {
 	/// area's size from its corner. The rectangle it is given is unused.
 	/// The original would draw into the surface at ui_defaults+0x14 instead
 	/// where one is set, which nothing sets.
-	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId, unused: Option<&mut UiRect>) {
+	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId, _rect: Option<&mut UiRect>) {
 		lock_screen(cx);
 		let r = cx.ui.windows.window(id).clip_area;
 		let screen = SurfaceAt::Engine(cx.ui.window_screen_surface);
@@ -192,12 +170,12 @@ impl Form {
 		if how == 1 {
 			return 1;
 		}
-		let (mut wd, mut ht) = (width, height);
 		let surface = SurfaceAt::Form(id);
-		if wd == 0 || ht == 0 {
-			wd = surface_width(cx, surface);
-			ht = surface_height(cx, surface);
-		}
+		let (mut wd, mut ht) = if width == 0 || height == 0 {
+			(surface_width(cx, surface), surface_height(cx, surface))
+		} else {
+			(width, height)
+		};
 		let bar = cx.es.scroll_bar_width as u32;
 		let flags = cx.ui.windows.window(id).flags;
 		if flags & 8 != 0 {
@@ -249,7 +227,7 @@ impl Form {
 		}
 		lock_screen(cx);
 		let (w, form) = (cx.ui.windows.window(id), cx.ui.windows.part::<Form>(id));
-		let title = w.flags & TITLED != 0 && w.flags & UNTITLED == 0;
+		let title = titled(w);
 		let top = frame_top(w);
 		let sprites = form.frame_sprites;
 		let edge = sprites[if title {
@@ -342,7 +320,7 @@ impl Form {
 		{
 			clear(cx, f);
 			if let Some(left) = left {
-				draw(cx, left, f, 0, (0u32 - top as u32) as i32);
+				draw(cx, left, f, 0, -top);
 			}
 			if let Some(bl) = sprites[sprite::BOTTOM_LEFT] {
 				let y = (height(cx, f) as u32 - sh(cx, bl) as u32 + bottom as u32) as i32;
@@ -369,7 +347,7 @@ impl Form {
 			clear(cx, f);
 			if let Some(right) = right {
 				let x = (width(cx, f) as u32 - sw(cx, right) as u32) as i32;
-				draw(cx, right, f, x, (0u32 - top as u32) as i32);
+				draw(cx, right, f, x, -top);
 			}
 			if let Some(br) = sprites[sprite::BOTTOM_RIGHT] {
 				let x = (width(cx, f) as u32 - sw(cx, br) as u32) as i32;

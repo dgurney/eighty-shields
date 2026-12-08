@@ -39,28 +39,19 @@ const BAD_BITS: u32 = 0x17;
 /// surface's palette, or the global holder's where the surface has none, in
 /// the surface's 16-bit format, RGB555 (SurfaceFormat), whose test the
 /// originals make first is left out; with no palette it stays as it is.
-fn to_pixel(jgl: &JglState, surface: SurfaceRef, colour: &mut i32, global: Global) {
-	if *colour < 0 {
-		return;
+fn to_pixel(jgl: &JglState, surface: SurfaceRef, colour: i32, global: Global) -> i32 {
+	if colour < 0 {
+		return colour;
 	}
-	let palette = match jgl
+	let own = jgl
 		.surfaces
 		.get(surface)
 		.expect("a surface drawn on is live")
-		.palette
-	{
-		Some(palette) => palette,
-		None => {
-			let Some(holder) = global else {
-				return;
-			};
-			let Some(palette) = holder else {
-				return;
-			};
-			palette
-		}
+		.palette;
+	let Some(palette) = own.or(global.flatten()) else {
+		return colour;
 	};
-	*colour = i32::from(rgb555(jgl, palette)[(*colour as u32 & 0xff) as usize]);
+	i32::from(rgb555(jgl, palette)[(colour & 0xff) as usize])
 }
 
 /// `rep stos` of `n` elements of `size` bytes of `v` from `to` on, forwards
@@ -81,10 +72,7 @@ impl Surface {
 	/// or height or there are no pixels. Neither is tested against 0, and a
 	/// size other than 8, 16, 24 or 32 bits gives none with the lock taken.
 	pub fn pixel(&mut self, x: i32, y: i32) -> Option<PixelAt> {
-		if x >= self.get_width() as i32 {
-			return None;
-		}
-		if y >= self.get_height() as i32 {
+		if x >= self.get_width() as i32 || y >= self.get_height() as i32 {
 			return None;
 		}
 		let pixels = self.lock_pixels()?;
@@ -192,7 +180,8 @@ impl Surface {
 		colour: i32,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		fill(jgl, surface, rect.copied(), colour, global_palette(global))
+		fill(jgl, surface, rect.copied(), colour, global_palette(global));
+		0
 	}
 
 	/// Slot 0x64: a line from (x0, y0) to (x1, y1), both ends drawn, by the
@@ -238,7 +227,8 @@ impl Surface {
 			colour,
 			percent,
 			global_palette(global),
-		)
+		);
+		0
 	}
 
 	/// Slot 0x54: the 16-bit pixels of `rect` within the bounds through
@@ -282,16 +272,13 @@ impl Surface {
 		from: u32,
 		to: u32,
 	) -> u32 {
-		let Some(rect) = rect else {
+		let Some(&rect) = rect else {
 			return NO_ARGUMENT;
 		};
 		let s = live(jgl, surface);
-		let bits = s.format().bits;
-		let (x, y) = (rect.left, rect.top);
-		let (w, h) = (rect.right - x, rect.bottom - y);
-		match bits {
-			16 => replace_16(s, x, y, w, h, from, to),
-			8 => replace_8(s, x, y, w, h, from, to),
+		match s.format().bits {
+			16 => replace_16(s, rect, from, to),
+			8 => replace_8(s, rect, from, to),
 			_ => BAD_BITS,
 		}
 	}
@@ -302,8 +289,11 @@ impl Surface {
 		if self.format().bits != 8 {
 			return 0;
 		}
-		let rect = rect.expect("a remap's rectangle is given");
-		remap_8(self, rect.left, rect.top, rect.right, rect.bottom, table)
+		let rect = *rect.expect("a remap's rectangle is given");
+		let Some(table) = table else {
+			return NO_ARGUMENT;
+		};
+		remap_8(self, rect, table)
 	}
 
 	/// Slot 0x84: the surface drawn onto `onto` with its top left corner at
@@ -356,23 +346,12 @@ impl Surface {
 	}
 }
 
-fn fill(
-	jgl: &mut JglState,
-	surface: SurfaceRef,
-	rect: Option<Rect>,
-	colour: i32,
-	global: Global,
-) -> u32 {
+fn fill(jgl: &mut JglState, surface: SurfaceRef, rect: Option<Rect>, colour: i32, global: Global) {
 	match live(jgl, surface).format().bits {
-		8 => {
-			fill_8(jgl, surface, rect, colour, global);
-		}
-		16 => {
-			fill_16(jgl, surface, rect, colour, global);
-		}
+		8 => fill_8(jgl, surface, rect, colour, global),
+		16 => fill_16(jgl, surface, rect, colour, global),
 		_ => {}
 	}
-	0
 }
 
 /// The 16-bit fill of `rect` within the clip, or of the whole surface where
@@ -381,24 +360,24 @@ pub fn fill_16(
 	jgl: &mut JglState,
 	surface: SurfaceRef,
 	rect: Option<Rect>,
-	mut colour: i32,
+	colour: i32,
 	global: Global,
-) -> u32 {
+) {
 	let Some(rect) = rect else {
 		fill_all_16(jgl, surface, colour, global);
-		return 0;
+		return;
 	};
-	to_pixel(jgl, surface, &mut colour, global);
+	let colour = to_pixel(jgl, surface, colour, global);
 	let s = live(jgl, surface);
 	// The rectangle, clipped, where the original's frame has it, for
 	// IntersectRect.
 	let pixel = colour as u32 & 0xffff;
 	let r = rect.intersect(*s.clip_rect());
 	if r.empty() {
-		return 0;
+		return;
 	}
 	let Some(PixelAt(mut to)) = s.pixel16(r.left, r.top) else {
-		return 0;
+		return;
 	};
 	let width = r.right - r.left;
 	let rows = (r.bottom as u32) - (r.top as u32);
@@ -410,50 +389,41 @@ pub fn fill_16(
 		}
 	});
 	s.unlock(1);
-	0
 }
 
 /// The whole 16-bit surface filled: where the clip is the bounds, its rows'
 /// pixels as one run of the bounds' right times bottom; otherwise the clip
 /// through slot 0x44, with the colour converted already, which slot 0x44
 /// converts again where it is still 0 or more.
-pub fn fill_all_16(
-	jgl: &mut JglState,
-	surface: SurfaceRef,
-	mut colour: i32,
-	global: Global,
-) -> u32 {
-	to_pixel(jgl, surface, &mut colour, global);
+pub fn fill_all_16(jgl: &mut JglState, surface: SurfaceRef, colour: i32, global: Global) {
+	let colour = to_pixel(jgl, surface, colour, global);
 	let s = live(jgl, surface);
 	let clip = *s.clip_rect();
 	if clip != *s.bounds_rect() {
-		return fill(jgl, surface, Some(clip), colour, global);
+		fill(jgl, surface, Some(clip), colour, global);
+		return;
 	}
 	let PixelAt(to) = s.bits16().expect("a filled surface has pixels");
 	let bottom = s.bounds_rect().bottom as u32;
 	let right = s.bounds_rect().right as u32;
 	lend_one(s.dc, |pixels| {
-		fill_row_16(pixels, to, colour as u32, (right * bottom) as i32)
+		fill_row_16(pixels, to, colour as u32, (right * bottom) as i32);
 	});
-	s.unlock(1)
+	s.unlock(1);
 }
 
 /// `count` 16-bit pixels of the low 16 bits of `colour` from `to` on: one
-/// where the count is odd, then the rest in pairs. What the original leaves
-/// in eax: the pair, or with no pairs to store, half the count.
-pub fn fill_row_16(pixels: &mut [u8], to: u32, colour: u32, count: i32) -> u32 {
+/// where the count is odd, then the rest in pairs.
+pub fn fill_row_16(pixels: &mut [u8], mut to: u32, colour: u32, count: i32) {
 	let pair = (colour & 0xffff) << 16 | (colour & 0xffff);
-	let mut at = to;
 	if count & 1 != 0 {
-		store16(pixels, at, colour as u16);
-		at += 2;
+		store16(pixels, to, colour as u16);
+		to += 2;
 	}
 	let pairs = count / 2;
-	if pairs <= 0 {
-		return pairs as u32;
+	if pairs > 0 {
+		store(pixels, to, pair, 4, pairs as u32);
 	}
-	store(pixels, at, pair, 4, pairs as u32);
-	pair
 }
 
 /// The 8-bit fill of `rect` within the clip, or of the whole surface where
@@ -464,18 +434,18 @@ pub fn fill_8(
 	rect: Option<Rect>,
 	colour: i32,
 	global: Global,
-) -> u32 {
+) {
 	let Some(rect) = rect else {
 		fill_all_8(jgl, surface, colour, global);
-		return 0;
+		return;
 	};
 	let s = live(jgl, surface);
 	let r = rect.intersect(*s.clip_rect());
 	if r.empty() {
-		return 0;
+		return;
 	}
 	let Some(PixelAt(mut to)) = s.pixel8(r.left, r.top) else {
-		return 0;
+		return;
 	};
 	let rows = (r.bottom as u32) - (r.top as u32);
 	let width = (r.right as u32) - (r.left as u32);
@@ -490,26 +460,26 @@ pub fn fill_8(
 		}
 	});
 	s.unlock(1);
-	0
 }
 
 /// The whole 8-bit surface filled: where the clip is the bounds, the
 /// bounds' bottom times its right rounded up to dwords, from the pixels
 /// on; otherwise the clip through slot 0x44.
-pub fn fill_all_8(jgl: &mut JglState, surface: SurfaceRef, colour: i32, global: Global) -> u32 {
+pub fn fill_all_8(jgl: &mut JglState, surface: SurfaceRef, colour: i32, global: Global) {
 	let s = live(jgl, surface);
 	let clip = *s.clip_rect();
 	if clip != *s.bounds_rect() {
-		return fill(jgl, surface, Some(clip), colour, global);
+		fill(jgl, surface, Some(clip), colour, global);
+		return;
 	}
 	let PixelAt(to) = s.bits8().expect("a filled surface has pixels");
 	let bottom = s.bounds_rect().bottom as u32;
 	let right = s.bounds_rect().right as u32;
-	let quads = ((right >> 2) + u32::from(right & 3 != 0)) * bottom;
+	let quads = right.div_ceil(4) * bottom;
 	lend_one(s.dc, |pixels| {
-		store(pixels, to, (colour as u32 & 0xff) * 0x0101_0101, 4, quads)
+		store(pixels, to, (colour as u32 & 0xff) * 0x0101_0101, 4, quads);
 	});
-	s.unlock(1)
+	s.unlock(1);
 }
 
 /// The line of 8 or 16 bits (the originals 0x10005190 and 0x10002810, the
@@ -540,10 +510,12 @@ fn bresenham(
 	if s.lock_pixels().is_none() {
 		return;
 	}
-	// The clip, copied out to the original's local.
-	let mut clip = Rect::default();
-	s.get_clip(&mut clip);
-	let (left, top, right, bottom) = (clip.left, clip.top, clip.right, clip.bottom);
+	let Rect {
+		left,
+		top,
+		right,
+		bottom,
+	} = *s.clip_rect();
 	let pitch = s.get_pitch();
 	let dx = x1 - x0;
 	let dy = y1 - y0;
@@ -580,13 +552,8 @@ fn bresenham(
 			let mut to = first(s, x, y);
 			lend_one(dc, |pixels| {
 				put(pixels, to);
-				if x1 >= right {
-					x1 = right - 1;
-				}
-				if x >= x1 {
-					return;
-				}
-				loop {
+				x1 = x1.min(right - 1);
+				while x < x1 {
 					if error > 0 {
 						y += 1;
 						if y >= bottom {
@@ -600,9 +567,6 @@ fn bresenham(
 					to += size;
 					x += 1;
 					put(pixels, to);
-					if x >= x1 {
-						return;
-					}
 				}
 			});
 			s.unlock(1);
@@ -627,13 +591,8 @@ fn bresenham(
 		let mut to = first(s, x, y);
 		lend_one(dc, |pixels| {
 			put(pixels, to);
-			if y1 >= bottom {
-				y1 = bottom - 1;
-			}
-			if y >= y1 {
-				return;
-			}
-			loop {
+			y1 = y1.min(bottom - 1);
+			while y < y1 {
 				if error > 0 {
 					x += 1;
 					if x >= right {
@@ -647,9 +606,6 @@ fn bresenham(
 				y += 1;
 				to += size * pitch;
 				put(pixels, to);
-				if y >= y1 {
-					return;
-				}
 			}
 		});
 		s.unlock(1);
@@ -681,13 +637,8 @@ fn bresenham(
 		let mut to = first(s, x, y);
 		lend_one(dc, |pixels| {
 			put(pixels, to);
-			if x1 >= right {
-				x1 = right - 1;
-			}
-			if x >= x1 {
-				return;
-			}
-			loop {
+			x1 = x1.min(right - 1);
+			while x < x1 {
 				if error > 0 {
 					y -= 1;
 					if y < top {
@@ -701,9 +652,6 @@ fn bresenham(
 				to += size;
 				x += 1;
 				put(pixels, to);
-				if x >= x1 {
-					return;
-				}
 			}
 		});
 		s.unlock(1);
@@ -728,13 +676,8 @@ fn bresenham(
 	let mut to = first(s, x, y);
 	lend_one(dc, |pixels| {
 		put(pixels, to);
-		if y1 < top {
-			y1 = top;
-		}
-		if y <= y1 {
-			return;
-		}
-		loop {
+		y1 = y1.max(top);
+		while y > y1 {
 			if error > 0 {
 				x += 1;
 				if x >= right {
@@ -748,9 +691,6 @@ fn bresenham(
 			y -= 1;
 			to -= size * pitch;
 			put(pixels, to);
-			if y <= y1 {
-				return;
-			}
 		}
 	});
 	s.unlock(1);
@@ -765,7 +705,7 @@ pub fn line_16(
 	y0: i32,
 	x1: i32,
 	y1: i32,
-	mut colour: i32,
+	colour: i32,
 	global: Global,
 ) {
 	if x0 == x1 {
@@ -774,7 +714,7 @@ pub fn line_16(
 	if y0 == y1 {
 		return hline_16(jgl, surface, x0, x1, y0, colour, global);
 	}
-	to_pixel(jgl, surface, &mut colour, global);
+	let colour = to_pixel(jgl, surface, colour, global);
 	bresenham(live(jgl, surface), x0, y0, x1, y1, colour as u16, 2);
 }
 
@@ -799,39 +739,32 @@ pub fn line_8(
 }
 
 /// A horizontal 16-bit line from x0 to x1 on row y, both ends drawn, within
-/// the clip, which it asks for at each test. None where x0 is x1. What the
-/// original leaves in eax, which nothing reads, is left out here and in the
-/// other lines.
+/// the clip. None where x0 is x1. What the original leaves in eax, which
+/// nothing reads, is left out here and in the other lines.
 pub fn hline_16(
 	jgl: &mut JglState,
 	surface: SurfaceRef,
 	mut x0: i32,
 	mut x1: i32,
 	y: i32,
-	mut colour: i32,
+	colour: i32,
 	global: Global,
 ) {
-	{
-		let s = live(jgl, surface);
-		if y < s.clip_rect().top || y >= s.clip_rect().bottom || x0 == x1 {
-			return;
-		}
+	let clip = *live(jgl, surface).clip_rect();
+	if y < clip.top || y >= clip.bottom || x0 == x1 {
+		return;
 	}
-	to_pixel(jgl, surface, &mut colour, global);
+	let colour = to_pixel(jgl, surface, colour, global);
 	let s = live(jgl, surface);
 	let pixel = colour as u32 & 0xffff;
 	if x0 > x1 {
 		std::mem::swap(&mut x0, &mut x1);
 	}
-	if x0 >= s.clip_rect().right || x1 < s.clip_rect().left {
+	if x0 >= clip.right || x1 < clip.left {
 		return;
 	}
-	if x0 < s.clip_rect().left {
-		x0 = s.clip_rect().left;
-	}
-	if x1 >= s.clip_rect().right {
-		x1 = s.clip_rect().right - 1;
-	}
+	let x0 = x0.max(clip.left);
+	let x1 = x1.min(clip.right - 1);
 	let Some(PixelAt(to)) = s.pixel16(x0, y) else {
 		return;
 	};
@@ -853,44 +786,32 @@ pub fn vline_16(
 	x: i32,
 	mut y0: i32,
 	mut y1: i32,
-	mut colour: i32,
+	colour: i32,
 	global: Global,
 ) {
-	{
-		let s = live(jgl, surface);
-		if x < s.clip_rect().left || x >= s.clip_rect().right || y0 == y1 {
-			return;
-		}
+	let clip = *live(jgl, surface).clip_rect();
+	if x < clip.left || x >= clip.right || y0 == y1 {
+		return;
 	}
-	to_pixel(jgl, surface, &mut colour, global);
+	let colour = to_pixel(jgl, surface, colour, global);
 	let s = live(jgl, surface);
 	let pixel = colour as u16;
 	if y0 > y1 {
 		std::mem::swap(&mut y0, &mut y1);
 	}
-	if y0 >= s.clip_rect().bottom || y1 < s.clip_rect().top {
+	if y0 >= clip.bottom || y1 < clip.top {
 		return;
 	}
-	if y0 < s.clip_rect().top {
-		y0 = s.clip_rect().top;
-	}
-	if y1 >= s.clip_rect().bottom {
-		y1 = s.clip_rect().bottom - 1;
-	}
+	let y0 = y0.max(clip.top);
+	let y1 = y1.min(clip.bottom - 1);
 	let Some(PixelAt(mut to)) = s.pixel16(x, y0) else {
 		return;
 	};
 	let step = 2 * s.get_pitch();
-	// The original's `loop`, which runs at least once.
-	let mut n = (y1 as u32) - (y0 as u32) + 1;
 	lend_one(s.dc, |pixels| {
-		loop {
+		for _ in y0..=y1 {
 			store16(pixels, to, pixel);
 			to += step;
-			n -= 1;
-			if n == 0 {
-				break;
-			}
 		}
 	});
 	s.unlock(1);
@@ -899,21 +820,18 @@ pub fn vline_16(
 /// A horizontal 8-bit line, as hline_16 of the colour's low byte, an index,
 /// and its first pixel's address through slot 0x14.
 pub fn hline_8(s: &mut Surface, mut x0: i32, mut x1: i32, y: i32, colour: i32) {
-	if y < s.clip_rect().top || y >= s.clip_rect().bottom || x0 == x1 {
+	let clip = *s.clip_rect();
+	if y < clip.top || y >= clip.bottom || x0 == x1 {
 		return;
 	}
 	if x0 > x1 {
 		std::mem::swap(&mut x0, &mut x1);
 	}
-	if x0 >= s.clip_rect().right || x1 < s.clip_rect().left {
+	if x0 >= clip.right || x1 < clip.left {
 		return;
 	}
-	if x0 < s.clip_rect().left {
-		x0 = s.clip_rect().left;
-	}
-	if x1 >= s.clip_rect().right {
-		x1 = s.clip_rect().right - 1;
-	}
+	let x0 = x0.max(clip.left);
+	let x1 = x1.min(clip.right - 1);
 	let Some(PixelAt(to)) = s.pixel8(x0, y) else {
 		return;
 	};
@@ -931,36 +849,27 @@ pub fn hline_8(s: &mut Surface, mut x0: i32, mut x1: i32, y: i32, colour: i32) {
 /// A vertical 8-bit line, as vline_16 of the colour's low byte, its first
 /// pixel's address through slot 0x14.
 pub fn vline_8(s: &mut Surface, x: i32, mut y0: i32, mut y1: i32, colour: i32) {
-	if x < s.clip_rect().left || x >= s.clip_rect().right || y0 == y1 {
+	let clip = *s.clip_rect();
+	if x < clip.left || x >= clip.right || y0 == y1 {
 		return;
 	}
 	if y0 > y1 {
 		std::mem::swap(&mut y0, &mut y1);
 	}
-	if y0 >= s.clip_rect().bottom || y1 < s.clip_rect().top {
+	if y0 >= clip.bottom || y1 < clip.top {
 		return;
 	}
-	if y0 < s.clip_rect().top {
-		y0 = s.clip_rect().top;
-	}
-	if y1 >= s.clip_rect().bottom {
-		y1 = s.clip_rect().bottom - 1;
-	}
+	let y0 = y0.max(clip.top);
+	let y1 = y1.min(clip.bottom - 1);
 	let Some(PixelAt(mut to)) = s.pixel8(x, y0) else {
 		return;
 	};
 	let step = s.get_pitch();
 	let pixel = colour as u8;
-	// The original's `loop`, which runs at least once.
-	let mut n = (y1 as u32) - (y0 as u32) + 1;
 	lend_one(s.dc, |pixels| {
-		loop {
+		for _ in y0..=y1 {
 			pixels[to as usize] = pixel;
 			to += step;
-			n -= 1;
-			if n == 0 {
-				break;
-			}
 		}
 	});
 	s.unlock(1);
@@ -969,31 +878,24 @@ pub fn vline_8(s: &mut Surface, x: i32, mut y0: i32, mut y1: i32, colour: i32) {
 /// The tint's blend of a colour into 16-bit pixels (slot 0x48): each channel
 /// at the top of a byte.
 struct Tint {
-	/// The pixels' share in 256ths of `percent` of 100 (0 to 100), and the
-	/// colour's.
+	/// The pixels' share in 256ths of `percent` of 100 (0 to 100).
 	keep: i32,
-	mix: i32,
-	/// The colour's channels, and for a row their share in it.
+	/// The colour's channels, each its share of the rest of 256.
 	red: i32,
 	green: i32,
 	blue: i32,
-	mixed_red: i32,
-	mixed_green: i32,
-	mixed_blue: i32,
 }
 
 impl Tint {
 	fn new(colour: u32, percent: i32) -> Self {
 		let keep = (percent.clamp(0, 100) << 8) / 100;
+		let mix = 0x100 - keep;
+		let share = |channel: u32| (channel as i32 * mix) >> 8;
 		Self {
 			keep,
-			mix: 0x100 - keep,
-			red: Self::red_of(colour) as i32,
-			green: Self::green_of(colour) as i32,
-			blue: Self::blue_of(colour) as i32,
-			mixed_red: 0,
-			mixed_green: 0,
-			mixed_blue: 0,
+			red: share(Self::red_of(colour)),
+			green: share(Self::green_of(colour)),
+			blue: share(Self::blue_of(colour)),
 		}
 	}
 
@@ -1009,21 +911,13 @@ impl Tint {
 		(p << 3) & 0xff
 	}
 
-	/// At the start of each row that has pixels to blend.
-	fn row(&mut self) {
-		self.mixed_red = (self.red * self.mix) >> 8;
-		self.mixed_green = (self.green * self.mix) >> 8;
-		self.mixed_blue = (self.blue * self.mix) >> 8;
-	}
-
 	fn blend(&self, pixels: &mut [u8], at: u32) {
-		let pr = Self::red_of(u32::from(load16(pixels, at)));
-		let pg = Self::green_of(u32::from(load16(pixels, at)));
-		let r = ((((pr as i32) * self.keep) >> 8) + self.mixed_red) as u32 & 0xff;
-		let g = ((((pg as i32) * self.keep) >> 8) + self.mixed_green) as u32 & 0xff;
-		let b = ((((Self::blue_of(u32::from(pixels[at as usize])) as i32) * self.keep) >> 8)
-			+ self.mixed_blue) as u32
-			& 0xff;
+		let pixel = u32::from(load16(pixels, at));
+		let mixed =
+			|channel: u32, share: i32| (((channel as i32 * self.keep) >> 8) + share) as u32 & 0xff;
+		let r = mixed(Self::red_of(pixel), self.red);
+		let g = mixed(Self::green_of(pixel), self.green);
+		let b = mixed(Self::blue_of(pixel), self.blue);
 		let out = (((r >> 3) | 0xffe0_0000) << 5 | g >> 3) << 5 | b >> 3;
 		store16(pixels, at, out as u16);
 	}
@@ -1034,11 +928,11 @@ pub fn tint_16(
 	jgl: &mut JglState,
 	surface: SurfaceRef,
 	rect: Option<Rect>,
-	mut colour: i32,
+	colour: i32,
 	percent: i32,
 	global: Global,
-) -> u32 {
-	to_pixel(jgl, surface, &mut colour, global);
+) {
+	let colour = to_pixel(jgl, surface, colour, global);
 	let s = live(jgl, surface);
 	// The rectangle: `rect`, or the bounds where it is none, clipped, in
 	// the local where the original's frame has it; the address of its first
@@ -1046,29 +940,25 @@ pub fn tint_16(
 	let rect = rect.unwrap_or(*s.bounds_rect());
 	let r = rect.intersect(*s.clip_rect());
 	if r.empty() {
-		return 0;
+		return;
 	}
 	let Some(PixelAt(mut to)) = s.pixel16(r.left, r.top) else {
-		return 0;
+		return;
 	};
 	let rows = (r.bottom as u32) - (r.top as u32);
 	let width = r.right - r.left;
 	let pitch = s.get_pitch();
-	let mut tint = Tint::new(colour as u32 & 0xffff, percent);
+	let tint = Tint::new(colour as u32 & 0xffff, percent);
 	lend_one(s.dc, |pixels| {
 		for _ in 0..rows {
-			if width > 0 {
-				tint.row();
-				for _ in 0..width {
-					tint.blend(pixels, to);
-					to += 2;
-				}
+			for _ in 0..width {
+				tint.blend(pixels, to);
+				to += 2;
 			}
 			to += 2 * (pitch - width as u32);
 		}
 	});
 	s.unlock(1);
-	0
 }
 
 /// Slot 0x54's 16-bit kernel.
@@ -1147,22 +1037,8 @@ pub fn shade_16(
 	0
 }
 
-pub fn replace_16(
-	s: &mut Surface,
-	x: i32,
-	y: i32,
-	width: i32,
-	height: i32,
-	from: u32,
-	to: u32,
-) -> u32 {
-	let r = Rect {
-		left: x,
-		top: y,
-		right: x + width,
-		bottom: y + height,
-	};
-	let r = s.clip_rect().intersect(r);
+pub fn replace_16(s: &mut Surface, rect: Rect, from: u32, to: u32) -> u32 {
+	let r = s.clip_rect().intersect(rect);
 	if r.empty() {
 		return 0;
 	}
@@ -1174,46 +1050,22 @@ pub fn replace_16(
 	let skip = 2 * ((s.pitch as u32) - w);
 	let (was, now) = (from as u16, to as u16);
 	lend_one(s.dc, |pixels| {
-		let mut row = rows;
-		loop {
-			let mut k = w;
-			loop {
+		for _ in 0..rows {
+			for _ in 0..w {
 				if load16(pixels, at) == was {
 					store16(pixels, at, now);
 				}
 				at += 2;
-				k -= 1;
-				if k == 0 {
-					break;
-				}
 			}
 			at += skip;
-			row -= 1;
-			if row == 0 {
-				break;
-			}
 		}
 	});
 	s.unlock(1);
 	0
 }
 
-pub fn replace_8(
-	s: &mut Surface,
-	x: i32,
-	y: i32,
-	width: i32,
-	height: i32,
-	from: u32,
-	to: u32,
-) -> u32 {
-	let r = Rect {
-		left: x,
-		top: y,
-		right: x + width,
-		bottom: y + height,
-	};
-	let r = s.clip_rect().intersect(r);
+pub fn replace_8(s: &mut Surface, rect: Rect, from: u32, to: u32) -> u32 {
+	let r = s.clip_rect().intersect(rect);
 	if r.empty() {
 		return 0;
 	}
@@ -1225,48 +1077,22 @@ pub fn replace_8(
 	let skip = (s.pitch as u32) - w;
 	let (was, now) = (from as u8, to as u8);
 	lend_one(s.dc, |pixels| {
-		let mut row = rows;
-		loop {
-			let mut k = w;
-			loop {
+		for _ in 0..rows {
+			for _ in 0..w {
 				if pixels[at as usize] == was {
 					pixels[at as usize] = now;
 				}
 				at += 1;
-				k -= 1;
-				if k == 0 {
-					break;
-				}
 			}
 			at += skip;
-			row -= 1;
-			if row == 0 {
-				break;
-			}
 		}
 	});
 	s.unlock(1);
 	0
 }
 
-pub fn remap_8(
-	s: &mut Surface,
-	left: i32,
-	top: i32,
-	right: i32,
-	bottom: i32,
-	table: Option<&[u8; 256]>,
-) -> u32 {
-	let Some(table) = table else {
-		return NO_ARGUMENT;
-	};
-	let r = Rect {
-		left,
-		top,
-		right,
-		bottom,
-	}
-	.intersect(*s.clip_rect());
+pub fn remap_8(s: &mut Surface, rect: Rect, table: &[u8; 256]) -> u32 {
+	let r = rect.intersect(*s.clip_rect());
 	if r.empty() {
 		return 0;
 	}
@@ -1277,23 +1103,13 @@ pub fn remap_8(
 		return NOT_LOCKED;
 	};
 	lend_one(s.dc, |pixels| {
-		let mut row = rows;
-		loop {
-			let mut k = width;
-			loop {
+		for _ in 0..rows {
+			for _ in 0..width {
 				let index = pixels[at as usize];
 				pixels[at as usize] = table[usize::from(index)];
 				at += 1;
-				k -= 1;
-				if k == 0 {
-					break;
-				}
 			}
 			at += skip;
-			row -= 1;
-			if row == 0 {
-				break;
-			}
 		}
 	});
 	s.unlock(1);

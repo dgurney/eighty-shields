@@ -2,7 +2,7 @@
 //! animator plays, and a battle's slide, timed against the clock.
 
 use civ3_base::x86::alldiv;
-use civ3_engine::animation::{Animation, AnimationSummary};
+use civ3_engine::animation::{AnimationObject, AnimationSummary};
 use civ3_window::input::key;
 
 use crate::biq::unit_type::UnitType;
@@ -19,10 +19,6 @@ fn pixel_x(x: i32) -> i32 {
 }
 fn pixel_y(y: i32) -> i32 {
 	((y as u32) << 6) as i32 / 2
-}
-
-fn position(a: &mut Animation, x: i32, y: i32) {
-	a.set_position(x, y);
 }
 
 fn facing(gs: &GameState, dx: i32, dy: i32) -> i32 {
@@ -55,7 +51,7 @@ fn holder_of(gs: &GameState, u: UnitRef) -> UnitRef {
 	gs.units[u]
 		.animation
 		.object
-		.and_then(|o| o.handle::<Unit>())
+		.and_then(AnimationObject::handle::<Unit>)
 		.expect("a unit's animation is held by its unit")
 }
 
@@ -79,9 +75,8 @@ impl Unit {
 		x: i32,
 		y: i32,
 		steps: i32,
-		ms: i32,
+		mut ms: i32,
 	) {
-		let mut ms = ms;
 		let u = unit;
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let (from_x, from_y) = (pixel_x(ux), pixel_y(uy));
@@ -102,11 +97,10 @@ impl Unit {
 		if steps > 1 {
 			let (step_x, step_y) = (dx / steps, dy / steps);
 			let (mut px, mut py, mut due) = (step_x + from_x, step_y + from_y, ms);
-			let mut left = steps - 1;
-			while left != 0 {
+			for _ in 1..steps {
 				let now = civ3_core::timer::counter();
 				let a = &mut cx.gs.units[u].animation;
-				position(a, px, py);
+				a.set_position(px, py);
 				a.set_target(px, py);
 				let top = cx.gs.units[u].army_top_defender;
 				if is_army(cx.gs, u) && top != -1 {
@@ -116,7 +110,7 @@ impl Unit {
 					// it is.
 					if let Some(defender) = find_unit(cx.gs, top) {
 						let d = &mut cx.gs.units[defender].animation;
-						position(d, px, py);
+						d.set_position(px, py);
 						d.set_target(px, py);
 					}
 				}
@@ -128,12 +122,11 @@ impl Unit {
 				px += step_x;
 				py += step_y;
 				due += ms;
-				left -= 1;
 			}
 		}
 		stop_moving(cx, u);
 		let a = &mut cx.gs.units[u].animation;
-		position(a, to_x, to_y);
+		a.set_position(to_x, to_y);
 		a.set_target(to_x, to_y);
 		cx.ui.set_animating(true);
 		cx.ui.run_animations(cx.gs, cx.es);
@@ -170,41 +163,8 @@ impl Unit {
 		}
 		neighbor_offset(direction, &mut offset_x, &mut offset_y);
 		let map = &cx.gs.scenario.map;
-		let mut to_x = map.wrap_x(offset_x + x);
-		let mut to_y = map.wrap_y(offset_y + y);
-		// Where it would land across the seam, and that it would.
-		let (mut real_x, mut real_y) = (0, 0);
-		let (mut x_wrap, mut y_wrap) = (false, false);
-		let width = map.width;
-		let half_width = width / 2;
-		if if to_x >= half_width {
-			x < half_width && to_x - x > 2
-		} else {
-			x >= half_width && x - to_x > 2
-		} {
-			real_x = to_x;
-			to_x = if to_x >= half_width {
-				to_x - width
-			} else {
-				to_x + width
-			};
-			x_wrap = true;
-		}
-		let height = map.height;
-		let half_height = height / 2;
-		if if to_y >= half_height {
-			y < half_height && to_y - y > 2
-		} else {
-			y >= half_height && y - to_y > 2
-		} {
-			real_y = to_y;
-			to_y = if to_y >= half_height {
-				to_y - height
-			} else {
-				to_y + height
-			};
-			y_wrap = true;
-		}
+		let (to_x, real_x) = across(map.wrap_x(offset_x + x), x, map.width);
+		let (to_y, real_y) = across(map.wrap_y(offset_y + y), y, map.height);
 		if follow == 0 {
 			Unit::animate_battle_move(cx, u, to_x, to_y, 9, if fast != 0 { 50 } else { 100 });
 		} else {
@@ -247,19 +207,17 @@ impl Unit {
 				}
 			}
 		}
-		if !x_wrap && !y_wrap {
+		let Some((px, py)) = landing(real_x, real_y, to_x, to_y) else {
 			return;
-		}
-		let px = pixel_x(if x_wrap { real_x } else { to_x });
-		let py = pixel_y(if y_wrap { real_y } else { to_y });
+		};
 		let a = &mut cx.gs.units[u].animation;
 		a.set_target(px, py);
-		position(a, px, py);
+		a.set_position(px, py);
 		if is_army(cx.gs, u) {
 			let top = cx.gs.units[u].army_top_defender;
 			if let Some(top) = find_unit(cx.gs, top) {
 				let t = &mut cx.gs.units[top].animation;
-				position(t, px, py);
+				t.set_position(px, py);
 				t.set_target(px, py);
 			}
 		}
@@ -296,31 +254,32 @@ impl Unit {
 		}
 		let map = &cx.gs.scenario.map;
 		neighbor_offset(direction, &mut offset_x, &mut offset_y);
-		let mut to_x = map.wrap_x(x + offset_x);
-		let mut to_y = map.wrap_y(offset_y + y);
+		let to_x = map.wrap_x(x + offset_x);
+		let to_y = map.wrap_y(offset_y + y);
 		neighbor_offset(other_direction, &mut offset_x, &mut offset_y);
-		let mut other_to_x = map.wrap_x(offset_x + other_x);
-		let mut other_to_y = map.wrap_y(other_y + offset_y);
+		let other_to_x = map.wrap_x(offset_x + other_x);
+		let other_to_y = map.wrap_y(other_y + offset_y);
 		let (width, height) = (map.width, map.height);
-		let mut wrap_x = Wrap::default();
-		let mut wrap_y = Wrap::default();
-		let mut other_wrap_x = Wrap::default();
-		let mut other_wrap_y = Wrap::default();
+		// Where each lands after a step across the seam.
+		let mut landed = None;
+		let mut other_landed = None;
 		if follow {
 			start_moving(cx, u);
-			across(&mut to_x, x, width, &mut wrap_x);
-			across(&mut to_y, y, height, &mut wrap_y);
+			let (to_x, real_x) = across(to_x, x, width);
+			let (to_y, real_y) = across(to_y, y, height);
 			let a = &mut cx.gs.units[u].animation;
 			a.set_target(pixel_x(to_x), pixel_y(to_y));
 			a.direction = direction;
+			landed = landing(real_x, real_y, to_x, to_y);
 		}
 		if other_follow && let Some(other) = other {
 			start_moving(cx, other);
-			across(&mut other_to_x, other_x, width, &mut other_wrap_x);
-			across(&mut other_to_y, other_y, height, &mut other_wrap_y);
+			let (to_x, real_x) = across(other_to_x, other_x, width);
+			let (to_y, real_y) = across(other_to_y, other_y, height);
 			let a = &mut cx.gs.units[other].animation;
-			a.set_target(pixel_x(other_to_x), pixel_y(other_to_y));
+			a.set_target(pixel_x(to_x), pixel_y(to_y));
 			a.direction = other_direction;
+			other_landed = landing(real_x, real_y, to_x, to_y);
 		}
 		let mut turns = 0;
 		while cx.ui.moving_count() > 0 {
@@ -346,49 +305,47 @@ impl Unit {
 			turns += 1;
 		}
 		// Each one put at the real tile after a step across the seam.
-		settle(cx.gs, u, &wrap_x, &wrap_y, to_x, to_y);
+		settle(cx.gs, u, landed);
 		if let Some(other) = other {
-			settle(
-				cx.gs,
-				other,
-				&other_wrap_x,
-				&other_wrap_y,
-				other_to_x,
-				other_to_y,
-			);
+			settle(cx.gs, other, other_landed);
 		}
 	}
 }
 
-/// A step across the seam: where it lands beyond the edge, and that it does.
-#[derive(Default)]
-struct Wrap {
-	real: i32,
-	wrapped: bool,
-}
-
-fn across(to: &mut i32, from: i32, size: i32, w: &mut Wrap) {
+/// A step from `from` to `to` on an axis of `size` tiles: across the seam,
+/// where it is more than two tiles the other way, the tile beyond the edge
+/// it goes to and the real one it lands on; else `to` and none.
+fn across(to: i32, from: i32, size: i32) -> (i32, Option<i32>) {
 	let half = size / 2;
-	if if *to >= half {
-		from < half && *to - from > 2
+	let crosses = if to >= half {
+		from < half && to - from > 2
 	} else {
-		from >= half && from - *to > 2
-	} {
-		w.real = *to;
-		*to = if *to >= half { *to - size } else { *to + size };
-		w.wrapped = true;
+		from >= half && from - to > 2
+	};
+	if !crosses {
+		return (to, None);
 	}
+	(if to >= half { to - size } else { to + size }, Some(to))
 }
 
-fn settle(gs: &mut GameState, w: UnitRef, wx: &Wrap, wy: &Wrap, tx: i32, ty: i32) {
-	if !wx.wrapped && !wy.wrapped {
-		return;
+/// The map's pixels a step lands on where either axis crossed the seam:
+/// the real tile's on that axis, `to`'s on the other.
+fn landing(real_x: Option<i32>, real_y: Option<i32>, to_x: i32, to_y: i32) -> Option<(i32, i32)> {
+	if real_x.is_none() && real_y.is_none() {
+		return None;
 	}
-	let px = pixel_x(if wx.wrapped { wx.real } else { tx });
-	let py = pixel_y(if wy.wrapped { wy.real } else { ty });
-	let a = &mut gs.units[w].animation;
-	a.set_target(px, py);
-	position(a, px, py);
+	Some((
+		pixel_x(real_x.unwrap_or(to_x)),
+		pixel_y(real_y.unwrap_or(to_y)),
+	))
+}
+
+fn settle(gs: &mut GameState, w: UnitRef, landed: Option<(i32, i32)>) {
+	if let Some((px, py)) = landed {
+		let a = &mut gs.units[w].animation;
+		a.set_target(px, py);
+		a.set_position(px, py);
+	}
 }
 
 #[cfg(test)]
@@ -401,17 +358,8 @@ mod tests {
 		// The shifted value's sign, as the original's signed division takes
 		// it: x 2^24 shifts into the sign bit.
 		assert_eq!(pixel_x(0x0100_0000), -0x4000_0000);
-		let mut w = Wrap::default();
-		let mut to = 99;
-		across(&mut to, 0, 100, &mut w);
-		assert_eq!((to, w.real, w.wrapped), (-1, 99, true));
-		let mut w = Wrap::default();
-		let mut to = 0;
-		across(&mut to, 99, 100, &mut w);
-		assert_eq!((to, w.real, w.wrapped), (100, 0, true));
-		let mut w = Wrap::default();
-		let mut to = 51;
-		across(&mut to, 50, 100, &mut w);
-		assert!(!w.wrapped);
+		assert_eq!(across(99, 0, 100), (-1, Some(99)));
+		assert_eq!(across(0, 99, 100), (100, Some(0)));
+		assert_eq!(across(51, 50, 100), (51, None));
 	}
 }

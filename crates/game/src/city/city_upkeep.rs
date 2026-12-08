@@ -103,7 +103,7 @@ impl City {
 				if cx.gs.citizens[z].status == 0 {
 					continue;
 				}
-				if Citizen::update_resistance(cx, z, false) == 0 {
+				if !Citizen::update_resistance(cx, z, false) {
 					resisting -= 1;
 					ended += 1;
 				}

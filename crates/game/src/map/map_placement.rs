@@ -612,15 +612,9 @@ impl Map {
 	}
 
 	/// 0x005f21b0
-	pub fn place_huts(cx: &mut Cx<'_>, multiplier: i32) {
+	pub fn place_huts(cx: &mut Cx<'_>) {
 		let mut rng = Random {
-			state: cx
-				.gs
-				.scenario
-				.map
-				.seed
-				.wrapping_add(0x8ace)
-				.wrapping_mul(multiplier) as u32,
+			state: cx.gs.scenario.map.seed.wrapping_add(0x8ace) as u32,
 		};
 		if cx.gs.scenario.map.world.barbarian_activity == -1 {
 			return;
@@ -647,7 +641,7 @@ impl Map {
 
 	/// 0x005f22a0. The GOOD records' landmasses (the luxuries') are kept
 	/// only where there are GOOD records.
-	pub fn place_resources(cx: &mut Cx<'_>, multiplier: i32) {
+	pub fn place_resources(cx: &mut Cx<'_>) {
 		let goods = record_count(cx.gs, GOOD_TAG);
 		let mut landmasses: Vec<i32> = if goods > 0 {
 			vec![-1; goods as usize]
@@ -657,7 +651,7 @@ impl Map {
 		let map = &cx.gs.scenario.map;
 		let mut r = Resources {
 			rng: Random {
-				state: map.seed.wrapping_add(0x180e3).wrapping_mul(multiplier) as u32,
+				state: map.seed.wrapping_add(0x180e3) as u32,
 			},
 			dx: 0,
 			dy: 0,

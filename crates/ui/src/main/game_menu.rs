@@ -46,8 +46,8 @@ fn set_list_fonts(cx: &mut UiCx<'_>, menu: WindowId) {
 		0,
 	);
 	const STYLES: [i32; 3] = [0, 4, 2];
-	for k in 0..3 {
-		let font = font_get(cx, size, STYLES[k]);
+	for (k, style) in STYLES.into_iter().enumerate() {
+		let font = font_get(cx, size, style);
 		cx.ui.windows.part_mut::<GameMenu>(menu).fonts[k] = font;
 	}
 	let choices = cx.ui.windows.part::<Popup>(menu).choices_storage.id;
@@ -109,15 +109,15 @@ impl GameMenu {
 		if vk == ESCAPE && screen != MAIN_MENU {
 			cx.ui.windows.part_mut::<GameMenu>(id).flags &= !ESCAPE_FLAG;
 		}
-		let upper = if (b'a' as u32..=b'z' as u32).contains(&ch) {
-			ch - (b'a' - b'A') as u32
-		} else {
-			ch
-		};
-		let letter =
-			(b'A' as u32..=b'Z' as u32).contains(&ch) || (b'a' as u32..=b'z' as u32).contains(&ch);
-		if screen == MAP_MENU && letter {
-			match upper as u8 {
+		// The letter of an item, either case.
+		let letter = u8::try_from(ch)
+			.ok()
+			.filter(u8::is_ascii_alphabetic)
+			.map(|c| c.to_ascii_uppercase());
+		if screen == MAP_MENU
+			&& let Some(letter) = letter
+		{
+			match letter {
 				b'C' => return choose(cx, id, 1),
 				b'G' => return choose(cx, id, 0),
 				b'L' => return choose(cx, id, 4),
@@ -125,8 +125,10 @@ impl GameMenu {
 				b'Z' => return choose(cx, id, 5),
 				_ => {}
 			}
-		} else if screen == MAIN_MENU && letter {
-			match upper as u8 {
+		} else if screen == MAIN_MENU
+			&& let Some(letter) = letter
+		{
+			match letter {
 				b'L' => return choose(cx, id, 1),
 				b'M' => return choose(cx, id, 0),
 				b'N' => return choose(cx, id, 2),

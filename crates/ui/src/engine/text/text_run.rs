@@ -54,13 +54,13 @@ fn dropdown_list(cx: &mut UiCx<'_>, surface: SurfaceAt) -> Option<SnippetPicker>
 }
 
 /// What follows a piece drawn from `from` to `to` at `y`: its drop-down
-/// spots and arrow, or its link's spot.
-fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: &mut i32) {
+/// spots and arrow, or its link's spot; the x after them.
+fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: i32) -> i32 {
 	let (draw_dropdown, draw_style) = {
 		let s = surface.get(cx);
 		(s.draw_dropdown, s.draw_style)
 	};
-	if draw_dropdown != 0 && *to - from > 0 {
+	if draw_dropdown != 0 && to - from > 0 {
 		let font = {
 			let fonts = &surface.get(cx).fonts;
 			fonts[draw_style as usize].or(fonts[0])
@@ -68,20 +68,20 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: &mut i32) 
 		if let Some(font) = font {
 			let height = font_line_height(cx, font);
 			let dropdown = surface.get(cx).dropdown;
-			Surface::add_dropdown_spot(cx, surface, dropdown, 1, from, y, *to - from, height);
+			Surface::add_dropdown_spot(cx, surface, dropdown, 1, from, y, to - from, height);
 		}
 		if draw_dropdown != 2 {
-			return;
+			return to;
 		}
 		surface.get(cx).draw_dropdown = 0;
 		let arrow = surface.get(cx).dropdown_arrow;
 		let (Some(font), Some(arrow)) = (font, arrow) else {
-			return;
+			return to;
 		};
 		if dropdown_list(cx, surface).is_some() {
-			return;
+			return to;
 		}
-		let x = *to as u32;
+		let x = to as u32;
 		cx.engine(|calls, ui| {
 			calls.with_sprite(arrow, |calls, sprite| match surface {
 				SurfaceAt::Engine(s) => calls.with_surface(s, |calls, s| {
@@ -96,18 +96,18 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: &mut i32) 
 				}
 			})
 		});
-		let left = *to;
-		*to = (*to as u32).wrapping_add(cx.es.sprites[arrow].width as u32) as i32;
+		let end = (to as u32).wrapping_add(cx.es.sprites[arrow].width as u32) as i32;
 		let height = font_line_height(cx, font);
 		let dropdown = surface.get(cx).dropdown;
-		Surface::add_dropdown_spot(cx, surface, dropdown, 0, left, y, *to - left, height);
+		Surface::add_dropdown_spot(cx, surface, dropdown, 0, to, y, end - to, height);
+		end
 	} else if draw_style == 3 && (surface.get(cx).link_count as i32) < 0x28 {
 		let font = {
 			let fonts = &surface.get(cx).fonts;
 			fonts[3].or(fonts[0])
 		};
 		let Some(font) = font else {
-			return;
+			return to;
 		};
 		let height = font_line_height(cx, font);
 		let (es, ui) = (&mut *cx.es, &mut *cx.ui);
@@ -122,7 +122,7 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: &mut i32) 
 		};
 		let index = s.link_count.wrapping_sub(1) as i32;
 		let mut spots = std::mem::take(&mut s.link_spots);
-		region_map_add(es, &mut spots, index, 0, from, y, *to - from, height, None);
+		region_map_add(es, &mut spots, index, 0, from, y, to - from, height, None);
 		let s = match surface {
 			SurfaceAt::Engine(s) => &mut es.surfaces[s],
 			SurfaceAt::Form(form) => {
@@ -133,19 +133,23 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: &mut i32) 
 			}
 		};
 		s.link_spots = spots;
+		to
+	} else {
+		to
 	}
 }
 
 /// The run's end: the piece that started at `from` marked, the drop-down
 /// and the tag cleared; the x.
-fn ended(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: Option<i32>, x: &mut i32) -> u32 {
-	if let Some(from) = from {
-		mark(cx, surface, y, from, x);
-	}
+fn ended(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: Option<i32>, x: i32) -> u32 {
+	let x = match from {
+		Some(from) => mark(cx, surface, y, from, x),
+		None => x,
+	};
 	let s = surface.get(cx);
 	s.draw_dropdown = 0;
 	s.tag = 0;
-	*x as u32
+	x as u32
 }
 
 /// The engine surface's runs of text, as associated functions of its type
@@ -174,7 +178,8 @@ pub trait SurfaceTextRun {
 }
 
 impl SurfaceTextRun for Surface {
-	// The style's font and colours stand in for those it lacks: a style
+	// The surface's draw hook, which would draw instead, is never set. The
+	// style's font and colours stand in for those it lacks: a style
 	// without a font is drawn with the first's, one with a text colour of -1
 	// with the first's colours and shadow. The top is moved down to the
 	// baseline (the first font's, or the highest of the first three styles'
@@ -196,9 +201,6 @@ impl SurfaceTextRun for Surface {
 		mut y: i32,
 		count: i32,
 	) -> u32 {
-		if let Some(hook) = surface.get(cx).draw_text_hook {
-			match hook {}
-		}
 		let Some(jgl) = surface.get(cx).jgl_surface else {
 			return x as u32;
 		};
@@ -231,7 +233,6 @@ impl SurfaceTextRun for Surface {
 		JglSurface::select_font(&mut cx.es.jgl_state, jgl, jgl_font);
 
 		let count_bytes = (count as u32 as usize).min(text.len());
-		let piece_of = |from: usize, to: usize| &text[from.min(count_bytes)..to.min(count_bytes)];
 		let shadow = s.shadow_colors[colour_style];
 		if shadow != -1 && !(sixteen_bits && shadow == 0xff) {
 			let j = &mut cx.es.jgl_state.surfaces[jgl];
@@ -239,7 +240,7 @@ impl SurfaceTextRun for Surface {
 			j.text_out(
 				(x as u32).wrapping_add(s.shadow_dx[colour_style] as u32),
 				(y as u32).wrapping_add(s.shadow_dy[colour_style] as u32),
-				piece_of(0, count_bytes),
+				&text[..count_bytes],
 				count as u32,
 			);
 		}
@@ -249,14 +250,11 @@ impl SurfaceTextRun for Surface {
 		);
 
 		let mut pen = x;
-		let mut start = 0usize;
-		for i in 0..=count_bytes {
-			let end = i == count_bytes;
-			if !end && text[i] != b'\t' {
-				continue;
+		for (k, piece) in text[..count_bytes].split(|&c| c == b'\t').enumerate() {
+			if k > 0 {
+				pen += TAB_STOP - pen % TAB_STOP;
 			}
-			let length = (i - start) as u32;
-			let piece = piece_of(start, i);
+			let length = piece.len() as u32;
 			cx.es.jgl_state.surfaces[jgl].text_out(pen as u32, y as u32, piece, length);
 			pen = (pen as u32).wrapping_add(DrawingFont::text_width_n(
 				cx.es,
@@ -264,10 +262,6 @@ impl SurfaceTextRun for Surface {
 				piece,
 				length as i32,
 			)) as i32;
-			if !end {
-				pen += TAB_STOP - pen % TAB_STOP;
-			}
-			start = i + 1;
 		}
 		cx.es.jgl_state.surfaces[jgl].deselect_font();
 		(x as u32).wrapping_add(DrawingFont::text_width_n(cx.es, font, text, count))
@@ -303,8 +297,6 @@ impl SurfaceTextRun for Surface {
 		if surface.get(cx).markup == 0 {
 			return Surface::draw_plain_text(cx, surface, text, x, y, remaining);
 		}
-		// The scans lower the count in the original's argument slot.
-		let mut count: u32;
 		// Where the original reads past the text's end (below), the run
 		// ends there: what follows is not the game's.
 		let end = cstr::len(text);
@@ -320,25 +312,25 @@ impl SurfaceTextRun for Surface {
 					text_scan_draw_boundary(text, start, count)
 				}
 			};
-			let mut at;
-			if remaining >= 0 {
-				count = remaining as u32;
-				at = scan(cx, &mut count);
+			let mut at = if remaining >= 0 {
+				let mut count = remaining as u32;
+				let at = scan(cx, &mut count);
 				remaining = count as i32;
+				at
 			} else {
 				// A skip past the count leaves it negative, and the
 				// original's scan then stops only at a mark: past the
 				// text's end where it has none left.
-				count = (end - start.min(end)) as u32;
-				at = scan(cx, &mut count);
+				let mut count = (end - start.min(end)) as u32;
+				let at = scan(cx, &mut count);
 				if at >= end {
-					return ended(cx, surface, y, None, &mut x);
+					return ended(cx, surface, y, None, x);
 				}
 				remaining -= (at - start) as i32;
-			}
+				at
+			};
 			if remaining < 1 {
-				let from = x;
-				let mut to = Surface::draw_plain_text(
+				let to = Surface::draw_plain_text(
 					cx,
 					surface,
 					tail(text, start),
@@ -346,8 +338,7 @@ impl SurfaceTextRun for Surface {
 					y,
 					at as i32 - start as i32,
 				) as i32;
-				mark(cx, surface, y, from, &mut to);
-				return to as u32;
+				return mark(cx, surface, y, x, to) as u32;
 			}
 
 			// The mark: the style after it, and the tag or drop-down it
@@ -456,12 +447,12 @@ impl SurfaceTextRun for Surface {
 				// A mark inside a drop-down's label skips nine bytes too,
 				// which can pass the text's end.
 				if at > end {
-					return ended(cx, surface, y, Some(from), &mut x);
+					return ended(cx, surface, y, Some(from), x);
 				}
 				surface.get(cx).dropdown = i32::from(byte(text, at) as i8) - i32::from(b'0');
 			}
 			if at >= end {
-				return ended(cx, surface, y, Some(from), &mut x);
+				return ended(cx, surface, y, Some(from), x);
 			}
 			start = at + 1;
 			if tag == 2 {
@@ -487,9 +478,7 @@ impl SurfaceTextRun for Surface {
 				surface.get(cx).tag = 0;
 			}
 
-			let mut to = x;
-			mark(cx, surface, y, from, &mut to);
-			x = to;
+			x = mark(cx, surface, y, from, x);
 			remaining -= 1;
 			surface.get(cx).draw_style = next;
 		}

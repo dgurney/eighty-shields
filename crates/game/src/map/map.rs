@@ -87,8 +87,8 @@ impl Map {
 		let wraps = self.wrap_flags;
 		let dx = wrapping_abs(span(wraps & Map::WRAPS_X != 0, self.width, x1, x2));
 		let dy = wrapping_abs(span(wraps & Map::WRAPS_Y != 0, self.height, y1, y2));
-		let longer = if dx > dy { dx } else { dy };
-		let shorter = if dx < dy { dx } else { dy };
+		let longer = dx.max(dy);
+		let shorter = dx.min(dy);
 		longer - ((dx + dy) / 2 - shorter + 1) / 2
 	}
 
@@ -111,85 +111,69 @@ impl Map {
 /// round it clockwise from the one after the north corner, p = 1: in the
 /// first ring through the corners, the last of the eight being the north
 /// one; in the others along the four sides only, and then the corners,
-/// north, east, south and west. A negative n gives (n, n). The original has
-/// paths that write nothing, for a p past 8r, which no n reaches.
-pub fn neighbor_offset(n: i32, dx: &mut i32, dy: &mut i32) {
-	let mut set = |x: i32, y: i32| {
-		*dx = x;
-		*dy = y;
-	};
+/// north, east, south and west. A negative n gives (n, n).
+pub fn neighbor_offset_of(n: i32) -> (i32, i32) {
+	if n == 0 {
+		return (0, 0);
+	}
 	// The smallest r with (2r + 1)^2 above n, 0 for an n below 1. The square
 	// wraps, so that above 46339^2 - 1 the original never finds one.
 	let mut r = 0i32;
 	if n >= 1 {
-		let mut side = 1i32;
-		loop {
+		let mut side = 3i32;
+		r = 1;
+		while n >= side * side {
 			side += 2;
 			r += 1;
-			if n < side * side {
-				break;
-			}
 		}
 	}
 	let inner = (r - 1) * 2 + 1;
+	// The tile's place on its ring, 1 to 8r.
 	let p = n - inner * inner + 1;
-	if n == 0 {
-		return set(0, 0);
-	}
 	let (r2, r4, r6, r8) = (r * 2, r * 4, r * 6, r * 8);
 	if n < 9 {
-		if p <= r2 {
-			return set(p, p - r2);
-		}
-		if p <= r4 {
-			return set(r4 - p, p - r2);
-		}
-		if p <= r6 {
-			return set(r4 - p, r6 - p);
-		}
-		if p <= r8 {
-			return set(p - r8, r6 - p);
-		}
-		return;
+		return if p <= r2 {
+			(p, p - r2)
+		} else if p <= r4 {
+			(r4 - p, p - r2)
+		} else if p <= r6 {
+			(r4 - p, r6 - p)
+		} else {
+			(p - r8, r6 - p)
+		};
 	}
 	if p <= r8 - 4 {
-		if p < r2 {
-			return set(p, p - r2);
-		}
-		if p < r4 - 1 {
-			return set(r4 - (p + 1), p + 1 - r2);
-		}
-		if p < r6 - 2 {
-			return set(r4 - (p + 2), r6 - (p + 2));
-		}
-		return set(p + 3 - r8, r6 - (p + 3));
+		return if p < r2 {
+			(p, p - r2)
+		} else if p < r4 - 1 {
+			(r4 - (p + 1), p + 1 - r2)
+		} else if p < r6 - 2 {
+			(r4 - (p + 2), r6 - (p + 2))
+		} else {
+			(p + 3 - r8, r6 - (p + 3))
+		};
 	}
 	if p == r8 - 3 {
-		return set(0, 0 - r2);
-	}
-	if p == r8 - 2 {
-		return set(r2, 0);
-	}
-	if p == r8 - 1 {
-		return set(0, r2);
-	}
-	if p == r8 {
-		set(0 - r2, 0);
+		(0, -r2)
+	} else if p == r8 - 2 {
+		(r2, 0)
+	} else if p == r8 - 1 {
+		(0, r2)
+	} else {
+		(-r2, 0)
 	}
 }
 
-/// The first n below `count` whose neighbor_offset is (dx, dy), or -1. The
-/// offsets go into the arguments' slots of count and dy, as the original's.
+/// neighbor_offset_of's offset of the n-th tile, into `dx` and `dy`.
+pub fn neighbor_offset(n: i32, dx: &mut i32, dy: &mut i32) {
+	(*dx, *dy) = neighbor_offset_of(n);
+}
+
+/// The first n below `count` whose neighbor_offset is (dx, dy), or -1.
 pub fn neighbor_index_of_offset(dx: i32, dy: i32, count: i32) -> i32 {
-	let mut ox = count;
-	let mut oy = dy;
-	for n in 0..count {
-		neighbor_offset(n, &mut ox, &mut oy);
-		if dx == ox && dy == oy {
-			return n;
-		}
-	}
-	-1
+	(0..count)
+		.find(|&n| neighbor_offset_of(n) == (dx, dy))
+		.unwrap_or(-1)
 }
 
 /// The direction toward an offset, 1 to 8 clockwise from the north-east as
@@ -217,26 +201,13 @@ pub fn direction_of_offset(dx: i32, dy: i32) -> i32 {
 }
 
 /// The direction of the n-th tile around one, direction_of_offset's of its
-/// offset for the rings past the first, whose n is its direction. The offset
-/// goes into a local and the argument's slot.
+/// offset for the rings past the first, whose n is its direction.
 pub fn neighbor_direction(n: i32) -> i32 {
-	let mut n_slot = n;
 	if n < 9 {
 		return n;
 	}
-	let mut dx = 0;
-	neighbor_offset(n, &mut dx, &mut n_slot);
-	direction_of_offset(dx, n_slot)
-}
-
-/// The tile of the game's map at (x, y) by the original's inlined lookup,
-/// after its bounds check: tile_at's index, the dummy tile outside the
-/// tiles.
-fn checked_tile(gs: &GameState, x: i32, y: i32) -> TileRef {
-	let map = &gs.scenario.map;
-	let half_width = (map.width >> 1) as u32;
-	let index = (half_width * y as u32 + ((x as u32 & 0xffff) >> 1)) & 0xffff;
-	map.tile(gs, index as i32)
+	let (dx, dy) = neighbor_offset_of(n);
+	direction_of_offset(dx, dy)
 }
 
 /// The city at (x, y) on the game's map, or none. The original inlines
@@ -245,7 +216,7 @@ pub fn city_at(gs: &GameState, x: i32, y: i32) -> Option<CityRef> {
 	if !gs.scenario.map.in_bounds(x, y) {
 		return None;
 	}
-	let t = checked_tile(gs, x, y);
+	let t = gs.scenario.map.tile_at(gs, x, y);
 	let id = gs.tiles[t].get_city() as i16;
 	find_city(gs, i32::from(id))
 }
@@ -334,12 +305,7 @@ pub fn minimap_tile(
 	{
 		*rem += d;
 	}
-	let (x, y) = (*out_x, *out_y);
-	if x >= 0 && x < map.width && y >= 0 && y < map.height {
-		0
-	} else {
-		1
-	}
+	i32::from(!map.in_bounds(*out_x, *out_y))
 }
 
 /// The first unit on (x, y) of the game's map in the tile units' list, and its
@@ -348,7 +314,7 @@ pub fn first_unit_at(gs: &GameState, x: i32, y: i32, next: &mut i32) -> i32 {
 	if !gs.scenario.map.in_bounds(x, y) {
 		return -1;
 	}
-	let t = checked_tile(gs, x, y);
+	let t = gs.scenario.map.tile_at(gs, x, y);
 	let unit = gs.tiles[t].get_unit();
 	gs.tile_units.get(unit, next)
 }
@@ -358,13 +324,7 @@ mod tests {
 	use super::*;
 
 	fn offsets(count: i32) -> Vec<(i32, i32)> {
-		(0..count)
-			.map(|n| {
-				let (mut dx, mut dy) = (0x7777, 0x7777);
-				neighbor_offset(n, &mut dx, &mut dy);
-				(dx, dy)
-			})
-			.collect()
+		(0..count).map(neighbor_offset_of).collect()
 	}
 
 	#[test]
@@ -411,16 +371,13 @@ mod tests {
 		for (n, &(dx, dy)) in all.iter().enumerate() {
 			assert_eq!(all.iter().position(|&o| o == (dx, dy)), Some(n));
 		}
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(-5, &mut dx, &mut dy);
-		assert_eq!((dx, dy), (-5, -5));
+		assert_eq!(neighbor_offset_of(-5), (-5, -5));
 	}
 
 	#[test]
 	fn offsets_and_directions() {
 		for n in 0..49 {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset_of(n);
 			assert_eq!(neighbor_index_of_offset(dx, dy, 49), n);
 		}
 		assert_eq!(neighbor_index_of_offset(0, -4, 9), -1);

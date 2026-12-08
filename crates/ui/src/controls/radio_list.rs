@@ -9,9 +9,6 @@ use civ3_engine::pcx::{SurfaceClass, SurfaceOwner};
 use civ3_engine::regions::WindowId;
 
 use crate::check_box::CheckBoxState;
-use crate::controls::choice_lists_draw::{
-	radio_list_key_down, radio_list_mouse_down, radio_list_mouse_move, radio_list_paint,
-};
 use crate::controls::list_box::list_box_selected_id;
 use crate::controls::list_part::{list_part_construct, list_part_destruct, list_part_reset};
 use crate::dispatch;
@@ -26,9 +23,7 @@ fn reset_fields(cx: &mut UiCx<'_>, id: WindowId) {
 	let state = RadioListState::of_mut(&mut cx.ui.windows, id);
 	state.on_row = None;
 	state.on_choice = None;
-	state.images[1] = defaults.images[1];
-	state.images[2] = defaults.images[2];
-	state.images[0] = defaults.images[0];
+	state.images = defaults.images;
 }
 
 /// The window made in `parent` at (x, y), the part's window's size. Both
@@ -192,7 +187,7 @@ pub fn check_box_attach(
 
 /// The list's choice: its callback given the selected row's id, with its
 /// result; 0 without one.
-pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
 	cx.ui.ui_defaults.handling = cx.ui.windows.window(id).parent;
 	let Some(callback) = RadioListState::of(&cx.ui.windows, id).on_choice else {
 		return 0;
@@ -209,84 +204,25 @@ pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32
 }
 
 /// Its form refreshed (slot 0x124).
-pub fn radio_list_refresh(cx: &mut UiCx<'_>, id: WindowId, unused: u32) -> u32 {
+pub fn radio_list_refresh(cx: &mut UiCx<'_>, id: WindowId, _state: u32) -> u32 {
 	dispatch::refresh(cx, id)
 }
 
 /// The row under the mouse forgotten, and the form refreshed.
-pub fn radio_list_forget_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+pub fn radio_list_forget_hover(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	part.hovered_row = -1;
 	part.unknown_f8 = -1;
 	dispatch::refresh(cx, id)
 }
 
-/// The deleting destructor (0x00427120): its destructor, which resets the
+/// The deleting destructor (0x00427120, through each of the form's,
+/// surface's and list part's vtables): its destructor, which resets the
 /// shared bases first and then destroys the list part and the form, and
 /// its storage freed for flag 1.
-fn delete_radio_list(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
+pub fn delete_radio_list(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
 	RadioList::destruct(cx, id);
 	if flags & 1 != 0 {
 		cx.ui.windows.free(cx.es, id);
 	}
-}
-
-/// The deleting destructor through the form's vtable. The original's
-/// thunks adjust the form, surface and list-part entries to the complete
-/// control.
-pub fn radio_list_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
-	delete_radio_list(cx, form, flags);
-}
-
-/// Through the surface's vtable.
-pub fn radio_list_surface_delete(cx: &mut UiCx<'_>, form: WindowId, flags: u32) {
-	delete_radio_list(cx, form, flags);
-}
-
-/// Through the list part's vtable.
-pub fn radio_list_part_delete(cx: &mut UiCx<'_>, part: WindowId, flags: u32) {
-	delete_radio_list(cx, part, flags);
-}
-
-pub fn radio_list_slot_58(cx: &mut UiCx<'_>, form: WindowId) -> u32 {
-	radio_list_paint(cx, form)
-}
-
-pub fn radio_list_slot_6c(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	radio_list_mouse_move(cx, form, x, y)
-}
-
-pub fn radio_list_slot_70(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	radio_list_forget_hover(cx, form, x, y)
-}
-
-pub fn radio_list_slot_78(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	radio_list_mouse_down(cx, form, x, y)
-}
-
-pub fn radio_list_slot_90(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
-	radio_list_key_down(cx, form, key)
-}
-
-pub fn radio_list_slot_98(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	radio_list_chosen(cx, form, x, y)
-}
-
-pub fn radio_list_slot_f0(cx: &mut UiCx<'_>, form: WindowId, state: u32) -> u32 {
-	radio_list_refresh(cx, form, state)
-}
-
-pub fn radio_list_part_attach(
-	cx: &mut UiCx<'_>,
-	part: WindowId,
-	parent: Option<WindowId>,
-	x: i32,
-	y: i32,
-	flags: u32,
-) -> u32 {
-	radio_list_attach(cx, part, parent, x, y, flags)
-}
-
-pub fn radio_list_part_paint(cx: &mut UiCx<'_>, part: WindowId) -> u32 {
-	radio_list_paint(cx, part)
 }

@@ -2,20 +2,18 @@
 //! return 0, which the original's tables share), the sound classes'
 //! smaller methods and the static playlist proxy's lifetime.
 
-use civ3_audio::Device;
-
 use crate::audio::{
-	AudioDevice, SOUND_PLAYLIST_PROXY_CLASS, Sound, SoundAmb, SoundInputManager,
-	SoundPlaylistProxy, SoundProxy, SoundRef, SoundStream, SoundWave,
+	SOUND_PLAYLIST_PROXY_CLASS, Sound, SoundAmb, SoundPlaylistProxy, SoundProxy, SoundRef,
+	SoundStream, SoundWave,
 };
 use crate::state::EngineState;
 use crate::timer::Word;
 
-pub fn engine_noop_argument(unused: Word) -> u32 {
+pub fn engine_noop_argument(_unused: Word) -> u32 {
 	0
 }
 
-pub fn engine_zero_argument(unused: u32) -> u32 {
+pub fn engine_zero_argument(_unused: u32) -> u32 {
 	0
 }
 
@@ -85,27 +83,15 @@ impl SoundStream {
 	}
 }
 
-impl SoundInputManager {
-	pub fn shutdown_device(es: &mut EngineState) -> u32 {
-		let device = es.sound_input_manager.device.0;
-		if device != Device::None {
-			civ3_audio::shutdown_device(device);
-			civ3_audio::delete_device(device);
-			es.sound_input_manager.device = AudioDevice(Device::None);
-		}
-		0
-	}
-}
-
 impl SoundPlaylistProxy {
 	/// The playlist: a wave, no tracks.
 	pub fn new() -> Self {
-		let mut wave = SoundWave::new();
-		wave.vtable = SOUND_PLAYLIST_PROXY_CLASS;
 		Self {
-			wave,
-			tracks: std::array::from_fn(|_| None),
-			count: 0,
+			wave: SoundProxy {
+				vtable: SOUND_PLAYLIST_PROXY_CLASS,
+				..SoundWave::new()
+			},
+			..Self::default()
 		}
 	}
 

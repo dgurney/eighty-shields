@@ -74,64 +74,70 @@ impl MainScreen {
 	/// (NEW_GOVERNMENT_AVAILABLE) with its civilopedia entry, until it is
 	/// answered; the second answer starts one.
 	pub fn new_government_available(cx: &mut UiCx<'_>, id: WindowId, tech: i32) {
-		let who = |cx: &UiCx<'_>| cx.ui.windows.part::<MainScreen>(id).screen_player;
 		let popup = get_popup_form(cx);
 		if is_multiplayer(cx.gs) {
 			let owner = &mut cx.gs.mp_object;
 			owner.deferred_popup = PENDING_GOVERNMENT;
 			owner.deferred_args[0] = tech;
-			for k in 2..5 {
-				owner.deferred_args[k - 1] = NONE as i32;
-			}
+			owner.deferred_args[1..4].fill(NONE as i32);
 			return;
 		}
+		// The offers' popups pump messages, so the count is read anew for
+		// each government, as the original's loop does.
 		let mut g = 0;
 		while g < cx.gs.scenario.government_count {
 			if is_multiplayer(cx.gs) {
 				return;
 			}
-			if scenario::government(cx.gs, g).required_tech != tech {
-				g += 1;
-				continue;
-			}
-			let player = who(cx);
-			let gov = cx.gs.players[player as usize].government;
-			let gender = Player::leader_gender(cx.gs, player) as u32;
-			let title = leader_title(&mut cx.rules(), gov, gender as i32).to_vec();
-			text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
-			let own = cx.gs.players[who(cx) as usize].government;
-			let own_name = scenario::government(cx.gs, own).name.view().to_vec();
-			text_param_string(cx.es, 2, &own_name, NONE as i32, NONE as i32);
-			let name = scenario::government(cx.gs, g).name.view().to_vec();
-			let pedia = cx.ui.civilopedia.id;
-			let link = Civilopedia::linked_entry(cx.ui, pedia, g, LINK_GOVERNMENT);
-			text_param_link(cx.es, 0, &name, link);
-			let script = cx.ui.script_path.view().to_vec();
-			dispatch::set_script_text(
-				cx,
-				popup,
-				&script,
-				literals::STR_NEW_GOVERNMENT_AVAILABLE,
-				-1,
-				None,
-				0,
-				None,
-			);
-			let icon = tech_icon(cx, tech);
-			show_picture(cx, popup, icon, tech);
-			let answer = loop {
-				let answer = Popup::show(cx, popup, 0, None);
-				if answer != 0 {
-					break answer;
-				}
-				let entry = scenario::government(cx.gs, g).civilopedia.view().to_vec();
-				Civilopedia::open_entry(cx, pedia, &entry, 1);
-			};
-			if answer == 1 {
-				let player = who(cx);
-				Player::start_revolution(&mut cx.rules(), player);
+			if scenario::government(cx.gs, g).required_tech == tech {
+				MainScreen::offer_government(cx, id, popup, tech, g);
 			}
 			g += 1;
+		}
+	}
+
+	/// The offer of a revolution to government `g`, which `tech` allows,
+	/// on the game's popup, shown again after each first answer, which
+	/// opens the government's civilopedia entry; the second answer starts
+	/// the revolution.
+	fn offer_government(cx: &mut UiCx<'_>, id: WindowId, popup: WindowId, tech: i32, g: i32) {
+		let who = |cx: &UiCx<'_>| cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let player = who(cx);
+		let gov = cx.gs.players[player as usize].government;
+		let gender = Player::leader_gender(cx.gs, player);
+		let title = leader_title(&mut cx.rules(), gov, gender).to_vec();
+		text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
+		let own = cx.gs.players[who(cx) as usize].government;
+		let own_name = scenario::government(cx.gs, own).name.view().to_vec();
+		text_param_string(cx.es, 2, &own_name, NONE as i32, NONE as i32);
+		let name = scenario::government(cx.gs, g).name.view().to_vec();
+		let pedia = cx.ui.civilopedia.id;
+		let link = Civilopedia::linked_entry(cx.ui, pedia, g, LINK_GOVERNMENT);
+		text_param_link(cx.es, 0, &name, link);
+		let script = cx.ui.script_path.view().to_vec();
+		dispatch::set_script_text(
+			cx,
+			popup,
+			&script,
+			literals::STR_NEW_GOVERNMENT_AVAILABLE,
+			-1,
+			None,
+			0,
+			None,
+		);
+		let icon = tech_icon(cx, tech);
+		show_picture(cx, popup, icon, tech);
+		let answer = loop {
+			let answer = Popup::show(cx, popup, 0, None);
+			if answer != 0 {
+				break answer;
+			}
+			let entry = scenario::government(cx.gs, g).civilopedia.view().to_vec();
+			Civilopedia::open_entry(cx, pedia, &entry, 1);
+		};
+		if answer == 1 {
+			let player = who(cx);
+			Player::start_revolution(&mut cx.rules(), player);
 		}
 	}
 
@@ -164,14 +170,12 @@ impl MainScreen {
 			Popup::show(cx, popup, 0, None);
 			return;
 		}
-		let mut open = 0;
-		for g in 0..cx.gs.scenario.government_count {
-			if g != transition
-				&& Player::has_tech(cx.gs, who, scenario::government(cx.gs, g).required_tech)
-			{
-				open += 1;
-			}
-		}
+		let open = (0..cx.gs.scenario.government_count)
+			.filter(|&g| {
+				g != transition
+					&& Player::has_tech(cx.gs, who, scenario::government(cx.gs, g).required_tech)
+			})
+			.count();
 		if open <= 1 {
 			let flag = popup_flag(cx);
 			let script = cx.ui.script_path.view().to_vec();
@@ -195,7 +199,7 @@ impl MainScreen {
 				source_literals::STR_CONFIRM_REVOLUTION,
 				0,
 			);
-			if Popup::show(cx, local, 0, None) as u32 == 0 {
+			if Popup::show(cx, local, 0, None) == 0 {
 				if is_multiplayer(cx.gs) {
 					crate::net::senders::start_revolution(cx, who);
 				} else {

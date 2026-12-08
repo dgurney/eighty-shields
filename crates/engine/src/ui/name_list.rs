@@ -4,7 +4,7 @@
 //! picture list's clear and its virtual base's slot, and the name list's
 //! search by id, its next name and its inlined clear, are the interface's.
 
-use civ3_base::{Fields, Handle, Vtable};
+use civ3_base::{Fields, Vtable};
 
 use crate::arena::ArenaRef;
 use crate::arena_list::{ArenaList, ArenaListNode, ArenaObjectKind, ListItem};
@@ -93,9 +93,6 @@ impl ArenaObjectKind for NameItem {
 	fn base(&mut self) -> (&mut Vtable, &mut Option<ArenaRef>) {
 		(&mut self.vtable, &mut self.arena)
 	}
-	fn destroy(es: &mut EngineState, object: Handle<Self>, flags: u32) {
-		NameItem::destroy(es, object, flags)
-	}
 }
 
 impl ListItem for NameItem {
@@ -114,9 +111,6 @@ impl ArenaObjectKind for PictureItem {
 	}
 	fn base(&mut self) -> (&mut Vtable, &mut Option<ArenaRef>) {
 		(&mut self.vtable, &mut self.arena)
-	}
-	fn destroy(es: &mut EngineState, object: Handle<Self>, flags: u32) {
-		PictureItem::destroy(es, object, flags)
 	}
 }
 

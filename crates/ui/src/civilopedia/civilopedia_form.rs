@@ -22,7 +22,8 @@ use crate::popup::GamePopup;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-const CIVILOPEDIA_KIND_BACKGROUNDS: [i32; 17] = [0, 4, 4, 4, 6, 7, 1, 5, 3, 2, 7, 7, 0, 0, 0, 0, 0];
+const CIVILOPEDIA_KIND_BACKGROUNDS: [usize; 17] =
+	[0, 4, 4, 4, 6, 7, 1, 5, 3, 2, 7, 7, 0, 0, 0, 0, 0];
 
 // The labels the form draws.
 /// "CIVILOPEDIA"
@@ -70,17 +71,12 @@ fn section_of(kind: i32) -> u32 {
 		.unwrap_or(Civilopedia::EVERYTHING)
 }
 
-/// The alphabet's letter at a point, and whether the point is on it (0
-/// off it): four letters of 20 pixels in a row of 32. Those past 'Z' are of
-/// its last row's empty places.
-fn letter_at(x: i32, y: i32) -> (i8, bool) {
-	let on = (0x224..0x274).contains(&x) && y - 0x77 >= 0x109 && y - 0x77 < 0x1e9;
-	let letter = if on {
-		((y - 0x180) / 32 * 4 + (x - 0x224) / 20 + i32::from(b'A')) as i8
-	} else {
-		0
-	};
-	(letter, on)
+/// The alphabet's letter at a point, where the point is on it: four letters
+/// of 20 pixels in a row of 32. Those past 'Z' are of its last row's empty
+/// places.
+fn letter_at(x: i32, y: i32) -> Option<i8> {
+	let on = (0x224..0x274).contains(&x) && (0x109..0x1e9).contains(&(y - 0x77));
+	on.then(|| ((y - 0x180) / 32 * 4 + (x - 0x224) / 20 + i32::from(b'A')) as i8)
 }
 
 /// The lit letter put out, and the alphabet shown again.
@@ -133,27 +129,22 @@ impl Civilopedia {
 	/// first (0x004cbe90); the main section for none shown, and nothing
 	/// from the main section.
 	pub fn next(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut i = form(cx, id).current;
-		if i == -1 {
-			let main = form(cx, id).section(Civilopedia::MAIN);
+		let pedia = form(cx, id);
+		let current = pedia.current;
+		if current == -1 {
+			let main = pedia.section(Civilopedia::MAIN);
 			Civilopedia::show_entry(cx, id, main, 1);
 			return;
 		}
-		let pedia = form(cx, id);
-		let kind = pedia.entry(i).entry().kind;
+		let kind = pedia.entry(current).entry().kind;
 		if kind == CivilopediaEntry::MAIN_SECTION {
 			return;
 		}
-		loop {
-			i += 1;
-			if i == pedia.count {
-				i = 0;
-			}
-			if pedia.entry(i).entry().kind == kind {
-				break;
-			}
-		}
-		Civilopedia::show_entry(cx, id, i, 1);
+		let next = (current + 1..pedia.count)
+			.chain(0..=current)
+			.find(|&i| pedia.entry(i).entry().kind == kind)
+			.expect("the shown entry is of its own kind");
+		Civilopedia::show_entry(cx, id, next, 1);
 	}
 
 	/// The section the shown entry is of (0x004cbf00): an entry's section's
@@ -161,15 +152,15 @@ impl Civilopedia {
 	/// an invalid entry the main section or the index.
 	pub fn up(cx: &mut UiCx<'_>, id: WindowId) {
 		let pedia = form(cx, id);
-		let mut section = Civilopedia::MAIN;
-		if pedia.current != -1 {
-			let kind = pedia.entry(pedia.current).entry().kind;
-			if kind == CivilopediaEntry::RESOURCE_SECTION {
-				section = Civilopedia::RESOURCES;
-			} else if kind != CivilopediaEntry::SECTION && kind != CivilopediaEntry::MAIN_SECTION {
-				section = section_of(kind);
+		let section = if pedia.current == -1 {
+			Civilopedia::MAIN
+		} else {
+			match pedia.entry(pedia.current).entry().kind {
+				CivilopediaEntry::RESOURCE_SECTION => Civilopedia::RESOURCES,
+				CivilopediaEntry::SECTION | CivilopediaEntry::MAIN_SECTION => Civilopedia::MAIN,
+				kind => section_of(kind),
 			}
-		}
+		};
 		let head = pedia.section(section);
 		Civilopedia::show_entry(cx, id, head, 1);
 	}
@@ -189,15 +180,18 @@ impl Civilopedia {
 		Form::clear(cx, id, clear);
 		// The background of the entry's kind; the first for none and for a
 		// second page.
-		let mut look = 0;
 		let pedia = form(cx, id);
-		if pedia.current != -1 {
+		let look = if pedia.current == -1 {
+			0
+		} else {
 			let e = pedia.entry(pedia.current).entry();
 			if e.shown_more == 0 {
-				look = CIVILOPEDIA_KIND_BACKGROUNDS[e.kind as u32 as usize];
+				CIVILOPEDIA_KIND_BACKGROUNDS[e.kind as u32 as usize]
+			} else {
+				0
 			}
-		}
-		let background = pedia.backgrounds[look as u32 as usize].0;
+		};
+		let background = pedia.backgrounds[look].0;
 		draw(cx, id, background, 0, 0);
 		if let Some(title) = label(cx, TITLE_LABEL) {
 			let font = form(cx, id).fonts[0];
@@ -234,15 +228,9 @@ impl Civilopedia {
 				0,
 			);
 		};
-		let pictures = |cx: &mut UiCx<'_>,
-		                button: WindowId,
-		                normal: SpriteRef,
-		                lit: SpriteRef,
-		                pressed: SpriteRef| {
-			let images = &mut cx.ui.windows.part_mut::<Button>(button).images;
-			images[0] = Some(normal);
-			images[1] = Some(lit);
-			images[2] = Some(pressed);
+		// A button's pictures: normal, lit and pressed.
+		let pictures = |cx: &mut UiCx<'_>, button: WindowId, sprites: [SpriteRef; 3]| {
+			cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
 		};
 		let size = |cx: &UiCx<'_>, sprite: SpriteRef| {
 			let s = &cx.es.sprites[sprite];
@@ -261,13 +249,7 @@ impl Civilopedia {
 			w,
 			h,
 		);
-		pictures(
-			cx,
-			close_button,
-			close_sprites[0],
-			close_sprites[1],
-			close_sprites[2],
-		);
+		pictures(cx, close_button, close_sprites);
 		dispatch::refresh(cx, close_button);
 		// The arrows among the entries, which the main section shows unlit.
 		let arrow = |cx: &mut UiCx<'_>,
@@ -281,10 +263,10 @@ impl Civilopedia {
 			create(cx, button, None, button_id, x, y, w, h);
 			let pedia = form(cx, id);
 			if pedia.current == pedia.section(Civilopedia::MAIN) {
-				pictures(cx, button, first, first, first);
+				pictures(cx, button, [first; 3]);
 				cx.ui.windows.part_mut::<Button>(button).sound = Some(STR_MOUSEOVERLEFT);
 			} else {
-				pictures(cx, button, first, sprites[1], sprites[2]);
+				pictures(cx, button, sprites);
 				cx.ui.windows.part_mut::<Button>(button).sound = None;
 			}
 			dispatch::refresh(cx, button);
@@ -336,10 +318,10 @@ impl Civilopedia {
 		               step: Option<CivilopediaStepRef>| {
 			create(cx, button, None, button_id, x, 0x17, 0x10, 0x18);
 			if step.is_some() {
-				pictures(cx, button, sprites[0], sprites[1], sprites[2]);
+				pictures(cx, button, sprites);
 				cx.ui.windows.part_mut::<Button>(button).sound = Some(STR_MOUSEOVERLEFT);
 			} else {
-				pictures(cx, button, sprites[2], sprites[2], sprites[2]);
+				pictures(cx, button, [sprites[2]; 3]);
 				cx.ui.windows.part_mut::<Button>(button).sound = None;
 			}
 			dispatch::refresh(cx, button);
@@ -390,8 +372,10 @@ impl Civilopedia {
 		}
 		// The second page's button: a concept's and a civilization's have
 		// more text, the others a description.
-		let text_only =
-			e.kind == CivilopediaEntry::CONCEPT_KIND || e.kind == CivilopediaEntry::CIVILIZATION;
+		let text_only = matches!(
+			e.kind,
+			CivilopediaEntry::CONCEPT_KIND | CivilopediaEntry::CIVILIZATION
+		);
 		let name = match (text_only, e.shown_more != 0) {
 			(true, true) => PREVIOUS_LABEL,
 			(true, false) => MORE_LABEL,
@@ -410,7 +394,7 @@ impl Civilopedia {
 			0x11,
 		);
 		let pictures_of = form(cx, id).more_pictures.map(|s| s.0);
-		pictures(cx, more, pictures_of[0], pictures_of[1], pictures_of[2]);
+		pictures(cx, more, pictures_of);
 		dispatch::refresh(cx, more);
 	}
 
@@ -419,24 +403,20 @@ impl Civilopedia {
 	/// row's) marked.
 	pub fn draw_alphabet(cx: &mut UiCx<'_>, id: WindowId) {
 		// The shown entry's letter: a head's is its list's chosen row's.
-		let mut marked: i8 = -1;
 		let current = form(cx, id).current;
-		if current != -1 {
-			let entry = form(cx, id).entry(current);
-			let mut name = Some(entry.entry().name.view().to_vec());
-			if let Some(head) = entry.section() {
-				let list = head.list.id;
-				let row = list_box_selected_id(cx, list);
-				name = if row == -1 {
-					None
-				} else {
-					Some(form(cx, id).entry(row).entry().name.view().to_vec())
-				};
+		let marked_entry = if current == -1 {
+			None
+		} else {
+			match form(cx, id).entry(current).section() {
+				Some(head) => {
+					let list = head.list.id;
+					Some(list_box_selected_id(cx, list)).filter(|&row| row != -1)
+				}
+				None => Some(current),
 			}
-			if let Some(name) = name {
-				marked = civilopedia_first_letter(&name);
-			}
-		}
+		};
+		let marked = marked_entry
+			.map(|place| civilopedia_first_letter(form(cx, id).entry(place).entry().name.view()));
 		let surface = SurfaceAt::Form(id);
 		let font = form(cx, id).fonts[2];
 		let baseline = cx.es.fonts[font.expect("the Civilopedia's fonts, which it opens with")]
@@ -450,7 +430,7 @@ impl Civilopedia {
 			// answers 0 (SurfaceFormat in jgl's surface).
 			let colour = if hover - i32::from(b'A') == i {
 				0x80005960
-			} else if i32::from(marked) - i32::from(b'A') == i {
+			} else if marked.map(|letter| i32::from(letter) - i32::from(b'A')) == Some(i) {
 				0x800001d7
 			} else {
 				0x80000000
@@ -481,7 +461,7 @@ impl Civilopedia {
 	/// Slot 0x8c: a key. Escape closes it; left and right (and 4 and 6 of
 	/// the number pad) go back and forward in the history; up (and 8) goes
 	/// up. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, key: i32) -> u32 {
 		match key {
 			0x1b => Civilopedia::close_civilopedia(cx, id),
 			0x25 | 0x64 => {
@@ -502,11 +482,10 @@ impl Civilopedia {
 	/// section's head (the head itself, for one) opened at the letter. Off
 	/// it, the lit letter put out.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let (letter, on) = letter_at(x, y);
-		if !on {
+		let Some(letter) = letter_at(x, y) else {
 			unlight(cx, id);
 			return;
-		}
+		};
 		if form(cx, id).current == -1 || letter > b'Z' as i8 {
 			return;
 		}
@@ -543,8 +522,7 @@ impl Civilopedia {
 				feedback_play(STR_MOUSEOVERLEFT.get());
 			}
 		};
-		let (letter, on) = letter_at(x, y);
-		if on {
+		if let Some(letter) = letter_at(x, y) {
 			if letter > b'Z' as i8 {
 				unlight(cx, id);
 			} else if form(cx, id).hover_letter != letter {
@@ -573,10 +551,10 @@ impl Civilopedia {
 		Window::set_cursor(
 			cx,
 			id,
-			if link != -1 {
-				HAND_CURSOR
-			} else {
+			if link == -1 {
 				ARROW_CURSOR
+			} else {
+				HAND_CURSOR
 			},
 		);
 		form_mut(cx, id).hover = link;
@@ -584,18 +562,14 @@ impl Civilopedia {
 
 	/// Slot 0x164: a link of the page's text followed by an entry's key
 	/// (none shown where no entry has it). 0.
-	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, a0: u32, key: &[u8]) -> u32 {
-		let key = civ3_base::text::until_nul(key);
-		let pedia = form(cx, id);
-		let found = (0..pedia.count)
-			.find(|&i| key == pedia.entry(i).entry().key.view())
-			.unwrap_or(-1);
+	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, key: &[u8]) -> u32 {
+		let found = form(cx, id).place_of_key(key).unwrap_or(-1);
 		Civilopedia::show_entry(cx, id, found, 1);
 		0
 	}
 
 	/// Slot 0x160: a link followed by its entry's place. 0.
-	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, a0: u32, index: i32) -> u32 {
+	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, index: i32) -> u32 {
 		Civilopedia::show_entry(cx, id, index, 1);
 		0
 	}
@@ -622,26 +596,22 @@ impl Civilopedia {
 				// first to the last.
 				sound(cx, 0x20, true);
 				let pedia = form(cx, id);
-				let mut i = pedia.current;
-				if i == -1 {
+				let current = pedia.current;
+				if current == -1 {
 					let main = pedia.section(Civilopedia::MAIN);
 					Civilopedia::show_entry(cx, id, main, 1);
 					return;
 				}
-				let kind = pedia.entry(i).entry().kind;
+				let kind = pedia.entry(current).entry().kind;
 				if kind == CivilopediaEntry::MAIN_SECTION {
 					return;
 				}
-				loop {
-					if i <= 0 {
-						i = pedia.count;
-					}
-					i -= 1;
-					if pedia.entry(i).entry().kind == kind {
-						break;
-					}
-				}
-				Civilopedia::show_entry(cx, id, i, 1);
+				let back = (0..current)
+					.rev()
+					.chain((current..pedia.count).rev())
+					.find(|&i| pedia.entry(i).entry().kind == kind)
+					.expect("the shown entry is of its own kind");
+				Civilopedia::show_entry(cx, id, back, 1);
 			}
 			Civilopedia::UP_ID => {
 				sound(cx, 0x20, true);
@@ -712,13 +682,12 @@ impl Civilopedia {
 			release(cx, backward);
 			release(cx, more);
 		}
-		for k in 0..8 {
-			let sprite = form(cx, id).advance_boxes[k].0;
-			release(cx, sprite);
+		for sprite in form(cx, id).advance_boxes {
+			release(cx, sprite.0);
 		}
 		// The history, from its first step.
 		let pedia = form_mut(cx, id);
-		if let Some(mut step) = pedia.step {
+		if let Some(mut step) = pedia.step.take() {
 			while let Some(previous) = pedia.steps[step].previous {
 				step = previous;
 			}
@@ -727,19 +696,15 @@ impl Civilopedia {
 				at = pedia.steps[step].next;
 				pedia.steps.remove(step);
 			}
-			pedia.step = None;
 		}
-		for k in 0..8 {
-			let cover = cx.ui.civilopedia_covers[k];
+		for cover in cx.ui.civilopedia_covers {
 			release(cx, cover);
 		}
-		for k in 0..8 {
-			let sprite = form(cx, id).backgrounds[k].0;
-			release(cx, sprite);
+		for sprite in form(cx, id).backgrounds {
+			release(cx, sprite.0);
 		}
-		for k in 0..17 {
-			let sprite = form(cx, id).bars[k].0;
-			release(cx, sprite);
+		for sprite in form(cx, id).bars {
+			release(cx, sprite.0);
 		}
 		// The game's one Civilopedia's scroll bars, whichever this is.
 		let the = cx.ui.civilopedia.id;
@@ -859,19 +824,16 @@ mod tests {
 
 	#[test]
 	fn the_alphabet_has_four_letters_a_row() {
-		assert_eq!(letter_at(0x224, 0x180), (b'A' as i8, true));
-		assert_eq!(letter_at(0x224 + 19, 0x180 + 31), (b'A' as i8, true));
-		assert_eq!(letter_at(0x224 + 20, 0x180), (b'B' as i8, true));
-		assert_eq!(letter_at(0x224 + 60, 0x180 + 32), (b'H' as i8, true));
-		assert_eq!(letter_at(0x224 + 20, 0x180 + 6 * 32), (b'Z' as i8, true));
+		assert_eq!(letter_at(0x224, 0x180), Some(b'A' as i8));
+		assert_eq!(letter_at(0x224 + 19, 0x180 + 31), Some(b'A' as i8));
+		assert_eq!(letter_at(0x224 + 20, 0x180), Some(b'B' as i8));
+		assert_eq!(letter_at(0x224 + 60, 0x180 + 32), Some(b'H' as i8));
+		assert_eq!(letter_at(0x224 + 20, 0x180 + 6 * 32), Some(b'Z' as i8));
 		// The last row's empty places are past 'Z'.
-		assert_eq!(
-			letter_at(0x224 + 40, 0x180 + 6 * 32),
-			(b'Z' as i8 + 1, true)
-		);
-		assert_eq!(letter_at(0x223, 0x180), (0, false));
-		assert_eq!(letter_at(0x274, 0x180), (0, false));
-		assert_eq!(letter_at(0x224, 0x17f), (0, false));
-		assert_eq!(letter_at(0x224, 0x77 + 0x1e9), (0, false));
+		assert_eq!(letter_at(0x224 + 40, 0x180 + 6 * 32), Some(b'Z' as i8 + 1));
+		assert_eq!(letter_at(0x223, 0x180), None);
+		assert_eq!(letter_at(0x274, 0x180), None);
+		assert_eq!(letter_at(0x224, 0x17f), None);
+		assert_eq!(letter_at(0x224, 0x77 + 0x1e9), None);
 	}
 }

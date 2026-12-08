@@ -2,7 +2,7 @@
 //! itself, and the rush of its order, which asks the player first and pays
 //! in citizens or gold as the government's hurrying says.
 
-use civ3_base::x86::checked_div;
+use civ3_base::x86::{bit, checked_div};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
 use crate::biq::government::Government;
@@ -23,14 +23,13 @@ const STR_HURRY_PEOPLE: &[u8] = b"HURRY_PEOPLE";
 const STR_HURRY_RESISTANCE: &[u8] = b"HURRY_RESISTANCE";
 const STR_HURRY_UNAVAILABLE: &[u8] = b"HURRY_UNAVAILABLE";
 
-const NONE: u32 = 0xFFFF_FFFF;
 // The tech flag that allows the draft [what: not known], and the flag of a
 // popup's text in a network game [guess: not modal].
 const ALLOWS_DRAFT: u32 = 0x10;
 const NETWORK_TEXT: u32 = 0x4000;
 // What hurry_price prices: gold or citizens.
-const PRICE_GOLD: u32 = 0;
-const PRICE_CITIZENS: u32 = 1;
+const PRICE_GOLD: i32 = 0;
+const PRICE_CITIZENS: i32 = 1;
 // popup_show's answer to the question of the rush's price that declines it.
 const DECLINED: i32 = 1;
 // The status bit that a rush paid sets [what reads it: not known].
@@ -77,7 +76,7 @@ fn name_order(cx: &mut Cx<'_>, r#type: i32, id: i32) {
 	} else {
 		return;
 	};
-	text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
+	text_param_string(cx.es, 0, &name, -1, -1);
 }
 
 /// The cost of the order of a type by its owner, `other` for one of no
@@ -142,18 +141,7 @@ impl City {
 		}
 		let c = &cx.gs.cities[city];
 		let (owner, x, y) = (i32::from(c.owner), i32::from(c.x), i32::from(c.y));
-		let Some(u) = Player::spawn_unit(
-			cx,
-			owner,
-			r#type,
-			x,
-			y,
-			NONE as i32,
-			NONE as i32,
-			0,
-			0,
-			NONE as i32,
-		) else {
+		let Some(u) = Player::spawn_unit(cx, owner, r#type, x, y, -1, -1, 0, 0, -1) else {
 			return false;
 		};
 		cx.gs.units[u].experience = 0;
@@ -172,16 +160,16 @@ impl City {
 	/// scaled by `reason`'s factor (2 for 1, 1 for 2, 4 for 3 and 7, 5 for 4
 	/// and 5, 3 otherwise) over the game's difficulty plus 3, toward 0, but
 	/// never above `n`, and at least a citizen of a positive `n`.
-	pub fn hurry_price(gs: &mut GameState, city: CityRef, n: i32, kind: i32, reason: i32) -> i32 {
+	pub fn hurry_price(gs: &GameState, city: CityRef, n: i32, kind: i32, reason: i32) -> i32 {
 		let id = player(gs, u32::from(gs.cities[city].owner)).id;
-		if gs.game.human_players & (1u32 << (id as u32 & 31)) != 0 {
+		if gs.game.human_players & bit(id) != 0 {
 			return n;
 		}
-		if kind == PRICE_CITIZENS as i32 {
+		if kind == PRICE_CITIZENS {
 			if n < 1 {
 				return n;
 			}
-		} else if kind == PRICE_GOLD as i32 && n < 2 {
+		} else if kind == PRICE_GOLD && n < 2 {
 			return n;
 		}
 		let factor = match reason {
@@ -195,8 +183,8 @@ impl City {
 		if scaled >= n {
 			return n;
 		}
-		if scaled < 1 && kind == PRICE_CITIZENS as i32 {
-			return if n > 0 { 1 } else { 0 };
+		if scaled < 1 && kind == PRICE_CITIZENS {
+			return i32::from(n > 0);
 		}
 		scaled
 	}
@@ -209,24 +197,15 @@ impl City {
 	pub fn hurry_citizens(gs: &mut GameState, city: CityRef, reason: i32) -> i32 {
 		let order = gs.cities[city].order;
 		let cost = cost_of(gs, city, order.r#type, order.id, reason);
-		let toward = |gs: &GameState| {
-			let c = &gs.cities[city];
-			let extra = if c.order.r#type == City::IMPROVEMENT {
-				c.extra_shields
-			} else {
-				0
-			};
-			(extra + c.shields).max(0)
-		};
-		let left = cost - toward(gs);
+		let left = cost - gs.cities[city].shields_toward_order();
 		if left < 1 {
 			return 0;
 		}
 		let mut n = citizens_for(gs, left, "city_hurry_citizens");
-		if toward(gs) == 0 {
+		if gs.cities[city].shields_toward_order() == 0 {
 			n *= 2;
 		}
-		City::hurry_price(gs, city, n, PRICE_CITIZENS as i32, reason)
+		City::hurry_price(gs, city, n, PRICE_CITIZENS, reason)
 	}
 
 	/// Whether the city can rush its order, and for the screen's player
@@ -250,41 +229,32 @@ impl City {
 	/// lower than 0 and split anew. Either way its status bit 4 is set, its
 	/// shields become its order's cost, and the screen's player's map is
 	/// redrawn. Citizens leave the city's turns of unhappiness from rushing a
-	/// penalty each. get_order writes the order's id over the argument, as
-	/// the original's.
+	/// penalty each.
 	pub fn pay_hurry(cx: &mut Cx<'_>, city: CityRef, reason: i32) {
-		let mut arg = reason;
 		let hurrying = government(cx.gs, city).hurrying;
 		if hurrying != Government::FORCED_LABOR && hurrying != Government::PAID {
 			return;
 		}
-		// The order's type into a local and its id into the argument; the
-		// shields become its cost by its type (its id for a type of no cost)
-		// or the order's cost, the lower.
-		let finish = |gs: &mut GameState, arg: &mut i32| {
-			let mut type_at = 0;
+		// The shields become the order's cost by its type (its id for a type
+		// of no cost) or the order's cost, the lower.
+		let finish = |gs: &mut GameState| {
 			gs.cities[city].status |= HURRIED;
-			gs.cities[city].get_order(Some(&mut type_at), Some(arg));
-			let (r#type, id) = (type_at, *arg);
-			let cost = cost_of(gs, city, r#type, id, id);
-			let order_cost = City::order_cost(gs, city);
-			gs.cities[city].shields = if cost < order_cost {
-				cost
-			} else {
-				City::order_cost(gs, city)
-			};
+			let order = gs.cities[city].order;
+			let cost = cost_of(gs, city, order.r#type, order.id, order.id);
+			gs.cities[city].shields = cost.min(City::order_cost(gs, city));
 		};
 		if hurrying == Government::FORCED_LABOR {
 			let cost = City::order_cost(cx.gs, city);
 			let left = cost - cx.gs.cities[city].shields_toward_order();
-			let mut n = 0;
-			if left >= 1 {
-				n = citizens_for(cx.gs, left, "city_pay_hurry");
+			let n = if left >= 1 {
+				let mut n = citizens_for(cx.gs, left, "city_pay_hurry");
 				if cx.gs.cities[city].shields_toward_order() == 0 {
 					n *= 2;
 				}
-				n = City::hurry_price(cx.gs, city, n, PRICE_CITIZENS as i32, reason);
-			}
+				City::hurry_price(cx.gs, city, n, PRICE_CITIZENS, reason)
+			} else {
+				0
+			};
 			if n > cx.gs.cities[city].population.size / 2 {
 				if !on_screen(cx, city) {
 					return;
@@ -296,30 +266,27 @@ impl City {
 				} else {
 					0
 				};
-				form.text(cx, STR_HURRY_NOT_ENOUGH_PEOPLE, NONE as i32, None, flags);
+				form.text(cx, STR_HURRY_NOT_ENOUGH_PEOPLE, -1, None, flags);
 				form.show(cx);
 				form.release(cx);
 				return;
 			}
-			finish(cx.gs, &mut arg);
+			finish(cx.gs);
 			let penalty = cx.gs.scenario.rules.hurry_turn_penalty;
 			cx.gs.cities[city].rush_unhappy_turns += penalty * n;
 			City::remove_population(cx, city, n, -1, true);
 		} else {
-			let toward = {
-				let c = &mut cx.gs.cities[city];
-				(c.order_extra_shields() + c.shields).max(0)
-			};
-			let left = City::order_cost(cx.gs, city) - toward;
-			let mut gold = 0;
-			if left >= 1 {
-				gold = cx.gs.scenario.rules.shield_value_in_gold * left;
+			let left = City::order_cost(cx.gs, city) - cx.gs.cities[city].shields_toward_order();
+			let gold = if left >= 1 {
+				let mut gold = cx.gs.scenario.rules.shield_value_in_gold * left;
 				if cx.gs.cities[city].shields_toward_order() == 0 {
 					gold *= 2;
 				}
-				gold = City::hurry_price(cx.gs, city, gold, PRICE_GOLD as i32, reason);
-			}
-			finish(cx.gs, &mut arg);
+				City::hurry_price(cx.gs, city, gold, PRICE_GOLD, reason)
+			} else {
+				0
+			};
+			finish(cx.gs);
 			let owner = owner_of(cx.gs, city);
 			let p = &mut cx.gs.players[owner as usize];
 			let total = p.gold_rest + p.gold_key - gold;
@@ -347,18 +314,12 @@ impl City {
 
 /// The body of can_hurry, with the game's popup form it tells on.
 fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> bool {
-	let (mut r#type, mut id) = (0, 0);
-	let (mut shown_type, mut shown_id) = (0, 0);
 	let flags = |gs: &GameState| if is_multiplayer(gs) { NETWORK_TEXT } else { 0 };
 	// A message on the game's popup form.
 	let tell = |cx: &mut Cx<'_>, form: &mut Popup, key: &[u8]| {
 		let f = flags(cx.gs);
-		form.text(cx, key, NONE as i32, None, f);
+		form.text(cx, key, -1, None, f);
 		form.show(cx);
-	};
-	let shields = |gs: &mut GameState| {
-		let c = &mut gs.cities[city];
-		(c.order_extra_shields() + c.shields).max(0)
 	};
 	if cx.gs.cities[city].status & City::CIVIL_DISORDER == City::CIVIL_DISORDER {
 		if on_screen(cx, city) {
@@ -372,15 +333,15 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 		}
 		return false;
 	}
-	cx.gs.cities[city].get_order(Some(&mut r#type), Some(&mut id));
-	if r#type == City::IMPROVEMENT
-		&& !Player::improvement_is_plain(cx.gs, owner_of(cx.gs, city), id)
+	let order = cx.gs.cities[city].order;
+	if order.r#type == City::IMPROVEMENT
+		&& !Player::improvement_is_plain(cx.gs, owner_of(cx.gs, city), order.id)
 	{
 		if !on_screen(cx, city) {
 			return false;
 		}
-		cx.gs.cities[city].get_order(Some(&mut shown_type), Some(&mut shown_id));
-		name_order(cx, shown_type, shown_id);
+		let order = cx.gs.cities[city].order;
+		name_order(cx, order.r#type, order.id);
 		tell(cx, form, STR_HURRY_CANNOT);
 		return false;
 	}
@@ -390,7 +351,7 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 		name_order(cx, order.r#type, order.id);
 		let mut popup = Popup::new(cx, PopupKind::Own);
 		text_param_int(cx.es, 0, price);
-		popup.text(cx, key, NONE as i32, None, 0);
+		popup.text(cx, key, -1, None, 0);
 		let yes = popup.show(cx) != DECLINED;
 		popup.end(cx, end);
 		popup.release(cx);
@@ -404,16 +365,16 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 			false
 		}
 		Government::FORCED_LABOR => {
-			let toward = shields(cx.gs);
-			let left = City::order_cost(cx.gs, city) - toward;
-			let mut n = 0;
-			if left >= 1 {
-				n = citizens_for(cx.gs, left, "city_can_hurry");
+			let left = City::order_cost(cx.gs, city) - cx.gs.cities[city].shields_toward_order();
+			let n = if left >= 1 {
+				let mut n = citizens_for(cx.gs, left, "city_can_hurry");
 				if cx.gs.cities[city].shields_toward_order() == 0 {
 					n *= 2;
 				}
-				n = City::hurry_price(cx.gs, city, n, PRICE_CITIZENS as i32, reason);
-			}
+				City::hurry_price(cx.gs, city, n, PRICE_CITIZENS, reason)
+			} else {
+				0
+			};
 			if n == 0 {
 				if on_screen(cx, city) {
 					tell(cx, form, STR_HURRY_NOT_NECESSARY);
@@ -434,16 +395,16 @@ fn can_hurry(cx: &mut Cx<'_>, form: &mut Popup, city: CityRef, reason: i32) -> b
 			ask(cx, STR_HURRY_PEOPLE, n, PopupEnd::Destroy)
 		}
 		Government::PAID => {
-			let toward = shields(cx.gs);
-			let left = City::order_cost(cx.gs, city) - toward;
-			let mut gold = 0;
-			if left >= 1 {
-				gold = cx.gs.scenario.rules.shield_value_in_gold * left;
+			let left = City::order_cost(cx.gs, city) - cx.gs.cities[city].shields_toward_order();
+			let gold = if left >= 1 {
+				let mut gold = cx.gs.scenario.rules.shield_value_in_gold * left;
 				if cx.gs.cities[city].shields_toward_order() == 0 {
 					gold *= 2;
 				}
-				gold = City::hurry_price(cx.gs, city, gold, PRICE_GOLD as i32, reason);
-			}
+				City::hurry_price(cx.gs, city, gold, PRICE_GOLD, reason)
+			} else {
+				0
+			};
 			if gold == 0 {
 				if on_screen(cx, city) {
 					tell(cx, form, STR_HURRY_NOT_NECESSARY);

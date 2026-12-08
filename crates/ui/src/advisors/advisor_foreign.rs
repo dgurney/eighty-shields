@@ -964,12 +964,12 @@ impl ForeignAdvisor {
 		let surface = SurfaceAt::Form(id);
 		for k in 0..6 {
 			let one = screen(cx, id).check_boxes[k].id;
-			let marked = CheckBoxState::marked_id(cx, one, 0) != 0;
+			let marked = CheckBoxState::marked_id(cx, one, 0);
 			screen_mut(cx, id).record.mode_0_boxes[k] = u8::from(marked);
 		}
 		for k in 0..3 {
 			let one = screen(cx, id).check_boxes[k + 6].id;
-			let marked = CheckBoxState::marked_id(cx, one, 0) != 0;
+			let marked = CheckBoxState::marked_id(cx, one, 0);
 			screen_mut(cx, id).record.mode_1_boxes[k] = u8::from(marked);
 		}
 		let clear = match crate::engine::window::window_helpers::jgl_surface_of(cx, surface) {
@@ -1014,13 +1014,7 @@ impl ForeignAdvisor {
 	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 		crate::net::poll::poll(cx);
 		let changed = |cx: &mut UiCx<'_>, one: WindowId, flag: u8| {
-			let was = flag != 0;
-			let differs = if CheckBoxState::marked_id(cx, one, 0) != 0 {
-				!was
-			} else {
-				CheckBoxState::marked_id(cx, one, 0) == 0 && was
-			};
-			if differs {
+			if CheckBoxState::marked_id(cx, one, 0) != (flag != 0) {
 				sound(cx, 0xd);
 				dispatch::refresh(cx, id);
 				dispatch::present(cx, id);

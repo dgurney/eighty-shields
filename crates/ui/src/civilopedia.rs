@@ -89,13 +89,13 @@ impl std::fmt::Debug for RecordAt {
 pub struct CivilopediaEntry {
 	/// Its class's vtable, its identity.
 	pub vtable: Vtable,
-	/// 0x004
+	/// 0x004, which its getter (0x004cd720) reads
 	pub name: FixedString<0x40>,
 	/// 0x044, e.g. "PRTO_Warrior"
 	pub key: FixedString<0x40>,
 	// The paths of its pictures (#ICON_<key>'s two lines), each empty for
 	// none or the class's own.
-	/// 0x084
+	/// 0x084, which its getter (0x004cd730) reads
 	pub small_picture: FixedString<0x40>,
 	/// 0x0c4
 	pub large_picture: FixedString<0x40>,
@@ -157,9 +157,17 @@ impl CivilopediaEntry {
 	pub const INVALID: i32 = 0x10;
 
 	pub fn is_section(&self) -> bool {
-		self.kind == Self::SECTION
-			|| self.kind == Self::RESOURCE_SECTION
-			|| self.kind == Self::MAIN_SECTION
+		matches!(
+			self.kind,
+			Self::SECTION | Self::RESOURCE_SECTION | Self::MAIN_SECTION
+		)
+	}
+
+	/// The places of the entries in its list of what it allows, in the
+	/// list's order.
+	pub fn allowed_places(&self) -> impl Iterator<Item = i32> + '_ {
+		std::iter::successors(self.allowed.as_deref(), |node| node.next.as_deref())
+			.map(|node| node.entry)
 	}
 }
 
@@ -504,20 +512,21 @@ impl Civilopedia {
 			.expect("the Civilopedia's entries are read")[i as u32 as usize]
 	}
 
-	/// The place of a kind's entry of the record `index`, or -1: its table
-	/// read at the index. A table not made, or an index past it, which the
-	/// original reads past, has none.
-	pub fn link(&self, kind: i32, index: i32) -> i32 {
+	/// The place of a kind's entry of the record `index`: its table read at
+	/// the index, which holds -1 for none. A table not made, or an index
+	/// past it (-1 among them), which the original reads past, has none.
+	pub fn link(&self, kind: i32, index: i32) -> Option<i32> {
 		self.links[kind as u32 as usize]
 			.as_ref()
 			.and_then(|places| places.get(index as u32 as usize))
 			.copied()
-			.unwrap_or(-1)
+			.filter(|&place| place != -1)
 	}
 
-	/// The place of the head of section `number` (Section).
+	/// The place of the head of section `number` (Section), or -1.
 	pub fn section(&self, number: u32) -> i32 {
 		self.link(CivilopediaEntry::SECTION, number as i32)
+			.unwrap_or(-1)
 	}
 }
 
@@ -587,26 +596,25 @@ impl WindowClass for Civilopedia {
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {
 		self.form.embedded(out);
-		out.push(self.popup.id);
-		for button in [
-			self.close_button,
-			self.up_button,
-			self.next_button,
-			self.back_button,
-			self.forward_button,
-			self.backward_button,
-			self.more_button,
-		] {
-			out.push(button.id);
-		}
-		out.push(self.row_scroll.id);
-		out.push(self.column_scroll.id);
+		out.extend([
+			self.popup.id,
+			self.close_button.id,
+			self.up_button.id,
+			self.next_button.id,
+			self.back_button.id,
+			self.forward_button.id,
+			self.backward_button.id,
+			self.more_button.id,
+			self.row_scroll.id,
+			self.column_scroll.id,
+		]);
 		// The sections' heads' lists, which the entries hold.
-		for entry in self.entries.iter().flatten() {
-			if let Some(section) = entry.section() {
-				out.push(section.list.id);
-			}
-		}
+		out.extend(
+			self.entries
+				.iter()
+				.flatten()
+				.filter_map(|entry| entry.section().map(|section| section.list.id)),
+		);
 	}
 	fn dropped(&self, es: &mut EngineState) {
 		self.form.dropped(es);

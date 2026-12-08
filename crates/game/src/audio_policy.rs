@@ -233,16 +233,17 @@ fn playlist(gs: &GameState) -> SoundRef {
 	gs.map_music.expect("the map music made before its tracks")
 }
 
-pub fn map_music_custom(cx: &mut Cx<'_>, cd: bool, prefix: &[u8]) -> u32 {
+/// The scenario's own music: each line of its music.txt a track of the
+/// build folder, added to the map music's playlist. Whether the scenario
+/// has the list.
+pub fn map_music_custom(cx: &mut Cx<'_>) -> bool {
 	let mut line = FixedString::<0x104>::new();
 	// The original's path is MAX_PATH bytes, which "sounds\\build\\" and a
 	// line of music.txt past 0xf6 bytes overrun; this one holds both.
 	let mut path = FixedString::<{ b"sounds\\build\\".len() + 0x104 }>::new();
-	line.data_mut()[0] = 0;
-	path.data_mut()[0] = 0;
 	let file = resolve_sound(cx, STR_MUSIC_LIST, false);
 	if civ3_io::file::attributes(civ3_base::text::until_nul(&file)).is_err() {
-		return 0;
+		return false;
 	}
 	if let Some(mut stream) = fopen(&file, STR_READ) {
 		while !at_eof(&stream) {
@@ -255,15 +256,10 @@ pub fn map_music_custom(cx: &mut Cx<'_>, cd: bool, prefix: &[u8]) -> u32 {
 				continue;
 			}
 			cx.gs.map_music_custom_tracks += 1;
-			let mut track_name = civ3_base::text::cstr::view(prefix).to_vec();
-			track_name.extend_from_slice(b"sounds\\build\\");
+			let mut track_name = b"sounds\\build\\".to_vec();
 			track_name.extend_from_slice(line.view());
 			path.assign(&track_name);
-			let track = if cd {
-				path.view().to_vec()
-			} else {
-				resolve_sound(cx, path.view(), true)
-			};
+			let track = resolve_sound(cx, path.view(), true);
 			let music = playlist(cx.gs);
 			SoundPlaylist::add(cx.es, music, &track);
 		}
@@ -271,30 +267,28 @@ pub fn map_music_custom(cx: &mut Cx<'_>, cd: bool, prefix: &[u8]) -> u32 {
 		// path.
 		std::mem::forget(stream);
 	}
-	1
+	true
 }
 
-pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction: u8) -> u32 {
+pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction: u8) {
 	let mut path_storage = FixedString::<0x104>::new();
 	cx.gs.map_music_changed = 0;
 	cx.gs.map_music_custom_tracks = 0;
 	cx.gs.map_music_custom_previous = 0;
 	cx.gs.map_music_poll_count = 0;
 	install::min_install();
-	let mut result = 0;
 	if let Some(old) = cx.gs.map_music {
 		SoundDevice::mixer_remove(cx.es, WAVE, Some(old));
 		cx.gs.map_music_previous = Some(old);
-		result = Sound::start_fade(cx.es, old);
+		Sound::start_fade(cx.es, old);
 		cx.gs.map_music_previous_track = -1;
 		cx.gs.map_music = None;
 	}
 	if cx.gs.game.preferences & 8 == 0 {
-		return result;
+		return;
 	}
-	result = sound_object_create(cx.es, &mut cx.gs.map_music, None, 8);
-	if result != 0 {
-		return result;
+	if sound_object_create(cx.es, &mut cx.gs.map_music, None, 8) != 0 {
+		return;
 	}
 	if cx.gs.map_music_era == 0xffff_ffff {
 		cx.gs.map_music_scenario.data_mut()[0] = 0;
@@ -302,7 +296,7 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 	cx.gs.map_music_era = era;
 	let custom = cx.gs.scenario.game_setup.unknown_1a72 != 0
 		&& cx.gs.map_music_scenario.view() != cx.gs.scenario.version.title.view()
-		&& map_music_custom(cx, false, b"") as u8 != 0;
+		&& map_music_custom(cx);
 	if custom {
 		cx.gs.map_music_track_count = 0;
 	} else {
@@ -320,11 +314,12 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 				MAP_MUSIC_NAMES.get(era as usize)?.get(i).copied()
 			}
 		};
-		let order_row = MAP_MUSIC_CULTURE_ORDER.get(era as usize);
-		match (track_at(culture), order_row) {
-			(Some((own_name, own_introductions)), Some(order_row))
-				if order_row.contains(&culture) =>
-			{
+		// The culture groups' order of the era, and the group's place in it.
+		let order = MAP_MUSIC_CULTURE_ORDER
+			.get(era as usize)
+			.and_then(|row| Some((row, row.iter().position(|&group| group == culture)?)));
+		match (track_at(culture), order) {
+			(Some((own_name, own_introductions)), Some((order_row, start))) => {
 				let introductions = if introduction != 0 && !fantasy {
 					own_introductions
 				} else {
@@ -345,18 +340,13 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 					name.extend_from_slice(b".wav");
 					add_track(cx, &name);
 				}
-				let mut order = 0usize;
-				while order < 5 && order_row[order] != culture {
-					order += 1;
-				}
-				for _ in 0..5 {
-					let (track, _) = track_at(order_row[order])
+				for &group in order_row.iter().cycle().skip(start).take(5) {
+					let (track, _) = track_at(group)
 						.expect("the culture order's groups, each of the tables' five");
 					let mut name = b"sounds\\build\\".to_vec();
 					name.extend_from_slice(track);
 					name.extend_from_slice(b"Full.mp3");
 					add_track(cx, &name);
-					order = (order + 1) % 5;
 				}
 			}
 			_ => cx.gs.map_music_track_count = 0,
@@ -364,18 +354,17 @@ pub fn initialize_map_music(cx: &mut Cx<'_>, player: u32, era: u32, introduction
 	}
 	if let Some(music) = cx.gs.map_music {
 		SoundPlaylist::queue_track(cx.es, music, 0);
-		result = SoundDevice::mixer_add(cx.es, WAVE, 0, Some(music));
+		SoundDevice::mixer_add(cx.es, WAVE, 0, Some(music));
 	}
 	cx.gs.map_music_previous_track = -1;
-	result
 }
 
 pub fn play_sound_effect(cx: &mut Cx<'_>, effect: u32) -> u32 {
-	let sound = cx.gs.interface_sounds[effect as i32 as usize];
+	let sound = cx.gs.interface_sounds[effect as usize];
 	SoundProxy::wave_play(cx.es, sound)
 }
 
-pub fn main_menu_music(cx: &mut Cx<'_>) -> u32 {
+pub fn main_menu_music(cx: &mut Cx<'_>) {
 	let main = prefs::read_int(cx, STR_MAIN_VOLUME, 127, 0);
 	let fraction = f64::from(main) * (1.0 / 127.0);
 	let music = prefs::read_int(cx, STR_MUSIC_VOLUME, 127, 0);
@@ -383,26 +372,25 @@ pub fn main_menu_music(cx: &mut Cx<'_>) -> u32 {
 	SoundDevice::mixer_set_volume(cx.es, WAVE, 0, music_volume);
 	let effects = prefs::read_int(cx, STR_SFX_VOLUME, 127, 0);
 	let sound_volume = ftol(f64::from(effects) * fraction) as u32;
-	SoundDevice::mixer_set_volume(cx.es, WAVE, 1, sound_volume)
+	SoundDevice::mixer_set_volume(cx.es, WAVE, 1, sound_volume);
 }
 
-pub fn map_music_stop(cx: &mut Cx<'_>) -> u32 {
+pub fn map_music_stop(cx: &mut Cx<'_>) {
 	stop_map_music(cx);
-	0
 }
 
-pub fn game_cleanup(cx: &mut Cx<'_>) -> u32 {
+pub fn game_cleanup(cx: &mut Cx<'_>) {
 	SoundProxy::stop(cx.es, cx.gs.menu_music);
 	stop_map_music(cx);
 	SoundProxy::wave_unload(cx.es, cx.gs.diplomacy_music);
-	SoundProxy::stop(cx.es, cx.gs.credits_music)
+	SoundProxy::stop(cx.es, cx.gs.credits_music);
 }
 
 /// 0x00535d80: starts map music, or queues its next track. Game events such
 /// as a discovery call it, and so does map_music_poll.
-pub fn map_music_next_track(cx: &mut Cx<'_>) -> u32 {
+pub fn map_music_next_track(cx: &mut Cx<'_>) {
 	let Some(music) = cx.gs.map_music else {
-		return 0;
+		return;
 	};
 	if let Some(previous) = cx.gs.map_music_previous
 		&& Sound::is_playing(cx.es, previous) == 0
@@ -412,10 +400,11 @@ pub fn map_music_next_track(cx: &mut Cx<'_>) -> u32 {
 		SoundProxy::delete_object(cx.es, previous);
 		cx.gs.map_music_previous = None;
 	}
-	let mut track = cx.gs.map_music_previous_track;
+	let track = cx.gs.map_music_previous_track;
 	if track == -1 && cx.gs.map_music_changed == 0 {
 		cx.gs.map_music_previous_track = 0;
-		return Sound::play(cx.es, music);
+		Sound::play(cx.es, music);
+		return;
 	}
 	let custom = cx.gs.map_music_custom_tracks;
 	let intro = cx.gs.map_music_track_count;
@@ -426,12 +415,19 @@ pub fn map_music_next_track(cx: &mut Cx<'_>) -> u32 {
 			track + 1
 		};
 		if SoundPlaylist::queue_track(cx.es, music, next as u32) != 0 {
-			return 0;
+			return;
+		}
+		if track + 1 < intro + 5 {
+			cx.gs.map_music_previous_track = track + 1;
+		} else {
+			let previous = intro - 1;
+			cx.gs.map_music_previous_track = previous;
+			cx.gs.map_music_changed = u8::from(previous == -1);
 		}
 	} else {
 		let next = cx.gs.map_music_custom_previous;
 		if SoundPlaylist::queue_track(cx.es, music, next) != 0 {
-			return 0;
+			return;
 		}
 		cx.gs.map_music_custom_previous = if next.wrapping_add(1) == custom as u32 {
 			0
@@ -439,47 +435,34 @@ pub fn map_music_next_track(cx: &mut Cx<'_>) -> u32 {
 			next.wrapping_add(1)
 		};
 	}
-	if custom < 1 {
-		if track + 1 < intro + 5 {
-			cx.gs.map_music_previous_track = track + 1;
-		} else {
-			track = intro - 1;
-			cx.gs.map_music_previous_track = track;
-			cx.gs.map_music_changed = u8::from(track == -1);
-		}
-	}
-	0
 }
 
 /// 0x00535ea0: called by the turn loop and the main screen. It moves map
 /// music on once the introductions have played, or on every tenth call
 /// with a custom track list.
-pub fn map_music_poll(cx: &mut Cx<'_>) -> u32 {
+pub fn map_music_poll(cx: &mut Cx<'_>) {
 	let Some(music) = cx.gs.map_music else {
-		return 0;
+		return;
 	};
 	if SoundPlaylist::is_busy(cx.es, music) != 0 {
-		return 0;
+		return;
 	}
 	if cx.gs.map_music_custom_tracks < 1 {
 		let count = cx.gs.map_music_track_count;
 		if count <= cx.gs.map_music_previous_track && count > 0 {
-			return map_music_next_track(cx);
+			map_music_next_track(cx);
 		}
 	} else {
-		let polls = (cx.gs.map_music_poll_count as u32).wrapping_add(1);
-		cx.gs.map_music_poll_count = polls as i32;
-		if polls as i32 > 9 {
+		cx.gs.map_music_poll_count = cx.gs.map_music_poll_count.wrapping_add(1);
+		if cx.gs.map_music_poll_count > 9 {
 			cx.gs.map_music_poll_count = 0;
-			return map_music_next_track(cx);
+			map_music_next_track(cx);
 		}
 	}
-	0
 }
 
-pub fn interface_sound_load(cx: &mut Cx<'_>, system: &mut u16) -> u32 {
-	for i in 0..63 {
-		let sound = cx.gs.interface_sounds[i];
+pub fn interface_sound_load(cx: &mut Cx<'_>, system: &mut u16) {
+	for &sound in cx.gs.interface_sounds.iter() {
 		SoundDevice::mixer_remove(cx.es, WAVE, Some(sound));
 		SoundProxy::wave_unload(cx.es, sound);
 	}
@@ -501,21 +484,20 @@ pub fn interface_sound_load(cx: &mut Cx<'_>, system: &mut u16) -> u32 {
 		let member = cx.gs.interface_sounds[registered as usize];
 		SoundDevice::mixer_add(cx.es, WAVE, 1, Some(member));
 	}
-	0
 }
 
-fn play_unit_sound(gs: &mut GameState, es: &mut EngineState, index: u32) -> u32 {
+fn play_unit_sound(gs: &mut GameState, es: &mut EngineState, index: u32) {
 	if gs.game.preferences & 4 == 0 {
-		return 0;
+		return;
 	}
 	if SoundProxy::wave_is_playing(es, gs.unit_sounds[gs.current_unit_sound as usize]) != 0 {
-		return 0;
+		return;
 	}
 	gs.current_unit_sound = index;
 	let sound = gs.unit_sounds[index as usize];
 	SoundProxy::wave_deferred_load(es, sound);
 	SoundProxy::set_frequency(es, sound, 0);
-	SoundProxy::wave_play(es, sound)
+	SoundProxy::wave_play(es, sound);
 }
 
 pub fn play_city_sound(cx: &mut Cx<'_>, index: u32) {
@@ -524,15 +506,14 @@ pub fn play_city_sound(cx: &mut Cx<'_>, index: u32) {
 
 /// The popups' sound hook: the choices' sounds, which it reads as audio
 /// events, and whether they are shown, which it ignores.
-pub fn unit_sound_event(cx: &mut Cx<'_>, sounds: &[AudioEvent], shown: u32) -> u32 {
+pub fn unit_sound_event(cx: &mut Cx<'_>, sounds: &[AudioEvent], shown: u32) {
 	let Some(item) = sounds.first() else {
-		return 0;
+		return;
 	};
 	let index = item.sound;
-	if !(0..5).contains(&index) || item.enabled == 0 {
-		return 0;
+	if (0..5).contains(&index) && item.enabled != 0 {
+		play_unit_sound(cx.gs, cx.es, index as u32);
 	}
-	play_unit_sound(cx.gs, cx.es, index as u32)
 }
 
 pub fn ok_click_sound_play(cx: &mut Cx<'_>) -> u32 {
@@ -567,96 +548,96 @@ fn end_waves(es: &mut EngineState, sounds: &[SoundRef]) {
 	}
 }
 
-pub fn unused_playlist_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn unused_playlist_initialize(gs: &mut GameState, es: &mut EngineState) {
 	es.sounds[gs.unused_playlist_proxy] = Sound::PlaylistProxy(SoundPlaylistProxy::new());
-	at_exit(gs, Destroyer::UnusedPlaylistDestroy)
+	at_exit(gs, Destroyer::UnusedPlaylistDestroy);
 }
 
 pub fn unused_playlist_destroy(gs: &GameState, es: &mut EngineState) {
 	Sound::destruct(es, gs.unused_playlist_proxy);
 }
 
-pub fn menu_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn menu_sound_initialize(gs: &mut GameState, es: &mut EngineState) {
 	make_wave(es, gs.menu_music);
-	at_exit(gs, Destroyer::MenuSoundDestroy)
+	at_exit(gs, Destroyer::MenuSoundDestroy);
 }
 
 pub fn menu_sound_destroy(gs: &GameState, es: &mut EngineState) {
 	Sound::destruct(es, gs.menu_music);
 }
 
-pub fn credits_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn credits_sound_initialize(gs: &mut GameState, es: &mut EngineState) {
 	make_wave(es, gs.credits_music);
-	at_exit(gs, Destroyer::CreditsSoundDestroy)
+	at_exit(gs, Destroyer::CreditsSoundDestroy);
 }
 
 pub fn credits_sound_destroy(gs: &GameState, es: &mut EngineState) {
 	Sound::destruct(es, gs.credits_music);
 }
 
-pub fn unit_sounds_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn unit_sounds_initialize(gs: &mut GameState, es: &mut EngineState) {
 	for sound in gs.unit_sounds {
 		make_wave(es, sound);
 	}
-	at_exit(gs, Destroyer::UnitSoundsDestroy)
+	at_exit(gs, Destroyer::UnitSoundsDestroy);
 }
 
 pub fn unit_sounds_destroy(gs: &GameState, es: &mut EngineState) {
 	end_waves(es, &gs.unit_sounds);
 }
 
-pub fn interface_sounds_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn interface_sounds_initialize(gs: &mut GameState, es: &mut EngineState) {
 	for &sound in gs.interface_sounds.iter() {
 		make_wave(es, sound);
 	}
-	at_exit(gs, Destroyer::InterfaceSoundsDestroy)
+	at_exit(gs, Destroyer::InterfaceSoundsDestroy);
 }
 
 pub fn interface_sounds_destroy(gs: &GameState, es: &mut EngineState) {
-	end_waves(es, &gs.interface_sounds[..]);
+	end_waves(es, &*gs.interface_sounds);
 }
 
-pub fn diplomacy_sounds_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn diplomacy_sounds_initialize(gs: &mut GameState, es: &mut EngineState) {
 	for sound in gs.diplomacy_sounds {
 		make_wave(es, sound);
 	}
-	at_exit(gs, Destroyer::DiplomacySoundsDestroy)
+	at_exit(gs, Destroyer::DiplomacySoundsDestroy);
 }
 
 pub fn diplomacy_sounds_destroy(gs: &GameState, es: &mut EngineState) {
 	end_waves(es, &gs.diplomacy_sounds);
 }
 
-pub fn button_hover_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn button_hover_sound_initialize(gs: &mut GameState, es: &mut EngineState) {
 	make_wave(es, gs.button_hover_sound);
-	at_exit(gs, Destroyer::ButtonHoverSoundDestroy)
+	at_exit(gs, Destroyer::ButtonHoverSoundDestroy);
 }
 
 pub fn button_hover_sound_destroy(gs: &GameState, es: &mut EngineState) {
 	Sound::destruct(es, gs.button_hover_sound);
 }
 
-pub fn ok_click_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
-	es.sounds[gs.ok_click_sound] = Sound::Proxy(SoundWave::new());
-	at_exit(gs, Destroyer::OkClickSoundDestroy)
+pub fn ok_click_sound_initialize(gs: &mut GameState, es: &mut EngineState) {
+	make_wave(es, gs.ok_click_sound);
+	at_exit(gs, Destroyer::OkClickSoundDestroy);
 }
 
 pub fn ok_click_sound_destroy(gs: &GameState, es: &mut EngineState) {
 	Sound::destruct(es, gs.ok_click_sound);
 }
 
-pub fn diplomacy_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
+pub fn diplomacy_sound_initialize(gs: &mut GameState, es: &mut EngineState) {
 	make_wave(es, gs.diplomacy_music);
-	at_exit(gs, Destroyer::DiplomacySoundDestroy)
+	at_exit(gs, Destroyer::DiplomacySoundDestroy);
 }
 
 pub fn diplomacy_sound_destroy(gs: &GameState, es: &mut EngineState) {
 	Sound::destruct(es, gs.diplomacy_music);
 }
 
-pub fn title_sound_initialize(gs: &mut GameState, es: &mut EngineState) -> u32 {
-	es.sounds[gs.title_music] = Sound::Proxy(SoundWave::new());
-	at_exit(gs, Destroyer::TitleSoundDestroy)
+pub fn title_sound_initialize(gs: &mut GameState, es: &mut EngineState) {
+	make_wave(es, gs.title_music);
+	at_exit(gs, Destroyer::TitleSoundDestroy);
 }
 
 pub fn title_sound_destroy(gs: &GameState, es: &mut EngineState) {

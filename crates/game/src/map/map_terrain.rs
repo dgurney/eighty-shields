@@ -178,13 +178,10 @@ fn unpack_jaimo_through(temp: &mut TempFile) {
 }
 
 impl Map {
-	/// The generator is the argument's slot, as in the original. The order is
-	/// of dwords, swapped as the shuffles of words are.
-	pub fn add_bonus_grassland(cx: &mut Cx<'_>, factor: i32) {
+	/// The order is of dwords, swapped as the shuffles of words are.
+	pub fn add_bonus_grassland(cx: &mut Cx<'_>) {
 		let mut rng = Random {
-			state: (cx.gs.scenario.map.seed as u32)
-				.wrapping_add(0x8cf78)
-				.wrapping_mul(factor as u32),
+			state: (cx.gs.scenario.map.seed as u32).wrapping_add(0x8cf78),
 		};
 		let count = i32::from(cx.gs.scenario.map.tile_count);
 		let mut order: Vec<u32> = (0..(count as u32 & 0xffff)).collect();

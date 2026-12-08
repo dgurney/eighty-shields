@@ -39,17 +39,15 @@ const EFFECT_PATHS: [Text; 11] = [
 pub trait UnitArtEffects {
 	/// The animation of effect `kind` (1 to 11: disorder, fireworks, the
 	/// hits, the misses, smoulder, eruption, plague) loaded, without a
-	/// player; a kind outside them returns its index and loads nothing.
-	fn load_effect(cx: &mut Cx<'_>, animation: AnimationAt, kind: i32) -> u32;
+	/// player; a kind outside them loads nothing.
+	fn load_effect(cx: &mut Cx<'_>, animation: AnimationAt, kind: i32);
 }
 
 impl UnitArtEffects for UnitArt {
-	fn load_effect(cx: &mut Cx<'_>, animation: AnimationAt, kind: i32) -> u32 {
+	fn load_effect(cx: &mut Cx<'_>, animation: AnimationAt, kind: i32) {
 		let k = (kind as u32).wrapping_sub(1);
-		let Some(path) = EFFECT_PATHS.get(k as usize) else {
-			return k;
-		};
-		UnitArt::load_animation(cx, path.get(), animation, 0, 0xffff_ffff, 1, true);
-		0
+		if let Some(path) = EFFECT_PATHS.get(k as usize) {
+			UnitArt::load_animation(cx, path.get(), animation, 0, 0xffff_ffff, 1, true);
+		}
 	}
 }

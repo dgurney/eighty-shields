@@ -11,7 +11,7 @@ use civ3_engine::ui::name_list::NameList;
 use civ3_window::dialog::{Buttons, Icon};
 
 use crate::engine::form::{Form, SurfaceAt};
-use crate::engine::text::text_alignment::{SurfaceTextAlignment, text_count};
+use crate::engine::text::text_alignment::{SurfaceTextAlignment, byte, text_count, valid_font};
 use crate::engine::text::text_markup::{SurfaceTextMarkup, tail};
 use crate::engine::text::text_run::SurfaceTextRun;
 use crate::state::UiCx;
@@ -258,8 +258,7 @@ impl SurfaceTextFlow for Surface {
 		rect: &mut UiRect,
 		requested: i32,
 	) -> u32 {
-		let font = surface.get(cx).fonts[0];
-		if !font.is_some_and(|f| cx.es.fonts[f].jgl_font.is_some()) {
+		if !valid_font(cx, surface) {
 			return 3;
 		}
 		let count = text_count(text, requested);
@@ -420,7 +419,7 @@ impl SurfaceTextFlow for Surface {
 			}
 		}
 		let mut at = 0usize;
-		while crate::engine::text::text_alignment::byte(text, at) != 0 {
+		while byte(text, at) != 0 {
 			let mut available = cx.ui.text_flow.width - cx.ui.text_flow.used;
 			let line = tail(text, at);
 			let length = cstr::len(line) as u32;
@@ -488,7 +487,7 @@ impl SurfaceTextFlow for Surface {
 			return 0;
 		}
 		let text = match text {
-			Some(text) if crate::engine::text::text_alignment::byte(text, 0) != 0 => text,
+			Some(text) if byte(text, 0) != 0 => text,
 			_ => return cx.ui.text_flow.y as u32,
 		};
 		let mut at = 0usize;
@@ -499,12 +498,13 @@ impl SurfaceTextFlow for Surface {
 				cx.ui.text_flow.used += space;
 			}
 			let line = tail(text, at);
-			let mut next = Some(0usize);
-			if cx.ui.text_flow.used < cx.ui.text_flow.width {
+			let next = if cx.ui.text_flow.used < cx.ui.text_flow.width {
 				let mut available = cx.ui.text_flow.width - cx.ui.text_flow.used;
 				let length = cstr::len(line) as u32;
-				next = Surface::wrap_text(cx, surface, line, &mut available, length);
-			}
+				Surface::wrap_text(cx, surface, line, &mut available, length)
+			} else {
+				Some(0)
+			};
 			// What one line holds, which the buffer's 1024 bytes always fit.
 			let Some(n) = next else {
 				cx.ui.text_flow_buffer.append(cstr::view(line));
@@ -553,21 +553,21 @@ impl SurfaceTextFlow for Surface {
 	// y passes the surface's height. A paragraph of kind 0 goes on the line
 	// before; one of another kind ends the flow and starts another: kind 3
 	// a line lower, kind 2 after its own text centred, the others with its
-	// own text. The surface's paragraph hook, where it has one, would be
-	// called with each node's id and kind first.
+	// own text. The surface's paragraph hook, which would be called with
+	// each node's id and kind first, is never set.
 	fn draw_paragraphs(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
 		list: &mut NameList,
 		x: u32,
-		y: i32,
+		mut y: i32,
 		width: u32,
 		flags: u32,
 	) -> u32 {
 		if list.list.count == 0 {
 			return y as u32;
 		}
-		if flags & 2 == 0 && list.list.count - 1 >= 0 {
+		if flags & 2 == 0 && list.list.count > 0 {
 			list.list.index = 0;
 			list.list.cursor = list.list.first;
 		}
@@ -582,33 +582,35 @@ impl SurfaceTextFlow for Surface {
 		let text_now = |cx: &UiCx<'_>, list: &NameList| -> Option<Vec<u8>> {
 			list.cursor_name(cx.es).map(<[u8]>::to_vec)
 		};
-		let notify = |cx: &mut UiCx<'_>| {
-			if let Some(hook) = surface.get(cx).paragraph_hook {
-				match hook {}
-			}
-		};
 		let begin = |cx: &mut UiCx<'_>, list: &NameList, kind: u32, y: &mut i32| {
-			let mut text = None;
-			if kind == 3 {
-				*y += Surface::line_height(cx, surface) as i32;
-			} else if kind == 2 {
-				let own = text_now(cx, list);
-				*y = Surface::draw_text_fit(cx, surface, own.as_deref(), x as i32, *y, width as i32)
-					as i32;
-			} else {
-				text = text_now(cx, list);
-			}
+			let text = match kind {
+				3 => {
+					*y += Surface::line_height(cx, surface) as i32;
+					None
+				}
+				2 => {
+					let own = text_now(cx, list);
+					*y = Surface::draw_text_fit(
+						cx,
+						surface,
+						own.as_deref(),
+						x as i32,
+						*y,
+						width as i32,
+					) as i32;
+					None
+				}
+				_ => text_now(cx, list),
+			};
 			Surface::begin_text_flow(cx, surface, text.as_deref(), x as i32, *y, width as i32);
 		};
-		let mut y = y;
 		let first_kind = kind_now(cx, list);
-		notify(cx);
 		begin(cx, list, first_kind, &mut y);
 		while list.list.index < list.list.count - 1 {
-			let height = match surface.get(cx).jgl_surface {
-				Some(jgl) => cx.es.jgl_state.surfaces[jgl].get_height() as i32,
-				None => 0,
-			};
+			let height = surface
+				.get(cx)
+				.jgl_surface
+				.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].get_height() as i32);
 			if y > height {
 				break;
 			}
@@ -616,19 +618,15 @@ impl SurfaceTextFlow for Surface {
 			let kind = kind_now(cx, list);
 			if list.list.first.is_some() && kind != 0 {
 				let ended = Surface::end_text_flow(cx, surface) as i32;
-				notify(cx);
-				if ended >= y {
-					y = ended;
-				}
+				y = y.max(ended);
 				begin(cx, list, kind, &mut y);
 			} else {
-				notify(cx);
 				let text = text_now(cx, list);
 				Surface::append_text_flow(cx, surface, text.as_deref());
 			}
 		}
 		let ended = Surface::end_text_flow(cx, surface) as i32;
-		(if ended >= y { ended } else { y }) as u32
+		ended.max(y) as u32
 	}
 
 	fn add_dropdown_spot(

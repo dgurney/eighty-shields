@@ -190,7 +190,7 @@ number_values!(i8, u8, i16, u16, i32, u32, i64, u64, usize);
 
 impl Value for bool {
 	fn text(self) -> String {
-		if self { "true" } else { "false" }.to_owned()
+		self.to_string()
 	}
 }
 impl Value for &str {
@@ -444,12 +444,11 @@ impl<F: Front> Harness<F> {
 	/// Fails the current test at once if `condition` is false.
 	#[track_caller]
 	pub fn require(&self, condition: bool, detail: &str) {
-		if !condition {
-			panic!(
-				"{}/{}: precondition failed: {detail}",
-				self.current.group, self.current.fn_name
-			);
-		}
+		assert!(
+			condition,
+			"{}/{}: precondition failed: {detail}",
+			self.current.group, self.current.fn_name
+		);
 	}
 
 	/// Checks one case's outputs for the test's registered function and

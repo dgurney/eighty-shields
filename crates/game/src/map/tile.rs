@@ -23,11 +23,11 @@ use crate::tile_effect::TileEffect;
 const VOLCANO_SHAKE: [i32; 16] = [0, 0, -11, 11, -15, 16, 6, -12, 6, 11, 0, 2, 16, 22, 11, 8];
 
 const RIVER_FEATURES: u32 = 0x0f00_0000;
-const NOWHERE: u32 = 0xFFFF_FFFF;
+const NOWHERE: i32 = -1;
 const FIRST_MAJOR_WITH_VERSION: i32 = 0x16;
 const FIRST_MINOR_WITHOUT_GAP: i32 = 8;
 const GAP_BEFORE_VIEW: u32 = 12;
-const RANDOM_START_KIND: u32 = 3;
+const RANDOM_START_KIND: i32 = 3;
 const EFFECT_DIRECTION: i32 = 5;
 
 const BLOCKS: [SavedRange; 4] = [
@@ -51,14 +51,8 @@ fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 	// set_stage stores 0 for any value outside 2..4.
 	c.gs().tiles[t].set_stage(6);
 	c.gs().tiles[t].rivers = 0;
-	c.clear_flags(
-		t,
-		Tile::FEATURES as i32,
-		RIVER_FEATURES,
-		NOWHERE as i32,
-		NOWHERE as i32,
-	);
-	if c.gs().tiles[t].terrain_type() as u32 == Tile::FLOOD_PLAIN as u32 {
+	c.clear_flags(t, Tile::FEATURES as i32, RIVER_FEATURES, NOWHERE, NOWHERE);
+	if c.gs().tiles[t].terrain_type() == Tile::FLOOD_PLAIN {
 		set_terrain_in(c, t, Tile::DESERT);
 	}
 	{
@@ -68,9 +62,7 @@ fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 		tile.unit = -1;
 		tile.art = 0;
 		tile.old_flags = 0;
-		for k in 0..3 {
-			tile.flags[k] = 0;
-		}
+		tile.flags = [0; 3];
 		tile.barbarian_tribe = -1;
 		tile.city = -1;
 		tile.building = -1;
@@ -79,7 +71,7 @@ fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 		tile.unknown_24 = 0;
 		tile.version = Tile::CURRENT_VERSION;
 	}
-	base_set_terrain_at_in(c, t, r#type, -1, -1);
+	base_set_terrain_at_in(c, t, r#type);
 	c.gs().tiles[t].set_unknown_34(0);
 	c.gs().tiles[t].shake = 0;
 }
@@ -120,19 +112,13 @@ impl Tile {
 		{
 			let t = &mut cx.gs.tiles[tile];
 			t.explored = 0;
-			for k in 0..3 {
-				t.visible[k] = 0;
-			}
+			t.visible = [0; 3];
 			t.sight_mask = 0;
 			t.visible_by_recon = 0;
 			t.radar_cover = 0;
-			for k in 0..32 {
-				t.seen_overlays[k] = 0;
-			}
+			t.seen_overlays = [0; 32];
 			t.city_area = -1;
-			for k in 0..32 {
-				t.connected_city[k] = -1;
-			}
+			t.connected_city = [-1; 32];
 		}
 		remove_effect(cx, tile);
 		Tile::base_reset(cx, tile, r#type);
@@ -178,9 +164,8 @@ impl Tile {
 			effect.prev = None;
 		}
 		civ3_engine::unit_art::UnitArt::load_effect(cx, AnimationAt::TileEffect(e), kind);
-		let halved = |v: i32| ((v as u32).wrapping_sub((v >> 31) as u32) as i32) >> 1;
-		let px = halved(((x as u32) << 7) as i32);
-		let py = halved(((y as u32) << 6) as i32);
+		let px = (x << 7) / 2;
+		let py = (y << 6) / 2;
 		let a = &mut cx.gs.tile_effect_arena[e].animation;
 		a.tile_y = y;
 		a.tile_x = x;
@@ -188,12 +173,12 @@ impl Tile {
 		a.set_target(px, py);
 		a.direction = EFFECT_DIRECTION;
 		if random_start != 0 {
-			a.kind = RANDOM_START_KIND as i32;
+			a.kind = RANDOM_START_KIND;
 			// An effect whose art did not load has no frames, and ends the
 			// game as the original's divide of none does, where the
 			// original reads its frames through the null art.
 			let frames = a.info.map_or(0, |info| {
-				cx.es.unit_type_arts[info].frame_count(RANDOM_START_KIND as i32)
+				cx.es.unit_type_arts[info].frame_count(RANDOM_START_KIND)
 			});
 			let r = cx.es.rand.rand() as i32;
 			if frames == 0 {
@@ -221,7 +206,7 @@ impl Tile {
 
 	/// Whether its terrain is a volcano (0x005da570).
 	pub fn is_volcano(&self) -> bool {
-		self.terrain_type() as u32 == Tile::VOLCANO as u32
+		self.terrain_type() == Tile::VOLCANO
 	}
 
 	/// A volcano's erupting effect (its smoke's or lava's art, 9 or 10) shaking
@@ -237,13 +222,13 @@ impl Tile {
 		if kind != SMOKE && kind != LAVA {
 			return;
 		}
-		if self.terrain_type() as u32 != Tile::VOLCANO as u32 {
+		if !self.is_volcano() {
 			return;
 		}
 		// The shake is the renderer's four corner bits (0 to 15), which only
 		// its volcano's draw writes and the reset clears; no record holds it.
 		let shake = VOLCANO_SHAKE[self.shake as usize];
-		*x = (*x as u32).wrapping_add(shake as u32) as i32;
+		*x += shake;
 	}
 }
 
@@ -287,7 +272,7 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 	} else if known != -1 {
 		gs.tiles[tile].version = known as i8;
 	} else {
-		gs.tile_record_version = if version > 0 { i32::from(version) } else { 0 };
+		gs.tile_record_version = i32::from(version.max(0));
 	}
 	let mut offset = n;
 	if gs.tiles[tile].version >= 3 {

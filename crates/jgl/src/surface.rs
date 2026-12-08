@@ -272,12 +272,11 @@ pub(crate) fn platform_rect(r: &Rect) -> civ3_render2d::Rect {
 /// `onto` at (to_x, to_y), cut to its clip, where the originals' frames have
 /// it for IntersectRect. None where nothing is left.
 struct Placed {
+	/// The first pixel drawn of the surface.
 	x: i32,
 	y: i32,
-	left: i32,
-	top: i32,
-	right: i32,
-	bottom: i32,
+	/// Where it is drawn on `onto`.
+	to: Rect,
 }
 
 fn place(
@@ -327,10 +326,7 @@ fn place(
 	Some(Placed {
 		x: x + r.left - to_x,
 		y: y + r.top - to_y,
-		left: r.left,
-		top: r.top,
-		right: r.right,
-		bottom: r.bottom,
+		to: r,
 	})
 }
 
@@ -357,16 +353,10 @@ impl Surface {
 		s.holder = holder;
 		s.info = BitmapInfoHeader {
 			size: 0x28,
-			width: 0,
-			height: 0,
 			planes: 1,
 			bit_count: 8,
-			compression: 0,
-			size_image: 0,
-			x_pels_per_meter: 0,
-			y_pels_per_meter: 0,
 			colours_used: 256,
-			colours_important: 0,
+			..BitmapInfoHeader::default()
 		};
 		s.clipped = 0;
 		s.old_bitmap = 0;
@@ -478,9 +468,8 @@ impl Surface {
 		// bits, whose rows the original rounds otherwise.
 		let w = width as u32;
 		s.pitch = match s.pixel_format.bits {
-			8 => ((w + 3) & !3) as i32,
-			16 => ((w + 1) & !1) as i32,
-			24 => (w + (w & 1)) as i32,
+			8 => w.next_multiple_of(4) as i32,
+			16 | 24 => w.next_multiple_of(2) as i32,
 			32 => width,
 			_ => return BAD_BITS,
 		};
@@ -505,10 +494,9 @@ impl Surface {
 		0
 	}
 
-	/// Slot 0x08: its drawing surface deleted. 1 where its clip was not its
-	/// bounds, as the original returns whether DeleteObject deleted the
-	/// clip's region.
-	pub fn destroy(&mut self) -> u32 {
+	/// Slot 0x08: its drawing surface deleted, and with it its clip's
+	/// region.
+	pub fn destroy(&mut self) {
 		let dc = self.dc;
 		if dc != 0 {
 			self.dc_holds = 0;
@@ -517,11 +505,7 @@ impl Surface {
 			self.dc_held = 0;
 			self.dc = 0;
 		}
-		if self.clipped == 0 {
-			return 0;
-		}
 		self.clipped = 0;
-		1
 	}
 
 	/// Slot 0x28: its DC, held once more.
@@ -617,34 +601,31 @@ impl Surface {
 		if live(jgl, surface).format().bits != 8 {
 			return BAD_BITS;
 		}
-		match live(jgl, onto).format().bits {
-			8 => Self::draw_behind_8_to_8(jgl, surface, onto, x, y, to_x, to_y, width, height, key),
-			16 => Self::draw_behind_8_to_16(
-				jgl, surface, onto, x, y, to_x, to_y, width, height, key, global,
-			),
-			_ => BAD_BITS,
+		let onto_bits = live(jgl, onto).format().bits;
+		if onto_bits != 8 && onto_bits != 16 {
+			return BAD_BITS;
+		}
+		let Some(p) = place(jgl, surface, onto, x, y, to_x, to_y, width, height) else {
+			return 0;
+		};
+		if onto_bits == 8 {
+			Self::draw_behind_8_to_8(jgl, surface, onto, &p, key)
+		} else {
+			Self::draw_behind_8_to_16(jgl, surface, onto, &p, key, global)
 		}
 	}
 
 	/// `draw_behind` onto a 16-bit surface; `global` is graphsy's global
 	/// palette holder (`JglState::global_palette_holder`), resolved by the
 	/// caller. Where the surface's pixel is null, `onto` is left locked.
-	pub fn draw_behind_8_to_16(
+	fn draw_behind_8_to_16(
 		jgl: &mut JglState,
 		surface: SurfaceRef,
 		onto: SurfaceRef,
-		x: i32,
-		y: i32,
-		to_x: i32,
-		to_y: i32,
-		width: i32,
-		height: i32,
+		p: &Placed,
 		key: u32,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		let Some(p) = place(jgl, surface, onto, x, y, to_x, to_y, width, height) else {
-			return 0;
-		};
 		// Its own palette, or the global holder's, which the original takes
 		// without asking whether there is a holder.
 		let palette = live(jgl, surface)
@@ -655,7 +636,7 @@ impl Surface {
 		};
 		// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
 		let table = rgb555(jgl, palette);
-		let Some(PixelAt(mut to)) = live(jgl, onto).pixel16(p.left, p.top) else {
+		let Some(PixelAt(mut to)) = live(jgl, onto).pixel16(p.to.left, p.to.top) else {
 			return BAD_ARGUMENT;
 		};
 		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
@@ -666,8 +647,8 @@ impl Surface {
 		let onto_dc = live(jgl, onto).dc;
 		let dc = live(jgl, surface).dc;
 		// IntersectRect left a rectangle that is not empty.
-		let rows = (p.bottom - p.top) as u32;
-		let columns = (p.right - p.left) as u32;
+		let rows = (p.to.bottom - p.to.top) as u32;
+		let columns = (p.to.right - p.to.left) as u32;
 		let keyed = table[(key & 0xff) as usize];
 		lend(onto_dc, Source::Surface(dc), |pixels, reads| {
 			for _ in 0..rows {
@@ -692,22 +673,14 @@ impl Surface {
 
 	/// As draw_behind_8_to_16, with the key's index and the pixels
 	/// themselves.
-	pub fn draw_behind_8_to_8(
+	fn draw_behind_8_to_8(
 		jgl: &mut JglState,
 		surface: SurfaceRef,
 		onto: SurfaceRef,
-		x: i32,
-		y: i32,
-		to_x: i32,
-		to_y: i32,
-		width: i32,
-		height: i32,
+		p: &Placed,
 		key: u32,
 	) -> u32 {
-		let Some(p) = place(jgl, surface, onto, x, y, to_x, to_y, width, height) else {
-			return 0;
-		};
-		let Some(PixelAt(mut to)) = live(jgl, onto).pixel8(p.left, p.top) else {
+		let Some(PixelAt(mut to)) = live(jgl, onto).pixel8(p.to.left, p.to.top) else {
 			return BAD_ARGUMENT;
 		};
 		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
@@ -717,8 +690,8 @@ impl Surface {
 		let from_pitch = live(jgl, surface).get_pitch();
 		let onto_dc = live(jgl, onto).dc;
 		let dc = live(jgl, surface).dc;
-		let rows = (p.bottom - p.top) as u32;
-		let columns = (p.right - p.left) as u32;
+		let rows = (p.to.bottom - p.to.top) as u32;
+		let columns = (p.to.right - p.to.left) as u32;
 		let keyed = key as u8;
 		lend(onto_dc, Source::Surface(dc), |pixels, reads| {
 			for _ in 0..rows {
@@ -743,7 +716,7 @@ impl Surface {
 	/// Slot 0xa8's body: the jgl font `font` (what the holder's font
 	/// pointer holds) selected; its platform font is its +0x18, which the
 	/// original reads after it holds the DC.
-	pub fn do_select_font(jgl: &mut JglState, surface: SurfaceRef, font: Option<FontRef>) -> u32 {
+	pub fn do_select_font(jgl: &mut JglState, surface: SurfaceRef, font: Option<FontRef>) {
 		let dc = live(jgl, surface).hold_dc();
 		let selected = jgl
 			.fonts
@@ -752,20 +725,18 @@ impl Surface {
 			.font;
 		civ3_render2d::surface::set_font(dc, selected);
 		live(jgl, surface).release_dc(1);
-		0
 	}
 
 	/// Slot 0xac's body: the original selects the stock SYSTEM_FONT.
-	pub fn do_deselect_font(&mut self) -> u32 {
+	pub fn do_deselect_font(&mut self) {
 		let dc = self.hold_dc();
 		civ3_render2d::surface::set_font(dc, civ3_render2d::text::system_font());
 		self.release_dc(1);
-		0
 	}
 
 	/// Slot 0xb0's body: the text in a colour of the colour table's index
 	/// (the original's DIBINDEX COLORREF).
-	pub fn text_index(&mut self, index: u16) -> u32 {
+	pub fn text_index(&mut self, index: u16) {
 		let dc = self.hold_dc();
 		civ3_render2d::surface::set_text_color(
 			dc,
@@ -776,11 +747,10 @@ impl Surface {
 			},
 		);
 		self.release_dc(1);
-		0
 	}
 
 	/// Slot 0xb4's body.
-	pub fn text_rgb(&mut self, red: u8, green: u8, blue: u8) -> u32 {
+	pub fn text_rgb(&mut self, red: u8, green: u8, blue: u8) {
 		let dc = self.hold_dc();
 		civ3_render2d::surface::set_text_color(
 			dc,
@@ -792,19 +762,17 @@ impl Surface {
 			},
 		);
 		self.release_dc(1);
-		0
 	}
 
 	/// Slot 0xb8's body: `length` bytes of `text`, its baseline at y, over
 	/// what is there: create's TA_BASELINE and TRANSPARENT in the original.
-	pub fn do_text_out(&mut self, x: i32, y: i32, text: &[u8], length: i32) -> u32 {
+	pub fn do_text_out(&mut self, x: i32, y: i32, text: &[u8], length: i32) {
 		let dc = self.hold_dc();
 		// No more than `text` holds: the original reads on past a length
 		// longer than the caller's text.
 		let length = text.len().min(length as u32 as usize);
 		civ3_render2d::surface::draw_text(dc, x, y, &text[..length]);
 		self.release_dc(1);
-		0
 	}
 
 	/// Slot 0xec: its palette, and its colour table made of it where its

@@ -3,21 +3,17 @@
 //! file's order (the reader reads xenophobic and force_resettlement last,
 //! and relation_count before the relations), with the relations in an
 //! array of their own. The scenario's governments, its GOVT section: a
-//! record's constructor, destructor, relations, reader and write, the
-//! array's resize and the section's reader.
+//! record's constructor, relations, reader and write, the array's resize
+//! and the section's reader.
 
 use civ3_base::crt::CrtFile;
-use civ3_base::crt::streams::fread;
 use civ3_base::hash::{Hasher, Visit};
 use civ3_base::{Fields, FixedString, Vtable, fourcc, original_offset, vtable};
 
-use crate::biq::reader::RecordReader;
+use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{new_block, read_record, resize_array};
 use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
-
-/// A relation's bytes.
-const RELATION_SIZE: u32 = 12;
 
 /// What a government's record says of each government, by its index.
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
@@ -125,109 +121,45 @@ impl Government {
 	pub const FORCED_LABOR: i32 = 1;
 	pub const PAID: i32 = 2;
 
-	/// The vtable's one slot (thiscall): (flags): 2 an array of them (the
-	/// count before it), 1 freed too; returns the block.
+	/// The vtable's one slot (thiscall), the deleting destructor (0x00403460):
+	/// (flags): 2 an array of them (the count before it), 1 freed too;
+	/// returns the block. Here dropping a record frees its relations.
 	pub const DELETING_DESTRUCTOR: u32 = 0x00;
 	pub const SLOT_COUNT: u32 = 1;
-	/// The deleting destructor's flags for an array that is freed.
-	pub const DELETE_ARRAY: u32 = 3;
 
 	/// The constructor: no flags or names, the levels and rates of a new
 	/// government, no tech, and no relations. unknown_18 and unknown_1c4
 	/// are left as the zeroed heap has them.
 	pub fn new() -> Self {
-		let mut g = Self {
+		Self {
 			vtable: vtable!(GOVERNMENT_VTABLE),
+			immune_to: -1,
+			diplomat_level: 1,
+			spy_level: 1,
+			required_tech: -1,
+			rate_cap: 5,
+			worker_rate: 2,
 			..Self::default()
-		};
-		g.relations_borrowed = 0;
-		g.unread = 0;
-		g.is_default = 0;
-		g.is_transition = 0;
-		g.requires_maintenance = 0;
-		g.tile_penalty = 0;
-		g.trade_bonus = 0;
-		g.xenophobic = 0;
-		g.force_resettlement = 0;
-		g.name.assign_padded(b"");
-		g.civilopedia.assign_padded(b"");
-		g.ruler_title_pairs = 0;
-		for titles in &mut g.ruler_titles {
-			titles[0][0] = 0;
-			titles[1][0] = 0;
 		}
-		g.corruption = 0;
-		g.immune_to = -1;
-		g.diplomat_level = 1;
-		g.spy_level = 1;
-		g.relations = None;
-		g.hurrying = 0;
-		g.war_weariness = 0;
-		g.assimilation = 0;
-		g.draft_limit = 0;
-		g.set_relations(0, 1);
-		g.military_police_limit = 0;
-		g.required_tech = -1;
-		g.rate_cap = 5;
-		g.worker_rate = 2;
-		g.free_units = 0;
-		g.unit_cost = 0;
-		g.free_units_per_town = 0;
-		g.free_units_per_city = 0;
-		g.free_units_per_metropolis = 0;
-		g
 	}
 
-	/// The deleting destructor (0x00403460, the vtable's slot 0): this
-	/// record's destructor, its relations freed. With flag 2 the original
-	/// destroys each record of the array whose count is before `this`, last
-	/// first, and with flag 1 frees the block; here the array's owner calls
-	/// it for each record and drops the array.
-	pub fn delete_records(&mut self, flags: u32) {
-		self.set_relations(0, 1);
-	}
-
-	/// set_relations(count, allocate): the relations freed (unless
-	/// borrowed) and `count` of them, allocated with their modifiers 0;
-	/// without `allocate` none, and the record borrows them. Returns the
-	/// count, or for allocated ones (a positive count) their bytes, which the
-	/// original's loop leaves.
-	pub fn set_relations(&mut self, count: u32, allocate_flag: u32) -> u32 {
-		let allocate = allocate_flag as u8 != 0;
+	/// set_relations(count, allocate) as the reader calls it, allocating:
+	/// the relations freed and `count` of them allocated, their modifiers 0
+	/// (none for a count of 0, or where the allocation fails).
+	pub fn set_relations(&mut self, count: u32) {
 		self.relation_count = count as i32;
 		self.relations = None;
 		if count != 0 {
-			if !allocate {
-				self.relations_borrowed = 1;
-				return count;
-			}
 			self.relations = new_block(count, GovernmentRelation::default());
 			self.relations_borrowed = 0;
 		}
-		let mut result = self.relation_count as u32;
-		if allocate && self.relation_count > 0 {
-			let mut k = 0;
-			while k < self.relation_count {
-				if let Some(r) = self
-					.relations
-					.as_mut()
-					.and_then(|relations| relations.get_mut(k as usize))
-				{
-					r.bribery_modifier = 0;
-					r.resistance_modifier = 0;
-				}
-				k += 1;
-			}
-			result = (k as u32) * RELATION_SIZE;
-		}
-		result
 	}
 
 	/// read(file): the record, whose relations, one per government, it
 	/// allocates when it reads their count. They are read only if all of
 	/// them fit; what is left otherwise is read as the fields after them, as
-	/// in the original. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// in the original.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		let _ = r.field_of(&mut self.is_default)
@@ -246,7 +178,7 @@ impl Government {
 			&& r.left() >= 4
 		{
 			r.read_of(&mut self.relation_count);
-			self.set_relations(self.relation_count as u32, 1);
+			self.set_relations(self.relation_count as u32);
 		}
 		if self.relation_count != 0
 			&& let Some(relations) = self.relations.as_mut()
@@ -268,67 +200,59 @@ impl Government {
 			r.read_of(&mut self.force_resettlement);
 		}
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order: the relations' count, then the relations as one where the
 	/// record has both a count and an array, whatever their count. A count
 	/// without an array is written without relations, which the reader would
-	/// then read from the fields after it. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let g = &*self;
+	/// then read from the fields after it.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&g.is_default);
-		w.one_field(&g.is_transition);
-		w.one_field(&g.requires_maintenance);
-		w.one_field(&g.unknown_18);
-		w.one_field(&g.tile_penalty);
-		w.one_field(&g.trade_bonus);
-		w.one_field(&g.name);
-		w.one_field(&g.civilopedia);
-		w.one_field(&g.ruler_titles);
-		w.one_field(&g.corruption);
-		w.one_field(&g.immune_to);
-		w.one_field(&g.diplomat_level);
-		w.one_field(&g.spy_level);
-		w.one_field(&g.relation_count);
-		let n = g.relation_count as u32;
+		w.one_field(&self.is_default);
+		w.one_field(&self.is_transition);
+		w.one_field(&self.requires_maintenance);
+		w.one_field(&self.unknown_18);
+		w.one_field(&self.tile_penalty);
+		w.one_field(&self.trade_bonus);
+		w.one_field(&self.name);
+		w.one_field(&self.civilopedia);
+		w.one_field(&self.ruler_titles);
+		w.one_field(&self.corruption);
+		w.one_field(&self.immune_to);
+		w.one_field(&self.diplomat_level);
+		w.one_field(&self.spy_level);
+		w.one_field(&self.relation_count);
+		let n = self.relation_count as u32;
 		if n != 0
-			&& let Some(relations) = g.relations.as_deref()
+			&& let Some(relations) = self.relations.as_deref()
 		{
 			// The count's relations, as far as the array has them.
 			w.items(&relations[..(n as usize).min(relations.len())]);
 		}
-		w.one_field(&g.hurrying);
-		w.one_field(&g.assimilation);
-		w.one_field(&g.draft_limit);
-		w.one_field(&g.military_police_limit);
-		w.one_field(&g.ruler_title_pairs);
-		w.one_field(&g.required_tech);
-		w.one_field(&g.rate_cap);
-		w.one_field(&g.worker_rate);
-		w.one_field(&g.unknown_1c4);
-		w.span(g, original_offset!(Government, "free_units"), 0x14);
-		w.one_field(&g.war_weariness);
-		w.one_field(&g.xenophobic);
-		w.one_field(&g.force_resettlement);
-		w.finish()
+		w.one_field(&self.hurrying);
+		w.one_field(&self.assimilation);
+		w.one_field(&self.draft_limit);
+		w.one_field(&self.military_police_limit);
+		w.one_field(&self.ruler_title_pairs);
+		w.one_field(&self.required_tech);
+		w.one_field(&self.rate_cap);
+		w.one_field(&self.worker_rate);
+		w.one_field(&self.unknown_1c4);
+		w.span(self, original_offset!(Government, "free_units"), 0x14);
+		w.one_field(&self.war_weariness);
+		w.one_field(&self.xenophobic);
+		w.one_field(&self.force_resettlement);
+		w.finish();
 	}
 }
 
 impl Scenario {
-	/// resize(count): the array destroyed through its vtable (each record,
-	/// last first) and a new one of `count` constructed records, after their
-	/// count; none for a count of 0 or less, or if the allocation fails. The
-	/// count is stored anyway. The original leaves eax, which no caller
-	/// reads.
+	/// resize(count): the array destroyed and a new one of `count`
+	/// constructed records, after their count; none for a count of 0 or
+	/// less, or if the allocation fails. The count is stored anyway.
 	pub fn resize_governments(&mut self, count: i32) {
-		if let Some(records) = self.governments.as_mut() {
-			for g in records.iter_mut().rev() {
-				g.delete_records(Government::DELETE_ARRAY);
-			}
-		}
 		resize_array(
 			&mut self.governments,
 			&mut self.government_count,
@@ -341,20 +265,13 @@ impl Scenario {
 	/// record read, and the last default and transition governments noted
 	/// (-1 for no transition one).
 	pub fn read_governments(&mut self, file: &mut CrtFile) {
-		// The tag and the count, `fread(&x, 4, 1, f)` each; a file that ends
-		// inside the count leaves its 0.
-		let mut tag = [0u8; 4];
-		let mut count = [0u8; 4];
-		fread(&mut tag, 4, 1, file);
-		fread(&mut count, 4, 1, file);
-		self.resize_governments(i32::from_le_bytes(count));
+		self.resize_governments(read_header(file) as i32);
 		self.default_government = 0;
 		self.transition_government = -1;
 		for k in 0..self.government_count {
-			let (mut is_default, mut is_transition) = (0, 0);
-			read_record(&mut self.governments, k as u32 as usize, |g| {
+			let (is_default, is_transition) = read_record(&mut self.governments, k as usize, |g| {
 				g.read(file);
-				(is_default, is_transition) = (g.is_default, g.is_transition);
+				(g.is_default, g.is_transition)
 			});
 			if is_default != 0 {
 				self.default_government = k;

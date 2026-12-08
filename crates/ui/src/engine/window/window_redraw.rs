@@ -38,28 +38,27 @@ impl Window {
 			right: x + width,
 			bottom: y + height,
 		};
-		Window::redraw_area(cx, id, Some(&mut area));
+		Window::redraw_area(cx, id, Some(&area));
 		Window::invalidate(cx, id, &mut area);
-		window_present_rectangle(cx, Some(&mut area));
+		window_present_rectangle(cx, Some(&area));
 	}
 
 	/// The window's rectangle, in its own coordinates (none: everything),
 	/// drawn again by `windows_redraw`.
-	pub fn redraw_area(cx: &mut UiCx<'_>, id: WindowId, from: Option<&mut UiRect>) {
+	pub fn redraw_area(cx: &mut UiCx<'_>, id: WindowId, from: Option<&UiRect>) {
 		let Some(from) = from else {
-			windows_redraw(cx, None, Some(id));
+			windows_redraw(cx, None);
 			return;
 		};
-		let (mut x, mut y) = (0, 0);
-		Window::to_screen(cx, id, &mut x, &mut y);
-		let (dx, dy) = (x, y);
+		let (mut dx, mut dy) = (0, 0);
+		Window::to_screen(cx, id, &mut dx, &mut dy);
 		let mut screen = UiRect {
 			left: from.left + dx,
 			top: from.top + dy,
 			right: from.right + dx,
 			bottom: from.bottom + dy,
 		};
-		windows_redraw(cx, Some(&mut screen), Some(id));
+		windows_redraw(cx, Some(&mut screen));
 	}
 }
 
@@ -87,9 +86,8 @@ impl Form {
 			return 0;
 		}
 		let r = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
-		let (mut x, mut y) = (0, 0);
-		Window::to_screen(cx, id, &mut x, &mut y);
-		let (dx, dy) = (x, y);
+		let (mut dx, mut dy) = (0, 0);
+		Window::to_screen(cx, id, &mut dx, &mut dy);
 		let r = UiRect {
 			left: r.left + dx,
 			top: r.top + dy,
@@ -124,18 +122,16 @@ impl Form {
 /// frame, slot 0x140 with -1, then its drawing owner's slot 0x13c), then
 /// the software cursor's background saved again where the rectangle covers
 /// it. The original would start from the window named at ui_defaults+0x18
-/// and stop at `from`'s owner, but nothing sets that cell.
-pub fn windows_redraw(cx: &mut UiCx<'_>, rect: Option<&mut UiRect>, from: Option<WindowId>) {
+/// and stop at the owner of a window its callers name, but nothing sets
+/// that cell.
+pub fn windows_redraw(cx: &mut UiCx<'_>, mut rect: Option<&mut UiRect>) {
 	let count = cx.ui.window_drawing_count as i32;
 	if count == 0 {
 		return;
 	}
-	let mut rect = rect;
-	let mut i = count - 1;
-	while i >= 0 {
+	for i in (0..count).rev() {
 		let window = cx.ui.window_drawing_order[i as usize]
 			.expect("a window below the drawing count is set");
-		i -= 1;
 		if Window::shown(cx, window) == 0 {
 			continue;
 		}

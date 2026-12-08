@@ -4,7 +4,7 @@
 use civ3_base::FixedString;
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::text::cstr;
-use civ3_base::x86::divide_error;
+use civ3_base::x86::checked_div;
 use civ3_core::timer::milliseconds;
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
@@ -22,7 +22,7 @@ use civ3_game::state::scenario;
 
 use crate::advisors::AdvisorWords;
 use crate::controls::window::window_refresh;
-use crate::diplomacy::diplomacy_window::{IDLE, message_list_append, radio_height};
+use crate::diplomacy::diplomacy_window::{IDLE, radio_height};
 use crate::diplomacy_form::{DiplomacyForm, MessageList, TradableLabel};
 use crate::diplomacy_text::{
 	form, form_mut, is_person, items_of, line_height, offers, offers_mut, set_font, surface_of,
@@ -62,19 +62,6 @@ pub(crate) fn buffer_text(cx: &UiCx<'_>, label: TradableLabel) -> Vec<u8> {
 		Some(text) => cx.es.text_buffer.text(text).to_vec(),
 		None => Vec::new(),
 	}
-}
-
-/// The lines that the text buffer's text takes at the words' width, each
-/// wrapped by itself (surface_wrap_line from its start until none is left).
-fn wrapped_lines(cx: &mut UiCx<'_>, surface: SurfaceAt) -> i32 {
-	let text = temp(cx);
-	let mut at = Some(0usize);
-	let mut lines = 0;
-	while let Some(from) = at {
-		at = surface_wrap_line(cx, surface, Some(&text[from..]), WORDS_WIDTH).map(|n| from + n);
-		lines += 1;
-	}
-	lines
 }
 
 /// The next line of `text` that fits in `width` (0x0050ea50), or none for no
@@ -129,10 +116,8 @@ impl DiplomacyForm {
 		set_vtables(cx, id);
 		let f = form_mut(cx, id);
 		f.categories = None;
-		for items in f.items.iter_mut() {
-			*items = None;
-		}
-		for path in f.paths.iter_mut() {
+		f.items.fill(None);
+		for path in &mut f.paths {
 			path.chars[0] = 0;
 		}
 		DiplomacyForm::reset_form(cx, id);
@@ -146,9 +131,7 @@ impl DiplomacyForm {
 		set_vtables(cx, id);
 		let f = form_mut(cx, id);
 		f.categories = None;
-		for items in f.items.iter_mut() {
-			*items = None;
-		}
+		f.items.fill(None);
 		let chat = form(cx, id).chat.id;
 		TextField::destruct(cx, chat);
 		DiplomacyForm::with_leader(cx, id, |cx, leader| leader.destruct(cx));
@@ -189,7 +172,7 @@ impl DiplomacyForm {
 		id: WindowId,
 		index: u32,
 		list: &TripleList,
-		skip_peace: u8,
+		skip_peace: bool,
 	) {
 		// The text, where the original's frame has it. deal_item_text appends
 		// without a bound, as the original's does, so each item is made in a
@@ -200,17 +183,10 @@ impl DiplomacyForm {
 		let mut text = FixedString::<0x100>::new();
 		let mut room: Vec<u8> = Vec::new();
 		let full = |text: &FixedString<0x100>| text.size() + 1 == FixedString::<0x100>::CAPACITY;
-		let peace = |item: &[i32; 3]| skip_peace != 0 && item[0] == 0 && item[1] == 0;
+		let peace = |item: &[i32; 3]| skip_peace && item[0] == 0 && item[1] == 0;
 		let items = items_of(list);
-		let mut count = list.count;
-		if skip_peace != 0 {
-			for item in &items {
-				if peace(item) {
-					count -= 1;
-				}
-			}
-		}
-		count = count.min(6);
+		let peaces = items.iter().filter(|item| peace(item)).count() as i32;
+		let count = (list.count - peaces).min(6);
 		let mut shown = 0;
 		for item in &items {
 			if full(&text) {
@@ -243,7 +219,7 @@ impl DiplomacyForm {
 				break;
 			}
 		}
-		param(cx, index, &text.view().to_vec());
+		param(cx, index, text.view());
 	}
 
 	/// The other party's words or the player's by the message (0x005161a0):
@@ -269,28 +245,15 @@ impl DiplomacyForm {
 	) -> i32 {
 		let surface = surface_of(id);
 		set_font(cx, surface, 0);
-		if message < 0x35 {
-			DiplomacyForm::print_ai_message(cx, id, message, arg);
-		} else {
-			DiplomacyForm::print_message(cx, id, message, arg);
-		}
-		// Each line's width goes in the argument's slot, whose address the
-		// wrapping takes (the original's; thiscall pops it).
+		DiplomacyForm::print_any_message(cx, id, message, arg);
+		// Each line wrapped by itself, from the text's start until none is
+		// left.
 		let text = temp(cx);
 		let mut at = Some(0usize);
 		let mut lines = 0;
-		loop {
-			let mut room = width;
-			if let Some(from) = at {
-				cx.ui.text_flow.used = 0;
-				let rest = &text[from..];
-				at = Surface::wrap_text(cx, surface, rest, &mut room, rest.len() as u32)
-					.map(|n| from + n);
-			}
+		while let Some(from) = at {
+			at = surface_wrap_line(cx, surface, Some(&text[from..]), width).map(|n| from + n);
 			lines += 1;
-			if at.is_none() {
-				break;
-			}
 		}
 		lines
 	}
@@ -344,18 +307,7 @@ impl DiplomacyForm {
 			TextField::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
 		}
 		if form(cx, id).mode != 2 {
-			let f = form_mut(cx, id);
-			f.their_proposal = 0;
-			// Each side's offers to the other deleted, the lists emptied.
-			let other = f.other as usize;
-			f.their_offers[other].clear();
-			f.our_offers[other].clear();
-			if f.meeting != 0 {
-				DiplomacyForm::end_meeting(cx, id);
-			}
-			let f = form_mut(cx, id);
-			f.first_their_offer = 0;
-			f.first_our_offer = 0;
+			DiplomacyForm::clear_table(cx, id);
 		}
 		dispatch::leave(cx, id, 0);
 		let gui = cx.ui.main_gui();
@@ -372,19 +324,12 @@ impl DiplomacyForm {
 	/// the AI's mood.
 	pub fn reset_our_message_choices(cx: &mut UiCx<'_>, id: WindowId) {
 		form_mut(cx, id).our_choices.clear();
-		let surface = surface_of(id);
-		// A choice measured by the words' own setting, or, for some, by
-		// printing it in the font of size 0xe and counting the lines it wraps
-		// to.
+		// A choice, measured by printing it as the other's words are. Some the
+		// original measures by its own inline copy of that, which comes to
+		// the same.
 		let add = |cx: &mut UiCx<'_>, message: i32, arg: i32| {
 			let lines = DiplomacyForm::set_their_message(cx, id, message, arg, WORDS_WIDTH);
-			message_list_append(&mut form_mut(cx, id).our_choices, message, arg, lines);
-		};
-		let add_counted = |cx: &mut UiCx<'_>, message: i32| {
-			set_font(cx, surface, 0);
-			DiplomacyForm::print_any_message(cx, id, message, 0);
-			let lines = wrapped_lines(cx, surface);
-			message_list_append(&mut form_mut(cx, id).our_choices, message, 0, lines);
+			form_mut(cx, id).our_choices.append(message, arg, lines);
 		};
 		let me = |cx: &UiCx<'_>| cx.ui.screen_player();
 		let other = form(cx, id).other;
@@ -471,14 +416,14 @@ impl DiplomacyForm {
 				// Their proposal.
 				let f = form(cx, id);
 				if f.outcome == 1 {
-					add_counted(cx, 0x48);
+					add(cx, 0x48, 0);
 					add(cx, 0x49, 0);
 				} else if f.their_message == 5 {
 					add(cx, 0x3f, 0);
 					add(cx, 0x40, 0);
 				} else {
 					add(cx, 0x35, 0);
-					add_counted(cx, 0x36);
+					add(cx, 0x36, 0);
 					if form(cx, id).outcome == 0 {
 						add(cx, 0x37, 0);
 					}
@@ -491,7 +436,7 @@ impl DiplomacyForm {
 					if form(cx, id).can_say[4] != 0
 						&& Player::can_sign_passage(cx.gs, me(cx), other, 1)
 					{
-						add_counted(cx, 0x45);
+						add(cx, 0x45, 0);
 					}
 				};
 				let outcome = form(cx, id).outcome;
@@ -499,13 +444,13 @@ impl DiplomacyForm {
 					add(cx, 0x4a, 0);
 					passage(cx);
 				} else if outcome == 5 {
-					add_counted(cx, 0x4b);
+					add(cx, 0x4b, 0);
 					passage(cx);
 				}
 				if at_peace_without_alliance(cx) {
-					add_counted(cx, 0x4c);
+					add(cx, 0x4c, 0);
 				}
-				add_counted(cx, 0x4d);
+				add(cx, 0x4d, 0);
 			}
 			_ => {}
 		}
@@ -530,7 +475,7 @@ impl DiplomacyForm {
 	}
 
 	/// One side's list of what it can trade (0x00518aa0, C3X's
-	/// DiploForm_draw_tradeable_items), ours for `whose` 2, theirs else, in
+	/// DiploForm_draw_tradeable_items), `ours` or theirs, in
 	/// the font of size 0xe: the arrows where it scrolls; then from its first
 	/// row shown, each of the 11 categories that is open (its name, the
 	/// side's treasury for gold, its icon of expanded or not) and, under an
@@ -539,10 +484,9 @@ impl DiplomacyForm {
 	/// resource to spare), grey where they cannot be traded or the trade
 	/// ended, the selected row coloured; until the list's room, less the
 	/// chat's lines in a network game with a person, is full.
-	pub fn draw_tradeable_items(cx: &mut UiCx<'_>, id: WindowId, whose: i32) {
+	pub fn draw_tradeable_items(cx: &mut UiCx<'_>, id: WindowId, ours: bool) {
 		const NAME: &str = "DiplomacyForm::draw_tradeable_items";
 		let surface = surface_of(id);
-		let ours = whose == 2;
 		// The side's columns: the text's and the icons'.
 		let x = if ours { 0x319 } else { 0x2c };
 		let icons_x = if ours { 0x3de } else { 0xf1 };
@@ -598,17 +542,11 @@ impl DiplomacyForm {
 			let up = form(cx, id).up_arrow.0;
 			draw_sprite(cx, up, surface, arrows_x, 0x236);
 		}
-		{
-			let full = room(cx, 0x182, 0x193);
-			let height = line_height(cx, surface);
-			if height == 0 || (height == -1 && full == i32::MIN) {
-				divide_error(NAME);
-			}
-			rows -= full / height;
-			if first(cx) < rows {
-				let down = form(cx, id).down_arrow.0;
-				draw_sprite(cx, down, surface, arrows_x, 0x24e);
-			}
+		let full = room(cx, 0x182, 0x193);
+		let height = line_height(cx, surface);
+		if first(cx) < rows - checked_div(full, height, NAME) {
+			let down = form(cx, id).down_arrow.0;
+			draw_sprite(cx, down, surface, arrows_x, 0x24e);
 		}
 		let overflows = |cx: &mut UiCx<'_>, y: i32| {
 			let limit = room(cx, 0x266, 0x277);
@@ -840,24 +778,18 @@ impl DiplomacyForm {
 				add(cx, k, false);
 			}
 		};
-		loop {
+		'assemble: loop {
 			// While at war or meeting, nothing but peace unless the player
 			// offers it (an offer of kind 0, id 0).
 			let talking = cx.gs.players[me(cx) as usize].at_war[other(cx) as usize] != 0
 				|| form(cx, id).meeting != 0;
-			let mut blocked = talking;
-			if talking
-				&& items_of(offers(cx, id, true))
+			let blocked = talking
+				&& !items_of(offers(cx, id, true))
 					.iter()
-					.any(|item| item[0] == 0 && item[1] == 0)
-			{
-				blocked = false;
-			}
+					.any(|item| item[0] == 0 && item[1] == 0);
 			// 0: the treaties: peace, a pact and a right of passage.
 			reset(cx, 0);
-			let peace = cx.gs.players[me(cx) as usize].at_war[other(cx) as usize] != 0
-				|| form(cx, id).meeting != 0;
-			both(cx, 0, 0, peace);
+			both(cx, 0, 0, talking);
 			clear_offered(cx, 0, 0);
 			let other_is_ai = !is_person(cx, other(cx));
 			let pact = !blocked && Player::can_sign_pact(cx.gs, me(cx), other(cx), other_is_ai);
@@ -877,21 +809,20 @@ impl DiplomacyForm {
 			for k in 1..=2 {
 				reset(cx, k);
 				for p in 1..32 {
-					let mut ok = false;
-					if !blocked
+					let ok = !blocked
 						&& in_game(cx, p)
 						&& p != me(cx)
 						&& p != other(cx)
 						&& contact(cx, me(cx), p)
 						&& contact(cx, other(cx), p)
-					{
-						let ai = !is_person(cx, other(cx));
-						ok = if k == 1 {
-							Player::can_sign_alliance(cx.gs, me(cx), other(cx), p, ai)
-						} else {
-							Player::can_sign_embargo(cx.gs, me(cx), other(cx), p, ai)
+						&& {
+							let ai = !is_person(cx, other(cx));
+							if k == 1 {
+								Player::can_sign_alliance(cx.gs, me(cx), other(cx), p, ai)
+							} else {
+								Player::can_sign_embargo(cx.gs, me(cx), other(cx), p, ai)
+							}
 						};
-					}
 					both(cx, k, p, ok);
 					clear_offered(cx, k, p);
 				}
@@ -931,8 +862,7 @@ impl DiplomacyForm {
 			// from the other (has, then can trade).
 			for k in [DiplomacyForm::STRATEGIC_RESOURCES, DiplomacyForm::LUXURIES] {
 				reset(cx, k);
-				let mut g = 0;
-				while g < cx.gs.scenario.resource_count {
+				for g in 0..cx.gs.scenario.resource_count {
 					let good = scenario::resource(cx.gs, g);
 					let kind = if k == DiplomacyForm::STRATEGIC_RESOURCES {
 						good.is_strategic()
@@ -970,7 +900,6 @@ impl DiplomacyForm {
 						set(cx, k, g, false, false, false, false);
 					}
 					clear_offered(cx, k, g);
-					g += 1;
 				}
 			}
 			// 7: gold: per turn (always) and a lump sum (where the side has
@@ -996,8 +925,7 @@ impl DiplomacyForm {
 			// 8: the technologies one knows that the other can research and
 			// would take [guess].
 			reset(cx, 8);
-			let mut t = 0;
-			while t < cx.gs.scenario.tech_count {
+			for t in 0..cx.gs.scenario.tech_count {
 				if !blocked {
 					let gives = |cx: &mut UiCx<'_>, from: i32, to: i32| {
 						Player::has_tech(cx.gs, from, t)
@@ -1019,7 +947,6 @@ impl DiplomacyForm {
 					set(cx, 8, t, false, false, false, false);
 				}
 				clear_offered(cx, 8, t);
-				t += 1;
 			}
 			// 9: the cities, but the capitals, unless the game's rules forbid
 			// trading them (0x400).
@@ -1056,41 +983,35 @@ impl DiplomacyForm {
 			// share a landmass.
 			reset(cx, 10);
 			for unit_id in 0..0x2000 {
-				let unit = cx.gs.unit_list.object(unit_id);
-				let mut done = false;
-				if let Some(unit) = unit
+				let (m, o) = (me(cx), other(cx));
+				if let Some(unit) = cx.gs.unit_list.object(unit_id)
 					&& !blocked
+					&& Player::shares_landmass(cx.gs, m, o)
+					&& cx.gs.units[unit].r#type == cx.gs.scenario.rules.captured_unit
 				{
-					let (m, o) = (me(cx), other(cx));
-					if Player::shares_landmass(cx.gs, m, o)
-						&& cx.gs.units[unit].r#type == cx.gs.scenario.rules.captured_unit
-					{
-						let in_capital = |cx: &UiCx<'_>, p: i32| {
-							let capital = cx.gs.players[p as usize].capital;
-							let Some(capital) = cx.gs.city_list.object(capital) else {
-								return false;
-							};
-							let (u, c) = (&cx.gs.units[unit], &cx.gs.cities[capital]);
-							if u.x != i32::from(c.x) || u.y != i32::from(c.y) {
-								return false;
-							}
-							let strategies = scenario::unit_type(cx.gs, u.r#type).ai_strategies;
-							(strategies >> 1) & 1 == 0
+					let in_capital = |cx: &UiCx<'_>, p: i32| {
+						let capital = cx.gs.players[p as usize].capital;
+						let Some(capital) = cx.gs.city_list.object(capital) else {
+							return false;
 						};
-						let ours = in_capital(cx, m);
-						set_side(cx, 10, unit_id, true, ours, ours);
-						if ours {
-							add(cx, 10, true);
+						let (u, c) = (&cx.gs.units[unit], &cx.gs.cities[capital]);
+						if u.x != i32::from(c.x) || u.y != i32::from(c.y) {
+							return false;
 						}
-						let theirs = in_capital(cx, o);
-						set_side(cx, 10, unit_id, false, theirs, theirs);
-						if theirs {
-							add(cx, 10, false);
-						}
-						done = true;
+						let strategies = scenario::unit_type(cx.gs, u.r#type).ai_strategies;
+						(strategies >> 1) & 1 == 0
+					};
+					let ours = in_capital(cx, m);
+					set_side(cx, 10, unit_id, true, ours, ours);
+					if ours {
+						add(cx, 10, true);
 					}
-				}
-				if !done {
+					let theirs = in_capital(cx, o);
+					set_side(cx, 10, unit_id, false, theirs, theirs);
+					if theirs {
+						add(cx, 10, false);
+					}
+				} else {
 					set(cx, 10, unit_id, false, false, false, false);
 				}
 				clear_offered(cx, 10, unit_id);
@@ -1099,7 +1020,6 @@ impl DiplomacyForm {
 			// marked offered (their bit 1, ours 2) and counted out of the
 			// list, or taken off where it cannot; peace that cannot be
 			// offered ends the trade and starts over.
-			let mut restart = false;
 			for ours in [false, true] {
 				let bit = if ours {
 					DiplomacyForm::BY_US
@@ -1128,29 +1048,12 @@ impl DiplomacyForm {
 						}
 						node = offers(cx, id, ours).nodes[offer].next;
 					} else if kind == 0 && sub == 0 {
-						restart = true;
-						break;
+						DiplomacyForm::clear_table(cx, id);
+						continue 'assemble;
 					} else {
 						node = offers_mut(cx, id, ours).remove(offer);
 					}
 				}
-				if restart {
-					break;
-				}
-			}
-			if restart {
-				let f = form_mut(cx, id);
-				f.their_proposal = 0;
-				let o = f.other as usize;
-				f.their_offers[o].clear();
-				f.our_offers[o].clear();
-				if f.meeting != 0 {
-					DiplomacyForm::end_meeting(cx, id);
-				}
-				let f = form_mut(cx, id);
-				f.first_their_offer = 0;
-				f.first_our_offer = 0;
-				continue;
 			}
 			break;
 		}
@@ -1196,32 +1099,20 @@ impl DiplomacyForm {
 		if cx.gs.game.is_offline_mp == 0 {
 			return;
 		}
-		let mut differs = false;
-		for (ours, keeper, kept_for) in [(false, other(cx), me(cx)), (true, me(cx), other(cx))] {
-			if differs {
-				break;
-			}
-			let saved = items_of(&cx.gs.players[keeper as usize].hotseat_offers[kept_for as usize]);
-			for offer in items_of(offers(cx, id, ours)) {
-				if differs {
-					break;
-				}
-				let found = saved.iter().any(|candidate| {
-					candidate[2] == offer[2] && candidate[0] == offer[0] && candidate[1] == offer[1]
-				});
-				if !found {
-					differs = true;
-				}
-			}
-		}
+		let differs = [(false, other(cx), me(cx)), (true, me(cx), other(cx))]
+			.into_iter()
+			.any(|(ours, keeper, kept_for)| {
+				let saved =
+					items_of(&cx.gs.players[keeper as usize].hotseat_offers[kept_for as usize]);
+				items_of(offers(cx, id, ours))
+					.iter()
+					.any(|offer| !saved.contains(offer))
+			});
 		if !differs {
 			return;
 		}
 		for (p, q) in [(other(cx), me(cx)), (me(cx), other(cx))] {
-			let accepted = &mut cx.gs.players[p as usize].hotseat_accepted;
-			if accepted[q as usize] != 0 {
-				accepted[q as usize] = 0;
-			}
+			cx.gs.players[p as usize].hotseat_accepted[q as usize] = 0;
 		}
 	}
 
@@ -1236,8 +1127,8 @@ impl DiplomacyForm {
 	pub fn do_diplomacy(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		message: i32,
-		arg: i32,
+		mut message: i32,
+		mut arg: i32,
 		civ: i32,
 		no_audience: u8,
 		meeting: u8,
@@ -1245,8 +1136,6 @@ impl DiplomacyForm {
 		our_offers: Option<&mut TripleList>,
 		their_offers: Option<&mut TripleList>,
 	) {
-		let mut message = message;
-		let mut arg = arg;
 		// The two game popups the original makes on its stack (a
 		// confirmation of war, the AI's audience) are made in the blocks that
 		// show them, and end where the original destroys them.
@@ -1355,7 +1244,7 @@ impl DiplomacyForm {
 						0,
 						None,
 					);
-					Popup::show(cx, audience_popup, 0, None) as u32 != 0
+					Popup::show(cx, audience_popup, 0, None) != 0
 				});
 				if refused {
 					return;
@@ -1377,14 +1266,15 @@ impl DiplomacyForm {
 					Player::check_contact(&mut cx.rules(), m, p);
 				}
 				let m = me(cx);
-				let chosen = DiplomacyForm::choose_player(cx, id, m);
+				let chosen = DiplomacyForm::choose_player(cx, m);
 				form_mut(cx, id).other = chosen;
 				if chosen == -1 || cx.gs.players[chosen as usize].id == 0 {
 					return;
 				}
 			}
 			let (o, m) = (other(cx), me(cx));
-			if !(is_multiplayer(cx.gs) && is_person(cx, o)) && !Player::would_meet_with(cx.gs, o, m)
+			if (!is_multiplayer(cx.gs) || !is_person(cx, o))
+				&& !Player::would_meet_with(cx.gs, o, m)
 			{
 				let noun = Player::civ_noun(&mut cx.rules(), o);
 				param(cx, 0, &noun);
@@ -1438,28 +1328,20 @@ impl DiplomacyForm {
 		// The offers copied in (ours to their side's list, theirs to ours, as
 		// the screen sees them from the other side): treaties first, the rest
 		// after.
-		let copy = |cx: &mut UiCx<'_>, from: &TripleList, to_ours: bool| {
-			for [kind, sub, amount] in items_of(from) {
-				let list = offers_mut(cx, id, to_ours);
-				if kind == 0 || kind == 1 || kind == 2 {
-					list.prepend(kind, sub, amount);
-				} else {
-					list.append(kind, sub, amount);
+		let copy_in = |cx: &mut UiCx<'_>| {
+			for (from, to_ours) in [
+				(our_offers.as_deref(), false),
+				(their_offers.as_deref(), true),
+			] {
+				for [kind, sub, amount] in from.map_or_else(Vec::new, items_of) {
+					let list = offers_mut(cx, id, to_ours);
+					if kind == 0 || kind == 1 || kind == 2 {
+						list.prepend(kind, sub, amount);
+					} else {
+						list.append(kind, sub, amount);
+					}
 				}
 			}
-		};
-		let start_trade = |cx: &mut UiCx<'_>| {
-			let f = form_mut(cx, id);
-			f.their_proposal = 0;
-			let o = f.other as usize;
-			f.their_offers[o].clear();
-			f.our_offers[o].clear();
-			if f.meeting != 0 {
-				DiplomacyForm::end_meeting(cx, id);
-			}
-			let f = form_mut(cx, id);
-			f.first_their_offer = 0;
-			f.first_our_offer = 0;
 		};
 		let our_count = our_offers.as_deref().map_or(0, |list| list.count);
 		let their_count = their_offers.as_deref().map_or(0, |list| list.count);
@@ -1468,27 +1350,17 @@ impl DiplomacyForm {
 			dispatch::open(cx, chat, 0);
 			dispatch::refresh(cx, chat);
 		} else if is_person(cx, other(cx)) && cx.gs.game.is_offline_mp != 0 {
-			start_trade(cx);
+			DiplomacyForm::clear_table(cx, id);
 			form_mut(cx, id).mode = 2;
-			if let Some(list) = our_offers.as_deref() {
-				copy(cx, list, false);
-			}
-			if let Some(list) = their_offers.as_deref() {
-				copy(cx, list, true);
-			}
+			copy_in(cx);
 		} else if our_count != 0 || their_count != 0 {
-			start_trade(cx);
+			DiplomacyForm::clear_table(cx, id);
 			let f = form_mut(cx, id);
 			f.mode = 3;
 			f.their_proposal = 1;
-			if let Some(list) = our_offers.as_deref() {
-				copy(cx, list, false);
-			}
-			if let Some(list) = their_offers.as_deref() {
-				copy(cx, list, true);
-			}
+			copy_in(cx);
 		} else if their_proposal != 0 {
-			start_trade(cx);
+			DiplomacyForm::clear_table(cx, id);
 			let f = form_mut(cx, id);
 			f.mode = 4;
 			f.their_proposal = 0;
@@ -1564,59 +1436,37 @@ impl DiplomacyForm {
 		} else if message < 0x35 {
 			form_mut(cx, id).messages_said += 1;
 		}
-		let surface = surface_of(id);
-		set_font(cx, surface, 0);
-		if message < 0x35 {
-			DiplomacyForm::print_ai_message(cx, id, message, arg);
-		} else {
-			DiplomacyForm::print_message(cx, id, message, arg);
-		}
-		let lines = wrapped_lines(cx, surface);
+		let lines = DiplomacyForm::set_their_message(cx, id, message, arg, WORDS_WIDTH);
 		let f = form_mut(cx, id);
 		f.their_message = message;
 		f.their_message_arg = arg;
 		f.their_message_lines = lines;
 		// The outcome its words lead to.
-		match message {
-			2 => f.outcome = 1,
-			5 => {
-				f.their_proposal = 0;
-				f.outcome = 3;
-			}
-			6 => f.outcome = 2,
-			7 => f.outcome = 4,
-			8 => f.outcome = 5,
-			_ => f.outcome = 0,
+		if message == 5 {
+			f.their_proposal = 0;
 		}
+		f.outcome = match message {
+			2 => 1,
+			5 => 3,
+			6 => 2,
+			7 => 4,
+			8 => 5,
+			_ => 0,
+		};
 		DiplomacyForm::assemble_tradable_items(cx, id);
 		DiplomacyForm::reset_our_message_choices(cx, id);
-		// The trade ended, its lists emptied inline (each offer deleted).
-		let ends = |cx: &mut UiCx<'_>| {
-			let f = form_mut(cx, id);
-			f.their_proposal = 0;
-			let o = f.other as usize;
-			f.their_offers[o].clear();
-			f.our_offers[o].clear();
-			if f.meeting != 0 {
-				DiplomacyForm::end_meeting(cx, id);
-			}
-			let f = form_mut(cx, id);
-			f.first_their_offer = 0;
-			f.first_our_offer = 0;
-		};
+		// Without the offers the words are about, the trade ends.
 		let theirs = offers(cx, id, false).count;
 		let ours = offers(cx, id, true).count;
 		match form(cx, id).outcome {
 			3 => {
 				if theirs == 0 || ours == 0 {
-					ends(cx);
-					return;
+					return DiplomacyForm::clear_table(cx, id);
 				}
 			}
 			1 => {
 				if theirs == 0 && ours == 0 {
-					ends(cx);
-					return;
+					return DiplomacyForm::clear_table(cx, id);
 				}
 				// Its offence counted.
 				let (m, o) = (me(cx), other(cx));
@@ -1686,7 +1536,7 @@ impl DiplomacyForm {
 		// player's to it, as a parameter.
 		let offers_param = |cx: &mut UiCx<'_>, index: u32, ours: bool, skip_peace: bool| {
 			let list = offers(cx, id, ours).clone();
-			DiplomacyForm::param_offers(cx, id, index, &list, u8::from(skip_peace));
+			DiplomacyForm::param_offers(cx, id, index, &list, skip_peace);
 		};
 		let at_war = |cx: &UiCx<'_>| cx.gs.players[me as usize].at_war[other as usize] != 0;
 		match message {
@@ -1760,13 +1610,13 @@ impl DiplomacyForm {
 			}
 			0x0b => name("AIWILLACCEPT"),
 			0x0c => {
-				if at_war(cx) {
-					say(cx, "LM");
-					name("AICOUNTERWAR");
+				let war = at_war(cx);
+				say(cx, "LM");
+				name(if war {
+					"AICOUNTERWAR"
 				} else {
-					say(cx, "LM");
-					name("AICOUNTERPEACE");
-				}
+					"AICOUNTERPEACE"
+				});
 			}
 			0x0d => {
 				if at_war(cx) {

@@ -47,8 +47,7 @@ impl City {
 		let level = player(gs, u32::from(gs.cities[city].owner)).difficulty;
 		let limit = scenario::difficulty(gs, level).content_citizens;
 		let (mut content, mut unhappy) = (0, 0);
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last {
+		for i in 0..=gs.cities[city].citizens.last {
 			if let Some(z) = gs.cities[city].citizens.object(i)
 				&& has_mood(gs, z)
 			{
@@ -60,16 +59,15 @@ impl City {
 					unhappy += 1;
 				}
 			}
-			i += 1;
 		}
 		let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_CROWDING as usize];
 		*cause = cause.wrapping_add(unhappy as u8);
 	}
 
-	/// A quarter of its size for each player in the game it is at war with
-	/// whose war weariness toward its owner is below 0, at most its size, to
-	/// `happy` (the second count).
-	pub fn add_war_happiness(gs: &mut GameState, city: CityRef, unused: &mut i32, happy: &mut i32) {
+	/// The happy faces of war: a quarter of its size for each player in the
+	/// game it is at war with whose war weariness toward its owner is below
+	/// 0, at most its size.
+	pub fn war_happiness(gs: &GameState, city: CityRef) -> i32 {
 		let owner = i32::from(gs.cities[city].owner);
 		let mut faces = 0;
 		for j in 1..PLAYER_COUNT {
@@ -81,8 +79,7 @@ impl City {
 			}
 			faces += gs.cities[city].population.size / 4;
 		}
-		let size = gs.cities[city].population.size;
-		*happy += if size < faces { size } else { faces };
+		faces.min(gs.cities[city].population.size)
 	}
 
 	/// Of a government with war weariness, for each player in the game it is
@@ -90,13 +87,13 @@ impl City {
 	/// weariness), doubled, whole or halved by the weariness toward that
 	/// player, none at 30 or below. Less a quarter of its size for each
 	/// building it has that reduces it and one for each such wonder of its
-	/// owner's, at least 0 and at most its size, taken from `happy` and
-	/// counted as the war's.
-	pub fn add_war_weariness(gs: &mut GameState, city: CityRef, unused: &mut i32, happy: &mut i32) {
+	/// owner's, at least 0 and at most its size, counted as the war's: the
+	/// faces it takes from the happy ones.
+	pub fn add_war_weariness(gs: &mut GameState, city: CityRef) -> i32 {
 		let owner = i32::from(gs.cities[city].owner);
 		let kind = scenario::government(gs, player(gs, owner as u32).government).war_weariness;
 		if kind == 0 {
-			return;
+			return 0;
 		}
 		let mut faces = 0;
 		for j in 1..PLAYER_COUNT {
@@ -106,35 +103,32 @@ impl City {
 				continue;
 			}
 			let w = weariness(gs, owner, j);
-			let mut v = 0;
-			if w > 0 {
-				let size = gs.cities[city].population.size;
-				v = if kind == WHOLE_WEARINESS {
-					size
-				} else {
-					size / 2
-				};
-				if w > DOUBLED_PAST {
-					v += v;
-				} else if w <= WHOLE_PAST {
-					v = if w > HALVED_PAST { v / 2 } else { 0 };
-				}
+			if w <= 0 {
+				continue;
+			}
+			let size = gs.cities[city].population.size;
+			let mut v = if kind == WHOLE_WEARINESS {
+				size
+			} else {
+				size / 2
+			};
+			if w > DOUBLED_PAST {
+				v += v;
+			} else if w <= WHOLE_PAST {
+				v = if w > HALVED_PAST { v / 2 } else { 0 };
 			}
 			faces += v;
 		}
-		let mut police = 0;
-		let mut b = 0;
-		while b < gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) {
-				let tech = scenario::building(gs, b).obsolete_by;
-				if !(tech >= 0 && Player::has_tech(gs, owner, tech))
-					&& scenario::building(gs, b).flags & Building::REDUCES_WAR_WEARINESS != 0
-				{
-					police += 1;
+		let police = (0..gs.scenario.building_count)
+			.filter(|&b| {
+				if !City::has_improvement(gs, city, b, true) {
+					return false;
 				}
-			}
-			b += 1;
-		}
+				let tech = scenario::building(gs, b).obsolete_by;
+				!(tech >= 0 && Player::has_tech(gs, owner, tech))
+					&& scenario::building(gs, b).flags & Building::REDUCES_WAR_WEARINESS != 0
+			})
+			.count();
 		let reduced =
 			((gs.cities[city].population.size / 4) as u32).wrapping_mul(police as u32) as i32;
 		if reduced > 0 {
@@ -144,52 +138,34 @@ impl City {
 		if wonders > 0 {
 			faces = (faces - wonders).max(0);
 		}
-		let size = gs.cities[city].population.size;
-		if size < faces {
-			faces = size;
-		}
-		*happy -= faces;
+		faces = faces.min(gs.cities[city].population.size);
 		let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_WAR_WEARINESS as usize];
 		*cause = cause.wrapping_add(faces as u8);
+		faces
 	}
 
 	/// One for each citizen that does not resist, of another race than its
 	/// owner's, whose race a player in the game plays that its owner is at
-	/// war with, taken from `happy` and counted as aggression's.
-	pub fn add_nationality_unhappiness(
-		gs: &mut GameState,
-		city: CityRef,
-		unused: &mut i32,
-		happy: &mut i32,
-	) {
-		let owner = i32::from(gs.cities[city].owner);
-		let mut faces = 0;
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last {
-			let at = i;
-			i += 1;
-			let Some(z) = gs.cities[city].citizens.object(at) else {
-				continue;
-			};
-			if gs.citizens[z].status != 0 {
-				continue;
-			}
-			let race = gs.citizens[z].race;
-			if race == player(gs, owner as u32).race {
-				continue;
-			}
-			let nation = nation_of(gs, race);
-			if nation == -1
-				|| !player_in_game(gs, player(gs, nation as u32).id)
-				|| !player(gs, owner as u32).is_at_war_with(nation as u32)
-			{
-				continue;
-			}
-			faces += 1;
-		}
-		*happy -= faces;
+	/// war with, counted as aggression's: the faces it takes from the happy
+	/// ones.
+	pub fn add_nationality_unhappiness(gs: &mut GameState, city: CityRef) -> i32 {
+		let owner = player(gs, u32::from(gs.cities[city].owner));
+		let zs = &gs.cities[city].citizens;
+		let faces = (0..=zs.last)
+			.filter_map(|i| zs.object(i))
+			.filter(|&z| {
+				let z = &gs.citizens[z];
+				z.status == 0
+					&& z.race != owner.race
+					&& nation_of(gs, z.race).is_some_and(|nation| {
+						player_in_game(gs, player(gs, nation as u32).id)
+							&& owner.is_at_war_with(nation as u32)
+					})
+			})
+			.count() as i32;
 		let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize];
 		*cause = cause.wrapping_add(faces as u8);
+		faces
 	}
 
 	/// Up to `n` citizens in mood `from` put in `to`, neither resisting nor of
@@ -205,39 +181,33 @@ impl City {
 		}
 		let race = player(gs, u32::from(gs.cities[city].owner)).race;
 		let mut changed = 0;
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last {
+		for i in 0..=gs.cities[city].citizens.last {
 			if n == 0
 				|| changed
 					>= i32::from(gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize])
 			{
 				break;
 			}
-			let at = i;
-			i += 1;
-			let Some(z) = gs.cities[city].citizens.object(at) else {
+			let Some(z) = gs.cities[city].citizens.object(i) else {
 				continue;
 			};
-			let foreign = gs.citizens[z].race != race;
-			if !(if foreign {
+			let wanted = if gs.citizens[z].race != race {
 				to == Citizen::UNHAPPY
 			} else {
 				from == Citizen::UNHAPPY
-			}) {
-				continue;
-			}
-			if !has_mood(gs, z) || gs.citizens[z].mood != from {
+			};
+			if !wanted || !has_mood(gs, z) || gs.citizens[z].mood != from {
 				continue;
 			}
 			gs.citizens[z].mood = to;
 			n -= 1;
 			changed += 1;
 		}
-		let mut i = 0;
-		while i <= gs.cities[city].citizens.last && n != 0 {
-			let at = i;
-			i += 1;
-			let Some(z) = gs.cities[city].citizens.object(at) else {
+		for i in 0..=gs.cities[city].citizens.last {
+			if n == 0 {
+				break;
+			}
+			let Some(z) = gs.cities[city].citizens.object(i) else {
 				continue;
 			};
 			if !has_mood(gs, z) || gs.citizens[z].mood != from {
@@ -253,26 +223,16 @@ impl City {
 	/// The other cities of its owner whose tile is on its own tile's
 	/// landmass that have the building.
 	pub fn count_on_continent(gs: &GameState, city: CityRef, b: i32) -> i32 {
-		let mut count = 0;
-		let mut i = 0;
-		while i <= gs.city_list.last {
-			let at = i;
-			i += 1;
-			let Some(other) = gs.city_list.object(at) else {
-				continue;
-			};
-			if gs.cities[other].owner != gs.cities[city].owner
-				|| gs.cities[other].id == gs.cities[city].id
-			{
-				continue;
-			}
-			if city_landmass(gs, other) != city_landmass(gs, city) {
-				continue;
-			}
-			if City::has_improvement(gs, other, b, true) {
-				count += 1;
-			}
-		}
-		count
+		let c = &gs.cities[city];
+		(0..=gs.city_list.last)
+			.filter_map(|i| gs.city_list.object(i))
+			.filter(|&other| {
+				let o = &gs.cities[other];
+				o.owner == c.owner
+					&& o.id != c.id
+					&& city_landmass(gs, other) == city_landmass(gs, city)
+					&& City::has_improvement(gs, other, b, true)
+			})
+			.count() as i32
 	}
 }

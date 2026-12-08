@@ -169,9 +169,13 @@ fn set_turn(gs: &mut GameState, r: &mut Lcg) -> u64 {
 		setup.start_month = (r.next() % 14) as i32;
 		setup.start_week = (r.next() % 54) as i32;
 		setup.base_time_unit = (r.next() % 4) as i32;
-		for k in 0..7 {
-			setup.turns_per_timescale_part[k] = (r.next() % 120) as i32;
-			setup.time_units_per_turn[k] = (r.next() % 60) as i32;
+		for (turns, units) in setup
+			.turns_per_timescale_part
+			.iter_mut()
+			.zip(&mut setup.time_units_per_turn)
+		{
+			*turns = (r.next() % 120) as i32;
+			*units = (r.next() % 60) as i32;
 		}
 		let mut d = Date::new(gs, BlockOwner::Frame, 0);
 		d.unit = (r.next() % 4) as i32;
@@ -187,26 +191,25 @@ fn set_turn(gs: &mut GameState, r: &mut Lcg) -> u64 {
 fn tutorial(gs: &mut GameState, r: &mut Lcg) -> u64 {
 	let mut h = BASIS;
 	for _ in 0..400 {
-		for k in 0..22 {
-			gs.tutorial.given[k] = i32::from(r.next() % 5 == 0);
+		for given in &mut gs.tutorial.given {
+			*given = i32::from(r.next().is_multiple_of(5));
 		}
 		let mut site = [0i32; 11];
 		for v in &mut site {
 			*v = (r.next() % 7) as i32;
 		}
-		let mut other = [-9i32];
-		let lesson = gs.tutorial.city_site_kind(&mut site, &mut other);
+		let (lesson, other) = gs.tutorial.city_site_kind(&site);
 		h = mix(h, lesson);
-		h = mix(h, other[0]);
+		h = mix(h, other.unwrap_or(-9));
 	}
 	gs.scenario.unit_types_resize(25);
 	for t in gs.scenario.unit_types.as_mut().unwrap() {
-		for k in 0..3 {
-			t.required_resources[k] = (r.next() % 12) as i32 - 1;
+		for required in &mut t.required_resources {
+			*required = (r.next() % 12) as i32 - 1;
 		}
 	}
 	for g in -2..13 {
-		h = mix(h, Tutorial::unit_type_needing(gs, g));
+		h = mix(h, Tutorial::unit_type_needing(gs, g).unwrap_or(-1));
 	}
 	h
 }
@@ -226,8 +229,7 @@ fn ranking(gs: &mut GameState, r: &mut Lcg) -> u64 {
 	}
 	for _ in 0..6 {
 		gs.game.player_bits = (r.next() << 8 ^ r.next()) | 1;
-		for p in 0..32 {
-			let pl = &mut gs.players[p];
+		for (p, pl) in gs.players.iter_mut().enumerate() {
 			pl.id = p as i32;
 			pl.city_count = (r.next() % 12) as i32;
 			pl.gold_key = (r.next() % 2000) as i32 - 100;
@@ -245,7 +247,7 @@ fn ranking(gs: &mut GameState, r: &mut Lcg) -> u64 {
 		}
 		let cities = (r.next() % 40) as i32;
 		for i in 0..cities {
-			if r.next() % 5 == 0 {
+			if r.next().is_multiple_of(5) {
 				continue;
 			}
 			let city = gs.cities.insert(City::default());
@@ -253,14 +255,14 @@ fn ranking(gs: &mut GameState, r: &mut Lcg) -> u64 {
 			c.owner = (r.next() % 32) as u8;
 			c.status = r.next();
 			c.culture_income = (r.next() % 6) as i32;
-			for k in 0..32 {
-				c.culture[k] = (r.next() % 50) as i32;
+			for culture in &mut c.culture {
+				*culture = (r.next() % 50) as i32;
 			}
 			gs.city_list.put(&mut gs.deferred_deletions, i, city);
 		}
 		let units = (r.next() % 60) as i32;
 		for i in 0..units {
-			if r.next() % 6 == 0 {
+			if r.next().is_multiple_of(6) {
 				continue;
 			}
 			let unit = gs.units.insert(Unit::default());
@@ -279,10 +281,10 @@ fn ranking(gs: &mut GameState, r: &mut Lcg) -> u64 {
 			);
 		}
 		Game::power_ranking(gs);
-		for p in 0..32 {
-			h = mix(h, gs.players[p].unknown_24);
-			h = mix(h, gs.players[p].unknown_28);
-			h = mix(h, gs.game.players_by_rank[p]);
+		for (p, &rank) in gs.players.iter().zip(&gs.game.players_by_rank) {
+			h = mix(h, p.unknown_24);
+			h = mix(h, p.unknown_28);
+			h = mix(h, rank);
 		}
 		forget(&mut gs.city_list);
 		forget(&mut gs.unit_list);

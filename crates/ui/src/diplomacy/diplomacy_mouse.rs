@@ -26,12 +26,8 @@ fn feedback_on(cx: &UiCx<'_>) -> bool {
 	engine_feedback_on(cx.es) != 0
 }
 
-fn play(effect: &[u8]) {
-	feedback_play(effect);
-}
-
 fn play_left() {
-	play(literals::STR_MOUSEOVERLEFT.get());
+	feedback_play(literals::STR_MOUSEOVERLEFT.get());
 }
 
 /// Where the lists of what can be traded end: higher in a network game
@@ -50,28 +46,17 @@ fn table_rows(cx: &mut UiCx<'_>, surface: SurfaceAt) -> i32 {
 }
 
 /// What the mouse is over in a list of what can be traded.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct ListHover {
-	/// 11 past the last row, -1 where the mouse is over no list
-	category: i32,
-	/// its place among the category's items shown, or -1 on the category's
+	/// 11 past the last row, none where the mouse is over no list
+	category: Option<i32>,
+	/// its place among the category's items shown, none on the category's
 	/// own row
-	item: i32,
+	item: Option<i32>,
 	/// the list is ours, not theirs
 	ours: bool,
 	/// the Civilopedia has an entry for it
 	has_entry: bool,
-}
-
-impl Default for ListHover {
-	fn default() -> Self {
-		Self {
-			category: -1,
-			item: -1,
-			ours: false,
-			has_entry: false,
-		}
-	}
 }
 
 /// The row of a list under the mouse while the two trade: its category,
@@ -113,7 +98,7 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 			continue;
 		}
 		if row == 0 {
-			hover.category = k;
+			hover.category = Some(k);
 			hover.has_entry = k < DiplomacyForm::MAPS
 				|| k == DiplomacyForm::STRATEGIC_RESOURCES
 				|| k == DiplomacyForm::LUXURIES;
@@ -131,8 +116,8 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 		if row as i32 <= count {
 			// The original finds the item by walking the category's items
 			// that are shown, which the count says are there.
-			hover.category = k;
-			hover.item = row.wrapping_sub(1) as i32;
+			hover.category = Some(k);
+			hover.item = Some(row.wrapping_sub(1) as i32);
 			hover.has_entry = k < DiplomacyForm::MAPS
 				|| k == DiplomacyForm::STRATEGIC_RESOURCES
 				|| k == DiplomacyForm::LUXURIES
@@ -141,7 +126,7 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 		}
 		row = row.wrapping_sub(1u32.wrapping_add(count as u32));
 	}
-	hover.category = DiplomacyForm::CATEGORY_COUNT;
+	hover.category = Some(DiplomacyForm::CATEGORY_COUNT);
 	hover
 }
 
@@ -149,52 +134,55 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 /// what it is over can be traded, the right one where the Civilopedia has
 /// it, or the one of both. A walk past the category's list finds nothing
 /// tradable.
-fn play_list_effect(cx: &UiCx<'_>, id: WindowId, hover: &ListHover) {
-	if hover.category >= DiplomacyForm::CATEGORY_COUNT || hover.category <= -1 {
+fn play_list_effect(cx: &UiCx<'_>, id: WindowId, hover: ListHover) {
+	let Some(category) = hover
+		.category
+		.filter(|&category| category < DiplomacyForm::CATEGORY_COUNT)
+	else {
 		return;
-	}
+	};
 	let f = form(cx, id);
-	let category = hover.category;
-	let tradeable = if hover.item == -1 {
-		(if hover.ours {
-			f.our_counts[category as usize]
-		} else {
-			f.their_counts[category as usize]
-		}) != 0
-	} else {
-		let items = f.items_of(category).map_or(&[][..], |items| &items[..]);
-		let mut found = None;
-		let mut shown = -1;
-		for item in items {
-			let has = if hover.ours {
-				item.ours != 0 && item.offered & 2 == 0
-			} else {
-				item.theirs != 0 && item.offered & 1 == 0
-			};
-			if has {
-				shown += 1;
-			}
-			if shown >= hover.item {
-				found = Some(item);
-				break;
-			}
-		}
-		found.is_some_and(|item| {
+	let tradeable = match hover.item {
+		None => {
 			(if hover.ours {
-				item.ours_tradable
+				f.our_counts[category as usize]
 			} else {
-				item.theirs_tradable
+				f.their_counts[category as usize]
 			}) != 0
-		})
+		}
+		Some(wanted) => {
+			// The item at the wanted place among those the side has and has
+			// not offered.
+			let items = f.items_of(category).map_or(&[][..], |items| &items[..]);
+			let mut shown = -1;
+			let found = items.iter().find(|item| {
+				let has = if hover.ours {
+					item.ours != 0 && item.offered & 2 == 0
+				} else {
+					item.theirs != 0 && item.offered & 1 == 0
+				};
+				if has {
+					shown += 1;
+				}
+				shown >= wanted
+			});
+			found.is_some_and(|item| {
+				(if hover.ours {
+					item.ours_tradable
+				} else {
+					item.theirs_tradable
+				}) != 0
+			})
+		}
 	};
 	if tradeable {
-		play(if hover.has_entry {
+		feedback_play(if hover.has_entry {
 			ui_literals::STR_MOUSEOVERLEFTRIGHT
 		} else {
 			literals::STR_MOUSEOVERLEFT.get()
 		});
 	} else if hover.has_entry {
-		play(ui_literals::STR_MOUSEOVERRIGHT.get());
+		feedback_play(ui_literals::STR_MOUSEOVERRIGHT.get());
 	}
 }
 
@@ -215,10 +203,8 @@ fn find_choice(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	if y < top as i32 {
 		return -1;
 	}
-	let mut lines = lh(cx).wrapping_mul(3);
-	lines = lines.wrapping_add(lh(cx));
 	if y > shift
-		.wrapping_add(lines.wrapping_mul(3))
+		.wrapping_add(lh(cx).wrapping_mul(12))
 		.wrapping_add(0x15e) as i32
 	{
 		return -1;
@@ -231,15 +217,13 @@ fn find_choice(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let row = checked_div(offset as i32, height, NAME);
 	// From the last choice up, the first that starts at or above the row.
 	let mut start = choice_rows(cx, id, NAME) as u32;
-	let mut found = false;
 	for choice in form(cx, id).our_choices.items().iter().rev() {
 		if row >= start as i32 {
-			found = true;
 			break;
 		}
 		start = start.wrapping_sub(choice[2] as u32);
 	}
-	if !found && row < start as i32 {
+	if row < start as i32 {
 		return -1;
 	}
 	if row < choice_rows(cx, id, NAME) {
@@ -286,11 +270,10 @@ fn hover_offers(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 		let f = form(cx, id);
 		(f.hovered_their_offer, f.hovered_our_offer)
 	};
-	let mut mutual = treaty(cx, false, their_row, was_theirs, was_ours);
+	let theirs_binds = treaty(cx, false, their_row, was_theirs, was_ours);
 	let our_row = row_at(cx, 0x205, 0x2ce);
-	if treaty(cx, true, our_row, was_ours, was_theirs) {
-		mutual = true;
-	}
+	let ours_binds = treaty(cx, true, our_row, was_ours, was_theirs);
+	let mutual = theirs_binds || ours_binds;
 	let f = form_mut(cx, id);
 	let changed = f.hovered_their_offer != their_row || f.hovered_our_offer != our_row;
 	f.hovered_their_offer = if mutual && their_row == -1 && our_row != -1 {
@@ -312,11 +295,12 @@ fn hover_offers(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 /// goes on from there as if at the next deal's head.
 fn hover_deals(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 	let surface = surface_of(id);
-	let mut row = -1;
-	if (0x13c..=0x2ce).contains(&x) && (0x1cc..=0x21c).contains(&y) {
+	let row = if (0x13c..=0x2ce).contains(&x) && (0x1cc..=0x21c).contains(&y) {
 		let height = line_height(cx, surface);
-		row = checked_div(y - 0x1cc, height, NAME);
-	}
+		checked_div(y - 0x1cc, height, NAME)
+	} else {
+		-1
+	};
 	if row == form(cx, id).hovered_our_offer {
 		return false;
 	}
@@ -329,15 +313,9 @@ fn hover_deals(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 	let (screen, other) = (cx.ui.screen_player(), form(cx, id).other);
 	let their_list = deals(cx, other, screen);
 	let our_list = deals(cx, screen, other);
-	let next = |list: &Vec<[i32; 3]>, at: usize| {
-		if at + 1 < list.len() {
-			Some(at + 1)
-		} else {
-			None
-		}
-	};
-	let mut theirs = if their_list.is_empty() { None } else { Some(0) };
-	let mut ours = if our_list.is_empty() { None } else { Some(0) };
+	let next = |list: &[[i32; 3]], at: usize| (at + 1 < list.len()).then_some(at + 1);
+	let mut theirs = (!their_list.is_empty()).then_some(0);
+	let mut ours = (!our_list.is_empty()).then_some(0);
 	let mut n = 0u32;
 	while let (Some(their_head), Some(our_head)) = (theirs, ours) {
 		let end_turn = our_list[our_head][2];
@@ -347,7 +325,7 @@ fn hover_deals(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 		theirs = next(&their_list, their_head);
 		let rows = their_count.max(our_count) as u32;
 		let items = |cx: &mut UiCx<'_>,
-		             list: &Vec<[i32; 3]>,
+		             list: &[[i32; 3]],
 		             item: &mut Option<usize>,
 		             count: i32,
 		             our_side: bool| {
@@ -368,7 +346,6 @@ fn hover_deals(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 						play_left();
 						return;
 					}
-					line_height(cx, surface);
 				}
 				if let Some(at) = *item {
 					*item = next(list, at);
@@ -432,16 +409,8 @@ fn box_effect(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> i32 {
 	let deals_below = |cx: &mut UiCx<'_>| {
 		let their_list = deals(cx, other, screen);
 		let our_list = deals(cx, screen, other);
-		let mut their_deal = if their_list.is_empty() {
-			None
-		} else {
-			Some(0usize)
-		};
-		let mut our_deal = if our_list.is_empty() {
-			None
-		} else {
-			Some(0usize)
-		};
+		let mut their_deal = (!their_list.is_empty()).then_some(0usize);
+		let mut our_deal = (!our_list.is_empty()).then_some(0usize);
 		let mut rows = 0u32;
 		while let (Some(their_at), Some(our_at)) = (their_deal, our_deal) {
 			let their_count = their_list[their_at][1];
@@ -450,13 +419,9 @@ fn box_effect(cx: &mut UiCx<'_>, id: WindowId, which: i32) -> i32 {
 			// Past the head and its items, or as far as the list goes.
 			let past = |at: usize, count: i32, len: usize| {
 				let mut at = Some(at);
-				let mut k = (count as u32).wrapping_add(1) as i32;
-				while k > 0 {
-					let Some(here) = at else {
-						break;
-					};
-					at = if here + 1 < len { Some(here + 1) } else { None };
-					k -= 1;
+				for _ in 0..(count as u32).wrapping_add(1) as i32 {
+					let here = at?;
+					at = (here + 1 < len).then_some(here + 1);
 				}
 				at
 			};
@@ -541,25 +506,24 @@ fn hover_expressions(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		cx.es.sprites[radio].width,
 		cx.es.sprites[radio].height as u32,
 	);
-	let hovered;
-	if x >= 0x31c
+	let hovered = if x >= 0x31c
 		&& x < (width as u32).wrapping_add(0x31c) as i32
 		&& y < 0x286
 		&& y >= 0x280u32.wrapping_sub(height.wrapping_mul(3)) as i32
 	{
-		hovered = checked_div(
+		checked_div(
 			height
 				.wrapping_mul(3)
 				.wrapping_add(y as u32)
 				.wrapping_sub(0x280) as i32,
 			height.wrapping_add(2) as i32,
 			NAME,
-		);
+		)
 	} else if form(cx, id).hovered_expression == -1 {
 		return;
 	} else {
-		hovered = -1;
-	}
+		-1
+	};
 	form_mut(cx, id).hovered_expression = hovered;
 	DiplomacyForm::draw_expressions(cx, id, false);
 	form_mut(cx, id).drawn_expressions = 1;
@@ -575,69 +539,76 @@ impl DiplomacyForm {
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let surface = surface_of(id);
 		let book_cursor = cx.gs.game.preferences & 0x80000 != 0;
-		let (mut redraw_choices, mut redraw_ours, mut redraw_theirs, mut redraw_table) =
-			(false, false, false, false);
 
-		let mut list = ListHover::default();
-		if book_cursor || feedback_on(cx) {
-			list = find_list_hover(cx, id, x, y);
-		}
+		let list = if book_cursor || feedback_on(cx) {
+			find_list_hover(cx, id, x, y)
+		} else {
+			ListHover::default()
+		};
 		if book_cursor {
 			set_cursor(cx, id, list.has_entry);
 		}
 
 		let choice = find_choice(cx, id, x, y);
-		if choice != form(cx, id).hovered_choice {
+		let redraw_choices = choice != form(cx, id).hovered_choice;
+		if redraw_choices {
 			if form(cx, id).trade_state != 2 && choice != -1 && feedback_on(cx) {
 				play_left();
 			}
 			form_mut(cx, id).hovered_choice = choice;
-			redraw_choices = true;
 		}
 
-		if form(cx, id).mode == 2 {
-			let mut row = -1;
-			if (0x319..=0x3de).contains(&x) && y >= 0xe4 && y <= list_bottom(cx, id) {
-				let height = line_height(cx, surface);
-				row = checked_div(y - 0xe4, height, NAME);
-			}
-			if row != form(cx, id).hovered_ours {
+		let (redraw_ours, redraw_theirs, redraw_table) = if form(cx, id).mode == 2 {
+			// A list's row under the mouse, or -1 where it is not over it.
+			let row_at = |cx: &mut UiCx<'_>, over: bool| {
+				if over {
+					let height = line_height(cx, surface);
+					checked_div(y - 0xe4, height, NAME)
+				} else {
+					-1
+				}
+			};
+			let over_ours = (0x319..=0x3de).contains(&x) && y >= 0xe4 && y <= list_bottom(cx, id);
+			let row = row_at(cx, over_ours);
+			let redraw_ours = row != form(cx, id).hovered_ours;
+			if redraw_ours {
 				if feedback_on(cx) && row != -1 {
-					play_list_effect(cx, id, &list);
+					play_list_effect(cx, id, list);
 				}
 				form_mut(cx, id).hovered_ours = row;
-				redraw_ours = true;
 			}
-			row = -1;
-			if (0x2c..=0xf1).contains(&x) && (0xe4..=0x266).contains(&y) && !with_person(cx, id) {
-				let height = line_height(cx, surface);
-				row = checked_div(y - 0xe4, height, NAME);
-			}
-			if row != form(cx, id).hovered_theirs {
+			let over_theirs =
+				(0x2c..=0xf1).contains(&x) && (0xe4..=0x266).contains(&y) && !with_person(cx, id);
+			let row = row_at(cx, over_theirs);
+			let redraw_theirs = row != form(cx, id).hovered_theirs;
+			if redraw_theirs {
 				if feedback_on(cx) && row != -1 {
-					play_list_effect(cx, id, &list);
+					play_list_effect(cx, id, list);
 				}
 				form_mut(cx, id).hovered_theirs = row;
-				redraw_theirs = true;
 			}
-			let trade_state = form(cx, id).trade_state;
-			if trade_state == 1 {
-				redraw_table = hover_offers(cx, id, x, y);
-			} else if trade_state == 2 {
-				redraw_table = hover_deals(cx, id, x, y);
-			}
-		}
+			let redraw_table = match form(cx, id).trade_state {
+				1 => hover_offers(cx, id, x, y),
+				2 => hover_deals(cx, id, x, y),
+				_ => false,
+			};
+			(redraw_ours, redraw_theirs, redraw_table)
+		} else {
+			(false, false, false)
+		};
 
-		let mut which = -1;
-		if feedback_on(cx) {
+		let which = if feedback_on(cx) {
 			// The box's id, where the original's frame has it for the search
 			// to fill.
-			let mut found = 0u32;
-			let mut detail = 0u32;
-			if region_map_at(&form(cx, id).boxes, x, y, &mut found, &mut detail) != -1 {
-				which = box_effect(cx, id, found as i32);
+			let (mut found, mut detail) = (0u32, 0u32);
+			if region_map_at(&form(cx, id).boxes, x, y, &mut found, &mut detail) == -1 {
+				-1
+			} else {
+				box_effect(cx, id, found as i32)
 			}
-		}
+		} else {
+			-1
+		};
 
 		if with_person(cx, id) && cx.gs.game.is_offline_mp == 0 {
 			hover_expressions(cx, id, x, y);
@@ -656,11 +627,11 @@ impl DiplomacyForm {
 			form_mut(cx, id).drawn_choices = 1;
 		}
 		if redraw_ours {
-			DiplomacyForm::draw_tradeable_items(cx, id, 2);
+			DiplomacyForm::draw_tradeable_items(cx, id, true);
 			form_mut(cx, id).drawn_ours = 1;
 		}
 		if redraw_theirs && !with_person(cx, id) {
-			DiplomacyForm::draw_tradeable_items(cx, id, 1);
+			DiplomacyForm::draw_tradeable_items(cx, id, false);
 			form_mut(cx, id).drawn_theirs = 1;
 		}
 		if redraw_table {

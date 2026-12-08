@@ -266,12 +266,6 @@ impl Animation {
 	pub fn set_pending_bits(&mut self, bits: u32) {
 		self.pending = F32::from_stored(bits);
 	}
-
-	/// The vtable of its summary (AnimationSummary::arrive's and
-	/// AnimationSummary::complete's `this`).
-	pub fn summary_vtable(&self) -> Vtable {
-		self.summary_vtable
-	}
 }
 
 /// The animations' info (0x006654e8, C3X's Animation_Info's first part):
@@ -285,7 +279,7 @@ pub struct AnimationInfo;
 /// (or null), a second one each, and the sounds, their paths, the seconds
 /// of a frame and the frames; the FLCs loaded, which it owns, and the
 /// speeds and flags of the INI. Its fields from AnimationInfoBase first.
-#[derive(Fields, Clone, Debug)]
+#[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 pub struct UnitTypeArt {
 	pub vtable: Vtable,
@@ -350,41 +344,6 @@ pub struct UnitTypeArt {
 	pub show_attack_once: i32,
 }
 pub type UnitTypeArtRef = Handle<UnitTypeArt>;
-
-impl Default for UnitTypeArt {
-	fn default() -> Self {
-		Self {
-			vtable: Vtable::NONE,
-			path: None,
-			palette: None,
-			unknown_0c: 0,
-			width: 0,
-			height: 0,
-			trimmed_width: 0,
-			trimmed_height: 0,
-			unknown_20: 0,
-			unknown_24: 0,
-			palette_path: FixedString::new(),
-			normal_speed: 0,
-			fast_speed: 0,
-			version: 0,
-			flcs: DwordList::default(),
-			flcs2: DwordList::default(),
-			loaded: DwordList::default(),
-			loaded2: DwordList::default(),
-			sounds: DwordList::default(),
-			sound_paths: std::array::from_fn(|_| None),
-			frame_lengths: DwordList::default(),
-			frame_counts: DwordList::default(),
-			unknown_1f4: [0; 6],
-			users: 0,
-			release_countdown: 0,
-			show_launch: 0,
-			show_drop: 0,
-			show_attack_once: 0,
-		}
-	}
-}
 
 #[cfg(test)]
 mod tests {

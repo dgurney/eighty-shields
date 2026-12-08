@@ -529,12 +529,12 @@ impl City {
 			};
 
 			let owner = i32::from(gs.cities[city].owner);
-			if count_nationals {
-				let nation = nation_of(gs, gs.citizens[z].race);
-				if nation != owner && nation != -1 {
-					gs.players[nation as usize].relations[owner as usize]
-						[Player::UNITS_LOST as usize] += 1;
-				}
+			if count_nationals
+				&& let Some(nation) = nation_of(gs, gs.citizens[z].race)
+				&& nation != owner
+			{
+				gs.players[nation as usize].relations[owner as usize]
+					[Player::UNITS_LOST as usize] += 1;
 			}
 			// The tile it worked.
 			let worked = i32::from(gs.citizens[z].tile);

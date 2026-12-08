@@ -1,10 +1,6 @@
 //! The founding of a city: a unit's founding, a player's new city (C3X's
 //! Leader_create_city) and its set-up, the name of a player's next city, a
 //! city's grace from the culture flip and its governor's settings.
-//!
-//! neighbor_offset's offsets and the set-up's local of the new citizen's
-//! index (which the timers' resize also takes as its zero) are locals here,
-//! as they are in the original's frame.
 
 use civ3_base::crt::strings::{same_ignoring_case, starts_ignoring_case};
 use civ3_base::literals::source::STR_SPACE;
@@ -13,11 +9,11 @@ use civ3_base::x86::{bit, checked_div, checked_rem};
 use crate::biq::building::Building;
 use crate::city::city::timers_fit;
 use crate::city::{Citizen, City, CityRef, entry_at, knows_job_tech};
-use crate::game::{Game, clamp_int};
+use crate::game::Game;
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
 use crate::map::map::{city_at, neighbor_offset};
-use crate::map::{Map, Tile, wrap_coord};
+use crate::map::{Map, Tile};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::replay::Replay;
@@ -35,7 +31,6 @@ const STR_TENOCHTITLAN: &[u8] = b"Tenochtitlan";
 const STR_TOKYO: &[u8] = b"Tokyo";
 const STR_TOOMANYCITIES: &[u8] = b"TOOMANYCITIES";
 
-const NONE: u32 = 0xFFFF_FFFF;
 // The cities a game holds at most (C3X's ADDR_CITY_LIM_CMP_IN_CREATE_CITY).
 const MOST_CITIES: i32 = 0x200;
 // The debug bit of seeing everything and those a network game clears
@@ -61,12 +56,10 @@ const AREA_TILES: i32 = 21;
 const FLIP_TILES: i32 = 77;
 // An owner that is no player's (they are 0 to 31).
 const NO_PLAYER: u8 = 0xff;
-// The grace of a new city, its cultural level (City::culture_level), its
-// production queue's largest count and the size up to which it gets its
-// citizen.
+// The grace of a new city, its cultural level (City::culture_level) and the
+// size up to which it gets its citizen.
 const NEW_CITY_GRACE: i32 = 10;
 const NEW_CITY_CULTURE_LEVEL: i32 = 1;
-const QUEUE_MOST: i32 = 9;
 const CITIZENS_MOST: i32 = 0xff;
 // The game's flags of the flag games (capture the flag, return it), and of
 // those that give a new city of the AI's a defender beyond the second
@@ -90,12 +83,13 @@ const VARIANT_KINDS: i32 = 8;
 // The city names' length.
 const NAME_SIZE: usize = 24;
 
-/// The n-th tile around (x, y), by neighbor_offset's offsets at dx and dy,
-/// through the map's wrap_x and wrap_y.
-fn around(gs: &GameState, dx: &mut i32, dy: &mut i32, n: i32, x: i32, y: i32) -> (i32, i32) {
+/// The n-th tile around (x, y), by neighbor_offset's offsets, through the
+/// map's wrap_x and wrap_y.
+fn around(gs: &GameState, n: i32, x: i32, y: i32) -> (i32, i32) {
 	let m = &gs.scenario.map;
-	neighbor_offset(n, dx, dy);
-	(m.wrap_x(x + *dx), m.wrap_y(y + *dy))
+	let (mut dx, mut dy) = (0, 0);
+	neighbor_offset(n, &mut dx, &mut dy);
+	(m.wrap_x(x + dx), m.wrap_y(y + dy))
 }
 
 /// Whether (x, y) is on the main screen.
@@ -112,15 +106,11 @@ fn sees_everything(gs: &mut GameState) -> bool {
 	gs.game.debug_bits & SEE_EVERYTHING == SEE_EVERYTHING
 }
 
-/// lstrcpynA's: at most n - 1 bytes, a byte at a time, and a NUL after
-/// them.
+/// lstrcpynA's: at most n - 1 bytes up to a NUL, and a NUL after them.
 fn lstrcpyn(to: &mut [u8], from: &[u8], n: usize) {
-	let mut i = 0;
-	while i + 1 < n && i < from.len() && from[i] != 0 {
-		to[i] = from[i];
-		i += 1;
-	}
-	to[i] = 0;
+	let from = civ3_base::text::until_nul(&from[..from.len().min(n.saturating_sub(1))]);
+	to[..from.len()].copy_from_slice(from);
+	to[from.len()] = 0;
 }
 
 fn difficulty(gs: &GameState) -> &crate::biq::difficulty::Difficulty {
@@ -128,18 +118,7 @@ fn difficulty(gs: &GameState) -> &crate::biq::difficulty::Difficulty {
 }
 
 fn spawn(cx: &mut Cx<'_>, p: i32, r#type: i32, x: i32, y: i32) {
-	Player::spawn_unit(
-		cx,
-		p,
-		r#type,
-		x,
-		y,
-		NONE as i32,
-		NONE as i32,
-		0,
-		0,
-		NONE as i32,
-	);
+	Player::spawn_unit(cx, p, r#type, x, y, -1, -1, 0, 0, -1);
 }
 
 impl Unit {
@@ -231,11 +210,10 @@ impl Player {
 		x: i32,
 		y: i32,
 		race: i32,
-		id: i32,
+		mut id: i32,
 		name: &[u8],
 		recompute_borders: bool,
 	) -> Option<CityRef> {
-		let mut id = id;
 		let gs = &mut *cx.gs;
 		let cities = &gs.city_list;
 		if cities.last - cities.free_count + 1 >= MOST_CITIES {
@@ -290,7 +268,7 @@ impl Player {
 		// landmark's, and the improvements a city does not keep.
 		let gs = &mut *cx.gs;
 		let here = gs.scenario.map.tile(gs, index);
-		if gs.tiles[here].is_landmark() as u8 == 0 && gs.tiles[here].terrain_rule_70(gs) != -1 {
+		if gs.tiles[here].is_landmark() == 0 && gs.tiles[here].terrain_rule_70(gs) != -1 {
 			let base = gs.tiles[here].base_terrain();
 			Map::change_tile_terrain(cx, base, x, y);
 		}
@@ -315,12 +293,11 @@ impl Player {
 		let area = find_city(gs, i32::from(gs.tiles[here].city_area));
 		if let Some(area) = area {
 			let a = &gs.cities[area];
-			let n = gs
-				.scenario
-				.map
-				.neighbor_index(i32::from(a.x), i32::from(a.y), x, y, AREA_TILES)
-				as u32;
-			City::stop_working_tile(gs, area, n as i32);
+			let n =
+				gs.scenario
+					.map
+					.neighbor_index(i32::from(a.x), i32::from(a.y), x, y, AREA_TILES);
+			City::stop_working_tile(gs, area, n);
 		}
 		let here = gs.scenario.map.tile(gs, index);
 		gs.tiles[here].set_city(id as i16);
@@ -355,8 +332,7 @@ impl Player {
 		let race = crate::state::player(cx.gs, player as u32).race;
 		name[0] = 0;
 		let mut n = crate::state::player(cx.gs, player as u32).next_city_name;
-		let mut unique = false;
-		while !unique {
+		loop {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let civ = scenario::civilization(cx.gs, race);
 			let count = civ.city_name_count;
@@ -406,23 +382,17 @@ impl Player {
 				}
 			}
 			lstrcpyn(name, cx.es.temp_str.view(), NAME_SIZE);
-			unique = true;
 			let given = civ3_base::text::until_nul(name);
-			let mut i = 0;
-			while unique && i <= cx.gs.city_list.last {
-				let at = i;
-				i += 1;
-				let Some(other) = find_city(cx.gs, at) else {
-					continue;
-				};
-				if Some(other) == city {
-					continue;
-				}
-				if given.is_empty() || same_ignoring_case(cx.gs.cities[other].name.view(), given) {
-					unique = false;
-				}
-			}
+			let taken = (0..=cx.gs.city_list.last)
+				.filter_map(|at| find_city(cx.gs, at))
+				.filter(|&other| Some(other) != city)
+				.any(|other| {
+					given.is_empty() || same_ignoring_case(cx.gs.cities[other].name.view(), given)
+				});
 			n += 1;
+			if !taken {
+				break;
+			}
 		}
 		let count = scenario::civilization(cx.gs, race).city_name_count;
 		cx.gs.players[player as u32 as usize].next_city_name =
@@ -438,10 +408,6 @@ impl City {
 	/// units), the borders recomputed with `recompute_borders`, a citizen of
 	/// `race` (the owner's for -1), a colony, airbase, radar tower or outpost
 	/// off its tile, and its variants drawn.
-	///
-	/// neighbor_offset's offsets are in the name's argument slot and a local,
-	/// for both rings of tiles; the new citizen's index, and before it the
-	/// timers' zero, in the argument slot of recompute_borders.
 	pub fn set_up(
 		cx: &mut Cx<'_>,
 		city: CityRef,
@@ -453,9 +419,6 @@ impl City {
 		name: &[u8],
 		recompute_borders: bool,
 	) {
-		let mut dx = race;
-		let mut local: i32;
-		let mut dy = 0;
 		{
 			let c = &mut cx.gs.cities[city];
 			c.id = id;
@@ -500,9 +463,9 @@ impl City {
 			// set_production runs.
 			c.order.r#type = City::NOTHING;
 			c.order.id = -2;
-			c.queue_count = clamp_int(0, 0, QUEUE_MOST);
-			for k in 0..QUEUE_MOST as usize {
-				c.queue[k].r#type = City::NOTHING;
+			c.queue_count = 0;
+			for order in &mut c.queue {
+				order.r#type = City::NOTHING;
 			}
 		}
 		let mut founded = std::mem::take(&mut cx.gs.cities[city].founded);
@@ -521,7 +484,7 @@ impl City {
 			c.teleports = 0;
 		}
 		let specialists = cx.gs.cities[city].population.specialists;
-		City::reset_specialists(cx.gs, city, specialists, NONE as i32);
+		City::reset_specialists(cx.gs, city, specialists, -1);
 		{
 			let c = &mut cx.gs.cities[city];
 			c.improvements.bits = [0; 32];
@@ -535,25 +498,22 @@ impl City {
 		}
 		for k in 0..AREA_TILES {
 			let c = &cx.gs.cities[city];
-			let (nx, ny) = around(cx.gs, &mut dx, &mut dy, k, i32::from(c.x), i32::from(c.y));
+			let (nx, ny) = around(cx.gs, k, i32::from(c.x), i32::from(c.y));
 			if !cx.gs.scenario.map.in_bounds(nx, ny) {
 				continue;
 			}
 			let t = map::tile_at(cx.gs, nx, ny);
-			Tile::set_flags(cx, t, FEATURES, AREA_FEATURE, NONE as i32, NONE as i32);
+			Tile::set_flags(cx, t, FEATURES, AREA_FEATURE, -1, -1);
 		}
 
 		// A player's first city is its capital, with the first building that
 		// is the centre of an empire, and in a flag game a flag unit owed.
 		if player(cx.gs, owner as u32).city_count == 1 {
 			Player::set_capital(cx, owner, Some(city));
-			let mut b = 0;
-			while b < cx.gs.scenario.building_count {
-				if scenario::building(cx.gs, b).flags & Building::CENTER_OF_EMPIRE != 0 {
-					City::add_or_remove_improvement(cx, city, b, 1, 0);
-					break;
-				}
-				b += 1;
+			let center = (0..cx.gs.scenario.building_count)
+				.find(|&b| scenario::building(cx.gs, b).flags & Building::CENTER_OF_EMPIRE != 0);
+			if let Some(center) = center {
+				City::add_or_remove_improvement(cx, city, center, 1, 0);
 			}
 			if cx.gs.game.flags & FLAG_GAMES != 0
 				&& player(cx.gs, owner as u32).victory_points[1] != 0
@@ -579,7 +539,7 @@ impl City {
 
 		// Its tile's roads, with the railroad where the owner knows its tech.
 		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].road_bonus(cx.gs) as u32 != 0 {
+		if cx.gs.tiles[t].road_bonus(cx.gs) != 0 {
 			let own = i32::from(cx.gs.cities[city].owner);
 			let railroad = knows_job_tech(cx.gs, own, RAILROAD_JOB);
 			Tile::set_flags(
@@ -594,14 +554,13 @@ impl City {
 		TradeNet::add_city(cx, city);
 
 		// The timers, one per improvement, 0: the vector grown by inserts
-		// of the local's 0 at its end, or cut by an erase; none past the
-		// heap's limit, as the constructor's.
+		// at its end, or cut by an erase; none past the heap's limit, as the
+		// constructor's.
 		let gs = &mut *cx.gs;
 		let count = gs.scenario.building_count as u32;
 		let c = &mut gs.cities[city];
 		c.extra_shields = 0;
 		c.timer_count = count as i32;
-		local = 0;
 		let timers = &mut c.timer_vector;
 		let size = if timers.first.is_some() {
 			timers.last
@@ -610,12 +569,12 @@ impl City {
 		};
 		if size < count {
 			if timers_fit(timers, count - size) {
-				timers.insert(timers.last, count - size, local);
+				timers.insert(timers.last, count - size, 0);
 			}
 		} else if count < timers.size() {
 			timers.erase(count, timers.last);
 		}
-		for timer in timers.items_mut().iter_mut().take(count as i32 as usize) {
+		for timer in timers.items_mut().iter_mut().take(count as usize) {
 			*timer = 0;
 		}
 
@@ -624,7 +583,7 @@ impl City {
 		City::add_or_remove_tile_yield(gs, city, 0, true);
 		for k in 1..AREA_TILES {
 			let c = &gs.cities[city];
-			let (nx, ny) = around(gs, &mut dx, &mut dy, k, i32::from(c.x), i32::from(c.y));
+			let (nx, ny) = around(gs, k, i32::from(c.x), i32::from(c.y));
 			if !gs.scenario.map.in_bounds(nx, ny) {
 				continue;
 			}
@@ -636,53 +595,40 @@ impl City {
 
 		// Its citizen.
 		if gs.cities[city].population.size < CITIZENS_MOST {
-			let c = &mut gs.cities[city];
-			if let Some(z) = c.citizens.add(&mut gs.citizens, Some(&mut local)) {
-				let nationality = if race == -1 {
-					player(gs, u32::from(gs.cities[city].owner)).race
-				} else {
-					race
-				};
-				let cid = gs.cities[city].id;
-				Citizen::init(gs, z, local, cid, nationality);
-				let c = &mut gs.cities[city];
-				let more = c.population.size + 1;
-				c.population.size = if more >= i32::MAX { i32::MAX } else { more };
-				City::recompute_yields_and_happiness(gs, city);
-				City::assign_citizens(gs, city, 0);
-			}
+			let (z, index) = gs.cities[city].citizens.add(&mut gs.citizens);
+			let nationality = if race == -1 {
+				player(gs, u32::from(gs.cities[city].owner)).race
+			} else {
+				race
+			};
+			let cid = gs.cities[city].id;
+			Citizen::init(gs, z, index, cid, nationality);
+			gs.cities[city].population.size += 1;
+			City::recompute_yields_and_happiness(gs, city);
+			City::assign_citizens(gs, city, 0);
 		}
 
 		// An AI's first city gets the units of its difficulty, and in the
 		// games that give them, a city of the AI's a defender above the
 		// second.
-		let defender =
-			|gs: &mut GameState| City::best_defender(gs, city, DEFENSIVE_0, DEFENSIVE_1) as u32;
+		let defender = |gs: &mut GameState| City::best_defender(gs, city, DEFENSIVE_0, DEFENSIVE_1);
 		let owner_id = player(cx.gs, owner as u32).id;
 		if player(cx.gs, owner as u32).city_count == 1 && !player_is_human(cx.gs, owner_id) {
-			let mut i = 0;
-			while i < difficulty(cx.gs).ai_defensive_start_units {
+			for _ in 0..difficulty(cx.gs).ai_defensive_start_units {
 				let t = defender(cx.gs);
-				spawn(cx, owner, t as i32, x, y);
-				i += 1;
+				spawn(cx, owner, t, x, y);
 			}
-			let mut i = 0;
-			while i < difficulty(cx.gs).ai_offensive_start_units {
-				let t = City::best_attacker(cx.gs, city) as u32;
-				spawn(cx, owner, t as i32, x, y);
-				i += 1;
+			for _ in 0..difficulty(cx.gs).ai_offensive_start_units {
+				let t = City::best_attacker(cx.gs, city);
+				spawn(cx, owner, t, x, y);
 			}
-			let mut i = 0;
-			while i < difficulty(cx.gs).extra_start_unit_1 {
+			for _ in 0..difficulty(cx.gs).extra_start_unit_1 {
 				let t = cx.gs.scenario.rules.start_unit_1;
 				spawn(cx, owner, t, x, y);
-				i += 1;
 			}
-			let mut i = 0;
-			while i < difficulty(cx.gs).extra_start_unit_2 {
+			for _ in 0..difficulty(cx.gs).extra_start_unit_2 {
 				let t = cx.gs.scenario.rules.start_unit_2;
 				spawn(cx, owner, t, x, y);
-				i += 1;
 			}
 		}
 		let owner_id = player(cx.gs, owner as u32).id;
@@ -691,7 +637,7 @@ impl City {
 			&& cx.gs.game.difficulty > DEFENDED_DIFFICULTY
 		{
 			let t = defender(cx.gs);
-			spawn(cx, owner, t as i32, x, y);
+			spawn(cx, owner, t, x, y);
 		}
 		City::ai_set_production(cx, city, 1);
 		City::assign_citizens(cx.gs, city, 1);
@@ -723,12 +669,8 @@ impl City {
 
 		// Its variants, distinct draws of the C runtime's rand.
 		let c = &mut cx.gs.cities[city];
-		for k in 0..VARIANT_COUNT {
-			c.variants[k] = -1;
-			if k < VARIANTS_COPIED {
-				c.variants_too[k] = -1;
-			}
-		}
+		c.variants.fill(-1);
+		c.variants_too.fill(-1);
 		let mut drawn = 0;
 		while drawn < VARIANT_COUNT {
 			let v = (cx.es.rand.rand() as i32 % VARIANT_KINDS) & 0xffff;
@@ -745,27 +687,13 @@ impl City {
 	}
 
 	/// Its turns of grace from the culture flip, and at least as many for
-	/// the cities of other players among the 76 tiles around it. dx is in the
-	/// argument's slot and dy a local; the original inlines the wraps.
+	/// the cities of other players among the 76 tiles around it.
 	pub fn set_flip_grace(gs: &mut GameState, city: CityRef, turns: i32) {
-		let mut dx = turns;
-		let mut dy = 0;
 		gs.cities[city].flip_grace = turns;
 		for k in 1..FLIP_TILES {
-			neighbor_offset(k, &mut dx, &mut dy);
-			let m = &gs.scenario.map;
 			let c = &gs.cities[city];
-			let x = wrap_coord(
-				i32::from(c.x) + dx,
-				m.width,
-				m.wrap_flags & Map::WRAPS_X != 0,
-			);
-			let y = wrap_coord(
-				i32::from(c.y) + dy,
-				m.height,
-				m.wrap_flags & Map::WRAPS_Y != 0,
-			);
-			if !m.in_bounds(x, y) {
+			let (x, y) = around(gs, k, i32::from(c.x), i32::from(c.y));
+			if !gs.scenario.map.in_bounds(x, y) {
 				continue;
 			}
 			let Some(other) = city_at(gs, x, y) else {
@@ -774,9 +702,8 @@ impl City {
 			if gs.cities[other].owner == gs.cities[city].owner {
 				continue;
 			}
-			if turns > gs.cities[other].flip_grace {
-				gs.cities[other].flip_grace = turns;
-			}
+			let grace = &mut gs.cities[other].flip_grace;
+			*grace = (*grace).max(turns);
 		}
 	}
 
@@ -784,32 +711,21 @@ impl City {
 	/// outside a network game, its owner's capital's with the preference,
 	/// else the preferences'; else its owner's civilization's.
 	pub fn set_default_governor(gs: &mut GameState, city: CityRef) {
-		let owner = i32::from(gs.cities[city].owner);
-		if player_is_human(gs, player(gs, owner as u32).id) && !is_multiplayer(gs) {
+		let owner = player(gs, u32::from(gs.cities[city].owner));
+		let (governor, never, often) = if player_is_human(gs, owner.id) && !is_multiplayer(gs) {
 			if gs.game.preferences & Game::CAPITAL_GOVERNOR != 0
-				&& let Some(capital) = find_city(gs, player(gs, owner as u32).capital)
+				&& let Some(capital) = find_city(gs, owner.capital)
 			{
 				let k = &gs.cities[capital];
-				let (governor, never, often) = (k.governor, k.build_never, k.build_often);
-				let c = &mut gs.cities[city];
-				c.governor = governor;
-				c.build_never = never;
-				c.build_often = often;
-				return;
+				(k.governor, k.build_never, k.build_often)
+			} else {
+				let setup = &gs.new_game;
+				(setup.governor, setup.governor_never, setup.governor_often)
 			}
-			let setup = &gs.new_game;
-			let (governor, never, often) =
-				(setup.governor, setup.governor_never, setup.governor_often);
-			let c = &mut gs.cities[city];
-			c.governor = governor;
-			c.build_never = never;
-			c.build_often = often;
-			return;
-		}
-		let race = |gs: &GameState| player(gs, owner as u32).race;
-		let governor = scenario::civilization(gs, race(gs)).governor_settings;
-		let never = scenario::civilization(gs, race(gs)).build_never;
-		let often = scenario::civilization(gs, race(gs)).build_often;
+		} else {
+			let civ = scenario::civilization(gs, owner.race);
+			(civ.governor_settings, civ.build_never, civ.build_often)
+		};
 		let c = &mut gs.cities[city];
 		c.governor = governor;
 		c.build_never = never;

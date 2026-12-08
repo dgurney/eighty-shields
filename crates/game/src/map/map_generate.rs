@@ -10,7 +10,7 @@
 
 use civ3_window::input;
 
-use crate::map::map::neighbor_offset;
+use crate::map::map::neighbor_offset_of;
 use crate::map::{Map, Tile, TileCoords, TileRef, WorldCharacteristics};
 use crate::net::multiplayer::is_multiplayer;
 use crate::state::{Cx, GameState};
@@ -78,7 +78,7 @@ fn is_water(gs: &GameState, t: TileRef) -> bool {
 /// A chokepoint's walk of the tiles of a kind: those seen, the queue of
 /// their indices, its end and the tiles taken.
 struct Walk<'a> {
-	seen: &'a mut [u8],
+	seen: &'a mut [bool],
 	queued: &'a mut [u16],
 	tail: i32,
 	size: i32,
@@ -95,12 +95,12 @@ impl Walk<'_> {
 		if is_water(gs, at_xy(gs, qx, qy)) != want_water {
 			return;
 		}
-		let at = map.tile_index(qx, qy) as u32;
-		if self.seen[at as usize] != 0 {
+		let at = map.tile_index(qx, qy);
+		if self.seen[at as usize] {
 			return;
 		}
 		self.queued[self.tail as usize] = at as u16;
-		self.seen[at as usize] = 1;
+		self.seen[at as usize] = true;
 		self.size += 1;
 		self.tail += 1;
 	}
@@ -152,13 +152,9 @@ impl Map {
 		// Deserts with a river become flood plains.
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
-			if cx.gs.tiles[t].has_river() == 0 {
-				continue;
+			if cx.gs.tiles[t].has_river() != 0 && cx.gs.tiles[t].terrain_type() == Tile::DESERT {
+				Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
 			}
-			if cx.gs.tiles[t].terrain_type() as u32 != Tile::DESERT as u32 {
-				continue;
-			}
-			Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
 		}
 		Map::progress(cx);
 		Map::fix_terrain(cx);
@@ -167,11 +163,11 @@ impl Map {
 			Tile::clear_flags(cx, t, Tile::FEATURES as i32, KEPT, -1, -1);
 		}
 		Map::progress(cx);
-		Map::place_resources(cx, 1);
+		Map::place_resources(cx);
 		Map::progress(cx);
-		Map::place_huts(cx, 1);
+		Map::place_huts(cx);
 		Map::progress(cx);
-		Map::add_bonus_grassland(cx, 1);
+		Map::add_bonus_grassland(cx);
 		Map::progress(cx);
 		Map::place_start_locations(
 			cx,
@@ -208,16 +204,12 @@ impl Map {
 		Map::progress(cx);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let p = cx.gs.scenario.map.tile_coords(i, "map_generate_world");
-			Map::refresh_tile(
-				cx.gs,
-				(p.x as u32 & 0xffff) as i32,
-				(p.y as u32 & 0xffff) as i32,
-			);
+			Map::refresh_tile(cx.gs, p.x & 0xffff, p.y & 0xffff);
 		}
 		Map::progress(cx);
 		cx.ui.redraw_screen();
-		let landmasses = cx.gs.scenario.map.continent_count() as u32;
-		cx.gs.game.resize_continents(landmasses as i32);
+		let landmasses = cx.gs.scenario.map.continent_count();
+		cx.gs.game.resize_continents(landmasses);
 		Map::progress(cx);
 		if started {
 			cx.ui.end_busy(cx.gs, cx.es);
@@ -238,40 +230,26 @@ impl Map {
 	/// that part has more than 25 tiles and fewer than the landmass's less 25,
 	/// the tile is a chokepoint.
 	pub fn mark_chokepoints(cx: &mut Cx<'_>) {
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let tile_count = u32::from(cx.gs.scenario.map.tile_count);
-		let mut seen = vec![0u8; tile_count as usize];
+		let mut seen = vec![false; tile_count as usize];
 		let mut queued = vec![0u16; tile_count as usize];
-		let mut offset = |n: i32| {
-			neighbor_offset(n, &mut dx_at, &mut dy_at);
-			Place { x: dx_at, y: dy_at }
-		};
-		let mut i = 0u32;
-		while i < u32::from(cx.gs.scenario.map.tile_count) {
-			let index = i;
-			i += 1;
+		for index in 0..tile_count {
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
 			let p = map.tile_coords(index as i32, "map_mark_chokepoints");
 			let landmass = landmass_at(gs, at_index(gs, index));
-			let x = (p.x as u32 & 0xffff) as i32;
-			let y = (p.y as u32 & 0xffff) as i32;
+			let x = p.x & 0xffff;
+			let y = p.y & 0xffff;
 			// The edges whose tile is off the map or of another landmass, the
 			// places compared by their low words.
-			let mut apart = [false; 4];
-			let mut edges = 0;
-			for k in 0..4 {
+			let apart: [bool; 4] = std::array::from_fn(|k| {
 				let n = wrapped(map, x, y, EDGE_DX[k], EDGE_DY[k]);
-				let nx = (n.x as u32 & 0xffff) as i32;
-				let ny = (n.y as u32 & 0xffff) as i32;
-				apart[k] = !(nx < map.width
+				let (nx, ny) = (n.x & 0xffff, n.y & 0xffff);
+				!(nx < map.width
 					&& ny < map.height
-					&& landmass_at(gs, at_xy(gs, nx, ny)) == landmass);
-				if apart[k] {
-					edges += 1;
-				}
-			}
+					&& landmass_at(gs, at_xy(gs, nx, ny)) == landmass)
+			});
+			let mut edges = apart.iter().filter(|&&edge| edge).count();
 			if edges < 2 {
 				continue;
 			}
@@ -294,29 +272,25 @@ impl Map {
 			if edges < 2 {
 				continue;
 			}
-			for k in 0..u32::from(map.tile_count) {
-				seen[k as usize] = 0;
-			}
-			seen[index as usize] = 1;
+			seen.fill(false);
+			seen[index as usize] = true;
+			let water = is_water(gs, at_index(gs, index));
 			for n in 1..9 {
 				let gs = &*cx.gs;
 				let map = &gs.scenario.map;
-				let d = offset(n);
-				let start = wrapped(map, x, y, d.x, d.y);
+				let (dx, dy) = neighbor_offset_of(n);
+				let start = wrapped(map, x, y, dx, dy);
 				if !map.in_bounds(start.x, start.y) {
 					continue;
 				}
-				let t = at_xy(gs, start.x, start.y);
-				let own = gs.tiles[at_index(gs, index)].get_landmass() as u16;
-				if gs.tiles[t].get_landmass() as u16 != own {
+				if landmass_at(gs, at_xy(gs, start.x, start.y)) != landmass {
 					continue;
 				}
-				let water = is_water(gs, at_index(gs, index));
 				// A walk, breadth first, through a queue of tile indices from
 				// the neighbour, which it takes whether it is visited or not.
-				let first = map.tile_index(start.x, start.y) as u32;
+				let first = map.tile_index(start.x, start.y);
 				queued[0] = first as u16;
-				seen[first as usize] = 1;
+				seen[first as usize] = true;
 				let mut head = 0i32;
 				let mut walk = Walk {
 					seen: &mut seen,
@@ -330,17 +304,17 @@ impl Map {
 						"map_mark_chokepoints",
 					);
 					head += 1;
-					let qx = (q.x as u32 & 0xffff) as i32;
-					let qy = (q.y as u32 & 0xffff) as i32;
+					let qx = q.x & 0xffff;
+					let qy = q.y & 0xffff;
 					if water {
-						for k in 0..4 {
-							let e = wrapped(map, qx, qy, EDGE_DX[k], EDGE_DY[k]);
+						for (&ex, &ey) in EDGE_DX.iter().zip(&EDGE_DY) {
+							let e = wrapped(map, qx, qy, ex, ey);
 							walk.take(gs, e.x, e.y, true);
 						}
 					} else {
 						for m in 1..9 {
-							let o = offset(m);
-							let e = wrapped(map, qx, qy, o.x, o.y);
+							let (ox, oy) = neighbor_offset_of(m);
+							let e = wrapped(map, qx, qy, ox, oy);
 							walk.take(gs, e.x, e.y, false);
 						}
 					}
@@ -352,8 +326,7 @@ impl Map {
 				if size <= PART_MIN {
 					continue;
 				}
-				let lm = landmass_at(gs, at_index(gs, index));
-				let whole = gs.continents[map.continent(lm)].tile_count;
+				let whole = gs.continents[map.continent(landmass)].tile_count;
 				if size < whole - PART_MIN {
 					let t = at_index(gs, index);
 					Tile::set_flags(cx, t, Tile::FEATURES as i32, CHOKEPOINT, -1, -1);

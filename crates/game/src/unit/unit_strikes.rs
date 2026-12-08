@@ -275,7 +275,7 @@ impl Unit {
 			}
 			slot = stack.after(gs);
 		}
-		if Unit::capture_units(cx, unit, x, y, victim) != 0 {
+		if Unit::capture_units(cx, unit, x, y, victim) {
 			2
 		} else {
 			4

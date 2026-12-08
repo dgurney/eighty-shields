@@ -74,12 +74,6 @@ fn with_controls<T>(
 	result
 }
 
-/// (0x00609360) The list's scalar deleting destructor: its destructor; its
-/// place is its owner's to free.
-pub fn control_list_delete(cx: &mut UiCx<'_>, id: WindowId, flags: u32) {
-	with_controls(cx, id, ControlList::destruct);
-}
-
 /// The window's descendants' array made `capacity` long, the first
 /// `descendant_count` copied into it; none for no capacity, or for one the
 /// heap refuses (below 0, which nothing asks for).
@@ -88,26 +82,23 @@ fn resize_children(cx: &mut UiCx<'_>, id: WindowId, capacity: i32) {
 	window.descendant_capacity = capacity;
 	let replacement = (capacity > 0).then(|| {
 		let mut children = vec![None; capacity as usize];
-		for i in 0..window.descendant_count as usize {
+		let count = window.descendant_count as usize;
+		if count > 0 {
 			let previous = window
 				.descendants
 				.as_ref()
 				.expect("a window with descendants has their array");
-			children[i] = previous[i];
+			children[..count].copy_from_slice(&previous[..count]);
 		}
 		children
 	});
 	window.descendants = replacement;
 }
 
-/// The index of `address` among the window's descendants, or their count.
-fn find_child(cx: &UiCx<'_>, id: WindowId, address: WindowId) -> i32 {
+/// The index of `address` among the window's descendants.
+fn find_child(cx: &UiCx<'_>, id: WindowId, address: WindowId) -> Option<i32> {
 	let window = cx.ui.windows.window(id);
-	let mut index = 0;
-	while index < window.descendant_count && descendant(window, index) != address {
-		index += 1;
-	}
-	index
+	(0..window.descendant_count).find(|&i| descendant(window, i) == address)
 }
 
 /// (0x0062bf30) The window's hooks copied from the defaults.
@@ -280,18 +271,18 @@ impl Window {
 		}
 		let stays_back = cx.ui.windows.window(child).flags & 0x2000000 != 0;
 		let window = cx.ui.windows.window_mut(id);
-		let mut index = window.descendant_count;
+		let count = window.descendant_count as usize;
 		let children = window
 			.descendants
 			.as_mut()
 			.expect("a grown window has its descendants' array");
-		if !stays_back {
-			while index > 0 {
-				children[index as usize] = children[index as usize - 1];
-				index -= 1;
-			}
-		}
-		children[index as usize] = Some(child);
+		let index = if stays_back {
+			count
+		} else {
+			children.copy_within(..count, 1);
+			0
+		};
+		children[index] = Some(child);
 		window.descendant_count += 1;
 	}
 
@@ -302,8 +293,7 @@ impl Window {
 		let Some(child) = child else {
 			return;
 		};
-		let index = find_child(cx, id, child);
-		if index < cx.ui.windows.window(id).descendant_count {
+		if let Some(index) = find_child(cx, id, child) {
 			cx.ui.windows.window_mut(id).descendant_count -= 1;
 			dispatch::close(cx, child);
 			let window = cx.ui.windows.window_mut(id);
@@ -365,19 +355,19 @@ impl Window {
 	/// controls, after its last, which the cursor goes back to the first of.
 	/// A disabled window (flag 0x200000), one paused by a modal loop (style
 	/// 8), or a window or parent of flag 0x1000 is none.
-	pub fn register_control(cx: &mut UiCx<'_>, id: WindowId, parent: Option<WindowId>) -> u32 {
+	pub fn register_control(cx: &mut UiCx<'_>, id: WindowId, parent: Option<WindowId>) {
 		let window = cx.ui.windows.window(id);
 		if window.flags & 0x200000 != 0 || window.style & 8 != 0 {
-			return 0;
+			return;
 		}
 		if window.flags & 0x1000 != 0 && parent.is_none() {
-			return 0;
+			return;
 		}
 		// The original reads a missing parent's flags; every control is made
 		// with a parent or the host window.
 		let owner = parent.expect("a control is made with a parent");
 		if cx.ui.windows.window(owner).flags & 0x1000 != 0 {
-			return 0;
+			return;
 		}
 		with_controls(cx, owner, |cx, controls| {
 			// The heap never refuses a node here, so the node is always
@@ -416,30 +406,26 @@ impl Window {
 			}
 		});
 		cx.ui.windows.window_mut(id).parent = Some(owner);
-		0
 	}
 
 	/// `child` made the window's front child (unless it stays at the back),
 	/// then the drawing order made again.
-	pub fn raise_child(cx: &mut UiCx<'_>, id: WindowId, child: Option<WindowId>) -> u32 {
+	pub fn raise_child(cx: &mut UiCx<'_>, id: WindowId, child: Option<WindowId>) {
 		if let Some(child) = child
 			&& cx.ui.windows.window(child).flags & 0x2000000 == 0
 		{
-			let mut index = find_child(cx, id, child);
-			let window = cx.ui.windows.window_mut(id);
-			if index < window.descendant_count {
-				let children = window
+			if let Some(index) = find_child(cx, id, child) {
+				let children = cx
+					.ui
+					.windows
+					.window_mut(id)
 					.descendants
 					.as_mut()
 					.expect("a window with children has their array");
-				while index > 0 {
-					children[index as usize] = children[index as usize - 1];
-					index -= 1;
-				}
+				children.copy_within(..index as usize, 1);
 				children[0] = Some(child);
 			}
 			window_manager::windows_update(cx);
 		}
-		0
 	}
 }

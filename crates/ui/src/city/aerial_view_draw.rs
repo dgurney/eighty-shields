@@ -116,12 +116,9 @@ pub fn aerial_view_art_key(art: i32) -> &'static [u8] {
 /// The scenario's first building whose Civilopedia key is `key`, case
 /// ignored, else 0x4f + art (0x00407460).
 pub fn aerial_view_building_of_key(gs: &GameState, key: &[u8], art: i32) -> i32 {
-	for b in 0..gs.scenario.building_count {
-		if same_ignoring_case(key, scenario::building(gs, b).civilopedia.view()) {
-			return b;
-		}
-	}
-	art + 0x4f
+	(0..gs.scenario.building_count)
+		.find(|&b| same_ignoring_case(key, scenario::building(gs, b).civilopedia.view()))
+		.unwrap_or(art + 0x4f)
 }
 
 /// The pieces of the walls (`AerialView::pieces`) by the pictures the
@@ -225,12 +222,10 @@ impl AerialView {
 	/// `art`'s picture (0x00407000): the one that took the art (`art_of`)
 	/// first, else the first of its key (`aerial_view_building_of_key`).
 	pub fn building_of(&self, gs: &GameState, art: i32) -> i32 {
-		for b in 0..AerialView::ART_SLOTS {
-			if self.art_of[b as usize] == art {
-				return b;
-			}
+		match self.art_of.iter().position(|&taken| taken == art) {
+			Some(b) => b as i32,
+			None => aerial_view_building_of_key(gs, aerial_view_art_key(art), art),
 		}
-		aerial_view_building_of_key(gs, aerial_view_art_key(art), art)
 	}
 
 	/// Whether the city has the art slot `b` (0x004075c0): a building of the scenario's
@@ -259,12 +254,9 @@ impl AerialView {
 		if same_ignoring_case(aerial_view_art_key(b), key) {
 			return b;
 		}
-		for art in -0xb..=0x4e {
-			if same_ignoring_case(aerial_view_art_key(art), key) {
-				return art;
-			}
-		}
-		AerialView::NO_ART
+		(-0xb..=0x4e)
+			.find(|&art| same_ignoring_case(aerial_view_art_key(art), key))
+			.unwrap_or(AerialView::NO_ART)
 	}
 
 	/// Building `b` takes `art` (0x004074b0), where it took no other and
@@ -391,10 +383,10 @@ impl AerialView {
 				draw_direct(cx, id, part(NO_RIVER), 0xcf, 0x23e);
 			}
 		}
-		if water >= AerialView::COAST && water < AerialView::FLOOD_PLAIN {
+		if (AerialView::COAST..AerialView::FLOOD_PLAIN).contains(&water) {
 			draw_direct(cx, id, part(COAST_BACK), 0, 0);
 		}
-		if water >= AerialView::WIDE_COAST && water < AerialView::FLOOD_PLAIN {
+		if (AerialView::WIDE_COAST..AerialView::FLOOD_PLAIN).contains(&water) {
 			draw_direct(cx, id, part(ISLAND_LEFT), 0, 0x1f8);
 		}
 		// A city that trades over water, by the coast or the flood plain.
@@ -409,14 +401,11 @@ impl AerialView {
 		for row in 0..AerialView::ROWS {
 			for column in (0..AerialView::COLUMNS).rev() {
 				let what = view_lot(cx.ui, view(cx.ui, id), row, column);
-				let k = if what == AerialView::ROAD_END {
-					16
-				} else if what == AerialView::ROAD_PIECE {
-					17
-				} else if what == AerialView::ROAD_MAIN {
-					15
-				} else {
-					continue;
+				let k = match what {
+					AerialView::ROAD_END => 16,
+					AerialView::ROAD_PIECE => 17,
+					AerialView::ROAD_MAIN => 15,
+					_ => continue,
 				};
 				let sprite = view(cx.ui, id).road_sprites[k];
 				let (x, y) = (corner_x(cx.ui, row, column), corner_y(cx.ui, row, column));
@@ -430,7 +419,7 @@ impl AerialView {
 	fn town(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		let city = city_of(view(cx.ui, id));
 		let layout = view(cx.ui, id).layout;
-		palisaded(cx.gs, city) && !(palisaded(cx.gs, city) && layout > 0)
+		palisaded(cx.gs, city) && layout <= 0
 	}
 
 	/// The walls behind the city (0x004123d0): their shadows and the back
@@ -520,13 +509,13 @@ impl AerialView {
 	/// the hit map where the city has it; none draws nothing.
 	pub fn draw_landmark(cx: &mut UiCx<'_>, id: WindowId, art: i32) {
 		// The building that took the art; none draws nothing.
-		let mut b = 0;
-		while view(cx.ui, id).art_of[b as usize] != art {
-			b += 1;
-			if b >= AerialView::ART_SLOTS {
-				return;
-			}
-		}
+		let Some(b) = view(cx.ui, id)
+			.art_of
+			.iter()
+			.position(|&taken| taken == art)
+		else {
+			return;
+		};
 		// Where the original game's landmark stands.
 		let (x, y) = match art {
 			0x08 => (0, 0x124),
@@ -553,18 +542,15 @@ impl AerialView {
 		};
 		let draw_it = |cx: &mut UiCx<'_>| {
 			let v = view(cx.ui, id);
-			let (shadow, sprite) = (
-				v.building_shadows[b as usize],
-				v.building_sprites[b as usize],
-			);
+			let (shadow, sprite) = (v.building_shadows[b], v.building_sprites[b]);
 			draw_shadow(cx, id, shadow, x, y);
 			draw_direct(cx, id, sprite, x, y);
-			draw_hit(cx, id, sprite, x, y, b);
+			draw_hit(cx, id, sprite, x, y, b as i32);
 		};
-		if view(cx.ui, id).landmark_twice[b as usize] > 0 {
+		if view(cx.ui, id).landmark_twice[b] > 0 {
 			draw_it(cx);
 		}
-		if view(cx.ui, id).city_has(cx.gs, b) {
+		if view(cx.ui, id).city_has(cx.gs, b as i32) {
 			draw_it(cx);
 		}
 	}
@@ -606,10 +592,7 @@ impl AerialView {
 			for column in 0..18 {
 				let i = row * 18 + column;
 				// The ways it leaves: right, down, left and up.
-				let mut ways = 0u32;
-				if road(cx.ui, i + 1) == 1 {
-					ways = 1;
-				}
+				let mut ways = u32::from(road(cx.ui, i + 1) == 1);
 				if road(cx.ui, i + 18) == 1 {
 					ways |= 2;
 				}
@@ -619,7 +602,7 @@ impl AerialView {
 				if row > 0 && road(cx.ui, i - 18) == 1 {
 					ways |= 8;
 				}
-				if road(cx.ui, i) == -1 || road(cx.ui, i) == 0 {
+				if matches!(road(cx.ui, i), -1 | 0) {
 					ways = 0;
 				}
 				// The main road's lots, to its right and left, take the roads
@@ -647,26 +630,24 @@ impl AerialView {
 		}
 	}
 
-	/// The road's corner nearest to the lot at (row, column) (0x00415040):
-	/// of the main road's lots' two upper corners (an odd row's only the
-	/// even ones), the first of the least squared distance, written where
-	/// one is nearer than none.
+	/// The road's corner nearest to the lot at (row, column) (0x00415040),
+	/// as its row and column: of the main road's lots' two upper corners (an
+	/// odd row's only the even ones), the first of the least squared
+	/// distance under 0xfffffff, or none.
 	pub fn nearest_road(
 		ui: &InterfaceState,
 		view: &AerialView,
 		row: i32,
 		column: i32,
-		road_row: &mut i32,
-		road_column: &mut i32,
-	) {
+	) -> Option<(i32, i32)> {
 		let mut best = 0xfffffff;
+		let mut nearest = None;
 		let mut take = |r: i32, k: i32, distance: i32| {
 			if distance >= best {
 				return;
 			}
 			best = distance;
-			*road_row = r;
-			*road_column = k;
+			nearest = Some((r, k));
 		};
 		for r in 0..AerialView::ROWS {
 			for k in 0..AerialView::COLUMNS {
@@ -685,6 +666,7 @@ impl AerialView {
 				}
 			}
 		}
+		nearest
 	}
 
 	/// A road from the corner at (row, column) to (to_row, to_column)
@@ -699,38 +681,38 @@ impl AerialView {
 		to_column: i32,
 		from_row: i32,
 		from_column: i32,
-		mut row_done: i32,
-		mut column_done: i32,
-	) -> u32 {
+		mut row_done: bool,
+		mut column_done: bool,
+	) -> bool {
 		if row == -1 || row == 14 || column == -1 || column == 18 {
-			return 0;
+			return false;
 		}
 		// A corner past the grid's last row (from a building's footprint
 		// below it) is no road's, where the original reads past the grid.
 		let at = (row * 18 + column) as u32 as usize;
 		let Some(&corner) = self.roads.get(at) else {
-			return 0;
+			return false;
 		};
 		if corner == -1 || corner == AerialView::EMPTY {
-			return 0;
+			return false;
 		}
 		if row == to_row && column == to_column {
 			self.roads[at] = 1;
-			return 1;
+			return true;
 		}
 		let row_step = if row > to_row { -1 } else { 1 };
 		let column_step = if column > to_column { -1 } else { 1 };
 		if to_row == from_row {
-			row_done = 1;
+			row_done = true;
 		}
 		if to_column == from_column {
-			column_done = 1;
+			column_done = true;
 		}
 		let (rows_left, columns_left) = (to_row - row, to_column - column);
 		// The four ways to try in order, and whether each is still open:
 		// along the longer way first, toward the target, then back from it.
-		let row_open = !(row_done != 0 && column != to_column);
-		let column_open = !(column_done != 0 && row != to_row);
+		let row_open = !(row_done && column != to_column);
+		let column_open = !(column_done && row != to_row);
 		let ways: [(i32, i32, bool); 4] = if (rows_left * row_step < columns_left * column_step
 			&& rows_left != 0)
 			|| columns_left == 0
@@ -754,12 +736,12 @@ impl AerialView {
 			if !open || (r == from_row && k == from_column) {
 				continue;
 			}
-			if self.route(r, k, to_row, to_column, row, column, row_done, column_done) != 0 {
+			if self.route(r, k, to_row, to_column, row, column, row_done, column_done) {
 				self.roads[at] = 1;
-				return 1;
+				return true;
 			}
 		}
-		0
+		false
 	}
 }
 
@@ -790,9 +772,12 @@ fn likely(rng: &mut Random) -> bool {
 	(rng.draw(0xc) as u32 & 0xffff) <= 7
 }
 
-/// A float's bits, as the stack holds a chance.
-fn bits(chance: f32) -> u32 {
-	chance.to_bits()
+/// The lots of a diagonal of the plan (0 the top right's, 28 the bottom
+/// left's), from its top to its bottom, as their rows and columns.
+fn diagonal_lots(diagonal: i32) -> impl Iterator<Item = (i32, i32)> {
+	let left = diagonal.min(16);
+	let (row, column) = (diagonal - left, 16 - left);
+	(0..(left + 1).min(AerialView::ROWS - row)).map(move |k| (row + k, column + k))
 }
 
 /// A lot of a road shape (`AerialView::road_to`): the lot, from the shape's
@@ -919,8 +904,11 @@ impl AerialView {
 			if lot(ui, v.layout, row + l.lot_dr, column + l.lot_dk) == AerialView::EMPTY {
 				continue;
 			}
-			AerialView::nearest_road(ui, v, r, k, &mut road_row, &mut road_column);
-			view_mut(ui, id).route(r, k, road_row, road_column, -1, -1, 0, 0);
+			if let Some((nearest_row, nearest_column)) = AerialView::nearest_road(ui, v, r, k) {
+				road_row = nearest_row;
+				road_column = nearest_column;
+			}
+			view_mut(ui, id).route(r, k, road_row, road_column, -1, -1, false, false);
 		}
 	}
 
@@ -1059,10 +1047,9 @@ impl AerialView {
 		row: i32,
 		column: i32,
 		spread: i32,
-		chance: u32,
-		roads: u8,
+		mut chance: f32,
+		roads: bool,
 	) {
-		let mut chance = chance;
 		let city = city_of(view(cx.ui, id));
 		let what = view_lot(cx.ui, view(cx.ui, id), row, column);
 		if what == AerialView::ROAD_MAIN
@@ -1073,7 +1060,7 @@ impl AerialView {
 		}
 		let modern = view(cx.ui, id).era >= 2;
 		let tower = what == AerialView::TOWER_LOW || what == AerialView::TOWER_HIGH;
-		if modern && roads != 0 && tower {
+		if modern && roads && tower {
 			AerialView::road_to(cx, id, 0, row, column);
 		}
 		// Houses next to a tower's lots (below and to the right) always stand.
@@ -1091,13 +1078,13 @@ impl AerialView {
 			for d in AROUND {
 				let next = view_lot(cx.ui, view(cx.ui, id), row + d[0], column + d[1]);
 				if next == AerialView::TOWER_LOW || next == AerialView::TOWER_HIGH {
-					chance = bits(2.0);
+					chance = 2.0;
 				}
 			}
 		}
 		// A lot drawn: its road where the roads are planned, else its house.
 		let house = |cx: &mut UiCx<'_>, r: i32, k: i32| {
-			if roads != 0 {
+			if roads {
 				let mut rng = seeded(lot_seed(cx.gs, city, r, k));
 				if likely(&mut rng) {
 					AerialView::road_to(cx, id, 0, r, k);
@@ -1106,7 +1093,7 @@ impl AerialView {
 				AerialView::draw_lot(cx, id, r, k, AerialView::HOUSE, 0);
 			}
 		};
-		if view(cx.ui, id).lot_drawn(row, column, chance) != 0 {
+		if view(cx.ui, id).lot_drawn(row, column, chance) {
 			house(cx, row, column);
 		}
 		if spread < 1 {
@@ -1130,7 +1117,7 @@ impl AerialView {
 		for &(dr, dk) in spills {
 			let (r, k) = (row + dr, column + dk);
 			let next = spread_rng.step() as f32;
-			if view(cx.ui, id).lot_drawn(r, k, bits(next)) != 0 {
+			if view(cx.ui, id).lot_drawn(r, k, next) {
 				house(cx, r, k);
 			}
 		}
@@ -1146,82 +1133,61 @@ impl AerialView {
 		let city = city_of(view(cx.ui, id));
 		// The city's generator.
 		let mut rng = seeded(city_seed(cx.gs, city));
-		for diagonal in 0..29 {
-			// From the top right's diagonal to the bottom left's: each from its
-			// top to its bottom.
-			let mut left = if diagonal < 17 { diagonal } else { 16 };
-			let mut column = 16 - left;
-			let mut row = diagonal - left;
-			loop {
-				let chance = rng.step() as f32;
-				let what = view_lot(cx.ui, view(cx.ui, id), row, column);
-				if what < 0 {
-					if what == AerialView::HOUSES
-						|| what == AerialView::TOWER_LOW
-						|| what == AerialView::TOWER_HIGH
-					{
-						AerialView::draw_houses(cx, id, row, column, 0, bits(chance), 1);
-					}
-				} else if what != view(cx.ui, id).building_of(cx.gs, 8)
-					&& what != view(cx.ui, id).building_of(cx.gs, 0x19)
+		// From the top right's diagonal to the bottom left's: each from its
+		// top to its bottom.
+		for (row, column) in (0..29).flat_map(diagonal_lots) {
+			let chance = rng.step() as f32;
+			let what = view_lot(cx.ui, view(cx.ui, id), row, column);
+			if what < 0 {
+				if what == AerialView::HOUSES
+					|| what == AerialView::TOWER_LOW
+					|| what == AerialView::TOWER_HIGH
 				{
-					// A building the city has gets its roads; one it lacks, its
-					// footprint's houses.
-					let shape = shape_of_art(cx.ui, AerialView::building_art(cx.gs, what));
-					let v = view(cx.ui, id);
-					let has = if what == 0x4e {
-						has_palace(cx.gs, v)
-					} else if what < cx.gs.scenario.building_count && sited(cx.gs, v, what) {
-						City::has_improvement(cx.gs, city, what, true)
-					} else {
-						false
-					};
-					if has {
-						AerialView::road_to(cx, id, shape, row, column);
-					} else {
-						AerialView::draw_houses(cx, id, row, column, shape, bits(chance), 1);
-					}
+					AerialView::draw_houses(cx, id, row, column, 0, chance, true);
 				}
-				row += 1;
-				column += 1;
-				if row >= AerialView::ROWS {
-					break;
-				}
-				left -= 1;
-				if left < 0 {
-					break;
+			} else if what != view(cx.ui, id).building_of(cx.gs, 8)
+				&& what != view(cx.ui, id).building_of(cx.gs, 0x19)
+			{
+				// A building the city has gets its roads; one it lacks, its
+				// footprint's houses.
+				let shape = shape_of_art(cx.ui, AerialView::building_art(cx.gs, what));
+				let v = view(cx.ui, id);
+				let has = if what == 0x4e {
+					has_palace(cx.gs, v)
+				} else {
+					what < cx.gs.scenario.building_count
+						&& sited(cx.gs, v, what)
+						&& City::has_improvement(cx.gs, city, what, true)
+				};
+				if has {
+					AerialView::road_to(cx, id, shape, row, column);
+				} else {
+					AerialView::draw_houses(cx, id, row, column, shape, chance, true);
 				}
 			}
 		}
 	}
 
-	/// Whether the lot at (row, column) is drawn by `chance` (a float's
-	/// bits) (0x00415c10): always at 2; else where the chance over what is
-	/// left of 1 after its distance from the plan's middle (row 9, column
-	/// 7) by the plan's falloff, times 10, is over 9.
-	pub fn lot_drawn(&self, row: i32, column: i32, chance_bits: u32) -> u8 {
-		let chance = f32::from_bits(chance_bits);
+	/// Whether the lot at (row, column) is drawn by `chance` (0x00415c10):
+	/// always at 2; else where the chance over what is left of 1 after its
+	/// distance from the plan's middle (row 9, column 7) by the plan's
+	/// falloff, times 10, is over 9.
+	pub fn lot_drawn(&self, row: i32, column: i32, chance: f32) -> bool {
 		// Column rounded to float as the original stores it in its row's
 		// slot.
 		let left = f64::from(column as f32);
 		if chance == 2.0 {
-			return 1;
+			return true;
 		}
 		// How fast the chance falls off away from the plan's middle (row 9,
 		// column 7), by its size.
-		let falloff = if self.layout == 0 {
-			f64::from(0.33f32)
-		} else if self.layout == 1 || self.layout == 2 {
-			f64::from(0.12f32)
-		} else {
-			f64::from(chance)
+		let falloff = match self.layout {
+			0 => f64::from(0.33f32),
+			1 | 2 => f64::from(0.12f32),
+			_ => f64::from(chance),
 		};
-		let distance = |place: f64, middle: f64| {
-			// Its absolute value as the original's cdq, xor and sub give it.
-			let v = ftol(place - middle) as u32;
-			let sign = if v >> 31 != 0 { !0u32 } else { 0 };
-			((v ^ sign) - sign) as i32
-		};
+		// The original's absolute value, which leaves INT_MIN as it is.
+		let distance = |place: f64, middle: f64| ftol(place - middle).wrapping_abs();
 		let across = distance(left, 7.0);
 		let down = distance(f64::from(row), 9.0);
 		let steps = f64::from(across) + f64::from(down);
@@ -1232,7 +1198,7 @@ impl AerialView {
 			0.0
 		};
 		let value = (f64::from(chance) * boost) * 10.0;
-		u8::from(value > 9.0)
+		value > 9.0
 	}
 
 	/// The city drawn (0x004117d0): its landmarks and the ruins of those it
@@ -1249,19 +1215,21 @@ impl AerialView {
 		let global = cx.ui.aerial_view.id;
 		// The ruins of a landmark the city built but no longer has.
 		let ruins = |cx: &mut UiCx<'_>, art: i32, x: i32, y: i32, which: usize| {
-			for b in 0..AerialView::ART_SLOTS {
-				if view(cx.ui, id).art_of[b as usize] != art {
-					continue;
-				}
-				if cx.gs.cities[city].improvements_too.contains(b)
-					&& !view(cx.ui, global).city_has(cx.gs, b)
-				{
-					let v = view(cx.ui, id);
-					let (shadow, sprite) = (v.plot_shadows[which], v.plot_sprites[which]);
-					draw_shadow(cx, id, shadow, x, y);
-					draw(cx, id, sprite, x, y);
-				}
+			let Some(b) = view(cx.ui, id)
+				.art_of
+				.iter()
+				.position(|&taken| taken == art)
+			else {
 				return;
+			};
+			let b = b as i32;
+			if cx.gs.cities[city].improvements_too.contains(b)
+				&& !view(cx.ui, global).city_has(cx.gs, b)
+			{
+				let v = view(cx.ui, id);
+				let (shadow, sprite) = (v.plot_shadows[which], v.plot_sprites[which]);
+				draw_shadow(cx, id, shadow, x, y);
+				draw(cx, id, sprite, x, y);
 			}
 		};
 		let landmarks = |cx: &mut UiCx<'_>, arts: &[i32]| {
@@ -1296,163 +1264,136 @@ impl AerialView {
 				AerialView::draw_walls_front(cx, id);
 			}
 			for diagonal in 0..29 {
-				let mut left = if diagonal < 17 { diagonal } else { 16 };
-				let mut row = diagonal - left;
-				loop {
-					'lot: {
-						let column = 16 - left;
-						let layer = lot_layer(cx.ui, row, column);
-						let at = (row * AerialView::COLUMNS + column) as usize;
-						// A lot of the pass, or a building of the back layer that
-						// the city has, in the middle pass.
-						if layer != pass {
-							let what = view_lot(cx.ui, view(cx.ui, id), row, column);
-							if what < 0 {
-								break 'lot;
-							}
-							if what == 0x4e {
-								if !has_palace(cx.gs, view(cx.ui, id)) {
-									break 'lot;
-								}
-							} else if what >= cx.gs.scenario.building_count
-								|| !sited(cx.gs, view(cx.ui, id), what)
-								|| !City::has_improvement(cx.gs, city, what, true)
-							{
-								break 'lot;
-							}
-							if layer != 3 || pass != 1 {
-								break 'lot;
-							}
-						}
-						// A lot whose picture was chosen before (never: nothing
-						// sets one): a house of its kind, or its own building.
-						let chosen = view(cx.ui, id).lot_override[at];
-						if chosen != AerialView::EMPTY {
-							if chosen < 0 {
-								AerialView::draw_lot(
-									cx,
-									id,
-									row,
-									column,
-									AerialView::HOUSE,
-									(-chosen) as u32,
-								);
-							} else {
-								let what = view_lot(cx.ui, view(cx.ui, id), row, column);
-								AerialView::draw_lot(cx, id, row, column, what, 0);
-							}
-							break 'lot;
-						}
-						let chance = rng.step() as f32;
+				for (row, column) in diagonal_lots(diagonal) {
+					let layer = lot_layer(cx.ui, row, column);
+					let at = (row * AerialView::COLUMNS + column) as usize;
+					// A lot of the pass, or a building of the back layer that
+					// the city has, in the middle pass.
+					if layer != pass {
 						let what = view_lot(cx.ui, view(cx.ui, id), row, column);
-						let listed = what < cx.gs.scenario.building_count;
-						if what == AerialView::ROAD_END {
-							// The Longevity's art stands on the main road's end.
-							if view(cx.ui, id).has_art(cx.gs, 0x34) {
-								let longevity = view(cx.ui, id).building_of(cx.gs, 0x34);
-								AerialView::draw_lot(cx, id, row, column, longevity, 0);
+						if what < 0 {
+							continue;
+						}
+						if what == 0x4e {
+							if !has_palace(cx.gs, view(cx.ui, id)) {
+								continue;
 							}
-						} else if what < 0 {
-							if what == AerialView::HOUSES {
-								AerialView::draw_houses(cx, id, row, column, 0, bits(chance), 0);
-							} else if what == AerialView::TOWER_LOW
-								|| what == AerialView::TOWER_HIGH
-							{
-								AerialView::draw_lot(cx, id, row, column, what, 0);
-							} else if what == AerialView::PARK && row >= 2 {
-								// Wall Street, where the lot above the park has it.
-								let above = view_lot(cx.ui, view(cx.ui, id), row - 1, column);
-								if above == view(cx.ui, id).building_of(cx.gs, 0x3b) {
-									AerialView::draw_lot(cx, id, row - 1, column, above, 0);
-								}
-							}
-						} else {
-							if what == view(cx.ui, id).building_of(cx.gs, 8) {
-								AerialView::draw_landmark(cx, id, 8);
-								ruins(cx, 8, -0x3e, 0x1ab, small_ruins);
-							} else if what == view(cx.ui, id).building_of(cx.gs, ART_HARBOR) {
-								AerialView::draw_landmark(cx, id, ART_HARBOR);
-							} else if listed {
-								let v = view(cx.ui, id);
-								let has = if what == 0x4e {
-									has_palace(cx.gs, v)
-								} else {
-									what < cx.gs.scenario.building_count
-										&& sited(cx.gs, v, what)
-										&& City::has_improvement(cx.gs, city, what, true)
-								};
-								if has {
-									AerialView::draw_lot(cx, id, row, column, what, 0);
-								} else {
-									// Built but lacking (obsolete): an empty plot,
-									// unless the global view's city has it after
-									// all; never built: its footprint's houses.
-									let mut houses = true;
-									if what != -1
-										&& cx.gs.cities[city].improvements_too.contains(what)
-									{
-										let g = view(cx.ui, global);
-										let global_city = city_of(g);
-										houses = if what == 0x4e {
-											has_palace(cx.gs, g)
-										} else {
-											what < cx.gs.scenario.building_count
-												&& (scenario::building(cx.gs, what).flags
-													& Building::MUST_BE_NEAR_RIVER
-													== 0
-													|| g.water != AerialView::INLAND)
-												&& City::has_improvement(
-													cx.gs,
-													global_city,
-													what,
-													true,
-												)
-										};
-									}
-									if houses {
-										let shape = shape_of_art(
-											cx.ui,
-											AerialView::building_art(cx.gs, what),
-										);
-										AerialView::draw_houses(
-											cx,
-											id,
-											row,
-											column,
-											shape,
-											bits(chance),
-											0,
-										);
-									} else {
-										AerialView::draw_lot(
-											cx,
-											id,
-											row,
-											column,
-											AerialView::EMPTY_PLOT,
-											0,
-										);
-									}
-								}
-							}
-							// The United Nations' lot draws the harbour too, where
-							// the city has both arts.
-							let v = view(cx.ui, id);
-							if what == v.building_of(cx.gs, 0x31)
-								&& v.has_art(cx.gs, 0x31)
-								&& v.has_art(cx.gs, ART_HARBOR)
-							{
-								AerialView::draw_landmark(cx, id, ART_HARBOR);
-							}
+						} else if what >= cx.gs.scenario.building_count
+							|| !sited(cx.gs, view(cx.ui, id), what)
+							|| !City::has_improvement(cx.gs, city, what, true)
+						{
+							continue;
+						}
+						if layer != 3 || pass != 1 {
+							continue;
 						}
 					}
-					row += 1;
-					if row >= AerialView::ROWS {
-						break;
+					// A lot whose picture was chosen before (never: nothing
+					// sets one): a house of its kind, or its own building.
+					let chosen = view(cx.ui, id).lot_override[at];
+					if chosen != AerialView::EMPTY {
+						if chosen < 0 {
+							AerialView::draw_lot(
+								cx,
+								id,
+								row,
+								column,
+								AerialView::HOUSE,
+								(-chosen) as u32,
+							);
+						} else {
+							let what = view_lot(cx.ui, view(cx.ui, id), row, column);
+							AerialView::draw_lot(cx, id, row, column, what, 0);
+						}
+						continue;
 					}
-					left -= 1;
-					if left < 0 {
-						break;
+					let chance = rng.step() as f32;
+					let what = view_lot(cx.ui, view(cx.ui, id), row, column);
+					let listed = what < cx.gs.scenario.building_count;
+					if what == AerialView::ROAD_END {
+						// The Longevity's art stands on the main road's end.
+						if view(cx.ui, id).has_art(cx.gs, 0x34) {
+							let longevity = view(cx.ui, id).building_of(cx.gs, 0x34);
+							AerialView::draw_lot(cx, id, row, column, longevity, 0);
+						}
+					} else if what < 0 {
+						if what == AerialView::HOUSES {
+							AerialView::draw_houses(cx, id, row, column, 0, chance, false);
+						} else if what == AerialView::TOWER_LOW || what == AerialView::TOWER_HIGH {
+							AerialView::draw_lot(cx, id, row, column, what, 0);
+						} else if what == AerialView::PARK && row >= 2 {
+							// Wall Street, where the lot above the park has it.
+							let above = view_lot(cx.ui, view(cx.ui, id), row - 1, column);
+							if above == view(cx.ui, id).building_of(cx.gs, 0x3b) {
+								AerialView::draw_lot(cx, id, row - 1, column, above, 0);
+							}
+						}
+					} else {
+						if what == view(cx.ui, id).building_of(cx.gs, 8) {
+							AerialView::draw_landmark(cx, id, 8);
+							ruins(cx, 8, -0x3e, 0x1ab, small_ruins);
+						} else if what == view(cx.ui, id).building_of(cx.gs, ART_HARBOR) {
+							AerialView::draw_landmark(cx, id, ART_HARBOR);
+						} else if listed {
+							let v = view(cx.ui, id);
+							let has = if what == 0x4e {
+								has_palace(cx.gs, v)
+							} else {
+								what < cx.gs.scenario.building_count
+									&& sited(cx.gs, v, what)
+									&& City::has_improvement(cx.gs, city, what, true)
+							};
+							if has {
+								AerialView::draw_lot(cx, id, row, column, what, 0);
+							} else {
+								// Built but lacking (obsolete): an empty plot,
+								// unless the global view's city has it after
+								// all; never built: its footprint's houses.
+								let houses = if what != -1
+									&& cx.gs.cities[city].improvements_too.contains(what)
+								{
+									let g = view(cx.ui, global);
+									let global_city = city_of(g);
+									if what == 0x4e {
+										has_palace(cx.gs, g)
+									} else {
+										what < cx.gs.scenario.building_count
+											&& (scenario::building(cx.gs, what).flags
+												& Building::MUST_BE_NEAR_RIVER
+												== 0
+												|| g.water != AerialView::INLAND)
+											&& City::has_improvement(cx.gs, global_city, what, true)
+									}
+								} else {
+									true
+								};
+								if houses {
+									let shape =
+										shape_of_art(cx.ui, AerialView::building_art(cx.gs, what));
+									AerialView::draw_houses(
+										cx, id, row, column, shape, chance, false,
+									);
+								} else {
+									AerialView::draw_lot(
+										cx,
+										id,
+										row,
+										column,
+										AerialView::EMPTY_PLOT,
+										0,
+									);
+								}
+							}
+						}
+						// The United Nations' lot draws the harbour too, where
+						// the city has both arts.
+						let v = view(cx.ui, id);
+						if what == v.building_of(cx.gs, 0x31)
+							&& v.has_art(cx.gs, 0x31)
+							&& v.has_art(cx.gs, ART_HARBOR)
+						{
+							AerialView::draw_landmark(cx, id, ART_HARBOR);
+						}
 					}
 				}
 			}

@@ -60,10 +60,10 @@ pub fn ftol(v: f64) -> u32 {
 	civ3_base::x86::ftol(v) as u32
 }
 
-/// `r` made its part within the surface's clip: whether any is left.
-pub fn clip(surface: &Surface, r: &mut Rect) -> bool {
-	*r = r.intersect(*surface.clip_rect());
-	!r.empty()
+/// The part of `r` within the surface's clip, or none where none is left.
+pub fn clip(surface: &Surface, r: Rect) -> Option<Rect> {
+	let r = r.intersect(*surface.clip_rect());
+	(!r.empty()).then_some(r)
 }
 
 /// The 16-bit pixel at byte `at` of `pixels`, little-endian as x86 stores
@@ -192,7 +192,7 @@ pub(crate) fn scaled_rect(
 	height: i32,
 	x: i32,
 	y: i32,
-	ratios: &Ratios,
+	ratios: Ratios,
 ) -> (Rect, u32, u32) {
 	let top = (y as u32) + ftol(f64::from(ratios.y));
 	let left = (x as u32) + ftol(f64::from(ratios.x));
@@ -247,7 +247,7 @@ fn plan(
 	x: i32,
 	y: i32,
 	s: &Scale,
-	ratios: &Ratios,
+	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
 	bytes: u32,
@@ -261,16 +261,16 @@ fn plan(
 		at.expect("a walked surface has pixels").0
 	};
 	if s.unscaled() {
-		let mut r = Rect {
+		let sprite = Rect {
 			left: x,
 			top: y,
 			right: ((width as u32) + (x as u32)) as i32,
 			bottom: ((height as u32) + (y as u32)) as i32,
 		};
-		if !clip(surface, &mut r) {
+		let Some(r) = clip(surface, sprite) else {
 			surface.unlock(1);
 			return None;
-		}
+		};
 		let (left, top) = (r.left as u32, r.top as u32);
 		let from = (top - (y as u32)) * from_pitch - (x as u32) + left;
 		let to = lock(surface) + bytes * (to_pitch * top + left);
@@ -295,11 +295,11 @@ fn plan(
 		});
 	}
 	// Scaled: the rectangle from the ratios, and with them truncated, offset.
-	let (mut r, left, top) = scaled_rect(width, height, x, y, ratios);
-	if !clip(surface, &mut r) {
+	let (scaled, left, top) = scaled_rect(width, height, x, y, ratios);
+	let Some(r) = clip(surface, scaled) else {
 		surface.unlock(1);
 		return None;
-	}
+	};
 	let (to_left, to_top) = (r.left as u32, r.top as u32);
 	let to = lock(surface) + bytes * (to_pitch * to_top + to_left);
 	let to_next = bytes * (surface.get_pitch() - ((r.right as u32) - to_left));
@@ -394,7 +394,7 @@ fn run(
 		Walk::Scaled {
 			mut from,
 			mut to,
-			mut rows,
+			rows,
 			to_next,
 			next,
 			next_carry,
@@ -405,39 +405,40 @@ fn run(
 			backwards,
 			mut fractions,
 			count,
-		} => loop {
-			let mut counter = count | (step_x & 0xffff);
-			let mut fx = start_x & 0xffff;
-			loop {
-				let index = reads.index(to_pixels, from);
-				pixel(index, to_pixels, to);
-				fx += counter & 0xffff;
-				let carry = fx >> 16;
-				fx &= 0xffff;
-				from = if backwards {
-					from - (step_whole_x + carry)
-				} else {
-					from + (step_whole_x + carry)
-				};
-				to += bytes;
-				counter -= 0x10000;
-				if (counter as i32) < 0 {
-					break;
+		} => {
+			// The clip leaves at least one row.
+			for _ in 0..rows {
+				let mut counter = count | (step_x & 0xffff);
+				let mut fx = start_x & 0xffff;
+				loop {
+					let index = reads.index(to_pixels, from);
+					pixel(index, to_pixels, to);
+					fx += counter & 0xffff;
+					let carry = fx >> 16;
+					fx &= 0xffff;
+					from = if backwards {
+						from - (step_whole_x + carry)
+					} else {
+						from + (step_whole_x + carry)
+					};
+					to += bytes;
+					counter -= 0x10000;
+					if (counter as i32) < 0 {
+						break;
+					}
 				}
+				to += to_next;
+				let (stepped, carried) =
+					((fractions & 0xffff_0000) | fx).overflowing_add(step_y << 16);
+				fractions = stepped;
+				from += if carried { next_carry } else { next };
 			}
-			fractions = (fractions & 0xffff_0000) | fx;
-			to += to_next;
-			let before = fractions;
-			fractions += step_y << 16;
-			from += if fractions < before { next_carry } else { next };
-			rows -= 1;
-			if rows == 0 {
-				break;
-			}
-		},
+		}
 	}
 }
 
+/// The walk of the sprite onto the surface, where the clip leaves any of
+/// it, the surface unlocked after it.
 fn walk(
 	size: (i32, i32),
 	from: Source<'_>,
@@ -445,20 +446,19 @@ fn walk(
 	x: i32,
 	y: i32,
 	s: &Scale,
-	ratios: &Ratios,
+	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
 	bytes: u32,
 	mut pixel: impl FnMut(u8, &mut [u8], u32),
-) -> u32 {
+) {
 	let Some(planned) = plan(size, surface, x, y, s, ratios, from_pitch, to_pitch, bytes) else {
-		return 0;
+		return;
 	};
 	lend(surface.dc, from, |to, reads| {
 		run(planned, to, reads, bytes, &mut pixel)
 	});
 	surface.unlock(2);
-	0
 }
 
 /// Walk an 8-bit sprite (`size`, its width and height, and its pixels
@@ -472,14 +472,14 @@ pub fn walk_8_to_16(
 	x: i32,
 	y: i32,
 	s: &Scale,
-	ratios: &Ratios,
+	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
 	pixel: impl FnMut(u8, &mut [u8], u32),
-) -> u32 {
+) {
 	walk(
 		size, from, surface, x, y, s, ratios, from_pitch, to_pitch, 2, pixel,
-	)
+	);
 }
 
 /// Blend RGB555 pixels by `sixteenths`/16, matching jgl.dll's 15
@@ -501,14 +501,14 @@ pub fn walk_8_to_8(
 	x: i32,
 	y: i32,
 	s: &Scale,
-	ratios: &Ratios,
+	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
 	pixel: impl FnMut(u8, &mut [u8], u32),
-) -> u32 {
+) {
 	walk(
 		size, from, surface, x, y, s, ratios, from_pitch, to_pitch, 1, pixel,
-	)
+	);
 }
 
 #[cfg(test)]

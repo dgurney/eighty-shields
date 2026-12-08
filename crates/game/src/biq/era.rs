@@ -1,7 +1,6 @@
 //! The scenario's ERAS records: the four eras, with the names their
-//! researchers take. The clearing of their researchers' names, which the
-//! constructor calls (in the resize function, resize.rs), and their reader
-//! and write.
+//! researchers take. Their reader and write; their constructor is in the
+//! resize function (resize.rs).
 
 use civ3_base::crt::CrtFile;
 use civ3_base::{Fields, FixedString, fourcc};
@@ -30,19 +29,9 @@ pub struct Era {
 impl Era {
 	pub const TAG: u32 = fourcc(b"ERAS");
 
-	/// clear_researchers(): none used, each name empty (its first byte
-	/// cleared). The original leaves the address past the last name, which
-	/// no caller reads.
-	pub fn clear_researchers(&mut self) {
-		self.researcher_name_count = 0;
-		for name in &mut self.researcher_names {
-			name[0] = 0;
-		}
-	}
-
 	/// The record reader (reader.rs): the names alone, then the counts as
-	/// one group. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// one group.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.name);
@@ -50,19 +39,19 @@ impl Era {
 		r.field_of(&mut self.researcher_names);
 		let _ = r.field_of(&mut self.researcher_name_count) && r.field_of(&mut self.unknown_108);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
+	/// order.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.name);
 		w.one_field(&self.civilopedia_entry);
 		w.one_field(&self.researcher_names);
 		w.one_field(&self.researcher_name_count);
 		w.one_field(&self.unknown_108);
-		w.finish()
+		w.finish();
 	}
 }
 
@@ -74,13 +63,13 @@ impl Scenario {
 	/// original reads the record's bytes after the names; that name is
 	/// empty here.
 	pub fn researcher_name<'a>(cx: &'a mut Cx<'_>, index: u32) -> &'a [u8] {
-		let count = crate::state::scenario::record(&cx.gs.scenario.eras, index as i32)
-			.researcher_name_count as u16;
-		let mut pick = 0;
-		if count != 0 {
-			pick = ((cx.es.rand.rand() as i32 % i32::from(count)) as u32) & 0xffff;
-		}
 		let era = crate::state::scenario::record(&cx.gs.scenario.eras, index as i32);
+		let count = era.researcher_name_count as u16;
+		let pick = if count != 0 {
+			((cx.es.rand.rand() as i32 % i32::from(count)) as u32) & 0xffff
+		} else {
+			0
+		};
 		match era.researcher_names.get(pick as usize) {
 			Some(name) => name.view(),
 			None => b"",

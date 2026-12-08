@@ -51,23 +51,15 @@ impl Resource {
 
 	/// The default name and an empty entry, no tech, the rest 0.
 	pub fn new() -> Self {
-		let mut r = Self::default();
-		r.unread = 0;
-		r.name.assign_padded(STR_GOOD_NAME);
-		r.civilopedia_entry.assign_padded(b"");
-		r.r#type = 0;
-		r.appearance_ratio = 0;
-		r.disappearance_probability = 0;
-		r.icon = 0;
-		r.required_tech = -1;
-		r.food = 0;
-		r.shields = 0;
-		r.commerce = 0;
-		r
+		Self {
+			name: FixedString::from_text(STR_GOOD_NAME),
+			required_tech: -1,
+			..Self::default()
+		}
 	}
 
-	/// read(stream): the record from its length on. Returns fseek's result.
-	pub fn read(&mut self, file: &mut CrtFile) -> i32 {
+	/// read(stream): the record from its length on.
+	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.name);
@@ -80,23 +72,22 @@ impl Resource {
 		// The yields as one read.
 		r.span(&mut *self, original_offset!(Resource, "food"), 0xc);
 		self.unread = r.left();
-		r.finish() as i32
+		r.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
-	/// order, the yields as one as it reads them. Returns fseek's result.
-	pub fn write(&mut self, file: &mut CrtFile) -> i32 {
-		let r = &*self;
+	/// order, the yields as one as it reads them.
+	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&r.name);
-		w.one_field(&r.civilopedia_entry);
-		w.one_field(&r.r#type);
-		w.one_field(&r.appearance_ratio);
-		w.one_field(&r.disappearance_probability);
-		w.one_field(&r.icon);
-		w.one_field(&r.required_tech);
-		w.span(r, original_offset!(Resource, "food"), 0xc);
-		w.finish()
+		w.one_field(&self.name);
+		w.one_field(&self.civilopedia_entry);
+		w.one_field(&self.r#type);
+		w.one_field(&self.appearance_ratio);
+		w.one_field(&self.disappearance_probability);
+		w.one_field(&self.icon);
+		w.one_field(&self.required_tech);
+		w.span(self, original_offset!(Resource, "food"), 0xc);
+		w.finish();
 	}
 
 	/// Its type: a luxury or a strategic resource is one that trades, a

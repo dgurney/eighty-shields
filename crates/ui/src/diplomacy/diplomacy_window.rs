@@ -8,7 +8,6 @@ use civ3_engine::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy};
 use civ3_engine::pcx::SurfaceOwner;
 use civ3_engine::regions::WindowId;
 use civ3_game::audio_policy::play_sound_effect;
-use civ3_game::interface::Network;
 use civ3_game::labels;
 use civ3_game::net::message::{HEAD_SIZE, MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
@@ -19,13 +18,12 @@ use civ3_game::state::scenario;
 use crate::advisors::AdvisorWords;
 use crate::controls::context_menu_items::window_dismiss;
 use crate::controls::window::{window_close, window_open};
-use crate::diplomacy_form::{DiplomacyForm, MessageList, MessageNode, MessageNodeRef};
+use crate::diplomacy_form::{DiplomacyForm, MessageList, MessageNode};
 use crate::diplomacy_text::{form, form_mut, is_person, line_height, surface_of};
 use crate::engine::form::{ModalPoll, SurfaceAt, Window};
 use crate::engine::window::message_pump::pump_messages_idle;
 use crate::image_strings::*;
 use crate::main::main_screen::{frame_popup, label_at};
-use crate::net::layer::hr;
 use crate::popup::{Popup, PopupChoices};
 use crate::state::UiCx;
 use crate::text_field::TextField;
@@ -84,22 +82,18 @@ impl DiplomacyForm {
 	/// whose two players has left the game closes the screen; then the
 	/// advisor's words, which fade out a step each 50 ms once they have
 	/// stood their time, and at the last step are said anew, with the
-	/// screen's sound and its paint. 1.
-	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	/// screen's sound and its paint.
+	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) {
 		crate::net::poll::poll(cx);
 		let other = form(cx, id).other;
 		let screen = cx.ui.screen_player();
 		if is_multiplayer(cx.gs) && (!in_game(cx, other) || !in_game(cx, screen)) {
 			DiplomacyForm::close_form(cx, id);
-			return 1;
+			return;
 		}
 		let f = form(cx, id);
 		if milliseconds().wrapping_sub(f.fade_time) > 0x32 && f.advice_fades != 0 {
-			let shade = if f.advice_shade + 0x33 > 0xff {
-				0xff
-			} else {
-				f.advice_shade + 0x33
-			};
+			let shade = (f.advice_shade + 0x33).min(0xff);
 			form_mut(cx, id).advice_shade = shade;
 			if shade == 0xff {
 				let f = form_mut(cx, id);
@@ -125,7 +119,6 @@ impl DiplomacyForm {
 			f.advice_fades = 1;
 			f.fade_time = milliseconds();
 		}
-		1
 	}
 
 	/// The window opened (0x00505bb0, slot 0x4): the menu bar dismissed, the
@@ -153,7 +146,7 @@ impl DiplomacyForm {
 			let war = me.at_war[other as usize] != 0;
 			let race = cx.gs.players[other as usize].race;
 			let group = scenario::civilization(cx.gs, race).culture_group;
-			let theme = (if late { 2u32 } else { 0 }) + (if war { 0 } else { 1 });
+			let theme = 2 * u32::from(late) + u32::from(!war);
 			// A culture group past the five that the table has is none of
 			// its tunes.
 			let name = 5u32.wrapping_mul(theme).wrapping_add(group as u32);
@@ -178,7 +171,7 @@ impl DiplomacyForm {
 	/// art closed unless `keep_art`. In a network game also the table
 	/// cleared, a meeting's deals ended, and the lists of what can be traded
 	/// and said made anew.
-	pub fn leave(cx: &mut UiCx<'_>, id: WindowId, keep_art: u8) {
+	pub fn leave(cx: &mut UiCx<'_>, id: WindowId, keep_art: bool) {
 		form_mut(cx, id).is_open = 0;
 		dispatch::end_modal(cx, id);
 		window_close(cx, id);
@@ -187,7 +180,7 @@ impl DiplomacyForm {
 		}
 		let tune = cx.gs.diplomacy_music;
 		SoundProxy::fade_out(cx.es, tune, 2000);
-		if keep_art == 0 {
+		if !keep_art {
 			DiplomacyForm::with_leader(cx, id, |cx, leader| leader.close(cx));
 		}
 		if !is_multiplayer(cx.gs) {
@@ -199,17 +192,7 @@ impl DiplomacyForm {
 		mp.in_audience = 0;
 		mp.we_have_not_accepted = 1;
 		mp.they_have_not_accepted = 1;
-		let f = form_mut(cx, id);
-		f.their_proposal = 0;
-		let other = f.other as usize;
-		f.their_offers[other].clear();
-		f.our_offers[other].clear();
-		if f.meeting != 0 {
-			DiplomacyForm::end_meeting(cx, id);
-		}
-		let f = form_mut(cx, id);
-		f.first_their_offer = 0;
-		f.first_our_offer = 0;
+		DiplomacyForm::clear_table(cx, id);
 		DiplomacyForm::assemble_tradable_items(cx, id);
 		DiplomacyForm::reset_our_message_choices(cx, id);
 	}
@@ -217,8 +200,7 @@ impl DiplomacyForm {
 	/// Whether the player leaves a meeting, or with war declared, on
 	/// `other` (0x0050dbc0): a popup says that it cannot where a treaty
 	/// binds the two [guess: an alliance], else asks.
-	pub fn confirm_war(cx: &mut UiCx<'_>, id: WindowId, other: i32) -> bool {
-		let _ = id;
+	pub fn confirm_war(cx: &mut UiCx<'_>, other: i32) -> bool {
 		frame_popup(cx, |cx, popup| {
 			let ask = |cx: &mut UiCx<'_>, key: &[u8]| {
 				set_script_text(cx, popup, key, !0u32 as i32, 0);
@@ -239,8 +221,7 @@ impl DiplomacyForm {
 	/// player's own command): of the others in the game that it has met,
 	/// each with its formal name and whether the two are at war; the one
 	/// chosen, or -1 where there is none to choose.
-	pub fn choose_player(cx: &mut UiCx<'_>, id: WindowId, me: i32) -> i32 {
-		let _ = id;
+	pub fn choose_player(cx: &mut UiCx<'_>, me: i32) -> i32 {
 		frame_popup(cx, |cx, popup| {
 			cx.ui.popup_player_list = 6;
 			let script = cx.ui.script_path.view().to_vec();
@@ -249,13 +230,10 @@ impl DiplomacyForm {
 			// Each other player in the game whom it has met: the
 			// civilization's formal name, then at war or at peace with it.
 			for p in 1..32 {
-				if p == me {
-					continue;
-				}
-				if !in_game(cx, p) {
-					continue;
-				}
-				if cx.gs.players[me as usize].contact[p as usize] & Player::HAS_CONTACT == 0 {
+				if p == me
+					|| !in_game(cx, p)
+					|| cx.gs.players[me as usize].contact[p as usize] & Player::HAS_CONTACT == 0
+				{
 					continue;
 				}
 				cx.es.temp_str.chars[0] = 0;
@@ -332,14 +310,13 @@ impl DiplomacyForm {
 	/// person in a network game Escape ends the audience for both and
 	/// Return sends the chat's line, as the character 0x60 does anywhere in
 	/// a network game, and with those keys the characters h, a and n send
-	/// an expression of the player's instead [guess]. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> i32 {
+	/// an expression of the player's instead [guess].
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) {
 		if key == 0x1b || key == 0xd {
 			let other = form(cx, id).other;
 			let send = |cx: &mut UiCx<'_>, expression: i32| {
 				let me = cx.ui.screen_player();
 				crate::net::senders::send_expression(cx, me, other, expression);
-				1
 			};
 			if is_person(cx, other) && cx.gs.game.is_offline_mp == 0 {
 				// With a person of a network game: an expression of the
@@ -360,17 +337,16 @@ impl DiplomacyForm {
 					} else {
 						DiplomacyForm::close_form(cx, id);
 					}
-					return 1;
+					return;
 				}
 				if is_multiplayer(cx.gs) {
-					DiplomacyForm::send_chat(cx, id);
-					return 1;
+					return DiplomacyForm::send_chat(cx, id);
 				}
 			} else {
 				let f = form(cx, id);
 				let asks = f.meeting != 0 || f.outcome == 5;
 				// Leaving a meeting, or with war declared, asks first.
-				if !asks || DiplomacyForm::confirm_war(cx, id, other) {
+				if !asks || DiplomacyForm::confirm_war(cx, other) {
 					DiplomacyForm::close_form(cx, id);
 				}
 			}
@@ -378,25 +354,6 @@ impl DiplomacyForm {
 		if character == 0x60 && is_multiplayer(cx.gs) {
 			DiplomacyForm::send_chat(cx, id);
 		}
-		1
-	}
-
-	/// A key's press or release (0x00507290, slot 0x148): Tab's, the voice
-	/// chat's key, starts the player's transmission to the other and ends
-	/// it; then the window's.
-	pub fn route_key(cx: &mut UiCx<'_>, id: WindowId, key: i32, down: u32) {
-		// Tab is the voice chat's key: held, the player talks to the other.
-		if key == 9 {
-			if down != 0 {
-				let other = form(cx, id).other;
-				let player = cx.ui.mp_player_record(other as u32).id;
-				voice_transmit_to(player);
-				Window::route_key(cx, id, 9, down);
-				return;
-			}
-			crate::net::layer_state::voice_transmit_stop();
-		}
-		Window::route_key(cx, id, key as u32, down);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x00504670): the
@@ -456,16 +413,14 @@ impl DiplomacyForm {
 		f.leader_time = 0;
 		f.advice_stays = 0;
 		f.can_say = [0; 7];
-		for k in 0..DiplomacyForm::CATEGORY_COUNT as usize {
-			f.expanded[k] = 0;
-			f.our_open[k] = 0;
-			f.their_open[k] = 0;
-			f.our_counts[k] = 0;
-			f.their_counts[k] = 0;
-		}
-		for p in 0..32 {
-			f.their_offers[p].clear();
-			f.our_offers[p].clear();
+		f.expanded = [0; 11];
+		f.our_open = [0; 11];
+		f.their_open = [0; 11];
+		f.our_counts = [0; 11];
+		f.their_counts = [0; 11];
+		for (theirs, ours) in f.their_offers.iter_mut().zip(&mut f.our_offers) {
+			theirs.clear();
+			ours.clear();
 		}
 		f.our_choices.clear();
 		f.their_message = -1;
@@ -518,6 +473,23 @@ impl DiplomacyForm {
 		Player::end_deal_item(&mut cx.rules(), other, screen, 0, 0, 0);
 	}
 
+	/// The table cleared, as the original does it inline wherever a trade
+	/// ends: the AI's proposal over, both sides' offers deleted, a meeting
+	/// ended with its deals, and the table's first rows reset.
+	pub fn clear_table(cx: &mut UiCx<'_>, id: WindowId) {
+		let f = form_mut(cx, id);
+		f.their_proposal = 0;
+		let other = f.other as usize;
+		f.their_offers[other].clear();
+		f.our_offers[other].clear();
+		if f.meeting != 0 {
+			DiplomacyForm::end_meeting(cx, id);
+		}
+		let f = form_mut(cx, id);
+		f.first_their_offer = 0;
+		f.first_our_offer = 0;
+	}
+
 	/// The screen's idle (0x0051b4e0, which the window's run takes): the
 	/// global form's parts drawn since it last ran put on the screen
 	/// (0x0051b270). Where the window is shown, the leader's art first drawn
@@ -526,8 +498,8 @@ impl DiplomacyForm {
 	/// part drawn again (the player's choices, taller in a trade, their
 	/// list, ours, both shorter by the chat in a network game with a person,
 	/// the table, the advisor's words and the expressions, whose height is
-	/// the radio buttons') and always the leader's. The flags cleared; 1.
-	pub fn show_drawn(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	/// the radio buttons') and always the leader's. The flags cleared.
+	pub fn show_drawn(cx: &mut UiCx<'_>, id: WindowId) {
 		if Window::shown(cx, id) != 0 {
 			let leader_surface = SurfaceAt::Engine(form(cx, id).leader_surface.0);
 			let since = form(cx, id).leader_time;
@@ -558,9 +530,9 @@ impl DiplomacyForm {
 			if form(cx, id).drawn_choices != 0 {
 				let mode = form(cx, id).mode;
 				let trading = if mode == 2 || mode == 3 { 0x8a } else { 0 };
-				let first = line_height(cx, surface);
-				let rows = 3 * first + line_height(cx, surface);
-				show(cx, 0x130, 0x15e, 0x1a8, 3 * rows + trading);
+				// The twelve lines under the other's words.
+				let height = 12 * line_height(cx, surface);
+				show(cx, 0x130, 0x15e, 0x1a8, height + trading);
 			}
 			if form(cx, id).drawn_theirs != 0 {
 				let room = list_room(cx);
@@ -590,7 +562,6 @@ impl DiplomacyForm {
 		f.drawn_table = 0;
 		f.drawn_advice = 0;
 		f.drawn_expressions = 0;
-		1
 	}
 
 	/// The leader's art lent out of the form to `f`, which takes the context
@@ -616,75 +587,44 @@ pub(crate) fn copy_leader(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// (0x0051b4e0) The diplomacy screen's modal loop's poll: the global form
-/// shown drawn.
+/// shown drawn; 1.
 pub fn diplomacy_form_idle(cx: &mut UiCx<'_>) -> u32 {
 	let form = cx.ui.diplomacy_form.id;
-	DiplomacyForm::show_drawn(cx, form) as u32
+	DiplomacyForm::show_drawn(cx, form);
+	1
 }
 
 /// The modal loop's poll of the diplomacy screen's run.
 pub(crate) const IDLE: ModalPoll = ModalPoll::DiplomacyFormIdle;
 
-/// The voice chat's transmission aimed at the session's player `id`
-/// (0x0049bd20): DVERR_NOTINITIALIZED, as voice is never up in the
-/// remaster.
-pub fn voice_transmit_to(id: u32) -> u32 {
-	let _ = id;
-	hr::VOICE_NOT_INITIALIZED
-}
-
-impl MessageNode {
-	/// Slot 0 (0x0051c8d0), its scalar deleting destructor: the node's
-	/// destructor does nothing; with bit 0 it is freed from its list's
-	/// nodes.
-	pub fn delete_with(list: &mut MessageList, node: MessageNodeRef, flags: u32) {
-		message_node_delete(list, node, flags);
-	}
-}
-
-/// The node's deleting destructor (0x0051c8d0): freed for bit 0.
-pub fn message_node_delete(list: &mut MessageList, node: MessageNodeRef, flags: u32) {
-	if flags & 1 != 0 {
-		list.nodes.remove(node);
-	}
-}
-
-/// The list's deleting destructor (0x0051c8f0), which deletes its nodes; a
-/// list is always its form's member, which the form's storage frees.
-pub fn message_list_delete(list: &mut MessageList, flags: u32) {
-	list.clear();
-	let _ = flags;
-}
-
-/// A choice appended to the list (0x0051c860): a node of the message, its
-/// argument and its lines, of the screen's node class.
-pub fn message_list_append(list: &mut MessageList, message: i32, arg: i32, lines: i32) {
-	let node = list.nodes.insert(MessageNode {
-		vtable: MessageNode::CLASS_VTABLE,
-		item: [message, arg, lines],
-		next: None,
-		prev: None,
-	});
-	if let Some(tail) = list.tail {
-		list.nodes[tail].next = Some(node);
-		list.nodes[node].prev = list.tail;
-		list.tail = Some(node);
-	} else {
-		list.head = Some(node);
-		list.tail = Some(node);
-	}
-	list.count += 1;
-}
-
 impl MessageList {
-	/// Its nodes deleted through their vtable, and it emptied, as the screen
-	/// does it inline.
+	/// A choice appended (0x0051c860): a node of the message, its argument
+	/// and its lines, of the screen's node class.
+	pub fn append(&mut self, message: i32, arg: i32, lines: i32) {
+		let node = self.nodes.insert(MessageNode {
+			vtable: MessageNode::CLASS_VTABLE,
+			item: [message, arg, lines],
+			next: None,
+			prev: None,
+		});
+		if let Some(tail) = self.tail {
+			self.nodes[tail].next = Some(node);
+			self.nodes[node].prev = self.tail;
+		} else {
+			self.head = Some(node);
+		}
+		self.tail = Some(node);
+		self.count += 1;
+	}
+
+	/// Its nodes deleted (each node's deleting destructor, 0x0051c8d0, frees
+	/// it from the list's nodes), and it emptied, as the screen does it
+	/// inline.
 	pub fn clear(&mut self) {
 		let mut node = self.head;
 		while let Some(at) = node {
-			let next = self.nodes[at].next;
-			MessageNode::delete_with(self, at, 1);
-			node = next;
+			node = self.nodes[at].next;
+			self.nodes.remove(at);
 		}
 		self.head = None;
 		self.tail = None;

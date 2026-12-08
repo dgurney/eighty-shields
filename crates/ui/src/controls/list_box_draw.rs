@@ -56,13 +56,10 @@ pub(crate) fn cursor_name(es: &EngineState, rows: &NameList) -> Option<Vec<u8>> 
 /// The cursor's row's lines (its item's tag), 0 where the cursor is past
 /// the last.
 fn cursor_lines(es: &EngineState, rows: &NameList) -> i32 {
-	match rows.list.cursor {
-		Some(node) => {
-			let item = es.name_nodes[node].item.expect("a row's item");
-			es.name_items[item].tag as i32
-		}
-		None => 0,
-	}
+	rows.list.cursor.map_or(0, |node| {
+		let item = es.name_nodes[node].item.expect("a row's item");
+		es.name_items[item].tag as i32
+	})
 }
 
 /// The cursor's row's item's tag set.
@@ -198,9 +195,7 @@ impl ListBox {
 			rows.list.advance(&cx.es.name_nodes);
 			let name = cursor_name(cx.es, rows);
 			let width = Surface::text_width(cx, surface, name.as_deref()) as i32;
-			if width > widest {
-				widest = width;
-			}
+			widest = widest.max(width);
 		}
 		let line_height = if cx.ui.windows.part::<ListBoxBase>(id).unknown_4c == -1 {
 			Surface::line_height(cx, surface) as i32
@@ -216,11 +211,11 @@ impl ListBox {
 			widest = p.width;
 		}
 		p.column_width = p.gap + box_unknown_40 * 2 + 2 + p.text_indent + widest;
-		if p.unknown_4c == -1 {
-			p.row_height = line_height + p.gap;
+		p.row_height = if p.unknown_4c == -1 {
+			line_height + p.gap
 		} else {
-			p.row_height = p.unknown_4c;
-		}
+			p.unknown_4c
+		};
 		let margins = p.margin * 2;
 		if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
 			p.window_width = p.width;
@@ -361,11 +356,9 @@ impl ListBox {
 		if p.column_count == 1 {
 			p.rows.seek(cx.es, top - 1);
 			let mut above = 0;
-			let mut k = row - top;
-			while k > 0 {
+			for _ in 0..row - top {
 				p.rows.list.advance(&cx.es.name_nodes);
 				above += cursor_lines(cx.es, &p.rows);
-				k -= 1;
 			}
 			let down = (p.row_height + p.gap) * above;
 			rect.bottom += down;
@@ -394,25 +387,27 @@ impl ListBox {
 			cx.es.name_items[item].unknown_8 != 0
 		};
 		set_clip(cx, id, &rect);
-		let mut drawn = 0;
-		if let Some(hook) = cx.ui.windows.part::<ListBox>(id).draw_row_background {
-			let row_id = list_box_id_at(cx, id, row);
-			let at = cx.ui.windows.part::<ListBox>(id).top + cx.ui.list_box_shown_row;
-			drawn = hook.call(cx, id, row_id, at, Some(&mut rect));
-		}
+		let mut drawn = match cx.ui.windows.part::<ListBox>(id).draw_row_background {
+			Some(hook) => {
+				let row_id = list_box_id_at(cx, id, row);
+				let at = cx.ui.windows.part::<ListBox>(id).top + cx.ui.list_box_shown_row;
+				hook.call(cx, id, row_id, at, Some(&mut rect))
+			}
+			None => 0,
+		};
 		set_styles(cx, id, None);
 		set_part_font(cx, id);
-		if !chosen {
-			set_styles(cx, id, None);
-		} else {
+		if chosen {
 			set_clip(cx, id, &rect);
 			let b = cx.ui.windows.part::<ListBox>(id);
-			let color = if b.unknown_18 != -1 {
-				b.unknown_18
-			} else {
+			let color = if b.unknown_18 == -1 {
 				b.part.background as i32
+			} else {
+				b.unknown_18
 			};
 			set_styles(cx, id, Some(color));
+		} else {
+			set_styles(cx, id, None);
 		}
 		let row_id = list_box_id_at(cx, id, row);
 		if drawn == 0 {
@@ -420,10 +415,8 @@ impl ListBox {
 				let p = cx.ui.windows.part::<ListBoxBase>(id);
 				let how = if chosen {
 					2
-				} else if p.hovered_row == row {
-					1
 				} else {
-					0
+					u32::from(p.hovered_row == row)
 				};
 				drawn = dispatch::draw_control_row(cx, parent, Some(id), row_id, how, &mut rect);
 				if drawn == 0 {
@@ -496,7 +489,7 @@ impl ListBox {
 		rect.left += indent + inset;
 		set_clip(cx, id, &rect);
 		draw_text(cx, id, &mut rect);
-		rect.left = rect.left - inset - indent;
+		rect.left -= inset + indent;
 		rect.right += inset;
 		set_clip(cx, id, &rect);
 		if !chosen || drawn != 0 {

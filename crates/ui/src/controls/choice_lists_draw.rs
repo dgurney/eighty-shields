@@ -85,10 +85,7 @@ fn cursor_item(
 /// The cursor's row's lines, which the radio list's measure keeps in its
 /// item (`unknown_8`): 0 without rows.
 fn cursor_lines(cx: &UiCx<'_>, l: Choices) -> i32 {
-	match cursor_item(cx, l) {
-		Some(item) => cx.es.name_items[item].unknown_8 as i32,
-		None => 0,
-	}
+	cursor_item(cx, l).map_or(0, |item| cx.es.name_items[item].unknown_8 as i32)
 }
 
 fn line_height(cx: &mut UiCx<'_>, l: Choices) -> i32 {
@@ -99,10 +96,7 @@ fn line_height(cx: &mut UiCx<'_>, l: Choices) -> i32 {
 fn row_height(cx: &mut UiCx<'_>, l: Choices) -> i32 {
 	let row = l.part(cx).row_height;
 	let lines = cursor_lines(cx, l);
-	if row > line_height(cx, l) * lines {
-		return row;
-	}
-	line_height(cx, l) * cursor_lines(cx, l)
+	row.max(line_height(cx, l) * lines)
 }
 
 /// The surface's three text styles and fonts from the list part's.
@@ -143,9 +137,7 @@ fn most_of_images(cx: &UiCx<'_>, l: Choices, height: bool) -> i32 {
 		let sprite = &cx.es.sprites[l.images(cx)[k].expect("the control's picture")];
 		if height { sprite.height } else { sprite.width }
 	};
-	let (a, b, k) = (of(0), of(1), of(2));
-	let ab = if a > b { a } else { b };
-	if k > ab { k } else { ab }
+	of(0).max(of(1)).max(of(2))
 }
 
 fn has_images(cx: &UiCx<'_>, l: Choices) -> bool {
@@ -184,9 +176,7 @@ fn widest_row(cx: &mut UiCx<'_>, l: Choices, mut each: impl FnMut(&mut UiCx<'_>,
 		};
 		let width =
 			<Surface as SurfaceTextMarkup>::text_width(cx, l.surface(), text.as_deref()) as i32;
-		if width > widest {
-			widest = width;
-		}
+		widest = widest.max(width);
 		each(cx, width);
 	}
 	widest
@@ -200,21 +190,15 @@ fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) -> u32 {
 	p.column_width = p.gap + p.text_indent + widest;
 	let row = p.row_height;
 	let baseline = <Surface as SurfaceTextAlignment>::baseline_height(cx, l.surface()) as i32;
-	let row_height = if row > baseline {
-		row
-	} else {
-		<Surface as SurfaceTextAlignment>::baseline_height(cx, l.surface()) as i32
-	};
 	let p = l.part_mut(cx);
-	p.row_height = row_height;
+	p.row_height = row.max(baseline);
 	let margins = p.margin + p.margin;
 	if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
 		p.window_width = p.width;
 		p.column_width = checked_div(p.width - margins, p.column_count, FUNCTION) - p.gap;
 	} else {
 		let natural = p.column_width * p.column_count + margins;
-		let asked = margins + p.width;
-		p.window_width = if asked > natural { asked } else { natural };
+		p.window_width = natural.max(margins + p.width);
 		p.column_width = checked_div(p.window_width - margins, p.column_count, FUNCTION) - p.gap;
 		p.window_width -= p.gap;
 	}
@@ -229,64 +213,60 @@ fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) -> u32 {
 }
 
 /// A row's place in the control: its corner and its height.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct RowPlace {
 	x: i32,
 	y: i32,
 	height: i32,
 }
 
-/// Row `row`'s place, the rows' cursor on it: false where there is no
-/// such row. The rows before it of more than one line push it down, those
-/// of the columns before it among them, as the original's.
-fn place_row(cx: &mut UiCx<'_>, l: Choices, row: i32, at: &mut RowPlace) -> bool {
+/// Row `row`'s place, the rows' cursor on it: none where there is no such
+/// row. The rows before it of more than one line push it down, those of
+/// the columns before it among them, as the original's.
+fn place_row(cx: &mut UiCx<'_>, l: Choices, row: i32) -> Option<RowPlace> {
 	let mut below = 0;
 	seek(cx, l, -1);
-	let mut k = row;
-	while k > 0 {
+	for _ in 0..row {
 		advance(cx, l);
-		k -= 1;
-		if l.part(cx).rows.list.cursor.is_none() || cursor_lines(cx, l) <= 1 {
-			continue;
+		if l.part(cx).rows.list.cursor.is_some() && cursor_lines(cx, l) > 1 {
+			below += row_height(cx, l) - l.part(cx).row_height;
 		}
-		below += row_height(cx, l) - l.part(cx).row_height;
 	}
 	let p = l.part(cx);
 	let (column_rows, gap) = (p.column_rows, p.gap);
 	let column = row / column_rows;
-	at.x = (p.column_width + gap) * column + p.margin;
-	at.y = below + (row - column * column_rows) * (p.row_height + gap) + (gap >> 1);
-	if row > p.rows.list.count - 1 {
-		return false;
+	let x = (p.column_width + gap) * column + p.margin;
+	let y = below + (row - column * column_rows) * (p.row_height + gap) + (gap >> 1);
+	if row > p.rows.list.count - 1 || !seek(cx, l, row) {
+		return None;
 	}
-	if !seek(cx, l, row) {
-		return false;
-	}
-	at.height = row_height(cx, l);
-	true
+	let height = row_height(cx, l);
+	Some(RowPlace { x, y, height })
 }
 
 /// The row's rectangle, offered to the parent to draw (`how`: 2 chosen, 1
 /// hovered, 0 neither); where it declines, its background copied from the
-/// parent's surface under it: whether it declined.
+/// parent's surface under it: whether it declined, and the rectangle as
+/// the parent leaves it.
 fn parent_declines(
 	cx: &mut UiCx<'_>,
 	l: Choices,
 	row: i32,
 	at: RowPlace,
 	how: u32,
-	rect: &mut UiRect,
-) -> bool {
+) -> (bool, UiRect) {
 	let p = l.part(cx);
-	rect.left = at.x;
-	rect.top = at.y;
-	rect.right = p.column_width + at.x;
-	rect.bottom = at.height + at.y;
+	let mut rect = UiRect {
+		left: at.x,
+		top: at.y,
+		right: p.column_width + at.x,
+		bottom: at.height + at.y,
+	};
 	let (px, py, column_width) = (p.x, p.y, p.column_width);
 	let parent = l.parent(cx).expect("a drawn control is in its parent");
 	let row_id = list_box_id_at(cx, l.id(), row);
-	if dispatch::draw_control_row(cx, parent, Some(l.id()), row_id, how, rect) != 0 {
-		return false;
+	if dispatch::draw_control_row(cx, parent, Some(l.id()), row_id, how, &mut rect) != 0 {
+		return (false, rect);
 	}
 	cx.with_surfaces(SurfaceAt::Form(parent), l.surface(), |calls, from, onto| {
 		from.copy_area(
@@ -300,7 +280,7 @@ fn parent_declines(
 			at.height as u32,
 		);
 	});
-	true
+	(true, rect)
 }
 
 /// The row's picture, centred in its height.
@@ -368,13 +348,9 @@ fn radio_row_at(cx: &mut UiCx<'_>, l: Choices, y: i32) -> bool {
 		} else {
 			0
 		};
-		let mut height = line_height(cx, l) * lines;
+		let height = line_height(cx, l) * lines;
 		let p = l.part(cx);
-		let least = p.gap + p.row_height;
-		if least > height {
-			height = least;
-		}
-		left -= height;
+		left -= height.max(p.gap + p.row_height);
 	}
 	true
 }
@@ -393,13 +369,6 @@ fn radio_tell_parent(cx: &mut UiCx<'_>, l: Choices) {
 	}
 	if let Some(parent) = l.parent(cx) {
 		dispatch::invoke_button(cx, parent, -1);
-	}
-}
-
-/// The radio list's callback of its chosen row, which nothing sets.
-fn radio_on_row(cx: &mut UiCx<'_>, l: Choices) {
-	if let Some(callback) = RadioListState::of(&cx.ui.windows, l.id()).on_row {
-		match callback {}
 	}
 }
 
@@ -432,11 +401,7 @@ impl RadioListState {
 		}
 		measure_images(cx, l);
 		let p = l.part_mut(cx);
-		p.column_rows = if count < p.most_column_rows {
-			count
-		} else {
-			p.most_column_rows
-		};
+		p.column_rows = count.min(p.most_column_rows);
 		if p.column_rows < count {
 			p.column_count = checked_div(count, p.column_rows, FUNCTION) + 1;
 			p.column_rows = checked_div(count, p.column_count, FUNCTION);
@@ -444,10 +409,11 @@ impl RadioListState {
 				p.column_rows += 1;
 			}
 		}
-		let mut width = 100000;
-		if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
-			width = checked_div(p.width, p.column_count, FUNCTION) - 2 * p.margin - p.text_indent;
-		}
+		let width = if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
+			checked_div(p.width, p.column_count, FUNCTION) - 2 * p.margin - p.text_indent
+		} else {
+			100000
+		};
 		let widest = widest_row(cx, l, |cx, w| {
 			let item = cursor_item(cx, l).expect("a row measured has its item");
 			cx.es.name_items[item].unknown_8 = (checked_div(w, width, FUNCTION) + 1) as u32;
@@ -459,33 +425,24 @@ impl RadioListState {
 	/// styles, its picture (of the chosen row, the row under the pointer or
 	/// another) where its parent leaves it, its text, and the chosen row's
 	/// dotted frame in the focus colour.
-	pub fn draw_radio_row(cx: &mut UiCx<'_>, id: WindowId, row: i32, chosen: u32) {
+	pub fn draw_radio_row(cx: &mut UiCx<'_>, id: WindowId, row: i32, chosen: bool) {
 		let l = Choices::Radio(id);
 		if l.parent(cx).is_none() {
 			return;
 		}
 		set_sprite_scale(cx);
 		set_styles(cx, l);
-		let mut at = RowPlace::default();
-		if !place_row(cx, l, row, &mut at) {
+		let Some(at) = place_row(cx, l, row) else {
 			return;
-		}
-		let mut rect = UiRect::default();
-		let hovered = l.part(cx).hovered_row == row;
-		let how = if chosen != 0 {
-			2
-		} else if hovered {
-			1
-		} else {
-			0
 		};
+		let hovered = l.part(cx).hovered_row == row;
+		let how = if chosen { 2 } else { u32::from(hovered) };
 		let state = RadioListState::of(&cx.ui.windows, id);
 		let (images, chosen_color, hover_color) =
 			(state.images, state.chosen_color, state.hover_color);
-		if parent_declines(cx, l, row, at, how, &mut rect)
-			&& let (Some(first), Some(second)) = (images[0], images[1])
-		{
-			if chosen != 0 {
+		let (declined, mut rect) = parent_declines(cx, l, row, at, how);
+		if declined && let (Some(first), Some(second)) = (images[0], images[1]) {
+			if chosen {
 				draw_picture(cx, l, second, at, &rect);
 				set_style0(cx, l, chosen_color);
 			} else if l.part(cx).hovered_row != row {
@@ -499,7 +456,7 @@ impl RadioListState {
 		rect.left += l.part(cx).text_indent;
 		draw_text(cx, l, &mut rect);
 		let focus = l.part(cx).focus_color;
-		if focus != -1 && chosen != 0 {
+		if focus != -1 && chosen {
 			rect.left -= 2;
 			let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
 			surface.draw_dotted_frame_rect(cx.es, Some(&rect), focus as u32);
@@ -526,32 +483,23 @@ impl CheckBoxState {
 	/// (0x0061e6e0) Row `row` drawn, checked or not: its picture (hovered,
 	/// checked or not) where its parent leaves it, then its text below the
 	/// font's descent.
-	pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32, checked: u32, unused: u32) -> u32 {
+	pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32, checked: bool) {
 		let l = Choices::Check(id);
 		if l.parent(cx).is_none() {
-			return 0;
+			return;
 		}
 		set_sprite_scale(cx);
-		let mut at = RowPlace::default();
-		if !place_row(cx, l, row, &mut at) {
-			return 0;
-		}
-		let mut rect = UiRect::default();
-		let hovered = l.part(cx).hovered_row == row;
-		let how = if checked != 0 {
-			2
-		} else if hovered {
-			1
-		} else {
-			0
+		let Some(at) = place_row(cx, l, row) else {
+			return;
 		};
+		let hovered = l.part(cx).hovered_row == row;
+		let how = if checked { 2 } else { u32::from(hovered) };
 		let images = CheckBoxState::of(&cx.ui.windows, id).images;
-		if parent_declines(cx, l, row, at, how, &mut rect)
-			&& let [Some(unchecked), Some(hover), Some(marked)] = images
-		{
+		let (declined, mut rect) = parent_declines(cx, l, row, at, how);
+		if declined && let [Some(unchecked), Some(hover), Some(marked)] = images {
 			let sprite = if l.part(cx).hovered_row == row {
 				hover
-			} else if checked != 0 {
+			} else if checked {
 				marked
 			} else {
 				unchecked
@@ -562,7 +510,6 @@ impl CheckBoxState {
 		rect.top += cx.es.fonts[font].descent;
 		rect.left += l.part(cx).text_indent;
 		draw_text(cx, l, &mut rect);
-		0
 	}
 }
 
@@ -595,7 +542,7 @@ pub fn radio_list_paint(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	}
 	let mut row = 0;
 	while row < l.part(cx).rows.list.count {
-		let chosen = u32::from(l.part(cx).selected == row);
+		let chosen = l.part(cx).selected == row;
 		RadioListState::draw_radio_row(cx, id, row, chosen);
 		row += 1;
 	}
@@ -628,10 +575,9 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 		radio_tell_parent(cx, l);
 		return 0;
 	}
-	RadioListState::draw_radio_row(cx, id, selected, 0);
+	RadioListState::draw_radio_row(cx, id, selected, false);
 	l.part_mut(cx).selected = row;
-	radio_on_row(cx, l);
-	RadioListState::draw_radio_row(cx, id, row, 1);
+	RadioListState::draw_radio_row(cx, id, row, true);
 	let p = l.part_mut(cx);
 	p.hovered_row = -1;
 	p.unknown_f8 = -1;
@@ -657,7 +603,7 @@ pub fn radio_list_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 			}
 		}
 		// VK_UP, VK_NUMPAD8
-		0x26 | 0x68 => p.selected = if old - 1 > 0 { old - 1 } else { 0 },
+		0x26 | 0x68 => p.selected = (old - 1).max(0),
 		// VK_RIGHT, VK_NUMPAD6
 		0x27 | 0x66 => {
 			p.selected = old - p.column_rows;
@@ -667,20 +613,18 @@ pub fn radio_list_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		}
 		// VK_DOWN, VK_NUMPAD2
 		0x28 | 0x62 => {
-			let last = p.rows.list.count - 1;
-			p.selected = if old + 1 < last { old + 1 } else { last };
+			p.selected = (old + 1).min(p.rows.list.count - 1);
 		}
 		_ => return 0,
 	}
 	p.hovered_row = -1;
 	p.unknown_f8 = -1;
 	if hover != -1 {
-		RadioListState::draw_radio_row(cx, id, hover, 0);
+		RadioListState::draw_radio_row(cx, id, hover, false);
 	}
-	RadioListState::draw_radio_row(cx, id, old, 0);
-	radio_on_row(cx, l);
+	RadioListState::draw_radio_row(cx, id, old, false);
 	let selected = l.part(cx).selected;
-	RadioListState::draw_radio_row(cx, id, selected, 1);
+	RadioListState::draw_radio_row(cx, id, selected, true);
 	Form::blit(cx, id);
 	1
 }

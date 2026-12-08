@@ -63,9 +63,9 @@ fn make_world(cx: &mut UiCx<'_>) {
 		let t = &mut cx.gs.tiles[tile];
 		let r#type = lcg.next() % 14;
 		let base = lcg.next() % 14;
-		t.flags[1] = r#type << 12 | base << 8;
+		t.flags[1] = (r#type << 12) | (base << 8);
 		let file = lcg.next() % 9;
-		t.art = (file << 8 | lcg.next() % 81) as i32;
+		t.art = ((file << 8) | (lcg.next() % 81)) as i32;
 		t.rivers = (lcg.next() & 0xaa) as u8;
 		t.territory = (lcg.next() % 4) as u8;
 		t.resource = -1;
@@ -73,21 +73,25 @@ fn make_world(cx: &mut UiCx<'_>) {
 		t.city = -1;
 		t.building = -1;
 		t.unknown_24 = 0;
-		t.victory_location = if lcg.next() % 23 == 0 { 0 } else { -1 };
-		t.barbarian_tribe = if lcg.next() % 2 != 0 { 0x4b } else { -1 };
+		t.victory_location = if lcg.next().is_multiple_of(23) { 0 } else { -1 };
+		t.barbarian_tribe = if lcg.next().is_multiple_of(2) {
+			-1
+		} else {
+			0x4b
+		};
 		let overlays = lcg.next() & (0x1ff | 0xf000_0000);
 		t.flags[0] = overlays & lcg.next();
 		t.flags[2] = lcg.next() & 0x2f39_0000;
 		let low = lcg.next();
-		t.explored = low | lcg.next() << 16;
+		t.explored = low | (lcg.next() << 16);
 		let a = lcg.next();
 		t.visible[0] = a & lcg.next();
 		let (a, b) = (lcg.next(), lcg.next());
 		t.visible[1] = a & b & lcg.next();
 		t.visible[2] = 0;
 		t.visible_by_recon = 0;
-		for p in 0..32 {
-			t.seen_overlays[p] = lcg.next() as u8;
+		for seen in &mut t.seen_overlays {
+			*seen = lcg.next() as u8;
 		}
 	}
 	for p in 0..4 {
@@ -403,8 +407,8 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 	Animator::collect_units(cx);
 	let a = animator(cx.ui);
 	h.mix(a.timer_count);
-	for k in 0..a.timer_count as usize {
-		let u = a.timers[k].expect("a gathered unit");
+	for timer in &a.timers[..a.timer_count as usize] {
+		let u = timer.expect("a gathered unit");
 		h.mix(cx.gs.units[u].id);
 	}
 	let collected = h.0;
@@ -448,7 +452,7 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 				};
 				let vx = ax - (128 + 128 * (k % 7));
 				let vy = ay - (96 + 128 * (k / 7 % 5));
-				let r = unit_frame_rect(cx, u, vx, vy, 1);
+				let r = unit_frame_rect(cx, u, vx, vy);
 				for v in [r.left, r.top, r.right, r.bottom] {
 					rects.mix(v);
 				}
@@ -457,7 +461,7 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 					civ3_game::state::find_unit(cx.gs, id)
 						.is_some_and(|o| o != u && cx.gs.units[o].x == x && cx.gs.units[o].y == y)
 				});
-				unit_draw(cx, u, own, vx, vy, u32::from(k & 1 == 1 && alone));
+				unit_draw(cx, u, own, vx, vy, k & 1 == 1 && alone);
 			}
 		}
 	});

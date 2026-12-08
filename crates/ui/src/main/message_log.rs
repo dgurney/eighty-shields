@@ -41,15 +41,12 @@ impl MainGui {
 			return;
 		}
 		let g = gui_mut(cx, id);
-		for k in (1..MESSAGES_KEPT as usize).rev() {
-			g.message_x[k] = g.message_x[k - 1];
-			g.message_y[k] = g.message_y[k - 1];
-		}
+		g.message_x.copy_within(..MESSAGES_KEPT as usize - 1, 1);
+		g.message_y.copy_within(..MESSAGES_KEPT as usize - 1, 1);
 		g.message_x[0] = x;
-		let slot = g.next_message as usize;
 		g.message_y[0] = y;
-		civ3_io::cp1252::copy_bounded(&mut g.messages[slot].data_mut()[..0x100], text);
 		let next = g.next_message as usize;
+		civ3_io::cp1252::copy_bounded(&mut g.messages[next].data_mut()[..0x100], text);
 		g.message_from[next] = 0x80007fffu32 as i32;
 		g.message_time[next] = milliseconds();
 		g.next_message += 1;
@@ -88,8 +85,7 @@ impl MainGui {
 				g.message_x[g.jump_at as usize],
 				g.message_y[g.jump_at as usize],
 			);
-			let map = &cx.gs.scenario.map;
-			x >= 0 && x < map.width && y >= 0 && y < map.height
+			cx.gs.scenario.map.in_bounds(x, y)
 		};
 		if gui(cx, id).jump_at >= MESSAGES_KEPT {
 			gui_mut(cx, id).jump_at = 0;
@@ -129,25 +125,28 @@ impl MainGui {
 		place: i32,
 		font: Option<DrawingFontRef>,
 	) {
-		let mut rect = UiRect::default();
-		if place == 0 {
-			let at = gui(cx, id).boxes[1];
-			rect = UiRect {
-				left: at[0],
-				top: at[1],
-				right: at[2] - at[0] + at[0],
-				bottom: at[1] + 0x18,
-			};
-		} else if place == 1 {
-			let top = screen_height(cx) / 2 - 0x18;
-			let left = screen_width(cx) / 2 - 0x64;
-			rect = UiRect {
-				left,
-				top,
-				right: left + 0xc8,
-				bottom: top + 0x18,
-			};
-		}
+		let mut rect = match place {
+			0 => {
+				let at = gui(cx, id).boxes[1];
+				UiRect {
+					left: at[0],
+					top: at[1],
+					right: at[2],
+					bottom: at[1] + 0x18,
+				}
+			}
+			1 => {
+				let top = screen_height(cx) / 2 - 0x18;
+				let left = screen_width(cx) / 2 - 0x64;
+				UiRect {
+					left,
+					top,
+					right: left + 0xc8,
+					bottom: top + 0x18,
+				}
+			}
+			_ => UiRect::default(),
+		};
 		MainGui::open_progress(cx, id, steps as i32, Some(&mut rect), font);
 	}
 }
