@@ -12,6 +12,9 @@ Configuring and building require no game files; at run time the executable
 reads art, rules, text, movies, and sounds from your Civilization III Complete
 install.
 
+> [!NOTE]
+> Yes, it's quite obviously AI-written. My own part was planning, playtesting, and telling the agents to stop doing stupid things.
+
 ## Status
 
 | Area | State |
