@@ -83,8 +83,7 @@ impl City {
 			let resisting = City::resisting_citizens(gs, city, race);
 			let territory = (1..AREA_TILES)
 				.filter(|&n| {
-					let (mut dx, mut dy) = (0, 0);
-					neighbor_offset(n, &mut dx, &mut dy);
+					let (dx, dy) = neighbor_offset(n);
 					let m = &gs.scenario.map;
 					let c = &gs.cities[city];
 					let x = m.wrap_x(i32::from(c.x) + dx);

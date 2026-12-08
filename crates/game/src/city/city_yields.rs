@@ -130,8 +130,7 @@ impl City {
 	pub fn recompute_yields_and_happiness(gs: &mut GameState, city: CityRef) {
 		gs.cities[city].tile_yields = [0; 3];
 		let place = |gs: &GameState, n: i32| {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let m = &gs.scenario.map;
 			let c = &gs.cities[city];
 			let x = m.wrap_x(i32::from(c.x) + dx);

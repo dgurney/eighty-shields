@@ -296,9 +296,7 @@ impl Fighter {
 
 	pub fn bombard_tile(cx: &mut Cx<'_>, u: UnitRef, direction: i32, x: i32, y: i32) {
 		let (mut x, mut y) = (x, y);
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
-		neighbor_offset(direction, &mut dx_storage, &mut dy_storage);
+		let (dx_storage, dy_storage) = neighbor_offset(direction);
 		let (step_x, step_y) = (dx_storage, dy_storage);
 		if is_multiplayer(cx.gs) && cx.ui.check_current_combat(cx.gs, cx.es, x, y) {
 			cx.es.temp_str[0] = 0;
@@ -496,9 +494,7 @@ impl Fighter {
 	}
 
 	pub fn missile_bombard(cx: &mut Cx<'_>, u: UnitRef, direction: i32) {
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
-		neighbor_offset(direction, &mut dx_storage, &mut dy_storage);
+		let (dx_storage, dy_storage) = neighbor_offset(direction);
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let x = cx.gs.scenario.map.wrap_x(ux + dx_storage);
 		let y = cx.gs.scenario.map.wrap_y(uy + dy_storage);
@@ -604,9 +600,7 @@ impl Fighter {
 
 	pub fn special_bombard(cx: &mut Cx<'_>, u: UnitRef, direction: i32) {
 		let mut direction_slot_storage = direction;
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
-		neighbor_offset(direction, &mut dx_storage, &mut dy_storage);
+		let (dx_storage, dy_storage) = neighbor_offset(direction);
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let x = cx.gs.scenario.map.wrap_x(ux + dx_storage);
 		let y = cx.gs.scenario.map.wrap_y(uy + dy_storage);

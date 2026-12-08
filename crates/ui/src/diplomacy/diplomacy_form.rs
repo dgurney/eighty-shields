@@ -1883,8 +1883,7 @@ fn threatened_city(cx: &mut UiCx<'_>, me: i32, other: i32) -> i32 {
 			(i32::from(c.x), i32::from(c.y), c.id)
 		};
 		for k in 1..25 {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, _) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			let x = map.wrap_x(city_x + dx);
 			// The original adds the x offset to y too (it reads the first

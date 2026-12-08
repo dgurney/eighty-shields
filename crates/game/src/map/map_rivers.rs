@@ -75,7 +75,7 @@ fn low_words_on_map(map: &Map, p: Place) -> bool {
 /// The offset of the n-th tile around one (neighbor_offset), through the
 /// dwords at dx_at and dy_at, which it writes.
 fn offset_of(n: i32, dx_at: &mut i32, dy_at: &mut i32) -> Place {
-	neighbor_offset(n, dx_at, dy_at);
+	(*dx_at, *dy_at) = neighbor_offset(n);
 	Place {
 		x: *dx_at,
 		y: *dy_at,

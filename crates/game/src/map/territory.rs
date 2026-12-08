@@ -55,7 +55,7 @@ struct Place {
 }
 
 fn neighbor(map: &Map, dx: &mut i32, dy: &mut i32, n: i32, x: i32, y: i32) -> Place {
-	neighbor_offset(n, dx, dy);
+	(*dx, *dy) = neighbor_offset(n);
 	let wraps = map.wrap_flags;
 	Place {
 		x: wrap_coord(*dx + x, map.width, wraps & Map::WRAPS_X != 0),
@@ -606,7 +606,7 @@ impl Map {
 		let mut dx_storage = 0;
 		let mut changes = Changes::default();
 		let mut offset_squared = |n: i32| {
-			neighbor_offset(n, &mut dx_storage, &mut dy_storage);
+			(dx_storage, dy_storage) = neighbor_offset(n);
 			let (ox, oy) = (dx_storage, dy_storage);
 			(oy as u32 * oy as u32 + ox as u32 * ox as u32) as i32
 		};

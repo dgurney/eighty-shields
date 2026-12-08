@@ -144,13 +144,11 @@ impl City {
 		unit: Option<UnitRef>,
 		exact: u32,
 	) -> i32 {
-		let mut dx = 0;
-		let mut dy = 0;
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let mut best = 0;
 		let mut choice = 0;
 		for i in 1..AREA {
-			neighbor_offset(i, &mut dx, &mut dy);
+			let (mut dx, mut dy) = neighbor_offset(i);
 			let (cx0, cy0) = city_xy(cx.gs, city);
 			let x = cx.gs.scenario.map.wrap_x(cx0 + dx);
 			let y = cx.gs.scenario.map.wrap_y(cy0 + dy);
@@ -196,7 +194,7 @@ impl City {
 				let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
 				let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
 				for k in 0..0x51 {
-					neighbor_offset(k, &mut dx, &mut dy);
+					(dx, dy) = neighbor_offset(k);
 					let rx = wrap_coord(x + dx, map.width, wraps_x);
 					let ry = wrap_coord(y + dy, map.height, wraps_y);
 					if !in_map(map, rx, ry) {
@@ -733,9 +731,7 @@ impl Worker {
 
 /// neighbor_offset's n-th tile around (x, y), wrapped as the map wraps.
 fn neighbour(map: &Map, n: i32, x: i32, y: i32) -> (i32, i32) {
-	let mut dx = 0;
-	let mut dy = 0;
-	neighbor_offset(n, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(n);
 	(
 		wrap_coord(dx + x, map.width, map.wrap_flags & Map::WRAPS_X != 0),
 		wrap_coord(dy + y, map.height, map.wrap_flags & Map::WRAPS_Y != 0),
@@ -745,9 +741,7 @@ fn neighbour(map: &Map, n: i32, x: i32, y: i32) -> (i32, i32) {
 /// The tile of the city's offset `n`, wrapped, and its coordinates' low
 /// words.
 fn city_tile(map: &Map, city: (i32, i32), n: i32) -> (i32, i32, i32, i32) {
-	let mut dx = 0;
-	let mut dy = 0;
-	neighbor_offset(n, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(n);
 	let wx = map.wrap_x(city.0 + dx);
 	let wy = map.wrap_y(city.1 + dy);
 	(wx, wy, wx & 0xffff, wy & 0xffff)

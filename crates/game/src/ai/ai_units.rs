@@ -520,9 +520,7 @@ fn aggression(gs: &GameState, u: UnitRef) -> i32 {
 /// The tile around the unit of neighbor_offset's n, wrapped, as the low
 /// words of its coordinates.
 fn around(gs: &GameState, u: UnitRef, n: i32) -> (i32, i32) {
-	let mut dx = 0;
-	let mut dy = 0;
-	neighbor_offset(n, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(n);
 	let (ux, uy) = xy(gs, u);
 	let map = &gs.scenario.map;
 	(map.wrap_x(ux + dx) & 0xffff, map.wrap_y(dy + uy) & 0xffff)
@@ -793,10 +791,8 @@ fn patrol(cx: &mut Cx<'_>, u: UnitRef, land: i32) -> bool {
 	let mut best = 0;
 	let mut bx = -1;
 	let mut by = -1;
-	let mut dx = 0;
-	let mut dy = 0;
 	for n in 1..9 {
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		let gs = &mut *cx.gs;
 		let (ux, uy) = xy(gs, u);
 		let map = &gs.scenario.map;
@@ -1826,8 +1822,6 @@ impl Unit {
 	/// and one (two for the capital).
 	pub fn ai_work_city_tile(cx: &mut Cx<'_>, unit: UnitRef, shared: &mut Option<CityRef>) -> bool {
 		let u = unit;
-		let mut dx = 0;
-		let mut dy = 0;
 		let Some(city) = *shared else {
 			return false;
 		};
@@ -1865,7 +1859,7 @@ impl Unit {
 		if n == 0 {
 			return false;
 		}
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		let map = &cx.gs.scenario.map;
 		let wx = map.wrap_x(city_x + dx);
 		let wy = map.wrap_y(city_y + dy);
@@ -1914,8 +1908,6 @@ impl Unit {
 	) -> bool {
 		let u = unit;
 		let mut length = 0;
-		let mut dx = 0;
-		let mut dy = 0;
 		let (ux, uy) = xy(cx.gs, u);
 		let land = landmass_at(cx.gs, ux, uy);
 		let Some(city) = *shared else {
@@ -1931,7 +1923,7 @@ impl Unit {
 			if n >= side * side {
 				break;
 			}
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			n += 1;
 			let gs = &mut *cx.gs;
 			let map = &gs.scenario.map;
@@ -2347,8 +2339,6 @@ impl Unit {
 		let mut moving = 0u8;
 		let (ux, uy) = xy(cx.gs, u);
 		let land = i32::from(landmass_at(cx.gs, ux, uy));
-		let mut dx = 0;
-		let mut dy = 0;
 		let tiles = |gs: &GameState| {
 			let side = scenario::unit_type(gs, gs.units[u].r#type).bombard_range * 2 + 1;
 			side * side
@@ -2361,7 +2351,7 @@ impl Unit {
 			ty = -1;
 			let mut n = 1;
 			while n < tiles(cx.gs) {
-				neighbor_offset(n, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(n);
 				n += 1;
 				let (ux, uy) = xy(cx.gs, u);
 				let map = &cx.gs.scenario.map;
@@ -2429,7 +2419,7 @@ impl Unit {
 				let (hx, hy) = city_xy(cx.gs, home);
 				let mut n = 1;
 				while n < tiles(cx.gs) {
-					neighbor_offset(n, &mut dx, &mut dy);
+					let (dx, dy) = neighbor_offset(n);
 					n += 1;
 					let map = &cx.gs.scenario.map;
 					let x = map.wrap_x(hx + dx);
@@ -2488,9 +2478,7 @@ impl Unit {
 			return fortify(cx, u);
 		}
 		let near = |gs: &GameState, n: i32, y_from_dx: bool| {
-			let mut dx = 0;
-			let mut dy = 0;
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let (ux, uy) = xy(gs, u);
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(ux + dx);
@@ -3090,7 +3078,7 @@ impl Unit {
 				let mut bx = -1;
 				let mut by = -1;
 				for n in 1..9 {
-					neighbor_offset(n, &mut dx, &mut dy);
+					(dx, dy) = neighbor_offset(n);
 					let (ux, uy) = xy(cx.gs, u);
 					let map = &cx.gs.scenario.map;
 					let x = map.wrap_x(ux + dx) & 0xffff;
@@ -3554,7 +3542,7 @@ impl Unit {
 				let mut bx = -1;
 				let mut by = -1;
 				for n in 1..=0x121 {
-					neighbor_offset(n, &mut dx, &mut dy);
+					(dx, dy) = neighbor_offset(n);
 					let gs = &mut *cx.gs;
 					let (ux, uy) = xy(gs, u);
 					let map = &gs.scenario.map;
@@ -3979,14 +3967,12 @@ impl Unit {
 	pub fn ai_seek_best_tile(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		let u = unit;
 		let mut length = 0;
-		let mut dx = 0;
-		let mut dy = 0;
 		let (ux, uy) = xy(cx.gs, u);
 		let mut best = Unit::ai_tile_value(cx.gs, u, ux, uy);
 		let mut bx = ux;
 		let mut by = uy;
 		for n in 1..0x51 {
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let (ux, uy) = xy(cx.gs, u);
 			let map = &cx.gs.scenario.map;
 			let wraps = map.wrap_flags;

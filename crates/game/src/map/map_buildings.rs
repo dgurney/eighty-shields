@@ -37,7 +37,7 @@ const VOLCANO: i32 = 0xa;
 /// The neighbour k of (x, y), by the offsets at dx and dy, wrapped.
 fn neighbour(gs: &GameState, dx: &mut i32, dy: &mut i32, k: i32, x: i32, y: i32) -> (i32, i32) {
 	let map = &gs.scenario.map;
-	neighbor_offset(k, dx, dy);
+	(*dx, *dy) = neighbor_offset(k);
 	(map.wrap_x(*dx + x), map.wrap_y(*dy + y))
 }
 
@@ -175,7 +175,7 @@ fn around(
 	mut f: impl FnMut(&mut Cx<'_>, i32, i32),
 ) {
 	for k in 0..tiles {
-		neighbor_offset(k, dx, dy);
+		(*dx, *dy) = neighbor_offset(k);
 		let map = &cx.gs.scenario.map;
 		let mut nx = *dx + x;
 		if map.wrap_flags & Map::WRAPS_X != 0 {
@@ -408,8 +408,6 @@ impl MapBuilding {
 
 	/// The airbase given to another owner, or for player 0 removed.
 	pub fn transfer_airbase(cx: &mut Cx<'_>, building: MapBuildingRef, player: i32) {
-		let mut dy = 0;
-		let mut dx = 0;
 		if player == 0 {
 			MapBuilding::remove_airbase(cx, building, true);
 			return;
@@ -421,7 +419,7 @@ impl MapBuilding {
 		cx.gs.map_buildings[building].owner_word = i32::from(player as u8);
 		TradeNet::recompute_resources(cx, false);
 		for k in 0..COLONY_TILES {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			let nx = map.wrap_x(dx + x);
 			let ny = map.wrap_y(dy + y);

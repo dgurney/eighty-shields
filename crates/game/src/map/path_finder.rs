@@ -85,7 +85,7 @@ fn walk(
 ) -> i32 {
 	let mut k = 0;
 	while k < places(&gs.path_finder) {
-		neighbor_offset(k, dx, dy);
+		(*dx, *dy) = neighbor_offset(k);
 		let map = &gs.scenario.map;
 		let (fx, fy) = (gs.path_finder.x, gs.path_finder.y);
 		let x = wrap_coord(fx + *dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
@@ -180,12 +180,10 @@ impl PathFinder {
 	/// The offsets go to the slots of y's argument (dy) and of the range's
 	/// (dx), where the original's frame has them.
 	pub fn in_range(gs: &GameState, from_x: i32, from_y: i32, x: i32, y: i32, range: i32) -> bool {
-		let mut dy = from_y;
-		let mut dx = range;
 		let side = range + range + 1;
 		let all = (side as u32 * side as u32) as i32;
 		for k in 0..all {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &gs.scenario.map;
 			let nx = wrap_coord(dx + from_x, map.width, map.wrap_flags & Map::WRAPS_X != 0);
 			let ny = wrap_coord(dy + from_y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
@@ -205,8 +203,6 @@ impl PathFinder {
 	pub fn find_unit(gs: &mut GameState) -> i32 {
 		let mut next = 0;
 		let mut first_next = 0;
-		let mut dx = 0;
-		let mut dy = 0;
 		let (fx, fy) = (gs.path_finder.x, gs.path_finder.y);
 		gs.tiles[map::tile_at(gs, fx, fy)].is_water();
 		let Some(u) = find_unit(&gs.unit_list, gs.path_finder.unit) else {
@@ -217,7 +213,7 @@ impl PathFinder {
 		while k < places(&gs.path_finder) {
 			let at = k;
 			k += 1;
-			neighbor_offset(at, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(at);
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(gs.path_finder.x + dx);
 			let y = map.wrap_y(gs.path_finder.y + dy);

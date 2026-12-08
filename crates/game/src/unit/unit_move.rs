@@ -524,7 +524,6 @@ impl Unit {
 	/// end of `path`, or 0 for none, and for a person's unit none where the step
 	/// costs -1 (trade_net::movement_cost's terrain alone).
 	pub fn pop_next_move(cx: &mut Cx<'_>, unit: UnitRef) -> u8 {
-		let (mut dx, mut dy) = (0, 0);
 		let u = &cx.gs.units[unit];
 		if u.path_length <= 0 {
 			return 0;
@@ -533,7 +532,7 @@ impl Unit {
 		let owner = u.owner;
 		if player_is_human(cx.gs, player(cx.gs, owner as u32).id) {
 			let map = &cx.gs.scenario.map;
-			neighbor_offset(direction, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(direction);
 			let to_y = map.wrap_y(u.y + dy);
 			let to_x = map.wrap_x(u.x + dx);
 			let (x, y) = (u.x, u.y);
@@ -553,7 +552,6 @@ impl Unit {
 				return 0;
 			}
 		}
-		neighbor_offset(direction, &mut dx, &mut dy);
 		let u = &mut cx.gs.units[unit];
 		u.path_length -= 1;
 		u.path[u.path_length as usize] as u8
@@ -657,8 +655,7 @@ impl Unit {
 		redraw: bool,
 	) {
 		let neighbour = |gs: &GameState, k: i32, x: i32, y: i32| {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &gs.scenario.map;
 			(map.wrap_x(x + dx), map.wrap_y(y + dy))
 		};
@@ -995,7 +992,6 @@ impl Unit {
 		fast: bool,
 		no_ask: bool,
 	) -> i32 {
-		let (mut dx, mut dy) = (0, 0);
 		if fast && cx.gs.game.ai_patrol == 0 {
 			return 0;
 		}
@@ -1011,7 +1007,7 @@ impl Unit {
 			cx.gs.units[unit].owner,
 		);
 		let map = &cx.gs.scenario.map;
-		neighbor_offset(direction, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(direction);
 		let nx = map.wrap_x(dx + x);
 		let ny = map.wrap_y(dy + y);
 		let mut moved = false;

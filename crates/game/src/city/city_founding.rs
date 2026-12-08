@@ -87,8 +87,7 @@ const NAME_SIZE: usize = 24;
 /// map's wrap_x and wrap_y.
 fn around(gs: &GameState, n: i32, x: i32, y: i32) -> (i32, i32) {
 	let m = &gs.scenario.map;
-	let (mut dx, mut dy) = (0, 0);
-	neighbor_offset(n, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(n);
 	(m.wrap_x(x + dx), m.wrap_y(y + dy))
 }
 

@@ -381,7 +381,7 @@ impl AerialView {
 		// neighbor_offset's outputs.
 		let (mut dx, mut dy) = (0, 0);
 		let mut neighbour = |n: i32| {
-			neighbor_offset(n, &mut dx, &mut dy);
+			(dx, dy) = neighbor_offset(n);
 			(cx_ + dx, cy_ + dy)
 		};
 		view_mut(cx, id).near_river = 0;

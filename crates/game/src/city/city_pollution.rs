@@ -99,8 +99,7 @@ impl City {
 		}
 		let start = gs.game.random.draw(AREA_TILES as u32) & 0xFFFF;
 		for i in 1..=AREA_TILES {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset((i + start) % AREA_TILES + 1, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset((i + start) % AREA_TILES + 1);
 			let gs = &*cx.gs;
 			let m = &gs.scenario.map;
 			let c = &gs.cities[city];

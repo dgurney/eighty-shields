@@ -88,9 +88,7 @@ struct Place {
 }
 
 fn step(map: &Map, from: Place, d: i32) -> Place {
-	let mut dy_storage = 0;
-	let mut dx_storage = 0;
-	neighbor_offset(d, &mut dx_storage, &mut dy_storage);
+	let (dx_storage, dy_storage) = neighbor_offset(d);
 	let mut x = dx_storage + from.x;
 	if map.wrap_flags & Map::WRAPS_X != 0 {
 		if x < 0 {
@@ -207,10 +205,8 @@ impl Player {
 		y: i32,
 		radar_only: bool,
 	) -> bool {
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
 		for n in 0..SEARCHED {
-			neighbor_offset(n, &mut dx_storage, &mut dy_storage);
+			let (dx_storage, dy_storage) = neighbor_offset(n);
 			let map = &gs.scenario.map;
 			let wraps = map.wrap_flags;
 			let nx = wrap_coord(dx_storage + x, map.width, wraps & Map::WRAPS_X != 0);

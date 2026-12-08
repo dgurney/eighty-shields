@@ -215,8 +215,7 @@ fn recompute_food(gs: &mut GameState, city: CityRef, inline_count: bool) {
 fn sum_tiles(gs: &mut GameState, city: CityRef, own_by_call: bool) {
 	gs.cities[city].tile_yields = [0; 3];
 	let place = |gs: &GameState, n: i32| {
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		let m = &gs.scenario.map;
 		let c = &gs.cities[city];
 		(m.wrap_x(i32::from(c.x) + dx), m.wrap_y(i32::from(c.y) + dy))

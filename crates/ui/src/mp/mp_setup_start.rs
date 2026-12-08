@@ -189,8 +189,7 @@ fn start_new_game(cx: &mut UiCx<'_>, host_count: i32) {
 		}
 		let (x, y) = tile_of(cx, start);
 		for n in 0..0x15 {
-			let (mut dx, mut dy) = (0, 0);
-			civ3_game::map::map::neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = civ3_game::map::map::neighbor_offset(n);
 			let map = &cx.gs.scenario.map;
 			let (wraps, width, height) = (map.wrap_flags, map.width, map.height);
 			let mut nx = dx + x;

@@ -113,8 +113,7 @@ impl City {
 		let gs = &mut *cx.gs;
 		let tiles = if at(gs, 3, 1, -1, -1) != 0 { 49 } else { 81 };
 		let threat = (1..tiles).any(|k| {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(cx_ + dx);
 			let y = map.wrap_y(cy_ + dy);

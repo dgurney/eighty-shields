@@ -76,12 +76,10 @@ fn hit_points(gs: &GameState, u: UnitRef) -> i32 {
 /// The tiles of the blast around (x, y), the centre first, that are on the
 /// map, in neighbor_offset's order.
 fn blast_area(gs: &GameState, x: i32, y: i32) -> Vec<(i32, i32)> {
-	let mut dy_storage = 0;
-	let mut dx_storage = 0;
 	let map = &gs.scenario.map;
 	let mut tiles = Vec::with_capacity(9);
 	for n in 0..9 {
-		neighbor_offset(n, &mut dx_storage, &mut dy_storage);
+		let (dx_storage, dy_storage) = neighbor_offset(n);
 		let nx = map.wrap_x(x + dx_storage);
 		let ny = map.wrap_y(y + dy_storage);
 		if map.in_bounds(nx, ny) {

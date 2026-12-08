@@ -1236,8 +1236,7 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 	let seeds = [SEED, 0x1234_5678, 0x0bad_f00d, 0x2468_ace0];
 	for defender in ["Warrior", "Spearman"] {
 		for n in 1..9 {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let mut odds = 0;
 			let mut attacks = 0;
 			let mut barbarian_wins = 0;

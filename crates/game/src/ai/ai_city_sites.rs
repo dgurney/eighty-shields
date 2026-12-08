@@ -90,8 +90,7 @@ fn ring_tiles(
 	let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
 	let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
 	ring.map(move |n| {
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		(
 			wrap_coord(dx + x, map.width, wraps_x),
 			wrap_coord(dy + y, map.height, wraps_y),
@@ -134,8 +133,7 @@ impl Game {
 		}
 		let around = |gs: &GameState, n: i32| {
 			let map = &gs.scenario.map;
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			(map.wrap_x(dx + x), map.wrap_y(dy + y))
 		};
 		let (mut foreign, mut in_areas) = (0, 0);
@@ -566,8 +564,7 @@ impl Unit {
 		let reach = if territory == owner as u32 { 4 } else { 3 };
 		let tiles = (2 * reach + 1) * (2 * reach + 1);
 		for k in 0..tiles {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let (ux, uy) = at(cx.gs);
 			let map = &cx.gs.scenario.map;
 			let wx = map.wrap_x(ux + dx);

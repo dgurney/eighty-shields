@@ -661,8 +661,7 @@ pub fn test_site_occupancy(h: &mut Harness) {
 		// foreign-owned tiles. Choose an empty neutral adjacent land
 		// tile whose occupant can change without adding foreign land.
 		let neutral = (1..9).find_map(|i| {
-			let (mut dx, mut dy) = (0, 0);
-			civ3_game::map::map::neighbor_offset(i, &mut dx, &mut dy);
+			let (dx, dy) = civ3_game::map::map::neighbor_offset(i);
 			let (tx, ty) = (X + dx, Y + dy);
 			h.require(
 				h.gs.scenario.map.in_bounds(tx, ty),

@@ -56,7 +56,6 @@ fn best_in_range(
 	range: impl Fn(&GameState) -> i32,
 	mut value: impl FnMut(&mut Cx<'_>, i32, i32) -> i32,
 ) -> Option<(i32, i32)> {
-	let (mut dx, mut dy) = (0, 0);
 	let mut best = 0;
 	let mut found = None;
 	let tiles = |gs: &GameState| {
@@ -65,7 +64,7 @@ fn best_in_range(
 	};
 	let mut n = 1;
 	while n < tiles(cx.gs) {
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		n += 1;
 		let map = &cx.gs.scenario.map;
 		let tx = map.wrap_x(dx + x);
@@ -221,11 +220,10 @@ impl Unit {
 	/// landmass: one whose combat occupier, as the owner sees it, is the
 	/// owner.
 	pub fn ai_holds_near_city(gs: &mut GameState, unit: UnitRef, city: CityRef) -> bool {
-		let (mut dy, mut dx) = (0, 0);
 		let (kx, ky) = city_place(gs, city);
 		let land = gs.tiles[gs.scenario.map.tile_at(gs, kx, ky)].landmass();
 		for n in 1..0x31 {
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let map = &gs.scenario.map;
 			let wraps = map.wrap_flags;
 			let x = wrap_coord(kx + dx, map.width, wraps & Map::WRAPS_X != 0);
@@ -348,8 +346,7 @@ impl Unit {
 		let (kx, ky) = city_place(gs, city);
 		let around = |gs: &GameState, n: i32| {
 			let map = &gs.scenario.map;
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let x = map.wrap_x(kx + dx);
 			let y = map.wrap_y(ky + dy);
 			map.in_bounds(x, y).then_some((x, y))
@@ -526,9 +523,8 @@ impl Unit {
 			let (hx, hy) = city_place(gs, home);
 			let distance = gs.scenario.map.distance(x, y, hx, hy);
 			value = checked_div(0x400, distance, "Unit::ai_airdrop_value");
-			let (mut dy, mut dx) = (0, 0);
 			for n in 1..9 {
-				neighbor_offset(n, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(n);
 				let map = &gs.scenario.map;
 				let tx = map.wrap_x(dx + x);
 				let ty = map.wrap_y(dy + y);
@@ -910,7 +906,6 @@ impl Unit {
 		}
 		let mut target = None;
 		if cx.gs.units[u].status & 4 == 0 || Unit::has_ability(cx.gs, u, 2) {
-			let (mut dy, mut dx) = (0, 0);
 			let tiles = |gs: &GameState| {
 				let side = scenario::unit_type(gs, gs.units[u].r#type).operational_range * 2 + 1;
 				side * side
@@ -918,7 +913,7 @@ impl Unit {
 			let mut best = 0;
 			let mut n = 1;
 			while n < tiles(cx.gs) {
-				neighbor_offset(n, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(n);
 				n += 1;
 				let (ux, uy) = place(cx.gs, u);
 				let map = &cx.gs.scenario.map;

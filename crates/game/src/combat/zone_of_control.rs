@@ -154,7 +154,6 @@ impl Fighter {
 			return;
 		}
 
-		let (mut dx, mut dy) = (0, 0);
 		let mut s_storage = 0;
 		let mut s = Stack {
 			next: &mut s_storage,
@@ -164,7 +163,7 @@ impl Fighter {
 		let mut best_unit: Option<UnitRef> = None;
 		let mut facing = 0;
 		for n in 1..=NEIGHBOURS {
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			let map = &cx.gs.scenario.map;
 			let x = map.wrap_x(from_x + dx);
 			let y = map.wrap_y(from_y + dy);

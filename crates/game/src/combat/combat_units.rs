@@ -229,8 +229,6 @@ impl Unit {
 	/// sees it. Whether it found one.
 	pub fn retreat(cx: &mut Cx<'_>, unit: UnitRef, direction: i32) -> bool {
 		let u = unit;
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
 		let mut d = neighbor_direction(direction);
 		let (mut to_x, mut to_y, mut x, mut y) = (-1, -1, 0, 0);
 		let mut found = false;
@@ -238,7 +236,7 @@ impl Unit {
 		// image's tables, which the original indexes as they are.
 		let mut k = 0;
 		while k < 3 && !found {
-			neighbor_offset(d, &mut dx_storage, &mut dy_storage);
+			let (dx_storage, dy_storage) = neighbor_offset(d);
 			let (step_x, step_y) = (dx_storage, dy_storage);
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			x = cx.gs.scenario.map.wrap_x(ux + step_x);

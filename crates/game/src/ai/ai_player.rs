@@ -539,8 +539,6 @@ impl Player {
 	/// with.
 	pub fn razes_captured_city(gs: &mut GameState, player: i32, city: CityRef) -> bool {
 		let p = player;
-		let mut dy: i32 = 0;
-		let mut dx: i32 = 0;
 		let (x0, y0) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 		let owner = i32::from(gs.cities[city].owner);
 		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x0, y0)].landmass());
@@ -570,7 +568,7 @@ impl Player {
 			.object(crate::state::player(gs, p as u32).capital);
 		if let Some(capital) = capital {
 			for n in 0..CITY_AREA {
-				neighbor_offset(n, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(n);
 				let map = &gs.scenario.map;
 				let x = map.wrap_x(x0 + dx);
 				let y = map.wrap_y(y0 + dy);
@@ -1118,8 +1116,6 @@ impl Player {
 	pub fn best_target_city(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
 		let p = player;
 		let mut walk_storage: i32 = 0;
-		let mut dy: i32 = 0;
-		let mut dx: i32 = 0;
 		let mut best = 0;
 		let mut found: Option<CityRef> = None;
 		let mut id = 0;
@@ -1180,7 +1176,7 @@ impl Player {
 			{
 				let map = &gs.scenario.map;
 				for n in 0..CITY_AREA {
-					neighbor_offset(n, &mut dx, &mut dy);
+					let (dx, dy) = neighbor_offset(n);
 					let x = map.wrap_x(cx_ + dx);
 					let y = map.wrap_y(cy_ + dy);
 					if x < 0 || x >= map.width || y < 0 || y >= map.height {

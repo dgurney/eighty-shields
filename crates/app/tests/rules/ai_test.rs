@@ -189,8 +189,7 @@ fn test_governor_assignment(h: &mut Harness) {
 		);
 		let city = city.unwrap();
 		let location = |gs: &GameState, index: i32| {
-			let (mut dx, mut dy) = (0, 0);
-			neighbor_offset(index, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(index);
 			let c = &gs.cities[city];
 			(
 				gs.scenario.map.wrap_x(i32::from(c.x) + dx),

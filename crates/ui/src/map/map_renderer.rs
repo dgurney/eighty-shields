@@ -2832,8 +2832,7 @@ pub fn draw_roads(
 	// railroads.
 	let mut joined = 0u32;
 	for k in 1..9 {
-		let (mut dx, mut dy) = (0, 0);
-		civ3_game::map::map::neighbor_offset(k, &mut dx, &mut dy);
+		let (dx, dy) = civ3_game::map::map::neighbor_offset(k);
 		let nx = wrap_x(gs, dx + x);
 		let ny = wrap_y(gs, dy + y);
 		if !gs.scenario.map.in_bounds(nx, ny) {
@@ -2871,8 +2870,7 @@ pub fn draw_railroads(
 	}
 	let mut joined = 0u32;
 	for k in 1..9 {
-		let (mut dx, mut dy) = (0, 0);
-		civ3_game::map::map::neighbor_offset(k, &mut dx, &mut dy);
+		let (dx, dy) = civ3_game::map::map::neighbor_offset(k);
 		let nx = wrap_x(gs, dx + x);
 		let ny = wrap_y(gs, dy + y);
 		if !gs.scenario.map.in_bounds(nx, ny) {

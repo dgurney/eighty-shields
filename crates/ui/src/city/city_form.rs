@@ -246,7 +246,6 @@ impl CityForm {
 	/// explored and that is in its owner's territory, those of its area by
 	/// the map's yields' drawing, those of another city's area marked.
 	pub fn draw_yields(cx: &mut UiCx<'_>, id: WindowId) {
-		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
 		let w = |gs: &GameState| {
 			if gs.scenario.map.zoomed(gs) {
@@ -271,7 +270,7 @@ impl CityForm {
 		sx += w(cx.gs) / 2;
 		sy += h(cx.gs) / 2;
 		for k in 0..21 {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (mut dx, mut dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			let x = map.wrap_x(i32::from(cx.gs.cities[city].x) + dx);
 			let y = map.wrap_y(i32::from(cx.gs.cities[city].y) + dy);
@@ -286,7 +285,7 @@ impl CityForm {
 			if cx.gs.tiles[tile].territory() != cx.gs.cities[city].owner {
 				continue;
 			}
-			neighbor_offset(k, &mut dx, &mut dy);
+			(dx, dy) = neighbor_offset(k);
 			let px = w(cx.gs) / 2 * dx + sx;
 			let py = h(cx.gs) / 2 * dy + sy;
 			let area = i32::from(cx.gs.tiles[tile].city_area);
@@ -311,7 +310,6 @@ impl CityForm {
 	/// The city screen's colours are RGB555's: the original asks jgl's
 	/// IsRGB565 (slot 0xb4) for each, even for black, which answers 0.
 	pub fn draw_border(cx: &mut UiCx<'_>, id: WindowId) {
-		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
 		let w = |gs: &GameState| {
 			if gs.scenario.map.zoomed(gs) {
@@ -332,7 +330,7 @@ impl CityForm {
 			x >= 0 && x < map.width && y >= 0 && y < map.height
 		};
 		for k in 0..21 {
-			neighbor_offset(k, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
 			let x = map.wrap_x(i32::from(cx.gs.cities[city].x) + dx);
 			let y = map.wrap_y(i32::from(cx.gs.cities[city].y) + dy);
@@ -830,7 +828,6 @@ impl CityForm {
 		// The units' walk's next slot, in the y parameter's.
 		let mut next = y;
 		let mut tip = UiRect::default();
-		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
 		let (left, top) = corner(cx, id);
 		let mut counter = 0;
@@ -983,7 +980,7 @@ impl CityForm {
 				if worked == 0 {
 					return;
 				}
-				neighbor_offset(i32::from(worked), &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(i32::from(worked));
 				let map = &cx.gs.scenario.map;
 				let flags = map.wrap_flags;
 				let mut wx = i32::from(cx.gs.cities[city].x) + dx;

@@ -166,14 +166,13 @@ fn scan_in_full(
 	neighbours: i32,
 	mut found: Option<&mut i32>,
 ) -> u32 {
-	let (mut dx, mut dy) = (0, 0);
 	if let Some(f) = found.as_deref_mut() {
 		*f = 0;
 	}
 	let home = landmass(gs, tile(gs, x, y));
 	let mut i = 1;
 	while i < neighbours {
-		neighbor_offset(i, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(i);
 		let map = &gs.scenario.map;
 		let nx = map.wrap_x(x.wrapping_add(dx as u32) as i32) as u32;
 		let ny = map.wrap_y(y.wrapping_add(dy as u32) as i32) as u32;
@@ -454,16 +453,13 @@ fn scan_remembered(
 
 	let table = m.offsets.take().unwrap_or_else(|| {
 		let mut t = Box::new([Offset::default(); TABLED_OFFSETS as usize]);
-		let (mut dx, mut dy) = (0, 0);
 		for n in 1..TABLED_OFFSETS {
-			neighbor_offset(n, &mut dx, &mut dy);
+			let (dx, dy) = neighbor_offset(n);
 			t[n as usize] = Offset { dx, dy };
 		}
 		t
 	});
 	// Past the table, the function, from where the table leaves off.
-	let mut far_dx = table[TABLED_OFFSETS as usize - 1].dx;
-	let mut far_dy = table[TABLED_OFFSETS as usize - 1].dy;
 	let mut word = 0;
 	*found = 0;
 	let mut i = 1;
@@ -473,7 +469,7 @@ fn scan_remembered(
 			dx = table[i as usize].dx;
 			dy = table[i as usize].dy;
 		} else {
-			neighbor_offset(i, &mut far_dx, &mut far_dy);
+			let (far_dx, far_dy) = neighbor_offset(i);
 			dx = far_dx;
 			dy = far_dy;
 		}

@@ -153,15 +153,13 @@ impl Unit {
 	) {
 		let u = unit;
 		let mut direction = direction;
-		let mut offset_x = 0;
-		let mut offset_y = 0;
 		if cx.gs.units[u].group_move != 0 && cx.gs.units[u].escorters.any() {
 			return;
 		}
 		if direction >= 9 {
 			direction = neighbor_direction(direction);
 		}
-		neighbor_offset(direction, &mut offset_x, &mut offset_y);
+		let (offset_x, offset_y) = neighbor_offset(direction);
 		let map = &cx.gs.scenario.map;
 		let (to_x, real_x) = across(map.wrap_x(offset_x + x), x, map.width);
 		let (to_y, real_y) = across(map.wrap_y(offset_y + y), y, map.height);
@@ -247,16 +245,14 @@ impl Unit {
 		let u = unit;
 		// The neighbour's offsets, where the original has them, as their
 		// addresses are passed on: x in the slot of the unit's direction.
-		let mut offset_x = direction;
-		let mut offset_y = 0;
 		if cx.gs.units[u].group_move != 0 && cx.gs.units[u].escorters.any() {
 			return;
 		}
 		let map = &cx.gs.scenario.map;
-		neighbor_offset(direction, &mut offset_x, &mut offset_y);
+		let (mut offset_x, mut offset_y) = neighbor_offset(direction);
 		let to_x = map.wrap_x(x + offset_x);
 		let to_y = map.wrap_y(offset_y + y);
-		neighbor_offset(other_direction, &mut offset_x, &mut offset_y);
+		(offset_x, offset_y) = neighbor_offset(other_direction);
 		let other_to_x = map.wrap_x(offset_x + other_x);
 		let other_to_y = map.wrap_y(other_y + offset_y);
 		let (width, height) = (map.width, map.height);

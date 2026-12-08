@@ -165,7 +165,7 @@ fn destructible(gs: &GameState, b: i32) -> bool {
 /// The n-th tile around the city, through neighbor_offset into `dx` and
 /// `dy`, wrapped as the original inlines it.
 fn around(gs: &GameState, dx: &mut i32, dy: &mut i32, n: i32, city: CityRef) -> (i32, i32) {
-	neighbor_offset(n, dx, dy);
+	(*dx, *dy) = neighbor_offset(n);
 	let map = &gs.scenario.map;
 	let c = &gs.cities[city];
 	let x = wrap_coord(
@@ -372,8 +372,7 @@ impl City {
 		if n >= CITY_TILES {
 			return false;
 		}
-		let (mut dx, mut dy) = (0, 0);
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		let map = &gs.scenario.map;
 		let c = &gs.cities[city];
 		let x = map.wrap_x(i32::from(c.x) + dx);

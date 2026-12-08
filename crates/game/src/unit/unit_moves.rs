@@ -149,9 +149,8 @@ impl Unit {
 		n: i32,
 		out: &mut TileHolders,
 	) -> bool {
-		let (mut dx, mut dy) = (0, 0);
 		let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
-		neighbor_offset(n, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(n);
 		let map = &gs.scenario.map;
 		let wraps = map.wrap_flags & 0xff;
 		let y = wrap_coord(dy + uy, map.height, wraps & Map::WRAPS_Y != 0);
@@ -223,8 +222,7 @@ impl Unit {
 					// The two tiles a diagonal step passes between: the
 					// neighbours before and after it, n - 2 and n (mod 8).
 					let corner = |k: i32| {
-						let (mut dx, mut dy) = (0, 0);
-						neighbor_offset(k % 8 + 1, &mut dx, &mut dy);
+						let (dx, dy) = neighbor_offset(k % 8 + 1);
 						(map.wrap_x(x + dx), map.wrap_y(y + dy))
 					};
 					let (ax, ay) = corner(n + 6);
@@ -282,10 +280,9 @@ impl Unit {
 		direction: i32,
 		amphibious: bool,
 	) -> i32 {
-		let (mut dx, mut dy) = (0, 0);
 		let mut found = TileHolders::default();
 		let owner = cx.gs.units[unit].owner;
-		neighbor_offset(direction, &mut dx, &mut dy);
+		let (dx, dy) = neighbor_offset(direction);
 		let map = &cx.gs.scenario.map;
 		let nx = map.wrap_x(cx.gs.units[unit].x + dx);
 		let ny = map.wrap_y(cx.gs.units[unit].y + dy);

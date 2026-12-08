@@ -229,7 +229,7 @@ impl Player {
 					}
 					let gs = &*cx.gs;
 					let free = (0..START_TILES).all(|k| {
-						neighbor_offset(k, &mut dx, &mut dy);
+						(dx, dy) = neighbor_offset(k);
 						let map = &gs.scenario.map;
 						let ax = map.wrap_x(sx + dx);
 						let ay = map.wrap_y(sy + dy);

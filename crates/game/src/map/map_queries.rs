@@ -31,9 +31,7 @@ struct Place {
 
 /// The n-th neighbour's offset.
 fn offset_of(n: i32) -> Place {
-	let mut dy = 0;
-	let mut dx = 0;
-	neighbor_offset(n, &mut dx, &mut dy);
+	let (dx, dy) = neighbor_offset(n);
 	Place { x: dx, y: dy }
 }
 

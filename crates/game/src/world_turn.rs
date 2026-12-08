@@ -573,8 +573,6 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 /// lava's neighbours' offsets and a value for the lava's vector are locals
 /// below the entry esp, at the original's places.
 pub fn climate(cx: &mut Cx<'_>) {
-	let (mut dx, mut dy) = (0i32, 0i32);
-	let (mut dx2, mut dy2) = (0i32, 0i32);
 	let fill = TilePlace::default();
 	if !is_multiplayer(cx.gs) {
 		let turn = cx.gs.game.turn;
@@ -650,7 +648,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 					while k < NEIGHBOURS && flows < LAVA_TILES {
 						let n = k;
 						k += 1;
-						neighbor_offset(n, &mut dx, &mut dy);
+						let (dx, dy) = neighbor_offset(n);
 						let (nx, ny) = wrapped(cx.gs, x, y, dx, dy);
 						let m = &cx.gs.scenario.map;
 						if nx < 0 || nx >= m.width || ny < 0 || ny >= m.height {
@@ -658,7 +656,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 						}
 						let mut chance = LAVA_CHANCE;
 						for j in 1..NEIGHBOURS {
-							neighbor_offset(j, &mut dx2, &mut dy2);
+							let (dx2, dy2) = neighbor_offset(j);
 							let (ax, ay) = wrapped(cx.gs, nx, ny, dx2, dy2);
 							if !cx.gs.scenario.map.in_bounds(ax, ay) {
 								continue;
@@ -889,7 +887,6 @@ impl Player {
 	/// barbarians', or past the five) is in use, where the original reads
 	/// and writes the game's fields beside the marks.
 	pub fn place_barbarian_camp(cx: &mut Cx<'_>, player: i32) {
-		let (mut dx, mut dy) = (0i32, 0i32);
 		if cx.gs.players[player as usize].id != 0 {
 			return;
 		}
@@ -912,7 +909,7 @@ impl Player {
 			}
 			let mut clear = true;
 			for k in 0..CAMP_TILES_AROUND {
-				neighbor_offset(k as i32, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k as i32);
 				let m = &cx.gs.scenario.map;
 				let mut nx = dx + x;
 				let mut ny = dy + y;

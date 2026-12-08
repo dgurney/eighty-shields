@@ -197,7 +197,6 @@ impl Unit {
 	}
 
 	pub fn work_simple_job(cx: &mut Cx<'_>, unit: UnitRef, job: i32) {
-		let (mut dx, mut dy) = (0, 0);
 		let u = &cx.gs.units[unit];
 		let (x, y, owner) = (u.x, u.y, u.owner);
 		let stop = |cx: &mut Cx<'_>, v: UnitRef| Unit::set_state(cx, v, 0);
@@ -344,7 +343,7 @@ impl Unit {
 			let (width, height, wraps) = (map.width, map.height, map.wrap_flags);
 			let mut city = None;
 			for k in 1..HARVEST_TILES {
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let nx = wrap_coord(x + dx, width, wraps & Map::WRAPS_X != 0);
 				let ny = wrap_coord(y + dy, height, wraps & Map::WRAPS_Y != 0);
 				if !cx.gs.scenario.map.in_bounds(nx, ny) {
@@ -663,8 +662,7 @@ impl Map {
 		}
 		let neighbours = |cx: &mut Cx<'_>, set: bool| {
 			for k in 1..9 {
-				let (mut dx, mut dy) = (0, 0);
-				neighbor_offset(k, &mut dx, &mut dy);
+				let (dx, dy) = neighbor_offset(k);
 				let m = &cx.gs.scenario.map;
 				let nx = wrap_coord(dx + x, m.width, m.wrap_flags & Map::WRAPS_X != 0);
 				let ny = wrap_coord(dy + y, m.height, m.wrap_flags & Map::WRAPS_Y != 0);

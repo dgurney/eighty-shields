@@ -704,7 +704,7 @@ impl Tile {
 			return;
 		}
 		for n in 1..CITY_AREA_TILES {
-			let (dx, dy) = map::neighbor_offset_of(n);
+			let (dx, dy) = map::neighbor_offset(n);
 			let m = &cx.gs.scenario.map;
 			let nx = m.wrap_x(dx + x);
 			let ny = m.wrap_y(dy + y);
@@ -853,7 +853,7 @@ impl Tile {
 			return;
 		}
 		for n in 0..REDRAWN_TILES {
-			let (dx, dy) = map::neighbor_offset_of(n);
+			let (dx, dy) = map::neighbor_offset(n);
 			let m = &gs.scenario.map;
 			let (nx, ny) = (m.wrap_x(dx + x), m.wrap_y(dy + y));
 			if m.in_bounds(nx, ny) {

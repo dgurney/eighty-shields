@@ -834,10 +834,9 @@ impl Walk {
 			// The original passes the queued bytes as full stack words.
 			Unit::animate_move(&mut cx.rules(), u, x, y, step, follow, fast);
 			if queues(cx).move_unit[m] != -1 {
-				let (mut dx, mut dy) = (0, 0);
 				let q = queues(cx);
 				let (move_x, move_y, step) = (q.move_x[m], q.move_y[m], q.move_step[m]);
-				civ3_game::map::map::neighbor_offset(step, &mut dx, &mut dy);
+				let (dx, dy) = civ3_game::map::map::neighbor_offset(step);
 				let map = &cx.gs.scenario.map;
 				let mut x = (move_x as u32).wrapping_add(dx as u32) as i32;
 				if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 {
