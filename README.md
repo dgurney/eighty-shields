@@ -23,8 +23,7 @@ install.
 | Sound, music, movies | Rust mixer with Symphonia decoding and SDL3 playback. Bink movies by a Rust decoder |
 | Multiplayer | Hot seat, PBEM, and cross-platform LAN / Direct IP between remaster builds (ENet); legacy GameSpy servers not supported |
 
-**Hosts:** Linux x86-64 and ARM64; macOS on Apple silicon; Windows on ARM64
-(x64 untested); iPadOS and iOS.
+Out of these, multiplayer has received the least amount of testing, so it may have more rough edges.
 
 ## Game files
 
