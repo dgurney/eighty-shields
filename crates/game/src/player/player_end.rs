@@ -325,7 +325,7 @@ impl Player {
 					let start = cx.gs.scenario.rules.starting_treasury * START_GOLD_TIMES;
 					let p = &mut cx.gs.players[pl];
 					let total = p.gold_rest + start + p.gold_key;
-					split_treasury(&mut p.gold_key, &mut p.gold_rest, total);
+					(p.gold_key, p.gold_rest) = split_treasury(total);
 					p.flags |= RESPAWNED;
 					let race = p.race;
 					cx.gs.game.player_bits |= bit(id);

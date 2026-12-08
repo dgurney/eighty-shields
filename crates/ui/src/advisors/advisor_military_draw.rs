@@ -412,7 +412,6 @@ impl MilitaryAdvisor {
 	pub fn draw_map(cx: &mut UiCx<'_>, id: WindowId, redraw: bool, x: i32, y: i32) {
 		// The rectangle and the tile's place on the map, where the
 		// original's frame has them.
-		let (mut map_x, mut map_y) = (0, 0);
 		let holder = screen(cx, id)
 			.map_view
 			.expect("the military advisor's map is the advisors' from its making");
@@ -448,7 +447,7 @@ impl MilitaryAdvisor {
 			drawn.copy_area(calls.es(), Some(onto), 0, 0, l, t, w, h)
 		});
 		if x >= 0 || y >= 0 {
-			minimap_place(cx.gs, x, y, &mut map_x, &mut map_y, w as i32, h as i32);
+			let (map_x, map_y) = minimap_place(cx.gs, x, y, w as i32, h as i32).unwrap_or((0, 0));
 			let gl = &mut cx.es.opengl_renderer;
 			gl.set_opacity(0xc0);
 			gl.set_line_width(1);

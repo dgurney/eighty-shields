@@ -68,9 +68,9 @@ fn sum_cities(gs: &GameState, id: i32, field: impl Fn(&City) -> i32) -> i32 {
 
 /// A government's support of a player's units, as unit_support gives it:
 /// the gold a unit beyond it costs a turn, and the units it keeps for free.
-struct Support {
-	cost: i32,
-	free: i32,
+pub struct Support {
+	pub cost: i32,
+	pub free: i32,
 }
 
 fn support_of(gs: &GameState, player: i32, gov: i32) -> Support {
@@ -183,7 +183,7 @@ fn interest(wonders: i32, treasury: i32) -> i32 {
 impl Player {
 	/// The treasury set, none for less.
 	pub fn set_treasury(&mut self, amount: i32) {
-		split_treasury(&mut self.gold_key, &mut self.gold_rest, amount);
+		(self.gold_key, self.gold_rest) = split_treasury(amount);
 	}
 
 	/// While a city builds capitalization (BLDG flag 0x80000), its status
@@ -467,9 +467,9 @@ fn pay_unit_maintenance(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 }
 
 /// The treasury's split, which every change of the original's makes
-/// inline: `total` (none for less) into the two fields, by timeGetTime.
-/// The fields are a player's own or another's at the players_ globals.
-pub fn split_treasury(key: &mut i32, rest: &mut i32, total: i32) {
+/// inline: `total` (none for less) as its key and rest fields, by
+/// timeGetTime.
+pub fn split_treasury(total: i32) -> (i32, i32) {
 	let total = total.max(0);
 	let time = civ3_core::timer::milliseconds();
 	let k = if total > 0 {
@@ -477,16 +477,12 @@ pub fn split_treasury(key: &mut i32, rest: &mut i32, total: i32) {
 	} else {
 		(time % SPLIT_NONE) as i32 - SPLIT_NONE_OFFSET
 	};
-	*key = k;
-	*rest = total - k;
+	(k, total - k)
 }
 
 /// A government's support of `player`'s units: the gold a unit beyond it
-/// costs a turn into `cost`, and the units it keeps for free (its own and
-/// for each of the player's cities by its size, at least none) into
-/// `free`.
-pub fn unit_support(gs: &mut GameState, player: i32, gov: i32, cost: &mut i32, free: &mut i32) {
-	let s = support_of(gs, player, gov);
-	*cost = s.cost;
-	*free = s.free;
+/// costs a turn, and the units it keeps for free (its own and for each of
+/// the player's cities by its size, at least none).
+pub fn unit_support(gs: &GameState, player: i32, gov: i32) -> Support {
+	support_of(gs, player, gov)
 }

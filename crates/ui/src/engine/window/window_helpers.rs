@@ -44,9 +44,7 @@ pub(crate) fn surface_bounds(cx: &mut UiCx<'_>, at: SurfaceAt) -> Option<UiRect>
 /// Its jgl surface's clip (slot 0xc8), or none without one.
 pub(crate) fn surface_clip(cx: &mut UiCx<'_>, at: SurfaceAt) -> Option<UiRect> {
 	let surface = jgl_surface_of(cx, at)?;
-	let mut clip = UiRect::default();
-	cx.es.jgl_state.surfaces[surface].get_clip(&mut clip);
-	Some(clip)
+	Some(*cx.es.jgl_state.surfaces[surface].clip_rect())
 }
 
 /// Its jgl surface's clip reset to the whole surface (slot 0xc4), where it

@@ -115,10 +115,8 @@ impl MainScreen {
 			let step = cx.gs.trade_net.back_direction(x, y, 1);
 			if step <= 0 {
 				let (from_x, from_y) = (screen(cx, id).drag[0], screen(cx, id).drag[1]);
-				let (mut px1, mut py1) = (0, 0);
-				MainScreen::tile_to_point(cx, id, from_x, from_y, &mut px1, &mut py1);
-				let (mut px2, mut py2) = (0, 0);
-				MainScreen::tile_to_point(cx, id, x, y, &mut px2, &mut py2);
+				let (px1, py1) = MainScreen::tile_to_point(cx, id, from_x, from_y);
+				let (px2, py2) = MainScreen::tile_to_point(cx, id, x, y);
 				draw_step(cx, id, px1, py1, px2, py2);
 				return cost;
 			}
@@ -130,10 +128,8 @@ impl MainScreen {
 			if s.tile_on_screen(cx.gs, x, y, 0, 0) != 0
 				|| s.tile_on_screen(cx.gs, nx, ny, 0, 0) != 0
 			{
-				let (mut px1, mut py1) = (0, 0);
-				MainScreen::tile_to_point(cx, id, x, y, &mut px1, &mut py1);
-				let (mut px2, mut py2) = (0, 0);
-				MainScreen::tile_to_point(cx, id, nx, ny, &mut px2, &mut py2);
+				let (px1, py1) = MainScreen::tile_to_point(cx, id, x, y);
+				let (px2, py2) = MainScreen::tile_to_point(cx, id, nx, ny);
 				draw_step(cx, id, px1, py1, px2, py2);
 			}
 			(x, y) = (nx, ny);
@@ -207,8 +203,7 @@ impl MainScreen {
 	pub fn goto_path(cx: &mut UiCx<'_>, id: WindowId) {
 		let (to_x, to_y) = (screen(cx, id).drag[2], screen(cx, id).drag[3]);
 		let cost = MainScreen::draw_goto_path(cx, id, to_x, to_y);
-		let (mut px, mut py) = (0, 0);
-		MainScreen::tile_to_point(cx, id, to_x, to_y, &mut px, &mut py);
+		let (px, py) = MainScreen::tile_to_point(cx, id, to_x, to_y);
 		let (hw, hh) = (half_width(cx), half_height(cx));
 		MainScreen::draw_goto_marker(cx, px + hw, py + hh);
 		if cost < 0 {

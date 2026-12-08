@@ -692,9 +692,8 @@ impl Spaceship {
 		}
 		ship_mut(cx, id).hover = now;
 		if now == -1 {
-			let (mut unread_id, mut unread_detail) = (0, 0);
 			let links = &cx.ui.windows.part::<Form>(id).surface.link_spots;
-			now = region_map_at(links, x, y, &mut unread_id, &mut unread_detail);
+			now = region_map_at(links, x, y).map_or(-1, |hit| hit.index);
 			ship_mut(cx, id).hover = now;
 		}
 		if now == INFO_SPOT {

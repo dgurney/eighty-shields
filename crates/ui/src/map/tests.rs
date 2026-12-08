@@ -234,8 +234,7 @@ fn points_digest(cx: &mut UiCx<'_>) -> u64 {
 			cx.gs.scenario.map_zoomed = zoomed;
 			for y in (-2..42).step_by(3) {
 				for x in (-3..43).step_by(2) {
-					let (mut sx, mut sy) = (0, 0);
-					MainScreen::tile_to_point(cx, id, x, y, &mut sx, &mut sy);
+					let (sx, sy) = MainScreen::tile_to_point(cx, id, x, y);
 					mix(sx);
 					mix(sy);
 				}

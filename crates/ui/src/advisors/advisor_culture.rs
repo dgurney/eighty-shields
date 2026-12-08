@@ -88,10 +88,7 @@ fn over_culture_help(x: i32, y: i32) -> bool {
 
 /// What the mouse is over: the region's id, none where it is over none.
 fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
-	let mut found_id = 0u32;
-	let mut detail = 0u32;
-	let found = region_map_at(&advisor(cx, id).regions, x, y, &mut found_id, &mut detail);
-	(found != -1).then_some(found_id as i32)
+	region_map_at(&advisor(cx, id).regions, x, y).map(|hit| hit.id as i32)
 }
 
 fn set_city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
@@ -851,18 +848,11 @@ impl CultureAdvisor {
 		);
 		if let Some((x, y)) = cross {
 			// The city's place in the map's pixels.
-			let (mut at_x, mut at_y) = (0, 0);
 			let view = MapView::of(cx.ui, map);
 			let (view_width, view_height) = (view.width, view.height);
-			civ3_game::map::map::minimap_place(
-				cx.gs,
-				x,
-				y,
-				&mut at_x,
-				&mut at_y,
-				view_width,
-				view_height,
-			);
+			let (at_x, at_y) =
+				civ3_game::map::map::minimap_place(cx.gs, x, y, view_width, view_height)
+					.unwrap_or((0, 0));
 			let lines = &mut cx.es.opengl_renderer;
 			lines.set_opacity(0xc0);
 			lines.set_line_width(1);

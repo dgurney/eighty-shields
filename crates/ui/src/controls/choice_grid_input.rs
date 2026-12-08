@@ -15,15 +15,7 @@ use crate::state::UiCx;
 
 /// The id of the picture's region under (x, y), where there is one.
 fn picture_at(cx: &UiCx<'_>, grid: WindowId, x: i32, y: i32) -> Option<u32> {
-	let (mut id, mut detail) = (0, 0);
-	let at = region_map_at(
-		&ChoiceGridState::of(&cx.ui.windows, grid).regions,
-		x,
-		y,
-		&mut id,
-		&mut detail,
-	);
-	(at != -1).then_some(id)
+	region_map_at(&ChoiceGridState::of(&cx.ui.windows, grid).regions, x, y).map(|hit| hit.id)
 }
 
 /// The old selection and the new one drawn, and the grid shown.

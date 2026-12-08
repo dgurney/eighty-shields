@@ -835,7 +835,6 @@ impl CityForm {
 		y: i32,
 		n: i32,
 	) -> bool {
-		let (mut sx, mut sy) = (0, 0);
 		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
 		let (cx_, cy_) = {
@@ -843,7 +842,7 @@ impl CityForm {
 			(i32::from(c.x), i32::from(c.y))
 		};
 		let main = cx.ui.main_screen.id;
-		MainScreen::tile_to_point(cx, main, cx_, cy_, &mut sx, &mut sy);
+		let (mut sx, mut sy) = MainScreen::tile_to_point(cx, main, cx_, cy_);
 		sx += tile_width(cx) / 2;
 		sy += tile_height(cx) / 2;
 		neighbor_offset(n, &mut dx, &mut dy);

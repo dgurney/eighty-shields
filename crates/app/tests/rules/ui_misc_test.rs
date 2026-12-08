@@ -41,8 +41,7 @@ fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bot
 /// Where the main screen draws the tile, centred on it first.
 fn tile_point(h: &mut Harness, x: i32, y: i32) -> (i32, i32) {
 	let main = h.ui.main_screen.id;
-	let (mut sx, mut sy) = (0, 0);
-	MainScreen::tile_to_point(&mut h.ui_cx(), main, x, y, &mut sx, &mut sy);
+	let (sx, sy) = MainScreen::tile_to_point(&mut h.ui_cx(), main, x, y);
 	(sx, sy)
 }
 

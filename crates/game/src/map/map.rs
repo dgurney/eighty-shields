@@ -222,34 +222,30 @@ pub fn city_at(gs: &GameState, x: i32, y: i32) -> Option<CityRef> {
 }
 
 /// (x, y) on a picture of the game's map `width` by `height` (the advisors'
-/// maps); 1 for a place off the map, else 0.
+/// maps); none for a place off the map.
 ///
 /// (x, y) is wrapped once, then put on the picture: x by the map's width and
-/// y by its height less one, as the original divides them. A place off the
-/// map writes nothing.
+/// y by its height less one, as the original divides them.
 pub fn minimap_place(
 	gs: &GameState,
 	x: i32,
 	y: i32,
-	out_x: &mut i32,
-	out_y: &mut i32,
 	width: i32,
 	height: i32,
-) -> i32 {
+) -> Option<(i32, i32)> {
 	let map = &gs.scenario.map;
 	let x = map.wrap_x(x);
 	let y = map.wrap_y(y);
 	if !map.in_bounds(x, y) {
-		return 1;
+		return None;
 	}
-	*out_x = x * width / map.width;
+	let px = x * width / map.width;
 	// A map of one row divides by zero, as the original's idiv does.
 	let rows = map.height - 1;
 	if rows == 0 {
 		divide_error("map_minimap_place");
 	}
-	*out_y = y * height / rows;
-	0
+	Some((px, y * height / rows))
 }
 
 /// The tile at a point of such a picture, and the point's remainders where

@@ -1030,8 +1030,7 @@ fn open_tile_info_on(
 		return;
 	}
 	let (x, y) = (tile_x, tile_y);
-	let (mut at_x, mut at_y) = (sx, sy);
-	MainScreen::tile_to_point(cx, main, x, y, &mut at_x, &mut at_y);
+	let (at_x, at_y) = MainScreen::tile_to_point(cx, main, x, y);
 	let zoomed = cx.gs.scenario.map.zoomed(cx.gs);
 	let mut left = at_x - ((if zoomed { 0x40 } else { 0x80 }) >> 1);
 	let mut top = at_y + 9 - ((if zoomed { 0x20 } else { 0x40 }) >> 1);

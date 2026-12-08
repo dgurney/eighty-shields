@@ -246,7 +246,6 @@ impl CityForm {
 	/// explored and that is in its owner's territory, those of its area by
 	/// the map's yields' drawing, those of another city's area marked.
 	pub fn draw_yields(cx: &mut UiCx<'_>, id: WindowId) {
-		let (mut sx, mut sy) = (0, 0);
 		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
 		let w = |gs: &GameState| {
@@ -268,7 +267,7 @@ impl CityForm {
 			i32::from(cx.gs.cities[city].y),
 		);
 		let main = cx.ui.main_screen.id;
-		MainScreen::tile_to_point(cx, main, cx_, cy_, &mut sx, &mut sy);
+		let (mut sx, mut sy) = MainScreen::tile_to_point(cx, main, cx_, cy_);
 		sx += w(cx.gs) / 2;
 		sy += h(cx.gs) / 2;
 		for k in 0..21 {
@@ -312,7 +311,6 @@ impl CityForm {
 	/// The city screen's colours are RGB555's: the original asks jgl's
 	/// IsRGB565 (slot 0xb4) for each, even for black, which answers 0.
 	pub fn draw_border(cx: &mut UiCx<'_>, id: WindowId) {
-		let (mut sx, mut sy) = (0, 0);
 		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
 		let w = |gs: &GameState| {
@@ -366,9 +364,8 @@ impl CityForm {
 					continue;
 				}
 				let main = cx.ui.main_screen.id;
-				MainScreen::tile_to_point(cx, main, x, y, &mut sx, &mut sy);
-				sx += w(cx.gs) / 2;
-				sy += h(cx.gs) / 2;
+				let (sx, sy) = MainScreen::tile_to_point(cx, main, x, y);
+				let (sx, sy) = (sx + w(cx.gs) / 2, sy + h(cx.gs) / 2);
 				let color = 0x80007fffu32;
 				let (th, tw) = (h(cx.gs), w(cx.gs));
 				let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
@@ -832,7 +829,6 @@ impl CityForm {
 		let (x, y) = (a0 as i32, a1 as i32);
 		// The units' walk's next slot, in the y parameter's.
 		let mut next = y;
-		let mut region_at = 0u32;
 		let mut tip = UiRect::default();
 		let (mut dx, mut dy) = (0, 0);
 		let city = shown_city(cx, id);
@@ -872,18 +868,15 @@ impl CityForm {
 			}
 			form_mut(cx, id).hover_region = region;
 		};
-		let region = {
-			let mut detail = 0;
-			let regions = &cx.ui.windows.window(id).regions;
-			region_map_at(regions, x, y, &mut region_at, &mut detail)
-		};
-		match region {
-			3 | 7 if cx.gs.cities[city].yields[if region == 3 { 1 } else { 2 }] == 0 => {}
-			3 | 7 | 8..=12 => {
-				enter(cx, region_at as i32);
-				return;
+		if let Some(hit) = region_map_at(&cx.ui.windows.window(id).regions, x, y) {
+			match hit.index {
+				3 | 7 if cx.gs.cities[city].yields[if hit.index == 3 { 1 } else { 2 }] == 0 => {}
+				3 | 7 | 8..=12 => {
+					enter(cx, hit.id as i32);
+					return;
+				}
+				_ => {}
 			}
-			_ => {}
 		}
 		// Whether the point is in the rectangle, its right and bottom out.
 		let inside = |r: &UiRect| x >= r.left && x < r.right && y >= r.top && y < r.bottom;

@@ -21,10 +21,11 @@ impl Window {
 		if Some(id) != cx.ui.window_host {
 			return;
 		}
-		let mut corner = UiRect::default();
-		if cx.es.window_graphics().is_some() {
-			Graphsy::window_rect(&mut corner);
-		}
+		let corner = if cx.es.window_graphics().is_some() {
+			Graphsy::window_rect().unwrap_or_default()
+		} else {
+			UiRect::default()
+		};
 		*x = (*x as u32 - corner.left as u32) as i32;
 		*y = (*y as u32 - corner.top as u32) as i32;
 	}

@@ -196,16 +196,13 @@ impl Popup {
 	/// (not a drop-down's arrow) is chosen through the popup's slot 0xd4.
 	/// The id and detail go to the argument slots, as the original's.
 	pub fn click_region(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		let mut link = x as u32;
-		let mut detail = y as u32;
-		let position = region_map_at(&popup(cx, id).table, x, y, &mut link, &mut detail);
-		if position == -1 {
-			return position as u32;
+		let Some(hit) = region_map_at(&popup(cx, id).table, x, y) else {
+			return u32::MAX;
+		};
+		if hit.detail != 0 {
+			return hit.detail;
 		}
-		if detail != 0 {
-			return detail;
-		}
-		crate::dispatch::invoke_button(cx, id, link as i32)
+		crate::dispatch::invoke_button(cx, id, hit.id as i32)
 	}
 
 	/// The answer of a button (its id: -2 Cancel, -1 OK, else a choice's):
@@ -271,10 +268,11 @@ impl Popup {
 		let Some(picture) = popup(cx, id).picture else {
 			return 0;
 		};
-		let mut rect = civ3_jgl::rect::Rect::default();
-		if let Some(jgl) = cx.es.surfaces[surface].jgl_surface {
-			cx.es.jgl_state.surfaces[jgl].get_bounds(&mut rect);
-		}
+		let rect = cx.es.surfaces[surface]
+			.jgl_surface
+			.map_or_else(civ3_jgl::rect::Rect::default, |jgl| {
+				*cx.es.jgl_state.surfaces[jgl].bounds_rect()
+			});
 		let border = cx.ui.windows.window(id).frame_margin;
 		let (left, top) = (rect.left + border, rect.top + border);
 		crate::art_loader::draw_sprite(

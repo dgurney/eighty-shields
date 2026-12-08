@@ -2401,15 +2401,7 @@ pub fn draw_changed(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt) {
 	let mut joined = Clip::default();
 	let id = cx.ui.main_screen.id;
 	for tile in &places {
-		let (mut px, mut py) = (0, 0);
-		MainScreen::tile_to_point(
-			cx,
-			id,
-			i32::from(tile.x),
-			i32::from(tile.y),
-			&mut px,
-			&mut py,
-		);
+		let (px, py) = MainScreen::tile_to_point(cx, id, i32::from(tile.x), i32::from(tile.y));
 		let gs = &*cx.gs;
 		let (w, h) = (tile_width(gs), tile_height(gs) / 2);
 		let (hw, th) = (tile_width(gs) / 2, tile_height(gs));

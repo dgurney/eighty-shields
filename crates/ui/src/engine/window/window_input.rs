@@ -1,8 +1,8 @@
 //! Input propagates to the selected control before the window that holds
 //! it.
 
-use civ3_engine::regions::{UiRect, WindowId};
-use civ3_engine::ui::map::regions::region_map_at_rect;
+use civ3_engine::regions::WindowId;
+use civ3_engine::ui::map::regions::region_map_at;
 use civ3_window::input::key_to_char;
 
 use crate::dispatch;
@@ -158,17 +158,8 @@ fn pointer_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: boo
 		return;
 	}
 	cx.ui.ui_defaults.handling = Some(id);
-	let mut rectangle = UiRect::default();
-	let (mut region, mut detail) = (0, 0);
-	let hit = region_map_at_rect(
-		&cx.ui.windows.window(id).regions,
-		x as i32,
-		y as i32,
-		&mut region,
-		&mut detail,
-		&mut rectangle,
-	);
-	let handled = hit >= 0 && event.on_region(cx, id) != 0;
+	let hit = region_map_at(&cx.ui.windows.window(id).regions, x as i32, y as i32);
+	let handled = hit.is_some() && event.on_region(cx, id) != 0;
 	if !handled {
 		event.on_window(cx, id, x, y);
 	}

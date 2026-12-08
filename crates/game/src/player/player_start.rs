@@ -270,7 +270,7 @@ impl Player {
 		if id != 0 && has_leaders(cx.gs) && lead < cx.gs.scenario.leader_count {
 			let cash = scenario::record(&cx.gs.scenario.leaders, lead).start_cash;
 			let p = &mut cx.gs.players[pl];
-			split_treasury(&mut p.gold_key, &mut p.gold_rest, cash);
+			(p.gold_key, p.gold_rest) = split_treasury(cash);
 			let government = scenario::record(&cx.gs.scenario.leaders, lead).government;
 			Player::set_government(cx, player, government);
 			let difficulty = scenario::record(&cx.gs.scenario.leaders, lead).difficulty;
@@ -282,7 +282,7 @@ impl Player {
 		} else {
 			let cash = cx.gs.scenario.rules.starting_treasury;
 			let p = &mut cx.gs.players[pl];
-			split_treasury(&mut p.gold_key, &mut p.gold_rest, cash);
+			(p.gold_key, p.gold_rest) = split_treasury(cash);
 			let government = cx.gs.scenario.default_government;
 			Player::set_government(cx, player, government);
 			cx.gs.players[pl].difficulty = default_difficulty(cx.gs, player);

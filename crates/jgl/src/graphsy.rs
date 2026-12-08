@@ -476,7 +476,7 @@ impl Graphsy {
 
 	/// Slot 0x38's body (0x1003bb70): the window's rectangle in screen
 	/// coordinates, or none for no window.
-	pub fn do_window_rect() -> Option<Rect> {
+	pub fn window_rect() -> Option<Rect> {
 		civ3_window::bounds().map(Rect::from)
 	}
 

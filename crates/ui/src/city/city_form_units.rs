@@ -228,8 +228,6 @@ impl CityForm {
 	/// a unit of the city's list.
 	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		let (x, y) = (a0 as i32, a1 as i32);
-		let mut detail = 0u32;
-		let mut unread = 0u32;
 		let city = shown_city(cx, id);
 		if !controls(cx, city) {
 			return;
@@ -243,13 +241,8 @@ impl CityForm {
 		};
 		let left = (cx.gs.scenario.screen_width - bw) / 2;
 		let top = (cx.gs.scenario.screen_height - bh) / 2;
-		let region = region_map_at(
-			&cx.ui.windows.window(id).regions,
-			x,
-			y,
-			&mut detail,
-			&mut unread,
-		);
+		let region =
+			region_map_at(&cx.ui.windows.window(id).regions, x, y).map_or(-1, |hit| hit.index);
 		match region {
 			3 => {
 				if cx.gs.cities[city].yields[1] != 0 {
@@ -270,8 +263,7 @@ impl CityForm {
 		}
 		let mut citizens = rect(form(cx, id).citizens_box);
 		if contains(&citizens, x, y) {
-			let index = city_citizen_at(cx, city, x, y, &mut citizens);
-			let _ = cx.gs.cities[city].citizens.object(index);
+			city_citizen_at(cx, city, x, y, &mut citizens);
 			return open_pedia(cx, STR_GCON_MOODS);
 		}
 		if contains(&rect(form(cx, id).units_box), x, y)

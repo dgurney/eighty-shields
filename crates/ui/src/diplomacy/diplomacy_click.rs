@@ -1510,20 +1510,11 @@ impl Click {
 	/// A click on one of the screen's boxes; false where the screen was
 	/// left.
 	fn click_box(&self, cx: &mut UiCx<'_>) -> bool {
-		let mut found = 0u32;
-		let mut unused = 0u32;
-		if region_map_at(
-			&self.form(cx).boxes,
-			self.x,
-			self.y,
-			&mut found,
-			&mut unused,
-		) == -1
-		{
+		let Some(hit) = region_map_at(&self.form(cx).boxes, self.x, self.y) else {
 			return true;
-		}
+		};
 		self.sound(cx, 0x1b);
-		match found as i32 {
+		match hit.id as i32 {
 			DiplomacyForm::CLEAR_TABLE_BOX => self.box_clear(cx),
 			DiplomacyForm::NEW_DEAL_BOX => {
 				let f = self.form(cx);

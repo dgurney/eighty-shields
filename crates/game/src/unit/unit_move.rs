@@ -177,7 +177,7 @@ fn flag_player(gs: &GameState, u: UnitRef) -> i32 {
 /// The treasury of player p, at its fields' players_ globals, anew.
 fn set_gold(gs: &mut GameState, p: i32, total: i32) {
 	let p = &mut gs.players[p as u32 as usize];
-	split_treasury(&mut p.gold_key, &mut p.gold_rest, total);
+	(p.gold_key, p.gold_rest) = split_treasury(total);
 }
 
 /// The flag's reward to the unit's owner and its end: the game's gold and

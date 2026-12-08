@@ -14,7 +14,7 @@ use crate::palette::{Palette, PaletteHolder, PaletteHolderId, PaletteRef};
 use crate::rect::Rect;
 use crate::sprite::{Sprite, SpriteHolderId, SpriteRef};
 use crate::state::JglState;
-use crate::surface::{EngineSurface, EngineSurfaceId, PixelAt, Surface, SurfaceFormat, SurfaceRef};
+use crate::surface::{EngineSurface, EngineSurfaceId, PixelAt, Surface, SurfaceRef};
 
 impl Object {
 	/// The object deleted and freed through slot 0 of its vtable, its scalar
@@ -150,43 +150,6 @@ impl Surface {
 
 	pub fn text_out(&mut self, x: u32, y: u32, text: &[u8], length: u32) {
 		self.do_text_out(x as i32, y as i32, text, length as i32);
-	}
-
-	/// Its clip copied out; the original returns `out`'s address.
-	pub fn get_clip(&self, out: &mut Rect) {
-		self.do_get_clip(out);
-	}
-
-	pub fn clip_rect(&self) -> &Rect {
-		self.do_clip()
-	}
-
-	pub fn get_bounds(&self, out: &mut Rect) {
-		self.do_get_bounds(out);
-	}
-
-	pub fn bounds_rect(&self) -> &Rect {
-		self.do_bounds()
-	}
-
-	pub fn width(&self) -> u32 {
-		self.do_width() as u32
-	}
-
-	pub fn height(&self) -> u32 {
-		self.do_height() as u32
-	}
-
-	pub fn pitch(&self) -> u32 {
-		self.do_pitch() as u32
-	}
-
-	pub fn format(&self) -> &SurfaceFormat {
-		self.do_format()
-	}
-
-	pub fn palette(&self) -> Option<PaletteRef> {
-		self.do_palette()
 	}
 }
 
@@ -479,13 +442,6 @@ impl Graphsy {
 
 	pub fn screen_to_client(sink: &mut dyn EventSink, x: &mut i32, y: &mut i32) {
 		(*x, *y) = Self::pointer(sink);
-	}
-
-	/// `rect` is left as it is where there is no window.
-	pub fn window_rect(rect: &mut Rect) {
-		if let Some(frame) = Self::do_window_rect() {
-			*rect = frame;
-		}
 	}
 
 	pub fn set_mode_refresh(

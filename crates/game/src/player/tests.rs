@@ -561,10 +561,9 @@ fn economy(gs: &mut GameState) -> u64 {
 			h = mix(h, Player::spare_unit_support(gs, p, g));
 			h = mix(h, Player::units_maintenance(gs, p, g));
 			h = mix(h, Player::improvements_maintenance(gs, p, g));
-			let (mut cost, mut free) = (0, 0);
-			unit_support(gs, p, g, &mut cost, &mut free);
-			h = mix(h, cost);
-			h = mix(h, free);
+			let support = unit_support(gs, p, g);
+			h = mix(h, support.cost);
+			h = mix(h, support.free);
 		}
 		Player::recompute_maintenance(gs, p);
 		for c in 0..=gs.city_list.last {

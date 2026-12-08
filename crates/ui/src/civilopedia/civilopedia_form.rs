@@ -530,15 +530,8 @@ impl Civilopedia {
 		}
 		unlight(cx, id);
 		// The link of the page's text under the pointer.
-		let (mut unused_id, mut unused_detail) = (0, 0);
-		let link = region_map_at(
-			&cx.ui.windows.part::<Form>(id).surface.link_spots,
-			x,
-			y,
-			&mut unused_id,
-			&mut unused_detail,
-		);
-		if link != -1 && link != form(cx, id).hover {}
+		let link = region_map_at(&cx.ui.windows.part::<Form>(id).surface.link_spots, x, y)
+			.map_or(-1, |hit| hit.index);
 		Window::set_cursor(
 			cx,
 			id,

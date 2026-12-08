@@ -688,8 +688,7 @@ pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
 	{
 		return 1;
 	}
-	let mut bounds = UiRect::default();
-	Graphsy::window_rect(&mut bounds);
+	let bounds = Graphsy::window_rect().unwrap_or_default();
 	let x = screen_x - bounds.left;
 	let y = screen_y - bounds.top;
 	let w = cx.ui.windows.window(host);

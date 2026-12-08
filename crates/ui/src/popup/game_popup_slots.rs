@@ -178,24 +178,9 @@ impl GamePopup {
 	/// argument's slot), with its sound where it was not already shown; the
 	/// arrow back elsewhere.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let mut kind_slot = y as u32;
 		let surface = &cx.ui.windows.part::<Form>(id).surface;
-		let (mut unused_id, mut unused_detail) = (0, 0);
-		let over = region_map_at(
-			&surface.link_spots,
-			x,
-			y,
-			&mut unused_id,
-			&mut unused_detail,
-		) != -1
-			|| (region_map_at(
-				&surface.dropdown_spots,
-				x,
-				y,
-				&mut unused_id,
-				&mut kind_slot,
-			) != -1
-				&& kind_slot == 1);
+		let over = region_map_at(&surface.link_spots, x, y).is_some()
+			|| region_map_at(&surface.dropdown_spots, x, y).is_some_and(|hit| hit.detail == 1);
 		let w = cx.ui.windows.window(id);
 		let hand = w.cursor_214.is_none()
 			&& w.cursor_image.is_none()

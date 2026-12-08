@@ -149,11 +149,10 @@ impl DiplomacyForm {
 		}
 
 		// The table: an offer of gold, whose amount a popup asks anew.
-		let mut id_at = 0u32;
-		let mut detail = 0u32;
-		if region_map_at(&form(cx, id).boxes, x, y, &mut id_at, &mut detail) == -1 {
+		let Some(hit) = region_map_at(&form(cx, id).boxes, x, y) else {
 			return;
-		}
+		};
+		let id_at = hit.id;
 		if id_at != DiplomacyForm::TABLE_BOX as u32 || !trading(cx) {
 			return;
 		}
