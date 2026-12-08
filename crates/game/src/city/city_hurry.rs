@@ -290,7 +290,7 @@ impl City {
 			let owner = owner_of(cx.gs, city);
 			let p = &mut cx.gs.players[owner as usize];
 			let total = p.gold_rest + p.gold_key - gold;
-			split_treasury(&mut p.gold_key, &mut p.gold_rest, total);
+			(p.gold_key, p.gold_rest) = split_treasury(total);
 		}
 		if on_screen(cx, city) {
 			cx.ui.redraw_map();

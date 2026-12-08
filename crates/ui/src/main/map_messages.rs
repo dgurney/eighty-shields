@@ -308,8 +308,7 @@ impl MapMessage {
 			m.on_screen = 0;
 			return m.rect;
 		}
-		let (mut px, mut py) = (0, 0);
-		MainScreen::tile_to_point(cx, main, x, y, &mut px, &mut py);
+		let (px, mut py) = MainScreen::tile_to_point(cx, main, x, y);
 		// A tile is 0x80 by 0x40, half that zoomed out; a lowered message
 		// is half a tile lower.
 		let zoomed = cx.gs.scenario.map.zoomed(cx.gs);

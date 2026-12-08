@@ -2181,10 +2181,9 @@ impl MainGui {
 		cx.with_surface(surface, |calls, s| s.reset_links(calls));
 		let own_clear = clear_colour(cx, surface);
 		Form::fill_area(cx, id, &mut as_rect(&bounds), own_clear);
-		let mut clip = Clip::default();
-		if let Some(jgl) = jgl_surface_of(cx, surface) {
-			cx.es.jgl_state.surfaces[jgl].get_clip(&mut clip);
-		}
+		let clip = jgl_surface_of(cx, surface).map_or_else(Clip::default, |jgl| {
+			*cx.es.jgl_state.surfaces[jgl].clip_rect()
+		});
 		cx.with_surface(surface, |calls, s| {
 			s.set_clip(
 				civ3_engine::pcx::SurfaceOwner::es(calls),

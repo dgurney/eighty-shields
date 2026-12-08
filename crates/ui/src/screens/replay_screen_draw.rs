@@ -290,8 +290,6 @@ impl B {
 		turn: i32,
 		remove: u8,
 	) {
-		let mut px = 0;
-		let mut py = 0;
 		let mut rest = UiRect::default();
 		let mut left = (cx.gs.scenario.screen_width - 0x400) / 2;
 		let top = (cx.gs.scenario.screen_height - 0x300) / 2;
@@ -319,7 +317,8 @@ impl B {
 				let v = &screen(cx, id).view;
 				let (vw, vh, aspect, box_w, box_h) =
 					(v.width, v.height, v.aspect, v.box_width, v.box_height);
-				civ3_game::map::map::minimap_place(cx.gs, ex, ey, &mut px, &mut py, vw, vh);
+				let (px, py) =
+					civ3_game::map::map::minimap_place(cx.gs, ex, ey, vw, vh).unwrap_or((0, 0));
 				// The view's picture is centred in its box across or down, as
 				// the map's shape leaves it (MapView::lay_out's aspect).
 				let (mut dx, mut dy) = (0, 0);

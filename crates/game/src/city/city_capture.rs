@@ -947,7 +947,7 @@ fn capture_city(
 			};
 			let total = gold - taken;
 			let o = &mut cx.gs.players[owner as usize];
-			split_treasury(&mut o.gold_key, &mut o.gold_rest, total);
+			(o.gold_key, o.gold_rest) = split_treasury(total);
 			if owner == screen(cx) {
 				let name = city_name(cx.gs, city);
 				text_param(cx, 0, &name);

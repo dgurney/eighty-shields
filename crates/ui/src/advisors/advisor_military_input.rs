@@ -99,11 +99,9 @@ fn reset_row_scrolls(cx: &mut UiCx<'_>, id: WindowId) {
 	screen_mut(cx, id).row_columns = [[0; 6]; 4];
 }
 
-/// The region of the screen's map of regions at (x, y): its id, or none.
-/// The caller's local keeps its value where the map finds none.
-fn region_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32, at: &mut u32) -> bool {
-	let mut detail = 0;
-	region_map_at(&screen(cx, id).hit_regions, x, y, at, &mut detail) != -1
+/// The id of the region of the screen's map of regions at (x, y).
+fn region_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<u32> {
+	region_map_at(&screen(cx, id).hit_regions, x, y).map(|hit| hit.id)
 }
 
 /// A frame's context menu (the original's ZeroFilled one): made,
@@ -236,7 +234,6 @@ impl MilitaryAdvisor {
 		// has them.
 		let mut unit_at: Option<UnitRef>;
 		let mut city_at: Option<CityRef>;
-		let mut region_found = 0u32;
 		let refresh = |cx: &mut UiCx<'_>| {
 			dispatch::refresh(cx, id);
 		};
@@ -268,10 +265,11 @@ impl MilitaryAdvisor {
 		// The original leaves the unit and the city at 0 before its calls.
 		unit_at = None;
 		city_at = None;
-		let hit = region_at(cx, id, x, y, &mut region_found);
+		let found = region_at(cx, id, x, y);
+		let hit = found.is_some();
 		// The original reads its local even where the map found no region
 		// and left it unset; use -1 instead.
-		let region = if hit { region_found as i32 } else { -1 };
+		let region = found.map_or(-1, |region| region as i32);
 		let area = |cx: &UiCx<'_>| cx.ui.windows.part::<Advisor>(id).mouse_away;
 		let set_area = |cx: &mut UiCx<'_>, v: i32| {
 			cx.ui.windows.part_mut::<Advisor>(id).mouse_away = v;
@@ -599,14 +597,12 @@ impl MilitaryAdvisor {
 	/// Civilopedia entry on their panels, then the unit's menu, or the
 	/// player's city's production menu.
 	pub fn right_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		// The hit's unit and city, where the original's frame has them, and
-		// the region in `y`'s slot, which it pops.
-		let mut region_found = y as u32;
+		// The hit's unit and city, where the original's frame has them.
 		let mut unit_at: Option<UnitRef> = None;
 		let mut city_at: Option<CityRef> = None;
 		MilitaryAdvisor::hit(cx, id, x, y, &mut unit_at, &mut city_at);
-		if region_at(cx, id, x, y, &mut region_found) {
-			let region = region_found as i32;
+		if let Some(region) = region_at(cx, id, x, y) {
+			let region = region as i32;
 			let civilopedia = cx.ui.civilopedia.id;
 			if region == 6 {
 				let me = screen_player(cx);
@@ -632,7 +628,6 @@ impl MilitaryAdvisor {
 	/// chooser; else the unit's place on the map, or the player's city's
 	/// s.
 	pub fn left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let mut region_found = y as u32;
 		let mut unit_at: Option<UnitRef> = None;
 		let mut city_at: Option<CityRef> = None;
 		Advisor::word_box_click(cx, id, x, y);
@@ -659,8 +654,8 @@ impl MilitaryAdvisor {
 			hide_list_bars(cx, id);
 			dispatch::refresh(cx, id);
 		};
-		if region_at(cx, id, x, y, &mut region_found) {
-			match region_found {
+		if let Some(region) = region_at(cx, id, x, y) {
+			match region {
 				0 => {
 					if screen(cx, id).our_cities != 0 {
 						return;

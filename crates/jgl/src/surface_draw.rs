@@ -114,43 +114,33 @@ impl Surface {
 		self.set_clip(Some(&bounds))
 	}
 
-	/// Slot 0xc8's body: its clip copied out to `out`.
-	pub fn do_get_clip(&self, out: &mut Rect) {
-		*out = self.clip;
-	}
-
-	/// Slot 0xd0's body: its bounds copied out to `out`.
-	pub fn do_get_bounds(&self, out: &mut Rect) {
-		*out = self.bounds;
-	}
-
-	/// Slot 0xcc's body: its clip.
-	pub fn do_clip(&self) -> &Rect {
+	/// Its clip (slots 0xc8 and 0xcc).
+	pub fn clip_rect(&self) -> &Rect {
 		&self.clip
 	}
 
-	/// Slot 0xd4's body: its bounds.
-	pub fn do_bounds(&self) -> &Rect {
+	/// Its bounds (slots 0xd0 and 0xd4).
+	pub fn bounds_rect(&self) -> &Rect {
 		&self.bounds
 	}
 
-	pub fn do_width(&self) -> i32 {
-		self.bounds.right - self.bounds.left
+	pub fn width(&self) -> u32 {
+		(self.bounds.right - self.bounds.left) as u32
 	}
 
-	pub fn do_height(&self) -> i32 {
-		self.bounds.bottom - self.bounds.top
+	pub fn height(&self) -> u32 {
+		(self.bounds.bottom - self.bounds.top) as u32
 	}
 
-	pub fn do_pitch(&self) -> i32 {
-		self.pitch
+	pub fn pitch(&self) -> u32 {
+		self.pitch as u32
 	}
 
-	pub fn do_format(&self) -> &SurfaceFormat {
+	pub fn format(&self) -> &SurfaceFormat {
 		&self.pixel_format
 	}
 
-	pub fn do_palette(&self) -> Option<PaletteRef> {
+	pub fn palette(&self) -> Option<PaletteRef> {
 		self.palette
 	}
 

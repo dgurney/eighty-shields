@@ -471,8 +471,10 @@ fn queries(gs: &mut GameState) -> String {
 		let (x, y) = (p.x, p.y);
 		let (mut d, mut l) = (0, 0);
 		let sea = Map::sea_direction(gs, x, y, -1, Some(&mut d), Some(&mut l));
-		let (mut px, mut py, mut tx, mut ty, mut rx, mut ry) = (0, 0, 0, 0, 0, 0);
-		let place = minimap_place(gs, x, y, &mut px, &mut py, 200, 120);
+		let (mut tx, mut ty, mut rx, mut ry) = (0, 0, 0, 0);
+		let placed = minimap_place(gs, x, y, 200, 120);
+		let place = i32::from(placed.is_none());
+		let (px, py) = placed.unwrap_or((0, 0));
 		let tile = minimap_tile(
 			gs,
 			x * 2,

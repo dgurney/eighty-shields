@@ -54,8 +54,7 @@ fn tile(
 	{
 		Graphsy::set_sprite_scale(&mut es.jgl_state, 1, 1, 1);
 	}
-	let mut old = Clip::default();
-	es.jgl_state.surfaces[graphics].get_clip(&mut old);
+	let old = *es.jgl_state.surfaces[graphics].clip_rect();
 	let right = x + width;
 	let bottom = y + height;
 	let area = Clip {

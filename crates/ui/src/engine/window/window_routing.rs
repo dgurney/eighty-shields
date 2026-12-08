@@ -5,9 +5,7 @@
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::timer::Word;
-use civ3_engine::ui::map::regions::{
-	rect_contains, region_map_at, region_map_at_rect, region_map_hover,
-};
+use civ3_engine::ui::map::regions::{rect_contains, region_map_at, region_map_hover};
 
 use crate::dispatch;
 use crate::engine::form::{Form, Window};
@@ -141,17 +139,8 @@ impl Window {
 			return;
 		}
 		cx.ui.ui_defaults.handling = Some(id);
-		let (mut detail_id, mut detail) = (x, y);
-		let mut rect = UiRect::default();
-		let hit = region_map_at_rect(
-			&cx.ui.windows.window(id).regions,
-			x as i32,
-			y as i32,
-			&mut detail_id,
-			&mut detail,
-			&mut rect,
-		);
-		let handled = if hit >= 0 {
+		let hit = region_map_at(&cx.ui.windows.window(id).regions, x as i32, y as i32);
+		let handled = if let Some(hit) = hit {
 			let handled = dispatch::region_mouse_move(cx, id) != 0;
 			let tick_object = TimerAt::Regions(id).tick_object(cx);
 			region_map_hover(
@@ -162,8 +151,8 @@ impl Window {
 				},
 				tick_object,
 				Word::Window(id),
-				detail_id as i32,
-				detail as i32,
+				hit.id as i32,
+				hit.detail as i32,
 				Some(id),
 			);
 			handled
@@ -199,15 +188,8 @@ impl Window {
 		}
 		if dispatch::has_drawing_surface(cx, id) {
 			let surface = &cx.ui.windows.part::<Form>(id).surface;
-			let (mut index, mut unused) = (0, 0);
-			if region_map_at(
-				&surface.link_spots,
-				x as i32,
-				y as i32,
-				&mut index,
-				&mut unused,
-			) >= 0
-			{
+			if let Some(hit) = region_map_at(&surface.link_spots, x as i32, y as i32) {
+				let index = hit.id;
 				let target = surface.link_targets[index as usize];
 				let continue_click = if target == -1 {
 					let name = surface.link_names[index as usize].clone();

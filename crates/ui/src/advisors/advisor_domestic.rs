@@ -129,10 +129,7 @@ fn in_box(r#box: &UiRect, x: i32, y: i32) -> bool {
 
 /// What the mouse is over: the region's id, none where it is over none.
 fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
-	let mut region = 0u32;
-	let mut detail = 0u32;
-	let found = region_map_at(&advisor(cx, id).regions, x, y, &mut region, &mut detail);
-	(found != -1).then_some(region as i32)
+	region_map_at(&advisor(cx, id).regions, x, y).map(|hit| hit.id as i32)
 }
 
 fn may_mobilize(cx: &UiCx<'_>) -> bool {
@@ -2140,11 +2137,8 @@ pub fn player_total_costs(gs: &mut GameState, player: i32) -> i32 {
 	let government = gs.players[player as usize].government;
 	let mut units = 0;
 	if gs.players[player as usize].city_count != 0 {
-		// Unit support writes the per-unit cost through the caller's local.
-		let mut support = 0;
-		let mut free = 0;
 		let id = gs.players[player as usize].id;
-		unit_support(gs, id, government, &mut support, &mut free);
+		let support = unit_support(gs, id, government).cost;
 		let over = |gs: &mut GameState| {
 			gs.players[player as usize]
 				.unit_count

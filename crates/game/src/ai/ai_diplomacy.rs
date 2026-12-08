@@ -1272,18 +1272,18 @@ impl Player {
 			if gold_in > 0 {
 				let them = player_mut(cx.gs, q as u32);
 				let total = them.gold_rest + them.gold_key - gold_in;
-				split_treasury(&mut them.gold_key, &mut them.gold_rest, total);
+				(them.gold_key, them.gold_rest) = split_treasury(total);
 				let me = player_mut(cx.gs, p as u32);
 				let total = me.gold_rest + gold_in + me.gold_key;
-				split_treasury(&mut me.gold_key, &mut me.gold_rest, total);
+				(me.gold_key, me.gold_rest) = split_treasury(total);
 			}
 			if gold_out > 0 {
 				let me = player_mut(cx.gs, p as u32);
 				let total = me.gold_rest - gold_out + me.gold_key;
-				split_treasury(&mut me.gold_key, &mut me.gold_rest, total);
+				(me.gold_key, me.gold_rest) = split_treasury(total);
 				let them = player_mut(cx.gs, q as u32);
 				let total = them.gold_rest + them.gold_key + gold_out;
-				split_treasury(&mut them.gold_key, &mut them.gold_rest, total);
+				(them.gold_key, them.gold_rest) = split_treasury(total);
 			}
 			if turns_in > 0 || turns_out > 0 {
 				clear(&mut ours_list);
@@ -1609,12 +1609,12 @@ impl Player {
 			let total = (f.gold_key as u32)
 				.wrapping_add(f.gold_rest as u32)
 				.wrapping_sub(gold as u32) as i32;
-			split_treasury(&mut f.gold_key, &mut f.gold_rest, total);
+			(f.gold_key, f.gold_rest) = split_treasury(total);
 			let t = player_mut(gs, to as u32);
 			let total = (t.gold_rest as u32)
 				.wrapping_add(t.gold_key as u32)
 				.wrapping_add(gold as u32) as i32;
-			split_treasury(&mut t.gold_key, &mut t.gold_rest, total);
+			(t.gold_key, t.gold_rest) = split_treasury(total);
 		};
 		let treasury = |gs: &GameState, who: i32| crate::state::player(gs, who as u32).treasury();
 		// Where it values a deal more than q, but not beyond q's value and

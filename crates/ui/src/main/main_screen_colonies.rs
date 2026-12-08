@@ -114,8 +114,7 @@ impl MainScreen {
 				good_text.append(&name);
 			}
 			let screen = cx.ui.main_screen.id;
-			let (mut px, mut py) = (0, 0);
-			MainScreen::tile_to_point(cx, screen, colony_x, colony_y, &mut px, &mut py);
+			let (px, py) = MainScreen::tile_to_point(cx, screen, colony_x, colony_y);
 			let top = py + 10;
 			let owner_width = Surface::text_width(cx, dest, Some(owner_text.view())) as i32;
 			let good_width = Surface::text_width(cx, dest, Some(good_text.view())) as i32;

@@ -89,12 +89,10 @@ impl MenuBar {
 		}
 		cx.ui.menu_bar_hover_y = y;
 		cx.ui.menu_bar_hover_x = x;
-		let mut id = 0u32;
-		let mut detail = 0u32;
-		if region_map_at(&cx.ui.menu_bars[bar].titles, x, y, &mut id, &mut detail) == -1 {
+		let Some(hit) = region_map_at(&cx.ui.menu_bars[bar].titles, x, y) else {
 			return;
-		}
-		let (open, title) = (cx.ui.menu_bars[bar].open_menu, id as i32);
+		};
+		let (open, title) = (cx.ui.menu_bars[bar].open_menu, hit.id as i32);
 		if open == title || cx.ui.menu_bars[bar].flags & MenuBar::HOLDS_MENU != 0 {
 			return;
 		}

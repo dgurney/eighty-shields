@@ -943,10 +943,10 @@ fn apply_item(
 			GOLD_LUMP => {
 				let them = &mut cx.gs.players[at(other)];
 				let total = them.gold_rest + them.gold_key - amount;
-				split_treasury(&mut them.gold_key, &mut them.gold_rest, total);
+				(them.gold_key, them.gold_rest) = split_treasury(total);
 				let p = &mut cx.gs.players[at(player)];
 				let total = p.gold_rest + amount + p.gold_key;
-				split_treasury(&mut p.gold_key, &mut p.gold_rest, total);
+				(p.gold_key, p.gold_rest) = split_treasury(total);
 			}
 			_ => {}
 		},

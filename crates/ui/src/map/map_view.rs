@@ -29,18 +29,11 @@ use crate::source_literals::STR_COLON;
 use crate::state::UiCx;
 
 impl MainScreen {
-	/// The screen's point (sx, sy) of the tile (x, y): its place from the
-	/// first tile shown, wrapped once, and the short way round where that
-	/// is more than half the map; half a tile a step, less the middle
-	/// tile's place within its half tile, by the zoom asked anew for each.
-	pub fn tile_to_point(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		x: i32,
-		y: i32,
-		sx: &mut i32,
-		sy: &mut i32,
-	) {
+	/// The screen's point of the tile (x, y): its place from the first tile
+	/// shown, wrapped once, and the short way round where that is more than
+	/// half the map; half a tile a step, less the middle tile's place within
+	/// its half tile, by the zoom asked anew for each.
+	pub fn tile_to_point(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> (i32, i32) {
 		let gs = &*cx.gs;
 		let map = &gs.scenario.map;
 		let (width, height, flags) = (map.width, map.height, map.wrap_flags);
@@ -68,9 +61,10 @@ impl MainScreen {
 			dy -= height;
 		}
 		let w = tile_width(gs);
-		*sx = ((w / 2) as u32 * (dx as u32 - 1) - (screen.scroll_x % (w / 2)) as u32) as i32;
+		let sx = ((w / 2) as u32 * (dx as u32 - 1) - (screen.scroll_x % (w / 2)) as u32) as i32;
 		let h = tile_height(gs);
-		*sy = ((h / 2) as u32 * (dy as u32 - 1) - (screen.scroll_y % (h / 2)) as u32) as i32;
+		let sy = ((h / 2) as u32 * (dy as u32 - 1) - (screen.scroll_y % (h / 2)) as u32) as i32;
+		(sx, sy)
 	}
 
 	/// The unit the screen shows on the tile (x, y), but `except`: one that
@@ -300,8 +294,7 @@ impl MainScreen {
 			{
 				continue;
 			}
-			let (mut sx, mut sy) = (0, 0);
-			MainScreen::tile_to_point(cx, id, city_x, city_y, &mut sx, &mut sy);
+			let (sx, mut sy) = MainScreen::tile_to_point(cx, id, city_x, city_y);
 			sy += 10;
 			let city_font = cx.ui.windows.part::<MainScreen>(id).city_font;
 			font(cx, city_font);

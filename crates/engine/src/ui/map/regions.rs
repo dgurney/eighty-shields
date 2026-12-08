@@ -15,52 +15,28 @@ pub fn rect_contains(x: i32, y: i32, rect: &UiRect) -> bool {
 	x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
 }
 
-/// Later regions cover earlier ones, including for tooltip hit testing.
-fn hit(
-	map: &RegionMap,
-	x: i32,
-	y: i32,
-	id: &mut u32,
-	detail: &mut u32,
-	rect: Option<&mut UiRect>,
-) -> i32 {
+/// The entry a point is in: its index, id, detail and rectangle.
+#[derive(Clone, Copy, Debug)]
+pub struct RegionHit {
+	pub index: i32,
+	pub id: u32,
+	pub detail: u32,
+	pub rect: UiRect,
+}
+
+/// The entry at (x, y), where there is one. Later regions cover earlier
+/// ones, including for tooltip hit testing.
+pub fn region_map_at(map: &RegionMap, x: i32, y: i32) -> Option<RegionHit> {
 	let entries = map.entries.as_deref().unwrap_or_default();
-	let mut i = map.count;
-	while i > 0 {
-		i -= 1;
+	(0..map.count).rev().find_map(|i| {
 		let entry = &entries[i as usize];
-		if !rect_contains(x, y, &entry.rect) {
-			continue;
-		}
-		*id = entry.id as u32;
-		*detail = entry.detail as u32;
-		if let Some(rect) = rect {
-			rect.left = entry.rect.left;
-			rect.top = entry.rect.top;
-			rect.right = entry.rect.right;
-			rect.bottom = entry.rect.bottom;
-		}
-		return i;
-	}
-	-1
-}
-
-/// The index of the entry at (x, y), its id and detail into `id` and
-/// `detail`, or -1.
-pub fn region_map_at(map: &RegionMap, x: i32, y: i32, id: &mut u32, detail: &mut u32) -> i32 {
-	hit(map, x, y, id, detail, None)
-}
-
-/// As `region_map_at`, and the entry's rectangle into `rect`.
-pub fn region_map_at_rect(
-	map: &RegionMap,
-	x: i32,
-	y: i32,
-	id: &mut u32,
-	detail: &mut u32,
-	rect: &mut UiRect,
-) -> i32 {
-	hit(map, x, y, id, detail, Some(rect))
+		rect_contains(x, y, &entry.rect).then_some(RegionHit {
+			index: i,
+			id: entry.id as u32,
+			detail: entry.detail as u32,
+			rect: entry.rect,
+		})
+	})
 }
 
 /// The entry's tooltip freed, but while a grow moves the entries
@@ -290,16 +266,11 @@ mod tests {
 		assert_eq!(map.capacity, 11);
 		let entries = map.entries.as_ref().unwrap();
 		assert_eq!(entries[0].tooltip.as_deref(), Some(&b"first"[..]));
-		let (mut id, mut detail) = (0, 0);
-		assert_eq!(region_map_at(&map, 7, 7, &mut id, &mut detail), 1);
-		assert_eq!((id, detail), (6, 2));
-		let mut rect = UiRect::default();
-		assert_eq!(
-			region_map_at_rect(&map, 2, 2, &mut id, &mut detail, &mut rect),
-			0
-		);
-		assert_eq!((rect.right, rect.bottom), (10, 10));
-		assert_eq!(region_map_at(&map, 15, 15, &mut id, &mut detail), -1);
+		let hit = region_map_at(&map, 7, 7).expect("an entry at (7, 7)");
+		assert_eq!((hit.index, hit.id, hit.detail), (1, 6, 2));
+		let hit = region_map_at(&map, 2, 2).expect("an entry at (2, 2)");
+		assert_eq!((hit.index, hit.rect.right, hit.rect.bottom), (0, 10, 10));
+		assert!(region_map_at(&map, 15, 15).is_none());
 		map.destruct(None, &mut NoSink);
 		assert_eq!((map.count, map.capacity), (0, 0));
 		assert!(map.entries.is_none());

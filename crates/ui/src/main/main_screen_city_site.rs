@@ -111,8 +111,7 @@ impl MainScreen {
 						continue;
 					}
 					let screen = cx.ui.main_screen.id;
-					let (mut point_x, mut point_y) = (0, 0);
-					MainScreen::tile_to_point(cx, screen, sx, sy, &mut point_x, &mut point_y);
+					let (point_x, point_y) = MainScreen::tile_to_point(cx, screen, sx, sy);
 					let zoom = cx.gs.scenario.map.zoomed(cx.gs);
 					let across = (if zoom { 0x40 } else { 0x80 }) >> 1;
 					let down = (if zoom { 0x20 } else { 0x40 }) >> 1;

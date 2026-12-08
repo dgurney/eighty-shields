@@ -239,10 +239,9 @@ impl MainScreen {
 		}
 		// The target's marker on the tile under the mouse, the tile and its
 		// place on the screen where the original has them.
-		let (mut sx, mut sy) = (0, 0);
 		let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
 		let (tile_x, tile_y, _) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
-		MainScreen::tile_to_point(cx, id, tile_x, tile_y, &mut sx, &mut sy);
+		let (sx, sy) = MainScreen::tile_to_point(cx, id, tile_x, tile_y);
 		let surface = SurfaceAt::Form(screen(cx, id).turn_window.id);
 		let scale = if cx.gs.scenario.map_zoomed != 0 { 2 } else { 1 };
 		let sprite = cx.ui.worked_elsewhere_sprite;
