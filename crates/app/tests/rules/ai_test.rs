@@ -176,10 +176,14 @@ fn test_governor_assignment(h: &mut Harness) {
 	const EMPHASISES_FOOD: u32 = 2;
 	const EMPHASISES_SHIELDS: u32 = 4;
 	for (name, governor, reassign) in [
-		("keep_manual", 0u32, 0u32),
-		("reassign_from_city_centre", 0, 1),
-		("manage_food", MANAGES_CITIZENS | EMPHASISES_FOOD, 0),
-		("manage_shields", MANAGES_CITIZENS | EMPHASISES_SHIELDS, 0),
+		("keep_manual", 0u32, false),
+		("reassign_from_city_centre", 0, true),
+		("manage_food", MANAGES_CITIZENS | EMPHASISES_FOOD, false),
+		(
+			"manage_shields",
+			MANAGES_CITIZENS | EMPHASISES_SHIELDS,
+			false,
+		),
 	] {
 		h.load_save("saves/iroquois_growth_limit.SAV");
 		let city = find_city(&h.gs, h.gs.players[1].capital);

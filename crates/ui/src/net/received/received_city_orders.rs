@@ -29,7 +29,7 @@ pub fn receive_production(cx: &mut UiCx<'_>, message: &ProductionMessage) {
 	};
 	let (r#type, id) = (message.r#type, message.id);
 	if (r#type == City::UNIT && City::can_build_unit(cx.gs, city, id, true, false))
-		|| (r#type == City::IMPROVEMENT && City::can_build_improvement(cx.gs, city, id, 1))
+		|| (r#type == City::IMPROVEMENT && City::can_build_improvement(cx.gs, city, id, true))
 	{
 		City::set_production(&mut cx.rules(), city, r#type, id, 1);
 	}
@@ -180,7 +180,7 @@ pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMess
 		if entry != 0 {
 			cx.gs.cities[other].queue_set(City::IMPROVEMENT, part, entry - 1, 0);
 		} else if !City::next_in_queue(&mut cx.rules(), other) {
-			City::ai_set_production(&mut cx.rules(), other, 0);
+			City::ai_set_production(&mut cx.rules(), other, false);
 			if choice != spaceship_choice::BUILD_LAST {
 				build(cx);
 				return;

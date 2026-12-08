@@ -180,7 +180,7 @@ impl DiplomacyForm {
 		temp_append(cx, literals::STR_SPACE.get());
 		temp_append(cx, literals::STR_OPEN_PAREN.get());
 		let screen = cx.ui.screen_player();
-		let mood = Player::mood_toward(cx.gs, other, screen, 0);
+		let mood = Player::mood_toward(cx.gs, other, screen, false);
 		// A mood past the five names reads as none.
 		let label = form(cx, id)
 			.moods
@@ -195,7 +195,7 @@ impl DiplomacyForm {
 		if !is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 4 == 4 {
 			temp_append(cx, literals::STR_SPACE.get());
 			let screen = cx.ui.screen_player();
-			let attitude = Player::attitude_toward(cx.gs, other, screen, 0);
+			let attitude = Player::attitude_toward(cx.gs, other, screen, false);
 			let mut digits = Vec::new();
 			append_number(&mut digits, attitude);
 			temp_append(cx, &digits);

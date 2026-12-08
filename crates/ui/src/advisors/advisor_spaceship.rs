@@ -256,7 +256,7 @@ fn take_from_city(cx: &mut UiCx<'_>, id: WindowId, part: i32) {
 	let slot = ship(cx, id).slot[part as usize];
 	if slot == 0 {
 		if !City::next_in_queue(&mut cx.rules(), city) {
-			City::ai_set_production(&mut cx.rules(), city, 0);
+			City::ai_set_production(&mut cx.rules(), city, false);
 		}
 	} else {
 		let building = ship(cx, id).building[part as usize];
@@ -812,7 +812,7 @@ impl Spaceship {
 				continue;
 			}
 			let b = building(cx);
-			if !City::can_build_improvement(cx.gs, at, b, 0) {
+			if !City::can_build_improvement(cx.gs, at, b, false) {
 				continue;
 			}
 			if this_id == held_by(cx) {

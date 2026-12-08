@@ -240,15 +240,13 @@ impl Unit {
 
 	/// With `by_contact`, the owner's war or its contact's bit 5 with the player;
 	/// else its war. A unit of hidden nationality is also the enemy of a player
-	/// its owner's mood is not 0 toward. The flag is its low byte, as the
-	/// slot's caller passes it.
+	/// its owner's mood is not 0 toward.
 	pub fn is_enemy_of_player(
 		gs: &mut GameState,
 		unit: UnitRef,
 		player: i32,
-		by_contact_flag: u32,
+		by_contact: bool,
 	) -> bool {
-		let by_contact = by_contact_flag as u8 != 0;
 		let owner = gs.units[unit].owner;
 		let o = crate::state::player(gs, owner as u32);
 		if by_contact {
@@ -261,7 +259,7 @@ impl Unit {
 		if !Unit::has_ability(gs, unit, UnitType::HIDDEN_NATIONALITY as i32) || owner == player {
 			return false;
 		}
-		Player::mood_toward(gs, owner, player, 0) != 0
+		Player::mood_toward(gs, owner, player, false) != 0
 	}
 
 	/// Through the vtable's is_enemy_of_player: of the barbarians (0) for a unit
@@ -281,6 +279,6 @@ impl Unit {
 		} else {
 			other_owner
 		};
-		Unit::is_enemy_of_player(gs, unit, player, u32::from(by_contact))
+		Unit::is_enemy_of_player(gs, unit, player, by_contact)
 	}
 }

@@ -685,7 +685,7 @@ impl Player {
 			nearest_city(gs, i32::from(x), i32::from(y), e, landmass, -1, -1, None);
 			v += checked_div(0x40, gs.nearest_city_distance, "alliance_value");
 		}
-		match Player::mood_toward(gs, p, e, 0) {
+		match Player::mood_toward(gs, p, e, false) {
 			1 => v += 1,
 			2 => v += 2,
 			3 => v += 4,
@@ -754,7 +754,7 @@ impl Player {
 		let mut v = 0;
 		for good in 0..gs.scenario.resource_count {
 			if !scenario::resource(gs, good).is_tradable()
-				|| !Player::can_import_from(gs, enemy, q, good, true, 0, false)
+				|| !Player::can_import_from(gs, enemy, q, good, true, false, false)
 				|| Player::imports_resource(gs, enemy, good)
 			{
 				continue;

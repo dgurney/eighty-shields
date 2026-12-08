@@ -153,7 +153,7 @@ pub fn test_worker_pollution(h: &mut Harness) {
 	let city = city.unwrap();
 	// City upkeep assigns workers before its pollution roll (0x004b2f80).
 	// Washington's roll at seed zero picks the worked tile at (25,123).
-	City::assign_citizens(&mut h.gs, city, 0);
+	City::assign_citizens(&mut h.gs, city, false);
 	h.require(
 		i32::from(h.gs.tiles[target].city_area) == h.gs.cities[city].id
 			&& City::total_pollution(&h.gs, city) == 7,
@@ -417,7 +417,7 @@ pub fn test_production_choice(h: &mut Harness) {
 
 		h.set_game_rng(SEED);
 		let attacker = City::best_attacker(&mut h.gs, city);
-		let defender = City::best_defender(&mut h.gs, city, 0, 0);
+		let defender = City::best_defender(&mut h.gs, city, false, false);
 		let ship = City::best_warship(&mut h.gs, city);
 		let shortfall = City::defenders_short(&mut h.gs, city, -1);
 		let r = Record::new()

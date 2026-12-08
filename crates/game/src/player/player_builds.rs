@@ -244,7 +244,7 @@ impl Player {
 				let mut r#type = 0;
 				let mut id = 0;
 				let building_it = cities_of(gs, p.id).any(|city| {
-					gs.cities[city].get_order(Some(&mut r#type), Some(&mut id));
+					(r#type, id) = (gs.cities[city].order.r#type, gs.cities[city].order.id);
 					(r#type == ORDER_IMPROVEMENT && id == b) || queued_count(gs, city, b) != 0
 				});
 				if building_it {

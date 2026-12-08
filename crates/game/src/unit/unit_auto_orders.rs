@@ -730,22 +730,22 @@ impl Unit {
 		if holding_place(cx.gs, u, places) {
 			return give_orders(cx, u, NO_ORDERS);
 		}
-		let step = Unit::ai_seek_city(cx, u, 0, 1);
+		let step = Unit::ai_seek_city(cx, u, false, 1);
 		if step != 0 {
 			return step_on(cx, u, step);
 		}
 		if places {
-			let step = Unit::ai_seek_victory_location(cx, u, 0, 1);
+			let step = Unit::ai_seek_victory_location(cx, u, false, 1);
 			if step != 0 {
 				return step_on(cx, u, step);
 			}
 		}
-		let step = Unit::seek_colony(cx, u, 0, 1);
+		let step = Unit::seek_colony(cx, u, false, 1);
 		if step != 0 {
 			return step_on(cx, u, step);
 		}
 		let enemy = |gs: &mut GameState, p: i32, by_contact: bool| {
-			Unit::is_enemy_of_player(gs, u, p, u32::from(by_contact))
+			Unit::is_enemy_of_player(gs, u, p, by_contact)
 		};
 		for k in 1..0x51 {
 			let (dx, dy) = neighbor_offset(k);
@@ -930,15 +930,15 @@ impl Unit {
 				return give_orders(cx, u, NO_ORDERS);
 			}
 			if places {
-				step = Unit::ai_seek_victory_location(cx, u, 0, 0x12);
+				step = Unit::ai_seek_victory_location(cx, u, false, 0x12);
 			}
 			if step == 0 {
-				step = Unit::ai_seek_city(cx, u, 0, 0xc);
+				step = Unit::ai_seek_city(cx, u, false, 0xc);
 			}
 			if step == 0 {
-				step = Unit::seek_colony(cx, u, 0, 6);
+				step = Unit::seek_colony(cx, u, false, 6);
 			}
-			if step == 0 && strategic && Unit::seek_escortee(cx, u, 0xd, 0, 0, 0) {
+			if step == 0 && strategic && Unit::seek_escortee(cx, u, 0xd, false, false, false) {
 				return;
 			}
 			if step == 0 {
@@ -950,7 +950,7 @@ impl Unit {
 						continue;
 					}
 					let holder = holder_at(cx.gs, x, y, owner, true);
-					if holder == -1 || !Unit::is_enemy_of_player(cx.gs, u, holder, 0) {
+					if holder == -1 || !Unit::is_enemy_of_player(cx.gs, u, holder, false) {
 						continue;
 					}
 					if Fighter::eval_tile_vulnerability(cx, u, x, y) != 0x400 {

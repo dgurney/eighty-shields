@@ -528,7 +528,7 @@ impl Player {
 					if is_multiplayer(cx.gs) {
 						cx.ui.unlock_technology(cx.gs, cx.es, id, best, 0, 1, 1);
 					} else {
-						Player::unlock_technology(cx, p, best, 0, 1, 1);
+						Player::unlock_technology(cx, p, best, false, 1, true);
 					}
 					break;
 				}

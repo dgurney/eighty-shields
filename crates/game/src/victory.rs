@@ -950,7 +950,7 @@ impl Player {
 			if !in_game(gs, q) || q == id {
 				continue;
 			}
-			if Player::mood_toward(gs, q, id, 1) == 0 {
+			if Player::mood_toward(gs, q, id, true) == 0 {
 				friends += 1;
 			}
 		}
@@ -969,7 +969,7 @@ impl Player {
 				votes[id as usize] = q;
 				return;
 			}
-			let attitude = Player::attitude_toward(gs, player, q, 1);
+			let attitude = Player::attitude_toward(gs, player, q, true);
 			if attitude < lowest {
 				lowest = attitude;
 				choice = q;

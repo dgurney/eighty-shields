@@ -144,7 +144,7 @@ fn cultural_level(
 		cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 	}
 	if old <= 2 && level <= 2 {
-		City::assign_citizens(cx.gs, city, 1);
+		City::assign_citizens(cx.gs, city, true);
 	}
 	let screen = cx.ui.screen_player();
 	let owner = i32::from(cx.gs.cities[city].owner);

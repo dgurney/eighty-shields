@@ -767,7 +767,7 @@ impl TechTree {
 				if Player::has_tech(cx.gs, me, k) {
 					continue;
 				}
-				Player::unlock_technology(&mut cx.rules(), me, k, 0, 1, 1);
+				Player::unlock_technology(&mut cx.rules(), me, k, false, 1, true);
 			}
 			era_changed(cx, id);
 			return 1;
@@ -915,7 +915,7 @@ impl TechTree {
 			if is_multiplayer(cx.gs) {
 				Network::unlock_technology(cx.ui, cx.gs, cx.es, index, tech as i32, 0, 1, 1);
 			} else {
-				Player::unlock_technology(&mut cx.rules(), index, tech as i32, 0, 1, 1);
+				Player::unlock_technology(&mut cx.rules(), index, tech as i32, false, 1, true);
 			}
 		}
 		GamePopup::destruct(cx, ask);
@@ -936,7 +936,7 @@ impl TechTree {
 			if Player::has_tech(cx.gs, me, tech) {
 				return;
 			}
-			Player::unlock_technology(&mut cx.rules(), me, tech, 0, 1, 1);
+			Player::unlock_technology(&mut cx.rules(), me, tech, false, 1, true);
 			let advisors = cx.ui.advisors.id;
 			window_refresh(cx, advisors);
 			return;

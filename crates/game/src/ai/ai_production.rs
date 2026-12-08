@@ -342,7 +342,7 @@ impl Choice {
 			self.worker_tile = City::best_worker_tile(cx, city, None, exact);
 		}
 		let gs = &mut *cx.gs;
-		self.slot_20 = City::best_defender(gs, city, 0, 0);
+		self.slot_20 = City::best_defender(gs, city, false, false);
 		self.raiders = Player::raiders_in_range(gs, owner);
 		self.land_13 = Player::units_of_strategy_on(gs, owner, 13, land);
 		self.sea_10 = Player::units_of_strategy_on(gs, owner, 10, self.sea);
@@ -523,7 +523,7 @@ impl Choice {
 				self.nearest = map.distance(city_x, city_y, ox, oy);
 			}
 			let r#where = i32::from(gs.tiles[tile_at(gs, ox, oy)].landmass());
-			gs.cities[o].get_order(Some(&mut self.order_type), Some(&mut self.order_id));
+			(self.order_type, self.order_id) = (gs.cities[o].order.r#type, gs.cities[o].order.id);
 			let unit_order = self.order_type == 2;
 			let id = self.order_id;
 			let sea = self.sea;
@@ -2005,7 +2005,7 @@ impl City {
 		out.r#type = City::NOTHING;
 		let mut best = i32::MIN;
 		for b in 0..gs.scenario.building_count {
-			if City::can_build_improvement(gs, city, b, 1)
+			if City::can_build_improvement(gs, city, b, true)
 				&& let Some(v) = choice.improvement_value(gs, b)
 				&& v >= best
 			{
@@ -2166,11 +2166,12 @@ impl City {
 	/// `ask` and no unit of filter 6 defends it (or one does a young city of
 	/// a small peaceful empire) and the governor does not forbid it, else
 	/// choose_production's.
-	pub fn ai_set_production(cx: &mut Cx<'_>, city: CityRef, ask: u32) {
-		let mut was_id = 0;
-		let mut was_type = 0;
+	pub fn ai_set_production(cx: &mut Cx<'_>, city: CityRef, ask: bool) {
 		let mut chosen = CityOrder::default();
-		cx.gs.cities[city].get_order(Some(&mut was_type), Some(&mut was_id));
+		let CityOrder {
+			r#type: was_type,
+			id: was_id,
+		} = cx.gs.cities[city].order;
 		let unit = if was_type == 2 { was_id } else { -1 };
 		City::set_production(cx, city, 0, -1, 0);
 		let c = &mut cx.gs.cities[city];
@@ -2191,7 +2192,7 @@ impl City {
 		};
 		let cheapest = |gs: &mut GameState, chosen: &mut CityOrder| {
 			let c = &gs.cities[city];
-			if ask as u8 == 0 || c.build_never & 3 != 0 {
+			if !ask || c.build_never & 3 != 0 {
 				return false;
 			}
 			if defenders != 0 {
@@ -2317,7 +2318,7 @@ impl City {
 		let mut id = 0;
 		let p = i32::from(gs.cities[city].owner);
 		for b in 0..gs.scenario.building_count {
-			if City::can_build_improvement(gs, city, b, 1) {
+			if City::can_build_improvement(gs, city, b, true) {
 				let r = scenario::building(gs, b);
 				let capital = gs.cities[city].id == gs.players[p as usize].capital;
 				if r.flags & 1 == 0
@@ -2380,21 +2381,19 @@ impl City {
 	/// Its slot 0x20: of draftable ones for `draftable` (of any strategy for
 	/// a person's), else of strategy 1 or, with `offence`, strategy 0 too,
 	/// by defence, a defender winning a tie of cost with `offence`.
-	pub fn best_defender(gs: &mut GameState, city: CityRef, draftable: u32, offence: u32) -> i32 {
-		let drafted = draftable as u8 != 0;
-		let any = offence as u8 != 0;
+	pub fn best_defender(gs: &mut GameState, city: CityRef, draftable: bool, offence: bool) -> i32 {
 		let fits = |gs: &mut GameState, t: i32| {
-			if drafted && !scenario::unit_type(gs, t).has_ability(UnitType::DRAFTABLE as i32) {
+			if draftable && !scenario::unit_type(gs, t).has_ability(UnitType::DRAFTABLE as i32) {
 				return false;
 			}
 			if !City::can_build_unit(gs, city, t, true, false) {
 				return false;
 			}
 			let owner = gs.cities[city].owner as usize;
-			if drafted && player_is_human(gs, gs.players[owner].id) {
+			if draftable && player_is_human(gs, gs.players[owner].id) {
 				return true;
 			}
-			strategy(gs, t, 1) || (any && strategy(gs, t, 0))
+			strategy(gs, t, 1) || (offence && strategy(gs, t, 0))
 		};
 		let count = gs.scenario.unit_type_count;
 		let mut most = 0;
@@ -2410,7 +2409,7 @@ impl City {
 				continue;
 			}
 			let cost = Player::unit_cost(gs, i32::from(gs.cities[city].owner), t, false);
-			if cost < cheapest || (any && cost == cheapest && strategy(gs, t, 1)) {
+			if cost < cheapest || (offence && cost == cheapest && strategy(gs, t, 1)) {
 				cheapest = cost;
 				best = t;
 			}

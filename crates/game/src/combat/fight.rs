@@ -231,7 +231,7 @@ fn animate_end_if_more(cx: &mut Cx<'_>, u: UnitRef) {
 /// The unit of an army that fights the round, as Unit::army_fighter chooses
 /// it; the army itself where it finds none, where the original reads
 /// through its null.
-fn fighter_of(gs: &mut GameState, u: UnitRef, hit_points: i32, attacking: u32) -> UnitRef {
+fn fighter_of(gs: &mut GameState, u: UnitRef, hit_points: i32, attacking: bool) -> UnitRef {
 	Unit::army_fighter(gs, u, hit_points, attacking).unwrap_or(u)
 }
 
@@ -433,8 +433,8 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			Unit::set_network_ready(cx.gs, d, false);
 		}
 		let mut changed = false;
-		let next_fighting = fighter_of(cx.gs, att(cx.gs), attacker_hit_points, 1);
-		let next_defending = fighter_of(cx.gs, def(cx.gs), defender_hit_points, 0);
+		let next_fighting = fighter_of(cx.gs, att(cx.gs), attacker_hit_points, true);
+		let next_defending = fighter_of(cx.gs, def(cx.gs), defender_hit_points, false);
 		if Some(next_defending) != defending {
 			if shows(cx.gs) {
 				if let Some(f) = fighting

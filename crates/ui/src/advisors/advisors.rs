@@ -334,7 +334,8 @@ impl AdvisorWords {
 					if amount(cx, g) <= 1 {
 						continue;
 					}
-					if way == 2 && !Player::can_import_from(cx.gs, other, me, g, false, 0, true) {
+					if way == 2 && !Player::can_import_from(cx.gs, other, me, g, false, false, true)
+					{
 						continue;
 					}
 					if pick != 0 {

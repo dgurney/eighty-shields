@@ -120,7 +120,14 @@ fn give(
 			era_check as u8,
 		);
 	} else {
-		Player::unlock_technology(cx, player, t, researched, silent, era_check);
+		Player::unlock_technology(
+			cx,
+			player,
+			t,
+			researched as u8 != 0,
+			silent,
+			era_check as u8 != 0,
+		);
 	}
 }
 
@@ -161,9 +168,9 @@ impl Player {
 		cx: &mut Cx<'_>,
 		player: i32,
 		tech: i32,
-		researched: u32,
+		researched: bool,
 		silent: u32,
-		era_check: u32,
+		era_check: bool,
 	) {
 		let picture = cx.es.sprites.insert(Sprite::default());
 		let mut popup = Popup::new(cx, PopupKind::Shared);
@@ -497,11 +504,10 @@ fn unlock_technology(
 	picture: civ3_engine::flc::SpriteRef,
 	player: i32,
 	t: i32,
-	researched_arg: u32,
+	researched: bool,
 	silent_arg: u32,
-	era_check: u32,
+	era_check: bool,
 ) {
-	let researched = researched_arg as u8 != 0;
 	let silent = silent_arg as u8 != 0;
 	let pl = player as usize;
 	let mut free_tech = false;
@@ -658,7 +664,7 @@ fn unlock_technology(
 			}
 		}
 	}
-	if era_check as u8 != 0 {
+	if era_check {
 		while Player::advance_era(cx, player) {
 			Player::enter_new_era(cx, player, silent_arg, 0);
 		}
@@ -751,7 +757,7 @@ fn unlock_technology(
 	if free_tech {
 		let mut next = cx.gs.players[pl].research;
 		if next == -1 {
-			next = Player::choose_research(cx.gs, player, 1);
+			next = Player::choose_research(cx.gs, player, true);
 		}
 		if next != -1 {
 			give(cx, player, next, 1, 1, 1, false);

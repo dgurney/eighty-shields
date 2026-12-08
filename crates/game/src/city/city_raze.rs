@@ -60,12 +60,12 @@ fn less_one(v: i32) -> i32 {
 	if w < 0 { 0 } else { w }
 }
 
-/// The n-th tile around (x, y), by neighbor_offset's offsets at dx and dy,
+/// The n-th tile around (x, y), by neighbor_offset's offsets,
 /// through the map's wrap_x and wrap_y.
-fn around(gs: &GameState, dx: &mut i32, dy: &mut i32, n: i32, x: i32, y: i32) -> (i32, i32) {
+fn around(gs: &GameState, n: i32, x: i32, y: i32) -> (i32, i32) {
 	let m = &gs.scenario.map;
-	(*dx, *dy) = neighbor_offset(n);
-	(m.wrap_x(x + *dx), m.wrap_y(y + *dy))
+	let (dx, dy) = neighbor_offset(n);
+	(m.wrap_x(x + dx), m.wrap_y(y + dy))
 }
 
 /// A slot of a list freed: its object handed to the deferred deletion and
@@ -228,8 +228,6 @@ impl City {
 	/// A landmass or an order past the players' and the game's arrays is
 	/// counted in none.
 	pub fn raze(cx: &mut Cx<'_>, city: CityRef, player: i32, ending: bool) {
-		let (mut other_dx, mut other_dy) = (0, 0);
-		let (mut dx, mut dy) = (0, 0);
 		let gs = &mut *cx.gs;
 		let c = &gs.cities[city];
 		let level = c.culture_level;
@@ -317,13 +315,13 @@ impl City {
 		// The tiles of its area: out of a city's area where no other city is
 		// around them, and no longer its.
 		for k in 0..AREA_TILES {
-			let (ax, ay) = around(cx.gs, &mut dx, &mut dy, k, x, y);
+			let (ax, ay) = around(cx.gs, k, x, y);
 			if !cx.gs.scenario.map.in_bounds(ax, ay) {
 				continue;
 			}
 			let mut alone = true;
 			for j in 0..AREA_TILES {
-				let (bx, by) = around(cx.gs, &mut dx, &mut dy, j, ax, ay);
+				let (bx, by) = around(cx.gs, j, ax, ay);
 				if cx.gs.scenario.map.in_bounds(bx, by)
 					&& cx.gs.tiles[map::tile_at(cx.gs, bx, by)].has_city()
 				{
@@ -397,14 +395,7 @@ impl City {
 			};
 			for k in 0..AREA_TILES {
 				let o = &cx.gs.cities[other];
-				let (ax, ay) = around(
-					cx.gs,
-					&mut other_dx,
-					&mut other_dy,
-					k,
-					i32::from(o.x),
-					i32::from(o.y),
-				);
+				let (ax, ay) = around(cx.gs, k, i32::from(o.x), i32::from(o.y));
 				if cx.gs.scenario.map.in_bounds(ax, ay) {
 					let t = map::tile_at(cx.gs, ax, ay);
 					Tile::set_flags(cx, t, FEATURES, AREA_FEATURE, NONE as i32, NONE as i32);
@@ -450,7 +441,7 @@ impl City {
 		// The map redrawn where the screen player has explored a tile of its
 		// area, and always in a player's end.
 		for k in 0..AREA_TILES {
-			(dx, dy) = neighbor_offset(k);
+			let (dx, dy) = neighbor_offset(k);
 			let m = &cx.gs.scenario.map;
 			let c = &cx.gs.cities[city];
 			let ax = wrap_coord(
@@ -491,8 +482,6 @@ impl City {
 		race: i32,
 		count_nationals: bool,
 	) -> i32 {
-		let (mut own_dx, mut own_dy) = (0, 0);
-		let (mut dx, mut dy) = (0, 0);
 		if count <= 0 {
 			return 0;
 		}
@@ -535,7 +524,7 @@ impl City {
 			let worked = i32::from(gs.citizens[z].tile);
 			if worked != 0 {
 				let c = &gs.cities[city];
-				let (wx, wy) = around(gs, &mut dx, &mut dy, worked, i32::from(c.x), i32::from(c.y));
+				let (wx, wy) = around(gs, worked, i32::from(c.x), i32::from(c.y));
 				if gs.scenario.map.in_bounds(wx, wy) {
 					let t = map::tile_at(gs, wx, wy);
 					gs.tiles[t].city_area = -1;
@@ -597,14 +586,7 @@ impl City {
 			// Its tiles' yields anew.
 			gs.cities[city].tile_yields = [0; 3];
 			let c = &gs.cities[city];
-			let (ox, oy) = around(
-				gs,
-				&mut own_dx,
-				&mut own_dy,
-				0,
-				i32::from(c.x),
-				i32::from(c.y),
-			);
+			let (ox, oy) = around(gs, 0, i32::from(c.x), i32::from(c.y));
 			if gs.scenario.map.in_bounds(ox, oy) {
 				for k in 0..3 {
 					let v = City::tile_yield_at(gs, city, k, ox, oy);
@@ -620,7 +602,7 @@ impl City {
 			City::recompute_production(gs, city);
 			City::recompute_commerce(gs, city);
 			City::recompute_happiness(gs, city);
-			City::assign_citizens(gs, city, 1);
+			City::assign_citizens(gs, city, true);
 		}
 		removed
 	}
@@ -671,7 +653,7 @@ impl City {
 			if !Player::knows_tech_with_flags(gs, owner, SALE_TECH) {
 				return false;
 			}
-			gs.cities[city].get_order(Some(&mut type_at), Some(&mut id_at));
+			(type_at, id_at) = (gs.cities[city].order.r#type, gs.cities[city].order.id);
 			!(type_at == City::IMPROVEMENT && !plain(gs, id_at))
 		})();
 		if into_production {

@@ -1213,7 +1213,8 @@ impl TradeAdvisor {
 		if other == -1 || !routed(cx, other) {
 			return false;
 		}
-		let sells = |cx: &UiCx<'_>, g: i32| Player::can_export(cx.gs, other, me, g, true, 1, true);
+		let sells =
+			|cx: &UiCx<'_>, g: i32| Player::can_export(cx.gs, other, me, g, true, true, true);
 		let first = trade(cx, id).civ_boxes[0];
 		let left = first.left;
 		let mut total = 0;
@@ -1380,7 +1381,8 @@ impl TradeAdvisor {
 			text.len() as i32,
 		);
 		clear_temp(cx);
-		let sells = |cx: &UiCx<'_>, g: i32| Player::can_export(cx.gs, other, me, g, true, 1, true);
+		let sells =
+			|cx: &UiCx<'_>, g: i32| Player::can_export(cx.gs, other, me, g, true, true, true);
 		let total = sum_goods(cx, |cx, g| i32::from(sells(cx, g)));
 		let step = icon_step(total, b.right - left, 0x5a);
 		let mut x = left + 0x5a;
@@ -1745,7 +1747,7 @@ impl TradeAdvisor {
 		if !Player::imports_resource(cx.gs, from, good) {
 			return 0;
 		}
-		if !Player::can_export(cx.gs, from, to, good, true, 1, true) {
+		if !Player::can_export(cx.gs, from, to, good, true, true, true) {
 			return 0;
 		}
 		spare_count(cx, from, good) as u32

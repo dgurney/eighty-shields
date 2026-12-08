@@ -463,7 +463,7 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 			cx.ui
 				.unlock_technology(cx.gs, cx.es, e.owner, tech, 0, 1, 1);
 		} else {
-			Player::unlock_technology(cx, e.owner, tech, 0, 1, 1);
+			Player::unlock_technology(cx, e.owner, tech, false, 1, true);
 		}
 		return;
 	}

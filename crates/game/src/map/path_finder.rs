@@ -77,19 +77,14 @@ fn left_out_as_ally(gs: &GameState, owner: i32) -> bool {
 
 /// Walks the places around the finder's (x, y) with the inlined wrap,
 /// giving each on the map; the first answer but -1 is the walk's.
-fn walk(
-	gs: &mut GameState,
-	dx: &mut i32,
-	dy: &mut i32,
-	mut each: impl FnMut(&mut GameState, i32, i32) -> i32,
-) -> i32 {
+fn walk(gs: &mut GameState, mut each: impl FnMut(&mut GameState, i32, i32) -> i32) -> i32 {
 	let mut k = 0;
 	while k < places(&gs.path_finder) {
-		(*dx, *dy) = neighbor_offset(k);
+		let (dx, dy) = neighbor_offset(k);
 		let map = &gs.scenario.map;
 		let (fx, fy) = (gs.path_finder.x, gs.path_finder.y);
-		let x = wrap_coord(fx + *dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
-		let y = wrap_coord(fy + *dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
+		let x = wrap_coord(fx + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
+		let y = wrap_coord(fy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
 		k += 1;
 		if x < 0 || x >= map.width || y < 0 || y >= map.height {
 			continue;
@@ -259,11 +254,8 @@ impl PathFinder {
 		best
 	}
 
-	/// The offsets are locals 8 and 4 below the entry esp.
 	pub fn find_city(gs: &mut GameState) -> i32 {
-		let mut dx = 0;
-		let mut dy = 0;
-		walk(gs, &mut dx, &mut dy, |gs, x, y| {
+		walk(gs, |gs, x, y| {
 			if !explored(gs, map::tile_at(gs, x, y)) {
 				return -1;
 			}
@@ -283,11 +275,8 @@ impl PathFinder {
 		})
 	}
 
-	/// The offsets are locals 8 and 4 below the entry esp.
 	pub fn find_tile(gs: &mut GameState, overlays: u32, known_only: bool) -> i32 {
-		let mut dx = 0;
-		let mut dy = 0;
-		walk(gs, &mut dx, &mut dy, |gs, x, y| {
+		walk(gs, |gs, x, y| {
 			if !explored(gs, map::tile_at(gs, x, y)) {
 				return -1;
 			}

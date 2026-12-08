@@ -820,7 +820,7 @@ impl Player {
 					if city_id == crate::state::player(gs, u32::from(city_owner)).capital {
 						v /= 2;
 					}
-					let defender = City::best_defender(gs, city, 0, 0);
+					let defender = City::best_defender(gs, city, false, false);
 					if utype == defender {
 						let (cx_, cy_) =
 							(i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));

@@ -274,8 +274,8 @@ impl Sprite {
 	}
 
 	/// Sprite slot 0x94: an 8-bit sprite drawn translucently onto a 16-bit
-	/// RGB555 surface. `level_bits` is a float in [0, 1]; a low byte of
-	/// `skip_last_eight` other than 0 skips the indices 0xf8 to 0xfe too.
+	/// RGB555 surface. `level_bits` is a float in [0, 1]; `skip_last_eight`
+	/// skips the indices 0xf8 to 0xfe too.
 	pub fn draw_translucent(
 		jgl: &mut JglState,
 		sprite: SpriteRef,
@@ -284,7 +284,7 @@ impl Sprite {
 		y: i32,
 		level_bits: u32,
 		palette: Option<PaletteRef>,
-		skip_last_eight: u32,
+		skip_last_eight: bool,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		let global = global_palette(global);
@@ -413,14 +413,10 @@ pub fn draw_translucent_555<const SIXTEENTHS: u32>(
 	surface: SurfaceRef,
 	x: i32,
 	y: i32,
-	skip_last_eight: u32,
+	skip_last_eight: bool,
 	global: Global,
 ) -> u32 {
-	let transparent = if skip_last_eight as u8 != 0 {
-		0xf8
-	} else {
-		0xff
-	};
+	let transparent = if skip_last_eight { 0xf8 } else { 0xff };
 	draw_8_to_16_with(
 		jgl,
 		sprite,
@@ -490,7 +486,7 @@ fn sixteenths_of(level: f64) -> u32 {
 	15
 }
 
-type Translucent = fn(&mut JglState, SpriteRef, SurfaceRef, i32, i32, u32, Global) -> u32;
+type Translucent = fn(&mut JglState, SpriteRef, SurfaceRef, i32, i32, bool, Global) -> u32;
 
 /// The kernels of 1 to 15 sixteenths.
 const TRANSLUCENT_555: [Translucent; 15] = [

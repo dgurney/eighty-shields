@@ -82,7 +82,7 @@ fn half_map(gs: &GameState) -> i32 {
 
 /// A slot of the player's that answers a value of two arguments.
 fn mood(gs: &mut GameState, p: i32, other: i32) -> i32 {
-	Player::mood_toward(gs, p, other, 0)
+	Player::mood_toward(gs, p, other, false)
 }
 
 /// The scenario's flavours, which its load always makes.
@@ -95,10 +95,8 @@ pub(crate) fn flavors(gs: &GameState) -> &Flavors {
 
 impl Player {
 	/// Weighted attitude toward `other` (higher is more hostile; `alone` skips halving against stronger players).
-	pub fn attitude_toward(gs: &mut GameState, player: i32, other: i32, alone_flag: i32) -> i32 {
+	pub fn attitude_toward(gs: &mut GameState, player: i32, other: i32, alone: bool) -> i32 {
 		let p = player;
-		// The flag's low byte, as the slot's caller passes it.
-		let alone = alone_flag as u8 != 0;
 		let r = |gs: &GameState, k: u32| gs.players[at(p)].relations[at(other)][k as usize];
 		let pid = gs.players[at(p)].id;
 		let mut s = aggression(gs, gs.players[at(p)].race);
@@ -233,7 +231,7 @@ impl Player {
 	}
 
 	/// Mood level 0..4 (gracious to furious), bucketed from attitude against map size.
-	pub fn mood_toward(gs: &mut GameState, player: i32, other: i32, alone: i32) -> i32 {
+	pub fn mood_toward(gs: &mut GameState, player: i32, other: i32, alone: bool) -> i32 {
 		let attitude = Player::attitude_toward(gs, player, other, alone);
 		let half = half_map(gs);
 		if attitude < -half / 10 {

@@ -72,14 +72,10 @@ fn low_words_on_map(map: &Map, p: Place) -> bool {
 	((p.x as u32 & 0xffff) as i32) < map.width && ((p.y as u32 & 0xffff) as i32) < map.height
 }
 
-/// The offset of the n-th tile around one (neighbor_offset), through the
-/// dwords at dx_at and dy_at, which it writes.
-fn offset_of(n: i32, dx_at: &mut i32, dy_at: &mut i32) -> Place {
-	(*dx_at, *dy_at) = neighbor_offset(n);
-	Place {
-		x: *dx_at,
-		y: *dy_at,
-	}
+/// The offset of the n-th tile around one (neighbor_offset).
+fn offset_of(n: i32) -> Place {
+	let (dx_at, dy_at) = neighbor_offset(n);
+	Place { x: dx_at, y: dy_at }
 }
 
 fn tile_xy_of(gs: &GameState, p: Place) -> TileRef {
@@ -211,8 +207,6 @@ impl Map {
 	/// (drawn once for the whole map) and stop at the first that suits.
 	pub fn make_lakes(cx: &mut Cx<'_>) {
 		let mut rng = Random::default();
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let mut record_at: Option<i32> = None;
 		let count = i32::from(cx.gs.scenario.map.tile_count);
 		let mut order: Vec<u32> = vec![0; count as usize];
@@ -231,44 +225,42 @@ impl Map {
 
 		// Whether every tile around the tile at the place (the tile and its
 		// eight neighbours), of those on the map, passes.
-		let mut all_around =
-			|gs: &GameState, p: Place, passes: &dyn Fn(&GameState, Place) -> bool| {
-				let x = p.x & 0xffff;
-				let y = p.y & 0xffff;
-				for n in 0..9 {
-					let d = offset_of(n, &mut dx_at, &mut dy_at);
-					let q = wrapped(&gs.scenario.map, x + d.x, y + d.y);
-					if on_map(&gs.scenario.map, q) && !passes(gs, q) {
-						return false;
-					}
+		let all_around = |gs: &GameState, p: Place, passes: &dyn Fn(&GameState, Place) -> bool| {
+			let x = p.x & 0xffff;
+			let y = p.y & 0xffff;
+			for n in 0..9 {
+				let d = offset_of(n);
+				let q = wrapped(&gs.scenario.map, x + d.x, y + d.y);
+				if on_map(&gs.scenario.map, q) && !passes(gs, q) {
+					return false;
 				}
-				true
-			};
+			}
+			true
+		};
 		// A lake at the first tile of the landmass in the shuffled order
 		// without rivers whose tiles around pass.
-		let mut lake =
-			|cx: &mut Cx<'_>, landmass: i32, passes: &dyn Fn(&GameState, Place) -> bool| {
-				for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-					let gs = &*cx.gs;
-					let p = gs
-						.scenario
-						.map
-						.tile_coords(order[i as usize] as i32, "map_make_lakes");
-					if i32::from(gs.tiles[tile_xy_of(gs, p)].landmass()) != landmass {
-						continue;
-					}
-					if rivers_of(gs, tile_xy_of(gs, p)) != 0 {
-						continue;
-					}
-					if !all_around(gs, p, passes) {
-						continue;
-					}
-					let t = tile_xy_of(gs, p);
-					set_terrain(cx, t, Tile::COAST);
-					return true;
+		let lake = |cx: &mut Cx<'_>, landmass: i32, passes: &dyn Fn(&GameState, Place) -> bool| {
+			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+				let gs = &*cx.gs;
+				let p = gs
+					.scenario
+					.map
+					.tile_coords(order[i as usize] as i32, "map_make_lakes");
+				if i32::from(gs.tiles[tile_xy_of(gs, p)].landmass()) != landmass {
+					continue;
 				}
-				false
-			};
+				if rivers_of(gs, tile_xy_of(gs, p)) != 0 {
+					continue;
+				}
+				if !all_around(gs, p, passes) {
+					continue;
+				}
+				let t = tile_xy_of(gs, p);
+				set_terrain(cx, t, Tile::COAST);
+				return true;
+			}
+			false
+		};
 
 		let mut k = 0;
 		while k < cx.gs.scenario.map.continent_count() {
@@ -320,8 +312,6 @@ impl Map {
 	/// the starts' distance takes as one.
 	pub fn make_rivers(cx: &mut Cx<'_>) {
 		let mut rng = Random::default();
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let landmasses = cx.gs.scenario.map.continent_count();
 		let mut shares = vec![0u8; landmasses.max(0) as usize];
 		let mut order = vec![0u16; usize::from(cx.gs.scenario.map.tile_count)];
@@ -428,7 +418,7 @@ impl Map {
 
 			let mut score = 0i32;
 			for n in 0..121 {
-				let d = offset_of(n, &mut dx_at, &mut dy_at);
+				let d = offset_of(n);
 				let q = wrapped(map, x + d.x, y + d.y);
 				if !low_words_on_map(map, q) {
 					continue;
@@ -557,7 +547,7 @@ impl Map {
 			let x = p.x & 0xffff;
 			let y = p.y & 0xffff;
 			for corner in (0..8).step_by(2) {
-				let d = offset_of(if corner != 0 { corner } else { 8 }, &mut dx_at, &mut dy_at);
+				let d = offset_of(if corner != 0 { corner } else { 8 });
 				let q = wrapped(&cx.gs.scenario.map, x + d.x, y + d.y);
 				if !low_words_on_map(&cx.gs.scenario.map, q) {
 					continue;
@@ -717,8 +707,6 @@ impl Map {
 		length: i32,
 		divisor: i32,
 	) -> i32 {
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let map = &gs.scenario.map;
 		// The sides of the edge: the directions to the tiles beside its
 		// middle.
@@ -764,7 +752,7 @@ impl Map {
 		}
 		let mut sum = 0;
 		for n in 0..49 {
-			let o = offset_of(n, &mut dx_at, &mut dy_at);
+			let o = offset_of(n);
 			for p in [left, right] {
 				let tx = p.x + o.x;
 				let ty = p.y + o.y;
@@ -855,15 +843,13 @@ impl Map {
 	/// each side of it, the tile's edge there or the edge of the tile beside
 	/// it that meets the corner.
 	pub fn river_crosses(gs: &GameState, x: i32, y: i32, x2: i32, y2: i32) -> bool {
-		let mut dx_at = 0;
-		let mut dy_at = 0;
 		let map = &gs.scenario.map;
 		let n = map.neighbor_index(x, y, x2, y2, 9);
 		let before = (n + 7) % 8;
 		let after = (n + 1) % 8;
 		let bit = |i: i32| (1u32 << (i as u32 & 31)) as u8;
-		let mut neighbor = |k: i32| {
-			let d = offset_of(k, &mut dx_at, &mut dy_at);
+		let neighbor = |k: i32| {
+			let d = offset_of(k);
 			wrapped(map, x + d.x, y + d.y)
 		};
 		let p1 = neighbor(before);

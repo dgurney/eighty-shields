@@ -267,7 +267,7 @@ fn strategic(gs: &GameState, i: i32) -> bool {
 }
 
 fn can_export_good(gs: &GameState, p: i32, other: i32, good: i32) -> bool {
-	Player::can_import_from(gs, p, other, good, true, 1, true)
+	Player::can_import_from(gs, p, other, good, true, true, true)
 }
 
 fn knows(gs: &GameState, q: i32, third: i32) -> bool {
@@ -1258,7 +1258,7 @@ impl Player {
 						cx.ui.unlock_technology(cx.gs, cx.es, to_id, tech, 0, 1, 1);
 					}
 				} else {
-					Player::unlock_technology(cx, to, tech, 0, 1, 1);
+					Player::unlock_technology(cx, to, tech, false, 1, true);
 				}
 			};
 			give_tech(cx, tech_in, p, pid);
@@ -1752,7 +1752,7 @@ impl Player {
 			Player::make_alliance_peace(cx, p, q);
 			return clear(&mut deal);
 		}
-		if Player::mood_toward(cx.gs, p, q, 0) == MOOD_HOSTILE {
+		if Player::mood_toward(cx.gs, p, q, false) == MOOD_HOSTILE {
 			return clear(&mut deal);
 		}
 		if Player::can_sign_passage(cx.gs, p, q) && draw(cx.gs, 4) {
@@ -1807,10 +1807,10 @@ impl Player {
 			if !can {
 				continue;
 			}
-			if Player::mood_toward(cx.gs, p, r, 0) == 0 {
+			if Player::mood_toward(cx.gs, p, r, false) == 0 {
 				continue;
 			}
-			if Player::mood_toward(cx.gs, q, r, 0) == 0 {
+			if Player::mood_toward(cx.gs, q, r, false) == 0 {
 				continue;
 			}
 			let value = |gs: &mut GameState, who: i32, other: i32| {
@@ -2407,7 +2407,7 @@ impl Player {
 		if !by_attitude {
 			return v;
 		}
-		let hostility = Player::attitude_toward(gs, p, other, 0);
+		let hostility = Player::attitude_toward(gs, p, other, false);
 		let race = crate::state::player(gs, p as u32).race;
 		let effective = scenario::civilization(gs, race).effective_aggression(gs);
 		let aggression = ((effective + 2) as u32).wrapping_mul(gs.game.difficulty as u32) as i32;

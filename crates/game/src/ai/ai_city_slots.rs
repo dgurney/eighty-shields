@@ -152,7 +152,7 @@ impl City {
 		if defenders_here(gs, city) <= defenders_wanted(gs, city) {
 			return true;
 		}
-		let best = City::best_defender(gs, city, 0, 0);
+		let best = City::best_defender(gs, city, false, false);
 		if best == -1 {
 			return true;
 		}
@@ -208,12 +208,11 @@ impl City {
 	/// made specialists of the most luxury, science and tax that its owner's
 	/// techs allow, science or tax first by what its research wants, or of
 	/// none.
-	pub fn assign_citizens(gs: &mut GameState, city: CityRef, keep: u32) {
+	pub fn assign_citizens(gs: &mut GameState, city: CityRef, keep: bool) {
 		let own = i32::from(gs.cities[city].owner);
 		let human = gs.game.human_players & bit(player(gs, own as u32).id) != 0;
-		let managed = !human
-			|| keep as u8 != 0
-			|| gs.cities[city].governor & MANAGES_CITIZENS == MANAGES_CITIZENS;
+		let managed =
+			!human || keep || gs.cities[city].governor & MANAGES_CITIZENS == MANAGES_CITIZENS;
 		// Whether its specialists should bring science before tax.
 		let p = player(gs, own as u32);
 		let research = p.research;
@@ -493,8 +492,7 @@ impl City {
 	/// above sixteen per city and a thousand over its treasury-interest
 	/// wonders.
 	pub fn rush_unit(cx: &mut Cx<'_>, city: CityRef) {
-		let mut order = CityOrder::default();
-		cx.gs.cities[city].get_order(Some(&mut order.r#type), Some(&mut order.id));
+		let order = cx.gs.cities[city].order;
 		// An improvement of no wonder, small wonder or spaceship part.
 		let plain = |gs: &GameState, b: i32| {
 			let b = scenario::building(gs, b);
@@ -504,7 +502,7 @@ impl City {
 				&& b.spaceship_part == -1
 		};
 		if order.r#type != City::IMPROVEMENT || plain(cx.gs, order.id) {
-			City::ai_set_production(cx, city, 0);
+			City::ai_set_production(cx, city, false);
 		}
 		if cx.gs.cities[city].shields_toward_order() <= 0 {
 			return;
@@ -563,8 +561,6 @@ impl City {
 	/// where it has eight turns' shields toward its order, else the AI's
 	/// choice.
 	pub fn take_wonder(cx: &mut Cx<'_>, city: CityRef) {
-		let mut r#type: i32 = 0;
-		let mut id: i32 = 0;
 		let owner = cx.gs.cities[city].owner;
 		let capital = cx
 			.gs
@@ -585,7 +581,7 @@ impl City {
 				{
 					continue;
 				}
-				gs.cities[other].get_order(Some(&mut r#type), Some(&mut id));
+				let CityOrder { r#type, id } = gs.cities[other].order;
 				if r#type != City::IMPROVEMENT {
 					continue;
 				}
@@ -616,7 +612,7 @@ impl City {
 						continue;
 					}
 				}
-				if !City::can_build_improvement(gs, city, b, 0) {
+				if !City::can_build_improvement(gs, city, b, false) {
 					continue;
 				}
 				if cost > most {
@@ -635,7 +631,7 @@ impl City {
 		if cx.gs.cities[city].shields_toward_order() >= net * 8 {
 			City::build_costliest(cx, city);
 		} else {
-			City::ai_set_production(cx, city, 0);
+			City::ai_set_production(cx, city, false);
 		}
 	}
 

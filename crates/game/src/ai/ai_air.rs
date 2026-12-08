@@ -26,7 +26,7 @@ use crate::unit::{Unit, UnitRef};
 const SUPERIORITY: i32 = 0xf;
 
 fn enemy(gs: &mut GameState, u: UnitRef, player: i32) -> bool {
-	Unit::is_enemy_of_player(gs, u, player, 1)
+	Unit::is_enemy_of_player(gs, u, player, true)
 }
 
 fn citizens_of_race(gs: &GameState, city: CityRef, player: i32) -> i32 {
@@ -180,7 +180,7 @@ impl Unit {
 		if let Some(city) = city_at(gs, x, y) {
 			let holder = gs.cities[city].owner;
 			if i32::from(holder) != owner
-				&& Unit::is_enemy_of_player(gs, u, i32::from(holder), 0)
+				&& Unit::is_enemy_of_player(gs, u, i32::from(holder), false)
 				&& City::air_defence(gs, city) > 0
 			{
 				danger = 1;
@@ -335,7 +335,7 @@ impl Unit {
 			return 0;
 		}
 		if checked {
-			let attitude = Player::attitude_toward(gs, unit_owner, owner, 0);
+			let attitude = Player::attitude_toward(gs, unit_owner, owner, false);
 			let map = &gs.scenario.map;
 			let relations = &player(gs, unit_owner as u32).relations[owner as usize];
 			if attitude != (map.height + map.width) / 2 && relations[11] <= 0 && relations[12] <= 0
@@ -1100,7 +1100,7 @@ impl Unit {
 			let mut toward_enemies = |gs: &mut GameState, x: i32, y: i32| {
 				for p in 1..32 {
 					if gs.game.player_bits & bit(player(gs, p as u32).id) == 0
-						|| !Unit::is_enemy_of_player(gs, u, p, 0)
+						|| !Unit::is_enemy_of_player(gs, u, p, false)
 					{
 						continue;
 					}

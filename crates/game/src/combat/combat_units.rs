@@ -130,14 +130,14 @@ impl Fighter {
 impl Unit {
 	/// The unit of an army that fights its next round: of an army that has lost
 	/// `damage` hit points of its own and its units' in the battle, the best by
-	/// attack (`attacking`'s low byte) or defence and hit points of those whose
+	/// attack (with `attacking`) or defence and hit points of those whose
 	/// shares of the damage are spent, after the army's own; the unit itself
 	/// for one that is no army.
 	pub fn army_fighter(
 		gs: &mut GameState,
 		unit: UnitRef,
 		damage: i32,
-		attacking: u32,
+		attacking: bool,
 	) -> Option<UnitRef> {
 		let u = unit;
 		if !Unit::has_ability(gs, u, UnitType::ARMY as i32) {
@@ -179,7 +179,6 @@ impl Unit {
 			return None;
 		}
 
-		let attack = attacking as u8 != 0;
 		let mut last: Option<UnitRef> = None;
 		let mut last_strength = 0;
 		let mut s = Stack {
@@ -199,10 +198,10 @@ impl Unit {
 					&& gs.units[v].container == uid
 					&& Some(v) != last
 				{
-					let v_strength = strength(gs, v, attack);
-					let spent =
-						last.is_some() && prefers(gs, attack, v, v_strength, last, last_strength);
-					if !spent && prefers(gs, attack, v, v_strength, best, best_strength) {
+					let v_strength = strength(gs, v, attacking);
+					let spent = last.is_some()
+						&& prefers(gs, attacking, v, v_strength, last, last_strength);
+					if !spent && prefers(gs, attacking, v, v_strength, best, best_strength) {
 						best_strength = v_strength;
 						best = Some(v);
 					}

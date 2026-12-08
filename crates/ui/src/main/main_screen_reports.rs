@@ -213,7 +213,7 @@ impl MainScreen {
 			return;
 		}
 		let popup = popup_form(cx);
-		if !City::can_build_improvement(cx.gs, city, building, 1) {
+		if !City::can_build_improvement(cx.gs, city, building, true) {
 			return;
 		}
 		let (order, order_type) = {

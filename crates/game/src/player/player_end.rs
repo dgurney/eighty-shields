@@ -271,7 +271,7 @@ impl Player {
 						);
 					};
 					for _ in 0..3 {
-						let defender = City::best_defender(cx.gs, city, 0, 1);
+						let defender = City::best_defender(cx.gs, city, false, true);
 						spawn(cx, defender);
 					}
 					let attacker = City::best_attacker(cx.gs, city);

@@ -284,7 +284,7 @@ impl City {
 		const STATUS_4: u32 = 4;
 		const PLAGUE_ANIMATION: i32 = 0xb;
 		cx.gs.zoom_to_city = 0;
-		City::assign_citizens(cx.gs, city, 0);
+		City::assign_citizens(cx.gs, city, false);
 		if City::culture_flip(cx, city) {
 			return;
 		}
@@ -314,7 +314,7 @@ impl City {
 			if announced != Some(0) {
 				continue;
 			}
-			if !City::can_build_improvement(gs, city, at, 1) {
+			if !City::can_build_improvement(gs, city, at, true) {
 				continue;
 			}
 			if let Some(a) = entry_at(&mut gs.players[owner].small_wonders_announced, at) {

@@ -46,20 +46,20 @@ fn features_of(t: &Tile) -> u32 {
 	t.features()
 }
 
-/// The tile `n` around (x, y) by neighbor_offset, whose offsets go to dx and
-/// dy below the calls' depth, wrapped (x first, as `y_first` is not).
+/// The tile `n` around (x, y) by neighbor_offset, wrapped (x first, as
+/// `y_first` is not).
 #[derive(Clone, Copy)]
 struct Place {
 	x: i32,
 	y: i32,
 }
 
-fn neighbor(map: &Map, dx: &mut i32, dy: &mut i32, n: i32, x: i32, y: i32) -> Place {
-	(*dx, *dy) = neighbor_offset(n);
+fn neighbor(map: &Map, n: i32, x: i32, y: i32) -> Place {
+	let (dx, dy) = neighbor_offset(n);
 	let wraps = map.wrap_flags;
 	Place {
-		x: wrap_coord(*dx + x, map.width, wraps & Map::WRAPS_X != 0),
-		y: wrap_coord(*dy + y, map.height, wraps & Map::WRAPS_Y != 0),
+		x: wrap_coord(dx + x, map.width, wraps & Map::WRAPS_X != 0),
+		y: wrap_coord(dy + y, map.height, wraps & Map::WRAPS_Y != 0),
 	}
 }
 
@@ -397,16 +397,12 @@ impl Map {
 		}
 	}
 
-	/// dx is kept in y's argument slot and dy in a local 4 below the entry
-	/// esp.
 	pub fn claimant_at(gs: &GameState, x: i32, y: i32) -> i32 {
 		let map = &gs.scenario.map;
-		let mut y_slot_storage = y;
 		let mut best = city_at(gs, x, y);
 		if best.is_none() {
-			let mut dy_storage = 0;
 			for n in 0..AROUND {
-				let p = neighbor(map, &mut y_slot_storage, &mut dy_storage, n, x, y);
+				let p = neighbor(map, n, x, y);
 				if !on_map(map, p) {
 					continue;
 				}
@@ -427,15 +423,12 @@ impl Map {
 	}
 
 	/// The owner border hole-filling assigns; an index above 0 previews a
-	/// settler's borders. The offsets are locals 0xc and 8 below the entry
-	/// esp.
+	/// settler's borders.
 	pub fn hole_owner(gs: &GameState, x: i32, y: i32, index: i32, owner: i32) -> i32 {
 		let map = &gs.scenario.map;
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
 		let mut previewed = false;
 		if index > 0 {
-			let p = neighbor(map, &mut dx_storage, &mut dy_storage, index, x, y);
+			let p = neighbor(map, index, x, y);
 			let claimant = Map::claimant_at(gs, p.x, p.y);
 			previewed = claimant == 0 || claimant == owner;
 		}
@@ -447,8 +440,8 @@ impl Map {
 			return 0;
 		}
 		// A neighbour's territory, or none (false) off the map or marked.
-		let mut side = |n: i32, v: &mut i32| {
-			let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y);
+		let side = |n: i32, v: &mut i32| {
+			let p = neighbor(map, n, x, y);
 			if !on_map(map, p) {
 				return false;
 			}
@@ -463,7 +456,7 @@ impl Map {
 			};
 			true
 		};
-		let mut pair = |ns: &[i32; 2]| {
+		let pair = |ns: &[i32; 2]| {
 			let mut a = 0;
 			let mut b = 0;
 			let has_a = side(ns[0], &mut a);
@@ -484,11 +477,7 @@ impl Map {
 		first
 	}
 
-	/// The offsets are locals 0x10 and 0xc below the entry esp; the inner
-	/// loop reuses them.
 	pub fn give_tile(cx: &mut Cx<'_>, x: i32, y: i32, player: i32) {
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
 		let old = tile_xy(cx.gs, x, y).territory();
 		if u32::from(old) == player as u32 {
 			return;
@@ -499,14 +488,14 @@ impl Map {
 		if old > 0 {
 			for n in 0..AROUND {
 				let map = &cx.gs.scenario.map;
-				let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y);
+				let p = neighbor(map, n, x, y);
 				if !on_map(map, p) {
 					continue;
 				}
 				let mut kept = false;
 				let mut m = 0;
 				while m < AROUND && !kept {
-					let q = neighbor(map, &mut dx_storage, &mut dy_storage, m, p.x, p.y);
+					let q = neighbor(map, m, p.x, p.y);
 					kept = on_map(map, q) && tile_xy(cx.gs, q.x, q.y).territory() == old;
 					m += 1;
 				}
@@ -520,7 +509,7 @@ impl Map {
 		}
 		for n in 0..AROUND {
 			let map = &cx.gs.scenario.map;
-			let p = neighbor(map, &mut dx_storage, &mut dy_storage, n, x, y);
+			let p = neighbor(map, n, x, y);
 			if on_map(map, p) {
 				Player::see_by_territory(cx, player, p.x, p.y);
 			}
@@ -623,9 +612,8 @@ impl Map {
 			let y = s.y & 0xffff;
 			let mut best: Option<CityRef> = None;
 			let mut best_n = 0;
-			let (mut ndx, mut ndy) = (0, 0);
 			for n in 0..CLAIM_TILES {
-				let p = neighbor(map, &mut ndx, &mut ndy, n, x, y);
+				let p = neighbor(map, n, x, y);
 				if !on_map(map, p) || (ocean_tile && n >= AREA_TILES) {
 					continue;
 				}

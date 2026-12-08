@@ -512,7 +512,7 @@ impl ForeignAdvisor {
 				draw(cx, id, Some(sprite), leader_x(k), leader_y(k));
 				continue;
 			}
-			match Player::mood_toward(cx.gs, p, m, 0) {
+			match Player::mood_toward(cx.gs, p, m, false) {
 				0 | 1 => face = 0,
 				2 => face = 1,
 				3 | 4 => face = 2,
@@ -1551,7 +1551,7 @@ impl ForeignAdvisor {
 			let text = noun(cx);
 			param(cx, 0, &text);
 			let sp = screen_player(cx);
-			let mood = Player::mood_toward(cx.gs, other, sp, 0);
+			let mood = Player::mood_toward(cx.gs, other, sp, false);
 			let mood_word = |cx: &mut UiCx<'_>, k: usize, value: i32, key: &[u8]| {
 				let line = label_text(cx, id, k);
 				param(cx, 1, &line);
@@ -1646,7 +1646,7 @@ impl ForeignAdvisor {
 		let seller = if kind == 1 { other } else { mine };
 		let buyer = if kind == 1 { sp } else { other };
 		for g in 0..cx.gs.scenario.resource_count {
-			if !Player::can_export(cx.gs, seller, buyer, g, true, 1, true) {
+			if !Player::can_export(cx.gs, seller, buyer, g, true, true, true) {
 				continue;
 			}
 			let text = noun(cx);

@@ -514,11 +514,10 @@ impl Graphsy {
 		width: i32,
 		height: i32,
 		bits: i32,
-		keep: u32,
+		keep: bool,
 		wanted: i32,
 	) -> u32 {
-		// Its low byte alone, as the original tests a bool argument.
-		if keep as u8 != 0 {
+		if keep {
 			return Self::keep_mode(sink, graphsy, width, height, bits, keep);
 		}
 		let list = Self::modes(sink.jgl());
@@ -555,9 +554,9 @@ impl Graphsy {
 		width: i32,
 		height: i32,
 		bits: i32,
-		keep: u32,
+		keep: bool,
 	) -> u32 {
-		if keep as u8 == 0 {
+		if !keep {
 			let own_bits = live(sink.jgl(), graphsy).bits;
 			return Self::set_mode(sink, graphsy, width, height, own_bits);
 		}

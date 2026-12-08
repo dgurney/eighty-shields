@@ -191,15 +191,15 @@ fn tile_index(gs: &GameState, x: i32, y: i32) -> i32 {
 
 /// Whether a unit of u's owner other than u near (x, y) sees the tile, the
 /// tile units' list walked as the original inlines it.
-fn seen_by_another(gs: &GameState, u: UnitRef, x: i32, y: i32, dx: &mut i32, dy: &mut i32) -> bool {
+fn seen_by_another(gs: &GameState, u: UnitRef, x: i32, y: i32) -> bool {
 	let map = &gs.scenario.map;
 	let list = &gs.tile_units;
 	let owner = gs.units[u].owner;
 	let mut next = 0;
 	for k in 0..0x31 {
-		(*dx, *dy) = neighbor_offset(k);
-		let mx = map.wrap_x(x + *dx);
-		let my = map.wrap_y(y + *dy);
+		let (dx, dy) = neighbor_offset(k);
+		let mx = map.wrap_x(x + dx);
+		let my = map.wrap_y(y + dy);
 		if !on_map(gs, mx, my) || !map.in_bounds(mx, my) {
 			continue;
 		}
@@ -244,7 +244,7 @@ impl Unit {
 	pub fn update_strike_sight(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 		let u = unit;
 		for i in 0..9 {
-			let (mut dx, mut dy) = neighbor_offset(i);
+			let (dx, dy) = neighbor_offset(i);
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
 			let nx = map.wrap_x(x + dx);
@@ -260,8 +260,7 @@ impl Unit {
 			if seen & 1 << (player(gs, owner as u32).id as u32 & 31) == 0 {
 				continue;
 			}
-			if Unit::can_see_tile(gs, u, nx, ny) || seen_by_another(gs, u, nx, ny, &mut dx, &mut dy)
-			{
+			if Unit::can_see_tile(gs, u, nx, ny) || seen_by_another(gs, u, nx, ny) {
 				continue;
 			}
 			let owner = cx.gs.units[u].owner;

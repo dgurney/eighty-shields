@@ -376,7 +376,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 			1,
 			0.5f32.to_bits(),
 			None,
-			0,
+			false,
 			global,
 		)
 	});

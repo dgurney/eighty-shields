@@ -673,7 +673,7 @@ fn test_army_fighter(h: &mut Harness) {
 	// Non-army unit returns itself.
 	{
 		h.set_game_rng(SEED_A);
-		let self_res = Unit::army_fighter(&mut h.gs, u1, 4, 1);
+		let self_res = Unit::army_fighter(&mut h.gs, u1, 4, true);
 		let r = Record::new()
 			.add(
 				"is_self",
@@ -696,8 +696,8 @@ fn test_army_fighter(h: &mut Harness) {
 		let mut r = Record::new().add("max_hp", max_hp);
 		for dmg in [0, max_hp / 2, max_hp - 1] {
 			h.gs.units[army].damage = dmg;
-			let atk_pick = Unit::army_fighter(&mut h.gs, army, max_hp, 1);
-			let def_pick = Unit::army_fighter(&mut h.gs, army, max_hp, 0);
+			let atk_pick = Unit::army_fighter(&mut h.gs, army, max_hp, true);
+			let def_pick = Unit::army_fighter(&mut h.gs, army, max_hp, false);
 			let ty = |u: Option<UnitRef>| u.map_or(-1, |u| h.gs.units[u].r#type);
 			r = r
 				.add(&format!("atk_{dmg}"), ty(atk_pick))

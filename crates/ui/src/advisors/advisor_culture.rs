@@ -1390,7 +1390,7 @@ fn each_buildable(
 			if i32::from(cx.gs.cities[city].owner) != screen_player(cx) {
 				continue;
 			}
-			if !City::can_build_improvement(cx.gs, city, b, 1) {
+			if !City::can_build_improvement(cx.gs, city, b, true) {
 				continue;
 			}
 			if want(scenario::building(cx.gs, b)) && on(cx, b) {

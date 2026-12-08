@@ -243,7 +243,7 @@ pub fn receive_found_city(cx: &mut UiCx<'_>, message: &FoundCityMessage) {
 	c.set_governor(message.governor);
 	c.set_build_never(message.build_never);
 	c.set_build_often(message.build_often);
-	City::ai_set_production(&mut cx.rules(), city, 1);
+	City::ai_set_production(&mut cx.rules(), city, true);
 	let (x, y) = (
 		i32::from(cx.gs.cities[city].x),
 		i32::from(cx.gs.cities[city].y),
