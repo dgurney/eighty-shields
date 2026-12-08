@@ -53,7 +53,10 @@ fn start() {
 		&case,
 		command,
 		0,
-		r"(?s)Civ3 Remaster build [0-9a-z]+, inputs key [0-9a-z]+\n.*starting game\n.*autotest: quit",
+		&format!(
+			r"(?s)Civ3 Remaster v{} \(commit [0-9a-z]+(?:-dirty)?, inputs key [0-9a-z]+\)\n.*starting game\n.*autotest: quit",
+			regex_lite::escape(env!("CARGO_PKG_VERSION")),
+		),
 	);
 }
 

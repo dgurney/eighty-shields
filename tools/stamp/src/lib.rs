@@ -31,19 +31,25 @@ pub fn stamps(dir: &Path) -> Stamps {
 		Ok(source) => (source.commit(), source.inputs()),
 		Err(e) => (None, Err(e)),
 	};
-	let (inputs_key, watched) = match inputs {
-		Ok(inputs) => (Ok(inputs.key.to_string()), inputs.watched),
-		Err(e) => (Err(e), Vec::new()),
+	let (inputs_key, dirty, watched) = match inputs {
+		Ok(inputs) => (Ok(inputs.key.to_string()), inputs.dirty, inputs.watched),
+		Err(e) => (Err(e), false, Vec::new()),
+	};
+	let commit = match commit {
+		Some(hash) if dirty => format!("{hash}-dirty"),
+		Some(hash) => hash,
+		None => UNKNOWN.to_owned(),
 	};
 	Stamps {
-		commit: commit.unwrap_or_else(|| UNKNOWN.to_owned()),
+		commit,
 		inputs_key,
 		watched,
 	}
 }
 
 /// The stamps as the constants that civ3-main includes. They are hex digits
-/// or "unknown", which need no escaping.
+/// (with an optional "-dirty" suffix on the commit) or "unknown", which
+/// need no escaping.
 pub fn rust(stamps: &Stamps) -> String {
 	let key = stamps.inputs_key.as_deref().unwrap_or(UNKNOWN);
 	format!(

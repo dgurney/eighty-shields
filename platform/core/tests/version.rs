@@ -48,9 +48,10 @@ fn check(deterministic: bool) {
 		"0123456789abcdef0123456789abcdef01234567"
 	);
 	let expected = if deterministic {
-		""
+		String::new()
 	} else {
-		" (remaster 0123abcd)"
+		format!(" (remaster v{}, 0123abcd)", version::VERSION)
 	};
+	assert_eq!(version::VERSION, env!("CARGO_PKG_VERSION"));
 	assert_eq!(version::title_suffix(), expected);
 }

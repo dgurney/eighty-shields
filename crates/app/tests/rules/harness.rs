@@ -152,7 +152,7 @@ impl Front for Interfaced {
 		civ3_autotest::init();
 		civ3_window::start::init_video(
 			"Civilization III Remaster",
-			"0.1",
+			env!("CARGO_PKG_VERSION"),
 			"dev.gurney.civ3remaster",
 		)
 		.expect("SDL_Init failed");

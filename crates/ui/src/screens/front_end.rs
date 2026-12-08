@@ -1230,7 +1230,7 @@ pub fn draw_version_line(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	);
 }
 
-/// Formats version_line as "<version>[ - <remark>][ (remaster <commit>)]"
+/// Formats version_line as "<version>[ - <remark>][ (remaster v<pkg>, <commit>)]"
 /// and returns its length.
 pub fn format_version_line(cx: &mut UiCx<'_>) -> i32 {
 	const CAP: usize = 0x100;

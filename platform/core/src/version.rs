@@ -1,15 +1,19 @@
-//! The build's version: its commit and the inputs key of the source tree it
-//! was built from, which the executable registers as it starts (the stamps
-//! change with almost every commit, so only the executable's own code holds
-//! them), and the suffix of the title screen's version line.
+//! The build's version: its package version, its commit and the inputs key of
+//! the source tree it was built from, which the executable registers as it
+//! starts (the stamps change with almost every commit, so only the
+//! executable's own code holds them), and the suffix of the title screen's
+//! version line.
 
 use std::sync::OnceLock;
 
 use crate::clock;
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 #[derive(Clone, Copy, Debug)]
 pub struct Stamp {
-	// Short git commit hash, or "unknown" when built without git metadata.
+	// Short git commit hash (with "-dirty" when uncommitted build inputs
+	// differ from HEAD), or "unknown" when built without git metadata.
 	pub commit: &'static str,
 	// The source tree's inputs key, or "unknown" where it could not be taken.
 	pub inputs_key: &'static str,
@@ -32,9 +36,9 @@ pub fn commit_hash() -> &'static str {
 	stamp().commit
 }
 
-// Suffix appended to the title screen's version line (" (remaster <hash>)"),
-// or empty in deterministic mode so that golden and benchmark screen hashes
-// stay the same across commits.
+// Suffix appended to the title screen's version line
+// (" (remaster v<version>, <hash>)"), or empty in deterministic mode so that
+// golden and benchmark screen hashes stay the same across commits.
 pub fn title_suffix() -> &'static str {
 	suffix_for(commit_hash())
 }
@@ -44,6 +48,6 @@ pub(crate) fn suffix_for(commit: &str) -> &'static str {
 	if clock::deterministic() {
 		""
 	} else {
-		SUFFIX.get_or_init(|| format!(" (remaster {commit})"))
+		SUFFIX.get_or_init(|| format!(" (remaster v{VERSION}, {commit})"))
 	}
 }

@@ -169,11 +169,66 @@ fn this_checkout_has_gits_short_hash() {
 	let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 	let stamps = s.stamp(&source, &s.path("source.rs"));
 	let expected = if source.join(".git").exists() {
-		s.git(&source, &["rev-parse", "--short", "HEAD"])
+		let hash = s.git(&source, &["rev-parse", "--short", "HEAD"]);
+		let dirty = !s
+			.git(
+				&source,
+				&[
+					"status",
+					"--porcelain",
+					"--untracked-files=all",
+					"--",
+					".",
+					":(top,glob,exclude)**/*.md",
+				],
+			)
+			.is_empty();
+		if dirty { format!("{hash}-dirty") } else { hash }
 	} else {
 		"unknown".to_owned()
 	};
 	assert_eq!(commit_stamp(&stamps), expected);
+}
+
+#[test]
+fn a_dirty_checkout_marks_its_commit() {
+	let s = Scratch::new();
+	let repo = s.repo(
+		"repo",
+		&[
+			("a.txt", "hello\n"),
+			("README.md", "readme\n"),
+			(".gitignore", "*.tmp\n"),
+		],
+	);
+	let out = s.path("repo.rs");
+	let hash = s.git(&repo, &["rev-parse", "--short", "HEAD"]);
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+
+	// Modifying, staging, or reverting a tracked input flips -dirty.
+	write(&repo, "a.txt", "changed\n");
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
+	s.git(&repo, &["add", "a.txt"]);
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
+	s.commit(&repo, "update a");
+	let hash = s.git(&repo, &["rev-parse", "--short", "HEAD"]);
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+
+	// Deleting a tracked input or adding an untracked input marks dirty.
+	std::fs::remove_file(repo.join("a.txt")).unwrap();
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
+	write(&repo, "a.txt", "changed\n");
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+	write(&repo, "new.txt", "new\n");
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
+	std::fs::remove_file(repo.join("new.txt")).unwrap();
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+
+	// Ignored files and Markdown files are no build inputs.
+	write(&repo, "scratch.tmp", "ignored\n");
+	write(&repo, "README.md", "edited\n");
+	write(&repo, "notes.md", "untracked\n");
+	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
 }
 
 #[test]

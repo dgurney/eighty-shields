@@ -1,6 +1,6 @@
 [package]
 name = "civ3-slot"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 publish = false
 description = "The build and test slots that checkouts share: a library and the civ3-slot launcher"

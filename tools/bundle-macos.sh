@@ -120,8 +120,8 @@ cat >"$contents/Info.plist" <<EOF
 	<key>CFBundleName</key><string>Civ3 Remaster</string>
 	<key>CFBundleDisplayName</key><string>Civilization III Remaster</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>0.1</string>
-	<key>CFBundleVersion</key><string>0.1</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
+	<key>CFBundleVersion</key><string>1.0.0</string>
 	$icon
 	<key>LSApplicationCategoryType</key><string>public.app-category.strategy-games</string>
 	<key>LSMinimumSystemVersion</key><string>$minos</string>

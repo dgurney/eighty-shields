@@ -251,7 +251,7 @@ fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	civ3_autotest::init();
 	start::init_video(
 		"Civilization III Remaster",
-		"0.1",
+		env!("CARGO_PKG_VERSION"),
 		"dev.gurney.civ3remaster",
 	)
 	.map_err(|error| Failure(format!("SDL_Init failed: {error}"), 1))?;
@@ -263,7 +263,10 @@ fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	let Stamp { commit, inputs_key } = version::stamp();
 	log(
 		Level::Info,
-		format_args!("Civ3 Remaster build {commit}, inputs key {inputs_key}"),
+		format_args!(
+			"Civ3 Remaster v{} (commit {commit}, inputs key {inputs_key})",
+			version::VERSION,
+		),
 	);
 	Ok(())
 }

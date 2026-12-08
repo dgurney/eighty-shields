@@ -61,6 +61,8 @@ impl Source {
 		};
 		let mut entries = tree.entries()?;
 		entries.retain(|(path, _)| !is_markdown(path.as_ref()));
+		let dirty =
+			matches!(self, Source::Checkout(_)) && entries_differ_from_index(&entries, &tree.index);
 		let tracked = (tree.index.entries().iter())
 			.map(|e| e.path(&tree.index).to_owned())
 			.filter(|path| !is_markdown(path.as_ref()));
@@ -75,15 +77,38 @@ impl Source {
 		}
 		Ok(Inputs {
 			key: tree_id(&entries)?,
+			dirty,
 			watched,
 		})
 	}
 }
 
-/// The inputs key of a tree, and where its changes show.
+/// The inputs key of a tree, whether its inputs differ from HEAD, and where
+/// its changes show.
 pub struct Inputs {
 	pub key: ObjectId,
+	pub dirty: bool,
 	pub watched: Vec<PathBuf>,
+}
+
+fn entries_differ_from_index(entries: &[Entry], index: &gix::index::State) -> bool {
+	let mut head: Vec<Entry> = (index.entries().iter())
+		.filter_map(|e| {
+			let path = e.path(index);
+			(!is_markdown(path)).then(|| (path.to_owned(), (mode_kind(e.mode), e.id)))
+		})
+		.collect();
+	head.sort_by(|a, b| a.0.cmp(&b.0));
+	entries != head
+}
+
+fn mode_kind(mode: Mode) -> EntryKind {
+	match mode {
+		Mode::FILE_EXECUTABLE => EntryKind::BlobExecutable,
+		Mode::SYMLINK => EntryKind::Link,
+		Mode::COMMIT => EntryKind::Commit,
+		_ => EntryKind::Blob,
+	}
 }
 
 /// The tree's inputs as a build watches them: a directory with no ignored
