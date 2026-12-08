@@ -80,7 +80,7 @@ impl MainScreen {
 		fade(cx, 0, 0xffff_ffff);
 		pump_messages_idle(cx);
 		let mut play = |cx: &mut UiCx<'_>, x: i32, y: i32| {
-			let sound = SoundWaveManager::direct_sound(cx.es);
+			let sound = SoundWaveManager::direct_sound();
 			player.play(cx, path.view(), x, y, sound);
 		};
 		if cx.es.jgl_state.graphsy_objects[graphics].switch_mode(0x280, 0x1e0) == 0 {

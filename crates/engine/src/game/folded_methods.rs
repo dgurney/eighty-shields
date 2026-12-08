@@ -10,28 +10,27 @@ use crate::animation::UnitTypeArt;
 use crate::flc::PaletteRef;
 use crate::pcx::{Surface, SurfaceOwner};
 use crate::state::EngineState;
-use crate::timer::Word;
 
 // The empty bodies leave eax as they find it.
-pub fn method_noop_1(_unused_0: Word) {}
+pub fn method_noop_1() {}
 
-pub fn method_noop_2(_unused_0: Word, _unused_1: Word) {}
+pub fn method_noop_2() {}
 
-pub fn method_noop_3(_unused_0: Word, _unused_1: Word, _unused_2: Word) {}
+pub fn method_noop_3() {}
 
-pub fn method_zero_1(_unused_0: Word) -> u32 {
+pub fn method_zero_1() -> u32 {
 	0
 }
 
-pub fn method_zero_2(_unused_0: Word, _unused_1: Word) -> u32 {
+pub fn method_zero_2() -> u32 {
 	0
 }
 
-pub fn method_zero_3(_unused_0: Word, _unused_1: Word, _unused_2: Word) -> u32 {
+pub fn method_zero_3() -> u32 {
 	0
 }
 
-pub fn method_zero_4(_unused_0: Word, _unused_1: Word, _unused_2: Word, _unused_3: Word) -> u32 {
+pub fn method_zero_4() -> u32 {
 	0
 }
 
@@ -45,7 +44,7 @@ pub fn method_one_second() -> u32 {
 	1
 }
 
-pub fn method_one_2(_unused_0: Word, _unused_1: Word) -> u32 {
+pub fn method_one_2() -> u32 {
 	1
 }
 

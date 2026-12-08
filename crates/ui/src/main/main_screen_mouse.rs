@@ -21,10 +21,6 @@ use crate::main_screen::{MainGui, MainScreen};
 use crate::source_literals::{STR_GCON_EMBASSIES, STR_GCON_ESPIONAGE};
 use crate::state::UiCx;
 
-mod source_literals {
-	pub const STR_CONSOLEDRAG: &[u8] = b"consoledrag";
-}
-
 /// The go-to's command of a dragged unit, and the command whose unit
 /// redraws the map.
 const COMMAND_GO_TO: u32 = 0x10;
@@ -196,9 +192,6 @@ fn drag_to(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let s = screen_mut(cx, id);
 	s.drag[2] = x;
 	s.drag[3] = y;
-	if civ3_engine::feedback::feedback_on(cx.es) != 0 {
-		civ3_engine::feedback::feedback_play(source_literals::STR_CONSOLEDRAG);
-	}
 }
 
 fn drag_from_on_map(cx: &UiCx<'_>, id: WindowId) -> bool {
@@ -367,7 +360,7 @@ impl MainScreen {
 			return;
 		}
 		if cx.ui.main_menu_shown != 0 {
-			crate::screens::main_menu::main_menu_click(cx, sx, sy);
+			crate::screens::main_menu::main_menu_click(cx);
 			return;
 		}
 		if cx.ui.keys_off != 0 {

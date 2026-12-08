@@ -9,7 +9,6 @@ use civ3_base::literals::Text;
 use civ3_base::literals::source::{STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_base::text::cstr;
 use civ3_core::timer::milliseconds;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::{TextReader, text_open, text_read_line};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
@@ -51,7 +50,6 @@ use crate::main::main_gui::clear_colour;
 use crate::main_screen::MainGui;
 use crate::popup::popup::popup_form;
 use crate::popup::{GamePopup, Popup};
-use crate::source_literals::STR_MOUSEOVERLEFTRIGHT;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -1013,7 +1011,7 @@ impl TechTree {
 	/// with the science advisor's word on it where the player may research
 	/// it (or in debug mode), the last one put back; the tabs lit.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_move(cx, id, x, y);
+		Advisor::word_box_move(cx, x, y);
 		let hit = TechTree::hit(cx, id, x, y);
 		let mark = |cx: &mut UiCx<'_>, tech: i32, on: u8| {
 			rows_mut(cx, id)[tech as usize].hovered = on;
@@ -1043,9 +1041,6 @@ impl TechTree {
 				}
 				TechTree::describe(cx, id, hit);
 				play_sound_effect(&mut cx.rules(), 0xf);
-				if feedback_on(cx.es) != 0 {
-					feedback_play(STR_MOUSEOVERLEFTRIGHT);
-				}
 				mark(cx, hit, 1);
 			}
 			tree_mut(cx, id).hovered = hit;

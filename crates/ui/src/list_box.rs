@@ -270,17 +270,13 @@ impl ListRowDraw {
 	) {
 		match self {
 			ListRowDraw::CivilopediaSectionDrawRow => {
-				civilopedia_section::civilopedia_section_draw_row(
-					cx, form, id, row, left, top, height,
-				)
+				civilopedia_section::civilopedia_section_draw_row(cx, form, id, left, top)
 			}
 			ListRowDraw::CityFormDrawImprovementIcons => {
 				city_form::city_form_draw_improvement_icons(cx, form, id, left, top)
 			}
 			ListRowDraw::CityFormDrawProductionRow => {
-				city_form_production::city_form_draw_production_row(
-					cx, form, id, row, left, top, height,
-				)
+				city_form_production::city_form_draw_production_row(cx, form, id, left, top)
 			}
 			ListRowDraw::FileBrowserRowIcon => {
 				file_browser_setup::file_browser_row_icon(cx, Some(form), id, left, top, height)
@@ -310,7 +306,7 @@ impl ListRowText {
 		cx: &mut UiCx<'_>,
 		form: WindowId,
 		id: i32,
-		row: i32,
+		_row: i32,
 		rect: &mut UiRect,
 		text: Option<&[u8]>,
 	) -> u32 {
@@ -319,7 +315,7 @@ impl ListRowText {
 				city_form_methods::city_form_draw_improvement_text(cx, form, id, rect, text)
 			}
 			ListRowText::CityFormDrawProductionText => {
-				city_form_production::city_form_draw_production_text(cx, form, id, row, rect, text)
+				city_form_production::city_form_draw_production_text(cx, form, rect, text)
 			}
 		}
 	}
@@ -368,7 +364,7 @@ impl ListBoxSelect {
 			ListBoxSelect::CityFormQueueChoose => {
 				city_form_production::city_form_queue_choose(cx, id)
 			}
-			ListBoxSelect::DebugTraceId => civ3_engine::debug_trace::debug_trace_id(id),
+			ListBoxSelect::DebugTraceId => civ3_engine::debug_trace::debug_trace_id(),
 		}
 	}
 }

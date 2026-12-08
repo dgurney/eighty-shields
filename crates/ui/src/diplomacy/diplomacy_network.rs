@@ -231,7 +231,6 @@ impl DiplomacyForm {
 		from: i32,
 		category: i32,
 		sub: i32,
-		_amount: i32,
 		index: i32,
 	) {
 		let screen = cx.ui.screen_player();

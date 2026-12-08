@@ -119,9 +119,9 @@ impl City {
 		let player = owner_of(gs, city);
 		let terrain = gs.tiles[map::tile_at(gs, x, y)].terrain_type();
 		match kind {
-			FOOD => Map::food_yield_at(gs, x, y, terrain, player, 0, Some(city)),
+			FOOD => Map::food_yield_at(gs, x, y, player, 0, Some(city)),
 			SHIELDS => Map::shield_yield_at(gs, x, y, terrain, player, 0, Some(city)),
-			_ => Map::commerce_yield_at(gs, x, y, terrain, player, 0, Some(city)),
+			_ => Map::commerce_yield_at(gs, x, y, player, 0, Some(city)),
 		}
 	}
 

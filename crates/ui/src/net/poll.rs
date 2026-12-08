@@ -1247,7 +1247,7 @@ pub fn host_go(cx: &mut UiCx<'_>) {
 		weigh_players(cx);
 		cx.gs.mp_object.interval = interval_of(cx);
 		let now = cx.gs.mp_object.step;
-		cx.gs.mp_object.progress_to = now + 2 * step_interval(cx, 0);
+		cx.gs.mp_object.progress_to = now + 2 * step_interval(cx);
 		cx.gs.mp_object.step += 1;
 	}
 	play_moves(cx);
@@ -1328,7 +1328,7 @@ pub fn weigh_players(cx: &mut UiCx<'_>) {
 
 /// (0x0046f7b0, mp_step_interval) The steps' interval, -1 without the
 /// setup's timer. Its argument is not read.
-pub fn step_interval(cx: &mut UiCx<'_>, _unused: i32) -> i32 {
+pub fn step_interval(cx: &mut UiCx<'_>) -> i32 {
 	if turn_timer(cx) == -1 {
 		-1
 	} else {
@@ -1381,7 +1381,7 @@ pub fn send_world(cx: &mut UiCx<'_>) {
 		if let Some(city) = find_city(cx.gs, i) {
 			let (owner, id) = (cx.gs.cities[city].owner, cx.gs.cities[city].id);
 			if human(cx, i32::from(owner)) {
-				crate::net::senders::send_city(cx, id, 0);
+				crate::net::senders::send_city(cx, id);
 			}
 		}
 	}

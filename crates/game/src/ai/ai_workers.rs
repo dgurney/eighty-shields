@@ -218,13 +218,12 @@ impl City {
 				let weight = f64::from(yield_) * f64::from(first) * f64::from(second);
 				ftol(weight + f64::from(base))
 			};
-			let food =
-				Map::food_yield_at(cx.gs, x, y, kind, owner, i32::from(irrigate), Some(city));
+			let food = Map::food_yield_at(cx.gs, x, y, owner, i32::from(irrigate), Some(city));
 			v = weighted(food, FLOAT_4_IRRIGATION, game_literals::FLOAT_1_4, v);
 			let shields =
 				Map::shield_yield_at(cx.gs, x, y, kind, owner, i32::from(mine), Some(city));
 			v = weighted(shields, FLOAT_4_MINING, game_literals::FLOAT_1_1, v);
-			let commerce = Map::commerce_yield_at(cx.gs, x, y, kind, owner, 1, Some(city));
+			let commerce = Map::commerce_yield_at(cx.gs, x, y, owner, 1, Some(city));
 			v = weighted(commerce, FLOAT_1_COMMERCE, 1.0, v);
 			let (cx0, cy0) = city_xy(cx.gs, city);
 			if irrigate

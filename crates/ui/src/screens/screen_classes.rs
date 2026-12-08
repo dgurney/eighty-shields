@@ -37,8 +37,8 @@ use crate::wonder_splash::WonderSplash;
 
 impl CultureAdvisor {
 	/// `uint32_t attach_window(Window*)`.
-	pub fn attach_window(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		CultureAdvisor::kind(cx, id) as u32
+	pub fn attach_window(_cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+		CultureAdvisor::kind() as u32
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
 	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -79,8 +79,8 @@ impl CultureAdvisor {
 		0
 	}
 	/// `void reset()`, slot 0x170.
-	pub fn reset(cx: &mut UiCx<'_>, id: WindowId) {
-		CultureAdvisor::kind(cx, id);
+	pub fn reset(_cx: &mut UiCx<'_>, _id: WindowId) {
+		CultureAdvisor::kind();
 	}
 }
 
@@ -180,8 +180,8 @@ impl ForeignAdvisor {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(id: WindowId, a0: u32, a1: i32) -> u32 {
-		control_ignore(Word::Window(id), a0, a1 as u32)
+	pub fn key_down(id: WindowId, _a0: u32, _a1: i32) -> u32 {
+		control_ignore(Word::Window(id))
 	}
 	/// `void paint()`, slot 0x58.
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
@@ -381,16 +381,16 @@ impl CampaignScreen {
 		0
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(id: WindowId, a0: i32, a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id), a0 as u32, a1 as u32)
+	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		engine_noop_2(Word::Window(id))
 	}
 	/// `void list_row_chosen(int32_t)`.
-	pub fn list_row_chosen(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		CampaignScreen::list_chosen(cx, id, a0);
+	pub fn list_row_chosen(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) {
+		CampaignScreen::list_chosen(cx, id);
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		screen_key_down(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		screen_key_down(cx, id, a1)
 	}
 }
 
@@ -400,20 +400,20 @@ impl Credits {
 		method_one_second()
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(id: WindowId, a0: u32, a1: u32) {
-		engine_noop_2(Word::Window(id), a0, a1);
+	pub fn mouse_move(id: WindowId, _a0: u32, _a1: u32) {
+		engine_noop_2(Word::Window(id));
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(id: WindowId, a0: i32, a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id), a0 as u32, a1 as u32)
+	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		engine_noop_2(Word::Window(id))
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(id: WindowId, a0: i32, a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id), a0 as u32, a1 as u32)
+	pub fn left_button_down(id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		engine_noop_2(Word::Window(id))
 	}
 	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down(id: WindowId, a0: u32, a1: u32) {
-		engine_noop_2(Word::Window(id), a0, a1);
+	pub fn right_down(id: WindowId, _a0: u32, _a1: u32) {
+		engine_noop_2(Word::Window(id));
 	}
 }
 
@@ -428,8 +428,8 @@ impl EraSplash {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		EraSplash::on_key(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		EraSplash::on_key(cx, id, a1)
 	}
 }
 
@@ -439,8 +439,8 @@ impl HallOfFame {
 		HallOfFame::tick(cx, id)
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		HallOfFame::command(cx, id, a0);
+	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) -> u32 {
+		HallOfFame::command(cx, id);
 		0
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
@@ -453,16 +453,16 @@ impl HallOfFame {
 		0
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(id: WindowId, a0: i32, a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id), a0 as u32, a1 as u32)
+	pub fn scroll_tracked(id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		engine_noop_2(Word::Window(id))
 	}
 	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(id: WindowId, a0: i32, a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id), a0 as u32, a1 as u32)
+	pub fn scroll_moved(id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		engine_noop_2(Word::Window(id))
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		screen_key_down(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		screen_key_down(cx, id, a1)
 	}
 }
 
@@ -490,8 +490,8 @@ impl PalaceView {
 		PalaceView::on_key(cx, id, a0 as i32, a1)
 	}
 	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(id: WindowId, a0: u32, a1: u32) {
-		engine_noop_2(Word::Window(id), a0, a1);
+	pub fn right_up(id: WindowId, _a0: u32, _a1: u32) {
+		engine_noop_2(Word::Window(id));
 	}
 }
 
@@ -592,8 +592,8 @@ impl VictoryScreen {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		VictoryScreen::on_key(cx, id, a0, a1 as u32) as u32
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		VictoryScreen::on_key(cx, id, a1 as u32) as u32
 	}
 }
 
@@ -617,8 +617,8 @@ impl VictoryStatus {
 		VictoryStatus::raw_key(cx, id, a0 as i32)
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(id: WindowId, a0: i32, a1: i32) -> u32 {
-		engine_noop_2(Word::Window(id), a0 as u32, a1 as u32)
+	pub fn left_button_up(id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		engine_noop_2(Word::Window(id))
 	}
 	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
 	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
@@ -680,7 +680,7 @@ impl WorldSetup {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		WorldSetup::on_key(cx, id, a0 as i32, a1)
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		WorldSetup::on_key(cx, id, a1)
 	}
 }

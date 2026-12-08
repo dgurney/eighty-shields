@@ -648,7 +648,7 @@ fn host_found(cx: &mut UiCx<'_>, d: &Description, host: Address, round_trip: u32
 /// session's description made, and a search for hosts on the local
 /// network begun. `unused` is not read. The original's HRESULT, which no
 /// caller reads, is not kept, nor are those of the next two.
-pub fn host_begin(cx: &mut UiCx<'_>, guid: Option<&[u8; 16]>, _unused: u32) {
+pub fn host_begin(cx: &mut UiCx<'_>, guid: Option<&[u8; 16]>) {
 	// The start-up (0x00499d00): the network started for the handler (the
 	// original initializes its three critical sections first, which
 	// nothing here needs), the description of a session that keeps going

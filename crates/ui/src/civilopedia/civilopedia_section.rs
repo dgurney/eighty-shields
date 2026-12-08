@@ -198,10 +198,8 @@ pub fn civilopedia_section_draw_row(
 	cx: &mut UiCx<'_>,
 	form: WindowId,
 	id: i32,
-	_row: i32,
 	left: i32,
 	top: i32,
-	_height: i32,
 ) {
 	Entry::draw_icon(cx, id, left, top, form);
 }

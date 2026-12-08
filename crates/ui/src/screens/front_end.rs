@@ -9,14 +9,13 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::streams::{fclose, fopen};
 use civ3_base::crt::strings::{read_unsigned_decimal, same_ignoring_case};
 use civ3_base::literals::source::{
-	STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_MOUSEOVERLEFT, STR_NO_SOUND, STR_RB, STR_VERSION_TXT,
-	STR_ZERO, VERSION_LETTER, VERSION_MAJOR, VERSION_MINOR,
+	STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_NO_SOUND, STR_RB, STR_VERSION_TXT, STR_ZERO,
+	VERSION_LETTER, VERSION_MAJOR, VERSION_MINOR,
 };
 use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
 use civ3_engine::audio::{SoundDevice, SoundDevicePlace, SoundProxy, sound_open_device};
 use civ3_engine::drawing::DrawingFont;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::{TextReader, text_open, text_read_line};
 use civ3_engine::flc::{ByteAt, Sprite, SpriteRef};
 use civ3_engine::pcx::{Surface, SurfaceOwner};
@@ -558,9 +557,6 @@ impl WorldSetup {
 		if hovered == before {
 			return;
 		}
-		if hovered != -1 && feedback_on(cx.es) != 0 {
-			feedback_play(STR_MOUSEOVERLEFT.get());
-		}
 		dispatch::refresh(cx, id);
 	}
 
@@ -639,7 +635,7 @@ impl WorldSetup {
 
 	/// A key (its vtable's 0x8c): Return accepts (0) and Escape cancels
 	/// (-1), each with its sound, closing the screen. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, _character: i32, key: i32) -> u32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == KEY_RETURN {
 			WorldSetup::finish(cx, id, 0, SOUND_ACCEPT);
 		} else if key == KEY_ESCAPE {
@@ -1560,8 +1556,8 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						.es
 						.window_graphics()
 						.expect("the title has the graphics object");
-					let device = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
-					sound_open_device(cx.es, device, 2);
+					let _device = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
+					sound_open_device(cx.es, 2);
 					let system = cx.gs.sound_system;
 					crate::game::audio_policy::sound_set_up(cx);
 					cx.gs.sound_system = system;
@@ -1617,7 +1613,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						prefs::write_int(&mut cx.rules(), STR_LOCATION, location as u32, 0);
 					}
 				}
-				host_begin(cx, Some(&MP_GUID), 0);
+				host_begin(cx, Some(&MP_GUID));
 				let mut bl = true;
 				if cx.ui.net.mp_join_pending != 0 {
 					// A game being joined [guess]: its address, and the

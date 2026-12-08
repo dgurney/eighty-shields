@@ -121,7 +121,7 @@ impl Map {
 		if cx.gs.scenario.map.vtable == vtable!(MAP_VTABLE) {
 			Map::clear_continents(cx.gs);
 		} else {
-			Map::base_clear_continents(cx.gs);
+			Map::base_clear_continents();
 		}
 	}
 

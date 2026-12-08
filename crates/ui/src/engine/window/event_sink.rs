@@ -199,7 +199,7 @@ fn call_timer_callback(cx: &mut UiCx<'_>, callback: TimerCallback, argument: Wor
 		TimerCallback::MainScreenTimerTick => {
 			crate::main::main_screen_slots::main_screen_timer_tick(cx, argument)
 		}
-		TimerCallback::InputTick => crate::main::main_screen_view::input_tick(cx, argument),
+		TimerCallback::InputTick => crate::main::main_screen_view::input_tick(cx),
 	}
 }
 

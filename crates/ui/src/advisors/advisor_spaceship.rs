@@ -5,7 +5,6 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
 use civ3_core::timer;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::pcx::{Surface, SurfaceOwner};
@@ -37,11 +36,8 @@ use crate::main_screen::MainScreen;
 use crate::popup::Popup;
 use crate::popup::PopupChoices;
 use crate::popup::popup::popup_form;
-use crate::source_literals::STR_MOUSEOVERLEFTRIGHT;
 use crate::state::UiCx;
-use civ3_base::literals::source::{
-	STR_LINK_CLOSE, STR_LINK_EQUALS, STR_LINK_OPEN, STR_MOUSEOVERLEFT,
-};
+use civ3_base::literals::source::{STR_LINK_CLOSE, STR_LINK_EQUALS, STR_LINK_OPEN};
 
 mod source_literals {
 	pub const STR_GCON_SPACESHIP: &[u8] = b"GCON_Spaceship";
@@ -49,8 +45,6 @@ mod source_literals {
 	pub const STR_SHIP_BIG_BROTHER: &[u8] = b"art\\spaceship\\bigbrother.pcx";
 	pub const STR_SHIP_LAUNCH_BUTTON: &[u8] = b"art\\Spaceship\\launchbutton.pcx";
 	pub const STR_SHIP_PROGRESS_BAR: &[u8] = b"art\\Spaceship\\progressbar.pcx";
-	pub const STR_SPACEBUZZER: &[u8] = b"spacebuzzer";
-	pub const STR_SPACELAUNCH: &[u8] = b"spacelaunch";
 	pub const STR_SPACESHIP_CITY_TURNS: &[u8] = b"%s (%d(%d) %s)";
 	pub const STR_SPACESHIP_NEEDS: &[u8] = b"%s $LINK<%s=%d>.";
 	pub const STR_SPACESHIP_PARTS_HEAD: &[u8] = b"^%s -- %s(%s)/%s";
@@ -228,12 +222,6 @@ fn temp(cx: &UiCx<'_>) -> Vec<u8> {
 fn format_temp(cx: &mut UiCx<'_>, format: &[u8], args: &[Arg<'_>]) {
 	let text = sprintf(format, args);
 	cx.es.temp_str.assign_truncated(&text);
-}
-
-fn play_if_sounds(cx: &mut UiCx<'_>, name: &[u8]) {
-	if feedback_on(cx.es) != 0 {
-		feedback_play(name);
-	}
 }
 
 /// The building that builds a part of the screen's, none where the scenario
@@ -722,16 +710,11 @@ impl Spaceship {
 			if now == old {
 				return;
 			}
-			play_if_sounds(cx, STR_MOUSEOVERLEFTRIGHT);
 		} else if now != -1 && now < INFO_SPOT {
-			if now != old {
-				play_if_sounds(cx, STR_MOUSEOVERLEFTRIGHT);
-			}
+			if now != old {}
 			Window::set_cursor(cx, id, LINK_CURSOR);
 		} else {
-			if now != -1 && now != old {
-				play_if_sounds(cx, STR_MOUSEOVERLEFT.get());
-			}
+			if now != -1 && now != old {}
 			Window::set_cursor(cx, id, ARROW_CURSOR);
 		}
 		if now == old {
@@ -1383,11 +1366,9 @@ impl Spaceship {
 			CLOSE_SPOT => ship_mut(cx, id).closing = 1,
 			LAUNCH_SPOT => {
 				if ship(cx, id).built & ALL_PARTS == ALL_PARTS {
-					play_if_sounds(cx, STR_SPACELAUNCH);
 					sound(cx, 0x23);
 					ship_mut(cx, id).closing = 1;
 				} else {
-					play_if_sounds(cx, STR_SPACEBUZZER);
 					sound(cx, 0x25);
 				}
 			}

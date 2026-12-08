@@ -250,7 +250,6 @@ pub fn receive_offer(cx: &mut UiCx<'_>, message: &OfferMessage) {
 			message.player,
 			message.category,
 			message.sub,
-			message.amount,
 			message.index,
 		),
 	}

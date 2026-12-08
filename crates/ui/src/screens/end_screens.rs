@@ -6,10 +6,8 @@
 //! and its deleting destructors.
 
 use civ3_base::FixedString;
-use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_base::x86::ftol;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::game::Game;
 use civ3_game::hall_of_fame::CampaignRecord;
@@ -150,16 +148,13 @@ pub fn end_screens_show(cx: &mut UiCx<'_>, kind: i32, winner: i32) {
 }
 
 impl VictoryScreen {
-	/// The mouse (its slot 0x6c): the close box lit under it, with the
-	/// feedback's sound, and the screen refreshed where that changes.
+	/// The mouse (its slot 0x6c): the close box lit under it, and the screen
+	/// refreshed where that changes.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let mut rect = UiRect::default();
 		if in_close_box(cx, id, &mut rect, x, y) {
 			if cx.ui.windows.part::<VictoryScreen>(id).hovered == VictoryScreen::CLOSE_BOX {
 				return;
-			}
-			if feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERLEFT.get());
 			}
 			cx.ui.windows.part_mut::<VictoryScreen>(id).hovered = VictoryScreen::CLOSE_BOX;
 		} else {
@@ -184,7 +179,7 @@ impl VictoryScreen {
 
 	/// A key (its slot 0x8c): Return the next remark now, Escape the screen
 	/// done with its sound. 0.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: u32) -> i32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> i32 {
 		if key == 0xd {
 			cx.ui.windows.part_mut::<VictoryScreen>(id).next_change =
 				civ3_core::timer::milliseconds();

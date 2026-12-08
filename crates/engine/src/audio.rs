@@ -1696,7 +1696,7 @@ pub fn sound_object_create(
 	}
 }
 
-pub fn sound_open_device(es: &mut EngineState, _window: u32, flags: u32) -> u32 {
+pub fn sound_open_device(es: &mut EngineState, flags: u32) -> u32 {
 	es.sound_module = 1;
 	civ3_audio::start_timer(0);
 	if flags & 2 != 0 {
@@ -1943,7 +1943,7 @@ mod tests {
 		sound_midi_static_initialize(&mut es);
 		sound_input_static_initialize(&mut es);
 		writeln!(o, "version before: {}", hex(sound_version(&mut es))).unwrap();
-		let opened = sound_open_device(&mut es, 0, 0);
+		let opened = sound_open_device(&mut es, 0);
 		let version = sound_version(&mut es);
 		writeln!(
 			o,

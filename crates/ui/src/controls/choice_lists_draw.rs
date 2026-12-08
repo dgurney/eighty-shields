@@ -2,10 +2,8 @@
 //! place and drawing (its picture, its text with a right-aligned part
 //! after '|'), and the radio list's paint and input.
 
-use civ3_base::literals::Text;
 use civ3_base::x86::checked_div;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
@@ -366,12 +364,6 @@ fn radio_tell_parent(cx: &mut UiCx<'_>, l: Choices) {
 	}
 }
 
-fn play(cx: &mut UiCx<'_>, sound: Option<Text>) {
-	if feedback_on(cx.es) != 0 {
-		feedback_play(sound.map_or(&[][..], |sound| sound.get()));
-	}
-}
-
 fn dispatch_to_parent(cx: &mut UiCx<'_>, l: Choices) {
 	cx.ui.ui_defaults.handling = l.parent(cx);
 }
@@ -628,7 +620,7 @@ pub fn radio_list_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 		return 0;
 	}
 	let row = radio_row_under(cx, l, x);
-	let sound = RadioListState::of(&cx.ui.windows, id).sound;
+	let _sound = RadioListState::of(&cx.ui.windows, id).sound;
 	let p = l.part_mut(cx);
 	if row == p.selected {
 		if p.hovered_row == -1 {
@@ -636,14 +628,12 @@ pub fn radio_list_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 		}
 		p.hovered_row = -1;
 		p.unknown_f8 = row;
-		play(cx, sound);
 	} else {
 		p.hovered_row = row;
 		if row != p.unknown_f8 {
 			if let Some(hook) = cx.ui.windows.window(id).event_hooks[14] {
 				SoundProxy::play(cx.es, hook);
 			}
-			play(cx, sound);
 			l.part_mut(cx).unknown_f8 = row;
 		}
 	}

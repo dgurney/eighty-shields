@@ -3,7 +3,6 @@
 //! close, and its constructor and destructors.
 
 use civ3_base::literals::source::STR_MOUSEOVERLEFT;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::pcx::{Surface, SurfaceClass, SurfaceOwner};
 use civ3_engine::regions::WindowId;
@@ -461,7 +460,7 @@ impl Civilopedia {
 	/// Slot 0x8c: a key. Escape closes it; left and right (and 4 and 6 of
 	/// the number pad) go back and forward in the history; up (and 8) goes
 	/// up. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		match key {
 			0x1b => Civilopedia::close_civilopedia(cx, id),
 			0x25 | 0x64 => {
@@ -517,16 +516,10 @@ impl Civilopedia {
 		let pixel = cx.with_surface(SurfaceAt::Engine(hit), |calls, s| {
 			s.pixel(calls.es(), x as u32, y as u32)
 		});
-		let sound = |cx: &UiCx<'_>| {
-			if feedback_on(cx.es) != 0 {
-				feedback_play(STR_MOUSEOVERLEFT.get());
-			}
-		};
 		if let Some(letter) = letter_at(x, y) {
 			if letter > b'Z' as i8 {
 				unlight(cx, id);
 			} else if form(cx, id).hover_letter != letter {
-				sound(cx);
 				form_mut(cx, id).hover_letter = letter;
 				Civilopedia::draw_alphabet(cx, id);
 				Form::blit(cx, id);
@@ -545,9 +538,7 @@ impl Civilopedia {
 			&mut unused_id,
 			&mut unused_detail,
 		);
-		if link != -1 && link != form(cx, id).hover {
-			sound(cx);
-		}
+		if link != -1 && link != form(cx, id).hover {}
 		Window::set_cursor(
 			cx,
 			id,
@@ -562,21 +553,21 @@ impl Civilopedia {
 
 	/// Slot 0x164: a link of the page's text followed by an entry's key
 	/// (none shown where no entry has it). 0.
-	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, key: &[u8]) -> u32 {
+	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, key: &[u8]) -> u32 {
 		let found = form(cx, id).place_of_key(key).unwrap_or(-1);
 		Civilopedia::show_entry(cx, id, found, 1);
 		0
 	}
 
 	/// Slot 0x160: a link followed by its entry's place. 0.
-	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, index: i32) -> u32 {
+	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, index: i32) -> u32 {
 		Civilopedia::show_entry(cx, id, index, 1);
 		0
 	}
 
 	/// Slot 0xd4: a button (Civilopedia's button ids), each with its sound.
 	pub fn button(cx: &mut UiCx<'_>, id: WindowId, button_id: i32) {
-		let sound = |cx: &mut UiCx<'_>, effect: u32, turns: bool| {
+		let _sound = |cx: &mut UiCx<'_>, effect: u32, turns: bool| {
 			if turns {
 				form_mut(cx, id).page_sound = 0;
 			}
@@ -584,17 +575,14 @@ impl Civilopedia {
 		};
 		match button_id {
 			Civilopedia::CLOSE_ID => {
-				sound(cx, 1, false);
 				Civilopedia::close_civilopedia(cx, id);
 			}
 			Civilopedia::NEXT_ID => {
-				sound(cx, 0x20, true);
 				Civilopedia::next(cx, id);
 			}
 			Civilopedia::BACK_ID => {
 				// The entry before of the shown one's kind, around from the
 				// first to the last.
-				sound(cx, 0x20, true);
 				let pedia = form(cx, id);
 				let current = pedia.current;
 				if current == -1 {
@@ -614,21 +602,17 @@ impl Civilopedia {
 				Civilopedia::show_entry(cx, id, back, 1);
 			}
 			Civilopedia::UP_ID => {
-				sound(cx, 0x20, true);
 				Civilopedia::up(cx, id);
 			}
 			Civilopedia::FORWARD_ID => {
-				sound(cx, 0x1f, true);
 				let (next, _) = step_links(cx, id);
 				go(cx, id, next);
 			}
 			Civilopedia::BACKWARD_ID => {
-				sound(cx, 0x1f, true);
 				let (_, previous) = step_links(cx, id);
 				go(cx, id, previous);
 			}
 			Civilopedia::MORE_ID => {
-				sound(cx, 0x1a, false);
 				let pedia = form_mut(cx, id);
 				let current = pedia.current;
 				let e = pedia.entry_mut(current).entry_mut();

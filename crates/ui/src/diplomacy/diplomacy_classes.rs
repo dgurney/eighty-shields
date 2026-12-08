@@ -50,7 +50,7 @@ impl DiplomacyForm {
 	}
 	/// `void reset()`, slot 0x170: the slot holds DiplomacyForm::leave, of
 	/// one argument more than the call gives.
-	pub fn reset(_cx: &mut UiCx<'_>, _id: WindowId) {
+	pub fn reset() {
 		civ3_base::diagnostics::vtable_short_call_trap("DiplomacyForm::leave", 1, 2)
 	}
 	/// `void right_up(uint32_t, uint32_t)`.

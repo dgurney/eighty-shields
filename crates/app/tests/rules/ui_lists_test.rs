@@ -356,7 +356,7 @@ impl VictoryPages {
 		window_open(&mut cx, screen, 0);
 		VictoryStatus::paint(&mut cx, screen);
 		let field = cx.ui.windows.pickers[picker].picker.field.id;
-		PickerField::toggle(&mut cx, field, 0);
+		PickerField::toggle(&mut cx, field);
 		let shown = Window::shown(&mut cx, drop) != 0;
 		h.require(shown, "The pages' drop list is open");
 		VictoryPages {
@@ -625,7 +625,6 @@ fn test_network_offers(h: &mut Harness) {
 			DiplomacyForm::TREATIES,
 			0,
 			0,
-			0,
 		);
 		let r = m
 			.record(h)
@@ -661,7 +660,6 @@ fn test_network_offers(h: &mut Harness) {
 			m.me,
 			DiplomacyForm::TECHNOLOGIES,
 			tech,
-			0,
 			1,
 		);
 		let r = m.record(h);
@@ -673,15 +671,7 @@ fn test_network_offers(h: &mut Harness) {
 		);
 	});
 	at_peace(h, |h, m, _| {
-		DiplomacyForm::receive_withdraw(
-			&mut h.ui_cx(),
-			m.form,
-			m.other,
-			DiplomacyForm::GOLD,
-			0,
-			5,
-			0,
-		);
+		DiplomacyForm::receive_withdraw(&mut h.ui_cx(), m.form, m.other, DiplomacyForm::GOLD, 0, 0);
 		let r = m.record(h);
 		h.check_in(
 			"diplomacy_form_receive_withdraw",
@@ -691,15 +681,7 @@ fn test_network_offers(h: &mut Harness) {
 		);
 	});
 	at_peace(h, |h, m, _| {
-		DiplomacyForm::receive_withdraw(
-			&mut h.ui_cx(),
-			m.form,
-			m.other,
-			DiplomacyForm::GOLD,
-			0,
-			5,
-			3,
-		);
+		DiplomacyForm::receive_withdraw(&mut h.ui_cx(), m.form, m.other, DiplomacyForm::GOLD, 0, 3);
 		let r = m.record(h);
 		h.check_in(
 			"diplomacy_form_receive_withdraw",

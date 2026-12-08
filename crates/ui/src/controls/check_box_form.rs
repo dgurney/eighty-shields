@@ -2,8 +2,6 @@
 //! its cursor and Space toggles), its choice, its paint, its hover, and
 //! its control's construction, destruction and vtable thunks.
 
-use civ3_base::literals::source::STR_MOUSEOVERLEFT;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::Word;
 
@@ -102,7 +100,7 @@ pub fn check_box_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 
 /// Its choice (a double click): its callback given the
 /// checked rows' mask, or 0 without one.
-pub fn check_box_chosen(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
+pub fn check_box_chosen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	set_dispatch(cx, id);
 	let Some(callback) = CheckBoxState::of(&cx.ui.windows, id).on_choose else {
 		return 0;
@@ -156,7 +154,7 @@ pub fn check_box_paint(cx: &mut UiCx<'_>, id: WindowId) -> Word {
 }
 
 /// Its focus's change: redrawn.
-pub fn check_box_refresh(cx: &mut UiCx<'_>, id: WindowId, _state: u32) -> u32 {
+pub fn check_box_refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	dispatch::refresh(cx, id)
 }
 
@@ -167,9 +165,6 @@ pub fn check_box_refresh(cx: &mut UiCx<'_>, id: WindowId, _state: u32) -> u32 {
 pub fn check_box_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> Word {
 	let row = row_at(cx.ui.windows.part::<ListBoxBase>(id), x, y);
 	if cx.ui.windows.part::<ListBoxBase>(id).unknown_f8 == 0 {
-		if feedback_on(cx.es) != 0 {
-			feedback_play(STR_MOUSEOVERLEFT.get());
-		}
 		cx.ui.windows.part_mut::<ListBoxBase>(id).unknown_f8 = -1;
 	}
 	let now = cx.ui.windows.part_mut::<ListBoxBase>(id);
@@ -187,7 +182,7 @@ pub fn check_box_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> 
 
 /// The pointer gone: no row hovered, its sound again the
 /// next time it comes, the box redrawn.
-pub fn check_box_forget_hover(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
+pub fn check_box_forget_hover(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let base = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	base.unknown_f8 = 0;
 	base.hovered_row = -1;

@@ -218,7 +218,7 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 			City::do_upkeep(&mut cx.rules(), city);
 			refresh_main_screen(cx);
 			let id = cx.gs.cities[city].id;
-			crate::net::senders::send_city(cx, id, 0);
+			crate::net::senders::send_city(cx, id);
 		}
 		MessageKind::UpgradeAll => {
 			let u: messages::UpgradeAllMessage = read(m);
@@ -310,7 +310,7 @@ pub fn handle_message(cx: &mut UiCx<'_>, m: &[u8]) {
 				let step = cx.gs.mp_object.step;
 				cx.gs.mp_object.turn_player = who;
 				cx.gs.mp_object.progress_from = step;
-				let interval = crate::net::poll::step_interval(cx, 0);
+				let interval = crate::net::poll::step_interval(cx);
 				cx.gs.mp_object.progress_to =
 					(step as u32).wrapping_add((interval as u32).wrapping_mul(2)) as i32;
 			} else if r#type == 0 {

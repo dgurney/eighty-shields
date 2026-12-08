@@ -368,7 +368,7 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 			.add("thumb", h.ui.windows.part::<ScrollBar>(bar).position)
 			.add("top", s.scroll)
 	};
-	Control::press(&mut h.ui_cx(), arrow, 0, 0);
+	Control::press(&mut h.ui_cx(), arrow);
 	let r = record(h);
 	h.check_in("button_press", "0x0060b400", "arrow_held", r);
 	civ3_ui::controls::Button::timer_event(&mut h.ui_cx(), arrow, 1);
@@ -387,7 +387,7 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 		"repeat_tick_presses_again",
 		r,
 	);
-	Control::button_up(&mut h.ui_cx(), arrow, 0, 0);
+	Control::button_up(&mut h.ui_cx(), arrow);
 	let r = record(h);
 	h.check_in("button_release", "0x0060b530", "arrow_released", r);
 

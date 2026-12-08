@@ -1,7 +1,7 @@
 //! jgl's load and release, and the engine's interface's start and end. The
 //! engine's start, end and cursor are the interface's
 //! (`civ3_ui::engine::engine_start`), as is `Window::show`; the small
-//! statics are `engine_statics`'s and the feedback device `feedback`'s.
+//! statics are `engine_statics`'s.
 
 use civ3_jgl::graphsy::{EventSink, Graphsy, GraphsyRef, open_graphics};
 use civ3_jgl::object::Holders;
@@ -13,9 +13,6 @@ pub use crate::engine_statics::{
 	file_window_title_load, language_set, screen_depth, screen_pixel_format,
 	sprite_temporary_construct, sprite_temporary_destroy, sprite_temporary_initialize,
 	sprite_temporary_register, unread_dword_initialize,
-};
-pub use crate::feedback::{
-	feedback_initialize, feedback_on, feedback_play, feedback_shutdown, feedback_stop,
 };
 use crate::pcx::{Surface, SurfaceOwner};
 use crate::regions::WindowId;

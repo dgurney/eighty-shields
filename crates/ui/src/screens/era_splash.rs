@@ -420,7 +420,7 @@ impl EraSplash {
 
 	/// A key (its vtable's slot 0x8c): Escape closes it without the
 	/// choice, Return takes the choice. 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, _character: i32, key: i32) -> u32 {
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == KEY_ESCAPE {
 			delete_pictures(cx, id);
 			dispatch::close(cx, id);

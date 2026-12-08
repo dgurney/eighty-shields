@@ -1468,7 +1468,7 @@ pub fn send_unit(cx: &mut UiCx<'_>, unit: UnitRef, mark: i32) {
 
 /// (0x00470bd0, mp_send_city) On the host of a game of type 2, a city's
 /// state. The second argument is not read.
-pub fn send_city(cx: &mut UiCx<'_>, city: i32, _unused: i32) {
+pub fn send_city(cx: &mut UiCx<'_>, city: i32) {
 	if !is_multiplayer_host(cx.gs) || game_type(cx) != GAME_TYPE_2 {
 		return;
 	}

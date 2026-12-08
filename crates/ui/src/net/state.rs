@@ -320,8 +320,8 @@ impl Network for InterfaceState {
 		)
 	}
 
-	fn send_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32, unused: i32) {
-		crate::net::senders::send_city(&mut UiCx::new(gs, es, self), city, unused)
+	fn send_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32, _unused: i32) {
+		crate::net::senders::send_city(&mut UiCx::new(gs, es, self), city)
 	}
 
 	fn send_unit_action(

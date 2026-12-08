@@ -348,8 +348,8 @@ impl CheckBox {
 		delete_check_box(cx, id, free);
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
-		check_box_forget_hover(cx, id, a0, a1);
+	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) {
+		check_box_forget_hover(cx, id);
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
 	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
@@ -364,16 +364,16 @@ impl CheckBox {
 		check_box_press(cx, id, a0, a1)
 	}
 	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		check_box_chosen(cx, id, a0, a1)
+	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		check_box_chosen(cx, id)
 	}
 	/// `void paint()`, slot 0x58.
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		check_box_paint(cx, id);
 	}
 	/// `void set_focus(uint32_t)`, slot 0xf0.
-	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
-		check_box_refresh(cx, id, a0);
+	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) {
+		check_box_refresh(cx, id);
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
@@ -398,9 +398,9 @@ impl ChoiceGrid {
 		vtable_dropped_trap("choice_grid_form_vtable", 0x0, "grid_complete")
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70: nothing.
-	pub fn input_leave(_cx: &mut UiCx<'_>, _id: WindowId, _x: i32, _y: i32) {}
+	pub fn input_leave() {}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: nothing.
-	pub fn mouse_move(_cx: &mut UiCx<'_>, _id: WindowId, _x: u32, _y: u32) {}
+	pub fn mouse_move() {}
 	/// `uint32_t press_key(uint32_t)`, slot 0x90.
 	pub fn press_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 		choice_grid_key(cx, id, a0)
@@ -422,8 +422,8 @@ impl ChoiceGrid {
 		choice_grid_paint(cx, id);
 	}
 	/// `void set_focus(uint32_t)`, slot 0xf0.
-	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
-		choice_grid_refresh(cx, id, a0);
+	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) {
+		choice_grid_refresh(cx, id);
 	}
 	/// `void right_double_click(uint32_t, uint32_t)`, slot 0x9c.
 	pub fn right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
@@ -499,13 +499,13 @@ impl Control {
 		0
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Control::click(cx, id, a0 as u32, a1 as u32);
+	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		Control::click(cx, id);
 		0
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Control::press(cx, id, a0 as u32, a1 as u32);
+	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		Control::press(cx, id);
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
@@ -513,8 +513,8 @@ impl Control {
 		0
 	}
 	/// `uint32_t left_released(int32_t, int32_t)`.
-	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Control::button_up(cx, id, a0 as u32, a1 as u32);
+	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		Control::button_up(cx, id);
 		0
 	}
 }
@@ -637,7 +637,7 @@ impl ListBox {
 	}
 	/// `void set_focus(uint32_t)`, slot 0xf0, which keeps nothing of the
 	/// focus.
-	pub fn set_focus(_cx: &mut UiCx<'_>, _id: WindowId, _state: u32) {}
+	pub fn set_focus() {}
 	/// `void right_double_click(uint32_t, uint32_t)`, slot 0x9c.
 	pub fn right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		list_box_notice_98(cx, id, a0, a1);
@@ -702,7 +702,7 @@ impl DropList {
 		list_box_key_down(cx, id, a0)
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
+	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		drop_list_form_chosen(cx, id)
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
@@ -729,7 +729,7 @@ impl DropList {
 	}
 	/// `void set_focus(uint32_t)`, slot 0xf0, which keeps nothing of the
 	/// focus.
-	pub fn set_focus(_cx: &mut UiCx<'_>, _id: WindowId, _state: u32) {}
+	pub fn set_focus() {}
 	/// `void right_double_click(uint32_t, uint32_t)`, slot 0x9c.
 	pub fn right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		list_box_notice_98(cx, id, a0, a1);
@@ -957,8 +957,8 @@ impl PopupChoices {
 	/// `void present_frame_part(Surface*, int32_t)`.
 	pub fn present_frame_part() {}
 	/// `void paint_surface(UiRect*)`.
-	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>) {
-		crate::engine::form::Form::paint_surface(cx, id, a0);
+	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId, _a0: Option<&mut UiRect>) {
+		crate::engine::form::Form::paint_surface(cx, id);
 	}
 	/// `void paint_frame(UiRect*, int32_t)`.
 	pub fn paint_frame(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>, a1: i32) {
@@ -1235,7 +1235,7 @@ impl PickerField {
 	/// as the original leaves it in eax, the picker's address where it does
 	/// not set the cursor. Nothing reads it (jgl's window procedure drops
 	/// the sink's answer), so the picker's handle's slot stands for it.
-	pub fn input_move(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32, _flags: u32) -> u32 {
+	pub fn input_move(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		match PickerField::move_over(cx, id) {
 			civ3_engine::timer::Word::Integer(value) => value,
 			civ3_engine::timer::Word::Object(object) => object.index() + 1,
@@ -1243,8 +1243,8 @@ impl PickerField {
 		}
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		PickerField::toggle(cx, id, a0 as u32)
+	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) -> u32 {
+		PickerField::toggle(cx, id)
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
@@ -1472,7 +1472,7 @@ impl PickerPopup {
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
 	pub fn mouse_move() {}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
+	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		crate::controls::picker::picker_popup_chosen(cx, id)
 	}
 	/// `void delete_owned(uint32_t)`.
@@ -1487,8 +1487,8 @@ impl RadioList {
 		delete_radio_list(cx, id, free);
 	}
 	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
-		radio_list_forget_hover(cx, id, a0, a1);
+	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) {
+		radio_list_forget_hover(cx, id);
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
 	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
@@ -1503,16 +1503,16 @@ impl RadioList {
 		radio_list_mouse_down(cx, id, a0, a1)
 	}
 	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		radio_list_chosen(cx, id, a0, a1)
+	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+		radio_list_chosen(cx, id)
 	}
 	/// `void paint()`, slot 0x58.
 	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
 		radio_list_paint(cx, id);
 	}
 	/// `void set_focus(uint32_t)`, slot 0xf0.
-	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
-		radio_list_refresh(cx, id, a0);
+	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) {
+		radio_list_refresh(cx, id);
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {

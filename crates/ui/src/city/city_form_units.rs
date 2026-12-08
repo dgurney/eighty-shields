@@ -645,11 +645,11 @@ pub fn improvements_list_click(cx: &mut UiCx<'_>, list: WindowId, _: u32, _: u32
 impl CityProductionButton {
 	/// The production button's right click (its slot 0x80): its tip at
 	/// once, then the Civilopedia's entry of what the city builds.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, _x: u32, _y: u32) {
 		if !controls_shown(cx) {
 			return;
 		}
-		Control::right_up(cx, id, x, y);
+		Control::right_up(cx, id);
 		let screen = city_form(cx);
 		let city = shown_city(cx, screen);
 		let order = cx.gs.cities[city].order;

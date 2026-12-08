@@ -38,11 +38,7 @@ const STR_MP_NO_KICK_WHILE_JOINING: &[u8] = b"MP_NO_KICK_WHILE_JOINING";
 const STR_MP_NO_KICK_WHILE_LOADING: &[u8] = b"MP_NO_KICK_WHILE_LOADING";
 
 /// The hover's sound, where the interface's sounds are on.
-fn button_hover_sound(cx: &UiCx<'_>) {
-	if civ3_engine::feedback::feedback_on(cx.es) != 0 {
-		civ3_engine::feedback::feedback_play(civ3_base::literals::source::STR_MOUSEOVERLEFT.get());
-	}
-}
+fn button_hover_sound(_cx: &UiCx<'_>) {}
 
 /// The most players: the map's, at most the civilizations less random.
 fn player_limit(cx: &UiCx<'_>) -> i32 {

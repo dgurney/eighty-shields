@@ -47,12 +47,10 @@ use crate::windows::Held;
 const STR_DIRECT_IP_CONNECT: &[u8] = b"DIRECT_IP_CONNECT";
 const STR_DIRECT_IP_KEY: &[u8] = b"DirectIP";
 const STR_GAMESPY_CONNECT_FAILED_LOG: &[u8] = b"***Error:  Connect failed.\n";
-const STR_GAMESPY_KEY: &[u8] = b"h4D8Wc";
 
 const STR_GAMESPY_NO_PEER: &[u8] = b"***Error: GameSpy Peer Object not intializing correctly.\n";
 
 const STR_GAMESPY_NO_TITLE: &[u8] = b"***Error:  GameSpy did not set the room title correctly\n";
-const STR_GAMESPY_TITLE: &[u8] = b"civ3con";
 const STR_GAMESPY_WIN_FAILED: &[u8] = b"GAMESPY_WIN_FAILED";
 const STR_LOBBY_BACKGROUND: &[u8] = b"art\\Multiplayer\\x_lobby background.pcx";
 const STR_LOBBY_BAR: &[u8] = b"art\\Multiplayer\\x_lobbybar.pcx";
@@ -170,8 +168,8 @@ fn copy_line(to: &mut MpGame, from: &[u8], n: usize) {
 /// its next run.
 fn shut_down_connected_peer(cx: &mut UiCx<'_>, id: WindowId) {
 	let peer = cx.ui.gamespy_peer;
-	if peer != 0 && gamespy::peer_is_connected(cx, peer) != 0 {
-		gamespy::peer_shutdown(cx, peer);
+	if peer != 0 && gamespy::peer_is_connected() != 0 {
+		gamespy::peer_shutdown(cx);
 		lobby(cx, id).gamespy_tried = 0;
 		cx.ui.gamespy_peer = 0;
 	}
@@ -584,11 +582,11 @@ impl MpLobby {
 	/// SDK reads none of the callbacks, which are left out with GameSpy's
 	/// rooms and chat.
 	pub fn connect_gamespy(cx: &mut UiCx<'_>, id: WindowId) {
-		let callbacks = [0u32; 0x19];
+		let _callbacks = [0u32; 0x19];
 		let mut default_nick = FixedString::<0x104>::new();
 		let mut title_b = [0u32; 3];
 		let mut title_a = [0u32; 3];
-		let peer = gamespy::peer_initialize(cx, &callbacks);
+		let peer = gamespy::peer_initialize(cx);
 		cx.ui.gamespy_peer = peer;
 		if peer == 0 {
 			lobby(cx, id).location = 0;
@@ -627,21 +625,11 @@ impl MpLobby {
 		if current == 0 {
 			return;
 		}
-		let titled = gamespy::peer_set_title(
-			cx,
-			current,
-			STR_GAMESPY_TITLE,
-			STR_GAMESPY_KEY,
-			STR_GAMESPY_TITLE,
-			STR_GAMESPY_KEY,
-			0x1e,
-			&title_b,
-			&title_a,
-		);
+		let titled = gamespy::peer_set_title();
 		if titled == 0 {
 			civ3_core::process::debug_output(STR_GAMESPY_NO_TITLE);
-			let peer = cx.ui.gamespy_peer;
-			gamespy::peer_shutdown(cx, peer);
+			let _peer = cx.ui.gamespy_peer;
+			gamespy::peer_shutdown(cx);
 			lobby(cx, id).gamespy_tried = 0;
 			cx.ui.gamespy_peer = 0;
 			return;
@@ -657,8 +645,8 @@ impl MpLobby {
 		}
 		show_game_popup(cx, STR_GAMESPY_WIN_FAILED, -1, None, 0);
 		civ3_core::process::debug_output(STR_GAMESPY_CONNECT_FAILED_LOG);
-		let peer = cx.ui.gamespy_peer;
-		gamespy::peer_shutdown(cx, peer);
+		let _peer = cx.ui.gamespy_peer;
+		gamespy::peer_shutdown(cx);
 		let l = lobby(cx, id);
 		l.gamespy_tried = 0;
 		l.location = 0;
@@ -702,7 +690,7 @@ impl MpLobby {
 			dispatch::refresh(cx, id);
 		}
 		let peer = cx.ui.gamespy_peer;
-		if peer != 0 && gamespy::peer_is_connected(cx, peer) != 0 {
+		if peer != 0 && gamespy::peer_is_connected() != 0 {
 			gamespy::peer_think(cx, peer);
 		}
 		let (refreshed_at, location) = {
@@ -771,7 +759,7 @@ impl MpLobby {
 			// which it never is: otherwise it is the LAN's, and the list is
 			// filled again.
 			let peer = cx.ui.gamespy_peer;
-			if peer != 0 && gamespy::peer_is_connected(cx, peer) != 0 {
+			if peer != 0 && gamespy::peer_is_connected() != 0 {
 				let l = lobby(cx, id);
 				l.location = i32::from(l.location == 0);
 				let location = l.location;
@@ -874,7 +862,7 @@ impl MpLobby {
 			// peer is connected, which it never is.
 			let peer = cx.ui.gamespy_peer;
 			if peer != 0 {
-				gamespy::peer_is_connected(cx, peer);
+				gamespy::peer_is_connected();
 			}
 		}
 		dispatch::close(cx, id);
@@ -892,7 +880,7 @@ impl MpLobby {
 		if refreshing != 0 && peer != 0 && location != 0 {
 			// GameSpy's listing cancelled (0x00481e6d), only where the peer
 			// is connected, which it never is.
-			gamespy::peer_is_connected(cx, peer);
+			gamespy::peer_is_connected();
 		}
 		let l = lobby(cx, id);
 		for k in 0..MpLobby::GAMES_MAX as usize {
@@ -932,7 +920,7 @@ impl MpLobby {
 		} else if peer != 0 {
 			// GameSpy's rooms listed (0x00481fd2), only where the peer is
 			// connected, which it never is.
-			gamespy::peer_is_connected(cx, peer);
+			gamespy::peer_is_connected();
 		}
 		dispatch::refresh(cx, id);
 		let l = lobby(cx, id);
@@ -974,7 +962,7 @@ impl MpLobby {
 			// A room of GameSpy's joined (0x0048228c on), only where the
 			// peer is connected, which it never is.
 			let peer = cx.ui.gamespy_peer;
-			if peer != 0 && gamespy::peer_is_connected(cx, peer) != 0 {
+			if peer != 0 && gamespy::peer_is_connected() != 0 {
 				return;
 			}
 		}
@@ -1001,7 +989,7 @@ impl MpLobby {
 		// is connected, which it never is.
 		let peer = cx.ui.gamespy_peer;
 		if peer != 0 {
-			gamespy::peer_is_connected(cx, peer);
+			gamespy::peer_is_connected();
 		}
 	}
 
@@ -1085,7 +1073,7 @@ impl MpLobby {
 		if kind == 0 {
 			// GameSpy's nick changed (0x0048340e) only where its peer is
 			// connected, which it never is.
-			if peer == 0 || gamespy::peer_is_connected(cx, peer) == 0 {
+			if peer == 0 || gamespy::peer_is_connected() == 0 {
 				lobby(cx, id).nick.assign(nick.view());
 			}
 		}
@@ -1217,7 +1205,7 @@ impl MpLobby {
 			dispatch::end_modal(cx, id);
 			let peer = cx.ui.gamespy_peer;
 			if peer != 0 {
-				gamespy::peer_shutdown(cx, peer);
+				gamespy::peer_shutdown(cx);
 				lobby(cx, id).gamespy_tried = 0;
 				cx.ui.gamespy_peer = 0;
 			}
@@ -1280,8 +1268,8 @@ impl MpLobby {
 			show_popup(cx, popup, STR_MP_CONNECT_FAILED, -1, None, 0);
 		}
 		let peer = cx.ui.gamespy_peer;
-		if peer != 0 && gamespy::peer_is_connected(cx, peer) != 0 {
-			gamespy::peer_shutdown(cx, peer);
+		if peer != 0 && gamespy::peer_is_connected() != 0 {
+			gamespy::peer_shutdown(cx);
 			lobby(cx, id).gamespy_tried = 0;
 			cx.ui.gamespy_peer = 0;
 		}

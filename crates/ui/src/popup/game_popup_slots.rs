@@ -8,7 +8,6 @@
 
 use civ3_base::crt::strings::starts_ignoring_case;
 use civ3_base::text::cstr;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::files::string_trim;
 use civ3_engine::regions::WindowId;
 use civ3_engine::ui::map::regions::region_map_at;
@@ -211,9 +210,6 @@ impl GamePopup {
 		if over {
 			if hand {
 				return;
-			}
-			if feedback_on(cx.es) != 0 {
-				feedback_play(civ3_base::literals::source::STR_MOUSEOVERLEFT.get());
 			}
 			Window::set_cursor(cx, id, HAND_CURSOR);
 		} else if hand {

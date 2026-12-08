@@ -18,7 +18,7 @@ use crate::state::UiCx;
 // Advisor: advisor_vtable, 0x0066bd60, advisor_part_vtable, 0x0066bd4c
 impl Advisor {
 	/// `uint32_t attach_window(Window*)`.
-	pub fn attach_window(_cx: &mut UiCx<'_>, _id: WindowId, _window: Option<WindowId>) -> u32 {
+	pub fn attach_window() -> u32 {
 		vtable_purecall_trap("advisor_vtable", 0x170, "_purecall")
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
@@ -27,10 +27,10 @@ impl Advisor {
 		1
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
-	pub fn menu_to_screen(_cx: &mut UiCx<'_>, _id: WindowId, _x: &mut i32, _y: &mut i32) {}
+	pub fn menu_to_screen() {}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		Advisor::word_box_move(cx, id, x as i32, y as i32);
+	pub fn mouse_move(cx: &mut UiCx<'_>, _id: WindowId, x: u32, y: u32) {
+		Advisor::word_box_move(cx, x as i32, y as i32);
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
 	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
@@ -38,23 +38,23 @@ impl Advisor {
 		0
 	}
 	/// `void reset()`, slot 0x170.
-	pub fn reset(_cx: &mut UiCx<'_>, _id: WindowId) {
+	pub fn reset() {
 		vtable_purecall_trap("advisor_vtable", 0x170, "_purecall")
 	}
 	/// `uint32_t frame_extent()`, slot 0x174.
-	pub fn frame_extent(_cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn frame_extent() -> u32 {
 		0
 	}
 	/// `void free_art()`.
-	pub fn free_art(_cx: &mut UiCx<'_>, _id: WindowId) {}
+	pub fn free_art() {}
 	/// `void load_art()`.
-	pub fn load_art(_cx: &mut UiCx<'_>, _id: WindowId) {}
+	pub fn load_art() {}
 	/// `int32_t kind()`.
-	pub fn kind(_cx: &mut UiCx<'_>, _id: WindowId) -> i32 {
+	pub fn kind() -> i32 {
 		vtable_purecall_trap("advisor_vtable", 0x170, "_purecall")
 	}
 	/// `uint8_t may_close()`.
-	pub fn may_close(_cx: &mut UiCx<'_>, _id: WindowId) -> u8 {
+	pub fn may_close() -> u8 {
 		1
 	}
 }
@@ -62,7 +62,7 @@ impl Advisor {
 // TechTree: tech_tree_vtable, 0x0066f420, tech_tree_part_vtable, 0x0066f408
 impl TechTree {
 	/// `uint32_t attach_window(Window*)`: the science advisor's index.
-	pub fn attach_window(_cx: &mut UiCx<'_>, _id: WindowId, _window: Option<WindowId>) -> u32 {
+	pub fn attach_window() -> u32 {
 		TechTree::ADVISOR_INDEX as u32
 	}
 	/// `uint32_t is_running_modal()`, slot 0x118.
@@ -71,7 +71,7 @@ impl TechTree {
 		1
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
-	pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId, _x: &mut i32, _y: &mut i32) {
+	pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId) {
 		TechTree::free_tree_art(cx, id);
 	}
 	/// `void advisor_screen_made()`, slot 0x184.
@@ -97,7 +97,7 @@ impl TechTree {
 		TechTree::on_key(cx, id, character as i32, key) as u32
 	}
 	/// `void reset()`, slot 0x170.
-	pub fn reset(_cx: &mut UiCx<'_>, _id: WindowId) {}
+	pub fn reset() {}
 	/// `void right_up(uint32_t, uint32_t)`.
 	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		TechTree::right_click(cx, id, x as i32, y as i32);
@@ -107,7 +107,7 @@ impl TechTree {
 		TechTree::free_tree_art(cx, id);
 	}
 	/// `int32_t kind()`.
-	pub fn kind(_cx: &mut UiCx<'_>, _id: WindowId) -> i32 {
+	pub fn kind() -> i32 {
 		TechTree::ADVISOR_INDEX
 	}
 	/// `uint8_t may_close()`.
@@ -168,7 +168,7 @@ impl AdvisorsForm {
 // Demographics: demographics_vtable, 0x0066bf10, demographics_part_vtable, 0x0066bef8
 impl Demographics {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
@@ -177,11 +177,11 @@ impl Demographics {
 		0
 	}
 	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(_cx: &mut UiCx<'_>, _id: WindowId, _x: i32, _y: i32) -> u32 {
+	pub fn left_button_up() -> u32 {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		Demographics::on_key(cx, id, key);
 		1
 	}
@@ -190,7 +190,7 @@ impl Demographics {
 // EspionageState: espionage_screen_vtable, 0x0066c5e0, espionage_screen_part_vtable, 0x0066c5cc
 impl EspionageState {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
@@ -227,7 +227,7 @@ impl EspionageState {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		EspionageState::on_key(cx, id, key);
 		1
 	}
@@ -240,7 +240,7 @@ impl EspionageState {
 // Spaceship: spaceship_screen_vtable, 0x0066ee48, spaceship_screen_part_vtable, 0x0066ee34
 impl Spaceship {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
@@ -253,17 +253,12 @@ impl Spaceship {
 		Spaceship::r#move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t follow_number_link(uint32_t, int32_t)`, slot 0x160.
-	pub fn follow_number_link(
-		cx: &mut UiCx<'_>,
-		_id: WindowId,
-		_modifiers: u32,
-		entry: i32,
-	) -> u32 {
+	pub fn follow_number_link(cx: &mut UiCx<'_>, entry: i32) -> u32 {
 		Spaceship::show_entry(cx, entry);
 		0
 	}
 	/// `uint32_t follow_name_link(uint32_t, const char*)`, slot 0x164.
-	pub fn follow_name_link(cx: &mut UiCx<'_>, _id: WindowId, _modifiers: u32, page: &[u8]) -> u32 {
+	pub fn follow_name_link(cx: &mut UiCx<'_>, page: &[u8]) -> u32 {
 		Spaceship::open_page(cx, page);
 		0
 	}
@@ -273,7 +268,7 @@ impl Spaceship {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _modifiers: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		u32::from(Spaceship::on_key(cx, id, key))
 	}
 	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
@@ -285,7 +280,7 @@ impl Spaceship {
 // WondersScreen: wonders_screen_vtable, 0x0066ff98, wonders_screen_part_vtable, 0x0066ff80
 impl WondersScreen {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
 	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.

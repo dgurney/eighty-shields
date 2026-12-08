@@ -584,7 +584,7 @@ impl ScenarioRecordLookup {
 	pub fn call(self, gs: &GameState, tag: u32, index: i32, out: Option<&mut Option<i32>>) -> u32 {
 		match self {
 			ScenarioRecordLookup::Map => Map::scenario_record(gs, tag, index, out),
-			ScenarioRecordLookup::Base => Map::base_scenario_record(gs, tag, index, out),
+			ScenarioRecordLookup::Base => Map::base_scenario_record(),
 		}
 	}
 

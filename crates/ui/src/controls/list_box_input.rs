@@ -5,7 +5,6 @@
 
 use civ3_base::x86::checked_div;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_engine::ui::name_list::NameList;
@@ -130,10 +129,6 @@ pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) ->
 		}
 		let hovered = cx.ui.windows.part::<ListBoxBase>(form).hovered_row;
 		draw_row(cx, form, hovered);
-		if feedback_on(cx.es) != 0 {
-			let sound = cx.ui.windows.part::<ListBox>(form).unknown_44;
-			feedback_play(sound.map_or(&[][..], |s| s.get()));
-		}
 	}
 	Form::blit(cx, form);
 	0

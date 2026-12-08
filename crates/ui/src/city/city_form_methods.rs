@@ -14,7 +14,6 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::text::cstr;
 use civ3_engine::animation::Animation;
-use civ3_engine::feedback::{feedback_on, feedback_play};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::{UiRect, WindowId};
@@ -974,9 +973,6 @@ impl CityForm {
 		let region = -0x17 - cx.gs.citizens[worker].index;
 		if form(cx, id).hover_region != region {
 			form_mut(cx, id).hover_region = region;
-			if feedback_on(cx.es) != 0 {
-				feedback_play(civ3_base::literals::source::STR_MOUSEOVERLEFT.get());
-			}
 		}
 		true
 	}

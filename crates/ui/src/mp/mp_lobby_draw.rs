@@ -2,9 +2,7 @@
 //! pointer's move over it.
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_base::literals::source::{
-	STR_COLON_SPACE, STR_COMMA_SPACE, STR_ELLIPSIS, STR_MOUSEOVERLEFT,
-};
+use civ3_base::literals::source::{STR_COLON_SPACE, STR_COMMA_SPACE, STR_ELLIPSIS};
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
@@ -22,7 +20,7 @@ use crate::mp::{
 };
 use crate::mp_lobby::MpLobby;
 use crate::scroll_bar::ScrollBar;
-use crate::source_literals::{STR_COMMA, STR_MOUSEOVERDOUBLECLICK};
+use crate::source_literals::STR_COMMA;
 use crate::state::UiCx;
 
 const STR_PLAYERS_OF: &[u8] = b"%d / %d";
@@ -449,10 +447,9 @@ impl MpLobby {
 	}
 
 	/// The pointer's move (slot 0x6c): the spot or game under it, with its
-	/// tooltip and sound.
+	/// tooltip.
 	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let was = lobby(cx, id).hovered;
-		let mut sound = STR_MOUSEOVERLEFT.get();
 		let spots = lobby(cx, id).spots;
 		let at = |k: i32| {
 			let r = &spots[k as usize];
@@ -502,7 +499,6 @@ impl MpLobby {
 			if k == selected {
 				if lobby(cx, id).hovered != spot {
 					lobby(cx, id).hovered = spot;
-					sound = STR_MOUSEOVERDOUBLECLICK;
 					tip(cx, k as usize);
 					let l = lobby(cx, id);
 					l.tip_shown = l.hovered;
@@ -525,9 +521,6 @@ impl MpLobby {
 		if hovered < MpLobby::GAME_SPOT {
 			lobby(cx, id).tip_shown = -1;
 			tooltip_hide(cx);
-		}
-		if hovered != -1 && civ3_engine::feedback::feedback_on(cx.es) != 0 {
-			civ3_engine::feedback::feedback_play(sound);
 		}
 		dispatch::refresh(cx, id);
 	}

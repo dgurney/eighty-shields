@@ -12,7 +12,6 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::game::folded_methods::method_noop_2;
 use civ3_engine::pcx::{Surface, SurfaceClass};
 use civ3_engine::regions::WindowId;
-use civ3_engine::timer::Word;
 use civ3_game::net::multiplayer::is_multiplayer;
 
 use crate::city::city_form_units::improvements_list_click;
@@ -589,8 +588,8 @@ pub fn tagged_list_box_slot_e8(
 	0
 }
 
-pub fn tagged_list_box_slot_f0(_: &mut UiCx<'_>, _: WindowId, focused: u32) -> u32 {
-	engine_noop_argument(Word::Integer(focused));
+pub fn tagged_list_box_slot_f0(_: &mut UiCx<'_>, _: WindowId, _focused: u32) -> u32 {
+	engine_noop_argument();
 	0
 }
 
@@ -629,8 +628,8 @@ pub fn tagged_list_box_key_down(cx: &mut UiCx<'_>, base: WindowId, key: u32) -> 
 /// The improvements list's slots of its own: its 0x74 the vector's no-op
 /// (0x004c1e80, which pops two), its 0x80 the improvement's popup
 /// (`improvements_list_click`), its 0x84 the list box's notice of a press.
-pub fn improvements_list_slot_74(_: &mut UiCx<'_>, _: WindowId, x: u32, y: u32) -> u32 {
-	method_noop_2(Word::Integer(x), Word::Integer(y));
+pub fn improvements_list_slot_74(_: &mut UiCx<'_>, _: WindowId, _x: u32, _y: u32) -> u32 {
+	method_noop_2();
 	0
 }
 

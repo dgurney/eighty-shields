@@ -59,7 +59,7 @@ fn escorters_place(unit: UnitRef) -> BlockBound {
 impl UnitEscorters {
 	/// Slot 0: its destructor (the ids' storage freed, then the DataIO's);
 	/// the record is freed with its unit, whatever the flags.
-	pub fn delete_this(&mut self, _free: bool) {
+	pub fn delete_this(&mut self) {
 		self.ids.destruct();
 		destruct_dataio(&mut self.io);
 	}
@@ -197,7 +197,7 @@ impl Unit {
 		gs.units[unit].unknown_1dc = 0;
 		gs.units[unit].animation.destruct(es);
 		let u = &mut gs.units[unit];
-		u.escorters.delete_this(false);
+		u.escorters.delete_this();
 		u.item_vtable = LIST_ITEM_VTABLE;
 		destruct_dataio(&mut u.io);
 	}

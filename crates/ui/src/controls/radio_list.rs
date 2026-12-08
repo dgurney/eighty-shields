@@ -187,7 +187,7 @@ pub fn check_box_attach(
 
 /// The list's choice: its callback given the selected row's id, with its
 /// result; 0 without one.
-pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
+pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	cx.ui.ui_defaults.handling = cx.ui.windows.window(id).parent;
 	let Some(callback) = RadioListState::of(&cx.ui.windows, id).on_choice else {
 		return 0;
@@ -204,12 +204,12 @@ pub fn radio_list_chosen(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u
 }
 
 /// Its form refreshed (slot 0x124).
-pub fn radio_list_refresh(cx: &mut UiCx<'_>, id: WindowId, _state: u32) -> u32 {
+pub fn radio_list_refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	dispatch::refresh(cx, id)
 }
 
 /// The row under the mouse forgotten, and the form refreshed.
-pub fn radio_list_forget_hover(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
+pub fn radio_list_forget_hover(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	part.hovered_row = -1;
 	part.unknown_f8 = -1;

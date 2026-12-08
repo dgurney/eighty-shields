@@ -16,7 +16,7 @@ use crate::state::UiCx;
 
 impl AerialView {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
 	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
@@ -30,11 +30,11 @@ impl AerialView {
 		0
 	}
 	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: nothing.
-	pub fn left_button_down(_cx: &mut UiCx<'_>, _id: WindowId, _x: i32, _y: i32) -> u32 {
+	pub fn left_button_down() -> u32 {
 		0
 	}
 	/// `uint32_t left_released(int32_t, int32_t)`: nothing.
-	pub fn left_released(_cx: &mut UiCx<'_>, _id: WindowId, _x: i32, _y: i32) -> u32 {
+	pub fn left_released() -> u32 {
 		0
 	}
 }
@@ -68,7 +68,7 @@ impl CityForm {
 
 impl Governor {
 	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
+	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
@@ -81,7 +81,7 @@ impl Governor {
 		0
 	}
 	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: 1, the key taken.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
+	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		Governor::on_key(cx, id, key);
 		1
 	}
