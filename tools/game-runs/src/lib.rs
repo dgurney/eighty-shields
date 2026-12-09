@@ -8,7 +8,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
-use std::sync::mpsc;
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 /// A test's runs of the game, which share its time limit and its scratch
@@ -28,28 +28,74 @@ pub struct Run {
 	pub output: String,
 }
 
+#[derive(Default)]
+struct OutputBuffer {
+	bytes: Vec<u8>,
+	closed: bool,
+}
+
 /// A run going on, while its test talks to the game; `finish` waits for its
 /// end.
 pub struct Running {
 	child: Child,
-	output: mpsc::Receiver<Vec<u8>>,
+	output: Arc<(Mutex<OutputBuffer>, Condvar)>,
 	deadline: Instant,
 	limit: Duration,
 }
 
 impl Running {
+	/// Waits until `parse` matches the output read so far; fails if the child
+	/// exits first or the case's time runs out.
+	#[track_caller]
+	pub fn wait_output<T>(&mut self, mut parse: impl FnMut(&str) -> Option<T>) -> T {
+		let (lock, ready) = &*self.output;
+		let mut buffer = lock.lock().unwrap();
+		loop {
+			let text = String::from_utf8_lossy(&buffer.bytes);
+			if let Some(found) = parse(&text) {
+				return found;
+			}
+			if buffer.closed {
+				let output = text.into_owned();
+				drop(buffer);
+				let status = self.child.wait().unwrap();
+				panic!("exited ({status}) before expected output;\n{output}");
+			}
+			let left = self.deadline.saturating_duration_since(Instant::now());
+			if left.is_zero() {
+				let _ = self.child.kill();
+				let output = text.into_owned();
+				drop(buffer);
+				let _ = self.child.wait();
+				panic!(
+					"still running after {:?} without expected output;\n{output}",
+					self.limit
+				);
+			}
+			let (next, _) = ready.wait_timeout(buffer, left).unwrap();
+			buffer = next;
+		}
+	}
+
 	/// The run's end; the test fails if the case's time runs out first.
 	pub fn finish(mut self) -> Run {
-		let left = self.deadline.saturating_duration_since(Instant::now());
-		let (ended, output) = match self.output.recv_timeout(left) {
-			Ok(output) => (true, output),
-			Err(_) => {
+		let (lock, ready) = &*self.output;
+		let mut buffer = lock.lock().unwrap();
+		let mut ended = true;
+		while !buffer.closed {
+			let left = self.deadline.saturating_duration_since(Instant::now());
+			if left.is_zero() {
+				ended = false;
 				let _ = self.child.kill();
-				(false, self.output.recv().unwrap())
+				buffer = ready.wait(buffer).unwrap();
+				break;
 			}
-		};
+			let (next, _) = ready.wait_timeout(buffer, left).unwrap();
+			buffer = next;
+		}
+		let output = String::from_utf8_lossy(&buffer.bytes).into_owned();
+		drop(buffer);
 		let status = self.child.wait().unwrap();
-		let output = String::from_utf8_lossy(&output).into_owned();
 		assert!(
 			ended,
 			"still running after {:?}, so killed; output:\n{output}",
@@ -112,11 +158,23 @@ impl Case {
 		// The command holds copies of the pipe's writing end, and while any
 		// stays open the reader never sees the output end.
 		drop(command);
-		let (send, output) = mpsc::channel();
+		let output = Arc::new((Mutex::new(OutputBuffer::default()), Condvar::new()));
+		let writer_output = Arc::clone(&output);
 		std::thread::spawn(move || {
-			let mut output = Vec::new();
-			let _ = reader.read_to_end(&mut output);
-			let _ = send.send(output);
+			let mut chunk = [0u8; 4096];
+			loop {
+				match reader.read(&mut chunk) {
+					Ok(0) | Err(_) => break,
+					Ok(n) => {
+						let (lock, ready) = &*writer_output;
+						lock.lock().unwrap().bytes.extend_from_slice(&chunk[..n]);
+						ready.notify_all();
+					}
+				}
+			}
+			let (lock, ready) = &*writer_output;
+			lock.lock().unwrap().closed = true;
+			ready.notify_all();
 		});
 		Running {
 			child,

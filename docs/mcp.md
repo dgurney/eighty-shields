@@ -18,10 +18,10 @@ or a script.
   Deterministic runs (`CIV3R_DETERMINISTIC`: the tests, and agents' runs of
   their own) ignore it, so they never take the port from a person's game nor
   wait for its calls as a controlled game does.
-- **Environment:** `CIV3R_MCP=<port>` serves on that port whatever the
-  settings say, deterministic or not, and the game refuses to start if it
-  cannot listen there. Use it, with a per-instance `CIV3R_OVERLAY`, for
-  agents' runs.
+- **Environment:** `CIV3R_MCP=<port>` serves on that port (`0` picks any free
+  port and logs the address) whatever the settings say, deterministic or not,
+  and the game refuses to start if it cannot listen there. Use it, with a
+  per-instance `CIV3R_OVERLAY`, for agents' runs.
 
 The server listens on `http://127.0.0.1:<port>/mcp` only. Claude Code, run
 in this repository, connects to the default port as the `civ3` server

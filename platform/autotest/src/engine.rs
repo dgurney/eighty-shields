@@ -208,14 +208,13 @@ fn start_mcp() {
 			let port = value
 				.to_str()
 				.and_then(|text| text.parse::<u16>().ok())
-				.filter(|&port| port != 0)
-				.unwrap_or_else(|| startup_error("CIV3R_MCP: give a port from 1 to 65535"));
+				.unwrap_or_else(|| startup_error("CIV3R_MCP: give a port from 0 to 65535"));
 			(port, true)
 		}
 		None if deterministic() => return,
 		None => (civ3_io::config::current().mcp_port, false),
 	};
-	if port == 0 {
+	if !asked && port == 0 {
 		return;
 	}
 	match civ3_mcp::start(port) {
