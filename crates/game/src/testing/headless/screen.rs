@@ -601,15 +601,14 @@ impl Headless {
 		}
 	}
 
-	/// The window presented: the presenter charges a whole window's blit,
-	/// a period of the update rate, to the virtual clock, the work since
-	/// the last blit paying down its deadline.
+	/// The window presented: the presenter charges a whole window's blit
+	/// (1/60 s) to the virtual clock, the work since the last blit paying
+	/// down its deadline.
 	fn present(&mut self) {
-		let rate = civ3_io::config::current().update_rate.max(1) as u64;
-		let cost = 1_000_000 / rate;
+		const COST: u64 = 1_000_000 / civ3_core::clock::WINDOW_BLIT_HZ;
 		let now = civ3_core::clock::now_us();
 		let deadline = &mut self.animator.blit_deadline;
-		*deadline = (*deadline + cost).max(now);
+		*deadline = (*deadline + COST).max(now);
 		civ3_core::clock::advance_us(*deadline - now);
 	}
 

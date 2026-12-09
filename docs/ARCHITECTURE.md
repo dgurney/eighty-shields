@@ -248,8 +248,8 @@ fine. Every deliberate departure from original behaviour is recorded in
   real time when no input, timer, or side effect (`civ3_core::rounds::effect`)
   occurred, and verifies state/screen invariance in deterministic mode.
 - **Map animations:** iteration-counted loops are paced solely by the
-  presenter's simulated blit cost (`1/UpdateRate` s per full window, default
-  60 Hz; `docs/presentation.md`). `CIV3R_WAITS=spin` disables clock/round waits.
+  presenter's simulated blit cost (`1/60` s per full window;
+  `docs/presentation.md`). `CIV3R_WAITS=spin` disables clock/round waits.
 
 ### Dynamic resolution
 

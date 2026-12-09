@@ -13,7 +13,7 @@ use civ3_core::{
 };
 
 use crate::game::Game;
-use crate::round_logic::{dropped, slot_end, slot_us, would_sleep};
+use crate::round_logic::{SLOT_US, dropped, slot_end, would_sleep};
 use crate::window;
 
 // Proof token that a redrawing loop's round writes no memory besides call
@@ -175,7 +175,7 @@ fn verify(game: &mut dyn Game, seen: Seen, token: u32, invocation: u64, sleep_un
 
 // Where the original goes round again at once at the end of a round: in
 // real time a sleep where the rounds that would come before the still's end
-// repeat this one, else the round held to a slot of its own of 1/UpdateRate
+// repeat this one, else the round held to a slot of its own of 1/60
 // seconds; in deterministic mode nothing, but the repeat check of the rounds
 // real time would drop, by the game's state hash, the screen and the
 // effects. `still_until` is the game's still for the round's first reading:
@@ -204,8 +204,7 @@ pub fn frame_wait(game: &mut dyn Game, end: RoundEnd, still_until: Option<u32>) 
 		SLOT_END.set(clock::now_us());
 	} else {
 		let now = clock::now_us();
-		let slot = slot_us(civ3_io::config::current().update_rate as u32);
-		let end = slot_end(SLOT_END.get(), now, slot);
+		let end = slot_end(SLOT_END.get(), now, SLOT_US);
 		SLOT_END.set(end);
 		if end - now >= 1000 {
 			std::thread::sleep(Duration::from_micros(end - now));

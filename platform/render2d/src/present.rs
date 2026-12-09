@@ -160,19 +160,14 @@ impl Waiting {
 }
 
 // The animation at 0x004f00f0 counts 400 full-window blits. The modeled
-// cost is one UpdateRate period per screen's worth of pixels, with work
-// since the previous blit paying down that deadline. Charge after the frame
-// is presented, including when headless, without dispatching host events.
-pub fn charge_window_blit(
-	deadline: &mut u64,
-	area: u64,
-	screen_area: u64,
-	update_rate: u32,
-) -> u64 {
+// cost is 1/60 s per screen's worth of pixels, with work since the previous
+// blit paying down that deadline. Charge after the frame is presented,
+// including when headless, without dispatching host events.
+pub fn charge_window_blit(deadline: &mut u64, area: u64, screen_area: u64) -> u64 {
 	if area == 0 || screen_area == 0 {
 		return 0;
 	}
-	let cost = area.min(screen_area) * 1_000_000 / (screen_area * u64::from(update_rate));
+	let cost = area.min(screen_area) * 1_000_000 / (screen_area * clock::WINDOW_BLIT_HZ);
 	let now = clock::now_us();
 	*deadline = (*deadline + cost).max(now);
 	let due = *deadline - now;

@@ -248,16 +248,11 @@ pub fn forget_waiting() {
 }
 
 // The modelled cost of a blit of `area` pixels to the window, against the
-// screen's `screen_area`, at `update_rate` full-window blits a second: the
-// microseconds the game thread spends in it.
-pub fn charge_window_blit(area: u64, screen_area: u64, update_rate: u32) -> u64 {
+// screen's `screen_area`, at 60 full-window blits a second: the microseconds
+// the game thread spends in it.
+pub fn charge_window_blit(area: u64, screen_area: u64) -> u64 {
 	static DEADLINE: Mutex<u64> = Mutex::new(0);
-	charge(
-		&mut DEADLINE.lock().unwrap(),
-		area,
-		screen_area,
-		update_rate,
-	)
+	charge(&mut DEADLINE.lock().unwrap(), area, screen_area)
 }
 
 #[cfg(test)]

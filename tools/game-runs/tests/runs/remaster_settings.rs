@@ -67,7 +67,7 @@ fn save() {
 	let script = format!(
 		"{OPEN};click 600 271;wait idle;click 580 410;wait idle;click 600 307;wait idle;click 580 429;wait idle;click 360 357;wait idle;click 685 389;wait idle;click 580 461;wait idle;click 360 421;wait idle;click 360 449;wait idle;click 600 482;wait idle;click 580 526;wait idle;click 600 518;wait idle;click 580 562;wait idle;click 663 572;wait idle"
 	);
-	let (saved, prefs) = play(&case, "[Debug]\nUpdateRate=90\n", &script);
+	let (saved, prefs) = play(&case, "[MCP]\nPort=7304\n", &script);
 	expect_in(&prefs, "WindowsFileBox=1");
 	for line in [
 		"[General]\n",
@@ -77,7 +77,7 @@ fn save() {
 		"\nScience=40\nLuxuries=60\n",
 		"\nFullscreen=1\n",
 		"\nScale=1.5\n",
-		"\nUpdateRate=90\n",
+		"\nPort=7304\n",
 	] {
 		expect_in(&saved, line);
 	}

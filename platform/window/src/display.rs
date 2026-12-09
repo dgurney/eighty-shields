@@ -893,7 +893,6 @@ pub fn present_surface(source: u32, area: Rect, source_x: i32, source_y: i32) {
 		let charge = render2d::charge_window_blit(
 			presented.charged_area,
 			u64::from(mode.width) * u64::from(mode.height),
-			config().update_rate as u32,
 		);
 		if let Some(hooks) = crate::sdl::automation::hooks() {
 			(hooks.charged)(charge);

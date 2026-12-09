@@ -16,6 +16,8 @@ use crate::log::{Level, log};
 const QUERY_STEP_US: u64 = 10;
 // 2026-01-01 12:00:00 UTC.
 const VIRTUAL_EPOCH_UNIX_US: i64 = 1_767_268_800_000_000;
+// Simulated full-window blit rate (Hz) that paces iteration-counted game loops.
+pub const WINDOW_BLIT_HZ: u64 = 60;
 
 static START: OnceLock<Instant> = OnceLock::new();
 static DETERMINISTIC: OnceLock<bool> = OnceLock::new();

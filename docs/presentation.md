@@ -65,10 +65,9 @@ nearly free, those loops run far too fast and cut animations short.
 
 To keep animations at their intended pace, `present_surface`
 (`charge_window_blit` in `platform/render2d/src/present.rs`) charges each
-window blit `1 / UpdateRate` seconds for a full-window copy (default 60 Hz,
-clamped to 60–120 Hz), scaled by area for partial blits. Elapsed work since
-the previous blit counts toward the charge, and sub-millisecond remainders
-accumulate.
+window blit `1/60` s for a full-window copy, scaled by area for partial blits.
+Elapsed work since the previous blit counts toward the charge, and
+sub-millisecond remainders accumulate.
 
 - Independent of display refresh rate and `PresentMode`; charged even when
   hidden or offscreen so tests match real play.
@@ -150,7 +149,6 @@ other, as on the domestic advisor.
 | `GpuDriver` | *(empty)* | `vulkan`, `metal`, or `direct3d12` |
 | `PresentMode` | `auto` | `auto`, `vsync`, `mailbox`, or `immediate` |
 | `FramesInFlight` | `3` | `1`–`3` |
-| `[Debug] UpdateRate` | `60` | Simulated window blit rate (`60`–`120` Hz) |
 | `[Window] Width`, `Height` | `0` | Last windowed size (rewritten on exit) |
 
 Unknown keys or sections log a warning and are ignored. Invalid `[NewGame]`

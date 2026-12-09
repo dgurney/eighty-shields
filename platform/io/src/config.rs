@@ -98,7 +98,6 @@ pub struct Config {
 	pub present_mode: PresentMode,
 	pub frames_in_flight: i32,
 	pub allow_uncompared_builds: bool,
-	pub update_rate: i32,
 	pub mcp_port: u16,
 	pub window_width: i32,
 	pub window_height: i32,
@@ -124,7 +123,6 @@ impl Default for Config {
 			present_mode: PresentMode::Auto,
 			frames_in_flight: 3,
 			allow_uncompared_builds: false,
-			update_rate: 60,
 			mcp_port: DEFAULT_MCP_PORT,
 			window_width: 0,
 			window_height: 0,
@@ -151,7 +149,6 @@ fn settings_text(c: &Config) -> String {
 		present_mode,
 		frames_in_flight,
 		allow_uncompared_builds,
-		update_rate,
 		mcp_port,
 		window_width,
 		window_height,
@@ -218,10 +215,6 @@ FramesInFlight={frames_in_flight}
 [Network]
 ; Allow multiplayer with unverified builds (both players must enable)
 AllowUncomparedBuilds={allow_uncompared_builds}
-
-[Debug]
-; Max redraws per second (60-120)
-UpdateRate={update_rate}
 
 [MCP]
 ; Local MCP server port on 127.0.0.1 (0 = off; dev builds only)
@@ -344,7 +337,6 @@ fn canonical_section(name: &str) -> Option<&'static str> {
 		"display" => Some("Display"),
 		"presentation" => Some("Presentation"),
 		"network" => Some("Network"),
-		"debug" => Some("Debug"),
 		"mcp" => Some("MCP"),
 		"window" => Some("Window"),
 		_ => None,
@@ -418,7 +410,6 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 				("network", "allowuncomparedbuilds") => {
 					boolean(&mut config.allow_uncompared_builds, &value)
 				}
-				("debug", "updaterate") => integer(&mut config.update_rate, &value, 60, 120),
 				("mcp", "port") => port(&mut config.mcp_port, &value),
 				("window", "width") => integer(&mut config.window_width, &value, 0, 16384),
 				("window", "height") => integer(&mut config.window_height, &value, 0, 16384),

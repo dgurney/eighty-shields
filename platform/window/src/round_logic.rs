@@ -21,9 +21,7 @@ pub fn slot_end(deadline: u64, now: u64, slot: u64) -> u64 {
 	(deadline + slot).max(now)
 }
 
-pub fn slot_us(update_rate: u32) -> u64 {
-	1_000_000 / u64::from(update_rate)
-}
+pub const SLOT_US: u64 = 1_000_000 / civ3_core::clock::WINDOW_BLIT_HZ;
 
 #[cfg(test)]
 mod tests {
@@ -171,9 +169,8 @@ mod tests {
 
 	#[test]
 	fn slots_keep_their_pace() {
-		let slot = slot_us(60);
+		let slot = SLOT_US;
 		assert_eq!(slot, 16666);
-		assert_eq!(slot_us(120), 8333);
 		// The next slot after the last, or now where the round took longer.
 		assert_eq!(slot_end(1_000_000, 1_005_000, slot), 1_016_666);
 		assert_eq!(slot_end(1_000_000, 1_016_666, slot), 1_016_666);

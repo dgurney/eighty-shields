@@ -24,7 +24,7 @@ fn settings_written_read_and_kept() {
 		&path,
 		"; my custom header\n[General]\nSkipIntro=1\n[Display]\n; keep this note\nFullscreen=0\nScale=1.5\n\
 		 [Presentation]\nPresentMode=immediate\n\
-		 [Debug]\nUpdateRate=90\n[Window]\nWidth=1600\nHeight=900\n",
+		 [MCP]\nPort=7304\n[Window]\nWidth=1600\nHeight=900\n",
 	)
 	.unwrap();
 	assert!(config::load_settings(path.clone()));
@@ -33,16 +33,12 @@ fn settings_written_read_and_kept() {
 	assert_eq!(c.scale, 1.5);
 	assert_eq!(c.present_mode, PresentMode::Immediate);
 	assert!(c.skip_intro);
-	assert_eq!(c.update_rate, 90);
+	assert_eq!(c.mcp_port, 7304);
 	assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
 	let text = contents();
 
 	// The size kept takes the file as it is now, not as it was loaded.
-	fs::write(
-		&path,
-		text.replace("\nUpdateRate=90\n", "\nUpdateRate=100\n"),
-	)
-	.unwrap();
+	fs::write(&path, text.replace("\nPort=7304\n", "\nPort=7305\n")).unwrap();
 	assert!(config::keep_window_size(1280, 800));
 	let c = config::current();
 	assert_eq!((c.window_width, c.window_height), (1280, 800));
@@ -50,15 +46,11 @@ fn settings_written_read_and_kept() {
 	assert!(saved.contains("; my custom header\n"));
 	assert!(saved.contains("; keep this note\n"));
 	assert!(saved.contains("\nWidth=1280\nHeight=800\n"));
-	assert!(saved.contains("\nUpdateRate=100\n"));
+	assert!(saved.contains("\nPort=7305\n"));
 
 	// The popup's settings change those in force and update the file in place,
 	// keeping the hand's edits and comments.
-	fs::write(
-		&path,
-		saved.replace("\nUpdateRate=100\n", "\nUpdateRate=110\n"),
-	)
-	.unwrap();
+	fs::write(&path, saved.replace("\nPort=7305\n", "\nPort=7306\n")).unwrap();
 	assert!(config::save_remaster(RemasterSettings {
 		fullscreen: true,
 		scale: 2.0,
@@ -85,7 +77,7 @@ fn settings_written_read_and_kept() {
 		"\nMenuMusic=civ3\n",
 		"\nEdgeScroll=fullscreen\n",
 		"\nScience=70\nLuxuries=30\n",
-		"\nUpdateRate=110\n",
+		"\nPort=7306\n",
 	] {
 		assert!(updated.contains(line), "{line:?} in {updated}");
 	}

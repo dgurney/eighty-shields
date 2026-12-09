@@ -25,9 +25,8 @@
 //! - the main screen's animator (`screen`, `animation`): the units it
 //! moves, collects and shows in battle, the ends of their moves, and its
 //! frames, which step the units' animations as the engine does and present
-//! the window at the update rate the presenter charges to the virtual
-//! clock, so that its plays and waits take the clock's time as the
-//! interface's do;
+//! the window at 60 Hz, charged to the virtual clock, so that its plays and
+//! waits take the clock's time as the interface's do;
 //! - the units a human player who sits out the first turns skips, the map
 //! message's sound and a hut's map message for the screen's player, and the
 //! network despawn message, which the tests never send;
