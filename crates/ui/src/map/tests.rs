@@ -466,3 +466,113 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 	});
 	[seen, shown, collected, rects.0, digest(cx, 1024, 768)]
 }
+
+#[test]
+fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
+	use civ3_game::biq::experience::Experience;
+	use civ3_game::biq::unit_type::UnitType;
+	use civ3_game::interface::Interface;
+	use civ3_game::testing::headless::Headless;
+	use civ3_game::unit::{TileUnitSlot, Unit};
+
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Box::new(InterfaceState::new(&mut es));
+	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
+	make_world(cx);
+
+	let mut ut = UnitType::default();
+	ut.unit_class = UnitType::LAND;
+	ut.attack = 4;
+	ut.defence = 3;
+	cx.gs.scenario.unit_types = Some(vec![ut]);
+	let mut exp = Experience::default();
+	exp.base_hit_points = 4;
+	cx.gs.scenario.experience = Some(vec![exp]);
+
+	let list = &mut cx.gs.tile_units;
+	list.capacity = 8;
+	list.slots = Some(vec![TileUnitSlot { next: -1, unit: 0 }; 8]);
+	list.free_head = -1;
+	list.free_count = 0;
+	list.last = -1;
+	list.no_unit = -1;
+
+	let (tx, ty) = (10, 10);
+	let tile = cx.gs.scenario.map.tile_at(cx.gs, tx, ty);
+	cx.gs.tiles[tile].visible[0] = u32::MAX;
+
+	let add_unit = |cx: &mut UiCx<'_>, id: i32| {
+		let u = cx.gs.units.insert(Unit::default());
+		cx.gs.units[u] = Unit::new(cx.es, u);
+		let unit = &mut cx.gs.units[u];
+		unit.id = id;
+		unit.r#type = 0;
+		unit.owner = 1;
+		unit.x = tx;
+		unit.y = ty;
+		unit.container = -1;
+		unit.escortee = -1;
+		cx.gs.unit_list.put(&mut cx.gs.deferred_deletions, id, u);
+		Unit::enter(cx.gs, u, tile);
+		u
+	};
+	// `Unit::enter` prepends onto the tile chain, so `first` sits ahead of `second`.
+	let second = add_unit(cx, 0);
+	let first = add_unit(cx, 1);
+
+	let main = cx.ui.main_screen.id;
+	let s = cx.ui.windows.part_mut::<MainScreen>(main);
+	s.screen_player = 1;
+	s.current_unit_holder.current_unit = Some(first);
+
+	let mut headless = Headless::default();
+	headless.set_screen_player(1);
+	headless.current_unit = Some(first);
+
+	// Idle stack: the selected unit is shown.
+	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(first));
+	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(first));
+
+	// Outside a shown battle, original selection order is preserved.
+	cx.gs.units[second].unknown_1dc = 1;
+	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(first));
+	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(first));
+
+	// During a shown battle, a later unit in the stack fighting must override the idle selected unit.
+	cx.ui
+		.windows
+		.part_mut::<MainScreen>(main)
+		.animator
+		.battle_shown = 1;
+	headless.animator.battle_shown = 1;
+	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(second));
+	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(second));
+	// Excluding the fighting unit still yields the idle selected unit underneath.
+	assert_eq!(
+		MainScreen::unit_at(cx, main, tx, ty, Some(second)),
+		Some(first)
+	);
+	assert_eq!(headless.unit_at(cx.gs, tx, ty, Some(second)), Some(first));
+
+	// Attack animation kind alone also overrides the idle selected unit during a battle.
+	cx.gs.units[second].unknown_1dc = 0;
+	cx.gs.units[second].animation.kind = 3;
+	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(second));
+	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(second));
+	cx.gs.units[second].animation.kind = 1;
+
+	// Multi-tile group_move chain: idle leader with escorters is hidden behind the tail,
+	// but shown once it enters combat during a shown battle.
+	cx.gs.units[first].group_move = 1;
+	cx.gs.units[second].group_move = 1;
+	let first_id = cx.gs.units[first].id;
+	Unit::set_escortee(&mut cx.rules(), second, first_id);
+	assert!(cx.gs.units[first].has_escorters());
+	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(second));
+	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(second));
+
+	cx.gs.units[first].unknown_1dc = 1;
+	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(first));
+	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(first));
+}

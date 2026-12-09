@@ -291,7 +291,9 @@ impl Headless {
 		// The best defender of each class: land, sea and air.
 		let mut best: [Option<UnitRef>; 3] = [None; 3];
 		let mut strength_of = [0i32; 3];
+		let mut selected = None;
 		let screen = self.screen_player_of();
+		let in_battle = self.animator.battle_shown & 1 != 0;
 		let tile = gs.scenario.map.tile_at(gs, x, y);
 		let mut next = 0;
 		let mut stack = Stack { next: &mut next };
@@ -301,14 +303,21 @@ impl Headless {
 				let Some(u) = find_unit(gs, id).filter(|&u| Some(u) != except) else {
 					break 'unit;
 				};
-				if Unit::containing_army(gs, u).is_some()
-					|| (gs.units[u].group_move != 0 && gs.units[u].has_escorters())
-				{
+				if Unit::containing_army(gs, u).is_some() {
 					break 'unit;
 				}
 				let unit = &gs.units[u];
-				// One that moves or fights [guess] is the one shown.
-				if unit.unknown_24e != 0 || unit.unknown_1dc != 0 || unit.moving != 0 {
+				let active = unit.unknown_24e != 0 || unit.unknown_1dc != 0 || unit.moving != 0;
+				// While a battle is shown, a moving or fighting unit takes
+				// precedence over group-move hiding and over an idle selected
+				// unit earlier in the tile's stack.
+				if in_battle && active {
+					return Some(u);
+				}
+				if unit.group_move != 0 && unit.has_escorters() {
+					break 'unit;
+				}
+				if active {
 					return Some(u);
 				}
 				let kind = unit.animation.kind;
@@ -325,7 +334,11 @@ impl Headless {
 					return Some(u);
 				}
 				if Some(u) == self.current_unit && unit.owner == screen && unit.automated == 0 {
-					return Some(u);
+					if !in_battle {
+						return Some(u);
+					}
+					selected = Some(u);
+					break 'unit;
 				}
 				if unit.container != -1 {
 					break 'unit;
@@ -363,6 +376,9 @@ impl Headless {
 				}
 			}
 			id = stack.after(gs);
+		}
+		if selected.is_some() {
+			return selected;
 		}
 		let [land, sea, air] = best;
 		let tile = gs.scenario.map.tile_at(gs, x, y);

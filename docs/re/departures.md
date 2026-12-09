@@ -77,6 +77,12 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   copies on wrapping maps) instead of culling strictly with `tile_on_screen`,
   so city name boxes and trade icons clip smoothly at screen edges rather than
   popping out while still visible.
+- **Stack-attack attacker animation:** While a battle is shown
+  (`Animator::battle_shown`), `MainScreen::unit_at` gives moving and fighting
+  units priority over both an idle `current_unit` earlier in the tile's stack
+  and the `group_move` escort-hiding check (and `unit_draw` draws an actively
+  fighting or moving group-move unit), so stack attacks show each attacker's
+  animation instead of leaving an idle stacked unit over it.
 
 ## Uninitialized memory reads
 

@@ -310,9 +310,13 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 		return;
 	}
 	let id = cx.ui.main_screen.id;
-	let (screen_player, current) = {
+	let (screen_player, current, in_battle) = {
 		let s = cx.ui.windows.part::<MainScreen>(id);
-		(s.screen_player, s.current_unit_holder.current_unit)
+		(
+			s.screen_player,
+			s.current_unit_holder.current_unit,
+			s.animator.battle_shown & 1 != 0,
+		)
 	};
 	let has = |gs: &GameState, ability: u32| Unit::has_ability(gs, u, ability as i32);
 	let owner = if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL
@@ -325,7 +329,11 @@ pub fn unit_draw(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, dx: i32, dy:
 	} else {
 		cx.gs.units[u].owner
 	};
-	if cx.gs.units[u].group_move != 0 && cx.gs.units[u].escorters.any() {
+	let unit = &cx.gs.units[u];
+	if unit.group_move != 0
+		&& unit.escorters.any()
+		&& !(in_battle && (unit.unknown_24e != 0 || unit.unknown_1dc != 0 || unit.moving != 0))
+	{
 		return;
 	}
 	let palette = Animation::player_palette(cx.gs, cx.es, &cx.gs.units[u].animation, owner);

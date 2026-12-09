@@ -82,11 +82,12 @@ impl MainScreen {
 	) -> Option<UnitRef> {
 		// The tile's next unit's slot, where the original's frame has it.
 		let mut next = 0;
-		let (screen_player, current) = {
+		let (screen_player, current, in_battle) = {
 			let screen = cx.ui.windows.part::<MainScreen>(id);
 			(
 				screen.screen_player,
 				screen.current_unit_holder.current_unit,
+				screen.animator.battle_shown & 1 != 0,
 			)
 		};
 		let gs = &mut *cx.gs;
@@ -98,6 +99,7 @@ impl MainScreen {
 		// The best defender of each class: land, sea and air.
 		let mut best: [Option<UnitRef>; 3] = [None; 3];
 		let mut strength_of = [0i32; 3];
+		let mut selected = None;
 		if gs.scenario.map.in_bounds(x, y) {
 			let tile = gs.scenario.map.tile(gs, index);
 			let mut stack = units::Stack { next: &mut next };
@@ -115,11 +117,17 @@ impl MainScreen {
 						break 'unit None;
 					}
 					let unit = &gs.units[u];
+					let active = unit.unknown_24e != 0 || unit.unknown_1dc != 0 || unit.moving != 0;
+					// While a battle is shown, a moving or fighting unit takes
+					// precedence over group-move hiding and over an idle
+					// selected unit earlier in the tile's stack.
+					if in_battle && active {
+						return Some(u);
+					}
 					if unit.group_move != 0 && unit.has_escorters() {
 						break 'unit None;
 					}
-					// One that moves or fights [guess] is the one shown.
-					if unit.unknown_24e != 0 || unit.unknown_1dc != 0 || unit.moving != 0 {
+					if active {
 						return Some(u);
 					}
 					if !Unit::is_visible_to(gs, u, screen_player, 1) {
@@ -137,7 +145,11 @@ impl MainScreen {
 						return Some(u);
 					}
 					if Some(u) == current && unit.owner == screen_player && unit.automated == 0 {
-						return Some(u);
+						if !in_battle {
+							return Some(u);
+						}
+						selected = Some(u);
+						break 'unit None;
 					}
 					if unit.container != -1 {
 						break 'unit None;
@@ -186,6 +198,9 @@ impl MainScreen {
 				let mut stack = units::Stack { next: &mut next };
 				id = stack.after(gs);
 			}
+		}
+		if selected.is_some() {
+			return selected;
 		}
 		let [land, sea, air] = best;
 		let tile = gs.scenario.map.tile(gs, index);
