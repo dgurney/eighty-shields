@@ -195,6 +195,32 @@ impl MainScreen {
 		land.or(sea).or(air)
 	}
 
+	/// Tile coordinates of `coord` (including wrapped copies when `wraps`) that
+	/// fall inside `min..=max`.
+	fn wrapped_coords(
+		coord: i32,
+		size: i32,
+		wraps: bool,
+		min: i32,
+		max: i32,
+	) -> impl Iterator<Item = i32> {
+		let (first, step) = if wraps && size > 0 {
+			let k0 = (min - coord + size - 1).div_euclid(size);
+			(coord + k0 * size, size)
+		} else {
+			(coord, i32::MAX)
+		};
+		let mut next = first;
+		std::iter::from_fn(move || {
+			if next < min || next > max {
+				return None;
+			}
+			let current = next;
+			next = next.saturating_add(step);
+			Some(current)
+		})
+	}
+
 	/// Its cities' boxes on the map (C3X's Main_Screen_Form_draw_city_hud):
 	/// of each city the screen player has explored (or with the debug bits'
 	/// 8) on the screen, its name (with its civilization's adjective where
@@ -264,7 +290,32 @@ impl MainScreen {
 				to.append(cstr::view(&digits));
 			}
 		};
-		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let (screen_player, tile_left, tile_right, tile_top, tile_bottom, scroll_x, scroll_y) = {
+			let s = cx.ui.windows.part::<MainScreen>(id);
+			(
+				s.screen_player,
+				s.screen_tile_left,
+				s.screen_tile_right,
+				s.screen_tile_top,
+				s.screen_tile_bottom,
+				s.scroll_x,
+				s.scroll_y,
+			)
+		};
+		let (map_w, map_h, wraps_x, wraps_y) = {
+			let m = &cx.gs.scenario.map;
+			(
+				m.width,
+				m.height,
+				m.wrap_flags & civ3_game::map::Map::WRAPS_X != 0,
+				m.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0,
+			)
+		};
+		let (tw, th) = (tile_width(cx.gs), tile_height(cx.gs));
+		// Pad beyond the tile bounds so city boxes and trade icons clip
+		// smoothly at every screen edge instead of popping out early.
+		let (tx_min, tx_max) = (tile_left - 6, tile_right + 6);
+		let (ty_min, ty_max) = (tile_top - 4, tile_bottom + 2);
 		let last = cx.gs.city_list.last;
 		for i in 0..=last {
 			let Some(city) = find_city(cx.gs, i) else {
@@ -283,230 +334,247 @@ impl MainScreen {
 				) {
 				continue;
 			}
-			if !cx
+			let in_original = cx
 				.ui
 				.windows
 				.part::<MainScreen>(id)
 				.tile_on_screen(cx.gs, city_x, city_y, 0, 0)
-				&& city_x != 0
-			{
-				continue;
-			}
-			let (sx, mut sy) = MainScreen::tile_to_point(cx, id, city_x, city_y);
-			sy += 10;
-			let city_font = cx.ui.windows.part::<MainScreen>(id).city_font;
-			font(cx, city_font);
-			// Its name, and its civ's adjective.
-			let mut name_line = FixedString::<256>::new();
-			name_line.append(cx.gs.cities[city].name.view());
-			if cx.gs.game.preferences & 0x0020_0000 != 0 {
-				name_line.append(STR_SPACE.get());
-				name_line.append(STR_OPEN_PAREN.get());
-				let adjective = Player::civ_adjective(cx.gs, owner_index);
-				name_line.append(cstr::view(&adjective));
-				name_line.append(STR_CLOSE_PAREN.get());
-			}
-			// The turns it takes to grow and its production, of the
-			// player's own cities or with the debug bits' 8, which a
-			// network game clears.
-			let own = owner_index as u32 == screen_player as u32 || {
-				if is_multiplayer(cx.gs) {
-					cx.gs.game.debug_bits &= !0xc;
-				}
-				cx.gs.game.debug_bits & 8 == 8
-			};
-			let mut order_line = FixedString::<256>::new();
-			// The turns to grow, read only for the player's own cities.
-			let (growth, width) = if own {
-				name_line.append(STR_SPACE.get());
-				name_line.append(STR_COLON);
-				let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
-				let growth = if surplus <= 0 {
-					NEVER
-				} else {
-					let factor = Player::food_cost_factor(cx.gs, owner_index, false) as u32;
-					let food = cx.gs.cities[city].food as u32;
-					let level = City::size_level(cx.gs, city) as u32;
-					let mut growth = (((level + 1) * factor * 2 - food) as i32) / surplus;
-					let level = City::size_level(cx.gs, city) as u32;
-					let needed = ((level * 2 + 2) * factor - food) as i32;
-					if (((surplus as u32) * (growth as u32)) as i32) < needed {
-						growth += 1;
+				|| city_x == 0;
+			let original_point =
+				in_original.then(|| MainScreen::tile_to_point(cx, id, city_x, city_y));
+			for ty in Self::wrapped_coords(city_y, map_h, wraps_y, ty_min, ty_max) {
+				for tx in Self::wrapped_coords(city_x, map_w, wraps_x, tx_min, tx_max) {
+					let sx = ((tx as u32 - tile_left as u32 - 1) * (tw / 2) as u32
+						- (scroll_x % (tw / 2)) as u32) as i32;
+					let raw_sy = ((ty as u32 - tile_top as u32 - 1) * (th / 2) as u32
+						- (scroll_y % (th / 2)) as u32) as i32;
+					let record_state = original_point == Some((sx, raw_sy));
+					let mut sy = raw_sy + 10;
+					let city_font = cx.ui.windows.part::<MainScreen>(id).city_font;
+					font(cx, city_font);
+					// Its name, and its civ's adjective.
+					let mut name_line = FixedString::<256>::new();
+					name_line.append(cx.gs.cities[city].name.view());
+					if cx.gs.game.preferences & 0x0020_0000 != 0 {
+						name_line.append(STR_SPACE.get());
+						name_line.append(STR_OPEN_PAREN.get());
+						let adjective = Player::civ_adjective(cx.gs, owner_index);
+						name_line.append(cstr::view(&adjective));
+						name_line.append(STR_CLOSE_PAREN.get());
 					}
-					if growth != 0 {
-						growth.max(1)
-					} else if City::requires_improvement_to_grow(cx.gs, city) != -1 {
-						NEVER
-					} else {
-						1
-					}
-				};
-				number(&mut name_line, growth);
-				let mut order: CityOrder = cx.gs.cities[city].order;
-				if order.r#type == City::IMPROVEMENT || order.r#type == City::UNIT {
-					let name = if order.r#type == City::IMPROVEMENT {
-						civ3_game::state::scenario::building(cx.gs, order.id)
-							.name
-							.view()
-							.to_vec()
-					} else {
-						civ3_game::state::scenario::unit_type(cx.gs, order.id)
-							.name
-							.view()
-							.to_vec()
+					// The turns it takes to grow and its production, of the
+					// player's own cities or with the debug bits' 8. Only clear
+					// multiplayer debug bits for the original's canonical city
+					// pass so padded edge labels never alter game state.
+					let own = owner_index as u32 == screen_player as u32 || {
+						if record_state && is_multiplayer(cx.gs) {
+							cx.gs.game.debug_bits &= !0xc;
+						}
+						!is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 8 == 8
 					};
-					order_line.append(&name);
-					order_line.append(STR_SPACE.get());
-					order_line.append(STR_COLON);
-					let turns = City::order_turns(cx.gs, city, &mut order, true);
-					number(&mut order_line, turns);
-				}
-				let order_width = text_width(cx, order_line.view());
-				let name_width = text_width(cx, name_line.view());
-				let width = if name_width > order_width {
-					text_width(cx, name_line.view())
-				} else {
-					text_width(cx, order_line.view())
-				};
-				(growth, width)
-			} else {
-				(0, text_width(cx, name_line.view()))
-			};
-			let mut width = width + 0xc;
-			if width & 1 != 0 {
-				width += 1;
-			}
-			let half = width / 2;
-			let icon = City::has_hud_icon(&mut cx.rules(), city);
-			let icon_width = if icon { 0x18 } else { 0 };
-			// The tile's size by the zoom, and the box's edges by it: the
-			// name's left and right, its line's top, and 0x15 below; the
-			// size's box is 0x18 to the left, the icon's to the right.
-			let (w, h) = (tile_width(cx.gs), tile_height(cx.gs));
-			let left = w / 2 - half + sx;
-			let right = w / 2 + half + sx;
-			let top = |below: i32| h / 4 * 7 / 2 + below + sy;
-			// The frame.
-			let (outer_left, outer_right) = (left - 0x18, right + icon_width);
-			let (line_top, line_bottom) = (top(0), top(0x15));
-			{
-				let gl = &mut cx.es.opengl_renderer;
-				gl.draw_line(outer_left, line_top, outer_right, line_top);
-				gl.draw_line(outer_left, line_top, outer_left, line_bottom);
-				gl.draw_line(outer_right, line_top, outer_right, line_bottom);
-				gl.draw_line(outer_left, line_bottom, outer_right, line_bottom);
-			}
-			let rect = |l: i32, r: i32, t: i32, b: i32| Clip {
-				left: l,
-				top: t,
-				right: r,
-				bottom: b,
-			};
-			// The name on black, over a band of the owner's colour and the
-			// production's box.
-			let mut name_box = rect(left, right, top(0), top(0xa));
-			style(cx, WHITE);
-			tint(cx, &name_box, 0x8000_0000, 0x32);
-			draw_text(cx, name_line.view(), &mut name_box);
-			let band = rect(left, right, top(0xa), top(0xb));
-			let owner_color = Player::color(&mut cx.rules(), owner_index);
-			tint(cx, &band, owner_color, 0x19);
-			let mut order_box = rect(left, right, top(0xb), top(0x15));
-			tint(cx, &order_box, 0x8000_24a5, 0x19);
-			let mut size_box = rect(left - 0x18, left, top(0), top(0x15));
-			let owner_color = Player::color(&mut cx.rules(), owner_index);
-			tint(cx, &size_box, owner_color, 0x19);
-			// A frame where the governor manages it [guess]: bit 0x10 the
-			// production, bit 1 the citizens.
-			let governor_frame = |cx: &mut UiCx<'_>, b: &Clip| {
-				cx.with_surface(target, |calls, s| {
-					s.draw_frame_at(
-						calls.es(),
-						(b.left - 1) as u32,
-						(b.top - 1) as u32,
-						(b.right - 1) as u32,
-						b.bottom as u32,
-						WHITE,
-						WHITE,
-					);
-				});
-			};
-			let governor = cx.gs.cities[city].governor;
-			if own {
-				if governor & 0x10 != 0 {
-					governor_frame(cx, &order_box);
-				}
-				style(cx, WHITE);
-				draw_text(cx, order_line.view(), &mut order_box);
-			}
-			// Its size, shadowed, in the colour of its growth.
-			let mut size_text = FixedString::<48>::new();
-			let mut digits = [0u8; 12];
-			write_decimal(&mut digits, cx.gs.cities[city].population.size);
-			size_text.append(cstr::view(&digits));
-			if cx.gs.game.preferences & 0x0200_0000 != 0 {
-				shadow_font(cx, 1);
-				style(cx, 0x8000_0000);
-				draw_text(cx, size_text.view(), &mut size_box);
-			}
-			shadow_font(cx, 0);
-			if own {
-				if governor & 1 != 0 {
-					governor_frame(cx, &size_box);
-				}
-				if growth != NEVER {
+					let mut order_line = FixedString::<256>::new();
+					// The turns to grow, read only for the player's own cities.
+					let (growth, width) = if own {
+						name_line.append(STR_SPACE.get());
+						name_line.append(STR_COLON);
+						let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
+						let growth = if surplus <= 0 {
+							NEVER
+						} else {
+							let factor = Player::food_cost_factor(cx.gs, owner_index, false) as u32;
+							let food = cx.gs.cities[city].food as u32;
+							let level = City::size_level(cx.gs, city) as u32;
+							let mut growth = (((level + 1) * factor * 2 - food) as i32) / surplus;
+							let level = City::size_level(cx.gs, city) as u32;
+							let needed = ((level * 2 + 2) * factor - food) as i32;
+							if (((surplus as u32) * (growth as u32)) as i32) < needed {
+								growth += 1;
+							}
+							if growth != 0 {
+								growth.max(1)
+							} else if City::requires_improvement_to_grow(cx.gs, city) != -1 {
+								NEVER
+							} else {
+								1
+							}
+						};
+						number(&mut name_line, growth);
+						let mut order: CityOrder = cx.gs.cities[city].order;
+						if order.r#type == City::IMPROVEMENT || order.r#type == City::UNIT {
+							let name = if order.r#type == City::IMPROVEMENT {
+								civ3_game::state::scenario::building(cx.gs, order.id)
+									.name
+									.view()
+									.to_vec()
+							} else {
+								civ3_game::state::scenario::unit_type(cx.gs, order.id)
+									.name
+									.view()
+									.to_vec()
+							};
+							order_line.append(&name);
+							order_line.append(STR_SPACE.get());
+							order_line.append(STR_COLON);
+							let turns = City::order_turns(cx.gs, city, &mut order, true);
+							number(&mut order_line, turns);
+						}
+						let order_width = text_width(cx, order_line.view());
+						let name_width = text_width(cx, name_line.view());
+						let width = if name_width > order_width {
+							text_width(cx, name_line.view())
+						} else {
+							text_width(cx, order_line.view())
+						};
+						(growth, width)
+					} else {
+						(0, text_width(cx, name_line.view()))
+					};
+					let mut width = width + 0xc;
+					if width & 1 != 0 {
+						width += 1;
+					}
+					let half = width / 2;
+					let icon = City::has_hud_icon(&mut cx.rules(), city);
+					let icon_width = if icon { 0x18 } else { 0 };
+					// The tile's size by the zoom, and the box's edges by it: the
+					// name's left and right, its line's top, and 0x15 below; the
+					// size's box is 0x18 to the left, the icon's to the right.
+					let (w, h) = (tile_width(cx.gs), tile_height(cx.gs));
+					let left = w / 2 - half + sx;
+					let right = w / 2 + half + sx;
+					let top = |below: i32| h / 4 * 7 / 2 + below + sy;
+					// The frame.
+					let (outer_left, outer_right) = (left - 0x18, right + icon_width);
+					let (line_top, line_bottom) = (top(0), top(0x15));
+					{
+						let gl = &mut cx.es.opengl_renderer;
+						gl.draw_line(outer_left, line_top, outer_right, line_top);
+						gl.draw_line(outer_left, line_top, outer_left, line_bottom);
+						gl.draw_line(outer_right, line_top, outer_right, line_bottom);
+						gl.draw_line(outer_left, line_bottom, outer_right, line_bottom);
+					}
+					let rect = |l: i32, r: i32, t: i32, b: i32| Clip {
+						left: l,
+						top: t,
+						right: r,
+						bottom: b,
+					};
+					// The name on black, over a band of the owner's colour and the
+					// production's box.
+					let mut name_box = rect(left, right, top(0), top(0xa));
 					style(cx, WHITE);
-				} else if cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] < 0 {
-					style(cx, 0x8000_7c00);
-				} else {
-					style(cx, 0x8000_7fe0);
+					tint(cx, &name_box, 0x8000_0000, 0x32);
+					draw_text(cx, name_line.view(), &mut name_box);
+					let band = rect(left, right, top(0xa), top(0xb));
+					let owner_color = Player::color(&mut cx.rules(), owner_index);
+					tint(cx, &band, owner_color, 0x19);
+					let mut order_box = rect(left, right, top(0xb), top(0x15));
+					tint(cx, &order_box, 0x8000_24a5, 0x19);
+					let mut size_box = rect(left - 0x18, left, top(0), top(0x15));
+					let owner_color = Player::color(&mut cx.rules(), owner_index);
+					tint(cx, &size_box, owner_color, 0x19);
+					// A frame where the governor manages it [guess]: bit 0x10 the
+					// production, bit 1 the citizens.
+					let governor_frame = |cx: &mut UiCx<'_>, b: &Clip| {
+						cx.with_surface(target, |calls, s| {
+							s.draw_frame_at(
+								calls.es(),
+								(b.left - 1) as u32,
+								(b.top - 1) as u32,
+								(b.right - 1) as u32,
+								b.bottom as u32,
+								WHITE,
+								WHITE,
+							);
+						});
+					};
+					let governor = cx.gs.cities[city].governor;
+					if own {
+						if governor & 0x10 != 0 {
+							governor_frame(cx, &order_box);
+						}
+						style(cx, WHITE);
+						draw_text(cx, order_line.view(), &mut order_box);
+					}
+					// Its size, shadowed, in the colour of its growth.
+					let mut size_text = FixedString::<48>::new();
+					let mut digits = [0u8; 12];
+					write_decimal(&mut digits, cx.gs.cities[city].population.size);
+					size_text.append(cstr::view(&digits));
+					if cx.gs.game.preferences & 0x0200_0000 != 0 {
+						shadow_font(cx, 1);
+						style(cx, 0x8000_0000);
+						draw_text(cx, size_text.view(), &mut size_box);
+					}
+					shadow_font(cx, 0);
+					if own {
+						if governor & 1 != 0 {
+							governor_frame(cx, &size_box);
+						}
+						if growth != NEVER {
+							style(cx, WHITE);
+						} else if cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] < 0 {
+							style(cx, 0x8000_7c00);
+						} else {
+							style(cx, 0x8000_7fe0);
+						}
+					} else {
+						style(cx, WHITE);
+					}
+					draw_text(cx, size_text.view(), &mut size_box);
+					if icon {
+						let icon_box = rect(right, right + 0x18, top(0), top(0x15));
+						let owner_color = Player::color(&mut cx.rules(), owner_index);
+						tint(cx, &icon_box, owner_color, 0x19);
+						let (y, x) = (top(2), right + 2);
+						let saved_hud = (!record_state).then(|| {
+							let c = &cx.gs.cities[city];
+							(c.hud_icons, c.hud_drawn)
+						});
+						draw_hud_icon(cx, city, target, x, y);
+						if let Some((hud_icons, hud_drawn)) = saved_hud {
+							let c = &mut cx.gs.cities[city];
+							c.hud_icons = hud_icons;
+							c.hud_drawn = hud_drawn;
+						}
+					}
+					// The trade icons, above the box: the harbour's, the airport's
+					// and the barracks', of the screen's player's own cities.
+					let zoomed = cx.gs.scenario.map_zoomed != 0;
+					let offset = |cx: &UiCx<'_>, sprite: SpriteRef| {
+						if zoomed {
+							cx.es.sprites[sprite].trimmed_width
+						} else {
+							0
+						}
+					};
+					let icon_at = |cx: &mut UiCx<'_>, sprite: SpriteRef, x: i32, y: i32| {
+						with_engine_sprite(cx, sprite, target, |calls, sprite, s| {
+							sprite.draw(calls, Some(s), x as u32, y as u32, None);
+						});
+					};
+					sy -= 10;
+					if City::can_trade_via_water(cx.gs, city) {
+						let sprite = cx.ui.harbour_icon;
+						let off = offset(cx, sprite);
+						icon_at(cx, sprite, sx - off, h + sy - 0x11);
+					}
+					if City::can_trade_via_air(cx.gs, city) {
+						let sprite = cx.ui.airport_icon;
+						let off = offset(cx, sprite);
+						let y = h + sy - 0x11;
+						icon_at(cx, sprite, off + w + sx - 0x19, y);
+					}
+					sy -= 0x12;
+					if City::has_barracks(cx.gs, city)
+						&& owner_index as u32 == screen(cx).screen_player as u32
+					{
+						let sprite = cx.ui.barracks_icon;
+						let off = offset(cx, sprite);
+						let y = h + sy - 0x11;
+						icon_at(cx, sprite, off + w + sx - 0x19, y);
+					}
 				}
-			} else {
-				style(cx, WHITE);
-			}
-			draw_text(cx, size_text.view(), &mut size_box);
-			if icon {
-				let icon_box = rect(right, right + 0x18, top(0), top(0x15));
-				let owner_color = Player::color(&mut cx.rules(), owner_index);
-				tint(cx, &icon_box, owner_color, 0x19);
-				let (y, x) = (top(2), right + 2);
-				draw_hud_icon(cx, city, target, x, y);
-			}
-			// The trade icons, above the box: the harbour's, the airport's
-			// and the barracks', of the screen's player's own cities.
-			let zoomed = cx.gs.scenario.map_zoomed != 0;
-			let offset = |cx: &UiCx<'_>, sprite: SpriteRef| {
-				if zoomed {
-					cx.es.sprites[sprite].trimmed_width
-				} else {
-					0
-				}
-			};
-			let icon_at = |cx: &mut UiCx<'_>, sprite: SpriteRef, x: i32, y: i32| {
-				with_engine_sprite(cx, sprite, target, |calls, sprite, s| {
-					sprite.draw(calls, Some(s), x as u32, y as u32, None);
-				});
-			};
-			sy -= 10;
-			if City::can_trade_via_water(cx.gs, city) {
-				let sprite = cx.ui.harbour_icon;
-				let off = offset(cx, sprite);
-				icon_at(cx, sprite, sx - off, h + sy - 0x11);
-			}
-			if City::can_trade_via_air(cx.gs, city) {
-				let sprite = cx.ui.airport_icon;
-				let off = offset(cx, sprite);
-				let y = h + sy - 0x11;
-				icon_at(cx, sprite, off + w + sx - 0x19, y);
-			}
-			sy -= 0x12;
-			if City::has_barracks(cx.gs, city)
-				&& owner_index as u32 == screen(cx).screen_player as u32
-			{
-				let sprite = cx.ui.barracks_icon;
-				let off = offset(cx, sprite);
-				let y = h + sy - 0x11;
-				icon_at(cx, sprite, off + w + sx - 0x19, y);
 			}
 		}
 		cx.with_surface(target, |_, s| s.set_style0(WHITE, 0x8000_0000, 1, 1));
@@ -571,4 +639,21 @@ pub(crate) fn tile_has_city(gs: &GameState, x: i32, y: i32) -> bool {
 	let map = &gs.scenario.map;
 	let index = (((map.width >> 1) as u32 * y as u32 + ((x as u32 & 0xffff) >> 1)) & 0xffff) as i32;
 	gs.tiles[map.tile(gs, index)].has_city()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn wrapped_coords_finds_in_range_and_wrapped_copies() {
+		let collect = |coord, size, wraps, min, max| -> Vec<i32> {
+			MainScreen::wrapped_coords(coord, size, wraps, min, max).collect()
+		};
+		assert_eq!(collect(99, 100, true, -5, 22), vec![-1]);
+		assert_eq!(collect(50, 100, true, -5, 22), Vec::<i32>::new());
+		assert_eq!(collect(10, 60, true, -5, 75), vec![10, 70]);
+		assert_eq!(collect(10, 60, false, -5, 75), vec![10]);
+		assert_eq!(collect(99, 100, false, -5, 22), Vec::<i32>::new());
+	}
 }

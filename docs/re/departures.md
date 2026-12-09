@@ -72,6 +72,11 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   whether moving the pointer to the map edge scrolls the view. Mouse wheel
   scrolling (including `Shift` + wheel) and all existing controls keep their
   original behaviour.
+- **City HUD labels near screen edges:** `MainScreen::draw_city_hud` draws
+  cities within a padded tile range around the viewport (including wrapped
+  copies on wrapping maps) instead of culling strictly with `tile_on_screen`,
+  so city name boxes and trade icons clip smoothly at screen edges rather than
+  popping out while still visible.
 
 ## Uninitialized memory reads
 

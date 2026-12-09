@@ -51,6 +51,7 @@ struct Params {
 	long_press_us: u64,
 	double_tap_us: u64,
 	double_tap_slop: f32,
+	pan_slop: f32,
 	pinch_min_delta: f32,
 	pinch_ratio: f32,
 }
@@ -62,10 +63,25 @@ impl Default for Params {
 			long_press_us: 500_000,
 			double_tap_us: 500_000,
 			double_tap_slop: 24.0,
-			pinch_min_delta: 60.0,
-			pinch_ratio: 1.35,
+			pan_slop: 8.0,
+			pinch_min_delta: 90.0,
+			pinch_ratio: 1.45,
 		}
 	}
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum TwoFingerMode {
+	Undecided {
+		start_first: Point,
+		start_second: Point,
+		start_center: Point,
+		start_dist: f32,
+	},
+	Pan,
+	Pinch {
+		anchor_dist: f32,
+	},
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -78,7 +94,7 @@ enum State {
 	TwoFinger {
 		other_id: u64,
 		other: Point,
-		anchor_dist: f32,
+		mode: TwoFingerMode,
 	},
 	TwoFingerLift,
 }
@@ -114,7 +130,12 @@ impl Recognizer {
 					self.state = State::TwoFinger {
 						other_id: id,
 						other: point,
-						anchor_dist: self.last.distance(point),
+						mode: TwoFingerMode::Undecided {
+							start_first: self.last,
+							start_second: point,
+							start_center: self.last.midpoint(point),
+							start_dist: self.last.distance(point),
+						},
 					};
 					return;
 				}
@@ -138,7 +159,7 @@ impl Recognizer {
 			State::TwoFinger {
 				other_id,
 				mut other,
-				mut anchor_dist,
+				mut mode,
 			} => {
 				if id != self.id && id != other_id {
 					return;
@@ -150,39 +171,101 @@ impl Recognizer {
 					other = point;
 				}
 				let new_center = self.last.midpoint(other);
-				let dx = new_center.x - old_center.x;
-				let dy = new_center.y - old_center.y;
-				if dx != 0.0 || dy != 0.0 {
-					out.push(Action {
-						kind: Kind::Pan,
-						button: Button::Left,
-						point: Point { x: dx, y: dy },
-					});
-				}
 				let dist = self.last.distance(other);
-				if dist >= anchor_dist * self.params.pinch_ratio
-					&& dist - anchor_dist >= self.params.pinch_min_delta
-				{
-					out.push(Action {
-						kind: Kind::ZoomIn,
-						button: Button::Left,
-						point: new_center,
-					});
-					anchor_dist = dist;
-				} else if dist <= anchor_dist / self.params.pinch_ratio
-					&& anchor_dist - dist >= self.params.pinch_min_delta
-				{
-					out.push(Action {
-						kind: Kind::ZoomOut,
-						button: Button::Left,
-						point: new_center,
-					});
-					anchor_dist = dist;
+				match mode {
+					TwoFingerMode::Pan => {
+						let dx = new_center.x - old_center.x;
+						let dy = new_center.y - old_center.y;
+						if dx != 0.0 || dy != 0.0 {
+							out.push(Action {
+								kind: Kind::Pan,
+								button: Button::Left,
+								point: Point { x: dx, y: dy },
+							});
+						}
+					}
+					TwoFingerMode::Pinch { mut anchor_dist } => {
+						if dist >= anchor_dist * self.params.pinch_ratio
+							&& dist - anchor_dist >= self.params.pinch_min_delta
+						{
+							out.push(Action {
+								kind: Kind::ZoomIn,
+								button: Button::Left,
+								point: new_center,
+							});
+							anchor_dist = dist;
+						} else if dist <= anchor_dist / self.params.pinch_ratio
+							&& anchor_dist - dist >= self.params.pinch_min_delta
+						{
+							out.push(Action {
+								kind: Kind::ZoomOut,
+								button: Button::Left,
+								point: new_center,
+							});
+							anchor_dist = dist;
+						}
+						mode = TwoFingerMode::Pinch { anchor_dist };
+					}
+					TwoFingerMode::Undecided {
+						start_first,
+						start_second,
+						start_center,
+						start_dist,
+					} => {
+						let d1x = self.last.x - start_first.x;
+						let d1y = self.last.y - start_first.y;
+						let d2x = other.x - start_second.x;
+						let d2y = other.y - start_second.y;
+						let d1_len = d1x.hypot(d1y);
+						let d2_len = d2x.hypot(d2y);
+						let pan_dist = new_center.distance(start_center);
+						let pinch_delta = (dist - start_dist).abs();
+						let same_direction = d1_len >= self.params.pan_slop
+							&& d2_len >= self.params.pan_slop
+							&& (d1x * d2x + d1y * d2y) > 0.0;
+						// Moving one finger by D changes distance by at most D and
+						// centroid by D/2, so > 2*pan_dist requires opposing motion.
+						let pinch_dominant = pinch_delta > pan_dist * 2.0 + 1.0;
+						if pinch_dominant
+							&& dist >= start_dist * self.params.pinch_ratio
+							&& dist - start_dist >= self.params.pinch_min_delta
+						{
+							out.push(Action {
+								kind: Kind::ZoomIn,
+								button: Button::Left,
+								point: new_center,
+							});
+							mode = TwoFingerMode::Pinch { anchor_dist: dist };
+						} else if pinch_dominant
+							&& dist <= start_dist / self.params.pinch_ratio
+							&& start_dist - dist >= self.params.pinch_min_delta
+						{
+							out.push(Action {
+								kind: Kind::ZoomOut,
+								button: Button::Left,
+								point: new_center,
+							});
+							mode = TwoFingerMode::Pinch { anchor_dist: dist };
+						} else if same_direction
+							|| (pan_dist >= self.params.pan_slop && pan_dist > pinch_delta * 1.25)
+						{
+							let dx = new_center.x - start_center.x;
+							let dy = new_center.y - start_center.y;
+							if dx != 0.0 || dy != 0.0 {
+								out.push(Action {
+									kind: Kind::Pan,
+									button: Button::Left,
+									point: Point { x: dx, y: dy },
+								});
+							}
+							mode = TwoFingerMode::Pan;
+						}
+					}
 				}
 				self.state = State::TwoFinger {
 					other_id,
 					other,
-					anchor_dist,
+					mode,
 				};
 				return;
 			}
@@ -395,33 +478,47 @@ mod tests {
 		assert_eq!(r.deadline(), None);
 		r.tick(600 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
-		// Both fingers move right 40 and down 20: centroid moves (+40, +20).
-		r.motion(1, at(140.0, 220.0), &mut out);
-		r.motion(2, at(340.0, 220.0), &mut out);
-		assert_eq!(text(&mut out), "p L 20 10; p L 20 10");
-		// Small spacing jitter does not trigger pinch zoom.
-		r.motion(2, at(360.0, 220.0), &mut out);
-		assert_eq!(text(&mut out), "p L 10 0");
-		// Spread past 1.35x and >= 60 pts triggers ZoomIn.
-		r.motion(2, at(430.0, 220.0), &mut out);
-		assert_eq!(text(&mut out), "p L 35 0; zi L 285 220");
-		// Pinch inward past threshold triggers ZoomOut.
-		r.motion(2, at(220.0, 220.0), &mut out);
-		assert_eq!(text(&mut out), "p L -105 0; zo L 180 220");
-		// Lifting one finger then the other emits no stray click.
-		r.up(1, at(140.0, 220.0), 700 * MS, &mut out);
-		r.motion(2, at(240.0, 220.0), &mut out);
-		r.up(2, at(240.0, 220.0), 750 * MS, &mut out);
+		// Fast swipe along the finger axis: first finger moves +120 before second
+		// arrives — must not falsely trigger pinch zoom.
+		r.motion(2, at(420.0, 200.0), &mut out);
 		assert_eq!(text(&mut out), "");
+		r.motion(1, at(220.0, 200.0), &mut out);
+		assert_eq!(text(&mut out), "p L 120 0");
+		// Once locked into pan, drifting finger spacing never triggers pinch.
+		r.motion(2, at(580.0, 200.0), &mut out);
+		assert_eq!(text(&mut out), "p L 80 0");
+		r.motion(2, at(250.0, 200.0), &mut out);
+		assert_eq!(text(&mut out), "p L -165 0");
+		// Lifting one finger then the other emits no stray click.
+		r.up(1, at(220.0, 200.0), 700 * MS, &mut out);
+		r.motion(2, at(270.0, 200.0), &mut out);
+		r.up(2, at(270.0, 200.0), 750 * MS, &mut out);
+		assert_eq!(text(&mut out), "");
+
+		// Deliberate opposing pinch-out triggers ZoomIn without pan jitter,
+		// and pinching back in triggers ZoomOut.
+		r.down(3, at(200.0, 200.0), 800 * MS, FINGER, &mut out);
+		r.down(4, at(400.0, 200.0), 810 * MS, FINGER, &mut out);
+		r.motion(3, at(140.0, 200.0), &mut out);
+		r.motion(4, at(460.0, 200.0), &mut out);
+		assert_eq!(text(&mut out), "zi L 300 200");
+		r.motion(3, at(210.0, 200.0), &mut out);
+		r.motion(4, at(390.0, 200.0), &mut out);
+		assert_eq!(text(&mut out), "zo L 300 200");
+		r.up(3, at(210.0, 200.0), 850 * MS, &mut out);
+		r.up(4, at(390.0, 200.0), 860 * MS, &mut out);
+		assert_eq!(text(&mut out), "");
+
 		// Placing a second finger back down before the first lifts resumes panning.
-		r.down(3, at(100.0, 100.0), 800 * MS, FINGER, &mut out);
-		r.down(4, at(200.0, 100.0), 820 * MS, FINGER, &mut out);
-		r.up(4, at(200.0, 100.0), 840 * MS, &mut out);
-		r.down(5, at(200.0, 100.0), 860 * MS, FINGER, &mut out);
-		r.motion(5, at(220.0, 100.0), &mut out);
-		assert_eq!(text(&mut out), "p L 10 0");
-		r.up(3, at(100.0, 100.0), 880 * MS, &mut out);
-		r.up(5, at(220.0, 100.0), 900 * MS, &mut out);
+		r.down(5, at(100.0, 100.0), 900 * MS, FINGER, &mut out);
+		r.down(6, at(200.0, 100.0), 920 * MS, FINGER, &mut out);
+		r.up(6, at(200.0, 100.0), 940 * MS, &mut out);
+		r.down(7, at(200.0, 100.0), 960 * MS, FINGER, &mut out);
+		r.motion(5, at(120.0, 100.0), &mut out);
+		r.motion(7, at(220.0, 100.0), &mut out);
+		assert_eq!(text(&mut out), "p L 20 0");
+		r.up(5, at(120.0, 100.0), 980 * MS, &mut out);
+		r.up(7, at(220.0, 100.0), 1000 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
 	}
 
