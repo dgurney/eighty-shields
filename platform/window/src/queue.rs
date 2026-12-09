@@ -21,9 +21,13 @@ pub enum Kind {
 	ButtonDown,
 	ButtonUp,
 	DoubleClick,
-	// The wheel turned by `wheel` (120 a notch, up positive), the pointer at
-	// (`x`, `y`) on the screen.
+	// The wheel turned by `wheel` (vertical) and `wheel_x` (horizontal),
+	// 120 a notch (up/right positive), the pointer at (`x`, `y`) on the screen.
 	Wheel,
+	// Smooth pixel-space map pan by (`x`, `y`) screen pixels added to scroll,
+	// and pinch zoom (`wheel > 0` zoom in, `< 0` zoom out).
+	MapPan,
+	MapZoom,
 	// `area` of the window to be painted, which no longer is; erased black
 	// first where the window was shown or placed since. What is presented in
 	// the window is clipped to it while it is handled.
@@ -45,7 +49,7 @@ pub enum Kind {
 
 impl From<u8> for Kind {
 	fn from(value: u8) -> Self {
-		const KINDS: [Kind; 16] = [
+		const KINDS: [Kind; 18] = [
 			Kind::KeyDown,
 			Kind::KeyUp,
 			Kind::Character,
@@ -55,6 +59,8 @@ impl From<u8> for Kind {
 			Kind::ButtonUp,
 			Kind::DoubleClick,
 			Kind::Wheel,
+			Kind::MapPan,
+			Kind::MapZoom,
 			Kind::Paint,
 			Kind::TimerTick,
 			Kind::Scheduled,
@@ -80,6 +86,8 @@ impl Kind {
 				| Self::ButtonUp
 				| Self::DoubleClick
 				| Self::Wheel
+				| Self::MapPan
+				| Self::MapZoom
 				| Self::Close
 		)
 	}
@@ -104,7 +112,9 @@ impl Filter {
 		.or(Self::only(Kind::ButtonDown))
 		.or(Self::only(Kind::ButtonUp))
 		.or(Self::only(Kind::DoubleClick))
-		.or(Self::only(Kind::Wheel));
+		.or(Self::only(Kind::Wheel))
+		.or(Self::only(Kind::MapPan))
+		.or(Self::only(Kind::MapZoom));
 	pub const PAINT: Self = Self::only(Kind::Paint);
 	pub const TIMER_TICK: Self = Self::only(Kind::TimerTick);
 
@@ -133,6 +143,7 @@ pub struct Event {
 	pub x: i32,
 	pub y: i32,
 	pub wheel: i32,
+	pub wheel_x: i32,
 	pub width: i32,
 	pub height: i32,
 	pub active: bool,
@@ -186,6 +197,12 @@ impl Queue {
 			&& last.kind == Kind::MouseMove
 		{
 			*last = event;
+		} else if event.kind == Kind::MapPan
+			&& let Some(last) = self.input.back_mut()
+			&& last.kind == Kind::MapPan
+		{
+			last.x = last.x.saturating_add(event.x);
+			last.y = last.y.saturating_add(event.y);
 		} else {
 			self.input.push_back(event);
 		}
@@ -342,5 +359,25 @@ mod tests {
 		assert_eq!(next(&mut queue, Some(paint)).kind, Kind::Paint);
 		assert_eq!(next(&mut queue, None).kind, Kind::Scheduled);
 		assert_eq!(queue.next_due(), 15);
+	}
+
+	#[test]
+	fn adjacent_map_pans_coalesce_by_summing() {
+		let mut queue = Queue::default();
+		queue.push_input(Event {
+			x: 12,
+			y: -5,
+			..Event::new(Kind::MapPan)
+		});
+		queue.push_input(Event {
+			x: -4,
+			y: 9,
+			..Event::new(Kind::MapPan)
+		});
+		let (event, removed) = queue.find(Filter::MOUSE, true, None, || 0).unwrap();
+		assert!(removed);
+		assert_eq!(event.kind, Kind::MapPan);
+		assert_eq!((event.x, event.y), (8, 4));
+		assert!(queue.find(Filter::ANY, true, None, || 0).is_none());
 	}
 }

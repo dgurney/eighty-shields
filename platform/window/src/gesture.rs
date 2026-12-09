@@ -5,8 +5,19 @@ pub struct Point {
 }
 
 impl Point {
+	fn distance(self, other: Self) -> f32 {
+		(self.x - other.x).hypot(self.y - other.y)
+	}
+
 	fn within(self, other: Self, radius: f32) -> bool {
-		(self.x - other.x).hypot(self.y - other.y) <= radius
+		self.distance(other) <= radius
+	}
+
+	fn midpoint(self, other: Self) -> Self {
+		Self {
+			x: (self.x + other.x) * 0.5,
+			y: (self.y + other.y) * 0.5,
+		}
 	}
 }
 
@@ -22,6 +33,9 @@ pub enum Kind {
 	Down,
 	Up,
 	Feedback,
+	Pan,
+	ZoomIn,
+	ZoomOut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,6 +51,8 @@ struct Params {
 	long_press_us: u64,
 	double_tap_us: u64,
 	double_tap_slop: f32,
+	pinch_min_delta: f32,
+	pinch_ratio: f32,
 }
 
 impl Default for Params {
@@ -46,17 +62,25 @@ impl Default for Params {
 			long_press_us: 500_000,
 			double_tap_us: 500_000,
 			double_tap_slop: 24.0,
+			pinch_min_delta: 60.0,
+			pinch_ratio: 1.35,
 		}
 	}
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq)]
 enum State {
 	#[default]
 	Idle,
 	Pending,
 	Drag,
 	Done,
+	TwoFinger {
+		other_id: u64,
+		other: Point,
+		anchor_dist: f32,
+	},
+	TwoFingerLift,
 }
 
 #[derive(Default)]
@@ -84,7 +108,21 @@ impl Recognizer {
 		if self.state != State::Idle && (id == self.id || (self.pen && !pen)) {
 			return;
 		}
-		// A second contact can take over even if a drag's lift was lost.
+		if !pen {
+			match self.state {
+				State::Pending | State::TwoFingerLift => {
+					self.state = State::TwoFinger {
+						other_id: id,
+						other: point,
+						anchor_dist: self.last.distance(point),
+					};
+					return;
+				}
+				State::TwoFinger { .. } => return,
+				State::Idle | State::Drag | State::Done => {}
+			}
+		}
+		// A pen or a new contact after a drag/long press takes over cleanly.
 		self.cancel(out);
 		self.state = State::Pending;
 		self.id = id;
@@ -95,10 +133,72 @@ impl Recognizer {
 	}
 
 	pub fn motion(&mut self, id: u64, point: Point, out: &mut Vec<Action>) {
-		if self.state == State::Idle || id != self.id {
+		match self.state {
+			State::Idle | State::Done => return,
+			State::TwoFinger {
+				other_id,
+				mut other,
+				mut anchor_dist,
+			} => {
+				if id != self.id && id != other_id {
+					return;
+				}
+				let old_center = self.last.midpoint(other);
+				if id == self.id {
+					self.last = point;
+				} else {
+					other = point;
+				}
+				let new_center = self.last.midpoint(other);
+				let dx = new_center.x - old_center.x;
+				let dy = new_center.y - old_center.y;
+				if dx != 0.0 || dy != 0.0 {
+					out.push(Action {
+						kind: Kind::Pan,
+						button: Button::Left,
+						point: Point { x: dx, y: dy },
+					});
+				}
+				let dist = self.last.distance(other);
+				if dist >= anchor_dist * self.params.pinch_ratio
+					&& dist - anchor_dist >= self.params.pinch_min_delta
+				{
+					out.push(Action {
+						kind: Kind::ZoomIn,
+						button: Button::Left,
+						point: new_center,
+					});
+					anchor_dist = dist;
+				} else if dist <= anchor_dist / self.params.pinch_ratio
+					&& anchor_dist - dist >= self.params.pinch_min_delta
+				{
+					out.push(Action {
+						kind: Kind::ZoomOut,
+						button: Button::Left,
+						point: new_center,
+					});
+					anchor_dist = dist;
+				}
+				self.state = State::TwoFinger {
+					other_id,
+					other,
+					anchor_dist,
+				};
+				return;
+			}
+			State::TwoFingerLift => {
+				if id == self.id {
+					self.last = point;
+				}
+				return;
+			}
+			State::Pending | State::Drag => {}
+		}
+		if id != self.id {
 			return;
 		}
 		if self.state == State::Pending {
+			self.last = point;
 			if point.within(self.origin, self.params.slop) {
 				return;
 			}
@@ -112,6 +212,27 @@ impl Recognizer {
 	}
 
 	pub fn up(&mut self, id: u64, point: Point, now: u64, out: &mut Vec<Action>) {
+		match self.state {
+			State::TwoFinger {
+				other_id, other, ..
+			} => {
+				if id == self.id {
+					self.id = other_id;
+					self.last = other;
+					self.state = State::TwoFingerLift;
+				} else if id == other_id {
+					self.state = State::TwoFingerLift;
+				}
+				return;
+			}
+			State::TwoFingerLift => {
+				if id == self.id {
+					self.state = State::Idle;
+				}
+				return;
+			}
+			_ => {}
+		}
 		if id != self.id {
 			return;
 		}
@@ -145,8 +266,25 @@ impl Recognizer {
 	}
 
 	pub fn lost(&mut self, id: u64, out: &mut Vec<Action>) {
-		if id == self.id {
-			self.cancel(out);
+		match self.state {
+			State::TwoFinger {
+				other_id, other, ..
+			} => {
+				if id == self.id {
+					self.id = other_id;
+					self.last = other;
+					self.state = State::TwoFingerLift;
+				} else if id == other_id {
+					self.state = State::TwoFingerLift;
+				}
+			}
+			State::TwoFingerLift => {
+				if id == self.id {
+					self.state = State::Idle;
+				}
+			}
+			_ if id == self.id => self.cancel(out),
+			_ => {}
 		}
 	}
 
@@ -196,6 +334,9 @@ mod tests {
 					Kind::Down => "d",
 					Kind::Up => "u",
 					Kind::Feedback => "f",
+					Kind::Pan => "p",
+					Kind::ZoomIn => "zi",
+					Kind::ZoomOut => "zo",
 				};
 				let button = if a.button == Button::Left { "L" } else { "R" };
 				format!("{kind} {button} {} {}", a.point.x, a.point.y)
@@ -246,19 +387,46 @@ mod tests {
 	}
 
 	#[test]
-	fn a_new_contact_takes_the_place_of_the_last() {
+	fn two_fingers_pan_and_pinch_without_stray_clicks() {
 		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
-		r.down(2, at(300.0, 300.0), 400 * MS, FINGER, &mut out);
-		// The first one's long press is gone with it.
+		r.down(1, at(100.0, 200.0), 0, FINGER, &mut out);
+		r.down(2, at(300.0, 200.0), 50 * MS, FINGER, &mut out);
+		// Long press is cancelled once a second finger lands.
+		assert_eq!(r.deadline(), None);
 		r.tick(600 * MS, &mut out);
-		r.motion(1, at(150.0, 100.0), &mut out);
-		r.up(1, at(150.0, 100.0), 650 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
-		r.up(2, at(300.0, 300.0), 700 * MS, &mut out);
-		assert_eq!(text(&mut out), "m L 300 300; d L 300 300; u L 300 300");
+		// Both fingers move right 40 and down 20: centroid moves (+40, +20).
+		r.motion(1, at(140.0, 220.0), &mut out);
+		r.motion(2, at(340.0, 220.0), &mut out);
+		assert_eq!(text(&mut out), "p L 20 10; p L 20 10");
+		// Small spacing jitter does not trigger pinch zoom.
+		r.motion(2, at(360.0, 220.0), &mut out);
+		assert_eq!(text(&mut out), "p L 10 0");
+		// Spread past 1.35x and >= 60 pts triggers ZoomIn.
+		r.motion(2, at(430.0, 220.0), &mut out);
+		assert_eq!(text(&mut out), "p L 35 0; zi L 285 220");
+		// Pinch inward past threshold triggers ZoomOut.
+		r.motion(2, at(220.0, 220.0), &mut out);
+		assert_eq!(text(&mut out), "p L -105 0; zo L 180 220");
+		// Lifting one finger then the other emits no stray click.
+		r.up(1, at(140.0, 220.0), 700 * MS, &mut out);
+		r.motion(2, at(240.0, 220.0), &mut out);
+		r.up(2, at(240.0, 220.0), 750 * MS, &mut out);
+		assert_eq!(text(&mut out), "");
+		// Placing a second finger back down before the first lifts resumes panning.
+		r.down(3, at(100.0, 100.0), 800 * MS, FINGER, &mut out);
+		r.down(4, at(200.0, 100.0), 820 * MS, FINGER, &mut out);
+		r.up(4, at(200.0, 100.0), 840 * MS, &mut out);
+		r.down(5, at(200.0, 100.0), 860 * MS, FINGER, &mut out);
+		r.motion(5, at(220.0, 100.0), &mut out);
+		assert_eq!(text(&mut out), "p L 10 0");
+		r.up(3, at(100.0, 100.0), 880 * MS, &mut out);
+		r.up(5, at(220.0, 100.0), 900 * MS, &mut out);
+		assert_eq!(text(&mut out), "");
+	}
 
-		// Even a drag gives way, its button coming up first.
+	#[test]
+	fn a_new_contact_takes_over_an_interrupted_drag() {
 		let (mut r, mut out) = (Recognizer::default(), Vec::new());
 		r.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
 		r.motion(1, at(130.0, 100.0), &mut out);

@@ -27,12 +27,15 @@ use civ3_window::input::{self, key};
 use civ3_window::{Event, Game, OverlayInfo, Query, ValueHash};
 use std::path::Path;
 
+use crate::animator_state::Animator;
+use crate::city_form::CityForm;
 use crate::dispatch;
 use crate::engine::form::{Form, SurfaceAt, Window};
 use crate::engine::window::window_pointer::{window_at_pointer, window_cursor_update};
 use crate::engine::window::window_redraw::windows_redraw;
 use crate::engine::window::window_routing::engine_input_target;
 use crate::engine::window::window_tooltip::window_present_rectangle;
+use crate::main_screen::MainScreen;
 use crate::map::regions::region_map_hide_tip;
 use crate::state::UiCx;
 
@@ -351,8 +354,8 @@ impl EventSink for UiCx<'_> {
 		mouse_move(self, x, y)
 	}
 
-	fn wheel(&mut self, delta: i32, x: i32, y: i32) -> u32 {
-		wheel(self, delta, x, y)
+	fn wheel(&mut self, delta_x: i32, delta_y: i32, x: i32, y: i32) -> u32 {
+		wheel(self, delta_x, delta_y, x, y)
 	}
 
 	fn left_down(&mut self, twice: u32, x: i32, y: i32) -> u32 {
@@ -369,6 +372,22 @@ impl EventSink for UiCx<'_> {
 
 	fn right_up(&mut self, x: i32, y: i32) -> u32 {
 		right_up(self, x, y)
+	}
+
+	fn middle_down(&mut self, x: i32, y: i32) -> u32 {
+		middle_down(self, x, y)
+	}
+
+	fn middle_up(&mut self, _x: i32, _y: i32) -> u32 {
+		middle_up(self)
+	}
+
+	fn map_pan(&mut self, dx: i32, dy: i32) -> u32 {
+		map_pan(self, dx, dy)
+	}
+
+	fn map_zoom(&mut self, zoom_in: bool) -> u32 {
+		map_zoom(self, zoom_in)
 	}
 
 	fn activate(&mut self, state: u32, _minimized: u32) -> u32 {
@@ -735,9 +754,90 @@ pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
 	if y < caption { 2 } else { 0 }
 }
 
-/// wheel(delta, x, y): the cursor of the window under the pointer, and the
-/// wheel to it where the pointer is not on its frame.
-pub fn wheel(cx: &mut UiCx<'_>, delta: i32, mut x: i32, mut y: i32) -> u32 {
+fn can_pan_map(cx: &mut UiCx<'_>) -> bool {
+	if cx.gs.no_game_running != 0
+		|| cx.gs.quit_game != 0
+		|| cx.ui.main_menu_shown != 0
+		|| cx.ui.keys_off != 0
+		|| cx.ui.ui_defaults.modal_count != 0
+		|| cx.ui.engine_pump_mask != 0
+	{
+		return false;
+	}
+	let screen = cx.ui.main_screen.id;
+	let city_form = cx.ui.city_form.id;
+	engine_input_target(cx) == Some(screen)
+		&& Window::shown(cx, city_form) == 0
+		&& cx.ui.windows.part::<CityForm>(city_form).is_open == 0
+		&& cx.ui.windows.part::<MainScreen>(screen).turn_waiting != 0
+}
+
+pub fn map_pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> u32 {
+	if (dx == 0 && dy == 0) || !can_pan_map(cx) {
+		return 0;
+	}
+	let screen = cx.ui.main_screen.id;
+	let (old_x, old_y) = {
+		let s = cx.ui.windows.part::<MainScreen>(screen);
+		(s.scroll_x, s.scroll_y)
+	};
+	MainScreen::scroll_to(cx, screen, old_x + dx, old_y + dy, 0);
+	let (moved, idle_animator) = {
+		let s = cx.ui.windows.part::<MainScreen>(screen);
+		(
+			s.scroll_x != old_x || s.scroll_y != old_y,
+			s.animator.moving_count <= 0 && s.animator.animating == 0,
+		)
+	};
+	if moved && idle_animator {
+		Animator::run(cx);
+	}
+	0
+}
+
+pub fn map_zoom(cx: &mut UiCx<'_>, zoom_in: bool) -> u32 {
+	if !can_pan_map(cx) {
+		return 0;
+	}
+	let screen = cx.ui.main_screen.id;
+	let idle_animator = {
+		let s = cx.ui.windows.part::<MainScreen>(screen);
+		s.animator.moving_count <= 0 && s.animator.animating == 0
+	};
+	if !idle_animator {
+		return 0;
+	}
+	let want_zoomed = u8::from(!zoom_in);
+	if cx.gs.scenario.map_zoomed == want_zoomed {
+		return 0;
+	}
+	MainScreen::toggle_zoom(cx, screen);
+	Animator::run(cx);
+	0
+}
+
+pub fn middle_down(cx: &mut UiCx<'_>, x: i32, y: i32) -> u32 {
+	let (mut wx, mut wy) = (x, y);
+	let window = window_at_pointer(cx, &mut wx, &mut wy);
+	if window == Some(cx.ui.main_screen.id)
+		&& cx.ui.ui_defaults.pointer_in_frame == 0
+		&& can_pan_map(cx)
+	{
+		cx.ui.map_nav.middle_drag = Some((x, y));
+	}
+	0
+}
+
+pub fn middle_up(cx: &mut UiCx<'_>) -> u32 {
+	cx.ui.map_nav.middle_drag = None;
+	0
+}
+
+/// wheel(delta_x, delta_y, x, y): the cursor of the window under the pointer,
+/// and the wheel to it where the pointer is not on its frame. Horizontal or
+/// fractional trackpad scrolling over the main map pans smoothly in 2D;
+/// discrete vertical notches and other windows keep the original notch dispatch.
+pub fn wheel(cx: &mut UiCx<'_>, delta_x: i32, delta_y: i32, mut x: i32, mut y: i32) -> u32 {
 	let window = window_at_pointer(cx, &mut x, &mut y);
 	window_cursor_update(cx, window, true, -1, -1);
 	let Some(window) = window else {
@@ -746,12 +846,41 @@ pub fn wheel(cx: &mut UiCx<'_>, delta: i32, mut x: i32, mut y: i32) -> u32 {
 	if cx.ui.ui_defaults.pointer_in_frame != 0 {
 		return 0;
 	}
-	dispatch::input_wheel(cx, window, delta, x, y)
+	let screen = cx.ui.main_screen.id;
+	let smooth_or_horizontal = delta_x != 0 || delta_y % 120 != 0;
+	if window == screen && smooth_or_horizontal && can_pan_map(cx) {
+		cx.ui.map_nav.wheel_remainder = 0;
+		let (_, step_y) = MainScreen::tile_size(cx, screen);
+		let step = step_y * 2;
+		let total_x = cx.ui.map_nav.pan_remainder_x + delta_x * step;
+		let total_y = cx.ui.map_nav.pan_remainder_y - delta_y * step;
+		let px = total_x / 120;
+		let py = total_y / 120;
+		cx.ui.map_nav.pan_remainder_x = total_x % 120;
+		cx.ui.map_nav.pan_remainder_y = total_y % 120;
+		return map_pan(cx, px, py);
+	}
+	cx.ui.map_nav.pan_remainder_x = 0;
+	cx.ui.map_nav.pan_remainder_y = 0;
+	cx.ui.map_nav.wheel_remainder += delta_y;
+	let notches = cx.ui.map_nav.wheel_remainder / 120;
+	cx.ui.map_nav.wheel_remainder -= notches * 120;
+	if notches == 0 {
+		return 0;
+	}
+	dispatch::input_wheel(cx, window, notches * 120, x, y)
 }
 
 /// A drag continues, otherwise the old window sees the pointer leave and
 /// the new window sees its new coordinates.
 pub fn mouse_move(cx: &mut UiCx<'_>, original_x: i32, original_y: i32) -> u32 {
+	if let Some((last_x, last_y)) = cx.ui.map_nav.middle_drag {
+		if can_pan_map(cx) {
+			cx.ui.map_nav.middle_drag = Some((original_x, original_y));
+			return map_pan(cx, last_x - original_x, last_y - original_y);
+		}
+		cx.ui.map_nav.middle_drag = None;
+	}
 	if let Some(dragged) = cx.ui.ui_defaults.drag_window {
 		return Window::drag(cx, dragged, original_x, original_y);
 	}
@@ -871,6 +1000,7 @@ pub fn character(cx: &mut UiCx<'_>, character: u32) -> u32 {
 pub fn activate(cx: &mut UiCx<'_>, active: u32) -> u32 {
 	let captured = cx.ui.window_captured;
 	if active == 0 {
+		cx.ui.map_nav = Default::default();
 		cx.ui.ui_defaults.hovered_window = None;
 		cx.ui.ui_defaults.secondary_hovered_window = None;
 		return match captured {

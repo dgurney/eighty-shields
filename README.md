@@ -146,10 +146,10 @@ landscape fullscreen:
 
 Device builds sign with your Apple Development identity and provisioning
 profile (`IOS_BUNDLE_ID`, `DEVELOPMENT_TEAM`, and `IOS_DEVICE` override
-defaults). Tap to left-click, drag to left-drag, and hold for half a second
-to right-click (Apple Pencil works identically); keyboards, mice, and
-trackpads work as on desktop (`Cmd+1`–`0` and the two keys right of `0` send
-`F1`–`F12`).
+defaults). Tap to left-click, drag to left-drag, hold for half a second to
+right-click, drag with two fingers to pan the map, and pinch to zoom (Apple
+Pencil works for single-contact gestures); keyboards, mice, and trackpads work
+as on desktop (`Cmd+1`–`0` and the two keys right of `0` send `F1`–`F12`).
 
 ## Settings
 

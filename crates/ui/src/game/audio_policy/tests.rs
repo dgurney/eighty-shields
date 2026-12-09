@@ -10,7 +10,7 @@ use civ3_engine::audio::Sound;
 use civ3_engine::engine_statics;
 use civ3_engine::state::EngineState;
 use civ3_game::state::{GameState, PopupChoicesHook};
-use civ3_io::config::{self, MenuMusic, RemasterSettings};
+use civ3_io::config::{self, EdgeScroll, MenuMusic, RemasterSettings};
 use civ3_jgl::graphsy::Graphsy;
 
 use crate::engine::window_state::SystemHook;
@@ -226,6 +226,7 @@ fn check_menu_music() {
 				scale: 0.0,
 				skip_intro: false,
 				menu_music,
+				edge_scroll: EdgeScroll::Always,
 				start_science: 50,
 				start_luxury: 0,
 			}));

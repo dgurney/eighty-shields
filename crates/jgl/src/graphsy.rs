@@ -184,11 +184,23 @@ pub trait EventSink: Game {
 	fn key(&mut self, key: u32, down: u32) -> u32;
 	fn character(&mut self, character: u32) -> u32;
 	fn mouse_move(&mut self, x: i32, y: i32) -> u32;
-	fn wheel(&mut self, delta: i32, x: i32, y: i32) -> u32;
+	fn wheel(&mut self, delta_x: i32, delta_y: i32, x: i32, y: i32) -> u32;
 	fn left_down(&mut self, twice: u32, x: i32, y: i32) -> u32;
 	fn left_up(&mut self, x: i32, y: i32) -> u32;
 	fn right_down(&mut self, twice: u32, x: i32, y: i32) -> u32;
 	fn right_up(&mut self, x: i32, y: i32) -> u32;
+	fn middle_down(&mut self, _x: i32, _y: i32) -> u32 {
+		0
+	}
+	fn middle_up(&mut self, _x: i32, _y: i32) -> u32 {
+		0
+	}
+	fn map_pan(&mut self, _dx: i32, _dy: i32) -> u32 {
+		0
+	}
+	fn map_zoom(&mut self, _zoom_in: bool) -> u32 {
+		0
+	}
 	/// (state, minimized): the window's activation.
 	fn activate(&mut self, state: u32, minimized: u32) -> u32;
 	/// An engine timer's tick: the host's tick object that the timer

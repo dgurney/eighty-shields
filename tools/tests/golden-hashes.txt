@@ -2109,9 +2109,9 @@ victory_status_ranking_scroll: value hash fe396ab811ba7541
 victory_status_ranking_scroll: value hash fe396ab811ba7541
 victory_status_ranking_scroll: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
-sp remastersettings key 6ad5c0cf9b85c8f18a48ef00a0da20f60c9ca6eef0e5564d6c3e2f22cbd86b6b
+sp remastersettings key 140f31c52c21d1145b7d56359ae95747ee0392c9b27433e093e68fa50f72e098
 remastersettings: value hash 6a3a67f0cf7ef916
-remastersettings: value hash b1db9a2b49112ad5
+remastersettings: value hash 306fb813876412ba
 remastersettings: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 mp lan key 0c008a4c8d0e9ef41f55de9cc56bcc5e162e3498ad888b1fa297832bed5b2658
@@ -2173,11 +2173,11 @@ wide/b: value hash b7b1d6f8637c2f89
 wide/b: save 00cd9111c5368414310322863d5eb26153a761f383197ba2f9e093488d94d2d0 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
 wide/b: save f3f19b9b277df400d4d884ea52ca84ecf9d3b296a6a21c6b776328802c6c1a6c Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
 
-mp start_rates key de4ab75ba067e00f8462015be20e7cee6de6d50082a544a56d1a085166da1c01
-start_rates/a: value hash 6b77116557e7e240
-start_rates/a: value hash a90aa8a681260f55
-start_rates/b: value hash d174749567f6af52
-start_rates/b: value hash 847feb69910dd865
+mp start_rates key dfe29a9aab432373d0e82101d53edfe974f5eefe6f6c0c16f46586a2f4c3187a
+start_rates/a: value hash 19233956d046996d
+start_rates/a: value hash 467f1573e85405d6
+start_rates/b: value hash 75cc03604fecf29e
+start_rates/b: value hash 19d0a3be3c228828
 
 mp newgame key 2071a95f3c00ddf1d1b5791317651ac128a0fbcf4f19df807e4586f0f8a3da82
 newgame/a: value hash 72e2528a79ff9531

@@ -30,7 +30,10 @@ struct Input {
 	button_holders: [u8; 5],
 	last_click: Option<(u32, u32, i32, i32)>,
 	pointer: (i32, i32),
-	wheel: f32,
+	wheel_x: f32,
+	wheel_y: f32,
+	touch_pan_x: f32,
+	touch_pan_y: f32,
 	cursor_count: i32,
 	cursor: u32,
 }
@@ -41,7 +44,10 @@ static INPUT: Mutex<Input> = Mutex::new(Input {
 	button_holders: [0; 5],
 	last_click: None,
 	pointer: (0, 0),
-	wheel: 0.0,
+	wheel_x: 0.0,
+	wheel_y: 0.0,
+	touch_pan_x: 0.0,
+	touch_pan_y: 0.0,
 	cursor_count: 0,
 	cursor: 0,
 });
@@ -221,24 +227,34 @@ fn on_motion(event: SDL_MouseMotionEvent) {
 }
 
 fn on_wheel(event: SDL_MouseWheelEvent) {
-	let (x, y, notches) = {
+	let (x, y, wheel_x, wheel_y) = {
 		let mut input = INPUT.lock().unwrap();
-		input.wheel += if event.direction == SDL_MOUSEWHEEL_FLIPPED {
-			-event.y
+		let sign = if event.direction == SDL_MOUSEWHEEL_FLIPPED {
+			-1.0
 		} else {
-			event.y
+			1.0
 		};
-		let notches = input.wheel as i32;
-		if notches == 0 {
+		input.wheel_x += event.x * sign * 120.0;
+		input.wheel_y += event.y * sign * 120.0;
+		let dx = input.wheel_x.trunc() as i32;
+		let dy = input.wheel_y.trunc() as i32;
+		if dx == 0 && dy == 0 {
 			return;
 		}
-		input.wheel -= notches as f32;
-		(input.pointer.0, input.pointer.1, notches)
+		input.wheel_x -= dx as f32;
+		input.wheel_y -= dy as f32;
+		(
+			input.pointer.0,
+			input.pointer.1,
+			dx.clamp(i32::from(i16::MIN), i32::from(i16::MAX)),
+			dy.clamp(i32::from(i16::MIN), i32::from(i16::MAX)),
+		)
 	};
 	window::enqueue_input(Event {
 		x: i32::from(x as i16),
 		y: i32::from(y as i16),
-		wheel: i32::from(notches.wrapping_mul(120) as i16),
+		wheel: wheel_y,
+		wheel_x,
 		..Event::new(Kind::Wheel)
 	});
 }
@@ -265,9 +281,51 @@ struct TouchActions {
 impl TouchActions {
 	fn feed(self) {
 		for action in self.actions {
-			if action.kind == gesture::Kind::Feedback {
-				haptic::long_press();
-				continue;
+			match action.kind {
+				gesture::Kind::Feedback => {
+					haptic::long_press();
+					continue;
+				}
+				gesture::Kind::Pan => {
+					if overlay::visible() {
+						continue;
+					}
+					let (dx, dy) = display::window_delta_to_screen(action.point.x, action.point.y);
+					let (px, py) = {
+						let mut input = INPUT.lock().unwrap();
+						// Dragging fingers right/down pulls the map right/down, decreasing scroll.
+						input.touch_pan_x -= dx;
+						input.touch_pan_y -= dy;
+						let px = input.touch_pan_x.trunc() as i32;
+						let py = input.touch_pan_y.trunc() as i32;
+						input.touch_pan_x -= px as f32;
+						input.touch_pan_y -= py as f32;
+						(px, py)
+					};
+					if px != 0 || py != 0 {
+						window::enqueue_input(Event {
+							x: px,
+							y: py,
+							..Event::new(Kind::MapPan)
+						});
+					}
+					continue;
+				}
+				gesture::Kind::ZoomIn | gesture::Kind::ZoomOut => {
+					if overlay::visible() {
+						continue;
+					}
+					window::enqueue_input(Event {
+						wheel: if action.kind == gesture::Kind::ZoomIn {
+							1
+						} else {
+							-1
+						},
+						..Event::new(Kind::MapZoom)
+					});
+					continue;
+				}
+				gesture::Kind::Move | gesture::Kind::Down | gesture::Kind::Up => {}
 			}
 			let event = sdl::Event::touch_mouse(self.window_id, self.device, action);
 			if event.to_overlay(SCRIPT_DEVICE) {
@@ -350,6 +408,8 @@ pub fn focus(gained: bool, host: bool) {
 		let mut input = INPUT.lock().unwrap();
 		input.async_keys.fill(0);
 		input.button_holders.fill(0);
+		input.touch_pan_x = 0.0;
+		input.touch_pan_y = 0.0;
 	}
 	window::post_activation(gained);
 }

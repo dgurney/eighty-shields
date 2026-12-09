@@ -22,6 +22,14 @@ pub enum MenuMusic {
 	Civ3,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EdgeScroll {
+	#[default]
+	Always,
+	Fullscreen,
+	Off,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Backend {
 	#[default]
@@ -43,6 +51,11 @@ const MENU_MUSICS: [(&str, MenuMusic); 3] = [
 	("conquests", MenuMusic::Conquests),
 	("ptw", MenuMusic::Ptw),
 	("civ3", MenuMusic::Civ3),
+];
+const EDGE_SCROLLS: [(&str, EdgeScroll); 3] = [
+	("always", EdgeScroll::Always),
+	("fullscreen", EdgeScroll::Fullscreen),
+	("off", EdgeScroll::Off),
 ];
 const BACKENDS: [(&str, Backend); 3] = [
 	("auto", Backend::Auto),
@@ -69,6 +82,7 @@ const DEFAULT_MCP_PORT: u16 = 0;
 pub struct Config {
 	pub skip_intro: bool,
 	pub menu_music: MenuMusic,
+	pub edge_scroll: EdgeScroll,
 	// Percentages: multiples of 10 that together make at most 100.
 	pub start_science: i32,
 	pub start_luxury: i32,
@@ -95,6 +109,7 @@ impl Default for Config {
 		Self {
 			skip_intro: false,
 			menu_music: MenuMusic::Conquests,
+			edge_scroll: EdgeScroll::Always,
 			start_science: 50,
 			start_luxury: 0,
 			fullscreen: false,
@@ -121,6 +136,7 @@ fn settings_text(c: &Config) -> String {
 	let Config {
 		skip_intro,
 		menu_music,
+		edge_scroll,
 		start_science,
 		start_luxury,
 		fullscreen,
@@ -147,6 +163,7 @@ fn settings_text(c: &Config) -> String {
 	let integer_scale = u8::from(*integer_scale);
 	let allow_uncompared_builds = u8::from(*allow_uncompared_builds);
 	let menu_music = menu_music_name(*menu_music);
+	let edge_scroll = edge_scroll_name(*edge_scroll);
 	let backend = BACKENDS
 		.iter()
 		.find(|(_, value)| value == backend)
@@ -165,6 +182,8 @@ fn settings_text(c: &Config) -> String {
 SkipIntro={skip_intro}
 ; Main menu music: conquests, ptw, civ3
 MenuMusic={menu_music}
+; Map edge scrolling: always, fullscreen, off
+EdgeScroll={edge_scroll}
 
 [NewGame]
 ; Starting rates for new games (0-100%, steps of 10, sum <= 100)
@@ -278,6 +297,14 @@ fn menu_music_name(music: MenuMusic) -> &'static str {
 		.0
 }
 
+fn edge_scroll_name(edge_scroll: EdgeScroll) -> &'static str {
+	EDGE_SCROLLS
+		.iter()
+		.find(|(_, value)| *value == edge_scroll)
+		.unwrap()
+		.0
+}
+
 fn choice<T: Copy>(out: &mut T, value: &str, choices: &[(&str, T)]) -> Result<(), String> {
 	let (_, matched) = choices
 		.iter()
@@ -350,6 +377,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			let status = match (section.as_str(), key.as_str()) {
 				("general", "skipintro") => boolean(&mut config.skip_intro, &value),
 				("general", "menumusic") => choice(&mut config.menu_music, &value, &MENU_MUSICS),
+				("general", "edgescroll") => choice(&mut config.edge_scroll, &value, &EDGE_SCROLLS),
 				("newgame", "science") => {
 					invalid_rates |= !start_rate(&mut config.start_science, &value);
 					Ok(())
@@ -549,6 +577,7 @@ pub struct RemasterSettings {
 	pub scale: f64,
 	pub skip_intro: bool,
 	pub menu_music: MenuMusic,
+	pub edge_scroll: EdgeScroll,
 	pub start_science: i32,
 	pub start_luxury: i32,
 }
@@ -559,6 +588,7 @@ impl RemasterSettings {
 		config.scale = self.scale;
 		config.skip_intro = self.skip_intro;
 		config.menu_music = self.menu_music;
+		config.edge_scroll = self.edge_scroll;
 		config.start_science = self.start_science;
 		config.start_luxury = self.start_luxury;
 	}
@@ -695,6 +725,11 @@ fn save_remaster_settings(settings: RemasterSettings) -> bool {
 			"MenuMusic",
 			menu_music_name(settings.menu_music).to_owned(),
 		),
+		(
+			"General",
+			"EdgeScroll",
+			edge_scroll_name(settings.edge_scroll).to_owned(),
+		),
 		("NewGame", "Science", settings.start_science.to_string()),
 		("NewGame", "Luxuries", settings.start_luxury.to_string()),
 		(
@@ -761,7 +796,7 @@ mod tests {
 	fn keeps_settings_round_trippable() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, "[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\nMenuMusic=PTW\n[newgame]\nScience=30\nLuxuries=70\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
+		fs::write(&path, "[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\nMenuMusic=PTW\nEdgeScroll=Fullscreen\n[newgame]\nScience=30\nLuxuries=70\n[mcp]\nPort=8642\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
 		assert!(parsed.source.is_some());
@@ -772,6 +807,7 @@ mod tests {
 		assert_eq!(config.present_mode, PresentMode::Mailbox);
 		assert!(config.skip_intro);
 		assert_eq!(config.menu_music, MenuMusic::Ptw);
+		assert_eq!(config.edge_scroll, EdgeScroll::Fullscreen);
 		assert_eq!((config.start_science, config.start_luxury), (30, 70));
 		assert!(!parsed.rates_reset);
 		assert_eq!(config.mcp_port, 8642);
@@ -817,20 +853,21 @@ mod tests {
 	fn diagnostics_use_original_line_numbers_and_validation() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, "# note\r\nx=1\n[Other]\nsetting=4\n[General]\nMenuMusic=gold\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n[MCP]\nPort=65536\n").unwrap();
+		fs::write(&path, "# note\r\nx=1\n[Other]\nsetting=4\n[General]\nMenuMusic=gold\nEdgeScroll=sideways\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n[MCP]\nPort=65536\n").unwrap();
 		let parsed = parse_settings(&path, &mut Config::default());
 		let expected = [
 			"2: setting outside a section",
 			"3: unknown section [other]",
 			"6: menumusic must be one of: conquests, ptw, civ3",
-			"8: fullscreen must be 0 or 1",
-			"9: gamewidth must be a whole number from 0 to 8192",
-			"10: scale must be a number from 0 to 8",
-			"12: backend must be one of: auto, gpu, renderer",
-			"13: expected key=value",
-			"14: unknown setting wrong in [Presentation]",
-			"15: unknown section [audio]",
-			"18: port must be a whole number from 0 to 65535",
+			"7: edgescroll must be one of: always, fullscreen, off",
+			"9: fullscreen must be 0 or 1",
+			"10: gamewidth must be a whole number from 0 to 8192",
+			"11: scale must be a number from 0 to 8",
+			"13: backend must be one of: auto, gpu, renderer",
+			"14: expected key=value",
+			"15: unknown setting wrong in [Presentation]",
+			"16: unknown section [audio]",
+			"19: port must be a whole number from 0 to 65535",
 		];
 		assert_eq!(
 			parsed.errors,

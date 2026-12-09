@@ -271,6 +271,15 @@ impl SurfaceOwner for EngineCalls<'_> {
 	}
 }
 
+/// Host-only state for remaster map panning and smooth wheel scrolling.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MapNavigationState {
+	pub middle_drag: Option<(i32, i32)>,
+	pub wheel_remainder: i32,
+	pub pan_remainder_x: i32,
+	pub pan_remainder_y: i32,
+}
+
 /// The interface's globals, each named after its original symbol: zero
 /// before the game starts but for the original's initialized.data, the
 /// start-up constructing each member where the original does. The windows
@@ -733,6 +742,8 @@ pub struct InterfaceState {
 	/// still takes civ3remaster.ini's starting rates on this machine: the
 	/// host's, which no original global stands for.
 	pub start_rates_pending: u32,
+	/// Host-only map panning and smooth wheel state.
+	pub map_nav: MapNavigationState,
 
 	// The interface's art's and popups' files' own globals.
 	/// The paths that the art loaders read last
@@ -1247,6 +1258,7 @@ impl InterfaceState {
 			replay_city_tile_count: 0,
 			remaster_button: Default::default(),
 			start_rates_pending: 0,
+			map_nav: MapNavigationState::default(),
 			loaded_city_art: FixedString::new(),
 			loaded_city_walls: FixedString::new(),
 			loaded_city_destroyed: FixedString::new(),

@@ -698,6 +698,14 @@ pub fn window_to_screen(x: f32, y: f32) -> (i32, i32) {
 	DISPLAY.lock().borrow().mapping().window_to_screen(x, y)
 }
 
+pub fn window_delta_to_screen(dx: f32, dy: f32) -> (f32, f32) {
+	DISPLAY
+		.lock()
+		.borrow()
+		.mapping()
+		.window_delta_to_screen(dx, dy)
+}
+
 // Screen coordinates mapped to the host window's pixels.
 pub fn screen_to_window(x: i32, y: i32) -> (f32, f32) {
 	DISPLAY.lock().borrow().mapping().screen_to_window(x, y)

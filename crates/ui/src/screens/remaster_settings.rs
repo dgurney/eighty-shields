@@ -1,13 +1,13 @@
 //! The Remaster Settings popup (`crate::remaster_settings`). New code
 //! with no original address: it lets the player adjust the remaster
 //! settings (a new game's starting science and luxuries, Fullscreen, UI
-//! Scale, Skip Intro Movie, Menu Music) from a Civ3-styled popup and saves
-//! them to civ3remaster.ini, along with conquests.ini's WindowsFileBox,
-//! which the game reads but has no control for. A host that is only ever
-//! fullscreen, or has no file dialogs (iOS), leaves out the box it can't
-//! honour; Menu Music is only shown when more than one track exists in the
-//! install. The starting rates keep within the whole as the domestic
-//! advisor's sliders do: one raised past it lowers the other.
+//! Scale, Skip Intro Movie, Menu Music, Edge Scroll) from a Civ3-styled
+//! popup and saves them to civ3remaster.ini, along with conquests.ini's
+//! WindowsFileBox, which the game reads but has no control for. A host that
+//! is only ever fullscreen, or has no file dialogs (iOS), leaves out the
+//! box it can't honour; Menu Music is only shown when more than one track
+//! exists in the install. The starting rates keep within the whole as the
+//! domestic advisor's sliders do: one raised past it lowers the other.
 
 use civ3_base::literals::source::STR_WINDOWS_FILE_BOX;
 use civ3_engine::drawing::DrawingFontRef;
@@ -16,7 +16,7 @@ use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_game::audio_policy::play_sound_effect;
-use civ3_io::config::{MenuMusic, RemasterSettings};
+use civ3_io::config::{EdgeScroll, MenuMusic, RemasterSettings};
 
 use crate::art_loader::draw_sprite;
 use crate::controls::Button;
@@ -89,12 +89,20 @@ pub enum PickerSetting {
 	Science,
 	Luxury,
 	MenuMusic,
+	EdgeScroll,
 }
 
 /// A choice of menu music: its setting value and its label.
 #[derive(Clone, Copy, Debug)]
 pub struct MenuMusicOption {
 	pub value: MenuMusic,
+	pub label: &'static [u8],
+}
+
+/// A choice of map edge scrolling: its setting value and its label.
+#[derive(Clone, Copy, Debug)]
+pub struct EdgeScrollOption {
+	pub value: EdgeScroll,
 	pub label: &'static [u8],
 }
 
@@ -136,10 +144,12 @@ pub struct RemasterSettingsDialog {
 	pub luxury_picker: PickerRef,
 	pub scale_picker: PickerRef,
 	pub menu_music_picker: PickerRef,
+	pub edge_scroll_picker: PickerRef,
 	pub ok_button: Embedded<Button>,
 	pub cancel_button: Embedded<Button>,
 	pub scale_options: Vec<ScaleOption>,
 	pub menu_music_options: Vec<MenuMusicOption>,
+	pub edge_scroll_options: Vec<EdgeScrollOption>,
 	pub checked: [bool; BOX_COUNT],
 	pub shown: [bool; BOX_COUNT],
 	pub file_dialog_was: bool,
@@ -150,6 +160,7 @@ pub struct RemasterSettingsDialog {
 	pub luxury_choice: i32,
 	pub scale_choice: i32,
 	pub menu_music_choice: i32,
+	pub edge_scroll_choice: i32,
 	pub hovered_box: i32,
 	pub accepted: bool,
 	pub box_rows: [Row; BOX_COUNT],
@@ -159,6 +170,7 @@ pub struct RemasterSettingsDialog {
 	pub scale_row: Row,
 	pub scale_note_y: i32,
 	pub menu_music_row: Row,
+	pub edge_scroll_row: Row,
 	pub button_y: i32,
 	pub client_h: i32,
 }
@@ -205,13 +217,18 @@ fn menu_music_drop_height(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	drop_height(cx, dialog(cx, id).menu_music_options.len() as i32)
 }
 
-fn pickers(cx: &UiCx<'_>, id: WindowId) -> [PickerRef; 4] {
+fn edge_scroll_drop_height(cx: &UiCx<'_>, id: WindowId) -> i32 {
+	drop_height(cx, dialog(cx, id).edge_scroll_options.len() as i32)
+}
+
+fn pickers(cx: &UiCx<'_>, id: WindowId) -> [PickerRef; 5] {
 	let d = dialog(cx, id);
 	[
 		d.science_picker,
 		d.luxury_picker,
 		d.scale_picker,
 		d.menu_music_picker,
+		d.edge_scroll_picker,
 	]
 }
 
@@ -263,6 +280,7 @@ impl RemasterSettingsDialog {
 		let ok_h = cx.es.sprites[cx.ui.ok_button_sprites[0]].height;
 		let scale_drop_h = scale_drop_height(cx, id);
 		let menu_music_drop_h = menu_music_drop_height(cx, id);
+		let edge_scroll_drop_h = edge_scroll_drop_height(cx, id);
 		let rates_drop_h = drop_height(cx, RATE_CHOICES);
 		let d = dialog_mut(cx, id);
 		let mut y = PAD_TOP;
@@ -300,6 +318,7 @@ impl RemasterSettingsDialog {
 		if d.menu_music_shown {
 			d.menu_music_row = next(picker_h);
 		}
+		d.edge_scroll_row = next(picker_h);
 		d.button_y = y - ROW_GAP + BUTTONS_GAP;
 		d.client_h = d.button_y + ok_h + PAD_BOTTOM;
 		// The pickers' lists drop inside the popup, which clips them: the
@@ -308,6 +327,7 @@ impl RemasterSettingsDialog {
 			(d.science_row, rates_drop_h),
 			(d.luxury_row, rates_drop_h),
 			(d.scale_row, scale_drop_h),
+			(d.edge_scroll_row, edge_scroll_drop_h),
 		]
 		.into_iter()
 		.map(|(row, drop_h)| row.centred(picker_h) + drop_h + PAD_BOTTOM)
@@ -375,6 +395,38 @@ impl RemasterSettingsDialog {
 			.iter()
 			.position(|option| option.value == cfg.menu_music)
 			.unwrap_or(0) as i32;
+		d.edge_scroll_options = if civ3_window::display::fullscreen_only() {
+			vec![
+				EdgeScrollOption {
+					value: EdgeScroll::Always,
+					label: b"Always",
+				},
+				EdgeScrollOption {
+					value: EdgeScroll::Off,
+					label: b"Off",
+				},
+			]
+		} else {
+			vec![
+				EdgeScrollOption {
+					value: EdgeScroll::Always,
+					label: b"Always",
+				},
+				EdgeScrollOption {
+					value: EdgeScroll::Fullscreen,
+					label: b"Fullscreen only",
+				},
+				EdgeScrollOption {
+					value: EdgeScroll::Off,
+					label: b"Off",
+				},
+			]
+		};
+		d.edge_scroll_choice = d
+			.edge_scroll_options
+			.iter()
+			.position(|option| option.value == cfg.edge_scroll)
+			.unwrap_or(0) as i32;
 	}
 
 	/// A picker made at its row, beside its label, with its choices, given
@@ -394,6 +446,7 @@ impl RemasterSettingsDialog {
 				PickerSetting::Luxury => d.luxury_picker,
 				PickerSetting::Scale => d.scale_picker,
 				PickerSetting::MenuMusic => d.menu_music_picker,
+				PickerSetting::EdgeScroll => d.edge_scroll_picker,
 			}
 		};
 		let own = picker_fields(cx, picker);
@@ -456,6 +509,20 @@ impl RemasterSettingsDialog {
 			let menu_music = PickerSetting::MenuMusic;
 			RemasterSettingsDialog::setup_picker(cx, id, menu_music, &tracks, menu_music_row, true);
 		}
+		let edge_scroll_row = dialog(cx, id).edge_scroll_row;
+		let modes: Vec<Vec<u8>> = dialog(cx, id)
+			.edge_scroll_options
+			.iter()
+			.map(|o| o.label.to_vec())
+			.collect();
+		RemasterSettingsDialog::setup_picker(
+			cx,
+			id,
+			PickerSetting::EdgeScroll,
+			&modes,
+			edge_scroll_row,
+			true,
+		);
 	}
 
 	/// A starting rate chosen, in tenths: the other lowered where the two
@@ -567,11 +634,13 @@ impl RemasterSettingsDialog {
 			luxury_picker,
 			scale_picker,
 			menu_music_picker,
+			edge_scroll_picker,
 			science_choice,
 			luxury_choice,
 			scale_choice,
 			menu_music_shown,
 			menu_music_choice,
+			edge_scroll_choice,
 		) = {
 			let d = dialog(cx, id);
 			(
@@ -579,11 +648,13 @@ impl RemasterSettingsDialog {
 				d.luxury_picker,
 				d.scale_picker,
 				d.menu_music_picker,
+				d.edge_scroll_picker,
 				d.science_choice,
 				d.luxury_choice,
 				d.scale_choice,
 				d.menu_music_shown,
 				d.menu_music_choice,
+				d.edge_scroll_choice,
 			)
 		};
 		Picker::select(cx, science_picker, science_choice);
@@ -592,6 +663,7 @@ impl RemasterSettingsDialog {
 		if menu_music_shown {
 			Picker::select(cx, menu_music_picker, menu_music_choice);
 		}
+		Picker::select(cx, edge_scroll_picker, edge_scroll_choice);
 		dispatch::open(cx, ok, 0);
 		dispatch::open(cx, cancel, 0);
 		dispatch::run(cx, id, 0, None, None);
@@ -603,6 +675,7 @@ impl RemasterSettingsDialog {
 		if menu_music_shown {
 			Picker::close_field(cx, menu_music_picker);
 		}
+		Picker::close_field(cx, edge_scroll_picker);
 		dispatch::reset(cx, ok);
 		dispatch::reset(cx, cancel);
 		Form::reset_form(cx, id);
@@ -626,6 +699,7 @@ impl RemasterSettingsDialog {
 			} else {
 				current.menu_music
 			},
+			edge_scroll: d.edge_scroll_options[d.edge_scroll_choice as usize].value,
 			start_science: d.science_choice * 10,
 			start_luxury: d.luxury_choice * 10,
 		};
@@ -746,6 +820,8 @@ impl RemasterSettingsDialog {
 			let y = d.menu_music_row.text_y(cx, body);
 			draw_text(cx, body, COLOR_INK, b"Menu Music", PAD_X, y);
 		}
+		let edge_scroll_y = dialog(cx, id).edge_scroll_row.text_y(cx, body);
+		draw_text(cx, body, COLOR_INK, b"Edge Scroll", PAD_X, edge_scroll_y);
 	}
 
 	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: the box under the
@@ -841,6 +917,7 @@ impl RemasterSettingsDialog {
 		let d = dialog_mut(cx, id);
 		d.scale_options = Vec::new();
 		d.menu_music_options = Vec::new();
+		d.edge_scroll_options = Vec::new();
 		d.checked = [false; BOX_COUNT];
 		d.shown = [false; BOX_COUNT];
 		d.file_dialog_was = false;
@@ -851,6 +928,7 @@ impl RemasterSettingsDialog {
 		d.luxury_choice = 0;
 		d.scale_choice = 0;
 		d.menu_music_choice = 0;
+		d.edge_scroll_choice = 0;
 		d.hovered_box = -1;
 		d.accepted = false;
 		d.box_rows = [Row::default(); BOX_COUNT];
@@ -860,6 +938,7 @@ impl RemasterSettingsDialog {
 		d.scale_row = Row::default();
 		d.scale_note_y = 0;
 		d.menu_music_row = Row::default();
+		d.edge_scroll_row = Row::default();
 		d.button_y = 0;
 		d.client_h = 0;
 	}
@@ -878,6 +957,7 @@ impl RemasterSettingsDialog {
 		let d = dialog_mut(cx, id);
 		d.scale_options = Vec::new();
 		d.menu_music_options = Vec::new();
+		d.edge_scroll_options = Vec::new();
 		Form::destruct(cx, id);
 	}
 }
@@ -891,6 +971,7 @@ impl WindowClass for RemasterSettingsDialog {
 		let luxury_picker = picker();
 		let scale_picker = picker();
 		let menu_music_picker = picker();
+		let edge_scroll_picker = picker();
 		let ok_button = windows.make::<Button>(es);
 		let cancel_button = windows.make::<Button>(es);
 		Self {
@@ -899,10 +980,12 @@ impl WindowClass for RemasterSettingsDialog {
 			luxury_picker,
 			scale_picker,
 			menu_music_picker,
+			edge_scroll_picker,
 			ok_button,
 			cancel_button,
 			scale_options: Vec::new(),
 			menu_music_options: Vec::new(),
+			edge_scroll_options: Vec::new(),
 			checked: [false; BOX_COUNT],
 			shown: [false; BOX_COUNT],
 			file_dialog_was: false,
@@ -913,6 +996,7 @@ impl WindowClass for RemasterSettingsDialog {
 			luxury_choice: 0,
 			scale_choice: 0,
 			menu_music_choice: 0,
+			edge_scroll_choice: 0,
 			hovered_box: 0,
 			accepted: false,
 			box_rows: [Row::default(); BOX_COUNT],
@@ -922,6 +1006,7 @@ impl WindowClass for RemasterSettingsDialog {
 			scale_row: Row::default(),
 			scale_note_y: 0,
 			menu_music_row: Row::default(),
+			edge_scroll_row: Row::default(),
 			button_y: 0,
 			client_h: 0,
 		}
@@ -957,6 +1042,7 @@ impl RemasterPicker {
 			match setting {
 				PickerSetting::Scale => dialog_mut(cx, owner).scale_choice = chosen,
 				PickerSetting::MenuMusic => dialog_mut(cx, owner).menu_music_choice = chosen,
+				PickerSetting::EdgeScroll => dialog_mut(cx, owner).edge_scroll_choice = chosen,
 				PickerSetting::Science => {
 					RemasterSettingsDialog::choose_rate(cx, owner, true, chosen)
 				}
