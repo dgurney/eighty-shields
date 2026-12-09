@@ -65,7 +65,7 @@ fn save() {
 		return;
 	};
 	let script = format!(
-		"{OPEN};click 600 289;wait idle;click 580 428;wait idle;click 600 325;wait idle;click 580 447;wait idle;click 360 375;wait idle;click 685 407;wait idle;click 580 479;wait idle;click 360 439;wait idle;click 360 467;wait idle;click 600 500;wait idle;click 580 544;wait idle;click 663 554;wait idle"
+		"{OPEN};click 600 271;wait idle;click 580 410;wait idle;click 600 307;wait idle;click 580 429;wait idle;click 360 357;wait idle;click 685 389;wait idle;click 580 461;wait idle;click 360 421;wait idle;click 360 449;wait idle;click 600 482;wait idle;click 580 526;wait idle;click 600 518;wait idle;click 580 562;wait idle;click 663 572;wait idle"
 	);
 	let (saved, prefs) = play(&case, "[Debug]\nUpdateRate=90\n", &script);
 	expect_in(&prefs, "WindowsFileBox=1");
@@ -73,6 +73,7 @@ fn save() {
 		"[General]\n",
 		"\nSkipIntro=1\n",
 		"\nMenuMusic=ptw\n",
+		"\nEdgeScroll=fullscreen\n",
 		"\nScience=40\nLuxuries=60\n",
 		"\nFullscreen=1\n",
 		"\nScale=1.5\n",
@@ -90,7 +91,7 @@ fn rates_kept_whole() {
 		return;
 	};
 	let script =
-		format!("{OPEN};click 600 289;wait idle;click 580 462;wait idle;click 663 554;wait idle");
+		format!("{OPEN};click 600 271;wait idle;click 580 444;wait idle;click 663 572;wait idle");
 	let (saved, _) = play(&case, "[NewGame]\nScience=30\nLuxuries=40\n", &script);
 	expect_in(&saved, "\nScience=90\nLuxuries=10\n");
 }
@@ -101,9 +102,9 @@ fn cancel() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	let initial = "[General]\nSkipIntro=0\nMenuMusic=conquests\n[Display]\nFullscreen=0\nScale=1\n";
+	let initial = "[General]\nSkipIntro=0\nMenuMusic=conquests\nEdgeScroll=always\n[Display]\nFullscreen=0\nScale=1\n";
 	let script = format!(
-		"{OPEN};click 600 289;wait idle;click 580 428;wait idle;click 360 375;wait idle;click 360 439;wait idle;click 360 467;wait idle;click 600 500;wait idle;click 580 544;wait idle;key ESCAPE;wait idle"
+		"{OPEN};click 600 271;wait idle;click 580 410;wait idle;click 360 357;wait idle;click 360 421;wait idle;click 360 449;wait idle;click 600 482;wait idle;click 580 526;wait idle;click 600 518;wait idle;click 580 562;wait idle;key ESCAPE;wait idle"
 	);
 	let (saved, prefs) = play(&case, initial, &script);
 	assert!(
@@ -122,10 +123,10 @@ fn fixed_scale() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	// The disabled Scale picker clicked, and where its list would open below
-	// the last row, then SkipIntro toggled and OK.
+	// The disabled Scale picker clicked, and where its list would open over
+	// its note, then SkipIntro toggled and OK.
 	let script = format!(
-		"{OPEN};click 600 398;wait idle;click 580 535;wait idle;click 360 448;wait idle;click 663 563;wait idle"
+		"{OPEN};click 600 380;wait idle;click 580 404;wait idle;click 360 430;wait idle;click 663 581;wait idle"
 	);
 	let (saved, _) = play(
 		&case,
@@ -149,7 +150,7 @@ fn menu_music_omits_missing_track() {
 		return;
 	};
 	let script =
-		format!("{OPEN};click 600 507;wait idle;click 580 551;wait idle;click 663 548;wait idle");
+		format!("{OPEN};click 600 482;wait idle;click 580 526;wait idle;click 663 572;wait idle");
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=conquests\n",
@@ -166,7 +167,7 @@ fn menu_music_hidden_when_only_one_track() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	let script = format!("{OPEN};click 360 458;wait idle;click 663 535;wait idle");
+	let script = format!("{OPEN};click 360 439;wait idle;click 663 554;wait idle");
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=ptw\n",

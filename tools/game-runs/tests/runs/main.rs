@@ -8,6 +8,7 @@
 //! CIV3_DIR.
 
 mod launch;
+mod map_navigation;
 mod mcp;
 mod remaster_settings;
 mod start_rates;

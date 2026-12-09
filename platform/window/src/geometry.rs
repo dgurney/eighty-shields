@@ -175,6 +175,13 @@ impl Mapping {
 		}
 	}
 
+	pub fn window_delta_to_screen(&self, dx: f32, dy: f32) -> (f32, f32) {
+		(
+			dx * self.x_ratio * self.screen.width as f32 / self.rect.width().max(1) as f32,
+			dy * self.y_ratio * self.screen.height as f32 / self.rect.height().max(1) as f32,
+		)
+	}
+
 	pub fn screen_to_window(&self, x: i32, y: i32) -> (f32, f32) {
 		(
 			(self.rect.left as f32
@@ -255,6 +262,8 @@ mod tests {
 			mapping.window_area_to_screen(Rect::sized(100, 0, 700, 780)),
 			Rect::sized(64, 0, 896, 749)
 		);
+		let (dx, dy) = mapping.window_delta_to_screen(100.0, 50.0);
+		assert!((dx - 128.0).abs() < 1e-4 && (dy - 48.0).abs() < 1e-4);
 		assert_eq!(
 			Layout {
 				integer_scale: true,

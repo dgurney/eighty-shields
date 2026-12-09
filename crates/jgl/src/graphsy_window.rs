@@ -39,6 +39,8 @@ pub fn handle(sink: &mut dyn EventSink, e: &Event) {
 				sink.left_down(twice, e.x, e.y);
 			} else if e.button == button::RIGHT {
 				sink.right_down(twice, e.x, e.y);
+			} else if e.button == button::MIDDLE {
+				sink.middle_down(e.x, e.y);
 			}
 		}
 		EventKind::ButtonUp => {
@@ -46,10 +48,18 @@ pub fn handle(sink: &mut dyn EventSink, e: &Event) {
 				sink.left_up(e.x, e.y);
 			} else if e.button == button::RIGHT {
 				sink.right_up(e.x, e.y);
+			} else if e.button == button::MIDDLE {
+				sink.middle_up(e.x, e.y);
 			}
 		}
 		EventKind::Wheel => {
 			sink.wheel(e.wheel, e.x, e.y);
+		}
+		EventKind::MapPan => {
+			sink.map_pan(e.x, e.y);
+		}
+		EventKind::MapZoom => {
+			sink.map_zoom(e.wheel > 0);
 		}
 		EventKind::TimerTick => {
 			EventSink::timer(sink, e.tick_object);

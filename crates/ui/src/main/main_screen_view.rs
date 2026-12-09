@@ -9,6 +9,7 @@ use civ3_game::map::{Map, wrap_coord};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::{GameState, find_unit, scenario};
 use civ3_game::unit::{Unit, UnitRef};
+use civ3_io::config::EdgeScroll;
 
 use crate::animator_state::Animator;
 use crate::city_form::CityForm;
@@ -316,8 +317,13 @@ impl MainScreen {
 	/// by twice the tile's size over the distance to the edge plus one,
 	/// centred anew where that moved it (0x004de430).
 	pub fn edge_scroll(cx: &mut UiCx<'_>, id: WindowId) {
-		if !civ3_window::has_focus() {
+		if !civ3_window::has_focus() || cx.ui.map_pan_drag.is_some() {
 			return;
+		}
+		match civ3_io::config::current().edge_scroll {
+			EdgeScroll::Always => {}
+			EdgeScroll::Fullscreen if civ3_window::display::fullscreen() => {}
+			EdgeScroll::Fullscreen | EdgeScroll::Off => return,
 		}
 		let (mut x, mut y) = (screen(cx, id).scroll_x, screen(cx, id).scroll_y);
 		let (mut px, mut py) = (0, 0);

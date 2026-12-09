@@ -7,9 +7,10 @@
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use civ3_game_runs::{Case, Running};
+use regex_lite::Regex;
 
 use crate::{expect_in, expect_not_in};
 
@@ -80,29 +81,26 @@ fn key(name: &str) -> String {
 }
 
 /// The game started on the bench overlay with the settings `settings`, its
-/// MCP server listening, and its input recorded in the scratch folder's
-/// session.txt.
+/// MCP server bound to an OS-assigned port (`CIV3R_MCP=0`), and its input
+/// recorded in the scratch folder's session.txt.
 fn start(case: &Case, settings: &str) -> (Running, Client) {
 	let overlay = case.bench_overlay("ov_mcp");
 	let path = case.scratch().join("civ3remaster.ini");
 	std::fs::write(&path, settings).unwrap();
-	let port = free_port();
 	let mut command = case.command();
 	command
 		.env("CIV3R_OVERLAY", &overlay)
 		.env("CIV3R_SETTINGS", &path)
 		.env("CIV3R_CONTROL_LOG", case.scratch().join("session.txt"))
-		.env("CIV3R_MCP", port.to_string());
-	let running = case.spawn(command);
-	let client = Client {
-		address: SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
-	};
-	let up = Instant::now() + Duration::from_secs(30);
-	while TcpStream::connect(client.address).is_err() {
-		assert!(Instant::now() < up, "the MCP server never listened");
-		std::thread::sleep(Duration::from_millis(50));
-	}
-	(running, client)
+		.env("CIV3R_MCP", "0");
+	let mut running = case.spawn(command);
+	let pattern = Regex::new(r"MCP: serving at http://(127\.0\.0\.1:\d+)/mcp\n").unwrap();
+	let address = running.wait_output(|output| {
+		pattern
+			.captures(output)
+			.and_then(|c| c[1].parse::<SocketAddr>().ok())
+	});
+	(running, Client { address })
 }
 
 /// The window closed and its REALLYQUIT answered Yes, which ends the game
@@ -258,29 +256,37 @@ fn settings_port_outside_deterministic_runs() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	let port = free_port();
-	let path = case.scratch().join("civ3remaster.ini");
-	std::fs::write(&path, format!("[MCP]\nPort={port}\n")).unwrap();
-	let serving = format!("MCP: serving at http://127.0.0.1:{port}/mcp");
 	for deterministic in [true, false] {
 		let name = if deterministic {
 			"deterministic"
 		} else {
 			"real_time"
 		};
-		let overlay = case.scratch().join(format!("ov_{name}"));
-		std::fs::create_dir(&overlay).unwrap();
-		let mut command = case.command();
-		command
-			.env("CIV3R_OVERLAY", &overlay)
-			.env("CIV3R_SETTINGS", &path)
-			.env("CIV3R_DETERMINISTIC", if deterministic { "1" } else { "0" })
-			.env("CIV3R_SCRIPT", "quit");
-		let log = case.run_ok(name, command);
-		if deterministic {
-			expect_not_in(&log, &serving);
-		} else {
+		for attempt in 0..3 {
+			let port = free_port();
+			let path = case
+				.scratch()
+				.join(format!("civ3remaster_{name}_{attempt}.ini"));
+			std::fs::write(&path, format!("[MCP]\nPort={port}\n")).unwrap();
+			let serving = format!("MCP: serving at http://127.0.0.1:{port}/mcp");
+			let overlay = case.scratch().join(format!("ov_{name}_{attempt}"));
+			std::fs::create_dir(&overlay).unwrap();
+			let mut command = case.command();
+			command
+				.env("CIV3R_OVERLAY", &overlay)
+				.env("CIV3R_SETTINGS", &path)
+				.env("CIV3R_DETERMINISTIC", if deterministic { "1" } else { "0" })
+				.env("CIV3R_SCRIPT", "quit");
+			let log = case.run_ok(name, command);
+			if deterministic {
+				expect_not_in(&log, &serving);
+				break;
+			}
+			if log.contains("(the settings' [MCP] Port); going on without it") && attempt < 2 {
+				continue;
+			}
 			expect_in(&log, &serving);
+			break;
 		}
 	}
 }
