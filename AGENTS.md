@@ -105,7 +105,7 @@ shared across checkouts/worktrees and checked by `tools/hooks/pre-push`.
 | Full gate + receipt | `tools/tests/tool.sh golden gate` |
 | Workspace tests | `cargo test --workspace --release --locked` |
 | One rule group | `cargo test -p civ3-game --test rules <group>` (or `-p civ3-app`) |
-| Tooling tests | `cargo test --workspace --release --locked` (in `tools/tester`) |
+| Tooling tests | `cargo test --release --locked -p civ3-golden` |
 | Session hashes | `tools/tests/tool.sh golden verify [--sessions=...] [build]` |
 | Save round-trips | `tools/tests/tool.sh golden roundtrip [--saves=...] [build]` |
 | Compare two builds | `tools/tests/tool.sh golden [mp] check --oracle=<ref> <build>` |

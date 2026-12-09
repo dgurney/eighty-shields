@@ -26,6 +26,7 @@ members = [
 	"tools/game-runs",
 	"tools/slot",
 	"tools/stamp",
+	"tools/tester/crates/golden",
 ]
 resolver = "3"
 

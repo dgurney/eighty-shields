@@ -14,7 +14,7 @@ fi
 target=${CARGO_TARGET_DIR:-$tester/target}
 mkdir -p "$target"
 target=$(cd "$target" && pwd)
-cargo build --quiet --release --locked -p civ3-golden --target-dir "$target" --manifest-path "$tester/Cargo.toml"
+cargo build --quiet --release --locked -p civ3-golden --target-dir "$target" --manifest-path "$repo/Cargo.toml"
 tool=$target/release/civ3-golden
 if [[ ${1:-} == --path ]]; then
 	echo "$tool"

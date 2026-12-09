@@ -25,6 +25,7 @@ exe=$1
 game=$(cd "$2" && pwd -P)
 app=$3
 tools=$(cd "$(dirname "$0")" && pwd -P)
+repo=$(cd "$tools/.." && pwd -P)
 bundle_id=${IOS_BUNDLE_ID:-dev.gurney.civ3remaster}
 if [[ ! -f $game/Conquests/Civ3Conquests.exe ]]; then
 	echo "bundle-ios.sh: $game is not a Civilization III Complete install" >&2
@@ -90,6 +91,15 @@ done
 # events), and the Documents folder is the player's in the Files app. The
 # empty launch screen is what makes iOS give the app the whole screen at its
 # size.
+version=$(awk -F'"' '
+	/^\[workspace\.package\]/ { s = 1; next }
+	/^\[/ { s = 0 }
+	s && /^version[[:space:]]*=/ { print $2; exit }
+' "$repo/Cargo.toml")
+if [[ -z $version ]]; then
+	echo "bundle-ios.sh: cannot read version from $repo/Cargo.toml" >&2
+	exit 1
+fi
 cat >"$root/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -102,8 +112,8 @@ cat >"$root/Info.plist" <<EOF
 	<key>CFBundleName</key><string>Civ3 Remaster</string>
 	<key>CFBundleDisplayName</key><string>Civilization III</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.1.0</string>
-	<key>CFBundleVersion</key><string>1.1.0</string>
+	<key>CFBundleShortVersionString</key><string>$version</string>
+	<key>CFBundleVersion</key><string>$version</string>
 	<key>CFBundleSupportedPlatforms</key><array><string>$supported</string></array>
 	$icon
 	<key>LSRequiresIPhoneOS</key><true/>

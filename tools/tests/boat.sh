@@ -48,7 +48,7 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		export CIV3R_BOAT_RUN=$run
 		cd "$root/source"
 		printf 'Frozen source: %s/src; build source: %s/source\n' "$run" "$root"
-		cargo build --release --locked --manifest-path tools/tester/Cargo.toml -p civ3-golden
+		cargo build --release --locked -p civ3-golden
 		stable_cargo_reports
 		exec "$CARGO_TARGET_DIR/release/civ3-golden" golden lock "Boat $mode in $run" -- \
 			bash "$root/source/tools/tests/boat.sh" --worker "$mode" "$@"

@@ -354,6 +354,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "civ3-golden"
+version = "1.1.0"
+dependencies = [
+ "civ3-slot",
+ "libc",
+ "sha2",
+]
+
+[[package]]
 name = "civ3-io"
 version = "1.1.0"
 dependencies = [

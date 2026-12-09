@@ -13,7 +13,7 @@ tools/tests/tool.sh golden gate [--no-build] [--fresh] [<target dir>]
 Required before pushing changes to `crates/`, `Cargo.toml`, or `tools/tester/`
 to `main`. Under the heavy-work lock, it runs one fail-fast job pool:
 
-- **Tooling tests:** `cargo test --workspace --release --locked` in `tools/tester`.
+- **Tooling tests:** `cargo test --release --locked -p civ3-golden`.
 - **Formatting:** `cargo +stable fmt --all --check`.
 - **Build & verify (cargo target directory `target` by default, `cargo build
   --release` with stable Rust):** runs the workspace tests (below), all 135

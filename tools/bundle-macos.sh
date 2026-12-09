@@ -108,6 +108,15 @@ done
 
 # The libraries need the macOS the executable was built for.
 minos=$(otool -l "$exe" | awk '/LC_BUILD_VERSION/ {b = 1} b && $1 == "minos" {print $2; exit}')
+version=$(awk -F'"' '
+	/^\[workspace\.package\]/ { s = 1; next }
+	/^\[/ { s = 0 }
+	s && /^version[[:space:]]*=/ { print $2; exit }
+' "$repo/Cargo.toml")
+if [[ -z $version ]]; then
+	echo "bundle-macos.sh: cannot read version from $repo/Cargo.toml" >&2
+	exit 1
+fi
 cat >"$contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -120,8 +129,8 @@ cat >"$contents/Info.plist" <<EOF
 	<key>CFBundleName</key><string>Civ3 Remaster</string>
 	<key>CFBundleDisplayName</key><string>Civilization III Remaster</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.1.0</string>
-	<key>CFBundleVersion</key><string>1.1.0</string>
+	<key>CFBundleShortVersionString</key><string>$version</string>
+	<key>CFBundleVersion</key><string>$version</string>
 	$icon
 	<key>LSApplicationCategoryType</key><string>public.app-category.strategy-games</string>
 	<key>LSMinimumSystemVersion</key><string>$minos</string>

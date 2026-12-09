@@ -1,8 +1,8 @@
 [package]
 name = "civ3-golden"
 version.workspace = true
-edition.workspace = true
-publish.workspace = true
+edition = "2024"
+publish = false
 default-run = "civ3-golden"
 description = "The golden master: plays the game's scripted sessions and compares their hashes and saves"
 
@@ -10,7 +10,7 @@ description = "The golden master: plays the game's scripted sessions and compare
 name = "civ3-golden"
 path = "src/main.rs"
 
-[dependencies]
+[target.'cfg(unix)'.dependencies]
 civ3-slot = { path = "../../../slot" }
-libc.workspace = true
-sha2 = { version = "0.10", default-features = false }
+libc = "0.2"
+sha2 = { version = "0.11", default-features = false }
