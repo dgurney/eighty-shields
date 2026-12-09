@@ -21,8 +21,8 @@ pub enum Kind {
 	ButtonDown,
 	ButtonUp,
 	DoubleClick,
-	// The wheel turned by `wheel` (vertical) and `wheel_x` (horizontal),
-	// 120 a notch (up/right positive), the pointer at (`x`, `y`) on the screen.
+	// The wheel turned by `wheel` (120 a notch, up positive), the pointer at
+	// (`x`, `y`) on the screen.
 	Wheel,
 	// Smooth pixel-space map pan by (`x`, `y`) screen pixels added to scroll,
 	// and pinch zoom (`wheel > 0` zoom in, `< 0` zoom out).
@@ -143,7 +143,6 @@ pub struct Event {
 	pub x: i32,
 	pub y: i32,
 	pub wheel: i32,
-	pub wheel_x: i32,
 	pub width: i32,
 	pub height: i32,
 	pub active: bool,

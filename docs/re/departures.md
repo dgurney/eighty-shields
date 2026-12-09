@@ -65,13 +65,12 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   leftover units, the minimap, and the status panel).
 - **Map panning, pinch zoom, and edge-scroll setting (`civ3remaster.ini` `[General] EdgeScroll`):**
   On the main map during a player's turn with no modal or city screen open,
-  dragging with the middle mouse button, scrolling horizontally or smoothly
-  with a 2D trackpad, or dragging with two fingers on a touchscreen pans the
-  viewport directly in pixels; pinching two fingers inward or outward zooms the
-  map out or back in. `[General] EdgeScroll` (`always`, `fullscreen`, or `off`,
-  also in Remaster Settings; default `always`) controls whether moving the
-  pointer to the map edge scrolls the view. Discrete vertical mouse wheel
-  notches (including `Shift` + wheel) and all existing controls keep their
+  dragging with the middle mouse button or dragging with two fingers on a
+  touchscreen pans the viewport directly in pixels; pinching two fingers inward
+  or outward zooms the map out or back in. `[General] EdgeScroll` (`always`,
+  `fullscreen`, or `off`, also in Remaster Settings; default `always`) controls
+  whether moving the pointer to the map edge scrolls the view. Mouse wheel
+  scrolling (including `Shift` + wheel) and all existing controls keep their
   original behaviour.
 
 ## Uninitialized memory reads

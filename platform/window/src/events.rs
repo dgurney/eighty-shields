@@ -30,8 +30,7 @@ struct Input {
 	button_holders: [u8; 5],
 	last_click: Option<(u32, u32, i32, i32)>,
 	pointer: (i32, i32),
-	wheel_x: f32,
-	wheel_y: f32,
+	wheel: f32,
 	touch_pan_x: f32,
 	touch_pan_y: f32,
 	cursor_count: i32,
@@ -44,8 +43,7 @@ static INPUT: Mutex<Input> = Mutex::new(Input {
 	button_holders: [0; 5],
 	last_click: None,
 	pointer: (0, 0),
-	wheel_x: 0.0,
-	wheel_y: 0.0,
+	wheel: 0.0,
 	touch_pan_x: 0.0,
 	touch_pan_y: 0.0,
 	cursor_count: 0,
@@ -227,34 +225,24 @@ fn on_motion(event: SDL_MouseMotionEvent) {
 }
 
 fn on_wheel(event: SDL_MouseWheelEvent) {
-	let (x, y, wheel_x, wheel_y) = {
+	let (x, y, notches) = {
 		let mut input = INPUT.lock().unwrap();
-		let sign = if event.direction == SDL_MOUSEWHEEL_FLIPPED {
-			-1.0
+		input.wheel += if event.direction == SDL_MOUSEWHEEL_FLIPPED {
+			-event.y
 		} else {
-			1.0
+			event.y
 		};
-		input.wheel_x += event.x * sign * 120.0;
-		input.wheel_y += event.y * sign * 120.0;
-		let dx = input.wheel_x.trunc() as i32;
-		let dy = input.wheel_y.trunc() as i32;
-		if dx == 0 && dy == 0 {
+		let notches = input.wheel as i32;
+		if notches == 0 {
 			return;
 		}
-		input.wheel_x -= dx as f32;
-		input.wheel_y -= dy as f32;
-		(
-			input.pointer.0,
-			input.pointer.1,
-			dx.clamp(i32::from(i16::MIN), i32::from(i16::MAX)),
-			dy.clamp(i32::from(i16::MIN), i32::from(i16::MAX)),
-		)
+		input.wheel -= notches as f32;
+		(input.pointer.0, input.pointer.1, notches)
 	};
 	window::enqueue_input(Event {
 		x: i32::from(x as i16),
 		y: i32::from(y as i16),
-		wheel: wheel_y,
-		wheel_x,
+		wheel: i32::from(notches.wrapping_mul(120) as i16),
 		..Event::new(Kind::Wheel)
 	});
 }

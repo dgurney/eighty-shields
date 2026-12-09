@@ -317,7 +317,7 @@ impl MainScreen {
 	/// by twice the tile's size over the distance to the edge plus one,
 	/// centred anew where that moved it (0x004de430).
 	pub fn edge_scroll(cx: &mut UiCx<'_>, id: WindowId) {
-		if !civ3_window::has_focus() || cx.ui.map_nav.middle_drag.is_some() {
+		if !civ3_window::has_focus() || cx.ui.map_pan_drag.is_some() {
 			return;
 		}
 		match civ3_io::config::current().edge_scroll {

@@ -572,7 +572,7 @@ impl EventSink for NoSink {
 	fn mouse_move(&mut self, _x: i32, _y: i32) -> u32 {
 		0
 	}
-	fn wheel(&mut self, _delta_x: i32, _delta_y: i32, _x: i32, _y: i32) -> u32 {
+	fn wheel(&mut self, _delta: i32, _x: i32, _y: i32) -> u32 {
 		0
 	}
 	fn left_down(&mut self, _twice: u32, _x: i32, _y: i32) -> u32 {

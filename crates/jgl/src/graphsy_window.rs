@@ -53,7 +53,7 @@ pub fn handle(sink: &mut dyn EventSink, e: &Event) {
 			}
 		}
 		EventKind::Wheel => {
-			sink.wheel(e.wheel_x, e.wheel, e.x, e.y);
+			sink.wheel(e.wheel, e.x, e.y);
 		}
 		EventKind::MapPan => {
 			sink.map_pan(e.x, e.y);
