@@ -153,8 +153,9 @@ other, as on the domestic advisor.
 | `[Debug] UpdateRate` | `60` | Simulated window blit rate (`60`–`120` Hz) |
 | `[Window] Width`, `Height` | `0` | Last windowed size (rewritten on exit) |
 
-Unknown keys or sections are fatal on startup. Invalid `[NewGame]` rates are
-not: both are reset to their defaults and the file is rewritten.
+Unknown keys or sections log a warning and are ignored. Invalid `[NewGame]`
+rates reset both to their defaults and rewrite the file; other invalid values
+or malformed lines are fatal on startup.
 
 ## Debugging and known gaps
 

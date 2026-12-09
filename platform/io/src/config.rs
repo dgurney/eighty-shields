@@ -238,6 +238,7 @@ Height={window_height}
 #[derive(Debug, Default)]
 struct Parsed {
 	source: Option<String>,
+	warnings: Vec<String>,
 	errors: Vec<String>,
 	// The starting rates were invalid, so both were reset to the defaults.
 	rates_reset: bool,
@@ -336,6 +337,20 @@ fn setting_key(line: &str) -> Option<&str> {
 	Some(key.trim_matches([' ', '\t', '\r', '\n']))
 }
 
+fn canonical_section(name: &str) -> Option<&'static str> {
+	match name {
+		"general" => Some("General"),
+		"newgame" => Some("NewGame"),
+		"display" => Some("Display"),
+		"presentation" => Some("Presentation"),
+		"network" => Some("Network"),
+		"debug" => Some("Debug"),
+		"mcp" => Some("MCP"),
+		"window" => Some("Window"),
+		_ => None,
+	}
+}
+
 fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 	let Ok(bytes) = fs::read(path) else {
 		return Parsed::default();
@@ -355,18 +370,14 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 		} else if let Some(name) = line.strip_prefix('[') {
 			let name = name.split(']').next().unwrap();
 			section = name.to_ascii_lowercase();
-			(!matches!(
-				section.as_str(),
-				"general"
-					| "newgame"
-					| "display"
-					| "presentation"
-					| "network"
-					| "debug"
-					| "mcp"
-					| "window"
-			))
-			.then(|| format!("unknown section [{section}]"))
+			if canonical_section(&section).is_none() {
+				parsed.warnings.push(format!(
+					"{}:{}: unknown section [{section}]",
+					path.display(),
+					index + 1,
+				));
+			}
+			None
 		} else if let Some((key, value)) = line.split_once('=') {
 			let key = key
 				.trim_matches([' ', '\t', '\r', '\n'])
@@ -412,19 +423,8 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 				("window", "width") => integer(&mut config.window_width, &value, 0, 16384),
 				("window", "height") => integer(&mut config.window_height, &value, 0, 16384),
 				_ => {
-					let section = match section.as_str() {
-						"general" => Some("General"),
-						"newgame" => Some("NewGame"),
-						"display" => Some("Display"),
-						"presentation" => Some("Presentation"),
-						"network" => Some("Network"),
-						"debug" => Some("Debug"),
-						"mcp" => Some("MCP"),
-						"window" => Some("Window"),
-						_ => None,
-					};
-					if let Some(section) = section {
-						parsed.errors.push(format!(
+					if let Some(section) = canonical_section(&section) {
+						parsed.warnings.push(format!(
 							"{}:{}: unknown setting {key} in [{section}]",
 							path.display(),
 							index + 1,
@@ -656,6 +656,9 @@ pub(crate) fn load(path: PathBuf, config: &mut Config) -> bool {
 		return false;
 	}
 	if let Some(source) = parsed.source {
+		for warning in parsed.warnings {
+			log(Level::Warn, format_args!("{warning}"));
+		}
 		log(
 			Level::Info,
 			format_args!("loaded settings from {}", path.display()),
@@ -800,6 +803,7 @@ mod tests {
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
 		assert!(parsed.source.is_some());
+		assert_eq!(parsed.warnings, Vec::<String>::new());
 		assert_eq!(parsed.errors, Vec::<String>::new());
 		assert_eq!((config.window_width, config.window_height), (1280, 800));
 		assert_eq!(config.scale, 1.5);
@@ -814,7 +818,7 @@ mod tests {
 		write_settings(&path, &config).unwrap();
 		let mut reread = Config::default();
 		let parsed = parse_settings(&path, &mut reread);
-		assert!(parsed.source.is_some() && parsed.errors.is_empty());
+		assert!(parsed.source.is_some() && parsed.warnings.is_empty() && parsed.errors.is_empty());
 		assert_eq!(config, reread);
 		assert_eq!(root.path().read_dir().unwrap().count(), 1);
 	}
@@ -855,9 +859,13 @@ mod tests {
 		let path = root.path().join("settings.ini");
 		fs::write(&path, "# note\r\nx=1\n[Other]\nsetting=4\n[General]\nMenuMusic=gold\nEdgeScroll=sideways\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n[MCP]\nPort=65536\n").unwrap();
 		let parsed = parse_settings(&path, &mut Config::default());
-		let expected = [
-			"2: setting outside a section",
+		let expected_warnings = [
 			"3: unknown section [other]",
+			"15: unknown setting wrong in [Presentation]",
+			"16: unknown section [audio]",
+		];
+		let expected_errors = [
+			"2: setting outside a section",
 			"6: menumusic must be one of: conquests, ptw, civ3",
 			"7: edgescroll must be one of: always, fullscreen, off",
 			"9: fullscreen must be 0 or 1",
@@ -865,13 +873,15 @@ mod tests {
 			"11: scale must be a number from 0 to 8",
 			"13: backend must be one of: auto, gpu, renderer",
 			"14: expected key=value",
-			"15: unknown setting wrong in [Presentation]",
-			"16: unknown section [audio]",
 			"19: port must be a whole number from 0 to 65535",
 		];
 		assert_eq!(
+			parsed.warnings,
+			expected_warnings.map(|message| format!("{}:{message}", path.display()))
+		);
+		assert_eq!(
 			parsed.errors,
-			expected.map(|message| format!("{}:{message}", path.display()))
+			expected_errors.map(|message| format!("{}:{message}", path.display()))
 		);
 	}
 

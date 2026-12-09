@@ -100,6 +100,22 @@ fn settings_written_read_and_kept() {
 	assert!(reset.contains("; user note\n"));
 	assert!(reset.contains("\nScience=50\nLuxuries=0\n"));
 
+	// Unknown keys and sections are ignored on load and kept intact on save.
+	fs::write(
+		&path,
+		"[General]\nSkipIntro=1\nFutureFlag=1\n[FutureSection]\nOption=42\n[Window]\nWidth=1024\nHeight=768\n",
+	)
+	.unwrap();
+	assert!(config::load_settings(path.clone()));
+	let c = config::current();
+	assert!(c.skip_intro);
+	assert_eq!((c.window_width, c.window_height), (1024, 768));
+	assert!(config::keep_window_size(1280, 800));
+	let preserved = contents();
+	assert!(preserved.contains("\nFutureFlag=1\n"));
+	assert!(preserved.contains("\n[FutureSection]\nOption=42\n"));
+	assert!(preserved.contains("\nWidth=1280\nHeight=800\n"));
+
 	// An unchanged size leaves the file alone.
 	fs::write(&path, "[Window]\nWidth=1280\nHeight=800\n").unwrap();
 	assert!(!config::keep_window_size(1280, 800));
