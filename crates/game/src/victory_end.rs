@@ -2,7 +2,7 @@
 //! retirement that the Retire command ends a game with.
 
 use civ3_core::timer::milliseconds;
-use civ3_engine::audio::SoundProxy;
+use civ3_engine::audio::{Sound, SoundProxy};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
 use crate::engine::dataio::BlockOwner;
@@ -135,7 +135,7 @@ fn show_end_screens(cx: &mut Cx<'_>, kind: i32, winner: i32) {
 
 fn stop_map_music(cx: &mut Cx<'_>) {
 	if let Some(music) = cx.gs.map_music {
-		SoundProxy::stop(cx.es, music);
+		Sound::stop(cx.es, music);
 	}
 }
 
