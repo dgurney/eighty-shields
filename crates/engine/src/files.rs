@@ -230,6 +230,15 @@ impl MappedFile {
 	}
 }
 
+impl Drop for MappedFile {
+	fn drop(&mut self) {
+		// A zero-filled frame has no view and a zero handle it does not own.
+		if self.view.is_some() {
+			self.close();
+		}
+	}
+}
+
 impl TextReader {
 	/// The reader's constructor: no file, its name empty.
 	pub fn new() -> Self {
@@ -529,6 +538,36 @@ mod tests {
 	use crate::testing::{Tree, install, shown};
 	use crate::text::text_fields::{text_close, text_read_field, text_reader_global_construct};
 	use std::fmt::Write as _;
+
+	#[test]
+	fn dropping_mapped_files_closes_and_flushes_them() {
+		let tree = Tree::new(&[("read.bin", b"read")]);
+		let _install = install(tree.root());
+		let mut es = EngineState::new();
+		let id = es.mapped_files.insert(MappedFile::new());
+		let mapped = &mut es.mapped_files[id];
+		assert_eq!(
+			mapped.open(&mut es.search_paths, b"read.bin").unwrap(),
+			b"read"
+		);
+		let handle = mapped.handle as file::Handle;
+		assert_eq!(file::size(handle), Ok(4));
+		drop(es);
+		assert_eq!(file::size(handle), Err(file::Error::InvalidHandle));
+
+		let mut mapped = MappedFile::new();
+		mapped
+			.create(b"made.bin", 4)
+			.unwrap()
+			.copy_from_slice(b"made");
+		let handle = mapped.handle as file::Handle;
+		drop(mapped);
+		assert_eq!(
+			std::fs::read(tree.root().join("Conquests/made.bin")).unwrap(),
+			b"made"
+		);
+		assert_eq!(file::size(handle), Err(file::Error::InvalidHandle));
+	}
 
 	/// Verifies text file sections, fields, and ends line by line.
 	#[test]
