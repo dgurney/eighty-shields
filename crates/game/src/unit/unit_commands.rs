@@ -1228,7 +1228,7 @@ mod tests {
 
 	/// Expected action flag bit lookups across action words and ids.
 	#[test]
-	fn actions_as_the_cpp() {
+	fn unit_actions_match_expected() {
 		let t = UnitType {
 			actions: [0x7f, 0x8020, 0x1, 0x10, 0x4000],
 			..UnitType::default()

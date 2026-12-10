@@ -73,7 +73,7 @@ const CASES: [&str; 12] = [
 ];
 
 #[test]
-fn the_screens_compute_and_draw_as_the_cpp_port_does() {
+fn screens_compute_and_draw() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -82,7 +82,7 @@ fn the_screens_compute_and_draw_as_the_cpp_port_does() {
 		return;
 	}
 	let lines = children(
-		"screens::screens_tests::the_screens_compute_and_draw_as_the_cpp_port_does",
+		"screens::screens_tests::screens_compute_and_draw",
 		CHILD_CASE,
 		&CASES,
 	);

@@ -51,7 +51,7 @@ fn spec(token: &str) -> Spec {
 }
 
 #[test]
-fn every_case_as_the_cpp_engine() {
+fn formats_every_case() {
 	let mut failures = Vec::new();
 	let vectors = include_str!("printf.txt");
 	for line in vectors.lines() {

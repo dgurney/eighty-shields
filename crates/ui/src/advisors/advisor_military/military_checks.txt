@@ -1,5 +1,5 @@
 # Expected military advisor and spaceship screen outputs on committed saves
-# (cpp_checks.rs): per save, the screen player and shown player; each military
+# per save, the screen player and shown player; each military
 # advisor draw pass and full draw as an FNV-1a 64 pixel digest with layout
 # state (bar ranges, row counts, list row digests); bar arrangement; hit test,
 # mouse move, wheel, and bar/button scroll digests; and spaceship screen parts,

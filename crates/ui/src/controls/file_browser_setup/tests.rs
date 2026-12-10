@@ -33,7 +33,7 @@ fn show(cx: &UiCx<'_>, window: civ3_engine::regions::WindowId, what: &str, r: i3
 }
 
 #[test]
-fn setters_as_the_cpp() {
+fn setters_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Box::new(InterfaceState::new(&mut es));

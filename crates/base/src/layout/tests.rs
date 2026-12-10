@@ -132,7 +132,7 @@ fn offsets<T: OriginalLayout>() -> Vec<(&'static str, u32)> {
 }
 
 #[test]
-fn layouts_as_the_cpp_tables() {
+fn layouts_match_original_offsets() {
 	assert_eq!(
 		offsets::<DataIO>(),
 		[

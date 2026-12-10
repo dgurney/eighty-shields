@@ -14,7 +14,7 @@ struct Item {
 }
 
 #[test]
-fn order_and_calls_as_the_cpp_sort() {
+fn order_and_comparisons_match_msvc_qsort() {
 	let mut seed = 12345u32;
 	let mut next = || {
 		seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);

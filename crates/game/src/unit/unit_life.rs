@@ -1038,7 +1038,7 @@ mod tests {
 	/// Checks culture addition clamping at 0, including signed 32-bit wraparound
 	/// past `i32::MAX`.
 	#[test]
-	fn culture_adds_as_the_cpp() {
+	fn culture_adds_match_expected() {
 		let mut c = Culture::default();
 		c.total = 5;
 		assert_eq!([c.add(0x7fff_ffff), c.add(-30), c.add(10)], [0, 0, 10]);

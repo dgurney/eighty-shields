@@ -92,7 +92,7 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 }
 
 #[test]
-fn the_citys_parts_draw_as_the_cpp_port() {
+fn city_parts_draw_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -105,7 +105,7 @@ fn the_citys_parts_draw_as_the_cpp_port() {
 	}
 	let names: Vec<&str> = SAVES.iter().map(|(save, _)| *save).collect();
 	let lines = children(
-		"city::city_draw::tests::the_citys_parts_draw_as_the_cpp_port",
+		"city::city_draw::tests::city_parts_draw_saves",
 		CHILD_SAVE,
 		&names,
 	);

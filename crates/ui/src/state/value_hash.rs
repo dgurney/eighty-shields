@@ -160,12 +160,12 @@ mod tests {
 	/// box checked and ping 2. Because the chat dump checks `CIV3R_HASH_CHAT`,
 	/// the test re-executes itself in a child process with that variable set.
 	#[test]
-	fn tail_as_the_cpp() {
+	fn interface_tail_hashes_expected() {
 		if std::env::var_os(CHILD).is_none() {
 			let output = std::process::Command::new(std::env::current_exe().unwrap())
 				.args([
 					"--exact",
-					"state::value_hash::tests::tail_as_the_cpp",
+					"state::value_hash::tests::interface_tail_hashes_expected",
 					"--nocapture",
 					"--test-threads=1",
 				])

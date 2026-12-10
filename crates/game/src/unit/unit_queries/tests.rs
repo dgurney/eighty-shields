@@ -160,7 +160,7 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 }
 
 #[test]
-fn queries_as_the_cpp_game_answers_them() {
+fn unit_queries_match_expected() {
 	let mut es = EngineState::new();
 	let (mut gs, all) = world(&mut es);
 	let mut out = String::new();
@@ -501,7 +501,7 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 }
 
 #[test]
-fn army_queries_as_the_cpp_game_answers_them() {
+fn army_queries_match_expected() {
 	let mut es = EngineState::new();
 	let (mut gs, all) = army_world(&mut es);
 	let gs = &mut *gs;

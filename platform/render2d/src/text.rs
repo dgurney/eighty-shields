@@ -21,7 +21,7 @@ pub struct Metrics {
 	pub external_leading: i32,
 }
 
-// The TrueType file at the guest path `file` made available, under its
+// The TrueType file at the game path `file` made available, under its
 // family name, to the fonts made for the rest of the session: false where it
 // is not there or not a font.
 pub fn load_file(file: &[u8]) -> bool {

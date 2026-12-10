@@ -16,7 +16,7 @@ use crate::playback::Movie;
 // A movie that plays, at its place in the window.
 pub struct Playback(Box<Movie>);
 
-// The movie at the guest path `path`, at (x, y) in the window; none where it
+// The movie at the game path `path`, at (x, y) in the window; none where it
 // cannot play (or is the intro, which the settings skip, or in deterministic
 // mode).
 pub fn open(path: &[u8], x: i32, y: i32) -> Option<Playback> {

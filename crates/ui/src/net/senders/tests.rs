@@ -339,7 +339,7 @@ fn run_save(install: &Path, name: &str) {
 }
 
 #[test]
-fn senders_as_the_cpp() {
+fn senders_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -348,7 +348,7 @@ fn senders_as_the_cpp() {
 		return;
 	}
 	let lines = children(
-		"net::senders::tests::senders_as_the_cpp",
+		"net::senders::tests::senders_match_expected",
 		CHILD_SAVE,
 		&[SAVE],
 	);

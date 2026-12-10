@@ -99,7 +99,7 @@ impl Out {
 const CHILD_SAVE: &str = "CIV3R_CITY_SCREEN_CHILD_SAVE";
 
 #[test]
-fn city_screen_and_governor_as_the_cpp() {
+fn city_screen_and_governor() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -108,7 +108,7 @@ fn city_screen_and_governor_as_the_cpp() {
 		return;
 	}
 	let lines = children(
-		"city::city_screen_tests::city_screen_and_governor_as_the_cpp",
+		"city::city_screen_tests::city_screen_and_governor",
 		CHILD_SAVE,
 		&SAVES,
 	);
@@ -428,7 +428,7 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 }
 
 #[test]
-fn city_screen_draws_as_the_cpp() {
+fn city_screen_draws_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -444,7 +444,7 @@ fn city_screen_draws_as_the_cpp() {
 	}
 	let names: Vec<&str> = DRAW_SAVES.iter().map(|(save, _)| *save).collect();
 	let lines = children(
-		"city::city_screen_tests::city_screen_draws_as_the_cpp",
+		"city::city_screen_tests::city_screen_draws_saves",
 		DRAW_CHILD_SAVE,
 		&names,
 	);

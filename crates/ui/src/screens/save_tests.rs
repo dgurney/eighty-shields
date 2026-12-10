@@ -653,7 +653,7 @@ fn summary(part: &str, save: &str, lines: &[String]) -> String {
 }
 
 #[test]
-fn screens_as_the_cpp() {
+fn screens_match_expected_on_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -674,7 +674,7 @@ fn screens_as_the_cpp() {
 		.collect();
 	let names: Vec<&str> = cases.iter().map(String::as_str).collect();
 	let lines = children(
-		"screens::save_tests::screens_as_the_cpp",
+		"screens::save_tests::screens_match_expected_on_saves",
 		CHILD_CASE,
 		&names,
 	);

@@ -229,7 +229,7 @@ impl Sound {
 	}
 
 	// A playlist: the track that follows the current one, whose name (a
-	// guest path) `track` gives for its index, none for an empty slot; and
+	// game path) `track` gives for its index, none for an empty slot; and
 	// the music volume.
 	pub fn queue_track(
 		self,

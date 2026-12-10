@@ -3151,7 +3151,7 @@ mod tests {
 	/// across eight screen sizes (and command words 0..=6 at bits -1..=19) on
 	/// zeroed storage against the expected line digest.
 	#[test]
-	fn boxes_players_panel_and_commands_match_the_cpp() {
+	fn boxes_players_panel_and_commands() {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		let mut ui = Box::new(InterfaceState::new(&mut es));

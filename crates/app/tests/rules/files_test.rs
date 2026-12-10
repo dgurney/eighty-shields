@@ -859,12 +859,12 @@ fn test_file_dialogs(h: &mut Harness) {
 	// As the save and load callers set them up (0x005923a9, 0x00592dba),
 	// asked for the chosen file's name (the argument 1): a new file to save
 	// to, and a scenario of the install to open.
-	let choose = |h: &mut Harness, function: &str, address: &str, save: bool, guest: &[u8]| {
+	let choose = |h: &mut Harness, function: &str, address: &str, save: bool, path: &[u8]| {
 		let mut dialog = FileDialog::new();
 		dialog.set_title(Some(b"Rule Start.SAV"));
 		dialog.set_extension(Some(b"SAV"));
 		dialog.add_filter(Some(b"*.SAV"), Some(b"Save Files"));
-		answer_dialog(guest);
+		answer_dialog(path);
 		let chosen = if save {
 			dialog.save(true)
 		} else {
@@ -907,15 +907,15 @@ fn test_save_dialog(h: &mut Harness) {
 		write_file(&ini, &body),
 		"The preferences file can be written",
 	);
-	let guest: &[u8] = br"C:\Civ3\Conquests\Saves\RuleTest\Rule Saved.SAV";
-	remove_file(guest);
+	let path: &[u8] = br"C:\Civ3\Conquests\Saves\RuleTest\Rule Saved.SAV";
+	remove_file(path);
 	h.ui.set_turn_waiting(true);
-	answer_dialog(guest);
+	answer_dialog(path);
 	save_game_dialog(&mut h.cx());
 	h.ui.set_turn_waiting(false);
-	let saved = read_file(guest);
+	let saved = read_file(path);
 	let latest = prefs::read_string(&mut h.cx(), b"Latest Save", b"none", 0);
-	remove_file(guest);
+	remove_file(path);
 	h.check_in(
 		"save_game_dialog",
 		"0x00592c50",

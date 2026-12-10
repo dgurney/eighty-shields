@@ -225,7 +225,7 @@ fn run_child(install: &std::path::Path) {
 }
 
 #[test]
-fn handlers_change_a_save_as_the_cpp_port() {
+fn handlers_update_saved_game() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -235,7 +235,7 @@ fn handlers_change_a_save_as_the_cpp_port() {
 		return;
 	}
 	let lines = children(
-		"net::received::received::save_tests::handlers_change_a_save_as_the_cpp_port",
+		"net::received::received::save_tests::handlers_update_saved_game",
 		VARIABLE,
 		&[SAVE],
 	);

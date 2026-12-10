@@ -76,7 +76,7 @@ fn digest(bytes: &[u8]) -> (usize, u64) {
 }
 
 #[test]
-fn every_save_loads_and_saves_as_the_cpp() {
+fn every_save_loads_and_resaves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -106,7 +106,7 @@ fn every_save_loads_and_saves_as_the_cpp() {
 					let output = std::process::Command::new(std::env::current_exe().unwrap())
 						.args([
 							"--exact",
-							"save::load_tests::every_save_loads_and_saves_as_the_cpp",
+							"save::load_tests::every_save_loads_and_resaves",
 							"--nocapture",
 							"--test-threads=1",
 						])

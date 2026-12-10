@@ -89,7 +89,7 @@ fn group_walks_its_rows_from_the_last() {
 /// Checks `TextFieldGroup` row additions (labels, limits, full at ten) and
 /// reset against `expected_group.txt`.
 #[test]
-fn group_adds_as_the_cpp() {
+fn text_field_group_adds() {
 	use crate::list_box::ListBoxBase;
 	use crate::text_field_group::TextFieldGroup;
 	use std::fmt::Write as _;

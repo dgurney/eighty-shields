@@ -314,7 +314,7 @@ mod tests {
 	/// a started entry), moves (including a mid-queue removal), forgets, and a
 	/// reset.
 	#[test]
-	fn the_queues_as_the_cpp() {
+	fn animation_queue_operations() {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		reset_queues(&mut gs);

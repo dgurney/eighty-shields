@@ -93,7 +93,7 @@ fn rows(cx: &mut UiCx<'_>, id: WindowId, o: &mut String) {
 }
 
 #[test]
-fn list_box_as_the_cpp() {
+fn list_box_layout_and_selection() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Box::new(InterfaceState::new(&mut es));
@@ -212,7 +212,7 @@ fn show(cx: &UiCx<'_>, id: WindowId, what: &str, result: u32, o: &mut String) {
 /// Checks list-box key, wheel, scrollbar, selection, and click handling on
 /// paths that shift the top row against `expected_input.txt`.
 #[test]
-fn list_box_input_as_the_cpp() {
+fn list_box_input_handling() {
 	use crate::controls::list_box_form::{list_box_chosen, list_box_scroll, list_box_wheel};
 	use crate::controls::list_box_input::{list_box_key_down, list_box_mouse_down};
 

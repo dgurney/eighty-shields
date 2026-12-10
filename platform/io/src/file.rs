@@ -542,7 +542,7 @@ pub fn find(pattern: &[u8]) -> Result<Vec<Entry>, Error> {
 			.then(|| entry(e.name, &e.path))
 			.flatten()
 	}));
-	// NTFS compares uppercase Unicode code points in the guest's names.
+	// NTFS compares uppercase Unicode code points in the CP1252 names.
 	let key = |b| cp1252::to_unicode(cp1252::upper(b));
 	entries[first_file..].sort_by(|a, b| {
 		a.name

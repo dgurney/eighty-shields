@@ -180,7 +180,7 @@ fn citizens(gs: &mut GameState, city: CityRef, r: &mut Lcg) -> u64 {
 }
 
 #[test]
-fn the_city_rules_give_the_cpp_ports_results() {
+fn city_rules_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let r = &mut Lcg(0x2468_ace1);

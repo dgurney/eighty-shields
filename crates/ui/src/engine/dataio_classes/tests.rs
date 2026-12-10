@@ -79,7 +79,7 @@ fn record_lines(install: &Path, save: &str) -> Vec<String> {
 }
 
 #[test]
-fn foreign_record_as_the_cpp() {
+fn foreign_record_round_trips() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -98,7 +98,7 @@ fn foreign_record_as_the_cpp() {
 		.chunks(8)
 		.flat_map(|chunk| {
 			children(
-				"engine::dataio_classes::tests::foreign_record_as_the_cpp",
+				"engine::dataio_classes::tests::foreign_record_round_trips",
 				CHILD_VARIABLE,
 				chunk,
 			)

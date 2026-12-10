@@ -259,7 +259,7 @@ mod tests {
 	/// entry in the install's Conquests icons file (comparing the digest of
 	/// `"type era found path"` lines). Without `CIV3_DIR` the test does nothing.
 	#[test]
-	fn the_installs_type_paths_as_the_cpp() {
+	fn install_unit_type_paths_match_expected() {
 		use civ3_engine::state::EngineState;
 
 		use crate::biq::era::Era;

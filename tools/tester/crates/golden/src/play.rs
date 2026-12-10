@@ -143,32 +143,11 @@ fn tail(log: &str) -> String {
 	lines[lines.len().saturating_sub(20)..].join("\n")
 }
 
-/// The runtime prints the guest fault before the backtrace and host log tail.
-pub(crate) fn guest_fault(log: &str) -> Option<&str> {
-	log.lines()
-		.rev()
-		.filter_map(|line| {
-			line.split_once("] error")
-				.map(|(_, message)| message.trim_start())
-		})
-		.find(|message| {
-			message.starts_with("guest trap at ")
-				|| message.starts_with("guest access violation at guest address ")
-		})
-}
-
 pub(crate) fn fault_signal(signal: i32) -> bool {
 	matches!(
 		signal,
 		libc::SIGABRT | libc::SIGBUS | libc::SIGFPE | libc::SIGILL | libc::SIGSEGV
 	)
-}
-
-fn with_guest_fault(log: &str, report: String) -> String {
-	match guest_fault(log) {
-		Some(fault) => format!("game fault: {fault}\n{report}"),
-		None => report,
-	}
 }
 
 fn fnv1a64(bytes: &[u8]) -> u64 {
@@ -339,7 +318,7 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
 		let report = if let Some(signal) = status.signal().filter(|&s| fault_signal(s)) {
 			format!("game fault: native signal {signal}\n{report}")
 		} else {
-			with_guest_fault(&text, report)
+			report
 		};
 		return Ok(Report {
 			lines: Vec::new(),
@@ -746,7 +725,7 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
 			);
 			Report {
 				lines: Vec::new(),
-				error: Some(with_guest_fault(&log, report)),
+				error: Some(report),
 			}
 		};
 		if crosscheck {
@@ -764,7 +743,7 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
 	}
 	if !status.success() && out.iter().all(|r| r.error.is_none()) {
 		let report = format!("prefix root failed: {status}\n{}", tail(&prefix));
-		out[0].error = Some(with_guest_fault(&prefix, report));
+		out[0].error = Some(report);
 	}
 	eprintln!(
 		"prefix replay: {}{} shared {cut} steps for {} sessions{}",
@@ -896,22 +875,6 @@ fn schedule<U: Sync>(
 mod tests {
 	use super::*;
 	use std::sync::atomic::AtomicBool;
-
-	#[test]
-	fn reports_the_guest_fault_before_its_backtrace() {
-		let log = concat!(
-			"[    0.615] error guest trap at 005ea440 (thread 1): bad call\n",
-			"[    0.615] error   host #20 Civ3Remaster\n",
-		);
-		assert_eq!(
-			guest_fault(log),
-			Some("guest trap at 005ea440 (thread 1): bad call")
-		);
-		assert_eq!(
-			guest_fault("[    0.615] error host crash (signal 11) at 0x0\n"),
-			None
-		);
-	}
 
 	/// What `schedule` did with units that take the given milliseconds, the drain
 	/// starting as the unit `drain_at` starts: the units started, those finished,

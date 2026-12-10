@@ -1911,9 +1911,9 @@ mod tests {
 	/// Deterministic mode is process-wide from startup, so the test re-execs
 	/// itself with `CIV3R_DETERMINISTIC=1`.
 	#[test]
-	fn sounds_as_the_cpp_in_deterministic_mode() {
+	fn sounds_in_deterministic_mode() {
 		if !civ3_core::clock::deterministic() {
-			let name = "audio::tests::sounds_as_the_cpp_in_deterministic_mode";
+			let name = "audio::tests::sounds_in_deterministic_mode";
 			let status = std::process::Command::new(std::env::current_exe().unwrap())
 				.args([name, "--exact", "--test-threads=1"])
 				.env("CIV3R_DETERMINISTIC", "1")

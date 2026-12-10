@@ -4,7 +4,7 @@
 //! thunks of its vtables' slots.
 //!
 //! The constructor and the destructor omit the original's exception state:
-//! guest exceptions are never dispatched, so the unwind funclets never run.
+//! C++ exceptions are never dispatched, so the unwind funclets never run.
 
 use civ3_engine::animation::Animation;
 use civ3_engine::flc::Sprite;

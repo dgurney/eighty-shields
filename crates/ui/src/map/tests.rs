@@ -139,7 +139,7 @@ fn digest(cx: &mut UiCx<'_>, width: usize, height: usize) -> u64 {
 }
 
 #[test]
-fn the_map_is_drawn_as_the_cpp_port_draws_it() {
+fn map_draws_expected_pixels() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -249,7 +249,7 @@ fn points_digest(cx: &mut UiCx<'_>) -> u64 {
 /// city sprites cleared since interface art is not loaded), checking pixel
 /// digests.
 #[test]
-fn saved_maps_are_drawn_as_the_cpp_port_draws_them() {
+fn saved_maps_draw_expected_pixels() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};

@@ -211,7 +211,7 @@ fn records_of(data: &[u8], range: std::ops::Range<usize>, tag: &[u8; 4], size: u
 
 /// Verifies explode and implode round-trips on compressed saves under 100 KB.
 #[test]
-fn compression_is_the_cpp_ports() {
+fn compression_round_trips() {
 	compression(|data| !data.starts_with(b"CIV3") && data.len() < 100_000);
 }
 
@@ -220,7 +220,7 @@ fn compression_is_the_cpp_ports() {
 /// debug build): `cargo test -- --ignored`.
 #[test]
 #[ignore]
-fn compression_of_every_save_is_the_cpp_ports() {
+fn compression_of_every_save_matches_expected() {
 	compression(|_| true);
 }
 

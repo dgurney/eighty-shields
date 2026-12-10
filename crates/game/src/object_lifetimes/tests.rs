@@ -165,7 +165,7 @@ fn message(due: u32, time: u32, kind: u32, from: i32) -> Vec<u8> {
 }
 
 #[test]
-fn objects_as_the_cpp_game_makes_them() {
+fn object_lifetimes_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();

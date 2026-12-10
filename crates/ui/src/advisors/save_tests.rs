@@ -366,7 +366,7 @@ fn form_digest(cx: &mut UiCx<'_>, form: civ3_engine::regions::WindowId) -> u64 {
 }
 
 #[test]
-fn the_advisors_compute_and_draw_as_the_cpp_port_does() {
+fn advisors_compute_and_draw_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};

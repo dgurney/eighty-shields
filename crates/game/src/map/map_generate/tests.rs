@@ -62,7 +62,7 @@ fn dump_to(name: &str, text: &str) {
 }
 
 #[test]
-fn coordinate_helpers_match_the_cpp_build() {
+fn coordinate_helpers_match_expected() {
 	let mut s = String::new();
 	for n in -3..500 {
 		let (dx, dy) = neighbor_offset(n);
@@ -120,7 +120,7 @@ fn coordinate_helpers_match_the_cpp_build() {
 }
 
 #[test]
-fn noise_maps_match_the_cpp_build() {
+fn noise_maps_match_expected() {
 	let mut s = String::new();
 	let maps: [(i32, i32, i32, u32, i32, bool); 7] = [
 		(100, 100, 2, 1, 12345, false),
@@ -541,7 +541,7 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn generated_maps_match_the_cpp_build() {
+fn generated_maps_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};

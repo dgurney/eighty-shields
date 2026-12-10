@@ -6,7 +6,7 @@
 //! OFN_FILEMUSTEXIST too. The host's dialogs (`civ3_window::dialog`) ask
 //! before they replace a file, and choose only files that are there, as
 //! those flags ask; the current directory is left alone either way. A
-//! dialog may choose a file anywhere the guest can name, and gives it as a
+//! dialog may choose a file anywhere the game can name, and gives it as a
 //! path of at most MAX_PATH bytes with its NUL, as the 260 bytes of `file`
 //! hold.
 

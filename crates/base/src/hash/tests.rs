@@ -184,7 +184,7 @@ fn expected_dump() -> String {
 }
 
 #[test]
-fn the_walk_hashes_and_dumps_as_the_cpp_hasher() {
+fn walk_hashes_and_dumps_match_expected() {
 	let mut h = Hasher::new();
 	walk(&mut h);
 	assert_eq!((h.value(), h.elsewhere()), (VALUE, ELSEWHERE));

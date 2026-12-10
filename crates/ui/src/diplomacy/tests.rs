@@ -275,7 +275,7 @@ fn with_save<T>(
 }
 
 #[test]
-fn lists_and_deal_texts_as_the_cpp_port() {
+fn lists_and_deal_texts_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -447,7 +447,7 @@ fn draw_save(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> Vec<[u64; 7]> {
 }
 
 #[test]
-fn drawn_as_the_cpp_port_draws_it() {
+fn diplomacy_screen_draws_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};

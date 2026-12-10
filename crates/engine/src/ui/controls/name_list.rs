@@ -341,7 +341,7 @@ mod tests {
 
 	/// Verifies name list additions, seeks, sorts, and removals.
 	#[test]
-	fn lists_as_the_cpp() {
+	fn name_list_operations() {
 		let mut es = EngineState::new();
 		let mut o = String::new();
 		let mut list = NameList::default();

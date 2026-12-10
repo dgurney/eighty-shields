@@ -319,7 +319,7 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 }
 
 #[test]
-fn the_screen_works_on_saves_as_the_cpp_port_does() {
+fn main_screen_on_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};

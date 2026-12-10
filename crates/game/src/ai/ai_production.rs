@@ -2621,7 +2621,7 @@ mod tests {
 	];
 
 	#[test]
-	fn unit_values_are_the_cpp_ports() {
+	fn unit_values_match_expected() {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		let city = gs.cities.insert(City::default());

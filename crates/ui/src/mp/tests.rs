@@ -675,7 +675,7 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 }
 
 #[test]
-fn as_the_cpp_port() {
+fn mp_screens_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};

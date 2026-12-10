@@ -333,7 +333,7 @@ mod tests {
 
 	/// Verifies reading INI file keys of each supported type.
 	#[test]
-	fn reads_keys_as_the_cpp() {
+	fn reads_ini_keys() {
 		let ini = b"[Speed]\r\nNormal Speed=225\r\nFast Speed = 150 \r\nNeg=-1\r\nBad=abc\r\n\
 			[Animations]\r\nDEFAULT=Unit_Default.flc\r\nEMPTY=\r\nERR=CINIError\r\nNoEquals\r\n\
 			SPACED =  a b  \r\n[Timing]\r\nDEFAULT=0.500000\r\nWALK=1e3\r\nRUN=-2.25x\r\n\

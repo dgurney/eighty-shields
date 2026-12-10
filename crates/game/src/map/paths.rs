@@ -2,7 +2,7 @@
 //!
 //! The resolver tries its candidates in the original's order, and takes the
 //! first that `_access` finds. Each candidate is built on the host and
-//! written into the scenario's `found` before the test, which takes a guest
+//! written into the scenario's `found` before the test, which takes a game
 //! path: so the buffer holds what the original's string copies leave in it,
 //! which the tester compares, and what is past its NUL too. So does the
 //! finder's buffer, which is where the original's frame has it, below the

@@ -39,7 +39,7 @@ fn hex(bytes: &[u8]) -> String {
 /// `wire_expected.txt` (hosted on `rome_multiplayer.SAV` with screen player 1,
 /// step 10, `steps_since_reset` 5, latency 100, and local go reply step 15).
 #[test]
-fn senders_make_the_cpp_ports_bytes() {
+fn senders_emit_expected_bytes() {
 	with_cx(|cx| {
 		let screen = cx.ui.main_screen.id;
 		cx.ui.windows.part_mut::<MainScreen>(screen).screen_player = 1;

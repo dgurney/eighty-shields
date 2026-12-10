@@ -368,7 +368,7 @@ Gov Prod Often=11110000111100001111000011110000111\r\nCustomGender=1\r\n",
 }
 
 #[test]
-fn the_turns_rules_give_the_cpp_ports_results() {
+fn turn_rules_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	text_reader_global_construct(&mut es);
 	prefs_value_init(&mut es);

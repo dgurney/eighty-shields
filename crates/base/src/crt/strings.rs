@@ -181,7 +181,7 @@ mod tests {
 	// texts, _stricmp and _strnicmp of pairs, and sscanf's %d, %s and
 	// trailing whitespace of texts (what each read, and how far).
 	#[test]
-	fn as_the_cpp_runtime() {
+	fn matches_msvc_string_helpers() {
 		for line in include_str!("strings_vectors.txt").lines() {
 			let w: Vec<&str> = line.split(' ').collect();
 			match w[0] {

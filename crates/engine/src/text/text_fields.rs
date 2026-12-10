@@ -415,7 +415,7 @@ mod tests {
 
 	/// Verifies the string pool and script keyword parsing.
 	#[test]
-	fn pool_and_keywords_as_the_cpp() {
+	fn pool_and_keywords_match_expected() {
 		let mut es = EngineState::new();
 		text_buffer_construct(&mut es);
 		let mut o = String::new();
@@ -502,7 +502,7 @@ mod tests {
 	/// `CIV3_DIR` (skipped if unset), including the remaining pool space after
 	/// all 0x362 lines.
 	#[test]
-	fn the_install_labels_pool_as_the_cpp() {
+	fn install_labels_pool_matches_expected() {
 		let Some(root) = std::env::var_os("CIV3_DIR") else {
 			return;
 		};

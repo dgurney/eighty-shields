@@ -20,7 +20,7 @@ const CREDITS_MUSIC_FILENAME: &[u8] = b"sounds\\Credit Music mix.mp3";
 civ3_base::string!(STR_MENU_MUSIC_FILENAME_TEXT = b"Sounds\\menu\\menu1.mp3");
 
 /// The menu music tracks Civ3 Complete may ship with: each setting, its
-/// guest path under the install root, and its label in Remaster Settings.
+/// game path under the install root, and its label in Remaster Settings.
 const MENU_MUSIC_TRACKS: [(MenuMusic, &[u8], &[u8]); 3] = [
 	(
 		MenuMusic::Conquests,

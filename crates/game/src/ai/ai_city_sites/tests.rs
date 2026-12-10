@@ -105,7 +105,7 @@ fn sites(gs: &mut GameState) -> String {
 }
 
 #[test]
-fn site_values_match_the_cpp_build() {
+fn site_values_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};

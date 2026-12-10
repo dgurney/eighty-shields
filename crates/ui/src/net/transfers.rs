@@ -7,7 +7,7 @@
 //!
 //! The files go through the C runtime's streams and the compressor of the
 //! saved games (`civ3_game::save::save::TempFile`), which open them on the
-//! platform's file system by the guest's paths.
+//! platform's file system by the game's paths.
 
 use civ3_base::FixedString;
 use civ3_base::crt::streams::{CrtFile, fclose, file_length, fopen, fread, fwrite};

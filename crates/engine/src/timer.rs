@@ -607,9 +607,9 @@ mod tests {
 	/// in deterministic mode. Deterministic mode is process-wide from startup,
 	/// so the test re-execs itself with `CIV3R_DETERMINISTIC=1`.
 	#[test]
-	fn ticks_as_the_cpp_in_deterministic_mode() {
+	fn ticks_in_deterministic_mode() {
 		if !civ3_core::clock::deterministic() {
-			let name = "timer::tests::ticks_as_the_cpp_in_deterministic_mode";
+			let name = "timer::tests::ticks_in_deterministic_mode";
 			let status = std::process::Command::new(std::env::current_exe().unwrap())
 				.args([name, "--exact", "--test-threads=1"])
 				.env("CIV3R_DETERMINISTIC", "1")

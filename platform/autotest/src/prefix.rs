@@ -13,7 +13,7 @@ use civ3_core::{clock, instance_lock, log, process};
 use civ3_io::{config, file, vfs};
 use civ3_slot::{Request, Slots};
 
-fn guest_descriptors() -> Vec<RawFd> {
+fn game_descriptors() -> Vec<RawFd> {
 	file::descriptors()
 }
 
@@ -176,7 +176,7 @@ fn supported(overlay: &Path, slots: Option<[RawFd; 2]>) {
 	if !count.is_ok_and(|tasks| tasks.len() == 1) {
 		decline("host threads are active");
 	}
-	let guests = guest_descriptors();
+	let game_fds = game_descriptors();
 	let instance_lock = instance_lock::descriptor();
 	let fds = descriptors().unwrap_or_else(|_| decline("cannot audit host descriptors"));
 	for fd in fds.into_iter().filter(|&fd| fd > 2 && fd != instance_lock) {
@@ -193,9 +193,9 @@ fn supported(overlay: &Path, slots: Option<[RawFd; 2]>) {
 		if flags & libc::O_ACCMODE == libc::O_RDONLY {
 			continue;
 		}
-		if guests.contains(&fd) {
+		if game_fds.contains(&fd) {
 			if metadata.st_nlink != 0 && !path.starts_with(overlay) {
-				decline("guest output outside overlay");
+				decline("game output outside overlay");
 			}
 		} else if !infrastructure(fd, slots, &metadata) {
 			decline(&format!("external output {}", path.display()));
@@ -286,7 +286,7 @@ fn detach_files(
 	slots: Option<[RawFd; 2]>,
 	branch_slots: &[OwnedFd],
 ) -> io::Result<()> {
-	let guests = guest_descriptors();
+	let game_fds = game_descriptors();
 	let instance_lock = instance_lock::descriptor();
 	for fd in descriptors()?
 		.into_iter()
@@ -303,7 +303,7 @@ fn detach_files(
 		}
 		let path = fs::read_link(descriptor_path(fd))?;
 		let flags = flags(fd)?;
-		if !guests.contains(&fd) && flags & libc::O_ACCMODE != libc::O_RDONLY {
+		if !game_fds.contains(&fd) && flags & libc::O_ACCMODE != libc::O_RDONLY {
 			// The root owns the writable infrastructure locks for all branches.
 			// SAFETY: this is the child's copy of an audited infrastructure fd.
 			unsafe { libc::close(fd) };

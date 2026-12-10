@@ -356,7 +356,7 @@ fn run_save(install: &Path, name: &str) {
 }
 
 #[test]
-fn handlers_as_the_cpp() {
+fn received_handlers_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -365,7 +365,7 @@ fn handlers_as_the_cpp() {
 		return;
 	}
 	let lines = children(
-		"net::received::tests::handlers_as_the_cpp",
+		"net::received::tests::received_handlers_match_expected",
 		CHILD_SAVE,
 		&[SAVE],
 	);

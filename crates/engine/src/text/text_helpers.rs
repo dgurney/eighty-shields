@@ -117,7 +117,7 @@ mod tests {
 
 	/// Verifies text spreading, case conversion, and value-based sorting.
 	#[test]
-	fn helpers_as_the_cpp() {
+	fn text_helpers_match_expected() {
 		let mut text = [0u8; 64];
 		text[..3].copy_from_slice(b"civ");
 		text_spread(&mut text, b'-', 2);

@@ -138,7 +138,7 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 }
 
 #[test]
-fn the_city_view_draws_as_the_cpp_port() {
+fn aerial_city_view_draws_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -151,7 +151,7 @@ fn the_city_view_draws_as_the_cpp_port() {
 	}
 	let names: Vec<&str> = SAVES.iter().map(|(save, _)| *save).collect();
 	let lines = children(
-		"city::aerial_view::tests::the_city_view_draws_as_the_cpp_port",
+		"city::aerial_view::tests::aerial_city_view_draws_saves",
 		CHILD_SAVE,
 		&names,
 	);

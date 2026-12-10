@@ -1410,7 +1410,7 @@ mod tests {
 	const EXPECTED_KINDS: &str = include_str!("tests/hut_kinds.txt");
 
 	#[test]
-	fn hut_kinds_as_the_cpp() {
+	fn hut_kinds_match_expected() {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		gs.scenario.civilizations = Some(vec![Civilization::default(), Civilization::default()]);
@@ -1440,7 +1440,7 @@ mod tests {
 	/// Checks prerequisite chain depths on a small tech tree, including an
 	/// out-of-range tech index.
 	#[test]
-	fn tech_chains_as_the_cpp() {
+	fn tech_chains_match_expected() {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		let prerequisites = [

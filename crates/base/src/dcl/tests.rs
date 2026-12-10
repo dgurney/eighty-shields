@@ -86,7 +86,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn implode_and_explode_as_the_cpp_library() {
+fn implode_and_explode_match_reference() {
 	let lines: Vec<&str> = include_str!("dcl.txt").lines().collect();
 	let mut at = 0;
 	let mut seed = 99;

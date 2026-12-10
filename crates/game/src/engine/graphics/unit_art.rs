@@ -532,7 +532,7 @@ mod tests {
 	/// and reloads the first entry, checking the digest of each art, animation,
 	/// and art list. Without `CIV3_DIR` the test does nothing.
 	#[test]
-	fn the_installs_arts_as_the_cpp() {
+	fn install_unit_arts_match_expected() {
 		let Some(install) = std::env::var_os("CIV3_DIR") else {
 			return;
 		};

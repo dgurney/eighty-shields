@@ -532,7 +532,7 @@ mod tests {
 
 	/// Verifies text file sections, fields, and ends line by line.
 	#[test]
-	fn the_reader_reads_as_the_cpp() {
+	fn text_reader_reads_sections_and_fields() {
 		let long = [[b'x'; 49].as_slice(); 12].join(&b","[..]);
 		let mut t1 = b"; comment\r\n#ALPHA\r\n  first line  ,  field two ,3,\r\n\tsecond\t\r\n#beta\r\n0x1F, 101, -7 , abc\r\n".to_vec();
 		t1.extend_from_slice(&long);

@@ -19,7 +19,7 @@ fn put(s: &mut String, text: std::fmt::Arguments<'_>) {
 /// Player 1's makeweight of gold from player 2's treasury, toward `need`
 /// from `have`, rounded or not.
 #[test]
-fn gold_makeweights_match_the_cpp_build() {
+fn gold_makeweights_match_expected() {
 	let mut es = EngineState::new();
 	let mut gs = GameState::new(&mut es);
 	let mut s = String::new();
@@ -49,7 +49,7 @@ fn gold_makeweights_match_the_cpp_build() {
 /// Player 1's markup of values to player 2 without its attitude, haggling
 /// or not, over the difficulties, and the game's random state after each.
 #[test]
-fn markups_match_the_cpp_build() {
+fn markups_match_expected() {
 	let mut es = EngineState::new();
 	let mut gs = GameState::new(&mut es);
 	let mut s = String::new();

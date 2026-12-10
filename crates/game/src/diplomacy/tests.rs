@@ -171,7 +171,7 @@ fn player_fields(gs: &mut GameState, r: &mut Lcg) {
 }
 
 #[test]
-fn the_diplomacy_rules_give_the_cpp_ports_results() {
+fn diplomacy_rules_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();
