@@ -169,15 +169,15 @@ impl super::scan::Source for CrtFile {
 	}
 }
 
-/// A host folder for a test's files, and its guest path. The VFS takes a
-/// path outside the install (below Z:\ on Unix) to the host's file system
-/// whatever install it has, so the tests need not set up the process's VFS,
+/// A temporary folder for a test's files, and its game path. The VFS takes
+/// paths outside the install directly to the host file system whatever
+/// install is configured, so the tests need not touch the process's VFS,
 /// which tests running on other threads share.
 #[cfg(test)]
 fn test_folder() -> (tempfile::TempDir, Vec<u8>) {
 	let dir = tempfile::tempdir().unwrap();
-	let guest = civ3_io::vfs::guest_path(dir.path()).unwrap();
-	(dir, guest)
+	let path = civ3_io::vfs::game_path(dir.path()).unwrap();
+	(dir, path)
 }
 
 #[cfg(test)]

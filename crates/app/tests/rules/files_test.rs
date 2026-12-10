@@ -847,13 +847,11 @@ fn test_high_scores(h: &mut Harness) {
 
 // ------------------------------------------------------------ file dialogs
 
-/// A file the host's dialog answers with, as a player picks one: the host's
-/// path of a guest path (the platform dialog's answer for scripted
-/// sessions). The path is the install's, which the dialog gives back as the
-/// game's folder (C:\Civ3) whatever the overlay's own folder is.
-fn answer_dialog(guest: &[u8]) {
-	let host = civ3_io::vfs::to_host(guest);
-	civ3_window::dialog::answer(host);
+/// A file the host's dialog answers with, as a player picks one: the OS path
+/// of a game path (the platform dialog's answer for scripted sessions).
+fn answer_dialog(path: &[u8]) {
+	let real = civ3_io::vfs::resolve(path);
+	civ3_window::dialog::answer(real);
 }
 
 fn test_file_dialogs(h: &mut Harness) {

@@ -403,17 +403,17 @@ pub fn focus(gained: bool, host: bool) {
 }
 
 fn save_screenshot() {
-	let guest = (1..)
+	let path = (1..)
 		.map(|n| {
-			let mut guest = vfs::INSTALL.to_vec();
-			guest.extend_from_slice(format!("\\Conquests\\civ3-{n:04}.png").as_bytes());
-			guest
+			let mut path = vfs::INSTALL.to_vec();
+			path.extend_from_slice(format!("\\Conquests\\civ3-{n:04}.png").as_bytes());
+			path
 		})
-		.find(|guest| !vfs::to_host(guest).unwrap().exists())
+		.find(|path| !vfs::resolve(path).unwrap().exists())
 		.unwrap();
-	let host = vfs::to_host_write(&guest, false).unwrap();
-	if display::save_screen(&host) {
-		vfs::written(&guest);
+	let target = vfs::resolve_write(&path, false).unwrap();
+	if display::save_screen(&target) {
+		vfs::written(&path);
 	}
 }
 

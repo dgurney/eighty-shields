@@ -206,13 +206,15 @@ impl FileBrowser {
 		// it holds the whole path.
 		let mut copy = path.to_vec();
 		let mut slash = copy.len();
-		while slash != 0 && copy.get(slash).copied().unwrap_or(0) != b'\\' {
+		while slash != 0 && !matches!(copy.get(slash).copied(), Some(b'\\' | b'/')) {
 			slash -= 1;
 		}
 		let (name, folder) = if slash != 0 {
 			let name = copy[slash + 1..].to_vec();
 			copy.truncate(slash);
 			(name, Some(copy))
+		} else if copy.first() == Some(&b'/') {
+			(copy[1..].to_vec(), Some(b"/".to_vec()))
 		} else {
 			(copy, None)
 		};

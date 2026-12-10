@@ -751,14 +751,11 @@ impl Run {
 
 #[test]
 fn drawing_matches_vectors() {
-	// The fonts' folder: the game's current folder, by its guest path (below
-	// Z:\ on Unix, the host's own on Windows).
 	let fonts = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("jgl_differential");
 	std::fs::create_dir_all(&fonts).unwrap();
 	std::fs::write(fonts.join("ahem.ttf"), font_test_data::AHEM).unwrap();
 	std::fs::write(fonts.join("tinos.ttf"), font_test_data::TINOS_SUBSET).unwrap();
-	let folder = civ3_io::vfs::to_guest(&fonts);
-	civ3_io::vfs::init("/nonexistent-civ3-install".into(), &folder);
+	civ3_io::vfs::init(fonts, civ3_io::vfs::INSTALL);
 	let mut run = Run::new();
 	let lines = include_str!("drawing_vectors.txt");
 	let mut checked = 0;

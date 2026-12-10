@@ -83,8 +83,8 @@ pub fn reload_menu_music(cx: &mut UiCx<'_>) {
 	let loaded = Sound::proxy(&cx.es.sounds[menu_music])
 		.filename
 		.as_deref()
-		.and_then(civ3_io::vfs::to_host);
-	if loaded.is_some() && loaded == civ3_io::vfs::to_host(path) {
+		.and_then(civ3_io::vfs::resolve);
+	if loaded.is_some() && loaded == civ3_io::vfs::resolve(path) {
 		return;
 	}
 	let should_play = SoundProxy::wave_is_playing(cx.es, menu_music) != 0

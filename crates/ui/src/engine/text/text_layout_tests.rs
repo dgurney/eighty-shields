@@ -120,14 +120,11 @@ fn starts(lines: &[usize], count: u32) -> String {
 
 #[test]
 fn text_layout_matches_the_cpp_engine() {
-	// Place the test fonts in the game's current folder, by its guest path
-	// (below Z:\ on Unix, the host's own on Windows).
 	let folder = std::env::temp_dir().join(format!("civ3-ui-text-layout-{}", std::process::id()));
 	std::fs::create_dir_all(&folder).unwrap();
 	std::fs::write(folder.join("ahem.ttf"), font_test_data::AHEM).unwrap();
 	std::fs::write(folder.join("tinos.ttf"), font_test_data::TINOS_SUBSET).unwrap();
-	let cwd = civ3_io::vfs::to_guest(&folder);
-	let _files = crate::testing::files("/nonexistent-civ3-install".into(), &cwd, None);
+	let _files = crate::testing::files(folder.clone(), civ3_io::vfs::INSTALL, None);
 
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);

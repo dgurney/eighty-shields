@@ -39,8 +39,8 @@ impl Fonts {
 		}
 	}
 
-	pub fn load_file(&mut self, guest: &[u8]) -> bool {
-		let Some(path) = vfs::to_host(guest) else {
+	pub fn load_file(&mut self, file: &[u8]) -> bool {
+		let Some(path) = vfs::resolve(file) else {
 			return false;
 		};
 		let face = if let Some(face) = self.files.get(&path) {

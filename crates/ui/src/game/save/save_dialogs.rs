@@ -260,8 +260,16 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 		let name = cstr::view(&file).to_vec();
 		chosen.assign(&name);
 		// "Latest Save": the path without its extension, unless an
-		// autosave's.
-		let latest = &name[..name.iter().position(|&b| b == b'.').unwrap_or(name.len())];
+		// autosave's. Look for the dot in the file name only so dots in
+		// parent folders (e.g. ~/.local/...) do not truncate the path.
+		let base = name
+			.iter()
+			.rposition(|&b| matches!(b, b'\\' | b'/'))
+			.map_or(0, |slash| slash + 1);
+		let latest = match name[base..].iter().position(|&b| b == b'.') {
+			Some(dot) => &name[..base + dot],
+			None => &name[..],
+		};
 		if !latest.windows(5).any(|w| w == b"auto\\") {
 			prefs::write_string(cx.gs, STR_LATEST_SAVE, latest);
 		}

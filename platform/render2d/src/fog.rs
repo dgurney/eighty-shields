@@ -29,9 +29,8 @@ fn decode(input: impl Read, dimensions: (u16, u16)) -> io::Result<Vec<u8>> {
 pub fn fog_indices() -> &'static [u8] {
 	static INDICES: OnceLock<Vec<u8>> = OnceLock::new();
 	INDICES.get_or_init(|| {
-		// The install's own path, not the guest one, so the message names a
-		// file the player can find.
-		let path = vfs::to_install(PATH.as_bytes())
+		// The install's real OS path so the error names a file the player can find.
+		let path = vfs::install_path(PATH.as_bytes())
 			.unwrap_or_else(|| fatal(format_args!("no install path for {PATH}")));
 		let input = std::fs::File::open(&path).unwrap_or_else(|error| {
 			fatal(format_args!(

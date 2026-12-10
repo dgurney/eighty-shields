@@ -355,7 +355,7 @@ pub fn file_adler32(path: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::testing::{files, guest};
+	use crate::testing::{files, game_path};
 
 	/// Expected results of calling `set_folder` sequentially on one scenario:
 	/// resulting folder, file, and whether the folder changed.
@@ -420,7 +420,7 @@ mod tests {
 			std::fs::write(folder.join(name), bytes).unwrap();
 		}
 		let _files = files(install.path(), None);
-		let name = |n: &str| guest(&folder.join(n));
+		let name = |n: &str| game_path(&folder.join(n));
 		assert_eq!(file_adler32(&name("wiki")), 0x11e6_0398);
 		assert_eq!(file_adler32(&name("empty")), 1);
 		assert_eq!(file_adler32(&name("missing")), 1);

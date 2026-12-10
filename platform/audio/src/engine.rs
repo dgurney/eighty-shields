@@ -6,7 +6,7 @@ use crate::assets::WaveData;
 use crate::mixer::{Mixer, Playlist, WaveCommand, WaveId};
 use crate::sound::{ControlValues, Device, Kind};
 use crate::wave::{ACTIVE, DEFERRED, LOOP, Wave};
-use crate::{GuestPath, Level, RATE, log, result};
+use crate::{GamePath, Level, RATE, log, result};
 
 new_key_type! {
 	pub(crate) struct SoundId;
@@ -85,7 +85,7 @@ pub(crate) struct Engine {
 impl Engine {
 	pub fn create(
 		&mut self,
-		filename: Option<&GuestPath>,
+		filename: Option<&GamePath>,
 		mut kind: u32,
 		controls: &mut ControlValues,
 	) -> Result<(SoundId, Kind), u32> {

@@ -411,12 +411,12 @@ fn exists(path: &[u8]) -> bool {
 	file::attributes(path).is_ok()
 }
 
-/// Drive-qualified names are tried on their own. Other names are looked for
-/// in the scenario folder, the base folder and the last folder, in order:
-/// whether the buffer string holds one that exists.
+/// Drive-qualified and Unix-root names are tried on their own. Other names are
+/// looked for in the scenario folder, the base folder and the last folder, in
+/// order: whether the buffer string holds one that exists.
 fn find(strings: &mut [u8; 0x400], name: &[u8]) -> bool {
 	let filename = cstr::view(name);
-	if filename.get(1) == Some(&b':') {
+	if filename.get(1) == Some(&b':') || filename.first() == Some(&b'/') {
 		strings[BUFFER] = 0;
 		let fits = search_append(strings, BUFFER, SearchText::Outside(filename));
 		return fits && exists(cstr::view(&strings[BUFFER..]));
@@ -445,7 +445,7 @@ pub fn search_path_set_folder(es: &mut EngineState, folder: Option<&[u8]>) {
 		return;
 	};
 	let source = cstr::view(folder);
-	if !source.contains(&b':') && source.first() != Some(&b'\\') {
+	if !source.contains(&b':') && !matches!(source.first(), Some(b'\\' | b'/')) {
 		search_append(strings, FOLDER, SearchText::Inside(BASE));
 	}
 	search_append(strings, FOLDER, SearchText::Outside(source));

@@ -28,7 +28,7 @@ fn trim(mut bytes: &[u8]) -> &[u8] {
 }
 
 fn read_lines(vfs: &mut Vfs, file: &[u8]) -> Vec<Vec<u8>> {
-	vfs.host_path(file)
+	vfs.resolve(file)
 		.and_then(|path| File::open(path).ok())
 		.into_iter()
 		.flat_map(|file| BufReader::new(file).split(b'\n').map_while(Result::ok))
@@ -106,7 +106,7 @@ impl Ini {
 				.map_or(range.start, |i| range.start + i + 1);
 			lines.insert(at, line);
 		}
-		let Some(path) = vfs.write_path(file, true) else {
+		let Some(path) = vfs.resolve_write(file, true) else {
 			return false;
 		};
 		let written = File::create(&path).and_then(|f| {

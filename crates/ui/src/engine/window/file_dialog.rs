@@ -57,7 +57,7 @@ fn choose(d: &mut FileDialog, kind: Kind, name: bool) -> Option<Vec<u8>> {
 	d.file.assign(&chosen);
 	let name_at = chosen
 		.iter()
-		.rposition(|&c| c == b'\\')
+		.rposition(|&c| matches!(c, b'\\' | b'/'))
 		.map_or(0, |slash| slash + 1);
 	d.title.assign(&chosen[name_at..]);
 	Some(if name {

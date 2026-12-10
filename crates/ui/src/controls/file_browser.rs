@@ -475,19 +475,25 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		let mut names = Names::of(browser(cx, window));
 		names.put(Names::PATH, b"");
 		names.put(Names::NAME, b"");
-		if checked.contains(&b'\\') {
-			if checked.get(1) != Some(&b':') {
-				names.put(Names::PATH, &current_directory());
-				if checked.first() != Some(&b'\\') {
-					names.append(Names::PATH, b"\\");
+		if checked.contains(&b'\\') || checked.contains(&b'/') {
+			if checked.get(1) != Some(&b':') && checked.first() != Some(&b'/') {
+				let cwd = current_directory();
+				let sep = if cwd.starts_with(b"/") {
+					b"/".as_slice()
+				} else {
+					b"\\"
+				};
+				names.put(Names::PATH, &cwd);
+				if !matches!(checked.first(), Some(b'\\' | b'/')) {
+					names.append(Names::PATH, sep);
 				}
 			}
 			names.append(Names::PATH, &checked);
 			let full = names.text(Names::PATH);
 			let slash = full
 				.iter()
-				.rposition(|&b| b == b'\\')
-				.expect("a path's '\\'");
+				.rposition(|&b| matches!(b, b'\\' | b'/'))
+				.expect("a path's separator");
 			names.put(Names::NAME, &full[slash + 1..]);
 		} else {
 			names.put(Names::PATH, &current_directory());
@@ -498,8 +504,13 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 			} else {
 				path[path.len() - 1]
 			};
-			if checked.first() != Some(&b'\\') && last != b'\\' {
-				names.append(Names::PATH, b"\\");
+			let sep = if path.starts_with(b"/") {
+				b"/".as_slice()
+			} else {
+				b"\\"
+			};
+			if !matches!(checked.first(), Some(b'\\' | b'/')) && !matches!(last, b'\\' | b'/') {
+				names.append(Names::PATH, sep);
 			}
 			names.append(Names::PATH, &checked);
 			names.put(Names::NAME, &checked);

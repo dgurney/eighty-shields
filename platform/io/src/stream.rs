@@ -504,9 +504,9 @@ mod tests {
 		let mut file = tempfile::NamedTempFile::new().unwrap();
 		file.write_all(b"first\x1asecond\x1a").unwrap();
 		let path = file.into_temp_path();
-		let guest = crate::vfs::VFS.lock().unwrap().guest_path(&path).unwrap();
+		let game_path = crate::vfs::VFS.lock().unwrap().game_path(&path).unwrap();
 		let stream = Stream::open(
-			&guest,
+			&game_path,
 			READING | WRITING,
 			Disposition::OpenExisting,
 			false,

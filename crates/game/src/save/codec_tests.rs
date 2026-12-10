@@ -31,7 +31,7 @@ use crate::tile::{AIRBASE_BLOCK, MAP_BUILDING_BLOCK, MapBuilding};
 use crate::tutorial::{TUTORIAL_BLOCK, TheTutorial};
 
 use crate::testing::headless::Headless;
-use crate::testing::{files, guest};
+use crate::testing::{files, game_path};
 
 /// A save's line of the recorded results.
 struct Expected {
@@ -234,7 +234,7 @@ fn compression(which: impl Fn(&[u8]) -> bool) {
 	let install = dir.path().join("install");
 	std::fs::create_dir_all(install.join("Conquests")).unwrap();
 	let _files = files(&install, None);
-	let guest = |name: &str| guest(&dir.path().join(name));
+	let path = |name: &str| game_path(&dir.path().join(name));
 	for e in selected() {
 		let original = std::fs::read(saves().join(&e.name)).unwrap();
 		if !which(&original) {
@@ -243,11 +243,8 @@ fn compression(which: impl Fn(&[u8]) -> bool) {
 		std::fs::write(dir.path().join("in.SAV"), &original).unwrap();
 		let _ = std::fs::remove_file(dir.path().join("exploded.bin"));
 		let _ = std::fs::remove_file(dir.path().join("compressed.bin"));
-		let (input, exploded, compressed) = (
-			guest("in.SAV"),
-			guest("exploded.bin"),
-			guest("compressed.bin"),
-		);
+		let (input, exploded, compressed) =
+			(path("in.SAV"), path("exploded.bin"), path("compressed.bin"));
 		let mut temp = TempFile::new();
 		let read_from = temp.decompress_file(&input, Some(&exploded)).to_vec();
 		drop(temp);
@@ -890,7 +887,7 @@ fn corrupt_saves_end_cleanly() {
 		}
 		for copy in copies {
 			std::fs::write(dir.path().join("in.SAV"), &copy).unwrap();
-			let input = guest(&dir.path().join("in.SAV"));
+			let input = game_path(&dir.path().join("in.SAV"));
 			let mut temp = TempFile::new();
 			temp.decompress_file(&input, None);
 		}

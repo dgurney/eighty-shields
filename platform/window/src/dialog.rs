@@ -32,8 +32,8 @@ pub enum Kind {
 pub struct Request {
 	pub kind: Kind,
 	pub filters: Vec<Filter>,
-	// The file selected at first, a guest path or a name in `folder`, or
-	// empty; and the folder, a guest path, or empty for the current one.
+	// The file selected at first, a game path or a name in `folder`, or
+	// empty; and the folder, a game path, or empty for the current one.
 	pub file: Vec<u8>,
 	pub folder: Vec<u8>,
 	// What a chosen name without an extension is given (without its dot).
@@ -84,21 +84,31 @@ pub fn has_file_box() -> bool {
 }
 
 fn start(file: &[u8], folder: &[u8]) -> Option<PathBuf> {
-	let has_folder = file.iter().any(|byte| matches!(byte, b'\\' | b':'));
-	let mut guest = vfs::absolute(if has_folder { file } else { folder });
+	let has_folder = file.iter().any(|byte| matches!(byte, b'\\' | b'/' | b':'));
+	let mut path = vfs::absolute(if has_folder { file } else { folder });
+	let (sep, root_len) = if cfg!(unix) && path.starts_with(b"/") {
+		(b'/', 1)
+	} else {
+		(b'\\', 3)
+	};
 	if !has_folder && !file.is_empty() {
-		guest.push(b'\\');
-		guest.extend_from_slice(file);
+		if path.last() != Some(&sep) {
+			path.push(sep);
+		}
+		path.extend_from_slice(file);
 	}
 	loop {
-		let host = vfs::to_host(&guest);
-		if host.as_ref().is_some_and(|path| path.exists()) {
-			return host;
+		let real = vfs::resolve(&path);
+		if real.as_ref().is_some_and(|p| p.exists()) {
+			return real;
 		}
-		let Some(cut) = guest.iter().rposition(|&b| b == b'\\').filter(|&n| n >= 3) else {
-			return host;
+		if path.len() <= root_len {
+			return real;
+		}
+		let Some(cut) = path.iter().rposition(|&b| b == sep) else {
+			return real;
 		};
-		guest.truncate(cut);
+		path.truncate(cut.max(root_len));
 	}
 }
 
@@ -139,10 +149,10 @@ fn show(save: bool, filters: &[Filter], file: &[u8], folder: &[u8]) -> Option<Pa
 	sdl::choose_file(save, &filters, location.as_deref())
 }
 
-// The guest path of the file the player chose, or none where they
-// cancelled. A file the guest cannot name (a character that code page 1252
-// lacks, or a path of MAX_PATH bytes or more) is refused with a message, and
-// the dialog shown again.
+// The game path of the file the player chose, or none where they cancelled.
+// A file the game cannot name (a character that code page 1252 lacks, or a
+// path of MAX_PATH bytes or more) is refused with a message, and the dialog
+// shown again.
 pub fn choose(request: &Request) -> Option<Vec<u8>> {
 	let Request {
 		kind,
@@ -177,17 +187,17 @@ pub fn choose(request: &Request) -> Option<Vec<u8>> {
 			filename.push(cp1252::to_utf8(extension));
 			path = filename.into();
 		}
-		let refused = match vfs::guest_path(&path) {
+		let refused = match vfs::game_path(&path) {
 			None => {
 				"This file's name or folder cannot be used: the game takes names of the Western European (Windows-1252) characters only, of up to 259 bytes."
 			}
 			Some(_) if !save && !path.is_file() => "The file is not there.",
-			Some(guest) => {
+			Some(game) => {
 				log(
 					Level::Info,
-					format_args!("file dialog: {}", cp1252::to_utf8(&guest)),
+					format_args!("file dialog: {}", cp1252::to_utf8(&game)),
 				);
-				return Some(guest);
+				return Some(game);
 			}
 		};
 		log(

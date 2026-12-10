@@ -126,3 +126,28 @@ fn setters_as_the_cpp() {
 	);
 	assert_eq!(o, expected);
 }
+
+#[test]
+fn set_file_handles_unix_paths() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Box::new(InterfaceState::new(&mut es));
+	let window = ui.windows.make::<FileWindow>(&mut es).id;
+	let mut cx = UiCx::new(&mut gs, &mut es, &mut ui);
+
+	assert_eq!(
+		FileBrowser::set_file(&mut cx, window, Some(b"/home/alice/Saves/game.SAV")),
+		0
+	);
+	let b = &cx.ui.windows.part::<FileWindow>(window).browser;
+	assert_eq!(b.start_folder.view(), b"/home/alice/Saves");
+	assert_eq!(b.file.view(), b"game.SAV");
+
+	assert_eq!(
+		FileBrowser::set_file(&mut cx, window, Some(b"/root.SAV")),
+		0
+	);
+	let b = &cx.ui.windows.part::<FileWindow>(window).browser;
+	assert_eq!(b.start_folder.view(), b"/");
+	assert_eq!(b.file.view(), b"root.SAV");
+}

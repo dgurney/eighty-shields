@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
 use crate::assets::{WaveCache, WaveData, read_file};
-use crate::{GuestPath, Level, absolute_path, log, resolve_path, result};
+use crate::{GamePath, Level, absolute_path, log, resolve_path, result};
 
 #[derive(Clone)]
 pub(crate) struct ProgramDef {
@@ -29,13 +29,13 @@ struct KmapItem {
 	high: u32,
 	low: u32,
 	voices: u32,
-	guest: Vec<u8>,
+	path: Vec<u8>,
 }
 
 #[derive(Eq, Hash, PartialEq)]
 pub(crate) enum SamplePath {
-	Host(PathBuf),
-	Guest(Vec<u8>),
+	Resolved(PathBuf),
+	Unresolved(Vec<u8>),
 }
 
 #[derive(Eq, Hash, PartialEq)]
@@ -84,15 +84,15 @@ impl AmbCache {
 	pub fn prepare(
 		&mut self,
 		waves: &mut WaveCache,
-		path: &GuestPath,
+		path: &GamePath,
 		relative: bool,
 	) -> Result<AmbLoad, u32> {
 		let key = (absolute_path(path), relative);
 		let file = if let Some(file) = self.files.get(&key).and_then(Weak::upgrade) {
 			file
 		} else {
-			let host = resolve_path(path).ok_or(result::FILE_ERROR)?;
-			let file = Arc::new(parse(&read_file(&host)?, path, relative)?);
+			let real = resolve_path(path).ok_or(result::FILE_ERROR)?;
+			let file = Arc::new(parse(&read_file(&real)?, path, relative)?);
 			self.files.retain(|_, file| file.strong_count() != 0);
 			self.files.insert(key, Arc::downgrade(&file));
 			file
@@ -100,16 +100,16 @@ impl AmbCache {
 		let instruments = file
 			.instruments
 			.iter()
-			.map(|(key, guests)| {
+			.map(|(key, paths)| {
 				let samples = key
 					.items
 					.iter()
-					.zip(guests)
-					.map(|(item, guest)| {
-						let SamplePath::Host(path) = &item.path else {
+					.zip(paths)
+					.map(|(item, sample_path)| {
+						let SamplePath::Resolved(path) = &item.path else {
 							return Vec::new();
 						};
-						let Ok(source) = waves.source(guest, Some(path.clone())) else {
+						let Ok(source) = waves.source(sample_path, Some(path.clone())) else {
 							return Vec::new();
 						};
 						(0..item.voices.clamp(1, 4))
@@ -133,13 +133,13 @@ impl AmbCache {
 
 impl Kmap {
 	fn resolve(self) -> (Arc<InstrumentKey>, Vec<Vec<u8>>) {
-		let (items, guests) = self
+		let (items, paths) = self
 			.items
 			.into_iter()
 			.map(|item| {
-				let path = resolve_path(&item.guest)
-					.map(SamplePath::Host)
-					.unwrap_or_else(|| SamplePath::Guest(item.guest.clone()));
+				let path = resolve_path(&item.path)
+					.map(SamplePath::Resolved)
+					.unwrap_or_else(|| SamplePath::Unresolved(item.path.clone()));
 				(
 					InstrumentItem {
 						high: item.high,
@@ -147,7 +147,7 @@ impl Kmap {
 						voices: item.voices,
 						path,
 					},
-					item.guest,
+					item.path,
 				)
 			})
 			.unzip();
@@ -160,14 +160,14 @@ impl Kmap {
 				items,
 				trailer: self.trailer,
 			}),
-			guests,
+			paths,
 		)
 	}
 }
 
 // +0x58 bit 0 prepends the AMB's directory, including its last backslash.
 // A qualified sample name contributes its own final backslash too.
-fn relative_name(path: &GuestPath, name: &GuestPath) -> Vec<u8> {
+fn relative_name(path: &GamePath, name: &GamePath) -> Vec<u8> {
 	let Some(dir) = path.iter().rposition(|&b| b == b'\\') else {
 		return name.to_vec();
 	};
@@ -232,7 +232,7 @@ impl<'a> Reader<'a> {
 		})
 	}
 
-	fn kmap(&mut self, path: &GuestPath, relative: bool) -> Option<Kmap> {
+	fn kmap(&mut self, path: &GamePath, relative: bool) -> Option<Kmap> {
 		let size = self.u32()?;
 		let flags = self.u32()?;
 		let pb = self.u32()?;
@@ -268,7 +268,7 @@ impl<'a> Reader<'a> {
 			used = used
 				.wrapping_add(item_size)
 				.wrapping_add((sample.len() + 1) as u32);
-			let guest = if relative {
+			let sample_path = if relative {
 				relative_name(path, sample)
 			} else {
 				sample.to_vec()
@@ -277,7 +277,7 @@ impl<'a> Reader<'a> {
 				high,
 				low,
 				voices,
-				guest,
+				path: sample_path,
 			});
 		}
 		// FUN_10004200 uses a DWORD difference. A name that extends past
@@ -311,7 +311,7 @@ impl<'a> Reader<'a> {
 
 // FUN_10004200 walks AMB chunks before the SMF reader (FUN_1001e110).
 // The legacy prgm and kmap sizes describe only part of each record.
-fn parse(data: &[u8], path: &GuestPath, relative: bool) -> Result<AmbFile, u32> {
+fn parse(data: &[u8], path: &GamePath, relative: bool) -> Result<AmbFile, u32> {
 	let mut reader = Reader(data);
 	let mut programs = Vec::new();
 	let mut kmaps = Vec::new();
@@ -449,7 +449,7 @@ mod tests {
 	}
 
 	#[test]
-	fn name_resolution_preserves_guest_bytes_and_backslashes() {
+	fn name_resolution_preserves_cp1252_bytes_and_backslashes() {
 		assert_eq!(
 			relative_name(b"dir\\unit.amb", b"path\\\xe9.wav"),
 			b"dir\\\\\xe9.wav"
@@ -485,7 +485,7 @@ mod tests {
 				low: 60,
 				high: 60,
 				voices: 1,
-				path: SamplePath::Guest(b"step.wav".to_vec()),
+				path: SamplePath::Unresolved(b"step.wav".to_vec()),
 			}],
 		});
 		let file = AmbFile {

@@ -27,18 +27,18 @@ const RATE: u32 = 44_100;
 const BLOCK_FRAMES: usize = 662;
 const TICK_MS: f64 = 30.0;
 
-type GuestPath = [u8];
+type GamePath = [u8];
 
 #[cfg(not(test))]
-use civ3_io::vfs::{absolute as absolute_path, to_host as resolve_path};
+use civ3_io::vfs::{absolute as absolute_path, resolve as resolve_path};
 
 #[cfg(test)]
-fn resolve_path(_: &GuestPath) -> Option<std::path::PathBuf> {
+fn resolve_path(_: &GamePath) -> Option<std::path::PathBuf> {
 	None
 }
 
 #[cfg(test)]
-fn absolute_path(path: &GuestPath) -> Vec<u8> {
+fn absolute_path(path: &GamePath) -> Vec<u8> {
 	path.to_vec()
 }
 

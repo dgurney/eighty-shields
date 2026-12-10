@@ -28,7 +28,7 @@ pub fn files(install: &Path, overlay: Option<&Path>) -> MutexGuard<'static, ()> 
 	guard
 }
 
-/// The game's name of a host file.
-pub fn guest(host: &Path) -> Vec<u8> {
-	vfs::to_guest(host)
+/// The game's name of an OS file path.
+pub fn game_path(path: &Path) -> Vec<u8> {
+	vfs::game_path(path).expect("test path fits the game's CP1252 and MAX_PATH limits")
 }

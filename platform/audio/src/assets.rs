@@ -13,7 +13,7 @@ use symphonia::core::{
 	probe::Hint,
 };
 
-use crate::{GuestPath, Level, log, resolve_path, result};
+use crate::{GamePath, Level, log, resolve_path, result};
 
 pub(crate) struct Pcm {
 	pub data: Vec<i16>,
@@ -63,22 +63,22 @@ pub(crate) struct WaveCache {
 }
 
 impl WaveCache {
-	pub fn load(&mut self, guest: &GuestPath) -> Result<WaveData, u32> {
-		self.source(guest, resolve_path(guest))?.open()
+	pub fn load(&mut self, path: &GamePath) -> Result<WaveData, u32> {
+		self.source(path, resolve_path(path))?.open()
 	}
 
-	pub fn source(&mut self, guest: &GuestPath, host: Option<PathBuf>) -> Result<Source, u32> {
-		let host = host.ok_or(result::FILE_ERROR)?;
-		// FUN_10033aa0 tests for these two substrings anywhere in the guest path.
-		if guest.windows(3).any(|s| s == b"mp3" || s == b"MP3") {
-			if let Some(bytes) = self.mp3.get(&host).and_then(Weak::upgrade) {
+	pub fn source(&mut self, path: &GamePath, real: Option<PathBuf>) -> Result<Source, u32> {
+		let real = real.ok_or(result::FILE_ERROR)?;
+		// FUN_10033aa0 tests for these two substrings anywhere in the path.
+		if path.windows(3).any(|s| s == b"mp3" || s == b"MP3") {
+			if let Some(bytes) = self.mp3.get(&real).and_then(Weak::upgrade) {
 				return Ok(Source::Mp3(bytes));
 			}
-			let bytes: Arc<[u8]> = read_file(&host)?.into();
-			self.mp3.insert(host, Arc::downgrade(&bytes));
+			let bytes: Arc<[u8]> = read_file(&real)?.into();
+			self.mp3.insert(real, Arc::downgrade(&bytes));
 			Ok(Source::Mp3(bytes))
 		} else {
-			if let Some(cached) = self.wav.get(&host) {
+			if let Some(cached) = self.wav.get(&real) {
 				match cached {
 					Ok(weak) => {
 						if let Some(pcm) = weak.upgrade() {
@@ -88,18 +88,18 @@ impl WaveCache {
 					Err(error) => return Err(*error),
 				}
 			}
-			let pcm = read_file(&host).and_then(parse_wav).map(Arc::new);
+			let pcm = read_file(&real).and_then(parse_wav).map(Arc::new);
 			if let Err(error) = pcm {
 				log(
 					Level::Debug,
 					format_args!(
 						"sound: cannot load {} (error {error:#x})",
-						String::from_utf8_lossy(guest)
+						String::from_utf8_lossy(path)
 					),
 				);
 			}
 			self.wav.insert(
-				host,
+				real,
 				pcm.as_ref().map(Arc::downgrade).map_err(|&error| error),
 			);
 			pcm.map(Source::Pcm)

@@ -172,4 +172,35 @@ fn files_over_the_install_and_the_overlay() {
 	let f = file::open(b"Saves\\b.sav", READING, Disposition::OpenExisting).unwrap();
 	assert_eq!(file::seek(f, 0, 3), Err(Error::InvalidParameter));
 	assert_eq!(file::close(f), Error::None);
+
+	// Files outside the install and overlay use native OS paths (including
+	// leading '/' on Unix) for open, attributes, missing-parent errors,
+	// find, and remove.
+	let external = root.join("external.dir");
+	fs::create_dir_all(&external).unwrap();
+	let ext_file = vfs::game_path(&external.join("Play.SAV")).unwrap();
+	let ext_missing = vfs::game_path(&external.join("none.sav")).unwrap();
+	let ext_bad_dir = vfs::game_path(&external.join("no_dir/none.sav")).unwrap();
+	let ext_glob = vfs::game_path(&external.join("*")).unwrap();
+	let f = file::open(&ext_file, WRITING, Disposition::CreateEmpty).unwrap();
+	assert_eq!(file::close(f), Error::None);
+	assert!(!file::attributes(&ext_file).unwrap().directory);
+	assert_eq!(
+		file::open(&ext_missing, READING, Disposition::OpenExisting).err(),
+		Some(Error::NotFound)
+	);
+	assert_eq!(
+		file::open(&ext_bad_dir, READING, Disposition::OpenExisting).err(),
+		Some(Error::PathNotFound)
+	);
+	let ext_names: Vec<_> = file::find(&ext_glob)
+		.unwrap()
+		.into_iter()
+		.map(|e| e.name)
+		.collect();
+	assert_eq!(
+		ext_names,
+		[b".".to_vec(), b"..".to_vec(), b"Play.SAV".to_vec()]
+	);
+	assert_eq!(file::remove(&ext_file), Ok(()));
 }

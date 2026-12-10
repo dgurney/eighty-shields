@@ -193,14 +193,14 @@ fn hide_from_env(overlay: bool) -> Result<(), Failure> {
 		if folder.is_empty() {
 			continue;
 		}
-		let mut guest = vfs::INSTALL.to_vec();
-		guest.push(b'\\');
-		guest.extend(
+		let mut path = vfs::INSTALL.to_vec();
+		path.push(b'\\');
+		path.extend(
 			civ3_io::cp1252::from_utf8(folder.as_bytes())
 				.into_iter()
 				.map(|byte| if byte == b'/' { b'\\' } else { byte }),
 		);
-		vfs::hide(&guest);
+		vfs::hide(&path);
 	}
 	Ok(())
 }

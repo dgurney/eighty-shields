@@ -1226,11 +1226,13 @@ pub fn save_game(cx: &mut UiCx<'_>) {
 	if crate::game::save::save_dialogs::save_file_dialog(cx, &mut path.chars) {
 		return;
 	}
-	// strrchr's '\\': the name moved to the path's start, its bytes past
-	// the NUL left as the frame held them.
+	// Strip the directory prefix so only the file name goes over the wire.
 	let name = {
 		let view = path.view();
-		let start = view.iter().rposition(|&b| b == b'\\').map_or(0, |k| k + 1);
+		let start = view
+			.iter()
+			.rposition(|&b| matches!(b, b'\\' | b'/'))
+			.map_or(0, |k| k + 1);
 		view[start..].to_vec()
 	};
 	path.assign(&name);

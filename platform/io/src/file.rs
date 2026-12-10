@@ -157,15 +157,28 @@ struct Files {
 static FILES: LazyLock<Mutex<Files>> = LazyLock::new(|| Mutex::new(Files::default()));
 
 fn valid_name(name: &[u8]) -> bool {
+	if crate::path::is_unix_root(name) {
+		return !name.contains(&0);
+	}
 	name.iter()
 		.enumerate()
 		.all(|(i, &ch)| ch >= 0x20 && !b"<>\"|?*".contains(&ch) && (ch != b':' || i == 1))
 }
 
+fn split_dir_and_name(full: &[u8]) -> (&[u8], &[u8], usize) {
+	let (sep, root_len) = if crate::path::is_unix_root(full) {
+		(b'/', 1)
+	} else {
+		(b'\\', 3)
+	};
+	let slash = full.iter().rposition(|&b| b == sep).unwrap();
+	(&full[..slash.max(root_len)], &full[slash + 1..], root_len)
+}
+
 fn missing(vfs: &mut Vfs, name: &[u8]) -> Error {
 	let full = vfs.absolute(name);
-	let parent = full.iter().rposition(|&b| b == b'\\').unwrap().max(3);
-	if vfs.host_path(&full[..parent]).is_some_and(|p| p.is_dir()) {
+	let (parent, _, _) = split_dir_and_name(&full);
+	if vfs.resolve(parent).is_some_and(|p| p.is_dir()) {
 		Error::NotFound
 	} else {
 		Error::PathNotFound
@@ -219,12 +232,12 @@ pub fn open_file(
 		return Err(Error::InvalidName);
 	}
 	let mut vfs = VFS.lock().unwrap();
-	let mut host = vfs.host_path(name).ok_or(Error::PathNotFound)?;
+	let mut host = vfs.resolve(name).ok_or(Error::PathNotFound)?;
 	let metadata = fs::metadata(&host).ok();
 	let modifies = access & WRITING != 0 || disposition != Disposition::OpenExisting;
 	if modifies {
 		host = vfs
-			.write_path(
+			.resolve_write(
 				name,
 				metadata.is_some() && disposition != Disposition::CreateEmpty,
 			)
@@ -341,7 +354,7 @@ pub fn attributes(name: &[u8]) -> Result<Attributes, Error> {
 		return Err(Error::InvalidName);
 	}
 	let mut vfs = VFS.lock().unwrap();
-	let host = vfs.host_path(name).ok_or(Error::PathNotFound)?;
+	let host = vfs.resolve(name).ok_or(Error::PathNotFound)?;
 	let metadata = fs::metadata(&host).map_err(|_| missing(&mut vfs, name))?;
 	Ok(Attributes {
 		directory: metadata.is_dir(),
@@ -365,7 +378,7 @@ pub fn remove(name: &[u8]) -> Result<(), Error> {
 	if vfs.remove(name) {
 		return Ok(());
 	}
-	let host = vfs.host_path(name).ok_or(Error::PathNotFound)?;
+	let host = vfs.resolve(name).ok_or(Error::PathNotFound)?;
 	Err(if host.is_dir() {
 		Error::IsDirectory
 	} else {
@@ -379,8 +392,8 @@ pub fn rename(from_name: &[u8], to_name: &[u8]) -> Result<(), Error> {
 		return Err(Error::InvalidName);
 	}
 	let mut vfs = VFS.lock().unwrap();
-	let from = vfs.host_path(from_name).ok_or(Error::PathNotFound)?;
-	let to = vfs.host_path(to_name).ok_or(Error::PathNotFound)?;
+	let from = vfs.resolve(from_name).ok_or(Error::PathNotFound)?;
+	let to = vfs.resolve(to_name).ok_or(Error::PathNotFound)?;
 	if !from.exists() {
 		return Err(missing(&mut vfs, from_name));
 	}
@@ -388,7 +401,9 @@ pub fn rename(from_name: &[u8], to_name: &[u8]) -> Result<(), Error> {
 		return Err(Error::Exists);
 	}
 	if vfs.overlay_active() {
-		let target = vfs.write_path(to_name, false).ok_or(Error::PathNotFound)?;
+		let target = vfs
+			.resolve_write(to_name, false)
+			.ok_or(Error::PathNotFound)?;
 		if !target.parent().is_some_and(Path::is_dir) {
 			return Err(missing(&mut vfs, to_name));
 		}
@@ -425,10 +440,10 @@ pub fn make_directory(name: &[u8]) -> Result<(), Error> {
 		return Err(Error::InvalidName);
 	}
 	let mut vfs = VFS.lock().unwrap();
-	if vfs.host_path(name).is_some_and(|p| p.is_dir()) {
+	if vfs.resolve(name).is_some_and(|p| p.is_dir()) {
 		return Err(Error::Exists);
 	}
-	let path = vfs.write_path(name, false).ok_or(Error::PathNotFound)?;
+	let path = vfs.resolve_write(name, false).ok_or(Error::PathNotFound)?;
 	#[cfg(unix)]
 	let created = {
 		use std::os::unix::fs::DirBuilderExt;
@@ -505,15 +520,13 @@ fn entry(name: Vec<u8>, path: &Path) -> Option<Entry> {
 pub fn find(pattern: &[u8]) -> Result<Vec<Entry>, Error> {
 	let mut vfs = VFS.lock().unwrap();
 	let full = vfs.absolute(pattern);
-	let slash = full.iter().rposition(|&b| b == b'\\').unwrap();
-	let dir = &full[..slash.max(3)];
-	let pat = &full[slash + 1..];
+	let (dir, pat, root_len) = split_dir_and_name(&full);
 	let host = vfs
-		.host_path(dir)
+		.resolve(dir)
 		.filter(|p| p.is_dir())
 		.ok_or(Error::PathNotFound)?;
 	let mut entries = Vec::new();
-	if dir.len() > 3 && pat.iter().any(|b| b"*?".contains(b)) {
+	if dir.len() > root_len && pat.iter().any(|b| b"*?".contains(b)) {
 		for (dot, path) in [
 			(b".".as_slice(), Some(host.as_path())),
 			(b"..".as_slice(), host.parent()),

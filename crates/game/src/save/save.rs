@@ -319,7 +319,11 @@ pub fn save_size(cx: &mut Cx<'_>) -> u32 {
 pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8; 16]>) -> u32 {
 	let old_cursor = wait_cursor();
 	let mut with_extension = cstr::view(path).to_vec();
-	if !with_extension.contains(&b'.') {
+	let base = with_extension
+		.iter()
+		.rposition(|&b| matches!(b, b'\\' | b'/'))
+		.map_or(0, |slash| slash + 1);
+	if !with_extension[base..].contains(&b'.') {
 		with_extension.push(b'.');
 		with_extension.extend_from_slice(cx.gs.save_extension.get());
 	}
@@ -518,8 +522,12 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	}
 	let mut popup = Popup::new(cx, PopupKind::Shared);
 	let name = chosen.view().to_vec();
-	let stem = match name.iter().position(|&b| b == b'.') {
-		Some(dot) => &name[..dot],
+	let base = name
+		.iter()
+		.rposition(|&b| matches!(b, b'\\' | b'/'))
+		.map_or(0, |slash| slash + 1);
+	let stem = match name[base..].iter().position(|&b| b == b'.') {
+		Some(dot) => &name[..base + dot],
 		None => &name[..],
 	};
 	let mut latest = FixedString::<{ PATH_SIZE as usize }>::new();

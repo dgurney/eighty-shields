@@ -697,3 +697,36 @@ fn a_window_lives_through_its_base_slots() {
 	crate::dispatch::delete_instance(cx, a, true);
 	assert!(!cx.ui.windows.contains(a));
 }
+
+#[test]
+fn file_dialog_handles_overlay_and_external_paths() {
+	let root = std::env::temp_dir().join(format!("civ3-ui-file-dialog-{}", std::process::id()));
+	let _ = std::fs::remove_dir_all(&root);
+	let install = root.join("install");
+	let overlay = root.join("overlay");
+	let external = root.join("dot.dir");
+	std::fs::create_dir_all(install.join("Conquests/Saves")).unwrap();
+	std::fs::create_dir_all(overlay.join("Conquests/Saves")).unwrap();
+	std::fs::create_dir_all(&external).unwrap();
+	let overlay_save = overlay.join("Conquests/Saves/Overlay.SAV");
+	let external_save = external.join("Outside.SAV");
+	std::fs::write(&overlay_save, b"x").unwrap();
+	std::fs::write(&external_save, b"x").unwrap();
+
+	let _files = crate::testing::files(install, civ3_io::vfs::GAME_FOLDER, Some(overlay));
+
+	let mut dialog = FileDialog::new();
+	dialog.set_extension(Some(b"SAV"));
+	civ3_window::dialog::answer(Some(overlay_save));
+	let chosen = dialog.open(false).unwrap();
+	assert_eq!(chosen, b"C:\\Civ3\\Conquests\\Saves\\Overlay.SAV");
+	assert_eq!(dialog.title.view(), b"Overlay.SAV");
+
+	civ3_window::dialog::answer(Some(external_save));
+	let chosen = dialog.open(false).unwrap();
+	#[cfg(unix)]
+	assert!(chosen.starts_with(b"/") && chosen.ends_with(b"/dot.dir/Outside.SAV"));
+	assert_eq!(dialog.title.view(), b"Outside.SAV");
+
+	let _ = std::fs::remove_dir_all(&root);
+}

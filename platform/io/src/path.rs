@@ -1,6 +1,38 @@
 use std::ffi::OsStr;
 
+pub fn is_unix_root(path: &[u8]) -> bool {
+	cfg!(unix) && path.starts_with(b"/")
+}
+
+fn has_drive(path: &[u8]) -> bool {
+	matches!(path, [_, b':', ..])
+}
+
 pub fn absolute(path: &[u8], from: &[u8]) -> Vec<u8> {
+	if is_unix_root(path) || (!has_drive(path) && is_unix_root(from)) {
+		let parent = if matches!(path.first(), Some(b'/' | b'\\')) {
+			b"".as_slice()
+		} else {
+			from
+		};
+		let mut parts = Vec::new();
+		for component in [parent, path]
+			.into_iter()
+			.flat_map(|p| p.split(|&b| matches!(b, b'/' | b'\\')))
+		{
+			match component {
+				b"" | b"." => {}
+				b".." => {
+					parts.pop();
+				}
+				name => parts.push(name),
+			}
+		}
+		let mut out = vec![b'/'];
+		out.extend(parts.join(&b'/'));
+		return out;
+	}
+
 	let path: Vec<_> = path
 		.iter()
 		.map(|&b| if b == b'/' { b'\\' } else { b })
@@ -45,7 +77,7 @@ pub fn absolute(path: &[u8], from: &[u8]) -> Vec<u8> {
 	out
 }
 
-pub(crate) fn host_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
+pub(crate) fn os_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
 	#[cfg(unix)]
 	{
 		use std::os::unix::ffi::OsStrExt;
@@ -78,6 +110,37 @@ mod tests {
 			(b"C:/", b"C:\\"),
 			(b"\x9f.dat", b"C:\\Civ3\\Conquests\\\x9f.dat"),
 			(b"", from),
+		] {
+			assert_eq!(absolute(path, from), expected);
+		}
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn unix_normalisation() {
+		for (path, from, expected) in [
+			(
+				b"/tmp/a/../b/c.sav".as_slice(),
+				b"C:\\Civ3\\Conquests".as_slice(),
+				b"/tmp/b/c.sav".as_slice(),
+			),
+			(
+				b"/tmp/dir\\file.sav",
+				b"C:\\Civ3\\Conquests",
+				b"/tmp/dir/file.sav",
+			),
+			(b"/../../foo", b"C:\\Civ3\\Conquests", b"/foo"),
+			(b"/", b"C:\\Civ3\\Conquests", b"/"),
+			(b"sub\\file.sav", b"/tmp/dir", b"/tmp/dir/sub/file.sav"),
+			(b"..", b"/tmp/dir", b"/tmp"),
+			(b"..", b"/", b"/"),
+			(b"\\root.sav", b"/tmp/dir", b"/root.sav"),
+			(
+				b"C:\\Civ3\\Conquests\\foo",
+				b"/tmp/dir",
+				b"C:\\Civ3\\Conquests\\foo",
+			),
+			(b"", b"/tmp/dir", b"/tmp/dir"),
 		] {
 			assert_eq!(absolute(path, from), expected);
 		}

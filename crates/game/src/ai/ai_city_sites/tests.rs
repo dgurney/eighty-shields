@@ -14,7 +14,7 @@ use crate::map::map_generate::tests::{CASES, Scratch, run, set_up};
 use crate::map::{Map, Tile};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
-use crate::testing::{Headless, files, guest};
+use crate::testing::{Headless, files, game_path};
 
 /// Expected digests for each case's marked tiles and their city site values.
 const EXPECTED: [(&str, u64, u64); 7] = [
@@ -134,7 +134,7 @@ fn site_values_match_the_cpp_build() {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	let loaded = Scenario::load_file(&mut cx, &guest(&input), &[0xffff, 0, 0, 0, 0]);
+	let loaded = Scenario::load_file(&mut cx, &game_path(&input), &[0xffff, 0, 0, 0, 0]);
 	assert_eq!(loaded, 0, "the default rules' load");
 
 	let mut failures = Vec::new();

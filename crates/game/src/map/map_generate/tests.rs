@@ -27,7 +27,7 @@ use crate::map::{Map, Tile, WorldCharacteristics};
 use crate::map_generation::NoiseMap;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, MapPlace};
-use crate::testing::{Headless, files, guest};
+use crate::testing::{Headless, files, game_path};
 
 /// Expected digests for coordinate helpers, noise maps, and each generated
 /// map case.
@@ -570,7 +570,7 @@ fn generated_maps_match_the_cpp_build() {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	let loaded = Scenario::load_file(&mut cx, &guest(&input), &[0xffff, 0, 0, 0, 0]);
+	let loaded = Scenario::load_file(&mut cx, &game_path(&input), &[0xffff, 0, 0, 0, 0]);
 	assert_eq!(loaded, 0, "the default rules' load");
 
 	let mut failures = Vec::new();

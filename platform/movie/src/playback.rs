@@ -61,28 +61,27 @@ fn intro(name: &[u8]) -> bool {
 	name.len() >= INTRO.len() && name[name.len() - INTRO.len()..].eq_ignore_ascii_case(INTRO)
 }
 
-// The movie's file on the host: a guest path, or CIV3R_BINK_REPLACE's host
-// path in its place.
-fn resolve_guest(name: &[u8]) -> Result<PathBuf, &'static str> {
-	let path = civ3_io::vfs::to_host(name).ok_or("bad path")?;
+// The movie's file: a game path, or CIV3R_BINK_REPLACE's path in its place.
+fn resolve_movie(name: &[u8]) -> Result<PathBuf, &'static str> {
+	let path = civ3_io::vfs::resolve(name).ok_or("bad path")?;
 	if !path.is_file() {
 		return Err("file not found");
 	}
 	Ok(path)
 }
 
-pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> Option<Movie> {
+pub(crate) fn open(name: &[u8], x: i32, y: i32, skip_intro: bool) -> Option<Movie> {
 	// Movie pacing follows the audio device outside the virtual clock.
-	if (skip_intro && intro(guest)) || deterministic() {
+	if (skip_intro && intro(name)) || deterministic() {
 		return None;
 	}
-	let guest_name = String::from_utf8_lossy(guest);
+	let display_name = String::from_utf8_lossy(name);
 	let path =
 		if let Some(replacement) = env::var_os("CIV3R_BINK_REPLACE").filter(|p| !p.is_empty()) {
 			log(
 				Level::Info,
 				format_args!(
-					"bink: CIV3R_BINK_REPLACE: playing {} instead of {guest_name}",
+					"bink: CIV3R_BINK_REPLACE: playing {} instead of {display_name}",
 					replacement.to_string_lossy()
 				),
 			);
@@ -94,10 +93,10 @@ pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> Option<Mov
 					Err("file not found")
 				}
 			} else {
-				resolve_guest(replacement.as_encoded_bytes())
+				resolve_movie(replacement.as_encoded_bytes())
 			}
 		} else {
-			resolve_guest(guest)
+			resolve_movie(name)
 		};
 	let result = path
 		.map_err(String::from)
@@ -112,12 +111,15 @@ pub(crate) fn open(guest: &[u8], x: i32, y: i32, skip_intro: bool) -> Option<Mov
 			} = movie.spec;
 			log(
 				Level::Info,
-				format_args!("BinkOpen({guest_name}): {width}x{height}, {frames} frames"),
+				format_args!("BinkOpen({display_name}): {width}x{height}, {frames} frames"),
 			);
 			Some(movie)
 		}
 		Err(error) => {
-			log(Level::Warn, format_args!("BinkOpen({guest_name}): {error}"));
+			log(
+				Level::Warn,
+				format_args!("BinkOpen({display_name}): {error}"),
+			);
 			None
 		}
 	}

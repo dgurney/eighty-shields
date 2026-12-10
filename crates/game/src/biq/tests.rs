@@ -24,7 +24,7 @@ use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 
 use crate::testing::headless::Headless;
-use crate::testing::{files, guest};
+use crate::testing::{files, game_path};
 
 /// Expected digests per scenario file: dump, written file, saved record,
 /// loader result, and relative path, one entry per line.
@@ -318,7 +318,7 @@ fn the_installs_scenarios() {
 			es: &mut es,
 			ui: &mut ui,
 		};
-		let r = Scenario::load_file(&mut cx, &guest(&input), &mask);
+		let r = Scenario::load_file(&mut cx, &game_path(&input), &mask);
 
 		let mut dump = Vec::new();
 		{
@@ -329,7 +329,7 @@ fn the_installs_scenarios() {
 
 		let output = scratch.0.join("out.biq");
 		let write_mask = [rules, OBJECTS_BITS, SETUP_BITS, 0, 0];
-		let w = Scenario::write_file(&mut gs, &guest(&output), write_mask);
+		let w = Scenario::write_file(&mut gs, &game_path(&output), write_mask);
 		let written = std::fs::read(&output).unwrap_or_default();
 		let written_digest = fnv1a64(&written, FNV_BASIS);
 
