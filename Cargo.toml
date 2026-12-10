@@ -31,7 +31,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "1.2.0"
+version = "1.2.1"
 
 # SDL3 from pkg-config (the system's, or Homebrew's on macOS); the crates
 # that link it build it from source where the host has none to give
