@@ -103,6 +103,17 @@ fn missing_entry(cx: &mut Cx<'_>, file: &[u8], out: &[u8]) {
 	cx.ui.error(cx.gs, cx.es, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
 }
 
+fn unit_folder(cx: &mut Cx<'_>, file: &[u8], key: &[u8]) -> Option<Vec<u8>> {
+	if open(cx, file, key) {
+		return line(cx);
+	}
+	if let Some(folder) = cx.gs.extra_icon(cstr::view(key), 0) {
+		return Some(folder.to_vec());
+	}
+	missing_entry(cx, file, key);
+	None
+}
+
 /// A player's race as the art's path reads it.
 fn race_of(cx: &Cx<'_>, player: i32) -> i32 {
 	cx.gs.players[player as usize].race
@@ -132,11 +143,7 @@ impl Scenario {
 				folder = line(cx);
 			} else {
 				key(output);
-				if open(cx, &file, output) {
-					folder = line(cx);
-				} else {
-					missing_entry(cx, &file, output);
-				}
+				folder = unit_folder(cx, &file, output);
 			}
 			if folder.is_none() {
 				return found;
@@ -205,14 +212,11 @@ impl Scenario {
 				with_era(output, STR_PEDIA_SEPARATOR);
 				if open(cx, &file, output) {
 					found = true;
+					folder = line(cx);
 				} else {
 					key(output, None);
-					if !open(cx, &file, output) {
-						missing_entry(cx, &file, output);
-						return found;
-					}
+					folder = unit_folder(cx, &file, output);
 				}
-				folder = line(cx);
 				if folder.is_none() {
 					return found;
 				}

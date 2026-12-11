@@ -22,7 +22,7 @@ install.
 | Game code | Safe Rust: menus, new games, saves, player and AI turns, scenarios, victory/hall of fame |
 | Display | Any resolution, live resize, HiDPI, windowed/fullscreen (`Alt+Enter`), sharp pixel-art scaling, non-blocking vsync |
 | Text, input | Rust glyph rasterization with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
-| Saves | Original `.SAV` format, interchangeable with the original game |
+| Saves | Original `.SAV` format for ordinary games. [Expanded scenarios](scenarios/README.md) require the remaster |
 | Sound, music, movies | Rust mixer with Symphonia decoding and SDL3 playback. Bink movies by a Rust decoder |
 | Multiplayer | Hot seat, PBEM, and cross-platform LAN / Direct IP between remaster builds (ENet); legacy GameSpy servers not supported |
 
@@ -37,6 +37,10 @@ extract GOG's offline installer with
 ```sh
 tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # into ./game_gog
 ```
+
+To play as Charles V without replacing any of the original civilizations,
+copy [Austria.biq](scenarios/Austria.biq) into `Conquests/Scenarios/` and
+choose **Civ-Content → Austria**.
 
 ## Building
 

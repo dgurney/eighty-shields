@@ -27,6 +27,7 @@ use crate::biq::culture::Culture;
 use crate::biq::difficulty::Difficulty;
 use crate::biq::era::Era;
 use crate::biq::espionage::Espionage;
+use crate::biq::expanded;
 use crate::biq::experience::Experience;
 use crate::biq::game_rules::{GameSetup, Rules};
 use crate::biq::government::Government;
@@ -236,7 +237,7 @@ impl Scenario {
 	}
 
 	/// The writer (path, mask): the file at `path` written anew, "BICQ", VER#
-	/// with the version 12.8, then the sections that the mask has, in the
+	/// with the rules' format version, then the sections that the mask has, in the
 	/// original's order; biq_size the file's length. The mask's LEAD bit is
 	/// cleared where the scenario has no LEAD records or no human player.
 	/// Whether the file could be opened. Only the mask's first three words
@@ -255,8 +256,11 @@ impl Scenario {
 		put(f, Scenario::MAGIC_BICQ);
 		put(f, VERSION_TAG);
 		put(f, 1);
-		s.version.major = 12;
-		s.version.minor = 8;
+		(s.version.major, s.version.minor) = if wanted(0, 0x800) && gs.expanded_civs.is_some() {
+			expanded::BIQ_VERSION
+		} else {
+			(12, 8)
+		};
 		s.version.write(f);
 		// The sections the writer writes itself: the tag, the count and each
 		// record.
@@ -358,6 +362,11 @@ impl Scenario {
 		}
 		// The others by their writers, in this order.
 		if wanted(0, 0x800) {
+			if let Some(extra) = &gs.expanded_civs {
+				put(f, expanded::TAG);
+				put(f, 1);
+				extra.write(f);
+			}
 			s.write_civilizations(f);
 		}
 		if wanted(0, 0x1000) {

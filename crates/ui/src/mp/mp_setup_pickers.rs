@@ -261,10 +261,12 @@ impl MpSession {
 		path: &[u8],
 	) -> bool {
 		let choices = [u32::MAX; 5];
+		let previous = cx.gs.scenario.civilization_count;
 		let failed = Scenario::load(&mut cx.rules(), Some(path), None, &choices, 1);
 		if failed != 0 {
 			return false;
 		}
+		MpSession::change_roster(cx, id, previous);
 		for k in 2..=mp_player::MACHINES {
 			if cx.ui.net.record(k).kind != mp_player::REMOTE {
 				continue;
@@ -587,11 +589,11 @@ impl MpSetupSlot {
 			return;
 		}
 		let count = cx.gs.scenario.civilization_count;
-		let mut taken = 0u32;
+		let mut taken = 0u64;
 		for k in 1..=8 {
 			let civ = cx.ui.net.record(k as u32).civ;
 			if civ < count && k != local_slot(cx) {
-				taken |= 1 << (civ as u32 & 31);
+				taken |= cx.gs.civ_bit(civ);
 			}
 		}
 		crate::mp::clear_choices(cx, picker);
@@ -608,8 +610,7 @@ impl MpSetupSlot {
 				civ += 1;
 				continue;
 			}
-			if !taken & (1 << (civ as u32 & 31)) == 0 || !cx.gs.scenario.game_setup.is_playable(civ)
-			{
+			if !taken & cx.gs.civ_bit(civ) == 0 || !cx.gs.scenario.game_setup.is_playable(civ) {
 				civ += 1;
 				continue;
 			}
@@ -693,7 +694,9 @@ impl MpSetupSlot {
 			MpSession::take_rules_flags(cx, screen);
 		};
 		let reset_game = |cx: &mut UiCx<'_>| {
+			let previous = cx.gs.scenario.civilization_count;
 			Scenario::load_default(&mut cx.rules(), false);
+			MpSession::change_roster(cx, screen, previous);
 			civ3_game::new_game::reset(&mut cx.rules());
 			crate::net::mp_object::reset(cx);
 		};

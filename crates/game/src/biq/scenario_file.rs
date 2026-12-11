@@ -42,6 +42,7 @@ use crate::biq::culture::Culture;
 use crate::biq::difficulty::Difficulty;
 use crate::biq::era::Era;
 use crate::biq::espionage::Espionage;
+use crate::biq::expanded::{self, ExpandedCivs};
 use crate::biq::experience::Experience;
 use crate::biq::flavor::Flavors;
 use crate::biq::game_rules::{GameSetup, Rules};
@@ -158,7 +159,7 @@ const CULTURES_PADDED_BELOW: f32 = 4.0;
 /// The bytes more that a CULT section of a version before 4.00 has between
 /// its tag and its count.
 const CULTURES_PADDING: i32 = 8;
-/// The major versions the loader takes.
+/// The major versions accepted by the original.
 const OLDEST_MAJOR: u32 = 2;
 const NEWEST_MAJOR: u32 = 12;
 /// The count of EXPR and ERAS that the loader expects, and which it only
@@ -170,6 +171,8 @@ const EXPECTED_COUNT: u32 = 4;
 struct Loader<'m> {
 	mask: &'m [u32; 5],
 	map_geometry_read: u32,
+	expanded: bool,
+	expanded_civs: Option<ExpandedCivs>,
 }
 
 impl Loader<'_> {
@@ -235,8 +238,9 @@ impl Loader<'_> {
 					s.old_format = 1;
 				}
 				Self::done(cx.gs, 4, 1);
-				let major = cx.gs.scenario.version.major;
-				if !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&major) {
+				let version = &cx.gs.scenario.version;
+				self.expanded = (version.major, version.minor) == expanded::BIQ_VERSION;
+				if !self.expanded && !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&version.major) {
 					return BAD_VERSION;
 				}
 			}
@@ -268,9 +272,23 @@ impl Loader<'_> {
 			UnitType::TAG => {
 				self.reader(cx, f, 0, 0x400, |cx, f| cx.gs.scenario.read_unit_types(f));
 			}
-			Civilization::TAG => self.reader(cx, f, 0, 0x800, |cx, f| {
-				cx.gs.scenario.read_civilizations(cx.es, f);
-			}),
+			expanded::TAG if self.expanded && self.wanted(0, 0x800) => {
+				let Some(extra) = ExpandedCivs::read(f, &cx.gs.scenario) else {
+					return BAD_VERSION;
+				};
+				self.expanded_civs = Some(extra);
+			}
+			Civilization::TAG if self.wanted(0, 0x800) => {
+				let extra = self.expanded_civs.take();
+				if self.expanded && extra.is_none() {
+					return BAD_VERSION;
+				}
+				if !cx.gs.scenario.read_civilizations(cx.es, f, self.expanded) {
+					return TOO_LARGE;
+				}
+				cx.gs.expanded_civs = extra;
+				Self::done(cx.gs, 0, 0x800);
+			}
 			Terrain::TAG => self.reader(cx, f, 0, 0x2000, Scenario::read_terrains),
 			WorkerJob::TAG => self.reader(cx, f, 0, 0x4000, Scenario::read_worker_jobs),
 			WorldSize::TAG => self.reader(cx, f, 0, 0x8000, Scenario::read_world_sizes),
@@ -598,7 +616,7 @@ impl Scenario {
 	/// sections that the mask has (and VER#) by their readers, each other one
 	/// skipped by its records' lengths. 0, or 2 for a file shorter than its
 	/// magic, 3 for one too large, 4 for a bad magic, 6 where it cannot be
-	/// opened, 7 for a major version outside 2 to 12, which ends the reading,
+	/// opened, 7 for an unsupported version or missing expanded roster data,
 	/// and 8 for a map whose dimensions and tiles disagree, which leaves the
 	/// map as it was or without tiles.
 	pub fn load_file(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
@@ -629,6 +647,8 @@ impl Scenario {
 			let mut loader = Loader {
 				mask,
 				map_geometry_read: 0,
+				expanded: false,
+				expanded_civs: None,
 			};
 			while r == LOADED {
 				let start = ftell(&mut f);

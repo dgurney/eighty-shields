@@ -153,7 +153,7 @@ pub struct Scenario {
 	pub leader_count: i32,
 	/// 0x08a8, PRTO
 	pub unit_type_count: i32,
-	/// 0x08ac, RACE: at most 32
+	/// 0x08ac, RACE, including barbarians
 	pub civilization_count: i32,
 	/// 0x08b0, SLOC
 	pub start_location_count: i32,

@@ -115,8 +115,8 @@ pub struct PlayerSetup {
 	pub aggression: i32,
 	/// 0x02e28
 	pub turn_limit: i32,
-	/// 0x02e2c
-	pub unknown_2e2c: i32,
+	/// 0x02e2c, unused in the original, second page for expanded rosters
+	pub civilization_page: i32,
 	/// 0x02e30, the victory conditions: the victory point limit to the
 	/// gold for a capture, in the scenario's order (GameSetup's 0x7c to
 	/// 0xac)
@@ -192,7 +192,7 @@ impl WindowClass for PlayerSetup {
 			difficulty: 0,
 			aggression: 0,
 			turn_limit: 0,
-			unknown_2e2c: 0,
+			civilization_page: 0,
 			victory: [0; 13],
 			civs: None,
 			hovered: 0,

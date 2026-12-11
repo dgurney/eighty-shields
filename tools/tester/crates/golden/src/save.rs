@@ -19,7 +19,10 @@ const FOURCCS: [&[u8; 4]; 27] = [
 	b"POPD", b"IDLS", b"RPLE", b"RPLT", b"ESPN", b"CULT", b"PALV",
 ];
 const MAX_SIZE: usize = 0x200000;
-const MAGIC: &[u8] = b"CIV3\0\x1a";
+
+fn is_save(data: &[u8]) -> bool {
+	data.starts_with(b"CIV3\0\x1a") || data.starts_with(b"CIVR\0\x1a")
+}
 
 /// A record's FOURCC, its size and the inclusive ranges of its unset bytes.
 pub type Unset = (&'static [u8; 4], usize, &'static [(usize, usize)]);
@@ -200,12 +203,12 @@ pub fn explode(data: &[u8]) -> Result<Vec<u8>, &'static str> {
 /// error saying what it is not.
 pub fn load(path: &Path) -> Result<Vec<u8>, String> {
 	let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-	let data = if data.starts_with(MAGIC) {
+	let data = if is_save(&data) {
 		data
 	} else {
 		explode(&data).unwrap_or_default()
 	};
-	if data.starts_with(MAGIC) {
+	if is_save(&data) {
 		Ok(data)
 	} else {
 		Err(format!("{}: not a saved game", path.display()))

@@ -146,7 +146,7 @@ impl Player {
 			let game = &mut cx.gs.game;
 			game.human_players &= !bit(id);
 			game.player_bits &= !bit(id);
-			game.races &= !bit(race);
+			cx.gs.set_civ_in_play(race, false);
 
 			// Its cities razed, its colonies, airbases, radar towers and
 			// outposts removed, and its units despawned but those of one
@@ -329,7 +329,7 @@ impl Player {
 					p.flags |= RESPAWNED;
 					let race = p.race;
 					cx.gs.game.player_bits |= bit(id);
-					cx.gs.game.races |= bit(race);
+					cx.gs.set_civ_in_play(race, true);
 					return false;
 				}
 			}

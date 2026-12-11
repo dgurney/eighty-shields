@@ -201,7 +201,7 @@ impl Player {
 	/// Whether its civilization may build the type (0 or 1).
 	pub fn may_build_unit_type(gs: &GameState, player: i32, r#type: i32) -> bool {
 		let race = gs.players[player as usize].race;
-		bit(race) & scenario::unit_type(gs, r#type).available_to != 0
+		gs.unit_available_to(r#type, race)
 	}
 
 	/// The improvement's tech, required buildings and government; with
@@ -338,7 +338,7 @@ impl Player {
 		if !allow_kings && t.has_ability(UnitType::KING as i32) {
 			return false;
 		}
-		if t.available_to & bit(p.race) == 0 {
+		if !gs.unit_available_to(r#type, p.race) {
 			return false;
 		}
 		if !knows_tech(gs, p, t.required_tech) {

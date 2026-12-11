@@ -165,8 +165,8 @@ impl MainScreen {
 		let player_id = cx.gs.players[index as usize].id as u32;
 		if cx.gs.game.player_bits & (1u32 << (player_id & 31)) == 0 {
 			cx.gs.game.player_bits |= 1u32 << ((index as u32) & 31);
-			let race = cx.gs.players[index as usize].race as u32;
-			cx.gs.game.races |= 1u32 << (race & 31);
+			let race = cx.gs.players[index as usize].race;
+			cx.gs.set_civ_in_play(race, true);
 		}
 		true
 	}

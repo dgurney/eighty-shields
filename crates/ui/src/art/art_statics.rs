@@ -836,11 +836,11 @@ pub fn city_sprites_destroy(cx: &mut UiCx<'_>) {
 }
 
 pub fn leader_pictures_initialize(cx: &mut UiCx<'_>) {
-	let objects = cx.ui.leader_pictures;
+	let objects = cx.ui.leader_pictures.clone();
 	sprites(cx, &objects, ArtStatic::LeaderPictures)
 }
 
 pub fn leader_pictures_destroy(cx: &mut UiCx<'_>) {
-	let objects = cx.ui.leader_pictures;
+	let objects = std::mem::take(&mut cx.ui.leader_pictures);
 	sprites_destroy(cx, &objects)
 }

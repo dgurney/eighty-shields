@@ -165,7 +165,9 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 				s.from_save = 0;
 				s.sends_scenario = 0;
 				s.setup_changed = 0;
+				let previous = cx.gs.scenario.civilization_count;
 				Scenario::load_default(&mut cx.rules(), false);
+				MpSession::change_roster(cx, id, previous);
 				civ3_game::new_game::reset(&mut cx.rules());
 				crate::net::mp_object::reset(cx);
 				cx.gs.scenario.map.civ_count = clamp_int(8, 1, 0x1f);
@@ -408,6 +410,11 @@ impl MpSession {
 				let m = ScenarioFileMessage::from_bytes(message);
 				session_mut(cx, id).sends_scenario = 1;
 				let local = local_slot(cx);
+				// Translate Random before announcing this slot to the host.
+				let data = file_bytes(message, ScenarioFileMessage::DATA_AT, m.size).to_vec();
+				let previous = cx.gs.scenario.civilization_count;
+				MpSession::receive_scenario_file(cx, id, &data, text_at(message, 0x30));
+				MpSession::change_roster(cx, id, previous);
 				if local > 1 {
 					if let Some(record) =
 						u32::try_from(local).ok().filter(|&k| k < mp_player::COUNT)
@@ -416,8 +423,6 @@ impl MpSession {
 					}
 					MpSession::send_player(cx, local);
 				}
-				let data = file_bytes(message, ScenarioFileMessage::DATA_AT, m.size).to_vec();
-				MpSession::receive_scenario_file(cx, id, &data, text_at(message, 0x30));
 				take_scenario_setup(cx, id, true);
 				session_mut(cx, id).redraw = 1;
 			}

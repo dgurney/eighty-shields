@@ -512,6 +512,11 @@ pub fn write_setup(cx: &mut Cx<'_>) {
 		write_key(cx.gs, cx.es, k);
 	}
 	for k in &KEYS {
+		// Keep expanded IDs and the scenario's Random value out of the
+		// shared civilization choices used by ordinary games.
+		if cx.gs.expanded_civs.is_some() && matches!(k.name, b"Faction" | b"ActualCiv") {
+			continue;
+		}
 		write_key(cx.gs, cx.es, k);
 	}
 }

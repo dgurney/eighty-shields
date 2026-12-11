@@ -8,6 +8,13 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 
 ## Gameplay, UI, and rendering fixes
 
+- **Expanded civilization rosters.** A BIQ can opt in with version 13.00 and an
+  [`XCIV` section](../../scenarios/README.md#expanded-rosters). This raises
+  the limit from 32 to 64 `RACE` records, including barbarians. Setup adds a
+  second page when needed. The number of simultaneous players stays the
+  same. Expanded saves begin with `CIVR` after decompression. The original
+  game rejects both formats before it reads the expanded data. Ordinary
+  rules and saves keep the original limit and file format.
 - **Diplomacy trade freeze:** A blocking map message (such as resistance ending
   after trading a city in diplomacy) shown while a queue drain mutes timers no
   longer hangs the game; its initial 1-second wait completes cleanly.

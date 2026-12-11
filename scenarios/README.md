@@ -1,0 +1,55 @@
+# Austria
+
+Copy [Austria.biq](Austria.biq) into the game's `Conquests/Scenarios/` folder
+and choose **Civ-Content → Austria** in the remaster. The scenario uses the
+art and text already installed with Conquests. It leaves the default game
+alone. For a development checkout, you can put the file under
+`$CIV3R_OVERLAY/Conquests/Scenarios/` to keep the test install clean.
+
+All 31 original civilizations are selectable alongside Austria. Charles V
+leads the Austrians and appears as their king in Regicide. Austria is
+Militaristic and Industrious and starts with Masonry and Warrior Code.
+
+The Austrian names, cities, scientific leaders, and diplomacy index 26 come
+from Napoleonic Europe. The epic game uses different governments and units.
+The military leader list, preferred Monarchy, shunned Communism, and colours
+are reconstruction choices. The Hussar replaces Cavalry in the upgrade
+chain, with the same prerequisites and a unique unit's Golden Age ability.
+Its 7/3/3 stats follow [Sulla's account](https://sullla.com/Civ3/CQ/CQ_civs.html).
+The **80-shield cost is a guess** based on ordinary Cavalry.
+
+## Expanded rosters
+
+An expanded scenario sets `VER#` to **13.00** and includes one `XCIV` section
+between `PRTO` and `RACE`. The remaster requires both to read up to 64 records
+and rejects larger rosters. Older BIQ versions ignore `XCIV` and keep at most
+32 records, including barbarians at index 0. The original editor cannot
+preserve the extension.
+
+`XCIV` has the usual BIQ section header, record count 1, and a byte length
+followed by these fields in order. All numbers are little-endian 32-bit words.
+
+| Field | Contents |
+| --- | --- |
+| Version | 1 |
+| Civilizations in play | Zero in the scenario. Bits for IDs 32–63 in a save |
+| Unit count | Must match the number of `PRTO` records |
+| Unit availability | One word per `PRTO` in file order. Bit 0 allows ID 32, bit 31 allows ID 63 |
+| Remaining bytes | Optional `PediaIcons.txt` entries for missing leader pictures, Civilopedia icons, victory portraits, and unit animation folders |
+
+The original `GAME` and `PRTO` fields keep bits 0–31. Player setup and
+multiplayer use 64-bit masks for taken civilizations. Production, AI
+research, and unit rewards use the same availability check. Random is the
+roster length. Expanded games leave the shared `Faction` and `ActualCiv`
+preferences alone because the default game's Random value, 32, is Austria here.
+
+Player slots, map ownership, and diplomacy still use player IDs. The usual
+limits of 31 players plus barbarians and eight multiplayer slots apply.
+Multiplayer peers need compatible builds. Expanded saves embed the entire
+13.00 scenario, including `XCIV`. Their decompressed header starts with
+`CIVR` because the original save loader accepts higher version numbers.
+Ordinary saves retain `CIV3` and omit the extra section.
+
+Conquests 1.22 rejects the scenario with “Scenario Version Invalid!” and
+its saves with “NOT A VALID SAVE FILE”. Both messages are expected. Open
+these files in the remaster.

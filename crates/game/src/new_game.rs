@@ -300,6 +300,16 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		}
 		screen_civ
 	} else {
+		// The shared setup preferences use the epic roster's count for
+		// Random. In an expanded scenario that number names a real civ.
+		let roster_size = cx.gs.scenario.civilization_count;
+		if mode == MODE_SCENARIO && roster_size > Civilization::LEGACY_LIMIT {
+			for civ in &mut cx.gs.new_game.factions {
+				if *civ == Civilization::LEGACY_LIMIT {
+					*civ = roster_size;
+				}
+			}
+		}
 		cx.ui.player_setup_open(cx.gs, cx.es);
 		let (chosen_civilization, done) =
 			cx.ui
@@ -475,6 +485,9 @@ pub fn reset(cx: &mut Cx<'_>) {
 	g.human_players = 0;
 	g.player_bits = 0;
 	g.races = 0;
+	if let Some(extra) = &mut cx.gs.expanded_civs {
+		extra.in_play = 0;
+	}
 	g.end_kind = -1;
 	g.winner = -1;
 	g.un_countdown = 0;

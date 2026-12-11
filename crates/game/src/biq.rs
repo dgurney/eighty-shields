@@ -5,6 +5,7 @@ pub mod culture;
 pub mod difficulty;
 pub mod era;
 pub mod espionage;
+pub(crate) mod expanded;
 pub mod experience;
 pub mod flavor;
 pub mod game_rules;

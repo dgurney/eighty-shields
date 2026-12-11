@@ -4,6 +4,7 @@
 use civ3_base::literals::source::{STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_ELLIPSIS, STR_NONE};
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::{UiRect, WindowId};
+use civ3_game::biq::civilization::Civilization;
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::scenario::Scenario;
@@ -155,6 +156,24 @@ impl MpSession {
 		if is_multiplayer_host(cx.gs) {
 			make_ready_buttons(cx, id);
 		}
+	}
+
+	/// Random is the old roster's length and may now be a real choice.
+	/// On joining, other slots can already have the host's new IDs.
+	pub(crate) fn change_roster(cx: &mut UiCx<'_>, id: WindowId, previous: i32) {
+		let count = cx.gs.scenario.civilization_count;
+		if previous.max(count) <= Civilization::LEGACY_LIMIT {
+			return;
+		}
+		let local = local_slot(cx);
+		let host = is_multiplayer_host(cx.gs);
+		for slot in 1..=mp_player::MACHINES {
+			if (host || slot as i32 == local) && cx.ui.net.record(slot).civ >= previous.min(count) {
+				cx.ui.net.record_mut(slot).civ = count;
+				session(cx, id).set_owes_record(slot as usize);
+			}
+		}
+		MpSession::fill_civs(cx, id);
 	}
 
 	/// The civilizations' pickers' choices (0x0048f5c0): every

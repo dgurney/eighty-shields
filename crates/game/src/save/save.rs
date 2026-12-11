@@ -74,7 +74,10 @@ const GUID_SIZE: usize = 16;
 const IDC_WAIT: u32 = 32514;
 // The magic, its NUL and the 0x1a after it; the header's bytes, which the
 // records follow.
-const MAGIC: &[u8; 4] = b"CIV3";
+const MAGIC: &[u8; 5] = b"CIV3\0";
+// The original accepts newer save versions. A distinct signature ensures
+// it rejects expanded games before reading any records.
+const EXPANDED_MAGIC: &[u8; 5] = b"CIVR\0";
 const MAGIC_BYTES: usize = 6;
 const HEADER_SIZE: u32 = 0x1e;
 
@@ -82,8 +85,8 @@ fn load_i32(bytes: &[u8], at: usize) -> i32 {
 	load(bytes, at)
 }
 
-fn matches_magic(bytes: &[u8]) -> bool {
-	bytes.len() > MAGIC.len() && bytes[..MAGIC.len()] == MAGIC[..] && bytes[MAGIC.len()] == 0
+pub(crate) fn matches_magic(bytes: &[u8]) -> bool {
+	bytes.starts_with(MAGIC) || bytes.starts_with(EXPANDED_MAGIC)
 }
 
 /// The cursor's while a save or a load works, which it gives back.
@@ -345,7 +348,12 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 	let size = save_size(cx);
 	let mut written = 0;
 	if let Some(view) = mapped.create(name.view(), size) {
-		cstr::copy(&mut view[..5], MAGIC);
+		let magic = if cx.gs.expanded_civs.is_some() {
+			EXPANDED_MAGIC
+		} else {
+			MAGIC
+		};
+		view[..5].copy_from_slice(magic);
 		view[5] = SaveHeader::END_OF_TEXT_MARK;
 		store(view, 6, SaveHeader::CURRENT_MAJOR);
 		store(view, 0xa, SaveHeader::CURRENT_MINOR);

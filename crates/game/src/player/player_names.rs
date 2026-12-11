@@ -5,7 +5,6 @@
 //! the text that follows.
 
 use civ3_base::FixedString;
-use civ3_base::x86::bit;
 use civ3_engine::flc::drawing_palette;
 use civ3_engine::state::EngineState;
 use civ3_engine::text::text_helpers::text_change_case;
@@ -226,7 +225,7 @@ impl Civilization {
 
 	/// Its bit of the game's races in play, not 0 where one does.
 	pub fn in_play(&self, gs: &GameState) -> u32 {
-		bit(self.id) & gs.game.races
+		gs.civ_in_play(self.id)
 	}
 }
 

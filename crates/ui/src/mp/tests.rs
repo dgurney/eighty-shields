@@ -179,6 +179,13 @@ fn record<'a>(cx: &'a mut UiCx<'_>, k: u32) -> &'a mut Record {
 	cx.ui.net.record_mut(k)
 }
 
+fn test_fonts(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> DrawingFontTable {
+	std::fs::write(conquests.join("ahem.ttf"), font_test_data::AHEM).unwrap();
+	let mut ahem = DrawingFontTable::default();
+	assert_eq!(ahem.create(cx.es, Some(b"ahem.ttf"), b"Ahem", 14, 14, 1), 0);
+	ahem
+}
+
 fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	civ3_engine::startup::engine_load_jgl(cx.es, Some(b"jgl.dll")).expect("the graphics object");
 	Graphsy::initialize_fonts(&mut cx.es.jgl_state);
@@ -197,9 +204,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	}
 	// The fonts: Ahem of 14 points in every style, in a table of their own
 	// that the interface's takes the place of while the screens draw.
-	std::fs::write(conquests.join("ahem.ttf"), font_test_data::AHEM).unwrap();
-	let mut ahem = DrawingFontTable::default();
-	assert_eq!(ahem.create(cx.es, Some(b"ahem.ttf"), b"Ahem", 14, 14, 1), 0);
+	let mut ahem = test_fonts(cx, conquests);
 	std::mem::swap(&mut cx.ui.font_table, &mut ahem);
 	// Each surface's font the table's of 14 points, which the popups draw
 	// in as they set none.
@@ -705,4 +710,48 @@ fn mp_screens_match_expected() {
 		got.0,
 		got.1
 	);
+}
+
+#[test]
+fn multiplayer_random_survives_expanded_roster() {
+	use civ3_game::net::multiplayer::LayerState;
+	use civ3_game::scenario::Scenario;
+
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let install = std::fs::canonicalize(install).unwrap();
+	with_save(&install, "rome_multiplayer.SAV", |cx, conquests| {
+		crate::mp::mp_setup_session::mp_session_static_initialize(cx);
+		civ3_engine::startup::engine_load_jgl(cx.es, Some(b"jgl.dll")).unwrap();
+		Graphsy::initialize_fonts(&mut cx.es.jgl_state);
+		cx.ui.font_table = test_fonts(cx, conquests);
+		cx.es.default_font = cx.ui.font_table.get(14, 0);
+		let id = cx.ui.mp_session.id;
+		let previous = cx.gs.scenario.civilization_count;
+		let file = include_bytes!("../../../../scenarios/Austria.biq");
+		std::fs::write(conquests.join("Austria.biq"), file).unwrap();
+		assert_eq!(
+			Scenario::load_sequence(&mut cx.rules(), b"Austria.biq", &[!0; 5]),
+			0
+		);
+		cx.gs.multiplayer_state = LayerState::LayerHost;
+		record(cx, 1).civ = 31;
+		record(cx, 2).civ = previous;
+		MpSession::change_roster(cx, id, previous);
+		assert_eq!(record(cx, 1).civ, 31);
+		assert_eq!(record(cx, 2).civ, 33);
+
+		// When joining, the host may already have selected Austria.
+		cx.gs.multiplayer_state = LayerState::LayerJoined;
+		cx.gs.mp_object.unknown_1c = 1;
+		cx.ui.net.mp_local_id = 2;
+		record(cx, 1).id = 1;
+		record(cx, 2).id = 2;
+		record(cx, 1).civ = 32;
+		record(cx, 2).civ = previous;
+		MpSession::change_roster(cx, id, previous);
+		assert_eq!(record(cx, 1).civ, 32);
+		assert_eq!(record(cx, 2).civ, 33);
+	});
 }
