@@ -13,7 +13,7 @@ Militaristic and Industrious and starts with Masonry and Warrior Code.
 The Austrian names, cities, scientific leaders, and diplomacy index 26 come
 from Napoleonic Europe. The epic game uses different governments and units.
 The military leader list, preferred Monarchy, shunned Communism, and colours
-are reconstruction choices. Austria uses gold (palette 22) so it can play
+are reconstruction choices. Austria uses orange (palette 23) so it can play
 alongside Rome and Byzantium without a colour clash.
 
 The Hussar replaces Cavalry in the upgrade chain. It has the same

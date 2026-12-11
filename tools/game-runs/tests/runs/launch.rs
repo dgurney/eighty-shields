@@ -91,7 +91,7 @@ fn austria_player_setup() {
 	);
 	case.run_ok("austria", command);
 	let values = std::fs::read_to_string(folder.join("0_values.txt")).unwrap();
-	for (player, race, colour) in [(1, 32, 22), (2, 1, 1), (3, 29, 11)] {
+	for (player, race, colour) in [(1, 32, 23), (2, 1, 1), (3, 29, 11)] {
 		for (field, value) in [("race", race), ("colour", colour)] {
 			let expected = format!("players[{player}].{field} = {value}");
 			assert!(
