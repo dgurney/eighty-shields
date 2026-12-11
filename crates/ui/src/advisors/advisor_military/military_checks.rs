@@ -25,6 +25,7 @@ use civ3_game::unit::UnitRef;
 use crate::advisor_military::{MilitaryAdvisor, UnitRows};
 use crate::advisor_spaceship::Spaceship;
 use crate::advisors::advisor_base::screen_player;
+use crate::advisors::{AdvisorWords, WordAt};
 use crate::advisors_form::AdvisorsForm;
 use crate::art::interface_art::units_load_art;
 use crate::art::scenario_art::unit_art_load_palettes;
@@ -564,6 +565,12 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			list(&state)
 		));
 	}
+
+	// More cycles through the strength comparison even before first contact.
+	cx.ui.advisor_words.said[2] = 0;
+	assert!(AdvisorWords::military_advice(cx, WordAt::Word(2)));
+	screen(cx, id).shown_player = -1;
+	assert!(!AdvisorWords::military_advice(cx, WordAt::Word(2)));
 }
 
 /// The hit test over a grid of the screen: the unit's or the city's id

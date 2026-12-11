@@ -200,6 +200,9 @@ of crashing or corrupting memory:
   custom leader/tech-source strings, and long INI/text lines use dynamically
   sized buffers or truncate/stop at field bounds instead of overflowing or
   reading across stack frames or adjacent struct fields.
+- **Military advisor before first contact.** The original reads the player
+  at index `-1` when no rival is selected. The advisor skips the strength
+  comparison and continues to the next available advice.
 - **Out-of-range array indices:** Indices past alliances, culture groups,
   landmass arrays, production queues, spaceship parts, advisor/UI list rows,
   or Civilopedia/City View/Palace tables read as zero/empty and drop writes.
