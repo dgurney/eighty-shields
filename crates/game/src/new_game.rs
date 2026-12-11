@@ -300,16 +300,6 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		}
 		screen_civ
 	} else {
-		// The shared setup preferences use the epic roster's count for
-		// Random. In an expanded scenario that number names a real civ.
-		let roster_size = cx.gs.scenario.civilization_count;
-		if mode == MODE_SCENARIO && roster_size > Civilization::LEGACY_LIMIT {
-			for civ in &mut cx.gs.new_game.factions {
-				if *civ == Civilization::LEGACY_LIMIT {
-					*civ = roster_size;
-				}
-			}
-		}
 		cx.ui.player_setup_open(cx.gs, cx.es);
 		let (chosen_civilization, done) =
 			cx.ui
@@ -326,6 +316,11 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			chosen_civilization
 		};
 		cx.ui.player_setup_close(cx.gs, cx.es);
+		// Back keeps the chosen civilization. Keep its edited or cleared
+		// names with it instead of restoring the previous game's leader.
+		if done || cx.gs.expanded_civs.is_some() {
+			save_leader(&mut cx.gs.new_game, &leader);
+		}
 		if !done {
 			return 1;
 		}
@@ -333,7 +328,6 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 	};
 	cx.gs.scenario.map.civ_count = count.clamp(1, 31);
 	cx.gs.scenario.game_setup.unknown_1a72 = u8::from(mode == MODE_SCENARIO);
-	save_leader(&mut cx.gs.new_game, &leader);
 	// The seafaring civilizations, whose players start by the sea; the AI's
 	// random ones drawn on rand, but where the start draws them: one not
 	// playable, or one no player has.

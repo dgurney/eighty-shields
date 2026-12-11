@@ -512,9 +512,11 @@ pub fn write_setup(cx: &mut Cx<'_>) {
 		write_key(cx.gs, cx.es, k);
 	}
 	for k in &KEYS {
-		// Keep expanded IDs and the scenario's Random value out of the
-		// shared civilization choices used by ordinary games.
-		if cx.gs.expanded_civs.is_some() && matches!(k.name, b"Faction" | b"ActualCiv") {
+		// The ordinary game's custom names and gender belong to the
+		// civilization we keep when an expanded scenario uses different IDs.
+		if cx.gs.expanded_civs.is_some()
+			&& (matches!(k.name, b"Faction" | b"ActualCiv") || k.name.starts_with(b"Custom"))
+		{
 			continue;
 		}
 		write_key(cx.gs, cx.es, k);

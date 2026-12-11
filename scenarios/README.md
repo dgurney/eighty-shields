@@ -13,8 +13,11 @@ Militaristic and Industrious and starts with Masonry and Warrior Code.
 The Austrian names, cities, scientific leaders, and diplomacy index 26 come
 from Napoleonic Europe. The epic game uses different governments and units.
 The military leader list, preferred Monarchy, shunned Communism, and colours
-are reconstruction choices. The Hussar replaces Cavalry in the upgrade
-chain, with the same prerequisites and a unique unit's Golden Age ability.
+are reconstruction choices. Austria uses gold (palette 22) so it can play
+alongside Rome and Byzantium without a colour clash.
+
+The Hussar replaces Cavalry in the upgrade chain. It has the same
+prerequisites and a unique unit's Golden Age ability.
 Its 7/3/3 stats follow [Sulla's account](https://sullla.com/Civ3/CQ/CQ_civs.html).
 The **80-shield cost is a guess** based on ordinary Cavalry.
 
@@ -40,8 +43,9 @@ followed by these fields in order. All numbers are little-endian 32-bit words.
 The original `GAME` and `PRTO` fields keep bits 0–31. Player setup and
 multiplayer use 64-bit masks for taken civilizations. Production, AI
 research, and unit rewards use the same availability check. Random is the
-roster length. Expanded games leave the shared `Faction` and `ActualCiv`
-preferences alone because the default game's Random value, 32, is Austria here.
+roster length. The default game's Random value, 32, is Austria here.
+Expanded games leave the ordinary game's `Faction` and `ActualCiv` choices,
+custom names, and leader gender intact.
 
 Player slots, map ownership, and diplomacy still use player IDs. The usual
 limits of 31 players plus barbarians and eight multiplayer slots apply.

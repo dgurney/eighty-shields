@@ -22,6 +22,7 @@ use civ3_engine::pcx::{Surface, SurfaceOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_fields::text_read_field;
 use civ3_game::audio_policy::{main_menu_music, play_sound_effect};
+use civ3_game::biq::civilization::Civilization;
 use civ3_game::engine::text::text_fields::labels_load;
 use civ3_game::interface::Network;
 use civ3_game::prefs;
@@ -1161,6 +1162,16 @@ pub fn main_menu_new_game(cx: &mut UiCx<'_>, mode: i32) -> bool {
 }
 
 fn main_menu_new_game_in(cx: &mut UiCx<'_>, mode: i32, slot: &mut Option<WindowId>) -> bool {
+	// Translate Random from the shared preferences only once. After Back,
+	// the same number can be a civilization chosen in this scenario.
+	let roster_size = cx.gs.scenario.civilization_count;
+	if mode == 3 && roster_size > Civilization::LEGACY_LIMIT {
+		for civ in &mut cx.gs.new_game.factions {
+			if *civ == Civilization::LEGACY_LIMIT {
+				*civ = roster_size;
+			}
+		}
+	}
 	let interactive =
 		mode == 1 || mode == 0 || (mode == 3 && cx.gs.scenario.sections_loaded[1] == 0);
 	loop {

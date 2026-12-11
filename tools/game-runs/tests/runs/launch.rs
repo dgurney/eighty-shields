@@ -61,6 +61,58 @@ fn start() {
 }
 
 #[test]
+fn austria_player_setup() {
+	let Some((case, folder)) = case("austria") else {
+		return;
+	};
+	let root = folder.join("overlay/Conquests");
+	std::fs::create_dir_all(root.join("Scenarios")).unwrap();
+	std::fs::write(
+		root.join("Scenarios/Austria.biq"),
+		include_bytes!("../../../../scenarios/Austria.biq"),
+	)
+	.unwrap();
+	let ini = root.join("conquests.ini");
+	std::fs::write(
+		&ini,
+		b"[Conquests]\r\nPrefs Format=2\r\nLatest Scenario=Scenarios\\Austria.biq\r\n\
+		  Faction0=32\r\nActualCiv0=16\r\nCustomLeaderName=Eleanor\r\nCustomGender=1\r\n\
+		  Faction1=1\r\nFaction2=29\r\n",
+	)
+	.unwrap();
+	// Civ-Content, Austria, choose Austria over Random, go back to world
+	// setup, and accept the same settings with Rome and Byzantium.
+	let mut command = command(&case, &folder);
+	command.env("CIV3R_VALUE_DUMP", &folder).env(
+		"CIV3R_SCRIPT",
+		"wait idle;click 281 510;wait idle;click 281 510;wait idle;key RETURN;wait idle;\
+		 key RETURN;wait idle;click 357 430;wait idle;key ESCAPE;wait idle;\
+		 key RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit",
+	);
+	case.run_ok("austria", command);
+	let values = std::fs::read_to_string(folder.join("0_values.txt")).unwrap();
+	for (player, race, colour) in [(1, 32, 22), (2, 1, 1), (3, 29, 11)] {
+		for (field, value) in [("race", race), ("colour", colour)] {
+			let expected = format!("players[{player}].{field} = {value}");
+			assert!(
+				values.contains(&format!("\n{expected}\n")),
+				"expected {expected}"
+			);
+		}
+	}
+	assert!(values.contains("\nplayers[1].custom_leader_name = \"\"\n"));
+	let settings = std::fs::read_to_string(ini).unwrap();
+	for key in [
+		"Faction0=32",
+		"ActualCiv0=16",
+		"CustomLeaderName=Eleanor",
+		"CustomGender=1",
+	] {
+		assert!(settings.lines().any(|line| line == key), "expected {key}");
+	}
+}
+
+#[test]
 fn usage() {
 	let Some((case, folder)) = case("usage") else {
 		return;
