@@ -82,9 +82,10 @@ fn fill(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32, w: u32, h: u32, colour
 
 fn rows_text(rows: &UnitRows) -> String {
 	let mut text = format!(
-		"listed={} row_count={} player={}",
+		"listed={} row_count={} allocated_rows={} player={}",
 		i32::from(rows.listed),
 		rows.row_count,
+		rows.rows.len(),
 		rows.player.unwrap_or(-1)
 	);
 	for (index, row) in rows.rows.iter().enumerate() {
