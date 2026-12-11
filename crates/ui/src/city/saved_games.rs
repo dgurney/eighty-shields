@@ -1,6 +1,6 @@
 //! Shared harness for city and UI tests on committed saves: loads a save
 //! headlessly in a child process with engine and interface state initialized,
-//! and hashes rendered surface pixels and output values.
+//! and hashes rendered surface pixels.
 
 use std::path::{Path, PathBuf};
 use std::sync::MutexGuard;
@@ -169,9 +169,4 @@ pub fn pixels_digest(cx: &mut UiCx<'_>, at: SurfaceAt) -> u64 {
 		}
 	});
 	hash
-}
-
-pub fn words_digest(words: &[i32]) -> u64 {
-	let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
-	fnv1a64(&bytes, FNV_BASIS)
 }

@@ -1,0 +1,76 @@
+[benchmark_civ3complete.SAV]
+tab=0 name="Domestic"
+tab=1 name="Trade"
+tab=2 name="Military"
+tab=3 name="Foreign"
+tab=4 name="Cultural"
+tab=5 name="Science"
+tab=6 name="Advisor"
+mood=0 name="Happy"
+mood=1 name="Angry"
+mood=2 name="Sad"
+mood=3 name="Surprised"
+line=0 script="DOMESTIC ANGRY" advisor=0 mood=1
+line=1 script="  Foreign" advisor=0 mood=0
+line=2 script="Surprised   Science" advisor=5 mood=3
+line=3 script="nothing here" advisor=0 mood=0
+line=4 script="ScienceForeign" advisor=5 mood=0
+line=5 script="" advisor=0 mood=0
+line=6 script="Foreign Domestic Angry" advisor=3 mood=0
+[huns_fall_of_rome_battles.SAV]
+tab=0 name="Domestic"
+tab=1 name="Trade"
+tab=2 name="Military"
+tab=3 name="Foreign"
+tab=4 name="Cultural"
+tab=5 name="Science"
+tab=6 name="Advisor"
+mood=0 name="Happy"
+mood=1 name="Angry"
+mood=2 name="Sad"
+mood=3 name="Surprised"
+line=0 script="DOMESTIC ANGRY" advisor=0 mood=1
+line=1 script="  Foreign" advisor=0 mood=0
+line=2 script="Surprised   Science" advisor=5 mood=3
+line=3 script="nothing here" advisor=0 mood=0
+line=4 script="ScienceForeign" advisor=5 mood=0
+line=5 script="" advisor=0 mood=0
+line=6 script="Foreign Domestic Angry" advisor=3 mood=0
+[iroquois_democracy_research.SAV]
+tab=0 name="Domestic"
+tab=1 name="Trade"
+tab=2 name="Military"
+tab=3 name="Foreign"
+tab=4 name="Cultural"
+tab=5 name="Science"
+tab=6 name="Advisor"
+mood=0 name="Happy"
+mood=1 name="Angry"
+mood=2 name="Sad"
+mood=3 name="Surprised"
+line=0 script="DOMESTIC ANGRY" advisor=0 mood=1
+line=1 script="  Foreign" advisor=0 mood=0
+line=2 script="Surprised   Science" advisor=5 mood=3
+line=3 script="nothing here" advisor=0 mood=0
+line=4 script="ScienceForeign" advisor=5 mood=0
+line=5 script="" advisor=0 mood=0
+line=6 script="Foreign Domestic Angry" advisor=3 mood=0
+[celts_space_race.SAV]
+tab=0 name="Domestic"
+tab=1 name="Trade"
+tab=2 name="Military"
+tab=3 name="Foreign"
+tab=4 name="Cultural"
+tab=5 name="Science"
+tab=6 name="Advisor"
+mood=0 name="Happy"
+mood=1 name="Angry"
+mood=2 name="Sad"
+mood=3 name="Surprised"
+line=0 script="DOMESTIC ANGRY" advisor=0 mood=1
+line=1 script="  Foreign" advisor=0 mood=0
+line=2 script="Surprised   Science" advisor=5 mood=3
+line=3 script="nothing here" advisor=0 mood=0
+line=4 script="ScienceForeign" advisor=5 mood=0
+line=5 script="" advisor=0 mood=0
+line=6 script="Foreign Domestic Angry" advisor=3 mood=0

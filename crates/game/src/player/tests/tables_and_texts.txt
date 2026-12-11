@@ -1,0 +1,285 @@
+auto_improvements player=0 entries=0 bucket_count=0 mask=0x1f
+auto_improvements player=1 entries=0 bucket_count=0 mask=0x1f
+auto_improvements player=2 entries=0 bucket_count=0 mask=0x1f
+auto_improvements player=3 entries=0 bucket_count=0 mask=0x1f
+auto_improvements player=4 entries=0 bucket_count=0 mask=0x1f
+auto_improvements player=5 entries=0 bucket_count=0 mask=0x1f
+auto_improvements player=6 entries=0 bucket_count=0 mask=0x1f
+auto_improvements player=7 entries=0 bucket_count=0 mask=0x1f
+hash_resize player=none
+palace_earn_upgrade palace=0 bit=0x00000001 stage=1
+palace_earn_upgrade palace=0 bit=0x00000002 stage=1
+palace_earn_upgrade palace=0 bit=0x00000004 stage=1
+palace_earn_upgrade palace=0 bit=0x00000008 stage=1
+palace_earn_upgrade palace=0 bit=0x00000010 stage=1
+palace_earn_upgrade palace=0 bit=0x00000020 stage=2
+palace_earn_upgrade palace=0 bit=0x00000040 stage=2
+palace_earn_upgrade palace=0 bit=0x00000080 stage=2
+palace_earn_upgrade palace=0 bit=0x00000100 stage=2
+palace_earn_upgrade palace=0 bit=0x00000200 stage=2
+palace_earn_upgrade palace=0 bit=0x00000400 stage=2
+palace_earn_upgrade palace=0 bit=0x00000800 stage=2
+palace_earn_upgrade palace=0 bit=0x00001000 stage=2
+palace_earn_upgrade palace=0 bit=0x00002000 stage=2
+palace_earn_upgrade palace=0 bit=0x00004000 stage=2
+palace_earn_upgrade palace=0 bit=0x00008000 stage=2
+palace_earn_upgrade palace=0 bit=0x00010000 stage=2
+palace_earn_upgrade palace=0 bit=0x00020000 stage=2
+palace_earn_upgrade palace=0 bit=0x00040000 stage=2
+palace_earn_upgrade palace=0 bit=0x00080000 stage=2
+palace_earn_upgrade palace=0 bit=0x00100000 stage=2
+palace_earn_upgrade palace=0 bit=0x00200000 stage=2
+palace_earn_upgrade palace=0 bit=0x00400000 stage=2
+palace_earn_upgrade palace=0 bit=0x00800000 stage=2
+palace_earn_upgrade palace=0 bit=0x01000000 stage=2
+palace_earn_upgrade palace=0 bit=0x02000000 stage=2
+palace_earn_upgrade palace=0 bit=0x04000000 stage=2
+palace_earn_upgrade palace=0 bit=0x08000000 stage=2
+palace_earn_upgrade palace=0 bit=0x10000000 stage=2
+palace_earn_upgrade palace=0 bit=0x20000000 stage=2
+palace_earn_upgrade palace=0 bit=0x40000000 stage=2
+palace_earn_upgrade palace=0 bit=0x80000000 stage=2
+palace_upgrade palace=0 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+palace_earn_upgrade palace=1 bit=0x00000001 stage=1
+palace_earn_upgrade palace=1 bit=0x00000002 stage=1
+palace_earn_upgrade palace=1 bit=0x00000004 stage=1
+palace_earn_upgrade palace=1 bit=0x00000008 stage=1
+palace_earn_upgrade palace=1 bit=0x00000010 stage=1
+palace_earn_upgrade palace=1 bit=0x00000020 stage=2
+palace_earn_upgrade palace=1 bit=0x00000040 stage=2
+palace_earn_upgrade palace=1 bit=0x00000080 stage=2
+palace_earn_upgrade palace=1 bit=0x00000100 stage=2
+palace_earn_upgrade palace=1 bit=0x00000200 stage=2
+palace_earn_upgrade palace=1 bit=0x00000400 stage=2
+palace_earn_upgrade palace=1 bit=0x00000800 stage=2
+palace_earn_upgrade palace=1 bit=0x00001000 stage=2
+palace_earn_upgrade palace=1 bit=0x00002000 stage=2
+palace_earn_upgrade palace=1 bit=0x00004000 stage=2
+palace_earn_upgrade palace=1 bit=0x00008000 stage=2
+palace_earn_upgrade palace=1 bit=0x00010000 stage=2
+palace_earn_upgrade palace=1 bit=0x00020000 stage=2
+palace_earn_upgrade palace=1 bit=0x00040000 stage=2
+palace_earn_upgrade palace=1 bit=0x00080000 stage=2
+palace_earn_upgrade palace=1 bit=0x00100000 stage=2
+palace_earn_upgrade palace=1 bit=0x00200000 stage=2
+palace_earn_upgrade palace=1 bit=0x00400000 stage=2
+palace_earn_upgrade palace=1 bit=0x00800000 stage=2
+palace_earn_upgrade palace=1 bit=0x01000000 stage=2
+palace_earn_upgrade palace=1 bit=0x02000000 stage=2
+palace_earn_upgrade palace=1 bit=0x04000000 stage=2
+palace_earn_upgrade palace=1 bit=0x08000000 stage=2
+palace_earn_upgrade palace=1 bit=0x10000000 stage=2
+palace_earn_upgrade palace=1 bit=0x20000000 stage=2
+palace_earn_upgrade palace=1 bit=0x40000000 stage=2
+palace_earn_upgrade palace=1 bit=0x80000000 stage=2
+palace_upgrade palace=1 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+palace_earn_upgrade palace=2 bit=0x00000001 stage=1
+palace_earn_upgrade palace=2 bit=0x00000002 stage=1
+palace_earn_upgrade palace=2 bit=0x00000004 stage=1
+palace_earn_upgrade palace=2 bit=0x00000008 stage=1
+palace_earn_upgrade palace=2 bit=0x00000010 stage=1
+palace_earn_upgrade palace=2 bit=0x00000020 stage=2
+palace_earn_upgrade palace=2 bit=0x00000040 stage=2
+palace_earn_upgrade palace=2 bit=0x00000080 stage=2
+palace_earn_upgrade palace=2 bit=0x00000100 stage=2
+palace_earn_upgrade palace=2 bit=0x00000200 stage=2
+palace_earn_upgrade palace=2 bit=0x00000400 stage=2
+palace_earn_upgrade palace=2 bit=0x00000800 stage=2
+palace_earn_upgrade palace=2 bit=0x00001000 stage=2
+palace_earn_upgrade palace=2 bit=0x00002000 stage=2
+palace_earn_upgrade palace=2 bit=0x00004000 stage=2
+palace_earn_upgrade palace=2 bit=0x00008000 stage=2
+palace_earn_upgrade palace=2 bit=0x00010000 stage=2
+palace_earn_upgrade palace=2 bit=0x00020000 stage=2
+palace_earn_upgrade palace=2 bit=0x00040000 stage=2
+palace_earn_upgrade palace=2 bit=0x00080000 stage=2
+palace_earn_upgrade palace=2 bit=0x00100000 stage=2
+palace_earn_upgrade palace=2 bit=0x00200000 stage=2
+palace_earn_upgrade palace=2 bit=0x00400000 stage=2
+palace_earn_upgrade palace=2 bit=0x00800000 stage=2
+palace_earn_upgrade palace=2 bit=0x01000000 stage=2
+palace_earn_upgrade palace=2 bit=0x02000000 stage=2
+palace_earn_upgrade palace=2 bit=0x04000000 stage=2
+palace_earn_upgrade palace=2 bit=0x08000000 stage=2
+palace_earn_upgrade palace=2 bit=0x10000000 stage=2
+palace_earn_upgrade palace=2 bit=0x20000000 stage=2
+palace_earn_upgrade palace=2 bit=0x40000000 stage=2
+palace_earn_upgrade palace=2 bit=0x80000000 stage=2
+palace_upgrade palace=2 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+palace_earn_upgrade palace=3 bit=0x00000001 stage=1
+palace_earn_upgrade palace=3 bit=0x00000002 stage=1
+palace_earn_upgrade palace=3 bit=0x00000004 stage=1
+palace_earn_upgrade palace=3 bit=0x00000008 stage=1
+palace_earn_upgrade palace=3 bit=0x00000010 stage=1
+palace_earn_upgrade palace=3 bit=0x00000020 stage=2
+palace_earn_upgrade palace=3 bit=0x00000040 stage=2
+palace_earn_upgrade palace=3 bit=0x00000080 stage=2
+palace_earn_upgrade palace=3 bit=0x00000100 stage=2
+palace_earn_upgrade palace=3 bit=0x00000200 stage=2
+palace_earn_upgrade palace=3 bit=0x00000400 stage=2
+palace_earn_upgrade palace=3 bit=0x00000800 stage=2
+palace_earn_upgrade palace=3 bit=0x00001000 stage=2
+palace_earn_upgrade palace=3 bit=0x00002000 stage=2
+palace_earn_upgrade palace=3 bit=0x00004000 stage=2
+palace_earn_upgrade palace=3 bit=0x00008000 stage=2
+palace_earn_upgrade palace=3 bit=0x00010000 stage=2
+palace_earn_upgrade palace=3 bit=0x00020000 stage=2
+palace_earn_upgrade palace=3 bit=0x00040000 stage=2
+palace_earn_upgrade palace=3 bit=0x00080000 stage=2
+palace_earn_upgrade palace=3 bit=0x00100000 stage=2
+palace_earn_upgrade palace=3 bit=0x00200000 stage=2
+palace_earn_upgrade palace=3 bit=0x00400000 stage=2
+palace_earn_upgrade palace=3 bit=0x00800000 stage=2
+palace_earn_upgrade palace=3 bit=0x01000000 stage=2
+palace_earn_upgrade palace=3 bit=0x02000000 stage=2
+palace_earn_upgrade palace=3 bit=0x04000000 stage=2
+palace_earn_upgrade palace=3 bit=0x08000000 stage=2
+palace_earn_upgrade palace=3 bit=0x10000000 stage=2
+palace_earn_upgrade palace=3 bit=0x20000000 stage=2
+palace_earn_upgrade palace=3 bit=0x40000000 stage=2
+palace_earn_upgrade palace=3 bit=0x80000000 stage=2
+palace_upgrade palace=3 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+palace_earn_upgrade palace=4 bit=0x00000001 stage=1
+palace_earn_upgrade palace=4 bit=0x00000002 stage=1
+palace_earn_upgrade palace=4 bit=0x00000004 stage=1
+palace_earn_upgrade palace=4 bit=0x00000008 stage=1
+palace_earn_upgrade palace=4 bit=0x00000010 stage=1
+palace_earn_upgrade palace=4 bit=0x00000020 stage=2
+palace_earn_upgrade palace=4 bit=0x00000040 stage=2
+palace_earn_upgrade palace=4 bit=0x00000080 stage=2
+palace_earn_upgrade palace=4 bit=0x00000100 stage=2
+palace_earn_upgrade palace=4 bit=0x00000200 stage=2
+palace_earn_upgrade palace=4 bit=0x00000400 stage=2
+palace_earn_upgrade palace=4 bit=0x00000800 stage=2
+palace_earn_upgrade palace=4 bit=0x00001000 stage=2
+palace_earn_upgrade palace=4 bit=0x00002000 stage=2
+palace_earn_upgrade palace=4 bit=0x00004000 stage=2
+palace_earn_upgrade palace=4 bit=0x00008000 stage=2
+palace_earn_upgrade palace=4 bit=0x00010000 stage=2
+palace_earn_upgrade palace=4 bit=0x00020000 stage=2
+palace_earn_upgrade palace=4 bit=0x00040000 stage=2
+palace_earn_upgrade palace=4 bit=0x00080000 stage=2
+palace_earn_upgrade palace=4 bit=0x00100000 stage=2
+palace_earn_upgrade palace=4 bit=0x00200000 stage=2
+palace_earn_upgrade palace=4 bit=0x00400000 stage=2
+palace_earn_upgrade palace=4 bit=0x00800000 stage=2
+palace_earn_upgrade palace=4 bit=0x01000000 stage=2
+palace_earn_upgrade palace=4 bit=0x02000000 stage=2
+palace_earn_upgrade palace=4 bit=0x04000000 stage=2
+palace_earn_upgrade palace=4 bit=0x08000000 stage=2
+palace_earn_upgrade palace=4 bit=0x10000000 stage=2
+palace_earn_upgrade palace=4 bit=0x20000000 stage=2
+palace_earn_upgrade palace=4 bit=0x40000000 stage=2
+palace_earn_upgrade palace=4 bit=0x80000000 stage=2
+palace_upgrade palace=4 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+palace_earn_upgrade palace=5 bit=0x00000001 stage=1
+palace_earn_upgrade palace=5 bit=0x00000002 stage=1
+palace_earn_upgrade palace=5 bit=0x00000004 stage=1
+palace_earn_upgrade palace=5 bit=0x00000008 stage=1
+palace_earn_upgrade palace=5 bit=0x00000010 stage=1
+palace_earn_upgrade palace=5 bit=0x00000020 stage=2
+palace_earn_upgrade palace=5 bit=0x00000040 stage=2
+palace_earn_upgrade palace=5 bit=0x00000080 stage=2
+palace_earn_upgrade palace=5 bit=0x00000100 stage=2
+palace_earn_upgrade palace=5 bit=0x00000200 stage=2
+palace_earn_upgrade palace=5 bit=0x00000400 stage=2
+palace_earn_upgrade palace=5 bit=0x00000800 stage=2
+palace_earn_upgrade palace=5 bit=0x00001000 stage=2
+palace_earn_upgrade palace=5 bit=0x00002000 stage=2
+palace_earn_upgrade palace=5 bit=0x00004000 stage=2
+palace_earn_upgrade palace=5 bit=0x00008000 stage=2
+palace_earn_upgrade palace=5 bit=0x00010000 stage=2
+palace_earn_upgrade palace=5 bit=0x00020000 stage=2
+palace_earn_upgrade palace=5 bit=0x00040000 stage=2
+palace_earn_upgrade palace=5 bit=0x00080000 stage=2
+palace_earn_upgrade palace=5 bit=0x00100000 stage=2
+palace_earn_upgrade palace=5 bit=0x00200000 stage=2
+palace_earn_upgrade palace=5 bit=0x00400000 stage=2
+palace_earn_upgrade palace=5 bit=0x00800000 stage=2
+palace_earn_upgrade palace=5 bit=0x01000000 stage=2
+palace_earn_upgrade palace=5 bit=0x02000000 stage=2
+palace_earn_upgrade palace=5 bit=0x04000000 stage=2
+palace_earn_upgrade palace=5 bit=0x08000000 stage=2
+palace_earn_upgrade palace=5 bit=0x10000000 stage=2
+palace_earn_upgrade palace=5 bit=0x20000000 stage=2
+palace_earn_upgrade palace=5 bit=0x40000000 stage=2
+palace_earn_upgrade palace=5 bit=0x80000000 stage=2
+palace_upgrade palace=5 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+palace_earn_upgrade palace=6 bit=0x00000001 stage=1
+palace_earn_upgrade palace=6 bit=0x00000002 stage=1
+palace_earn_upgrade palace=6 bit=0x00000004 stage=1
+palace_earn_upgrade palace=6 bit=0x00000008 stage=1
+palace_earn_upgrade palace=6 bit=0x00000010 stage=1
+palace_earn_upgrade palace=6 bit=0x00000020 stage=2
+palace_earn_upgrade palace=6 bit=0x00000040 stage=2
+palace_earn_upgrade palace=6 bit=0x00000080 stage=2
+palace_earn_upgrade palace=6 bit=0x00000100 stage=2
+palace_earn_upgrade palace=6 bit=0x00000200 stage=2
+palace_earn_upgrade palace=6 bit=0x00000400 stage=2
+palace_earn_upgrade palace=6 bit=0x00000800 stage=2
+palace_earn_upgrade palace=6 bit=0x00001000 stage=2
+palace_earn_upgrade palace=6 bit=0x00002000 stage=2
+palace_earn_upgrade palace=6 bit=0x00004000 stage=2
+palace_earn_upgrade palace=6 bit=0x00008000 stage=2
+palace_earn_upgrade palace=6 bit=0x00010000 stage=2
+palace_earn_upgrade palace=6 bit=0x00020000 stage=2
+palace_earn_upgrade palace=6 bit=0x00040000 stage=2
+palace_earn_upgrade palace=6 bit=0x00080000 stage=2
+palace_earn_upgrade palace=6 bit=0x00100000 stage=2
+palace_earn_upgrade palace=6 bit=0x00200000 stage=2
+palace_earn_upgrade palace=6 bit=0x00400000 stage=2
+palace_earn_upgrade palace=6 bit=0x00800000 stage=2
+palace_earn_upgrade palace=6 bit=0x01000000 stage=2
+palace_earn_upgrade palace=6 bit=0x02000000 stage=2
+palace_earn_upgrade palace=6 bit=0x04000000 stage=2
+palace_earn_upgrade palace=6 bit=0x08000000 stage=2
+palace_earn_upgrade palace=6 bit=0x10000000 stage=2
+palace_earn_upgrade palace=6 bit=0x20000000 stage=2
+palace_earn_upgrade palace=6 bit=0x40000000 stage=2
+palace_earn_upgrade palace=6 bit=0x80000000 stage=2
+palace_upgrade palace=6 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+palace_earn_upgrade palace=7 bit=0x00000001 stage=1
+palace_earn_upgrade palace=7 bit=0x00000002 stage=1
+palace_earn_upgrade palace=7 bit=0x00000004 stage=1
+palace_earn_upgrade palace=7 bit=0x00000008 stage=1
+palace_earn_upgrade palace=7 bit=0x00000010 stage=1
+palace_earn_upgrade palace=7 bit=0x00000020 stage=2
+palace_earn_upgrade palace=7 bit=0x00000040 stage=2
+palace_earn_upgrade palace=7 bit=0x00000080 stage=2
+palace_earn_upgrade palace=7 bit=0x00000100 stage=2
+palace_earn_upgrade palace=7 bit=0x00000200 stage=2
+palace_earn_upgrade palace=7 bit=0x00000400 stage=2
+palace_earn_upgrade palace=7 bit=0x00000800 stage=2
+palace_earn_upgrade palace=7 bit=0x00001000 stage=2
+palace_earn_upgrade palace=7 bit=0x00002000 stage=2
+palace_earn_upgrade palace=7 bit=0x00004000 stage=2
+palace_earn_upgrade palace=7 bit=0x00008000 stage=2
+palace_earn_upgrade palace=7 bit=0x00010000 stage=2
+palace_earn_upgrade palace=7 bit=0x00020000 stage=2
+palace_earn_upgrade palace=7 bit=0x00040000 stage=2
+palace_earn_upgrade palace=7 bit=0x00080000 stage=2
+palace_earn_upgrade palace=7 bit=0x00100000 stage=2
+palace_earn_upgrade palace=7 bit=0x00200000 stage=2
+palace_earn_upgrade palace=7 bit=0x00400000 stage=2
+palace_earn_upgrade palace=7 bit=0x00800000 stage=2
+palace_earn_upgrade palace=7 bit=0x01000000 stage=2
+palace_earn_upgrade palace=7 bit=0x02000000 stage=2
+palace_earn_upgrade palace=7 bit=0x04000000 stage=2
+palace_earn_upgrade palace=7 bit=0x08000000 stage=2
+palace_earn_upgrade palace=7 bit=0x10000000 stage=2
+palace_earn_upgrade palace=7 bit=0x20000000 stage=2
+palace_earn_upgrade palace=7 bit=0x40000000 stage=2
+palace_earn_upgrade palace=7 bit=0x80000000 stage=2
+palace_upgrade palace=7 levels_offered=32 levels_to_build=32 achievements=0xffffffff
+custom_text step=0 field=LeaderName input="Short" adjective="Adj3" noun="Noun3" formal_name="" leader_name="Short" leader_title="" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+custom_text step=1 field=LeaderName input="A leader of a name of more than thirty-two bytes" adjective="Adj3" noun="Noun3" formal_name="" leader_name="A leader of a name of more than" leader_title="" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+custom_text step=2 field=LeaderTitle input="Ttl" adjective="Adj3" noun="Noun3" formal_name="" leader_name="A leader of a name of more than" leader_title="Ttl" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+custom_text step=3 field=LeaderTitle input="A title that runs on for well past its field's bytes and more and more" adjective="Adj3" noun="Noun3" formal_name="" leader_name="A leader of a name of more than" leader_title="A title that runs on fo" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+custom_text step=4 field=FormalName input="Formal" adjective="Adj3" noun="Noun3" formal_name="Formal" leader_name="A leader of a name of more than" leader_title="A title that runs on fo" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+custom_text step=5 field=Noun input="Nn" adjective="Adj3" noun="Nn" formal_name="Formal" leader_name="A leader of a name of more than" leader_title="A title that runs on fo" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+custom_text step=6 field=Noun input="A noun of the people of forty or more characters, which runs on" adjective="Adj3" noun="A noun of the people of forty or more c" formal_name="Formal" leader_name="A leader of a name of more than" leader_title="A title that runs on fo" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+custom_text step=7 field=Adjective input="Adjective" adjective="Adjective" noun="A noun of the people of forty or more c" formal_name="Formal" leader_name="A leader of a name of more than" leader_title="A title that runs on fo" custom_gender=0 custom_198=0 arrays_allocated=1 destroyed_by=-1 victory_points=[27, 0, 0, 0]
+tech_source step=0 second=false input="Ab" first="Ab" second_text="" acquired_tech=-1 era=3
+tech_source step=1 second=true input="A noun of thirty-three characters" first="Ab" second_text="A noun of thirty-three characte" acquired_tech=-1 era=3
+tech_source step=2 second=false input="Twelve chars" first="Twelve chars" second_text="A noun of thirty-three characte" acquired_tech=-1 era=3
+tech_source step=3 second=true input="A noun of thirty-nine characters, sir" first="Twelve chars" second_text="A noun of thirty-nine character" acquired_tech=-1 era=3

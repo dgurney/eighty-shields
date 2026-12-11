@@ -1,0 +1,560 @@
+player=0 other=1
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=16 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=2 pact_value=-2000 passage_value=0
+  communications_value=40 relation_thirds=[4, -1, 4] peace_value=60
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-4=true
+  grudge_after_demand=5
+  alliance_values_by_enemy=2:0 3:0 4:-140 5:0 6:0 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x0fd41f14
+player=0 other=2
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=2 pact_value=1100 passage_value=0
+  communications_value=160 relation_thirds=[2, 2, 1] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-1=false
+  grudge_after_demand=-1
+  alliance_values_by_enemy=1:160 3:0 4:140 5:0 6:0 7:0
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x7c4183bd
+player=0 other=3
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=43
+  relation_score=8 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=22940 passage_value=0
+  communications_value=140 relation_thirds=[5, 5, 5] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-1 would_yield_to_2=true
+  grudge_after_demand=13
+  alliance_values_by_enemy=1:-200 2:0 4:-220 5:0 6:0 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xbf36ddb2
+player=0 other=4
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 7] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=0 passage_value=0
+  communications_value=80 relation_thirds=[4, 2, 4] peace_value=140
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=0 would_yield_to_5=true
+  grudge_after_demand=21
+  alliance_values_by_enemy=1:40 2:0 3:0 5:0 6:0 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xcb94d103
+player=0 other=5
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 0, 1] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=-8040 passage_value=0
+  communications_value=80 relation_thirds=[5, 5, 5] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=-3 would_yield_to_8=true
+  grudge_after_demand=27
+  alliance_values_by_enemy=1:-600 2:0 3:-20 4:-620 6:-40 7:-20
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x715e1880
+player=0 other=6
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=8 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=2 pact_value=-4520 passage_value=0
+  communications_value=60 relation_thirds=[5, 6, 3] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=-2 would_yield_to_11=true
+  grudge_after_demand=8
+  alliance_values_by_enemy=1:-320 2:0 3:0 4:-340 5:0 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x63879eb9
+player=0 other=7
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 0, 1] trades_resource=true exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=-4520 passage_value=0
+  communications_value=30 relation_thirds=[5, 5, 5] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=-2 would_yield_to_14=true
+  grudge_after_demand=27
+  alliance_values_by_enemy=1:-320 2:0 3:0 4:-340 5:0 6:-20
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x6f3122fe
+player=1 other=0
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 0, 1] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=214200 passage_value=5460
+  communications_value=300 relation_thirds=[6, 7, 6] peace_value=240
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-7=false
+  grudge_after_demand=4
+  alliance_values_by_enemy=2:2940 3:2940 4:0 5:0 6:0 7:2940
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x9ecc3cac
+player=1 other=2
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=32 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 2, 0, 2] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=3427200 passage_value=500
+  communications_value=160 relation_thirds=[2, 2, -1] peace_value=180
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=4 would_yield_to_-1=true
+  grudge_after_demand=1
+  alliance_values_by_enemy=3:47040 4:0 5:0 6:0 7:47040
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x707a6d75
+player=1 other=3
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 5] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=-265200 passage_value=5200
+  communications_value=90 relation_thirds=[5, 5, 5] peace_value=180
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_2=true
+  grudge_after_demand=3
+  alliance_values_by_enemy=2:-2860 4:0 5:0 6:0 7:-2860
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x8ef8710a
+player=1 other=4
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=32 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 2, 0, 2] trades_resource=true exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=0 passage_value=414720
+  communications_value=46 relation_thirds=[6, 2, 4] peace_value=240
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_5=true
+  grudge_after_demand=27
+  alliance_values_by_enemy=2:420 3:420 5:0 6:0 7:420
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x89f55d7b
+player=1 other=5
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 5] trades_resource=true exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=-11315200 passage_value=1397760
+  communications_value=160 relation_thirds=[6, 5, 5] peace_value=240
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-3 would_yield_to_8=true
+  grudge_after_demand=13
+  alliance_values_by_enemy=2:-128960 3:-128960 4:0 6:-4160 7:-128960
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x08167798
+player=1 other=6
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=false exchanges_resource=false
+  alliances_with=0 allies_against=1 pact_value=-397800 passage_value=322560
+  communications_value=60 relation_thirds=[6, 5, 6] peace_value=240
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-1 would_yield_to_11=true
+  grudge_after_demand=34
+  alliance_values_by_enemy=2:-4420 3:-4420 4:0 5:0 7:-4420
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x61916bf1
+player=1 other=7
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 0, 1] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=-397800 passage_value=780
+  communications_value=30 relation_thirds=[5, 5, 5] peace_value=220
+  cannot_plot_war=false roll_to_declare_war=false war_target_value=0 would_yield_to_14=true
+  grudge_after_demand=23
+  alliance_values_by_enemy=2:-4420 3:-4420 4:0 5:0 6:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x43f25657
+player=2 other=0
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=440 passage_value=0
+  communications_value=320 relation_thirds=[5, 7, 6] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-7=false
+  grudge_after_demand=0
+  alliance_values_by_enemy=1:0 3:0 4:140 5:0 6:0 7:0
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0xa2c77544
+player=2 other=1
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=32 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=-800 passage_value=0
+  communications_value=100 relation_thirds=[4, 4, 4] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-4=true
+  grudge_after_demand=14
+  alliance_values_by_enemy=3:0 4:-140 5:0 6:-20 7:0
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x0b3fd62d
+player=2 other=3
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=49
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=false
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 7] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=4 pact_value=7100 passage_value=0
+  communications_value=200 relation_thirds=[5, -1, -1] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_2=true
+  grudge_after_demand=24
+  alliance_values_by_enemy=1:0 4:-220 5:0 6:-20 7:0
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x513e1762
+player=2 other=4
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=false embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=0 passage_value=0
+  communications_value=80 relation_thirds=[6, 4, 4] peace_value=80
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=0 would_yield_to_5=true
+  grudge_after_demand=13
+  alliance_values_by_enemy=1:0 3:0 5:0 6:0 7:0
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x7a5c00f3
+player=2 other=5
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=8 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 0, 1] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=-3220 passage_value=0
+  communications_value=160 relation_thirds=[1, 7, 1] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-6 would_yield_to_8=true
+  grudge_after_demand=31
+  alliance_values_by_enemy=1:-20 3:0 4:-620 6:-80 7:-20
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x9068a1b0
+player=2 other=6
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=32 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=false exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=-1800 passage_value=0
+  communications_value=60 relation_thirds=[6, 6, 6] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-5 would_yield_to_11=true
+  grudge_after_demand=10
+  alliance_values_by_enemy=1:0 3:0 4:-340 5:-20 7:0
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x1bf0a829
+player=2 other=7
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=-1800 passage_value=0
+  communications_value=60 relation_thirds=[5, -1, -1] peace_value=100
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-1 would_yield_to_14=true
+  grudge_after_demand=38
+  alliance_values_by_enemy=1:0 3:0 4:-340 5:-20 6:-40
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0xb16a47ae
+player=3 other=0
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=8 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=3 pact_value=780 passage_value=0
+  communications_value=86 relation_thirds=[5, 6, 7] peace_value=80
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-7=true
+  grudge_after_demand=16
+  alliance_values_by_enemy=1:0 2:0 4:140 5:0 6:140 7:140
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x8aabb94f
+player=3 other=1
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 2, 0, 2] trades_resource=true exchanges_resource=true
+  alliances_with=2 allies_against=0 pact_value=-1400 passage_value=0
+  communications_value=80 relation_thirds=[4, 4, 4] peace_value=280
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-4=true
+  grudge_after_demand=14
+  alliance_values_by_enemy=2:0 4:-140 5:0 6:-140 7:-140
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xbfae28dc
+player=3 other=2
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=false shares_landmass=false
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=780 passage_value=0
+  communications_value=160 relation_thirds=[1, 2, 2] peace_value=280
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-1=true
+  grudge_after_demand=15
+  alliance_values_by_enemy=1:0 4:140 5:0 6:140 7:140
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x23c29de5
+player=3 other=4
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 5] trades_resource=true exchanges_resource=false
+  alliances_with=2 allies_against=2 pact_value=0 passage_value=0
+  communications_value=50 relation_thirds=[4, 4, 4] peace_value=80
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_5=true
+  grudge_after_demand=6
+  alliance_values_by_enemy=1:0 2:0 5:0 6:20 7:20
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xca1730ba
+player=3 other=5
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=-5640 passage_value=0
+  communications_value=53 relation_thirds=[1, 5, 5] peace_value=280
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-3 would_yield_to_8=true
+  grudge_after_demand=4
+  alliance_values_by_enemy=1:0 2:0 4:-620 6:-620 7:-620
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x06949b6b
+player=3 other=6
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=16 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=-3180 passage_value=0
+  communications_value=30 relation_thirds=[5, 6, 6] peace_value=180
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=-1 would_yield_to_11=true
+  grudge_after_demand=12
+  alliance_values_by_enemy=1:0 2:0 4:-340 5:0 7:-340
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x7462f6c8
+player=3 other=7
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=8 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=5 pact_value=-3180 passage_value=0
+  communications_value=15 relation_thirds=[5, 5, 5] peace_value=80
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_14=true
+  grudge_after_demand=26
+  alliance_values_by_enemy=1:0 2:0 4:-340 5:0 6:-340
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x5c043361
+player=4 other=0
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=false embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 0, 1] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=101400 passage_value=2340
+  communications_value=80 relation_thirds=[7, 6, 6] peace_value=180
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-7=true
+  grudge_after_demand=8
+  alliance_values_by_enemy=1:0 2:0 3:0 5:2340 6:1820 7:1820
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xd3779e86
+player=4 other=1
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=32 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=true exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=-10400 passage_value=0
+  communications_value=80 relation_thirds=[-1, -1, -1] peace_value=160
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-1 would_yield_to_-4=true
+  grudge_after_demand=8
+  alliance_values_by_enemy=2:0 3:0 5:-100 6:-140 7:-140
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x1ddf8347
+player=4 other=2
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 7] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=7800 passage_value=1152000
+  communications_value=160 relation_thirds=[2, -1, 2] peace_value=160
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=1 would_yield_to_-1=true
+  grudge_after_demand=2
+  alliance_values_by_enemy=1:0 3:0 5:180 6:140 7:140
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0x6214b774
+player=4 other=3
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=40
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 2, 0, 2] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=-140400 passage_value=2000
+  communications_value=140 relation_thirds=[5, 5, 5] peace_value=160
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_2=true
+  grudge_after_demand=19
+  alliance_values_by_enemy=1:0 2:0 5:-1620 6:-1980 7:-1980
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x6a6fa49d
+player=4 other=5
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=16 would_meet=false embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=-5990400 passage_value=537600
+  communications_value=160 relation_thirds=[7, 5, 5] peace_value=200
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_8=true
+  grudge_after_demand=12
+  alliance_values_by_enemy=1:-2880 2:-5760 3:0 6:-89280 7:-89280
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x841f1d12
+player=4 other=6
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=5 pact_value=-4867200 passage_value=138240
+  communications_value=60 relation_thirds=[5, 6, 6] peace_value=60
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=-1 would_yield_to_11=true
+  grudge_after_demand=18
+  alliance_values_by_enemy=1:0 2:-4160 3:0 5:-62400 7:-70720
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xca070ce3
+player=4 other=7
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=8 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=0 pact_value=-210600 passage_value=300
+  communications_value=30 relation_thirds=[5, 5, 5] peace_value=220
+  cannot_plot_war=true roll_to_declare_war=true war_target_value=-2 would_yield_to_14=true
+  grudge_after_demand=35
+  alliance_values_by_enemy=1:0 2:-180 3:0 5:-2700 6:-3060
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xc57fd6e0
+player=5 other=0
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 0, 0, 0] trades_resource=true exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=60 passage_value=20
+  communications_value=240 relation_thirds=[7, 6, 6] peace_value=480
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=1 would_yield_to_-7=true
+  grudge_after_demand=11
+  alliance_values_by_enemy=1:0 2:0 3:0 4:0 6:0 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x1c26ed99
+player=5 other=1
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 2, 0, 2] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=5 pact_value=-100 passage_value=0
+  communications_value=130 relation_thirds=[4, 4, -1] peace_value=480
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-2 would_yield_to_-4=false
+  grudge_after_demand=-5
+  alliance_values_by_enemy=2:0 3:0 4:0 6:-20 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x1793943f
+player=5 other=2
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=8 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 0, 0, 0] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=60 passage_value=40
+  communications_value=320 relation_thirds=[1, 2, 2] peace_value=480
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=1 would_yield_to_-1=false
+  grudge_after_demand=-4
+  alliance_values_by_enemy=1:0 3:0 4:0 6:0 7:0
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0xa8bb810c
+player=5 other=3
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 2, 0, 2] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=-160 passage_value=40
+  communications_value=360 relation_thirds=[-1, -1, -1] peace_value=480
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-2 would_yield_to_2=false
+  grudge_after_demand=-4
+  alliance_values_by_enemy=1:-20 2:0 4:0 6:-20 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x95fd3c6a
+player=5 other=4
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=0 passage_value=0
+  communications_value=320 relation_thirds=[2, 4, 6] peace_value=480
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_5=true
+  grudge_after_demand=9
+  alliance_values_by_enemy=1:0 2:0 3:0 6:0 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xa937355b
+player=5 other=6
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 0, 1] trades_resource=false exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=-240 passage_value=0
+  communications_value=180 relation_thirds=[3, 6, 6] peace_value=480
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-5 would_yield_to_11=true
+  grudge_after_demand=19
+  alliance_values_by_enemy=1:-40 2:-20 3:-20 4:0 7:0
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x3e25a1f8
+player=5 other=7
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 4] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=1 pact_value=-240 passage_value=0
+  communications_value=60 relation_thirds=[-1, -1, -1] peace_value=480
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-1 would_yield_to_14=true
+  grudge_after_demand=14
+  alliance_values_by_enemy=1:-40 2:-20 3:-20 4:0 6:-40
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x2b2fb6d1
+player=6 other=0
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=8 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=true exchanges_resource=true
+  alliances_with=0 allies_against=2 pact_value=200 passage_value=0
+  communications_value=360 relation_thirds=[5, 5, 7] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-7=true
+  grudge_after_demand=4
+  alliance_values_by_enemy=1:0 2:0 3:0 4:0 5:0 7:140
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x63aab536
+player=6 other=1
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 0, 0, 0] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=-360 passage_value=0
+  communications_value=140 relation_thirds=[4, 4, 4] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-1 would_yield_to_-4=false
+  grudge_after_demand=1
+  alliance_values_by_enemy=2:0 3:0 4:0 5:0 7:-140
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x50a9cc37
+player=6 other=2
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=32 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 7] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=3 pact_value=200 passage_value=0
+  communications_value=200 relation_thirds=[2, -1, 2] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-1=true
+  grudge_after_demand=23
+  alliance_values_by_enemy=1:0 3:0 4:0 5:0 7:140
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0xfe0ee5a4
+player=6 other=3
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=40
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=false exchanges_resource=false
+  alliances_with=2 allies_against=0 pact_value=4720 passage_value=0
+  communications_value=240 relation_thirds=[5, 5, 5] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_2=false
+  grudge_after_demand=-2
+  alliance_values_by_enemy=1:0 2:0 4:0 5:0 7:-220
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xf727ef0d
+player=6 other=4
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 0, 0, 0] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=4 pact_value=0 passage_value=0
+  communications_value=200 relation_thirds=[2, 4, 4] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_5=true
+  grudge_after_demand=12
+  alliance_values_by_enemy=1:0 2:0 3:0 5:0 7:20
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x97e4eec2
+player=6 other=5
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=-1460 passage_value=0
+  communications_value=80 relation_thirds=[5, 5, 7] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-4 would_yield_to_8=true
+  grudge_after_demand=6
+  alliance_values_by_enemy=1:-20 2:-20 3:0 4:0 7:-620
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x5944f4d3
+player=6 other=7
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=0 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=-820 passage_value=0
+  communications_value=30 relation_thirds=[5, 5, 5] peace_value=360
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=-1 would_yield_to_14=true
+  grudge_after_demand=18
+  alliance_values_by_enemy=1:0 2:0 3:0 4:0 5:-20
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xf326b810
+player=7 other=0
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 1, 6] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=780 passage_value=0
+  communications_value=210 relation_thirds=[5, 5, 6] peace_value=320
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-7=false
+  grudge_after_demand=-3
+  alliance_values_by_enemy=1:140 2:0 3:180 4:0 5:0 6:160
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xbff16f09
+player=7 other=1
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=24 would_meet=false embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=true exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=-1400 passage_value=0
+  communications_value=200 relation_thirds=[4, 4, 4] peace_value=260
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-4=true
+  grudge_after_demand=4
+  alliance_values_by_enemy=2:0 3:-100 4:0 5:-20 6:-120
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x7397350e
+player=7 other=2
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=16 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 0, 1, 5] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=0 pact_value=780 passage_value=0
+  communications_value=260 relation_thirds=[2, 2, 2] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_-1=true
+  grudge_after_demand=23
+  alliance_values_by_enemy=1:140 3:180 4:0 5:0 6:160
+  tradable_techs=[2, 3, 4, 9, 14, 17, 18, 19] rng=0xe0600b2f
+player=7 other=3
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=40
+  relation_score=8 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=true exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=18080 passage_value=0
+  communications_value=300 relation_thirds=[5, 5, -1] peace_value=280
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_2=true
+  grudge_after_demand=20
+  alliance_values_by_enemy=1:-220 2:0 4:0 5:-20 6:-200
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0x53b8f2c5
+player=7 other=4
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=8 would_meet=true embassy_or_spy=false shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=true exchanges_resource=true
+  alliances_with=1 allies_against=4 pact_value=0 passage_value=0
+  communications_value=260 relation_thirds=[2, 4, 2] peace_value=340
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_5=true
+  grudge_after_demand=5
+  alliance_values_by_enemy=1:20 2:0 3:60 5:0 6:40
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xc915941a
+player=7 other=5
+  attitude_with_others=-50 attitude_alone=-50 mood=0 race_comparison=100
+  relation_score=24 would_meet=true embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[0, 2, 0, 2] trades_resource=true exchanges_resource=false
+  alliances_with=0 allies_against=0 pact_value=-5640 passage_value=40
+  communications_value=80 relation_thirds=[5, 5, 6] peace_value=340
+  cannot_plot_war=false roll_to_declare_war=false war_target_value=-12 would_yield_to_8=true
+  grudge_after_demand=8
+  alliance_values_by_enemy=1:-620 2:0 3:-580 4:0 6:-600
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xb5417928
+player=7 other=6
+  attitude_with_others=0 attitude_alone=0 mood=2 race_comparison=100
+  relation_score=0 would_meet=false embassy_or_spy=true shares_landmass=true
+  treaty_bits_for_masks_1_2_4_7=[1, 2, 0, 3] trades_resource=false exchanges_resource=false
+  alliances_with=1 allies_against=0 pact_value=-3180 passage_value=0
+  communications_value=120 relation_thirds=[5, 3, 6] peace_value=400
+  cannot_plot_war=true roll_to_declare_war=false war_target_value=0 would_yield_to_11=true
+  grudge_after_demand=31
+  alliance_values_by_enemy=1:-340 2:0 3:-300 4:0 5:-40
+  tradable_techs=[0, 2, 3, 4, 9, 14, 17, 18, 19] rng=0xfcbaf641

@@ -50,17 +50,6 @@ impl Fnv {
 		self.0 ^= u64::from(b);
 		self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
 	}
-	fn mix(&mut self, v: i32) {
-		for b in v.to_le_bytes() {
-			self.byte(b);
-		}
-	}
-	fn text(&mut self, s: &[u8]) {
-		for &b in cstr::view(s) {
-			self.byte(b);
-		}
-		self.byte(0);
-	}
 }
 
 /// FNV-1a 64 of a surface's visible bytes, row by row, with its size.
@@ -93,6 +82,10 @@ fn sprite_size(cx: &UiCx<'_>, sprite: civ3_engine::flc::SpriteRef) -> String {
 	format!("{}x{}", s.width, s.height)
 }
 
+fn game_text(text: &[u8]) -> String {
+	civ3_io::cp1252::to_utf8(cstr::view(text))
+}
+
 /// Runs the check `name` in a child of this test, in deterministic mode,
 /// and compares its lines with the recorded `expected`.
 fn run_in_child(test: &str, name: &str, expected: &str) {
@@ -120,11 +113,7 @@ fn run_in_child(test: &str, name: &str, expected: &str) {
 				.map(|at| line[at + RESULT_PREFIX.len()..].to_string())
 		})
 		.collect();
-	let want: Vec<&str> = expected.lines().collect();
-	for (k, (g, w)) in got.iter().zip(&want).enumerate() {
-		assert_eq!(g, w, "{name}: line {}", k + 1);
-	}
-	assert_eq!(got.len(), want.len(), "{name}: the lines' count");
+	civ3_game::testing::assert_lines(name, got, expected.lines());
 }
 
 /// The engine's start as the rule tests' runner's, to the window's start,
@@ -237,14 +226,33 @@ fn front(out: &mut String) {
 	Credits::set_up(cx, credits);
 	Credits::load(cx, credits);
 	let c = cx.ui.windows.part::<Credits>(credits);
-	let mut f = Fnv::new();
-	for line in &c.stack[..c.count as usize] {
-		f.text(line.as_deref().unwrap_or_default());
+	// Check the parser against the installed text without distributing the
+	// credits. Keep the fingerprint so changes to the source are visible too.
+	let path = civ3_io::vfs::resolve(br"Text\complete_credits.txt").unwrap();
+	let source = civ3_io::cp1252::to_utf8(&std::fs::read(path).unwrap());
+	let expected = source
+		.lines()
+		.skip_while(|line| *line != "#CREDITS")
+		.skip(1)
+		.take_while(|line| !line.starts_with('#'))
+		.map(|line| line.trim_end_matches(' '));
+	let lines = &c.stack[..c.count as usize];
+	civ3_game::testing::assert_lines(
+		"complete_credits.txt #CREDITS",
+		lines.iter().map(|line| game_text(line.as_deref().unwrap())),
+		expected,
+	);
+	let mut fingerprint = Fnv::new();
+	for line in lines {
+		for &byte in cstr::view(line.as_deref().unwrap()) {
+			fingerprint.byte(byte);
+		}
+		fingerprint.byte(0);
 	}
 	writeln!(
 		out,
 		"credits {} lines {:016x} widest {} line {}",
-		c.count, f.0, c.max_line_width, c.line_height
+		c.count, fingerprint.0, c.max_line_width, c.line_height
 	)
 	.unwrap();
 	let mut entry = c.entries.as_deref();
@@ -282,21 +290,31 @@ fn front(out: &mut String) {
 	}
 }
 
-/// A list's nodes from its first: their texts and numbers.
-fn list_digest(cx: &UiCx<'_>, first: Option<HighScoreRef>) -> String {
-	let mut f = Fnv::new();
+/// A list's nodes from its first: their texts and numbers in list order.
+fn list_text(cx: &UiCx<'_>, first: Option<HighScoreRef>) -> String {
+	let mut out = String::new();
 	let mut n = 0;
 	let mut node = first;
 	while let Some(s) = node {
 		let s = &cx.ui.high_scores[s];
-		f.text(&s.name_text());
-		for v in [s.race, s.score, s.difficulty, s.victory, s.won] {
-			f.mix(v);
+		if n != 0 {
+			out.push_str(" | ");
 		}
+		write!(
+			out,
+			"{} score {} race {} difficulty {} victory {} won {}",
+			game_text(&s.name_text()),
+			s.score,
+			s.race,
+			s.difficulty,
+			s.victory,
+			s.won
+		)
+		.unwrap();
 		n += 1;
 		node = s.next;
 	}
-	format!("{n} {:016x}", f.0)
+	format!("{n}: {out}")
 }
 
 /// A HighScores.cv3 of edge cases: names with '_' and the German letters,
@@ -362,20 +380,31 @@ fn saves(out: &mut String) {
 		cx.es.sprites[picture] = Sprite::new();
 		let r = HistoryBook::load_art(cx, book);
 		let b = cx.ui.windows.part::<HistoryBook>(book);
-		let mut f = Fnv::new();
-		for entry in b.historians.iter().chain(&b.titles) {
-			f.text(entry.text.as_deref().unwrap_or(b"<none>"));
+		writeln!(out, "book {r} picture {}", sprite_size(cx, picture)).unwrap();
+		for (index, entry) in b.historians.iter().enumerate() {
+			writeln!(
+				out,
+				"historian {index}: {}",
+				game_text(entry.text.as_deref().unwrap_or(b"<none>"))
+			)
+			.unwrap();
 		}
-		for rank in &b.ranks {
-			f.text(rank.as_deref().unwrap_or(b"<none>"));
+		for (index, entry) in b.titles.iter().enumerate() {
+			writeln!(
+				out,
+				"title {index}: {}",
+				game_text(entry.text.as_deref().unwrap_or(b"<none>"))
+			)
+			.unwrap();
 		}
-		writeln!(
-			out,
-			"book {r} texts {:016x} picture {}",
-			f.0,
-			sprite_size(cx, picture)
-		)
-		.unwrap();
+		for (index, rank) in b.ranks.iter().enumerate() {
+			writeln!(
+				out,
+				"rank {index}: {}",
+				game_text(rank.as_deref().unwrap_or(b"<none>"))
+			)
+			.unwrap();
+		}
 		HistoryBook::start(cx, book);
 		let years = HistoryBook::years(cx, book);
 		let b = cx.ui.windows.part::<HistoryBook>(book);
@@ -413,7 +442,7 @@ fn saves(out: &mut String) {
 		}
 		HallOfFame::read_scores(cx, hall);
 		let scores = cx.ui.windows.part::<HallOfFame>(hall).scores.first;
-		writeln!(out, "scores {}", list_digest(cx, scores)).unwrap();
+		writeln!(out, "scores {}", list_text(cx, scores)).unwrap();
 		for checked in [[0u8; 32], {
 			let mut c = [0u8; 32];
 			c[1] = 1;
@@ -431,9 +460,9 @@ fn saves(out: &mut String) {
 					let shown = cx.ui.windows.part::<HallOfFame>(hall).shown.first;
 					writeln!(
 						out,
-						"shown {} column {column} reversed {reversed}: {}",
+						"shown {} column {column} reversed {reversed} {}",
 						checked.iter().filter(|&&c| c != 0).count(),
-						list_digest(cx, shown)
+						list_text(cx, shown)
 					)
 					.unwrap();
 				}

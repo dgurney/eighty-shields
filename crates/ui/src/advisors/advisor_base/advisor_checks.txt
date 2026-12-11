@@ -13,53 +13,111 @@ statistic 10 4085fc94 6
 statistic 11 41000000 4
 statistic 12 45039000 3
 best 0 8 7 31 17
-domestic list 59 34cc04f752e72161
-domestic sort 0 0 7c3f7130fb8af491
-domestic sort 0 1 e3ab1c1064989485
-domestic sort 1 0 b5a68965aa73bd61
-domestic sort 1 1 1533ad9ce191441d
-domestic sort 2 0 df318b0c51e45ce9
-domestic sort 2 1 80dbee32a856d835
-domestic sort 3 0 e6f859a1e1727941
-domestic sort 3 1 d08c737b07c02b89
-domestic sort 4 0 22030950bf16d199
-domestic sort 4 1 0d0577696fe80c15
-domestic sort 5 0 1f92b553f3b2e2f5
-domestic sort 5 1 f9716f376b29559d
-domestic sort 6 0 a18a56526a65dc51
-domestic sort 6 1 9b1be44b64e518a9
-domestic sort 7 0 d3c6437279a3271d
-domestic sort 7 1 5234c2ee33e0ebd9
-domestic sort 8 0 4804819dd1d25e7d
-domestic sort 8 1 412a77b1defb5ff5
-domestic sort 9 0 0d9807a2f0d1a0c1
-domestic sort 9 1 48fdcb263bae685d
-domestic sort 10 0 46b21fd4c422ffc1
-domestic sort 10 1 295f4364d365865d
-domestic sort 11 0 4804819dd1d25e7d
-domestic sort 11 1 412a77b1defb5ff5
-domestic sort 12 0 0f8fc31396d1a881
-domestic sort 12 1 25f174905aa80b09
-domestic sort 13 0 3eec37140e47b5b1
-domestic sort 13 1 6cfd4680b2c33e0d
-domestic sort 14 0 c0f29fcda913c4b1
-domestic sort 14 1 183fe86798798145
-culture list 59 0 34cc04f752e72161
-culture points 211b3e02e04e3ea2
-culture sort 0 0 7c3f7130fb8af491
-culture sort 0 1 e3ab1c1064989485
-culture sort 1 0 0d9807a2f0d1a0c1
-culture sort 1 1 48fdcb263bae685d
-culture sort 2 0 83c1604338651ba1
-culture sort 2 1 7bd7b150d6e7e901
-culture sort 3 0 f31b4d711b85e5ed
-culture sort 3 1 6ac4c7b5e68e70b1
-culture sort 4 0 0a508f590d93a22d
-culture sort 4 1 0bb4beda3d8cb059
-culture sort 5 0 5b8e67392e08da4d
-culture sort 5 1 6932bfa3c4cb6eb9
-culture sort 6 0 1eeedeeb1210a9d5
-culture sort 6 1 531ccac9301b3a89
+domestic list 59 [0, 5, 8, 12, 17, 21, 24, 31, 32, 33, 42, 47, 48, 51, 53, 59, 60, 68, 74, 75, 77, 78, 85, 89, 91, 93, 105, 109, 110, 119, 124, 125, 128, 136, 143, 147, 170, 175, 178, 208, 220, 236, 237, 240, 243, 244, 257, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279]
+domestic sort 0 0 [5, 0, 8, 12, 17, 21, 24, 31, 33, 32, 42, 47, 48, 51, 53, 59, 60, 68, 75, 74, 77, 78, 85, 91, 89, 93, 105, 110, 109, 119, 124, 125, 128, 136, 143, 147, 170, 175, 178, 208, 220, 236, 237, 240, 244, 243, 257, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279]
+domestic sort 0 1 [279, 278, 277, 276, 275, 274, 273, 272, 271, 270, 269, 268, 257, 244, 243, 240, 237, 236, 220, 208, 178, 175, 170, 147, 143, 136, 128, 125, 124, 119, 110, 109, 105, 93, 91, 89, 85, 78, 77, 75, 74, 68, 60, 59, 53, 51, 48, 47, 42, 32, 33, 31, 24, 21, 17, 12, 8, 5, 0]
+domestic sort 1 0 [271, 270, 269, 268, 257, 244, 243, 240, 237, 236, 208, 178, 170, 147, 128, 125, 124, 110, 105, 91, 78, 77, 68, 273, 220, 175, 143, 75, 74, 42, 21, 278, 277, 276, 274, 136, 109, 93, 89, 85, 59, 53, 51, 33, 5, 275, 12, 0, 119, 60, 17, 279, 272, 48, 31, 24, 8, 47, 32]
+domestic sort 1 1 [32, 47, 24, 8, 31, 279, 272, 48, 119, 60, 17, 275, 12, 0, 278, 277, 276, 274, 136, 109, 93, 89, 85, 59, 53, 51, 33, 5, 273, 220, 175, 143, 75, 74, 42, 21, 271, 270, 269, 268, 257, 244, 243, 240, 237, 236, 208, 178, 170, 147, 128, 125, 124, 110, 105, 91, 78, 77, 68]
+domestic sort 2 0 [272, 271, 268, 243, 208, 178, 147, 128, 68, 279, 278, 105, 91, 277, 276, 275, 269, 125, 110, 85, 257, 124, 77, 51, 237, 33, 274, 236, 220, 93, 24, 12, 170, 21, 5, 78, 273, 270, 244, 89, 240, 143, 119, 75, 31, 48, 53, 42, 47, 175, 136, 74, 59, 60, 109, 17, 8, 0, 32]
+domestic sort 2 1 [32, 0, 8, 17, 109, 60, 74, 59, 175, 136, 47, 53, 42, 48, 75, 31, 240, 143, 119, 273, 270, 244, 89, 78, 170, 21, 5, 274, 236, 220, 93, 24, 12, 237, 33, 257, 124, 77, 51, 277, 276, 275, 269, 125, 110, 85, 279, 278, 105, 91, 272, 271, 268, 243, 208, 178, 147, 128, 68]
+domestic sort 3 0 [271, 268, 178, 147, 128, 278, 269, 124, 68, 279, 276, 272, 236, 277, 275, 257, 105, 91, 33, 237, 110, 85, 244, 208, 125, 77, 274, 273, 220, 243, 270, 170, 21, 93, 51, 5, 240, 12, 89, 42, 143, 24, 136, 119, 75, 74, 109, 17, 60, 59, 78, 53, 48, 175, 32, 47, 8, 31, 0]
+domestic sort 3 1 [0, 31, 8, 47, 32, 175, 78, 53, 48, 60, 59, 109, 17, 74, 75, 119, 136, 24, 143, 42, 89, 12, 240, 51, 5, 93, 21, 270, 170, 243, 273, 220, 274, 125, 77, 244, 208, 237, 110, 85, 105, 91, 33, 277, 275, 257, 279, 276, 272, 236, 278, 269, 124, 68, 271, 268, 178, 147, 128]
+domestic sort 4 0 [279, 278, 277, 276, 275, 274, 272, 268, 178, 147, 128, 68, 271, 243, 273, 257, 208, 269, 237, 85, 5, 93, 51, 33, 91, 270, 220, 110, 105, 24, 125, 21, 236, 12, 170, 124, 89, 136, 244, 42, 240, 77, 143, 119, 78, 53, 48, 31, 175, 75, 59, 109, 74, 60, 47, 17, 0, 32, 8]
+domestic sort 4 1 [32, 8, 0, 109, 74, 60, 47, 17, 175, 75, 59, 143, 119, 78, 53, 48, 31, 240, 77, 244, 42, 136, 170, 124, 89, 236, 12, 125, 21, 270, 220, 110, 105, 24, 91, 93, 51, 33, 269, 237, 85, 5, 273, 257, 208, 271, 243, 279, 278, 277, 276, 275, 274, 272, 268, 178, 147, 128, 68]
+domestic sort 5 0 [279, 278, 277, 268, 276, 269, 257, 178, 147, 128, 125, 124, 110, 91, 77, 68, 272, 271, 236, 105, 275, 274, 273, 270, 243, 237, 220, 208, 170, 93, 33, 21, 244, 240, 85, 5, 143, 136, 109, 89, 75, 74, 60, 51, 42, 17, 175, 119, 78, 59, 48, 47, 32, 24, 12, 53, 8, 0, 31]
+domestic sort 5 1 [31, 53, 8, 0, 175, 119, 78, 59, 48, 47, 32, 24, 12, 143, 136, 109, 89, 75, 74, 60, 51, 42, 17, 244, 240, 85, 5, 275, 274, 273, 270, 243, 237, 220, 208, 170, 93, 33, 21, 272, 271, 236, 105, 276, 269, 257, 178, 147, 128, 125, 124, 110, 91, 77, 68, 279, 278, 277, 268]
+domestic sort 6 0 [271, 268, 178, 147, 128, 278, 68, 279, 277, 276, 272, 269, 257, 236, 124, 237, 85, 33, 274, 273, 244, 208, 125, 110, 105, 91, 77, 275, 243, 220, 170, 93, 21, 270, 5, 240, 143, 51, 89, 42, 12, 74, 24, 136, 119, 109, 75, 60, 59, 17, 78, 48, 53, 32, 47, 175, 8, 0, 31]
+domestic sort 6 1 [31, 0, 8, 175, 47, 32, 53, 78, 48, 119, 109, 75, 60, 59, 17, 136, 74, 24, 89, 42, 12, 143, 51, 240, 5, 270, 93, 21, 243, 220, 170, 275, 274, 273, 244, 208, 125, 110, 105, 91, 77, 237, 85, 33, 279, 277, 276, 272, 269, 257, 236, 124, 278, 68, 271, 268, 178, 147, 128]
+domestic sort 7 0 [271, 269, 268, 178, 147, 128, 124, 279, 278, 277, 276, 275, 272, 236, 105, 91, 68, 33, 257, 244, 237, 208, 110, 85, 270, 220, 125, 77, 274, 243, 273, 170, 21, 93, 51, 12, 5, 240, 89, 42, 24, 143, 119, 75, 136, 109, 74, 17, 53, 78, 60, 59, 48, 175, 32, 47, 31, 8, 0]
+domestic sort 7 1 [0, 8, 31, 47, 32, 175, 78, 60, 59, 48, 53, 109, 74, 17, 136, 75, 119, 143, 42, 24, 240, 89, 12, 5, 93, 51, 273, 170, 21, 274, 243, 270, 220, 125, 77, 257, 244, 237, 208, 110, 85, 279, 278, 277, 276, 275, 272, 236, 105, 91, 68, 33, 271, 269, 268, 178, 147, 128, 124]
+domestic sort 8 0 [279, 278, 277, 268, 276, 269, 257, 178, 147, 128, 125, 124, 110, 91, 77, 105, 68, 271, 243, 237, 236, 220, 170, 275, 274, 273, 272, 270, 244, 240, 208, 33, 143, 21, 93, 5, 89, 75, 0, 136, 85, 78, 74, 51, 48, 12, 175, 119, 60, 59, 42, 109, 8, 53, 32, 47, 24, 17, 31]
+domestic sort 8 1 [31, 47, 24, 17, 53, 32, 109, 8, 175, 119, 60, 59, 42, 136, 85, 78, 74, 51, 48, 12, 75, 0, 89, 5, 93, 143, 21, 275, 274, 273, 272, 270, 244, 240, 208, 33, 271, 243, 237, 236, 220, 170, 105, 68, 276, 269, 257, 178, 147, 128, 125, 124, 110, 91, 77, 279, 278, 277, 268]
+domestic sort 9 0 [270, 31, 17, 68, 42, 243, 268, 236, 271, 51, 109, 110, 272, 220, 240, 89, 78, 119, 32, 77, 237, 136, 274, 128, 175, 269, 85, 257, 278, 277, 279, 276, 275, 8, 0, 74, 60, 47, 93, 105, 5, 12, 147, 143, 178, 24, 59, 124, 208, 21, 33, 91, 244, 48, 75, 273, 53, 170, 125]
+domestic sort 9 1 [125, 170, 53, 273, 75, 48, 244, 91, 33, 21, 208, 124, 59, 24, 178, 143, 147, 12, 5, 105, 93, 47, 60, 74, 0, 8, 275, 276, 279, 277, 278, 257, 85, 269, 175, 128, 274, 136, 237, 77, 32, 119, 78, 89, 240, 220, 272, 110, 109, 51, 271, 236, 268, 243, 42, 68, 17, 31, 270]
+domestic sort 10 0 [268, 220, 208, 178, 147, 128, 24, 269, 272, 91, 257, 244, 170, 125, 89, 77, 237, 105, 93, 21, 5, 271, 243, 74, 60, 47, 17, 51, 48, 12, 68, 274, 119, 42, 136, 78, 8, 0, 143, 75, 31, 279, 278, 277, 276, 275, 273, 270, 240, 236, 175, 109, 85, 59, 53, 33, 32, 110, 124]
+domestic sort 10 1 [124, 110, 279, 278, 277, 276, 275, 273, 270, 240, 236, 175, 109, 85, 59, 53, 33, 32, 143, 75, 31, 136, 78, 8, 0, 274, 119, 42, 68, 51, 48, 12, 74, 60, 47, 17, 271, 243, 237, 105, 93, 21, 5, 257, 244, 170, 125, 89, 77, 272, 91, 269, 24, 268, 220, 208, 178, 147, 128]
+domestic sort 11 0 [279, 278, 277, 268, 276, 269, 257, 178, 147, 128, 125, 124, 110, 91, 77, 105, 68, 271, 243, 237, 236, 220, 170, 275, 274, 273, 272, 270, 244, 240, 208, 33, 143, 21, 93, 5, 89, 75, 0, 136, 85, 78, 74, 51, 48, 12, 175, 119, 60, 59, 42, 109, 8, 53, 32, 47, 24, 17, 31]
+domestic sort 11 1 [31, 47, 24, 17, 53, 32, 109, 8, 175, 119, 60, 59, 42, 136, 85, 78, 74, 51, 48, 12, 75, 0, 89, 5, 93, 143, 21, 275, 274, 273, 272, 270, 244, 240, 208, 33, 271, 243, 237, 236, 220, 170, 105, 68, 276, 269, 257, 178, 147, 128, 125, 124, 110, 91, 77, 279, 278, 277, 268]
+domestic sort 12 0 [279, 278, 277, 275, 243, 8, 0, 273, 257, 244, 240, 220, 208, 91, 78, 77, 48, 47, 32, 31, 17, 276, 274, 270, 269, 236, 175, 170, 143, 136, 125, 124, 110, 105, 68, 42, 272, 268, 237, 128, 109, 89, 75, 119, 93, 60, 59, 51, 24, 21, 74, 53, 33, 12, 178, 147, 5, 271, 85]
+domestic sort 12 1 [85, 271, 5, 178, 147, 74, 53, 33, 12, 119, 93, 60, 59, 51, 24, 21, 272, 268, 237, 128, 109, 89, 75, 276, 274, 270, 269, 236, 175, 170, 143, 136, 125, 124, 110, 105, 68, 42, 273, 257, 244, 240, 220, 208, 91, 78, 77, 48, 47, 32, 31, 17, 279, 278, 277, 275, 243, 8, 0]
+domestic sort 13 0 [279, 277, 0, 278, 275, 273, 244, 236, 220, 32, 8, 276, 269, 257, 240, 170, 124, 110, 105, 91, 78, 77, 48, 42, 17, 270, 237, 136, 47, 31, 274, 175, 143, 125, 109, 243, 178, 147, 89, 68, 128, 74, 60, 268, 208, 75, 59, 21, 271, 53, 272, 119, 33, 12, 5, 93, 51, 24, 85]
+domestic sort 13 1 [85, 93, 51, 24, 12, 5, 119, 33, 272, 53, 271, 268, 208, 75, 59, 21, 128, 74, 60, 243, 178, 147, 89, 68, 274, 175, 143, 125, 109, 270, 237, 136, 47, 31, 276, 269, 257, 240, 170, 124, 110, 105, 91, 78, 77, 48, 42, 17, 278, 275, 273, 244, 236, 220, 32, 8, 279, 277, 0]
+domestic sort 14 0 [279, 278, 277, 276, 269, 268, 257, 243, 240, 237, 220, 178, 170, 147, 128, 125, 124, 110, 105, 91, 77, 68, 51, 275, 271, 244, 236, 143, 53, 31, 24, 274, 273, 270, 208, 85, 33, 12, 5, 0, 272, 93, 89, 78, 21, 8, 175, 136, 119, 75, 59, 48, 47, 32, 109, 74, 60, 42, 17]
+domestic sort 14 1 [109, 74, 60, 42, 17, 175, 136, 119, 75, 59, 48, 47, 32, 272, 93, 89, 78, 21, 8, 274, 273, 270, 208, 85, 33, 12, 5, 0, 275, 271, 244, 236, 143, 53, 31, 24, 279, 278, 277, 276, 269, 268, 257, 243, 240, 237, 220, 178, 170, 147, 128, 125, 124, 110, 105, 91, 77, 68, 51]
+culture list 59 0 [0, 5, 8, 12, 17, 21, 24, 31, 32, 33, 42, 47, 48, 51, 53, 59, 60, 68, 74, 75, 77, 78, 85, 89, 91, 93, 105, 109, 110, 119, 124, 125, 128, 136, 143, 147, 170, 175, 178, 208, 220, 236, 237, 240, 243, 244, 257, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279]
+culture points city=0 wonders=26 buildings=20 rest=0
+culture points city=5 wonders=0 buildings=5 rest=0
+culture points city=8 wonders=12 buildings=16 rest=0
+culture points city=12 wonders=0 buildings=11 rest=0
+culture points city=17 wonders=4 buildings=16 rest=0
+culture points city=21 wonders=0 buildings=5 rest=0
+culture points city=24 wonders=0 buildings=5 rest=0
+culture points city=31 wonders=8 buildings=16 rest=0
+culture points city=32 wonders=0 buildings=20 rest=0
+culture points city=33 wonders=0 buildings=8 rest=0
+culture points city=42 wonders=0 buildings=16 rest=0
+culture points city=47 wonders=0 buildings=16 rest=0
+culture points city=48 wonders=0 buildings=18 rest=0
+culture points city=51 wonders=0 buildings=7 rest=0
+culture points city=53 wonders=0 buildings=12 rest=0
+culture points city=59 wonders=0 buildings=14 rest=0
+culture points city=60 wonders=0 buildings=14 rest=0
+culture points city=68 wonders=0 buildings=0 rest=0
+culture points city=74 wonders=0 buildings=14 rest=0
+culture points city=75 wonders=0 buildings=14 rest=0
+culture points city=77 wonders=0 buildings=14 rest=0
+culture points city=78 wonders=0 buildings=16 rest=0
+culture points city=85 wonders=0 buildings=5 rest=0
+culture points city=89 wonders=0 buildings=11 rest=0
+culture points city=91 wonders=0 buildings=9 rest=0
+culture points city=93 wonders=0 buildings=5 rest=0
+culture points city=105 wonders=0 buildings=9 rest=0
+culture points city=109 wonders=0 buildings=14 rest=0
+culture points city=110 wonders=0 buildings=7 rest=0
+culture points city=119 wonders=0 buildings=14 rest=0
+culture points city=124 wonders=0 buildings=14 rest=0
+culture points city=125 wonders=0 buildings=9 rest=0
+culture points city=128 wonders=0 buildings=0 rest=0
+culture points city=136 wonders=0 buildings=14 rest=0
+culture points city=143 wonders=0 buildings=14 rest=0
+culture points city=147 wonders=0 buildings=0 rest=0
+culture points city=170 wonders=0 buildings=12 rest=0
+culture points city=175 wonders=0 buildings=14 rest=0
+culture points city=178 wonders=0 buildings=0 rest=0
+culture points city=208 wonders=0 buildings=3 rest=0
+culture points city=220 wonders=0 buildings=7 rest=0
+culture points city=236 wonders=0 buildings=9 rest=0
+culture points city=237 wonders=0 buildings=5 rest=0
+culture points city=240 wonders=0 buildings=9 rest=0
+culture points city=243 wonders=0 buildings=3 rest=0
+culture points city=244 wonders=0 buildings=14 rest=0
+culture points city=257 wonders=0 buildings=0 rest=0
+culture points city=268 wonders=0 buildings=0 rest=0
+culture points city=269 wonders=0 buildings=7 rest=0
+culture points city=270 wonders=0 buildings=9 rest=0
+culture points city=271 wonders=0 buildings=3 rest=0
+culture points city=272 wonders=0 buildings=0 rest=0
+culture points city=273 wonders=0 buildings=0 rest=0
+culture points city=274 wonders=0 buildings=0 rest=0
+culture points city=275 wonders=0 buildings=0 rest=0
+culture points city=276 wonders=0 buildings=0 rest=0
+culture points city=277 wonders=0 buildings=0 rest=0
+culture points city=278 wonders=0 buildings=0 rest=0
+culture points city=279 wonders=0 buildings=0 rest=0
+culture sort 0 0 [5, 0, 8, 12, 17, 21, 24, 31, 33, 32, 42, 47, 48, 51, 53, 59, 60, 68, 75, 74, 77, 78, 85, 91, 89, 93, 105, 110, 109, 119, 124, 125, 128, 136, 143, 147, 170, 175, 178, 208, 220, 236, 237, 240, 244, 243, 257, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279]
+culture sort 0 1 [279, 278, 277, 276, 275, 274, 273, 272, 271, 270, 269, 268, 257, 244, 243, 240, 237, 236, 220, 208, 178, 175, 170, 147, 143, 136, 128, 125, 124, 119, 110, 109, 105, 93, 91, 89, 85, 78, 77, 75, 74, 68, 60, 59, 53, 51, 48, 47, 42, 32, 33, 31, 24, 21, 17, 12, 8, 5, 0]
+culture sort 1 0 [270, 31, 17, 68, 42, 243, 268, 236, 271, 51, 109, 110, 272, 220, 240, 89, 78, 119, 32, 77, 237, 136, 274, 128, 175, 269, 85, 257, 278, 277, 279, 276, 275, 8, 0, 74, 60, 47, 93, 105, 5, 12, 147, 143, 178, 24, 59, 124, 208, 21, 33, 91, 244, 48, 75, 273, 53, 170, 125]
+culture sort 1 1 [125, 170, 53, 273, 75, 48, 244, 91, 33, 21, 208, 124, 59, 24, 178, 143, 147, 12, 5, 105, 93, 47, 60, 74, 0, 8, 275, 276, 279, 277, 278, 257, 85, 269, 175, 128, 274, 136, 237, 77, 32, 119, 78, 89, 240, 220, 272, 110, 109, 51, 271, 236, 268, 243, 42, 68, 17, 31, 270]
+culture sort 2 0 [279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68, 271, 85, 93, 33, 269, 5, 270, 51, 21, 243, 237, 24, 208, 236, 220, 91, 12, 105, 240, 170, 110, 125, 244, 75, 53, 143, 124, 89, 77, 175, 59, 136, 109, 119, 60, 78, 74, 47, 42, 32, 48, 17, 31, 8, 0]
+culture sort 2 1 [0, 8, 31, 17, 48, 32, 42, 47, 74, 78, 60, 119, 109, 136, 59, 175, 77, 89, 124, 143, 53, 75, 244, 125, 110, 170, 240, 105, 12, 91, 220, 236, 208, 24, 237, 243, 21, 51, 270, 5, 269, 33, 93, 85, 271, 279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68]
+culture sort 3 0 [279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68, 271, 85, 270, 269, 243, 240, 237, 236, 220, 208, 105, 93, 91, 51, 33, 24, 21, 12, 5, 244, 175, 170, 143, 136, 125, 124, 119, 110, 109, 89, 78, 77, 75, 74, 60, 59, 53, 48, 47, 42, 32, 31, 17, 8, 0]
+culture sort 3 1 [0, 244, 175, 170, 143, 136, 125, 124, 119, 110, 109, 89, 78, 77, 75, 74, 60, 59, 53, 48, 47, 42, 32, 31, 17, 8, 270, 269, 243, 240, 237, 236, 220, 208, 105, 93, 91, 51, 33, 24, 21, 12, 5, 271, 85, 279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68]
+culture sort 4 0 [279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68, 271, 243, 208, 237, 93, 85, 24, 21, 5, 269, 220, 110, 51, 33, 270, 240, 236, 125, 105, 91, 89, 12, 170, 53, 244, 175, 143, 136, 124, 119, 109, 77, 75, 74, 60, 59, 78, 47, 42, 48, 32, 17, 31, 8, 0]
+culture sort 4 1 [0, 8, 31, 32, 17, 48, 78, 47, 42, 244, 175, 143, 136, 124, 119, 109, 77, 75, 74, 60, 59, 170, 53, 89, 12, 270, 240, 236, 125, 105, 91, 33, 269, 220, 110, 51, 237, 93, 85, 24, 21, 5, 271, 243, 208, 279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68]
+culture sort 5 0 [279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68, 271, 243, 208, 237, 93, 85, 24, 21, 5, 269, 220, 110, 51, 33, 270, 240, 236, 125, 105, 91, 89, 12, 170, 53, 244, 175, 143, 136, 124, 119, 109, 77, 75, 74, 60, 59, 78, 47, 42, 31, 17, 8, 48, 32, 0]
+culture sort 5 1 [32, 0, 48, 78, 47, 42, 31, 17, 8, 244, 175, 143, 136, 124, 119, 109, 77, 75, 74, 60, 59, 170, 53, 89, 12, 270, 240, 236, 125, 105, 91, 33, 269, 220, 110, 51, 237, 93, 85, 24, 21, 5, 271, 243, 208, 279, 278, 277, 276, 275, 274, 273, 272, 268, 257, 178, 147, 128, 68]
+culture sort 6 0 [279, 278, 277, 276, 275, 274, 273, 272, 271, 270, 269, 268, 257, 244, 243, 240, 237, 236, 220, 208, 178, 175, 170, 147, 143, 136, 128, 125, 124, 119, 110, 109, 105, 93, 91, 89, 85, 78, 77, 75, 74, 68, 60, 59, 53, 51, 48, 47, 42, 33, 32, 24, 21, 12, 5, 17, 31, 8, 0]
+culture sort 6 1 [0, 8, 31, 17, 279, 278, 277, 276, 275, 274, 273, 272, 271, 270, 269, 268, 257, 244, 243, 240, 237, 236, 220, 208, 178, 175, 170, 147, 143, 136, 128, 125, 124, 119, 110, 109, 105, 93, 91, 89, 85, 78, 77, 75, 74, 68, 60, 59, 53, 51, 48, 47, 42, 33, 32, 24, 21, 12, 5]
 player 0 income 0 0 0 0 knows 052d
 player 0 compare [disdainful of] 0
 player 1 income 50 0 83 1704 knows 05af
@@ -102,53 +160,66 @@ statistic 10 3fe8ba2f 3
 statistic 11 3faaaaab 1
 statistic 12 42700000 1
 best 7 3 2 5 6
-domestic list 14 ed92a3c6f423be12
-domestic sort 0 0 a80322310ce1e392
-domestic sort 0 1 b26b725de2b60a02
-domestic sort 1 0 68565a389087cde2
-domestic sort 1 1 aba31a60c3564002
-domestic sort 2 0 3c241b6732e42912
-domestic sort 2 1 a7a954e9b1b2ccb2
-domestic sort 3 0 8ccc655454fbd7a2
-domestic sort 3 1 800045ca7fc380f2
-domestic sort 4 0 5e3fd28a17723632
-domestic sort 4 1 9e71f2229babefb2
-domestic sort 5 0 5c499b35517d11e2
-domestic sort 5 1 2e9cbfcdeeb2ba62
-domestic sort 6 0 2f6bc36000e2b2b2
-domestic sort 6 1 4dec7f0da36fd562
-domestic sort 7 0 ec44466745c58112
-domestic sort 7 1 4ae40b1ee6c75042
-domestic sort 8 0 ae5cb62cb959a112
-domestic sort 8 1 fd9dc759e66fc962
-domestic sort 9 0 3e7e658800b64b32
-domestic sort 9 1 5edc1d611942cf22
-domestic sort 10 0 fe3050ba1484ee22
-domestic sort 10 1 2e47d15f8fd51f72
-domestic sort 11 0 ae5cb62cb959a112
-domestic sort 11 1 fd9dc759e66fc962
-domestic sort 12 0 a2e6f3e5a73db152
-domestic sort 12 1 fd992a2db2c2bba2
-domestic sort 13 0 dbc1a5e93af77c12
-domestic sort 13 1 3cf54912e4afb9c2
-domestic sort 14 0 3062ba177c1ec152
-domestic sort 14 1 5a3942b316ed18e2
-culture list 14 0 ed92a3c6f423be12
-culture points 419cadd7331c698f
-culture sort 0 0 a80322310ce1e392
-culture sort 0 1 b26b725de2b60a02
-culture sort 1 0 3e7e658800b64b32
-culture sort 1 1 5edc1d611942cf22
-culture sort 2 0 2f6bc36000e2b2b2
-culture sort 2 1 4dec7f0da36fd562
-culture sort 3 0 2f6bc36000e2b2b2
-culture sort 3 1 a8b34a89e17e1d62
-culture sort 4 0 5e3fd28a17723632
-culture sort 4 1 60bc814be9e35ce2
-culture sort 5 0 5e3fd28a17723632
-culture sort 5 1 60bc814be9e35ce2
-culture sort 6 0 b26b725de2b60a02
-culture sort 6 1 b26b725de2b60a02
+domestic list 14 [0, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+domestic sort 0 0 [0, 7, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10]
+domestic sort 0 1 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 7, 0]
+domestic sort 1 0 [21, 7, 18, 13, 20, 19, 17, 16, 15, 14, 12, 11, 10, 0]
+domestic sort 1 1 [20, 19, 17, 16, 15, 14, 12, 11, 10, 0, 18, 13, 7, 21]
+domestic sort 2 0 [20, 18, 17, 16, 15, 13, 19, 14, 12, 11, 10, 0, 21, 7]
+domestic sort 2 1 [7, 21, 19, 14, 12, 11, 10, 0, 20, 18, 17, 16, 15, 13]
+domestic sort 3 0 [19, 18, 17, 16, 15, 14, 12, 11, 10, 21, 20, 13, 0, 7]
+domestic sort 3 1 [7, 0, 21, 20, 13, 19, 18, 17, 16, 15, 14, 12, 11, 10]
+domestic sort 4 0 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10, 0, 11, 7]
+domestic sort 4 1 [7, 11, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10, 0]
+domestic sort 5 0 [21, 20, 19, 18, 17, 16, 15, 14, 12, 11, 10, 0, 13, 7]
+domestic sort 5 1 [13, 7, 21, 20, 19, 18, 17, 16, 15, 14, 12, 11, 10, 0]
+domestic sort 6 0 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 0, 7]
+domestic sort 6 1 [7, 0, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10]
+domestic sort 7 0 [19, 18, 17, 16, 15, 14, 12, 11, 10, 20, 13, 7, 0, 21]
+domestic sort 7 1 [21, 7, 0, 20, 13, 19, 18, 17, 16, 15, 14, 12, 11, 10]
+domestic sort 8 0 [20, 19, 18, 17, 16, 15, 14, 13, 11, 10, 0, 12, 21, 7]
+domestic sort 8 1 [21, 7, 12, 20, 19, 18, 17, 16, 15, 14, 13, 11, 10, 0]
+domestic sort 9 0 [19, 18, 21, 14, 16, 17, 10, 12, 11, 13, 0, 20, 7, 15]
+domestic sort 9 1 [15, 7, 20, 0, 13, 11, 12, 10, 17, 16, 14, 21, 18, 19]
+domestic sort 10 0 [13, 21, 20, 19, 18, 17, 16, 15, 14, 12, 11, 10, 7, 0]
+domestic sort 10 1 [21, 20, 19, 18, 17, 16, 15, 14, 12, 11, 10, 7, 0, 13]
+domestic sort 11 0 [20, 19, 18, 17, 16, 15, 14, 13, 11, 10, 0, 12, 21, 7]
+domestic sort 11 1 [21, 7, 12, 20, 19, 18, 17, 16, 15, 14, 13, 11, 10, 0]
+domestic sort 12 0 [20, 19, 17, 16, 15, 14, 13, 10, 0, 11, 12, 18, 7, 21]
+domestic sort 12 1 [21, 7, 18, 12, 11, 20, 19, 17, 16, 15, 14, 13, 10, 0]
+domestic sort 13 0 [19, 14, 12, 11, 10, 0, 20, 16, 15, 17, 13, 18, 21, 7]
+domestic sort 13 1 [21, 7, 18, 17, 13, 20, 16, 15, 19, 14, 12, 11, 10, 0]
+domestic sort 14 0 [13, 20, 19, 18, 17, 16, 15, 14, 11, 10, 0, 12, 21, 7]
+domestic sort 14 1 [7, 21, 12, 20, 19, 18, 17, 16, 15, 14, 11, 10, 0, 13]
+culture list 14 0 [0, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+culture points city=0 wonders=0 buildings=1 rest=0
+culture points city=7 wonders=0 buildings=14 rest=0
+culture points city=10 wonders=0 buildings=0 rest=0
+culture points city=11 wonders=0 buildings=2 rest=0
+culture points city=12 wonders=0 buildings=0 rest=0
+culture points city=13 wonders=0 buildings=0 rest=0
+culture points city=14 wonders=0 buildings=0 rest=0
+culture points city=15 wonders=0 buildings=0 rest=0
+culture points city=16 wonders=0 buildings=0 rest=0
+culture points city=17 wonders=0 buildings=0 rest=0
+culture points city=18 wonders=0 buildings=0 rest=0
+culture points city=19 wonders=0 buildings=0 rest=0
+culture points city=20 wonders=0 buildings=0 rest=0
+culture points city=21 wonders=0 buildings=0 rest=0
+culture sort 0 0 [0, 7, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10]
+culture sort 0 1 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 7, 0]
+culture sort 1 0 [19, 18, 21, 14, 16, 17, 10, 12, 11, 13, 0, 20, 7, 15]
+culture sort 1 1 [15, 7, 20, 0, 13, 11, 12, 10, 17, 16, 14, 21, 18, 19]
+culture sort 2 0 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 0, 7]
+culture sort 2 1 [7, 0, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10]
+culture sort 3 0 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 0, 7]
+culture sort 3 1 [7, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 0]
+culture sort 4 0 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10, 0, 11, 7]
+culture sort 4 1 [7, 11, 0, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10]
+culture sort 5 0 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10, 0, 11, 7]
+culture sort 5 1 [7, 11, 0, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10]
+culture sort 6 0 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 7, 0]
+culture sort 6 1 [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 7, 0]
 player 0 income 0 0 0 0 knows 052d
 player 0 compare [disdainful of] 0
 player 1 income 0 0 0 50 knows 05ff
@@ -183,53 +254,81 @@ statistic 10 40d75aff 1
 statistic 11 40e00000 1
 statistic 12 4446c000 1
 best 2 1 7 4 19
-domestic list 29 86d0133c8e13daa1
-domestic sort 0 0 d2bbe81690e0edf1
-domestic sort 0 1 4b3229ba37fa3421
-domestic sort 1 0 77a9cb9bb1818831
-domestic sort 1 1 f3cbaf7679d764e1
-domestic sort 2 0 25b17a90a9a5dad1
-domestic sort 2 1 de5b5667ad2ba3a1
-domestic sort 3 0 a472dea81822e401
-domestic sort 3 1 bd29b4d9aff6a481
-domestic sort 4 0 aa3195f0e1367191
-domestic sort 4 1 463f6a4ba1622891
-domestic sort 5 0 12c5e246b1ed2741
-domestic sort 5 1 97779f306f3da0a1
-domestic sort 6 0 6caf2fe8f22cc391
-domestic sort 6 1 28d53aeb18e84c91
-domestic sort 7 0 df9da5230cdc7ba1
-domestic sort 7 1 5d0ee3fab6ded471
-domestic sort 8 0 dc0baa9685443331
-domestic sort 8 1 bfe01422ce0d6f11
-domestic sort 9 0 75e9f573a213d031
-domestic sort 9 1 9300b531f6d6ff91
-domestic sort 10 0 10421d7555819b61
-domestic sort 10 1 d3c8a56fbc864391
-domestic sort 11 0 dc0baa9685443331
-domestic sort 11 1 bfe01422ce0d6f11
-domestic sort 12 0 eb649f8e27d588f1
-domestic sort 12 1 9f568c3c44f264b1
-domestic sort 13 0 ad1ec837fcc547d1
-domestic sort 13 1 84f65cdb65f86f41
-domestic sort 14 0 d4e65490a1555b41
-domestic sort 14 1 c0fe81eea69ce631
-culture list 29 0 86d0133c8e13daa1
-culture points 5060a17e0c3c6833
-culture sort 0 0 d2bbe81690e0edf1
-culture sort 0 1 4b3229ba37fa3421
-culture sort 1 0 75e9f573a213d031
-culture sort 1 1 9300b531f6d6ff91
-culture sort 2 0 53e83d864dc0e731
-culture sort 2 1 a4ded97494fd86b1
-culture sort 3 0 ed84ec5b8eb00fa1
-culture sort 3 1 66e67cef2bb87151
-culture sort 4 0 859c3deaee2f75c1
-culture sort 4 1 e87c18bf543b9fd1
-culture sort 5 0 21ad7941fd5b9831
-culture sort 5 1 7ad1381c0d0831c1
-culture sort 6 0 6efaa3c1b189bb61
-culture sort 6 1 789cf99bf20ee4a1
+domestic list 29 [5, 6, 7, 8, 14, 15, 21, 24, 26, 27, 29, 30, 39, 40, 51, 52, 53, 55, 63, 64, 69, 76, 77, 81, 82, 83, 84, 97, 98]
+domestic sort 0 0 [6, 5, 7, 8, 14, 15, 21, 24, 26, 27, 29, 30, 39, 40, 51, 52, 53, 55, 64, 63, 69, 76, 77, 81, 83, 82, 84, 97, 98]
+domestic sort 0 1 [98, 97, 84, 83, 82, 81, 77, 76, 69, 64, 63, 55, 53, 52, 51, 40, 39, 30, 29, 27, 26, 24, 21, 15, 14, 8, 7, 6, 5]
+domestic sort 1 0 [97, 84, 63, 39, 27, 26, 21, 82, 64, 52, 29, 15, 8, 6, 81, 77, 69, 55, 30, 7, 5, 83, 53, 51, 40, 98, 24, 14, 76]
+domestic sort 1 1 [76, 98, 24, 14, 83, 53, 51, 40, 81, 77, 69, 55, 30, 7, 5, 82, 64, 52, 29, 15, 8, 6, 97, 84, 63, 39, 27, 26, 21]
+domestic sort 2 0 [69, 29, 14, 64, 51, 24, 6, 98, 53, 63, 55, 52, 26, 97, 84, 83, 77, 27, 39, 81, 5, 76, 40, 82, 7, 30, 21, 15, 8]
+domestic sort 2 1 [15, 8, 30, 21, 7, 82, 76, 40, 5, 81, 39, 97, 84, 83, 77, 27, 63, 55, 52, 26, 53, 98, 64, 51, 24, 6, 69, 29, 14]
+domestic sort 3 0 [29, 69, 51, 64, 24, 14, 98, 97, 39, 63, 26, 53, 6, 83, 84, 81, 55, 52, 77, 27, 82, 5, 40, 21, 30, 7, 15, 76, 8]
+domestic sort 3 1 [8, 76, 15, 7, 30, 40, 21, 82, 5, 77, 27, 52, 84, 81, 55, 83, 6, 53, 26, 63, 98, 97, 39, 64, 24, 14, 69, 51, 29]
+domestic sort 4 0 [98, 64, 14, 97, 69, 51, 29, 24, 63, 55, 53, 6, 81, 77, 26, 84, 83, 39, 5, 82, 52, 27, 76, 40, 21, 15, 7, 30, 8]
+domestic sort 4 1 [8, 30, 15, 7, 76, 40, 21, 82, 52, 27, 84, 83, 39, 5, 81, 77, 26, 63, 55, 53, 6, 97, 69, 51, 29, 24, 98, 64, 14]
+domestic sort 5 0 [29, 69, 98, 97, 64, 63, 53, 51, 39, 26, 24, 14, 84, 81, 27, 83, 82, 55, 52, 77, 21, 6, 5, 40, 30, 7, 76, 15, 8]
+domestic sort 5 1 [76, 15, 8, 40, 30, 7, 77, 21, 6, 5, 83, 82, 55, 52, 84, 81, 27, 98, 97, 64, 63, 53, 51, 39, 26, 24, 14, 69, 29]
+domestic sort 6 0 [69, 64, 51, 29, 24, 14, 98, 97, 83, 63, 53, 39, 26, 6, 84, 82, 81, 77, 55, 52, 40, 30, 27, 21, 5, 15, 7, 76, 8]
+domestic sort 6 1 [76, 8, 15, 7, 84, 82, 81, 77, 55, 52, 40, 30, 27, 21, 5, 98, 97, 83, 63, 53, 39, 26, 6, 69, 64, 51, 29, 24, 14]
+domestic sort 7 0 [29, 69, 51, 64, 24, 14, 98, 97, 39, 63, 26, 53, 6, 84, 83, 81, 55, 52, 77, 27, 5, 82, 40, 21, 30, 7, 15, 76, 8]
+domestic sort 7 1 [8, 76, 15, 7, 30, 40, 21, 82, 77, 27, 5, 52, 84, 83, 81, 55, 6, 53, 63, 26, 98, 97, 39, 64, 24, 14, 69, 51, 29]
+domestic sort 8 0 [29, 97, 39, 26, 69, 64, 53, 24, 98, 84, 63, 27, 83, 52, 51, 21, 14, 82, 81, 77, 55, 40, 30, 7, 6, 5, 76, 15, 8]
+domestic sort 8 1 [76, 15, 8, 55, 40, 30, 7, 6, 5, 77, 82, 81, 83, 52, 51, 21, 14, 98, 84, 63, 27, 69, 64, 53, 24, 26, 97, 39, 29]
+domestic sort 9 0 [81, 21, 24, 27, 84, 76, 98, 55, 29, 15, 69, 83, 26, 63, 5, 40, 51, 8, 30, 97, 53, 64, 6, 7, 52, 39, 82, 14, 77]
+domestic sort 9 1 [77, 14, 82, 39, 52, 7, 6, 64, 53, 97, 30, 8, 51, 40, 5, 63, 26, 83, 69, 15, 29, 55, 98, 76, 84, 27, 24, 21, 81]
+domestic sort 10 0 [97, 84, 69, 53, 51, 29, 26, 7, 52, 98, 64, 24, 6, 83, 82, 77, 76, 40, 39, 30, 21, 5, 63, 55, 15, 8, 81, 27, 14]
+domestic sort 10 1 [81, 27, 14, 15, 8, 63, 55, 83, 82, 77, 76, 40, 39, 30, 21, 5, 98, 64, 24, 6, 52, 97, 84, 69, 53, 51, 29, 26, 7]
+domestic sort 11 0 [29, 97, 39, 26, 69, 64, 53, 24, 98, 84, 63, 27, 83, 52, 51, 21, 14, 82, 81, 77, 55, 40, 30, 7, 6, 5, 76, 15, 8]
+domestic sort 11 1 [76, 15, 8, 55, 40, 30, 7, 6, 5, 77, 82, 81, 83, 52, 51, 21, 14, 98, 84, 63, 27, 69, 64, 53, 24, 26, 97, 39, 29]
+domestic sort 12 0 [29, 7, 39, 27, 21, 15, 8, 52, 6, 97, 83, 82, 81, 53, 40, 24, 14, 98, 84, 76, 69, 55, 30, 26, 77, 64, 63, 5, 51]
+domestic sort 12 1 [51, 5, 77, 64, 63, 98, 84, 76, 69, 55, 30, 26, 97, 83, 82, 81, 53, 40, 24, 14, 52, 6, 39, 27, 21, 15, 8, 29, 7]
+domestic sort 13 0 [7, 39, 29, 97, 27, 21, 15, 8, 82, 52, 81, 40, 26, 53, 98, 84, 63, 30, 83, 24, 77, 64, 76, 55, 69, 6, 51, 14, 5]
+domestic sort 13 1 [51, 14, 5, 6, 69, 76, 55, 77, 64, 24, 83, 98, 84, 63, 30, 53, 81, 40, 26, 82, 52, 97, 27, 21, 15, 8, 39, 29, 7]
+domestic sort 14 0 [98, 97, 84, 83, 81, 77, 63, 51, 40, 39, 29, 24, 21, 7, 6, 5, 82, 76, 69, 64, 55, 53, 52, 30, 27, 26, 15, 14, 8]
+domestic sort 14 1 [82, 76, 69, 64, 55, 53, 52, 30, 27, 26, 15, 14, 8, 98, 97, 84, 83, 81, 77, 63, 51, 40, 39, 29, 24, 21, 7, 6, 5]
+culture list 29 0 [5, 6, 7, 8, 14, 15, 21, 24, 26, 27, 29, 30, 39, 40, 51, 52, 53, 55, 63, 64, 69, 76, 77, 81, 82, 83, 84, 97, 98]
+culture points city=5 wonders=0 buildings=5 rest=0
+culture points city=6 wonders=0 buildings=2 rest=0
+culture points city=7 wonders=14 buildings=7 rest=0
+culture points city=8 wonders=4 buildings=7 rest=0
+culture points city=14 wonders=0 buildings=0 rest=0
+culture points city=15 wonders=0 buildings=10 rest=0
+culture points city=21 wonders=0 buildings=9 rest=0
+culture points city=24 wonders=0 buildings=0 rest=0
+culture points city=26 wonders=0 buildings=3 rest=0
+culture points city=27 wonders=0 buildings=6 rest=0
+culture points city=29 wonders=0 buildings=0 rest=0
+culture points city=30 wonders=0 buildings=10 rest=0
+culture points city=39 wonders=0 buildings=5 rest=0
+culture points city=40 wonders=0 buildings=10 rest=0
+culture points city=51 wonders=0 buildings=0 rest=0
+culture points city=52 wonders=0 buildings=8 rest=0
+culture points city=53 wonders=0 buildings=3 rest=0
+culture points city=55 wonders=0 buildings=5 rest=0
+culture points city=63 wonders=0 buildings=3 rest=0
+culture points city=64 wonders=0 buildings=0 rest=0
+culture points city=69 wonders=0 buildings=0 rest=0
+culture points city=76 wonders=0 buildings=7 rest=0
+culture points city=77 wonders=0 buildings=5 rest=0
+culture points city=81 wonders=0 buildings=3 rest=0
+culture points city=82 wonders=0 buildings=5 rest=0
+culture points city=83 wonders=0 buildings=5 rest=0
+culture points city=84 wonders=0 buildings=3 rest=0
+culture points city=97 wonders=0 buildings=3 rest=0
+culture points city=98 wonders=0 buildings=0 rest=0
+culture sort 0 0 [6, 5, 7, 8, 14, 15, 21, 24, 26, 27, 29, 30, 39, 40, 51, 52, 53, 55, 64, 63, 69, 76, 77, 81, 83, 82, 84, 97, 98]
+culture sort 0 1 [98, 97, 84, 83, 82, 81, 77, 76, 69, 64, 63, 55, 53, 52, 51, 40, 39, 30, 29, 27, 26, 24, 21, 15, 14, 8, 7, 6, 5]
+culture sort 1 0 [81, 21, 24, 27, 84, 76, 98, 55, 29, 15, 69, 83, 26, 63, 5, 40, 51, 8, 30, 97, 53, 64, 6, 7, 52, 39, 82, 14, 77]
+culture sort 1 1 [77, 14, 82, 39, 52, 7, 6, 64, 53, 97, 30, 8, 51, 40, 5, 63, 26, 83, 69, 15, 29, 55, 98, 76, 84, 27, 24, 21, 81]
+culture sort 2 0 [98, 69, 64, 51, 29, 24, 14, 6, 97, 53, 63, 77, 26, 83, 84, 81, 55, 82, 5, 76, 27, 39, 21, 52, 30, 40, 15, 8, 7]
+culture sort 2 1 [7, 8, 15, 40, 30, 52, 21, 39, 27, 76, 5, 82, 55, 81, 84, 83, 26, 77, 63, 53, 97, 6, 98, 69, 64, 51, 29, 24, 14]
+culture sort 3 0 [98, 69, 64, 51, 29, 24, 14, 97, 6, 84, 83, 82, 81, 77, 76, 63, 55, 53, 52, 40, 39, 30, 27, 26, 21, 15, 8, 5, 7]
+culture sort 3 1 [7, 84, 83, 82, 81, 77, 76, 63, 55, 53, 52, 40, 39, 30, 27, 26, 21, 15, 8, 5, 97, 6, 98, 69, 64, 51, 29, 24, 14]
+culture sort 4 0 [98, 69, 64, 51, 29, 24, 14, 6, 97, 84, 81, 63, 53, 26, 83, 82, 77, 55, 39, 5, 27, 76, 52, 21, 40, 30, 15, 8, 7]
+culture sort 4 1 [7, 8, 40, 30, 15, 21, 52, 76, 27, 83, 82, 77, 55, 39, 5, 97, 84, 81, 63, 53, 26, 6, 98, 69, 64, 51, 29, 24, 14]
+culture sort 5 0 [98, 69, 64, 51, 29, 24, 14, 6, 97, 84, 81, 63, 53, 26, 83, 82, 77, 55, 39, 5, 27, 76, 8, 7, 52, 21, 40, 30, 15]
+culture sort 5 1 [40, 30, 15, 21, 52, 76, 8, 7, 27, 83, 82, 77, 55, 39, 5, 97, 84, 81, 63, 53, 26, 6, 98, 69, 64, 51, 29, 24, 14]
+culture sort 6 0 [98, 97, 84, 83, 82, 81, 77, 76, 69, 64, 63, 55, 53, 52, 51, 40, 39, 30, 29, 27, 26, 24, 21, 15, 14, 6, 5, 8, 7]
+culture sort 6 1 [7, 8, 98, 97, 84, 83, 82, 81, 77, 76, 69, 64, 63, 55, 53, 52, 51, 40, 39, 30, 29, 27, 26, 24, 21, 15, 14, 6, 5]
 player 0 income 0 0 0 0 knows 052d
 player 0 compare [disdainful of] 0
 player 1 income 0 0 81 626 knows 052d
@@ -270,53 +369,53 @@ statistic 10 40a00000 2
 statistic 11 3f800000 1
 statistic 12 41700000 1
 best 1 0 -1 -1 -1
-domestic list 1 ad2aca7747985764
-domestic sort 0 0 ad2aca7747985764
-domestic sort 0 1 ad2aca7747985764
-domestic sort 1 0 ad2aca7747985764
-domestic sort 1 1 ad2aca7747985764
-domestic sort 2 0 ad2aca7747985764
-domestic sort 2 1 ad2aca7747985764
-domestic sort 3 0 ad2aca7747985764
-domestic sort 3 1 ad2aca7747985764
-domestic sort 4 0 ad2aca7747985764
-domestic sort 4 1 ad2aca7747985764
-domestic sort 5 0 ad2aca7747985764
-domestic sort 5 1 ad2aca7747985764
-domestic sort 6 0 ad2aca7747985764
-domestic sort 6 1 ad2aca7747985764
-domestic sort 7 0 ad2aca7747985764
-domestic sort 7 1 ad2aca7747985764
-domestic sort 8 0 ad2aca7747985764
-domestic sort 8 1 ad2aca7747985764
-domestic sort 9 0 ad2aca7747985764
-domestic sort 9 1 ad2aca7747985764
-domestic sort 10 0 ad2aca7747985764
-domestic sort 10 1 ad2aca7747985764
-domestic sort 11 0 ad2aca7747985764
-domestic sort 11 1 ad2aca7747985764
-domestic sort 12 0 ad2aca7747985764
-domestic sort 12 1 ad2aca7747985764
-domestic sort 13 0 ad2aca7747985764
-domestic sort 13 1 ad2aca7747985764
-domestic sort 14 0 ad2aca7747985764
-domestic sort 14 1 ad2aca7747985764
-culture list 1 0 ad2aca7747985764
-culture points 581cd0fa58d99645
-culture sort 0 0 ad2aca7747985764
-culture sort 0 1 ad2aca7747985764
-culture sort 1 0 ad2aca7747985764
-culture sort 1 1 ad2aca7747985764
-culture sort 2 0 ad2aca7747985764
-culture sort 2 1 ad2aca7747985764
-culture sort 3 0 ad2aca7747985764
-culture sort 3 1 ad2aca7747985764
-culture sort 4 0 ad2aca7747985764
-culture sort 4 1 ad2aca7747985764
-culture sort 5 0 ad2aca7747985764
-culture sort 5 1 ad2aca7747985764
-culture sort 6 0 ad2aca7747985764
-culture sort 6 1 ad2aca7747985764
+domestic list 1 [1]
+domestic sort 0 0 [1]
+domestic sort 0 1 [1]
+domestic sort 1 0 [1]
+domestic sort 1 1 [1]
+domestic sort 2 0 [1]
+domestic sort 2 1 [1]
+domestic sort 3 0 [1]
+domestic sort 3 1 [1]
+domestic sort 4 0 [1]
+domestic sort 4 1 [1]
+domestic sort 5 0 [1]
+domestic sort 5 1 [1]
+domestic sort 6 0 [1]
+domestic sort 6 1 [1]
+domestic sort 7 0 [1]
+domestic sort 7 1 [1]
+domestic sort 8 0 [1]
+domestic sort 8 1 [1]
+domestic sort 9 0 [1]
+domestic sort 9 1 [1]
+domestic sort 10 0 [1]
+domestic sort 10 1 [1]
+domestic sort 11 0 [1]
+domestic sort 11 1 [1]
+domestic sort 12 0 [1]
+domestic sort 12 1 [1]
+domestic sort 13 0 [1]
+domestic sort 13 1 [1]
+domestic sort 14 0 [1]
+domestic sort 14 1 [1]
+culture list 1 0 [1]
+culture points city=1 wonders=0 buildings=1 rest=0
+culture sort 0 0 [1]
+culture sort 0 1 [1]
+culture sort 1 0 [1]
+culture sort 1 1 [1]
+culture sort 2 0 [1]
+culture sort 2 1 [1]
+culture sort 3 0 [1]
+culture sort 3 1 [1]
+culture sort 4 0 [1]
+culture sort 4 1 [1]
+culture sort 5 0 [1]
+culture sort 5 1 [1]
+culture sort 6 0 [1]
+culture sort 6 1 [1]
 player 0 income 0 0 0 0 knows 052d
 player 0 compare [disdainful of] 0
 player 1 income 0 0 0 3 knows 052d
@@ -349,53 +448,94 @@ statistic 10 401e0388 5
 statistic 11 41500000 1
 statistic 12 453a7000 1
 best 0 4 11 1 14
-domestic list 42 498e43ef73d691fa
-domestic sort 0 0 65baeda9456fb0fa
-domestic sort 0 1 c5b5ae621fb8266a
-domestic sort 1 0 2f3a12eebc85531a
-domestic sort 1 1 7d0a436b9c27d06a
-domestic sort 2 0 f8f373fa3898527a
-domestic sort 2 1 c953359aa5949a9a
-domestic sort 3 0 cd54d4f99ad5f9fa
-domestic sort 3 1 6345ede5de137afa
-domestic sort 4 0 ea8dad668d2b4daa
-domestic sort 4 1 0240a869418e5f4a
-domestic sort 5 0 668071336095cb5a
-domestic sort 5 1 9c8bb11a32c24ada
-domestic sort 6 0 e33c0cd8068ff05a
-domestic sort 6 1 f97ac42c5dbdeeda
-domestic sort 7 0 cc345c75f4960eca
-domestic sort 7 1 8291e060a501ac2a
-domestic sort 8 0 73027457a844231a
-domestic sort 8 1 5d985e70ed2c15ca
-domestic sort 9 0 094827fe002d828a
-domestic sort 9 1 0cfed0ddee1ff63a
-domestic sort 10 0 c622a37cd7fafc8a
-domestic sort 10 1 74ca3f793f0c453a
-domestic sort 11 0 73027457a844231a
-domestic sort 11 1 5d985e70ed2c15ca
-domestic sort 12 0 b76655df250d8fda
-domestic sort 12 1 f29e75ac593fb36a
-domestic sort 13 0 10f2011555b57f4a
-domestic sort 13 1 a1fb140358e24f6a
-domestic sort 14 0 bb73f609b4ad5eca
-domestic sort 14 1 f4bfeee8910840da
-culture list 42 0 498e43ef73d691fa
-culture points 8c7b8f41e67323ff
-culture sort 0 0 65baeda9456fb0fa
-culture sort 0 1 c5b5ae621fb8266a
-culture sort 1 0 094827fe002d828a
-culture sort 1 1 0cfed0ddee1ff63a
-culture sort 2 0 70daa06834519eea
-culture sort 2 1 108828a7b0cc2c5a
-culture sort 3 0 ff36f317e808fb1a
-culture sort 3 1 789ca0dca8caf76a
-culture sort 4 0 67f09762fc66484a
-culture sort 4 1 0fec7162e6dc6f7a
-culture sort 5 0 c1e9247f2fba803a
-culture sort 5 1 d524208c890fb2ca
-culture sort 6 0 40a6e7c138f30fca
-culture sort 6 1 cd3b85f587f79bfa
+domestic list 42 [0, 5, 6, 7, 10, 11, 15, 16, 18, 21, 23, 24, 28, 30, 32, 33, 36, 37, 38, 43, 46, 47, 48, 49, 50, 56, 58, 59, 65, 68, 69, 70, 72, 73, 74, 75, 77, 78, 79, 94, 95, 98]
+domestic sort 0 0 [7, 6, 5, 0, 10, 11, 16, 15, 18, 21, 23, 24, 28, 30, 32, 33, 36, 38, 37, 43, 47, 46, 49, 48, 50, 56, 58, 59, 65, 68, 69, 70, 72, 73, 74, 75, 77, 78, 79, 98, 95, 94]
+domestic sort 0 1 [94, 95, 98, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 58, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 15, 11, 10, 7, 6, 5, 0]
+domestic sort 1 0 [68, 30, 0, 78, 6, 95, 75, 58, 47, 46, 43, 38, 37, 28, 15, 11, 10, 94, 70, 69, 65, 50, 48, 33, 32, 24, 21, 18, 5, 79, 73, 72, 59, 36, 7, 77, 74, 56, 98, 49, 16, 23]
+domestic sort 1 1 [23, 98, 49, 16, 77, 74, 56, 79, 73, 72, 59, 36, 7, 94, 70, 69, 65, 50, 48, 33, 32, 24, 21, 18, 5, 95, 75, 58, 47, 46, 43, 38, 37, 28, 15, 11, 10, 78, 6, 68, 30, 0]
+domestic sort 2 0 [98, 74, 72, 18, 7, 77, 95, 94, 70, 15, 78, 50, 58, 48, 46, 30, 36, 79, 59, 24, 65, 6, 56, 37, 32, 73, 69, 21, 75, 47, 38, 28, 16, 10, 23, 5, 68, 49, 33, 43, 11, 0]
+domestic sort 2 1 [11, 0, 43, 33, 49, 68, 23, 5, 16, 10, 75, 47, 38, 28, 21, 69, 73, 56, 37, 32, 65, 6, 79, 59, 24, 36, 58, 48, 46, 30, 78, 50, 70, 15, 95, 94, 77, 18, 7, 72, 74, 98]
+domestic sort 3 0 [94, 98, 95, 18, 70, 47, 78, 46, 58, 75, 68, 74, 49, 30, 72, 33, 73, 36, 77, 56, 16, 15, 50, 21, 5, 69, 48, 38, 7, 23, 37, 28, 79, 24, 59, 10, 43, 65, 32, 6, 11, 0]
+domestic sort 3 1 [0, 11, 6, 65, 32, 43, 10, 59, 24, 79, 37, 28, 23, 38, 7, 69, 48, 50, 21, 5, 16, 15, 77, 56, 73, 36, 33, 72, 49, 30, 74, 75, 68, 58, 46, 78, 47, 70, 18, 95, 98, 94]
+domestic sort 4 0 [98, 94, 95, 74, 70, 72, 15, 50, 30, 56, 5, 77, 73, 69, 75, 65, 59, 48, 47, 16, 36, 28, 18, 10, 78, 24, 23, 7, 68, 46, 21, 58, 37, 79, 38, 33, 32, 49, 6, 43, 0, 11]
+domestic sort 4 1 [11, 0, 43, 6, 49, 33, 32, 79, 38, 58, 37, 68, 46, 21, 78, 24, 23, 7, 36, 28, 18, 10, 75, 65, 59, 48, 47, 16, 77, 73, 69, 56, 5, 50, 30, 72, 15, 70, 74, 95, 94, 98]
+domestic sort 5 0 [98, 94, 18, 95, 70, 47, 15, 75, 68, 49, 77, 74, 72, 50, 46, 33, 16, 78, 58, 38, 28, 5, 79, 73, 69, 65, 59, 56, 48, 43, 37, 36, 30, 23, 21, 7, 24, 11, 10, 32, 6, 0]
+domestic sort 5 1 [0, 6, 32, 24, 11, 10, 79, 73, 69, 65, 59, 56, 48, 43, 37, 36, 30, 23, 21, 7, 78, 58, 38, 28, 5, 77, 74, 72, 50, 46, 33, 16, 75, 68, 49, 47, 15, 95, 70, 98, 94, 18]
+domestic sort 6 0 [94, 98, 95, 70, 47, 18, 75, 68, 46, 49, 33, 78, 58, 16, 5, 74, 73, 30, 21, 56, 38, 36, 23, 77, 72, 69, 50, 48, 28, 15, 37, 7, 79, 10, 43, 24, 59, 32, 11, 65, 6, 0]
+domestic sort 6 1 [0, 6, 65, 11, 32, 59, 43, 24, 79, 10, 37, 7, 77, 72, 69, 50, 48, 28, 15, 56, 38, 36, 23, 74, 73, 30, 21, 58, 16, 5, 78, 49, 33, 75, 68, 46, 70, 47, 18, 95, 98, 94]
+domestic sort 7 0 [98, 74, 94, 72, 70, 18, 77, 46, 15, 36, 56, 73, 48, 59, 47, 50, 37, 79, 38, 0, 69, 58, 24, 95, 75, 28, 7, 5, 78, 68, 65, 33, 21, 32, 43, 49, 23, 16, 11, 10, 30, 6]
+domestic sort 7 1 [6, 30, 10, 11, 23, 16, 49, 43, 32, 33, 21, 78, 68, 65, 5, 7, 95, 75, 28, 69, 58, 24, 79, 38, 0, 37, 50, 59, 47, 73, 48, 56, 36, 15, 77, 46, 94, 72, 70, 18, 74, 98]
+domestic sort 8 0 [94, 18, 70, 47, 15, 98, 75, 72, 46, 33, 48, 38, 36, 74, 73, 95, 56, 37, 11, 79, 28, 24, 77, 59, 50, 69, 49, 7, 32, 21, 5, 65, 78, 43, 68, 0, 58, 23, 10, 16, 6, 30]
+domestic sort 8 1 [30, 16, 6, 58, 23, 10, 0, 68, 78, 43, 65, 32, 21, 5, 69, 49, 7, 77, 59, 50, 24, 79, 28, 95, 56, 37, 11, 74, 73, 48, 38, 36, 98, 75, 72, 46, 33, 47, 15, 70, 94, 18]
+domestic sort 9 0 [43, 11, 65, 73, 36, 56, 38, 48, 30, 18, 75, 74, 46, 28, 16, 0, 5, 32, 68, 47, 69, 6, 78, 94, 15, 70, 59, 49, 10, 58, 79, 21, 37, 77, 98, 23, 95, 50, 33, 24, 7, 72]
+domestic sort 9 1 [72, 7, 24, 33, 50, 95, 23, 98, 77, 37, 21, 79, 58, 10, 49, 59, 70, 15, 94, 78, 6, 69, 47, 68, 32, 5, 0, 16, 28, 46, 74, 75, 18, 30, 48, 38, 56, 36, 73, 65, 11, 43]
+domestic sort 10 0 [98, 58, 95, 94, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 15, 11, 10, 7, 6, 5, 0]
+domestic sort 10 1 [0, 95, 94, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 15, 11, 10, 7, 6, 5, 58, 98]
+domestic sort 11 0 [94, 18, 70, 47, 15, 98, 75, 72, 46, 33, 48, 38, 36, 74, 73, 95, 56, 37, 11, 79, 28, 24, 77, 59, 50, 69, 49, 7, 32, 21, 5, 65, 78, 43, 68, 0, 58, 23, 10, 16, 6, 30]
+domestic sort 11 1 [30, 16, 6, 58, 23, 10, 0, 68, 78, 43, 65, 32, 21, 5, 69, 49, 7, 77, 59, 50, 24, 79, 28, 95, 56, 37, 11, 74, 73, 48, 38, 36, 98, 75, 72, 46, 33, 47, 15, 70, 94, 18]
+domestic sort 12 0 [0, 98, 94, 74, 72, 24, 18, 15, 95, 79, 77, 58, 48, 46, 43, 36, 33, 32, 11, 7, 6, 78, 75, 70, 59, 50, 49, 47, 30, 10, 73, 69, 68, 65, 37, 23, 21, 38, 16, 5, 56, 28]
+domestic sort 12 1 [28, 56, 5, 38, 16, 73, 69, 68, 65, 37, 23, 21, 78, 75, 70, 59, 50, 49, 47, 30, 10, 95, 79, 77, 58, 48, 46, 43, 36, 33, 32, 11, 7, 6, 98, 94, 74, 72, 24, 18, 15, 0]
+domestic sort 13 0 [0, 95, 94, 43, 18, 78, 58, 49, 47, 46, 33, 24, 11, 79, 75, 68, 23, 10, 73, 70, 32, 16, 5, 72, 69, 48, 38, 36, 30, 21, 15, 6, 77, 74, 50, 37, 7, 98, 59, 65, 56, 28]
+domestic sort 13 1 [28, 56, 65, 98, 59, 77, 74, 50, 37, 7, 72, 69, 48, 38, 36, 30, 21, 15, 6, 73, 70, 32, 16, 5, 79, 75, 68, 23, 10, 78, 58, 49, 47, 46, 33, 24, 11, 95, 94, 43, 18, 0]
+domestic sort 14 0 [95, 94, 79, 78, 73, 72, 69, 56, 50, 49, 48, 47, 38, 36, 33, 32, 24, 23, 21, 18, 15, 10, 7, 6, 0, 98, 77, 75, 74, 70, 68, 65, 59, 58, 46, 43, 37, 30, 28, 16, 11, 5]
+domestic sort 14 1 [98, 77, 75, 74, 70, 68, 65, 59, 58, 46, 43, 37, 30, 28, 16, 11, 5, 95, 94, 79, 78, 73, 72, 69, 56, 50, 49, 48, 47, 38, 36, 33, 32, 24, 23, 21, 18, 15, 10, 7, 6, 0]
+culture list 42 0 [0, 5, 6, 7, 10, 11, 15, 16, 18, 21, 23, 24, 28, 30, 32, 33, 36, 37, 38, 43, 46, 47, 48, 49, 50, 56, 58, 59, 65, 68, 69, 70, 72, 73, 74, 75, 77, 78, 79, 94, 95, 98]
+culture points city=0 wonders=16 buildings=29 rest=0
+culture points city=5 wonders=0 buildings=12 rest=0
+culture points city=6 wonders=0 buildings=17 rest=0
+culture points city=7 wonders=0 buildings=17 rest=0
+culture points city=10 wonders=0 buildings=14 rest=0
+culture points city=11 wonders=6 buildings=28 rest=0
+culture points city=15 wonders=4 buildings=17 rest=0
+culture points city=16 wonders=0 buildings=12 rest=0
+culture points city=18 wonders=0 buildings=17 rest=0
+culture points city=21 wonders=0 buildings=17 rest=0
+culture points city=23 wonders=0 buildings=12 rest=0
+culture points city=24 wonders=0 buildings=21 rest=0
+culture points city=28 wonders=0 buildings=12 rest=0
+culture points city=30 wonders=0 buildings=12 rest=0
+culture points city=32 wonders=0 buildings=12 rest=0
+culture points city=33 wonders=0 buildings=18 rest=0
+culture points city=36 wonders=0 buildings=17 rest=0
+culture points city=37 wonders=0 buildings=16 rest=0
+culture points city=38 wonders=0 buildings=17 rest=0
+culture points city=43 wonders=0 buildings=23 rest=0
+culture points city=46 wonders=0 buildings=19 rest=0
+culture points city=47 wonders=0 buildings=14 rest=0
+culture points city=48 wonders=0 buildings=15 rest=0
+culture points city=49 wonders=0 buildings=12 rest=0
+culture points city=50 wonders=0 buildings=9 rest=0
+culture points city=56 wonders=0 buildings=12 rest=0
+culture points city=58 wonders=0 buildings=17 rest=0
+culture points city=59 wonders=0 buildings=12 rest=0
+culture points city=65 wonders=0 buildings=9 rest=0
+culture points city=68 wonders=0 buildings=15 rest=0
+culture points city=69 wonders=0 buildings=12 rest=0
+culture points city=70 wonders=0 buildings=9 rest=0
+culture points city=72 wonders=0 buildings=9 rest=0
+culture points city=73 wonders=0 buildings=12 rest=0
+culture points city=74 wonders=0 buildings=8 rest=0
+culture points city=75 wonders=0 buildings=15 rest=0
+culture points city=77 wonders=0 buildings=12 rest=0
+culture points city=78 wonders=0 buildings=14 rest=0
+culture points city=79 wonders=0 buildings=15 rest=0
+culture points city=94 wonders=0 buildings=8 rest=0
+culture points city=95 wonders=0 buildings=9 rest=0
+culture points city=98 wonders=0 buildings=2 rest=0
+culture sort 0 0 [7, 6, 5, 0, 10, 11, 16, 15, 18, 21, 23, 24, 28, 30, 32, 33, 36, 38, 37, 43, 47, 46, 49, 48, 50, 56, 58, 59, 65, 68, 69, 70, 72, 73, 74, 75, 77, 78, 79, 98, 95, 94]
+culture sort 0 1 [94, 95, 98, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 58, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 15, 11, 10, 7, 6, 5, 0]
+culture sort 1 0 [43, 11, 65, 73, 36, 56, 38, 48, 30, 18, 75, 74, 46, 28, 16, 0, 5, 32, 68, 47, 69, 6, 78, 94, 15, 70, 59, 49, 10, 58, 79, 21, 37, 77, 98, 23, 95, 50, 33, 24, 7, 72]
+culture sort 1 1 [72, 7, 24, 33, 50, 95, 23, 98, 77, 37, 21, 79, 58, 10, 49, 59, 70, 15, 94, 78, 6, 69, 47, 68, 32, 5, 0, 16, 28, 46, 74, 75, 18, 30, 48, 38, 56, 36, 73, 65, 11, 43]
+culture sort 2 0 [98, 94, 65, 50, 95, 70, 32, 69, 56, 72, 5, 16, 28, 59, 73, 77, 30, 74, 78, 47, 49, 23, 10, 68, 79, 6, 21, 37, 75, 58, 48, 7, 36, 33, 38, 46, 18, 24, 15, 43, 11, 0]
+culture sort 2 1 [0, 11, 43, 15, 24, 18, 46, 38, 33, 36, 7, 48, 58, 75, 37, 21, 6, 79, 68, 10, 23, 49, 47, 78, 74, 30, 77, 73, 59, 28, 16, 5, 72, 56, 69, 32, 70, 95, 50, 65, 94, 98]
+culture sort 3 0 [98, 94, 95, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 58, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 15, 11, 10, 7, 6, 5, 0]
+culture sort 3 1 [0, 95, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 58, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 15, 11, 10, 7, 6, 5, 98, 94]
+culture sort 4 0 [98, 94, 74, 95, 72, 70, 65, 50, 77, 73, 69, 59, 56, 49, 32, 30, 28, 23, 16, 5, 78, 47, 10, 79, 75, 68, 48, 37, 58, 38, 36, 21, 18, 7, 6, 33, 46, 24, 15, 43, 11, 0]
+culture sort 4 1 [0, 11, 43, 24, 15, 46, 33, 58, 38, 36, 21, 18, 7, 6, 37, 79, 75, 68, 48, 78, 47, 10, 77, 73, 69, 59, 56, 49, 32, 30, 28, 23, 16, 5, 95, 72, 70, 65, 50, 94, 74, 98]
+culture sort 5 0 [98, 94, 74, 95, 72, 70, 65, 50, 77, 73, 69, 59, 56, 49, 32, 30, 28, 23, 16, 5, 78, 47, 10, 79, 75, 68, 48, 37, 58, 38, 36, 21, 18, 15, 7, 6, 33, 46, 24, 43, 11, 0]
+culture sort 5 1 [0, 11, 43, 24, 46, 33, 58, 38, 36, 21, 18, 15, 7, 6, 37, 79, 75, 68, 48, 78, 47, 10, 77, 73, 69, 59, 56, 49, 32, 30, 28, 23, 16, 5, 95, 72, 70, 65, 50, 94, 74, 98]
+culture sort 6 0 [98, 95, 94, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 58, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 10, 7, 6, 5, 15, 11, 0]
+culture sort 6 1 [0, 11, 15, 98, 95, 94, 79, 78, 77, 75, 74, 73, 72, 70, 69, 68, 65, 59, 58, 56, 50, 49, 48, 47, 46, 43, 38, 37, 36, 33, 32, 30, 28, 24, 23, 21, 18, 16, 10, 7, 6, 5]
 player 0 income 0 0 0 0 knows 052d
 player 0 compare [disdainful of] 0
 player 1 income 50 208 324 2590 knows 05bf

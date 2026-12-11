@@ -3140,16 +3140,9 @@ mod tests {
 	use super::*;
 	use crate::state::InterfaceState;
 
-	/// FNV-1a, 64 bits, of the text.
-	fn digest(text: &str) -> u64 {
-		text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-			(h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-		})
-	}
-
 	/// Checks `MainGui::place_boxes`, `lay_out_players_panel`, and `command_at`
 	/// across eight screen sizes (and command words 0..=6 at bits -1..=19) on
-	/// zeroed storage against the expected line digest.
+	/// zeroed storage against their expected rectangles, flags, and command bits.
 	#[test]
 	fn boxes_players_panel_and_commands() {
 		let mut es = Box::new(EngineState::new());
@@ -3212,7 +3205,10 @@ mod tests {
 				writeln!(out, "command {w} {k} {:08x}", MainGui::command_at(w, k)).unwrap();
 			}
 		}
-		assert_eq!(out.lines().count(), 363);
-		assert_eq!(digest(&out), 0x7ef0_3e01_6dfd_23f4, "{out}");
+		civ3_game::testing::assert_expected(
+			"main_gui_expected.txt",
+			&out,
+			include_str!("main_gui_expected.txt"),
+		);
 	}
 }

@@ -1,0 +1,338 @@
+# item_flags entries are ours/ours_tradable/theirs/theirs_tradable/offered; *N repeats an entry.
+# offer items are kind/subkind/amount.
+save=pacific_victory_points.SAV human_player=1
+phase=assembled player=2
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*2 1/1/1/1/0]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*3 1/1/1/1/0*3 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*3 1/1/1/1/0*3 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=1 their_open=0 our_count=2 their_count=0 item_flags=[0/0/0/0/0 1/1/0/0/0 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*20]
+  category=6 our_open=1 their_open=0 our_count=3 their_count=0 item_flags=[0/0/0/0/0*8 1/1/0/0/0*2 0/0/0/0/0*4 1/1/0/0/0 0/0/0/0/0*9]
+  category=7 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=15 item_flags=[0/0/0/0/0*37 0/0/1/1/0*8 0/0/0/0/0 0/0/1/1/0*5 0/0/0/0/0 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*15 0/0/1/1/0*2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+phase=offers_added player=2
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*3 1/1/1/1/3 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*3 1/1/1/1/3 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=1 their_open=0 our_count=1 their_count=0 item_flags=[0/0/0/0/0 1/1/0/0/2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*20]
+  category=6 our_open=1 their_open=0 our_count=2 their_count=0 item_flags=[0/0/0/0/0*8 1/1/0/0/2 1/1/0/0/0 0/0/0/0/0*4 1/1/0/0/0 0/0/0/0/0*9]
+  category=7 our_open=1 their_open=1 our_count=-1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=14 item_flags=[0/0/0/0/0*37 0/0/1/1/1 0/0/1/1/0*7 0/0/0/0/0 0/0/1/1/0*5 0/0/0/0/0 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*15 0/0/1/1/0*2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=6 items=[0/2/0 1/3/0 2/3/0 3/0/0 7/0/7 9/37/0]
+  our_offers count=8 items=[0/2/0 1/3/0 2/3/0 3/0/0 5/1/0 6/8/0 7/0/9 9/52/0]
+  deal_text=treaty2
+  deal_text=Alliance ally3 Americans
+  deal_text=Embargo embargo3 Americans
+  deal_text=map0
+  deal_text=7 Gold (gold0)
+  deal_text=Medan
+  deal_text=treaty2
+  deal_text=Alliance ally3 Americans
+  deal_text=Embargo embargo3 Americans
+  deal_text=map0
+  deal_text=Iron
+  deal_text=Furs
+  deal_text=9 Gold (gold0)
+  deal_text=Myitkyina
+  offer_parameters_0=treaty2, Alliance ally3 Americans, Embargo embargo3 Americans, map0, 7 Gold (gold0), and Medan
+  offer_parameters_1=treaty2, Alliance ally3 Americans, Embargo embargo3 Americans, map0, Iron, and Furs
+phase=network_offers player=2
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*3 1/1/1/1/3 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*3 1/1/1/1/3 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=1 their_open=0 our_count=1 their_count=0 item_flags=[0/0/0/0/0 1/1/0/0/2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*20]
+  category=6 our_open=1 their_open=0 our_count=2 their_count=0 item_flags=[0/0/0/0/0*8 1/1/0/0/2 1/1/0/0/0 0/0/0/0/0*4 1/1/0/0/0 0/0/0/0/0*9]
+  category=7 our_open=1 their_open=1 our_count=-2 their_count=0 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=14 item_flags=[0/0/0/0/0*37 0/0/1/1/1 0/0/1/1/0*7 0/0/0/0/0 0/0/1/1/0*5 0/0/0/0/0 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*15 0/0/1/1/0*2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=7 items=[0/2/0 1/3/0 2/3/0 3/0/0 7/0/7 9/37/0 7/0/6]
+  our_offers count=9 items=[0/2/0 1/3/0 2/3/0 3/0/0 5/1/0 6/8/0 7/0/9 9/52/0 7/0/5]
+phase=mutual_withdrawn player=2
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*3 1/1/1/1/3 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*3 1/1/1/1/0*3 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=1 their_open=0 our_count=1 their_count=0 item_flags=[0/0/0/0/0 1/1/0/0/2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*20]
+  category=6 our_open=1 their_open=0 our_count=2 their_count=0 item_flags=[0/0/0/0/0*8 1/1/0/0/2 1/1/0/0/0 0/0/0/0/0*4 1/1/0/0/0 0/0/0/0/0*9]
+  category=7 our_open=1 their_open=1 our_count=-2 their_count=0 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=14 item_flags=[0/0/0/0/0*37 0/0/1/1/1 0/0/1/1/0*7 0/0/0/0/0 0/0/1/1/0*5 0/0/0/0/0 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*15 0/0/1/1/0*2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=6 items=[0/2/0 1/3/0 3/0/0 7/0/7 9/37/0 7/0/6]
+  our_offers count=8 items=[0/2/0 1/3/0 3/0/0 5/1/0 6/8/0 7/0/9 9/52/0 7/0/5]
+phase=cleared player=2
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*2 1/1/1/1/0]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*3 1/1/1/1/0*3 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*3 1/1/1/1/0*3 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=1 their_open=0 our_count=2 their_count=0 item_flags=[0/0/0/0/0 1/1/0/0/0 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*20]
+  category=6 our_open=1 their_open=0 our_count=3 their_count=0 item_flags=[0/0/0/0/0*8 1/1/0/0/0*2 0/0/0/0/0*4 1/1/0/0/0 0/0/0/0/0*9]
+  category=7 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=15 item_flags=[0/0/0/0/0*37 0/0/1/1/0*8 0/0/0/0/0 0/0/1/1/0*5 0/0/0/0/0 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*15 0/0/1/1/0*2 0/0/0/0/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+drawn=1
+phase=assembled player=3
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*2 1/1/1/1/0]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=0 our_count=1 their_count=0 item_flags=[0/0/0/0/0*9 1/1/0/0/0 0/0/0/0/0*14]
+  category=7 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=14 item_flags=[0/0/0/0/0*52 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/1/1/0*11 0/0/0/0/0 0/0/1/1/0*3 0/0/0/0/0*3 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+phase=offers_added player=3
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*9 1/1/0/0/2 0/0/0/0/0*14]
+  category=7 our_open=1 their_open=1 our_count=-1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=13 item_flags=[0/0/0/0/0*52 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/1/1/1 0/0/1/1/0*10 0/0/0/0/0 0/0/1/1/0*3 0/0/0/0/0*3 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=6 items=[0/2/0 1/2/0 2/2/0 3/0/0 7/0/7 9/87/0]
+  our_offers count=7 items=[0/2/0 1/2/0 2/2/0 3/0/0 6/9/0 7/0/9 9/52/0]
+  deal_text=treaty2
+  deal_text=Alliance ally2 Dutch
+  deal_text=Embargo embargo2 Dutch
+  deal_text=map0
+  deal_text=7 Gold (gold0)
+  deal_text=Aparri
+  deal_text=treaty2
+  deal_text=Alliance ally2 Dutch
+  deal_text=Embargo embargo2 Dutch
+  deal_text=map0
+  deal_text=Dyes
+  deal_text=9 Gold (gold0)
+  deal_text=Myitkyina
+  offer_parameters_0=treaty2, Alliance ally2 Dutch, Embargo embargo2 Dutch, map0, 7 Gold (gold0), and Aparri
+  offer_parameters_1=treaty2, Alliance ally2 Dutch, Embargo embargo2 Dutch, map0, Dyes, and 9 Gold (gold0)
+phase=network_offers player=3
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*9 1/1/0/0/2 0/0/0/0/0*14]
+  category=7 our_open=1 their_open=1 our_count=-2 their_count=0 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=13 item_flags=[0/0/0/0/0*52 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/1/1/1 0/0/1/1/0*10 0/0/0/0/0 0/0/1/1/0*3 0/0/0/0/0*3 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=7 items=[0/2/0 1/2/0 2/2/0 3/0/0 7/0/7 9/87/0 7/0/6]
+  our_offers count=8 items=[0/2/0 1/2/0 2/2/0 3/0/0 6/9/0 7/0/9 9/52/0 7/0/5]
+phase=mutual_withdrawn player=3
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*9 1/1/0/0/2 0/0/0/0/0*14]
+  category=7 our_open=1 their_open=1 our_count=-2 their_count=0 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=13 item_flags=[0/0/0/0/0*52 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/1/1/1 0/0/1/1/0*10 0/0/0/0/0 0/0/1/1/0*3 0/0/0/0/0*3 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=6 items=[0/2/0 1/2/0 3/0/0 7/0/7 9/87/0 7/0/6]
+  our_offers count=7 items=[0/2/0 1/2/0 3/0/0 6/9/0 7/0/9 9/52/0 7/0/5]
+phase=cleared player=3
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*2 1/1/1/1/0]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0*2 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=0 our_count=1 their_count=0 item_flags=[0/0/0/0/0*9 1/1/0/0/0 0/0/0/0/0*14]
+  category=7 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=14 item_flags=[0/0/0/0/0*52 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/1/1/0*11 0/0/0/0/0 0/0/1/1/0*3 0/0/0/0/0*3 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+drawn=1
+phase=assembled player=4
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*2 1/1/1/1/0]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*2 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*2 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*11 1/1/0/0/0 0/0/0/0/0 0/0/1/1/0 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=9 item_flags=[0/0/1/1/0*3 0/0/0/0/0 0/0/1/1/0*4 0/0/0/0/0*44 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*18 1/1/0/0/0 0/0/1/1/0*2 0/0/0/0/0*404]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+phase=offers_added player=4
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*11 1/1/0/0/2 0/0/0/0/0 0/0/1/1/1 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=-1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=8 item_flags=[0/0/1/1/1 0/0/1/1/0*2 0/0/0/0/0 0/0/1/1/0*4 0/0/0/0/0*44 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*18 1/1/0/0/0 0/0/1/1/0*2 0/0/0/0/0*404]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=7 items=[0/2/0 1/2/0 2/2/0 3/0/0 6/13/0 7/0/7 9/0/0]
+  our_offers count=7 items=[0/2/0 1/2/0 2/2/0 3/0/0 6/11/0 7/0/9 9/52/0]
+  deal_text=treaty2
+  deal_text=Alliance ally2 Dutch
+  deal_text=Embargo embargo2 Dutch
+  deal_text=map0
+  deal_text=Silks
+  deal_text=7 Gold (gold0)
+  deal_text=Lanchow
+  deal_text=treaty2
+  deal_text=Alliance ally2 Dutch
+  deal_text=Embargo embargo2 Dutch
+  deal_text=map0
+  deal_text=Spices
+  deal_text=9 Gold (gold0)
+  deal_text=Myitkyina
+  offer_parameters_0=treaty2, Alliance ally2 Dutch, Embargo embargo2 Dutch, map0, Silks, and 7 Gold (gold0)
+  offer_parameters_1=treaty2, Alliance ally2 Dutch, Embargo embargo2 Dutch, map0, Spices, and 9 Gold (gold0)
+phase=network_offers player=4
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*11 1/1/0/0/2 0/0/0/0/0 0/0/1/1/1 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=-2 their_count=0 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=8 item_flags=[0/0/1/1/1 0/0/1/1/0*2 0/0/0/0/0 0/0/1/1/0*4 0/0/0/0/0*44 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*18 1/1/0/0/0 0/0/1/1/0*2 0/0/0/0/0*404]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=8 items=[0/2/0 1/2/0 2/2/0 3/0/0 6/13/0 7/0/7 9/0/0 7/0/6]
+  our_offers count=8 items=[0/2/0 1/2/0 2/2/0 3/0/0 6/11/0 7/0/9 9/52/0 7/0/5]
+phase=mutual_withdrawn player=4
+  category=0 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2 1/1/1/1/3]
+  category=1 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 1/1/1/1/0 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*2 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=1 our_count=0 their_count=0 item_flags=[0/0/0/0/0*11 1/1/0/0/2 0/0/0/0/0 0/0/1/1/1 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=-2 their_count=0 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=34 their_count=8 item_flags=[0/0/1/1/1 0/0/1/1/0*2 0/0/0/0/0 0/0/1/1/0*4 0/0/0/0/0*44 1/1/0/0/2 1/1/0/0/0*17 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*18 1/1/0/0/0 0/0/1/1/0*2 0/0/0/0/0*404]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=7 items=[0/2/0 1/2/0 3/0/0 6/13/0 7/0/7 9/0/0 7/0/6]
+  our_offers count=7 items=[0/2/0 1/2/0 3/0/0 6/11/0 7/0/9 9/52/0 7/0/5]
+phase=cleared player=4
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*2 1/1/1/1/0]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*2 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*2 0/0/0/0/0 1/1/1/1/0 0/0/0/0/0*26]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[0/0/0/0/0*11 1/1/0/0/0 0/0/0/0/0 0/0/1/1/0 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=9 item_flags=[0/0/1/1/0*3 0/0/0/0/0 0/0/1/1/0*4 0/0/0/0/0*44 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*18 1/1/0/0/0 0/0/1/1/0*2 0/0/0/0/0*404]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+drawn=1
+phase=assembled player=5
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/0 0/0/0/0/0*2]
+  category=1 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=2 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=3 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=7 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*512]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+phase=offers_added player=5
+  category=0 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/3 1/1/1/1/0*2]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*3 0/0/0/0/0*27]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*3 0/0/0/0/0*27]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=0 their_open=1 our_count=0 their_count=2 item_flags=[0/0/0/0/0*12 0/0/1/0/0*2 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=0 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=8 our_open=0 their_open=1 our_count=0 their_count=2 item_flags=[0/0/0/0/0*59 0/0/1/1/0 0/0/0/0/0*8 0/0/1/1/0 0/0/0/0/0*2]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=30 item_flags=[0/0/0/0/0*8 0/0/1/1/0*21 0/0/0/0/0 0/0/1/1/0*7 0/0/0/0/0*14 0/0/1/1/0 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*17 0/0/1/1/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=1 items=[0/0/0]
+  our_offers count=1 items=[0/0/0]
+  deal_text=treaty0
+  deal_text=treaty0
+  offer_parameters_0=
+  offer_parameters_1=treaty0
+phase=network_offers player=5
+  category=0 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/3 1/1/1/1/0*2]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*3 0/0/0/0/0*27]
+  category=2 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[0/0/0/0/0*2 1/1/1/1/3 1/1/1/1/0*2 0/0/0/0/0*27]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=0 their_open=1 our_count=0 their_count=2 item_flags=[0/0/0/0/0*12 0/0/1/0/0*2 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=-1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=1 our_count=0 their_count=2 item_flags=[0/0/0/0/0*59 0/0/1/1/0 0/0/0/0/0*8 0/0/1/1/0 0/0/0/0/0*2]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=30 item_flags=[0/0/0/0/0*8 0/0/1/1/0*21 0/0/0/0/0 0/0/1/1/0*7 0/0/0/0/0*14 0/0/1/1/0 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*17 0/0/1/1/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=3 items=[2/2/0 0/0/0 7/0/6]
+  our_offers count=3 items=[2/2/0 0/0/0 7/0/5]
+phase=mutual_withdrawn player=5
+  category=0 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/3 1/1/1/1/0*2]
+  category=1 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*3 0/0/0/0/0*27]
+  category=2 our_open=1 their_open=1 our_count=3 their_count=3 item_flags=[0/0/0/0/0*2 1/1/1/1/0*3 0/0/0/0/0*27]
+  category=3 our_open=1 their_open=1 our_count=2 their_count=2 item_flags=[1/1/1/1/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=0 their_open=1 our_count=0 their_count=2 item_flags=[0/0/0/0/0*12 0/0/1/0/0*2 0/0/0/0/0*10]
+  category=7 our_open=1 their_open=1 our_count=-1 their_count=1 item_flags=[1/1/1/1/3 1/1/1/1/0]
+  category=8 our_open=0 their_open=1 our_count=0 their_count=2 item_flags=[0/0/0/0/0*59 0/0/1/1/0 0/0/0/0/0*8 0/0/1/1/0 0/0/0/0/0*2]
+  category=9 our_open=1 their_open=1 our_count=35 their_count=30 item_flags=[0/0/0/0/0*8 0/0/1/1/0*21 0/0/0/0/0 0/0/1/1/0*7 0/0/0/0/0*14 0/0/1/1/0 1/1/0/0/0*18 0/0/0/0/0 1/1/0/0/0*16 0/0/0/0/0*17 0/0/1/1/0 1/1/0/0/0 0/0/0/0/0*406]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=2 items=[0/0/0 7/0/6]
+  our_offers count=2 items=[0/0/0 7/0/5]
+phase=cleared player=5
+  category=0 our_open=1 their_open=1 our_count=1 their_count=1 item_flags=[1/1/1/1/0 0/0/0/0/0*2]
+  category=1 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=2 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=3 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2]
+  category=4 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*32]
+  category=5 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=6 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*24]
+  category=7 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*2]
+  category=8 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*71]
+  category=9 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*512]
+  category=10 our_open=0 their_open=0 our_count=0 their_count=0 item_flags=[0/0/0/0/0*8192]
+  their_offers count=0 items=[]
+  our_offers count=0 items=[]
+drawn=1

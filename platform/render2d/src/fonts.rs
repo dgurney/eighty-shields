@@ -419,10 +419,12 @@ mod tests {
 	use super::*;
 	use crate::surface::Color;
 
-	fn fingerprint(bytes: impl IntoIterator<Item = u8>) -> u64 {
-		bytes.into_iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-			(hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
-		})
+	fn baseline_section<'a>(baseline: &'a str, name: &str) -> &'a str {
+		let header = format!("[{name}]\n");
+		let (_, section) = baseline
+			.split_once(&header)
+			.unwrap_or_else(|| panic!("missing baseline section {name}"));
+		section.split("\n[").next().unwrap().trim()
 	}
 
 	#[test]
@@ -436,49 +438,96 @@ mod tests {
 		let bytes = std::fs::read(conquests.join("LSANS.TTF")).unwrap();
 		let mut fonts = Fonts::new();
 		fonts.register(Arc::new(Face::new(bytes).unwrap()));
-		let mut layout = Vec::new();
+		let baseline = include_str!("fonts_lucida_sans_expected.txt").replace("\r\n", "\n");
+
+		// Check every size, style, and CP1252 byte against FreeType v35's layout.
 		for size in 6..=42 {
-			for style in 0..4 {
+			for (style, name) in ["regular", "bold", "italic", "bold_italic"]
+				.into_iter()
+				.enumerate()
+			{
 				let handle =
 					fonts.create(b"Lucida Sans", size, style & 1 != 0, style & 2 != 0, false);
 				let font = fonts.instance(handle).unwrap();
+				let section =
+					baseline_section(&baseline, &format!("layout size={size} style={name}"));
+				let mut lines = section.lines();
+				let expected_metrics: Vec<i32> = lines
+					.next()
+					.and_then(|line| line.strip_prefix("metrics "))
+					.unwrap()
+					.split_whitespace()
+					.map(|value| value.parse().unwrap())
+					.collect();
 				let m = font.metrics;
-				layout.extend([
+				let metrics = [
 					m.ascent,
 					m.descent,
 					m.height,
 					m.internal_leading,
 					m.external_leading,
-				]);
-				layout.extend((0..=u8::MAX).map(|byte| font.measure(&[byte])));
+				];
+				assert_eq!(
+					metrics.as_slice(),
+					expected_metrics.as_slice(),
+					"metrics for size {size}, style {name}",
+				);
+
+				let mut expected_advances = [0; 256];
+				let mut advance_count = 0;
+				for line in lines {
+					let (offset, values) = line.split_once(':').unwrap();
+					let offset = usize::from_str_radix(offset, 16).unwrap();
+					for (index, value) in values.split_whitespace().enumerate() {
+						expected_advances[offset + index] = value.parse().unwrap();
+						advance_count += 1;
+					}
+				}
+				assert_eq!(
+					advance_count, 256,
+					"advance count for size {size}, style {name}"
+				);
+				for byte in 0..=u8::MAX {
+					assert_eq!(
+						font.measure(&[byte]),
+						expected_advances[usize::from(byte)],
+						"advance for byte {byte:02x}, size {size}, style {name}",
+					);
+				}
 				fonts.handles.entries.remove(&handle);
 			}
 		}
-		// Metrics and CP1252 advances from the FreeType v35 renderer with
-		// GOG Conquests/LSANS.TTF, in size and style order, as i32 LE words.
-		assert_eq!(
-			fingerprint(layout.into_iter().flat_map(i32::to_le_bytes)),
-			0xd320_3cae_e7c7_d6a5,
-		);
 
 		// Grayscale uses the Rust coverage baseline at both smoothing ranges.
 		// The one-bit masks come from FreeType v35's monochrome raster on the
-		// same font, including k's thin diagonal, n's arch and O's curves.
-		for (size, byte, mono, expected) in [
-			(7, b'M', false, (0, -6, 7, 6, 0xc1c9_07d7_6b8c_ac07)),
-			(7, b'M', true, (0, -6, 7, 6, 0xe313_059e_1616_b6a7)),
-			(10, b'n', false, (1, -6, 4, 6, 0xc55a_e06c_a423_3cf2)),
-			(16, b'k', false, (2, -13, 8, 13, 0x20e7_a878_db82_6026)),
-			(18, b'O', false, (1, -13, 12, 13, 0xeb4c_4f7e_9e0b_e1b3)),
-			(24, b'g', false, (1, -13, 12, 18, 0x83a4_e7fe_faa7_6e37)),
+		// same font, including k's thin diagonal, n's arch, and O's curves.
+		for (size, byte, mono, expected_geometry) in [
+			(7, b'M', false, (0, -6, 7, 6)),
+			(7, b'M', true, (0, -6, 7, 6)),
+			(10, b'n', false, (1, -6, 4, 6)),
+			(16, b'k', false, (2, -13, 8, 13)),
+			(18, b'O', false, (1, -13, 12, 13)),
+			(24, b'g', false, (1, -13, 12, 18)),
 		] {
 			let handle = fonts.create(b"Lucida Sans", size, false, false, false);
 			let glyph = fonts.instance(handle).unwrap().glyph(byte, mono);
-			let hash = fingerprint(glyph.coverage.iter().copied());
 			assert_eq!(
-				(glyph.left, glyph.top, glyph.width, glyph.height, hash),
-				expected,
-				"mask for byte {byte}, size {size}, mono {mono}",
+				(glyph.left, glyph.top, glyph.width, glyph.height),
+				expected_geometry,
+				"geometry for byte {byte}, size {size}, mono {mono}",
+			);
+			let section = baseline_section(
+				&baseline,
+				&format!("mask size={size} byte={byte:02x} mono={mono}"),
+			);
+			let expected_coverage: Vec<u8> = section
+				.split_whitespace()
+				.map(|value| u8::from_str_radix(value, 16).unwrap())
+				.collect();
+			assert_eq!(
+				glyph.coverage.as_slice(),
+				expected_coverage.as_slice(),
+				"coverage for byte {byte}, size {size}, mono {mono}",
 			);
 		}
 	}

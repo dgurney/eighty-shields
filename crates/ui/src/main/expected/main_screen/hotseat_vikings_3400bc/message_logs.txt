@@ -1,0 +1,29 @@
+slot=0 text="u" trailing_nonzero=[] x=36 y=9 from=-2147450881
+slot=1 text="B" trailing_nonzero=[] x=29 y=4 from=-2147450881
+slot=2 text="Rome founded" trailing_nonzero=[] x=22 y=-1 from=-2147450881
+slot=3 text="" trailing_nonzero=[] x=15 y=58 from=-2147450881
+slot=4 text="x" trailing_nonzero=[] x=8 y=53 from=-2147450881
+slot=5 text="y" trailing_nonzero=[] x=60 y=43 from=-2147450881
+slot=6 text="z" trailing_nonzero=[] x=53 y=38 from=-2147450881
+slot=7 text="A" trailing_nonzero=[] x=46 y=33 from=-2147450881
+slot=8 text="q" trailing_nonzero=[] x=39 y=28 from=-2147450881
+slot=9 text="r" trailing_nonzero=[] x=25 y=18 from=-2147450881
+slot=10 text="s" trailing_nonzero=[] x=18 y=13 from=-2147450881
+slot=11 text="t" trailing_nonzero=[] x=4 y=3 from=-2147450881
+slot=12 text="" trailing_nonzero=[]
+next_message=1 jump_at=0
+jump=0 jump_at=1 scroll=1920,0
+jump=1 jump_at=2 scroll=1344,0
+jump=2 jump_at=1 scroll=1920,0
+jump=3 jump_at=2 scroll=1344,0
+jump=4 jump_at=1 scroll=1920,0
+jump=5 jump_at=2 scroll=1344,0
+jump=6 jump_at=1 scroll=1920,0
+jump=7 jump_at=2 scroll=1344,0
+jump=8 jump_at=1 scroll=1920,0
+jump=9 jump_at=2 scroll=1344,0
+jump=10 jump_at=1 scroll=1920,0
+jump=11 jump_at=2 scroll=1344,0
+jump=12 jump_at=1 scroll=1920,0
+jump=13 jump_at=2 scroll=1344,0
+jump=14 jump_at=1 scroll=1920,0

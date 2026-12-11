@@ -980,4 +980,4 @@ impl Player {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

@@ -1,0 +1,50 @@
+U13 diplomacy path 0 C:\Civ3\art\Advisors\diplowinbox.pcx
+U13 diplomacy path 1 C:\Civ3\Art\Diplomacy\consider.pcx
+U13 diplomacy path 2 C:\Civ3\Art\Diplomacy\counter.pcx
+U13 diplomacy path 3 C:\Civ3\Art\Diplomacy\downarrow.pcx
+U13 diplomacy path 4 C:\Civ3\civ3PTW\Art\Diplomacy\MPcounter.pcx
+U13 diplomacy path 5 C:\Civ3\Art\Diplomacy\talk_offer.pcx
+U13 diplomacy path 6 Text\diplomacy.txt
+U13 diplomacy path 7 C:\Civ3\Art\Diplomacy\uparrow.pcx
+U13 diplomacy path 8 C:\Civ3\Art\Diplomacy\diplo_icons.pcx
+U13 diplomacy sprite talk 1024 768 1024x768x16 d0478edccc843887
+U13 diplomacy sprite proposal 1024 768 1024x768x16 acab9d2f40e00d17
+U13 diplomacy sprite trade 1024 768 1024x768x16 d2e84bb18f9cf428
+U13 diplomacy sprite up 26 24 1024x768x16 43357ac507c3313d
+U13 diplomacy sprite down 26 24 1024x768x16 3455e4de3e0911bd
+U13 diplomacy sprite person 1024 768 1024x768x16 6d847ea70b310e2a
+U13 diplomacy sprite expanded0 36 37 1024x768x16 ef96bc7769e20a7e
+U13 diplomacy sprite icon0 18 18 1024x768x16 47380b2076ae3a08
+U13 diplomacy sprite expanded1 36 37 1024x768x16 a71191f150d3013f
+U13 diplomacy sprite icon1 18 18 1024x768x16 46614683765eee60
+U13 diplomacy sprite expanded2 36 37 1024x768x16 6515de82d107e244
+U13 diplomacy sprite icon2 18 18 1024x768x16 5369f7b0598b64d8
+U13 diplomacy sprite expanded3 36 37 1024x768x16 4c3111ede7079f33
+U13 diplomacy sprite icon3 18 18 1024x768x16 fc70f8b86c3b1f36
+U13 diplomacy sprite expanded4 36 37 1024x768x16 eeb8fc7773ec7d8f
+U13 diplomacy sprite icon4 18 18 1024x768x16 cd2c738e53569e8a
+U13 diplomacy sprite expanded5 36 37 1024x768x16 7b297ba67eb4af9d
+U13 diplomacy sprite icon5 18 18 1024x768x16 a08d02b88df862b8
+U13 diplomacy sprite expanded6 36 37 1024x768x16 a0c841602e00bded
+U13 diplomacy sprite icon6 18 18 1024x768x16 f408a77d744eaaa1
+U13 diplomacy sprite expanded7 36 37 1024x768x16 d893e26f5fecad0b
+U13 diplomacy sprite icon7 18 18 1024x768x16 13b7af4dd463ef28
+U13 diplomacy sprite expanded8 36 37 1024x768x16 036f793c854bb2ea
+U13 diplomacy sprite icon8 18 18 1024x768x16 94998ec1924b108d
+U13 diplomacy sprite expanded9 36 37 1024x768x16 3404eb51b17447a3
+U13 diplomacy sprite icon9 18 18 1024x768x16 d96a7cd81a980d5d
+U13 diplomacy sprite expanded10 36 37 1024x768x16 e2a30100e68b8adf
+U13 diplomacy sprite icon10 18 18 1024x768x16 2176ac36f018ddba
+U13 diplomacy sprite advice 206 102 1024x768x16 4e380b3e972b5d6b
+U13 diplomacy mood 0 Gracious
+U13 diplomacy mood 1 Polite
+U13 diplomacy mood 2 Cautious
+U13 diplomacy mood 3 Annoyed
+U13 diplomacy mood 4 Furious
+U13 diplomacy categories: [Diplomatic Agreements] [Military Alliances] [Trade Embargos] [Maps] [Communications] [Resources] [Luxuries] [Gold] [Technology] [Cities] [Workers]
+U13 diplomacy items0: [Peace Treaty] [Mutual Protection Pact] [Right Of Passage]
+U13 diplomacy items1: [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the]
+U13 diplomacy items2: [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the] [vs. the]
+U13 diplomacy items3: [World Map] [Territory Map]
+U13 diplomacy items4: [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the] [with the]
+U13 diplomacy items7: [Per Turn] [Lump Sum]

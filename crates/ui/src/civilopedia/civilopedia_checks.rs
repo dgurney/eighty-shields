@@ -1,5 +1,5 @@
 //! Checks Civilopedia parsing, rendering, navigation, and diplomacy screen art
-//! loading on a committed save against expected FNV-1a 64 digests: each entry's
+//! loading on a committed save against readable expected lines: each entry's
 //! metadata and link tables, each entry's pages drawn via `show_entry` (with
 //! modal depth at its limit so no modal loop runs), state and surface digests
 //! along a history walk, and the diplomacy screen's art tables and names.
@@ -307,15 +307,6 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	lines
 }
 
-fn digest_lines(lines: &[String]) -> u64 {
-	let mut h = Fnv::new();
-	for line in lines {
-		h.bytes(line.as_bytes());
-		h.bytes(b"\n");
-	}
-	h.0
-}
-
 #[test]
 fn civilopedia_and_diplomacy_checks() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
@@ -389,25 +380,25 @@ fn civilopedia_and_diplomacy_checks() {
 	let diplomacy_lines = diplomacy(cx);
 
 	assert_eq!(count, 480);
-	assert_eq!(
-		format!("{:016x}", digest_lines(&entry_lines)),
-		"cb261d7bde2203d0",
-		"the entries"
+	civ3_game::testing::assert_lines(
+		"civilopedia_entries_expected.txt",
+		entry_lines,
+		include_str!("civilopedia_entries_expected.txt").lines(),
 	);
-	assert_eq!(
-		format!("{:016x}", digest_lines(&page_lines)),
-		"c3ed4bf80db334ef",
-		"the pages"
+	civ3_game::testing::assert_lines(
+		"civilopedia_pages_expected.txt",
+		page_lines,
+		include_str!("civilopedia_pages_expected.txt").lines(),
 	);
-	assert_eq!(
-		format!("{:016x}", digest_lines(&navigation_lines)),
-		"aace48e94ffc0bb7",
-		"the navigation"
+	civ3_game::testing::assert_lines(
+		"civilopedia_navigation_expected.txt",
+		navigation_lines,
+		include_str!("civilopedia_navigation_expected.txt").lines(),
 	);
-	assert_eq!(
-		format!("{:016x}", digest_lines(&diplomacy_lines)),
-		"fdf035f5a817ff33",
-		"the diplomacy screen's art"
+	civ3_game::testing::assert_lines(
+		"civilopedia_diplomacy_expected.txt",
+		diplomacy_lines,
+		include_str!("civilopedia_diplomacy_expected.txt").lines(),
 	);
 
 	// Its entries freed with it: the 17 sections' lists, and the scroll bar

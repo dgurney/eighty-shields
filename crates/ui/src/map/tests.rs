@@ -1,9 +1,10 @@
-//! Checks map rendering and coordinate projection against expected FNV-1a 64
-//! digests: a synthetically generated world drawn across four passes (tiles
-//! and fog) plus two info tiles, hashing each pixel's two bytes row by row,
-//! and main-screen tile-to-point projection across three views and both zoom
-//! levels. Cases that require install assets skip without `CIV3_DIR`.
+//! Checks map rendering and coordinate projection: a synthetically generated
+//! world drawn across four passes (tiles and fog) plus two info tiles, hashing
+//! each pixel's two bytes row by row, and main-screen tile-to-point projection
+//! across three views and both zoom levels against explicit coordinates. Cases
+//! that require install assets skip without `CIV3_DIR`.
 
+use std::fmt::Write;
 use std::path::PathBuf;
 
 use civ3_engine::flc::Palette;
@@ -204,25 +205,26 @@ fn map_draws_expected_pixels() {
 		draw_info_tile(cx, 2, 0x200, 0x137, own, 0, 39);
 	});
 	assert_eq!(digest(cx, 1024, 768), 0x8a08_efb1_3e45_f409);
-	assert_eq!(points_digest(cx), 0x7b0d_c938_ae51_a8d9);
+	civ3_game::testing::assert_expected(
+		"points_expected.txt",
+		&points(cx),
+		include_str!("points_expected.txt"),
+	);
 }
 
 /// The main screen's points of tiles on and off the map, for three views
 /// (left, right, top, bottom, scroll x and y) of each zoom.
-fn points_digest(cx: &mut UiCx<'_>) -> u64 {
-	let mut hash = 0xcbf2_9ce4_8422_2325u64;
-	let mut mix = |v: i32| {
-		for b in v.to_le_bytes() {
-			hash ^= u64::from(b);
-			hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-		}
-	};
+fn points(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
 	let id = cx.ui.main_screen.id;
-	for v in [
+	for (view, v) in [
 		[10, 28, 8, 32, 0x123, 0x45],
 		[35, 5, 0, 20, 0x2f1, 0x7],
 		[0, 18, 30, 39, 0, 0x30],
-	] {
+	]
+	.into_iter()
+	.enumerate()
+	{
 		let screen = cx.ui.windows.part_mut::<MainScreen>(id);
 		screen.screen_tile_left = v[0];
 		screen.screen_tile_right = v[1];
@@ -235,19 +237,30 @@ fn points_digest(cx: &mut UiCx<'_>) -> u64 {
 			for y in (-2..42).step_by(3) {
 				for x in (-3..43).step_by(2) {
 					let (sx, sy) = MainScreen::tile_to_point(cx, id, x, y);
-					mix(sx);
-					mix(sy);
+					writeln!(
+						out,
+						"view={view} zoomed={zoomed} tile={x},{y} point={sx},{sy}"
+					)
+					.unwrap();
 				}
 			}
 		}
 	}
-	hash
+	out
+}
+
+struct ExpectedUnits {
+	visibility: &'static str,
+	selection: &'static str,
+	collection: &'static str,
+	frames: &'static str,
+	pixels: u64,
 }
 
 /// Draws two views (player, zoomed out, grid, tile bounds, and scroll) of
 /// every map layer except cities plus fog on committed saves (with destroyed-
 /// city sprites cleared since interface art is not loaded), checking pixel
-/// digests.
+/// digests and independently readable unit-query outputs.
 #[test]
 fn saved_maps_draw_expected_pixels() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
@@ -259,29 +272,29 @@ fn saved_maps_draw_expected_pixels() {
 		(1, 0, 1, [20, 38, 20, 44, 0x523, 0x345]),
 		(2, 1, 0, [0, 36, 0, 48, 0x40, 0x2]),
 	];
-	// Each save's views' digests, then its units' (units_digests).
+	// Each save's view pixel digests and independent unit-query expectations.
 	for (file, expected, units) in [
 		(
 			"benchmark_civ3complete.SAV",
 			[0x6526_10b3_0939_e235u64, 0xce2b_9685_0bc6_d4e4],
-			[
-				0x7c32_7e80_d0cc_1444u64,
-				0x21df_655b_941a_2701,
-				0x0a3c_5c1b_03fc_14b3,
-				0x249c_d7d5_93b5_97df,
-				0xa272_9697_fbe6_d3a3,
-			],
+			ExpectedUnits {
+				visibility: include_str!("benchmark_unit_visibility_expected.txt"),
+				selection: include_str!("benchmark_unit_selection_expected.txt"),
+				collection: include_str!("benchmark_animator_collection_expected.txt"),
+				frames: include_str!("benchmark_frame_rectangles_expected.txt"),
+				pixels: 0xa272_9697_fbe6_d3a3,
+			},
 		),
 		(
 			"huns_fall_of_rome_battles.SAV",
 			[0xc3e8_33b5_5ee4_e32e, 0xef43_8bdd_ff69_a698],
-			[
-				0x02db_54bf_989e_e174,
-				0x0f7d_c8bf_3cdc_09a3,
-				0x7395_d93b_d317_6b92,
-				0x79a0_b0d3_4b66_f563,
-				0x2cd0_3810_a0a4_680e,
-			],
+			ExpectedUnits {
+				visibility: include_str!("huns_unit_visibility_expected.txt"),
+				selection: include_str!("huns_unit_selection_expected.txt"),
+				collection: include_str!("huns_animator_collection_expected.txt"),
+				frames: include_str!("huns_frame_rectangles_expected.txt"),
+				pixels: 0x2cd0_3810_a0a4_680e,
+			},
 		),
 	] {
 		let scratch = civ3_game::testing::load::Scratch::new(&format!("map-view-{file}"));
@@ -346,15 +359,39 @@ fn saved_maps_draw_expected_pixels() {
 			let got = digest(cx, 1024, 768);
 			assert_eq!(got, expected, "{file}, player {player}: {got:#018x}");
 		}
-		assert_eq!(units_digests(cx), units, "{file}");
+		let UnitResults {
+			visibility,
+			selection,
+			collection,
+			frames,
+			pixels,
+		} = unit_results(cx);
+		for (category, actual, expected) in [
+			("unit visibility", visibility, units.visibility),
+			("unit selection", selection, units.selection),
+			("animator collection", collection, units.collection),
+			("frame rectangles", frames, units.frames),
+		] {
+			civ3_game::testing::assert_expected(&format!("{file}: {category}"), &actual, expected);
+		}
+		assert_eq!(pixels, units.pixels, "{file}: unit rendering");
 	}
 }
 
-/// Computes cumulative digests of unit visibility (`unit_seen_by`), tile unit
-/// selection for player 1 with no unit selected (`MainScreen::unit_at`),
-/// animator unit collection (`Animator::collect_units`), frame rectangles
-/// (`unit_frame_rect`), and unit rendering (`unit_draw`).
-fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
+struct UnitResults {
+	visibility: String,
+	selection: String,
+	collection: String,
+	frames: String,
+	pixels: u64,
+}
+
+/// Records unit visibility (`unit_seen_by`), tile unit selection for player 1
+/// with no unit selected (`MainScreen::unit_at`), animator unit collection
+/// (`Animator::collect_units`), and frame rectangles (`unit_frame_rect`) as
+/// independent labeled outputs. Unit rendering (`unit_draw`) keeps its pixel
+/// digest.
+fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 	use civ3_engine::animation::Animation;
 	use civ3_game::biq::unit_type::UnitType;
 	use civ3_game::engine::graphics::unit_art::AnimationAt;
@@ -365,38 +402,31 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 	use crate::engine::graphics::animation_step::AnimationStep;
 	use crate::map::animator::{animator, unit_seen_by};
 	use crate::map::unit_draw::{unit_draw, unit_frame_rect};
-	struct Fnv(u64);
-	impl Fnv {
-		fn mix(&mut self, v: i32) {
-			for b in v.to_le_bytes() {
-				self.0 ^= u64::from(b);
-				self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
-			}
-		}
-	}
-	let mut h = Fnv(0xcbf2_9ce4_8422_2325);
+
+	let mut visibility = String::new();
 	for id in 0..=cx.gs.unit_list.last {
 		let Some(u) = civ3_game::state::find_unit(cx.gs, id) else {
 			continue;
 		};
 		for p in 0..8 {
-			h.mix(i32::from(unit_seen_by(cx.gs, u, p, -1, -1)));
+			let seen = unit_seen_by(cx.gs, u, p, -1, -1);
+			writeln!(visibility, "unit={id} player={p} seen={seen}").unwrap();
 		}
 	}
-	let seen = h.0;
 	let id = cx.ui.main_screen.id;
 	cx.ui.windows.part_mut::<MainScreen>(id).screen_player = 1;
 	let (width, height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
+	let mut selection = String::from("player=1\n");
 	for y in 0..height {
 		for x in 0..width {
 			if (x + y) & 1 != 0 {
 				continue;
 			}
 			let u = MainScreen::unit_at(cx, id, x, y, None);
-			h.mix(u.map_or(-1, |u| cx.gs.units[u].id));
+			let selected = u.map_or(-1, |u| cx.gs.units[u].id);
+			writeln!(selection, "tile={x},{y} unit={selected}").unwrap();
 		}
 	}
-	let shown = h.0;
 
 	let screen = cx.ui.windows.part_mut::<MainScreen>(id);
 	screen.screen_tile_left = 0;
@@ -405,12 +435,12 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 	screen.screen_tile_bottom = height - 1;
 	Animator::collect_units(cx);
 	let a = animator(cx.ui);
-	h.mix(a.timer_count);
-	for timer in &a.timers[..a.timer_count as usize] {
-		let u = timer.expect("a gathered unit");
-		h.mix(cx.gs.units[u].id);
+	let mut collection = String::new();
+	writeln!(collection, "timer_count={}", a.timer_count).unwrap();
+	for (timer, timer_unit) in a.timers[..a.timer_count as usize].iter().enumerate() {
+		let u = timer_unit.expect("a gathered unit");
+		writeln!(collection, "timer={timer} unit={}", cx.gs.units[u].id).unwrap();
 	}
-	let collected = h.0;
 
 	// Draw gathered units zoomed in, then zoomed out, on a 7x5 grid over a
 	// black surface without selection ovals (whose sprites are not loaded).
@@ -425,13 +455,14 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 		});
 	}
 	cx.with_surface(screen, |calls, s| s.clear(calls.es(), 0x8000_0000));
-	let mut rects = Fnv(0xcbf2_9ce4_8422_2325);
+	let mut frames = String::new();
 	with_own_surface(cx, |cx, own| {
 		cx.with_surface(own, |calls, s| s.clear(calls.es(), 0x8000_0000));
 		for zoomed in 0..2u8 {
 			cx.gs.scenario.map_zoomed = zoomed;
 			for k in 0..animator(cx.ui).timer_count {
 				let u = animator(cx.ui).timers[k as usize].expect("a gathered unit");
+				let unit = cx.gs.units[u].id;
 				Animation::decode_frame(cx, AnimationAt::Unit(u), 0, -1);
 				if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
 					let top = cx.gs.units[u].army_top_defender;
@@ -441,7 +472,7 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 				}
 				let a = &cx.gs.units[u].animation;
 				if a.holds_art == 0 {
-					rects.mix(-1);
+					writeln!(frames, "zoomed={zoomed} timer={k} unit={unit} rect=none").unwrap();
 					continue;
 				}
 				let (ax, ay) = if zoomed != 0 {
@@ -452,9 +483,12 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 				let vx = ax - (128 + 128 * (k % 7));
 				let vy = ay - (96 + 128 * (k / 7 % 5));
 				let r = unit_frame_rect(cx, u, vx, vy);
-				for v in [r.left, r.top, r.right, r.bottom] {
-					rects.mix(v);
-				}
+				writeln!(
+					frames,
+					"zoomed={zoomed} timer={k} unit={unit} left={} top={} right={} bottom={}",
+					r.left, r.top, r.right, r.bottom
+				)
+				.unwrap();
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 				let alone = !(0..=cx.gs.unit_list.last).any(|id| {
 					civ3_game::state::find_unit(cx.gs, id)
@@ -464,7 +498,13 @@ fn units_digests(cx: &mut UiCx<'_>) -> [u64; 5] {
 			}
 		}
 	});
-	[seen, shown, collected, rects.0, digest(cx, 1024, 768)]
+	UnitResults {
+		visibility,
+		selection,
+		collection,
+		frames,
+		pixels: digest(cx, 1024, 768),
+	}
 }
 
 #[test]

@@ -1,32 +1,30 @@
-//! The victory's checks on pseudo-random players, which the turn loop's
-//! tests run in their sequence of draws (`turn_loop::tests`): the victory
-//! points, a conquest, the space race, the wonders, the domination and the
-//! score at the turn limit, outside alliances.
+//! Generated victory checks cover both winners and games that continue,
+//! including the separate return value of the turn-limit check.
+
+use std::fmt::Write as _;
+
+use civ3_engine::state::EngineState;
 
 use super::{Check, Counts};
-use crate::state::Cx;
+use crate::state::{Cx, GameState};
+use crate::testing::{Headless, Lcg};
 
-fn mix(h: u64, v: i32) -> u64 {
-	let mut h = h;
-	for b in (v as u32).to_le_bytes() {
-		h ^= u64::from(b);
-		h = h.wrapping_mul(0x0000_0100_0000_01b3);
-	}
-	h
-}
-
-/// The digest of 600 checks, from the generator's `state`, which it leaves
-/// where the checks' draws end.
-pub(crate) fn digest(cx: &mut Cx<'_>, state: &mut u32) -> u64 {
-	let mut next = || {
-		*state = state.wrapping_mul(1_103_515_245).wrapping_add(12345);
-		*state >> 8
+#[test]
+fn generated_victory_outcomes() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Headless::default();
+	let cx = &mut Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
 	};
-	let mut h = 0xcbf2_9ce4_8422_2325;
+	let mut r = Lcg::new(0x0b1d_b133);
+	let mut actual = String::new();
 	let gs = &mut *cx.gs;
 	gs.scenario.resize_buildings(12);
 	for b in gs.scenario.buildings.as_mut().unwrap() {
-		b.characteristics = next() & 4;
+		b.characteristics = r.next() & 4;
 	}
 	gs.game.wonders_built = Some(vec![0; 12]);
 	gs.scenario.rules.spaceship_part_count = 3;
@@ -34,53 +32,53 @@ pub(crate) fn digest(cx: &mut Cx<'_>, state: &mut u32) -> u64 {
 	for p in gs.players.iter_mut() {
 		p.spaceship_parts = Some(vec![0; 3]);
 	}
-	for _ in 0..600 {
+	for case in 0..600 {
 		let gs = &mut *cx.gs;
 		let g = &mut gs.game;
-		g.player_bits = (next() << 8 ^ next()) | 1;
-		if next() % 3 == 0 {
+		g.player_bits = (r.next() << 8 ^ r.next()) | 1;
+		if r.next() % 3 == 0 {
 			g.player_bits &= 0x0000_0105;
 		}
-		g.flags = if next() % 2 != 0 { 0x26000 } else { 0 };
-		g.victory_point_limit = (next() % 500) as i32;
-		g.unknown_340[3] = (next() % 100) as i32;
-		g.unknown_340[4] = (next() % 100) as i32;
-		g.turn = (next() % 3) as i32;
-		g.turn_limit = (next() % 3) as i32;
+		g.flags = if r.next() % 2 != 0 { 0x26000 } else { 0 };
+		g.victory_point_limit = (r.next() % 500) as i32;
+		g.unknown_340[3] = (r.next() % 100) as i32;
+		g.unknown_340[4] = (r.next() % 100) as i32;
+		g.turn = (r.next() % 3) as i32;
+		g.turn_limit = (r.next() % 3) as i32;
 		g.end_kind = -1;
 		g.winner = -1;
 		for (p, pl) in gs.players.iter_mut().enumerate() {
 			pl.id = p as i32;
-			pl.victory_points[0] = (next() % 600) as i32 - 50;
-			pl.score.set(((next() % 2000) as i32 - 100) as f32 * 0.25);
+			pl.victory_points[0] = (r.next() % 600) as i32 - 50;
+			pl.score.set(((r.next() % 2000) as i32 - 100) as f32 * 0.25);
 			for part in pl.spaceship_parts.as_mut().unwrap() {
-				*part = (next() % 4) as i16;
+				*part = (r.next() % 4) as i16;
 			}
 		}
 		for part in gs.scenario.rules.spaceship_parts.as_mut().unwrap() {
-			*part = (next() % 4) as i32;
+			*part = (r.next() % 4) as i32;
 		}
 		for built in gs.game.wonders_built.as_mut().unwrap() {
-			*built = u8::from(next() % 4 != 0);
+			*built = u8::from(r.next() % 4 != 0);
 		}
 		let mut counts = Counts {
 			counts: [0; 0x40 + 0x100],
 		};
 		let (mut total_land, mut total_people) = (0, 0);
 		for p in 0..32 {
-			counts.counts[p] = (next() % 40) as i32;
-			counts.counts[0x40 + p] = (next() % 300) as i32;
+			counts.counts[p] = (r.next() % 40) as i32;
+			counts.counts[0x40 + p] = (r.next() % 300) as i32;
 			total_people += counts.counts[p];
 			total_land += counts.counts[0x40 + p];
 		}
-		total_land += (next() % 500) as i32;
+		total_land += (r.next() % 500) as i32;
 		let k = Check {
 			alliances: false,
 			counts,
 			total_land,
 			total_people,
 		};
-		let kind = next() % 6;
+		let kind = r.next() % 6;
 		let mut result = 0;
 		match kind {
 			0 => k.victory_points(cx),
@@ -90,10 +88,24 @@ pub(crate) fn digest(cx: &mut Cx<'_>, state: &mut u32) -> u64 {
 			4 => k.domination(cx),
 			_ => result = i32::from(k.score(cx)),
 		}
-		h = mix(h, kind as i32);
-		h = mix(h, cx.gs.game.end_kind);
-		h = mix(h, cx.gs.game.winner);
-		h = mix(h, result);
+		let condition = [
+			"points",
+			"conquest",
+			"space",
+			"wonders",
+			"domination",
+			"score",
+		][kind as usize];
+		writeln!(
+			actual,
+			"case={case} check={condition} end_kind={} winner={} score_return={result}",
+			cx.gs.game.end_kind, cx.gs.game.winner
+		)
+		.unwrap();
 	}
-	h
+	crate::testing::assert_expected(
+		"expected_victories.txt",
+		&actual,
+		include_str!("expected_victories.txt"),
+	);
 }

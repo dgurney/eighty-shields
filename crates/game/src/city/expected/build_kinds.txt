@@ -1,0 +1,91 @@
+normal/often are governor production-category bit masks.
+building 00: normal=0x3fe3 often=0x3fe3
+building 01: normal=0x7fe3 often=0x7fe3
+building 02: normal=0x7fe3 often=0x7fe3
+building 03: normal=0x3fa3 often=0x3fbb
+building 04: normal=0x3fe7 often=0x3fff
+building 05: normal=0x1fe7 often=0x1fff
+building 06: normal=0x7fe7 often=0x7fff
+building 07: normal=0x3fe7 often=0x3fff
+building 08: normal=0x7fe7 often=0x7fff
+building 09: normal=0x7fe7 often=0x7fe7
+building 10: normal=0x3fe7 often=0x3fff
+building 11: normal=0x1fe7 often=0x1fff
+building 12: normal=0x7fe7 often=0x7fff
+building 13: normal=0x3fe7 often=0x3fe7
+building 14: normal=0x3fe7 often=0x3fff
+building 15: normal=0x3fe7 often=0x3fff
+building 16: normal=0x3fa3 often=0x3fbb
+building 17: normal=0x7fe7 often=0x7fff
+building 18: normal=0x3fa3 often=0x3fbb
+building 19: normal=0x3fe3 often=0x3ffb
+building 20: normal=0x3fe7 often=0x3fe7
+building 21: normal=0x1fe7 often=0x1fe7
+building 22: normal=0x3fa7 often=0x3fbf
+building 23: normal=0x3fa3 often=0x3fa3
+building 24: normal=0x3fa7 often=0x3fbf
+building 25: normal=0x3fe3 often=0x3fe3
+building 26: normal=0x3fa7 often=0x3fbf
+building 27: normal=0x3fe7 often=0x3fe7
+building 28: normal=0x3fe7 often=0x3fff
+building 29: normal=0x3fe7 often=0x3fff
+building 30: normal=0x5fe7 often=0x5fff
+building 31: normal=0x7fe7 often=0x7fff
+building 32: normal=0x3fe7 often=0x3fe7
+building 33: normal=0x3fe7 often=0x3fff
+building 34: normal=0x3fe3 often=0x3ffb
+building 35: normal=0x7fe7 often=0x7fff
+building 36: normal=0x1fe7 often=0x1fe7
+building 37: normal=0x7fe7 often=0x7fe7
+building 38: normal=0x7fe7 often=0x7fff
+building 39: normal=0x3fe7 often=0x3fe7
+unit_type 00: normal=0x0069 often=0x20ed
+unit_type 01: normal=0x206c often=0x20ec
+unit_type 02: normal=0x0075 often=0x3df5
+unit_type 03: normal=0x204f often=0x20cf
+unit_type 04: normal=0x006e often=0x20ee
+unit_type 05: normal=0x007d often=0x3dfd
+unit_type 06: normal=0x2067 often=0x2067
+unit_type 07: normal=0x2075 often=0x3df5
+unit_type 08: normal=0x0065 often=0x2065
+unit_type 09: normal=0x0064 often=0x2064
+unit_type 10: normal=0x006d often=0x20ed
+unit_type 11: normal=0x0045 often=0x2045
+unit_type 12: normal=0x202b often=0x20ef
+unit_type 13: normal=0x206f often=0x20ef
+unit_type 14: normal=0x0025 often=0x2025
+unit_type 15: normal=0x203d often=0x3dbd
+unit_type 16: normal=0x0055 often=0x3dd5
+unit_type 17: normal=0x207f often=0x3dff
+unit_type 18: normal=0x2067 often=0x2067
+unit_type 19: normal=0x0067 often=0x2067
+unit_type 20: normal=0x0075 often=0x3df5
+unit_type 21: normal=0x206f often=0x20ef
+unit_type 22: normal=0x007c often=0x3dfc
+unit_type 23: normal=0x0079 often=0x3dfd
+unit_type 24: normal=0x006d often=0x20ed
+unit_type 25: normal=0x202e often=0x20ae
+unit_type 26: normal=0x005d often=0x3ddd
+unit_type 27: normal=0x007f often=0x3dff
+unit_type 28: normal=0x003f often=0x3dbf
+unit_type 29: normal=0x007d often=0x1dfd
+tech 00: kinds=0x7fff
+tech 01: kinds=0x7fff
+tech 02: kinds=0x3fff
+tech 03: kinds=0x7fff
+tech 04: kinds=0x3ffb
+tech 05: kinds=0x3fff
+tech 06: kinds=0x3fff
+tech 07: kinds=0x7fff
+tech 08: kinds=0x3fff
+tech 09: kinds=0x7fff
+tech 10: kinds=0x3fff
+tech 11: kinds=0x3fff
+tech 12: kinds=0x7fff
+tech 13: kinds=0x7fff
+tech 14: kinds=0x7fff
+tech 15: kinds=0x7fff
+tech 16: kinds=0x7fff
+tech 17: kinds=0x3fff
+tech 18: kinds=0x3ddf
+tech 19: kinds=0x3fff

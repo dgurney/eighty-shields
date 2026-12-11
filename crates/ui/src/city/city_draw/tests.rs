@@ -2,8 +2,8 @@
 //! each save's first cities, draws onto a screen-sized surface: citizen heads
 //! (without city-screen mood icons) with grid hit testing, HUD icons with grid
 //! hit testing, and framed city sprites at both map scales, then compares
-//! FNV-1a 64 digests of the pixel output and hit lists. Skipped without
-//! `CIV3_DIR`.
+//! labeled state and hit-result vectors and an FNV-1a 64 digest of the pixels.
+//! Skipped without `CIV3_DIR`.
 
 use std::path::Path;
 
@@ -15,7 +15,7 @@ use crate::art::scenario_art::{CitizenArts, unit_art_load_palettes};
 use crate::city::city_draw::{
 	city_citizen_at, city_draw_citizens, draw_framed, draw_hud_icon, hud_icon_at,
 };
-use crate::city::saved_games::{children, load, pixels_digest, report, words_digest};
+use crate::city::saved_games::{children, load, pixels_digest, report};
 use crate::engine::form::SurfaceAt;
 use crate::state::UiCx;
 
@@ -32,9 +32,17 @@ const SAVES: [(&str, i32); 6] = [
 /// The child's environment variable that names its save.
 const CHILD_SAVE: &str = "CIV3R_CITY_DRAW_CHILD_SAVE";
 
-/// The city of the city list's slot `slot` drawn on `at`: its line of
-/// results.
-fn draw(cx: &mut UiCx<'_>, at: SurfaceAt, save: &str, slot: i32) -> Option<String> {
+/// Appends a vector in indexed chunks so expected-output diffs identify values.
+fn append_words(lines: &mut Vec<String>, prefix: &str, name: &str, words: &[i32]) {
+	for (index, chunk) in words.chunks(16).enumerate() {
+		let start = index * 16;
+		let end = start + chunk.len();
+		lines.push(format!("{prefix} {name}[{start}..{end}]={chunk:?}"));
+	}
+}
+
+/// The city of the city list's slot `slot` drawn on `at`: its lines of results.
+fn draw(cx: &mut UiCx<'_>, at: SurfaceAt, save: &str, slot: i32) -> Option<Vec<String>> {
 	let city = cx.gs.city_list.object(slot)?;
 	cx.with_surface(at, |calls, s| s.fill(calls.es(), 0, 0, 0x400, 0x300, 0));
 	let mut rect = UiRect {
@@ -62,13 +70,12 @@ fn draw(cx: &mut UiCx<'_>, at: SurfaceAt, save: &str, slot: i32) -> Option<Strin
 	draw_framed(cx, city, at, 400, 400, 1, 1, 1);
 	draw_framed(cx, city, at, 600, 400, 1, 1, 2);
 	let pixels = pixels_digest(cx, at);
-	Some(format!(
-		"{save} {} heads={:016x} hud={:016x} hits={:016x} pixels={pixels:016x}",
-		cx.gs.cities[city].id,
-		words_digest(&heads),
-		words_digest(&hud),
-		words_digest(&hits),
-	))
+	let prefix = format!("{save} {}", cx.gs.cities[city].id);
+	let mut lines = vec![format!("{prefix} pixels={pixels:016x}")];
+	append_words(&mut lines, &prefix, "heads", &heads);
+	append_words(&mut lines, &prefix, "hud", &hud);
+	append_words(&mut lines, &prefix, "hits", &hits);
+	Some(lines)
 }
 
 /// The cities of `save` drawn in this process: their lines of results.
@@ -88,6 +95,7 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 	cx.with_surface(at, |calls, s| s.init(calls, 0x400, 0x300, 16, 1, 0));
 	(0..count)
 		.filter_map(|slot| draw(&mut cx, at, save, slot))
+		.flatten()
 		.collect()
 }
 
@@ -109,7 +117,5 @@ fn city_parts_draw_saves() {
 		CHILD_SAVE,
 		&names,
 	);
-	let actual = lines.join("\n");
-	let expected = include_str!("expected.txt").trim_end();
-	assert_eq!(actual, expected);
+	civ3_game::testing::assert_lines("city_draw", lines, include_str!("expected.txt").lines());
 }

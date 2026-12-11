@@ -1,0 +1,104 @@
+player=0 contacts=3 wars=2 current_wars=5 pacts=6
+  good=0 imports=true spare_sources=6 export_offers=4 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=1 imports=true spare_sources=3 export_offers=7 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=2 imports=true spare_sources=3 export_offers=7 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=3 imports=true spare_sources=2 export_offers=7 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=4 imports=true spare_sources=3 export_offers=9 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=5 imports=true spare_sources=4 export_offers=6 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+player=1 contacts=2 wars=3 current_wars=3 pacts=4
+  good=0 imports=true spare_sources=3 export_offers=7 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=1 imports=true spare_sources=1 export_offers=3 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=2 imports=true spare_sources=4 export_offers=7 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+  good=3 imports=true spare_sources=1 export_offers=8 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=4 imports=true spare_sources=2 export_offers=8 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+  good=5 imports=true spare_sources=2 export_offers=9 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+player=2 contacts=2 wars=1 current_wars=3 pacts=6
+  good=0 imports=true spare_sources=4 export_offers=5 uses_received=false
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=120
+  good=1 imports=true spare_sources=1 export_offers=11 uses_received=false
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=120
+  good=2 imports=true spare_sources=7 export_offers=6 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=3 imports=true spare_sources=3 export_offers=6 uses_received=false
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=120
+  good=4 imports=true spare_sources=2 export_offers=4 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=5 imports=true spare_sources=3 export_offers=4 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+player=3 contacts=3 wars=2 current_wars=4 pacts=5
+  good=0 imports=true spare_sources=4 export_offers=8 uses_received=false
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=120
+  good=1 imports=true spare_sources=1 export_offers=6 uses_received=false
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=120
+  good=2 imports=false spare_sources=0 export_offers=6 uses_received=false
+    luxury_value_base=100 luxury_value_offered=100 luxury_value_offered_and_received=100
+  good=3 imports=true spare_sources=5 export_offers=8 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=4 imports=true spare_sources=3 export_offers=5 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=5 imports=true spare_sources=4 export_offers=8 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+player=4 contacts=2 wars=2 current_wars=4 pacts=5
+  good=0 imports=true spare_sources=2 export_offers=6 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=1 imports=false spare_sources=0 export_offers=9 uses_received=false
+    luxury_value_base=80 luxury_value_offered=80 luxury_value_offered_and_received=80
+  good=2 imports=true spare_sources=3 export_offers=7 uses_received=true
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=0
+  good=3 imports=true spare_sources=1 export_offers=6 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=4 imports=true spare_sources=3 export_offers=12 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+  good=5 imports=true spare_sources=6 export_offers=6 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+player=5 contacts=2 wars=0 current_wars=3 pacts=3
+  good=0 imports=true spare_sources=4 export_offers=6 uses_received=false
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=120
+  good=1 imports=true spare_sources=3 export_offers=8 uses_received=false
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=120
+  good=2 imports=true spare_sources=3 export_offers=10 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=3 imports=true spare_sources=1 export_offers=4 uses_received=true
+    luxury_value_base=120 luxury_value_offered=0 luxury_value_offered_and_received=0
+  good=4 imports=true spare_sources=3 export_offers=6 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+  good=5 imports=true spare_sources=3 export_offers=9 uses_received=false
+    luxury_value_base=100 luxury_value_offered=0 luxury_value_offered_and_received=100
+player=6 contacts=2 wars=1 current_wars=4 pacts=4
+  good=0 imports=false spare_sources=0 export_offers=0 uses_received=false
+    luxury_value_base=0 luxury_value_offered=80 luxury_value_offered_and_received=0
+  good=1 imports=false spare_sources=0 export_offers=0 uses_received=false
+    luxury_value_base=0 luxury_value_offered=80 luxury_value_offered_and_received=0
+  good=2 imports=false spare_sources=0 export_offers=0 uses_received=false
+    luxury_value_base=0 luxury_value_offered=60 luxury_value_offered_and_received=0
+  good=3 imports=false spare_sources=0 export_offers=0 uses_received=false
+    luxury_value_base=0 luxury_value_offered=60 luxury_value_offered_and_received=0
+  good=4 imports=false spare_sources=0 export_offers=0 uses_received=false
+    luxury_value_base=0 luxury_value_offered=60 luxury_value_offered_and_received=0
+  good=5 imports=false spare_sources=0 export_offers=0 uses_received=false
+    luxury_value_base=0 luxury_value_offered=40 luxury_value_offered_and_received=0
+player=7 contacts=1 wars=2 current_wars=4 pacts=5
+  good=0 imports=true spare_sources=2 export_offers=4 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=1 imports=true spare_sources=3 export_offers=6 uses_received=false
+    luxury_value_base=80 luxury_value_offered=0 luxury_value_offered_and_received=80
+  good=2 imports=true spare_sources=5 export_offers=11 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+  good=3 imports=true spare_sources=1 export_offers=12 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+  good=4 imports=true spare_sources=4 export_offers=4 uses_received=false
+    luxury_value_base=60 luxury_value_offered=0 luxury_value_offered_and_received=60
+  good=5 imports=true spare_sources=2 export_offers=7 uses_received=false
+    luxury_value_base=40 luxury_value_offered=0 luxury_value_offered_and_received=40

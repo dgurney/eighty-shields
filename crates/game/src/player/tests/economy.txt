@@ -1,0 +1,128 @@
+economy player=0 cities_gold=13 corruption=11 gold_paid=12 computed_income=22 gnp=28 total_income=51 expenses=12 maintenance_free_units=2
+government_support player=0 government=0 free_units=9 spare_support=9 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=4
+government_support player=0 government=1 free_units=8 spare_support=8 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=3
+government_support player=0 government=2 free_units=5 spare_support=5 units_maintenance=0 improvements_maintenance=5 support_cost=0 support_free=0
+government_support player=0 government=3 free_units=9 spare_support=9 units_maintenance=0 improvements_maintenance=5 support_cost=2 support_free=4
+government_support player=0 government=4 free_units=5 spare_support=5 units_maintenance=0 improvements_maintenance=5 support_cost=0 support_free=0
+recomputed_maintenance player=0 city=0 upkeep=9
+recomputed_maintenance player=0 city=1 upkeep=1
+recomputed_maintenance player=0 city=2 upkeep=3
+recomputed_maintenance player=0 city=3 upkeep=7
+recomputed_maintenance player=0 city=4 upkeep=2
+recomputed_maintenance player=0 city=5 upkeep=2
+recomputed_maintenance player=0 city=6 upkeep=8
+recomputed_maintenance player=0 city=7 upkeep=1
+recomputed_maintenance player=0 city=8 upkeep=2
+recomputed_maintenance player=0 city=9 upkeep=5
+economy player=1 cities_gold=14 corruption=0 gold_paid=11 computed_income=20 gnp=13 total_income=64 expenses=11 maintenance_free_units=1
+government_support player=1 government=0 free_units=2 spare_support=1 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=2
+government_support player=1 government=1 free_units=3 spare_support=2 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=3
+government_support player=1 government=2 free_units=0 spare_support=0 units_maintenance=0 improvements_maintenance=2 support_cost=0 support_free=0
+government_support player=1 government=3 free_units=2 spare_support=1 units_maintenance=0 improvements_maintenance=2 support_cost=2 support_free=2
+government_support player=1 government=4 free_units=0 spare_support=0 units_maintenance=0 improvements_maintenance=2 support_cost=0 support_free=0
+recomputed_maintenance player=1 city=0 upkeep=9
+recomputed_maintenance player=1 city=1 upkeep=1
+recomputed_maintenance player=1 city=2 upkeep=3
+recomputed_maintenance player=1 city=3 upkeep=7
+recomputed_maintenance player=1 city=4 upkeep=2
+recomputed_maintenance player=1 city=5 upkeep=7
+recomputed_maintenance player=1 city=6 upkeep=8
+recomputed_maintenance player=1 city=7 upkeep=1
+recomputed_maintenance player=1 city=8 upkeep=2
+recomputed_maintenance player=1 city=9 upkeep=5
+economy player=2 cities_gold=37 corruption=12 gold_paid=13 computed_income=44 gnp=31 total_income=82 expenses=13 maintenance_free_units=3
+government_support player=2 government=0 free_units=11 spare_support=9 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=4
+government_support player=2 government=1 free_units=12 spare_support=10 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=5
+government_support player=2 government=2 free_units=7 spare_support=5 units_maintenance=0 improvements_maintenance=4 support_cost=0 support_free=0
+government_support player=2 government=3 free_units=13 spare_support=11 units_maintenance=0 improvements_maintenance=4 support_cost=2 support_free=6
+government_support player=2 government=4 free_units=7 spare_support=5 units_maintenance=0 improvements_maintenance=4 support_cost=0 support_free=0
+recomputed_maintenance player=2 city=0 upkeep=9
+recomputed_maintenance player=2 city=1 upkeep=1
+recomputed_maintenance player=2 city=2 upkeep=14
+recomputed_maintenance player=2 city=3 upkeep=7
+recomputed_maintenance player=2 city=4 upkeep=2
+recomputed_maintenance player=2 city=5 upkeep=7
+recomputed_maintenance player=2 city=6 upkeep=8
+recomputed_maintenance player=2 city=7 upkeep=11
+recomputed_maintenance player=2 city=8 upkeep=2
+recomputed_maintenance player=2 city=9 upkeep=5
+economy player=3 cities_gold=28 corruption=37 gold_paid=11 computed_income=-5 gnp=74 total_income=138 expenses=11 maintenance_free_units=4
+government_support player=3 government=0 free_units=13 spare_support=12 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=4
+government_support player=3 government=1 free_units=14 spare_support=13 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=5
+government_support player=3 government=2 free_units=9 spare_support=8 units_maintenance=0 improvements_maintenance=8 support_cost=0 support_free=0
+government_support player=3 government=3 free_units=15 spare_support=14 units_maintenance=0 improvements_maintenance=8 support_cost=2 support_free=6
+government_support player=3 government=4 free_units=9 spare_support=8 units_maintenance=0 improvements_maintenance=8 support_cost=0 support_free=0
+recomputed_maintenance player=3 city=0 upkeep=9
+recomputed_maintenance player=3 city=1 upkeep=7
+recomputed_maintenance player=3 city=2 upkeep=14
+recomputed_maintenance player=3 city=3 upkeep=7
+recomputed_maintenance player=3 city=4 upkeep=2
+recomputed_maintenance player=3 city=5 upkeep=7
+recomputed_maintenance player=3 city=6 upkeep=8
+recomputed_maintenance player=3 city=7 upkeep=11
+recomputed_maintenance player=3 city=8 upkeep=9
+recomputed_maintenance player=3 city=9 upkeep=7
+economy player=4 cities_gold=5 corruption=1 gold_paid=12 computed_income=-5 gnp=5 total_income=22 expenses=14 maintenance_free_units=2
+government_support player=4 government=0 free_units=8 spare_support=7 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=3
+government_support player=4 government=1 free_units=9 spare_support=8 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=4
+government_support player=4 government=2 free_units=5 spare_support=4 units_maintenance=0 improvements_maintenance=2 support_cost=0 support_free=0
+government_support player=4 government=3 free_units=9 spare_support=8 units_maintenance=0 improvements_maintenance=2 support_cost=2 support_free=4
+government_support player=4 government=4 free_units=5 spare_support=4 units_maintenance=0 improvements_maintenance=2 support_cost=0 support_free=0
+recomputed_maintenance player=4 city=0 upkeep=9
+recomputed_maintenance player=4 city=1 upkeep=7
+recomputed_maintenance player=4 city=2 upkeep=14
+recomputed_maintenance player=4 city=3 upkeep=7
+recomputed_maintenance player=4 city=4 upkeep=14
+recomputed_maintenance player=4 city=5 upkeep=7
+recomputed_maintenance player=4 city=6 upkeep=8
+recomputed_maintenance player=4 city=7 upkeep=11
+recomputed_maintenance player=4 city=8 upkeep=9
+recomputed_maintenance player=4 city=9 upkeep=7
+economy player=5 cities_gold=0 corruption=0 gold_paid=10 computed_income=5 gnp=0 total_income=15 expenses=10 maintenance_free_units=1
+government_support player=5 government=0 free_units=5 spare_support=4 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=2
+government_support player=5 government=1 free_units=6 spare_support=5 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=3
+government_support player=5 government=2 free_units=3 spare_support=2 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=0
+government_support player=5 government=3 free_units=5 spare_support=4 units_maintenance=0 improvements_maintenance=0 support_cost=2 support_free=2
+government_support player=5 government=4 free_units=3 spare_support=2 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=0
+recomputed_maintenance player=5 city=0 upkeep=9
+recomputed_maintenance player=5 city=1 upkeep=7
+recomputed_maintenance player=5 city=2 upkeep=14
+recomputed_maintenance player=5 city=3 upkeep=7
+recomputed_maintenance player=5 city=4 upkeep=14
+recomputed_maintenance player=5 city=5 upkeep=7
+recomputed_maintenance player=5 city=6 upkeep=8
+recomputed_maintenance player=5 city=7 upkeep=11
+recomputed_maintenance player=5 city=8 upkeep=9
+recomputed_maintenance player=5 city=9 upkeep=7
+economy player=6 cities_gold=21 corruption=10 gold_paid=10 computed_income=-11 gnp=41 total_income=70 expenses=26 maintenance_free_units=0
+government_support player=6 government=0 free_units=13 spare_support=10 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=6
+government_support player=6 government=1 free_units=10 spare_support=7 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=3
+government_support player=6 government=2 free_units=7 spare_support=4 units_maintenance=0 improvements_maintenance=16 support_cost=0 support_free=0
+government_support player=6 government=3 free_units=13 spare_support=10 units_maintenance=0 improvements_maintenance=16 support_cost=2 support_free=6
+government_support player=6 government=4 free_units=7 spare_support=4 units_maintenance=0 improvements_maintenance=16 support_cost=0 support_free=0
+recomputed_maintenance player=6 city=0 upkeep=13
+recomputed_maintenance player=6 city=1 upkeep=7
+recomputed_maintenance player=6 city=2 upkeep=14
+recomputed_maintenance player=6 city=3 upkeep=2
+recomputed_maintenance player=6 city=4 upkeep=14
+recomputed_maintenance player=6 city=5 upkeep=7
+recomputed_maintenance player=6 city=6 upkeep=8
+recomputed_maintenance player=6 city=7 upkeep=11
+recomputed_maintenance player=6 city=8 upkeep=9
+recomputed_maintenance player=6 city=9 upkeep=7
+economy player=7 cities_gold=0 corruption=0 gold_paid=8 computed_income=-1 gnp=0 total_income=7 expenses=8 maintenance_free_units=1
+government_support player=7 government=0 free_units=5 spare_support=4 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=2
+government_support player=7 government=1 free_units=6 spare_support=5 units_maintenance=0 improvements_maintenance=0 support_cost=1 support_free=3
+government_support player=7 government=2 free_units=3 spare_support=2 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=0
+government_support player=7 government=3 free_units=5 spare_support=4 units_maintenance=0 improvements_maintenance=0 support_cost=2 support_free=2
+government_support player=7 government=4 free_units=3 spare_support=2 units_maintenance=0 improvements_maintenance=0 support_cost=0 support_free=0
+recomputed_maintenance player=7 city=0 upkeep=13
+recomputed_maintenance player=7 city=1 upkeep=7
+recomputed_maintenance player=7 city=2 upkeep=14
+recomputed_maintenance player=7 city=3 upkeep=2
+recomputed_maintenance player=7 city=4 upkeep=14
+recomputed_maintenance player=7 city=5 upkeep=7
+recomputed_maintenance player=7 city=6 upkeep=8
+recomputed_maintenance player=7 city=7 upkeep=11
+recomputed_maintenance player=7 city=8 upkeep=9
+recomputed_maintenance player=7 city=9 upkeep=7

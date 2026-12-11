@@ -1,0 +1,216 @@
+research_income player=0 cities_science=1 in_science_age=false research_income=13
+research player=0 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=0 tech=0 tech_cost=63 full_tech_cost=107 research_cost=63 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=0 tech=1 tech_cost=236 full_tech_cost=393 research_cost=278 turns_left=1 turns_total=22 can_research=false reachable=true
+research player=0 tech=2 tech_cost=296 full_tech_cost=494 research_cost=296 turns_left=23 turns_total=23 can_research=false reachable=true
+research player=0 tech=3 tech_cost=372 full_tech_cost=621 research_cost=372 turns_left=29 turns_total=29 can_research=false reachable=true
+research player=0 tech=4 tech_cost=236 full_tech_cost=393 research_cost=236 turns_left=19 turns_total=19 can_research=false reachable=true
+research player=0 tech=5 tech_cost=82 full_tech_cost=139 research_cost=82 turns_left=7 turns_total=7 can_research=false reachable=true
+research player=0 tech=6 tech_cost=131 full_tech_cost=220 research_cost=131 turns_left=11 turns_total=11 can_research=false reachable=true
+research player=0 tech=7 tech_cost=166 full_tech_cost=277 research_cost=166 turns_left=13 turns_total=13 can_research=false reachable=true
+research player=0 tech=8 tech_cost=296 full_tech_cost=494 research_cost=296 turns_left=23 turns_total=23 can_research=false reachable=true
+research player=0 tech=9 tech_cost=80 full_tech_cost=134 research_cost=80 turns_left=7 turns_total=7 can_research=false reachable=true
+research player=0 tech=10 tech_cost=44 full_tech_cost=76 research_cost=52 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=0 tech=11 tech_cost=199 full_tech_cost=333 research_cost=199 turns_left=16 turns_total=16 can_research=false reachable=true
+research player=0 tech=12 tech_cost=212 full_tech_cost=355 research_cost=212 turns_left=17 turns_total=17 can_research=true reachable=true
+research player=0 tech=13 tech_cost=337 full_tech_cost=562 research_cost=337 turns_left=26 turns_total=26 can_research=false reachable=false
+research player=0 tech=14 tech_cost=195 full_tech_cost=326 research_cost=195 turns_left=15 turns_total=15 can_research=false reachable=false
+research player=0 tech=15 tech_cost=222 full_tech_cost=371 research_cost=222 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=0 tech=16 tech_cost=388 full_tech_cost=648 research_cost=388 turns_left=30 turns_total=30 can_research=false reachable=true
+research player=0 tech=17 tech_cost=168 full_tech_cost=280 research_cost=168 turns_left=13 turns_total=13 can_research=false reachable=true
+research player=0 tech=18 tech_cost=82 full_tech_cost=139 research_cost=82 turns_left=7 turns_total=7 can_research=false reachable=true
+research player=0 tech=19 tech_cost=218 full_tech_cost=366 research_cost=218 turns_left=17 turns_total=17 can_research=false reachable=true
+research player=0 tech=20 tech_cost=111 full_tech_cost=185 research_cost=111 turns_left=9 turns_total=9 can_research=false reachable=true
+research player=0 tech=21 tech_cost=325 full_tech_cost=542 research_cost=325 turns_left=25 turns_total=25 can_research=false reachable=true
+research player=0 tech=22 tech_cost=309 full_tech_cost=515 research_cost=309 turns_left=24 turns_total=24 can_research=false reachable=true
+research player=0 tech=23 tech_cost=233 full_tech_cost=388 research_cost=233 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=0 tech=24 tech_cost=594 full_tech_cost=991 research_cost=533 turns_left=41 turns_total=41
+research_income player=1 cities_science=19 in_science_age=false research_income=25
+research player=1 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=1 tech=0 tech_cost=107 full_tech_cost=107 research_cost=107 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=1 tech=1 tech_cost=450 full_tech_cost=450 research_cost=450 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=1 tech=2 tech_cost=432 full_tech_cost=432 research_cost=432 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=1 tech=3 tech_cost=621 full_tech_cost=621 research_cost=621 turns_left=25 turns_total=25 can_research=false reachable=true
+research player=1 tech=4 tech_cost=337 full_tech_cost=337 research_cost=337 turns_left=14 turns_total=14 can_research=false reachable=true
+research player=1 tech=5 tech_cost=139 full_tech_cost=139 research_cost=139 turns_left=4 turns_total=6 can_research=true reachable=true
+research player=1 tech=6 tech_cost=196 full_tech_cost=196 research_cost=196 turns_left=8 turns_total=8 can_research=false reachable=true
+research player=1 tech=7 tech_cost=309 full_tech_cost=309 research_cost=309 turns_left=13 turns_total=13 can_research=true reachable=true
+research player=1 tech=8 tech_cost=556 full_tech_cost=556 research_cost=556 turns_left=23 turns_total=23 can_research=true reachable=true
+research player=1 tech=9 tech_cost=134 full_tech_cost=134 research_cost=134 turns_left=6 turns_total=6 can_research=false reachable=true
+research player=1 tech=10 tech_cost=66 full_tech_cost=66 research_cost=100 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=1 tech=11 tech_cost=388 full_tech_cost=388 research_cost=388 turns_left=16 turns_total=16 can_research=false reachable=true
+research player=1 tech=12 tech_cost=405 full_tech_cost=405 research_cost=405 turns_left=17 turns_total=17 can_research=false reachable=true
+research player=1 tech=13 tech_cost=562 full_tech_cost=562 research_cost=562 turns_left=23 turns_total=23 can_research=false reachable=false
+research player=1 tech=14 tech_cost=374 full_tech_cost=374 research_cost=374 turns_left=15 turns_total=15 can_research=false reachable=false
+research player=1 tech=15 tech_cost=424 full_tech_cost=424 research_cost=424 turns_left=17 turns_total=17 can_research=false reachable=true
+research player=1 tech=16 tech_cost=721 full_tech_cost=721 research_cost=721 turns_left=29 turns_total=29 can_research=true reachable=true
+research player=1 tech=17 tech_cost=326 full_tech_cost=326 research_cost=326 turns_left=14 turns_total=14 can_research=false reachable=true
+research player=1 tech=18 tech_cost=156 full_tech_cost=156 research_cost=156 turns_left=7 turns_total=7 can_research=false reachable=true
+research player=1 tech=19 tech_cost=366 full_tech_cost=366 research_cost=366 turns_left=15 turns_total=15 can_research=false reachable=true
+research player=1 tech=20 tech_cost=164 full_tech_cost=164 research_cost=164 turns_left=7 turns_total=7 can_research=false reachable=true
+research player=1 tech=21 tech_cost=542 full_tech_cost=542 research_cost=542 turns_left=22 turns_total=22 can_research=false reachable=true
+research player=1 tech=22 tech_cost=515 full_tech_cost=515 research_cost=515 turns_left=21 turns_total=21 can_research=false reachable=true
+research player=1 tech=23 tech_cost=444 full_tech_cost=444 research_cost=444 turns_left=18 turns_total=18 can_research=false reachable=false
+research player=1 tech=24 tech_cost=991 full_tech_cost=991 research_cost=991 turns_left=40 turns_total=40
+research_income player=2 cities_science=6 in_science_age=true research_income=15
+research player=2 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=2 tech=0 tech_cost=80 full_tech_cost=134 research_cost=80 turns_left=6 turns_total=6 can_research=false reachable=true
+research player=2 tech=1 tech_cost=269 full_tech_cost=450 research_cost=269 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=2 tech=2 tech_cost=258 full_tech_cost=432 research_cost=258 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=2 tech=3 tech_cost=418 full_tech_cost=699 research_cost=418 turns_left=28 turns_total=28 can_research=false reachable=true
+research player=2 tech=4 tech_cost=269 full_tech_cost=450 research_cost=269 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=2 tech=5 tech_cost=61 full_tech_cost=104 research_cost=61 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=2 tech=6 tech_cost=117 full_tech_cost=196 research_cost=117 turns_left=8 turns_total=8 can_research=false reachable=true
+research player=2 tech=7 tech_cost=166 full_tech_cost=277 research_cost=166 turns_left=12 turns_total=12 can_research=false reachable=true
+research player=2 tech=8 tech_cost=258 full_tech_cost=432 research_cost=258 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=2 tech=9 tech_cost=80 full_tech_cost=134 research_cost=80 turns_left=6 turns_total=6 can_research=false reachable=false
+research player=2 tech=10 tech_cost=44 full_tech_cost=76 research_cost=60 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=2 tech=11 tech_cost=233 full_tech_cost=388 research_cost=233 turns_left=16 turns_total=16 can_research=false reachable=true
+research player=2 tech=12 tech_cost=212 full_tech_cost=355 research_cost=212 turns_left=15 turns_total=15 can_research=false reachable=true
+research player=2 tech=13 tech_cost=375 full_tech_cost=626 research_cost=375 turns_left=25 turns_total=25 can_research=false reachable=false
+research player=2 tech=14 tech_cost=195 full_tech_cost=326 research_cost=195 turns_left=13 turns_total=13 can_research=false reachable=true
+research player=2 tech=15 tech_cost=253 full_tech_cost=424 research_cost=253 turns_left=17 turns_total=17 can_research=false reachable=true
+research player=2 tech=16 tech_cost=345 full_tech_cost=577 research_cost=345 turns_left=23 turns_total=23 can_research=false reachable=true
+research player=2 tech=17 tech_cost=223 full_tech_cost=374 research_cost=223 turns_left=15 turns_total=15 can_research=false reachable=true
+research player=2 tech=18 tech_cost=82 full_tech_cost=139 research_cost=82 turns_left=6 turns_total=6 can_research=false reachable=true
+research player=2 tech=19 tech_cost=282 full_tech_cost=470 research_cost=282 turns_left=19 turns_total=19 can_research=true reachable=true
+research player=2 tech=20 tech_cost=85 full_tech_cost=144 research_cost=117 turns_left=1 turns_total=8 can_research=false reachable=true
+research player=2 tech=21 tech_cost=325 full_tech_cost=542 research_cost=325 turns_left=22 turns_total=22 can_research=false reachable=false
+research player=2 tech=22 tech_cost=353 full_tech_cost=589 research_cost=353 turns_left=24 turns_total=24 can_research=false reachable=true
+research player=2 tech=23 tech_cost=266 full_tech_cost=444 research_cost=266 turns_left=18 turns_total=18 can_research=false reachable=true
+research player=2 tech=24 tech_cost=594 full_tech_cost=991 research_cost=594 turns_left=40 turns_total=40
+research_income player=3 cities_science=52 in_science_age=false research_income=90
+research player=3 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=3 tech=0 tech_cost=63 full_tech_cost=107 research_cost=360 turns_left=4 turns_total=4 can_research=true reachable=true
+research player=3 tech=1 tech_cost=269 full_tech_cost=450 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=2 tech_cost=296 full_tech_cost=494 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=3 tech_cost=372 full_tech_cost=621 research_cost=372 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=3 tech=4 tech_cost=236 full_tech_cost=393 research_cost=236 turns_left=1 turns_total=3 can_research=false reachable=true
+research player=3 tech=5 tech_cost=82 full_tech_cost=139 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=6 tech_cost=117 full_tech_cost=196 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=7 tech_cost=166 full_tech_cost=277 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=8 tech_cost=333 full_tech_cost=556 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=9 tech_cost=80 full_tech_cost=134 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=10 tech_cost=44 full_tech_cost=76 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=11 tech_cost=233 full_tech_cost=388 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=12 tech_cost=242 full_tech_cost=405 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=13 tech_cost=337 full_tech_cost=562 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=false
+research player=3 tech=14 tech_cost=223 full_tech_cost=374 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=15 tech_cost=253 full_tech_cost=424 research_cost=360 turns_left=4 turns_total=4 can_research=true reachable=true
+research player=3 tech=16 tech_cost=388 full_tech_cost=648 research_cost=388 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=3 tech=17 tech_cost=195 full_tech_cost=326 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=18 tech_cost=93 full_tech_cost=156 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=19 tech_cost=250 full_tech_cost=418 research_cost=360 turns_left=4 turns_total=4 can_research=true reachable=true
+research player=3 tech=20 tech_cost=111 full_tech_cost=185 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=21 tech_cost=325 full_tech_cost=542 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=22 tech_cost=264 full_tech_cost=442 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=3 tech=23 tech_cost=266 full_tech_cost=444 research_cost=360 turns_left=4 turns_total=4 can_research=false reachable=false
+research player=3 tech=24 tech_cost=594 full_tech_cost=991 research_cost=594 turns_left=7 turns_total=7
+research_income player=4 cities_science=4 in_science_age=false research_income=10
+research player=4 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=4 tech=0 tech_cost=63 full_tech_cost=107 research_cost=63 turns_left=7 turns_total=7 can_research=true reachable=true
+research player=4 tech=1 tech_cost=269 full_tech_cost=450 research_cost=269 turns_left=27 turns_total=27 can_research=false reachable=true
+research player=4 tech=2 tech_cost=222 full_tech_cost=371 research_cost=222 turns_left=23 turns_total=23 can_research=true reachable=true
+research player=4 tech=3 tech_cost=325 full_tech_cost=543 research_cost=325 turns_left=22 turns_total=33 can_research=false reachable=true
+research player=4 tech=4 tech_cost=201 full_tech_cost=337 research_cost=201 turns_left=21 turns_total=21 can_research=false reachable=true
+research player=4 tech=5 tech_cost=72 full_tech_cost=122 research_cost=72 turns_left=8 turns_total=8 can_research=false reachable=true
+research player=4 tech=6 tech_cost=103 full_tech_cost=171 research_cost=103 turns_left=11 turns_total=11 can_research=false reachable=true
+research player=4 tech=7 tech_cost=185 full_tech_cost=309 research_cost=185 turns_left=19 turns_total=19 can_research=false reachable=true
+research player=4 tech=8 tech_cost=296 full_tech_cost=494 research_cost=296 turns_left=30 turns_total=30 can_research=true reachable=true
+research player=4 tech=9 tech_cost=71 full_tech_cost=120 research_cost=71 turns_left=8 turns_total=8 can_research=false reachable=true
+research player=4 tech=10 tech_cost=39 full_tech_cost=66 research_cost=40 turns_left=4 turns_total=4 can_research=true reachable=true
+research player=4 tech=11 tech_cost=199 full_tech_cost=333 research_cost=199 turns_left=20 turns_total=20 can_research=false reachable=true
+research player=4 tech=12 tech_cost=212 full_tech_cost=355 research_cost=212 turns_left=22 turns_total=22 can_research=false reachable=true
+research player=4 tech=13 tech_cost=337 full_tech_cost=562 research_cost=337 turns_left=34 turns_total=34 can_research=false reachable=true
+research player=4 tech=14 tech_cost=195 full_tech_cost=326 research_cost=195 turns_left=20 turns_total=20 can_research=true reachable=true
+research player=4 tech=15 tech_cost=253 full_tech_cost=424 research_cost=253 turns_left=26 turns_total=26 can_research=true reachable=true
+research player=4 tech=16 tech_cost=388 full_tech_cost=648 research_cost=388 turns_left=39 turns_total=39 can_research=true reachable=true
+research player=4 tech=17 tech_cost=195 full_tech_cost=326 research_cost=195 turns_left=20 turns_total=20 can_research=false reachable=true
+research player=4 tech=18 tech_cost=93 full_tech_cost=156 research_cost=93 turns_left=10 turns_total=10 can_research=false reachable=true
+research player=4 tech=19 tech_cost=218 full_tech_cost=366 research_cost=218 turns_left=22 turns_total=22 can_research=false reachable=true
+research player=4 tech=20 tech_cost=85 full_tech_cost=144 research_cost=85 turns_left=9 turns_total=9 can_research=false reachable=true
+research player=4 tech=21 tech_cost=288 full_tech_cost=482 research_cost=288 turns_left=29 turns_total=29 can_research=true reachable=true
+research player=4 tech=22 tech_cost=309 full_tech_cost=515 research_cost=309 turns_left=31 turns_total=31 can_research=false reachable=true
+research player=4 tech=23 tech_cost=266 full_tech_cost=444 research_cost=266 turns_left=27 turns_total=27 can_research=false reachable=false
+research player=4 tech=24 tech_cost=594 full_tech_cost=991 research_cost=410 turns_left=41 turns_total=41
+research_income player=5 cities_science=0 in_science_age=false research_income=0
+research player=5 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=5 tech=0 tech_cost=63 full_tech_cost=107 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=1 tech_cost=236 full_tech_cost=393 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=5 tech=2 tech_cost=296 full_tech_cost=494 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=3 tech_cost=372 full_tech_cost=621 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=4 tech_cost=236 full_tech_cost=393 research_cost=105 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=5 tech_cost=82 full_tech_cost=139 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=5 tech=6 tech_cost=131 full_tech_cost=220 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=7 tech_cost=166 full_tech_cost=277 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=5 tech=8 tech_cost=296 full_tech_cost=494 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=5 tech=9 tech_cost=80 full_tech_cost=134 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=false
+research player=5 tech=10 tech_cost=44 full_tech_cost=76 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=5 tech=11 tech_cost=199 full_tech_cost=333 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=12 tech_cost=212 full_tech_cost=355 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=13 tech_cost=337 full_tech_cost=562 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=14 tech_cost=195 full_tech_cost=326 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=15 tech_cost=222 full_tech_cost=371 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=16 tech_cost=388 full_tech_cost=648 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=17 tech_cost=168 full_tech_cost=280 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=18 tech_cost=82 full_tech_cost=139 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=19 tech_cost=218 full_tech_cost=366 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=20 tech_cost=111 full_tech_cost=185 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=21 tech_cost=325 full_tech_cost=542 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=false
+research player=5 tech=22 tech_cost=309 full_tech_cost=515 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=23 tech_cost=233 full_tech_cost=388 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=5 tech=24 tech_cost=594 full_tech_cost=991 research_cost=41 turns_left=9999 turns_total=9999
+research_income player=6 cities_science=27 in_science_age=true research_income=75
+research player=6 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=6 tech=0 tech_cost=71 full_tech_cost=120 research_cost=300 turns_left=4 turns_total=4 can_research=true reachable=true
+research player=6 tech=1 tech_cost=302 full_tech_cost=505 research_cost=302 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=6 tech=2 tech_cost=333 full_tech_cost=556 research_cost=333 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=6 tech=3 tech_cost=372 full_tech_cost=621 research_cost=372 turns_left=5 turns_total=5 can_research=true reachable=true
+research player=6 tech=4 tech_cost=302 full_tech_cost=505 research_cost=302 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=6 tech=5 tech_cost=82 full_tech_cost=139 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=6 tech_cost=131 full_tech_cost=220 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=7 tech_cost=166 full_tech_cost=277 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=8 tech_cost=296 full_tech_cost=494 research_cost=300 turns_left=4 turns_total=4 can_research=true reachable=true
+research player=6 tech=9 tech_cost=80 full_tech_cost=134 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=false
+research player=6 tech=10 tech_cost=57 full_tech_cost=95 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=11 tech_cost=233 full_tech_cost=388 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=false
+research player=6 tech=12 tech_cost=212 full_tech_cost=355 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=13 tech_cost=337 full_tech_cost=562 research_cost=337 turns_left=5 turns_total=5 can_research=false reachable=false
+research player=6 tech=14 tech_cost=195 full_tech_cost=326 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=false
+research player=6 tech=15 tech_cost=253 full_tech_cost=424 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=16 tech_cost=345 full_tech_cost=577 research_cost=345 turns_left=5 turns_total=5 can_research=true reachable=true
+research player=6 tech=17 tech_cost=223 full_tech_cost=374 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=18 tech_cost=93 full_tech_cost=156 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=19 tech_cost=282 full_tech_cost=470 research_cost=300 turns_left=4 turns_total=4 can_research=true reachable=true
+research player=6 tech=20 tech_cost=111 full_tech_cost=185 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=true
+research player=6 tech=21 tech_cost=325 full_tech_cost=542 research_cost=325 turns_left=5 turns_total=5 can_research=false reachable=false
+research player=6 tech=22 tech_cost=353 full_tech_cost=589 research_cost=353 turns_left=5 turns_total=5 can_research=false reachable=true
+research player=6 tech=23 tech_cost=266 full_tech_cost=444 research_cost=300 turns_left=4 turns_total=4 can_research=false reachable=false
+research player=6 tech=24 tech_cost=594 full_tech_cost=991 research_cost=594 turns_left=8 turns_total=8
+research_income player=7 cities_science=0 in_science_age=true research_income=0
+research player=7 tech=-1 research_cost=0 turns_left=0 turns_total=0 can_research=false
+research player=7 tech=0 tech_cost=71 full_tech_cost=120 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=7 tech=1 tech_cost=337 full_tech_cost=562 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=2 tech_cost=296 full_tech_cost=494 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=3 tech_cost=372 full_tech_cost=621 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=7 tech=4 tech_cost=269 full_tech_cost=450 research_cost=86 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=5 tech_cost=82 full_tech_cost=139 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=6 tech_cost=117 full_tech_cost=196 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=7 tech=7 tech_cost=185 full_tech_cost=309 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=8 tech_cost=333 full_tech_cost=556 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=9 tech_cost=80 full_tech_cost=134 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=false
+research player=7 tech=10 tech_cost=50 full_tech_cost=85 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=11 tech_cost=266 full_tech_cost=444 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=12 tech_cost=242 full_tech_cost=405 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=13 tech_cost=337 full_tech_cost=562 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=false
+research player=7 tech=14 tech_cost=223 full_tech_cost=374 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=15 tech_cost=285 full_tech_cost=477 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=16 tech_cost=388 full_tech_cost=648 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=17 tech_cost=252 full_tech_cost=420 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=18 tech_cost=104 full_tech_cost=174 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=19 tech_cost=282 full_tech_cost=470 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=20 tech_cost=98 full_tech_cost=164 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=21 tech_cost=325 full_tech_cost=542 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=false
+research player=7 tech=22 tech_cost=353 full_tech_cost=589 research_cost=41 turns_left=9999 turns_total=9999 can_research=true reachable=true
+research player=7 tech=23 tech_cost=299 full_tech_cost=499 research_cost=41 turns_left=9999 turns_total=9999 can_research=false reachable=true
+research player=7 tech=24 tech_cost=594 full_tech_cost=991 research_cost=41 turns_left=9999 turns_total=9999

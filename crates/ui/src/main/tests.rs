@@ -1,11 +1,10 @@
-//! Checks main-screen queries, scrolling, visibility, targeting, city cycling,
-//! message log jumps, and dragged goto path costs on committed saves against
-//! seven expected FNV-1a 64 digests (`d1`..`d7`, mixing each value's 4 little-
-//! endian bytes): view/tile tests and scroll step (`d1`), scrolling/centering/
-//! wheel across two map areas and zoom levels (`d2`), visible units, leader
-//! sitting-out, and explored tiles (`d3`), unit mode targets (`d4`), city
-//! cycling keys and filters (`d5`), message log entries and jumps (`d6`), and
-//! dragged goto costs (`d7`). Skipped without `CIV3_DIR`.
+//! Checks main-screen tile projection, scrolling, visibility, targeting, city
+//! cycling, message log jumps, and dragged goto path costs on committed saves
+//! against labeled expected output. Large boolean sweeps use one row per line,
+//! with one character per tile. Cases require install assets and skip without
+//! `CIV3_DIR`.
+
+use std::fmt::Write as _;
 
 use civ3_game::map::Map;
 use civ3_game::state::find_unit;
@@ -14,21 +13,6 @@ use civ3_game::unit::UnitRef;
 use crate::main::main_screen_mouse::player_has_explored_tile;
 use crate::main_screen::{MainGui, MainScreen};
 use crate::state::{InterfaceState, UiCx};
-
-struct Fnv(u64);
-
-impl Fnv {
-	fn new() -> Self {
-		Fnv(0xcbf2_9ce4_8422_2325)
-	}
-
-	fn mix(&mut self, v: i32) {
-		for b in v.to_le_bytes() {
-			self.0 ^= u64::from(b);
-			self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
-		}
-	}
-}
 
 /// A view: the screen's tiles (left, right, top, bottom) and its scroll.
 const VIEWS: [[i32; 6]; 3] = [
@@ -67,14 +51,19 @@ fn units_of(cx: &UiCx<'_>, player: i32, most: usize) -> Vec<UnitRef> {
 		.collect()
 }
 
-/// Computes the seven verification digests (`d1`..`d7`) for the loaded save.
-fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
+fn bit(value: bool) -> char {
+	if value { '1' } else { '0' }
+}
+
+/// Tile visibility at three margins, point-to-tile projection, and tile sizes
+/// at every scroll speed, for three views and both zoom levels.
+fn tile_projection(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
 	let id = cx.ui.main_screen.id;
-	let map = |cx: &UiCx<'_>| {
+	let (width, height) = {
 		let m = &cx.gs.scenario.map;
 		(m.width, m.height)
 	};
-	let (width, height) = map(cx);
 	cx.gs.game.debug_bits = 0;
 	let s = screen_mut(cx);
 	s.current_unit_holder.current_unit = None;
@@ -82,38 +71,70 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 	s.mode_5 = 0;
 	set_area(cx, [0, 0, 1024, 768]);
 
-	let mut d1 = Fnv::new();
-	for v in VIEWS {
+	for (view, v) in VIEWS.into_iter().enumerate() {
 		set_view(cx, v);
 		for zoomed in 0..2 {
 			cx.gs.scenario.map_zoomed = zoomed;
 			let s = cx.ui.windows.part::<MainScreen>(id);
 			for y in -3..height + 3 {
+				let mut rows = [
+					String::with_capacity((width + 6) as usize),
+					String::with_capacity((width + 6) as usize),
+					String::with_capacity((width + 6) as usize),
+				];
 				for x in -3..width + 3 {
-					d1.mix(i32::from(s.tile_on_screen(cx.gs, x, y, 0, 0)));
-					d1.mix(i32::from(s.tile_on_screen(cx.gs, x, y, 4, 6)));
-					d1.mix(i32::from(s.tile_on_screen(cx.gs, x, y, 5, 7)));
+					let values = [
+						s.tile_on_screen(cx.gs, x, y, 0, 0),
+						s.tile_on_screen(cx.gs, x, y, 4, 6),
+						s.tile_on_screen(cx.gs, x, y, 5, 7),
+					];
+					for (row, value) in rows.iter_mut().zip(values) {
+						row.push(bit(value));
+					}
+				}
+				for ((margin_x, margin_y), row) in [(0, 0), (4, 6), (5, 7)].into_iter().zip(rows) {
+					writeln!(
+						out,
+						"view={view} zoomed={zoomed} margin={margin_x},{margin_y} y={y} x=-3..={} on_screen={row}",
+						width + 2
+					)
+					.unwrap();
 				}
 			}
 			for sy in (-64..800).step_by(29) {
 				for sx in (-64..1100).step_by(37) {
 					let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
-					d1.mix(tx);
-					d1.mix(ty);
-					d1.mix(i32::from(!on_map));
+					writeln!(
+						out,
+						"view={view} zoomed={zoomed} point={sx},{sy} tile={tx},{ty} on_map={on_map}"
+					)
+					.unwrap();
 				}
 			}
 			for speed in -1..4 {
 				screen_mut(cx).scroll_speed = speed;
 				let (w, h) = MainScreen::tile_size(cx, id);
-				d1.mix(w);
-				d1.mix(h);
-				d1.mix(screen_mut(cx).scroll_speed);
+				let scroll_speed = screen_mut(cx).scroll_speed;
+				writeln!(
+					out,
+					"view={view} zoomed={zoomed} speed={speed} tile_size={w},{h} scroll_speed={scroll_speed}"
+				)
+				.unwrap();
 			}
 		}
 	}
+	out
+}
 
-	let mut d2 = Fnv::new();
+/// Pixel scrolling, tile centering, and mouse-wheel scrolling across two map
+/// areas and both zoom levels.
+fn scrolling(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
+	let id = cx.ui.main_screen.id;
+	let (width, height) = {
+		let m = &cx.gs.scenario.map;
+		(m.width, m.height)
+	};
 	for area in [[0, 0, 1024, 768], [16, 40, 800, 560]] {
 		set_area(cx, area);
 		for zoomed in 0..2 {
@@ -131,88 +152,147 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 				screen_mut(cx).animator.map_redraw = 0;
 				MainScreen::scroll_to(cx, id, p[0], p[1], p[2] as u8);
 				let s = screen_mut(cx);
-				for v in [
+				writeln!(
+					out,
+					"area={},{},{},{} zoomed={} scroll_to={},{} force={} scroll={},{} tiles={},{},{},{} redraw={}",
+					area[0],
+					area[1],
+					area[2],
+					area[3],
+					zoomed,
+					p[0],
+					p[1],
+					p[2],
 					s.scroll_x,
 					s.scroll_y,
 					s.screen_tile_left,
 					s.screen_tile_right,
 					s.screen_tile_top,
 					s.screen_tile_bottom,
-					i32::from(s.animator.map_redraw),
-				] {
-					d2.mix(v);
-				}
+					s.animator.map_redraw
+				)
+				.unwrap();
 			}
 			for y in (-2..height + 2).step_by(7) {
 				for x in (-3..width + 3).step_by(5) {
-					MainScreen::center_on(cx, id, x, y, (x + y) & 1, 0);
+					let force = (x + y) & 1;
+					MainScreen::center_on(cx, id, x, y, force, 0);
 					let s = screen_mut(cx);
-					for v in [
+					writeln!(
+						out,
+						"area={},{},{},{} zoomed={} center={x},{y} force={force} scroll={},{} left={} bottom={}",
+						area[0],
+						area[1],
+						area[2],
+						area[3],
+						zoomed,
 						s.scroll_x,
 						s.scroll_y,
 						s.screen_tile_left,
-						s.screen_tile_bottom,
-					] {
-						d2.mix(v);
-					}
+						s.screen_tile_bottom
+					)
+					.unwrap();
 				}
 			}
 			for delta in [-360, -120, 120, 240] {
 				screen_mut(cx).scroll_speed = 1;
 				MainScreen::wheel(cx, id, delta);
 				let s = screen_mut(cx);
-				d2.mix(s.scroll_x);
-				d2.mix(s.scroll_y);
+				writeln!(
+					out,
+					"area={},{},{},{} zoomed={} wheel={delta} scroll={},{}",
+					area[0], area[1], area[2], area[3], zoomed, s.scroll_x, s.scroll_y
+				)
+				.unwrap();
 			}
 		}
 	}
 	set_area(cx, [0, 0, 1024, 768]);
 	cx.gs.scenario.map_zoomed = 0;
+	out
+}
 
-	let mut d3 = Fnv::new();
+/// Unit hiding and watching for players 1 through 8, leaders sitting out, and
+/// every map tile's explored state for those players.
+fn visibility(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
+	let id = cx.ui.main_screen.id;
+	let (width, height) = {
+		let m = &cx.gs.scenario.map;
+		(m.width, m.height)
+	};
 	for p in 1..9 {
 		screen_mut(cx).screen_player = p;
 		for unit_id in 0..=cx.gs.unit_list.last {
 			let Some(u) = find_unit(cx.gs, unit_id) else {
 				continue;
 			};
-			d3.mix(i32::from(MainScreen::hides_unit(cx, id, u)));
+			let hidden = MainScreen::hides_unit(cx, id, u);
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			let s = cx.ui.windows.part::<MainScreen>(id);
-			d3.mix(i32::from(s.watches_unit_at(cx.gs, x, y, u)));
-			d3.mix(i32::from(s.watches_unit_at(cx.gs, x + 2, y, u)));
+			let watched_here = s.watches_unit_at(cx.gs, x, y, u);
+			let watched_x_plus_2 = s.watches_unit_at(cx.gs, x + 2, y, u);
+			writeln!(
+				out,
+				"player={p} unit={unit_id} at={x},{y} hidden={hidden} watched_here={watched_here} watched_x_plus_2={watched_x_plus_2}"
+			)
+			.unwrap();
 		}
 	}
 	for p in 0..32 {
-		d3.mix(i32::from(MainScreen::player_sits_out(cx, p)));
+		writeln!(
+			out,
+			"player={p} sits_out={}",
+			MainScreen::player_sits_out(cx, p)
+		)
+		.unwrap();
 	}
 	for p in 1..9 {
 		for y in 0..height {
+			let mut row = String::with_capacity(width as usize);
 			for x in 0..width {
-				d3.mix(player_has_explored_tile(cx.gs, p as u32, x as u32, y) as i32);
+				row.push(bit(player_has_explored_tile(cx.gs, p as u32, x as u32, y)));
 			}
+			writeln!(out, "player={p} y={y} x=0..={} explored={row}", width - 1).unwrap();
 		}
 	}
+	out
+}
 
-	let mut d4 = Fnv::new();
+/// Mode targets and the resulting goto indicator around the first 24 units of
+/// player 1, for every selected mode and target range.
+fn targets(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
+	let id = cx.ui.main_screen.id;
 	screen_mut(cx).screen_player = 1;
 	set_view(cx, VIEWS[0]);
 	for u in units_of(cx, 1, 24) {
 		screen_mut(cx).current_unit_holder.current_unit = Some(u);
+		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		for mode in [0, 4, 6, 7, 8, 0xa, 0xb, 0xc, 0xf, 0x10, 0x11, 0x13, 0x14] {
 			screen_mut(cx).mode = mode;
 			for range in [-1, 3] {
 				screen_mut(cx).unknown_4ed4 = range;
 				for dy in -4..=4 {
+					let mut target_row = String::with_capacity(9);
+					let mut goto_row = String::with_capacity(9);
+					let mut target_y = 0;
 					for dx in -4..=4 {
 						let m = &cx.gs.scenario.map;
 						let (x, y) = (
 							m.wrap_x(cx.gs.units[u].x + dx),
 							m.wrap_y(cx.gs.units[u].y + dy),
 						);
-						d4.mix(i32::from(MainScreen::mode_target(cx, id, x, y)));
-						d4.mix(i32::from(screen_mut(cx).goto_shown));
+						target_y = y;
+						target_row.push(bit(MainScreen::mode_target(cx, id, x, y)));
+						write!(goto_row, "{}", screen_mut(cx).goto_shown).unwrap();
 					}
+					writeln!(
+						out,
+						"unit={} origin={ux},{uy} mode={mode:#x} range={range} dy={dy} target_y={target_y} dx=-4..=4 targets={target_row} goto_shown={goto_row}",
+						u.index()
+					)
+					.unwrap();
 				}
 			}
 		}
@@ -221,24 +301,43 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 	s.current_unit_holder.current_unit = None;
 	s.mode = 0;
 	s.unknown_4ed4 = -1;
+	out
+}
 
-	let mut d5 = Fnv::new();
+/// Forward and backward city cycling, with and without the city filter.
+fn city_cycling(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
+	let id = cx.ui.main_screen.id;
 	for p in 1..5 {
 		screen_mut(cx).screen_player = p;
 		for way in 0..4 {
 			cx.ui.zoom_city = -1;
 			set_view(cx, VIEWS[way % 3]);
-			for _ in 0..9 {
-				MainScreen::zoom_key(cx, id, (way & 1) as u32, (way >> 1) as i32);
-				d5.mix(cx.ui.zoom_city);
+			for step in 0..9 {
+				let (back, filter) = ((way & 1) as u32, (way >> 1) as i32);
+				MainScreen::zoom_key(cx, id, back, filter);
+				let city = cx.ui.zoom_city;
 				let s = screen_mut(cx);
-				d5.mix(s.scroll_x);
-				d5.mix(s.scroll_y);
+				writeln!(
+					out,
+					"player={p} way={way} back={back} filter={filter} step={step} city={city} scroll={},{}",
+					s.scroll_x, s.scroll_y
+				)
+				.unwrap();
 			}
 		}
 	}
+	out
+}
 
-	let mut d6 = Fnv::new();
+/// Message ring-buffer contents and positions after sixteen additions, then
+/// fifteen jumps through those positions.
+fn message_logs(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
+	let (width, height) = {
+		let m = &cx.gs.scenario.map;
+		(m.width, m.height)
+	};
 	let gui = cx.ui.main_gui();
 	{
 		let g = cx.ui.windows.part_mut::<MainGui>(gui);
@@ -278,26 +377,47 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 	}
 	let g = cx.ui.windows.part::<MainGui>(gui);
 	for k in 0..13 {
-		for &b in g.messages[k].data() {
-			d6.mix(i32::from(b));
+		let message = &g.messages[k];
+		let trailing_nonzero: Vec<_> = message.data()[message.size()..]
+			.iter()
+			.enumerate()
+			.filter(|(_, b)| **b != 0)
+			.map(|(i, &b)| (i + message.size(), b))
+			.collect();
+		write!(
+			out,
+			"slot={k} text={message:?} trailing_nonzero={trailing_nonzero:?}"
+		)
+		.unwrap();
+		if k < 12 {
+			write!(
+				out,
+				" x={} y={} from={}",
+				g.message_x[k], g.message_y[k], g.message_from[k]
+			)
+			.unwrap();
 		}
+		out.push('\n');
 	}
-	for k in 0..12 {
-		d6.mix(g.message_x[k]);
-		d6.mix(g.message_y[k]);
-		d6.mix(g.message_from[k]);
-	}
-	d6.mix(g.next_message);
-	d6.mix(g.jump_at);
-	for _ in 0..15 {
+	writeln!(out, "next_message={} jump_at={}", g.next_message, g.jump_at).unwrap();
+	for jump in 0..15 {
 		MainGui::log_jump(cx, gui);
-		d6.mix(cx.ui.windows.part::<MainGui>(gui).jump_at);
+		let jump_at = cx.ui.windows.part::<MainGui>(gui).jump_at;
 		let s = screen_mut(cx);
-		d6.mix(s.scroll_x);
-		d6.mix(s.scroll_y);
+		writeln!(
+			out,
+			"jump={jump} jump_at={jump_at} scroll={},{}",
+			s.scroll_x, s.scroll_y
+		)
+		.unwrap();
 	}
+	out
+}
 
-	let mut d7 = Fnv::new();
+/// Dragged goto path costs around the first twelve units of player 1.
+fn goto_costs(cx: &mut UiCx<'_>) -> String {
+	let mut out = String::new();
+	let id = cx.ui.main_screen.id;
 	screen_mut(cx).screen_player = 1;
 	set_view(cx, VIEWS[0]);
 	for u in units_of(cx, 1, 12) {
@@ -310,12 +430,32 @@ fn digests(cx: &mut UiCx<'_>) -> [u64; 7] {
 			for dx in (-8..=8).step_by(4) {
 				let m: &Map = &cx.gs.scenario.map;
 				let (tx, ty) = (m.wrap_x(ux + dx), m.wrap_y(uy + dy));
-				d7.mix(MainScreen::draw_goto_path(cx, id, tx, ty));
+				let cost = MainScreen::draw_goto_path(cx, id, tx, ty);
+				writeln!(
+					out,
+					"unit={} origin={ux},{uy} delta={dx},{dy} target={tx},{ty} cost={cost}",
+					u.index()
+				)
+				.unwrap();
 			}
 		}
 	}
 	screen_mut(cx).current_unit_holder.current_unit = None;
-	[d1.0, d2.0, d3.0, d4.0, d5.0, d6.0, d7.0]
+	out
+}
+
+struct Expected {
+	tile_projection: &'static str,
+	scrolling: &'static str,
+	visibility: &'static str,
+	targets: &'static str,
+	city_cycling: &'static str,
+	message_logs: &'static str,
+	goto_costs: &'static str,
+}
+
+fn check_expected(file: &str, category: &str, got: String, expected: &str) {
+	civ3_game::testing::assert_expected(&format!("{file}: {category}"), &got, expected);
 }
 
 #[test]
@@ -328,39 +468,75 @@ fn main_screen_on_saves() {
 	for (file, expected) in [
 		(
 			"benchmark_civ3complete.SAV",
-			[
-				0x19c0_d9b8_df37_2e6fu64,
-				0xa196_bb41_faf7_21fe,
-				0x1bfd_f550_a78f_d6d5,
-				0x651e_4835_374c_8865,
-				0x8320_a7c8_216c_54c0,
-				0x58be_323c_5610_f13a,
-				0xc65c_edf8_966d_b9d6,
-			],
+			Expected {
+				tile_projection: include_str!(
+					"expected/main_screen/benchmark_civ3complete/tile_projection.txt"
+				),
+				scrolling: include_str!(
+					"expected/main_screen/benchmark_civ3complete/scrolling.txt"
+				),
+				visibility: include_str!(
+					"expected/main_screen/benchmark_civ3complete/visibility.txt"
+				),
+				targets: include_str!("expected/main_screen/benchmark_civ3complete/targets.txt"),
+				city_cycling: include_str!(
+					"expected/main_screen/benchmark_civ3complete/city_cycling.txt"
+				),
+				message_logs: include_str!(
+					"expected/main_screen/benchmark_civ3complete/message_logs.txt"
+				),
+				goto_costs: include_str!(
+					"expected/main_screen/benchmark_civ3complete/goto_costs.txt"
+				),
+			},
 		),
 		(
 			"huns_fall_of_rome_battles.SAV",
-			[
-				0xb0de_81fc_a0ac_296e,
-				0x7e23_09c1_8fb1_a957,
-				0xa7fb_79b1_638c_a574,
-				0x5786_b4e2_2db8_4b25,
-				0x29e1_d717_e11e_862c,
-				0x89f2_a9b0_71ac_7a1b,
-				0xc0f6_9db7_0371_9fb7,
-			],
+			Expected {
+				tile_projection: include_str!(
+					"expected/main_screen/huns_fall_of_rome_battles/tile_projection.txt"
+				),
+				scrolling: include_str!(
+					"expected/main_screen/huns_fall_of_rome_battles/scrolling.txt"
+				),
+				visibility: include_str!(
+					"expected/main_screen/huns_fall_of_rome_battles/visibility.txt"
+				),
+				targets: include_str!("expected/main_screen/huns_fall_of_rome_battles/targets.txt"),
+				city_cycling: include_str!(
+					"expected/main_screen/huns_fall_of_rome_battles/city_cycling.txt"
+				),
+				message_logs: include_str!(
+					"expected/main_screen/huns_fall_of_rome_battles/message_logs.txt"
+				),
+				goto_costs: include_str!(
+					"expected/main_screen/huns_fall_of_rome_battles/goto_costs.txt"
+				),
+			},
 		),
 		(
 			"hotseat_vikings_3400bc.SAV",
-			[
-				0x2198_08d8_a39f_bc4f,
-				0x9d31_217c_247c_2f6b,
-				0x153c_6e24_bbf5_a644,
-				0x4aba_fcf6_d433_6de5,
-				0x52d2_7c9a_9010_056d,
-				0xa335_5ecf_b098_abab,
-				0x887c_966d_8b7f_07b5,
-			],
+			Expected {
+				tile_projection: include_str!(
+					"expected/main_screen/hotseat_vikings_3400bc/tile_projection.txt"
+				),
+				scrolling: include_str!(
+					"expected/main_screen/hotseat_vikings_3400bc/scrolling.txt"
+				),
+				visibility: include_str!(
+					"expected/main_screen/hotseat_vikings_3400bc/visibility.txt"
+				),
+				targets: include_str!("expected/main_screen/hotseat_vikings_3400bc/targets.txt"),
+				city_cycling: include_str!(
+					"expected/main_screen/hotseat_vikings_3400bc/city_cycling.txt"
+				),
+				message_logs: include_str!(
+					"expected/main_screen/hotseat_vikings_3400bc/message_logs.txt"
+				),
+				goto_costs: include_str!(
+					"expected/main_screen/hotseat_vikings_3400bc/goto_costs.txt"
+				),
+			},
 		),
 	] {
 		let scratch = civ3_game::testing::load::Scratch::new(&format!("main-screen-{file}"));
@@ -387,7 +563,27 @@ fn main_screen_on_saves() {
 		let (mut gs, mut es) = (session.gs, session.es);
 		let mut ui = Box::new(InterfaceState::new(&mut es));
 		let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
-		let got = digests(cx);
-		assert_eq!(got, expected, "{file}: {got:#018x?}");
+		check_expected(
+			file,
+			"tile_projection",
+			tile_projection(cx),
+			expected.tile_projection,
+		);
+		check_expected(file, "scrolling", scrolling(cx), expected.scrolling);
+		check_expected(file, "visibility", visibility(cx), expected.visibility);
+		check_expected(file, "targets", targets(cx), expected.targets);
+		check_expected(
+			file,
+			"city_cycling",
+			city_cycling(cx),
+			expected.city_cycling,
+		);
+		check_expected(
+			file,
+			"message_logs",
+			message_logs(cx),
+			expected.message_logs,
+		);
+		check_expected(file, "goto_costs", goto_costs(cx), expected.goto_costs);
 	}
 }
